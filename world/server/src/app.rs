@@ -449,11 +449,17 @@ impl App {
     pub fn limited(&self, ip: IpAddr) -> bool {
         let window = Duration::from_millis(self.rules.login_window_ms);
         let mut all = lock(&self.failures);
-        let seen = all.entry(ip).or_default();
-        while seen.front().is_some_and(|t| t.elapsed() >= window) {
-            seen.pop_front();
-        }
-        seen.len() >= self.rules.login_failures
+        all.retain(|_, seen| {
+            while seen.front().is_some_and(|t| t.elapsed() >= window) {
+                seen.pop_front();
+            }
+            !seen.is_empty()
+        });
+        all.get(&ip).is_some_and(|seen| seen.len() >= self.rules.login_failures)
+    }
+
+    pub fn failing_peers(&self) -> usize {
+        lock(&self.failures).len()
     }
 
     pub fn failed(&self, ip: IpAddr) {
