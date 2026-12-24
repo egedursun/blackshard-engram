@@ -99,12 +99,20 @@ export class Actor {
   private segments(upTo: number): { segs: { seg: Segment; from: Frame | null }[]; lastSpot: Spot | null } {
     const segs: { seg: Segment; from: Frame | null }[] = [{ seg: { kind: "idle", t0: -Infinity, origin: this.origin }, from: null }];
     let lastSpot: Spot | null = null;
+    const unstarted = (start: number) => {
+      while (segs.length > 1) {
+        const last = segs[segs.length - 1].seg;
+        if (last.kind !== "play" || last.t0 <= start) return;
+        segs.pop();
+      }
+    };
     this.events.forEach((e, i) => {
       const at = eventTime(e);
       if (at > upTo) return;
       if (e.type === "place") {
         segs.push({ seg: { kind: "idle", t0: at, origin: { x: e.x, y: e.y, heading: e.heading } }, from: null });
       } else if (e.type === "actor_move") {
+        unstarted(e.start);
         const prev = segs[segs.length - 1].seg;
         const t1 = e.start + Math.max(e.duration, 1e-3);
         let t0 = e.start;
@@ -121,6 +129,7 @@ export class Actor {
         const pts = e.path.length ? e.path : [{ x: from.x, y: from.y }];
         segs.push({ seg: { kind: "walk", t0, t1: Math.max(t1, t0 + MIN_WALK), points: [{ x: from.x, y: from.y }, ...pts.slice(1)], teleport: !!e.teleport }, from });
       } else if (e.type === "animation_start") {
+        unstarted(e.start);
         const prev = segs[segs.length - 1].seg;
         const m = move(e.animation);
         const same = prev.kind === "play" && prev.spot !== null && e.item !== null && prev.spot.id === e.item && prev.play.move.item === m.item && m.item !== IN_PLACE && m.item !== null && samePosture(prev.play.move, m, prev.play.ctx);
@@ -145,6 +154,7 @@ export class Actor {
         }
       }
     });
+    while (segs.length > 1 && segs[segs.length - 1].seg.t0 > upTo) segs.pop();
     return { segs, lastSpot };
   }
 

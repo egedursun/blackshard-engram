@@ -439,6 +439,7 @@ impl Stage {
 
     fn exit_hold(&self, a: &Actor, now: i64) -> i64 {
         match &a.playing {
+            Some(p) if anims::general(&p.id) && p.id != IDLE && a.stopped_until > now => a.stopped_until - now,
             Some(p) if anims::general(&p.id) && p.id != IDLE => self.scaled(anims::cut_ms(&p.id, self.rules.exit_cut_ms as i64)),
             Some(p) if p.id != IDLE => 0,
             _ => (a.stopped_until - now).max(0),
