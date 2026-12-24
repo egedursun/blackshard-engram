@@ -382,7 +382,7 @@ pub const RULES: Rules = Rules {
     window_near_mm: 2_000,
     visit_rest_ms: 10 * 60 * 1000,
     spot_rest_ms: 4 * 60 * 1000,
-    face_spread_deg: 60,
+    face_spread_deg: 40,
     face_clear_mm: 1_000,
     face_step_mm: 1_000,
     face_wait_ms: 1_500,

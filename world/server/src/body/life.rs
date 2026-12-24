@@ -128,6 +128,7 @@ const SETTLED_M: f64 = 0.35;
 const SHIFTS_M: [f64; 4] = [0.0, 0.4, 0.8, 1.2];
 const TURN_MAX: f64 = 2.0 * std::f64::consts::FRAC_PI_3;
 const TRIES: usize = 4;
+const WINDOW_TRIES: usize = 10;
 const FAR_POOL: usize = 8;
 const HOOK_M: f64 = 0.9;
 const WINDOW_IN_M: f64 = 0.9;
@@ -385,7 +386,7 @@ impl Stage {
     fn headings(&mut self, toward: Option<f64>) -> Vec<f64> {
         let spread = (self.rules.face_spread_deg as f64).to_radians();
         let want = CAMERA_HEADING + (self.life.rng.below(1001) as f64 / 1000.0 - 0.5) * spread;
-        let cost = |g: f64| wrap(g - want).abs() + toward.map_or(0.0, |t| 0.5 * wrap(g - t).abs());
+        let cost = |g: f64| wrap(g - want).abs() + toward.map_or(0.0, |t| 0.25 * wrap(g - t).abs());
         let mut all: Vec<f64> = (-4..=4).map(|k| CAMERA_HEADING + f64::from(k) * spread / 4.0).collect();
         all.sort_by(|a, b| cost(*a).total_cmp(&cost(*b)));
         all
@@ -499,7 +500,7 @@ impl Stage {
             .copied()
             .filter(|p| (least..=most).contains(&distance(*p, here)) && self.may_visit(*p, None, now))
             .collect();
-        for _ in 0..TRIES {
+        for _ in 0..WINDOW_TRIES {
             if spots.is_empty() {
                 break;
             }
@@ -554,9 +555,8 @@ impl Stage {
             return (!tired || !there).then_some(Plan::Walk(path, Some(beat), Some(seat), Some(seat)));
         }
         if beat == POCKETS && !near_window(here, &self.rules) {
-            if let Some(path) = self.window_spot(here, now) {
-                return Some(Plan::Walk(path, Some(beat), None, None));
-            }
+            let path = self.window_spot(here, now)?;
+            return Some(Plan::Walk(path, Some(beat), None, None));
         }
         (!tired && anims::get(beat).is_some()).then_some(Plan::Play(beat))
     }
@@ -2361,6 +2361,13 @@ mod tests {
             for e in out.events {
                 match e {
                     ServerEvent::ActorMove(m) if m.actor == AGENT => {
+                        let need = st.stride_ms(&m.path) + st.scaled(st.rules.turn_allow_ms as i64);
+                        assert!(
+                            m.duration_ms - m.hold_ms <= need + 1,
+                            "world {world}: a walk of {:.1} m takes {} ms after its hold, more than the {need} ms its length needs",
+                            length(&m.path),
+                            m.duration_ms - m.hold_ms
+                        );
                         fresh = true;
                         h.moves.push((m.start, m.path));
                     }
@@ -2502,6 +2509,9 @@ mod tests {
             st.life.settings.forced_below = 0;
             st.life.leisure_at = Some(i64::MAX / 4);
             let mut t = 30_000;
+            if id == POCKETS {
+                st.actors.get_mut(AGENT).unwrap().at = window_points()[0];
+            }
             let here = st.actors[AGENT].position(t);
             let plan = st.plan_beat(id, here, false, t).unwrap_or_else(|| panic!("{id} has no plan"));
             st.beat_start(id, plan, t, &mut Out::default());
