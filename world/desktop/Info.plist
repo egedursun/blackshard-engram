@@ -11,5 +11,7 @@
   </array>
   <key>CFBundleAllowMixedLocalizations</key>
   <true/>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Engram World uses the microphone only while you record a voice message for your engram in the chat.</string>
 </dict>
 </plist>

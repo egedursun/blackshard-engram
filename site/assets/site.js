@@ -325,15 +325,17 @@
     return null;
   }
 
-  if (window.fetch) {
-    fetch("https://api.github.com/repos/" + REPO + "/releases?per_page=10", { headers: { Accept: "application/vnd.github+json" } })
-      .then(function (r) {
-        return r.ok ? r.json() : [];
+  var releases = window.BlackShardReleases;
+  if (window.fetch && releases) {
+    releases
+      .latest(function (page) {
+        return fetch("https://api.github.com/repos/" + REPO + "/releases?per_page=" + releases.PER_PAGE + "&page=" + page, {
+          headers: { Accept: "application/vnd.github+json" },
+        }).then(function (r) {
+          return r.ok ? r.json() : [];
+        });
       })
-      .then(function (list) {
-        var release = (list || []).filter(function (r) {
-          return !r.draft && !r.prerelease;
-        })[0];
+      .then(function (release) {
         if (!release || !release.assets) return;
         var urls = {};
         Object.keys(PATTERNS).forEach(function (k) {

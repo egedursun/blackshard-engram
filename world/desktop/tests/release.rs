@@ -129,12 +129,28 @@ fn macos_builds_are_signed_with_entitlements_and_localized() {
     assert_eq!(bundle["hardenedRuntime"], true);
     let entitlements = bundle["entitlements"].as_str().unwrap();
     let plist = text(entitlements);
-    assert!(plist.contains("com.apple.security.network.client") && plist.contains("com.apple.security.network.server"));
+    assert!(
+        plist.contains("<key>com.apple.security.device.audio-input</key>"),
+        "the hardened runtime needs the microphone entitlement"
+    );
+    assert!(
+        !plist.contains("com.apple.security.network"),
+        "sandbox-only keys do nothing without the App Sandbox"
+    );
     for (_, source) in bundle["files"].as_object().unwrap() {
         assert!(root().join(source.as_str().unwrap()).is_file(), "{source}");
     }
     let info = text("Info.plist");
     assert!(info.contains("<key>CFBundleLocalizations</key>"));
+    assert!(
+        info.contains("<key>NSMicrophoneUsageDescription</key>"),
+        "macOS refuses the microphone without a usage description"
+    );
+    for lang in ["en", "tr"] {
+        let strings = text(&format!("macos/{lang}.lproj/InfoPlist.strings"));
+        assert!(strings.contains("\"NSMicrophoneUsageDescription\" = \""), "{lang}");
+    }
+    assert!(text("macos/tr.lproj/InfoPlist.strings").contains("mikrofon"));
     assert!(info.contains("<string>tr</string>") && info.contains("<string>en</string>"));
     let run = text("run.mjs");
     let build = run
