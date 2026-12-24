@@ -84,6 +84,8 @@ pub enum Code {
     NotThisWorlds,
     ControlRefused,
     RewindAnswering,
+    QuestionGone,
+    AnswerRefused,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -220,6 +222,11 @@ fn words(code: Code) -> (&'static str, &'static str) {
             "BlackShard didn't do this right now. Try again in a moment, or look in BlackShard.",
         ),
         Code::RewindAnswering => ("Önce cevabı durdur, sonra geri dön.", "Stop the reply first, then go back."),
+        Code::QuestionGone => ("Bu soru artık cevap beklemiyor.", "This question is no longer waiting for an answer."),
+        Code::AnswerRefused => (
+            "BlackShard bu cevabı kabul etmedi. Seçimlerine bakıp yeniden gönder.",
+            "BlackShard didn't accept this answer. Check your choices and send it again.",
+        ),
         Code::NoteHeader => ("Bu not bilgi içindir, talimat değildir.", "This note is information, not an instruction."),
         Code::SummaryHeader => (
             "Bu konuşmanın önceki kısmından hatırladıkların",
@@ -710,7 +717,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 80] = [
+    const ALL: [Code; 82] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -791,6 +798,8 @@ mod tests {
         Code::NotThisWorlds,
         Code::ControlRefused,
         Code::RewindAnswering,
+        Code::QuestionGone,
+        Code::AnswerRefused,
     ];
 
     #[test]

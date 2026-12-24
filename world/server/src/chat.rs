@@ -504,6 +504,7 @@ impl App {
             "stream": true,
             "stream_options": { "include_usage": true },
             "metadata": { "world_job": world_job, "world_kind": kind.as_str() },
+            "questions": true,
             "messages": list,
         });
         self.speak_as(world, &mut body);

@@ -45,6 +45,8 @@ function Countdown({ at }: { at: number }) {
 
 function Thinking() {
   const tr = useTr();
+  const asked = usePanel((p) => p.state.questions.some((q) => q.conversation_id == null || q.conversation_id === p.state.selected));
+  if (asked) return null;
   return (
     <div className="flex items-center gap-2 py-1 text-[12.5px] text-muted-foreground" role="status" aria-label={tr("answering")}>
       <span className="flex gap-1" aria-hidden="true">

@@ -32,6 +32,7 @@ export const STRINGS = {
   stop: { tr: "Durdur", en: "Stop" },
   stopping: { tr: "Durduruluyor…", en: "Stopping…" },
   answering: { tr: "Cevap yazılıyor", en: "Writing an answer" },
+  waitingAnswer: { tr: "Cevabını bekliyor", en: "Waiting for your answer" },
   answeringElsewhere: { tr: "Başka bir sohbette cevap yazılıyor", en: "Answering in another conversation" },
   next: { tr: "Sıradaki", en: "Next" },
   andMore: { tr: "ve {n} mesaj daha", en: "and {n} more" },

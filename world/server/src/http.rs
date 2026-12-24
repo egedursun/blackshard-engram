@@ -34,7 +34,8 @@ fn status_of(code: Code) -> StatusCode {
     match code {
         Code::BadRequest | Code::TooManyFiles => StatusCode::BAD_REQUEST,
         Code::FilesTooLarge | Code::RequestTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
-        Code::UnknownConversation | Code::UnknownMessage | Code::UnknownFile => StatusCode::NOT_FOUND,
+        Code::UnknownConversation | Code::UnknownMessage | Code::UnknownFile | Code::QuestionGone => StatusCode::NOT_FOUND,
+        Code::AnswerRefused => StatusCode::BAD_REQUEST,
         Code::InvalidKey | Code::KeyInvalidated | Code::KeyExpired | Code::KeyOtherProfile | Code::NotSignedIn | Code::McpUnauthorized => {
             StatusCode::UNAUTHORIZED
         }
@@ -508,6 +509,8 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/made", get(crate::made::made))
         .route("/api/made/file/{id}", get(crate::made::made_file))
         .route("/api/made/where", get(crate::made::made_where))
+        .route("/api/tool-images/{record}/{n}", get(crate::pictures::tool_image))
+        .route("/api/questions/{id}/answer", post(crate::asking::answer))
         .route("/api/attachments/{id}", get(conversations::attachment))
         .route_layer(from_fn_with_state(Arc::clone(&app), origin_gate))
         .layer(DefaultBodyLimit::max(app.rules.api_body_bytes))

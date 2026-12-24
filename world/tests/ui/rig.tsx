@@ -129,6 +129,7 @@ export async function rig(opts: Options = {}): Promise<Rig> {
     clearActivity: vi.fn(async () => ({ deleted: 0 })),
     artifact: vi.fn(async () => "güncel içerik"),
     robots: vi.fn(async () => []),
+    answer: vi.fn(async () => undefined),
   };
   const notified: [string, string][] = [];
   const frames: (() => void)[] = [];

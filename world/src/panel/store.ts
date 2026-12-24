@@ -1,4 +1,4 @@
-import type { ActivityRecord, ProgressView, ApprovalView, ChatState, ConnectionView, ConversationView, Limits, MessageView, PreviewView, ServerEnvelope, Sort, Text, WorldView } from "../protocol";
+import type { ActivityRecord, ProgressView, ApprovalView, QuestionView, ChatState, ConnectionView, ConversationView, Limits, MessageView, PreviewView, ServerEnvelope, Sort, Text, WorldView } from "../protocol";
 import type { SocketState } from "./client";
 import { SIGN_OUT_CODES } from "./desktop";
 
@@ -12,6 +12,7 @@ export type State = {
   world: WorldView | null;
   connection: ConnectionView | null;
   approvals: ApprovalView[];
+  questions: QuestionView[];
   chat: ChatState;
   limits: Limits;
   conversations: ConversationView[];
@@ -43,6 +44,7 @@ export function fresh(): State {
     world: null,
     connection: null,
     approvals: [],
+    questions: [],
     chat: { answering: null, queued: [] },
     limits: NO_LIMITS,
     conversations: [],
@@ -110,7 +112,7 @@ export type Effects = {
   signOut?: Text | null;
   notify?: { kind: "approval" | "wrote" | "trigger" | "robots" | "engram"; body: string; title?: string | null; conversation?: number; count?: number; message?: number };
   read?: number;
-  changed: Set<"status" | "list" | "messages" | "chat" | "approvals" | "notice" | "steps" | "progress" | "collective">;
+  changed: Set<"status" | "list" | "messages" | "chat" | "approvals" | "questions" | "notice" | "steps" | "progress" | "collective">;
 };
 
 const approvalKey = (a: ApprovalView) => `${a.job_id}/${a.call_id ?? a.tool}`;
@@ -140,6 +142,7 @@ export function apply(s: State, env: ServerEnvelope, hidden: boolean): Effects {
       s.world = e.world;
       s.connection = e.connection;
       s.approvals = e.approvals.filter((a) => a.state === "waiting");
+      s.questions = (e.questions ?? []).filter((q) => q.state === "waiting");
       s.chat = e.chat;
       s.limits = e.limits;
       fx.changed.add("status").add("approvals").add("chat");
@@ -163,6 +166,10 @@ export function apply(s: State, env: ServerEnvelope, hidden: boolean): Effects {
       fx.changed.add("approvals");
       break;
     }
+    case "question":
+      s.questions = [...s.questions.filter((q) => q.question_id !== e.question_id), ...(e.state === "waiting" ? [e] : [])];
+      fx.changed.add("questions");
+      break;
     case "chat_state":
       s.chat = { answering: e.answering, queued: e.queued };
       fx.changed.add("chat");

@@ -1,6 +1,7 @@
 pub mod activity;
 pub mod anims;
 pub mod app;
+pub mod asking;
 pub mod blackshard;
 pub mod body;
 pub mod chat;
@@ -33,6 +34,7 @@ pub mod mirror;
 pub mod needs;
 pub mod note;
 pub mod path;
+pub mod pictures;
 pub mod prefs;
 pub mod profile;
 pub mod progress;

@@ -11,6 +11,7 @@ import type {
   PersonSettings,
   Preferences,
   PreferencesPatch,
+  QuestionAnswer,
   SettingsPatch,
   SetupChecks,
   SetupConnection,
@@ -68,6 +69,7 @@ export type Api = {
   clearActivity(): Promise<Deleted>;
   artifact(id: string, format: string): Promise<string>;
   robots(job: string): Promise<CrewView[]>;
+  answer(id: string, answer: QuestionAnswer): Promise<void>;
   background?(conversation: number): Promise<BackgroundView>;
 };
 
@@ -172,6 +174,7 @@ export function httpApi(fetcher: Fetch = (i, init) => fetch(i, init), base = "",
     record: async (id) => unwrap(await life.record(id)),
     clearActivity: async () => unwrap(await life.clear()),
     robots: (job) => call<CrewView[]>("GET", `/api/robots?job=${encodeURIComponent(job)}`),
+    answer: (id, answer) => call<void>("POST", `/api/questions/${encodeURIComponent(id)}/answer`, answer),
     background: (conversation) => call<BackgroundView>("GET", `/api/background?conversation=${conversation}`),
     async artifact(id, format) {
       const r = await fetcher(base + artifactUrl(id, format), { credentials: "same-origin" });
