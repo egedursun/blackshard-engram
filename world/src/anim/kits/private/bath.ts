@@ -9,9 +9,9 @@ import { blend, type Frame, type Held } from "../../frame";
 import { ANKLE } from "../../ik";
 import { headingOf } from "../../path";
 import { crouchBody, nudge } from "../../stance";
-import { CAMERA_HEADING, seated, sitPhase, spotOf } from "../kit";
+import { CAMERA_HEADING, easedWalk, pathOf, seated, sitPhase, spotOf } from "../kit";
 import type { Ctx, FxState, Info, Kit, Live, Phase } from "../types";
-import { fadeHeld, clamp01, even, lookTo, near, partsNamed, pt, reachTo, seg, smooth, stand, step, through, toCam } from "./util";
+import { fadeHeld, clamp01, even, lookTo, near, partsNamed, pt, reachTo, seg, smooth, stand, step, through, toCam, cruise } from "./util";
 
 export const LAUNDRY = { enter: 1.4, loop: 3.0, exit: 1.2, depth: 1.0, turns: 2, roll: 0.16, nod: 0.12, drum: 0.38, stage: 0.72, side: -0.14, back: -0.14 };
 
@@ -581,7 +581,10 @@ function toiletFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   if (q.i === 2) {
     const pre = sitPhase(outIn, g.seat, 0.35, t);
     pre.rootY = TOILET.floor;
-    return step(pre, outFront, q.k);
+    if (!info.cut) return step(pre, outFront, q.k);
+    const f = easedWalk(pathOf([pt(pre.x, pre.y), g.front]), cruise(q.k), TOILET.exit * (marks[3] - marks[2]), t, g.outward);
+    f.rootY = TOILET.floor * (1 - smooth(q.k / 0.7));
+    return f;
   }
   return step(outFront, rest, q.k);
 }

@@ -271,3 +271,10 @@ export function plantTurn(f: Frame, turn: number): Frame {
   }
   return f;
 }
+
+export function cruise(k: number, a = 0.25): number {
+  const q = clamp01(k);
+  const v = 2 * a * (1 - a);
+  const c = q < a ? (q * q) / v : q > 1 - a ? 1 - ((1 - q) * (1 - q)) / v : (q - a / 2) / (1 - a);
+  return even(c);
+}

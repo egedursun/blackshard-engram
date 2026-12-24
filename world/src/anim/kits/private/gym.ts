@@ -6,7 +6,7 @@ import { ANKLE } from "../../ik";
 import { calmBody, nudge } from "../../stance";
 import { SIT, easedWalk, pathOf, seated, sitPhase, spotOf } from "../kit";
 import type { Ctx, FxState, Info, Kit, Live, Phase, Stopped } from "../types";
-import { fadeHeld, clamp01, lookTo, lying, near, pt, reachTo, runBody, seg, smooth, stand, step, even, through } from "./util";
+import { fadeHeld, clamp01, lookTo, lying, near, pt, reachTo, runBody, seg, smooth, stand, step, even, through, cruise } from "./util";
 
 export const PULL = {
   enter: 1.6,
@@ -154,7 +154,7 @@ export const WEIGHTS = {
   hipsAt: 0.68,
   enterMarks: [0, 0.16, 0.24, 0.42, 0.58, 0.76, 1],
   exitMarks: [0, 0.12, 0.26, 0.42, 0.58, 0.74, 1],
-  cutMarks: [0, 0.46, 0.7, 1],
+  cutMarks: [0, 0.55, 0.56, 1],
   take: 0.5,
   rack: 0.6,
 };
@@ -270,18 +270,18 @@ function benchFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
     const q = seg(k, W.cutMarks);
     if (e && e.i === 2) {
       if (q.i === 0) return sitPhase(atFront, g.seat, e.k * (1 - q.k), t);
-      return step(atFront, home, even((k - W.cutMarks[1]) / (1 - W.cutMarks[1])));
+      return benchWalk(g, t, cruise((k - W.cutMarks[1]) / (1 - W.cutMarks[1])), true, W.exit * (1 - W.cutMarks[1]));
     }
-    if (e && e.i === 3 && q.i === 0) return swingOver(g, t, e.k * (1 - q.k));
+    if (e && e.i === 3 && q.i === 0) return q.k < 0.5 ? swingOver(g, t, e.k * (1 - 2 * q.k)) : sitPhase(atFront, g.seat, SIT.turnEnd + (SIT.lowerEnd - SIT.turnEnd) * even(1 - (q.k - 0.5) / 0.5), t);
     if (q.i === 0) {
-      const f = q.k < 0.35 ? blend(info.from ?? restLie(g, t), restLie(g, t, 0), q.k / 0.35) : blend(restLie(g, t, 0), sideSit(g, t), (q.k - 0.35) / 0.65);
-      const lift = Math.sin(Math.PI * clamp01((q.k - 0.2) / 0.7));
+      const f = q.k < 0.3 ? blend(info.from ?? restLie(g, t), restLie(g, t, 0), q.k / 0.3) : blend(restLie(g, t, 0), atFront, (q.k - 0.3) / 0.7);
+      const lift = Math.sin(Math.PI * clamp01((q.k - 0.12) / 0.8));
       const r = f.feet.R;
-      if (r) f.feet.R = { ...r, p: [r.p[0], r.p[1] + 0.6 * lift, r.p[2] + 0.14 * lift], knee: [-0.3, 1, 0.6] };
+      if (r) f.feet.R = { ...r, p: [r.p[0], r.p[1] + 0.55 * lift, r.p[2]], knee: [-0.3, 1, 0.6] };
       return f;
     }
-    if (q.i === 1) return sitPhase(atFront, g.seat, SIT.turnEnd + (SIT.lowerEnd - SIT.turnEnd) * even(1 - q.k), t);
-    return step(atFront, home, even(q.k));
+    if (q.i === 1) return atFront;
+    return benchWalk(g, t, cruise(q.k), true, W.exit * (1 - W.cutMarks[2]));
   }
   const m = W.exitMarks;
   const q = seg(t / W.exit, m);
