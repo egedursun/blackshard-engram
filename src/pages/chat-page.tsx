@@ -60,6 +60,7 @@ import { isRoomIn, isRoomOut, NewRoom, RecipientPicker, RoomDeliveries, RoomPeop
 import { RoomFacesScope, type RoomFace } from "./chat/room/room-parts";
 import { OPEN_THREAD_EVENT } from "@/components/chat/collective/shared";
 import { OfferHeaderLine, OffersScope, useOffers } from "@/components/chat/collective/offers";
+import { MenuContent } from "@/components/ui/menu-content";
 import { RatingPicker, StandingPill, rateable } from "@/components/chat/collective/rating";
 import { BlockButton, ChatTabs, DeliveryNote, NewThread, ReadOnlyNote, ClipSwitches, SpecterPicker, ThreadEmpty, ThreadTitle, priceText } from "./chat/talk/talk-parts";
 import { RetryDialog, RewindDialog } from "./chat/rewind-dialogs";
@@ -391,10 +392,10 @@ export function ChatPage({
               </Menu.Trigger>
             </Tip>
             <Menu.Portal container={floating}>
-              <Menu.Content align="end" sideOffset={4} collisionPadding={12} className="z-[150] min-w-[12rem] max-w-[18rem] rounded-xl bg-popover p-1 shadow-lg ring-1 ring-border/70 outline-none">
+              <MenuContent align="end" sideOffset={4} className="min-w-[12rem] max-w-[18rem] p-1">
                 <MenuItem icon={UserPlus} label={t.chat.talk.room.newThread} onSelect={() => { setRoomPicking(false); setPicking(true); }} />
                 <MenuItem icon={Users} label={t.chat.talk.room.newRoom} onSelect={() => { setPicking(false); setRoomPicking(true); }} />
-              </Menu.Content>
+              </MenuContent>
             </Menu.Portal>
           </Menu.Root>
         ) : (
@@ -538,7 +539,7 @@ export function ChatPage({
                     </button>
                   </Menu.Trigger>
                   <Menu.Portal>
-                    <Menu.Content align="end" sideOffset={6} collisionPadding={12} className="z-[150] min-w-[15rem] rounded-xl bg-popover p-1.5 shadow-lg ring-1 ring-border/70 outline-none">
+                    <MenuContent align="end" sideOffset={6} className="min-w-[15rem] p-1.5">
                       <Menu.Item onSelect={() => (artifacts.view ? artifacts.close() : artifacts.library())} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-[14px] text-foreground outline-none data-[highlighted]:bg-accent/70">
                         <Library className="size-4 text-muted-foreground" /> {t.chat.artifacts.open}
                       </Menu.Item>
@@ -551,7 +552,7 @@ export function ChatPage({
                           </span>
                         </Menu.CheckboxItem>
                       )}
-                    </Menu.Content>
+                    </MenuContent>
                   </Menu.Portal>
                 </Menu.Root>
               )}
