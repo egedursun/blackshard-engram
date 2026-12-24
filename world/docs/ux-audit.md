@@ -63,3 +63,7 @@
 | 21 | Accessibility | The hidden file input had no label; the day separator broke the list; some buttons had only a `title` tooltip. | ARIA | M |
 
 **Fixed.** Every item above is fixed in this work: the reading position is kept and new messages are counted; delete is instant with a 6 s undo; day separators and grouping; an inline streaming caret; visible key hints and a status line; attachments with image previews, a drop target and paste; an expandable queue; a short coloured status; an options menu; starter prompts; one click from the warning to setup; a guided setup with live progress; key help; an offline screen that puts the user first; grouped settings with reset to defaults, validation and an exit guard; a keyboard-driven, resizable activity window; a single-language HUD that hides its hint after first use; shortcuts and a “?” sheet; one plain, consistent voice; zero serious axe violations.
+
+## Desktop product audit: decisions
+
+**D-23, data folder named after the bundle id: not done.** The desktop app keeps the existing `engram-world` data folder for every install, new ones included. Moving the live data folder, the vault master key (which is keyed to the folder path) and the keychain entries on the owner's next install would change his real data without asking, and the audit rated the item a nit. The CSP, first-paint window and version parts of D-21 to D-23 are done.

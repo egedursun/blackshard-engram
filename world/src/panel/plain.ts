@@ -11,7 +11,8 @@ export function plain(markdown: string, limit = PLAIN_LIMIT): string {
       .replace(/^([-*+]|\d+\.)\s+/, "")
       .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
       .replace(/<[^>]*>/g, "")
-      .replace(/[*_`~|]/g, "")
+      .replace(/[*`~|]/g, "")
+      .replace(/(^|[^\p{L}\p{N}_])_+|_+(?=[^\p{L}\p{N}_]|$)/gu, "$1")
       .replace(/\s+/g, " ")
       .trim();
     if (line) lines.push(line);

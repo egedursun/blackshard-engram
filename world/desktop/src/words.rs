@@ -184,6 +184,13 @@ impl Lang {
         }
     }
 
+    pub fn approval_waiting(self, tool: &str) -> String {
+        match self {
+            Lang::Tr => format!("Onay bekliyor: {tool}"),
+            Lang::En => format!("Waiting for approval: {tool}"),
+        }
+    }
+
     pub fn keychain_missing_title(self) -> &'static str {
         match self {
             Lang::Tr => "Anahtar deposu bulunamadı",

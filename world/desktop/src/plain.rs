@@ -38,6 +38,28 @@ fn strip_tags(line: &str) -> String {
     out
 }
 
+fn underscores(line: &str) -> String {
+    let chars: Vec<char> = line.chars().collect();
+    let mut out = String::with_capacity(line.len());
+    let mut i = 0;
+    while i < chars.len() {
+        if chars[i] != '_' {
+            out.push(chars[i]);
+            i += 1;
+            continue;
+        }
+        let start = i;
+        while i < chars.len() && chars[i] == '_' {
+            i += 1;
+        }
+        let inside = start > 0 && chars[start - 1].is_alphanumeric() && chars.get(i).is_some_and(|c| c.is_alphanumeric());
+        if inside {
+            out.extend(&chars[start..i]);
+        }
+    }
+    out
+}
+
 pub fn plain(markdown: &str) -> String {
     let mut words: Vec<String> = Vec::new();
     for raw in markdown.lines() {
@@ -57,7 +79,8 @@ pub fn plain(markdown: &str) -> String {
             _ => line,
         };
         let line = strip_tags(&strip_links(line));
-        let line: String = line.chars().filter(|c| !matches!(c, '*' | '_' | '`' | '~' | '|')).collect();
+        let line = underscores(&line);
+        let line: String = line.chars().filter(|c| !matches!(c, '*' | '`' | '~' | '|')).collect();
         let line = line.split_whitespace().collect::<Vec<_>>().join(" ");
         if !line.is_empty() {
             words.push(line);

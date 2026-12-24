@@ -121,6 +121,7 @@ pub struct App {
     reloaded: Mutex<Option<Instant>>,
     tls: AtomicBool,
     pub metrics: crate::metrics::Metrics,
+    pub waiting: crate::waiting::Waiting,
 }
 
 impl App {
@@ -195,11 +196,16 @@ impl App {
             reloaded: Mutex::new(None),
             tls: AtomicBool::new(false),
             metrics: crate::metrics::Metrics::default(),
+            waiting: crate::waiting::Waiting::default(),
         }))
     }
 
     pub fn tls(&self) -> bool {
         self.tls.load(Ordering::SeqCst)
+    }
+
+    pub fn waiting_approvals(&self, world_id: i64) -> Vec<crate::waiting::WaitingApproval> {
+        self.waiting.of(world_id)
     }
 
     pub fn admin_hash(&self) -> &str {

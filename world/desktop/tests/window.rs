@@ -205,3 +205,13 @@ fn closing_with_a_tray_writes_the_one_time_note() {
     });
     assert!(rx.recv_timeout(Duration::from_secs(30)).unwrap());
 }
+
+#[test]
+fn the_window_appears_after_its_first_paint() {
+    let page: tauri::Url = "http://127.0.0.1:7740/".parse().unwrap();
+    let blank: tauri::Url = "about:blank".parse().unwrap();
+    assert!(shell::paints(true, &page));
+    assert!(!shell::paints(false, &page));
+    assert!(!shell::paints(true, &blank));
+    assert!(shell::FIRST_PAINT_WAIT <= Duration::from_secs(5));
+}
