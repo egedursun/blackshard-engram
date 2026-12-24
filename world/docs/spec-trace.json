@@ -3188,7 +3188,7 @@
      "has": "pub fn body_talk"
     },
     {
-     "at": "server/src/chat.rs:626",
+     "at": "server/src/chat.rs:629",
      "has": "app.body_talk("
     },
     {
@@ -3216,7 +3216,7 @@
      "has": "pub async fn settle"
     },
     {
-     "at": "server/src/chat.rs:618",
+     "at": "server/src/chat.rs:621",
      "has": "app.settle("
     }
    ],
@@ -7935,11 +7935,11 @@
    "text": "The answer streams in pieces but no text is revealed before the last tool animation's turn has finished.",
    "impl": [
     {
-     "at": "server/src/chat.rs:602",
+     "at": "server/src/chat.rs:605",
      "has": "fn gate"
     },
     {
-     "at": "server/src/chat.rs:672",
+     "at": "server/src/chat.rs:675",
      "has": "let mut"
     }
    ],
@@ -7993,7 +7993,7 @@
    "text": "The server downloads BlackShard's file links, serves them itself and rewrites the links in the text; raw links are never streamed.",
    "impl": [
     {
-     "at": "server/src/chat.rs:930",
+     "at": "server/src/chat.rs:933",
      "has": "async fn keep_files"
     },
     {
@@ -8151,11 +8151,11 @@
    "text": "The person can delete a conversation and the activity log; deletion is permanent (rows, index entries and files removed).",
    "impl": [
     {
-     "at": "server/src/chat.rs:985",
+     "at": "server/src/chat.rs:988",
      "has": "pub fn delete_conversation"
     },
     {
-     "at": "server/src/messages.rs:347",
+     "at": "server/src/messages.rs:355",
      "has": "pub fn delete_conversation"
     },
     {
@@ -8246,7 +8246,7 @@
      "has": "pub fn pump"
     },
     {
-     "at": "server/src/chat.rs:829",
+     "at": "server/src/chat.rs:832",
      "has": "let worlds"
     }
    ],
@@ -8296,7 +8296,7 @@
      "has": "pub fn stop"
     },
     {
-     "at": "server/src/chat.rs:872",
+     "at": "server/src/chat.rs:875",
      "has": "Streamed:"
     },
     {
@@ -8612,7 +8612,7 @@
    "text": "A chat request body over 64 MB is not sent and ends as request_too_large.",
    "impl": [
     {
-     "at": "server/src/chat.rs:673",
+     "at": "server/src/chat.rs:676",
      "has": "let streamed"
     },
     {
@@ -8670,11 +8670,11 @@
    "text": "On 401 the key is dropped, requests stop (queued messages wait) and the person is asked for a new key.",
    "impl": [
     {
-     "at": "server/src/chat.rs:914",
+     "at": "server/src/chat.rs:917",
      "has": "reqwest:"
     },
     {
-     "at": "server/src/chat.rs:822",
+     "at": "server/src/chat.rs:825",
      "has": "if let (true, Some(row), Some((code, _, _))) ="
     }
    ],
@@ -8696,7 +8696,7 @@
    "text": "On 429 the server waits Retry-After (bounded) and retries exactly once.",
    "impl": [
     {
-     "at": "server/src/chat.rs:726",
+     "at": "server/src/chat.rs:729",
      "has": "Streamed:"
     },
     {
@@ -8718,7 +8718,7 @@
    "text": "A 502/model_error is shown in the panel with a retry button that answers into the same message.",
    "impl": [
     {
-     "at": "server/src/chat.rs:885",
+     "at": "server/src/chat.rs:888",
      "has": "Streamed:"
     },
     {
@@ -8745,7 +8745,7 @@
    "text": "The world does not retry a 502 itself.",
    "impl": [
     {
-     "at": "server/src/chat.rs:725",
+     "at": "server/src/chat.rs:728",
      "has": "let wait"
     }
    ],
@@ -8762,11 +8762,11 @@
    "text": "On 503 or no connection the request is retried on a 3-step ladder, then BlackShard's error text is shown (e.g. engine not installed).",
    "impl": [
     {
-     "at": "server/src/chat.rs:726",
+     "at": "server/src/chat.rs:729",
      "has": "Streamed:"
     },
     {
-     "at": "server/src/chat.rs:726",
+     "at": "server/src/chat.rs:729",
      "has": "Streamed:"
     }
    ],
@@ -8803,7 +8803,7 @@
    "text": "A stream broken midway keeps the received text with partial status.",
    "impl": [
     {
-     "at": "server/src/chat.rs:872",
+     "at": "server/src/chat.rs:875",
      "has": "Streamed:"
     }
    ],
@@ -8820,11 +8820,11 @@
    "text": "A step limit arrives as model_error and is told apart by step_limit in hook_job_end; its text is shown without retry.",
    "impl": [
     {
-     "at": "server/src/chat.rs:850",
+     "at": "server/src/chat.rs:853",
      "has": "async fn job_end"
     },
     {
-     "at": "server/src/chat.rs:885",
+     "at": "server/src/chat.rs:888",
      "has": "Streamed:"
     }
    ],
@@ -9025,7 +9025,7 @@
      "has": "fn summaries"
     },
     {
-     "at": "server/src/messages.rs:390",
+     "at": "server/src/messages.rs:398",
      "has": "pub fn other_summaries"
     },
     {
@@ -11838,7 +11838,7 @@
      "has": "pub fn may_listen"
     },
     {
-     "at": "server/src/http.rs:554",
+     "at": "server/src/http.rs:559",
      "has": "pub fn tls_acceptor"
     }
    ],
@@ -12383,7 +12383,7 @@
      "has": "pub struct ChatDelta"
     },
     {
-     "at": "server/src/chat.rs:622",
+     "at": "server/src/chat.rs:625",
      "has": "ServerEvent:"
     },
     {
@@ -12626,7 +12626,7 @@
      "has": "ConversationOpen {"
     },
     {
-     "at": "server/src/chat.rs:582",
+     "at": "server/src/chat.rs:585",
      "has": "pub fn conversation_open"
     },
     {
@@ -13039,7 +13039,7 @@
      "has": "let database = tokio::time::timeout(Duration::from_millis(app.rules.health_db_ms), check)"
     },
     {
-     "at": "server/src/http.rs:543",
+     "at": "server/src/http.rs:548",
      "has": ".layer(axum::middleware::from_fn(off_worker))"
     }
    ],
@@ -13532,7 +13532,7 @@
      "has": "<ToggleRow checked={p.sound}"
     },
     {
-     "at": "server/src/prefs.rs:132",
+     "at": "server/src/prefs.rs:138",
      "has": "pub sound: bool,"
     }
    ],
@@ -15264,7 +15264,7 @@
    "text": "Sound defaults to on and is set by the person.",
    "impl": [
     {
-     "at": "server/src/prefs.rs:144",
+     "at": "server/src/prefs.rs:150",
      "has": "pub const DEFAULTS"
     },
     {
@@ -15316,7 +15316,7 @@
    "text": "Without hooks chat still works and its job closes bodiless.",
    "impl": [
     {
-     "at": "server/src/chat.rs:564",
+     "at": "server/src/chat.rs:567",
      "has": "pub(crate) fn check_hooks"
     }
    ],
@@ -15428,7 +15428,7 @@
    "text": "If our API job streams or ends without hook_job_start, hooks count as off for it, it runs bodiless and the reconnect warning shows.",
    "impl": [
     {
-     "at": "server/src/chat.rs:564",
+     "at": "server/src/chat.rs:567",
      "has": "pub(crate) fn check_hooks"
     },
     {
@@ -15449,7 +15449,7 @@
    "text": "If the request ends in an error, no reconnect warning is raised.",
    "impl": [
     {
-     "at": "server/src/chat.rs:885",
+     "at": "server/src/chat.rs:888",
      "has": "Streamed:"
     }
    ],
@@ -15603,7 +15603,7 @@
    "text": "Without hook_job_end, our API job closes when its HTTP request ends.",
    "impl": [
     {
-     "at": "server/src/chat.rs:791",
+     "at": "server/src/chat.rs:794",
      "has": "let _"
     },
     {
@@ -15889,7 +15889,7 @@
    "text": "A metric for API errors.",
    "impl": [
     {
-     "at": "server/src/chat.rs:762",
+     "at": "server/src/chat.rs:765",
      "has": "self.metrics.api_error("
     },
     {
@@ -17638,7 +17638,7 @@
      "has": "unavailable_retry_ms:"
     },
     {
-     "at": "server/src/chat.rs:728",
+     "at": "server/src/chat.rs:731",
      "has": "if *status =="
     }
    ],
@@ -17721,7 +17721,7 @@
      "has": "async fn mcp_gate"
     },
     {
-     "at": "server/src/http.rs:576",
+     "at": "server/src/http.rs:581",
      "has": "pub struct TlsListener"
     },
     {
@@ -24479,7 +24479,7 @@
    "text": "Deleting a world chat deletes its rows and sends nothing to BlackShard; the confirmation says the BlackShard engram chat stays.",
    "impl": [
     {
-     "at": "server/src/messages.rs:371",
+     "at": "server/src/messages.rs:379",
      "has": "DELETE FROM engram_chats WHERE conversation_id = ?1"
     },
     {
@@ -24582,7 +24582,7 @@
      "has": "fn room_ended(&self"
     },
     {
-     "at": "server/src/messages.rs:372",
+     "at": "server/src/messages.rs:380",
      "has": "DELETE FROM engram_rooms WHERE conversation_id = ?1"
     }
    ],
