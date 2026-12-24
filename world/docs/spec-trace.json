@@ -1910,8 +1910,8 @@
      "has": "match tokio::time::timeout_at(deadline + Duration::from_millis(self.rules.hook_ack_grace_ms), rx)"
     },
     {
-     "at": "server/src/offwork.rs:98",
-     "has": "pub fn off_worker<F>(work: F) -> OffWorker<F::Output>"
+     "at": "server/src/offwork.rs:173",
+     "has": "pub fn off_worker<F>(work: F) -> OffWorker<F>"
     }
    ],
    "rust": [
@@ -11312,8 +11312,8 @@
      "has": "store:"
     },
     {
-     "at": "server/src/offwork.rs:98",
-     "has": "pub fn off_worker<F>(work: F) -> OffWorker<F::Output>"
+     "at": "server/src/offwork.rs:173",
+     "has": "pub fn off_worker<F>(work: F) -> OffWorker<F>"
     }
    ],
    "rust": [
