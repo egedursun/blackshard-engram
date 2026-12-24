@@ -286,10 +286,15 @@ describe("scope (spec 1, 3, 3.3, Ek A)", () => {
     const routes = serverRoutes();
     expect(routes.length).toBeGreaterThan(15);
     expect(routes.filter((r) => EDITING.test(r.path))).toEqual([]);
-    expect(routes.filter((r) => /message/.test(r.path)).map((r) => [r.path, r.methods])).toEqual([
+    expect(routes.filter((r) => /message/.test(r.path)).map((r) => [r.path, r.methods]).sort()).toEqual([
       ["/api/conversations/{id}/messages", ["get"]],
+      ["/api/helpers/{run}/{index}/message", ["post"]],
       ["/api/messages/{id}/retry", ["post"]],
     ]);
+    expect(
+      routes.filter((r) => /rewind|truncat|cut|drop/i.test(r.path)).map((r) => [r.path, r.methods]),
+      "R1-10: going back from a person's message (BlackShard's rewind) is the one route that removes later messages; it never edits a message or regenerates an answer",
+    ).toEqual([["/api/rewind", ["get", "post"]]]);
     const screen = [...read("src/protocol/ScreenMessage.ts").matchAll(/"type": "(\w+)"/g)].map((m) => m[1]);
     expect(screen).toContain("send");
     expect(screen.filter((t) => EDITING.test(t))).toEqual([]);

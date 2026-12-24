@@ -239,7 +239,7 @@
     "tests/ui/gates-screen.test.tsx::never edits a sent message in place or regenerates an answer; edit again only copies the text into the composer"
    ],
    "status": "OK",
-   "decision": "Coordinator decision (2026-12-24): 'Yeniden düzenle / Edit again' copies text into the composer as a new message and leaves the history untouched, so it is not message editing and stays in scope."
+   "decision": "Coordinator decision (2026-12-24): 'Yeniden düzenle / Edit again' copies text into the composer as a new message and leaves the history untouched, so it is not message editing and stays in scope. Going back from a person's message (BlackShard's rewind, /api/rewind) removes that message and the ones after it and puts its text back into the composer; it edits nothing in place and regenerates no answer, so it stays in scope under this decision, and the scope gate allows exactly that route."
   },
   {
    "id": "R2-01",
