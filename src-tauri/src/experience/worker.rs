@@ -286,7 +286,7 @@ pub(crate) fn transcribe(state: &AppState, report: &dyn Fn(Progress), data: &Use
             let done = (offset + b).saturating_sub(resumed_at) as f64;
             let rate = done / started.elapsed().as_secs_f64().max(0.001);
             let left = (row.duration_ms * RATE as i64 / 1000) as f64 - (offset + b) as f64;
-            let eta_ms = (rate > 0.0 && left > 0.0 && done > (RATE * 30) as f64).then(|| (left / rate * 1000.0) as i64);
+            let eta_ms = (rate > 0.0 && left > 0.0 && done > (RATE * 30) as f64).then_some((left / rate * 1000.0) as i64);
             report(Progress { id: id.into(), stage: "transcribing".into(), processed_ms, duration_ms: row.duration_ms, eta_ms, downloaded: 0, total: 0 });
         }
         offset += cut;

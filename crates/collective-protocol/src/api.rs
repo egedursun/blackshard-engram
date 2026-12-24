@@ -602,6 +602,62 @@ pub fn normalize_credit_key(text: &str) -> Option<String> {
     Some(format!("{CREDIT_KEY_PREFIX}-{}", groups.join("-")))
 }
 
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct SpecterPerson {
+    pub id: String,
+    pub price_micro: Option<i64>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct SpecterSetting {
+    pub id: String,
+    #[serde(default)]
+    pub kind: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    pub on: bool,
+    pub price_micro: i64,
+    pub everyone: bool,
+    pub people: Vec<SpecterPerson>,
+    pub workspace: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode: Option<SpecterMode>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum SpecterMode {
+    Soft,
+    Hard,
+    #[serde(other)]
+    Unknown,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct SpecterSettings {
+    pub paused: bool,
+    pub specters: Vec<SpecterSetting>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ProfileCard {
+    pub name: String,
+    pub photo: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct PublicProfile {
+    pub id: String,
+    pub name: String,
+    pub photo: Option<String>,
+    #[serde(default)]
+    pub public_key: String,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -689,60 +745,4 @@ mod tests {
         assert_eq!([paths::CREDIT_KEYS, paths::CREDIT_KEYS_VERIFY, paths::BALANCE, paths::LEDGER, paths::DEV_TOP_UP], ["/v1/credit-keys", "/v1/credit-keys/verify", "/v1/credit-keys/balance", "/v1/credit-keys/ledger", "/v1/dev/top-up"]);
         assert!(is_chunk_id(&chunk) && !is_chunk_id(&chunk[1..]) && !is_chunk_id(&chunk.to_uppercase()));
     }
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-pub struct SpecterPerson {
-    pub id: String,
-    pub price_micro: Option<i64>,
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-pub struct SpecterSetting {
-    pub id: String,
-    #[serde(default)]
-    pub kind: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub description: Option<String>,
-    pub on: bool,
-    pub price_micro: i64,
-    pub everyone: bool,
-    pub people: Vec<SpecterPerson>,
-    pub workspace: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub mode: Option<SpecterMode>,
-}
-
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum SpecterMode {
-    Soft,
-    Hard,
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-pub struct SpecterSettings {
-    pub paused: bool,
-    pub specters: Vec<SpecterSetting>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub model: Option<String>,
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-pub struct ProfileCard {
-    pub name: String,
-    pub photo: Option<String>,
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-pub struct PublicProfile {
-    pub id: String,
-    pub name: String,
-    pub photo: Option<String>,
-    #[serde(default)]
-    pub public_key: String,
 }
