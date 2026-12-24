@@ -434,7 +434,7 @@ export function SettingsDialog() {
               <p data-save-state className="flex min-w-0 items-center gap-2 text-[12px] text-muted-foreground" aria-live="polite">
                 {!isServer && (blocked || dirty) && <span className={cn("size-2 shrink-0 rounded-full", blocked ? "bg-destructive" : "bg-warning")} aria-hidden="true" />}
                 {!isServer && !dirty && justSaved && <Check className="size-3.5 shrink-0 text-success" aria-hidden="true" />}
-                <span className={cn("truncate", blocked ? "text-destructive" : dirty ? "text-warning" : "")}>{note && dirty ? note : status}</span>
+                <span className={cn("leading-tight", blocked ? "text-destructive" : dirty ? "text-warning" : "")}>{note && dirty ? note : status}</span>
               </p>
             </div>
             <div className="flex shrink-0 gap-2">

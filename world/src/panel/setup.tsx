@@ -412,7 +412,7 @@ function Stages({ at }: { at: number }) {
             >
               {state === "done" ? <Check className="size-3.5" strokeWidth={3} aria-hidden="true" /> : i + 1}
             </span>
-            <span className={cn("min-w-0 truncate text-[12px] font-medium", state === "current" ? "text-foreground" : "text-muted-foreground")}>{tr(k)}</span>
+            <span className={cn("min-w-0 text-[12px] leading-tight font-medium", state === "current" ? "text-foreground" : "text-muted-foreground")}>{tr(k)}</span>
             {i < STAGES.length - 1 && <span aria-hidden="true" className={cn("h-px min-w-3 flex-1", i < at ? "bg-success/40" : "bg-border")} />}
           </li>
         );

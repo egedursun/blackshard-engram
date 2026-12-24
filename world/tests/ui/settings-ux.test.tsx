@@ -88,7 +88,7 @@ describe("settings that guide and protect", () => {
     await settle();
     expect(r.c.ui.settingsOpen).toBe(true);
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /Değişiklikleri at/ }));
-    expect(screen.getByRole("dialog").querySelector("[data-save-state]")!.textContent).toBe("Değişiklikler kaydedince uygulanır");
+    expect(screen.getByRole("dialog").querySelector("[data-save-state]")!.textContent).toBe("Kaydedince uygulanır");
   });
 
   it("plays soft sounds made in code, only when the sound setting is on", async () => {

@@ -21,7 +21,7 @@ export function ValueRow({ label, value, secret = false }: { label: string; valu
   return (
     <div className="flex items-center gap-3 rounded-lg bg-background/50 py-1.5 pr-1.5 pl-3 ring-1 ring-inset ring-border/60">
       <span className="w-[112px] shrink-0 text-[12px] text-muted-foreground">{label}</span>
-      <code data-selectable className={cn("min-w-0 flex-1 truncate font-mono text-[12.5px] text-foreground", secret && "text-brand-lavender")}>{value}</code>
+      <code data-selectable title={value} className={cn("min-w-0 flex-1 font-mono [overflow-wrap:anywhere] text-[12.5px] text-foreground", secret && "text-brand-lavender")}>{value}</code>
       <CopyButton text={value} />
     </div>
   );

@@ -39,8 +39,8 @@ export function Choice({ selected, onSelect, title, note, meta, disabled }: { se
     >
       <Radio selected={selected} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13.5px] font-medium text-foreground">{title}</span>
-        {note && <span className="block truncate text-[12px] text-muted-foreground">{note}</span>}
+        <span className="block text-[13.5px] font-medium text-foreground [overflow-wrap:anywhere]">{title}</span>
+        {note && <span className="mt-0.5 block text-[12px] leading-[1.35] text-muted-foreground">{note}</span>}
       </span>
       {meta}
     </button>
