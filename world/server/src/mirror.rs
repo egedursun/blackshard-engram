@@ -44,23 +44,46 @@ pub struct RoomRow {
 
 impl RoomRow {
     pub fn names(&self) -> Vec<String> {
-        self.people.iter().map(|p| if p.name.trim().is_empty() { p.id.chars().take(12).collect() } else { p.name.clone() }).collect()
+        self.people
+            .iter()
+            .map(|p| {
+                if p.name.trim().is_empty() {
+                    p.id.chars().take(12).collect()
+                } else {
+                    p.name.clone()
+                }
+            })
+            .collect()
     }
 }
 
 fn room_of_row(r: &rusqlite::Row) -> Sql<RoomRow> {
     let people: String = r.get(4)?;
-    Ok(RoomRow { world_id: r.get(0)?, room_id: r.get(1)?, chat_id: r.get(2)?, conversation_id: r.get(3)?, people: serde_json::from_str(&people).unwrap_or_default(), updated_at: r.get(5)? })
+    Ok(RoomRow {
+        world_id: r.get(0)?,
+        room_id: r.get(1)?,
+        chat_id: r.get(2)?,
+        conversation_id: r.get(3)?,
+        people: serde_json::from_str(&people).unwrap_or_default(),
+        updated_at: r.get(5)?,
+    })
 }
 
 const ROOM_COLUMNS: &str = "world_id, room_id, chat_id, conversation_id, people, updated_at";
 
 pub fn room(conn: &Connection, world: i64, room_id: &str) -> Sql<Option<RoomRow>> {
-    conn.query_row(&format!("SELECT {ROOM_COLUMNS} FROM engram_rooms WHERE world_id = ?1 AND room_id = ?2"), params![world, room_id], room_of_row).optional()
+    conn.query_row(
+        &format!("SELECT {ROOM_COLUMNS} FROM engram_rooms WHERE world_id = ?1 AND room_id = ?2"),
+        params![world, room_id],
+        room_of_row,
+    )
+    .optional()
 }
 
 pub fn rooms_of_conversation(conn: &Connection, conversation: i64, limit: usize) -> Sql<Vec<RoomRow>> {
-    let mut stmt = conn.prepare(&format!("SELECT {ROOM_COLUMNS} FROM engram_rooms WHERE conversation_id = ?1 ORDER BY updated_at DESC, room_id LIMIT ?2"))?;
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {ROOM_COLUMNS} FROM engram_rooms WHERE conversation_id = ?1 ORDER BY updated_at DESC, room_id LIMIT ?2"
+    ))?;
     let rows = stmt.query_map(params![conversation, limit as i64], room_of_row)?;
     rows.collect()
 }
@@ -83,13 +106,23 @@ fn object_of(result: &str) -> Option<Value> {
 }
 
 pub fn room_id_of(value: &Value) -> Option<String> {
-    value.get("room_id").and_then(Value::as_str).map(str::trim).filter(|c| !c.is_empty() && c.len() <= crate::rules::CHAT_ID_MAX && c.chars().all(|ch| ch.is_ascii_alphanumeric())).map(str::to_string)
+    value
+        .get("room_id")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|c| !c.is_empty() && c.len() <= crate::rules::CHAT_ID_MAX && c.chars().all(|ch| ch.is_ascii_alphanumeric()))
+        .map(str::to_string)
 }
 
 fn ids_of(value: Option<&Value>) -> Vec<String> {
     value
         .and_then(Value::as_array)
-        .map(|l| l.iter().filter_map(|v| v.as_str().or_else(|| v.get("id").and_then(Value::as_str))).map(|s| s.trim().to_lowercase()).collect())
+        .map(|l| {
+            l.iter()
+                .filter_map(|v| v.as_str().or_else(|| v.get("id").and_then(Value::as_str)))
+                .map(|s| s.trim().to_lowercase())
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -569,12 +602,24 @@ impl App {
         let people: Vec<RoomPerson> = match (name, found.get("people").and_then(Value::as_array)) {
             (ROOM_OPEN_TOOL, Some(list)) => list
                 .iter()
-                .filter_map(|p| Some(RoomPerson { id: p.get("id")?.as_str()?.to_string(), name: p.get("name").and_then(Value::as_str).unwrap_or("").to_string() }))
+                .filter_map(|p| {
+                    Some(RoomPerson {
+                        id: p.get("id")?.as_str()?.to_string(),
+                        name: p.get("name").and_then(Value::as_str).unwrap_or("").to_string(),
+                    })
+                })
                 .take(ROOM_PEOPLE_MAX)
                 .collect(),
             _ => stored.as_ref().map(|r| r.people.clone()).unwrap_or_default(),
         };
-        let row = RoomRow { world_id: world, room_id, chat_id: chat_id.to_string(), conversation_id: conversation, people, updated_at: now_ms() };
+        let row = RoomRow {
+            world_id: world,
+            room_id,
+            chat_id: chat_id.to_string(),
+            conversation_id: conversation,
+            people,
+            updated_at: now_ms(),
+        };
         if remember_room(db, &row).is_ok() {
             self.note("engram_room", &[("conversation", Field::Num(conversation))]);
         }

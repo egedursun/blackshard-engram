@@ -563,7 +563,11 @@ fn person(n: usize) -> Value {
 }
 
 fn room_tool(name: &str, input: Value, result: Value) -> FakeTool {
-    FakeTool { name: name.into(), input, result: result.to_string() }
+    FakeTool {
+        name: name.into(),
+        input,
+        result: result.to_string(),
+    }
 }
 
 const ROOM: &str = "r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0";
@@ -571,16 +575,25 @@ const ROOM_CHAT: &str = "roomchat01";
 
 async fn opened(sc: &mut Scene, people: usize) -> i64 {
     sc.fake.engram_chat("k1", ROOM_CHAT, &"a".repeat(32), "Ayşe");
-    let add: Vec<Value> = (0..people).map(|n| json!({ "id": format!("{n:02x}").repeat(16), "specters": ["expert"], "price": 1 })).collect();
+    let add: Vec<Value> = (0..people)
+        .map(|n| json!({ "id": format!("{n:02x}").repeat(16), "specters": ["expert"], "price": 1 }))
+        .collect();
     let listed: Vec<Value> = (0..people).map(person).collect();
     sc.fake.turn(Turn {
         answer: "Odayı kurdum.".into(),
-        tools: vec![room_tool("engram_room_open", json!({ "add": add }), json!({ "chat_id": ROOM_CHAT, "room_id": ROOM, "people": listed }))],
+        tools: vec![room_tool(
+            "engram_room_open",
+            json!({ "add": add }),
+            json!({ "chat_id": ROOM_CHAT, "room_id": ROOM, "people": listed }),
+        )],
         ..Turn::default()
     });
     let c = ask(sc, "Bir oda kur", None, "Odayı kurdum.").await;
     let (world, db) = (sc.world, sc.w.app.clone());
-    eventually("the room is kept", || mirror::room(&db.db(), world, ROOM).unwrap().is_some_and(|r| r.conversation_id == c)).await;
+    eventually("the room is kept", || {
+        mirror::room(&db.db(), world, ROOM).unwrap().is_some_and(|r| r.conversation_id == c)
+    })
+    .await;
     c
 }
 
@@ -589,11 +602,23 @@ async fn a_room_is_kept_from_the_tool_results_and_named_in_the_next_job_of_that_
     let mut sc = scene(rules()).await;
     let c = opened(&mut sc, 3).await;
     let kept = mirror::room(&sc.w.app.db(), sc.world, ROOM).unwrap().unwrap();
-    assert_eq!((kept.chat_id.as_str(), kept.people.len(), kept.names()), (ROOM_CHAT, 3, vec!["Kişi 0".to_string(), "Kişi 1".into(), "Kişi 2".into()]));
-    assert!(mirror::chat(&sc.w.app.db(), sc.world, ROOM_CHAT).unwrap().is_some_and(|r| r.conversation_id == c), "the room's replies are mirrored like any engram chat");
+    assert_eq!(
+        (kept.chat_id.as_str(), kept.people.len(), kept.names()),
+        (ROOM_CHAT, 3, vec!["Kişi 0".to_string(), "Kişi 1".into(), "Kişi 2".into()])
+    );
+    assert!(
+        mirror::chat(&sc.w.app.db(), sc.world, ROOM_CHAT)
+            .unwrap()
+            .is_some_and(|r| r.conversation_id == c),
+        "the room's replies are mirrored like any engram chat"
+    );
     sc.fake.turn(Turn {
         answer: "Odaya yazdım.".into(),
-        tools: vec![room_tool("engram_room_ask", json!({ "room_id": ROOM, "to": "all", "message": "Önceliğiniz ne?" }), json!({ "chat_id": ROOM_CHAT, "room_id": ROOM, "to": [person(0)["id"], person(1)["id"], person(2)["id"]], "held_credits": 6 }))],
+        tools: vec![room_tool(
+            "engram_room_ask",
+            json!({ "room_id": ROOM, "to": "all", "message": "Önceliğiniz ne?" }),
+            json!({ "chat_id": ROOM_CHAT, "room_id": ROOM, "to": [person(0)["id"], person(1)["id"], person(2)["id"]], "held_credits": 6 }),
+        )],
         ..Turn::default()
     });
     ask(&mut sc, "Odaya sor", Some(c), "Odaya yazdım.").await;
@@ -602,18 +627,45 @@ async fn a_room_is_kept_from_the_tool_results_and_named_in_the_next_job_of_that_
     assert!(again.updated_at >= kept.updated_at);
     let job = sc.w.jobs(sc.world).into_iter().find(|j| j.conversation_id == Some(c)).unwrap();
     let soon = || tokio::time::Instant::now() + std::time::Duration::from_millis(sc.w.app.rules.note_ms);
-    let note = sc.w.app.note_for(&store::JobRow { kind: JobKind::Chat, ..job.clone() }, soon()).await;
-    assert!(note.contains(ROOM) && note.contains("Kişi 0, Kişi 1, Kişi 2"), "a follow-up carries the room_id, so the agent writes to the same room: {note}");
+    let note =
+        sc.w.app
+            .note_for(
+                &store::JobRow {
+                    kind: JobKind::Chat,
+                    ..job.clone()
+                },
+                soon(),
+            )
+            .await;
+    assert!(
+        note.contains(ROOM) && note.contains("Kişi 0, Kişi 1, Kişi 2"),
+        "a follow-up carries the room_id, so the agent writes to the same room: {note}"
+    );
     assert!(note.contains(&crate::text::say(crate::text::Code::NoteRooms, crate::text::Lang::Tr)));
     for kind in [JobKind::RobotReport, JobKind::Wake] {
-        assert!(sc.w.app.note_for(&store::JobRow { kind, ..job.clone() }, soon()).await.contains(ROOM), "{kind:?} jobs hear about the rooms too");
+        assert!(
+            sc.w.app.note_for(&store::JobRow { kind, ..job.clone() }, soon()).await.contains(ROOM),
+            "{kind:?} jobs hear about the rooms too"
+        );
     }
     for kind in [JobKind::Trigger, JobKind::EngramReply, JobKind::AppChat] {
-        assert!(!sc.w.app.note_for(&store::JobRow { kind, ..job.clone() }, soon()).await.contains(ROOM), "{kind:?} jobs don't");
+        assert!(
+            !sc.w.app.note_for(&store::JobRow { kind, ..job.clone() }, soon()).await.contains(ROOM),
+            "{kind:?} jobs don't"
+        );
     }
-    let response = sc.w.http.delete(sc.w.url(&format!("/api/conversations/{c}"))).header("cookie", format!("engram_world={}", sc.cookie)).send().await.unwrap();
+    let response =
+        sc.w.http
+            .delete(sc.w.url(&format!("/api/conversations/{c}")))
+            .header("cookie", format!("engram_world={}", sc.cookie))
+            .send()
+            .await
+            .unwrap();
     assert!(response.status().is_success());
-    assert!(mirror::room(&sc.w.app.db(), sc.world, ROOM).unwrap().is_none(), "the room goes with the World conversation");
+    assert!(
+        mirror::room(&sc.w.app.db(), sc.world, ROOM).unwrap().is_none(),
+        "the room goes with the World conversation"
+    );
 }
 
 #[test]
@@ -625,21 +677,72 @@ fn the_note_names_the_five_newest_rooms_of_the_chat() {
     let conversation = store::add_conversation(&conn, w, "t").unwrap();
     let other = store::add_conversation(&conn, w, "o").unwrap();
     for n in 0..7 {
-        mirror::remember_room(&conn, &mirror::RoomRow { world_id: w, room_id: format!("room{n}"), chat_id: "c".into(), conversation_id: conversation, people: vec![mirror::RoomPerson { id: "p".into(), name: format!("Kişi {n}") }], updated_at: n }).unwrap();
+        mirror::remember_room(
+            &conn,
+            &mirror::RoomRow {
+                world_id: w,
+                room_id: format!("room{n}"),
+                chat_id: "c".into(),
+                conversation_id: conversation,
+                people: vec![mirror::RoomPerson {
+                    id: "p".into(),
+                    name: format!("Kişi {n}"),
+                }],
+                updated_at: n,
+            },
+        )
+        .unwrap();
     }
-    mirror::remember_room(&conn, &mirror::RoomRow { world_id: w, room_id: "elsewhere".into(), chat_id: "c".into(), conversation_id: other, people: Vec::new(), updated_at: 99 }).unwrap();
-    let found: Vec<String> = mirror::rooms_of_conversation(&conn, conversation, crate::rules::RULES.note_rooms).unwrap().into_iter().map(|r| r.room_id).collect();
+    mirror::remember_room(
+        &conn,
+        &mirror::RoomRow {
+            world_id: w,
+            room_id: "elsewhere".into(),
+            chat_id: "c".into(),
+            conversation_id: other,
+            people: Vec::new(),
+            updated_at: 99,
+        },
+    )
+    .unwrap();
+    let found: Vec<String> = mirror::rooms_of_conversation(&conn, conversation, crate::rules::RULES.note_rooms)
+        .unwrap()
+        .into_iter()
+        .map(|r| r.room_id)
+        .collect();
     assert_eq!(found, ["room6", "room5", "room4", "room3", "room2"]);
 }
 
 #[test]
 fn seats_follow_the_stored_room_and_the_call_capped_at_nine_people() {
     let ids: Vec<String> = (0..9).map(|n| format!("{n:02x}").repeat(16)).collect();
-    let stored = mirror::RoomRow { world_id: 1, room_id: "r".into(), chat_id: "c".into(), conversation_id: 1, people: ids.iter().map(|id| mirror::RoomPerson { id: id.clone(), name: String::new() }).collect(), updated_at: 0 };
-    let nine = mirror::seats(None, "engram_room_open", &json!({ "add": ids.iter().map(|id| json!({ "id": id })).collect::<Vec<_>>() })).unwrap();
+    let stored = mirror::RoomRow {
+        world_id: 1,
+        room_id: "r".into(),
+        chat_id: "c".into(),
+        conversation_id: 1,
+        people: ids
+            .iter()
+            .map(|id| mirror::RoomPerson {
+                id: id.clone(),
+                name: String::new(),
+            })
+            .collect(),
+        updated_at: 0,
+    };
+    let nine = mirror::seats(
+        None,
+        "engram_room_open",
+        &json!({ "add": ids.iter().map(|id| json!({ "id": id })).collect::<Vec<_>>() }),
+    )
+    .unwrap();
     assert_eq!((nine.people, nine.lit.len()), (9, 9), "nine people give nine silhouettes");
     let out = mirror::seats(Some(&stored), "engram_room_open", &json!({ "remove": [ids[4]] })).unwrap();
-    assert_eq!((out.people, out.lit.len(), out.lit.contains(&4)), (9, 8, false), "one taken out fades, eight stay");
+    assert_eq!(
+        (out.people, out.lit.len(), out.lit.contains(&4)),
+        (9, 8, false),
+        "one taken out fades, eight stay"
+    );
     let asked = mirror::seats(Some(&stored), "engram_room_ask", &json!({ "room_id": "r", "to": [ids[1], ids[3]] })).unwrap();
     assert_eq!((asked.people, asked.lit), (9, vec![1, 3]), "only the two asked glow");
     let everyone = mirror::seats(Some(&stored), "engram_room_ask", &json!({ "room_id": "r", "to": "all" })).unwrap();
@@ -656,14 +759,30 @@ async fn the_room_animations_carry_how_many_sit_at_the_table_and_who_is_lit() {
     let from = sc.s.seen.len();
     sc.fake.turn(Turn {
         answer: "İkisine sordum.".into(),
-        tools: vec![room_tool("engram_room_ask", json!({ "room_id": ROOM, "to": [person(1)["id"], person(3)["id"]], "message": "Siz?" }), json!({ "chat_id": ROOM_CHAT, "room_id": ROOM, "to": [person(1)["id"], person(3)["id"]], "held_credits": 4 }))],
+        tools: vec![room_tool(
+            "engram_room_ask",
+            json!({ "room_id": ROOM, "to": [person(1)["id"], person(3)["id"]], "message": "Siz?" }),
+            json!({ "chat_id": ROOM_CHAT, "room_id": ROOM, "to": [person(1)["id"], person(3)["id"]], "held_credits": 4 }),
+        )],
         ..Turn::default()
     });
     ask(&mut sc, "İkisine sor", Some(c), "İkisine sordum.").await;
-    let start = sc.s.seen.iter().skip(from).find(|v| v["event"]["type"] == "animation_start" && v["event"]["animation"] == "engram_room_ask").cloned().expect("the ask plays at the obsidian table");
+    let start =
+        sc.s.seen
+            .iter()
+            .skip(from)
+            .find(|v| v["event"]["type"] == "animation_start" && v["event"]["animation"] == "engram_room_ask")
+            .cloned()
+            .expect("the ask plays at the obsidian table");
     assert_eq!(start["event"]["people"], json!(4));
     assert_eq!(start["event"]["lit"], json!([1, 3]));
     assert_eq!(start["event"]["item"].as_str().map(|i| i.starts_with("obsidian_table")), Some(true));
-    let plain = sc.s.seen.iter().find(|v| v["event"]["type"] == "animation_start" && v["event"]["animation"] == "think");
-    assert!(plain.is_none_or(|v| v["event"].get("people").is_none()), "other animations leave the fields out");
+    let plain =
+        sc.s.seen
+            .iter()
+            .find(|v| v["event"]["type"] == "animation_start" && v["event"]["animation"] == "think");
+    assert!(
+        plain.is_none_or(|v| v["event"].get("people").is_none()),
+        "other animations leave the fields out"
+    );
 }

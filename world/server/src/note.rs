@@ -65,7 +65,11 @@ fn rooms(app: &App, job: &JobRow) -> Option<Said> {
         return None;
     }
     let lines: Vec<String> = found.iter().map(|r| format!("- {}: {}", r.room_id, r.names().join(", "))).collect();
-    Some(Said::text(format!("{}\n{}", say(Code::NoteRooms, app.lang_of_world(job.world_id)), lines.join("\n"))))
+    Some(Said::text(format!(
+        "{}\n{}",
+        say(Code::NoteRooms, app.lang_of_world(job.world_id)),
+        lines.join("\n")
+    )))
 }
 
 pub fn wants_note(kind: JobKind) -> bool {
