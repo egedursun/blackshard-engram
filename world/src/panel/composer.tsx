@@ -1,7 +1,8 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, WifiOff } from "lucide-react";
 
-import { Composer as ComposerView, type ComposerFile, type ComposerHint, type ComposerLabels } from "../ui/chat/composer";
+import { Composer as ComposerView, type ComposerFile, type ComposerHint, type ComposerLabels, type Dictation } from "../ui/chat/composer";
+import { canRecord, Recorder, RecorderError, type RecorderFailure } from "../ui/chat/recorder";
 import { extOf } from "../ui/chat/media";
 import { size, type Pending } from "./controller";
 import { useController, usePanel, useTr } from "./hooks";
@@ -22,7 +23,9 @@ export function kindKey(name: string, mime: string): Key {
 }
 
 export function chipOf(p: Pending, lang: Lang, tr: (k: Key, v?: Record<string, string | number>) => string): ComposerFile {
-  const note = p.error ? say(lang, p.error) || tr("chipFailed") : `${tr(kindKey(p.name, p.mime))} · ${size(p.size)}`;
+  const chars = p.view?.chars;
+  const counted = chars != null ? (chars === 1 ? tr("charsOne") : tr("charsMany", { n: chars.toLocaleString(lang === "tr" ? "tr-TR" : "en-GB") })) : size(p.size);
+  const note = p.error ? say(lang, p.error) || tr("chipFailed") : `${tr(kindKey(p.name, p.mime))} · ${counted}`;
   return { key: p.key, name: p.name, note, ready: p.view !== null, preview: p.preview, mime: p.mime, failed: p.error !== null };
 }
 
@@ -61,6 +64,61 @@ function Status() {
   );
 }
 
+const MIC_ERRORS: Record<RecorderFailure, Key> = { denied: "micDenied", missing: "micMissing", busy: "micBusy", unsupported: "micUnsupported" };
+
+function useDictation(): Dictation {
+  const c = useController();
+  const tr = useTr();
+  const lang = usePanel((p) => p.ui.lang);
+  const selected = usePanel((p) => p.state.selected);
+  const recorder = useRef<Recorder | null>(null);
+  const [recording, setRecording] = useState<Dictation["recording"]>(null);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [available] = useState(() => canRecord());
+  const finish = useRef<() => void>(() => undefined);
+  useEffect(() => () => recorder.current?.cancel(), []);
+  useEffect(() => {
+    recorder.current?.cancel();
+    setRecording(null);
+    setError(null);
+  }, [selected]);
+  finish.current = () => {
+    const r = recorder.current;
+    if (!r?.recording) return;
+    setRecording(null);
+    setSending(true);
+    void r
+      .stop(lang === "tr" ? "ses-kaydi" : "recording")
+      .then((file) => (file ? c.dictate(file) : undefined))
+      .finally(() => setSending(false));
+  };
+  return {
+    available,
+    recording,
+    sending,
+    error,
+    labels: { start: tr("micStart"), discard: tr("micDiscard"), send: tr("micSend"), recording: tr("micRecording"), sending: tr("micSending") },
+    onStart: () => {
+      setError(null);
+      const r = recorder.current ?? new Recorder();
+      recorder.current = r;
+      r.start(
+        (tick) => setRecording({ elapsedMs: tick.elapsedMs, levels: tick.levels }),
+        () => finish.current(),
+      ).then(
+        () => setRecording((x) => x ?? { elapsedMs: 0, levels: [] }),
+        (e) => setError(tr(e instanceof RecorderError ? MIC_ERRORS[e.reason] : "micBusy")),
+      );
+    },
+    onDiscard: () => {
+      recorder.current?.cancel();
+      setRecording(null);
+    },
+    onSend: () => finish.current(),
+  };
+}
+
 export function Composer() {
   const c = useController();
   const tr = useTr();
@@ -74,6 +132,7 @@ export function Composer() {
   const block = usePanel((p) => p.sendBlock());
   const files = useMemo(() => pending.map((p) => chipOf(p, lang, tr)), [pending, lang, tr]);
   const running = answering !== null;
+  const mic = useDictation();
   const labels: ComposerLabels = useMemo(
     () => ({
       placeholder: block ? tr(block) : tr("placeholder"),
@@ -128,6 +187,7 @@ export function Composer() {
       status={<Status />}
       inputRef={c.setComposer}
       attachOff={attachOff}
+      mic={mic}
     />
   );
 }

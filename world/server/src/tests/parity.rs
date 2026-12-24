@@ -7,9 +7,20 @@ use super::body::{paced, scene, Scene};
 use crate::testkit::{FakeApproval, FakeTool, Turn};
 
 async fn call(sc: &Scene, path: &str) -> (u16, Value, String) {
-    let response = sc.w.http.get(sc.w.url(path)).header("cookie", format!("engram_world={}", sc.cookie)).send().await.unwrap();
+    let response =
+        sc.w.http
+            .get(sc.w.url(path))
+            .header("cookie", format!("engram_world={}", sc.cookie))
+            .send()
+            .await
+            .unwrap();
     let status = response.status().as_u16();
-    let disposition = response.headers().get("content-disposition").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+    let disposition = response
+        .headers()
+        .get("content-disposition")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .to_string();
     let text = response.text().await.unwrap_or_default();
     (status, serde_json::from_str(&text).unwrap_or(Value::String(text)), disposition)
 }
@@ -35,10 +46,17 @@ async fn asked(sc: &mut Scene, text: &str, conversation: Option<i64>) -> Value {
     }
     let from = sc.s.seen.len();
     sc.s.say(said).await;
-    let person = after(sc, from, "the person's message", |v| v["event"]["type"] == "message" && v["event"]["role"] == "person" && v["event"]["text"] == text).await;
+    let person = after(sc, from, "the person's message", |v| {
+        v["event"]["type"] == "message" && v["event"]["role"] == "person" && v["event"]["text"] == text
+    })
+    .await;
     let c = person["event"]["conversation_id"].clone();
     after(sc, from, "the answer", |v| {
-        v["event"]["type"] == "message" && v["event"]["role"] == "agent" && v["event"]["conversation_id"] == c && v["event"]["status"] != "streaming" && v["event"]["status"] != "queued"
+        v["event"]["type"] == "message"
+            && v["event"]["role"] == "agent"
+            && v["event"]["conversation_id"] == c
+            && v["event"]["status"] != "streaming"
+            && v["event"]["status"] != "queued"
     })
     .await
 }
@@ -46,39 +64,70 @@ async fn asked(sc: &mut Scene, text: &str, conversation: Option<i64>) -> Value {
 #[tokio::test(flavor = "multi_thread")]
 async fn an_answer_carries_its_tokens_and_how_long_it_took() {
     let mut sc = scene(paced(20)).await;
-    sc.fake.turn(Turn { answer: "Kısa cevap".into(), prompt_tokens: Some(40), ..Turn::default() });
+    sc.fake.turn(Turn {
+        answer: "Kısa cevap".into(),
+        prompt_tokens: Some(40),
+        ..Turn::default()
+    });
     let done = asked(&mut sc, "say", None).await;
     assert_eq!(done["event"]["usage"], json!({ "prompt": 40, "completion": 2, "total": 42 }));
     assert!(done["event"]["took_ms"].as_i64().unwrap() >= 0);
     let c = done["event"]["conversation_id"].as_i64().unwrap();
     let (_, page, _) = call(&sc, &format!("/api/conversations/{c}/messages?offset=0")).await;
     let list = page["messages"].as_array().unwrap();
-    assert!(list[0]["usage"].is_null() && list[0]["took_ms"].is_null(), "the person's own message has no usage");
+    assert!(
+        list[0]["usage"].is_null() && list[0]["took_ms"].is_null(),
+        "the person's own message has no usage"
+    );
     assert_eq!(list[1]["usage"]["total"], 42);
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_list_shows_the_last_message_and_an_unread_answer_until_it_is_read() {
     let mut sc = scene(paced(20)).await;
-    sc.fake.turn(Turn { answer: "Deniz **feneri** yanıyor".into(), ..Turn::default() });
+    sc.fake.turn(Turn {
+        answer: "Deniz **feneri** yanıyor".into(),
+        ..Turn::default()
+    });
     let done = asked(&mut sc, "fener", None).await;
     let c = done["event"]["conversation_id"].as_i64().unwrap();
     let (_, page, _) = call(&sc, "/api/conversations").await;
-    let row = page["conversations"].as_array().unwrap().iter().find(|v| v["conversation_id"] == c).unwrap().clone();
-    assert_eq!(row["preview"], json!({ "role": "agent", "text": "Deniz feneri yanıyor", "status": "done", "files": 0 }));
+    let row = page["conversations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["conversation_id"] == c)
+        .unwrap()
+        .clone();
+    assert_eq!(
+        row["preview"],
+        json!({ "role": "agent", "text": "Deniz feneri yanıyor", "status": "done", "files": 0 })
+    );
     assert_eq!(row["unread"], true);
     assert!(page["unread"].as_i64().unwrap() >= 1);
     let before = page["unread"].as_i64().unwrap();
     let from = sc.s.seen.len();
     sc.s.say(json!({ "type": "read", "conversation_id": c })).await;
-    let read = after(&mut sc, from, "the read row", |v| v["event"]["type"] == "conversation" && v["event"]["conversation_id"] == c && v["event"]["preview"]["role"] == "agent").await;
+    let read = after(&mut sc, from, "the read row", |v| {
+        v["event"]["type"] == "conversation" && v["event"]["conversation_id"] == c && v["event"]["preview"]["role"] == "agent"
+    })
+    .await;
     assert_eq!(read["event"]["unread"], false);
     let (_, page, _) = call(&sc, "/api/conversations").await;
     assert_eq!(page["unread"].as_i64().unwrap(), before - 1);
-    sc.fake.turn(Turn { answer: "İkinci".into(), ..Turn::default() });
+    sc.fake.turn(Turn {
+        answer: "İkinci".into(),
+        ..Turn::default()
+    });
     asked(&mut sc, "devam", Some(c)).await;
     let (_, page, _) = call(&sc, "/api/conversations").await;
-    let row = page["conversations"].as_array().unwrap().iter().find(|v| v["conversation_id"] == c).unwrap().clone();
+    let row = page["conversations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["conversation_id"] == c)
+        .unwrap()
+        .clone();
     assert_eq!(row["unread"], true, "a new answer after the person wrote is unread again");
 }
 
@@ -88,19 +137,32 @@ async fn an_approval_names_the_command_and_the_conversation_it_waits_in() {
     let gate = Arc::new(Notify::new());
     sc.fake.turn(Turn {
         answer: "Çalıştı".into(),
-        tools: vec![FakeTool { name: "shell_run".into(), input: json!({ "command": "ls -la /tmp" }), result: json!({ "output": "x", "exit_code": 0 }).to_string() }],
-        approvals: vec![FakeApproval { tool: 0, state: "allowed", gate: Some(gate.clone()) }],
+        tools: vec![FakeTool {
+            name: "shell_run".into(),
+            input: json!({ "command": "ls -la /tmp" }),
+            result: json!({ "output": "x", "exit_code": 0 }).to_string(),
+        }],
+        approvals: vec![FakeApproval {
+            tool: 0,
+            state: "allowed",
+            gate: Some(gate.clone()),
+        }],
         ..Turn::default()
     });
     sc.s.say(json!({ "type": "send", "text": "komut" })).await;
-    let person = sc.s.until("the person's message", |v| v["event"]["type"] == "message" && v["event"]["text"] == "komut").await;
-    let waiting = sc.s.until("the approval", |v| v["event"]["type"] == "approval" && v["event"]["state"] == "waiting").await;
+    let person =
+        sc.s.until("the person's message", |v| v["event"]["type"] == "message" && v["event"]["text"] == "komut")
+            .await;
+    let waiting =
+        sc.s.until("the approval", |v| v["event"]["type"] == "approval" && v["event"]["state"] == "waiting")
+            .await;
     let input: Value = serde_json::from_str(waiting["event"]["input"].as_str().unwrap()).unwrap();
     assert_eq!(input["command"], "ls -la /tmp");
     assert_eq!(waiting["event"]["conversation_id"], person["event"]["conversation_id"]);
     assert!(waiting["event"]["robot"].is_null());
     gate.notify_one();
-    sc.s.until("settled", |v| v["event"]["type"] == "approval" && v["event"]["state"] == "allowed").await;
+    sc.s.until("settled", |v| v["event"]["type"] == "approval" && v["event"]["state"] == "allowed")
+        .await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -109,8 +171,16 @@ async fn an_artifact_is_read_back_from_blackshard_at_its_latest_version() {
     sc.fake.turn(Turn {
         answer: "Yazdım".into(),
         tools: vec![
-            FakeTool { name: "artifact_create".into(), input: json!({ "title": "Notlar", "kind": "document", "content": "ilk sürüm v1" }), result: json!({ "artifact": { "id": "a1", "title": "Notlar", "kind": "document", "version": 1 } }).to_string() },
-            FakeTool { name: "artifact_str_replace".into(), input: json!({ "id": "a1", "old_str": "v1", "new_str": "v2 düzeltildi" }), result: json!({ "artifact": { "id": "a1", "title": "Notlar", "kind": "document", "version": 2 } }).to_string() },
+            FakeTool {
+                name: "artifact_create".into(),
+                input: json!({ "title": "Notlar", "kind": "document", "content": "ilk sürüm v1" }),
+                result: json!({ "artifact": { "id": "a1", "title": "Notlar", "kind": "document", "version": 1 } }).to_string(),
+            },
+            FakeTool {
+                name: "artifact_str_replace".into(),
+                input: json!({ "id": "a1", "old_str": "v1", "new_str": "v2 düzeltildi" }),
+                result: json!({ "artifact": { "id": "a1", "title": "Notlar", "kind": "document", "version": 2 } }).to_string(),
+            },
         ],
         ..Turn::default()
     });
@@ -131,7 +201,11 @@ async fn every_tool_step_is_pushed_to_the_screen_when_it_starts_and_when_it_ends
     let mut sc = scene(paced(20)).await;
     sc.fake.turn(Turn {
         answer: "Aradım".into(),
-        tools: vec![FakeTool { name: "web_search".into(), input: json!({ "query": "fener" }), result: json!({ "results": [{ "title": "Fener", "url": "https://example.com/f" }] }).to_string() }],
+        tools: vec![FakeTool {
+            name: "web_search".into(),
+            input: json!({ "query": "fener" }),
+            result: json!({ "results": [{ "title": "Fener", "url": "https://example.com/f" }] }).to_string(),
+        }],
         ..Turn::default()
     });
     let from = sc.s.seen.len();
@@ -154,8 +228,16 @@ async fn an_answer_lists_the_robots_it_sent_with_their_reports() {
         run: Some(crate::testkit::FakeRun {
             run_id: "r-crew".into(),
             robots: vec![
-                crate::testkit::FakeRobot { title: "Kaynak bul".into(), report: "üç kaynak".into(), ..Default::default() },
-                crate::testkit::FakeRobot { title: "Özetle".into(), report: "kısa özet".into(), ..Default::default() },
+                crate::testkit::FakeRobot {
+                    title: "Kaynak bul".into(),
+                    report: "üç kaynak".into(),
+                    ..Default::default()
+                },
+                crate::testkit::FakeRobot {
+                    title: "Özetle".into(),
+                    report: "kısa özet".into(),
+                    ..Default::default()
+                },
             ],
             wait: true,
         }),
@@ -189,7 +271,10 @@ async fn a_message_tells_whether_it_reached_out_or_a_named_trigger_brought_it() 
         )
         .unwrap();
     }
-    let id = sc.w.app.deliver(sc.world, "Günaydın, özet hazır.", crate::wake::ORIGIN_TRIGGER, Some("tj")).unwrap();
+    let id =
+        sc.w.app
+            .deliver(sc.world, "Günaydın, özet hazır.", crate::wake::ORIGIN_TRIGGER, Some("tj"))
+            .unwrap();
     let view = crate::store::message(&sc.w.app.db(), id).unwrap().unwrap();
     assert_eq!((view.origin.as_deref(), view.origin_title.as_deref()), (Some("trigger"), Some("Sabah özeti")));
 }
@@ -200,27 +285,117 @@ async fn a_drawing_in_progress_pushes_its_stage_and_percent_from_blackshards_fee
     let hold = Arc::new(Notify::new());
     sc.fake.turn(Turn {
         answer: "Çizdim".into(),
-        tools: vec![FakeTool { name: "draw".into(), input: json!({ "title": "Fener", "prompt": "gece" }), result: json!({ "drawing_id": "d1", "title": "Fener" }).to_string() }],
+        tools: vec![FakeTool {
+            name: "draw".into(),
+            input: json!({ "title": "Fener", "prompt": "gece" }),
+            result: json!({ "drawing_id": "d1", "title": "Fener" }).to_string(),
+        }],
         progress: vec![("load".into(), 0.1), ("draw".into(), 0.4), ("draw".into(), 0.8)],
         progress_hold: Some(hold.clone()),
         ..Turn::default()
     });
     let from = sc.s.seen.len();
     sc.s.say(json!({ "type": "send", "text": "çiz" })).await;
-    let last = after(&mut sc, from, "the last progress", |v| v["event"]["type"] == "progress" && v["event"]["progress"] == 0.8).await;
+    let last = after(&mut sc, from, "the last progress", |v| {
+        v["event"]["type"] == "progress" && v["event"]["progress"] == 0.8
+    })
+    .await;
     assert_eq!((last["event"]["tool"].clone(), last["event"]["stage"].clone()), (json!("draw"), json!("draw")));
-    let step = sc.s.seen[from..].iter().find(|v| v["event"]["type"] == "step" && v["event"]["name"] == "draw").cloned().unwrap();
+    let step = sc.s.seen[from..]
+        .iter()
+        .find(|v| v["event"]["type"] == "step" && v["event"]["name"] == "draw")
+        .cloned()
+        .unwrap();
     assert_eq!(last["event"]["job_id"], step["event"]["job_id"]);
     hold.notify_one();
-    after(&mut sc, from, "the answer", |v| v["event"]["type"] == "message" && v["event"]["role"] == "agent" && v["event"]["status"] == "done").await;
+    after(&mut sc, from, "the answer", |v| {
+        v["event"]["type"] == "message" && v["event"]["role"] == "agent" && v["event"]["status"] == "done"
+    })
+    .await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn notification_kinds_can_be_turned_off_one_by_one() {
     let sc = scene(paced(20)).await;
-    let r = sc.w.http.patch(sc.w.url("/api/preferences")).header("cookie", format!("engram_world={}", sc.cookie)).json(&json!({ "alerts": { "robots": false } })).send().await.unwrap();
+    let r =
+        sc.w.http
+            .patch(sc.w.url("/api/preferences"))
+            .header("cookie", format!("engram_world={}", sc.cookie))
+            .json(&json!({ "alerts": { "robots": false } }))
+            .send()
+            .await
+            .unwrap();
     let body: Value = r.json().await.unwrap();
     assert_eq!(body["alerts"], json!({ "waiting": true, "triggers": true, "proactive": true, "robots": false }));
     let (_, again, _) = call(&sc, "/api/preferences").await;
     assert_eq!(again["alerts"]["robots"], false);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_chosen_reasoning_effort_goes_with_every_chat_request() {
+    let mut sc = scene(paced(20)).await;
+    asked(&mut sc, "önce", None).await;
+    assert!(
+        sc.fake.chats().last().unwrap().0.get("reasoning_effort").is_none(),
+        "nothing is sent until the person picks one"
+    );
+    let r =
+        sc.w.http
+            .patch(sc.w.url("/api/preferences"))
+            .header("cookie", format!("engram_world={}", sc.cookie))
+            .json(&json!({ "effort": "high" }))
+            .send()
+            .await
+            .unwrap();
+    assert_eq!(r.json::<Value>().await.unwrap()["effort"], "high");
+    asked(&mut sc, "sonra", None).await;
+    assert_eq!(sc.fake.chats().last().unwrap().0["reasoning_effort"], "high");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_dictated_recording_goes_to_blackshard_as_input_audio() {
+    let mut sc = scene(paced(20)).await;
+    let response =
+        sc.w.http
+            .post(sc.w.url("/api/attachments?name=kayit.webm"))
+            .header("cookie", format!("engram_world={}", sc.cookie))
+            .header("content-type", "audio/webm")
+            .body(vec![26, 69, 223, 163])
+            .send()
+            .await
+            .unwrap();
+    let a: Value = response.json().await.unwrap();
+    let from = sc.s.seen.len();
+    sc.s.say(json!({ "type": "send", "text": "", "attachments": [a["attachment_id"]] })).await;
+    after(&mut sc, from, "the answer", |v| {
+        v["event"]["type"] == "message" && v["event"]["role"] == "agent" && v["event"]["status"] == "done"
+    })
+    .await;
+    let body = sc.fake.chats().last().unwrap().0.clone();
+    let parts = body["messages"].as_array().unwrap().last().unwrap()["content"].clone();
+    assert_eq!(parts[0]["type"], "input_audio");
+    assert_eq!(parts[0]["input_audio"]["format"], "webm");
+    assert_eq!(parts[0]["input_audio"]["data"], "GkXfow==");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_attached_text_document_says_how_many_characters_it_has() {
+    let sc = scene(paced(20)).await;
+    let up = |name: &'static str, mime: &'static str, bytes: Vec<u8>| {
+        sc.w.http
+            .post(sc.w.url(&format!("/api/attachments?name={name}")))
+            .header("cookie", format!("engram_world={}", sc.cookie))
+            .header("content-type", mime)
+            .body(bytes)
+            .send()
+    };
+    let text: Value = up("not.md", "text/markdown", "Merhaba dünya".as_bytes().to_vec())
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(text["chars"], 13);
+    let image: Value = up("a.png", "image/png", vec![137, 80, 78, 71]).await.unwrap().json().await.unwrap();
+    assert!(image["chars"].is_null());
 }

@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
-import { AlertTriangle, ArrowUp, ListPlus, Loader2, Paperclip, Square, X, Zap } from "lucide-react";
+import { AlertTriangle, ArrowUp, Check, ListPlus, Loader2, Mic, Paperclip, Square, X, Zap } from "lucide-react";
 
 import { cn } from "../utils";
 import { Keys } from "../kbd";
@@ -30,6 +30,48 @@ export type ComposerLabels = {
 };
 
 export type ComposerHint = { keys: string[]; label: string };
+
+export type Dictation = {
+  available: boolean;
+  recording: { elapsedMs: number; levels: number[] } | null;
+  sending: boolean;
+  error: string | null;
+  labels: { start: string; discard: string; send: string; recording: string; sending: string };
+  onStart: () => void;
+  onDiscard: () => void;
+  onSend: () => void;
+};
+
+function clock(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+function Recording({ mic }: { mic: Dictation }) {
+  const r = mic.recording!;
+  return (
+    <div data-recording role="group" aria-label={mic.labels.recording} className="flex items-center gap-3 px-2 py-1.5">
+      <span className="relative flex size-2.5 shrink-0" aria-hidden="true">
+        <span className="absolute inline-flex size-full animate-ping rounded-full bg-destructive/60 motion-reduce:animate-none" />
+        <span className="relative inline-flex size-2.5 rounded-full bg-destructive" />
+      </span>
+      <span data-recording-clock className="text-[13px] text-foreground/90 tabular-nums" role="timer" aria-label={`${mic.labels.recording} ${clock(r.elapsedMs)}`}>
+        {clock(r.elapsedMs)}
+      </span>
+      <div className="flex h-8 min-w-0 flex-1 items-center gap-[2px] overflow-hidden" aria-hidden="true">
+        {r.levels.map((v, i) => (
+          <span key={i} className="w-[3px] shrink-0 rounded-full bg-brand-cyan/70" style={{ height: `${Math.max(12, Math.min(100, v * 160))}%` }} />
+        ))}
+      </div>
+      <button type="button" data-action="discard-recording" onClick={mic.onDiscard} aria-label={mic.labels.discard} title={mic.labels.discard} className="grid size-9 cursor-pointer place-items-center rounded-full text-muted-foreground ring-1 ring-inset ring-border outline-none transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring">
+        <X className="size-4" aria-hidden="true" />
+      </button>
+      <button type="button" data-action="send-recording" onClick={mic.onSend} aria-label={mic.labels.send} title={mic.labels.send} className="grid size-9 cursor-pointer place-items-center rounded-full bg-gradient-to-br from-brand-violet to-brand-cyan text-white outline-none transition-[filter] hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring">
+        <Check className="size-4" aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
 
 function Chip({ file, labels, onRemove }: { file: ComposerFile; labels: ComposerLabels; onRemove: (key: ComposerFile["key"]) => void }) {
   const Icon = iconOf(file.name, file.mime ?? "");
@@ -87,6 +129,7 @@ export function Composer({
   status,
   inputRef,
   attachOff = null,
+  mic,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -103,6 +146,7 @@ export function Composer({
   status?: ReactNode;
   inputRef?: (el: HTMLTextAreaElement | null) => void;
   attachOff?: string | null;
+  mic?: Dictation;
 }) {
   const hintId = useId();
   const area = useRef<HTMLTextAreaElement>(null);
@@ -140,6 +184,9 @@ export function Composer({
             ))}
           </ul>
         )}
+        {mic?.recording ? (
+          <Recording mic={mic} />
+        ) : (
         <div className="flex items-end gap-1.5">
           <Tip content={attachOff ?? labels.attach} align="start">
             <button type="button" onClick={() => picker.current?.click()} disabled={attachOff !== null} aria-label={attachOff ?? labels.attach} title={attachOff ?? undefined} className={iconButton}>
@@ -189,6 +236,13 @@ export function Composer({
             aria-describedby={hintId}
             className="max-h-60 min-h-9 flex-1 resize-none bg-transparent px-1.5 py-2 text-[14.5px] leading-6 text-foreground outline-none scrollbar-thin placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted-foreground/80"
           />
+          {mic?.available && !running && (
+            <Tip content={mic.sending ? mic.labels.sending : mic.labels.start}>
+              <button type="button" data-action="dictate" onClick={mic.onStart} disabled={mic.sending || attachOff !== null} aria-label={mic.sending ? mic.labels.sending : mic.labels.start} className={iconButton}>
+                {mic.sending ? <Loader2 className="size-[18px] animate-spin" aria-hidden="true" /> : <Mic className="size-[18px]" aria-hidden="true" />}
+              </button>
+            </Tip>
+          )}
           {running && (
             <Tip content={labels.sendNowHint}>
               <button
@@ -231,6 +285,12 @@ export function Composer({
             </button>
           </Tip>
         </div>
+        )}
+        {mic?.error && (
+          <p data-mic-error role="alert" className="px-2 pt-1.5 pb-0.5 text-[12px] text-destructive">
+            {mic.error}
+          </p>
+        )}
       </form>
       <div data-composer-foot className="flex min-h-5 items-center justify-between gap-3 px-1.5 text-[11.5px] text-muted-foreground">
         <span className="min-w-0 truncate" aria-live="polite">

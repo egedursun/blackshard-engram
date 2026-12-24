@@ -10,6 +10,7 @@ import { Segmented } from "../segmented";
 import { CodeBlock } from "./code-block";
 import { Markdown } from "./markdown";
 import { useCopy } from "./use-copy";
+import { SelectionAsk, useAsk } from "./selection-ask";
 
 export type ArtifactKind = "document" | "code" | "html" | "svg" | "slides" | "sheet";
 
@@ -380,12 +381,14 @@ function Preview({ a, content }: { a: Artifact; content: string }) {
   return <SheetView content={content} />;
 }
 
-export function ArtifactViewer({ artifact, open, onClose }: { artifact: Artifact; open: boolean; onClose: () => void }) {
+export function ArtifactViewer({ artifact, open, onClose, running = false }: { artifact: Artifact; open: boolean; onClose: () => void; running?: boolean }) {
   const t = useUi();
   const lang = useLang();
   const [view, setView] = useState<"preview" | "source">("preview");
   const sourceOnly = artifact.kind === "code";
   const { content, state } = useLatest(artifact, open);
+  const ask = useAsk();
+  const [body, setBody] = useState<HTMLDivElement | null>(null);
   const shown = useMemo(() => ({ ...artifact, content }), [artifact, content]);
   const meta = [metaOf(shown, t), artifact.op ? t.artifacts.ops[artifact.op] : null, artifact.at ? relativeTime(lang, artifact.at) : null].filter(Boolean).join(" · ");
   return (
@@ -414,12 +417,17 @@ export function ArtifactViewer({ artifact, open, onClose }: { artifact: Artifact
             <CopyContent content={content} />
             <Downloads a={artifact} content={content} />
           </div>
+          {running && (
+            <p data-artifact-writing role="status" className="flex items-center gap-2 border-b border-border/60 bg-brand-cyan/[0.06] px-6 py-2 text-[12px] text-brand-cyan">
+              <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden="true" /> {t.artifacts.writing}
+            </p>
+          )}
           {state === "stale" && (
             <p data-artifact-stale role="status" className="flex items-center gap-2 border-b border-border/60 bg-warning/[0.06] px-6 py-2 text-[12px] text-warning">
               <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" /> {t.artifacts.staleNote}
             </p>
           )}
-          <div className="relative min-h-0 flex-1 overflow-y-auto px-6 py-5 scrollbar-thin">
+          <div ref={setBody} data-selectable className="relative min-h-0 flex-1 overflow-y-auto px-6 py-5 scrollbar-thin">
             {state === "loading" && content !== null && (
               <p role="status" className="mb-3 flex items-center gap-2 text-[12px] text-muted-foreground">
                 <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> {t.artifacts.updating}
@@ -442,14 +450,32 @@ export function ArtifactViewer({ artifact, open, onClose }: { artifact: Artifact
             )}
           </div>
         </div>
+        {ask && (
+          <SelectionAsk
+            root={body}
+            label={t.artifacts.ask}
+            onAsk={(text) => {
+              onClose();
+              ask(text, artifact.title);
+            }}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );
 }
 
-export function ArtifactCard({ artifact, running, loading }: { artifact: Artifact | null; running?: boolean; loading?: boolean }) {
+const AUTO_OPENED = new Set<string>();
+
+export function ArtifactCard({ artifact, running, loading, autoOpen = false }: { artifact: Artifact | null; running?: boolean; loading?: boolean; autoOpen?: boolean }) {
   const t = useUi();
   const [open, setOpen] = useState(false);
+  const autoKey = artifact ? `${artifact.id ?? artifact.title}` : "";
+  useEffect(() => {
+    if (!autoOpen || !autoKey || AUTO_OPENED.has(autoKey)) return;
+    AUTO_OPENED.add(autoKey);
+    setOpen(true);
+  }, [autoOpen, autoKey]);
   if (!artifact) {
     return loading ? (
       <div className="flex w-full max-w-md items-center gap-3 rounded-xl bg-background/40 px-3 py-2.5 text-[12.5px] text-muted-foreground ring-1 ring-inset ring-border/70" role="status">
@@ -478,7 +504,7 @@ export function ArtifactCard({ artifact, running, loading }: { artifact: Artifac
         </span>
         <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
       </button>
-      {open && <ArtifactViewer artifact={artifact} open={open} onClose={() => setOpen(false)} />}
+      {open && <ArtifactViewer artifact={artifact} open={open} running={running} onClose={() => setOpen(false)} />}
     </>
   );
 }

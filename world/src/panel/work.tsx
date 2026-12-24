@@ -13,6 +13,7 @@ import { cn } from "../ui/utils";
 import { humanTool } from "../presence/human";
 import { took } from "../life/format";
 import { useController, usePanel } from "./hooks";
+import { t } from "./strings";
 
 
 export function toolIcon(name: string): LucideIcon | undefined {
@@ -51,6 +52,8 @@ export function rememberPreview(id: number, url: string): void {
 }
 
 export function SentFiles({ attachments }: { attachments: AttachmentView[] }) {
+  const lang = usePanel((p) => p.ui.lang);
+  const chars = (n: number) => t(lang, n === 1 ? "charsOne" : "charsMany", { n: n.toLocaleString(lang === "tr" ? "tr-TR" : "en-GB") });
   if (!attachments.length) return null;
   return (
     <ul data-sent className="flex w-full max-w-[85%] flex-col items-end gap-2">
@@ -66,7 +69,7 @@ export function SentFiles({ attachments }: { attachments: AttachmentView[] }) {
             ) : kind === "audio" ? (
               <AudioPlayer url={url} name={a.name} size={a.size} className="ml-auto" />
             ) : (
-              <FileCard url={url} name={a.name} size={a.size} mime={a.mime} className="my-0" />
+              <FileCard url={url} name={a.name} size={a.size} mime={a.mime} note={a.chars != null ? chars(a.chars) : undefined} className="my-0" />
             )}
           </li>
         );
@@ -170,7 +173,7 @@ function useWhole(records: ActivityRecord[] | null): { whole: ActivityRecord[]; 
   return useMemo(() => ({ whole: mine.map((r) => (r.shortened ? (full.get(r.id) ?? r) : r)), loading: missing.length > 0 }), [mine, full, missing.length]);
 }
 
-function Artifacts({ records, loading }: { records: ActivityRecord[]; loading: boolean }) {
+function Artifacts({ records, loading, live }: { records: ActivityRecord[]; loading: boolean; live: boolean }) {
   const steps: ArtifactStep[] = useMemo(() => records.filter((r) => ARTIFACT_TOOLS.includes(r.name)).map((r) => ({ name: r.name, input: r.input, result: r.result, status: r.status, at: r.ended_at ?? r.started_at })), [records]);
   const made = useMemo(() => artifactsOf(steps), [steps]);
   const running = steps.some((r) => r.status === "running");
@@ -178,7 +181,7 @@ function Artifacts({ records, loading }: { records: ActivityRecord[]; loading: b
   return (
     <div data-artifacts className={cn("flex flex-col gap-2")}>
       {made.map((a, i) => (
-        <ArtifactCard key={a.id ?? `n${i}`} artifact={a} running={running && i === made.length - 1} />
+        <ArtifactCard key={a.id ?? `n${i}`} artifact={a} running={running && i === made.length - 1} autoOpen={live && running && i === made.length - 1 && a.op === "create"} />
       ))}
     </div>
   );
@@ -222,7 +225,7 @@ export const AgentWork = memo(function AgentWork({ job, live, text = "", childre
         <CiteProvider value={cites.cite}>{children}</CiteProvider>
       </MadeMetaProvider>
       {!live && <Sources list={cites.list} />}
-      <Artifacts records={whole} loading={loading} />
+      <Artifacts records={whole} loading={loading} live={live} />
     </>
   );
 });

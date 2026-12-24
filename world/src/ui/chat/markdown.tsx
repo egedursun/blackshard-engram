@@ -8,6 +8,8 @@ import { CodeBlock } from "./code-block";
 import { DrawingCard, FileCard, SongCard } from "./media";
 import { fileOf, safeLink, type FileRef } from "./files";
 import { CitationLink, sourceKey, useCitation, useCites } from "./sources";
+import { LinkFailed, useOpenLink } from "./open-link";
+import { ImageIcon } from "lucide-react";
 
 const REMARK_PLUGINS = [remarkGfm];
 
@@ -20,10 +22,36 @@ function textOf(node: ReactNode): string {
 }
 
 function ExternalLink({ href, children }: { href: string; children: ReactNode }) {
+  const link = useOpenLink();
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer nofollow" title={href} className="cursor-pointer text-brand-cyan underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none">
-      {children}
-    </a>
+    <>
+      <a href={href} onClick={link.onClick(href)} target="_blank" rel="noopener noreferrer nofollow" title={href} className="cursor-pointer text-brand-cyan underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none">
+        {children}
+      </a>
+      <LinkFailed show={link.failed === href} className="ml-1.5" />
+    </>
+  );
+}
+
+function ImageLink({ href, alt }: { href: string; alt: string }) {
+  const t = useUi();
+  const link = useOpenLink();
+  return (
+    <>
+      <a
+        data-image-link
+        href={href}
+        onClick={link.onClick(href)}
+        target="_blank"
+        rel="noopener noreferrer nofollow"
+        title={href}
+        className="inline-flex max-w-full items-center gap-1.5 rounded-md bg-background/50 px-2 py-0.5 align-baseline text-[13px] text-brand-cyan ring-1 ring-inset ring-border/60 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      >
+        <ImageIcon className="size-3.5 shrink-0" aria-hidden="true" />
+        <span className="[overflow-wrap:anywhere]">{t.links.image(alt)}</span>
+      </a>
+      <LinkFailed show={link.failed === href} className="ml-1.5" />
+    </>
   );
 }
 
@@ -63,6 +91,7 @@ function Img({ src, alt }: { src?: unknown; alt?: string }) {
   const t = useUi();
   const target = safeLink(typeof src === "string" ? src : undefined);
   if (target && target.startsWith("/api/files/")) return <FileLink href={target} label={alt ?? ""} image />;
+  if (target && /^https?:/i.test(target)) return <ImageLink href={target} alt={alt ?? ""} />;
   return <span>{alt || t.markdown.image}</span>;
 }
 
@@ -95,8 +124,8 @@ const components: Components = {
       <table className="w-full border-collapse text-[13.5px]">{children}</table>
     </div>
   ),
-  th: ({ children }) => <th className="border-b border-border px-2 py-1.5 text-left font-medium text-foreground">{children}</th>,
-  td: ({ children }) => <td className="border-b border-border/50 px-2 py-1.5 align-top">{children}</td>,
+  th: ({ children }) => <th className="min-w-[7rem] border-b border-border px-2 py-1.5 text-left font-medium text-foreground">{children}</th>,
+  td: ({ children }) => <td className="min-w-[7rem] border-b border-border/50 px-2 py-1.5 align-top">{children}</td>,
   input: ({ checked, type }) => (type === "checkbox" ? <TaskBox checked={Boolean(checked)} /> : null),
 };
 

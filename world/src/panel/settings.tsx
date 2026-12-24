@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { AlarmClock, Check, Footprints, HeartPulse, Loader2, MessagesSquare, Moon, Network, Palette, RotateCcw, Timer, Undo2, Volume2, type LucideIcon } from "lucide-react";
 
-import type { PersonSettings, Preferences, PreferencesPatch, SettingsPatch, WakeUnit } from "../protocol";
+import type { Effort, PersonSettings, Preferences, PreferencesPatch, SettingsPatch, WakeUnit } from "../protocol";
 import { Alert } from "../ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 import { InlineError } from "../ui/inline-error";
@@ -42,7 +42,7 @@ const TABS: { key: Tab; label: Key; body: Key; icon: LucideIcon; group: Section 
   { key: "connections", label: "tabServer", body: "tabServerBody", icon: Network, group: "server" },
 ];
 
-export const TAB_ALIAS: Record<string, Tab> = { items: "movement", wake: "life", chats: "memory", sound: "look", character: "look", language: "look", listen: "connections", notifications: "look" };
+export const TAB_ALIAS: Record<string, Tab> = { items: "movement", wake: "life", chats: "memory", sound: "look", character: "look", language: "look", listen: "connections", notifications: "look", thinking: "memory" };
 
 const UNITS: [WakeUnit, Key][] = [
   ["minute", "unitMinute"],
@@ -80,7 +80,18 @@ export const DEFAULTS = {
   body: null,
   sound: true,
   alerts: { waiting: true, triggers: true, proactive: true, robots: true },
+  effort: null as Effort | null,
 };
+
+const EFFORTS: { value: Effort | null; label: Key; note: Key }[] = [
+  { value: null, label: "effortAuto", note: "effortAutoNote" },
+  { value: "minimal", label: "effortMinimal", note: "effortMinimalNote" },
+  { value: "low", label: "effortLow", note: "effortLowNote" },
+  { value: "medium", label: "effortMedium", note: "effortMediumNote" },
+  { value: "high", label: "effortHigh", note: "effortHighNote" },
+  { value: "xhigh", label: "effortXhigh", note: "effortXhighNote" },
+  { value: "max", label: "effortMax", note: "effortMaxNote" },
+];
 
 const RESETTABLE: Tab[] = ["movement", "needs", "life", "memory", "look"];
 
@@ -95,7 +106,7 @@ export function restored(tab: Tab, e: Edits): Edits {
     case "life":
       return { ...e, settings: { ...s, leisure: D.leisure, leisure_gap_min: D.leisure_gap_min, leisure_gap_max: D.leisure_gap_max, wake: { ...D.wake } } };
     case "memory":
-      return { ...e, settings: { ...s, summary_every: D.summary_every, context_tokens: D.context_tokens, show_app_chats: D.show_app_chats } };
+      return { ...e, settings: { ...s, summary_every: D.summary_every, context_tokens: D.context_tokens, show_app_chats: D.show_app_chats }, prefs: { ...e.prefs, effort: D.effort } };
     case "look":
       return { settings: { ...s, body: D.body }, prefs: { ...e.prefs, sound: D.sound, alerts: { ...D.alerts } } };
     default:
@@ -307,6 +318,13 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
                 onChange={(v) => setS({ context_tokens: v })}
               />
             </Group>
+          </Field>
+          <Field title={tr("effortTitle")} description={tr("effortHint")}>
+            <div role="radiogroup" aria-label={tr("effortTitle")} data-effort className="grid gap-2">
+              {EFFORTS.map((o) => (
+                <Choice key={o.label} selected={(p.effort ?? null) === o.value} onSelect={() => setP({ effort: o.value })} title={tr(o.label)} note={tr(o.note)} />
+              ))}
+            </div>
           </Field>
           <Field title={tr("appChatsTitle")} description={tr("appChatsTitleHint")}>
             <Group>

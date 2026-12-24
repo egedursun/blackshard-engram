@@ -1126,7 +1126,6 @@ pub fn path_clearance(path: &[Point], boxes: &[crate::layout::Rect]) -> f64 {
         .fold(f64::INFINITY, f64::min)
 }
 
-
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Asked {
     pub input: Option<String>,

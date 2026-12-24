@@ -146,7 +146,16 @@ export function rememberConnection(win: Window | null | undefined, connection: n
   }
 }
 
-export type Shell = { keys: Keys; notify?: Notify; askPermission?: () => void; admin?: AdminHeaders; world?: (world: number | null) => void };
+export type Opener = (url: string) => Promise<boolean>;
+
+export function desktopOpener(invoke: Invoke): Opener {
+  return (url) => invoke("screen_open_link", { url }).then(
+    () => true,
+    () => false,
+  );
+}
+
+export type Shell = { keys: Keys; notify?: Notify; askPermission?: () => void; admin?: AdminHeaders; world?: (world: number | null) => void; opener?: Opener };
 
 export function shellFor(win: Window, onDenied: () => void = () => {}): Shell {
   const invoke = desktopBridge(win);
@@ -161,5 +170,5 @@ export function shellFor(win: Window, onDenied: () => void = () => {}): Shell {
       }),
     };
   }
-  return { keys: desktopKeys(invoke), notify: desktopNotify(invoke), askPermission: desktopPermission(invoke, onDenied), admin: desktopAdmin(invoke), world: desktopWorld(invoke) };
+  return { keys: desktopKeys(invoke), notify: desktopNotify(invoke), askPermission: desktopPermission(invoke, onDenied), admin: desktopAdmin(invoke), world: desktopWorld(invoke), opener: desktopOpener(invoke) };
 }

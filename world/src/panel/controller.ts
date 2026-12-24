@@ -8,6 +8,7 @@ import { nameOf } from "./engram";
 import { FORGET_KEY_CODES, forgetKept, lastConnection, rememberConnection, type Keys } from "./desktop";
 import { apply, fileProblem, fresh, limitsKnown, noteUnread, resetUnread, upsertMessage, type State } from "./store";
 import { detect, t, type Key, type Lang } from "./strings";
+import { quoteOf } from "../ui/chat/selection-ask";
 
 export const SEARCH_DEBOUNCE_MS = 250;
 export const OFFLINE_RETRY_MS = [2_000, 5_000, 10_000, 20_000, 30_000];
@@ -31,6 +32,7 @@ export type Deps = {
   askPermission?: () => void;
   keys?: Keys;
   onKeyNotKept?: () => void;
+  opener?: (url: string) => Promise<boolean>;
   onEvent?: (e: ServerEnvelope) => void;
   frame?: Frame;
 };
@@ -208,6 +210,10 @@ export class PanelController {
   private patch(next: Partial<Ui>): void {
     this.ui = { ...this.ui, ...next };
     this.emit();
+  }
+
+  get opener(): ((url: string) => Promise<boolean>) | null {
+    return this.deps.opener ?? null;
   }
 
   get api(): Api {
@@ -897,6 +903,12 @@ export class PanelController {
     }
   }
 
+  async dictate(file: File): Promise<boolean> {
+    await this.attach([file]);
+    if (!this.ui.pending.some((p) => p.view && p.name === file.name)) return false;
+    return this.canSend() ? this.send(false) : false;
+  }
+
   unpick(key: number): void {
     revoke(this.doc, this.ui.pending.find((p) => p.key === key)?.preview ?? null);
     this.patch({ pending: this.ui.pending.filter((p) => p.key !== key) });
@@ -947,6 +959,22 @@ export class PanelController {
     if (!this.ui.sending) return;
     this.ui = { ...this.ui, sending: false };
     if (announce) this.emit();
+  }
+
+  quote(text: string, from?: string): void {
+    const quoted = quoteOf(text);
+    const head = from ? `${this.tr("askFrom", { title: from })}\n` : "";
+    const rest = this.ui.draft.trim();
+    this.patch({ draft: `${head}${quoted}\n\n${rest}` });
+    this.focusComposer();
+  }
+
+  startWith(text: string): void {
+    const kept = this.ui.draft;
+    this.ui = { ...this.ui, draft: text };
+    if (this.canSend() && this.send(false)) return;
+    this.patch({ draft: kept.trim() ? kept : text });
+    this.focusComposer();
   }
 
   reuse(text: string): void {

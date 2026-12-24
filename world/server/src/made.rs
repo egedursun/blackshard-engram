@@ -74,15 +74,29 @@ pub async fn artifact(State(app): State<Arc<App>>, headers: HeaderMap, Path(id):
     if !valid_id(&id) || !valid_format(&format) {
         return failure(Code::BadRequest);
     }
-    let Some(reach) = app.reach(&session) else { return failure(Code::Unreachable) };
+    let Some(reach) = app.reach(&session) else {
+        return failure(Code::Unreachable);
+    };
     let url = format!("{}{BLACKSHARD_FILES}{id}.{format}", reach.base_url.trim_end_matches('/'));
-    let Some(fetched) = blackshard::fetch_file(&app.http, &url, &reach.key, Duration::from_millis(app.rules.file_fetch_ms), app.rules.file_fetch_bytes).await else {
+    let Some(fetched) = blackshard::fetch_file(
+        &app.http,
+        &url,
+        &reach.key,
+        Duration::from_millis(app.rules.file_fetch_ms),
+        app.rules.file_fetch_bytes,
+    )
+    .await
+    else {
         return failure(Code::UnknownFile);
     };
     let download = asked.download == Some(1) || binary(&format);
     let name = fetched.name.unwrap_or_else(|| format!("{id}.{format}"));
     let disposition = format!("{}; filename*=UTF-8''{}", if download { "attachment" } else { "inline" }, encoded(&name));
-    let mime = if download { mime_of(&format).to_string() } else { "text/plain; charset=utf-8".to_string() };
+    let mime = if download {
+        mime_of(&format).to_string()
+    } else {
+        "text/plain; charset=utf-8".to_string()
+    };
     (
         StatusCode::OK,
         [
@@ -97,7 +111,7 @@ pub async fn artifact(State(app): State<Arc<App>>, headers: HeaderMap, Path(id):
         .into_response()
 }
 
-pub const MADE_KINDS: [&str; 3] = ["artifacts", "drawings", "songs"];
+pub const MADE_KINDS: [&str; 4] = ["artifacts", "drawings", "songs", "tasks"];
 pub const MADE_PAGE: usize = 40;
 pub const MADE_PAGE_MAX: usize = 100;
 pub const MADE_SCAN_PAGE: usize = 200;
@@ -151,19 +165,42 @@ struct Made {
     bpm: Option<i64>,
     keyscale: Option<String>,
     duration_ms: Option<i64>,
+    details: Option<String>,
+    status: Option<String>,
+    due: Option<String>,
 }
 
 impl Made {
     fn shown(&self, kind: &str) -> Value {
         match kind {
-            "drawings" => json!({ "id": self.id, "title": self.title, "prompt": self.prompt.clone().unwrap_or_default(), "width": self.width, "height": self.height, "created_at": self.created_at.unwrap_or(0) }),
-            "songs" => json!({ "id": self.id, "title": self.title, "style": self.style.clone().unwrap_or_default(), "bpm": self.bpm, "key": self.keyscale, "duration_ms": self.duration_ms, "created_at": self.created_at.unwrap_or(0) }),
-            _ => json!({ "id": self.id, "title": self.title, "kind": self.kind.clone().unwrap_or_else(|| "document".to_string()), "language": self.language, "version": self.version.unwrap_or(1), "lines": self.lines, "chars": self.chars, "updated_at": self.updated_at.or(self.created_at).unwrap_or(0) }),
+            "drawings" => {
+                json!({ "id": self.id, "title": self.title, "prompt": self.prompt.clone().unwrap_or_default(), "width": self.width, "height": self.height, "created_at": self.created_at.unwrap_or(0) })
+            }
+            "tasks" => {
+                json!({ "id": self.id, "title": self.title, "details": self.details.clone().unwrap_or_default(), "status": self.status.clone().unwrap_or_else(|| "open".to_string()), "due": self.due, "updated_at": self.updated_at.or(self.created_at).unwrap_or(0) })
+            }
+            "songs" => {
+                json!({ "id": self.id, "title": self.title, "style": self.style.clone().unwrap_or_default(), "bpm": self.bpm, "key": self.keyscale, "duration_ms": self.duration_ms, "created_at": self.created_at.unwrap_or(0) })
+            }
+            _ => {
+                json!({ "id": self.id, "title": self.title, "kind": self.kind.clone().unwrap_or_else(|| "document".to_string()), "language": self.language, "version": self.version.unwrap_or(1), "lines": self.lines, "chars": self.chars, "updated_at": self.updated_at.or(self.created_at).unwrap_or(0) })
+            }
         }
     }
 
     fn haystack(&self) -> String {
-        fold(&[Some(self.title.as_str()), self.prompt.as_deref(), self.style.as_deref()].into_iter().flatten().collect::<Vec<_>>().join(" "))
+        fold(
+            &[
+                Some(self.title.as_str()),
+                self.prompt.as_deref(),
+                self.style.as_deref(),
+                self.details.as_deref(),
+            ]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(" "),
+        )
     }
 }
 
@@ -179,12 +216,24 @@ struct Listed {
 
 async fn listed(app: &App, reach: &Reach, kind: &str, offset: usize, limit: usize) -> Option<Listed> {
     let url = format!("{}/v1/state/{kind}?offset={offset}&limit={limit}", reach.base_url.trim_end_matches('/'));
-    let response = app.http.get(&url).bearer_auth(&reach.key).timeout(Duration::from_millis(app.rules.file_fetch_ms)).send().await.ok()?;
+    let response = app
+        .http
+        .get(&url)
+        .bearer_auth(&reach.key)
+        .timeout(Duration::from_millis(app.rules.file_fetch_ms))
+        .send()
+        .await
+        .ok()?;
     if !response.status().is_success() {
         return None;
     }
     let page: Value = response.json().await.ok()?;
-    let items = page["items"].as_array()?.iter().filter_map(|v| serde_json::from_value::<Made>(v.clone()).ok()).filter(|m| valid_id(&m.id)).collect();
+    let items = page["items"]
+        .as_array()?
+        .iter()
+        .filter_map(|v| serde_json::from_value::<Made>(v.clone()).ok())
+        .filter(|m| valid_id(&m.id))
+        .collect();
     Some(Listed {
         items,
         total: page["total"].as_u64().unwrap_or(0) as usize,
@@ -205,16 +254,22 @@ pub async fn made(State(app): State<Arc<App>>, headers: HeaderMap, query: Result
     let offset = asked.offset.unwrap_or(0);
     let limit = asked.limit.unwrap_or(MADE_PAGE).clamp(1, MADE_PAGE_MAX);
     let wanted = words(asked.query.as_deref().unwrap_or(""));
-    let Some(reach) = app.reach(&session) else { return failure(Code::Unreachable) };
+    let Some(reach) = app.reach(&session) else {
+        return failure(Code::Unreachable);
+    };
     if wanted.is_empty() {
-        let Some(page) = listed(&app, &reach, &kind, offset, limit).await else { return failure(Code::Unreachable) };
+        let Some(page) = listed(&app, &reach, &kind, offset, limit).await else {
+            return failure(Code::Unreachable);
+        };
         let items: Vec<Value> = page.items.iter().map(|m| m.shown(&kind)).collect();
         return Json(json!({ "kind": kind, "items": items, "total": page.total, "next_offset": page.next_offset })).into_response();
     }
     let mut found: Vec<Made> = Vec::new();
     let mut at = 0;
     while at < MADE_SCAN_MAX {
-        let Some(page) = listed(&app, &reach, &kind, at, MADE_SCAN_PAGE.min(MADE_SCAN_MAX - at)).await else { return failure(Code::Unreachable) };
+        let Some(page) = listed(&app, &reach, &kind, at, MADE_SCAN_PAGE.min(MADE_SCAN_MAX - at)).await else {
+            return failure(Code::Unreachable);
+        };
         let seen = page.items.len();
         found.extend(page.items.into_iter().filter(|m| matches(&m.haystack(), &wanted)));
         match page.next_offset {
@@ -247,9 +302,19 @@ pub async fn made_file(State(app): State<Arc<App>>, headers: HeaderMap, Path(id)
     if !valid_id(&id) {
         return failure(Code::BadRequest);
     }
-    let Some(reach) = app.reach(&session) else { return failure(Code::Unreachable) };
+    let Some(reach) = app.reach(&session) else {
+        return failure(Code::Unreachable);
+    };
     let url = format!("{}{BLACKSHARD_FILES}{id}.{ext}", reach.base_url.trim_end_matches('/'));
-    let Some(fetched) = blackshard::fetch_file(&app.http, &url, &reach.key, Duration::from_millis(app.rules.file_fetch_ms), app.rules.file_fetch_bytes).await else {
+    let Some(fetched) = blackshard::fetch_file(
+        &app.http,
+        &url,
+        &reach.key,
+        Duration::from_millis(app.rules.file_fetch_ms),
+        app.rules.file_fetch_bytes,
+    )
+    .await
+    else {
         return failure(Code::UnknownFile);
     };
     let name = fetched.name.unwrap_or_else(|| format!("{id}.{ext}"));
@@ -302,7 +367,11 @@ pub fn made_in(conn: &Connection, world_id: i64, id: &str) -> Sql<Option<i64>> {
         let Some(job) = store::job(conn, &job_id)? else { continue };
         let Some(conversation) = store::job_conversation(conn, &job)? else { continue };
         let live: Option<i64> = conn
-            .query_row("SELECT id FROM conversations WHERE id = ?1 AND world_id = ?2 AND deleted_at IS NULL", params![conversation, world_id], |r| r.get(0))
+            .query_row(
+                "SELECT id FROM conversations WHERE id = ?1 AND world_id = ?2 AND deleted_at IS NULL",
+                params![conversation, world_id],
+                |r| r.get(0),
+            )
             .optional()?;
         if live.is_some() {
             return Ok(live);
@@ -346,7 +415,12 @@ mod tests {
 
     #[test]
     fn made_items_are_matched_by_every_folded_word_and_only_made_tools_count() {
-        let song = Made { id: "s1".into(), title: "Akşam Şarkısı".into(), style: Some("Lo-fi".into()), ..Made::default() };
+        let song = Made {
+            id: "s1".into(),
+            title: "Akşam Şarkısı".into(),
+            style: Some("Lo-fi".into()),
+            ..Made::default()
+        };
         assert!(matches(&song.haystack(), &words("şarki LO")));
         assert!(!matches(&song.haystack(), &words("şarkı caz")));
         assert_eq!(song.shown("songs")["key"], Value::Null);

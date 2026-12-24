@@ -425,6 +425,8 @@ pub struct AttachmentView {
     pub name: String,
     pub mime: String,
     pub size: i64,
+    #[serde(default)]
+    pub chars: Option<i64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

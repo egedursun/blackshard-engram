@@ -297,9 +297,11 @@ describe("scope (spec 1, 3, 3.3, Ek A)", () => {
     expect(screen.filter((t) => EDITING.test(t))).toEqual([]);
   });
 
-  it("has no phone app and no voice chat in the screen, the desktop app or the server", () => {
+  it("has no phone app and no voice chat in the screen, the desktop app or the server; the microphone only dictates a clip into the composer", () => {
     const code = [...files("src", /\.(ts|tsx)$/), ...files("desktop/src", /\.rs$/), ...files("server/src", /\.rs$/)];
-    expect(grep(code, /getUserMedia|SpeechRecognition|webkitSpeech|speechSynthesis|MediaRecorder|mobile_entry_point/)).toEqual([]);
+    expect(grep(code, /SpeechRecognition|webkitSpeech|speechSynthesis|mobile_entry_point/)).toEqual([]);
+    expect([...new Set(grep(code, /getUserMedia|MediaRecorder/).map((hit) => hit.split(":")[0]))]).toEqual(["src/ui/chat/recorder.ts"]);
+    expect(grep(code, /from "\.\.\/ui\/chat\/recorder"|from "\.\/recorder"/).map((hit) => hit.split(":")[0])).toEqual(["src/panel/composer.tsx"]);
     expect(serverRoutes().filter((r) => /voice|audio|speech|phone|mobile/i.test(r.path))).toEqual([]);
     expect(existsSync(join(root, "desktop", "gen"))).toBe(false);
     const tauri = JSON.parse(read("desktop/tauri.conf.json"));

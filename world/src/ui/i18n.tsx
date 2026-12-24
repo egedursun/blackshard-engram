@@ -50,13 +50,14 @@ const en = {
   speaker: {
     ask: "Who are you?",
     placeholder: "Your name (empty = anonymous)",
-    hint: "If you tell it, your digital clone remembers this conversation as one with you and keeps what you share for you alone.",
+    hint: "If you say who you are, your agent remembers this conversation as one with you and keeps what you share for you alone.",
+    hintNamed: (name: string) => `If you say who you are, ${name} remembers this conversation as one with you and keeps what you share for you alone.`,
     remembered: (name: string) => `Will be remembered as ${name}`,
     button: "Name of the person writing",
     inputLabel: "Full name of the person writing",
     byUser: (name: string) => `${name} · set by you`,
     keyPerson: "Belongs to",
-    keyPersonHint: "The person in your People this key belongs to. Whatever name the app using it gives, the clone takes whoever uses this key to be this person.",
+    keyPersonHint: "The person in your People this key belongs to. Whatever name the app using it gives, your agent takes whoever uses this key to be this person.",
   },
   media: {
     viewer: "Image viewer",
@@ -120,6 +121,7 @@ const en = {
     items: (n: number) => (n === 1 ? "1 item" : `${n} items`),
   },
   sources: { title: (n: number) => (n === 1 ? "1 source" : `${n} sources`), newTab: "(opens in a new tab)" },
+  links: { failed: "Couldn't open the link. Copy it from the address shown on hover.", image: (alt: string) => (alt ? `Image: ${alt}` : "Image") },
   artifacts: {
     kinds: { document: "Document", code: "Code", html: "Web page", svg: "Vector image", slides: "Slides", sheet: "Sheet" } as Record<string, string>,
     lines: (n: number) => (n === 1 ? "1 line" : `${n} lines`),
@@ -142,6 +144,7 @@ const en = {
     copy: "Copy",
     copied: "Copied",
     downloadAs: "Download as",
+    ask: "Ask about this",
     ops: { create: "Written", rewrite: "Rewritten", replace: "Part changed", insert: "Added to" } as Record<string, string>,
     formats: {
       pptx: { title: "PowerPoint (.pptx)", note: "Keynote, PowerPoint and Google Slides open it" },
@@ -199,13 +202,14 @@ const tr: typeof en = {
   speaker: {
     ask: "Kimsin?",
     placeholder: "Adın soyadın (boşsa anonim)",
-    hint: "Söylersen dijital ikizin bu konuşmayı seninle yaptığını hatırlar; sana özel anıları yalnızca sana açar.",
+    hint: "Söylersen ajanın bu konuşmayı seninle yaptığını hatırlar; sana özel anıları yalnızca sana açar.",
+    hintNamed: (name: string) => `Söylersen ${name} bu konuşmayı seninle yaptığını hatırlar; sana özel anıları yalnızca sana açar.`,
     remembered: (name: string) => `${name} olarak hatırlanacak`,
     button: "Yazanın adı",
     inputLabel: "Yazanın adı soyadı",
     byUser: (name: string) => `${name} · sen belirledin`,
     keyPerson: "Kime ait",
-    keyPersonHint: "Bu anahtarın ait olduğu, Kişiler'deki kişi. Onu kullanan uygulama hangi adı verirse versin, ikiz bu anahtarı kullananı bu kişi sayar.",
+    keyPersonHint: "Bu anahtarın ait olduğu, Kişiler'deki kişi. Onu kullanan uygulama hangi adı verirse versin, ajanın bu anahtarı kullananı bu kişi sayar.",
   },
   media: {
     viewer: "Görsel görüntüleyici",
@@ -269,6 +273,7 @@ const tr: typeof en = {
     items: (n: number) => `${n} öge`,
   },
   sources: { title: (n: number) => `${n} kaynak`, newTab: "(yeni sekmede açılır)" },
+  links: { failed: "Bağlantı açılamadı. Üzerine gelince görünen adresten kopyalayabilirsin.", image: (alt: string) => (alt ? `Görsel: ${alt}` : "Görsel") },
   artifacts: {
     kinds: { document: "Belge", code: "Kod", html: "Web sayfası", svg: "Vektör görsel", slides: "Sunum", sheet: "Tablo" } as Record<string, string>,
     lines: (n: number) => `${n} satır`,
@@ -291,6 +296,7 @@ const tr: typeof en = {
     copy: "Kopyala",
     copied: "Kopyalandı",
     downloadAs: "Şu biçimde indir",
+    ask: "Bunu sor",
     ops: { create: "Yazıldı", rewrite: "Baştan yazıldı", replace: "Bir kısmı değişti", insert: "Ekleme yapıldı" } as Record<string, string>,
     formats: {
       pptx: { title: "PowerPoint (.pptx)", note: "Keynote, PowerPoint ve Google Slaytlar açar" },

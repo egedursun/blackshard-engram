@@ -30,8 +30,10 @@ export function SpeakerField({
   compact = false,
   autoFocus = false,
   className,
+  name = "",
 }: {
   speaker: string | null;
+  name?: string;
   onSave: (name: string | null) => Promise<boolean>;
   onDone?: () => void;
   compact?: boolean;
@@ -123,7 +125,7 @@ export function SpeakerField({
       </label>
       {!compact && (
         <p id={hintId} data-speaker-hint className="mt-1.5 px-1 text-center text-[11.5px] leading-4 text-muted-foreground" aria-live="polite">
-          {speaker ? S.remembered(speaker) : S.hint}
+          {speaker ? S.remembered(speaker) : name ? S.hintNamed(name) : S.hint}
         </p>
       )}
     </form>

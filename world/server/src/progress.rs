@@ -52,14 +52,19 @@ impl App {
     fn reach_world(&self, world: i64) -> Option<(String, String)> {
         let (key_row, connection) = {
             let db = self.db();
-            (messages::world_key(&db, world).ok().flatten()?, store::world(&db, world).ok().flatten()?.connection_id)
+            (
+                messages::world_key(&db, world).ok().flatten()?,
+                store::world(&db, world).ok().flatten()?.connection_id,
+            )
         };
         Some((self.link(connection)?.base_url, self.key_of(key_row)?))
     }
 
     fn still_running(&self, job_id: &str, call_id: &str) -> bool {
         self.db()
-            .query_row("SELECT status FROM activity_log WHERE job_id = ?1 AND call_id = ?2", [job_id, call_id], |r| r.get::<_, String>(0))
+            .query_row("SELECT status FROM activity_log WHERE job_id = ?1 AND call_id = ?2", [job_id, call_id], |r| {
+                r.get::<_, String>(0)
+            })
             .map(|s| s == "running")
             .unwrap_or(false)
     }
@@ -76,11 +81,17 @@ impl App {
             let limit = Duration::from_millis(app.rules.progress_watch_ms);
             let wait = app.rules.progress_wait_s;
             let page = |after: Option<String>, wait: u64| {
-                let mut query = vec![("kinds".to_string(), "tool.progress".to_string()), ("limit".to_string(), "200".to_string()), ("wait".to_string(), wait.to_string())];
+                let mut query = vec![
+                    ("kinds".to_string(), "tool.progress".to_string()),
+                    ("limit".to_string(), "200".to_string()),
+                    ("wait".to_string(), wait.to_string()),
+                ];
                 if let Some(a) = after {
                     query.push(("after".to_string(), a));
                 }
-                let target = reqwest::Url::parse_with_params(&url, &query).map(|u| u.to_string()).unwrap_or_else(|_| url.clone());
+                let target = reqwest::Url::parse_with_params(&url, &query)
+                    .map(|u| u.to_string())
+                    .unwrap_or_else(|_| url.clone());
                 app.http.get(target).bearer_auth(&key).timeout(Duration::from_secs(wait + 10)).send()
             };
             let mut after: Option<String> = None;
@@ -115,7 +126,13 @@ impl App {
                     if app.still_running(&watch.job_id, &watch.call_id) {
                         app.emit(
                             watch.world,
-                            ServerEvent::Progress(ProgressView { job_id: watch.job_id.clone(), call_id: watch.call_id.clone(), tool: watch.tool.clone(), stage, progress }),
+                            ServerEvent::Progress(ProgressView {
+                                job_id: watch.job_id.clone(),
+                                call_id: watch.call_id.clone(),
+                                tool: watch.tool.clone(),
+                                stage,
+                                progress,
+                            }),
                         );
                     }
                 }

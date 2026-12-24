@@ -124,7 +124,7 @@ describe("the panel wires media, steps and drafts", () => {
   });
 
   it("shows what the person attached as file cards in the sent message", async () => {
-    const r = await rig({ messages: [msg({ message_id: 3, role: "person", text: "bak", attachments: [{ attachment_id: 5, name: "teklif.pdf", mime: "application/pdf", size: 2048 }] })] });
+    const r = await rig({ messages: [msg({ message_id: 3, role: "person", text: "bak", attachments: [{ attachment_id: 5, name: "teklif.pdf", mime: "application/pdf", size: 2048, chars: null }] })] });
     r.push(snapshot());
     const sent = r.$("[data-sent]")!;
     expect(sent.textContent).toContain("teklif.pdf");
@@ -133,7 +133,7 @@ describe("the panel wires media, steps and drafts", () => {
   });
 
   it("shows images the person sent as thumbnails that open in the lightbox", async () => {
-    const r = await rig({ messages: [msg({ message_id: 4, role: "person", text: "foto", attachments: [{ attachment_id: 6, name: "deniz.jpg", mime: "image/jpeg", size: 4096 }] })] });
+    const r = await rig({ messages: [msg({ message_id: 4, role: "person", text: "foto", attachments: [{ attachment_id: 6, name: "deniz.jpg", mime: "image/jpeg", size: 4096, chars: null }] })] });
     r.push(snapshot());
     const img = r.$('[data-sent-file="image"] img')!;
     expect(img.getAttribute("src")).toBe("/api/attachments/6");

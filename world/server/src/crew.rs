@@ -63,7 +63,9 @@ async fn list(State(app): State<Arc<App>>, headers: HeaderMap, query: Result<Que
         Err(refused) => return refused,
     };
     let Ok(Query(asked)) = query else { return failure(Code::BadRequest) };
-    let Some(job) = asked.job.filter(|j| !j.is_empty() && j.len() <= 80) else { return failure(Code::BadRequest) };
+    let Some(job) = asked.job.filter(|j| !j.is_empty() && j.len() <= 80) else {
+        return failure(Code::BadRequest);
+    };
     match crew(&app.db(), session.world_id, &job) {
         Ok(found) => Json(found).into_response(),
         Err(_) => failure(Code::Storage),
