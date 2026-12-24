@@ -180,6 +180,7 @@ export const STRINGS = {
     en: "The server card in BlackShard won't be able to connect any more. Connections that have worlds can't be removed.",
   },
   worldsOn: { tr: "{n} evren", en: "{n} worlds" },
+  worldOn: { tr: "1 evren", en: "1 world" },
   noWorlds: { tr: "Henüz evren yok", en: "No worlds yet" },
   secretTitle: { tr: "BlackShard'a bağla", en: "Connect BlackShard" },
   secretOnce: { tr: "Gizli kısım yalnızca şimdi gösterilir. Kaybedersen Ayarlar → Bağlantılar'dan yenisini üret.", en: "The secret part is shown only now. If you lose it, make a new one in Settings → Connections." },

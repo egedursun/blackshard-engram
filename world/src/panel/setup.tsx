@@ -381,7 +381,7 @@ function ConnectionCard({ connection, fresh, onChanged }: { connection: SetupCon
           <p className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
             <code className="truncate font-mono">{connection.base_url}</code>
             <span aria-hidden="true">·</span>
-            <span className="shrink-0">{inUse ? tr("worldsOn", { n: connection.worlds }) : tr("noWorlds")}</span>
+            <span className="shrink-0">{inUse ? (connection.worlds === 1 ? tr("worldOn") : tr("worldsOn", { n: connection.worlds })) : tr("noWorlds")}</span>
           </p>
         </div>
       </div>

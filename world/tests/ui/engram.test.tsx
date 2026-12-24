@@ -78,6 +78,19 @@ describe("the engram's identity", () => {
     expect(r.$("[data-world-title]")!.textContent).toBe("Engram World");
   });
 
+  it("counts one world in the singular on a connection card", async () => {
+    const one = { connection_id: 7, name: "Ev", base_url: "http://127.0.0.1:7731", created_at: 1, worlds: 1, engram: DENIZ };
+    const r = await rig({ setup: { listen: "127.0.0.1:7740", mcp_url: "http://127.0.0.1:7740/mcp", default_base_url: "http://127.0.0.1:7731", hook_protocol: 1, connections: [one] } });
+    r.push(signedIn(DENIZ));
+    act(() => r.c.setLang("en"));
+    await act(async () => r.c.openSettings("connections"));
+    await new Promise((done) => setTimeout(done, 50));
+    const card = r.$("[data-connection]");
+    expect(card?.textContent).toContain("1 world");
+    expect(card?.textContent).not.toContain("1 worlds");
+    expect(card?.querySelector("[data-connection-engram]")?.textContent).toContain("Deniz");
+  });
+
   it("describes the engram with its age in both languages", () => {
     expect(ageOf("1990-04-02", NOW)).toBe(36);
     expect(ageOf("1990-12-25", NOW)).toBe(35);
