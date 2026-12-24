@@ -46,6 +46,30 @@ pub fn find(text: &str, base_url: &str) -> Vec<Found> {
     found
 }
 
+pub fn unlink(text: &str, found: &Found, note: &str) -> String {
+    let close = format!("]({})", found.url);
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find(&close) {
+        let Some(open) = rest[..at].rfind('[') else {
+            out.push_str(&rest[..at + close.len()]);
+            rest = &rest[at + close.len()..];
+            continue;
+        };
+        let start = if rest[..open].ends_with('!') { open - 1 } else { open };
+        let label = rest[open + 1..at].trim();
+        out.push_str(&rest[..start]);
+        if label.is_empty() {
+            out.push_str(note);
+        } else {
+            out.push_str(&format!("{label} {note}"));
+        }
+        rest = &rest[at + close.len()..];
+    }
+    out.push_str(rest);
+    out.replace(&found.url, note)
+}
+
 pub fn kind_of(ext: &str) -> FileKind {
     match ext {
         "png" | "jpg" | "jpeg" | "webp" | "gif" => FileKind::Image,
@@ -84,6 +108,22 @@ mod tests {
         assert_eq!(kind_of("png"), FileKind::Image);
         assert_eq!(kind_of("mp3"), FileKind::Audio);
         assert_eq!(kind_of("csv"), FileKind::Document);
+    }
+
+    #[test]
+    fn a_file_that_could_not_be_fetched_leaves_its_label_and_a_note_but_never_the_blackshard_address() {
+        let note = "(dosya alınamadı)";
+        let text = format!("Çizdim.\n\n![Deniz feneri]({BASE}/v1/files/d1.png?sig=ab)\n\n[MP3]({BASE}/v1/files/s1.mp3?sig=cd) · []({BASE}/v1/files/s1.mp3?sig=cd)\nAdres: {BASE}/v1/files/s1.mp3?sig=cd");
+        let found = find(&text, BASE);
+        let mut out = text.clone();
+        for f in &found {
+            out = unlink(&out, f, note);
+        }
+        assert_eq!(
+            out,
+            "Çizdim.\n\nDeniz feneri (dosya alınamadı)\n\nMP3 (dosya alınamadı) · (dosya alınamadı)\nAdres: (dosya alınamadı)"
+        );
+        assert!(!out.contains(BASE));
     }
 
     #[test]

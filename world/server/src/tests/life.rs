@@ -125,10 +125,11 @@ async fn acceptance_7_a_message_during_sleep_cuts_it_at_once_and_twenty_minutes_
     sc.s.say(json!({ "type": "send", "text": "uyan" })).await;
     let cut = sc.s.until("the cut sleep", state("sleep", "cut")).await;
     let at = cut["event"]["at"].as_i64().unwrap();
-    let hour_end = started + 60 * 60_000 * pace as i64 / 1000;
-    assert!(at - sent < (hour_end - sent) / 2, "the sleep is cut {} ms after the message", at - sent);
+    let at_once = 400;
+    assert!(at - sent < at_once, "the sleep is cut {} ms after the message", at - sent);
     let slept_ms = (at - started) as f64 * 1000.0 / pace as f64;
-    assert!((19.5..40.0).contains(&(slept_ms / 60_000.0)), "{slept_ms}");
+    let late_min = at_once as f64 * 1000.0 / pace as f64 / 60_000.0;
+    assert!((20.0..20.0 + late_min).contains(&(slept_ms / 60_000.0)), "{slept_ms}");
     let gained = cut["event"]["gained"].as_f64().unwrap();
     assert!((gained - slept_ms * 100.0 / 3_600_000.0).abs() < 0.15, "{gained} for {slept_ms} ms");
     assert_eq!((gained * 1_200_000.0 / slept_ms).round(), 33.0, "twenty minutes of sleep gain 33 points");
@@ -1046,4 +1047,74 @@ impl Kinds for crate::store::ActivityRow {
     fn kind_is_leisure(&self) -> bool {
         crate::life::is_leisure(&self.name)
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn every_list_pages_twenty_by_default_and_a_hundred_at_most_with_total_and_next_offset() {
+    let sc = scene(lively(1000, 10)).await;
+    quiet(&sc).await;
+    let rules = crate::rules::RULES;
+    assert_eq!((rules.list_limit, rules.list_limit_max, rules.page_default, rules.page_max), (20, 100, 20, 100));
+    assert_eq!(
+        (
+            sc.w.app.rules.list_limit,
+            sc.w.app.rules.list_limit_max,
+            sc.w.app.rules.page_default,
+            sc.w.app.rules.page_max
+        ),
+        (20, 100, 20, 100)
+    );
+    let before = get(&sc, "/api/activity").await.1["total"].as_i64().unwrap();
+    let now = now_ms();
+    for n in 0..130 {
+        seed(&sc, "eat", "chat", false, false, now + n * 1000);
+    }
+    let total = before + 130;
+    let count = |v: &Value, list: &str| v[list].as_array().map(Vec::len).unwrap_or(0);
+    let (_, first) = get(&sc, "/api/activity").await;
+    assert_eq!(
+        (count(&first, "records"), first["total"].as_i64(), first["next_offset"].as_i64()),
+        (20, Some(total), Some(20))
+    );
+    let (_, most) = get(&sc, "/api/activity?limit=500").await;
+    assert_eq!((count(&most, "records"), most["next_offset"].as_i64()), (100, Some(100)));
+    let (_, tail) = get(&sc, &format!("/api/activity?offset={}", total - 5)).await;
+    assert_eq!((count(&tail, "records"), tail["next_offset"].clone()), (5, Value::Null));
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let (failed, by_tool) = sc.fake.world_tool("activity", json!({}), &job).await;
+    assert!(!failed);
+    assert_eq!(
+        (
+            count(&by_tool, "activities"),
+            by_tool["offset"].as_i64(),
+            by_tool["next_offset"].as_i64(),
+            by_tool["total"].as_i64()
+        ),
+        (20, Some(0), Some(20), Some(total))
+    );
+    let (failed, widest) = sc.fake.world_tool("activity", json!({ "limit": 100 }), &job).await;
+    assert!(!failed);
+    assert_eq!((count(&widest, "activities"), widest["next_offset"].as_i64()), (100, Some(100)));
+    for n in 0..130 {
+        crate::store::add_conversation(&sc.w.app.db(), sc.world, &format!("Sohbet {n}")).unwrap();
+    }
+    let (failed, chats) = sc.fake.world_tool("chat_history", json!({ "view": "conversations" }), &job).await;
+    assert!(!failed, "{chats}");
+    let chats_total = chats["total"].as_i64().unwrap();
+    assert!(chats_total >= 130);
+    assert_eq!(
+        (count(&chats, "items"), chats["offset"].as_i64(), chats["next_offset"].as_i64()),
+        (20, Some(0), Some(20))
+    );
+    let (failed, widest) = sc.fake.world_tool("chat_history", json!({ "view": "conversations", "limit": 100 }), &job).await;
+    assert!(!failed);
+    assert_eq!((count(&widest, "items"), widest["next_offset"].as_i64()), (100, Some(100)));
+    let (failed, _) = sc.fake.world_tool("chat_history", json!({ "view": "conversations", "limit": 101 }), &job).await;
+    assert!(failed, "chat_history refuses more than a hundred");
+    let (_, page) = get(&sc, "/api/conversations").await;
+    assert_eq!((count(&page, "conversations"), page["next_offset"].as_i64()), (20, Some(20)));
+    assert_eq!(page["total"].as_i64(), Some(chats_total));
+    let (_, widest) = get(&sc, "/api/conversations?limit=500").await;
+    assert_eq!((count(&widest, "conversations"), widest["next_offset"].as_i64()), (100, Some(100)));
 }

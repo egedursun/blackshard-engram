@@ -119,6 +119,37 @@ fn acceptance_4_every_stand_point_reaches_every_other_and_no_path_comes_closer_t
         }
     }
     assert_eq!(far, Vec::<String>::new(), "only walk-in stands sit farther than a step from a free cell");
+    let raw_walls: Vec<Rect> = raw.walls.iter().map(|w| w.rect).collect();
+    let others = |own: &str| -> Vec<(String, Rect)> {
+        raw_walls
+            .iter()
+            .map(|r| ("wall".to_string(), *r))
+            .chain(raw.items.iter().filter(|i| i.id != own).map(|i| (i.id.clone(), i.rect)))
+            .chain(raw.obstacles.iter().map(|o| ("obstacle".to_string(), o.rect)))
+            .collect()
+    };
+    let mut cramped = Vec::new();
+    for item in &raw.items {
+        let mut points = vec![("stand", point(item.stand))];
+        if let Some(alt) = &item.alt {
+            points.push(("alt", point(alt.stand)));
+        }
+        for (kind, at) in points {
+            if kind == "stand" && to_rect(at, item.rect) == 0.0 {
+                continue;
+            }
+            for (other, rect) in others(&item.id) {
+                let gap = to_rect(at, rect);
+                if gap < radius - 1e-9 {
+                    cramped.push(format!("{}/{kind} {gap:.3} from {other}", item.id));
+                }
+            }
+            if !h.grid.is_free(at) {
+                cramped.push(format!("{}/{kind} is not on a free cell", item.id));
+            }
+        }
+    }
+    assert_eq!(cramped, Vec::<String>::new(), "every stand keeps the radius from every other box");
     let hub = point(raw.items.iter().find(|i| i.item == "robot_station").unwrap().stand);
     let mut unreachable = Vec::new();
     let mut close = Vec::new();

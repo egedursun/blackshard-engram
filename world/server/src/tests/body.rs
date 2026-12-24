@@ -1111,3 +1111,64 @@ async fn an_answer_written_while_the_denied_shrug_still_plays_is_voiced_once_the
     let talk = starts.iter().find(|(a, _)| a == "talk");
     assert!(talk.is_some_and(|(_, at)| *at >= shrug), "the agent talks after the shrug: {starts:?}");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tool_that_ends_at_once_still_plays_one_full_turn_before_its_animation_stops() {
+    let mut sc = scene(paced(400)).await;
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let before = sc.s.seen.len();
+    let (answer, _) = timed(&sc.fake, &job, "t1", "web_search", json!({ "query": "hava" })).await;
+    assert_eq!(answer, json!({ "decision": "run" }));
+    sc.fake.tool_end(&job, "t1", "web_search", "done", "sonuç").await.unwrap();
+    let ended = crate::db::now_ms();
+    let stop =
+        sc.s.until("the stop", |v| {
+            v["event"]["type"] == "animation_stop" && v["event"]["animation"] == "web_search"
+        })
+        .await;
+    let start = sc.s.seen[before..]
+        .iter()
+        .find(|v| v["event"]["type"] == "animation_start" && v["event"]["animation"] == "web_search")
+        .cloned()
+        .expect("the tool animation starts");
+    let first_turn = start["event"]["start"].as_i64().unwrap() + start["event"]["first_cycle_ms"].as_i64().unwrap();
+    let turn = crate::anims::timing("web_search").first_ms * sc.w.app.rules.pace_permille as i64 / 1000;
+    assert_eq!(start["event"]["first_cycle_ms"].as_i64().unwrap(), turn);
+    assert!(ended < first_turn, "the tool ended {} ms before its first turn would end", first_turn - ended);
+    let at = stop["event"]["at"].as_i64().unwrap();
+    assert!(
+        (first_turn - 5..=first_turn + 5).contains(&at),
+        "the stop waits for the full first turn: {at} vs {first_turn}"
+    );
+    assert!(
+        stop["server_time"].as_i64().unwrap() >= first_turn - 5,
+        "the stop is sent {} ms before the turn ends",
+        first_turn - stop["server_time"].as_i64().unwrap()
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn while_the_last_screen_is_gone_but_the_grace_runs_no_tool_is_held_and_the_world_stays_open() {
+    let sc = scene(Rules {
+        screen_grace_ms: 60_000,
+        ..paced(1000)
+    })
+    .await;
+    assert_eq!(crate::rules::RULES.screen_grace_ms, 30_000);
+    drop(sc.s);
+    eventually("the screen leaves", || sc.w.app.screens(sc.world).0 == 0).await;
+    assert!(sc.w.app.is_open(sc.world), "the grace keeps the world open");
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    for (n, tool) in ["web_search", "SearchIndexTool", "draw"].into_iter().enumerate() {
+        let call = format!("g{n}");
+        let (answer, ms) = timed(&sc.fake, &job, &call, tool, json!({})).await;
+        assert_eq!(answer, json!({ "decision": "run" }));
+        assert!(ms < 500, "{tool} answered after {ms} ms during the grace");
+        sc.fake.tool_end(&job, &call, tool, "done", "").await.unwrap();
+    }
+    assert!(sc.w.holds(sc.c, &job).iter().all(|ms| *ms < 100), "{:?}", sc.w.holds(sc.c, &job));
+    assert!(sc.w.app.is_open(sc.world), "still in the grace");
+    assert!(sc.w.app.owners(sc.world, "hacker_station").iter().all(Option::is_none));
+}

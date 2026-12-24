@@ -1377,6 +1377,13 @@ mod tests {
             })
             .unwrap();
         assert_eq!(cut.gained.map(f64::round), Some(33.0));
+        assert!((cut.gained.unwrap() - 100.0 / 3.0).abs() < 1e-6, "{:?}", cut.gained);
+        let late = cut.ended_at.unwrap() - 20 * 60_000;
+        assert!(
+            (0..=crate::rules::RULES.exit_cut_ms as i64).contains(&late),
+            "the sleep ends within the quick exit of the job coming: {late} ms"
+        );
+        assert!(st.life.running.is_none(), "nothing of the sleep is left running");
         assert_eq!(cut.cut_by.as_deref(), Some("j2"));
         assert!(out.life.iter().any(|w| matches!(w, LifeWrite::Leftover { reason: "cut", .. })));
         let mut st = stage(quiet());

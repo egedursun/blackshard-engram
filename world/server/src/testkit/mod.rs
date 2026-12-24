@@ -124,6 +124,18 @@ impl TestWorld {
         crate::setup::admin_secret(&self.app.data_dir).unwrap()
     }
 
+    pub async fn health(&self) -> serde_json::Value {
+        self.http
+            .get(self.url("/health"))
+            .header(crate::rules::ADMIN_HEADER, self.admin())
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap()
+    }
+
     pub async fn profile(&self, name: &str) -> (Fake, i64) {
         let (fake, id, token) = self.unhooked(name).await;
         fake.connect(&self.mcp(), &token).await.unwrap();

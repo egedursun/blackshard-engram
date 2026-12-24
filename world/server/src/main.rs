@@ -54,9 +54,8 @@ async fn main() {
             Err(code) => stop(code, None),
         },
         None | Some("serve") => {
-            let loopback = host.parse::<std::net::IpAddr>().map(|ip| ip.is_loopback()).unwrap_or(host == "localhost");
-            if !loopback && tls.is_none() {
-                stop(Code::ListenNeedsTls, None);
+            if let Err(code) = cli::may_listen(&host, tls.is_some()) {
+                stop(code, None);
             }
             let acceptor = tls
                 .as_ref()

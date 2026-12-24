@@ -55,9 +55,10 @@ type Side = { stand: Origin; seat: Origin; front: Origin; stoolSeat: Point; stoo
 
 function sideOf(s: Spot, alt: boolean): Side {
   const standPt = alt && s.alt ? s.alt.stand : s.stand;
+  const posePt = alt && s.alt ? s.alt.pose : s.pose;
   const heading = alt && s.alt ? s.alt.look : s.look;
   const f = forwardOf(heading);
-  const seat = origin(standPt.x - f.x * CHESS.back, standPt.y - f.y * CHESS.back, heading);
+  const seat = origin(posePt.x - f.x * CHESS.back, posePt.y - f.y * CHESS.back, heading);
   const front = origin(seat.x + f.x * CHESS.front, seat.y + f.y * CHESS.front, heading);
   const ex = extrasOf(s.place)[alt ? 1 : 0];
   return {

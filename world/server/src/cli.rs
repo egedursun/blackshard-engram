@@ -134,6 +134,15 @@ pub async fn list(data_dir: &Path, port: u16) -> Result<Vec<Listed>, Code> {
         .collect())
 }
 
+pub fn may_listen(host: &str, tls: bool) -> Result<(), Code> {
+    let loopback = host.parse::<std::net::IpAddr>().map(|ip| ip.is_loopback()).unwrap_or(host == "localhost");
+    if loopback || tls {
+        Ok(())
+    } else {
+        Err(Code::ListenNeedsTls)
+    }
+}
+
 pub fn mcp_line(host: &str, port: u16, tls: bool) -> String {
     let scheme = if tls { "https" } else { "http" };
     format!("{scheme}://{host}:{port}{MCP_PATH}")

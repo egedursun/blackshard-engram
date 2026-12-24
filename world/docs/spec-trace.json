@@ -1336,7 +1336,8 @@
    ],
    "rust": [
     "server/src/tests/body.rs::acceptance_3_five_searches_in_a_row_on_one_item_walk_once_and_play_one_unbroken_animation",
-    "server/src/tests/screen.rs::the_built_screen_follows_the_server_a_chat_with_two_tools_and_a_robot"
+    "server/src/tests/screen.rs::the_built_screen_follows_the_server_a_chat_with_two_tools_and_a_robot",
+    "server/src/tests/body.rs::a_tool_that_ends_at_once_still_plays_one_full_turn_before_its_animation_stops"
    ],
    "vitest": [
     "tests/live/state.test.ts::walks along the server's path by its start and duration and plays the tool at the copy the server picked"
@@ -5088,11 +5089,11 @@
    ],
    "rust": [
     "server/src/tests/body.rs::acceptance_4_with_the_screen_hidden_twenty_tools_are_held_under_a_second_in_total",
-    "server/src/tests/body.rs::a_closed_world_and_a_bodiless_job_never_hold_or_take_a_copy"
+    "server/src/tests/body.rs::a_closed_world_and_a_bodiless_job_never_hold_or_take_a_copy",
+    "server/src/tests/body.rs::while_the_last_screen_is_gone_but_the_grace_runs_no_tool_is_held_and_the_world_stays_open"
    ],
    "vitest": [],
-   "status": "OK",
-   "note": "holding() needs a visible screen, which acceptance_4 pins; the grace state has none."
+   "status": "OK"
   },
   {
    "id": "R8-04",
@@ -5521,15 +5522,20 @@
     "server/src/chat.rs:822",
     "server/src/links.rs:19",
     "server/src/links.rs:57",
-    "server/src/conversations.rs:304"
+    "server/src/conversations.rs:304",
+    "server/src/links.rs:49",
+    "server/src/chat.rs:913"
    ],
    "rust": [
     "server/src/tests/chat.rs::blackshard_drawings_songs_and_documents_are_kept_here_and_their_links_point_here",
     "server/src/links.rs::a_link_is_never_shown_before_it_is_rewritten",
-    "server/src/links.rs::drawings_songs_and_pieces_are_found_with_their_labels"
+    "server/src/links.rs::drawings_songs_and_pieces_are_found_with_their_labels",
+    "server/src/tests/chat.rs::a_file_blackshard_cannot_give_leaves_its_label_and_a_note_and_never_the_blackshard_address",
+    "server/src/links.rs::a_file_that_could_not_be_fetched_leaves_its_label_and_a_note_but_never_the_blackshard_address"
    ],
    "vitest": [],
-   "status": "OK"
+   "status": "OK",
+   "note": "A file that cannot be fetched or kept leaves its label and a short note, never the BlackShard address."
   },
   {
    "id": "R9.1-08",
@@ -6148,7 +6154,8 @@
     "server/src/tests/continuity.rs::three_wake_errors_in_a_row_stretch_the_interval_to_thirty_minutes_until_a_success_and_nothing_is_retried"
    ],
    "vitest": [],
-   "status": "OK"
+   "status": "OK",
+   "note": "The 30 minutes is a floor: a daily or weekly interval is never shortened by errors."
   },
   {
    "id": "R9.5-01",
@@ -7013,13 +7020,15 @@
     "server/src/activity.rs:345",
     "server/src/activity.rs:470",
     "server/src/history.rs:84",
-    "server/src/history.rs:127"
+    "server/src/history.rs:127",
+    "server/src/conversations.rs:40"
    ],
    "rust": [
     "server/src/tests/life.rs::the_activity_record_filters_sorts_pages_searches_turkish_and_gives_whole_rows_by_id",
     "server/src/tests/life.rs::acceptance_34_a_day_of_engine_idling_leaves_the_default_record_on_tools_and_needs_with_the_right_hidden_count",
     "server/src/history.rs::the_history_input_is_checked_and_a_query_sorts_by_relevance",
-    "server/src/living.rs::the_live_tool_is_described_in_both_groups_and_carries_its_schema"
+    "server/src/living.rs::the_live_tool_is_described_in_both_groups_and_carries_its_schema",
+    "server/src/tests/life.rs::every_list_pages_twenty_by_default_and_a_hundred_at_most_with_total_and_next_offset"
    ],
    "vitest": [],
    "status": "OK",
@@ -8269,13 +8278,14 @@
    "quote": "Başka adres dinlemesi ayarla açılır ve TLS sertifikası ister.",
    "text": "Listening on another address is enabled by a setting and requires a TLS certificate.",
    "impl": [
-    "server/src/main.rs:58",
-    "server/src/http.rs:433",
-    "server/src/http.rs:505"
+    "server/src/main.rs:57",
+    "server/src/cli.rs:137",
+    "server/src/http.rs:433"
    ],
    "rust": [
     "server/src/tests/cli.rs::the_server_listens_over_tls_with_the_configured_certificate_and_takes_its_own_https_origin",
-    "server/src/tests/cli.rs::unreadable_tls_files_are_refused_with_their_own_text"
+    "server/src/tests/cli.rs::unreadable_tls_files_are_refused_with_their_own_text",
+    "server/src/tests/cli.rs::only_this_computer_is_listened_on_without_a_certificate_and_any_other_address_needs_tls"
    ],
    "vitest": [],
    "status": "OK"
@@ -8868,15 +8878,19 @@
    "quote": "POST /api/login | Bağlantı ve anahtarı denetler, çerez verir (HttpOnly, SameSite=Strict).",
    "text": "POST /api/login checks connection and key and sets an HttpOnly, SameSite=Strict cookie.",
    "impl": [
-    "server/src/http.rs:111"
+    "server/src/http.rs:111",
+    "server/src/http.rs:63"
    ],
    "rust": [
-    "server/src/tests/login.rs::a_good_key_gets_an_http_only_strict_cookie_and_the_connections_are_listed"
+    "server/src/tests/login.rs::a_good_key_gets_an_http_only_strict_cookie_and_the_connections_are_listed",
+    "server/src/tests/cli.rs::the_server_listens_over_tls_with_the_configured_certificate_and_takes_its_own_https_origin",
+    "server/src/tests/audit.rs::the_public_health_says_only_whether_the_server_lives_and_the_details_need_the_admin_token"
    ],
    "vitest": [
     "tests/ui/panel.test.tsx::asks for a connection and a key when there is no session and signs in with them"
    ],
-   "status": "OK"
+   "status": "OK",
+   "note": "Over TLS every session cookie, the clearing ones too, carries Secure."
   },
   {
    "id": "R15-29",
@@ -8901,14 +8915,18 @@
    "impl": [
     "server/src/http.rs:153",
     "server/src/http.rs:68",
-    "server/src/app.rs:580"
+    "server/src/app.rs:580",
+    "server/src/http.rs:63"
    ],
    "rust": [
     "server/src/tests/login.rs::a_good_key_gets_an_http_only_strict_cookie_and_the_connections_are_listed",
-    "server/src/tests/acceptance.rs::acceptance_22_a_revoked_key_cannot_open_a_world"
+    "server/src/tests/acceptance.rs::acceptance_22_a_revoked_key_cannot_open_a_world",
+    "server/src/tests/cli.rs::the_server_listens_over_tls_with_the_configured_certificate_and_takes_its_own_https_origin",
+    "server/src/tests/audit.rs::the_public_health_says_only_whether_the_server_lives_and_the_details_need_the_admin_token"
    ],
    "vitest": [],
-   "status": "OK"
+   "status": "OK",
+   "note": "Over TLS every session cookie, the clearing ones too, carries Secure."
   },
   {
    "id": "R15-31",
@@ -9084,14 +9102,17 @@
    "quote": "GET /health | İzleme (18)",
    "text": "GET /health reports database, hook protocol and per-connection state for monitoring.",
    "impl": [
-    "server/src/http.rs:337"
+    "server/src/http.rs:337",
+    "server/src/http.rs:375"
    ],
    "rust": [
     "server/src/tests/liveness.rs::a_silent_blackshard_closes_its_worlds_even_with_a_screen_open_and_they_reopen_when_it_answers",
-    "desktop/tests/server.rs::the_server_binds_its_configured_port_and_releases_it_on_stop"
+    "desktop/tests/server.rs::the_server_binds_its_configured_port_and_releases_it_on_stop",
+    "server/src/tests/audit.rs::the_public_health_says_only_whether_the_server_lives_and_the_details_need_the_admin_token"
    ],
    "vitest": [],
-   "status": "OK"
+   "status": "OK",
+   "note": "Publicly /health says only whether the server and its database live; the connection, hook and metric details need the admin token header."
   },
   {
    "id": "R15-42",
@@ -10859,13 +10880,15 @@
    "text": "The server answers the note within about 1 second and skips parts that are late.",
    "impl": [
     "server/src/note.rs:40",
-    "server/src/rules.rs:178"
+    "server/src/rules.rs:178",
+    "server/src/note.rs:86"
    ],
    "rust": [
     "server/src/tests/chat.rs::a_note_is_ready_within_a_second_and_skips_what_is_late"
    ],
    "vitest": [],
-   "status": "OK"
+   "status": "OK",
+   "note": "The parts run off the hook thread and the answer never waits past the second, not even for a part under way."
   },
   {
    "id": "R18-13",
@@ -11011,14 +11034,17 @@
    "quote": "/health: veritabanı",
    "text": "/health reports database health.",
    "impl": [
-    "server/src/http.rs:337"
+    "server/src/http.rs:337",
+    "server/src/http.rs:375"
    ],
    "rust": [
     "server/src/tests/liveness.rs::a_silent_blackshard_closes_its_worlds_even_with_a_screen_open_and_they_reopen_when_it_answers",
-    "desktop/tests/server.rs::the_server_binds_its_configured_port_and_releases_it_on_stop"
+    "desktop/tests/server.rs::the_server_binds_its_configured_port_and_releases_it_on_stop",
+    "server/src/tests/audit.rs::the_public_health_says_only_whether_the_server_lives_and_the_details_need_the_admin_token"
    ],
    "vitest": [],
-   "status": "OK"
+   "status": "OK",
+   "note": "Publicly /health says only whether the server and its database live; the connection, hook and metric details need the admin token header."
   },
   {
    "id": "R18-23",
@@ -11026,13 +11052,16 @@
    "quote": "/health: BlackShard API",
    "text": "/health reports whether each connection's BlackShard API answers.",
    "impl": [
-    "server/src/http.rs:339"
+    "server/src/http.rs:339",
+    "server/src/http.rs:375"
    ],
    "rust": [
-    "server/src/tests/liveness.rs::a_silent_blackshard_closes_its_worlds_even_with_a_screen_open_and_they_reopen_when_it_answers"
+    "server/src/tests/liveness.rs::a_silent_blackshard_closes_its_worlds_even_with_a_screen_open_and_they_reopen_when_it_answers",
+    "server/src/tests/audit.rs::the_public_health_says_only_whether_the_server_lives_and_the_details_need_the_admin_token"
    ],
    "vitest": [],
-   "status": "OK"
+   "status": "OK",
+   "note": "Publicly /health says only whether the server and its database live; the connection, hook and metric details need the admin token header."
   },
   {
    "id": "R18-24",
@@ -11041,12 +11070,15 @@
    "text": "/health reports each connection's MCP/hook link state.",
    "impl": [
     "server/src/http.rs:342",
-    "server/src/app.rs:306"
+    "server/src/app.rs:306",
+    "server/src/http.rs:375"
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/audit.rs::the_public_health_says_only_whether_the_server_lives_and_the_details_need_the_admin_token"
+   ],
    "vitest": [],
-   "status": "UNTESTED",
-   "note": "The hooks field is emitted but no test reads it from /health."
+   "status": "OK",
+   "note": "Publicly /health says only whether the server and its database live; the connection, hook and metric details need the admin token header."
   },
   {
    "id": "R18-25",
@@ -11054,13 +11086,16 @@
    "quote": "/health: kanca sürümü",
    "text": "/health reports the hook version.",
    "impl": [
-    "server/src/http.rs:380"
+    "server/src/http.rs:380",
+    "server/src/http.rs:375"
    ],
    "rust": [
-    "server/src/tests/audit.rs::a_blackshard_with_another_hook_version_gets_the_warning_with_both_versions"
+    "server/src/tests/audit.rs::a_blackshard_with_another_hook_version_gets_the_warning_with_both_versions",
+    "server/src/tests/audit.rs::the_public_health_says_only_whether_the_server_lives_and_the_details_need_the_admin_token"
    ],
    "vitest": [],
-   "status": "OK"
+   "status": "OK",
+   "note": "Publicly /health says only whether the server and its database live; the connection, hook and metric details need the admin token header."
   },
   {
    "id": "R18-26",
@@ -11353,7 +11388,10 @@
     "server/src/body.rs:1243",
     "server/src/body.rs:1372",
     "server/src/path.rs:399",
-    "layout/ev-yerlesimi.json:6506"
+    "layout/ev-yerlesimi.json:6506",
+    "layout/ev-yerlesimi.json:4182",
+    "layout/ev-yerlesimi.json:1470",
+    "src/anim/kits/corridor/chess.ts:58"
    ],
    "rust": [
     "server/src/tests/body.rs::acceptance_4_with_the_screen_hidden_twenty_tools_are_held_under_a_second_in_total",
@@ -11362,9 +11400,11 @@
     "server/src/tests/layout.rs::acceptance_4_no_box_overlaps_another_box_or_a_wall"
    ],
    "vitest": [
-    "tests/house-nav.test.ts::reaches every stand point from every other with the A* planner"
+    "tests/house-nav.test.ts::reaches every stand point from every other with the A* planner",
+    "tests/house-nav.test.ts::finds a free cell at or within one step of every stand point"
    ],
-   "status": "OK"
+   "status": "OK",
+   "note": "chess_table_1/stand sat 0.28 m from console_3 and wine_corner_1/alt 0.29 m from the wine table; both moved clear and the layout test now checks every stand against every other box. The chess seat now follows the pose, so the moved stand leaves the seated game where it was."
   },
   {
    "id": "T05",
@@ -11410,7 +11450,8 @@
     "server/src/body/life.rs::sleep_and_exercise_rise_while_they_run_and_end_at_a_hundred"
    ],
    "vitest": [],
-   "status": "OK"
+   "status": "OK",
+   "note": "Both tests pin it: the screen-level test cuts the sleep within 400 ms of the message, the stage test gains exactly 100/3 for 20 minutes."
   },
   {
    "id": "T08",
@@ -12823,7 +12864,8 @@
    ],
    "rust": [
     "server/src/tests/chat.rs::conversations_are_found_by_title_or_message_text_with_turkish_folding_sorted_and_paged",
-    "server/src/tests/life.rs::acceptance_34_a_day_of_engine_idling_leaves_the_default_record_on_tools_and_needs_with_the_right_hidden_count"
+    "server/src/tests/life.rs::acceptance_34_a_day_of_engine_idling_leaves_the_default_record_on_tools_and_needs_with_the_right_hidden_count",
+    "server/src/tests/life.rs::every_list_pages_twenty_by_default_and_a_hundred_at_most_with_total_and_next_offset"
    ],
    "vitest": [
     "tests/life.test.ts::send only what is set, twenty a page"
@@ -17569,11 +17611,6 @@
    "id": "R18-21",
    "owner": "world-audit-server",
    "note": "Lines are structured and keys/inputs/results stay out, but wake_quiet_text logs the quiet-hour text verbatim (as section 10 asks), contradicting 'no content'."
-  },
-  {
-   "id": "R18-24",
-   "owner": "world-gates",
-   "note": "The hooks field is emitted but no test reads it from /health."
   },
   {
    "id": "R19-08",
