@@ -385,3 +385,65 @@ describe("editing what the agent wrote", () => {
     expect(screen.queryByRole("button", { name: "Sil" })).toBeNull();
   });
 });
+
+describe("an approval is answered from the world with BlackShard's choices", () => {
+  const waiting = { type: "approval", actor: "agent", job_id: "j", call_id: "c", tool: "shell_run", state: "waiting", item: null, input: '{"command":"npm test -- --run","cwd":"/Users/deniz/proje"}', conversation_id: 1, robot: null, approval_id: "ap1", suggestion: "npm test *" };
+
+  it("offers Always with its rule, Deny, the chat and once, and sends the choice to the world server", async () => {
+    let release: (r: Response) => void = () => {};
+    const calls = stub({ "POST /api/approvals/decide": () => new Promise<Response>((ok) => (release = ok)) });
+    const r = await rig();
+    r.push(snapshot());
+    await act(() => r.c.select(1));
+    r.push(waiting);
+    const box = r.$("[data-approval]")!;
+    expect([...box.querySelectorAll("[data-approval-choice]")].map((b) => b.getAttribute("data-approval-choice"))).toEqual(["always", "deny", "session", "once"]);
+    expect(box.querySelector('[data-approval-choice="always"]')!.textContent).toContain("Her zaman izin ver: npm test *");
+    expect(box.querySelector('[data-approval-choice="always"]')!.getAttribute("title")).toContain("npm test *");
+    expect(box.textContent).toContain("Buradan, BlackShard'dan ya da telefonundan cevap verebilirsin.");
+    act(() => fireEvent.click(within(box as HTMLElement).getByRole("button", { name: "İzin ver" })));
+    await waitFor(() => expect(calls.some((c) => c.path === "/api/approvals/decide")).toBe(true));
+    expect(calls.find((c) => c.path === "/api/approvals/decide")!.body).toEqual({ id: "ap1", choice: "once" });
+    expect([...box.querySelectorAll<HTMLButtonElement>("[data-approval-choice]")].every((b) => b.disabled)).toBe(true);
+    await act(async () => release(json({ decided: true })));
+    r.push({ ...waiting, state: "allowed" });
+    expect(r.$("[data-approval]")).toBeNull();
+    expect(await seriousViolations(document.body)).toEqual([]);
+  });
+
+  it("stays open with the reason and its buttons back when the answer fails", async () => {
+    stub({ "POST /api/approvals/decide": () => json({ error: { code: "not_this_worlds", tr: "Bu onay artık bekleyen bir onay değil.", en: "This approval is no longer waiting." } }, 404) });
+    const r = await rig({ deps: { lang: "en" } });
+    r.push(snapshot());
+    await act(() => r.c.select(1));
+    r.push(waiting);
+    const box = r.$("[data-approval]")! as HTMLElement;
+    act(() => fireEvent.click(within(box).getByRole("button", { name: "Deny" })));
+    expect((await within(box).findByRole("alert")).textContent).toContain("This approval is no longer waiting.");
+    expect([...box.querySelectorAll<HTMLButtonElement>("[data-approval-choice]")].every((b) => !b.disabled)).toBe(true);
+    expect(within(box).getByRole("button", { name: "Always allow in this chat" })).not.toBeNull();
+  });
+
+  it("with a BlackShard too old to take the answer, a button says so in Turkish and English and never hangs", async () => {
+    for (const [lang, said] of [
+      ["tr", "Bu BlackShard sürümü onaya buradan cevap almayı bilmiyor. BlackShard'ı güncelle ya da onayı BlackShard'da ver."],
+      ["en", "This version of BlackShard can't take an answer to an approval from here. Update BlackShard, or answer it in BlackShard."],
+    ] as const) {
+      const calls = stub({ "POST /api/approvals/decide": () => json({ error: { code: "approvals_unsupported", tr: "Bu BlackShard sürümü onaya buradan cevap almayı bilmiyor. BlackShard'ı güncelle ya da onayı BlackShard'da ver.", en: "This version of BlackShard can't take an answer to an approval from here. Update BlackShard, or answer it in BlackShard." } }, 409) });
+      const r = await rig({ deps: { lang } });
+      r.push(snapshot());
+      await act(() => r.c.select(1));
+      r.push({ ...waiting, approval_id: null, suggestion: null });
+      const box = r.$("[data-approval]")! as HTMLElement;
+      expect([...box.querySelectorAll("[data-approval-choice]")].map((b) => b.getAttribute("data-approval-choice")), lang).toEqual(["deny", "session", "once"]);
+      act(() => fireEvent.click(box.querySelector<HTMLButtonElement>('[data-approval-choice="once"]')!));
+      expect((await within(box).findByRole("alert")).textContent, lang).toContain(said);
+      expect(calls.find((c) => c.path === "/api/approvals/decide")!.body, lang).toEqual({ id: null, choice: "once" });
+      expect([...box.querySelectorAll<HTMLButtonElement>("[data-approval-choice]")].every((b) => !b.disabled), lang).toBe(true);
+      act(() => r.mounted.controller.dispose());
+      act(() => r.mounted.root.unmount());
+      document.body.replaceChildren();
+      vi.unstubAllGlobals();
+    }
+  });
+});

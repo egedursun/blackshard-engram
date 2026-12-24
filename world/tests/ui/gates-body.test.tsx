@@ -29,10 +29,10 @@ describe("the screen's body signals", () => {
     ]);
   });
 
-  it("shows a waiting approval with only a hint to approve in BlackShard, never a control to approve here", async () => {
+  it("a waiting approval never travels over the screen socket: its answers go to BlackShard over HTTP and clicking the card sends nothing on the socket", async () => {
     for (const [lang, hint] of [
-      ["tr", "Onayı BlackShard'dan ya da telefonundan ver."],
-      ["en", "Approve it in BlackShard or on your phone."],
+      ["tr", "Buradan, BlackShard'dan ya da telefonundan cevap verebilirsin."],
+      ["en", "Answer here, in BlackShard or on your phone."],
     ] as const) {
       const r = await rig({ deps: { lang } });
       r.push(snapshot());
@@ -40,13 +40,10 @@ describe("the screen's body signals", () => {
       const box = r.$("[data-approval]")!;
       expect(box, lang).not.toBeNull();
       expect(box.textContent, lang).toContain(hint);
-      expect(box.querySelectorAll("button, a, input, select, textarea, [role=button], [tabindex], [onclick]"), lang).toHaveLength(0);
       const before = r.sent.length;
       fireEvent.click(box);
       for (const el of box.querySelectorAll("*")) fireEvent.click(el);
       expect(r.sent.slice(before), lang).toEqual([]);
-      const words = /onayla|izin ver|reddet|approve$|^allow|^deny/i;
-      expect(r.$$("button").filter((b) => words.test((b.textContent ?? "").trim()) || words.test(b.getAttribute("aria-label") ?? "")), lang).toEqual([]);
       act(() => r.mounted.controller.dispose());
       act(() => r.mounted.root.unmount());
       document.body.replaceChildren();

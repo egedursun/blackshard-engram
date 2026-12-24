@@ -1128,6 +1128,7 @@ async fn an_answer_written_while_the_denied_shrug_still_plays_is_voiced_once_the
             tool: 0,
             state: "denied",
             gate: None,
+            suggestion: None,
         }],
         ..Turn::default()
     });

@@ -72,7 +72,7 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   think: { tr: "Düşünüyor", en: "Thinking" },
   talk: { tr: "Konuşuyor", en: "Talking" },
   queue: { tr: "Sırasını bekliyor", en: "Waiting for its turn" },
-  approval: { tr: "BlackShard'da onay bekliyor", en: "Waiting for approval in BlackShard" },
+  approval: { tr: "1 işlem iznini bekliyor", en: "1 action waiting for you" },
   answer_wait: { tr: "Cevabını bekliyor", en: "Waiting for your answer" },
   error: { tr: "Bir şeye şaşırdı", en: "Puzzled by something" },
   denied: { tr: "İzin alamadı", en: "Was told no" },

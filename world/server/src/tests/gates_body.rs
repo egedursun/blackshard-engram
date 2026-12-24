@@ -635,6 +635,7 @@ async fn agent_status_after_a_robot_ends_marks_only_that_robots_report_read() {
             tool: 0,
             state: "allowed",
             gate: Some(Arc::clone(&gate)),
+            suggestion: None,
         }],
         ..Turn::default()
     });
