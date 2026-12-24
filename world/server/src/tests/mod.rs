@@ -1,5 +1,6 @@
 mod acceptance;
 mod audit;
+mod chaos;
 mod chat;
 mod cli;
 mod continuity;

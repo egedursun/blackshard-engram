@@ -187,6 +187,10 @@ impl Mirror {
     fn unwatch(&self, world: i64) {
         lock(&self.watching).remove(&world);
     }
+
+    pub fn watching(&self, world: i64) -> bool {
+        lock(&self.watching).contains(&world)
+    }
 }
 
 pub fn collective_change(event: &Value) -> Option<&str> {
@@ -665,7 +669,15 @@ impl App {
                     continue;
                 };
                 if !response.status().is_success() {
-                    break;
+                    if matches!(response.status().as_u16(), 401 | 403 | 404) {
+                        break;
+                    }
+                    app.note(
+                        "collective_watch_retry",
+                        &[("world", Field::Num(world)), ("status", Field::Num(i64::from(response.status().as_u16())))],
+                    );
+                    tokio::time::sleep(Duration::from_millis(app.rules.collective_retry_ms)).await;
+                    continue;
                 }
                 let Ok(page) = response.json::<Value>().await else {
                     tokio::time::sleep(Duration::from_millis(app.rules.collective_retry_ms)).await;

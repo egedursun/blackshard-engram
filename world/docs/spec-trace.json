@@ -80,7 +80,7 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "server/src/app.rs:1113",
+     "at": "server/src/app.rs:1114",
      "has": "pub fn embody"
     }
    ],
@@ -293,7 +293,7 @@
    "text": "At most one job holds the agent's body in a world at any time.",
    "impl": [
     {
-     "at": "server/src/app.rs:1113",
+     "at": "server/src/app.rs:1114",
      "has": "pub fn embody"
     }
    ],
@@ -947,7 +947,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/app.rs:1113",
+     "at": "server/src/app.rs:1114",
      "has": "pub fn embody"
     }
    ],
@@ -1140,7 +1140,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/app.rs:1120",
+     "at": "server/src/app.rs:1121",
      "has": "Body::Robot => {"
     }
    ],
@@ -1206,7 +1206,7 @@
      "has": "pub fn takes_body"
     },
     {
-     "at": "server/src/app.rs:1125",
+     "at": "server/src/app.rs:1126",
      "has": "Body::Agent => {"
     }
    ],
@@ -1228,7 +1228,7 @@
      "has": "pub fn takes_body"
     },
     {
-     "at": "server/src/app.rs:1125",
+     "at": "server/src/app.rs:1126",
      "has": "Body::Agent => {"
     }
    ],
@@ -1250,7 +1250,7 @@
      "has": "Some(holder) => priority(rules,"
     },
     {
-     "at": "server/src/app.rs:1129",
+     "at": "server/src/app.rs:1130",
      "has": "if !crate::mapping::takes_body(&self.rul"
     }
    ],
@@ -1322,7 +1322,7 @@
    "text": "When the bodied job ends, the highest-priority running job takes the body.",
    "impl": [
     {
-     "at": "server/src/app.rs:1172",
+     "at": "server/src/app.rs:1173",
      "has": "pub fn pass_body"
     },
     {
@@ -7440,7 +7440,7 @@
    "text": "After 30 s without an answer that connection's worlds count as closed even with a screen open.",
    "impl": [
     {
-     "at": "server/src/app.rs:1091",
+     "at": "server/src/app.rs:1092",
      "has": "pub fn check_alive"
     },
     {
@@ -7557,7 +7557,7 @@
      "has": "self.leave_queue("
     },
     {
-     "at": "server/src/app.rs:1091",
+     "at": "server/src/app.rs:1092",
      "has": "pub fn check_alive"
     }
    ],
@@ -11246,7 +11246,7 @@
      "has": "pub fn prune_events"
     },
     {
-     "at": "server/src/app.rs:1210",
+     "at": "server/src/app.rs:1211",
      "has": "pub fn prune_events"
     },
     {
@@ -11335,7 +11335,7 @@
      "has": "pub fn prune_events"
     },
     {
-     "at": "server/src/app.rs:1210",
+     "at": "server/src/app.rs:1211",
      "has": "pub fn prune_events"
     }
    ],
@@ -15591,7 +15591,7 @@
    "text": "When a job ends with tools still open, they close as cancelled and their copies are released.",
    "impl": [
     {
-     "at": "server/src/app.rs:1141",
+     "at": "server/src/app.rs:1142",
      "has": "pub fn finish_job"
     }
    ],
@@ -15630,11 +15630,11 @@
    "text": "Otherwise the job closes when BlackShard has not answered for 30 seconds.",
    "impl": [
     {
-     "at": "server/src/app.rs:1091",
+     "at": "server/src/app.rs:1092",
      "has": "pub fn check_alive"
     },
     {
-     "at": "server/src/app.rs:1164",
+     "at": "server/src/app.rs:1165",
      "has": "pub fn close_orphans"
     },
     {
@@ -16057,7 +16057,7 @@
      "has": "pub fn missed_hooks"
     },
     {
-     "at": "server/src/app.rs:1231",
+     "at": "server/src/app.rs:1232",
      "has": "pub fn retoken_link"
     },
     {
@@ -17933,7 +17933,7 @@
      "has": "let every"
     },
     {
-     "at": "server/src/app.rs:1092",
+     "at": "server/src/app.rs:1093",
      "has": "let dead"
     }
    ],
@@ -24172,7 +24172,7 @@
      "has": "CREATE TABLE engram_chats ("
     },
     {
-     "at": "server/src/mirror.rs:275",
+     "at": "server/src/mirror.rs:279",
      "has": "pub fn remember(conn: &Connection"
     }
    ],
@@ -24189,7 +24189,7 @@
    "text": "A row opens when engram_contact ends with a chat_id; its World chat is the calling job's, and for a robot the chat of the job that started it.",
    "impl": [
     {
-     "at": "server/src/mirror.rs:557",
+     "at": "server/src/mirror.rs:561",
      "has": "pub fn contact_ended(self: &Arc<Self>"
     },
     {
@@ -24211,11 +24211,11 @@
    "text": "A new row skips messages older than the tool's start; a result without chat_id opens no row and raises no error.",
    "impl": [
     {
-     "at": "server/src/mirror.rs:778",
+     "at": "server/src/mirror.rs:790",
      "has": "if made >= row.created_at {"
     },
     {
-     "at": "server/src/mirror.rs:312",
+     "at": "server/src/mirror.rs:316",
      "has": "pub fn chat_id_of(result: &str)"
     }
    ],
@@ -24234,7 +24234,7 @@
    "text": "Reading pages /v1/conversations/{chat_id}/messages after last_seq until more ends, on job start and end, world open, BlackShard reconnect and chat open; streaming messages are not taken.",
    "impl": [
     {
-     "at": "server/src/mirror.rs:723",
+     "at": "server/src/mirror.rs:735",
      "has": "pub async fn mirror_chat(self: &Arc<Self>"
     },
     {
@@ -24260,7 +24260,7 @@
    "text": "collective_reply becomes the engram role, dropped, offer and notice become short notice lines, remote_contact is skipped, the agent's message stays the agent's and what the person typed in the app is a person message.",
    "impl": [
     {
-     "at": "server/src/mirror.rs:396",
+     "at": "server/src/mirror.rs:400",
      "has": "pub fn read_message(chat_id: &str, m: &Value)"
     }
    ],
@@ -24279,11 +24279,11 @@
    "text": "Each message lands once by its BlackShard id, waits until the world's own answer in that chat ends, and never starts a request.",
    "impl": [
     {
-     "at": "server/src/mirror.rs:474",
+     "at": "server/src/mirror.rs:478",
      "has": "pub fn store_mirrored(conn: &Connection"
     },
     {
-     "at": "server/src/mirror.rs:730",
+     "at": "server/src/mirror.rs:742",
      "has": "return Read::Deferred;"
     }
    ],
@@ -24342,7 +24342,7 @@
    "text": "An engram message goes to the model as a user turn led by the factual line naming the sender, in Turkish or English, with the offer fields when there is one.",
    "impl": [
     {
-     "at": "server/src/mirror.rs:212",
+     "at": "server/src/mirror.rs:216",
      "has": "Words::ReplyFrom => ("
     },
     {
@@ -24506,7 +24506,7 @@
    "text": "A 404 forgets the row and keeps the messages, a 401 raises today's key warning, and an unreachable BlackShard is retried on the next read.",
    "impl": [
     {
-     "at": "server/src/mirror.rs:759",
+     "at": "server/src/mirror.rs:771",
      "has": "let _ = forget(&self.db(), world, &row.chat_id);"
     }
    ],
@@ -24540,11 +24540,11 @@
    "text": "World follows BlackShard's key-scoped resource.changed event for collective; on it, that chat's state and mirror refresh by themselves.",
    "impl": [
     {
-     "at": "server/src/mirror.rs:636",
+     "at": "server/src/mirror.rs:640",
      "has": "pub fn watch_collective(self: &Arc<Self>, world: i64)"
     },
     {
-     "at": "server/src/mirror.rs:192",
+     "at": "server/src/mirror.rs:196",
      "has": "pub fn collective_change(event: &Value)"
     }
    ],
@@ -24584,7 +24584,7 @@
      "has": "CREATE TABLE engram_rooms ("
     },
     {
-     "at": "server/src/mirror.rs:598",
+     "at": "server/src/mirror.rs:602",
      "has": "fn room_ended(&self"
     },
     {
