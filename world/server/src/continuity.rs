@@ -203,7 +203,10 @@ mod tests {
         assert_eq!((c.summary_every, c.context_tokens, c.body, c.persona_tokens), (5, 1_000_000, None, None));
         let l = limits(&RULES);
         assert_eq!((l.context_tokens_min, l.context_tokens_max), (200_000, 1_000_000));
-        assert_eq!((l.compaction_percent, l.compact_percent, l.summary_idle_minutes, l.wake_recent_days), (80, 35, 15, 7));
+        assert_eq!(
+            (l.compaction_percent, l.compact_percent, l.summary_idle_minutes, l.wake_recent_days),
+            (80, 35, 15, 7)
+        );
     }
 
     #[test]
