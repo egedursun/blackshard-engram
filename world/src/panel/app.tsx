@@ -19,6 +19,7 @@ import type { InfoTab } from "./info-copy";
 import { PresenceContext, StatusLayer } from "./status";
 import type { PresenceStore } from "../presence/store";
 import { FirstRun } from "./setup";
+import { StageLabel } from "./stage";
 
 export const DOCK_QUERY = "(min-width: 2560px)";
 
@@ -185,6 +186,7 @@ export function PanelApp({ controller, presence }: { controller: PanelController
         <StatusLayer />
         <ShortcutSheet open={help} onOpenChange={setHelp} />
         <Info />
+        <StageLabel />
       </Lang>
       </PresenceContext.Provider>
     </ControllerContext.Provider>

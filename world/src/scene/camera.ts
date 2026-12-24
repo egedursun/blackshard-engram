@@ -11,6 +11,9 @@ export const FOLLOW_EASE = 5;
 export const WHEEL_RATE = 0.0016;
 export const FIT_PAD = 1.04;
 export const WALL_TOP = 3.0;
+export const KEY_PAN = 0.12;
+export const KEY_ZOOM = 1.25;
+export const KEY_FOLLOW = ["f", "F"];
 
 export type View = { target: THREE.Vector3; width: number };
 
@@ -67,6 +70,22 @@ export function blendToHouse(view: View, house: View): THREE.Vector3 {
   const f = span <= 0 ? 1 : Math.min(Math.max((view.width - FOLLOW_WIDTH) / span, 0), 1);
   const s = f * f * (3 - 2 * f);
   return view.target.clone().lerp(house.target, s);
+}
+
+const PAN_KEYS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
+
+export type KeyMove = { kind: "pan"; target: THREE.Vector3 } | { kind: "zoom"; width: number } | { kind: "follow" };
+
+export function keyMove(view: View, key: string, aspect: number, max: number): KeyMove | null {
+  const pan = PAN_KEYS[key];
+  if (pan) {
+    const step = view.width * KEY_PAN;
+    return { kind: "pan", target: view.target.clone().add(screenToGround(pan[0] * step, (pan[1] * step) / Math.max(aspect, 0.1))) };
+  }
+  if (key === "+" || key === "=") return { kind: "zoom", width: clampWidth(view.width / KEY_ZOOM, max) };
+  if (key === "-" || key === "_" || key === "−") return { kind: "zoom", width: clampWidth(view.width * KEY_ZOOM, max) };
+  if (KEY_FOLLOW.includes(key)) return { kind: "follow" };
+  return null;
 }
 
 export type Controls = {
@@ -132,12 +151,27 @@ export function attachControls(canvas: HTMLElement, controls: Controls, limits: 
     controls.view.width = FOLLOW_WIDTH;
     onFollow();
   };
+  const key = (e: KeyboardEvent) => {
+    if (e.altKey || e.metaKey || e.ctrlKey) return;
+    const move = keyMove(controls.view, e.key, limits.aspect(), limits.max());
+    if (!move) return;
+    e.preventDefault();
+    if (move.kind === "follow") return dbl();
+    if (move.kind === "zoom") {
+      controls.view.width = move.width;
+      return;
+    }
+    controls.follow = false;
+    controls.view.target.copy(move.target);
+    limits.clamp(controls.view.target);
+  };
   canvas.addEventListener("pointerdown", down);
   canvas.addEventListener("pointermove", move);
   canvas.addEventListener("pointerup", up);
   canvas.addEventListener("pointercancel", up);
   canvas.addEventListener("wheel", wheel, { passive: false });
   canvas.addEventListener("dblclick", dbl);
+  canvas.addEventListener("keydown", key);
   canvas.style.touchAction = "none";
   controls.dispose = () => {
     canvas.removeEventListener("pointerdown", down);
@@ -146,5 +180,6 @@ export function attachControls(canvas: HTMLElement, controls: Controls, limits: 
     canvas.removeEventListener("pointercancel", up);
     canvas.removeEventListener("wheel", wheel);
     canvas.removeEventListener("dblclick", dbl);
+    canvas.removeEventListener("keydown", key);
   };
 }

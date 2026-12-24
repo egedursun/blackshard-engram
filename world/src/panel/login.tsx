@@ -1,15 +1,23 @@
-import { useState } from "react";
-import { Cable, Loader2, LogIn, Settings2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Cable, Loader2, LogIn, RefreshCw, Settings2 } from "lucide-react";
 
 import type { Code } from "../protocol";
 import { Alert } from "../ui/alert";
 import { Button } from "../ui/button";
+import { CodeBlock } from "../ui/chat/code-block";
 import { Disclosure } from "../ui/disclosure";
 import { PasswordInput } from "../ui/password-input";
 import { Select } from "../ui/select";
 import { WorldMark } from "../ui/icons";
+import { lastConnection } from "./desktop";
 import { useController, usePanel, useTr } from "./hooks";
-import { say, type Key } from "./strings";
+import { say, t, type Key, type Lang } from "./strings";
+
+export const NO_CONNECTIONS_POLL_MS = 5_000;
+
+export function cliAdd(lang: Lang): string {
+  return `engram-world-server connection-add "${t(lang, "cliProfileName")}" http://127.0.0.1:7731`;
+}
 
 const FIX: Partial<Record<Code, Key>> = {
   invalid_key: "fixInvalidKey",
@@ -42,9 +50,11 @@ export function Login() {
   const busy = usePanel((p) => p.ui.busyLogin);
   const error = usePanel((p) => p.state.loginError);
   const local = usePanel((p) => p.ui.local);
+  const switching = usePanel((p) => p.ui.switching);
   const [connection, setConnection] = useState<string>("");
   const [key, setKey] = useState("");
-  const chosen = connection || String(connections[0]?.connection_id ?? "");
+  const remembered = lastConnection(c.doc.defaultView);
+  const chosen = connection || String((connections.find((x) => x.connection_id === remembered) ?? connections[0])?.connection_id ?? "");
   const only = connections.length === 1 ? connections[0] : null;
   const fix = error ? FIX[error.code] : undefined;
   return (
@@ -59,6 +69,11 @@ export function Login() {
         }}
       >
         <Brand title={tr("loginTitle")} body={tr("loginBody")} />
+        {switching && (
+          <Alert tone="info" data-switching className="mt-6 px-3.5 py-2.5">
+            {tr("switchKeyHint")}
+          </Alert>
+        )}
         <div className="mt-7 space-y-4 rounded-2xl bg-card/50 p-5 shadow-[0_24px_60px_-40px_var(--brand-violet)] ring-1 ring-inset ring-border/70">
           {only ? (
             <div className="flex items-center gap-3 rounded-xl bg-background/50 px-3 py-2.5 ring-1 ring-inset ring-border/60">
@@ -121,7 +136,19 @@ export function Login() {
 }
 
 export function NoConnections() {
+  const c = useController();
   const tr = useTr();
+  const lang = usePanel((p) => p.ui.lang);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const id = setInterval(() => void c.refreshConnections(), NO_CONNECTIONS_POLL_MS);
+    return () => clearInterval(id);
+  }, [c]);
+  const check = async () => {
+    setBusy(true);
+    await c.refreshConnections();
+    setBusy(false);
+  };
   return (
     <div data-no-connections className="flex min-h-0 flex-1 flex-col overflow-y-auto px-8 pt-16 pb-10">
       <Brand title={tr("noConnectionsTitle")} body={tr("noConnectionsRemote")} />
@@ -133,6 +160,20 @@ export function NoConnections() {
           </li>
         ))}
       </ol>
+      <div className="mx-auto mt-4 flex w-full max-w-[380px] flex-col items-center gap-3">
+        <p data-no-connections-watch className="text-center text-[12px] leading-5 text-muted-foreground">
+          {tr("noConnectionsWatch")}
+        </p>
+        <Button type="button" variant="secondary" size="sm" onClick={() => void check()} disabled={busy}>
+          <RefreshCw className={busy ? "animate-spin motion-reduce:animate-none" : undefined} /> {tr("checkNow")}
+        </Button>
+        <Disclosure label={tr("noConnectionsCli")} tone="muted" className="w-full">
+          <div className="space-y-2">
+            <p className="text-[12px] leading-5 text-muted-foreground">{tr("noConnectionsCliBody")}</p>
+            <CodeBlock code={cliAdd(lang)} lang="bash" />
+          </div>
+        </Disclosure>
+      </div>
     </div>
   );
 }

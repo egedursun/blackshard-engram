@@ -1,14 +1,16 @@
-import { useId, useState, type ReactNode } from "react";
-import { Bot, ChevronDown, Droplets, Footprints, GlassWater, Hand, LocateFixed, Lock, Moon, Mouse, Smile, Utensils, X, type LucideIcon } from "lucide-react";
+import { useId, useState, type ComponentType, type ReactNode } from "react";
+import { Bot, ChevronDown, Droplets, Footprints, GlassWater, Hand, LocateFixed, Lock, Moon, Mouse, Smile, Utensils, X } from "lucide-react";
 
-import { ShardAvatar } from "./icons";
+import { ShardAvatar, ToiletIcon } from "./icons";
 import { cn } from "./utils";
 import { Button } from "./button";
 import { Tip } from "./tip";
 
 export const NEED_ORDER = ["hunger", "thirst", "sleep", "hygiene", "oral", "toilet", "movement"] as const;
 
-const NEED_ICON: Record<string, LucideIcon | "WC"> = { hunger: Utensils, thirst: GlassWater, sleep: Moon, hygiene: Droplets, oral: Smile, toilet: "WC", movement: Footprints };
+type Icon = ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" }>;
+
+export const NEED_ICON: Record<string, Icon> = { hunger: Utensils, thirst: GlassWater, sleep: Moon, hygiene: Droplets, oral: Smile, toilet: ToiletIcon, movement: Footprints };
 
 export const LOW = 25;
 
@@ -16,7 +18,6 @@ export type NeedMeter = { need: string; label: string; sentence: string; value: 
 
 function Glyph({ need, className }: { need: string; className?: string }) {
   const Icon = NEED_ICON[need] ?? Smile;
-  if (Icon === "WC") return <span aria-hidden="true" className={cn("text-[9.5px] leading-none font-bold tracking-tight", className)}>WC</span>;
   return <Icon className={className} aria-hidden="true" />;
 }
 

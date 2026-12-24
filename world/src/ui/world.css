@@ -31,6 +31,15 @@ body.has-panel #world {
   width: calc(100% - var(--panel-w));
 }
 
+#world:focus {
+  outline: none;
+}
+
+#world:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
 #hud {
   position: fixed;
   left: 16px;

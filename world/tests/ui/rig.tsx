@@ -78,6 +78,7 @@ export async function rig(opts: Options = {}): Promise<Rig> {
     session: vi.fn(opts.session ?? (async () => opts.signed ?? true)),
     connections: vi.fn(async () => opts.connections ?? [{ connection_id: 7, name: "Ev" }]),
     login: vi.fn(async () => ({ world_id: 1, connection_id: 7 })),
+    logout: vi.fn(async () => undefined),
     conversations: vi.fn(async () => ({ conversations, total: conversations.length, next_offset: null })),
     rename: vi.fn(async (id: number, title: string) => ({ ...C1, conversation_id: id, title })),
     remove: vi.fn(async () => undefined),
