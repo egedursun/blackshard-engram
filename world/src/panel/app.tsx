@@ -33,14 +33,21 @@ function Later() {
   const [warm, setWarm] = useState(false);
   useEffect(() => {
     if (phase === "checking" || warm) return;
-    const win = c.doc.defaultView as (Window & { requestIdleCallback?: (f: () => void) => number }) | null;
+    const win = c.doc.defaultView as (Window & { requestIdleCallback?: (f: () => void) => number; cancelIdleCallback?: (id: number) => void }) | null;
+    let live = true;
     const go = () => {
+      if (!live) return;
       void loadSettings();
       if (phase === "open") void loadActivity();
       setWarm(true);
     };
-    if (win?.requestIdleCallback) win.requestIdleCallback(go);
-    else setTimeout(go, 200);
+    const idle = win?.requestIdleCallback ? win.requestIdleCallback(go) : null;
+    const timer = idle === null ? setTimeout(go, 200) : null;
+    return () => {
+      live = false;
+      if (idle !== null) win?.cancelIdleCallback?.(idle);
+      if (timer !== null) clearTimeout(timer);
+    };
   }, [c, phase, warm]);
   return (
     <Suspense fallback={null}>

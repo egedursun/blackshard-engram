@@ -132,6 +132,30 @@ pub fn world(conn: &Connection, id: i64) -> Sql<Option<WorldRow>> {
     .optional()
 }
 
+pub fn speaker(conn: &Connection, world_id: i64) -> Sql<Option<String>> {
+    conn.query_row("SELECT speaker FROM worlds WHERE id = ?1", [world_id], |r| r.get::<_, Option<String>>(0))
+        .optional()
+        .map(Option::flatten)
+}
+
+pub fn set_speaker(conn: &Connection, world_id: i64, name: Option<&str>) -> Sql<()> {
+    conn.execute("UPDATE worlds SET speaker = ?2 WHERE id = ?1", params![world_id, name])
+        .map(|_| ())
+}
+
+pub fn speaker_of(raw: &str) -> Option<String> {
+    let name: String = raw
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(crate::rules::SPEAKER_MAX_CHARS)
+        .collect();
+    let name = name.trim().to_string();
+    (!name.is_empty()).then_some(name)
+}
+
 pub fn worlds_of(conn: &Connection, connection_id: i64) -> Sql<Vec<i64>> {
     let mut stmt = conn.prepare("SELECT id FROM worlds WHERE connection_id = ?1 ORDER BY id")?;
     let rows = stmt.query_map([connection_id], |r| r.get(0))?;

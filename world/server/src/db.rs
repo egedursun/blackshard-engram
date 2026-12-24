@@ -256,6 +256,10 @@ ALTER TABLE hook_events_keyed RENAME TO hook_events;
 CREATE INDEX hook_events_age ON hook_events(received_at);
 ";
 
+const SCHEMA_SPEAKER: &str = "
+ALTER TABLE worlds ADD COLUMN speaker TEXT;
+";
+
 pub const MIGRATIONS: &[Migration] = &[
     Migration { version: 1, sql: SCHEMA_V1 },
     Migration { version: 2, sql: SCHEMA_CHAT },
@@ -269,6 +273,10 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: SCHEMA_ROBOTS,
     },
     Migration { version: 6, sql: SCHEMA_AUDIT },
+    Migration {
+        version: 7,
+        sql: SCHEMA_SPEAKER,
+    },
 ];
 
 #[derive(Debug)]

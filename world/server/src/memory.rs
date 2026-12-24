@@ -473,6 +473,7 @@ impl App {
         if quiet_tools {
             body["tool_choice"] = json!("none");
         }
+        self.speak_as(world, &mut body);
         self.note("asked", &[("job", Field::Id(&world_job)), ("kind", Field::Word(kind.as_str()))]);
         let (_never, stop) = tokio::sync::watch::channel(false);
         let app = Arc::clone(self);

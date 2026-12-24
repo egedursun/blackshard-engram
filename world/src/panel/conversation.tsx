@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
-import { Check, ChevronDown, Lock, PanelLeftClose, PanelLeftOpen, Paperclip, Pencil, Settings2, SquarePen, Trash2, X } from "lucide-react";
+import { Check, ChevronDown, Lock, PanelLeftClose, PanelLeftOpen, Paperclip, Pencil, Settings2, SquarePen, Trash2, UserRound, X } from "lucide-react";
 
 import { Alert } from "../ui/alert";
 import { Button } from "../ui/button";
@@ -10,6 +10,8 @@ import { Input } from "../ui/input";
 import { useStickToBottom } from "../ui/chat/use-stick-to-bottom";
 import { LoadNotice } from "../ui/load-error";
 import { RowMenu } from "../ui/row-menu";
+import { KeyPersonNote, SpeakerField } from "../ui/chat/speaker-field";
+import { useUi } from "../ui/i18n";
 import { Delayed, ListSkeleton } from "../ui/skeleton";
 import { ShardAvatar } from "../ui/icons";
 import { cn } from "../ui/utils";
@@ -63,13 +65,21 @@ function TitleEdit({ id, title }: { id: number; title: string }) {
 function Subline({ count }: { count: number }) {
   const c = useController();
   const tr = useTr();
+  const S = useUi().speaker;
   const lang = usePanel((p) => p.ui.lang);
+  const speaker = usePanel((p) => (p.ui.keyPerson ? null : p.ui.speaker));
   const updated = usePanel((p) => p.state.conversations.find((x) => x.conversation_id === p.state.selected)?.updated_at ?? null);
   const messages = count === 0 ? tr("noMessages") : count === 1 ? tr("messageOne") : tr("messageCount", { n: count });
   return (
     <p className="truncate text-[11.5px] text-muted-foreground tabular-nums">
       {messages}
       {updated !== null && count > 0 && <span> · {tr("updated", { when: relative(lang, updated, c.now()) })}</span>}
+      {speaker && (
+        <span data-speaker title={S.byUser(speaker)}>
+          {" · "}
+          <UserRound className="mb-px inline size-3 text-brand-lavender" aria-hidden="true" /> {speaker}
+        </span>
+      )}
     </p>
   );
 }
@@ -81,6 +91,10 @@ function Header({ docked, listOpen, onToggleList }: { docked: boolean; listOpen:
   const title = usePanel((p) => p.state.conversations.find((x) => x.conversation_id === p.state.selected)?.title ?? "");
   const count = usePanel((p) => p.messageIds().length);
   const renaming = usePanel((p) => p.ui.renaming);
+  const speaker = usePanel((p) => (p.ui.keyPerson ? null : p.ui.speaker));
+  const keyPerson = usePanel((p) => p.ui.keyPerson);
+  const editingSpeaker = usePanel((p) => p.ui.editingSpeaker && !p.ui.keyPerson);
+  const S = useUi().speaker;
   const shown = title || tr("fresh");
   const menu = useMemo(
     () =>
@@ -88,9 +102,10 @@ function Header({ docked, listOpen, onToggleList }: { docked: boolean; listOpen:
         ? []
         : [
             { icon: Pencil, label: tr("rename"), onSelect: () => c.startRename(selected) },
+            ...(keyPerson ? [] : [{ icon: UserRound, label: speaker ? S.byUser(speaker) : S.button, onSelect: () => c.editSpeaker(true) }]),
             { icon: Trash2, label: tr("remove"), danger: true, onSelect: () => c.askRemove(selected) },
           ],
-    [c, selected, tr],
+    [c, selected, tr, speaker, keyPerson, S],
   );
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border/60 px-3">
@@ -99,7 +114,9 @@ function Header({ docked, listOpen, onToggleList }: { docked: boolean; listOpen:
           {listOpen ? <PanelLeftClose className="size-4" /> : <PanelLeftOpen className="size-4" />}
         </IconButton>
       )}
-      {renaming !== null && renaming === selected ? (
+      {editingSpeaker ? (
+        <SpeakerField speaker={speaker} onSave={c.setSpeaker} onDone={() => c.editSpeaker(false)} compact autoFocus className="min-w-0 flex-1" />
+      ) : renaming !== null && renaming === selected ? (
         <TitleEdit key={renaming} id={renaming} title={shown} />
       ) : (
         <>
@@ -127,6 +144,8 @@ function Fresh() {
   const c = useController();
   const tr = useTr();
   const name = usePanel((p) => p.state.world?.name || "Engram");
+  const speaker = usePanel((p) => p.ui.speaker);
+  const keyPerson = usePanel((p) => p.ui.keyPerson);
   return (
     <div data-fresh className="mx-auto flex max-w-[440px] flex-col items-center pt-[12vh] text-center">
       <span className="relative grid size-14 place-items-center">
@@ -135,6 +154,7 @@ function Fresh() {
       </span>
       <h2 className="mt-5 text-[19px] font-semibold tracking-tight text-foreground">{tr("freshTitle")}</h2>
       <p className="mt-2 max-w-[360px] text-[13px] leading-6 text-muted-foreground text-balance">{tr("freshHint")}</p>
+      {keyPerson ? <KeyPersonNote className="mt-6" /> : <SpeakerField speaker={speaker} onSave={c.setSpeaker} className="mt-6" />}
       <div className="mt-7 w-full">
         <Suggestions title={tr("starters")} items={STARTERS.map((k) => tr(k))} onPick={(text) => c.reuse(text)} />
       </div>
