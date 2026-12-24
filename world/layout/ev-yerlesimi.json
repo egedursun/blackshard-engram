@@ -6500,6 +6500,42 @@
     14.59,
     0.56
    ]
+  },
+  {
+   "name": "durum halkasi",
+   "box": [
+    23.62,
+    15.21,
+    24.52,
+    16.11
+   ]
+  },
+  {
+   "name": "durum halkasi",
+   "box": [
+    25.62,
+    15.21,
+    26.52,
+    16.11
+   ]
+  },
+  {
+   "name": "durum halkasi",
+   "box": [
+    25.62,
+    17.21,
+    26.52,
+    18.11
+   ]
+  },
+  {
+   "name": "durum halkasi",
+   "box": [
+    23.62,
+    17.21,
+    24.52,
+    18.11
+   ]
   }
  ],
  "note": "box: x0,y0,x1,y1. stand: yürüyüşün bittiği nokta. pose: hareketin yapıldığı nokta (oturma, yatma), stand ile aynı olabilir. look: durduğu yerde baktığı nokta. pose_look: hareketi yaparken baktığı nokta. alt: aynı eşyanın ikinci durağı. obstacles: dekor, yalnızca engel. windows: cam olan dış duvar aralıkları.",

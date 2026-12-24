@@ -13376,11 +13376,11 @@
    "text": "There is a model for every item kind and every decor name in the layout file.",
    "impl": [
     {
-     "at": "src/items/catalog.ts:16",
+     "at": "src/items/catalog.ts:17",
      "has": "export const ITEM_MODELS"
     },
     {
-     "at": "src/items/catalog.ts:17",
+     "at": "src/items/catalog.ts:18",
      "has": "export const DECOR_MODELS"
     }
    ],
@@ -13397,7 +13397,7 @@
    "text": "Item and decor models are built in code under src/items; there is no assets/models/ folder of model files.",
    "impl": [
     {
-     "at": "src/items/catalog.ts:16",
+     "at": "src/items/catalog.ts:17",
      "has": "export const ITEM_MODELS"
     }
    ],
@@ -13417,7 +13417,7 @@
    "text": "Each model's footprint is within 5 cm of its layout box.",
    "impl": [
     {
-     "at": "src/items/catalog.ts:39",
+     "at": "src/items/catalog.ts:40",
      "has": "export function itemPlacements"
     }
    ],
@@ -13434,7 +13434,7 @@
    "text": "A missing model fails the build.",
    "impl": [
     {
-     "at": "src/items/catalog.ts:27",
+     "at": "src/items/catalog.ts:28",
      "has": "export function itemSpec"
     },
     {
@@ -14489,7 +14489,7 @@
      "has": "fn active"
     },
     {
-     "at": "src/items/catalog.ts:39",
+     "at": "src/items/catalog.ts:40",
      "has": "export function itemPlacements"
     }
    ],
@@ -16292,7 +16292,7 @@
      "has": "pub fn nearest"
     },
     {
-     "at": "layout/ev-yerlesimi.json:6506",
+     "at": "layout/ev-yerlesimi.json:6542",
      "has": "\"actor_radius\": 0.3,"
     },
     {
@@ -16827,7 +16827,7 @@
      "has": "export const CUT_WALL_HEIGHT"
     },
     {
-     "at": "layout/ev-yerlesimi.json:6508",
+     "at": "layout/ev-yerlesimi.json:6544",
      "has": "\"wall_cut_height\": 0.35,"
     }
    ],
