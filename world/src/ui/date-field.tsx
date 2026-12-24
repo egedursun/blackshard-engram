@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { createPortal } from "react-dom";
 import { CalendarDays, ChevronLeft, ChevronRight, X } from "lucide-react";
 
@@ -13,7 +21,15 @@ const locale = () => current;
 function formatMemoryDate(iso: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
   if (!m) return iso || "—";
-  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).toLocaleDateString(current, { day: "numeric", month: "long", year: "numeric" });
+  return new Date(
+    Number(m[1]),
+    Number(m[2]) - 1,
+    Number(m[3]),
+  ).toLocaleDateString(current, {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
 }
 
 const MIN_YEAR = 1900;
@@ -23,7 +39,10 @@ const GAP = 8;
 
 function firstDayOfWeek(): number {
   try {
-    const loc = new Intl.Locale(locale()) as Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } };
+    const loc = new Intl.Locale(locale()) as Intl.Locale & {
+      getWeekInfo?: () => { firstDay: number };
+      weekInfo?: { firstDay: number };
+    };
     const info = loc.getWeekInfo?.() ?? loc.weekInfo;
     if (info) return info.firstDay % 7;
   } catch {
@@ -42,7 +61,9 @@ function calendarNames(weekStart: number) {
     const date = new Date(2026, 0, 4 + day);
     return { day, short: short.format(date), long: long.format(date) };
   });
-  const months = Array.from({ length: 12 }, (_, i) => monthName.format(new Date(2026, i, 1)));
+  const months = Array.from({ length: 12 }, (_, i) =>
+    monthName.format(new Date(2026, i, 1)),
+  );
   const dayName = (date: Date) => long.format(date);
   return { weekdays, months, dayName };
 }
@@ -63,8 +84,16 @@ function addDays(date: Date, days: number): Date {
 
 function addMonths(date: Date, months: number): Date {
   const target = new Date(date.getFullYear(), date.getMonth() + months, 1);
-  const last = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
-  return new Date(target.getFullYear(), target.getMonth(), Math.min(date.getDate(), last));
+  const last = new Date(
+    target.getFullYear(),
+    target.getMonth() + 1,
+    0,
+  ).getDate();
+  return new Date(
+    target.getFullYear(),
+    target.getMonth(),
+    Math.min(date.getDate(), last),
+  );
 }
 
 function startOfToday(): Date {
@@ -112,7 +141,10 @@ export function DateField({
   const panelRef = useRef<HTMLDivElement>(null);
   const dayRefs = useRef(new Map<string, HTMLButtonElement>());
   const [open, setOpen] = useState(false);
-  const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
+  const [position, setPosition] = useState<{
+    top: number;
+    left: number;
+  } | null>(null);
   const [cursor, setCursor] = useState<Date>(() => startOfToday());
   const [focusDay, setFocusDay] = useState(false);
   const weekStart = useMemo(firstDayOfWeek, [lang]);
@@ -134,7 +166,10 @@ export function DateField({
   );
 
   function isBlocked(date: Date): boolean {
-    return (minDate !== null && date < minDate) || (maxDate !== null && date > maxDate);
+    return (
+      (minDate !== null && date < minDate) ||
+      (maxDate !== null && date > maxDate)
+    );
   }
 
   const place = useCallback(() => {
@@ -143,9 +178,15 @@ export function DateField({
     const rect = trigger.getBoundingClientRect();
     const height = panelRef.current?.offsetHeight ?? 380;
     const spaceBelow = window.innerHeight - rect.bottom - GAP;
-    const top = spaceBelow >= height || rect.top < height + GAP ? rect.bottom + GAP : rect.top - GAP - height;
+    const top =
+      spaceBelow >= height || rect.top < height + GAP
+        ? rect.bottom + GAP
+        : rect.top - GAP - height;
     const preferred = align === "right" ? rect.right - PANEL_WIDTH : rect.left;
-    const left = Math.min(Math.max(GAP, preferred), window.innerWidth - PANEL_WIDTH - GAP);
+    const left = Math.min(
+      Math.max(GAP, preferred),
+      window.innerWidth - PANEL_WIDTH - GAP,
+    );
     setPosition({ top: Math.max(GAP, top), left });
   }, [align]);
 
@@ -158,7 +199,11 @@ export function DateField({
     if (!open) return;
     function onPointer(e: MouseEvent) {
       const target = e.target as Node;
-      if (triggerRef.current?.contains(target) || panelRef.current?.contains(target)) return;
+      if (
+        triggerRef.current?.contains(target) ||
+        panelRef.current?.contains(target)
+      )
+        return;
       setOpen(false);
     }
     function onKey(e: globalThis.KeyboardEvent) {
@@ -186,20 +231,40 @@ export function DateField({
   }, [open, focusDay, cursor, position]);
 
   const years = useMemo(() => {
-    const reach = Math.max(today.getFullYear(), cursor.getFullYear(), selected?.getFullYear() ?? 0, minDate?.getFullYear() ?? 0);
-    const top = maxDate ? maxDate.getFullYear() : reach + (minDate ? FUTURE_YEARS : 0);
-    const bottom = minDate ? Math.max(MIN_YEAR, minDate.getFullYear()) : Math.min(MIN_YEAR, cursor.getFullYear());
+    const reach = Math.max(
+      today.getFullYear(),
+      cursor.getFullYear(),
+      selected?.getFullYear() ?? 0,
+      minDate?.getFullYear() ?? 0,
+    );
+    const top = maxDate
+      ? maxDate.getFullYear()
+      : reach + (minDate ? FUTURE_YEARS : 0);
+    const bottom = minDate
+      ? Math.max(MIN_YEAR, minDate.getFullYear())
+      : Math.min(MIN_YEAR, cursor.getFullYear());
     const list: number[] = [];
     for (let y = top; y >= bottom; y--) list.push(y);
     return list;
-  }, [minDate?.getFullYear(), maxDate?.getFullYear(), today.getFullYear(), cursor.getFullYear(), selected?.getFullYear()]);
+  }, [
+    minDate?.getFullYear(),
+    maxDate?.getFullYear(),
+    today.getFullYear(),
+    cursor.getFullYear(),
+    selected?.getFullYear(),
+  ]);
 
   const cells = useMemo(() => {
     const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
     const leading = (first.getDay() - weekStart + 7) % 7;
-    const count = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0).getDate();
+    const count = new Date(
+      cursor.getFullYear(),
+      cursor.getMonth() + 1,
+      0,
+    ).getDate();
     const out: (Date | null)[] = Array.from({ length: leading }, () => null);
-    for (let d = 1; d <= count; d++) out.push(new Date(cursor.getFullYear(), cursor.getMonth(), d));
+    for (let d = 1; d <= count; d++)
+      out.push(new Date(cursor.getFullYear(), cursor.getMonth(), d));
     while (out.length % 7 !== 0) out.push(null);
     return out;
   }, [cursor.getFullYear(), cursor.getMonth(), weekStart]);
@@ -246,7 +311,11 @@ export function DateField({
 
   function onPanelTab(e: KeyboardEvent<HTMLDivElement>) {
     if (e.key !== "Tab") return;
-    const items = Array.from(panelRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), select:not([disabled]), [tabindex="0"]') ?? []).filter((el) => el.tabIndex >= 0);
+    const items = Array.from(
+      panelRef.current?.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), select:not([disabled]), [tabindex="0"]',
+      ) ?? [],
+    ).filter((el) => el.tabIndex >= 0);
     if (items.length === 0) return;
     const first = items[0];
     const last = items[items.length - 1];
@@ -262,8 +331,12 @@ export function DateField({
   }
 
   const viewKey = cursor.getFullYear() * 12 + cursor.getMonth();
-  const prevDisabled = minDate !== null && viewKey <= minDate.getFullYear() * 12 + minDate.getMonth();
-  const nextDisabled = maxDate !== null && viewKey >= maxDate.getFullYear() * 12 + maxDate.getMonth();
+  const prevDisabled =
+    minDate !== null &&
+    viewKey <= minDate.getFullYear() * 12 + minDate.getMonth();
+  const nextDisabled =
+    maxDate !== null &&
+    viewKey >= maxDate.getFullYear() * 12 + maxDate.getMonth();
   const cursorIso = toIso(cursor);
 
   const panel = open
@@ -297,7 +370,17 @@ export function DateField({
               <Select
                 aria-label={t.ui.dateField.month}
                 value={cursor.getMonth()}
-                onChange={(e) => setCursor(clamp(new Date(cursor.getFullYear(), Number(e.target.value), Math.min(cursor.getDate(), 28))))}
+                onChange={(e) =>
+                  setCursor(
+                    clamp(
+                      new Date(
+                        cursor.getFullYear(),
+                        Number(e.target.value),
+                        Math.min(cursor.getDate(), 28),
+                      ),
+                    ),
+                  )
+                }
                 className="h-8 rounded-lg py-0 pl-2.5 text-[13px]"
               >
                 {names.months.map((name, i) => (
@@ -309,7 +392,17 @@ export function DateField({
               <Select
                 aria-label={t.ui.dateField.year}
                 value={cursor.getFullYear()}
-                onChange={(e) => setCursor(clamp(new Date(Number(e.target.value), cursor.getMonth(), Math.min(cursor.getDate(), 28))))}
+                onChange={(e) =>
+                  setCursor(
+                    clamp(
+                      new Date(
+                        Number(e.target.value),
+                        cursor.getMonth(),
+                        Math.min(cursor.getDate(), 28),
+                      ),
+                    ),
+                  )
+                }
                 className="h-8 rounded-lg py-0 pl-2.5 text-[13px] tabular-nums"
               >
                 {years.map((y) => (
@@ -335,64 +428,84 @@ export function DateField({
               <span
                 key={w.day}
                 title={w.long}
-                className={cn("grid h-7 place-items-center text-[11px] font-medium", w.day === 0 || w.day === 6 ? "text-muted-foreground/70" : "text-muted-foreground")}
+                className={cn(
+                  "grid h-7 place-items-center text-[11px] font-medium",
+                  w.day === 0 || w.day === 6
+                    ? "text-muted-foreground/70"
+                    : "text-muted-foreground",
+                )}
               >
                 {w.short}
               </span>
             ))}
           </div>
 
-          <div role="grid" aria-label={`${names.months[cursor.getMonth()]} ${cursor.getFullYear()}`} onKeyDown={onGridKey} className="grid grid-cols-7 gap-1">
-            {cells.map((day, i) => {
-              if (day === null) return <span key={`e${i}`} className="size-9" />;
-              const iso = toIso(day);
-              const isSelected = iso === value;
-              const isToday = iso === todayIso;
-              const blocked = isBlocked(day);
-              const isCursor = iso === cursorIso;
-              return (
-                <button
-                  key={iso}
-                  ref={(el) => {
-                    if (el) dayRefs.current.set(iso, el);
-                    else dayRefs.current.delete(iso);
-                  }}
-                  type="button"
-                  role="gridcell"
-                  tabIndex={isCursor ? 0 : -1}
-                  onClick={() => pick(day)}
-                  onFocus={() => setCursor(day)}
-                  disabled={blocked}
-                  aria-selected={isSelected}
-                  aria-current={isToday ? "date" : undefined}
-                  aria-label={`${formatMemoryDate(iso)} ${names.dayName(day)}`}
-                  className={cn(
-                    "relative grid size-9 cursor-pointer place-items-center rounded-lg text-[13px] tabular-nums transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:text-muted-foreground/30",
-                    isSelected
-                      ? "bg-gradient-to-br from-brand-violet to-brand-cyan font-semibold text-white shadow-[0_8px_18px_-8px_var(--brand-violet)]"
-                      : isToday
-                        ? "text-brand-cyan ring-1 ring-inset ring-brand-cyan/45 hover:bg-accent"
-                        : "text-foreground/90 hover:bg-accent",
-                  )}
-                >
-                  {day.getDate()}
-                </button>
-              );
-            })}
+          <div
+            role="grid"
+            aria-label={`${names.months[cursor.getMonth()]} ${cursor.getFullYear()}`}
+            onKeyDown={onGridKey}
+            className="grid grid-cols-7 gap-1"
+          >
+            {Array.from({ length: cells.length / 7 }, (_, w) => (
+              <div key={w} role="row" className="contents">
+                {cells.slice(w * 7, w * 7 + 7).map((day, j) => {
+                  const i = w * 7 + j;
+                  if (day === null)
+                    return (
+                      <span key={`e${i}`} role="gridcell" className="size-9" />
+                    );
+                  const iso = toIso(day);
+                  const isSelected = iso === value;
+                  const isToday = iso === todayIso;
+                  const blocked = isBlocked(day);
+                  const isCursor = iso === cursorIso;
+                  return (
+                    <button
+                      key={iso}
+                      ref={(el) => {
+                        if (el) dayRefs.current.set(iso, el);
+                        else dayRefs.current.delete(iso);
+                      }}
+                      type="button"
+                      role="gridcell"
+                      tabIndex={isCursor ? 0 : -1}
+                      onClick={() => pick(day)}
+                      onFocus={() => setCursor(day)}
+                      disabled={blocked}
+                      aria-selected={isSelected}
+                      aria-current={isToday ? "date" : undefined}
+                      aria-label={`${formatMemoryDate(iso)} ${names.dayName(day)}`}
+                      className={cn(
+                        "relative grid size-9 cursor-pointer place-items-center rounded-lg text-[13px] tabular-nums transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:text-muted-foreground/30",
+                        isSelected
+                          ? "bg-gradient-to-br from-brand-violet to-brand-cyan font-semibold text-white shadow-[0_8px_18px_-8px_var(--brand-violet)]"
+                          : isToday
+                            ? "text-brand-cyan ring-1 ring-inset ring-brand-cyan/45 hover:bg-accent"
+                            : "text-foreground/90 hover:bg-accent",
+                      )}
+                    >
+                      {day.getDate()}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
           </div>
 
           <div className="mt-3 flex items-center justify-between border-t border-border/70 pt-3">
             {todayShortcut ? (
-            <button
-              type="button"
-              onClick={() => pick(today)}
-              disabled={isBlocked(today)}
-              className="cursor-pointer rounded-md px-2 py-1 text-[12.5px] font-medium text-brand-cyan outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {t.ui.dateField.today}
-            </button>
+              <button
+                type="button"
+                onClick={() => pick(today)}
+                disabled={isBlocked(today)}
+                className="cursor-pointer rounded-md px-2 py-1 text-[12.5px] font-medium text-brand-cyan outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {t.ui.dateField.today}
+              </button>
             ) : (
-              <span className="text-[11.5px] text-muted-foreground">{t.ui.dateField.selected}</span>
+              <span className="text-[11.5px] text-muted-foreground">
+                {t.ui.dateField.selected}
+              </span>
             )}
             <span className="text-[11.5px] text-muted-foreground tabular-nums">
               {selected ? formatMemoryDate(value) : t.ui.dateField.none}
@@ -408,7 +521,7 @@ export function DateField({
       <button
         ref={triggerRef}
         type="button"
-        aria-label={selected ? `${label}: ${formatMemoryDate(value)}` : label}
+        aria-label={`${label}: ${selected ? formatMemoryDate(value) : placeholder}`}
         aria-haspopup="dialog"
         aria-expanded={open}
         disabled={disabled}
@@ -430,8 +543,16 @@ export function DateField({
           open && "ring-2 ring-brand-violet/60 hover:ring-brand-violet/60",
         )}
       >
-        <CalendarDays className="size-4 shrink-0 text-brand-cyan" aria-hidden="true" />
-        <span className={cn("truncate tabular-nums", selected ? "text-foreground" : "text-muted-foreground/80")}>
+        <CalendarDays
+          className="size-4 shrink-0 text-brand-cyan"
+          aria-hidden="true"
+        />
+        <span
+          className={cn(
+            "truncate tabular-nums",
+            selected ? "text-foreground" : "text-muted-foreground/80",
+          )}
+        >
           {selected ? formatMemoryDate(value) : placeholder}
         </span>
       </button>

@@ -124,4 +124,27 @@ describe("the activity window by keyboard", () => {
     expect([...within(win).getByRole("combobox", { name: "Ne yaptı" }).querySelectorAll("option")].map((o) => o.textContent)).not.toContain("web_search");
     expect(await seriousViolations(win)).toEqual([]);
   });
+
+  it("narrows the time with quick presets and BlackShard's date picker, and clears them", async () => {
+    const { r, win } = await activity();
+    fireEvent.click(within(win).getByRole("button", { name: /Filtreler/ }));
+    const presets = within(win).getByRole("group", { name: "Zaman aralığı" });
+    expect([...presets.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Son 1 saat", "Bugün", "Dün", "Son 7 gün"]);
+    fireEvent.click(within(presets).getByRole("button", { name: "Dün" }));
+    await settle();
+    const q = r.api.activity.mock.calls.at(-1)![0];
+    expect(q.from).toBeTruthy();
+    expect(q.to).toBeTruthy();
+    expect(new Date(q.to).getTime() - new Date(q.from).getTime()).toBeLessThan(86_400_000);
+    expect(within(presets).getByRole("button", { name: "Dün" }).getAttribute("aria-pressed")).toBe("true");
+    expect(win.querySelector('input[type="datetime-local"]')).toBeNull();
+    fireEvent.click(within(win).getByRole("button", { name: /^Bitiş:/ }));
+    const picker = await screen.findByRole("dialog", { name: "Bitiş" });
+    expect(within(picker).getByRole("grid").querySelectorAll('[role="row"]').length).toBeGreaterThan(3);
+    fireEvent.click(within(presets).getByRole("button", { name: "Dün" }));
+    await settle();
+    const cleared = r.api.activity.mock.calls.at(-1)![0];
+    expect(cleared.from).toBeUndefined();
+    expect(cleared.to).toBeUndefined();
+  });
 });
