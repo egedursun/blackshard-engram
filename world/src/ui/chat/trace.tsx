@@ -5,6 +5,7 @@ import { useLang, useUi } from "../i18n";
 import { cn } from "../utils";
 import { Disclosure } from "../disclosure";
 import { CodeBlock } from "./code-block";
+import type { StepSummary } from "../../protocol";
 import { describeStep, isFailed, traceHeader } from "./tool-describe";
 import { hasTypedDetails, ToolDetails } from "./tool-views";
 import { withoutMisnamed } from "./tool-results";
@@ -18,6 +19,7 @@ export type TraceStep = {
   input: string;
   result: string | null;
   shortened: boolean;
+  summary?: StepSummary | null;
   icon?: LucideIcon;
 };
 
@@ -170,7 +172,7 @@ const Step = memo(function Step({ step, load }: { step: TraceStep; load?: (id: n
   }, [open, step.id, step.shortened, full, load]);
   const body = full ?? { input: step.input, result: step.result };
   const like = { name: step.name, status: step.status, input: body.input, result: body.result };
-  const look = describeStep(like, lang);
+  const look = describeStep({ ...like, shortened: full ? false : step.shortened, summary: step.summary }, lang);
   const Icon = look.icon ?? step.icon ?? Wrench;
   const typed = !step.shortened || full ? hasTypedDetails(like) : false;
   return (

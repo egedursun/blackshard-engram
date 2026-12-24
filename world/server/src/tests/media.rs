@@ -7,7 +7,10 @@ fn clip() -> Vec<u8> {
 }
 
 async fn ask(sc: &Scene, method: reqwest::Method, path: &str, range: Option<&str>) -> (u16, reqwest::header::HeaderMap, Vec<u8>) {
-    let mut request = sc.w.http.request(method, sc.w.url(path)).header("cookie", format!("engram_world={}", sc.cookie));
+    let mut request =
+        sc.w.http
+            .request(method, sc.w.url(path))
+            .header("cookie", format!("engram_world={}", sc.cookie));
     if let Some(range) = range {
         request = request.header("range", range);
     }
@@ -89,7 +92,10 @@ async fn a_song_through_the_blackshard_proxy_is_streamed_in_byte_ranges() {
     let path = "/api/made/file/song1?ext=mp3";
     served_like_a_media_file(&sc, path, &bytes).await;
     let asks = sc.fake.file_asks();
-    assert!(asks.iter().any(|(name, range)| name == "song1.mp3" && range.as_deref() == Some("bytes=0-99")), "{asks:?}");
+    assert!(
+        asks.iter().any(|(name, range)| name == "song1.mp3" && range.as_deref() == Some("bytes=0-99")),
+        "{asks:?}"
+    );
     let (_, headers, _) = ask(&sc, reqwest::Method::GET, path, Some("bytes=0-1")).await;
     assert_eq!(header(&headers, "content-type"), "audio/mpeg");
     assert_eq!(ask(&sc, reqwest::Method::GET, "/api/made/file/gone?ext=mp3", Some("bytes=0-1")).await.0, 404);

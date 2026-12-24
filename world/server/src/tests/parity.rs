@@ -319,7 +319,11 @@ async fn old_progress_in_blackshards_feed_and_progress_from_nowhere_never_reach_
     let mut sc = scene(paced(20)).await;
     for i in 0..300 {
         let conversation = if i % 6 == 0 { None } else { Some("work-k1") };
-        sc.fake.feed("tool.progress", conversation, json!({ "job": "old", "tool": "draw", "stage": "save", "progress": 0.99 }));
+        sc.fake.feed(
+            "tool.progress",
+            conversation,
+            json!({ "job": "old", "tool": "draw", "stage": "save", "progress": 0.99 }),
+        );
     }
     let hold = Arc::new(Notify::new());
     sc.fake.turn(Turn {
@@ -335,11 +339,25 @@ async fn old_progress_in_blackshards_feed_and_progress_from_nowhere_never_reach_
     });
     let from = sc.s.seen.len();
     sc.s.say(json!({ "type": "send", "text": "çiz" })).await;
-    after(&mut sc, from, "the live progress", |v| v["event"]["type"] == "progress" && v["event"]["progress"] == 0.4).await;
-    sc.fake.feed("tool.progress", None, json!({ "job": "gen-9", "tool": "draw", "stage": "elsewhere", "progress": 0.7 }));
+    after(&mut sc, from, "the live progress", |v| {
+        v["event"]["type"] == "progress" && v["event"]["progress"] == 0.4
+    })
+    .await;
+    sc.fake.feed(
+        "tool.progress",
+        None,
+        json!({ "job": "gen-9", "tool": "draw", "stage": "elsewhere", "progress": 0.7 }),
+    );
     tokio::time::sleep(std::time::Duration::from_millis(600)).await;
-    sc.fake.feed("tool.progress", Some("work-k1"), json!({ "job": "gen-1", "tool": "draw", "stage": "draw", "progress": 0.6 }));
-    after(&mut sc, from, "the progress after the stray one", |v| v["event"]["type"] == "progress" && v["event"]["progress"] == 0.6).await;
+    sc.fake.feed(
+        "tool.progress",
+        Some("work-k1"),
+        json!({ "job": "gen-1", "tool": "draw", "stage": "draw", "progress": 0.6 }),
+    );
+    after(&mut sc, from, "the progress after the stray one", |v| {
+        v["event"]["type"] == "progress" && v["event"]["progress"] == 0.6
+    })
+    .await;
     let shown: Vec<(Value, Value)> = sc.s.seen[from..]
         .iter()
         .filter(|v| v["event"]["type"] == "progress")
@@ -349,7 +367,10 @@ async fn old_progress_in_blackshards_feed_and_progress_from_nowhere_never_reach_
     assert!(shown.iter().all(|p| live.contains(p)), "{shown:?}");
     assert_eq!(shown.last(), Some(&live[2]), "{shown:?}");
     let asks = sc.fake.feed_asks();
-    assert!(!asks.is_empty() && asks.iter().all(|q| q.get("conversation").map(String::as_str) == Some("work-k1")), "{asks:?}");
+    assert!(
+        !asks.is_empty() && asks.iter().all(|q| q.get("conversation").map(String::as_str) == Some("work-k1")),
+        "{asks:?}"
+    );
     hold.notify_one();
     after(&mut sc, from, "the answer", |v| {
         v["event"]["type"] == "message" && v["event"]["role"] == "agent" && v["event"]["status"] == "done"
