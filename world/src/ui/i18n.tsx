@@ -34,6 +34,7 @@ const en = {
   stepper: {
     decrease: (label: string) => `Decrease ${label.toLocaleLowerCase("en-US")}`,
     increase: (label: string) => `Increase ${label.toLocaleLowerCase("en-US")}`,
+    range: (min: string, max: string) => `Between ${min} and ${max}`,
   },
   media: {
     viewer: "Image viewer",
@@ -117,6 +118,7 @@ const tr: typeof en = {
   stepper: {
     decrease: (label: string) => `${label} azalt`,
     increase: (label: string) => `${label} artır`,
+    range: (min: string, max: string) => `${min} ile ${max} arası`,
   },
   media: {
     viewer: "Görsel görüntüleyici",

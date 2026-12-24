@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlarmClock, BookText, Boxes, Cable, Check, Coffee, Footprints, HeartPulse, Languages, Loader2, MessagesSquare, Network, UserRound, Volume2, type LucideIcon } from "lucide-react";
+import { AlarmClock, BookText, Boxes, Cable, Check, Coffee, Footprints, HeartPulse, Languages, Loader2, MessagesSquare, Network, RotateCcw, Undo2, UserRound, Volume2, type LucideIcon } from "lucide-react";
 
 import type { PersonSettings, Preferences, PreferencesPatch, SettingsPatch, WakeUnit } from "../protocol";
 import { Alert } from "../ui/alert";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
+import { InlineError } from "../ui/inline-error";
+import { Tip } from "../ui/tip";
 import { Button } from "../ui/button";
 import { ValueRow } from "../ui/copy-value";
 import { Choice, Field, Stepper } from "../ui/fields";
@@ -19,6 +22,8 @@ import { character } from "../settings/character";
 import { ApiError } from "./client";
 import { useController, usePanel, useTr } from "./hooks";
 import { Connections } from "./setup";
+import { modKey } from "./keys";
+import { sounds } from "./sound";
 import { say, type Key } from "./strings";
 
 type Person = PersonSettings;
@@ -26,17 +31,21 @@ type Edits = { settings: Person; prefs: Preferences };
 
 type Tab = "movement" | "items" | "needs" | "life" | "wake" | "memory" | "chats" | "sound" | "character" | "language" | "listen" | "connections";
 
-const TABS: { key: Tab; label: Key; icon: LucideIcon; group: "you" | "server" }[] = [
-  { key: "movement", label: "tabMovement", icon: Footprints, group: "you" },
-  { key: "items", label: "tabItems", icon: Boxes, group: "you" },
-  { key: "needs", label: "tabNeeds", icon: HeartPulse, group: "you" },
-  { key: "life", label: "tabLife", icon: Coffee, group: "you" },
-  { key: "wake", label: "tabWake", icon: AlarmClock, group: "you" },
-  { key: "memory", label: "tabMemory", icon: BookText, group: "you" },
-  { key: "chats", label: "tabChats", icon: MessagesSquare, group: "you" },
-  { key: "sound", label: "tabSound", icon: Volume2, group: "you" },
-  { key: "character", label: "tabCharacter", icon: UserRound, group: "you" },
-  { key: "language", label: "tabLanguage", icon: Languages, group: "you" },
+type Group = "life" | "chat" | "look" | "server";
+
+const GROUP_LABEL: Record<Group, Key> = { life: "groupLife", chat: "groupChat", look: "groupLook", server: "sectionServer" };
+
+const TABS: { key: Tab; label: Key; icon: LucideIcon; group: Group }[] = [
+  { key: "movement", label: "tabMovement", icon: Footprints, group: "life" },
+  { key: "items", label: "tabItems", icon: Boxes, group: "life" },
+  { key: "needs", label: "tabNeeds", icon: HeartPulse, group: "life" },
+  { key: "life", label: "tabLife", icon: Coffee, group: "life" },
+  { key: "wake", label: "tabWake", icon: AlarmClock, group: "life" },
+  { key: "memory", label: "tabMemory", icon: BookText, group: "chat" },
+  { key: "chats", label: "tabChats", icon: MessagesSquare, group: "chat" },
+  { key: "sound", label: "tabSound", icon: Volume2, group: "look" },
+  { key: "character", label: "tabCharacter", icon: UserRound, group: "look" },
+  { key: "language", label: "tabLanguage", icon: Languages, group: "look" },
   { key: "listen", label: "tabListen", icon: Network, group: "server" },
   { key: "connections", label: "connections", icon: Cable, group: "server" },
 ];
@@ -48,6 +57,60 @@ const UNITS: [WakeUnit, Key][] = [
   ["week", "unitWeek"],
   ["month", "unitMonth"],
 ];
+
+export const NEED_DEFAULT_MINUTES: Record<string, number> = { hunger: 120, thirst: 60, sleep: 480, hygiene: 360, oral: 180, toilet: 60, movement: 240 };
+
+export const DEFAULTS = {
+  walk_mode: "walk" as const,
+  walk_speed: 2,
+  copies: 4,
+  forced_below: 10,
+  leisure: true,
+  leisure_gap_min: 1,
+  leisure_gap_max: 3,
+  wake: { enabled: true, every: 5, unit: "minute" as WakeUnit, quiet_from: 22, quiet_to: 9 },
+  summary_every: 5,
+  context_tokens: 200_000,
+  show_app_chats: false,
+  body: null,
+  sound: true,
+};
+
+const RESETTABLE: Tab[] = ["movement", "items", "needs", "life", "wake", "memory", "chats", "sound", "character"];
+
+export function restored(tab: Tab, e: Edits): Edits {
+  const s = e.settings;
+  const D = DEFAULTS;
+  switch (tab) {
+    case "movement":
+      return { ...e, settings: { ...s, walk_mode: D.walk_mode, walk_speed: D.walk_speed } };
+    case "items":
+      return { ...e, settings: { ...s, copies: D.copies } };
+    case "needs":
+      return { ...e, settings: { ...s, forced_below: D.forced_below, needs: s.needs?.map((n) => ({ ...n, minutes: NEED_DEFAULT_MINUTES[n.need] ?? n.minutes })) } };
+    case "life":
+      return { ...e, settings: { ...s, leisure: D.leisure, leisure_gap_min: D.leisure_gap_min, leisure_gap_max: D.leisure_gap_max } };
+    case "wake":
+      return { ...e, settings: { ...s, wake: { ...D.wake } } };
+    case "memory":
+      return { ...e, settings: { ...s, summary_every: D.summary_every, context_tokens: D.context_tokens } };
+    case "chats":
+      return { ...e, settings: { ...s, show_app_chats: D.show_app_chats } };
+    case "sound":
+      return { ...e, prefs: { ...e.prefs, sound: D.sound } };
+    case "character":
+      return { ...e, settings: { ...s, body: D.body } };
+    default:
+      return e;
+  }
+}
+
+export function problems(e: Edits): Partial<Record<Tab, Key>> {
+  const out: Partial<Record<Tab, Key>> = {};
+  const s = e.settings;
+  if (s.leisure_gap_min !== undefined && s.leisure_gap_max !== undefined && s.leisure_gap_min > s.leisure_gap_max) out.life = "gapOrder";
+  return out;
+}
 
 function settingsChange(before: Person, after: Person): SettingsPatch {
   const pick = (p: Person) => ({ show_app_chats: p.show_app_chats, walk_mode: p.walk_mode, walk_speed: p.walk_speed, copies: p.copies, summary_every: p.summary_every, context_tokens: p.context_tokens, body: p.body });
@@ -146,9 +209,10 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
         <div className="space-y-5">
           <Toggle checked={s.leisure} onChange={(v) => setS({ leisure: v })} label={tr("leisure")} description={tr("leisureHint")} />
           <div className="grid gap-2.5">
-            <Stepper label={tr("leisureGapMin")} value={s.leisure_gap_min ?? 1} min={s.life_limits.gap_min} max={s.life_limits.gap_max} disabled={!s.leisure} onChange={(v) => setS({ leisure_gap_min: v })} />
-            <Stepper label={tr("leisureGapMax")} value={s.leisure_gap_max ?? 3} min={s.life_limits.gap_min} max={s.life_limits.gap_max} disabled={!s.leisure} onChange={(v) => setS({ leisure_gap_max: v })} />
+            <Stepper label={tr("leisureGapMin")} value={s.leisure_gap_min ?? 1} min={s.life_limits.gap_min} max={s.life_limits.gap_max} disabled={!s.leisure} invalid={problems(edits).life !== undefined} onChange={(v) => setS({ leisure_gap_min: v })} />
+            <Stepper label={tr("leisureGapMax")} value={s.leisure_gap_max ?? 3} min={s.life_limits.gap_min} max={s.life_limits.gap_max} disabled={!s.leisure} invalid={problems(edits).life !== undefined} onChange={(v) => setS({ leisure_gap_max: v })} />
           </div>
+          <InlineError message={problems(edits).life ? tr("gapOrder") : null} />
         </div>
       );
     case "wake": {
@@ -166,7 +230,7 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
               <Stepper label={tr("quietFrom")} value={w.quiet_from} min={0} max={L.hour_max} onChange={(v) => setW({ quiet_from: v })} />
               <Stepper label={tr("quietTo")} value={w.quiet_to} min={0} max={L.hour_max} onChange={(v) => setW({ quiet_to: v })} />
             </div>
-            <p className="text-[12px] text-muted-foreground tabular-nums">{tr("hours", { from: String(w.quiet_from).padStart(2, "0"), to: String(w.quiet_to).padStart(2, "0") })}</p>
+            <p data-quiet className="text-[12px] text-muted-foreground tabular-nums">{w.quiet_from === w.quiet_to ? tr("quietSame") : tr("hours", { from: String(w.quiet_from).padStart(2, "0"), to: String(w.quiet_to).padStart(2, "0") })}</p>
           </Field>
         </div>
       );
@@ -181,7 +245,14 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
     case "chats":
       return <Toggle checked={s.show_app_chats} onChange={(v) => setS({ show_app_chats: v })} label={tr("showAppChats")} description={tr("showAppChatsHint")} />;
     case "sound":
-      return <Toggle checked={p.sound} onChange={(v) => setP({ sound: v })} label={tr("sound")} description={tr("soundHint")} />;
+      return (
+        <div className="space-y-4">
+          <Toggle checked={p.sound} onChange={(v) => setP({ sound: v })} label={tr("sound")} description={tr("soundHint")} />
+          <Button variant="secondary" size="sm" disabled={!p.sound} onClick={() => sounds.preview("received")}>
+            <Volume2 /> {tr("soundTest")}
+          </Button>
+        </div>
+      );
     case "character":
       return (
         <Field title={tr("character")} description={tr("characterHint")}>
@@ -255,17 +326,20 @@ export function SettingsDialog() {
   const [saving, setSaving] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
   const lifeMissing = edits !== null && edits.settings.needs === undefined;
+  const issues = edits ? problems(edits) : {};
   const tabs: SettingsTab<Tab>[] = useMemo(
     () =>
-      TABS.filter((t) => (t.group === "you" ? signed : local)).map((t) => ({
+      TABS.filter((t) => (t.group === "server" ? local : signed)).map((t) => ({
         key: t.key,
         label: tr(t.label),
         icon: t.icon,
         group: t.group,
-        dot: (t.key === "needs" || t.key === "life") && lifeMissing ? ("muted" as const) : undefined,
+        dot: issues[t.key] ? ("warning" as const) : (t.key === "needs" || t.key === "life") && lifeMissing ? ("muted" as const) : undefined,
       })),
-    [signed, local, tr, lifeMissing],
+    [signed, local, tr, lifeMissing, issues.life],
   );
 
   useEffect(() => {
@@ -274,6 +348,7 @@ export function SettingsDialog() {
     if (pick) setTab(pick.key);
     setJustSaved(false);
     setSaveError(null);
+    setNote(null);
   }, [open, wanted]);
   useEffect(() => setEdits(person.loaded), [person.loaded]);
 
@@ -281,17 +356,21 @@ export function SettingsDialog() {
   const settingsPatch = edits && person.loaded ? settingsChange(person.loaded.settings, edits.settings) : {};
   const prefsPatch = edits && person.loaded ? diff(person.loaded.prefs, edits.prefs) : {};
   const dirty = Object.keys(settingsPatch).length + Object.keys(prefsPatch).length > 0;
+  const blocked = Object.keys(issues).length > 0;
 
   const save = async () => {
-    if (!edits || !person.loaded) return;
+    if (!edits || !person.loaded || !dirty || blocked || saving) return;
     setSaving(true);
     setSaveError(null);
     try {
       const settings = Object.keys(settingsPatch).length ? await c.api.changeSettings(settingsPatch) : person.loaded.settings;
       const prefs = Object.keys(prefsPatch).length ? await c.api.changePreferences(prefsPatch as PreferencesPatch) : person.loaded.prefs;
       if ("body" in settingsPatch) character.apply({ body: settings.body ?? null }, { gender: settings.gender ?? null });
+      sounds.enabled = prefs.sound;
       person.setLoaded({ settings, prefs });
       setJustSaved(true);
+      setNote(null);
+      c.toast({ tone: "success", title: tr("savedToast") });
     } catch (e) {
       setSaveError(e instanceof ApiError ? say(lang, e.text) : tr("saveFailed"));
     } finally {
@@ -299,56 +378,140 @@ export function SettingsDialog() {
     }
   };
 
+  const close = () => {
+    if (saving) return;
+    if (dirty) setLeaving(true);
+    else c.closeSettings();
+  };
+  const discard = () => {
+    setEdits(person.loaded);
+    setNote(null);
+  };
+
   const isServer = current?.group === "server";
+  const canReset = !isServer && signed && edits !== null && current !== undefined && RESETTABLE.includes(current.key);
+  const status = isServer ? tr("serverApplied") : blocked ? tr("invalid") : dirty ? tr("unsaved") : justSaved ? tr("saved") : tr("personApplied");
   return (
-    <SettingsShell
-      open={open}
-      onOpenChange={(next) => !next && !saving && c.closeSettings()}
-      title={tr("settingsTitle")}
-      description={tr("settingsBody")}
-      tabs={tabs}
-      groupLabel={(g) => (g === "you" ? tr("sectionYou") : tr("sectionServer"))}
-      active={current}
-      onSelect={setTab}
-      footer={
-        <>
-          <p className="min-w-0 text-[12px] text-muted-foreground">{isServer ? tr("serverApplied") : dirty ? tr("unsaved") : tr("personApplied")}</p>
-          <div className="flex shrink-0 gap-2">
-            <Button variant="ghost" onClick={() => c.closeSettings()} disabled={saving}>
-              {tr("close")}
-            </Button>
-            {!isServer && signed && (
-              <Button onClick={() => void save()} disabled={saving || !dirty} className={cn(justSaved && !dirty && "disabled:opacity-100")}>
-                {saving ? <Loader2 className="animate-spin" /> : justSaved && !dirty ? <Check className="text-success" /> : null} {justSaved && !dirty ? tr("saved") : tr("save")}
-              </Button>
-            )}
+    <>
+      <SettingsShell
+        open={open}
+        onOpenChange={(next) => !next && close()}
+        title={tr("settingsTitle")}
+        description={tr("settingsBody")}
+        tabs={tabs}
+        groupLabel={(g) => tr(GROUP_LABEL[g as Group] ?? "sectionYou")}
+        active={current}
+        onSelect={setTab}
+        footer={
+          <div
+            data-settings-footer
+            className="flex w-full items-center justify-between gap-3"
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+                e.preventDefault();
+                void save();
+              }
+            }}
+          >
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              {canReset && (
+                <Tip content={tr("restoreHint")} align="start">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    data-action="restore"
+                    className="-ml-2 gap-1.5 text-muted-foreground"
+                    onClick={() => {
+                      setEdits(restored(current.key, edits));
+                      setJustSaved(false);
+                      setNote(tr("restored"));
+                    }}
+                  >
+                    <RotateCcw /> {tr("restoreDefaults")}
+                  </Button>
+                </Tip>
+              )}
+              <p data-save-state className="flex min-w-0 items-center gap-2 text-[12px] text-muted-foreground" aria-live="polite">
+                {!isServer && (blocked || dirty) && <span className={cn("size-2 shrink-0 rounded-full", blocked ? "bg-destructive" : "bg-warning")} aria-hidden="true" />}
+                {!isServer && !dirty && justSaved && <Check className="size-3.5 shrink-0 text-success" aria-hidden="true" />}
+                <span className={cn("leading-tight", blocked ? "text-destructive" : dirty ? "text-warning" : "")}>{note && dirty ? note : status}</span>
+              </p>
+            </div>
+            <div className="flex shrink-0 gap-2">
+              {!isServer && dirty ? (
+                <Button variant="ghost" onClick={discard} disabled={saving}>
+                  <Undo2 /> {tr("discard")}
+                </Button>
+              ) : (
+                <Button variant="ghost" onClick={close} disabled={saving}>
+                  {tr("close")}
+                </Button>
+              )}
+              {!isServer && signed && (
+                <Tip content={tr("saveShortcut", { key: `${modKey()}S` })}>
+                  <Button data-action="save-settings" onClick={() => void save()} disabled={saving || !dirty || blocked}>
+                    {saving ? <Loader2 className="animate-spin" /> : null} {tr("save")}
+                  </Button>
+                </Tip>
+              )}
+            </div>
           </div>
-        </>
-      }
-    >
-      {isServer && current ? (
-        <ServerTab tab={current.key} />
-      ) : person.error ? (
-        <LoadError compact title={tr("settingsFailed")} detail={person.error} onRetry={person.reload} />
-      ) : !edits ? (
-        <Delayed>
-          <PanelSkeleton lines={4} />
-        </Delayed>
-      ) : current ? (
-        <PersonTab
-          tab={current.key}
-          edits={edits}
-          setEdits={(next) => {
-            setEdits(next);
-            setJustSaved(false);
+        }
+      >
+        <div
+          onKeyDown={(e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+              e.preventDefault();
+              void save();
+            }
           }}
-        />
-      ) : null}
-      {saveError && !isServer && (
-        <Alert tone="destructive" className="mt-5 px-3.5 py-2.5">
-          {saveError}
-        </Alert>
-      )}
-    </SettingsShell>
+        >
+          {isServer && current ? (
+            <ServerTab tab={current.key} />
+          ) : person.error ? (
+            <LoadError compact title={tr("settingsFailed")} detail={person.error} onRetry={person.reload} />
+          ) : !edits ? (
+            <Delayed>
+              <PanelSkeleton lines={4} />
+            </Delayed>
+          ) : current ? (
+            <PersonTab
+              tab={current.key}
+              edits={edits}
+              setEdits={(next) => {
+                setEdits(next);
+                setJustSaved(false);
+                setNote(null);
+              }}
+            />
+          ) : null}
+          {saveError && !isServer && (
+            <Alert tone="destructive" className="mt-5 px-3.5 py-2.5">
+              {saveError}
+            </Alert>
+          )}
+        </div>
+      </SettingsShell>
+      <AlertDialog open={leaving} onOpenChange={setLeaving}>
+        <AlertDialogContent data-discard-dialog>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tr("discardTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{tr("discardBody")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tr("keepEditing")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setLeaving(false);
+                setEdits(person.loaded);
+                c.closeSettings();
+              }}
+            >
+              {tr("discard")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }

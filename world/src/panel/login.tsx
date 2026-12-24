@@ -1,13 +1,38 @@
 import { useState } from "react";
-import { Loader2, LogIn, Settings2 } from "lucide-react";
+import { Cable, Loader2, LogIn, Settings2 } from "lucide-react";
 
+import type { Code } from "../protocol";
 import { Alert } from "../ui/alert";
 import { Button } from "../ui/button";
+import { Disclosure } from "../ui/disclosure";
 import { PasswordInput } from "../ui/password-input";
 import { Select } from "../ui/select";
 import { WorldMark } from "../ui/icons";
 import { useController, usePanel, useTr } from "./hooks";
-import { say } from "./strings";
+import { say, type Key } from "./strings";
+
+const FIX: Partial<Record<Code, Key>> = {
+  invalid_key: "fixInvalidKey",
+  key_invalidated: "fixKeyInvalidated",
+  unreachable: "fixUnreachable",
+  rate_limited: "fixRateLimited",
+  unknown_connection: "fixUnknownConnection",
+};
+
+function Brand({ title, body }: { title: string; body: string }) {
+  return (
+    <div className="flex flex-col items-center text-center">
+      <span className="relative grid size-14 place-items-center">
+        <span className="absolute inset-0 rounded-2xl bg-gradient-to-br from-brand-violet/40 to-brand-cyan/30 blur-lg" />
+        <span className="relative grid size-14 place-items-center rounded-2xl bg-card ring-1 ring-inset ring-white/10">
+          <WorldMark className="h-9 w-auto" />
+        </span>
+      </span>
+      <h2 className="mt-5 text-[20px] font-semibold tracking-tight text-foreground">{title}</h2>
+      <p className="mt-2 max-w-[360px] text-[13.5px] leading-6 text-muted-foreground text-balance">{body}</p>
+    </div>
+  );
+}
 
 export function Login() {
   const c = useController();
@@ -20,6 +45,8 @@ export function Login() {
   const [connection, setConnection] = useState<string>("");
   const [key, setKey] = useState("");
   const chosen = connection || String(connections[0]?.connection_id ?? "");
+  const only = connections.length === 1 ? connections[0] : null;
+  const fix = error ? FIX[error.code] : undefined;
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-12 pb-8 scrollbar-thin">
       <form
@@ -27,40 +54,56 @@ export function Login() {
         className="mx-auto max-w-[400px]"
         onSubmit={(e) => {
           e.preventDefault();
+          if (!key.trim() || busy) return;
           void c.login(Number(chosen), key);
         }}
       >
-        <div className="flex flex-col items-center text-center">
-          <span className="relative grid size-14 place-items-center">
-            <span className="absolute inset-0 rounded-2xl bg-gradient-to-br from-brand-violet/40 to-brand-cyan/30 blur-lg" />
-            <span className="relative grid size-14 place-items-center rounded-2xl bg-card ring-1 ring-inset ring-white/10">
-              <WorldMark className="h-9 w-auto" />
-            </span>
-          </span>
-          <h2 className="mt-5 text-[20px] font-semibold tracking-tight text-foreground">{tr("loginTitle")}</h2>
-          <p className="mt-2 text-[13.5px] leading-6 text-muted-foreground">{tr("loginBody")}</p>
-        </div>
-        <div className="mt-7 space-y-4 rounded-2xl bg-card/40 p-5 ring-1 ring-inset ring-border/70">
-          <label className="block space-y-1.5">
-            <span className="block text-[12.5px] font-medium text-foreground/85">{tr("connection")}</span>
-            <Select id="login-connection" value={chosen} onChange={(e) => setConnection(e.target.value)} required className="h-10 text-[13.5px]">
-              {connections.map((x) => (
-                <option key={x.connection_id} value={x.connection_id}>
-                  {x.name}
-                </option>
-              ))}
-            </Select>
-          </label>
-          <label className="block space-y-1.5">
-            <span className="block text-[12.5px] font-medium text-foreground/85">{tr("key")}</span>
-            <PasswordInput id="login-key" value={key} onChange={(e) => setKey(e.target.value)} required autoFocus className="font-mono" invalid={error !== null} />
-          </label>
+        <Brand title={tr("loginTitle")} body={tr("loginBody")} />
+        <div className="mt-7 space-y-4 rounded-2xl bg-card/50 p-5 shadow-[0_24px_60px_-40px_var(--brand-violet)] ring-1 ring-inset ring-border/70">
+          {only ? (
+            <div className="flex items-center gap-3 rounded-xl bg-background/50 px-3 py-2.5 ring-1 ring-inset ring-border/60">
+              <Cable className="size-4 shrink-0 text-brand-lavender" aria-hidden="true" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[11.5px] text-muted-foreground">{tr("connection")}</span>
+                <span data-login-connection className="block truncate text-[13.5px] font-medium text-foreground">
+                  {only.name}
+                </span>
+              </span>
+            </div>
+          ) : (
+            <label className="block space-y-1.5">
+              <span className="block text-[12.5px] font-medium text-foreground/90">{tr("connection")}</span>
+              <Select id="login-connection" value={chosen} onChange={(e) => setConnection(e.target.value)} required className="h-10 text-[13.5px]">
+                {connections.map((x) => (
+                  <option key={x.connection_id} value={x.connection_id}>
+                    {x.name}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          )}
+          <div className="space-y-1.5">
+            <label htmlFor="login-key" className="block text-[12.5px] font-medium text-foreground/90">
+              {tr("key")}
+            </label>
+            <PasswordInput id="login-key" value={key} onChange={(e) => setKey(e.target.value)} required autoFocus autoComplete="off" spellCheck={false} placeholder="bsk_…" className="font-mono" invalid={error !== null} aria-describedby={error ? "login-error" : undefined} />
+            <Disclosure label={tr("keyHelp")} tone="muted">
+              <p className="rounded-lg bg-background/50 px-3 py-2 text-[12px] leading-5 text-muted-foreground ring-1 ring-inset ring-border/60">{tr("keyHelpBody")}</p>
+            </Disclosure>
+          </div>
           {error && (
-            <Alert tone="destructive" data-login-error className="px-3.5 py-2.5">
-              {say(lang, error)}
+            <Alert tone="destructive" id="login-error" className="px-3.5 py-2.5">
+              <span data-login-error className="block font-medium">
+                {say(lang, error)}
+              </span>
+              {fix && (
+                <span data-login-fix className="mt-0.5 block text-foreground/75">
+                  {tr(fix)}
+                </span>
+              )}
             </Alert>
           )}
-          <Button type="submit" className="w-full" disabled={busy || connections.length === 0 || !key.trim()}>
+          <Button type="submit" className="h-10 w-full" disabled={busy || connections.length === 0 || !key.trim()}>
             {busy ? <Loader2 className="animate-spin" /> : <LogIn />} {busy ? tr("signingIn") : tr("signIn")}
           </Button>
           <p className="text-center text-[12px] leading-5 text-muted-foreground">{tr("keyNote")}</p>
@@ -80,12 +123,16 @@ export function Login() {
 export function NoConnections() {
   const tr = useTr();
   return (
-    <div data-no-connections className="flex min-h-0 flex-1 flex-col items-center px-8 pt-16 text-center">
-      <span className="relative grid size-14 place-items-center rounded-2xl bg-card ring-1 ring-inset ring-white/10">
-        <WorldMark className="h-9 w-auto opacity-80" />
-      </span>
-      <h2 className="mt-5 text-[19px] font-semibold tracking-tight text-foreground">{tr("noConnectionsTitle")}</h2>
-      <p className="mt-2 max-w-sm text-[13.5px] leading-6 text-muted-foreground">{tr("noConnectionsRemote")}</p>
+    <div data-no-connections className="flex min-h-0 flex-1 flex-col overflow-y-auto px-8 pt-16 pb-10">
+      <Brand title={tr("noConnectionsTitle")} body={tr("noConnectionsRemote")} />
+      <ol className="mx-auto mt-7 w-full max-w-[380px] space-y-2.5 rounded-2xl bg-card/50 p-4 ring-1 ring-inset ring-border/70">
+        {(["remoteStep1", "remoteStep2", "remoteStep3"] as Key[]).map((k, i) => (
+          <li key={k} className="flex items-start gap-3 text-[12.5px] leading-5 text-foreground/85">
+            <span className="grid size-5 shrink-0 place-items-center rounded-full bg-brand-violet/15 text-[11px] font-semibold text-brand-lavender tabular-nums">{i + 1}</span>
+            <span className="min-w-0">{tr(k)}</span>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }
