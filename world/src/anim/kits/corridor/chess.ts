@@ -8,7 +8,7 @@ import { SEAT_HEIGHT } from "../../../items/furniture";
 import { forwardOf, type Point } from "../../../layout";
 import type { Frame } from "../../frame";
 import { hunch } from "../../stance";
-import { body, bump, held, lerp3, ramp, seated, smooth, spotOf } from "../kit";
+import { body, bump, CAMERA_HEADING, held, lerp3, ramp, seated, smooth, spotOf } from "../kit";
 import { spot } from "../../spots";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot, Stopped } from "../types";
 import { carryHands, origin, plantStep, posed, reachTo, sidestep, sitDown, travel } from "./common";
@@ -42,6 +42,9 @@ export const CHESS = {
   bow: 0.14,
   arcUp: 0.18,
   scoot: 0.1,
+  spread: Math.PI / 3,
+  aside: 0.45,
+  near: 0.55,
   squares: { white: [[6, 7], [3, 6]] as [number, number][], black: [[1, 0], [2, 1]] as [number, number][] },
   beckonHand: { up: 1.1, out: 0.38, ahead: -0.04 },
   grab: [0.26, 0.34] as const,
@@ -78,6 +81,16 @@ function sideOf(s: Spot, alt: boolean): Side {
   };
 }
 
+function faceOf(sd: Side): number {
+  const h = sd.front.heading;
+  return Math.abs(Math.atan2(Math.sin(h - CAMERA_HEADING), Math.cos(h - CAMERA_HEADING))) <= CHESS.spread ? h : h + Math.PI;
+}
+
+function waiting(s: Spot, sd: Side): Origin {
+  if (faceOf(sd) === sd.front.heading) return sd.front;
+  return origin(sd.front.x + Math.sign(laneX(s) - sd.front.x) * CHESS.aside, sd.front.y, faceOf(sd));
+}
+
 function laneX(s: Spot): number {
   const aside = sideOf(s, true).stoolAside;
   return aside.x < (s.box[0] + s.box[2]) / 2 ? s.box[2] + CHESS.lane : s.box[0] - CHESS.lane;
@@ -87,7 +100,7 @@ function around(s: Spot, from: Side, to: Side, u: number, t: number): Frame {
   const C = CHESS;
   const x = laneX(s);
   const outA = origin(x, from.front.y, from.front.heading);
-  const outB = origin(x, to.front.y, to.front.heading);
+  const outB = origin(x, to.front.y, faceOf(to));
   const walkDir = Math.atan2(0, to.front.y - from.front.y);
   const leg = origin(x, to.front.y, walkDir);
   const start = origin(x, from.front.y, walkDir);
@@ -100,7 +113,9 @@ function around(s: Spot, from: Side, to: Side, u: number, t: number): Frame {
   u -= C.stroll;
   if (u < C.turn) return travel(leg, outB, u / C.turn, t, [], C.turn);
   u -= C.turn;
-  return sidestep(outB, to.front, u / C.slide, t);
+  const wait = waiting(s, to);
+  if (wait === to.front) return sidestep(outB, wait, u / C.slide, t);
+  return u < C.slide * C.near ? sidestep(outB, wait, u / (C.slide * C.near), t) : posed(wait, t);
 }
 
 function seatOfSide(sd: Side) {
@@ -172,6 +187,12 @@ function half(s: Spot, from: Side, to: Side, t: number, cycle: number, color: Mo
   if (u < WALK_TIME) return around(s, from, to, u, t);
   u -= WALK_TIME;
   if (u < C.pause) {
+    const wait = waiting(s, to);
+    if (wait !== to.front) {
+      const turned = origin(wait.x, wait.y, to.front.heading);
+      if (u < C.pause * 0.5) return plantStep(posed(wait, t), posed(turned, t), u / (C.pause * 0.5));
+      return sidestep(turned, to.front, (u - C.pause * 0.5) / (C.pause * 0.5), t);
+    }
     const f = posed(to.front, t);
     if (to.key === "black" && cycle === 0) return beckon(f, to, bump(u, 0, C.pause, 0.4), t);
     f.look = { p: center(s), w: 0.6 };
