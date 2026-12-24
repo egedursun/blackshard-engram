@@ -14,7 +14,7 @@ const FPS = 60;
 const CORE = ["hips", "chest", "head", "hand.L", "hand.R"] as const;
 const STEP = { root: 0.06, core: 0.12 };
 
-type Case = { name: string; anim: string; item: string; events(T: number, stand: { x: number; y: number }): ServerEvent[] };
+type Case = { name: string; anim: string; item: string; late?: number; events(T: number, stand: { x: number; y: number }): ServerEvent[] };
 
 const target = spot("hacker_station_1").stand;
 
@@ -42,11 +42,17 @@ function worst(c: Case): { root: number; core: number; at: string } {
     ),
   ]);
   const T = S0 + 2000;
-  live.apply(c.events(T, s.stand).map((e) => env(e, T)));
+  const arrive = T + (c.late ?? 0);
+  let told = false;
   let prev: ActorFrame | null = null;
   const out = { root: 0, core: 0, at: "" };
   for (let t = T - 500; t < T + 14_000; t += 1000 / FPS) {
     local = t;
+    if (!told && t >= arrive) {
+      told = true;
+      clock.sample(t, t);
+      live.apply(c.events(T, s.stand).map((e) => env(e, t)));
+    }
     const f = live.frame(world).get(FEED.agent)!;
     if (prev) {
       const root = Math.hypot(f.x - prev.x, f.y - prev.y, f.rootY - prev.rootY);
@@ -77,6 +83,7 @@ const cases: Case[] = [
     { name: `${anim}: a cut stop, then the walk after the fast exit`, anim, item, events: (T, st) => [stop(anim, T, true), start("idle", T), walk(T, st, 1000)] },
     { name: `${anim}: a natural stop and think at the same moment`, anim, item, events: (T) => [stop(anim, T, false), start("think", T)] },
     { name: `${anim}: a walk with no stop before it`, anim, item, events: (T, st) => [walk(T, st, 1000)] },
+    { name: `${anim}: a cut stop told a second late together with its walk`, anim, item, late: 1000, events: (T, st) => [stop(anim, T, true), walk(T + 1000, st, 0)] },
     { name: `${anim}: stop, think, then the walk before the think could begin`, anim, item, events: (T, st) => [stop(anim, T, false), start("think", T), walk(T + 300, st, 1000)] },
   ]),
   { name: "cryo_in: the pod opens with cryo_out", anim: "cryo_in", item: "cryo_pod_1", events: (T) => [stop("cryo_in", T, false), start("cryo_out", T)] },

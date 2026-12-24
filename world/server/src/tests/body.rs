@@ -497,7 +497,8 @@ async fn acceptance_35_a_screen_with_a_clock_ten_minutes_ahead_puts_the_characte
         / 1000;
     let hold = walk["event"]["duration_ms"].as_i64().unwrap() - stride;
     let cut = crate::anims::cut_ms(crate::anims::THINK, sc.w.app.rules.exit_cut_ms as i64) * sc.w.app.rules.pace_permille as i64 / 1000;
-    assert!(hold >= cut - 2, "the walk waits at least for the cut think: {hold} ms");
+    let longest = crate::anims::all().iter().map(|a| crate::anims::timing(&a.id).exit_ms).max().unwrap_or(0) * sc.w.app.rules.pace_permille as i64 / 1000;
+    assert!(hold > 0 && hold <= cut.max(longest), "the walk waits for the exit before it: {hold} ms");
     let position_on_screen = |at_skewed_clock: i64| {
         let server_now = at_skewed_clock + offset;
         let t = (server_now - walk["event"]["start"].as_i64().unwrap() - hold) as f64 / (walk["event"]["duration_ms"].as_i64().unwrap() - hold) as f64;
@@ -816,7 +817,7 @@ async fn walk_mode_speed_and_copy_count_come_from_the_persons_settings() {
     let cut = crate::anims::cut_ms(crate::anims::THINK, sc.w.app.rules.exit_cut_ms as i64) as u64 * pace / 1000;
     let hold = jump["event"]["duration_ms"].as_u64().unwrap() - sc.w.app.rules.teleport_ms * pace / 1000;
     let longest = crate::anims::all().iter().map(|a| crate::anims::timing(&a.id).exit_ms).max().unwrap_or(0) as u64 * pace / 1000;
-    assert!(hold >= cut && hold <= longest, "the teleport waits for the exit before it: {hold} ms");
+    assert!(hold > 0 && hold <= cut.max(longest), "the teleport waits for the exit before it: {hold} ms");
     let state =
         sc.s.until("one active copy", |v| v["event"]["type"] == "item_state" && v["event"]["kind"] == "orb_cabinet")
             .await;

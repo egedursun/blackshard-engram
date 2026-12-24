@@ -350,14 +350,19 @@ impl Stage {
         let first = self.scaled(timing.first_ms);
         let cap = self.rules.exit_cut_ms as i64;
         let exit = self.scaled(if timing.exit_ms > cap { anims::cut_ms(id, cap) } else { timing.exit_ms });
-        let old_exit = self.actors.get(aid).and_then(|a| a.playing.as_ref()).filter(|p| p.id != IDLE).map_or(0, |p| {
-            let exit = self.scaled(anims::timing(&p.id).exit_ms);
-            if p.told {
-                (p.first_end + exit - now).max(0)
-            } else {
-                exit
-            }
-        });
+        let old_exit = self
+            .actors
+            .get(aid)
+            .and_then(|a| a.playing.as_ref())
+            .filter(|p| p.id != IDLE && !(p.id == crate::life::CRYO_IN && id == crate::life::CRYO_OUT))
+            .map_or(0, |p| {
+                let exit = self.scaled(anims::timing(&p.id).exit_ms);
+                if p.told {
+                    (p.first_end + exit - now).max(0)
+                } else {
+                    exit
+                }
+            });
         let Some(actor) = self.actors.get_mut(aid) else { return };
         if tool {
             actor.group = copy.map(|c| (id.to_string(), c));
@@ -469,10 +474,11 @@ impl Stage {
         }
         p.told = true;
         let cut = anims::timing(&p.id).exit_ms > self.rules.exit_cut_ms as i64;
+        let at = now.max(p.first_end);
         out.events.push(ServerEvent::AnimationStop(AnimationStop {
             actor: aid.to_string(),
             animation: p.id.clone(),
-            at: p.first_end,
+            at,
             cut,
         }));
     }
@@ -811,6 +817,13 @@ impl Stage {
                         continue;
                     }
                     if hold && now < self.ready_at(aid, held.is_none()) {
+                        let turn = self.ready_at(aid, false);
+                        if held.is_none() && turn != i64::MAX {
+                            if now < turn {
+                                return Next::Sleep(turn, wake);
+                            }
+                            self.tell_turn_end(aid, now, out);
+                        }
                         return self.sleep_or_wait(aid, held.is_none(), wake);
                     }
                     if let Some(c) = held {

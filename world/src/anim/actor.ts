@@ -12,7 +12,7 @@ import { floorAt, nearestOf, spot } from "./spots";
 import { standBody } from "./stance";
 import { CRYO } from "./kits/private/cryo";
 
-export const HANDOFF: Record<string, { from: string; at: number }> = { cryo_out: { from: "cryo_in", at: CRYO.outEnter * CRYO.outEnterMarks[2] } };
+export const HANDOFF: Record<string, { from: string; at: number }> = { cryo_out: { from: "cryo_in", at: "startAt" in move("cryo_out") ? 0 : CRYO.outEnter * CRYO.outEnterMarks[2] } };
 
 export const SEGMENT_BLEND = 0.3;
 export const TURN_PER_RAD = 0.18;
@@ -153,7 +153,8 @@ export class Actor {
         }
         const ctx = buildCtx(m, e.item, same && prev.kind === "play" ? prev.play.ctx.origin : { x: from.x, y: from.y, heading: from.heading }, lastSpot, this.robot);
         if (ctx.spot && m.item !== null && m.item !== IN_PLACE) lastSpot = ctx.spot;
-        segs.push({ seg: { kind: "play", t0, play: { move: m, ctx, start: t0, stop: null, cut: false, skip: same, offset: handoff ? hand.at : 0 }, spot: ctx.spot }, from });
+        const fresh = segs.length === 1 && segs[0].seg.kind === "idle" && segs[0].seg.t0 === -Infinity;
+        segs.push({ seg: { kind: "play", t0, play: { move: m, ctx, start: t0, stop: null, cut: false, skip: same, offset: handoff ? hand.at : 0 }, spot: ctx.spot }, from: fresh ? null : from });
       } else {
         const cur = segs[segs.length - 1];
         if (cur.seg.kind === "play" && cur.seg.play.move.id === e.animation && cur.seg.play.stop === null) {
