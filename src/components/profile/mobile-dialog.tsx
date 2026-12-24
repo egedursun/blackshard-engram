@@ -233,7 +233,7 @@ function ModeCard({ icon: Icon, title, body, selected, onSelect, children }: { i
           <Icon className="size-[18px]" aria-hidden="true" />
         </span>
         <p className="min-w-0 flex-1 text-[14px] font-medium text-foreground">{title}</p>
-        <span className={cn("grid size-5 shrink-0 place-items-center rounded-full ring-1 ring-inset transition-colors", selected ? "bg-gradient-to-br from-brand-violet to-brand-cyan text-white ring-transparent" : "ring-border")}>
+        <span className={cn("grid size-5 shrink-0 place-items-center rounded-full ring-1 ring-inset transition-colors", selected ? "bg-gradient-to-br from-primary-from to-primary-to text-primary-foreground ring-transparent" : "ring-border")}>
           {selected && <Check className="size-3" strokeWidth={3} />}
         </span>
       </div>
@@ -352,9 +352,10 @@ export function MobileDialog({ open, onClose }: { open: boolean; onClose: () => 
   }, [open, mode, overview, status, managedReady]);
 
   const deviceCount = overview?.devices.length ?? 0;
+  const tunnel = overview?.tunnel ?? null;
   useEffect(() => {
     if (open && mode) void invite(mode);
-  }, [open, mode, deviceCount, invite]);
+  }, [open, mode, deviceCount, tunnel, invite]);
 
   const choose = (next: MobileMode) => {
     if (next === mode) return;
@@ -517,7 +518,7 @@ export function MobileDialog({ open, onClose }: { open: boolean; onClose: () => 
           <AlertDialogFooter>
             <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive text-white hover:bg-destructive/90"
+              className="bg-destructive-deep text-white hover:bg-destructive-deep/90"
               onClick={() => {
                 const target = unpairing;
                 setUnpairing(null);

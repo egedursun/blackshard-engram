@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { DESK_HEIGHT, officeChair, seatExtra, tuckedZ } from "../furniture";
 import { C, G, M, block, brandMark, group, mat, put, shared } from "../kit";
 import type { ModelSpec, Size } from "../spec";
-import { GLASS_PANEL, band, bend, bentPlane, disc, glowMat, hash, many, onArc, screenMat, type Inst } from "./parts";
+import { GLASS_PANEL, band, bend, bentPlane, disc, glowMat, hash, many, merged, onArc, screenMat, type Inst } from "./parts";
 import { TONES } from "../../scene/theme";
 
 export const HACKER = {
@@ -194,6 +194,57 @@ function hackerStation(s: Size): THREE.Group {
   return g;
 }
 
+function crystal(r: number): THREE.BufferGeometry {
+  return shared(`komuta.crystal:${r}`, () => {
+    const g = new THREE.IcosahedronGeometry(r, 0).toNonIndexed();
+    g.computeVertexNormals();
+    return g;
+  });
+}
+
+function cage(r: number): THREE.BufferGeometry {
+  return merged(`komuta.cage:${r}`, () => {
+    const pos = new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(r, 1)).attributes.position;
+    const out: THREE.BufferGeometry[] = [];
+    const a = new THREE.Vector3();
+    const b = new THREE.Vector3();
+    const q = new THREE.Quaternion();
+    const z = new THREE.Vector3(0, 0, 1);
+    const nodes = new Map<string, THREE.Vector3>();
+    for (let i = 0; i < pos.count; i += 2) {
+      a.fromBufferAttribute(pos, i);
+      b.fromBufferAttribute(pos, i + 1);
+      const len = a.distanceTo(b);
+      q.setFromUnitVectors(z, b.clone().sub(a).normalize());
+      out.push(new THREE.BoxGeometry(0.008, 0.008, len).applyQuaternion(q).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2));
+      for (const v of [a, b]) nodes.set(v.toArray().map((n) => n.toFixed(4)).join(","), v.clone());
+    }
+    for (const v of nodes.values()) {
+      q.setFromUnitVectors(z, v.clone().normalize());
+      out.push(new THREE.BoxGeometry(0.02, 0.02, 0.02).applyQuaternion(q).translate(v.x, v.y, v.z));
+    }
+    return out;
+  });
+}
+
+function wireBoxes(list: Inst[]): THREE.BufferGeometry {
+  return merged(`komuta.wire:${list.map((b) => [...b.p, ...(b.s ?? [1, 1, 1])].join(",")).join(";")}`, () => {
+    const t = 0.006;
+    const out: THREE.BufferGeometry[] = [];
+    for (const b of list) {
+      const [w, h, d] = b.s ?? [1, 1, 1];
+      const [x, y, z] = b.p;
+      for (const sy of [-1, 1])
+        for (const sz of [-1, 1]) {
+          out.push(G.bev(w + t, t, t).clone().translate(x, y + (sy * h) / 2, z + (sz * d) / 2));
+          out.push(G.bev(t, h + t, t).clone().translate(x + (sy * w) / 2, y, z + (sz * d) / 2));
+          out.push(G.bev(t, t, d + t).clone().translate(x + (sy * w) / 2, y + (sz * h) / 2, z));
+        }
+    }
+    return out;
+  });
+}
+
 function plasmaCore(s: Size): THREE.Group {
   const g = new THREE.Group();
   g.name = "plasma_core";
@@ -226,15 +277,16 @@ function plasmaCore(s: Size): THREE.Group {
     put(g, band(P.postR - 0.0155, 0.01, 0.003, 48), glowMat(C.glowSoft), [0, y, 0], { name: "glow.ring" });
   }
   put(g, G.sphere(0.15, 24, 16), mat(TONES.komuta.core, { glow: 1.6, rough: 0.4 }), [0, P.coreY, 0], { name: "glow.core" });
-  const swirl = put(g, G.ico(0.2, 1), mat(TONES.komuta.swirl, { glow: 0.9, opacity: 0.78, rough: 0.3 }), [0, P.coreY, 0], { name: "fx.swirl" });
+  const swirl = put(g, crystal(0.2), M.glow(TONES.komuta.swirl, 1.2), [0, P.coreY, 0], { name: "fx.swirl" });
   swirl.userData.spin = -0.9;
-  const shell = put(g, G.ico(0.28, 2), mat(TONES.komuta.shell, { glow: 0.8, opacity: 0.32, rough: 0.3 }), [0, P.coreY, 0], { name: "fx.shell" });
+  const shell = put(g, cage(0.28), glowMat(TONES.komuta.shell), [0, P.coreY, 0], { name: "fx.shell" });
   shell.userData.spin = 0.45;
   for (const [k, tilt] of [0.55, -0.55].entries()) {
     const arc = put(g, G.torus(0.25, 0.008, 40), mat(TONES.komuta.arc, { glow: 1.2, rough: 0.3 }), [0, P.coreY, 0], { rot: [Math.PI / 2 + tilt, 0, k * 0.8], name: "fx.arc" });
     arc.userData.spin = k ? 1.3 : -1.1;
   }
-  put(g, G.cyl(0.11, 0.16, 0.3, 24, true), mat(TONES.komuta.beam, { glow: 1.0, opacity: 0.22, rough: 0.3 }), [0, P.baseH + 0.25, 0], { name: "fx.field" });
+  put(g, G.cyl(0.11, 0.16, 0.3, 8, true), mat(TONES.komuta.beam, { glow: 1.2, opacity: 0.36, rough: 0.3, depthWrite: false }), [0, P.baseH + 0.25, 0], { rot: [0, Math.PI / 8, 0], name: "fx.field" });
+  put(g, band(0.11, 0.008, 0.008, 8), glowMat(TONES.komuta.arc), [0, P.baseH + 0.4, 0], { rot: [0, Math.PI / 8, 0], name: "glow.field" });
 
   const con = group(g, [0, P.baseH, r - 0.045]);
   block(con, 0.12, 0.6, 0.06, M.shell(), [0, 0.03, 0], { name: "core.console" });
@@ -350,6 +402,7 @@ function switchPanel(s: Size): THREE.Group {
     for (const y of [0.5, 0.75, 0.95]) for (const [x] of looms) ties.push({ p: [x, y, backZ + 0.031] });
     many(f, G.bev(0.03, 0.012, 0.012, 0.003), M.dark(), ties, "switch.tie");
     block(f, inner - 0.2, 0.012, 0.004, glowMat(C.glow), [0, S.floor + 0.12, backZ - 0.008], { name: "glow.back" });
+    for (const z of [-S.bodyD / 2 - 0.013, S.bodyD / 2 + 0.013]) block(f, s.w - 0.02, 0.006, 0.006, glowMat(C.glow), [0, S.height - 0.006, z], { name: "glow.edge" });
   }
 
   block(f, 0.42, 0.2, 0.02, mat(TONES.komuta.bezel, { rough: 0.4 }), [-0.2, 1.32, fz], { name: "switch.bezel" });
@@ -444,7 +497,8 @@ function planTable(s: Size): THREE.Group {
     { p: [0.02, top + 0.09, 0.05], s: [0.09, 0.16, 0.09] },
     { p: [0.12, top + 0.05, -0.12], s: [0.08, 0.08, 0.1] },
   ];
-  many(g, G.box(1, 1, 1), mat(TONES.komuta.grid, { glow: 1.2, opacity: 0.32, rough: 0.2 }), holo, "fx.holo");
+  put(g, wireBoxes(holo), glowMat(TONES.komuta.grid), [0, 0, 0], { name: "fx.holo" });
+  many(g, G.box(1, 1, 1), mat(TONES.komuta.shell, { glow: 0.8, opacity: 0.3, rough: 0.2, depthWrite: false }), holo, "fx.holo.fill");
   const nubs: Inst[] = [0, 1, 2, 3].map((k) => {
     const a = Math.PI / 4 + (k * Math.PI) / 2;
     return { p: [Math.sin(a) * (r - 0.03), top, Math.cos(a) * (r - 0.03)], r: [0, a, 0] };

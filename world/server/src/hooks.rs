@@ -1,5 +1,5 @@
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock as Content, Implementation, ListToolsResult, PaginatedRequestParams,
@@ -132,7 +132,7 @@ pub fn tools() -> Vec<Tool> {
         Tool::new(
             INFO,
             "Hook protocol version of this world.",
-            schema(json!({ "type": "object", "properties": {} })),
+            schema(json!({ "type": "object", "properties": { "protocol": { "type": "integer" } } })),
         ),
         Tool::new(JOB_START, "A BlackShard job is starting.", schema(event_schema(json!({}), &[]))),
         Tool::new(
@@ -215,12 +215,43 @@ impl App {
 
     async fn hook(self: &Arc<Self>, connection_id: i64, tool: &str, args: &Value) -> Result<Value, Code> {
         let envelope: Envelope = serde_json::from_value(args.clone()).map_err(|_| Code::BadRequest)?;
+        let key = format!("{connection_id}:{}", envelope.event_id);
+        let _forget = Forget { app: self, key: &key };
+        let held = self.event_lock(&key).lock_owned().await;
+        let wait = if tool == JOB_START { self.rules.note_ms } else { self.rules.hook_ack_ms };
+        let deadline = tokio::time::Instant::now() + Duration::from_millis(wait);
+        if tool == TOOL_START {
+            return self.answer_event(connection_id, tool, envelope, args, held, deadline).await;
+        }
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        let (app, owned, args, job) = (Arc::clone(self), tool.to_string(), args.clone(), envelope.job.id.clone());
+        let forget = key.clone();
+        crate::app::spawn_off(async move {
+            let answer = app.answer_event(connection_id, &owned, envelope, &args, held, deadline).await;
+            app.forget_lock(&forget);
+            let _ = tx.send(answer);
+        });
+        match tokio::time::timeout_at(deadline + Duration::from_millis(self.rules.hook_ack_grace_ms), rx).await {
+            Ok(Ok(answer)) => answer,
+            Ok(Err(_)) => Err(Code::Internal),
+            Err(_) => {
+                self.note("hook_late", &[("tool", Field::Word(word(tool))), ("job", Field::Id(&job))]);
+                Ok(if tool == JOB_START { json!({ "note": "" }) } else { json!({}) })
+            }
+        }
+    }
+
+    async fn answer_event(
+        self: &Arc<Self>,
+        connection_id: i64,
+        tool: &str,
+        envelope: Envelope,
+        args: &Value,
+        held: tokio::sync::OwnedMutexGuard<()>,
+        deadline: tokio::time::Instant,
+    ) -> Result<Value, Code> {
         self.hook_contact(connection_id, true);
         let started = Instant::now();
-        let key = format!("{connection_id}:{}", envelope.event_id);
-        let gate = self.event_lock(&key);
-        let _forget = Forget { app: self, key: &key };
-        let held = gate.lock().await;
         let earlier = store::event_answer(&self.db(), connection_id, &envelope.event_id).map_err(|_| Code::Storage)?;
         if let Some(earlier) = earlier {
             drop(held);
@@ -234,15 +265,19 @@ impl App {
             );
             return serde_json::from_str(&earlier).map_err(|_| Code::Internal);
         }
-        if tool != JOB_END {
-            self.robot_revive(connection_id, &envelope.job).map_err(|_| Code::Storage)?;
-        }
-        let answer = if tool == TOOL_START {
-            self.tool_start(connection_id, &envelope, args).await
+        let answer = if tool == JOB_START {
+            self.job_start(connection_id, &envelope.job, deadline).await?
         } else {
-            self.process(connection_id, tool, &envelope, args)
-        }
-        .map_err(|_| Code::Storage)?;
+            if tool != JOB_END {
+                self.robot_revive(connection_id, &envelope.job).map_err(|_| Code::Storage)?;
+            }
+            if tool == TOOL_START {
+                self.tool_start(connection_id, &envelope, args).await
+            } else {
+                self.process(connection_id, tool, &envelope, args)
+            }
+            .map_err(|_| Code::Storage)?
+        };
         store::save_event(&self.db(), &envelope.event_id, connection_id, tool, &answer.to_string()).map_err(|_| Code::Storage)?;
         drop(held);
         self.note(
@@ -257,11 +292,31 @@ impl App {
         Ok(answer)
     }
 
+    pub async fn job_start(self: &Arc<Self>, connection_id: i64, wire: &WireJob, deadline: tokio::time::Instant) -> Result<Value, Code> {
+        let (app, owned) = (Arc::clone(self), wire.clone());
+        let mut ready = tokio::task::spawn_blocking(move || {
+            app.robot_revive(connection_id, &owned)?;
+            app.ensure_job(connection_id, &owned)
+        });
+        let job = match tokio::time::timeout_at(deadline, &mut ready).await {
+            Ok(Ok(found)) => found.map_err(|_| Code::Storage)?,
+            Ok(Err(_)) => return Err(Code::Internal),
+            Err(_) => {
+                self.note("job_start_late", &[("job", Field::Id(&wire.id))]);
+                None
+            }
+        };
+        let note = match job {
+            Some(job) => self.note_for(&job, deadline).await,
+            None => String::new(),
+        };
+        Ok(json!({ "note": note }))
+    }
+
     fn process(self: &Arc<Self>, connection_id: i64, tool: &str, envelope: &Envelope, args: &Value) -> rusqlite::Result<Value> {
         let job = self.ensure_job(connection_id, &envelope.job)?;
         let part: Option<ToolPart> = args.get("tool").and_then(|t| serde_json::from_value(t.clone()).ok());
         match tool {
-            JOB_START => Ok(json!({ "note": job.as_ref().map(|j| self.note_for(j)).unwrap_or_default() })),
             TOOL_END => {
                 if let (Some(job), Some(part)) = (&job, &part) {
                     if let Some(call_id) = &part.call_id {
@@ -534,6 +589,9 @@ impl ServerHandler for Mcp {
             .and_then(|m| serde_json::to_value(m).ok())
             .filter(|m| m.get(META_JOB).is_some())
             .or_else(|| serde_json::to_value(&context.meta).ok());
-        Ok(self.app.call(connection.0, &request.name, args, meta).await.into())
+        let app = Arc::clone(&self.app);
+        Ok(crate::app::off_worker(async move { app.call(connection.0, &request.name, args, meta).await })
+            .await
+            .into())
     }
 }

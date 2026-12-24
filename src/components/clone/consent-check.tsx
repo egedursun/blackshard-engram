@@ -26,7 +26,7 @@ export function ConsentCheck({
         aria-hidden="true"
         className={cn(
           "mt-px grid size-[18px] shrink-0 place-items-center rounded-[5px] border-2 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring",
-          checked ? "border-brand-violet bg-brand-violet text-white" : "border-muted-foreground/60 bg-transparent group-hover:border-brand-lavender",
+          checked ? "border-primary-from bg-primary-from text-primary-foreground" : "border-muted-foreground/60 bg-transparent group-hover:border-brand-lavender",
         )}
       >
         {checked && <Check className="size-3.5" strokeWidth={3} />}

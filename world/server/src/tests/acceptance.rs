@@ -250,6 +250,27 @@ async fn the_same_event_id_from_two_connections_is_two_events_and_no_event_lock_
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_retry_waiting_on_a_failed_event_keeps_the_lock_so_a_third_copy_waits_its_turn() {
+    let w = start().await;
+    let key = "1:retried";
+    let first = w.app.event_lock(key).lock_owned().await;
+    let app = Arc::clone(&w.app);
+    let retry = tokio::spawn(async move { app.event_lock(key).lock_owned().await });
+    eventually("the retry waits on the lock", || Arc::strong_count(&w.app.event_lock(key)) == 4).await;
+    drop(first);
+    w.app.forget_lock(key);
+    let second = retry.await.unwrap();
+    assert_eq!(w.app.lock_count(), 1, "the failed first attempt leaves the lock to the waiting retry");
+    let third = w.app.event_lock(key);
+    assert!(third.try_lock().is_err(), "a third copy waits for the retry instead of running beside it");
+    drop(second);
+    assert!(third.try_lock().is_ok());
+    drop(third);
+    w.app.forget_lock(key);
+    assert_eq!(w.app.lock_count(), 0, "the last one out frees the lock");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn acceptance_24_blackshard_without_hooks_shows_the_warning_and_chat_still_works() {
     let w = start().await;
     let (fake, c, _) = w.unhooked("ev").await;

@@ -507,10 +507,26 @@ async fn step_three_compares_blackshards_own_protocol_with_the_worlds() {
     let (quiet, quiet_token) = w.app.add_connection("eski", &silent.base_url).unwrap();
     silent.connect(&w.mcp(), &quiet_token).await.unwrap();
     let checks = checks_of(&w, quiet).await;
-    assert_eq!(checks["hooks"], "ok");
+    assert_eq!(checks["hooks"], "waiting", "no reported protocol is no match yet: {checks}");
     assert!(
         checks.get("blackshard_hook_protocol").is_none_or(Value::is_null),
         "an old BlackShard says nothing and the world claims no match: {checks}"
+    );
+    fake.send(crate::hooks::INFO, json!({})).await.unwrap();
+    let checks = checks_of(&w, id).await;
+    assert_eq!(
+        (checks["hooks"].clone(), checks["blackshard_hook_protocol"].clone()),
+        (json!("waiting"), Value::Null),
+        "a BlackShard that stops reporting its protocol drops the saved one"
+    );
+    assert_eq!(
+        crate::store::connections(&w.app.db())
+            .unwrap()
+            .into_iter()
+            .find(|c| c.id == id)
+            .unwrap()
+            .their_protocol,
+        None
     );
     let newer = Fake::start().await;
     newer.speak_protocol(Some(2));

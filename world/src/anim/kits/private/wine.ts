@@ -7,7 +7,7 @@ import { blend, type Frame, type Held } from "../../frame";
 import { nudge } from "../../stance";
 import { sitPhase, spotOf } from "../kit";
 import type { Ctx, FxState, Info, Kit, Live, Phase } from "../types";
-import { clamp01, hideInstance, lookTo, near, pt, reachTo, seg, smooth, stand, step, through } from "./util";
+import { fadeHeld, clamp01, hideInstance, lookTo, near, pt, reachTo, seg, smooth, stand, step, through } from "./util";
 
 export const WINE = {
   enter: 9.0,
@@ -24,7 +24,7 @@ export const WINE = {
   enterMarks: [0, 0.09, 0.18, 0.27, 0.42, 0.49, 0.55, 0.6, 0.8, 1],
   loopMarks: [0, 1.4, 2.4, 4.3, 5.0],
   exitMarks: [0, 0.1, 0.2, 0.42, 0.5, 0.58, 0.72, 0.84, 1],
-  cutMarks: [0, 0.6, 1],
+  cutMarks: [0, 0.3, 0.6, 1],
   twist: 0.35,
   lean: 0.2,
   gaze: 1.0,
@@ -164,7 +164,8 @@ function wineFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
     if (!seatedNow) return blend(info.from ?? rack, stand(pt(info.from?.x ?? rack.x, info.from?.y ?? rack.y), info.from?.heading ?? rack.heading, t), smooth(t / WINE.exit));
     const q = seg(t / WINE.exit, WINE.cutMarks);
     if (q.i === 0) return blend(info.from ?? sipping(g, 0), sitPhase(front, g.chair, 1, t), smooth(q.k));
-    return sitPhase(front, g.chair, 1 - q.k * 0.65, t);
+    if (q.i === 1) return sitPhase(front, g.chair, 1 - q.k * 0.65, t);
+    return step(front, altStand, q.k);
   }
   const q = seg(t / WINE.exit, WINE.exitMarks);
   if (q.i === 0) {
@@ -303,7 +304,7 @@ export const WINE_KITS: Kit[] = [
           { body: /^hand\.[LR]$/, part: /^(wine\.(bottle|neck|myglass|counter|shelf|divider)|fx\.wine\.bottle)$/ },
           { body: /^(hips|thigh\.[LR])$/, part: /^wine_chair\.(cushion|base)$/ },
         ],
-        frame: wineFrame,
+        frame: fadeHeld(wineFrame),
       },
     ],
     fx: wineFx,

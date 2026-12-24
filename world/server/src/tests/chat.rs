@@ -1197,7 +1197,7 @@ async fn a_note_is_ready_within_a_second_and_skips_what_is_late() {
     let sc = scene(rules(20)).await;
     let job = sc.w.jobs(sc.world).into_iter().next().unwrap();
     let started = Instant::now();
-    let note = sc.w.app.note_with(&job, &[fast, slow, slow, fast]);
+    let note = sc.w.app.note_with(&job, &[fast, slow, slow, fast]).await;
     let second = Duration::from_millis(sc.w.app.rules.note_ms);
     assert_eq!(second, Duration::from_secs(1));
     assert!(
@@ -1210,7 +1210,7 @@ async fn a_note_is_ready_within_a_second_and_skips_what_is_late() {
     assert_eq!(note.matches("yavaş").count(), 1, "{note}");
     assert!(sc.w.logs.all().contains("note_cut"));
     let started = Instant::now();
-    let stuck = sc.w.app.note_with(&job, &[fast, stuck]);
+    let stuck = sc.w.app.note_with(&job, &[fast, stuck]).await;
     assert!(
         started.elapsed() < second + Duration::from_millis(150),
         "a part stuck for seconds is cut at the second: {:?}",
@@ -1219,7 +1219,69 @@ async fn a_note_is_ready_within_a_second_and_skips_what_is_late() {
     assert_eq!(stuck.matches("hızlı").count(), 1, "{stuck}");
     assert!(!stuck.contains("takıldı"), "{stuck}");
     let summary = store::JobRow { kind: JobKind::Summary, ..job };
-    assert_eq!(sc.w.app.note_with(&summary, &[fast]), "");
+    assert_eq!(sc.w.app.note_with(&summary, &[fast]).await, "");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn a_note_part_that_misses_the_second_blocks_no_runtime_worker() {
+    let sc = scene(rules(20)).await;
+    let job = sc.w.jobs(sc.world).into_iter().next().unwrap();
+    let ticks = Arc::new(std::sync::atomic::AtomicU64::new(0));
+    let counting = Arc::clone(&ticks);
+    let ticker = tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            counting.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }
+    });
+    let started = Instant::now();
+    let note = sc.w.app.note_with(&job, &[stuck]).await;
+    let waited = started.elapsed();
+    let during = ticks.load(std::sync::atomic::Ordering::SeqCst);
+    ticker.abort();
+    assert_eq!(note, "");
+    assert!(waited < Duration::from_millis(sc.w.app.rules.note_ms + 150), "{waited:?}");
+    assert!(
+        during >= 10,
+        "the one runtime worker kept running other tasks while the part was stuck: {during} ticks in {waited:?}"
+    );
+    let next = tokio::time::timeout(Duration::from_millis(500), sc.w.app.note_with(&job, &[fast])).await;
+    assert!(next.is_ok_and(|n| n.contains("hızlı")), "the next note does not wait for the stuck part");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_job_start_answers_within_the_second_while_the_database_is_held_and_the_job_is_still_recorded() {
+    let sc = scene(rules(20)).await;
+    let wire: crate::mapping::WireJob = serde_json::from_value(Fake::job("trigger", owner())).unwrap();
+    let app = Arc::clone(&sc.w.app);
+    let (held, holding) = std::sync::mpsc::channel();
+    let holder = std::thread::spawn(move || {
+        let db = app.db();
+        held.send(()).unwrap();
+        std::thread::sleep(Duration::from_millis(1_500));
+        drop(db);
+    });
+    holding.recv().unwrap();
+    let (app, connection, asked) = (Arc::clone(&sc.w.app), sc.c, wire.clone());
+    let (answer, waited) = tokio::task::spawn_blocking(move || {
+        let own = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        own.block_on(async {
+            let started = Instant::now();
+            let deadline = tokio::time::Instant::now() + Duration::from_millis(app.rules.note_ms);
+            let answer = app.job_start(connection, &asked, deadline).await.unwrap();
+            (answer, started.elapsed())
+        })
+    })
+    .await
+    .unwrap();
+    assert_eq!(answer, json!({ "note": "" }));
+    assert!(waited < Duration::from_millis(sc.w.app.rules.note_ms + 150), "{waited:?}");
+    assert!(sc.w.logs.all().contains("job_start_late"));
+    tokio::task::spawn_blocking(move || holder.join().unwrap()).await.unwrap();
+    eventually("the late job is still recorded", || {
+        store::job_by_blackshard(&sc.w.app.db(), sc.c, &wire.id).unwrap().is_some()
+    })
+    .await;
 }
 
 #[test]

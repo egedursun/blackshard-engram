@@ -58,6 +58,9 @@ pub struct Rules {
     pub retry_after_max_ms: u64,
     pub unavailable_retry_ms: [u64; 3],
     pub note_ms: u64,
+    pub hook_ack_ms: u64,
+    pub hook_ack_grace_ms: u64,
+    pub health_db_ms: u64,
     pub note_summaries: usize,
     pub page_default: usize,
     pub page_max: usize,
@@ -201,6 +204,9 @@ pub const RULES: Rules = Rules {
     retry_after_max_ms: 120_000,
     unavailable_retry_ms: [2_000, 5_000, 15_000],
     note_ms: 1_000,
+    hook_ack_ms: 1_000,
+    hook_ack_grace_ms: 100,
+    health_db_ms: 1_000,
     note_summaries: 5,
     page_default: 20,
     page_max: 100,
@@ -390,8 +396,12 @@ pub const KEYCHAIN_USER: &str = "master-key";
 pub const SEAL_CONTEXT: &[u8] = b"engram-world/api-key";
 pub const DATA_ENV: &str = "ENGRAM_WORLD_DATA";
 pub const DB_FILE: &str = "world.db";
+pub const KEPT_BACKUPS: usize = 3;
+pub const AGE_LIMIT: u32 = 150;
 pub const ADMIN_FILE: &str = "admin.token";
 pub const ADMIN_HEADER: &str = "x-engram-world-admin";
+pub const SEC_FETCH_SITE: &str = "sec-fetch-site";
+pub const SAME_ORIGIN: &str = "same-origin";
 pub const META_JOB: &str = "blackshard/job";
 pub const PRIVATE_FILE_MODE: u32 = 0o600;
 pub const MASTER_FILE: &str = "master.key";
@@ -403,6 +413,7 @@ pub const ROBOT_HOME: &str = "robot_bay";
 pub const PLASMA_CORE: &str = "plasma_core";
 pub const EXTERNAL_MARK: &str = "__";
 pub const CODEX_PREFIX: &str = "codex_";
+pub const AGENT_TOOL_PREFIX: &str = "agent_";
 pub const RESTING_ON: [&str; 2] = ["tezgah", "sarj"];
 pub const FILES_DIR: &str = "files";
 pub const FILES_ROUTE: &str = "/api/files/";
@@ -445,7 +456,13 @@ const _: () = {
     assert!(RULES.unavailable_retry_ms[0] < RULES.unavailable_retry_ms[1] && RULES.unavailable_retry_ms[1] < RULES.unavailable_retry_ms[2]);
     assert!(RULES.attachments_total_bytes / 3 * 4 < RULES.request_body_bytes);
     assert!(RULES.page_default <= RULES.page_max && RULES.attachments_max > 0);
-    assert!(RULES.note_ms > 0 && RULES.stop_wait_ms > 0 && RULES.retry_after_default_ms <= RULES.retry_after_max_ms);
+    assert!(
+        RULES.note_ms > 0
+            && RULES.hook_ack_ms > 0
+            && RULES.health_db_ms > 0
+            && RULES.stop_wait_ms > 0
+            && RULES.retry_after_default_ms <= RULES.retry_after_max_ms
+    );
     assert!(RULES.title_chars <= RULES.rename_chars);
     assert!(RULES.label_low < RULES.label_mid && RULES.label_mid < RULES.label_high && RULES.label_high < RULES.need_full);
     assert!(RULES.forced_below <= RULES.forced_below_max && RULES.forced_below_max < RULES.label_low);

@@ -128,7 +128,7 @@ export function Guide({ onNavigate }: { onNavigate?: (target: GuideTarget) => vo
               <li key={step.key} className="flex items-start gap-4 md:flex-col md:items-center md:px-3 md:text-center">
                 <span className="relative grid size-12 shrink-0 place-items-center rounded-full bg-background text-brand-lavender ring-1 ring-inset ring-brand-violet/45 shadow-[0_0_26px_-6px_rgba(167,139,250,.9)]">
                   <step.icon className="size-5" />
-                  <span className="absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full bg-gradient-to-br from-brand-violet to-brand-cyan text-[10.5px] font-semibold text-white">{i + 1}</span>
+                  <span className="absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full bg-gradient-to-br from-primary-from to-primary-to text-[10.5px] font-semibold text-primary-foreground">{i + 1}</span>
                 </span>
                 <div className="min-w-0 pt-1.5 md:pt-0">
                   <span className="block text-[14.5px] font-semibold text-foreground md:mt-4">{m.journey[step.key].title}</span>
@@ -161,7 +161,7 @@ export function Guide({ onNavigate }: { onNavigate?: (target: GuideTarget) => vo
           <ol className="space-y-4">
             {LEGACY.map((key, i) => (
               <li key={key} className="flex gap-4">
-                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand-violet to-brand-cyan text-[13px] font-semibold text-white">{i + 1}</span>
+                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary-from to-primary-to text-[13px] font-semibold text-primary-foreground">{i + 1}</span>
                 <div>
                   <p className="text-[15px] font-semibold text-white">{m.legacy.steps[key].title}</p>
                   <p className="mt-0.5 text-[13.5px] leading-6 text-white/70">{m.legacy.steps[key].body}</p>

@@ -17,7 +17,7 @@ pub async fn run(app: Arc<App>, token: String, socket: WebSocket) {
         app.life_tick_world(session.world_id);
     }
     let catcher = Arc::clone(&app);
-    let writer = tokio::spawn(async move {
+    let writer = crate::app::spawn_off(async move {
         while let Some(line) = rx.recv().await {
             if sink.send(Message::Text(line.into())).await.is_err() {
                 break;
@@ -28,17 +28,28 @@ pub async fn run(app: Arc<App>, token: String, socket: WebSocket) {
         }
         let _ = sink.close().await;
     });
+    let (work, mut asked) = mpsc::channel::<ScreenMessage>(app.rules.screen_queue);
+    let (doer, said) = (Arc::clone(&app), token.clone());
+    let doing = crate::app::spawn_off(async move {
+        while let Some(one) = asked.recv().await {
+            doer.on_screen(&said, screen, one);
+        }
+    });
     while let Some(Ok(message)) = stream.next().await {
         match message {
             Message::Text(line) => {
-                if let Ok(asked) = serde_json::from_str::<ScreenMessage>(line.as_str()) {
-                    app.on_screen(&token, screen, asked);
+                if let Ok(one) = serde_json::from_str::<ScreenMessage>(line.as_str()) {
+                    if work.send(one).await.is_err() {
+                        break;
+                    }
                 }
             }
             Message::Close(_) => break,
             _ => {}
         }
     }
+    drop(work);
+    let _ = doing.await;
     if let Some(world) = app.detach(screen) {
         app.body_visibility(world);
         app.life_tick_world(world);

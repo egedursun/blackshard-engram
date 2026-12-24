@@ -160,6 +160,8 @@ struct Inner {
     made: Mutex<Vec<(String, Value)>>,
     feed: Mutex<Vec<Value>>,
     fed: Notify,
+    file_asks: Mutex<Vec<(String, Option<String>)>>,
+    feed_asks: Mutex<Vec<HashMap<String, String>>>,
 }
 
 #[derive(Clone)]
@@ -241,6 +243,8 @@ async fn file(
     if !signed && inner.key_of(&headers).is_none() {
         return unauthorized();
     }
+    let range = headers.get("range").and_then(|v| v.to_str().ok()).map(str::to_string);
+    inner.file_asks.lock().unwrap().push((name.clone(), range));
     let kept = (!inner.lost_files.load(Ordering::SeqCst))
         .then(|| inner.files.lock().unwrap().get(&name).cloned())
         .flatten();
@@ -254,21 +258,56 @@ async fn file(
     }
 }
 
+const FEED_PAGE: usize = 200;
+
+fn feed_page(feed: &[Value], after: u64, limit: usize, kinds: &[String], conversation: Option<&str>) -> Value {
+    let cursor = |e: &Value| e["cursor"].as_str().and_then(|c| c.parse::<u64>().ok()).unwrap_or(0);
+    let wanted = |e: &Value| {
+        let kind = e["kind"].as_str().unwrap_or("");
+        let family = kind.split('.').next().unwrap_or(kind);
+        let kind_ok = kinds.is_empty() || kinds.iter().any(|k| k == kind || k == family);
+        let conversation_ok = conversation.is_none_or(|c| e["conversation"].as_str() == Some(c));
+        kind_ok && conversation_ok
+    };
+    let mut events = Vec::new();
+    let mut next = after;
+    let mut more = false;
+    for item in feed.iter().filter(|e| cursor(e) > after) {
+        if events.len() >= limit {
+            more = true;
+            break;
+        }
+        next = cursor(item);
+        if wanted(item) {
+            events.push(item.clone());
+        }
+    }
+    if next == after && !more {
+        next = feed.last().map(|e| cursor(e).max(after)).unwrap_or(after);
+    }
+    json!({ "events": events, "next_cursor": next.to_string(), "more": more, "gap": false })
+}
+
 async fn events(State(inner): State<Arc<Inner>>, headers: HeaderMap, axum::extract::Query(q): axum::extract::Query<HashMap<String, String>>) -> Response {
     if inner.key_of(&headers).is_none() {
         return unauthorized();
     }
-    let after: usize = q.get("after").and_then(|a| a.parse().ok()).unwrap_or(0);
+    inner.feed_asks.lock().unwrap().push(q.clone());
+    let after: u64 = q.get("after").or_else(|| q.get("cursor")).and_then(|a| a.parse().ok()).unwrap_or(0);
+    let limit = q.get("limit").and_then(|l| l.parse::<usize>().ok()).unwrap_or(FEED_PAGE).clamp(1, FEED_PAGE);
+    let kinds: Vec<String> = q
+        .get("kinds")
+        .map(|k| k.split(',').map(str::trim).filter(|k| !k.is_empty()).map(str::to_string).collect())
+        .unwrap_or_default();
+    let conversation = q.get("conversation").map(String::as_str).filter(|c| !c.is_empty());
     let wait = q.get("wait").and_then(|w| w.parse::<u64>().ok()).unwrap_or(0).min(30);
     let deadline = tokio::time::Instant::now() + Duration::from_secs(wait);
     loop {
         let fed = inner.fed.notified();
-        let (page, total) = {
-            let feed = inner.feed.lock().unwrap();
-            (feed.iter().skip(after).cloned().collect::<Vec<_>>(), feed.len())
-        };
-        if !page.is_empty() || tokio::time::Instant::now() >= deadline {
-            return Json(json!({ "events": page, "next_cursor": total.to_string(), "more": false, "gap": false })).into_response();
+        let page = feed_page(&inner.feed.lock().unwrap(), after, limit, &kinds, conversation);
+        let empty = page["events"].as_array().is_none_or(Vec::is_empty);
+        if !empty || tokio::time::Instant::now() >= deadline {
+            return Json(page).into_response();
         }
         let _ = tokio::time::timeout_at(deadline, fed).await;
     }
@@ -454,6 +493,8 @@ impl Fake {
             made: Mutex::new(Vec::new()),
             feed: Mutex::new(Vec::new()),
             fed: Notify::new(),
+            file_asks: Mutex::new(Vec::new()),
+            feed_asks: Mutex::new(Vec::new()),
         });
         let server = ProfileServer { inner: Arc::clone(&inner) };
         let service = StreamableHttpService::new(
@@ -740,6 +781,18 @@ impl Fake {
             event(job, json!({ "tool": { "call_id": call_id, "name": name, "status": status, "result": result } })),
         )
         .await
+    }
+
+    pub fn put_file(&self, name: &str, mime: &str, bytes: Vec<u8>) {
+        self.inner.files.lock().unwrap().insert(name.to_string(), (mime.to_string(), bytes));
+    }
+
+    pub fn file_asks(&self) -> Vec<(String, Option<String>)> {
+        self.inner.file_asks.lock().unwrap().clone()
+    }
+
+    pub fn feed_asks(&self) -> Vec<HashMap<String, String>> {
+        self.inner.feed_asks.lock().unwrap().clone()
     }
 
     pub fn feed(&self, kind: &str, conversation: Option<&str>, data: Value) {

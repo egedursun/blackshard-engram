@@ -1,3 +1,4 @@
+pub mod collective;
 mod files;
 pub mod feed;
 pub mod functions;

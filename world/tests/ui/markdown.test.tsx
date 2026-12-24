@@ -41,7 +41,9 @@ describe("agent text is untrusted HTML", () => {
   it("renders drawings as images, songs as players and documents as download chips", () => {
     const box = html("İşte.\n\n![Fener](/api/files/img1)\n\n**Şarkı**: [MP3](/api/files/song1)\n\n**Fiyatlar**: [CSV](/api/files/doc1)", files);
     expect(box.querySelector('img[data-file="image"]')!.getAttribute("alt")).toBe("Fener");
-    expect(box.querySelector('[data-file="audio"] audio')!.getAttribute("src")).toBe("/api/files/song1");
+    const audio = box.querySelector('[data-file="audio"] audio')!;
+    expect([audio.getAttribute("src"), audio.getAttribute("preload")]).toEqual([null, "none"]);
+    expect(box.querySelector('[data-file="audio"] a[download]')!.getAttribute("href")).toBe("/api/files/song1");
     const doc = box.querySelector('[data-file="document"] a[download]')!;
     expect([doc.getAttribute("href"), doc.getAttribute("download")]).toEqual(["/api/files/doc1", "Fiyatlar.csv"]);
     expect(box.querySelector("[data-file-name]")!.textContent).toBe("Fiyatlar.csv");

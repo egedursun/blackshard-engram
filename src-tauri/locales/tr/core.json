@@ -812,6 +812,7 @@
     "work_title": "{name} · bağlantı",
     "port_taken_by_profile": "{port} numaralı bağlantı noktasını {profile} profili kullanıyor. Farklı bir bağlantı noktası seç.",
     "surface": {
+      "owner_only": "Bunu yalnızca uygulama sahibinin kendi anahtarı yapabilir.",
       "conversation_missing": "Böyle bir sohbet yok ya da bu anahtar onu göremiyor.",
       "bad_tab": "tab own, out, in ya da all olmalı.",
       "busy": "Dijital klonun bu sohbette hâlâ cevap veriyor; cevabı bekle, sonra yeniden yaz.",
@@ -1299,6 +1300,7 @@
       "contact_free": "Bu Specter ücretsiz olduğu için iş devredemezsin: devretmenin bedeli, arayanın bu iş için ödediği tutardan karşılanır. İşi kendi çalışma alanında yap ve gerekiyorsa arayana bunu söyle.",
       "contact_budget": "Bu gönderim ({cost} kredi: fiyat, trafik ve cevap için ayrılan tutar) bu iş için kalan bütçeyi ({left} kredi) aşıyor; gönderilmedi, ücret alınmadı. Bütçe, arayanın bu iş için ödediğinin sahibine kalan kısmıdır. İşi kendin yap ya da arayana söyle.",
       "remote_chat": "{name} · {via}",
+      "contact_conversation_missing": "Bu konuşma bulunamadı ya da bu anahtara ait değil; hiçbir şey gönderilmedi, ücret alınmadı. conversation vermeden ya da new: true ile yeniden yazabilirsin.",
       "contact_file_name": "Her dosyanın name alanı olmalı: uzantısıyla dosya adı, örneğin rapor.pdf.",
       "contact_file_data": "{name} için data, dosyanın baytları base64 olarak verilmeli.",
       "offer_make": "Arayana teklif ver",
@@ -1308,6 +1310,7 @@
       "offer_ask": "{name} adlı kişinin teklifini kabul etmek: {price} kredi, teslim süresi {hours} saat"
     },
     "talk": {
+      "not_waiting": "Bu mesaj artık beklemiyor; iptal edilemez.",
       "unreachable": "Bu kişiye şu an ulaşılamıyor; seçtiğin Specter'lar sana açık değil ya da kişi duraklatmış.",
       "price_changed": "Fiyat değişti; yeni fiyatı görüp yeniden gönder.",
       "queue_full": "Bu kişinin kuyruğu dolu; biraz sonra yeniden dene.",

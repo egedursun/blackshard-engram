@@ -1,9 +1,9 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { DESK_HEIGHT, officeChair, seatExtra, tuckedZ } from "./furniture";
-import { C, G, M, group, mat, put, shared, type V3 } from "./kit";
+import { C, G, M, group, mat, put, type V3 } from "./kit";
 import type { Extra, ModelSpec, Placement, Size } from "./spec";
 import { TONES as THEME } from "../scene/theme";
+import { GLASS_PANEL, PROJECTION, band, merged, projectionBack } from "./command/parts";
 
 export const CABINET_HEIGHT = 2.0;
 export const CABINET_ROWS = 5;
@@ -30,8 +30,6 @@ const P = {
   reader: () => mat(THEME.library.reader, { rough: 0.35, glow: 0.55, emissive: THEME.library.readerGlow }),
   readerGlass: () => mat(THEME.library.reader, { rough: 0.35, opacity: 0.5 }),
   lightbox: (): THREE.MeshStandardMaterial => mat(THEME.library.lightbox, { rough: 0.25, glow: 0.85, emissive: THEME.library.lightboxGlow }),
-  holo: () => mat(C.glow, { glow: 1.4, opacity: 0.42, rough: 0.3, side: THREE.DoubleSide, depthWrite: false }),
-  beam: () => mat(C.glowSoft, { glow: 0.9, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false }),
   boardGlass: () => mat(THEME.library.boardGlass, { opacity: 0.35, rough: 0.3 }),
   cradle: () => mat(C.dark, { rough: 0.35, metal: 0.3 }),
   print: (k: number) => mat(THEME.library.prints[k % THEME.library.prints.length], { rough: 0.55 }),
@@ -58,7 +56,7 @@ function inst(parent: THREE.Object3D, geo: THREE.BufferGeometry, material: THREE
 }
 
 function glassPanel(): THREE.MeshStandardMaterial {
-  return mat(C.glass, { opacity: 0.28, rough: 0.08 });
+  return GLASS_PANEL();
 }
 
 function digits(parent: THREE.Object3D, text: string, at: V3, w: number, h: number, material: THREE.Material): void {
@@ -202,19 +200,66 @@ function orbBench(s: Size): THREE.Group {
   return g;
 }
 
-function faceRing(): THREE.BufferGeometry {
-  return shared("library.facering", () => {
-    const parts: THREE.BufferGeometry[] = [];
-    const n = 7;
-    for (let k = 0; k < n; k++) {
-      const a = (k / n) * Math.PI * 2;
-      const p = new THREE.PlaneGeometry(0.1, 0.13);
-      p.rotateY(a);
-      p.translate(Math.sin(a) * 0.3, 0, Math.cos(a) * 0.3);
-      parts.push(p);
-    }
-    return mergeGeometries(parts, false)!;
-  });
+export const HOLOGRAM = { lens: PEDESTAL_HEIGHT + 0.022, column: { r: 0.235, from: 0.9, to: 1.62, opacity: PROJECTION.opacity }, slice: 0.016, faces: { y: 1.3, r: 0.3, n: 7, w: 0.1, h: 0.13, spin: 0.5 } };
+
+type Vox = [number, number, number, number, number, number];
+
+function voxels(key: string, list: Vox[]): THREE.BufferGeometry {
+  return merged(`holo.${key}`, () => list.map(([x, y, z, w, h, d]) => G.bev(w, h, d, 0.003).clone().translate(x, y + h / 2, z)));
+}
+
+function stack(y0: number, rows: [number, number][], z = 0): Vox[] {
+  return rows.map(([w, d], i) => [0, y0 + i * 0.03, z, w, HOLOGRAM.slice, d]);
+}
+
+const BUST: Record<"torso" | "shoulders" | "neck" | "head", { y: number; vox: Vox[] }> = {
+  torso: {
+    y: 1.06,
+    vox: [
+      ...stack(-0.12, [[0.15, 0.1], [0.17, 0.105], [0.19, 0.11], [0.21, 0.115], [0.22, 0.12], [0.24, 0.125], [0.25, 0.13], [0.26, 0.13]]),
+      [0, -0.03, 0.066, 0.05, HOLOGRAM.slice, 0.016],
+      [0, 0.0, 0.068, 0.07, HOLOGRAM.slice, 0.02],
+    ],
+  },
+  shoulders: {
+    y: 1.2,
+    vox: [...stack(-0.02, [[0.33, 0.14], [0.29, 0.12]]), ...[-1, 1].map((sx): Vox => [sx * 0.15, -0.05, 0, 0.05, HOLOGRAM.slice, 0.12])],
+  },
+  neck: { y: 1.27, vox: stack(-0.03, [[0.08, 0.08], [0.07, 0.07]]) },
+  head: {
+    y: 1.4,
+    vox: [
+      ...stack(-0.1, [[0.12, 0.13], [0.15, 0.15], [0.165, 0.16], [0.165, 0.16], [0.155, 0.15], [0.12, 0.12]], 0.004),
+      [0, -0.04, 0.088, 0.03, HOLOGRAM.slice, 0.02],
+      ...[-1, 1].flatMap((sx): Vox[] => [[sx * 0.09, -0.04, 0, 0.02, HOLOGRAM.slice, 0.04], [sx * 0.09, -0.01, 0, 0.02, HOLOGRAM.slice, 0.04]]),
+    ],
+  },
+};
+
+function faceCards(): { cards: THREE.BufferGeometry; frames: THREE.BufferGeometry; pick: THREE.BufferGeometry; avatars: THREE.BufferGeometry; sweep: THREE.BufferGeometry } {
+  const F = HOLOGRAM.faces;
+  const PICK = 3;
+  const at = (k: number, g: THREE.BufferGeometry, x: number, y: number, out = 0) => {
+    const a = (k / F.n) * Math.PI * 2;
+    return g.clone().translate(x, y, out).rotateY(a).translate(Math.sin(a) * F.r, 0, Math.cos(a) * F.r);
+  };
+  const bars = (k: number) => {
+    const t = 0.008;
+    return [
+      at(k, G.bev(F.w, t, t), 0, F.h / 2 - t / 2, 0.004),
+      at(k, G.bev(F.w, t, t), 0, -F.h / 2 + t / 2, 0.004),
+      at(k, G.bev(t, F.h, t), F.w / 2 - t / 2, 0, 0.004),
+      at(k, G.bev(t, F.h, t), -F.w / 2 + t / 2, 0, 0.004),
+    ];
+  };
+  const ks = Array.from({ length: F.n }, (_, k) => k);
+  return {
+    cards: merged("holo.cards", () => ks.map((k) => at(k, G.bev(F.w - 0.004, F.h - 0.004, 0.006), 0, 0))),
+    frames: merged("holo.frames", () => ks.filter((k) => k !== PICK).flatMap(bars)),
+    pick: merged("holo.pick", () => bars(PICK)),
+    avatars: merged("holo.avatars", () => ks.flatMap((k) => [at(k, G.bev(0.034, 0.034, 0.006), 0, 0.022, 0.006), at(k, G.bev(0.064, 0.026, 0.006), 0, -0.024, 0.006), at(k, G.bev(0.06, 0.006, 0.006), 0, -0.05, 0.006)])),
+    sweep: merged("holo.sweep", () => [G.bev(0.008, HOLOGRAM.column.to - HOLOGRAM.column.from - 0.06, 0.008).clone().translate(0, (HOLOGRAM.column.from + HOLOGRAM.column.to) / 2 - F.y, 0).translate(Math.sin(Math.PI * 0.8) * HOLOGRAM.column.r, 0, Math.cos(Math.PI * 0.8) * HOLOGRAM.column.r)]),
+  };
 }
 
 function hologram(s: Size): THREE.Group {
@@ -222,35 +267,49 @@ function hologram(s: Size): THREE.Group {
   g.name = "hologram";
   const R = Math.min(s.w, s.d) / 2;
   const shell = M.shell();
+  const H = THEME.holo;
+  const edge = M.glow(H.slice, 1.2);
   const P0 = 2 * R - 0.02;
   put(g, G.bev(P0, 0.05, P0), M.trim(), [0, 0.025, 0], { name: "holo.plinth" });
-  put(g, G.box(P0 - 0.05, 0.004, P0 - 0.05), M.glow(), [0, 0.052, 0], { name: "glow.base" });
+  put(g, G.bev(P0 - 0.05, 0.004, P0 - 0.05), M.glow(), [0, 0.052, 0], { name: "glow.base" });
   put(g, G.bev(0.72, 0.08, 0.72), shell, [0, 0.09, 0], { name: "holo.pedestal" });
   put(g, G.bev(0.54, 0.38, 0.54), shell, [0, 0.32, 0], { name: "holo.pedestal" });
-  put(g, G.box(0.548, 0.012, 0.548), M.glow(), [0, 0.42, 0], { name: "glow.waist" });
-  for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const) put(g, G.box(0.012, 0.3, 0.012), M.trim(), [x * 0.268, 0.29, z * 0.268], { name: "holo.seam" });
+  put(g, G.bev(0.548, 0.012, 0.548), M.glow(), [0, 0.42, 0], { name: "glow.waist" });
+  for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const) put(g, G.bev(0.012, 0.3, 0.012), M.trim(), [x * 0.268, 0.29, z * 0.268], { name: "holo.seam" });
   put(g, G.bev(0.64, 0.09, 0.64), shell, [0, 0.555, 0], { name: "holo.pedestal" });
   put(g, G.bev(0.7, 0.12, 0.7), shell, [0, PEDESTAL_HEIGHT - 0.06, 0], { name: "holo.pedestal" });
-  put(g, G.box(0.704, 0.006, 0.704), M.trim(), [0, PEDESTAL_HEIGHT - 0.06, 0], { name: "holo.seam" });
+  put(g, G.bev(0.704, 0.006, 0.704), M.trim(), [0, PEDESTAL_HEIGHT - 0.06, 0], { name: "holo.seam" });
   put(g, G.cyl(0.25, 0.25, 0.02, 32), M.ink(), [0, PEDESTAL_HEIGHT + 0.01, 0], { name: "holo.lens" });
   put(g, G.torus(0.268, 0.012, 32), M.chrome(), [0, PEDESTAL_HEIGHT + 0.006, 0], { rot: [Math.PI / 2, 0, 0], name: "holo.ring" });
-  put(g, G.circle(0.2, 32), M.glow(), [0, PEDESTAL_HEIGHT + 0.021, 0], { rot: [-Math.PI / 2, 0, 0], name: "glow.emitter" });
+  put(g, G.cyl(0.21, 0.21, 0.004, 32), mat(H.lens, { rough: 0.2 }), [0, HOLOGRAM.lens - 0.0005, 0], { name: "holo.lens" });
+  put(g, band(0.2, 0.008, 0.014, 40), edge, [0, HOLOGRAM.lens + 0.002, 0], { name: "glow.emitter" });
+  put(g, band(0.12, 0.006, 0.008, 32), M.glow(H.accent, 1.2), [0, HOLOGRAM.lens + 0.001, 0], { name: "glow.emitter" });
+  put(g, G.cyl(0.05, 0.05, 0.008, 24), M.glow(H.edge, 1.2), [0, HOLOGRAM.lens + 0.002, 0], { name: "glow.emitter" });
   const pad = group(g, [0, PEDESTAL_HEIGHT - 0.02, 0.3], 0, "holo.palm");
   pad.rotation.x = 0.35;
   put(pad, G.bev(0.2, 0.025, 0.13), shell, [0, 0, 0], { name: "holo.pad" });
   put(pad, G.circle(0.045, 24), M.glow(), [0, 0.0135, 0.005], { rot: [-Math.PI / 2, 0, 0], name: "glow.palm" });
   for (const [x, z] of [[-0.03, -0.05], [-0.01, -0.058], [0.012, -0.056], [0.032, -0.046]] as const)
-    put(pad, G.box(0.012, 0.003, 0.03), M.glow(), [x, 0.0135, z + 0.04], { name: "glow.finger" });
-  const holo = P.holo();
-  const beam = P.beam();
-  put(g, G.cyl(0.25, 0.2, 0.92, 32, true), beam, [0, PEDESTAL_HEIGHT + 0.48, 0], { name: "fx.beam" });
-  put(g, G.bev(0.25, 0.24, 0.13, 0.012), holo, [0, 1.06, 0], { name: "fx.torso" });
-  put(g, G.bev(0.34, 0.07, 0.14, 0.012), holo, [0, 1.2, 0], { name: "fx.shoulders" });
-  put(g, G.bev(0.07, 0.07, 0.07, 0.008), holo, [0, 1.27, 0], { name: "fx.neck" });
-  put(g, G.bev(0.17, 0.18, 0.16, 0.014), holo, [0, 1.4, 0], { name: "fx.head" });
-  for (const y of [0.98, 1.55]) put(g, G.torus(0.2, 0.004, 32), M.glow(), [0, y, 0], { rot: [Math.PI / 2, 0, 0], name: "glow.scan" });
-  const ring = put(g, faceRing(), holo, [0, 1.3, 0], { name: "fx.faces" });
-  ring.userData.spin = 0.5;
+    put(pad, G.bev(0.012, 0.003, 0.03), M.glow(), [x, 0.0135, z + 0.04], { name: "glow.finger" });
+  const K = HOLOGRAM.column;
+  const turn: V3 = [0, Math.PI / 8, 0];
+  const beamH = K.from - HOLOGRAM.lens;
+  put(g, G.cyl(K.r - 0.03, 0.06, beamH, 8, true), mat(H.beam, { glow: 1.2, opacity: 0.34, rough: 0.3, depthWrite: false }), [0, HOLOGRAM.lens + beamH / 2, 0], { rot: turn, name: "fx.beam" });
+  put(g, G.cyl(K.r, K.r, K.to - K.from, 8, true), projectionBack(), [0, (K.from + K.to) / 2, 0], { rot: turn, name: "fx.column" });
+  for (const y of [K.from, K.to]) put(g, band(K.r, 0.01, 0.01, 8), edge, [0, y, 0], { rot: turn, name: "glow.scan" });
+  const body = mat(H.beam, { rough: 0.35, glow: 0.6 });
+  for (const [name, b] of Object.entries(BUST)) put(g, voxels(name, b.vox), name === "shoulders" ? M.glow(H.accent, 0.6) : body, [0, b.y, 0], { name: `fx.${name}` });
+  const F = HOLOGRAM.faces;
+  const faces = group(g, [0, F.y, 0], 0, "fx.faces");
+  const parts = faceCards();
+  for (const [geo, material, name] of [
+    [parts.cards, mat(H.card, { rough: 0.3 }), "fx.faces.card"],
+    [parts.frames, edge, "fx.faces.frame"],
+    [parts.pick, M.glow(H.pick, 1.2), "fx.faces.pick"],
+    [parts.avatars, M.glow(H.edge, 1.2), "fx.faces.avatar"],
+    [parts.sweep, M.glow(H.accent, 1.2), "fx.sweep"],
+  ] as const)
+    put(faces, geo, material, [0, 0, 0], { name }).userData.spin = F.spin;
   return g;
 }
 

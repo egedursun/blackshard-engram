@@ -11,14 +11,14 @@ use super::offers::{self, Accepting};
 use super::testkit::{self, Fake};
 use super::threads::{self, NewTracked, Thread};
 
-const CONVERSATION: &str = "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0";
-const OTHER: &str = "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1";
+pub(crate) const CONVERSATION: &str = "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0";
+pub(crate) const OTHER: &str = "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1";
 
-fn hex(n: usize) -> String {
+pub(crate) fn hex(n: usize) -> String {
     format!("{n:032x}")
 }
 
-fn wire(id: &str, conversation: &str, owner: &str, caller: &str, state: OfferState, price: i64, updated: i64) -> Offer {
+pub(crate) fn wire(id: &str, conversation: &str, owner: &str, caller: &str, state: OfferState, price: i64, updated: i64) -> Offer {
     Offer {
         id: id.into(),
         conversation: conversation.into(),
@@ -295,8 +295,8 @@ fn every_refund_is_told_by_its_real_cause_to_both_sides_in_both_languages() {
     assert!(offers::status_line(&conn, CONVERSATION, crate::i18n::Lang::En).contains("Mert Arayan was blocked"));
 }
 
-struct Server {
-    offers: Mutex<Vec<Offer>>,
+pub(crate) struct Server {
+    pub(crate) offers: Mutex<Vec<Offer>>,
     clock: Mutex<i64>,
     refuse: Mutex<Option<collective_protocol::ErrorCode>>,
 }
@@ -387,26 +387,26 @@ fn serve(fake: &Fake) -> Arc<Server> {
     server
 }
 
-mod integration {
+pub(crate) mod integration {
     use super::*;
     use crate::agent::Caller;
     use crate::collective::turns::testing as turns;
     use tauri::Listener;
 
-    struct World {
-        fake: Fake,
-        server: Arc<Server>,
-        caller_id: String,
-        caller: Arc<crate::user_data::UserData>,
-        app: tauri::App<tauri::test::MockRuntime>,
-        incoming: String,
-        own: String,
-        choice: Arc<Mutex<Option<crate::tools::approval::Choice>>>,
-        asked: Arc<Mutex<Vec<Value>>>,
-        owner: testkit::Profile,
+    pub(crate) struct World {
+        pub(crate) fake: Fake,
+        pub(crate) server: Arc<Server>,
+        pub(crate) caller_id: String,
+        pub(crate) caller: Arc<crate::user_data::UserData>,
+        pub(crate) app: tauri::App<tauri::test::MockRuntime>,
+        pub(crate) incoming: String,
+        pub(crate) own: String,
+        pub(crate) choice: Arc<Mutex<Option<crate::tools::approval::Choice>>>,
+        pub(crate) asked: Arc<Mutex<Vec<Value>>>,
+        pub(crate) owner: testkit::Profile,
     }
 
-    async fn world(tag: &str) -> World {
+    pub(crate) async fn world(tag: &str) -> World {
         let fake = Fake::current().await;
         let server = serve(&fake);
         let owner = testkit::profile(tag);
@@ -477,21 +477,21 @@ mod integration {
         World { fake, server, owner, caller_id, caller, app, incoming, own, choice, asked }
     }
 
-    fn text_of(r: &rmcp::model::CallToolResult) -> String {
+    pub(crate) fn text_of(r: &rmcp::model::CallToolResult) -> String {
         r.content.iter().filter_map(|c| c.as_text().map(|t| t.text.clone())).collect::<Vec<_>>().join("\n")
     }
 
-    fn json_in(text: &str) -> Value {
+    pub(crate) fn json_in(text: &str) -> Value {
         serde_json::from_str(&text[text.find('{').unwrap_or(0)..]).unwrap_or(Value::Null)
     }
 
-    async fn call(w: &World, data: &Arc<crate::user_data::UserData>, caller: Caller, name: &str, args: Value) -> (bool, String) {
+    pub(crate) async fn call(w: &World, data: &Arc<crate::user_data::UserData>, caller: Caller, name: &str, args: Value) -> (bool, String) {
         let hub = w.owner.state.tools_for(&data.profile_id).unwrap();
         let r = hub.call(data, &caller, name, args).await;
         (r.is_error != Some(true), text_of(&r))
     }
 
-    async fn until(what: &str, mut done: impl FnMut() -> bool) {
+    pub(crate) async fn until(what: &str, mut done: impl FnMut() -> bool) {
         let started = std::time::Instant::now();
         while !done() {
             assert!(started.elapsed() < std::time::Duration::from_secs(30), "timed out waiting for {what}");

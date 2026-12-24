@@ -287,7 +287,7 @@ export function VoiceReferencePicker({
                     title={isPreview ? t.voice.picker.previewNoAudio : player.failedId === c.id ? t.voice.picker.playFailed : undefined}
                     className={cn(
                       "mt-0.5 grid size-8 shrink-0 cursor-pointer place-items-center rounded-full ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40",
-                      playing ? "bg-brand-violet text-white ring-brand-violet" : "bg-background/60 text-foreground ring-border hover:bg-accent",
+                      playing ? "bg-primary-from text-primary-foreground ring-primary-from" : "bg-background/60 text-foreground ring-border hover:bg-accent",
                       player.failedId === c.id && "text-destructive ring-destructive/50",
                     )}
                   >
@@ -305,7 +305,7 @@ export function VoiceReferencePicker({
                       aria-hidden="true"
                       className={cn(
                         "mt-1 grid size-5 shrink-0 place-items-center rounded-full ring-1 ring-inset transition-colors",
-                        selected ? "bg-brand-violet text-white ring-brand-violet" : "ring-border",
+                        selected ? "bg-primary-from text-primary-foreground ring-primary-from" : "ring-border",
                       )}
                     >
                       {selected && <Check className="size-3" strokeWidth={3} />}

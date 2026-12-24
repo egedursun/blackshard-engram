@@ -163,6 +163,16 @@ pub fn offset_ms(zone: Option<chrono_tz::Tz>, now: chrono::DateTime<chrono::Utc>
     i64::from(seconds) * 1000
 }
 
+pub fn age_of(birth: &str, today: chrono::NaiveDate) -> Option<u32> {
+    use chrono::Datelike;
+    let born = chrono::NaiveDate::parse_from_str(birth.get(..10)?, "%Y-%m-%d").ok()?;
+    let mut age = today.year() - born.year();
+    if (today.month(), today.day()) < (born.month(), born.day()) {
+        age -= 1;
+    }
+    u32::try_from(age).ok().filter(|a| *a < crate::rules::AGE_LIMIT)
+}
+
 pub fn hour_in(zone: Option<chrono_tz::Tz>, now: chrono::DateTime<chrono::Utc>) -> u32 {
     use chrono::Timelike;
     match zone {

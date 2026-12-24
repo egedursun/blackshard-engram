@@ -94,6 +94,18 @@ describe("walk contact", () => {
     expect(worst).toBeLessThan(KNEE_PASSING);
   });
 
+  it("steps the feet together instead of sliding them when a walk is interrupted by a pose", () => {
+    for (const at of [1.1, 1.27, 1.43]) {
+      const actor = new Actor({ start: { x: 0, y: 0, heading: 0 } });
+      actor.push({ type: "actor_move", start: 0.5, duration: 3, path: [{ x: 0, y: 0 }, { x: 0, y: 6 }] });
+      actor.push({ type: "animation_start", start: at, animation: "stopped", item: null });
+      const frames: Solved[] = [];
+      for (let k = Math.round((at - 0.2) * FPS); k <= Math.round((at + 1.2) * FPS); k++) frames.push(actor.at(k / FPS));
+      const w = worstSkate(frames);
+      expect(w.d, `interrupted at ${at}: ${w.at.toFixed(2)}`).toBeLessThan(SKATE);
+    }
+  });
+
   it("takes steps more often when the walk is faster", () => {
     const lifts = (seconds: number) => {
       const actor = new Actor({ start: { x: 0, y: 0, heading: 0 } });

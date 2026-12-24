@@ -182,7 +182,7 @@ impl Profiles {
 }
 
 pub fn watch(app: Arc<App>) {
-    tokio::spawn(async move {
+    crate::app::spawn_off(async move {
         let every = Duration::from_millis(app.rules.profile_every_ms);
         loop {
             for link in app.links() {
@@ -265,7 +265,10 @@ impl App {
             .map(|stamp| format!("{ENGRAM_ROUTE}{connection_id}/photo?v={stamp}"));
         Some(EngramView {
             name,
-            birth_date: profile.birth_date,
+            age: profile
+                .birth_date
+                .as_deref()
+                .and_then(|b| crate::continuity::age_of(b, chrono::Local::now().date_naive())),
             photo,
         })
     }

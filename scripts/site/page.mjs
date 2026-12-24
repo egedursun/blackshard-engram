@@ -775,6 +775,7 @@ export function renderPage(d, languages) {
     </main>
     ${footer(d, languages)}
     <script type="application/json" id="site-i18n">${JSON.stringify(runtime).replace(/</g, "\\u003c")}</script>
+    <script src="../assets/releases.js" defer></script>
     <script src="../assets/site.js" defer></script>
   </body>
 </html>

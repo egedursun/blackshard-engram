@@ -16,3 +16,7 @@ React (MIT), Radix UI (MIT), lucide (ISC), react-markdown and remark-gfm
 (MIT) and Tailwind CSS (MIT). The shell and the server are built on Rust
 crates such as Tauri, axum, tokio, rusqlite and rmcp (MIT or Apache-2.0).
 Each keeps its own copyright and license.
+
+THIRD_PARTY_NOTICES.md, shipped next to this notice, lists every Rust crate and
+JavaScript package in the app with its version, its license and the license
+texts.

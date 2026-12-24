@@ -506,6 +506,7 @@ pub async fn checks_of(app: &App, id: i64) -> Option<SetupChecks> {
     };
     let hooks = match hook_state {
         HookState::Linked if link.their_protocol.is_some_and(|p| p != app.rules.hook_protocol) => CheckState::Failed,
+        HookState::Linked if link.their_protocol.is_none() => CheckState::Waiting,
         HookState::Linked => CheckState::Ok,
         HookState::Unknown => CheckState::Waiting,
         HookState::Setup | HookState::Reconnect => CheckState::Failed,

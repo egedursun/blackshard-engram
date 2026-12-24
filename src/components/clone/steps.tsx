@@ -20,7 +20,7 @@ export function Steps({ label, items }: { label: string; items: { label: string;
             <span
               className={cn(
                 "grid size-7 shrink-0 place-items-center rounded-full text-[12px] font-semibold tabular-nums",
-                step.done ? "bg-success text-background" : current ? "bg-brand-violet text-white" : "bg-foreground/[0.07] text-muted-foreground",
+                step.done ? "bg-success text-background" : current ? "bg-primary-from text-primary-foreground" : "bg-foreground/[0.07] text-muted-foreground",
               )}
             >
               {step.done ? <Check className="size-3.5" strokeWidth={3} /> : i + 1}

@@ -66,7 +66,7 @@ function OptionRow({ item, label, description, on, onPick, onFocus, disabled }: 
         on ? "bg-brand-violet/10 ring-brand-violet/60" : "ring-border/60 hover:bg-accent/60",
       )}
     >
-      <span className={cn("mt-0.5 grid size-4 shrink-0 place-items-center ring-1 ring-inset", item.multiSelect ? "rounded" : "rounded-full", on ? "bg-brand-violet text-background ring-brand-violet" : "ring-border")}>{on && <Check className="size-3" />}</span>
+      <span className={cn("mt-0.5 grid size-4 shrink-0 place-items-center ring-1 ring-inset", item.multiSelect ? "rounded" : "rounded-full", on ? "bg-primary-from text-primary-foreground ring-primary-from" : "ring-border")}>{on && <Check className="size-3" />}</span>
       <span className="min-w-0 flex-1">
         <span className="block text-[13.5px] font-medium text-foreground">{label}</span>
         {description && <span className="block text-[12px] leading-5 text-muted-foreground">{description}</span>}
