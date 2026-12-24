@@ -128,6 +128,23 @@ struct TurnSpec {
     progress_hold: Option<String>,
     #[serde(default)]
     pictures: Vec<PicturesSpec>,
+    #[serde(default)]
+    holds: Vec<HoldSpec>,
+    #[serde(default)]
+    made: Vec<MadeSpec>,
+}
+
+#[derive(Deserialize)]
+struct HoldSpec {
+    tool: usize,
+    gate: String,
+}
+
+#[derive(Deserialize)]
+struct MadeSpec {
+    name: String,
+    mime: String,
+    path: PathBuf,
 }
 
 #[derive(Deserialize)]
@@ -220,6 +237,11 @@ async fn turn(State(c): State<Control>, Json(spec): Json<TurnSpec>) -> Response 
             }]
         })
         .unwrap_or_default();
+    for made in spec.made {
+        if let Ok(bytes) = std::fs::read(&made.path) {
+            c.fake.keep_file(&made.name, &made.mime, bytes);
+        }
+    }
     c.fake.turn(Turn {
         answer: spec.answer,
         tools: tools_of(spec.tools),
@@ -240,6 +262,7 @@ async fn turn(State(c): State<Control>, Json(spec): Json<TurnSpec>) -> Response 
         progress: spec.progress.into_iter().map(|p| (p.stage, p.progress)).collect(),
         progress_hold: spec.progress_hold.map(|g| c.gate(&g)),
         pictures: pictures_of(spec.pictures),
+        holds: spec.holds.into_iter().map(|h| (h.tool, c.gate(&h.gate))).collect(),
         ..Turn::default()
     });
     Json(json!({ "queued": true })).into_response()

@@ -1,5 +1,5 @@
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AudioLines, Brush, ChevronLeft, ChevronRight, Download, File, FileArchive, FileCode2, FileSpreadsheet, FileText, Film, ImageOff, Info, Loader2, Music, Pause, Play, VolumeX } from "lucide-react";
+import { AudioLines, ChevronLeft, ChevronRight, Download, File, FileArchive, FileCode2, FileSpreadsheet, FileText, FileX, Film, ImageOff, Info, Loader2, Music, Pause, Play, VolumeX } from "lucide-react";
 
 import { useLang, useUi } from "../i18n";
 import { cn } from "../utils";
@@ -7,10 +7,11 @@ import { Button } from "../button";
 import { LightboxShell } from "../lightbox-shell";
 import { Tip } from "../tip";
 import { Dialog, DialogContent, DialogTitle } from "../dialog";
+import { DrawingView, gone, SongShell } from "./made-cards";
 
 const SWIPE_PX = 48;
 
-export type MadeMeta = { tool: "draw" | "compose"; title: string; prompt: string | null; style: string | null; lyrics: string | null; width: number | null; height: number | null; length: string | null; bpm: number | null; key: string | null; meter: string | null; seed: number | null };
+export type MadeMeta = { tool: "draw" | "compose"; id?: string | null; orientation?: string | null; title: string; prompt: string | null; style: string | null; lyrics: string | null; width: number | null; height: number | null; length: string | null; bpm: number | null; key: string | null; meter: string | null; seed: number | null };
 
 const MadeContext = createContext<readonly MadeMeta[]>([]);
 
@@ -18,6 +19,12 @@ export const MadeMetaProvider = MadeContext.Provider;
 
 function fold(text: string): string {
   return text.toLocaleLowerCase("tr-TR").replace(/\.[a-z0-9]{1,5}$/i, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+export function sameTitle(a: string, b: string): boolean {
+  const x = fold(a);
+  const y = fold(b);
+  return !!x && !!y && (x === y || x.includes(y) || y.includes(x));
 }
 
 export function metaFor(list: readonly MadeMeta[], tool: MadeMeta["tool"], name: string): MadeMeta | null {
@@ -31,9 +38,8 @@ function useMade(tool: MadeMeta["tool"], name: string): MadeMeta | null {
   return useMemo(() => metaFor(list, tool, name), [list, tool, name]);
 }
 
-function Details({ meta, name }: { meta: MadeMeta; name: string }) {
+export function MadeDetailsDialog({ meta, name, onClose }: { meta: MadeMeta; name: string; onClose: () => void }) {
   const t = useUi();
-  const [open, setOpen] = useState(false);
   const rows: [string, string | null][] = [
     [t.media.prompt, meta.prompt],
     [t.media.style, meta.style],
@@ -45,7 +51,39 @@ function Details({ meta, name }: { meta: MadeMeta; name: string }) {
     [t.media.seed, meta.seed !== null ? String(meta.seed) : null],
   ];
   const shown = rows.filter((r): r is [string, string] => !!r[1]);
-  if (!shown.length && !meta.lyrics) return null;
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-[560px]">
+        <div data-made-dialog className="max-h-[80vh] overflow-y-auto px-6 py-5 scrollbar-thin">
+          <DialogTitle className="pr-10 text-[15px] leading-6 [overflow-wrap:anywhere]">{meta.title || name}</DialogTitle>
+          <dl className="mt-4 grid grid-cols-[minmax(80px,auto)_minmax(0,1fr)] gap-x-4 gap-y-2 text-[13px]">
+            {shown.map(([k, v]) => (
+              <div key={k} className="contents">
+                <dt className="text-muted-foreground">{k}</dt>
+                <dd className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] text-foreground/90">{v}</dd>
+              </div>
+            ))}
+          </dl>
+          {meta.lyrics && (
+            <div className="mt-4 space-y-1.5">
+              <p className="text-[12px] text-muted-foreground">{t.media.lyrics}</p>
+              <p className="text-[13px] leading-6 whitespace-pre-wrap [overflow-wrap:anywhere] text-foreground/90">{meta.lyrics}</p>
+            </div>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function hasDetails(meta: MadeMeta): boolean {
+  return [meta.prompt, meta.style, meta.lyrics, meta.length, meta.key, meta.meter].some((v) => !!v) || [meta.width, meta.bpm, meta.seed].some((v) => v !== null);
+}
+
+function Details({ meta, name }: { meta: MadeMeta; name: string }) {
+  const t = useUi();
+  const [open, setOpen] = useState(false);
+  if (!hasDetails(meta)) return null;
   return (
     <>
       <Tip content={t.media.detailsOf(name)}>
@@ -53,29 +91,7 @@ function Details({ meta, name }: { meta: MadeMeta; name: string }) {
           <Info className="size-4" aria-hidden="true" />
         </button>
       </Tip>
-      {open && (
-        <Dialog open onOpenChange={(o) => !o && setOpen(false)}>
-          <DialogContent className="max-w-[560px]">
-            <div data-made-dialog className="max-h-[80vh] overflow-y-auto px-6 py-5 scrollbar-thin">
-              <DialogTitle className="pr-10 text-[15px] leading-6 [overflow-wrap:anywhere]">{meta.title || name}</DialogTitle>
-              <dl className="mt-4 grid grid-cols-[minmax(80px,auto)_minmax(0,1fr)] gap-x-4 gap-y-2 text-[13px]">
-                {shown.map(([k, v]) => (
-                  <div key={k} className="contents">
-                    <dt className="text-muted-foreground">{k}</dt>
-                    <dd className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] text-foreground/90">{v}</dd>
-                  </div>
-                ))}
-              </dl>
-              {meta.lyrics && (
-                <div className="mt-4 space-y-1.5">
-                  <p className="text-[12px] text-muted-foreground">{t.media.lyrics}</p>
-                  <p className="text-[13px] leading-6 whitespace-pre-wrap [overflow-wrap:anywhere] text-foreground/90">{meta.lyrics}</p>
-                </div>
-              )}
-            </div>
-          </DialogContent>
-        </Dialog>
-      )}
+      {open && <MadeDetailsDialog meta={meta} name={name} onClose={() => setOpen(false)} />}
     </>
   );
 }
@@ -90,6 +106,11 @@ export function formatBytes(bytes: number, lang: "tr" | "en" = "en"): string {
 export function formatClock(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+export function clockSeconds(text: string | null | undefined): number {
+  const m = /^(\d+):(\d{2})$/.exec((text ?? "").trim());
+  return m ? Number(m[1]) * 60 + Number(m[2]) : 0;
 }
 
 export function humanTitle(name: string): string {
@@ -115,7 +136,7 @@ export function iconOf(name: string, mime = "") {
   return File;
 }
 
-export type MediaEntry = { id: string; url: string; name: string; size?: number; date?: number | null };
+export type MediaEntry = { id: string; url: string; name: string; size?: number; date?: number | null; details?: () => void };
 
 const MediaDate = createContext<number | null>(null);
 
@@ -145,23 +166,38 @@ function DownloadAction({ url, name, className }: { url: string; name: string; c
   );
 }
 
-export function FileCard({ url, name, size, mime, note, className }: { url?: string | null; name: string; size?: number; mime?: string; note?: string; className?: string }) {
+export function useGone(url: string | null | undefined, probe: boolean): boolean {
+  const [missing, setMissing] = useState(false);
+  useEffect(() => {
+    setMissing(false);
+    if (!probe || !url) return;
+    let on = true;
+    void gone(url).then((g) => on && setMissing(g));
+    return () => {
+      on = false;
+    };
+  }, [url, probe]);
+  return missing;
+}
+
+export function FileCard({ url, name, size, mime, note, className, probe = false }: { url?: string | null; name: string; size?: number; mime?: string; note?: string; className?: string; probe?: boolean }) {
   const t = useUi();
   const lang = useLang();
-  const Icon = iconOf(name, mime);
-  const meta = [extOf(name), size ? formatBytes(size, lang) : null, note].filter(Boolean).join(" · ");
+  const missing = useGone(url, probe);
+  const Icon = missing ? FileX : iconOf(name, mime);
+  const meta = missing ? t.media.missingShort : [extOf(name), size ? formatBytes(size, lang) : null, note].filter(Boolean).join(" · ");
   return (
-    <span data-file-card data-attachment-card data-file="document" className={cn("my-2 flex w-full max-w-md items-center gap-3 rounded-xl bg-background/40 px-3 py-2.5 ring-1 ring-inset ring-border/70", className)}>
-      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-violet/10 text-brand-lavender ring-1 ring-inset ring-brand-violet/25">
+    <span data-file-card data-attachment-card data-file="document" data-missing={missing || undefined} className={cn("my-2 flex w-full max-w-md items-center gap-3 rounded-xl bg-background/40 px-3 py-2.5 ring-1 ring-inset", missing ? "ring-border/50" : "ring-border/70", className)}>
+      <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg ring-1 ring-inset", missing ? "bg-muted/40 text-muted-foreground ring-border/60" : "bg-brand-violet/10 text-brand-lavender ring-brand-violet/25")}>
         <Icon className="size-4" aria-hidden="true" />
       </span>
       <span className="min-w-0 flex-1 text-left">
-        <span data-file-name className="block truncate text-[13.5px] font-medium text-foreground/90" title={name}>
+        <span data-file-name className={cn("block truncate text-[13.5px] font-medium", missing ? "text-muted-foreground" : "text-foreground/90")} title={name}>
           {name}
         </span>
         <span className="mt-0.5 block truncate text-[11.5px] text-muted-foreground tabular-nums">{meta || t.media.file}</span>
       </span>
-      {url && <DownloadAction url={url} name={name} />}
+      {url && !missing && <DownloadAction url={url} name={name} />}
     </span>
   );
 }
@@ -216,12 +252,12 @@ export function MediaProvider({ children }: { children: ReactNode }) {
   );
 }
 
-function useMedia(entry: MediaEntry): { open: () => void; standalone: ReactNode } {
+export function useMedia(entry: MediaEntry): { open: () => void; standalone: ReactNode } {
   const registry = useContext(MediaContext);
   const [alone, setAlone] = useState(false);
   const latest = useRef(entry);
   latest.current = entry;
-  const key = `${entry.id}|${entry.url}|${entry.name}`;
+  const key = `${entry.id}|${entry.url}|${entry.name}|${entry.details ? 1 : 0}`;
   useEffect(() => (registry ? registry.register(latest.current) : undefined), [registry, key]);
   const open = useCallback(() => (registry ? registry.open(latest.current.id) : setAlone(true)), [registry]);
   return { open, standalone: alone ? <Lightbox entries={[entry]} index={0} onIndex={() => undefined} onClose={() => setAlone(false)} /> : null };
@@ -251,27 +287,9 @@ export const ChatImage = memo(function ChatImage({ id, url, name, size, classNam
 });
 
 export function DrawingCard({ id, url, name, size }: { id: string; url: string; name: string; size?: number }) {
-  const t = useUi();
-  const lang = useLang();
   const meta = useMade("draw", name);
-  return (
-    <span data-drawing data-attachment-card className="my-3 block w-full max-w-md overflow-hidden rounded-2xl bg-background/30 ring-1 ring-inset ring-border/70">
-      <span className="flex items-center gap-2.5 px-3 py-2">
-        <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-brand-pink/25 to-brand-violet/20 text-brand-pink ring-1 ring-inset ring-brand-pink/25">
-          <Brush className="size-3.5" aria-hidden="true" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[13px] font-medium text-foreground/90" title={name}>
-            {name}
-          </span>
-          <span className="block text-[11px] text-muted-foreground tabular-nums">{[t.media.drawing, meta?.width && meta.height ? `${meta.width} × ${meta.height}` : null, size ? formatBytes(size, lang) : null].filter(Boolean).join(" · ")}</span>
-        </span>
-        {meta && <Details meta={meta} name={name} />}
-        <DownloadAction url={url} name={name} />
-      </span>
-      <ChatImage id={id} url={url} name={name} size={size} className="w-full rounded-none ring-0" imageClassName="w-full max-h-[420px] object-contain bg-background/40" />
-    </span>
-  );
+  const title = meta?.title || humanTitle(name);
+  return <DrawingView id={id} url={url} title={title} ratio={meta?.width && meta.height ? meta.width / meta.height : null} meta={meta} size={size} source="file" />;
 }
 
 let playing: HTMLMediaElement | null = null;
@@ -434,16 +452,19 @@ export function VideoCard({ url, name, size, className }: { url: string; name: s
   );
 }
 
-export function SongCard({ url, name, size, seconds }: { url: string; name: string; size?: number; seconds?: number }) {
+export function SongCard({ url, name, size, seconds, meta: given, fromRecord = false }: { url: string; name: string; size?: number; seconds?: number; meta?: MadeMeta | null; fromRecord?: boolean }) {
   const t = useUi();
   const lang = useLang();
   const ref = useRef<HTMLAudioElement>(null);
   const [armed, setArmed] = useState(false);
   const [on, setOn] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [missing, setMissing] = useState(false);
   const [current, setCurrent] = useState(0);
   const [loaded, setLoaded] = useState(0);
-  const duration = loaded || (seconds && seconds > 0 ? seconds : 0);
+  const found = useMade("compose", name);
+  const meta = given === undefined ? found : given;
+  const duration = loaded || (seconds && seconds > 0 ? seconds : clockSeconds(meta?.length));
   const toggle = () => {
     const el = ref.current;
     if (!el) return;
@@ -455,8 +476,23 @@ export function SongCard({ url, name, size, seconds }: { url: string; name: stri
     else el.pause();
   };
   const progress = duration > 0 ? Math.min(100, (current / duration) * 100) : 0;
-  const meta = useMade("compose", name);
   const title = meta?.title || humanTitle(name);
+  const broke = () => {
+    setFailed(true);
+    void gone(url).then(setMissing);
+  };
+  if (missing) {
+    return (
+      <span data-song data-missing className="my-3 block w-full max-w-md">
+        <SongShell>
+          <span className="flex items-center gap-3 px-3.5 py-3 text-[12.5px] text-muted-foreground">
+            <VolumeX className="size-4 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 [overflow-wrap:anywhere]">{fromRecord ? t.song.deleted : `${title} · ${t.media.missingShort}`}</span>
+          </span>
+        </SongShell>
+      </span>
+    );
+  }
   return (
     <span data-song data-attachment-card data-file="audio" data-song-armed={armed ? "" : undefined} className="my-3 block w-full max-w-md overflow-hidden rounded-2xl bg-gradient-to-br from-brand-violet/[0.08] via-background/40 to-brand-cyan/[0.05] ring-1 ring-inset ring-border/70">
       <audio
@@ -471,7 +507,7 @@ export function SongCard({ url, name, size, seconds }: { url: string; name: stri
         }}
         onPause={() => setOn(false)}
         onEnded={() => setOn(false)}
-        onError={() => armed && setFailed(true)}
+        onError={() => armed && broke()}
       />
       <span className="flex items-center gap-3 px-3.5 pt-3 pb-2">
         <button
@@ -557,13 +593,29 @@ function Lightbox({ entries, index, onIndex, onClose }: { entries: MediaEntry[];
         </div>
       }
       actions={
-        !broken && (
-          <Button asChild variant="outline" size="sm">
-            <a href={entry.url} download={entry.name} aria-label={t.media.downloadNamed(entry.name)}>
-              <Download /> {t.media.download}
-            </a>
-          </Button>
-        )
+        <>
+          {entry.details && (
+            <Button
+              variant="ghost"
+              size="sm"
+              data-lightbox-details
+              onClick={() => {
+                const details = entry.details;
+                onClose();
+                details?.();
+              }}
+            >
+              <Info /> {t.media.details}
+            </Button>
+          )}
+          {!broken && (
+            <Button asChild variant="outline" size="sm">
+              <a href={entry.url} download={entry.name} aria-label={t.media.downloadNamed(entry.name)}>
+                <Download /> {t.media.download}
+              </a>
+            </Button>
+          )}
+        </>
       }
     >
       <div

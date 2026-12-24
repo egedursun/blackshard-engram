@@ -524,20 +524,24 @@ export function ArtifactCard({ artifact, running, loading, autoOpen = false }: {
       </div>
     ) : null;
   }
-  const meta = running ? t.artifacts.writing : metaOf(artifact, t);
+  const streamed = artifact.content ? lineCount(artifact.content) : 0;
+  const meta = running ? [t.artifacts.writing, streamed ? t.artifacts.lines(streamed) : null].filter(Boolean).join(" · ") : metaOf(artifact, t);
+  const active = running || open;
   return (
     <>
       <button
         type="button"
         data-artifact={artifact.kind}
         data-artifact-version={artifact.version ?? undefined}
+        data-artifact-active={active || undefined}
+        aria-current={active ? "true" : undefined}
         onClick={() => setOpen(true)}
         title={t.artifacts.open(artifact.title)}
-        className="group flex w-full max-w-md cursor-pointer items-center gap-3 rounded-xl bg-background/40 px-3 py-2.5 text-left ring-1 ring-inset ring-border/70 outline-none transition-colors hover:bg-accent/40 hover:ring-brand-violet/35 focus-visible:ring-2 focus-visible:ring-ring"
+        className={cn("group flex w-full max-w-md cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring", active ? "bg-brand-violet/[0.06] ring-brand-violet/50" : "bg-background/40 ring-border/70 hover:bg-accent/40 hover:ring-brand-violet/35")}
       >
         <KindIcon kind={artifact.kind} className="size-9" />
         <span className="min-w-0 flex-1">
-          <span className="block text-[13.5px] leading-5 font-medium [overflow-wrap:anywhere] text-foreground/90">{artifact.title}</span>
+          <span className="block text-[13.5px] leading-5 font-medium [overflow-wrap:anywhere] text-foreground/90">{artifact.title || t.artifacts.writing}</span>
           <span className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
             {running && <Loader2 className="size-3 animate-spin text-brand-cyan" aria-hidden="true" />}
             <span data-artifact-meta className="[overflow-wrap:anywhere]">{meta}</span>

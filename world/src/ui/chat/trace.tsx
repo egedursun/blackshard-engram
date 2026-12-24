@@ -253,7 +253,7 @@ export function Trace({ steps: given, live, load, error }: { steps: TraceStep[];
         <ChevronDown className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none", open && "rotate-180")} aria-hidden="true" />
       </button>
       {steps.length > 0 && (
-        <ol hidden={!open} className="relative space-y-2 border-t border-border/50 px-3 py-3">
+        <ol hidden={!open} data-trace-timeline className="relative space-y-2 border-t border-border/50 px-3 py-3 before:absolute before:top-4 before:bottom-4 before:left-[23px] before:w-px before:bg-border/70">
           {steps.map((s) => (
             <Step key={s.id} step={s} load={load} />
           ))}

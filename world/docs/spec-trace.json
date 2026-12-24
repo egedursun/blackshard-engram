@@ -7466,11 +7466,11 @@
      "has": "let screened"
     },
     {
-     "at": "src/panel/conversation.tsx:375",
+     "at": "src/panel/conversation.tsx:376",
      "has": "const closed = usePanel((p) => (p.state.world && !p.state.world.open"
     },
     {
-     "at": "src/panel/conversation.tsx:370",
+     "at": "src/panel/conversation.tsx:371",
      "has": "function Warning"
     }
    ],
@@ -7848,7 +7848,7 @@
      "has": "export function ConversationList"
     },
     {
-     "at": "src/panel/conversation.tsx:414",
+     "at": "src/panel/conversation.tsx:415",
      "has": "export function Conversation"
     },
     {
@@ -7856,7 +7856,7 @@
      "has": "data-action=\"stop\""
     },
     {
-     "at": "src/panel/conversation.tsx:316",
+     "at": "src/panel/conversation.tsx:317",
      "has": "function Queue"
     },
     {
@@ -7955,15 +7955,15 @@
    "text": "Drawings render as images, songs as audio players and documents as download buttons.",
    "impl": [
     {
-     "at": "src/ui/chat/media.tsx:246",
+     "at": "src/ui/chat/media.tsx:282",
      "has": "<img data-file=\"image\" src={url}"
     },
     {
-     "at": "src/ui/chat/media.tsx:461",
+     "at": "src/ui/chat/media.tsx:497",
      "has": "<span data-song data-attachment-card"
     },
     {
-     "at": "src/ui/chat/media.tsx:154",
+     "at": "src/ui/chat/media.tsx:190",
      "has": "<span data-file-card"
     }
    ],
@@ -13337,7 +13337,7 @@
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:35",
+     "at": "vite.config.ts:53",
      "has": "plugins:"
     },
     {
@@ -13429,7 +13429,7 @@
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:35",
+     "at": "vite.config.ts:53",
      "has": "plugins:"
     },
     {
@@ -15290,7 +15290,7 @@
      "has": "pub fn missed_hooks"
     },
     {
-     "at": "src/panel/conversation.tsx:370",
+     "at": "src/panel/conversation.tsx:371",
      "has": "function Warning"
     }
    ],
@@ -16111,7 +16111,7 @@
    "text": "The key's 'keep chats' setting stays off, otherwise world chats are stored twice in BlackShard.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:378",
+     "at": "src/panel/strings.ts:379",
      "has": "stepPersonMore:"
     }
    ],
@@ -20781,7 +20781,7 @@
      "has": "\"id\": \"image_search\""
     },
     {
-     "at": "src/anim/kits/review/board.ts:150",
+     "at": "src/anim/kits/review/board.ts:152",
      "has": "const image_search"
     }
    ],
@@ -20812,7 +20812,7 @@
      "has": "\"id\": \"image_list\""
     },
     {
-     "at": "src/anim/kits/review/board.ts:153",
+     "at": "src/anim/kits/review/board.ts:155",
      "has": "const image_list"
     }
    ],
@@ -20844,7 +20844,7 @@
      "has": "\"id\": \"image_view\""
     },
     {
-     "at": "src/anim/kits/review/board.ts:154",
+     "at": "src/anim/kits/review/board.ts:156",
      "has": "const image_view"
     }
    ],
@@ -20875,7 +20875,7 @@
      "has": "\"id\": \"received_search\""
     },
     {
-     "at": "src/anim/kits/review/mail.ts:306",
+     "at": "src/anim/kits/review/mail.ts:364",
      "has": "const received_search"
     }
    ],
@@ -20907,7 +20907,7 @@
      "has": "\"id\": \"received_list\""
     },
     {
-     "at": "src/anim/kits/review/mail.ts:309",
+     "at": "src/anim/kits/review/mail.ts:368",
      "has": "const received_list"
     }
    ],
@@ -20939,7 +20939,7 @@
      "has": "\"id\": \"received_read\""
     },
     {
-     "at": "src/anim/kits/review/mail.ts:310",
+     "at": "src/anim/kits/review/mail.ts:371",
      "has": "const received_read"
     }
    ],
@@ -20970,11 +20970,11 @@
      "has": "\"id\": \"file_send\""
     },
     {
-     "at": "src/anim/kits/review/mail.ts:314",
+     "at": "src/anim/kits/review/mail.ts:375",
      "has": "const file_send"
     },
     {
-     "at": "src/anim/kits/review/mail.ts:436",
+     "at": "src/anim/kits/review/mail.ts:545",
      "has": "if (active(st, \"file_send\")) {"
     }
    ],
@@ -21002,7 +21002,7 @@
      "has": "(\"mail_tube\", &[\"received_search\","
     },
     {
-     "at": "src/anim/kits/review/mail.ts:314",
+     "at": "src/anim/kits/review/mail.ts:375",
      "has": "const file_send"
     }
    ],
@@ -21030,7 +21030,7 @@
      "has": "\"id\": \"doc_outline\""
     },
     {
-     "at": "src/anim/kits/review/desk.ts:341",
+     "at": "src/anim/kits/review/desk.ts:390",
      "has": "const doc_outline"
     }
    ],
@@ -21062,7 +21062,7 @@
      "has": "\"id\": \"doc_search\""
     },
     {
-     "at": "src/anim/kits/review/desk.ts:342",
+     "at": "src/anim/kits/review/desk.ts:391",
      "has": "const doc_search"
     }
    ],
@@ -21094,7 +21094,7 @@
      "has": "\"id\": \"doc_read\""
     },
     {
-     "at": "src/anim/kits/review/desk.ts:343",
+     "at": "src/anim/kits/review/desk.ts:392",
      "has": "const doc_read"
     }
    ],
@@ -21125,7 +21125,7 @@
      "has": "\"id\": \"listen_audio\""
     },
     {
-     "at": "src/anim/kits/review/desk.ts:345",
+     "at": "src/anim/kits/review/desk.ts:395",
      "has": "const listen_audio"
     }
    ],
@@ -21156,7 +21156,7 @@
      "has": "\"id\": \"describe_video\""
     },
     {
-     "at": "src/anim/kits/review/desk.ts:346",
+     "at": "src/anim/kits/review/desk.ts:396",
      "has": "const describe_video"
     }
    ],
@@ -21187,7 +21187,7 @@
      "has": "\"id\": \"describe_audio\""
     },
     {
-     "at": "src/anim/kits/review/desk.ts:347",
+     "at": "src/anim/kits/review/desk.ts:397",
      "has": "const describe_audio"
     }
    ],
@@ -21219,7 +21219,7 @@
      "has": "\"id\": \"search_video\""
     },
     {
-     "at": "src/anim/kits/review/desk.ts:348",
+     "at": "src/anim/kits/review/desk.ts:398",
      "has": "const search_video"
     }
    ],
@@ -21251,7 +21251,7 @@
      "has": "\"id\": \"search_audio\""
     },
     {
-     "at": "src/anim/kits/review/desk.ts:349",
+     "at": "src/anim/kits/review/desk.ts:399",
      "has": "const search_audio"
     }
    ],
@@ -21474,7 +21474,7 @@
      "has": "\"id\": \"draw\""
     },
     {
-     "at": "src/anim/kits/workshop/drafting.ts:212",
+     "at": "src/anim/kits/workshop/drafting.ts:225",
      "has": "draftMove("
     }
    ],
@@ -21505,7 +21505,7 @@
      "has": "\"id\": \"drawing_search\""
     },
     {
-     "at": "src/anim/kits/workshop/drafting.ts:213",
+     "at": "src/anim/kits/workshop/drafting.ts:225",
      "has": "draftMove("
     }
    ],
@@ -21536,7 +21536,7 @@
      "has": "\"id\": \"drawing_list\""
     },
     {
-     "at": "src/anim/kits/workshop/drafting.ts:214",
+     "at": "src/anim/kits/workshop/drafting.ts:225",
      "has": "draftMove("
     }
    ],
@@ -21568,7 +21568,7 @@
      "has": "\"id\": \"drawing_view\""
     },
     {
-     "at": "src/anim/kits/workshop/drafting.ts:215",
+     "at": "src/anim/kits/workshop/drafting.ts:225",
      "has": "draftMove("
     }
    ],
@@ -21600,7 +21600,7 @@
      "has": "\"id\": \"compose\""
     },
     {
-     "at": "src/anim/kits/workshop/synth.ts:154",
+     "at": "src/anim/kits/workshop/synth.ts:192",
      "has": "synthMove("
     }
    ],
@@ -21632,7 +21632,7 @@
      "has": "\"id\": \"song_search\""
     },
     {
-     "at": "src/anim/kits/workshop/synth.ts:155",
+     "at": "src/anim/kits/workshop/synth.ts:192",
      "has": "synthMove("
     }
    ],
@@ -21664,7 +21664,7 @@
      "has": "\"id\": \"song_list\""
     },
     {
-     "at": "src/anim/kits/workshop/synth.ts:156",
+     "at": "src/anim/kits/workshop/synth.ts:192",
      "has": "synthMove("
     }
    ],
@@ -21696,7 +21696,7 @@
      "has": "\"id\": \"song_open\""
     },
     {
-     "at": "src/anim/kits/workshop/synth.ts:157",
+     "at": "src/anim/kits/workshop/synth.ts:192",
      "has": "synthMove("
     }
    ],
@@ -21757,7 +21757,7 @@
      "has": "\"id\": \"artifact_create.typewriter\""
     },
     {
-     "at": "src/anim/kits/workshop/typewriter.ts:513",
+     "at": "src/anim/kits/workshop/typewriter.ts:733",
      "has": "seatedMove("
     }
    ],
@@ -21790,7 +21790,7 @@
      "has": "\"id\": \"artifact_create.whiteboard\""
     },
     {
-     "at": "src/anim/kits/workshop/whiteboard.ts:253",
+     "at": "src/anim/kits/workshop/whiteboard.ts:270",
      "has": "boardMove("
     }
    ],
@@ -21822,7 +21822,7 @@
      "has": "\"id\": \"artifact_view.typewriter\""
     },
     {
-     "at": "src/anim/kits/workshop/typewriter.ts:514",
+     "at": "src/anim/kits/workshop/typewriter.ts:733",
      "has": "seatedMove("
     }
    ],
@@ -21853,7 +21853,7 @@
      "has": "\"id\": \"artifact_view.whiteboard\""
     },
     {
-     "at": "src/anim/kits/workshop/whiteboard.ts:254",
+     "at": "src/anim/kits/workshop/whiteboard.ts:270",
      "has": "boardMove("
     }
    ],
@@ -21884,7 +21884,7 @@
      "has": "\"id\": \"artifact_str_replace.typewriter\""
     },
     {
-     "at": "src/anim/kits/workshop/typewriter.ts:515",
+     "at": "src/anim/kits/workshop/typewriter.ts:733",
      "has": "seatedMove("
     }
    ],
@@ -21916,7 +21916,7 @@
      "has": "\"id\": \"artifact_str_replace.whiteboard\""
     },
     {
-     "at": "src/anim/kits/workshop/whiteboard.ts:255",
+     "at": "src/anim/kits/workshop/whiteboard.ts:270",
      "has": "boardMove("
     }
    ],
@@ -21948,7 +21948,7 @@
      "has": "\"id\": \"artifact_insert.typewriter\""
     },
     {
-     "at": "src/anim/kits/workshop/typewriter.ts:516",
+     "at": "src/anim/kits/workshop/typewriter.ts:733",
      "has": "seatedMove("
     }
    ],
@@ -21979,7 +21979,7 @@
      "has": "\"id\": \"artifact_insert.whiteboard\""
     },
     {
-     "at": "src/anim/kits/workshop/whiteboard.ts:256",
+     "at": "src/anim/kits/workshop/whiteboard.ts:270",
      "has": "boardMove("
     }
    ],
@@ -22010,7 +22010,7 @@
      "has": "\"id\": \"artifact_list.typewriter\""
     },
     {
-     "at": "src/anim/kits/workshop/typewriter.ts:517",
+     "at": "src/anim/kits/workshop/typewriter.ts:733",
      "has": "seatedMove("
     }
    ],
@@ -22041,7 +22041,7 @@
      "has": "\"id\": \"artifact_list.whiteboard\""
     },
     {
-     "at": "src/anim/kits/workshop/whiteboard.ts:257",
+     "at": "src/anim/kits/workshop/whiteboard.ts:270",
      "has": "boardMove("
     }
    ],
@@ -22073,7 +22073,7 @@
      "has": "\"id\": \"artifact_export.typewriter\""
     },
     {
-     "at": "src/anim/kits/workshop/typewriter.ts:518",
+     "at": "src/anim/kits/workshop/typewriter.ts:733",
      "has": "seatedMove("
     }
    ],
@@ -22105,7 +22105,7 @@
      "has": "\"id\": \"artifact_export.whiteboard\""
     },
     {
-     "at": "src/anim/kits/workshop/whiteboard.ts:258",
+     "at": "src/anim/kits/workshop/whiteboard.ts:270",
      "has": "boardMove("
     }
    ],

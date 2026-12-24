@@ -28,6 +28,7 @@ import { Approvals } from "./approvals";
 import { Questions } from "./questions";
 import { LibraryButton } from "./library";
 import { TasksButton } from "./tasks";
+import { LiveWork } from "./live-work";
 import { keysOf } from "./shortcuts";
 import { relative, say, type Key, type Lang } from "./strings";
 
@@ -446,6 +447,7 @@ export function Conversation({ docked, listOpen, onToggleList }: { docked: boole
         <Approvals />
         <Queue />
         <Notice />
+        <LiveWork />
         <Composer />
       </div>
       {drag > 0 && <DropZone onDrop={() => setDrag(0)} />}

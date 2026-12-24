@@ -56,6 +56,17 @@ describe("the status card", () => {
     expect(container.querySelector("[data-robots-chip]")!.closest("div")!.textContent).toContain("Lumen");
   });
 
+  it("never cuts the engram's name short when the robots chip shows; the description gives way and the chip wraps", () => {
+    const { container } = render(<StatusCard name="Deniz Yıldırım" about="BlackShard engramı · 36 yaşında" doing="Robotlardan rapor bekliyor" robots="3 robot çalışıyor" />);
+    const name = container.querySelector("[data-engram-name]")!;
+    expect(name.textContent).toBe("Deniz Yıldırım");
+    expect(name.className).not.toMatch(/truncate|line-clamp|overflow-hidden/);
+    expect(name.className).toContain("shrink-0");
+    expect(name.nextElementSibling!.className).toContain("truncate");
+    expect(container.querySelector("[data-engram-line]")!.className).toContain("flex-wrap");
+    expect(name.parentElement!.className).not.toContain("min-w-0");
+  });
+
   it("uses the same name as the chat when the world has none yet", async () => {
     localStorage.setItem(COACH_KEY, "1");
     const r = await rig({ messages: [msg({ message_id: 1, text: "selam" })] });

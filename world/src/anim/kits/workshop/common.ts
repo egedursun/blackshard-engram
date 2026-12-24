@@ -3,22 +3,69 @@ import type { Pose, Vec3 } from "../../../character/pose";
 import { fxMat } from "../../../fx/glow";
 import { forwardOf, rightOf } from "../../../layout";
 import type { Frame } from "../../frame";
-import { atStand, spotOf, standing, stepBetween } from "../kit";
+import { blend, clonePose } from "../../frame";
+import { nudge } from "../../stance";
+import { atStand, easedWalk, pathOf, ramp, spotOf, standing, stepBetween } from "../kit";
 import type { Ctx, Info, Phase, Spot } from "../types";
 
-export function workAt(s: Spot, gap: number, t: number, side = 0, base?: Pose): Frame {
+export function workAt(s: Spot, gap: number, t: number, side = 0, base?: Pose, yaw = 0): Frame {
   const f = forwardOf(s.poseLook);
   const r = rightOf(s.poseLook);
-  return standing(s.pose.x + f.x * gap + r.x * side, s.pose.y + f.y * gap + r.y * side, s.poseLook, t, base);
+  return standing(s.pose.x + f.x * gap + r.x * side, s.pose.y + f.y * gap + r.y * side, s.poseLook + yaw, t, base);
 }
 
 export type Loop = (ctx: Ctx, f: Frame, t: number, info: Info) => Frame;
 
-export function approach(ctx: Ctx, phase: Phase, t: number, info: Info, spans: { enter: number; exit: number }, gap: number, loop: Loop, side = 0): Frame {
+export function approach(ctx: Ctx, phase: Phase, t: number, info: Info, spans: { enter: number; exit: number }, gap: number, loop: Loop, side = 0, yaw = 0): Frame {
   const s = spotOf(ctx);
-  if (phase === "loop") return loop(ctx, workAt(s, gap, t, side), t, info);
-  if (phase === "enter") return stepBetween(atStand(s, t), loop(ctx, workAt(s, gap, 0, side), 0, info), spans.enter > 0 ? t / spans.enter : 1);
-  return stepBetween(workAt(s, gap, t, side), atStand(s, t), spans.exit > 0 ? t / spans.exit : 1);
+  if (phase === "loop") return loop(ctx, workAt(s, gap, t, side, undefined, yaw), t, info);
+  if (phase === "enter") return stepBetween(atStand(s, t), loop(ctx, workAt(s, gap, 0, side, undefined, yaw), 0, info), spans.enter > 0 ? t / spans.enter : 1);
+  return stepBetween(workAt(s, gap, t, side, undefined, yaw), atStand(s, t), spans.exit > 0 ? t / spans.exit : 1);
+}
+
+export function turn(f: Frame, a: number): Frame {
+  if (Math.abs(a) < 1e-6) return f;
+  const p = clonePose(f.body);
+  nudge(p, "spine", 0, a * 0.6);
+  nudge(p, "chest", 0, a * 0.4);
+  f.body = p;
+  return f;
+}
+
+export const HINGE = { hips: 0.5, spine: 0.14, chest: 0.08, head: -0.3, back: 0.09, drop: 0.004 };
+
+export function hinge(f: Frame, a: number): Frame {
+  if (Math.abs(a) < 1e-6) return f;
+  const p = clonePose(f.body);
+  nudge(p, "hips", HINGE.hips * a);
+  nudge(p, "spine", HINGE.spine * a);
+  nudge(p, "chest", HINGE.chest * a);
+  nudge(p, "head", HINGE.head * a);
+  p.hips = [p.hips[0], p.hips[1] - HINGE.drop * Math.abs(a), p.hips[2] - HINGE.back * a];
+  f.body = p;
+  return f;
+}
+
+export const WALK_IN = { step: 0.28, share: 0.75 };
+
+export function approachTo(ctx: Ctx, phase: Phase, t: number, info: Info, spans: { enter: number; exit: number }, work: (t: number) => Frame, loop: Loop): Frame {
+  const s = spotOf(ctx);
+  if (phase === "loop") return loop(ctx, work(t), t, info);
+  const w0 = work(0);
+  const far = Math.hypot(w0.x - s.stand.x, w0.y - s.stand.y) > WALK_IN.step;
+  if (phase === "enter") {
+    const k = spans.enter > 0 ? t / spans.enter : 1;
+    const start = loop(ctx, work(0), 0, info);
+    if (!far) return stepBetween(atStand(s, t), start, k);
+    const span = spans.enter * WALK_IN.share;
+    if (t < span) return easedWalk(pathOf([s.stand, { x: w0.x, y: w0.y }]), t / span, span, t, w0.heading);
+    return blend(standing(w0.x, w0.y, w0.heading, t), start, ramp(t, span, spans.enter));
+  }
+  const k = spans.exit > 0 ? t / spans.exit : 1;
+  if (!far) return stepBetween(work(t), atStand(s, t), k);
+  const lead = spans.exit * (1 - WALK_IN.share);
+  if (t < lead) return work(t);
+  return easedWalk(pathOf([{ x: w0.x, y: w0.y }, s.stand]), (t - lead) / (spans.exit - lead), spans.exit - lead, t, s.look);
 }
 
 export function mid(a: Vec3, b: Vec3): Vec3 {
