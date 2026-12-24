@@ -11,11 +11,16 @@ export type PicturedStep = { id: number; name: string; title: string; status: st
 
 export const PHOTO_TOOLS = ["search_photos", "list_photos", "view_photos"];
 
+const bare = (name: string) => name.replace(/^.*__/, "");
+
+export function hasPhotoGrid(step: { name: string; status: string; input: string; result: string | null }): boolean {
+  const name = bare(step.name);
+  return step.status !== "running" && PHOTO_TOOLS.includes(name) && photoHits(name, step.input, step.result).length > 0;
+}
+
 export function toolImageUrl(record: number, n: number): string {
   return `/api/tool-images/${record}/${n}`;
 }
-
-const bare = (name: string) => name.replace(/^.*__/, "");
 
 function ratio(image: ToolImageRef | undefined): string | undefined {
   return image?.width && image.height ? `${image.width} / ${image.height}` : undefined;

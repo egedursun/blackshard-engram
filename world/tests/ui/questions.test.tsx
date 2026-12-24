@@ -1,6 +1,8 @@
 import { act, fireEvent } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { doingOf } from "../../src/panel/status";
+import { EMPTY } from "../../src/presence/store";
 import { seriousViolations } from "./axe";
 import { ApiError, msg, rig, settle, snapshot, text } from "./rig";
 
@@ -75,6 +77,13 @@ describe("a question from the engram waits in the chat like in BlackShard", () =
     expect(option(r, "Çay")!.hasAttribute("disabled")).toBe(false);
   });
 
+  it("says the engram waits for the person's answer, not for an approval in BlackShard", () => {
+    const waiting = { ...EMPTY, ready: true, open: true, animation: "approval", asking: true };
+    expect(doingOf(waiting, "tr").text).toBe("Cevabını bekliyor");
+    expect(doingOf(waiting, "en").text).toBe("Waiting for your answer");
+    expect(doingOf({ ...waiting, approval: true }, "tr").text).toBe("BlackShard'da onay bekliyor");
+  });
+
   it("keeps a question in its own conversation and comes back with the snapshot", async () => {
     const r = await open();
     r.push(question({ conversation_id: 2 }));
@@ -127,6 +136,8 @@ describe("images a tool looked at show in its step", () => {
     ].join("\n");
     const r = await traced([record({ id: 5, name: "view_photos", input: JSON.stringify({ photo_ids: ["p1", "p2"] }), result: lines, images: [{ mime: "image/jpeg", width: 800, height: 600 }, { mime: "image/jpeg", width: 600, height: 800 }] })]);
     openStep(r, "view_photos");
+    expect(r.$('[data-tool="view_photos"] [data-typed]')).not.toBeNull();
+    expect(r.$('[data-tool="view_photos"]')!.textContent).not.toContain("photo_id");
     const figures = r.$$("[data-photo-grid] figure");
     expect(figures.map((f) => f.getAttribute("data-photo"))).toEqual(["shown", "shown"]);
     expect(r.$$("[data-photo-grid] img").map((i) => i.getAttribute("src"))).toEqual(["/api/tool-images/5/0", "/api/tool-images/5/1"]);

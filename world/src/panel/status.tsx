@@ -24,6 +24,7 @@ export function doingOf(p: Presence, lang: Lang, socket: "open" | "connecting" |
   if (!p.ready || socket === "connecting") return { text: STATES.connecting[lang], tone: "quiet" };
   if (!p.open) return { text: STATES.closed[lang], tone: "quiet" };
   if (p.approval) return { text: STATES.approval[lang], tone: "waiting" };
+  if (p.asking && p.animation === "approval") return { text: STATES.asking[lang], tone: "waiting" };
   if (p.animation && WAITING_TOOLS.has(p.animation)) return { text: STATES.robotsWait[lang], tone: "waiting", robots: true };
   if (p.robots.length > 0 && (!p.animation || p.animation === "idle") && !p.answering) return { text: STATES.robotsWait[lang], tone: "waiting", robots: true };
   const phrase = phraseOf(p.animation, lang);

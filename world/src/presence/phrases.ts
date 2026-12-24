@@ -131,6 +131,7 @@ export const STATES = {
   thinking: ACTIVITY_PHRASES.think,
   writing: { tr: "Cevap yazıyor", en: "Writing an answer" },
   approval: ACTIVITY_PHRASES.approval,
+  asking: { tr: "Cevabını bekliyor", en: "Waiting for your answer" },
   robotsWait: { tr: "Robotlardan rapor bekliyor", en: "Waiting for the robots to report" },
   closed: { tr: "Kriyo kapsülünde, evren kapalı", en: "In the cryo pod while the world is closed" },
   connecting: { tr: "Bağlanıyor…", en: "Connecting…" },
