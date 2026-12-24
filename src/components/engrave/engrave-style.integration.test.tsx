@@ -115,7 +115,7 @@ describe.each(["tr", "en"] as const)("Engrave and the Style section (%s)", (lang
     const done = await screen.findByRole("button", { name: new RegExp(E.done) });
     expect(done).toHaveAccessibleName(expect.stringContaining(E.styleFailed("limit")));
     expect(screen.queryByRole("button", { name: new RegExp(E.resume) })).not.toBeInTheDocument();
-    expect(await screen.findByTestId("engrave-style")).toHaveTextContent(t.overview.engrave.styleFailed("limit"));
+    expect(await screen.findByTestId("engrave-style")).toHaveTextContent(E.styleFailed("limit"));
   });
 
   test("the identity card shows labelled of total paragraphs and the skipped count", async () => {

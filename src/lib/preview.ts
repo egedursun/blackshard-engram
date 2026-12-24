@@ -412,7 +412,7 @@ let previewWorkLimit = 20;
 const ENGRAVE_TOTAL = 45;
 const engraveDemo = new URLSearchParams(window.location.search).get("engrave");
 const engraveCardOf = (createdAt: number): EngraveCard => ({ version: 3, lang: "tr", createdAt, startedAt: createdAt - 3_600_000, provider: "claude", model: "claude-haiku-5-5", records: 2968, sections: ENGRAVE_TOTAL, fields: 202, filled: 195 });
-let engraveCard: EngraveCard | null = engraveDemo === "done" || engraveDemo === "stale" ? engraveCardOf(Date.now() - 86_400_000) : null;
+let engraveCard: EngraveCard | null = engraveDemo === "done" || engraveDemo === "stale" || engraveDemo === "stylefailed" ? engraveCardOf(Date.now() - 86_400_000) : null;
 let engraveJob: { startedAt: number; base: number; paused: boolean; error: string | null } | null =
   engraveDemo === "running" ? { startedAt: Date.now(), base: 7, paused: false, error: null } : engraveDemo === "paused" ? { startedAt: Date.now(), base: 23, paused: true, error: "Claude kullanım sınırına ulaşıldı." } : null;
 
@@ -430,7 +430,7 @@ function engraveStatus(): EngraveStatus {
   const taggingReady = modelPreview().taggingReady;
   if (!engraveCard) return { phase: "idle", done: 0, total: ENGRAVE_TOTAL, error: null, startedAt: null, card: null, pending: 0, threshold: 0, stale: false, languageChanged: false, taggingReady, main: false, specters: [], missingCards: ["bond", "expert", "probe"], style: previewStyleProgress("idle", 0, false) };
   const pending = engraveDemo === "stale" ? 312 : 4;
-  return { phase: "done", done: ENGRAVE_TOTAL, total: ENGRAVE_TOTAL, error: null, startedAt: null, card: engraveCard, pending, threshold: 297, stale: pending >= 297, languageChanged: false, taggingReady, main: false, specters: [], missingCards: [], style: previewStyleProgress("done", 0, engraveDemo === "stale") };
+  return { phase: "done", done: ENGRAVE_TOTAL, total: ENGRAVE_TOTAL, error: null, startedAt: null, card: engraveCard, pending, threshold: 297, stale: pending >= 297, languageChanged: false, taggingReady, main: false, specters: [], missingCards: [], style: previewStyleProgress("done", 0, engraveDemo === "stale"), styleError: engraveDemo === "stylefailed" ? (new URLSearchParams(window.location.search).get("lang") === "en" ? "Claude usage limit reached (the 5-hour window is full and reopens at 21:40)" : "Claude kullanım sınırına ulaşıldı (5 saatlik pencere dolu, 21:40’ta yeniden açılıyor)") : null };
 }
 
 const chatMediaPreview = new URLSearchParams(window.location.search).has("chatmedia");

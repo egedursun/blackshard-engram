@@ -16,18 +16,27 @@ const badgeVariants = cva(
         destructive: "bg-destructive/10 text-destructive ring-1 ring-inset ring-destructive/30",
         outline: "text-muted-foreground ring-1 ring-inset ring-border",
       },
+      size: {
+        default: "",
+        sm: "h-5 shrink-0 gap-1 px-2 py-0 text-[11px] [&>svg]:size-3 [&>svg]:shrink-0",
+      },
     },
-    defaultVariants: { variant: "default" },
+    defaultVariants: { variant: "default", size: "default" },
   },
 );
 
 export interface BadgeProps
   extends React.HTMLAttributes<HTMLSpanElement>,
-    VariantProps<typeof badgeVariants> {}
+    VariantProps<typeof badgeVariants> {
+  icon?: React.ReactNode;
+}
 
-function Badge({ className, variant, ...props }: BadgeProps) {
+function Badge({ className, variant, size, icon, children, ...props }: BadgeProps) {
   return (
-    <span data-slot="badge" className={cn(badgeVariants({ variant }), className)} {...props} />
+    <span data-slot="badge" className={cn(badgeVariants({ variant, size }), className)} {...props}>
+      {icon}
+      {children}
+    </span>
   );
 }
 

@@ -270,7 +270,6 @@ export const overview: Messages["overview"] = {
     styleSample: (labelled: string, needed: string, total: string) => `${labelled} of the ${needed} paragraphs needed are labelled · a sample of ${total}`,
     styleSkipped: (n: string) => `${n} skipped`,
     styleSkippedHint: "Skipped paragraphs are tried again once their text changes.",
-    styleFailed: (reason: string) => `Labelling stopped: ${reason}. The cards aren't affected; the remaining paragraphs are labelled after the next Engrave.`,
   },
   automation: {
     title: "Tasks and triggers",

@@ -41,7 +41,7 @@ function StyleRow({ style, running, error }: { style: StyleProgress; running: bo
         )}
       </div>
       <Progress value={stylePercent(style)} aria-label={`${L.style}: ${label}`} className="h-1" />
-      {error && <Text variant="caption" className="text-warning [overflow-wrap:anywhere]">{L.styleFailed(error)}</Text>}
+      {error && <Text variant="caption" className="text-warning [overflow-wrap:anywhere]">{t.chat.engrave.styleFailed(error)}</Text>}
     </div>
   );
 }
