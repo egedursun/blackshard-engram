@@ -6,8 +6,8 @@ import { ANKLE } from "../../ik";
 import { angleLerp } from "../../path";
 import { smooth } from "../../sequence";
 import { calmBody, lieBody, nudge, plantedFeet, walkBody } from "../../stance";
-import { clamp01, standing } from "../kit";
-import type { Live } from "../types";
+import { CAMERA_HEADING, clamp01, standing } from "../kit";
+import type { Ctx, Info, Live, MoveDef, Phase } from "../types";
 
 export const P = {
   stepLift: 0.08,
@@ -220,4 +220,54 @@ export function through(frames: Frame[], k: number): Frame {
     acc += lens[i];
   }
   return frames[frames.length - 1];
+}
+
+export function toCam(heading: number, amount: number): number {
+  const gap = Math.atan2(Math.sin(CAMERA_HEADING - heading), Math.cos(CAMERA_HEADING - heading));
+  return heading + Math.sign(gap) * Math.min(Math.abs(gap), amount);
+}
+
+export function even(k: number): number {
+  const q = clamp01(k);
+  return 0.5 - Math.sin(Math.asin(1 - 2 * q) / 3);
+}
+
+export const FADE = { span: 0.12, steps: 4 };
+
+export function fadeHeld(fn: MoveDef["frame"]): MoveDef["frame"] {
+  return (ctx: Ctx, phase: Phase, t: number, info: Info) => {
+    const f = fn(ctx, phase, t, info);
+    if (info.cut && phase === "exit") return f;
+    const seen = new Map<string, number>();
+    const last = new Map<string, Frame["held"][number]>();
+    for (let i = 1; i <= FADE.steps; i++) {
+      const at = t - (FADE.span * i) / FADE.steps;
+      if (at < 0) {
+        for (const h of f.held) seen.set(`${h.kind}:${h.hand}`, (seen.get(`${h.kind}:${h.hand}`) ?? 0) + 1);
+        continue;
+      }
+      const p = fn(ctx, phase, at, info);
+      for (const h of p.held) {
+        const key = `${h.kind}:${h.hand}`;
+        seen.set(key, (seen.get(key) ?? 0) + 1);
+        if (!last.has(key)) last.set(key, h);
+      }
+    }
+    const n = FADE.steps + 1;
+    const held = f.held.map((h) => ({ ...h, opacity: h.opacity * ((seen.get(`${h.kind}:${h.hand}`) ?? 0) + 1) / n }));
+    for (const [key, h] of last) if (!f.held.some((x) => `${x.kind}:${x.hand}` === key)) held.push({ ...h, opacity: h.opacity * (seen.get(key) ?? 0) / n });
+    f.held = held.filter((h) => h.opacity > 0.001);
+    return f;
+  };
+}
+
+export function plantTurn(f: Frame, turn: number): Frame {
+  const c = Math.cos(-turn);
+  const s = Math.sin(-turn);
+  for (const side of ["L", "R"] as const) {
+    const ft = f.feet[side];
+    if (!ft) continue;
+    f.feet[side] = { ...ft, p: [ft.p[0] * c + ft.p[2] * s, ft.p[1], -ft.p[0] * s + ft.p[2] * c], yaw: (ft.yaw ?? 0) - turn };
+  }
+  return f;
 }
