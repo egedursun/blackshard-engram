@@ -106,7 +106,7 @@ function Result({ person, terms, partialOf, order, animate }: { person: SearchPe
         )}
       </div>
       {others.length > 0 && (
-        <p className="mt-1 truncate text-[11.5px] text-muted-foreground" aria-label={P.fields}>
+        <p className="mt-1 text-[11.5px] text-muted-foreground [overflow-wrap:anywhere]" aria-label={P.fields}>
           {P.alsoMatched(others.map((f) => f.name ?? String(f.id)).join(" · "))}
         </p>
       )}
@@ -137,7 +137,7 @@ export function SearchFrame({ step }: { step: FrameStep }) {
   return (
     <section data-engram-frame="search" aria-label={P.title} className="max-w-2xl rounded-2xl bg-background/30 p-2.5 ring-1 ring-inset ring-border/60">
       <QueryBar query={typed.shown} typing={!typed.done} running={running} count={view ? P.results(formatCount(view.total, lang)) : null} />
-      {notes.length > 0 && <p className="mt-1.5 truncate px-1 text-[11.5px] text-muted-foreground">{notes.join(" · ")}</p>}
+      {notes.length > 0 && <p className="mt-1.5 px-1 text-[11.5px] text-muted-foreground [overflow-wrap:anywhere]">{notes.join(" · ")}</p>}
       {showResults && view.partial && <p className="mt-2 rounded-lg bg-warning/[0.06] px-3 py-1.5 text-[12px] text-warning ring-1 ring-inset ring-warning/20">{P.partial}</p>}
       {showResults && view.people.length === 0 && <p className="mt-2.5 px-1 text-[12.5px] text-muted-foreground">{P.empty}</p>}
       {showResults && view.people.length > 0 && (

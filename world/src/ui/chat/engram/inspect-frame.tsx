@@ -93,7 +93,7 @@ function SpecterPanel({ specter, seed }: { specter: Seen; seed: string }) {
         {blank ? (
           <p className="min-w-0 flex-1 truncate py-1 text-[12px] text-muted-foreground">{I.blank}</p>
         ) : (
-          <p className="min-w-0 flex-1 truncate py-1 text-[12px] text-muted-foreground" title={parts.join(" · ")}>
+          <p className="min-w-0 flex-1 py-1 text-[12px] leading-[1.45] text-muted-foreground [overflow-wrap:anywhere]">
             <span className="text-foreground/80">{I.knows}:</span> {parts.length > 0 ? parts.join(" · ") : "—"}
           </p>
         )}
