@@ -338,7 +338,6 @@ export function TasksPanel({ tasks, failed = null, onRetry = () => undefined, ac
           <AlertDialogFooter>
             <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive-deep text-white hover:bg-destructive-deep/90"
               onClick={() => {
                 if (deleting) void act(() => api.taskDelete(deleting.id));
                 setDeleting(null);

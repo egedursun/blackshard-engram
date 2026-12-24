@@ -11,16 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Text } from "@/components/ui/typography";
 import { Delayed, PanelSkeleton } from "@/components/ui/skeleton";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmAction } from "@/components/ui/confirm-action";
 import { chatName, isFile, itemIcon, kindName, personName } from "@/pages/archive/archive-card";
 import { FileExplorer } from "@/components/file-explorer";
 import { useLatched } from "@/lib/use-latched";
@@ -453,11 +444,7 @@ export function ArchiveDetail({ item: current, onClose, onOpenChat, onOpenWritin
       else if (drawing) await api.drawingDelete(item.id);
       else if (song) await api.songDelete(item.id);
       else await api.artifactDelete(item.id);
-      setConfirm(false);
       onClose();
-    } catch (err) {
-      setError(toBackendError(err).message);
-      setConfirm(false);
     } finally {
       setRunning(null);
     }
@@ -544,27 +531,7 @@ export function ArchiveDetail({ item: current, onClose, onOpenChat, onOpenWritin
           </div>
         </DialogFooter>
       </DialogContent>
-      <AlertDialog open={confirm} onOpenChange={(open) => !busy && setConfirm(open)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{D.confirmTitle[confirmKey]}</AlertDialogTitle>
-            <AlertDialogDescription>{D.confirmBody[confirmKey]}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>{t.common.cancel}</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={busy}
-              onClick={(e) => {
-                e.preventDefault();
-                void remove();
-              }}
-            >
-              {running === "delete" && <Loader2 className="animate-spin" />}
-              {item.written ? D.forget : D.deleteForever}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmAction open={confirm} copy={{ title: D.confirmTitle[confirmKey], body: D.confirmBody[confirmKey], action: item.written ? D.forget : D.deleteForever, cancel: t.common.cancel }} run={remove} onClose={() => setConfirm(false)} />
     </Dialog>
   );
 }

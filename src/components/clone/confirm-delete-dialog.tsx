@@ -39,7 +39,6 @@ export function ConfirmDeleteDialog({
           <AlertDialogCancel>{cancelLabel}</AlertDialogCancel>
           <AlertDialogAction
             tone={tone}
-            className={tone === "destructive" ? "bg-none bg-destructive-deep text-white shadow-none hover:bg-destructive-deep/90 hover:brightness-100" : undefined}
             onClick={(e) => {
               e.preventDefault();
               onConfirm();

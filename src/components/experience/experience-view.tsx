@@ -9,7 +9,7 @@ import { AttachmentsSection } from "@/components/attachments-section";
 import { Dialogue } from "@/components/experience/dialogue";
 import { ExperiencePlayer, type PlayerHandle } from "@/components/experience/player";
 import { Speakers } from "@/components/experience/speakers";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { ConfirmAction } from "@/components/ui/confirm-action";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { Input } from "@/components/ui/input";
@@ -112,7 +112,6 @@ export function ExperienceView({
   const [error, setError] = useState<string | null>(null);
   const [editingWhen, setEditingWhen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [activeSeq, setActiveSeq] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -184,15 +183,8 @@ export function ExperienceView({
   );
 
   async function remove() {
-    setDeleting(true);
-    try {
-      await api.experienceDelete(listed.id);
-      onDeleted(listed.id);
-    } catch (err) {
-      setError(toBackendError(err).message);
-      setDeleting(false);
-      setConfirmDelete(false);
-    }
+    await api.experienceDelete(listed.id);
+    onDeleted(listed.id);
   }
 
   async function retry() {
@@ -275,29 +267,7 @@ export function ExperienceView({
 
       <SpecterVisibility recordKey={`experience:${listed.id}`} className="border-t border-border pt-5" />
 
-      <AlertDialog open={confirmDelete} onOpenChange={(o) => !deleting && setConfirmDelete(o)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t.experiences.view.confirmTitle}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t.experiences.view.confirmBody(experienceDate(experience.occurredOn), experience.hasAudio)}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>{t.common.cancel}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={(e) => {
-                e.preventDefault();
-                void remove();
-              }}
-              disabled={deleting}
-              className="bg-destructive/15 text-destructive ring-1 ring-inset ring-destructive/30 hover:bg-destructive/25"
-            >
-              {deleting && <Loader2 className="animate-spin" />} {t.experiences.view.deleteForever}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmAction open={confirmDelete} copy={{ title: t.experiences.view.confirmTitle, body: t.experiences.view.confirmBody(experienceDate(experience.occurredOn), experience.hasAudio), action: t.experiences.view.deleteForever, cancel: t.common.cancel }} run={remove} onClose={() => setConfirmDelete(false)} />
     </div>
   );
 }

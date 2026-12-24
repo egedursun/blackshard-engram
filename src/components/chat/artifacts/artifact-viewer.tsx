@@ -7,16 +7,7 @@ import { formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmAction } from "@/components/ui/confirm-action";
 import { CopyButton, IconButton } from "@/pages/chat/controls";
 import { ArtifactBody } from "./artifact-body";
 import { KindIcon, kindLabel } from "./artifact-meta";
@@ -412,18 +403,7 @@ export function ArtifactViewer({
         </div>
       )}
 
-      <AlertDialog open={deleting} onOpenChange={setDeleting}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{L.deleteTitle}</AlertDialogTitle>
-            <AlertDialogDescription>{L.deleteBody(artifact.title)}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{L.cancel}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void api.artifactDelete(artifact.id).catch((err) => setError(toBackendError(err).message))}>{L.delete}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmAction open={deleting} copy={{ title: L.deleteTitle, body: L.deleteBody(artifact.title), action: L.delete, cancel: L.cancel }} run={() => api.artifactDelete(artifact.id)} onClose={() => setDeleting(false)} />
     </>
   );
 }
