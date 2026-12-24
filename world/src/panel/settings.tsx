@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { AlarmClock, Check, Footprints, HeartPulse, Loader2, MessagesSquare, Moon, Network, Palette, RotateCcw, Timer, Undo2, Volume2, type LucideIcon } from "lucide-react";
+import { AlarmClock, Check, Footprints, Ghost, HeartPulse, Loader2, MessagesSquare, Moon, Network, Palette, RotateCcw, Timer, Undo2, Volume2, type LucideIcon } from "lucide-react";
 
 import type { Effort, PersonSettings, Preferences, PreferencesPatch, SettingsPatch, WakeUnit } from "../protocol";
 import { Alert } from "../ui/alert";
@@ -19,6 +19,7 @@ import { label as lifeLabel } from "../life/words";
 import { character } from "../settings/character";
 import { ApiError } from "./client";
 import { useController, usePanel, useTr } from "./hooks";
+import { AnsweringTab } from "./answering";
 import { Connections } from "./setup";
 import { modKey } from "./keys";
 import { sounds } from "./sound";
@@ -28,7 +29,7 @@ import type { Autostart } from "./desktop";
 type Person = PersonSettings;
 type Edits = { settings: Person; prefs: Preferences };
 
-type Tab = "movement" | "needs" | "life" | "memory" | "look" | "connections";
+type Tab = "movement" | "needs" | "life" | "memory" | "answer" | "look" | "connections";
 
 type Section = "life" | "chat" | "server";
 
@@ -39,11 +40,12 @@ const TABS: { key: Tab; label: Key; body: Key; icon: LucideIcon; group: Section 
   { key: "needs", label: "tabNeeds", body: "tabNeedsBody", icon: HeartPulse, group: "life" },
   { key: "life", label: "tabLife", body: "tabLifeBody", icon: AlarmClock, group: "life" },
   { key: "memory", label: "tabMemory", body: "tabMemoryBody", icon: MessagesSquare, group: "chat" },
+  { key: "answer", label: "tabAnswer", body: "tabAnswerBody", icon: Ghost, group: "chat" },
   { key: "look", label: "tabLook", body: "tabLookBody", icon: Palette, group: "chat" },
   { key: "connections", label: "tabServer", body: "tabServerBody", icon: Network, group: "server" },
 ];
 
-export const TAB_ALIAS: Record<string, Tab> = { items: "movement", wake: "life", chats: "memory", sound: "look", character: "look", language: "look", listen: "connections", notifications: "look", thinking: "memory" };
+export const TAB_ALIAS: Record<string, Tab> = { items: "movement", wake: "life", chats: "memory", sound: "look", character: "look", language: "look", listen: "connections", notifications: "look", thinking: "memory", specter: "answer", research: "answer", permissions: "answer" };
 
 const UNITS: [WakeUnit, Key][] = [
   ["minute", "unitMinute"],
@@ -94,7 +96,7 @@ const EFFORTS: { value: Effort | null; label: Key; note: Key }[] = [
   { value: "max", label: "effortMax", note: "effortMaxNote" },
 ];
 
-const RESETTABLE: Tab[] = ["movement", "needs", "life", "memory", "look"];
+const RESETTABLE: Tab[] = ["movement", "needs", "life", "memory", "answer", "look"];
 
 export function restored(tab: Tab, e: Edits): Edits {
   const s = e.settings;
@@ -108,6 +110,8 @@ export function restored(tab: Tab, e: Edits): Edits {
       return { ...e, settings: { ...s, leisure: D.leisure, leisure_gap_min: D.leisure_gap_min, leisure_gap_max: D.leisure_gap_max, wake: { ...D.wake } } };
     case "memory":
       return { ...e, settings: { ...s, summary_every: D.summary_every, context_tokens: D.context_tokens, show_app_chats: D.show_app_chats }, prefs: { ...e.prefs, effort: D.effort } };
+    case "answer":
+      return { ...e, prefs: { ...e.prefs, chat: null, specter: null } };
     case "look":
       return { settings: { ...s, body: D.body }, prefs: { ...e.prefs, sound: D.sound, alerts: { ...D.alerts } } };
     default:
@@ -345,6 +349,8 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
           )}
         </div>
       );
+    case "answer":
+      return <AnsweringTab prefs={p} setP={setP} />;
     case "look": {
       const alerts = p.alerts ?? DEFAULTS.alerts;
       const setA = (patch: Partial<typeof alerts>) => setP({ alerts: { ...alerts, ...patch } });

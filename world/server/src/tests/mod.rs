@@ -3,6 +3,7 @@ mod audit;
 mod chat;
 mod cli;
 mod continuity;
+mod controls;
 mod engram;
 mod gates_chat;
 mod gates_life;

@@ -193,6 +193,7 @@ struct Inner {
     engram_files: Mutex<HashMap<String, KeptFile>>,
     file_reads: Mutex<Vec<String>>,
     accept_gate: Mutex<Option<Arc<Notify>>>,
+    controls: Mutex<Controls>,
 }
 
 #[derive(Clone)]
@@ -554,6 +555,7 @@ async fn state(
     }
     let offset = page.get("offset").and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
     let limit = page.get("limit").and_then(|v| v.parse::<usize>().ok()).unwrap_or(100).clamp(1, 200);
+    let caller = inner.key_of(&headers).map(|k| k.key_id).unwrap_or_default();
     let all: Vec<Value> = inner
         .made
         .lock()
@@ -561,7 +563,11 @@ async fn state(
         .iter()
         .rev()
         .filter(|(k, _)| *k == kind)
-        .map(|(_, v)| v.clone())
+        .map(|(_, v)| {
+            let mut v = v.clone();
+            v["own"] = json!(v["ownerKey"].as_str() == Some(caller.as_str()));
+            v
+        })
         .collect();
     let total = all.len();
     let items: Vec<Value> = all.into_iter().skip(offset).take(limit).collect();
@@ -782,6 +788,7 @@ impl Fake {
             engram_files: Mutex::new(HashMap::new()),
             file_reads: Mutex::new(Vec::new()),
             accept_gate: Mutex::new(None),
+            controls: Mutex::new(Controls::default()),
         });
         let server = ProfileServer { inner: Arc::clone(&inner) };
         let service = StreamableHttpService::new(
@@ -808,6 +815,7 @@ impl Fake {
             .route("/v1/collective/people/{peer}/block", post(collective_block))
             .route("/v1/collective/settings", get(collective_settings))
             .route("/v1/audio/transcriptions", axum::routing::post(transcriptions))
+            .merge(control_routes())
             .with_state(Arc::clone(&inner))
             .merge(mcp)
             .layer(from_fn_with_state(Arc::clone(&inner), services));
@@ -1197,7 +1205,7 @@ impl Fake {
         self.inner.fed.notify_waiters();
     }
 
-    pub fn write_task(&self, tool: &FakeTool) {
+    pub fn write_task(&self, tool: &FakeTool, owner: &str) {
         if tool.name != "task_create" {
             return;
         }
@@ -1207,11 +1215,11 @@ impl Fake {
             .map(str::to_string)
             .unwrap_or_else(|| uuid::Uuid::new_v4().simple().to_string());
         let now = crate::db::now_ms();
-        let task = json!({ "id": id, "title": tool.input["title"], "details": tool.input["details"].as_str().unwrap_or(""), "status": tool.input["status"].as_str().unwrap_or("open"), "due": tool.input["due"], "createdAt": now, "updatedAt": now });
+        let task = json!({ "id": id, "title": tool.input["title"], "details": tool.input["details"].as_str().unwrap_or(""), "status": tool.input["status"].as_str().unwrap_or("open"), "due": tool.input["due"], "createdAt": now, "updatedAt": now, "ownerKey": owner });
         self.inner.made.lock().unwrap().push(("tasks".to_string(), task));
     }
 
-    pub fn write_artifact(&self, tool: &FakeTool) {
+    pub fn write_artifact(&self, tool: &FakeTool, owner: &str) {
         if !tool.name.starts_with("artifact_") {
             return;
         }
@@ -1259,7 +1267,7 @@ impl Fake {
         let created = prior.as_ref().and_then(|b| b["createdAt"].as_i64()).unwrap_or(now);
         made.push((
             "artifacts".to_string(),
-            json!({ "id": id, "sessionId": null, "speaker": null, "source": "api", "kind": kind, "language": tool.input["language"], "title": title, "version": version, "chars": after.chars().count(), "lines": after.lines().count(), "createdAt": created, "updatedAt": now }),
+            json!({ "id": id, "sessionId": null, "speaker": null, "source": "api", "kind": kind, "language": tool.input["language"], "title": title, "version": version, "chars": after.chars().count(), "lines": after.lines().count(), "createdAt": created, "updatedAt": now, "ownerKey": owner }),
         ));
         files.insert(name, ("text/plain".to_string(), after.into_bytes()));
     }
@@ -1531,8 +1539,9 @@ impl Fake {
                         self.spawn_robot(&job, &run_id, index, robot);
                     }
                 }
-                self.write_artifact(tool);
-                self.write_task(tool);
+                let owner = job["owner"]["key_id"].as_str().unwrap_or("").to_string();
+                self.write_artifact(tool, &owner);
+                self.write_task(tool, &owner);
                 if hooked {
                     let _ = self.tool_end(&job, &call_id, &tool.name, "done", &tool.result).await;
                 }
@@ -1611,5 +1620,310 @@ impl Fake {
         if hooked {
             let _ = self.job_end(&job, "done", &turn.answer).await;
         }
+    }
+}
+
+#[derive(Default)]
+struct Controls {
+    jobs: Vec<(Value, String, String)>,
+    runs: Vec<(Value, Value, String)>,
+    changed: Vec<(i64, String)>,
+    specters: Value,
+    rules: Value,
+    asked: Vec<(String, String, Value)>,
+}
+
+fn key_id(inner: &Inner, headers: &HeaderMap) -> Option<String> {
+    inner.key_of(headers).map(|k| k.key_id)
+}
+
+fn missing() -> Response {
+    (StatusCode::NOT_FOUND, Json(json!({ "error": { "message": "There is no such item, or it isn't this key's own work.", "type": "invalid_request_error", "param": null, "code": "not_found" } }))).into_response()
+}
+
+fn noted(inner: &Inner, method: &str, path: String, body: Value) {
+    inner.controls.lock().unwrap().asked.push((method.to_string(), path, body));
+}
+
+type Inn = State<Arc<Inner>>;
+type Id = axum::extract::Path<String>;
+type Pair = axum::extract::Path<(String, String)>;
+type Q = axum::extract::Query<HashMap<String, String>>;
+type Body = Option<Json<Value>>;
+
+fn body(b: Body) -> Value {
+    b.map(|Json(v)| v).unwrap_or_else(|| json!({}))
+}
+
+fn control_routes() -> Router<Arc<Inner>> {
+    Router::new()
+        .route("/v1/shells", get(shells))
+        .route("/v1/shells/{id}/output", get(shell_output))
+        .route("/v1/shells/{id}/stop", post(shell_stop))
+        .route("/v1/helpers", get(helpers_list))
+        .route("/v1/helpers/{run}/{index}", get(helper_transcript))
+        .route("/v1/helpers/{run}/{index}/message", post(helper_message))
+        .route("/v1/helpers/{run}/{index}/stop", post(helper_stop))
+        .route("/v1/tasks/{id}/status", post(task_status))
+        .route("/v1/rewind", get(rewind_preview).post(rewind))
+        .route("/v1/specters", get(specters))
+        .route("/v1/permissions", get(permissions))
+        .route("/v1/artifacts/{id}", post(artifact_save).delete(artifact_delete))
+        .route("/v1/artifacts/{id}/cell", post(artifact_cell))
+        .route("/v1/made", get(written))
+        .route("/v1/made/{id}/forget", post(forget))
+}
+
+async fn shells(State(inner): Inn, headers: HeaderMap) -> Response {
+    let Some(me) = key_id(&inner, &headers) else { return unauthorized() };
+    let jobs: Vec<Value> = inner.controls.lock().unwrap().jobs.iter().filter(|(_, _, owner)| *owner == me).map(|(j, _, _)| j.clone()).collect();
+    Json(json!({ "jobs": jobs })).into_response()
+}
+
+async fn shell_output(State(inner): Inn, headers: HeaderMap, axum::extract::Path(id): Id, axum::extract::Query(q): Q) -> Response {
+    let Some(me) = key_id(&inner, &headers) else { return unauthorized() };
+    let since = q.get("since").and_then(|s| s.parse::<usize>().ok()).unwrap_or(0);
+    let c = inner.controls.lock().unwrap();
+    let Some((job, out, _)) = c.jobs.iter().find(|(j, _, owner)| *owner == me && j["id"] == id.as_str()) else { return missing() };
+    let from = since.min(out.len());
+    Json(json!({ "job": job, "output": &out[from..], "offset": out.len(), "more": false })).into_response()
+}
+
+async fn shell_stop(State(inner): Inn, headers: HeaderMap, axum::extract::Path(id): Id) -> Response {
+    let Some(me) = key_id(&inner, &headers) else { return unauthorized() };
+    noted(&inner, "POST", format!("/v1/shells/{id}/stop"), json!({}));
+    let mut c = inner.controls.lock().unwrap();
+    let Some((job, _, _)) = c.jobs.iter_mut().find(|(j, _, owner)| *owner == me && j["id"] == id.as_str()) else { return missing() };
+    let running = job["status"] == "running";
+    if running {
+        job["status"] = json!("stopped");
+        job["finishedAt"] = json!(crate::db::now_ms());
+    }
+    Json(json!({ "stopped": running })).into_response()
+}
+
+async fn helpers_list(State(inner): Inn, headers: HeaderMap) -> Response {
+    let Some(me) = key_id(&inner, &headers) else { return unauthorized() };
+    let helpers: Vec<Value> = inner.controls.lock().unwrap().runs.iter().filter(|(_, _, owner)| *owner == me).map(|(h, _, _)| h.clone()).collect();
+    Json(json!({ "helpers": helpers })).into_response()
+}
+
+fn run_of(c: &mut Controls, me: &str, run: &str, index: &str) -> Option<usize> {
+    let index: i64 = index.parse().ok()?;
+    c.runs.iter().position(|(h, _, owner)| owner == me && h["runId"] == run && h["index"] == index)
+}
+
+async fn helper_transcript(State(inner): Inn, headers: HeaderMap, axum::extract::Path((run, index)): Pair) -> Response {
+    let Some(me) = key_id(&inner, &headers) else { return unauthorized() };
+    let mut c = inner.controls.lock().unwrap();
+    let Some(at) = run_of(&mut c, &me, &run, &index) else { return missing() };
+    let (helper, blocks, _) = &c.runs[at];
+    Json(json!({ "helper": helper, "blocks": blocks })).into_response()
+}
+
+async fn helper_message(State(inner): Inn, headers: HeaderMap, axum::extract::Path((run, index)): Pair, b: Body) -> Response {
+    let Some(me) = key_id(&inner, &headers) else { return unauthorized() };
+    let b = body(b);
+    noted(&inner, "POST", format!("/v1/helpers/{run}/{index}/message"), b.clone());
+    let mut c = inner.controls.lock().unwrap();
+    let Some(at) = run_of(&mut c, &me, &run, &index) else { return missing() };
+    let (helper, blocks, _) = &mut c.runs[at];
+    let state = if helper["status"] == "running" { "running" } else { "resumed" };
+    helper["status"] = json!("running");
+    if let Some(list) = blocks.as_array_mut() {
+        list.push(json!({ "type": "steer", "text": b["text"], "from": "person" }));
+    }
+    Json(json!({ "sent": true, "state": state })).into_response()
+}
+
+async fn helper_stop(State(inner): Inn, headers: HeaderMap, axum::extract::Path((run, index)): Pair) -> Response {
+    let Some(me) = key_id(&inner, &headers) else { return unauthorized() };
+    noted(&inner, "POST", format!("/v1/helpers/{run}/{index}/stop"), json!({}));
+    let mut c = inner.controls.lock().unwrap();
+    let Some(at) = run_of(&mut c, &me, &run, &index) else { return missing() };
+    let helper = &mut c.runs[at].0;
+    let running = helper["status"] == "running";
+    if running {
+        helper["status"] = json!("stopped");
+    }
+    Json(json!({ "stopped": usize::from(running) })).into_response()
+}
+
+fn own_made(inner: &Inner, me: &str, kind: &str, id: &str) -> Option<usize> {
+    inner.made.lock().unwrap().iter().position(|(k, v)| k == kind && v["id"] == id && v["ownerKey"].as_str() == Some(me))
+}
+
+async fn task_status(State(inner): Inn, headers: HeaderMap, axum::extract::Path(id): Id, b: Body) -> Response {
+    let Some(me) = key_id(&inner, &headers) else { return unauthorized() };
+    let b = body(b);
+    noted(&inner, "POST", format!("/v1/tasks/{id}/status"), b.clone());
+    let Some(at) = own_made(&inner, &me, "tasks", &id) else { return missing() };
+    let mut made = inner.made.lock().unwrap();
+    made[at].1["status"] = b["status"].clone();
+    made[at].1["updatedAt"] = json!(crate::db::now_ms());
+    Json(json!({ "task": made[at].1 })).into_response()
+}
+
+async fn rewind_preview(State(inner): Inn, headers: HeaderMap, axum::extract::Query(q): Q) -> Response {
+    if key_id(&inner, &headers).is_none() {
+        return unauthorized();
+    }
+    let since = q.get("since").and_then(|s| s.parse::<i64>().ok()).unwrap_or(i64::MAX);
+    let files: Vec<String> = inner.controls.lock().unwrap().changed.iter().filter(|(at, _)| *at >= since).map(|(_, p)| p.clone()).collect();
+    Json(json!({ "files": files, "messages": 0 })).into_response()
+}
+
+async fn rewind(State(inner): Inn, headers: HeaderMap, b: Body) -> Response {
+    if key_id(&inner, &headers).is_none() {
+        return unauthorized();
+    }
+    let b = body(b);
+    noted(&inner, "POST", "/v1/rewind".into(), b.clone());
+    if b["mode"] != "files" {
+        return (StatusCode::BAD_REQUEST, Json(json!({ "error": { "code": "invalid_mode" } }))).into_response();
+    }
+    let since = b["since"].as_i64().unwrap_or(i64::MAX);
+    let mut c = inner.controls.lock().unwrap();
+    let restored: Vec<String> = c.changed.iter().filter(|(at, _)| *at >= since).map(|(_, p)| p.clone()).collect();
+    c.changed.retain(|(at, _)| *at < since);
+    Json(json!({ "text": "", "restored": restored })).into_response()
+}
+
+async fn specters(State(inner): Inn, headers: HeaderMap) -> Response {
+    if key_id(&inner, &headers).is_none() {
+        return unauthorized();
+    }
+    let book = inner.controls.lock().unwrap().specters.clone();
+    Json(if book.is_null() { json!({ "engraved": false, "workspace_supported": true, "specters": [] }) } else { book }).into_response()
+}
+
+async fn permissions(State(inner): Inn, headers: HeaderMap) -> Response {
+    if key_id(&inner, &headers).is_none() {
+        return unauthorized();
+    }
+    let rules = inner.controls.lock().unwrap().rules.clone();
+    Json(if rules.is_null() { json!({ "rules": [], "blocked_apps": ["1Password"] }) } else { rules }).into_response()
+}
+
+fn file_of(inner: &Inner, id: &str) -> Option<String> {
+    inner.files.lock().unwrap().keys().find(|k| k.split('.').next() == Some(id)).cloned()
+}
+
+fn piece(inner: &Inner, id: &str, content: String) -> Value {
+    let mut made = inner.made.lock().unwrap();
+    let Some((_, a)) = made.iter_mut().find(|(k, v)| k == "artifacts" && v["id"] == id) else { return Value::Null };
+    let version = a["version"].as_i64().unwrap_or(1) + 1;
+    a["version"] = json!(version);
+    a["lines"] = json!(content.lines().count());
+    a["chars"] = json!(content.chars().count());
+    let artifact = a.clone();
+    drop(made);
+    if let Some(name) = file_of(inner, id) {
+        inner.files.lock().unwrap().insert(name, ("text/plain".to_string(), content.clone().into_bytes()));
+    }
+    json!({ "artifact": artifact, "version": version, "content": content, "versions": [] })
+}
+
+async fn artifact_save(State(inner): Inn, headers: HeaderMap, axum::extract::Path(id): Id, b: Body) -> Response {
+    let Some(me) = key_id(&inner, &headers) else { return unauthorized() };
+    let b = body(b);
+    noted(&inner, "POST", format!("/v1/artifacts/{id}"), b.clone());
+    if own_made(&inner, &me, "artifacts", &id).is_none() {
+        return missing();
+    }
+    let Some(content) = b["content"].as_str() else { return (StatusCode::BAD_REQUEST, Json(json!({}))).into_response() };
+    Json(piece(&inner, &id, content.to_string())).into_response()
+}
+
+async fn artifact_cell(State(inner): Inn, headers: HeaderMap, axum::extract::Path(id): Id, b: Body) -> Response {
+    let Some(me) = key_id(&inner, &headers) else { return unauthorized() };
+    let b = body(b);
+    noted(&inner, "POST", format!("/v1/artifacts/{id}/cell"), b.clone());
+    if own_made(&inner, &me, "artifacts", &id).is_none() {
+        return missing();
+    }
+    let current = file_of(&inner, &id).and_then(|n| inner.files.lock().unwrap().get(&n).map(|(_, b)| String::from_utf8_lossy(b).to_string())).unwrap_or_default();
+    let (row, col) = (b["row"].as_u64().unwrap_or(0) as usize, b["col"].as_u64().unwrap_or(0) as usize);
+    let mut rows: Vec<Vec<String>> = current.lines().map(|l| l.split(',').map(str::to_string).collect()).collect();
+    if row > rows.len() {
+        return (StatusCode::BAD_REQUEST, Json(json!({}))).into_response();
+    }
+    if row == rows.len() {
+        rows.push(Vec::new());
+    }
+    if rows[row].len() <= col {
+        rows[row].resize(col + 1, String::new());
+    }
+    rows[row][col] = b["value"].as_str().unwrap_or("").to_string();
+    let next = rows.iter().map(|r| r.join(",")).collect::<Vec<_>>().join("\n");
+    Json(piece(&inner, &id, next)).into_response()
+}
+
+async fn artifact_delete(State(inner): Inn, headers: HeaderMap, axum::extract::Path(id): Id) -> Response {
+    let Some(me) = key_id(&inner, &headers) else { return unauthorized() };
+    noted(&inner, "DELETE", format!("/v1/artifacts/{id}"), json!({}));
+    let Some(at) = own_made(&inner, &me, "artifacts", &id) else { return missing() };
+    inner.made.lock().unwrap().remove(at);
+    Json(json!({ "deleted": true })).into_response()
+}
+
+async fn written(State(inner): Inn, headers: HeaderMap, axum::extract::Query(q): Q) -> Response {
+    let Some(me) = key_id(&inner, &headers) else { return unauthorized() };
+    let offset = q.get("offset").and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
+    let limit = q.get("limit").and_then(|v| v.parse::<usize>().ok()).unwrap_or(100);
+    let all: Vec<Value> = inner.made.lock().unwrap().iter().filter(|(k, v)| k == "written" && v["ownerKey"].as_str() == Some(me.as_str())).map(|(_, v)| v.clone()).collect();
+    let total = all.len();
+    let items: Vec<Value> = all.into_iter().skip(offset).take(limit).collect();
+    let shown = offset + items.len();
+    Json(json!({ "items": items, "total": total, "next_offset": (shown < total).then_some(shown) })).into_response()
+}
+
+async fn forget(State(inner): Inn, headers: HeaderMap, axum::extract::Path(id): Id) -> Response {
+    let Some(me) = key_id(&inner, &headers) else { return unauthorized() };
+    noted(&inner, "POST", format!("/v1/made/{id}/forget"), json!({}));
+    let Some(at) = own_made(&inner, &me, "written", &id) else { return missing() };
+    inner.made.lock().unwrap().remove(at);
+    Json(json!({ "forgotten": true })).into_response()
+}
+
+impl Fake {
+    pub fn add_job(&self, job: Value, output: &str, owner: &str) {
+        self.inner.controls.lock().unwrap().jobs.push((job, output.to_string(), owner.to_string()));
+    }
+
+    pub fn add_run(&self, helper: Value, blocks: Value, owner: &str) {
+        self.inner.controls.lock().unwrap().runs.push((helper, blocks, owner.to_string()));
+    }
+
+    pub fn changed_file(&self, at: i64, path: &str) {
+        self.inner.controls.lock().unwrap().changed.push((at, path.to_string()));
+    }
+
+    pub fn set_specters(&self, book: Value) {
+        self.inner.controls.lock().unwrap().specters = book;
+    }
+
+    pub fn set_rules(&self, rules: Value) {
+        self.inner.controls.lock().unwrap().rules = rules;
+    }
+
+    pub fn add_made(&self, kind: &str, item: Value) {
+        self.inner.made.lock().unwrap().push((kind.to_string(), item));
+    }
+
+    pub fn add_file(&self, name: &str, text: &str) {
+        self.inner.files.lock().unwrap().insert(name.to_string(), ("text/plain".to_string(), text.as_bytes().to_vec()));
+    }
+
+    pub fn controls_asked(&self) -> Vec<(String, String, Value)> {
+        self.inner.controls.lock().unwrap().asked.clone()
+    }
+
+    pub fn made_now(&self, kind: &str) -> Vec<Value> {
+        self.inner.made.lock().unwrap().iter().filter(|(k, _)| k == kind).map(|(_, v)| v.clone()).collect()
+    }
+
+    pub fn job_now(&self, id: &str) -> Option<Value> {
+        self.inner.controls.lock().unwrap().jobs.iter().find(|(j, _, _)| j["id"] == id).map(|(j, _, _)| j.clone())
     }
 }

@@ -325,6 +325,37 @@ async fn about(State(c): State<Control>) -> Response {
     Json(c.info.clone()).into_response()
 }
 
+async fn seed(State(c): State<Control>, Json(spec): Json<Value>) -> Response {
+    let owner = spec["owner"].as_str().unwrap_or("e2e-key").to_string();
+    for job in spec["jobs"].as_array().cloned().unwrap_or_default() {
+        c.fake.add_job(job["job"].clone(), job["output"].as_str().unwrap_or(""), &owner);
+    }
+    for run in spec["helpers"].as_array().cloned().unwrap_or_default() {
+        c.fake.add_run(run["helper"].clone(), run["blocks"].clone(), &owner);
+    }
+    for (kind, list) in spec["made"].as_object().cloned().unwrap_or_default() {
+        for mut item in list.as_array().cloned().unwrap_or_default() {
+            if item.get("ownerKey").is_none() {
+                item["ownerKey"] = json!(owner);
+            }
+            c.fake.add_made(&kind, item);
+        }
+    }
+    for (name, text) in spec["files"].as_object().cloned().unwrap_or_default() {
+        c.fake.add_file(&name, text.as_str().unwrap_or(""));
+    }
+    for file in spec["changed"].as_array().cloned().unwrap_or_default() {
+        c.fake.changed_file(file["at"].as_i64().unwrap_or(0), file["path"].as_str().unwrap_or(""));
+    }
+    if !spec["specters"].is_null() {
+        c.fake.set_specters(spec["specters"].clone());
+    }
+    if !spec["rules"].is_null() {
+        c.fake.set_rules(spec["rules"].clone());
+    }
+    Json(json!({ "seeded": true })).into_response()
+}
+
 async fn silence(State(c): State<Control>, Query(q): Query<HashMap<String, String>>) -> Response {
     let on = q.get("on").is_some_and(|v| v == "1" || v == "true");
     c.fake.silence_models(on);
@@ -429,6 +460,7 @@ async fn main() {
         .route("/calls", get(calls))
         .route("/logs", get(logs))
         .route("/silence", post(silence))
+        .route("/seed", post(seed))
         .with_state(control);
     tokio::spawn(async move {
         let _ = axum::serve(control_listener, router).await;

@@ -97,7 +97,16 @@ export async function rig(opts: Options = {}): Promise<Rig> {
       Object.assign(person, { ...p, wake: { ...person.wake, ...(p.wake ?? {}) } });
       return { ...person };
     }),
-    preferences: vi.fn(async () => ({ sound: true, language: null, alerts: { waiting: true, triggers: true, proactive: true, robots: true }, effort: null })),
+    preferences: vi.fn(async () => ({
+      sound: true,
+      language: null,
+      alerts: { waiting: true, triggers: true, proactive: true, robots: true },
+      effort: null,
+      chat: null,
+      specter: null,
+      chat_defaults: { max_turns: 24, query_count: 5, retrieval_size: 10, association: true, association_size: 5 },
+      chat_limits: { max_turns_min: 1, max_turns_max: 100, query_count_min: 1, query_count_max: 10, retrieval_size_min: 3, retrieval_size_max: 50, association_size_min: 1, association_size_max: 10 },
+    })),
     changePreferences: vi.fn(async (p: object) => ({ sound: true, language: null, ...p })),
     activity: vi.fn(async () => ({ total: 0, offset: 0, next_offset: null, hidden_idle: 0, records: [] })),
     record: vi.fn(),

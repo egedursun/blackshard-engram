@@ -1,12 +1,13 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Code2, Copy, Download, FileText, LayoutTemplate, Loader2, Presentation, Shapes, Sheet, TriangleAlert, type LucideIcon } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Code2, Copy, Download, FileText, LayoutTemplate, Loader2, Pencil, Presentation, Shapes, Sheet, Trash2, TriangleAlert, X, type LucideIcon } from "lucide-react";
 
 import { useLang, useUi } from "../i18n";
 import { cn } from "../utils";
 import { Button } from "../button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../dialog";
 import { Segmented } from "../segmented";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../alert-dialog";
 import { CodeBlock } from "./code-block";
 import { Markdown } from "./markdown";
 import { useCopy } from "./use-copy";
@@ -20,7 +21,15 @@ export type Artifact = { id: string | null; title: string; kind: ArtifactKind; c
 
 export type ArtifactStep = { name: string; input: string; result: string | null; status: string; at: number | null };
 
-export type ArtifactSource = { latest: (id: string, format: string) => Promise<string>; exportUrl: (id: string, format: string) => string };
+export type ArtifactSaved = { version: number; content: string };
+
+export type ArtifactSource = {
+  latest: (id: string, format: string) => Promise<string>;
+  exportUrl: (id: string, format: string) => string;
+  save?: (id: string, content: string) => Promise<ArtifactSaved>;
+  setCell?: (id: string, row: number, col: number, value: string) => Promise<ArtifactSaved>;
+  remove?: (id: string) => Promise<void>;
+};
 
 const ICONS: Record<ArtifactKind, LucideIcon> = { document: FileText, code: Code2, html: LayoutTemplate, svg: Shapes, slides: Presentation, sheet: Sheet };
 const KINDS = Object.keys(ICONS) as ArtifactKind[];
@@ -380,118 +389,378 @@ function Slides({ content }: { content: string }) {
   );
 }
 
-function SheetView({ content }: { content: string }) {
+export function columnName(index: number): string {
+  let name = "";
+  let n = index;
+  for (;;) {
+    name = String.fromCharCode(65 + (n % 26)) + name;
+    if (n < 26) return name;
+    n = Math.floor(n / 26) - 1;
+  }
+}
+
+function SheetView({ content, onEditCell }: { content: string; onEditCell?: (row: number, col: number, value: string) => Promise<void> }) {
+  const t = useUi();
+  const S = t.artifacts.sheet;
   const rows = useMemo(() => rowsOf(content), [content]);
   const [head, ...body] = rows;
+  const [selected, setSelected] = useState<[number, number]>([0, 0]);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  if (!onEditCell) {
+    return (
+      <div className="overflow-auto rounded-xl ring-1 ring-inset ring-border/70 scrollbar-thin">
+        <table className="w-full border-collapse text-[12.5px] tabular-nums">
+          {head && (
+            <thead className="sticky top-0 bg-card">
+              <tr>
+                {head.map((c, i) => (
+                  <th key={i} className="border-b border-border px-3 py-2 text-left font-medium text-foreground">
+                    {c}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+          )}
+          <tbody>
+            {body.map((r, i) => (
+              <tr key={i} className="odd:bg-background/30">
+                {r.map((c, j) => (
+                  <td key={j} className="border-b border-border/50 px-3 py-1.5 text-foreground/85">
+                    {c}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+  const total = rows.length + 1;
+  const cols = Math.max(1, ...rows.map((r) => r.length)) + 1;
+  const [r, c] = selected;
+  const current = rows[r]?.[c] ?? "";
+  const ref = `${columnName(c)}${r + 1}`;
+  const commit = async (value: string) => {
+    if (value === current) {
+      setEditing(null);
+      return;
+    }
+    setSaving(true);
+    try {
+      await onEditCell(r, c, value);
+      setEditing(null);
+    } catch {
+      setEditing(null);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const move = (dr: number, dc: number) => setSelected(([y, x]) => [Math.max(0, Math.min(total - 1, y + dr)), Math.max(0, Math.min(cols - 1, x + dc))]);
+  const onKey = (e: KeyboardEvent) => {
+    if (editing !== null) return;
+    const keys: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1], Tab: [0, e.shiftKey ? -1 : 1] };
+    if (keys[e.key]) {
+      e.preventDefault();
+      move(...keys[e.key]);
+    } else if (e.key === "Enter" || e.key === "F2") {
+      e.preventDefault();
+      setEditing(current);
+    } else if ((e.key === "Delete" || e.key === "Backspace") && current) {
+      e.preventDefault();
+      void commit("");
+    } else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      e.preventDefault();
+      setEditing(e.key);
+    }
+  };
   return (
-    <div className="overflow-auto rounded-xl ring-1 ring-inset ring-border/70 scrollbar-thin">
-      <table className="w-full border-collapse text-[12.5px] tabular-nums">
-        {head && (
-          <thead className="sticky top-0 bg-card">
+    <div data-sheet-editor className="overflow-hidden rounded-xl ring-1 ring-inset ring-border/70">
+      <div className="flex items-center gap-2 border-b border-border/60 bg-card px-3 py-1.5">
+        <span data-sheet-ref className="w-12 shrink-0 rounded-md bg-background/60 px-1.5 py-0.5 text-center font-mono text-[11.5px] text-muted-foreground ring-1 ring-inset ring-border/60">
+          {ref}
+        </span>
+        <span className="font-mono text-[12px] text-muted-foreground italic">fx</span>
+        {editing !== null ? (
+          <input
+            autoFocus
+            data-sheet-input
+            value={editing}
+            disabled={saving}
+            onChange={(e) => setEditing(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void commit(editing).then(() => move(1, 0));
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                setEditing(null);
+              }
+            }}
+            onBlur={() => void commit(editing)}
+            aria-label={S.cell(ref)}
+            className="min-w-0 flex-1 rounded-md bg-background px-2 py-1 font-mono text-[12.5px] text-foreground ring-1 ring-inset ring-brand-violet/50 outline-none"
+          />
+        ) : (
+          <span className="min-w-0 flex-1 px-2 py-1 font-mono text-[12.5px] [overflow-wrap:anywhere] text-foreground/85">{current || <span className="text-muted-foreground/60">{S.editHint}</span>}</span>
+        )}
+        {saving && <Loader2 className="size-3.5 animate-spin text-brand-cyan" aria-hidden="true" />}
+      </div>
+      <div className="overflow-auto outline-none scrollbar-thin focus-visible:ring-2 focus-visible:ring-ring" tabIndex={0} onKeyDown={onKey} role="grid" aria-label={S.label} aria-rowcount={total} aria-colcount={cols}>
+        <table className="border-separate border-spacing-0 text-[13px]">
+          <thead>
             <tr>
-              {head.map((c, i) => (
-                <th key={i} className="border-b border-border px-3 py-2 text-left font-medium text-foreground">
-                  {c}
+              <th className="sticky top-0 left-0 z-10 h-7 w-10 border-r border-b border-border/60 bg-muted/60" />
+              {Array.from({ length: cols }, (_, x) => (
+                <th key={x} className={cn("sticky top-0 h-7 min-w-24 border-r border-b border-border/60 bg-muted/60 px-2 text-[11px] font-medium text-muted-foreground", x === c && "bg-brand-violet/15 text-foreground")}>
+                  {columnName(x)}
                 </th>
               ))}
             </tr>
           </thead>
-        )}
-        <tbody>
-          {body.map((r, i) => (
-            <tr key={i} className="odd:bg-background/30">
-              {r.map((c, j) => (
-                <td key={j} className="border-b border-border/50 px-3 py-1.5 text-foreground/85">
-                  {c}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+          <tbody>
+            {Array.from({ length: total }, (_, y) => (
+              <tr key={y}>
+                <th className={cn("sticky left-0 h-7 w-10 border-r border-b border-border/60 bg-muted/60 px-2 text-right text-[11px] font-medium text-muted-foreground", y === r && "bg-brand-violet/15 text-foreground")}>{y + 1}</th>
+                {Array.from({ length: cols }, (_, x) => {
+                  const value = rows[y]?.[x] ?? "";
+                  const active = y === r && x === c;
+                  return (
+                    <td
+                      key={x}
+                      role="gridcell"
+                      data-cell={`${columnName(x)}${y + 1}`}
+                      aria-selected={active}
+                      onClick={() => setSelected([y, x])}
+                      onDoubleClick={() => {
+                        setSelected([y, x]);
+                        setEditing(value);
+                      }}
+                      className={cn("h-7 max-w-72 cursor-cell border-r border-b border-border/40 px-2 [overflow-wrap:anywhere] text-foreground/90", y === 0 && "font-semibold", active && "relative outline-2 -outline-offset-2 outline-brand-violet")}
+                    >
+                      {value}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
 
-function Preview({ a, content }: { a: Artifact; content: string }) {
+function Preview({ a, content, onEditCell }: { a: Artifact; content: string; onEditCell?: (row: number, col: number, value: string) => Promise<void> }) {
   if (a.kind === "document") return <Markdown text={content} />;
   if (a.kind === "code") return <CodeBlock code={content} lang={a.language} />;
   if (a.kind === "html") return <iframe data-html-preview title={a.title} sandbox="" srcDoc={content} className="h-[60vh] w-full rounded-xl bg-white ring-1 ring-inset ring-border/70" />;
   if (a.kind === "svg") return <img data-svg-preview alt={a.title} src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(content)}`} className="mx-auto max-h-[60vh] max-w-full rounded-xl bg-white/95 p-4 ring-1 ring-inset ring-border/70" />;
   if (a.kind === "slides") return <Slides content={content} />;
-  return <SheetView content={content} />;
+  return <SheetView content={content} onEditCell={onEditCell} />;
 }
 
-export function ArtifactViewer({ artifact, open, onClose, running = false }: { artifact: Artifact; open: boolean; onClose: () => void; running?: boolean }) {
+function shortcut(): string {
+  const nav = globalThis.navigator;
+  const mac = /Mac|iPhone|iPad/.test(nav?.platform ?? "") || /Mac OS X/.test(nav?.userAgent ?? "");
+  return mac ? "⌘S" : "Ctrl+S";
+}
+
+function reason(err: unknown): string | null {
+  return err instanceof Error && err.message ? err.message : null;
+}
+
+export function ArtifactViewer({ artifact, open, onClose, running = false, editable = false, onDeleted }: { artifact: Artifact; open: boolean; onClose: () => void; running?: boolean; editable?: boolean; onDeleted?: () => void }) {
   const t = useUi();
   const lang = useLang();
+  const source = useContext(ArtifactSourceContext);
   const [view, setView] = useState<"preview" | "source">("preview");
   const sourceOnly = artifact.kind === "code";
-  const { content, state } = useLatest(artifact, open);
+  const latest = useLatest(artifact, open);
+  const [saved, setSaved] = useState<ArtifactSaved | null>(null);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [gone, setGone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const content = saved?.content ?? latest.content;
+  const state = saved ? "fresh" : latest.state;
   const ask = useAsk();
   const [body, setBody] = useState<HTMLDivElement | null>(null);
-  const shown = useMemo(() => ({ ...artifact, content }), [artifact, content]);
-  const meta = [metaOf(shown, t), artifact.op ? t.artifacts.ops[artifact.op] : null, artifact.at ? relativeTime(lang, artifact.at) : null].filter(Boolean).join(" · ");
+  const shown = useMemo(() => ({ ...artifact, content, version: saved?.version ?? artifact.version }), [artifact, content, saved]);
+  const canChange = editable && !running && !gone && artifact.id !== null && source !== null && (state === "fresh" || state === "local");
+  const canEdit = canChange && Boolean(source?.save) && content !== null;
+  const canDelete = canChange && Boolean(source?.remove);
+  const editing = draft !== null;
+  const dirty = editing && draft !== content;
+  const meta = editing ? (dirty ? t.artifacts.unsaved : t.artifacts.editing(artifact.title)) : [metaOf(shown, t), saved ? t.artifacts.saved : artifact.op ? t.artifacts.ops[artifact.op] : null, !saved && artifact.at ? relativeTime(lang, artifact.at) : null].filter(Boolean).join(" · ");
+  const save = async () => {
+    if (draft === null || saving || !source?.save || !artifact.id) return;
+    if (!dirty) {
+      setDraft(null);
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      const next = await source.save(artifact.id, draft);
+      setSaved(next);
+      setDraft(null);
+      setNotice(t.artifacts.saved);
+    } catch (err) {
+      setError(reason(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+  const editCell =
+    canChange && artifact.kind === "sheet" && source?.setCell && !editing
+      ? async (row: number, col: number, value: string) => {
+          setError(null);
+          try {
+            const next = await source.setCell!(artifact.id!, row, col, value);
+            setSaved(next);
+          } catch (err) {
+            setError(reason(err));
+            throw err;
+          }
+        }
+      : undefined;
+  const remove = async () => {
+    if (!source?.remove || !artifact.id) return;
+    setError(null);
+    try {
+      await source.remove(artifact.id);
+      setDeleting(false);
+      setGone(true);
+      onDeleted?.();
+    } catch (err) {
+      setDeleting(false);
+      setError(reason(err));
+    }
+  };
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={open} onOpenChange={(o) => !o && !saving && onClose()}>
       <DialogContent className="max-w-[960px]">
-        <div data-artifact-viewer data-artifact-state={state} className="flex max-h-[86vh] min-h-0 flex-col">
+        <div data-artifact-viewer data-artifact-state={gone ? "gone" : state} data-artifact-editing={editing || undefined} className="flex max-h-[86vh] min-h-0 flex-col">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border/70 py-4 pr-16 pl-6">
             <KindIcon kind={artifact.kind} className="size-9" />
             <div className="min-w-0 flex-1">
               <DialogTitle className="text-[15px] leading-6 [overflow-wrap:anywhere]">{artifact.title}</DialogTitle>
-              <DialogDescription data-artifact-meta className="text-[12px]">
-                {meta}
+              <DialogDescription data-artifact-meta className={cn("text-[12px]", dirty && "text-warning")}>
+                {gone ? t.artifacts.gone : meta}
               </DialogDescription>
             </div>
-            {!sourceOnly && (
-              <Segmented<"preview" | "source">
-                value={view}
-                onChange={setView}
-                label={t.artifacts.preview}
-                options={[
-                  { value: "preview", label: t.artifacts.preview },
-                  { value: "source", label: t.artifacts.source },
-                ]}
-              />
+            {editing ? (
+              <div className="flex shrink-0 items-center gap-1.5">
+                <Button size="sm" variant="ghost" data-artifact-cancel onClick={() => setDraft(null)} disabled={saving}>
+                  {t.artifacts.cancel}
+                </Button>
+                <Button size="sm" data-artifact-save onClick={() => void save()} disabled={saving} title={t.artifacts.saveShortcut(shortcut())}>
+                  {saving && <Loader2 className="animate-spin" aria-hidden="true" />} {t.artifacts.save}
+                </Button>
+              </div>
+            ) : (
+              !gone && (
+                <>
+                  {!sourceOnly && (
+                    <Segmented<"preview" | "source">
+                      value={view}
+                      onChange={setView}
+                      label={t.artifacts.preview}
+                      options={[
+                        { value: "preview", label: t.artifacts.preview },
+                        { value: "source", label: t.artifacts.source },
+                      ]}
+                    />
+                  )}
+                  {canEdit && (
+                    <Button variant="ghost" size="sm" data-artifact-edit onClick={() => setDraft(content ?? "")}>
+                      <Pencil /> {t.artifacts.edit}
+                    </Button>
+                  )}
+                  <CopyContent content={content} />
+                  <Downloads a={artifact} content={content} />
+                  {canDelete && (
+                    <Button variant="ghost" size="icon-sm" data-artifact-delete aria-label={t.artifacts.delete} title={t.artifacts.delete} onClick={() => setDeleting(true)} className="text-muted-foreground hover:text-destructive">
+                      <Trash2 />
+                    </Button>
+                  )}
+                </>
+              )
             )}
-            <CopyContent content={content} />
-            <Downloads a={artifact} content={content} />
           </div>
           {running && (
             <p data-artifact-writing role="status" className="flex items-center gap-2 border-b border-border/60 bg-brand-cyan/[0.06] px-6 py-2 text-[12px] text-brand-cyan">
               <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden="true" /> {t.artifacts.writing}
             </p>
           )}
-          {state === "stale" && (
+          {state === "stale" && !gone && (
             <p data-artifact-stale role="status" className="flex items-center gap-2 border-b border-border/60 bg-warning/[0.06] px-6 py-2 text-[12px] text-warning">
               <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" /> {t.artifacts.staleNote}
             </p>
           )}
-          <div ref={setBody} data-selectable className="relative min-h-0 flex-1 overflow-y-auto px-6 py-5 scrollbar-thin">
-            {state === "loading" && content !== null && (
-              <p role="status" className="mb-3 flex items-center gap-2 text-[12px] text-muted-foreground">
-                <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> {t.artifacts.updating}
-              </p>
-            )}
-            {content === null ? (
-              state === "missing" ? (
-                <p data-artifact-missing role="status" className="py-10 text-center text-[13px] text-muted-foreground">
-                  {t.artifacts.unavailable}
+          {(error || notice) && (
+            <div data-artifact-note={error ? "error" : "notice"} role={error ? "alert" : "status"} className={cn("flex items-center gap-2 border-b border-border/60 px-6 py-2 text-[12px]", error ? "bg-destructive/[0.06] text-destructive" : "bg-success/[0.06] text-success")}>
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{error ?? notice}</span>
+              <Button variant="ghost" size="icon-sm" aria-label={t.common.close} onClick={() => (error ? setError(null) : setNotice(null))} className="size-6 shrink-0 max-md:size-9">
+                <X className="size-3" />
+              </Button>
+            </div>
+          )}
+          {editing ? (
+            <textarea
+              data-artifact-draft
+              value={draft ?? ""}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+                  e.preventDefault();
+                  void save();
+                }
+              }}
+              autoFocus
+              spellCheck={artifact.kind === "document"}
+              aria-label={artifact.title}
+              className={cn("min-h-[50vh] w-full flex-1 resize-none bg-transparent px-6 py-5 text-foreground/90 outline-none scrollbar-thin", artifact.kind === "document" ? "text-[14.5px] leading-[1.75]" : "font-mono text-[12.5px] leading-[1.6] whitespace-pre")}
+            />
+          ) : (
+            <div ref={setBody} data-selectable className="relative min-h-0 flex-1 overflow-y-auto px-6 py-5 scrollbar-thin">
+              {gone ? (
+                <p data-artifact-gone role="status" className="py-10 text-center text-[13px] text-muted-foreground">
+                  {t.artifacts.gone}
                 </p>
               ) : (
-                <div role="status" className="flex items-center justify-center gap-2 py-16 text-[13px] text-muted-foreground">
-                  <Loader2 className="size-4 animate-spin" aria-hidden="true" /> {t.artifacts.updating}
-                </div>
-              )
-            ) : view === "source" && !sourceOnly ? (
-              <CodeBlock code={content} lang={artifact.kind === "document" || artifact.kind === "slides" ? "markdown" : artifact.kind === "sheet" ? "csv" : artifact.kind} wrap />
-            ) : (
-              <Preview a={artifact} content={content} />
-            )}
-          </div>
+                <>
+                  {state === "loading" && content !== null && (
+                    <p role="status" className="mb-3 flex items-center gap-2 text-[12px] text-muted-foreground">
+                      <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> {t.artifacts.updating}
+                    </p>
+                  )}
+                  {content === null ? (
+                    state === "missing" ? (
+                      <p data-artifact-missing role="status" className="py-10 text-center text-[13px] text-muted-foreground">
+                        {t.artifacts.unavailable}
+                      </p>
+                    ) : (
+                      <div role="status" className="flex items-center justify-center gap-2 py-16 text-[13px] text-muted-foreground">
+                        <Loader2 className="size-4 animate-spin" aria-hidden="true" /> {t.artifacts.updating}
+                      </div>
+                    )
+                  ) : view === "source" && !sourceOnly ? (
+                    <CodeBlock code={content} lang={artifact.kind === "document" || artifact.kind === "slides" ? "markdown" : artifact.kind === "sheet" ? "csv" : artifact.kind} wrap />
+                  ) : (
+                    <Preview a={artifact} content={content} onEditCell={editCell} />
+                  )}
+                </>
+              )}
+            </div>
+          )}
         </div>
-        {ask && (
+        {ask && !editing && !gone && (
           <SelectionAsk
             root={body}
             label={t.artifacts.ask}
@@ -501,6 +770,27 @@ export function ArtifactViewer({ artifact, open, onClose, running = false }: { a
             }}
           />
         )}
+        <AlertDialog open={deleting} onOpenChange={setDeleting}>
+          <AlertDialogContent data-artifact-delete-dialog>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{t.artifacts.deleteTitle}</AlertDialogTitle>
+              <AlertDialogDescription className="[overflow-wrap:anywhere]">{t.artifacts.deleteBody(artifact.title)}</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{t.artifacts.cancel}</AlertDialogCancel>
+              <AlertDialogAction
+                data-artifact-delete-confirm
+                className="bg-destructive-deep text-white hover:bg-destructive-deep/90"
+                onClick={(e) => {
+                  e.preventDefault();
+                  void remove();
+                }}
+              >
+                {t.artifacts.delete}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </DialogContent>
     </Dialog>
   );
@@ -549,7 +839,7 @@ export function ArtifactCard({ artifact, running, loading, autoOpen = false }: {
         </span>
         <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
       </button>
-      {open && <ArtifactViewer artifact={artifact} open={open} running={running} onClose={() => setOpen(false)} />}
+      {open && <ArtifactViewer artifact={artifact} open={open} running={running} editable={artifact.id !== null} onClose={() => setOpen(false)} />}
     </>
   );
 }

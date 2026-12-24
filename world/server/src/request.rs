@@ -94,6 +94,24 @@ fn new_turn(sent: &Sent) -> Value {
     json!({ "role": "user", "content": parts })
 }
 
+pub fn blackshard(prefs: Option<&crate::prefs::Stored>, context_tokens: Option<u32>) -> Value {
+    let mut out = serde_json::Map::new();
+    if let Some(tokens) = context_tokens {
+        out.insert("context_tokens".into(), json!(tokens));
+    }
+    if let Some(chat) = prefs.and_then(|p| p.chat) {
+        out.insert("max_turns".into(), json!(chat.max_turns));
+        out.insert("query_count".into(), json!(chat.query_count));
+        out.insert("retrieval_size".into(), json!(chat.retrieval_size));
+        out.insert("association".into(), json!(chat.association));
+        out.insert("association_size".into(), json!(chat.association_size));
+    }
+    if let Some(specter) = prefs.and_then(|p| p.specter.as_deref()) {
+        out.insert("specter".into(), json!(specter));
+    }
+    Value::Object(out)
+}
+
 pub fn messages(earlier: &[MessageView], compact: Option<&(i64, String)>, sent: &Sent, lang: Lang) -> Vec<Value> {
     let earlier: Vec<&MessageView> = earlier.iter().filter(|m| m.seq < sent.message.seq).collect();
     let mut out = Vec::new();
@@ -118,6 +136,21 @@ pub fn messages(earlier: &[MessageView], compact: Option<&(i64, String)>, sent: 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn blackshard_settings_go_only_when_the_world_chose_them_and_the_context_is_the_worlds_own() {
+        assert_eq!(blackshard(None, None), json!({}));
+        assert_eq!(blackshard(Some(&crate::prefs::DEFAULTS), Some(1_000_000)), json!({ "context_tokens": 1_000_000 }), "without choices BlackShard keeps its own settings");
+        let chosen = crate::prefs::Stored {
+            chat: Some(crate::prefs::ChatTuning { max_turns: 12, query_count: 3, retrieval_size: 20, association: false, association_size: 2 }),
+            specter: Some("expert".into()),
+            ..crate::prefs::DEFAULTS
+        };
+        assert_eq!(
+            blackshard(Some(&chosen), Some(400_000)),
+            json!({ "context_tokens": 400_000, "max_turns": 12, "query_count": 3, "retrieval_size": 20, "association": false, "association_size": 2, "specter": "expert" })
+        );
+    }
 
     #[test]
     fn recordings_go_as_input_audio_in_a_format_blackshard_listens_to() {

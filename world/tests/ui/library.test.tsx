@@ -15,9 +15,10 @@ const ARTIFACTS = [
   { id: "a2", title: "Bütçe", kind: "sheet", language: null, version: 1, lines: 4, chars: 60, updated_at: NOW - 7_200_000 },
 ];
 const DRAWINGS = [{ id: "d1", title: "Fener", prompt: "a lighthouse at dusk over a calm sea", width: 1024, height: 768, created_at: NOW - 60_000 }];
+const WRITTEN = [{ id: "w1", title: "rapor.md", path: "/Users/deniz/Belgeler/rapor.md", folder: false, missing: false, bytes: 2048, mime: "text/markdown", created_at: NOW - 60_000, updated_at: NOW - 60_000 }];
 const SONGS = [{ id: "s1", title: "Akşam", style: "lo-fi piano", bpm: 84, key: "A minor", duration_ms: 125_000, created_at: NOW - 60_000 }];
 
-type Lists = { artifacts: unknown[]; drawings: unknown[]; songs: unknown[] };
+type Lists = { artifacts: unknown[]; drawings: unknown[]; songs: unknown[]; written?: unknown[] };
 
 type Stub = { calls: string[]; fail: Set<string>; where: Record<string, number | null>; lists: Lists; source: Record<string, string> };
 
@@ -26,7 +27,7 @@ function json(body: unknown, status = 200): Response {
 }
 
 function stub(over: Partial<Stub> = {}): Stub {
-  const s: Stub = { calls: [], fail: new Set(), where: { a1: 2, d1: 1 }, lists: { artifacts: ARTIFACTS, drawings: DRAWINGS, songs: SONGS }, source: { "a1.md": "# Fener\n\nen güncel hâli" }, ...over };
+  const s: Stub = { calls: [], fail: new Set(), where: { a1: 2, d1: 1 }, lists: { artifacts: ARTIFACTS, drawings: DRAWINGS, songs: SONGS, written: WRITTEN }, source: { "a1.md": "# Fener\n\nen güncel hâli" }, ...over };
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: string) => {
@@ -38,13 +39,18 @@ function stub(over: Partial<Stub> = {}): Stub {
         const query = (url.searchParams.get("query") ?? "").toLocaleLowerCase("tr");
         const offset = Number(url.searchParams.get("offset") ?? 0);
         const limit = Number(url.searchParams.get("limit") ?? 40);
-        const all = s.lists[kind].filter((i) => !query || String((i as { title: string }).title).toLocaleLowerCase("tr").includes(query));
+        const all = (s.lists[kind] ?? []).filter((i) => !query || String((i as { title: string }).title).toLocaleLowerCase("tr").includes(query));
         const items = all.slice(offset, offset + limit);
         return json({ kind, items, total: all.length, next_offset: offset + items.length < all.length ? offset + items.length : null });
       }
       if (url.pathname === "/api/made/where") {
         const id = url.searchParams.get("id")!;
         return json({ conversation_id: s.where[id] ?? null });
+      }
+      const forgot = url.pathname.match(/^\/api\/made\/([^/]+)\/forget$/);
+      if (forgot) {
+        s.lists.written = (s.lists.written ?? []).filter((w) => (w as { id: string }).id !== forgot[1]);
+        return json({ forgotten: true });
       }
       const piece = url.pathname.match(/^\/api\/artifacts\/([^/]+)$/);
       if (piece) {
@@ -91,8 +97,8 @@ describe("the library of everything the agent made", () => {
     expect(dialog.getAttribute("aria-labelledby")).toBeTruthy();
     expect(within(dialog).getByRole("heading", { name: "Yapıtlar" })).toBeTruthy();
     expect(within(dialog).getByText("Ajanının senin için ürettiği her şey")).toBeTruthy();
-    expect(tabs(dialog)).toEqual(["Yazdıkları2", "Çizimleri1", "Şarkıları1"]);
-    expect(s.calls.filter((c) => c.startsWith("/api/made?")).length).toBe(3);
+    expect(tabs(dialog)).toEqual(["Yazdıkları2", "Çizimleri1", "Şarkıları1", "Dosyaları1"]);
+    expect(s.calls.filter((c) => c.startsWith("/api/made?")).length).toBe(4);
     const rows = dialog.querySelectorAll("[data-library-row=artifact]");
     expect(rows.length).toBe(2);
     expect(rows[0].textContent).toContain(ARTIFACTS[0].title);
@@ -106,7 +112,7 @@ describe("the library of everything the agent made", () => {
     const { dialog } = await open("en");
     expect(within(dialog).getByRole("heading", { name: "Made" })).toBeTruthy();
     expect(within(dialog).getByText("Everything your agent has made for you")).toBeTruthy();
-    expect(tabs(dialog)).toEqual(["Writing2", "Drawings1", "Songs1"]);
+    expect(tabs(dialog)).toEqual(["Writing2", "Drawings1", "Songs1", "Files1"]);
     expect(within(dialog).getByRole("searchbox", { name: "Search what it made" })).toBeTruthy();
     expect(dialog.querySelector("[data-library-row=artifact]")!.textContent).toContain("Document · 12 lines · Version 3");
   });
@@ -127,10 +133,10 @@ describe("the library of everything the agent made", () => {
     await act(async () => await new Promise((r) => setTimeout(r, 260)));
     await settle();
     const asked = s.calls.slice(before);
-    expect(asked.length).toBe(3);
+    expect(asked.length).toBe(4);
     expect(asked.every((c) => new URLSearchParams(c.split("?")[1]).get("query") === "bütçe")).toBe(true);
     expect(dialog.querySelectorAll("[data-library-row=artifact]").length).toBe(1);
-    expect(tabs(dialog)).toEqual(["Yazdıkları1", "Çizimleri0", "Şarkıları0"]);
+    expect(tabs(dialog)).toEqual(["Yazdıkları1", "Çizimleri0", "Şarkıları0", "Dosyaları0"]);
     fireEvent.change(within(dialog).getByRole("searchbox", { name: "Yapıtlarda ara" }), { target: { value: "caz" } });
     await act(async () => await new Promise((r) => setTimeout(r, 260)));
     await settle();
@@ -225,6 +231,36 @@ describe("the library of everything the agent made", () => {
     play.mockRestore();
   });
 
+  it("lists the files the agent wrote with where they are and takes one off the list after asking", async () => {
+    const s = stub();
+    const { dialog } = await open();
+    await act(async () => fireEvent.click(within(dialog).getByRole("radio", { name: /Dosyaları/ })));
+    const row = dialog.querySelector("[data-library-row=written]") as HTMLElement;
+    expect(row.textContent).toContain("rapor.md");
+    expect(row.querySelector("[data-written-facts]")!.textContent).toContain("/Users/deniz/Belgeler/rapor.md");
+    expect(row.querySelector("[data-written-facts]")!.textContent).toContain("2 KB");
+    expect(row.textContent).not.toContain("w1");
+    await act(async () => fireEvent.click(within(row).getByRole("button", { name: "Listeden kaldır: rapor.md" })));
+    const confirm = document.querySelector("[data-written-forget-dialog]") as HTMLElement;
+    expect(confirm.textContent).toContain("Yalnızca bu listeden kalkar; dosyanın kendisi bilgisayarında olduğu gibi kalır.");
+    await act(async () => fireEvent.click(document.querySelector("[data-written-forget-confirm]")!));
+    await settle();
+    expect(s.calls).toContain("/api/made/w1/forget");
+    expect(dialog.querySelectorAll("[data-library-row=written]").length).toBe(0);
+    expect(within(dialog).getByRole("radio", { name: /Dosyaları/ }).textContent).toBe("Dosyaları0");
+  });
+
+  it("lets the world's own writing be edited and deleted from the library", async () => {
+    const own = [{ ...ARTIFACTS[0], own: true }, { ...ARTIFACTS[1], own: false }];
+    stub({ lists: { artifacts: own, drawings: [], songs: [], written: [] }, source: { "a1.md": "# Fener", "a2.csv": "a,b" } });
+    const { dialog } = await open();
+    const rows = dialog.querySelectorAll("[data-library-row=artifact]");
+    await act(async () => fireEvent.click(within(rows[0] as HTMLElement).getByRole("button", { name: /^Aç/ })));
+    await settle();
+    expect(screen.getByRole("button", { name: "Düzenle" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sil" })).toBeTruthy();
+  });
+
   it("shows an empty shelf and a retry when BlackShard cannot be read", async () => {
     const s = stub({ lists: { artifacts: [], drawings: [], songs: [] } });
     s.fail.add("drawings");
@@ -244,7 +280,7 @@ describe("the library of everything the agent made", () => {
     const s = stub();
     const { dialog } = await open();
     expect(dialog.querySelectorAll("[data-library-row=artifact]").length).toBe(2);
-    for (const kind of ["artifacts", "drawings", "songs"]) s.fail.add(kind);
+    for (const kind of ["artifacts", "drawings", "songs", "written"]) s.fail.add(kind);
     fireEvent.change(within(dialog).getByRole("searchbox", { name: "Yapıtlarda ara" }), { target: { value: "bütçe" } });
     await act(async () => await new Promise((r) => setTimeout(r, 260)));
     await settle();
@@ -253,7 +289,7 @@ describe("the library of everything the agent made", () => {
     expect(alert.textContent).toContain("Arama yapılamadı");
     expect(alert.textContent).toContain("Ulaşılamıyor");
     expect(alert.textContent).not.toContain("Unreachable");
-    expect(tabs(dialog)).toEqual(["Yazdıkları", "Çizimleri", "Şarkıları"]);
+    expect(tabs(dialog)).toEqual(["Yazdıkları", "Çizimleri", "Şarkıları", "Dosyaları"]);
     s.fail.clear();
     await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Yeniden dene" })));
     await act(async () => await new Promise((r) => setTimeout(r, 260)));

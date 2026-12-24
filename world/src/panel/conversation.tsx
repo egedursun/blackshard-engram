@@ -25,6 +25,8 @@ import { useController, usePanel, useTr } from "./hooks";
 import { aboutEngram, nameOf, useEngram } from "./engram";
 import { MessageRow } from "./message-row";
 import { Approvals } from "./approvals";
+import { BackgroundPanel } from "./background";
+import { editing } from "./controls-api";
 import { LibraryButton } from "./library";
 import { TasksButton } from "./tasks";
 import { LiveWork } from "./live-work";
@@ -224,7 +226,8 @@ function Messages() {
   const tr = useTr();
   const [box, setBox] = useState<HTMLDivElement | null>(null);
   const ask = useCallback((text: string, from?: string) => c.quote(text, from), [c]);
-  const source = useMemo<ArtifactSource>(() => ({ latest: (id, format) => c.api.artifact(id, format), exportUrl: (id, format) => artifactUrl(id, format, true) }), [c]);
+  const lang = usePanel((p) => p.ui.lang);
+  const source = useMemo<ArtifactSource>(() => ({ latest: (id, format) => c.api.artifact(id, format), exportUrl: (id, format) => artifactUrl(id, format, true), ...editing(lang) }), [c, lang]);
   const rows = usePanel((p) => p.messageRows());
   const ids = usePanel((p) => p.messageIds());
   const selected = usePanel((p) => p.state.selected);
@@ -443,6 +446,7 @@ export function Conversation({ docked, listOpen, onToggleList }: { docked: boole
       <Messages />
       <div className="relative shrink-0 space-y-2 border-t border-border/60 bg-gradient-to-b from-background/10 to-background/30 px-4 pt-3 pb-3">
         <Approvals />
+        <BackgroundPanel />
         <Queue />
         <Notice />
         <LiveWork />

@@ -76,6 +76,57 @@ impl Default for Alerts {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ChatTuning {
+    pub max_turns: u32,
+    pub query_count: u32,
+    pub retrieval_size: u32,
+    pub association: bool,
+    pub association_size: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct ChatLimits {
+    pub max_turns_min: u32,
+    pub max_turns_max: u32,
+    pub query_count_min: u32,
+    pub query_count_max: u32,
+    pub retrieval_size_min: u32,
+    pub retrieval_size_max: u32,
+    pub association_size_min: u32,
+    pub association_size_max: u32,
+}
+
+pub fn chat_defaults(r: &crate::rules::Rules) -> ChatTuning {
+    ChatTuning { max_turns: r.chat_max_turns, query_count: r.chat_query_count, retrieval_size: r.chat_retrieval_size, association: true, association_size: r.chat_association_size }
+}
+
+pub fn chat_limits(r: &crate::rules::Rules) -> ChatLimits {
+    ChatLimits {
+        max_turns_min: r.chat_max_turns_min,
+        max_turns_max: r.chat_max_turns_max,
+        query_count_min: r.chat_query_count_min,
+        query_count_max: r.chat_query_count_max,
+        retrieval_size_min: r.chat_retrieval_size_min,
+        retrieval_size_max: r.chat_retrieval_size_max,
+        association_size_min: r.chat_association_size_min,
+        association_size_max: r.chat_association_size_max,
+    }
+}
+
+impl ChatTuning {
+    pub fn fits(&self, r: &crate::rules::Rules) -> bool {
+        (r.chat_max_turns_min..=r.chat_max_turns_max).contains(&self.max_turns)
+            && (r.chat_query_count_min..=r.chat_query_count_max).contains(&self.query_count)
+            && (r.chat_retrieval_size_min..=r.chat_retrieval_size_max).contains(&self.retrieval_size)
+            && (r.chat_association_size_min..=r.chat_association_size_max).contains(&self.association_size)
+    }
+}
+
+pub fn specter_fits(id: &str, r: &crate::rules::Rules) -> bool {
+    !id.is_empty() && id.len() <= r.specter_id_chars && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Stored {
     pub sound: bool,
@@ -84,6 +135,10 @@ pub struct Stored {
     pub alerts: Alerts,
     #[serde(default)]
     pub effort: Option<Effort>,
+    #[serde(default)]
+    pub chat: Option<ChatTuning>,
+    #[serde(default)]
+    pub specter: Option<String>,
 }
 
 pub const DEFAULTS: Stored = Stored {
@@ -91,6 +146,8 @@ pub const DEFAULTS: Stored = Stored {
     language: None,
     alerts: ALL_ALERTS,
     effort: None,
+    chat: None,
+    specter: None,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -99,6 +156,10 @@ pub struct Preferences {
     pub language: Option<Language>,
     pub alerts: Alerts,
     pub effort: Option<Effort>,
+    pub chat: Option<ChatTuning>,
+    pub specter: Option<String>,
+    pub chat_defaults: ChatTuning,
+    pub chat_limits: ChatLimits,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, TS)]
@@ -131,6 +192,12 @@ pub struct PreferencesPatch {
     #[serde(default, with = "maybe")]
     #[ts(as = "Option<Effort>", optional = nullable)]
     pub effort: Option<Option<Effort>>,
+    #[serde(default, with = "maybe")]
+    #[ts(as = "Option<ChatTuning>", optional = nullable)]
+    pub chat: Option<Option<ChatTuning>>,
+    #[serde(default, with = "maybe")]
+    #[ts(as = "Option<String>", optional = nullable)]
+    pub specter: Option<Option<String>>,
 }
 
 mod maybe {
@@ -151,6 +218,10 @@ fn view(stored: &Stored) -> Preferences {
         language: stored.language,
         alerts: stored.alerts,
         effort: stored.effort,
+        chat: stored.chat,
+        specter: stored.specter.clone(),
+        chat_defaults: chat_defaults(&crate::rules::RULES),
+        chat_limits: chat_limits(&crate::rules::RULES),
     }
 }
 
@@ -184,6 +255,19 @@ pub fn apply(mut stored: Stored, patch: &PreferencesPatch) -> Result<Stored, Cod
     }
     if let Some(e) = patch.effort {
         stored.effort = e;
+    }
+    if let Some(chat) = patch.chat {
+        if chat.is_some_and(|c| !c.fits(&crate::rules::RULES)) {
+            return Err(Code::BadRequest);
+        }
+        stored.chat = chat;
+    }
+    if let Some(specter) = &patch.specter {
+        let specter = specter.as_deref().map(str::trim).filter(|s| !s.is_empty());
+        if specter.is_some_and(|s| !specter_fits(s, &crate::rules::RULES)) {
+            return Err(Code::BadRequest);
+        }
+        stored.specter = specter.map(str::to_string);
     }
     if let Some(a) = &patch.alerts {
         let mut next = stored.alerts;
@@ -233,6 +317,8 @@ pub fn router(app: Arc<App>) -> Router {
 }
 
 pub fn export(config: &ts_rs::Config) -> Result<(), String> {
+    ChatTuning::export_all(config).map_err(|e| e.to_string())?;
+    ChatLimits::export_all(config).map_err(|e| e.to_string())?;
     Preferences::export_all(config).map_err(|e| e.to_string())?;
     PreferencesPatch::export_all(config).map_err(|e| e.to_string())
 }
@@ -240,6 +326,27 @@ pub fn export(config: &ts_rs::Config) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn blackshards_chat_settings_are_kept_only_within_blackshards_own_ranges() {
+        let r = &crate::rules::RULES;
+        let good = ChatTuning { max_turns: 12, query_count: 3, retrieval_size: 20, association: false, association_size: 2 };
+        let patch: PreferencesPatch = serde_json::from_value(serde_json::json!({ "chat": good, "specter": " expert " })).unwrap();
+        let next = apply(DEFAULTS, &patch).unwrap();
+        assert_eq!((next.chat, next.specter.as_deref()), (Some(good), Some("expert")));
+        for bad in [ChatTuning { max_turns: 0, ..good }, ChatTuning { query_count: 11, ..good }, ChatTuning { retrieval_size: 2, ..good }, ChatTuning { association_size: 11, ..good }] {
+            let patch: PreferencesPatch = serde_json::from_value(serde_json::json!({ "chat": bad })).unwrap();
+            assert_eq!(apply(DEFAULTS, &patch), Err(Code::BadRequest));
+        }
+        let patch: PreferencesPatch = serde_json::from_value(serde_json::json!({ "specter": "../kitap" })).unwrap();
+        assert_eq!(apply(DEFAULTS, &patch), Err(Code::BadRequest));
+        let cleared: PreferencesPatch = serde_json::from_value(serde_json::json!({ "chat": null, "specter": "" })).unwrap();
+        let back = apply(next, &cleared).unwrap();
+        assert_eq!((back.chat, back.specter), (None, None));
+        assert!(chat_defaults(r).fits(r), "BlackShard's own defaults fit its ranges");
+        let shown = view(&DEFAULTS);
+        assert_eq!((shown.chat_defaults, shown.chat_limits.max_turns_max), (chat_defaults(r), r.chat_max_turns_max));
+    }
 
     #[test]
     fn a_patch_changes_only_what_it_names_and_old_overlapping_fields_are_ignored() {
@@ -257,7 +364,9 @@ mod tests {
                 sound: false,
                 language: Some(Language::Tr),
                 alerts: ALL_ALERTS,
-                effort: None
+                effort: None,
+                chat: None,
+                specter: None
             }
         );
         let quiet: PreferencesPatch = serde_json::from_str(r#"{"alerts": {"robots": false}}"#).unwrap();

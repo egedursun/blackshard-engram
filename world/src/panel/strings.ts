@@ -452,6 +452,8 @@ export const STRINGS = {
   tabNeedsBody: { tr: "Yedi ihtiyacın ne kadar sürede boşaldığı ve ajanın onları ne zaman kendiliğinden karşıladığı.", en: "How fast the seven needs run down and when the agent meets them on its own." },
   tabLifeBody: { tr: "İş yokken ajanın kendi başına ne yaptığı ve sana ne zaman kendiliğinden yazabileceği.", en: "What the agent does on its own when there's no work, and when it may write to you by itself." },
   tabMemoryBody: { tr: "Evrendeki sohbetlerin nasıl özetlendiği ve hangi sohbetlerin evrende bedenle göründüğü.", en: "How the world's conversations are summarised and which chats show in the world with a body." },
+  tabAnswer: { tr: "Kim, nasıl cevap verir", en: "Who answers, and how" },
+  tabAnswerBody: { tr: "Bu evrende hangi Specter'ın cevap verdiği, ne kadar araştırdığı ve BlackShard'daki kalıcı izinler.", en: "Which Specter answers in this world, how much it researches, and the lasting permissions in BlackShard." },
   tabLook: { tr: "Görünüm, ses ve dil", en: "Look, sound and language" },
   tabLookBody: { tr: "Karakterin bedeni, bildirim sesleri ve arayüzün dili.", en: "The character's body, notification sounds and the interface language." },
   tabServer: { tr: "Sunucu ve bağlantılar", en: "Server and connections" },
