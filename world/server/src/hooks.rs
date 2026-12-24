@@ -78,9 +78,10 @@ struct Envelope {
 }
 
 pub fn event_ms(at: Option<&str>) -> i64 {
+    let now = crate::db::now_ms();
     at.and_then(|t| chrono::DateTime::parse_from_rfc3339(t.trim()).ok())
-        .map(|d| d.timestamp_millis())
-        .unwrap_or_else(crate::db::now_ms)
+        .map(|d| d.timestamp_millis().min(now))
+        .unwrap_or(now)
 }
 
 #[derive(Deserialize)]

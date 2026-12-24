@@ -159,14 +159,24 @@ fn write_master(path: &Path, master: &[u8]) -> Result<(), String> {
         options.mode(PRIVATE_FILE_MODE);
     }
     use std::io::Write;
-    let mut file = options.open(path).map_err(|e| e.to_string())?;
-    file.write_all(hex::encode(master).as_bytes()).map_err(|e| e.to_string())?;
-    file.sync_all().map_err(|e| e.to_string())
+    let fresh = path.with_extension(format!("new-{}", uuid::Uuid::new_v4().simple()));
+    let written = options.open(&fresh).and_then(|mut file| {
+        file.write_all(hex::encode(master).as_bytes())?;
+        file.sync_all()
+    });
+    let placed = written.and_then(|_| std::fs::hard_link(&fresh, path));
+    let _ = std::fs::remove_file(&fresh);
+    placed.map_err(|e| e.to_string())
 }
 
 pub fn master_from_file(entries: &dyn Entries, place: &Path, sealed: Option<&[u8]>) -> Result<Vec<u8>, String> {
     let path = place.join(MASTER_FILE);
     if let Ok(stored) = std::fs::read_to_string(&path) {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(PRIVATE_FILE_MODE)).map_err(|e| e.to_string())?;
+        }
         return decoded(&stored);
     }
     let master = match sealed {
