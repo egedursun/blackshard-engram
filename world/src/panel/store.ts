@@ -31,6 +31,7 @@ export type State = {
   steps: Map<string, ActivityRecord[]>;
   progress: Map<string, ProgressView>;
   collective: Map<string, number>;
+  removed: number;
 };
 
 export const NO_LIMITS: Limits = { attachments_max: 0, attachments_total_bytes: 0 };
@@ -63,6 +64,7 @@ export function fresh(): State {
     steps: new Map(),
     progress: new Map(),
     collective: new Map(),
+    removed: 0,
   };
 }
 
@@ -207,6 +209,14 @@ export function apply(s: State, env: ServerEnvelope, hidden: boolean): Effects {
         s.messages = [];
         fx.changed.add("messages");
       }
+      fx.changed.add("list");
+      break;
+    case "messages_removed":
+      if (s.selected === e.conversation_id) {
+        s.messages = s.messages.filter((m) => m.seq < e.from_seq);
+        fx.changed.add("messages");
+      }
+      s.removed += 1;
       fx.changed.add("list");
       break;
     case "message": {

@@ -228,6 +228,13 @@ async fn going_back_from_a_message_drops_the_chat_after_it_and_puts_back_the_fil
         "going back in the chat alone never touches files"
     );
     assert_eq!(crate::store::messages(&sc.w.app.db(), conversation).unwrap().len(), 2);
+    let removed =
+        sc.s.until("every open screen hears which messages went", |v| v["event"]["type"] == "messages_removed")
+            .await;
+    assert_eq!(
+        (removed["event"]["conversation_id"].as_i64(), removed["event"]["from_seq"].as_i64()),
+        (Some(conversation), Some(later.seq))
+    );
 
     let (status, both) = call(&sc, Method::POST, "/api/rewind", Some(json!({ "message": person.message_id, "mode": "both" }))).await;
     assert_eq!(status, 200, "{both}");

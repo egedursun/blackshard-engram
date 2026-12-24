@@ -618,6 +618,7 @@ export function ActivityWindow() {
 function Activity({ onClose }: { onClose: () => void }) {
   const c = useController();
   const lang = usePanel((p) => p.ui.lang);
+  const removed = usePanel((p) => p.state.removed);
   const [filters, setFilters] = useState<Filters>(blank);
   const [query, setQuery] = useState("");
   const [page, setPage] = useState<ActivityPage | null>(null);
@@ -652,7 +653,7 @@ function Activity({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     void load(filters);
-  }, [filters, load]);
+  }, [filters, load, removed]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
