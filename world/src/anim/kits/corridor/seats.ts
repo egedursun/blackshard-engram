@@ -35,8 +35,10 @@ export const WINDOW_MOVE = {
   outSteps: { turn: 0.3, rise: 0.75 },
   cut: 0.5,
   after: 0.8,
-  handBlend: 0.3,
+  handBlend: 0.45,
   exitBlend: 0.01,
+  lookW: 0.55,
+  farW: 0.45,
 };
 export const GARDEN_MOVE = { enter: 2.2, loop: 8.0, exit: 2.2, breath: 0.07, treeY: 1.5, treeInset: 0.55 };
 
@@ -61,20 +63,25 @@ function modelYaw(s: Spot): number {
   return Math.atan2(z[0] - o[0], z[2] - o[2]);
 }
 
-export const TURN = { max: (39 * Math.PI) / 180, limit: (95 * Math.PI) / 180, pivot: 0.78, edge: 0.16, slide: 0.14, room: 0.95 };
+export const TURN = { max: (39 * Math.PI) / 180, window: (75 * Math.PI) / 180, step: (3 * Math.PI) / 180, limit: (95 * Math.PI) / 180, pivot: 0.78, edge: 0.16, slide: 0.14, room: 0.95, knees: 0.9 };
 
 export function camTurn(s: Spot): number {
   if (s.kind === "bench" && s.place.w < SEATS.narrow) return 0;
   const g = wrap(s.poseLook - CAMERA_HEADING);
   if (Math.abs(g) <= TURN.limit) return 0;
-  const turn = -Math.sign(g) * TURN.max;
+  if (s.kind !== "window_seat") return roomFor(s, -Math.sign(g) * TURN.max, TURN.room) ? -Math.sign(g) * TURN.max : 0;
+  for (let a = TURN.window; a >= TURN.max; a -= TURN.step) if (roomFor(s, -Math.sign(g) * a, TURN.knees)) return -Math.sign(g) * a;
+  return 0;
+}
+
+function roomFor(s: Spot, turn: number, room: number): boolean {
   const f = forwardOf(s.poseLook + turn);
-  for (let d = 0; d < TURN.room; d += 0.02) {
+  for (let d = 0; d < room; d += 0.02) {
     const x = s.pose.x + f.x * d;
     const y = s.pose.y + f.y * d;
-    if (house.walls.some((w) => x >= w.box[0] && x <= w.box[2] && y >= w.box[1] && y <= w.box[3])) return 0;
+    if (house.walls.some((w) => x >= w.box[0] && x <= w.box[2] && y >= w.box[1] && y <= w.box[3])) return false;
   }
-  return turn;
+  return true;
 }
 
 export function chairTurn(s: Spot): number {
@@ -163,7 +170,7 @@ function benchLoop(s: Spot, f: Frame, t: number): Frame {
   return f;
 }
 
-export const bench = seatMove("bench", "bench", BENCH_MOVE, benchLoop);
+export const bench = seatMove("bench", "bench", BENCH_MOVE, benchLoop, { face: 1 });
 
 export function windowDepth(s: Spot): number {
   const h = modelYaw(s);
@@ -196,7 +203,7 @@ function windowLoop(s: Spot, f: Frame, t: number): Frame {
   const sh = body(f, [-0.18, 1.07, 0.05]);
   reachTo(f, "R", [sh[0] + dir.x, sh[1] + dir.y, sh[2] + dir.z], follow, { elbow: [-1, -1, -0.3], wrist: [-0.2, 0, 0] });
   const far = s.model(0.4 * Math.sin(t * 0.6), W.lightY, windowDepth(s));
-  f.look = follow > 0.05 ? { p: light, w: 0.9 } : { p: far, w: 0.7 };
+  f.look = follow > 0.05 ? { p: light, w: W.lookW } : { p: far, w: W.farW };
   return f;
 }
 
@@ -290,6 +297,7 @@ export const windowSeat: MoveDef = {
   loop: WINDOW_MOVE.loop,
   exit: WINDOW_MOVE.exit,
   facing: "item",
+  face: 1,
   exitBlend: WINDOW_MOVE.exitBlend,
   allow: SEAT_ALLOW,
   frame: windowFrame,

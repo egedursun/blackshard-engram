@@ -337,4 +337,4 @@ function benchFx(live: Live) {
   };
 }
 
-export const BENCH_KIT: Kit = { kind: "orb_bench", moves: [lifeSave, lifeUpdate, lifeForget], fx: benchFx };
+export const BENCH_KIT: Kit = { kind: "orb_bench", face: 2, moves: [lifeSave, lifeUpdate, lifeForget], fx: benchFx };

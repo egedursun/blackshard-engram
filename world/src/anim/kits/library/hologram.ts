@@ -528,4 +528,4 @@ function headingOfPlace(place: Pick<Placement, "yaw">): number {
   return place.yaw + Math.PI;
 }
 
-export const HOLOGRAM_KIT: Kit = { kind: "hologram", moves: [findPeople, readPerson, speakerSet, personUpdate], fx: hologramFx };
+export const HOLOGRAM_KIT: Kit = { kind: "hologram", face: 1, moves: [findPeople, readPerson, speakerSet, personUpdate], fx: hologramFx };

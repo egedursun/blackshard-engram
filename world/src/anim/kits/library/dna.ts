@@ -45,6 +45,8 @@ export const DNA = {
   iconAngle: 1.25,
   iconR: 0.5,
   iconScale: 2.4,
+  face: 1,
+  lookFace: 1.6,
 };
 
 export function rungY(k: number): number {
@@ -66,13 +68,18 @@ function span(s: Spot): number {
   return Math.hypot(s.pose.x - c[0], s.pose.y - c[2]);
 }
 
+function aim(s: Spot): number {
+  const c = s.model(0, 0, 0);
+  return Math.atan2(c[0] - s.pose.x, c[2] - s.pose.y);
+}
+
 function sign(s: Spot): number {
-  return camSide(s.poseLook) === "R" ? 1 : -1;
+  return camSide(aim(s)) === "R" ? 1 : -1;
 }
 
 export function around(s: Spot, angle: number, y: number, r = DNA.touch): Vec3 {
   const d = span(s);
-  return at({ x: s.pose.x, y: s.pose.y, heading: s.poseLook }, r * Math.sin(angle), y, d - r * Math.cos(angle));
+  return at({ x: s.pose.x, y: s.pose.y, heading: aim(s) }, r * Math.sin(angle), y, d - r * Math.cos(angle));
 }
 
 function aroundLocal(place: Placement, s: Spot, angle: number, y: number, r = DNA.touch): THREE.Vector3 {
@@ -251,7 +258,7 @@ function clipK(local: number): number {
     [0, 0],
     [0.2, 0],
     [0.5, 1],
-    [0.72, 1],
+    [0.66, 1],
     [1, 0],
   ]);
 }
@@ -666,4 +673,4 @@ function dnaFx(live: Live) {
   };
 }
 
-export const DNA_KIT: Kit = { kind: "dna_helix", moves: [overview, traits, risks, clinvar, drug, lookup], fx: dnaFx };
+export const DNA_KIT: Kit = { kind: "dna_helix", moves: [overview, traits, risks, clinvar, drug, lookup].map((m) => ({ ...m, face: m === lookup ? DNA.lookFace : DNA.face })), fx: dnaFx };

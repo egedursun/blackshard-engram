@@ -826,5 +826,5 @@ function editFx(live: Live) {
   };
 }
 
-export const READER_KIT: Kit = { kind: "microfilm", moves: [doc_outline, doc_search, doc_read], fx: readerFx };
-export const EDIT_KIT: Kit = { kind: "editing_desk", moves: [listen_audio, describe_video, describe_audio, search_video, search_audio], fx: editFx };
+export const READER_KIT: Kit = { kind: "microfilm", face: 1, moves: [doc_outline, doc_search, doc_read], fx: readerFx };
+export const EDIT_KIT: Kit = { kind: "editing_desk", face: 1, moves: [listen_audio, describe_video, describe_audio, search_video, search_audio], fx: editFx };

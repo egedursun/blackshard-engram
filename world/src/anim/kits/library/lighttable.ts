@@ -342,4 +342,4 @@ function lightTableFx(live: Live) {
   };
 }
 
-export const LIGHT_TABLE_KIT: Kit = { kind: "light_table", moves: [searchPhotos, listPhotos, viewPhotos], fx: lightTableFx };
+export const LIGHT_TABLE_KIT: Kit = { kind: "light_table", face: 2, moves: [searchPhotos, listPhotos, viewPhotos], fx: lightTableFx };

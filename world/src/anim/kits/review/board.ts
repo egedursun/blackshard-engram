@@ -3,11 +3,12 @@ import type { Vec3 } from "../../../character/pose";
 import { body, bump, clamp01, lerp3, ramp, spotOf, standing, vec } from "../kit";
 import { spot } from "../../spots";
 import type { Frame } from "../../frame";
-import type { Ctx, FxState, Kit, Live, Spot } from "../types";
+import { smooth } from "../../sequence";
+import type { Ctx, FxState, Kit, Live, MoveDef, Spot } from "../types";
 import { named, pivot, standMove, workPoint } from "./common";
 
 export const BOARD_MOVES = {
-  at: { search: [0.078, -0.132], list: [-0.079, -0.306], view: [0.28, 0.1] } as Record<string, [number, number]>,
+  at: { search: [0.61, 0.307], list: [0.234, 0.131], view: [0.872, 0.429] } as Record<string, [number, number]>,
   inward: 0.2,
   pinch: 0.04,
   cardW: 0.24,
@@ -17,7 +18,7 @@ export const BOARD_MOVES = {
   view: { x: 0.68, y: 1.5 },
   viewTwist: -0.45,
   search: { loop: 3.7, lift: 1.75 },
-  list: { loop: 3.7, scatter: { x: 0.07, y: 0.05, rot: 0.32 }, sweepY: 1.5, sweepZ: 0.1, from: -0.42, to: 0.32 },
+  list: { loop: 3.7, scatter: { x: 0.07, y: 0.05, rot: 0.32 }, sweepY: 1.5, sweepZ: 0.1, from: -0.15, to: 0.15 },
   viewMove: { loop: 2.5, hold: { side: -0.1, up: 1.47, ahead: 0.3 }, tilt: -0.35 },
   cards: [
     [-0.72, 1.55, 1],
@@ -57,9 +58,9 @@ function searchAngles(t: number): [number, number] {
 function searchWork(ctx: Ctx, f: Frame, t: number): Frame {
   const s = spotOf(ctx);
   const [a2] = searchAngles(t);
-  const grip = s.model(...(edgeAt(2, a2).map((v, i) => (i === 2 ? v + 0.03 + 0.02 * Math.sin(a2) : i === 1 ? v - 0.025 : v)) as Vec3));
-  f.hands.R = { p: grip, w: 1, elbow: [-0.9, -0.7, -0.1], wrist: [0.6 + 0.6 * Math.sin(a2), 0, 0] };
-  f.hands.L = { p: body(f, [0.19, 0.92, 0.08]), w: 1 };
+  const grip = s.model(...(edgeAt(2, a2).map((v, i) => (i === 2 ? v + 0.05 + 0.02 * Math.sin(a2) : i === 1 ? v - 0.025 : v)) as Vec3));
+  f.hands.L = { p: grip, w: 1, elbow: [0.3, -1, -0.2], wrist: [0.6 + 0.6 * Math.sin(a2), 0, 0] };
+  f.hands.R = { p: body(f, [-0.19, 0.92, 0.08]), w: 1 };
   const peek = bump(t, 0.95, 1.7, 0.4) + bump(t, 2.8, 3.4, 0.3);
   f.body.joints.head = [f.body.joints.head[0], f.body.joints.head[1], f.body.joints.head[2] + 0.16 * peek];
   f.look = { p: s.model(BOARD_MOVES.stack.x + 0.03, 1.42, BOARD_MOVES.face), w: 0.9 };
@@ -81,7 +82,7 @@ function listHand(s: Spot, f: Frame, t: number): { p: Vec3; w: number } {
   const L = BOARD_MOVES.list;
   const a = s.model(L.from, L.sweepY, L.sweepZ);
   const b = s.model(L.to, L.sweepY + 0.05, L.sweepZ);
-  const rest = body(f, [-0.2, 0.92, 0.1]);
+  const rest = body(f, [0.2, 0.92, 0.1]);
   const p = vec(t, [
     [0, rest],
     [0.6, a],
@@ -96,9 +97,9 @@ function listWork(ctx: Ctx, f: Frame, t: number): Frame {
   const s = spotOf(ctx);
   const h = listHand(s, f, t);
   const flick = bump(t, 0.6, 1.45, 0.2);
-  f.hands.R = { p: h.p, w: 1, elbow: [-1, -0.5, -0.1], wrist: [-0.4 * flick, 0, 0.5 * flick] };
-  f.hands.L = { p: body(f, [0.19, 0.92, 0.08]), w: 1 };
-  f.body.joints.chest = [f.body.joints.chest[0], f.body.joints.chest[1] - 0.12 * flick * Math.cos(((t - 0.6) / 0.85) * Math.PI), f.body.joints.chest[2]];
+  f.hands.L = { p: h.p, w: 1, elbow: [0.3, -1, -0.2], wrist: [-0.4 * flick, 0, -0.5 * flick] };
+  f.hands.R = { p: body(f, [-0.19, 0.92, 0.08]), w: 1 };
+  f.body.joints.chest = [f.body.joints.chest[0], f.body.joints.chest[1] + 0.12 * flick * Math.cos(((t - 0.6) / 0.85) * Math.PI), f.body.joints.chest[2]];
   f.look = { p: s.model(0.15, 1.36, BOARD_MOVES.face), w: 0.8 };
   return f;
 }
@@ -142,16 +143,30 @@ function viewWork(ctx: Ctx, f: Frame, t: number): Frame {
   };
   const restL = body(f, [0.19, 0.92, 0.08]);
   const restR = body(f, [-0.19, 0.92, 0.08]);
-  f.hands.L = { p: restL, w: 1, elbow: [0.6, -1, -0.3] };
-  f.hands.R = { p: lerp3(restR, side(1), on), w: 1, elbow: [-0.9, -0.7, -0.2], wrist: [0, 0, 0.9 * on] };
+  f.hands.R = { p: restR, w: 1, elbow: [-0.6, -1, -0.3] };
+  f.hands.L = { p: lerp3(restL, side(-1), on), w: 1, elbow: [0.3, -1, -0.3], wrist: [0, 0, -0.9 * on] };
   f.look = { p: center, w: 0.95 };
   return f;
 }
 
+function reachIn(m: MoveDef): MoveDef {
+  const base = m.frame;
+  return {
+    ...m,
+    frame(ctx, phase, t, info) {
+      const f = base(ctx, phase, t, info);
+      if (phase !== "enter") return f;
+      const h = base(ctx, "loop", 0, info).hands.L;
+      if (h) f.hands.L = { ...h, w: smooth(clamp01(m.enter > 0 ? t / m.enter : 1)) };
+      return f;
+    },
+  };
+}
+
 const A = BOARD_MOVES.at;
-const image_search = standMove("image_search", "magnet_board", BOARD_MOVES.search.loop, A.search[0], (ctx, f, t) => searchWork(ctx, f, t), {
-  allow: [{ body: /^hand\.R$/, part: /^face\.(card|image|sun)$/ }],
-}, A.search[1]);
+const image_search = reachIn(standMove("image_search", "magnet_board", BOARD_MOVES.search.loop, A.search[0], (ctx, f, t) => searchWork(ctx, f, t), {
+  allow: [{ body: /^hand\.L$/, part: /^face\.(card|image|sun)$/ }],
+}, A.search[1]));
 const image_list = standMove("image_list", "magnet_board", BOARD_MOVES.list.loop, A.list[0], (ctx, f, t) => listWork(ctx, f, t), {}, A.list[1]);
 const image_view = standMove("image_view", "magnet_board", BOARD_MOVES.viewMove.loop, A.view[0], (ctx, f, t) => viewWork(ctx, f, t), {
   allow: [{ body: /^hand\.[LR]$/, part: /^face\.(card|image|sun)$/ }],
@@ -228,4 +243,4 @@ function boardFx(live: Live) {
   };
 }
 
-export const BOARD_KIT: Kit = { kind: "magnet_board", moves: [image_search, image_list, image_view], fx: boardFx };
+export const BOARD_KIT: Kit = { kind: "magnet_board", face: 1, moves: [image_search, image_list, image_view], fx: boardFx };

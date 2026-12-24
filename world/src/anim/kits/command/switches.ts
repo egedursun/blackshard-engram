@@ -16,7 +16,7 @@ export const PANEL = {
   enter: 0.9,
   exit: 0.8,
   gap: 0.16,
-  gaps: { trigger_create: 0.1 } as Record<string, number>,
+  gaps: { trigger_create: 0.1, trigger_list: 0.2 } as Record<string, number>,
   rows: [1.08, 0.82, 0.56],
   cols: 4,
   face: SWITCH.bodyZ + SWITCH.bodyD / 2,
@@ -575,5 +575,5 @@ function panelFx(live: Live) {
   };
 }
 
-export const SWITCH_KIT: Kit = { kind: "switch_panel", moves: Object.keys(PANEL.turns).map(panelMove), fx: panelFx };
+export const SWITCH_KIT: Kit = { kind: "switch_panel", face: 2, upright: 1, moves: Object.keys(PANEL.turns).map(panelMove), fx: panelFx };
 

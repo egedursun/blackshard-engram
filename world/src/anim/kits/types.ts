@@ -59,6 +59,9 @@ export type MoveDef = {
   allow?: Allow[];
   grips?: string[];
   exitBlend?: number;
+  face?: number;
+  open?: number;
+  upright?: number;
   startAt?: (s: Spot) => Origin;
   frame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame;
 };
@@ -103,6 +106,9 @@ export type FxUpdate = (s: FxState) => void;
 export type Kit = {
   kind: string;
   moves: MoveDef[];
+  face?: number;
+  open?: number;
+  upright?: number;
   fx?: (live: Live) => FxUpdate;
   build?: (place: Placement) => { model: THREE.Group; extras: THREE.Group[]; owners?: string[] } | null;
 };

@@ -13,8 +13,8 @@ import { buildBuilding, corridorBoxes } from "./scene/building";
 import { SITE_FLOOR, siteBox } from "./scene/exterior";
 import { FOLLOW_HEIGHT, FOLLOW_EASE, FOLLOW_WIDTH, attachControls, blendToHouse, fitBox, groundTarget, type Controls } from "./scene/camera";
 import { DETAIL, buildBatches } from "./scene/instancer";
-import { Ghosting, bodyPoints, framePoints, ownerBounds, ownerParts } from "./scene/occlusion";
-import type { Solved } from "./anim/frame";
+import { eyesOf, faceSeen, faceShown } from "./scene/face";
+import { Ghosting, bodyPoints, framePoints, keepOf, ownerBounds, ownerParts } from "./scene/occlusion";
 import { CLOSE_VIEW_HEIGHT, DESK_VIEW_HEIGHT, ROOM_VIEW_HEIGHT, buildStage } from "./scene/stage";
 import { BRAND, qualityFrom } from "./scene/theme";
 import { detectQuality } from "./scene/gpu";
@@ -254,8 +254,8 @@ function focusOccluders(): string[] {
   return [...ghosting.update(points, { x: c.x, z: c.z }, 0, new Set([focusOwner]))];
 }
 
-function updateGhosts(x: number, z: number, time: number, body: Solved | null = null): void {
-  const live = new Set(world ? [...world.lives.values()].flatMap((l) => l.owners) : []);
+function updateGhosts(x: number, z: number, time: number, body: ActorFrame | null = null): void {
+  const live = keepOf(world ? world.lives.values() : [], body);
   const now = new Set(opts.focus ? focusOccluders().filter((id) => !live.has(id)) : ghosting.update(body ? framePoints(body) : bodyPoints(x, z), { x, z }, time, live));
   for (const [id, g] of ghosts)
     if (!now.has(id)) {
@@ -368,6 +368,18 @@ function render(): void {
 }
 
 let seenSnapshots = 0;
+const faceRay = new THREE.Raycaster();
+
+function fxShown(lives: Iterable<{ root: THREE.Object3D }>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const l of lives)
+    l.root.traverse((o) => {
+      if (!o.name.startsWith("fx.") || !o.visible) return;
+      for (let p = o.parent; p; p = p.parent) if (!p.visible) return;
+      out[o.name] = (out[o.name] ?? 0) + 1;
+    });
+  return out;
+}
 
 function frameCountSoFar(): number {
   return frames;
@@ -385,7 +397,15 @@ function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null)
     hook.actors = Object.fromEntries([...cast].map(([name, f]) => [name, { x: f.x, y: f.y, rootY: f.rootY, heading: f.heading, phase: f.phase, move: f.move, opacity: f.opacity }]));
     hook.lit = [...world.lives.keys()];
     hook.flights = world.flights.length;
-    if (probe) hook.scene = sceneOf(live, cast, live.time());
+    if (probe) {
+      hook.scene = sceneOf(live, cast, live.time());
+      hook.fx = fxShown(world.lives.values());
+      const rig = world.bodies.get(FEED.agent)?.rig;
+      if (rig && "joints" in rig && rig.joints.head) {
+        const f = faceSeen(rig.joints.head, eyesOf(rig.root), [world.group, items.group], faceRay);
+        hook.face = { angle: (f.angle * 180) / Math.PI, hidden: f.hidden, shown: faceShown(f), at: live.time() };
+      }
+    }
   }
 }
 

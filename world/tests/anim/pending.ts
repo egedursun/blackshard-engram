@@ -1,8 +1,3 @@
-import { MOVES } from "../../src/anim/kits";
-
-const DESKS = new Set(["hacker_station", "microfilm", "editing_desk", "obsidian_table"]);
-
-export const DESK_FACING = new Set(MOVES.filter((m) => m.item !== null && DESKS.has(m.item)).map((m) => m.id));
 
 export const ENCLOSED = new Set(["shower", "toilet", "cryo_in", "cryo_out"]);
 

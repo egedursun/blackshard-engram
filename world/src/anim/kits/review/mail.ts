@@ -585,4 +585,4 @@ function mailFx(live: Live) {
   };
 }
 
-export const MAIL_KIT: Kit = { kind: "mail_tube", moves: [received_search, received_list, received_read, file_send], fx: mailFx };
+export const MAIL_KIT: Kit = { kind: "mail_tube", face: 2, upright: 1, moves: [received_search, received_list, received_read, file_send], fx: mailFx };

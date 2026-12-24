@@ -17,7 +17,7 @@ export const WINE_GLASS = { x: 0.42, z: 0.2, bottleX: 0.6, bottleZ: 0.17, row: 4
 export const MIRROR_H = 1.82;
 export const TANK_BASE = 0.76;
 export const TANK_H = 0.55;
-export const AQUA_TIN = { x: 0.36, z: 0.2 };
+export const AQUA_TIN = { x: 0.44, z: 0.2 };
 export const CRYO_PLATFORM = 0.12;
 export const CRYO_H = 2.44;
 export const CRYO_R = 0.42;
@@ -27,6 +27,28 @@ export const CRYO_BODY = CRYO_H - CRYO_PLATFORM - CRYO_BASE - 0.16;
 export const CRYO_LINER = CRYO_R - 0.06;
 export const CRYO_BAND = { inset: 0.03, tube: 0.022 };
 export const CRYO_CEILING = CRYO_PLATFORM + CRYO_BASE + CRYO_BODY - CRYO_BAND.inset - CRYO_BAND.tube;
+export const SCOPE_TUBE = { apex: 1.36, rise: 0.16, back: 0.12, tilt: 0.52 };
+export const SCOPE_EP = { along: -0.24, roll: -0.17, base: 0.088, focus: 0.06, piece: 0.05, relief: 0.05, knob: 0.075, low: 0.018 };
+
+export function scopePoint(r: number, along: number): V3 {
+  const T = SCOPE_TUBE;
+  const y = r * Math.sin(SCOPE_EP.roll);
+  const x = r * Math.cos(SCOPE_EP.roll);
+  const ty = T.apex + T.rise;
+  const tz = 0.12 - T.back;
+  return [x, ty + y * Math.cos(T.tilt) - along * Math.sin(T.tilt), tz + y * Math.sin(T.tilt) + along * Math.cos(T.tilt)];
+}
+
+export function scopeEye(): V3 {
+  const E = SCOPE_EP;
+  return scopePoint(E.base + E.focus + E.piece + E.relief, E.along);
+}
+
+export function scopeKnob(): V3 {
+  const E = SCOPE_EP;
+  return scopePoint(E.base + E.low, E.along - E.knob);
+}
+
 export const EGG = { r: 0.47, sy: 1.45, cy: 1.2, seat: 0.62, z: 0.06, hook: 2.07 };
 
 const T = {
@@ -514,7 +536,7 @@ function telescope(s: Size): THREE.Group {
   const white = M.shell();
   const dark = M.dark();
   const steel = M.steel();
-  const apex: V3 = [0, 1.18, 0.12];
+  const apex: V3 = [0, SCOPE_TUBE.apex, 0.12];
   const feet: V3[] = [
     [0, 0, -s.d / 2 + 0.06],
     [-(s.w / 2 - 0.04), 0, s.d / 2 - 0.06],
@@ -531,29 +553,34 @@ function telescope(s: Size): THREE.Group {
   }
   block(g, 0.07, 0.03, 0.07, dark, [apex[0], hubY - 0.015, apex[2]], { name: "telescope.hub" });
   block(g, 0.11, 0.09, 0.11, dark, [apex[0], apex[1] - 0.04, apex[2]], { name: "telescope.mount" });
-  const ty = apex[1] + 0.16;
-  const tz = apex[2] - 0.12;
+  const ty = apex[1] + SCOPE_TUBE.rise;
+  const tz = apex[2] - SCOPE_TUBE.back;
   for (const sx of [-1, 1]) {
     beam(g, [sx * 0.094, apex[1] + 0.02, apex[2]], [sx * 0.094, ty, tz], 0.05, 0.016, dark, "telescope.fork", [1, 0, 0]);
     put(g, G.cyl(0.022, 0.022, 0.02, 16), M.chrome(), [sx * 0.112, ty, tz], { rot: [0, 0, Math.PI / 2], name: "telescope.knob" });
   }
   const tube = new THREE.Group();
   tube.position.set(0, ty, tz);
-  tube.rotation.x = 0.52;
+  tube.rotation.x = SCOPE_TUBE.tilt;
   g.add(tube);
   const L = 0.92;
   const along = (z: number): V3 => [0, 0, z];
   const flat: V3 = [Math.PI / 2, 0, 0];
   put(tube, G.cyl(0.075, 0.075, L, 28), white, along(-0.05), { rot: flat, name: "telescope.tube" });
-  put(tube, G.cyl(0.088, 0.088, 0.22, 28), white, along(-0.05 - L / 2 + 0.11), { rot: flat, name: "telescope.dew" });
+  put(tube, G.cyl(0.088, 0.088, 0.14, 28), white, along(-0.05 - L / 2 + 0.07), { rot: flat, name: "telescope.dew" });
   put(tube, G.cyl(0.09, 0.09, 0.014, 28), dark, along(-0.05 - L / 2 + 0.007), { rot: flat, name: "telescope.ring" });
   put(tube, G.circle(0.078, 28), mat(TONES.bedroom.tubeLens, { rough: 0.05, metal: 0.4 }), along(-0.05 - L / 2 + 0.03), { rot: [0, Math.PI, 0], name: "telescope.lens" });
   for (const z of [-0.2, 0.15]) put(tube, G.cyl(0.079, 0.079, 0.03, 28), dark, along(z), { rot: flat, name: "telescope.ring" });
-  put(tube, G.cyl(0.03, 0.04, 0.12, 16), dark, along(-0.05 + L / 2 + 0.05), { rot: flat, name: "telescope.focuser" });
-  put(tube, G.cyl(0.016, 0.016, 0.09, 12), dark, [0, 0.04, -0.05 + L / 2 + 0.1], { rot: [-0.52, 0, 0], name: "telescope.eyepiece" });
-  put(tube, G.cyl(0.02, 0.02, 0.05, 12), M.chrome(), [0.05, 0, -0.05 + L / 2 + 0.03], { rot: [0, 0, Math.PI / 2], name: "telescope.knob" });
-  put(tube, G.cyl(0.022, 0.022, 0.24, 14), white, [0, 0.112, -0.1], { rot: flat, name: "telescope.finder" });
-  for (const z of [-0.18, -0.02]) put(tube, G.bev(0.018, 0.03, 0.03, 0.004), dark, [0, 0.083, z], { name: "telescope.finderfoot" });
+  put(tube, G.cyl(0.075, 0.075, 0.012, 28), dark, along(-0.05 + L / 2 - 0.006), { rot: flat, name: "telescope.ring" });
+  const E = SCOPE_EP;
+  const side = (r: number): V3 => [r * Math.cos(E.roll), r * Math.sin(E.roll), E.along];
+  const out: V3 = [0, 0, E.roll - Math.PI / 2];
+  put(tube, G.cyl(0.03, 0.036, E.focus, 16), dark, side(E.base + E.focus / 2), { rot: out, name: "telescope.focuser" });
+  put(tube, G.cyl(0.016, 0.016, E.piece, 12), dark, side(E.base + E.focus + E.piece / 2), { rot: out, name: "telescope.eyepiece" });
+  const k = side(E.base + E.low);
+  put(tube, G.cyl(0.02, 0.02, 0.05, 12), M.chrome(), [k[0], k[1], k[2] - E.knob], { rot: flat, name: "telescope.knob" });
+  put(tube, G.cyl(0.022, 0.022, 0.24, 14), white, [-0.08, 0.08, -0.1], { rot: flat, name: "telescope.finder" });
+  for (const z of [-0.18, -0.02]) put(tube, G.bev(0.018, 0.03, 0.03, 0.004), dark, [-0.059, 0.059, z], { rot: [0, 0, Math.PI / 4], name: "telescope.finderfoot" });
   return g;
 }
 

@@ -130,9 +130,10 @@ export function roomSeat(i: number, n: number): [number, number] {
   return [Math.sin(a) * R.radius, -Math.cos(a) * R.radius];
 }
 
-function seatsOr(seats: Seats | null | undefined): Seats {
-  const n = Math.min(TABLE.room.max, Math.max(0, seats?.people ?? TABLE.room.guess));
-  const lit = (seats?.lit ?? Array.from({ length: n }, (_, i) => i)).filter((i) => i >= 0 && i < n);
+export function seatsOr(seats: Seats | null | undefined): Seats {
+  const known = seats && seats.people > 0 ? seats : null;
+  const n = Math.min(TABLE.room.max, known ? known.people : TABLE.room.guess);
+  const lit = (known ? known.lit : Array.from({ length: n }, (_, i) => i)).filter((i) => i >= 0 && i < n);
   return { people: n, lit };
 }
 
@@ -889,4 +890,4 @@ function tableFx(live: Live) {
   };
 }
 
-export const KITS: Kit[] = [{ kind: "obsidian_table", moves: MOVES, fx: tableFx }];
+export const KITS: Kit[] = [{ kind: "obsidian_table", face: 1, moves: MOVES, fx: tableFx }];
