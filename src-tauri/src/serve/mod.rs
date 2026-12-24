@@ -1,4 +1,4 @@
-mod files;
+pub(crate) mod files;
 pub mod feed;
 pub mod functions;
 pub mod live;
@@ -602,6 +602,7 @@ async fn prepare<R: tauri::Runtime>(ctx: &Ctx<R>, data: Arc<crate::user_data::Us
     };
     let work = data.conn().and_then(|c| store::work_session(&c, key, speaker.get().as_deref(), now_ms())).map_err(|e| unavailable(e.to_string()))?;
     speaker.set_work(Some(work));
+    speaker.set_asks(options.questions && !options.tools_off);
     crate::alerts::emit_for(&ctx.app, &data.profile_id, crate::chat::SESSIONS_EVENT, ());
     let functions = (!options.tools_off && !options.functions.is_empty()).then(|| functions::Functions::new(options.functions.clone(), options.parallel, token.clone()));
     speaker.set_functions(functions.clone());

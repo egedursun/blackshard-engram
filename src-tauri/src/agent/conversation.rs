@@ -106,7 +106,11 @@ pub fn tools() -> Vec<Tool> {
 pub fn allowed(caller: &Caller, name: &str) -> bool {
     match name {
         SENT => true,
-        ASK => matches!(caller, Caller::Chat(_)),
+        ASK => match caller {
+            Caller::Chat(_) => true,
+            Caller::Api(cell) => cell.asks(),
+            _ => false,
+        },
         SILENT => true,
         PROACTIVE => !matches!(caller, Caller::Agent(..)),
         REACH => true,
@@ -241,8 +245,13 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
             }
         }
         ASK => {
-            let (Some(app), Caller::Chat(session)) = (ctx.app, ctx.caller) else { return fail("You can only ask with choices in a conversation in the app; ask in your own words.") };
-            let question = match question_of(session, args) {
+            let session = match ctx.caller {
+                Caller::Chat(session) => Some(session.clone()),
+                Caller::Api(cell) if cell.asks() => cell.work(),
+                _ => None,
+            };
+            let (Some(app), Some(session)) = (ctx.app, session) else { return fail("You can only ask with choices in a conversation in the app; ask in your own words.") };
+            let question = match question_of(&session, args) {
                 Ok(q) => q,
                 Err(e) => return fail(e),
             };

@@ -714,16 +714,29 @@ fn never_asked(call_id: &str, target: &Target) {
     }
 }
 
-fn finish_call(call_id: &str, status: &str, result: &str) {
+fn finish_call(call_id: &str, status: &str, result: &str, images: Vec<Value>) {
     let mut all = crate::state::lock(calls());
     if let Some(call) = all.remove(call_id) {
         if status == "done" && crate::agent::conversation::is_silence(&call.name) {
             call.job.silent.store(true, Ordering::SeqCst);
         }
-        deliver(&call.profile, &call.job.id, &call.finishing, TOOL_END, &tool_end(call_id, &call, status, result));
+        let mut payload = tool_end(call_id, &call, status, result);
+        if !images.is_empty() {
+            payload["tool"]["images"] = Value::Array(images);
+        }
+        deliver(&call.profile, &call.job.id, &call.finishing, TOOL_END, &payload);
     }
     drop(all);
     settled().notify_waiters();
+}
+
+fn ending(call_id: &str) -> bool {
+    crate::state::lock(calls()).get(call_id).is_some_and(|c| !c.finishing.is_empty())
+}
+
+fn pictures(data: &UserData, job: &Job, result: &CallToolResult) -> Vec<Value> {
+    let key = job.owner.get("key_id").and_then(Value::as_str);
+    result.content.iter().filter_map(|c| c.as_image()).filter_map(|image| crate::serve::files::keep_tool_image(data, job.conversation.as_deref(), key, &image.data, &image.mime_type)).collect()
 }
 
 fn forget_call(call_id: &str) {
@@ -737,8 +750,12 @@ struct ToolGuard {
 
 impl ToolGuard {
     fn finish(&mut self, status: &str, result: &str) {
+        self.finish_with(status, result, Vec::new());
+    }
+
+    fn finish_with(&mut self, status: &str, result: &str, images: Vec<Value>) {
         if let Some(id) = self.call_id.take() {
-            finish_call(&id, status, result);
+            finish_call(&id, status, result, images);
         }
     }
 
@@ -835,7 +852,8 @@ pub async fn around<R: tauri::Runtime, F: std::future::Future<Output = CallToolR
     } else {
         "done"
     };
-    guard.finish(status, &shown_result(&result));
+    let images = if ending(&call_id) { pictures(data, &job, &result) } else { Vec::new() };
+    guard.finish_with(status, &shown_result(&result), images);
     result
 }
 
@@ -869,7 +887,7 @@ pub fn observed_start(profile: &str, scope: Option<&str>, call: &str, seen: &See
 }
 
 pub fn observed_end(call: &str, status: &str, result: &str) {
-    finish_call(call, status, &super::pages::first_text(result));
+    finish_call(call, status, &super::pages::first_text(result), Vec::new());
 }
 
 pub fn approval(profile: &str, request: &super::approval::Request) {

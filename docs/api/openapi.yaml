@@ -12101,7 +12101,7 @@ paths:
       tags:
         - HTTP API
       operationId: http_questions
-      summary: "The clone's questions waiting for an answer"
+      summary: "The clone's questions waiting for an answer, in conversations this key may see; a chat completion sent with questions: true asks in the key's work conversation"
       servers:
         - url: "http://127.0.0.1:7731"
           description: "The profile's local API & MCP server (Chat settings → API & MCP)"
@@ -12122,7 +12122,7 @@ paths:
             type: integer
       responses:
         "200":
-          description: "{ questions, next_offset }"
+          description: "{ questions: [{ id, conversation, sessionId, questions, createdAt, status }], next_offset }"
           content:
             "application/json":
               schema:
@@ -12136,7 +12136,7 @@ paths:
       tags:
         - HTTP API
       operationId: http_question_answer
-      summary: "Answer a question on the person's behalf"
+      summary: "Answer a question on the person's behalf; only a key that may see the question's conversation can"
       servers:
         - url: "http://127.0.0.1:7731"
           description: "The profile's local API & MCP server (Chat settings → API & MCP)"
@@ -12208,6 +12208,35 @@ paths:
             "application/json":
               schema:
                 type: object
+        "401":
+          description: Missing, wrong or expired key.
+        "404":
+          description: Not found, or not visible to this key.
+  "/v1/files/tool-{id}.{ext}":
+    get:
+      tags:
+        - HTTP API
+      operationId: http_tool_image
+      summary: "An image a tool gave the clone during a job, linked from hook_tool_end's images; only the job's key or a key that may see its conversation"
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: ext
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: image/png, image/jpeg, image/webp or image/gif.
         "401":
           description: Missing, wrong or expired key.
         "404":
@@ -19692,6 +19721,8 @@ components:
           type:
             - string
             - "null"
+        hookLinked:
+          type: boolean
         specterOff:
           type: boolean
         specterReason:

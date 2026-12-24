@@ -14,6 +14,10 @@ use crate::user_data::UserData;
 
 const SECRET_SETTING: &str = "serve.file_secret";
 const BLOCK: usize = 64;
+const TOOL_IMAGES: &str = "tool-images";
+pub const TOOL_PREFIX: &str = "tool-";
+const TOOL_IMAGES_KEPT: usize = crate::rules::LOCAL.hook_images_kept as usize;
+const IMAGE_KINDS: [(&str, &str); 4] = [("image/png", "png"), ("image/jpeg", "jpg"), ("image/webp", "webp"), ("image/gif", "gif")];
 
 fn hmac(key: &[u8], message: &[u8]) -> [u8; 32] {
     let mut block = [0u8; BLOCK];
@@ -58,6 +62,9 @@ fn piece_signature(key: &[u8], id: &str) -> String {
 fn content_type(format: &str) -> &'static str {
     match format {
         "png" => "image/png",
+        "jpg" => "image/jpeg",
+        "webp" => "image/webp",
+        "gif" => "image/gif",
         "mp3" => "audio/mpeg",
         "pptx" => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
         "xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -139,15 +146,72 @@ enum Served {
     Drawing(String),
     Song(String),
     Piece(String, String),
+    Image(String, String),
+}
+
+fn tool_images(data: &UserData) -> std::path::PathBuf {
+    crate::chat::chat_dir(data).join(TOOL_IMAGES)
+}
+
+fn prune_images(dir: &std::path::Path) {
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    let mut notes: Vec<(std::time::SystemTime, std::path::PathBuf)> = entries.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "json")).filter_map(|p| Some((std::fs::metadata(&p).and_then(|m| m.modified()).ok()?, p))).collect();
+    if notes.len() <= TOOL_IMAGES_KEPT {
+        return;
+    }
+    notes.sort();
+    let extra = notes.len() - TOOL_IMAGES_KEPT;
+    for (_, note) in notes.into_iter().take(extra) {
+        for (_, ext) in IMAGE_KINDS {
+            let _ = std::fs::remove_file(note.with_extension(ext));
+        }
+        let _ = std::fs::remove_file(note);
+    }
+}
+
+pub fn keep_tool_image(data: &UserData, conversation: Option<&str>, key: Option<&str>, encoded: &str, mime: &str) -> Option<serde_json::Value> {
+    use base64::Engine as _;
+    let mime = mime.trim().to_ascii_lowercase();
+    let ext = IMAGE_KINDS.iter().find(|(m, _)| *m == mime).map(|(_, e)| *e)?;
+    let bytes = base64::engine::general_purpose::STANDARD.decode(encoded.trim()).ok().filter(|b| !b.is_empty())?;
+    let dir = tool_images(data);
+    std::fs::create_dir_all(&dir).ok()?;
+    let id = crate::chat::store::new_id();
+    std::fs::write(dir.join(format!("{id}.{ext}")), &bytes).ok()?;
+    let note = serde_json::json!({ "conversation": conversation, "key": key, "mime": mime });
+    std::fs::write(dir.join(format!("{id}.json")), note.to_string()).ok()?;
+    prune_images(&dir);
+    let mut out = serde_json::json!({ "url": format!("/v1/files/{TOOL_PREFIX}{id}.{ext}"), "mime": mime });
+    if let Ok((width, height)) = image::ImageReader::new(std::io::Cursor::new(&bytes)).with_guessed_format().map_err(image::ImageError::IoError).and_then(|r| r.into_dimensions()) {
+        out["width"] = serde_json::json!(width);
+        out["height"] = serde_json::json!(height);
+    }
+    Some(out)
+}
+
+fn image_note(data: &UserData, id: &str) -> Option<serde_json::Value> {
+    std::fs::read(tool_images(data).join(format!("{id}.json"))).ok().and_then(|raw| serde_json::from_slice(&raw).ok())
+}
+
+fn sees_image(data: &Arc<UserData>, key: &str, id: &str) -> bool {
+    let Some(note) = image_note(data, id) else { return false };
+    if note["key"].as_str() == Some(key) {
+        return true;
+    }
+    let Some(conversation) = note["conversation"].as_str() else { return false };
+    super::surface::Access::of(Arc::clone(data), Some(key), true).is_ok_and(|access| access.sees_conversation(conversation))
 }
 
 fn served(name: &str) -> Option<Served> {
     let (id, ext) = name.rsplit_once('.')?;
     let id = id.to_ascii_lowercase();
+    let ext = ext.to_ascii_lowercase();
+    if let Some(rest) = id.strip_prefix(TOOL_PREFIX) {
+        return (crate::chat::store::is_id(rest) && IMAGE_KINDS.iter().any(|(_, e)| *e == ext)).then(|| Served::Image(rest.to_string(), ext));
+    }
     if !crate::chat::store::is_id(&id) {
         return None;
     }
-    let ext = ext.to_ascii_lowercase();
     Some(match ext.as_str() {
         "png" => Served::Drawing(id),
         "mp3" => Served::Song(id),
@@ -158,7 +222,7 @@ fn served(name: &str) -> Option<Served> {
 pub async fn file<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, Path(name): Path<String>, Query(signed): Query<Signed>, headers: HeaderMap) -> Response {
     let Some(target) = served(&name) else { return error_response(&not_found()) };
     let id = match &target {
-        Served::Drawing(id) | Served::Song(id) | Served::Piece(id, _) => id.clone(),
+        Served::Drawing(id) | Served::Song(id) | Served::Piece(id, _) | Served::Image(id, _) => id.clone(),
     };
     let data: Arc<UserData> = match signed.sig.as_deref() {
         Some(sig) => {
@@ -169,6 +233,7 @@ pub async fn file<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, Path(name): Path
                 Served::Drawing(_) => signature(&key, &id),
                 Served::Song(_) => song_signature(&key, &id),
                 Served::Piece(..) => piece_signature(&key, &id),
+                Served::Image(..) => return error_response(&not_found()),
             };
             if !same(sig, &expected) {
                 return error_response(&not_found());
@@ -183,7 +248,8 @@ pub async fn file<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, Path(name): Path
                     Served::Drawing(_) => crate::agent::drawings::get(&c, &viewer, &id).ok().flatten().is_some(),
                     Served::Song(_) => crate::agent::songs::get(&c, &viewer, &id).ok().flatten().is_some(),
                     Served::Piece(..) => crate::agent::artifacts::get(&c, &viewer, &id).ok().flatten().is_some(),
-                });
+                    Served::Image(..) => true,
+                }) && (!matches!(target, Served::Image(..)) || sees_image(&data, &key, &id));
                 if !visible {
                     return error_response(&not_found());
                 }
@@ -215,6 +281,10 @@ pub async fn file<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, Path(name): Path
                 Err(_) => return error_response(&not_found()),
             }
         }
+        Served::Image(id, format) => match tokio::fs::read(tool_images(&data).join(format!("{id}.{format}"))).await {
+            Ok(bytes) => (bytes, format),
+            Err(_) => return error_response(&not_found()),
+        },
         Served::Piece(id, format) => {
             let made = data.conn().ok().and_then(|conn| {
                 let artifact = crate::agent::artifacts::get_any(&conn, &id).ok().flatten()?;

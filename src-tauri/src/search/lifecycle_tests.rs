@@ -427,6 +427,14 @@ fn live_open_profiles_cannot_read_each_other() {
         assert!(!refused.contains("dükkân") && refused.contains("not part of this person's memory"), "{refused}");
         let listed = tool_text(&tools_b.invoke("ListIndexTool", serde_json::json!({})).await);
         assert!(listed.contains(b) && !listed.contains(a), "the index list shows only the profile's own memory: {listed}");
+        let outside = tools_b.clone().with_caller(crate::agent::Caller::Api(crate::agent::SpeakerCell::new(None, false)));
+        assert!(outside.tool_list().iter().any(|t| t.name == "ListIndexTool"), "an outside caller gets the index list too");
+        let listed = tool_text(&outside.invoke("ListIndexTool", serde_json::json!({})).await);
+        assert!(listed.contains(b) && !listed.contains(a), "an outside caller's list shows only the profile's own memory: {listed}");
+        for named in [schema::text_alias(a), format!("bs-text-{a}*"), "bs-*".to_string(), "*".to_string()] {
+            let refused = tool_text(&outside.invoke("ListIndexTool", serde_json::json!({ "index": named })).await);
+            assert!(refused.contains("not part of this person's memory"), "{named} is refused: {refused}");
+        }
 
         svc.close_profile(a);
         assert!(svc.memory_tools_for(a).is_none() && svc.mcp_url_for(a).is_none(), "a locked profile has no memory tools");

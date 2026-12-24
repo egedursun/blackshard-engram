@@ -441,7 +441,17 @@ pub fn questions<R: Runtime>(app: &AppHandle<R>, access: &Access, args: &Value) 
     let state = app.try_state::<AppState>().ok_or_else(|| Refusal::new(503, "unavailable", crate::t!("core.serve.not_ready")))?;
     let hub = state.tools_for(access.profile())?;
     let conn = access.data.conn()?;
-    let pending: Vec<_> = hub.questions().pending().into_iter().filter(|q| access.sees_session(&conn, &q.session_id)).collect();
+    let pending: Vec<Value> = hub
+        .questions()
+        .pending()
+        .into_iter()
+        .filter(|q| access.sees_session(&conn, &q.session_id))
+        .map(|q| {
+            let mut item = json!(q);
+            item["conversation"] = json!(q.session_id);
+            item
+        })
+        .collect();
     drop(conn);
     let (page, next) = page_of(pending, args);
     Ok(json!({ "questions": page, "next_offset": next }))

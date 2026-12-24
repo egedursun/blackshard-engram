@@ -661,8 +661,6 @@ mod integration {
         let events = call(&client, crate::serve::live::EVENTS, json!({ "conversation": incoming }), None).await;
         assert!(events["events"].as_array().unwrap().is_empty());
         waiting.abort();
-        let closed = crate::search::photo_mcp::PhotoTools::new(Arc::new(crate::commands::chat::test_model::NoMemory)).with_caller(crate::agent::Caller::Mcp(crate::agent::SpeakerCell::new(None, false))).invoke(crate::search::photo_mcp::CLOSED_OUTSIDE, json!({})).await;
-        assert_eq!(closed.is_error, Some(true), "ListIndexTool stays closed to MCP and API callers");
         client.cancel().await.unwrap();
     }
 
@@ -4218,5 +4216,139 @@ mod integration {
         cli_engine(&data, crate::chat::Provider::Claude, "claude", &calling);
         let body = ask(json!({ "model": "blackshard", "stream": true, "tools": [weather()], "messages": question })).await.unwrap().text().await.unwrap();
         assert_eq!(streamed(body.clone()), ("Bir bakayım, İzmir için.".to_string(), Some("tool_calls".to_string()), Some("get_weather".to_string())), "a CLI call that is handed still ends the turn: {body}");
+    }
+
+    fn speaking_key(data: &crate::user_data::UserData, name: &str, speaker: &str) -> crate::serve::store::CreatedKey {
+        let conn = data.conn().unwrap();
+        let made = crate::serve::store::create_key(&conn, name, crate::serve::store::KeyLimits { rate_limit: None, expires_at: None }, 1).unwrap();
+        crate::serve::store::set_key_speaker(&conn, &made.key.id, Some(speaker)).unwrap();
+        made
+    }
+
+    fn tools_named(request: &Value) -> Vec<String> {
+        request["tools"].as_array().into_iter().flatten().filter_map(|t| t["function"]["name"].as_str().or_else(|| t["name"].as_str()).map(str::to_string)).collect()
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_request_that_opts_into_questions_asks_in_its_own_conversation_and_only_its_key_sees_and_answers() {
+        let s = Served::new("surface-api-questions").await;
+        let data = s.t.data();
+        api_engine(&data);
+        let mert = speaking_key(&data, "Mert'in", "Mert");
+        let ayse = speaking_key(&data, "Ayşe'nin", "Ayşe");
+        let asked = json!({ "questions": [{ "question": "Çay mı kahve mi?", "header": "İçecek", "options": [{ "label": "Çay", "description": "Demli" }, { "label": "Kahve" }] }] });
+        let model = MockModel::start(&s.profile(), vec![MockModel::text(&["Tamam."]), MockModel::tool("q1", crate::agent::conversation::ASK, asked.clone()), MockModel::text(&["Çay geliyor."])], "Başlık").await;
+        let complete = |secret: String, body: Value| {
+            let (http, base) = (s.http.clone(), s.base.clone());
+            tokio::spawn(async move {
+                let response = http.post(format!("{base}/v1/chat/completions")).bearer_auth(&secret).json(&body).send().await.unwrap();
+                (response.status().as_u16(), response.json::<Value>().await.unwrap_or(Value::Null))
+            })
+        };
+        let (status, plain) = complete(mert.secret.clone(), json!({ "model": "blackshard", "messages": [{ "role": "user", "content": "Selam" }] })).await.unwrap();
+        assert_eq!(status, 200, "{plain}");
+        let silent: Vec<Value> = model.requests.lock().unwrap().drain(..).filter(|r| r.get("tools").is_some()).collect();
+        assert!(!silent.is_empty(), "the model was asked");
+        for request in &silent {
+            assert!(!tools_named(request).iter().any(|n| n.contains("ask_user")), "without the opt-in no ask_user is offered: {:?}", tools_named(request));
+            assert!(!request["messages"].to_string().contains("`ask_user`"), "and the prompt never promises it");
+            assert!(tools_named(request).iter().any(|n| n.contains("stay_silent")), "silence stays as it was");
+        }
+        let (status, wrong) = complete(mert.secret.clone(), json!({ "model": "blackshard", "questions": "yes", "messages": [{ "role": "user", "content": "Selam" }] })).await.unwrap();
+        assert_eq!((status, wrong["error"]["code"].as_str()), (400, Some("invalid_parameter")), "{wrong}");
+        let hub = s.t.state().tools_for(&s.profile()).unwrap();
+        let waiting = complete(mert.secret.clone(), json!({ "model": "blackshard", "questions": true, "messages": [{ "role": "user", "content": "Ne içsem?" }] }));
+        let question = until("the clone asks", || hub.questions().pending().into_iter().next()).await;
+        let work = crate::db::get_setting(&data.conn().unwrap(), &format!("serve.work.{}", mert.key.id)).unwrap().unwrap();
+        assert_eq!(question.session_id, work, "the question waits in the key's own conversation");
+        let offered: Vec<Value> = model.requests.lock().unwrap().iter().filter(|r| r.get("tools").is_some()).cloned().collect();
+        assert!(offered.iter().any(|r| tools_named(r).iter().any(|n| n.contains("ask_user")) && r["messages"].to_string().contains("`ask_user`")), "the opted-in request is offered ask_user and told about it");
+        let (status, mine) = s.get_as(&mert.secret, "/v1/questions").await;
+        assert_eq!(status, 200);
+        let item = mine["questions"].as_array().unwrap().iter().find(|q| q["id"] == question.id.as_str()).cloned().unwrap_or_else(|| panic!("the key sees its question: {mine}"));
+        assert_eq!((item["conversation"].as_str(), item["sessionId"].as_str()), (Some(work.as_str()), Some(work.as_str())));
+        assert_eq!((item["questions"][0]["question"].as_str(), item["questions"][0]["header"].as_str(), item["questions"][0]["options"][0]["label"].as_str(), item["questions"][0]["options"][0]["description"].as_str(), item["questions"][0]["multiSelect"].as_bool()), (Some("Çay mı kahve mi?"), Some("İçecek"), Some("Çay"), Some("Demli"), Some(false)), "{item}");
+        assert!(item["createdAt"].as_i64().is_some(), "{item}");
+        let (_, theirs) = s.get_as(&ayse.secret, "/v1/questions").await;
+        assert!(theirs["questions"].as_array().unwrap().is_empty(), "another key never sees it: {theirs}");
+        let answer = |secret: &str, body: Value| s.http.post(format!("{}/v1/questions/{}/answer", s.base, question.id)).bearer_auth(secret).json(&body).send();
+        assert_eq!(answer(&ayse.secret, json!({ "answers": [{ "choices": ["Kahve"] }] })).await.unwrap().status().as_u16(), 404, "nor answers it");
+        let changed = |page: &Value| page["events"].as_array().unwrap().iter().any(|e| e["data"]["resource"] == "questions" && e["conversation"] == work.as_str());
+        let (_, heard) = s.get_as(&mert.secret, "/v1/events?kinds=resource.changed").await;
+        assert!(changed(&heard), "the key hears its question change: {heard}");
+        let (_, unheard) = s.get_as(&ayse.secret, "/v1/events?kinds=resource.changed").await;
+        assert!(!changed(&unheard), "another key doesn't: {unheard}");
+        let (_, asked_events) = s.get_as(&mert.secret, "/v1/events?kinds=question").await;
+        assert!(asked_events["events"].as_array().unwrap().iter().any(|e| e["kind"] == "question.asked"), "{asked_events}");
+        let done = answer(&mert.secret, json!({ "answers": [{ "choices": ["Çay"] }] })).await.unwrap();
+        assert_eq!(done.status().as_u16(), 200);
+        let done: Value = done.json().await.unwrap();
+        assert_eq!((done["answered"].as_bool(), done["conversation"].as_str()), (Some(true), Some(work.as_str())));
+        let (status, reply) = tokio::time::timeout(Duration::from_secs(60), waiting).await.expect("the turn goes on after the answer").unwrap();
+        assert_eq!(status, 200, "{reply}");
+        assert_eq!(reply["choices"][0]["message"]["content"].as_str(), Some("Çay geliyor."), "{reply}");
+        let told = model.requests.lock().unwrap().iter().map(|r| r.to_string()).collect::<Vec<_>>().join("\n");
+        assert!(told.contains("Çay") && told.contains("answers"), "the answer goes back to the model as the tool's result");
+        assert!(hub.questions().pending().is_empty());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn images_a_tool_returns_reach_the_hook_as_links_only_the_jobs_key_can_open() {
+        let s = Served::new("surface-hook-images").await;
+        let data = s.t.data();
+        let (universe, _, hub) = universe_for(&s.t).await;
+        let mert = speaking_key(&data, "Mert'in", "Mert");
+        let ayse = speaking_key(&data, "Ayşe'nin", "Ayşe");
+        let work = crate::serve::store::work_session(&data.conn().unwrap(), &mert.key.id, Some("Mert"), 1).unwrap();
+        let png = {
+            let image = image::RgbImage::from_pixel(3, 2, image::Rgb([200, 40, 90]));
+            let mut out = std::io::Cursor::new(Vec::new());
+            image.write_to(&mut out, image::ImageFormat::Png).unwrap();
+            out.into_inner()
+        };
+        use base64::Engine as _;
+        let encoded = base64::engine::general_purpose::STANDARD.encode(&png);
+        let scope = format!("api:{}", crate::chat::store::new_id());
+        let (_, job) = crate::tools::hook::begin(&data, crate::tools::hook::Begin { scope: scope.clone(), source: "api", key: Some(&mert.key.id), conversation: Some(&work), metadata: None, trigger: None, helper: None, owner: None, run: None }).await;
+        let cell = crate::agent::SpeakerCell::bound(Some("Mert".into()), false, String::new(), &mert.key.id);
+        cell.set_work(Some(work.clone()));
+        cell.set_job(Some(scope.clone()));
+        let caller = crate::agent::Caller::Api(cell);
+        let result = crate::tools::hook::around(&hub, None::<&tauri::AppHandle<tauri::test::MockRuntime>>, &data, &caller, "view_photos", &json!({ "photo_ids": ["a"] }), &crate::tools::hook::Hooks::load(&data), async {
+            rmcp::model::CallToolResult::success(vec![rmcp::model::ContentBlock::text("Fotoğraf:"), rmcp::model::ContentBlock::image(encoded.clone(), "image/png"), rmcp::model::ContentBlock::image("bm90IGFuIGltYWdl", "application/pdf")])
+        })
+        .await;
+        assert_eq!(result.content.len(), 3, "the caller's own result is untouched");
+        let ended = until("the tool end arrives", || universe.called(crate::tools::hook::TOOL_END).into_iter().find(|e| e["tool"]["name"] == "view_photos")).await;
+        assert_eq!(ended["tool"]["result"].as_str(), Some(format!("Fotoğraf:\n\n{}\n\n{}", crate::tools::hook::IMAGE_TEXT, crate::tools::hook::IMAGE_TEXT).as_str()), "the text result is as it was and carries no image bytes: {ended}");
+        assert!(!ended.to_string().contains(&encoded), "no image bytes travel in the hook");
+        let images = ended["tool"]["images"].as_array().cloned().unwrap_or_default();
+        assert_eq!(images.len(), 1, "one link for each image the tool returned: {ended}");
+        assert_eq!((images[0]["mime"].as_str(), images[0]["width"].as_u64(), images[0]["height"].as_u64()), (Some("image/png"), Some(3), Some(2)), "{ended}");
+        let url = images[0]["url"].as_str().unwrap().to_string();
+        assert!(url.starts_with("/v1/files/tool-") && url.ends_with(".png"), "{url}");
+        let fetch = |secret: Option<String>, path: String| {
+            let request = s.http.get(format!("{}{path}", s.base));
+            async move {
+                let response = match secret {
+                    Some(secret) => request.bearer_auth(secret),
+                    None => request,
+                }
+                .send()
+                .await
+                .unwrap();
+                let status = response.status().as_u16();
+                let kind = response.headers().get("content-type").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+                (status, kind, response.bytes().await.unwrap().to_vec())
+            }
+        };
+        let (status, kind, bytes) = fetch(Some(mert.secret.clone()), url.clone()).await;
+        assert_eq!((status, kind.as_str(), bytes == png), (200, "image/png", true), "the job's key opens the image");
+        assert_eq!(fetch(Some(s.secret.clone()), url.clone()).await.0, 200, "the owner's own key sees the key's conversation and so the image");
+        assert_eq!(fetch(Some(ayse.secret.clone()), url.clone()).await.0, 404, "another key never opens it");
+        assert_eq!(fetch(None, url.clone()).await.0, 401, "nor does a request without a key");
+        assert_eq!(fetch(None, format!("{url}?sig={}", "0".repeat(32))).await.0, 404, "a signature never opens a tool image");
+        assert_eq!(fetch(Some(mert.secret.clone()), url.replace(".png", ".jpg")).await.0, 404);
+        job.unwrap().finish("", crate::chat::engine::End::Completed, None).await;
     }
 }

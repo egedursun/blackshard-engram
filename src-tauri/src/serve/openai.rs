@@ -90,6 +90,7 @@ pub struct Options {
     pub parallel: bool,
     pub legacy: bool,
     pub format: Format,
+    pub questions: bool,
 }
 
 #[derive(Debug)]
@@ -339,6 +340,11 @@ fn options(body: &Value) -> Result<Options, RequestError> {
             _ => return Err(invalid_param("tool_choice")),
         },
         Some(_) => return Err(invalid_param("tool_choice")),
+    }
+    match body.get("questions") {
+        None | Some(Value::Null) => {}
+        Some(Value::Bool(b)) => out.questions = *b,
+        Some(_) => return Err(invalid_param("questions")),
     }
     match body.get("parallel_tool_calls") {
         None | Some(Value::Null) => {}
