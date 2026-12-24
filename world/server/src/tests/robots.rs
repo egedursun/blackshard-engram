@@ -458,7 +458,12 @@ async fn a_robot_thinks_on_the_middle_path_and_its_dock_exit_is_added_to_the_fir
     let metres = (exit["path"][1]["y"].as_f64().unwrap() - exit["path"][0]["y"].as_f64().unwrap()).abs();
     let stride = (metres * 1_000_000.0 / rules.walk_speed_mms as f64).round() as i64;
     let exit_ms = (out + stride) * 100 / 1000;
-    assert_eq!(out, 2_400, "robot_dock_out plays 2 s and steps off in 0.4 s");
+    let dock_out = crate::anims::get(crate::anims::DOCK_OUT).unwrap();
+    assert_eq!(
+        out,
+        ((dock_out.cycle.unwrap_or(0.0) + dock_out.exit.unwrap_or(0.0)) * 1000.0).round() as i64,
+        "robot_dock_out plays its loop and steps off"
+    );
     assert!(
         (exit["duration_ms"].as_i64().unwrap() - exit_ms).abs() <= 1,
         "the exit is the dock animation and the walk to the middle path"

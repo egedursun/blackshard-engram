@@ -15,6 +15,7 @@ export const FEED = {
   residentPrefix: "dock:",
   station: "robot_station",
   idle: "idle",
+  once: ["cryo_out"] as readonly string[],
   tube: { up: 1.25, forward: 0.45 },
   flightY: 1.4,
   pathMatch: 0.05,
@@ -75,6 +76,8 @@ export class Feed {
       if (!this.cast.has(a.actor) && !(a.robot && this.exits.has(a.actor))) this.create(a.actor, a.robot, { x: from.x, y: from.y, heading: 0 }, -Infinity);
       if (a.walking) this.timed({ type: "actor_move", e: a.walking });
       if (a.animation) this.timed({ type: "animation_start", e: a.animation });
+      if (a.animation && FEED.once.includes(a.animation.animation) && a.animation.first_cycle_ms > 0)
+        this.timed({ type: "animation_stop", e: { actor: a.actor, animation: a.animation.animation, at: a.animation.start + a.animation.first_cycle_ms, cut: false } });
     }
   }
 
