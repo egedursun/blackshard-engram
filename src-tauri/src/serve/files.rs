@@ -139,6 +139,7 @@ enum Served {
     Drawing(String),
     Song(String),
     Piece(String, String),
+    Kept(String),
 }
 
 fn served(name: &str) -> Option<Served> {
@@ -156,9 +157,9 @@ fn served(name: &str) -> Option<Served> {
 }
 
 pub async fn file<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, Path(name): Path<String>, Query(signed): Query<Signed>, headers: HeaderMap) -> Response {
-    let Some(target) = served(&name) else { return error_response(&not_found()) };
+    let Some(mut target) = served(&name) else { return error_response(&not_found()) };
     let id = match &target {
-        Served::Drawing(id) | Served::Song(id) | Served::Piece(id, _) => id.clone(),
+        Served::Drawing(id) | Served::Song(id) | Served::Piece(id, _) | Served::Kept(id) => id.clone(),
     };
     let data: Arc<UserData> = match signed.sig.as_deref() {
         Some(sig) => {
@@ -168,7 +169,7 @@ pub async fn file<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, Path(name): Path
             let expected = match &target {
                 Served::Drawing(_) => signature(&key, &id),
                 Served::Song(_) => song_signature(&key, &id),
-                Served::Piece(..) => piece_signature(&key, &id),
+                Served::Piece(..) | Served::Kept(_) => piece_signature(&key, &id),
             };
             if !same(sig, &expected) {
                 return error_response(&not_found());
@@ -183,9 +184,13 @@ pub async fn file<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, Path(name): Path
                     Served::Drawing(_) => crate::agent::drawings::get(&c, &viewer, &id).ok().flatten().is_some(),
                     Served::Song(_) => crate::agent::songs::get(&c, &viewer, &id).ok().flatten().is_some(),
                     Served::Piece(..) => crate::agent::artifacts::get(&c, &viewer, &id).ok().flatten().is_some(),
+                    Served::Kept(_) => false,
                 });
                 if !visible {
-                    return error_response(&not_found());
+                    if !received(&data, &key, &id) {
+                        return error_response(&not_found());
+                    }
+                    target = Served::Kept(id.clone());
                 }
                 data
             }
@@ -193,6 +198,19 @@ pub async fn file<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, Path(name): Path
         },
     };
     let (bytes, format) = match target {
+        Served::Kept(id) => {
+            let found = data.conn().ok().and_then(|c| crate::agent::get_any(&c, &id).ok().flatten());
+            let Some(record) = found else { return error_response(&not_found()) };
+            let Some(path) = crate::agent::original_path(&data, &record) else { return error_response(&not_found()) };
+            let Ok(bytes) = tokio::fs::read(&path).await else { return error_response(&not_found()) };
+            let mut response = (StatusCode::OK, Body::from(bytes)).into_response();
+            let mime = record.mime.clone().unwrap_or_else(|| "application/octet-stream".to_string());
+            let headers = response.headers_mut();
+            headers.insert(header::CONTENT_TYPE, HeaderValue::from_str(&mime).unwrap_or(HeaderValue::from_static("application/octet-stream")));
+            headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("private, no-cache"));
+            headers.insert("x-content-type-options", HeaderValue::from_static("nosniff"));
+            return response;
+        }
         Served::Drawing(id) => {
             let path = {
                 let Ok(conn) = data.conn() else { return error_response(&not_found()) };
@@ -256,6 +274,24 @@ pub async fn file<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, Path(name): Path
         }
     };
     finish((StatusCode::OK, Body::from(bytes)).into_response(), &format)
+}
+
+pub fn received(data: &Arc<UserData>, key: &str, id: &str) -> bool {
+    let Ok(conn) = data.conn() else { return false };
+    let Some(session) = crate::agent::get_any(&conn, id).ok().flatten().and_then(|r| r.session_id) else { return false };
+    drop(conn);
+    let Ok(access) = super::surface::Access::of(Arc::clone(data), Some(key), true) else { return false };
+    let Ok(conn) = data.conn() else { return false };
+    access.owns_engram_chat(&conn, &session) && attached_in(&conn, &session, id)
+}
+
+fn attached_in(conn: &rusqlite::Connection, session: &str, id: &str) -> bool {
+    conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM chat_messages m, json_each(m.content, '$.attachments') a WHERE m.session_id = ?1 AND json_extract(m.content, '$.origin.kind') = 'collective_reply' AND json_extract(a.value, '$.id') = ?2)",
+        rusqlite::params![session, id],
+        |r| r.get::<_, bool>(0),
+    )
+    .unwrap_or(false)
 }
 
 fn finish(mut response: Response, format: &str) -> Response {

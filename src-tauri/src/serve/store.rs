@@ -268,6 +268,27 @@ pub fn work_session(conn: &Connection, key: &str, speaker: Option<&str>, now: i6
     Ok(session)
 }
 
+pub const OWNER_SETTING: &str = "serve.owner.";
+
+pub fn chat_owner(conn: &Connection, session: &str) -> Option<String> {
+    crate::db::get_setting(conn, &format!("{OWNER_SETTING}{session}")).ok().flatten()
+}
+
+pub fn own_chat(conn: &Connection, session: &str, key: &str, speaker: Option<&str>, now: i64) -> AppResult<()> {
+    crate::db::set_setting(conn, &format!("{OWNER_SETTING}{session}"), key)?;
+    if let Some(name) = speaker {
+        crate::agent::set_session_speaker(conn, session, Some(name), true, now)?;
+    }
+    if let Some(person) = key_person(conn, key)? {
+        crate::agent::person::bind_session(conn, session, Some(&person))?;
+    }
+    Ok(())
+}
+
+pub fn key_of_work(conn: &Connection, session: &str) -> Option<String> {
+    conn.query_row("SELECT substr(key, length('serve.work.') + 1) FROM settings WHERE key LIKE 'serve.work.%' AND value = ?1 LIMIT 1", [session], |r| r.get(0)).ok()
+}
+
 pub fn key_speaker(conn: &Connection, id: &str) -> AppResult<Option<String>> {
     Ok(load_keys(conn)?.into_iter().find(|k| k.id == id).and_then(|k| k.speaker))
 }

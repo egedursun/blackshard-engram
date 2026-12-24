@@ -25,6 +25,8 @@ mod tests;
 #[cfg(test)]
 mod offer_tests;
 #[cfg(test)]
+mod key_tests;
+#[cfg(test)]
 pub mod testkit;
 
 use std::collections::HashMap;
@@ -40,6 +42,17 @@ pub const LOCAL_DIR: &str = "sync";
 pub const SYNC_EVENT: &str = "collective://sync";
 pub const SYNC_EVERY_MS: i64 = crate::rules::LOCAL.sync_every_ms();
 pub const MANIFEST_FORMAT: u16 = 1;
+
+pub fn changed_in(data: &crate::user_data::UserData, sessions: &[&str]) {
+    let Ok(conn) = data.conn() else { return };
+    let mut told: Vec<&str> = Vec::new();
+    for session in sessions.iter().copied().filter(|s| !s.is_empty()) {
+        if !told.contains(&session) && crate::serve::store::chat_owner(&conn, session).is_some() && crate::serve::surface::engram_chat(&conn, session) {
+            crate::serve::feed::collective_changed(&data.profile_id, session);
+            told.push(session);
+        }
+    }
+}
 
 pub fn random<const N: usize>() -> [u8; N] {
     use chacha20poly1305::aead::{rand_core::RngCore, OsRng};

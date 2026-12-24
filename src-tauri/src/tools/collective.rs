@@ -484,6 +484,7 @@ async fn contact<R: tauri::Runtime>(ctx: &Ctx<'_, R>, state: &AppState, args: &V
             if empty {
                 let _ = conn.execute("DELETE FROM collective_messages WHERE session_id = ?1", rusqlite::params![session]);
                 let _ = conn.execute("DELETE FROM collective_threads WHERE session_id = ?1", rusqlite::params![session]);
+                let _ = conn.execute("DELETE FROM settings WHERE key = ?1", rusqlite::params![format!("{}{session}", crate::serve::store::OWNER_SETTING)]);
                 let _ = crate::chat::store::delete_session(&conn, &session);
             }
         }
@@ -504,10 +505,11 @@ async fn contact_once<R: tauri::Runtime>(ctx: &Ctx<'_, R>, state: &AppState, arg
     let price_micro = (price * collective_protocol::api::MICRO_PER_CREDIT as f64).round() as i64;
     let fresh = args.get("new").and_then(Value::as_bool).unwrap_or(false);
     let asked = args.get("conversation").and_then(Value::as_str).map(str::to_string).filter(|c| crate::profiles::is_valid_id(c));
-    let remote = ctx.caller.session().is_none();
-    let session = match ctx.caller.session() {
-        Some(s) => s.to_string(),
-        None => match remote_session(ctx, &to, asked.as_deref(), fresh, made) {
+    let outside = remote_of(ctx);
+    let remote = outside.is_some();
+    let session = match (&outside, ctx.caller.session()) {
+        (None, Some(s)) => s.to_string(),
+        (outside, _) => match remote_session(ctx, outside.as_ref(), &to, asked.as_deref(), fresh, made) {
             Ok(s) => s,
             Err(e) => return fail(e.to_string()),
         },
@@ -603,6 +605,7 @@ async fn contact_once<R: tauri::Runtime>(ctx: &Ctx<'_, R>, state: &AppState, arg
             if remote {
                 let title = ctx.data.conn().ok().and_then(|c| crate::chat::store::get_session(&c, &session).ok().flatten()).map(|s| s.title).unwrap_or_default();
                 result["note"] = json!(crate::t!("ai.collective.contact_remote_note", chat = title));
+                result["chat_id"] = json!(session);
                 if let Err(e) = record_remote(ctx, &session, args, &result) {
                     eprintln!("collective contact {}: {e}", session);
                 }
@@ -779,10 +782,13 @@ async fn offer_answer<R: tauri::Runtime>(ctx: &Ctx<'_, R>, state: &AppState, nam
     let kept = ctx.data.conn().ok().and_then(|c| crate::collective::offers::get(&c, &id).ok().flatten());
     let Some(kept) = kept.filter(|k| k.caller == ctx.data.profile_id) else { return fail(crate::t!("core.collective.offers.errors.not_yours")) };
     let incoming = incoming_thread(ctx);
-    let here = match (&incoming, ctx.caller.session()) {
-        (Some(thread), _) => kept.session_id.as_deref() == Some(thread.session_id.as_str()),
-        (None, Some(session)) => kept.session_id.as_deref() == Some(session),
-        (None, None) => kept.session_id.as_deref().and_then(|s| ctx.data.conn().ok().and_then(|c| crate::collective::threads::agent_threads(&c, s).ok())).is_some_and(|t| t.iter().any(|t| t.conversation == kept.conversation)),
+    let outside = remote_of(ctx);
+    let in_thread = |s: &str| ctx.data.conn().ok().and_then(|c| crate::collective::threads::agent_threads(&c, s).ok()).is_some_and(|t| t.iter().any(|t| t.conversation == kept.conversation));
+    let here = match (&incoming, &outside, ctx.caller.session()) {
+        (Some(thread), _, _) => kept.session_id.as_deref() == Some(thread.session_id.as_str()),
+        (None, Some(Outside { key: Some(key), .. }), _) => kept.session_id.as_deref().is_some_and(|s| ctx.data.conn().ok().and_then(|c| crate::serve::store::chat_owner(&c, s)).as_deref() == Some(key.as_str()) && in_thread(s)),
+        (None, None, Some(session)) => kept.session_id.as_deref() == Some(session),
+        (None, _, _) => kept.session_id.as_deref().is_some_and(in_thread),
     };
     if !here {
         return fail(crate::t!("core.collective.offers.errors.not_here"));
@@ -814,7 +820,7 @@ async fn offer_answer<R: tauri::Runtime>(ctx: &Ctx<'_, R>, state: &AppState, nam
         let session = kept.session_id.clone().unwrap_or_default();
         let who = ctx.data.conn().ok().and_then(|c| crate::collective::threads::name_of(&c, &kept.owner)).filter(|n| !n.trim().is_empty()).unwrap_or_else(|| kept.owner.clone());
         let detail = crate::t!("core.collective.tools.offer_ask", name = who, price = crate::collective::format_credits(kept.price_micro), hours = kept.delivery_hours);
-        if !ask_to_pay(ctx, state, &session, OFFER_ACCEPT, &detail, kept.price_micro, ctx.caller.session().is_none()).await {
+        if !ask_to_pay(ctx, state, &session, OFFER_ACCEPT, &detail, kept.price_micro, outside.is_some()).await {
             return fail(crate::t!("core.collective.offers.errors.denied"));
         }
     }
@@ -844,21 +850,52 @@ async fn carried<R: tauri::Runtime>(ctx: &Ctx<'_, R>, session: &str, speaker: Op
     crate::commands::off_worker(move || crate::chat::ingest(&data, &owner, &name, &mime, &bytes)).await.and_then(|made| made).map(|a| a.id).map_err(|e| e.to_string())
 }
 
-fn remote_session<R: tauri::Runtime>(ctx: &Ctx<'_, R>, to: &str, conversation: Option<&str>, fresh: bool, made: &mut Option<String>) -> crate::error::AppResult<String> {
+pub struct Outside {
+    pub key: Option<String>,
+    pub speaker: Option<String>,
+}
+
+pub fn remote_of<R: tauri::Runtime>(ctx: &Ctx<'_, R>) -> Option<Outside> {
+    match ctx.caller {
+        crate::agent::Caller::Api(cell) | crate::agent::Caller::Mcp(cell) => Some(Outside { key: cell.key().map(str::to_string), speaker: cell.get() }),
+        crate::agent::Caller::Agent(session, _) => {
+            let conn = ctx.data.conn().ok()?;
+            let key = crate::serve::store::key_of_work(&conn, session)?;
+            let speaker = crate::agent::session_speaker(&conn, session).ok().flatten().map(|s| s.0);
+            Some(Outside { key: Some(key), speaker })
+        }
+        crate::agent::Caller::Chat(_) => None,
+    }
+}
+
+fn remote_session<R: tauri::Runtime>(ctx: &Ctx<'_, R>, outside: Option<&Outside>, to: &str, conversation: Option<&str>, fresh: bool, made: &mut Option<String>) -> crate::error::AppResult<String> {
     let conn = ctx.data.conn()?;
+    let key = outside.and_then(|o| o.key.as_deref());
     if let Some(conversation) = conversation {
         if let Some(thread) = crate::collective::threads::thread(&conn, "out", to, conversation)?.filter(|t| t.kind == "a2a") {
+            if key.is_some_and(|k| crate::serve::store::chat_owner(&conn, &thread.session_id).as_deref() != Some(k)) {
+                return Err(crate::error::AppError::Validation(crate::t!("core.collective.tools.contact_conversation_missing")));
+            }
             return Ok(thread.session_id);
         }
     }
     if !fresh && conversation.is_none() {
-        let latest: Option<String> = conn
-            .query_row(
-                "SELECT t.session_id FROM collective_threads t WHERE t.direction = 'out' AND t.kind = 'a2a' AND t.peer = ?1 AND EXISTS (SELECT 1 FROM chat_messages m WHERE m.session_id = t.session_id AND json_extract(m.content, '$.origin.kind') = ?2) ORDER BY t.created_at DESC LIMIT 1",
-                rusqlite::params![to, REMOTE_CONTACT],
-                |r| r.get(0),
-            )
-            .ok();
+        let latest: Option<String> = match key {
+            Some(key) => conn
+                .query_row(
+                    "SELECT t.session_id FROM collective_threads t WHERE t.direction = 'out' AND t.kind = 'a2a' AND t.peer = ?1 AND EXISTS (SELECT 1 FROM settings s WHERE s.key = ?2 || t.session_id AND s.value = ?3) ORDER BY t.created_at DESC LIMIT 1",
+                    rusqlite::params![to, crate::serve::store::OWNER_SETTING, key],
+                    |r| r.get(0),
+                )
+                .ok(),
+            None => conn
+                .query_row(
+                    "SELECT t.session_id FROM collective_threads t WHERE t.direction = 'out' AND t.kind = 'a2a' AND t.peer = ?1 AND EXISTS (SELECT 1 FROM chat_messages m WHERE m.session_id = t.session_id AND json_extract(m.content, '$.origin.kind') = ?2) ORDER BY t.created_at DESC LIMIT 1",
+                    rusqlite::params![to, REMOTE_CONTACT],
+                    |r| r.get(0),
+                )
+                .ok(),
+        };
         if let Some(session) = latest {
             return Ok(session);
         }
@@ -866,8 +903,12 @@ fn remote_session<R: tauri::Runtime>(ctx: &Ctx<'_, R>, to: &str, conversation: O
     let name = crate::collective::threads::name_of(&conn, to).filter(|n| !n.trim().is_empty()).unwrap_or_else(|| to.to_string());
     let via = if matches!(ctx.caller, crate::agent::Caller::Mcp(_)) { "MCP" } else { "API" };
     let title: String = crate::t!("core.collective.tools.remote_chat", name = name, via = via).chars().take(200).collect();
-    let id = crate::chat::store::create_session(&conn, &title, crate::commands::now_ms())?.id;
+    let now = crate::commands::now_ms();
+    let id = crate::chat::store::create_session(&conn, &title, now)?.id;
     *made = Some(id.clone());
+    if let Some(key) = key {
+        crate::serve::store::own_chat(&conn, &id, key, outside.and_then(|o| o.speaker.as_deref()), now)?;
+    }
     Ok(id)
 }
 

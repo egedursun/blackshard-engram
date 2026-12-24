@@ -29,6 +29,7 @@ pub(super) fn routes<R: tauri::Runtime>(router: Router<Ctx<R>>) -> Router<Ctx<R>
         .route("/v1/questions/{id}/answer", post(answer::<R>))
         .route("/v1/proactive", get(proactive::<R>))
         .route("/v1/state/{kind}", get(state::<R>))
+        .merge(super::collective::routes(Router::new()))
 }
 
 fn refused(r: Refusal) -> Response {
@@ -36,16 +37,23 @@ fn refused(r: Refusal) -> Response {
     error_response(&RequestError::new(r.status, kind, r.code, r.message))
 }
 
-fn args(query: HashMap<String, String>) -> Value {
+pub(super) fn args(query: HashMap<String, String>) -> Value {
     Value::Object(query.into_iter().map(|(k, v)| (k, Value::String(v))).collect())
 }
 
-async fn access<R: tauri::Runtime>(ctx: &Ctx<R>, headers: &HeaderMap, cost: usize) -> Result<Access, Response> {
+pub(super) async fn access<R: tauri::Runtime>(ctx: &Ctx<R>, headers: &HeaderMap, cost: usize) -> Result<Access, Response> {
     let (data, key) = authorize(ctx, headers, cost).await.map_err(|e| error_response(&e))?;
     Access::of(data, Some(&key), true).map_err(refused)
 }
 
-fn answer_with(result: Result<Value, Refusal>) -> Response {
+pub(super) fn body_of(body: &Bytes) -> Result<Value, Response> {
+    if body.is_empty() {
+        return Ok(json!({}));
+    }
+    serde_json::from_slice(body).map_err(|_| error_response(&RequestError::invalid("invalid_json", crate::t!("core.serve.invalid_json"))))
+}
+
+pub(super) fn answer_with(result: Result<Value, Refusal>) -> Response {
     match result {
         Ok(v) => json_response(StatusCode::OK, &v),
         Err(r) => refused(r),
