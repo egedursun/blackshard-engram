@@ -17,6 +17,7 @@ export const SessionItem = memo(function SessionItem({
   time,
   timeIso,
   badge,
+  unread,
   onSelect,
   menuLabel,
   menu,
@@ -31,6 +32,7 @@ export const SessionItem = memo(function SessionItem({
   time: string;
   timeIso: string;
   badge?: string;
+  unread?: string;
   onSelect: () => void;
   menuLabel: string;
   menu: RowMenuItem[];
@@ -45,13 +47,14 @@ export const SessionItem = memo(function SessionItem({
             </Sparkles>
           )}
           {busy && <Loader2 className="size-3 shrink-0 animate-spin text-brand-cyan" aria-label={busyLabel} />}
-          <span data-title className="truncate text-[13.5px] font-medium text-foreground/90">
+          <span data-title className={cn("truncate text-[13.5px] font-medium", unread ? "text-foreground" : "text-foreground/90")}>
             {title}
           </span>
+          {unread && <span data-unread role="img" aria-label={unread} className="size-2 shrink-0 rounded-full bg-brand-cyan shadow-[0_0_0_3px_color-mix(in_oklab,var(--brand-cyan)_18%,transparent)]" />}
         </span>
         <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground/80 tabular-nums">
           <time dateTime={timeIso}>{time}</time>
-          {selfStarted && (
+          {selfStarted && title !== selfLabel && (
             <>
               <span aria-hidden="true">·</span>
               <span className="text-brand-lavender/90">{selfLabel}</span>

@@ -3,12 +3,12 @@
 @source "../";
 
 :root {
-  --panel-w: clamp(440px, 34vw, 540px);
+  --panel-w: clamp(440px, 34vw, 580px);
 }
 
-@media (min-width: 1800px) {
+@media (min-width: 2560px) {
   :root {
-    --panel-w: clamp(820px, 43vw, 940px);
+    --panel-w: clamp(860px, 34vw, 940px);
   }
 }
 

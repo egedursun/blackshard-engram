@@ -23,6 +23,7 @@ export function doingOf(p: Presence, lang: Lang): { text: string; tone: "calm" |
   if (!p.open) return { text: STATES.closed[lang], tone: "quiet" };
   if (p.approval) return { text: STATES.approval[lang], tone: "waiting" };
   if (p.animation && WAITING_TOOLS.has(p.animation)) return { text: STATES.robotsWait[lang], tone: "waiting", robots: true };
+  if (p.robots.length > 0 && (!p.animation || p.animation === "idle") && !p.answering) return { text: STATES.robotsWait[lang], tone: "waiting", robots: true };
   const phrase = phraseOf(p.animation, lang);
   if (phrase) return { text: phrase, tone: p.animation === "sleep" ? "quiet" : "busy" };
   if (p.answering) return { text: STATES.writing[lang], tone: "busy" };
@@ -90,7 +91,7 @@ export function StatusLayer() {
   if (phase !== "open") return null;
   const doing = doingOf(presence, lang);
   const meters = metersOf(presence, lang);
-  const name = presence.name || c.state.world?.name || "Engram";
+  const name = presence.name || c.state.world?.name || tr("agent");
   return createPortal(
     <>
       <div className="pointer-events-none fixed top-4 left-4 z-[5]">

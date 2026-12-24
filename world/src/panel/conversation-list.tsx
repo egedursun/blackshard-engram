@@ -32,6 +32,7 @@ const Row = memo(function Row({ c: conv, active, busy, queued }: { c: Conversati
   const tr = useTr();
   const lang = usePanel((p) => p.ui.lang);
   const id = conv.conversation_id;
+  const unread = usePanel((p) => p.ui.unread.includes(id));
   const menu = useMemo(
     () => [
       { icon: Pencil, label: tr("rename"), onSelect: () => c.startRename(id) },
@@ -51,6 +52,7 @@ const Row = memo(function Row({ c: conv, active, busy, queued }: { c: Conversati
       time={relative(lang, conv.updated_at, c.now())}
       timeIso={new Date(conv.updated_at).toISOString()}
       badge={queued ? tr("queued") : undefined}
+      unread={unread ? tr("unread") : undefined}
       onSelect={() => void c.select(id)}
       menuLabel={tr("options")}
       menu={menu}

@@ -58,7 +58,32 @@ export type Ui = {
   speaker: string | null;
   keyPerson: boolean;
   editingSpeaker: boolean;
+  unread: number[];
 };
+
+export function paired(list: MessageView[]): MessageView[] {
+  const firstAnswer = new Map<string, number>();
+  for (const m of list) if (m.role === "agent" && m.job_id && !firstAnswer.has(m.job_id)) firstAnswer.set(m.job_id, m.seq);
+  if (!firstAnswer.size) return list;
+  const held = new Map<string, MessageView[]>();
+  const out: MessageView[] = [];
+  let moved = false;
+  for (const m of list) {
+    const answer = m.role === "person" && m.job_id ? firstAnswer.get(m.job_id) : undefined;
+    if (answer !== undefined && answer > m.seq && list.some((x) => x.seq > m.seq && x.seq < answer && x.role === "agent")) {
+      held.set(m.job_id!, [...(held.get(m.job_id!) ?? []), m]);
+      moved = true;
+      continue;
+    }
+    if (m.role === "agent" && m.job_id && held.has(m.job_id)) {
+      out.push(...held.get(m.job_id)!);
+      held.delete(m.job_id);
+    }
+    out.push(m);
+  }
+  for (const rest of held.values()) out.push(...rest);
+  return moved ? out : list;
+}
 
 function systemNotify(doc: Document): Notify {
   return (title, body) => {
@@ -111,6 +136,7 @@ export class PanelController {
   private frame: Frame;
   private nextKey = 1;
   private asked = false;
+  private told = new Set<number>();
   private chosen = false;
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
   private offlineTimer: ReturnType<typeof setTimeout> | null = null;
@@ -151,6 +177,7 @@ export class PanelController {
       speaker: null,
       keyPerson: false,
       editingSpeaker: false,
+      unread: [],
     };
     this.doc.documentElement.lang = this.ui.lang;
     this.doc.addEventListener("visibilitychange", () => this.say({ type: "visibility", visible: !this.doc.hidden }));
@@ -186,7 +213,7 @@ export class PanelController {
   messageIds(): number[] {
     const list = this.state.messages;
     if (list === this.idsCache.from) return this.idsCache.ids;
-    const ids = list.map((m) => m.message_id);
+    const ids = paired(list).map((m) => m.message_id);
     const byId = new Map(list.map((m) => [m.message_id, m] as const));
     this.idsCache = { from: list, ids: sameIds(ids, this.idsCache.ids) ? this.idsCache.ids : ids, byId };
     return this.idsCache.ids;
@@ -212,7 +239,7 @@ export class PanelController {
     for (const id of ids) {
       const m = this.idsCache.byId.get(id)!;
       const day = dayKey(m.created_at);
-      const head = !prev || prev.role !== m.role || dayKey(prev.created_at) !== day || m.created_at - prev.created_at > GROUP_MS;
+      const head = !prev || prev.role !== m.role || dayKey(prev.created_at) !== day || m.created_at - prev.created_at > GROUP_MS || (m.role === "agent" && prev.job_id !== m.job_id);
       if (head && prevRow) prevRow.tail = true;
       if (!prev || dayKey(prev.created_at) !== day) rows.push({ kind: "day", key: day, at: m.created_at });
       prevRow = { kind: "message", id, head, tail: false };
@@ -325,7 +352,7 @@ export class PanelController {
     this.removals.clear();
     if (this.sendingTimer) clearTimeout(this.sendingTimer);
     this.sendingTimer = null;
-    this.ui = { ...this.ui, activityOpen: false, pending: [], draft: "", renaming: null, listReady: false, listError: null, searching: false, loadingMessages: false, toasts: [], sending: false, speaker: null, keyPerson: false, editingSpeaker: false };
+    this.ui = { ...this.ui, activityOpen: false, pending: [], draft: "", renaming: null, listReady: false, listError: null, searching: false, loadingMessages: false, toasts: [], sending: false, speaker: null, keyPerson: false, editingSpeaker: false, unread: [] };
   }
 
   private moved(): void {
@@ -495,6 +522,11 @@ export class PanelController {
         return;
       }
       const e = env.event;
+      if (e.type === "message" && e.role === "agent" && e.status === "done" && e.conversation_id !== this.state.selected && !this.told.has(e.message_id) && this.snapshots > 0) {
+        this.told.add(e.message_id);
+        this.markUnread(e.conversation_id, e.text);
+        changed = true;
+      }
       if (e.type === "conversation_gone") this.removals.delete(e.conversation_id);
       if (e.type === "conversation" && this.removals.has(e.conversation_id)) this.state.conversations = this.state.conversations.filter((x) => x.conversation_id !== e.conversation_id);
       if (fx.changed.size) changed = true;
@@ -558,9 +590,22 @@ export class PanelController {
     this.emit();
   }
 
+  private markUnread(conversation: number, text: string): void {
+    if (!this.ui.unread.includes(conversation)) this.ui = { ...this.ui, unread: [...this.ui.unread, conversation] };
+    const own = this.state.conversations.find((x) => x.conversation_id === conversation)?.self_started ?? false;
+    const preview = text.replace(/\s+/g, " ").trim();
+    this.toast({
+      tone: "info",
+      title: own ? this.tr("wroteOnItsOwn") : this.tr("notifyWrote"),
+      body: preview.length > 140 ? `${preview.slice(0, 139)}…` : preview || undefined,
+      action: { label: this.tr("openChat"), run: () => void this.select(conversation) },
+    });
+  }
+
   async select(id: number | null): Promise<void> {
     const s = this.state;
     this.chosen = true;
+    if (id !== null && this.ui.unread.includes(id)) this.ui = { ...this.ui, unread: this.ui.unread.filter((x) => x !== id) };
     s.selected = id;
     s.messages = [];
     s.olderOffset = null;
