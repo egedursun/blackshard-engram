@@ -34,6 +34,7 @@ function snapshot(actors: ActorView[]): ServerEvent {
       alive: true,
       hooks: "linked",
       warning: null,
+      engram: null,
     },
     jobs: [],
     actors,
