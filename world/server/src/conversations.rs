@@ -227,6 +227,11 @@ pub async fn upload(
     if bytes.len() > app.rules.attachments_total_bytes {
         return failure(Code::FilesTooLarge);
     }
+    let kept = messages::world_bytes(&app.db(), session.world_id).unwrap_or(0);
+    if kept + bytes.len() as i64 > app.rules.world_files_bytes {
+        app.note("world_files_full", &[("world", crate::log::Field::Num(session.world_id))]);
+        return failure(Code::FilesTooLarge);
+    }
     let name: String = file_name(asked.name.as_deref()).chars().take(app.rules.rename_chars).collect();
     let mime = headers
         .get(CONTENT_TYPE)
