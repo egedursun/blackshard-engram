@@ -957,7 +957,7 @@ impl Fake {
                         self.spawn_robot(&job, &run_id, index, robot);
                     }
                 }
-                self.write_artifact(&tool);
+                self.write_artifact(tool);
                 if hooked {
                     let _ = self.tool_end(&job, &call_id, &tool.name, "done", &tool.result).await;
                 }
