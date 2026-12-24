@@ -8,6 +8,9 @@ import { ComputerLive, computerAction } from "../ui/chat/computer-live";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 import { cn } from "../ui/utils";
 import { RobotDialog, RobotStatusIcon, robotLine, robotName, rowStatus, useNow } from "./crew";
+import { JobStop, useJobOutput } from "./background";
+import { onChange } from "./controls-api";
+import { useControlWords } from "./controls-words";
 import { agentOf } from "./engram";
 import { useController, usePanel, useTr } from "./hooks";
 import type { Key, Lang } from "./strings";
@@ -56,29 +59,34 @@ function JobIcon({ job, className }: { job: ShellJobView; className?: string }) 
 
 export function JobDialog({ job, onClose }: { job: ShellJobView; onClose: () => void }) {
   const tr = useTr();
+  const w = useControlWords();
   const lang = usePanel((p) => p.ui.lang);
-  const now = useNow(job.status === "running");
+  const full = useJobOutput(job.id);
+  const shown: ShellJobView = full ? { ...job, status: full.status, exit_code: full.exit_code, ended_at: full.ended_at ?? job.ended_at } : job;
+  const output = full ? full.text : job.output;
+  const now = useNow(shown.status === "running");
   const box = useRef<HTMLPreElement>(null);
   useEffect(() => {
     const el = box.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [job.output]);
+  }, [output]);
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-[760px]">
-        <div data-job-dialog className="flex h-[min(600px,calc(100vh-6rem))] flex-col">
+        <div data-job-dialog data-job-source={full ? "blackshard" : "seen"} className="flex h-[min(600px,calc(100vh-6rem))] flex-col">
           <div className="flex shrink-0 items-start gap-3 border-b border-border/70 py-4 pr-14 pl-6">
             <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-brand-cyan/10 text-brand-cyan ring-1 ring-inset ring-brand-cyan/25">
               <SquareTerminal className="size-4" aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-1">
               <DialogTitle className="font-mono text-[14px] leading-6 [overflow-wrap:anywhere]">{firstLine(job.command)}</DialogTitle>
-              <DialogDescription className="mt-0.5 text-[12px] [overflow-wrap:anywhere] tabular-nums">{[jobLine(job, now, tr, lang), job.cwd].filter(Boolean).join(" · ")}</DialogDescription>
+              <DialogDescription data-job-line className="mt-0.5 text-[12px] [overflow-wrap:anywhere] tabular-nums">{[jobLine(shown, now, tr, lang), job.cwd].filter(Boolean).join(" · ")}</DialogDescription>
             </div>
+            {shown.status === "running" && <JobStop id={job.id} name={firstLine(job.command)} />}
           </div>
-          <p className="shrink-0 px-6 pt-3 pb-1 text-[11.5px] font-medium text-muted-foreground">{tr("jobOutputSeen")}</p>
+          <p className="shrink-0 px-6 pt-3 pb-1 text-[11.5px] font-medium text-muted-foreground">{full ? w.activity.output : tr("jobOutputSeen")}</p>
           <pre ref={box} data-job-output className="min-h-0 flex-1 overflow-auto bg-background/60 px-6 py-3 font-mono text-[12px] leading-5 whitespace-pre-wrap [overflow-wrap:anywhere] text-foreground/85 scrollbar-thin">
-            {job.output || <span className="text-muted-foreground">{job.status === "running" ? tr("jobNoOutputYet") : tr("jobNoOutput")}</span>}
+            {output || <span className="text-muted-foreground">{shown.status === "running" ? tr("jobNoOutputYet") : tr("jobNoOutput")}</span>}
           </pre>
         </div>
       </DialogContent>
@@ -97,6 +105,7 @@ function useBackground(): BackgroundView | null {
   const [view, setView] = useState<{ at: number; view: BackgroundView } | null>(null);
   const [tick, setTick] = useState(0);
   const busy = !!view && (view.view.robots.some((r) => r.status === "running") || view.view.jobs.some((j) => j.status === "running"));
+  useEffect(() => onChange("background", () => setTick((n) => n + 1)), []);
   useEffect(() => {
     if (!busy) return;
     const id = setInterval(() => setTick((n) => n + 1), 5000);

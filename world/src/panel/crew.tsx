@@ -10,6 +10,8 @@ import { Trace, type TraceStep } from "../ui/chat/trace";
 import { cn } from "../ui/utils";
 import { humanTool } from "../presence/human";
 import { useController, usePanel, useTr } from "./hooks";
+import { HelperNote, RobotStop } from "./background";
+import { onChange } from "./controls-api";
 import type { Key, Lang } from "./strings";
 
 const CREW_POLL_MS = 2_500;
@@ -157,6 +159,7 @@ export function RobotDialog({ robot, name, onClose }: { robot: CrewView; name: s
   const lang = usePanel((p) => p.ui.lang);
   const status = rowStatus(robot.status);
   const now = useNow(status === "running");
+  const controls = robot.run_id !== null && robot.index !== null;
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-[720px]">
@@ -171,6 +174,7 @@ export function RobotDialog({ robot, name, onClose }: { robot: CrewView; name: s
                 <RobotStatusIcon status={status} /> {robotLine(robot, now, tr, lang)}
               </DialogDescription>
             </div>
+            {controls && status === "running" && <RobotStop run={robot.run_id!} index={robot.index!} title={name} />}
           </div>
           <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-6 py-4 scrollbar-thin">
             {robot.prompt && <Brief text={robot.prompt} />}
@@ -183,6 +187,7 @@ export function RobotDialog({ robot, name, onClose }: { robot: CrewView; name: s
             )}
             {status !== "running" && !robot.report && <p className="text-[12.5px] text-muted-foreground">{tr("crewNoReport")}</p>}
           </div>
+          {controls && <HelperNote run={robot.run_id!} index={robot.index!} running={status === "running"} />}
         </div>
       </DialogContent>
     </Dialog>
@@ -283,6 +288,16 @@ export function useCrew(job: string, live: boolean): CrewView[] | null {
       clearTimeout(timer);
     };
   }, [c, job, live, pulse]);
+  useEffect(
+    () =>
+      onChange("background", () =>
+        c.api.robots(job).then(
+          (list) => setCrew(list),
+          () => undefined,
+        ),
+      ),
+    [c, job],
+  );
   useEffect(() => {
     if (!working) return;
     let on = true;

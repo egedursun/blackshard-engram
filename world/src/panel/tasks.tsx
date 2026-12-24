@@ -13,7 +13,8 @@ import { nameOf } from "./engram";
 import { useController, usePanel, useTr } from "./hooks";
 import { relative, type Key } from "./strings";
 import { ConfirmStop, type Pending } from "./confirm-stop";
-import { controls, onChange, type TaskStatus } from "./controls-api";
+import { useBackgroundWait } from "./background";
+import { controls, type TaskStatus } from "./controls-api";
 import { useControlWords } from "./controls-words";
 import { problemOf, sayProblem } from "./library-api";
 
@@ -86,7 +87,7 @@ function TasksDialog({ onClose }: { onClose: () => void }) {
       on = false;
     };
   }, [attempt]);
-  useEffect(() => onChange("tasks", () => setAttempt((n) => n + 1)), []);
+  useBackgroundWait(() => setAttempt((n) => n + 1));
   const setStatus = (task: TaskItem, status: TaskStatus) =>
     controls.taskStatus(task.id, status).then(() => {
       setTasks((list) => (list ?? []).map((t) => (t.id === task.id ? { ...t, status } : t)));

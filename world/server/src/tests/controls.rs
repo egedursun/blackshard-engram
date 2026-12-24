@@ -38,20 +38,12 @@ fn helper(run: &str, status: &str) -> Value {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn the_background_shows_only_this_worlds_commands_and_helpers_and_stops_them() {
+async fn background_commands_and_helpers_of_this_world_are_read_steered_and_stopped_and_others_answer_not_found() {
     let sc = scene(paced(20)).await;
     sc.fake.add_job(job("j-mine", "running"), "derleniyor\nbitti\n", "k1");
     sc.fake.add_job(job("j-app", "running"), "uygulama", "");
     sc.fake.add_run(helper("r-mine", "running"), json!([{ "type": "text", "text": "Buldum" }, { "type": "tool", "name": "web_search", "status": "done", "input": { "query": "fener\nayrıntı" } }]), "k1");
     sc.fake.add_run(helper("r-app", "running"), json!([]), "");
-
-    let (status, list) = call(&sc, Method::GET, "/api/background", None).await;
-    assert_eq!(status, 200, "{list}");
-    assert_eq!(list["jobs"].as_array().unwrap().len(), 1);
-    assert_eq!(list["jobs"][0]["id"], "j-mine");
-    assert_eq!(list["jobs"][0]["started_at"], 1_000);
-    assert!(list["jobs"][0].get("sessionId").is_none() && list["jobs"][0].get("session_id").is_none());
-    assert_eq!((list["helpers"][0]["run_id"].clone(), list["helpers"][0]["status"].clone()), (json!("r-mine"), json!("running")));
 
     let (status, out) = call(&sc, Method::GET, "/api/shells/j-mine/output?since=0", None).await;
     assert_eq!(status, 200, "{out}");
@@ -73,7 +65,7 @@ async fn the_background_shows_only_this_worlds_commands_and_helpers_and_stops_th
     assert!(sc.fake.controls_asked().iter().any(|(m, p, b)| m == "POST" && p == "/v1/helpers/r-mine/0/message" && b["text"] == "Kısa tut"));
 
     let o = other(&sc).await;
-    assert_eq!(call_as(&sc, &o.cookie, Method::GET, "/api/background", None).await.1, json!({ "helpers": [], "jobs": [] }));
+    assert_eq!(call_as(&sc, &o.cookie, Method::GET, "/api/shells/j-mine/output", None).await.0, 404);
     let (status, refused) = call_as(&sc, &o.cookie, Method::POST, "/api/shells/j-mine/stop", None).await;
     assert_eq!((status, refused["error"]["code"].clone()), (404, json!("not_this_worlds")));
     assert_eq!(call_as(&sc, &o.cookie, Method::POST, "/api/helpers/r-mine/0/stop", None).await.0, 404);
@@ -84,7 +76,7 @@ async fn the_background_shows_only_this_worlds_commands_and_helpers_and_stops_th
     assert_eq!((status, stopped["stopped"].clone()), (200, json!(true)));
     assert_eq!(sc.fake.job_now("j-mine").unwrap()["status"], "stopped");
     assert_eq!(call(&sc, Method::POST, "/api/helpers/r-mine/0/stop", None).await.1["stopped"], 1);
-    let anonymous = sc.w.http.get(sc.w.url("/api/background")).send().await.unwrap();
+    let anonymous = sc.w.http.get(sc.w.url("/api/shells/j-mine/output")).send().await.unwrap();
     assert_eq!(anonymous.status(), 401);
 }
 

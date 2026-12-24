@@ -138,15 +138,6 @@ fn plain(part: &str) -> bool {
     !part.is_empty() && part.len() <= 80 && part.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
-async fn background(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
-    let (_, reach) = match reach_of(&app, &headers) {
-        Ok(r) => r,
-        Err(r) => return r,
-    };
-    let (helpers, jobs) = tokio::join!(ask(&app, &reach, Method::GET, "/v1/helpers", None), ask(&app, &reach, Method::GET, "/v1/shells", None));
-    answer(helpers.and_then(|h| jobs.map(|j| json!({ "helpers": list(&h, "helpers", helper_of), "jobs": list(&j, "jobs", job_of) }))))
-}
-
 #[derive(Debug, Default, Deserialize)]
 pub struct WaitQuery {
     #[serde(default)]
@@ -519,7 +510,6 @@ async fn forget(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<
 
 pub fn router(app: Arc<App>) -> Router {
     Router::new()
-        .route("/api/background", get(background))
         .route("/api/background/wait", get(background_wait))
         .route("/api/shells/{id}/output", get(shell_output))
         .route("/api/shells/{id}/stop", post(shell_stop))

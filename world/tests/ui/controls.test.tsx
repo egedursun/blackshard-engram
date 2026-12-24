@@ -1,9 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ControllerContext, usePanel } from "../../src/panel/hooks";
-import { RobotControls } from "../../src/panel/background";
+import { changed } from "../../src/panel/controls-api";
 import { LangContext } from "../../src/ui/i18n";
 import { ArtifactSourceProvider, ArtifactViewer, type Artifact, type ArtifactSource } from "../../src/ui/chat/artifact";
 import { seriousViolations } from "./axe";
@@ -42,41 +40,39 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const HELPER = { run_id: "run-1", index: 0, title: "Kaynak araştırması", prompt: "Deniz feneri üzerine üç kaynak bul", status: "running", steps: 2, tool: "web_search", report: null, started_at: NOW - 30_000, finished_at: null };
-const JOB = { id: "job-1", command: "npm test\n--watch", cwd: "/Users/deniz/proje", status: "running", exit_code: null, started_at: NOW - 20_000, finished_at: null, bytes: 12 };
+const ROBOT = { job_id: "w-robot", title: "Kaynak araştırması", index: 0, status: "running", started_at: NOW - 30_000, ended_at: null, report: null, run_id: "run-1", prompt: "Deniz feneri üzerine üç kaynak bul", steps: 2, tool: "web_search", background: true };
+const JOB = { id: "job-1", command: "npm test\n--watch", cwd: "/Users/deniz/proje", status: "running", exit_code: null, started_at: NOW - 20_000, ended_at: null, output: "görülen çıktı\n", seen_at: NOW };
+const FULL = { id: "job-1", command: "npm test\n--watch", cwd: "/Users/deniz/proje", status: "running", exit_code: null, started_at: NOW - 20_000, finished_at: null, bytes: 30 };
 
-function Lang({ children }: { children: ReactNode }) {
-  const lang = usePanel((p) => p.ui.lang);
-  return <LangContext.Provider value={lang}>{children}</LangContext.Provider>;
+async function withBackground(view: { robots: unknown[]; jobs: unknown[] }) {
+  const r = await rig({ messages: [msg({ message_id: 2, text: "Çalışıyorum.", job_id: "j9" })] });
+  (r.api as unknown as { background: () => Promise<unknown> }).background = vi.fn(async () => view);
+  r.push(snapshot());
+  await act(() => r.c.select(1));
+  act(() => changed("background"));
+  await act(async () => await new Promise((x) => setTimeout(x, 450)));
+  await settle();
+  const panel = r.$("[data-background]")!;
+  const toggle = panel.querySelector("button")!;
+  if (toggle.getAttribute("aria-expanded") !== "true") act(() => fireEvent.click(toggle));
+  return { r, panel };
 }
 
 describe("background work above the composer", () => {
-  it("lists the world's helpers and commands, shows a command's output and stops it after asking", async () => {
+  it("shows a command's whole output from BlackShard and stops it after asking", async () => {
     const calls = stub({
-      "GET /api/background": () => json({ helpers: [HELPER], jobs: [JOB] }),
-      "GET /api/shells/job-1/output": () => json({ job: JOB, output: "3 test geçti\n", offset: 13, more: false }),
+      "GET /api/shells/job-1/output": () => json({ job: FULL, output: "3 test geçti\n", offset: 13, more: false }),
       "POST /api/shells/job-1/stop": () => json({ stopped: true }),
     });
-    const r = await rig();
-    r.push(snapshot());
-    await settle();
-    const panel = r.$("[data-background]")!;
-    expect(panel).not.toBeNull();
-    expect(panel.textContent).toContain("2 iş arka planda");
-    await act(async () => fireEvent.click(within(panel).getByRole("button", { name: "Arka plandaki işleri göster ya da gizle" })));
-    expect(r.$("[data-background-helper=running]")!.textContent).toContain("Kaynak araştırması");
-    expect(r.$("[data-background-job=running]")!.textContent).toContain("npm test");
-    expect(r.$("[data-background-job=running]")!.textContent).not.toContain("--watch");
-    expect(panel.textContent).not.toContain("job-1");
-    expect(panel.textContent).not.toContain("run-1");
-    expect(await seriousViolations(panel)).toEqual([]);
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Çıktısını göster: npm test" })));
+    const { r } = await withBackground({ robots: [], jobs: [JOB] });
+    await act(async () => fireEvent.click(r.$('[data-background-job="running"]')!));
     await settle();
     const dialog = r.$("[data-job-dialog]")!;
-    expect(r.$("[data-job-output]")!.textContent).toContain("3 test geçti");
-    expect(dialog.textContent).toContain("/Users/deniz/proje");
-    expect(dialog.textContent).toContain("Çalışıyor");
-    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Durdur" })));
+    expect(dialog.getAttribute("data-job-source")).toBe("blackshard");
+    expect(r.$("[data-job-output]")!.textContent).toBe("3 test geçti\n");
+    expect(dialog.textContent).toContain("Çıktı");
+    expect(dialog.textContent).not.toContain("job-1");
+    await act(async () => fireEvent.click(r.$("[data-job-stop]")!));
     const confirm = r.$("[data-confirm-stop=job]")!;
     expect(confirm.textContent).toContain("Komut durdurulsun mu?");
     expect(confirm.textContent).toContain("“npm test” hemen sonlandırılır.");
@@ -85,74 +81,50 @@ describe("background work above the composer", () => {
     expect(calls.some((c) => c.method === "POST" && c.path === "/api/shells/job-1/stop")).toBe(true);
   });
 
-  it("opens a helper's transcript, sends it a note and stops it", async () => {
+  it("falls back to the output the agent has read when BlackShard can't give the whole of it", async () => {
+    stub({});
+    const { r } = await withBackground({ robots: [], jobs: [JOB] });
+    await act(async () => fireEvent.click(r.$('[data-background-job="running"]')!));
+    await settle();
+    const dialog = r.$("[data-job-dialog]")!;
+    expect(dialog.getAttribute("data-job-source")).toBe("seen");
+    expect(r.$("[data-job-output]")!.textContent).toBe("görülen çıktı\n");
+    expect(dialog.textContent).toContain("Ajanın okuduğu çıktı");
+    expect(await seriousViolations(dialog)).toEqual([]);
+  });
+
+  it("sends a robot a note and stops it from its dialog", async () => {
     const calls = stub({
-      "GET /api/background": () => json({ helpers: [HELPER], jobs: [] }),
-      "GET /api/helpers/run-1/0": () =>
-        json({
-          helper: HELPER,
-          blocks: [
-            { kind: "text", text: "İlk kaynağı buldum.", name: null, status: null, summary: null, from: null },
-            { kind: "tool", text: null, name: "web_search", status: "done", summary: "deniz feneri tarihi", from: null },
-            { kind: "steer", text: "Yalnızca Türkçe kaynaklar", name: null, status: null, summary: null, from: "person" },
-          ],
-        }),
       "POST /api/helpers/run-1/0/message": () => json({ state: "running" }),
       "POST /api/helpers/run-1/0/stop": () => json({ stopped: 1 }),
     });
-    const r = await rig();
-    r.push(snapshot());
+    const { r } = await withBackground({ robots: [ROBOT], jobs: [] });
+    await act(async () => fireEvent.click(r.$('[data-background-robot="running"]')!));
     await settle();
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Arka plandaki işleri göster ya da gizle" })));
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Aç: Kaynak araştırması" })));
-    await settle();
-    const dialog = r.$("[data-helper-dialog]")!;
-    expect(dialog.textContent).toContain("İlk kaynağı buldum.");
-    expect(dialog.textContent).toContain("deniz feneri tarihi");
-    expect(r.$("[data-helper-note]")!.textContent).toContain("Notun");
-    expect(r.$("[data-helper-brief]")!.textContent).toContain("Ondan istenen");
-    expect(r.$("[data-helper-line]")!.textContent).toContain("2 adım");
-    const field = within(dialog).getByRole("textbox", { name: "Yardımcıya not" });
+    const dialog = r.$("[data-robot-dialog]")!;
+    const form = dialog.querySelector("[data-helper-form]") as HTMLElement;
+    const field = within(form).getByRole("textbox", { name: "Yardımcıya not" });
+    expect(field.getAttribute("placeholder")).toContain("Çalışırken bir şey ekle");
     fireEvent.change(field, { target: { value: "Fotoğraf da ekle" } });
-    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Gönder" })));
+    await act(async () => fireEvent.click(within(form).getByRole("button", { name: "Gönder" })));
     await settle();
     expect(calls.find((c) => c.path === "/api/helpers/run-1/0/message")?.body).toEqual({ text: "Fotoğraf da ekle" });
     expect((field as HTMLInputElement).value).toBe("");
-    await act(async () => fireEvent.click(r.$("[data-helper-stop]")!));
-    expect(r.$("[data-confirm-stop=helper]")!.textContent).toContain("Yardımcı durdurulsun mu?");
+    await act(async () => fireEvent.click(r.$("[data-robot-stop]")!));
+    expect(r.$("[data-confirm-stop=helper]")!.textContent).toContain("“Kaynak araştırması”");
     await act(async () => fireEvent.click(r.$("[data-confirm-stop-action]")!));
     await settle();
     expect(calls.some((c) => c.method === "POST" && c.path === "/api/helpers/run-1/0/stop")).toBe(true);
   });
 
-  it("stays out of the way when nothing works in the background or BlackShard can't be read", async () => {
-    stub({ "GET /api/background": () => json({ helpers: [], jobs: [] }) });
-    const r = await rig();
-    r.push(snapshot());
+  it("offers to pick a finished robot up again, without a stop", async () => {
+    stub({});
+    const { r } = await withBackground({ robots: [{ ...ROBOT, status: "done", ended_at: NOW - 1_000, report: "Üç kaynak buldum." }], jobs: [] });
+    await act(async () => fireEvent.click(r.$('[data-background-robot="done"]')!));
     await settle();
-    expect(r.$("[data-background]")).toBeNull();
-  });
-
-  it("lets a robot of a message's crew be messaged and stopped", async () => {
-    const calls = stub({ "POST /api/helpers/run-9/2/message": () => json({ state: "resumed" }), "POST /api/helpers/run-9/2/stop": () => json({ stopped: 1 }) });
-    const r = await rig();
-    render(
-      <ControllerContext.Provider value={r.c}>
-        <Lang>
-          <RobotControls run="run-9" index={2} running title="Arşiv robotu" />
-        </Lang>
-      </ControllerContext.Provider>,
-    );
-    const form = r.$("[data-helper-form]")!;
-    fireEvent.change(within(form).getByRole("textbox", { name: "Yardımcıya not" }), { target: { value: "Sonra özetle" } });
-    await act(async () => fireEvent.click(within(form).getByRole("button", { name: "Gönder" })));
-    await settle();
-    expect(calls.find((c) => c.path === "/api/helpers/run-9/2/message")?.body).toEqual({ text: "Sonra özetle" });
-    await act(async () => fireEvent.click(r.$("[data-robot-stop]")!));
-    expect(r.$("[data-confirm-stop=helper]")!.textContent).toContain("“Arşiv robotu”");
-    await act(async () => fireEvent.click(r.$("[data-confirm-stop-action]")!));
-    await settle();
-    expect(calls.some((c) => c.path === "/api/helpers/run-9/2/stop")).toBe(true);
+    const dialog = r.$("[data-robot-dialog]")!;
+    expect(r.$("[data-robot-stop]")).toBeNull();
+    expect(within(dialog.querySelector("[data-helper-form]") as HTMLElement).getByRole("textbox").getAttribute("placeholder")).toContain("Kaldığı yerden devam etsin");
   });
 });
 
@@ -188,6 +160,27 @@ describe("the agent's own tasks", () => {
     await act(async () => fireEvent.click(r.$("[data-confirm-stop-action]")!));
     await settle();
     expect(calls.filter((c) => c.path === "/api/tasks/t1/status").at(-1)?.body).toEqual({ status: "cancelled" });
+  });
+});
+
+describe("tasks kept up to date", () => {
+  it("reload while the tasks are open when BlackShard says they changed", async () => {
+    let waits = 0;
+    const calls = stub({
+      "GET /api/made": () => json({ kind: "tasks", items: [{ id: "t1", title: "Raporu bitir", details: "", status: "open", due: null, updated_at: NOW, own: true }], total: 1, next_offset: null }),
+      "GET /api/background/wait": () => {
+        waits += 1;
+        if (waits === 1) return json({ cursor: "5", changed: false, tasks: false });
+        if (waits === 2) return json({ cursor: "6", changed: false, tasks: true });
+        return new Promise<Response>(() => {});
+      },
+    });
+    const r = await rig();
+    r.push(snapshot());
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Görevler" })));
+    await settle();
+    await waitFor(() => expect(calls.filter((c) => c.path.startsWith("/api/made?kind=tasks")).length).toBeGreaterThanOrEqual(2));
+    expect(calls.filter((c) => c.path.startsWith("/api/background/wait"))[1]?.path).toBe("/api/background/wait?after=5");
   });
 });
 

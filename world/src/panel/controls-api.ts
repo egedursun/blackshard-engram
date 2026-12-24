@@ -1,23 +1,13 @@
 import type { Text } from "../protocol";
 import { LibraryError, problemOf, sayProblem } from "./library-api";
 
-export type HelperStatus = "running" | "done" | "error" | "stopped";
-
-export type Helper = { run_id: string; index: number; title: string; prompt: string; status: HelperStatus; steps: number; tool: string | null; report: string | null; started_at: number; finished_at: number | null };
-
 export type JobStatus = "running" | "exited" | "stopped";
 
 export type Job = { id: string; command: string; cwd: string; status: JobStatus; exit_code: number | null; started_at: number; finished_at: number | null; bytes: number };
 
-export type Background = { helpers: Helper[]; jobs: Job[] };
-
 export type BackgroundWait = { cursor: string; changed: boolean; tasks: boolean };
 
 export type JobOutput = { job: Job; output: string; offset: number; more: boolean };
-
-export type HelperBlock = { kind: "text" | "tool" | "steer"; text: string | null; name: string | null; status: string | null; summary: string | null; from: string | null };
-
-export type HelperTranscript = { helper: Helper; blocks: HelperBlock[] };
 
 export type RewindMode = "both" | "chat" | "files";
 
@@ -67,11 +57,9 @@ async function call<T>(method: string, path: string, body?: unknown, signal?: Ab
 const part = encodeURIComponent;
 
 export const controls = {
-  background: () => call<Background>("GET", "/api/background"),
   wait: (after: string | null, signal?: AbortSignal) => call<BackgroundWait>("GET", after === null ? "/api/background/wait" : `/api/background/wait?after=${part(after)}`, undefined, signal),
   output: (id: string, since: number) => call<JobOutput>("GET", `/api/shells/${part(id)}/output?since=${since}`),
   stopJob: (id: string) => call<{ stopped: boolean }>("POST", `/api/shells/${part(id)}/stop`, {}),
-  transcript: (run: string, index: number) => call<HelperTranscript>("GET", `/api/helpers/${part(run)}/${index}`),
   note: (run: string, index: number, text: string) => call<{ state: "running" | "resumed" }>("POST", `/api/helpers/${part(run)}/${index}/message`, { text }),
   stopHelper: (run: string, index: number) => call<{ stopped: number }>("POST", `/api/helpers/${part(run)}/${index}/stop`, {}),
   taskStatus: (id: string, status: TaskStatus) => call<{ task: unknown }>("POST", `/api/tasks/${part(id)}/status`, { status }),
@@ -87,7 +75,7 @@ export const controls = {
 
 type Listener = () => void;
 
-const listeners = { tasks: new Set<Listener>(), background: new Set<Listener>() };
+const listeners = { background: new Set<Listener>() };
 
 export function onChange(kind: keyof typeof listeners, listener: Listener): () => void {
   listeners[kind].add(listener);
