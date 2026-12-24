@@ -49,6 +49,7 @@ zstd = "0.13"
 
 [dev-dependencies]
 http = "1"
+rusqlite = { version = "0.32", features = ["bundled", "trace"] }
 tempfile = "3"
 tower = { version = "0.5", features = ["util"] }
 tokio-tungstenite = "0.29"

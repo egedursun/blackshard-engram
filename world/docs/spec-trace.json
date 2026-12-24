@@ -5710,7 +5710,7 @@
      "has": "pub fn affects"
     },
     {
-     "at": "server/src/rules.rs:543",
+     "at": "server/src/rules.rs:623",
      "has": "pub const NONE_AFFECTED"
     }
    ],
@@ -6940,7 +6940,7 @@
      "has": "fn new_act"
     },
     {
-     "at": "server/src/rules.rs:542",
+     "at": "server/src/rules.rs:622",
      "has": "pub const SELF_SOURCE"
     }
    ],
@@ -7637,7 +7637,7 @@
      "has": "actors.insert("
     },
     {
-     "at": "server/src/rules.rs:503",
+     "at": "server/src/rules.rs:583",
      "has": "pub const AGENT_HOME"
     }
    ],
@@ -9100,7 +9100,7 @@
      "has": "pub fn after"
     },
     {
-     "at": "server/src/rules.rs:564",
+     "at": "server/src/rules.rs:644",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -9477,7 +9477,7 @@
    "text": "What a wake does (tools, live) is in the activity log with source wake.",
    "impl": [
     {
-     "at": "server/src/store.rs:449",
+     "at": "server/src/store.rs:453",
      "has": "params![a.world_id, a.job_id,"
     }
    ],
@@ -10011,7 +10011,7 @@
      "has": "pub(crate) async fn caller"
     },
     {
-     "at": "server/src/rules.rs:497",
+     "at": "server/src/rules.rs:577",
      "has": "pub const META_JOB"
     }
    ],
@@ -10797,7 +10797,7 @@
      "has": "pub fn set_wake"
     },
     {
-     "at": "server/src/rules.rs:564",
+     "at": "server/src/rules.rs:644",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -10919,7 +10919,7 @@
    "text": "Stored times are UTC epoch milliseconds.",
    "impl": [
     {
-     "at": "server/src/db.rs:408",
+     "at": "server/src/db.rs:420",
      "has": "pub fn now_ms"
     }
    ],
@@ -10936,15 +10936,15 @@
    "text": "Long texts are zstd-compressed.",
    "impl": [
     {
-     "at": "server/src/db.rs:565",
+     "at": "server/src/db.rs:577",
      "has": "pub fn stored_text"
     },
     {
-     "at": "server/src/db.rs:581",
+     "at": "server/src/db.rs:593",
      "has": "pub fn pack_messages"
     },
     {
-     "at": "server/src/store.rs:711",
+     "at": "server/src/store.rs:707",
      "has": "params![conversation_id, role,"
     }
    ],
@@ -11242,7 +11242,7 @@
      "has": "CREATE TABLE hook_events ("
     },
     {
-     "at": "server/src/store.rs:570",
+     "at": "server/src/store.rs:566",
      "has": "pub fn prune_events"
     },
     {
@@ -11267,19 +11267,19 @@
    "text": "The schema version is kept; migrations run at open, in order, after a backup; a failed one leaves the version.",
    "impl": [
     {
-     "at": "server/src/db.rs:504",
+     "at": "server/src/db.rs:516",
      "has": "pub fn migrate"
     },
     {
-     "at": "server/src/db.rs:330",
+     "at": "server/src/db.rs:338",
      "has": "pub const MIGRATIONS"
     },
     {
-     "at": "server/src/db.rs:519",
+     "at": "server/src/db.rs:531",
      "has": "prune_backups(path, KEPT_BACKUPS);"
     },
     {
-     "at": "server/src/rules.rs:491",
+     "at": "server/src/rules.rs:571",
      "has": "pub const KEPT_BACKUPS"
     }
    ],
@@ -11304,7 +11304,7 @@
      "has": "struct Copy"
     },
     {
-     "at": "server/src/store.rs:498",
+     "at": "server/src/store.rs:494",
      "has": "pub fn unbody_running"
     },
     {
@@ -11331,7 +11331,7 @@
    "text": "Records are never deleted automatically by age (only hook_events are pruned).",
    "impl": [
     {
-     "at": "server/src/store.rs:570",
+     "at": "server/src/store.rs:566",
      "has": "pub fn prune_events"
     },
     {
@@ -11352,11 +11352,11 @@
    "text": "The data size is shown in the settings.",
    "impl": [
     {
-     "at": "server/src/db.rs:551",
+     "at": "server/src/db.rs:563",
      "has": "pub fn size(conn: &Connection, data_dir: &Path)"
     },
     {
-     "at": "server/src/db.rs:562",
+     "at": "server/src/db.rs:574",
      "has": "pages * page + wal + kept + bytes_in(&data_dir.join(FILES_DIR))"
     },
     {
@@ -11930,11 +11930,11 @@
    "text": "The database file (and folder) is created with user-only permissions.",
    "impl": [
     {
-     "at": "server/src/db.rs:412",
+     "at": "server/src/db.rs:424",
      "has": "pub fn private_dir"
     },
     {
-     "at": "server/src/db.rs:422",
+     "at": "server/src/db.rs:434",
      "has": "pub fn private_file"
     }
    ],
@@ -15025,7 +15025,7 @@
      "has": "let Some"
     },
     {
-     "at": "server/src/store.rs:517",
+     "at": "server/src/store.rs:513",
      "has": "pub fn body_settings"
     }
    ],
@@ -15569,7 +15569,7 @@
      "has": "let earlier"
     },
     {
-     "at": "server/src/store.rs:553",
+     "at": "server/src/store.rs:549",
      "has": "pub fn event_answer"
     },
     {
@@ -15655,7 +15655,7 @@
    "text": "If the server restarts mid-hold, BlackShard runs the tool and the job goes on bodiless.",
    "impl": [
     {
-     "at": "server/src/store.rs:498",
+     "at": "server/src/store.rs:494",
      "has": "pub fn unbody_running"
     },
     {
@@ -15676,7 +15676,7 @@
    "text": "A once-a-minute sweep frees copies owned by no living job.",
    "impl": [
     {
-     "at": "server/src/body.rs:1703",
+     "at": "server/src/body.rs:1668",
      "has": "pub fn body_sweep"
     },
     {
@@ -15736,7 +15736,7 @@
      "has": "self.note("
     },
     {
-     "at": "server/src/store.rs:904",
+     "at": "server/src/store.rs:900",
      "has": "pub fn keep_quiet("
     }
    ],
@@ -16513,7 +16513,7 @@
    "text": "Killing the server mid-hold lets the tool run (hook fails open) and no item stays held after restart.",
    "impl": [
     {
-     "at": "server/src/store.rs:498",
+     "at": "server/src/store.rs:494",
      "has": "pub fn unbody_running"
     },
     {
@@ -16710,11 +16710,11 @@
    "text": "The same event_id arriving twice runs the tool once.",
    "impl": [
     {
-     "at": "server/src/store.rs:553",
+     "at": "server/src/store.rs:549",
      "has": "pub fn event_answer"
     },
     {
-     "at": "server/src/store.rs:562",
+     "at": "server/src/store.rs:558",
      "has": "pub fn save_event"
     }
    ],
@@ -16752,7 +16752,7 @@
    "text": "Two profiles open at once keep their persons, jobs and records apart.",
    "impl": [
     {
-     "at": "server/src/store.rs:562",
+     "at": "server/src/store.rs:558",
      "has": "pub fn save_event"
     }
    ],
@@ -16774,7 +16774,7 @@
      "has": "async fn live"
     },
     {
-     "at": "server/src/rules.rs:543",
+     "at": "server/src/rules.rs:623",
      "has": "pub const NONE_AFFECTED"
     }
    ],
@@ -17167,7 +17167,7 @@
      "has": "let external"
     },
     {
-     "at": "server/src/rules.rs:505",
+     "at": "server/src/rules.rs:585",
      "has": "pub const PLASMA_CORE"
     }
    ],
@@ -17806,7 +17806,7 @@
      "has": "priority_app_chat:"
     },
     {
-     "at": "server/src/rules.rs:575",
+     "at": "server/src/rules.rs:655",
      "has": "assert!(RULES.priority_chat <"
     },
     {
@@ -18242,7 +18242,7 @@
      "has": ".route(\"/api/activity\","
     },
     {
-     "at": "server/src/rules.rs:483",
+     "at": "server/src/rules.rs:563",
      "has": "pub const COOKIE"
     },
     {
@@ -24670,7 +24670,7 @@
      "has": "room: { max: 9"
     },
     {
-     "at": "server/src/rules.rs:523",
+     "at": "server/src/rules.rs:603",
      "has": "pub const ROOM_PEOPLE_MAX: usize = 9;"
     }
    ],
