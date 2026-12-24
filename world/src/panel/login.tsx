@@ -23,6 +23,10 @@ export function cliAdd(lang: Lang): string {
   return `engram-world-server connection-add "${t(lang, "cliProfileName")}" http://127.0.0.1:7731`;
 }
 
+const HEADLINE: Partial<Record<Code, Key>> = {
+  key_other_profile: "headKeyOtherProfile",
+};
+
 const FIX: Partial<Record<Code, Key>> = {
   invalid_key: "fixInvalidKey",
   key_invalidated: "fixKeyInvalidated",
@@ -33,6 +37,11 @@ const FIX: Partial<Record<Code, Key>> = {
   rate_limited: "fixRateLimited",
   unknown_connection: "fixUnknownConnection",
 };
+
+export function splitReason(text: string): { head: string; rest: string } {
+  const m = /^(.+?[.!?])\s+(\S[\s\S]*)$/.exec(text.trim());
+  return m ? { head: m[1], rest: m[2].trim() } : { head: text.trim(), rest: "" };
+}
 
 function Brand({ title, body, compact = false }: { title: string; body: string; compact?: boolean }) {
   if (compact)
@@ -123,6 +132,10 @@ export function Login() {
     };
   }, [c, kept, chosen]);
   const movable = local && error?.code === "key_other_profile" && chosen !== "";
+  const split = error ? splitReason(say(lang, error)) : null;
+  const headline = error ? HEADLINE[error.code] : undefined;
+  const reason = split && headline ? { head: tr(headline), rest: split.rest } : split;
+  const howTo = [reason?.rest, fix ? tr(fix) : null].filter((x): x is string => Boolean(x));
   return (
     <div className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto px-6 scrollbar-thin", error ? "pt-6 pb-6" : "pt-10 pb-8")}>
       <form
@@ -144,13 +157,8 @@ export function Login() {
           {error && (
             <Alert tone="destructive" id="login-error" className="px-3.5 py-2.5">
               <span data-login-error className="block font-medium">
-                {say(lang, error)}
+                {reason?.head}
               </span>
-              {(keptLine || fix) && (
-                <span data-login-fix className="mt-0.5 block text-foreground/75">
-                  {[keptLine, fix ? tr(fix) : null].filter(Boolean).join(" ")}
-                </span>
-              )}
               {(saved || movable) && (
                 <span className="mt-2 flex flex-wrap gap-2">
                   {saved && (
@@ -166,6 +174,15 @@ export function Login() {
                 </span>
               )}
             </Alert>
+          )}
+          {howTo.length > 0 && (
+            <Disclosure label={tr("fixHow")} tone="muted" className="-mt-1">
+              <div data-login-fix className="space-y-1.5 rounded-lg bg-background/50 px-3 py-2 text-[12px] leading-5 text-muted-foreground ring-1 ring-inset ring-border/60">
+                {howTo.map((line) => (
+                  <p key={line}>{line}</p>
+                ))}
+              </div>
+            </Disclosure>
           )}
           {!error && (
             <div>
@@ -207,7 +224,11 @@ export function Login() {
           <Button type="submit" className="h-10 w-full" disabled={busy || connections.length === 0 || !key.trim()}>
             {busy ? <Loader2 className="animate-spin" /> : <LogIn />} {busy ? tr("signingIn") : tr("signIn")}
           </Button>
-          {!keptLine && (
+          {keptLine ? (
+            <p data-login-kept className="text-center text-[12px] leading-5 text-muted-foreground">
+              {keptLine}
+            </p>
+          ) : (
             <p data-key-note className="text-center text-[12px] leading-5 text-muted-foreground">
               {tr("keyNote")}
             </p>

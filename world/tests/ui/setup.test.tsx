@@ -341,11 +341,12 @@ describe("a key that may be fine at the wrong address", () => {
     };
     localStorage.setItem("engram-world-connection", "7");
     const r = await rig({ signed: false, setup: { ...SETUP, connections: [{ connection_id: 7, name: "Ev", base_url: "http://127.0.0.1:7731", created_at: 1, worlds: 1, engram: null }] }, deps: { keys } });
-    r.api.login.mockRejectedValueOnce(new ApiError(401, text("key_other_profile", "Bu adresteki BlackShard bu bağlantının profili olmayabilir.")));
+    r.api.login.mockRejectedValueOnce(new ApiError(401, text("key_other_profile", "Bu adresteki BlackShard anahtarı tanımıyor; adres artık başka bir profile ait olabilir.")));
     open();
     r.api.checks.mockResolvedValue({ connection_id: 7, api: "ok", api_detail: "on", blackshard_mcp: "on", mcp: "ok", mcp_refused: false, hooks: "ok", hook_state: "linked", hook_protocol: 1, blackshard_hook_protocol: 1, person: "failed", keys: 1, keys_refused: true });
     await settle();
-    expect(r.$("[data-login-error]")!.textContent).toBe("Bu adresteki BlackShard bu bağlantının profili olmayabilir.");
+    expect(r.$("[data-login-error]")!.textContent).toBe("Bu adresteki BlackShard anahtarı tanımıyor; adres artık başka bir profile ait olabilir.");
+    fireEvent.click(screen.getByRole("button", { name: "Nasıl düzeltirim?" }));
     expect(r.$("[data-login-fix]")!.textContent).toContain("Evren ayarları → Sunucu ve bağlantılar'da bu bağlantıyı düzenleyip");
     expect(keys.clear).not.toHaveBeenCalled();
     expect(await screen.findByRole("button", { name: /Kayıtlı anahtarla yeniden gir/ })).not.toBeNull();

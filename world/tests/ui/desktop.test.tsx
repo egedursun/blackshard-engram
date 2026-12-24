@@ -181,7 +181,7 @@ describe("signing in quietly", () => {
   it.each([
     ["invalid_key", "Anahtar geçersiz."],
     ["key_expired", "Bu anahtarın süresi dolmuş."],
-    ["key_other_profile", "Bu adresteki BlackShard bu bağlantının profili olmayabilir."],
+    ["key_other_profile", "Bu adresteki BlackShard anahtarı tanımıyor; adres artık başka bir profile ait olabilir."],
   ])("keeps the kept key on %s, since the address may be wrong or the key may be extended", async (code, words) => {
     const keys = await refusedWith(401, code, words);
     expect(keys.clear).not.toHaveBeenCalled();
@@ -213,7 +213,7 @@ describe("signing in quietly", () => {
     r.push(snapshot());
     r.push({ type: "world_state", world_id: 1, name: "", open: false, reason: text(code, "Anahtar kabul edilmedi.") });
     await settle();
-    expect(r.$("[data-login-error]")!.textContent).toBe("Anahtar kabul edilmedi.");
+    expect(r.$("[data-login-error]")!.textContent).toBe(code === "key_other_profile" ? "Bu adresteki BlackShard anahtarı tanımıyor; adres artık başka bir profile ait olabilir." : "Anahtar kabul edilmedi.");
     expect(keys.clear).not.toHaveBeenCalled();
     expect(keys.kept.get(7)).toBe("bsk_kept");
     r.api.login.mockResolvedValueOnce({ world_id: 1, connection_id: 7 });
@@ -242,7 +242,10 @@ describe("a key that ends mid-session", () => {
     expect(r.c.state.phase).toBe("login");
     expect(r.$("[data-login-error]")!.textContent).toBe("Bu anahtarın süresi dolmuş.");
     expect(await screen.findByRole("button", { name: /Kayıtlı anahtarla yeniden gir/ })).not.toBeNull();
-    expect(r.$("[data-login-fix]")!.textContent).toContain(kept);
+    expect(r.$("#login-error")!.textContent).not.toContain(kept);
+    expect(r.$("[data-login-kept]")!.textContent).toContain(kept);
+    expect(r.$("[data-login-fix]")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Nasıl düzeltirim?" }));
     expect(r.$("[data-login-fix]")!.textContent).toContain("“Kayıtlı anahtarla yeniden gir”e bas");
     expect(keys.kept.get(7)).toBe("bsk_kept");
   });
@@ -268,14 +271,14 @@ describe("a key that ends mid-session", () => {
     const keys = memoryKeys({ 7: "bsk_kept" }, "session");
     localStorage.setItem(LAST_CONNECTION_KEY, "7");
     const r = await rig({ deps: { keys } });
-    r.api.session.mockResolvedValue(text("key_other_profile", "Bu adresteki BlackShard bu bağlantının profili olmayabilir."));
+    r.api.session.mockResolvedValue(text("key_other_profile", "Bu adresteki BlackShard anahtarı tanımıyor; adres artık başka bir profile ait olabilir."));
     r.setSocket("closed");
     await settle();
-    expect(r.$("[data-login-error]")!.textContent).toBe("Bu adresteki BlackShard bu bağlantının profili olmayabilir.");
-    const fix = r.$("[data-login-fix]")!.textContent!;
-    expect(fix).toContain("Anahtar bu tarayıcı sekmesinde");
-    expect(fix).toContain("sunucu anahtarın kendi sakladığı kopyasını");
-    expect(fix).not.toContain("bilgisayarda saklı");
+    expect(r.$("[data-login-error]")!.textContent).toBe("Bu adresteki BlackShard anahtarı tanımıyor; adres artık başka bir profile ait olabilir.");
+    expect(r.$("[data-login-kept]")!.textContent).toContain("Anahtar bu tarayıcı sekmesinde");
+    expect(r.$("[data-login-kept]")!.textContent).not.toContain("bilgisayarda saklı");
+    fireEvent.click(screen.getByRole("button", { name: "Nasıl düzeltirim?" }));
+    expect(r.$("[data-login-fix]")!.textContent).toContain("sunucu anahtarın kendi sakladığı kopyasını");
     expect(r.$("[data-login-compact]")).not.toBeNull();
     const card = r.$("#login-error")!.parentElement!;
     expect(card.firstElementChild!.id).toBe("login-error");
@@ -287,6 +290,7 @@ describe("a key that ends mid-session", () => {
     await settle();
     expect(r.c.state.phase).toBe("login");
     expect(r.$("[data-login-error]")!.textContent).toBe("Bu anahtarın süresi dolmuş.");
+    fireEvent.click(screen.getByRole("button", { name: "Nasıl düzeltirim?" }));
     expect(r.$("[data-login-fix]")!.textContent).toContain("anahtarı yeniden yazıp gir");
   });
 });
