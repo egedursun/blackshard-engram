@@ -3,6 +3,7 @@ import { Ellipsis, type LucideIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { useFloatingContainer } from "@/components/ui/floating-layer";
+import { MenuContent } from "@/components/ui/menu-content";
 
 export interface RowMenuItem {
   icon: LucideIcon;
@@ -45,11 +46,11 @@ export function RowMenu({ label, items, className }: { label: string; items: Row
         </button>
       </Menu.Trigger>
       <Menu.Portal container={container}>
-        <Menu.Content align="end" sideOffset={4} collisionPadding={12} className="z-[150] min-w-[12rem] max-w-[18rem] rounded-xl bg-popover p-1 shadow-lg ring-1 ring-border/70 outline-none">
+        <MenuContent align="end" sideOffset={4} className="min-w-[12rem] max-w-[18rem] p-1">
           {safe.map(row)}
           {safe.length > 0 && danger.length > 0 && <Menu.Separator className="mx-1.5 my-1 h-px bg-border/70" />}
           {danger.map(row)}
-        </Menu.Content>
+        </MenuContent>
       </Menu.Portal>
     </Menu.Root>
   );

@@ -32,11 +32,15 @@ export default defineConfig({
     projects: [
       {
         extends: true,
-        test: { ...common, name: "unit", include: ["src/**/*.test.{ts,tsx}"], exclude: ["src/**/*.integration.test.{ts,tsx}"] },
+        test: { ...common, name: "unit", include: ["src/**/*.test.{ts,tsx}"], exclude: ["src/**/*.integration.test.{ts,tsx}", "src/**/*.layout.test.ts"] },
       },
       {
         extends: true,
         test: { ...common, name: "integration", include: ["src/**/*.integration.test.{ts,tsx}"] },
+      },
+      {
+        extends: true,
+        test: { name: "layout", environment: "node", include: ["src/**/*.layout.test.ts"], testTimeout: 180_000, hookTimeout: 180_000, fileParallelism: false },
       },
     ],
     coverage: {

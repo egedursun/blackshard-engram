@@ -21,6 +21,7 @@ import { FadeScroll } from "@/components/layout/page";
 import { Avatar, photoSrc } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { FaceStack } from "./room/room-parts";
+import { MenuContent } from "@/components/ui/menu-content";
 
 export function MenuItem({ icon: Icon, label, danger, onSelect }: { icon: LucideIcon; label: string; danger?: boolean; onSelect: () => void }) {
   return (
@@ -189,21 +190,20 @@ const SessionItem = memo(function SessionItem({
                 </Menu.Trigger>
               </Tip>
               <Menu.Portal container={container}>
-                <Menu.Content
+                <MenuContent
                   align="end"
                   sideOffset={4}
-                  collisionPadding={12}
                   onCloseAutoFocus={(e) => {
                     if (chose.current) e.preventDefault();
                     chose.current = false;
                   }}
-                  className="z-[150] min-w-[12rem] max-w-[18rem] rounded-xl bg-popover p-1 shadow-lg ring-1 ring-border/70 outline-none"
+                  className="min-w-[12rem] max-w-[18rem] p-1"
                 >
                   {!session.thread && <MenuItem icon={UserRound} label={speakerNote ?? S.button} onSelect={() => { chose.current = true; start("speaker"); }} />}
                   <MenuItem icon={Pencil} label={P.rename} onSelect={() => { chose.current = true; start("title"); }} />
                   <Menu.Separator className="mx-1.5 my-1 h-px bg-border/70" />
                   <MenuItem icon={Trash2} label={t.common.delete} danger onSelect={() => { chose.current = true; onDelete(session); }} />
-                </Menu.Content>
+                </MenuContent>
               </Menu.Portal>
             </Menu.Root>
           </div>

@@ -25,6 +25,7 @@ import { MICRO_PER_CREDIT } from "@/lib/rules.generated";
 import { Bar, Delayed, ListSkeleton } from "@/components/ui/skeleton";
 import { Segmented } from "@/components/ui/segmented";
 import { Avatar, photoSrc } from "@/components/ui/avatar";
+import { MenuContent, MenuHeader } from "@/components/ui/menu-content";
 
 export function priceText(micro: number): string {
   return micro <= 0 ? t.chat.talk.free : t.collective.credits(formatCredits(micro));
@@ -207,8 +208,8 @@ export function SpecterPicker({ specters, chosen, onChoose, compact = false }: {
           </Button>
         </Menu.Trigger>
         <Menu.Portal container={container}>
-          <Menu.Content align="end" sideOffset={6} collisionPadding={12} className="z-[150] w-[26rem] max-w-[calc(100vw-2rem)] rounded-xl bg-popover p-1.5 shadow-lg ring-1 ring-border/70 outline-none">
-            <p className="px-2 pt-1 pb-1.5 text-[11.5px] leading-4 text-muted-foreground">{T.pickHint}</p>
+          <MenuContent align="end" sideOffset={6} className="w-[26rem] max-w-[calc(100vw-2rem)] p-1.5">
+            <MenuHeader className="-top-1.5 -mx-1.5 -mt-1.5 px-3.5 pt-2.5 pb-1.5 text-[11.5px] leading-4 text-muted-foreground">{T.pickHint}</MenuHeader>
             {specters.map((s) => {
               const on = chosen.includes(s.id);
               return (
@@ -233,7 +234,7 @@ export function SpecterPicker({ specters, chosen, onChoose, compact = false }: {
                 </Menu.CheckboxItem>
               );
             })}
-          </Menu.Content>
+          </MenuContent>
         </Menu.Portal>
       </Menu.Root>
     </div>
