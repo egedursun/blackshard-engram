@@ -24,6 +24,7 @@ export const TABLE = {
   hunch: 0.25,
   hinge: 0.16,
   gaze: 0.75,
+  across: { from: -0.05, keep: 0.3 },
   figureScale: 1.7,
   plateW: 0.32,
   plateD: 0.21,
@@ -408,6 +409,11 @@ const SCRIPTS: Record<Id, (t: number) => Look> = {
   },
 };
 
+function across(z: number): number {
+  const A = TABLE.across;
+  return z <= A.from ? z : A.from + (z - A.from) * A.keep;
+}
+
 function toHand(ctx: Ctx, r: Reach, side: "L" | "R"): Hand {
   const s = spotOf(ctx);
   const sx = side === "L" ? 1 : -1;
@@ -424,7 +430,7 @@ function apply(ctx: Ctx, id: Id, f: Frame, t: number): Frame {
   nudge(f.body, "head", -0.5 * lean);
   if (o.L) f.hands.L = toHand(ctx, o.L, "L");
   if (o.R) f.hands.R = toHand(ctx, o.R, "R");
-  if (o.eye) f.look = { p: spotOf(ctx).model(o.eye[0], o.eye[1], o.eye[2]), w: TABLE.gaze };
+  if (o.eye) f.look = { p: spotOf(ctx).model(o.eye[0], o.eye[1], across(o.eye[2])), w: TABLE.gaze };
   if (o.heldStone > 0.001) f.held = [{ kind: "obsidian_stone", hand: "R", opacity: o.heldStone, scale: 1.25 }];
   return f;
 }
