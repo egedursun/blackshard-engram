@@ -15,6 +15,7 @@ import type { Placement } from "./items/spec";
 import { GEM } from "./scene/theme";
 
 export const LIVE_LINGER = 1.5;
+export const ROBOT_POOL = { keep: 30, warm: 2, under: -4 };
 export const VEIL = { color: GEM.night, flat: 0.85 };
 
 export function veil(rig: Rig | RobotRig, k: number): void {
@@ -51,6 +52,7 @@ export type World = {
   update(t: number, cues?: Cues): Map<string, ActorFrame>;
   setBody(body: BodyType): void;
   frameMarks(view: MarkView): void;
+  warm(at: { x: number; y: number }): () => void;
 };
 
 export function buildWorld(hider: Hider | null): World {
@@ -63,6 +65,15 @@ export function buildWorld(hider: Hider | null): World {
   const capsules = capsuleLayer();
   group.add(capsules.group);
   const flights: Flight[] = [];
+  const spare: RobotRig[] = [];
+  const robotRig = (): RobotRig => {
+    const rig = spare.pop() ?? buildRobotRig({ merged: true });
+    rig.root.visible = true;
+    rig.setOpacity(1);
+    rig.setEyes(0);
+    veil(rig, 0);
+    return rig;
+  };
 
   const placed = (id: string): boolean => {
     if (!placements) placements = new Map(itemPlacements().map((p) => [p.id, p]));
@@ -91,7 +102,7 @@ export function buildWorld(hider: Hider | null): World {
     flights,
     add(name, actor) {
       world.remove(name);
-      const rig = actor.robot ? buildRobotRig() : buildRig(lookFor(look ?? actor.body));
+      const rig = actor.robot ? robotRig() : buildRig(lookFor(look ?? actor.body));
       const held = heldLayer();
       const marks = markLayer();
       const title = titleLayer();
@@ -99,6 +110,21 @@ export function buildWorld(hider: Hider | null): World {
       const b: Body = { name, actor, rig, held, marks, title, last: null, look };
       bodies.set(name, b);
       return b;
+    },
+    warm(at) {
+      const rigs = Array.from({ length: ROBOT_POOL.warm }, () => robotRig());
+      rigs.forEach((r, i) => {
+        r.root.position.set(at.x + i, ROBOT_POOL.under, at.y);
+        r.setOpacity(i === 0 ? 1 : 0.5);
+        r.setEyes(1);
+        group.add(r.root);
+      });
+      return () => {
+        for (const r of rigs) {
+          group.remove(r.root);
+          if (spare.length < ROBOT_POOL.keep) spare.push(r);
+        }
+      };
     },
     frameMarks(view) {
       for (const b of bodies.values()) b.marks.frame(view);
@@ -110,6 +136,7 @@ export function buildWorld(hider: Hider | null): World {
       group.remove(b.rig.root, b.held.group, b.marks.group, b.title.group);
       b.title.set(null);
       bodies.delete(name);
+      if ("setEyes" in b.rig && spare.length < ROBOT_POOL.keep) spare.push(b.rig);
     },
     sync(cast) {
       const wanted = new Map(cast.map((c) => [c.name, c.actor]));

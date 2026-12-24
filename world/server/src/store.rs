@@ -658,7 +658,7 @@ pub fn status_of(text: &str) -> MessageStatus {
     }
 }
 
-pub const MESSAGE_COLUMNS: &str = "id, conversation_id, role, text, status, created_at, seq, error, job_id";
+pub const MESSAGE_COLUMNS: &str = "id, conversation_id, role, text, status, created_at, seq, error, job_id, origin";
 
 pub fn message_of(r: &Row) -> Sql<MessageView> {
     let role: String = r.get(2)?;
@@ -676,6 +676,7 @@ pub fn message_of(r: &Row) -> Sql<MessageView> {
         files: Vec::new(),
         error: error.as_deref().and_then(crate::messages::error_of),
         job_id: r.get(8)?,
+        origin: r.get(9)?,
     })
 }
 

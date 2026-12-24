@@ -124,7 +124,7 @@ export function useSounds(c: PanelController): void {
         seen.set(m.message_id, m.status);
         if (before === m.status) continue;
         if (before === undefined) {
-          if (m.role === "robots") sounds.play("robots");
+          if (m.role === "robots" && m.origin !== "robot_message") sounds.play("robots");
           continue;
         }
         if (m.role === "agent" && m.status === "done") {

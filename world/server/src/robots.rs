@@ -18,6 +18,8 @@ use crate::text::{say, Code, Lang};
 use crate::tools::PARENT_MESSAGE;
 
 pub const AGENT_RUN: &str = "agent_run";
+pub const ORIGIN_MESSAGE: &str = "robot_message";
+pub const ORIGIN_REPORT: &str = "robot_report";
 pub const AGENT_WAIT: &str = "agent_wait";
 pub const AGENT_STATUS: &str = "agent_status";
 pub const AGENT_MESSAGE: &str = "agent_message";
@@ -439,6 +441,8 @@ impl App {
                 let taken: Vec<i64> = messages.iter().chain(reports.iter()).map(|w| w.row).collect();
                 mark_delivered(&db, &taken).ok()?;
                 let person = store::add_message(&db, conversation, Role::Robots, &parts.join("\n\n"), MessageStatus::Queued, None).ok()?;
+                let origin = if reports.is_empty() { ORIGIN_MESSAGE } else { ORIGIN_REPORT };
+                db.execute("UPDATE messages SET origin = ?2 WHERE id = ?1", params![person, origin]).ok()?;
                 found = Some((
                     Queued {
                         person,

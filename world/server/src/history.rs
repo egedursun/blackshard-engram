@@ -188,8 +188,8 @@ fn message_rows(conn: &Connection, sql: &str, args: &[SqlValue]) -> Sql<Vec<Valu
     let mut stmt = conn.prepare(sql)?;
     let rows = stmt.query_map(params_from_iter(args.iter()), |r| {
         let view = message_of(r)?;
-        let title: String = r.get(9)?;
-        let origin: Option<String> = r.get(10)?;
+        let title: String = r.get(10)?;
+        let origin = view.origin.clone();
         Ok((view, title, origin))
     })?;
     let mut out = Vec::new();
@@ -206,7 +206,7 @@ fn prefixed(columns: &str) -> String {
 }
 
 pub fn messages(conn: &Connection, world: i64, f: &Filter) -> Sql<Option<Value>> {
-    let columns = format!("{}, c.title, m.origin", prefixed(MESSAGE_COLUMNS));
+    let columns = format!("{}, c.title", prefixed(MESSAGE_COLUMNS));
     if let Some(around) = f.around {
         let at: Option<(i64, i64)> = conn
             .query_row(

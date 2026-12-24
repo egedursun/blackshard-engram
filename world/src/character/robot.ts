@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { DIM, JOINTS, OFFSET, ORDER, PARENT, softBox, type JointName, type Rig } from "./rig";
 
 export const ROBOT_PALETTE = {
@@ -43,7 +44,52 @@ function put(parent: THREE.Object3D, w: number, h: number, d: number, m: THREE.M
   return mesh;
 }
 
-export function buildRobotRig(): RobotRig {
+export const ROBOT_BOUNDS = { y: 0.9, r: 1.4 };
+
+const skins = new Map<string, THREE.BufferGeometry>();
+
+function mergeIntoSkin(root: THREE.Group, joints: Record<JointName, THREE.Group>, materials: THREE.Material[]): void {
+  root.updateMatrixWorld(true);
+  const bones = JOINTS.map((n) => joints[n]);
+  const index = new Map<THREE.Object3D, number>(bones.map((b, i) => [b, i]));
+  const skeleton = new THREE.Skeleton(bones as unknown as THREE.Bone[]);
+  const parts = new Map<string, THREE.BufferGeometry[]>();
+  const meshes: THREE.Mesh[] = [];
+  root.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
+  });
+  const known = materials.every((m) => skins.has(m.name));
+  for (const mesh of meshes) {
+    const bone = index.get(mesh.parent!)!;
+    mesh.removeFromParent();
+    if (known) continue;
+    const g = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
+    const n = g.getAttribute("position").count;
+    g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(new Uint16Array(n * 4).map((_, i) => (i % 4 === 0 ? bone : 0)), 4));
+    g.setAttribute("skinWeight", new THREE.Float32BufferAttribute(new Float32Array(n * 4).map((_, i) => (i % 4 === 0 ? 1 : 0)), 4));
+    const name = (mesh.material as THREE.Material).name;
+    parts.set(name, [...(parts.get(name) ?? []), g]);
+  }
+  for (const [name, list] of parts) {
+    const merged = mergeGeometries(list, false)!;
+    merged.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, ROBOT_BOUNDS.y, 0), ROBOT_BOUNDS.r);
+    skins.set(name, merged);
+    for (const g of list) g.dispose();
+  }
+  for (const m of materials) {
+    const geometry = skins.get(m.name);
+    if (!geometry) continue;
+    const skin = new THREE.SkinnedMesh(geometry, m);
+    skin.name = `robot.skin.${m.name}`;
+    skin.castShadow = true;
+    skin.receiveShadow = true;
+    skin.boundingSphere = geometry.boundingSphere!.clone();
+    root.add(skin);
+    skin.bind(skeleton, new THREE.Matrix4());
+  }
+}
+
+export function buildRobotRig(opts: { merged?: boolean } = {}): RobotRig {
   const std = (color: string, roughness: number, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness: 0, ...extra });
   const plate = std(ROBOT_PALETTE.plate, 0.3);
   const shade = std(ROBOT_PALETTE.shade, 0.42);
@@ -52,6 +98,7 @@ export function buildRobotRig(): RobotRig {
   const eyes = std(ROBOT_PALETTE.eye, 0.3, { emissive: new THREE.Color(ROBOT_PALETTE.eye), emissiveIntensity: 0 });
   const core = std(ROBOT_PALETTE.core, 0.3, { emissive: new THREE.Color(ROBOT_PALETTE.core), emissiveIntensity: 0 });
   const materials = [plate, shade, joint, visor, eyes, core];
+  ["plate", "shade", "joint", "visor", "eyes", "core"].forEach((n, i) => (materials[i].name = n));
 
   const root = new THREE.Group();
   root.name = "robot";
@@ -99,6 +146,7 @@ export function buildRobotRig(): RobotRig {
   root.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) o.receiveShadow = true;
   });
+  if (opts.merged) mergeIntoSkin(root, joints, materials);
   let current = 1;
   return {
     root,

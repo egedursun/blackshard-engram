@@ -45,6 +45,7 @@ export const STRINGS = {
   you: { tr: "Sen", en: "You" },
   agent: { tr: "Ajan", en: "Agent" },
   robotsReported: { tr: "Robotlar raporladı", en: "The robots reported" },
+  robotsWrote: { tr: "Bir robot çalışırken yazdı", en: "A robot wrote while it works" },
   download: { tr: "İndir", en: "Download" },
   online: { tr: "Bağlı", en: "Connected" },
   speakerFailed: { tr: "Ad kaydedilemedi", en: "Couldn't save the name" },

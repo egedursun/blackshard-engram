@@ -464,6 +464,7 @@ pub struct MessageView {
     pub files: Vec<FileView>,
     pub error: Option<MessageError>,
     pub job_id: Option<String>,
+    pub origin: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]

@@ -329,6 +329,7 @@ impl App {
             files: Vec::new(),
             error: None,
             job_id: None,
+            origin: None,
         };
         request::messages(
             &earlier,

@@ -37,6 +37,7 @@ import { followStep } from "./live/follow";
 
 import { probeOf, probing, type WorldProbe } from "./probe";
 import { sceneOf } from "./live/scene";
+import { spot } from "./anim/spots";
 import { layoutFor, startBoot } from "./boot";
 import { wantsPanel } from "./panel/wants";
 
@@ -50,6 +51,7 @@ const ITEM_VIEW_MIN_TOP = 1.0;
 const PORTRAIT = 0.45;
 const PORTRAIT_TOP = 1.95;
 const ITEM_VIEW_MIN_WIDTH = 2.6;
+const WARM_FRAMES = 2;
 
 const panelled = wantsPanel(window.location.search);
 layoutFor(document, panelled);
@@ -96,6 +98,7 @@ character.subscribe(() => {
 
 const world = demo || live ? buildWorld(items) : null;
 if (world) stage.scene.add(world.group);
+let cool = live && world ? world.warm(spot("robot_station_1").stand) : null;
 const board = live ? boardLayer() : null;
 if (board) stage.scene.add(board.group);
 if (demo && world) {
@@ -258,6 +261,10 @@ function render(): void {
     show(hud, `${demoLabel(lead?.move ?? "idle", lead?.phase ?? "idle")}\n${hint()}`);
     items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
     stage.renderer.render(stage.scene, stage.camera);
+    if (cool && frameCountSoFar() >= WARM_FRAMES) {
+      cool();
+      cool = null;
+    }
     frameCount(lead?.phase ?? "idle", frames);
     requestAnimationFrame(render);
     return;
