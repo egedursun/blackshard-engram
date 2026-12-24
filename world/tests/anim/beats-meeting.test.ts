@@ -123,7 +123,7 @@ describe("meeting beats (Ek B, obsidian table, phone, robots)", () => {
 
   it("engram_delete lifts the hologram from its slot, opens the palm and it floats away", () => {
     const a = at("engram_delete", 0.2);
-    const [sx, sz] = slotAt(0);
+    const [sx, sz] = slotAt(7);
     const f0 = lit(a, "fx.figure")[0];
     expect(Math.hypot(f0.position.x - sx, f0.position.z - sz)).toBeLessThan(0.05);
     const b = at("engram_delete", 1.1);
@@ -169,7 +169,7 @@ describe("meeting beats (Ek B, obsidian table, phone, robots)", () => {
     const a = at("engram_offer_accept", 1.1);
     expect(visible(fx(a, "fx.plate.seal")[0])).toBe(true);
     const b = at("engram_offer_accept", 2.4);
-    expect(glow(fx(b, "fx.slot")[1])).toBeGreaterThan(1.5);
+    expect(glow(fx(b, "fx.slot")[7])).toBeGreaterThan(1.5);
   });
 
   it("engram_offer_decline turns the plate face down and it sinks into the table", () => {
