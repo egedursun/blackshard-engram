@@ -110,7 +110,7 @@ impl App {
                     .into_iter()
                     .flatten()
                     .filter_map(|e| matches(e, &watch.tool, watch.conversation.as_deref()))
-                    .last();
+                    .next_back();
                 if let Some((stage, progress)) = last {
                     if app.still_running(&watch.job_id, &watch.call_id) {
                         app.emit(
