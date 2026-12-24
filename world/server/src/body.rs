@@ -290,6 +290,24 @@ impl Actor {
         }
     }
 
+    fn heading(&self, now: i64) -> Option<f64> {
+        match &self.walk {
+            Some(w) if !w.jump && now >= w.start + w.hold && now < w.start + w.duration => {
+                let t = (now - w.start - w.hold) as f64 / (w.duration - w.hold).max(1) as f64;
+                let mut left = length(&w.path) * t;
+                for pair in w.path.windows(2) {
+                    let d = distance(pair[0], pair[1]);
+                    if left <= d {
+                        return heading_of(pair[0], pair[1]).or(self.facing);
+                    }
+                    left -= d;
+                }
+                self.facing
+            }
+            _ => self.facing,
+        }
+    }
+
     fn busy(&self, now: i64) -> bool {
         self.approval.is_some() || self.playing.as_ref().is_some_and(|p| p.tool && (!p.ended || now < p.first_end))
     }
@@ -583,7 +601,7 @@ impl Stage {
         }
         let Some(a) = self.actors.get(aid) else { return now };
         let hold = if moving == 0 { 0 } else { self.exit_hold(a, now) };
-        let moving = if moving > 0 && !teleport && turns_around(a.facing, &path, self.rules.turn_allow_deg) {
+        let moving = if moving > 0 && !teleport && turns_around(a.heading(now), &path, self.rules.turn_allow_deg) {
             moving + self.scaled(self.rules.turn_allow_ms as i64)
         } else {
             moving

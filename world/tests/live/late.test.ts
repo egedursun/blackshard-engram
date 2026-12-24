@@ -83,7 +83,7 @@ describe("an idle walk re-planned by the server 1.1 to 1.3 s in, told on time or
       const path = walkRoute({ x: at.x, y: at.y }, r.to);
       const facing = Math.atan2(idle[idle.length - 1].x - idle[idle.length - 2].x, idle[idle.length - 1].y - idle[idle.length - 2].y);
       const turn = Math.abs(Math.atan2(Math.sin(Math.atan2(path[1].x - path[0].x, path[1].y - path[0].y) - facing), Math.cos(Math.atan2(path[1].x - path[0].x, path[1].y - path[0].y) - facing)));
-      const extra = turn > (90 * Math.PI) / 180 ? 300 : 0;
+      const extra = turn > (90 * Math.PI) / 180 ? 600 : 0;
       const a = FEED.agent;
       const stream: Arrival[] = [
         told(S0, [snapshotOf([standingAgent(A)])]),

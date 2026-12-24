@@ -108,6 +108,25 @@ function plan(seg: Walk): { path: ReturnType<typeof pathOf>; speed: Speed; at(k:
   return { path, speed: kept ? kept.speed : trapezoidSpeed(total, path.length, least), at: (k) => (kept ? kept.at(k) : trapezoid(k, total, path.length, least)) * path.length };
 }
 
+export const JOIN = { near: 0.6, within: 3 };
+
+function joined(p: Point, pts: Point[]): Point[] {
+  let best = { d: Infinity, i: 0 };
+  let run = 0;
+  for (let i = 0; i + 1 < pts.length && run <= JOIN.within; i++) {
+    const a = pts[i];
+    const b = pts[i + 1];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len = Math.hypot(dx, dy);
+    const k = len > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (len * len))) : 0;
+    const d = Math.hypot(p.x - (a.x + dx * k), p.y - (a.y + dy * k));
+    if (d < best.d) best = { d, i };
+    run += len;
+  }
+  return [p, ...pts.slice(best.d < JOIN.near ? best.i + 1 : 1)];
+}
+
 export const PIVOT = { slack: 0.35, least: 0.6, early: 0.5 };
 
 export const CARRY = { speed: 0.05, reach: 0.35, sharp: -0.2, brake: 0.6, decel: 4, edge: 1e-4, fast: 1.2, halt: 0.05, stop: 0.45, finish: 0.9, pace: 2.2 };
@@ -300,7 +319,7 @@ export class Actor {
           this.memo.set(i, from);
         }
         const pts = e.path.length ? e.path : [{ x: from.x, y: from.y }];
-        const walk: Walk = { kind: "walk", t0, t1: Math.max(t1, t0 + MIN_WALK), points: [{ x: from.x, y: from.y }, ...pts.slice(1)], teleport: !!e.teleport, carry: null, brisk };
+        const walk: Walk = { kind: "walk", t0, t1: Math.max(t1, t0 + MIN_WALK), points: e.teleport ? [{ x: from.x, y: from.y }, ...pts.slice(1)] : joined({ x: from.x, y: from.y }, pts), teleport: !!e.teleport, carry: null, brisk };
         let r: Replan | null = null;
         if (prev.kind === "walk") {
           const c = this.carries.get(i);
@@ -314,7 +333,7 @@ export class Actor {
               after = this.rawFrame(segs[segs.length - 1], r.finish - CARRY.edge);
               this.memo.set(-1 - i, after);
             }
-            segs.push({ seg: { ...walk, t0: r.finish, points: [{ x: after.x, y: after.y }, ...pts.slice(1)] }, from: after });
+            segs.push({ seg: { ...walk, t0: r.finish, points: joined({ x: after.x, y: after.y }, pts) }, from: after });
           }
         } else if (r?.stop && r.halt) {
           segs.push({ seg: r.stop, from });
@@ -325,7 +344,7 @@ export class Actor {
             after = this.rawFrame(segs[segs.length - 1], r.stop.t1 - CARRY.edge);
             this.memo.set(-1 - i, after);
           }
-          segs.push({ seg: { ...walk, t0: r.stop.t1, points: [{ x: after.x, y: after.y }, ...pts.slice(1)], brisk: r.stop.kind === "turn" }, from: after });
+          segs.push({ seg: { ...walk, t0: r.stop.t1, points: joined({ x: after.x, y: after.y }, pts), brisk: r.stop.kind === "turn" }, from: after });
         } else {
           walk.carry = r?.carry ?? null;
           segs.push({ seg: walk, from });

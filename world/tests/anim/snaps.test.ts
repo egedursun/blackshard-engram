@@ -54,8 +54,9 @@ export const REPLAN = {
     { to: { x: 22, y: 24 }, at: [0.1, 0.2, 0.3, 0.45, 1.1, 1.2, 1.3] },
     { to: { x: 25.5, y: 19 }, at: [0.1, 0.2, 0.3, 0.45, 1.1, 1.2, 1.3] },
     { to: { x: 19.5, y: 12 }, at: [0.1, 0.2, 0.3, 0.45, 1.1, 1.2, 1.3] },
+    { to: { x: 21.4, y: 15.2 }, at: [0.3, 1.1, 1.2, 1.3] },
   ],
-  around: { deg: 90, seconds: 0.3 },
+  around: { deg: 90, seconds: 0.6 },
 };
 
 describe("a walk re-planned mid-stride by a second walk on the human and the robot rig", () => {
@@ -85,7 +86,7 @@ describe("a walk re-planned mid-stride by a second walk on the human and the rob
       });
 });
 
-export const BRISK = { at: { x: 22, y: 6.8 }, hold: 0.8, around: { deg: 90, seconds: 0.3 }, standing: [1.13], think: [0.9, 1.13], turns: [90, 120, 150, 180] };
+export const BRISK = { at: { x: 22, y: 6.8 }, hold: 0.8, around: { deg: 90, seconds: 0.6 }, standing: [1.13], think: [0.9, 1.13], turns: [90, 120, 150, 180] };
 
 describe("short brisk walks that turn back, from standing and after a think with the server's hold", () => {
   for (const think of [false, true])
