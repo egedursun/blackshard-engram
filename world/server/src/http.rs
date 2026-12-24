@@ -505,7 +505,12 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/collective/{chat}/letters", get(crate::collective::letters))
         .route("/api/collective/{chat}/block", post(crate::collective::block))
         .route("/api/engram-files/{id}/{index}", get(crate::collective::file))
-        .route("/api/artifacts/{id}", get(crate::made::artifact).post(crate::controls::artifact_save).delete(crate::controls::artifact_delete))
+        .route(
+            "/api/artifacts/{id}",
+            get(crate::made::artifact)
+                .post(crate::controls::artifact_save)
+                .delete(crate::controls::artifact_delete),
+        )
         .route("/api/made", get(crate::made::made))
         .route("/api/made/file/{id}", get(crate::made::made_file))
         .route("/api/made/where", get(crate::made::made_where))

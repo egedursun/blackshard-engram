@@ -551,7 +551,10 @@ impl App {
     }
 
     pub fn busy_in(&self, world: i64, conversation: i64) -> bool {
-        self.answering_in(world, conversation) || lock(&self.chats.talks).get(&world).is_some_and(|t| t.queue.iter().any(|q| q.conversation_id == conversation))
+        self.answering_in(world, conversation)
+            || lock(&self.chats.talks)
+                .get(&world)
+                .is_some_and(|t| t.queue.iter().any(|q| q.conversation_id == conversation))
     }
 
     pub fn answering_in(&self, world: i64, conversation: i64) -> bool {

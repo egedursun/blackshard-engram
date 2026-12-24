@@ -140,9 +140,19 @@ mod tests {
     #[test]
     fn blackshard_settings_go_only_when_the_world_chose_them_and_the_context_is_the_worlds_own() {
         assert_eq!(blackshard(None, None), json!({}));
-        assert_eq!(blackshard(Some(&crate::prefs::DEFAULTS), Some(1_000_000)), json!({ "context_tokens": 1_000_000 }), "without choices BlackShard keeps its own settings");
+        assert_eq!(
+            blackshard(Some(&crate::prefs::DEFAULTS), Some(1_000_000)),
+            json!({ "context_tokens": 1_000_000 }),
+            "without choices BlackShard keeps its own settings"
+        );
         let chosen = crate::prefs::Stored {
-            chat: Some(crate::prefs::ChatTuning { max_turns: 12, query_count: 3, retrieval_size: 20, association: false, association_size: 2 }),
+            chat: Some(crate::prefs::ChatTuning {
+                max_turns: 12,
+                query_count: 3,
+                retrieval_size: 20,
+                association: false,
+                association_size: 2,
+            }),
             specter: Some("expert".into()),
             ..crate::prefs::DEFAULTS
         };

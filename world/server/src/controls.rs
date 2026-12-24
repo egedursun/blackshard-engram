@@ -15,7 +15,10 @@ use crate::app::{App, Session};
 use crate::http::{failure, signed_in};
 use crate::made::{valid_id, Reach};
 use crate::protocol::{Role, ServerEvent};
-use crate::rules::{BACKGROUND_KINDS, BLACKSHARD_ARTIFACTS, BLACKSHARD_EVENTS, BLACKSHARD_HELPERS, BLACKSHARD_MADE, BLACKSHARD_PERMISSIONS, BLACKSHARD_REWIND, BLACKSHARD_SHELLS, BLACKSHARD_SPECTERS, BLACKSHARD_TASKS, TASKS_RESOURCE};
+use crate::rules::{
+    BACKGROUND_KINDS, BLACKSHARD_ARTIFACTS, BLACKSHARD_EVENTS, BLACKSHARD_HELPERS, BLACKSHARD_MADE, BLACKSHARD_PERMISSIONS, BLACKSHARD_REWIND,
+    BLACKSHARD_SHELLS, BLACKSHARD_SPECTERS, BLACKSHARD_TASKS, TASKS_RESOURCE,
+};
 use crate::store;
 use crate::text::Code;
 
@@ -146,8 +149,14 @@ pub struct WaitQuery {
 
 pub fn changes(page: &Value) -> (bool, bool) {
     let events = page.get("events").and_then(Value::as_array).cloned().unwrap_or_default();
-    let changed = events.iter().any(|e| e.get("kind").and_then(Value::as_str).is_some_and(|k| k.starts_with("shell.") || k.starts_with("helper.")));
-    let tasks = events.iter().any(|e| e.get("kind").and_then(Value::as_str) == Some("resource.changed") && e.pointer("/data/resource").and_then(Value::as_str) == Some(TASKS_RESOURCE));
+    let changed = events.iter().any(|e| {
+        e.get("kind")
+            .and_then(Value::as_str)
+            .is_some_and(|k| k.starts_with("shell.") || k.starts_with("helper."))
+    });
+    let tasks = events.iter().any(|e| {
+        e.get("kind").and_then(Value::as_str) == Some("resource.changed") && e.pointer("/data/resource").and_then(Value::as_str) == Some(TASKS_RESOURCE)
+    });
     (changed, tasks)
 }
 
@@ -184,7 +193,16 @@ async fn background_wait(State(app): State<Arc<App>>, headers: HeaderMap, query:
         return Json(json!({ "cursor": cursor.unwrap_or_else(|| "0".into()), "changed": false, "tasks": false })).into_response();
     };
     let wait = app.rules.background_wait_s;
-    match call(&app, &reach, Method::GET, &feed_path(Some(&after), wait, page), None, Duration::from_secs(wait + 10)).await {
+    match call(
+        &app,
+        &reach,
+        Method::GET,
+        &feed_path(Some(&after), wait, page),
+        None,
+        Duration::from_secs(wait + 10),
+    )
+    .await
+    {
         Ok(got) => {
             let (changed, tasks) = changes(&got);
             let cursor = got.get("next_cursor").and_then(Value::as_str).map(str::to_string).unwrap_or(after);
@@ -223,7 +241,11 @@ async fn shell_stop(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): P
     if !plain(&id) {
         return failure(Code::BadRequest);
     }
-    answer(ask(&app, &reach, Method::POST, &format!("{BLACKSHARD_SHELLS}{id}/stop"), Some(json!({}))).await.map(|v| json!({ "stopped": v.get("stopped").and_then(Value::as_bool).unwrap_or(false) })))
+    answer(
+        ask(&app, &reach, Method::POST, &format!("{BLACKSHARD_SHELLS}{id}/stop"), Some(json!({})))
+            .await
+            .map(|v| json!({ "stopped": v.get("stopped").and_then(Value::as_bool).unwrap_or(false) })),
+    )
 }
 
 fn helper_path(run: &str, index: &str) -> Option<String> {
@@ -235,8 +257,14 @@ async fn helper_transcript(State(app): State<Arc<App>>, headers: HeaderMap, Path
         Ok(r) => r,
         Err(r) => return r,
     };
-    let Some(path) = helper_path(&run, &index) else { return failure(Code::BadRequest) };
-    answer(ask(&app, &reach, Method::GET, &path, None).await.map(|v| json!({ "helper": helper_of(&v["helper"]), "blocks": list(&v, "blocks", block_of) })))
+    let Some(path) = helper_path(&run, &index) else {
+        return failure(Code::BadRequest);
+    };
+    answer(
+        ask(&app, &reach, Method::GET, &path, None)
+            .await
+            .map(|v| json!({ "helper": helper_of(&v["helper"]), "blocks": list(&v, "blocks", block_of) })),
+    )
 }
 
 #[derive(Debug, Deserialize)]
@@ -244,18 +272,29 @@ pub struct Note {
     pub text: String,
 }
 
-async fn helper_message(State(app): State<Arc<App>>, headers: HeaderMap, Path((run, index)): Path<(String, String)>, body: Result<Json<Note>, JsonRejection>) -> Response {
+async fn helper_message(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    Path((run, index)): Path<(String, String)>,
+    body: Result<Json<Note>, JsonRejection>,
+) -> Response {
     let (_, reach) = match reach_of(&app, &headers) {
         Ok(r) => r,
         Err(r) => return r,
     };
-    let Some(path) = helper_path(&run, &index) else { return failure(Code::BadRequest) };
+    let Some(path) = helper_path(&run, &index) else {
+        return failure(Code::BadRequest);
+    };
     let Ok(Json(note)) = body else { return failure(Code::BadRequest) };
     let note = note.text.trim().to_string();
     if note.is_empty() || note.chars().count() > app.rules.helper_note_chars {
         return failure(Code::BadRequest);
     }
-    answer(ask(&app, &reach, Method::POST, &format!("{path}/message"), Some(json!({ "text": note }))).await.map(|v| json!({ "state": text(&v, "state").unwrap_or_else(|| "running".into()) })))
+    answer(
+        ask(&app, &reach, Method::POST, &format!("{path}/message"), Some(json!({ "text": note })))
+            .await
+            .map(|v| json!({ "state": text(&v, "state").unwrap_or_else(|| "running".into()) })),
+    )
 }
 
 async fn helper_stop(State(app): State<Arc<App>>, headers: HeaderMap, Path((run, index)): Path<(String, String)>) -> Response {
@@ -263,8 +302,14 @@ async fn helper_stop(State(app): State<Arc<App>>, headers: HeaderMap, Path((run,
         Ok(r) => r,
         Err(r) => return r,
     };
-    let Some(path) = helper_path(&run, &index) else { return failure(Code::BadRequest) };
-    answer(ask(&app, &reach, Method::POST, &format!("{path}/stop"), Some(json!({}))).await.map(|v| json!({ "stopped": whole(&v, "stopped").unwrap_or(0) })))
+    let Some(path) = helper_path(&run, &index) else {
+        return failure(Code::BadRequest);
+    };
+    answer(
+        ask(&app, &reach, Method::POST, &format!("{path}/stop"), Some(json!({})))
+            .await
+            .map(|v| json!({ "stopped": whole(&v, "stopped").unwrap_or(0) })),
+    )
 }
 
 #[derive(Debug, Deserialize)]
@@ -283,7 +328,17 @@ async fn task_status(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): 
     if !valid_id(&id) || !TASK_STATUSES.contains(&change.status.as_str()) {
         return failure(Code::BadRequest);
     }
-    answer(ask(&app, &reach, Method::POST, &format!("{BLACKSHARD_TASKS}{id}/status"), Some(json!({ "status": change.status }))).await.map(|v| json!({ "task": crate::made::task_view(&v["task"], true) })))
+    answer(
+        ask(
+            &app,
+            &reach,
+            Method::POST,
+            &format!("{BLACKSHARD_TASKS}{id}/status"),
+            Some(json!({ "status": change.status })),
+        )
+        .await
+        .map(|v| json!({ "task": crate::made::task_view(&v["task"], true) })),
+    )
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -316,7 +371,9 @@ pub struct Target {
 impl App {
     pub fn rewind_target(&self, world: i64, message: i64) -> Result<Target, Code> {
         let db = self.db();
-        let (owner, conversation) = crate::messages::world_of_message(&db, message).map_err(|_| Code::Storage)?.ok_or(Code::UnknownMessage)?;
+        let (owner, conversation) = crate::messages::world_of_message(&db, message)
+            .map_err(|_| Code::Storage)?
+            .ok_or(Code::UnknownMessage)?;
         if owner != world || store::conversation(&db, conversation).map_err(|_| Code::Storage)?.is_none() {
             return Err(Code::UnknownMessage);
         }
@@ -324,12 +381,21 @@ impl App {
         if view.role != Role::Person {
             return Err(Code::BadRequest);
         }
-        Ok(Target { conversation, seq: view.seq, text: view.text, created_at: view.created_at })
+        Ok(Target {
+            conversation,
+            seq: view.seq,
+            text: view.text,
+            created_at: view.created_at,
+        })
     }
 
     pub fn messages_from(&self, conversation: i64, seq: i64) -> Result<i64, Code> {
         self.db()
-            .query_row("SELECT count(*) FROM messages WHERE conversation_id = ?1 AND seq >= ?2", rusqlite::params![conversation, seq], |r| r.get(0))
+            .query_row(
+                "SELECT count(*) FROM messages WHERE conversation_id = ?1 AND seq >= ?2",
+                rusqlite::params![conversation, seq],
+                |r| r.get(0),
+            )
             .map_err(|_| Code::Storage)
     }
 
@@ -365,7 +431,9 @@ async fn rewind_preview(State(app): State<Arc<App>>, headers: HeaderMap, query: 
         Ok(r) => r,
         Err(r) => return r,
     };
-    let Ok(Query(RewindQuery { message: Some(message) })) = query else { return failure(Code::BadRequest) };
+    let Ok(Query(RewindQuery { message: Some(message) })) = query else {
+        return failure(Code::BadRequest);
+    };
     let target = match app.rewind_target(session.world_id, message) {
         Ok(t) => t,
         Err(code) => return failure(code),
@@ -374,7 +442,11 @@ async fn rewind_preview(State(app): State<Arc<App>>, headers: HeaderMap, query: 
         Ok(n) => n,
         Err(code) => return failure(code),
     };
-    answer(ask(&app, &reach, Method::GET, &format!("{BLACKSHARD_REWIND}?since={}", target.created_at), None).await.map(|v| json!({ "files": v.get("files").cloned().unwrap_or_else(|| json!([])), "messages": messages })))
+    answer(
+        ask(&app, &reach, Method::GET, &format!("{BLACKSHARD_REWIND}?since={}", target.created_at), None)
+            .await
+            .map(|v| json!({ "files": v.get("files").cloned().unwrap_or_else(|| json!([])), "messages": messages })),
+    )
 }
 
 async fn rewind(State(app): State<Arc<App>>, headers: HeaderMap, body: Result<Json<RewindAsk>, JsonRejection>) -> Response {
@@ -393,7 +465,15 @@ async fn rewind(State(app): State<Arc<App>>, headers: HeaderMap, body: Result<Js
     }
     let mut restored = json!([]);
     if asked.mode != RewindMode::Chat {
-        match ask(&app, &reach, Method::POST, BLACKSHARD_REWIND, Some(json!({ "since": target.created_at, "mode": "files" }))).await {
+        match ask(
+            &app,
+            &reach,
+            Method::POST,
+            BLACKSHARD_REWIND,
+            Some(json!({ "since": target.created_at, "mode": "files" })),
+        )
+        .await
+        {
             Ok(v) => restored = v.get("restored").cloned().unwrap_or_else(|| json!([])),
             Err(code) => return failure(code),
         }
@@ -442,7 +522,14 @@ async fn permissions(State(app): State<Arc<App>>, headers: HeaderMap) -> Respons
         Err(r) => return r,
     };
     answer(ask(&app, &reach, Method::GET, BLACKSHARD_PERMISSIONS, None).await.map(|v| {
-        let apps: Vec<Value> = v.get("blocked_apps").and_then(Value::as_array).cloned().unwrap_or_default().into_iter().filter(Value::is_string).collect();
+        let apps: Vec<Value> = v
+            .get("blocked_apps")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default()
+            .into_iter()
+            .filter(Value::is_string)
+            .collect();
         json!({ "rules": list(&v, "rules", rule_of), "blocked_apps": apps })
     }))
 }
@@ -472,7 +559,17 @@ pub async fn artifact_save(State(app): State<Arc<App>>, headers: HeaderMap, Path
     if !valid_id(&id) {
         return failure(Code::BadRequest);
     }
-    answer(ask(&app, &reach, Method::POST, &format!("{BLACKSHARD_ARTIFACTS}{id}"), Some(json!({ "content": edit.content }))).await.map(|v| saved(&v)))
+    answer(
+        ask(
+            &app,
+            &reach,
+            Method::POST,
+            &format!("{BLACKSHARD_ARTIFACTS}{id}"),
+            Some(json!({ "content": edit.content })),
+        )
+        .await
+        .map(|v| saved(&v)),
+    )
 }
 
 async fn artifact_cell(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<String>, body: Result<Json<Cell>, JsonRejection>) -> Response {
@@ -484,7 +581,17 @@ async fn artifact_cell(State(app): State<Arc<App>>, headers: HeaderMap, Path(id)
     if !valid_id(&id) {
         return failure(Code::BadRequest);
     }
-    answer(ask(&app, &reach, Method::POST, &format!("{BLACKSHARD_ARTIFACTS}{id}/cell"), Some(json!({ "row": cell.row, "col": cell.col, "value": cell.value }))).await.map(|v| saved(&v)))
+    answer(
+        ask(
+            &app,
+            &reach,
+            Method::POST,
+            &format!("{BLACKSHARD_ARTIFACTS}{id}/cell"),
+            Some(json!({ "row": cell.row, "col": cell.col, "value": cell.value })),
+        )
+        .await
+        .map(|v| saved(&v)),
+    )
 }
 
 pub async fn artifact_delete(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<String>) -> Response {
@@ -495,7 +602,11 @@ pub async fn artifact_delete(State(app): State<Arc<App>>, headers: HeaderMap, Pa
     if !valid_id(&id) {
         return failure(Code::BadRequest);
     }
-    answer(ask(&app, &reach, Method::DELETE, &format!("{BLACKSHARD_ARTIFACTS}{id}"), None).await.map(|v| json!({ "deleted": v.get("deleted").and_then(Value::as_bool).unwrap_or(false) })))
+    answer(
+        ask(&app, &reach, Method::DELETE, &format!("{BLACKSHARD_ARTIFACTS}{id}"), None)
+            .await
+            .map(|v| json!({ "deleted": v.get("deleted").and_then(Value::as_bool).unwrap_or(false) })),
+    )
 }
 
 async fn forget(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<String>) -> Response {
@@ -506,7 +617,11 @@ async fn forget(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<
     if !valid_id(&id) {
         return failure(Code::BadRequest);
     }
-    answer(ask(&app, &reach, Method::POST, &format!("{BLACKSHARD_MADE}/{id}/forget"), Some(json!({}))).await.map(|v| json!({ "forgotten": v.get("forgotten").and_then(Value::as_bool).unwrap_or(false) })))
+    answer(
+        ask(&app, &reach, Method::POST, &format!("{BLACKSHARD_MADE}/{id}/forget"), Some(json!({})))
+            .await
+            .map(|v| json!({ "forgotten": v.get("forgotten").and_then(Value::as_bool).unwrap_or(false) })),
+    )
 }
 
 pub fn router(app: Arc<App>) -> Router {
@@ -532,12 +647,25 @@ mod tests {
 
     #[test]
     fn blackshard_views_become_worlds_own_shapes() {
-        let h = helper_of(&json!({ "runId": "r1", "index": 2, "title": "Araştır", "prompt": "Bul", "status": "done", "steps": 4, "tool": null, "report": "  ", "startedAt": 10, "finishedAt": 20, "sessionId": "gizli" }));
-        assert_eq!(h, json!({ "run_id": "r1", "index": 2, "title": "Araştır", "prompt": "Bul", "status": "done", "steps": 4, "tool": null, "report": null, "started_at": 10, "finished_at": 20 }));
-        let j = job_of(&json!({ "id": "j1", "command": "ls", "cwd": "/tmp", "status": "exited", "exitCode": 0, "startedAt": 1, "finishedAt": 2, "bytes": 9, "sessionId": "gizli" }));
+        let h = helper_of(
+            &json!({ "runId": "r1", "index": 2, "title": "Araştır", "prompt": "Bul", "status": "done", "steps": 4, "tool": null, "report": "  ", "startedAt": 10, "finishedAt": 20, "sessionId": "gizli" }),
+        );
+        assert_eq!(
+            h,
+            json!({ "run_id": "r1", "index": 2, "title": "Araştır", "prompt": "Bul", "status": "done", "steps": 4, "tool": null, "report": null, "started_at": 10, "finished_at": 20 })
+        );
+        let j = job_of(
+            &json!({ "id": "j1", "command": "ls", "cwd": "/tmp", "status": "exited", "exitCode": 0, "startedAt": 1, "finishedAt": 2, "bytes": 9, "sessionId": "gizli" }),
+        );
         assert_eq!(j["exit_code"], 0);
-        assert!(j.get("sessionId").is_none() && h.get("sessionId").is_none(), "BlackShard's own conversation ids never reach the screen");
-        assert_eq!(block_of(&json!({ "type": "tool", "name": "web_search", "status": "done", "input": { "query": "fener\nikinci" } }))["summary"], "fener");
+        assert!(
+            j.get("sessionId").is_none() && h.get("sessionId").is_none(),
+            "BlackShard's own conversation ids never reach the screen"
+        );
+        assert_eq!(
+            block_of(&json!({ "type": "tool", "name": "web_search", "status": "done", "input": { "query": "fener\nikinci" } }))["summary"],
+            "fener"
+        );
         assert_eq!(block_of(&json!({ "type": "garip" }))["kind"], "text");
         assert_eq!(refused_by(404), Code::NotThisWorlds);
         assert_eq!(refused_by(409), Code::ControlRefused);

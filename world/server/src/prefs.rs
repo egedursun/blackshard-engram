@@ -98,7 +98,13 @@ pub struct ChatLimits {
 }
 
 pub fn chat_defaults(r: &crate::rules::Rules) -> ChatTuning {
-    ChatTuning { max_turns: r.chat_max_turns, query_count: r.chat_query_count, retrieval_size: r.chat_retrieval_size, association: true, association_size: r.chat_association_size }
+    ChatTuning {
+        max_turns: r.chat_max_turns,
+        query_count: r.chat_query_count,
+        retrieval_size: r.chat_retrieval_size,
+        association: true,
+        association_size: r.chat_association_size,
+    }
 }
 
 pub fn chat_limits(r: &crate::rules::Rules) -> ChatLimits {
@@ -341,7 +347,11 @@ async fn read_answering(State(app): State<Arc<App>>, headers: HeaderMap) -> Resp
     }
 }
 
-async fn change_answering(State(app): State<Arc<App>>, headers: HeaderMap, body: Result<Json<AnswerSettingsPatch>, axum::extract::rejection::JsonRejection>) -> Response {
+async fn change_answering(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    body: Result<Json<AnswerSettingsPatch>, axum::extract::rejection::JsonRejection>,
+) -> Response {
     let (_, session) = match signed_in(&app, &headers) {
         Ok(found) => found,
         Err(refused) => return refused,
@@ -385,11 +395,22 @@ mod tests {
     #[test]
     fn blackshards_chat_settings_are_kept_only_within_blackshards_own_ranges() {
         let r = &crate::rules::RULES;
-        let good = ChatTuning { max_turns: 12, query_count: 3, retrieval_size: 20, association: false, association_size: 2 };
+        let good = ChatTuning {
+            max_turns: 12,
+            query_count: 3,
+            retrieval_size: 20,
+            association: false,
+            association_size: 2,
+        };
         let patch: AnswerSettingsPatch = serde_json::from_value(serde_json::json!({ "chat": good, "specter": " expert " })).unwrap();
         let next = apply_answering(DEFAULTS, &patch).unwrap();
         assert_eq!((next.chat, next.specter.as_deref()), (Some(good), Some("expert")));
-        for bad in [ChatTuning { max_turns: 0, ..good }, ChatTuning { query_count: 11, ..good }, ChatTuning { retrieval_size: 2, ..good }, ChatTuning { association_size: 11, ..good }] {
+        for bad in [
+            ChatTuning { max_turns: 0, ..good },
+            ChatTuning { query_count: 11, ..good },
+            ChatTuning { retrieval_size: 2, ..good },
+            ChatTuning { association_size: 11, ..good },
+        ] {
             let patch: AnswerSettingsPatch = serde_json::from_value(serde_json::json!({ "chat": bad })).unwrap();
             assert_eq!(apply_answering(DEFAULTS, &patch), Err(Code::BadRequest));
         }

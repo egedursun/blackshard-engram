@@ -1866,7 +1866,15 @@ fn control_routes() -> Router<Arc<Inner>> {
 
 async fn shells(State(inner): Inn, headers: HeaderMap) -> Response {
     let Some(me) = key_id(&inner, &headers) else { return unauthorized() };
-    let jobs: Vec<Value> = inner.controls.lock().unwrap().jobs.iter().filter(|(_, _, owner)| *owner == me).map(|(j, _, _)| j.clone()).collect();
+    let jobs: Vec<Value> = inner
+        .controls
+        .lock()
+        .unwrap()
+        .jobs
+        .iter()
+        .filter(|(_, _, owner)| *owner == me)
+        .map(|(j, _, _)| j.clone())
+        .collect();
     Json(json!({ "jobs": jobs })).into_response()
 }
 
@@ -1874,7 +1882,9 @@ async fn shell_output(State(inner): Inn, headers: HeaderMap, axum::extract::Path
     let Some(me) = key_id(&inner, &headers) else { return unauthorized() };
     let since = q.get("since").and_then(|s| s.parse::<usize>().ok()).unwrap_or(0);
     let c = inner.controls.lock().unwrap();
-    let Some((job, out, _)) = c.jobs.iter().find(|(j, _, owner)| *owner == me && j["id"] == id.as_str()) else { return not_own() };
+    let Some((job, out, _)) = c.jobs.iter().find(|(j, _, owner)| *owner == me && j["id"] == id.as_str()) else {
+        return not_own();
+    };
     let from = since.min(out.len());
     Json(json!({ "job": job, "output": &out[from..], "offset": out.len(), "more": false })).into_response()
 }
@@ -1883,7 +1893,9 @@ async fn shell_stop(State(inner): Inn, headers: HeaderMap, axum::extract::Path(i
     let Some(me) = key_id(&inner, &headers) else { return unauthorized() };
     noted(&inner, "POST", format!("/v1/shells/{id}/stop"), json!({}));
     let mut c = inner.controls.lock().unwrap();
-    let Some((job, _, _)) = c.jobs.iter_mut().find(|(j, _, owner)| *owner == me && j["id"] == id.as_str()) else { return not_own() };
+    let Some((job, _, _)) = c.jobs.iter_mut().find(|(j, _, owner)| *owner == me && j["id"] == id.as_str()) else {
+        return not_own();
+    };
     let running = job["status"] == "running";
     if running {
         job["status"] = json!("stopped");
@@ -1894,7 +1906,15 @@ async fn shell_stop(State(inner): Inn, headers: HeaderMap, axum::extract::Path(i
 
 async fn helpers_list(State(inner): Inn, headers: HeaderMap) -> Response {
     let Some(me) = key_id(&inner, &headers) else { return unauthorized() };
-    let helpers: Vec<Value> = inner.controls.lock().unwrap().runs.iter().filter(|(_, _, owner)| *owner == me).map(|(h, _, _)| h.clone()).collect();
+    let helpers: Vec<Value> = inner
+        .controls
+        .lock()
+        .unwrap()
+        .runs
+        .iter()
+        .filter(|(_, _, owner)| *owner == me)
+        .map(|(h, _, _)| h.clone())
+        .collect();
     Json(json!({ "helpers": helpers })).into_response()
 }
 
@@ -1940,7 +1960,12 @@ async fn helper_stop(State(inner): Inn, headers: HeaderMap, axum::extract::Path(
 }
 
 fn own_made(inner: &Inner, me: &str, kind: &str, id: &str) -> Option<usize> {
-    inner.made.lock().unwrap().iter().position(|(k, v)| k == kind && v["id"] == id && v["ownerKey"].as_str() == Some(me))
+    inner
+        .made
+        .lock()
+        .unwrap()
+        .iter()
+        .position(|(k, v)| k == kind && v["id"] == id && v["ownerKey"].as_str() == Some(me))
 }
 
 async fn task_status(State(inner): Inn, headers: HeaderMap, axum::extract::Path(id): Id, b: Sent) -> Response {
@@ -1959,7 +1984,15 @@ async fn rewind_preview(State(inner): Inn, headers: HeaderMap, axum::extract::Qu
         return unauthorized();
     }
     let since = q.get("since").and_then(|s| s.parse::<i64>().ok()).unwrap_or(i64::MAX);
-    let files: Vec<String> = inner.controls.lock().unwrap().changed.iter().filter(|(at, _)| *at >= since).map(|(_, p)| p.clone()).collect();
+    let files: Vec<String> = inner
+        .controls
+        .lock()
+        .unwrap()
+        .changed
+        .iter()
+        .filter(|(at, _)| *at >= since)
+        .map(|(_, p)| p.clone())
+        .collect();
     Json(json!({ "files": files, "messages": 0 })).into_response()
 }
 
@@ -1984,7 +2017,12 @@ async fn specters(State(inner): Inn, headers: HeaderMap) -> Response {
         return unauthorized();
     }
     let book = inner.controls.lock().unwrap().specters.clone();
-    Json(if book.is_null() { json!({ "engraved": false, "workspace_supported": true, "specters": [] }) } else { book }).into_response()
+    Json(if book.is_null() {
+        json!({ "engraved": false, "workspace_supported": true, "specters": [] })
+    } else {
+        book
+    })
+    .into_response()
 }
 
 async fn permissions(State(inner): Inn, headers: HeaderMap) -> Response {
@@ -1992,7 +2030,12 @@ async fn permissions(State(inner): Inn, headers: HeaderMap) -> Response {
         return unauthorized();
     }
     let rules = inner.controls.lock().unwrap().rules.clone();
-    Json(if rules.is_null() { json!({ "rules": [], "blocked_apps": ["1Password"] }) } else { rules }).into_response()
+    Json(if rules.is_null() {
+        json!({ "rules": [], "blocked_apps": ["1Password"] })
+    } else {
+        rules
+    })
+    .into_response()
 }
 
 fn file_of(inner: &Inner, id: &str) -> Option<String> {
@@ -2001,7 +2044,9 @@ fn file_of(inner: &Inner, id: &str) -> Option<String> {
 
 fn piece(inner: &Inner, id: &str, content: String) -> Value {
     let mut made = inner.made.lock().unwrap();
-    let Some((_, a)) = made.iter_mut().find(|(k, v)| k == "artifacts" && v["id"] == id) else { return Value::Null };
+    let Some((_, a)) = made.iter_mut().find(|(k, v)| k == "artifacts" && v["id"] == id) else {
+        return Value::Null;
+    };
     let version = a["version"].as_i64().unwrap_or(1) + 1;
     a["version"] = json!(version);
     a["lines"] = json!(content.lines().count());
@@ -2009,7 +2054,11 @@ fn piece(inner: &Inner, id: &str, content: String) -> Value {
     let artifact = a.clone();
     drop(made);
     if let Some(name) = file_of(inner, id) {
-        inner.files.lock().unwrap().insert(name, ("text/plain".to_string(), content.clone().into_bytes()));
+        inner
+            .files
+            .lock()
+            .unwrap()
+            .insert(name, ("text/plain".to_string(), content.clone().into_bytes()));
     }
     json!({ "artifact": artifact, "version": version, "content": content, "versions": [] })
 }
@@ -2021,7 +2070,9 @@ async fn artifact_save(State(inner): Inn, headers: HeaderMap, axum::extract::Pat
     if own_made(&inner, &me, "artifacts", &id).is_none() {
         return not_own();
     }
-    let Some(content) = b["content"].as_str() else { return (StatusCode::BAD_REQUEST, Json(json!({}))).into_response() };
+    let Some(content) = b["content"].as_str() else {
+        return (StatusCode::BAD_REQUEST, Json(json!({}))).into_response();
+    };
     Json(piece(&inner, &id, content.to_string())).into_response()
 }
 
@@ -2032,7 +2083,9 @@ async fn artifact_cell(State(inner): Inn, headers: HeaderMap, axum::extract::Pat
     if own_made(&inner, &me, "artifacts", &id).is_none() {
         return not_own();
     }
-    let current = file_of(&inner, &id).and_then(|n| inner.files.lock().unwrap().get(&n).map(|(_, b)| String::from_utf8_lossy(b).to_string())).unwrap_or_default();
+    let current = file_of(&inner, &id)
+        .and_then(|n| inner.files.lock().unwrap().get(&n).map(|(_, b)| String::from_utf8_lossy(b).to_string()))
+        .unwrap_or_default();
     let (row, col) = (b["row"].as_u64().unwrap_or(0) as usize, b["col"].as_u64().unwrap_or(0) as usize);
     let mut rows: Vec<Vec<String>> = current.lines().map(|l| l.split(',').map(str::to_string).collect()).collect();
     if row > rows.len() {
@@ -2052,7 +2105,9 @@ async fn artifact_cell(State(inner): Inn, headers: HeaderMap, axum::extract::Pat
 async fn artifact_delete(State(inner): Inn, headers: HeaderMap, axum::extract::Path(id): Id) -> Response {
     let Some(me) = key_id(&inner, &headers) else { return unauthorized() };
     noted(&inner, "DELETE", format!("/v1/artifacts/{id}"), json!({}));
-    let Some(at) = own_made(&inner, &me, "artifacts", &id) else { return not_own() };
+    let Some(at) = own_made(&inner, &me, "artifacts", &id) else {
+        return not_own();
+    };
     inner.made.lock().unwrap().remove(at);
     Json(json!({ "deleted": true })).into_response()
 }
@@ -2061,7 +2116,14 @@ async fn written(State(inner): Inn, headers: HeaderMap, axum::extract::Query(q):
     let Some(me) = key_id(&inner, &headers) else { return unauthorized() };
     let offset = q.get("offset").and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
     let limit = q.get("limit").and_then(|v| v.parse::<usize>().ok()).unwrap_or(100);
-    let all: Vec<Value> = inner.made.lock().unwrap().iter().filter(|(k, v)| k == "written" && v["ownerKey"].as_str() == Some(me.as_str())).map(|(_, v)| v.clone()).collect();
+    let all: Vec<Value> = inner
+        .made
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|(k, v)| k == "written" && v["ownerKey"].as_str() == Some(me.as_str()))
+        .map(|(_, v)| v.clone())
+        .collect();
     let total = all.len();
     let items: Vec<Value> = all.into_iter().skip(offset).take(limit).collect();
     let shown = offset + items.len();
@@ -2102,7 +2164,11 @@ impl Fake {
     }
 
     pub fn add_file(&self, name: &str, text: &str) {
-        self.inner.files.lock().unwrap().insert(name.to_string(), ("text/plain".to_string(), text.as_bytes().to_vec()));
+        self.inner
+            .files
+            .lock()
+            .unwrap()
+            .insert(name.to_string(), ("text/plain".to_string(), text.as_bytes().to_vec()));
     }
 
     pub fn controls_asked(&self) -> Vec<(String, String, Value)> {
@@ -2110,10 +2176,24 @@ impl Fake {
     }
 
     pub fn made_now(&self, kind: &str) -> Vec<Value> {
-        self.inner.made.lock().unwrap().iter().filter(|(k, _)| k == kind).map(|(_, v)| v.clone()).collect()
+        self.inner
+            .made
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(k, _)| k == kind)
+            .map(|(_, v)| v.clone())
+            .collect()
     }
 
     pub fn job_now(&self, id: &str) -> Option<Value> {
-        self.inner.controls.lock().unwrap().jobs.iter().find(|(j, _, _)| j["id"] == id).map(|(j, _, _)| j.clone())
+        self.inner
+            .controls
+            .lock()
+            .unwrap()
+            .jobs
+            .iter()
+            .find(|(j, _, _)| j["id"] == id)
+            .map(|(j, _, _)| j.clone())
     }
 }
