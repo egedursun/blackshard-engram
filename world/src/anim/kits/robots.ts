@@ -418,6 +418,6 @@ export { BAYS, dockedAt };
 
 export const KITS: Kit[] = [
   { kind: "robot_bay", moves: [dockOut, dockIn, liftUp, liftDown], fx: bayFx, build: bayBuild },
-  { kind: "robot_station", moves: [agentRun], fx: stationFx },
+  { kind: "robot_station", face: 1, moves: [agentRun], fx: stationFx },
 ];
 

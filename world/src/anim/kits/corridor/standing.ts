@@ -14,16 +14,16 @@ import { leanBody, nudge } from "../../stance";
 import { body, bump, CAMERA_HEADING, clamp01, held, lerp3, num, ramp, spotOf, vec } from "../kit";
 import { spot } from "../../spots";
 import type { Ctx, FxState, Info, Live, MoveDef, Origin, Phase, Spot } from "../types";
-import { local, modelPoint, origin, plantStep, posed, sidestep, stand, towards, travel } from "./common";
+import { camward, local, modelPoint, origin, plantStep, posed, sidestep, stand, towards, travel, turned } from "./common";
 
 const BACK_STEP = 0.36;
 
 export const BEHIND_BACK = { side: 0.06, up: 0.98, back: -0.17, elbow: [1, -0.5, -0.9] as Vec3 };
 
 export const GALLERY = { enter: 0.7, loop: 6.4, exit: 0.7, back: 0.28, tilt: 0.22, lookW: 0.9 };
-export const SHOWCASE = { enter: 0.7, loop: 6.6, exit: 0.8, bend: 0.95, wipeLean: 0.35, wipeY: 1.13, wipeGap: 0.035, wipeSpan: 0.13, reach: 0.24, thigh: { side: 0.11, up: 0.86, ahead: 0.14 } };
+export const SHOWCASE = { keep: (55 * Math.PI) / 180, enter: 0.7, loop: 6.6, exit: 0.8, bend: 0.55, peerY: 0.6, ahead: -0.05, close: 0.07, wipeLean: 0.55, wipeY: 1.13, wipeGap: 0.035, wipeSpan: 0.09, reach: 0.24, thigh: { side: 0.11, up: 0.86, ahead: 0.14 } };
 export const WATER = { enter: 1.5, loop: 5.4, exit: 1.8, y: 1.3, right: 0.12, ahead: 0.5, edge: 0.34, face: 0.028, back: 0.006, tips: 0.055, lean: 0.2, droplets: 8, spray: 6, split: { depth: 0.5, width: 0.16 } };
-export const PLANET_MOVE = { enter: 0.9, loop: 6.4, exit: 0.9, reach: 0.88, swipeY: 0.18, swipeX: 0.1, gap: 0.025, ringGap: 0.006, lean: 0.75, idleSpin: 0.25, pushSpin: 3.6, coastSpin: 2.4, table: 0.005 };
+export const PLANET_MOVE = { keep: (65 * Math.PI) / 180, enter: 0.9, loop: 6.4, exit: 0.9, reach: 0.83, swipeY: 0.18, swipeX: 0.1, gap: 0.025, ringGap: 0.006, lean: 0.45, idleSpin: 0.25, pushSpin: 3.6, coastSpin: 2.4, table: 0.005 };
 export const CONSOLE_MOVE = { enter: 0.6, loop: 8.0, exit: 0.8, gap: 0.33, lampGap: 0.28, lean: 1.0, bloom: 0.06, lampSide: 0.2 };
 export const PLANTER_MOVE = { enter: 0.9, loop: 12.0, exit: 1.0, gap: 0.45, end: 0.4, span: 0.9, pourY: 0.95, pourAhead: 0.33, tilt: 0.75, lean: 0.5, drops: 12, leafLean: 1.15, leafY: 0.92 };
 export const SCULPTURE_MOVE = { enter: 0.6, loop: 12.0, exit: 1.0, radius: 1.0, quarter: Math.PI / 2, arcPoints: 24 };
@@ -102,7 +102,7 @@ function onPlane(s: Spot, f: Frame, from: Vec3, lz: number): Vec3 {
 
 function galleryLoop(s: Spot, t: number): Frame {
   const G = GALLERY;
-  const home = stand(s);
+  const home = turned(stand(s));
   const fw = forwardOf(home.heading);
   const back = origin(home.x - fw.x * G.back, home.y - fw.y * G.back, home.heading);
   let f: Frame;
@@ -137,7 +137,7 @@ function galleryLoop(s: Spot, t: number): Frame {
   return f;
 }
 
-export const gallery = moveDef("gallery", "gallery", GALLERY, (ctx, phase, t, info) => framed(ctx, phase, t, GALLERY, galleryLoop, info));
+export const gallery = moveDef("gallery", "gallery", GALLERY, (ctx, phase, t, info) => framed(ctx, phase, t, GALLERY, galleryLoop, info), { facing: "item", face: 1 });
 
 function onThighs(f: Frame, w: number): Frame {
   const K = SHOWCASE.thigh;
@@ -156,9 +156,17 @@ export function camSide(heading: number): "L" | "R" {
   return r.x * c.x + r.y * c.y >= 0 ? "R" : "L";
 }
 
+
+function showcaseHome(s: Spot): Origin {
+  const o = s.model(0, 0, 0);
+  const z = s.model(0, 0, 1);
+  const h = turned(stand(s), SHOWCASE.keep);
+  return origin(h.x + (o[0] - z[0]) * SHOWCASE.close, h.y + (o[2] - z[2]) * SHOWCASE.close, h.heading);
+}
+
 function showcaseLoop(s: Spot, t: number): Frame {
   const S = SHOWCASE;
-  const home = stand(s);
+  const home = showcaseHome(s);
   const f = posed(home, t);
   const peer = Math.max(bump(t, 0.4, 2.5, 1.2), 0.8 * bump(t, 4.6, 6.4, 1.0));
   const wipe = showcaseWipe(t);
@@ -170,18 +178,19 @@ function showcaseLoop(s: Spot, t: number): Frame {
     const side = camSide(home.heading);
     const k = side === "R" ? 1 : -1;
     const r = rightOf(home.heading);
-    const me = modelXZ(s, { x: home.x + r.x * S.reach * k, y: home.y + r.y * S.reach * k });
+    const fw = forwardOf(home.heading);
+    const me = modelXZ(s, { x: home.x + r.x * S.reach * k * 0.3 + fw.x * S.ahead, y: home.y + r.y * S.reach * k * 0.3 + fw.y * S.ahead });
     const lim = s.place.w / 2 - 0.12;
     const p = s.model(Math.max(-lim, Math.min(lim, me.x + sweep)), S.wipeY + 0.025 * Math.cos(u * Math.PI * 8), s.place.d / 2 + S.wipeGap);
     f.hands[side] = { p, w: wipe, elbow: [-k, 0.15, 0.1], wrist: [0, 0, 1.1 * k], twist: 0.6 * k };
   }
   const me = modelXZ(s, home);
   const scan = me.x + 0.45 + Math.sin(t * 1.1) * 0.25;
-  f.look = { p: s.model(Math.max(-s.place.w / 2 + 0.1, Math.min(s.place.w / 2 - 0.1, scan)), SHOWCASE_BASE + SHOWCASE_GLASS * 0.35, 0), w: 0.85 };
+  f.look = { p: s.model(Math.max(-s.place.w / 2 + 0.1, Math.min(s.place.w / 2 - 0.1, scan)), SHOWCASE_BASE + SHOWCASE_GLASS * S.peerY, 0), w: 0.85 };
   return f;
 }
 
-export const showcase = moveDef("showcase", "showcase", SHOWCASE, (ctx, phase, t, info) => framed(ctx, phase, t, SHOWCASE, showcaseLoop, info));
+export const showcase = moveDef("showcase", "showcase", SHOWCASE, (ctx, phase, t, info) => framed(ctx, phase, t, SHOWCASE, showcaseLoop, info), { facing: "item", face: 1.7 });
 
 function showcaseFx(live: Live) {
   const shine = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.2), fxMat("#ffffff", 0.6, 0.5));
@@ -189,7 +198,7 @@ function showcaseFx(live: Live) {
   shine.position.set(0, SHOWCASE.wipeY, live.place.d / 2 + 0.002);
   live.overlay.add(shine);
   const v = new THREE.Vector3();
-  const side = camSide(spot(live.id).look);
+  const side = camSide(showcaseHome(spot(live.id)).heading);
   return (st: FxState) => {
     const on = st.move === "showcase" && st.phase === "loop" && st.actor;
     const k = on ? bump(st.t, 2.7, 5.6, 1.2) : 0;
@@ -258,6 +267,7 @@ function waterFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
 }
 
 export const waterWall = moveDef("water_wall", "water_wall", WATER, waterFrame, {
+  face: 1,
   exitBlend: 0.6,
   allow: [{ body: /^(hand|forearm)\.R$/, part: /^(face\.water|fx\.streaks)$/ }],
 });
@@ -351,7 +361,7 @@ function planetCenter(s: Spot): Point {
 function planetHome(s: Spot): Origin {
   const c = planetCenter(s);
   const st = stand(s);
-  const h = towards(st, c);
+  const h = camward(towards(st, c), PLANET_MOVE.keep);
   const f = forwardOf(h);
   return origin(c.x - f.x * PLANET_MOVE.reach, c.y - f.y * PLANET_MOVE.reach, h);
 }
@@ -426,7 +436,15 @@ export function planetAngle(t: number, cycle: number): number {
   return cycle * full + spinTable[i];
 }
 
-export const planet = moveDef("planet", "planet_model", PLANET_MOVE, (ctx, phase, t, info) => framed(ctx, phase, t, PLANET_MOVE, planetLoop, info), {
+function planetFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
+  const s = spotOf(ctx);
+  if (phase === "enter") return travel(stand(s), planetHome(s), t / PLANET_MOVE.enter, t, [], PLANET_MOVE.enter);
+  return framed(ctx, phase, t, PLANET_MOVE, planetLoop, info);
+}
+
+export const planet = moveDef("planet", "planet_model", PLANET_MOVE, planetFrame, {
+  facing: "item",
+  face: 1,
   allow: [{ body: /^(hand|forearm)\.R$/, part: /^planet\.(body|spot|band|ring|ringline)$/ }],
 });
 

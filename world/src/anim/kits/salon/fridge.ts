@@ -139,6 +139,7 @@ export const snack: MoveDef = {
   loop: SNACK.loop,
   exit: SNACK.exit,
   facing: "pose",
+  face: 1,
   allow: [
     { body: /^hand\.[LR]$/, part: /^fridge\.(handle|mount)$/ },
     { body: /^hand\.R$/, part: /^fridge\.(snack|floor)$/ },

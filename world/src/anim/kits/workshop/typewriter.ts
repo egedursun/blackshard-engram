@@ -20,7 +20,8 @@ import { hinge, mid } from "./common";
 const SLICE = animation(TOOL);
 
 export const TW = {
-  seat: { turn: Math.PI / 4, reach: 0.54, back: 0.04 },
+  seat: { turn: Math.PI / 8, reach: 0.54, back: 0.04 },
+  face: 1,
   create: { idea: [1.05, 1.75] as [number, number], fast: 2.8, strike: 0.045, ceiling: [0, 2.5, 0.7] as Vec3, back: -0.22, type: 1.0, spread: 0.45 },
   enter: SLICE.enter ?? 1.5,
   seated: (SLICE.enter ?? 1.5) - 1e-3,
@@ -50,7 +51,7 @@ export const TW = {
   list: { loop: 3.6, grab: 0.65, lift: [0.65, 1.0] as [number, number], riffle: [1.05, 1.6] as [number, number], pull: [1.65, 1.95] as [number, number], read: [1.95, 2.3] as [number, number], put: [2.3, 2.55] as [number, number], down: [2.6, 2.9] as [number, number] },
   deck: { show: [-0.04, 1.0, 0.4] as Vec3, aside: [0.42, 0.84, 0.26] as Vec3, edge: 0.04, near: 0.16, side: 0.23, thumb: 0.05, wide: 0.05, over: 0.13, twist: 0.3, lean: 0.4 },
   export: { loop: 3.0, grab: 0.6, out: 0.95, over: 1.35, feed: 1.6, up: 1.85, back: 3.0, disk: [1.65, 2.2] as [number, number], reach: 1.0, twist: -0.2, feedLean: 0.8 },
-  view: { loop: 3.4, enter: 0.9, exit: 0.9, back0: 0.62, chair: [0.4, 0.32] as [number, number], walk: 0.75, reach: 0.65, lift: 1.1, hold: 2.3, back: 2.85, bow: 1.15, twist: 0.35, grip: 0.04, blend: 0.8, page: [-0.24, 1.24, 0.36] as Vec3, rot: [-0.35, Math.PI + 1.1, 0] as Vec3 },
+  view: { loop: 3.4, enter: 0.9, exit: 0.9, back0: 0.5, chair: [0.4, 0.32] as [number, number], walk: 0.75, reach: 0.65, lift: 1.1, hold: 2.3, back: 2.85, bow: 0.75, twist: 0.35, grip: 0.04, blend: 0.8, page: [-0.24, 1.24, 0.36] as Vec3, rot: [-0.35, Math.PI + 1.1, 0] as Vec3 },
   slot: { x: 0.3, z: 0.16, w: 0.17, h: 0.07, d: 0.12, rise: 0.35 },
   lean: { reach: 1.2, typing: 1.0 },
   edge: 0.25,
@@ -742,6 +743,7 @@ function seatedMove(id: string, loop: number): MoveDef {
     exit: view ? TW.view.exit : TW.exit,
     beats: id === TOOL ? SLICE.beats : undefined,
     facing: "item",
+    face: TW.face,
     exitBlend: view ? TW.view.blend : TW.exitBlend,
     allow: [{ body: /^(hips|thigh)/, part: /^chair\.(cushion|seat)$/ }, ...(id === "artifact_list.typewriter" || id === "artifact_insert.typewriter" ? [{ body: /^hand\./, part: /^desk\.stack$/ }] : [])],
     frame(ctx: Ctx, phase: Phase, t: number, info: Info) {

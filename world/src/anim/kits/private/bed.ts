@@ -136,6 +136,7 @@ const sleep: MoveDef = {
   loop: SLEEP.loop,
   exit: SLEEP.exit,
   facing: "item",
+  face: 1,
   exitBlend: 0.2,
   allow: [{ body: /.*/, part: /^bed\.(mattress|piping|duvet|throw|pillow)$/ }],
   frame: (ctx, phase, t, info) => {

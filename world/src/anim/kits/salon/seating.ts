@@ -398,6 +398,7 @@ export const fruit: MoveDef = {
   exit: FRUIT.exit,
   exitBlend: 0.25,
   facing: "pose",
+  face: 1,
   allow: [
     { body: /^(hips|thigh\.[LR])$/, part: /^stool\.(cushion|seat)$/ },
     { body: /^(hand|forearm)\.[LR]$/, part: /^island\.(fruit|bowl)$/ },
@@ -489,6 +490,7 @@ export const handheld: MoveDef = {
   loop: HANDHELD.loop,
   exit: HANDHELD.exit,
   facing: "pose",
+  face: 1,
   allow: [
     { body: /^(hips|thigh\.[LR])$/, part: /^armchair\.(seat|arm)$/ },
     { body: /^shin\.[LR]$/, part: /^armchair\.(seat|base)$/ },

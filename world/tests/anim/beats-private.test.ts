@@ -8,7 +8,7 @@ import { buildRig } from "../../src/character/rig";
 import { lookFor, type BodyType } from "../../src/character/outfit";
 import { buildLive } from "../../src/fx/live";
 import { spot } from "../../src/anim/spots";
-import { CRYO_R } from "../../src/items/private/bedroom";
+import { CRYO_R, scopeEye, scopeKnob } from "../../src/items/private/bedroom";
 import { runFor } from "./harness";
 import { colorOf, glow, holding, loopAt, marked, near as nearColor, part, parts, snap, visible } from "./beat";
 import { SHOWER, TOILET, BRUSH, showerFrost } from "../../src/anim/kits/private/bath";
@@ -223,16 +223,18 @@ describe("private room beats", () => {
     expect(Math.abs(ra)).toBeLessThan(0.1);
   });
 
-  it("telescope bends into the eyepiece, adjusts the focus and looks again in surprise", () => {
+  it("telescope bends into the side eyepiece, adjusts the focus and looks again in surprise", () => {
     const s = spot("telescope_1");
-    const eye = s.model(0, SCOPE.eye.y, SCOPE.eye.z);
+    const eye = new THREE.Vector3(...s.model(...scopeEye()));
     const look = snap("telescope", loopAt("telescope", 0.5 / SCOPE.loop));
     const face = worldJoint(look.af, "head", [0, 0.1, 0.12]);
-    expect(face.distanceTo(new THREE.Vector3(eye[0], eye[1], eye[2]))).toBeLessThan(0.3);
-    const knob = s.model(SCOPE.knob.x, SCOPE.knob.y, SCOPE.knob.z);
+    expect(face.distanceTo(eye)).toBeLessThan(0.12);
+    const knob = s.model(...scopeKnob());
     expect(palmWorld(look.af, "R").distanceTo(new THREE.Vector3(knob[0], knob[1], knob[2]))).toBeLessThan(0.08);
     const wow = snap("telescope", loopAt("telescope", 2.3 / SCOPE.loop));
-    expect(worldJoint(wow.af, "head").y).toBeGreaterThan(face.y + 0.25);
+    const up = worldJoint(wow.af, "head", [0, 0.1, 0.12]);
+    expect(up.y).toBeGreaterThan(face.y + 0.03);
+    expect(up.distanceTo(eye)).toBeGreaterThan(0.12);
   });
 
   it("wine takes a bottle from the rack, pours, sits, swirls, smells and sips looking out of the window", () => {

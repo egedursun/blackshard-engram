@@ -185,6 +185,10 @@ function straddle(g: ReturnType<typeof benchGeo>, t: number): Frame {
   return f;
 }
 
+export function pressAt(rep: number): number {
+  return (0.5 + 0.5 * Math.cos(rep * Math.PI * 2)) ** 2;
+}
+
 export function barAt(g: { hips: { x: number; y: number }; rack: Vec3 }, k: number, racked: number): Vec3 {
   const chest = { x: g.hips.x, y: g.hips.y - 0.42 };
   const y = WEIGHTS.pad + WEIGHTS.chestUp + WEIGHTS.lockUp * k;
@@ -244,7 +248,7 @@ function benchFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   if (phase === "loop") {
     const k = t / W.loop;
     const rep = (k * 2) % 1;
-    const up = 0.5 + 0.5 * Math.cos(rep * Math.PI * 2);
+    const up = pressAt(rep);
     return pressing(g, barAt(g, up, 0), t);
   }
   const atFront = stand(g.front, Math.PI / 2, t);
@@ -297,7 +301,7 @@ function benchBar(phase: Phase | "idle", t: number): { k: number; racked: number
   const W = WEIGHTS;
   if (phase === "loop") {
     const rep = ((t / W.loop) * 2) % 1;
-    return { k: 0.5 + 0.5 * Math.cos(rep * Math.PI * 2), racked: 0 };
+    return { k: pressAt(rep), racked: 0 };
   }
   if (phase === "enter") {
     const q = seg(t / W.enter, W.enterMarks);
@@ -714,6 +718,7 @@ export const GYM_KITS: Kit[] = [
         loop: WEIGHTS.loop,
         exit: WEIGHTS.exit,
         facing: "pose",
+        face: 1,
         exitBlend: 0.35,
         allow: [
           { body: /^(hips|spine|chest|thigh\.[LR]|neck|head|upperArm\.[LR])$/, part: /^bench\.pad$/ },
@@ -731,7 +736,7 @@ export const GYM_KITS: Kit[] = [
   },
   {
     kind: "punch_bag",
-    moves: [{ id: "exercise.punch_bag", group: "activity", item: "punch_bag", held: null, enter: BAG.enter, loop: BAG.loop, exit: BAG.exit, facing: "pose", allow: [{ body: /^hand\./, part: /^bag\.(body|band)$/ }], frame: bagFrame }],
+    moves: [{ id: "exercise.punch_bag", group: "activity", item: "punch_bag", held: null, enter: BAG.enter, loop: BAG.loop, exit: BAG.exit, facing: "pose", face: 1, allow: [{ body: /^hand\./, part: /^bag\.(body|band)$/ }], frame: bagFrame }],
     fx: bagFx,
   },
   {
