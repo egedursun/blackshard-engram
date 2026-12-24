@@ -360,6 +360,7 @@ async fn main() {
     let sink: Arc<dyn Sink> = lines.clone();
     let app = App::new(conn, &FileVault(data.join("vault.key")), rules(), sink).expect("app");
     let fake = Fake::start().await;
+    fake.set_photo(Some(Fake::portrait()), 1);
     let (connection_id, token) = app.add_connection("E2E", &fake.base_url).expect("connection");
     let key = fake.key("e2e-key", Some("person-e2e"));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("world port");

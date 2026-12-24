@@ -153,7 +153,7 @@ fn words(code: Code) -> (&'static str, &'static str) {
         ),
         Code::JobGone => ("Bu iş bitti, araç çalıştırılmadı.", "This job has ended, so the tool was not run."),
         Code::PersonStopped => ("Kişi durdurdu.", "The person stopped it."),
-        Code::ChatModelError => ("Model bir hata verdi. Yeniden deneyebilirsiniz.", "The model returned an error. You can try again."),
+        Code::ChatModelError => ("Model bir hata verdi. Yeniden deneyebilirsin.", "The model returned an error. You can try again."),
         Code::ChatUnavailable => (
             "BlackShard şu an cevap veremiyor, birkaç kez yeniden denendi.",
             "BlackShard can't answer right now; it was tried again a few times.",
@@ -251,7 +251,7 @@ fn words(code: Code) -> (&'static str, &'static str) {
             "Robots can't use wake_settings. Writing on your own is set by the agent alone.",
         ),
         Code::TlsFiles => ("TLS sertifikası ya da anahtarı okunamadı. --tls-cert ve --tls-key PEM dosyalarını gösterin.", "The TLS certificate or key could not be read. Point --tls-cert and --tls-key at PEM files."),
-        Code::KeychainLost => ("Kayıtlı API anahtarlarını açan ana anahtar sistemin anahtar deposunda yok. Yeni bir anahtar yaratılmadı, çünkü eskileri açılamaz olurdu. Anahtar deposunu yedekten geri yükleyin ya da baştan başlamak için veri klasöründeki world.db dosyasını kenara taşıyın.", "The master key that opens the saved API keys is missing from the system keychain. No new key was made, since the old ones could no longer be opened. Restore the keychain from a backup, or move world.db in the data folder aside to start over."),
+        Code::KeychainLost => ("Kayıtlı API anahtarlarını açan ana anahtar sistemin anahtar deposunda yok. Yeni bir anahtar yaratılmadı, çünkü eskileri açılamaz olurdu. Anahtar deposunu yedekten geri yükle ya da baştan başlamak için veri klasöründeki world.db dosyasını kenara taşı.", "The master key that opens the saved API keys is missing from the system keychain. No new key was made, since the old ones could no longer be opened. Restore the keychain from a backup, or move world.db in the data folder aside to start over."),
         Code::HooksVersion => ("BlackShard kanca protokolü {theirs} ile, Engram World {ours} ile konuşuyor. Protokoller uymadığı için iş ve araç adımları bildirilmiyor. BlackShard'ı ya da Engram World'ü güncelle.", "BlackShard speaks hook protocol {theirs}, Engram World speaks {ours}. Since they don't match, job and tool steps aren't reported. Update BlackShard or Engram World."),
     }
 }

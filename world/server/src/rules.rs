@@ -404,6 +404,11 @@ pub const EXPIRED_KEY_CODE: &str = "expired_api_key";
 pub const BLOCKER_NO_MODEL: &str = "no_api_model";
 pub const API_SUFFIXES: [&str; 3] = ["/v1/models", "/v1", "/mcp"];
 pub const MCP_REFUSED_RECENT_MS: u64 = 60_000;
+pub const PROFILE_PHOTO_URI: &str = "blackshard://profile/photo";
+pub const ENGRAM_DIR: &str = "engram";
+pub const ENGRAM_ROUTE: &str = "/api/engram/";
+pub const PHOTO_MAX_BYTES: usize = 2 * 1024 * 1024;
+pub const PHOTO_CACHE_SECONDS: u64 = 300;
 pub const WAKE_UNIT: &str = "minute";
 pub const WAKE_UNITS: [(&str, u64); 5] = [
     ("minute", 60 * 1000),

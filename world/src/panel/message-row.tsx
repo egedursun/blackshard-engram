@@ -5,7 +5,8 @@ import type { MessageView } from "../protocol";
 import { Button } from "../ui/button";
 import { CopyButton, IconButton } from "../ui/chat/controls";
 import { Markdown } from "../ui/chat/markdown";
-import { ShardAvatar } from "../ui/icons";
+import { EngramAvatar } from "../ui/engram-avatar";
+import { engramOf, nameOf } from "./engram";
 import { cn } from "../ui/utils";
 import { useController, usePanel, useTr } from "./hooks";
 import { say, when } from "./strings";
@@ -163,7 +164,7 @@ function RobotsLine({ m }: { m: MessageView }) {
   );
 }
 
-function AgentMessage({ m, streaming, name, head, tail }: { m: MessageView; streaming: boolean; name: string; head: boolean; tail: boolean }) {
+function AgentMessage({ m, streaming, name, photo, head, tail }: { m: MessageView; streaming: boolean; name: string; photo: string | null; head: boolean; tail: boolean }) {
   const tr = useTr();
   const lang = usePanel((p) => p.ui.lang);
   const silent = m.status === "silent";
@@ -172,7 +173,7 @@ function AgentMessage({ m, streaming, name, head, tail }: { m: MessageView; stre
     <div className="group relative">
       {head && (
         <div className="mb-1.5 flex items-center gap-2">
-          <ShardAvatar seed="engram-world" initial={name.slice(0, 1).toLocaleUpperCase()} className="size-6 rounded-full text-[10.5px]" />
+          <EngramAvatar name={name} photo={photo} className="size-6 rounded-full text-[10.5px]" />
           <span className="min-w-0 truncate text-[13px] font-semibold text-foreground/90">{name}</span>
           <span title={fullTime(lang, m.created_at)}>
             <Clock at={m.created_at} />
@@ -233,7 +234,8 @@ function AgentMessage({ m, streaming, name, head, tail }: { m: MessageView; stre
 export const MessageRow = memo(function MessageRow({ id, head = true, tail = true }: { id: number; head?: boolean; tail?: boolean }) {
   const m = usePanel((c) => c.message(id));
   const streaming = usePanel((c) => c.state.chat.answering?.message_id === id && c.message(id)?.status === "streaming");
-  const name = usePanel((c) => c.state.world?.name || c.tr("agent"));
+  const name = usePanel((c) => nameOf(c) || c.tr("agent"));
+  const photo = usePanel((c) => engramOf(c)?.photo ?? null);
   if (!m) return null;
   return (
     <li data-id={id} data-status={m.status} data-role={m.role} data-head={head || undefined} className={cn("[contain-intrinsic-size:auto_96px] [content-visibility:auto]", head ? "pt-6 first:pt-0 [[data-day]+&]:pt-3" : "pt-1.5")}>
@@ -242,7 +244,7 @@ export const MessageRow = memo(function MessageRow({ id, head = true, tail = tru
       ) : m.role === "robots" ? (
         <RobotsLine m={m} />
       ) : (
-        <AgentMessage m={m} streaming={streaming || m.status === "streaming"} name={name} head={head} tail={tail} />
+        <AgentMessage m={m} streaming={streaming || m.status === "streaming"} name={name} photo={photo} head={head} tail={tail} />
       )}
     </li>
   );

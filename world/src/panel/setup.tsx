@@ -16,10 +16,38 @@ import { ShowMoreButton } from "../ui/show-more";
 import { Tip } from "../ui/tip";
 import { cn } from "../ui/utils";
 import { ApiError } from "./client";
+import { EngramAvatar } from "../ui/engram-avatar";
 import { useController, usePanel, useTr } from "./hooks";
+import { aboutEngram } from "./engram";
 import { say, t, type Key } from "./strings";
 
 export const CHECK_EVERY_MS = 3_000;
+
+function EngramRow({ connection }: { connection: SetupConnection }) {
+  const tr = useTr();
+  const lang = usePanel((p) => p.ui.lang);
+  const e = connection.engram;
+  return (
+    <div data-setup-engram={e ? "known" : "later"} className="flex items-center gap-3 rounded-xl bg-background/40 px-3.5 py-3 ring-1 ring-inset ring-border/60">
+      {e ? (
+        <EngramAvatar name={e.name} photo={e.photo} className="size-10 rounded-xl text-[15px]" />
+      ) : (
+        <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl border border-dashed border-border text-[15px] font-semibold text-muted-foreground">?</span>
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="text-[11.5px] text-muted-foreground">{tr("engramWho")}</p>
+        {e ? (
+          <p className="flex min-w-0 items-baseline gap-1.5">
+            <span className="truncate text-[13.5px] font-semibold text-foreground">{e.name}</span>
+            <span className="truncate text-[11.5px] text-muted-foreground">{aboutEngram(e, lang, Date.now())}</span>
+          </p>
+        ) : (
+          <p className="text-[12.5px] leading-5 text-foreground/80">{tr("engramLater")}</p>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function errorText(e: unknown): Text | null {
   return e instanceof ApiError ? e.text : null;
@@ -316,7 +344,7 @@ export function Checklist({ connection, titled = true, live }: { connection: Set
         <Step n={1} state={checks?.api ?? null} title={tr("stepApi")} detail={tr(API_TEXT[checks?.api_detail ?? "unreachable"], { url })} more={tr("stepApiMore", { url })} />
         <Step n={2} state={checks?.mcp ?? null} title={tr("stepMcp")} detail={checks?.mcp === "ok" ? tr("stepMcpOk") : checks?.mcp_refused ? tr("stepMcpRefused") : tr("stepMcpFix")} more={tr("stepMcpMore")} />
         <Step n={3} state={checks?.hooks ?? null} title={tr("stepHooks")} detail={hooksDetail(checks, tr)} more={tr("stepHooksMore")} />
-        <Step n={4} state={signedIn(checks)} title={tr("stepPerson")} detail={signedIn(checks) === "ok" ? tr("stepPersonOk") : tr("stepPersonFix")} more={tr("stepPersonMore")} />
+        <Step n={4} state={signedIn(checks)} title={tr("stepPerson")} detail={signedIn(checks) === "ok" ? (connection.engram ? tr("stepPersonOkNamed", { name: connection.engram.name }) : tr("stepPersonOk")) : tr("stepPersonFix")} more={tr("stepPersonMore")} />
       </ol>
     </section>
   );
@@ -385,15 +413,22 @@ function ConnectionCard({ connection, fresh, onChanged }: { connection: SetupCon
   return (
     <li ref={card} data-connection={connection.connection_id} className="rounded-2xl bg-background/30 ring-1 ring-inset ring-border/70">
       <div className="flex items-start gap-3 px-4 pt-3.5 pb-2">
-        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-violet/30 to-brand-cyan/20 text-brand-lavender ring-1 ring-inset ring-white/10">
-          <Cable className="size-4" aria-hidden="true" />
-        </span>
+        {connection.engram ? (
+          <EngramAvatar name={connection.engram.name} photo={connection.engram.photo} className="size-9 rounded-xl text-[14px]" />
+        ) : (
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-violet/30 to-brand-cyan/20 text-brand-lavender ring-1 ring-inset ring-white/10">
+            <Cable className="size-4" aria-hidden="true" />
+          </span>
+        )}
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[13.5px] font-medium text-foreground">{connection.name}</p>
+          <p className="truncate text-[13.5px] font-medium text-foreground">
+            {connection.name}
+            {connection.engram && <span data-connection-engram className="font-normal text-muted-foreground"> · {connection.engram.name}</span>}
+          </p>
           <p className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
             <code className="truncate font-mono">{connection.base_url}</code>
             <span aria-hidden="true">·</span>
-            <span className="shrink-0">{inUse ? tr("worldsOn", { n: connection.worlds }) : tr("noWorlds")}</span>
+            <span className="shrink-0">{inUse ? (connection.worlds === 1 ? tr("worldOn") : tr("worldsOn", { n: connection.worlds })) : tr("noWorlds")}</span>
           </p>
         </div>
       </div>
@@ -434,6 +469,7 @@ function ConnectionCard({ connection, fresh, onChanged }: { connection: SetupCon
         </ShowMoreButton>
         {open && (
           <div className="space-y-5 px-4 pb-4">
+            <EngramRow connection={connection} />
             {secret && <SecretCard secret={secret} renewed={renewed} />}
             <Checklist connection={connection} titled={false} />
           </div>
@@ -518,6 +554,7 @@ function Connect({ secret, connection }: { secret: ConnectionSecret; connection:
   const ready = live.checks !== null && live.checks.api === "ok" && live.checks.mcp === "ok" && live.checks.hooks === "ok";
   return (
     <div className="space-y-6">
+      <EngramRow connection={connection} />
       <SecretCard secret={secret} />
       <Checklist connection={connection} live={live} />
       <div className={cn("space-y-3 rounded-2xl p-4 ring-1 ring-inset", ready ? "bg-success/[0.06] ring-success/25" : "bg-background/30 ring-border/60")}>
@@ -547,7 +584,8 @@ export function FirstRun() {
             </span>
           </span>
           <h2 className="mt-5 text-[21px] font-semibold tracking-tight text-foreground">{tr("setupTitle")}</h2>
-          <p className="mt-2 max-w-[400px] text-[13.5px] leading-6 text-muted-foreground text-balance">{tr("setupBody")}</p>
+          <p data-world-what className="mt-2 max-w-[420px] text-[14px] leading-6 text-foreground/85 text-balance">{tr("worldWhat")}</p>
+          <p className="mt-1.5 max-w-[400px] text-[13px] leading-6 text-muted-foreground text-balance">{tr("setupBody")}</p>
         </div>
         <div className="mt-7">
           <Stages at={secret ? 1 : 0} />

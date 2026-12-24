@@ -63,6 +63,7 @@ pub struct SetupConnection {
     pub base_url: String,
     pub created_at: i64,
     pub worlds: i64,
+    pub engram: Option<crate::protocol::EngramView>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -317,6 +318,7 @@ fn view_of(app: &App, connection_id: i64) -> Option<SetupConnection> {
         base_url: link.base_url,
         created_at: created_at(app, connection_id),
         worlds: worlds_on(app, connection_id),
+        engram: app.engram_view(connection_id),
     })
 }
 

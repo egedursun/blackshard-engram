@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { FEED_MAX, probeOf, probing, record } from "../src/probe";
 import type { ServerEnvelope } from "../src/protocol";
 
-const envelope = (seq: number): ServerEnvelope => ({ seq, server_time: seq, event: { type: "connection", connection_id: 1, name: "E2E", alive: true, hooks: "linked", warning: null } });
+const envelope = (seq: number): ServerEnvelope => ({ seq, server_time: seq, event: { type: "connection", connection_id: 1, name: "E2E", alive: true, hooks: "linked", warning: null, engram: null } });
 
 describe("the screen test hook", () => {
   it("records the feed only when the page asks for the probe", () => {

@@ -125,6 +125,13 @@ pub struct WorldView {
     pub reason: Option<Text>,
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+pub struct EngramView {
+    pub name: String,
+    pub birth_date: Option<String>,
+    pub photo: Option<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 pub struct ConnectionView {
     pub connection_id: i64,
@@ -132,6 +139,7 @@ pub struct ConnectionView {
     pub alive: bool,
     pub hooks: HookState,
     pub warning: Option<Text>,
+    pub engram: Option<EngramView>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -571,6 +579,7 @@ pub struct LoginAnswer {
 pub struct ConnectionChoice {
     pub connection_id: i64,
     pub name: String,
+    pub engram: Option<EngramView>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]

@@ -218,7 +218,7 @@ describe("settings", () => {
   });
 
   it("renews a secret and refuses to remove a connection that has worlds", async () => {
-    const r = await rig({ signed: false, setup: { ...SETUP, connections: [{ connection_id: 7, name: "Ev", base_url: "http://127.0.0.1:7731", created_at: 1, worlds: 2 }] } });
+    const r = await rig({ signed: false, setup: { ...SETUP, connections: [{ connection_id: 7, name: "Ev", base_url: "http://127.0.0.1:7731", created_at: 1, worlds: 2, engram: null }] } });
     r.api.checks.mockResolvedValue({ connection_id: 7, api: "ok", api_detail: "ready", mcp: "ok", mcp_refused: false, hooks: "ok", hook_state: "linked", hook_protocol: 1, blackshard_hook_protocol: 1, person: "ok", keys: 1 });
     fireEvent.click(screen.getByRole("button", { name: /Bağlantıları yönet/ }));
     await settle();
@@ -245,7 +245,7 @@ describe("settings", () => {
   it("moves a connection that has worlds with the key saved for it, and asks for one when none is saved", async () => {
     const stored = new Map<number, string>([[7, "bsk_kayitli"]]);
     const keys = { read: vi.fn(async (id: number) => stored.get(id) ?? null), store: vi.fn(async () => {}), clear: vi.fn(async () => {}) };
-    const r = await rig({ signed: false, setup: { ...SETUP, connections: [{ connection_id: 7, name: "Ev", base_url: "http://127.0.0.1:7731", created_at: 1, worlds: 2 }] }, deps: { keys } });
+    const r = await rig({ signed: false, setup: { ...SETUP, connections: [{ connection_id: 7, name: "Ev", base_url: "http://127.0.0.1:7731", created_at: 1, worlds: 2, engram: null }] }, deps: { keys } });
     r.api.checks.mockResolvedValue({ connection_id: 7, api: "failed", api_detail: "unreachable", mcp: "ok", mcp_refused: false, hooks: "ok", hook_state: "linked", hook_protocol: 1, blackshard_hook_protocol: 1, person: "ok", keys: 1 });
     fireEvent.click(screen.getByRole("button", { name: /Bağlantıları yönet/ }));
     await settle();
@@ -273,7 +273,7 @@ describe("settings", () => {
   });
 
   it("tells each step's problem apart: no model, another profile, a wrong address, a refused header and protocols", async () => {
-    const r = await rig({ signed: false, setup: { ...SETUP, connections: [{ connection_id: 7, name: "Ev", base_url: "http://127.0.0.1:7731", created_at: 1, worlds: 1 }] } });
+    const r = await rig({ signed: false, setup: { ...SETUP, connections: [{ connection_id: 7, name: "Ev", base_url: "http://127.0.0.1:7731", created_at: 1, worlds: 1, engram: null }] } });
     const base = { connection_id: 7, api: "failed", mcp: "failed", mcp_refused: true, hooks: "ok", hook_state: "linked", hook_protocol: 1, person: "ok", keys: 1 };
     r.api.checks.mockResolvedValue({ ...base, api_detail: "no_model" });
     fireEvent.click(screen.getByRole("button", { name: /Bağlantıları yönet/ }));
@@ -308,7 +308,7 @@ describe("settings", () => {
 
 describe("the setup steps behind a warning", () => {
   it("opens the connection's steps already expanded from the hooks warning and shows a closed world's reason next to it", async () => {
-    const r = await rig({ setup: { ...SETUP, connections: [{ connection_id: 7, name: "Ev", base_url: "http://127.0.0.1:7731", created_at: 1, worlds: 1 }] } });
+    const r = await rig({ setup: { ...SETUP, connections: [{ connection_id: 7, name: "Ev", base_url: "http://127.0.0.1:7731", created_at: 1, worlds: 1, engram: null }] } });
     r.api.checks.mockResolvedValue({ connection_id: 7, api: "failed", api_detail: "unreachable", mcp: "ok", mcp_refused: false, hooks: "failed", hook_state: "reconnect", hook_protocol: 1, blackshard_hook_protocol: 1, person: "ok", keys: 1 });
     r.push(
       snapshot({

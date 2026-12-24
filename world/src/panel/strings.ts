@@ -42,7 +42,7 @@ export const STRINGS = {
   retryIn: { tr: "{n} sn sonra yeniden denenecek", en: "Trying again in {n} s" },
   approval: { tr: "BlackShard'da onay bekliyor", en: "Waiting for approval in BlackShard" },
   approvalHint: { tr: "Onayı BlackShard'dan ya da telefonundan ver.", en: "Approve it in BlackShard or on your phone." },
-  you: { tr: "Siz", en: "You" },
+  you: { tr: "Sen", en: "You" },
   agent: { tr: "Ajan", en: "Agent" },
   robotsReported: { tr: "Robotlar raporladı", en: "The robots reported" },
   download: { tr: "İndir", en: "Download" },
@@ -76,7 +76,7 @@ export const STRINGS = {
   signIn: { tr: "Gir", en: "Sign in" },
   signingIn: { tr: "Giriliyor…", en: "Signing in…" },
   noConnections: {
-    tr: "Bu sunucuda bağlantı yok. Sunucuyu açan bilgisayarda bir bağlantı ekleyin.",
+    tr: "Bu sunucuda bağlantı yok. Sunucuyu açan bilgisayarda bir bağlantı ekle.",
     en: "This server has no connections. Add one on the computer that runs the server.",
   },
   keyNote: { tr: "Masaüstü uygulaması anahtarı sistem anahtarlığında saklar; tarayıcıda yalnızca bu oturumda kalır.", en: "The desktop app keeps the key in the system keychain; a browser keeps it for this session only." },
@@ -187,6 +187,7 @@ export const STRINGS = {
     en: "The “Engram World” service in BlackShard won't be able to connect any more. Connections that have worlds can't be removed.",
   },
   worldsOn: { tr: "{n} evren", en: "{n} worlds" },
+  worldOn: { tr: "1 evren", en: "1 world" },
   noWorlds: { tr: "Henüz evren yok", en: "No worlds yet" },
   secretTitle: { tr: "BlackShard'a bağla", en: "Connect BlackShard" },
   secretOnce: { tr: "Gizli kısım yalnızca şimdi gösterilir. Kaybedersen Ayarlar → Bağlantılar'dan yenisini üret.", en: "The secret part is shown only now. If you lose it, make a new one in Settings → Connections." },
@@ -414,6 +415,14 @@ export const STRINGS = {
   switchKey: { tr: "Başka anahtarla gir", en: "Sign in with another key" },
   switchKeyHint: { tr: "Bağlantıyı seç ve başka bir BlackShard anahtarıyla gir.", en: "Choose the connection and sign in with another BlackShard key." },
   signedOut: { tr: "Çıkış yaptın", en: "You signed out" },
+  worldWhat: { tr: "Engram World, engramın evi: onu burada izler, onunla konuşursun.", en: "Engram World is your engram's home: watch them here and talk to them." },
+  engramKind: { tr: "BlackShard engramı", en: "BlackShard engram" },
+  engramAge: { tr: "{n} yaşında", en: "{n} years old" },
+  engramLabel: { tr: "Engram", en: "Engram" },
+  engramLater: { tr: "Engramın adı ve fotoğrafı ilk girişten sonra BlackShard'dan gelir.", en: "The engram's name and photo come from BlackShard after the first sign-in." },
+  engramWho: { tr: "Bu bağlantının engramı", en: "This connection's engram" },
+  stepPersonOkNamed: { tr: "Bir anahtarla giriş yapıldı. Engram: {name}.", en: "Someone signed in with a key. Engram: {name}." },
+  freshWrite: { tr: "Yaz, cevabını burada oku; evde ne yaptığını soldan izle.", en: "Write here and read the answer; watch what they do in the house on the left." },
   shortcutsButton: { tr: "Klavye kısayolları", en: "Keyboard shortcuts" },
 } as const;
 
@@ -423,10 +432,14 @@ export function detect(nav: { language?: string } | undefined): Lang {
   return nav?.language?.toLowerCase().startsWith("tr") ? "tr" : "en";
 }
 
-export function t(lang: Lang, key: Key, vars: Record<string, string | number> = {}): string {
-  let s: string = STRINGS[key][lang];
-  for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, String(v));
+export function fill(text: string, vars: Record<string, string | number> = {}): string {
+  let s = text;
+  for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v));
   return s;
+}
+
+export function t(lang: Lang, key: Key, vars: Record<string, string | number> = {}): string {
+  return fill(STRINGS[key][lang], vars);
 }
 
 export function say(lang: Lang, text: Text | null | undefined): string {
