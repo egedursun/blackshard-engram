@@ -16,7 +16,7 @@ use crate::rules::{Rules, COOKIE, MCP_PATH, RULES};
 use crate::store::{self, ActivityRow, JobRow};
 use crate::{db, http, vault};
 
-pub use fake::{Fail, Fake, FakeApproval, FakeFile, FakeRobot, FakeRun, FakeTool, Turn};
+pub use fake::{Fail, Fake, FakeApproval, FakeFile, FakeRobot, FakeRun, FakeTool, Hearing, Turn};
 
 pub const WAIT: Duration = Duration::from_secs(20);
 pub const SOON: Duration = Duration::from_secs(5);

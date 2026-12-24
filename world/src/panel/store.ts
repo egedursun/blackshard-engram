@@ -106,7 +106,7 @@ export type Effects = {
   resync?: boolean;
   moved?: boolean;
   signOut?: Text | null;
-  notify?: { kind: "approval" | "wrote" | "trigger" | "robots"; body: string; title?: string | null; conversation?: number };
+  notify?: { kind: "approval" | "wrote" | "trigger" | "robots"; body: string; title?: string | null; conversation?: number; count?: number; message?: number };
   read?: number;
   changed: Set<"status" | "list" | "messages" | "chat" | "approvals" | "notice" | "steps" | "progress">;
 };
@@ -209,9 +209,11 @@ export function apply(s: State, env: ServerEnvelope, hidden: boolean): Effects {
       }
       const self = s.conversations.find((c) => c.conversation_id === m.conversation_id)?.self_started ?? false;
       if (hidden && m.status === "done" && m.text) {
-        if (m.role === "robots") fx.notify = { kind: "robots", body: m.text, conversation: m.conversation_id };
-        else if (m.role === "agent" && m.origin === "trigger") fx.notify = { kind: "trigger", body: m.text, title: m.origin_title, conversation: m.conversation_id };
-        else if (m.role === "agent" && (self || m.origin === "wake" || m.origin === "reach_out")) fx.notify = { kind: "wrote", body: m.text, conversation: m.conversation_id };
+        if (m.role === "robots") {
+          if (m.origin === "robot_report" && !m.robots?.quiet) fx.notify = { kind: "robots", body: "", count: m.robots?.items.filter((i) => i.status !== null).length || 1, conversation: m.conversation_id, message: m.message_id };
+        }
+        else if (m.role === "agent" && m.origin === "trigger") fx.notify = { kind: "trigger", body: m.text, title: m.origin_title, conversation: m.conversation_id, message: m.message_id };
+        else if (m.role === "agent" && (self || m.origin === "wake" || m.origin === "reach_out")) fx.notify = { kind: "wrote", body: m.text, conversation: m.conversation_id, message: m.message_id };
       }
       const final = FINAL.has(m.status);
       const shown = !(m.status === "streaming" && !m.text);

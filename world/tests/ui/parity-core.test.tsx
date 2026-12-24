@@ -8,11 +8,50 @@ import { usageLine } from "../../src/panel/message-row";
 import { t } from "../../src/panel/strings";
 import { artifactsOf, exportFormats, insertAfter, replaceOnce, sourceFormat } from "../../src/ui/chat/artifact";
 import { seriousViolations } from "./axe";
-import { ApiError, C1, C2, msg, rig, settle, snapshot, text } from "./rig";
+import { ApiError, C1, C2, msg, rig, settle, snapshot, text, named } from "./rig";
 
 const record = (over: Record<string, unknown>) => ({ id: 1, kind: "tool", name: "web_search", item: null, actor: "agent", source: "chat", status: "done", forced: false, job_id: "j1", started_at: 1_000, ended_at: 4_000, input: "{}", result: null, shortened: false, ...over });
 const tr = (k: Parameters<typeof t>[1], v?: Record<string, string | number>) => t("tr", k, v);
 const file = (name: string, type: string) => new File([new Uint8Array(8)], name, { type });
+
+describe("the chat follows new messages", () => {
+  it("jumps to the bottom when the person sends, even after scrolling up", async () => {
+    const r = await rig({ messages: [msg({ message_id: 1, seq: 1, text: "Eski" }), msg({ message_id: 2, seq: 2, text: "Daha eski" })] });
+    r.push(snapshot());
+    await act(() => r.c.select(1));
+    await settle();
+    const box = r.$("[data-messages]")!;
+    Object.defineProperty(box, "scrollHeight", { value: 5000, configurable: true });
+    Object.defineProperty(box, "clientHeight", { value: 600, configurable: true });
+    box.scrollTop = 1200;
+    act(() => {
+      fireEvent.scroll(box);
+    });
+    expect(r.$("[data-jump]")).not.toBeNull();
+    expect(box.className).toContain("mb-12");
+    r.push({ type: "message", ...msg({ message_id: 3, seq: 3, role: "person", text: "Yeni soru" }) });
+    await settle();
+    expect(box.scrollTop).toBe(5000);
+  });
+});
+
+describe("the unread count stays true", () => {
+  it("takes the count from the server after changes instead of adding up events", async () => {
+    const r = await rig();
+    r.push(snapshot());
+    await settle();
+    const far = { conversation_id: 40, title: "Eski", self_started: false, created_at: 1, updated_at: Date.now(), preview: null, unread: true };
+    r.api.conversations.mockResolvedValue({ conversations: [], total: 30, next_offset: 1, unread: 1 });
+    r.push({ type: "conversation", ...far });
+    r.push({ type: "conversation", ...far, updated_at: Date.now() + 1 });
+    r.push({ type: "message", ...msg({ message_id: 90, conversation_id: 40, seq: 3, text: "yeni" }) });
+    await act(async () => {
+      await new Promise((ok) => setTimeout(ok, 400));
+    });
+    expect(r.c.state.unread).toBe(1);
+    expect(r.api.conversations).toHaveBeenLastCalledWith({ offset: 0, limit: 1 });
+  });
+});
 
 describe("drafts keep their files in their own conversation", () => {
   it("leaves a file attached in one conversation out of another and brings it back", async () => {
@@ -72,13 +111,13 @@ describe("drafts keep their files in their own conversation", () => {
     const r = await rig();
     r.push(snapshot());
     const box = () => r.$("[data-composer] textarea") as HTMLTextAreaElement;
-    expect(box().placeholder).toBe("Ajana yaz…");
+    expect(box().placeholder).toBe("Bir şey sor ya da anlat…");
     r.setSocket("closed");
     expect(box().placeholder).toBe(tr("blockOffline"));
     r.setSocket("open");
     r.push({ type: "world_state", world_id: 1, name: "", open: false, reason: null });
     expect(box().placeholder).toBe(tr("blockClosed"));
-    expect(box().getAttribute("aria-label")).toBe("Ajana yaz…");
+    expect(box().getAttribute("aria-label")).toBe("Bir şey sor ya da anlat…");
   });
 });
 
@@ -120,6 +159,8 @@ describe("each answer tells how long it took and what it cost", () => {
     expect(usageLine(m, "tr", tr)).toEqual({ line: "4,2 sn · 1.234 token", tip: "Giden 1.200 · gelen 34 token" });
     expect(usageLine({ ...m, usage: null }, "en", (k, v) => t("en", k, v))!.line).toBe("4.2 s");
     expect(usageLine({ ...m, usage: null, took_ms: null }, "tr", tr)).toBeNull();
+    expect(usageLine({ ...m, took_ms: 12_340 }, "tr", tr)!.line).toBe("12,3 sn · 1.234 token");
+    expect(usageLine({ ...m, took_ms: 40 }, "tr", tr)!.line).toBe("1.234 token");
     const r = await rig({ messages: [m] });
     r.push(snapshot());
     expect(r.$("[data-usage]")!.textContent).toBe("4,2 sn · 1.234 token");
@@ -176,9 +217,19 @@ describe("the conversation list shows what's new", () => {
 });
 
 describe("approvals say exactly what waits", () => {
+  it("names the engram from its profile, and reads naturally in English before the name is known", async () => {
+    const r = await rig();
+    r.push(snapshot({ ...named("Deniz"), world: { world_id: 1, name: "", open: true, reason: null } }));
+    r.push({ type: "approval", actor: "agent", job_id: "j", call_id: "c", tool: "shell_run", state: "waiting", item: null, input: '{"command":"ls"}', conversation_id: null, robot: null });
+    expect(r.$("[data-approval-title]")!.textContent).toBe("Deniz bir komut çalıştırmak istiyor");
+    r.push(snapshot({ approvals: [{ actor: "agent", job_id: "j", call_id: "c", tool: "shell_run", state: "waiting", item: null, input: '{"command":"ls"}', conversation_id: null, robot: null }] }));
+    act(() => r.c.setLang("en"));
+    expect(r.$("[data-approval-title]")!.textContent).toBe("Your agent wants to run a command");
+  });
+
   it("shows the command, its folder, the robot that asked and how many wait", async () => {
     const r = await rig();
-    r.push(snapshot({ world: { world_id: 1, name: "Deniz", open: true, reason: null } }));
+    r.push(snapshot(named("Deniz")));
     await act(() => r.c.select(1));
     r.push({ type: "approval", actor: "robot:1", job_id: "j", call_id: "c", tool: "shell_run", state: "waiting", item: null, input: '{"command":"ls -la /tmp","cwd":"/Users/a/iş"}', conversation_id: 1, robot: "Araştırmacı" });
     r.push({ type: "approval", actor: "agent", job_id: "k", call_id: "d", tool: "file_create", state: "waiting", item: null, input: '{"path":"/tmp/x.md"}', conversation_id: 2, robot: null });

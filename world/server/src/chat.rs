@@ -654,6 +654,8 @@ impl App {
         mut stop: watch::Receiver<bool>,
     ) {
         let (gate, gated) = self.gate(&world_job, hidden);
+        let began = now_ms();
+        let mut paused = 0_i64;
         let streamed = if body.to_string().len() > self.rules.request_body_bytes {
             Streamed::Refused {
                 status: reqwest::StatusCode::PAYLOAD_TOO_LARGE,
@@ -728,11 +730,15 @@ impl App {
                 let Some((ms, code, detail)) = wait else { break streamed };
                 self.note("chat_retry", &[("job", Field::Id(&world_job)), ("ms", Field::Num(ms as i64))]);
                 self.notice(world, message_id, code, detail, now_ms() + ms as i64);
-                if self.pause(ms, &mut stop).await {
+                let resting = now_ms();
+                let stopped = self.pause(ms, &mut stop).await;
+                paused += now_ms() - resting;
+                if stopped {
                     break Streamed::Stopped { text: String::new() };
                 }
             }
         };
+        let took_ms = (now_ms() - began - paused).max(0);
         let halted = matches!(streamed, Streamed::Stopped { .. });
         if halted {
             self.halt(self.world_of_job(&world_job).unwrap_or(world), &world_job);
@@ -778,6 +784,7 @@ impl App {
                 &finish.text,
                 finish.status,
                 finish.usage.as_ref().map(|u| u.to_string()).as_deref(),
+                Some(took_ms),
             );
             let _ = messages::set_error(&db, message_id, finish.error.as_ref().map(|(c, d, r)| (*c, d.as_deref(), *r)));
             store::message(&db, message_id).ok().flatten()

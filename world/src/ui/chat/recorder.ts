@@ -11,6 +11,7 @@ export class RecorderError extends Error {
 }
 
 export const MAX_RECORDING_MS = 5 * 60_000;
+const STOP_WAIT_MS = 2_000;
 const HISTORY = 48;
 const TYPES = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"];
 
@@ -38,20 +39,35 @@ export class Recorder {
   private started = 0;
   private levels: number[] = [];
   private type = "audio/webm";
+  private starting = false;
+  private generation = 0;
 
   get recording(): boolean {
     return this.media !== null;
   }
 
-  async start(onTick: (tick: RecorderTick) => void, onLimit: () => void): Promise<void> {
+  get busy(): boolean {
+    return this.starting || this.media !== null;
+  }
+
+  async start(onTick: (tick: RecorderTick) => void, onLimit: () => void): Promise<boolean> {
+    if (this.busy) return false;
     const type = recordingType();
     if (!type || !navigator.mediaDevices?.getUserMedia) throw new RecorderError("unsupported");
+    const generation = ++this.generation;
+    this.starting = true;
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     } catch (e) {
       const name = e instanceof DOMException ? e.name : "";
       throw new RecorderError(name === "NotAllowedError" || name === "SecurityError" ? "denied" : name === "NotFoundError" ? "missing" : "busy");
+    } finally {
+      this.starting = false;
+    }
+    if (generation !== this.generation) {
+      stream.getTracks().forEach((t) => t.stop());
+      return false;
     }
     this.stream = stream;
     this.type = type;
@@ -86,24 +102,27 @@ export class Recorder {
       onTick({ elapsedMs, levels: this.levels });
       if (elapsedMs >= MAX_RECORDING_MS) onLimit();
     }, 100);
+    return true;
   }
 
-  async stop(prefix = "recording"): Promise<File | null> {
+  async stop(): Promise<Blob | null> {
     const media = this.media;
     if (!media) return null;
-    const done = new Promise<void>((ok) => {
-      media.onstop = () => ok();
-    });
-    media.stop();
-    await done;
+    if (media.state !== "inactive") {
+      const done = new Promise<void>((ok) => {
+        media.onstop = () => ok();
+        setTimeout(ok, STOP_WAIT_MS);
+      });
+      media.stop();
+      await done;
+    }
     const blob = new Blob(this.chunks, { type: this.type.split(";")[0] });
     this.teardown();
-    if (!blob.size) return null;
-    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
-    return new File([blob], `${prefix}-${stamp}.${extensionOf(this.type)}`, { type: blob.type });
+    return blob.size ? blob : null;
   }
 
   cancel(): void {
+    this.generation += 1;
     if (this.media && this.media.state !== "inactive") {
       this.media.onstop = null;
       this.media.stop();

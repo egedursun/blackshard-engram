@@ -69,15 +69,22 @@ const MIC_ERRORS: Record<RecorderFailure, Key> = { denied: "micDenied", missing:
 function useDictation(): Dictation {
   const c = useController();
   const tr = useTr();
-  const lang = usePanel((p) => p.ui.lang);
   const selected = usePanel((p) => p.state.selected);
+  const off = usePanel((p) => p.ui.dictationOff);
+  const failed = usePanel((p) => p.ui.dictationError);
   const recorder = useRef<Recorder | null>(null);
   const [recording, setRecording] = useState<Dictation["recording"]>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [available] = useState(() => canRecord());
+  const [supported] = useState(() => canRecord());
   const finish = useRef<() => void>(() => undefined);
-  useEffect(() => () => recorder.current?.cancel(), []);
+  useEffect(
+    () => () => {
+      recorder.current?.cancel();
+      recorder.current = null;
+    },
+    [],
+  );
   useEffect(() => {
     recorder.current?.cancel();
     setRecording(null);
@@ -89,25 +96,27 @@ function useDictation(): Dictation {
     setRecording(null);
     setSending(true);
     void r
-      .stop(lang === "tr" ? "ses-kaydi" : "recording")
-      .then((file) => (file ? c.dictate(file) : undefined))
+      .stop()
+      .then((clip) => (clip ? c.dictate(clip) : undefined))
       .finally(() => setSending(false));
   };
   return {
-    available,
+    available: supported && off === null,
     recording,
     sending,
-    error,
+    error: error ?? failed ?? off,
     labels: { start: tr("micStart"), discard: tr("micDiscard"), send: tr("micSend"), recording: tr("micRecording"), sending: tr("micSending") },
     onStart: () => {
       setError(null);
+      c.clearDictationError();
       const r = recorder.current ?? new Recorder();
       recorder.current = r;
+      if (r.busy) return;
       r.start(
         (tick) => setRecording({ elapsedMs: tick.elapsedMs, levels: tick.levels }),
         () => finish.current(),
       ).then(
-        () => setRecording((x) => x ?? { elapsedMs: 0, levels: [] }),
+        (started) => started && setRecording((x) => x ?? { elapsedMs: 0, levels: [] }),
         (e) => setError(tr(e instanceof RecorderError ? MIC_ERRORS[e.reason] : "micBusy")),
       );
     },

@@ -490,6 +490,20 @@ pub struct MessageView {
     pub usage: Option<UsageView>,
     pub took_ms: Option<i64>,
     pub origin_title: Option<String>,
+    pub robots: Option<RobotsView>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+pub struct RobotsView {
+    pub quiet: bool,
+    pub items: Vec<RobotItemView>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+pub struct RobotItemView {
+    pub title: String,
+    pub status: Option<String>,
+    pub text: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]

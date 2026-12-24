@@ -52,7 +52,9 @@ export function SelectionAsk({ root, label, onAsk }: { root: HTMLElement | null;
       doc.removeEventListener("selectionchange", change);
     };
   }, [root]);
-  if (!spot) return null;
+  if (!spot || !root) return null;
+  const host = root.closest<HTMLElement>('[role="dialog"]') ?? root.ownerDocument.body;
+  const frame = host === root.ownerDocument.body ? { left: 0, top: 0 } : host.getBoundingClientRect();
   return createPortal(
     <button
       ref={ref}
@@ -64,11 +66,11 @@ export function SelectionAsk({ root, label, onAsk }: { root: HTMLElement | null;
         setSpot(null);
         root?.ownerDocument.getSelection()?.removeAllRanges();
       }}
-      style={{ left: Math.max(8, spot.x), top: Math.max(8, spot.y - 8) }}
+      style={{ left: Math.max(8, spot.x - frame.left), top: Math.max(8, spot.y - frame.top - 8) }}
       className="fixed z-[180] flex min-h-9 -translate-x-1/2 -translate-y-full animate-result-in cursor-pointer items-center gap-1.5 rounded-full bg-popover/95 px-3 py-1.5 text-[12.5px] font-medium text-foreground shadow-[0_12px_28px_-12px_rgb(0_0_0/0.9)] ring-1 ring-inset ring-border backdrop-blur-xl outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring motion-reduce:animate-none"
     >
       <MessageSquareQuote className="size-3.5 text-brand-lavender" aria-hidden="true" /> {label}
     </button>,
-    root!.ownerDocument.body,
+    host,
   );
 }

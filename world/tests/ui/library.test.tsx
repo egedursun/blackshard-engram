@@ -6,7 +6,7 @@ import { ControllerContext, usePanel } from "../../src/panel/hooks";
 import { LibraryButton } from "../../src/panel/library";
 import { LangContext } from "../../src/ui/i18n";
 import { seriousViolations } from "./axe";
-import { rig, settle, snapshot } from "./rig";
+import { rig, settle, snapshot, named } from "./rig";
 
 const NOW = Date.now();
 
@@ -114,7 +114,7 @@ describe("the library of everything the agent made", () => {
   it("names the engram when its name is known", async () => {
     stub();
     const { r, dialog } = await open();
-    act(() => r.push(snapshot({ world: { world_id: 1, name: "Deniz", open: true, reason: null } })));
+    act(() => r.push(snapshot(named("Deniz"))));
     expect(within(dialog).getByText("Deniz senin için ne ürettiyse burada")).toBeTruthy();
   });
 

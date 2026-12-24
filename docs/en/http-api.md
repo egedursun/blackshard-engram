@@ -331,7 +331,7 @@ Only the key that made such a conversation sees it: `GET /v1/conversations/{chat
 
 | Endpoint | What it does |
 |---|---|
-| `GET /v1/collective/conversations/{chat_id}` | `{ conversations: [{ thread, person, messages }], owner }`: the threads in that conversation, the person and every message with its delivery state, cost and rating, as the app shows them. `owner` is `true` for the owner's own key. |
+| `GET /v1/collective/conversations/{chat_id}` | `{ conversations: [{ thread, person, messages }], owner, specters }`: the threads in that conversation, the person and every message with its delivery state, cost and rating, as the app shows them. `owner` is `true` for the owner's own key. `specters` maps each of the person's Specter ids to its `kind` and `name`, as Collective shows them (looked up at most every `collective_names_seconds`, 600; empty when Collective can't be reached). |
 | `GET /v1/collective/offers?conversation={chat_id}` | `{ offers }`: the offers made in that conversation. |
 | `POST /v1/collective/offers/{id}/accept` | Accept an open offer, as the person would in the app. A price above the pay-without-asking limit waits for the owner's approval in the app (it shows in `GET /v1/approvals` for that conversation); denied, it answers `409` `denied`. `{ offer }`. |
 | `POST /v1/collective/offers/{id}/decline` | Decline an open offer. `{ offer }`. |

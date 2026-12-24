@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { TOOLS, ACTIVITIES } from "../../src/names";
 import { COACH_KEY } from "../../src/panel/status";
 import { seriousViolations } from "./axe";
-import { rig, snapshot } from "./rig";
+import { rig, snapshot, named } from "./rig";
 
 const card = () => document.querySelector("[data-status-card]") as HTMLElement | null;
 
@@ -24,7 +24,7 @@ describe("the status card above the world", () => {
   it("shows the agent's name and what it does in the UI language only", async () => {
     localStorage.setItem(COACH_KEY, "1");
     const r = await rig();
-    r.push(snapshot({ world: { world_id: 1, name: "Lumen", open: true, reason: null }, actors: [agent("artifact_create.typewriter")] }));
+    r.push(snapshot({ ...named("Lumen"), actors: [agent("artifact_create.typewriter")] }));
     expect(card()!.textContent).toContain("Lumen");
     expect(card()!.querySelector("[data-doing]")!.textContent).toBe("Bir belge yazıyor");
     r.push({ type: "animation_start", actor: "agent", animation: "coffee", item: "coffee_machine", start: 0, first_cycle_ms: 1 });
