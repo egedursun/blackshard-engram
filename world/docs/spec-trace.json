@@ -3244,7 +3244,7 @@
      "has": "st.play("
     },
     {
-     "at": "src/anim/kits/general.ts:362",
+     "at": "src/anim/kits/general.ts:378",
      "has": "id: \"denied\","
     }
    ],
@@ -5731,7 +5731,7 @@
      "has": "(\"coffee\", 45 * 1000),"
     },
     {
-     "at": "src/anim/ekb.ts:26",
+     "at": "src/anim/ekb.ts:34",
      "has": "[\"coffee\", \"coffee_machine\"],"
     },
     {
@@ -5765,7 +5765,7 @@
      "has": "(\"snack\", 30 * 1000),"
     },
     {
-     "at": "src/anim/ekb.ts:27",
+     "at": "src/anim/ekb.ts:35",
      "has": "[\"snack\", \"fridge\"],"
     },
     {
@@ -5799,7 +5799,7 @@
      "has": "(\"fruit\", 30 * 1000),"
     },
     {
-     "at": "src/anim/ekb.ts:28",
+     "at": "src/anim/ekb.ts:36",
      "has": "[\"fruit\", \"kitchen_island\"],"
     },
     {
@@ -5833,7 +5833,7 @@
      "has": "(\"lounge\", 60 * 1000),"
     },
     {
-     "at": "src/anim/ekb.ts:29",
+     "at": "src/anim/ekb.ts:37",
      "has": "[\"lounge\", \"sofa\"],"
     },
     {
@@ -5867,7 +5867,7 @@
      "has": "(\"spin\", 20 * 1000),"
     },
     {
-     "at": "src/anim/ekb.ts:30",
+     "at": "src/anim/ekb.ts:38",
      "has": "[\"spin\", \"swivel_chair\"],"
     },
     {
@@ -5901,7 +5901,7 @@
      "has": "(\"puzzle\", 60 * 1000),"
     },
     {
-     "at": "src/anim/ekb.ts:31",
+     "at": "src/anim/ekb.ts:39",
      "has": "[\"puzzle\", \"coffee_table\"],"
     },
     {
@@ -5935,7 +5935,7 @@
      "has": "(\"music\", 45 * 1000),"
     },
     {
-     "at": "src/anim/ekb.ts:32",
+     "at": "src/anim/ekb.ts:40",
      "has": "[\"music\", \"music_player\"],"
     },
     {
@@ -5969,7 +5969,7 @@
      "has": "(\"stargaze\", 45 * 1000),"
     },
     {
-     "at": "src/anim/ekb.ts:33",
+     "at": "src/anim/ekb.ts:41",
      "has": "[\"stargaze\", \"glass_wall\"],"
     },
     {
@@ -6003,7 +6003,7 @@
      "has": "(\"plants\", 30 * 1000),"
     },
     {
-     "at": "src/anim/ekb.ts:34",
+     "at": "src/anim/ekb.ts:42",
      "has": "[\"plants\", \"plant_wall\"],"
     },
     {
@@ -6037,7 +6037,7 @@
      "has": "(\"handheld\", 60 * 1000),"
     },
     {
-     "at": "src/anim/ekb.ts:35",
+     "at": "src/anim/ekb.ts:43",
      "has": "[\"handheld\", \"armchair\"],"
     },
     {
@@ -6071,7 +6071,7 @@
      "has": "(\"read\", 2 * 60 * 1000),"
     },
     {
-     "at": "src/anim/ekb.ts:36",
+     "at": "src/anim/ekb.ts:44",
      "has": "[\"read\", \"bookshelf\"],"
     },
     {
@@ -6106,7 +6106,7 @@
      "has": "(\"wine\", 2 * 60 * 1000),"
     },
     {
-     "at": "src/anim/ekb.ts:37",
+     "at": "src/anim/ekb.ts:45",
      "has": "[\"wine\", \"wine_corner\"],"
     },
     {
@@ -6140,7 +6140,7 @@
      "has": "(\"wardrobe\", 30 * 1000),"
     },
     {
-     "at": "src/anim/ekb.ts:38",
+     "at": "src/anim/ekb.ts:46",
      "has": "[\"wardrobe\", \"wardrobe\"],"
     },
     {
@@ -6174,7 +6174,7 @@
      "has": "(\"mirror\", 20 * 1000),"
     },
     {
-     "at": "src/anim/ekb.ts:39",
+     "at": "src/anim/ekb.ts:47",
      "has": "[\"mirror\", \"mirror\"],"
     },
     {
@@ -6208,7 +6208,7 @@
      "has": "(\"aquarium\", 45 * 1000),"
     },
     {
-     "at": "src/anim/ekb.ts:40",
+     "at": "src/anim/ekb.ts:48",
      "has": "[\"aquarium\", \"aquarium\"],"
     },
     {
@@ -6242,7 +6242,7 @@
      "has": "(\"swing\", 60 * 1000),"
     },
     {
-     "at": "src/anim/ekb.ts:41",
+     "at": "src/anim/ekb.ts:49",
      "has": "[\"swing\", \"hanging_chair\"],"
     },
     {
@@ -6276,7 +6276,7 @@
      "has": "(\"telescope\", 45 * 1000),"
     },
     {
-     "at": "src/anim/ekb.ts:42",
+     "at": "src/anim/ekb.ts:50",
      "has": "[\"telescope\", \"telescope\"],"
     },
     {
@@ -6310,7 +6310,7 @@
      "has": "(\"laundry\", 30 * 1000),"
     },
     {
-     "at": "src/anim/ekb.ts:43",
+     "at": "src/anim/ekb.ts:51",
      "has": "[\"laundry\", \"washing_machine\"],"
     },
     {
@@ -6344,7 +6344,7 @@
      "has": "(\"chess\", 90 * 1000),"
     },
     {
-     "at": "src/anim/ekb.ts:44",
+     "at": "src/anim/ekb.ts:52",
      "has": "[\"chess\", \"chess_table\"],"
     },
     {
@@ -6379,7 +6379,7 @@
      "has": "(\"planet\", 30 * 1000),"
     },
     {
-     "at": "src/anim/ekb.ts:45",
+     "at": "src/anim/ekb.ts:53",
      "has": "[\"planet\", \"planet_model\"],"
     },
     {
@@ -6413,7 +6413,7 @@
      "has": "(\"gallery\", 45 * 1000),"
     },
     {
-     "at": "src/anim/ekb.ts:46",
+     "at": "src/anim/ekb.ts:54",
      "has": "[\"gallery\", \"gallery\"],"
     },
     {
@@ -6447,7 +6447,7 @@
      "has": "(\"garden\", 60 * 1000),"
     },
     {
-     "at": "src/anim/ekb.ts:47",
+     "at": "src/anim/ekb.ts:55",
      "has": "[\"garden\", \"garden_bench\"],"
     },
     {
@@ -6481,7 +6481,7 @@
      "has": "(\"water_wall\", 30 * 1000),"
     },
     {
-     "at": "src/anim/ekb.ts:48",
+     "at": "src/anim/ekb.ts:56",
      "has": "[\"water_wall\", \"water_wall\"],"
     },
     {
@@ -6515,7 +6515,7 @@
      "has": "(\"showcase\", 30 * 1000),"
     },
     {
-     "at": "src/anim/ekb.ts:49",
+     "at": "src/anim/ekb.ts:57",
      "has": "[\"showcase\", \"showcase\"],"
     },
     {
@@ -6549,7 +6549,7 @@
      "has": "(\"sculpture\", 20 * 1000),"
     },
     {
-     "at": "src/anim/ekb.ts:50",
+     "at": "src/anim/ekb.ts:58",
      "has": "[\"sculpture\", \"sculpture\"],"
     },
     {
@@ -6583,7 +6583,7 @@
      "has": "(\"window_seat\", 60 * 1000),"
     },
     {
-     "at": "src/anim/ekb.ts:51",
+     "at": "src/anim/ekb.ts:59",
      "has": "[\"window_seat\", \"window_seat\"],"
     },
     {
@@ -6617,7 +6617,7 @@
      "has": "(\"bench\", 30 * 1000),"
     },
     {
-     "at": "src/anim/ekb.ts:52",
+     "at": "src/anim/ekb.ts:60",
      "has": "[\"bench\", \"bench\"],"
     },
     {
@@ -6651,7 +6651,7 @@
      "has": "(\"console\", 20 * 1000),"
     },
     {
-     "at": "src/anim/ekb.ts:53",
+     "at": "src/anim/ekb.ts:61",
      "has": "[\"console\", \"console\"],"
     },
     {
@@ -6685,7 +6685,7 @@
      "has": "(\"planter\", 30 * 1000),"
     },
     {
-     "at": "src/anim/ekb.ts:54",
+     "at": "src/anim/ekb.ts:62",
      "has": "[\"planter\", \"planter\"],"
     },
     {
@@ -6997,7 +6997,7 @@
      "has": "enter:"
     },
     {
-     "at": "assets/animations.json:16",
+     "at": "assets/animations.json:22",
      "has": "\"id\": \"eat\""
     },
     {
@@ -7022,7 +7022,7 @@
      "has": "pub fn problems"
     },
     {
-     "at": "assets/animations.json:118",
+     "at": "assets/animations.json:124",
      "has": "\"id\": \"reach_out_list\""
     }
    ],
@@ -7108,8 +7108,8 @@
     "tests/anim/multistop.test.ts::${id} visits ${stops.join(\" → \")} in order",
     "tests/gates-life.test.ts::walks to the stand point, takes the pose point on entering and goes back to stand on leaving"
    ],
-   "status": "PARTIAL",
-   "note": "Since #129 moved stand and pose points clear of every box, two moves miss them: garden_bench_1 garden sits 0.45 m from the pose point and sculpture_1 ends 0.10 m from its stand. The test pins exactly these (SEAT_GAPS in tests/gates-life.test.ts)."
+   "status": "OK",
+   "note": "Every single-item move starts at its stand point, takes its pose point on entering and ends back at its stand; the test expects no gaps (SEAT_GAPS removed now that garden sits from its pose point and sculpture ends on its stand)."
   },
   {
    "id": "R7.4-06",
@@ -7184,7 +7184,7 @@
      "has": "(\"eat\", &[(\"synthesizer_food\", false),"
     },
     {
-     "at": "src/anim/ekb.ts:142",
+     "at": "src/anim/ekb.ts:150",
      "has": "eat: [\"synthesizer_food\","
     },
     {
@@ -7212,7 +7212,7 @@
      "has": "(\"read\", &[(\"bookshelf\", false),"
     },
     {
-     "at": "src/anim/ekb.ts:143",
+     "at": "src/anim/ekb.ts:151",
      "has": "read: [\"bookshelf\", \"armchair\","
     },
     {
@@ -7240,7 +7240,7 @@
      "has": "(\"wine\", &[(\"wine_corner\", false),"
     },
     {
-     "at": "src/anim/ekb.ts:144",
+     "at": "src/anim/ekb.ts:152",
      "has": "wine: [\"wine_corner\","
     },
     {
@@ -7268,11 +7268,11 @@
      "has": "(\"chess\", &[(\"chess_table\", false),"
     },
     {
-     "at": "src/anim/ekb.ts:145",
+     "at": "src/anim/ekb.ts:153",
      "has": "chess:"
     },
     {
-     "at": "src/anim/kits/corridor/chess.ts:259",
+     "at": "src/anim/kits/corridor/chess.ts:268",
      "has": "stops:"
     }
    ],
@@ -10841,7 +10841,7 @@
      "has": "pub const WORLD_PHONE"
     },
     {
-     "at": "src/anim/ekb.ts:137",
+     "at": "src/anim/ekb.ts:145",
      "has": "chat_history:"
     }
    ],
@@ -10863,7 +10863,7 @@
      "has": "pub const WORLD_PHONE"
     },
     {
-     "at": "src/anim/ekb.ts:138",
+     "at": "src/anim/ekb.ts:146",
      "has": "wake_settings:"
     }
    ],
@@ -16269,7 +16269,7 @@
      "has": "\"actor_radius\": 0.3,"
     },
     {
-     "at": "layout/ev-yerlesimi.json:4182",
+     "at": "layout/ev-yerlesimi.json:4200",
      "has": "22.08"
     },
     {
@@ -16277,7 +16277,7 @@
      "has": "25.5"
     },
     {
-     "at": "src/anim/kits/corridor/chess.ts:58",
+     "at": "src/anim/kits/corridor/chess.ts:65",
      "has": "const posePt"
     }
    ],
@@ -16861,7 +16861,7 @@
      "has": "{"
     },
     {
-     "at": "src/anim/ekb.ts:118",
+     "at": "src/anim/ekb.ts:126",
      "has": "export const EK_B"
     },
     {
@@ -18090,7 +18090,7 @@
      "has": "pub fn body_talk"
     },
     {
-     "at": "src/anim/ekb.ts:118",
+     "at": "src/anim/ekb.ts:126",
      "has": "export const EK_B"
     }
    ],
@@ -18378,10 +18378,14 @@
     "tests/gates-screen.test.ts::has every general move and every tool line of Ek B as a shared move",
     "tests/gates-screen.test.ts::drives the robot rig with the same joints as the human rig",
     "tests/gates-screen.test.ts::plays every general move on a robot exactly as on the agent",
-    "tests/gates-screen.test.ts::keeps the robot body clear and continuous through every general move but the walk and every tool move"
+    "tests/gates-screen.test.ts::keeps the robot body clear and continuous through every general move but the walk",
+    "tests/gates-screen.test.ts::keeps the robot body clear and continuous through every tool move",
+    "tests/anim/snaps.test.ts::${robot ? \"robot\" : \"agent\"} walk ${w.name} has no snaps or sliding feet",
+    "tests/anim/snaps.test.ts::${robot ? \"robot\" : \"agent\"} walk ${w.name} stops into a pose without snaps or sliding feet",
+    "tests/anim/snaps.test.ts::${m.id} moves without snaps, prop pops or sliding feet"
    ],
-   "status": "PARTIAL",
-   "note": "Every general move plays on a robot exactly as on the agent and stays clear, except the walk: since #104's planted walk the robot rig's right foot jumps 0.28 m at 1.37 s (tests/anim harness, robot body)."
+   "status": "OK",
+   "note": "Every general move, the walk included, plays on a robot exactly as on the agent and stays clear; the 60 fps snaps gate runs every general move and the walk scenarios (straight, corners, turning back, short steps, stops) on both rigs, and the robot dock, lift and feed sequences."
   },
   {
    "id": "B0-02",
@@ -18398,7 +18402,7 @@
      "has": "\"id\": \"idle\""
     },
     {
-     "at": "src/anim/kits/general.ts:71",
+     "at": "src/anim/kits/general.ts:77",
      "has": "id: \"idle\","
     }
    ],
@@ -18429,7 +18433,7 @@
      "has": "\"id\": \"walk\""
     },
     {
-     "at": "src/anim/kits/general.ts:104",
+     "at": "src/anim/kits/general.ts:110",
      "has": "id: \"walk\","
     },
     {
@@ -18450,7 +18454,9 @@
     "tests/walk-skate.test.ts::keeps the feet planted while the walk animation circles and when it stops",
     "tests/walk-skate.test.ts::passes over a nearly straight stance leg instead of crouching",
     "tests/walk-skate.test.ts::takes steps more often when the walk is faster",
-    "tests/walk-skate.test.ts::ends a walk on both feet side by side so the next pose does not slide them"
+    "tests/walk-skate.test.ts::ends a walk on both feet side by side so the next pose does not slide them",
+    "tests/anim/snaps.test.ts::${robot ? \"robot\" : \"agent\"} walk ${w.name} has no snaps or sliding feet",
+    "tests/anim/snaps.test.ts::${robot ? \"robot\" : \"agent\"} walk ${w.name} stops into a pose without snaps or sliding feet"
    ],
    "status": "OK",
    "note": "World-planted gait: steps follow the path and the speed profile; tests check no skate at start, stop, corners and turns, a straight stance leg and a higher step rate at a faster walk."
@@ -18470,7 +18476,7 @@
      "has": "\"id\": \"stretch\""
     },
     {
-     "at": "src/anim/kits/general.ts:203",
+     "at": "src/anim/kits/general.ts:219",
      "has": "id: \"stretch\","
     },
     {
@@ -18495,7 +18501,8 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/beats-corridor.test.ts::stretch raises both arms overhead and lowers them out to the sides"
+    "tests/anim/beats-corridor.test.ts::stretch raises both arms overhead and lowers them out to the sides",
+    "tests/anim/beats-general.test.ts::stretch rises on the toes and queue taps on a planted heel without sliding the soles"
    ],
    "status": "OK",
    "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
@@ -18515,7 +18522,7 @@
      "has": "\"id\": \"think\""
     },
     {
-     "at": "src/anim/kits/general.ts:222",
+     "at": "src/anim/kits/general.ts:238",
      "has": "id: \"think\","
     },
     {
@@ -18556,7 +18563,7 @@
      "has": "\"id\": \"talk\""
     },
     {
-     "at": "src/anim/kits/general.ts:252",
+     "at": "src/anim/kits/general.ts:268",
      "has": "id: \"talk\","
     },
     {
@@ -18598,7 +18605,7 @@
      "has": "\"id\": \"queue\""
     },
     {
-     "at": "src/anim/kits/general.ts:281",
+     "at": "src/anim/kits/general.ts:297",
      "has": "id: \"queue\","
     },
     {
@@ -18639,7 +18646,7 @@
      "has": "\"id\": \"approval\""
     },
     {
-     "at": "src/anim/kits/general.ts:313",
+     "at": "src/anim/kits/general.ts:329",
      "has": "id: \"approval\","
     },
     {
@@ -18684,7 +18691,7 @@
      "has": "\"id\": \"error\""
     },
     {
-     "at": "src/anim/kits/general.ts:337",
+     "at": "src/anim/kits/general.ts:353",
      "has": "id: \"error\","
     },
     {
@@ -18719,7 +18726,7 @@
      "has": "\"id\": \"denied\""
     },
     {
-     "at": "src/anim/kits/general.ts:362",
+     "at": "src/anim/kits/general.ts:378",
      "has": "id: \"denied\","
     }
    ],
@@ -18750,7 +18757,7 @@
      "has": "\"id\": \"stopped\""
     },
     {
-     "at": "src/anim/kits/general.ts:398",
+     "at": "src/anim/kits/general.ts:414",
      "has": "id: \"stopped\","
     }
    ],
@@ -18766,17 +18773,79 @@
    "status": "OK"
   },
   {
+   "id": "B0-12",
+   "section": "B.0",
+   "quote": "şuna bir doğallık kat",
+   "text": "Natural idle moves between tools, shared by the agent and the robots (group general, enter/loop/exit, loops close on the same pose): yawn (a hand to the mouth, the shoulders rise, the eyes close and it lets go slowly, facing the camera at 3/4); look_around (a calm scan led by the eyes and head, the torso and a little of the hips following toward the nearest window, feet planted, within the neck cap); hands_in_pockets (weight on one leg, the free heel up, both hands at the hip pockets, glancing toward the nearest window); sit_brief.bench, sit_brief.sofa and sit_brief.window_seat (walk to the stand point, sit from the pose point on the nearest bench, sofa or window seat, the window seat swivelling out first, rest a few seconds with a glance toward the camera, stand back at the stand point). The server picks the nearest copy of the seat kind; scheduling is not part of this line.",
+   "impl": [
+    {
+     "at": "src/anim/ekb.ts:9",
+     "has": "[\"yawn\", null],"
+    },
+    {
+     "at": "src/anim/ekb.ts:12",
+     "has": "[\"sit_brief.bench\", \"bench\"],"
+    },
+    {
+     "at": "assets/animations.json:16",
+     "has": "\"id\": \"yawn\""
+    },
+    {
+     "at": "src/anim/kits/general.ts:560",
+     "has": "id: \"yawn\","
+    },
+    {
+     "at": "src/anim/kits/general.ts:611",
+     "has": "id: \"look_around\","
+    },
+    {
+     "at": "src/anim/kits/general.ts:688",
+     "has": "id: \"hands_in_pockets\","
+    },
+    {
+     "at": "src/anim/kits/general.ts:733",
+     "has": "id: \"sit_brief.bench\","
+    },
+    {
+     "at": "src/anim/kits/general.ts:772",
+     "has": "id: \"sit_brief.sofa\","
+    },
+    {
+     "at": "src/anim/kits/general.ts:750",
+     "has": "id: \"sit_brief.window_seat\","
+    }
+   ],
+   "rust": [
+    "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout"
+   ],
+   "vitest": [
+    "tests/anim/beats-general.test.ts::yawn lifts the shoulders, covers the mouth with a hand, closes the eyes and lets go slowly",
+    "tests/anim/beats-general.test.ts::look_around leads with the eyes and head, the torso follows toward the nearest window and the feet stay planted",
+    "tests/anim/beats-general.test.ts::hands_in_pockets rests the weight on one leg, the free heel up, both hands at the hip pockets",
+    "tests/anim/beats-general.test.ts::sit_brief.bench sits down from the pose point on every bench, rests a few seconds and stands back at the stand point",
+    "tests/anim/beats-general.test.ts::sit_brief.sofa sits down from the pose point on the sofa, rests a few seconds and stands back at the stand point",
+    "tests/anim/beats-general.test.ts::sit_brief.window_seat swivels the window seat out, sits from the pose point, rests a few seconds and stands back at the stand point",
+    "tests/anim/beats-general.test.ts::the brief sits turn the chest and the face toward the camera while resting",
+    "tests/anim/suite.ts::${m.id} stays clear, continuous, on target and facing right",
+    "tests/anim/snaps.test.ts::${m.id} moves without snaps, prop pops or sliding feet",
+    "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
+    "tests/gates-screen.test.ts::plays every general move on a robot exactly as on the agent"
+   ],
+   "status": "OK",
+   "decision": "Owner decision 2026-12-24: natural idle moves (\"şuna bir doğallık kat\"): yawn, look_around, hands_in_pockets, sit_brief.bench, sit_brief.sofa, sit_brief.window_seat"
+  },
+  {
    "id": "B1-01",
    "section": "B.1",
    "quote": "Yemek : Düğmeye basar, tabak ışıkla oluşur. Tabağı alıp yemek masasına yürür, oturur ve yer. ... Yemek kesilirse tabak masada kaybolur",
    "text": "Eat: presses button, plate forms in light, carries it to the dining table, sits and eats; the walk is inside the meal; if cut the plate vanishes on the table.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:10",
+     "at": "src/anim/ekb.ts:18",
      "has": "[\"eat\", \"synthesizer_food\"],"
     },
     {
-     "at": "assets/animations.json:16",
+     "at": "assets/animations.json:22",
      "has": "\"id\": \"eat\""
     },
     {
@@ -18807,11 +18876,11 @@
    "text": "Drink: a glass fills in the same synthesizer slot, drinks standing.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:11",
+     "at": "src/anim/ekb.ts:19",
      "has": "[\"drink\", \"synthesizer_food\"],"
     },
     {
-     "at": "assets/animations.json:17",
+     "at": "assets/animations.json:23",
      "has": "\"id\": \"drink\""
     },
     {
@@ -18840,11 +18909,11 @@
    "text": "Coffee: places cup, presses button, waits to fill, smells the steam, drinks.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:26",
+     "at": "src/anim/ekb.ts:34",
      "has": "[\"coffee\", \"coffee_machine\"],"
     },
     {
-     "at": "assets/animations.json:29",
+     "at": "assets/animations.json:35",
      "has": "\"id\": \"coffee\""
     },
     {
@@ -18873,11 +18942,11 @@
    "text": "Fridge: opens it, takes a small snack, closes it, eats.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:27",
+     "at": "src/anim/ekb.ts:35",
      "has": "[\"snack\", \"fridge\"],"
     },
     {
-     "at": "assets/animations.json:30",
+     "at": "assets/animations.json:36",
      "has": "\"id\": \"snack\""
     },
     {
@@ -18905,11 +18974,11 @@
    "text": "Kitchen island: sits on a stool, tosses a fruit from the bowl and catches it, then eats.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:28",
+     "at": "src/anim/ekb.ts:36",
      "has": "[\"fruit\", \"kitchen_island\"],"
     },
     {
-     "at": "assets/animations.json:31",
+     "at": "assets/animations.json:37",
      "has": "\"id\": \"fruit\""
     },
     {
@@ -18937,11 +19006,11 @@
    "text": "Corner sofa: drops onto it, stretches the legs, hands behind the head.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:29",
+     "at": "src/anim/ekb.ts:37",
      "has": "[\"lounge\", \"sofa\"],"
     },
     {
-     "at": "assets/animations.json:32",
+     "at": "assets/animations.json:38",
      "has": "\"id\": \"lounge\""
     },
     {
@@ -18969,11 +19038,11 @@
    "text": "Swivel chair: sits and spins by pushing with the foot.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:30",
+     "at": "src/anim/ekb.ts:38",
      "has": "[\"spin\", \"swivel_chair\"],"
     },
     {
-     "at": "assets/animations.json:33",
+     "at": "assets/animations.json:39",
      "has": "\"id\": \"spin\""
     },
     {
@@ -19001,11 +19070,11 @@
    "text": "Coffee table: picks up the lit cube puzzle and twists it.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:31",
+     "at": "src/anim/ekb.ts:39",
      "has": "[\"puzzle\", \"coffee_table\"],"
     },
     {
-     "at": "assets/animations.json:34",
+     "at": "assets/animations.json:40",
      "has": "\"id\": \"puzzle\""
     },
     {
@@ -19033,11 +19102,11 @@
    "text": "Music player: turns music on and dances in place with small sways.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:32",
+     "at": "src/anim/ekb.ts:40",
      "has": "[\"music\", \"music_player\"],"
     },
     {
-     "at": "assets/animations.json:35",
+     "at": "assets/animations.json:41",
      "has": "\"id\": \"music\""
     },
     {
@@ -19065,11 +19134,11 @@
    "text": "Glass wall: hand on the glass, watches space, fogs the glass and draws a shape with a finger.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:33",
+     "at": "src/anim/ekb.ts:41",
      "has": "[\"stargaze\", \"glass_wall\"],"
     },
     {
-     "at": "assets/animations.json:36",
+     "at": "assets/animations.json:42",
      "has": "\"id\": \"stargaze\""
     },
     {
@@ -19098,11 +19167,11 @@
    "text": "Plant wall: sprays water, wipes a leaf with a finger.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:34",
+     "at": "src/anim/ekb.ts:42",
      "has": "[\"plants\", \"plant_wall\"],"
     },
     {
-     "at": "assets/animations.json:37",
+     "at": "assets/animations.json:43",
      "has": "\"id\": \"plants\""
     },
     {
@@ -19130,11 +19199,11 @@
    "text": "Armchair: leg over the armrest, plays a handheld console.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:35",
+     "at": "src/anim/ekb.ts:43",
      "has": "[\"handheld\", \"armchair\"],"
     },
     {
-     "at": "assets/animations.json:38",
+     "at": "assets/animations.json:44",
      "has": "\"id\": \"handheld\""
     },
     {
@@ -19162,11 +19231,11 @@
    "text": "Bookshelf: picks a book, reads in the armchair, puts it back; if cut the book returns to the shelf by itself.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:36",
+     "at": "src/anim/ekb.ts:44",
      "has": "[\"read\", \"bookshelf\"],"
     },
     {
-     "at": "assets/animations.json:39",
+     "at": "assets/animations.json:45",
      "has": "\"id\": \"read\""
     },
     {
@@ -19197,11 +19266,11 @@
    "text": "Wine corner: picks a bottle, pours, sits, swirls and smells the glass, drinks slowly looking outside.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:37",
+     "at": "src/anim/ekb.ts:45",
      "has": "[\"wine\", \"wine_corner\"],"
     },
     {
-     "at": "assets/animations.json:40",
+     "at": "assets/animations.json:46",
      "has": "\"id\": \"wine\""
     },
     {
@@ -19230,11 +19299,11 @@
    "text": "Wardrobe: opens, rifles the hangers, holds a jacket up, hangs it back.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:38",
+     "at": "src/anim/ekb.ts:46",
      "has": "[\"wardrobe\", \"wardrobe\"],"
     },
     {
-     "at": "assets/animations.json:41",
+     "at": "assets/animations.json:47",
      "has": "\"id\": \"wardrobe\""
     },
     {
@@ -19261,11 +19330,11 @@
    "text": "Mirror: straightens clothes, turns left and right, poses.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:39",
+     "at": "src/anim/ekb.ts:47",
      "has": "[\"mirror\", \"mirror\"],"
     },
     {
-     "at": "assets/animations.json:42",
+     "at": "assets/animations.json:48",
      "has": "\"id\": \"mirror\""
     },
     {
@@ -19292,11 +19361,11 @@
    "text": "Aquarium: sprinkles food, leans and follows a fish on the glass with a finger.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:40",
+     "at": "src/anim/ekb.ts:48",
      "has": "[\"aquarium\", \"aquarium\"],"
     },
     {
-     "at": "assets/animations.json:43",
+     "at": "assets/animations.json:49",
      "has": "\"id\": \"aquarium\""
     },
     {
@@ -19323,11 +19392,11 @@
    "text": "Hanging chair: curls up inside and swings slowly.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:41",
+     "at": "src/anim/ekb.ts:49",
      "has": "[\"swing\", \"hanging_chair\"],"
     },
     {
-     "at": "assets/animations.json:44",
+     "at": "assets/animations.json:50",
      "has": "\"id\": \"swing\""
     },
     {
@@ -19354,11 +19423,11 @@
    "text": "Telescope: leans in, adjusts focus, is surprised and looks again.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:42",
+     "at": "src/anim/ekb.ts:50",
      "has": "[\"telescope\", \"telescope\"],"
     },
     {
-     "at": "assets/animations.json:45",
+     "at": "assets/animations.json:51",
      "has": "\"id\": \"telescope\""
     },
     {
@@ -19385,11 +19454,11 @@
    "text": "Washing machine: crouches, watches the spinning laundry, head circles along.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:43",
+     "at": "src/anim/ekb.ts:51",
      "has": "[\"laundry\", \"washing_machine\"],"
     },
     {
-     "at": "assets/animations.json:46",
+     "at": "assets/animations.json:52",
      "has": "\"id\": \"laundry\""
     },
     {
@@ -19416,15 +19485,15 @@
    "text": "Chess table: makes a move, walks to the other side, thinks, plays the other side.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:44",
+     "at": "src/anim/ekb.ts:52",
      "has": "[\"chess\", \"chess_table\"],"
     },
     {
-     "at": "assets/animations.json:47",
+     "at": "assets/animations.json:53",
      "has": "\"id\": \"chess\""
     },
     {
-     "at": "src/anim/kits/corridor/chess.ts:252",
+     "at": "src/anim/kits/corridor/chess.ts:261",
      "has": "id: \"chess\","
     }
    ],
@@ -19440,7 +19509,8 @@
     "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
     "tests/anim/multistop.test.ts::${id} visits ${stops.join(\" → \")} in order",
     "tests/anim/multistop.test.ts::chess switches sides on every move",
-    "tests/anim/beats-corridor.test.ts::chess plays a white move seated, walks round, thinks and plays black on the other side"
+    "tests/anim/beats-corridor.test.ts::chess plays a white move seated, walks round, thinks and plays black on the other side",
+    "tests/anim/beats-corridor.test.ts::chess lifts each piece off the board into the hand and sets it down again without a pop"
    ],
    "status": "OK"
   },
@@ -19451,15 +19521,15 @@
    "text": "Planet model: spins it by hand, watches, touches the ring to stop it.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:45",
+     "at": "src/anim/ekb.ts:53",
      "has": "[\"planet\", \"planet_model\"],"
     },
     {
-     "at": "assets/animations.json:48",
+     "at": "assets/animations.json:54",
      "has": "\"id\": \"planet\""
     },
     {
-     "at": "src/anim/kits/corridor/standing.ts:401",
+     "at": "src/anim/kits/corridor/standing.ts:429",
      "has": "export const planet"
     }
    ],
@@ -19483,15 +19553,15 @@
    "text": "Gallery: stands before a painting, tilts the head, steps back and looks again.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:46",
+     "at": "src/anim/ekb.ts:54",
      "has": "[\"gallery\", \"gallery\"],"
     },
     {
-     "at": "assets/animations.json:49",
+     "at": "assets/animations.json:55",
      "has": "\"id\": \"gallery\""
     },
     {
-     "at": "src/anim/kits/corridor/standing.ts:128",
+     "at": "src/anim/kits/corridor/standing.ts:140",
      "has": "export const gallery"
     }
    ],
@@ -19515,15 +19585,15 @@
    "text": "Indoor garden: sits on the bench, looks at the trees, takes a deep breath.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:47",
+     "at": "src/anim/ekb.ts:55",
      "has": "[\"garden\", \"garden_bench\"],"
     },
     {
-     "at": "assets/animations.json:50",
+     "at": "assets/animations.json:56",
      "has": "\"id\": \"garden\""
     },
     {
-     "at": "src/anim/kits/corridor/seats.ts:366",
+     "at": "src/anim/kits/corridor/seats.ts:370",
      "has": "export const garden"
     }
    ],
@@ -19547,15 +19617,15 @@
    "text": "Water wall: touches the flowing water, the water parts to both sides, shakes the hand.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:48",
+     "at": "src/anim/ekb.ts:56",
      "has": "[\"water_wall\", \"water_wall\"],"
     },
     {
-     "at": "assets/animations.json:51",
+     "at": "assets/animations.json:57",
      "has": "\"id\": \"water_wall\""
     },
     {
-     "at": "src/anim/kits/corridor/standing.ts:232",
+     "at": "src/anim/kits/corridor/standing.ts:260",
      "has": "export const waterWall"
     }
    ],
@@ -19580,15 +19650,15 @@
    "text": "Showcase: leans to look in, wipes the glass with the sleeve, looks again.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:49",
+     "at": "src/anim/ekb.ts:57",
      "has": "[\"showcase\", \"showcase\"],"
     },
     {
-     "at": "assets/animations.json:52",
+     "at": "assets/animations.json:58",
      "has": "\"id\": \"showcase\""
     },
     {
-     "at": "src/anim/kits/corridor/standing.ts:164",
+     "at": "src/anim/kits/corridor/standing.ts:184",
      "has": "export const showcase"
     }
    ],
@@ -19612,15 +19682,15 @@
    "text": "Sculpture: walks half a circle around it and imitates its pose.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:50",
+     "at": "src/anim/ekb.ts:58",
      "has": "[\"sculpture\", \"sculpture\"],"
     },
     {
-     "at": "assets/animations.json:53",
+     "at": "assets/animations.json:59",
      "has": "\"id\": \"sculpture\""
     },
     {
-     "at": "src/anim/kits/corridor/standing.ts:702",
+     "at": "src/anim/kits/corridor/standing.ts:743",
      "has": "export const sculpture"
     }
    ],
@@ -19644,15 +19714,15 @@
    "text": "Window seat: sits, watches space, follows a passing light with a finger.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:51",
+     "at": "src/anim/ekb.ts:59",
      "has": "[\"window_seat\", \"window_seat\"],"
     },
     {
-     "at": "assets/animations.json:54",
+     "at": "assets/animations.json:60",
      "has": "\"id\": \"window_seat\""
     },
     {
-     "at": "src/anim/kits/corridor/seats.ts:283",
+     "at": "src/anim/kits/corridor/seats.ts:285",
      "has": "id: \"window_seat\","
     }
    ],
@@ -19677,11 +19747,11 @@
    "text": "Corridor bench: sits, ties a shoe, gets up and goes on.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:52",
+     "at": "src/anim/ekb.ts:60",
      "has": "[\"bench\", \"bench\"],"
     },
     {
-     "at": "assets/animations.json:55",
+     "at": "assets/animations.json:61",
      "has": "\"id\": \"bench\""
     },
     {
@@ -19709,15 +19779,15 @@
    "text": "Console: straightens the flower in the vase, switches the lamp off and on.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:53",
+     "at": "src/anim/ekb.ts:61",
      "has": "[\"console\", \"console\"],"
     },
     {
-     "at": "assets/animations.json:56",
+     "at": "assets/animations.json:62",
      "has": "\"id\": \"console\""
     },
     {
-     "at": "src/anim/kits/corridor/standing.ts:461",
+     "at": "src/anim/kits/corridor/standing.ts:489",
      "has": "export const consoleMove"
     }
    ],
@@ -19742,15 +19812,15 @@
    "text": "Planter: waters end to end with a watering can, straightens a leaf.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:54",
+     "at": "src/anim/ekb.ts:62",
      "has": "[\"planter\", \"planter\"],"
     },
     {
-     "at": "assets/animations.json:57",
+     "at": "assets/animations.json:63",
      "has": "\"id\": \"planter\""
     },
     {
-     "at": "src/anim/kits/corridor/standing.ts:557",
+     "at": "src/anim/kits/corridor/standing.ts:585",
      "has": "export const planter"
     }
    ],
@@ -19774,11 +19844,11 @@
    "text": "Sleep: lies down and 'zzz' rises above.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:12",
+     "at": "src/anim/ekb.ts:20",
      "has": "[\"sleep\", \"bed\"],"
     },
     {
-     "at": "assets/animations.json:18",
+     "at": "assets/animations.json:24",
      "has": "\"id\": \"sleep\""
     },
     {
@@ -19815,11 +19885,11 @@
    "text": "Shower: blue light and steam pass head to toe, the silhouette shows.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:13",
+     "at": "src/anim/ekb.ts:21",
      "has": "[\"shower\", \"shower\"],"
     },
     {
-     "at": "assets/animations.json:19",
+     "at": "assets/animations.json:25",
      "has": "\"id\": \"shower\""
     },
     {
@@ -19853,11 +19923,11 @@
    "text": "Brush: puts paste on the brush, brushes looking in the mirror, rinses.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:14",
+     "at": "src/anim/ekb.ts:22",
      "has": "[\"brush\", \"washbasin\"],"
     },
     {
-     "at": "assets/animations.json:20",
+     "at": "assets/animations.json:26",
      "has": "\"id\": \"brush\""
     },
     {
@@ -19920,11 +19990,11 @@
    "text": "Pull-up bar: hangs, does pull-ups, shakes out the arms between.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:16",
+     "at": "src/anim/ekb.ts:24",
      "has": "[\"exercise.pull_up\", \"pull_up_bar\"],"
     },
     {
-     "at": "assets/animations.json:22",
+     "at": "assets/animations.json:28",
      "has": "\"id\": \"exercise.pull_up\""
     },
     {
@@ -19951,11 +20021,11 @@
    "text": "Weight bench: lies down, lifts and lowers the barbell.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:17",
+     "at": "src/anim/ekb.ts:25",
      "has": "[\"exercise.weights\", \"weight_bench\"],"
     },
     {
-     "at": "assets/animations.json:23",
+     "at": "assets/animations.json:29",
      "has": "\"id\": \"exercise.weights\""
     },
     {
@@ -19982,11 +20052,11 @@
    "text": "Jump rope area: skips rope.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:18",
+     "at": "src/anim/ekb.ts:26",
      "has": "[\"exercise.jump_rope\", \"jump_rope\"],"
     },
     {
-     "at": "assets/animations.json:24",
+     "at": "assets/animations.json:30",
      "has": "\"id\": \"exercise.jump_rope\""
     },
     {
@@ -20013,11 +20083,11 @@
    "text": "Punch bag: guards, throws right-left punches, steadies the swinging bag.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:19",
+     "at": "src/anim/ekb.ts:27",
      "has": "[\"exercise.punch_bag\", \"punch_bag\"],"
     },
     {
-     "at": "assets/animations.json:25",
+     "at": "assets/animations.json:31",
      "has": "\"id\": \"exercise.punch_bag\""
     },
     {
@@ -20044,11 +20114,11 @@
    "text": "Treadmill: runs looking at the glass.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:20",
+     "at": "src/anim/ekb.ts:28",
      "has": "[\"exercise.treadmill\", \"treadmill\"],"
     },
     {
-     "at": "assets/animations.json:26",
+     "at": "assets/animations.json:32",
      "has": "\"id\": \"exercise.treadmill\""
     },
     {
@@ -20075,11 +20145,11 @@
    "text": "Toilet: enters the WC-signed cabin, door closes, 'occupied' light on, silhouette on frosted glass, flush sound on leaving.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:15",
+     "at": "src/anim/ekb.ts:23",
      "has": "[\"toilet\", \"toilet\"],"
     },
     {
-     "at": "assets/animations.json:21",
+     "at": "assets/animations.json:27",
      "has": "\"id\": \"toilet\""
     },
     {
@@ -20117,11 +20187,11 @@
    "text": "Cryo in: steps in, glass closes, fogs, freezes in blue light.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:21",
+     "at": "src/anim/ekb.ts:29",
      "has": "[\"cryo_in\", \"cryo_pod\"],"
     },
     {
-     "at": "assets/animations.json:27",
+     "at": "assets/animations.json:33",
      "has": "\"id\": \"cryo_in\""
     },
     {
@@ -20153,11 +20223,11 @@
    "text": "Cryo out: glass opens, steam clears, stretches and steps out.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:22",
+     "at": "src/anim/ekb.ts:30",
      "has": "[\"cryo_out\", \"cryo_pod\"],"
     },
     {
-     "at": "assets/animations.json:28",
+     "at": "assets/animations.json:34",
      "has": "\"id\": \"cryo_out\""
     },
     {
@@ -20206,7 +20276,8 @@
     "tests/gates-screen.test.ts::has every general move and every tool line of Ek B as a shared move",
     "tests/gates-screen.test.ts::drives the robot rig with the same joints as the human rig",
     "tests/gates-screen.test.ts::plays every tool move on a robot exactly as on the agent",
-    "tests/gates-screen.test.ts::keeps the robot body clear and continuous through every general move but the walk and every tool move"
+    "tests/gates-screen.test.ts::keeps the robot body clear and continuous through every general move but the walk",
+    "tests/gates-screen.test.ts::keeps the robot body clear and continuous through every tool move"
    ],
    "status": "OK"
   },
@@ -20217,11 +20288,11 @@
    "text": "ListIndexTool: walks along the cabinet, the shelf it looks at lights up.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:58",
+     "at": "src/anim/ekb.ts:66",
      "has": "...[\"ListIndexTool\","
     },
     {
-     "at": "assets/animations.json:58",
+     "at": "assets/animations.json:64",
      "has": "\"id\": \"ListIndexTool\""
     },
     {
@@ -20237,10 +20308,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-library.test.ts::ListIndexTool walks along the cabinet and lights the shelf cell it looks at"
    ],
-   "status": "PARTIAL",
-   "note": "Walking along is swept; the shelf light is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-03",
@@ -20249,11 +20321,11 @@
    "text": "IndexMappingTool: shelf compartments separate in the air, each label lights.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:58",
+     "at": "src/anim/ekb.ts:66",
      "has": "...[\"ListIndexTool\","
     },
     {
-     "at": "assets/animations.json:59",
+     "at": "assets/animations.json:65",
      "has": "\"id\": \"IndexMappingTool\""
     },
     {
@@ -20269,10 +20341,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-library.test.ts::IndexMappingTool lifts four compartments out of the shelf into the air and lights each label"
    ],
-   "status": "PARTIAL",
-   "note": "Body motion is swept; compartments separating and labels lighting are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-04",
@@ -20281,11 +20354,11 @@
    "text": "SearchIndexTool: reaches out, the right orb floats from the shelf into the palm.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:58",
+     "at": "src/anim/ekb.ts:66",
      "has": "...[\"ListIndexTool\","
     },
     {
-     "at": "assets/animations.json:60",
+     "at": "assets/animations.json:66",
      "has": "\"id\": \"SearchIndexTool\""
     },
     {
@@ -20301,10 +20374,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-library.test.ts::SearchIndexTool reaches out and the right orb floats from its shelf into the camera-side palm"
    ],
-   "status": "PARTIAL",
-   "note": "Reach is swept; the orb floating to the palm is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-05",
@@ -20313,11 +20387,11 @@
    "text": "MsearchTool: raises both arms, several orbs rise from different shelves.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:58",
+     "at": "src/anim/ekb.ts:66",
      "has": "...[\"ListIndexTool\","
     },
     {
-     "at": "assets/animations.json:61",
+     "at": "assets/animations.json:67",
      "has": "\"id\": \"MsearchTool\""
     },
     {
@@ -20333,10 +20407,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-library.test.ts::MsearchTool raises both arms and several orbs rise from different shelves above the cabinet"
    ],
-   "status": "PARTIAL",
-   "note": "Arm raise is swept; the rising orbs are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-06",
@@ -20345,11 +20420,11 @@
    "text": "CountTool: touches orbs one by one, the counter on top of the cabinet goes up.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:58",
+     "at": "src/anim/ekb.ts:66",
      "has": "...[\"ListIndexTool\","
     },
     {
-     "at": "assets/animations.json:62",
+     "at": "assets/animations.json:68",
      "has": "\"id\": \"CountTool\""
     },
     {
@@ -20365,10 +20440,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-library.test.ts::CountTool touches orbs one by one and the counter on top counts up"
    ],
-   "status": "PARTIAL",
-   "note": "Touching is swept; the counter increasing is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-07",
@@ -20377,11 +20453,11 @@
    "text": "life_save: brings hands together, light gathers between them into an orb.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:59",
+     "at": "src/anim/ekb.ts:67",
      "has": "...[\"life_save\", \"life_update\","
     },
     {
-     "at": "assets/animations.json:63",
+     "at": "assets/animations.json:69",
      "has": "\"id\": \"life_save\""
     },
     {
@@ -20397,10 +20473,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-library.test.ts::life_save brings the hands together and gathers light into a new orb between them"
    ],
-   "status": "PARTIAL",
-   "note": "Hand motion is swept; the light gathering into an orb is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-08",
@@ -20409,11 +20486,11 @@
    "text": "life_update: warms and kneads the orb, its colour changes.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:59",
+     "at": "src/anim/ekb.ts:67",
      "has": "...[\"life_save\", \"life_update\","
     },
     {
-     "at": "assets/animations.json:64",
+     "at": "assets/animations.json:70",
      "has": "\"id\": \"life_update\""
     },
     {
@@ -20429,10 +20506,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-library.test.ts::life_update lifts the orb, kneads it in the hands and its colour changes"
    ],
-   "status": "PARTIAL",
-   "note": "Kneading is swept; the orb colour change is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-09",
@@ -20441,11 +20519,11 @@
    "text": "life_forget: drops the orb in the basin, it turns to light liquid and fades.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:59",
+     "at": "src/anim/ekb.ts:67",
      "has": "...[\"life_save\", \"life_update\","
     },
     {
-     "at": "assets/animations.json:65",
+     "at": "assets/animations.json:71",
      "has": "\"id\": \"life_forget\""
     },
     {
@@ -20461,10 +20539,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-library.test.ts::life_forget drops the orb into the basin, where it melts into light liquid and goes out"
    ],
-   "status": "PARTIAL",
-   "note": "Drop motion is swept; the orb turning to liquid and fading is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-10",
@@ -20473,11 +20552,11 @@
    "text": "find_people: sweeps the hand, faces spin fast and stop on the right person.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:60",
+     "at": "src/anim/ekb.ts:68",
      "has": "...[\"find_people\", \"read_person\","
     },
     {
-     "at": "assets/animations.json:66",
+     "at": "assets/animations.json:72",
      "has": "\"id\": \"find_people\""
     },
     {
@@ -20493,10 +20572,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-library.test.ts::find_people sweeps a hand, the faces spin fast and stop on the right person"
    ],
-   "status": "PARTIAL",
-   "note": "Hand sweep is swept; the spinning faces are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-11",
@@ -20505,11 +20585,11 @@
    "text": "read_person: the person opens full size, memory frames orbit, the agent walks among them.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:60",
+     "at": "src/anim/ekb.ts:68",
      "has": "...[\"find_people\", \"read_person\","
     },
     {
-     "at": "assets/animations.json:67",
+     "at": "assets/animations.json:73",
      "has": "\"id\": \"read_person\""
     },
     {
@@ -20525,10 +20605,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-library.test.ts::read_person opens the person at full size, memory frames orbit and the agent walks among them"
    ],
-   "status": "PARTIAL",
-   "note": "The walk is swept; the full-size hologram and orbiting frames are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-12",
@@ -20537,11 +20618,11 @@
    "text": "speaker_set: palm on the pedestal, the silhouette fills with colour.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:60",
+     "at": "src/anim/ekb.ts:68",
      "has": "...[\"find_people\", \"read_person\","
     },
     {
-     "at": "assets/animations.json:68",
+     "at": "assets/animations.json:74",
      "has": "\"id\": \"speaker_set\""
     },
     {
@@ -20557,10 +20638,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-library.test.ts::speaker_set lays the palm on the pedestal pad and the silhouette fills with pink"
    ],
-   "status": "PARTIAL",
-   "note": "Palm placement is swept; the silhouette filling with colour is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-13",
@@ -20569,11 +20651,11 @@
    "text": "person_update: places a glowing info piece on the hologram, it sinks in.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:60",
+     "at": "src/anim/ekb.ts:68",
      "has": "...[\"find_people\", \"read_person\","
     },
     {
-     "at": "assets/animations.json:69",
+     "at": "assets/animations.json:75",
      "has": "\"id\": \"person_update\""
     },
     {
@@ -20589,10 +20671,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-library.test.ts::person_update places a glowing info piece onto the hologram and it sinks in"
    ],
-   "status": "PARTIAL",
-   "note": "Placing motion is swept; the glowing piece sinking in is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-14",
@@ -20601,11 +20684,11 @@
    "text": "see_own_face: face to the glass, a scan line passes, the face appears on the side screen.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:61",
+     "at": "src/anim/ekb.ts:69",
      "has": "...[\"see_own_face\","
     },
     {
-     "at": "assets/animations.json:70",
+     "at": "assets/animations.json:76",
      "has": "\"id\": \"see_own_face\""
     },
     {
@@ -20621,10 +20704,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-library.test.ts::see_own_face brings the face to the glass, a line passes the face and the face appears on the side screen"
    ],
-   "status": "PARTIAL",
-   "note": "Leaning in is swept; the scan line and face on the screen are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-15",
@@ -20633,11 +20717,11 @@
    "text": "see_own_body: stands with arms slightly open, a light ring scans head to toe.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:61",
+     "at": "src/anim/ekb.ts:69",
      "has": "...[\"see_own_face\","
     },
     {
-     "at": "assets/animations.json:71",
+     "at": "assets/animations.json:77",
      "has": "\"id\": \"see_own_body\""
     },
     {
@@ -20653,10 +20737,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-library.test.ts::see_own_body opens the arms a little while the light ring scans from head to toe"
    ],
-   "status": "PARTIAL",
-   "note": "Pose is swept; the light ring scan is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-16",
@@ -20665,11 +20750,11 @@
    "text": "search_photos: moves a magnifier over photos and stops on the right one.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:62",
+     "at": "src/anim/ekb.ts:70",
      "has": "...[\"search_photos\", \"list_photos\","
     },
     {
-     "at": "assets/animations.json:72",
+     "at": "assets/animations.json:78",
      "has": "\"id\": \"search_photos\""
     },
     {
@@ -20685,7 +20770,8 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-library.test.ts::search_photos sweeps the magnifier over the photos and stops on the right one"
    ],
    "status": "OK"
   },
@@ -20696,11 +20782,11 @@
    "text": "list_photos: lays a long film strip on the table, frames light in turn.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:62",
+     "at": "src/anim/ekb.ts:70",
      "has": "...[\"search_photos\", \"list_photos\","
     },
     {
-     "at": "assets/animations.json:73",
+     "at": "assets/animations.json:79",
      "has": "\"id\": \"list_photos\""
     },
     {
@@ -20716,10 +20802,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-library.test.ts::list_photos lays the long film strip out on the table and its frames light up in sequence"
    ],
-   "status": "PARTIAL",
-   "note": "Laying motion is swept; the frames lighting in turn are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-18",
@@ -20728,11 +20815,11 @@
    "text": "view_photos: lifts the photo with both hands and holds it to the table light.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:62",
+     "at": "src/anim/ekb.ts:70",
      "has": "...[\"search_photos\", \"list_photos\","
     },
     {
-     "at": "assets/animations.json:74",
+     "at": "assets/animations.json:80",
      "has": "\"id\": \"view_photos\""
     },
     {
@@ -20748,7 +20835,8 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-library.test.ts::view_photos lifts the photo with both hands and holds it up to the table light"
    ],
    "status": "OK"
   },
@@ -20759,11 +20847,11 @@
    "text": "image_search: lifts stacked images to look under them.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:63",
+     "at": "src/anim/ekb.ts:71",
      "has": "...[\"image_search\", \"image_list\","
     },
     {
-     "at": "assets/animations.json:75",
+     "at": "assets/animations.json:81",
      "has": "\"id\": \"image_search\""
     },
     {
@@ -20779,7 +20867,8 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-review.test.ts::image_search lifts the stacked images and looks under them"
    ],
    "status": "OK"
   },
@@ -20790,11 +20879,11 @@
    "text": "image_list: sweeps the hand, scattered images slide into neat order.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:63",
+     "at": "src/anim/ekb.ts:71",
      "has": "...[\"image_search\", \"image_list\","
     },
     {
-     "at": "assets/animations.json:76",
+     "at": "assets/animations.json:82",
      "has": "\"id\": \"image_list\""
     },
     {
@@ -20810,10 +20899,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-review.test.ts::image_list swipes the scattered images into a neat order"
    ],
-   "status": "PARTIAL",
-   "note": "Hand sweep is swept; the images sliding into order (board.ts fx) are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-21",
@@ -20822,11 +20912,11 @@
    "text": "image_view: pulls an image off, brings it close, puts it back.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:63",
+     "at": "src/anim/ekb.ts:71",
      "has": "...[\"image_search\", \"image_list\","
     },
     {
-     "at": "assets/animations.json:77",
+     "at": "assets/animations.json:83",
      "has": "\"id\": \"image_view\""
     },
     {
@@ -20842,7 +20932,8 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-review.test.ts::image_view takes an image to the face and puts it back"
    ],
    "status": "OK"
   },
@@ -20853,11 +20944,11 @@
    "text": "received_search: turns the dial, capsules pass through the tube, the right one stops.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:64",
+     "at": "src/anim/ekb.ts:72",
      "has": "...[\"received_search\", \"received_list\","
     },
     {
-     "at": "assets/animations.json:78",
+     "at": "assets/animations.json:84",
      "has": "\"id\": \"received_search\""
     },
     {
@@ -20873,10 +20964,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-review.test.ts::received_search turns the dial while capsules pass up the tube and the found one stops amber"
    ],
-   "status": "PARTIAL",
-   "note": "Dial turning is swept; capsules passing through the tube are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-23",
@@ -20885,11 +20977,11 @@
    "text": "received_list: places capsules in slots from newest to oldest.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:64",
+     "at": "src/anim/ekb.ts:72",
      "has": "...[\"received_search\", \"received_list\","
     },
     {
-     "at": "assets/animations.json:79",
+     "at": "assets/animations.json:85",
      "has": "\"id\": \"received_list\""
     },
     {
@@ -20905,10 +20997,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-review.test.ts::received_list places capsules into the slots from newest to oldest"
    ],
-   "status": "PARTIAL",
-   "note": "Placing motion is swept; capsules appearing in the slots newest-to-oldest are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-24",
@@ -20917,11 +21010,11 @@
    "text": "received_read: twists the capsule cap open, takes out the content and inspects it.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:64",
+     "at": "src/anim/ekb.ts:72",
      "has": "...[\"received_search\", \"received_list\","
     },
     {
-     "at": "assets/animations.json:80",
+     "at": "assets/animations.json:86",
      "has": "\"id\": \"received_read\""
     },
     {
@@ -20937,7 +21030,8 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-review.test.ts::received_read takes the capsule from the chamber, opens it and reads the card"
    ],
    "status": "OK"
   },
@@ -20948,11 +21042,11 @@
    "text": "file_send: the user's file comes down the tube in a capsule and the agent takes it.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:64",
+     "at": "src/anim/ekb.ts:72",
      "has": "...[\"received_search\", \"received_list\","
     },
     {
-     "at": "assets/animations.json:81",
+     "at": "assets/animations.json:87",
      "has": "\"id\": \"file_send\""
     },
     {
@@ -20972,10 +21066,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-review.test.ts::file_send drops a pink capsule down the tube and the agent takes it"
    ],
-   "status": "PARTIAL",
-   "note": "Taking the capsule is swept; the capsule descending the tube (mail.ts fx) is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-26",
@@ -21008,11 +21103,11 @@
    "text": "doc_outline: pulls the lens back, the whole strip fits the screen, section heads light.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:65",
+     "at": "src/anim/ekb.ts:73",
      "has": "...[\"doc_outline\", \"doc_search\","
     },
     {
-     "at": "assets/animations.json:82",
+     "at": "assets/animations.json:88",
      "has": "\"id\": \"doc_outline\""
     },
     {
@@ -21028,10 +21123,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-review.test.ts::doc_outline pulls the lens back and lights the headings on a readable page"
    ],
-   "status": "PARTIAL",
-   "note": "Lens motion is swept; the strip fitting and section heads lighting are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-28",
@@ -21040,11 +21136,11 @@
    "text": "doc_search: cranks fast, the image blurs past, stops at the target.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:65",
+     "at": "src/anim/ekb.ts:73",
      "has": "...[\"doc_outline\", \"doc_search\","
     },
     {
-     "at": "assets/animations.json:83",
+     "at": "assets/animations.json:89",
      "has": "\"id\": \"doc_search\""
     },
     {
@@ -21060,10 +21156,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-review.test.ts::doc_search spins the lever fast with a blur, then stops on the found line"
    ],
-   "status": "PARTIAL",
-   "note": "Cranking is swept; the blurred scrolling image is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-29",
@@ -21072,11 +21169,11 @@
    "text": "doc_read: follows the line on screen with a finger, advances the strip with the other hand.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:65",
+     "at": "src/anim/ekb.ts:73",
      "has": "...[\"doc_outline\", \"doc_search\","
     },
     {
-     "at": "assets/animations.json:84",
+     "at": "assets/animations.json:90",
      "has": "\"id\": \"doc_read\""
     },
     {
@@ -21092,7 +21189,8 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-review.test.ts::doc_read follows the line with a finger while the other hand advances the strip"
    ],
    "status": "OK"
   },
@@ -21103,11 +21201,11 @@
    "text": "listen_audio: puts on headphones, closes the eyes, nods gently.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:66",
+     "at": "src/anim/ekb.ts:74",
      "has": "...[\"listen_audio\", \"describe_video\","
     },
     {
-     "at": "assets/animations.json:85",
+     "at": "assets/animations.json:91",
      "has": "\"id\": \"listen_audio\""
     },
     {
@@ -21123,7 +21221,8 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-review.test.ts::listen_audio wears the headphones over the head, closes the eyes and empties the stand"
    ],
    "status": "OK"
   },
@@ -21134,11 +21233,11 @@
    "text": "describe_video: presses the button rhythmically, leans to the screen at each frame.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:66",
+     "at": "src/anim/ekb.ts:74",
      "has": "...[\"listen_audio\", \"describe_video\","
     },
     {
-     "at": "assets/animations.json:86",
+     "at": "assets/animations.json:92",
      "has": "\"id\": \"describe_video\""
     },
     {
@@ -21154,7 +21253,8 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-review.test.ts::describe_video presses the button in rhythm and the frame changes on the screen"
    ],
    "status": "OK"
   },
@@ -21165,11 +21265,11 @@
    "text": "describe_audio: the waveform splits into coloured strips, the agent touches each in turn.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:66",
+     "at": "src/anim/ekb.ts:74",
      "has": "...[\"listen_audio\", \"describe_video\","
     },
     {
-     "at": "assets/animations.json:87",
+     "at": "assets/animations.json:93",
      "has": "\"id\": \"describe_audio\""
     },
     {
@@ -21185,10 +21285,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-review.test.ts::describe_audio splits the waveform into coloured bands and touches them in turn"
    ],
-   "status": "PARTIAL",
-   "note": "Touching is swept; the waveform splitting into coloured strips is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-33",
@@ -21197,11 +21298,11 @@
    "text": "search_video: spins the jog wheel fast, footage flows, stops on the right frame.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:66",
+     "at": "src/anim/ekb.ts:74",
      "has": "...[\"listen_audio\", \"describe_video\","
     },
     {
-     "at": "assets/animations.json:88",
+     "at": "assets/animations.json:94",
      "has": "\"id\": \"search_video\""
     },
     {
@@ -21217,10 +21318,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-review.test.ts::search_video spins the round jog wheel and the film stops on the right frame"
    ],
-   "status": "PARTIAL",
-   "note": "Jog motion is swept; the flowing footage is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-34",
@@ -21229,11 +21331,11 @@
    "text": "search_audio: scrubs with one headphone ear on, raises the hand to stop on hearing it.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:66",
+     "at": "src/anim/ekb.ts:74",
      "has": "...[\"listen_audio\", \"describe_video\","
     },
     {
-     "at": "assets/animations.json:89",
+     "at": "assets/animations.json:95",
      "has": "\"id\": \"search_audio\""
     },
     {
@@ -21249,7 +21351,8 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-review.test.ts::search_audio scrubs with one ear cup and raises the hand when the sound is heard"
    ],
    "status": "OK"
   },
@@ -21260,11 +21363,11 @@
    "text": "dna_overview: turns the helix one round with both hands, it lights bottom to top.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:67",
+     "at": "src/anim/ekb.ts:75",
      "has": "...[\"dna_overview\", \"dna_traits\","
     },
     {
-     "at": "assets/animations.json:90",
+     "at": "assets/animations.json:96",
      "has": "\"id\": \"dna_overview\""
     },
     {
@@ -21280,10 +21383,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-library.test.ts::dna_overview turns the helix one round with two hands and the helix lights from the bottom up"
    ],
-   "status": "PARTIAL",
-   "note": "Turning is swept; the bottom-to-top lighting is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-36",
@@ -21292,11 +21396,11 @@
    "text": "dna_traits: touches a rung, an icon like an eye or ruler appears.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:67",
+     "at": "src/anim/ekb.ts:75",
      "has": "...[\"dna_overview\", \"dna_traits\","
     },
     {
-     "at": "assets/animations.json:91",
+     "at": "assets/animations.json:97",
      "has": "\"id\": \"dna_traits\""
     },
     {
@@ -21312,10 +21416,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-library.test.ts::dna_traits touches a rung and an eye or ruler icon appears beside it"
    ],
-   "status": "PARTIAL",
-   "note": "Touch is swept; the trait icon appearing is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-37",
@@ -21324,11 +21429,11 @@
    "text": "dna_health_risks: some rungs blink yellow, the agent leans to each.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:67",
+     "at": "src/anim/ekb.ts:75",
      "has": "...[\"dna_overview\", \"dna_traits\","
     },
     {
-     "at": "assets/animations.json:92",
+     "at": "assets/animations.json:98",
      "has": "\"id\": \"dna_health_risks\""
     },
     {
@@ -21344,10 +21449,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-library.test.ts::dna_health_risks blinks some rungs yellow and the agent bends toward each one"
    ],
-   "status": "PARTIAL",
-   "note": "Leaning is swept; the yellow blinking rungs are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-38",
@@ -21356,11 +21462,11 @@
    "text": "dna_clinvar: clips a small pin onto each red-lit rung.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:67",
+     "at": "src/anim/ekb.ts:75",
      "has": "...[\"dna_overview\", \"dna_traits\","
     },
     {
-     "at": "assets/animations.json:93",
+     "at": "assets/animations.json:99",
      "has": "\"id\": \"dna_clinvar\""
     },
     {
@@ -21376,10 +21482,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-library.test.ts::dna_clinvar clips a small clip onto each red rung one by one"
    ],
-   "status": "PARTIAL",
-   "note": "Clipping motion is swept; the red rungs and clips are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-39",
@@ -21388,11 +21495,11 @@
    "text": "dna_drug_response: drips with a pipette, colour spreads or nothing happens.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:67",
+     "at": "src/anim/ekb.ts:75",
      "has": "...[\"dna_overview\", \"dna_traits\","
     },
     {
-     "at": "assets/animations.json:94",
+     "at": "assets/animations.json:100",
      "has": "\"id\": \"dna_drug_response\""
     },
     {
@@ -21408,10 +21515,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-library.test.ts::dna_drug_response drips from a dropper onto a rung and the colour spreads"
    ],
-   "status": "PARTIAL",
-   "note": "Pipette motion is swept; the colour spread is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-40",
@@ -21420,11 +21528,11 @@
    "text": "dna_lookup: enters the position on the base panel, the helix slides and stops on that rung.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:67",
+     "at": "src/anim/ekb.ts:75",
      "has": "...[\"dna_overview\", \"dna_traits\","
     },
     {
-     "at": "assets/animations.json:95",
+     "at": "assets/animations.json:101",
      "has": "\"id\": \"dna_lookup\""
     },
     {
@@ -21440,10 +21548,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-library.test.ts::dna_lookup types the position on the base panel and the helix slides round and stops on that rung"
    ],
-   "status": "PARTIAL",
-   "note": "Typing is swept; the helix sliding to the rung is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-41",
@@ -21452,11 +21561,11 @@
    "text": "draw: leans over and draws with a pencil, steps back to look now and then.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:68",
+     "at": "src/anim/ekb.ts:76",
      "has": "...[\"draw\", \"drawing_search\","
     },
     {
-     "at": "assets/animations.json:96",
+     "at": "assets/animations.json:102",
      "has": "\"id\": \"draw\""
     },
     {
@@ -21472,7 +21581,8 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-workshop.test.ts::draw leans over the table to draw with the pencil and straightens back to look"
    ],
    "status": "OK"
   },
@@ -21483,11 +21593,11 @@
    "text": "drawing_search: opens the wide drawer and lifts drawing corners to look.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:68",
+     "at": "src/anim/ekb.ts:76",
      "has": "...[\"draw\", \"drawing_search\","
     },
     {
-     "at": "assets/animations.json:97",
+     "at": "assets/animations.json:103",
      "has": "\"id\": \"drawing_search\""
     },
     {
@@ -21503,7 +21613,8 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-workshop.test.ts::drawing_search opens the wide drawer and lifts the corners of the drawings"
    ],
    "status": "OK"
   },
@@ -21514,11 +21625,11 @@
    "text": "drawing_list: spreads drawings on the table one by one as overlapping squares.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:68",
+     "at": "src/anim/ekb.ts:76",
      "has": "...[\"draw\", \"drawing_search\","
     },
     {
-     "at": "assets/animations.json:98",
+     "at": "assets/animations.json:104",
      "has": "\"id\": \"drawing_list\""
     },
     {
@@ -21534,10 +21645,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-workshop.test.ts::drawing_list spreads the drawings one by one as overlapping squares"
    ],
-   "status": "PARTIAL",
-   "note": "Spreading motion is swept; the drawings appearing on the table are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-44",
@@ -21546,11 +21658,11 @@
    "text": "drawing_view: pins the drawing, pulls the lamp over, the prompt appears at the edge.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:68",
+     "at": "src/anim/ekb.ts:76",
      "has": "...[\"draw\", \"drawing_search\","
     },
     {
-     "at": "assets/animations.json:99",
+     "at": "assets/animations.json:105",
      "has": "\"id\": \"drawing_view\""
     },
     {
@@ -21566,10 +21678,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-workshop.test.ts::drawing_view pins the drawing, pulls the lamp over it and the prompt appears at its edge"
    ],
-   "status": "PARTIAL",
-   "note": "Pinning and lamp pull are swept; the prompt appearing at the edge is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-45",
@@ -21578,11 +21691,11 @@
    "text": "compose: plays keys with both hands, leans to the mic and sings, lights pulse in rhythm.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:69",
+     "at": "src/anim/ekb.ts:77",
      "has": "...[\"compose\", \"song_search\","
     },
     {
-     "at": "assets/animations.json:100",
+     "at": "assets/animations.json:106",
      "has": "\"id\": \"compose\""
     },
     {
@@ -21598,10 +21711,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-workshop.test.ts::compose plays with both hands, leans to the mic to sing and the lights pulse with the rhythm"
    ],
-   "status": "PARTIAL",
-   "note": "Playing and singing are swept; the rhythm lights are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-46",
@@ -21610,11 +21724,11 @@
    "text": "song_search: turns the big knob, melodies flick by, stops on the right one.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:69",
+     "at": "src/anim/ekb.ts:77",
      "has": "...[\"compose\", \"song_search\","
     },
     {
-     "at": "assets/animations.json:101",
+     "at": "assets/animations.json:107",
      "has": "\"id\": \"song_search\""
     },
     {
@@ -21630,10 +21744,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-workshop.test.ts::song_search turns the big dial, tunes flick by on the screen and it stops on the right one"
    ],
-   "status": "PARTIAL",
-   "note": "Knob turn is swept; the melody display is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-47",
@@ -21642,11 +21757,11 @@
    "text": "song_list: record keys light newest to oldest, the agent follows with a finger.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:69",
+     "at": "src/anim/ekb.ts:77",
      "has": "...[\"compose\", \"song_search\","
     },
     {
-     "at": "assets/animations.json:102",
+     "at": "assets/animations.json:108",
      "has": "\"id\": \"song_list\""
     },
     {
@@ -21662,10 +21777,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-workshop.test.ts::song_list lights the record keys from newest to oldest and the finger follows"
    ],
-   "status": "PARTIAL",
-   "note": "Finger tracing is swept; the record keys lighting in order are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-48",
@@ -21674,11 +21790,11 @@
    "text": "song_open: opens the recording, taps the foot to the tempo light, lyrics scroll on screen.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:69",
+     "at": "src/anim/ekb.ts:77",
      "has": "...[\"compose\", \"song_search\","
     },
     {
-     "at": "assets/animations.json:103",
+     "at": "assets/animations.json:109",
      "has": "\"id\": \"song_open\""
     },
     {
@@ -21694,10 +21810,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-workshop.test.ts::song_open opens the record, taps the foot to the tempo light and the lyrics scroll on the screen"
    ],
-   "status": "PARTIAL",
-   "note": "Foot tapping is swept; the tempo light and scrolling lyrics are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-49",
@@ -21718,7 +21835,7 @@
      "has": "pub fn learn_artifacts"
     },
     {
-     "at": "src/anim/ekb.ts:70",
+     "at": "src/anim/ekb.ts:78",
      "has": "...[\"artifact_create\", \"artifact_view\","
     }
    ],
@@ -21735,7 +21852,7 @@
    "text": "artifact_create at the typewriter: pauses looking up, then suddenly types fast.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:70",
+     "at": "src/anim/ekb.ts:78",
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
@@ -21768,11 +21885,11 @@
    "text": "artifact_create at the whiteboard: draws boxes and arrows, fills them with short text.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:70",
+     "at": "src/anim/ekb.ts:78",
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:104",
+     "at": "assets/animations.json:110",
      "has": "\"id\": \"artifact_create.whiteboard\""
     },
     {
@@ -21800,11 +21917,11 @@
    "text": "artifact_view at the typewriter: takes the page out and reviews it standing, held to the lamp.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:70",
+     "at": "src/anim/ekb.ts:78",
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:105",
+     "at": "assets/animations.json:111",
      "has": "\"id\": \"artifact_view.typewriter\""
     },
     {
@@ -21831,11 +21948,11 @@
    "text": "artifact_view at the whiteboard: points at the items in turn with a capped marker.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:70",
+     "at": "src/anim/ekb.ts:78",
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:106",
+     "at": "assets/animations.json:112",
      "has": "\"id\": \"artifact_view.whiteboard\""
     },
     {
@@ -21862,11 +21979,11 @@
    "text": "artifact_str_replace at the typewriter: hits backspace repeatedly, letters vanish, types the new text.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:70",
+     "at": "src/anim/ekb.ts:78",
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:107",
+     "at": "assets/animations.json:113",
      "has": "\"id\": \"artifact_str_replace.typewriter\""
     },
     {
@@ -21894,11 +22011,11 @@
    "text": "artifact_str_replace at the whiteboard: strikes the old text in red, it fades, new text is written beside.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:70",
+     "at": "src/anim/ekb.ts:78",
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:108",
+     "at": "assets/animations.json:114",
      "has": "\"id\": \"artifact_str_replace.whiteboard\""
     },
     {
@@ -21926,11 +22043,11 @@
    "text": "artifact_insert at the typewriter: types a new page and slips it into the right place in the stack.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:70",
+     "at": "src/anim/ekb.ts:78",
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:109",
+     "at": "assets/animations.json:115",
      "has": "\"id\": \"artifact_insert.typewriter\""
     },
     {
@@ -21957,11 +22074,11 @@
    "text": "artifact_insert at the whiteboard: writes the new item on a card and sticks it in with a magnet.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:70",
+     "at": "src/anim/ekb.ts:78",
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:110",
+     "at": "assets/animations.json:116",
      "has": "\"id\": \"artifact_insert.whiteboard\""
     },
     {
@@ -21988,11 +22105,11 @@
    "text": "artifact_list at the typewriter: thumbs through the page stack and pulls one.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:70",
+     "at": "src/anim/ekb.ts:78",
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:111",
+     "at": "assets/animations.json:117",
      "has": "\"id\": \"artifact_list.typewriter\""
     },
     {
@@ -22019,11 +22136,11 @@
    "text": "artifact_list at the whiteboard: rotates the board, an older writing shows on each turn.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:70",
+     "at": "src/anim/ekb.ts:78",
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:112",
+     "at": "assets/animations.json:118",
      "has": "\"id\": \"artifact_list.whiteboard\""
     },
     {
@@ -22051,11 +22168,11 @@
    "text": "artifact_export at the typewriter: feeds the page into the side slot, a disk comes out the other end.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:70",
+     "at": "src/anim/ekb.ts:78",
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:113",
+     "at": "assets/animations.json:119",
      "has": "\"id\": \"artifact_export.typewriter\""
     },
     {
@@ -22083,11 +22200,11 @@
    "text": "artifact_export at the whiteboard: steps back and photographs the board, flash fires, a card comes out.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:70",
+     "at": "src/anim/ekb.ts:78",
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:114",
+     "at": "assets/animations.json:120",
      "has": "\"id\": \"artifact_export.whiteboard\""
     },
     {
@@ -22115,11 +22232,11 @@
    "text": "ask_user: types and sends the question, a question mark lights above, waits until the answer.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:74",
+     "at": "src/anim/ekb.ts:82",
      "has": "...[\"ask_user\", \"stay_silent\","
     },
     {
-     "at": "assets/animations.json:115",
+     "at": "assets/animations.json:121",
      "has": "\"id\": \"ask_user\""
     },
     {
@@ -22144,7 +22261,8 @@
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
     "tests/marks-moves.test.ts::${id} shows the ${kind} mark above the character",
-    "tests/marks.test.ts::builds every mark kind as a screen-facing badge that never casts a shadow and draws on top"
+    "tests/marks.test.ts::builds every mark kind as a screen-facing badge that never casts a shadow and draws on top",
+    "tests/anim/beats-meeting.test.ts::ask_user types and sends, the question mark lights above the head and holds while waiting"
    ],
    "status": "OK"
   },
@@ -22155,11 +22273,11 @@
    "text": "stay_silent: looks at the message, pauses, puts the phone back in the pocket.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:74",
+     "at": "src/anim/ekb.ts:82",
      "has": "...[\"ask_user\", \"stay_silent\","
     },
     {
-     "at": "assets/animations.json:116",
+     "at": "assets/animations.json:122",
      "has": "\"id\": \"stay_silent\""
     },
     {
@@ -22174,7 +22292,8 @@
     "tests/anim/suite.ts::${m.id} stays clear, continuous, on target and facing right",
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/anim/beats-meeting.test.ts::stay_silent looks at the phone, pauses with it lowered and puts it back in the pocket"
    ],
    "status": "OK"
   },
@@ -22185,11 +22304,11 @@
    "text": "reach_out: stops suddenly, a light comes on above the head, takes out the phone and types fast.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:74",
+     "at": "src/anim/ekb.ts:82",
      "has": "...[\"ask_user\", \"stay_silent\","
     },
     {
-     "at": "assets/animations.json:117",
+     "at": "assets/animations.json:123",
      "has": "\"id\": \"reach_out\""
     },
     {
@@ -22204,10 +22323,11 @@
     "tests/anim/suite.ts::${m.id} stays clear, continuous, on target and facing right",
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/anim/beats-meeting.test.ts::reach_out stops, the bulb lights above the head, the phone comes out and the thumbs type fast"
    ],
-   "status": "PARTIAL",
-   "note": "Typing is swept; the idea light above the head is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-65",
@@ -22216,11 +22336,11 @@
    "text": "reach_out_list: old message bubbles stack above the phone.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:74",
+     "at": "src/anim/ekb.ts:82",
      "has": "...[\"ask_user\", \"stay_silent\","
     },
     {
-     "at": "assets/animations.json:118",
+     "at": "assets/animations.json:124",
      "has": "\"id\": \"reach_out_list\""
     },
     {
@@ -22235,10 +22355,11 @@
     "tests/anim/suite.ts::${m.id} stays clear, continuous, on target and facing right",
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/anim/beats-meeting.test.ts::reach_out_list stacks old message bubbles beside the phone, clear of the face"
    ],
-   "status": "PARTIAL",
-   "note": "Phone pose is swept; the message bubbles are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-66",
@@ -22247,11 +22368,11 @@
    "text": "proactive_update: a round clock opens on screen, sets the time range with a finger.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:74",
+     "at": "src/anim/ekb.ts:82",
      "has": "...[\"ask_user\", \"stay_silent\","
     },
     {
-     "at": "assets/animations.json:119",
+     "at": "assets/animations.json:125",
      "has": "\"id\": \"proactive_update\""
     },
     {
@@ -22266,10 +22387,11 @@
     "tests/anim/suite.ts::${m.id} stays clear, continuous, on target and facing right",
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/anim/beats-meeting.test.ts::proactive_update opens a round clock and the finger sets the time range on it"
    ],
-   "status": "PARTIAL",
-   "note": "Finger motion is swept; the round clock is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-67",
@@ -22278,11 +22400,11 @@
    "text": "task_create: writes a note in the palm, tears it off the pad and sticks it in the first column.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:75",
+     "at": "src/anim/ekb.ts:83",
      "has": "...[\"task_create\", \"task_update\","
     },
     {
-     "at": "assets/animations.json:120",
+     "at": "assets/animations.json:126",
      "has": "\"id\": \"task_create\""
     },
     {
@@ -22315,11 +22437,11 @@
    "text": "task_update: drags the note across the board, it changes colour in the new column.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:75",
+     "at": "src/anim/ekb.ts:83",
      "has": "...[\"task_create\", \"task_update\","
     },
     {
-     "at": "assets/animations.json:121",
+     "at": "assets/animations.json:127",
      "has": "\"id\": \"task_update\""
     },
     {
@@ -22352,11 +22474,11 @@
    "text": "task_list: runs a finger over the notes, each touched note glows.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:75",
+     "at": "src/anim/ekb.ts:83",
      "has": "...[\"task_create\", \"task_update\","
     },
     {
-     "at": "assets/animations.json:122",
+     "at": "assets/animations.json:128",
      "has": "\"id\": \"task_list\""
     },
     {
@@ -22389,11 +22511,11 @@
    "text": "trigger_create: seats a new switch in an empty slot, twists to lock, its light comes on.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:76",
+     "at": "src/anim/ekb.ts:84",
      "has": "...[\"trigger_create\", \"trigger_update\","
     },
     {
-     "at": "assets/animations.json:123",
+     "at": "assets/animations.json:129",
      "has": "\"id\": \"trigger_create\""
     },
     {
@@ -22426,11 +22548,11 @@
    "text": "trigger_update: moves a cable from one socket to another, its light changes colour.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:76",
+     "at": "src/anim/ekb.ts:84",
      "has": "...[\"trigger_create\", \"trigger_update\","
     },
     {
-     "at": "assets/animations.json:124",
+     "at": "assets/animations.json:130",
      "has": "\"id\": \"trigger_update\""
     },
     {
@@ -22463,11 +22585,11 @@
    "text": "trigger_list: presses the main button, remaining time appears above each switch.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:76",
+     "at": "src/anim/ekb.ts:84",
      "has": "...[\"trigger_create\", \"trigger_update\","
     },
     {
-     "at": "assets/animations.json:125",
+     "at": "assets/animations.json:131",
      "has": "\"id\": \"trigger_list\""
     },
     {
@@ -22500,11 +22622,11 @@
    "text": "trigger_history: past runs scroll as green and red peaks on the small screen.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:76",
+     "at": "src/anim/ekb.ts:84",
      "has": "...[\"trigger_create\", \"trigger_update\","
     },
     {
-     "at": "assets/animations.json:126",
+     "at": "assets/animations.json:132",
      "has": "\"id\": \"trigger_history\""
     },
     {
@@ -22537,11 +22659,11 @@
    "text": "trigger_delete: pulls the lever down, the light goes out, removes the switch.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:76",
+     "at": "src/anim/ekb.ts:84",
      "has": "...[\"trigger_create\", \"trigger_update\","
     },
     {
-     "at": "assets/animations.json:127",
+     "at": "assets/animations.json:133",
      "has": "\"id\": \"trigger_delete\""
     },
     {
@@ -22574,11 +22696,11 @@
    "text": "agent_run: at the station raises the lever, robot eyes light, holder arms open, robots leave the bays through the wide door.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:77",
+     "at": "src/anim/ekb.ts:85",
      "has": "[\"agent_run\", \"robot_station\"],"
     },
     {
-     "at": "assets/animations.json:128",
+     "at": "assets/animations.json:134",
      "has": "\"id\": \"agent_run\""
     },
     {
@@ -22612,11 +22734,11 @@
    "text": "Robot dock exit: eyes light, holder arms open, steps forward and sets off.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:112",
+     "at": "src/anim/ekb.ts:120",
      "has": "[\"robot_dock_out\", \"robot_bay\"],"
     },
     {
-     "at": "assets/animations.json:161",
+     "at": "assets/animations.json:167",
      "has": "\"id\": \"robot_dock_out\""
     },
     {
@@ -22645,11 +22767,11 @@
    "text": "Robot lift exit: empty platform goes down, blue light from below, rises with a new robot; eyes light, it shakes off and steps out.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:113",
+     "at": "src/anim/ekb.ts:121",
      "has": "[\"robot_lift_up\", \"robot_bay\"],"
     },
     {
-     "at": "assets/animations.json:162",
+     "at": "assets/animations.json:168",
      "has": "\"id\": \"robot_lift_up\""
     },
     {
@@ -22678,11 +22800,11 @@
    "text": "Robot dock return: turns its back and settles, arms close, charge light on, eyes off.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:114",
+     "at": "src/anim/ekb.ts:122",
      "has": "[\"robot_dock_in\", \"robot_bay\"],"
     },
     {
-     "at": "assets/animations.json:163",
+     "at": "assets/animations.json:169",
      "has": "\"id\": \"robot_dock_in\""
     },
     {
@@ -22711,11 +22833,11 @@
    "text": "Robot storage descent: arms open, robot bows its head, the platform lowers it and comes back up empty.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:115",
+     "at": "src/anim/ekb.ts:123",
      "has": "[\"robot_lift_down\", \"robot_bay\"],"
     },
     {
-     "at": "assets/animations.json:164",
+     "at": "assets/animations.json:170",
      "has": "\"id\": \"robot_lift_down\""
     },
     {
@@ -22744,11 +22866,11 @@
    "text": "agent_wait: the robot's green report capsule flies to the agent, spins and opens over the head; same when the report arrives unwaited.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:78",
+     "at": "src/anim/ekb.ts:86",
      "has": "...[\"agent_wait\", \"agent_stop\","
     },
     {
-     "at": "assets/animations.json:129",
+     "at": "assets/animations.json:135",
      "has": "\"id\": \"agent_wait\""
     },
     {
@@ -22775,10 +22897,11 @@
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
     "tests/anim/robots.test.ts::flies a blue capsule from the agent to the robot and a green one back, opening over the head",
     "tests/anim/feed.test.ts::capsules become flights between the agent and the robot, through the station tube when the agent is there",
-    "tests/anim/robots.test.ts::flies every capsule on a calm arc and lands it over the receiver's head, through the station tube when there is one"
+    "tests/anim/robots.test.ts::flies every capsule on a calm arc and lands it over the receiver's head, through the station tube when there is one",
+    "tests/anim/beats-meeting.test.ts::agent_wait flies the green report capsule in, it spins and opens above the head"
    ],
-   "status": "PARTIAL",
-   "note": "The green report capsule event (also without a wait) and the flight/open over the head are tested; the agent_wait move's own spinning capsule over the head is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-81",
@@ -22787,11 +22910,11 @@
    "text": "agent_stop: a red orb glows on the agent's head and vanishes; the robot's eyes turn red and it returns to the station.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:78",
+     "at": "src/anim/ekb.ts:86",
      "has": "...[\"agent_wait\", \"agent_stop\","
     },
     {
-     "at": "assets/animations.json:130",
+     "at": "assets/animations.json:136",
      "has": "\"id\": \"agent_stop\""
     },
     {
@@ -22812,7 +22935,8 @@
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
     "tests/marks-moves.test.ts::${id} shows the ${kind} mark above the character",
-    "tests/marks.test.ts::gives the stop orb a bloom halo"
+    "tests/marks.test.ts::gives the stop orb a bloom halo",
+    "tests/anim/beats-meeting.test.ts::agent_stop glows a red orb above the head that fades away"
    ],
    "status": "PARTIAL",
    "note": "The red orb on the agent's head is now tested (marks-moves, bloom halo); the robot's eyes turning red and its walk back to the station are not."
@@ -22824,11 +22948,11 @@
    "text": "parent_message: the robot forms a small green capsule in its palm, sends it, waves and goes back to work; the agent catches and opens it.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:78",
+     "at": "src/anim/ekb.ts:86",
      "has": "...[\"agent_wait\", \"agent_stop\","
     },
     {
-     "at": "assets/animations.json:131",
+     "at": "assets/animations.json:137",
      "has": "\"id\": \"parent_message\""
     },
     {
@@ -22855,7 +22979,8 @@
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
     "tests/anim/robots.test.ts::flies a blue capsule from the agent to the robot and a green one back, opening over the head",
     "tests/anim/feed.test.ts::capsules become flights between the agent and the robot, through the station tube when the agent is there",
-    "tests/anim/robots.test.ts::flies every capsule on a calm arc and lands it over the receiver's head, through the station tube when there is one"
+    "tests/anim/robots.test.ts::flies every capsule on a calm arc and lands it over the receiver's head, through the station tube when there is one",
+    "tests/anim/beats-meeting.test.ts::parent_message forms a small green capsule in the palm, sends it and waves"
    ],
    "status": "OK"
   },
@@ -22866,11 +22991,11 @@
    "text": "agent_message: the agent's message flies to the robot in a blue capsule and the robot opens it.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:78",
+     "at": "src/anim/ekb.ts:86",
      "has": "...[\"agent_wait\", \"agent_stop\","
     },
     {
-     "at": "assets/animations.json:132",
+     "at": "assets/animations.json:138",
      "has": "\"id\": \"agent_message\""
     },
     {
@@ -22897,7 +23022,8 @@
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
     "tests/anim/robots.test.ts::flies a blue capsule from the agent to the robot and a green one back, opening over the head",
     "tests/anim/feed.test.ts::capsules become flights between the agent and the robot, through the station tube when the agent is there",
-    "tests/anim/robots.test.ts::flies every capsule on a calm arc and lands it over the receiver's head, through the station tube when there is one"
+    "tests/anim/robots.test.ts::flies every capsule on a calm arc and lands it over the receiver's head, through the station tube when there is one",
+    "tests/anim/beats-meeting.test.ts::agent_message sends the message off in a blue capsule"
    ],
    "status": "OK"
   },
@@ -22908,11 +23034,11 @@
    "text": "agent_list: a hologram screen opens before the eyes listing the robots.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:78",
+     "at": "src/anim/ekb.ts:86",
      "has": "...[\"agent_wait\", \"agent_stop\","
     },
     {
-     "at": "assets/animations.json:133",
+     "at": "assets/animations.json:139",
      "has": "\"id\": \"agent_list\""
     },
     {
@@ -22927,10 +23053,11 @@
     "tests/anim/suite.ts::${m.id} stays clear, continuous, on target and facing right",
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/anim/beats-meeting.test.ts::agent_list opens a hologram screen in front at chest level to the side of the face and robots appear as a list"
    ],
-   "status": "PARTIAL",
-   "note": "Pose is swept; the hologram panel and robot rows (held props, only fade-checked) are not checked for content."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-85",
@@ -22939,11 +23066,11 @@
    "text": "agent_status: the hologram splits into tiles, each showing a robot's live view.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:78",
+     "at": "src/anim/ekb.ts:86",
      "has": "...[\"agent_wait\", \"agent_stop\","
     },
     {
-     "at": "assets/animations.json:134",
+     "at": "assets/animations.json:140",
      "has": "\"id\": \"agent_status\""
     },
     {
@@ -22958,10 +23085,11 @@
     "tests/anim/suite.ts::${m.id} stays clear, continuous, on target and facing right",
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/anim/beats-meeting.test.ts::agent_status splits the hologram screen into tiles, each playing a live robot view"
    ],
-   "status": "PARTIAL",
-   "note": "Pose is swept; the tiles are generic props and no live robot view is shown or checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-86",
@@ -22970,11 +23098,11 @@
    "text": "shell_run: cracks knuckles, types, server lights ripple.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:80",
+     "at": "src/anim/ekb.ts:88",
      "has": "\"shell_run\","
     },
     {
-     "at": "assets/animations.json:135",
+     "at": "assets/animations.json:141",
      "has": "\"id\": \"shell_run\""
     },
     {
@@ -23007,11 +23135,11 @@
    "text": "shell_output: hands behind the head, watches lines scroll on the top screen.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:81",
+     "at": "src/anim/ekb.ts:89",
      "has": "\"shell_output\","
     },
     {
-     "at": "assets/animations.json:136",
+     "at": "assets/animations.json:142",
      "has": "\"id\": \"shell_output\""
     },
     {
@@ -23044,11 +23172,11 @@
    "text": "shell_stop: lifts the guard on the server and hits the emergency stop, lights go out.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:82",
+     "at": "src/anim/ekb.ts:90",
      "has": "\"shell_stop\","
     },
     {
-     "at": "assets/animations.json:137",
+     "at": "assets/animations.json:143",
      "has": "\"id\": \"shell_stop\""
     },
     {
@@ -23081,11 +23209,11 @@
    "text": "file_view: folders branch out on screen, the agent touches one, the file grows.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:83",
+     "at": "src/anim/ekb.ts:91",
      "has": "\"file_view\","
     },
     {
-     "at": "assets/animations.json:138",
+     "at": "assets/animations.json:144",
      "has": "\"id\": \"file_view\""
     },
     {
@@ -23118,11 +23246,11 @@
    "text": "file_create: a new window opens, the agent types in rhythm, lines fill top to bottom.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:84",
+     "at": "src/anim/ekb.ts:92",
      "has": "\"file_create\","
     },
     {
-     "at": "assets/animations.json:139",
+     "at": "assets/animations.json:145",
      "has": "\"id\": \"file_create\""
     },
     {
@@ -23155,11 +23283,11 @@
    "text": "file_str_replace: the old line flashes red and is erased, a green line is written instead.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:85",
+     "at": "src/anim/ekb.ts:93",
      "has": "\"file_str_replace\","
     },
     {
-     "at": "assets/animations.json:140",
+     "at": "assets/animations.json:146",
      "has": "\"id\": \"file_str_replace\""
     },
     {
@@ -23192,11 +23320,11 @@
    "text": "file_insert: drags a ready block from the side screen and drops it between lines.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:86",
+     "at": "src/anim/ekb.ts:94",
      "has": "\"file_insert\","
     },
     {
-     "at": "assets/animations.json:141",
+     "at": "assets/animations.json:147",
      "has": "\"id\": \"file_insert\""
     },
     {
@@ -23229,11 +23357,11 @@
    "text": "file_move: pulls a disk from the server and plugs it into another slot, the file appears in its new place.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:87",
+     "at": "src/anim/ekb.ts:95",
      "has": "\"file_move\","
     },
     {
-     "at": "assets/animations.json:142",
+     "at": "assets/animations.json:148",
      "has": "\"id\": \"file_move\""
     },
     {
@@ -23266,11 +23394,11 @@
    "text": "file_delete: pulls the file off the screen, crumples it and throws it over the shoulder.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:88",
+     "at": "src/anim/ekb.ts:96",
      "has": "\"file_delete\","
     },
     {
-     "at": "assets/animations.json:143",
+     "at": "assets/animations.json:149",
      "has": "\"id\": \"file_delete\""
     },
     {
@@ -23303,11 +23431,11 @@
    "text": "file_open: pulls the big lever on the desk, the file opens like doors to both sides.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:89",
+     "at": "src/anim/ekb.ts:97",
      "has": "\"file_open\","
     },
     {
-     "at": "assets/animations.json:144",
+     "at": "assets/animations.json:150",
      "has": "\"id\": \"file_open\""
     },
     {
@@ -23340,11 +23468,11 @@
    "text": "computer: puts on VR goggles, clicks in the air, the screens mirror the motion.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:90",
+     "at": "src/anim/ekb.ts:98",
      "has": "\"computer\","
     },
     {
-     "at": "assets/animations.json:145",
+     "at": "assets/animations.json:151",
      "has": "\"id\": \"computer\""
     },
     {
@@ -23377,11 +23505,11 @@
    "text": "web_search: a world map opens on the top screen, dots light, results list below.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:91",
+     "at": "src/anim/ekb.ts:99",
      "has": "\"web_search\","
     },
     {
-     "at": "assets/animations.json:146",
+     "at": "assets/animations.json:152",
      "has": "\"id\": \"web_search\""
     },
     {
@@ -23414,11 +23542,11 @@
    "text": "web_fetch: touches a point on the map, a page comes out and fills the screen.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:92",
+     "at": "src/anim/ekb.ts:100",
      "has": "\"web_fetch\","
     },
     {
-     "at": "assets/animations.json:147",
+     "at": "assets/animations.json:153",
      "has": "\"id\": \"web_fetch\""
     },
     {
@@ -23451,11 +23579,11 @@
    "text": "engram_search: palm on the table, a ripple spreads, silhouettes rise where it touches.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:95",
+     "at": "src/anim/ekb.ts:103",
      "has": "\"engram_search\","
     },
     {
-     "at": "assets/animations.json:148",
+     "at": "assets/animations.json:154",
      "has": "\"id\": \"engram_search\""
     },
     {
@@ -23475,10 +23603,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-meeting.test.ts::engram_search spreads a ripple from the palm and silhouettes rise where it touches"
    ],
-   "status": "PARTIAL",
-   "note": "Palm motion is swept; the ripple and rising silhouettes are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-100",
@@ -23487,11 +23616,11 @@
    "text": "engram_inspect: pulls chosen holograms forward side by side, price and description light below.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:96",
+     "at": "src/anim/ekb.ts:104",
      "has": "\"engram_inspect\","
     },
     {
-     "at": "assets/animations.json:149",
+     "at": "assets/animations.json:155",
      "has": "\"id\": \"engram_inspect\""
     },
     {
@@ -23511,10 +23640,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-meeting.test.ts::engram_inspect pulls two holograms forward, enlarges them side by side and lights price and description under them"
    ],
-   "status": "PARTIAL",
-   "note": "Pull motion is swept; the enlarged holograms and price/description are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-101",
@@ -23523,11 +23653,11 @@
    "text": "engram_card: a card rises from the table, the agent slides its layers aside.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:97",
+     "at": "src/anim/ekb.ts:105",
      "has": "\"engram_card\","
     },
     {
-     "at": "assets/animations.json:150",
+     "at": "assets/animations.json:156",
      "has": "\"id\": \"engram_card\""
     },
     {
@@ -23547,10 +23677,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-meeting.test.ts::engram_card raises a brand coloured card and the hand fans its layers sideways"
    ],
-   "status": "PARTIAL",
-   "note": "Sliding motion is swept; the rising card and layers are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-102",
@@ -23559,11 +23690,11 @@
    "text": "engram_contact: whispers the message to a small black stone, the stone sinks into the table.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:98",
+     "at": "src/anim/ekb.ts:106",
      "has": "\"engram_contact\","
     },
     {
-     "at": "assets/animations.json:151",
+     "at": "assets/animations.json:157",
      "has": "\"id\": \"engram_contact\""
     },
     {
@@ -23583,10 +23714,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-meeting.test.ts::engram_contact whispers to a visible stone held up to the mouth, then the stone sinks into the table"
    ],
-   "status": "PARTIAL",
-   "note": "Whisper pose with the held stone is swept; the stone sinking into the table is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-103",
@@ -23595,11 +23727,11 @@
    "text": "engram_save: takes the hologram and puts it in an empty edge slot, the slot lights.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:99",
+     "at": "src/anim/ekb.ts:107",
      "has": "\"engram_save\","
     },
     {
-     "at": "assets/animations.json:152",
+     "at": "assets/animations.json:158",
      "has": "\"id\": \"engram_save\""
     },
     {
@@ -23619,10 +23751,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-meeting.test.ts::engram_save carries the hologram in the palm into the empty edge slot and the slot lights"
    ],
-   "status": "PARTIAL",
-   "note": "Placing motion is swept; the slot lighting is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-104",
@@ -23631,11 +23764,11 @@
    "text": "engram_list: edge slots light in turn, reachable ones bright, others dim.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:100",
+     "at": "src/anim/ekb.ts:108",
      "has": "\"engram_list\","
     },
     {
-     "at": "assets/animations.json:153",
+     "at": "assets/animations.json:159",
      "has": "\"id\": \"engram_list\""
     },
     {
@@ -23655,10 +23788,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-meeting.test.ts::engram_list lights the edge slots in sequence, reachable ones bright and the others dim, with the head on the slots"
    ],
-   "status": "PARTIAL",
-   "note": "Pose is swept; the slot lighting (bright vs dim) is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-105",
@@ -23667,11 +23801,11 @@
    "text": "engram_delete: lifts the hologram from its slot, opens the palm, it drifts away and vanishes.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:101",
+     "at": "src/anim/ekb.ts:109",
      "has": "\"engram_delete\","
     },
     {
-     "at": "assets/animations.json:154",
+     "at": "assets/animations.json:160",
      "has": "\"id\": \"engram_delete\""
     },
     {
@@ -23691,10 +23825,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-meeting.test.ts::engram_delete lifts the hologram from its slot, opens the palm and it floats away"
    ],
-   "status": "PARTIAL",
-   "note": "Lift motion is swept; the hologram drifting away is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-106",
@@ -23703,11 +23838,11 @@
    "text": "engram_block: closes the palm, the hologram turns into a black stone; when unblocked the stone cracks open.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:102",
+     "at": "src/anim/ekb.ts:110",
      "has": "\"engram_block\","
     },
     {
-     "at": "assets/animations.json:155",
+     "at": "assets/animations.json:161",
      "has": "\"id\": \"engram_block\""
     },
     {
@@ -23727,10 +23862,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-meeting.test.ts::engram_block closes the fist, the hologram turns into a black stone with a visible rim, and the stone cracks open"
    ],
-   "status": "PARTIAL",
-   "note": "Palm motion is swept; the hologram turning to stone (and cracking open on unblock) is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-107",
@@ -23739,11 +23875,11 @@
    "text": "engram_offer_make: pushes a black plate showing price and duration across the table.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:103",
+     "at": "src/anim/ekb.ts:111",
      "has": "\"engram_offer_make\","
     },
     {
-     "at": "assets/animations.json:156",
+     "at": "assets/animations.json:162",
      "has": "\"id\": \"engram_offer_make\""
     },
     {
@@ -23763,10 +23899,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-meeting.test.ts::engram_offer_make pushes the black plate with lit price and duration across the table"
    ],
-   "status": "PARTIAL",
-   "note": "Push motion is swept; the plate with price and duration is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-108",
@@ -23775,11 +23912,11 @@
    "text": "engram_offer_deliver: pushes a glowing package, glowing coins slide back across the table.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:104",
+     "at": "src/anim/ekb.ts:112",
      "has": "\"engram_offer_deliver\","
     },
     {
-     "at": "assets/animations.json:157",
+     "at": "assets/animations.json:163",
      "has": "\"id\": \"engram_offer_deliver\""
     },
     {
@@ -23799,10 +23936,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-meeting.test.ts::engram_offer_deliver pushes the lit package and lit coins slide back across the table"
    ],
-   "status": "PARTIAL",
-   "note": "Push motion is swept; the package and sliding coins are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-109",
@@ -23811,11 +23949,11 @@
    "text": "engram_offer_accept: palm on the plate, a seal lights, the fee locks into a table compartment.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:105",
+     "at": "src/anim/ekb.ts:113",
      "has": "\"engram_offer_accept\","
     },
     {
-     "at": "assets/animations.json:158",
+     "at": "assets/animations.json:164",
      "has": "\"id\": \"engram_offer_accept\""
     },
     {
@@ -23835,10 +23973,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-meeting.test.ts::engram_offer_accept presses the plate, the seal lights and the fee locks into a table compartment"
    ],
-   "status": "PARTIAL",
-   "note": "Palm motion is swept; the seal and fee lock are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-110",
@@ -23847,11 +23986,11 @@
    "text": "engram_offer_decline: turns the plate face down, it sinks into the table.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:106",
+     "at": "src/anim/ekb.ts:114",
      "has": "\"engram_offer_decline\","
     },
     {
-     "at": "assets/animations.json:159",
+     "at": "assets/animations.json:165",
      "has": "\"id\": \"engram_offer_decline\""
     },
     {
@@ -23871,10 +24010,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-meeting.test.ts::engram_offer_decline turns the plate face down and it sinks into the table"
    ],
-   "status": "PARTIAL",
-   "note": "Flip motion is swept; the plate sinking into the table is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-111",
@@ -23883,11 +24023,11 @@
    "text": "All outside MCP tools: hands approach the core, it takes the service colour, its logo appears inside, energy arcs reach the palms; same motion, only logo and colour vary.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:108",
+     "at": "src/anim/ekb.ts:116",
      "has": "[\"external_mcp\", \"plasma_core\"],"
     },
     {
-     "at": "assets/animations.json:160",
+     "at": "assets/animations.json:166",
      "has": "\"id\": \"external_mcp\""
     },
     {
@@ -23925,7 +24065,7 @@
    "text": "result_page has no animation of its own; the last move at the item that produced the result continues.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:134",
+     "at": "src/anim/ekb.ts:142",
      "has": "export const CONTINUES"
     },
     {
@@ -24229,7 +24369,7 @@
    "text": "The character doesn't walk: engram_reply plays once in place (stone in the palm, figure rising, a nod, the stone fading), then thinking.",
    "impl": [
     {
-     "at": "src/anim/kits/general.ts:435",
+     "at": "src/anim/kits/general.ts:451",
      "has": "const engramReply: MoveDef = {"
     },
     {
@@ -24375,11 +24515,6 @@
    "note": "BlackShard-side guarantee; the world sends the fixed model name and cannot verify engine parity."
   },
   {
-   "id": "R7.4-05",
-   "owner": "world-anims",
-   "note": "Since #129 moved stand and pose points clear of every box, two moves miss them: garden_bench_1 garden sits 0.45 m from the pose point and sculpture_1 ends 0.10 m from its stand. The test pins exactly these (SEAT_GAPS in tests/gates-life.test.ts)."
-  },
-  {
    "id": "R9.3-08",
    "owner": "blackshard",
    "note": "Depends on BlackShard's own tools; the world only writes the file name and never checks they can be opened."
@@ -24430,11 +24565,6 @@
    "note": "BlackShard-side timeout outside this repo."
   },
   {
-   "id": "B0-01",
-   "owner": "world-anims",
-   "note": "Every general move plays on a robot exactly as on the agent and stays clear, except the walk: since #104's planted walk the robot rig's right foot jumps 0.28 m at 1.37 s (tests/anim harness, robot body)."
-  },
-  {
    "id": "B0-09",
    "owner": "world-anims",
    "note": "Head scratch is swept; the red item flash (FLASH_SECONDS in actor.ts) is not checked by any test."
@@ -24458,186 +24588,6 @@
    "id": "B1-43",
    "owner": "world-anims",
    "note": "Stretch and step out are swept; the glass opening and steam clearing are not checked."
-  },
-  {
-   "id": "B2-02",
-   "owner": "world-anims",
-   "note": "Walking along is swept; the shelf light is not checked."
-  },
-  {
-   "id": "B2-03",
-   "owner": "world-anims",
-   "note": "Body motion is swept; compartments separating and labels lighting are not checked."
-  },
-  {
-   "id": "B2-04",
-   "owner": "world-anims",
-   "note": "Reach is swept; the orb floating to the palm is not checked."
-  },
-  {
-   "id": "B2-05",
-   "owner": "world-anims",
-   "note": "Arm raise is swept; the rising orbs are not checked."
-  },
-  {
-   "id": "B2-06",
-   "owner": "world-anims",
-   "note": "Touching is swept; the counter increasing is not checked."
-  },
-  {
-   "id": "B2-07",
-   "owner": "world-anims",
-   "note": "Hand motion is swept; the light gathering into an orb is not checked."
-  },
-  {
-   "id": "B2-08",
-   "owner": "world-anims",
-   "note": "Kneading is swept; the orb colour change is not checked."
-  },
-  {
-   "id": "B2-09",
-   "owner": "world-anims",
-   "note": "Drop motion is swept; the orb turning to liquid and fading is not checked."
-  },
-  {
-   "id": "B2-10",
-   "owner": "world-anims",
-   "note": "Hand sweep is swept; the spinning faces are not checked."
-  },
-  {
-   "id": "B2-11",
-   "owner": "world-anims",
-   "note": "The walk is swept; the full-size hologram and orbiting frames are not checked."
-  },
-  {
-   "id": "B2-12",
-   "owner": "world-anims",
-   "note": "Palm placement is swept; the silhouette filling with colour is not checked."
-  },
-  {
-   "id": "B2-13",
-   "owner": "world-anims",
-   "note": "Placing motion is swept; the glowing piece sinking in is not checked."
-  },
-  {
-   "id": "B2-14",
-   "owner": "world-anims",
-   "note": "Leaning in is swept; the scan line and face on the screen are not checked."
-  },
-  {
-   "id": "B2-15",
-   "owner": "world-anims",
-   "note": "Pose is swept; the light ring scan is not checked."
-  },
-  {
-   "id": "B2-17",
-   "owner": "world-anims",
-   "note": "Laying motion is swept; the frames lighting in turn are not checked."
-  },
-  {
-   "id": "B2-20",
-   "owner": "world-anims",
-   "note": "Hand sweep is swept; the images sliding into order (board.ts fx) are not checked."
-  },
-  {
-   "id": "B2-22",
-   "owner": "world-anims",
-   "note": "Dial turning is swept; capsules passing through the tube are not checked."
-  },
-  {
-   "id": "B2-23",
-   "owner": "world-anims",
-   "note": "Placing motion is swept; capsules appearing in the slots newest-to-oldest are not checked."
-  },
-  {
-   "id": "B2-25",
-   "owner": "world-anims",
-   "note": "Taking the capsule is swept; the capsule descending the tube (mail.ts fx) is not checked."
-  },
-  {
-   "id": "B2-26",
-   "owner": "blackshard",
-   "note": "The animation plays inward (capsule comes to the agent) and the server maps it to the mail tube, but the world does not restrict it; whether the agent can call it in a normal chat is decided by BlackShard's tool set."
-  },
-  {
-   "id": "B2-27",
-   "owner": "world-anims",
-   "note": "Lens motion is swept; the strip fitting and section heads lighting are not checked."
-  },
-  {
-   "id": "B2-28",
-   "owner": "world-anims",
-   "note": "Cranking is swept; the blurred scrolling image is not checked."
-  },
-  {
-   "id": "B2-32",
-   "owner": "world-anims",
-   "note": "Touching is swept; the waveform splitting into coloured strips is not checked."
-  },
-  {
-   "id": "B2-33",
-   "owner": "world-anims",
-   "note": "Jog motion is swept; the flowing footage is not checked."
-  },
-  {
-   "id": "B2-35",
-   "owner": "world-anims",
-   "note": "Turning is swept; the bottom-to-top lighting is not checked."
-  },
-  {
-   "id": "B2-36",
-   "owner": "world-anims",
-   "note": "Touch is swept; the trait icon appearing is not checked."
-  },
-  {
-   "id": "B2-37",
-   "owner": "world-anims",
-   "note": "Leaning is swept; the yellow blinking rungs are not checked."
-  },
-  {
-   "id": "B2-38",
-   "owner": "world-anims",
-   "note": "Clipping motion is swept; the red rungs and clips are not checked."
-  },
-  {
-   "id": "B2-39",
-   "owner": "world-anims",
-   "note": "Pipette motion is swept; the colour spread is not checked."
-  },
-  {
-   "id": "B2-40",
-   "owner": "world-anims",
-   "note": "Typing is swept; the helix sliding to the rung is not checked."
-  },
-  {
-   "id": "B2-43",
-   "owner": "world-anims",
-   "note": "Spreading motion is swept; the drawings appearing on the table are not checked."
-  },
-  {
-   "id": "B2-44",
-   "owner": "world-anims",
-   "note": "Pinning and lamp pull are swept; the prompt appearing at the edge is not checked."
-  },
-  {
-   "id": "B2-45",
-   "owner": "world-anims",
-   "note": "Playing and singing are swept; the rhythm lights are not checked."
-  },
-  {
-   "id": "B2-46",
-   "owner": "world-anims",
-   "note": "Knob turn is swept; the melody display is not checked."
-  },
-  {
-   "id": "B2-47",
-   "owner": "world-anims",
-   "note": "Finger tracing is swept; the record keys lighting in order are not checked."
-  },
-  {
-   "id": "B2-48",
-   "owner": "world-anims",
-   "note": "Foot tapping is swept; the tempo light and scrolling lyrics are not checked."
   },
   {
    "id": "B2-51",
@@ -24670,99 +24620,14 @@
    "note": "Step back and camera pose are swept; the flash and card are not checked."
   },
   {
-   "id": "B2-64",
-   "owner": "world-anims",
-   "note": "Typing is swept; the idea light above the head is not checked."
-  },
-  {
-   "id": "B2-65",
-   "owner": "world-anims",
-   "note": "Phone pose is swept; the message bubbles are not checked."
-  },
-  {
-   "id": "B2-66",
-   "owner": "world-anims",
-   "note": "Finger motion is swept; the round clock is not checked."
-  },
-  {
-   "id": "B2-80",
-   "owner": "world-anims",
-   "note": "The green report capsule event (also without a wait) and the flight/open over the head are tested; the agent_wait move's own spinning capsule over the head is not checked."
+   "id": "B2-26",
+   "owner": "blackshard",
+   "note": "The animation plays inward (capsule comes to the agent) and the server maps it to the mail tube, but the world does not restrict it; whether the agent can call it in a normal chat is decided by BlackShard's tool set."
   },
   {
    "id": "B2-81",
    "owner": "world-anims",
    "note": "The red orb on the agent's head is now tested (marks-moves, bloom halo); the robot's eyes turning red and its walk back to the station are not."
-  },
-  {
-   "id": "B2-84",
-   "owner": "world-anims",
-   "note": "Pose is swept; the hologram panel and robot rows (held props, only fade-checked) are not checked for content."
-  },
-  {
-   "id": "B2-85",
-   "owner": "world-anims",
-   "note": "Pose is swept; the tiles are generic props and no live robot view is shown or checked."
-  },
-  {
-   "id": "B2-99",
-   "owner": "world-anims",
-   "note": "Palm motion is swept; the ripple and rising silhouettes are not checked."
-  },
-  {
-   "id": "B2-100",
-   "owner": "world-anims",
-   "note": "Pull motion is swept; the enlarged holograms and price/description are not checked."
-  },
-  {
-   "id": "B2-101",
-   "owner": "world-anims",
-   "note": "Sliding motion is swept; the rising card and layers are not checked."
-  },
-  {
-   "id": "B2-102",
-   "owner": "world-anims",
-   "note": "Whisper pose with the held stone is swept; the stone sinking into the table is not checked."
-  },
-  {
-   "id": "B2-103",
-   "owner": "world-anims",
-   "note": "Placing motion is swept; the slot lighting is not checked."
-  },
-  {
-   "id": "B2-104",
-   "owner": "world-anims",
-   "note": "Pose is swept; the slot lighting (bright vs dim) is not checked."
-  },
-  {
-   "id": "B2-105",
-   "owner": "world-anims",
-   "note": "Lift motion is swept; the hologram drifting away is not checked."
-  },
-  {
-   "id": "B2-106",
-   "owner": "world-anims",
-   "note": "Palm motion is swept; the hologram turning to stone (and cracking open on unblock) is not checked."
-  },
-  {
-   "id": "B2-107",
-   "owner": "world-anims",
-   "note": "Push motion is swept; the plate with price and duration is not checked."
-  },
-  {
-   "id": "B2-108",
-   "owner": "world-anims",
-   "note": "Push motion is swept; the package and sliding coins are not checked."
-  },
-  {
-   "id": "B2-109",
-   "owner": "world-anims",
-   "note": "Palm motion is swept; the seal and fee lock are not checked."
-  },
-  {
-   "id": "B2-110",
-   "owner": "world-anims",
-   "note": "Flip motion is swept; the plate sinking into the table is not checked."
   }
  ]
 }

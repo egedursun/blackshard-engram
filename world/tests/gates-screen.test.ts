@@ -164,7 +164,7 @@ describe("robots and the agent share the moves (Ek B.0, B.2)", () => {
   });
 
   it("plays every general move on a robot exactly as on the agent", () => {
-    expect(general.length).toBe(11);
+    expect(general.length).toBe(17);
     expect(general.flatMap((m) => sameFrames(m, itemsFor(m)[0]))).toEqual([]);
   });
 
@@ -173,9 +173,9 @@ describe("robots and the agent share the moves (Ek B.0, B.2)", () => {
     expect(tools.flatMap((m) => sameFrames(m, itemsFor(m)[0]))).toEqual([]);
   });
 
-  it("keeps the robot body clear and continuous through every general move but the walk and every tool move", () => {
+  const robotProblems = (moves: typeof tools) => {
     const problems: string[] = [];
-    for (const m of [...general.filter((g) => g.id !== "walk"), ...tools]) {
+    for (const m of moves) {
       const item = itemsFor(m)[0];
       const r = sweep(m, runFor(m, item, { robot: true, loops: 1 }));
       problems.push(
@@ -184,7 +184,15 @@ describe("robots and the agent share the moves (Ek B.0, B.2)", () => {
         ...r.reach.slice(0, 2).map((x) => `${m.id}@${item}: reach ${x.side} ${x.e.toFixed(3)} at ${x.t.toFixed(2)}`),
       );
     }
-    expect(problems).toEqual([]);
+    return problems;
+  };
+
+  it("keeps the robot body clear and continuous through every general move but the walk", () => {
+    expect(robotProblems(general.filter((g) => g.id !== "walk"))).toEqual([]);
+  });
+
+  it("keeps the robot body clear and continuous through every tool move", () => {
+    expect(robotProblems(tools)).toEqual([]);
   });
 });
 

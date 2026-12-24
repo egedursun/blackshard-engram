@@ -57,8 +57,6 @@ describe("pastime items (spec 7.3)", () => {
   });
 });
 
-const SEAT_GAPS = ["garden_bench_1 garden sits 0.45 m from the pose point", "sculpture_1 sculpture ends 0.10 m from stand"];
-
 describe("the shape of an activity (spec 7.4)", () => {
   it("walks to the stand point, takes the pose point on entering and goes back to stand on leaving", () => {
     expect(single.length).toBeGreaterThan(30);
@@ -72,7 +70,7 @@ describe("the shape of an activity (spec 7.4)", () => {
         if (gap(run.actor.at(run.end), s.stand) >= 0.1) off.push(`${s.id} ${l.id} ends ${gap(run.actor.at(run.end), s.stand).toFixed(2)} m from stand`);
       }
     }
-    expect(off).toEqual(SEAT_GAPS);
+    expect(off).toEqual([]);
   });
 
   it("enters the item box only between entering and leaving", () => {
