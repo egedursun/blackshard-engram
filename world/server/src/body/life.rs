@@ -2778,4 +2778,32 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn a_tired_agent_facing_the_room_with_no_move_left_but_staying_walks_off_instead_of_standing_on() {
+        let mut st = stage(quiet());
+        st.life.settings.forced_below = 0;
+        st.life.leisure_at = Some(i64::MAX / 4);
+        let t = 120_000;
+        let spot = window_points()
+            .iter()
+            .copied()
+            .find(|p| faces_room(*p, CAMERA_HEADING, &st.rules))
+            .expect("a window spot faces the room");
+        let a = st.actors.get_mut(AGENT).unwrap();
+        a.at = spot;
+        a.facing = Some(CAMERA_HEADING);
+        st.life.used = BEAT_WEIGHTS.iter().filter(|(k, _)| *k != "stay").map(|(k, _)| (*k, t)).collect();
+        st.life.moved_at = t - st.static_max();
+        st.life.spot_at = t - st.spot_max();
+        st.life.last_tick = Some(t - 1_000);
+        let mut out = Out::default();
+        st.life_tick(&held(t, None), &mut out);
+        assert!(
+            out.events
+                .iter()
+                .any(|e| matches!(e, ServerEvent::ActorMove(m) if m.actor == AGENT && m.start == t)),
+            "a tired agent stays put at {spot:?}"
+        );
+    }
 }
