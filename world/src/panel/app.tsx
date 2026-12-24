@@ -11,6 +11,7 @@ import { Toaster } from "../ui/toast";
 import { cn } from "../ui/utils";
 import type { PanelController } from "./controller";
 import { ConversationList } from "./conversation-list";
+import { DeleteChat } from "./delete-chat";
 import { Conversation } from "./conversation";
 import { PanelHeader } from "./header";
 import { avatarSeed } from "./engram";
@@ -157,6 +158,7 @@ function Chat() {
         </div>
       )}
       {!docked && listOpen && <div aria-hidden="true" className="absolute inset-0 z-10 bg-black/40" onClick={() => setListOpen(false)} />}
+      <DeleteChat />
     </div>
   );
 }

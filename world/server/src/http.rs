@@ -515,6 +515,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/conversations", get(conversations::list).post(conversations::create))
         .route("/api/conversations/{id}", patch(conversations::rename).delete(conversations::remove))
         .route("/api/conversations/{id}/messages", get(conversations::page))
+        .route("/api/conversations/{id}/working", get(crate::collective::working))
         .route("/api/messages/{id}/retry", post(conversations::retry))
         .route("/api/files/{id}", get(conversations::file))
         .route("/api/collective/{chat}", get(crate::collective::state))

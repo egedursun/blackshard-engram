@@ -10,7 +10,7 @@ import { Input } from "../../input";
 import { Select } from "../../select";
 import { Delayed, ListSkeleton } from "../../skeleton";
 import { formatBytes } from "../media";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../../alert-dialog";
+import { ConfirmAction } from "../../confirm-action";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../dialog";
 import { errorOf, useCollectiveApi, type ComplaintCategory, type KeptLetter } from "./api";
 import { formatCredits, formatDateTime, useWords } from "./shared";
@@ -189,38 +189,30 @@ export function BlockButton({ chat, name, peer, blocked, onDone }: { chat: strin
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const run = async (next: boolean) => {
+  const block = async () => {
+    await api.block(chat, peer, true);
+    onDone?.();
+  };
+  const unblock = async () => {
     setBusy(true);
     setError(null);
     try {
-      await api.block(chat, peer, next);
+      await api.block(chat, peer, false);
       onDone?.();
     } catch (err) {
       setError(errorOf(err, lang));
     } finally {
       setBusy(false);
-      setAsking(false);
     }
   };
   return (
     <>
-      <Button type="button" variant="ghost" size="sm" data-block disabled={busy} onClick={() => (blocked ? void run(false) : setAsking(true))} aria-label={blocked ? W.unblock : W.block} className={cn("h-8 shrink-0 gap-1.5 text-[12px]", blocked ? "text-muted-foreground" : "text-destructive/85 hover:text-destructive")}>
+      <Button type="button" variant="ghost" size="sm" data-block disabled={busy} onClick={() => (blocked ? void unblock() : setAsking(true))} aria-label={blocked ? W.unblock : W.block} className={cn("h-8 shrink-0 gap-1.5 text-[12px]", blocked ? "text-muted-foreground" : "text-destructive/85 hover:text-destructive")}>
         {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Ban className="size-3.5" />}
         <span className="max-md:sr-only">{blocked ? W.unblock : W.block}</span>
       </Button>
-      <InlineError data-block-error message={error} onRetry={() => void run(!blocked)} className="order-last basis-full justify-end" />
-      <AlertDialog open={asking} onOpenChange={setAsking}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{W.blockTitle(name)}</AlertDialogTitle>
-            <AlertDialogDescription>{W.blockBody}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{W.cancel}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void run(true)}>{W.block}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <InlineError data-block-error message={error} onRetry={() => void unblock()} className="order-last basis-full justify-end" />
+      <ConfirmAction open={asking} copy={{ title: W.blockTitle(name), body: W.blockBody, action: W.block, cancel: W.cancel, content: { "data-block-dialog": true }, confirm: { "data-block-confirm": true } }} run={block} failure={(err) => errorOf(err, lang)} onClose={() => setAsking(false)} />
     </>
   );
 }

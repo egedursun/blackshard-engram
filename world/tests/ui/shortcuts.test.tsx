@@ -67,7 +67,7 @@ describe("keyboard shortcuts", () => {
     press("?", { shiftKey: true });
     const sheet = await screen.findByRole("dialog");
     expect(sheet.querySelector("[data-shortcuts]")!.textContent).toContain("Yeni sohbet");
-    expect(sheet.textContent).toContain("Aktivite kaydını aç ya da kapat");
+    expect(sheet.textContent).toContain("Etkinlik kaydını aç ya da kapat");
     expect(await seriousViolations(sheet)).toEqual([]);
     fireEvent.keyDown(sheet, { key: "Escape" });
     await settle();

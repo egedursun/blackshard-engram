@@ -486,6 +486,48 @@ async fn accepting_an_offer_sends_one_request_and_the_card_reads_accepted() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_chats_accepted_collective_work_is_listed_for_its_delete_warning() {
+    let mut sc = scene(rules()).await;
+    let c = written(&mut sc, CHAT).await;
+    let (status, quiet) = api(&sc, &sc.cookie, reqwest::Method::GET, &format!("/api/conversations/{c}/working"), None).await;
+    assert_eq!((status, quiet), (200, json!({ "working": [] })));
+    let open = json!({ "offer_id": "o".repeat(32), "state": "open", "spec": "Rapor yaz", "price_credits": 3.5, "delivery_hours": 4 });
+    sc.fake.engram_reply(CHAT, "Bunu yaparım", Some(open), Vec::new());
+    let later = json!({ "offer_id": "p".repeat(32), "state": "open", "spec": "Sunum hazırla", "price_credits": 2.0, "delivery_hours": 8 });
+    sc.fake.engram_reply(CHAT, "Bunu da yaparım", Some(later), Vec::new());
+    mirrored(&sc, c, 2).await;
+    let (_, none) = api(&sc, &sc.cookie, reqwest::Method::GET, &format!("/api/conversations/{c}/working"), None).await;
+    assert_eq!(none["working"], json!([]), "an open offer is not accepted work yet");
+    let (accepted, _) = api(
+        &sc,
+        &sc.cookie,
+        reqwest::Method::POST,
+        &format!("/api/collective/{CHAT}/offers/{}/accept", "o".repeat(32)),
+        Some(json!({})),
+    )
+    .await;
+    assert_eq!(accepted, 200);
+    let (accepted, _) = api(
+        &sc,
+        &sc.cookie,
+        reqwest::Method::POST,
+        &format!("/api/collective/{CHAT}/offers/{}/accept", "p".repeat(32)),
+        Some(json!({})),
+    )
+    .await;
+    assert_eq!(accepted, 200);
+    let (status, found) = api(&sc, &sc.cookie, reqwest::Method::GET, &format!("/api/conversations/{c}/working"), None).await;
+    assert_eq!(status, 200);
+    assert_eq!(
+        found["working"],
+        json!([{ "peer": "a".repeat(32), "name": "Ayşe", "offer": "o".repeat(32) }]),
+        "one line per person, as BlackShard lists them"
+    );
+    let (status, _) = api(&sc, &sc.cookie, reqwest::Method::GET, &format!("/api/conversations/{}/working", c + 1000), None).await;
+    assert_eq!(status, 404);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_file_is_fetched_only_when_opened_and_only_for_its_own_world() {
     let mut sc = scene(rules()).await;
     let c = written(&mut sc, CHAT).await;

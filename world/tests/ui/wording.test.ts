@@ -3,6 +3,8 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { STRINGS } from "../../src/panel/strings";
+
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 function files(dir: string): string[] {
@@ -18,5 +20,19 @@ describe("World speaks of its agent, not of BlackShard's digital twin", () => {
       (readFileSync(f, "utf8").match(/dijital ikiz\w*|(?<![\p{L}])ikiz\w*|digital (twin|clone)s?|\b(the|your) clone\b/giu) ?? []).map((m) => `${relative(root, f)}: ${m}`),
     );
     expect(found).toEqual([]);
+  });
+});
+
+describe("World uses BlackShard's words for the same things", () => {
+  it("says Etkinlik as BlackShard does, never Aktivite, anywhere in the screen's strings", () => {
+    const found = [...files(join(root, "src")), join(root, "index.html")].flatMap((f) => (readFileSync(f, "utf8").match(/aktivite\p{L}*/giu) ?? []).map((m) => `${relative(root, f)}: ${m}`));
+    expect(found).toEqual([]);
+  });
+
+  it("labels the chat delete confirm exactly as BlackShard's chat delete dialog does", () => {
+    const common = (lang: string) => readFileSync(join(root, "..", "src", "i18n", "locales", lang, "common.ts"), "utf8");
+    const label = (lang: string, key: string) => common(lang).match(new RegExp(`^  ${key}: "([^"]+)"`, "m"))?.[1];
+    expect({ tr: label("tr", "delete"), en: label("en", "delete") }).toEqual(STRINGS.remove);
+    expect({ tr: label("tr", "cancel"), en: label("en", "cancel") }).toEqual(STRINGS.cancel);
   });
 });

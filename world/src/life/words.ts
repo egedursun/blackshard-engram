@@ -11,7 +11,7 @@ export function pickLang(search: string, navigatorLang: string | undefined): Lan
 type Pair = { tr: string; en: string };
 
 const pairs = {
-  activityTitle: { tr: "Aktivite kaydı", en: "Activity log" },
+  activityTitle: { tr: "Etkinlik kaydı", en: "Activity log" },
   activityBody: { tr: "Ajanın kullandığı araçlar, karşıladığı ihtiyaçlar ve oyalanmaları.", en: "The tools your agent used, the needs it met and its pastimes." },
   none: { tr: "Henüz kayıt yok", en: "Nothing logged yet" },
   records: { tr: "kayıt", en: "records" },
@@ -51,7 +51,7 @@ const pairs = {
   job: { tr: "İş", en: "Job" },
   pick: { tr: "Girdinin ve sonucun tamamını görmek için bir kayda tıkla ya da ↑ ↓ ile seç.", en: "Click a record, or move with ↑ ↓, to see its whole input and result." },
   more: { tr: "Diğer işlemler", en: "More actions" },
-  removed2: { tr: "Aktivite kaydı silindi", en: "Activity log deleted" },
+  removed2: { tr: "Etkinlik kaydı silindi", en: "Activity log deleted" },
   resize: { tr: "Liste genişliği", en: "List width" },
   noResult: { tr: "Sonuç yok", en: "No result" },
   noInput: { tr: "Girdi yok", en: "No input" },
@@ -63,7 +63,7 @@ const pairs = {
   raw: { tr: "Ham veri", en: "Raw data" },
   remove: { tr: "Kaydı sil", en: "Delete the log" },
   removeAsk: {
-    tr: "Aktivite kaydının tamamı silinsin mi? Silme kalıcıdır ve BlackShard'daki hafızayı etkilemez.",
+    tr: "Etkinlik kaydının tamamı silinsin mi? Silme kalıcıdır ve BlackShard'daki hafızayı etkilemez.",
     en: "Delete the whole activity log? Deleting is permanent and does not touch the memory in BlackShard.",
   },
   removed: { tr: "kayıt silindi", en: "records deleted" },
@@ -80,7 +80,7 @@ const pairs = {
   threshold: { tr: "Zorunluluk sınırı", en: "Forced below" },
   thresholdHint: { tr: "Bu değerin altına inen ihtiyaç sormadan karşılanır. 0 kapalı.", en: "A need that falls below this is met without asking. 0 turns it off." },
   leisure: { tr: "Oyalanma", en: "Pastimes" },
-  leisureHint: { tr: "İş ve aktivite yokken motor kendi seçtiği oyalanmayı başlatır.", en: "With no job and no activity the engine starts a pastime of its own." },
+  leisureHint: { tr: "İş ve etkinlik yokken motor kendi seçtiği oyalanmayı başlatır.", en: "With no job and no activity the engine starts a pastime of its own." },
   gap: { tr: "İki oyalanma arası (dk)", en: "Between pastimes (min)" },
   on: { tr: "Açık", en: "On" },
   save: { tr: "Kaydet", en: "Save" },
