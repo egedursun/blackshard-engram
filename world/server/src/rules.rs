@@ -277,7 +277,7 @@ pub const RULES: Rules = Rules {
     upstream_json_bytes: 16 * 1024 * 1024,
     file_idle_ms: 30_000,
     cli_call_ms: 30_000,
-    world_files_bytes: 2 * 1024 * 1024 * 1024,
+    world_files_bytes: 256 * 1024 * 1024 * 1024,
     backup_every_ms: 24 * 60 * 60 * 1000,
     hook_job_silent_ms: 6 * 60 * 60 * 1000,
     transcribe_bytes: 25 * 1024 * 1024,
@@ -585,6 +585,7 @@ pub const SEAL_CONTEXT: &[u8] = b"engram-world/api-key";
 pub const DATA_ENV: &str = "ENGRAM_WORLD_DATA";
 pub const DB_FILE: &str = "world.db";
 pub const KEPT_BACKUPS: usize = 3;
+pub const DAILY_BACKUP: &str = "daily.bak";
 pub const AGE_LIMIT: u32 = 150;
 pub const ADMIN_FILE: &str = "admin.token";
 pub const ADMIN_HEADER: &str = "x-engram-world-admin";

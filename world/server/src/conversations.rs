@@ -230,7 +230,11 @@ pub async fn upload(
     let kept = messages::world_bytes(&app.db(), session.world_id).unwrap_or(0);
     if kept + bytes.len() as i64 > app.rules.world_files_bytes {
         app.note("world_files_full", &[("world", crate::log::Field::Num(session.world_id))]);
-        return failure(Code::FilesTooLarge);
+        let mut said = crate::text::text(Code::WorldFilesFull);
+        let limit = size_label(app.rules.world_files_bytes);
+        said.tr = crate::text::fill(&said.tr, &[("limit", &limit)]);
+        said.en = crate::text::fill(&said.en, &[("limit", &limit)]);
+        return (StatusCode::PAYLOAD_TOO_LARGE, Json(crate::protocol::ErrorAnswer { error: said })).into_response();
     }
     let name: String = file_name(asked.name.as_deref()).chars().take(app.rules.rename_chars).collect();
     let mime = headers
@@ -262,6 +266,15 @@ pub async fn upload(
             let _ = std::fs::remove_file(&path);
             failure(Code::Storage)
         }
+    }
+}
+
+fn size_label(bytes: i64) -> String {
+    const MIB: i64 = 1024 * 1024;
+    match bytes {
+        b if b >= 1024 * MIB => format!("{} GB", b / (1024 * MIB)),
+        b if b >= MIB => format!("{} MB", b / MIB),
+        b => format!("{b} B"),
     }
 }
 

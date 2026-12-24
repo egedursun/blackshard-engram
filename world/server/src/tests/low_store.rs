@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use serde_json::Value;
 
 use super::answered;
@@ -34,7 +32,11 @@ async fn uploads_stop_at_the_worlds_file_quota() {
     let full = up(b"12345678").await.unwrap();
     assert_eq!(full.status(), 413);
     let body: Value = full.json().await.unwrap();
-    assert_eq!(body["error"]["code"], "files_too_large");
+    assert_eq!(body["error"]["code"], "world_files_full");
+    assert!(
+        body["error"]["en"].as_str().unwrap().contains("12 B") && body["error"]["tr"].as_str().unwrap().contains("12 B"),
+        "{body}"
+    );
     assert!(w.logs.all().contains("world_files_full"));
     assert_eq!(up(b"1234").await.unwrap().status(), 201, "what still fits is taken");
 }
@@ -86,22 +88,34 @@ fn an_unreadable_packed_text_is_counted_and_shown_on_health() {
 }
 
 #[test]
-fn the_database_is_backed_up_once_a_day_and_old_backups_are_pruned() {
+fn the_database_keeps_one_daily_backup_that_is_replaced_and_counted() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("world.db");
     let conn = crate::db::open(&path).unwrap();
     assert!(crate::db::checked(&conn));
-    let first = crate::db::backup_if_due(&conn, 60_000).unwrap().expect("a first backup");
+    let daily = crate::db::backup_if_due(&conn, 60_000).unwrap().expect("a first backup");
+    assert_eq!(daily.file_name(), crate::db::daily_backup(&path).file_name());
     assert_eq!(
-        crate::db::version(&rusqlite::Connection::open(&first).unwrap()).unwrap(),
+        crate::db::version(&rusqlite::Connection::open(&daily).unwrap()).unwrap(),
         crate::db::MIGRATIONS.last().unwrap().version
     );
     assert!(crate::db::backup_if_due(&conn, 60_000).unwrap().is_none(), "not twice within the day");
-    for _ in 0..crate::rules::KEPT_BACKUPS + 2 {
-        std::thread::sleep(Duration::from_millis(2));
+    for _ in 0..5 {
         assert!(crate::db::backup_if_due(&conn, 0).unwrap().is_some());
     }
-    assert_eq!(crate::db::backups(&path).len(), crate::rules::KEPT_BACKUPS);
+    let names: Vec<String> = std::fs::read_dir(dir.path())
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().to_string())
+        .collect();
+    assert_eq!(
+        names.iter().filter(|n| n.contains(".bak")).count(),
+        1,
+        "one daily copy, no leftovers: {names:?}"
+    );
+    assert!(crate::db::backups(&path).is_empty(), "the migration backups are left alone");
+    let kept = std::fs::metadata(&daily).unwrap().len() as i64;
+    assert!(crate::db::size(&conn, dir.path()) >= kept, "the copy counts in the database size");
 }
 
 #[tokio::test(flavor = "multi_thread")]
