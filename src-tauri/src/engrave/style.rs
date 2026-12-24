@@ -12,6 +12,7 @@ use crate::chat::{Backend, ChatSettings, RunContext, TurnInput};
 use crate::error::AppResult;
 use crate::i18n::Lang;
 use crate::style::label::{self, Flaw};
+use crate::style::sample;
 use crate::style::store;
 use crate::style::units::Unit;
 
@@ -178,6 +179,12 @@ impl<R: Runtime> Labeller<'_, R> {
     }
 }
 
+fn plan(conn: &Connection, lanes: usize) -> AppResult<(Vec<Unit>, Vec<sample::Batch>)> {
+    let (units, _) = store::sync_all(conn, crate::commands::now_ms())?;
+    let batches = sample::plan(conn, &units, lanes)?;
+    Ok((units, batches))
+}
+
 pub struct Untyped {
     pub id: String,
     pub title: String,
@@ -193,12 +200,12 @@ pub fn untyped(conn: &Connection) -> AppResult<Vec<Untyped>> {
 
 pub(super) async fn run<R: Runtime>(launch: &Launch<R>, settings: &ChatSettings, token: &CancellationToken, lang: Lang, generation: u64) -> Option<String> {
     let data = &launch.data;
-    let now = crate::commands::now_ms();
-    let (synced, waiting) = match data.conn().and_then(|c| Ok((store::sync(&c, now)?, untyped(&c)?))) {
+    let lanes_hint = concurrency(settings.provider);
+    let (planned, waiting) = match data.conn().and_then(|c| Ok((plan(&c, lanes_hint)?.1, untyped(&c)?))) {
         Ok(found) => found,
         Err(err) => return Some(err.to_string()),
     };
-    if synced.is_empty() && waiting.is_empty() {
+    if planned.is_empty() && waiting.is_empty() {
         return None;
     }
     let backend = match ready_backend(launch, settings, token).await {
@@ -235,12 +242,25 @@ pub(super) async fn run<R: Runtime>(launch: &Launch<R>, settings: &ChatSettings,
     if let Some(message) = crate::state::lock(&labeller.failure).take() {
         return Some(message);
     }
-    let pending = match data.conn().and_then(|c| store::sync(&c, crate::commands::now_ms())) {
-        Ok(s) => s,
-        Err(err) => return Some(err.to_string()),
-    };
-    let batches: Vec<Vec<Unit>> = pending.chunks(store::BATCH).map(<[Unit]>::to_vec).collect();
-    futures_util::stream::iter(batches).for_each_concurrent(lanes, |batch| labeller.batch(batch)).await;
+    loop {
+        if labeller.stopped() {
+            break;
+        }
+        let (units, batches) = match data.conn().and_then(|c| plan(&c, lanes)) {
+            Ok(round) => round,
+            Err(err) => return Some(err.to_string()),
+        };
+        if batches.is_empty() {
+            break;
+        }
+        futures_util::stream::iter(batches.iter().map(|b| b.units.clone())).for_each_concurrent(lanes, |batch| labeller.batch(batch)).await;
+        if token.is_cancelled() || !launch.state.engrave.current(&data.profile_id, generation) {
+            break;
+        }
+        if let Err(err) = data.conn().and_then(|c| sample::checkpoint(&c, &units, &batches)) {
+            labeller.fail(err.to_string());
+        }
+    }
     let failure = crate::state::lock(&labeller.failure).take();
     if let Err(err) = data.conn().and_then(|c| store::sync(&c, crate::commands::now_ms())) {
         return Some(failure.unwrap_or_else(|| err.to_string()));
@@ -250,7 +270,7 @@ pub(super) async fn run<R: Runtime>(launch: &Launch<R>, settings: &ChatSettings,
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use std::sync::atomic::AtomicUsize;
     use std::sync::Arc;
 
@@ -362,7 +382,7 @@ mod tests {
         let gate = gateway(all_valid(&["ENI-01.1"]));
         assert_eq!(rig.run(&gate.base, 1), None);
         assert_eq!(gate.served.load(Ordering::SeqCst), 2, "seven paragraphs, two calls");
-        assert_eq!(rig.progress(), store::Progress { labelled: 7, total: 7, skipped: 0, pending: 0, calls: 0 });
+        assert_eq!(rig.progress(), store::Progress { labelled: 7, total: 7, skipped: 0, pending: 0, calls: 0, needed: 7, sampled: 0, forms: 1 });
         let bodies = crate::state::lock(&gate.bodies).clone();
         let system = |b: &str| serde_json::from_str::<Value>(b).unwrap()["messages"][0]["content"].as_str().unwrap_or_default().to_string();
         assert_eq!(system(&bodies[0]), system(&bodies[1]), "every call starts with the same rules and schema");
@@ -396,7 +416,7 @@ mod tests {
         let gate = gateway(Arc::new(|_: &str, _| Some("{\"1\": [\"YOK-1.1\"], \"2\": \"x\", \"3\": []}".into())));
         assert_eq!(rig.run(&gate.base, 1), None, "skipping is not a failure");
         assert_eq!(gate.served.load(Ordering::SeqCst), 1 + label::RETRIES, "one try and three retries");
-        assert_eq!(rig.progress(), store::Progress { labelled: 1, total: 3, skipped: 2, pending: 0, calls: 0 });
+        assert_eq!(rig.progress(), store::Progress { labelled: 1, total: 3, skipped: 2, pending: 0, calls: 0, needed: 1, sampled: 0, forms: 1 });
         assert_eq!(rig.run(&gate.base, 2), None);
         assert_eq!(gate.served.load(Ordering::SeqCst), 1 + label::RETRIES, "skipped paragraphs wait for a change, not for the next run");
     }
@@ -405,11 +425,11 @@ mod tests {
     fn a_model_that_never_answers_stops_the_labelling_with_a_reason_and_the_labels_already_made_survive_a_cancel() {
         let rig = Rig::new("style-pause");
         rig.memory(&paragraphs(6));
-        let half = gateway(Arc::new(|body: &str, _| body.contains("numarası 0.").then(|| json!({ "1": [], "2": [], "3": [], "4": [], "5": [] }).to_string())));
+        let half = gateway(Arc::new(|body: &str, _| body.contains("\\\"5\\\": [\\\"…\\\"]").then(|| json!({ "1": [], "2": [], "3": [], "4": [], "5": [] }).to_string())));
         let failure = rig.run(&half.base, 1).expect("the labelling stops with a reason");
         assert!(failure.contains(&crate::i18n::t_in(Lang::Tr, "core.engrave.style_section")), "{failure}");
         assert_eq!(half.served.load(Ordering::SeqCst), 2 + label::RETRIES, "the batch that got no answer was tried four times");
-        assert_eq!(rig.progress(), store::Progress { labelled: 5, total: 6, skipped: 0, pending: 1, calls: 1 });
+        assert_eq!(rig.progress(), store::Progress { labelled: 5, total: 6, skipped: 0, pending: 1, calls: 1, needed: 6, sampled: 0, forms: 1 });
         let data = rig.signed.data();
         begin(&data, 3).unwrap();
         rig.signed.state.engrave.cancel(&data).unwrap();
@@ -429,7 +449,7 @@ mod tests {
         let failure = rig.run(&gate.base, 1).expect("the labelling stops with a reason");
         assert!(failure.contains(&crate::i18n::t_in(Lang::Tr, "core.engrave.style_section")), "{failure}");
         assert_eq!(gate.served.load(Ordering::SeqCst), 1 + label::RETRIES);
-        assert_eq!(rig.progress(), store::Progress { labelled: 1, total: 2, skipped: 0, pending: 1, calls: 1 }, "a missing answer is not an invalid one");
+        assert_eq!(rig.progress(), store::Progress { labelled: 1, total: 2, skipped: 0, pending: 1, calls: 1, needed: 2, sampled: 0, forms: 1 }, "a missing answer is not an invalid one");
         let good = gateway(all_valid(&[]));
         assert_eq!(rig.run(&good.base, 2), None);
         assert_eq!(good.served.load(Ordering::SeqCst), 1, "the next run labels the paragraph");
@@ -473,8 +493,81 @@ mod tests {
         let rig = Rig::new("style-status");
         rig.memory(&paragraphs(11));
         let status = super::super::status(&rig.signed.data()).unwrap();
-        assert_eq!(status.style, store::Progress { labelled: 0, total: 11, skipped: 0, pending: 11, calls: 3 });
+        assert_eq!(status.style, store::Progress { labelled: 0, total: 11, skipped: 0, pending: 11, calls: 3, needed: 11, sampled: 0, forms: 1 });
         let value = serde_json::to_value(&status).unwrap();
-        assert_eq!(value["style"], json!({ "labelled": 0, "total": 11, "skipped": 0, "pending": 11, "calls": 3 }));
+        assert_eq!(value["style"], json!({ "labelled": 0, "total": 11, "skipped": 0, "pending": 11, "calls": 3, "needed": 11, "sampled": 0, "forms": 1 }));
+    }
+
+    pub(crate) fn asked(body: &str) -> Vec<String> {
+        let Some(text) = serde_json::from_str::<Value>(body).ok().and_then(|v| v["messages"].as_array().and_then(|m| m.iter().rev().find_map(|m| m["content"].as_str().filter(|c| c.contains("<<<")).map(str::to_string)))) else { return Vec::new() };
+        text.split("<<<\n").skip(1).map(|part| part.split("\n>>>").next().unwrap_or_default().to_string()).collect()
+    }
+
+    pub(crate) fn marks(paragraph: &str) -> Vec<String> {
+        paragraph.split('[').nth(1).and_then(|r| r.split(']').next()).unwrap_or_default().split_whitespace().map(str::to_string).collect()
+    }
+
+    pub(crate) fn truthful(body: &str) -> Option<String> {
+        let map: serde_json::Map<String, Value> = asked(body).iter().enumerate().map(|(i, p)| ((i + 1).to_string(), json!(marks(p)))).collect();
+        (!map.is_empty()).then(|| Value::Object(map).to_string())
+    }
+
+    pub(crate) fn marked(count: usize, seed: u64) -> Vec<String> {
+        let rates = [("ENI-01.1", 0.5), ("ENI-04.1", 0.3), ("ENI-06.1", 0.15), ("SNI-10.1", 0.7), ("TNM-01.3", 0.9)];
+        let mut rng = <rand::rngs::StdRng as rand::SeedableRng>::seed_from_u64(seed);
+        (0..count)
+            .map(|i| {
+                let set: Vec<&str> = rates.iter().filter(|(_, r)| rand::RngExt::random_bool(&mut rng, *r)).map(|(id, _)| *id).collect();
+                format!("Birim {i} [{}].", set.join(" "))
+            })
+            .collect()
+    }
+
+    fn texts(gate: &Gateway) -> Vec<String> {
+        crate::state::lock(&gate.bodies).iter().flat_map(|b| asked(b)).collect()
+    }
+
+    #[test]
+    fn a_big_form_is_sampled_with_a_fraction_of_the_calls_and_the_next_run_asks_nothing() {
+        let rig = Rig::new("style-sampled");
+        for chunk in marked(2_000, 5).chunks(200) {
+            rig.memory(&chunk.join("\n\n"));
+        }
+        let before = rig.progress();
+        assert_eq!(before.total, 2_000);
+        assert!(before.needed < 1_000 && before.calls == before.needed.div_ceil(store::BATCH), "the start estimate is the sample: {before:?}");
+        let gate = gateway(Arc::new(|body: &str, _| truthful(body)));
+        assert_eq!(rig.run(&gate.base, 1), None);
+        let after = rig.progress();
+        let served = gate.served.load(Ordering::SeqCst);
+        println!("style sampling through Engrave, 2,000 paragraphs: {served} calls, {} labelled", after.labelled);
+        assert_eq!(served * store::BATCH, after.labelled, "every call labels five paragraphs");
+        assert!(after.labelled < 1_000 && served < 2_000 / store::BATCH / 2, "{served} calls instead of {}", 2_000 / store::BATCH);
+        assert_eq!((after.sampled, after.needed, after.pending, after.calls), (1, after.labelled, 0, 0));
+        let asked = texts(&gate);
+        assert_eq!(asked.len(), asked.iter().collect::<std::collections::BTreeSet<_>>().len(), "no paragraph is asked twice");
+        assert_eq!(rig.run(&gate.base, 2), None);
+        assert_eq!(gate.served.load(Ordering::SeqCst), served, "a sampled form asks nothing on the next run");
+    }
+
+    #[test]
+    fn a_sampling_run_that_loses_its_model_stops_with_a_reason_and_the_next_one_goes_on_without_asking_again() {
+        let rig = Rig::new("style-sampled-resume");
+        for chunk in marked(2_000, 6).chunks(200) {
+            rig.memory(&chunk.join("\n\n"));
+        }
+        let flaky = gateway(Arc::new(|body: &str, n| if n < 30 { truthful(body) } else { None }));
+        let failure = rig.run(&flaky.base, 1).expect("the labelling stops with a reason");
+        assert!(failure.contains(&crate::i18n::t_in(Lang::Tr, "core.engrave.style_section")), "{failure}");
+        let kept = rig.progress().labelled;
+        assert!(kept > 0 && kept <= 30 * store::BATCH, "{kept}");
+        let first: std::collections::BTreeSet<String> = crate::state::lock(&flaky.bodies).iter().take(30).flat_map(|b| asked(b)).collect();
+        let good = gateway(Arc::new(|body: &str, _| truthful(body)));
+        assert_eq!(rig.run(&good.base, 2), None);
+        let second = texts(&good);
+        assert!(second.iter().all(|p| !first.contains(p)), "the second run never asks again what the first one labelled");
+        assert_eq!(second.len(), second.iter().collect::<std::collections::BTreeSet<_>>().len());
+        assert_eq!(first.len() + second.len(), rig.progress().labelled);
+        assert!(rig.progress().sampled == 1 && rig.progress().pending == 0);
     }
 }

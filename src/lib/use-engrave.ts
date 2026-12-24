@@ -10,13 +10,13 @@ export function engravePercent(status: EngraveStatus): number {
 }
 
 export function stylePercent(style: StyleProgress): number {
-  return style.total > 0 ? Math.floor((style.labelled / style.total) * 100) : 0;
+  return style.needed > 0 ? Math.floor((Math.min(style.labelled, style.needed) / style.needed) * 100) : 0;
 }
 
 export function styleStage(status: EngraveStatus): StyleProgress | null {
   const style = status.style;
   if (!style || !status.styling) return null;
-  return style.labelled + style.skipped < style.total ? style : null;
+  return style.pending > 0 ? style : null;
 }
 
 export function useEngrave({ onError }: { onError?: (message: string) => void } = {}) {

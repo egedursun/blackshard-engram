@@ -15,7 +15,7 @@ const CARD = { version: 3, lang: "tr", createdAt: 1_797_000_000_000, startedAt: 
 
 function status(over: Partial<EngraveStatus> = {}, style: Partial<StyleProgress> | null = {}): EngraveStatus {
   const base = fixture("engrave_status") as unknown as EngraveStatus;
-  return { ...base, ...over, style: style === null ? null : { labelled: 1_920, total: 4_826, skipped: 14, pending: 2_892, calls: 579, ...style } };
+  return { ...base, ...over, style: style === null ? null : { labelled: 1_920, total: 4_826, skipped: 14, pending: 2_892, calls: 579, needed: 4_826, sampled: 0, forms: 1, ...style } };
 }
 
 function Control() {
@@ -130,6 +130,32 @@ describe.each(["tr", "en"] as const)("Engrave and the Style section (%s)", (lang
     const skipped = within(row).getByText(new RegExp(L.styleSkipped(n(14))));
     fireEvent.mouseEnter(skipped.parentElement!);
     expect(await screen.findByRole("tooltip")).toHaveTextContent(L.styleSkippedHint);
+  });
+
+  test("a sampled Style section counts what is needed, never every paragraph", async () => {
+    const sample = { labelled: 895, needed: 895, total: 30_412, skipped: 0, pending: 0, calls: 0, sampled: 1 };
+    installBackend({ engrave_status: status({ phase: "done", done: 45, total: 45, card: CARD, missingCards: [] }, sample), specters_get: { specters: [], paused: false } });
+    const { unmount } = render(
+      <>
+        <Control />
+        <EngraveOverviewCard onOpen={() => undefined} />
+      </>,
+    );
+    const E = t.chat.engrave;
+    const done = await screen.findByRole("button", { name: new RegExp(E.done) });
+    expect(done).toHaveAccessibleName(expect.stringContaining(E.styleSampleLine(n(895), n(895), n(30_412))));
+    expect(done).not.toHaveAccessibleName(expect.stringContaining(E.styleLine(n(895), n(30_412))));
+    const L = t.overview.engrave;
+    const row = await screen.findByTestId("engrave-style");
+    expect(row).toHaveTextContent(L.styleSample(n(895), n(895), n(30_412)));
+    expect(within(row).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "100");
+    unmount();
+
+    installBackend({ engrave_status: status({ phase: "done", done: 45, total: 45, card: CARD, missingCards: [], styling: true }, { ...sample, labelled: 400, pending: 495, calls: 99 }) });
+    render(<Control />);
+    const bar = await screen.findByRole("progressbar");
+    expect(bar).toHaveTextContent(E.progress(n(400), n(895)));
+    expect(bar).toHaveAttribute("aria-valuenow", "44");
   });
 
   test("the identity card hides the Style row when there is nothing to label", async () => {

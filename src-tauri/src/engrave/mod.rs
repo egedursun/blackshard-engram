@@ -1233,6 +1233,39 @@ mod tests {
         }
 
         #[test]
+        fn sampling_a_big_form_never_pauses_engrave_and_the_next_run_finishes_the_sample() {
+            let signed = crate::testdir::Signed::new("engrave-style-sampling");
+            let data = signed.data();
+            for chunk in super::super::style::tests::marked(1_500, 9).chunks(150) {
+                let id = crate::commands::common::new_id();
+                let when = crate::memory::resolve("2015", Some("1980-01-01")).unwrap();
+                crate::memory::set_manual_text(&data.conn().unwrap(), crate::memory::Book::Memories, &id, &when, &chunk.join("\n\n"), 3, 1).unwrap();
+            }
+            let ipc = crate::testdir::Ipc::new(&signed.state, tauri::generate_handler![]);
+            begin(&data, 1).unwrap();
+            stage_everything(&data);
+            job_with(&data, |j| j.retagged = true);
+            let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let counted = Arc::clone(&calls);
+            let (flaky, _) = gateway_with(move |body| if counted.fetch_add(1, Ordering::SeqCst) < 20 { super::super::style::tests::truthful(body) } else { None });
+            run_now(&launched(&signed, &ipc, Some(flaky)), 1);
+            let shown = status(&data).unwrap();
+            assert!(store::job(&data.conn().unwrap()).unwrap().is_none() && shown.phase == Phase::Done && shown.card.is_some() && shown.missing_cards.is_empty(), "the cards are published and Engrave is not paused");
+            assert!(shown.style_error.is_some() && shown.style.sampled == 0 && shown.style.labelled > 0 && shown.style.pending > 0, "{:?}", shown.style);
+            let first = shown.style.labelled;
+
+            begin(&data, 2).unwrap();
+            stage_everything(&data);
+            job_with(&data, |j| j.retagged = true);
+            let (good, served) = gateway_with(super::super::style::tests::truthful);
+            run_now(&launched(&signed, &ipc, Some(good)), 2);
+            let done = status(&data).unwrap();
+            assert_eq!((done.phase, done.style_error.clone(), done.style.sampled, done.style.pending), (Phase::Done, None, 1, 0));
+            assert_eq!(first + served.load(Ordering::SeqCst) * crate::style::store::BATCH, done.style.labelled, "the next run labels only what was missing");
+            assert!(done.style.labelled < 1_500 && done.style.needed == done.style.labelled, "{:?}", done.style);
+        }
+
+        #[test]
         fn an_engrave_that_cannot_reach_its_model_pauses_with_the_reason() {
             let signed = crate::testdir::Signed::new("engrave-unreachable");
             let data = signed.data();

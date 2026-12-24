@@ -93,6 +93,21 @@ describe.each(["tr", "en"] as const)("style card on the overview (%s)", (lang) =
     expect(cell("self")).toHaveAccessibleName(expect.stringContaining(L.selfHint));
   });
 
+  test("a sampled form says so and a form still sampling shows how many paragraphs it needs", async () => {
+    const sampled = overview();
+    sampled.cells = sampled.cells.map((c) => (c.rol === "alt" && c.yakinlik === "yakin" ? { ...c, chat: { paragraphs: 902, sends: true, units: 9_340, needed: 902, sampled: true } } : c));
+    sampled.self = { paragraphs: 120, sends: true, units: 3_000, needed: 891, sampled: false };
+    onCommand("style_overview", sampled);
+    render(<StyleCard />);
+    await screen.findByRole("group", { name: t.overview.style.matrix });
+    const L = t.overview.style;
+    expect(cell("alt-yakin").querySelector('[data-channel="chat"]')).toHaveAttribute("data-sampled", "true");
+    expect(cell("alt-yakin")).toHaveAccessibleName(expect.stringContaining(`${L.sampled(L.chat, 902, 9_340)} · ${L.sends}`));
+    expect(cell("self")).toHaveAccessibleName(expect.stringContaining(`${L.labelling(L.long, 120, 891)} · ${L.sends}`));
+    expect(cell("self")).toHaveAttribute("data-sampled", "false");
+    expect(cell("public")).toHaveAccessibleName(expect.stringContaining(`${L.count(L.long, 2)} · ${L.silent}`));
+  });
+
   test("loading shows a matrix skeleton, a failure offers a retry, and the retry fills the card", async () => {
     let fail = true;
     let release: (() => void) | null = null;
@@ -128,9 +143,10 @@ describe.each(["tr", "en"] as const)("style card on the overview (%s)", (lang) =
 
   test("an empty profile says Engrave fills it", async () => {
     const empty = overview();
-    empty.cells = empty.cells.map((c) => ({ ...c, chat: { paragraphs: 0, sends: false }, long: { paragraphs: 0, sends: false } }));
-    empty.self = { paragraphs: 0, sends: false };
-    empty.public = { paragraphs: 0, sends: false };
+    const none = { paragraphs: 0, sends: false, units: 0, needed: 0, sampled: false };
+    empty.cells = empty.cells.map((c) => ({ ...c, chat: none, long: none }));
+    empty.self = none;
+    empty.public = none;
     onCommand("style_overview", empty);
     render(<StyleCard />);
     const L = t.overview.style;
@@ -147,12 +163,12 @@ describe.each(["tr", "en"] as const)("style card on the overview (%s)", (lang) =
     render(<StyleCard />);
     await screen.findByRole("group", { name: t.overview.style.matrix });
     const before = commandCalls("style_overview").length;
-    const status = { ...fixture("engrave_status"), phase: "running", style: { labelled: 10, total: 100, skipped: 0, pending: 90, calls: 18 } };
+    const status = { ...fixture("engrave_status"), phase: "running", style: { labelled: 10, total: 100, skipped: 0, pending: 90, calls: 18, needed: 100, sampled: 0, forms: 1 } };
     await fire("engrave://status", status);
     await fire("engrave://status", status);
     await fire("engrave://status", { ...status, style: { ...status.style, labelled: 40 } });
     const next = overview();
-    next.cells[0] = { ...next.cells[0], chat: { paragraphs: 1300, sends: true } };
+    next.cells[0] = { ...next.cells[0], chat: { paragraphs: 1300, sends: true, units: 1300, needed: 1300, sampled: false } };
     onCommand("style_overview", next);
     await act(async () => {
       vi.advanceTimersByTime(2_100);

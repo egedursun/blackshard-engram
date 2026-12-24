@@ -580,10 +580,10 @@ mod integration {
         let first = memory(&conn, "Bir.\n\nİki.\n\nÜç.");
         let pending = store::sync(&conn, 1).unwrap();
         assert_eq!(pending.len(), 3);
-        assert_eq!(store::progress(&conn, 1).unwrap(), store::Progress { labelled: 0, total: 3, skipped: 0, pending: 3, calls: 1 });
+        assert_eq!(store::progress(&conn, 1).unwrap(), store::Progress { labelled: 0, total: 3, skipped: 0, pending: 3, calls: 1, needed: 3, sampled: 0, forms: 1 });
         store::label(&conn, &pending[0], Some(&ids(&["ENI-01.1"])), "m", 2).unwrap();
         store::label(&conn, &pending[1], None, "m", 2).unwrap();
-        assert_eq!(store::progress(&conn, 2).unwrap(), store::Progress { labelled: 1, total: 3, skipped: 1, pending: 1, calls: 1 }, "a skipped paragraph is not asked again");
+        assert_eq!(store::progress(&conn, 2).unwrap(), store::Progress { labelled: 1, total: 3, skipped: 1, pending: 1, calls: 1, needed: 2, sampled: 0, forms: 1 }, "a skipped paragraph is not asked again");
         crate::memory::set_edit(&conn, crate::memory::Book::Memories, &first, "Bir.\n\nİki değişti.\n\nÜç.\n\nDört.", 3).unwrap();
         let again: Vec<String> = store::sync(&conn, 3).unwrap().into_iter().map(|u| u.text).collect();
         assert_eq!(again, ids(&["İki değişti.", "Üç.", "Dört."]), "the changed paragraph loses its skip and the new one waits");
@@ -644,8 +644,8 @@ mod integration {
         assert!((125..175).contains(&with_warm), "3 of 4 paragraphs: {with_warm} of 200");
         assert_eq!(block::lines(&conn, Form::Public, Lang::Tr, &mut super::seeded(1)).unwrap(), None, "a form under 3 paragraphs has no block at all");
         let overview = overview(&conn, 3).unwrap();
-        assert_eq!(overview.own, FormCount { paragraphs: 4, sends: true });
-        assert_eq!(overview.public, FormCount { paragraphs: 0, sends: false });
+        assert_eq!(overview.own, FormCount { paragraphs: 4, sends: true, units: 4, needed: 4, sampled: false });
+        assert_eq!(overview.public, FormCount { paragraphs: 0, sends: false, units: 0, needed: 0, sampled: false });
     }
 
     #[test]
@@ -686,16 +686,16 @@ mod integration {
         let cell = |o: &Overview, rol: &str, yakinlik: &str| o.cells.iter().find(|c| c.rol == rol && c.yakinlik == yakinlik).cloned().unwrap();
         let before = overview(&conn, 2).unwrap();
         assert_eq!(before.cells.len(), 12);
-        assert_eq!(cell(&before, "esit", "uzak").chat, FormCount { paragraphs: 3, sends: true });
+        assert_eq!(cell(&before, "esit", "uzak").chat, FormCount { paragraphs: 3, sends: true, units: 3, needed: 3, sampled: false });
         assert_eq!(cell(&before, "esit", "uzak").people, 1, "a person with empty axes counts as Eşit–Uzak");
         crate::writing::set_recipients(&conn, &mesaj, std::slice::from_ref(&cem)).unwrap();
         let input = crate::people::PersonInput { name: "Cem".into(), rol: Some("alt".into()), yakinlik: Some("yakin".into()), ..Default::default() };
         crate::people::update(&conn, &cem, &input, 3).unwrap();
         let after = overview(&conn, 3).unwrap();
         assert_eq!(cell(&after, "esit", "uzak").chat.paragraphs, 0);
-        assert_eq!(cell(&after, "alt", "yakin").chat, FormCount { paragraphs: 3, sends: true });
+        assert_eq!(cell(&after, "alt", "yakin").chat, FormCount { paragraphs: 3, sends: true, units: 3, needed: 3, sampled: false });
         assert_eq!((cell(&after, "alt", "yakin").people, cell(&after, "esit", "uzak").people), (1, 0));
-        assert_eq!(cell(&after, "alt", "yakin").long, FormCount { paragraphs: 0, sends: false });
+        assert_eq!(cell(&after, "alt", "yakin").long, FormCount { paragraphs: 0, sends: false, units: 0, needed: 0, sampled: false });
         let rate: i64 = conn.query_row("SELECT k FROM style_profiles WHERE form = 'chat:alt-yakin' AND option = 'ENI-01.1'", [], |r| r.get(0)).unwrap();
         assert_eq!(rate, 3, "the profile moved with the person, the labels stayed");
         let serialized = serde_json::to_value(&after).unwrap();
