@@ -45,7 +45,7 @@ export class ApiError extends Error {
 }
 
 export type Api = {
-  session(): Promise<boolean>;
+  session(): Promise<boolean | Text>;
   connections(): Promise<ConnectionChoice[]>;
   login(asked: LoginRequest): Promise<LoginAnswer>;
   logout(): Promise<void>;
@@ -118,7 +118,8 @@ export function httpApi(fetcher: Fetch = (i, init) => fetch(i, init), base = "",
       const r = await fetcher(base + "/api/session", { credentials: "same-origin" });
       if (r.status === 401) return false;
       if (!r.ok || !(r.headers.get("content-type") ?? "").includes("json")) throw await failure(r);
-      return ((await r.json()) as { signed_in?: boolean }).signed_in === true;
+      const answer = (await r.json()) as { signed_in?: boolean; reason?: Text | null };
+      return answer.signed_in === true ? true : (answer.reason ?? false);
     },
     async connections() {
       const r = await fetcher(base + "/api/connections", { credentials: "same-origin", headers: await extra("/api/connections") });
@@ -160,7 +161,9 @@ export function httpApi(fetcher: Fetch = (i, init) => fetch(i, init), base = "",
       return (await r.json()) as { text: string };
     },
     async setup() {
-      const r = await fetcher(base + "/api/setup", { credentials: "same-origin", headers: await extra("/api/setup") });
+      const headers = await extra("/api/setup");
+      if (!Object.keys(headers).length) return null;
+      const r = await fetcher(base + "/api/setup", { credentials: "same-origin", headers });
       if (r.status === 403) return null;
       if (!r.ok || !(r.headers.get("content-type") ?? "").includes("json")) throw await failure(r);
       return (await r.json()) as SetupView;

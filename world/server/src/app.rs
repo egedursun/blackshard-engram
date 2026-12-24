@@ -141,6 +141,7 @@ pub struct App {
     pending: Mutex<HashMap<String, Pending>>,
     sessions: Mutex<HashMap<String, Session>>,
     seen: Mutex<HashMap<String, Instant>>,
+    ended: Mutex<HashMap<String, (Code, Instant)>>,
     live: Mutex<HashMap<i64, Live>>,
     locks: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
     failures: Mutex<HashMap<IpAddr, VecDeque<Instant>>>,
@@ -220,6 +221,7 @@ impl App {
             pending: Mutex::new(HashMap::new()),
             sessions: Mutex::new(HashMap::new()),
             seen: Mutex::new(HashMap::new()),
+            ended: Mutex::new(HashMap::new()),
             live: Mutex::new(HashMap::new()),
             locks: Mutex::new(HashMap::new()),
             failures: Mutex::new(HashMap::new()),
@@ -531,6 +533,34 @@ impl App {
         lock(&self.sessions).get(token).cloned()
     }
 
+    pub fn ended_reason(&self, token: &str) -> Option<Code> {
+        let keep = Duration::from_millis(self.rules.ended_reason_ms);
+        lock(&self.ended)
+            .get(&digest(token))
+            .filter(|(_, at)| at.elapsed() < keep)
+            .map(|(code, _)| *code)
+    }
+
+    pub fn remember_ended(&self, tokens: &[String], reason: Code) {
+        if tokens.is_empty() {
+            return;
+        }
+        let keep = Duration::from_millis(self.rules.ended_reason_ms);
+        let most = self.rules.ended_reasons_max;
+        let now = Instant::now();
+        let mut ended = lock(&self.ended);
+        ended.retain(|_, (_, at)| at.elapsed() < keep);
+        for token in tokens {
+            ended.insert(digest(token), (reason, now));
+        }
+        while ended.len() > most {
+            let Some(oldest) = ended.iter().min_by_key(|(_, (_, at))| *at).map(|(k, _)| k.clone()) else {
+                break;
+            };
+            ended.remove(&oldest);
+        }
+    }
+
     pub fn session_count(&self) -> usize {
         lock(&self.sessions).len()
     }
@@ -649,6 +679,7 @@ impl App {
                 name: String::new(),
                 open: false,
                 reason: None,
+                key_person: false,
             };
         };
         let grace = Duration::from_millis(self.rules.screen_grace_ms);
@@ -664,6 +695,7 @@ impl App {
         };
         WorldView {
             world_id,
+            key_person: row.person_id.is_some(),
             name: row.name,
             open: reason.is_none(),
             reason: reason.map(text),
@@ -946,6 +978,7 @@ impl App {
             }
             gone
         };
+        self.remember_ended(&ended.iter().map(|(t, _)| t.clone()).collect::<Vec<_>>(), reason);
         let mut worlds: Vec<i64> = ended.iter().map(|(_, w)| *w).collect();
         worlds.sort();
         worlds.dedup();
@@ -965,6 +998,7 @@ impl App {
                     name: names.get(world).cloned().unwrap_or_default(),
                     open: false,
                     reason: Some(text(reason)),
+                    key_person: false,
                 };
                 let line = Self::envelope(entry.seq, ServerEvent::WorldState(view));
                 let before = entry.screens.len();

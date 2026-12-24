@@ -86,7 +86,7 @@ pub fn signed_in(app: &App, headers: &HeaderMap) -> Result<(String, Session), Re
             StatusCode::UNAUTHORIZED,
             [(SET_COOKIE, session_cookie(app, None))],
             Json(ErrorAnswer {
-                error: text(Code::NotSignedIn),
+                error: text(app.ended_reason(&token).unwrap_or(Code::NotSignedIn)),
             }),
         )
             .into_response()),
@@ -184,7 +184,14 @@ async fn logout(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
 async fn session_state(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
     match cookie_of(&headers) {
         Some(token) if app.session(&token).is_some() => Json(json!({ "signed_in": true })).into_response(),
-        Some(_) => ([(SET_COOKIE, session_cookie(&app, None))], Json(json!({ "signed_in": false }))).into_response(),
+        Some(token) => match app.ended_reason(&token) {
+            Some(code) => (
+                [(SET_COOKIE, session_cookie(&app, None))],
+                Json(json!({ "signed_in": false, "reason": text(code) })),
+            )
+                .into_response(),
+            None => ([(SET_COOKIE, session_cookie(&app, None))], Json(json!({ "signed_in": false }))).into_response(),
+        },
         None => Json(json!({ "signed_in": false })).into_response(),
     }
 }

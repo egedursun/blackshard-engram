@@ -803,3 +803,93 @@ async fn a_refused_secret_fails_step_two_only_for_the_connection_it_belongs_to()
         "an unknown secret is pinned on no connection while two wait"
     );
 }
+
+async fn with_cookie(w: &TestWorld, cookie: &str, path: &str) -> (u16, Value) {
+    let response = w
+        .http
+        .get(w.url(path))
+        .header("cookie", format!("{}={cookie}", crate::rules::COOKIE))
+        .send()
+        .await
+        .unwrap();
+    let status = response.status().as_u16();
+    (status, response.json().await.unwrap_or(Value::Null))
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_screen_that_asks_after_its_key_expired_or_moved_mid_session_is_told_why_and_not_just_signed_out() {
+    let w = start().await;
+    let (fake, id) = w.profile("ev").await;
+    let key = fake.key("k1", Some("p1"));
+    let (cookie, _) = w.signed_in(id, &key).await;
+    let mut s = w.screen(&cookie).await;
+    s.until("snapshot", crate::testkit::of_type("snapshot")).await;
+    fake.expire("k1");
+    s.say(json!({ "type": "send", "text": "merhaba" })).await;
+    s.until("the world closes", |v| v["event"]["type"] == "world_state" && v["event"]["open"] == false)
+        .await;
+    let (status, session) = with_cookie(&w, &cookie, "/api/session").await;
+    assert_eq!(
+        (status, session["signed_in"].clone(), session["reason"]["code"].clone()),
+        (200, json!(false), json!("key_expired"))
+    );
+    assert!(session["reason"]["tr"].as_str().unwrap().contains("BlackShard'da süresini uzat"));
+    let (status, list) = with_cookie(&w, &cookie, "/api/conversations").await;
+    assert_eq!((status, list["error"]["code"].clone()), (401, json!("key_expired")));
+    let (status, unknown) = with_cookie(&w, "hic-olmamis-bir-oturum", "/api/session").await;
+    assert_eq!((status, unknown.get("reason").cloned()), (200, None));
+    let (_, refused) = with_cookie(&w, "hic-olmamis-bir-oturum", "/api/conversations").await;
+    assert_eq!(refused["error"]["code"], "not_signed_in");
+
+    let (home, other_id) = w.profile("is").await;
+    let moved_key = home.key("k2", Some("p2"));
+    let (moved, _) = w.signed_in(other_id, &moved_key).await;
+    let mut s = w.screen(&moved).await;
+    s.until("snapshot", crate::testkit::of_type("snapshot")).await;
+    let elsewhere = Fake::start().await;
+    w.app.relink(other_id, &elsewhere.base_url);
+    s.say(json!({ "type": "send", "text": "merhaba" })).await;
+    s.until("the world closes", |v| v["event"]["type"] == "world_state" && v["event"]["open"] == false)
+        .await;
+    let (_, session) = with_cookie(&w, &moved, "/api/session").await;
+    assert_eq!(session["reason"]["code"], "key_other_profile");
+    let (status, settings) = with_cookie(&w, &moved, "/api/settings").await;
+    assert_eq!((status, settings["error"]["code"].clone()), (401, json!("key_other_profile")));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_reasons_kept_for_ended_sessions_are_few_and_short_lived() {
+    let w = crate::testkit::start_with(crate::rules::Rules {
+        ended_reasons_max: 2,
+        ended_reason_ms: 300,
+        ..crate::testkit::quick()
+    })
+    .await;
+    let tokens: Vec<String> = ["bir", "iki", "uc"].iter().map(|t| t.to_string()).collect();
+    w.app.remember_ended(&tokens[..1], crate::text::Code::KeyExpired);
+    tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    w.app.remember_ended(&tokens[1..], crate::text::Code::KeyOtherProfile);
+    assert_eq!(w.app.ended_reason("bir"), None, "the oldest goes once the map is full");
+    assert_eq!(w.app.ended_reason("uc"), Some(crate::text::Code::KeyOtherProfile));
+    tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+    assert_eq!(w.app.ended_reason("uc"), None, "a reason is kept only for a while");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_screen_learns_the_key_belongs_to_someone_from_the_snapshot_and_the_moment_the_world_learns_it() {
+    let w = start().await;
+    let (fake, id) = w.profile("ev").await;
+    let key = fake.key("k1", Some("p1"));
+    let (cookie, _) = w.signed_in(id, &key).await;
+    let mut s = w.screen(&cookie).await;
+    let first = s.until("snapshot", crate::testkit::of_type("snapshot")).await;
+    assert_eq!(first["event"]["world"]["key_person"], false, "a new world does not know its person yet");
+    s.say(json!({ "type": "send", "text": "merhaba" })).await;
+    s.until("the world learns its person", |v| {
+        v["event"]["type"] == "world_state" && v["event"]["key_person"] == true
+    })
+    .await;
+    let mut again = w.screen(&cookie).await;
+    let next = again.until("snapshot", crate::testkit::of_type("snapshot")).await;
+    assert_eq!(next["event"]["world"]["key_person"], true, "the next screen knows it from the start");
+}

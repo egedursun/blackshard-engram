@@ -11,6 +11,7 @@ import { Select } from "../ui/select";
 import { WorldMark } from "../ui/icons";
 import type { EngramView } from "../protocol";
 import { EngramAvatar } from "../ui/engram-avatar";
+import { cn } from "../ui/utils";
 import { KEEP_KEY_CODES, lastConnection } from "./desktop";
 import { useController, usePanel, useTr } from "./hooks";
 import { aboutEngram } from "./engram";
@@ -21,6 +22,10 @@ export const NO_CONNECTIONS_POLL_MS = 5_000;
 export function cliAdd(lang: Lang): string {
   return `engram-world-server connection-add "${t(lang, "cliProfileName")}" http://127.0.0.1:7731`;
 }
+
+const HEADLINE: Partial<Record<Code, Key>> = {
+  key_other_profile: "headKeyOtherProfile",
+};
 
 const FIX: Partial<Record<Code, Key>> = {
   invalid_key: "fixInvalidKey",
@@ -33,7 +38,21 @@ const FIX: Partial<Record<Code, Key>> = {
   unknown_connection: "fixUnknownConnection",
 };
 
-function Brand({ title, body }: { title: string; body: string }) {
+export function splitReason(text: string): { head: string; rest: string } {
+  const m = /^(.+?[.!?])\s+(\S[\s\S]*)$/.exec(text.trim());
+  return m ? { head: m[1], rest: m[2].trim() } : { head: text.trim(), rest: "" };
+}
+
+function Brand({ title, body, compact = false }: { title: string; body: string; compact?: boolean }) {
+  if (compact)
+    return (
+      <div data-login-compact className="flex items-center justify-center gap-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-card ring-1 ring-inset ring-white/10">
+          <WorldMark className="h-6 w-auto" />
+        </span>
+        <h2 className="text-[17px] font-semibold tracking-tight text-foreground">{title}</h2>
+      </div>
+    );
   return (
     <div className="flex flex-col items-center text-center">
       <span className="relative grid size-14 place-items-center">
@@ -48,7 +67,22 @@ function Brand({ title, body }: { title: string; body: string }) {
   );
 }
 
-function Engram({ engram, about, line }: { engram: EngramView; about: string; line: string }) {
+function Engram({ engram, about, line, compact }: { engram: EngramView; about: string; line: string; compact: boolean }) {
+  if (compact)
+    return (
+      <div data-login-engram data-login-compact className="flex items-center justify-center gap-3">
+        <span className="relative grid size-12 shrink-0 place-items-center">
+          <EngramAvatar name={engram.name} photo={engram.photo} className="size-12 rounded-[14px] text-[17px]" />
+          <span className="absolute -right-1.5 -bottom-1.5 grid size-6 place-items-center rounded-lg bg-card shadow-lg ring-1 ring-inset ring-white/10">
+            <WorldMark className="h-3.5 w-auto" />
+          </span>
+        </span>
+        <span className="min-w-0 text-left">
+          <h2 data-login-name className="text-[17px] leading-6 font-semibold tracking-tight [overflow-wrap:anywhere] text-foreground">{engram.name}</h2>
+          <p className="text-[11.5px] leading-4 text-muted-foreground">{about}</p>
+        </span>
+      </div>
+    );
   return (
     <div data-login-engram className="flex flex-col items-center text-center">
       <span className="relative grid size-20 place-items-center">
@@ -81,9 +115,14 @@ export function Login() {
   const chosen = connection || String((connections.find((x) => x.connection_id === remembered) ?? connections[0])?.connection_id ?? "");
   const only = connections.length === 1 ? connections[0] : null;
   const engram = connections.find((x) => String(x.connection_id) === chosen)?.engram ?? null;
-  const fix = error ? FIX[error.code] : undefined;
   const kept = error !== null && KEEP_KEY_CODES.includes(error.code);
   const [saved, setSaved] = useState(false);
+  const fix = error ? (error.code === "key_expired" && saved ? "fixKeyExpiredSaved" : FIX[error.code]) : undefined;
+  const place = c.keyPlace;
+  const keptLine = kept && saved && place ? (place === "keychain" ? tr("keptKeychain") : tr("keptSession")) : null;
+  useEffect(() => {
+    if (chosen) c.showBodyOf(Number(chosen), engram);
+  }, [c, chosen, engram]);
   useEffect(() => {
     let live = true;
     setSaved(false);
@@ -93,8 +132,12 @@ export function Login() {
     };
   }, [c, kept, chosen]);
   const movable = local && error?.code === "key_other_profile" && chosen !== "";
+  const split = error ? splitReason(say(lang, error)) : null;
+  const headline = error ? HEADLINE[error.code] : undefined;
+  const reason = split && headline ? { head: tr(headline), rest: split.rest } : split;
+  const howTo = [reason?.rest, fix ? tr(fix) : null].filter((x): x is string => Boolean(x));
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pt-10 pb-8 scrollbar-thin">
+    <div className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto px-6 scrollbar-thin", error ? "pt-6 pb-6" : "pt-10 pb-8")}>
       <form
         data-login
         className="mx-auto my-auto w-full max-w-[400px]"
@@ -104,17 +147,49 @@ export function Login() {
           void c.login(Number(chosen), key);
         }}
       >
-        {engram ? <Engram engram={engram} about={aboutEngram(engram, lang)} line={tr("worldWhat")} /> : <Brand title={tr("loginTitle")} body={tr("worldWhat")} />}
+        {engram ? <Engram engram={engram} about={aboutEngram(engram, lang)} line={tr("worldWhat")} compact={error !== null} /> : <Brand title={tr("loginTitle")} body={tr("worldWhat")} compact={error !== null} />}
         {switching && (
           <Alert tone="info" data-switching className="mt-6 px-3.5 py-2.5">
             {tr("switchKeyHint")}
           </Alert>
         )}
-        <div className="mt-7 space-y-4 rounded-2xl bg-card/50 p-5 shadow-[0_24px_60px_-40px_var(--brand-violet)] ring-1 ring-inset ring-border/70">
-          <div>
-            {engram && <h3 className="text-[14px] font-semibold text-foreground">{tr("loginTitle")}</h3>}
-            <p className="mt-0.5 text-[12.5px] leading-5 text-muted-foreground">{tr("loginBody")}</p>
-          </div>
+        <div className={cn("rounded-2xl bg-card/50 p-5 shadow-[0_24px_60px_-40px_var(--brand-violet)] ring-1 ring-inset ring-border/70", error ? "mt-5 space-y-3" : "mt-7 space-y-4")}>
+          {error && (
+            <Alert tone="destructive" id="login-error" className="px-3.5 py-2.5">
+              <span data-login-error className="block font-medium">
+                {reason?.head}
+              </span>
+              {(saved || movable) && (
+                <span className="mt-2 flex flex-wrap gap-2">
+                  {saved && (
+                    <Button type="button" data-login-saved variant="secondary" size="sm" className="h-8 gap-1.5 text-[12px]" disabled={busy} onClick={() => void c.signInSaved(Number(chosen))}>
+                      <KeyRound className="size-3.5" /> {tr("signInSaved")}
+                    </Button>
+                  )}
+                  {movable && (
+                    <Button type="button" data-login-edit variant="secondary" size="sm" className="h-8 gap-1.5 text-[12px]" onClick={() => c.openSetup(Number(chosen), true)}>
+                      <Pencil className="size-3.5" /> {tr("editConnection")}
+                    </Button>
+                  )}
+                </span>
+              )}
+            </Alert>
+          )}
+          {howTo.length > 0 && (
+            <Disclosure label={tr("fixHow")} tone="muted" className="-mt-1">
+              <div data-login-fix className="space-y-1.5 rounded-lg bg-background/50 px-3 py-2 text-[12px] leading-5 text-muted-foreground ring-1 ring-inset ring-border/60">
+                {howTo.map((line) => (
+                  <p key={line}>{line}</p>
+                ))}
+              </div>
+            </Disclosure>
+          )}
+          {!error && (
+            <div>
+              {engram && <h3 className="text-[14px] font-semibold text-foreground">{tr("loginTitle")}</h3>}
+              <p className="mt-0.5 text-[12.5px] leading-5 text-muted-foreground">{tr("loginBody")}</p>
+            </div>
+          )}
           {only ? (
             <div className="flex items-center gap-3 rounded-xl bg-background/50 px-3 py-2.5 ring-1 ring-inset ring-border/60">
               <Cable className="size-4 shrink-0 text-brand-lavender" aria-hidden="true" />
@@ -146,36 +221,18 @@ export function Login() {
               <p className="rounded-lg bg-background/50 px-3 py-2 text-[12px] leading-5 text-muted-foreground ring-1 ring-inset ring-border/60">{tr("keyHelpBody")}</p>
             </Disclosure>
           </div>
-          {error && (
-            <Alert tone="destructive" id="login-error" className="px-3.5 py-2.5">
-              <span data-login-error className="block font-medium">
-                {say(lang, error)}
-              </span>
-              {fix && (
-                <span data-login-fix className="mt-0.5 block text-foreground/75">
-                  {tr(fix)}
-                </span>
-              )}
-              {(saved || movable) && (
-                <span className="mt-2 flex flex-wrap gap-2">
-                  {saved && (
-                    <Button type="button" data-login-saved variant="secondary" size="sm" className="h-8 gap-1.5 text-[12px]" disabled={busy} onClick={() => void c.signInSaved(Number(chosen))}>
-                      <KeyRound className="size-3.5" /> {tr("signInSaved")}
-                    </Button>
-                  )}
-                  {movable && (
-                    <Button type="button" data-login-edit variant="secondary" size="sm" className="h-8 gap-1.5 text-[12px]" onClick={() => c.openSetup(Number(chosen), true)}>
-                      <Pencil className="size-3.5" /> {tr("editConnection")}
-                    </Button>
-                  )}
-                </span>
-              )}
-            </Alert>
-          )}
           <Button type="submit" className="h-10 w-full" disabled={busy || connections.length === 0 || !key.trim()}>
             {busy ? <Loader2 className="animate-spin" /> : <LogIn />} {busy ? tr("signingIn") : tr("signIn")}
           </Button>
-          <p className="text-center text-[12px] leading-5 text-muted-foreground">{tr("keyNote")}</p>
+          {keptLine ? (
+            <p data-login-kept className="text-center text-[12px] leading-5 text-muted-foreground">
+              {keptLine}
+            </p>
+          ) : (
+            <p data-key-note className="text-center text-[12px] leading-5 text-muted-foreground">
+              {tr("keyNote")}
+            </p>
+          )}
         </div>
         {local && (
           <div className="mt-4 flex justify-center">
