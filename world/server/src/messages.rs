@@ -122,12 +122,29 @@ fn file_of(r: &rusqlite::Row) -> Sql<StoredFile> {
     })
 }
 
+pub const COUNTED_BYTES: i64 = 4 * 1024 * 1024;
+
+pub fn textual(mime: &str, name: &str) -> bool {
+    let base = mime.split(';').next().unwrap_or("").trim();
+    let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
+    base.starts_with("text/") || matches!(base, "application/json" | "application/xml" | "application/x-yaml") || matches!(ext.as_str(), "md" | "txt" | "csv" | "tsv" | "json" | "yaml" | "yml" | "xml" | "log")
+}
+
+pub fn chars_in(path: &str, mime: &str, name: &str, size: i64) -> Option<i64> {
+    if size > COUNTED_BYTES || !textual(mime, name) {
+        return None;
+    }
+    let bytes = std::fs::read(path).ok()?;
+    Some(String::from_utf8_lossy(&bytes).chars().count() as i64)
+}
+
 pub fn attachment_view(a: &Attachment) -> AttachmentView {
     AttachmentView {
         attachment_id: a.id,
         name: a.name.clone(),
         mime: a.mime.clone(),
         size: a.size,
+        chars: chars_in(&a.path, &a.mime, &a.name, a.size),
     }
 }
 

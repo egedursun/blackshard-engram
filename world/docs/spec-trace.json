@@ -225,7 +225,7 @@
      "has": ".route(\"/api/messages/{id}/retry\","
     },
     {
-     "at": "src/panel/message-row.tsx:149",
+     "at": "src/panel/message-row.tsx:150",
      "has": "<IconButton label={tr(\"reuse\")}"
     }
    ],
@@ -1489,7 +1489,7 @@
    "text": "Protocol types are generated from Rust (ts-rs), never written twice by hand.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:976",
+     "at": "server/src/protocol.rs:978",
      "has": "pub fn export"
     }
    ],
@@ -2435,7 +2435,7 @@
    "text": "The screen reports its visibility from the browser's visibilitychange event.",
    "impl": [
     {
-     "at": "src/panel/controller.ts:192",
+     "at": "src/panel/controller.ts:194",
      "has": "this.doc.addEventListener("
     },
     {
@@ -3063,7 +3063,7 @@
      "has": "<div role=\"alert\" aria-labelledby=\"approval-heading\" data-approval"
     },
     {
-     "at": "server/src/protocol.rs:558",
+     "at": "server/src/protocol.rs:560",
      "has": "pub enum ScreenMessage"
     }
    ],
@@ -3144,7 +3144,7 @@
      "has": "pub fn body_talk"
     },
     {
-     "at": "server/src/chat.rs:610",
+     "at": "server/src/chat.rs:613",
      "has": "app.body_talk("
     },
     {
@@ -3172,7 +3172,7 @@
      "has": "pub async fn settle"
     },
     {
-     "at": "server/src/chat.rs:602",
+     "at": "server/src/chat.rs:605",
      "has": "app.settle("
     }
    ],
@@ -4194,7 +4194,7 @@
      "has": "let person"
     },
     {
-     "at": "src/panel/message-row.tsx:189",
+     "at": "src/panel/message-row.tsx:190",
      "has": "robotsReported"
     }
    ],
@@ -7427,11 +7427,11 @@
      "has": "let screened"
     },
     {
-     "at": "src/panel/conversation.tsx:345",
+     "at": "src/panel/conversation.tsx:366",
      "has": "const closed = usePanel((p) => (p.state.world && !p.state.world.open"
     },
     {
-     "at": "src/panel/conversation.tsx:340",
+     "at": "src/panel/conversation.tsx:361",
      "has": "function Warning"
     }
    ],
@@ -7779,7 +7779,7 @@
    "text": "The chat panel is always open on the right side and cannot be closed; the rest of the screen is the world.",
    "impl": [
     {
-     "at": "src/panel/app.tsx:192",
+     "at": "src/panel/app.tsx:198",
      "has": "export function PanelApp"
     },
     {
@@ -7809,15 +7809,15 @@
      "has": "export function ConversationList"
     },
     {
-     "at": "src/panel/conversation.tsx:384",
+     "at": "src/panel/conversation.tsx:405",
      "has": "export function Conversation"
     },
     {
-     "at": "src/ui/chat/composer.tsx:209",
+     "at": "src/ui/chat/composer.tsx:263",
      "has": "data-action=\"stop\""
     },
     {
-     "at": "src/panel/conversation.tsx:286",
+     "at": "src/panel/conversation.tsx:307",
      "has": "function Queue"
     },
     {
@@ -7891,11 +7891,11 @@
    "text": "The answer streams in pieces but no text is revealed before the last tool animation's turn has finished.",
    "impl": [
     {
-     "at": "server/src/chat.rs:586",
+     "at": "server/src/chat.rs:589",
      "has": "fn gate"
     },
     {
-     "at": "server/src/chat.rs:668",
+     "at": "server/src/chat.rs:666",
      "has": "let mut"
     }
    ],
@@ -7916,15 +7916,15 @@
    "text": "Drawings render as images, songs as audio players and documents as download buttons.",
    "impl": [
     {
-     "at": "src/ui/chat/media.tsx:237",
+     "at": "src/ui/chat/media.tsx:246",
      "has": "<img data-file=\"image\" src={url}"
     },
     {
-     "at": "src/ui/chat/media.tsx:446",
+     "at": "src/ui/chat/media.tsx:455",
      "has": "<span data-song data-attachment-card"
     },
     {
-     "at": "src/ui/chat/media.tsx:146",
+     "at": "src/ui/chat/media.tsx:154",
      "has": "<span data-file-card"
     }
    ],
@@ -7949,7 +7949,7 @@
    "text": "The server downloads BlackShard's file links, serves them itself and rewrites the links in the text; raw links are never streamed.",
    "impl": [
     {
-     "at": "server/src/chat.rs:902",
+     "at": "server/src/chat.rs:905",
      "has": "async fn keep_files"
     },
     {
@@ -7961,7 +7961,7 @@
      "has": "pub fn safe_len"
     },
     {
-     "at": "server/src/conversations.rs:310",
+     "at": "server/src/conversations.rs:311",
      "has": "pub async fn file"
     },
     {
@@ -8078,7 +8078,7 @@
    "text": "The conversation list searches titles and message text (Turkish-folded), sorts by date and pages.",
    "impl": [
     {
-     "at": "server/src/messages.rs:236",
+     "at": "server/src/messages.rs:253",
      "has": "pub fn list"
     },
     {
@@ -8107,11 +8107,11 @@
    "text": "The person can delete a conversation and the activity log; deletion is permanent (rows, index entries and files removed).",
    "impl": [
     {
-     "at": "server/src/chat.rs:957",
+     "at": "server/src/chat.rs:960",
      "has": "pub fn delete_conversation"
     },
     {
-     "at": "server/src/messages.rs:287",
+     "at": "server/src/messages.rs:304",
      "has": "pub fn delete_conversation"
     },
     {
@@ -8144,7 +8144,7 @@
      "has": "removedNote:"
     },
     {
-     "at": "src/panel/controller.ts:785",
+     "at": "src/panel/controller.ts:791",
      "has": "body: this.tr(\"removedNote\"),"
     },
     {
@@ -8202,7 +8202,7 @@
      "has": "pub fn pump"
     },
     {
-     "at": "server/src/chat.rs:802",
+     "at": "server/src/chat.rs:805",
      "has": "let worlds"
     }
    ],
@@ -8229,7 +8229,7 @@
      "has": "pub fn stop"
     },
     {
-     "at": "src/panel/controller.ts:919",
+     "at": "src/panel/controller.ts:931",
      "has": "send(now: boolean): boolean {"
     }
    ],
@@ -8252,11 +8252,11 @@
      "has": "pub fn stop"
     },
     {
-     "at": "server/src/chat.rs:869",
+     "at": "server/src/chat.rs:872",
      "has": "Streamed:"
     },
     {
-     "at": "src/panel/controller.ts:970",
+     "at": "src/panel/controller.ts:998",
      "has": "stop(): void {"
     }
    ],
@@ -8385,7 +8385,7 @@
      "has": "\"stream\": true,"
     },
     {
-     "at": "server/src/chat.rs:512",
+     "at": "server/src/chat.rs:515",
      "has": "pub fn speak_as"
     }
    ],
@@ -8408,7 +8408,7 @@
    "text": "No system (or developer) messages are sent.",
    "impl": [
     {
-     "at": "server/src/request.rs:79",
+     "at": "server/src/request.rs:96",
      "has": "pub fn messages"
     }
    ],
@@ -8425,7 +8425,7 @@
    "text": "Messages go in order: first message, compaction summary if any, messages after it, then the new message.",
    "impl": [
     {
-     "at": "server/src/request.rs:79",
+     "at": "server/src/request.rs:96",
      "has": "pub fn messages"
     }
    ],
@@ -8443,7 +8443,7 @@
    "text": "The summary goes as a user message headed 'what you remember from the earlier part of this conversation'.",
    "impl": [
     {
-     "at": "server/src/request.rs:88",
+     "at": "server/src/request.rs:101",
      "has": "out.push("
     },
     {
@@ -8464,7 +8464,7 @@
    "text": "A silent answer is sent back as an assistant message with empty content.",
    "impl": [
     {
-     "at": "server/src/request.rs:53",
+     "at": "server/src/request.rs:68",
      "has": "Role::Agent => {"
     },
     {
@@ -8485,7 +8485,7 @@
    "text": "Files in earlier messages are not resent; '(gösterdi: name)' lines are written instead.",
    "impl": [
     {
-     "at": "server/src/request.rs:39",
+     "at": "server/src/request.rs:54",
      "has": "fn old_turn"
     },
     {
@@ -8518,7 +8518,7 @@
    "text": "New files go inline as base64 data parts: images as image_url, others as file with filename.",
    "impl": [
     {
-     "at": "server/src/request.rs:60",
+     "at": "server/src/request.rs:75",
      "has": "fn new_turn"
     },
     {
@@ -8568,7 +8568,7 @@
    "text": "A chat request body over 64 MB is not sent and ends as request_too_large.",
    "impl": [
     {
-     "at": "server/src/chat.rs:654",
+     "at": "server/src/chat.rs:657",
      "has": "let streamed"
     },
     {
@@ -8594,7 +8594,7 @@
      "has": "export function fileProblem"
     },
     {
-     "at": "src/panel/controller.ts:871",
+     "at": "src/panel/controller.ts:877",
      "has": "async attach(files: File[]):"
     },
     {
@@ -8626,11 +8626,11 @@
    "text": "On 401 the key is dropped, requests stop (queued messages wait) and the person is asked for a new key.",
    "impl": [
     {
-     "at": "server/src/chat.rs:886",
+     "at": "server/src/chat.rs:889",
      "has": "reqwest:"
     },
     {
-     "at": "server/src/chat.rs:795",
+     "at": "server/src/chat.rs:798",
      "has": "if let (true, Some(row)) ="
     }
    ],
@@ -8650,7 +8650,7 @@
    "text": "On 429 the server waits Retry-After (bounded) and retries exactly once.",
    "impl": [
     {
-     "at": "server/src/chat.rs:706",
+     "at": "server/src/chat.rs:709",
      "has": "Streamed:"
     },
     {
@@ -8672,7 +8672,7 @@
    "text": "A 502/model_error is shown in the panel with a retry button that answers into the same message.",
    "impl": [
     {
-     "at": "server/src/chat.rs:877",
+     "at": "server/src/chat.rs:880",
      "has": "Streamed:"
     },
     {
@@ -8680,7 +8680,7 @@
      "has": "pub fn retry"
     },
     {
-     "at": "src/panel/message-row.tsx:56",
+     "at": "src/panel/message-row.tsx:57",
      "has": "function ErrorNote"
     }
    ],
@@ -8699,7 +8699,7 @@
    "text": "The world does not retry a 502 itself.",
    "impl": [
     {
-     "at": "server/src/chat.rs:705",
+     "at": "server/src/chat.rs:708",
      "has": "let wait"
     }
    ],
@@ -8716,11 +8716,11 @@
    "text": "On 503 or no connection the request is retried on a 3-step ladder, then BlackShard's error text is shown (e.g. engine not installed).",
    "impl": [
     {
-     "at": "server/src/chat.rs:710",
+     "at": "server/src/chat.rs:709",
      "has": "Streamed:"
     },
     {
-     "at": "server/src/chat.rs:716",
+     "at": "server/src/chat.rs:713",
      "has": "Streamed:"
     }
    ],
@@ -8757,7 +8757,7 @@
    "text": "A stream broken midway keeps the received text with partial status.",
    "impl": [
     {
-     "at": "server/src/chat.rs:857",
+     "at": "server/src/chat.rs:860",
      "has": "Streamed:"
     }
    ],
@@ -8774,11 +8774,11 @@
    "text": "A step limit arrives as model_error and is told apart by step_limit in hook_job_end; its text is shown without retry.",
    "impl": [
     {
-     "at": "server/src/chat.rs:822",
+     "at": "server/src/chat.rs:825",
      "has": "async fn job_end"
     },
     {
-     "at": "server/src/chat.rs:877",
+     "at": "server/src/chat.rs:880",
      "has": "Streamed:"
     }
    ],
@@ -8979,7 +8979,7 @@
      "has": "fn summaries"
     },
     {
-     "at": "server/src/messages.rs:327",
+     "at": "server/src/messages.rs:344",
      "has": "pub fn other_summaries"
     },
     {
@@ -9325,7 +9325,7 @@
      "has": "else if (m.role === \"agent\" && (self || m.origin === \"wake\" || m.origin === \"reach_out\"))"
     },
     {
-     "at": "src/panel/controller.ts:543",
+     "at": "src/panel/controller.ts:549",
      "has": "if (fx.notify) this.announce(fx.notify);"
     }
    ],
@@ -9675,7 +9675,7 @@
      "has": "let wrote"
     },
     {
-     "at": "server/src/request.rs:83",
+     "at": "server/src/request.rs:87",
      "has": "let Some"
     }
    ],
@@ -11298,7 +11298,7 @@
      "has": "let database_bytes = crate::db::size"
     },
     {
-     "at": "src/panel/settings.tsx:320",
+     "at": "src/panel/settings.tsx:338",
      "has": "data-database-bytes"
     }
    ],
@@ -11375,7 +11375,7 @@
    "text": "Sign-in is the BlackShard API key only; there is no username or password.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:595",
+     "at": "server/src/protocol.rs:597",
      "has": "pub struct LoginRequest"
     },
     {
@@ -11450,11 +11450,11 @@
    "text": "The screen keeps the person's key in the OS keychain in the desktop app, and only for the browser session in a browser.",
    "impl": [
     {
-     "at": "desktop/src/bridge.rs:41",
+     "at": "desktop/src/bridge.rs:43",
      "has": "let entry"
     },
     {
-     "at": "desktop/src/bridge.rs:255",
+     "at": "desktop/src/bridge.rs:257",
      "has": "fn screen_key_store"
     },
     {
@@ -11466,7 +11466,7 @@
      "has": "export function sessionKeys"
     },
     {
-     "at": "src/panel/desktop.ts:151",
+     "at": "src/panel/desktop.ts:160",
      "has": "export function shellFor"
     }
    ],
@@ -11886,7 +11886,7 @@
    "text": "Agent text is treated as untrusted HTML and shown sanitized.",
    "impl": [
     {
-     "at": "src/ui/chat/markdown.tsx:169",
+     "at": "src/ui/chat/markdown.tsx:198",
      "has": "export const Markdown"
     },
     {
@@ -11973,7 +11973,7 @@
      "has": "if (e.type !== \"snapshot\" && env.seq >"
     },
     {
-     "at": "src/panel/controller.ts:539",
+     "at": "src/panel/controller.ts:545",
      "has": "if (fx.snapshot) this.say({ type:"
     },
     {
@@ -12302,11 +12302,11 @@
    "text": "Server event chat_delta, appended to the streaming message.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:517",
+     "at": "server/src/protocol.rs:519",
      "has": "pub struct ChatDelta"
     },
     {
-     "at": "server/src/chat.rs:606",
+     "at": "server/src/chat.rs:609",
      "has": "ServerEvent:"
     },
     {
@@ -12329,7 +12329,7 @@
    "text": "Server event message.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:475",
+     "at": "server/src/protocol.rs:477",
      "has": "pub struct MessageView"
     },
     {
@@ -12435,7 +12435,7 @@
    "text": "Screen message visibility: the server stops holding for hidden screens.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:559",
+     "at": "server/src/protocol.rs:561",
      "has": "Visibility {"
     },
     {
@@ -12443,7 +12443,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:192",
+     "at": "src/panel/controller.ts:194",
      "has": "this.doc.addEventListener("
     }
    ],
@@ -12463,7 +12463,7 @@
    "text": "Screen message send (text, conversation, attachments).",
    "impl": [
     {
-     "at": "server/src/protocol.rs:562",
+     "at": "server/src/protocol.rs:564",
      "has": "Send {"
     },
     {
@@ -12471,7 +12471,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:929",
+     "at": "src/panel/controller.ts:941",
      "has": "type: now && s.chat.answering ?"
     }
    ],
@@ -12490,7 +12490,7 @@
    "text": "Screen message send_now: stops the running job and sends at once.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:571",
+     "at": "server/src/protocol.rs:573",
      "has": "SendNow {"
     },
     {
@@ -12498,7 +12498,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:929",
+     "at": "src/panel/controller.ts:941",
      "has": "type: now && s.chat.answering ?"
     }
    ],
@@ -12517,7 +12517,7 @@
    "text": "Screen message stop.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:580",
+     "at": "server/src/protocol.rs:582",
      "has": "Stop {"
     },
     {
@@ -12525,7 +12525,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:935",
+     "at": "src/panel/controller.ts:947",
      "has": "this.say("
     }
    ],
@@ -12544,15 +12544,15 @@
    "text": "Screen message conversation_open: the server sends the streaming answer of that conversation.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:585",
+     "at": "server/src/protocol.rs:587",
      "has": "ConversationOpen {"
     },
     {
-     "at": "server/src/chat.rs:566",
+     "at": "server/src/chat.rs:569",
      "has": "pub fn conversation_open"
     },
     {
-     "at": "src/panel/controller.ts:691",
+     "at": "src/panel/controller.ts:697",
      "has": "this.say("
     }
    ],
@@ -12571,7 +12571,7 @@
    "text": "The snapshot and every event carry the server time.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:550",
+     "at": "server/src/protocol.rs:552",
      "has": "pub struct ServerEnvelope"
     },
     {
@@ -12596,7 +12596,7 @@
      "has": "s.offset ="
     },
     {
-     "at": "src/panel/controller.ts:222",
+     "at": "src/panel/controller.ts:228",
      "has": "return Date.now() + this.state.offset;"
     },
     {
@@ -12910,7 +12910,7 @@
    "text": "GET /api/files/{id} serves drawings, songs and documents downloaded from BlackShard.",
    "impl": [
     {
-     "at": "server/src/conversations.rs:310",
+     "at": "server/src/conversations.rs:311",
      "has": "pub async fn file"
     }
    ],
@@ -12955,7 +12955,7 @@
      "has": "async fn settings"
     },
     {
-     "at": "src/panel/settings.tsx:132",
+     "at": "src/panel/settings.tsx:143",
      "has": "function NeedRow("
     }
    ],
@@ -13419,11 +13419,11 @@
    "text": "Sound can be turned off.",
    "impl": [
     {
-     "at": "src/panel/settings.tsx:343",
+     "at": "src/panel/settings.tsx:361",
      "has": "<ToggleRow checked={p.sound}"
     },
     {
-     "at": "server/src/prefs.rs:52",
+     "at": "server/src/prefs.rs:76",
      "has": "pub sound: bool,"
     }
    ],
@@ -14662,7 +14662,7 @@
      "has": "else if (m.role === \"agent\" && (self || m.origin === \"wake\" || m.origin === \"reach_out\"))"
     },
     {
-     "at": "src/panel/controller.ts:543",
+     "at": "src/panel/controller.ts:549",
      "has": "if (fx.notify) this.announce(fx.notify);"
     },
     {
@@ -14721,7 +14721,7 @@
      "has": "if (hidden) fx.notify = { kind:"
     },
     {
-     "at": "src/panel/controller.ts:569",
+     "at": "src/panel/controller.ts:575",
      "has": "if (n.kind === \"approval\") notify("
     },
     {
@@ -14756,11 +14756,11 @@
    "text": "The browser asks for notification permission.",
    "impl": [
     {
-     "at": "src/panel/controller.ts:102",
+     "at": "src/panel/controller.ts:104",
      "has": "function systemPermission"
     },
     {
-     "at": "src/panel/controller.ts:924",
+     "at": "src/panel/controller.ts:936",
      "has": "(this.deps.askPermission ??"
     }
    ],
@@ -14805,7 +14805,7 @@
      "has": "pub async fn rename"
     },
     {
-     "at": "server/src/messages.rs:279",
+     "at": "server/src/messages.rs:296",
      "has": "pub fn rename"
     }
    ],
@@ -15155,11 +15155,11 @@
    "text": "Sound defaults to on and is set by the person.",
    "impl": [
     {
-     "at": "server/src/prefs.rs:58",
+     "at": "server/src/prefs.rs:84",
      "has": "pub const DEFAULTS"
     },
     {
-     "at": "src/panel/settings.tsx:343",
+     "at": "src/panel/settings.tsx:361",
      "has": "<ToggleRow checked={p.sound}"
     },
     {
@@ -15188,7 +15188,7 @@
      "has": "pub fn missed_hooks"
     },
     {
-     "at": "src/panel/conversation.tsx:340",
+     "at": "src/panel/conversation.tsx:361",
      "has": "function Warning"
     }
    ],
@@ -15207,7 +15207,7 @@
    "text": "Without hooks chat still works and its job closes bodiless.",
    "impl": [
     {
-     "at": "server/src/chat.rs:548",
+     "at": "server/src/chat.rs:551",
      "has": "pub(crate) fn check_hooks"
     }
    ],
@@ -15306,7 +15306,7 @@
    "text": "If our API job streams or ends without hook_job_start, hooks count as off for it, it runs bodiless and the reconnect warning shows.",
    "impl": [
     {
-     "at": "server/src/chat.rs:548",
+     "at": "server/src/chat.rs:551",
      "has": "pub(crate) fn check_hooks"
     },
     {
@@ -15327,7 +15327,7 @@
    "text": "If the request ends in an error, no reconnect warning is raised.",
    "impl": [
     {
-     "at": "server/src/chat.rs:884",
+     "at": "server/src/chat.rs:887",
      "has": "Streamed:"
     }
    ],
@@ -15466,7 +15466,7 @@
    "text": "Without hook_job_end, our API job closes when its HTTP request ends.",
    "impl": [
     {
-     "at": "server/src/chat.rs:786",
+     "at": "server/src/chat.rs:789",
      "has": "let _"
     },
     {
@@ -15747,7 +15747,7 @@
    "text": "A metric for API errors.",
    "impl": [
     {
-     "at": "server/src/chat.rs:736",
+     "at": "server/src/chat.rs:739",
      "has": "self.metrics.api_error("
     },
     {
@@ -15789,7 +15789,7 @@
    "text": "A metric for tokens per person.",
    "impl": [
     {
-     "at": "server/src/chat.rs:527",
+     "at": "server/src/chat.rs:530",
      "has": ".tokens(&person,"
     },
     {
@@ -15962,7 +15962,7 @@
    "text": "The key's 'keep chats' setting stays off, otherwise world chats are stored twice in BlackShard.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:349",
+     "at": "src/panel/strings.ts:351",
      "has": "stepPersonMore:"
     }
    ],
@@ -16837,7 +16837,7 @@
    "text": "On a computer whose clock is 10 minutes ahead the character appears where the server has it.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:552",
+     "at": "server/src/protocol.rs:554",
      "has": "pub server_time: i64,"
     },
     {
@@ -17472,7 +17472,7 @@
      "has": "unavailable_retry_ms:"
     },
     {
-     "at": "server/src/chat.rs:711",
+     "at": "server/src/chat.rs:709",
      "has": "if *status =="
     }
    ],
@@ -17490,7 +17490,7 @@
    "text": "Old files are not sent again; their name is written instead.",
    "impl": [
     {
-     "at": "server/src/request.rs:44",
+     "at": "server/src/request.rs:59",
      "has": "let showed"
     }
    ],
@@ -18073,7 +18073,7 @@
      "has": "pub const COOKIE"
     },
     {
-     "at": "server/src/protocol.rs:552",
+     "at": "server/src/protocol.rs:554",
      "has": "pub server_time: i64,"
     }
    ],

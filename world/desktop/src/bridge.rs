@@ -10,6 +10,7 @@ use tauri::ipc::{CapabilityBuilder, Invoke};
 use tauri::{AppHandle, Manager, Runtime, State, Url};
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
 use tauri_plugin_notification::NotificationExt;
+use tauri_plugin_opener::OpenerExt;
 
 use crate::notices::{self, Permission, Watch};
 use crate::plain::plain;
@@ -23,6 +24,7 @@ pub const COMMANDS: &[&str] = &[
     "screen_admin",
     "screen_world",
     "screen_key_status",
+    "screen_open_link",
 ];
 pub const CAPABILITY: &str = "screen";
 pub use engram_world_server::rules::{ADMIN_FILE, ADMIN_HEADER};
@@ -298,6 +300,17 @@ fn screen_admin(bridge: State<'_, Bridge>) -> Option<Admin> {
     bridge.admin()
 }
 
+pub fn openable(url: &str) -> Option<Url> {
+    let parsed = Url::parse(url.trim()).ok()?;
+    matches!(crate::links::route(&parsed, &[]), crate::links::Route::Browser).then_some(parsed)
+}
+
+#[tauri::command]
+fn screen_open_link<R: Runtime>(app: AppHandle<R>, url: String) -> Result<(), String> {
+    let target = openable(&url).ok_or_else(|| "refused".to_string())?;
+    app.opener().open_url(target.as_str(), None::<&str>).map_err(|e| e.to_string())
+}
+
 pub fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         screen_key_read,
@@ -307,7 +320,8 @@ pub fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'stat
         screen_notify_permission,
         screen_admin,
         screen_world,
-        screen_key_status
+        screen_key_status,
+        screen_open_link
     ]
 }
 

@@ -245,6 +245,7 @@ pub async fn upload(
             StatusCode::CREATED,
             Json(crate::protocol::AttachmentView {
                 attachment_id: id,
+                chars: messages::chars_in(&path_text, &mime, &name, bytes.len() as i64),
                 name,
                 mime,
                 size: bytes.len() as i64,

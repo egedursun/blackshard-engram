@@ -102,7 +102,7 @@ describe("sent media plays in the chat", () => {
   it("shows a video thumbnail that opens a player and an audio player for recordings", async () => {
     const r = await rig({
       messages: [
-        msg({ message_id: 3, role: "person", text: "Bak", attachments: [{ attachment_id: 5, name: "klip.mp4", mime: "video/mp4", size: 12 }, { attachment_id: 6, name: "ses.mp3", mime: "audio/mpeg", size: 3 }] }),
+        msg({ message_id: 3, role: "person", text: "Bak", attachments: [{ attachment_id: 5, name: "klip.mp4", mime: "video/mp4", size: 12, chars: null }, { attachment_id: 6, name: "ses.mp3", mime: "audio/mpeg", size: 3, chars: null }] }),
       ],
     });
     r.push(snapshot());

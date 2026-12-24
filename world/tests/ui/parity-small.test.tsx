@@ -1,0 +1,184 @@
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { quoteOf } from "../../src/ui/chat/selection-ask";
+import { extensionOf, recordingType } from "../../src/ui/chat/recorder";
+import { seriousViolations } from "./axe";
+import { msg, rig, SETUP, settle, snapshot } from "./rig";
+
+const record = (over: Record<string, unknown>) => ({ id: 1, kind: "tool", name: "artifact_create", item: null, actor: "agent", source: "chat", status: "done", forced: false, job_id: "j9", started_at: 1_000, ended_at: 4_000, input: "{}", result: null, shortened: false, ...over });
+const scope = globalThis as Record<string, unknown>;
+
+afterEach(() => {
+  delete scope.MediaRecorder;
+  Object.defineProperty(navigator, "mediaDevices", { value: undefined, configurable: true });
+});
+
+describe("links, images and tables in answers", () => {
+  it("keeps an outside image as a link and gives table cells room", async () => {
+    const r = await rig({ messages: [msg({ message_id: 2, text: "![deniz](https://example.com/x.png)\n\n| a | b |\n|---|---|\n| 1 | 2 |" })] });
+    r.push(snapshot());
+    const link = r.$("a[data-image-link]")!;
+    expect(link.getAttribute("href")).toBe("https://example.com/x.png");
+    expect(link.textContent).toBe("Görsel: deniz");
+    expect(r.$("td")!.className).toContain("min-w-[7rem]");
+  });
+
+  it("says so when the desktop couldn't open a link", async () => {
+    const opened: string[] = [];
+    const r = await rig({ messages: [msg({ message_id: 2, text: "Bak: [harita](https://example.com/harita)" })], deps: { opener: async (url) => (opened.push(url), false) } });
+    r.push(snapshot());
+    await act(async () => fireEvent.click(screen.getByRole("link", { name: "harita" })));
+    await settle();
+    expect(opened).toEqual(["https://example.com/harita"]);
+    expect(r.$("[data-link-failed]")!.textContent).toContain("Bağlantı açılamadı");
+  });
+});
+
+describe("media details", () => {
+  it("dates the image in the lightbox and counts a text document's characters", async () => {
+    const at = new Date(2026, 11, 20, 14, 5).getTime();
+    const r = await rig({
+      messages: [
+        msg({
+          message_id: 3,
+          role: "person",
+          text: "bak",
+          created_at: at,
+          attachments: [
+            { attachment_id: 6, name: "deniz.jpg", mime: "image/jpeg", size: 4096, chars: null },
+            { attachment_id: 7, name: "not.txt", mime: "text/plain", size: 2048, chars: 1234 },
+          ],
+        }),
+      ],
+    });
+    r.push(snapshot());
+    expect(r.$('[data-sent-file="file"]')!.textContent).toContain("TXT · 2 KB · 1.234 karakter");
+    act(() => fireEvent.click(screen.getByRole("button", { name: "deniz.jpg büyüt" })));
+    expect(r.$("[data-lightbox-meta]")!.textContent).toContain("20 Aralık 2026");
+  });
+});
+
+describe("composer chips", () => {
+  it("count a text document's characters once it is uploaded", async () => {
+    const r = await rig();
+    r.push(snapshot({ limits: { attachments_max: 5, attachments_total_bytes: 10_000_000 } }));
+    r.api.upload.mockResolvedValueOnce({ attachment_id: 9, name: "not.md", mime: "text/markdown", size: 40, chars: 1234 });
+    await act(() => r.c.attach([new File(["x"], "not.md", { type: "text/markdown" })]));
+    await settle();
+    expect(r.$("[data-chip-note]")!.textContent).toBe("Belge · 1.234 karakter");
+  });
+});
+
+describe("the empty conversation", () => {
+  it("greets with the engram's name and sends a starter on click", async () => {
+    const r = await rig({ conversations: [] });
+    r.push(snapshot({ world: { world_id: 1, name: "Deniz", open: true, reason: null } }));
+    expect(r.$("[data-fresh-greeting]")!.textContent).toBe("Merhaba, ben Deniz");
+    expect(r.$$("[data-starter]")).toHaveLength(4);
+    act(() => fireEvent.click(r.$$("[data-starter]")[1]));
+    expect(r.sent).toContainEqual({ type: "send", text: "Yarınki işlerimi birlikte planlayalım" });
+    expect((r.$("[data-composer] textarea") as HTMLTextAreaElement).value).toBe("");
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it("gives small icon buttons a 44 px touch area", async () => {
+    const r = await rig({ messages: [msg({ message_id: 2, text: "Tamam." })] });
+    r.push(snapshot());
+    expect(screen.getAllByRole("button", { name: "Kopyala" })[0].className).toContain("hit-44");
+  });
+});
+
+describe("reasoning effort", () => {
+  it("is chosen in the settings and saved with the preferences", async () => {
+    const r = await rig({ setup: SETUP });
+    r.push(snapshot());
+    act(() => r.c.openSettings("thinking"));
+    await waitFor(() => expect(document.querySelector("[data-effort]")).not.toBeNull());
+    const dialog = document.querySelector("[data-settings]")!.closest('[role="dialog"]') as HTMLElement;
+    expect(within(dialog).getByRole("radio", { name: /BlackShard'ın ayarı/ }).getAttribute("aria-checked")).toBe("true");
+    act(() => fireEvent.click(within(dialog).getByRole("radio", { name: /^Yüksek/ })));
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Kaydet" })));
+    await settle();
+    expect(r.api.changePreferences).toHaveBeenCalledWith({ effort: "high" });
+  });
+});
+
+describe("asking about a selection", () => {
+  it("quotes the selected text into the composer", async () => {
+    const r = await rig({ messages: [msg({ message_id: 2, text: "Fener 1856'da yapıldı.\n\nBoğazı aydınlatır." })] });
+    r.push(snapshot());
+    const p = r.$('li[data-id="2"] [data-selectable] p')!;
+    const range = document.createRange();
+    range.selectNodeContents(p);
+    document.getSelection()!.removeAllRanges();
+    document.getSelection()!.addRange(range);
+    await act(async () => {
+      fireEvent.mouseUp(p);
+      await new Promise((ok) => setTimeout(ok, 5));
+    });
+    act(() => fireEvent.click(screen.getByRole("button", { name: "Bunu sor" })));
+    expect((r.$("[data-composer] textarea") as HTMLTextAreaElement).value).toBe("> Fener 1856'da yapıldı.\n\n");
+    expect(quoteOf("a\n\nb")).toBe("> a\n>\n> b");
+  });
+});
+
+describe("artifacts while they are written", () => {
+  it("opens the piece being written once, with a writing banner", async () => {
+    const r = await rig({ messages: [msg({ message_id: 2, text: "", status: "streaming", job_id: "j9" })] });
+    r.api.activity.mockResolvedValue({ total: 1, offset: 0, next_offset: null, hidden_idle: 0, records: [record({ status: "running", ended_at: null, input: JSON.stringify({ title: "Plan", kind: "document", content: "# Plan" }) })] });
+    r.push(snapshot({ chat: { answering: { conversation_id: 1, message_id: 2, stopping: false }, queued: [] } }));
+    await act(() => r.c.select(1));
+    await settle();
+    const viewer = r.$("[data-artifact-viewer]")!;
+    expect(viewer.querySelector("[data-artifact-writing]")!.textContent).toContain("Yazıyor…");
+    expect(viewer.textContent).toContain("Plan");
+  });
+});
+
+describe("dictation", () => {
+  it("records with a timer, then uploads the recording and sends it", async () => {
+    class FakeRecorder {
+      static isTypeSupported = (t: string) => t === "audio/webm";
+      ondataavailable: ((e: { data: Blob }) => void) | null = null;
+      onstop: (() => void) | null = null;
+      state = "inactive";
+      start() {
+        this.state = "recording";
+      }
+      stop() {
+        this.state = "inactive";
+        this.ondataavailable?.({ data: new Blob([new Uint8Array([26, 69, 223, 163])], { type: "audio/webm" }) });
+        this.onstop?.();
+      }
+    }
+    scope.MediaRecorder = FakeRecorder;
+    const stopped: string[] = [];
+    Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia: async () => ({ getTracks: () => [{ stop: () => stopped.push("t") }] }) }, configurable: true });
+    const r = await rig();
+    r.push(snapshot({ limits: { attachments_max: 5, attachments_total_bytes: 10_000_000 } }));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Sesle yaz" })));
+    await settle();
+    expect(r.$("[data-recording]")).not.toBeNull();
+    expect(r.$("[data-recording-clock]")!.textContent).toMatch(/^0:0\d$/);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Kaydı gönder" })));
+    await settle(10);
+    const file = r.api.upload.mock.calls[0][0] as File;
+    expect([file.type, file.name.startsWith("ses-kaydi-"), file.name.endsWith(".webm")]).toEqual(["audio/webm", true, true]);
+    expect(r.sent).toContainEqual(expect.objectContaining({ type: "send", attachments: [100] }));
+    expect(stopped).toEqual(["t"]);
+    expect([recordingType((t) => t === "audio/mp4"), extensionOf("audio/mp4"), extensionOf("audio/ogg;codecs=opus")]).toEqual(["audio/mp4", "m4a", "ogg"]);
+  });
+
+  it("explains a denied microphone", async () => {
+    scope.MediaRecorder = class {
+      static isTypeSupported = () => true;
+    };
+    Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia: async () => Promise.reject(new DOMException("no", "NotAllowedError")) }, configurable: true });
+    const r = await rig();
+    r.push(snapshot());
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Sesle yaz" })));
+    await settle();
+    expect(r.$("[data-mic-error]")!.textContent).toContain("Mikrofon izni verilmedi");
+  });
+});

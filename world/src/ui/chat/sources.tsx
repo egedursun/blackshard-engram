@@ -4,6 +4,7 @@ import { ChevronDown, ExternalLink, Globe } from "lucide-react";
 import { useUi } from "../i18n";
 import { cn } from "../utils";
 import { fetched, host, webHits, type StepLike } from "./tool-results";
+import { LinkFailed, useOpenLink } from "./open-link";
 
 export type Source = { url: string; title: string };
 
@@ -60,6 +61,7 @@ export function useCitation(url: string): string | undefined {
 export function Sources({ list }: { list: Source[] }) {
   const t = useUi();
   const [open, setOpen] = useState(false);
+  const link = useOpenLink();
   if (!list.length) return null;
   return (
     <div data-sources>
@@ -86,6 +88,7 @@ export function Sources({ list }: { list: Source[] }) {
               <a
                 data-source
                 href={s.url}
+                onClick={link.onClick(s.url)}
                 target="_blank"
                 rel="noopener noreferrer nofollow"
                 title={s.url}
@@ -97,6 +100,7 @@ export function Sources({ list }: { list: Source[] }) {
                 <span className="min-w-0 flex-1">
                   <span className="line-clamp-2 block text-[12.5px] leading-5 font-medium [overflow-wrap:anywhere] text-foreground/90">{s.title || host(s.url)}</span>
                   <span className="block text-[11px] [overflow-wrap:anywhere] text-muted-foreground">{host(s.url)}</span>
+                  <LinkFailed show={link.failed === s.url} className="block" />
                 </span>
                 <ExternalLink className="size-3.5 shrink-0 text-muted-foreground opacity-60 transition-opacity group-hover:opacity-100" aria-hidden="true" />
                 <span className="sr-only">{t.sources.newTab}</span>
@@ -110,10 +114,13 @@ export function Sources({ list }: { list: Source[] }) {
 }
 
 export function CitationLink({ href, title, children }: { href: string; title: string; children: React.ReactNode }) {
+  const link = useOpenLink();
   return (
+    <>
     <a
       data-citation
       href={href}
+      onClick={link.onClick(href)}
       target="_blank"
       rel="noopener noreferrer nofollow"
       title={title ? `${title} · ${host(href)}` : href}
@@ -122,5 +129,7 @@ export function CitationLink({ href, title, children }: { href: string; title: s
       <Globe className="size-3 shrink-0" aria-hidden="true" />
       <span className="[overflow-wrap:anywhere]">{children}</span>
     </a>
+    <LinkFailed show={link.failed === href} className="mr-1" />
+    </>
   );
 }

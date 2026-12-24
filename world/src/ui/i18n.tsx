@@ -120,6 +120,7 @@ const en = {
     items: (n: number) => (n === 1 ? "1 item" : `${n} items`),
   },
   sources: { title: (n: number) => (n === 1 ? "1 source" : `${n} sources`), newTab: "(opens in a new tab)" },
+  links: { failed: "Couldn't open the link. Copy it from the address shown on hover.", image: (alt: string) => (alt ? `Image: ${alt}` : "Image") },
   artifacts: {
     kinds: { document: "Document", code: "Code", html: "Web page", svg: "Vector image", slides: "Slides", sheet: "Sheet" } as Record<string, string>,
     lines: (n: number) => (n === 1 ? "1 line" : `${n} lines`),
@@ -142,6 +143,7 @@ const en = {
     copy: "Copy",
     copied: "Copied",
     downloadAs: "Download as",
+    ask: "Ask about this",
     ops: { create: "Written", rewrite: "Rewritten", replace: "Part changed", insert: "Added to" } as Record<string, string>,
     formats: {
       pptx: { title: "PowerPoint (.pptx)", note: "Keynote, PowerPoint and Google Slides open it" },
@@ -269,6 +271,7 @@ const tr: typeof en = {
     items: (n: number) => `${n} öge`,
   },
   sources: { title: (n: number) => `${n} kaynak`, newTab: "(yeni sekmede açılır)" },
+  links: { failed: "Bağlantı açılamadı. Üzerine gelince görünen adresten kopyalayabilirsin.", image: (alt: string) => (alt ? `Görsel: ${alt}` : "Görsel") },
   artifacts: {
     kinds: { document: "Belge", code: "Kod", html: "Web sayfası", svg: "Vektör görsel", slides: "Sunum", sheet: "Tablo" } as Record<string, string>,
     lines: (n: number) => `${n} satır`,
@@ -291,6 +294,7 @@ const tr: typeof en = {
     copy: "Kopyala",
     copied: "Kopyalandı",
     downloadAs: "Şu biçimde indir",
+    ask: "Bunu sor",
     ops: { create: "Yazıldı", rewrite: "Baştan yazıldı", replace: "Bir kısmı değişti", insert: "Ekleme yapıldı" } as Record<string, string>,
     formats: {
       pptx: { title: "PowerPoint (.pptx)", note: "Keynote, PowerPoint ve Google Slaytlar açar" },

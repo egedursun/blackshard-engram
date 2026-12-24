@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { LangContext } from "../ui/i18n";
 import { BrandLoader } from "../ui/brand-loader";
 import { panelReady } from "../boot";
+import { OpenerProvider } from "../ui/chat/open-link";
 import { Toaster } from "../ui/toast";
 import { cn } from "../ui/utils";
 import type { PanelController } from "./controller";
@@ -168,8 +169,13 @@ function Info() {
 }
 
 function Lang({ children }: { children: ReactNode }) {
+  const c = useController();
   const lang = usePanel((p) => p.ui.lang);
-  return <LangContext.Provider value={lang}>{children}</LangContext.Provider>;
+  return (
+    <LangContext.Provider value={lang}>
+      <OpenerProvider value={c.opener}>{children}</OpenerProvider>
+    </LangContext.Provider>
+  );
 }
 
 export function useUnreadTitle(c: PanelController, unread: number): void {

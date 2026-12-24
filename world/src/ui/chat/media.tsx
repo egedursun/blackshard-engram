@@ -115,7 +115,15 @@ export function iconOf(name: string, mime = "") {
   return File;
 }
 
-export type MediaEntry = { id: string; url: string; name: string; size?: number };
+export type MediaEntry = { id: string; url: string; name: string; size?: number; date?: number | null };
+
+const MediaDate = createContext<number | null>(null);
+
+export const MediaDateProvider = MediaDate.Provider;
+
+export function mediaDate(lang: "tr" | "en", at: number): string {
+  return new Date(at).toLocaleString(lang === "tr" ? "tr-TR" : "en-GB", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
 
 type Registry = { register: (entry: MediaEntry) => () => void; open: (id: string) => void };
 
@@ -129,7 +137,7 @@ function DownloadAction({ url, name, className }: { url: string; name: string; c
         href={url}
         download={name}
         aria-label={t.media.downloadNamed(name)}
-        className={cn("grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground ring-1 ring-inset ring-border/70 outline-none transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring", className)}
+        className={cn("hit-44 relative grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground ring-1 ring-inset ring-border/70 outline-none transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring", className)}
       >
         <Download className="size-4" aria-hidden="true" />
       </a>
@@ -222,7 +230,8 @@ function useMedia(entry: MediaEntry): { open: () => void; standalone: ReactNode 
 export const ChatImage = memo(function ChatImage({ id, url, name, size, className, imageClassName }: { id: string; url: string; name: string; size?: number; className?: string; imageClassName?: string }) {
   const t = useUi();
   const [broken, setBroken] = useState(false);
-  const entry = useMemo(() => ({ id, url, name, size }), [id, url, name, size]);
+  const date = useContext(MediaDate);
+  const entry = useMemo(() => ({ id, url, name, size, date }), [id, url, name, size, date]);
   const { open, standalone } = useMedia(entry);
   if (broken) return <MissingTile name={name} className={className} />;
   return (
@@ -538,7 +547,7 @@ function Lightbox({ entries, index, onIndex, onClose }: { entries: MediaEntry[];
           <p className="truncate text-[14px] font-medium text-foreground" title={entry.name}>
             {entry.name}
           </p>
-          <p className="truncate text-[12px] text-muted-foreground tabular-nums">{[entry.size ? formatBytes(entry.size, lang) : null, position].filter(Boolean).join(" · ")}</p>
+          <p data-lightbox-meta className="text-[12px] [overflow-wrap:anywhere] text-muted-foreground tabular-nums">{[entry.date ? mediaDate(lang, entry.date) : null, entry.size ? formatBytes(entry.size, lang) : null, position].filter(Boolean).join(" · ")}</p>
         </div>
       }
       actions={

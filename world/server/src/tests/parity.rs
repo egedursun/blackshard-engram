@@ -224,3 +224,50 @@ async fn notification_kinds_can_be_turned_off_one_by_one() {
     let (_, again, _) = call(&sc, "/api/preferences").await;
     assert_eq!(again["alerts"]["robots"], false);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_chosen_reasoning_effort_goes_with_every_chat_request() {
+    let mut sc = scene(paced(20)).await;
+    asked(&mut sc, "önce", None).await;
+    assert!(sc.fake.chats().last().unwrap().0.get("reasoning_effort").is_none(), "nothing is sent until the person picks one");
+    let r = sc.w.http.patch(sc.w.url("/api/preferences")).header("cookie", format!("engram_world={}", sc.cookie)).json(&json!({ "effort": "high" })).send().await.unwrap();
+    assert_eq!(r.json::<Value>().await.unwrap()["effort"], "high");
+    asked(&mut sc, "sonra", None).await;
+    assert_eq!(sc.fake.chats().last().unwrap().0["reasoning_effort"], "high");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_dictated_recording_goes_to_blackshard_as_input_audio() {
+    let mut sc = scene(paced(20)).await;
+    let response = sc
+        .w
+        .http
+        .post(sc.w.url("/api/attachments?name=kayit.webm"))
+        .header("cookie", format!("engram_world={}", sc.cookie))
+        .header("content-type", "audio/webm")
+        .body(vec![26, 69, 223, 163])
+        .send()
+        .await
+        .unwrap();
+    let a: Value = response.json().await.unwrap();
+    let from = sc.s.seen.len();
+    sc.s.say(json!({ "type": "send", "text": "", "attachments": [a["attachment_id"]] })).await;
+    after(&mut sc, from, "the answer", |v| v["event"]["type"] == "message" && v["event"]["role"] == "agent" && v["event"]["status"] == "done").await;
+    let body = sc.fake.chats().last().unwrap().0.clone();
+    let parts = body["messages"].as_array().unwrap().last().unwrap()["content"].clone();
+    assert_eq!(parts[0]["type"], "input_audio");
+    assert_eq!(parts[0]["input_audio"]["format"], "webm");
+    assert_eq!(parts[0]["input_audio"]["data"], "GkXfow==");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_attached_text_document_says_how_many_characters_it_has() {
+    let sc = scene(paced(20)).await;
+    let up = |name: &'static str, mime: &'static str, bytes: Vec<u8>| {
+        sc.w.http.post(sc.w.url(&format!("/api/attachments?name={name}"))).header("cookie", format!("engram_world={}", sc.cookie)).header("content-type", mime).body(bytes).send()
+    };
+    let text: Value = up("not.md", "text/markdown", "Merhaba dünya".as_bytes().to_vec()).await.unwrap().json().await.unwrap();
+    assert_eq!(text["chars"], 13);
+    let image: Value = up("a.png", "image/png", vec![137, 80, 78, 71]).await.unwrap().json().await.unwrap();
+    assert!(image["chars"].is_null());
+}

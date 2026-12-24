@@ -28,6 +28,30 @@ fn on() -> bool {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum Effort {
+    Minimal,
+    Low,
+    Medium,
+    High,
+    Xhigh,
+    Max,
+}
+
+impl Effort {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Effort::Minimal => "minimal",
+            Effort::Low => "low",
+            Effort::Medium => "medium",
+            Effort::High => "high",
+            Effort::Xhigh => "xhigh",
+            Effort::Max => "max",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Alerts {
     #[serde(default = "on")]
     pub waiting: bool,
@@ -53,15 +77,18 @@ pub struct Stored {
     pub language: Option<Language>,
     #[serde(default)]
     pub alerts: Alerts,
+    #[serde(default)]
+    pub effort: Option<Effort>,
 }
 
-pub const DEFAULTS: Stored = Stored { sound: true, language: None, alerts: ALL_ALERTS };
+pub const DEFAULTS: Stored = Stored { sound: true, language: None, alerts: ALL_ALERTS, effort: None };
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct Preferences {
     pub sound: bool,
     pub language: Option<Language>,
     pub alerts: Alerts,
+    pub effort: Option<Effort>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, TS)]
@@ -91,6 +118,9 @@ pub struct PreferencesPatch {
     #[serde(default)]
     #[ts(optional)]
     pub alerts: Option<AlertsPatch>,
+    #[serde(default, with = "maybe")]
+    #[ts(as = "Option<Effort>", optional = nullable)]
+    pub effort: Option<Option<Effort>>,
 }
 
 mod maybe {
@@ -110,6 +140,7 @@ fn view(stored: &Stored) -> Preferences {
         sound: stored.sound,
         language: stored.language,
         alerts: stored.alerts,
+        effort: stored.effort,
     }
 }
 
@@ -140,6 +171,9 @@ pub fn apply(mut stored: Stored, patch: &PreferencesPatch) -> Result<Stored, Cod
     }
     if let Some(v) = patch.language {
         stored.language = v;
+    }
+    if let Some(e) = patch.effort {
+        stored.effort = e;
     }
     if let Some(a) = &patch.alerts {
         let mut next = stored.alerts;
@@ -212,7 +246,8 @@ mod tests {
             Stored {
                 sound: false,
                 language: Some(Language::Tr),
-                alerts: ALL_ALERTS
+                alerts: ALL_ALERTS,
+                effort: None
             }
         );
         let quiet: PreferencesPatch = serde_json::from_str(r#"{"alerts": {"robots": false}}"#).unwrap();
@@ -220,5 +255,10 @@ mod tests {
         assert_eq!(next.alerts, Alerts { robots: false, ..ALL_ALERTS });
         let back: Stored = serde_json::from_str(&serde_json::to_string(&next).unwrap()).unwrap();
         assert_eq!(back, next);
+        let deep: PreferencesPatch = serde_json::from_str(r#"{"effort": "high"}"#).unwrap();
+        let next = apply(next, &deep).unwrap();
+        assert_eq!(next.effort, Some(Effort::High));
+        let reset: PreferencesPatch = serde_json::from_str(r#"{"effort": null}"#).unwrap();
+        assert_eq!(apply(next, &reset).unwrap().effort, None);
     }
 }

@@ -7,6 +7,7 @@ import { CopyButton, IconButton } from "../ui/chat/controls";
 import { Markdown } from "../ui/chat/markdown";
 import { EngramAvatar } from "../ui/engram-avatar";
 import { engramOf, nameOf } from "./engram";
+import { MediaDateProvider } from "../ui/chat/media";
 import { Tip } from "../ui/tip";
 import { cn } from "../ui/utils";
 import { useController, usePanel, useTr } from "./hooks";
@@ -307,6 +308,7 @@ export const MessageRow = memo(function MessageRow({ id, head = true, tail = tru
   if (!m) return null;
   return (
     <li data-id={id} data-status={m.status} data-role={m.role} data-head={head || undefined} className={cn("[contain-intrinsic-size:auto_96px] [content-visibility:auto]", head ? "pt-6 first:pt-0 [[data-day]+&]:pt-3" : "pt-1.5")}>
+      <MediaDateProvider value={m.created_at}>
       {m.role === "person" ? (
         <PersonMessage m={m} head={head} tail={tail} />
       ) : m.role === "robots" ? (
@@ -314,6 +316,7 @@ export const MessageRow = memo(function MessageRow({ id, head = true, tail = tru
       ) : (
         <AgentMessage m={m} streaming={streaming || m.status === "streaming"} name={name} photo={photo} head={head} tail={tail} />
       )}
+      </MediaDateProvider>
     </li>
   );
 });

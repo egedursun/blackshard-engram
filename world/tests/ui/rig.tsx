@@ -96,7 +96,7 @@ export async function rig(opts: Options = {}): Promise<Rig> {
       Object.assign(person, { ...p, wake: { ...person.wake, ...(p.wake ?? {}) } });
       return { ...person };
     }),
-    preferences: vi.fn(async () => ({ sound: true, language: null, alerts: { waiting: true, triggers: true, proactive: true, robots: true } })),
+    preferences: vi.fn(async () => ({ sound: true, language: null, alerts: { waiting: true, triggers: true, proactive: true, robots: true }, effort: null })),
     changePreferences: vi.fn(async (p: object) => ({ sound: true, language: null, ...p })),
     activity: vi.fn(async () => ({ total: 0, offset: 0, next_offset: null, hidden_idle: 0, records: [] })),
     record: vi.fn(),

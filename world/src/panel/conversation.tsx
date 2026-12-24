@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { Check, ChevronDown, PanelLeftClose, PanelLeftOpen, Paperclip, Pencil, Settings2, SquarePen, Trash2, UserRound, X } from "lucide-react";
 
 import { Alert } from "../ui/alert";
@@ -6,6 +6,7 @@ import { Button } from "../ui/button";
 import { IconButton, JumpToLatest, OlderButton } from "../ui/chat/controls";
 import { MediaProvider } from "../ui/chat/media";
 import { ArtifactSourceProvider, type ArtifactSource } from "../ui/chat/artifact";
+import { AskProvider, SelectionAsk } from "../ui/chat/selection-ask";
 import { artifactUrl } from "./client";
 import { Suggestions } from "../ui/chat/suggestions";
 import { Input } from "../ui/input";
@@ -154,7 +155,7 @@ function Header({ docked, listOpen, onToggleList }: { docked: boolean; listOpen:
   );
 }
 
-const STARTERS: Key[] = ["starter1", "starter2", "starter3"];
+const STARTERS: Key[] = ["starter1", "starter2", "starter3", "starter4"];
 
 function Fresh() {
   const c = useController();
@@ -170,13 +171,22 @@ function Fresh() {
         <span className="absolute inset-0 rounded-[22px] bg-gradient-to-br from-brand-violet/45 to-brand-cyan/35 blur-xl" />
         <EngramAvatar name={name || "Engram"} photo={engram?.photo} className="relative size-20 rounded-[22px] text-[26px]" />
       </span>
-      <h2 data-fresh-name className="mt-5 text-[20px] font-semibold tracking-tight text-foreground">{name || tr("freshTitle")}</h2>
+      <h2 data-fresh-greeting className="mt-5 text-[20px] font-semibold tracking-tight text-foreground">
+        {name ? (
+          <>
+            {tr("freshGreetingLead")}
+            <span data-fresh-name>{name}</span>
+          </>
+        ) : (
+          tr("freshTitle")
+        )}
+      </h2>
       {name && <p className="mt-1 text-[12.5px] font-medium text-brand-lavender">{aboutEngram(engram, lang, c.now())}</p>}
       <p className="mt-3 max-w-[360px] text-[13px] leading-6 text-muted-foreground text-balance">{name ? tr("freshWrite") : tr("freshHint")}</p>
       {name && <p className="mt-1 max-w-[360px] text-[12px] leading-5 text-muted-foreground/80 text-balance">{tr("freshHint")}</p>}
       {keyPerson ? <KeyPersonNote className="mt-6" /> : <SpeakerField speaker={speaker} onSave={c.setSpeaker} className="mt-6" />}
       <div className="mt-7 w-full">
-        <Suggestions title={tr("starters")} items={STARTERS.map((k) => tr(k))} onPick={(text) => c.reuse(text)} />
+        <Suggestions title={tr("starters")} items={STARTERS.map((k) => tr(k))} onPick={(text) => c.startWith(text)} />
       </div>
     </div>
   );
@@ -212,6 +222,8 @@ function DaySeparator({ at }: { at: number }) {
 function Messages() {
   const c = useController();
   const tr = useTr();
+  const [box, setBox] = useState<HTMLDivElement | null>(null);
+  const ask = useCallback((text: string, from?: string) => c.quote(text, from), [c]);
   const source = useMemo<ArtifactSource>(() => ({ latest: (id, format) => c.api.artifact(id, format), exportUrl: (id, format) => artifactUrl(id, format, true) }), [c]);
   const rows = usePanel((p) => p.messageRows());
   const ids = usePanel((p) => p.messageIds());
@@ -252,7 +264,13 @@ function Messages() {
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div ref={scroll.scrollRef} data-messages className="min-h-0 flex-1 overflow-y-auto scrollbar-thin [overflow-anchor:none]" role="log" aria-label={tr("conversation")} aria-live="polite" aria-relevant="additions" tabIndex={0}>
-        <div ref={scroll.contentRef} className="mx-auto w-full max-w-[760px] px-5 pt-5 pb-6">
+        <div
+          ref={(el) => {
+            scroll.contentRef(el);
+            setBox(el);
+          }}
+          className="mx-auto w-full max-w-[760px] px-5 pt-5 pb-6"
+        >
           {older && (
             <div className="mb-5 flex justify-center">
               <OlderButton label={tr("older")} onClick={() => void c.loadOlder()} />
@@ -268,6 +286,7 @@ function Messages() {
           ) : selected === null && ids.length === 0 ? (
             <Fresh />
           ) : (
+            <AskProvider value={ask}>
             <ArtifactSourceProvider value={source}>
               <MediaProvider>
                 <ol>
@@ -275,9 +294,11 @@ function Messages() {
                 </ol>
               </MediaProvider>
             </ArtifactSourceProvider>
+            </AskProvider>
           )}
         </div>
       </div>
+      <SelectionAsk root={box} label={tr("askSelection")} onAsk={(text) => ask(text)} />
       {!scroll.atBottom && ids.length > 0 && <JumpToLatest label={jumpLabel} unread={unread > 0} onClick={scroll.scrollToBottom} className="absolute bottom-3 left-1/2 -translate-x-1/2" />}
     </div>
   );
