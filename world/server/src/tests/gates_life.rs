@@ -1,0 +1,1267 @@
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use serde_json::{json, Value};
+
+use super::answered;
+use super::body::{owner, paced, scene, Scene};
+use crate::activity::{self, LifeRow};
+use crate::body::life::{Act, Ask, Outcome, Phase, Request, Tick};
+use crate::body::{Out, Stage};
+use crate::db::now_ms;
+use crate::layout::{house, point};
+use crate::life::{self, LifeSettings, EXERCISES, LEISURE, LIFE};
+use crate::living::parse_requests;
+use crate::needs::{self, COUNT, KEYS};
+use crate::path::length;
+use crate::protocol::{JobKind, LifeStatus, Point};
+use crate::rules::{Rules, AGENT, AGENT_HOME, LEISURE_MS, LIFE_MS, NEED_DECAY_MS, RULES};
+use crate::testkit::{eventually, of_type, quick, start_with, Fake, FakeTool, TestWorld, Turn, WAIT};
+
+const SIM: i64 = 9_000_001;
+const DAY: i64 = 24 * 60 * 60 * 1000;
+
+const PASTIMES: [(&str, &str, u64); 29] = [
+    ("coffee", "coffee_machine", 45),
+    ("snack", "fridge", 30),
+    ("fruit", "kitchen_island", 30),
+    ("lounge", "sofa", 60),
+    ("spin", "swivel_chair", 20),
+    ("puzzle", "coffee_table", 60),
+    ("music", "music_player", 45),
+    ("stargaze", "glass_wall", 45),
+    ("plants", "plant_wall", 30),
+    ("handheld", "armchair", 60),
+    ("read", "bookshelf", 120),
+    ("wine", "wine_corner", 120),
+    ("wardrobe", "wardrobe", 30),
+    ("mirror", "mirror", 20),
+    ("aquarium", "aquarium", 45),
+    ("swing", "hanging_chair", 60),
+    ("telescope", "telescope", 45),
+    ("laundry", "washing_machine", 30),
+    ("chess", "chess_table", 90),
+    ("planet", "planet_model", 30),
+    ("gallery", "gallery", 45),
+    ("garden", "garden_bench", 60),
+    ("water_wall", "water_wall", 30),
+    ("showcase", "showcase", 30),
+    ("sculpture", "sculpture", 20),
+    ("window_seat", "window_seat", 60),
+    ("bench", "bench", 30),
+    ("console", "console", 20),
+    ("planter", "planter", 30),
+];
+
+const MANY: [&str; 6] = ["showcase", "gallery", "window_seat", "bench", "console", "planter"];
+
+const NEEDS: [(&str, u64, &str, u64, &str); 7] = [
+    ("hunger", 2 * 60, "eat", 2 * 60, "synthesizer_food"),
+    ("thirst", 60, "drink", 15, "synthesizer_food"),
+    ("sleep", 8 * 60, "sleep", 60 * 60, "bed"),
+    ("hygiene", 6 * 60, "shower", 60, "shower"),
+    ("oral", 3 * 60, "brush", 30, "washbasin"),
+    ("toilet", 60, "toilet", 30, "toilet"),
+    ("movement", 4 * 60, "exercise", 5 * 60, ""),
+];
+
+const LABELS: [[&str; 4]; 7] = [
+    ["Tokum", "Pek aç değilim", "Karnım acıktı", "Çok açım"],
+    ["Susamadım", "Biraz su içebilirim", "Susadım", "Çok susadım"],
+    ["Dinlenmişim", "Biraz yoruldum", "Uykum var", "Ayakta zor duruyorum"],
+    ["Tertemizim", "Hâlâ temizim", "Duş almam gerek", "Çok kirlendim"],
+    ["Ağzım tertemiz", "Ağzım fena değil", "Dişlerimi fırçalamalıyım", "Ağzım çok kirli"],
+    ["Tuvaletim yok", "Az tuvaletim var", "Tuvalete gitmeliyim", "Çok sıkıştım"],
+    ["Zindeyim", "Biraz hareketsiz kaldım", "Hareket etmem gerek", "Hareketsizlikten uyuştum"],
+];
+
+struct Sim {
+    w: TestWorld,
+    t: i64,
+}
+
+impl Sim {
+    async fn new(rules: Rules) -> Sim {
+        let w = start_with(rules).await;
+        let t = now_ms() + 365 * DAY;
+        let ids = Arc::clone(&w.app.life_ids);
+        let sim = Sim { w, t };
+        sim.on(|st| st.life_load(SIM, ids, LifeSettings::defaults(&rules), None, t));
+        sim.tick(t, None);
+        sim
+    }
+
+    fn on<R>(&self, f: impl FnOnce(&mut Stage) -> R) -> R {
+        self.w.app.with_stage(SIM, |st, _| f(st))
+    }
+
+    fn step(&self, now: i64, holder: Option<&str>, hold: bool, jobs: &[String]) {
+        self.on(|st| {
+            let mut out = Out::default();
+            st.life_tick(
+                &Tick {
+                    now,
+                    skew: 0,
+                    open: true,
+                    hold,
+                    visible: hold,
+                    alive: true,
+                    holder,
+                    running_jobs: jobs,
+                },
+                &mut out,
+            );
+        });
+    }
+
+    fn tick(&self, now: i64, holder: Option<&str>) {
+        self.step(now, holder, false, &[]);
+    }
+
+    fn run(&self, from: i64, to: i64, holder: Option<&str>, hold: bool) -> i64 {
+        let mut now = from;
+        while now < to {
+            now = (now + 1000).min(to);
+            self.step(now, holder, hold, &[]);
+        }
+        to
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn ask(&self, now: i64, job: &str, embodied: bool, holder: Option<&str>, hold: bool, asked: &[Request], stop: bool) -> Vec<Outcome> {
+        self.on(|st| {
+            let mut out = Out::default();
+            let ask = Ask {
+                job,
+                source: "trigger",
+                embodied,
+                asked,
+                stop,
+                holder,
+                hold,
+            };
+            st.life_request(&ask, now, &mut out).0
+        })
+    }
+
+    fn set(&self, need: &str, value: f64, now: i64) {
+        let n = needs::index(need).unwrap();
+        self.on(|st| st.life_set_need(n, value, now, &mut Out::default()));
+    }
+
+    fn values(&self, now: i64) -> [f64; COUNT] {
+        self.on(|st| st.life_values(now))
+    }
+
+    fn running(&self) -> Option<Act> {
+        self.on(|st| st.life.running.clone())
+    }
+
+    fn free_at(&self) -> i64 {
+        self.on(|st| st.life.free_at)
+    }
+
+    fn until_running(&self, from: i64, id: i64, holder: Option<&str>, hold: bool) -> (i64, i64, i64) {
+        let mut now = from;
+        for _ in 0..600 {
+            if let Some(a) = self.running().filter(|a| a.id == id) {
+                if let Phase::Running { start, end } = a.phase {
+                    return (now, start, end);
+                }
+            }
+            now += 1000;
+            self.step(now, holder, hold, &[]);
+        }
+        panic!("activity {id} never ran");
+    }
+}
+
+fn req(name: &str) -> Request {
+    Request {
+        kind: life::kind(name).unwrap(),
+        variant: None,
+        minutes: None,
+    }
+}
+
+fn route_len(from: Point, to: Point) -> f64 {
+    house().grid.route(from, to).map(|p| length(&p)).unwrap_or(f64::INFINITY)
+}
+
+#[test]
+fn the_pastime_table_gives_every_pastime_its_item_and_duration() {
+    assert_eq!(LEISURE.len(), PASTIMES.len());
+    assert_eq!(LEISURE_MS.len(), PASTIMES.len());
+    for (n, (kind, item, secs)) in PASTIMES.iter().enumerate() {
+        assert_eq!(LEISURE[n], (*kind, *item), "{kind}");
+        assert_eq!(LEISURE_MS[n], (*kind, secs * 1000), "{kind}");
+        assert_eq!(life::planned_ms(kind, None, &RULES), secs * 1000, "{kind}");
+        assert_eq!(life::planned_ms(kind, Some(3), &RULES), secs * 1000, "{kind}: minutes mean nothing here");
+        assert_eq!(life::item_of(kind, None), Some(*item), "{kind}");
+        assert_eq!(life::affects(kind), "none", "{kind}");
+        assert!(life::is_leisure(kind), "{kind}");
+        assert!(house().copies_of(item).next().is_some(), "{kind}: {item} is in the layout");
+    }
+    for kind in MANY {
+        let item = life::item_of(kind, None).unwrap();
+        assert!(house().copies_of(item).count() > 1, "{kind} has more than one copy");
+    }
+    let single: Vec<&str> = PASTIMES
+        .iter()
+        .filter(|(k, i, _)| !MANY.contains(k) && house().copies_of(i).count() > 1)
+        .map(|(k, _, _)| *k)
+        .collect();
+    assert!(single.is_empty(), "only the listed pastimes have several copies: {single:?}");
+}
+
+#[test]
+fn the_need_table_pins_fall_times_activities_durations_and_items() {
+    for (n, (need, minutes, activity, secs, item)) in NEEDS.iter().enumerate() {
+        assert_eq!(KEYS[n], *need);
+        assert_eq!(NEED_DECAY_MS[n], (*need, minutes * 60 * 1000), "{need}");
+        assert_eq!(LIFE[n].0, *activity, "{need}");
+        assert_eq!(LIFE[n].1, *need, "{need}");
+        assert_eq!(LIFE[n].2, *item, "{need}");
+        assert_eq!(LIFE_MS[n], (*activity, secs * 1000), "{need}");
+        assert_eq!(life::affects(activity), *need);
+        if !item.is_empty() {
+            assert!(house().copies_of(item).next().is_some(), "{item}");
+        }
+    }
+    assert_eq!(life::gain_ms("drink", &RULES), None, "drink fills on completion");
+    assert_eq!(life::gain_ms("brush", &RULES), None);
+    assert_eq!(life::gain_ms("toilet", &RULES), None);
+    assert_eq!(RULES.need_full, 100);
+}
+
+#[test]
+fn every_need_says_the_spec_sentence_for_each_of_its_four_bands() {
+    assert_eq!((RULES.label_high, RULES.label_mid, RULES.label_low), (75, 50, 25));
+    let bands = [(100.0, 0), (75.0, 0), (74.9, 1), (50.0, 1), (49.9, 2), (25.0, 2), (24.9, 3), (0.0, 3)];
+    for (n, labels) in LABELS.iter().enumerate() {
+        let mut english = BTreeSet::new();
+        for (v, b) in bands {
+            let (tr, en) = needs::label(n, v, &RULES);
+            assert_eq!(tr, labels[b], "{} at {v}", KEYS[n]);
+            assert!(!en.is_empty());
+            english.insert(en);
+        }
+        assert_eq!(english.len(), 4, "{}: one English sentence per band", KEYS[n]);
+    }
+}
+
+#[test]
+fn exercise_is_read_only_for_the_exercise_activity() {
+    let (asked, _) = parse_requests(
+        &json!({ "activities": [{ "type": "coffee", "exercise": "treadmill" }, { "type": "sleep", "exercise": "yoga" }, { "type": "exercise", "exercise": "weights" }, { "type": "exercise" }] }),
+        &RULES,
+    )
+    .unwrap();
+    assert_eq!(asked[0].variant, None, "a coffee has no exercise");
+    assert_eq!(asked[1].variant, None, "an exercise name on sleep is ignored, not refused");
+    assert_eq!(asked[2].variant, Some("weights"));
+    assert_eq!(asked[3].variant, None);
+    assert_eq!(life::item_of("coffee", Some("treadmill")), Some("coffee_machine"));
+    assert_eq!(life::anim_of("coffee", Some("treadmill")), "coffee");
+    assert!(parse_requests(&json!({ "activities": [{ "type": "exercise", "exercise": "yoga" }] }), &RULES).is_err());
+}
+
+#[test]
+fn life_items_are_never_tool_items_so_nobody_else_queues_on_them() {
+    let tools: BTreeSet<&str> = crate::body::item_kinds().into_iter().collect();
+    let mut life_items: Vec<&str> = life::kinds().map(|k| k.item).filter(|i| !i.is_empty()).collect();
+    life_items.extend(EXERCISES.iter().map(|(_, i)| *i));
+    for item in life_items {
+        assert!(!tools.contains(item), "{item} is a life item and a tool item");
+    }
+}
+
+#[test]
+fn the_open_and_closed_world_timings_keep_their_spec_values() {
+    assert_eq!(RULES.screen_grace_ms, 30_000);
+    assert_eq!(RULES.liveness_every_ms, 10_000);
+    assert_eq!(RULES.liveness_dead_ms, 30_000);
+    assert_eq!(RULES.clock_gap_ms, 60_000);
+    assert_eq!(RULES.life_write_ms, 5_000);
+    assert_eq!(AGENT_HOME, "cryo_pod");
+    assert_eq!((RULES.leisure_gap_min_ms, RULES.leisure_gap_max_ms), (60_000, 180_000));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival() {
+    let sim = Sim::new(RULES).await;
+    let mut t = sim.t;
+    for (kind, item, secs) in PASTIMES {
+        t = sim.free_at().max(t) + 1;
+        sim.step(t, Some("j"), true, &[]);
+        let id = sim.ask(t, "j", true, Some("j"), true, &[req(kind)], false)[0].id;
+        let act = sim.running().filter(|a| a.id == id).unwrap_or_else(|| panic!("{kind} did not start"));
+        let Phase::Walking { arrive } = act.phase else {
+            panic!("{kind} is not walking")
+        };
+        assert!(arrive > t, "{kind}: the walk takes time");
+        assert_eq!(act.copy.unwrap().item, item, "{kind}");
+        let (now, start, end) = sim.until_running(t, id, Some("j"), true);
+        assert_eq!(start, arrive, "{kind}: the time starts on arrival");
+        assert_eq!(end - start, secs as i64 * 1000, "{kind}: the walk is not counted");
+        if act.stops.len() > 1 {
+            let apart = act.stops.windows(2).map(|w| crate::path::distance(w[0], w[1])).fold(0.0, f64::max);
+            assert!(apart > 0.05, "{kind}: the stops are apart");
+        }
+        t = sim.run(now, end - 1, Some("j"), true);
+        assert!(sim.running().is_some_and(|a| a.id == id), "{kind} still runs a moment before its end");
+        t = sim.run(t, end, Some("j"), true);
+        assert!(sim.running().is_none(), "{kind} ends on time even with walks between its stops");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_finished_need_activity_fills_only_its_own_need_and_the_others_keep_falling() {
+    let sim = Sim::new(RULES).await;
+    let rates = needs::decay_rates(&needs::default_decay(), &RULES);
+    let mut t = sim.t;
+    for (activity, minutes) in [
+        ("eat", None),
+        ("drink", None),
+        ("shower", None),
+        ("brush", None),
+        ("toilet", None),
+        ("exercise", Some(1)),
+        ("sleep", Some(1)),
+    ] {
+        t = sim.free_at().max(t) + 1;
+        for need in KEYS {
+            sim.set(need, 50.0, t);
+        }
+        let mut r = req(activity);
+        r.minutes = minutes;
+        if activity == "exercise" {
+            r.variant = Some("treadmill");
+        }
+        let id = sim.ask(t, "j", true, Some("j"), false, &[r], false)[0].id;
+        let (now, start, end) = sim.until_running(t, id, Some("j"), false);
+        let own = life::kind(activity).map(|k| match k.class {
+            life::Class::Need(n) => n,
+            life::Class::Leisure => unreachable!(),
+        });
+        let own = own.unwrap();
+        let planned = life::planned_ms(activity, minutes, &RULES) as i64;
+        assert_eq!(end - start, planned, "{activity}");
+        let before = sim.values(start);
+        t = sim.run(now, end, Some("j"), false);
+        assert!(sim.running().is_none(), "{activity} is done");
+        let after = sim.values(end);
+        for n in 0..COUNT {
+            if n == own {
+                continue;
+            }
+            let expected = before[n] + rates[n] * planned as f64;
+            assert!(
+                (after[n] - expected).abs() < 1e-6,
+                "{activity} left {} alone: {} vs {expected}",
+                KEYS[n],
+                after[n]
+            );
+        }
+        let expected = match activity {
+            "exercise" => before[own] + 100.0 / 5.0,
+            "sleep" => before[own] + 100.0 / 60.0,
+            _ => 100.0,
+        };
+        assert!((after[own] - expected).abs() < 1e-6, "{activity}: {} vs {expected}", after[own]);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_forced_activity_waits_for_a_pending_one_and_cuts_an_engine_pastime_at_once() {
+    let sim = Sim::new(RULES).await;
+    let mut t = sim.t;
+    let engine = |sim: &Sim| sim.running().is_some_and(|a| a.engine && matches!(a.phase, Phase::Running { .. }));
+    while !engine(&sim) {
+        t += 1000;
+        sim.tick(t, None);
+        assert!(t < sim.t + 10 * 60_000, "no engine pastime came");
+    }
+    let pastime = sim.running().unwrap().id;
+    sim.set("thirst", 5.0, t);
+    t += 1000;
+    sim.tick(t, None);
+    let forced = sim.running().unwrap();
+    assert_ne!(forced.id, pastime, "the engine pastime is cut");
+    assert_eq!((forced.kind.name, forced.forced, forced.engine), ("drink", true, false));
+    let (now, _, end) = sim.until_running(t, forced.id, None, false);
+    t = sim.run(now, end + 1000, None, false);
+    while !engine(&sim) {
+        t += 1000;
+        sim.tick(t, None);
+        assert!(t < end + 10 * 60_000, "no second engine pastime came");
+    }
+    let o = sim.ask(t, "app", false, None, false, &[req("coffee")], false);
+    assert!(o[0].started, "a live request cuts the engine pastime and starts at once");
+    let asked = sim.running().unwrap();
+    assert_eq!((asked.kind.name, asked.engine), ("coffee", false));
+    let (now, _, end) = sim.until_running(t, asked.id, None, false);
+    t = sim.run(now, end + 5000, None, false);
+    assert!(sim.running().is_none());
+    sim.on(|st| st.life.settings.leisure = false);
+    let mut nap = req("sleep");
+    nap.minutes = Some(1);
+    let o = sim.ask(t, "app2", false, None, false, &[nap], false);
+    assert!(!o[0].started);
+    sim.set("thirst", 5.0, t);
+    let jobs = vec!["app2".to_string()];
+    for _ in 0..10 {
+        t += 1000;
+        sim.step(t, None, false, &jobs);
+        assert!(sim.running().is_none(), "no forced drink while an activity is still pending");
+        assert_eq!(sim.on(|st| st.life.queue.len()), 1);
+    }
+    t += 1000;
+    sim.tick(t, None);
+    let slept = sim.running().unwrap();
+    assert_eq!((slept.kind.name, slept.forced), ("sleep", false), "the pending sleep goes first");
+    let (now, _, end) = sim.until_running(t, slept.id, None, false);
+    t = sim.run(now, end, None, false);
+    while sim.running().is_none() {
+        t += 1000;
+        sim.tick(t, None);
+        assert!(t < end + 60_000, "the forced drink never came");
+    }
+    let drink = sim.running().unwrap();
+    assert_eq!((drink.kind.name, drink.forced), ("drink", true), "then the forced drink");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_forced_sleep_runs_until_sleep_reaches_a_hundred() {
+    let sim = Sim::new(RULES).await;
+    sim.on(|st| st.life.settings.leisure = false);
+    let mut t = sim.t + 1000;
+    for need in KEYS {
+        sim.set(need, 100.0, t);
+    }
+    sim.set("sleep", 5.0, t);
+    t += 1000;
+    sim.tick(t, None);
+    let act = sim.running().unwrap();
+    assert_eq!((act.kind.name, act.forced), ("sleep", true));
+    assert_eq!(act.planned_ms, RULES.sleep_full_ms as i64);
+    let (now, start, end) = sim.until_running(t, act.id, None, false);
+    let begin = sim.running().unwrap().begin_value;
+    assert!(begin < 5.0);
+    assert_eq!(end - start, ((100.0 - begin) * RULES.sleep_full_ms as f64 / 100.0).ceil() as i64);
+    sim.run(now, end - 1000, None, false);
+    assert_eq!(sim.running().map(|a| a.id), Some(act.id), "thirst below the line does not break it");
+    sim.run(end - 1000, end, None, false);
+    assert_ne!(sim.running().map(|a| a.id), Some(act.id));
+    assert!((sim.values(end)[2] - 100.0).abs() < 1e-6, "{}", sim.values(end)[2]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn forced_and_unnamed_exercises_pick_a_random_kind_and_a_named_one_is_kept() {
+    let sim = Sim::new(RULES).await;
+    sim.on(|st| st.life.settings.leisure = false);
+    let kinds: BTreeSet<&str> = EXERCISES.iter().map(|(v, _)| *v).collect();
+    let mut t = sim.t;
+    let mut forced = BTreeSet::new();
+    for _ in 0..40 {
+        t += 2000;
+        sim.set("movement", 5.0, t);
+        sim.tick(t, None);
+        let act = sim.running().unwrap();
+        assert_eq!((act.kind.name, act.forced), ("exercise", true));
+        let v = act.variant.unwrap();
+        assert!(kinds.contains(v));
+        assert_eq!(act.copy.unwrap().item, life::item_of("exercise", Some(v)).unwrap());
+        forced.insert(v);
+        sim.ask(t, "j", false, None, false, &[], true);
+        assert!(sim.running().is_none());
+    }
+    assert!(forced.len() > 1, "the forced exercise is not always the same: {forced:?}");
+    let mut asked = BTreeSet::new();
+    for _ in 0..40 {
+        t += 2000;
+        sim.tick(t, Some("j"));
+        let id = sim.ask(t, "j", true, Some("j"), false, &[req("exercise")], true)[0].id;
+        let act = sim
+            .on(|st| st.life.running.iter().chain(st.life.queue.iter()).find(|a| a.id == id).cloned())
+            .unwrap();
+        let v = act.variant.unwrap();
+        assert!(kinds.contains(v));
+        let input: Value = serde_json::from_str(&act.input).unwrap();
+        assert_eq!(input["exercise"], v, "the chosen kind is written to the record");
+        asked.insert(v);
+    }
+    assert!(asked.len() > 1, "an unnamed exercise is not always the same: {asked:?}");
+    t += 2000;
+    sim.tick(t, Some("j"));
+    let mut named = req("exercise");
+    named.variant = Some("weights");
+    let id = sim.ask(t, "j", true, Some("j"), false, &[named], true)[0].id;
+    sim.until_running(t, id, Some("j"), false);
+    let act = sim.running().unwrap();
+    assert_eq!(act.variant, Some("weights"));
+    assert_eq!(act.copy.unwrap().item, "weight_bench");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_engine_takes_a_random_copy_and_the_agent_the_nearest_one() {
+    let sim = Sim::new(RULES).await;
+    sim.on(|st| st.life.settings.forced_below = 0);
+    let mut t = sim.t;
+    let mut seen: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
+    let mut last = None;
+    while t < sim.t + 16 * 60 * 60_000 {
+        t += 1000;
+        sim.tick(t, None);
+        if let Some(a) = sim.running().filter(|a| a.engine && Some(a.id) != last) {
+            last = Some(a.id);
+            if MANY.contains(&a.kind.name) {
+                seen.entry(a.kind.name).or_default().insert(a.copy.unwrap().id.clone());
+            }
+        }
+    }
+    assert!(seen.values().any(|copies| copies.len() > 1), "the engine picks different copies: {seen:?}");
+    sim.on(|st| st.life.settings.leisure = false);
+    let anchors: Vec<&str> = PASTIMES.iter().map(|(k, _, _)| *k).filter(|k| !MANY.contains(k)).collect();
+    let mut chosen: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
+    for kind in MANY {
+        for anchor in &anchors {
+            t = sim.free_at().max(t) + 1000;
+            sim.tick(t, Some("j"));
+            sim.ask(t, "j", true, Some("j"), false, &[req(anchor)], true);
+            t += 1000;
+            sim.tick(t, Some("j"));
+            t = sim.free_at().max(t) + 1;
+            sim.ask(t, "j", true, Some("j"), false, &[], true);
+            t = sim.free_at().max(t) + 1;
+            sim.tick(t, Some("j"));
+            let here = sim.w.app.actor_position(SIM, AGENT).unwrap();
+            let id = sim.ask(t, "j", true, Some("j"), false, &[req(kind)], true)[0].id;
+            let act = sim.running().filter(|a| a.id == id).unwrap();
+            let copy = act.copy.unwrap();
+            let best = life::copies(copy.item.as_str())
+                .iter()
+                .map(|c| route_len(here, point(c.stand)))
+                .fold(f64::INFINITY, f64::min);
+            let mine = route_len(here, point(copy.stand));
+            assert!(
+                mine <= best + 0.3,
+                "{kind} from {anchor}: took {} at {mine:.2} m, nearest is {best:.2} m",
+                copy.id
+            );
+            chosen.entry(kind).or_default().insert(copy.id.clone());
+        }
+    }
+    assert!(
+        chosen.values().any(|c| c.len() > 1),
+        "the nearest copy depends on where the agent is: {chosen:?}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_clock_gap_of_more_than_a_minute_counts_as_closed_and_a_minute_does_not() {
+    let sim = Sim::new(RULES).await;
+    sim.on(|st| st.life.settings.leisure = false);
+    let rates = needs::decay_rates(&needs::default_decay(), &RULES);
+    let t = sim.t + 1000;
+    sim.tick(t, Some("j"));
+    let id = sim.ask(t, "j", true, Some("j"), false, &[req("eat")], false)[0].id;
+    let before = sim.values(t);
+    let minute = t + RULES.clock_gap_ms;
+    sim.tick(minute, Some("j"));
+    assert!(sim.on(|st| st.life.open));
+    assert_eq!(sim.running().map(|a| a.id), Some(id), "a gap of exactly a minute is no sleep");
+    let fallen = sim.values(minute);
+    assert!(
+        (fallen[1] - (before[1] + rates[1] * RULES.clock_gap_ms as f64)).abs() < 1e-6,
+        "time ran through the minute"
+    );
+    let later = minute + RULES.clock_gap_ms + 1;
+    sim.tick(later, Some("j"));
+    assert!(sim.running().is_none(), "the closing rule cut the meal");
+    assert!(sim.on(|st| st.life.open), "the world opens again after the gap");
+    let frozen = sim.values(later);
+    for n in 0..COUNT {
+        assert!((frozen[n] - fallen[n]).abs() < 1e-9, "{}: the gap counts as closed", KEYS[n]);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_state_is_written_every_five_seconds_and_when_an_activity_ends() {
+    let sim = Sim::new(RULES).await;
+    sim.on(|st| st.life.settings.leisure = false);
+    let t = sim.t;
+    let mut writes = vec![sim.on(|st| st.life.last_write)];
+    let mut record = |sim: &Sim| {
+        let w = sim.on(|st| st.life.last_write);
+        if writes.last() != Some(&w) {
+            writes.push(w);
+        }
+    };
+    let mut now = t;
+    while now < t + 21_000 {
+        now += 1000;
+        sim.tick(now, Some("j"));
+        record(&sim);
+    }
+    let asked = t + 21_500;
+    let id = sim.ask(asked, "j", true, Some("j"), false, &[req("drink")], false)[0].id;
+    let (_, _, end) = sim.until_running(asked, id, Some("j"), false);
+    assert_eq!(end, asked + 15_000);
+    while now < t + 43_000 {
+        now += 1000;
+        sim.tick(now, Some("j"));
+        record(&sim);
+    }
+    assert_eq!(
+        writes.iter().map(|w| w - t).collect::<Vec<_>>(),
+        [0, 5_000, 10_000, 15_000, 20_000, 25_000, 30_000, 35_000, 36_500, 42_000]
+    );
+}
+
+fn lively(life_pace: u64, body_pace: u64) -> Rules {
+    Rules {
+        pace_permille: body_pace,
+        life_pace_permille: life_pace,
+        life_tick_ms: 20,
+        ..quick()
+    }
+}
+
+async fn patch(sc: &Scene, body: Value) {
+    let answer =
+        sc.w.http
+            .patch(sc.w.url("/api/settings"))
+            .header("cookie", format!("engram_world={}", sc.cookie))
+            .json(&body)
+            .send()
+            .await
+            .unwrap();
+    assert_eq!(answer.status(), 200, "{body}");
+}
+
+async fn quiet(sc: &Scene) {
+    patch(sc, json!({ "leisure": false, "forced_below": 0 })).await;
+}
+
+fn state(activity: &'static str, status: &'static str) -> impl Fn(&Value) -> bool {
+    move |v| v["event"]["type"] == "activity_state" && v["event"]["activity"] == activity && v["event"]["status"] == status
+}
+
+async fn ask(sc: &Scene, job: &Value, body: Value) -> Value {
+    let (failed, answer) = sc.fake.world_tool("live", body, job).await;
+    assert!(!failed, "{answer}");
+    answer
+}
+
+fn leftovers(w: &TestWorld, world: i64) -> Vec<String> {
+    let db = w.app.db();
+    let mut stmt = db.prepare("SELECT reason FROM leftovers WHERE world_id = ?1 ORDER BY rowid").unwrap();
+    stmt.query_map([world], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+}
+
+fn row_status(w: &TestWorld, id: i64) -> Option<String> {
+    w.app
+        .db()
+        .query_row("SELECT status FROM life_activities WHERE id = ?1", [id], |r| r.get(0))
+        .ok()
+}
+
+fn last_of(w: &TestWorld, world: i64, activity: &str) -> Option<(i64, String)> {
+    w.app
+        .db()
+        .query_row(
+            "SELECT id, status FROM life_activities WHERE world_id = ?1 AND type = ?2 ORDER BY id DESC LIMIT 1",
+            rusqlite::params![world, activity],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .ok()
+}
+
+fn app_chat() -> Value {
+    Fake::job("chat", json!({ "type": "person", "person_id": "p1", "name": "Ada" }))
+}
+
+fn live_tool(input: Value) -> FakeTool {
+    FakeTool {
+        name: "live".into(),
+        input,
+        result: String::new(),
+    }
+}
+
+fn arrival(v: &Value) -> i64 {
+    v["event"]["start"].as_i64().unwrap() + v["event"]["duration_ms"].as_i64().unwrap()
+}
+
+fn numbers_in(v: &Value) -> usize {
+    match v {
+        Value::Number(_) => 1,
+        Value::Array(list) => list.iter().map(numbers_in).sum(),
+        Value::Object(map) => map.values().map(numbers_in).sum(),
+        _ => 0,
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn live_answers_at_once_with_started_queued_an_iso_end_and_seven_sentences_but_never_a_number() {
+    let mut sc = scene(lively(100, 10)).await;
+    quiet(&sc).await;
+    let set = [90.0, 60.0, 30.0, 10.0, 70.0, 40.0, 20.0];
+    for (n, v) in set.iter().enumerate() {
+        sc.w.app.set_need(sc.world, KEYS[n], *v);
+    }
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let sent = Instant::now();
+    let answer = ask(&sc, &job, json!({ "activities": [{ "type": "shower" }, { "type": "coffee" }] })).await;
+    let shower_ms = 60_000 * sc.w.app.rules.life_pace_permille / 1000;
+    assert!(sent.elapsed() < Duration::from_millis(shower_ms / 2), "live does not wait for the shower");
+    let (first, second) = (&answer["activities"][0], &answer["activities"][1]);
+    assert_eq!((first["started"].clone(), first["queued"].clone()), (json!(true), json!(false)));
+    assert_eq!((second["started"].clone(), second["queued"].clone()), (json!(false), json!(true)));
+    assert_eq!(first["starts_after_this_job"], false);
+    let ends: Vec<i64> = [first, second]
+        .iter()
+        .map(|a| {
+            let text = a["expected_end"].as_str().unwrap();
+            assert!(text.ends_with('Z') && text.contains('T'), "{text}");
+            life::parse_iso(text).unwrap()
+        })
+        .collect();
+    assert!(ends[1] > ends[0], "the queued coffee ends after the shower");
+    for a in answer["activities"].as_array().unwrap() {
+        let keys: BTreeSet<&str> = a.as_object().unwrap().keys().map(String::as_str).collect();
+        assert_eq!(
+            keys,
+            BTreeSet::from(["id", "type", "affects", "started", "queued", "expected_end", "starts_after_this_job"])
+        );
+        assert_eq!(numbers_in(a), 1, "only the activity id is a number: {a}");
+    }
+    let needs = answer["needs"].as_array().unwrap();
+    assert_eq!(needs.len(), COUNT);
+    for (n, row) in needs.iter().enumerate() {
+        let keys: BTreeSet<&str> = row.as_object().unwrap().keys().map(String::as_str).collect();
+        assert_eq!(keys, BTreeSet::from(["need", "text"]));
+        assert_eq!(row["need"], KEYS[n]);
+        assert_eq!(row["text"], format!("{}.", LABELS[n][needs::band(set[n], &RULES)]));
+        assert!(!row["text"].as_str().unwrap().chars().any(|c| c.is_ascii_digit()));
+    }
+    let walking = sc.s.until("the walk to the shower", state("shower", "walking")).await;
+    assert_eq!(walking["event"]["ends_at"].as_i64(), Some(ends[0]), "expected_end is when the shower ends");
+    sc.s.until("the shower ends", state("shower", "done")).await;
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+    let next = Fake::job("trigger", owner());
+    let note = sc.fake.job_start(&next).await.unwrap()["note"].as_str().unwrap().to_string();
+    assert!(note.contains("Duş aldım."), "{note}");
+    assert!(!note.chars().any(|c| c.is_ascii_digit()), "the note carries no number: {note}");
+    let (failed, page) = sc.fake.world_tool("activity", json!({ "names": ["shower"] }), &next).await;
+    assert!(!failed, "{page}");
+    let shower = page["activities"].as_array().unwrap().iter().find(|a| a["status"] == "done").unwrap().clone();
+    let result: Value = serde_json::from_str(shower["result"].as_str().unwrap()).unwrap();
+    assert_eq!(result, json!({ "status": "done", "affects": "hygiene" }), "no need value reaches the agent");
+    sc.fake.job_end(&next, "done", "").await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_walking_activity_is_cancelled_never_cut_and_a_cut_long_activity_cancels_the_rest_of_the_queue() {
+    let mut sc = scene(lively(100, 1000)).await;
+    quiet(&sc).await;
+    let here = sc.w.app.actor_position(sc.world, AGENT).unwrap();
+    let far = PASTIMES
+        .iter()
+        .map(|(k, i, _)| (*k, house().copies_of(i).map(|c| route_len(here, point(c.stand))).fold(f64::INFINITY, f64::min)))
+        .filter(|(_, d)| d.is_finite())
+        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .unwrap()
+        .0;
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    ask(&sc, &job, json!({ "activities": [{ "type": far }, { "type": "eat" }] })).await;
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+    let walking = sc.s.until("the walk", state(far, "walking")).await;
+    let at = walking["event"]["at"].as_i64().unwrap();
+    let walk =
+        sc.s.until("the move", |v| {
+            v["event"]["type"] == "actor_move" && v["event"]["actor"] == AGENT && v["event"]["start"].as_i64().unwrap() >= at - 5
+        })
+        .await;
+    assert!(walk["event"]["duration_ms"].as_i64().unwrap() > 1500, "{walk}");
+    sc.fake.turn(Turn {
+        answer: "Buradayım".into(),
+        ..Turn::default()
+    });
+    answered(&mut sc.s, "orada mısın").await;
+    let cancelled = sc.s.until("the walk is called off", state(far, "cancelled")).await;
+    assert!(cancelled["event"]["at"].as_i64().unwrap() < arrival(&walk), "called off on the way");
+    sc.s.until("the meal is called off", state("eat", "cancelled")).await;
+    assert!(!sc.s.seen.iter().any(state(far, "running")) && !sc.s.seen.iter().any(state(far, "cut")));
+    assert_eq!(leftovers(&sc.w, sc.world), ["cancelled", "cancelled"]);
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    ask(
+        &sc,
+        &job,
+        json!({ "activities": [{ "type": "eat" }, { "type": "coffee" }, { "type": "shower" }] }),
+    )
+    .await;
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+    sc.s.until("the meal", state("eat", "running")).await;
+    sc.fake.turn(Turn {
+        answer: "Yemeği bıraktım".into(),
+        ..Turn::default()
+    });
+    answered(&mut sc.s, "bir bakar mısın").await;
+    sc.s.until("the meal is cut", state("eat", "cut")).await;
+    sc.s.until("the coffee is dropped", state("coffee", "cancelled")).await;
+    sc.s.until("the shower is dropped", state("shower", "cancelled")).await;
+    assert_eq!(leftovers(&sc.w, sc.world), ["cancelled", "cancelled", "cut", "cancelled", "cancelled"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_short_activity_holds_a_due_wake_back_and_closing_cuts_it() {
+    let sc = scene(lively(200, 10)).await;
+    quiet(&sc).await;
+    let job = app_chat();
+    sc.fake.job_start(&job).await.unwrap();
+    for (kind, need) in [("drink", "thirst"), ("brush", "oral"), ("toilet", "toilet"), ("shower", "hygiene")] {
+        sc.w.app.set_need(sc.world, need, 30.0);
+        ask(&sc, &job, json!({ "activities": [{ "type": kind }] })).await;
+        assert_eq!(sc.w.app.wake_blocker(sc.world, now_ms()), Some("activity"), "{kind}: the wake turn is skipped");
+        eventually("the activity ends", || last_of(&sc.w, sc.world, kind).is_some_and(|(_, s)| s == "done")).await;
+        eventually("the wake is free again", || sc.w.app.wake_blocker(sc.world, now_ms()).is_none()).await;
+    }
+    ask(&sc, &job, json!({ "activities": [{ "type": "shower" }] })).await;
+    eventually("the shower runs", || last_of(&sc.w, sc.world, "shower").is_some_and(|(_, s)| s == "running")).await;
+    let (id, _) = last_of(&sc.w, sc.world, "shower").unwrap();
+    let Scene { w, world, s, .. } = sc;
+    drop(s);
+    eventually("the world closes", || !w.app.is_open(world)).await;
+    eventually("the shower is cut by the closing", || row_status(&w, id).as_deref() == Some("cut")).await;
+    assert_eq!(leftovers(&w, world), ["closed"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_starting_jobs_answer_does_not_wait_for_the_shower_it_starts_at_once() {
+    let mut sc = scene(lively(100, 10)).await;
+    quiet(&sc).await;
+    sc.w.app.set_need(sc.world, "hygiene", 30.0);
+    sc.fake.turn(Turn {
+        answer: "Yıkanıyorum".into(),
+        tools: vec![live_tool(json!({ "activities": [{ "type": "shower" }] }))],
+        ..Turn::default()
+    });
+    let done = answered(&mut sc.s, "bir yıkan").await;
+    assert_eq!(done["event"]["text"], "Yıkanıyorum");
+    let live = sc.fake.world_results().into_iter().find(|r| r.0 == "live").unwrap();
+    assert_eq!(live.2["activities"][0]["started"], true, "the shower starts at once");
+    let walking = sc.s.until("the shower", state("shower", "walking")).await;
+    let ends = walking["event"]["ends_at"].as_i64().unwrap();
+    assert!(done["server_time"].as_i64().unwrap() < ends, "the answer is done before the shower ends");
+    let answered_at = sc.s.seen.iter().position(|v| v == &done).unwrap();
+    assert!(!sc.s.seen[..answered_at].iter().any(state("shower", "done")));
+    sc.s.until("the shower goes on and ends", state("shower", "done")).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_cut_forced_activity_is_never_left_over_and_the_rule_simply_starts_it_again() {
+    let mut sc = scene(lively(100, 10)).await;
+    patch(&sc, json!({ "leisure": false })).await;
+    sc.w.app.set_need(sc.world, "hunger", 5.0);
+    let first =
+        sc.s.until("the forced meal", |v| state("eat", "running")(v) && v["event"]["forced"] == true)
+            .await["event"]["activity_id"]
+            .clone();
+    sc.fake.turn(Turn {
+        answer: "Geldim".into(),
+        ..Turn::default()
+    });
+    answered(&mut sc.s, "gel buraya").await;
+    sc.s.until("the meal is cut", |v| state("eat", "cut")(v) && v["event"]["activity_id"] == first)
+        .await;
+    let again =
+        sc.s.until("the meal again", |v| {
+            state("eat", "running")(v) && v["event"]["forced"] == true && v["event"]["activity_id"] != first
+        })
+        .await["event"]["activity_id"]
+            .as_i64()
+            .unwrap();
+    assert!(leftovers(&sc.w, sc.world).is_empty(), "a forced activity is never left unfinished");
+    let Scene { w, world, s, .. } = sc;
+    drop(s);
+    eventually("the world closes", || !w.app.is_open(world)).await;
+    eventually("the closing cuts the forced meal", || row_status(&w, again).as_deref() == Some("cut")).await;
+    assert!(leftovers(&w, world).is_empty(), "not even when the world closes");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_engine_idles_between_pastimes_without_writing_the_idling_down() {
+    let mut sc = scene(lively(20, 10)).await;
+    patch(&sc, json!({ "leisure": true, "leisure_gap_min": 1, "leisure_gap_max": 1, "forced_below": 0 })).await;
+    let mut done = BTreeSet::new();
+    while done.len() < 3 {
+        let v =
+            sc.s.until("an engine pastime ends", |v| {
+                v["event"]["type"] == "activity_state"
+                    && v["event"]["engine"] == true
+                    && v["event"]["status"] == "done"
+                    && !done.contains(&v["event"]["activity_id"].as_i64().unwrap())
+            })
+            .await;
+        done.insert(v["event"]["activity_id"].as_i64().unwrap());
+    }
+    patch(&sc, json!({ "leisure": false })).await;
+    let rows: Vec<(i64, String, bool)> = {
+        let db = sc.w.app.db();
+        let mut stmt = db
+            .prepare("SELECT id, type, engine FROM life_activities WHERE world_id = ?1 ORDER BY id")
+            .unwrap();
+        stmt.query_map([sc.world], |r| Ok((r.get(0)?, r.get(1)?, r.get::<_, i64>(2)? == 1)))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
+    };
+    assert!(rows.len() >= 3);
+    for (id, name, engine) in &rows {
+        assert!(*engine && life::is_leisure(name), "{name} is an engine pastime");
+        sc.s.until("its state on the screen", |v| {
+            v["event"]["type"] == "activity_state" && v["event"]["activity_id"] == *id
+        })
+        .await;
+    }
+    let logged: Vec<String> = sc.w.activity(sc.world).into_iter().filter(|a| a.source == "self").map(|a| a.name).collect();
+    assert_eq!(logged.len(), rows.len(), "one record per pastime and none for the idling between: {logged:?}");
+    assert!(logged.iter().all(|n| life::is_leisure(n)));
+}
+
+async fn probe_server() -> (Arc<std::sync::Mutex<Vec<(String, Instant)>>>, String) {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let hits = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let seen = Arc::clone(&hits);
+    tokio::spawn(async move {
+        while let Ok((mut stream, _)) = listener.accept().await {
+            let seen = Arc::clone(&seen);
+            tokio::spawn(async move {
+                use tokio::io::{AsyncReadExt, AsyncWriteExt};
+                let mut buf = Vec::new();
+                let mut chunk = [0u8; 1024];
+                while !buf.windows(4).any(|w| w == b"\r\n\r\n") {
+                    match stream.read(&mut chunk).await {
+                        Ok(0) | Err(_) => return,
+                        Ok(n) => buf.extend_from_slice(&chunk[..n]),
+                    }
+                }
+                let text = String::from_utf8_lossy(&buf).to_string();
+                let line = text.lines().next().unwrap_or("").to_string();
+                let parts: Vec<&str> = line.split(' ').collect();
+                seen.lock().unwrap().push((parts[..2.min(parts.len())].join(" "), Instant::now()));
+                let body = r#"{"object":"list","data":[]}"#;
+                let reply = format!(
+                    "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = stream.write_all(reply.as_bytes()).await;
+            });
+        }
+    });
+    (hits, url)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_server_asks_every_profile_for_get_v1_models_on_its_interval() {
+    let every = 250;
+    let w = start_with(Rules {
+        liveness_every_ms: every,
+        ..quick()
+    })
+    .await;
+    let (first, a) = probe_server().await;
+    let (second, b) = probe_server().await;
+    w.app.add_connection("bir", &a).unwrap();
+    w.app.add_connection("iki", &b).unwrap();
+    let window = Duration::from_millis(2_000);
+    tokio::time::sleep(window).await;
+    for hits in [first, second] {
+        let hits = hits.lock().unwrap().clone();
+        assert!(hits.len() >= 3, "{} probes in {window:?}", hits.len());
+        assert!(
+            hits.len() as u128 <= window.as_millis() / every as u128 + 2,
+            "{} probes in {window:?}",
+            hits.len()
+        );
+        assert!(hits.iter().all(|(line, _)| line == "GET /v1/models"), "{hits:?}");
+        for pair in hits.windows(2) {
+            let gap = pair[1].1 - pair[0].1;
+            assert!(gap >= Duration::from_millis(every * 8 / 10), "probes {gap:?} apart");
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_silent_blackshard_closes_its_worlds_only_after_the_dead_time() {
+    let w = start_with(quick()).await;
+    let (fake, c) = w.profile("ev").await;
+    let (cookie, world) = w.signed_in(c, &fake.key("k1", Some("p1"))).await;
+    let mut s = w.screen(&cookie).await;
+    s.until("snapshot", of_type("snapshot")).await;
+    assert!(w.app.is_open(world));
+    let dead = Duration::from_millis(w.app.rules.liveness_dead_ms);
+    let every = Duration::from_millis(w.app.rules.liveness_every_ms);
+    fake.silence_models(true);
+    let silent = Instant::now();
+    tokio::time::sleep(dead / 2).await;
+    assert!(w.app.is_open(world), "still open half way through the dead time");
+    eventually("the world closes", || !w.app.is_open(world)).await;
+    assert!(
+        silent.elapsed() + every + Duration::from_millis(100) >= dead,
+        "closed after {:?}",
+        silent.elapsed()
+    );
+    assert_eq!(w.app.screens(world).1, 1, "the screen is still open");
+    assert_eq!(w.app.world_state(world).reason.unwrap().code, crate::text::Code::WorldClosedUnreachable);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn blackshard_dropping_with_the_screen_open_releases_the_held_call() {
+    let mut sc = scene(paced(2000)).await;
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let fake = sc.fake.clone();
+    let held_job = job.clone();
+    let held = tokio::spawn(async move { fake.tool_start(&held_job, "w1", "web_search", json!({})).await.unwrap() });
+    let walk =
+        sc.s.until("the walk", |v| v["event"]["type"] == "actor_move" && v["event"]["actor"] == AGENT)
+            .await;
+    let dead = sc.w.app.rules.liveness_dead_ms as i64;
+    assert!(walk["event"]["duration_ms"].as_i64().unwrap() > dead + 2_000, "{walk}");
+    sc.fake.silence_models(true);
+    let answer = tokio::time::timeout(WAIT, held).await.expect("released").unwrap();
+    assert!(answer["decision"].is_string(), "{answer}");
+    assert!(sc.fake.answered_at("w1").unwrap() < arrival(&walk), "released before the walk would have ended");
+    assert!(!sc.w.app.is_open(sc.world));
+    assert_eq!(sc.w.app.screens(sc.world).1, 1, "the screen stayed visible");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_world_starts_with_the_agent_in_the_capsule_and_its_exit_holds_no_job() {
+    let w = start_with(paced(1000)).await;
+    let (fake, c) = w.profile("ev").await;
+    let (cookie, world) = w.signed_in(c, &fake.key("k1", Some("p1"))).await;
+    let pod = house().copies_of(AGENT_HOME).next().unwrap().stand;
+    let mut s = w.screen(&cookie).await;
+    s.until("snapshot", of_type("snapshot")).await;
+    let out = s
+        .until("out of the capsule", |v| {
+            v["event"]["type"] == "animation_start" && v["event"]["animation"] == life::CRYO_OUT && v["event"]["actor"] == AGENT
+        })
+        .await;
+    let out_at = out["event"]["start"].as_i64().unwrap();
+    let agent = w.app.actor_position(world, AGENT).unwrap();
+    assert!(crate::path::distance(agent, point(pod)) < 1e-6, "the agent starts in the capsule: {agent:?}");
+    fake.turn(Turn {
+        answer: "Uyandım, bakıyorum".into(),
+        tools: vec![FakeTool {
+            name: "web_search".into(),
+            input: json!({ "query": "sabah" }),
+            result: "güneşli".into(),
+        }],
+        ..Turn::default()
+    });
+    let sent = now_ms();
+    s.say(json!({ "type": "send", "text": "günaydın" })).await;
+    let walk = s
+        .until("the walk", |v| v["event"]["type"] == "actor_move" && v["event"]["actor"] == AGENT)
+        .await;
+    let timing = crate::anims::timing(life::CRYO_OUT);
+    let start = walk["event"]["start"].as_i64().unwrap();
+    assert!(start - sent < 3_000, "the walk starts {} ms after the message", start - sent);
+    assert!(start < out_at + timing.first_ms, "the walk does not wait for the capsule exit");
+    let walk_ms = walk["event"]["duration_ms"].as_i64().unwrap();
+    eventually("the tool runs", || !fake.answers().is_empty()).await;
+    let chat = fake.chats().last().cloned().unwrap().1;
+    let held_ms = *w.holds(c, &chat).last().unwrap();
+    assert!(held_ms <= walk_ms + 1_500, "held {held_ms} ms for a {walk_ms} ms walk");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn jobs_in_a_closed_world_still_run_and_are_written_to_the_record() {
+    let sc = scene(paced(10)).await;
+    let Scene { w, fake, world, s, .. } = sc;
+    drop(s);
+    eventually("the world closes", || !w.app.is_open(world)).await;
+    let job = Fake::job("trigger", owner());
+    fake.job_start(&job).await.unwrap();
+    assert_eq!(
+        fake.tool_start(&job, "c1", "web_search", json!({ "query": "gece" })).await.unwrap(),
+        json!({ "decision": "run" })
+    );
+    fake.tool_end(&job, "c1", "web_search", "done", "karanlık").await.unwrap();
+    fake.job_end(&job, "done", "").await.unwrap();
+    let row = w.activity(world).into_iter().find(|a| a.call_id.as_deref() == Some("c1")).unwrap();
+    assert_eq!((row.name.as_str(), row.status.as_str(), row.source.as_str()), ("web_search", "done", "trigger"));
+    assert_eq!(row.result.as_deref(), Some("karanlık"));
+    assert!(w
+        .jobs(world)
+        .iter()
+        .any(|j| j.blackshard_job_id.as_deref() == job["id"].as_str() && j.kind == JobKind::Trigger));
+}
+
+fn seed(sc: &Scene, name: &'static str, at: i64, ran: i64) -> i64 {
+    let id = sc.w.app.life_ids.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+    let row = LifeRow {
+        id,
+        world_id: sc.world,
+        kind: if life::is_leisure(name) { "leisure" } else { "life" },
+        activity: name,
+        variant: None,
+        item: life::item_of(name, None),
+        copy: None,
+        planned_ms: ran,
+        status: LifeStatus::Done,
+        forced: false,
+        engine: false,
+        by_job: None,
+        source: "chat",
+        requested_at: at,
+        begun_at: Some(at),
+        started_at: Some(at),
+        ended_at: Some(at + ran),
+        gained: None,
+        cut_by: None,
+        input: json!({ "type": name }).to_string(),
+        result: Some(json!({ "status": "done", "affects": life::affects(name) }).to_string()),
+    };
+    activity::save_life(&sc.w.app.db(), &row).unwrap();
+    id
+}
+
+fn dump(sc: &Scene) -> String {
+    let db = sc.w.app.db();
+    let one = |sql: &str| -> String { db.query_row(sql, [sc.world], |r| r.get::<_, Option<String>>(0)).unwrap().unwrap_or_default() };
+    [
+        one("SELECT group_concat(id || name || status || coalesce(ended_at, '') || length(coalesce(result, '')), '|') FROM activity_log WHERE world_id = ?1"),
+        one("SELECT group_concat(id || type || status, '|') FROM life_activities WHERE world_id = ?1"),
+        one("SELECT group_concat(activity_id || reason || coalesce(told_at, ''), '|') FROM leftovers WHERE world_id = ?1"),
+    ]
+    .join("\n")
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_activity_tool_bounds_by_to_sorts_by_length_ranks_a_query_and_changes_nothing() {
+    let sc = scene(lively(1000, 10)).await;
+    quiet(&sc).await;
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    sc.fake
+        .tool_start(&job, "old", "web_search", json!({ "query": "deniz deniz deniz" }))
+        .await
+        .unwrap();
+    sc.fake.tool_end(&job, "old", "web_search", "done", "deniz deniz").await.unwrap();
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    sc.fake
+        .tool_start(
+            &job,
+            "new",
+            "doc_read",
+            json!({ "text": "deniz feneri hakkında uzun bir yazı, içinde başka pek çok kelime, cümle ve konu bulunuyor" }),
+        )
+        .await
+        .unwrap();
+    sc.fake
+        .tool_end(&job, "new", "doc_read", "done", "başka bir sonuç metni ile birlikte gelen uzun bir açıklama")
+        .await
+        .unwrap();
+    let base = now_ms() + 60_000;
+    seed(&sc, "coffee", base, 10_000);
+    let eat = seed(&sc, "eat", base + 1000, 60_000);
+    seed(&sc, "shower", base + 2000, 30_000);
+    let before = dump(&sc);
+    let names = |v: &Value| -> Vec<String> {
+        v["activities"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{v}"))
+            .iter()
+            .map(|a| a["name"].as_str().unwrap().to_string())
+            .collect()
+    };
+    let call = |args: Value| {
+        let sc = &sc;
+        let job = &job;
+        async move {
+            let (failed, page) = sc.fake.world_tool("activity", args, job).await;
+            assert!(!failed, "{page}");
+            page
+        }
+    };
+    let ours = json!(["coffee", "eat", "shower"]);
+    let to = |at: i64| json!({ "names": ours, "to": life::iso(at) });
+    assert_eq!(
+        names(&call(to(base + 1000)).await),
+        ["eat", "coffee"],
+        "to takes the start time and is inclusive"
+    );
+    assert_eq!(names(&call(to(base + 999)).await), ["coffee"]);
+    assert_eq!(
+        names(&call(json!({ "names": ours, "from": life::iso(base + 500), "to": life::iso(base + 1500) })).await),
+        ["eat"]
+    );
+    assert_eq!(names(&call(json!({ "names": ours, "sort": "longest" })).await), ["eat", "shower", "coffee"]);
+    assert_eq!(names(&call(json!({ "names": ours, "sort": "shortest" })).await), ["coffee", "shower", "eat"]);
+    assert_eq!(
+        names(&call(json!({ "query": "deniz" })).await),
+        ["web_search", "doc_read"],
+        "a query ranks by relevance"
+    );
+    assert_eq!(names(&call(json!({ "query": "deniz", "sort": "newest" })).await), ["doc_read", "web_search"]);
+    let record = call(to(base + 1000)).await["activities"][0]["id"].clone();
+    let whole = call(json!({ "id": record })).await;
+    assert_eq!((whole["name"].as_str(), whole["input"].as_str()), (Some("eat"), Some(r#"{"type":"eat"}"#)));
+    assert_eq!(row_status(&sc.w, eat).as_deref(), Some("done"));
+    assert_eq!(dump(&sc), before, "reading the record changes nothing");
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn wake_settings_works_in_a_robot_report_job() {
+    let sc = scene(lively(1000, 10)).await;
+    let world_job = uuid::Uuid::new_v4().to_string();
+    sc.w.app.add_pending(
+        &world_job,
+        crate::app::Pending {
+            world_id: sc.world,
+            key_row: 1,
+            connection_id: sc.c,
+            kind: JobKind::RobotReport,
+            conversation_id: None,
+            fresh_conversation: false,
+            matched: false,
+        },
+    );
+    crate::store::insert_job(
+        &sc.w.app.db(),
+        &crate::store::NewJob {
+            id: &world_job,
+            world_id: sc.world,
+            connection_id: sc.c,
+            blackshard_job_id: None,
+            kind: JobKind::RobotReport,
+            parent_job: None,
+            run_id: None,
+            helper_index: None,
+            title: None,
+            conversation_id: None,
+        },
+    )
+    .unwrap();
+    let mut report = Fake::job("api", owner());
+    report["metadata"] = json!({ "world_job": world_job, "world_kind": "robot_report" });
+    sc.fake.job_start(&report).await.unwrap();
+    let (failed, set) = sc.fake.world_tool("wake_settings", json!({ "every": 3, "unit": "hour" }), &report).await;
+    assert!(!failed, "{set}");
+    assert_eq!((set["every"].clone(), set["unit"].clone()), (json!(3), json!("hour")));
+    let stored = sc.w.app.wake_settings_of(sc.world);
+    assert_eq!((stored.every, stored.unit.as_str()), (3, "hour"));
+    sc.fake.job_end(&report, "done", "").await.unwrap();
+}
