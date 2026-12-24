@@ -150,6 +150,15 @@ pub fn save_time_zone(conn: &Connection, world: i64, zone: chrono_tz::Tz) -> Sql
         .map(|_| ())
 }
 
+pub fn offset_ms(zone: Option<chrono_tz::Tz>, now: chrono::DateTime<chrono::Utc>) -> i64 {
+    use chrono::Offset;
+    let seconds = match zone {
+        Some(zone) => now.with_timezone(&zone).offset().fix().local_minus_utc(),
+        None => now.with_timezone(&chrono::Local).offset().fix().local_minus_utc(),
+    };
+    i64::from(seconds) * 1000
+}
+
 pub fn hour_in(zone: Option<chrono_tz::Tz>, now: chrono::DateTime<chrono::Utc>) -> u32 {
     use chrono::Timelike;
     match zone {

@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use super::{Next, Out, Stage};
 use crate::activity::LifeRow;
-use crate::anims::{self, IDLE, THINK};
+use crate::anims::{self, IDLE, STRETCH, THINK};
 use crate::layout::{house, point, Item};
 use crate::life::{self, Class, Kind, LifeSettings, CRYO_IN, CRYO_OUT, EXERCISES, SLEEP};
 use crate::needs::{self, Needs, COUNT, KEYS};
@@ -91,6 +91,12 @@ pub struct Life {
     pub awaited_by: Option<String>,
     pub leisure_at: Option<i64>,
     pub last_leisure: Option<&'static str>,
+    pub rng: life::Seeded,
+    pub recent: life::Recent,
+    pub beat_at: Option<i64>,
+    pub settle_at: Option<i64>,
+    pub moved_at: i64,
+    pub offset_ms: i64,
     pub last_tick: Option<i64>,
     pub last_write: i64,
     pub skew: i64,
@@ -117,6 +123,7 @@ pub struct Tick<'a> {
     pub alive: bool,
     pub holder: Option<&'a str>,
     pub running_jobs: &'a [String],
+    pub offset_ms: i64,
 }
 
 fn status_of(phase: Phase) -> LifeStatus {
@@ -147,6 +154,7 @@ impl Stage {
     pub(crate) fn life_load(&mut self, world: i64, ids: Arc<AtomicI64>, settings: LifeSettings, stored: Option<Needs>, now: i64) {
         let fresh = stored.is_none();
         self.life.world = world;
+        self.life.rng = life::Seeded::new(self.rules.life_seed, world);
         self.life.ids = Some(ids);
         self.life.settings = settings;
         self.life.needs = stored.unwrap_or_else(|| Needs::full(now + self.life.skew, &self.rules));
@@ -187,11 +195,126 @@ impl Stage {
         self.life.needs.at(self.lnow(now), &self.life_rates(), &self.rules)
     }
 
-    fn gap_ms(&self) -> i64 {
-        let s = &self.life.settings;
+    fn gap_ms(&mut self) -> i64 {
+        let s = self.life.settings;
         let span = s.gap_max_ms.saturating_sub(s.gap_min_ms) as usize;
-        let ms = s.gap_min_ms + life::random_below(span + 1) as u64;
+        let ms = s.gap_min_ms + self.life.rng.below(span + 1) as u64;
         needs::paced(ms, &self.rules).round() as i64
+    }
+
+    fn beat_gap(&mut self) -> i64 {
+        let span = self.rules.beat_gap_max_ms.saturating_sub(self.rules.beat_gap_min_ms) as usize;
+        let ms = self.rules.beat_gap_min_ms + self.life.rng.below(span + 1) as u64;
+        needs::paced(ms, &self.rules).round() as i64
+    }
+
+    fn static_max(&self) -> i64 {
+        needs::paced(self.rules.idle_static_max_ms, &self.rules).round() as i64
+    }
+
+    fn hour_at(&self, now: i64) -> u32 {
+        let day = (self.rules.hours_in_day as i64) * 3_600_000;
+        ((now + self.life.offset_ms).rem_euclid(day) / 3_600_000) as u32
+    }
+
+    fn rest_beats(&mut self) {
+        self.life.beat_at = None;
+        self.life.settle_at = None;
+    }
+
+    fn pleasant_spot(&mut self, here: Point) -> Option<Point> {
+        let near = self.rules.wander_min_mm as f64 / 1000.0;
+        let spots: Vec<Point> = crate::rules::PLEASANT_SPOTS
+            .iter()
+            .flat_map(|item| life::copies(item))
+            .map(|c| point(c.stand))
+            .filter(|p| distance(*p, here) > near)
+            .collect();
+        (!spots.is_empty()).then(|| spots[self.life.rng.below(spots.len())])
+    }
+
+    fn nearby_spot(&mut self, here: Point) -> Option<Point> {
+        let (least, most) = (self.rules.wander_min_mm as f64 / 1000.0, self.rules.wander_near_mm as f64 / 1000.0);
+        let spots: Vec<Point> = house()
+            .raw
+            .items
+            .iter()
+            .map(|i| point(i.stand))
+            .filter(|p| (least..=most).contains(&distance(*p, here)))
+            .collect();
+        (!spots.is_empty()).then(|| spots[self.life.rng.below(spots.len())])
+    }
+
+    fn wander_to(&mut self, to: Point, now: i64, out: &mut Out) {
+        let here = self.actors.get(AGENT).map(|a| a.position(now)).unwrap_or(to);
+        let path = self.route(here, to);
+        let arrive = self.walk(AGENT, path, now, out);
+        self.life.settle_at = Some(arrive);
+        self.life.moved_at = arrive;
+    }
+
+    fn idle_beat(&mut self, now: i64, hold: bool, out: &mut Out) {
+        if !hold {
+            return;
+        }
+        let walking = self
+            .actors
+            .get(AGENT)
+            .is_some_and(|a| a.walk.as_ref().is_some_and(|w| now < w.start + w.duration));
+        if walking {
+            return;
+        }
+        if let Some(at) = self.life.settle_at.filter(|at| now >= *at) {
+            self.life.settle_at = None;
+            self.play(AGENT, IDLE, None, None, now, out);
+            self.life.moved_at = self.life.moved_at.max(at);
+        }
+        if self.life.settle_at.is_some() {
+            return;
+        }
+        let due = self.life.moved_at + self.static_max();
+        let at = match self.life.beat_at {
+            Some(at) => at.min(due),
+            None => {
+                let next = (now + self.beat_gap()).min(due);
+                self.life.beat_at = Some(next);
+                next
+            }
+        };
+        if now < at {
+            return;
+        }
+        self.life.beat_at = None;
+        let here = self.actors.get(AGENT).map(|a| a.position(now)).unwrap_or(Point { x: 0.0, y: 0.0 });
+        let stale = now >= due;
+        let choice = if stale {
+            "pleasant"
+        } else {
+            let weights: Vec<(&str, u64)> = crate::rules::BEAT_WEIGHTS.iter().map(|(k, w)| (*k, u64::from(*w))).collect();
+            self.life.rng.weighted(&weights).unwrap_or("stay")
+        };
+        match choice {
+            "stretch" => {
+                self.play(AGENT, STRETCH, None, None, now, out);
+                self.life.settle_at = Some(now + self.scaled(anims::timing(STRETCH).first_ms));
+                self.life.moved_at = now;
+            }
+            "wander" => {
+                if let Some(to) = self.nearby_spot(here) {
+                    self.wander_to(to, now, out);
+                }
+            }
+            "pleasant" => match self.pleasant_spot(here) {
+                Some(to) => self.wander_to(to, now, out),
+                None => {
+                    self.play(AGENT, STRETCH, None, None, now, out);
+                    self.life.settle_at = Some(now + self.scaled(anims::timing(STRETCH).first_ms));
+                    self.life.moved_at = now;
+                }
+            },
+            _ => {}
+        }
+        out.kicks.push(AGENT.to_string());
     }
 
     fn exit_of(&self, act: &Act, cut: bool) -> i64 {
@@ -347,10 +470,12 @@ impl Stage {
         let item = life::item_of(act.kind.name, act.variant).unwrap_or("");
         let copies = life::copies(item);
         let here = self.actors.get(AGENT).map(|a| a.position(now)).unwrap_or(Point { x: 0.0, y: 0.0 });
-        let copy = if copies.len() <= 1 {
+        let copy = if act.copy.is_some() {
+            act.copy
+        } else if copies.len() <= 1 {
             copies.first().copied()
         } else if act.engine {
-            copies.get(life::random_below(copies.len())).copied()
+            copies.get(self.life.rng.below(copies.len())).copied()
         } else {
             let stands: Vec<Point> = copies.iter().map(|c| point(c.stand)).collect();
             match house().grid.nearest(here, &stands) {
@@ -377,8 +502,14 @@ impl Stage {
         if act.engine {
             self.life.last_leisure = Some(act.kind.name);
         }
+        if act.kind.class == Class::Leisure {
+            let rules = self.rules;
+            self.life.recent.push(act.kind.name, copy, &rules);
+        }
         self.life.running = Some(act);
         self.life.leisure_at = None;
+        self.rest_beats();
+        self.life.moved_at = now;
         self.life_progress(now, out);
     }
 
@@ -459,6 +590,8 @@ impl Stage {
             a.at = act.stops.last().copied().unwrap_or(a.at);
         }
         self.play(AGENT, IDLE, None, None, end, out);
+        self.life.moved_at = end;
+        self.rest_beats();
         self.tell_ended(&act, LifeStatus::Done, end, self.life.free_at, gained, None, out);
         self.write_needs(end, out);
         if self.life.drain_after {
@@ -641,15 +774,15 @@ impl Stage {
         }
     }
 
-    fn random_variant(kind: Kind) -> Option<&'static str> {
-        (kind.name == life::EXERCISE).then(|| EXERCISES[life::random_below(EXERCISES.len())].0)
+    fn random_variant(&mut self, kind: Kind) -> Option<&'static str> {
+        (kind.name == life::EXERCISE).then(|| EXERCISES[self.life.rng.below(EXERCISES.len())].0)
     }
 
     fn start_forced(&mut self, need: usize, now: i64, hold: bool, out: &mut Out) {
         let Some(kind) = life::kinds().find(|k| k.class == Class::Need(need)) else {
             return;
         };
-        let variant = Self::random_variant(kind);
+        let variant = self.random_variant(kind);
         let full = life::gain_ms(kind.name, &self.rules);
         let mut act = self.new_act(kind, variant, None, now);
         if let Some(full) = full {
@@ -664,10 +797,17 @@ impl Stage {
     }
 
     fn start_idle(&mut self, now: i64, hold: bool, out: &mut Out) {
-        let name = life::pick_leisure(self.life.last_leisure, life::random_below(life::LEISURE.len() * 7));
+        let rules = self.rules;
+        let hour = self.hour_at(now);
+        let picked = life::pick_pastime(&mut self.life.rng, &self.life.recent, hour, &rules);
+        let (name, spot) = match picked {
+            Some((name, spot)) => (name, Some(spot)),
+            None => (life::pick_leisure(self.life.last_leisure, self.life.rng.below(life::LEISURE.len())), None),
+        };
         let Some(kind) = life::kind(name) else { return };
         let mut act = self.new_act(kind, None, None, now);
         act.engine = true;
+        act.copy = spot;
         out.life.push(LifeWrite::Row(Box::new(self.row(&act, LifeStatus::Planned, None, None, None))));
         self.life_start(act, now, hold, out);
     }
@@ -701,9 +841,12 @@ impl Stage {
             return;
         }
         match self.life.leisure_at {
-            None => self.life.leisure_at = Some(now + self.gap_ms()),
+            None => {
+                self.life.leisure_at = Some(now + self.gap_ms());
+                self.life.moved_at = now;
+            }
             Some(at) if now >= at => self.start_idle(now, hold, out),
-            Some(_) => {}
+            Some(_) => self.idle_beat(now, hold, out),
         }
     }
 
@@ -713,6 +856,7 @@ impl Stage {
         }
         self.life_progress(now, out);
         self.life.leisure_at = None;
+        self.rest_beats();
         let Some(act) = self.life.running.as_ref() else {
             let all: Vec<Act> = self.life.queue.drain(..).collect();
             for act in all {
@@ -754,6 +898,7 @@ impl Stage {
         }
         if self.life.open && self.life.running.is_none() && self.life.queue.is_empty() && self.life.leisure_at.is_none() {
             self.life.leisure_at = Some(now + self.gap_ms());
+            self.life.moved_at = now;
         }
     }
 
@@ -780,7 +925,11 @@ impl Stage {
         let mut deferred = self.life.queue.iter().any(|a| a.by_job.as_deref() == Some(job) && a.after == After::JobEnds);
         let mut ids = Vec::new();
         for r in asked {
-            let mut act = self.new_act(r.kind, r.variant.or_else(|| Self::random_variant(r.kind)), r.minutes, now);
+            let variant = match r.variant {
+                Some(v) => Some(v),
+                None => self.random_variant(r.kind),
+            };
+            let mut act = self.new_act(r.kind, variant, r.minutes, now);
             if r.variant.is_none() && act.variant.is_some() {
                 let mut input: serde_json::Value = serde_json::from_str(&act.input).unwrap_or_default();
                 input["exercise"] = serde_json::json!(act.variant);
@@ -891,6 +1040,7 @@ impl Stage {
         self.life.drain_after = false;
         self.life.awaited_by = None;
         self.life.leisure_at = None;
+        self.rest_beats();
         self.life.free_at = 0;
         self.leave_queue(AGENT, out);
         self.release(AGENT, out);
@@ -925,6 +1075,7 @@ impl Stage {
             }
             self.play(AGENT, THINK, None, None, now, out);
             self.life.leisure_at = Some(now + self.gap_ms());
+            self.life.moved_at = now;
             self.write_needs(now, out);
             return;
         }
@@ -942,6 +1093,7 @@ impl Stage {
             self.play(AGENT, CRYO_OUT, None, None, now, out);
         }
         self.life.leisure_at = Some(now + self.gap_ms());
+        self.life.moved_at = now;
         self.write_needs(now, out);
     }
 
@@ -950,6 +1102,7 @@ impl Stage {
             return;
         }
         self.life.skew = t.skew;
+        self.life.offset_ms = t.offset_ms;
         let lnow = t.now + t.skew;
         if let Some(last) = self.life.last_tick {
             if lnow - last > self.rules.clock_gap_ms && self.life.open {
@@ -1038,6 +1191,7 @@ mod tests {
             alive: true,
             holder,
             running_jobs: &[],
+            offset_ms: 0,
         }
     }
 
@@ -1339,6 +1493,211 @@ mod tests {
         assert!(!out.life.iter().any(|w| matches!(w, LifeWrite::Leftover { .. })));
         assert_eq!(st.life.free_at, t, "nobody waits for a pastime");
         assert!(!st.life_busy());
+    }
+
+    fn seen(world: i64, hours: i64, offset_ms: i64) -> (Stage, Vec<ServerEvent>) {
+        let rules = RULES;
+        let mut st = Stage::new(rules, Settings::defaults(&rules));
+        st.life_load(world, Arc::new(AtomicI64::new(0)), LifeSettings::defaults(&rules), None, 0);
+        let mut events = Vec::new();
+        let mut t = 0;
+        while t <= hours * 3_600_000 {
+            let mut out = Out::default();
+            st.life_tick(
+                &Tick {
+                    hold: true,
+                    visible: true,
+                    offset_ms,
+                    ..tick(t, None)
+                },
+                &mut out,
+            );
+            events.extend(out.events);
+            t += 1_000;
+        }
+        (st, events)
+    }
+
+    fn room_of(item: &str) -> String {
+        house().raw.items.iter().find(|i| i.id == item).map(|i| i.room.clone()).unwrap_or_default()
+    }
+
+    fn room_at(p: Point) -> String {
+        let rooms = &house().raw.rooms;
+        let mut names: Vec<&String> = rooms.keys().collect();
+        names.sort();
+        names
+            .into_iter()
+            .find(|n| {
+                let r = &rooms[*n];
+                p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h
+            })
+            .cloned()
+            .unwrap_or_else(|| "koridor".to_string())
+    }
+
+    fn pastimes(events: &[ServerEvent]) -> Vec<(i64, String, String)> {
+        events
+            .iter()
+            .filter_map(|e| match e {
+                ServerEvent::ActivityState(a) if a.engine && a.leisure && a.status == LifeStatus::Walking => {
+                    Some((a.started_at.unwrap_or(0), a.activity.clone(), a.item.clone().unwrap_or_default()))
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn longest_still(events: &[ServerEvent]) -> i64 {
+        let mut marks: Vec<(i64, i64)> = Vec::new();
+        for e in events {
+            match e {
+                ServerEvent::ActorMove(m) if m.actor == AGENT => marks.push((m.start, m.start + m.duration_ms)),
+                ServerEvent::AnimationStart(a) if a.actor == AGENT && a.animation != IDLE => marks.push((a.start, a.start + a.first_cycle_ms)),
+                ServerEvent::ActivityState(a) if a.status == LifeStatus::Running => {
+                    marks.push((a.started_at.unwrap_or(0), a.ends_at.unwrap_or(0)));
+                }
+                _ => {}
+            }
+        }
+        marks.sort();
+        let mut busy_until = marks.first().map(|m| m.1).unwrap_or(0);
+        let mut longest = 0;
+        for (start, end) in marks.into_iter().skip(1) {
+            longest = longest.max(start - busy_until);
+            busy_until = busy_until.max(end);
+        }
+        longest
+    }
+
+    #[test]
+    fn eight_hours_alone_rotate_pastimes_spots_and_rooms_and_the_agent_never_stands_still_for_long() {
+        let (st, events) = seen(7, 8, 0);
+        let all = pastimes(&events);
+        assert!(all.len() >= 8 * 12, "{} pastimes in 8 hours", all.len());
+        let window = st.rules.leisure_repeat_window;
+        for w in all.windows(window + 1) {
+            let last = &w[window];
+            assert!(
+                w[..window].iter().all(|(_, kind, _)| *kind != last.1),
+                "{} again within {window}: {:?}",
+                last.1,
+                w
+            );
+        }
+        let spot_window = st.rules.leisure_spot_window;
+        for w in all.windows(spot_window + 1) {
+            let last = &w[spot_window];
+            assert!(
+                w[..spot_window].iter().all(|(_, _, item)| *item != last.2),
+                "{} again within {spot_window}",
+                last.2
+            );
+        }
+        assert!(
+            all.windows(2).all(|w| room_of(&w[0].2) != room_of(&w[1].2) || w[0].1 == w[1].1),
+            "two pastimes in a row stay in one room"
+        );
+        for hour in 0..8 {
+            let (from, to) = (hour * 3_600_000, (hour + 1) * 3_600_000);
+            let mut rooms: Vec<String> = all
+                .iter()
+                .filter(|(at, _, _)| (from..to).contains(at))
+                .map(|(_, _, item)| room_of(item))
+                .collect();
+            for e in &events {
+                if let ServerEvent::ActorMove(m) = e {
+                    if m.actor == AGENT && (from..to).contains(&m.start) {
+                        if let Some(end) = m.path.last() {
+                            rooms.push(room_at(*end));
+                        }
+                    }
+                }
+            }
+            rooms.sort();
+            rooms.dedup();
+            assert!(rooms.len() >= 3, "hour {hour} saw only {rooms:?}");
+        }
+        let still = longest_still(&events);
+        assert!(still <= st.rules.idle_static_max_ms as i64 + 2_000, "the agent stood still for {still} ms");
+        let stretches = events
+            .iter()
+            .filter(|e| matches!(e, ServerEvent::AnimationStart(a) if a.actor == AGENT && a.animation == STRETCH))
+            .count();
+        let wanders = events.iter().filter(|e| matches!(e, ServerEvent::ActorMove(m) if m.actor == AGENT)).count();
+        assert!(stretches >= 8 && wanders >= all.len() * 2, "{stretches} stretches, {wanders} walks");
+    }
+
+    #[test]
+    fn the_same_world_lives_the_same_day_and_another_world_another() {
+        let key = |events: &[ServerEvent]| -> Vec<String> {
+            events
+                .iter()
+                .filter_map(|e| match e {
+                    ServerEvent::ActorMove(m) => Some(format!("move {} {:?}", m.start, m.path.last())),
+                    ServerEvent::AnimationStart(a) => Some(format!("anim {} {}", a.start, a.animation)),
+                    ServerEvent::ActivityState(a) => Some(format!("act {} {:?} {:?}", a.activity, a.item, a.status)),
+                    _ => None,
+                })
+                .collect()
+        };
+        let (_, a) = seen(3, 2, 0);
+        let (_, b) = seen(3, 2, 0);
+        let (_, c) = seen(4, 2, 0);
+        assert_eq!(key(&a), key(&b), "a seed always gives the same sequence");
+        assert_ne!(pastimes(&a), pastimes(&c), "another world has its own sequence");
+    }
+
+    #[test]
+    fn the_time_of_day_weighs_the_pastime_choice() {
+        let rules = RULES;
+        let count = |hour: u32, name: &str| {
+            let mut rng = life::Seeded::new(rules.life_seed, 1);
+            (0..3000)
+                .filter(|_| life::pick_pastime(&mut rng, &life::Recent::default(), hour, &rules).map(|p| p.0) == Some(name))
+                .count()
+        };
+        assert!(count(8, "coffee") > count(2, "coffee") * 3, "coffee belongs to the morning");
+        assert!(count(23, "stargaze") > count(9, "stargaze") * 3, "stargazing belongs to the night");
+        assert_eq!(count(9, "wine"), 0, "no wine in the morning");
+        let (_, morning) = seen(5, 1, 8 * 3_600_000);
+        assert!(pastimes(&morning).iter().all(|(_, kind, _)| kind != "wine"), "the person's local morning");
+    }
+
+    #[test]
+    fn a_need_below_the_line_overrides_a_pastime_and_the_breaks_between_them() {
+        let rules = RULES;
+        let mut st = Stage::new(rules, Settings::defaults(&rules));
+        st.life_load(9, Arc::new(AtomicI64::new(0)), LifeSettings::defaults(&rules), None, 0);
+        let held = |t| Tick {
+            hold: true,
+            visible: true,
+            ..tick(t, None)
+        };
+        let mut t = 0;
+        while !st.life.running.as_ref().is_some_and(|a| a.engine && matches!(a.phase, Phase::Running { .. })) {
+            st.life_tick(&held(t), &mut Out::default());
+            t += 1_000;
+        }
+        let mut out = Out::default();
+        st.life_set_need(0, 5.0, t, &mut out);
+        st.life_tick(&held(t + 1_000), &mut out);
+        let running = st.life.running.as_ref().unwrap();
+        assert!(running.forced && running.kind.name == "eat", "{:?}", running.kind.name);
+        assert!(states(&out.events).iter().any(|(_, s)| *s == LifeStatus::Cut), "the pastime is cut at once");
+        while st.life.running.is_some() {
+            t += 1_000;
+            st.life_tick(&held(t), &mut Out::default());
+        }
+        while st.life.beat_at.is_none() && st.life.settle_at.is_none() {
+            t += 1_000;
+            st.life_tick(&held(t), &mut Out::default());
+        }
+        let mut out = Out::default();
+        st.life_set_need(1, 5.0, t, &mut out);
+        st.life_tick(&held(t + 1_000), &mut out);
+        let running = st.life.running.as_ref().expect("a break never delays a need");
+        assert!(running.forced && running.kind.name == "drink");
     }
 
     #[test]
