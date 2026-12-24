@@ -222,6 +222,18 @@ fn the_screen_tells_which_world_it_shows() {
 }
 
 #[test]
+fn the_screen_reads_the_autostart_state_and_a_development_build_never_registers() {
+    let rig = rig();
+    let page = rig.server.as_str();
+    assert_eq!(call(&rig, page, "screen_autostart", json!({})), Ok(json!({ "state": "not_in_dev" })));
+    assert_eq!(
+        call(&rig, page, "screen_autostart", json!({ "retry": true })),
+        Ok(json!({ "state": "not_in_dev" }))
+    );
+    assert!(call(&rig, "https://example.com/", "screen_autostart", json!({})).is_err());
+}
+
+#[test]
 fn the_screen_tells_the_shell_its_language() {
     use engram_world_desktop::words::Lang;
     let rig = rig();

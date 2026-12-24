@@ -131,6 +131,7 @@ pub struct Stage {
     artifacts: HashMap<String, String>,
     docks: Vec<robots::Dock>,
     settles: HashMap<String, i64>,
+    greet: std::collections::HashSet<String>,
     approvals: HashMap<String, ApprovalView>,
     seq: u64,
     pub(crate) life: life::Life,
@@ -318,6 +319,7 @@ impl Stage {
             artifacts: HashMap::new(),
             docks: robots::docks(),
             settles: HashMap::new(),
+            greet: std::collections::HashSet::new(),
             approvals: HashMap::new(),
             seq: 0,
             life: life::Life::default(),
@@ -1000,6 +1002,18 @@ impl Stage {
             }
             return self.rest(aid, now, hold, out);
         }
+        if p.id == anims::ENGRAM_REPLY {
+            if hold && now < p.first_end {
+                return Next::Sleep(p.first_end, wake);
+            }
+            if voiced {
+                if let Some(a) = self.actors.get_mut(aid) {
+                    a.talk_due = None;
+                }
+            }
+            self.play(aid, if voiced { TALK } else { THINK }, None, None, now, out);
+            return self.done(aid);
+        }
         let shrug = p.start + self.scaled(anims::SHRUG_MS);
         if p.id == DENIED && now < shrug {
             return Next::Sleep(if hold { p.first_end.max(shrug) } else { shrug }, wake);
@@ -1104,8 +1118,9 @@ impl Stage {
         actor.job = Some(job.to_string());
         actor.talk_due = None;
         let thinking = actor.steps.is_empty() && !actor.busy(now) && !living;
+        let greeted = self.greet.remove(job);
         if thinking {
-            self.play(AGENT, THINK, None, None, now, out);
+            self.play(AGENT, if greeted { anims::ENGRAM_REPLY } else { THINK }, None, None, now, out);
         }
     }
 
@@ -1351,6 +1366,10 @@ impl App {
     }
 
     pub fn body_took(self: &Arc<Self>, world: i64, job: &str, displaced: Option<&str>) {
+        let greeting = crate::store::job(&self.db(), job)
+            .ok()
+            .flatten()
+            .is_some_and(|j| j.kind == crate::protocol::JobKind::EngramReply);
         if !self.is_open(world) {
             if let Some(old) = displaced {
                 self.body_lost(world, old, Reply::Run, None);
@@ -1363,6 +1382,9 @@ impl App {
                 st.drop_job(AGENT, old, Reply::Run, None, now, out);
             }
             st.life_job_came(job, now, out);
+            if greeting {
+                st.greet.insert(job.to_string());
+            }
             st.agent_job(job, now, out);
             out.kicks.push(AGENT.to_string());
         });

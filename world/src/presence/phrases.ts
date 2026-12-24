@@ -76,6 +76,7 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   error: { tr: "Bir şeye şaşırdı", en: "Puzzled by something" },
   denied: { tr: "İzin alamadı", en: "Was told no" },
   stopped: { tr: "Durduruldu", en: "Was stopped" },
+  engram_reply: { tr: "Collective'den gelen cevaba bakıyor", en: "Looking at a reply from Collective" },
   eat: { tr: "Yemek yiyor", en: "Having a meal" },
   drink: { tr: "Su içiyor", en: "Drinking water" },
   sleep: { tr: "Uyuyor", en: "Sleeping" },

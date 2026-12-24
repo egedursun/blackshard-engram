@@ -41,9 +41,13 @@ fn status_of(code: Code) -> StatusCode {
         Code::RateLimited | Code::KeyRateLimited => StatusCode::TOO_MANY_REQUESTS,
         Code::UnknownConnection | Code::UnknownTool | Code::ActivityNotFound => StatusCode::NOT_FOUND,
         Code::ActivityBadInput | Code::ChatHistoryBadInput | Code::WakeSettingsBadInput => StatusCode::BAD_REQUEST,
-        Code::Unreachable => StatusCode::SERVICE_UNAVAILABLE,
+        Code::Unreachable | Code::SpeechModelMissing | Code::TranscribeUnsupported => StatusCode::SERVICE_UNAVAILABLE,
+        Code::AudioTooLong => StatusCode::PAYLOAD_TOO_LARGE,
+        Code::TranscribeFailed => StatusCode::BAD_GATEWAY,
         Code::OriginRefused => StatusCode::FORBIDDEN,
-        Code::AppChatsTaken => StatusCode::CONFLICT,
+        Code::AppChatsTaken | Code::CollectiveRefused | Code::CollectiveBusy => StatusCode::CONFLICT,
+        Code::CollectiveOwnerOnly => StatusCode::FORBIDDEN,
+        Code::EngramChatGone => StatusCode::NOT_FOUND,
         _ => StatusCode::INTERNAL_SERVER_ERROR,
     }
 }
@@ -492,6 +496,13 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/conversations/{id}/messages", get(conversations::page))
         .route("/api/messages/{id}/retry", post(conversations::retry))
         .route("/api/files/{id}", get(conversations::file))
+        .route("/api/collective/{chat}", get(crate::collective::state))
+        .route("/api/collective/{chat}/offers/{id}/{verb}", post(crate::collective::offer))
+        .route("/api/collective/{chat}/replies/{id}/{verb}", post(crate::collective::message))
+        .route("/api/collective/{chat}/report", post(crate::collective::report))
+        .route("/api/collective/{chat}/letters", get(crate::collective::letters))
+        .route("/api/collective/{chat}/block", post(crate::collective::block))
+        .route("/api/engram-files/{id}/{index}", get(crate::collective::file))
         .route("/api/artifacts/{id}", get(crate::made::artifact))
         .route("/api/made", get(crate::made::made))
         .route("/api/made/file/{id}", get(crate::made::made_file))
@@ -502,8 +513,9 @@ pub fn router(app: Arc<App>) -> Router {
         .with_state(Arc::clone(&app));
     let uploads = Router::new()
         .route("/api/attachments", post(conversations::upload))
+        .route("/api/transcribe", post(crate::dictation::transcribe))
         .route_layer(from_fn_with_state(Arc::clone(&app), origin_gate))
-        .layer(DefaultBodyLimit::max(app.rules.attachments_total_bytes))
+        .layer(DefaultBodyLimit::max(app.rules.attachments_total_bytes.max(app.rules.transcribe_bytes)))
         .with_state(Arc::clone(&app));
     let health = Router::new().route("/health", get(health)).with_state(Arc::clone(&app));
     let local = crate::setup::router(Arc::clone(&app))

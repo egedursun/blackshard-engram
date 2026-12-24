@@ -19,5 +19,9 @@ export function aboutEngram(e: EngramView | null, lang: Lang): string {
 }
 
 export function nameOf(c: PanelController): string {
-  return engramOf(c)?.name || c.state.world?.name || "";
+  return engramOf(c)?.name?.trim() || "";
+}
+
+export function agentOf(c: PanelController): string {
+  return nameOf(c) || c.tr("agent");
 }

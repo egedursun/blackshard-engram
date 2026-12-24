@@ -84,6 +84,7 @@ impl App {
             ScreenMessage::ConversationOpen { conversation_id } => {
                 if let Some(session) = self.session(token) {
                     self.conversation_open(screen, session.world_id, conversation_id);
+                    self.mirror_conversation(conversation_id);
                 }
             }
             ScreenMessage::Read { conversation_id } => {

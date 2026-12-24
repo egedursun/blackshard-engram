@@ -7,6 +7,7 @@ import { ArtifactCard, artifactsOf, type ArtifactStep } from "../ui/chat/artifac
 import { citationsOf, CiteProvider, Sources } from "../ui/chat/sources";
 import { EngramFrames, FRAME_TOOLS } from "../ui/chat/engram/frames";
 import { Crew, MadePending } from "./made";
+import { Contacts } from "./collective";
 import { AudioPlayer, ChatImage, FileCard, MadeMetaProvider, VideoCard, type MadeMeta } from "../ui/chat/media";
 import { ReadableWords, Trace, type TraceStep } from "../ui/chat/trace";
 import { keyLabel, valueLabel } from "./words";
@@ -229,6 +230,7 @@ export const AgentWork = memo(function AgentWork({ job, live, text = "", childre
       </MadeMetaProvider>
       {!live && <Sources list={cites.list} />}
       <Artifacts records={whole} loading={loading} live={live} />
+      <Contacts records={records ?? []} />
     </>
   );
 });

@@ -51,6 +51,7 @@ export type Api = {
   messages(id: number, offset: number): Promise<MessagePage>;
   retry(id: number): Promise<void>;
   upload(file: File): Promise<AttachmentView>;
+  transcribe(clip: Blob, lang: string): Promise<{ text: string }>;
   setup(): Promise<SetupView | null>;
   addConnection(draft: ConnectionDraft): Promise<ConnectionSecret>;
   editConnection(id: number, draft: ConnectionDraft): Promise<SetupConnection>;
@@ -139,6 +140,16 @@ export function httpApi(fetcher: Fetch = (i, init) => fetch(i, init), base = "",
       });
       if (!r.ok) throw await failure(r);
       return (await r.json()) as AttachmentView;
+    },
+    async transcribe(clip, lang) {
+      const r = await fetcher(`${base}/api/transcribe?lang=${encodeURIComponent(lang)}`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": clip.type || "audio/webm" },
+        body: clip,
+      });
+      if (!r.ok) throw await failure(r);
+      return (await r.json()) as { text: string };
     },
     async setup() {
       const r = await fetcher(base + "/api/setup", { credentials: "same-origin", headers: await extra("/api/setup") });

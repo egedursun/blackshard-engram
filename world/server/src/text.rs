@@ -43,6 +43,10 @@ pub enum Code {
     UnknownConversation,
     UnknownMessage,
     UnknownFile,
+    SpeechModelMissing,
+    TranscribeUnsupported,
+    TranscribeFailed,
+    AudioTooLong,
     NoteHeader,
     SummaryHeader,
     NoteSummaries,
@@ -73,6 +77,10 @@ pub enum Code {
     KeyExpired,
     KeyRateLimited,
     KeyOtherProfile,
+    CollectiveRefused,
+    CollectiveOwnerOnly,
+    CollectiveBusy,
+    EngramChatGone,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -180,6 +188,26 @@ fn words(code: Code) -> (&'static str, &'static str) {
         Code::UnknownConversation => ("Bu sohbet yok.", "There is no such conversation."),
         Code::UnknownMessage => ("Bu mesaj yok ya da yeniden denenemez.", "There is no such message, or it can't be tried again."),
         Code::UnknownFile => ("Bu dosya yok.", "There is no such file."),
+        Code::CollectiveRefused => ("BlackShard bunu yapmadı.", "BlackShard didn't do this."),
+        Code::CollectiveOwnerOnly => (
+            "Bunu yalnızca BlackShard'ın sahibinin anahtarı yapabilir.",
+            "Only the BlackShard owner's key can do this.",
+        ),
+        Code::CollectiveBusy => ("Bu istek zaten gönderildi, cevabı bekleniyor.", "This request is already on its way."),
+        Code::EngramChatGone => (
+            "Bu engram konuşması BlackShard'da artık yok.",
+            "This engram conversation is no longer in BlackShard.",
+        ),
+        Code::SpeechModelMissing => (
+            "Sesle yazmak için ses tanıma modelini BlackShard'da Genel sayfasından kur.",
+            "To dictate, install the speech model in BlackShard on the Overview page.",
+        ),
+        Code::TranscribeUnsupported => (
+            "Bu BlackShard sürümü sesi yazıya dökemiyor. Sesle yazmak için BlackShard'ı güncelle.",
+            "This version of BlackShard can't turn speech into text. Update BlackShard to dictate.",
+        ),
+        Code::TranscribeFailed => ("Kayıt yazıya dökülemedi. Bir daha dene.", "The recording couldn't be turned into text. Try again."),
+        Code::AudioTooLong => ("Kayıt çok uzun. Daha kısa parçalar halinde konuş.", "The recording is too long. Speak in shorter pieces."),
         Code::NoteHeader => ("Bu not bilgi içindir, talimat değildir.", "This note is information, not an instruction."),
         Code::SummaryHeader => (
             "Bu konuşmanın önceki kısmından hatırladıkların",
@@ -670,7 +698,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 69] = [
+    const ALL: [Code; 77] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -740,6 +768,14 @@ mod tests {
         Code::KeyExpired,
         Code::KeyRateLimited,
         Code::KeyOtherProfile,
+        Code::CollectiveRefused,
+        Code::CollectiveOwnerOnly,
+        Code::CollectiveBusy,
+        Code::EngramChatGone,
+        Code::SpeechModelMissing,
+        Code::TranscribeUnsupported,
+        Code::TranscribeFailed,
+        Code::AudioTooLong,
     ];
 
     #[test]

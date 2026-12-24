@@ -284,6 +284,32 @@ CREATE TABLE quiet_texts (
 CREATE INDEX quiet_texts_world ON quiet_texts(world_id, created_at);
 ";
 
+const SCHEMA_REPORTS: &str = "
+ALTER TABLE messages ADD COLUMN robots TEXT;
+ALTER TABLE messages ADD COLUMN took_ms INTEGER;
+";
+
+const SCHEMA_ENGRAM: &str = "
+CREATE TABLE engram_chats (
+    world_id INTEGER NOT NULL REFERENCES worlds(id),
+    chat_id TEXT NOT NULL,
+    conversation_id INTEGER NOT NULL REFERENCES conversations(id),
+    last_seq INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (world_id, chat_id)
+);
+CREATE INDEX engram_chats_conversation ON engram_chats(conversation_id);
+CREATE INDEX engram_chats_chat ON engram_chats(chat_id);
+CREATE TABLE engram_messages (
+    message_id INTEGER PRIMARY KEY REFERENCES messages(id),
+    conversation_id INTEGER NOT NULL REFERENCES conversations(id),
+    chat_id TEXT NOT NULL,
+    blackshard_id TEXT NOT NULL,
+    data TEXT NOT NULL
+);
+CREATE UNIQUE INDEX engram_messages_seen ON engram_messages(conversation_id, blackshard_id);
+";
+
 pub const MIGRATIONS: &[Migration] = &[
     Migration { version: 1, sql: SCHEMA_V1 },
     Migration { version: 2, sql: SCHEMA_CHAT },
@@ -309,6 +335,14 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration {
         version: 10,
         sql: SCHEMA_QUIET,
+    },
+    Migration {
+        version: 11,
+        sql: SCHEMA_REPORTS,
+    },
+    Migration {
+        version: 12,
+        sql: SCHEMA_ENGRAM,
     },
 ];
 

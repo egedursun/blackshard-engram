@@ -17,6 +17,7 @@ pub mod mcp;
 pub mod openai;
 pub mod stdio;
 pub mod store;
+mod transcriptions;
 
 use std::collections::HashMap;
 use std::convert::Infallible;
@@ -324,7 +325,7 @@ impl Server {
 fn routes<R: tauri::Runtime>(base: Router<Ctx<R>>, config: Config, ctx: Ctx<R>) -> Router {
     let mut router = base;
     if config.openai {
-        router = rest::routes(router.route("/v1/models", get(models::<R>)).route("/v1/chat/completions", post(completions::<R>)).route("/v1/files/{name}", get(files::file::<R>)));
+        router = rest::routes(router.route("/v1/models", get(models::<R>)).route("/v1/chat/completions", post(completions::<R>)).route("/v1/audio/transcriptions", post(transcriptions::transcriptions::<R>)).route("/v1/files/{name}", get(files::file::<R>)));
     }
     if config.mcp {
         let persona = mcp::PersonaServer::new(ctx.app.clone(), ctx.owner.clone(), Arc::clone(&ctx.stats), ctx.cancel.child_token(), Arc::clone(&ctx.slots));
@@ -1596,6 +1597,108 @@ S(('127.0.0.1', port), H).serve_forever()
             assert_ne!(wrong_format.status(), 200);
             assert_eq!(server.http.get(format!("{}/v1/files/{}.mp3", server.base, "e0".repeat(16))).bearer_auth(&secret).send().await.unwrap().status(), 404);
             assert_eq!(server.http.get(format!("{}/v1/files/{drawing_id}.png", server.base)).send().await.unwrap().status(), 401);
+        }
+
+        const BOUNDARY: &str = "blackshard-test-boundary";
+
+        fn form(file: Option<(&str, &str, &[u8])>, fields: &[(&str, &str)]) -> Vec<u8> {
+            let mut body = Vec::new();
+            for (name, value) in fields {
+                body.extend_from_slice(format!("--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n").as_bytes());
+            }
+            if let Some((name, mime, bytes)) = file {
+                body.extend_from_slice(format!("--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\nContent-Type: {mime}\r\n\r\n").as_bytes());
+                body.extend_from_slice(bytes);
+                body.extend_from_slice(b"\r\n");
+            }
+            body.extend_from_slice(format!("--{BOUNDARY}--\r\n").as_bytes());
+            body
+        }
+
+        fn wav(samples: &[f32]) -> Vec<u8> {
+            let dir = crate::testdir::TempDir::new("transcription-clip");
+            let path = dir.join("clip.wav");
+            crate::audio::write_wav(&path, samples).unwrap();
+            std::fs::read(path).unwrap()
+        }
+
+        async fn transcribe(server: &Served, bearer: Option<&str>, body: Vec<u8>) -> (u16, Value) {
+            let mut request = server.http.post(format!("{}/v1/audio/transcriptions", server.base)).header("content-type", format!("multipart/form-data; boundary={BOUNDARY}")).body(body);
+            if let Some(b) = bearer {
+                request = request.bearer_auth(b);
+            }
+            let response = request.send().await.unwrap();
+            let status = response.status().as_u16();
+            (status, response.json().await.unwrap())
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_transcription_wants_a_key_and_refuses_audio_it_cannot_take() {
+            let p = testkit::profile("serve-transcribe-refuse");
+            let secret = key(&p, KeyLimits { rate_limit: None, expires_at: None });
+            let limited = key(&p, KeyLimits { rate_limit: Some(1), expires_at: None });
+            let server = serve(p, Config { enabled: true, ..Config::default() }).await;
+            let clip = wav(&crate::media_harness::tone(1_000, 0.3));
+
+            let (status, body) = transcribe(&server, None, form(Some(("clip.wav", "audio/wav", &clip)), &[])).await;
+            assert_eq!((status, body["error"]["code"].as_str()), (401, Some("invalid_api_key")));
+            let (status, _) = transcribe(&server, Some("bsk_wrong"), form(Some(("clip.wav", "audio/wav", &clip)), &[])).await;
+            assert_eq!(status, 401);
+
+            let (status, body) = transcribe(&server, Some(&secret), form(Some(("clip.wav", "audio/wav", &clip)), &[("model", "whisper-1"), ("language", "tr")])).await;
+            assert_eq!(status, 503, "{body}");
+            assert_eq!(body["error"]["code"], "speech_model_missing");
+            assert_eq!(body["error"]["type"], "server_error");
+            assert_eq!(body["error"]["message"], crate::t!("core.serve.speech_model_missing"));
+
+            let not_form = server.http.post(format!("{}/v1/audio/transcriptions", server.base)).bearer_auth(&secret).json(&json!({ "file": "x" })).send().await.unwrap();
+            assert_eq!(not_form.status(), 400);
+            let body: Value = not_form.json().await.unwrap();
+            assert_eq!(body["error"]["code"], "invalid_audio");
+            for (case, body) in [("no file part", form(None, &[("language", "tr")])), ("an empty file", form(Some(("clip.webm", "audio/webm", b"")), &[])), ("noise", form(Some(("clip.webm", "audio/webm;codecs=opus", b"not audio at all")), &[]))] {
+                let (status, body) = transcribe(&server, Some(&secret), body).await;
+                assert_eq!((status, body["error"]["code"].as_str()), (400, Some("invalid_audio")), "{case}: {body}");
+            }
+            let (status, body) = transcribe(&server, Some(&secret), form(Some(("clip.wav", "audio/wav", &clip)), &[("language", "klingon")])).await;
+            assert_eq!((status, body["error"]["code"].as_str()), (400, Some("invalid_parameter")));
+
+            let huge = vec![0u8; transcriptions::MAX_BYTES + 1];
+            let (status, body) = transcribe(&server, Some(&secret), form(Some(("clip.wav", "audio/wav", &huge)), &[])).await;
+            assert_eq!(status, 413, "{body}");
+            assert_eq!(body["error"]["code"], "audio_too_large");
+            assert_eq!(body["error"]["message"], crate::t!("core.serve.audio_too_large"));
+
+            let (first, _) = transcribe(&server, Some(&limited), form(None, &[])).await;
+            assert_eq!(first, 400);
+            let response = server.http.post(format!("{}/v1/audio/transcriptions", server.base)).bearer_auth(&limited).header("content-type", format!("multipart/form-data; boundary={BOUNDARY}")).body(form(None, &[])).send().await.unwrap();
+            assert_eq!(response.status(), 429, "a transcription counts against the key's request limit");
+            assert!(response.headers().get("retry-after").is_some());
+            let body: Value = response.json().await.unwrap();
+            assert_eq!(body["error"]["code"], "rate_limit_exceeded");
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_transcription_answers_the_filtered_text_in_the_language_asked_or_the_profiles() {
+            let p = testkit::profile("serve-transcribe-heard");
+            let secret = key(&p, KeyLimits { rate_limit: None, expires_at: None });
+            let models = p.state.models_dir.clone();
+            transcriptions::test_heard::set(&models, &["  Merhaba, ben Deniz. ", "merhaba ben deniz", "Altyazı M.K.", "", "Thanks for watching!", "Bugün denize gittik."]);
+            let server = serve(p, Config { enabled: true, ..Config::default() }).await;
+            let clip = wav(&crate::media_harness::tone(1_000, 0.3));
+
+            let (status, body) = transcribe(&server, Some(&secret), form(Some(("blob", "audio/wav", &clip)), &[("model", "whisper-1"), ("response_format", "json")])).await;
+            assert_eq!(status, 200, "{body}");
+            assert_eq!(body, json!({ "text": "Merhaba, ben Deniz. Bugün denize gittik." }));
+            let (status, _) = transcribe(&server, Some(&secret), form(Some(("clip.wav", "audio/wav", &clip)), &[("language", "en-US")])).await;
+            assert_eq!(status, 200);
+            assert_eq!(transcriptions::test_heard::languages(&models), ["tr", "en"], "without a language the profile's own is heard");
+
+            let quiet = wav(&vec![0.0; 16_000]);
+            let (status, body) = transcribe(&server, Some(&secret), form(Some(("clip.wav", "audio/wav", &quiet)), &[])).await;
+            assert_eq!((status, body), (200, json!({ "text": "" })), "silence is an empty transcript");
+            let short = wav(&crate::media_harness::tone(100, 0.3));
+            let (status, body) = transcribe(&server, Some(&secret), form(Some(("clip.wav", "audio/wav", &short)), &[])).await;
+            assert_eq!((status, body), (200, json!({ "text": "" })), "a clip too short to hold a word is an empty transcript");
         }
     }
 }

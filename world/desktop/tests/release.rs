@@ -415,3 +415,61 @@ fn the_tray_icon_is_crisp_and_small_on_every_system() {
     assert!(!late_show(false, true), "a window closed in its first seconds stays closed");
     assert!(!late_show(true, false));
 }
+
+#[test]
+fn autostart_registers_once_says_why_it_failed_and_never_retries_by_itself() {
+    use engram_world_desktop::launch::{attempt_needed, decide, macos_outcome, macos_state, sm_reason, State};
+    assert_eq!(sm_reason("SMAppServiceErrorDomain", 3), "invalid_signature (SMAppServiceErrorDomain 3)");
+    assert_eq!(sm_reason("NSPOSIXErrorDomain", 1), "not_permitted (NSPOSIXErrorDomain 1)");
+    assert_eq!(sm_reason("x/../y z", 99), "error (x..yz 99)", "only a plain domain name reaches the log");
+    assert_eq!(macos_outcome(Ok(()), 1), State::On);
+    assert_eq!(
+        macos_outcome(Ok(()), 2),
+        State::NeedsApproval,
+        "registered, waiting for the person in Login Items"
+    );
+    assert_eq!(
+        macos_outcome(Err(("SMAppServiceErrorDomain".into(), 12)), 0),
+        State::On,
+        "already registered is success"
+    );
+    assert_eq!(
+        macos_outcome(Err(("SMAppServiceErrorDomain".into(), 1)), 1),
+        State::On,
+        "the system's own status wins"
+    );
+    assert_eq!(
+        macos_outcome(Err(("SMAppServiceErrorDomain".into(), 3)), 0),
+        State::Failed("invalid_signature (SMAppServiceErrorDomain 3)".into())
+    );
+    assert_eq!(macos_state(1, true), State::On);
+    assert_eq!(macos_state(2, true), State::NeedsApproval);
+    assert_eq!(macos_state(0, true), State::OffInSystem, "turned off in System Settings stays off");
+    assert!(attempt_needed(false, false, false));
+    assert!(!attempt_needed(false, true, false), "registered once");
+    assert!(!attempt_needed(false, false, true), "a failure is not retried at every start");
+    assert!(!attempt_needed(true, false, false), "development builds never register");
+    assert_eq!(decide(true, false, None), Some(State::NotInDev));
+    assert_eq!(decide(false, false, Some("x".into())), Some(State::Failed("x".into())));
+    assert_eq!(decide(false, true, None), None);
+    assert_eq!(
+        serde_json::to_value(State::Failed("r".into())).unwrap(),
+        serde_json::json!({ "state": "failed", "reason": "r" })
+    );
+    assert_eq!(
+        serde_json::to_value(State::NeedsApproval).unwrap(),
+        serde_json::json!({ "state": "needs_approval" })
+    );
+    let line: Value = serde_json::from_str(&engram_world_desktop::logs::line_with(
+        "autostart_failed",
+        &[("reason", "r".into()), ("event", "x".into())],
+    ))
+    .unwrap();
+    assert_eq!(
+        (line["event"].as_str(), line["reason"].as_str(), line["source"].as_str()),
+        (Some("autostart_failed"), Some("r"), Some("desktop"))
+    );
+    let hooks = text("windows/hooks.nsh");
+    assert!(hooks.contains("IfErrors 0 +5") && hooks.contains(".autostart-failed"));
+    assert!(text("linux/postrm.sh").contains(".autostart-failed"));
+}

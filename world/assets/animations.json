@@ -12,6 +12,7 @@
     {"id": "error", "group": "general", "item": null, "enter": 0.8, "loop": 1.6, "exit": 0.9, "held": null},
     {"id": "denied", "group": "general", "item": null, "enter": 0.2, "loop": 1.4, "exit": 0.4, "held": null},
     {"id": "stopped", "group": "general", "item": null, "enter": 0.5, "loop": 2, "exit": 0.4, "held": null},
+    {"id": "engram_reply", "group": "general", "item": null, "enter": 0.6, "loop": 3.4, "exit": 0.6, "held": null},
     {"id": "eat", "group": "activity", "item": "synthesizer_food", "enter": 12.63, "loop": 3.2, "exit": 3, "held": "meal", "stops": ["synthesizer_food", "dining_table"]},
     {"id": "drink", "group": "activity", "item": "synthesizer_food", "enter": 2.6, "loop": 3.4, "exit": 2.2, "held": "tall_glass"},
     {"id": "sleep", "group": "activity", "item": "bed", "enter": 4.6, "loop": 4, "exit": 4, "held": null},
