@@ -181,7 +181,7 @@
    "text": "The world runs no model and keeps no personality or main memory; answers come from BlackShard's API and the profile is read from BlackShard.",
    "impl": [
     {
-     "at": "server/src/blackshard.rs:196",
+     "at": "server/src/blackshard.rs:222",
      "has": "pub async fn stream_chat"
     },
     {
@@ -629,7 +629,7 @@
      "has": "pub async fn ask_blackshard"
     },
     {
-     "at": "server/src/blackshard.rs:196",
+     "at": "server/src/blackshard.rs:222",
      "has": "pub async fn stream_chat"
     }
    ],
@@ -7419,7 +7419,7 @@
    "text": "The liveness probe does not count against the per-minute limit.",
    "impl": [
     {
-     "at": "server/src/blackshard.rs:76",
+     "at": "server/src/blackshard.rs:102",
      "has": "pub async fn models"
     },
     {
@@ -8323,7 +8323,7 @@
      "has": "let Some"
     },
     {
-     "at": "server/src/blackshard.rs:196",
+     "at": "server/src/blackshard.rs:222",
      "has": "pub async fn stream_chat"
     }
    ],
@@ -8405,7 +8405,7 @@
      "has": "fn chat_body"
     },
     {
-     "at": "server/src/blackshard.rs:206",
+     "at": "server/src/blackshard.rs:232",
      "has": "let sending"
     }
    ],
@@ -9537,11 +9537,11 @@
    "text": "BlackShard's own wake and triggers are not managed from the world.",
    "impl": [
     {
-     "at": "server/src/blackshard.rs:77",
+     "at": "server/src/blackshard.rs:103",
      "has": "let mut"
     },
     {
-     "at": "server/src/blackshard.rs:206",
+     "at": "server/src/blackshard.rs:232",
      "has": "let sending"
     },
     {
@@ -9583,7 +9583,7 @@
    "text": "Chat memory copies BlackShard's summary.rs scheme and ai.json agent.summary wording.",
    "impl": [
     {
-     "at": "server/src/memory.rs:550",
+     "at": "server/src/memory.rs:542",
      "has": "pub async fn summarize"
     },
     {
@@ -9610,7 +9610,7 @@
      "has": "pub fn due_after_turn"
     },
     {
-     "at": "server/src/memory.rs:679",
+     "at": "server/src/memory.rs:671",
      "has": "pub async fn keep_memory"
     }
    ],
@@ -9657,7 +9657,7 @@
      "has": "pub fn add_part"
     },
     {
-     "at": "server/src/memory.rs:601",
+     "at": "server/src/memory.rs:593",
      "has": "let wrote"
     }
    ],
@@ -9717,7 +9717,7 @@
    "text": "The first message stays outside the compaction summary and is still sent.",
    "impl": [
     {
-     "at": "server/src/memory.rs:659",
+     "at": "server/src/memory.rs:651",
      "has": "let wrote"
     },
     {
@@ -9760,7 +9760,7 @@
    "text": "The folded part is merged with the previous compact summary into one summary.",
    "impl": [
     {
-     "at": "server/src/memory.rs:626",
+     "at": "server/src/memory.rs:618",
      "has": "let input"
     }
    ],
@@ -9796,7 +9796,7 @@
    "text": "Original messages are never deleted by compaction.",
    "impl": [
     {
-     "at": "server/src/memory.rs:609",
+     "at": "server/src/memory.rs:601",
      "has": "pub async fn compact"
     }
    ],
@@ -9906,7 +9906,7 @@
    "text": "Summary requests use world_kind summary, tool_choice none, and the instruction says not to use tools.",
    "impl": [
     {
-     "at": "server/src/memory.rs:533",
+     "at": "server/src/memory.rs:525",
      "has": "async fn write_memory"
     },
     {
@@ -9931,7 +9931,7 @@
    "text": "Summaries also run while the world is closed.",
    "impl": [
     {
-     "at": "server/src/memory.rs:702",
+     "at": "server/src/memory.rs:694",
      "has": "pub async fn memory_sweep"
     }
    ],
@@ -9965,7 +9965,7 @@
    "text": "A failed summary changes nothing and is tried again at the next scan.",
    "impl": [
     {
-     "at": "server/src/memory.rs:593",
+     "at": "server/src/memory.rs:585",
      "has": "let Some"
     }
    ],
@@ -11484,7 +11484,7 @@
    "text": "The server validates the key with BlackShard via GET /v1/models.",
    "impl": [
     {
-     "at": "server/src/blackshard.rs:151",
+     "at": "server/src/blackshard.rs:177",
      "has": "pub async fn check_key"
     }
    ],
@@ -11502,7 +11502,7 @@
    "text": "Key expiry, revocation and rate limit are BlackShard's key settings; a key BlackShard refuses opens no world.",
    "impl": [
     {
-     "at": "server/src/blackshard.rs:151",
+     "at": "server/src/blackshard.rs:177",
      "has": "pub async fn check_key"
     },
     {
@@ -15613,7 +15613,7 @@
      "has": "let _"
     },
     {
-     "at": "server/src/memory.rs:517",
+     "at": "server/src/memory.rs:509",
      "has": "let _"
     }
    ],
@@ -16012,7 +16012,7 @@
      "has": "let api"
     },
     {
-     "at": "server/src/blackshard.rs:116",
+     "at": "server/src/blackshard.rs:142",
      "has": "pub async fn mcp_service"
     }
    ],

@@ -19,6 +19,7 @@ mod protocol;
 mod restart;
 mod screen;
 mod setup;
+mod stream;
 
 use serde_json::{json, Value};
 

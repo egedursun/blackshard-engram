@@ -197,7 +197,7 @@ impl App {
             rules,
             db: Mutex::new(conn),
             sealer,
-            http: reqwest::Client::new(),
+            http: crate::blackshard::client(&rules),
             log,
             links: Mutex::new(links),
             pending: Mutex::new(HashMap::new()),
