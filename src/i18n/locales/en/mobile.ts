@@ -124,6 +124,8 @@ export const mobile: typeof tr = {
     ],
     scannerTitle: "Scan the code on the desktop",
     scannerHint: "Bring the code inside the frame.",
+    torchOn: "Turn on the light",
+    torchOff: "Turn off the light",
     cameraDenied: "The camera couldn't be reached. Allow camera access for this site in the browser settings.",
     cameraMissing: "No usable camera was found on this device.",
     notTicket: "This isn't a BlackShard pairing code.",
