@@ -185,13 +185,13 @@ pub fn watch(app: Arc<App>) {
     tokio::spawn(async move {
         let every = Duration::from_millis(app.rules.profile_every_ms);
         loop {
-            tokio::time::sleep(every).await;
             for link in app.links() {
                 let probe = store::probe_key(&app.db(), link.id).ok().flatten();
                 if let Some(key) = probe.and_then(|(_, sealed)| app.sealer.open(&sealed)) {
                     app.refresh_profile(link.id, &key).await;
                 }
             }
+            tokio::time::sleep(every).await;
         }
     });
 }

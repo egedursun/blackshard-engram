@@ -79,12 +79,16 @@ pub async fn start_serving(rules: Rules, screen: axum::Router) -> TestWorld {
 }
 
 pub async fn start_on(rules: Rules, path: std::path::PathBuf, runtime: &tokio::runtime::Runtime) -> TestWorld {
+    start_on_with(rules, path, runtime, Box::new(vault::Memory::fresh())).await
+}
+
+pub async fn start_on_with(rules: Rules, path: std::path::PathBuf, runtime: &tokio::runtime::Runtime, keys: Box<dyn vault::Vault>) -> TestWorld {
     let (tx, rx) = tokio::sync::oneshot::channel();
     runtime.spawn(async move {
         let conn = db::open(&path).unwrap();
         let logs = Arc::new(Memory::default());
         let sink: Arc<dyn Sink> = logs.clone();
-        let app = App::new(conn, &vault::Memory::fresh(), rules, sink).unwrap();
+        let app = App::new(conn, keys.as_ref(), rules, sink).unwrap();
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = http::serve(Arc::clone(&app), listener).await.unwrap();
         let _ = tx.send((app, addr, logs));

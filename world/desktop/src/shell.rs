@@ -107,14 +107,17 @@ fn vault() -> Box<dyn Vault> {
     #[cfg(feature = "probe")]
     return crate::probe::vault();
     #[cfg(not(feature = "probe"))]
-    Box::new(engram_world_server::vault::Keychain)
+    engram_world_server::vault::system()
 }
 
-fn keys() -> (Box<dyn KeyStore>, bool) {
-    #[cfg(feature = "probe")]
-    return (Box::new(bridge::Memory::default()), true);
-    #[cfg(not(feature = "probe"))]
-    bridge::system_keys()
+#[cfg(feature = "probe")]
+fn keys<R: Runtime>(_app: &AppHandle<R>, _data: &Path) -> (Box<dyn KeyStore>, bool) {
+    (Box::new(bridge::Memory::default()), true)
+}
+
+#[cfg(not(feature = "probe"))]
+fn keys<R: Runtime>(app: &AppHandle<R>, data: &Path) -> (Box<dyn KeyStore>, bool) {
+    bridge::system_keys(app.try_state::<Running>().and_then(|r| r.app()), data)
 }
 
 fn start<R: Runtime>(app: &AppHandle<R>) {
@@ -123,8 +126,10 @@ fn start<R: Runtime>(app: &AppHandle<R>) {
         Ok(place) => place,
         Err(failure) => return refuse(app, lang, &failure),
     };
-    let (store, kept) = keys();
+    let mut kept = true;
     let launched = launch(app, &place, vault().as_ref()).and_then(|url| {
+        let (store, persistent) = keys(app, &place.data);
+        kept = persistent;
         let bridge = Bridge::new(store, Box::new(bridge::System(app.clone())), &place.data);
         let bridge = if kept { bridge } else { bridge.session_only() };
         connect(app, bridge).map_err(|e| Failure::Listen(e.to_string()))?;

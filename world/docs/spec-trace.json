@@ -1397,27 +1397,27 @@
    "text": "The server is Rust using axum, rmcp, rusqlite, tokio, zstd and tiktoken-rs.",
    "impl": [
     {
-     "at": "server/Cargo.toml:31",
+     "at": "server/Cargo.toml:32",
      "has": "axum ="
     },
     {
-     "at": "server/Cargo.toml:37",
+     "at": "server/Cargo.toml:38",
      "has": "rmcp ="
     },
     {
-     "at": "server/Cargo.toml:38",
+     "at": "server/Cargo.toml:39",
      "has": "rusqlite ="
     },
     {
-     "at": "server/Cargo.toml:42",
+     "at": "server/Cargo.toml:43",
      "has": "tiktoken-rs = \"0.12\""
     },
     {
-     "at": "server/Cargo.toml:43",
+     "at": "server/Cargo.toml:44",
      "has": "tokio ="
     },
     {
-     "at": "server/Cargo.toml:47",
+     "at": "server/Cargo.toml:48",
      "has": "zstd ="
     }
    ],
@@ -1506,11 +1506,11 @@
    "text": "The desktop package is Tauri 2 and carries both the server and this computer's screen.",
    "impl": [
     {
-     "at": "desktop/Cargo.toml:37",
+     "at": "desktop/Cargo.toml:39",
      "has": "tauri ="
     },
     {
-     "at": "desktop/src/shell.rs:354",
+     "at": "desktop/src/shell.rs:359",
      "has": "pub fn launch"
     },
     {
@@ -1532,15 +1532,15 @@
    "text": "Closing the window hides it and the server keeps running behind a tray icon.",
    "impl": [
     {
-     "at": "desktop/src/shell.rs:170",
+     "at": "desktop/src/shell.rs:175",
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:751",
+     "at": "desktop/src/shell.rs:756",
      "has": "pub fn on_event"
     },
     {
-     "at": "desktop/src/shell.rs:542",
+     "at": "desktop/src/shell.rs:547",
      "has": "fn install_tray"
     }
    ],
@@ -1558,11 +1558,11 @@
    "text": "Quitting the app stops the server.",
    "impl": [
     {
-     "at": "desktop/src/shell.rs:751",
+     "at": "desktop/src/shell.rs:756",
      "has": "pub fn on_event"
     },
     {
-     "at": "desktop/src/shell.rs:782",
+     "at": "desktop/src/shell.rs:787",
      "has": "pub fn stop"
     }
    ],
@@ -5666,7 +5666,7 @@
      "has": "pub fn affects"
     },
     {
-     "at": "server/src/rules.rs:411",
+     "at": "server/src/rules.rs:412",
      "has": "pub const NONE_AFFECTED"
     }
    ],
@@ -6896,7 +6896,7 @@
      "has": "fn new_act"
     },
     {
-     "at": "server/src/rules.rs:410",
+     "at": "server/src/rules.rs:411",
      "has": "pub const SELF_SOURCE"
     }
    ],
@@ -7593,7 +7593,7 @@
      "has": "actors.insert("
     },
     {
-     "at": "server/src/rules.rs:400",
+     "at": "server/src/rules.rs:401",
      "has": "pub const AGENT_HOME"
     }
    ],
@@ -9054,7 +9054,7 @@
      "has": "pub fn after"
     },
     {
-     "at": "server/src/rules.rs:423",
+     "at": "server/src/rules.rs:424",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -10751,7 +10751,7 @@
      "has": "pub fn set_wake"
     },
     {
-     "at": "server/src/rules.rs:423",
+     "at": "server/src/rules.rs:424",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -11335,7 +11335,7 @@
    "text": "The secret is generated randomly per connection and entered in BlackShard when adding the server.",
    "impl": [
     {
-     "at": "server/src/vault.rs:166",
+     "at": "server/src/vault.rs:288",
      "has": "pub fn secret"
     },
     {
@@ -11450,11 +11450,11 @@
    "text": "The screen keeps the person's key in the OS keychain in the desktop app, and only for the browser session in a browser.",
    "impl": [
     {
-     "at": "desktop/src/bridge.rs:43",
+     "at": "desktop/src/bridge.rs:45",
      "has": "let entry"
     },
     {
-     "at": "desktop/src/bridge.rs:257",
+     "at": "desktop/src/bridge.rs:381",
      "has": "fn screen_key_store"
     },
     {
@@ -11707,11 +11707,11 @@
    "text": "API keys are stored encrypted with a master key kept in the OS keychain.",
    "impl": [
     {
-     "at": "server/src/vault.rs:86",
+     "at": "server/src/vault.rs:190",
      "has": "impl Vault"
     },
     {
-     "at": "server/src/vault.rs:135",
+     "at": "server/src/vault.rs:257",
      "has": "pub fn seal"
     }
    ],
@@ -16602,7 +16602,7 @@
      "has": "async fn live"
     },
     {
-     "at": "server/src/rules.rs:411",
+     "at": "server/src/rules.rs:412",
      "has": "pub const NONE_AFFECTED"
     }
    ],
@@ -16995,7 +16995,7 @@
      "has": "let external"
     },
     {
-     "at": "server/src/rules.rs:402",
+     "at": "server/src/rules.rs:403",
      "has": "pub const PLASMA_CORE"
     }
    ],
@@ -17634,7 +17634,7 @@
      "has": "priority_app_chat:"
     },
     {
-     "at": "server/src/rules.rs:434",
+     "at": "server/src/rules.rs:435",
      "has": "assert!(RULES.priority_chat <"
     },
     {
@@ -17655,11 +17655,11 @@
    "text": "Closing the window keeps the server running; quitting the app stops it.",
    "impl": [
     {
-     "at": "desktop/src/shell.rs:170",
+     "at": "desktop/src/shell.rs:175",
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:751",
+     "at": "desktop/src/shell.rs:756",
      "has": "pub fn on_event"
     }
    ],
@@ -17677,11 +17677,11 @@
    "text": "Storage is SQLite and the desktop app is Tauri 2.",
    "impl": [
     {
-     "at": "server/Cargo.toml:38",
+     "at": "server/Cargo.toml:39",
      "has": "rusqlite ="
     },
     {
-     "at": "desktop/Cargo.toml:37",
+     "at": "desktop/Cargo.toml:39",
      "has": "tauri ="
     }
    ],
