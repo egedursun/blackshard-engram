@@ -268,12 +268,12 @@ describe("dictation", () => {
     Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia: async () => ({ getTracks: () => [{ stop: () => undefined }] }) }, configurable: true });
     const r = await rig();
     r.push(snapshot());
-    r.api.transcribe.mockRejectedValueOnce(new ApiError(503, { code: "speech_model_missing", tr: "Sesle yazmak için BlackShard'da konuşma modelini indir: Ayarlar › Ses.", en: "To dictate, download the speech model in BlackShard: Settings › Voice." }));
+    r.api.transcribe.mockRejectedValueOnce(new ApiError(503, { code: "speech_model_missing", tr: "Sesle yazmak için ses tanıma modelini BlackShard'da Genel sayfasından kur.", en: "To dictate, install the speech model in BlackShard on the Overview page." }));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Sesle yaz" })));
     await settle();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Yazıya dök" })));
     await settle(10);
-    expect(r.$("[data-mic-error]")!.textContent).toContain("konuşma modelini indir");
+    expect(r.$("[data-mic-error]")!.textContent).toContain("Genel sayfasından kur");
     expect(screen.queryByRole("button", { name: "Sesle yaz" })).toBeNull();
   });
 

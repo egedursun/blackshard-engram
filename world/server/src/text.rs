@@ -180,8 +180,8 @@ fn words(code: Code) -> (&'static str, &'static str) {
         Code::UnknownMessage => ("Bu mesaj yok ya da yeniden denenemez.", "There is no such message, or it can't be tried again."),
         Code::UnknownFile => ("Bu dosya yok.", "There is no such file."),
         Code::SpeechModelMissing => (
-            "Sesle yazmak için BlackShard'da konuşma modelini indir: Ayarlar › Ses.",
-            "To dictate, download the speech model in BlackShard: Settings › Voice.",
+            "Sesle yazmak için ses tanıma modelini BlackShard'da Genel sayfasından kur.",
+            "To dictate, install the speech model in BlackShard on the Overview page.",
         ),
         Code::TranscribeUnsupported => (
             "Bu BlackShard sürümü sesi yazıya dökemiyor. Sesle yazmak için BlackShard'ı güncelle.",

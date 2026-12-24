@@ -39,7 +39,7 @@ async fn a_missing_speech_model_and_an_older_blackshard_each_get_words_the_perso
     sc.fake.hear(Hearing::NoModel);
     let (status, body) = post(&sc, "en", "audio/ogg", b"OggS").await;
     assert_eq!((status, body["error"]["code"].as_str()), (503, Some("speech_model_missing")));
-    assert!(body["error"]["tr"].as_str().unwrap().contains("konuşma modelini"));
+    assert!(body["error"]["tr"].as_str().unwrap().contains("Genel sayfasından"));
     sc.fake.hear(Hearing::Absent);
     let (status, body) = post(&sc, "en", "audio/ogg", b"OggS").await;
     assert_eq!((status, body["error"]["code"].as_str()), (503, Some("transcribe_unsupported")));
