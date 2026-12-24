@@ -54,6 +54,7 @@ pub enum State {
     NeedsApproval,
     OffInSystem,
     Failed(String),
+    SignedOnly,
     NotInDev,
     Unsupported,
 }
@@ -175,6 +176,14 @@ fn enable<R: Runtime>(_app: &AppHandle<R>) -> State {
     State::Unsupported
 }
 
+pub fn shown(reason: String) -> State {
+    if reason.starts_with("invalid_signature") {
+        State::SignedOnly
+    } else {
+        State::Failed(reason)
+    }
+}
+
 pub fn decide(dev: bool, registered: bool, failed: Option<String>) -> Option<State> {
     if dev {
         return Some(State::NotInDev);
@@ -182,7 +191,7 @@ pub fn decide(dev: bool, registered: bool, failed: Option<String>) -> Option<Sta
     if registered {
         return None;
     }
-    failed.map(State::Failed)
+    failed.map(shown)
 }
 
 pub fn attempt_needed(dev: bool, registered: bool, failed: bool) -> bool {

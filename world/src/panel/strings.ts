@@ -273,6 +273,7 @@ export const STRINGS = {
   autostartNeedsApproval: { tr: "Onay bekliyor: Sistem Ayarları › Genel › Oturum Açılış Öğeleri'nde Engram World'e izin ver.", en: "Waiting for approval: allow Engram World in System Settings › General › Login Items." },
   autostartOffInSystem: { tr: "Sistem ayarlarında kapatılmış. Açmak için oturum açılış öğelerinden yeniden etkinleştir.", en: "Turned off in the system settings. Turn it back on in your login items." },
   autostartFailed: { tr: "Açılamadı ({reason}). Her açılışta yeniden denenmez.", en: "Could not be turned on ({reason}). It is not retried at every start." },
+  autostartSignedOnly: { tr: "Girişte başlatma yalnızca imzalı sürümlerde çalışır. Bu yerel derleme imzasız (ad-hoc), macOS onu oturum açılış öğesi olarak kabul etmiyor; imzalı sürümü kurduğunda kendiliğinden açılır.", en: "Start at login works only in signed releases. This local build is unsigned (ad-hoc), and macOS does not accept it as a login item; it turns on by itself once the signed release is installed." },
   autostartNotInDev: { tr: "Geliştirme derlemelerinde kapalı.", en: "Off in development builds." },
   autostartUnsupported: { tr: "Bu sistemde desteklenmiyor.", en: "Not supported on this system." },
   autostartRetry: { tr: "Yeniden dene", en: "Try again" },

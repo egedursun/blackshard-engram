@@ -87,7 +87,7 @@ export function desktopPermission(invoke: Invoke, onDenied: () => void = () => {
   };
 }
 
-export type Autostart = { state: "on" | "needs_approval" | "off_in_system" | "failed" | "not_in_dev" | "unsupported"; reason?: string };
+export type Autostart = { state: "on" | "needs_approval" | "off_in_system" | "failed" | "signed_only" | "not_in_dev" | "unsupported"; reason?: string };
 
 export function desktopAutostart(invoke: Invoke): (retry?: boolean) => Promise<Autostart | null> {
   return (retry = false) => invoke<Autostart>("screen_autostart", { retry }).then(

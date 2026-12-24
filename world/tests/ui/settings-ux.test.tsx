@@ -184,6 +184,18 @@ describe("settings that guide and protect", () => {
     expect(document.querySelector("[data-autostart]")!.textContent).toContain("Açık");
   });
 
+  it("says plainly that a local unsigned build cannot start at login, with nothing to retry", async () => {
+    const autostart = vi.fn(async () => ({ state: "signed_only" as const }));
+    const r = await rig({ setup: SETUP, settings: LIFE, deps: { autostart } });
+    r.push(snapshot());
+    act(() => r.c.openSettings("connections"));
+    await waitFor(() => expect(document.querySelector("[data-autostart]")).not.toBeNull());
+    const field = document.querySelector("[data-autostart]") as HTMLElement;
+    expect(field.dataset.autostart).toBe("signed_only");
+    expect(field.textContent).toContain("Girişte başlatma yalnızca imzalı sürümlerde çalışır");
+    expect(within(field).queryByRole("button")).toBeNull();
+  });
+
   it("leaves the start-at-login field out in a browser", async () => {
     await openSettings("connections");
     expect(document.querySelector("[data-autostart]")).toBeNull();
