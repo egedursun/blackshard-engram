@@ -15,6 +15,7 @@ import { EFFORTS, effortShown } from "../../src/panel/settings";
 import { robotLine, tasksOf } from "../../src/panel/made";
 import { dueOf } from "../../src/panel/tasks";
 import { avatarSeed } from "../../src/panel/engram";
+import { COACH_KEY } from "../../src/panel/status";
 import { t } from "../../src/panel/strings";
 import { INFO } from "../../src/panel/info-copy";
 import { seriousViolations } from "./axe";
@@ -186,8 +187,22 @@ describe("8. naming", () => {
     await waitFor(() => expect(r.c.ui.keyPerson).toBe(true));
     expect(r.$("[data-key-person-hint]")!.textContent).toContain("Deniz bu anahtarı kullananı");
     const en = Object.values((await import("../../src/panel/strings")).STRINGS).map((v) => (v as { en: string }).en);
-    expect(en.filter((s) => /\bthe agent\b|\bengram\b/i.test(s.replace(/Engram World/g, "")))).toEqual([]);
-    expect(t("tr", "engramWho")).toBe("Bu bağlantının ajanı");
+    expect(en.filter((s) => /\bthe agent\b/i.test(s))).toEqual([]);
+  });
+
+  it("keeps the engram's identity line as “BlackShard engramı” / “BlackShard engram” on the status card and the empty state", async () => {
+    localStorage.setItem(COACH_KEY, "1");
+    const r = await rig({ conversations: [] });
+    r.push(snapshot(named("Deniz")));
+    await settle();
+    expect(r.$("[data-status-card]")!.textContent).toContain("BlackShard engramı");
+    expect(r.$("[data-fresh]")!.textContent).toContain("BlackShard engramı");
+    expect(t("tr", "engramWho")).toBe("Bu bağlantının engramı");
+    act(() => r.c.setLang("en"));
+    expect(r.$("[data-status-card]")!.textContent).toContain("BlackShard engram");
+    expect(r.$("[data-status-card]")!.textContent).not.toContain("BlackShard agent");
+    expect(r.$("[data-fresh]")!.textContent).toContain("BlackShard engram");
+    expect(t("en", "worldWhat")).toContain("engram");
   });
 });
 

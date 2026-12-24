@@ -22,7 +22,7 @@ import { cn } from "../ui/utils";
 import { Composer } from "./composer";
 import type { Row } from "./controller";
 import { useController, usePanel, useTr } from "./hooks";
-import { aboutEngram, agentOf, nameOf, useEngram } from "./engram";
+import { aboutEngram, nameOf, useEngram } from "./engram";
 import { MessageRow } from "./message-row";
 import { Approvals } from "./approvals";
 import { LibraryButton, TasksButton } from "./made-buttons";
@@ -107,7 +107,7 @@ function Header({ docked, listOpen, onToggleList }: { docked: boolean; listOpen:
   const unread = usePanel((p) => p.state.unread);
   const engram = useEngram();
   const engramName = usePanel(nameOf);
-  const avatarName = usePanel(agentOf);
+  const avatarName = engramName || "Engram";
   const shown = title || tr("fresh");
   const menu = useMemo(
     () =>
@@ -165,7 +165,6 @@ function Fresh() {
   const lang = usePanel((p) => p.ui.lang);
   const engram = useEngram();
   const name = usePanel(nameOf);
-  const agent = usePanel(agentOf);
   const ui = useUi();
   const speaker = usePanel((p) => p.ui.speaker);
   const keyPerson = usePanel((p) => p.ui.keyPerson);
@@ -173,7 +172,7 @@ function Fresh() {
     <div data-fresh className="mx-auto flex max-w-[440px] flex-col items-center pt-[10vh] text-center">
       <span className="relative grid size-20 place-items-center">
         <span className="absolute inset-0 rounded-[22px] bg-gradient-to-br from-brand-violet/45 to-brand-cyan/35 blur-xl" />
-        <EngramAvatar name={name || agent} photo={engram?.photo} enlarge={ui.media.enlarge(name || agent)} className="relative size-20 rounded-[22px] text-[26px]" />
+        <EngramAvatar name={name || "Engram"} photo={engram?.photo} enlarge={ui.media.enlarge(name || "Engram")} className="relative size-20 rounded-[22px] text-[26px]" />
       </span>
       <h2 data-fresh-greeting className="mt-5 text-[20px] font-semibold tracking-tight text-foreground">
         {name ? (
