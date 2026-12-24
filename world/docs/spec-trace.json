@@ -185,7 +185,7 @@
      "has": "pub async fn stream_chat"
     },
     {
-     "at": "server/src/profile.rs:273",
+     "at": "server/src/profile.rs:276",
      "has": "pub async fn refresh_profile"
     }
    ],
@@ -514,7 +514,7 @@
    "text": "The same server is added to each profile with its own header; the calling profile is known from the header.",
    "impl": [
     {
-     "at": "server/src/http.rs:95",
+     "at": "server/src/http.rs:97",
      "has": "async fn mcp_gate"
     },
     {
@@ -535,7 +535,7 @@
    "text": "There is no separate user system; signing in is the person's BlackShard API key.",
    "impl": [
     {
-     "at": "server/src/http.rs:116",
+     "at": "server/src/http.rs:118",
      "has": "async fn login"
     },
     {
@@ -11340,7 +11340,7 @@
    "text": "The MCP endpoint requires the secret Authorization: Bearer header on every request.",
    "impl": [
     {
-     "at": "server/src/http.rs:95",
+     "at": "server/src/http.rs:97",
      "has": "async fn mcp_gate"
     }
    ],
@@ -11379,7 +11379,7 @@
    "text": "A wrong or missing MCP header gets 401.",
    "impl": [
     {
-     "at": "server/src/http.rs:108",
+     "at": "server/src/http.rs:110",
      "has": "None ="
     }
    ],
@@ -11401,7 +11401,7 @@
      "has": "pub struct LoginRequest"
     },
     {
-     "at": "server/src/http.rs:116",
+     "at": "server/src/http.rs:118",
      "has": "async fn login"
     }
    ],
@@ -11510,7 +11510,7 @@
    "text": "In a browser the key/session lasts only for the browser session (session cookie, key never stored client-side).",
    "impl": [
     {
-     "at": "server/src/http.rs:67",
+     "at": "server/src/http.rs:69",
      "has": "None ="
     }
    ],
@@ -11804,7 +11804,7 @@
    "text": "The Origin header is checked on WebSocket and HTTP requests.",
    "impl": [
     {
-     "at": "server/src/http.rs:86",
+     "at": "server/src/http.rs:88",
      "has": "async fn origin_gate"
     },
     {
@@ -12652,11 +12652,11 @@
    "text": "POST /api/login checks connection and key and sets an HttpOnly, SameSite=Strict cookie.",
    "impl": [
     {
-     "at": "server/src/http.rs:116",
+     "at": "server/src/http.rs:118",
      "has": "async fn login"
     },
     {
-     "at": "server/src/http.rs:63",
+     "at": "server/src/http.rs:65",
      "has": "pub fn session_cookie"
     }
    ],
@@ -12682,7 +12682,7 @@
      "has": "pub fn new_session"
     },
     {
-     "at": "server/src/http.rs:71",
+     "at": "server/src/http.rs:73",
      "has": "pub fn signed_in"
     }
    ],
@@ -12699,7 +12699,7 @@
    "text": "The cookie ends with the screen session (no Max-Age) or when the key becomes invalid.",
    "impl": [
     {
-     "at": "server/src/http.rs:67",
+     "at": "server/src/http.rs:69",
      "has": "None ="
     },
     {
@@ -12707,11 +12707,11 @@
      "has": "pub fn end_key_sessions"
     },
     {
-     "at": "server/src/http.rs:63",
+     "at": "server/src/http.rs:65",
      "has": "pub fn session_cookie"
     },
     {
-     "at": "server/src/http.rs:178",
+     "at": "server/src/http.rs:179",
      "has": "[(SET_COOKIE, session_cookie(&app, None))],"
     }
    ],
@@ -12732,7 +12732,7 @@
    "text": "GET /api/connections lists connection names for sign-in.",
    "impl": [
     {
-     "at": "server/src/http.rs:186",
+     "at": "server/src/http.rs:184",
      "has": "async fn connections"
     },
     {
@@ -12740,7 +12740,7 @@
      "has": "pub fn may_see_photo"
     },
     {
-     "at": "server/src/http.rs:219",
+     "at": "server/src/http.rs:217",
      "has": "pub fn from_screen"
     },
     {
@@ -15994,7 +15994,7 @@
    "text": "BlackShard opens two MCP sessions (hooks and ordinary tools); the server counts both as one connection.",
    "impl": [
     {
-     "at": "server/src/http.rs:95",
+     "at": "server/src/http.rs:97",
      "has": "async fn mcp_gate"
     },
     {
@@ -16597,7 +16597,7 @@
      "has": "return Ok(failed(Code::McpUnauthorized,"
     },
     {
-     "at": "server/src/http.rs:79",
+     "at": "server/src/http.rs:81",
      "has": "error:"
     }
    ],
@@ -17590,7 +17590,7 @@
      "has": "Err(rusqlite::Error::SqliteFailure(e,"
     },
     {
-     "at": "server/src/http.rs:42",
+     "at": "server/src/http.rs:44",
      "has": "Code::AppChatsTaken =>"
     }
    ],
@@ -17630,7 +17630,7 @@
    "text": "The MCP endpoint requires a secret header, and listening beyond loopback requires TLS.",
    "impl": [
     {
-     "at": "server/src/http.rs:95",
+     "at": "server/src/http.rs:97",
      "has": "async fn mcp_gate"
     },
     {
