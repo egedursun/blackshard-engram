@@ -7,6 +7,7 @@ import { cn } from "../utils";
 import { CodeBlock } from "./code-block";
 import { DrawingCard, FileCard, SongCard } from "./media";
 import { fileOf, safeLink, type FileRef } from "./files";
+import { CitationLink, useCitation } from "./sources";
 
 const REMARK_PLUGINS = [remarkGfm];
 
@@ -23,6 +24,16 @@ function ExternalLink({ href, children }: { href: string; children: ReactNode })
     <a href={href} target="_blank" rel="noopener noreferrer nofollow" title={href} className="cursor-pointer text-brand-cyan underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none">
       {children}
     </a>
+  );
+}
+
+function WebLink({ href, children }: { href: string; children: ReactNode }) {
+  const cited = useCitation(href);
+  if (cited === undefined) return <ExternalLink href={href}>{children}</ExternalLink>;
+  return (
+    <CitationLink href={href} title={cited}>
+      {children}
+    </CitationLink>
   );
 }
 
@@ -63,7 +74,7 @@ const components: Components = {
     const target = safeLink(href);
     if (!target) return <span className="text-foreground/90">{children}</span>;
     if (target.startsWith("/api/files/")) return <FileLink href={target} label={textOf(children)} image={false} />;
-    return <ExternalLink href={target}>{children}</ExternalLink>;
+    return <WebLink href={target}>{children}</WebLink>;
   },
   img: ({ src, alt }) => <Img src={src} alt={alt} />,
   ul: ({ children }) => <ul className="my-2.5 list-disc space-y-1 pl-5 marker:text-muted-foreground">{children}</ul>,

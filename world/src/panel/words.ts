@@ -1,6 +1,7 @@
 import { ACTIVITIES, ITEMS, NEEDS, toolName } from "../names";
 import { UI } from "../ui/i18n";
 import { humanKey } from "../ui/chat/trace";
+import { TOOL_WORDS } from "../ui/chat/tool-words";
 import type { Lang } from "./strings";
 
 const KEYS: Record<string, { tr: string; en: string }> = {
@@ -58,7 +59,8 @@ const KEYS: Record<string, { tr: string; en: string }> = {
 };
 
 export function keyLabel(lang: Lang): (key: string) => string {
-  return (key) => KEYS[key]?.[lang] ?? (lang === "en" ? humanKey(key) : humanKey(key));
+  const fields = TOOL_WORDS[lang].fields as Record<string, string>;
+  return (key) => KEYS[key]?.[lang] ?? fields[key] ?? humanKey(key);
 }
 
 export function valueLabel(lang: Lang): (value: string) => string {

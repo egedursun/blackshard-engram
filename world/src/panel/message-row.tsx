@@ -217,7 +217,7 @@ function AgentMessage({ m, streaming, name, photo, head, tail }: { m: MessageVie
           </span>
         )}
         {m.job_id ? (
-          <AgentWork job={m.job_id} live={live}>
+          <AgentWork job={m.job_id} live={live} text={m.text}>
         {silent ? (
           <p className="flex items-center gap-2 text-[13px] text-muted-foreground italic">
             <MessageSquareOff className="size-4 shrink-0" /> {tr("silent")}

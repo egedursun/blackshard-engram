@@ -63,24 +63,23 @@ describe("media in agent messages, ported from BlackShard's chat", () => {
   it("keeps tool steps folded, names them for people and loads the whole input when opened", async () => {
     const load = vi.fn(async () => ({ input: '{"query":"uzun"}', result: "tam sonuç" }));
     render(<Trace live={false} load={load} steps={[{ id: 7, name: "web_search", title: "Web araması", status: "done", took: "3 s", input: '{"query":"ku', result: "kısa", shortened: true }]} />);
-    const head = screen.getByRole("button", { name: /Worked · 1 step/ });
+    const head = screen.getByRole("button", { name: /Researched the web · 1 step · 1 web step/ });
     expect(head.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByRole("button", { name: /Web araması/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Searched the web/ })).toBeNull();
     expect(document.querySelector('[data-tool="web_search"]')!.getAttribute("data-tool-status")).toBe("done");
     fireEvent.click(head);
-    fireEvent.click(screen.getByRole("button", { name: /Web araması/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Searched the web/ }));
     await act(async () => await Promise.resolve());
     expect(load).toHaveBeenCalledWith(7);
     const detail = document.querySelector('[data-tool="web_search"]')!;
-    expect(detail.querySelector("[data-fields]")!.textContent).toBe("Queryuzun");
-    expect(detail.textContent).toContain("tam sonuç");
-    expect(detail.textContent).not.toContain('"query"');
+    expect(detail.querySelector("[data-typed]")!.textContent).toContain("uzun");
+    expect(detail.querySelector("[data-typed]")!.textContent).not.toContain('"query"');
   });
 
   it("shows tool results as a human summary and keeps ids and escapes out of sight", () => {
     render(<Trace live={false} steps={[{ id: 8, name: "artifact_create", title: "Belge oluşturma", status: "done", took: "2 s", input: JSON.stringify({ title: "Plan", kind: "document", content: "# Plan\n\n## Bir\n- madde" }), result: '{"artifact":{"id":"a1","title":"Plan","version":1}}', shortened: false }]} />);
-    fireEvent.click(screen.getByRole("button", { name: /Worked/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Belge oluşturma/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Wrote · 1 step · 1 writing step/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Wrote “Plan”/ }));
     const step = document.querySelector('[data-tool="artifact_create"]')!;
     expect(step.querySelector("[data-summary]")!.textContent).toBe("Plan · version 1");
     const shown = [...step.querySelectorAll("[data-fields], [data-summary]")].map((n) => n.textContent).join(" ");

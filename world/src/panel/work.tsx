@@ -4,6 +4,7 @@ import { Brush, FilePen, FilePlus2, FileSearch, Globe, Library, MessageCircleQue
 
 import type { ActivityRecord, AttachmentView } from "../protocol";
 import { ArtifactCard, artifactsOf, type ArtifactStep } from "../ui/chat/artifact";
+import { citationsOf, CiteProvider, Sources } from "../ui/chat/sources";
 import { AudioPlayer, ChatImage, FileCard, VideoCard } from "../ui/chat/media";
 import { ReadableWords, Trace, type TraceStep } from "../ui/chat/trace";
 import { keyLabel, valueLabel } from "./words";
@@ -12,7 +13,6 @@ import { humanTool } from "../presence/human";
 import { took } from "../life/format";
 import { useController, usePanel } from "./hooks";
 
-export const TRACE_POLL_MS = 2_500;
 
 export function toolIcon(name: string): LucideIcon | undefined {
   if (name === "draw" || name.startsWith("drawing_")) return Brush;
@@ -74,40 +74,48 @@ export function SentFiles({ attachments }: { attachments: AttachmentView[] }) {
   );
 }
 
+export function mergeSteps(fetched: ActivityRecord[] | null, pushed: ActivityRecord[] | undefined): ActivityRecord[] | null {
+  if (!pushed?.length) return fetched;
+  const byId = new Map((fetched ?? []).map((r) => [r.id, r] as const));
+  for (const p of pushed) {
+    const had = byId.get(p.id);
+    if (!had || had.status === "running" || p.status !== "running") byId.set(p.id, had && had.shortened === false && p.shortened && had.status === p.status ? had : p);
+  }
+  return [...byId.values()].sort((a, b) => a.started_at - b.started_at || a.id - b.id);
+}
+
 function useSteps(job: string, live: boolean) {
   const c = useController();
   const [records, setRecords] = useState<ActivityRecord[] | null>(null);
   const [error, setError] = useState(false);
+  const pushed = usePanel((p) => p.state.steps.get(job));
   useEffect(() => {
     let on = true;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const run = async () => {
-      try {
-        const page = await c.api.activity({ job, kind: "tool", sort: "oldest", limit: 100 });
+    c.api.activity({ job, kind: "tool", sort: "oldest", limit: 100 }).then(
+      (page) => {
         if (!on) return;
         setRecords(page.records);
         setError(false);
-      } catch {
-        if (on) setError(true);
-      }
-      if (on && live) timer = setTimeout(() => void run(), TRACE_POLL_MS);
-    };
-    void run();
+      },
+      () => on && setError(true),
+    );
     return () => {
       on = false;
-      if (timer) clearTimeout(timer);
     };
   }, [c, job, live]);
-  return { records, error };
+  const merged = useMemo(() => mergeSteps(records, pushed), [records, pushed]);
+  return { records: merged, error: error && !pushed?.length };
 }
 
 const ARTIFACT_TOOLS = ["artifact_create", "artifact_str_replace", "artifact_insert"];
+const WEB_TOOLS = ["web_search", "web_fetch"];
+const WHOLE = [...ARTIFACT_TOOLS, ...WEB_TOOLS];
 
-function useArtifactSteps(records: ActivityRecord[] | null): { steps: ArtifactStep[]; loading: boolean } {
+function useWhole(records: ActivityRecord[] | null): { whole: ActivityRecord[]; loading: boolean } {
   const c = useController();
-  const mine = useMemo(() => (records ?? []).filter((r) => ARTIFACT_TOOLS.includes(r.name)), [records]);
+  const mine = useMemo(() => (records ?? []).filter((r) => WHOLE.includes(r.name)), [records]);
   const [full, setFull] = useState<Map<number, ActivityRecord>>(new Map());
-  const missing = mine.filter((r) => r.shortened && !full.has(r.id)).map((r) => r.id);
+  const missing = mine.filter((r) => r.shortened && r.status !== "running" && full.get(r.id)?.status !== r.status).map((r) => r.id);
   const wanted = missing.join(",");
   useEffect(() => {
     if (!wanted) return;
@@ -122,20 +130,14 @@ function useArtifactSteps(records: ActivityRecord[] | null): { steps: ArtifactSt
       on = false;
     };
   }, [c, wanted]);
-  return useMemo(() => {
-    const steps = mine.map((r) => {
-      const f = full.get(r.id) ?? r;
-      return { name: r.name, input: f.input, result: r.result ?? f.result, status: r.status, at: r.ended_at ?? r.started_at };
-    });
-    return { steps, loading: missing.length > 0 };
-  }, [mine, full, missing.length]);
+  return useMemo(() => ({ whole: mine.map((r) => (r.shortened ? (full.get(r.id) ?? r) : r)), loading: missing.length > 0 }), [mine, full, missing.length]);
 }
 
-function Artifacts({ records }: { records: ActivityRecord[] | null }) {
-  const { steps, loading } = useArtifactSteps(records);
+function Artifacts({ records, loading }: { records: ActivityRecord[]; loading: boolean }) {
+  const steps: ArtifactStep[] = useMemo(() => records.filter((r) => ARTIFACT_TOOLS.includes(r.name)).map((r) => ({ name: r.name, input: r.input, result: r.result, status: r.status, at: r.ended_at ?? r.started_at })), [records]);
   const made = useMemo(() => artifactsOf(steps), [steps]);
-  const running = (records ?? []).some((r) => ARTIFACT_TOOLS.includes(r.name) && r.status === "running");
-  if (!made.length) return loading ? <ArtifactCard artifact={null} loading /> : null;
+  const running = steps.some((r) => r.status === "running");
+  if (!made.length) return loading && steps.length ? <ArtifactCard artifact={null} loading /> : null;
   return (
     <div data-artifacts className={cn("flex flex-col gap-2")}>
       {made.map((a, i) => (
@@ -145,10 +147,11 @@ function Artifacts({ records }: { records: ActivityRecord[] | null }) {
   );
 }
 
-export const AgentWork = memo(function AgentWork({ job, live, children }: { job: string; live: boolean; children?: ReactNode }) {
+export const AgentWork = memo(function AgentWork({ job, live, text = "", children }: { job: string; live: boolean; text?: string; children?: ReactNode }) {
   const c = useController();
   const lang = usePanel((p) => p.ui.lang);
   const { records, error } = useSteps(job, live);
+  const { whole, loading } = useWhole(records);
   const steps: TraceStep[] = useMemo(
     () =>
       (records ?? []).map((r) => ({
@@ -164,14 +167,16 @@ export const AgentWork = memo(function AgentWork({ job, live, children }: { job:
       })),
     [records, lang],
   );
+  const cites = useMemo(() => citationsOf(whole, text), [whole, text]);
   const load = useCallback((id: number) => c.api.record(id).then((r) => ({ input: r.input, result: r.result })), [c]);
   return (
     <>
       <ReadableWords keyLabel={keyLabel(lang)} valueLabel={valueLabel(lang)}>
         <Trace steps={steps} live={live} load={load} error={error && !records} />
       </ReadableWords>
-      {children}
-      <Artifacts records={records} />
+      <CiteProvider value={cites.cite}>{children}</CiteProvider>
+      {!live && <Sources list={cites.list} />}
+      <Artifacts records={whole} loading={loading} />
     </>
   );
 });

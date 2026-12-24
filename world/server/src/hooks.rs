@@ -14,7 +14,7 @@ use crate::app::App;
 use crate::body::{robot_actor, Reply};
 use crate::log::Field;
 use crate::mapping::{self, Who, WireJob};
-use crate::protocol::{ApprovalState, Body, JobKind};
+use crate::protocol::{ApprovalState, Body, JobKind, ServerEvent};
 use crate::rules::{AGENT, META_JOB};
 use crate::store::{self, JobRow, NewActivity, NewJob};
 use crate::text::{say, Code, Lang};
@@ -268,6 +268,7 @@ impl App {
                         let status = part.status.as_deref().unwrap_or("done");
                         let result = part.result.as_deref().unwrap_or("");
                         store::end_activity(&self.db(), &job.id, call_id, status, result)?;
+                        self.emit_step(&job.id, call_id);
                         self.body_tool_end(job.world_id, &job.id, call_id, &part.name, status, result);
                         self.route_reach(job, call_id, &part.name, status);
                         self.robot_tool_end(job, call_id, &part.name, status, event_ms(envelope.at.as_deref()))?;
@@ -329,6 +330,7 @@ impl App {
                     status: "denied",
                 },
             )?;
+            self.emit_step(&job.id, &call_id);
             self.note("late_call_denied", &[("job", Field::Id(&job.id))]);
             return Ok(decision(Reply::Deny(Code::PersonStopped), lang));
         }
@@ -355,6 +357,7 @@ impl App {
                 status: if denied.is_some() { "denied" } else { "running" },
             },
         )?;
+        self.emit_step(&job.id, &call_id);
         if let Some(code) = denied {
             self.body_shrug(job.world_id, &job.id);
             return Ok(decision(Reply::Deny(code), lang));
@@ -383,6 +386,13 @@ impl App {
             ],
         );
         Ok(decision(reply, lang))
+    }
+
+    pub fn emit_step(&self, job_id: &str, call_id: &str) {
+        let found = crate::activity::call_record(&self.db(), job_id, call_id, self.rules.step_chars).ok().flatten();
+        if let Some((world, record)) = found {
+            self.emit(world, ServerEvent::Step(record));
+        }
     }
 
     pub fn ensure_job(self: &Arc<Self>, connection_id: i64, wire: &WireJob) -> rusqlite::Result<Option<JobRow>> {

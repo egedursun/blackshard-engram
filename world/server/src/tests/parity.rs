@@ -125,3 +125,23 @@ async fn an_artifact_is_read_back_from_blackshard_at_its_latest_version() {
     assert_eq!(call(&sc, "/api/artifacts/a1?format=x%2Fy").await.0, 400);
     assert_eq!(call(&sc, "/api/artifacts/zz?format=md").await.0, 404);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn every_tool_step_is_pushed_to_the_screen_when_it_starts_and_when_it_ends() {
+    let mut sc = scene(paced(20)).await;
+    sc.fake.turn(Turn {
+        answer: "Aradım".into(),
+        tools: vec![FakeTool { name: "web_search".into(), input: json!({ "query": "fener" }), result: json!({ "results": [{ "title": "Fener", "url": "https://example.com/f" }] }).to_string() }],
+        ..Turn::default()
+    });
+    let from = sc.s.seen.len();
+    let done = asked(&mut sc, "ara", None).await;
+    let job = done["event"]["job_id"].clone();
+    let steps: Vec<Value> = sc.s.seen[from..].iter().filter(|v| v["event"]["type"] == "step").cloned().collect();
+    let states: Vec<(Value, Value)> = steps.iter().map(|v| (v["event"]["name"].clone(), v["event"]["status"].clone())).collect();
+    assert_eq!(states, vec![(json!("web_search"), json!("running")), (json!("web_search"), json!("done"))]);
+    assert!(steps.iter().all(|v| v["event"]["job_id"] == job));
+    let result: Value = serde_json::from_str(steps[1]["event"]["result"].as_str().unwrap()).unwrap();
+    assert_eq!(result["results"][0]["url"], "https://example.com/f");
+    assert_eq!(steps[0]["event"]["id"], steps[1]["event"]["id"]);
+}
