@@ -490,9 +490,10 @@ async fn acceptance_35_a_screen_with_a_clock_ten_minutes_ahead_puts_the_characte
     let skew = 10 * 60 * 1000;
     let offset = walk["server_time"].as_i64().unwrap() - (received + skew);
     let path: Vec<crate::protocol::Point> = serde_json::from_value(walk["event"]["path"].clone()).unwrap();
+    let hold = crate::anims::cut_ms(crate::anims::THINK, sc.w.app.rules.exit_cut_ms as i64) * sc.w.app.rules.pace_permille as i64 / 1000;
     let position_on_screen = |at_skewed_clock: i64| {
         let server_now = at_skewed_clock + offset;
-        let t = (server_now - walk["event"]["start"].as_i64().unwrap()) as f64 / walk["event"]["duration_ms"].as_i64().unwrap() as f64;
+        let t = (server_now - walk["event"]["start"].as_i64().unwrap() - hold) as f64 / (walk["event"]["duration_ms"].as_i64().unwrap() - hold) as f64;
         crate::path::along(&path, crate::path::length(&path) * t.clamp(0.0, 1.0))
     };
     tokio::time::sleep(Duration::from_millis(300)).await;
@@ -804,9 +805,12 @@ async fn walk_mode_speed_and_copy_count_come_from_the_persons_settings() {
     let jump =
         sc.s.until("a teleport", |v| v["event"]["type"] == "actor_teleport" && v["event"]["actor"] == AGENT)
             .await;
+    let pace = sc.w.app.rules.pace_permille;
+    let hold = crate::anims::cut_ms(crate::anims::THINK, sc.w.app.rules.exit_cut_ms as i64) as u64 * pace / 1000;
     assert_eq!(
         jump["event"]["duration_ms"],
-        json!(sc.w.app.rules.teleport_ms * sc.w.app.rules.pace_permille / 1000)
+        json!(sc.w.app.rules.teleport_ms * pace / 1000 + hold),
+        "the teleport waits for the cut think to end"
     );
     let state =
         sc.s.until("one active copy", |v| v["event"]["type"] == "item_state" && v["event"]["kind"] == "orb_cabinet")
@@ -1064,4 +1068,46 @@ async fn acceptance_14_killing_the_server_mid_hold_runs_the_tool_and_nothing_is_
     assert_eq!(ran, json!({ "decision": "run" }));
     assert!(w.app.owners(world, "orb_cabinet").iter().any(|o| o.as_deref() == Some(AGENT)));
     second.shutdown_background();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_answer_written_while_the_denied_shrug_still_plays_is_voiced_once_the_shrug_ends() {
+    let mut sc = scene(paced(1000)).await;
+    sc.fake.turn(Turn {
+        answer: "Sana buradan yazıyorum.".into(),
+        tools: vec![
+            FakeTool {
+                name: "web_search".into(),
+                input: json!({ "query": "fener" }),
+                result: "{}".into(),
+            },
+            FakeTool {
+                name: "reach_out".into(),
+                input: json!({ "message": "selam" }),
+                result: "{}".into(),
+            },
+        ],
+        approvals: vec![crate::testkit::fake::FakeApproval {
+            tool: 0,
+            state: "denied",
+            gate: None,
+        }],
+        ..Turn::default()
+    });
+    let before = sc.s.seen.len();
+    answered(&mut sc.s, "bana ulaş").await;
+    drain(&mut sc.s, 3_500).await;
+    let starts: Vec<(String, i64)> = sc.s.seen[before..]
+        .iter()
+        .filter(|v| v["event"]["type"] == "animation_start" && v["event"]["actor"] == AGENT)
+        .map(|v| {
+            (
+                v["event"]["animation"].as_str().unwrap_or("").to_string(),
+                v["event"]["start"].as_i64().unwrap_or(0),
+            )
+        })
+        .collect();
+    let shrug = starts.iter().find(|(a, _)| a == "denied").expect("the agent shrugs").1;
+    let talk = starts.iter().find(|(a, _)| a == "talk");
+    assert!(talk.is_some_and(|(_, at)| *at >= shrug), "the agent talks after the shrug: {starts:?}");
 }

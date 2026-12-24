@@ -4,7 +4,7 @@ import { probing, record } from "../probe";
 import type { ServerEnvelope } from "../protocol";
 import { sidePanel } from "../ui/side-panel";
 import { PanelApp } from "./app";
-import { httpApi, socketUrl, webSocketDial } from "./client";
+import { httpApi, socketUrl, webSocketDial, type Dial } from "./client";
 import { PanelController, type Deps } from "./controller";
 import { shellFor } from "./desktop";
 import { PresenceStore } from "../presence/store";
@@ -33,10 +33,12 @@ export function mountPanel(parent: HTMLElement, deps: Deps): Mounted {
   return { controller, root, host, presence };
 }
 
-export function startPanel(doc: Document = document): Mounted | null {
+export function startPanel(doc: Document = document, shared: { dial: Dial } | null = null): Mounted | null {
   const win = doc.defaultView;
   if (!win || !wantsPanel(win.location.search)) return null;
   const { admin, ...shell } = shellFor(win);
+  const api = httpApi(undefined, "", admin);
   const onEvent = probing(win.location.search) ? (env: ServerEnvelope) => record(win, env) : undefined;
-  return mountPanel(doc.body, { api: httpApi(undefined, "", admin), dial: webSocketDial(socketUrl(win.location)), ...shell, onEvent });
+  if (shared) return mountPanel(doc.body, { api, dial: shared.dial, frame: (run) => queueMicrotask(run), ...shell, onEvent });
+  return mountPanel(doc.body, { api, dial: webSocketDial(socketUrl(win.location)), ...shell, onEvent });
 }

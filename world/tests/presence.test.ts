@@ -49,6 +49,10 @@ describe("the status card speaks in plain words", () => {
     expect(p.approval).toBe(false);
     p = reduce(p, env({ type: "animation_start", actor: "robot-1", animation: "robot_lift_down", item: null, start: 0, first_cycle_ms: 1 }));
     expect(p.robots).toEqual([]);
+    p = reduce(p, env({ type: "robot_state", dock: "robot_bay_2", index: 1, light: "on_duty", occupied: false, robots: ["robot:j2"], moves: [{ kind: "exit", actor: "robot:j2", start: 0, duration_ms: 3000, title: "Fener araştırması" }] }));
+    expect(p.robots).toEqual([{ id: "robot:j2", title: "Fener araştırması" }]);
+    p = reduce(p, env({ type: "robot_state", dock: "robot_bay_2", index: 1, light: "docked", occupied: true, robots: ["robot:j2"], moves: [{ kind: "settle", actor: "robot:j2", start: 9000, duration_ms: 0, title: null }] }));
+    expect(p.robots).toEqual([]);
     const same = reduce(p, env({ type: "chat_delta", message_id: 1, conversation_id: 1, text: "x" }));
     expect(same).toBe(p);
   });

@@ -17,6 +17,6 @@ export default defineConfig({
     viewport: { width: 1600, height: 900 },
     locale: "tr-TR",
     trace: "retain-on-failure",
-    launchOptions: { args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] },
+    launchOptions: { args: process.platform === "darwin" && process.env.ENGRAM_WORLD_GL !== "soft" ? ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] },
   },
 });

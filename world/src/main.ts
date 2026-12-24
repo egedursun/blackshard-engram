@@ -20,9 +20,29 @@ import { qualityFrom } from "./scene/theme";
 import { detectQuality } from "./scene/gpu";
 import { demoLabel } from "./hud";
 import { demoScript } from "./anim/demo";
+import { FEED } from "./anim/feed";
 import { parseView, type Focus } from "./view";
 import { buildWorld } from "./world";
-import { probeOf } from "./probe";
+import type { ActorFrame } from "./anim/actor";
+import { httpApi, socketUrl, webSocketDial } from "./panel/client";
+import { Bus } from "./live/bus";
+import { honourMotion, storeOf } from "./live/motion";
+import { LiveState } from "./live/state";
+import { WorldViewModel } from "./live/view";
+import { watchVisibility } from "./live/visibility";
+import { liveMode } from "./live/mode";
+import { share } from "./live/shared";
+import { boardLayer } from "./fx/board";
+import { followStep } from "./live/follow";
+
+import { probeOf, probing, type WorldProbe } from "./probe";
+import { sceneOf } from "./live/scene";
+
+declare global {
+  interface Window {
+    __engram?: { bus: Bus; view: WorldViewModel; live: LiveState | null };
+  }
+}
 
 const ITEM_VIEW_MIN_TOP = 1.0;
 const PORTRAIT = 0.45;
@@ -40,22 +60,27 @@ stage.scene.add(building.group);
 const placed = placements();
 const bodyNow = () => opts.body ?? character.get();
 const demo = opts.demo ? demoScript(opts.demo, bodyNow()) : null;
-const itemPieces = pieces(placed, demo ? new Set() : new Set([typewriter.id]));
+const bus = new Bus({ dial: webSocketDial(socketUrl(window.location)) });
+const live = liveMode(window.location.search) ? new LiveState(bus.clock, bodyNow()) : null;
+const probe = probing(window.location.search);
+const scripted = !demo && !live;
+const itemPieces = pieces(placed, scripted ? new Set([typewriter.id]) : new Set());
 const items = buildBatches(itemPieces);
 stage.scene.add(items.group);
 const bounds = ownerBounds(itemPieces, items.prototype);
 const ghosting = new Ghosting(ownerParts(itemPieces, items.prototype));
 
 const active = buildTypewriter(typewriter, true);
-if (!demo) stage.scene.add(active.group, active.chair);
+if (scripted) stage.scene.add(active.group, active.chair);
 if (opts.view === "side") for (const t of typewriters) if (t.id !== typewriter.id) items.setHidden(t.id, true);
 
 let rig = buildRig(lookFor(bodyNow()));
-if (!demo) stage.scene.add(rig.root);
+if (scripted) stage.scene.add(rig.root);
 character.subscribe(() => {
   if (opts.body) return;
   const body = bodyNow();
-  if (demo) world?.setBody(body);
+  live?.setBody(body);
+  if (!scripted) world?.setBody(body);
   else {
     stage.scene.remove(rig.root);
     rig = buildRig(lookFor(body));
@@ -64,12 +89,31 @@ character.subscribe(() => {
   if (opts.frozenAt !== null) render();
 });
 
-const world = demo ? buildWorld(items) : null;
+const world = demo || live ? buildWorld(items) : null;
+if (world) stage.scene.add(world.group);
+const board = live ? boardLayer() : null;
+if (board) stage.scene.add(board.group);
 if (demo && world) {
-  stage.scene.add(world.group);
   for (const c of demo.cast) world.add(c.name, c.actor);
   world.flights.push(...demo.flights);
 }
+const view = new WorldViewModel(() => bus.clock.now());
+bus.on((batch) => view.apply(batch));
+bus.onState((s) => view.connection(s));
+if (live) {
+  bus.on((batch) => live.apply(batch));
+  bus.onState((s) => live.connection(s));
+}
+share({ bus, view });
+window.__engram = { bus, view, live };
+watchVisibility(document, (v) => bus.setVisible(v));
+const motion = () => void honourMotion(httpApi(), media.matches, storeOf(window)).catch(() => {});
+bus.onState((s) => {
+  if (s === "open") motion();
+});
+media.addEventListener?.("change", () => {
+  if (bus.state === "open") motion();
+});
 
 const hud = document.getElementById("hud");
 if (hud) hud.hidden = !opts.hud;
@@ -140,7 +184,7 @@ const focused = opts.focus ? focusView(opts.focus) : null;
 
 window.addEventListener("resize", () => stage.resize());
 void import("./panel").then(({ startPanel }) => {
-  if (startPanel()) window.dispatchEvent(new Event("resize"));
+  if (startPanel(document, bus)) window.dispatchEvent(new Event("resize"));
 });
 stage.resize();
 
@@ -190,6 +234,27 @@ function render(): void {
   }
   last = nowMs;
   const time = opts.frozenAt ?? (nowMs - startedAt) / 1000;
+  if (live && world) {
+    const frames = live.frame(world);
+    board?.update(live.lights());
+    const lead = frames.get(FEED.agent) ?? null;
+    const animTime = opts.reducedMotion ? 0 : time;
+    building.update(animTime, dt, [...frames.values()].map((f) => ({ x: f.x, y: f.y })));
+    items.update(animTime);
+    if (lead) updateGhosts(lead.x, lead.y, time, lead);
+    if (focused) stage.frameWidth(focused.target, focused.width);
+    else {
+      if (controls.follow && lead) followStep(controls.view.target, lead, dt, frameCountSoFar() === 0);
+      stage.frameWidth(blendToHouse(controls.view, houseView()), controls.view.width);
+    }
+    world.frameMarks({ quaternion: stage.camera.quaternion, perPx: (stage.camera.right - stage.camera.left) / stage.camera.zoom / (canvas.clientWidth || window.innerWidth) });
+    show(hud, `${demoLabel(lead?.move ?? "idle", lead?.phase ?? "idle")}\n${hint()}`);
+    items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
+    stage.renderer.render(stage.scene, stage.camera);
+    frameCount(lead?.phase ?? "idle", frames);
+    requestAnimationFrame(render);
+    return;
+  }
   if (demo && world) {
     const frames = world.update(opts.frozenAt ?? (demo.length > 0 ? time % demo.length : time));
     const lead = frames.get(demo.cast[0].name);
@@ -245,12 +310,23 @@ function render(): void {
   if (opts.frozenAt === null) requestAnimationFrame(render);
 }
 
-function frameCount(phase = "demo"): void {
+function frameCountSoFar(): number {
+  return frames;
+}
+
+function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null): void {
   frames++;
   const time = (performance.now() - startedAt) / 1000;
   const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
   const info = stage.renderer.info.render;
-  Object.assign(probeOf(window), { ready: true, time, phase, frames, frameMs: mean(deltas), drawCalls: info.calls, triangles: info.triangles, ghosts: [...ghosts.keys()] });
+  const hook: WorldProbe = Object.assign(probeOf(window), { ready: true, time, phase, frames, frameMs: mean(deltas), drawCalls: info.calls, triangles: info.triangles, ghosts: [...ghosts.keys()] });
+  if (live && cast && world) {
+    hook.live = { serverTime: bus.clock.now(), t: live.time(), offset: bus.clock.offset, seq: bus.seq, gaps: bus.gaps, snapshots: live.snapshots, events: live.events, open: live.world?.open ?? null, serving: live.serving, socket: bus.state };
+    hook.actors = Object.fromEntries([...cast].map(([name, f]) => [name, { x: f.x, y: f.y, rootY: f.rootY, heading: f.heading, phase: f.phase, move: f.move, opacity: f.opacity }]));
+    hook.lit = [...world.lives.keys()];
+    hook.flights = world.flights.length;
+    if (probe) hook.scene = sceneOf(live, cast, live.time());
+  }
 }
 
 if (opts.frozenAt === null) requestAnimationFrame(render);

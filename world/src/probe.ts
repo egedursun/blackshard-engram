@@ -1,4 +1,9 @@
 import type { ServerEnvelope } from "./protocol";
+import type { Scene } from "./live/scene";
+
+export type ActorProbe = { x: number; y: number; rootY: number; heading: number; phase: string; move: string | null; opacity: number };
+
+export type LiveProbe = { serverTime: number; t: number; offset: number | null; seq: number; gaps: number; snapshots: number; events: number; open: boolean | null; serving: boolean; socket: string };
 
 export type WorldProbe = {
   ready: boolean;
@@ -10,6 +15,11 @@ export type WorldProbe = {
   triangles: number;
   ghosts: string[];
   feed?: ServerEnvelope[];
+  live?: LiveProbe;
+  actors?: Record<string, ActorProbe>;
+  lit?: string[];
+  flights?: number;
+  scene?: Scene;
 };
 
 declare global {

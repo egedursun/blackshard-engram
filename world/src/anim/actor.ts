@@ -78,6 +78,14 @@ export class Actor {
   }
 
   push(e: ActorEvent): void {
+    if (e.type === "animation_stop") {
+      const ahead = this.events.findIndex((x) => x.type === "animation_start" && x.animation === e.animation && x.start > e.at);
+      if (ahead >= 0) {
+        this.events.splice(ahead, 1);
+        this.memo.clear();
+        return;
+      }
+    }
     this.events.push(e);
     this.events.sort((a, b) => eventTime(a) - eventTime(b));
     this.memo.clear();
@@ -213,7 +221,7 @@ export class Actor {
       const m = seg.play.move;
       const general = m.group === "general";
       const flash = m.id === "error" && t - seg.t0 < FLASH_SECONDS ? Math.sin(((t - seg.t0) / FLASH_SECONDS) * Math.PI) : 0;
-      const lock = m.id === "approval" && i === segs.length - 1 && pf.phase !== "done" ? 1 : 0;
+      const lock = m.id === "approval" && pf.phase !== "done" && (i === segs.length - 1 || (end !== null && t < end)) ? 1 : 0;
       items.push({
         id: seg.spot.id,
         move: general ? null : m.id,

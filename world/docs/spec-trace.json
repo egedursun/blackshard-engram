@@ -10,14 +10,19 @@
    "text": "When the agent uses a tool, the character walks to that tool's item, the tool runs on arrival and its animation plays.",
    "impl": [
     "server/src/hooks.rs:280",
-    "server/src/body.rs:997"
+    "server/src/body.rs:997",
+    "src/main.ts:237",
+    "src/live/state.ts:67"
    ],
    "rust": [
-    "server/src/tests/body.rs::acceptance_1_web_search_waits_for_the_walk_runs_on_arrival_and_the_answer_shows_after_the_animation"
+    "server/src/tests/body.rs::acceptance_1_web_search_waits_for_the_walk_runs_on_arrival_and_the_answer_shows_after_the_animation",
+    "server/src/tests/screen.rs::the_built_screen_follows_the_server_a_chat_with_two_tools_and_a_robot"
    ],
-   "vitest": [],
-   "status": "PARTIAL",
-   "note": "Server holds the call for the walk and emits walk/animation events (tested); the 3D screen on main plays a fixed sequence and does not draw them."
+   "vitest": [
+    "tests/live/state.test.ts::walks along the server's path by its start and duration and plays the tool at the copy the server picked",
+    "tests/live/replay.test.ts::plays every tool at the copy the server chose, the clock skewed by ${skew / 60000} min"
+   ],
+   "status": "OK"
   },
   {
    "id": "R1-02",
@@ -26,15 +31,19 @@
    "text": "With no job the agent eats, sleeps, washes, exercises and idles with pastimes.",
    "impl": [
     "server/src/body/life.rs:663",
-    "server/src/body/life.rs:645"
+    "server/src/body/life.rs:645",
+    "src/live/state.ts:67",
+    "src/anim/feed.ts:193"
    ],
    "rust": [
     "server/src/body/life.rs::the_engine_idles_with_random_pastimes_never_the_same_twice_and_anything_cuts_them_without_a_leftover",
     "server/src/body/life.rs::the_lowest_need_below_the_line_starts_by_itself_only_when_nothing_else_is_going"
    ],
-   "vitest": [],
-   "status": "PARTIAL",
-   "note": "Life engine runs and is tested on the server; the 3D screen does not render real activity_state/actor events."
+   "vitest": [
+    "tests/live/state.test.ts::a server life cut plays the fast exit and resolves an activity's copy when the server sends none",
+    "tests/live/screen.test.ts::a message while sitting or reading: the cut exit ends within a second, the book fades and the walk to the first tool starts"
+   ],
+   "status": "OK"
   },
   {
    "id": "R1-03",
@@ -394,15 +403,20 @@
    "impl": [
     "src/panel/store.ts:76",
     "src/anim/feed.ts:36",
-    "src/main.ts:1"
+    "src/main.ts:1",
+    "src/main.ts:237",
+    "src/live/state.ts:145"
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/screen.rs::the_built_screen_follows_the_server_a_chat_with_two_tools_and_a_robot"
+   ],
    "vitest": [
     "tests/ui/panel.test.tsx::streams the answer piece by piece and shows the queued message while it is written",
-    "tests/anim/feed.test.ts::dock lights follow robot_state"
+    "tests/anim/feed.test.ts::dock lights follow robot_state",
+    "tests/live/state.test.ts::with no demo params the scene is live: no scripted character, the agent sleeps in the cryo capsule until a world arrives",
+    "tests/live/replay.test.ts::the agent stays on each server path and arrives on time, the clock skewed by ${skew / 60000} min"
    ],
-   "status": "PARTIAL",
-   "note": "The panel draws server events, but the 3D scene on main plays a fixed sequence; src/anim/feed.ts can consume events but is not wired into main.ts."
+   "status": "OK"
   },
   {
    "id": "R3-09",
@@ -1295,14 +1309,19 @@
    "text": "Running: the tool animation starts on the screen.",
    "impl": [
     "server/src/body.rs:338",
-    "src/anim/feed.ts:36"
+    "src/anim/feed.ts:36",
+    "src/anim/feed.ts:193",
+    "src/main.ts:237"
    ],
    "rust": [
-    "server/src/tests/body.rs::acceptance_1_web_search_waits_for_the_walk_runs_on_arrival_and_the_answer_shows_after_the_animation"
+    "server/src/tests/body.rs::acceptance_1_web_search_waits_for_the_walk_runs_on_arrival_and_the_answer_shows_after_the_animation",
+    "server/src/tests/screen.rs::the_built_screen_follows_the_server_a_chat_with_two_tools_and_a_robot"
    ],
-   "vitest": [],
-   "status": "PARTIAL",
-   "note": "Server emits animation_start with the copy, but the Three.js screen on main plays a fixed sequence and never renders it for real jobs (feed.ts is test-only)."
+   "vitest": [
+    "tests/live/state.test.ts::walks along the server's path by its start and duration and plays the tool at the copy the server picked",
+    "tests/live/replay.test.ts::plays every tool at the copy the server chose, the clock skewed by ${skew / 60000} min"
+   ],
+   "status": "OK"
   },
   {
    "id": "R4.1-11",
@@ -1311,14 +1330,18 @@
    "text": "Done: on hook_tool_end the animation stops only after at least one full turn.",
    "impl": [
     "server/src/body.rs:1041",
-    "server/src/body.rs:804"
+    "server/src/body.rs:804",
+    "server/src/body.rs:448",
+    "src/live/state.ts:67"
    ],
    "rust": [
-    "server/src/tests/body.rs::acceptance_3_five_searches_in_a_row_on_one_item_walk_once_and_play_one_unbroken_animation"
+    "server/src/tests/body.rs::acceptance_3_five_searches_in_a_row_on_one_item_walk_once_and_play_one_unbroken_animation",
+    "server/src/tests/screen.rs::the_built_screen_follows_the_server_a_chat_with_two_tools_and_a_robot"
    ],
-   "vitest": [],
-   "status": "PARTIAL",
-   "note": "Server waits first_end before switching to think, but no test asserts the stop time for a lone tool and the screen does not render it for real jobs."
+   "vitest": [
+    "tests/live/state.test.ts::walks along the server's path by its start and duration and plays the tool at the copy the server picked"
+   ],
+   "status": "OK"
   },
   {
    "id": "R4.1-12",
@@ -1356,14 +1379,16 @@
    "text": "The same tool again on the same item continues the running animation instead of restarting it.",
    "impl": [
     "server/src/body.rs:695",
-    "server/src/body.rs:707"
+    "server/src/body.rs:707",
+    "src/anim/actor.ts:127"
    ],
    "rust": [
     "server/src/tests/body.rs::acceptance_3_five_searches_in_a_row_on_one_item_walk_once_and_play_one_unbroken_animation"
    ],
-   "vitest": [],
-   "status": "PARTIAL",
-   "note": "Server emits a single animation_start for the group (tested), but the 3D screen is not driven by server events."
+   "vitest": [
+    "tests/live/screen.test.ts::the same tool again on the same copy keeps one animation running, another tool on that copy plays without a walk"
+   ],
+   "status": "OK"
   },
   {
    "id": "R4.1-15",
@@ -1400,14 +1425,16 @@
    "quote": "Aynı eşyada farklı araç: ... yeni aracın animasyonu oynar",
    "text": "A different tool on the same item plays the new tool's animation.",
    "impl": [
-    "server/src/body.rs:723"
+    "server/src/body.rs:723",
+    "src/anim/actor.ts:127"
    ],
    "rust": [
     "server/src/tests/body.rs::a_repeated_tool_never_waits_again_and_another_tool_on_the_same_item_does_not_walk"
    ],
-   "vitest": [],
-   "status": "PARTIAL",
-   "note": "Server emits the new animation_start (tested); the 3D screen does not render it for real jobs."
+   "vitest": [
+    "tests/live/screen.test.ts::the same tool again on the same copy keeps one animation running, another tool on that copy plays without a walk"
+   ],
+   "status": "OK"
   },
   {
    "id": "R4.1-18",
@@ -2000,12 +2027,18 @@
    "text": "The screen draws the walk from the server's path, start and duration.",
    "impl": [
     "src/anim/feed.ts:36",
-    "src/main.ts:209"
+    "src/main.ts:209",
+    "src/anim/feed.ts:250",
+    "src/main.ts:237"
    ],
-   "rust": [],
-   "vitest": [],
-   "status": "PARTIAL",
-   "note": "actor_move reaches the panel socket but the 3D scene on main plays a fixed sequence; feed.ts is only used by tests."
+   "rust": [
+    "server/src/tests/screen.rs::the_built_screen_follows_the_server_a_chat_with_two_tools_and_a_robot"
+   ],
+   "vitest": [
+    "tests/live/state.test.ts::walks along the server's path by its start and duration and plays the tool at the copy the server picked",
+    "tests/live/replay.test.ts::the agent stays on each server path and arrives on time, the clock skewed by ${skew / 60000} min"
+   ],
+   "status": "OK"
   },
   {
    "id": "R4.5-04",
@@ -2072,14 +2105,18 @@
    "text": "A lock lights above the item while waiting for approval.",
    "impl": [
     "server/src/body.rs:1088",
-    "src/fx/marks.ts:183"
+    "src/fx/marks.ts:183",
+    "src/world.ts:165",
+    "src/fx/marks.ts:22"
    ],
    "rust": [
     "server/src/tests/body.rs::an_approval_lights_the_lock_holds_the_copy_and_the_next_tool_waits_for_it"
    ],
-   "vitest": [],
-   "status": "PARTIAL",
-   "note": "Server sets lock on the copy (tested); the 3D lock mark exists but the screen is not driven by item_state for real jobs."
+   "vitest": [
+    "tests/live/state.test.ts::a snapshot mid-animation shows the animation at its phase, items lit, locked and queued from item_state",
+    "tests/live/screen.test.ts::plays every general move from the server: think, talk, approval with its lock, error, the denied shrug stepping back, stopped and the in-place phone"
+   ],
+   "status": "OK"
   },
   {
    "id": "R4.6-03",
@@ -2087,14 +2124,16 @@
    "quote": "kameraya dönüp el sallar",
    "text": "The character turns to the camera and waves.",
    "impl": [
-    "server/src/body.rs:1097"
+    "server/src/body.rs:1097",
+    "src/live/state.ts:67"
    ],
    "rust": [
     "server/src/tests/body.rs::an_approval_lights_the_lock_holds_the_copy_and_the_next_tool_waits_for_it"
    ],
-   "vitest": [],
-   "status": "PARTIAL",
-   "note": "Server emits the approval animation (tested); the 3D screen does not play it for real jobs."
+   "vitest": [
+    "tests/live/screen.test.ts::plays every general move from the server: think, talk, approval with its lock, error, the denied shrug stepping back, stopped and the in-place phone"
+   ],
+   "status": "OK"
   },
   {
    "id": "R4.6-04",
@@ -2150,15 +2189,18 @@
    "text": "When a job starts the character drops its pastime, stands up where it is and thinks.",
    "impl": [
     "server/src/body.rs:885",
-    "server/src/body/life.rs:707"
+    "server/src/body/life.rs:707",
+    "src/live/state.ts:67"
    ],
    "rust": [
     "server/src/tests/body.rs::acceptance_31_a_message_without_tools_stands_up_thinks_and_talks_without_holding_or_logging",
     "server/src/tests/life.rs::acceptance_32_reading_cut_by_a_message_drops_the_book_stands_up_and_walks_to_the_first_tool_within_a_second"
    ],
-   "vitest": [],
-   "status": "PARTIAL",
-   "note": "Server cuts the pastime and emits think (tested); the 3D screen does not show it for real jobs."
+   "vitest": [
+    "tests/live/screen.test.ts::plays every general move from the server: think, talk, approval with its lock, error, the denied shrug stepping back, stopped and the in-place phone",
+    "tests/live/screen.test.ts::a message while sitting or reading: the cut exit ends within a second, the book fades and the walk to the first tool starts"
+   ],
+   "status": "OK"
   },
   {
    "id": "R4.7-02",
@@ -2167,15 +2209,17 @@
    "text": "Between tools the character stays at the last item and thinks, stepping aside if someone waits.",
    "impl": [
     "server/src/body.rs:807",
-    "server/src/body.rs:825"
+    "server/src/body.rs:825",
+    "src/live/state.ts:67"
    ],
    "rust": [
     "server/src/tests/body.rs::acceptance_33_four_robots_thinking_between_tools_give_the_agent_a_copy_without_waiting",
     "server/src/tests/robots.rs::robots_and_the_agent_share_one_queue_and_a_robot_thinking_between_tools_gives_its_copy_up"
    ],
-   "vitest": [],
-   "status": "PARTIAL",
-   "note": "Server emits think and steps aside (tested); the 3D screen does not show it for real jobs."
+   "vitest": [
+    "tests/live/screen.test.ts::plays every general move from the server: think, talk, approval with its lock, error, the denied shrug stepping back, stopped and the in-place phone"
+   ],
+   "status": "OK"
   },
   {
    "id": "R4.7-03",
@@ -2184,14 +2228,18 @@
    "text": "While the answer is written the character faces the camera and talks.",
    "impl": [
     "server/src/body.rs:1177",
-    "server/src/chat.rs:554"
+    "server/src/chat.rs:554",
+    "server/src/body.rs:1297",
+    "src/live/state.ts:67"
    ],
    "rust": [
-    "server/src/tests/body.rs::acceptance_31_a_message_without_tools_stands_up_thinks_and_talks_without_holding_or_logging"
+    "server/src/tests/body.rs::acceptance_31_a_message_without_tools_stands_up_thinks_and_talks_without_holding_or_logging",
+    "server/src/tests/body.rs::an_answer_written_while_the_denied_shrug_still_plays_is_voiced_once_the_shrug_ends"
    ],
-   "vitest": [],
-   "status": "PARTIAL",
-   "note": "Server emits talk on the first delta (tested); the 3D screen does not play it for real jobs."
+   "vitest": [
+    "tests/live/screen.test.ts::plays every general move from the server: think, talk, approval with its lock, error, the denied shrug stepping back, stopped and the in-place phone"
+   ],
+   "status": "OK"
   },
   {
    "id": "R4.7-04",
@@ -2215,12 +2263,14 @@
    "text": "On a tool error a short surprise plays right after the move and does not delay the next tool.",
    "impl": [
     "server/src/body.rs:807",
-    "server/src/body.rs:810"
+    "server/src/body.rs:810",
+    "src/live/state.ts:67"
    ],
    "rust": [],
-   "vitest": [],
-   "status": "PARTIAL",
-   "note": "Server plays error after the first turn, but no test covers it (or that it never delays the next tool) and the 3D screen does not show it."
+   "vitest": [
+    "tests/live/screen.test.ts::plays every general move from the server: think, talk, approval with its lock, error, the denied shrug stepping back, stopped and the in-place phone"
+   ],
+   "status": "OK"
   },
   {
    "id": "R4.7-06",
@@ -2229,14 +2279,17 @@
    "text": "On a denied tool the character shrugs and steps back from the item.",
    "impl": [
     "server/src/body.rs:1195",
-    "server/src/body.rs:1119"
+    "server/src/body.rs:1119",
+    "src/anim/kits/general.ts:283"
    ],
    "rust": [
-    "server/src/tests/body.rs::world_writing_tools_are_denied_in_world_chats_with_the_world_way_and_robots_are_never_held_on_phones"
+    "server/src/tests/body.rs::world_writing_tools_are_denied_in_world_chats_with_the_world_way_and_robots_are_never_held_on_phones",
+    "server/src/tests/body.rs::an_answer_written_while_the_denied_shrug_still_plays_is_voiced_once_the_shrug_ends"
    ],
-   "vitest": [],
-   "status": "PARTIAL",
-   "note": "Server emits denied (tested) but never moves the character back, and the 3D screen does not play it for real jobs."
+   "vitest": [
+    "tests/live/screen.test.ts::plays every general move from the server: think, talk, approval with its lock, error, the denied shrug stepping back, stopped and the in-place phone"
+   ],
+   "status": "OK"
   },
   {
    "id": "R4.7-07",
@@ -2245,15 +2298,17 @@
    "text": "When the person stops, the move is cut, hands drop and the character stands where it is.",
    "impl": [
     "server/src/body.rs:865",
-    "server/src/body.rs:1167"
+    "server/src/body.rs:1167",
+    "src/live/state.ts:67"
    ],
    "rust": [
     "server/src/tests/body.rs::acceptance_13_a_job_stopped_mid_walk_never_runs_its_tool_and_frees_the_character",
     "server/src/tests/chat.rs::acceptance_13_send_now_while_walking_closes_the_old_job_within_five_seconds_sends_the_new_message_and_the_old_tool_never_runs"
    ],
-   "vitest": [],
-   "status": "PARTIAL",
-   "note": "Server places the character at its current spot and emits stopped (tested); the 3D screen does not show it for real jobs."
+   "vitest": [
+    "tests/live/screen.test.ts::plays every general move from the server: think, talk, approval with its lock, error, the denied shrug stepping back, stopped and the in-place phone"
+   ],
+   "status": "OK"
   },
   {
    "id": "R4.7-08",
@@ -2446,7 +2501,7 @@
     "server/src/body/robots.rs:190"
    ],
    "rust": [
-    "server/src/tests/robots.rs::a_robot_thinks_on_the_middle_path_and_its_two_second_exit_is_added_to_the_first_walk",
+    "server/src/tests/robots.rs::a_robot_thinks_on_the_middle_path_and_its_dock_exit_is_added_to_the_first_walk",
     "server/src/body/robots.rs::ten_docks_face_each_other_five_by_five_with_the_way_out_on_the_middle_path"
    ],
    "vitest": [],
@@ -2459,15 +2514,18 @@
    "text": "The holder arms open when a job comes (and close on return).",
    "impl": [
     "src/anim/kits/robots.ts:230",
-    "server/src/body/robots.rs:143"
+    "server/src/body/robots.rs:143",
+    "src/anim/feed.ts:135"
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/screen.rs::the_built_screen_follows_the_server_a_chat_with_two_tools_and_a_robot"
+   ],
    "vitest": [
     "tests/anim/robots.test.ts::leaves the dock: eyes light, holder arms open, one step out to the bay point",
-    "tests/anim/feed.test.ts::a robot leaving its occupied dock is the docked robot itself: dock_out, then the walk to the middle path"
+    "tests/anim/feed.test.ts::a robot leaving its occupied dock is the docked robot itself: dock_out, then the walk to the middle path",
+    "tests/live/replay.test.ts::the robot leaves its dock, works and comes back to it"
    ],
-   "status": "PARTIAL",
-   "note": "Server sends the exit dock move and the kit opens the arms, but the 3D screen on main is not fed server events."
+   "status": "OK"
   },
   {
    "id": "R5-10",
@@ -2522,7 +2580,7 @@
     "server/src/body/robots.rs:164"
    ],
    "rust": [
-    "server/src/tests/robots.rs::a_robot_thinks_on_the_middle_path_and_its_two_second_exit_is_added_to_the_first_walk"
+    "server/src/tests/robots.rs::a_robot_thinks_on_the_middle_path_and_its_dock_exit_is_added_to_the_first_walk"
    ],
    "vitest": [],
    "status": "OK"
@@ -2536,7 +2594,7 @@
     "server/src/body.rs:1159"
    ],
    "rust": [
-    "server/src/tests/robots.rs::a_robot_thinks_on_the_middle_path_and_its_two_second_exit_is_added_to_the_first_walk"
+    "server/src/tests/robots.rs::a_robot_thinks_on_the_middle_path_and_its_dock_exit_is_added_to_the_first_walk"
    ],
    "vitest": [],
    "status": "OK"
@@ -2552,7 +2610,7 @@
     "server/src/body.rs:409"
    ],
    "rust": [
-    "server/src/tests/robots.rs::a_robot_thinks_on_the_middle_path_and_its_two_second_exit_is_added_to_the_first_walk"
+    "server/src/tests/robots.rs::a_robot_thinks_on_the_middle_path_and_its_dock_exit_is_added_to_the_first_walk"
    ],
    "vitest": [],
    "status": "OK"
@@ -2580,7 +2638,7 @@
     "server/src/body/robots.rs:179"
    ],
    "rust": [
-    "server/src/tests/robots.rs::a_robot_thinks_on_the_middle_path_and_its_two_second_exit_is_added_to_the_first_walk"
+    "server/src/tests/robots.rs::a_robot_thinks_on_the_middle_path_and_its_dock_exit_is_added_to_the_first_walk"
    ],
    "vitest": [],
    "status": "OK"
@@ -2626,7 +2684,7 @@
    ],
    "rust": [
     "server/src/body/robots.rs::a_robot_back_at_a_full_dock_sends_the_one_inside_down_and_the_platform_comes_up_empty_first",
-    "server/src/tests/robots.rs::a_robot_thinks_on_the_middle_path_and_its_two_second_exit_is_added_to_the_first_walk",
+    "server/src/tests/robots.rs::a_robot_thinks_on_the_middle_path_and_its_dock_exit_is_added_to_the_first_walk",
     "server/src/tests/robots.rs::acceptance_29_twenty_five_robots_leave_ten_docks_and_fifteen_lifts_and_all_go_back_to_a_dock_or_storage"
    ],
    "vitest": [],
@@ -2639,14 +2697,17 @@
    "text": "The status board on screen shows each dock's light from robot_state.",
    "impl": [
     "src/items/robots.ts:419",
-    "src/anim/feed.ts:36"
+    "src/anim/feed.ts:36",
+    "src/fx/board.ts:11",
+    "src/live/state.ts:112",
+    "src/main.ts:239"
    ],
    "rust": [],
    "vitest": [
-    "tests/anim/feed.test.ts::dock lights follow robot_state"
+    "tests/anim/feed.test.ts::dock lights follow robot_state",
+    "tests/live/screen.test.ts::the status board lamps follow each dock's light from robot_state"
    ],
-   "status": "PARTIAL",
-   "note": "The board model and Feed light mapping exist, but the 3D screen on main is not driven by robot_state."
+   "status": "OK"
   },
   {
    "id": "R5-22",
@@ -2701,16 +2762,18 @@
    "impl": [
     "server/src/robots.rs:301",
     "server/src/body/robots.rs:266",
-    "src/anim/feed.ts:36"
+    "src/anim/feed.ts:36",
+    "src/anim/feed.ts:261",
+    "src/fx/capsule.ts:43"
    ],
    "rust": [
     "server/src/tests/robots.rs::capsules_fly_blue_from_the_tube_to_a_robot_and_green_back_for_messages_and_reports"
    ],
    "vitest": [
-    "tests/anim/feed.test.ts::capsules become flights between the agent and the robot, through the station tube when the agent is there"
+    "tests/anim/feed.test.ts::capsules become flights between the agent and the robot, through the station tube when the agent is there",
+    "tests/live/screen.test.ts::a robot's green capsule flies to the agent and the blue one leaves from the station tube"
    ],
-   "status": "PARTIAL",
-   "note": "Server sets tube (asserted for blue only) and Feed builds tube flights, but the 3D screen on main is not fed capsule events."
+   "status": "OK"
   },
   {
    "id": "R5-26",
@@ -2762,16 +2825,19 @@
    "quote": "Robot bitince yeşil kapsül ajana uçar ve başının üstünde açılır",
    "text": "When a robot finishes, a green capsule flies to the agent and opens above its head.",
    "impl": [
-    "server/src/robots.rs:289"
+    "server/src/robots.rs:289",
+    "src/anim/feed.ts:261",
+    "src/fx/capsule.ts:43"
    ],
    "rust": [
     "server/src/tests/robots.rs::capsules_fly_blue_from_the_tube_to_a_robot_and_green_back_for_messages_and_reports"
    ],
    "vitest": [
-    "tests/anim/robots.test.ts::flies a blue capsule from the agent to the robot and a green one back, opening over the head"
+    "tests/anim/robots.test.ts::flies a blue capsule from the agent to the robot and a green one back, opening over the head",
+    "tests/live/screen.test.ts::a robot's green capsule flies to the agent and the blue one leaves from the station tube",
+    "tests/anim/feed.test.ts::capsules become flights between the agent and the robot, through the station tube when the agent is there"
    ],
-   "status": "PARTIAL",
-   "note": "Server emits the green capsule (tested) and the kit opens it over the head, but the 3D screen on main does not play it for real jobs."
+   "status": "OK"
   },
   {
    "id": "R5-30",
@@ -6445,14 +6511,16 @@
    "text": "In normal hours the phone's reach_out animation plays for a delivered wake text.",
    "impl": [
     "server/src/wake.rs:412",
-    "server/src/body.rs:1209"
+    "server/src/body.rs:1209",
+    "src/live/state.ts:67"
    ],
    "rust": [
     "server/src/tests/continuity.rs::a_wake_comes_one_interval_after_opening_with_the_proactive_message_and_its_text_lands_in_the_self_started_conversation"
    ],
-   "vitest": [],
-   "status": "PARTIAL",
-   "note": "The server emits animation_start reach_out; the 3D screen on main is not wired to server events and does not play it."
+   "vitest": [
+    "tests/live/screen.test.ts::plays every general move from the server: think, talk, approval with its lock, error, the denied shrug stepping back, stopped and the in-place phone"
+   ],
+   "status": "OK"
   },
   {
    "id": "R10-18",
@@ -8378,15 +8446,18 @@
    "text": "Server event actor_move with path, start and duration.",
    "impl": [
     "server/src/protocol.rs:181",
-    "server/src/body.rs:430"
+    "server/src/body.rs:430",
+    "src/anim/feed.ts:250"
    ],
    "rust": [
     "server/src/tests/body.rs::acceptance_1_web_search_waits_for_the_walk_runs_on_arrival_and_the_answer_shows_after_the_animation",
     "server/src/tests/body.rs::acceptance_35_a_screen_with_a_clock_ten_minutes_ahead_puts_the_character_where_the_server_has_it"
    ],
-   "vitest": [],
-   "status": "PARTIAL",
-   "note": "Server emits it and Rust tests assert it; the 3D screen on main does not consume it (src/anim/feed.ts is not wired into main.ts)."
+   "vitest": [
+    "tests/live/state.test.ts::walks along the server's path by its start and duration and plays the tool at the copy the server picked",
+    "tests/live/replay.test.ts::the agent stays on each server path and arrives on time, the clock skewed by ${skew / 60000} min"
+   ],
+   "status": "OK"
   },
   {
    "id": "R15-07",
@@ -8395,14 +8466,16 @@
    "text": "Server event actor_teleport.",
    "impl": [
     "server/src/protocol.rs:190",
-    "server/src/body.rs:422"
+    "server/src/body.rs:422",
+    "src/anim/feed.ts:250"
    ],
    "rust": [
     "server/src/tests/body.rs::hiding_the_screen_mid_walk_releases_the_held_call_and_places_the_character_at_the_item"
    ],
-   "vitest": [],
-   "status": "PARTIAL",
-   "note": "Server emits it and Rust tests assert it; the 3D screen on main does not consume it (src/anim/feed.ts is not wired into main.ts)."
+   "vitest": [
+    "tests/live/state.test.ts::BlackShard back while the agent walks into cryo: the walk halts where it is and the pod is never entered"
+   ],
+   "status": "OK"
   },
   {
    "id": "R15-08",
@@ -8411,14 +8484,17 @@
    "text": "Server event animation_start.",
    "impl": [
     "server/src/protocol.rs:199",
-    "server/src/body.rs:379"
+    "server/src/body.rs:379",
+    "src/anim/feed.ts:193"
    ],
    "rust": [
     "server/src/tests/body.rs::acceptance_1_web_search_waits_for_the_walk_runs_on_arrival_and_the_answer_shows_after_the_animation"
    ],
-   "vitest": [],
-   "status": "PARTIAL",
-   "note": "Server emits it and Rust tests assert it; the 3D screen on main does not consume it (src/anim/feed.ts is not wired into main.ts)."
+   "vitest": [
+    "tests/live/state.test.ts::walks along the server's path by its start and duration and plays the tool at the copy the server picked",
+    "tests/live/replay.test.ts::plays every tool at the copy the server chose, the clock skewed by ${skew / 60000} min"
+   ],
+   "status": "OK"
   },
   {
    "id": "R15-09",
@@ -8427,14 +8503,17 @@
    "text": "Server event animation_stop.",
    "impl": [
     "server/src/protocol.rs:208",
-    "server/src/body.rs:362"
+    "server/src/body.rs:362",
+    "src/anim/feed.ts:250"
    ],
    "rust": [
     "server/src/tests/body.rs::acceptance_3_five_searches_in_a_row_on_one_item_walk_once_and_play_one_unbroken_animation"
    ],
-   "vitest": [],
-   "status": "PARTIAL",
-   "note": "Server emits it and Rust tests assert it; the 3D screen on main does not consume it (src/anim/feed.ts is not wired into main.ts)."
+   "vitest": [
+    "tests/live/state.test.ts::walks along the server's path by its start and duration and plays the tool at the copy the server picked",
+    "tests/live/state.test.ts::a server life cut plays the fast exit and resolves an activity's copy when the server sends none"
+   ],
+   "status": "OK"
   },
   {
    "id": "R15-10",
@@ -8443,15 +8522,19 @@
    "text": "Server event item_state (copies, owners, lock).",
    "impl": [
     "server/src/protocol.rs:224",
-    "server/src/body.rs:937"
+    "server/src/body.rs:937",
+    "src/live/state.ts:136",
+    "src/world.ts:165"
    ],
    "rust": [
     "server/src/tests/body.rs::an_approval_lights_the_lock_holds_the_copy_and_the_next_tool_waits_for_it",
     "server/src/tests/body.rs::acceptance_5_with_four_robots_on_an_item_the_agent_queues_fifth_and_takes_the_first_copy_freed"
    ],
-   "vitest": [],
-   "status": "PARTIAL",
-   "note": "Server emits and tests it; nothing on the screen consumes item_state (not even feed.ts)."
+   "vitest": [
+    "tests/live/state.test.ts::a snapshot mid-animation shows the animation at its phase, items lit, locked and queued from item_state",
+    "tests/live/screen.test.ts::under ?probe the scene reports actors, item lit, lock and queue, docks with their robots and the closed world"
+   ],
+   "status": "OK"
   },
   {
    "id": "R15-11",
@@ -8475,14 +8558,16 @@
    "text": "Server event activity_state.",
    "impl": [
     "server/src/protocol.rs:342",
-    "server/src/body/life.rs:278"
+    "server/src/body/life.rs:278",
+    "src/live/view.ts:144"
    ],
    "rust": [
     "server/src/tests/life.rs::acceptance_26_make_a_coffee_and_every_other_pastime_affects_nothing_and_is_logged"
    ],
-   "vitest": [],
-   "status": "PARTIAL",
-   "note": "Server emits and tests it; nothing on the screen consumes activity_state."
+   "vitest": [
+    "tests/live/view.test.ts::names the agent's state, activity, item and copy, and only publishes on a change"
+   ],
+   "status": "OK"
   },
   {
    "id": "R15-13",
@@ -8491,16 +8576,20 @@
    "text": "Server event robot_state.",
    "impl": [
     "server/src/protocol.rs:277",
-    "server/src/body/robots.rs:108"
+    "server/src/body/robots.rs:108",
+    "src/anim/feed.ts:135",
+    "src/live/state.ts:112"
    ],
    "rust": [
-    "server/src/tests/robots.rs::a_robot_thinks_on_the_middle_path_and_its_two_second_exit_is_added_to_the_first_walk"
+    "server/src/tests/robots.rs::a_robot_thinks_on_the_middle_path_and_its_dock_exit_is_added_to_the_first_walk"
    ],
    "vitest": [
-    "tests/anim/feed.test.ts::dock lights follow robot_state"
+    "tests/anim/feed.test.ts::dock lights follow robot_state",
+    "tests/live/state.test.ts::a robot leaves its dock with its job title and the title follows it",
+    "tests/live/screen.test.ts::the status board lamps follow each dock's light from robot_state",
+    "tests/live/replay.test.ts::the robot leaves its dock, works and comes back to it"
    ],
-   "status": "PARTIAL",
-   "note": "Server emits it and Rust tests assert it; the 3D screen on main does not consume it (src/anim/feed.ts is not wired into main.ts)."
+   "status": "OK"
   },
   {
    "id": "R15-14",
@@ -8509,16 +8598,17 @@
    "text": "Server event capsule with blue and green colours.",
    "impl": [
     "server/src/protocol.rs:288",
-    "server/src/robots.rs:308"
+    "server/src/robots.rs:308",
+    "src/anim/feed.ts:261"
    ],
    "rust": [
     "server/src/tests/robots.rs::capsules_fly_blue_from_the_tube_to_a_robot_and_green_back_for_messages_and_reports"
    ],
    "vitest": [
-    "tests/anim/feed.test.ts::capsules become flights between the agent and the robot, through the station tube when the agent is there"
+    "tests/anim/feed.test.ts::capsules become flights between the agent and the robot, through the station tube when the agent is there",
+    "tests/live/screen.test.ts::a robot's green capsule flies to the agent and the blue one leaves from the station tube"
    ],
-   "status": "PARTIAL",
-   "note": "Server emits it and Rust tests assert it; the 3D screen on main does not consume it (src/anim/feed.ts is not wired into main.ts)."
+   "status": "OK"
   },
   {
    "id": "R15-15",
@@ -8741,14 +8831,19 @@
    "impl": [
     "src/panel/store.ts:81",
     "src/panel/controller.ts:176",
-    "src/anim/feed.ts:51"
+    "src/anim/feed.ts:51",
+    "src/live/clock.ts:17",
+    "src/live/bus.ts:96"
    ],
    "rust": [
     "server/src/tests/body.rs::acceptance_35_a_screen_with_a_clock_ten_minutes_ahead_puts_the_character_where_the_server_has_it"
    ],
-   "vitest": [],
-   "status": "PARTIAL",
-   "note": "The panel tracks the offset and the Rust test simulates a skewed screen, but the 3D scene is not driven by server events so walks are not played on server time."
+   "vitest": [
+    "tests/live/state.test.ts::a clock ten minutes ahead still shows the agent where the server has it",
+    "tests/live/bus.test.ts::estimates the server clock from every envelope at its arrival, keeping the least delayed one",
+    "tests/live/replay.test.ts::the agent stays on each server path and arrives on time, the clock skewed by ${skew / 60000} min"
+   ],
+   "status": "OK"
   },
   {
    "id": "R15-28",
@@ -9035,12 +9130,15 @@
    "quote": "Kamera karakteri takip eder",
    "text": "The camera follows the character.",
    "impl": [
-    "src/main.ts:234"
+    "src/main.ts:234",
+    "src/live/follow.ts:4",
+    "src/main.ts:247"
    ],
    "rust": [],
-   "vitest": [],
-   "status": "PARTIAL",
-   "note": "Follow works for the fixed demo sequence only; the real character is not driven by server events, and no test covers follow."
+   "vitest": [
+    "tests/live/screen.test.ts::the camera follows the live agent"
+   ],
+   "status": "OK"
   },
   {
    "id": "R16-03",
@@ -9281,14 +9379,16 @@
    "impl": [
     "src/main.ts:33",
     "src/view.ts:66",
-    "src/anim/sequence.ts:47"
+    "src/anim/sequence.ts:47",
+    "src/live/motion.ts:15",
+    "src/main.ts:110"
    ],
    "rust": [],
    "vitest": [
-    "tests/reduced-motion.test.ts::replaces the walk with a 1 second teleport"
+    "tests/reduced-motion.test.ts::replaces the walk with a 1 second teleport",
+    "tests/live/view.test.ts::turns teleport on while the system asks for less motion and gives walking back after"
    ],
-   "status": "PARTIAL",
-   "note": "Only the screen's fixed demo sequence teleports; the server never learns the setting, so real holds still use walk times."
+   "status": "OK"
   },
   {
    "id": "R16-19",
@@ -9855,14 +9955,15 @@
    "quote": "Kapılar karakter yaklaşınca açılır",
    "text": "Doors open when a character comes near.",
    "impl": [
-    "src/scene/building.ts:730"
+    "src/scene/building.ts:730",
+    "src/main.ts:242"
    ],
    "rust": [],
    "vitest": [
-    "tests/house-building.test.ts::opens a door when the character comes close and closes it again"
+    "tests/house-building.test.ts::opens a door when the character comes close and closes it again",
+    "tests/live/screen.test.ts::every live character's position reaches the scene for doors and see-through items"
    ],
-   "status": "PARTIAL",
-   "note": "Doors react to the positions passed in, but on main those come from the demo sequence, not real characters."
+   "status": "OK"
   },
   {
    "id": "R16.2-26",
@@ -10013,17 +10114,18 @@
    "text": "Items between the camera and the character turn translucent.",
    "impl": [
     "src/main.ts:167",
-    "src/scene/occlusion.ts:1"
+    "src/scene/occlusion.ts:1",
+    "src/main.ts:244"
    ],
    "rust": [],
    "vitest": [
     "tests/house-building.test.ts::fades a tall cabinet that hides the character and nothing behind him",
     "tests/ghosting.test.ts::counts only boxes between the body and the camera",
     "tests/ghosting.test.ts::never ghosts the item in use",
-    "tests/ghosting.test.ts::never flickers: an item keeps each ghost state for at least the hold time"
+    "tests/ghosting.test.ts::never flickers: an item keeps each ghost state for at least the hold time",
+    "tests/live/screen.test.ts::every live character's position reaches the scene for doors and see-through items"
    ],
-   "status": "PARTIAL",
-   "note": "Since #102 screen-space ghosting is tested (only boxes between body and camera, hold times, never the item in use); on main it follows the demo character, not the server's real one."
+   "status": "OK"
   },
   {
    "id": "R16.2-37",
@@ -10148,14 +10250,17 @@
    "text": "A robot shows its job title above it.",
    "impl": [
     "server/src/body/robots.rs:147",
-    "server/src/body.rs:324"
+    "server/src/body.rs:324",
+    "src/fx/title.ts:39",
+    "src/world.ts:154"
    ],
    "rust": [
-    "server/src/tests/robots.rs::a_robot_thinks_on_the_middle_path_and_its_two_second_exit_is_added_to_the_first_walk"
+    "server/src/tests/robots.rs::a_robot_thinks_on_the_middle_path_and_its_dock_exit_is_added_to_the_first_walk"
    ],
-   "vitest": [],
-   "status": "PARTIAL",
-   "note": "Server sends the title in the actor view (tested); the 3D screen does not draw it for real robots."
+   "vitest": [
+    "tests/live/state.test.ts::a robot leaves its dock with its job title and the title follows it"
+   ],
+   "status": "OK"
   },
   {
    "id": "R16.3-02",
@@ -10164,14 +10269,17 @@
    "text": "The item in use lights up.",
    "impl": [
     "server/src/body.rs:376",
-    "src/anim/sequence.ts:159"
+    "src/anim/sequence.ts:159",
+    "src/world.ts:165",
+    "src/fx/live.ts:69"
    ],
    "rust": [],
    "vitest": [
-    "tests/sequence.test.ts::lights the item up once the tool starts and keeps it lit"
+    "tests/sequence.test.ts::lights the item up once the tool starts and keeps it lit",
+    "tests/live/state.test.ts::a snapshot mid-animation shows the animation at its phase, items lit, locked and queued from item_state",
+    "tests/live/screen.test.ts::under ?probe the scene reports actors, item lit, lock and queue, docks with their robots and the closed world"
    ],
-   "status": "PARTIAL",
-   "note": "Server sets lit on the copy and the demo sequence lights its typewriter, but the screen does not read lit from server events; no Rust test asserts lit."
+   "status": "OK"
   },
   {
    "id": "R16.3-03",
@@ -10180,14 +10288,18 @@
    "text": "A lock mark shows on the item waiting for approval.",
    "impl": [
     "server/src/body.rs:1088",
-    "src/fx/marks.ts:183"
+    "src/fx/marks.ts:183",
+    "src/world.ts:165",
+    "src/fx/marks.ts:22"
    ],
    "rust": [
     "server/src/tests/body.rs::an_approval_lights_the_lock_holds_the_copy_and_the_next_tool_waits_for_it"
    ],
-   "vitest": [],
-   "status": "PARTIAL",
-   "note": "Server sets lock (tested) and a lock mark exists, but the 3D screen is not driven by item_state."
+   "vitest": [
+    "tests/live/state.test.ts::a snapshot mid-animation shows the animation at its phase, items lit, locked and queued from item_state",
+    "tests/live/screen.test.ts::plays every general move from the server: think, talk, approval with its lock, error, the denied shrug stepping back, stopped and the in-place phone"
+   ],
+   "status": "OK"
   },
   {
    "id": "R16.3-04",
@@ -10196,14 +10308,18 @@
    "text": "A queue number shows over each waiting character.",
    "impl": [
     "server/src/body.rs:306",
-    "src/fx/marks.ts:158"
+    "src/fx/marks.ts:158",
+    "src/world.ts:143",
+    "src/fx/marks.ts:21"
    ],
    "rust": [
     "server/src/tests/body.rs::acceptance_5_with_four_robots_on_an_item_the_agent_queues_fifth_and_takes_the_first_copy_freed"
    ],
-   "vitest": [],
-   "status": "PARTIAL",
-   "note": "Server sends queue order in item_state and a queue mark exists, but the 3D screen does not show it for real queues."
+   "vitest": [
+    "tests/live/screen.test.ts::a queued character shows its place in the item's queue",
+    "tests/live/state.test.ts::a snapshot mid-animation shows the animation at its phase, items lit, locked and queued from item_state"
+   ],
+   "status": "OK"
   },
   {
    "id": "R16.3-05",
@@ -11183,15 +11299,17 @@
    "text": "Five identical searches in a row on one item produce one walk and one uninterrupted animation.",
    "impl": [
     "server/src/body.rs:669",
-    "server/src/body.rs:338"
+    "server/src/body.rs:338",
+    "src/anim/actor.ts:127"
    ],
    "rust": [
     "server/src/tests/body.rs::acceptance_3_five_searches_in_a_row_on_one_item_walk_once_and_play_one_unbroken_animation",
     "server/src/tests/body.rs::a_repeated_tool_never_waits_again_and_another_tool_on_the_same_item_does_not_walk"
    ],
-   "vitest": [],
-   "status": "PARTIAL",
-   "note": "Server emits one actor_move and one unbroken animation_start; The 3D screen on main is not driven by server events (src/main.ts plays a fixed sequence), so this screen clause is only covered server-side or in isolated kit tests."
+   "vitest": [
+    "tests/live/screen.test.ts::the same tool again on the same copy keeps one animation running, another tool on that copy plays without a walk"
+   ],
+   "status": "OK"
   },
   {
    "id": "T04",
@@ -11606,7 +11724,8 @@
     "server/src/body/robots.rs:64",
     "server/src/body/robots.rs:120",
     "server/src/body/robots.rs:174",
-    "src/anim/feed.ts:36"
+    "src/anim/feed.ts:36",
+    "src/anim/feed.ts:135"
    ],
    "rust": [
     "server/src/tests/robots.rs::acceptance_29_twenty_five_robots_leave_ten_docks_and_fifteen_lifts_and_all_go_back_to_a_dock_or_storage",
@@ -11614,10 +11733,10 @@
    ],
    "vitest": [
     "tests/anim/feed.test.ts::an empty dock fetches a robot from below: lift_up from under the floor, then the walk out",
-    "tests/anim/feed.test.ts::coming home docks with dock_in; a swap lowers the robot that was waiting in the dock first"
+    "tests/anim/feed.test.ts::coming home docks with dock_in; a swap lowers the robot that was waiting in the dock first",
+    "tests/live/screen.test.ts::twenty five robots at once: ten leave their docks and fifteen rise from below, none pops into the scene"
    ],
-   "status": "PARTIAL",
-   "note": "Server and the Feed class are tested, but src/anim/feed.ts is not used by src/main.ts, so the real screen never shows server robots; 'none pops into the scene' is unverified on screen."
+   "status": "OK"
   },
   {
    "id": "T30",
@@ -11646,16 +11765,18 @@
    "text": "On a message without tools the character stands up, thinks, then talks; it rises from sitting within 1 second.",
    "impl": [
     "server/src/body.rs:885",
-    "server/src/body.rs:1177"
+    "server/src/body.rs:1177",
+    "src/live/state.ts:67"
    ],
    "rust": [
     "server/src/tests/body.rs::acceptance_31_a_message_without_tools_stands_up_thinks_and_talks_without_holding_or_logging"
    ],
    "vitest": [
-    "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading"
+    "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
+    "tests/live/screen.test.ts::plays every general move from the server: think, talk, approval with its lock, error, the denied shrug stepping back, stopped and the in-place phone",
+    "tests/live/screen.test.ts::a message while sitting or reading: the cut exit ends within a second, the book fades and the walk to the first tool starts"
    ],
-   "status": "PARTIAL",
-   "note": "Server emits think then talk within 1 s of the message and kits cut within 1 s, but the test never starts from a seated pose and The 3D screen on main is not driven by server events (src/main.ts plays a fixed sequence), so this screen clause is only covered server-side or in isolated kit tests."
+   "status": "OK"
   },
   {
    "id": "T32",
@@ -11665,16 +11786,17 @@
    "impl": [
     "server/src/body/life.rs:200",
     "server/src/body/life.rs:707",
-    "src/anim/kits/salon/multistop.ts:471"
+    "src/anim/kits/salon/multistop.ts:471",
+    "src/live/state.ts:67"
    ],
    "rust": [
     "server/src/tests/life.rs::acceptance_32_reading_cut_by_a_message_drops_the_book_stands_up_and_walks_to_the_first_tool_within_a_second"
    ],
    "vitest": [
-    "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading"
+    "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
+    "tests/live/screen.test.ts::a message while sitting or reading: the cut exit ends within a second, the book fades and the walk to the first tool starts"
    ],
-   "status": "PARTIAL",
-   "note": "Server cut-to-walk timing and the read kit's cut (held book fades within 1 s) are tested separately; The 3D screen on main is not driven by server events (src/main.ts plays a fixed sequence), so this screen clause is only covered server-side or in isolated kit tests."
+   "status": "OK"
   },
   {
    "id": "T33",
@@ -11712,14 +11834,18 @@
    "text": "On a computer whose clock is 10 minutes ahead the character appears where the server has it.",
    "impl": [
     "server/src/protocol.rs:514",
-    "server/src/body.rs:1290"
+    "server/src/body.rs:1290",
+    "src/live/clock.ts:17",
+    "src/live/bus.ts:96"
    ],
    "rust": [
     "server/src/tests/body.rs::acceptance_35_a_screen_with_a_clock_ten_minutes_ahead_puts_the_character_where_the_server_has_it"
    ],
-   "vitest": [],
-   "status": "PARTIAL",
-   "note": "The Rust test computes the screen position itself from server_time; no TypeScript screen code consumes actor_move/server_time, so the real screen is untested. The 3D screen on main is not driven by server events (src/main.ts plays a fixed sequence), so this screen clause is only covered server-side or in isolated kit tests."
+   "vitest": [
+    "tests/live/state.test.ts::a clock ten minutes ahead still shows the agent where the server has it",
+    "tests/live/replay.test.ts::the agent stays on each server path and arrives on time, the clock skewed by ${skew / 60000} min"
+   ],
+   "status": "OK"
   },
   {
    "id": "T36",
@@ -12255,15 +12381,21 @@
    "text": "The section 20 acceptance tests exist as automated tests against a fake BlackShard.",
    "impl": [
     "server/src/tests/acceptance.rs:18",
-    "server/src/testkit/mod.rs:25"
+    "server/src/testkit/mod.rs:25",
+    "src/main.ts:237"
    ],
    "rust": [
     "server/src/tests/acceptance.rs::acceptance_22_a_wrong_mcp_header_gets_401",
-    "server/src/tests/body.rs::acceptance_1_web_search_waits_for_the_walk_runs_on_arrival_and_the_answer_shows_after_the_animation"
+    "server/src/tests/body.rs::acceptance_1_web_search_waits_for_the_walk_runs_on_arrival_and_the_answer_shows_after_the_animation",
+    "server/src/tests/screen.rs::the_built_screen_follows_the_server_a_chat_with_two_tools_and_a_robot"
    ],
-   "vitest": [],
-   "status": "PARTIAL",
-   "note": "All 40 have server-side tests, but screen clauses (T03, T29, T31, T32, T35) have no screen-side test and T16/T37 miss clauses; see section 20 rows."
+   "vitest": [
+    "tests/live/replay.test.ts::the agent stays on each server path and arrives on time, the clock skewed by ${skew / 60000} min",
+    "tests/live/state.test.ts::a clock ten minutes ahead still shows the agent where the server has it",
+    "tests/live/screen.test.ts::twenty five robots at once: ten leave their docks and fifteen rise from below, none pops into the scene",
+    "tests/live/screen.test.ts::a message while sitting or reading: the cut exit ends within a second, the book fades and the walk to the first tool starts"
+   ],
+   "status": "OK"
   },
   {
    "id": "A30",
@@ -12608,7 +12740,10 @@
    "text": "Markers (robot title, lit item, lock, queue number), OS notifications and the chat title follow 16.3 and 16.4.",
    "impl": [
     "server/src/body.rs:290",
-    "server/src/chat.rs:93"
+    "server/src/chat.rs:93",
+    "src/fx/title.ts:39",
+    "src/world.ts:165",
+    "src/world.ts:143"
    ],
    "rust": [
     "server/src/tests/body.rs::an_approval_lights_the_lock_holds_the_copy_and_the_next_tool_waits_for_it",
@@ -12616,10 +12751,12 @@
    ],
    "vitest": [
     "tests/ui/panel.test.tsx::shows the approval warning and the connection state, and notifies while hidden",
-    "tests/sequence.test.ts::lights the item up once the tool starts and keeps it lit"
+    "tests/sequence.test.ts::lights the item up once the tool starts and keeps it lit",
+    "tests/live/state.test.ts::a robot leaves its dock with its job title and the title follows it",
+    "tests/live/screen.test.ts::a queued character shows its place in the item's queue",
+    "tests/live/state.test.ts::a snapshot mid-animation shows the animation at its phase, items lit, locked and queued from item_state"
    ],
-   "status": "PARTIAL",
-   "note": "Server emits item_state/approval and notifications and titles are tested, but on-screen markers (robot title, lock, queue number) are not driven by server events."
+   "status": "OK"
   },
   {
    "id": "A51",
@@ -16477,16 +16614,6 @@
  ],
  "open": [
   {
-   "id": "R1-01",
-   "owner": "world-live",
-   "note": "Server holds the call for the walk and emits walk/animation events (tested); the 3D screen on main plays a fixed sequence and does not draw them."
-  },
-  {
-   "id": "R1-02",
-   "owner": "world-live",
-   "note": "Life engine runs and is tested on the server; the 3D screen does not render real activity_state/actor events."
-  },
-  {
    "id": "R1-08",
    "owner": "manual",
    "note": "Negative scope rule; holds by inspection (all answers stream from BlackShard), no test can guard it."
@@ -16505,11 +16632,6 @@
    "id": "R3-03",
    "owner": "manual",
    "note": "Deployment property; one binary/one embedded server, nothing tests it."
-  },
-  {
-   "id": "R3-08",
-   "owner": "world-live",
-   "note": "The panel draws server events, but the 3D scene on main plays a fixed sequence; src/anim/feed.ts can consume events but is not wired into main.ts."
   },
   {
    "id": "R3-11",
@@ -16532,29 +16654,9 @@
    "note": "NOTICE lists both adaptations; a licence note cannot be test-guarded."
   },
   {
-   "id": "R4.1-10",
-   "owner": "world-live",
-   "note": "Server emits animation_start with the copy, but the Three.js screen on main plays a fixed sequence and never renders it for real jobs (feed.ts is test-only)."
-  },
-  {
-   "id": "R4.1-11",
-   "owner": "world-live",
-   "note": "Server waits first_end before switching to think, but no test asserts the stop time for a lone tool and the screen does not render it for real jobs."
-  },
-  {
    "id": "R4.1-12",
    "owner": "world-gates",
    "note": "hook_tool_end returns immediately in process(), but no test times its answer."
-  },
-  {
-   "id": "R4.1-14",
-   "owner": "world-live",
-   "note": "Server emits a single animation_start for the group (tested), but the 3D screen is not driven by server events."
-  },
-  {
-   "id": "R4.1-17",
-   "owner": "world-live",
-   "note": "Server emits the new animation_start (tested); the 3D screen does not render it for real jobs."
   },
   {
    "id": "R4.3-05",
@@ -16577,11 +16679,6 @@
    "note": "VecDeque push_back/pop_front gives FIFO, but no test puts two or more waiters in one queue and checks their order."
   },
   {
-   "id": "R4.5-03",
-   "owner": "world-live",
-   "note": "actor_move reaches the panel socket but the 3D scene on main plays a fixed sequence; feed.ts is only used by tests."
-  },
-  {
    "id": "R4.5-04",
    "owner": "world-gates",
    "note": "Actors are never grid blockers, but no test checks two characters crossing paths."
@@ -16590,16 +16687,6 @@
    "id": "R4.5-06",
    "owner": "world-gates",
    "note": "origin()/position(now) are used for new routes, but no test changes the target mid-walk and checks the new path's start."
-  },
-  {
-   "id": "R4.6-02",
-   "owner": "world-live",
-   "note": "Server sets lock on the copy (tested); the 3D lock mark exists but the screen is not driven by item_state for real jobs."
-  },
-  {
-   "id": "R4.6-03",
-   "owner": "world-live",
-   "note": "Server emits the approval animation (tested); the 3D screen does not play it for real jobs."
   },
   {
    "id": "R4.6-05",
@@ -16612,64 +16699,14 @@
    "note": "The panel has no approve control and shows a hint, but no test asserts the absence of one."
   },
   {
-   "id": "R4.7-01",
-   "owner": "world-live",
-   "note": "Server cuts the pastime and emits think (tested); the 3D screen does not show it for real jobs."
-  },
-  {
-   "id": "R4.7-02",
-   "owner": "world-live",
-   "note": "Server emits think and steps aside (tested); the 3D screen does not show it for real jobs."
-  },
-  {
-   "id": "R4.7-03",
-   "owner": "world-live",
-   "note": "Server emits talk on the first delta (tested); the 3D screen does not play it for real jobs."
-  },
-  {
-   "id": "R4.7-05",
-   "owner": "world-live",
-   "note": "Server plays error after the first turn, but no test covers it (or that it never delays the next tool) and the 3D screen does not show it."
-  },
-  {
-   "id": "R4.7-06",
-   "owner": "world-live",
-   "note": "Server emits denied (tested) but never moves the character back, and the 3D screen does not play it for real jobs."
-  },
-  {
-   "id": "R4.7-07",
-   "owner": "world-live",
-   "note": "Server places the character at its current spot and emits stopped (tested); the 3D screen does not show it for real jobs."
-  },
-  {
    "id": "R5-04",
    "owner": "world-gates",
    "note": "Needs exist only for the agent by design; no test asserts robot work never touches needs."
   },
   {
-   "id": "R5-09",
-   "owner": "world-live",
-   "note": "Server sends the exit dock move and the kit opens the arms, but the 3D screen on main is not fed server events."
-  },
-  {
    "id": "R5-19",
    "owner": "world-audit-server",
    "note": "Leaving honours both cases (tested), but a return swap in teleport mode still waits lift_ms (robot_home checks only visibility), delaying that dock's next robot."
-  },
-  {
-   "id": "R5-21",
-   "owner": "world-live",
-   "note": "The board model and Feed light mapping exist, but the 3D screen on main is not driven by robot_state."
-  },
-  {
-   "id": "R5-25",
-   "owner": "world-live",
-   "note": "Server sets tube (asserted for blue only) and Feed builds tube flights, but the 3D screen on main is not fed capsule events."
-  },
-  {
-   "id": "R5-29",
-   "owner": "world-live",
-   "note": "Server emits the green capsule (tested) and the kit opens it over the head, but the 3D screen on main does not play it for real jobs."
   },
   {
    "id": "R5-31",
@@ -17082,11 +17119,6 @@
    "note": "The test asserts last writer, tail, question, rule and earlier texts; the current time, the summary part and the other-conversation count are not asserted."
   },
   {
-   "id": "R10-17",
-   "owner": "world-live",
-   "note": "The server emits animation_start reach_out; the 3D screen on main is not wired to server events and does not play it."
-  },
-  {
    "id": "R10-24",
    "owner": "manual",
    "note": "A negative rule; nothing in the world configures them, which no test can pin."
@@ -17202,54 +17234,9 @@
    "note": "main.rs refuses any non-loopback --host with ListenNeedsTls, but there is no TLS support, so another address can never be enabled; untested."
   },
   {
-   "id": "R15-06",
-   "owner": "world-live",
-   "note": "Server emits it and Rust tests assert it; the 3D screen on main does not consume it (src/anim/feed.ts is not wired into main.ts)."
-  },
-  {
-   "id": "R15-07",
-   "owner": "world-live",
-   "note": "Server emits it and Rust tests assert it; the 3D screen on main does not consume it (src/anim/feed.ts is not wired into main.ts)."
-  },
-  {
-   "id": "R15-08",
-   "owner": "world-live",
-   "note": "Server emits it and Rust tests assert it; the 3D screen on main does not consume it (src/anim/feed.ts is not wired into main.ts)."
-  },
-  {
-   "id": "R15-09",
-   "owner": "world-live",
-   "note": "Server emits it and Rust tests assert it; the 3D screen on main does not consume it (src/anim/feed.ts is not wired into main.ts)."
-  },
-  {
-   "id": "R15-10",
-   "owner": "world-live",
-   "note": "Server emits and tests it; nothing on the screen consumes item_state (not even feed.ts)."
-  },
-  {
-   "id": "R15-12",
-   "owner": "world-live",
-   "note": "Server emits and tests it; nothing on the screen consumes activity_state."
-  },
-  {
-   "id": "R15-13",
-   "owner": "world-live",
-   "note": "Server emits it and Rust tests assert it; the 3D screen on main does not consume it (src/anim/feed.ts is not wired into main.ts)."
-  },
-  {
-   "id": "R15-14",
-   "owner": "world-live",
-   "note": "Server emits it and Rust tests assert it; the 3D screen on main does not consume it (src/anim/feed.ts is not wired into main.ts)."
-  },
-  {
    "id": "R15-21",
    "owner": "world-gates",
    "note": "Server handling is tested; the panel sends visibility on visibilitychange but no vitest asserts it."
-  },
-  {
-   "id": "R15-27",
-   "owner": "world-live",
-   "note": "The panel tracks the offset and the Rust test simulates a skewed screen, but the 3D scene is not driven by server events so walks are not played on server time."
   },
   {
    "id": "R15-42",
@@ -17260,11 +17247,6 @@
    "id": "R15-43",
    "owner": "manual",
    "note": "Since #94 the status card over the world shows every need as a meter (bar fill, data-low, aria-valuenow); spec 15 keeps the values to the settings page. Needs an owner decision recorded here, or the meters go."
-  },
-  {
-   "id": "R16-02",
-   "owner": "world-live",
-   "note": "Follow works for the fixed demo sequence only; the real character is not driven by server events, and no test covers follow."
   },
   {
    "id": "R16-04",
@@ -17297,14 +17279,9 @@
    "note": "Frame time is exposed on window.__world but no test or gate measures 60 fps."
   },
   {
-   "id": "R16-18",
-   "owner": "world-live",
-   "note": "Only the screen's fixed demo sequence teleports; the server never learns the setting, so real holds still use walk times."
-  },
-  {
    "id": "R16-19",
    "owner": "world-live",
-   "note": "The sound preference is stored and toggled, but the screen plays no sound for it to mute."
+   "note": "The sound preference is stored and toggled, and the live screen is server driven, but it plays no sound yet, so there is nothing to mute."
   },
   {
    "id": "R16.1-01",
@@ -17447,11 +17424,6 @@
    "note": "OnceLock built in App::new; no test checks it."
   },
   {
-   "id": "R16.2-25",
-   "owner": "world-live",
-   "note": "Doors react to the positions passed in, but on main those come from the demo sequence, not real characters."
-  },
-  {
    "id": "R16.2-31",
    "owner": "world-gates",
    "note": "Walls are static in building.update, but no test asserts they stay put as the character moves."
@@ -17472,34 +17444,9 @@
    "note": "Models are free-standing and kept clear of walls, but the 'own legs' look is only checkable by eye."
   },
   {
-   "id": "R16.2-36",
-   "owner": "world-live",
-   "note": "Since #102 screen-space ghosting is tested (only boxes between body and camera, hold times, never the item in use); on main it follows the demo character, not the server's real one."
-  },
-  {
    "id": "R16.2-43",
    "owner": "world-gates",
    "note": "No test measures the longest stand-to-stand walk."
-  },
-  {
-   "id": "R16.3-01",
-   "owner": "world-live",
-   "note": "Server sends the title in the actor view (tested); the 3D screen does not draw it for real robots."
-  },
-  {
-   "id": "R16.3-02",
-   "owner": "world-live",
-   "note": "Server sets lit on the copy and the demo sequence lights its typewriter, but the screen does not read lit from server events; no Rust test asserts lit."
-  },
-  {
-   "id": "R16.3-03",
-   "owner": "world-live",
-   "note": "Server sets lock (tested) and a lock mark exists, but the 3D screen is not driven by item_state."
-  },
-  {
-   "id": "R16.3-04",
-   "owner": "world-live",
-   "note": "Server sends queue order in item_state and a queue mark exists, but the 3D screen does not show it for real queues."
   },
   {
    "id": "R16.4-04",
@@ -17612,34 +17559,9 @@
    "note": "API, MCP, hooks and person are checked, but no check reports whether a model/engine is selected (only that /v1/models answers), and the reported hook version is the server's own constant."
   },
   {
-   "id": "T03",
-   "owner": "world-live",
-   "note": "Server emits one actor_move and one unbroken animation_start; The 3D screen on main is not driven by server events (src/main.ts plays a fixed sequence), so this screen clause is only covered server-side or in isolated kit tests."
-  },
-  {
    "id": "T16",
    "owner": "world-gates",
    "note": "chat_history cross-world is tested; no test has two people send at the same time, none calls the activity tool from the other person's job, and 'only their own character acts' is not asserted on the screen."
-  },
-  {
-   "id": "T29",
-   "owner": "world-live",
-   "note": "Server and the Feed class are tested, but src/anim/feed.ts is not used by src/main.ts, so the real screen never shows server robots; 'none pops into the scene' is unverified on screen."
-  },
-  {
-   "id": "T31",
-   "owner": "world-live",
-   "note": "Server emits think then talk within 1 s of the message and kits cut within 1 s, but the test never starts from a seated pose and The 3D screen on main is not driven by server events (src/main.ts plays a fixed sequence), so this screen clause is only covered server-side or in isolated kit tests."
-  },
-  {
-   "id": "T32",
-   "owner": "world-live",
-   "note": "Server cut-to-walk timing and the read kit's cut (held book fades within 1 s) are tested separately; The 3D screen on main is not driven by server events (src/main.ts plays a fixed sequence), so this screen clause is only covered server-side or in isolated kit tests."
-  },
-  {
-   "id": "T35",
-   "owner": "world-live",
-   "note": "The Rust test computes the screen position itself from server_time; no TypeScript screen code consumes actor_move/server_time, so the real screen is untested. The 3D screen on main is not driven by server events (src/main.ts plays a fixed sequence), so this screen clause is only covered server-side or in isolated kit tests."
   },
   {
    "id": "T37",
@@ -17692,11 +17614,6 @@
    "note": "The secret header is tested; for TLS the server simply refuses any non-loopback host (no TLS mode exists to enable it), and that refusal is untested."
   },
   {
-   "id": "A29",
-   "owner": "world-live",
-   "note": "All 40 have server-side tests, but screen clauses (T03, T29, T31, T32, T35) have no screen-side test and T16/T37 miss clauses; see section 20 rows."
-  },
-  {
    "id": "A30",
    "owner": "world-gates",
    "note": "Order is enforced only by a compile-time const assert in rules.rs; no test exercises app_chat priority against chat or trigger."
@@ -17725,11 +17642,6 @@
    "id": "A49",
    "owner": "manual",
    "note": "No day/night logic exists (nothing reads the clock for lighting); no test asserts its absence."
-  },
-  {
-   "id": "A50",
-   "owner": "world-live",
-   "note": "Server emits item_state/approval and notifications and titles are tested, but on-screen markers (robot title, lock, queue number) are not driven by server events."
   },
   {
    "id": "B0-01",

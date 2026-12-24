@@ -551,7 +551,7 @@ impl App {
                     ServerEvent::ChatDelta(delta) => {
                         if !talked {
                             talked = true;
-                            app.body_talk(world, &job, false);
+                            app.body_talk(world, &job);
                         }
                         let (id, piece) = (delta.message_id, delta.text.clone());
                         app.reveal(world, id, &piece, ServerEvent::ChatDelta(delta));
@@ -616,7 +616,7 @@ impl App {
                         talked = true;
                         if let Some(world) = app.world_of_job(&job) {
                             if app.settled_at(&job) <= now_ms() {
-                                app.body_talk(world, &job, true);
+                                app.body_talk(world, &job);
                             }
                         }
                     }

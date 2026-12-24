@@ -59,6 +59,7 @@ export function Composer() {
   const tr = useTr();
   const draft = usePanel((p) => p.ui.draft);
   const ready = usePanel((p) => p.canSend());
+  const attachOff = usePanel((p) => (p.canAttach() ? null : p.tr("attachWait")));
   const answering = usePanel((p) => p.state.chat.answering);
   const selected = usePanel((p) => p.state.selected);
   const pending = usePanel((p) => p.ui.pending);
@@ -115,6 +116,7 @@ export function Composer() {
       hints={hints}
       status={<Status />}
       inputRef={c.setComposer}
+      attachOff={attachOff}
     />
   );
 }

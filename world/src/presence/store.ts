@@ -71,12 +71,24 @@ export function reduce(p: Presence, env: ServerEnvelope): Presence {
       if (LEAVING.has(e.animation)) return { ...p, robots: p.robots.filter((r) => r.id !== e.actor) };
       return p.robots.some((r) => r.id === e.actor) ? p : { ...p, robots: [...p.robots, { id: e.actor, title: null }] };
     }
-    case "robot_state": {
-      const home = new Set(e.moves.filter((m) => m.kind === "settle" && m.actor).map((m) => m.actor));
-      return home.size && p.robots.some((r) => home.has(r.id)) ? { ...p, robots: p.robots.filter((r) => !home.has(r.id)) } : p;
-    }
     case "animation_stop":
       return e.actor === AGENT && p.animation === e.animation ? { ...p, animation: null } : p;
+    case "robot_state": {
+      let robots = p.robots;
+      for (const m of e.moves) {
+        const id = m.actor;
+        if (!id) continue;
+        if (m.kind === "settle") {
+          if (robots.some((r) => r.id === id)) robots = robots.filter((r) => r.id !== id);
+          continue;
+        }
+        const known = robots.find((r) => r.id === id);
+        const title = m.title ?? known?.title ?? null;
+        if (known && known.title === title) continue;
+        robots = known ? robots.map((r) => (r.id === id ? { ...r, title } : r)) : [...robots, { id, title }];
+      }
+      return robots === p.robots ? p : { ...p, robots };
+    }
     case "activity_state":
       if (e.status === "running" || e.status === "walking") return { ...p, animation: e.animation };
       return p.animation === e.animation ? { ...p, animation: null } : p;

@@ -32,8 +32,8 @@ function leave(f: Feed, bay: string, robot: string, at: number, fetched: boolean
   const lift = fetched ? LIFT : 0;
   const start = EPOCH + at;
   const moves: DockMove[] = [];
-  if (fetched) moves.push({ kind: "fetch", actor: robot, start, duration_ms: lift });
-  moves.push({ kind: "exit", actor: robot, start: start + lift, duration_ms: EXIT });
+  if (fetched) moves.push({ kind: "fetch", actor: robot, start, duration_ms: lift, title: null });
+  moves.push({ kind: "exit", actor: robot, start: start + lift, duration_ms: EXIT, title: null });
   const events: ServerEvent[] = [
     { type: "actor_move", actor: robot, path: [s.pose, s.lookAt], start: start + lift, duration_ms: EXIT, teleport: false },
     { type: "animation_start", actor: robot, animation: "think", item: null, start: start + lift + EXIT, first_cycle_ms: 0 },
@@ -50,9 +50,9 @@ function comeHome(f: Feed, bay: string, robot: string, from: { x: number; y: num
   const arrive = start + walk;
   const settle = arrive + (swap ? LIFT : 0);
   const moves: DockMove[] = [];
-  if (swap) moves.push({ kind: "store", actor: null, start: arrive, duration_ms: LIFT });
-  moves.push({ kind: "settle", actor: robot, start: settle, duration_ms: 0 });
-  f.event({ type: "animation_stop", actor: robot, animation: "think", at: start });
+  if (swap) moves.push({ kind: "store", actor: null, start: arrive, duration_ms: LIFT, title: null });
+  moves.push({ kind: "settle", actor: robot, start: settle, duration_ms: 0, title: null });
+  f.event({ type: "animation_stop", actor: robot, animation: "think", at: start, cut: false });
   f.event({ type: "actor_move", actor: robot, path, start, duration_ms: walk, teleport: false });
   f.event({ type: "robot_state", ...dock(bay, BAYS.indexOf(bay), true, moves, [robot]) });
   return f.sec(settle);
@@ -118,7 +118,7 @@ describe("server robot events drive the dock, lift and capsule moves", () => {
     f.snapshot(snapshot(() => true));
     const bay = BAYS[4];
     leave(f, bay, "robot:j3", 0, false);
-    f.event({ type: "robot_state", ...dock(bay, 4, false, [{ kind: "settle", actor: "robot:other", start: EPOCH + 4000, duration_ms: 0 }]) });
+    f.event({ type: "robot_state", ...dock(bay, 4, false, [{ kind: "settle", actor: "robot:other", start: EPOCH + 4000, duration_ms: 0, title: null }]) });
     expect(f.cast.has(residentName(bay))).toBe(true);
     const lag = f.lag.get("robot:j3")!;
     const s = spot(bay);
@@ -147,7 +147,7 @@ describe("server robot events drive the dock, lift and capsule moves", () => {
     const s = spot(bay);
     f.event({ type: "actor_move", actor: "robot:j5", path: [s.pose, s.lookAt], start: EPOCH, duration_ms: EXIT, teleport: false });
     expect(f.cast.has("robot:j5")).toBe(false);
-    f.event({ type: "robot_state", ...dock(bay, 1, false, [{ kind: "exit", actor: "robot:j5", start: EPOCH, duration_ms: EXIT }], ["robot:j5"]) });
+    f.event({ type: "robot_state", ...dock(bay, 1, false, [{ kind: "exit", actor: "robot:j5", start: EPOCH, duration_ms: EXIT, title: null }], ["robot:j5"]) });
     expect(f.cast.has("robot:j5")).toBe(true);
     expect(f.lag.get("robot:j5")).toBeGreaterThan(0);
   });
@@ -165,7 +165,7 @@ describe("server robot events drive the dock, lift and capsule moves", () => {
     expect(blue.start).toBeCloseTo(6, 5);
     expect(blue.tube).not.toBeNull();
     expect(green.tube).toBeNull();
-    expect(green.start).toBeCloseTo(9 + f.lag.get("robot:j6")!, 5);
+    expect(green.start).toBeCloseTo(9, 5);
     expect(green.duration).toBeGreaterThan(0);
   });
 

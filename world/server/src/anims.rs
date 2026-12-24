@@ -12,6 +12,12 @@ pub const APPROVAL: &str = "approval";
 pub const ERROR: &str = "error";
 pub const DENIED: &str = "denied";
 pub const STOPPED: &str = "stopped";
+pub const DOCK_OUT: &str = "robot_dock_out";
+pub const DOCK_IN: &str = "robot_dock_in";
+pub const LIFT_UP: &str = "robot_lift_up";
+pub const LIFT_DOWN: &str = "robot_lift_down";
+pub const CUT_MIN_MS: i64 = 800;
+pub const CUT_SPEED: f64 = 0.6;
 pub const GENERAL: [&str; 10] = ["idle", "walk", "stretch", THINK, TALK, QUEUE, APPROVAL, ERROR, DENIED, STOPPED];
 
 #[derive(Clone, Debug, Deserialize)]
@@ -66,6 +72,20 @@ pub fn timing(id: &str) -> Timing {
         },
         None => Timing { first_ms: 0, exit_ms: 0 },
     }
+}
+
+pub fn whole_ms(id: &str) -> i64 {
+    let t = timing(id);
+    t.first_ms + t.exit_ms
+}
+
+pub fn general(id: &str) -> bool {
+    get(id).is_some_and(|a| a.group == "general")
+}
+
+pub fn cut_ms(id: &str, max_ms: i64) -> i64 {
+    let exit = timing(id).exit_ms;
+    ((exit as f64 * CUT_SPEED).round() as i64).max(CUT_MIN_MS).min(max_ms)
 }
 
 pub fn problems(list: &[Anim], turn_min_ms: u64, turn_max_ms: u64) -> Vec<String> {

@@ -9,6 +9,7 @@ import { capsuleLayer, type Flight } from "./fx/capsule";
 import { heldLayer, type HeldLayer } from "./fx/held";
 import { buildLive, emptyFx } from "./fx/live";
 import { markLayer, type MarkLayer, type MarkView } from "./fx/marks";
+import { titleLayer, type TitleLayer } from "./fx/title";
 import { itemPlacements } from "./items/catalog";
 import type { Placement } from "./items/spec";
 import { GEM } from "./scene/theme";
@@ -33,7 +34,9 @@ export function veil(rig: Rig | RobotRig, k: number): void {
   }
 }
 
-type Body = { name: string; actor: Actor; rig: Rig | RobotRig; held: HeldLayer; marks: MarkLayer; last: ActorFrame | null; look: BodyType | null };
+type Body = { name: string; actor: Actor; rig: Rig | RobotRig; held: HeldLayer; marks: MarkLayer; title: TitleLayer; last: ActorFrame | null; look: BodyType | null };
+
+export type Cues = { items: Map<string, { lit: boolean; lock: boolean }>; queue: Map<string, number>; titles: Map<string, string> };
 
 export type Hider = { setHidden(owner: string, hidden: boolean): void };
 
@@ -42,8 +45,10 @@ export type World = {
   bodies: Map<string, Body>;
   lives: Map<string, Live>;
   add(name: string, actor: Actor): Body;
+  remove(name: string): void;
+  sync(cast: readonly { name: string; actor: Actor }[]): void;
   flights: Flight[];
-  update(t: number): Map<string, ActorFrame>;
+  update(t: number, cues?: Cues): Map<string, ActorFrame>;
   setBody(body: BodyType): void;
   frameMarks(view: MarkView): void;
 };
@@ -59,6 +64,11 @@ export function buildWorld(hider: Hider | null): World {
   group.add(capsules.group);
   const flights: Flight[] = [];
 
+  const placed = (id: string): boolean => {
+    if (!placements) placements = new Map(itemPlacements().map((p) => [p.id, p]));
+    return placements.has(id);
+  };
+
   const liveOf = (id: string): Live => {
     let l = lives.get(id);
     if (!l) {
@@ -73,17 +83,20 @@ export function buildWorld(hider: Hider | null): World {
     return l;
   };
 
-  return {
+  let look: BodyType | null = null;
+  const world: World = {
     group,
     bodies,
     lives,
     flights,
     add(name, actor) {
-      const rig = actor.robot ? buildRobotRig() : buildRig(lookFor(actor.body));
+      world.remove(name);
+      const rig = actor.robot ? buildRobotRig() : buildRig(lookFor(look ?? actor.body));
       const held = heldLayer();
       const marks = markLayer();
-      group.add(rig.root, held.group, marks.group);
-      const b: Body = { name, actor, rig, held, marks, last: null, look: null };
+      const title = titleLayer();
+      group.add(rig.root, held.group, marks.group, title.group);
+      const b: Body = { name, actor, rig, held, marks, title, last: null, look };
       bodies.set(name, b);
       return b;
     },
@@ -91,7 +104,28 @@ export function buildWorld(hider: Hider | null): World {
       for (const b of bodies.values()) b.marks.frame(view);
       capsules.frame(view);
     },
+    remove(name) {
+      const b = bodies.get(name);
+      if (!b) return;
+      group.remove(b.rig.root, b.held.group, b.marks.group, b.title.group);
+      b.title.set(null);
+      bodies.delete(name);
+    },
+    sync(cast) {
+      const wanted = new Map(cast.map((c) => [c.name, c.actor]));
+      for (const [name, b] of [...bodies]) {
+        if (wanted.get(name) === b.actor) continue;
+        const moved = [...wanted].find(([n, a]) => a === b.actor && !bodies.has(n));
+        if (moved) {
+          bodies.delete(name);
+          b.name = moved[0];
+          bodies.set(moved[0], b);
+        } else world.remove(name);
+      }
+      for (const [name, actor] of wanted) if (!bodies.has(name)) world.add(name, actor);
+    },
     setBody(body) {
+      look = body;
       for (const b of bodies.values()) {
         if (b.actor.robot) continue;
         b.look = body;
@@ -100,12 +134,14 @@ export function buildWorld(hider: Hider | null): World {
         group.add(b.rig.root);
       }
     },
-    update(t) {
+    update(t, cues) {
       const out = new Map<string, ActorFrame>();
       const fx = new Map<string, ItemFx>();
       const users = new Map<string, Body>();
       for (const b of bodies.values()) {
-        const af = b.actor.at(t);
+        let af = b.actor.at(t);
+        const n = cues?.queue.get(b.name);
+        if (n !== undefined && af.marks.some((m) => m.kind === "queue")) af = { ...af, marks: af.marks.map((m) => (m.kind === "queue" ? { ...m, n } : m)) };
         b.last = af;
         out.set(b.name, af);
         b.rig.root.position.set(af.x, af.rootY, af.y);
@@ -115,6 +151,8 @@ export function buildWorld(hider: Hider | null): World {
         if ("setEyes" in b.rig) b.rig.setEyes(af.eyes);
         b.held.update(af);
         b.marks.update(af, t);
+        b.title.set(b.actor.robot ? (cues?.titles.get(b.name) ?? null) : null);
+        b.title.update(af);
         for (const i of af.items) {
           const prev = fx.get(i.id);
           if (!prev || (i.actor && !prev.actor)) {
@@ -123,6 +161,13 @@ export function buildWorld(hider: Hider | null): World {
           }
         }
       }
+      if (cues)
+        for (const [id, c] of cues.items) {
+          if ((!c.lit && !c.lock) || !placed(id)) continue;
+          const prev = fx.get(id);
+          if (prev) fx.set(id, { ...prev, lock: Math.max(prev.lock, c.lock ? 1 : 0) });
+          else fx.set(id, { id, ...emptyFx(t), lit: c.lit ? 1 : 0, lock: c.lock ? 1 : 0 });
+        }
       const veiled = new Map<Body, number>();
       for (const [id, s] of fx) {
         const l = liveOf(id);
@@ -147,4 +192,5 @@ export function buildWorld(hider: Hider | null): World {
       return out;
     },
   };
+  return world;
 }

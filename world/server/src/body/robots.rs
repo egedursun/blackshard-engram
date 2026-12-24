@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use super::{Actor, Next, Out, Reply, Stage, Walk};
-use crate::anims::THINK;
+use crate::anims::{self, DOCK_OUT, LIFT_DOWN, LIFT_UP, THINK};
 use crate::layout::{house, point};
 use crate::protocol::{ActorMove, DockLight, DockMove, DockMoveKind, Point, RobotState, ServerEvent, WalkMode};
 use crate::rules::ROBOT_HOME;
@@ -49,15 +49,24 @@ impl Stage {
         if !hold || self.settings.walk_mode == WalkMode::Teleport {
             0
         } else {
-            self.scaled(self.rules.lift_ms as i64)
+            self.scaled(anims::whole_ms(LIFT_UP))
         }
     }
 
-    fn exit_cost(&self, hold: bool) -> i64 {
-        if hold {
-            self.scaled(self.rules.dock_exit_ms as i64)
+    pub(crate) fn store_cost(&self) -> i64 {
+        self.scaled(anims::whole_ms(LIFT_DOWN))
+    }
+
+    pub(crate) fn exit_cost(&self, d: usize, fetched: bool, hold: bool) -> i64 {
+        if !hold {
+            return 0;
+        }
+        let dock = &self.docks[d];
+        let walk = self.stride_ms(&[dock.stand, dock.out]);
+        if fetched {
+            walk
         } else {
-            0
+            self.scaled(anims::whole_ms(DOCK_OUT)) + walk
         }
     }
 
@@ -108,12 +117,13 @@ impl Stage {
         out.events.push(ServerEvent::RobotState(self.dock_state(d, now)));
     }
 
-    fn dock_move(&mut self, d: usize, kind: DockMoveKind, actor: Option<&str>, start: i64, duration: i64) {
+    fn dock_move(&mut self, d: usize, kind: DockMoveKind, actor: Option<&str>, start: i64, duration: i64, title: Option<&str>) {
         self.docks[d].moves.push(DockMove {
             kind,
             actor: actor.map(str::to_string),
             start,
             duration_ms: duration,
+            title: title.map(str::to_string),
         });
     }
 
@@ -127,7 +137,7 @@ impl Stage {
         let (d, fetched) = self.pick_dock(now)?;
         let start = now.max(self.docks[d].free_at);
         let lift = if fetched { self.lift_cost(hold) } else { 0 };
-        let exit = self.exit_cost(hold);
+        let exit = self.exit_cost(d, fetched, hold);
         let leave = start + lift + exit;
         let (stand, middle) = (self.docks[d].stand, self.docks[d].out);
         {
@@ -138,9 +148,9 @@ impl Stage {
             dock.robots.push(aid.to_string());
         }
         if fetched {
-            self.dock_move(d, DockMoveKind::Fetch, Some(aid), start, lift);
+            self.dock_move(d, DockMoveKind::Fetch, Some(aid), start, lift, title);
         }
-        self.dock_move(d, DockMoveKind::Exit, Some(aid), start + lift, exit);
+        self.dock_move(d, DockMoveKind::Exit, Some(aid), start + lift, exit, title);
         let mut actor = Actor::new(true, stand);
         actor.job = Some(job.to_string());
         actor.dock = Some(d);
@@ -151,6 +161,7 @@ impl Stage {
             path: vec![stand, middle],
             start: start + lift,
             duration: exit,
+            hold: 0,
             jump: false,
         });
         self.actors.insert(aid.to_string(), actor);
@@ -184,24 +195,29 @@ impl Stage {
             return;
         };
         let (stand, middle) = (self.docks[d].stand, self.docks[d].out);
-        self.stop(aid, now, out);
+        let turn = actor
+            .playing
+            .as_ref()
+            .filter(|_| visible)
+            .map_or(now, |p| if p.tool { p.first_end } else { p.start }.max(now));
+        self.stop(aid, turn, out);
         let arrive = if visible {
             let from = self.actors.get(aid).map(|a| a.origin(now)).unwrap_or(middle);
             let mut path = self.route(from, middle);
             path.push(stand);
-            self.walk(aid, path, now, out)
+            self.walk(aid, path, turn, out)
         } else {
             self.place(aid, stand, now, out);
             now
         };
         let start = arrive.max(self.docks[d].free_at);
         let swap = self.docks[d].occupied;
-        let lift = if swap && visible { self.scaled(self.rules.lift_ms as i64) } else { 0 };
+        let lift = if swap && visible { self.store_cost() } else { 0 };
         if swap {
-            self.dock_move(d, DockMoveKind::Store, None, start, lift);
+            self.dock_move(d, DockMoveKind::Store, None, start, lift, None);
         }
         let settle = start + lift;
-        self.dock_move(d, DockMoveKind::Settle, Some(aid), settle, 0);
+        self.dock_move(d, DockMoveKind::Settle, Some(aid), settle, 0, None);
         {
             let dock = &mut self.docks[d];
             dock.occupied = true;
@@ -315,6 +331,23 @@ mod tests {
     }
 
     #[test]
+    fn the_dock_and_lift_take_as_long_as_their_animations_on_the_screen() {
+        let st = stage(RULES);
+        assert_eq!(st.lift_cost(true), 5_000, "robot_lift_up: 3.4 s up and 1.6 s off the platform");
+        assert_eq!(st.store_cost(), 5_200, "robot_lift_down: 3.6 s down and 1.6 s");
+        for (n, d) in st.docks.iter().enumerate() {
+            let walk = ((d.out.y - d.stand.y).abs() * 1_000_000.0 / RULES.walk_speed_mms as f64).round() as i64;
+            assert_eq!(
+                st.exit_cost(n, false, true),
+                2_400 + walk,
+                "robot_dock_out (2 s and 0.4 s) and the walk to the middle path"
+            );
+            assert_eq!(st.exit_cost(n, true, true), walk, "a lifted robot only walks out");
+            assert_eq!(st.exit_cost(n, false, false), 0);
+        }
+    }
+
+    #[test]
     fn ready_docks_go_first_in_fixed_order_then_the_lifts_take_turns_by_who_frees_first() {
         let mut st = stage(RULES);
         let mut out = Out::default();
@@ -322,22 +355,26 @@ mod tests {
         for n in 0..25 {
             left.push(st.robot_out(&format!("robot:{n}"), &format!("j{n}"), None, 0, true, &mut out).unwrap());
         }
-        let (exit, lift) = (RULES.dock_exit_ms as i64, RULES.lift_ms as i64);
+        let lift = anims::whole_ms(LIFT_UP);
+        let exit = |d: usize| st.exit_cost(d, false, true);
+        let up = |d: usize| st.exit_cost(d, true, true);
         for (n, l) in left.iter().enumerate().take(10) {
-            assert_eq!((l.dock, l.fetched, l.start, l.leave), (n, false, 0, exit), "robot {n} leaves its own dock");
+            assert_eq!((l.dock, l.fetched, l.start, l.leave), (n, false, 0, exit(n)), "robot {n} leaves its own dock");
         }
         for (n, l) in left.iter().enumerate().skip(10).take(10) {
+            let d = n - 10;
             assert_eq!(
                 (l.dock, l.fetched, l.start, l.leave),
-                (n - 10, true, exit, exit + lift + exit),
+                (d, true, exit(d), exit(d) + lift + up(d)),
                 "robot {n} comes up a lift"
             );
         }
         for (n, l) in left.iter().enumerate().skip(20) {
-            let second = 2 * exit + lift;
+            let d = n - 20;
+            let second = exit(d) + lift + up(d);
             assert_eq!(
                 (l.dock, l.fetched, l.start, l.leave),
-                (n - 20, true, second, second + lift + exit),
+                (d, true, second, second + lift + up(d)),
                 "robot {n} waits its turn on the dock"
             );
         }
@@ -370,7 +407,7 @@ mod tests {
         let store = moves(&out, DockMoveKind::Store);
         assert_eq!(store.len(), 1);
         let (_, who, start, ms) = store[0].clone();
-        assert_eq!((who, ms), (None, RULES.lift_ms as i64));
+        assert_eq!((who, ms), (None, anims::whole_ms(LIFT_DOWN)));
         assert!(start >= settle_a, "the swap waits for the first one to settle");
         assert_eq!(settle_b, start + ms, "the robot settles once the empty platform is back up");
         assert_eq!(

@@ -58,13 +58,17 @@ pub async fn start() -> TestWorld {
 }
 
 pub async fn start_with(rules: Rules) -> TestWorld {
+    start_serving(rules, axum::Router::new()).await
+}
+
+pub async fn start_serving(rules: Rules, screen: axum::Router) -> TestWorld {
     let dir = tempfile::tempdir().unwrap();
     let conn = db::open(&dir.path().join("world.db")).unwrap();
     let logs = Arc::new(Memory::default());
     let sink: Arc<dyn Sink> = logs.clone();
     let app = App::new(conn, &vault::Memory::fresh(), rules, sink).unwrap();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let addr = http::serve(Arc::clone(&app), listener).await.unwrap();
+    let (addr, _) = http::serve_until(Arc::clone(&app), listener, screen, std::future::pending()).await.unwrap();
     TestWorld {
         app,
         addr,

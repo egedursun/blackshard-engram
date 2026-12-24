@@ -78,6 +78,7 @@ export function Composer({
   hints,
   status,
   inputRef,
+  attachOff = null,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -93,6 +94,7 @@ export function Composer({
   hints?: ComposerHint[];
   status?: ReactNode;
   inputRef?: (el: HTMLTextAreaElement | null) => void;
+  attachOff?: string | null;
 }) {
   const hintId = useId();
   const area = useRef<HTMLTextAreaElement>(null);
@@ -131,8 +133,8 @@ export function Composer({
           </ul>
         )}
         <div className="flex items-end gap-1.5">
-          <Tip content={labels.attach} align="start">
-            <button type="button" onClick={() => picker.current?.click()} aria-label={labels.attach} className={iconButton}>
+          <Tip content={attachOff ?? labels.attach} align="start">
+            <button type="button" onClick={() => picker.current?.click()} disabled={attachOff !== null} aria-label={attachOff ?? labels.attach} title={attachOff ?? undefined} className={iconButton}>
               <Paperclip className="size-[18px]" aria-hidden="true" />
             </button>
           </Tip>

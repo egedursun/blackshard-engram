@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use super::{Next, Out, Stage};
 use crate::activity::LifeRow;
-use crate::anims::{self, IDLE};
+use crate::anims::{self, IDLE, THINK};
 use crate::layout::{house, point, Item};
 use crate::life::{self, Class, Kind, LifeSettings, CRYO_IN, CRYO_OUT, EXERCISES, SLEEP};
 use crate::needs::{self, Needs, COUNT, KEYS};
@@ -197,7 +197,7 @@ impl Stage {
     fn exit_of(&self, act: &Act, cut: bool) -> i64 {
         let exit = anims::timing(&life::anim_of(act.kind.name, act.variant)).exit_ms;
         if cut {
-            self.scaled(exit.min(self.rules.exit_cut_ms as i64))
+            self.scaled(anims::cut_ms(&life::anim_of(act.kind.name, act.variant), self.rules.exit_cut_ms as i64))
         } else {
             self.scaled(exit)
         }
@@ -411,12 +411,14 @@ impl Stage {
                 ended: false,
                 failed: false,
                 tool: false,
+                told: false,
             });
             if let Some(old) = old {
                 out.events.push(ServerEvent::AnimationStop(crate::protocol::AnimationStop {
                     actor: AGENT.to_string(),
                     animation: old.id,
                     at,
+                    cut: false,
                 }));
             }
         }
@@ -507,6 +509,7 @@ impl Stage {
                 if let Some(a) = self.actors.get_mut(AGENT) {
                     a.at = Self::stop_at(&act, now);
                 }
+                self.cut(AGENT, now, out);
                 self.play(AGENT, IDLE, None, None, now, out);
                 self.tell_ended(&act, LifeStatus::Cut, now, self.life.free_at, gained, by.map(str::to_string), out);
             }
@@ -910,6 +913,21 @@ impl Stage {
         self.life.open = true;
         self.life.needs.at = self.lnow(now);
         self.life.free_at = 0;
+        let bound = self
+            .actors
+            .get(AGENT)
+            .is_some_and(|a| a.playing.as_ref().is_some_and(|p| p.id == CRYO_IN && p.start > now));
+        if bound {
+            let here = self.actors.get(AGENT).map(|a| a.position(now));
+            self.stop(AGENT, now, out);
+            if let Some(here) = here {
+                self.place(AGENT, here, now, out);
+            }
+            self.play(AGENT, THINK, None, None, now, out);
+            self.life.leisure_at = Some(now + self.gap_ms());
+            self.write_needs(now, out);
+            return;
+        }
         let idle = self
             .actors
             .get(AGENT)
@@ -1068,6 +1086,46 @@ mod tests {
 
     fn quiet() -> Rules {
         Rules { ..RULES }
+    }
+
+    #[test]
+    fn blackshard_back_while_the_agent_walks_into_cryo_stops_the_walk_and_keeps_it_out_of_the_pod() {
+        let mut st = stage(quiet());
+        st.actors.get_mut(AGENT).unwrap().at = crate::protocol::Point { x: 30.0, y: 3.0 };
+        let mut out = Out::default();
+        let mut gone = tick(1_000, None);
+        gone.open = false;
+        gone.alive = false;
+        gone.visible = true;
+        st.life_tick(&gone, &mut out);
+        let cryo = out
+            .events
+            .iter()
+            .find_map(|e| match e {
+                ServerEvent::AnimationStart(a) if a.animation == CRYO_IN => Some(a.start),
+                _ => None,
+            })
+            .expect("the agent heads for the pod");
+        assert!(cryo > 5_000, "it walks there first");
+        let mid = 1_000 + (cryo - 1_000) / 2;
+        let mut out = Out::default();
+        st.life_tick(&tick(mid, None), &mut out);
+        assert!(st.life.open);
+        assert!(out
+            .events
+            .iter()
+            .any(|e| matches!(e, ServerEvent::AnimationStop(a) if a.animation == CRYO_IN && a.at == mid)));
+        assert!(out
+            .events
+            .iter()
+            .any(|e| matches!(e, ServerEvent::ActorTeleport(t) if t.start == mid && t.duration_ms == 0)));
+        let a = &st.actors[AGENT];
+        assert!(a.walk.is_none() && a.playing.as_ref().is_some_and(|p| p.id == THINK));
+        let pod = a.home;
+        assert!(
+            crate::path::distance(a.position(mid + 10_000), pod) > 1.0,
+            "it stays where BlackShard found it, out of the pod"
+        );
     }
 
     #[test]
