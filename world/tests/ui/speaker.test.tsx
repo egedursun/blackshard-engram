@@ -35,7 +35,7 @@ describe("who is writing", () => {
     const field = within(fresh).getByRole("textbox", { name: "Yazanın adı soyadı" }) as HTMLInputElement;
     expect(fresh.querySelector("[data-speaker-field]")!.textContent).toContain("Kimsin?");
     expect(field.placeholder).toBe("Adın soyadın (boşsa anonim)");
-    expect(fresh.querySelector("[data-speaker-hint]")!.textContent).toBe("Söylersen dijital ikizin bu konuşmayı seninle yaptığını hatırlar; sana özel anıları yalnızca sana açar.");
+    expect(fresh.querySelector("[data-speaker-hint]")!.textContent).toBe("Söylersen ajanın bu konuşmayı seninle yaptığını hatırlar; sana özel anıları yalnızca sana açar.");
     fireEvent.change(field, { target: { value: "  Mert   Yılmaz " } });
     fireEvent.submit(fresh.querySelector("[data-speaker-field]")!);
     await settle();

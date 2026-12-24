@@ -50,7 +50,7 @@ const en = {
   speaker: {
     ask: "Who are you?",
     placeholder: "Your name (empty = anonymous)",
-    hint: "If you tell it, your digital clone remembers this conversation as one with you and keeps what you share for you alone.",
+    hint: "If you tell it, your agent remembers this conversation as one with you and keeps what you share for you alone.",
     remembered: (name: string) => `Will be remembered as ${name}`,
     button: "Name of the person writing",
     inputLabel: "Full name of the person writing",
@@ -201,7 +201,7 @@ const tr: typeof en = {
   speaker: {
     ask: "Kimsin?",
     placeholder: "Adın soyadın (boşsa anonim)",
-    hint: "Söylersen dijital ikizin bu konuşmayı seninle yaptığını hatırlar; sana özel anıları yalnızca sana açar.",
+    hint: "Söylersen ajanın bu konuşmayı seninle yaptığını hatırlar; sana özel anıları yalnızca sana açar.",
     remembered: (name: string) => `${name} olarak hatırlanacak`,
     button: "Yazanın adı",
     inputLabel: "Yazanın adı soyadı",
