@@ -298,7 +298,7 @@ impl App {
         self.note("chat_stopped", &[("job", Field::Id(job))]);
         let app = Arc::clone(self);
         let job = job.to_string();
-        tokio::spawn(async move {
+        crate::app::spawn_off(async move {
             let ended = waiter.notified();
             tokio::pin!(ended);
             ended.as_mut().enable();
@@ -466,7 +466,7 @@ impl App {
         }
         self.note("chat_sent", &[("job", Field::Id(&world_job)), ("world", Field::Num(world))]);
         let app = Arc::clone(self);
-        tokio::spawn(async move {
+        crate::app::spawn_off(async move {
             if app.memory.wait(next.conversation_id).await {
                 app.note("chat_waited_compaction", &[("job", Field::Id(&world_job))]);
             }
@@ -590,7 +590,7 @@ impl App {
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<Gated>();
         let app = Arc::clone(self);
         let job = world_job.to_string();
-        let task = tokio::spawn(async move {
+        let task = crate::app::spawn_off(async move {
             let mut talked = false;
             while let Some(item) = rx.recv().await {
                 let event = match item {

@@ -182,7 +182,7 @@ impl Profiles {
 }
 
 pub fn watch(app: Arc<App>) {
-    tokio::spawn(async move {
+    crate::app::spawn_off(async move {
         let every = Duration::from_millis(app.rules.profile_every_ms);
         loop {
             for link in app.links() {
