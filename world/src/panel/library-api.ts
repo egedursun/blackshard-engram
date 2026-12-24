@@ -1,15 +1,17 @@
 import type { Text } from "../protocol";
 import type { ArtifactKind } from "../ui/chat/artifact";
 
-export type MadeKind = "artifacts" | "drawings" | "songs";
+export type MadeKind = "artifacts" | "drawings" | "songs" | "written";
 
-export type MadeArtifact = { id: string; title: string; kind: ArtifactKind; language: string | null; version: number; lines: number | null; chars: number | null; updated_at: number };
+export type MadeArtifact = { id: string; title: string; kind: ArtifactKind; language: string | null; version: number; lines: number | null; chars: number | null; updated_at: number; own?: boolean };
 
 export type MadeDrawing = { id: string; title: string; prompt: string; width: number | null; height: number | null; created_at: number };
 
 export type MadeSong = { id: string; title: string; style: string; bpm: number | null; key: string | null; duration_ms: number | null; created_at: number };
 
-export type MadeItem<K extends MadeKind> = K extends "artifacts" ? MadeArtifact : K extends "drawings" ? MadeDrawing : MadeSong;
+export type MadeWritten = { id: string; title: string; path: string; folder: boolean; missing: boolean; bytes: number; mime: string | null; created_at: number; updated_at: number };
+
+export type MadeItem<K extends MadeKind> = K extends "artifacts" ? MadeArtifact : K extends "drawings" ? MadeDrawing : K extends "written" ? MadeWritten : MadeSong;
 
 export type MadePage<K extends MadeKind> = { kind: K; items: MadeItem<K>[]; total: number; next_offset: number | null };
 

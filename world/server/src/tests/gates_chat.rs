@@ -441,6 +441,15 @@ fn blackshards_own_wakes_and_triggers_have_no_road_from_the_world() {
             "/v1/collective/".to_string(),
             "/v1/events".to_string(),
             "/v1/audio/transcriptions".to_string(),
+            "/v1/state/".to_string(),
+            "/v1/made".to_string(),
+            "/v1/shells/".to_string(),
+            "/v1/helpers/".to_string(),
+            "/v1/tasks/".to_string(),
+            "/v1/rewind".to_string(),
+            "/v1/specters".to_string(),
+            "/v1/permissions".to_string(),
+            "/v1/artifacts/".to_string(),
             "/v1/questions".to_string()
         ]),
         "/v1/questions only lists and answers the world's own ask_user questions"

@@ -509,6 +509,9 @@ impl App {
         });
         self.speak_as(world, &mut body);
         self.think_as(world, &mut body);
+        let prefs = crate::prefs::load(&self.db(), world).ok().flatten();
+        let context = crate::continuity::load(&self.db(), world, &self.rules).ok().map(|c| c.context_tokens);
+        body["blackshard"] = crate::request::blackshard(prefs.as_ref(), context);
         body
     }
 
@@ -545,6 +548,13 @@ impl App {
                 ("total", Field::Num(count("total_tokens"))),
             ],
         );
+    }
+
+    pub fn busy_in(&self, world: i64, conversation: i64) -> bool {
+        self.answering_in(world, conversation)
+            || lock(&self.chats.talks)
+                .get(&world)
+                .is_some_and(|t| t.queue.iter().any(|q| q.conversation_id == conversation))
     }
 
     pub fn answering_in(&self, world: i64, conversation: i64) -> bool {

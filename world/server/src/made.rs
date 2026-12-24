@@ -115,7 +115,7 @@ pub async fn artifact(State(app): State<Arc<App>>, headers: HeaderMap, Path(id):
         .into_response()
 }
 
-pub const MADE_KINDS: [&str; 4] = ["artifacts", "drawings", "songs", "tasks"];
+pub const MADE_KINDS: [&str; 5] = ["artifacts", "drawings", "songs", "tasks", "written"];
 pub const MADE_PAGE: usize = 40;
 pub const MADE_PAGE_MAX: usize = 100;
 pub const MADE_SCAN_PAGE: usize = 200;
@@ -172,6 +172,18 @@ struct Made {
     details: Option<String>,
     status: Option<String>,
     due: Option<String>,
+    own: Option<bool>,
+    path: Option<String>,
+    folder: Option<bool>,
+    missing: Option<bool>,
+    bytes: Option<i64>,
+    mime: Option<String>,
+}
+
+pub fn task_view(v: &Value, own: bool) -> Value {
+    let mut m: Made = serde_json::from_value(v.clone()).unwrap_or_default();
+    m.own = Some(own);
+    m.shown("tasks")
 }
 
 impl Made {
@@ -181,13 +193,16 @@ impl Made {
                 json!({ "id": self.id, "title": self.title, "prompt": self.prompt.clone().unwrap_or_default(), "width": self.width, "height": self.height, "created_at": self.created_at.unwrap_or(0) })
             }
             "tasks" => {
-                json!({ "id": self.id, "title": self.title, "details": self.details.clone().unwrap_or_default(), "status": self.status.clone().unwrap_or_else(|| "open".to_string()), "due": self.due, "updated_at": self.updated_at.or(self.created_at).unwrap_or(0) })
+                json!({ "id": self.id, "title": self.title, "details": self.details.clone().unwrap_or_default(), "status": self.status.clone().unwrap_or_else(|| "open".to_string()), "due": self.due, "updated_at": self.updated_at.or(self.created_at).unwrap_or(0), "own": self.own.unwrap_or(false) })
+            }
+            "written" => {
+                json!({ "id": self.id, "title": self.title, "path": self.path.clone().unwrap_or_default(), "folder": self.folder.unwrap_or(false), "missing": self.missing.unwrap_or(false), "bytes": self.bytes.unwrap_or(0), "mime": self.mime, "created_at": self.created_at.unwrap_or(0), "updated_at": self.updated_at.or(self.created_at).unwrap_or(0) })
             }
             "songs" => {
                 json!({ "id": self.id, "title": self.title, "style": self.style.clone().unwrap_or_default(), "bpm": self.bpm, "key": self.keyscale, "duration_ms": self.duration_ms, "created_at": self.created_at.unwrap_or(0) })
             }
             _ => {
-                json!({ "id": self.id, "title": self.title, "kind": self.kind.clone().unwrap_or_else(|| "document".to_string()), "language": self.language, "version": self.version.unwrap_or(1), "lines": self.lines, "chars": self.chars, "updated_at": self.updated_at.or(self.created_at).unwrap_or(0) })
+                json!({ "id": self.id, "title": self.title, "kind": self.kind.clone().unwrap_or_else(|| "document".to_string()), "language": self.language, "version": self.version.unwrap_or(1), "lines": self.lines, "chars": self.chars, "updated_at": self.updated_at.or(self.created_at).unwrap_or(0), "own": self.own.unwrap_or(false) })
             }
         }
     }
@@ -199,6 +214,7 @@ impl Made {
                 self.prompt.as_deref(),
                 self.style.as_deref(),
                 self.details.as_deref(),
+                self.path.as_deref(),
             ]
             .into_iter()
             .flatten()
@@ -219,7 +235,12 @@ struct Listed {
 }
 
 async fn listed(app: &App, reach: &Reach, kind: &str, offset: usize, limit: usize) -> Option<Listed> {
-    let url = format!("{}/v1/state/{kind}?offset={offset}&limit={limit}", reach.base_url.trim_end_matches('/'));
+    let list = if kind == "written" {
+        crate::rules::BLACKSHARD_MADE.to_string()
+    } else {
+        format!("{}{kind}", crate::rules::BLACKSHARD_STATE)
+    };
+    let url = format!("{}{list}?offset={offset}&limit={limit}", reach.base_url.trim_end_matches('/'));
     let response = app
         .http
         .get(&url)

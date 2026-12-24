@@ -8,6 +8,7 @@ pub mod chat;
 pub mod cli;
 pub mod collective;
 pub mod continuity;
+pub mod controls;
 pub mod conversations;
 pub mod crew;
 pub mod db;

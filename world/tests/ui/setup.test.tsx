@@ -142,6 +142,7 @@ describe("settings", () => {
       "İhtiyaçlar",
       "Oyalanma ve uyanma",
       "Sohbet ve hafıza",
+      "Kim, nasıl cevap verir",
       "Görünüm, ses ve dil",
       "Sunucu ve bağlantılar",
     ]);

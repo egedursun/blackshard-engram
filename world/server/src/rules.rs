@@ -160,6 +160,23 @@ pub struct Rules {
     pub wander_near_mm: u64,
     pub wander_min_mm: u64,
     pub window_near_mm: u64,
+    pub control_fetch_ms: u64,
+    pub background_wait_s: u64,
+    pub background_feed_page: usize,
+    pub chat_max_turns: u32,
+    pub chat_max_turns_min: u32,
+    pub chat_max_turns_max: u32,
+    pub chat_query_count: u32,
+    pub chat_query_count_min: u32,
+    pub chat_query_count_max: u32,
+    pub chat_retrieval_size: u32,
+    pub chat_retrieval_size_min: u32,
+    pub chat_retrieval_size_max: u32,
+    pub chat_association_size: u32,
+    pub chat_association_size_min: u32,
+    pub chat_association_size_max: u32,
+    pub specter_id_chars: usize,
+    pub helper_note_chars: usize,
 }
 
 pub const RULES: Rules = Rules {
@@ -323,6 +340,23 @@ pub const RULES: Rules = Rules {
     wander_near_mm: 6_000,
     wander_min_mm: 1_500,
     window_near_mm: 2_000,
+    control_fetch_ms: 15_000,
+    background_wait_s: 25,
+    background_feed_page: 200,
+    chat_max_turns: 24,
+    chat_max_turns_min: 1,
+    chat_max_turns_max: 100,
+    chat_query_count: 5,
+    chat_query_count_min: 1,
+    chat_query_count_max: 10,
+    chat_retrieval_size: 10,
+    chat_retrieval_size_min: 3,
+    chat_retrieval_size_max: 50,
+    chat_association_size: 5,
+    chat_association_size_min: 1,
+    chat_association_size_max: 10,
+    specter_id_chars: 64,
+    helper_note_chars: 4_000,
 };
 
 pub const DAY_PARTS: [(u32, u32); 4] = [(0, 6), (6, 12), (12, 18), (18, 24)];
@@ -479,6 +513,17 @@ pub const MICRO_PER_CREDIT: f64 = 1_000_000.0;
 pub const RATING_MIN: i64 = 1;
 pub const RATING_MAX: i64 = 5;
 pub const BLACKSHARD_TRANSCRIBE: &str = "/v1/audio/transcriptions";
+pub const BACKGROUND_KINDS: &str = "shell,helper,resource.changed";
+pub const BLACKSHARD_STATE: &str = "/v1/state/";
+pub const BLACKSHARD_MADE: &str = "/v1/made";
+pub const BLACKSHARD_SHELLS: &str = "/v1/shells/";
+pub const BLACKSHARD_HELPERS: &str = "/v1/helpers/";
+pub const BLACKSHARD_TASKS: &str = "/v1/tasks/";
+pub const BLACKSHARD_REWIND: &str = "/v1/rewind";
+pub const BLACKSHARD_SPECTERS: &str = "/v1/specters";
+pub const BLACKSHARD_PERMISSIONS: &str = "/v1/permissions";
+pub const BLACKSHARD_ARTIFACTS: &str = "/v1/artifacts/";
+pub const TASKS_RESOURCE: &str = "tasks";
 pub const SPEAKER_MAX_CHARS: usize = 80;
 pub const SELF_SOURCE: &str = "self";
 pub const NONE_AFFECTED: &str = "none";
