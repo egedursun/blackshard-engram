@@ -78,10 +78,24 @@ describe("a question from the engram waits in the chat like in BlackShard", () =
   });
 
   it("says the engram waits for the person's answer, not for an approval in BlackShard", () => {
-    const waiting = { ...EMPTY, ready: true, open: true, animation: "approval", asking: true };
-    expect(doingOf(waiting, "tr").text).toBe("Cevabını bekliyor");
+    const waiting = { ...EMPTY, ready: true, open: true, animation: "answer_wait" };
+    expect(doingOf(waiting, "tr")).toEqual({ text: "Cevabını bekliyor", tone: "waiting", asking: true });
     expect(doingOf(waiting, "en").text).toBe("Waiting for your answer");
     expect(doingOf({ ...waiting, approval: true }, "tr").text).toBe("BlackShard'da onay bekliyor");
+  });
+
+  it("shows neither thinking nor writing while the question waits for the person", async () => {
+    const r = await open();
+    r.push({ type: "chat_state", answering: { conversation_id: 1, message_id: 2, stopping: false }, queued: [] });
+    expect(r.$("[data-composer-status]")!.textContent).toBe("Cevap yazılıyor");
+    expect(r.$('li[data-role="agent"] [role="status"]')).not.toBeNull();
+    r.push(question());
+    expect(r.$("[data-composer-status]")!.textContent).toBe("Cevabını bekliyor");
+    expect(r.$("[data-composer-asked]")).not.toBeNull();
+    expect(r.$('li[data-role="agent"] [role="status"]')).toBeNull();
+    expect(document.body.textContent).not.toContain("Düşünüyor");
+    r.push(question({ state: "answered" }));
+    expect(r.$("[data-composer-status]")!.textContent).toBe("Cevap yazılıyor");
   });
 
   it("keeps a question in its own conversation and comes back with the snapshot", async () => {
@@ -143,6 +157,18 @@ describe("images a tool looked at show in its step", () => {
     expect(r.$$("[data-photo-grid] img").map((i) => i.getAttribute("src"))).toEqual(["/api/tool-images/5/0", "/api/tool-images/5/1"]);
     expect(figures[0].textContent).toContain("Rumeli Feneri gün batımında");
     expect(figures[0].textContent).toContain("2024");
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it("keeps every raw result out of a pictured step's details and only under the raw data", async () => {
+    const meta = JSON.stringify({ side: "front", width: 1024, height: 1536 }) + "\n" + JSON.stringify({ note: "body" });
+    const r = await traced([record({ id: 11, name: "see_own_body", input: JSON.stringify({ side: "front" }), result: meta, images: [{ mime: "image/png", width: 1024, height: 1536 }] })]);
+    openStep(r, "see_own_body");
+    const step = r.$('[data-tool="see_own_body"]')!;
+    expect(step.querySelector("[data-typed]")).not.toBeNull();
+    expect(step.querySelector("[data-tool-images] img")!.getAttribute("src")).toBe("/api/tool-images/11/0");
+    const shown = [...step.querySelectorAll("[data-typed], [data-tool-images]")].map((e) => e.textContent).join(" ");
+    expect(shown).not.toContain("{");
     expect(await seriousViolations()).toEqual([]);
   });
 

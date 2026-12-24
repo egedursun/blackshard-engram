@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, WifiOff } from "lucide-react";
+import { Loader2, MessageCircleQuestion, WifiOff } from "lucide-react";
 
 import { Composer as ComposerView, type ComposerFile, type ComposerHint, type ComposerLabels, type Dictation } from "../ui/chat/composer";
 import { canRecord, Recorder, RecorderError, type RecorderFailure } from "../ui/chat/recorder";
@@ -37,6 +37,7 @@ function Status() {
   const queued = usePanel((p) => p.state.chat.queued.length);
   const uploading = usePanel((p) => p.ui.pending.some((x) => !x.view && !x.error));
   const offline = usePanel((p) => p.state.socket === "closed");
+  const asked = usePanel((p) => p.state.questions.some((q) => q.conversation_id == null || q.conversation_id === p.state.selected));
   if (offline)
     return (
       <span data-composer-offline className="inline-flex min-w-0 items-center gap-1.5 text-warning">
@@ -46,19 +47,26 @@ function Status() {
         </span>
       </span>
     );
+  const waits = Boolean(answering && here && asked && !answering.stopping && !sending && !uploading);
   const line = uploading
     ? tr("statusUploading")
     : sending
       ? tr("statusSending")
       : answering?.stopping
         ? tr("stopping")
-        : answering
-          ? `${here ? tr("answering") : tr("answeringElsewhere")}${queued ? ` · ${tr("statusQueued", { n: queued })}` : ""}`
-          : "";
+        : waits
+          ? tr("waitingAnswer")
+          : answering
+            ? `${here ? tr("answering") : tr("answeringElsewhere")}${queued ? ` · ${tr("statusQueued", { n: queued })}` : ""}`
+            : "";
   if (!line) return null;
   return (
     <span data-composer-status className="inline-flex items-center gap-1.5 text-foreground/75">
-      {(sending || uploading || answering) && <Loader2 className="size-3 shrink-0 animate-spin text-brand-cyan" aria-hidden="true" />}
+      {waits ? (
+        <MessageCircleQuestion data-composer-asked className="size-3 shrink-0 text-brand-lavender" aria-hidden="true" />
+      ) : (
+        (sending || uploading || answering) && <Loader2 className="size-3 shrink-0 animate-spin text-brand-cyan" aria-hidden="true" />
+      )}
       {line}
     </span>
   );

@@ -14,7 +14,6 @@ export type Presence = {
   answering: boolean;
   approval: boolean;
   waiting: string[];
-  asking?: boolean;
   needs: NeedState[] | null;
   robots: Robot[];
 };
@@ -29,7 +28,6 @@ function same(a: Presence, b: Presence): boolean {
     a.animation === b.animation &&
     a.answering === b.answering &&
     a.approval === b.approval &&
-    Boolean(a.asking) === Boolean(b.asking) &&
     a.waiting.join() === b.waiting.join() &&
     JSON.stringify(a.needs) === JSON.stringify(b.needs) &&
     a.robots.length === b.robots.length &&
@@ -51,7 +49,6 @@ export function reduce(p: Presence, env: ServerEnvelope): Presence {
         answering: e.chat.answering !== null,
         approval: e.approvals.some((a) => a.state === "waiting"),
         waiting: e.approvals.filter((a) => a.state === "waiting").map((a) => `${a.job_id}/${a.call_id ?? a.tool}`),
-        asking: (e.questions ?? []).some((q) => q.state === "waiting"),
         needs: e.needs?.needs.map((n) => ({ need: n.need, value: n.value, tr: n.tr, en: n.en })) ?? null,
         robots: e.actors.filter((a) => a.robot).map((a) => ({ id: a.actor, title: a.title ?? (a.job_id ? (titles.get(a.job_id) ?? null) : null) })),
       };
@@ -66,8 +63,6 @@ export function reduce(p: Presence, env: ServerEnvelope): Presence {
       const waiting = e.state === "waiting" ? [...rest, key] : rest;
       return { ...p, waiting, approval: waiting.length > 0 };
     }
-    case "question":
-      return { ...p, asking: e.state === "waiting" };
     case "needs":
       return { ...p, needs: e.needs.map((n) => ({ need: n.need, value: n.value, tr: n.tr, en: n.en })) };
     case "animation_start": {

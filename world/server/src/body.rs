@@ -1379,10 +1379,10 @@ impl App {
                 a.approval = call_id.map(str::to_string);
                 out.events.push(ServerEvent::AnimationStart(AnimationStart {
                     actor: aid.clone(),
-                    animation: anims::APPROVAL.to_string(),
+                    animation: anims::ANSWER_WAIT.to_string(),
                     item: None,
                     start: now,
-                    first_cycle_ms: st.scaled(anims::timing(anims::APPROVAL).first_ms),
+                    first_cycle_ms: st.scaled(anims::timing(anims::ANSWER_WAIT).first_ms),
                 }));
             } else {
                 let held = st.actors.get(&aid).is_some_and(|a| a.approval.is_some() && a.approval.as_deref() == call_id);

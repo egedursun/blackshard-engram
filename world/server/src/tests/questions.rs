@@ -56,7 +56,7 @@ async fn a_question_waits_in_the_panel_the_body_waits_for_you_and_the_answer_rea
     assert_eq!(question["questions"][0]["multi_select"], false);
     assert!(question["conversation_id"].as_i64().is_some(), "{question}");
     sc.s.until("the body waits for you", |v| {
-        v["event"]["type"] == "animation_start" && v["event"]["actor"] == AGENT && v["event"]["animation"] == "approval"
+        v["event"]["type"] == "animation_start" && v["event"]["actor"] == AGENT && v["event"]["animation"] == "answer_wait"
     })
     .await;
     assert_eq!(sc.fake.chats().last().unwrap().0["questions"], true);
@@ -94,7 +94,7 @@ async fn a_question_waits_in_the_panel_the_body_waits_for_you_and_the_answer_rea
     let waved =
         sc.s.seen
             .iter()
-            .position(|v| v["event"]["type"] == "animation_start" && v["event"]["animation"] == "approval")
+            .position(|v| v["event"]["type"] == "animation_start" && v["event"]["animation"] == "answer_wait")
             .unwrap();
     sc.s.until("the phone again once answered", |v| {
         v["event"]["type"] == "animation_start" && v["event"]["actor"] == AGENT && v["event"]["animation"] == "ask_user"

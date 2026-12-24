@@ -9,6 +9,7 @@
     {"id": "talk", "group": "general", "item": null, "enter": 0.6, "loop": 2.8, "exit": 0.6, "held": null},
     {"id": "queue", "group": "general", "item": null, "enter": 0.4, "loop": 2.4, "exit": 0.4, "held": null},
     {"id": "approval", "group": "general", "item": null, "enter": 0.8, "loop": 2.6, "exit": 0.8, "held": null},
+    {"id": "answer_wait", "group": "general", "item": null, "enter": 0.8, "loop": 2.6, "exit": 0.8, "held": null},
     {"id": "error", "group": "general", "item": null, "enter": 0.8, "loop": 1.6, "exit": 0.9, "held": null},
     {"id": "denied", "group": "general", "item": null, "enter": 0.2, "loop": 1.4, "exit": 0.4, "held": null},
     {"id": "stopped", "group": "general", "item": null, "enter": 0.5, "loop": 2, "exit": 0.4, "held": null},

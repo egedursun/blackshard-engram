@@ -13,9 +13,10 @@ export const PHOTO_TOOLS = ["search_photos", "list_photos", "view_photos"];
 
 const bare = (name: string) => name.replace(/^.*__/, "");
 
-export function hasPhotoGrid(step: { name: string; status: string; input: string; result: string | null }): boolean {
+export function hasPictures(step: { name: string; status: string; input: string; result: string | null; images?: ToolImageRef[] }): boolean {
+  if (step.status === "running") return false;
   const name = bare(step.name);
-  return step.status !== "running" && PHOTO_TOOLS.includes(name) && photoHits(name, step.input, step.result).length > 0;
+  return (step.images?.length ?? 0) > 0 || (PHOTO_TOOLS.includes(name) && photoHits(name, step.input, step.result).length > 0);
 }
 
 export function toolImageUrl(record: number, n: number): string {

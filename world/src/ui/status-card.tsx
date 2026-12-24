@@ -1,5 +1,5 @@
 import { useId, useState, type ComponentType, type ReactNode } from "react";
-import { Bot, ChevronDown, Droplets, Footprints, GlassWater, Hand, LocateFixed, Lock, Moon, Mouse, Smile, Utensils, X } from "lucide-react";
+import { Bot, ChevronDown, Droplets, Footprints, GlassWater, Hand, LocateFixed, Lock, MessageCircleQuestion, Moon, Mouse, Smile, Utensils, X } from "lucide-react";
 
 import { ToiletIcon } from "./icons";
 import { EngramAvatar } from "./engram-avatar";
@@ -95,7 +95,7 @@ export function Needs({ meters, title, showLabel, hideLabel }: { meters: NeedMet
   );
 }
 
-export function StatusCard({ name, photo, about, doing, tone = "calm", waitingIcon = "lock", robots, robotTitles, needs, className }: { name: string; photo?: string | null; about?: string; doing: string; tone?: "calm" | "busy" | "waiting" | "quiet"; robots?: string | null; robotTitles?: string[]; needs?: ReactNode; className?: string; waitingIcon?: "lock" | "bot" }) {
+export function StatusCard({ name, photo, about, doing, tone = "calm", waitingIcon = "lock", robots, robotTitles, needs, className }: { name: string; photo?: string | null; about?: string; doing: string; tone?: "calm" | "busy" | "waiting" | "quiet"; robots?: string | null; robotTitles?: string[]; needs?: ReactNode; className?: string; waitingIcon?: "lock" | "bot" | "question" }) {
   return (
     <section
       data-status-card
@@ -127,7 +127,7 @@ export function StatusCard({ name, photo, about, doing, tone = "calm", waitingIc
             )}
           </div>
           <p role="status" aria-live="polite" title={doing} className="flex min-w-0 items-center gap-1.5 text-[12.5px] leading-5 text-foreground/80">
-            {tone === "waiting" && (waitingIcon === "bot" ? <Bot className="size-3 shrink-0 text-brand-cyan" aria-hidden="true" /> : <Lock className="size-3 shrink-0 text-warning" aria-hidden="true" />)}
+            {tone === "waiting" && (waitingIcon === "bot" ? <Bot className="size-3 shrink-0 text-brand-cyan" aria-hidden="true" /> : waitingIcon === "question" ? <MessageCircleQuestion data-waiting-icon="question" className="size-3 shrink-0 text-brand-lavender" aria-hidden="true" /> : <Lock className="size-3 shrink-0 text-warning" aria-hidden="true" />)}
             <span data-doing className="truncate">{doing}</span>
           </p>
         </div>

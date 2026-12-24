@@ -4,7 +4,7 @@ export type EkbLine = { id: string; group: Group; item: string | null; section: 
 
 export const IN_PLACE = "in_place";
 
-const general = ["idle", "walk", "stretch", "think", "talk", "queue", "approval", "error", "denied", "stopped", "engram_reply"];
+const general = ["idle", "walk", "stretch", "think", "talk", "queue", "approval", "answer_wait", "error", "denied", "stopped", "engram_reply"];
 
 const life: [string, string][] = [
   ["eat", "synthesizer_food"],
