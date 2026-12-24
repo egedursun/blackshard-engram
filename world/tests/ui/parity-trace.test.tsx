@@ -25,7 +25,7 @@ async function opened(records: Record<string, unknown>[], text = "Buldum.", stat
 describe("the trace reads like BlackShard's", () => {
   it("sums the steps up by category and names the finished work", async () => {
     const r = await opened([web, page]);
-    expect(r.$("[data-trace-title]")!.textContent).toBe("İnternette araştırdı · 2 adım · 2 internet adımı");
+    expect(r.$("[data-trace-title]")!.textContent).toBe("İnternette araştırdı · 2 adım");
     const s = await opened([web, shell]);
     expect(s.$$("[data-trace-title]").at(-1)!.textContent).toContain("1 internet adımı");
     expect(s.$$("[data-trace-title]").at(-1)!.textContent).toContain("1 işlem adımı");
@@ -48,7 +48,7 @@ describe("the trace reads like BlackShard's", () => {
     const box = r.$('[data-tool="shell_run"]')!.textContent!;
     expect(box).toContain("Komut");
     expect(box).toContain("Çıktı");
-    expect(box).toContain("çıkış 0");
+    expect(box).toContain("Çıkış kodu: 0");
     expect(box).not.toMatch(/\bOutput\b|Exit code/);
     expect(await seriousViolations()).toEqual([]);
   });

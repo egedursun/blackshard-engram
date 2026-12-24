@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import {
   AlarmClock,
+  ArrowRight,
   ArrowUpRight,
   Bell,
   Bot,
@@ -51,8 +52,9 @@ import { Keys } from "../ui/kbd";
 import { SearchField } from "../ui/search-field";
 import { cn } from "../ui/utils";
 import { shortcutGroups } from "./help";
-import { useTr, usePanel } from "./hooks";
-import { fill, INFO, type FaqCategory, type FaqItem, type HouseCard, type InfoCopy, type InfoTab, type RoomKey, type SetupCard, type TipKey } from "./info-copy";
+import { useController, useTr, usePanel } from "./hooks";
+import { Button } from "../ui/button";
+import { fill, INFO, type FaqCategory, type FaqItem, type GuideTarget, type HouseCard, type InfoCopy, type InfoTab, type JourneyStage, type RoomKey, type SetupCard, type TipKey } from "./info-copy";
 import type { Lang } from "./strings";
 
 export const INFO_TABS: InfoTab[] = ["intro", "guide", "faq", "keys", "about"];
@@ -230,27 +232,25 @@ function Intro() {
   );
 }
 
-const JOURNEY: { key: keyof InfoCopy["guide"]["journey"]; icon: LucideIcon }[] = [
+const JOURNEY: { key: JourneyStage; icon: LucideIcon }[] = [
   { key: "connection", icon: Cable },
-  { key: "server", icon: Server },
-  { key: "service", icon: Boxes },
-  { key: "hooks", icon: Radio },
-  { key: "key", icon: KeyRound },
-];
-const SETUP: { key: SetupCard; icon: LucideIcon }[] = [
-  { key: "connection", icon: Cable },
-  { key: "server", icon: Server },
-  { key: "service", icon: Boxes },
-  { key: "hooks", icon: Radio },
-  { key: "key", icon: KeyRound },
+  { key: "blackshard", icon: Server },
   { key: "signIn", icon: LogIn },
 ];
-const HOUSE: { key: HouseCard; icon: LucideIcon; tone: "violet" | "cyan" | "pink" | "amber" }[] = [
+const SETUP: { key: SetupCard; icon: LucideIcon; stage: JourneyStage; target?: GuideTarget }[] = [
+  { key: "connection", icon: Cable, stage: "connection", target: "connections" },
+  { key: "server", icon: Server, stage: "blackshard", target: "setup" },
+  { key: "service", icon: Boxes, stage: "blackshard", target: "setup" },
+  { key: "hooks", icon: Radio, stage: "blackshard", target: "setup" },
+  { key: "key", icon: KeyRound, stage: "signIn" },
+  { key: "signIn", icon: LogIn, stage: "signIn" },
+];
+const HOUSE: { key: HouseCard; icon: LucideIcon; tone: "violet" | "cyan" | "pink" | "amber"; target?: GuideTarget }[] = [
   { key: "tools", icon: Wrench, tone: "violet" },
   { key: "robots", icon: Bot, tone: "violet" },
-  { key: "needs", icon: HeartPulse, tone: "cyan" },
-  { key: "leisure", icon: Coffee, tone: "pink" },
-  { key: "wake", icon: AlarmClock, tone: "amber" },
+  { key: "needs", icon: HeartPulse, tone: "cyan", target: "needs" },
+  { key: "leisure", icon: Coffee, tone: "pink", target: "life" },
+  { key: "wake", icon: AlarmClock, tone: "amber", target: "life" },
   { key: "cryo", icon: Snowflake, tone: "cyan" },
 ];
 export const ROOMS: { key: RoomKey; items: string[] }[] = [
@@ -288,7 +288,19 @@ function Steps({ steps }: { steps: string[] }) {
   );
 }
 
-function Guide() {
+function GoTo({ target, onNavigate }: { target?: GuideTarget; onNavigate?: (target: GuideTarget) => void }) {
+  const { m } = useCopy();
+  if (!target || !onNavigate) return null;
+  return (
+    <div className="mt-4 flex justify-end">
+      <Button variant="ghost" size="sm" data-guide-go={target} onClick={() => onNavigate(target)} className="text-muted-foreground hover:text-foreground">
+        {m.guide.goTo[target]} <ArrowRight aria-hidden="true" />
+      </Button>
+    </div>
+  );
+}
+
+function Guide({ onNavigate }: { onNavigate?: (target: GuideTarget) => void }) {
   const { m, lang } = useCopy();
   const g = m.guide;
   return (
@@ -297,7 +309,7 @@ function Guide() {
         <SectionTitle kicker={g.start.kicker} title={g.start.title} body={g.start.body} />
         <div className="relative rounded-[22px] bg-card/40 px-4 pt-8 pb-7 ring-1 ring-inset ring-border/70">
           <span aria-hidden="true" className="absolute top-[56px] right-[10%] left-[10%] h-px bg-gradient-to-r from-brand-violet/70 via-brand-cyan/70 to-brand-pink/70" />
-          <ol className="relative grid grid-cols-5">
+          <ol data-guide-journey className="relative grid grid-cols-3">
             {JOURNEY.map((step, i) => (
               <li key={step.key} className="flex flex-col items-center px-2 text-center">
                 <span className="relative grid size-12 place-items-center rounded-full bg-background text-brand-lavender shadow-[0_0_26px_-6px_color-mix(in_oklab,var(--brand-violet)_90%,transparent)] ring-1 ring-inset ring-brand-violet/45">
@@ -322,7 +334,9 @@ function Guide() {
                 <div className="flex items-start gap-4">
                   <Tile icon={card.icon} />
                   <div className="min-w-0">
-                    <p className="text-[11.5px] font-medium text-muted-foreground tabular-nums">{fill(g.step, { n: i + 1 })}</p>
+                    <p className="text-[11.5px] font-medium text-muted-foreground tabular-nums">
+                      {g.journey[card.stage].title} · {fill(g.step, { n: i + 1 })}
+                    </p>
                     <p className="text-[16px] font-semibold tracking-[-0.01em] text-foreground">{c.title}</p>
                     <p className="mt-1 text-[13px] leading-6 text-muted-foreground">{c.body}</p>
                   </div>
@@ -334,6 +348,7 @@ function Guide() {
                   <Lightbulb className="mt-0.5 size-3.5 shrink-0 text-amber-300" aria-hidden="true" />
                   {c.tip}
                 </p>
+                <GoTo target={card.target} onNavigate={onNavigate} />
               </div>
             );
           })}
@@ -362,6 +377,7 @@ function Guide() {
                     </li>
                   ))}
                 </ul>
+                <GoTo target={card.target} onNavigate={onNavigate} />
               </div>
             );
           })}
@@ -693,10 +709,10 @@ function About() {
         </div>
         <div className="mt-4 divide-y divide-border/60 rounded-xl bg-background/40 ring-1 ring-inset ring-border/60">
           {[
-            { key: "ui", title: a.notices.ui, path: "world/src/ui/NOTICE", text: uiNotice },
-            { key: "server", title: a.notices.server, path: "world/server/NOTICE", text: serverNotice },
+            { key: "ui", title: a.notices.ui, text: uiNotice },
+            { key: "server", title: a.notices.server, text: serverNotice },
           ].map((n) => (
-            <TextReveal key={n.key} id={n.key} title={n.title} meta={n.path} text={n.text} show={a.notices.show} hide={a.notices.hide} />
+            <TextReveal key={n.key} id={n.key} title={n.title} text={n.text} show={a.notices.show} hide={a.notices.hide} />
           ))}
         </div>
       </section>
@@ -759,6 +775,14 @@ const TAB_ICONS: Record<InfoTab, LucideIcon> = { intro: Sparkles, guide: Lightbu
 
 export function InfoWindow({ open, onOpenChange, tab, onTab }: { open: boolean; onOpenChange: (open: boolean) => void; tab: InfoTab; onTab: (tab: InfoTab) => void }) {
   const { m } = useCopy();
+  const c = useController();
+  const reachable = usePanel((p) => p.state.phase === "open" || (p.ui.local === true && p.state.phase !== "missing" && p.state.phase !== "checking"));
+  const connection = usePanel((p) => p.state.connection?.connection_id ?? null);
+  const navigate = (target: GuideTarget) => {
+    onOpenChange(false);
+    if (target === "setup") c.openSetup(connection);
+    else c.openSettings(target);
+  };
   const bar = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const go = (next: InfoTab) => {
@@ -796,7 +820,7 @@ export function InfoWindow({ open, onOpenChange, tab, onTab }: { open: boolean; 
         <div ref={body} id="info-panel" role="tabpanel" aria-labelledby={`info-tab-${tab}`} tabIndex={0} className="min-h-0 flex-1 overflow-y-auto px-10 pt-8 pb-12 outline-none scrollbar-thin">
           <div className="mx-auto max-w-[1000px]">
             {tab === "intro" && <Intro />}
-            {tab === "guide" && <Guide />}
+            {tab === "guide" && <Guide onNavigate={reachable ? navigate : undefined} />}
             {tab === "faq" && <Faq onGuide={() => go("guide")} />}
             {tab === "keys" && <Shortcuts />}
             {tab === "about" && <About />}

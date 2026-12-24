@@ -25,3 +25,9 @@ export function nameOf(c: PanelController): string {
 export function agentOf(c: PanelController): string {
   return nameOf(c) || c.tr("agent");
 }
+
+export function avatarSeed(world: number | null | undefined, connection: number | null | undefined): string {
+  if (world != null) return `engram-world-${world}`;
+  if (connection != null) return `engram-world-c${connection}`;
+  return "engram-world";
+}

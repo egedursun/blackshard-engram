@@ -373,8 +373,10 @@ impl App {
                     self.waiting
                         .note(job.world_id, &job.id, part.call_id.as_deref(), &part.name, state, job.conversation_id);
                     let asked = crate::body::Asked {
-                        input: Some(&part.input).filter(|v| !v.is_null()).map(Value::to_string),
-                        conversation_id: store::job_conversation(&self.db(), job)?,
+                        input: Some(&part.input)
+                            .filter(|v| !v.is_null())
+                            .map(|v| bounded(v, self.rules.approval_value_chars).to_string()),
+                        conversation_id: store::job_conversation(&self.db(), job).ok().flatten(),
                         robot: (job.kind == JobKind::Helper).then(|| job.title.clone().unwrap_or_default()),
                     };
                     self.body_approval(job.world_id, &job.id, part.call_id.as_deref(), &part.name, state, asked);
@@ -654,5 +656,32 @@ impl ServerHandler for Mcp {
         Ok(crate::app::off_worker(async move { app.call(connection.0, &request.name, args, meta).await })
             .await
             .into())
+    }
+}
+
+pub fn bounded(value: &Value, chars: usize) -> Value {
+    match value {
+        Value::String(text) if text.chars().count() > chars => Value::String(format!("{}…", text.chars().take(chars).collect::<String>())),
+        Value::Array(list) => Value::Array(list.iter().map(|v| bounded(v, chars)).collect()),
+        Value::Object(map) => Value::Object(map.iter().map(|(k, v)| (k.clone(), bounded(v, chars))).collect()),
+        other => other.clone(),
+    }
+}
+
+#[cfg(test)]
+mod bounded_tests {
+    use serde_json::json;
+
+    use super::bounded;
+
+    #[test]
+    fn an_approval_keeps_its_shape_but_long_values_are_cut() {
+        let long = "x".repeat(5_000);
+        let cut = bounded(&json!({ "command": "ls -la", "file_text": long, "list": [long.clone(), 3] }), 2_000);
+        assert_eq!(cut["command"], "ls -la");
+        assert_eq!(cut["file_text"].as_str().unwrap().chars().count(), 2_001);
+        assert!(cut["file_text"].as_str().unwrap().ends_with('…'));
+        assert_eq!(cut["list"][0].as_str().unwrap().chars().count(), 2_001);
+        assert_eq!(cut["list"][1], 3);
     }
 }
