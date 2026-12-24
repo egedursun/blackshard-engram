@@ -406,9 +406,8 @@ test("BlackShard going silent closes the world on the open screen and the agent 
   await control.silence(true);
   await expect.poll(async () => of(await feed(page), "world_state", since).some((w) => !w.event.open && w.event.reason !== null), { timeout: 30_000 }).toBe(true);
   await expect(page.locator("[data-warning]")).toBeVisible();
-  const all = await feed(page);
   const cryo = stands("cryo_pod");
-  expect(of(all, "actor_move", since).some((m) => m.event.actor === "agent" && near(m.event.path[m.event.path.length - 1], cryo, 0.6)) || of(all, "actor_teleport", since).some((t) => near(t.event.at, cryo, 0.6))).toBe(true);
+  await expect.poll(async () => { const all = await feed(page); return of(all, "actor_move", since).some((m) => m.event.actor === "agent" && near(m.event.path[m.event.path.length - 1], cryo, 0.6)) || of(all, "actor_teleport", since).some((t) => near(t.event.at, cryo, 0.6)); }).toBe(true);
   await expect.poll(async () => of(await feed(page), "animation_start", since).some((a) => a.event.actor === "agent" && a.event.animation === "cryo_in")).toBe(true);
   expect((await control.world(worldId)).open).toBe(false);
   const freeze = of(await feed(page), "animation_start", since).find((a) => a.event.actor === "agent" && a.event.animation === "cryo_in")!;
