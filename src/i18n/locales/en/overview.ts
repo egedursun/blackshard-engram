@@ -267,6 +267,7 @@ export const overview: Messages["overview"] = {
     styleProgress: (labelled: string, total: string) => `${labelled} of ${total} paragraphs labelled`,
     styleSkipped: (n: string) => `${n} skipped`,
     styleSkippedHint: "Skipped paragraphs are tried again once their text changes.",
+    styleFailed: (reason: string) => `Labelling stopped: ${reason}. The cards aren't affected; the remaining paragraphs are labelled after the next Engrave.`,
   },
   automation: {
     title: "Tasks and triggers",

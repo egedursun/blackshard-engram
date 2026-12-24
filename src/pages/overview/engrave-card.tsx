@@ -23,7 +23,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: "wa
   );
 }
 
-function StyleRow({ style, running }: { style: StyleProgress; running: boolean }) {
+function StyleRow({ style, running, error }: { style: StyleProgress; running: boolean; error: string | null }) {
   const L = t.overview.engrave;
   const label = L.styleProgress(formatInteger(style.labelled), formatInteger(style.total));
   return (
@@ -41,6 +41,7 @@ function StyleRow({ style, running }: { style: StyleProgress; running: boolean }
         )}
       </div>
       <Progress value={stylePercent(style)} aria-label={`${L.style}: ${label}`} className="h-1" />
+      {error && <Text variant="caption" className="text-warning [overflow-wrap:anywhere]">{L.styleFailed(error)}</Text>}
     </div>
   );
 }
@@ -113,7 +114,7 @@ export function EngraveOverviewCard({ onOpen }: { onOpen: () => void }) {
               )}
             </>
           )}
-          {status.style && status.style.total > 0 && <StyleRow style={status.style} running={phase === "running"} />}
+          {status.style && status.style.total > 0 && <StyleRow style={status.style} running={Boolean(status.styling)} error={status.styleError ?? null} />}
         </div>
       )}
     </Section>

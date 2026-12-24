@@ -262,6 +262,7 @@ export const overview = {
     styleProgress: (labelled: string, total: string) => `${total} paragrafın ${labelled} tanesi etiketli`,
     styleSkipped: (n: string) => `${n} atlandı`,
     styleSkippedHint: "Atlanan paragraflar, metinleri değişince yeniden denenir.",
+    styleFailed: (reason: string) => `Etiketleme durdu: ${reason}. Kartlar etkilenmez; kalan paragraflar bir sonraki Engrav'dan sonra etiketlenir.`,
   },
   automation: {
     title: "Görevler ve tetikleyiciler",

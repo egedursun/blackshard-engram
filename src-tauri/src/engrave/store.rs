@@ -18,6 +18,7 @@ const JOB: &str = "engrave.job";
 const JOB_LEDGER: &str = "engrave.job.ledger";
 const STAGE: &str = "engrave.stage.";
 const SPECTRAL: &str = "engrave.spectral.";
+const STYLE_ERROR: &str = "engrave.style.error";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -248,6 +249,17 @@ pub fn publish(conn: &Connection, publish: Publish<'_>) -> AppResult<Option<Meta
     tx.execute("DELETE FROM settings WHERE key IN (?1, ?2)", params![JOB, JOB_LEDGER])?;
     tx.commit()?;
     Ok(main.map(|(meta, ..)| meta))
+}
+
+pub fn style_error(conn: &Connection) -> AppResult<Option<String>> {
+    db::get_setting(conn, STYLE_ERROR)
+}
+
+pub fn set_style_error(conn: &Connection, error: Option<&str>) -> AppResult<()> {
+    match error {
+        Some(error) => db::set_setting(conn, STYLE_ERROR, error),
+        None => db::delete_setting(conn, STYLE_ERROR),
+    }
 }
 
 pub fn specter_card(conn: &Connection, specter: &crate::specters::Specter) -> AppResult<Option<String>> {
