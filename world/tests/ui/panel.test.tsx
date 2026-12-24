@@ -200,7 +200,7 @@ describe("the chat panel", () => {
       expect(r.notified).toEqual([["Engram World", "Onay bekliyor: Komut çalıştırma"]]);
       expect(r.$("[data-approval-tool]")!.textContent).toBe("Komut çalıştırma");
       r.push({ type: "message", ...msg({ message_id: 40, conversation_id: 2, text: "Aklıma sen geldin." }) });
-      expect(r.notified.at(-1)).toEqual(["Engram World", "Aklıma sen geldin."]);
+      expect(r.notified.at(-1)).toEqual(["Ajan yazdı", "Aklıma sen geldin."]);
     } finally {
       Object.defineProperty(document, "hidden", { value: false, configurable: true });
     }
