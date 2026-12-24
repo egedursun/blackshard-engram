@@ -257,7 +257,7 @@ pub const RULES: Rules = Rules {
     copies_max: 4,
     exit_cut_ms: 1000,
     turn_allow_ms: 300,
-    turn_allow_deg: 120,
+    turn_allow_deg: 90,
     tool_turn_min_ms: 2000,
     tool_turn_max_ms: 4000,
     body_sweep_every_ms: 60_000,

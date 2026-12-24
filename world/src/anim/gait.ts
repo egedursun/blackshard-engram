@@ -16,6 +16,7 @@ export const GAIT_IK = {
   rollFrom: 0.55,
   ramp: 0.5,
   rampMin: 0.25,
+  rampBrisk: 0.1,
   topSpeed: 2.15,
   glide: 0.15,
   speed: 2.0,
@@ -358,15 +359,15 @@ export function gaitPhase(distance: number): number {
   return distance / GAIT_IK.stride;
 }
 
-function rampShare(total: number, length?: number): number {
+function rampShare(total: number, length?: number, least = GAIT_IK.rampMin): number {
   const G = GAIT_IK;
   let r = Math.min(G.ramp / Math.max(total, 1e-6), 0.5);
-  if (length !== undefined && total > 0) r = Math.min(r, Math.max(Math.min(G.rampMin / total, 0.5), 1 - length / total / G.topSpeed));
+  if (length !== undefined && total > 0) r = Math.min(r, Math.max(Math.min(least / total, 0.5), 1 - length / total / G.topSpeed));
   return r;
 }
 
-export function trapezoid(k: number, total: number, length?: number): number {
-  const r = rampShare(total, length);
+export function trapezoid(k: number, total: number, length?: number, least?: number): number {
+  const r = rampShare(total, length, least);
   const c = Math.min(1, Math.max(0, k));
   const v = 1 / (1 - r);
   if (c < r) return (v * c * c) / (2 * r);
@@ -374,12 +375,12 @@ export function trapezoid(k: number, total: number, length?: number): number {
   return v * (c - r / 2);
 }
 
-export function trapezoidSpeed(total: number, length: number): Speed {
-  const r = rampShare(total, length);
+export function trapezoidSpeed(total: number, length: number, least?: number): Speed {
+  const r = rampShare(total, length, least);
   const top = length / total / (1 - r);
   const ramp = (top * r * total) / 2;
   return {
-    key: `${total.toFixed(4)}:${length.toFixed(4)}`,
+    key: `${total.toFixed(4)}:${length.toFixed(4)}:${least ?? ""}`,
     at(d: number): number {
       const edge = Math.min(Math.max(d, 0), Math.max(0, length - d));
       if (edge >= ramp) return top;

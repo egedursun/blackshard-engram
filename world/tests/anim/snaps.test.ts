@@ -51,11 +51,11 @@ export const REPLAN = {
   from: { x: 22, y: 16 },
   to: { x: 22, y: 21 },
   next: [
-    { to: { x: 22, y: 24 }, at: [0.45, 1.1, 1.2, 1.3] },
-    { to: { x: 25.5, y: 19 }, at: [0.45, 1.1, 1.2, 1.3] },
-    { to: { x: 19.5, y: 12 }, at: [1.1, 1.2, 1.3] },
+    { to: { x: 22, y: 24 }, at: [0.1, 0.2, 0.3, 0.45, 1.1, 1.2, 1.3] },
+    { to: { x: 25.5, y: 19 }, at: [0.1, 0.2, 0.3, 0.45, 1.1, 1.2, 1.3] },
+    { to: { x: 19.5, y: 12 }, at: [0.1, 0.2, 0.3, 0.45, 1.1, 1.2, 1.3] },
   ],
-  around: { deg: 120, seconds: 0.3 },
+  around: { deg: 90, seconds: 0.3 },
 };
 
 describe("a walk re-planned mid-stride by a second walk on the human and the robot rig", () => {
@@ -74,7 +74,7 @@ describe("a walk re-planned mid-stride by a second walk on the human and the rob
           expect(actorProblems(actor, 0.3 + at + seconds + 1)).toEqual([]);
         });
   for (const robot of [false, true])
-    for (const at of REPLAN.next[2].at)
+    for (const at of REPLAN.next[0].at)
       it(`${robot ? "robot" : "agent"} halted by the server ${at} s in brakes to a stop without snaps or sliding`, () => {
         const first = [REPLAN.from, REPLAN.to];
         const actor = new Actor({ robot, start: { ...REPLAN.from, heading: 0 } });
@@ -83,6 +83,24 @@ describe("a walk re-planned mid-stride by a second walk on the human and the rob
         actor.push({ type: "actor_move", start: 0.3 + at, duration: 0, path: [{ x: here.x, y: here.y }] });
         expect(actorProblems(actor, 0.3 + at + 2)).toEqual([]);
       });
+});
+
+export const BRISK = { at: { x: 22, y: 6.8 }, hold: 0.8, around: { deg: 90, seconds: 0.3 }, standing: [1.13], think: [0.9, 1.13], turns: [90, 120, 150, 180] };
+
+describe("short brisk walks that turn back, from standing and after a think with the server's hold", () => {
+  for (const think of [false, true])
+    for (const metres of think ? BRISK.think : BRISK.standing)
+      for (const deg of BRISK.turns)
+        it(`${think ? "after think" : "from standing"}: ${metres} m turning ${deg}° keeps the per-frame limits`, () => {
+          const h = (deg * Math.PI) / 180;
+          const to = { x: BRISK.at.x + Math.sin(h) * metres, y: BRISK.at.y + Math.cos(h) * metres };
+          const walk = metres / WALK + (!think && deg > BRISK.around.deg ? BRISK.around.seconds : 0);
+          const actor = new Actor({ start: { ...BRISK.at, heading: 0 } });
+          if (think) actor.push({ type: "animation_start", start: 0.3, animation: "think", item: null });
+          const start = think ? 0.305 : 0.3;
+          actor.push({ type: "actor_move", start, duration: (think ? BRISK.hold : 0) + walk, path: [BRISK.at, to], hold: think ? BRISK.hold : 0 });
+          expect(actorProblems(actor, start + (think ? BRISK.hold : 0) + walk + 1)).toEqual([]);
+        });
 });
 
 export const AGAIN = { item: "obsidian_table_3", first: "engram_room_open", second: "engram_room_ask", gaps: [0, 0.4, 1.6, 3] };
