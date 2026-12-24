@@ -64,11 +64,11 @@ pub fn thread(conn: &Connection, direction: &str, peer: &str, conversation: &str
 }
 
 pub fn thread_of_session(conn: &Connection, session: &str) -> AppResult<Option<Thread>> {
-    Ok(conn.query_row(&format!("{THREAD} WHERE session_id = ?1 AND kind IN ('h2a', 'in')"), params![session], thread_row).optional()?)
+    Ok(conn.query_row(&format!("{THREAD} WHERE session_id = ?1 AND kind IN ('h2a', 'in') AND room IS NULL"), params![session], thread_row).optional()?)
 }
 
 pub fn agent_threads(conn: &Connection, session: &str) -> AppResult<Vec<Thread>> {
-    let mut stmt = conn.prepare(&format!("{THREAD} WHERE session_id = ?1 AND kind = 'a2a' ORDER BY created_at"))?;
+    let mut stmt = conn.prepare(&format!("{THREAD} WHERE session_id = ?1 AND kind = 'a2a' AND room IS NULL ORDER BY created_at"))?;
     let rows = stmt.query_map(params![session], thread_row)?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
@@ -129,7 +129,7 @@ pub fn proofs(conn: &Connection, sender: &str, ids: &[String]) -> AppResult<Vec<
 }
 
 pub fn set_specters(conn: &Connection, session: &str, specters: &[String]) -> AppResult<()> {
-    conn.execute("UPDATE collective_threads SET specters = ?2 WHERE session_id = ?1 AND kind IN ('h2a', 'in')", params![session, serde_json::to_string(specters).ok()])?;
+    conn.execute("UPDATE collective_threads SET specters = ?2 WHERE session_id = ?1 AND kind IN ('h2a', 'in') AND room IS NULL", params![session, serde_json::to_string(specters).ok()])?;
     Ok(())
 }
 

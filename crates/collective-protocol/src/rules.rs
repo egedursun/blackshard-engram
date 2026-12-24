@@ -49,6 +49,7 @@ pub struct Rules {
     pub offer_valid_days: i64,
     pub offer_deadline_factor: i64,
     pub offer_max_delivery_days: i64,
+    pub room_max_people: i64,
 }
 
 pub const RULES: Rules = Rules {
@@ -98,6 +99,7 @@ pub const RULES: Rules = Rules {
     offer_valid_days: 7,
     offer_deadline_factor: 2,
     offer_max_delivery_days: 365,
+    room_max_people: 10,
 };
 
 pub const SECOND_MS: i64 = 1000;
@@ -167,6 +169,7 @@ const _: () = {
     assert!(RULES.description_min_chars < RULES.description_max_chars);
     assert!(RULES.queue_per_engram <= RULES.queue_total && RULES.queue_total <= RULES.max_queue);
     assert!(RULES.queue_ttl_hours <= RULES.max_queue_ttl_days * 24);
+    assert!(RULES.room_max_people >= 3 && RULES.room_max_people - 1 <= RULES.max_inspect);
     assert!(RULES.offer_valid_days > 0 && RULES.offer_deadline_factor >= 1 && RULES.offer_max_delivery_days > 0);
     assert!(RULES.payout_micro_usd_per_credit * RULES.owner_share_percent <= CHEAPEST_NET_MICRO_USD_PER_CREDIT * 100);
     assert!(RULES.price_step_hundredths > 0 && RULES.reply_traffic_hold_credits > 0);
@@ -188,7 +191,7 @@ mod tests {
         assert_ne!(changed.fingerprint(), RULES.fingerprint(), "any change to a rule changes the fingerprint");
     }
 
-    const TECHNICAL: [&str; 24] = ["OFFERS_SINCE", "GRANT_PROOF_WINDOW_MINUTES", "ED25519_PEER_PREFIX", "SEED", "SCALE", "MICRO_PER_CREDIT", "CREDIT_KEY_GROUPS", "CREDIT_KEY_GROUP", "PROTOCOL", "MAX_EXPRESSION_CHARS", "MAX_PLAN_DOCS", "MAX_DOC_BATCH_BYTES", "MAX_CONTENT_CHARS", "MAX_CARD_CHARS", "MAX_MODEL_CHARS", "PAYOUT_PAGE", "MAX_SKEW_SECS", "MAX_CALLERS", "MAX_CHUNK_BYTES", "MAX_PROFILE_PHOTO_BYTES", "PART_BYTES", "RELAY_TCP_PORT", "RELAY_UDP_PORT", "TURN_PORT"];
+    const TECHNICAL: [&str; 25] = ["OFFERS_SINCE", "ROOMS_SINCE", "GRANT_PROOF_WINDOW_MINUTES", "ED25519_PEER_PREFIX", "SEED", "SCALE", "MICRO_PER_CREDIT", "CREDIT_KEY_GROUPS", "CREDIT_KEY_GROUP", "PROTOCOL", "MAX_EXPRESSION_CHARS", "MAX_PLAN_DOCS", "MAX_DOC_BATCH_BYTES", "MAX_CONTENT_CHARS", "MAX_CARD_CHARS", "MAX_MODEL_CHARS", "PAYOUT_PAGE", "MAX_SKEW_SECS", "MAX_CALLERS", "MAX_CHUNK_BYTES", "MAX_PROFILE_PHOTO_BYTES", "PART_BYTES", "RELAY_TCP_PORT", "RELAY_UDP_PORT", "TURN_PORT"];
 
     #[test]
     fn the_contract_keeps_its_business_numbers_in_the_rules() {

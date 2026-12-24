@@ -1321,7 +1321,9 @@
       "offer_deliver": "Teklif edilen işi teslim et",
       "offer_accept": "Teklifi kabul et",
       "offer_decline": "Teklifi reddet",
-      "offer_ask": "{name} adlı kişinin teklifini kabul etmek: {price} kredi, teslim süresi {hours} saat"
+      "offer_ask": "{name} adlı kişinin teklifini kabul etmek: {price} kredi, teslim süresi {hours} saat",
+      "room_open": "Collective'de oda kur",
+      "room_ask": "Collective'de odaya yaz"
     },
     "talk": {
       "not_waiting": "Bu mesaj artık beklemiyor; iptal edilemez.",
@@ -1393,6 +1395,30 @@
         "denied": "Sahibin bu teklifin kabulüne izin vermedi; teklif açık kaldı.",
         "workspace_off": "Sunucu teklifi almadı: bu konuşmadaki Specter'ların hiçbirinin çalışma alanı açık değil. Cevap başına çalışmaya devam et."
       }
+    },
+    "rooms": {
+      "refused": {
+        "balance": "Bakiye yetmiyor: {total} kredi gerekli",
+        "price_changed": "{name}: fiyat değişti",
+        "unreachable": "{name}: ulaşılamıyor",
+        "queue_full": "{name}: kuyruk dolu",
+        "room_full": "Odada arayan dahil en fazla {rules.room_max_people} kişi olabilir",
+        "blocked": "Bu kişiler aynı odada olamaz",
+        "unsupported": "{name}: uygulaması odaları desteklemiyor"
+      },
+      "delivered": "{name} işi teslim etti",
+      "empty": "Odada henüz kimse yok; önce birini ekle.",
+      "choose_people": "Kime yazdığını seç.",
+      "not_in_room": "Odada olmayan birine yazamazsın.",
+      "contact_room": "Bu konuşma bir odaya ait; o odaya engram_room_ask ile yazılır.",
+      "unknown_room": "Bu oda bulunamadı.",
+      "title": "Oda · {names}",
+      "pay_line": "{name}: {price} kredi",
+      "pay_ask": "Odaya gidecek mesajın ödemeleri sormadan ödeme sınırını aşıyor:\n{lines}",
+      "pay_denied": "Ödeme onaylanmadı; mesaj kimseye gitmedi.",
+      "budget": "Bu iş için kalan bütçe {left} kredi; odadaki mesaj {cost} kredi tutuyor. Mesaj kimseye gitmedi.",
+      "free": "Ücretsiz bir Specter'ın bütçesi yok; odaya yazamaz.",
+      "bad_people": "Kişi listesi geçersiz: her kişi için id ve en az bir Specter gerekir."
     }
   },
   "tagging": {

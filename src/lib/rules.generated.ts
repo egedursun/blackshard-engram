@@ -45,6 +45,7 @@ export const RULES = {
   offerValidDays: 7,
   offerDeadlineFactor: 2,
   offerMaxDeliveryDays: 365,
+  roomMaxPeople: 10,
 } as const;
 
 export const LOCAL_RULES = {
@@ -267,4 +268,4 @@ export const HOUR_MS = 3600000;
 export const DAY_MS = 86400000;
 
 export const RULES_FINGERPRINT =
-  "a5fde71b4223588a0ccba0f6094b66d0451eb7c944271a62702a04f3bf87ca0f";
+  "2849e87cdb00c39586d1178d80b597de10fa3984fc7aaa30b4cde91243d0da5a";

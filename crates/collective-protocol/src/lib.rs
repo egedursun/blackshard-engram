@@ -7,6 +7,7 @@ pub mod letters;
 pub mod mobile;
 pub mod offers;
 pub mod ratings;
+pub mod rooms;
 pub mod rules;
 mod error;
 mod signing;
