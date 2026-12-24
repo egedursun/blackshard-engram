@@ -5,7 +5,7 @@ export type EkbLine = { id: string; group: Group; item: string | null; section: 
 export const IN_PLACE = "in_place";
 
 const general: [string, string | null][] = [
-  ...["idle", "walk", "stretch", "think", "talk", "queue", "approval", "error", "denied", "stopped", "engram_reply"].map((id): [string, null] => [id, null]),
+  ...["idle", "walk", "stretch", "think", "talk", "queue", "approval", "answer_wait", "error", "denied", "stopped", "engram_reply"].map((id): [string, null] => [id, null]),
   ["yawn", null],
   ["look_around", null],
   ["hands_in_pockets", null],

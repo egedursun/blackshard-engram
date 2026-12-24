@@ -323,6 +323,10 @@ CREATE TABLE engram_rooms (
 CREATE INDEX engram_rooms_conversation ON engram_rooms(conversation_id, updated_at);
 ";
 
+const SCHEMA_PICTURES: &str = "
+ALTER TABLE activity_log ADD COLUMN images TEXT;
+";
+
 pub const MIGRATIONS: &[Migration] = &[
     Migration { version: 1, sql: SCHEMA_V1 },
     Migration { version: 2, sql: SCHEMA_CHAT },
@@ -359,6 +363,10 @@ pub const MIGRATIONS: &[Migration] = &[
     },
     Migration {
         version: 13,
+        sql: SCHEMA_PICTURES,
+    },
+    Migration {
+        version: 14,
         sql: SCHEMA_ROOMS,
     },
 ];

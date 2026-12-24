@@ -316,6 +316,60 @@ pub struct ApprovalView {
     pub robot: Option<String>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum QuestionState {
+    Waiting,
+    Answered,
+    Gone,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct QuestionChoice {
+    pub label: String,
+    pub description: Option<String>,
+    pub preview: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct QuestionItem {
+    pub question: String,
+    pub header: Option<String>,
+    pub options: Vec<QuestionChoice>,
+    pub multi_select: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct QuestionView {
+    pub question_id: String,
+    pub job_id: String,
+    pub call_id: Option<String>,
+    pub conversation_id: Option<i64>,
+    pub state: QuestionState,
+    pub questions: Vec<QuestionItem>,
+    pub asked_at: i64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct QuestionReply {
+    #[serde(default)]
+    pub choices: Vec<String>,
+    #[serde(default)]
+    pub other: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct QuestionAnswer {
+    pub answers: Vec<QuestionReply>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct ToolImage {
+    pub mime: String,
+    pub width: Option<i64>,
+    pub height: Option<i64>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 pub struct ActorView {
     pub actor: String,
@@ -445,6 +499,9 @@ pub struct Snapshot {
     pub actors: Vec<ActorView>,
     pub items: Vec<ItemState>,
     pub approvals: Vec<ApprovalView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub questions: Option<Vec<QuestionView>>,
     pub docks: Vec<RobotState>,
     pub needs: Option<NeedsView>,
     pub activity: Option<Box<ActivityView>>,
@@ -618,6 +675,7 @@ pub enum ServerEvent {
     AnimationStop(AnimationStop),
     ItemState(ItemState),
     Approval(ApprovalView),
+    Question(QuestionView),
     ChatState(ChatState),
     ConversationGone(ConversationGone),
     Refused(Refusal),
@@ -939,6 +997,9 @@ pub struct ActivityRecord {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub summary: Option<StepSummary>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub images: Option<Vec<ToolImage>>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, TS)]
@@ -1085,6 +1146,7 @@ pub fn export(dir: &std::path::Path) -> Result<(), String> {
     ActivityPage::export_all(&config).map_err(|e| e.to_string())?;
     ActivityQuery::export_all(&config).map_err(|e| e.to_string())?;
     Deleted::export_all(&config).map_err(|e| e.to_string())?;
+    QuestionAnswer::export_all(&config).map_err(|e| e.to_string())?;
     crate::setup::export(&config)?;
     crate::prefs::export(&config)?;
     crate::crew::export(&config)?;

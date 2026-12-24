@@ -9,6 +9,7 @@ import type { StepSummary } from "../../protocol";
 import { describeStep, isFailed, traceHeader } from "./tool-describe";
 import { hasTypedDetails, ToolDetails } from "./tool-views";
 import { withoutMisnamed } from "./tool-results";
+import { hasPictures, ToolImages, type ToolImageRef } from "./tool-images";
 
 export type TraceStep = {
   id: number;
@@ -21,6 +22,7 @@ export type TraceStep = {
   shortened: boolean;
   summary?: StepSummary | null;
   icon?: LucideIcon;
+  images?: ToolImageRef[];
 };
 
 export type StepBody = { input: string; result: string | null };
@@ -182,7 +184,7 @@ const Step = memo(function Step({ step, load }: { step: TraceStep; load?: (id: n
   const like = { name: step.name, status: step.status, input: body.input, result: body.result };
   const look = describeStep({ ...like, shortened: full ? false : step.shortened, summary: step.summary }, lang);
   const Icon = look.icon ?? step.icon ?? Wrench;
-  const typed = !step.shortened || fresh ? hasTypedDetails(like) : false;
+  const typed = !step.shortened || fresh ? hasTypedDetails(like) || hasPictures({ ...like, images: step.images }) : false;
   return (
     <li data-trace-step={step.name} data-tool={step.name} data-tool-status={step.status} data-state={step.status} className="relative">
       <div className="rounded-xl bg-background/30 ring-1 ring-inset ring-border/60">
@@ -231,6 +233,7 @@ const Step = memo(function Step({ step, load }: { step: TraceStep; load?: (id: n
                 <Section label={t.trace.result} text={body.result} empty={running ? t.trace.noResult : "—"} result />
               </>
             )}
+            <ToolImages step={{ ...step, input: body.input, result: body.result }} />
             <Disclosure label={t.trace.raw} tone="muted">
               <CodeBlock code={[body.input, body.result].filter((x): x is string => !!x && x.trim() !== "").map(readableRaw).join("\n\n")} wrap className="[&_pre]:max-h-60 [&_pre]:text-[11.5px] [&_pre]:leading-[18px]" />
             </Disclosure>

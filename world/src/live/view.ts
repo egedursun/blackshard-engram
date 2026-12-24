@@ -23,7 +23,7 @@ export type WorldModel = {
 
 type Body = { title: string | null; play: { id: string; item: string | null; start: number } | null; walkEnd: number };
 
-const STATE: Record<string, AgentState> = { think: "thinking", talk: "talking", approval: "approval", sleep: "sleeping", cryo_in: "cryo", cryo_out: "cryo" };
+const STATE: Record<string, AgentState> = { think: "thinking", talk: "talking", approval: "approval", answer_wait: "approval", sleep: "sleeping", cryo_in: "cryo", cryo_out: "cryo" };
 
 export function stateOf(animation: string | null, walking: boolean, open: boolean | null): AgentState {
   if (open === false) return "cryo";

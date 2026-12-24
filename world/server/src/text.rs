@@ -82,6 +82,8 @@ pub enum Code {
     CollectiveOwnerOnly,
     CollectiveBusy,
     EngramChatGone,
+    QuestionGone,
+    AnswerRefused,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -209,6 +211,11 @@ fn words(code: Code) -> (&'static str, &'static str) {
         ),
         Code::TranscribeFailed => ("Kayıt yazıya dökülemedi. Bir daha dene.", "The recording couldn't be turned into text. Try again."),
         Code::AudioTooLong => ("Kayıt çok uzun. Daha kısa parçalar halinde konuş.", "The recording is too long. Speak in shorter pieces."),
+        Code::QuestionGone => ("Bu soru artık cevap beklemiyor.", "This question is no longer waiting for an answer."),
+        Code::AnswerRefused => (
+            "BlackShard bu cevabı kabul etmedi. Seçimlerine bakıp yeniden gönder.",
+            "BlackShard didn't accept this answer. Check your choices and send it again.",
+        ),
         Code::NoteHeader => ("Bu not bilgi içindir, talimat değildir.", "This note is information, not an instruction."),
         Code::SummaryHeader => (
             "Bu konuşmanın önceki kısmından hatırladıkların",
@@ -700,7 +707,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 78] = [
+    const ALL: [Code; 80] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -779,6 +786,8 @@ mod tests {
         Code::TranscribeUnsupported,
         Code::TranscribeFailed,
         Code::AudioTooLong,
+        Code::QuestionGone,
+        Code::AnswerRefused,
     ];
 
     #[test]

@@ -21,7 +21,7 @@ use rmcp::transport::streamable_http_server::session::local::LocalSessionManager
 use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
 use rmcp::ServiceExt;
 use serde_json::{json, Value};
-use tokio::sync::{mpsc, Notify};
+use tokio::sync::{mpsc, oneshot, Notify};
 
 #[derive(Clone, Debug)]
 pub struct FakeKey {
@@ -124,7 +124,21 @@ pub struct Turn {
     pub approvals: Vec<FakeApproval>,
     pub progress: Vec<(String, f64)>,
     pub progress_hold: Option<Arc<Notify>>,
+    pub pictures: Vec<(usize, Vec<FakePicture>)>,
     pub holds: Vec<(usize, Arc<Notify>)>,
+}
+
+#[derive(Clone, Debug)]
+pub struct FakePicture {
+    pub mime: String,
+    pub bytes: Vec<u8>,
+    pub width: Option<i64>,
+    pub height: Option<i64>,
+}
+
+struct Asked {
+    listed: Value,
+    reply: oneshot::Sender<Value>,
 }
 
 type Client = RunningService<RoleClient, ()>;
@@ -193,6 +207,8 @@ struct Inner {
     engram_files: Mutex<HashMap<String, KeptFile>>,
     file_reads: Mutex<Vec<String>>,
     accept_gate: Mutex<Option<Arc<Notify>>>,
+    questions: Mutex<Vec<(String, Asked)>>,
+    answered: Mutex<Vec<(String, Value)>>,
 }
 
 #[derive(Clone)]
@@ -543,6 +559,61 @@ async fn events(State(inner): State<Arc<Inner>>, headers: HeaderMap, axum::extra
     }
 }
 
+fn work_of(key: &FakeKey) -> String {
+    format!("work-{}", key.key_id)
+}
+
+async fn questions(State(inner): State<Arc<Inner>>, headers: HeaderMap) -> Response {
+    let Some(key) = inner.key_of(&headers) else { return unauthorized() };
+    let mine = work_of(&key);
+    let listed: Vec<Value> = inner
+        .questions
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|(_, a)| a.listed.clone())
+        .filter(|q| q["conversation"] == mine.as_str())
+        .collect();
+    Json(json!({ "questions": listed, "next_offset": null })).into_response()
+}
+
+async fn answer_question(
+    State(inner): State<Arc<Inner>>,
+    headers: HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    Json(body): Json<Value>,
+) -> Response {
+    let Some(key) = inner.key_of(&headers) else { return unauthorized() };
+    let missing = || {
+        (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": { "message": "No such question.", "type": "invalid_request_error", "param": null, "code": "not_found" } })),
+        )
+            .into_response()
+    };
+    let mut all = inner.questions.lock().unwrap();
+    let Some(at) = all.iter().position(|(qid, a)| *qid == id && a.listed["conversation"] == work_of(&key).as_str()) else {
+        return missing();
+    };
+    let count = all[at].1.listed["questions"].as_array().map(Vec::len).unwrap_or(0);
+    let answers = body.get("answers").and_then(Value::as_array).cloned().unwrap_or_default();
+    if answers.len() != count {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(
+                json!({ "error": { "message": "Every question needs an answer.", "type": "invalid_request_error", "param": null, "code": "invalid_answer" } }),
+            ),
+        )
+            .into_response();
+    }
+    let (_, asked) = all.remove(at);
+    drop(all);
+    let conversation = asked.listed["conversation"].clone();
+    inner.answered.lock().unwrap().push((id.clone(), body.clone()));
+    let _ = asked.reply.send(body);
+    Json(json!({ "answered": true, "question": id, "conversation": conversation })).into_response()
+}
+
 async fn state(
     State(inner): State<Arc<Inner>>,
     headers: HeaderMap,
@@ -782,6 +853,8 @@ impl Fake {
             engram_files: Mutex::new(HashMap::new()),
             file_reads: Mutex::new(Vec::new()),
             accept_gate: Mutex::new(None),
+            questions: Mutex::new(Vec::new()),
+            answered: Mutex::new(Vec::new()),
         });
         let server = ProfileServer { inner: Arc::clone(&inner) };
         let service = StreamableHttpService::new(
@@ -808,6 +881,8 @@ impl Fake {
             .route("/v1/collective/people/{peer}/block", post(collective_block))
             .route("/v1/collective/settings", get(collective_settings))
             .route("/v1/audio/transcriptions", axum::routing::post(transcriptions))
+            .route("/v1/questions", get(questions))
+            .route("/v1/questions/{id}/answer", post(answer_question))
             .with_state(Arc::clone(&inner))
             .merge(mcp)
             .layer(from_fn_with_state(Arc::clone(&inner), services));
@@ -1167,6 +1242,92 @@ impl Fake {
             event(job, json!({ "tool": { "call_id": call_id, "name": name, "input": input } })),
         )
         .await
+    }
+
+    pub fn questions_waiting(&self) -> Vec<Value> {
+        self.inner.questions.lock().unwrap().iter().map(|(_, a)| a.listed.clone()).collect()
+    }
+
+    pub fn questions_answered(&self) -> Vec<(String, Value)> {
+        self.inner.answered.lock().unwrap().clone()
+    }
+
+    pub fn ask(&self, conversation: &str, input: &Value) -> (String, oneshot::Receiver<Value>) {
+        let raw: Vec<Value> = match input.get("questions").and_then(Value::as_array) {
+            Some(list) => list.clone(),
+            None => vec![input.clone()],
+        };
+        let items: Vec<Value> = raw
+            .iter()
+            .map(|q| {
+                let options: Vec<Value> = q["options"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|o| json!({ "label": o["label"], "description": o.get("description").cloned().unwrap_or(Value::Null), "preview": o.get("preview").cloned().unwrap_or(Value::Null) }))
+                    .collect();
+                json!({ "question": q["question"], "header": q.get("header").cloned().unwrap_or(Value::Null), "options": options, "multiSelect": q["multi_select"].as_bool().unwrap_or(false) })
+            })
+            .collect();
+        let id = uuid::Uuid::new_v4().simple().to_string();
+        let (reply, answered) = oneshot::channel();
+        let listed = json!({ "id": id, "conversation": conversation, "sessionId": conversation, "questions": items, "createdAt": crate::db::now_ms(), "status": "pending" });
+        self.inner.questions.lock().unwrap().push((id.clone(), Asked { listed, reply }));
+        self.feed("resource.changed", Some(conversation), json!({ "resource": "questions", "id": null }));
+        (id, answered)
+    }
+
+    fn told(input: &Value, answer: &Value) -> String {
+        let asked: Vec<String> = match input.get("questions").and_then(Value::as_array) {
+            Some(list) => list.iter().map(|q| q["question"].as_str().unwrap_or("").to_string()).collect(),
+            None => vec![input["question"].as_str().unwrap_or("").to_string()],
+        };
+        let replies = answer["answers"].as_array().cloned().unwrap_or_default();
+        let answers: Vec<Value> = asked
+            .iter()
+            .zip(replies.iter())
+            .map(|(q, r)| {
+                let mut said: Vec<String> = r["choices"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|c| c.as_str().map(str::to_string))
+                    .collect();
+                if let Some(other) = r["other"].as_str().filter(|o| !o.trim().is_empty()) {
+                    said.push(other.trim().to_string());
+                }
+                json!({ "question": q, "choices": r["choices"], "other": r["other"], "answer": said.join(", ") })
+            })
+            .collect();
+        json!({ "answers": answers }).to_string()
+    }
+
+    fn keep_pictures(&self, pictures: &[FakePicture]) -> Vec<Value> {
+        pictures
+            .iter()
+            .map(|p| {
+                let ext = if p.mime == "image/png" { "png" } else { "jpg" };
+                let name = format!("tool-{}.{ext}", uuid::Uuid::new_v4().simple());
+                self.inner.files.lock().unwrap().insert(name.clone(), (p.mime.clone(), p.bytes.clone()));
+                json!({ "url": format!("/v1/files/{name}"), "mime": p.mime, "width": p.width, "height": p.height })
+            })
+            .collect()
+    }
+
+    pub async fn tool_end_pictured(
+        &self,
+        job: &Value,
+        call_id: &str,
+        name: &str,
+        status: &str,
+        result: &str,
+        pictures: &[FakePicture],
+    ) -> Result<Value, String> {
+        let mut tool = json!({ "call_id": call_id, "name": name, "status": status, "result": result });
+        if !pictures.is_empty() {
+            tool["images"] = Value::Array(self.keep_pictures(pictures));
+        }
+        self.send(crate::hooks::TOOL_END, event(job, json!({ "tool": tool }))).await
     }
 
     pub async fn tool_end(&self, job: &Value, call_id: &str, name: &str, status: &str, result: &str) -> Result<Value, String> {
@@ -1533,8 +1694,37 @@ impl Fake {
                 }
                 self.write_artifact(tool);
                 self.write_task(tool);
+                let mut result = tool.result.clone();
+                if hooked && tool.name == crate::asking::ASK {
+                    let conversation = job["conversation_id"].as_str().unwrap_or("").to_string();
+                    let (_, answered) = self.ask(&conversation, &tool.input);
+                    let mut answered = answered;
+                    let mut beat = tokio::time::interval(Duration::from_secs(5));
+                    let answer = loop {
+                        tokio::select! {
+                            a = &mut answered => break a.ok(),
+                            _ = tx.closed() => break None,
+                            _ = beat.tick() => {
+                                let _ = tx.send(": keep-alive\n\n".into());
+                            }
+                        }
+                    };
+                    match answer {
+                        Some(answer) => result = Self::told(&tool.input, &answer),
+                        None => {
+                            self.inner
+                                .questions
+                                .lock()
+                                .unwrap()
+                                .retain(|(_, a)| a.listed["conversation"] != conversation.as_str());
+                            let _ = self.tool_end(&job, &call_id, &tool.name, "cancelled", "").await;
+                            return self.left(&job, &turn, hooked).await;
+                        }
+                    }
+                }
                 if hooked {
-                    let _ = self.tool_end(&job, &call_id, &tool.name, "done", &tool.result).await;
+                    let pictures = turn.pictures.iter().find(|(at, _)| *at == i).map(|(_, p)| p.as_slice()).unwrap_or(&[]);
+                    let _ = self.tool_end_pictured(&job, &call_id, &tool.name, "done", &result, pictures).await;
                 }
             }
         }

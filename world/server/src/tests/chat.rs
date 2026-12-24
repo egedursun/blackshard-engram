@@ -400,6 +400,7 @@ async fn the_request_streams_with_usage_and_metadata_and_carries_no_user_or_syst
     assert_eq!(body["stream_options"]["include_usage"], true);
     assert_eq!(body["model"], "blackshard");
     assert_eq!(body["metadata"]["world_kind"], "chat");
+    assert_eq!(body["questions"], true, "every turn asks BlackShard for ask_user");
     let job = body["metadata"]["world_job"].as_str().unwrap();
     assert!(store::job(&sc.w.app.db(), job).unwrap().is_some());
     assert!(body.get("user").is_none());

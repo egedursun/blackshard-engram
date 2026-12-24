@@ -13,6 +13,7 @@ pub const POCKETS: &str = "hands_in_pockets";
 pub const TALK: &str = "talk";
 pub const QUEUE: &str = "queue";
 pub const APPROVAL: &str = "approval";
+pub const ANSWER_WAIT: &str = "answer_wait";
 pub const ERROR: &str = "error";
 pub const DENIED: &str = "denied";
 pub const STOPPED: &str = "stopped";
@@ -24,7 +25,7 @@ pub const LIFT_DOWN: &str = "robot_lift_down";
 pub const CUT_MIN_MS: i64 = 800;
 pub const SHRUG_MS: i64 = 800;
 pub const CUT_SPEED: f64 = 0.6;
-pub const GENERAL: [&str; 17] = [
+pub const GENERAL: [&str; 18] = [
     "idle",
     "walk",
     STRETCH,
@@ -32,6 +33,7 @@ pub const GENERAL: [&str; 17] = [
     TALK,
     QUEUE,
     APPROVAL,
+    ANSWER_WAIT,
     ERROR,
     DENIED,
     STOPPED,

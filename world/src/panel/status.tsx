@@ -19,11 +19,12 @@ export function usePresence(): Presence {
   return useSyncExternalStore(store?.subscribe ?? (() => () => {}), store?.get ?? (() => EMPTY));
 }
 
-export function doingOf(p: Presence, lang: Lang, socket: "open" | "connecting" | "closed" = "open"): { text: string; tone: "calm" | "busy" | "waiting" | "quiet"; robots?: boolean } {
+export function doingOf(p: Presence, lang: Lang, socket: "open" | "connecting" | "closed" = "open"): { text: string; tone: "calm" | "busy" | "waiting" | "quiet"; robots?: boolean; asking?: boolean } {
   if (socket === "closed") return { text: STATES.offline[lang], tone: "quiet" };
   if (!p.ready || socket === "connecting") return { text: STATES.connecting[lang], tone: "quiet" };
   if (!p.open) return { text: STATES.closed[lang], tone: "quiet" };
   if (p.approval) return { text: STATES.approval[lang], tone: "waiting" };
+  if (p.animation === "answer_wait") return { text: STATES.asking[lang], tone: "waiting", asking: true };
   if (p.animation && WAITING_TOOLS.has(p.animation)) return { text: STATES.robotsWait[lang], tone: "waiting", robots: true };
   if (p.robots.length > 0 && (!p.animation || p.animation === "idle") && !p.answering) return { text: STATES.robotsWait[lang], tone: "waiting", robots: true };
   const phrase = phraseOf(p.animation, lang);
@@ -105,7 +106,7 @@ export function StatusLayer() {
           about={engram ? aboutEngram(engram, lang) : undefined}
           doing={doing.text}
           tone={doing.tone}
-          waitingIcon={doing.robots ? "bot" : "lock"}
+          waitingIcon={doing.robots ? "bot" : doing.asking ? "question" : "lock"}
           robots={presence.robots.length ? robotsLine(presence.robots.length, lang) : null}
           robotTitles={presence.robots.map((r) => r.title).filter((t): t is string => !!t)}
           needs={meters.length ? <Needs meters={meters} title={tr("needsTitle")} showLabel={tr("needsShow")} hideLabel={tr("needsHide")} /> : null}

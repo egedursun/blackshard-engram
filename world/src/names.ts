@@ -86,6 +86,7 @@ export const ACTIVITIES: Record<string, Name> = {
   talk: { tr: "Konuşma", en: "Talking" },
   queue: { tr: "Sırada bekleme", en: "Waiting in line" },
   approval: { tr: "Onay bekleme", en: "Waiting for approval" },
+  answer_wait: { tr: "Cevap bekleme", en: "Waiting for an answer" },
   error: { tr: "Şaşırma", en: "Puzzled" },
   denied: { tr: "Reddedilme", en: "Denied" },
   stopped: { tr: "Durdurulma", en: "Stopped" },

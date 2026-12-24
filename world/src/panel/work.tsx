@@ -11,6 +11,7 @@ import { AgentRuns } from "./crew";
 import { Contacts } from "./collective";
 import { AudioPlayer, ChatImage, FileCard, MadeMetaProvider, VideoCard, type MadeMeta } from "../ui/chat/media";
 import { ReadableWords, Trace, type TraceStep } from "../ui/chat/trace";
+import { AskedCard } from "../ui/chat/asked-card";
 import { keyLabel, valueLabel } from "./words";
 import { cn } from "../ui/utils";
 import { humanTool } from "../presence/human";
@@ -211,6 +212,7 @@ export const AgentWork = memo(function AgentWork({ job, live, silent = false, te
         shortened: r.shortened,
         summary: r.summary ?? null,
         icon: toolIcon(r.name),
+        images: r.images,
       })),
     [records, lang],
   );
@@ -226,6 +228,7 @@ export const AgentWork = memo(function AgentWork({ job, live, silent = false, te
       <ReadableWords keyLabel={keyLabel(lang)} valueLabel={valueLabel(lang)}>
         <Trace steps={steps} live={live} load={load} error={error && !records} />
       </ReadableWords>
+      {(records ?? []).filter((r) => r.name.replace(/^.*__/, "") === "ask_user" && r.status !== "running").map((r) => <AskedCard key={r.id} step={r} />)}
       <EngramFrames steps={whole} />
       {runs.length > 0 && <AgentRuns job={job} live={live} records={runs} />}
       {pending.map((r) => (
