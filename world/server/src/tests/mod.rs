@@ -8,6 +8,7 @@ mod engram;
 mod gates_chat;
 mod gates_life;
 mod jobs;
+mod keepalive;
 mod liveness;
 mod login;
 mod made;
