@@ -16,6 +16,7 @@ import { CodeBlock } from "./code-block";
 import { Markdown } from "./markdown";
 import { CopyButton } from "./controls";
 import { SelectionAsk, useAsk } from "./selection-ask";
+import { MenuContent } from "../menu-content";
 
 export type ArtifactKind = "document" | "code" | "html" | "svg" | "slides" | "sheet";
 
@@ -314,8 +315,8 @@ function Downloads({ a, content }: { a: Artifact; content: string | null }) {
         </Button>
       </Menu.Trigger>
       <Menu.Portal>
-        <Menu.Content align="end" sideOffset={6} collisionPadding={12} className="z-[170] w-[18rem] rounded-xl bg-popover p-1 shadow-lg ring-1 ring-border/70 outline-none">
-          <Menu.Label className="px-2.5 pt-1.5 pb-1 text-[11px] font-medium text-muted-foreground">{t.artifacts.downloadAs}</Menu.Label>
+        <MenuContent align="end" sideOffset={6} className="z-[170] w-[18rem] p-1">
+          <Menu.Label data-menu-header="" className="sticky -top-1 z-10 -mx-1 -mt-1 bg-popover px-3.5 pt-2.5 pb-1 text-[11px] font-medium text-muted-foreground">{t.artifacts.downloadAs}</Menu.Label>
           {formats.map((f) => {
             const info = formatInfo(t, f);
             return (
@@ -327,7 +328,7 @@ function Downloads({ a, content }: { a: Artifact; content: string | null }) {
               </Menu.Item>
             );
           })}
-        </Menu.Content>
+        </MenuContent>
       </Menu.Portal>
     </Menu.Root>
   );
