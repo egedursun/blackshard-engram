@@ -32,7 +32,7 @@ fn normalize(text: &str) -> String {
         .join(" ")
 }
 
-fn assemble(pieces: impl IntoIterator<Item = String>) -> String {
+pub fn assemble(pieces: impl IntoIterator<Item = String>) -> String {
     let hallucinations: Vec<String> = KNOWN_HALLUCINATIONS.iter().map(|h| normalize(h)).collect();
     let mut text = String::new();
     let mut previous = String::new();
@@ -117,7 +117,18 @@ pub fn run<F>(ctx: &WhisperContext, samples: &[f32], on_progress: F) -> AppResul
 where
     F: FnMut(i32) + 'static,
 {
-    let state = full(ctx, samples, Some(crate::i18n::current().code()), on_progress)?;
+    run_in(ctx, samples, crate::i18n::current().code(), on_progress)
+}
+
+pub fn knows(language: &str) -> bool {
+    !language.is_empty() && language.chars().all(|c| c.is_ascii_lowercase()) && whisper_rs::get_lang_id(language).is_some()
+}
+
+pub fn run_in<F>(ctx: &WhisperContext, samples: &[f32], language: &str, on_progress: F) -> AppResult<String>
+where
+    F: FnMut(i32) + 'static,
+{
+    let state = full(ctx, samples, Some(language), on_progress)?;
     let segments = segment_count(&state)?;
     let mut pieces = Vec::with_capacity(segments.max(0) as usize);
     for i in 0..segments {
@@ -163,6 +174,8 @@ mod tests {
         assert_eq!(assemble(pieces), "Merhaba, ben Deniz. Bugün denize gittik.");
         assert_eq!(normalize("  İzlediğiniz   için, TEŞEKKÜRLER! "), normalize("izlediğiniz için teşekkürler"));
         assert!((1..=8).contains(&thread_count()));
+        assert!(knows("tr") && knows("en"));
+        assert!(!knows("") && !knows("TR") && !knows("xx") && !knows("t\0r"));
     }
 
     mod integration {

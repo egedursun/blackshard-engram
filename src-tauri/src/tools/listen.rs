@@ -129,7 +129,7 @@ pub async fn hear_file<R: Runtime>(app: &AppHandle<R>, path: &Path) -> AppResult
     let models = speech_models(&state.models_dir).await?;
     let path = path.to_path_buf();
     tauri::async_runtime::spawn_blocking(move || {
-        let samples = decode(&path)?;
+        let samples = decode(&path, usize::MAX)?;
         Ok((listen(&whisper, &models, &samples)?, samples_ms(samples.len())))
     })
     .await
@@ -213,19 +213,23 @@ async fn speech_models(models_dir: &Path) -> AppResult<Arc<speech::Models>> {
     tauri::async_runtime::spawn_blocking(move || speech::Models::shared(&dir)).await.map_err(|e| AppError::Internal(e.to_string()))?
 }
 
-fn decode(path: &Path) -> AppResult<Vec<f32>> {
-    match audio_in::read_all(path, usize::MAX) {
+pub(crate) fn decode(path: &Path, limit: usize) -> AppResult<Vec<f32>> {
+    match audio_in::read_all(path, limit) {
         Ok(samples) if !samples.is_empty() => Ok(samples),
         _ => match crate::tools::computer::bundled_program("ffmpeg") {
-            Some(ffmpeg) => with_ffmpeg(&ffmpeg, path),
+            Some(ffmpeg) => with_ffmpeg(&ffmpeg, path, limit),
             None => Err(AppError::Validation(crate::t!("core.listen.no_audio"))),
         },
     }
 }
 
-fn with_ffmpeg(ffmpeg: &Path, path: &Path) -> AppResult<Vec<f32>> {
+fn with_ffmpeg(ffmpeg: &Path, path: &Path, limit: usize) -> AppResult<Vec<f32>> {
     let mut command = std::process::Command::new(ffmpeg);
-    command.args(["-v", "error", "-nostdin", "-i"]).arg(path).args(["-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", "-f", "wav", "-"]).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+    command.args(["-v", "error", "-nostdin", "-i"]).arg(path).arg("-vn");
+    if limit < usize::MAX {
+        command.arg("-t").arg(limit.div_ceil(audio_in::RATE).to_string());
+    }
+    command.args(["-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", "-f", "wav", "-"]).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -233,7 +237,10 @@ fn with_ffmpeg(ffmpeg: &Path, path: &Path) -> AppResult<Vec<f32>> {
     }
     let output = command.output()?;
     match wav_samples(&output.stdout) {
-        Some(samples) if output.status.success() && !samples.is_empty() => Ok(samples),
+        Some(mut samples) if output.status.success() && !samples.is_empty() => {
+            samples.truncate(limit);
+            Ok(samples)
+        }
         _ => Err(AppError::Validation(crate::t!("core.listen.no_audio"))),
     }
 }

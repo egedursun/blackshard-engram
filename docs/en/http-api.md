@@ -24,7 +24,7 @@ The OpenAI-compatible API answers with the engine chosen under **Chat settings â
 |---|---|---|
 | Port | `7731` | Any port from 1024 to 65535. A profile that never saved its settings is offered the first port no other open profile uses (7731, 7732 and on). |
 | Allow access from your local network | Off | When on, the server also listens on your network address, which the tab shows. Every request still needs a key. Only use it on networks you trust. |
-| OpenAI-compatible API | On | Serves `/v1/models`, `/v1/chat/completions`, `/v1/files/{id}.png`, `/v1/files/{id}.{format}` and `/v1/files/tool-{id}.{ext}`. |
+| OpenAI-compatible API | On | Serves `/v1/models`, `/v1/chat/completions`, `/v1/audio/transcriptions`, `/v1/files/{id}.png`, `/v1/files/{id}.{format}` and `/v1/files/tool-{id}.{ext}`. |
 | MCP server | On | Serves `/mcp`. |
 | The connected AI | Becomes the person | For MCP: whether the connected AI becomes the person or tells about them. See [Modes](#modes). |
 
@@ -41,7 +41,7 @@ Keys belong to the signed-in user and work for both the API and MCP. Create one 
 Each key can also have:
 
 - **Active for:** 7, 30, 60 or 90 days, 1 year, or no expiry. After that, requests get `401 expired_api_key`. You can extend a key at any time with **Edit**; an expired key can be given a new period the same way.
-- **Request limit:** the most requests per minute, from 1 to 10,000, or unlimited. Over the limit, requests get `429 rate_limit_exceeded` with a `Retry-After` header. The window slides over the last 60 seconds and each key has its own. For the API, every chat completion counts and `/v1/models` doesn't. For MCP, only `tools/call`, `prompts/get` and `resources/read` count; connecting, listing and pings never do.
+- **Request limit:** the most requests per minute, from 1 to 10,000, or unlimited. Over the limit, requests get `429 rate_limit_exceeded` with a `Retry-After` header. The window slides over the last 60 seconds and each key has its own. For the API, every chat completion and transcription counts and `/v1/models` doesn't. For MCP, only `tools/call`, `prompts/get` and `resources/read` count; connecting, listing and pings never do.
 - **Belongs to:** the person in your People who uses this key, picked with **Edit**, or no one. Whatever name the app gives in `user` or with `speaker_set`, the clone takes whoever uses the key to be this person; a name never ties a key to someone. Until you pick, the key belongs to no one.
 
 ## Endpoints
@@ -184,6 +184,37 @@ The clone searches its memory before it answers, so the first content can take a
 ### How the answer is produced
 
 The clone works the same way as in the app: it searches its memory, may look at photos, read documents or use other tools, and then answers. Only the final answer is returned. Notes the model writes between tool calls are not sent to the client. If the clone chooses to leave a message unanswered, the reply is a normal completion with empty content (`finish_reason` is `stop`). Send it back unchanged in `messages` as an assistant message with empty content: the clone then knows it stayed silent there. An assistant message with empty content and `tool_calls` is treated as your own tool step, not as a silence.
+
+### `POST /v1/audio/transcriptions`
+
+Turns a short recording into text with BlackShard's own speech recognition: the same Whisper model, on this computer, and the same rules as dictation in the app's chat composer. Use it to fill a message draft from a microphone. The answer is only the text: nothing is sent to the clone and nothing is kept.
+
+```bash
+curl http://127.0.0.1:7731/v1/audio/transcriptions \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -F file=@dictation.webm \
+  -F language=en
+```
+
+The body is `multipart/form-data`, as in OpenAI's transcription API:
+
+| Part | | Notes |
+|---|---|---|
+| `file` | Required | The recording: WebM/Opus, Ogg, MP4/M4A, WAV or MP3 as a browser's `MediaRecorder` makes it, or FLAC or AAC. The format is found from the file name, the part's type or the content itself. |
+| `language` | Optional | The spoken language as an ISO 639-1 code (`tr`, `en`, â€¦); a region such as `en-US` is left out. Without it the profile's language is used, as in the composer. A code Whisper doesn't know answers `400 invalid_parameter`. |
+
+Other OpenAI fields such as `model`, `prompt`, `response_format` or `temperature` are accepted and ignored. The answer is always JSON:
+
+```json
+{ "text": "Tomorrow I'm going to the sea with my mother." }
+```
+
+The text is trimmed, and repeated lines and the lines Whisper is known to invent over silence (subtitle credits, "thanks for watching") are left out. A silent clip, or one shorter than 300 ms, answers `{"text": ""}`.
+
+- A clip can be up to 25 MB and 15 minutes long, the composer's own length; a larger or longer one answers `413 audio_too_large`.
+- A missing or empty `file` part, or audio that can't be decoded, answers `400 invalid_audio`.
+- Speech recognition needs the speech model. Until it is downloaded on BlackShard's **Overview** page, requests answer `503 speech_model_missing`, with a message that says so.
+- Recordings are transcribed one at a time, together with the app's own; a request waits for its turn. Each request counts against the key's request limit.
 
 ### Trigger web addresses
 
@@ -445,14 +476,17 @@ Errors use the OpenAI format:
 | 400 | `unsupported_image_url`, `invalid_image_url`, `unsupported_image_type`, `image_url_unreachable` | An image could not be used. |
 | 400 | `unsupported_audio_format`, `invalid_input_audio` | An audio part could not be used. A recording that can't be listened to is not an error: the clone is told so and answers. |
 | 400 | `unsupported_file_id`, `invalid_file`, `too_many_files` | A file part could not be used or kept. An image that can't be decoded is kept as a plain file rather than refused. |
+| 400 | `invalid_audio` | A transcription has no `file` part, an empty one, or audio that can't be decoded. |
 | 401 | `invalid_api_key` | The key is missing, wrong or revoked. |
 | 401 | `expired_api_key` | The key's active period has ended. |
 | 403 | | A browser request came from a site other than this computer (MCP). |
 | 429 | `rate_limit_exceeded` | The key's request limit was reached; `Retry-After` says how many seconds to wait. |
 | 404 | `not_found` | Unknown endpoint. |
+| 413 | `audio_too_large` | A transcription's recording is over the [size or length limit](#post-v1audiotranscriptions). |
 | 404 | `file_not_found` | The drawing, song or piece doesn't exist, the signature doesn't match, or the key's person may not see it. |
 | 502 | `model_error` | The model failed or returned an error. In a stream, the error is sent as a final event before `[DONE]`. |
 | 503 | `unavailable` | The profile is being locked, the memory index is not ready, the model connection is not ready, or the chosen engine (Claude Code, Codex, Grok Build) isn't installed. |
+| 503 | `speech_model_missing` | The speech model a transcription needs isn't installed or couldn't be loaded. Install it on BlackShard's **Overview** page. |
 
 Messages are written in the app's current language.
 
@@ -489,6 +523,10 @@ reply = client.chat.completions.create(
     ],
 )
 print(reply.choices[0].message.content)
+
+with open("dictation.webm", "rb") as audio:
+    heard = client.audio.transcriptions.create(model="whisper-1", file=audio, language="en")
+print(heard.text)
 ```
 
 ### JavaScript
