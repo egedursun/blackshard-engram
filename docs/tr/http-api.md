@@ -24,7 +24,7 @@ OpenAI uyumlu API, **Sohbet ayarları → Model** bölümünde seçili motorla c
 |---|---|---|
 | Bağlantı noktası | `7731` | 1024 ile 65535 arasında herhangi bir bağlantı noktası. Ayarlarını hiç kaydetmemiş bir profile, açık başka hiçbir profilin kullanmadığı ilk bağlantı noktası önerilir (7731, 7732 ve sonrası). |
 | Yerel ağdan erişime izin ver | Kapalı | Açıkken sunucu, sekmede gösterilen ağ adresinden de dinler. Her istek yine bir anahtar ister. Yalnızca güvendiğin ağlarda kullan. |
-| OpenAI uyumlu API | Açık | `/v1/models`, `/v1/chat/completions`, `/v1/files/{id}.png` ve `/v1/files/{id}.{biçim}` uç noktalarını sunar. |
+| OpenAI uyumlu API | Açık | `/v1/models`, `/v1/chat/completions`, `/v1/audio/transcriptions`, `/v1/files/{id}.png` ve `/v1/files/{id}.{biçim}` uç noktalarını sunar. |
 | MCP sunucusu | Açık | `/mcp` uç noktasını sunar. |
 | Bağlanan yapay zekâ | Kişinin kendisi olur | MCP için: bağlanan yapay zekânın kişinin kendisi mi olacağı, yoksa onu mu anlatacağı. Bkz. [Modlar](#modlar). |
 
@@ -41,7 +41,7 @@ Anahtarlar giriş yapmış kullanıcıya aittir ve hem API'de hem MCP'de geçer.
 Her anahtarın ayrıca şunları olabilir:
 
 - **Geçerlilik süresi:** 7, 30, 60 ya da 90 gün, 1 yıl ya da süresiz. Süre dolunca istekler `401 expired_api_key` alır. Bir anahtarın süresini **Düzenle** ile istediğin an uzatabilirsin; süresi dolmuş bir anahtara da aynı yolla yeni bir süre verebilirsin.
-- **İstek sınırı:** dakikada en fazla istek sayısı; 1 ile 10.000 arası ya da sınırsız. Sınır aşılınca istekler `Retry-After` başlığıyla birlikte `429 rate_limit_exceeded` alır. Pencere son 60 saniye üzerinde kayar ve her anahtarın kendi penceresi vardır. API'de her sohbet cevabı sayılır, `/v1/models` sayılmaz. MCP'de yalnızca `tools/call`, `prompts/get` ve `resources/read` sayılır; bağlanma, listeleme ve ping asla sayılmaz.
+- **İstek sınırı:** dakikada en fazla istek sayısı; 1 ile 10.000 arası ya da sınırsız. Sınır aşılınca istekler `Retry-After` başlığıyla birlikte `429 rate_limit_exceeded` alır. Pencere son 60 saniye üzerinde kayar ve her anahtarın kendi penceresi vardır. API'de her sohbet cevabı ve her yazıya dökme sayılır, `/v1/models` sayılmaz. MCP'de yalnızca `tools/call`, `prompts/get` ve `resources/read` sayılır; bağlanma, listeleme ve ping asla sayılmaz.
 - **Kime ait:** Kişiler'den bu anahtarı kullanan kişi; **Düzenle** ile seçilir ya da kimseye bağlanmaz. Uygulama `user` alanında ya da `speaker_set` ile hangi adı verirse versin, ikiz anahtarı kullananı bu kişi sayar; bir ad anahtarı asla birine bağlamaz. Seçilene kadar anahtar kimseye ait değildir.
 
 ## Uç noktalar
@@ -179,6 +179,37 @@ Bağlantıya sahip olan herkes, sunucu açıkken o çizimi açabilir; bu yüzden
 ### Cevap nasıl üretilir
 
 İkiz uygulamadakiyle aynı şekilde çalışır: hafızasında arar, gerekirse fotoğraflara bakar, belgeleri okur ya da diğer araçları kullanır, ardından cevap verir. Yalnızca son cevap döndürülür; modelin araç çağrıları arasında yazdığı notlar istemciye gönderilmez. İkiz bir mesajı cevapsız bırakmayı seçerse cevap, içeriği boş olan olağan bir tamamlamadır (`finish_reason` değeri `stop`). Bunu `messages` içinde içeriği boş bir asistan mesajı olarak olduğu gibi geri gönder: ikiz böylece orada sessiz kaldığını bilir. İçeriği boş olup `tool_calls` taşıyan bir asistan mesajı susma değil, senin kendi araç adımın sayılır.
+
+### `POST /v1/audio/transcriptions`
+
+Kısa bir kaydı BlackShard'ın kendi ses tanımasıyla yazıya döker: uygulamanın sohbet yazma alanındaki dikteyle aynı Whisper modeli, bu bilgisayarda ve aynı kurallarla. Mikrofondan bir mesaj taslağı doldurmak için kullan. Cevap yalnızca metindir: ikize hiçbir şey gönderilmez ve hiçbir şey saklanmaz.
+
+```bash
+curl http://127.0.0.1:7731/v1/audio/transcriptions \
+  -H "Authorization: Bearer ANAHTARIN" \
+  -F file=@dikte.webm \
+  -F language=tr
+```
+
+Gövde, OpenAI'nin yazıya dökme API'sindeki gibi `multipart/form-data` biçimindedir:
+
+| Parça | | Açıklama |
+|---|---|---|
+| `file` | Zorunlu | Kayıt: bir tarayıcının `MediaRecorder`'ının yaptığı gibi WebM/Opus, Ogg, MP4/M4A, WAV ya da MP3; ya da FLAC veya AAC. Biçim dosya adından, parçanın türünden ya da içeriğin kendisinden anlaşılır. |
+| `language` | İsteğe bağlı | Konuşulan dil, ISO 639-1 koduyla (`tr`, `en`, …); `en-US` gibi bir bölge dikkate alınmaz. Verilmezse yazma alanındaki gibi profilin dili kullanılır. Whisper'ın tanımadığı bir kod `400 invalid_parameter` döndürür. |
+
+`model`, `prompt`, `response_format` ya da `temperature` gibi diğer OpenAI alanları kabul edilir ve yok sayılır. Cevap her zaman JSON'dur:
+
+```json
+{ "text": "Yarın annemle denize gidiyorum." }
+```
+
+Metnin başındaki ve sonundaki boşluklar atılır; yinelenen satırlar ve Whisper'ın sessizlikte uydurduğu bilinen satırlar (altyazı künyeleri, "izlediğiniz için teşekkürler") çıkarılır. Sessiz ya da 300 ms'den kısa bir kayıt `{"text": ""}` döndürür.
+
+- Bir kayıt en fazla 25 MB ve 15 dakika olabilir; bu, yazma alanının kendi süresidir. Daha büyük ya da daha uzun bir kayıt `413 audio_too_large` döndürür.
+- Eksik ya da boş bir `file` parçası ya da çözülemeyen bir ses `400 invalid_audio` döndürür.
+- Ses tanıma, ses tanıma modelini ister. Model BlackShard'ın **Genel** sayfasından indirilene kadar istekler, bunu söyleyen bir mesajla `503 speech_model_missing` döndürür.
+- Kayıtlar, uygulamanın kendi kayıtlarıyla birlikte sırayla tek tek yazıya dökülür; bir istek sırasını bekler. Her istek anahtarın istek sınırına sayılır.
 
 ### Tetikleyici web adresleri
 
@@ -440,14 +471,17 @@ Hatalar OpenAI biçimindedir:
 | 400 | `unsupported_image_url`, `invalid_image_url`, `unsupported_image_type`, `image_url_unreachable` | Bir görsel kullanılamadı. |
 | 400 | `unsupported_audio_format`, `invalid_input_audio` | Bir ses parçası kullanılamadı. Dinlenemeyen bir kayıt hata sayılmaz: ikize bu söylenir ve o cevap verir. |
 | 400 | `unsupported_file_id`, `invalid_file`, `too_many_files` | Bir dosya parçası kullanılamadı ya da saklanamadı. Çözülemeyen bir görsel reddedilmez, düz bir dosya olarak saklanır. |
+| 400 | `invalid_audio` | Bir yazıya dökme isteğinde `file` parçası yok, boş ya da ses çözülemiyor. |
 | 401 | `invalid_api_key` | Anahtar eksik, yanlış ya da iptal edilmiş. |
 | 401 | `expired_api_key` | Anahtarın geçerlilik süresi dolmuş. |
 | 403 | | Tarayıcıdan gelen bir istek bu bilgisayar dışındaki bir siteden geldi (MCP). |
 | 429 | `rate_limit_exceeded` | Anahtarın istek sınırına ulaşıldı; `Retry-After` kaç saniye bekleneceğini söyler. |
 | 404 | `not_found` | Bilinmeyen uç nokta. |
+| 413 | `audio_too_large` | Yazıya dökülecek kayıt [boyut ya da süre sınırını](#post-v1audiotranscriptions) aşıyor. |
 | 404 | `file_not_found` | Çizim, şarkı ya da parça yok, imza tutmuyor ya da anahtarın kişisi onu göremiyor. |
 | 502 | `model_error` | Model başarısız oldu ya da hata döndürdü. Akışta hata, `[DONE]` öncesindeki son olay olarak gönderilir. |
 | 503 | `unavailable` | Profil kilitleniyor, hafıza dizini hazır değil, model bağlantısı hazır değil ya da seçili motor (Claude Code, Codex, Grok Build) kurulu değil. |
+| 503 | `speech_model_missing` | Yazıya dökmenin gerektirdiği ses tanıma modeli kurulu değil ya da yüklenemedi. Modeli BlackShard'ın **Genel** sayfasından kur. |
 
 Mesajlar uygulamanın o anki dilinde yazılır.
 
@@ -484,6 +518,10 @@ reply = client.chat.completions.create(
     ],
 )
 print(reply.choices[0].message.content)
+
+with open("dikte.webm", "rb") as audio:
+    heard = client.audio.transcriptions.create(model="whisper-1", file=audio, language="tr")
+print(heard.text)
 ```
 
 ### JavaScript

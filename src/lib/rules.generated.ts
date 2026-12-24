@@ -83,6 +83,7 @@ export const LOCAL_RULES = {
   feedSummaryChars: 300,
   servePort: 7731,
   serveBodyMb: 64,
+  transcriptionMb: 25,
   serveKeepAliveSeconds: 10,
   servePollMs: 500,
   serveSettleMs: 300,

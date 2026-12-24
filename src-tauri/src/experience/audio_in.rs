@@ -205,6 +205,30 @@ pub fn read_all(path: &Path, limit_samples: usize) -> AppResult<Vec<f32>> {
     Ok(out)
 }
 
+pub fn with_upload<T>(bytes: &[u8], ext: &str, read: impl FnOnce(&Path) -> AppResult<T>) -> AppResult<T> {
+    with_upload_in(&std::env::temp_dir(), bytes, ext, read)
+}
+
+fn with_upload_in<T>(scratch: &Path, bytes: &[u8], ext: &str, read: impl FnOnce(&Path) -> AppResult<T>) -> AppResult<T> {
+    struct Upload(std::path::PathBuf);
+    impl Drop for Upload {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
+    let name = format!("bs-audio-{}", crate::chat::store::new_id());
+    let upload = Upload(scratch.join(if ext.is_empty() { name } else { format!("{name}.{ext}") }));
+    {
+        use std::io::Write;
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        options.open(&upload.0)?.write_all(bytes)?;
+    }
+    read(&upload.0)
+}
+
 pub fn decode_upload(bytes: &[u8], file_name: &str, max_ms: i64) -> AppResult<Vec<f32>> {
     decode_upload_in(&std::env::temp_dir(), bytes, file_name, max_ms)
 }
@@ -214,24 +238,8 @@ fn decode_upload_in(scratch: &Path, bytes: &[u8], file_name: &str, max_ms: i64) 
     if !AUDIO_EXTENSIONS.contains(&ext.as_str()) && ext != "opus" {
         return Err(AppError::Validation(crate::t!("core.experience.format_unknown")));
     }
-    struct Upload(std::path::PathBuf);
-    impl Drop for Upload {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_file(&self.0);
-        }
-    }
-    let upload = Upload(scratch.join(format!("bs-audio-{}.{ext}", crate::chat::store::new_id())));
-    {
-        use std::io::Write;
-        let mut options = std::fs::OpenOptions::new();
-        options.write(true).create_new(true);
-        #[cfg(unix)]
-        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-        options.open(&upload.0)?.write_all(bytes)?;
-    }
     let limit = (max_ms as usize) * RATE / 1000;
-    let samples = read_all(&upload.0, limit + RATE)?;
-    drop(upload);
+    let samples = with_upload_in(scratch, bytes, &ext, |path| read_all(path, limit + RATE))?;
     if samples.len() > limit {
         return Err(AppError::Validation(crate::t!("core.commands.common.import_too_long", minutes = max_ms / 60_000)));
     }
@@ -307,6 +315,7 @@ mod tests {
             crate::audio::write_wav(&file, &vec![0.0; 16_000]).unwrap();
             assert!(decode_upload_in(scratch.path(), &std::fs::read(&file).unwrap(), "sessiz.wav", 60_000).is_err(), "silence is refused");
             assert!(decode_upload_in(scratch.path(), b"garbage", "bozuk.mp3", 60_000).is_err());
+            assert!(with_upload_in(scratch.path(), &bytes, "", |path| Ok(path.extension().is_none() && path.is_file())).unwrap(), "a clip without a known extension is kept without one");
             assert_eq!(std::fs::read_dir(scratch.path()).unwrap().count(), 0, "no upload copy is left behind, even after a failure");
             assert_eq!(decode_upload(&bytes, "kayit.wav", 60_000).unwrap().len(), RATE);
         }

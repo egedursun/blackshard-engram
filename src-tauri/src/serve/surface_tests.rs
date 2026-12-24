@@ -1629,6 +1629,7 @@ mod integration {
         drop(conn);
         crate::agent::triggers::fire(s.t.handle(), &s.t.state(), &data, &trigger.id, None, "manual", None).await;
         let fired = until("the trigger's job starts", || universe.called(JOB_START).into_iter().find(|j| j["job"]["source"] == "trigger")).await;
+        until("the trigger's job ends before the wake-up takes the next answer", || universe.called(JOB_END).into_iter().find(|j| j["job"]["source"] == "trigger")).await;
         crate::agent::proactive::test_memory::ready_after(&s.profile(), 0);
         crate::agent::proactive::run(s.t.handle(), &data).await;
         let wake = until("the wake-up's job ends", || universe.called(JOB_END).into_iter().find(|j| j["job"]["source"] == "wake")).await;

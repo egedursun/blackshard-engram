@@ -7,6 +7,7 @@ use crate::error::{AppError, AppResult};
 
 pub const SAMPLE_RATE: u32 = 16_000;
 pub const MAX_DURATION_MS: i64 = crate::rules::LOCAL.recording_ms();
+pub const MIN_CLIP_MS: i64 = 300;
 const DURATION_TOLERANCE_MS: i64 = 2_000;
 const WAV_HEADER_LEN: usize = 44;
 
