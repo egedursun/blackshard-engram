@@ -258,6 +258,12 @@ export const LOCAL_RULES = {
   tunnelDnsSeconds: 5,
   mobileTokenBytes: 16,
   mobileCompactCode: 1,
+  styleWilsonZ: 3,
+  styleHalfWidthPercent: 5,
+  styleMinSample: 300,
+  styleMaxSample: 1200,
+  styleDriftEvery: 10,
+  styleDriftWidths: 2,
 } as const;
 
 export const MICRO_PER_CREDIT = 1000000;

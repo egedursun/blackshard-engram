@@ -12,6 +12,7 @@ async fn current(state: &AppState, tenant: &Arc<UserData>) -> AppResult<Status> 
     let data = Arc::clone(tenant);
     let mut status = blocking(move || engrave::status(&data)).await?;
     status.tagging_ready = crate::tagging::ready(&state.models_dir);
+    status.styling = state.engrave.styling(&tenant.profile_id);
     Ok(status)
 }
 

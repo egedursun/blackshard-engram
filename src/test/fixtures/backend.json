@@ -224,7 +224,10 @@
    "total": 0,
    "skipped": 0,
    "pending": 0,
-   "calls": 0
+   "calls": 0,
+   "needed": 0,
+   "sampled": 0,
+   "forms": 0
   }
  },
  "model_status": {
@@ -5337,11 +5340,17 @@
     "yakinlik": "yakin",
     "chat": {
      "paragraphs": 1240,
-     "sends": true
+     "sends": true,
+     "units": 1240,
+     "needed": 1240,
+     "sampled": false
     },
     "long": {
      "paragraphs": 86,
-     "sends": true
+     "sends": true,
+     "units": 86,
+     "needed": 86,
+     "sampled": false
     },
     "people": 1
    },
@@ -5350,11 +5359,17 @@
     "yakinlik": "uzak",
     "chat": {
      "paragraphs": 0,
-     "sends": false
+     "sends": false,
+     "units": 0,
+     "needed": 0,
+     "sampled": false
     },
     "long": {
      "paragraphs": 0,
-     "sends": false
+     "sends": false,
+     "units": 0,
+     "needed": 0,
+     "sampled": false
     },
     "people": 0
    },
@@ -5363,11 +5378,17 @@
     "yakinlik": "hasim",
     "chat": {
      "paragraphs": 0,
-     "sends": false
+     "sends": false,
+     "units": 0,
+     "needed": 0,
+     "sampled": false
     },
     "long": {
      "paragraphs": 0,
-     "sends": false
+     "sends": false,
+     "units": 0,
+     "needed": 0,
+     "sampled": false
     },
     "people": 0
    },
@@ -5376,11 +5397,17 @@
     "yakinlik": "yakin",
     "chat": {
      "paragraphs": 0,
-     "sends": false
+     "sends": false,
+     "units": 0,
+     "needed": 0,
+     "sampled": false
     },
     "long": {
      "paragraphs": 0,
-     "sends": false
+     "sends": false,
+     "units": 0,
+     "needed": 0,
+     "sampled": false
     },
     "people": 0
    },
@@ -5389,11 +5416,17 @@
     "yakinlik": "uzak",
     "chat": {
      "paragraphs": 158,
-     "sends": true
+     "sends": true,
+     "units": 158,
+     "needed": 158,
+     "sampled": false
     },
     "long": {
      "paragraphs": 203,
-     "sends": true
+     "sends": true,
+     "units": 203,
+     "needed": 203,
+     "sampled": false
     },
     "people": 11
    },
@@ -5402,11 +5435,17 @@
     "yakinlik": "hasim",
     "chat": {
      "paragraphs": 9,
-     "sends": true
+     "sends": true,
+     "units": 9,
+     "needed": 9,
+     "sampled": false
     },
     "long": {
      "paragraphs": 1,
-     "sends": false
+     "sends": false,
+     "units": 1,
+     "needed": 1,
+     "sampled": false
     },
     "people": 1
    },
@@ -5415,11 +5454,17 @@
     "yakinlik": "yakin",
     "chat": {
      "paragraphs": 2418,
-     "sends": true
+     "sends": true,
+     "units": 2418,
+     "needed": 2418,
+     "sampled": false
     },
     "long": {
      "paragraphs": 64,
-     "sends": true
+     "sends": true,
+     "units": 64,
+     "needed": 64,
+     "sampled": false
     },
     "people": 23
    },
@@ -5428,11 +5473,17 @@
     "yakinlik": "uzak",
     "chat": {
      "paragraphs": 731,
-     "sends": true
+     "sends": true,
+     "units": 731,
+     "needed": 731,
+     "sampled": false
     },
     "long": {
      "paragraphs": 122,
-     "sends": true
+     "sends": true,
+     "units": 122,
+     "needed": 122,
+     "sampled": false
     },
     "people": 187
    },
@@ -5441,11 +5492,17 @@
     "yakinlik": "hasim",
     "chat": {
      "paragraphs": 0,
-     "sends": false
+     "sends": false,
+     "units": 0,
+     "needed": 0,
+     "sampled": false
     },
     "long": {
      "paragraphs": 0,
-     "sends": false
+     "sends": false,
+     "units": 0,
+     "needed": 0,
+     "sampled": false
     },
     "people": 0
    },
@@ -5454,11 +5511,17 @@
     "yakinlik": "yakin",
     "chat": {
      "paragraphs": 96,
-     "sends": true
+     "sends": true,
+     "units": 96,
+     "needed": 96,
+     "sampled": false
     },
     "long": {
      "paragraphs": 2,
-     "sends": false
+     "sends": false,
+     "units": 2,
+     "needed": 2,
+     "sampled": false
     },
     "people": 3
    },
@@ -5467,11 +5530,17 @@
     "yakinlik": "uzak",
     "chat": {
      "paragraphs": 0,
-     "sends": false
+     "sends": false,
+     "units": 0,
+     "needed": 0,
+     "sampled": false
     },
     "long": {
      "paragraphs": 0,
-     "sends": false
+     "sends": false,
+     "units": 0,
+     "needed": 0,
+     "sampled": false
     },
     "people": 0
    },
@@ -5480,22 +5549,34 @@
     "yakinlik": "hasim",
     "chat": {
      "paragraphs": 0,
-     "sends": false
+     "sends": false,
+     "units": 0,
+     "needed": 0,
+     "sampled": false
     },
     "long": {
      "paragraphs": 0,
-     "sends": false
+     "sends": false,
+     "units": 0,
+     "needed": 0,
+     "sampled": false
     },
     "people": 0
    }
   ],
   "self": {
    "paragraphs": 1875,
-   "sends": true
+   "sends": true,
+   "units": 1875,
+   "needed": 1875,
+   "sampled": false
   },
   "public": {
    "paragraphs": 2,
-   "sends": false
+   "sends": false,
+   "units": 2,
+   "needed": 2,
+   "sampled": false
   }
  },
  "writing_recipients_get": [],

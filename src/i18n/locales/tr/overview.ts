@@ -221,7 +221,7 @@ export const overview = {
   },
   style: {
     title: "Üslup",
-    description: "Dijital ikizin kime ve hangi kanaldan yazdığına göre senin üslubunla yazar. Kutulardaki sayılar, Engrav'ın her biri için etiketlediği paragraflardır.",
+    description: "Dijital ikizin kime ve hangi kanaldan yazdığına göre senin üslubunla yazar. Kutulardaki sayılar, Engrav'ın her biri için etiketlediği paragraflardır. Paragraf çoksa Engrav hepsini değil, oranlar yeterince kesinleşene kadar rastgele bir örneklemi etiketler.",
     matrix: "Kişiye ve kanala göre etiketli paragraflar",
     chat: "Sohbet",
     long: "Uzun yazı",
@@ -234,6 +234,8 @@ export const overview = {
     dim: "Soluk kutu: 3 paragraftan az, üslup bloğu gitmez",
     cell: (role: string, closeness: string) => `${role} · ${closeness}`,
     count: (channel: string, n: number) => `${channel}: ${num(n)} paragraf`,
+    labelling: (channel: string, n: number, needed: number) => `${channel}: gereken ${num(needed)} paragrafın ${num(n)} tanesi etiketli`,
+    sampled: (channel: string, n: number, units: number) => `${channel}: örneklendi, ${num(units)} paragrafın ${num(n)} tanesi etiketli`,
     sends: "üslup bloğu gider",
     silent: "3 paragraftan az, üslup bloğu gitmez",
     people: (n: number) => (n === 0 ? "Bu ilişkide kimse yok" : `Bu ilişkide ${num(n)} kişi`),
@@ -260,8 +262,10 @@ export const overview = {
     threshold: (n: string) => `${n} değişiklikte güncelleme önerilir`,
     style: "Üslup",
     styleProgress: (labelled: string, total: string) => `${total} paragrafın ${labelled} tanesi etiketli`,
+    styleSample: (labelled: string, needed: string, total: string) => `Gereken ${needed} paragrafın ${labelled} tanesi etiketli · ${total} paragraftan örneklem`,
     styleSkipped: (n: string) => `${n} atlandı`,
     styleSkippedHint: "Atlanan paragraflar, metinleri değişince yeniden denenir.",
+    styleFailed: (reason: string) => `Etiketleme durdu: ${reason}. Kartlar etkilenmez; kalan paragraflar bir sonraki Engrav'dan sonra etiketlenir.`,
   },
   automation: {
     title: "Görevler ve tetikleyiciler",

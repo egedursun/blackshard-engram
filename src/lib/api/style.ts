@@ -6,6 +6,9 @@ import type { Rol, Yakinlik } from "./post";
 export interface StyleForm {
   paragraphs: number;
   sends: boolean;
+  units: number;
+  needed: number;
+  sampled: boolean;
 }
 
 export interface StyleCell {
@@ -28,6 +31,9 @@ export interface StyleProgress {
   skipped: number;
   pending: number;
   calls: number;
+  needed: number;
+  sampled: number;
+  forms: number;
 }
 
 export type StyleChannel = "chat" | "long";

@@ -296,11 +296,11 @@ export function RoomPeople({ room, offers, me }: { room: RoomState; offers: Offe
                   </span>
                 </p>
                 <span className="flex min-w-0 items-center gap-1.5">
-                  <SpecterChoice peer={displayName(face?.name, p.name)} list={list} chosen={p.specters} container={container} onChoose={(ids) => void run([inputOf(p.peer, list, ids)], [])} />
+                  <SpecterChoice peer={displayName(face?.name, p.name)} list={list} chosen={p.specters} container={container} onChoose={(ids) => void run([{ ...inputOf(p.peer, list, ids), person: p.name }], [])} />
                   <span className={cn("shrink-0 text-[11.5px] tabular-nums", p.priceMicro <= 0 ? "text-success" : "text-muted-foreground")}>{priceText(p.priceMicro)}</span>
                 </span>
                 {list && priceOf(list, p.specters) > p.priceMicro && (
-                  <button type="button" title={R.newPrice(priceText(priceOf(list, p.specters)))} onClick={() => void run([inputOf(p.peer, list, p.specters)], [])} className="block w-full cursor-pointer truncate text-left text-[11px] font-medium text-warning underline-offset-2 hover:underline">
+                  <button type="button" title={R.newPrice(priceText(priceOf(list, p.specters)))} onClick={() => void run([{ ...inputOf(p.peer, list, p.specters), person: p.name }], [])} className="block w-full cursor-pointer truncate text-left text-[11px] font-medium text-warning underline-offset-2 hover:underline">
                     {R.newPrice(priceText(priceOf(list, p.specters)))}
                   </button>
                 )}
@@ -418,7 +418,7 @@ export function AddPerson({ exclude, onAdd, onClose, action }: { exclude: Set<st
               onClick={async () => {
                 setBusy(true);
                 try {
-                  await onAdd(inputOf(peer, list, chosen));
+                  await onAdd({ ...inputOf(peer, list, chosen), person: displayName(name) || null });
                 } finally {
                   setBusy(false);
                 }

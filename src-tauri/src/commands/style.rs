@@ -64,7 +64,7 @@ mod tests {
             };
             let overview = ipc.call("style_overview", json!({})).unwrap();
             assert_eq!(overview["cells"].as_array().unwrap().len(), 12);
-            assert_eq!(overview["self"], json!({ "paragraphs": 0, "sends": false }));
+            assert_eq!(overview["self"], json!({ "paragraphs": 0, "sends": false, "units": 0, "needed": 0, "sampled": false }));
             let alt = overview["cells"].as_array().unwrap().iter().find(|c| c["rol"] == "alt" && c["yakinlik"] == "yakin").unwrap().clone();
             assert_eq!(alt["people"], json!(1));
             let set = ipc.call("writing_recipients_set", json!({ "id": writing, "personIds": [person, "f".repeat(32)] })).unwrap();

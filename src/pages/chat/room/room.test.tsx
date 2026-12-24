@@ -46,11 +46,32 @@ describe("a room in Outgoing", () => {
     expect(screen.getByRole("button", { name: t.chat.talk.room.everyone })).toHaveAttribute("aria-pressed", "true");
   });
 
-  test("a refused message shows every reason and that it went to nobody; a block names nobody", () => {
-    render(<RoomRefused refused={[{ peer: MERT, name: "Mert Yıldız", reason: "price_changed", text: "Mert Yıldız: fiyat değişti", priceMicro: 1_000_000, needMicro: null }, { peer: null, name: null, reason: "blocked", text: "Bu kişiler aynı odada olamaz", priceMicro: null, needMicro: null }]} />);
+  test("a refused message lists every person by name under one header and says it went to nobody; a block names nobody", () => {
+    render(
+      <RoomRefused
+        refused={[
+          { peer: MERT, name: "Mert Yıldız", reason: "price_changed", text: "Mert Yıldız: fiyat değişti", why: "Fiyatı değişti, şimdi 1 kredi", priceMicro: 1_000_000, needMicro: null },
+          { peer: CAN, name: "Can Öztürk", reason: "rooms_unsupported", text: "Can Öztürk: uygulaması odaları desteklemiyor", why: "Uygulaması güncel değil; odaları desteklemiyor", priceMicro: null, needMicro: null },
+          { peer: null, name: null, reason: "blocked", text: "Bu kişiler aynı odada olamaz", why: "Bu kişiler aynı odada olamaz", priceMicro: null, needMicro: null },
+        ]}
+      />,
+    );
+    expect(screen.getAllByText(t.chat.talk.room.refusedLabel)).toHaveLength(1);
+    expect(screen.getByText("Mert Yıldız")).toBeInTheDocument();
+    expect(screen.getByText("Fiyatı değişti, şimdi 1 kredi")).toBeInTheDocument();
+    expect(screen.getByText("Can Öztürk")).toBeInTheDocument();
     expect(screen.getByText("Bu kişiler aynı odada olamaz")).toBeInTheDocument();
-    expect(screen.getByText("Mert Yıldız: fiyat değişti")).toBeInTheDocument();
     expect(screen.getByText(t.chat.talk.room.wentToNobody)).toBeInTheDocument();
+  });
+
+  test("an older refusal that only has a short id shows the person's name from the room, never the id", () => {
+    render(
+      <RoomFacesScope faces={new Map([[CAN, { name: "Can Öztürk", photo: null }]])}>
+        <RoomRefused refused={[{ peer: CAN, name: CAN.slice(0, 12), reason: "rooms_unsupported", text: `${CAN.slice(0, 12)}: uygulaması odaları desteklemiyor`, priceMicro: null, needMicro: null }]} />
+      </RoomFacesScope>,
+    );
+    expect(screen.getByText("Can Öztürk")).toBeInTheDocument();
+    expect(screen.queryByText(new RegExp(CAN.slice(0, 12)))).toBeNull();
   });
 
   test("a delivered reply offers Odaya ekle, which puts its files in the composer", async () => {
@@ -81,7 +102,7 @@ describe("a room in Outgoing", () => {
     await user.click(screen.getByRole("button", { name: t.chat.talk.room.addToList }));
     await user.click(screen.getByRole("button", { name: t.chat.talk.room.create(2) }));
     await waitFor(() => expect(created).toBe("n1".repeat(16)));
-    expect(commandCalls("collective_room_create")[0].args).toEqual({ people: [{ peer: AYSE, specters: ["expert"], names: ["Expert"], priceMicro: 2_000_000 }] });
+    expect(commandCalls("collective_room_create")[0].args).toEqual({ people: [{ peer: AYSE, specters: ["expert"], names: ["Expert"], priceMicro: 2_000_000, person: "Ayşe Kaya" }] });
   });
 
   test("the room hook follows the room and lists everyone still in it", async () => {

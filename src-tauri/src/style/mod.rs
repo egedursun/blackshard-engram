@@ -1,5 +1,6 @@
 pub mod block;
 pub mod label;
+pub mod sample;
 pub mod schema;
 pub mod store;
 pub mod units;
@@ -19,6 +20,9 @@ use units::{Cell, Channel, Form};
 pub struct FormCount {
     pub paragraphs: usize,
     pub sends: bool,
+    pub units: usize,
+    pub needed: usize,
+    pub sampled: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -40,14 +44,17 @@ pub struct Overview {
     pub public: FormCount,
 }
 
-fn count(counts: &std::collections::HashMap<String, usize>, form: Form) -> FormCount {
-    let paragraphs = counts.get(&form.key()).copied().unwrap_or(0);
-    FormCount { paragraphs, sends: paragraphs as i64 >= block::HABIT }
+fn count(counts: &std::collections::HashMap<String, usize>, shares: &std::collections::BTreeMap<String, sample::Share>, form: Form) -> FormCount {
+    let key = form.key();
+    let paragraphs = counts.get(&key).copied().unwrap_or(0);
+    let share = shares.get(&key).copied().unwrap_or_default();
+    FormCount { paragraphs, sends: paragraphs as i64 >= block::HABIT, units: share.units, needed: share.needed, sampled: share.sampled }
 }
 
 pub fn overview(conn: &Connection, now: i64) -> AppResult<Overview> {
     store::ensure(conn, now)?;
     let counts = store::counts(conn)?;
+    let shares = sample::shares(conn)?;
     let mut people = units::People::new(conn);
     let mut stmt = conn.prepare("SELECT id FROM people ORDER BY id")?;
     let ids: Vec<String> = stmt.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
@@ -56,9 +63,9 @@ pub fn overview(conn: &Connection, now: i64) -> AppResult<Overview> {
         *per_cell.entry(people.cell(Some(&id))?).or_insert(0) += 1;
     }
     let cells = Cell::all()
-        .map(|cell| CellView { rol: cell.rol, yakinlik: cell.yakinlik, chat: count(&counts, Form::Cell(Channel::Chat, cell)), long: count(&counts, Form::Cell(Channel::Long, cell)), people: per_cell.get(&cell).copied().unwrap_or(0) })
+        .map(|cell| CellView { rol: cell.rol, yakinlik: cell.yakinlik, chat: count(&counts, &shares, Form::Cell(Channel::Chat, cell)), long: count(&counts, &shares, Form::Cell(Channel::Long, cell)), people: per_cell.get(&cell).copied().unwrap_or(0) })
         .collect();
-    Ok(Overview { cells, own: count(&counts, Form::Own), public: count(&counts, Form::Public) })
+    Ok(Overview { cells, own: count(&counts, &shares, Form::Own), public: count(&counts, &shares, Form::Public) })
 }
 
 pub fn cell_of(conn: &Connection, caller: &Caller) -> AppResult<Cell> {

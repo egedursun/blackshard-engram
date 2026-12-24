@@ -48,7 +48,9 @@ function isEmpty(overview: StyleOverview): boolean {
 
 function formLine(channel: Channel, form: StyleForm): string {
   const L = t.overview.style;
-  return `${L.count(channel === "chat" ? L.chat : L.long, form.paragraphs)} · ${form.sends ? L.sends : L.silent}`;
+  const name = channel === "chat" ? L.chat : L.long;
+  const count = form.sampled ? L.sampled(name, form.paragraphs, form.units) : form.needed > form.paragraphs ? L.labelling(name, form.paragraphs, form.needed) : L.count(name, form.paragraphs);
+  return `${count} · ${form.sends ? L.sends : L.silent}`;
 }
 
 function TipBody({ title, lines }: { title: string; lines: string[] }) {
@@ -66,7 +68,7 @@ function TipBody({ title, lines }: { title: string; lines: string[] }) {
 
 function Half({ channel, form }: { channel: Channel; form: StyleForm }) {
   return (
-    <span data-channel={channel} data-sends={form.sends} className={cn("grid place-items-center text-[14.5px] leading-none font-semibold tabular-nums transition-colors @max-md:text-[13px]", form.sends ? cn(TONE[channel].fill, TONE[channel].text) : DIM_HALF[channel])}>
+    <span data-channel={channel} data-sends={form.sends} data-sampled={form.sampled} className={cn("grid place-items-center text-[14.5px] leading-none font-semibold tabular-nums transition-colors @max-md:text-[13px]", form.sends ? cn(TONE[channel].fill, TONE[channel].text) : DIM_HALF[channel])}>
       {count(form.paragraphs)}
     </span>
   );
@@ -102,6 +104,7 @@ function Single({ icon: Icon, label, hint, form, cellKey }: { icon: LucideIcon; 
         aria-label={[label, ...lines].join(". ")}
         data-cell={cellKey}
         data-sends={form.sends}
+        data-sampled={form.sampled}
         className={cn(
           "flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-3 py-1.5 ring-1 ring-inset ring-border/60 outline-none focus-visible:ring-2 focus-visible:ring-ring @max-md:flex-col @max-md:items-start @max-md:justify-center @max-md:gap-0.5 @max-md:px-2.5",
           form.sends ? TONE.long.fill : DIM_HALF.long,
@@ -176,7 +179,8 @@ export function StyleMatrix({ overview }: { overview: StyleOverview }) {
   for (const rol of ROLES) {
     rows.push(<RoleLabel key={`r-${rol}`} rol={rol} />);
     for (const yakinlik of CLOSENESS) {
-      const cell = byKey.get(`${rol}-${yakinlik}`) ?? { rol, yakinlik, chat: { paragraphs: 0, sends: false }, long: { paragraphs: 0, sends: false }, people: 0 };
+      const none = { paragraphs: 0, sends: false, units: 0, needed: 0, sampled: false };
+      const cell = byKey.get(`${rol}-${yakinlik}`) ?? { rol, yakinlik, chat: none, long: none, people: 0 };
       rows.push(<Cell key={`${rol}-${yakinlik}`} cell={cell} />);
     }
   }

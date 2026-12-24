@@ -214,6 +214,7 @@ export interface RoomRefusal {
   name: string | null;
   reason: RoomRefusalReason;
   text: string;
+  why?: string;
   priceMicro: number | null;
   needMicro: number | null;
 }
@@ -228,6 +229,7 @@ export interface RoomPersonInput {
   specters: string[];
   names: string[];
   priceMicro: number;
+  person?: string | null;
 }
 
 export interface RoomSent {
