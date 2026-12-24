@@ -1506,7 +1506,7 @@
    "text": "The desktop package is Tauri 2 and carries both the server and this computer's screen.",
    "impl": [
     {
-     "at": "desktop/Cargo.toml:39",
+     "at": "desktop/Cargo.toml:40",
      "has": "tauri ="
     },
     {
@@ -17681,7 +17681,7 @@
      "has": "rusqlite ="
     },
     {
-     "at": "desktop/Cargo.toml:39",
+     "at": "desktop/Cargo.toml:40",
      "has": "tauri ="
     }
    ],
