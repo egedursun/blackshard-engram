@@ -420,6 +420,7 @@ pub fn spawn_scheduler<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
             for runtime in state.open_runtimes() {
                 let profile = runtime.data.profile_id.clone();
                 let local = load(&state, &profile);
+                turns::resume(&app, &runtime.data);
                 if local.started {
                     online::ensure(&app, &profile);
                     if !local.dropped_pending.is_empty() || runtime.data.conn().ok().and_then(|c| offers::pending_deliveries(&c).ok()).is_some_and(|d| !d.is_empty()) {

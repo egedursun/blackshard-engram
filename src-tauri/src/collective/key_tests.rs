@@ -662,7 +662,7 @@ async fn notices_and_replies_that_come_while_the_agent_works_wait_and_run_in_ord
         "nothing starts while the agent works"
     );
     assert_eq!(
-        crate::collective::turns::queued(&w.caller_id, &chat),
+        crate::collective::turns::queued(&w.caller, &chat),
         4,
         "all four wait, none is lost"
     );
@@ -1016,4 +1016,30 @@ async fn a_collective_change_reaches_only_the_key_that_owns_the_chat() {
             .is_empty(),
         "an app chat's Collective activity never enters the feed"
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn waiting_deliveries_survive_a_restart_and_run_once_each_in_order() {
+    let w = world("keys-restart").await;
+    let (a, _) = key(&w, "Dünya A");
+    let (chat, _) = key_chat(&w, Some(&a), CONVERSATION, 800);
+    let state = w.app.handle().state::<crate::state::AppState>();
+    let turn = state.chat.begin(&chat, &w.caller_id).unwrap();
+    let origin = |n: usize| json!({ "kind": "collective_reply", "conversation": CONVERSATION, "reply": hex(n) });
+    crate::collective::turns::deliver(w.app.handle(), &state, Arc::clone(&w.caller), chat.clone(), "Birinci".into(), Vec::new(), Some(origin(801))).await.unwrap();
+    assert_eq!(crate::collective::turns::queued(&w.caller, &chat), 1, "a delivery waiting behind a turn is written to the profile");
+    drop(turn);
+    until("the live line to finish", || crate::collective::turns::queued(&w.caller, &chat) == 0).await;
+    assert_eq!(sent_in(&chat).len(), 1);
+    crate::collective::turns::hold(&w.caller, &chat, "İkinci", origin(802));
+    crate::collective::turns::hold(&w.caller, &chat, "Üçüncü", origin(803));
+    assert_eq!(crate::collective::turns::queued(&w.caller, &chat), 2, "what a stopped app left behind is still there");
+    crate::collective::turns::resume(w.app.handle(), &w.caller);
+    crate::collective::turns::resume(w.app.handle(), &w.caller);
+    until("the left-behind deliveries", || sent_in(&chat).len() >= 3).await;
+    until("the queue to empty", || crate::collective::turns::queued(&w.caller, &chat) == 0).await;
+    crate::collective::turns::resume(w.app.handle(), &w.caller);
+    tokio::time::sleep(std::time::Duration::from_millis(1_500)).await;
+    let texts: Vec<String> = sent_in(&chat).iter().map(|s| s.text.clone()).collect();
+    assert_eq!(texts, vec!["Birinci".to_string(), "İkinci".into(), "Üçüncü".into()], "replayed in order, each once, however often the app resumes");
 }
