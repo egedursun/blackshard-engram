@@ -39,5 +39,6 @@ describe("the screen's code is split so no chunk is too big", () => {
     expect(STARTUP_JS_MAX).toBeLessThanOrEqual(3 * 1024 * 1024);
     const plugins = (config as unknown as { plugins: { name: string }[] }).plugins.flat();
     expect(plugins.map((p) => p.name)).toContain("engram-world-startup-budget");
+    expect(readFileSync(join(ROOT, "src/scene/stage.ts"), "utf8")).toMatch(/renderer\.debug\.checkShaderErrors = import\.meta\.env\.DEV;/);
   });
 });
