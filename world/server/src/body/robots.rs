@@ -337,7 +337,7 @@ mod tests {
     #[test]
     fn the_dock_and_lift_take_as_long_as_their_animations_on_the_screen() {
         let st = stage(RULES);
-        assert_eq!(st.lift_cost(true), 5_000, "robot_lift_up: 3.4 s up and 1.6 s off the platform");
+        assert_eq!(st.lift_cost(true), 6_200, "robot_lift_up: the empty platform goes down, 4.6 s up with the robot and 1.6 s off the platform");
         assert_eq!(st.store_cost(), 5_200, "robot_lift_down: 3.6 s down and 1.6 s");
         for (n, d) in st.docks.iter().enumerate() {
             let walk = ((d.out.y - d.stand.y).abs() * 1_000_000.0 / RULES.walk_speed_mms as f64).round() as i64;
