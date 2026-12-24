@@ -12,6 +12,6 @@
   <key>CFBundleAllowMixedLocalizations</key>
   <true/>
   <key>NSMicrophoneUsageDescription</key>
-  <string>Engram World uses the microphone only while you record a voice message for your engram in the chat.</string>
+  <string>Engram World uses the microphone only while you dictate a message. BlackShard turns the recording into text in your draft; nothing is sent until you send it.</string>
 </dict>
 </plist>

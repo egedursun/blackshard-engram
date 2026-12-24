@@ -90,7 +90,7 @@ function moveFocus(e: KeyboardEvent<HTMLDivElement>): void {
 function Account() {
   const c = useController();
   const tr = useTr();
-  const name = usePanel((p) => p.state.connection?.name ?? p.state.world?.name ?? "");
+  const name = usePanel((p) => p.state.connection?.name ?? "");
   const items = useMemo(
     () => [
       { icon: KeyRound, label: tr("switchKey"), onSelect: () => void c.signOut(true) },

@@ -6,6 +6,7 @@ import { HighlightedCode } from "../ui/chat/highlighted-code";
 import { cn } from "../ui/utils";
 import { humanTool } from "../presence/human";
 import { useController, usePanel, useTr } from "./hooks";
+import { agentOf } from "./engram";
 import type { Key } from "./strings";
 
 export type Scope = "shell" | "read" | "write" | "delete" | "move" | "screen" | "open" | "web" | "other";
@@ -128,7 +129,7 @@ export function Approvals() {
   const tr = useTr();
   const approvals = usePanel((p) => p.state.approvals);
   const selected = usePanel((p) => p.state.selected);
-  const name = usePanel((p) => p.state.world?.name || p.tr("agent"));
+  const name = usePanel(agentOf);
   if (!approvals.length) return null;
   const here = approvals.filter((a) => a.conversation_id == null || a.conversation_id === selected);
   const other = approvals.filter((a) => a.conversation_id != null && a.conversation_id !== selected);
