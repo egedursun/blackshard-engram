@@ -1868,8 +1868,19 @@ mod tests {
                 for tool in ["shell_run", "file_view", "file_move", "file_delete", "file_open", "computer", "task_create", "trigger_create", "trigger_history", "agent_run", "agent_message", "agent_status", "listen_audio", "artifact_create", "artifact_export", "reach_out", "reach_out_list", "proactive_update", "draw", "drawing_search", "drawing_list", "song_search", "song_list", "song_open", "image_list", "image_search", "received_search", "received_list", "life_save", "person_update", "artifact_list", "doc_search", "reach_out_list", "agent_list", "trigger_history"].iter().filter(|t| **t != "draw") {
                     assert!(tools.contains(&tool.to_string()), "{label} lacks {tool}: everything the app's chat can do, a connection with its conversation can do");
                 }
-                assert!(!tools.contains(&"ask_user".to_string()), "questions with choices need the app's screen");
+                assert!(!tools.contains(&"ask_user".to_string()), "questions with choices need the app's screen unless the request opts in");
             }
+            let opted = |outside: fn(Arc<crate::agent::SpeakerCell>) -> Caller, work: bool| {
+                let cell = crate::agent::SpeakerCell::new(None, false);
+                cell.set_asks(true);
+                if work {
+                    cell.set_work(Some(session.clone()));
+                }
+                names(outside(cell))
+            };
+            assert!(opted(Caller::Api, true).contains(&"ask_user".to_string()), "an API request that opts into questions can ask with choices in its conversation");
+            assert!(!opted(Caller::Api, false).contains(&"ask_user".to_string()), "without a conversation to hold the question there is nothing to ask in");
+            assert!(!opted(Caller::Mcp, true).contains(&"ask_user".to_string()), "the opt-in belongs to the API's chat completions");
             assert!(hub.data_catalog(&data).iter().any(|t| t.name == "shell_run") && !hub.data_catalog(&data).iter().any(|t| t.name == "ask_user"), "the MCP server lists what an MCP connection can call");
             assert!(chat.contains(&"ask_user".to_string()) && chat.contains(&"stay_silent".to_string()));
             assert!(!helper.contains(&"ask_user".to_string()) && helper.contains(&"stay_silent".to_string()), "nobody is there to answer a helper");
@@ -1904,6 +1915,13 @@ mod tests {
                 prompt_for(Caller::Api(cell))
             };
             assert!(api_at_work.contains("`shell_run`") && api_at_work.contains("`trigger_create`") && api_at_work.contains("`reach_out`") && api_at_work.contains("`artifact_create`") && !api_at_work.contains("`ask_user`"), "an API connection is told about everything it can call");
+            let api_asking = {
+                let cell = crate::agent::SpeakerCell::new(None, false);
+                cell.set_work(Some(session.clone()));
+                cell.set_asks(true);
+                prompt_for(Caller::Api(cell))
+            };
+            assert!(api_asking.contains("`ask_user`") && api_asking.contains("`stay_silent`"), "a request that opts into questions is told it may ask with choices");
             assert!(in_chat.contains("`proactive_update`") && in_chat.contains("`reach_out`"));
             assert!(!in_chat.contains("file_send") && !in_api.contains("file_send"));
             for text in [crate::chat::render_mcp_instructions(&data, &persona, &settings, false).unwrap(), crate::chat::render_mcp_instructions(&data, &persona, &settings, true).unwrap()] {
