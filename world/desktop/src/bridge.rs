@@ -1,8 +1,9 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
+use engram_world_server::app::App;
 use engram_world_server::rules::KEYCHAIN_SERVICE;
 use engram_world_server::vault::digest;
 use serde::Serialize;
@@ -40,6 +41,7 @@ pub struct Keychain;
 
 impl KeyStore for Keychain {
     fn read(&self, account: &str) -> Result<Option<String>, String> {
+        engram_world_server::vault::count_keychain_call();
         let entry = keyring::Entry::new(KEYCHAIN_SERVICE, account).map_err(|e| e.to_string())?;
         match entry.get_password() {
             Ok(key) => Ok(Some(key)),
@@ -49,11 +51,13 @@ impl KeyStore for Keychain {
     }
 
     fn store(&self, account: &str, key: &str) -> Result<(), String> {
+        engram_world_server::vault::count_keychain_call();
         let entry = keyring::Entry::new(KEYCHAIN_SERVICE, account).map_err(|e| e.to_string())?;
         entry.set_password(key).map_err(|e| e.to_string())
     }
 
     fn clear(&self, account: &str) -> Result<(), String> {
+        engram_world_server::vault::count_keychain_call();
         let entry = keyring::Entry::new(KEYCHAIN_SERVICE, account).map_err(|e| e.to_string())?;
         match entry.delete_credential() {
             Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
@@ -170,9 +174,129 @@ impl<R: Runtime> Notifier for System<R> {
     }
 }
 
-pub fn system_keys() -> (Box<dyn KeyStore>, bool) {
+pub struct Cached<S: KeyStore> {
+    inner: S,
+    seen: Mutex<HashMap<String, Option<String>>>,
+}
+
+impl<S: KeyStore> Cached<S> {
+    pub fn new(inner: S) -> Cached<S> {
+        Cached {
+            inner,
+            seen: Mutex::new(HashMap::new()),
+        }
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, Option<String>>> {
+        self.seen.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+impl<S: KeyStore> KeyStore for Cached<S> {
+    fn read(&self, account: &str) -> Result<Option<String>, String> {
+        if let Some(known) = self.lock().get(account) {
+            return Ok(known.clone());
+        }
+        let found = self.inner.read(account)?;
+        self.lock().insert(account.to_string(), found.clone());
+        Ok(found)
+    }
+
+    fn store(&self, account: &str, key: &str) -> Result<(), String> {
+        if self.lock().get(account).is_some_and(|k| k.as_deref() == Some(key)) {
+            return Ok(());
+        }
+        self.inner.store(account, key)?;
+        self.lock().insert(account.to_string(), Some(key.to_string()));
+        Ok(())
+    }
+
+    fn clear(&self, account: &str) -> Result<(), String> {
+        if self.lock().get(account).is_some_and(Option::is_none) {
+            return Ok(());
+        }
+        self.inner.clear(account)?;
+        self.lock().insert(account.to_string(), None);
+        Ok(())
+    }
+}
+
+pub const SCREEN_KEYS_FILE: &str = "screen-keys.json";
+
+pub struct SealedFile {
+    app: Arc<App>,
+    path: PathBuf,
+    lock: Mutex<()>,
+}
+
+impl SealedFile {
+    pub fn new(app: Arc<App>, data: &Path) -> SealedFile {
+        SealedFile {
+            app,
+            path: data.join(SCREEN_KEYS_FILE),
+            lock: Mutex::new(()),
+        }
+    }
+
+    fn load(&self) -> HashMap<String, String> {
+        std::fs::read_to_string(&self.path)
+            .ok()
+            .and_then(|t| serde_json::from_str(&t).ok())
+            .unwrap_or_default()
+    }
+
+    fn save(&self, all: &HashMap<String, String>) -> Result<(), String> {
+        let text = serde_json::to_string(all).map_err(|e| e.to_string())?;
+        let next = self.path.with_extension("json.next");
+        let _ = std::fs::remove_file(&next);
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        use std::io::Write;
+        let mut file = options.open(&next).map_err(|e| e.to_string())?;
+        file.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
+        file.sync_all().map_err(|e| e.to_string())?;
+        std::fs::rename(&next, &self.path).map_err(|e| e.to_string())
+    }
+}
+
+impl KeyStore for SealedFile {
+    fn read(&self, account: &str) -> Result<Option<String>, String> {
+        let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        Ok(self
+            .load()
+            .get(account)
+            .and_then(|hex| hex::decode(hex).ok())
+            .and_then(|sealed| self.app.sealer.open(&sealed)))
+    }
+
+    fn store(&self, account: &str, key: &str) -> Result<(), String> {
+        let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let mut all = self.load();
+        all.insert(account.to_string(), hex::encode(self.app.sealer.seal(key)));
+        self.save(&all)
+    }
+
+    fn clear(&self, account: &str) -> Result<(), String> {
+        let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let mut all = self.load();
+        if all.remove(account).is_none() {
+            return Ok(());
+        }
+        self.save(&all)
+    }
+}
+
+pub fn system_keys(app: Option<Arc<App>>, data: &Path) -> (Box<dyn KeyStore>, bool) {
+    if !engram_world_server::vault::uses_keychain() {
+        return match app {
+            Some(app) => (Box::new(SealedFile::new(app, data)), true),
+            None => (Box::new(Memory::default()), false),
+        };
+    }
     match keyring::Entry::new(KEYCHAIN_SERVICE, "screen-key probe") {
-        Ok(_) => (Box::new(Keychain), true),
+        Ok(_) => (Box::new(Cached::new(Keychain)), true),
         Err(_) => (Box::new(Memory::default()), false),
     }
 }

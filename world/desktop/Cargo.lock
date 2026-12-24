@@ -1160,6 +1160,7 @@ dependencies = [
  "axum",
  "block2",
  "engram-world-server",
+ "hex",
  "keyring",
  "notify-rust",
  "objc2",
