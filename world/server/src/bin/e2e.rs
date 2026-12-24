@@ -10,7 +10,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use engram_world_server::app::App;
-use engram_world_server::fake::{Fake, FakeApproval, FakeFile, FakeRobot, FakeRun, FakeTool, Turn};
+use engram_world_server::fake::{Fake, FakeApproval, FakeFile, FakePicture, FakeRobot, FakeRun, FakeTool, Turn};
 use engram_world_server::log::Sink;
 use engram_world_server::rules::{Rules, DB_FILE, MCP_PATH, RULES};
 use engram_world_server::vault::{random_bytes, Vault};
@@ -127,6 +127,8 @@ struct TurnSpec {
     progress: Vec<ProgressSpec>,
     progress_hold: Option<String>,
     #[serde(default)]
+    pictures: Vec<PicturesSpec>,
+    #[serde(default)]
     holds: Vec<HoldSpec>,
     #[serde(default)]
     made: Vec<MadeSpec>,
@@ -143,6 +145,43 @@ struct MadeSpec {
     name: String,
     mime: String,
     path: PathBuf,
+}
+
+#[derive(Deserialize)]
+struct PictureSpec {
+    data: String,
+    #[serde(default)]
+    mime: Option<String>,
+    width: Option<i64>,
+    height: Option<i64>,
+}
+
+#[derive(Deserialize)]
+struct PicturesSpec {
+    tool: usize,
+    images: Vec<PictureSpec>,
+}
+
+fn pictures_of(specs: Vec<PicturesSpec>) -> Vec<(usize, Vec<FakePicture>)> {
+    use base64::Engine;
+    specs
+        .into_iter()
+        .map(|s| {
+            let images = s
+                .images
+                .into_iter()
+                .map(|p| FakePicture {
+                    mime: p.mime.unwrap_or_else(|| "image/png".into()),
+                    bytes: base64::engine::general_purpose::STANDARD
+                        .decode(p.data.trim())
+                        .unwrap_or_else(|_| PIXEL.to_vec()),
+                    width: p.width,
+                    height: p.height,
+                })
+                .collect();
+            (s.tool, images)
+        })
+        .collect()
 }
 
 #[derive(Deserialize)]
@@ -222,6 +261,7 @@ async fn turn(State(c): State<Control>, Json(spec): Json<TurnSpec>) -> Response 
         ignore_stop: spec.ignore_stop,
         progress: spec.progress.into_iter().map(|p| (p.stage, p.progress)).collect(),
         progress_hold: spec.progress_hold.map(|g| c.gate(&g)),
+        pictures: pictures_of(spec.pictures),
         holds: spec.holds.into_iter().map(|h| (h.tool, c.gate(&h.gate))).collect(),
         ..Turn::default()
     });
@@ -313,7 +353,13 @@ async fn calls(State(c): State<Control>) -> Response {
         .into_iter()
         .map(|(tool, input, result, at)| json!({ "tool": tool, "input": input, "result": result, "at": at }))
         .collect();
-    Json(json!({ "calls": calls, "answers": answers, "chats": chats, "world_tools": world, "gone": c.fake.gone(), "ran": c.fake.ran() })).into_response()
+    let questions: Vec<Value> = c
+        .fake
+        .questions_answered()
+        .into_iter()
+        .map(|(id, answer)| json!({ "id": id, "answer": answer }))
+        .collect();
+    Json(json!({ "calls": calls, "answers": answers, "chats": chats, "world_tools": world, "gone": c.fake.gone(), "ran": c.fake.ran(), "waiting_questions": c.fake.questions_waiting(), "answered_questions": questions })).into_response()
 }
 
 async fn logs(State(c): State<Control>) -> Response {

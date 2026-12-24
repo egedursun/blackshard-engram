@@ -1387,6 +1387,42 @@ impl App {
         });
     }
 
+    pub fn body_asking(self: &Arc<Self>, world: i64, job: &str, call_id: Option<&str>, waiting: bool) {
+        if !self.has_stage(world) {
+            return;
+        }
+        self.with_stage(world, |st, out| {
+            let now = now_ms();
+            let Some(aid) = st.actor_of(job) else { return };
+            let playing = st.actors.get(&aid).and_then(|a| a.playing.clone());
+            let ours = playing.as_ref().is_some_and(|p| p.tool && p.call_id.as_deref() == call_id);
+            if waiting {
+                let Some(a) = st.actors.get_mut(&aid).filter(|_| ours) else { return };
+                a.approval = call_id.map(str::to_string);
+                out.events.push(ServerEvent::AnimationStart(AnimationStart {
+                    actor: aid.clone(),
+                    animation: anims::ANSWER_WAIT.to_string(),
+                    item: None,
+                    start: now,
+                    first_cycle_ms: st.scaled(anims::timing(anims::ANSWER_WAIT).first_ms),
+                }));
+            } else {
+                let held = st.actors.get(&aid).is_some_and(|a| a.approval.is_some() && a.approval.as_deref() == call_id);
+                if !held {
+                    return;
+                }
+                if let Some(a) = st.actors.get_mut(&aid) {
+                    a.approval = None;
+                }
+                if let Some(p) = playing.filter(|_| ours) {
+                    let call = p.job.clone().zip(p.call_id.clone());
+                    st.play(&aid, &p.id, call.as_ref().map(|(j, c)| (j.as_str(), c.as_str())), p.copy, now, out);
+                }
+            }
+            out.kicks.push(aid);
+        });
+    }
+
     pub fn body_took(self: &Arc<Self>, world: i64, job: &str, displaced: Option<&str>) {
         let greeting = crate::store::job(&self.db(), job)
             .ok()

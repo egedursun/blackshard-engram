@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Hand, Loader2, WifiOff } from "lucide-react";
+import { Hand, Loader2, MessageCircleQuestion, WifiOff } from "lucide-react";
 import { cn } from "../ui/utils";
 
 import { Composer as ComposerView, type ComposerFile, type ComposerHint, type ComposerLabels, type Dictation } from "../ui/chat/composer";
@@ -41,6 +41,7 @@ function Status() {
   const queued = usePanel((p) => p.state.chat.queued.length);
   const uploading = usePanel((p) => p.ui.pending.some((x) => !x.view && !x.error));
   const offline = usePanel((p) => p.state.socket === "closed");
+  const asked = usePanel((p) => p.state.questions.some((q) => q.conversation_id == null || q.conversation_id === p.state.selected));
   const waitingHere = usePanel((p) => (p.state.selected === null ? 0 : p.waitingIn(p.state.selected)));
   const waitingThere = usePanel((p) => p.state.approvals.some((a) => a.conversation_id != null && a.conversation_id === p.state.chat.answering?.conversation_id));
   if (offline)
@@ -52,22 +53,31 @@ function Status() {
         </span>
       </span>
     );
-  const approval = !uploading && !sending && answering !== null && !answering.stopping && (here ? waitingHere > 0 : waitingThere);
+  const waits = Boolean(answering && here && asked && !answering.stopping && !sending && !uploading);
+  const approval = !waits && !uploading && !sending && answering !== null && !answering.stopping && (here ? waitingHere > 0 : waitingThere);
   const line = uploading
     ? tr("statusUploading")
     : sending
       ? tr("statusSending")
       : answering?.stopping
         ? tr("stopping")
-        : approval
-          ? `${here ? (waitingHere === 1 ? tr("approvalWaitOne") : tr("approvalWaitMany", { n: waitingHere })) : tr("approvalWaitElsewhere")}${queued ? ` · ${tr("statusQueued", { n: queued })}` : ""}`
-          : answering
-            ? `${here ? tr("answering") : tr("answeringElsewhere")}${queued ? ` · ${tr("statusQueued", { n: queued })}` : ""}`
-            : "";
+        : waits
+          ? tr("waitingAnswer")
+          : approval
+            ? `${here ? (waitingHere === 1 ? tr("approvalWaitOne") : tr("approvalWaitMany", { n: waitingHere })) : tr("approvalWaitElsewhere")}${queued ? ` · ${tr("statusQueued", { n: queued })}` : ""}`
+            : answering
+              ? `${here ? tr("answering") : tr("answeringElsewhere")}${queued ? ` · ${tr("statusQueued", { n: queued })}` : ""}`
+              : "";
   if (!line) return null;
   return (
-    <span data-composer-status data-approval-wait={approval || undefined} className={cn("inline-flex items-center gap-1.5", approval ? "text-brand-lavender" : "text-foreground/75")}>
-      {approval ? <Hand className="size-3 shrink-0" aria-hidden="true" /> : (sending || uploading || answering) && <Loader2 className="size-3 shrink-0 animate-spin text-brand-cyan" aria-hidden="true" />}
+    <span data-composer-status data-approval-wait={approval || undefined} className={cn("inline-flex items-center gap-1.5", approval || waits ? "text-brand-lavender" : "text-foreground/75")}>
+      {waits ? (
+        <MessageCircleQuestion data-composer-asked className="size-3 shrink-0" aria-hidden="true" />
+      ) : approval ? (
+        <Hand className="size-3 shrink-0" aria-hidden="true" />
+      ) : (
+        (sending || uploading || answering) && <Loader2 className="size-3 shrink-0 animate-spin text-brand-cyan" aria-hidden="true" />
+      )}
       {line}
     </span>
   );

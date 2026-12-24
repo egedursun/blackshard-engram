@@ -10,7 +10,7 @@
    "text": "When the agent uses a tool, the character walks to that tool's item, the tool runs on arrival and its animation plays.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:378",
+     "at": "server/src/hooks.rs:415",
      "has": "async fn tool_start"
     },
     {
@@ -80,7 +80,7 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "server/src/app.rs:1091",
+     "at": "server/src/app.rs:1129",
      "has": "pub fn embody"
     }
    ],
@@ -123,7 +123,7 @@
      "has": "pub fn activity_page"
     },
     {
-     "at": "server/src/http.rs:411",
+     "at": "server/src/http.rs:412",
      "has": "async fn activity_list"
     }
    ],
@@ -205,7 +205,7 @@
    "text": "The world grants no tool permissions and runs no robots or triggers; it only observes approvals and helper/trigger jobs via hooks.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:350",
+     "at": "server/src/hooks.rs:352",
      "has": "fn process"
     }
    ],
@@ -221,15 +221,15 @@
    "text": "No message is edited in place and no answer is rewritten; 'Yeniden düzenle / Edit again' only copies a message's text into the composer as a new message.",
    "impl": [
     {
-     "at": "server/src/http.rs:474",
+     "at": "server/src/http.rs:475",
      "has": "pub fn router"
     },
     {
-     "at": "server/src/http.rs:497",
+     "at": "server/src/http.rs:498",
      "has": ".route(\"/api/messages/{id}/retry\","
     },
     {
-     "at": "src/panel/message-row.tsx:205",
+     "at": "src/panel/message-row.tsx:207",
      "has": "<IconButton label={tr(\"reuse\")}"
     }
    ],
@@ -271,11 +271,11 @@
    "text": "A world may have several open screens and all of them get the same state (every event is broadcast to every screen of the world).",
    "impl": [
     {
-     "at": "server/src/app.rs:726",
+     "at": "server/src/app.rs:729",
      "has": "pub fn emit"
     },
     {
-     "at": "server/src/app.rs:770",
+     "at": "server/src/app.rs:773",
      "has": "pub fn attach"
     }
    ],
@@ -293,7 +293,7 @@
    "text": "At most one job holds the agent's body in a world at any time.",
    "impl": [
     {
-     "at": "server/src/app.rs:1126",
+     "at": "server/src/app.rs:1129",
      "has": "pub fn embody"
     }
    ],
@@ -311,7 +311,7 @@
    "text": "A bodiless job of the same person runs without waiting.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:380",
+     "at": "server/src/hooks.rs:415",
      "has": "async fn tool_start"
     }
    ],
@@ -368,7 +368,7 @@
    "text": "A job is one BlackShard thinking turn; it is stored once per BlackShard job id.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:475",
+     "at": "server/src/hooks.rs:518",
      "has": "pub fn ensure_job"
     },
     {
@@ -390,11 +390,11 @@
    "text": "Hooks are the MCP calls BlackShard uses to report job and tool steps to the world.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:150",
+     "at": "server/src/hooks.rs:152",
      "has": "pub fn tools"
     },
     {
-     "at": "server/src/hooks.rs:247",
+     "at": "server/src/hooks.rs:249",
      "has": "async fn hook"
     }
    ],
@@ -411,7 +411,7 @@
    "text": "The screen talks to the world server over WebSocket/HTTP; the server talks to BlackShard's HTTP API with the person's key.",
    "impl": [
     {
-     "at": "server/src/http.rs:474",
+     "at": "server/src/http.rs:475",
      "has": "pub fn router"
     },
     {
@@ -433,11 +433,11 @@
    "text": "BlackShard reaches the world over MCP for both world tools and hooks.",
    "impl": [
     {
-     "at": "server/src/http.rs:474",
+     "at": "server/src/http.rs:475",
      "has": "pub fn router"
     },
     {
-     "at": "server/src/hooks.rs:214",
+     "at": "server/src/hooks.rs:216",
      "has": "pub async fn call"
     }
    ],
@@ -476,11 +476,11 @@
    "text": "The server owns all state and time: positions and timings are computed on the server and carried with server time.",
    "impl": [
     {
-     "at": "server/src/app.rs:689",
+     "at": "server/src/app.rs:720",
      "has": "fn envelope"
     },
     {
-     "at": "server/src/body.rs:1589",
+     "at": "server/src/body.rs:1625",
      "has": "pub fn actor_position"
     }
    ],
@@ -497,7 +497,7 @@
    "text": "The server keeps one connection per BlackShard profile, with its address and secret header.",
    "impl": [
     {
-     "at": "server/src/app.rs:294",
+     "at": "server/src/app.rs:296",
      "has": "pub fn add_connection"
     },
     {
@@ -518,11 +518,11 @@
    "text": "The same server is added to each profile with its own header; the calling profile is known from the header.",
    "impl": [
     {
-     "at": "server/src/http.rs:103",
+     "at": "server/src/http.rs:104",
      "has": "async fn mcp_gate"
     },
     {
-     "at": "server/src/app.rs:336",
+     "at": "server/src/app.rs:338",
      "has": "pub fn connection_for_token"
     }
    ],
@@ -539,7 +539,7 @@
    "text": "There is no separate user system; signing in is the person's BlackShard API key.",
    "impl": [
     {
-     "at": "server/src/http.rs:124",
+     "at": "server/src/http.rs:125",
      "has": "async fn login"
     },
     {
@@ -562,7 +562,7 @@
    "text": "The screen computes no state: it draws server events and sends the person's input.",
    "impl": [
     {
-     "at": "src/panel/store.ts:129",
+     "at": "src/panel/store.ts:131",
      "has": "export function apply"
     },
     {
@@ -600,11 +600,11 @@
    "text": "The world is added once to a profile as an ordinary external MCP server; one /mcp endpoint serves hooks and world tools.",
    "impl": [
     {
-     "at": "server/src/http.rs:474",
+     "at": "server/src/http.rs:475",
      "has": "pub fn router"
     },
     {
-     "at": "server/src/hooks.rs:587",
+     "at": "server/src/hooks.rs:639",
      "has": "fn get_info"
     }
    ],
@@ -734,11 +734,11 @@
      "has": "\"api\" => match"
     },
     {
-     "at": "server/src/hooks.rs:508",
+     "at": "server/src/hooks.rs:526",
      "has": "let plan"
     },
     {
-     "at": "server/src/app.rs:557",
+     "at": "server/src/app.rs:559",
      "has": "pub fn pending_kind"
     }
    ],
@@ -756,7 +756,7 @@
    "text": "For a matched api job, owner.key_id and owner.person_id are recorded on the sending person's key/world.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:496",
+     "at": "server/src/hooks.rs:539",
      "has": "Some((_, pending)) =>"
     },
     {
@@ -840,7 +840,7 @@
      "has": "\"helper\" => Plan {"
     },
     {
-     "at": "server/src/hooks.rs:531",
+     "at": "server/src/hooks.rs:583",
      "has": "let parent"
     }
    ],
@@ -899,7 +899,7 @@
      "has": "if owner.kind.as_deref() =="
     },
     {
-     "at": "server/src/hooks.rs:510",
+     "at": "server/src/hooks.rs:553",
      "has": "Who::Profile =>"
     },
     {
@@ -947,7 +947,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/app.rs:1126",
+     "at": "server/src/app.rs:1129",
      "has": "pub fn embody"
     }
    ],
@@ -965,7 +965,7 @@
    "text": "A job whose person cannot be found appears in no world.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:431",
+     "at": "server/src/hooks.rs:405",
      "has": "let Some"
     }
    ],
@@ -982,11 +982,11 @@
    "text": "For such a job, hold calls are answered run at once and no note is added.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:273",
+     "at": "server/src/hooks.rs:302",
      "has": "self.job_start(connection_id, &envelope.job, deadline).await?"
     },
     {
-     "at": "server/src/hooks.rs:384",
+     "at": "server/src/hooks.rs:419",
      "has": "let (Some(job), Some(part)) = (job,"
     }
    ],
@@ -1011,7 +1011,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/rules.rs:185",
+     "at": "server/src/rules.rs:188",
      "has": "priority_chat:"
     }
    ],
@@ -1038,7 +1038,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/rules.rs:186",
+     "at": "server/src/rules.rs:189",
      "has": "priority_robot_report:"
     }
    ],
@@ -1064,7 +1064,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/rules.rs:187",
+     "at": "server/src/rules.rs:190",
      "has": "priority_app_chat:"
     }
    ],
@@ -1091,7 +1091,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/rules.rs:188",
+     "at": "server/src/rules.rs:191",
      "has": "priority_trigger:"
     }
    ],
@@ -1118,7 +1118,7 @@
      "has": "_ => rules.priority_wake,"
     },
     {
-     "at": "server/src/rules.rs:189",
+     "at": "server/src/rules.rs:192",
      "has": "priority_wake:"
     }
    ],
@@ -1140,7 +1140,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/app.rs:1133",
+     "at": "server/src/app.rs:1136",
      "has": "Body::Robot => {"
     }
    ],
@@ -1162,7 +1162,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/hooks.rs:443",
+     "at": "server/src/hooks.rs:486",
      "has": "let actor"
     }
    ],
@@ -1184,7 +1184,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/hooks.rs:443",
+     "at": "server/src/hooks.rs:486",
      "has": "let actor"
     }
    ],
@@ -1206,7 +1206,7 @@
      "has": "pub fn takes_body"
     },
     {
-     "at": "server/src/app.rs:1138",
+     "at": "server/src/app.rs:1141",
      "has": "Body::Agent => {"
     }
    ],
@@ -1228,7 +1228,7 @@
      "has": "pub fn takes_body"
     },
     {
-     "at": "server/src/app.rs:1138",
+     "at": "server/src/app.rs:1141",
      "has": "Body::Agent => {"
     }
    ],
@@ -1250,7 +1250,7 @@
      "has": "Some(holder) => priority(rules,"
     },
     {
-     "at": "server/src/app.rs:1142",
+     "at": "server/src/app.rs:1145",
      "has": "if !crate::mapping::takes_body(&self.rul"
     }
    ],
@@ -1267,7 +1267,7 @@
    "text": "The held call of a job that loses the body is answered run at once.",
    "impl": [
     {
-     "at": "server/src/body.rs:1390",
+     "at": "server/src/body.rs:1426",
      "has": "pub fn body_took"
     }
    ],
@@ -1284,7 +1284,7 @@
    "text": "The displaced job's item copy is released.",
    "impl": [
     {
-     "at": "server/src/body.rs:1390",
+     "at": "server/src/body.rs:1426",
      "has": "pub fn body_took"
     },
     {
@@ -1305,7 +1305,7 @@
    "text": "The displaced job goes on bodiless.",
    "impl": [
     {
-     "at": "server/src/app.rs:1017",
+     "at": "server/src/app.rs:1020",
      "has": "let Some"
     }
    ],
@@ -1322,7 +1322,7 @@
    "text": "When the bodied job ends, the highest-priority running job takes the body.",
    "impl": [
     {
-     "at": "server/src/app.rs:1185",
+     "at": "server/src/app.rs:1188",
      "has": "pub fn pass_body"
     },
     {
@@ -1363,7 +1363,7 @@
    "text": "A bodiless job holds no item, joins no queue and never waits.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:443",
+     "at": "server/src/hooks.rs:486",
      "has": "let actor"
     }
    ],
@@ -1494,7 +1494,7 @@
    "text": "Protocol types are generated from Rust (ts-rs), never written twice by hand.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1063",
+     "at": "server/src/protocol.rs:1124",
      "has": "pub fn export"
     }
    ],
@@ -1605,7 +1605,7 @@
      "has": "export const STRINGS"
     },
     {
-     "at": "server/src/text.rs:519",
+     "at": "server/src/text.rs:526",
      "has": "pub enum Lang"
     }
    ],
@@ -1666,7 +1666,7 @@
      "has": "fn advance"
     },
     {
-     "at": "server/src/hooks.rs:378",
+     "at": "server/src/hooks.rs:415",
      "has": "async fn tool_start"
     }
    ],
@@ -1688,7 +1688,7 @@
      "has": "fn drop_job"
     },
     {
-     "at": "server/src/body.rs:1434",
+     "at": "server/src/body.rs:1470",
      "has": "pub fn body_job_ended"
     }
    ],
@@ -1706,7 +1706,7 @@
    "text": "On hook_tool_start the server looks up the tool's rule.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:408",
+     "at": "server/src/hooks.rs:443",
      "has": "let mapped"
     },
     {
@@ -1902,11 +1902,11 @@
    "text": "hook_tool_end is answered at once; it never waits for the animation.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:354",
+     "at": "server/src/hooks.rs:356",
      "has": "TOOL_END ="
     },
     {
-     "at": "server/src/hooks.rs:265",
+     "at": "server/src/hooks.rs:267",
      "has": "match tokio::time::timeout_at(deadline + Duration::from_millis(self.rules.hook_ack_grace_ms), rx)"
     },
     {
@@ -2078,15 +2078,37 @@
    "text": "A late hook_tool_end is written to its own record by call_id.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:286",
+     "at": "server/src/hooks.rs:288",
      "has": "store:"
+    },
+    {
+     "at": "server/src/hooks.rs:364",
+     "has": "let images = crate::pictures::read"
+    },
+    {
+     "at": "server/src/pictures.rs:75",
+     "has": "pub fn keep"
+    },
+    {
+     "at": "server/src/pictures.rs:99",
+     "has": "pub async fn tool_image"
+    },
+    {
+     "at": "src/ui/chat/tool-images.tsx:30",
+     "has": "export function ToolImages"
     }
    ],
    "rust": [
-    "server/src/tests/body.rs::a_missing_tool_end_is_cancelled_when_the_job_ends_and_its_copy_is_released"
+    "server/src/tests/body.rs::a_missing_tool_end_is_cancelled_when_the_job_ends_and_its_copy_is_released",
+    "server/src/tests/questions.rs::the_images_a_tool_saw_are_kept_on_its_record_and_fetched_only_through_the_world",
+    "server/src/pictures.rs::only_plain_blackshard_file_paths_with_image_types_are_kept"
    ],
-   "vitest": [],
-   "status": "OK"
+   "vitest": [
+    "tests/ui/questions.test.tsx::lays photos out as BlackShard's grid with the pictures the hook carried",
+    "tests/ui/questions.test.tsx::shows what image_view and a screenshot saw as thumbnails that open large"
+   ],
+   "status": "OK",
+   "decision": "Coordinator decision (2026-12-24): a finished hook_tool_end may carry images, a list of BlackShard file references (/v1/files/<name>, mime, size) for the result's image blocks, while the text result stays without image bytes. The world keeps the list on the call's record and fetches each image only through GET /api/tool-images/<record>/<n> with the world's key; the screen never sees BlackShard's paths."
   },
   {
    "id": "R4.2-01",
@@ -2237,7 +2259,7 @@
      "has": "Mapped {"
     },
     {
-     "at": "server/src/hooks.rs:409",
+     "at": "server/src/hooks.rs:444",
      "has": "if mapped.unknown {"
     }
    ],
@@ -2277,7 +2299,7 @@
    "text": "The deny reason names the world way: writing the answer, chat_history, wake_settings.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:431",
+     "at": "server/src/hooks.rs:405",
      "has": "let Some"
     },
     {
@@ -2397,7 +2419,7 @@
      "has": "self.scaled("
     },
     {
-     "at": "server/src/rules.rs:210",
+     "at": "server/src/rules.rs:213",
      "has": "teleport_ms:"
     }
    ],
@@ -2436,7 +2458,7 @@
    "text": "With no open screen the world is closed and nothing is held.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:429",
+     "at": "server/src/hooks.rs:405",
      "has": "let Some"
     },
     {
@@ -2457,7 +2479,7 @@
    "text": "The screen reports its visibility from the browser's visibilitychange event.",
    "impl": [
     {
-     "at": "src/panel/controller.ts:206",
+     "at": "src/panel/controller.ts:209",
      "has": "this.doc.addEventListener("
     },
     {
@@ -2465,7 +2487,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "server/src/app.rs:861",
+     "at": "server/src/app.rs:864",
      "has": "pub fn set_visible"
     }
    ],
@@ -2484,7 +2506,7 @@
    "text": "If the screen hides mid-walk, the held call is released at once.",
    "impl": [
     {
-     "at": "server/src/body.rs:1542",
+     "at": "server/src/body.rs:1578",
      "has": "pub fn body_visibility"
     },
     {
@@ -2505,7 +2527,7 @@
    "text": "Every cognitive item has 4 copies per world.",
    "impl": [
     {
-     "at": "server/src/rules.rs:211",
+     "at": "server/src/rules.rs:214",
      "has": "copies:"
     },
     {
@@ -2907,11 +2929,11 @@
    "text": "While holding, the server streams the response and sends a keep-alive line every 15 s so long holds don't drop.",
    "impl": [
     {
-     "at": "server/src/http.rs:477",
+     "at": "server/src/http.rs:478",
      "has": ".with_sse_keep_alive(Some(Duration::from"
     },
     {
-     "at": "server/src/rules.rs:176",
+     "at": "server/src/rules.rs:179",
      "has": "mcp_keep_alive_ms:"
     }
    ],
@@ -3033,7 +3055,7 @@
      "has": "<div role=\"alert\" aria-labelledby=\"approval-heading\" data-approval"
     },
     {
-     "at": "src/panel/strings.ts:44",
+     "at": "src/panel/strings.ts:45",
      "has": "approval:"
     }
    ],
@@ -3077,7 +3099,7 @@
    "text": "Approval is given only in BlackShard or its phone, never in the world.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:45",
+     "at": "src/panel/strings.ts:46",
      "has": "approvalHint:"
     },
     {
@@ -3085,7 +3107,7 @@
      "has": "<div role=\"alert\" aria-labelledby=\"approval-heading\" data-approval"
     },
     {
-     "at": "server/src/protocol.rs:636",
+     "at": "server/src/protocol.rs:694",
      "has": "pub enum ScreenMessage"
     }
    ],
@@ -3162,11 +3184,11 @@
    "text": "While the answer is written the character faces the camera and talks.",
    "impl": [
     {
-     "at": "server/src/body.rs:1445",
+     "at": "server/src/body.rs:1481",
      "has": "pub fn body_talk"
     },
     {
-     "at": "server/src/chat.rs:614",
+     "at": "server/src/chat.rs:619",
      "has": "app.body_talk("
     },
     {
@@ -3190,11 +3212,11 @@
    "text": "The answer text appears only after the last tool move's first turn ends.",
    "impl": [
     {
-     "at": "server/src/body.rs:1567",
+     "at": "server/src/body.rs:1603",
      "has": "pub async fn settle"
     },
     {
-     "at": "server/src/chat.rs:606",
+     "at": "server/src/chat.rs:611",
      "has": "app.settle("
     }
    ],
@@ -3236,7 +3258,7 @@
    "text": "On a denied tool the character shrugs and steps back from the item.",
    "impl": [
     {
-     "at": "server/src/body.rs:1474",
+     "at": "server/src/body.rs:1510",
      "has": "pub fn body_shrug"
     },
     {
@@ -3244,7 +3266,7 @@
      "has": "st.play("
     },
     {
-     "at": "src/anim/kits/general.ts:378",
+     "at": "src/anim/kits/general.ts:403",
      "has": "id: \"denied\","
     }
    ],
@@ -3268,7 +3290,7 @@
      "has": "let walking"
     },
     {
-     "at": "server/src/body.rs:1435",
+     "at": "server/src/body.rs:1471",
      "has": "let anim"
     },
     {
@@ -3309,7 +3331,7 @@
    "text": "After a job ends a pastime starts 1-3 minutes later.",
    "impl": [
     {
-     "at": "server/src/rules.rs:256",
+     "at": "server/src/rules.rs:259",
      "has": "leisure_gap_min_ms:"
     }
    ],
@@ -3344,7 +3366,7 @@
    "text": "None of these moments is written to the activity log.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:340",
+     "at": "server/src/hooks.rs:342",
      "has": "store:"
     }
    ],
@@ -3361,7 +3383,7 @@
    "text": "Their animations are the Ek B.0 general moves.",
    "impl": [
     {
-     "at": "server/src/anims.rs:27",
+     "at": "server/src/anims.rs:28",
      "has": "pub const GENERAL"
     },
     {
@@ -3406,7 +3428,7 @@
    "text": "The job-end event sends the robot back to its dock.",
    "impl": [
     {
-     "at": "server/src/body.rs:1427",
+     "at": "server/src/body.rs:1463",
      "has": "if aid != AGENT {"
     },
     {
@@ -3655,7 +3677,7 @@
    "text": "A robot that uses no tool ends its job there and goes home.",
    "impl": [
     {
-     "at": "server/src/body.rs:1427",
+     "at": "server/src/body.rs:1463",
      "has": "if aid != AGENT {"
     }
    ],
@@ -3825,7 +3847,7 @@
      "has": "pub fn watch"
     },
     {
-     "at": "server/src/body.rs:1415",
+     "at": "server/src/body.rs:1451",
      "has": "pub fn body_lost"
     }
    ],
@@ -3846,7 +3868,7 @@
      "has": "pub fn robot_revive"
     },
     {
-     "at": "server/src/hooks.rs:303",
+     "at": "server/src/hooks.rs:305",
      "has": "self.robot_revive("
     }
    ],
@@ -3942,7 +3964,7 @@
    "text": "Background robots keep running when the job that started them is stopped.",
    "impl": [
     {
-     "at": "server/src/body.rs:1415",
+     "at": "server/src/body.rs:1451",
      "has": "pub fn body_lost"
     }
    ],
@@ -3963,7 +3985,7 @@
      "has": "pub(crate) fn robots_close"
     },
     {
-     "at": "server/src/hooks.rs:431",
+     "at": "server/src/hooks.rs:405",
      "has": "let Some"
     }
    ],
@@ -4216,7 +4238,7 @@
      "has": "let person"
     },
     {
-     "at": "src/panel/message-row.tsx:244",
+     "at": "src/panel/message-row.tsx:246",
      "has": "robotsReported"
     }
    ],
@@ -4326,7 +4348,7 @@
      "has": "pub(crate) fn life_load"
     },
     {
-     "at": "server/src/rules.rs:242",
+     "at": "server/src/rules.rs:245",
      "has": "need_full:"
     }
    ],
@@ -4394,11 +4416,11 @@
    "text": "Hunger: falls 100->0 in 2 h; met by eat, which takes 2 min and sets hunger to 100 when done.",
    "impl": [
     {
-     "at": "server/src/rules.rs:376",
+     "at": "server/src/rules.rs:382",
      "has": "(\"hunger\", 2 * 60 * 60 * 1000),"
     },
     {
-     "at": "server/src/rules.rs:386",
+     "at": "server/src/rules.rs:392",
      "has": "(\"eat\", 2 * 60 * 1000),"
     },
     {
@@ -4426,11 +4448,11 @@
    "text": "Thirst: falls in 1 h; met by drink, 15 s, sets thirst to 100 when done.",
    "impl": [
     {
-     "at": "server/src/rules.rs:377",
+     "at": "server/src/rules.rs:383",
      "has": "(\"thirst\", 60 * 60 * 1000),"
     },
     {
-     "at": "server/src/rules.rs:387",
+     "at": "server/src/rules.rs:393",
      "has": "(\"drink\", 15 * 1000),"
     },
     {
@@ -4459,11 +4481,11 @@
    "text": "Sleep: falls in 8 h; sleep lasts at most 1 h and raises the value by 100/60 per minute.",
    "impl": [
     {
-     "at": "server/src/rules.rs:378",
+     "at": "server/src/rules.rs:384",
      "has": "(\"sleep\", 8 * 60 * 60 * 1000),"
     },
     {
-     "at": "server/src/rules.rs:250",
+     "at": "server/src/rules.rs:253",
      "has": "sleep_full_ms:"
     },
     {
@@ -4491,11 +4513,11 @@
    "text": "Hygiene: falls in 6 h; met by shower, 1 min, sets hygiene to 100 when done.",
    "impl": [
     {
-     "at": "server/src/rules.rs:379",
+     "at": "server/src/rules.rs:385",
      "has": "(\"hygiene\", 6 * 60 * 60 * 1000),"
     },
     {
-     "at": "server/src/rules.rs:389",
+     "at": "server/src/rules.rs:395",
      "has": "(\"shower\", 60 * 1000),"
     },
     {
@@ -4522,11 +4544,11 @@
    "text": "Oral hygiene: falls in 3 h; met by brush, 30 s, sets it to 100 when done.",
    "impl": [
     {
-     "at": "server/src/rules.rs:380",
+     "at": "server/src/rules.rs:386",
      "has": "(\"oral\", 3 * 60 * 60 * 1000),"
     },
     {
-     "at": "server/src/rules.rs:390",
+     "at": "server/src/rules.rs:396",
      "has": "(\"brush\", 30 * 1000),"
     },
     {
@@ -4554,11 +4576,11 @@
    "text": "Toilet: falls in 1 h; met by toilet, 30 s, sets it to 100 when done.",
    "impl": [
     {
-     "at": "server/src/rules.rs:381",
+     "at": "server/src/rules.rs:387",
      "has": "(\"toilet\", 60 * 60 * 1000),"
     },
     {
-     "at": "server/src/rules.rs:391",
+     "at": "server/src/rules.rs:397",
      "has": "(\"toilet\", 30 * 1000),"
     },
     {
@@ -4586,11 +4608,11 @@
    "text": "Movement: falls in 4 h; exercise lasts at most 5 min and raises it by 100/5 per minute.",
    "impl": [
     {
-     "at": "server/src/rules.rs:382",
+     "at": "server/src/rules.rs:388",
      "has": "(\"movement\", 4 * 60 * 60 * 1000),"
     },
     {
-     "at": "server/src/rules.rs:251",
+     "at": "server/src/rules.rs:254",
      "has": "exercise_full_ms:"
     },
     {
@@ -4782,7 +4804,7 @@
    "text": "English labels are kept under the same need keys as Turkish.",
    "impl": [
     {
-     "at": "server/src/text.rs:292",
+     "at": "server/src/text.rs:299",
      "has": "pub const NEED_LABELS"
     },
     {
@@ -4812,7 +4834,7 @@
      "has": "pub fn band"
     },
     {
-     "at": "server/src/rules.rs:247",
+     "at": "server/src/rules.rs:250",
      "has": "label_high:"
     }
    ],
@@ -4829,7 +4851,7 @@
    "text": "Labels for hunger per band (tr, with en kept alongside): Tokum | Pek aç değilim | Karnım acıktı | Çok açım.",
    "impl": [
     {
-     "at": "server/src/text.rs:294",
+     "at": "server/src/text.rs:301",
      "has": "(\"Tokum\""
     }
    ],
@@ -4846,7 +4868,7 @@
    "text": "Labels for thirst per band (tr, with en kept alongside): Susamadım | Biraz su içebilirim | Susadım | Çok susadım.",
    "impl": [
     {
-     "at": "server/src/text.rs:300",
+     "at": "server/src/text.rs:307",
      "has": "(\"Susamadım\""
     },
     {
@@ -4869,7 +4891,7 @@
    "text": "Labels for sleep per band (tr, with en kept alongside): Dinlenmişim | Biraz yoruldum | Uykum var | Ayakta zor duruyorum.",
    "impl": [
     {
-     "at": "server/src/text.rs:306",
+     "at": "server/src/text.rs:313",
      "has": "(\"Dinlenmişim\""
     },
     {
@@ -4892,7 +4914,7 @@
    "text": "Labels for hygiene per band (tr, with en kept alongside): Tertemizim | Hâlâ temizim | Duş almam gerek | Çok kirlendim.",
    "impl": [
     {
-     "at": "server/src/text.rs:312",
+     "at": "server/src/text.rs:319",
      "has": "(\"Tertemizim\""
     },
     {
@@ -4916,7 +4938,7 @@
    "text": "Labels for oral per band (tr, with en kept alongside): Ağzım tertemiz | Ağzım fena değil | Dişlerimi fırçalamalıyım | Ağzım çok kirli.",
    "impl": [
     {
-     "at": "server/src/text.rs:318",
+     "at": "server/src/text.rs:325",
      "has": "(\"Ağzım tertemiz\""
     },
     {
@@ -4939,7 +4961,7 @@
    "text": "Labels for toilet per band (tr, with en kept alongside): Tuvaletim yok | Az tuvaletim var | Tuvalete gitmeliyim | Çok sıkıştım.",
    "impl": [
     {
-     "at": "server/src/text.rs:324",
+     "at": "server/src/text.rs:331",
      "has": "(\"Tuvaletim yok\""
     },
     {
@@ -4962,7 +4984,7 @@
    "text": "Labels for movement per band (tr, with en kept alongside): Zindeyim | Biraz hareketsiz kaldım | Hareket etmem gerek | Hareketsizlikten uyuştum.",
    "impl": [
     {
-     "at": "server/src/text.rs:330",
+     "at": "server/src/text.rs:337",
      "has": "(\"Zindeyim\""
     },
     {
@@ -4993,7 +5015,7 @@
      "has": "fn start_forced"
     },
     {
-     "at": "server/src/rules.rs:243",
+     "at": "server/src/rules.rs:246",
      "has": "forced_below:"
     }
    ],
@@ -5352,7 +5374,7 @@
    "text": "Long activities: a bodiless job leaves them alone.",
    "impl": [
     {
-     "at": "server/src/body.rs:1390",
+     "at": "server/src/body.rs:1426",
      "has": "pub fn body_took"
     }
    ],
@@ -5369,7 +5391,7 @@
    "text": "Short activities: a bodiless job leaves them alone.",
    "impl": [
     {
-     "at": "server/src/body.rs:1390",
+     "at": "server/src/body.rs:1426",
      "has": "pub fn body_took"
     }
    ],
@@ -5688,7 +5710,7 @@
      "has": "pub fn affects"
     },
     {
-     "at": "server/src/rules.rs:473",
+     "at": "server/src/rules.rs:479",
      "has": "pub const NONE_AFFECTED"
     }
    ],
@@ -5727,7 +5749,7 @@
      "has": "(\"coffee\", \"coffee_machine\"),"
     },
     {
-     "at": "server/src/rules.rs:396",
+     "at": "server/src/rules.rs:402",
      "has": "(\"coffee\", 45 * 1000),"
     },
     {
@@ -5761,7 +5783,7 @@
      "has": "(\"snack\", \"fridge\"),"
     },
     {
-     "at": "server/src/rules.rs:397",
+     "at": "server/src/rules.rs:403",
      "has": "(\"snack\", 30 * 1000),"
     },
     {
@@ -5795,7 +5817,7 @@
      "has": "(\"fruit\", \"kitchen_island\"),"
     },
     {
-     "at": "server/src/rules.rs:398",
+     "at": "server/src/rules.rs:404",
      "has": "(\"fruit\", 30 * 1000),"
     },
     {
@@ -5829,7 +5851,7 @@
      "has": "(\"lounge\", \"sofa\"),"
     },
     {
-     "at": "server/src/rules.rs:399",
+     "at": "server/src/rules.rs:405",
      "has": "(\"lounge\", 60 * 1000),"
     },
     {
@@ -5863,7 +5885,7 @@
      "has": "(\"spin\", \"swivel_chair\"),"
     },
     {
-     "at": "server/src/rules.rs:400",
+     "at": "server/src/rules.rs:406",
      "has": "(\"spin\", 20 * 1000),"
     },
     {
@@ -5897,7 +5919,7 @@
      "has": "(\"puzzle\", \"coffee_table\"),"
     },
     {
-     "at": "server/src/rules.rs:401",
+     "at": "server/src/rules.rs:407",
      "has": "(\"puzzle\", 60 * 1000),"
     },
     {
@@ -5931,7 +5953,7 @@
      "has": "(\"music\", \"music_player\"),"
     },
     {
-     "at": "server/src/rules.rs:402",
+     "at": "server/src/rules.rs:408",
      "has": "(\"music\", 45 * 1000),"
     },
     {
@@ -5965,7 +5987,7 @@
      "has": "(\"stargaze\", \"glass_wall\"),"
     },
     {
-     "at": "server/src/rules.rs:403",
+     "at": "server/src/rules.rs:409",
      "has": "(\"stargaze\", 45 * 1000),"
     },
     {
@@ -5999,7 +6021,7 @@
      "has": "(\"plants\", \"plant_wall\"),"
     },
     {
-     "at": "server/src/rules.rs:404",
+     "at": "server/src/rules.rs:410",
      "has": "(\"plants\", 30 * 1000),"
     },
     {
@@ -6033,7 +6055,7 @@
      "has": "(\"handheld\", \"armchair\"),"
     },
     {
-     "at": "server/src/rules.rs:405",
+     "at": "server/src/rules.rs:411",
      "has": "(\"handheld\", 60 * 1000),"
     },
     {
@@ -6067,7 +6089,7 @@
      "has": "(\"read\", \"bookshelf\"),"
     },
     {
-     "at": "server/src/rules.rs:406",
+     "at": "server/src/rules.rs:412",
      "has": "(\"read\", 2 * 60 * 1000),"
     },
     {
@@ -6102,7 +6124,7 @@
      "has": "(\"wine\", \"wine_corner\"),"
     },
     {
-     "at": "server/src/rules.rs:407",
+     "at": "server/src/rules.rs:413",
      "has": "(\"wine\", 2 * 60 * 1000),"
     },
     {
@@ -6136,7 +6158,7 @@
      "has": "(\"wardrobe\", \"wardrobe\"),"
     },
     {
-     "at": "server/src/rules.rs:408",
+     "at": "server/src/rules.rs:414",
      "has": "(\"wardrobe\", 30 * 1000),"
     },
     {
@@ -6170,7 +6192,7 @@
      "has": "(\"mirror\", \"mirror\"),"
     },
     {
-     "at": "server/src/rules.rs:409",
+     "at": "server/src/rules.rs:415",
      "has": "(\"mirror\", 20 * 1000),"
     },
     {
@@ -6204,7 +6226,7 @@
      "has": "(\"aquarium\", \"aquarium\"),"
     },
     {
-     "at": "server/src/rules.rs:410",
+     "at": "server/src/rules.rs:416",
      "has": "(\"aquarium\", 45 * 1000),"
     },
     {
@@ -6238,7 +6260,7 @@
      "has": "(\"swing\", \"hanging_chair\"),"
     },
     {
-     "at": "server/src/rules.rs:411",
+     "at": "server/src/rules.rs:417",
      "has": "(\"swing\", 60 * 1000),"
     },
     {
@@ -6272,7 +6294,7 @@
      "has": "(\"telescope\", \"telescope\"),"
     },
     {
-     "at": "server/src/rules.rs:412",
+     "at": "server/src/rules.rs:418",
      "has": "(\"telescope\", 45 * 1000),"
     },
     {
@@ -6306,7 +6328,7 @@
      "has": "(\"laundry\", \"washing_machine\"),"
     },
     {
-     "at": "server/src/rules.rs:413",
+     "at": "server/src/rules.rs:419",
      "has": "(\"laundry\", 30 * 1000),"
     },
     {
@@ -6340,7 +6362,7 @@
      "has": "(\"chess\", \"chess_table\"),"
     },
     {
-     "at": "server/src/rules.rs:414",
+     "at": "server/src/rules.rs:420",
      "has": "(\"chess\", 90 * 1000),"
     },
     {
@@ -6375,7 +6397,7 @@
      "has": "(\"planet\", \"planet_model\"),"
     },
     {
-     "at": "server/src/rules.rs:415",
+     "at": "server/src/rules.rs:421",
      "has": "(\"planet\", 30 * 1000),"
     },
     {
@@ -6409,7 +6431,7 @@
      "has": "(\"gallery\", \"gallery\"),"
     },
     {
-     "at": "server/src/rules.rs:416",
+     "at": "server/src/rules.rs:422",
      "has": "(\"gallery\", 45 * 1000),"
     },
     {
@@ -6443,7 +6465,7 @@
      "has": "(\"garden\", \"garden_bench\"),"
     },
     {
-     "at": "server/src/rules.rs:417",
+     "at": "server/src/rules.rs:423",
      "has": "(\"garden\", 60 * 1000),"
     },
     {
@@ -6477,7 +6499,7 @@
      "has": "(\"water_wall\", \"water_wall\"),"
     },
     {
-     "at": "server/src/rules.rs:418",
+     "at": "server/src/rules.rs:424",
      "has": "(\"water_wall\", 30 * 1000),"
     },
     {
@@ -6511,7 +6533,7 @@
      "has": "(\"showcase\", \"showcase\"),"
     },
     {
-     "at": "server/src/rules.rs:419",
+     "at": "server/src/rules.rs:425",
      "has": "(\"showcase\", 30 * 1000),"
     },
     {
@@ -6545,7 +6567,7 @@
      "has": "(\"sculpture\", \"sculpture\"),"
     },
     {
-     "at": "server/src/rules.rs:420",
+     "at": "server/src/rules.rs:426",
      "has": "(\"sculpture\", 20 * 1000),"
     },
     {
@@ -6579,7 +6601,7 @@
      "has": "(\"window_seat\", \"window_seat\"),"
     },
     {
-     "at": "server/src/rules.rs:421",
+     "at": "server/src/rules.rs:427",
      "has": "(\"window_seat\", 60 * 1000),"
     },
     {
@@ -6613,7 +6635,7 @@
      "has": "(\"bench\", \"bench\"),"
     },
     {
-     "at": "server/src/rules.rs:422",
+     "at": "server/src/rules.rs:428",
      "has": "(\"bench\", 30 * 1000),"
     },
     {
@@ -6647,7 +6669,7 @@
      "has": "(\"console\", \"console\"),"
     },
     {
-     "at": "server/src/rules.rs:423",
+     "at": "server/src/rules.rs:429",
      "has": "(\"console\", 20 * 1000),"
     },
     {
@@ -6681,7 +6703,7 @@
      "has": "(\"planter\", \"planter\"),"
     },
     {
-     "at": "server/src/rules.rs:424",
+     "at": "server/src/rules.rs:430",
      "has": "(\"planter\", 30 * 1000),"
     },
     {
@@ -6773,7 +6795,7 @@
      "has": "fn gap_ms"
     },
     {
-     "at": "server/src/rules.rs:256",
+     "at": "server/src/rules.rs:259",
      "has": "leisure_gap_min_ms:"
     }
    ],
@@ -6918,7 +6940,7 @@
      "has": "fn new_act"
     },
     {
-     "at": "server/src/rules.rs:472",
+     "at": "server/src/rules.rs:478",
      "has": "pub const SELF_SOURCE"
     }
    ],
@@ -6997,7 +7019,7 @@
      "has": "enter:"
     },
     {
-     "at": "assets/animations.json:22",
+     "at": "assets/animations.json:23",
      "has": "\"id\": \"eat\""
     },
     {
@@ -7018,11 +7040,11 @@
    "text": "Tool animations are one turn and repeat.",
    "impl": [
     {
-     "at": "server/src/anims.rs:133",
+     "at": "server/src/anims.rs:135",
      "has": "pub fn problems"
     },
     {
-     "at": "assets/animations.json:124",
+     "at": "assets/animations.json:125",
      "has": "\"id\": \"reach_out_list\""
     }
    ],
@@ -7049,7 +7071,7 @@
      "has": "fn exit_of"
     },
     {
-     "at": "server/src/rules.rs:214",
+     "at": "server/src/rules.rs:217",
      "has": "exit_cut_ms:"
     }
    ],
@@ -7308,11 +7330,11 @@
    "text": "A world is open while at least one screen is connected.",
    "impl": [
     {
-     "at": "server/src/app.rs:635",
+     "at": "server/src/app.rs:637",
      "has": "fn world_view"
     },
     {
-     "at": "server/src/app.rs:670",
+     "at": "server/src/app.rs:672",
      "has": "pub fn is_open"
     }
    ],
@@ -7329,11 +7351,11 @@
    "text": "The world closes 30 s after the last screen disconnects.",
    "impl": [
     {
-     "at": "server/src/app.rs:625",
+     "at": "server/src/app.rs:647",
      "has": "let grace"
     },
     {
-     "at": "server/src/rules.rs:171",
+     "at": "server/src/rules.rs:174",
      "has": "screen_grace_ms:"
     }
    ],
@@ -7378,7 +7400,7 @@
      "has": "pub async fn models"
     },
     {
-     "at": "server/src/rules.rs:168",
+     "at": "server/src/rules.rs:171",
      "has": "liveness_every_ms:"
     }
    ],
@@ -7418,15 +7440,15 @@
    "text": "After 30 s without an answer that connection's worlds count as closed even with a screen open.",
    "impl": [
     {
-     "at": "server/src/app.rs:1069",
+     "at": "server/src/app.rs:1107",
      "has": "pub fn check_alive"
     },
     {
-     "at": "server/src/app.rs:626",
+     "at": "server/src/app.rs:648",
      "has": "let screened"
     },
     {
-     "at": "server/src/rules.rs:169",
+     "at": "server/src/rules.rs:172",
      "has": "liveness_dead_ms:"
     }
    ],
@@ -7445,15 +7467,15 @@
    "text": "The panel shows why the world is closed.",
    "impl": [
     {
-     "at": "server/src/app.rs:646",
+     "at": "server/src/app.rs:648",
      "has": "let screened"
     },
     {
-     "at": "src/panel/conversation.tsx:375",
+     "at": "src/panel/conversation.tsx:380",
      "has": "const closed = usePanel((p) => (p.state.world && !p.state.world.open"
     },
     {
-     "at": "src/panel/conversation.tsx:370",
+     "at": "src/panel/conversation.tsx:375",
      "has": "function Warning"
     }
    ],
@@ -7535,7 +7557,7 @@
      "has": "self.leave_queue("
     },
     {
-     "at": "server/src/app.rs:1069",
+     "at": "server/src/app.rs:1107",
      "has": "pub fn check_alive"
     }
    ],
@@ -7615,7 +7637,7 @@
      "has": "actors.insert("
     },
     {
-     "at": "server/src/rules.rs:447",
+     "at": "server/src/rules.rs:453",
      "has": "pub const AGENT_HOME"
     }
    ],
@@ -7711,7 +7733,7 @@
      "has": "if lnow - last >"
     },
     {
-     "at": "server/src/rules.rs:260",
+     "at": "server/src/rules.rs:263",
      "has": "clock_gap_ms:"
     },
     {
@@ -7739,7 +7761,7 @@
      "has": "if lnow - self.life.last_write >="
     },
     {
-     "at": "server/src/rules.rs:261",
+     "at": "server/src/rules.rs:264",
      "has": "life_write_ms:"
     },
     {
@@ -7783,7 +7805,7 @@
    "text": "In a closed world the person's jobs keep running in BlackShard and are logged.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:380",
+     "at": "server/src/hooks.rs:415",
      "has": "async fn tool_start"
     }
    ],
@@ -7831,7 +7853,7 @@
      "has": "export function ConversationList"
     },
     {
-     "at": "src/panel/conversation.tsx:418",
+     "at": "src/panel/conversation.tsx:419",
      "has": "export function Conversation"
     },
     {
@@ -7839,7 +7861,7 @@
      "has": "data-action=\"stop\""
     },
     {
-     "at": "src/panel/conversation.tsx:320",
+     "at": "src/panel/conversation.tsx:321",
      "has": "function Queue"
     },
     {
@@ -7913,11 +7935,11 @@
    "text": "The answer streams in pieces but no text is revealed before the last tool animation's turn has finished.",
    "impl": [
     {
-     "at": "server/src/chat.rs:590",
+     "at": "server/src/chat.rs:595",
      "has": "fn gate"
     },
     {
-     "at": "server/src/chat.rs:669",
+     "at": "server/src/chat.rs:665",
      "has": "let mut"
     }
    ],
@@ -7971,7 +7993,7 @@
    "text": "The server downloads BlackShard's file links, serves them itself and rewrites the links in the text; raw links are never streamed.",
    "impl": [
     {
-     "at": "server/src/chat.rs:918",
+     "at": "server/src/chat.rs:923",
      "has": "async fn keep_files"
     },
     {
@@ -8030,7 +8052,7 @@
      "has": "function Activity"
     },
     {
-     "at": "server/src/http.rs:411",
+     "at": "server/src/http.rs:412",
      "has": "async fn activity_list"
     },
     {
@@ -8129,11 +8151,11 @@
    "text": "The person can delete a conversation and the activity log; deletion is permanent (rows, index entries and files removed).",
    "impl": [
     {
-     "at": "server/src/chat.rs:973",
+     "at": "server/src/chat.rs:978",
      "has": "pub fn delete_conversation"
     },
     {
-     "at": "server/src/messages.rs:310",
+     "at": "server/src/messages.rs:328",
      "has": "pub fn delete_conversation"
     },
     {
@@ -8141,7 +8163,7 @@
      "has": "pub fn activity_delete"
     },
     {
-     "at": "server/src/activity.rs:643",
+     "at": "server/src/activity.rs:645",
      "has": "pub fn delete_all"
     }
    ],
@@ -8162,7 +8184,7 @@
    "text": "The delete confirmations say deletion is permanent and does not affect BlackShard's memory.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:130",
+     "at": "src/panel/strings.ts:131",
      "has": "removedNote:"
     },
     {
@@ -8224,7 +8246,7 @@
      "has": "pub fn pump"
     },
     {
-     "at": "server/src/chat.rs:817",
+     "at": "server/src/chat.rs:822",
      "has": "let worlds"
     }
    ],
@@ -8274,11 +8296,11 @@
      "has": "pub fn stop"
     },
     {
-     "at": "server/src/chat.rs:873",
+     "at": "server/src/chat.rs:878",
      "has": "Streamed:"
     },
     {
-     "at": "src/panel/controller.ts:1076",
+     "at": "src/panel/controller.ts:1101",
      "has": "stop(): void {"
     }
    ],
@@ -8339,7 +8361,7 @@
      "has": "tokio:"
     },
     {
-     "at": "server/src/rules.rs:222",
+     "at": "server/src/rules.rs:225",
      "has": "stop_wait_ms:"
     }
    ],
@@ -8362,7 +8384,7 @@
      "has": "pub fn is_halted"
     },
     {
-     "at": "server/src/hooks.rs:380",
+     "at": "server/src/hooks.rs:415",
      "has": "async fn tool_start"
     }
    ],
@@ -8407,7 +8429,7 @@
      "has": "\"stream\": true,"
     },
     {
-     "at": "server/src/chat.rs:520",
+     "at": "server/src/chat.rs:521",
      "has": "pub fn speak_as"
     }
    ],
@@ -8469,7 +8491,7 @@
      "has": "out.push("
     },
     {
-     "at": "server/src/text.rs:212",
+     "at": "server/src/text.rs:219",
      "has": "Code::SummaryHeader => ("
     }
    ],
@@ -8511,7 +8533,7 @@
      "has": "fn old_turn"
     },
     {
-     "at": "server/src/text.rs:217",
+     "at": "server/src/text.rs:224",
      "has": "Code::Showed => (\"gösterdi\", \"showed\"),"
     }
    ],
@@ -8566,11 +8588,11 @@
      "has": "if attachments.len() >"
     },
     {
-     "at": "server/src/rules.rs:234",
+     "at": "server/src/rules.rs:237",
      "has": "attachments_max:"
     },
     {
-     "at": "src/panel/store.ts:289",
+     "at": "src/panel/store.ts:296",
      "has": "export function fileProblem"
     }
    ],
@@ -8590,11 +8612,11 @@
    "text": "A chat request body over 64 MB is not sent and ends as request_too_large.",
    "impl": [
     {
-     "at": "server/src/chat.rs:660",
+     "at": "server/src/chat.rs:666",
      "has": "let streamed"
     },
     {
-     "at": "server/src/rules.rs:236",
+     "at": "server/src/rules.rs:239",
      "has": "request_body_bytes:"
     }
    ],
@@ -8612,11 +8634,11 @@
    "text": "The screen refuses files whose total exceeds 45 MB before uploading; the server also refuses (files_too_large / 413).",
    "impl": [
     {
-     "at": "src/panel/store.ts:289",
+     "at": "src/panel/store.ts:296",
      "has": "export function fileProblem"
     },
     {
-     "at": "src/panel/controller.ts:930",
+     "at": "src/panel/controller.ts:955",
      "has": "async attach(files: File[]):"
     },
     {
@@ -8628,7 +8650,7 @@
      "has": "if bytes.len() >"
     },
     {
-     "at": "server/src/rules.rs:235",
+     "at": "server/src/rules.rs:238",
      "has": "attachments_total_bytes:"
     }
    ],
@@ -8648,11 +8670,11 @@
    "text": "On 401 the key is dropped, requests stop (queued messages wait) and the person is asked for a new key.",
    "impl": [
     {
-     "at": "server/src/chat.rs:902",
+     "at": "server/src/chat.rs:907",
      "has": "reqwest:"
     },
     {
-     "at": "server/src/chat.rs:810",
+     "at": "server/src/chat.rs:815",
      "has": "if let (true, Some(row), Some((code, _, _))) ="
     }
    ],
@@ -8674,7 +8696,7 @@
    "text": "On 429 the server waits Retry-After (bounded) and retries exactly once.",
    "impl": [
     {
-     "at": "server/src/chat.rs:714",
+     "at": "server/src/chat.rs:719",
      "has": "Streamed:"
     },
     {
@@ -8696,7 +8718,7 @@
    "text": "A 502/model_error is shown in the panel with a retry button that answers into the same message.",
    "impl": [
     {
-     "at": "server/src/chat.rs:885",
+     "at": "server/src/chat.rs:890",
      "has": "Streamed:"
     },
     {
@@ -8704,7 +8726,7 @@
      "has": "pub fn retry"
     },
     {
-     "at": "src/panel/message-row.tsx:59",
+     "at": "src/panel/message-row.tsx:72",
      "has": "function ErrorNote"
     }
    ],
@@ -8723,7 +8745,7 @@
    "text": "The world does not retry a 502 itself.",
    "impl": [
     {
-     "at": "server/src/chat.rs:713",
+     "at": "server/src/chat.rs:718",
      "has": "let wait"
     }
    ],
@@ -8740,11 +8762,11 @@
    "text": "On 503 or no connection the request is retried on a 3-step ladder, then BlackShard's error text is shown (e.g. engine not installed).",
    "impl": [
     {
-     "at": "server/src/chat.rs:714",
+     "at": "server/src/chat.rs:719",
      "has": "Streamed:"
     },
     {
-     "at": "server/src/chat.rs:714",
+     "at": "server/src/chat.rs:719",
      "has": "Streamed:"
     }
    ],
@@ -8763,7 +8785,7 @@
    "text": "The 503 retry ladder waits 2, 5 and 15 seconds.",
    "impl": [
     {
-     "at": "server/src/rules.rs:226",
+     "at": "server/src/rules.rs:229",
      "has": "unavailable_retry_ms:"
     }
    ],
@@ -8781,7 +8803,7 @@
    "text": "A stream broken midway keeps the received text with partial status.",
    "impl": [
     {
-     "at": "server/src/chat.rs:860",
+     "at": "server/src/chat.rs:865",
      "has": "Streamed:"
     }
    ],
@@ -8798,11 +8820,11 @@
    "text": "A step limit arrives as model_error and is told apart by step_limit in hook_job_end; its text is shown without retry.",
    "impl": [
     {
-     "at": "server/src/chat.rs:838",
+     "at": "server/src/chat.rs:843",
      "has": "async fn job_end"
     },
     {
-     "at": "server/src/chat.rs:885",
+     "at": "server/src/chat.rs:890",
      "has": "Streamed:"
     }
    ],
@@ -8873,7 +8895,7 @@
    "text": "The note is returned in the answer to hook_job_start.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:300",
+     "at": "server/src/hooks.rs:302",
      "has": "self.job_start(connection_id, &envelope.job, deadline).await?"
     },
     {
@@ -9003,11 +9025,11 @@
      "has": "fn summaries"
     },
     {
-     "at": "server/src/messages.rs:352",
+     "at": "server/src/messages.rs:370",
      "has": "pub fn other_summaries"
     },
     {
-     "at": "server/src/rules.rs:231",
+     "at": "server/src/rules.rs:234",
      "has": "note_summaries:"
     },
     {
@@ -9033,7 +9055,7 @@
      "has": "format!(\"{}\\n\\n{}\","
     },
     {
-     "at": "server/src/text.rs:211",
+     "at": "server/src/text.rs:218",
      "has": "Code::NoteHeader => (\"Bu not bilgi"
     }
    ],
@@ -9055,7 +9077,7 @@
      "has": "pub fn wake_prompt"
     },
     {
-     "at": "server/src/text.rs:613",
+     "at": "server/src/text.rs:620",
      "has": "pub fn wake_words"
     }
    ],
@@ -9078,7 +9100,7 @@
      "has": "pub fn after"
     },
     {
-     "at": "server/src/rules.rs:492",
+     "at": "server/src/rules.rs:500",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -9100,7 +9122,7 @@
      "has": "pub fn wake_defaults"
     },
     {
-     "at": "server/src/rules.rs:284",
+     "at": "server/src/rules.rs:290",
      "has": "wake_every:"
     }
    ],
@@ -9156,7 +9178,7 @@
      "has": "pub fn recent_person"
     },
     {
-     "at": "server/src/rules.rs:289",
+     "at": "server/src/rules.rs:295",
      "has": "wake_recent_ms:"
     }
    ],
@@ -9345,7 +9367,7 @@
      "has": "pub fn deliver"
     },
     {
-     "at": "src/panel/store.ts:219",
+     "at": "src/panel/store.ts:226",
      "has": "else if (m.role === \"agent\" && (self || m.origin === \"wake\" || m.origin === \"reach_out\"))"
     },
     {
@@ -9372,7 +9394,7 @@
      "has": "let Some"
     },
     {
-     "at": "server/src/body.rs:1488",
+     "at": "server/src/body.rs:1524",
      "has": "pub fn body_reach"
     },
     {
@@ -9480,7 +9502,7 @@
      "has": "pub fn is_quiet_now"
     },
     {
-     "at": "server/src/rules.rs:286",
+     "at": "server/src/rules.rs:292",
      "has": "quiet_from:"
     }
    ],
@@ -9565,7 +9587,7 @@
      "has": "pub async fn summarize"
     },
     {
-     "at": "server/src/text.rs:570",
+     "at": "server/src/text.rs:577",
      "has": "pub fn memory_words"
     }
    ],
@@ -9609,11 +9631,11 @@
      "has": "pub fn idle"
     },
     {
-     "at": "server/src/memory.rs:701",
+     "at": "server/src/memory.rs:702",
      "has": "pub async fn memory_sweep"
     },
     {
-     "at": "server/src/rules.rs:275",
+     "at": "server/src/rules.rs:281",
      "has": "summary_idle_ms:"
     }
    ],
@@ -9652,11 +9674,11 @@
    "text": "A memory sweep runs every two minutes.",
    "impl": [
     {
-     "at": "server/src/memory.rs:724",
+     "at": "server/src/memory.rs:725",
      "has": "pub fn sweep"
     },
     {
-     "at": "server/src/rules.rs:276",
+     "at": "server/src/rules.rs:282",
      "has": "summary_sweep_ms:"
     }
    ],
@@ -9678,7 +9700,7 @@
      "has": "pub fn plan"
     },
     {
-     "at": "server/src/rules.rs:278",
+     "at": "server/src/rules.rs:284",
      "has": "compaction_percent:"
     }
    ],
@@ -9720,7 +9742,7 @@
      "has": "let target"
     },
     {
-     "at": "server/src/rules.rs:279",
+     "at": "server/src/rules.rs:285",
      "has": "compact_percent:"
     }
    ],
@@ -9837,7 +9859,7 @@
      "has": "pub fn share_of"
     },
     {
-     "at": "server/src/rules.rs:280",
+     "at": "server/src/rules.rs:286",
      "has": "persona_tokens:"
     }
    ],
@@ -9858,7 +9880,7 @@
      "has": "pub fn defaults"
     },
     {
-     "at": "server/src/rules.rs:281",
+     "at": "server/src/rules.rs:287",
      "has": "context_tokens:"
     },
     {
@@ -9892,7 +9914,7 @@
      "has": "if quiet_tools {"
     },
     {
-     "at": "server/src/text.rs:261",
+     "at": "server/src/text.rs:268",
      "has": "Code::SummaryNoTools => ("
     }
    ],
@@ -9964,7 +9986,7 @@
      "has": "pub fn recent_person"
     },
     {
-     "at": "server/src/rules.rs:289",
+     "at": "server/src/rules.rs:295",
      "has": "wake_recent_ms:"
     }
    ],
@@ -9981,7 +10003,7 @@
    "text": "Every world tool finds its caller from the job id in MCP _meta.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:171",
+     "at": "server/src/hooks.rs:200",
      "has": "pub fn caller_job"
     },
     {
@@ -9989,7 +10011,7 @@
      "has": "pub(crate) async fn caller"
     },
     {
-     "at": "server/src/rules.rs:441",
+     "at": "server/src/rules.rs:447",
      "has": "pub const META_JOB"
     }
    ],
@@ -10010,7 +10032,7 @@
      "has": "fn refused"
     },
     {
-     "at": "server/src/text.rs:219",
+     "at": "server/src/text.rs:226",
      "has": "Code::WorldNotOpen => (\"Bu kişinin"
     }
    ],
@@ -10055,7 +10077,7 @@
      "has": "pub fn filter_of"
     },
     {
-     "at": "server/src/activity.rs:580",
+     "at": "server/src/activity.rs:582",
      "has": "pub fn page"
     },
     {
@@ -10115,7 +10137,7 @@
      "has": "if list.len() > rules.live_max ||"
     },
     {
-     "at": "server/src/rules.rs:255",
+     "at": "server/src/rules.rs:258",
      "has": "live_max:"
     }
    ],
@@ -10241,7 +10263,7 @@
    "text": "The live description names need-meeting and pleasure-only groups with the exact spec text.",
    "impl": [
     {
-     "at": "server/src/text.rs:233",
+     "at": "server/src/text.rs:240",
      "has": "Code::LiveDescription => ("
     },
     {
@@ -10318,7 +10340,7 @@
      "has": "if job.kind == JobKind::Helper {"
     },
     {
-     "at": "server/src/text.rs:220",
+     "at": "server/src/text.rs:227",
      "has": "Code::LiveRobot => ("
     }
    ],
@@ -10386,7 +10408,7 @@
      "has": "let Some"
     },
     {
-     "at": "server/src/activity.rs:625",
+     "at": "server/src/activity.rs:627",
      "has": "pub fn record"
     }
    ],
@@ -10425,11 +10447,11 @@
    "text": "from/to filter on start time.",
    "impl": [
     {
-     "at": "server/src/activity.rs:544",
+     "at": "server/src/activity.rs:546",
      "has": "let Some"
     },
     {
-     "at": "server/src/activity.rs:551",
+     "at": "server/src/activity.rs:553",
      "has": "add(\"a.started_at <= ?\","
     }
    ],
@@ -10451,7 +10473,7 @@
      "has": "pub const KINDS"
     },
     {
-     "at": "server/src/activity.rs:544",
+     "at": "server/src/activity.rs:546",
      "has": "let Some"
     }
    ],
@@ -10468,7 +10490,7 @@
    "text": "names and items filter by tool/activity names and layout item ids.",
    "impl": [
     {
-     "at": "server/src/activity.rs:556",
+     "at": "server/src/activity.rs:558",
      "has": "for (column, list) in [(\"a.name\","
     }
    ],
@@ -10489,7 +10511,7 @@
      "has": "pub const ACTORS"
     },
     {
-     "at": "server/src/activity.rs:544",
+     "at": "server/src/activity.rs:546",
      "has": "let Some"
     }
    ],
@@ -10510,7 +10532,7 @@
      "has": "pub const SOURCES"
     },
     {
-     "at": "server/src/activity.rs:544",
+     "at": "server/src/activity.rs:546",
      "has": "let Some"
     }
    ],
@@ -10531,7 +10553,7 @@
      "has": "pub const STATUSES"
     },
     {
-     "at": "server/src/activity.rs:544",
+     "at": "server/src/activity.rs:546",
      "has": "let Some"
     }
    ],
@@ -10548,7 +10570,7 @@
    "text": "forced filter true/false.",
    "impl": [
     {
-     "at": "server/src/activity.rs:544",
+     "at": "server/src/activity.rs:546",
      "has": "let Some"
     }
    ],
@@ -10569,7 +10591,7 @@
      "has": "pub fn filter_of"
     },
     {
-     "at": "server/src/activity.rs:601",
+     "at": "server/src/activity.rs:603",
      "has": "let order"
     },
     {
@@ -10591,11 +10613,11 @@
    "text": "Without kind and source engine pastimes are hidden and counted in hidden_idle.",
    "impl": [
     {
-     "at": "server/src/activity.rs:534",
+     "at": "server/src/activity.rs:536",
      "has": "pub const IDLE_ROW"
     },
     {
-     "at": "server/src/activity.rs:587",
+     "at": "server/src/activity.rs:589",
      "has": "let hides"
     }
    ],
@@ -10613,7 +10635,7 @@
    "text": "kind: leisure or source: self brings engine pastimes back.",
    "impl": [
     {
-     "at": "server/src/activity.rs:587",
+     "at": "server/src/activity.rs:589",
      "has": "let hides"
     }
    ],
@@ -10630,7 +10652,7 @@
    "text": "Forced activities always show.",
    "impl": [
     {
-     "at": "server/src/activity.rs:534",
+     "at": "server/src/activity.rs:536",
      "has": "pub const IDLE_ROW"
     }
    ],
@@ -10647,11 +10669,11 @@
    "text": "Lists return the first 300 chars of input and result; the whole comes by id.",
    "impl": [
     {
-     "at": "server/src/activity.rs:387",
+     "at": "server/src/activity.rs:388",
      "has": "fn cut_text"
     },
     {
-     "at": "server/src/rules.rs:266",
+     "at": "server/src/rules.rs:269",
      "has": "preview_chars:"
     }
    ],
@@ -10775,7 +10797,7 @@
      "has": "pub fn set_wake"
     },
     {
-     "at": "server/src/rules.rs:492",
+     "at": "server/src/rules.rs:500",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -10897,7 +10919,7 @@
    "text": "Stored times are UTC epoch milliseconds.",
    "impl": [
     {
-     "at": "server/src/db.rs:376",
+     "at": "server/src/db.rs:384",
      "has": "pub fn now_ms"
     }
    ],
@@ -10914,11 +10936,11 @@
    "text": "Long texts are zstd-compressed.",
    "impl": [
     {
-     "at": "server/src/db.rs:529",
+     "at": "server/src/db.rs:537",
      "has": "pub fn stored_text"
     },
     {
-     "at": "server/src/db.rs:545",
+     "at": "server/src/db.rs:553",
      "has": "pub fn pack_messages"
     },
     {
@@ -11224,11 +11246,11 @@
      "has": "pub fn prune_events"
     },
     {
-     "at": "server/src/app.rs:1188",
+     "at": "server/src/app.rs:1226",
      "has": "pub fn prune_events"
     },
     {
-     "at": "server/src/rules.rs:172",
+     "at": "server/src/rules.rs:175",
      "has": "hook_events_keep_ms:"
     }
    ],
@@ -11245,19 +11267,19 @@
    "text": "The schema version is kept; migrations run at open, in order, after a backup; a failed one leaves the version.",
    "impl": [
     {
-     "at": "server/src/db.rs:472",
+     "at": "server/src/db.rs:480",
      "has": "pub fn migrate"
     },
     {
-     "at": "server/src/db.rs:313",
+     "at": "server/src/db.rs:317",
      "has": "pub const MIGRATIONS"
     },
     {
-     "at": "server/src/db.rs:483",
+     "at": "server/src/db.rs:491",
      "has": "prune_backups(path, KEPT_BACKUPS);"
     },
     {
-     "at": "server/src/rules.rs:435",
+     "at": "server/src/rules.rs:441",
      "has": "pub const KEPT_BACKUPS"
     }
    ],
@@ -11286,7 +11308,7 @@
      "has": "pub fn unbody_running"
     },
     {
-     "at": "server/src/app.rs:191",
+     "at": "server/src/app.rs:192",
      "has": "store:"
     }
    ],
@@ -11307,7 +11329,7 @@
      "has": "pub fn prune_events"
     },
     {
-     "at": "server/src/app.rs:1223",
+     "at": "server/src/app.rs:1226",
      "has": "pub fn prune_events"
     }
    ],
@@ -11324,15 +11346,15 @@
    "text": "The data size is shown in the settings.",
    "impl": [
     {
-     "at": "server/src/db.rs:515",
+     "at": "server/src/db.rs:523",
      "has": "pub fn size(conn: &Connection, data_dir: &Path)"
     },
     {
-     "at": "server/src/db.rs:526",
+     "at": "server/src/db.rs:534",
      "has": "pages * page + wal + kept + bytes_in(&data_dir.join(FILES_DIR))"
     },
     {
-     "at": "server/src/http.rs:275",
+     "at": "server/src/http.rs:276",
      "has": "let database_bytes = crate::db::size"
     },
     {
@@ -11357,7 +11379,7 @@
    "text": "The MCP endpoint requires the secret Authorization: Bearer header on every request.",
    "impl": [
     {
-     "at": "server/src/http.rs:103",
+     "at": "server/src/http.rs:104",
      "has": "async fn mcp_gate"
     }
    ],
@@ -11378,7 +11400,7 @@
      "has": "pub fn secret"
     },
     {
-     "at": "server/src/app.rs:294",
+     "at": "server/src/app.rs:296",
      "has": "pub fn add_connection"
     }
    ],
@@ -11396,7 +11418,7 @@
    "text": "A wrong or missing MCP header gets 401.",
    "impl": [
     {
-     "at": "server/src/http.rs:116",
+     "at": "server/src/http.rs:117",
      "has": "None ="
     }
    ],
@@ -11415,11 +11437,11 @@
    "text": "Sign-in is the BlackShard API key only; there is no username or password.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:673",
+     "at": "server/src/protocol.rs:731",
      "has": "pub struct LoginRequest"
     },
     {
-     "at": "server/src/http.rs:124",
+     "at": "server/src/http.rs:125",
      "has": "async fn login"
     }
    ],
@@ -11541,7 +11563,7 @@
    "text": "In a browser the key/session lasts only for the browser session (session cookie, key never stored client-side).",
    "impl": [
     {
-     "at": "server/src/http.rs:75",
+     "at": "server/src/http.rs:76",
      "has": "None ="
     }
    ],
@@ -11584,7 +11606,7 @@
      "has": "pub fn world_by_person"
     },
     {
-     "at": "server/src/hooks.rs:508",
+     "at": "server/src/hooks.rs:551",
      "has": "Who::Person(person) =>"
     }
    ],
@@ -11622,7 +11644,7 @@
      "has": "(_, Some(key)) if !key.is_empty() =>"
     },
     {
-     "at": "server/src/hooks.rs:509",
+     "at": "server/src/hooks.rs:552",
      "has": "Who::Key(key_id) =>"
     }
    ],
@@ -11648,7 +11670,7 @@
      "has": "fn moved"
     },
     {
-     "at": "server/src/app.rs:884",
+     "at": "server/src/app.rs:887",
      "has": "pub fn rebind_key"
     }
    ],
@@ -11686,7 +11708,7 @@
    "text": "A key answered with 401 is marked invalid.",
    "impl": [
     {
-     "at": "server/src/app.rs:976",
+     "at": "server/src/app.rs:979",
      "has": "pub fn invalidate_key"
     },
     {
@@ -11709,7 +11731,7 @@
    "text": "When the person has no valid key left, the world closes.",
    "impl": [
     {
-     "at": "server/src/app.rs:635",
+     "at": "server/src/app.rs:637",
      "has": "fn world_view"
     }
    ],
@@ -11727,7 +11749,7 @@
    "text": "When the person has no valid key left, the world's records stop.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:404",
+     "at": "server/src/hooks.rs:439",
      "has": "self.note("
     }
    ],
@@ -11783,7 +11805,7 @@
    "text": "By default the server listens only on 127.0.0.1.",
    "impl": [
     {
-     "at": "server/src/rules.rs:163",
+     "at": "server/src/rules.rs:166",
      "has": "listen_host:"
     },
     {
@@ -11816,7 +11838,7 @@
      "has": "pub fn may_listen"
     },
     {
-     "at": "server/src/http.rs:545",
+     "at": "server/src/http.rs:548",
      "has": "pub fn tls_acceptor"
     }
    ],
@@ -11836,11 +11858,11 @@
    "text": "The Origin header is checked on WebSocket and HTTP requests.",
    "impl": [
     {
-     "at": "server/src/http.rs:94",
+     "at": "server/src/http.rs:95",
      "has": "async fn origin_gate"
     },
     {
-     "at": "server/src/app.rs:456",
+     "at": "server/src/app.rs:458",
      "has": "pub fn origin_allowed"
     }
    ],
@@ -11858,11 +11880,11 @@
    "text": "Failed key attempts are limited to 5 per minute per address.",
    "impl": [
     {
-     "at": "server/src/app.rs:448",
+     "at": "server/src/app.rs:465",
      "has": "pub fn limited"
     },
     {
-     "at": "server/src/rules.rs:174",
+     "at": "server/src/rules.rs:177",
      "has": "login_failures:"
     }
    ],
@@ -11902,11 +11924,11 @@
    "text": "The database file (and folder) is created with user-only permissions.",
    "impl": [
     {
-     "at": "server/src/db.rs:380",
+     "at": "server/src/db.rs:388",
      "has": "pub fn private_dir"
     },
     {
-     "at": "server/src/db.rs:390",
+     "at": "server/src/db.rs:398",
      "has": "pub fn private_file"
     }
    ],
@@ -11965,7 +11987,7 @@
    "text": "The screen protocol is JSON over WebSocket.",
    "impl": [
     {
-     "at": "server/src/http.rs:445",
+     "at": "server/src/http.rs:446",
      "has": "async fn screen"
     },
     {
@@ -11986,11 +12008,11 @@
    "text": "Every event carries a rising seq.",
    "impl": [
     {
-     "at": "server/src/app.rs:717",
+     "at": "server/src/app.rs:720",
      "has": "fn envelope"
     },
     {
-     "at": "server/src/app.rs:726",
+     "at": "server/src/app.rs:729",
      "has": "pub fn emit"
     }
    ],
@@ -12007,7 +12029,7 @@
    "text": "On connect the screen gets the full state (snapshot) first, then events.",
    "impl": [
     {
-     "at": "server/src/app.rs:770",
+     "at": "server/src/app.rs:773",
      "has": "pub fn attach"
     }
    ],
@@ -12024,15 +12046,15 @@
    "text": "When the screen sees a skipped seq it asks for a new snapshot, and the server resends one.",
    "impl": [
     {
-     "at": "src/panel/store.ts:132",
+     "at": "src/panel/store.ts:134",
      "has": "if (e.type !== \"snapshot\" && env.seq >"
     },
     {
-     "at": "src/panel/controller.ts:561",
+     "at": "src/panel/controller.ts:565",
      "has": "if (fx.snapshot) this.say({ type:"
     },
     {
-     "at": "server/src/app.rs:796",
+     "at": "server/src/app.rs:799",
      "has": "pub fn resend_snapshot"
     }
    ],
@@ -12051,11 +12073,11 @@
    "text": "Server event snapshot carries world, connection, jobs, actors, items, approvals, docks, needs, activity, chat and limits.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:435",
+     "at": "server/src/protocol.rs:489",
      "has": "pub struct Snapshot"
     },
     {
-     "at": "server/src/app.rs:674",
+     "at": "server/src/app.rs:676",
      "has": "fn snapshot"
     }
    ],
@@ -12220,7 +12242,7 @@
    "text": "Server event needs.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:385",
+     "at": "server/src/protocol.rs:439",
      "has": "pub struct NeedsView"
     },
     {
@@ -12241,7 +12263,7 @@
    "text": "Server event activity_state.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:416",
+     "at": "server/src/protocol.rs:470",
      "has": "pub struct ActivityView"
     },
     {
@@ -12268,7 +12290,7 @@
    "text": "Server event robot_state.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:351",
+     "at": "server/src/protocol.rs:405",
      "has": "pub struct RobotState"
     },
     {
@@ -12302,7 +12324,7 @@
    "text": "Server event capsule with blue and green colours.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:362",
+     "at": "server/src/protocol.rs:416",
      "has": "pub enum CapsuleColor"
     },
     {
@@ -12338,7 +12360,7 @@
      "has": "out.events.push("
     },
     {
-     "at": "src/panel/store.ts:156",
+     "at": "src/panel/store.ts:159",
      "has": "case \"approval\": {"
     }
    ],
@@ -12357,15 +12379,15 @@
    "text": "Server event chat_delta, appended to the streaming message.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:594",
+     "at": "server/src/protocol.rs:651",
      "has": "pub struct ChatDelta"
     },
     {
-     "at": "server/src/chat.rs:614",
+     "at": "server/src/chat.rs:615",
      "has": "ServerEvent:"
     },
     {
-     "at": "src/panel/store.ts:239",
+     "at": "src/panel/store.ts:246",
      "has": "case \"chat_delta\": {"
     }
    ],
@@ -12384,11 +12406,11 @@
    "text": "Server event message.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:537",
+     "at": "server/src/protocol.rs:594",
      "has": "pub struct MessageView"
     },
     {
-     "at": "src/panel/store.ts:205",
+     "at": "src/panel/store.ts:212",
      "has": "case \"message\": {"
     }
    ],
@@ -12407,7 +12429,7 @@
    "text": "Server event conversation.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:456",
+     "at": "server/src/protocol.rs:513",
      "has": "pub struct ConversationView"
     },
     {
@@ -12415,7 +12437,7 @@
      "has": "app.emit("
     },
     {
-     "at": "src/panel/store.ts:170",
+     "at": "src/panel/store.ts:177",
      "has": "case \"conversation\": {"
     }
    ],
@@ -12439,11 +12461,11 @@
      "has": "pub struct ConnectionView"
     },
     {
-     "at": "server/src/app.rs:761",
+     "at": "server/src/app.rs:764",
      "has": "pub fn broadcast_connection"
     },
     {
-     "at": "src/panel/store.ts:147",
+     "at": "src/panel/store.ts:150",
      "has": "case \"connection\":"
     }
    ],
@@ -12466,11 +12488,11 @@
      "has": "pub struct WorldView"
     },
     {
-     "at": "server/src/app.rs:743",
+     "at": "server/src/app.rs:746",
      "has": "pub fn emit_state"
     },
     {
-     "at": "src/panel/store.ts:151",
+     "at": "src/panel/store.ts:154",
      "has": "case \"world_state\":"
     }
    ],
@@ -12491,7 +12513,7 @@
    "text": "Screen message visibility: the server stops holding for hidden screens.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:637",
+     "at": "server/src/protocol.rs:695",
      "has": "Visibility {"
     },
     {
@@ -12519,7 +12541,7 @@
    "text": "Screen message send (text, conversation, attachments).",
    "impl": [
     {
-     "at": "server/src/protocol.rs:640",
+     "at": "server/src/protocol.rs:698",
      "has": "Send {"
     },
     {
@@ -12546,7 +12568,7 @@
    "text": "Screen message send_now: stops the running job and sends at once.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:649",
+     "at": "server/src/protocol.rs:707",
      "has": "SendNow {"
     },
     {
@@ -12573,7 +12595,7 @@
    "text": "Screen message stop.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:658",
+     "at": "server/src/protocol.rs:716",
      "has": "Stop {"
     },
     {
@@ -12600,11 +12622,11 @@
    "text": "Screen message conversation_open: the server sends the streaming answer of that conversation.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:663",
+     "at": "server/src/protocol.rs:721",
      "has": "ConversationOpen {"
     },
     {
-     "at": "server/src/chat.rs:574",
+     "at": "server/src/chat.rs:575",
      "has": "pub fn conversation_open"
     },
     {
@@ -12627,11 +12649,11 @@
    "text": "The snapshot and every event carry the server time.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:628",
+     "at": "server/src/protocol.rs:686",
      "has": "pub struct ServerEnvelope"
     },
     {
-     "at": "server/src/app.rs:717",
+     "at": "server/src/app.rs:720",
      "has": "fn envelope"
     }
    ],
@@ -12648,7 +12670,7 @@
    "text": "The screen computes its clock offset and plays walks and animations on server time.",
    "impl": [
     {
-     "at": "src/panel/store.ts:134",
+     "at": "src/panel/store.ts:136",
      "has": "s.offset ="
     },
     {
@@ -12685,11 +12707,11 @@
    "text": "POST /api/login checks connection and key and sets an HttpOnly, SameSite=Strict cookie.",
    "impl": [
     {
-     "at": "server/src/http.rs:124",
+     "at": "server/src/http.rs:125",
      "has": "async fn login"
     },
     {
-     "at": "server/src/http.rs:71",
+     "at": "server/src/http.rs:72",
      "has": "pub fn session_cookie"
     }
    ],
@@ -12711,11 +12733,11 @@
    "text": "The key is not carried in later requests; the cookie is a random session token.",
    "impl": [
     {
-     "at": "server/src/app.rs:477",
+     "at": "server/src/app.rs:479",
      "has": "pub fn new_session"
     },
     {
-     "at": "server/src/http.rs:79",
+     "at": "server/src/http.rs:80",
      "has": "pub fn signed_in"
     }
    ],
@@ -12732,19 +12754,19 @@
    "text": "The cookie ends with the screen session (no Max-Age) or when the key becomes invalid.",
    "impl": [
     {
-     "at": "server/src/http.rs:75",
+     "at": "server/src/http.rs:76",
      "has": "None ="
     },
     {
-     "at": "server/src/app.rs:926",
+     "at": "server/src/app.rs:929",
      "has": "pub fn end_key_sessions"
     },
     {
-     "at": "server/src/http.rs:71",
+     "at": "server/src/http.rs:72",
      "has": "pub fn session_cookie"
     },
     {
-     "at": "server/src/http.rs:185",
+     "at": "server/src/http.rs:186",
      "has": "[(SET_COOKIE, session_cookie(&app, None))],"
     }
    ],
@@ -12765,15 +12787,15 @@
    "text": "GET /api/connections lists connection names for sign-in.",
    "impl": [
     {
-     "at": "server/src/http.rs:190",
+     "at": "server/src/http.rs:191",
      "has": "async fn connections"
     },
     {
-     "at": "server/src/http.rs:237",
+     "at": "server/src/http.rs:238",
      "has": "pub fn may_see_photo"
     },
     {
-     "at": "server/src/http.rs:223",
+     "at": "server/src/http.rs:224",
      "has": "pub fn from_screen"
     },
     {
@@ -12903,19 +12925,19 @@
    "text": "GET/DELETE /api/activity and GET /api/activity/{id} serve the activity record with the same filters as the activity tool.",
    "impl": [
     {
-     "at": "server/src/http.rs:382",
+     "at": "server/src/http.rs:383",
      "has": "fn query_of"
     },
     {
-     "at": "server/src/http.rs:411",
+     "at": "server/src/http.rs:412",
      "has": "async fn activity_list"
     },
     {
-     "at": "server/src/http.rs:423",
+     "at": "server/src/http.rs:424",
      "has": "async fn activity_one"
     },
     {
-     "at": "server/src/http.rs:434",
+     "at": "server/src/http.rs:435",
      "has": "async fn activity_clear"
     },
     {
@@ -12939,11 +12961,11 @@
    "text": "GET/PATCH /api/settings read and change the person's settings.",
    "impl": [
     {
-     "at": "server/src/http.rs:261",
+     "at": "server/src/http.rs:262",
      "has": "async fn settings"
     },
     {
-     "at": "server/src/http.rs:306",
+     "at": "server/src/http.rs:307",
      "has": "async fn change_settings"
     }
    ],
@@ -13005,19 +13027,19 @@
    "text": "GET /health reports database, hook protocol and per-connection state for monitoring.",
    "impl": [
     {
-     "at": "server/src/http.rs:453",
+     "at": "server/src/http.rs:454",
      "has": "async fn health"
     },
     {
-     "at": "server/src/http.rs:446",
+     "at": "server/src/http.rs:447",
      "has": "let (token, _) = match signed_in(&app,"
     },
     {
-     "at": "server/src/http.rs:455",
+     "at": "server/src/http.rs:456",
      "has": "let database = tokio::time::timeout(Duration::from_millis(app.rules.health_db_ms), check)"
     },
     {
-     "at": "server/src/http.rs:534",
+     "at": "server/src/http.rs:537",
      "has": ".layer(axum::middleware::from_fn(off_worker))"
     }
    ],
@@ -13038,7 +13060,7 @@
    "text": "Need values are shown to the person as numbers on the settings page.",
    "impl": [
     {
-     "at": "server/src/http.rs:261",
+     "at": "server/src/http.rs:262",
      "has": "async fn settings"
     },
     {
@@ -13250,7 +13272,7 @@
      "has": "pub const SOURCE"
     },
     {
-     "at": "server/src/anims.rs:105",
+     "at": "server/src/anims.rs:107",
      "has": "pub fn timing"
     }
    ],
@@ -13291,11 +13313,11 @@
    "text": "A tool turn lasts 2-4 seconds.",
    "impl": [
     {
-     "at": "server/src/rules.rs:217",
+     "at": "server/src/rules.rs:220",
      "has": "tool_turn_min_ms:"
     },
     {
-     "at": "server/src/anims.rs:133",
+     "at": "server/src/anims.rs:135",
      "has": "pub fn problems"
     }
    ],
@@ -13314,7 +13336,7 @@
    "text": "The build fails if any Ek B line has no entry in the list.",
    "impl": [
     {
-     "at": "server/src/anims.rs:133",
+     "at": "server/src/anims.rs:135",
      "has": "pub fn problems"
     },
     {
@@ -13322,7 +13344,7 @@
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:53",
+     "at": "vite.config.ts:55",
      "has": "plugins:"
     },
     {
@@ -14146,7 +14168,7 @@
      "has": "fn search"
     },
     {
-     "at": "server/src/rules.rs:198",
+     "at": "server/src/rules.rs:201",
      "has": "grid_mm:"
     }
    ],
@@ -14167,7 +14189,7 @@
      "has": "pub fn new"
     },
     {
-     "at": "server/src/rules.rs:199",
+     "at": "server/src/rules.rs:202",
      "has": "actor_radius_mm:"
     }
    ],
@@ -14208,7 +14230,7 @@
      "has": "pub fn house"
     },
     {
-     "at": "server/src/app.rs:170",
+     "at": "server/src/app.rs:185",
      "has": "let _"
     }
    ],
@@ -14480,7 +14502,7 @@
    "text": "Search memory, look at a person, search again walks about 4 s in total.",
    "impl": [
     {
-     "at": "server/src/body.rs:1671",
+     "at": "server/src/body.rs:1707",
      "has": "pub fn walk_ms"
     }
    ],
@@ -14497,7 +14519,7 @@
    "text": "Open a received document, read it, search memory, write on the board walks about 37 s.",
    "impl": [
     {
-     "at": "server/src/body.rs:1671",
+     "at": "server/src/body.rs:1707",
      "has": "pub fn walk_ms"
     }
    ],
@@ -14514,7 +14536,7 @@
    "text": "Going between memory and the web, then writing walks about 25 s.",
    "impl": [
     {
-     "at": "server/src/body.rs:1671",
+     "at": "server/src/body.rs:1707",
      "has": "pub fn walk_ms"
     }
    ],
@@ -14531,7 +14553,7 @@
    "text": "The default walking speed is 2 m/s.",
    "impl": [
     {
-     "at": "server/src/rules.rs:207",
+     "at": "server/src/rules.rs:210",
      "has": "walk_speed_mms:"
     }
    ],
@@ -14745,7 +14767,7 @@
    "text": "When the agent writes by itself and the screen is hidden, an OS notification shows.",
    "impl": [
     {
-     "at": "src/panel/store.ts:219",
+     "at": "src/panel/store.ts:226",
      "has": "else if (m.role === \"agent\" && (self || m.origin === \"wake\" || m.origin === \"reach_out\"))"
     },
     {
@@ -14779,7 +14801,7 @@
    "text": "When a trigger answers and the screen is hidden, an OS notification shows.",
    "impl": [
     {
-     "at": "src/panel/store.ts:218",
+     "at": "src/panel/store.ts:225",
      "has": "else if (m.role === \"agent\" && m.origin === \"trigger\")"
     },
     {
@@ -14804,7 +14826,7 @@
    "text": "When an approval is waiting and the screen is hidden, an OS notification shows.",
    "impl": [
     {
-     "at": "src/panel/store.ts:161",
+     "at": "src/panel/store.ts:164",
      "has": "if (hidden) fx.notify = { kind:"
     },
     {
@@ -14870,7 +14892,7 @@
      "has": "pub fn title_of"
     },
     {
-     "at": "server/src/rules.rs:179",
+     "at": "server/src/rules.rs:182",
      "has": "title_chars:"
     }
    ],
@@ -14911,7 +14933,7 @@
    "text": "Connections (address and secret header per profile) default to http://127.0.0.1:7731 and are server settings.",
    "impl": [
     {
-     "at": "server/src/rules.rs:166",
+     "at": "server/src/rules.rs:169",
      "has": "default_base_url:"
     },
     {
@@ -14940,7 +14962,7 @@
    "text": "The listen address defaults to 127.0.0.1 and is a server setting.",
    "impl": [
     {
-     "at": "server/src/rules.rs:163",
+     "at": "server/src/rules.rs:166",
      "has": "listen_host:"
     },
     {
@@ -14971,7 +14993,7 @@
      "has": "pub fn defaults"
     },
     {
-     "at": "server/src/http.rs:317",
+     "at": "server/src/http.rs:318",
      "has": "let Some"
     }
    ],
@@ -14989,11 +15011,11 @@
    "text": "Walk speed defaults to 2 m/s, bounded 0.5-5, set by the person.",
    "impl": [
     {
-     "at": "server/src/rules.rs:207",
+     "at": "server/src/rules.rs:210",
      "has": "walk_speed_mms:"
     },
     {
-     "at": "server/src/http.rs:317",
+     "at": "server/src/http.rs:318",
      "has": "let Some"
     },
     {
@@ -15017,11 +15039,11 @@
    "text": "Item copies default to 4, bounded 1-4, set by the person.",
    "impl": [
     {
-     "at": "server/src/rules.rs:211",
+     "at": "server/src/rules.rs:214",
      "has": "copies:"
     },
     {
-     "at": "server/src/http.rs:317",
+     "at": "server/src/http.rs:318",
      "has": "let Some"
     }
    ],
@@ -15040,7 +15062,7 @@
    "text": "Need fall times default to the 6.1 table, bounded 10 minutes to 7 days, set by the person.",
    "impl": [
     {
-     "at": "server/src/rules.rs:375",
+     "at": "server/src/rules.rs:381",
      "has": "pub const NEED_DECAY_MS"
     },
     {
@@ -15048,7 +15070,7 @@
      "has": "pub fn patch_life"
     },
     {
-     "at": "server/src/rules.rs:245",
+     "at": "server/src/rules.rs:248",
      "has": "decay_min_ms:"
     }
    ],
@@ -15067,7 +15089,7 @@
    "text": "The forced line defaults to 10, bounded 0-24, 0 turns it off.",
    "impl": [
     {
-     "at": "server/src/rules.rs:243",
+     "at": "server/src/rules.rs:246",
      "has": "forced_below:"
     },
     {
@@ -15102,7 +15124,7 @@
      "has": "pub fn valid_wake"
     },
     {
-     "at": "server/src/rules.rs:284",
+     "at": "server/src/rules.rs:290",
      "has": "wake_every:"
     }
    ],
@@ -15122,7 +15144,7 @@
    "text": "Quiet hours default to 22-09 with hours 0-23.",
    "impl": [
     {
-     "at": "server/src/rules.rs:286",
+     "at": "server/src/rules.rs:292",
      "has": "quiet_from:"
     },
     {
@@ -15144,7 +15166,7 @@
    "text": "Summary frequency defaults to 5 answers, bounded 1-50.",
    "impl": [
     {
-     "at": "server/src/rules.rs:272",
+     "at": "server/src/rules.rs:278",
      "has": "summary_every:"
     },
     {
@@ -15167,7 +15189,7 @@
    "text": "Context size defaults to 1,000,000 (owner decision), bounded 200,000-1,000,000.",
    "impl": [
     {
-     "at": "server/src/rules.rs:281",
+     "at": "server/src/rules.rs:287",
      "has": "context_tokens:"
     },
     {
@@ -15202,7 +15224,7 @@
      "has": "show_app_chats INTEGER NOT NULL DEFAULT"
     },
     {
-     "at": "server/src/http.rs:317",
+     "at": "server/src/http.rs:318",
      "has": "let Some"
     }
    ],
@@ -15220,7 +15242,7 @@
    "text": "Pastimes default on with a 1-3 minute gap; can be off or any gap within 1-60 minutes.",
    "impl": [
     {
-     "at": "server/src/rules.rs:256",
+     "at": "server/src/rules.rs:259",
      "has": "leisure_gap_min_ms:"
     },
     {
@@ -15271,11 +15293,11 @@
    "text": "Without hooks (or with permission off) the panel shows the setup warning.",
    "impl": [
     {
-     "at": "server/src/app.rs:1071",
+     "at": "server/src/app.rs:1074",
      "has": "pub fn missed_hooks"
     },
     {
-     "at": "src/panel/conversation.tsx:370",
+     "at": "src/panel/conversation.tsx:375",
      "has": "function Warning"
     }
    ],
@@ -15294,7 +15316,7 @@
    "text": "Without hooks chat still works and its job closes bodiless.",
    "impl": [
     {
-     "at": "server/src/chat.rs:556",
+     "at": "server/src/chat.rs:557",
      "has": "pub(crate) fn check_hooks"
     }
    ],
@@ -15328,11 +15350,11 @@
    "text": "Without hooks there is no tool animation and no note.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:273",
+     "at": "server/src/hooks.rs:302",
      "has": "self.job_start(connection_id, &envelope.job, deadline).await?"
     },
     {
-     "at": "server/src/hooks.rs:380",
+     "at": "server/src/hooks.rs:415",
      "has": "async fn tool_start"
     }
    ],
@@ -15372,11 +15394,11 @@
    "text": "A hook version mismatch shows the same warning with both versions.",
    "impl": [
     {
-     "at": "server/src/app.rs:1048",
+     "at": "server/src/app.rs:1051",
      "has": "pub fn hook_version"
     },
     {
-     "at": "server/src/hooks.rs:221",
+     "at": "server/src/hooks.rs:223",
      "has": "self.hook_version("
     },
     {
@@ -15384,11 +15406,11 @@
      "has": "pub fn version_warning"
     },
     {
-     "at": "server/src/app.rs:217",
+     "at": "server/src/app.rs:218",
      "has": "warning: version_warning(c.their_protocol, rules.hook_protocol)"
     },
     {
-     "at": "server/src/hooks.rs:162",
+     "at": "server/src/hooks.rs:164",
      "has": "\"protocol\": { \"type\": \"integer\" }"
     }
    ],
@@ -15406,11 +15428,11 @@
    "text": "If our API job streams or ends without hook_job_start, hooks count as off for it, it runs bodiless and the reconnect warning shows.",
    "impl": [
     {
-     "at": "server/src/chat.rs:552",
+     "at": "server/src/chat.rs:557",
      "has": "pub(crate) fn check_hooks"
     },
     {
-     "at": "server/src/app.rs:1071",
+     "at": "server/src/app.rs:1074",
      "has": "pub fn missed_hooks"
     }
    ],
@@ -15427,7 +15449,7 @@
    "text": "If the request ends in an error, no reconnect warning is raised.",
    "impl": [
     {
-     "at": "server/src/chat.rs:893",
+     "at": "server/src/chat.rs:890",
      "has": "Streamed:"
     }
    ],
@@ -15444,7 +15466,7 @@
    "text": "The first hook event clears the warning.",
    "impl": [
     {
-     "at": "server/src/app.rs:993",
+     "at": "server/src/app.rs:996",
      "has": "pub fn hook_contact"
     }
    ],
@@ -15499,7 +15521,7 @@
      "has": "let done = tokio::time::timeout_at(deadline, &mut running)"
     },
     {
-     "at": "server/src/hooks.rs:326",
+     "at": "server/src/hooks.rs:328",
      "has": "pub async fn job_start"
     }
    ],
@@ -15519,7 +15541,7 @@
    "text": "A tool start from an unknown job creates the job from the event's data.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:475",
+     "at": "server/src/hooks.rs:518",
      "has": "pub fn ensure_job"
     }
    ],
@@ -15537,7 +15559,7 @@
    "text": "A repeated event_id gets the first answer again without re-running.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:286",
+     "at": "server/src/hooks.rs:288",
      "has": "let earlier"
     },
     {
@@ -15545,7 +15567,7 @@
      "has": "pub fn event_answer"
     },
     {
-     "at": "server/src/app.rs:587",
+     "at": "server/src/app.rs:589",
      "has": "if all.get(event_id).is_some_and(|gate| Arc::strong_count(gate) == 1)"
     }
    ],
@@ -15563,7 +15585,7 @@
    "text": "When a job ends with tools still open, they close as cancelled and their copies are released.",
    "impl": [
     {
-     "at": "server/src/app.rs:1154",
+     "at": "server/src/app.rs:1157",
      "has": "pub fn finish_job"
     }
    ],
@@ -15581,11 +15603,11 @@
    "text": "Without hook_job_end, our API job closes when its HTTP request ends.",
    "impl": [
     {
-     "at": "server/src/chat.rs:791",
+     "at": "server/src/chat.rs:788",
      "has": "let _"
     },
     {
-     "at": "server/src/memory.rs:516",
+     "at": "server/src/memory.rs:517",
      "has": "let _"
     }
    ],
@@ -15602,15 +15624,15 @@
    "text": "Otherwise the job closes when BlackShard has not answered for 30 seconds.",
    "impl": [
     {
-     "at": "server/src/app.rs:1069",
+     "at": "server/src/app.rs:1107",
      "has": "pub fn check_alive"
     },
     {
-     "at": "server/src/app.rs:1142",
+     "at": "server/src/app.rs:1180",
      "has": "pub fn close_orphans"
     },
     {
-     "at": "server/src/rules.rs:169",
+     "at": "server/src/rules.rs:172",
      "has": "liveness_dead_ms:"
     }
    ],
@@ -15631,7 +15653,7 @@
      "has": "pub fn unbody_running"
     },
     {
-     "at": "server/src/app.rs:191",
+     "at": "server/src/app.rs:192",
      "has": "store:"
     }
    ],
@@ -15648,7 +15670,7 @@
    "text": "A once-a-minute sweep frees copies owned by no living job.",
    "impl": [
     {
-     "at": "server/src/body.rs:1611",
+     "at": "server/src/body.rs:1647",
      "has": "pub fn body_sweep"
     },
     {
@@ -15656,7 +15678,7 @@
      "has": "let every"
     },
     {
-     "at": "server/src/rules.rs:219",
+     "at": "server/src/rules.rs:222",
      "has": "body_sweep_every_ms:"
     }
    ],
@@ -15677,7 +15699,7 @@
      "has": "let files"
     },
     {
-     "at": "server/src/hooks.rs:247",
+     "at": "server/src/hooks.rs:249",
      "has": "async fn hook"
     },
     {
@@ -15704,7 +15726,7 @@
      "has": "pub fn write"
     },
     {
-     "at": "server/src/hooks.rs:232",
+     "at": "server/src/hooks.rs:234",
      "has": "self.note("
     },
     {
@@ -15728,11 +15750,11 @@
    "text": "/health reports database health.",
    "impl": [
     {
-     "at": "server/src/http.rs:453",
+     "at": "server/src/http.rs:454",
      "has": "async fn health"
     },
     {
-     "at": "server/src/http.rs:446",
+     "at": "server/src/http.rs:447",
      "has": "let (token, _) = match signed_in(&app,"
     }
    ],
@@ -15752,11 +15774,11 @@
    "text": "/health reports whether each connection's BlackShard API answers.",
    "impl": [
     {
-     "at": "server/src/http.rs:462",
+     "at": "server/src/http.rs:463",
      "has": "let links"
     },
     {
-     "at": "server/src/http.rs:446",
+     "at": "server/src/http.rs:447",
      "has": "let (token, _) = match signed_in(&app,"
     }
    ],
@@ -15775,15 +15797,15 @@
    "text": "/health reports each connection's MCP/hook link state.",
    "impl": [
     {
-     "at": "server/src/http.rs:465",
+     "at": "server/src/http.rs:466",
      "has": ".map(|l| json!({ \"connection_id\": l.id,"
     },
     {
-     "at": "server/src/app.rs:596",
+     "at": "server/src/app.rs:598",
      "has": "pub fn hook_state"
     },
     {
-     "at": "server/src/http.rs:446",
+     "at": "server/src/http.rs:447",
      "has": "let (token, _) = match signed_in(&app,"
     }
    ],
@@ -15801,11 +15823,11 @@
    "text": "/health reports the hook version.",
    "impl": [
     {
-     "at": "server/src/http.rs:465",
+     "at": "server/src/http.rs:466",
      "has": ".map(|l| json!({ \"connection_id\": l.id,"
     },
     {
-     "at": "server/src/http.rs:446",
+     "at": "server/src/http.rs:447",
      "has": "let (token, _) = match signed_in(&app,"
     }
    ],
@@ -15828,7 +15850,7 @@
      "has": "pub fn held"
     },
     {
-     "at": "server/src/hooks.rs:456",
+     "at": "server/src/hooks.rs:499",
      "has": "self.metrics.held("
     }
    ],
@@ -15867,7 +15889,7 @@
    "text": "A metric for API errors.",
    "impl": [
     {
-     "at": "server/src/chat.rs:750",
+     "at": "server/src/chat.rs:755",
      "has": "self.metrics.api_error("
     },
     {
@@ -15909,7 +15931,7 @@
    "text": "A metric for tokens per person.",
    "impl": [
     {
-     "at": "server/src/chat.rs:535",
+     "at": "server/src/chat.rs:536",
      "has": ".tokens(&person,"
     },
     {
@@ -16003,7 +16025,7 @@
    "text": "The world is added as an external MCP server with the 'report job and tool steps' permission; the world shows a warning while hooks are missing.",
    "impl": [
     {
-     "at": "server/src/app.rs:993",
+     "at": "server/src/app.rs:996",
      "has": "pub fn hook_contact"
     },
     {
@@ -16025,11 +16047,11 @@
    "text": "If the address changes, BlackShard turns the permission off and it must be turned on again; the world then asks to reconnect.",
    "impl": [
     {
-     "at": "server/src/app.rs:1071",
+     "at": "server/src/app.rs:1074",
      "has": "pub fn missed_hooks"
     },
     {
-     "at": "server/src/app.rs:1244",
+     "at": "server/src/app.rs:1247",
      "has": "pub fn retoken_link"
     },
     {
@@ -16057,11 +16079,11 @@
    "text": "BlackShard opens two MCP sessions (hooks and ordinary tools); the server counts both as one connection.",
    "impl": [
     {
-     "at": "server/src/http.rs:103",
+     "at": "server/src/http.rs:104",
      "has": "async fn mcp_gate"
     },
     {
-     "at": "server/src/app.rs:336",
+     "at": "server/src/app.rs:338",
      "has": "pub fn connection_for_token"
     }
    ],
@@ -16096,7 +16118,7 @@
    "text": "The key's 'keep chats' setting stays off, otherwise world chats are stored twice in BlackShard.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:378",
+     "at": "src/panel/strings.ts:379",
      "has": "stepPersonMore:"
     }
    ],
@@ -16154,7 +16176,7 @@
      "has": "HookState::Linked if link.their_protocol.is_none() => CheckState::Waiting"
     },
     {
-     "at": "server/src/app.rs:1053",
+     "at": "server/src/app.rs:1056",
      "has": "link.their_protocol = theirs;"
     }
    ],
@@ -16252,11 +16274,11 @@
    "text": "Hidden screen: 20 tools held under 1 s total; the three 16.2 example jobs within 10%; all stand points connected; no box overlaps; no path closer than 0.3 m.",
    "impl": [
     {
-     "at": "server/src/body.rs:1542",
+     "at": "server/src/body.rs:1578",
      "has": "pub fn body_visibility"
     },
     {
-     "at": "server/src/body.rs:1671",
+     "at": "server/src/body.rs:1707",
      "has": "pub fn walk_ms"
     },
     {
@@ -16489,7 +16511,7 @@
      "has": "pub fn unbody_running"
     },
     {
-     "at": "server/src/app.rs:182",
+     "at": "server/src/app.rs:183",
      "has": "pub fn new"
     }
    ],
@@ -16506,11 +16528,11 @@
    "text": "An 11-minute hold does not error (keep-alive lines keep the hook stream open).",
    "impl": [
     {
-     "at": "server/src/http.rs:477",
+     "at": "server/src/http.rs:478",
      "has": ".with_sse_keep_alive(Some(Duration::from"
     },
     {
-     "at": "server/src/rules.rs:176",
+     "at": "server/src/rules.rs:179",
      "has": "mcp_keep_alive_ms:"
     }
    ],
@@ -16658,11 +16680,11 @@
    "text": "Wrong MCP header gets 401; one person's key can't open another's world; a revoked key can't; a new key for the same person moves to the same world after the first message.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:610",
+     "at": "server/src/hooks.rs:662",
      "has": "return Ok(failed(Code::McpUnauthorized,"
     },
     {
-     "at": "server/src/http.rs:87",
+     "at": "server/src/http.rs:88",
      "has": "error:"
     }
    ],
@@ -16703,11 +16725,11 @@
    "text": "BlackShard without hooks: a warning appears and chat still works.",
    "impl": [
     {
-     "at": "server/src/app.rs:1078",
+     "at": "server/src/app.rs:1081",
      "has": "let next"
     },
     {
-     "at": "server/src/app.rs:598",
+     "at": "server/src/app.rs:600",
      "has": "Some(Code::HooksSetup |"
     }
    ],
@@ -16746,7 +16768,7 @@
      "has": "async fn live"
     },
     {
-     "at": "server/src/rules.rs:473",
+     "at": "server/src/rules.rs:479",
      "has": "pub const NONE_AFFECTED"
     }
    ],
@@ -16889,7 +16911,7 @@
      "has": "fn agent_job"
     },
     {
-     "at": "server/src/body.rs:1445",
+     "at": "server/src/body.rs:1481",
      "has": "pub fn body_talk"
     },
     {
@@ -16964,7 +16986,7 @@
    "text": "After 24 h of engine idling, the default activity call still shows tools and need activities with the right hidden count.",
    "impl": [
     {
-     "at": "server/src/activity.rs:588",
+     "at": "server/src/activity.rs:590",
      "has": "let hidden_idle"
     }
    ],
@@ -16981,11 +17003,11 @@
    "text": "On a computer whose clock is 10 minutes ahead the character appears where the server has it.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:630",
+     "at": "server/src/protocol.rs:688",
      "has": "pub server_time: i64,"
     },
     {
-     "at": "server/src/body.rs:1589",
+     "at": "server/src/body.rs:1625",
      "has": "pub fn actor_position"
     },
     {
@@ -17096,7 +17118,7 @@
    "text": "An answer streamed without hooks appears, a reconnect warning shows, nothing is stuck, and the next hooked job clears the warning.",
    "impl": [
     {
-     "at": "server/src/app.rs:1078",
+     "at": "server/src/app.rs:1081",
      "has": "let next"
     }
    ],
@@ -17139,7 +17161,7 @@
      "has": "let external"
     },
     {
-     "at": "server/src/rules.rs:449",
+     "at": "server/src/rules.rs:455",
      "has": "pub const PLASMA_CORE"
     }
    ],
@@ -17157,7 +17179,7 @@
    "text": "Need label sentences follow the 6.2 table (four bands per need, Turkish and English).",
    "impl": [
     {
-     "at": "server/src/text.rs:292",
+     "at": "server/src/text.rs:299",
      "has": "pub const NEED_LABELS"
     },
     {
@@ -17179,11 +17201,11 @@
    "text": "The world closes 30 s after the last screen goes away.",
    "impl": [
     {
-     "at": "server/src/rules.rs:171",
+     "at": "server/src/rules.rs:174",
      "has": "screen_grace_ms:"
     },
     {
-     "at": "server/src/app.rs:625",
+     "at": "server/src/app.rs:647",
      "has": "let grace"
     }
    ],
@@ -17201,7 +17223,7 @@
    "text": "A clock gap over 60 s counts as computer sleep (closed time).",
    "impl": [
     {
-     "at": "server/src/rules.rs:260",
+     "at": "server/src/rules.rs:263",
      "has": "clock_gap_ms:"
     },
     {
@@ -17225,7 +17247,7 @@
    "text": "After stop, the server waits 5 s for BlackShard's job end before closing the job itself.",
    "impl": [
     {
-     "at": "server/src/rules.rs:222",
+     "at": "server/src/rules.rs:225",
      "has": "stop_wait_ms:"
     },
     {
@@ -17247,11 +17269,11 @@
    "text": "After 3 wake errors in a row the wake interval stretches to 30 minutes.",
    "impl": [
     {
-     "at": "server/src/rules.rs:291",
+     "at": "server/src/rules.rs:297",
      "has": "wake_errors:"
     },
     {
-     "at": "server/src/rules.rs:292",
+     "at": "server/src/rules.rs:298",
      "has": "wake_backoff_ms:"
     },
     {
@@ -17273,7 +17295,7 @@
    "text": "The persona share is estimated as 60,000 tokens until the first measurement.",
    "impl": [
     {
-     "at": "server/src/rules.rs:280",
+     "at": "server/src/rules.rs:286",
      "has": "persona_tokens:"
     },
     {
@@ -17294,11 +17316,11 @@
    "text": "One tool animation turn lasts 2 to 4 seconds.",
    "impl": [
     {
-     "at": "server/src/rules.rs:217",
+     "at": "server/src/rules.rs:220",
      "has": "tool_turn_min_ms:"
     },
     {
-     "at": "server/src/rules.rs:218",
+     "at": "server/src/rules.rs:221",
      "has": "tool_turn_max_ms:"
     },
     {
@@ -17526,15 +17548,15 @@
    "text": "Pastime durations follow 7.3 and engine pastimes are 1-3 minutes apart.",
    "impl": [
     {
-     "at": "server/src/rules.rs:395",
+     "at": "server/src/rules.rs:401",
      "has": "pub const LEISURE_MS"
     },
     {
-     "at": "server/src/rules.rs:256",
+     "at": "server/src/rules.rs:259",
      "has": "leisure_gap_min_ms:"
     },
     {
-     "at": "server/src/rules.rs:257",
+     "at": "server/src/rules.rs:260",
      "has": "leisure_gap_max_ms:"
     }
    ],
@@ -17590,7 +17612,7 @@
    "text": "Life state is written every 5 seconds and on every change.",
    "impl": [
     {
-     "at": "server/src/rules.rs:261",
+     "at": "server/src/rules.rs:264",
      "has": "life_write_ms:"
     },
     {
@@ -17612,11 +17634,11 @@
    "text": "Unavailable BlackShard API calls are retried after 2, 5 and 15 seconds.",
    "impl": [
     {
-     "at": "server/src/rules.rs:226",
+     "at": "server/src/rules.rs:229",
      "has": "unavailable_retry_ms:"
     },
     {
-     "at": "server/src/chat.rs:715",
+     "at": "server/src/chat.rs:721",
      "has": "if *status =="
     }
    ],
@@ -17655,7 +17677,7 @@
      "has": "Err(rusqlite::Error::SqliteFailure(e,"
     },
     {
-     "at": "server/src/http.rs:48",
+     "at": "server/src/http.rs:49",
      "has": "Code::AppChatsTaken | Code::CollectiveRefused"
     }
    ],
@@ -17695,11 +17717,11 @@
    "text": "The MCP endpoint requires a secret header, and listening beyond loopback requires TLS.",
    "impl": [
     {
-     "at": "server/src/http.rs:103",
+     "at": "server/src/http.rs:104",
      "has": "async fn mcp_gate"
     },
     {
-     "at": "server/src/http.rs:567",
+     "at": "server/src/http.rs:570",
      "has": "pub struct TlsListener"
     },
     {
@@ -17721,7 +17743,7 @@
    "text": "List rows show 300 characters; the whole record comes by id.",
    "impl": [
     {
-     "at": "server/src/rules.rs:266",
+     "at": "server/src/rules.rs:269",
      "has": "preview_chars:"
     },
     {
@@ -17774,11 +17796,11 @@
    "text": "An app_chat job ranks after world chat and before triggers.",
    "impl": [
     {
-     "at": "server/src/rules.rs:187",
+     "at": "server/src/rules.rs:190",
      "has": "priority_app_chat:"
     },
     {
-     "at": "server/src/rules.rs:503",
+     "at": "server/src/rules.rs:511",
      "has": "assert!(RULES.priority_chat <"
     },
     {
@@ -17843,15 +17865,15 @@
    "text": "Failed key attempts are limited to 5 per minute.",
    "impl": [
     {
-     "at": "server/src/rules.rs:174",
+     "at": "server/src/rules.rs:177",
      "has": "login_failures:"
     },
     {
-     "at": "server/src/rules.rs:175",
+     "at": "server/src/rules.rs:178",
      "has": "login_window_ms:"
     },
     {
-     "at": "server/src/app.rs:449",
+     "at": "server/src/app.rs:466",
      "has": "let window"
     }
    ],
@@ -17869,7 +17891,7 @@
    "text": "Out of scope: phone app, voice chat, message editing, regenerating an answer.",
    "impl": [
     {
-     "at": "server/src/http.rs:474",
+     "at": "server/src/http.rs:475",
      "has": "pub fn router"
     },
     {
@@ -17893,11 +17915,11 @@
    "text": "BlackShard is polled every 10 s and counted down after 30 s of silence.",
    "impl": [
     {
-     "at": "server/src/rules.rs:168",
+     "at": "server/src/rules.rs:171",
      "has": "liveness_every_ms:"
     },
     {
-     "at": "server/src/rules.rs:169",
+     "at": "server/src/rules.rs:172",
      "has": "liveness_dead_ms:"
     },
     {
@@ -17905,7 +17927,7 @@
      "has": "let every"
     },
     {
-     "at": "server/src/app.rs:1070",
+     "at": "server/src/app.rs:1108",
      "has": "let dead"
     }
    ],
@@ -17923,7 +17945,7 @@
    "text": "Attached files may total at most 45 MB.",
    "impl": [
     {
-     "at": "server/src/rules.rs:235",
+     "at": "server/src/rules.rs:238",
      "has": "attachments_total_bytes:"
     },
     {
@@ -17947,7 +17969,7 @@
    "text": "Needs start at 100.",
    "impl": [
     {
-     "at": "server/src/rules.rs:242",
+     "at": "server/src/rules.rs:245",
      "has": "need_full:"
     },
     {
@@ -18026,7 +18048,7 @@
    "text": "0.1 m path grid, doors never make the walk wait, cut walls 0.35 m, see-through boards, translucent occluding items.",
    "impl": [
     {
-     "at": "server/src/rules.rs:198",
+     "at": "server/src/rules.rs:201",
      "has": "grid_mm:"
     },
     {
@@ -18062,7 +18084,7 @@
    "text": "Corridor pastime durations follow 7.3.",
    "impl": [
     {
-     "at": "server/src/rules.rs:395",
+     "at": "server/src/rules.rs:401",
      "has": "pub const LEISURE_MS"
     }
    ],
@@ -18085,7 +18107,7 @@
      "has": "fn agent_job"
     },
     {
-     "at": "server/src/body.rs:1445",
+     "at": "server/src/body.rs:1481",
      "has": "pub fn body_talk"
     },
     {
@@ -18111,7 +18133,7 @@
    "text": "Moves have enter, loop and exit parts, and a cut exit (standing up) takes at most 1 second.",
    "impl": [
     {
-     "at": "server/src/rules.rs:214",
+     "at": "server/src/rules.rs:217",
      "has": "exit_cut_ms:"
     },
     {
@@ -18191,7 +18213,7 @@
    "text": "Engine pastimes are hidden from the default activity list.",
    "impl": [
     {
-     "at": "server/src/activity.rs:588",
+     "at": "server/src/activity.rs:590",
      "has": "let hidden_idle"
     }
    ],
@@ -18210,15 +18232,15 @@
    "text": "Activity window, HTTP endpoints, cookie and server time follow 9.1 and 15.",
    "impl": [
     {
-     "at": "server/src/http.rs:491",
+     "at": "server/src/http.rs:492",
      "has": ".route(\"/api/activity\","
     },
     {
-     "at": "server/src/rules.rs:427",
+     "at": "server/src/rules.rs:433",
      "has": "pub const COOKIE"
     },
     {
-     "at": "server/src/protocol.rs:630",
+     "at": "server/src/protocol.rs:688",
      "has": "pub server_time: i64,"
     }
    ],
@@ -18301,11 +18323,11 @@
    "text": "Conversations and the activity log can be deleted.",
    "impl": [
     {
-     "at": "server/src/http.rs:491",
+     "at": "server/src/http.rs:492",
      "has": ".route(\"/api/activity\","
     },
     {
-     "at": "server/src/http.rs:495",
+     "at": "server/src/http.rs:496",
      "has": ".route(\"/api/conversations/{id}\","
     }
    ],
@@ -18326,19 +18348,19 @@
    "text": "Lists page 20 by default, at most 100.",
    "impl": [
     {
-     "at": "server/src/rules.rs:232",
+     "at": "server/src/rules.rs:235",
      "has": "page_default:"
     },
     {
-     "at": "server/src/rules.rs:233",
+     "at": "server/src/rules.rs:236",
      "has": "page_max:"
     },
     {
-     "at": "server/src/rules.rs:264",
+     "at": "server/src/rules.rs:267",
      "has": "list_limit:"
     },
     {
-     "at": "server/src/rules.rs:265",
+     "at": "server/src/rules.rs:268",
      "has": "list_limit_max:"
     }
    ],
@@ -18401,7 +18423,7 @@
      "has": "\"id\": \"idle\""
     },
     {
-     "at": "src/anim/kits/general.ts:77",
+     "at": "src/anim/kits/general.ts:78",
      "has": "id: \"idle\","
     }
    ],
@@ -18432,7 +18454,7 @@
      "has": "\"id\": \"walk\""
     },
     {
-     "at": "src/anim/kits/general.ts:110",
+     "at": "src/anim/kits/general.ts:111",
      "has": "id: \"walk\","
     },
     {
@@ -18475,11 +18497,11 @@
      "has": "\"id\": \"stretch\""
     },
     {
-     "at": "src/anim/kits/general.ts:219",
+     "at": "src/anim/kits/general.ts:220",
      "has": "id: \"stretch\","
     },
     {
-     "at": "server/src/anims.rs:27",
+     "at": "server/src/anims.rs:28",
      "has": "pub const GENERAL"
     },
     {
@@ -18521,7 +18543,7 @@
      "has": "\"id\": \"think\""
     },
     {
-     "at": "src/anim/kits/general.ts:238",
+     "at": "src/anim/kits/general.ts:239",
      "has": "id: \"think\","
     },
     {
@@ -18562,7 +18584,7 @@
      "has": "\"id\": \"talk\""
     },
     {
-     "at": "src/anim/kits/general.ts:268",
+     "at": "src/anim/kits/general.ts:269",
      "has": "id: \"talk\","
     },
     {
@@ -18604,7 +18626,7 @@
      "has": "\"id\": \"queue\""
     },
     {
-     "at": "src/anim/kits/general.ts:297",
+     "at": "src/anim/kits/general.ts:298",
      "has": "id: \"queue\","
     },
     {
@@ -18645,7 +18667,7 @@
      "has": "\"id\": \"approval\""
     },
     {
-     "at": "src/anim/kits/general.ts:329",
+     "at": "src/anim/kits/general.ts:330",
      "has": "id: \"approval\","
     },
     {
@@ -18686,11 +18708,11 @@
      "has": "const general"
     },
     {
-     "at": "assets/animations.json:12",
+     "at": "assets/animations.json:13",
      "has": "\"id\": \"error\""
     },
     {
-     "at": "src/anim/kits/general.ts:353",
+     "at": "src/anim/kits/general.ts:378",
      "has": "id: \"error\","
     },
     {
@@ -18721,11 +18743,11 @@
      "has": "const general"
     },
     {
-     "at": "assets/animations.json:13",
+     "at": "assets/animations.json:14",
      "has": "\"id\": \"denied\""
     },
     {
-     "at": "src/anim/kits/general.ts:378",
+     "at": "src/anim/kits/general.ts:403",
      "has": "id: \"denied\","
     }
    ],
@@ -18752,11 +18774,11 @@
      "has": "const general"
     },
     {
-     "at": "assets/animations.json:14",
+     "at": "assets/animations.json:15",
      "has": "\"id\": \"stopped\""
     },
     {
-     "at": "src/anim/kits/general.ts:414",
+     "at": "src/anim/kits/general.ts:439",
      "has": "id: \"stopped\","
     }
    ],
@@ -18786,35 +18808,35 @@
      "has": "[\"sit_brief.bench\", \"bench\"],"
     },
     {
-     "at": "assets/animations.json:16",
+     "at": "assets/animations.json:17",
      "has": "\"id\": \"yawn\""
     },
     {
-     "at": "src/anim/kits/general.ts:560",
+     "at": "src/anim/kits/general.ts:585",
      "has": "id: \"yawn\","
     },
     {
-     "at": "src/anim/kits/general.ts:611",
+     "at": "src/anim/kits/general.ts:636",
      "has": "id: \"look_around\","
     },
     {
-     "at": "src/anim/kits/general.ts:688",
+     "at": "src/anim/kits/general.ts:713",
      "has": "id: \"hands_in_pockets\","
     },
     {
-     "at": "src/anim/kits/general.ts:733",
+     "at": "src/anim/kits/general.ts:758",
      "has": "id: \"sit_brief.bench\","
     },
     {
-     "at": "src/anim/kits/general.ts:772",
+     "at": "src/anim/kits/general.ts:797",
      "has": "id: \"sit_brief.sofa\","
     },
     {
-     "at": "src/anim/kits/general.ts:750",
+     "at": "src/anim/kits/general.ts:775",
      "has": "id: \"sit_brief.window_seat\","
     },
     {
-     "at": "server/src/rules.rs:354",
+     "at": "server/src/rules.rs:360",
      "has": "pub const BEAT_WEIGHTS: [(&str, u32); 9] = ["
     },
     {
@@ -18869,7 +18891,7 @@
      "has": "[\"eat\", \"synthesizer_food\"],"
     },
     {
-     "at": "assets/animations.json:22",
+     "at": "assets/animations.json:23",
      "has": "\"id\": \"eat\""
     },
     {
@@ -18904,7 +18926,7 @@
      "has": "[\"drink\", \"synthesizer_food\"],"
     },
     {
-     "at": "assets/animations.json:23",
+     "at": "assets/animations.json:24",
      "has": "\"id\": \"drink\""
     },
     {
@@ -18937,7 +18959,7 @@
      "has": "[\"coffee\", \"coffee_machine\"],"
     },
     {
-     "at": "assets/animations.json:35",
+     "at": "assets/animations.json:36",
      "has": "\"id\": \"coffee\""
     },
     {
@@ -18970,7 +18992,7 @@
      "has": "[\"snack\", \"fridge\"],"
     },
     {
-     "at": "assets/animations.json:36",
+     "at": "assets/animations.json:37",
      "has": "\"id\": \"snack\""
     },
     {
@@ -19002,7 +19024,7 @@
      "has": "[\"fruit\", \"kitchen_island\"],"
     },
     {
-     "at": "assets/animations.json:37",
+     "at": "assets/animations.json:38",
      "has": "\"id\": \"fruit\""
     },
     {
@@ -19034,7 +19056,7 @@
      "has": "[\"lounge\", \"sofa\"],"
     },
     {
-     "at": "assets/animations.json:38",
+     "at": "assets/animations.json:39",
      "has": "\"id\": \"lounge\""
     },
     {
@@ -19066,7 +19088,7 @@
      "has": "[\"spin\", \"swivel_chair\"],"
     },
     {
-     "at": "assets/animations.json:39",
+     "at": "assets/animations.json:40",
      "has": "\"id\": \"spin\""
     },
     {
@@ -19098,7 +19120,7 @@
      "has": "[\"puzzle\", \"coffee_table\"],"
     },
     {
-     "at": "assets/animations.json:40",
+     "at": "assets/animations.json:41",
      "has": "\"id\": \"puzzle\""
     },
     {
@@ -19130,7 +19152,7 @@
      "has": "[\"music\", \"music_player\"],"
     },
     {
-     "at": "assets/animations.json:41",
+     "at": "assets/animations.json:42",
      "has": "\"id\": \"music\""
     },
     {
@@ -19162,7 +19184,7 @@
      "has": "[\"stargaze\", \"glass_wall\"],"
     },
     {
-     "at": "assets/animations.json:42",
+     "at": "assets/animations.json:43",
      "has": "\"id\": \"stargaze\""
     },
     {
@@ -19195,7 +19217,7 @@
      "has": "[\"plants\", \"plant_wall\"],"
     },
     {
-     "at": "assets/animations.json:43",
+     "at": "assets/animations.json:44",
      "has": "\"id\": \"plants\""
     },
     {
@@ -19227,7 +19249,7 @@
      "has": "[\"handheld\", \"armchair\"],"
     },
     {
-     "at": "assets/animations.json:44",
+     "at": "assets/animations.json:45",
      "has": "\"id\": \"handheld\""
     },
     {
@@ -19259,7 +19281,7 @@
      "has": "[\"read\", \"bookshelf\"],"
     },
     {
-     "at": "assets/animations.json:45",
+     "at": "assets/animations.json:46",
      "has": "\"id\": \"read\""
     },
     {
@@ -19294,7 +19316,7 @@
      "has": "[\"wine\", \"wine_corner\"],"
     },
     {
-     "at": "assets/animations.json:46",
+     "at": "assets/animations.json:47",
      "has": "\"id\": \"wine\""
     },
     {
@@ -19327,7 +19349,7 @@
      "has": "[\"wardrobe\", \"wardrobe\"],"
     },
     {
-     "at": "assets/animations.json:47",
+     "at": "assets/animations.json:48",
      "has": "\"id\": \"wardrobe\""
     },
     {
@@ -19358,7 +19380,7 @@
      "has": "[\"mirror\", \"mirror\"],"
     },
     {
-     "at": "assets/animations.json:48",
+     "at": "assets/animations.json:49",
      "has": "\"id\": \"mirror\""
     },
     {
@@ -19389,7 +19411,7 @@
      "has": "[\"aquarium\", \"aquarium\"],"
     },
     {
-     "at": "assets/animations.json:49",
+     "at": "assets/animations.json:50",
      "has": "\"id\": \"aquarium\""
     },
     {
@@ -19420,7 +19442,7 @@
      "has": "[\"swing\", \"hanging_chair\"],"
     },
     {
-     "at": "assets/animations.json:50",
+     "at": "assets/animations.json:51",
      "has": "\"id\": \"swing\""
     },
     {
@@ -19451,7 +19473,7 @@
      "has": "[\"telescope\", \"telescope\"],"
     },
     {
-     "at": "assets/animations.json:51",
+     "at": "assets/animations.json:52",
      "has": "\"id\": \"telescope\""
     },
     {
@@ -19482,7 +19504,7 @@
      "has": "[\"laundry\", \"washing_machine\"],"
     },
     {
-     "at": "assets/animations.json:52",
+     "at": "assets/animations.json:53",
      "has": "\"id\": \"laundry\""
     },
     {
@@ -19513,7 +19535,7 @@
      "has": "[\"chess\", \"chess_table\"],"
     },
     {
-     "at": "assets/animations.json:53",
+     "at": "assets/animations.json:54",
      "has": "\"id\": \"chess\""
     },
     {
@@ -19549,7 +19571,7 @@
      "has": "[\"planet\", \"planet_model\"],"
     },
     {
-     "at": "assets/animations.json:54",
+     "at": "assets/animations.json:55",
      "has": "\"id\": \"planet\""
     },
     {
@@ -19581,7 +19603,7 @@
      "has": "[\"gallery\", \"gallery\"],"
     },
     {
-     "at": "assets/animations.json:55",
+     "at": "assets/animations.json:56",
      "has": "\"id\": \"gallery\""
     },
     {
@@ -19613,7 +19635,7 @@
      "has": "[\"garden\", \"garden_bench\"],"
     },
     {
-     "at": "assets/animations.json:56",
+     "at": "assets/animations.json:57",
      "has": "\"id\": \"garden\""
     },
     {
@@ -19645,7 +19667,7 @@
      "has": "[\"water_wall\", \"water_wall\"],"
     },
     {
-     "at": "assets/animations.json:57",
+     "at": "assets/animations.json:58",
      "has": "\"id\": \"water_wall\""
     },
     {
@@ -19678,7 +19700,7 @@
      "has": "[\"showcase\", \"showcase\"],"
     },
     {
-     "at": "assets/animations.json:58",
+     "at": "assets/animations.json:59",
      "has": "\"id\": \"showcase\""
     },
     {
@@ -19710,7 +19732,7 @@
      "has": "[\"sculpture\", \"sculpture\"],"
     },
     {
-     "at": "assets/animations.json:59",
+     "at": "assets/animations.json:60",
      "has": "\"id\": \"sculpture\""
     },
     {
@@ -19742,7 +19764,7 @@
      "has": "[\"window_seat\", \"window_seat\"],"
     },
     {
-     "at": "assets/animations.json:60",
+     "at": "assets/animations.json:61",
      "has": "\"id\": \"window_seat\""
     },
     {
@@ -19775,7 +19797,7 @@
      "has": "[\"bench\", \"bench\"],"
     },
     {
-     "at": "assets/animations.json:61",
+     "at": "assets/animations.json:62",
      "has": "\"id\": \"bench\""
     },
     {
@@ -19807,7 +19829,7 @@
      "has": "[\"console\", \"console\"],"
     },
     {
-     "at": "assets/animations.json:62",
+     "at": "assets/animations.json:63",
      "has": "\"id\": \"console\""
     },
     {
@@ -19840,7 +19862,7 @@
      "has": "[\"planter\", \"planter\"],"
     },
     {
-     "at": "assets/animations.json:63",
+     "at": "assets/animations.json:64",
      "has": "\"id\": \"planter\""
     },
     {
@@ -19872,7 +19894,7 @@
      "has": "[\"sleep\", \"bed\"],"
     },
     {
-     "at": "assets/animations.json:24",
+     "at": "assets/animations.json:25",
      "has": "\"id\": \"sleep\""
     },
     {
@@ -19913,7 +19935,7 @@
      "has": "[\"shower\", \"shower\"],"
     },
     {
-     "at": "assets/animations.json:25",
+     "at": "assets/animations.json:26",
      "has": "\"id\": \"shower\""
     },
     {
@@ -19951,7 +19973,7 @@
      "has": "[\"brush\", \"washbasin\"],"
     },
     {
-     "at": "assets/animations.json:26",
+     "at": "assets/animations.json:27",
      "has": "\"id\": \"brush\""
     },
     {
@@ -20018,7 +20040,7 @@
      "has": "[\"exercise.pull_up\", \"pull_up_bar\"],"
     },
     {
-     "at": "assets/animations.json:28",
+     "at": "assets/animations.json:29",
      "has": "\"id\": \"exercise.pull_up\""
     },
     {
@@ -20049,7 +20071,7 @@
      "has": "[\"exercise.weights\", \"weight_bench\"],"
     },
     {
-     "at": "assets/animations.json:29",
+     "at": "assets/animations.json:30",
      "has": "\"id\": \"exercise.weights\""
     },
     {
@@ -20080,7 +20102,7 @@
      "has": "[\"exercise.jump_rope\", \"jump_rope\"],"
     },
     {
-     "at": "assets/animations.json:30",
+     "at": "assets/animations.json:31",
      "has": "\"id\": \"exercise.jump_rope\""
     },
     {
@@ -20111,7 +20133,7 @@
      "has": "[\"exercise.punch_bag\", \"punch_bag\"],"
     },
     {
-     "at": "assets/animations.json:31",
+     "at": "assets/animations.json:32",
      "has": "\"id\": \"exercise.punch_bag\""
     },
     {
@@ -20142,7 +20164,7 @@
      "has": "[\"exercise.treadmill\", \"treadmill\"],"
     },
     {
-     "at": "assets/animations.json:32",
+     "at": "assets/animations.json:33",
      "has": "\"id\": \"exercise.treadmill\""
     },
     {
@@ -20173,7 +20195,7 @@
      "has": "[\"toilet\", \"toilet\"],"
     },
     {
-     "at": "assets/animations.json:27",
+     "at": "assets/animations.json:28",
      "has": "\"id\": \"toilet\""
     },
     {
@@ -20215,7 +20237,7 @@
      "has": "[\"cryo_in\", \"cryo_pod\"],"
     },
     {
-     "at": "assets/animations.json:33",
+     "at": "assets/animations.json:34",
      "has": "\"id\": \"cryo_in\""
     },
     {
@@ -20251,7 +20273,7 @@
      "has": "[\"cryo_out\", \"cryo_pod\"],"
     },
     {
-     "at": "assets/animations.json:34",
+     "at": "assets/animations.json:35",
      "has": "\"id\": \"cryo_out\""
     },
     {
@@ -20316,7 +20338,7 @@
      "has": "...[\"ListIndexTool\","
     },
     {
-     "at": "assets/animations.json:64",
+     "at": "assets/animations.json:65",
      "has": "\"id\": \"ListIndexTool\""
     },
     {
@@ -20349,7 +20371,7 @@
      "has": "...[\"ListIndexTool\","
     },
     {
-     "at": "assets/animations.json:65",
+     "at": "assets/animations.json:66",
      "has": "\"id\": \"IndexMappingTool\""
     },
     {
@@ -20382,7 +20404,7 @@
      "has": "...[\"ListIndexTool\","
     },
     {
-     "at": "assets/animations.json:66",
+     "at": "assets/animations.json:67",
      "has": "\"id\": \"SearchIndexTool\""
     },
     {
@@ -20415,7 +20437,7 @@
      "has": "...[\"ListIndexTool\","
     },
     {
-     "at": "assets/animations.json:67",
+     "at": "assets/animations.json:68",
      "has": "\"id\": \"MsearchTool\""
     },
     {
@@ -20448,7 +20470,7 @@
      "has": "...[\"ListIndexTool\","
     },
     {
-     "at": "assets/animations.json:68",
+     "at": "assets/animations.json:69",
      "has": "\"id\": \"CountTool\""
     },
     {
@@ -20481,7 +20503,7 @@
      "has": "...[\"life_save\", \"life_update\","
     },
     {
-     "at": "assets/animations.json:69",
+     "at": "assets/animations.json:70",
      "has": "\"id\": \"life_save\""
     },
     {
@@ -20514,7 +20536,7 @@
      "has": "...[\"life_save\", \"life_update\","
     },
     {
-     "at": "assets/animations.json:70",
+     "at": "assets/animations.json:71",
      "has": "\"id\": \"life_update\""
     },
     {
@@ -20547,7 +20569,7 @@
      "has": "...[\"life_save\", \"life_update\","
     },
     {
-     "at": "assets/animations.json:71",
+     "at": "assets/animations.json:72",
      "has": "\"id\": \"life_forget\""
     },
     {
@@ -20580,7 +20602,7 @@
      "has": "...[\"find_people\", \"read_person\","
     },
     {
-     "at": "assets/animations.json:72",
+     "at": "assets/animations.json:73",
      "has": "\"id\": \"find_people\""
     },
     {
@@ -20613,7 +20635,7 @@
      "has": "...[\"find_people\", \"read_person\","
     },
     {
-     "at": "assets/animations.json:73",
+     "at": "assets/animations.json:74",
      "has": "\"id\": \"read_person\""
     },
     {
@@ -20646,7 +20668,7 @@
      "has": "...[\"find_people\", \"read_person\","
     },
     {
-     "at": "assets/animations.json:74",
+     "at": "assets/animations.json:75",
      "has": "\"id\": \"speaker_set\""
     },
     {
@@ -20679,7 +20701,7 @@
      "has": "...[\"find_people\", \"read_person\","
     },
     {
-     "at": "assets/animations.json:75",
+     "at": "assets/animations.json:76",
      "has": "\"id\": \"person_update\""
     },
     {
@@ -20712,7 +20734,7 @@
      "has": "...[\"see_own_face\","
     },
     {
-     "at": "assets/animations.json:76",
+     "at": "assets/animations.json:77",
      "has": "\"id\": \"see_own_face\""
     },
     {
@@ -20745,7 +20767,7 @@
      "has": "...[\"see_own_face\","
     },
     {
-     "at": "assets/animations.json:77",
+     "at": "assets/animations.json:78",
      "has": "\"id\": \"see_own_body\""
     },
     {
@@ -20778,7 +20800,7 @@
      "has": "...[\"search_photos\", \"list_photos\","
     },
     {
-     "at": "assets/animations.json:78",
+     "at": "assets/animations.json:79",
      "has": "\"id\": \"search_photos\""
     },
     {
@@ -20810,7 +20832,7 @@
      "has": "...[\"search_photos\", \"list_photos\","
     },
     {
-     "at": "assets/animations.json:79",
+     "at": "assets/animations.json:80",
      "has": "\"id\": \"list_photos\""
     },
     {
@@ -20843,7 +20865,7 @@
      "has": "...[\"search_photos\", \"list_photos\","
     },
     {
-     "at": "assets/animations.json:80",
+     "at": "assets/animations.json:81",
      "has": "\"id\": \"view_photos\""
     },
     {
@@ -20875,7 +20897,7 @@
      "has": "...[\"image_search\", \"image_list\","
     },
     {
-     "at": "assets/animations.json:81",
+     "at": "assets/animations.json:82",
      "has": "\"id\": \"image_search\""
     },
     {
@@ -20907,7 +20929,7 @@
      "has": "...[\"image_search\", \"image_list\","
     },
     {
-     "at": "assets/animations.json:82",
+     "at": "assets/animations.json:83",
      "has": "\"id\": \"image_list\""
     },
     {
@@ -20940,7 +20962,7 @@
      "has": "...[\"image_search\", \"image_list\","
     },
     {
-     "at": "assets/animations.json:83",
+     "at": "assets/animations.json:84",
      "has": "\"id\": \"image_view\""
     },
     {
@@ -20972,7 +20994,7 @@
      "has": "...[\"received_search\", \"received_list\","
     },
     {
-     "at": "assets/animations.json:84",
+     "at": "assets/animations.json:85",
      "has": "\"id\": \"received_search\""
     },
     {
@@ -21005,7 +21027,7 @@
      "has": "...[\"received_search\", \"received_list\","
     },
     {
-     "at": "assets/animations.json:85",
+     "at": "assets/animations.json:86",
      "has": "\"id\": \"received_list\""
     },
     {
@@ -21038,7 +21060,7 @@
      "has": "...[\"received_search\", \"received_list\","
     },
     {
-     "at": "assets/animations.json:86",
+     "at": "assets/animations.json:87",
      "has": "\"id\": \"received_read\""
     },
     {
@@ -21070,7 +21092,7 @@
      "has": "...[\"received_search\", \"received_list\","
     },
     {
-     "at": "assets/animations.json:87",
+     "at": "assets/animations.json:88",
      "has": "\"id\": \"file_send\""
     },
     {
@@ -21131,7 +21153,7 @@
      "has": "...[\"doc_outline\", \"doc_search\","
     },
     {
-     "at": "assets/animations.json:88",
+     "at": "assets/animations.json:89",
      "has": "\"id\": \"doc_outline\""
     },
     {
@@ -21164,7 +21186,7 @@
      "has": "...[\"doc_outline\", \"doc_search\","
     },
     {
-     "at": "assets/animations.json:89",
+     "at": "assets/animations.json:90",
      "has": "\"id\": \"doc_search\""
     },
     {
@@ -21197,7 +21219,7 @@
      "has": "...[\"doc_outline\", \"doc_search\","
     },
     {
-     "at": "assets/animations.json:90",
+     "at": "assets/animations.json:91",
      "has": "\"id\": \"doc_read\""
     },
     {
@@ -21229,7 +21251,7 @@
      "has": "...[\"listen_audio\", \"describe_video\","
     },
     {
-     "at": "assets/animations.json:91",
+     "at": "assets/animations.json:92",
      "has": "\"id\": \"listen_audio\""
     },
     {
@@ -21261,7 +21283,7 @@
      "has": "...[\"listen_audio\", \"describe_video\","
     },
     {
-     "at": "assets/animations.json:92",
+     "at": "assets/animations.json:93",
      "has": "\"id\": \"describe_video\""
     },
     {
@@ -21293,7 +21315,7 @@
      "has": "...[\"listen_audio\", \"describe_video\","
     },
     {
-     "at": "assets/animations.json:93",
+     "at": "assets/animations.json:94",
      "has": "\"id\": \"describe_audio\""
     },
     {
@@ -21326,7 +21348,7 @@
      "has": "...[\"listen_audio\", \"describe_video\","
     },
     {
-     "at": "assets/animations.json:94",
+     "at": "assets/animations.json:95",
      "has": "\"id\": \"search_video\""
     },
     {
@@ -21359,7 +21381,7 @@
      "has": "...[\"listen_audio\", \"describe_video\","
     },
     {
-     "at": "assets/animations.json:95",
+     "at": "assets/animations.json:96",
      "has": "\"id\": \"search_audio\""
     },
     {
@@ -21391,7 +21413,7 @@
      "has": "...[\"dna_overview\", \"dna_traits\","
     },
     {
-     "at": "assets/animations.json:96",
+     "at": "assets/animations.json:97",
      "has": "\"id\": \"dna_overview\""
     },
     {
@@ -21424,7 +21446,7 @@
      "has": "...[\"dna_overview\", \"dna_traits\","
     },
     {
-     "at": "assets/animations.json:97",
+     "at": "assets/animations.json:98",
      "has": "\"id\": \"dna_traits\""
     },
     {
@@ -21457,7 +21479,7 @@
      "has": "...[\"dna_overview\", \"dna_traits\","
     },
     {
-     "at": "assets/animations.json:98",
+     "at": "assets/animations.json:99",
      "has": "\"id\": \"dna_health_risks\""
     },
     {
@@ -21490,7 +21512,7 @@
      "has": "...[\"dna_overview\", \"dna_traits\","
     },
     {
-     "at": "assets/animations.json:99",
+     "at": "assets/animations.json:100",
      "has": "\"id\": \"dna_clinvar\""
     },
     {
@@ -21523,7 +21545,7 @@
      "has": "...[\"dna_overview\", \"dna_traits\","
     },
     {
-     "at": "assets/animations.json:100",
+     "at": "assets/animations.json:101",
      "has": "\"id\": \"dna_drug_response\""
     },
     {
@@ -21556,7 +21578,7 @@
      "has": "...[\"dna_overview\", \"dna_traits\","
     },
     {
-     "at": "assets/animations.json:101",
+     "at": "assets/animations.json:102",
      "has": "\"id\": \"dna_lookup\""
     },
     {
@@ -21589,7 +21611,7 @@
      "has": "...[\"draw\", \"drawing_search\","
     },
     {
-     "at": "assets/animations.json:102",
+     "at": "assets/animations.json:103",
      "has": "\"id\": \"draw\""
     },
     {
@@ -21621,7 +21643,7 @@
      "has": "...[\"draw\", \"drawing_search\","
     },
     {
-     "at": "assets/animations.json:103",
+     "at": "assets/animations.json:104",
      "has": "\"id\": \"drawing_search\""
     },
     {
@@ -21653,7 +21675,7 @@
      "has": "...[\"draw\", \"drawing_search\","
     },
     {
-     "at": "assets/animations.json:104",
+     "at": "assets/animations.json:105",
      "has": "\"id\": \"drawing_list\""
     },
     {
@@ -21686,7 +21708,7 @@
      "has": "...[\"draw\", \"drawing_search\","
     },
     {
-     "at": "assets/animations.json:105",
+     "at": "assets/animations.json:106",
      "has": "\"id\": \"drawing_view\""
     },
     {
@@ -21719,7 +21741,7 @@
      "has": "...[\"compose\", \"song_search\","
     },
     {
-     "at": "assets/animations.json:106",
+     "at": "assets/animations.json:107",
      "has": "\"id\": \"compose\""
     },
     {
@@ -21752,7 +21774,7 @@
      "has": "...[\"compose\", \"song_search\","
     },
     {
-     "at": "assets/animations.json:107",
+     "at": "assets/animations.json:108",
      "has": "\"id\": \"song_search\""
     },
     {
@@ -21785,7 +21807,7 @@
      "has": "...[\"compose\", \"song_search\","
     },
     {
-     "at": "assets/animations.json:108",
+     "at": "assets/animations.json:109",
      "has": "\"id\": \"song_list\""
     },
     {
@@ -21818,7 +21840,7 @@
      "has": "...[\"compose\", \"song_search\","
     },
     {
-     "at": "assets/animations.json:109",
+     "at": "assets/animations.json:110",
      "has": "\"id\": \"song_open\""
     },
     {
@@ -21913,7 +21935,7 @@
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:110",
+     "at": "assets/animations.json:111",
      "has": "\"id\": \"artifact_create.whiteboard\""
     },
     {
@@ -21945,7 +21967,7 @@
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:111",
+     "at": "assets/animations.json:112",
      "has": "\"id\": \"artifact_view.typewriter\""
     },
     {
@@ -21976,7 +21998,7 @@
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:112",
+     "at": "assets/animations.json:113",
      "has": "\"id\": \"artifact_view.whiteboard\""
     },
     {
@@ -22007,7 +22029,7 @@
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:113",
+     "at": "assets/animations.json:114",
      "has": "\"id\": \"artifact_str_replace.typewriter\""
     },
     {
@@ -22039,7 +22061,7 @@
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:114",
+     "at": "assets/animations.json:115",
      "has": "\"id\": \"artifact_str_replace.whiteboard\""
     },
     {
@@ -22071,7 +22093,7 @@
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:115",
+     "at": "assets/animations.json:116",
      "has": "\"id\": \"artifact_insert.typewriter\""
     },
     {
@@ -22102,7 +22124,7 @@
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:116",
+     "at": "assets/animations.json:117",
      "has": "\"id\": \"artifact_insert.whiteboard\""
     },
     {
@@ -22133,7 +22155,7 @@
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:117",
+     "at": "assets/animations.json:118",
      "has": "\"id\": \"artifact_list.typewriter\""
     },
     {
@@ -22164,7 +22186,7 @@
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:118",
+     "at": "assets/animations.json:119",
      "has": "\"id\": \"artifact_list.whiteboard\""
     },
     {
@@ -22196,7 +22218,7 @@
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:119",
+     "at": "assets/animations.json:120",
      "has": "\"id\": \"artifact_export.typewriter\""
     },
     {
@@ -22228,7 +22250,7 @@
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:120",
+     "at": "assets/animations.json:121",
      "has": "\"id\": \"artifact_export.whiteboard\""
     },
     {
@@ -22260,7 +22282,7 @@
      "has": "...[\"ask_user\", \"stay_silent\","
     },
     {
-     "at": "assets/animations.json:121",
+     "at": "assets/animations.json:122",
      "has": "\"id\": \"ask_user\""
     },
     {
@@ -22274,10 +22296,29 @@
     {
      "at": "src/fx/marks.ts:385",
      "has": "export function markLayer"
+    },
+    {
+     "at": "server/src/asking.rs:205",
+     "has": "pub fn watch_question"
+    },
+    {
+     "at": "server/src/body.rs:1390",
+     "has": "pub fn body_asking"
+    },
+    {
+     "at": "src/ui/chat/question-bar.tsx:51",
+     "has": "export function QuestionBar"
+    },
+    {
+     "at": "src/ui/chat/asked-card.tsx:17",
+     "has": "export function AskedCard"
     }
    ],
    "rust": [
-    "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout"
+    "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout",
+    "server/src/tests/questions.rs::a_question_waits_in_the_panel_the_body_waits_for_you_and_the_answer_reaches_blackshard",
+    "server/src/tests/questions.rs::a_question_left_unanswered_goes_when_the_person_stops_the_turn",
+    "server/src/tests/chat.rs::the_request_streams_with_usage_and_metadata_and_carries_no_user_or_system_message"
    ],
    "vitest": [
     "tests/anim/suite.ts::${m.id} stays clear, continuous, on target and facing right",
@@ -22286,9 +22327,14 @@
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
     "tests/marks-moves.test.ts::${id} shows the ${kind} mark above the character",
     "tests/marks.test.ts::builds every mark kind as a screen-facing badge that never casts a shadow and draws on top",
-    "tests/anim/beats-meeting.test.ts::ask_user types and sends, the question mark lights above the head and holds while waiting"
+    "tests/anim/beats-meeting.test.ts::ask_user types and sends, the question mark lights above the head and holds while waiting",
+    "tests/ui/questions.test.tsx::shows one question with its choices and sends the picked one through the world",
+    "tests/ui/questions.test.tsx::walks through several questions, many choices and a typed answer, then reviews before sending",
+    "tests/ui/questions.test.tsx::shows each question with the answer, or that it went unanswered",
+    "tests/ui/questions.test.tsx::shows neither thinking nor writing while the question waits for the person"
    ],
-   "status": "OK"
+   "status": "OK",
+   "decision": "Coordinator decision (2026-12-24): ask_user reaches the world over BlackShard's API as an opt-in. Every chat turn sends questions: true; the world finds the waiting question in GET /v1/questions with the world's key, shows BlackShard's question bar in the chat, forwards the answer to POST /v1/questions/{id}/answer, and the body plays its waiting-for-your-answer animation (answer_wait, a question mark above it) until it is answered."
   },
   {
    "id": "B2-63",
@@ -22301,7 +22347,7 @@
      "has": "...[\"ask_user\", \"stay_silent\","
     },
     {
-     "at": "assets/animations.json:122",
+     "at": "assets/animations.json:123",
      "has": "\"id\": \"stay_silent\""
     },
     {
@@ -22332,7 +22378,7 @@
      "has": "...[\"ask_user\", \"stay_silent\","
     },
     {
-     "at": "assets/animations.json:123",
+     "at": "assets/animations.json:124",
      "has": "\"id\": \"reach_out\""
     },
     {
@@ -22364,7 +22410,7 @@
      "has": "...[\"ask_user\", \"stay_silent\","
     },
     {
-     "at": "assets/animations.json:124",
+     "at": "assets/animations.json:125",
      "has": "\"id\": \"reach_out_list\""
     },
     {
@@ -22396,7 +22442,7 @@
      "has": "...[\"ask_user\", \"stay_silent\","
     },
     {
-     "at": "assets/animations.json:125",
+     "at": "assets/animations.json:126",
      "has": "\"id\": \"proactive_update\""
     },
     {
@@ -22428,7 +22474,7 @@
      "has": "...[\"task_create\", \"task_update\","
     },
     {
-     "at": "assets/animations.json:126",
+     "at": "assets/animations.json:127",
      "has": "\"id\": \"task_create\""
     },
     {
@@ -22465,7 +22511,7 @@
      "has": "...[\"task_create\", \"task_update\","
     },
     {
-     "at": "assets/animations.json:127",
+     "at": "assets/animations.json:128",
      "has": "\"id\": \"task_update\""
     },
     {
@@ -22502,7 +22548,7 @@
      "has": "...[\"task_create\", \"task_update\","
     },
     {
-     "at": "assets/animations.json:128",
+     "at": "assets/animations.json:129",
      "has": "\"id\": \"task_list\""
     },
     {
@@ -22539,7 +22585,7 @@
      "has": "...[\"trigger_create\", \"trigger_update\","
     },
     {
-     "at": "assets/animations.json:129",
+     "at": "assets/animations.json:130",
      "has": "\"id\": \"trigger_create\""
     },
     {
@@ -22576,7 +22622,7 @@
      "has": "...[\"trigger_create\", \"trigger_update\","
     },
     {
-     "at": "assets/animations.json:130",
+     "at": "assets/animations.json:131",
      "has": "\"id\": \"trigger_update\""
     },
     {
@@ -22613,7 +22659,7 @@
      "has": "...[\"trigger_create\", \"trigger_update\","
     },
     {
-     "at": "assets/animations.json:131",
+     "at": "assets/animations.json:132",
      "has": "\"id\": \"trigger_list\""
     },
     {
@@ -22650,7 +22696,7 @@
      "has": "...[\"trigger_create\", \"trigger_update\","
     },
     {
-     "at": "assets/animations.json:132",
+     "at": "assets/animations.json:133",
      "has": "\"id\": \"trigger_history\""
     },
     {
@@ -22687,7 +22733,7 @@
      "has": "...[\"trigger_create\", \"trigger_update\","
     },
     {
-     "at": "assets/animations.json:133",
+     "at": "assets/animations.json:134",
      "has": "\"id\": \"trigger_delete\""
     },
     {
@@ -22724,7 +22770,7 @@
      "has": "[\"agent_run\", \"robot_station\"],"
     },
     {
-     "at": "assets/animations.json:134",
+     "at": "assets/animations.json:135",
      "has": "\"id\": \"agent_run\""
     },
     {
@@ -22762,7 +22808,7 @@
      "has": "[\"robot_dock_out\", \"robot_bay\"],"
     },
     {
-     "at": "assets/animations.json:167",
+     "at": "assets/animations.json:168",
      "has": "\"id\": \"robot_dock_out\""
     },
     {
@@ -22795,7 +22841,7 @@
      "has": "[\"robot_lift_up\", \"robot_bay\"],"
     },
     {
-     "at": "assets/animations.json:168",
+     "at": "assets/animations.json:169",
      "has": "\"id\": \"robot_lift_up\""
     },
     {
@@ -22828,7 +22874,7 @@
      "has": "[\"robot_dock_in\", \"robot_bay\"],"
     },
     {
-     "at": "assets/animations.json:169",
+     "at": "assets/animations.json:170",
      "has": "\"id\": \"robot_dock_in\""
     },
     {
@@ -22861,7 +22907,7 @@
      "has": "[\"robot_lift_down\", \"robot_bay\"],"
     },
     {
-     "at": "assets/animations.json:170",
+     "at": "assets/animations.json:171",
      "has": "\"id\": \"robot_lift_down\""
     },
     {
@@ -22894,7 +22940,7 @@
      "has": "...[\"agent_wait\", \"agent_stop\","
     },
     {
-     "at": "assets/animations.json:135",
+     "at": "assets/animations.json:136",
      "has": "\"id\": \"agent_wait\""
     },
     {
@@ -22938,7 +22984,7 @@
      "has": "...[\"agent_wait\", \"agent_stop\","
     },
     {
-     "at": "assets/animations.json:136",
+     "at": "assets/animations.json:137",
      "has": "\"id\": \"agent_stop\""
     },
     {
@@ -22976,7 +23022,7 @@
      "has": "...[\"agent_wait\", \"agent_stop\","
     },
     {
-     "at": "assets/animations.json:137",
+     "at": "assets/animations.json:138",
      "has": "\"id\": \"parent_message\""
     },
     {
@@ -23019,7 +23065,7 @@
      "has": "...[\"agent_wait\", \"agent_stop\","
     },
     {
-     "at": "assets/animations.json:138",
+     "at": "assets/animations.json:139",
      "has": "\"id\": \"agent_message\""
     },
     {
@@ -23062,7 +23108,7 @@
      "has": "...[\"agent_wait\", \"agent_stop\","
     },
     {
-     "at": "assets/animations.json:139",
+     "at": "assets/animations.json:140",
      "has": "\"id\": \"agent_list\""
     },
     {
@@ -23094,7 +23140,7 @@
      "has": "...[\"agent_wait\", \"agent_stop\","
     },
     {
-     "at": "assets/animations.json:140",
+     "at": "assets/animations.json:141",
      "has": "\"id\": \"agent_status\""
     },
     {
@@ -23126,7 +23172,7 @@
      "has": "\"shell_run\","
     },
     {
-     "at": "assets/animations.json:141",
+     "at": "assets/animations.json:142",
      "has": "\"id\": \"shell_run\""
     },
     {
@@ -23163,7 +23209,7 @@
      "has": "\"shell_output\","
     },
     {
-     "at": "assets/animations.json:142",
+     "at": "assets/animations.json:143",
      "has": "\"id\": \"shell_output\""
     },
     {
@@ -23200,7 +23246,7 @@
      "has": "\"shell_stop\","
     },
     {
-     "at": "assets/animations.json:143",
+     "at": "assets/animations.json:144",
      "has": "\"id\": \"shell_stop\""
     },
     {
@@ -23237,7 +23283,7 @@
      "has": "\"file_view\","
     },
     {
-     "at": "assets/animations.json:144",
+     "at": "assets/animations.json:145",
      "has": "\"id\": \"file_view\""
     },
     {
@@ -23274,7 +23320,7 @@
      "has": "\"file_create\","
     },
     {
-     "at": "assets/animations.json:145",
+     "at": "assets/animations.json:146",
      "has": "\"id\": \"file_create\""
     },
     {
@@ -23311,7 +23357,7 @@
      "has": "\"file_str_replace\","
     },
     {
-     "at": "assets/animations.json:146",
+     "at": "assets/animations.json:147",
      "has": "\"id\": \"file_str_replace\""
     },
     {
@@ -23348,7 +23394,7 @@
      "has": "\"file_insert\","
     },
     {
-     "at": "assets/animations.json:147",
+     "at": "assets/animations.json:148",
      "has": "\"id\": \"file_insert\""
     },
     {
@@ -23385,7 +23431,7 @@
      "has": "\"file_move\","
     },
     {
-     "at": "assets/animations.json:148",
+     "at": "assets/animations.json:149",
      "has": "\"id\": \"file_move\""
     },
     {
@@ -23422,7 +23468,7 @@
      "has": "\"file_delete\","
     },
     {
-     "at": "assets/animations.json:149",
+     "at": "assets/animations.json:150",
      "has": "\"id\": \"file_delete\""
     },
     {
@@ -23459,7 +23505,7 @@
      "has": "\"file_open\","
     },
     {
-     "at": "assets/animations.json:150",
+     "at": "assets/animations.json:151",
      "has": "\"id\": \"file_open\""
     },
     {
@@ -23496,7 +23542,7 @@
      "has": "\"computer\","
     },
     {
-     "at": "assets/animations.json:151",
+     "at": "assets/animations.json:152",
      "has": "\"id\": \"computer\""
     },
     {
@@ -23533,7 +23579,7 @@
      "has": "\"web_search\","
     },
     {
-     "at": "assets/animations.json:152",
+     "at": "assets/animations.json:153",
      "has": "\"id\": \"web_search\""
     },
     {
@@ -23570,7 +23616,7 @@
      "has": "\"web_fetch\","
     },
     {
-     "at": "assets/animations.json:153",
+     "at": "assets/animations.json:154",
      "has": "\"id\": \"web_fetch\""
     },
     {
@@ -23607,7 +23653,7 @@
      "has": "\"engram_search\","
     },
     {
-     "at": "assets/animations.json:154",
+     "at": "assets/animations.json:155",
      "has": "\"id\": \"engram_search\""
     },
     {
@@ -23644,7 +23690,7 @@
      "has": "\"engram_inspect\","
     },
     {
-     "at": "assets/animations.json:155",
+     "at": "assets/animations.json:156",
      "has": "\"id\": \"engram_inspect\""
     },
     {
@@ -23681,7 +23727,7 @@
      "has": "\"engram_card\","
     },
     {
-     "at": "assets/animations.json:156",
+     "at": "assets/animations.json:157",
      "has": "\"id\": \"engram_card\""
     },
     {
@@ -23718,7 +23764,7 @@
      "has": "\"engram_contact\","
     },
     {
-     "at": "assets/animations.json:157",
+     "at": "assets/animations.json:158",
      "has": "\"id\": \"engram_contact\""
     },
     {
@@ -23755,7 +23801,7 @@
      "has": "\"engram_save\","
     },
     {
-     "at": "assets/animations.json:158",
+     "at": "assets/animations.json:159",
      "has": "\"id\": \"engram_save\""
     },
     {
@@ -23792,7 +23838,7 @@
      "has": "\"engram_list\","
     },
     {
-     "at": "assets/animations.json:159",
+     "at": "assets/animations.json:160",
      "has": "\"id\": \"engram_list\""
     },
     {
@@ -23829,7 +23875,7 @@
      "has": "\"engram_delete\","
     },
     {
-     "at": "assets/animations.json:160",
+     "at": "assets/animations.json:161",
      "has": "\"id\": \"engram_delete\""
     },
     {
@@ -23866,7 +23912,7 @@
      "has": "\"engram_block\","
     },
     {
-     "at": "assets/animations.json:161",
+     "at": "assets/animations.json:162",
      "has": "\"id\": \"engram_block\""
     },
     {
@@ -23903,7 +23949,7 @@
      "has": "\"engram_offer_make\","
     },
     {
-     "at": "assets/animations.json:162",
+     "at": "assets/animations.json:163",
      "has": "\"id\": \"engram_offer_make\""
     },
     {
@@ -23940,7 +23986,7 @@
      "has": "\"engram_offer_deliver\","
     },
     {
-     "at": "assets/animations.json:163",
+     "at": "assets/animations.json:164",
      "has": "\"id\": \"engram_offer_deliver\""
     },
     {
@@ -23977,7 +24023,7 @@
      "has": "\"engram_offer_accept\","
     },
     {
-     "at": "assets/animations.json:164",
+     "at": "assets/animations.json:165",
      "has": "\"id\": \"engram_offer_accept\""
     },
     {
@@ -24014,7 +24060,7 @@
      "has": "\"engram_offer_decline\","
     },
     {
-     "at": "assets/animations.json:165",
+     "at": "assets/animations.json:166",
      "has": "\"id\": \"engram_offer_decline\""
     },
     {
@@ -24051,7 +24097,7 @@
      "has": "[\"external_mcp\", \"plasma_core\"],"
     },
     {
-     "at": "assets/animations.json:166",
+     "at": "assets/animations.json:167",
      "has": "\"id\": \"external_mcp\""
     },
     {
@@ -24141,7 +24187,7 @@
      "has": "pub fn contact_ended(self: &Arc<Self>"
     },
     {
-     "at": "server/src/hooks.rs:361",
+     "at": "server/src/hooks.rs:363",
      "has": "self.contact_ended(job, &part.name, status, result, since);"
     }
    ],
@@ -24186,7 +24232,7 @@
      "has": "pub async fn mirror_chat(self: &Arc<Self>"
     },
     {
-     "at": "server/src/app.rs:773",
+     "at": "server/src/app.rs:776",
      "has": "self.mirror_world(session.world_id);"
     },
     {
@@ -24372,7 +24418,7 @@
    "text": "A new engram_reply job kind has a body at priority 1 and is matched before the owner, whatever the show-app-chats setting.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:485",
+     "at": "server/src/hooks.rs:528",
      "has": "kind: JobKind::EngramReply,"
     },
     {
@@ -24393,7 +24439,7 @@
    "text": "The character doesn't walk: engram_reply plays once in place (stone in the palm, figure rising, a nod, the stone fading), then thinking.",
    "impl": [
     {
-     "at": "src/anim/kits/general.ts:451",
+     "at": "src/anim/kits/general.ts:476",
      "has": "const engramReply: MoveDef = {"
     },
     {
@@ -24437,7 +24483,7 @@
      "has": "DELETE FROM engram_chats WHERE conversation_id = ?1"
     },
     {
-     "at": "src/panel/strings.ts:132",
+     "at": "src/panel/strings.ts:133",
      "has": "removedEngram:"
     }
    ],

@@ -310,6 +310,10 @@ CREATE TABLE engram_messages (
 CREATE UNIQUE INDEX engram_messages_seen ON engram_messages(conversation_id, blackshard_id);
 ";
 
+const SCHEMA_PICTURES: &str = "
+ALTER TABLE activity_log ADD COLUMN images TEXT;
+";
+
 pub const MIGRATIONS: &[Migration] = &[
     Migration { version: 1, sql: SCHEMA_V1 },
     Migration { version: 2, sql: SCHEMA_CHAT },
@@ -343,6 +347,10 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration {
         version: 12,
         sql: SCHEMA_ENGRAM,
+    },
+    Migration {
+        version: 13,
+        sql: SCHEMA_PICTURES,
     },
 ];
 

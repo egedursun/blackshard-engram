@@ -164,7 +164,7 @@ describe("robots and the agent share the moves (Ek B.0, B.2)", () => {
   });
 
   it("plays every general move on a robot exactly as on the agent", () => {
-    expect(general.length).toBe(17);
+    expect(general.length).toBe(18);
     expect(general.flatMap((m) => sameFrames(m, itemsFor(m)[0]))).toEqual([]);
   });
 

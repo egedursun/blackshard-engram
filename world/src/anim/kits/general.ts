@@ -22,6 +22,7 @@ export const GENERAL = {
   talk: { enter: 0.6, loop: 2.8, exit: 0.6 },
   queue: { enter: 0.4, loop: 2.4, exit: 0.4 },
   approval: { enter: 0.8, loop: 2.6, exit: 0.8 },
+  answerWait: { enter: 0.8, loop: 2.6, exit: 0.8 },
   error: { enter: 0.8, loop: 1.6, exit: 0.9 },
   denied: { enter: 0.2, loop: 1.4, exit: 0.4 },
   stopped: { enter: 0.5, loop: 2.0, exit: 0.4 },
@@ -344,6 +345,30 @@ const approval: MoveDef = {
       nudge(f.body, "head", 0, 0, -0.04);
       f.look = { p: camera(ctx), w: 1 };
       f.marks = [mark("lock", 1)];
+      return f;
+    });
+  },
+};
+
+const answerWait: MoveDef = {
+  id: "answer_wait",
+  group: "general",
+  item: null,
+  held: null,
+  ...GENERAL.answerWait,
+  placed: "origin",
+  facing: "camera",
+  frame(ctx, phase, t) {
+    return phased(ctx, phase, t, GENERAL.answerWait, ctx.origin.heading, (lt) => {
+      const f = standing(ctx.origin.x, ctx.origin.y, CAMERA_HEADING, lt);
+      const n = Math.round(GENERAL.answerWait.loop / APPROVAL.wave);
+      const sway = Math.sin((lt / GENERAL.answerWait.loop) * n * Math.PI * 2);
+      f.hands.R = { p: body(f, [-0.36 - 0.07 * sway, 1.8 - 0.02 * Math.abs(sway), 0.14]), w: 1, elbow: [-1, -0.7, 0.1], twist: 0.2, wrist: [0, 0, 0.4 * sway] };
+      f.hands.L = { p: body(f, [0.2, 0.86, 0.03]), w: 1, elbow: [1, -1, -0.3] };
+      nudge(f.body, "chest", 0, 0, 0.03 * sway);
+      nudge(f.body, "head", 0, 0, -0.04);
+      f.look = { p: camera(ctx), w: 1 };
+      f.marks = [mark("question", 1)];
       return f;
     });
   },
@@ -796,4 +821,4 @@ const sitSofa: MoveDef = {
   },
 };
 
-export const KITS: Kit[] = [{ kind: "general", moves: [idle, walk, stretch, think, talk, queue, approval, error, denied, stopped, engramReply, yawn, lookAround, handsInPockets, sitBench, sitSofa, sitWindow] }];
+export const KITS: Kit[] = [{ kind: "general", moves: [idle, walk, stretch, think, talk, queue, approval, answerWait, error, denied, stopped, engramReply, yawn, lookAround, handsInPockets, sitBench, sitSofa, sitWindow] }];
