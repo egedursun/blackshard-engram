@@ -27,6 +27,7 @@ pub(super) fn routes<R: Runtime>(router: Router<Ctx<R>>) -> Router<Ctx<R>> {
         .route("/v1/helpers/{run}/{index}/message", post(helper_message_route::<R>))
         .route("/v1/helpers/{run}/{index}/stop", post(helper_stop_route::<R>))
         .route("/v1/tasks/{id}/status", post(task_status_route::<R>))
+        .route("/v1/approvals/{id}/decide", post(approval_decide_route::<R>))
         .route("/v1/rewind", get(rewind_preview_route::<R>).post(rewind_route::<R>))
         .route("/v1/specters", get(specters_route::<R>))
         .route("/v1/artifacts/{id}", post(artifact_save_route::<R>).delete(artifact_delete_route::<R>))
@@ -161,6 +162,21 @@ pub async fn task_status<R: Runtime>(app: &AppHandle<R>, access: &Access, id: &s
     let status = text(body, "status").filter(|s| crate::agent::tasks::STATUSES.contains(s)).ok_or_else(|| invalid("invalid_status", "core.serve.controls.bad_status"))?;
     let task = crate::commands::automation::set_task_status(app, std::sync::Arc::clone(&access.data), id.to_string(), status.to_string()).await.map_err(refused)?;
     Ok(json!({ "task": task }))
+}
+
+pub async fn approval_decide<R: Runtime>(app: &AppHandle<R>, access: &Access, id: &str, body: &Value) -> Done<Value> {
+    let hub = state_of(app)?.tools_for(access.profile())?;
+    let gone = || Refusal::new(404, "approval_gone", crate::t!("core.serve.controls.missing"));
+    let request = hub.approvals().pending().into_iter().find(|r| r.id == id).ok_or_else(gone)?;
+    if !access.owns_work(&*access.data.conn()?, &request.session_id) {
+        return Err(gone());
+    }
+    let choice: crate::tools::approval::Choice = body.get("choice").cloned().and_then(|c| serde_json::from_value(c).ok()).ok_or_else(|| invalid("invalid_choice", "core.serve.controls.bad_choice"))?;
+    let decided = crate::commands::tools::decide_approval(&hub, std::sync::Arc::clone(&access.data), id, choice, None).await.map_err(refused)?;
+    if !decided {
+        return Err(gone());
+    }
+    Ok(json!({ "decided": true, "approval": id }))
 }
 
 fn since_of(args: &Value) -> Done<Option<i64>> {
@@ -405,6 +421,18 @@ async fn task_status_route<R: Runtime>(State(ctx): State<Ctx<R>>, headers: Heade
         Err(r) => return r,
     };
     answer_with(task_status(&ctx.app, &access, &id, &body).await)
+}
+
+async fn approval_decide_route<R: Runtime>(State(ctx): State<Ctx<R>>, headers: HeaderMap, Path(id): Path<String>, body: Bytes) -> Response {
+    let access = match access(&ctx, &headers, 1).await {
+        Ok(a) => a,
+        Err(r) => return r,
+    };
+    let body = match body_of(&body) {
+        Ok(b) => b,
+        Err(r) => return r,
+    };
+    answer_with(approval_decide(&ctx.app, &access, &id, &body).await)
 }
 
 async fn rewind_preview_route<R: Runtime>(State(ctx): State<Ctx<R>>, headers: HeaderMap, Query(q): Q) -> Response {

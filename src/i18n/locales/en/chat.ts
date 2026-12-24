@@ -783,7 +783,7 @@ export const chat: Messages["chat"] = {
       write: (name: string, _detail: string) => `${name} wants to change a file`,
       screen: (name: string, _detail: string) => `${name} wants to see your screen`,
       pay: (name: string, _detail: string) => `${name} wants to write to a paid Specter`,
-      open: (name: string, _detail: string) => `${name} wants to open this in its app`,
+      open: (name: string, _detail: string) => `${name} wants to open this in the default app`,
       app: (name: string, app: string) => `${name} wants to use ${app}`,
     },
     payNote: (detail: string) => `${detail}. The price and traffic are held from your balance and come back if no reply arrives.`,
