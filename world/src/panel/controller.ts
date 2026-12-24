@@ -54,6 +54,7 @@ export type Ui = {
   settingsOpen: boolean;
   activityOpen: boolean;
   settingsTab: string | null;
+  setupFocus: number | null;
   draft: string;
   loadingMessages: boolean;
   toasts: ToastItem[];
@@ -174,6 +175,7 @@ export class PanelController {
       settingsOpen: false,
       activityOpen: false,
       settingsTab: null,
+      setupFocus: null,
       draft: "",
       loadingMessages: false,
       toasts: [],
@@ -771,12 +773,21 @@ export class PanelController {
     this.patch({ activityOpen: open });
   }
 
+  async storedKey(connection_id: number): Promise<string | null> {
+    return (await this.deps.keys?.read(connection_id).catch(() => null)) ?? null;
+  }
+
+  openSetup(connection_id: number | null): void {
+    this.patch({ setupFocus: connection_id });
+    this.openSettings("connections");
+  }
+
   openSettings(tab: string | null = null): void {
     this.patch({ settingsOpen: true, settingsTab: tab });
   }
 
   closeSettings(): void {
-    this.patch({ settingsOpen: false });
+    this.patch({ settingsOpen: false, setupFocus: null });
     void this.refreshConnections();
     void this.loadSetup();
   }

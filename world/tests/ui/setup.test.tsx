@@ -21,14 +21,14 @@ describe("first run and setup", () => {
   it("shows the setup flow on this computer when there is no connection, then the secret once and the live checklist", async () => {
     const r = await rig({ signed: false, connections: [], setup: SETUP });
     expect(r.$("[data-first-run]")).not.toBeNull();
-    expect((screen.getByRole("textbox", { name: /BlackShard API adresi/ }) as HTMLInputElement).value).toBe("http://127.0.0.1:7731");
+    expect((screen.getByRole("textbox", { name: /BlackShard'daki API adresi/ }) as HTMLInputElement).value).toBe("http://127.0.0.1:7731");
     r.api.addConnection.mockRejectedValueOnce(new ApiError(409, text("name_taken", "Bu adla bir bağlantı zaten var.")));
     fireEvent.change(screen.getByRole("textbox", { name: "Ad" }), { target: { value: "Ev profili" } });
     fireEvent.submit(r.$("[data-connection-form]")!);
     await settle();
     expect(screen.getByRole("alert").textContent).toBe("Bu adla bir bağlantı zaten var.");
     r.api.addConnection.mockResolvedValueOnce(SECRET);
-    r.api.checks.mockResolvedValue({ connection_id: 7, api: "ok", mcp: "waiting", hooks: "failed", hook_state: "setup", hook_protocol: 1, person: "waiting", keys: 0 });
+    r.api.checks.mockResolvedValue({ connection_id: 7, api: "ok", api_detail: "on", mcp: "waiting", mcp_refused: false, hooks: "failed", hook_state: "setup", hook_protocol: 1, person: "waiting", keys: 0 });
     fireEvent.submit(r.$("[data-connection-form]")!);
     await settle();
     expect(r.api.addConnection).toHaveBeenLastCalledWith({ name: "Ev profili", base_url: "http://127.0.0.1:7731" });
@@ -45,7 +45,7 @@ describe("first run and setup", () => {
     expect(secret.querySelector("[data-form-fields]")).toBeNull();
     fireEvent.click(within(secret).getByRole("button", { name: /Form ile eklemek istersen/ }));
     const form = secret.querySelector("[data-form-fields]") as HTMLElement;
-    expect(form.textContent).toContain("Bağlantı türü: Uzak sunucu; adres http ile başlar, bilgisayarında çalıştığı için bu kabul edilir.");
+    expect(form.textContent).toContain("Bağlantı türü: Uzak sunucu. Adres http ile başlıyorsa da olur, çünkü sunucu bu bilgisayarda çalışıyor.");
     expect(form.textContent).toContain("Bearer gizli-deger-123");
     expect(within(form).getAllByRole("button", { name: "Kopyala" })).toHaveLength(4);
     const steps = r.$$("[data-step]").map((s) => [s.getAttribute("data-step"), s.getAttribute("data-state")]);
@@ -56,10 +56,10 @@ describe("first run and setup", () => {
       ["4", "waiting"],
     ]);
     expect(r.$$("[data-step] p:first-child").map((p) => p.textContent)).toEqual([
-      "1.Sohbet ayarları → API ve MCP'de “Sunucuyu aç”.",
+      "1.Sohbet ayarları → API ve MCP'de “Sunucuyu aç”; Hizmetler'de “OpenAI uyumlu API” açık kalsın.",
       "2.Sohbet ayarları → Araçlar → “Servis ekle”. “JSON yapıştır”a geç, kopyaladığını yapıştır, “Çözümle”ye, sonra “Kaydet”e bas.",
       "3.Eklenen “Engram World” kartında “İş ve araç adımlarını bildir”i aç ve “Aç” ile onayla.",
-      "4.“API ve MCP” sekmesinde bir anahtar oluştur. Kendin için “Kime ait” boş kalabilir.",
+      "4.“API ve MCP” sekmesindeki Anahtarlar'da bir anahtar oluştur. Kendin için “Kime ait” “Kimseye bağlı değil” kalabilir.",
     ]);
     expect(r.$('[data-step="2"] [data-step-detail]')!.textContent).toBe("Henüz bağlanmadı. “Kaydet”e bastıktan birkaç saniye sonra burada işaretlenir.");
     expect(r.$('[data-step="2"] [data-step-more]')).toBeNull();
@@ -79,19 +79,21 @@ describe("first run and setup", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const r = await rig({ signed: false, connections: [], setup: SETUP });
     r.api.addConnection.mockResolvedValueOnce(SECRET);
-    r.api.checks.mockResolvedValueOnce({ connection_id: 7, api: "failed", mcp: "waiting", hooks: "waiting", hook_state: "unknown", hook_protocol: 1, person: "waiting", keys: 0 });
-    r.api.checks.mockResolvedValue({ connection_id: 7, api: "ok", mcp: "ok", hooks: "ok", hook_state: "linked", hook_protocol: 1, person: "waiting", keys: 1 });
+    r.api.checks.mockResolvedValueOnce({ connection_id: 7, api: "failed", api_detail: "unreachable", mcp: "waiting", mcp_refused: false, hooks: "waiting", hook_state: "unknown", hook_protocol: 1, person: "waiting", keys: 0 });
+    r.api.checks.mockResolvedValue({ connection_id: 7, api: "ok", api_detail: "ready", mcp: "ok", mcp_refused: false, hooks: "ok", hook_state: "linked", hook_protocol: 1, blackshard_hook_protocol: 1, person: "waiting", keys: 1 });
     fireEvent.change(screen.getByRole("textbox", { name: "Ad" }), { target: { value: "Ev profili" } });
     fireEvent.submit(r.$("[data-connection-form]")!);
     await settle();
     expect(r.$('[data-step="1"]')!.getAttribute("data-state")).toBe("failed");
-    expect(r.$('[data-step="1"]')!.textContent).toContain("Model sekmesinden bir API modeli de seç.");
+    expect(r.$('[data-step="1"] [data-step-detail]')!.textContent).toBe("http://127.0.0.1:7731 cevap vermiyor. BlackShard açık mı ve “Sunucuyu aç” açık mı bak. İkinci bir profilin adresi 7732 gibi başka bir bağlantı noktasıdır.");
+    expect(r.$('[data-step="1"]')!.textContent).not.toContain("API modeli");
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3_100);
     });
     await settle();
     expect(r.$$("[data-step]").map((s) => s.getAttribute("data-state"))).toEqual(["ok", "ok", "ok", "ok"]);
-    expect(r.$('[data-step="3"]')!.textContent).toContain("BlackShard her işi ve aracı evrene bildiriyor.");
+    expect(r.$('[data-step="1"] [data-step-detail]')!.textContent).toBe("http://127.0.0.1:7731 cevap veriyor, model hazır.");
+    expect(r.$('[data-step="3"] [data-step-detail]')!.textContent).toBe("BlackShard her işi ve aracı evrene bildiriyor. BlackShard ve Engram World kanca protokolü 1 ile konuşuyor.");
     expect(r.$('[data-step="4"] [data-step-detail]')!.textContent).toBe("Bir anahtarla giriş yapıldı.");
   });
 
@@ -217,7 +219,7 @@ describe("settings", () => {
 
   it("renews a secret and refuses to remove a connection that has worlds", async () => {
     const r = await rig({ signed: false, setup: { ...SETUP, connections: [{ connection_id: 7, name: "Ev", base_url: "http://127.0.0.1:7731", created_at: 1, worlds: 2 }] } });
-    r.api.checks.mockResolvedValue({ connection_id: 7, api: "ok", mcp: "ok", hooks: "ok", hook_state: "linked", hook_protocol: 1, person: "ok", keys: 1 });
+    r.api.checks.mockResolvedValue({ connection_id: 7, api: "ok", api_detail: "ready", mcp: "ok", mcp_refused: false, hooks: "ok", hook_state: "linked", hook_protocol: 1, blackshard_hook_protocol: 1, person: "ok", keys: 1 });
     fireEvent.click(screen.getByRole("button", { name: /Bağlantıları yönet/ }));
     await settle();
     const dialog = screen.getByRole("dialog");
@@ -237,8 +239,93 @@ describe("settings", () => {
     fireEvent.click(within(card.querySelector("[data-secret]") as HTMLElement).getByRole("button", { name: "BlackShard için kopyala" }));
     await settle();
     expect(writeText.mock.calls[0][0]).toContain('"Authorization": "Bearer yeni-gizli"');
+    expect(card.querySelector("[data-secret]")!.textContent).toContain("“Engram World” kartında Düzenle'ye bas, “JSON yapıştır”a geç");
+  });
+
+  it("moves a connection that has worlds with the key saved for it, and asks for one when none is saved", async () => {
+    const stored = new Map<number, string>([[7, "bsk_kayitli"]]);
+    const keys = { read: vi.fn(async (id: number) => stored.get(id) ?? null), store: vi.fn(async () => {}), clear: vi.fn(async () => {}) };
+    const r = await rig({ signed: false, setup: { ...SETUP, connections: [{ connection_id: 7, name: "Ev", base_url: "http://127.0.0.1:7731", created_at: 1, worlds: 2 }] }, deps: { keys } });
+    r.api.checks.mockResolvedValue({ connection_id: 7, api: "failed", api_detail: "unreachable", mcp: "ok", mcp_refused: false, hooks: "ok", hook_state: "linked", hook_protocol: 1, blackshard_hook_protocol: 1, person: "ok", keys: 1 });
+    fireEvent.click(screen.getByRole("button", { name: /Bağlantıları yönet/ }));
+    await settle();
+    const card = screen.getByRole("dialog").querySelector('[data-connection="7"]') as HTMLElement;
+    fireEvent.click(within(card).getByRole("button", { name: /Düzenle/ }));
+    fireEvent.change(within(card).getByRole("textbox", { name: /BlackShard'daki API adresi/ }), { target: { value: "http://127.0.0.1:7733/v1" } });
+    r.api.editConnection.mockRejectedValueOnce(new ApiError(400, text("key_needed", "Bu bağlantıda evrenler var.")));
+    fireEvent.submit(card.querySelector("[data-connection-form]")!);
+    await settle();
+    expect(keys.read).toHaveBeenCalledWith(7);
+    const field = card.querySelector("[data-connection-key] input") as HTMLInputElement;
+    expect(field.value).toBe("bsk_kayitli");
+    expect(card.querySelector("[data-connection-key]")!.textContent).toContain("kayıtlı olan dolduruldu");
+    r.api.editConnection.mockResolvedValueOnce({ connection_id: 7, name: "Ev", base_url: "http://127.0.0.1:7733", created_at: 1, worlds: 2 });
+    fireEvent.submit(card.querySelector("[data-connection-form]")!);
+    await settle();
+    expect(r.api.editConnection).toHaveBeenLastCalledWith(7, { name: "Ev", base_url: "http://127.0.0.1:7733/v1", api_key: "bsk_kayitli" });
+    stored.clear();
+    fireEvent.click(within(card).getByRole("button", { name: /Düzenle/ }));
+    r.api.editConnection.mockRejectedValueOnce(new ApiError(403, text("key_refused", "Anahtar tanınmadı.")));
+    fireEvent.submit(card.querySelector("[data-connection-form]")!);
+    await settle();
+    expect((card.querySelector("[data-connection-key] input") as HTMLInputElement).value).toBe("");
+    expect(card.querySelector("[data-connection-key]")!.textContent).toContain("bu bağlantıyla girdiğin anahtarı yapıştır");
+  });
+
+  it("tells each step's problem apart: no model, another profile, a wrong address, a refused header and protocols", async () => {
+    const r = await rig({ signed: false, setup: { ...SETUP, connections: [{ connection_id: 7, name: "Ev", base_url: "http://127.0.0.1:7731", created_at: 1, worlds: 1 }] } });
+    const base = { connection_id: 7, api: "failed", mcp: "failed", mcp_refused: true, hooks: "ok", hook_state: "linked", hook_protocol: 1, person: "ok", keys: 1 };
+    r.api.checks.mockResolvedValue({ ...base, api_detail: "no_model" });
+    fireEvent.click(screen.getByRole("button", { name: /Bağlantıları yönet/ }));
+    await settle();
+    const card = screen.getByRole("dialog").querySelector('[data-connection="7"]') as HTMLElement;
+    fireEvent.click(within(card).getByRole("button", { name: /Kurulum adımları/ }));
+    await settle();
+    const seen = async (checks: Record<string, unknown>) => {
+      r.api.checks.mockResolvedValue({ ...base, ...checks });
+      fireEvent.click(within(card).getByRole("button", { name: /Şimdi denetle/ }));
+      await settle();
+      return [1, 2, 3].map((n) => card.querySelector(`[data-step="${n}"] [data-step-detail]`)!.textContent);
+    };
+    let [api, mcp, hooks] = await seen({ api_detail: "no_model" });
+    expect(api).toContain("API modeli seçili değil");
+    expect(mcp).toContain("gizli başlık yanlış");
+    expect(hooks).toBe("Kancalar çalışıyor ama BlackShard hangi kanca protokolünü konuştuğunu bildirmiyor. BlackShard'ı güncelle.");
+    [api, , hooks] = await seen({ api_detail: "other_profile", blackshard_hook_protocol: 2, hooks: "failed" });
+    expect(api).toContain("adres başka bir profile ait olabilir");
+    expect(hooks).toContain("BlackShard kanca protokolü 2, Engram World 1 ile konuşuyor");
+    [api] = await seen({ api_detail: "wrong_address" });
+    expect(api).toBe("http://127.0.0.1:7731 bir BlackShard API'si gibi cevap vermiyor (yanlış adres). BlackShard'daki “API adresi”ni yapıştır; “OpenAI uyumlu API” açık olmalı.");
+    [api] = await seen({ api_detail: "signed_out" });
+    expect(api).toContain("giriş yapılmamış");
+    fireEvent.click(within(card.querySelector('[data-step="1"]') as HTMLElement).getByRole("button", { name: /Nasıl yapılır/ }));
+    expect(card.querySelector('[data-step="1"] [data-step-more]')!.textContent).toContain("sondaki /v1'i silmen gerekmez");
+    await seen({ api_detail: "ready", person: "waiting", keys: 0 });
+    fireEvent.click(within(card.querySelector('[data-step="4"]') as HTMLElement).getByRole("button", { name: /Nasıl yapılır/ }));
+    expect(card.querySelector('[data-step="4"] [data-step-more]')!.textContent).toContain("“Sohbetleri sakla” kapalı kalsın: açılırsa evrendeki sohbetler BlackShard'da ikinci kez saklanır.");
   });
 });
+
+describe("the setup steps behind a warning", () => {
+  it("opens the connection's steps already expanded from the hooks warning and shows a closed world's reason next to it", async () => {
+    const r = await rig({ setup: { ...SETUP, connections: [{ connection_id: 7, name: "Ev", base_url: "http://127.0.0.1:7731", created_at: 1, worlds: 1 }] } });
+    r.api.checks.mockResolvedValue({ connection_id: 7, api: "failed", api_detail: "unreachable", mcp: "ok", mcp_refused: false, hooks: "failed", hook_state: "reconnect", hook_protocol: 1, blackshard_hook_protocol: 1, person: "ok", keys: 1 });
+    r.push(
+      snapshot({
+        connection: { connection_id: 7, name: "Ev", alive: false, hooks: "reconnect", warning: text("hooks_reconnect", "BlackShard bu işi bildirmedi.") },
+        world: { world_id: 1, name: "", open: false, reason: text("world_closed_unreachable", "BlackShard cevap vermiyor, evren kapalı.") },
+      }),
+    );
+    await settle();
+    expect(r.$$("[data-warning]").map((w) => w.textContent)).toEqual(["BlackShard cevap vermiyor, evren kapalı.", "BlackShard bu işi bildirmedi."]);
+    fireEvent.click(screen.getByRole("button", { name: /Kurulum adımlarını aç/ }));
+    await settle();
+    const card = screen.getByRole("dialog").querySelector('[data-connection="7"]') as HTMLElement;
+    expect(card.querySelector("[data-checklist]")).not.toBeNull();
+    expect(card.querySelector('[data-step="3"] [data-step-detail]')!.textContent).toContain("“İş ve araç adımlarını bildir” açık mı bak");
+  });
+});
+
 
 type Pair = { key: string; value: string };
 

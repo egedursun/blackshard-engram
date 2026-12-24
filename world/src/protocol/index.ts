@@ -8,6 +8,7 @@ export type { ActorView } from "./ActorView";
 export type { AnimationStart } from "./AnimationStart";
 export type { AnimationStop } from "./AnimationStop";
 export type { Answering } from "./Answering";
+export type { ApiCheck } from "./ApiCheck";
 export type { ApprovalState } from "./ApprovalState";
 export type { ApprovalView } from "./ApprovalView";
 export type { AttachmentView } from "./AttachmentView";

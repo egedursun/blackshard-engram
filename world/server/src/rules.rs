@@ -400,6 +400,10 @@ pub const SPEAKER_MAX_CHARS: usize = 80;
 pub const SELF_SOURCE: &str = "self";
 pub const NONE_AFFECTED: &str = "none";
 pub const PROFILE_URI: &str = "blackshard://profile";
+pub const EXPIRED_KEY_CODE: &str = "expired_api_key";
+pub const BLOCKER_NO_MODEL: &str = "no_api_model";
+pub const API_SUFFIXES: [&str; 3] = ["/v1/models", "/v1", "/mcp"];
+pub const MCP_REFUSED_RECENT_MS: u64 = 60_000;
 pub const WAKE_UNIT: &str = "minute";
 pub const WAKE_UNITS: [(&str, u64); 5] = [
     ("minute", 60 * 1000),

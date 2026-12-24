@@ -5118,12 +5118,14 @@
    "quote": "bu istek dakikalık sınıra sayılmaz.",
    "text": "The liveness probe does not count against the per-minute limit.",
    "impl": [
-    "server/src/blackshard.rs:57"
+    "server/src/blackshard.rs:57",
+    "server/src/liveness.rs:12"
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/liveness.rs::the_liveness_probe_carries_no_key_so_it_never_counts_against_a_key_or_drops_one_another_profile_refuses"
+   ],
    "vitest": [],
-   "status": "UNTESTED",
-   "note": "Depends on BlackShard not rate-counting GET /v1/models; nothing here can test it."
+   "status": "OK"
   },
   {
    "id": "R8-06",
@@ -7989,7 +7991,8 @@
     "server/src/http.rs:100"
    ],
    "rust": [
-    "server/src/tests/acceptance.rs::acceptance_22_a_wrong_mcp_header_gets_401"
+    "server/src/tests/acceptance.rs::acceptance_22_a_wrong_mcp_header_gets_401",
+    "server/src/tests/setup.rs::a_wrong_secret_gets_a_plain_401_and_step_two_says_the_header_was_refused"
    ],
    "vitest": [],
    "status": "OK"
@@ -11228,7 +11231,8 @@
     "server/src/setup.rs:355"
    ],
    "rust": [
-    "server/src/tests/setup.rs::a_new_connection_shows_its_secret_once_and_keeps_only_a_hash"
+    "server/src/tests/setup.rs::a_new_connection_shows_its_secret_once_and_keeps_only_a_hash",
+    "server/src/tests/setup.rs::the_api_address_from_blackshard_drops_its_v1_and_step_one_passes_only_for_a_blackshard_that_answers_200_or_401"
    ],
    "vitest": [],
    "status": "OK"
@@ -11260,7 +11264,8 @@
    ],
    "rust": [
     "server/src/tests/acceptance.rs::acceptance_40_an_answer_streamed_without_hooks_appears_warns_to_reconnect_leaves_nothing_stuck_and_the_next_hook_clears_it",
-    "server/src/tests/setup.rs::a_new_secret_replaces_the_old_one_and_checks_follow_the_link"
+    "server/src/tests/setup.rs::a_new_secret_replaces_the_old_one_and_checks_follow_the_link",
+    "server/src/tests/setup.rs::the_mcp_and_hook_link_survive_a_restart_and_a_new_secret_resets_them"
    ],
    "vitest": [],
    "status": "OK"
@@ -11300,11 +11305,14 @@
    "section": "19",
    "quote": "Anahtarın \"Sohbetleri sakla\" ayarı kapalı kalır, açılırsa evrendeki sohbetler BlackShard'da ikinci kez saklanır.",
    "text": "The key's 'keep chats' setting stays off, otherwise world chats are stored twice in BlackShard.",
-   "impl": [],
+   "impl": [
+    "src/panel/strings.ts:333"
+   ],
    "rust": [],
-   "vitest": [],
-   "status": "UNTESTED",
-   "note": "BlackShard-side setup advice; the world neither detects nor warns about it."
+   "vitest": [
+    "tests/ui/setup.test.tsx::tells each step's problem apart: no model, another profile, a wrong address, a refused header and protocols"
+   ],
+   "status": "OK"
   },
   {
    "id": "R19-09",
@@ -11327,17 +11335,22 @@
    "text": "The screen checks the connection, the hook version and the model, and says what is missing.",
    "impl": [
     "server/src/setup.rs:353",
-    "src/panel/setup.tsx:125"
+    "src/panel/setup.tsx:125",
+    "server/src/setup.rs:466",
+    "src/panel/setup.tsx:267"
    ],
    "rust": [
-    "server/src/tests/setup.rs::a_new_connection_shows_its_secret_once_and_keeps_only_a_hash"
+    "server/src/tests/setup.rs::a_new_connection_shows_its_secret_once_and_keeps_only_a_hash",
+    "server/src/tests/setup.rs::with_a_key_step_one_checks_the_model_and_that_the_address_is_this_profiles",
+    "server/src/tests/setup.rs::step_three_compares_blackshards_own_protocol_with_the_worlds",
+    "server/src/tests/setup.rs::the_api_address_from_blackshard_drops_its_v1_and_step_one_passes_only_for_a_blackshard_that_answers_200_or_401"
    ],
    "vitest": [
     "tests/ui/setup.test.tsx::shows the setup flow on this computer when there is no connection, then the secret once and the live checklist",
-    "tests/ui/setup.test.tsx::re-checks the steps every few seconds until they pass"
+    "tests/ui/setup.test.tsx::re-checks the steps every few seconds until they pass",
+    "tests/ui/setup.test.tsx::tells each step's problem apart: no model, another profile, a wrong address, a refused header and protocols"
    ],
-   "status": "PARTIAL",
-   "note": "API, MCP, hooks, person and BlackShard's hook version (when hook_info carries it) are checked, but no check reports whether a model/engine is selected (only that /v1/models answers)."
+   "status": "OK"
   },
   {
    "id": "T01",
@@ -17169,11 +17182,6 @@
    "note": "Probe loop tested with a 100 ms test rule; the 10 s default and the /v1/models path are not asserted."
   },
   {
-   "id": "R8-05",
-   "owner": "blackshard",
-   "note": "Depends on BlackShard not rate-counting GET /v1/models; nothing here can test it."
-  },
-  {
    "id": "R8-06",
    "owner": "world-gates",
    "note": "Behaviour tested with a 3 s test rule; the 30 s default is not asserted."
@@ -17622,16 +17630,6 @@
    "id": "R18-21",
    "owner": "world-audit-server",
    "note": "Lines are structured and keys/inputs/results stay out, but wake_quiet_text logs the quiet-hour text verbatim (as section 10 asks), contradicting 'no content'."
-  },
-  {
-   "id": "R19-08",
-   "owner": "blackshard",
-   "note": "BlackShard-side setup advice; the world neither detects nor warns about it."
-  },
-  {
-   "id": "R19-10",
-   "owner": "world-audit-server",
-   "note": "API, MCP, hooks, person and BlackShard's hook version (when hook_info carries it) are checked, but no check reports whether a model/engine is selected (only that /v1/models answers)."
   },
   {
    "id": "T16",

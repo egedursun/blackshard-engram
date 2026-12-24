@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use axum::extract::ws::WebSocketUpgrade;
 use axum::extract::{ConnectInfo, DefaultBodyLimit, Path, Query, Request, State};
-use axum::http::header::{AUTHORIZATION, COOKIE, ORIGIN, SET_COOKIE, WWW_AUTHENTICATE};
+use axum::http::header::{AUTHORIZATION, COOKIE, ORIGIN, SET_COOKIE};
 use axum::http::{HeaderMap, StatusCode};
 use axum::middleware::{from_fn_with_state, Next};
 use axum::response::{IntoResponse, Response};
@@ -33,8 +33,8 @@ fn status_of(code: Code) -> StatusCode {
         Code::BadRequest | Code::TooManyFiles => StatusCode::BAD_REQUEST,
         Code::FilesTooLarge | Code::RequestTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
         Code::UnknownConversation | Code::UnknownMessage | Code::UnknownFile => StatusCode::NOT_FOUND,
-        Code::InvalidKey | Code::KeyInvalidated | Code::NotSignedIn | Code::McpUnauthorized => StatusCode::UNAUTHORIZED,
-        Code::RateLimited => StatusCode::TOO_MANY_REQUESTS,
+        Code::InvalidKey | Code::KeyInvalidated | Code::KeyExpired | Code::NotSignedIn | Code::McpUnauthorized => StatusCode::UNAUTHORIZED,
+        Code::RateLimited | Code::KeyRateLimited => StatusCode::TOO_MANY_REQUESTS,
         Code::UnknownConnection | Code::UnknownTool | Code::ActivityNotFound => StatusCode::NOT_FOUND,
         Code::ActivityBadInput | Code::ChatHistoryBadInput | Code::WakeSettingsBadInput => StatusCode::BAD_REQUEST,
         Code::Unreachable => StatusCode::SERVICE_UNAVAILABLE,
@@ -101,20 +101,15 @@ async fn mcp_gate(State(app): State<Arc<App>>, mut request: Request, next: Next)
         .map(str::trim);
     match token.and_then(|t| app.connection_for_token(t)) {
         Some(id) => {
-            if let Some(t) = token {
-                crate::setup::mcp_seen(&crate::vault::digest(t));
-            }
+            app.mcp_seen(id);
             request.extensions_mut().insert(ConnectionId(id));
             next.run(request).await
         }
-        None => (
-            StatusCode::UNAUTHORIZED,
-            [(WWW_AUTHENTICATE, "Bearer")],
-            Json(ErrorAnswer {
-                error: text(Code::McpUnauthorized),
-            }),
-        )
-            .into_response(),
+        None => {
+            app.mcp_refused();
+            app.note("mcp_refused", &[]);
+            failure(Code::McpUnauthorized)
+        }
     }
 }
 
@@ -144,6 +139,8 @@ async fn login(
             app.failed(peer.ip());
             return failure(Code::InvalidKey);
         }
+        Check::Expired => return failure(Code::KeyExpired),
+        Check::Limited(_) => return failure(Code::KeyRateLimited),
         Check::Unreachable => return failure(Code::Unreachable),
     }
     let session = match app.sign_in(link.id, key) {

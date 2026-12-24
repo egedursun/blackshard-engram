@@ -255,3 +255,47 @@ fn unreadable_tls_files_are_refused_with_their_own_text() {
     assert!(t.en.contains("--tls-cert") && t.tr.contains("--tls-key"));
     assert_eq!(json!(t.code), json!("tls_files"));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn connection_move_re_points_a_connection_with_worlds_with_its_key_through_the_server_or_the_database() {
+    let w = start().await;
+    let (fake, c, _) = w.unhooked("ev").await;
+    let key = fake.key("k1", Some("p1"));
+    w.signed_in(c, &key).await;
+    let moved = format!("{}/v1", fake.base_url.replace("127.0.0.1", "localhost"));
+    let refused = cli::move_to(&w.app.data_dir, w.addr.port(), c, &moved, None).await.unwrap_err();
+    assert!(
+        refused.contains("enter the BlackShard API key") && refused.contains("BlackShard API anahtarını gir"),
+        "{refused}"
+    );
+    let done = cli::move_to(&w.app.data_dir, w.addr.port(), c, &moved, Some(&key)).await.unwrap();
+    assert_eq!(done.base_url, moved.trim_end_matches("/v1"));
+    assert_eq!(w.app.link(c).unwrap().base_url, done.base_url);
+
+    let dir = tempfile::tempdir().unwrap();
+    let port = free_port().await;
+    let offline = cli::add(dir.path(), port, "kapalı", "http://127.0.0.1:9").await.unwrap();
+    {
+        let conn = crate::db::open(&dir.path().join(DB_FILE)).unwrap();
+        let world = store::add_world(&conn, offline.id, Some("p1")).unwrap();
+        let row = store::add_key(&conn, world, &crate::vault::digest(&key), b"sealed").unwrap();
+        store::invalidate_key(&conn, row).unwrap();
+    }
+    assert!(cli::move_to(dir.path(), port, offline.id, &fake.base_url, Some("bsk_baska"))
+        .await
+        .unwrap_err()
+        .contains("Nobody signed in on this connection with this key"));
+    let back = cli::move_to(dir.path(), port, offline.id, &format!("{}/", fake.base_url), Some(&key))
+        .await
+        .unwrap();
+    assert_eq!(back.base_url, fake.base_url);
+    let conn = crate::db::open(&dir.path().join(DB_FILE)).unwrap();
+    assert!(
+        store::key_by_hash(&conn, offline.id, &crate::vault::digest(&key))
+            .unwrap()
+            .unwrap()
+            .invalid_at
+            .is_none(),
+        "the proven key counts again"
+    );
+}
