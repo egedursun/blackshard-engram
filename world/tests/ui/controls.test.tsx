@@ -144,7 +144,7 @@ describe("the agent's own tasks", () => {
     const r = await rig();
     r.push(snapshot());
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Görevler" })));
-    await settle();
+    await waitFor(() => expect(r.$("[data-tasks] [data-task]")).not.toBeNull());
     const dialog = r.$("[data-tasks]")!;
     expect(within(dialog).getAllByRole("checkbox")).toHaveLength(1);
     await act(async () => fireEvent.click(within(dialog).getByRole("checkbox", { name: "Bitti olarak işaretle: Raporu bitir" })));
@@ -178,7 +178,7 @@ describe("tasks kept up to date", () => {
     const r = await rig();
     r.push(snapshot());
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Görevler" })));
-    await settle();
+    await waitFor(() => expect(r.$("[data-tasks] [data-task]")).not.toBeNull());
     await waitFor(() => expect(calls.filter((c) => c.path.startsWith("/api/made?kind=tasks")).length).toBeGreaterThanOrEqual(2));
     expect(calls.filter((c) => c.path.startsWith("/api/background/wait"))[1]?.path).toBe("/api/background/wait?after=5");
   });
