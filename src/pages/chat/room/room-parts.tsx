@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
-import { CircleSlash, PackageCheck, Users } from "lucide-react";
+import { AlertTriangle, PackageCheck, Users } from "lucide-react";
 
 import { t } from "@/i18n";
 import type { ChatAttachmentRef, RoomOrigin, RoomRefusal } from "@/lib/api";
@@ -43,17 +43,44 @@ export function RoomTo({ to, room }: { to?: string[]; room?: RoomOrigin }) {
   );
 }
 
+function refusalLine(r: RoomRefusal, faces: Map<string, RoomFace>): { name: string | null; why: string } {
+  const known = r.peer ? faces.get(r.peer)?.name : undefined;
+  const stored = r.name && !/^[0-9a-f]{12}$/.test(r.name) ? r.name : null;
+  const name = known || stored;
+  if (r.why) return { name: r.peer ? name : null, why: r.why };
+  const cut = r.peer ? r.text.indexOf(": ") : -1;
+  return cut > 0 ? { name: name ?? null, why: r.text.slice(cut + 2) } : { name: null, why: r.text };
+}
+
 export function RoomRefused({ refused }: { refused: RoomRefusal[] }) {
+  const R = t.chat.talk.room;
+  const faces = useRoomFaces();
   return (
-    <ul className="flex max-w-[80%] flex-col items-end gap-1" aria-label={t.chat.talk.room.refusedLabel}>
-      {refused.map((r, i) => (
-        <li key={`${r.reason}-${r.peer ?? i}`} className="flex items-center gap-1.5 rounded-full bg-warning/10 px-2.5 py-0.5 text-[11.5px] font-medium text-warning ring-1 ring-inset ring-warning/25">
-          <CircleSlash className="size-3 shrink-0" aria-hidden="true" />
-          <span>{r.text}</span>
-        </li>
-      ))}
-      <li className="text-[11px] text-muted-foreground">{t.chat.talk.room.wentToNobody}</li>
-    </ul>
+    <div role="status" className="w-full max-w-md rounded-xl border border-warning/25 bg-[var(--warning-soft)] px-3.5 py-3 text-left" aria-label={R.refusedLabel}>
+      <p className="flex items-center gap-2 text-[13px] font-semibold text-foreground">
+        <AlertTriangle className="size-4 shrink-0 text-warning" aria-hidden="true" />
+        {R.refusedLabel}
+      </p>
+      <ul className="mt-1.5 space-y-1 pl-6">
+        {refused.map((r, i) => (
+          <li key={`${r.reason}-${r.peer ?? i}`} className="text-[12.5px] leading-5 text-foreground/85 [overflow-wrap:anywhere]">
+            {(() => {
+              const line = refusalLine(r, faces);
+              return line.name ? (
+                <>
+                  <span className="font-medium text-foreground">{line.name}</span>
+                  <span className="text-muted-foreground"> · </span>
+                  {line.why}
+                </>
+              ) : (
+                line.why
+              );
+            })()}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 pl-6 text-[11.5px] text-muted-foreground">{R.wentToNobody}</p>
+    </div>
   );
 }
 

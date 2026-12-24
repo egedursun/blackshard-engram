@@ -1418,7 +1418,17 @@
       "pay_denied": "Ödeme onaylanmadı; mesaj kimseye gitmedi.",
       "budget": "Bu iş için kalan bütçe {left} kredi; odadaki mesaj {cost} kredi tutuyor. Mesaj kimseye gitmedi.",
       "free": "Ücretsiz bir Specter'ın bütçesi yok; odaya yazamaz.",
-      "bad_people": "Kişi listesi geçersiz: her kişi için id ve en az bir Specter gerekir."
+      "bad_people": "Kişi listesi geçersiz: her kişi için id ve en az bir Specter gerekir.",
+      "why": {
+        "balance": "Bakiye yetmiyor: {total} kredi gerekli",
+        "price_changed": "Fiyatı değişti, şimdi {price} kredi",
+        "unreachable": "Şu an ulaşılamıyor",
+        "queue_full": "Mesaj kuyruğu dolu",
+        "room_full": "Odada arayan dahil en fazla {rules.room_max_people} kişi olabilir",
+        "blocked": "Bu kişiler aynı odada olamaz",
+        "unsupported": "Uygulaması güncel değil; odaları desteklemiyor"
+      },
+      "someone": "Bir kişi"
     }
   },
   "tagging": {
