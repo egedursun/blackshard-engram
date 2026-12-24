@@ -221,7 +221,7 @@ export class Actor {
       const m = seg.play.move;
       const general = m.group === "general";
       const flash = m.id === "error" && t - seg.t0 < FLASH_SECONDS ? Math.sin(((t - seg.t0) / FLASH_SECONDS) * Math.PI) : 0;
-      const lock = m.id === "approval" && i === segs.length - 1 && pf.phase !== "done" ? 1 : 0;
+      const lock = m.id === "approval" && pf.phase !== "done" && (i === segs.length - 1 || (end !== null && t < end)) ? 1 : 0;
       items.push({
         id: seg.spot.id,
         move: general ? null : m.id,
