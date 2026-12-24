@@ -250,7 +250,9 @@ fn a_running_engram_world_is_told_apart_from_another_program_on_the_port() {
     assert!(!probe(addr));
     assert!(!probe("127.0.0.1:9".parse().unwrap()));
     assert!(is_engram_world(
-        "HTTP/1.1 200 OK\r\n\r\n{\"database\":true,\"hook_protocol\":1,\"connections\":[]}"
+        "HTTP/1.1 200 OK\r\n\r\n{\"app\":\"engram-world\",\"ok\":true,\"database\":true}"
     ));
+    assert!(!is_engram_world("HTTP/1.1 200 OK\r\n\r\n{\"ok\":true,\"database\":true}"));
+    assert!(!is_engram_world("HTTP/1.1 200 OK\r\n\r\n{\"app\":\"something-else\"}"));
     assert!(!is_engram_world("not json"));
 }

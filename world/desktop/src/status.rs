@@ -29,7 +29,7 @@ impl Status {
 pub fn is_engram_world(health: &str) -> bool {
     let Some(start) = health.find('{') else { return false };
     serde_json::from_str::<serde_json::Value>(&health[start..])
-        .map(|v| v.get("hook_protocol").is_some() && v.get("database").is_some() && v.get("connections").is_some())
+        .map(|v| v.get("app").and_then(|a| a.as_str()) == Some(engram_world_server::rules::APP_ID))
         .unwrap_or(false)
 }
 

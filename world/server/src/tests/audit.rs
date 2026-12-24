@@ -325,7 +325,11 @@ async fn the_public_health_says_only_whether_the_server_lives_and_the_details_ne
     let public = w.http.get(w.url("/health")).send().await.unwrap();
     assert_eq!(public.status(), 200);
     let public: Value = public.json().await.unwrap();
-    assert_eq!(public, json!({ "ok": true, "database": true }));
+    assert_eq!(
+        public,
+        json!({ "app": "engram-world", "ok": true, "database": true }),
+        "the public body names the app and nothing more"
+    );
     let forged: Value = w
         .http
         .get(w.url("/health"))
@@ -340,6 +344,7 @@ async fn the_public_health_says_only_whether_the_server_lives_and_the_details_ne
     let full = w.health().await;
     assert_eq!(full["connections"][0]["name"], "ev");
     assert_eq!(full["hook_protocol"], 1);
+    assert_eq!(full["app"], crate::rules::APP_ID);
     assert!(full["metrics"].is_object());
     fake.job_start(&Fake::job("trigger", Fake::owner("k1", Some("p1")))).await.unwrap();
     assert_eq!(w.health().await["connections"][0]["hooks"], "linked", "a hook call shows the link");
