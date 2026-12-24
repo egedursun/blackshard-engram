@@ -13,6 +13,7 @@ import { buildBuilding, corridorBoxes } from "./scene/building";
 import { SITE_FLOOR, siteBox } from "./scene/exterior";
 import { FOLLOW_HEIGHT, FOLLOW_EASE, FOLLOW_WIDTH, attachControls, blendToHouse, fitBox, groundTarget, type Controls } from "./scene/camera";
 import { DETAIL, buildBatches } from "./scene/instancer";
+import { eyesOf, faceSeen, faceShown } from "./scene/face";
 import { Ghosting, bodyPoints, framePoints, keepOf, ownerBounds, ownerParts } from "./scene/occlusion";
 import { CLOSE_VIEW_HEIGHT, DESK_VIEW_HEIGHT, ROOM_VIEW_HEIGHT, buildStage } from "./scene/stage";
 import { BRAND, qualityFrom } from "./scene/theme";
@@ -367,6 +368,7 @@ function render(): void {
 }
 
 let seenSnapshots = 0;
+const faceRay = new THREE.Raycaster();
 
 function fxShown(lives: Iterable<{ root: THREE.Object3D }>): Record<string, number> {
   const out: Record<string, number> = {};
@@ -398,6 +400,11 @@ function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null)
     if (probe) {
       hook.scene = sceneOf(live, cast, live.time());
       hook.fx = fxShown(world.lives.values());
+      const rig = world.bodies.get(FEED.agent)?.rig;
+      if (rig && "joints" in rig && rig.joints.head) {
+        const f = faceSeen(rig.joints.head, eyesOf(rig.root), [world.group, items.group], faceRay);
+        hook.face = { angle: (f.angle * 180) / Math.PI, hidden: f.hidden, shown: faceShown(f), at: live.time() };
+      }
     }
   }
 }

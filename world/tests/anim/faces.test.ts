@@ -2,20 +2,21 @@ import { describe, expect, it } from "vitest";
 import { MOVES } from "../../src/anim/kits";
 import { bodiesFor, itemsFor } from "./harness";
 import { ENCLOSED, pending } from "./pending";
+import { FACE_VIEW } from "../../src/scene/face";
 import { VIEW, seen, staged } from "./view";
 
 const pick = process.env.MOVES ? new Set(process.env.MOVES.split(",")) : null;
 const D = 180 / Math.PI;
 const list = MOVES.filter((m) => m.group !== "robot" && !ENCLOSED.has(m.id) && (!pick || pick.has(m.id)));
 
-describe("the live camera sees the face of every staged move at every copy", () => {
+describe("the live camera sees the face of every staged move at every copy, through the whole loop", () => {
   for (const m of list.filter(staged)) {
     it.skipIf(pending(m.id, "head"))(`${m.id} shows the face to the live camera`, () => {
       const problems: string[] = [];
       for (const item of itemsFor(m))
         for (const body of bodiesFor(m)) {
           const s = seen(m, item, body);
-          if (s.frames && s.turned / s.frames > VIEW.share) problems.push(`${item ?? "in place"} ${body}: face turned more than ${(VIEW.turn * D).toFixed(0)}° from the camera in ${s.turned} of ${s.frames} loop frames (mean ${(s.mean * D).toFixed(0)}°, worst ${(s.worst * D).toFixed(0)}°)`);
+          if (s.frames && s.away > FACE_VIEW.glance + 1e-6) problems.push(`${item ?? "in place"} ${body}: face away from the camera for ${s.away.toFixed(2)} s (first at ${s.at.toFixed(2)} s; ${s.turned} of ${s.frames} frames over ${(FACE_VIEW.angle * D).toFixed(0)}°, eyes covered in ${s.covered}; mean ${(s.mean * D).toFixed(0)}°, worst ${(s.worst * D).toFixed(0)}°)`);
         }
       expect(problems).toEqual([]);
     });

@@ -4,6 +4,20 @@ export const ENCLOSED = new Set(["shower", "toilet", "cryo_in", "cryo_out"]);
 export const CROUCH = new Set(["laundry", "drawing_search", "exercise.jump_rope", "exercise.punch_bag", "exercise.treadmill", "exercise.pull_up"]);
 
 const LIST: [string, string][] = [
+  ["life_forget", "head"],
+  ["list_photos", "head"],
+  ["shell_stop", "head"],
+  ["file_move", "head"],
+  ["task_create", "head"],
+  ["task_list", "head"],
+  ["trigger_create", "head"],
+  ["drink", "head"],
+  ["coffee", "head"],
+  ["snack", "head"],
+  ["fruit", "head"],
+  ["sleep", "head"],
+  ["exercise.weights", "head"],
+  ["swing", "head"],
   ["agent_run", "head"],
   ["IndexMappingTool", "head"],
   ["CountTool", "head"],
