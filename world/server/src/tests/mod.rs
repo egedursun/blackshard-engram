@@ -35,6 +35,7 @@ pub async fn answered(screen: &mut Screen, text: &str) -> Value {
         .await
 }
 mod body;
+mod gates_body;
 mod layout;
 mod life;
 mod robots;

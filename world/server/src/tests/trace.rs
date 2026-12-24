@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 
 const MIN_REQUIREMENTS: usize = 967;
-const MAX_OPEN: usize = 136;
+const MAX_OPEN: usize = 88;
 const ACCEPTANCE: usize = 40;
 const STATUSES: [&str; 5] = ["OK", "MISSING", "WRONG", "UNTESTED", "PARTIAL"];
 const OWNERS: [&str; 8] = [

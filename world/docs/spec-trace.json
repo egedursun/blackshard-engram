@@ -1065,11 +1065,11 @@
    ],
    "rust": [
     "server/src/mapping.rs::bodies_follow_the_kind_table_and_app_chats_need_the_setting",
-    "server/src/tests/jobs.rs::blackshard_chats_show_in_one_world_per_connection_and_only_then_take_the_body"
+    "server/src/tests/jobs.rs::blackshard_chats_show_in_one_world_per_connection_and_only_then_take_the_body",
+    "server/src/tests/gates_body.rs::an_app_chat_takes_the_body_from_triggers_never_from_a_world_chat_and_gets_it_back_before_them"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Body rule is tested; priority 2 is only guarded by compile-time ordering asserts in rules.rs, no test exercises app_chat taking or losing the body to chat/trigger."
+   "status": "OK"
   },
   {
    "id": "R3.2-04",
@@ -1118,11 +1118,11 @@
     }
    ],
    "rust": [
-    "server/src/mapping.rs::bodies_follow_the_kind_table_and_app_chats_need_the_setting"
+    "server/src/mapping.rs::bodies_follow_the_kind_table_and_app_chats_need_the_setting",
+    "server/src/tests/gates_body.rs::the_worlds_own_wake_comes_last_a_trigger_takes_its_body_and_it_gets_the_body_back_after"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Body is tested; priority 4 (lowest, e.g. a trigger taking the body from a wake) is only guarded by compile-time asserts, no test."
+   "status": "OK"
   },
   {
    "id": "R3.2-06",
@@ -1901,10 +1901,11 @@
      "has": "TOOL_END ="
     }
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/gates_body.rs::a_tool_end_is_answered_at_once_while_its_animation_still_plays"
+   ],
    "vitest": [],
-   "status": "UNTESTED",
-   "note": "hook_tool_end returns immediately in process(), but no test times its answer."
+   "status": "OK"
   },
   {
    "id": "R4.1-13",
@@ -2449,9 +2450,10 @@
    "rust": [
     "server/src/tests/body.rs::hiding_the_screen_mid_walk_releases_the_held_call_and_places_the_character_at_the_item"
    ],
-   "vitest": [],
-   "status": "UNTESTED",
-   "note": "Server handling of the visibility message is tested, but no vitest checks that the panel sends it on visibilitychange."
+   "vitest": [
+    "tests/ui/gates-body.test.tsx::reports its visibility to the server on every browser visibility change"
+   ],
+   "status": "OK"
   },
   {
    "id": "R4.3-06",
@@ -2522,14 +2524,19 @@
     {
      "at": "layout/ev-yerlesimi.json:4173",
      "has": "\"room\": \"koridor\","
+    },
+    {
+     "at": "server/src/life.rs:306",
+     "has": "pub fn copies"
     }
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/gates_body.rs::corridor_pastimes_take_every_copy_the_layout_file_has"
+   ],
    "vitest": [
     "tests/house-models.test.ts::places all 157 items and every obstacle that is not a wall partition"
    ],
-   "status": "UNTESTED",
-   "note": "Counts are only in the layout file, but no test checks the life engine takes corridor copies from it."
+   "status": "OK"
   },
   {
    "id": "R4.4-04",
@@ -2611,10 +2618,12 @@
      "has": "let Some"
     }
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/gates_body.rs::a_character_within_reach_of_a_free_copy_takes_it_and_steps_straight_onto_its_stand",
+    "server/src/tests/gates_body.rs::a_character_already_at_a_free_copy_stays_there_and_runs_without_walking"
+   ],
    "vitest": [],
-   "status": "UNTESTED",
-   "note": "The at_copy_mm shortcut in choose() has no test."
+   "status": "OK"
   },
   {
    "id": "R4.4-08",
@@ -2648,10 +2657,11 @@
      "has": "let head"
     }
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/gates_body.rs::the_queue_for_a_full_item_is_first_come_first_served_for_robots_and_the_agent_alike"
+   ],
    "vitest": [],
-   "status": "UNTESTED",
-   "note": "VecDeque push_back/pop_front gives FIFO, but no test puts two or more waiters in one queue and checks their order."
+   "status": "OK"
   },
   {
    "id": "R4.4-10",
@@ -2862,10 +2872,11 @@
      "has": "pub fn build"
     }
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/gates_body.rs::two_characters_walk_through_each_other_on_their_plain_routes_without_waiting"
+   ],
    "vitest": [],
-   "status": "UNTESTED",
-   "note": "Actors are never grid blockers, but no test checks two characters crossing paths."
+   "status": "OK"
   },
   {
    "id": "R4.5-05",
@@ -2907,10 +2918,11 @@
      "has": "let from"
     }
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/gates_body.rs::a_target_that_changes_mid_walk_starts_the_new_path_where_the_character_is"
+   ],
    "vitest": [],
-   "status": "UNTESTED",
-   "note": "origin()/position(now) are used for new routes, but no test changes the target mid-walk and checks the new path's start."
+   "status": "OK"
   },
   {
    "id": "R4.6-01",
@@ -3025,13 +3037,13 @@
     }
    ],
    "rust": [
-    "server/src/tests/body.rs::an_approval_lights_the_lock_holds_the_copy_and_the_next_tool_waits_for_it"
+    "server/src/tests/body.rs::an_approval_lights_the_lock_holds_the_copy_and_the_next_tool_waits_for_it",
+    "server/src/tests/gates_body.rs::a_denied_or_cancelled_approval_turns_the_lock_off_and_clears_the_warning"
    ],
    "vitest": [
     "tests/ui/panel.test.tsx::shows the approval warning and the connection state, and notifies while hidden"
    ],
-   "status": "PARTIAL",
-   "note": "Only allowed is tested; denied and cancelled clearing the lock have no test."
+   "status": "OK"
   },
   {
    "id": "R4.6-06",
@@ -3046,12 +3058,19 @@
     {
      "at": "src/panel/conversation.tsx:265",
      "has": "<div role=\"alert\" data-approval"
+    },
+    {
+     "at": "server/src/protocol.rs:522",
+     "has": "pub enum ScreenMessage"
     }
    ],
-   "rust": [],
-   "vitest": [],
-   "status": "UNTESTED",
-   "note": "The panel has no approve control and shows a hint, but no test asserts the absence of one."
+   "rust": [
+    "server/src/tests/gates_body.rs::the_screen_can_never_send_an_approval_to_the_world"
+   ],
+   "vitest": [
+    "tests/ui/gates-body.test.tsx::shows a waiting approval with only a hint to approve in BlackShard, never a control to approve here"
+   ],
+   "status": "OK"
   },
   {
    "id": "R4.7-01",
@@ -3408,10 +3427,11 @@
      "has": "pub(crate) fn life_living"
     }
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/gates_body.rs::robots_working_never_touch_the_needs"
+   ],
    "vitest": [],
-   "status": "UNTESTED",
-   "note": "Needs exist only for the agent by design; no test asserts robot work never touches needs."
+   "status": "OK"
   },
   {
    "id": "R5-05",
@@ -3709,7 +3729,8 @@
    ],
    "rust": [
     "server/src/body/robots.rs::in_teleport_mode_or_unseen_nothing_waits_for_the_lift",
-    "server/src/body/robots.rs::a_robot_coming_home_in_teleport_mode_swaps_without_waiting_for_the_lift"
+    "server/src/body/robots.rs::a_robot_coming_home_in_teleport_mode_swaps_without_waiting_for_the_lift",
+    "server/src/tests/gates_body.rs::in_teleport_mode_a_robot_back_at_a_full_dock_does_not_wait_for_the_lift"
    ],
    "vitest": [],
    "status": "OK"
@@ -3993,10 +4014,11 @@
      "has": "let parents"
     }
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/gates_body.rs::robots_report_back_only_when_a_world_job_started_them"
+   ],
    "vitest": [],
-   "status": "UNTESTED",
-   "note": "world_parent() filters parent kinds, but no test starts robots from a trigger or app chat and checks no report is sent."
+   "status": "OK"
   },
   {
    "id": "R5-32",
@@ -4014,11 +4036,11 @@
     }
    ],
    "rust": [
-    "server/src/tests/robots.rs::acceptance_19_a_report_read_with_agent_wait_is_not_sent_again_an_unread_one_once_and_a_resumed_robot_reports_again"
+    "server/src/tests/robots.rs::acceptance_19_a_report_read_with_agent_wait_is_not_sent_again_an_unread_one_once_and_a_resumed_robot_reports_again",
+    "server/src/tests/gates_body.rs::agent_status_after_a_robot_ends_marks_only_that_robots_report_read"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "agent_wait marking reads is tested; agent_status and the index-only case are not."
+   "status": "OK"
   },
   {
    "id": "R5-33",
@@ -13377,10 +13399,10 @@
     "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout"
    ],
    "vitest": [
-    "tests/house-models.test.ts::has a model for every item kind and every decor name in ev-yerlesimi.json"
+    "tests/house-models.test.ts::has a model for every item kind and every decor name in ev-yerlesimi.json",
+    "tests/gates-body.test.ts::puts the four cognitive items of each work room in that room, four copies each"
    ],
-   "status": "PARTIAL",
-   "note": "Items are in the layout under this room, but tests only check they exist somewhere in the layout; nothing pins them to the room."
+   "status": "OK"
   },
   {
    "id": "R16.1-02",
@@ -13397,10 +13419,10 @@
     "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout"
    ],
    "vitest": [
-    "tests/house-models.test.ts::has a model for every item kind and every decor name in ev-yerlesimi.json"
+    "tests/house-models.test.ts::has a model for every item kind and every decor name in ev-yerlesimi.json",
+    "tests/gates-body.test.ts::puts the four cognitive items of each work room in that room, four copies each"
    ],
-   "status": "PARTIAL",
-   "note": "Items are in the layout under this room, but tests only check they exist somewhere in the layout; nothing pins them to the room."
+   "status": "OK"
   },
   {
    "id": "R16.1-03",
@@ -13417,10 +13439,10 @@
     "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout"
    ],
    "vitest": [
-    "tests/house-models.test.ts::has a model for every item kind and every decor name in ev-yerlesimi.json"
+    "tests/house-models.test.ts::has a model for every item kind and every decor name in ev-yerlesimi.json",
+    "tests/gates-body.test.ts::puts the four cognitive items of each work room in that room, four copies each"
    ],
-   "status": "PARTIAL",
-   "note": "Items are in the layout under this room, but tests only check they exist somewhere in the layout; nothing pins them to the room."
+   "status": "OK"
   },
   {
    "id": "R16.1-04",
@@ -13438,10 +13460,10 @@
    ],
    "vitest": [
     "tests/house-models.test.ts::has a model for every item kind and every decor name in ev-yerlesimi.json",
-    "tests/layout.test.ts::has four typewriters in the Atölye along the top wall"
+    "tests/layout.test.ts::has four typewriters in the Atölye along the top wall",
+    "tests/gates-body.test.ts::puts the four cognitive items of each work room in that room, four copies each"
    ],
-   "status": "PARTIAL",
-   "note": "Typewriters are pinned to the Atölye by a test; the other workshop items are only checked to exist somewhere in the layout."
+   "status": "OK"
   },
   {
    "id": "R16.1-05",
@@ -13458,10 +13480,10 @@
     "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout"
    ],
    "vitest": [
-    "tests/house-models.test.ts::has a model for every item kind and every decor name in ev-yerlesimi.json"
+    "tests/house-models.test.ts::has a model for every item kind and every decor name in ev-yerlesimi.json",
+    "tests/gates-body.test.ts::puts the four cognitive items of each work room in that room, four copies each"
    ],
-   "status": "PARTIAL",
-   "note": "Items are in the layout under this room, but tests only check they exist somewhere in the layout; nothing pins them to the room."
+   "status": "OK"
   },
   {
    "id": "R16.1-06",
@@ -13478,10 +13500,10 @@
     "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout"
    ],
    "vitest": [
-    "tests/house-models.test.ts::has a model for every item kind and every decor name in ev-yerlesimi.json"
+    "tests/house-models.test.ts::has a model for every item kind and every decor name in ev-yerlesimi.json",
+    "tests/gates-body.test.ts::puts the four cognitive items of each work room in that room, four copies each"
    ],
-   "status": "PARTIAL",
-   "note": "Items are in the layout under this room, but tests only check they exist somewhere in the layout; nothing pins them to the room."
+   "status": "OK"
   },
   {
    "id": "R16.1-07",
@@ -13492,16 +13514,20 @@
     {
      "at": "layout/ev-yerlesimi.json:883",
      "has": "\"room\": \"salon\","
+    },
+    {
+     "at": "src/items/salon.ts:138",
+     "has": "export const KITCHEN_FIXTURES"
     }
    ],
    "rust": [
     "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
    ],
    "vitest": [
-    "tests/house-models.test.ts::has a model for every item kind and every decor name in ev-yerlesimi.json"
+    "tests/house-models.test.ts::has a model for every item kind and every decor name in ev-yerlesimi.json",
+    "tests/gates-body.test.ts::furnishes the salon, the bedroom and the bathroom with their items and decor"
    ],
-   "status": "PARTIAL",
-   "note": "Items are in the layout under this room, but tests only check the items exist somewhere (life kinds, model coverage); nothing pins the room or the decor names."
+   "status": "OK"
   },
   {
    "id": "R16.1-08",
@@ -13518,10 +13544,10 @@
     "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
    ],
    "vitest": [
-    "tests/house-models.test.ts::has a model for every item kind and every decor name in ev-yerlesimi.json"
+    "tests/house-models.test.ts::has a model for every item kind and every decor name in ev-yerlesimi.json",
+    "tests/gates-body.test.ts::furnishes the salon, the bedroom and the bathroom with their items and decor"
    ],
-   "status": "PARTIAL",
-   "note": "Items are in the layout under this room, but tests only check the items exist somewhere (life kinds, model coverage); nothing pins the room or the decor names."
+   "status": "OK"
   },
   {
    "id": "R16.1-09",
@@ -13538,10 +13564,10 @@
     "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
    ],
    "vitest": [
-    "tests/house-models.test.ts::has a model for every item kind and every decor name in ev-yerlesimi.json"
+    "tests/house-models.test.ts::has a model for every item kind and every decor name in ev-yerlesimi.json",
+    "tests/gates-body.test.ts::furnishes the salon, the bedroom and the bathroom with their items and decor"
    ],
-   "status": "PARTIAL",
-   "note": "Items are in the layout under this room, but tests only check the items exist somewhere (life kinds, model coverage); nothing pins the room or the decor names."
+   "status": "OK"
   },
   {
    "id": "R16.1-10",
@@ -13559,13 +13585,14 @@
     }
    ],
    "rust": [
-    "server/src/body/life.rs::forced_sleep_and_exercise_run_to_a_hundred_with_a_random_exercise"
+    "server/src/body/life.rs::forced_sleep_and_exercise_run_to_a_hundred_with_a_random_exercise",
+    "server/src/tests/gates_body.rs::the_five_gym_items_all_fill_movement_and_no_pastime_uses_one"
    ],
    "vitest": [
-    "tests/house-models.test.ts::has a model for every item kind and every decor name in ev-yerlesimi.json"
+    "tests/house-models.test.ts::has a model for every item kind and every decor name in ev-yerlesimi.json",
+    "tests/gates-body.test.ts::gives the gym its five exercise items with the dumbbells beside the bench"
    ],
-   "status": "PARTIAL",
-   "note": "EXERCISES maps the five gym items to movement, but no test checks all five are used or that no pastime uses a gym item."
+   "status": "OK"
   },
   {
    "id": "R16.1-11",
@@ -13587,10 +13614,10 @@
     "server/src/tests/layout.rs::the_server_reads_the_same_layout_with_the_spec_grid_and_radius"
    ],
    "vitest": [
-    "tests/house-models.test.ts::has a model for every item kind and every decor name in ev-yerlesimi.json"
+    "tests/house-models.test.ts::has a model for every item kind and every decor name in ev-yerlesimi.json",
+    "tests/gates-body.test.ts::puts the robot station, ten docks, the status board, the capsule tubes and the maintenance bench in the robot room"
    ],
-   "status": "PARTIAL",
-   "note": "Ten docks and one station are tested; the status board, tubes and bench are only checked for having models."
+   "status": "OK"
   },
   {
    "id": "R16.1-12",
@@ -13604,13 +13631,14 @@
     }
    ],
    "rust": [
-    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
+    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
+    "server/src/tests/gates_body.rs::corridor_pastimes_take_every_copy_the_layout_file_has"
    ],
    "vitest": [
-    "tests/house-models.test.ts::has a model for every item kind and every decor name in ev-yerlesimi.json"
+    "tests/house-models.test.ts::has a model for every item kind and every decor name in ev-yerlesimi.json",
+    "tests/gates-body.test.ts::keeps the corridor pastime items outside every room"
    ],
-   "status": "PARTIAL",
-   "note": "Corridor items exist for every pastime (tested), but nothing pins them to the corridors."
+   "status": "OK"
   },
   {
    "id": "R16.2-01",
@@ -13624,9 +13652,10 @@
     }
    ],
    "rust": [],
-   "vitest": [],
-   "status": "UNTESTED",
-   "note": "Walls span about 46.1 x 31.6 m, but no test checks the house size."
+   "vitest": [
+    "tests/gates-body.test.ts::is a single storey of about 46 x 31 metres"
+   ],
+   "status": "OK"
   },
   {
    "id": "R16.2-02",
@@ -13661,9 +13690,10 @@
     }
    ],
    "rust": [],
-   "vitest": [],
-   "status": "UNTESTED",
-   "note": "The layout has them in the top row with doors between them, but no test checks it."
+   "vitest": [
+    "tests/gates-body.test.ts::sets the library, command and workshop side by side in the top row with shortcut doors between them"
+   ],
+   "status": "OK"
   },
   {
    "id": "R16.2-04",
@@ -13677,9 +13707,10 @@
     }
    ],
    "rust": [],
-   "vitest": [],
-   "status": "UNTESTED",
-   "note": "Salon, bedroom, bath and gym are on the left in the layout; no test checks it."
+   "vitest": [
+    "tests/gates-body.test.ts::groups the living rooms on the left of every row they share"
+   ],
+   "status": "OK"
   },
   {
    "id": "R16.2-05",
@@ -13792,9 +13823,10 @@
     }
    ],
    "rust": [],
-   "vitest": [],
-   "status": "UNTESTED",
-   "note": "The layout matches the spec row exactly, but no test pins the room rectangle."
+   "vitest": [
+    "tests/gates-body.test.ts::places every room at the spec's coordinates and size"
+   ],
+   "status": "OK"
   },
   {
    "id": "R16.2-11",
@@ -13808,9 +13840,10 @@
     }
    ],
    "rust": [],
-   "vitest": [],
-   "status": "UNTESTED",
-   "note": "The layout matches the spec row exactly, but no test pins the room rectangle."
+   "vitest": [
+    "tests/gates-body.test.ts::places every room at the spec's coordinates and size"
+   ],
+   "status": "OK"
   },
   {
    "id": "R16.2-12",
@@ -13824,9 +13857,10 @@
     }
    ],
    "rust": [],
-   "vitest": [],
-   "status": "UNTESTED",
-   "note": "The layout matches the spec row exactly, but no test pins the room rectangle."
+   "vitest": [
+    "tests/gates-body.test.ts::places every room at the spec's coordinates and size"
+   ],
+   "status": "OK"
   },
   {
    "id": "R16.2-13",
@@ -13840,9 +13874,10 @@
     }
    ],
    "rust": [],
-   "vitest": [],
-   "status": "UNTESTED",
-   "note": "The layout matches the spec row exactly, but no test pins the room rectangle."
+   "vitest": [
+    "tests/gates-body.test.ts::places every room at the spec's coordinates and size"
+   ],
+   "status": "OK"
   },
   {
    "id": "R16.2-14",
@@ -13856,9 +13891,10 @@
     }
    ],
    "rust": [],
-   "vitest": [],
-   "status": "UNTESTED",
-   "note": "The layout matches the spec row exactly, but no test pins the room rectangle."
+   "vitest": [
+    "tests/gates-body.test.ts::places every room at the spec's coordinates and size"
+   ],
+   "status": "OK"
   },
   {
    "id": "R16.2-15",
@@ -13872,9 +13908,10 @@
     }
    ],
    "rust": [],
-   "vitest": [],
-   "status": "UNTESTED",
-   "note": "The layout matches the spec row exactly, but no test pins the room rectangle."
+   "vitest": [
+    "tests/gates-body.test.ts::places every room at the spec's coordinates and size"
+   ],
+   "status": "OK"
   },
   {
    "id": "R16.2-16",
@@ -13888,9 +13925,10 @@
     }
    ],
    "rust": [],
-   "vitest": [],
-   "status": "UNTESTED",
-   "note": "The layout matches the spec row exactly, but no test pins the room rectangle."
+   "vitest": [
+    "tests/gates-body.test.ts::places every room at the spec's coordinates and size"
+   ],
+   "status": "OK"
   },
   {
    "id": "R16.2-17",
@@ -13904,9 +13942,10 @@
     }
    ],
    "rust": [],
-   "vitest": [],
-   "status": "UNTESTED",
-   "note": "The layout matches the spec row exactly, but no test pins the room rectangle."
+   "vitest": [
+    "tests/gates-body.test.ts::places every room at the spec's coordinates and size"
+   ],
+   "status": "OK"
   },
   {
    "id": "R16.2-18",
@@ -13920,9 +13959,10 @@
     }
    ],
    "rust": [],
-   "vitest": [],
-   "status": "UNTESTED",
-   "note": "The layout matches the spec row exactly, but no test pins the room rectangle."
+   "vitest": [
+    "tests/gates-body.test.ts::places every room at the spec's coordinates and size"
+   ],
+   "status": "OK"
   },
   {
    "id": "R16.2-19",
@@ -13936,9 +13976,10 @@
     }
    ],
    "rust": [],
-   "vitest": [],
-   "status": "UNTESTED",
-   "note": "The layout matches the spec row exactly, but no test pins the room rectangle."
+   "vitest": [
+    "tests/gates-body.test.ts::places every room at the spec's coordinates and size"
+   ],
+   "status": "OK"
   },
   {
    "id": "R16.2-20",
@@ -13952,9 +13993,10 @@
     }
    ],
    "rust": [],
-   "vitest": [],
-   "status": "UNTESTED",
-   "note": "The layout matches the spec row exactly, but no test pins the room rectangle."
+   "vitest": [
+    "tests/gates-body.test.ts::places every room at the spec's coordinates and size"
+   ],
+   "status": "OK"
   },
   {
    "id": "R16.2-21",
@@ -14010,12 +14052,13 @@
      "has": "fn smooth"
     }
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/gates_body.rs::a_found_path_is_smoothed_to_points_in_sight_of_each_other_with_no_corner_left_to_cut"
+   ],
    "vitest": [
     "tests/planner.test.ts::walks straight when nothing is in the way"
    ],
-   "status": "UNTESTED",
-   "note": "The server's Grid::smooth has no test; planner.test covers only the screen's separate planner."
+   "status": "OK"
   },
   {
    "id": "R16.2-24",
@@ -14032,10 +14075,11 @@
      "has": "let _"
     }
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/gates_body.rs::the_path_grid_is_built_once_and_every_world_walks_on_the_same_one"
+   ],
    "vitest": [],
-   "status": "UNTESTED",
-   "note": "OnceLock built in App::new; no test checks it."
+   "status": "OK"
   },
   {
    "id": "R16.2-25",
@@ -14162,9 +14206,10 @@
     }
    ],
    "rust": [],
-   "vitest": [],
-   "status": "UNTESTED",
-   "note": "Walls are static in building.update, but no test asserts they stay put as the character moves."
+   "vitest": [
+    "tests/gates-body.test.ts::never moves, raises or lowers a wall as the character walks through the house"
+   ],
+   "status": "OK"
   },
   {
    "id": "R16.2-32",
@@ -14182,9 +14227,10 @@
     }
    ],
    "rust": [],
-   "vitest": [],
-   "status": "UNTESTED",
-   "note": "All 69 walls carry full or cut, but nothing validates the value (server reads it as a free string)."
+   "vitest": [
+    "tests/gates-body.test.ts::marks every wall full or cut, full only for the top and left outer walls"
+   ],
+   "status": "OK"
   },
   {
    "id": "R16.2-33",
@@ -14388,10 +14434,11 @@
      "has": "\"items\": ["
     }
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/gates_body.rs::the_farthest_two_points_of_the_house_are_about_thirty_seconds_apart"
+   ],
    "vitest": [],
-   "status": "UNTESTED",
-   "note": "No test measures the longest stand-to-stand walk."
+   "status": "OK"
   },
   {
    "id": "R16.2-44",
@@ -16749,11 +16796,11 @@
     }
    ],
    "rust": [
-    "server/src/tests/body.rs::acceptance_37_two_tools_at_once_from_an_app_chat_go_in_order_even_without_the_first_tool_end"
+    "server/src/tests/body.rs::acceptance_37_two_tools_at_once_from_an_app_chat_go_in_order_even_without_the_first_tool_end",
+    "server/src/tests/gates_body.rs::two_app_chat_tools_at_once_walk_the_agent_to_both_items_in_order_without_the_first_tool_end"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Release order and the missing tool_end are asserted, but no assertion that the agent actually walks to the second item; screen side not covered."
+   "status": "OK"
   },
   {
    "id": "T38",
@@ -17130,10 +17177,11 @@
      "has": "fn route"
     }
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/gates_body.rs::two_characters_walk_through_each_other_on_their_plain_routes_without_waiting"
+   ],
    "vitest": [],
-   "status": "UNTESTED",
-   "note": "Routes ignore other actors by construction (static grid), but no test checks two actors crossing."
+   "status": "OK"
   },
   {
    "id": "A15",
@@ -17490,10 +17538,11 @@
      "has": "pub fn priority"
     }
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/gates_body.rs::an_app_chat_takes_the_body_from_triggers_never_from_a_world_chat_and_gets_it_back_before_them"
+   ],
    "vitest": [],
-   "status": "UNTESTED",
-   "note": "Order is enforced only by a compile-time const assert in rules.rs; no test exercises app_chat priority against chat or trigger."
+   "status": "OK"
   },
   {
    "id": "A31",
@@ -23664,76 +23713,6 @@
    "note": "BlackShard-side guarantee; the world sends the fixed model name and cannot verify engine parity."
   },
   {
-   "id": "R3.2-03",
-   "owner": "world-gates",
-   "note": "Body rule is tested; priority 2 is only guarded by compile-time ordering asserts in rules.rs, no test exercises app_chat taking or losing the body to chat/trigger."
-  },
-  {
-   "id": "R3.2-05",
-   "owner": "world-gates",
-   "note": "Body is tested; priority 4 (lowest, e.g. a trigger taking the body from a wake) is only guarded by compile-time asserts, no test."
-  },
-  {
-   "id": "R4.1-12",
-   "owner": "world-gates",
-   "note": "hook_tool_end returns immediately in process(), but no test times its answer."
-  },
-  {
-   "id": "R4.3-05",
-   "owner": "world-gates",
-   "note": "Server handling of the visibility message is tested, but no vitest checks that the panel sends it on visibilitychange."
-  },
-  {
-   "id": "R4.4-03",
-   "owner": "world-gates",
-   "note": "Counts are only in the layout file, but no test checks the life engine takes corridor copies from it."
-  },
-  {
-   "id": "R4.4-07",
-   "owner": "world-gates",
-   "note": "The at_copy_mm shortcut in choose() has no test."
-  },
-  {
-   "id": "R4.4-09",
-   "owner": "world-gates",
-   "note": "VecDeque push_back/pop_front gives FIFO, but no test puts two or more waiters in one queue and checks their order."
-  },
-  {
-   "id": "R4.5-04",
-   "owner": "world-gates",
-   "note": "Actors are never grid blockers, but no test checks two characters crossing paths."
-  },
-  {
-   "id": "R4.5-06",
-   "owner": "world-gates",
-   "note": "origin()/position(now) are used for new routes, but no test changes the target mid-walk and checks the new path's start."
-  },
-  {
-   "id": "R4.6-05",
-   "owner": "world-gates",
-   "note": "Only allowed is tested; denied and cancelled clearing the lock have no test."
-  },
-  {
-   "id": "R4.6-06",
-   "owner": "world-gates",
-   "note": "The panel has no approve control and shows a hint, but no test asserts the absence of one."
-  },
-  {
-   "id": "R5-04",
-   "owner": "world-gates",
-   "note": "Needs exist only for the agent by design; no test asserts robot work never touches needs."
-  },
-  {
-   "id": "R5-31",
-   "owner": "world-gates",
-   "note": "world_parent() filters parent kinds, but no test starts robots from a trigger or app chat and checks no report is sent."
-  },
-  {
-   "id": "R5-32",
-   "owner": "world-gates",
-   "note": "agent_wait marking reads is tested; agent_status and the index-only case are not."
-  },
-  {
    "id": "R7.4-05",
    "owner": "world-anims",
    "note": "Since #129 moved stand and pose points clear of every box, three moves miss them: sofa_1 lounge and garden_bench_1 garden sit 0.42 and 0.45 m from the pose point, and sculpture_1 ends 0.10 m from its stand. The test pins exactly these (SEAT_GAPS in tests/gates-life.test.ts)."
@@ -23789,164 +23768,9 @@
    "note": "The sound preference is stored and toggled, and the live screen is server driven, but it plays no sound yet, so there is nothing to mute."
   },
   {
-   "id": "R16.1-01",
-   "owner": "world-gates",
-   "note": "Items are in the layout under this room, but tests only check they exist somewhere in the layout; nothing pins them to the room."
-  },
-  {
-   "id": "R16.1-02",
-   "owner": "world-gates",
-   "note": "Items are in the layout under this room, but tests only check they exist somewhere in the layout; nothing pins them to the room."
-  },
-  {
-   "id": "R16.1-03",
-   "owner": "world-gates",
-   "note": "Items are in the layout under this room, but tests only check they exist somewhere in the layout; nothing pins them to the room."
-  },
-  {
-   "id": "R16.1-04",
-   "owner": "world-gates",
-   "note": "Typewriters are pinned to the Atölye by a test; the other workshop items are only checked to exist somewhere in the layout."
-  },
-  {
-   "id": "R16.1-05",
-   "owner": "world-gates",
-   "note": "Items are in the layout under this room, but tests only check they exist somewhere in the layout; nothing pins them to the room."
-  },
-  {
-   "id": "R16.1-06",
-   "owner": "world-gates",
-   "note": "Items are in the layout under this room, but tests only check they exist somewhere in the layout; nothing pins them to the room."
-  },
-  {
-   "id": "R16.1-07",
-   "owner": "world-gates",
-   "note": "Items are in the layout under this room, but tests only check the items exist somewhere (life kinds, model coverage); nothing pins the room or the decor names."
-  },
-  {
-   "id": "R16.1-08",
-   "owner": "world-gates",
-   "note": "Items are in the layout under this room, but tests only check the items exist somewhere (life kinds, model coverage); nothing pins the room or the decor names."
-  },
-  {
-   "id": "R16.1-09",
-   "owner": "world-gates",
-   "note": "Items are in the layout under this room, but tests only check the items exist somewhere (life kinds, model coverage); nothing pins the room or the decor names."
-  },
-  {
-   "id": "R16.1-10",
-   "owner": "world-gates",
-   "note": "EXERCISES maps the five gym items to movement, but no test checks all five are used or that no pastime uses a gym item."
-  },
-  {
-   "id": "R16.1-11",
-   "owner": "world-gates",
-   "note": "Ten docks and one station are tested; the status board, tubes and bench are only checked for having models."
-  },
-  {
-   "id": "R16.1-12",
-   "owner": "world-gates",
-   "note": "Corridor items exist for every pastime (tested), but nothing pins them to the corridors."
-  },
-  {
-   "id": "R16.2-01",
-   "owner": "world-gates",
-   "note": "Walls span about 46.1 x 31.6 m, but no test checks the house size."
-  },
-  {
-   "id": "R16.2-03",
-   "owner": "world-gates",
-   "note": "The layout has them in the top row with doors between them, but no test checks it."
-  },
-  {
-   "id": "R16.2-04",
-   "owner": "world-gates",
-   "note": "Salon, bedroom, bath and gym are on the left in the layout; no test checks it."
-  },
-  {
-   "id": "R16.2-10",
-   "owner": "world-gates",
-   "note": "The layout matches the spec row exactly, but no test pins the room rectangle."
-  },
-  {
-   "id": "R16.2-11",
-   "owner": "world-gates",
-   "note": "The layout matches the spec row exactly, but no test pins the room rectangle."
-  },
-  {
-   "id": "R16.2-12",
-   "owner": "world-gates",
-   "note": "The layout matches the spec row exactly, but no test pins the room rectangle."
-  },
-  {
-   "id": "R16.2-13",
-   "owner": "world-gates",
-   "note": "The layout matches the spec row exactly, but no test pins the room rectangle."
-  },
-  {
-   "id": "R16.2-14",
-   "owner": "world-gates",
-   "note": "The layout matches the spec row exactly, but no test pins the room rectangle."
-  },
-  {
-   "id": "R16.2-15",
-   "owner": "world-gates",
-   "note": "The layout matches the spec row exactly, but no test pins the room rectangle."
-  },
-  {
-   "id": "R16.2-16",
-   "owner": "world-gates",
-   "note": "The layout matches the spec row exactly, but no test pins the room rectangle."
-  },
-  {
-   "id": "R16.2-17",
-   "owner": "world-gates",
-   "note": "The layout matches the spec row exactly, but no test pins the room rectangle."
-  },
-  {
-   "id": "R16.2-18",
-   "owner": "world-gates",
-   "note": "The layout matches the spec row exactly, but no test pins the room rectangle."
-  },
-  {
-   "id": "R16.2-19",
-   "owner": "world-gates",
-   "note": "The layout matches the spec row exactly, but no test pins the room rectangle."
-  },
-  {
-   "id": "R16.2-20",
-   "owner": "world-gates",
-   "note": "The layout matches the spec row exactly, but no test pins the room rectangle."
-  },
-  {
-   "id": "R16.2-23",
-   "owner": "world-gates",
-   "note": "The server's Grid::smooth has no test; planner.test covers only the screen's separate planner."
-  },
-  {
-   "id": "R16.2-24",
-   "owner": "world-gates",
-   "note": "OnceLock built in App::new; no test checks it."
-  },
-  {
-   "id": "R16.2-31",
-   "owner": "world-gates",
-   "note": "Walls are static in building.update, but no test asserts they stay put as the character moves."
-  },
-  {
-   "id": "R16.2-32",
-   "owner": "world-gates",
-   "note": "All 69 walls carry full or cut, but nothing validates the value (server reads it as a free string)."
-  },
-  {
    "id": "R16.2-34",
    "owner": "manual",
    "note": "Free-standing is tested (clear of every wall); the thin-legs look is checked by eye: see docs/manual-checks.md#r16.2-34."
-  },
-  {
-   "id": "R16.2-43",
-   "owner": "world-gates",
-   "note": "No test measures the longest stand-to-stand walk."
   },
   {
    "id": "R17-11",
@@ -23977,21 +23801,6 @@
    "id": "R19-10",
    "owner": "world-audit-server",
    "note": "API, MCP, hooks, person and BlackShard's hook version (when hook_info carries it) are checked, but no check reports whether a model/engine is selected (only that /v1/models answers)."
-  },
-  {
-   "id": "T37",
-   "owner": "world-gates",
-   "note": "Release order and the missing tool_end are asserted, but no assertion that the agent actually walks to the second item; screen side not covered."
-  },
-  {
-   "id": "A14",
-   "owner": "world-gates",
-   "note": "Routes ignore other actors by construction (static grid), but no test checks two actors crossing."
-  },
-  {
-   "id": "A30",
-   "owner": "world-gates",
-   "note": "Order is enforced only by a compile-time const assert in rules.rs; no test exercises app_chat priority against chat or trigger."
   },
   {
    "id": "B0-01",
