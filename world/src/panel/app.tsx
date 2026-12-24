@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNod
 import { createPortal } from "react-dom";
 
 import { LangContext } from "../ui/i18n";
+import { NowProvider } from "../ui/chat/clock";
 import { BrandLoader } from "../ui/brand-loader";
 import { AvatarSeedContext } from "../ui/engram-avatar";
 import { panelReady } from "../boot";
@@ -210,11 +211,14 @@ function Info() {
 function Lang({ children }: { children: ReactNode }) {
   const c = useController();
   const lang = usePanel((p) => p.ui.lang);
+  const now = useCallback(() => c.now(), [c]);
   const seed = usePanel((p) => avatarSeed(p.state.world?.world_id, p.state.connection?.connection_id ?? (p.ui.connections.length === 1 ? p.ui.connections[0].connection_id : null)));
   return (
     <LangContext.Provider value={lang}>
       <AvatarSeedContext.Provider value={seed}>
-        <OpenerProvider value={c.opener}>{children}</OpenerProvider>
+        <OpenerProvider value={c.opener}>
+          <NowProvider value={now}>{children}</NowProvider>
+        </OpenerProvider>
       </AvatarSeedContext.Provider>
     </LangContext.Provider>
   );

@@ -787,6 +787,44 @@ async fn the_room_animations_carry_how_many_sit_at_the_table_and_who_is_lit() {
     );
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn a_collective_photo_comes_through_blackshard_only_for_a_signed_in_world() {
+    let sc = scene(rules()).await;
+    let (peer, bare, odd) = ("a".repeat(32), "b".repeat(32), "c".repeat(32));
+    sc.fake.collective_person(&peer, "Ayşe", Some(&Fake::portrait()));
+    sc.fake.collective_person(&bare, "Mert", None);
+    sc.fake.collective_person(&odd, "Can", Some(b"not a picture"));
+    let get = |path: String, cookie: Option<String>| {
+        let mut request = sc.w.http.get(sc.w.url(&path));
+        if let Some(cookie) = cookie {
+            request = request.header("cookie", format!("engram_world={cookie}"));
+        }
+        request.send()
+    };
+    let shown = get(format!("/api/collective-photos/{peer}"), Some(sc.cookie.clone())).await.unwrap();
+    assert_eq!(shown.status().as_u16(), 200);
+    assert_eq!(shown.headers()["content-type"], "image/jpeg");
+    assert_eq!(shown.headers()["x-content-type-options"], "nosniff");
+    assert!(shown.headers()["cache-control"].to_str().unwrap().starts_with("private, max-age="));
+    assert_eq!(shown.bytes().await.unwrap().as_ref(), Fake::portrait().as_slice());
+    for missing in [bare.as_str(), odd.as_str(), "d".repeat(32).as_str()] {
+        let none = get(format!("/api/collective-photos/{missing}"), Some(sc.cookie.clone())).await.unwrap();
+        assert_eq!(none.status().as_u16(), 404, "{missing}");
+        assert!(none.headers()["cache-control"].to_str().unwrap().starts_with("private, max-age="));
+    }
+    assert_eq!(
+        get("/api/collective-photos/a%2Fb".into(), Some(sc.cookie.clone()))
+            .await
+            .unwrap()
+            .status()
+            .as_u16(),
+        400
+    );
+    let before = sc.fake.collective_calls().len();
+    assert_eq!(get(format!("/api/collective-photos/{peer}"), None).await.unwrap().status().as_u16(), 401);
+    assert_eq!(sc.fake.collective_calls().len(), before, "a stranger never reaches BlackShard");
+}
+
 fn watchful() -> Rules {
     Rules {
         collective_wait_s: 1,
