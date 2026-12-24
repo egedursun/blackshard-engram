@@ -1,10 +1,10 @@
 import type { Vec3 } from "../../../character/pose";
 import { forwardOf, rightOf, type Point } from "../../../layout";
-import { blend, type Frame, type Hand } from "../../frame";
+import { blend, toRoot, toWorld, type Frame, type Hand } from "../../frame";
 import { makePath, sample } from "../../path";
 import { smooth } from "../../sequence";
-import { nudge, seatFeet } from "../../stance";
-import { angleLerp, clamp01, easedSpeed, footPlants, seated, standing, stepBetween, walkAlong, type Seat } from "../kit";
+import { nudge } from "../../stance";
+import { angleLerp, clamp01, easedSpeed, footPlants, seated, standing, walkAlong, type Seat } from "../kit";
 import { ANKLE } from "../../ik";
 import type { Origin, Spot } from "../types";
 
@@ -17,10 +17,10 @@ export const MOVE = {
   sitTurn: 0.4,
   sitLower: 0.92,
   crouch: { spine: 0.32, chest: 0.12, head: -0.16 },
-  footLead: 0.04,
   turnGap: 0.6,
   turnShare: 0.16,
   sidestep: 0.36,
+  stepLift: 0.07,
 };
 
 export function origin(x: number, y: number, heading: number): Origin {
@@ -50,15 +50,45 @@ export function posed(o: Origin, t: number): Frame {
   return standing(o.x, o.y, o.heading, t);
 }
 
+function wrapAngle(a: number): number {
+  return Math.atan2(Math.sin(a), Math.cos(a));
+}
+
+export function plantStep(a: Frame, b: Frame, k: number): Frame {
+  const q = clamp01(k);
+  const f = blend(a, b, smooth(q));
+  const dist = Math.hypot(b.x - a.x, b.y - a.y);
+  if (dist < 0.005 && Math.abs(wrapAngle(b.heading - a.heading)) < 0.01) return f;
+  const r = rightOf(a.heading);
+  const lateral = (b.x - a.x) * r.x + (b.y - a.y) * r.y;
+  const lead = lateral < -0.02 ? "L" : "R";
+  const order = [lead, lead === "R" ? "L" : "R"] as const;
+  order.forEach((side, i) => {
+    const fa = a.feet[side];
+    const fb = b.feet[side];
+    if (!fa || !fb) return;
+    const u = clamp01(q * 2 - i);
+    const e = smooth(u);
+    const wa = toWorld(a, fa.p);
+    const wb = toWorld(b, fb.p);
+    const w: Vec3 = [wa[0] + (wb[0] - wa[0]) * e, wa[1] + (wb[1] - wa[1]) * e + MOVE.stepLift * Math.min(1, Math.max(dist / 0.2, Math.abs(wrapAngle(b.heading - a.heading)) / 0.5)) * Math.sin(Math.PI * u), wa[2] + (wb[2] - wa[2]) * e];
+    const ya = a.heading + (fa.yaw ?? 0);
+    const yb = b.heading + (fb.yaw ?? 0);
+    const yaw = wrapAngle(ya + wrapAngle(yb - ya) * e - f.heading);
+    f.feet[side] = { ...(e < 0.5 ? fa : fb), p: toRoot(f, w), yaw };
+  });
+  return f;
+}
+
 export function travel(a: Origin, b: Origin, k: number, t: number, via: Point[] = [], seconds = 1, quick = false): Frame {
   const pts = [{ x: a.x, y: a.y }, ...via, { x: b.x, y: b.y }];
   const path = makePath(pts);
-  if (path.length <= MOVE.stepMax && via.length === 0) return stepBetween(posed(a, t), posed(b, t), k);
+  if (path.length <= MOVE.stepMax && via.length === 0) return plantStep(posed(a, t), posed(b, t), k);
   if (k <= 0) return posed(a, t);
   if (k >= 1) return posed(b, t);
   if (path.length < MOVE.twoSteps && via.length === 0) {
     const mid = origin((a.x + b.x) / 2, (a.y + b.y) / 2, angleLerp(a.heading, b.heading, 0.5));
-    return k < 0.5 ? stepBetween(posed(a, t), posed(mid, t), k * 2) : stepBetween(posed(mid, t), posed(b, t), k * 2 - 1);
+    return k < 0.5 ? plantStep(posed(a, t), posed(mid, t), k * 2) : plantStep(posed(mid, t), posed(b, t), k * 2 - 1);
   }
   const h0 = sample(path, Math.min(path.length, 0.05)).heading;
   const h1 = sample(path, Math.max(0, path.length - 0.05)).heading;
@@ -73,8 +103,8 @@ export function travel(a: Origin, b: Origin, k: number, t: number, via: Point[] 
   const tb = gap(b.heading, h1) > MOVE.turnGap ? MOVE.turnShare : 0;
   const a1 = origin(a.x, a.y, h0);
   const b1 = origin(b.x, b.y, h1);
-  if (k < ta) return stepBetween(posed(a, t), posed(a1, t), k / ta);
-  if (k > 1 - tb) return stepBetween(posed(b1, t), posed(b, t), (k - (1 - tb)) / tb);
+  if (k < ta) return plantStep(posed(a, t), posed(a1, t), k / ta);
+  if (k > 1 - tb) return plantStep(posed(b1, t), posed(b, t), (k - (1 - tb)) / tb);
   const q = smooth(clamp01((k - ta) / (1 - ta - tb)));
   return walkAlong(path, path.length * q, t, tb > 0 ? h1 : b.heading, h0, undefined, footPlants(posed(a1, t)), easedSpeed(path.length, seconds * (1 - ta - tb)));
 }
@@ -96,17 +126,19 @@ export function seatOf(o: Origin, height: number, feet?: number): Seat {
 export function sitDown(from: Frame, seat: Seat, front: number, k: number, t: number): Frame {
   const f0 = forwardOf(seat.heading);
   const pre = standing(seat.x + f0.x * front, seat.y + f0.y * front, seat.heading, t);
-  if (k < MOVE.sitTurn) return stepBetween(from, pre, k / MOVE.sitTurn);
+  if (k < MOVE.sitTurn) return plantStep(from, pre, k / MOVE.sitTurn);
   const sit = seated(seat, t);
   if (k >= MOVE.sitLower) return sit;
   const q = smooth((k - MOVE.sitTurn) / (MOVE.sitLower - MOVE.sitTurn));
   const f = blend(pre, sit, q);
-  const end = seatFeet(seat.feet);
-  const target = end.L?.p[2] ?? 0;
-  const z = front * q + MOVE.footLead + (target - front - MOVE.footLead) * q * q;
   for (const side of ["L", "R"] as const) {
-    const e = end[side]!;
-    f.feet[side] = { p: [e.p[0], e.p[1], z], knee: e.knee };
+    const a = pre.feet[side];
+    const b = sit.feet[side];
+    if (!a || !b) continue;
+    const wa = toWorld(pre, a.p);
+    const wb = toWorld(sit, b.p);
+    const w: Vec3 = [wa[0] + (wb[0] - wa[0]) * q, wa[1] + (wb[1] - wa[1]) * q, wa[2] + (wb[2] - wa[2]) * q];
+    f.feet[side] = { ...b, p: toRoot(f, w), yaw: (a.yaw ?? 0) + ((b.yaw ?? 0) - (a.yaw ?? 0)) * q };
   }
   const c = Math.sin(q * Math.PI);
   nudge(f.body, "spine", MOVE.crouch.spine * c);

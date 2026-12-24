@@ -68,7 +68,7 @@ describe("World's own tools", () => {
     const titles = r.$$("[data-step-title]").map((e) => e.textContent);
     expect(titles).toEqual(["Evrendeki sohbetlerine baktı", "Evrende bir şey yapmaya başladı · Uyku", "Kendiliğinden uyanma ayarını değiştirdi", "Evrende olanlara baktı"]);
     const head = r.$("[data-trace-title]")!.textContent!;
-    expect(head).toBe("Evrendeki hayatıyla ilgilendi · 4 adım · 4 evren adımı");
+    expect(head).toBe("Evrendeki hayatıyla ilgilendi · 4 adım");
     expect(head).not.toMatch(/servis|engram adımı|Engram world/i);
     expect(humanTool("engram_world__chat_history", "tr")).toBe("Sohbet geçmişi");
     expect(humanTool("engram_world__live", "tr")).toBe("Evrende yaşama");
@@ -82,7 +82,7 @@ describe("World's own tools", () => {
     );
     const titles = r.$$("[data-step-title]").map((e) => e.textContent);
     expect(titles).toEqual(["Read its conversations in the world", "Started something in the world · Sleep", "Changed when it wakes on its own", "Read what happened in the world"]);
-    expect(r.$("[data-trace-title]")!.textContent).toBe("Looked after its life in the world · 4 steps · 4 world steps");
+    expect(r.$("[data-trace-title]")!.textContent).toBe("Looked after its life in the world · 4 steps");
     expect(humanTool("engram_world__activity", "en")).toBe("Activity record");
   });
 
@@ -93,6 +93,7 @@ describe("World's own tools", () => {
     expect(describeStep({ name: "engram_world__live", status: "running", input: '{"stop":true}', result: null }, "tr").title).toBe("Evrende yaptığını bırakıyor");
     const outside = traceHeader([{ name: "github__list_issues", status: "running" }], true, "tr");
     expect(outside.title).toBe("Github kullanıyor");
-    expect(outside.detail).toContain("1 servis adımı");
+    expect(outside.detail).toBe("1 adım");
+    expect(traceHeader([{ name: "github__list_issues", status: "done" }, { name: "engram_world__live", status: "done" }], false, "tr").detail).toBe("2 adım · 1 evren adımı · 1 servis adımı");
   });
 });

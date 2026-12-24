@@ -54,7 +54,7 @@ describe("media details", () => {
     });
     r.push(snapshot());
     expect(r.$('[data-sent-file="file"]')!.textContent).toContain("TXT · 2 KB · 1.234 karakter");
-    act(() => fireEvent.click(screen.getByRole("button", { name: "deniz.jpg büyüt" })));
+    act(() => fireEvent.click(screen.getByRole("button", { name: "Büyüt: deniz.jpg" })));
     expect(r.$("[data-lightbox-meta]")!.textContent).toContain("20 Aralık 2026");
   });
 });
@@ -72,11 +72,12 @@ describe("the agent's tasks", () => {
       r.push(snapshot());
       await act(async () => fireEvent.click(screen.getByRole("button", { name: "Görevler" })));
       await settle();
+      await waitFor(() => expect(r.$$("[data-task]").length).toBeGreaterThan(0));
       const dialog = r.$("[data-tasks]")!;
       expect(r.$$("[data-task]").map((e) => e.getAttribute("data-task"))).toEqual(["in_progress"]);
       expect(dialog.textContent).toContain("Raporu bitir");
       expect(dialog.textContent).toContain("Sürüyor");
-      expect(dialog.textContent).toContain("son gün 2026-12-26");
+      expect(dialog.textContent).toContain("son gün 26 Aralık 2026");
       act(() => fireEvent.click(within(dialog).getByRole("radio", { name: /Tümü/ })));
       expect(r.$$("[data-task]")).toHaveLength(2);
       expect(within(dialog).queryAllByRole("button", { name: /Bitti|İptal/ })).toHaveLength(0);

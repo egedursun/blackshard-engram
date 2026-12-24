@@ -28,7 +28,7 @@ describe("timing table (spec 16)", () => {
 
   it("counts every Ek B section", () => {
     const by = (s: string) => EK_B.filter((l) => l.section === s).length;
-    expect(by("B.0")).toBe(12);
+    expect(by("B.0")).toBe(18);
     expect(EK_B.filter((l) => l.group === "activity")).toHaveLength(13);
     expect(EK_B.filter((l) => l.group === "idle_time")).toHaveLength(29);
     expect(EK_B.filter((l) => l.group === "tool")).toHaveLength(104);

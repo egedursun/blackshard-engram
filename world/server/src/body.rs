@@ -68,6 +68,7 @@ struct Playing {
     call_id: Option<String>,
     job: Option<String>,
     copy: Option<usize>,
+    seat: Option<&'static str>,
     start: i64,
     first_end: i64,
     exit_ms: i64,
@@ -377,13 +378,27 @@ impl Stage {
         AnimationStart {
             actor: actor.to_string(),
             animation: p.id.clone(),
-            item: p.copy.map(|c| self.copies[c].id.to_string()),
+            item: p.copy.map(|c| self.copies[c].id).or(p.seat).map(str::to_string),
             start: p.start,
             first_cycle_ms: p.first_end - p.start,
         }
     }
 
     fn play(&mut self, aid: &str, id: &str, call: Option<(&str, &str)>, copy: Option<usize>, now: i64, out: &mut Out) {
+        self.play_at(aid, id, call, copy, None, now, out);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn play_at(
+        &mut self,
+        aid: &str,
+        id: &str,
+        call: Option<(&str, &str)>,
+        copy: Option<usize>,
+        seat: Option<&'static crate::layout::Item>,
+        now: i64,
+        out: &mut Out,
+    ) {
         if self.waking(aid, now) {
             self.cut(aid, now, out);
         }
@@ -418,6 +433,7 @@ impl Stage {
             call_id: call.map(|c| c.1.to_string()),
             job: call.map(|c| c.0.to_string()),
             copy,
+            seat: seat.map(|s| s.id.as_str()),
             start: now,
             first_end: now + first,
             exit_ms: exit,
@@ -446,6 +462,12 @@ impl Stage {
             self.copies[c].lit = tool;
             out.kinds.push(self.copies[c].kind);
             let facing = heading_of(self.copies[c].stand, self.copies[c].look);
+            if let (Some(f), Some(a)) = (facing, self.actors.get_mut(aid)) {
+                a.facing = Some(f);
+            }
+        }
+        if let Some(s) = seat {
+            let facing = heading_of(point(s.stand), point(s.look));
             if let (Some(f), Some(a)) = (facing, self.actors.get_mut(aid)) {
                 a.facing = Some(f);
             }

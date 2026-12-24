@@ -1,14 +1,20 @@
 import { cycleSeconds } from "../animations";
 import type { Vec3 } from "../../character/pose";
 import { idlePose } from "../../character/pose";
-import { blend, type Frame } from "../frame";
+import { blend, type Foot, type Frame } from "../frame";
 import { ANKLE } from "../ik";
 import { headingOf } from "../path";
-import { add3, angleLerp, body, bump, CAMERA_HEADING, clamp01, held, lerp3, mark, ramp, standing, stepBetween, vec, WALK, walkTrack, wave } from "./kit";
+import { add3, angleLerp, body, bump, CAMERA_HEADING, clamp01, held, lerp3, mark, num, ramp, seated, spotOf, standing, stepBetween, vec, WALK, walkTrack, wave, type Seat } from "./kit";
+import { BENCH_MOVE, bench, seatSpot, swivelSeat, WINDOW_MOVE, windowSeat } from "./corridor/seats";
+import { lounge } from "./salon/seating";
+import { mouth, seatedOn, sitDown, standAt, standUp } from "./salon/common";
+import { SOFA_SEAT } from "../../items/salon";
+import { house, houseBounds } from "../../house";
+import { forwardOf, type Point } from "../../layout";
 import { nudge } from "../stance";
 import { GAIT_IK, phaseMap, type Track } from "../gait";
 import { smooth } from "../sequence";
-import type { Ctx, Kit, MoveDef, Phase } from "./types";
+import type { Ctx, Kit, MoveDef, Phase, Spot } from "./types";
 
 export const GENERAL = {
   stretch: { enter: 0.8, loop: 3.2, exit: 1.0 },
@@ -139,8 +145,21 @@ const STRETCH = {
   up: [0.17, 2.0, 0.0] as Vec3,
   side: [0.62, 1.52, 0.06] as Vec3,
   raise: [0.3, 0.75, 1.15] as const,
+  toe: 0.3,
   lower: [2.2, 2.65, 3.0] as const,
 };
+
+export const SOLE = { y: 0.061, toe: 0.15, heel: -0.06 };
+
+export function pivotFoot(ft: Foot, a: number, z: number): Foot {
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  const y1 = -SOLE.y * c - z * s;
+  const z1 = -SOLE.y * s + z * c;
+  ft.toe = a;
+  ft.p = [ft.p[0], ft.p[1] - SOLE.y - y1, ft.p[2] + z - z1];
+  return ft;
+}
 
 function mirror(v: Vec3, sign: number): Vec3 {
   return [v[0] * sign, v[1], v[2]];
@@ -175,11 +194,8 @@ function stretchPose(ctx: Ctx, lt: number): Frame {
   nudge(f.body, "spine", -0.07 * up, 0, 0.07 * sway);
   nudge(f.body, "chest", -0.06 * up, 0, 0.06 * sway);
   nudge(f.body, "head", -0.2 * up, 0, 0.04 * sway);
-  f.body.hips = [f.body.hips[0] - 0.01 * sway, f.body.hips[1] + 0.035 * up, f.body.hips[2]];
-  for (const ft of Object.values(f.feet)) if (ft) {
-    ft.toe = 0.3 * up;
-    ft.p = [ft.p[0], ft.p[1] + 0.035 * up, ft.p[2] - 0.02 * up];
-  }
+  f.body.hips = [f.body.hips[0] - 0.01 * sway, f.body.hips[1] + 0.04 * up, f.body.hips[2]];
+  for (const ft of Object.values(f.feet)) if (ft) pivotFoot(ft, STRETCH.toe * up, SOLE.toe);
   const h = stretchHand(lt);
   for (const [side, sign] of [["L", 1], ["R", -1]] as const) {
     const p = mirror(h.p, sign);
@@ -276,7 +292,7 @@ const talk: MoveDef = {
   },
 };
 
-const QUEUE = { beat: 0.6 };
+const QUEUE = { beat: 0.6, toe: 0.42, sink: 0.007 };
 
 const queue: MoveDef = {
   id: "queue",
@@ -294,10 +310,10 @@ const queue: MoveDef = {
       const tap = bump(beat, 0, 0.5);
       const foot = f.feet.R;
       if (foot) {
-        foot.toe = -0.42 * tap;
-        foot.p = [foot.p[0] - 0.02, ANKLE + 0.004 * tap, foot.p[2] + 0.06];
+        foot.p = [foot.p[0] - 0.02, ANKLE, foot.p[2] + 0.06];
+        pivotFoot(foot, -QUEUE.toe * tap, SOLE.heel);
       }
-      f.body.hips = [f.body.hips[0] + 0.012, f.body.hips[1], f.body.hips[2]];
+      f.body.hips = [f.body.hips[0] + 0.012, f.body.hips[1] - QUEUE.sink, f.body.hips[2]];
       nudge(f.body, "head", 0.04 * tap, 0, 0);
       f.hands.L = { p: body(f, [0.035, 0.93, 0.15]), w: 1, elbow: [0.6, -1, -0.2], wrist: [0, 0, -0.3] };
       f.hands.R = { p: body(f, [-0.035, 0.915, 0.16]), w: 1, elbow: [-0.6, -1, -0.2], wrist: [0, 0, 0.3] };
@@ -490,4 +506,319 @@ const engramReply: MoveDef = {
   },
 };
 
-export const KITS: Kit[] = [{ kind: "general", moves: [idle, walk, stretch, think, talk, queue, approval, answerWait, error, denied, stopped, engramReply] }];
+
+export const IDLE_MOVES = {
+  yawn: { enter: 0.7, loop: 4.2, exit: 0.7 },
+  look: { enter: 0.7, loop: 8.4, exit: 0.7 },
+  pockets: { enter: 1.2, loop: 8.4, exit: 1.0 },
+  bench: { enter: BENCH_MOVE.enter, loop: 4.2, exit: BENCH_MOVE.exit },
+  sofa: { enter: 2.0, loop: 4.2, exit: 1.8 },
+  window: { enter: WINDOW_MOVE.enter, loop: 4.2, exit: WINDOW_MOVE.exit },
+};
+
+function wrapAngle(a: number): number {
+  return Math.atan2(Math.sin(a), Math.cos(a));
+}
+
+function windowsOf(): Point[] {
+  const b = houseBounds();
+  return house.windows.map((w) => {
+    const m = (w.a + w.b) / 2;
+    if (w.side === "top") return { x: m, y: b[1] };
+    if (w.side === "bottom") return { x: m, y: b[3] };
+    if (w.side === "left") return { x: b[0], y: m };
+    return { x: b[2], y: m };
+  });
+}
+
+let windowPoints: Point[] | null = null;
+
+export function windowSide(at: Point): number {
+  windowPoints ??= windowsOf();
+  let best: Point | null = null;
+  for (const w of windowPoints) if (!best || Math.hypot(w.x - at.x, w.y - at.y) < Math.hypot(best.x - at.x, best.y - at.y)) best = w;
+  if (!best) return 1;
+  const rel = wrapAngle(headingOf(best.x - at.x, best.y - at.y) - CAMERA_HEADING);
+  return Math.abs(rel) < 0.15 ? 1 : Math.sign(rel);
+}
+
+function facingCamera(ctx: Ctx, lt: number, base?: Parameters<typeof standing>[4]): Frame {
+  return standing(ctx.origin.x, ctx.origin.y, CAMERA_HEADING, lt, base);
+}
+
+const YAWN = {
+  rise: [0.3, 1.25] as const,
+  release: [2.3, 3.7] as const,
+  cover: [0.55, 1.15] as const,
+  uncover: [2.35, 3.4] as const,
+  lids: [0.9, 1.35, 2.2, 2.75] as const,
+  sag: [2.5, 4.1] as const,
+  rest: { L: [0.2, 0.86, 0.03] as Vec3, R: [-0.2, 0.86, 0.03] as Vec3 },
+  shrug: 0.05,
+};
+
+function yawnPose(ctx: Ctx, lt: number): Frame {
+  const Y = YAWN;
+  const f = facingCamera(ctx, lt);
+  const up = ramp(lt, Y.rise[0], Y.rise[1]) * (1 - ramp(lt, Y.release[0], Y.release[1]));
+  const sag = bump(lt, Y.sag[0], Y.sag[1], 0.4);
+  nudge(f.body, "spine", -0.04 * up + 0.02 * sag);
+  nudge(f.body, "chest", -0.06 * up + 0.03 * sag, 0, -0.02 * up);
+  nudge(f.body, "neck", -0.05 * up + 0.02 * sag);
+  nudge(f.body, "head", -0.15 * up + 0.03 * sag, 0.04 * up, 0.06 * up);
+  f.body.hips = [f.body.hips[0], f.body.hips[1] + 0.006 * up - 0.004 * sag, f.body.hips[2]];
+  const cover = ramp(lt, Y.cover[0], Y.cover[1]) * (1 - ramp(lt, Y.uncover[0], Y.uncover[1]));
+  const lift = Y.shrug * up;
+  f.hands.L = { p: body(f, [Y.rest.L[0] + 0.012 * up, Y.rest.L[1] + lift, Y.rest.L[2]]), w: 1, elbow: [1, -1, -0.3] };
+  const rest = body(f, [Y.rest.R[0] - 0.012 * up, Y.rest.R[1] + lift, Y.rest.R[2]]);
+  const lips = mouth(f, 0.045, 0.004);
+  const arc = Math.sin(Math.PI * cover) * 0.1;
+  const fw = forwardOf(f.heading);
+  const along = lerp3(rest, lips, cover);
+  f.hands.R = { p: [along[0] + fw.x * arc, along[1], along[2] + fw.y * arc], w: 1, elbow: lerp3([-1, -1, -0.3], [-0.2, -1, 0.25], cover), wrist: [0.6 * cover, 0, 0.3 * cover], twist: 0.5 * cover };
+  f.lids = ramp(lt, Y.lids[0], Y.lids[1]) * (1 - ramp(lt, Y.lids[2], Y.lids[3]));
+  f.look = { p: camera(ctx), w: 0.5 * (1 - up) };
+  return f;
+}
+
+const yawn: MoveDef = {
+  id: "yawn",
+  group: "general",
+  item: null,
+  held: null,
+  ...IDLE_MOVES.yawn,
+  placed: "origin",
+  facing: "camera",
+  frame(ctx, phase, t) {
+    return phased(ctx, phase, t, IDLE_MOVES.yawn, ctx.origin.heading, (lt) => yawnPose(ctx, lt));
+  },
+};
+
+const LOOK = {
+  lag: 0.35,
+  far: 0.9,
+  near: 0.7,
+  share: { hips: 0.08, spine: 0.12, chest: 0.2 },
+  eye: 1.62,
+  sill: 0.08,
+};
+
+function lookAngle(lt: number, side: number): number {
+  const L = LOOK;
+  return num(Math.max(0, lt), [
+    [0, 0],
+    [0.5, 0],
+    [1.7, side * L.far],
+    [3.1, side * L.far],
+    [4.7, -side * L.near],
+    [5.8, -side * L.near],
+    [7.1, 0],
+    [IDLE_MOVES.look.loop, 0],
+  ]);
+}
+
+function lookPose(ctx: Ctx, lt: number): Frame {
+  const L = LOOK;
+  const side = windowSide(ctx.origin);
+  const f = facingCamera(ctx, lt);
+  const a = lookAngle(lt, side);
+  const torso = lookAngle(lt - L.lag, side);
+  nudge(f.body, "hips", 0, L.share.hips * torso, 0);
+  nudge(f.body, "spine", 0, L.share.spine * torso, 0);
+  nudge(f.body, "chest", 0, L.share.chest * torso, 0);
+  const sill = L.sill * Math.max(0, (a * side) / L.far);
+  const dir = forwardOf(CAMERA_HEADING + a);
+  f.look = { p: [ctx.origin.x + dir.x * 3, L.eye + sill, ctx.origin.y + dir.y * 3], w: 1 };
+  return f;
+}
+
+const lookAround: MoveDef = {
+  id: "look_around",
+  group: "general",
+  item: null,
+  held: null,
+  ...IDLE_MOVES.look,
+  placed: "origin",
+  facing: "camera",
+  frame(ctx, phase, t) {
+    return phased(ctx, phase, t, IDLE_MOVES.look, ctx.origin.heading, (lt) => lookPose(ctx, lt));
+  },
+};
+
+const POCKETS = {
+  shift: 0.03,
+  drop: 0.0,
+  low: 0.01,
+  roll: 0.04,
+  free: { x: -0.13, z: 0.06, yaw: -0.28, heel: 0.14, knee: [-0.25, 0, 1] as Vec3 },
+  hand: { x: 0.135, y: 0.885, z: 0.07 },
+  elbow: [1, -0.7, -0.6] as Vec3,
+  wrist: [0.3, 0, -0.15] as Vec3,
+  gaze: 0.32,
+  lift: 0.05,
+};
+
+function pocketsPose(ctx: Ctx, lt: number, k = 1, step = 1): Frame {
+  const P = POCKETS;
+  const f = facingCamera(ctx, lt);
+  const side = windowSide(ctx.origin);
+  const w = smooth(clamp01(k));
+  const q = smooth(clamp01(step));
+  const sway = Math.sin((lt / IDLE_MOVES.pockets.loop) * Math.PI * 2);
+  const hx = P.shift * w + 0.004 * sway * w;
+  f.body.hips = [f.body.hips[0] + hx, f.body.hips[1] - P.drop * w, f.body.hips[2]];
+  nudge(f.body, "hips", 0, 0, P.roll * w);
+  nudge(f.body, "spine", 0, 0, -0.02 * w);
+  nudge(f.body, "chest", 0.01 * w, 0, -0.03 * w);
+  nudge(f.body, "head", 0, 0, 0.025 * w);
+  const r = f.feet.R;
+  if (r) {
+    r.p = [r.p[0] + (P.free.x - r.p[0]) * q, r.p[1] + P.lift * Math.sin(Math.PI * q), r.p[2] + (P.free.z - r.p[2]) * q];
+    r.yaw = P.free.yaw * q;
+    r.knee = lerp3(r.knee ?? [-0.12, 0, 1], P.free.knee, q);
+    pivotFoot(r, P.free.heel * q, SOLE.toe);
+  }
+  for (const [s, sign] of [["L", 1], ["R", -1]] as const) {
+    const y = P.hand.y - (sign < 0 ? P.low * w : 0);
+    f.hands[s] = { p: body(f, [sign * P.hand.x + hx, y, P.hand.z]), w: 1, elbow: [sign * P.elbow[0], P.elbow[1], P.elbow[2]], wrist: [P.wrist[0], 0, sign * P.wrist[2]] };
+  }
+  const g = P.gaze * side * (0.5 - 0.5 * Math.cos((lt / IDLE_MOVES.pockets.loop) * Math.PI * 2));
+  const dir = forwardOf(CAMERA_HEADING + g);
+  f.look = { p: [ctx.origin.x + dir.x * 3, 1.55, ctx.origin.y + dir.y * 3], w: 0.8 * w };
+  return f;
+}
+
+function pocketsFrame(ctx: Ctx, phase: Phase, t: number): Frame {
+  const S = IDLE_MOVES.pockets;
+  if (phase === "loop") return pocketsPose(ctx, t);
+  const k = phase === "enter" ? t / S.enter : 1 - t / S.exit;
+  const heading = angleLerp(ctx.origin.heading, CAMERA_HEADING, ramp(k, 0, 0.45));
+  const f = pocketsPose(ctx, phase === "enter" ? t : 0, ramp(k, 0.3, 1), clamp01((k - 0.35) / 0.45));
+  f.heading = heading;
+  f.look = f.look ? { ...f.look, w: f.look.w * ramp(k, 0.4, 1) } : null;
+  const hands = ramp(k, 0.15, 0.9);
+  for (const s of ["L", "R"] as const) {
+    const h = f.hands[s];
+    const sign = s === "L" ? 1 : -1;
+    if (!h) continue;
+    const down = body(f, [0.2 * sign, 0.86, 0.03]);
+    const out = body(f, [0.22 * sign, 0.98, 0.16]);
+    const via = hands < 0.5 ? lerp3(down, out, hands * 2) : lerp3(out, h.p, hands * 2 - 1);
+    f.hands[s] = { ...h, p: via, elbow: lerp3([sign, -1, -0.3], h.elbow ?? [sign, -1, -0.3], hands), wrist: lerp3([0, 0, 0], h.wrist ?? [0, 0, 0], hands) };
+  }
+  return f;
+}
+
+const handsInPockets: MoveDef = {
+  id: "hands_in_pockets",
+  group: "general",
+  item: null,
+  held: null,
+  ...IDLE_MOVES.pockets,
+  placed: "origin",
+  facing: "camera",
+  frame: pocketsFrame,
+};
+
+const REST = {
+  settle: [0.1, 1.5] as const,
+  glance: [1.1, 3.9, 1.0] as const,
+  chest: 0.16,
+  spine: 0.08,
+  slide: 0.03,
+  sofaFront: 0.42,
+  sofaFeet: 0.6,
+  sofaBack: 0.1,
+};
+
+function seatedRest(f: Frame, t: number, cam: Vec3, back = 0): Frame {
+  const R = REST;
+  const exhale = bump(t, R.settle[0], R.settle[1], 0.2);
+  const glance = bump(t, R.glance[0], R.glance[1], R.glance[2]);
+  const side = Math.sign(wrapAngle(headingOf(cam[0] - f.x, cam[2] - f.y) - f.heading)) || 1;
+  nudge(f.body, "spine", 0.02 * exhale - back, R.spine * side * glance, 0);
+  nudge(f.body, "chest", 0.03 * exhale, R.chest * side * glance, 0);
+  nudge(f.body, "head", 0.04 * exhale, 0, 0);
+  for (const s of ["L", "R"] as const) {
+    const h = f.hands[s];
+    if (h) h.p = [h.p[0], h.p[1] - 0.01 * exhale, h.p[2]];
+  }
+  const fw = forwardOf(f.heading);
+  const ahead: Vec3 = [f.x + fw.x * 3, 1.0, f.y + fw.y * 3];
+  f.look = { p: lerp3(ahead, cam, glance), w: 0.6 + 0.3 * glance };
+  return f;
+}
+
+function seatCamera(x: number, y: number): Vec3 {
+  const d = forwardOf(CAMERA_HEADING + Math.PI);
+  return [x - d.x * 4, 1.6, y - d.y * 4];
+}
+
+const sitBench: MoveDef = {
+  id: "sit_brief.bench",
+  group: "general",
+  item: "bench",
+  held: null,
+  ...IDLE_MOVES.bench,
+  placed: "item",
+  facing: "item",
+  allow: bench.allow,
+  frame(ctx, phase, t, info) {
+    const s = spotOf(ctx);
+    if (phase !== "loop") return bench.frame(ctx, phase, t, info);
+    const seat = seatSpot(s);
+    return seatedRest(seated(seat, t), t, seatCamera(seat.x, seat.y));
+  },
+};
+
+const sitWindow: MoveDef = {
+  id: "sit_brief.window_seat",
+  group: "general",
+  item: "window_seat",
+  held: null,
+  ...IDLE_MOVES.window,
+  placed: "item",
+  facing: "item",
+  exitBlend: windowSeat.exitBlend,
+  allow: windowSeat.allow,
+  frame(ctx, phase, t, info) {
+    const s = spotOf(ctx);
+    if (phase !== "loop") return windowSeat.frame(ctx, phase, t, info);
+    const seat = swivelSeat(s, 0);
+    return seatedRest(seated(seat, t), t, seatCamera(seat.x, seat.y));
+  },
+};
+
+function sofaSeat(s: Spot): Seat {
+  return { x: s.pose.x, y: s.pose.y, heading: s.poseLook, height: SOFA_SEAT, feet: REST.sofaFeet };
+}
+
+const sitSofa: MoveDef = {
+  id: "sit_brief.sofa",
+  group: "general",
+  item: "sofa",
+  held: null,
+  ...IDLE_MOVES.sofa,
+  placed: "item",
+  facing: "item",
+  allow: lounge.allow,
+  frame(ctx, phase, t) {
+    const s = spotOf(ctx);
+    const seat = sofaSeat(s);
+    const cam = seatCamera(seat.x, seat.y);
+    if (phase === "loop") return seatedRest(seatedOn(seat, t), t, cam, REST.sofaBack);
+    const up = standAt(s.stand, s.look, t);
+    const sit = (k: number) => {
+      const f = sitDown(up, seat, k, t, REST.sofaFront);
+      nudge(f.body, "spine", -REST.sofaBack * ramp(k, 0.6, 1));
+      return f;
+    };
+    if (phase === "enter") return sit(t / IDLE_MOVES.sofa.enter);
+    const k = t / IDLE_MOVES.sofa.exit;
+    const f = standUp(up, seat, k, t, REST.sofaFront);
+    nudge(f.body, "spine", -REST.sofaBack * (1 - ramp(k, 0, 0.3)));
+    return f;
+  },
+};
+
+export const KITS: Kit[] = [{ kind: "general", moves: [idle, walk, stretch, think, talk, queue, approval, answerWait, error, denied, stopped, engramReply, yawn, lookAround, handsInPockets, sitBench, sitSofa, sitWindow] }];

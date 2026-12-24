@@ -18,7 +18,7 @@ import { cn } from "../ui/utils";
 import { ApiError } from "./client";
 import { EngramAvatar } from "../ui/engram-avatar";
 import { useController, usePanel, useTr } from "./hooks";
-import { aboutEngram } from "./engram";
+import { aboutEngram, avatarSeed } from "./engram";
 import { say, t, type Key } from "./strings";
 
 export const CHECK_EVERY_MS = 3_000;
@@ -31,7 +31,7 @@ function EngramRow({ connection, mcp }: { connection: SetupConnection; mcp?: Ser
   return (
     <div data-setup-engram={off ? "mcp_off" : e ? "known" : "later"} className="flex items-center gap-3 rounded-xl bg-background/40 px-3.5 py-3 ring-1 ring-inset ring-border/60">
       {e ? (
-        <EngramAvatar name={e.name} photo={e.photo} className="size-10 rounded-xl text-[15px]" />
+        <EngramAvatar name={e.name} photo={e.photo} seed={avatarSeed(null, connection.connection_id)} className="size-10 rounded-xl text-[15px]" />
       ) : (
         <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl border border-dashed border-border text-[15px] font-semibold text-muted-foreground">?</span>
       )}
@@ -469,7 +469,7 @@ function ConnectionCard({ connection, fresh, onChanged }: { connection: SetupCon
     <li ref={card} data-connection={connection.connection_id} className="rounded-2xl bg-background/30 ring-1 ring-inset ring-border/70">
       <div className="flex items-start gap-3 px-4 pt-3.5 pb-2">
         {connection.engram ? (
-          <EngramAvatar name={connection.engram.name} photo={connection.engram.photo} className="size-9 rounded-xl text-[14px]" />
+          <EngramAvatar name={connection.engram.name} photo={connection.engram.photo} seed={avatarSeed(null, connection.connection_id)} className="size-9 rounded-xl text-[14px]" />
         ) : (
           <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-violet/30 to-brand-cyan/20 text-brand-lavender ring-1 ring-inset ring-white/10">
             <Cable className="size-4" aria-hidden="true" />

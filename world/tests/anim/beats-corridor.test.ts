@@ -148,6 +148,27 @@ describe("corridor, general and robot beats", () => {
     expect(holding(black, "chess_black", "R")).toBe(true);
   });
 
+  it("chess lifts each piece off the board into the hand and sets it down again without a pop", () => {
+    const C = CHESS;
+    const s = spot("chess_table_1");
+    const start = C.enterStep + C.beckon + C.sit + C.think;
+    for (const k of [0.3, 0.7]) {
+      const f = snap("chess", start + C.move * k);
+      const h = f.held.shown().find((x) => x.kind === "chess_white");
+      expect(h, `${k}`).toBeTruthy();
+      expect(h!.opacity).toBeGreaterThan(0.1);
+      expect(h!.opacity).toBeLessThan(0.9);
+      const board = f.live!.root.children.filter((o) => o.name === "fx.piece").sort((a, b) => a.getWorldPosition(new THREE.Vector3()).distanceTo(h!.position) - b.getWorldPosition(new THREE.Vector3()).distanceTo(h!.position))[0];
+      expect(board.getWorldPosition(new THREE.Vector3()).distanceTo(h!.position)).toBeLessThan(0.1);
+      expect(visible(board, 0.05)).toBe(true);
+      expect(visible(board, 0.95)).toBe(false);
+      expect(palm(f, "R").distanceTo(h!.position)).toBeLessThan(0.09);
+      const sq = s.model(0, 0, 0);
+      expect(Math.hypot(h!.position.x - sq[0], h!.position.z - sq[2])).toBeLessThan(0.4);
+      expect(h!.position.y).toBeGreaterThan(0.6);
+    }
+  });
+
   it("idle breathes and shifts the weight to the other foot", () => {
     const a = snap("idle", 0.5);
     const b = snap("idle", move("idle").loop * 0.5);

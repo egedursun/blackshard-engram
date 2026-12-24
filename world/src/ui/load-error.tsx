@@ -60,3 +60,20 @@ export function DetailFold({ detail, className }: { detail: string; className?: 
     </details>
   );
 }
+
+export function ErrorValue({ className }: { className?: string }) {
+  const t = useUi();
+  return (
+    <span data-error-value className={cn("text-destructive/80", className)} title={t.loadError.valueUnknown}>
+      —<span className="sr-only">{t.loadError.valueUnknown}</span>
+    </span>
+  );
+}
+
+export function PanelError({ title, detail, onRetry, className }: { title: string; detail?: string | null; onRetry: () => void; className?: string }) {
+  return (
+    <div data-panel-error className={cn("grid min-h-[420px] place-items-center rounded-2xl bg-card/30 ring-1 ring-inset ring-border/70", className)}>
+      <LoadError title={title} detail={detail} onRetry={onRetry} />
+    </div>
+  );
+}

@@ -46,7 +46,7 @@ export const SessionItem = memo(function SessionItem({
   menu: RowMenuItem[];
 }) {
   return (
-    <li data-conversation={id} className={cn("group relative rounded-xl transition-colors [contain-intrinsic-size:auto_64px] [content-visibility:auto]", active ? "bg-accent" : "hover:bg-accent/50")}>
+    <li data-conversation={id} className={cn("group relative rounded-xl transition-colors [contain-intrinsic-size:auto_80px] [content-visibility:auto]", active ? "bg-accent" : "hover:bg-accent/50")}>
       <button type="button" onClick={onSelect} className="block w-full cursor-pointer rounded-xl px-3 py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-current={active ? "true" : undefined}>
         <span className="flex items-center gap-1.5 pr-7">
           {unread && (
@@ -75,7 +75,7 @@ export const SessionItem = memo(function SessionItem({
           </span>
         </span>
         {preview && (
-          <span data-preview className="mt-0.5 line-clamp-2 block text-[12px] leading-[18px] [overflow-wrap:anywhere] text-muted-foreground" title={preview}>
+          <span data-preview className="mt-0.5 block truncate text-[12px] leading-[18px] text-muted-foreground" title={preview}>
             {preview}
           </span>
         )}

@@ -508,10 +508,14 @@ impl App {
             "messages": list,
         });
         self.speak_as(world, &mut body);
+        self.think_as(world, &mut body);
+        body
+    }
+
+    pub fn think_as(&self, world: i64, body: &mut Value) {
         if let Some(effort) = crate::prefs::load(&self.db(), world).ok().flatten().and_then(|p| p.effort) {
             body["reasoning_effort"] = json!(effort.as_str());
         }
-        body
     }
 
     pub fn speak_as(&self, world: i64, body: &mut Value) {
@@ -631,8 +635,9 @@ impl App {
         }
     }
 
-    fn notice(&self, world: i64, message_id: i64, code: Code, detail: Option<String>, at: i64) {
-        if let Some(mut view) = store::message(&self.db(), message_id).ok().flatten() {
+    pub(crate) fn notice(&self, world: i64, message_id: i64, code: Code, detail: Option<String>, at: i64) {
+        let found = store::message(&self.db(), message_id).ok().flatten();
+        if let Some(mut view) = found {
             view.error = Some(MessageError {
                 error: text(code),
                 detail,

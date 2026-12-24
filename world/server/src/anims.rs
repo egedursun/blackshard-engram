@@ -7,6 +7,9 @@ pub const SOURCE: &str = include_str!("../../assets/animations.json");
 pub const IDLE: &str = "idle";
 pub const THINK: &str = "think";
 pub const STRETCH: &str = "stretch";
+pub const YAWN: &str = "yawn";
+pub const LOOK_AROUND: &str = "look_around";
+pub const POCKETS: &str = "hands_in_pockets";
 pub const TALK: &str = "talk";
 pub const QUEUE: &str = "queue";
 pub const APPROVAL: &str = "approval";
@@ -22,7 +25,7 @@ pub const LIFT_DOWN: &str = "robot_lift_down";
 pub const CUT_MIN_MS: i64 = 800;
 pub const SHRUG_MS: i64 = 800;
 pub const CUT_SPEED: f64 = 0.6;
-pub const GENERAL: [&str; 12] = [
+pub const GENERAL: [&str; 18] = [
     "idle",
     "walk",
     STRETCH,
@@ -35,6 +38,12 @@ pub const GENERAL: [&str; 12] = [
     DENIED,
     STOPPED,
     ENGRAM_REPLY,
+    YAWN,
+    LOOK_AROUND,
+    POCKETS,
+    "sit_brief.bench",
+    "sit_brief.sofa",
+    "sit_brief.window_seat",
 ];
 
 #[derive(Clone, Debug, Deserialize)]
@@ -112,6 +121,10 @@ pub fn whole_ms(id: &str) -> i64 {
 
 pub fn general(id: &str) -> bool {
     get(id).is_some_and(|a| a.group == "general")
+}
+
+pub fn seat_of(id: &str) -> Option<&'static str> {
+    get(id).filter(|a| a.group == "general").and_then(|a| a.item.as_deref())
 }
 
 pub fn cut_ms(id: &str, max_ms: i64) -> i64 {

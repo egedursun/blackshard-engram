@@ -762,6 +762,27 @@ async fn a_wake_comes_one_interval_after_opening_with_the_proactive_message_and_
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_wake_carries_the_chosen_reasoning_effort_like_a_chat() {
+    let sc = open(waking(), None).await;
+    sc.fake.wake_turn(Turn {
+        answer: "Selam.".into(),
+        ..Turn::default()
+    });
+    let r =
+        sc.w.http
+            .patch(sc.w.url("/api/preferences"))
+            .header("cookie", format!("engram_world={}", sc.cookie))
+            .json(&json!({ "effort": "high" }))
+            .send()
+            .await
+            .unwrap();
+    assert_eq!(r.status().as_u16(), 200);
+    no_quiet(&sc).await;
+    eventually("a wake", || !wakes(&sc.fake).is_empty()).await;
+    assert_eq!(wakes(&sc.fake)[0]["reasoning_effort"], "high");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_wake_is_skipped_without_piling_up_unless_open_recent_bodiless_idle_and_free() {
     let sc = open(waking(), None).await;
     no_quiet(&sc).await;

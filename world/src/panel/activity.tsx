@@ -466,7 +466,7 @@ function Overview({ rows, lang }: { rows: ActivityRecord[]; lang: Lang }) {
           </div>
         </div>
         <section aria-label={say("overview", lang)} className="overflow-hidden rounded-xl ring-1 ring-inset ring-border/60">
-          <h4 className="border-b border-border/50 bg-popover px-4 py-2 text-[12px] font-medium text-foreground/80">{say("overview", lang)}</h4>
+          <h3 className="border-b border-border/50 bg-popover px-4 py-2 text-[12px] font-medium text-foreground/80">{say("overview", lang)}</h3>
           <div className="grid grid-cols-2 gap-px bg-border/50">
             <Stat icon={Zap} label={say("statTools", lang)} value={count("tool").toLocaleString(lang === "tr" ? "tr-TR" : "en-GB")} sub={failed ? say("statFailed", lang).replace("{n}", String(failed)) : undefined} />
             <Stat icon={Utensils} label={say("statLife", lang)} value={count("life").toLocaleString(lang === "tr" ? "tr-TR" : "en-GB")} />
@@ -509,7 +509,7 @@ function Detail({ record, lang }: { record: ActivityRecord; lang: Lang }) {
   const showInput = record.kind === "tool";
   return (
     <div data-detail={record.id} className="@container flex min-h-0 flex-1 flex-col">
-      <header className="border-b border-border/60 px-6 pt-6 pb-5">
+      <div data-detail-head className="border-b border-border/60 px-6 pt-6 pb-5">
         <div className="flex items-start gap-4">
           <Tile r={record} large />
           <div className="min-w-0 flex-1">
@@ -527,7 +527,7 @@ function Detail({ record, lang }: { record: ActivityRecord; lang: Lang }) {
             </div>
           </div>
         </div>
-      </header>
+      </div>
       <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-5 scrollbar-thin">
         <div data-facts className="grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-border/50 ring-1 ring-inset ring-border/60 @3xl:grid-cols-4">
           <Stat icon={Clock} label={say("whenTitle", lang)} value={range} sub={`${day} · ${relative(lang, record.started_at, now)}`} />
@@ -849,7 +849,7 @@ function Activity({ onClose }: { onClose: () => void }) {
       className="fixed top-4 bottom-4 left-4 z-40 flex w-[calc(100%-var(--panel-w)-32px)] max-w-[1280px] animate-panel-in flex-col overflow-hidden rounded-2xl border border-border bg-popover/95 shadow-2xl backdrop-blur-xl motion-reduce:animate-none"
     >
       <FloatingLayerContext.Provider value={layer}>
-        <header className="flex shrink-0 items-start gap-3.5 border-b border-border/70 px-6 pt-5 pb-4">
+        <div data-activity-head className="flex shrink-0 items-start gap-3.5 border-b border-border/70 px-6 pt-5 pb-4">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-violet/30 to-brand-cyan/20 text-brand-lavender ring-1 ring-inset ring-white/10">
             <History className="size-[18px]" />
           </span>
@@ -874,7 +874,7 @@ function Activity({ onClose }: { onClose: () => void }) {
               <X className="size-4" />
             </IconButton>
           </div>
-        </header>
+        </div>
         {note && (
           <p role="status" className="border-b border-border/60 bg-success/[0.06] px-6 py-2 text-[12.5px] text-success">
             {note}

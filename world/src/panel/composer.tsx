@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, MessageCircleQuestion, WifiOff } from "lucide-react";
+import { Hand, Loader2, MessageCircleQuestion, WifiOff } from "lucide-react";
+import { cn } from "../ui/utils";
 
 import { Composer as ComposerView, type ComposerFile, type ComposerHint, type ComposerLabels, type Dictation } from "../ui/chat/composer";
 import { canRecord, Recorder, RecorderError, type RecorderFailure } from "../ui/chat/recorder";
@@ -8,9 +9,11 @@ import { size, type Pending } from "./controller";
 import { useController, usePanel, useTr } from "./hooks";
 import { modKey, shiftKey } from "./keys";
 import { say, type Key, type Lang } from "./strings";
-import { rememberPreview } from "./work";
+import { rememberPreview } from "./previews";
 
 const PACKAGES = ["zip", "gz", "tar", "7z", "rar", "tgz"];
+
+export const LONG_DOCUMENT = 30_000;
 
 export function kindKey(name: string, mime: string): Key {
   const ext = (extOf(name) ?? "").toLowerCase();
@@ -25,7 +28,8 @@ export function kindKey(name: string, mime: string): Key {
 export function chipOf(p: Pending, lang: Lang, tr: (k: Key, v?: Record<string, string | number>) => string): ComposerFile {
   const chars = p.view?.chars;
   const counted = chars != null ? (chars === 1 ? tr("charsOne") : tr("charsMany", { n: chars.toLocaleString(lang === "tr" ? "tr-TR" : "en-GB") })) : size(p.size);
-  const note = p.error ? say(lang, p.error) || tr("chipFailed") : `${tr(kindKey(p.name, p.mime))} · ${counted}`;
+  const long = chars != null && chars > LONG_DOCUMENT ? ` · ${tr("readInParts")}` : "";
+  const note = p.error ? say(lang, p.error) || tr("chipFailed") : `${tr(kindKey(p.name, p.mime))} · ${counted}${long}`;
   return { key: p.key, name: p.name, note, ready: p.view !== null, preview: p.preview, mime: p.mime, failed: p.error !== null };
 }
 
@@ -38,6 +42,8 @@ function Status() {
   const uploading = usePanel((p) => p.ui.pending.some((x) => !x.view && !x.error));
   const offline = usePanel((p) => p.state.socket === "closed");
   const asked = usePanel((p) => p.state.questions.some((q) => q.conversation_id == null || q.conversation_id === p.state.selected));
+  const waitingHere = usePanel((p) => (p.state.selected === null ? 0 : p.waitingIn(p.state.selected)));
+  const waitingThere = usePanel((p) => p.state.approvals.some((a) => a.conversation_id != null && a.conversation_id === p.state.chat.answering?.conversation_id));
   if (offline)
     return (
       <span data-composer-offline className="inline-flex min-w-0 items-center gap-1.5 text-warning">
@@ -48,6 +54,7 @@ function Status() {
       </span>
     );
   const waits = Boolean(answering && here && asked && !answering.stopping && !sending && !uploading);
+  const approval = !waits && !uploading && !sending && answering !== null && !answering.stopping && (here ? waitingHere > 0 : waitingThere);
   const line = uploading
     ? tr("statusUploading")
     : sending
@@ -56,14 +63,18 @@ function Status() {
         ? tr("stopping")
         : waits
           ? tr("waitingAnswer")
-          : answering
-            ? `${here ? tr("answering") : tr("answeringElsewhere")}${queued ? ` · ${tr("statusQueued", { n: queued })}` : ""}`
-            : "";
+          : approval
+            ? `${here ? (waitingHere === 1 ? tr("approvalWaitOne") : tr("approvalWaitMany", { n: waitingHere })) : tr("approvalWaitElsewhere")}${queued ? ` · ${tr("statusQueued", { n: queued })}` : ""}`
+            : answering
+              ? `${here ? tr("answering") : tr("answeringElsewhere")}${queued ? ` · ${tr("statusQueued", { n: queued })}` : ""}`
+              : "";
   if (!line) return null;
   return (
-    <span data-composer-status className="inline-flex items-center gap-1.5 text-foreground/75">
+    <span data-composer-status data-approval-wait={approval || undefined} className={cn("inline-flex items-center gap-1.5", approval || waits ? "text-brand-lavender" : "text-foreground/75")}>
       {waits ? (
-        <MessageCircleQuestion data-composer-asked className="size-3 shrink-0 text-brand-lavender" aria-hidden="true" />
+        <MessageCircleQuestion data-composer-asked className="size-3 shrink-0" aria-hidden="true" />
+      ) : approval ? (
+        <Hand className="size-3 shrink-0" aria-hidden="true" />
       ) : (
         (sending || uploading || answering) && <Loader2 className="size-3 shrink-0 animate-spin text-brand-cyan" aria-hidden="true" />
       )}
@@ -80,6 +91,7 @@ function useDictation(): Dictation {
   const selected = usePanel((p) => p.state.selected);
   const off = usePanel((p) => p.ui.dictationOff);
   const failed = usePanel((p) => p.ui.dictationError);
+  const answeringHere = usePanel((p) => p.state.chat.answering !== null && p.state.chat.answering.conversation_id === p.state.selected);
   const recorder = useRef<Recorder | null>(null);
   const [recording, setRecording] = useState<Dictation["recording"]>(null);
   const [sending, setSending] = useState(false);
@@ -109,7 +121,7 @@ function useDictation(): Dictation {
       .finally(() => setSending(false));
   };
   return {
-    available: supported && off === null,
+    available: supported && off === null && !answeringHere,
     recording,
     sending,
     error: error ?? failed ?? off,
@@ -149,6 +161,7 @@ export function Composer() {
   const block = usePanel((p) => p.sendBlock());
   const files = useMemo(() => pending.map((p) => chipOf(p, lang, tr)), [pending, lang, tr]);
   const running = answering !== null;
+  const waiting = usePanel((p) => (p.state.chat.answering ? p.waitingIn(p.state.chat.answering.conversation_id) : 0));
   const mic = useDictation();
   const labels: ComposerLabels = useMemo(
     () => ({
@@ -174,13 +187,13 @@ export function Composer() {
         ? [
             { keys: ["↵"], label: tr("hintQueue") },
             { keys: [modKey(), "↵"], label: tr("hintNow") },
-            { keys: ["Esc"], label: tr("hintStop") },
+            ...(waiting ? [] : [{ keys: ["Esc"], label: tr("hintStop") }]),
           ]
         : [
             { keys: ["↵"], label: tr("hintSend") },
             { keys: [shiftKey(), "↵"], label: tr("hintLine") },
           ],
-    [running, tr],
+    [running, waiting, tr],
   );
   return (
     <ComposerView
@@ -193,6 +206,7 @@ export function Composer() {
         return sent;
       }}
       onStop={() => c.stop()}
+      onEscape={() => c.escapeStop()}
       onFiles={(f) => void c.attach(f)}
       onRemove={(key) => c.unpick(Number(key))}
       files={files}
