@@ -6,6 +6,7 @@ pub const SOURCE: &str = include_str!("../../assets/animations.json");
 
 pub const IDLE: &str = "idle";
 pub const THINK: &str = "think";
+pub const STRETCH: &str = "stretch";
 pub const TALK: &str = "talk";
 pub const QUEUE: &str = "queue";
 pub const APPROVAL: &str = "approval";
@@ -18,7 +19,7 @@ pub const LIFT_UP: &str = "robot_lift_up";
 pub const LIFT_DOWN: &str = "robot_lift_down";
 pub const CUT_MIN_MS: i64 = 800;
 pub const CUT_SPEED: f64 = 0.6;
-pub const GENERAL: [&str; 10] = ["idle", "walk", "stretch", THINK, TALK, QUEUE, APPROVAL, ERROR, DENIED, STOPPED];
+pub const GENERAL: [&str; 10] = ["idle", "walk", STRETCH, THINK, TALK, QUEUE, APPROVAL, ERROR, DENIED, STOPPED];
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct Anim {

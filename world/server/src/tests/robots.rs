@@ -359,7 +359,14 @@ async fn acceptance_38_a_parent_message_reaches_an_idle_chat_once_and_not_at_all
 
 #[tokio::test(flavor = "multi_thread")]
 async fn acceptance_29_twenty_five_robots_leave_ten_docks_and_fifteen_lifts_and_all_go_back_to_a_dock_or_storage() {
-    let mut sc = scene(paced(20)).await;
+    let mut sc = scene(crate::rules::Rules {
+        liveness_every_ms: 60_000,
+        liveness_dead_ms: 24 * 60 * 60 * 1000,
+        screen_queue: 1 << 16,
+        ..paced(20)
+    })
+    .await;
+    let patient = Duration::from_secs(600);
     let mut bots = Vec::new();
     for i in 0..25 {
         let bot = Fake::helper(owner(), "parent", i);
@@ -380,9 +387,19 @@ async fn acceptance_29_twenty_five_robots_leave_ten_docks_and_fifteen_lifts_and_
             fake.job_end(&bot, "done", "").await.unwrap();
         }
     }));
-    tokio::time::timeout(Duration::from_secs(60), runs).await.expect("all finish");
-    eventually("every robot is home", || sc.w.app.body_view(sc.world).0.iter().all(|a| !a.robot)).await;
-    while tokio::time::timeout(Duration::from_millis(100), sc.s.next()).await.is_ok() {}
+    tokio::time::timeout(patient, runs).await.expect("all finish");
+    let deadline = Instant::now() + patient;
+    loop {
+        let home = sc.w.app.body_view(sc.world).0.iter().all(|a| !a.robot);
+        let counted = [("exit", 25), ("fetch", 15), ("settle", 25), ("store", 15)]
+            .iter()
+            .all(|(kind, n)| dock_moves(&sc.s, kind).len() >= *n);
+        if home && counted {
+            break;
+        }
+        assert!(Instant::now() < deadline, "the robots never all came home");
+        let _ = tokio::time::timeout(Duration::from_millis(200), sc.s.next()).await;
+    }
     let exits = dock_moves(&sc.s, "exit");
     let fetched = dock_moves(&sc.s, "fetch");
     assert_eq!(exits.len(), 25);

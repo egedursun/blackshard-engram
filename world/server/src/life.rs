@@ -196,6 +196,108 @@ pub fn random_below(n: usize) -> usize {
     (uuid::Uuid::new_v4().as_u128() % n as u128) as usize
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Seeded(pub u64);
+
+impl Seeded {
+    pub fn new(seed: u64, world: i64) -> Seeded {
+        Seeded(seed ^ (world as u64).wrapping_mul(0x2545_f491_4f6c_dd1d))
+    }
+
+    pub fn roll(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        z ^ (z >> 31)
+    }
+
+    pub fn below(&mut self, n: usize) -> usize {
+        if n == 0 {
+            return 0;
+        }
+        (self.roll() % n as u64) as usize
+    }
+
+    pub fn weighted<T: Copy>(&mut self, choices: &[(T, u64)]) -> Option<T> {
+        let total: u64 = choices.iter().map(|(_, w)| *w).sum();
+        if total == 0 {
+            return None;
+        }
+        let mut roll = self.roll() % total;
+        for (choice, weight) in choices {
+            if roll < *weight {
+                return Some(*choice);
+            }
+            roll -= weight;
+        }
+        None
+    }
+}
+
+pub fn day_part(hour: u32) -> usize {
+    crate::rules::DAY_PARTS.iter().position(|(from, to)| hour >= *from && hour < *to).unwrap_or(0)
+}
+
+pub fn leisure_weight(name: &str, hour: u32) -> u64 {
+    crate::rules::LEISURE_WEIGHTS
+        .iter()
+        .find(|(k, _)| *k == name)
+        .map(|(_, w)| u64::from(w[day_part(hour)]))
+        .unwrap_or(1)
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Recent {
+    pub kinds: std::collections::VecDeque<&'static str>,
+    pub spots: std::collections::VecDeque<String>,
+    pub rooms: std::collections::VecDeque<String>,
+}
+
+impl Recent {
+    pub fn push(&mut self, kind: &'static str, spot: &Item, rules: &Rules) {
+        fn keep<T>(list: &mut std::collections::VecDeque<T>, item: T, most: usize) {
+            list.push_back(item);
+            while list.len() > most {
+                list.pop_front();
+            }
+        }
+        keep(&mut self.kinds, kind, rules.leisure_repeat_window);
+        keep(&mut self.spots, spot.id.clone(), rules.leisure_spot_window);
+        if self.rooms.back() != Some(&spot.room) {
+            keep(&mut self.rooms, spot.room.clone(), rules.leisure_rooms_window);
+        }
+    }
+}
+
+pub fn pick_pastime(rng: &mut Seeded, recent: &Recent, hour: u32, rules: &Rules) -> Option<(&'static str, &'static Item)> {
+    let mut choices: Vec<((&'static str, &'static Item), u64)> = Vec::new();
+    for (name, item) in LEISURE.iter() {
+        if recent.kinds.contains(name) {
+            continue;
+        }
+        let base = leisure_weight(name, hour);
+        let spots: Vec<&'static Item> = copies(item).into_iter().filter(|c| !recent.spots.contains(&c.id)).collect();
+        if spots.is_empty() || base == 0 {
+            continue;
+        }
+        let spot = spots[rng.below(spots.len())];
+        let room = if recent.rooms.back() == Some(&spot.room) {
+            rules.leisure_same_room_permille
+        } else if recent.rooms.contains(&spot.room) {
+            rules.leisure_recent_room_permille
+        } else {
+            1000
+        };
+        choices.push(((*name, spot), base * room));
+    }
+    let elsewhere = choices.iter().any(|((_, spot), _)| recent.rooms.back() != Some(&spot.room));
+    if elsewhere {
+        choices.retain(|((_, spot), _)| recent.rooms.back() != Some(&spot.room));
+    }
+    rng.weighted(&choices)
+}
+
 pub fn pick_leisure(last: Option<&str>, roll: usize) -> &'static str {
     let choices: Vec<&'static str> = LEISURE.iter().map(|(k, _)| *k).filter(|k| Some(*k) != last).collect();
     choices[roll % choices.len()]

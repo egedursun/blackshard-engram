@@ -1,0 +1,103 @@
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { beforeAll, describe, expect, it } from "vitest";
+
+import { COACH_KEY } from "../../src/panel/status";
+import { cleanSpeaker } from "../../src/ui/chat/speaker-field";
+import { seriousViolations } from "./axe";
+import { msg, rig, settle, snapshot } from "./rig";
+
+type Rigged = Awaited<ReturnType<typeof rig>>;
+const read = (r: Rigged) => (r.api.settings as unknown as () => Promise<Record<string, unknown>>)();
+
+function serverLike(r: Rigged) {
+  let saved: string | null = null;
+  r.api.changeSettings.mockImplementation(async (p: { speaker?: string }) => {
+    if (p.speaker !== undefined) saved = cleanSpeaker(p.speaker) || null;
+    return { ...(await read(r)), speaker: saved ?? undefined };
+  });
+}
+
+beforeAll(async () => {
+  await import("../../src/panel/activity");
+  await import("../../src/panel/settings");
+});
+
+describe("who is writing", () => {
+  it("asks “Kimsin?” in an empty chat in BlackShard's words, saves the name for this world and says how it is remembered", async () => {
+    localStorage.setItem(COACH_KEY, "1");
+    const r = await rig();
+    serverLike(r);
+    r.push(snapshot());
+    await settle();
+    await act(() => r.c.select(null));
+    await settle();
+    const fresh = r.$("[data-fresh]")!;
+    const field = within(fresh).getByRole("textbox", { name: "Yazanın adı soyadı" }) as HTMLInputElement;
+    expect(fresh.querySelector("[data-speaker-field]")!.textContent).toContain("Kimsin?");
+    expect(field.placeholder).toBe("Adın soyadın (boşsa anonim)");
+    expect(fresh.querySelector("[data-speaker-hint]")!.textContent).toBe("Söylersen dijital ikizin bu konuşmayı seninle yaptığını hatırlar; sana özel anıları yalnızca sana açar.");
+    fireEvent.change(field, { target: { value: "  Mert   Yılmaz " } });
+    fireEvent.submit(fresh.querySelector("[data-speaker-field]")!);
+    await settle();
+    expect(r.api.changeSettings).toHaveBeenLastCalledWith({ speaker: "Mert Yılmaz" });
+    expect(fresh.querySelector("[data-speaker-hint]")!.textContent).toBe("Mert Yılmaz olarak hatırlanacak");
+    expect(r.c.ui.speaker).toBe("Mert Yılmaz");
+    expect(await seriousViolations(fresh)).toEqual([]);
+  });
+
+  it("brings the saved name back on sign in, shows it under the chat title and edits it from the options menu", async () => {
+    localStorage.setItem(COACH_KEY, "1");
+    const r = await rig({ messages: [msg({ message_id: 1, text: "selam" })] });
+    serverLike(r);
+    r.api.settings.mockResolvedValue({ ...(await read(r)), speaker: "Deniz" });
+    r.c.retryNow();
+    await settle();
+    r.push(snapshot());
+    await settle();
+    await waitFor(() => expect(r.$("[data-speaker]")).not.toBeNull());
+    expect(r.$("[data-speaker]")!.textContent).toContain("Deniz");
+    expect(r.$("[data-speaker]")!.getAttribute("title")).toBe("Deniz · sen belirledin");
+    fireEvent.keyDown(screen.getByRole("button", { name: "Sohbet seçenekleri" }), { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Deniz · sen belirledin" }));
+    await settle();
+    const field = screen.getByRole("textbox", { name: "Yazanın adı soyadı" }) as HTMLInputElement;
+    expect(field.value).toBe("Deniz");
+    fireEvent.change(field, { target: { value: "Ece" } });
+    fireEvent.keyDown(field, { key: "Escape" });
+    await settle();
+    expect(r.$("[data-speaker-field]")).toBeNull();
+    expect(r.api.changeSettings).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByRole("button", { name: "Sohbet seçenekleri" }), { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Deniz · sen belirledin" }));
+    await settle();
+    const again = screen.getByRole("textbox", { name: "Yazanın adı soyadı" });
+    fireEvent.change(again, { target: { value: "" } });
+    fireEvent.submit(r.$("[data-speaker-field]")!);
+    await settle();
+    expect(r.api.changeSettings).toHaveBeenLastCalledWith({ speaker: "" });
+    expect(r.$("[data-speaker]")).toBeNull();
+    fireEvent.keyDown(screen.getByRole("button", { name: "Sohbet seçenekleri" }), { key: "ArrowDown" });
+    expect(await screen.findByRole("menuitem", { name: "Yazanın adı" })).toBeTruthy();
+  });
+
+  it("shows the key's “Kime ait” in BlackShard's words instead of a name field when the key belongs to a person", async () => {
+    localStorage.setItem(COACH_KEY, "1");
+    const r = await rig({ messages: [msg({ message_id: 1, text: "selam" })] });
+    r.api.settings.mockResolvedValue({ ...(await read(r)), speaker: "Deniz", key_person: true });
+    r.c.retryNow();
+    await settle();
+    r.push(snapshot());
+    await settle();
+    await waitFor(() => expect(r.c.ui.keyPerson).toBe(true));
+    expect(r.$("[data-speaker]")).toBeNull();
+    fireEvent.keyDown(screen.getByRole("button", { name: "Sohbet seçenekleri" }), { key: "ArrowDown" });
+    await screen.findByRole("menuitem", { name: "Adını değiştir" });
+    expect(screen.queryByRole("menuitem", { name: /Yazanın adı|Deniz/ })).toBeNull();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    await act(() => r.c.select(null));
+    await settle();
+    const fresh = r.$("[data-fresh]")!;
+    expect(fresh.querySelector("[data-speaker-field]")).toBeNull();
+    expect(fresh.querySelector("[data-key-person]")!.textContent).toBe("Kime aitBu anahtarın ait olduğu, Kişiler'deki kişi. Onu kullanan uygulama hangi adı verirse versin, ikiz bu anahtarı kullananı bu kişi sayar.");
+  });
+});

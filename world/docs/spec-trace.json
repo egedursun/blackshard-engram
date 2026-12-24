@@ -4681,13 +4681,17 @@
    "quote": "Bu arada karakter durur, esner ya da evde yürür.",
    "text": "Between pastimes the character stands, yawns or walks around the house.",
    "impl": [
-    "server/src/body/life.rs:459",
-    "src/anim/kits/general.ts:118"
+    "server/src/body/life.rs:256",
+    "server/src/body/life.rs:849",
+    "server/src/life.rs:273"
    ],
-   "rust": [],
+   "rust": [
+    "server/src/body/life.rs::eight_hours_alone_rotate_pastimes_spots_and_rooms_and_the_agent_never_stands_still_for_long",
+    "server/src/body/life.rs::the_same_world_lives_the_same_day_and_another_world_another",
+    "server/src/body/life.rs::a_need_below_the_line_overrides_a_pastime_and_the_breaks_between_them"
+   ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Server only plays idle between pastimes; no yawn/stretch or wandering is ever scheduled (stretch move exists in the kit only)."
+   "status": "OK"
   },
   {
    "id": "R7.3-37",
@@ -5809,15 +5813,21 @@
    "id": "R9.3-02",
    "section": "9.3",
    "quote": "user alanı yollanmaz, kişi anahtardan bilinir.",
-   "text": "No user field is sent; the person is known from the key.",
+   "text": "No user field is sent and the person is known from the key, except by the owner's decision: a key that belongs to no one sends the name typed under “Who are you?” as BlackShard's user field, which BlackShard binds to the key. A key that belongs to a person never sends a name.",
    "impl": [
-    "server/src/chat.rs:476"
+    "server/src/chat.rs:476",
+    "server/src/chat.rs:511"
    ],
    "rust": [
-    "server/src/tests/chat.rs::the_request_streams_with_usage_and_metadata_and_carries_no_user_or_system_message"
+    "server/src/tests/chat.rs::the_request_streams_with_usage_and_metadata_and_carries_no_user_or_system_message",
+    "server/src/tests/chat.rs::the_name_the_person_gives_goes_to_blackshard_as_the_user_of_every_chat_request_until_cleared",
+    "server/src/tests/chat.rs::a_key_that_belongs_to_a_person_never_sends_a_name_that_could_disagree_with_it"
    ],
-   "vitest": [],
-   "status": "OK"
+   "vitest": [
+    "tests/ui/speaker.test.tsx::asks “Kimsin?” in an empty chat in BlackShard's words, saves the name for this world and says how it is remembered"
+   ],
+   "status": "OK",
+   "note": "Owner decision 2026-12-24, overriding §9.3 for keys without “Belongs to”: \"blackshard chatinde olan ismimi seçme de yok, kim olduğumu yazamıyorum\"."
   },
   {
    "id": "R9.3-03",
@@ -12939,10 +12949,13 @@
     "src/anim/ekb.ts:7",
     "assets/animations.json:7",
     "src/anim/kits/general.ts:119",
-    "server/src/anims.rs:15"
+    "server/src/anims.rs:15",
+    "server/src/body/life.rs:298",
+    "server/src/anims.rs:9"
    ],
    "rust": [
-    "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout"
+    "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout",
+    "server/src/body/life.rs::eight_hours_alone_rotate_pastimes_spots_and_rooms_and_the_agent_never_stands_still_for_long"
    ],
    "vitest": [
     "tests/anim/suite.ts::${m.id} stays clear, continuous, on target and facing right",
@@ -17108,11 +17121,6 @@
    "id": "R7.3-32",
    "owner": "world-gates",
    "note": "Random-vs-nearest copy choice in life_start has no test."
-  },
-  {
-   "id": "R7.3-36",
-   "owner": "world-audit-server",
-   "note": "Server only plays idle between pastimes; no yawn/stretch or wandering is ever scheduled (stretch move exists in the kit only)."
   },
   {
    "id": "R7.3-37",

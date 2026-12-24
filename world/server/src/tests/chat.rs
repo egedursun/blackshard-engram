@@ -414,6 +414,49 @@ async fn the_request_streams_with_usage_and_metadata_and_carries_no_user_or_syst
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn the_name_the_person_gives_goes_to_blackshard_as_the_user_of_every_chat_request_until_cleared() {
+    let w = crate::testkit::start_with(rules(20)).await;
+    let (fake, c) = w.profile("ev").await;
+    let key = fake.key("k1", None);
+    let (cookie, world) = w.signed_in(c, &key).await;
+    let s = w.screen(&cookie).await;
+    let mut sc = Scene { w, fake, c, world, cookie, s };
+    super::answered(&mut sc.s, "tanış").await;
+    assert!(sc.w.world(world).unwrap().person_id.is_none());
+    let (status, set) = call(
+        &sc.w,
+        &sc.cookie,
+        reqwest::Method::PATCH,
+        "/api/settings",
+        Some(json!({ "speaker": "  Mert   Yılmaz \n" })),
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(set["speaker"], "Mert Yılmaz");
+    ask(&mut sc, "merhaba", None).await;
+    assert_eq!(last_request(&sc.fake)["user"], "Mert Yılmaz");
+    let (_, read) = call(&sc.w, &sc.cookie, reqwest::Method::GET, "/api/settings", None).await;
+    assert_eq!(read["speaker"], "Mert Yılmaz");
+    let (_, cleared) = call(&sc.w, &sc.cookie, reqwest::Method::PATCH, "/api/settings", Some(json!({ "speaker": "   " }))).await;
+    assert!(cleared.get("speaker").is_none() || cleared["speaker"].is_null());
+    ask(&mut sc, "yine ben", None).await;
+    assert!(last_request(&sc.fake).get("user").is_none());
+    let long = "a".repeat(200);
+    let (_, capped) = call(&sc.w, &sc.cookie, reqwest::Method::PATCH, "/api/settings", Some(json!({ "speaker": long }))).await;
+    assert_eq!(capped["speaker"].as_str().unwrap().chars().count(), crate::rules::SPEAKER_MAX_CHARS);
+    assert_eq!(capped["key_person"], false);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_key_that_belongs_to_a_person_never_sends_a_name_that_could_disagree_with_it() {
+    let mut sc = scene(rules(20)).await;
+    let (_, set) = call(&sc.w, &sc.cookie, reqwest::Method::PATCH, "/api/settings", Some(json!({ "speaker": "Mert" }))).await;
+    assert_eq!(set["key_person"], true);
+    ask(&mut sc, "kimim ben", None).await;
+    assert!(last_request(&sc.fake).get("user").is_none());
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn messages_go_as_first_then_the_summary_then_the_rest_then_the_new_one_and_a_silence_goes_back_empty() {
     let mut sc = scene(rules(20)).await;
     for answer in ["1", "2", "", ""] {

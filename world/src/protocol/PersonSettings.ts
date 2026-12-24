@@ -7,4 +7,4 @@ import type { Physique } from "./Physique";
 import type { WakeSettings } from "./WakeSettings";
 import type { WalkMode } from "./WalkMode";
 
-export type PersonSettings = { show_app_chats: boolean, walk_mode: WalkMode, walk_speed: number, copies: number, needs: Array<NeedSetting>, needs_open: boolean, forced_below: number, leisure: boolean, leisure_gap_min: number, leisure_gap_max: number, life_limits: LifeLimits, wake: WakeSettings, summary_every: number, context_tokens: number, continuity_limits: ContinuityLimits, gender: Gender, body: Physique | null, shown_body: Physique, time_zone?: string, database_bytes?: number, };
+export type PersonSettings = { show_app_chats: boolean, walk_mode: WalkMode, walk_speed: number, copies: number, needs: Array<NeedSetting>, needs_open: boolean, forced_below: number, leisure: boolean, leisure_gap_min: number, leisure_gap_max: number, life_limits: LifeLimits, wake: WakeSettings, summary_every: number, context_tokens: number, continuity_limits: ContinuityLimits, gender: Gender, body: Physique | null, shown_body: Physique, time_zone?: string, database_bytes?: number, speaker?: string, key_person?: boolean, };

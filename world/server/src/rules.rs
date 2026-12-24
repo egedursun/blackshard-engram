@@ -124,6 +124,17 @@ pub struct Rules {
     pub screen_queue: usize,
     pub halted_keep_ms: u64,
     pub upload_keep_ms: i64,
+    pub life_seed: u64,
+    pub leisure_repeat_window: usize,
+    pub leisure_spot_window: usize,
+    pub leisure_rooms_window: usize,
+    pub leisure_same_room_permille: u64,
+    pub leisure_recent_room_permille: u64,
+    pub beat_gap_min_ms: u64,
+    pub beat_gap_max_ms: u64,
+    pub idle_static_max_ms: u64,
+    pub wander_near_mm: u64,
+    pub wander_min_mm: u64,
 }
 
 pub const RULES: Rules = Rules {
@@ -251,7 +262,63 @@ pub const RULES: Rules = Rules {
     screen_queue: 1024,
     halted_keep_ms: 60 * 60 * 1000,
     upload_keep_ms: 24 * 60 * 60 * 1000,
+    life_seed: 0x9e37_79b9_7f4a_7c15,
+    leisure_repeat_window: 10,
+    leisure_spot_window: 14,
+    leisure_rooms_window: 2,
+    leisure_same_room_permille: 40,
+    leisure_recent_room_permille: 350,
+    beat_gap_min_ms: 14_000,
+    beat_gap_max_ms: 30_000,
+    idle_static_max_ms: 40_000,
+    wander_near_mm: 6_000,
+    wander_min_mm: 1_500,
 };
+
+pub const DAY_PARTS: [(u32, u32); 4] = [(0, 6), (6, 12), (12, 18), (18, 24)];
+
+pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 29] = [
+    ("coffee", [1, 9, 5, 2]),
+    ("snack", [2, 3, 5, 4]),
+    ("fruit", [1, 6, 5, 3]),
+    ("lounge", [3, 3, 5, 7]),
+    ("spin", [2, 4, 5, 4]),
+    ("puzzle", [3, 4, 6, 6]),
+    ("music", [3, 4, 5, 8]),
+    ("stargaze", [9, 1, 2, 8]),
+    ("plants", [1, 8, 5, 2]),
+    ("handheld", [4, 3, 5, 7]),
+    ("read", [5, 5, 5, 7]),
+    ("wine", [3, 0, 1, 8]),
+    ("wardrobe", [1, 7, 3, 3]),
+    ("mirror", [1, 7, 3, 3]),
+    ("aquarium", [5, 4, 5, 5]),
+    ("swing", [3, 4, 6, 6]),
+    ("telescope", [9, 1, 2, 7]),
+    ("laundry", [1, 5, 5, 2]),
+    ("chess", [3, 4, 6, 6]),
+    ("planet", [5, 4, 5, 5]),
+    ("gallery", [2, 5, 6, 4]),
+    ("garden", [2, 7, 6, 4]),
+    ("water_wall", [4, 5, 5, 5]),
+    ("showcase", [2, 5, 5, 4]),
+    ("sculpture", [2, 5, 5, 4]),
+    ("window_seat", [6, 5, 5, 7]),
+    ("bench", [2, 4, 5, 4]),
+    ("console", [2, 4, 5, 4]),
+    ("planter", [1, 6, 5, 3]),
+];
+
+pub const BEAT_WEIGHTS: [(&str, u32); 3] = [("stay", 3), ("stretch", 3), ("wander", 4)];
+pub const PLEASANT_SPOTS: [&str; 7] = [
+    "window_seat",
+    "garden_bench",
+    "planet_model",
+    "glass_wall",
+    "aquarium",
+    "water_wall",
+    "plant_wall",
+];
 
 pub const NEED_DECAY_MS: [(&str, u64); 7] = [
     ("hunger", 2 * 60 * 60 * 1000),
@@ -328,6 +395,7 @@ pub const RESTING_ON: [&str; 2] = ["tezgah", "sarj"];
 pub const FILES_DIR: &str = "files";
 pub const FILES_ROUTE: &str = "/api/files/";
 pub const BLACKSHARD_FILES: &str = "/v1/files/";
+pub const SPEAKER_MAX_CHARS: usize = 80;
 pub const SELF_SOURCE: &str = "self";
 pub const NONE_AFFECTED: &str = "none";
 pub const PROFILE_URI: &str = "blackshard://profile";
@@ -372,6 +440,10 @@ const _: () = {
     assert!(RULES.quiet_from < RULES.hours_in_day && RULES.quiet_to < RULES.hours_in_day);
     assert!(RULES.session_idle_ms > RULES.screen_grace_ms && RULES.screen_queue > 0);
     assert!(RULES.halted_keep_ms > RULES.stop_wait_ms && RULES.upload_keep_ms > 0);
+    assert!(RULES.beat_gap_min_ms < RULES.beat_gap_max_ms && RULES.beat_gap_max_ms < RULES.idle_static_max_ms);
+    assert!(RULES.idle_static_max_ms < RULES.leisure_gap_min_ms && RULES.wander_min_mm < RULES.wander_near_mm);
+    assert!(RULES.leisure_same_room_permille < RULES.leisure_recent_room_permille && RULES.leisure_recent_room_permille < 1000);
+    assert!(RULES.leisure_repeat_window < LEISURE_MS.len() && RULES.leisure_rooms_window > 0);
     assert!(RULES.stream_idle_ms > RULES.mcp_keep_alive_ms && RULES.links_reload_ms > 0 && RULES.tls_backlog > 0);
     assert!(RULES.wake_errors > 0 && RULES.wake_pace_permille > 0 && RULES.summary_sweep_ms > 0 && RULES.profile_every_ms > 0);
 };

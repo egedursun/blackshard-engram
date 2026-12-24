@@ -55,6 +55,9 @@ export type Ui = {
   loadingMessages: boolean;
   toasts: ToastItem[];
   sending: boolean;
+  speaker: string | null;
+  keyPerson: boolean;
+  editingSpeaker: boolean;
 };
 
 function systemNotify(doc: Document): Notify {
@@ -145,6 +148,9 @@ export class PanelController {
       loadingMessages: false,
       toasts: [],
       sending: false,
+      speaker: null,
+      keyPerson: false,
+      editingSpeaker: false,
     };
     this.doc.documentElement.lang = this.ui.lang;
     this.doc.addEventListener("visibilitychange", () => this.say({ type: "visibility", visible: !this.doc.hidden }));
@@ -319,7 +325,7 @@ export class PanelController {
     this.removals.clear();
     if (this.sendingTimer) clearTimeout(this.sendingTimer);
     this.sendingTimer = null;
-    this.ui = { ...this.ui, activityOpen: false, pending: [], draft: "", renaming: null, listReady: false, listError: null, searching: false, loadingMessages: false, toasts: [], sending: false };
+    this.ui = { ...this.ui, activityOpen: false, pending: [], draft: "", renaming: null, listReady: false, listError: null, searching: false, loadingMessages: false, toasts: [], sending: false, speaker: null, keyPerson: false, editingSpeaker: false };
   }
 
   private moved(): void {
@@ -420,10 +426,26 @@ export class PanelController {
     void this.deps.api.settings().then(
       (s) => {
         if (s?.body !== undefined) character.apply({ body: s.body }, { gender: s.gender ?? null });
+        this.patch({ speaker: s?.speaker ?? null, keyPerson: s?.key_person === true });
       },
       () => {},
     );
   }
+
+  editSpeaker = (on: boolean): void => {
+    this.patch({ editingSpeaker: on });
+  };
+
+  setSpeaker = async (name: string | null): Promise<boolean> => {
+    try {
+      const next = await this.deps.api.changeSettings({ speaker: name ?? "" });
+      this.patch({ speaker: next?.speaker ?? null, editingSpeaker: false });
+      return true;
+    } catch {
+      this.toast({ tone: "error", title: this.tr("speakerFailed") });
+      return false;
+    }
+  };
 
   private socketState(s: SocketState): void {
     this.state.socket = s;

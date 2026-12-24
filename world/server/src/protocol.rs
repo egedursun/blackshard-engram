@@ -737,6 +737,10 @@ pub struct PersonSettings {
     pub time_zone: Option<String>,
     #[ts(optional)]
     pub database_bytes: Option<i64>,
+    #[ts(optional)]
+    pub speaker: Option<String>,
+    #[ts(optional)]
+    pub key_person: Option<bool>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, TS)]
@@ -744,6 +748,9 @@ pub struct SettingsPatch {
     #[serde(default)]
     #[ts(optional)]
     pub show_app_chats: Option<bool>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub speaker: Option<String>,
     #[serde(default)]
     #[ts(optional)]
     pub walk_mode: Option<WalkMode>,

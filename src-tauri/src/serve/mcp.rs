@@ -27,6 +27,7 @@ const RESULT_CHARS: u32 = crate::rules::LOCAL.mcp_result_chars as u32;
 pub const PROMPT: &str = "persona";
 pub const PERSONA_URI: &str = "blackshard://persona";
 pub const PROFILE_URI: &str = "blackshard://profile";
+pub const PROFILE_PHOTO_URI: &str = "blackshard://profile/photo";
 #[cfg(not(test))]
 const MEMORY_WAIT: Duration = Duration::from_secs(crate::rules::LOCAL.mcp_memory_wait_seconds as u64);
 #[cfg(test)]
@@ -517,6 +518,7 @@ impl<R: tauri::Runtime> PersonaServer<R> {
             "dna": crate::tools::dna::available(&s.data),
             "draws": crate::commands::generation::drawing_available(&s.data),
             "composes": crate::commands::generation::composing_available(&s.data),
+            "photo": crate::profile_photo::get(&s.data).ok().flatten().map(|m| json!({ "uri": PROFILE_PHOTO_URI, "updatedAt": m.updated_at })),
         })
     }
 }
@@ -762,6 +764,9 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
             Resource::new(PERSONA_URI, PROMPT).with_title(crate::t!("ai.mcp.resource_persona", name = name)).with_mime_type("text/markdown"),
             Resource::new(PROFILE_URI, "profile").with_title(crate::t!("ai.mcp.resource_profile", name = name)).with_mime_type("application/json"),
         ];
+        if matches!(crate::profile_photo::get(&s.data), Ok(Some(_))) {
+            resources.push(Resource::new(PROFILE_PHOTO_URI, "photo").with_title(crate::t!("ai.mcp.resource_photo", name = name)).with_mime_type("image/jpeg"));
+        }
         for kind in super::surface::KINDS.iter().chain(std::iter::once(&"events")) {
             resources.push(Resource::new(format!("{}{kind}", super::live::BASE), *kind).with_title(crate::t!("ai.mcp.collection", kind = kind)).with_mime_type("application/json"));
         }
@@ -803,6 +808,14 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
             PROFILE_URI => {
                 let s = self.scope()?;
                 ResourceContents::text(serde_json::to_string_pretty(&self.profile(&s)).unwrap_or_default(), PROFILE_URI).with_mime_type("application/json")
+            }
+            PROFILE_PHOTO_URI => {
+                use base64::Engine as _;
+                let s = self.scope()?;
+                match crate::profile_photo::avatar_jpeg(&s.data) {
+                    Ok(Some(bytes)) => ResourceContents::blob(base64::engine::general_purpose::STANDARD.encode(bytes), PROFILE_PHOTO_URI).with_mime_type("image/jpeg"),
+                    _ => return Err(ErrorData::resource_not_found(crate::t!("core.serve.unknown_resource", uri = uri), None)),
+                }
             }
             _ if uri.starts_with(super::live::BASE) && Self::live_resource(&uri) => {
                 let s = self.scope()?;

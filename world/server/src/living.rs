@@ -344,6 +344,7 @@ impl App {
         let alive = self.link(row.connection_id).is_some_and(|l| l.alive);
         let (holder, running) = self.holder_of(world);
         let skew = self.clock_skew.load(Ordering::SeqCst);
+        let offset_ms = crate::continuity::offset_ms(crate::continuity::time_zone(&self.db(), world).ok().flatten(), chrono::Utc::now());
         self.with_stage(world, |st, out| {
             st.life_tick(
                 &Tick {
@@ -355,6 +356,7 @@ impl App {
                     alive,
                     holder: holder.as_deref(),
                     running_jobs: &running,
+                    offset_ms,
                 },
                 out,
             )

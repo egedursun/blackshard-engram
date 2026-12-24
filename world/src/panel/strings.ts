@@ -47,6 +47,7 @@ export const STRINGS = {
   robotsReported: { tr: "Robotlar raporladı", en: "The robots reported" },
   download: { tr: "İndir", en: "Download" },
   online: { tr: "Bağlı", en: "Connected" },
+  speakerFailed: { tr: "Ad kaydedilemedi", en: "Couldn't save the name" },
   offline: { tr: "BlackShard cevap vermiyor", en: "BlackShard isn't answering" },
   hooksUnknown: { tr: "BlackShard'ın ilk haberi bekleniyor", en: "Waiting for BlackShard's first report" },
   socketOpen: { tr: "Sunucuya bağlı", en: "Connected to the server" },

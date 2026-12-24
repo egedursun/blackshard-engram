@@ -224,6 +224,8 @@ async fn settings(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
             shown_body: continuity.body.unwrap_or_else(|| gender.physique()),
             time_zone,
             database_bytes: Some(database_bytes),
+            speaker: store::speaker(&app.db(), session.world_id).ok().flatten(),
+            key_person: Some(world.person_id.is_some()),
         })
         .into_response(),
         _ => failure(Code::Storage),
@@ -275,6 +277,11 @@ async fn change_settings(
     };
     if let Some(zone) = zone {
         if crate::continuity::save_time_zone(&app.db(), session.world_id, zone).is_err() {
+            return failure(Code::Storage);
+        }
+    }
+    if let Some(raw) = patch.speaker.as_deref() {
+        if store::set_speaker(&app.db(), session.world_id, store::speaker_of(raw).as_deref()).is_err() {
             return failure(Code::Storage);
         }
     }
