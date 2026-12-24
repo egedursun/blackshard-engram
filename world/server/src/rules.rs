@@ -673,6 +673,7 @@ pub const ROBOT_REFUSED: [&str; 1] = ["wake_settings"];
 pub const BLACKSHARD_APPROVALS: &str = "/v1/approvals/";
 pub const APPROVAL_CHOICES: [&str; 4] = ["deny", "once", "session", "always"];
 pub const APPROVAL_GONE: &str = "approval_gone";
+pub const BLACKSHARD_KEEP_ALIVE_MS: u64 = 10_000;
 
 const _: () = {
     assert!(RULES.priority_chat == RULES.priority_robot_report);

@@ -474,3 +474,51 @@ async fn a_waiting_approval_is_answered_from_the_world_with_blackshards_choices_
         "an answered approval is gone"
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_approval_held_past_the_stream_deadlines_keeps_the_turn_and_it_finishes_once_answered() {
+    let mut sc = scene(crate::rules::Rules {
+        stream_open_ms: 400,
+        stream_idle_ms: 400,
+        ..paced(20)
+    })
+    .await;
+    sc.fake.set_keep_alive(std::time::Duration::from_millis(100));
+    let gate = std::sync::Arc::new(tokio::sync::Notify::new());
+    sc.fake.turn(Turn {
+        answer: "Bitti".into(),
+        tools: vec![FakeTool {
+            name: "shell_run".into(),
+            input: json!({ "command": "ls" }),
+            result: json!({ "output": "x", "exit_code": 0 }).to_string(),
+        }],
+        approvals: vec![FakeApproval {
+            tool: 0,
+            state: "denied",
+            gate: Some(gate.clone()),
+            suggestion: None,
+        }],
+        ..Turn::default()
+    });
+    sc.s.say(json!({ "type": "send", "text": "çalıştır" })).await;
+    let waiting =
+        sc.s.until("the approval", |v| v["event"]["type"] == "approval" && v["event"]["state"] == "waiting")
+            .await;
+    let id = waiting["event"]["approval_id"].as_str().unwrap().to_string();
+    tokio::time::sleep(std::time::Duration::from_millis(1_500)).await;
+    let (status, done) = call(&sc, Method::POST, "/api/approvals/decide", Some(json!({ "id": id, "choice": "once" }))).await;
+    assert_eq!(
+        status, 200,
+        "the person answered after the open and idle deadlines had passed several times: {done}"
+    );
+    let answer =
+        sc.s.until("the answer to this turn", |v| {
+            v["event"]["type"] == "message" && v["event"]["role"] == "agent" && v["event"]["status"] != "streaming" && v["event"]["text"] != "Merhaba"
+        })
+        .await;
+    assert_eq!(
+        answer["event"]["status"], "done",
+        "BlackShard's keep-alives hold the turn while the approval waits: {answer}"
+    );
+    assert_eq!(answer["event"]["text"], "Bitti");
+}

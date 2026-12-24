@@ -1,6 +1,6 @@
 use std::collections::{HashMap, VecDeque};
 use std::convert::Infallible;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -216,6 +216,7 @@ struct Inner {
     deciding: Mutex<HashMap<String, oneshot::Sender<String>>>,
     decided: Mutex<Vec<(String, String, String)>>,
     approvals_old: AtomicBool,
+    keep_alive_ms: AtomicU64,
 }
 
 #[derive(Clone)]
@@ -838,7 +839,20 @@ async fn completions(State(inner): State<Arc<Inner>>, headers: HeaderMap, Json(b
         base_url: String::new(),
         inner: Arc::clone(&inner),
     };
-    tokio::spawn(async move { fake.play(job, turn, tx).await });
+    let every = Duration::from_millis(inner.keep_alive_ms.load(Ordering::SeqCst));
+    tokio::spawn(async move {
+        let alive = tx.clone();
+        let playing = fake.play(job, turn, tx);
+        tokio::pin!(playing);
+        loop {
+            tokio::select! {
+                _ = &mut playing => break,
+                _ = tokio::time::sleep(every) => {
+                    let _ = alive.send(": keep-alive\n\n".to_string());
+                }
+            }
+        }
+    });
     let stream = futures_util::stream::unfold(rx, |mut rx| async move { rx.recv().await.map(|line| (Ok::<_, Infallible>(line), rx)) });
     Response::builder()
         .header("content-type", "text/event-stream")
@@ -897,6 +911,7 @@ impl Fake {
             deciding: Mutex::new(HashMap::new()),
             decided: Mutex::new(Vec::new()),
             approvals_old: AtomicBool::new(false),
+            keep_alive_ms: AtomicU64::new(crate::rules::BLACKSHARD_KEEP_ALIVE_MS),
         });
         let server = ProfileServer { inner: Arc::clone(&inner) };
         let service = StreamableHttpService::new(
@@ -1493,6 +1508,10 @@ impl Fake {
 
     pub fn decided(&self) -> Vec<(String, String, String)> {
         self.inner.decided.lock().unwrap().clone()
+    }
+
+    pub fn set_keep_alive(&self, every: Duration) {
+        self.inner.keep_alive_ms.store(every.as_millis() as u64, Ordering::SeqCst);
     }
 
     pub fn set_approvals_old(&self, old: bool) {
