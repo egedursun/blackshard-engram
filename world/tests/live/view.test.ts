@@ -8,7 +8,7 @@ const T = 1_800_000_000_000;
 function snap(over: Partial<Snapshot> = {}): ServerEvent {
   return {
     type: "snapshot",
-    world: { world_id: 1, name: "Deniz", open: true, reason: null },
+    world: { world_id: 1, name: "Deniz", open: true, reason: null, key_person: false },
     connection: { connection_id: 1, name: "Ev", alive: true, hooks: "linked", warning: null, engram: null },
     jobs: [],
     actors: [{ actor: "agent", robot: false, job_id: null, at: { x: 1, y: 1 }, walking: null, animation: null, title: null }],
@@ -63,7 +63,7 @@ describe("the world view model for the status card", () => {
     expect(v.m.get().agent.state).toBe("approval");
     v.push({ type: "needs", open: true, at: T, needs: [{ need: "hunger", value: 70, tr: "Açlık", en: "Hunger" }] });
     expect(v.m.get().needs![0].value).toBe(70);
-    v.push({ type: "world_state", world_id: 1, name: "Deniz", open: false, reason: null });
+    v.push({ type: "world_state", world_id: 1, name: "Deniz", open: false, reason: null, key_person: false });
     expect(v.m.get().agent.state).toBe("cryo");
   });
 

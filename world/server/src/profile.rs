@@ -320,6 +320,7 @@ impl App {
                 .as_deref()
                 .and_then(|b| crate::continuity::age_of(b, chrono::Local::now().date_naive())),
             photo,
+            body: profile.gender.physique(),
         })
     }
 
