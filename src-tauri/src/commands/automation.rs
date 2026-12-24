@@ -66,6 +66,15 @@ fn changed<R: tauri::Runtime>(app: &AppHandle<R>, event: &str) {
     crate::alerts::emit_active(app, crate::agent::CHANGED_EVENT, ());
 }
 
+pub(crate) async fn set_task_status<R: tauri::Runtime>(app: &AppHandle<R>, tenant: std::sync::Arc<crate::user_data::UserData>, id: String, status: String) -> AppResult<tasks::Task> {
+    valid(&id)?;
+    let profile = tenant.profile_id.clone();
+    let task = blocking(move || tasks::update(&*tenant.conn()?, None, &id, &tasks::Change { status: Some(&status), ..Default::default() }, now_ms())).await?;
+    crate::alerts::emit_for(app, &profile, tasks::CHANGED_EVENT, ());
+    crate::alerts::emit_for(app, &profile, crate::agent::CHANGED_EVENT, ());
+    Ok(task)
+}
+
 #[crate::command]
 pub async fn tasks_list(state: State<'_, AppState>) -> AppResult<Vec<TaskView>> {
     let tenant = state.active_data()?;
@@ -78,11 +87,7 @@ pub async fn tasks_list(state: State<'_, AppState>) -> AppResult<Vec<TaskView>> 
 
 #[crate::command]
 pub async fn task_set_status<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, id: String, status: String) -> AppResult<()> {
-    valid(&id)?;
-    let tenant = state.active_data()?;
-    blocking(move || tasks::update(&*tenant.conn()?, None, &id, &tasks::Change { status: Some(&status), ..Default::default() }, now_ms()).map(|_| ())).await?;
-    changed(&app, tasks::CHANGED_EVENT);
-    Ok(())
+    set_task_status(&app, state.active_data()?, id, status).await.map(|_| ())
 }
 
 #[crate::command]

@@ -831,7 +831,19 @@
       "questions": "Waiting questions",
       "answer": "Answer a question",
       "proactive": "Writing first: status"
-    }
+    },
+    "controls": {
+      "missing": "There is no such item, or it isn't this key's own work. A key reaches only what its own conversations and its work conversation made.",
+      "empty_note": "Write something for the helper first.",
+      "long_note": "This note is too long for a helper; shorten it to {rules.helper_message_chars} characters.",
+      "bad_status": "status must be open, in_progress, done or cancelled.",
+      "bad_since": "since must be a time in milliseconds since 1970.",
+      "bad_mode": "mode must be both, chat or files.",
+      "since_files": "Going back by time only restores files; send mode files, or go back from a message with message_id.",
+      "bad_content": "content must be the whole new text, as a string.",
+      "bad_cell": "row and col must be whole numbers from 0 and value a string."
+    },
+    "specter_unknown": "There is no such Specter in the book; leave specter empty to talk with the whole digital clone."
   },
   "engrave": {
     "model_unavailable": "The model can't be reached. Check your connection and resume.",
@@ -874,7 +886,9 @@
       "insert": "Add to it",
       "list": "Find what it wrote",
       "export": "Export as a file"
-    }
+    },
+    "not_sheet": "Only a table can have its cells edited.",
+    "outside_sheet": "That cell is outside the table; a new row or column can only be added right after the last one."
   },
   "computer": {
     "workspace_absolute": "Choose a full folder path for the workspace.",

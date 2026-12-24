@@ -692,24 +692,22 @@ pub enum RewindMode {
     Files,
 }
 
-#[crate::command]
-pub async fn chat_rewind_preview(state: State<'_, AppState>, message_id: String) -> AppResult<RewindPreview> {
-    valid_message(&message_id)?;
-    let tenant = state.active_data()?;
-    blocking(move || {
-        let conn = tenant.conn()?;
-        let target = store::get_message(&conn, &message_id)?.ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.message_not_found")))?;
-        let files = crate::tools::computer::checkpoints::changed_since(&conn, &target.session_id, target.created_at)?;
-        let messages = store::messages(&conn, &target.session_id)?.into_iter().filter(|m| m.seq >= target.seq).count();
-        Ok(RewindPreview { files, messages })
-    })
-    .await
+pub(crate) fn rewind_preview_in(conn: &rusqlite::Connection, message_id: &str) -> AppResult<(String, RewindPreview)> {
+    valid_message(message_id)?;
+    let target = store::get_message(conn, message_id)?.ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.message_not_found")))?;
+    let files = crate::tools::computer::checkpoints::changed_since(conn, &target.session_id, target.created_at)?;
+    let messages = store::messages(conn, &target.session_id)?.into_iter().filter(|m| m.seq >= target.seq).count();
+    Ok((target.session_id, RewindPreview { files, messages }))
 }
 
 #[crate::command]
-pub async fn chat_rewind<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, message_id: String, mode: RewindMode) -> AppResult<Rewound> {
-    valid_message(&message_id)?;
+pub async fn chat_rewind_preview(state: State<'_, AppState>, message_id: String) -> AppResult<RewindPreview> {
     let tenant = state.active_data()?;
+    blocking(move || rewind_preview_in(&*tenant.conn()?, &message_id).map(|(_, preview)| preview)).await
+}
+
+pub(crate) async fn rewind_in<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, tenant: Arc<UserData>, message_id: String, mode: RewindMode) -> AppResult<Rewound> {
+    valid_message(&message_id)?;
     let session = blocking({
         let tenant = Arc::clone(&tenant);
         let id = message_id.clone();
@@ -720,6 +718,7 @@ pub async fn chat_rewind<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, 
         return Err(AppError::Validation(crate::t!("core.commands.chat.rewind_running")));
     }
     let emitter = app.clone();
+    let profile = tenant.profile_id.clone();
     let rewound = blocking(move || {
         let transcripts = chat::transcript_dirs(&tenant);
         let conn = tenant.conn()?;
@@ -740,13 +739,13 @@ pub async fn chat_rewind<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, 
             crate::agent::invalidate_summary(&conn, &target.session_id, target.seq)?;
             for change in crate::agent::artifacts::rollback_messages(&conn, &dropped, now_ms())? {
                 let _ = crate::agent::artifacts::mirror(&tenant, &conn, &change.id);
-                crate::alerts::emit_active(&emitter, crate::agent::artifacts::CHANGED_EVENT, change);
+                crate::alerts::emit_for(&emitter, &tenant.profile_id, crate::agent::artifacts::CHANGED_EVENT, change);
             }
             for gone in crate::agent::drawings::rollback_messages(&tenant, &conn, &dropped)? {
-                crate::alerts::emit_active(&emitter, crate::agent::drawings::CHANGED_EVENT, serde_json::json!({ "id": gone.id, "sessionId": gone.session_id, "messageId": gone.message_id }));
+                crate::alerts::emit_for(&emitter, &tenant.profile_id, crate::agent::drawings::CHANGED_EVENT, serde_json::json!({ "id": gone.id, "sessionId": gone.session_id, "messageId": gone.message_id }));
             }
             for gone in crate::agent::songs::rollback_messages(&tenant, &conn, &dropped)? {
-                crate::alerts::emit_active(&emitter, crate::agent::songs::CHANGED_EVENT, serde_json::json!({ "id": gone.id, "sessionId": gone.session_id, "messageId": gone.message_id }));
+                crate::alerts::emit_for(&emitter, &tenant.profile_id, crate::agent::songs::CHANGED_EVENT, serde_json::json!({ "id": gone.id, "sessionId": gone.session_id, "messageId": gone.message_id }));
             }
             remove_files_in(&audio_dir(&tenant, &target.session_id)?, audio);
             if let Ok(Some(session)) = store::get_session(&conn, &target.session_id) {
@@ -757,9 +756,26 @@ pub async fn chat_rewind<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, 
         Ok(Rewound { text, restored })
     })
     .await?;
-    state.search.agent_changed();
-    crate::alerts::emit_active(&app, crate::agent::CHANGED_EVENT, ());
+    state.search.agent_changed_for(&profile);
+    crate::alerts::emit_for(app, &profile, crate::agent::CHANGED_EVENT, ());
     Ok(rewound)
+}
+
+pub(crate) async fn restore_files_since<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, tenant: Arc<UserData>, session: String, since: i64) -> AppResult<Vec<String>> {
+    if state.chat.is_running(&session) {
+        return Err(AppError::Validation(crate::t!("core.commands.chat.rewind_running")));
+    }
+    let profile = tenant.profile_id.clone();
+    let restored = blocking(move || crate::tools::computer::checkpoints::restore(&*tenant.conn()?, &session, since)).await?;
+    state.search.agent_changed_for(&profile);
+    crate::alerts::emit_for(app, &profile, crate::agent::CHANGED_EVENT, ());
+    Ok(restored)
+}
+
+#[crate::command]
+pub async fn chat_rewind<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, message_id: String, mode: RewindMode) -> AppResult<Rewound> {
+    let tenant = state.active_data()?;
+    rewind_in(&app, &state, tenant, message_id, mode).await
 }
 
 #[crate::command]

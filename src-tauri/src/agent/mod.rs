@@ -106,6 +106,7 @@ pub struct SpeakerCell {
     job: Mutex<Option<String>>,
     route: Mutex<Option<String>>,
     functions: Mutex<Option<Arc<crate::serve::functions::Functions>>>,
+    specters: Mutex<Option<Vec<String>>>,
     asks: std::sync::atomic::AtomicBool,
     scope: Option<String>,
     key: Option<String>,
@@ -123,7 +124,7 @@ impl SpeakerCell {
     fn make(speaker: Option<String>, locked: bool, scope: Option<String>, key: Option<String>) -> Arc<Self> {
         let speaker = speaker.as_deref().and_then(clean_speaker);
         let locked = locked && speaker.is_some();
-        Arc::new(Self { value: Mutex::new((speaker, locked)), made: Mutex::new(Vec::new()), written: Mutex::new(Vec::new()), work: Mutex::new(None), stop: Mutex::new(None), lease: Mutex::new(None), job: Mutex::new(None), route: Mutex::new(None), functions: Mutex::new(None), asks: std::sync::atomic::AtomicBool::new(false), scope, key })
+        Arc::new(Self { value: Mutex::new((speaker, locked)), made: Mutex::new(Vec::new()), written: Mutex::new(Vec::new()), work: Mutex::new(None), stop: Mutex::new(None), lease: Mutex::new(None), job: Mutex::new(None), route: Mutex::new(None), functions: Mutex::new(None), specters: Mutex::new(None), asks: std::sync::atomic::AtomicBool::new(false), scope, key })
     }
 
     pub fn key(&self) -> Option<&str> {
@@ -180,6 +181,14 @@ impl SpeakerCell {
 
     pub fn functions(&self) -> Option<Arc<crate::serve::functions::Functions>> {
         crate::state::lock(&self.functions).clone()
+    }
+
+    pub fn set_specters(&self, selection: Option<Vec<String>>) {
+        *crate::state::lock(&self.specters) = selection.filter(|s| !s.is_empty());
+    }
+
+    pub fn specters(&self) -> Option<Vec<String>> {
+        crate::state::lock(&self.specters).clone()
     }
 
     pub fn note_written(&self, id: &str) {
@@ -286,7 +295,7 @@ impl Caller {
                 works: true,
                 specters: if lane == crate::agent::conversation::REACH_LANE { None } else { crate::specters::session_selection(conn, session)? },
             },
-            Caller::Api(cell) => Viewer { session: None, speaker: cell.get(), present: cell.asks(), replies: true, works: cell.work().is_some(), specters: None },
+            Caller::Api(cell) => Viewer { session: None, speaker: cell.get(), present: cell.asks(), replies: true, works: cell.work().is_some(), specters: cell.specters() },
             Caller::Mcp(cell) => Viewer { session: None, speaker: cell.get(), present: false, replies: false, works: cell.work().is_some(), specters: None },
         })
     }

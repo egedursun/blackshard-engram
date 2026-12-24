@@ -857,15 +857,19 @@ pub async fn archive_entry_reveal(app: AppHandle, state: State<'_, AppState>, id
     app.opener().reveal_item_in_dir(&target).map_err(|e| AppError::Internal(e.to_string()))
 }
 
+pub(crate) async fn forget_file<R: tauri::Runtime>(app: &AppHandle<R>, tenant: std::sync::Arc<UserData>, id: String) -> AppResult<bool> {
+    valid(&id)?;
+    let profile = tenant.profile_id.clone();
+    let forgot = blocking(move || made::forget(&*tenant.conn()?, &id)).await?;
+    if forgot {
+        crate::alerts::emit_for(app, &profile, made::CHANGED_EVENT, ());
+    }
+    Ok(forgot)
+}
+
 #[crate::command]
 pub async fn archive_file_forget<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, id: String) -> AppResult<()> {
-    
-    valid(&id)?;
-    let tenant = state.active_data()?;
-    if blocking(move || made::forget(&*tenant.conn()?, &id)).await? {
-        crate::alerts::emit_active(&app, made::CHANGED_EVENT, ());
-    }
-    Ok(())
+    forget_file(&app, state.active_data()?, id).await.map(|_| ())
 }
 
 #[crate::command]
