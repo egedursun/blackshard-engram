@@ -3,13 +3,14 @@ import type { Vec3 } from "../../../character/pose";
 import { fade, fxMat } from "../../../fx/glow";
 import { DESK_HEIGHT } from "../../../items/furniture";
 import { OBSIDIAN } from "../../../items/command/lab";
-import type { Frame, Hand } from "../../frame";
+import { BRAND } from "../../../scene/theme";
+import { rootMatrix, type Frame, type Hand } from "../../frame";
 import { smooth } from "../../sequence";
 import { spot } from "../../spots";
-import { hunch } from "../../stance";
+import { hunch, nudge } from "../../stance";
 import { body, bump, clamp01, ramp, spotOf, vec } from "../kit";
 import { chairNow, chairPlan, deskFrame, placeChair, DESK_SIT } from "../seat";
-import type { Ctx, FxState, Info, Kit, Live, MoveDef, Phase } from "../types";
+import type { Ctx, FxState, Info, Kit, Live, MoveDef, Phase, Spot } from "../types";
 import { mixV } from "./common";
 
 export const TABLE = {
@@ -20,25 +21,33 @@ export const TABLE = {
   palm: 0.055,
   plate: 0.47,
   toe: 0.17,
-  hunch: 0.4,
+  hunch: 0.25,
+  hinge: 0.16,
+  gaze: 0.75,
   figureScale: 1.7,
   plateW: 0.32,
   plateD: 0.21,
   coinR: 0.04,
-  cardScale: 1.45,
+  cardScale: 1.75,
+  card: { w: 0.16, h: 0.22, gap: 0.014, z: 0.32, tilt: -0.22 },
+  label: { w: 0.2, h: 0.08, tilt: 0.75, ahead: 0.19 },
+  stoneR: 0.055,
   reachZ: 0.45,
-  slotLit: "#e8fdff",
-  slotDim: "#3b4656",
+  slotLit: BRAND.cyan,
+  slotDim: BRAND.lavender,
   slotR: OBSIDIAN.radius - 0.09,
-  rippleAt: [0, 0.15] as [number, number],
-  rippleMax: 0.5,
+  rippleMax: 0.44,
   figure: 0.15,
-  violet: "#8b6cff",
-  cyan: "#59d6e8",
-  gold: "#fbbf24",
-  pink: "#f472b6",
-  green: "#34d399",
-  red: "#ff5f7e",
+  fadeIn: 0.82,
+  mouth: { up: 0.07, ahead: 0.11 },
+  violet: BRAND.violet,
+  cyan: BRAND.cyan,
+  gold: BRAND.warning,
+  pink: BRAND.pink,
+  lavender: BRAND.lavender,
+  green: BRAND.success,
+  red: BRAND.destructive,
+  dark: BRAND.background,
   loops: {
     engram_search: 2.6,
     engram_inspect: 2.8,
@@ -67,25 +76,31 @@ type Look = {
   L?: Reach;
   R?: Reach;
   eye?: Vec3;
-  mouth?: number;
-  ripples: { r: number; a: number }[];
+  lean?: number;
+  ripples: (Disc & { r: number })[];
   figures: Figure[];
-  card: { y: number; a: number; layers: { dx: number; a: number }[] } | null;
-  stone: (Disc & { crack: number }) | null;
+  labels: (Disc & { price: string })[];
+  card: { y: number; a: number; layers: { dx: number; rot: number }[] } | null;
+  stone: (Disc & { crack: number; rim: string; glow: number }) | null;
+  whisper: number;
   slots: number[];
   plate: (Disc & { flip: number; seal: number }) | null;
   pack: Disc | null;
   coins: Disc[];
-  bars: Disc[];
   heldStone: number;
 };
 
 function blank(): Look {
-  return { ripples: [], figures: [], card: null, stone: null, slots: [], plate: null, pack: null, coins: [], bars: [], heldStone: 0 };
+  return { ripples: [], figures: [], labels: [], card: null, stone: null, whisper: 0, slots: [], plate: null, pack: null, coins: [], heldStone: 0 };
 }
 
 export function slotAt(k: number): [number, number] {
   const a = ((k + 0.5) * Math.PI) / 4;
+  return [Math.sin(a) * TABLE.slotR, Math.cos(a) * TABLE.slotR];
+}
+
+function slotPath(s: number): [number, number] {
+  const a = ((s + 0.5) * Math.PI) / 4;
   return [Math.sin(a) * TABLE.slotR, Math.cos(a) * TABLE.slotR];
 }
 
@@ -95,182 +110,226 @@ function rest(side: "L" | "R"): Reach {
   return { x: side === "L" ? -0.17 : 0.17, y: Y(), z: 0.56, w: 1, down: true };
 }
 
+function dims(lit: number[]): number[] {
+  return [0, 1, 2, 3, 4, 5, 6, 7].map((k) => Math.max(0.5, lit[k] ?? 0));
+}
+
+const SEARCH_SPOTS: [number, number, string][] = [
+  [-0.3, 0.14, TABLE.violet],
+  [0.32, 0.08, TABLE.cyan],
+  [0.02, -0.06, TABLE.pink],
+];
+
 const SCRIPTS: Record<Id, (t: number) => Look> = {
   engram_search(t) {
     const L = TABLE.loops.engram_search;
     const o = blank();
+    const palm: [number, number] = [0.02, 0.36];
     const press = bump(t, 0.1, L - 0.1, L - 0.9);
-    o.R = { x: 0.02, y: Y(0.1 * (1 - press)), z: 0.46, w: 1, down: true };
+    o.R = { x: palm[0], y: Y(0.1 * (1 - press)), z: palm[1] + 0.04 * (1 - press), w: 1, down: true };
     o.L = rest("L");
+    o.lean = press;
     for (let i = 0; i < 3; i++) {
-      const k = ramp(t, 0.45 + i * 0.35, 1.6 + i * 0.35);
-      if (k > 0 && k < 1) o.ripples.push({ r: 0.06 + k * TABLE.rippleMax, a: Math.sin(Math.PI * k) });
+      const k = ramp(t, 0.45 + i * 0.35, 1.45 + i * 0.35);
+      if (k > 0 && k < 1) o.ripples.push({ x: palm[0], y: TABLE.top, z: palm[1], r: 0.05 + k * TABLE.rippleMax, a: Math.sin(Math.PI * Math.sqrt(k)) });
     }
-    const spots: [number, number][] = [
-      [-0.28, -0.05],
-      [0.26, -0.12],
-      [0.0, -0.32],
-    ];
-    spots.forEach(([x, z], i) => {
-      const k = ramp(t, 0.9 + i * 0.3, 1.4 + i * 0.3) * (1 - ramp(t, L - 0.35, L - 0.05));
-      if (k > 0.001) o.figures.push({ x, y: TABLE.top - TABLE.figure * (1 - k), z, s: 1, a: k, color: i === 1 ? TABLE.cyan : TABLE.violet });
+    SEARCH_SPOTS.forEach(([x, z, color]) => {
+      const d = Math.hypot(x - palm[0], z - palm[1]);
+      const reach = 0.45 + ((d - 0.05) / TABLE.rippleMax) * 1.0;
+      const k = ramp(t, reach, reach + 0.45) * (1 - ramp(t, L - 0.35, L - 0.05));
+      if (k > 0.001) o.figures.push({ x, y: TABLE.top - TABLE.figure * 0.8 * (1 - k), z, s: 1, a: k, color });
     });
-    o.eye = [0, TABLE.top, 0.1];
+    const look = ramp(t, 1.0, 1.6) * (1 - ramp(t, L - 0.6, L - 0.1));
+    o.eye = mixV([palm[0], TABLE.top, palm[1] - 0.05], [0, TABLE.top + 0.12, 0.08], look);
     return o;
   },
   engram_inspect(t) {
     const L = TABLE.loops.engram_inspect;
     const o = blank();
-    const pull = ramp(t, 0.4, 1.4);
-    const spread = ramp(t, 1.3, 1.9);
-    const reach = bump(t, 0.1, 1.6, 0.5);
-    const home = 1 - ramp(t, 2.0, L - 0.05);
-    for (const [side, sx] of [["L", -1], ["R", 1]] as const) {
-      const z = 0.45 + 0.1 * pull * home;
-      o[side] = { x: sx * (0.06 + 0.12 * spread * home), y: Y(0.16 * reach + 0.05), z, w: 1, up: true };
-    }
+    const pull = ramp(t, 0.45, 1.3);
+    const spread = ramp(t, 1.05, 1.55);
     const vis = ramp(t, 0, 0.25) * (1 - ramp(t, L - 0.35, L - 0.05));
-    for (const sx of [-1, 1]) {
-      o.figures.push({ x: sx * (0.12 + 0.03 * spread), y: TABLE.top, z: -0.25 + 0.55 * pull, s: 1 + 0.6 * pull, a: vis, color: sx < 0 ? TABLE.violet : TABLE.cyan });
-      const b = ramp(t, 1.5, 1.9) * vis;
-      if (b > 0.001) {
-        o.bars.push({ x: sx * 0.15, y: TABLE.top, z: 0.42, a: b });
-        o.bars.push({ x: sx * 0.15, y: TABLE.top, z: 0.47, a: b * 0.6 });
-      }
+    const tag = ramp(t, 1.45, 1.8) * vis;
+    for (const [side, sx] of [["L", -1], ["R", 1]] as const) {
+      const p = vec(t, [
+        [0, [sx * 0.13, Y(0.02), 0.54]],
+        [0.45, [sx * 0.1, Y(0.15), 0.32]],
+        [1.3, [sx * 0.1, Y(0.12), 0.42]],
+        [1.6, [sx * 0.2, Y(0.05), 0.5]],
+        [2.2, [sx * 0.2, Y(0.05), 0.5]],
+        [L - 0.05, [sx * 0.13, Y(0.02), 0.54]],
+      ]);
+      o[side] = { x: p[0], y: p[1], z: p[2], w: 1, up: t > 0.3 && t < 1.4, down: t >= 1.4 || t <= 0.3 };
+      const fx = sx * (0.09 + 0.09 * spread);
+      const fz = -0.22 + 0.48 * pull;
+      const fy = TABLE.top + 0.09 * pull;
+      o.figures.push({ x: fx, y: fy, z: fz, s: 1 + 0.75 * pull, a: vis, color: sx < 0 ? TABLE.violet : TABLE.cyan });
+      if (tag > 0.001) o.labels.push({ x: fx, y: TABLE.top + 0.035, z: fz - TABLE.label.ahead, a: tag, price: sx < 0 ? TABLE.gold : TABLE.green });
     }
-    o.eye = [0, TABLE.top + 0.15, 0.3];
+    o.lean = pull * (1 - spread * 0.5);
+    o.eye = [0, TABLE.top + 0.1 + 0.08 * pull, -0.2 + 0.42 * pull];
     return o;
   },
   engram_card(t) {
     const L = TABLE.loops.engram_card;
+    const C = TABLE.card;
     const o = blank();
-    const rise = ramp(t, 0.1, 0.7) * (1 - ramp(t, L - 0.35, L - 0.05));
-    const layers = [0, 1, 2].map((i) => {
-      const k = ramp(t, 0.9 + i * 0.6, 1.35 + i * 0.6);
-      return { dx: k * 0.22, a: 1 - k * 0.85 };
-    });
-    o.card = { y: TABLE.top + 0.1 + 0.12 * rise, a: rise, layers };
-    const which = Math.min(2, Math.max(0, Math.floor((t - 0.8) / 0.6)));
-    const local = clamp01((t - 0.8 - which * 0.6) / 0.6);
-    const swipe = t > 0.8 && t < 2.6 ? Math.sin(local * Math.PI) : 0;
-    const up = bump(t, 0.3, L - 0.05, L - 1.1);
-    const active = t > 0.8 && t < 2.6 ? 1 : 0;
-    const swipePos: Vec3 = [0.02 + 0.2 * swipe * active, TABLE.top + 0.2 + 0.04 * Math.max(0, Math.sin(local * Math.PI * 2 - Math.PI)) * active, 0.42 - 0.03 * swipe * active];
-    const r = rest("R");
-    const hand = mixV([r.x, r.y, r.z], swipePos, up);
-    hand[1] += 0.08 * Math.sin(Math.PI * up);
-    o.R = { x: hand[0], y: hand[1], z: hand[2], w: 1, down: up < 0.5 };
+    const rise = ramp(t, 0.1, 0.7) * (1 - ramp(t, L - 0.4, L - 0.05));
+    const fold = ramp(t, 2.25, 2.65);
+    const s0 = ramp(t, 0.85, 1.35);
+    const s1 = ramp(t, 1.5, 2.0);
+    const layers = [
+      { dx: 0.2 * s0 * (1 - fold), rot: -0.2 * s0 * (1 - fold) },
+      { dx: 0.1 * s1 * (1 - fold), rot: -0.1 * s1 * (1 - fold) },
+      { dx: 0, rot: 0 },
+    ];
+    const cy = TABLE.top + 0.04 + 0.21 * rise;
+    o.card = { y: cy, a: rise, layers };
+    const w = C.w * TABLE.cardScale;
+    const front = C.z + 0.075;
+    const p = vec(t, [
+      [0, [0.17, Y(0.01), 0.56]],
+      [0.7, [0.17, Y(0.01), 0.56]],
+      [0.85, [-0.02, cy - 0.04, front + 0.02]],
+      [1.35, [0.02 + layers[0].dx + w * 0.2, cy - 0.04, front]],
+      [1.5, [0.0, cy - 0.06, front]],
+      [2.0, [0.02 + 0.1 + w * 0.15, cy - 0.06, front]],
+      [2.25, [0.24, cy - 0.06, front + 0.02]],
+      [2.65, [0.1, cy - 0.06, front + 0.02]],
+      [L - 0.05, [0.17, Y(0.01), 0.56]],
+    ]);
+    o.R = { x: p[0], y: p[1], z: p[2], w: 1, down: t < 0.75 || t > L - 0.25 };
     o.L = rest("L");
-    o.eye = [0, TABLE.top + 0.2, 0.36];
+    o.lean = 0.6 * bump(t, 0.6, L - 0.1, 1.6);
+    o.eye = [0.04 + 0.12 * s0 * (1 - fold), cy, C.z];
     return o;
   },
   engram_contact(t) {
     const L = TABLE.loops.engram_contact;
     const o = blank();
     const home: [number, number] = [0.14, 0.5];
-    const lift = ramp(t, 0.45, 0.95);
-    const back = ramp(t, 1.9, 2.3);
-    const holdingStone = t > 0.45 && t < 2.3;
+    const near: Vec3 = [0.06, TABLE.top + 0.36, 0.55];
+    const hold = t > 0.45 && t < 2.3;
     const hand = vec(t, [
       [0, [home[0], Y(0.06), home[1]]],
-      [0.4, [home[0], Y(0.01), home[1]]],
-      [1.0, [0.06, TABLE.top + 0.6, 0.7]],
-      [1.9, [0.06, TABLE.top + 0.6, 0.7]],
-      [2.3, [home[0], Y(0.01), home[1]]],
-      [2.7, [0.17, Y(0.06), 0.56]],
+      [0.4, [home[0], Y(0.045), home[1]]],
+      [1.0, near],
+      [1.9, near],
+      [2.3, [home[0], Y(0.045), home[1]]],
+      [2.6, [home[0] + 0.03, Y(0.08), home[1] + 0.04]],
       [L, [home[0], Y(0.06), home[1]]],
     ]);
-    o.R = { x: hand[0], y: hand[1], z: hand[2], w: 1, down: !holdingStone || back > 0.5 || lift < 0.5 };
+    o.R = { x: hand[0], y: hand[1], z: hand[2], w: 1, down: !hold || t < 0.6 || t > 2.1, up: hold && t >= 0.6 && t <= 2.1 };
     o.L = rest("L");
-    o.heldStone = holdingStone ? 1 : 0;
-    o.mouth = bump(t, 1.0, 1.9, 0.6);
-    const sink = ramp(t, 2.4, 3.0);
-    const emerge = ramp(t, 3.15, L - 0.05);
-    if (!holdingStone) {
-      const y = TABLE.top + 0.022 - 0.06 * sink * (1 - emerge);
-      o.stone = { x: home[0], y, z: home[1], a: t > 3.0 ? emerge : 1, crack: 0 };
-      if (sink > 0 && sink < 1) o.ripples.push({ r: 0.04 + sink * 0.18, a: Math.sin(Math.PI * sink) });
+    o.heldStone = hold ? 1 : 0;
+    o.whisper = bump(t, 1.0, 1.95, 0.75);
+    o.lean = 0.5 * o.whisper;
+    const sink = ramp(t, 2.45, 3.0);
+    const emerge = ramp(t, 3.1, L - 0.05);
+    if (!hold) {
+      const y = TABLE.top - 0.06 * sink * (1 - emerge);
+      const a = t > 3.0 ? emerge : 1 - 0.6 * sink;
+      o.stone = { x: home[0], y, z: home[1], a, crack: 0, rim: TABLE.lavender, glow: 1 + 1.5 * bump(t, 2.4, 3.05) };
+      if (sink > 0 && sink < 1) o.ripples.push({ x: home[0], y: TABLE.top, z: home[1], r: 0.06 + sink * 0.2, a: Math.sin(Math.PI * sink) });
     }
-    o.eye = holdingStone ? [0.06, TABLE.top + 0.55, 0.75] : [home[0], TABLE.top, home[1]];
+    o.eye = hold && t > 0.8 && t < 2.0 ? [near[0], near[1] - 0.02, near[2] - 0.08] : [home[0], TABLE.top, home[1]];
     return o;
   },
   engram_save(t) {
     const L = TABLE.loops.engram_save;
     const o = blank();
     const [sx, sz] = slotAt(0);
+    const cup: Vec3 = [0.05, Y(0.12), 0.48];
     const palm = vec(t, [
-      [0, [0.05, Y(0.12), 0.5]],
-      [1.0, [0.05, Y(0.12), 0.5]],
-      [1.7, [sx, Y(0.03), sz]],
-      [2.2, [sx, Y(0.03), sz]],
-      [2.7, [0.05, Y(0.12), 0.5]],
-      [L, [0.05, Y(0.12), 0.5]],
+      [0, cup],
+      [1.0, cup],
+      [1.7, [sx, Y(0.04), sz]],
+      [2.2, [sx, Y(0.04), sz]],
+      [2.7, cup],
+      [L, cup],
     ]);
     o.R = { x: palm[0], y: palm[1], z: palm[2], w: 1, up: t < 1.8 };
     o.L = rest("L");
     const come = ramp(t, 0.25, 1.0);
     const into = ramp(t, 1.75, 2.15);
-    const vis = ramp(t, 0, 0.25) * (1 - ramp(t, 2.5, 2.9));
-    const fig: Vec3 = come < 1 ? mixV([-0.12, TABLE.top + 0.08, 0.05], [palm[0], palm[1] + 0.02, palm[2]], smooth(come)) : [palm[0], palm[1] + 0.02 - 0.06 * into, palm[2]];
-    o.figures.push({ x: fig[0], y: fig[1], z: fig[2], s: 0.75 - 0.25 * into, a: vis, color: TABLE.cyan });
-    o.slots = [0.3 + 2.2 * ramp(t, 1.95, 2.2) * (1 - ramp(t, 2.6, L - 0.02))];
-    o.eye = [fig[0], fig[1], fig[2]];
+    const vis = ramp(t, 0, 0.25) * (1 - ramp(t, 2.0, 2.2));
+    const fig: Vec3 = come < 1 ? mixV([-0.12, TABLE.top + 0.06, 0.08], [palm[0], palm[1] + 0.02, palm[2]], smooth(come)) : [palm[0], palm[1] + 0.02 - 0.07 * into, palm[2]];
+    o.figures.push({ x: fig[0], y: fig[1], z: fig[2], s: 0.8 - 0.35 * into, a: vis, color: TABLE.cyan });
+    const lit = 2.4 * ramp(t, 1.95, 2.2) * (1 - ramp(t, 2.6, L - 0.02));
+    o.slots = dims([lit]);
+    o.lean = 0.4 * bump(t, 0.9, 2.6, 0.6);
+    o.eye = [fig[0] * vis + sx * (1 - vis), Math.min(fig[1], TABLE.top + 0.15), fig[2] * vis + sz * (1 - vis)];
     return o;
   },
   engram_list(t) {
     const L = TABLE.loops.engram_list;
     const o = blank();
-    const sweep = ramp(t, 0.3, 1.9) - ramp(t, 2.0, L - 0.05);
-    o.R = { x: 0.18 - 0.36 * sweep, y: Y(0.02 + 0.04 * bump(t, 1.9, L, 0.2)), z: 0.6, w: 1, down: true };
-    o.L = { ...rest("L"), x: -0.2, z: 0.6 };
+    const step = 0.2;
+    const lit = (k: number) => ramp(t, 0.3 + k * step, 0.45 + k * step) * (1 - ramp(t, L - 0.35, L - 0.05));
     o.slots = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => {
-      const on = ramp(t, 0.3 + k * 0.2, 0.45 + k * 0.2) * (1 - ramp(t, L - 0.35, L - 0.05));
-      return on * (k % 3 === 1 ? 0.35 : 2.4);
+      const on = lit(k);
+      return k % 3 === 1 ? 0.15 + 0.6 * on : 0.15 + 2.25 * on;
     });
-    o.eye = [0.24 - 0.48 * sweep, TABLE.top, 0.4];
+    const along = clamp01((t - 0.35) / (step * 7)) * 7;
+    const back = ramp(t, 0.4 + 7 * step, L - 0.05);
+    const [ex, ez] = slotPath(along);
+    const [hx, hz] = slotAt(0);
+    const eye: [number, number] = [ex + (hx - ex) * back, ez + (hz - ez) * back - 0.12 * Math.sin(Math.PI * back)];
+    o.eye = [eye[0], TABLE.top, eye[1]];
+    o.R = { x: Math.max(-0.12, Math.min(0.2, 0.17 + (eye[0] - 0.23) * 0.4)), y: Y(0.01 + 0.03 * bump(t, 0.15, 0.6)), z: 0.56, w: 1, down: true };
+    o.L = rest("L");
+    o.lean = 0.3;
     return o;
   },
   engram_delete(t) {
     const L = TABLE.loops.engram_delete;
     const o = blank();
     const [sx, sz] = slotAt(7);
+    const up: Vec3 = [-0.1, TABLE.top + 0.3, 0.48];
     const palm = vec(t, [
       [0, [sx, Y(0.08), sz]],
       [0.5, [sx, Y(0.02), sz]],
-      [1.1, [-0.08, TABLE.top + 0.3, 0.5]],
-      [1.9, [-0.08, TABLE.top + 0.3, 0.5]],
+      [1.1, up],
+      [1.9, up],
       [2.4, [sx, Y(0.08), sz]],
       [L, [sx, Y(0.08), sz]],
     ]);
     const open = ramp(t, 1.15, 1.45);
-    o.L = { x: palm[0], y: palm[1], z: palm[2], w: 1, up: open > 0.5, down: t < 0.6 };
+    o.L = { x: palm[0], y: palm[1], z: palm[2], w: 1, up: open > 0.5, down: open <= 0.5 };
     o.R = rest("R");
     const carry = ramp(t, 0.5, 1.1);
     const away = ramp(t, 1.35, 2.3);
-    const back = ramp(t, 2.4, L - 0.02);
+    const back = ramp(t, 2.35, L - 0.05);
     const base: Vec3 = carry < 1 ? mixV([sx, TABLE.top, sz], [palm[0], palm[1] + 0.03, palm[2]], smooth(carry)) : [palm[0], palm[1] + 0.03, palm[2]];
-    const fig: Vec3 = t < 1.35 ? base : [-0.08 - 0.05 * away, TABLE.top + 0.33 + 0.4 * away, 0.5 - 0.25 * away];
-    if (t < 2.3) o.figures.push({ x: fig[0], y: fig[1], z: fig[2], s: 0.7, a: 1 - away, color: TABLE.violet });
-    if (back > 0) o.figures.push({ x: sx, y: TABLE.top, z: sz, s: 0.7, a: back, color: TABLE.violet });
-    o.slots = [];
-    o.eye = t < 1.35 ? fig : [fig[0], Math.min(fig[1], TABLE.top + 0.5), fig[2]];
+    const drift: Vec3 = [up[0] - 0.08 * away, up[1] + 0.03 + 0.38 * away, up[2] - 0.3 * away];
+    const fig: Vec3 = t < 1.35 ? base : drift;
+    if (t < 2.3) o.figures.push({ x: fig[0], y: fig[1], z: fig[2], s: 0.75 + 0.15 * away, a: 1 - away, color: TABLE.violet });
+    if (back > 0) o.figures.push({ x: sx, y: TABLE.top, z: sz, s: 0.75, a: back, color: TABLE.violet });
+    const held = 1 - ramp(t, 0.45, 0.7);
+    o.slots = dims([0, 0, 0, 0, 0, 0, 0, 2.2 * Math.max(held, back)]);
+    const gaze = t < 1.35 ? fig : drift;
+    const home = ramp(t, 1.9, L - 0.1);
+    const g: Vec3 = [gaze[0], Math.min(gaze[1], TABLE.top + 0.45), gaze[2]];
+    o.eye = mixV(g, [sx, TABLE.top, sz], home);
+    o.lean = 0.3 * (1 - bump(t, 0.9, 2.2, 0.6));
     return o;
   },
   engram_block(t) {
-    const L = TABLE.loops.engram_block;
     const o = blank();
-    const close = ramp(t, 0.6, 1.1);
-    const over = bump(t, 0.1, 1.9, 1.2);
-    o.R = { x: 0.02, y: Y(0.14 + 0.05 * (1 - over)), z: 0.46, w: 1, down: true, fist: close * (1 - ramp(t, 1.4, 1.8)) };
+    const at: [number, number] = [0.02, 0.42];
+    const close = ramp(t, 0.6, 1.0) * (1 - ramp(t, 1.4, 1.8));
+    const over = bump(t, 0.25, 1.9, 1.0);
+    o.R = { x: at[0], y: Y(0.14 + 0.06 * (1 - over)), z: at[1] + 0.04, w: 1, down: true, fist: close };
     o.L = rest("L");
     const shrink = ramp(t, 0.8, 1.3);
     const crack = ramp(t, 2.6, 3.0);
     const reform = ramp(t, 2.9, 3.5);
-    if (shrink < 1) o.figures.push({ x: 0.02, y: TABLE.top, z: 0.42, s: 0.8 * (1 - 0.8 * shrink), a: 1 - shrink, color: TABLE.violet });
-    if (shrink > 0 && t < 3.2) o.stone = { x: 0.02, y: TABLE.top + 0.022, z: 0.42, a: shrink * (1 - ramp(t, 2.95, 3.2)), crack };
-    if (reform > 0) o.figures.push({ x: 0.02, y: TABLE.top, z: 0.42, s: 0.8 * reform, a: reform * (1 - ramp(t, L - 0.2, L)), color: TABLE.violet });
-    if (crack > 0 && crack < 1) o.ripples.push({ r: 0.04 + 0.16 * crack, a: Math.sin(Math.PI * crack) });
-    o.eye = [0.02, TABLE.top + 0.05, 0.42];
+    if (shrink < 1) o.figures.push({ x: at[0], y: TABLE.top, z: at[1], s: 0.8 * (1 - 0.8 * shrink), a: 1 - shrink, color: TABLE.violet });
+    if (shrink > 0 && t < 3.25) o.stone = { x: at[0], y: TABLE.top, z: at[1], a: Math.min(1, shrink * 1.5) * (1 - ramp(t, 3.0, 3.25)), crack, rim: crack > 0.05 ? TABLE.violet : TABLE.red, glow: 1.2 + 1.2 * bump(t, 2.4, 3.0) };
+    if (reform > 0) o.figures.push({ x: at[0], y: TABLE.top, z: at[1], s: 0.8 * reform, a: reform, color: TABLE.violet });
+    if (crack > 0 && crack < 1) o.ripples.push({ x: at[0], y: TABLE.top, z: at[1], r: 0.05 + 0.16 * crack, a: Math.sin(Math.PI * crack) });
+    o.lean = 0.5 * over;
+    o.eye = [at[0], TABLE.top + 0.06, at[1] - 0.02];
     return o;
   },
   engram_offer_make(t) {
@@ -281,10 +340,11 @@ const SCRIPTS: Record<Id, (t: number) => Look> = {
     const z = 0.5 - 0.9 * slide;
     const vis = ramp(t, 0, 0.2) * (1 - ramp(t, 2.1, 2.5));
     o.plate = { x: 0, y: TABLE.top, z, a: vis, flip: 0, seal: 0 };
-    const hz = 0.58 - 0.13 * push * (1 - ramp(t, 1.35, L - 0.1));
+    const hz = 0.58 - 0.16 * push * (1 - ramp(t, 1.35, L - 0.1));
     const lift = bump(t, 1.25, L - 0.05, 0.6);
     for (const [side, sx] of [["L", -1], ["R", 1]] as const) o[side] = { x: sx * 0.11, y: Y(0.05 * lift), z: hz, w: 1, down: true };
-    o.eye = [0, TABLE.top, z];
+    o.lean = push * (1 - ramp(t, 1.35, L - 0.1));
+    o.eye = [0, TABLE.top, Math.max(z, -0.2)];
     return o;
   },
   engram_offer_deliver(t) {
@@ -294,14 +354,15 @@ const SCRIPTS: Record<Id, (t: number) => Look> = {
     const vis = ramp(t, 0, 0.2) * (1 - ramp(t, 1.0, 1.4));
     o.pack = { x: 0, y: TABLE.top, z: 0.48 - 0.75 * ramp(t, 0.3, 1.4), a: vis };
     const lift = bump(t, 1.05, L - 0.05, 0.8);
-    o.R = { x: 0.04, y: Y(0.05 + 0.04 * lift), z: 0.6 - 0.22 * push * (1 - ramp(t, 1.15, 2.0)), w: 1, down: true };
+    o.R = { x: 0.04, y: Y(0.05 + 0.04 * lift), z: 0.6 - 0.24 * push * (1 - ramp(t, 1.15, 2.0)), w: 1, down: true };
     o.L = rest("L");
     for (let i = 0; i < 3; i++) {
       const k = ramp(t, 1.3 + i * 0.12, 2.3 + i * 0.12);
       const a = ramp(t, 1.3 + i * 0.12, 1.5 + i * 0.12) * (1 - ramp(t, L - 0.4, L - 0.05));
       if (a > 0.001) o.coins.push({ x: (i - 1) * 0.1, y: TABLE.top, z: -0.45 + 0.85 * k, a });
     }
-    o.eye = t < 1.3 ? [0, TABLE.top, o.pack.z] : [0, TABLE.top, 0.2];
+    o.lean = push * (1 - ramp(t, 1.15, 2.0));
+    o.eye = t < 1.3 ? [0, TABLE.top, o.pack.z] : [0, TABLE.top, 0.2 * ramp(t, 1.3, 2.4) - 0.2 * (1 - ramp(t, 1.3, 2.4))];
     return o;
   },
   engram_offer_accept(t) {
@@ -310,33 +371,37 @@ const SCRIPTS: Record<Id, (t: number) => Look> = {
     const press = bump(t, 0.3, 1.6, 0.8);
     const vis = ramp(t, 0, 0.2) * (1 - ramp(t, L - 0.35, L - 0.05));
     const seal = ramp(t, 0.8, 1.2) * (1 - ramp(t, 2.2, 2.6));
-    o.plate = { x: 0, y: TABLE.top, z: 0.46, a: vis, flip: 0, seal };
-    o.R = { x: 0.0, y: Y(0.08 * (1 - press)), z: 0.47, w: 1, down: true };
+    o.plate = { x: 0, y: TABLE.top, z: 0.42, a: vis, flip: 0, seal };
+    o.R = { x: 0.0, y: Y(0.08 * (1 - press)), z: 0.43, w: 1, down: true };
     o.L = rest("L");
     for (let i = 0; i < 3; i++) {
       const k = ramp(t, 1.4 + i * 0.1, 2.0 + i * 0.1);
       const sink = ramp(t, 2.0 + i * 0.1, 2.3 + i * 0.1);
       const a = ramp(t, 1.2, 1.4) * (1 - sink);
-      if (a > 0.001) o.coins.push({ x: (i - 1) * 0.05 + (-0.26) * k, y: TABLE.top - 0.02 * sink, z: 0.46 - 0.08 * k, a });
+      const [cx, cz] = slotAt(7);
+      if (a > 0.001) o.coins.push({ x: (i - 1) * 0.05 + (cx - (i - 1) * 0.05) * k, y: TABLE.top - 0.02 * sink, z: 0.42 + (cz - 0.42) * k, a });
     }
-    o.slots = [0, 0, 0, 0, 0, 0, 0, seal * 2];
-    o.eye = [0, TABLE.top, 0.46];
+    o.slots = dims([0, 0, 0, 0, 0, 0, 0, 0.5 + 1.9 * ramp(t, 1.9, 2.3) * (1 - ramp(t, L - 0.35, L - 0.05))]);
+    o.lean = 0.5 * press;
+    o.eye = t < 1.5 ? [0, TABLE.top, 0.4] : mixV([0, TABLE.top, 0.4], [slotAt(7)[0], TABLE.top, slotAt(7)[1]], bump(t, 1.4, L - 0.1, 0.6));
     return o;
   },
   engram_offer_decline(t) {
+    const L = TABLE.loops.engram_offer_decline;
     const o = blank();
     const flip = ramp(t, 0.5, 1.2);
     const sink = ramp(t, 1.5, 2.2);
-    const back = ramp(t, 2.25, TABLE.loops.engram_offer_decline - 0.02);
+    const back = ramp(t, 2.25, L - 0.02);
     o.plate = { x: 0, y: TABLE.top - (sink < 1 ? 0.02 * sink : 0.02 * (1 - back)), z: 0.46, a: sink < 1 ? 1 - 0.85 * sink : back, flip: sink < 1 ? flip : 0, seal: 0 };
     const edge: Vec3 = [0.0, TABLE.top + TABLE.plateD * Math.sin(Math.PI * flip) + 0.012, 0.46 + (TABLE.plateD / 2) * Math.cos(Math.PI * flip)];
     const grip = bump(t, 0.25, 1.45, 0.6);
     const start: Vec3 = [0.05, Y(0.08), 0.46 + TABLE.plateD / 2 + 0.03];
     const onEdge: Vec3 = [edge[0] + 0.05, Math.max(edge[1] + TABLE.palm, Y(0.02)) + 0.06 * (1 - grip), Math.max(edge[2] + 0.03, TABLE.reachZ)];
-    const hand = t < 1.45 ? mixV(start, onEdge, ramp(t, 0, 0.3)) : mixV(onEdge, start, ramp(t, 1.45, TABLE.loops.engram_offer_decline - 0.05));
+    const hand = t < 1.45 ? mixV(start, onEdge, ramp(t, 0, 0.3)) : mixV(onEdge, start, ramp(t, 1.45, L - 0.05));
     o.R = { x: hand[0], y: hand[1], z: hand[2], w: 1, down: true };
     o.L = rest("L");
-    o.eye = [0, TABLE.top, 0.46];
+    o.lean = 0.4 * grip;
+    o.eye = [0, TABLE.top, 0.4];
     return o;
   },
 };
@@ -351,12 +416,14 @@ function toHand(ctx: Ctx, r: Reach, side: "L" | "R"): Hand {
 
 function apply(ctx: Ctx, id: Id, f: Frame, t: number): Frame {
   const o = SCRIPTS[id](t);
+  const lean = TABLE.hinge * (0.6 + 0.4 * (o.lean ?? 0));
   f.body = hunch(f.body, TABLE.hunch);
+  nudge(f.body, "hips", lean);
+  nudge(f.body, "head", -0.5 * lean);
   if (o.L) f.hands.L = toHand(ctx, o.L, "L");
   if (o.R) f.hands.R = toHand(ctx, o.R, "R");
-  if (o.eye) f.look = { p: spotOf(ctx).model(o.eye[0], o.eye[1], o.eye[2]), w: 0.85 };
-  if (o.mouth) f.body = hunch(f.body, -0.25 * o.mouth);
-  if (o.heldStone > 0) f.held = [{ kind: "obsidian_stone", hand: "R", opacity: 1 }];
+  if (o.eye) f.look = { p: spotOf(ctx).model(o.eye[0], o.eye[1], o.eye[2]), w: TABLE.gaze };
+  if (o.heldStone > 0) f.held = [{ kind: "obsidian_stone", hand: "R", opacity: 1, scale: 1.25 }];
   return f;
 }
 
@@ -402,12 +469,12 @@ function figureMesh(): THREE.Group {
   const inner = new THREE.Group();
   inner.scale.setScalar(TABLE.figureScale);
   g.add(inner);
-  const m = fxMat(TABLE.violet, 1.6, 0.8);
+  const m = fxMat(TABLE.violet, 1.8, 0.85);
   const bodyMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.028, 0.06, 6, 12), m);
   bodyMesh.position.y = 0.06;
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.024, 14, 10), m);
   head.position.y = 0.128;
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.006, 20), fxMat(TABLE.violet, 1.2, 0.5));
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.006, 20), fxMat(TABLE.violet, 1.4, 0.6));
   base.position.y = 0.003;
   for (const o of [bodyMesh, head, base]) {
     o.name = "fx.figure.part";
@@ -417,14 +484,117 @@ function figureMesh(): THREE.Group {
   return g;
 }
 
+function labelMesh(): { group: THREE.Group; price: THREE.Mesh } {
+  const B = TABLE.label;
+  const group = new THREE.Group();
+  group.name = "fx.label";
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(B.w, B.h, 0.004), fxMat(TABLE.dark, 0.4, 0.82));
+  (plate.material as THREE.MeshStandardMaterial).emissive.set(TABLE.violet);
+  plate.name = "fx.label.plate";
+  group.add(plate);
+  const edge = fxMat(TABLE.lavender, 1.6, 1);
+  for (const sy of [-1, 1]) {
+    const e = new THREE.Mesh(new THREE.BoxGeometry(B.w, 0.004, 0.006), edge);
+    e.position.y = (sy * B.h) / 2;
+    group.add(e);
+  }
+  const price = new THREE.Mesh(new THREE.BoxGeometry(B.w * 0.42, B.h * 0.32, 0.008), fxMat(TABLE.gold, 2.2, 1));
+  price.position.set(-B.w * 0.22, B.h * 0.16, 0);
+  price.name = "fx.label.price";
+  group.add(price);
+  for (let i = 0; i < 2; i++) {
+    const line = new THREE.Mesh(new THREE.BoxGeometry(B.w * (0.8 - i * 0.25), B.h * 0.12, 0.008), fxMat(TABLE.cyan, 1.8, 1));
+    line.position.set(-B.w * (0.03 + i * 0.12), -B.h * (0.12 + i * 0.22), 0);
+    line.name = "fx.label.text";
+    group.add(line);
+  }
+  group.rotation.x = B.tilt;
+  group.traverse((c) => (c.castShadow = false));
+  return { group, price };
+}
+
+function cardLayer(color: string): THREE.Group {
+  const C = TABLE.card;
+  const g = new THREE.Group();
+  g.name = "fx.card.layer";
+  const face = new THREE.Mesh(new THREE.BoxGeometry(C.w, C.h, 0.004), fxMat(color, 0.9, 0.78));
+  face.name = "fx.card.face";
+  g.add(face);
+  const edge = fxMat(color, 2.2, 1);
+  for (const sy of [-1, 1]) {
+    const e = new THREE.Mesh(new THREE.BoxGeometry(C.w, 0.005, 0.006), edge);
+    e.position.y = (sy * C.h) / 2;
+    g.add(e);
+  }
+  for (const sx of [-1, 1]) {
+    const e = new THREE.Mesh(new THREE.BoxGeometry(0.005, C.h, 0.006), edge);
+    e.position.x = (sx * C.w) / 2;
+    g.add(e);
+  }
+  const ink = fxMat(BRAND.foreground, 1.4, 1);
+  for (let i = 0; i < 4; i++) {
+    const line = new THREE.Mesh(new THREE.BoxGeometry(C.w * (i === 0 ? 0.55 : 0.72 - i * 0.1), i === 0 ? 0.016 : 0.008, 0.007), i === 0 ? ink : fxMat(TABLE.dark, 0.2, 0.9));
+    line.position.set(-C.w * 0.06, C.h * (0.32 - i * 0.16), 0);
+    g.add(line);
+  }
+  g.traverse((c) => (c.castShadow = false));
+  return g;
+}
+
+function stoneMesh(): { group: THREE.Group; halves: THREE.Group[]; rims: THREE.Mesh[]; glow: THREE.Mesh } {
+  const R = TABLE.stoneR;
+  const group = new THREE.Group();
+  group.name = "fx.stone";
+  const body = new THREE.MeshStandardMaterial({ color: "#14161b", roughness: 0.5, metalness: 0, emissive: TABLE.violet, emissiveIntensity: 0.45 });
+  const rims: THREE.Mesh[] = [];
+  const halves = [-1, 1].map((sx) => {
+    const h = new THREE.Group();
+    h.name = "fx.stone.half";
+    const m = new THREE.Mesh(new THREE.SphereGeometry(R, 18, 10, sx < 0 ? 0 : Math.PI, Math.PI), body);
+    m.scale.set(1.15, 0.5, 0.9);
+    m.position.y = R * 0.45;
+    h.add(m);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(R * 1.02, 0.006, 8, 24, Math.PI), fxMat(TABLE.lavender, 2.2, 1));
+    rim.rotation.set(Math.PI / 2, 0, sx < 0 ? -Math.PI / 2 : Math.PI / 2);
+    rim.scale.set(1.13, 0.9, 1);
+    rim.position.y = R * 0.45;
+    rim.name = "fx.stone.rim";
+    h.add(rim);
+    rims.push(rim);
+    group.add(h);
+    return h;
+  });
+  const glow = new THREE.Mesh(new THREE.SphereGeometry(R * 0.65, 12, 8), fxMat(TABLE.violet, 2.6, 0.85));
+  glow.position.y = R * 0.45;
+  glow.name = "fx.stone.glow";
+  group.add(glow);
+  group.traverse((c) => (c.castShadow = false));
+  return { group, halves, rims, glow };
+}
+
+function frameOf(s: Spot): { o: Vec3; ex: Vec3; ez: Vec3 } {
+  const o = s.model(0, 0, 0);
+  const ax = s.model(1, 0, 0);
+  const az = s.model(0, 0, 1);
+  return { o, ex: [ax[0] - o[0], 0, ax[2] - o[2]], ez: [az[0] - o[0], 0, az[2] - o[2]] };
+}
+
+function toTable(F: { o: Vec3; ex: Vec3; ez: Vec3 }, w: THREE.Vector3): THREE.Vector3 {
+  const dx = w.x - F.o[0];
+  const dz = w.z - F.o[2];
+  return new THREE.Vector3(dx * F.ex[0] + dz * F.ex[2], w.y, dx * F.ez[0] + dz * F.ez[2]);
+}
+
 function tableFx(live: Live) {
-  const plan = chairPlan(spot(live.id), 0, TABLE.seat);
+  const sp = spot(live.id);
+  const plan = chairPlan(sp, 0, TABLE.seat);
+  const F = frameOf(sp);
   const root = new THREE.Group();
   root.name = "fx.obsidian";
   live.overlay.add(root);
-  const ringGeo = new THREE.RingGeometry(0.94, 1, 64);
+  const ringGeo = new THREE.RingGeometry(0.93, 1, 64);
   const rings = [0, 1, 2].map(() => {
-    const m = new THREE.Mesh(ringGeo, fxMat(TABLE.violet, 1.8, 0.8));
+    const m = new THREE.Mesh(ringGeo, fxMat(TABLE.violet, 2.0, 0.85));
     m.rotation.x = -Math.PI / 2;
     m.name = "fx.ripple";
     root.add(m);
@@ -435,31 +605,31 @@ function tableFx(live: Live) {
     root.add(g);
     return g;
   });
+  const labels = [0, 1].map(() => {
+    const l = labelMesh();
+    root.add(l.group);
+    return l;
+  });
   const card = new THREE.Group();
   card.name = "fx.card";
-  const layers = [0, 1, 2].map((i) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, 0.004), fxMat([TABLE.cyan, TABLE.violet, TABLE.pink][i], 0.9, 0.75));
-    m.position.z = -i * 0.012;
-    m.name = "fx.card.layer";
-    card.add(m);
-    return m;
+  const layers = [TABLE.violet, TABLE.cyan, TABLE.pink].map((c, i) => {
+    const g = cardLayer(c);
+    g.position.z = -i * TABLE.card.gap;
+    card.add(g);
+    return g;
   });
   card.scale.setScalar(TABLE.cardScale);
+  card.rotation.x = TABLE.card.tilt;
   root.add(card);
-  const stoneMat = new THREE.MeshStandardMaterial({ color: "#14161b", roughness: 0.6, metalness: 0, emissive: "#8b6cff", emissiveIntensity: 0.3 });
-  const stone = new THREE.Group();
-  stone.name = "fx.stone";
-  const halves = [-1, 1].map((sx) => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.045, 16, 10, sx < 0 ? 0 : Math.PI, Math.PI), stoneMat);
-    m.scale.set(1.15, 0.5, 0.9);
-    m.name = "fx.stone.half";
-    stone.add(m);
+  const stone = stoneMesh();
+  root.add(stone.group);
+  const whispers = [0, 1, 2].map(() => {
+    const m = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.006, 6, 20), fxMat(TABLE.cyan, 2.6, 1));
+    m.name = "fx.whisper";
+    m.castShadow = false;
+    root.add(m);
     return m;
   });
-  const crackGlow = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), fxMat(TABLE.violet, 2.4, 0.8));
-  crackGlow.name = "fx.stone.glow";
-  stone.add(crackGlow);
-  root.add(stone);
   const slots = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => {
     const [x, z] = slotAt(k);
     const m = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.016, 0.05), fxMat(TABLE.slotLit, 0, 1));
@@ -471,10 +641,10 @@ function tableFx(live: Live) {
   });
   const plate = new THREE.Group();
   plate.name = "fx.plate";
-  const slab = new THREE.Mesh(new THREE.BoxGeometry(TABLE.plateW, 0.012, TABLE.plateD), new THREE.MeshStandardMaterial({ color: "#1b1f27", roughness: 0.2, metalness: 0.4 }));
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(TABLE.plateW, 0.012, TABLE.plateD), new THREE.MeshStandardMaterial({ color: TABLE.dark, roughness: 0.55, metalness: 0, emissive: TABLE.violet, emissiveIntensity: 0.25 }));
   slab.position.y = 0.006;
   plate.add(slab);
-  const rimMat = fxMat(TABLE.gold, 1.4, 1);
+  const rimMat = fxMat(TABLE.gold, 1.6, 1);
   for (const sz of [-1, 1]) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(TABLE.plateW, 0.014, 0.008), rimMat);
     m.position.set(0, 0.007, (sz * TABLE.plateD) / 2);
@@ -486,21 +656,22 @@ function tableFx(live: Live) {
     plate.add(m);
   }
   const price: THREE.Mesh[] = [0, 1, 2].map((i) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.16 - i * 0.03, 0.002, 0.016), fxMat(i === 0 ? TABLE.gold : TABLE.cyan, 1.6, 1));
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.16 - i * 0.03, 0.002, 0.018), fxMat(i === 0 ? TABLE.gold : TABLE.cyan, 2.0, 1));
     m.position.set(-0.05 + i * 0.015, 0.013, -0.05 + i * 0.045);
     plate.add(m);
     return m;
   });
-  const seal = new THREE.Mesh(new THREE.RingGeometry(0.035, 0.05, 32), fxMat(TABLE.gold, 2.2, 1));
+  const seal = new THREE.Mesh(new THREE.RingGeometry(0.035, 0.05, 32), fxMat(TABLE.gold, 2.4, 1));
   seal.rotation.x = -Math.PI / 2;
   seal.position.set(0.09, 0.014, 0.03);
+  seal.name = "fx.plate.seal";
   plate.add(seal);
   root.add(plate);
   const pack = new THREE.Group();
   pack.name = "fx.package";
   const box = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.11, 0.14), fxMat(TABLE.gold, 1.3, 0.9));
   box.position.y = 0.055;
-  const band = new THREE.Mesh(new THREE.BoxGeometry(0.144, 0.114, 0.025), fxMat("#ffffff", 1.6, 0.9));
+  const band = new THREE.Mesh(new THREE.BoxGeometry(0.144, 0.114, 0.025), fxMat(BRAND.foreground, 1.6, 0.9));
   band.position.y = 0.055;
   pack.add(box, band);
   root.add(pack);
@@ -510,17 +681,11 @@ function tableFx(live: Live) {
     root.add(m);
     return m;
   });
-  const bars = [0, 1, 2, 3].map(() => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.003, 0.02), fxMat(TABLE.gold, 1.6, 1));
-    m.name = "fx.bar";
-    root.add(m);
-    return m;
-  });
-  for (const o of [...rings, ...layers, ...halves, crackGlow, slab, ...price, seal, box, band, ...coins, ...bars, ...slots]) o.castShadow = false;
+  for (const o of [...rings, slab, ...price, seal, box, band, ...coins, ...slots]) o.castShadow = false;
   const hideAll = () => {
-    for (const m of [...rings, ...figures, card, stone, plate, pack, ...coins, ...bars]) m.visible = false;
-    for (const m of slots) m.visible = false;
+    for (const m of [...rings, ...figures, ...labels.map((l) => l.group), card, stone.group, ...whispers, plate, pack, ...coins, ...slots]) m.visible = false;
   };
+  const Z = new THREE.Vector3(0, 0, 1);
   return (st: FxState) => {
     placeChair(live, 0, chairNow(plan, st, TABLE.enter, TABLE.exit));
     hideAll();
@@ -528,7 +693,11 @@ function tableFx(live: Live) {
     if (!id || !(id in SCRIPTS)) return;
     let vis = 1;
     let t = st.t;
-    if (st.phase === "enter") return;
+    if (st.phase === "enter") {
+      vis = ramp(TABLE.enter > 0 ? st.t / TABLE.enter : 1, TABLE.fadeIn, 1);
+      t = 0;
+      if (vis <= 0.001) return;
+    }
     if (st.phase === "exit" || st.phase === "idle") {
       if (!st.stopped || st.stopped.phase !== "loop") return;
       t = st.stopped.t;
@@ -539,7 +708,7 @@ function tableFx(live: Live) {
     o.ripples.slice(0, rings.length).forEach((r, i) => {
       const m = rings[i];
       m.visible = true;
-      m.position.set(TABLE.rippleAt[0], TABLE.top + 0.002, TABLE.rippleAt[1]);
+      m.position.set(r.x, r.y + 0.003, r.z);
       m.scale.setScalar(Math.max(0.01, r.r));
       fade(m, r.a * vis);
     });
@@ -557,23 +726,59 @@ function tableFx(live: Live) {
       });
       fade(g, fg.a * vis);
     });
+    o.labels.slice(0, labels.length).forEach((l, i) => {
+      const g = labels[i];
+      g.group.visible = true;
+      g.group.position.set(l.x, l.y, l.z);
+      const pm = g.price.material as THREE.MeshStandardMaterial;
+      pm.color.set(l.price);
+      pm.emissive.set(l.price);
+      fade(g.group, l.a * vis);
+    });
     if (o.card) {
       card.visible = true;
-      card.position.set(0.02, o.card.y, 0.3);
+      card.position.set(0.02, o.card.y, TABLE.card.z);
       o.card.layers.forEach((l, i) => {
-        layers[i].position.x = l.dx;
-        fade(layers[i], l.a * o.card!.a * vis);
+        layers[i].position.x = l.dx / TABLE.cardScale;
+        layers[i].rotation.z = l.rot;
       });
+      fade(card, o.card.a * vis);
     }
     if (o.stone) {
-      stone.visible = true;
-      stone.position.set(o.stone.x, o.stone.y, o.stone.z);
-      halves[0].position.x = -0.03 * o.stone.crack;
-      halves[1].position.x = 0.03 * o.stone.crack;
-      halves[0].rotation.z = 0.5 * o.stone.crack;
-      halves[1].rotation.z = -0.5 * o.stone.crack;
-      fade(stone, o.stone.a * vis);
-      fade(crackGlow, Math.sin(Math.PI * o.stone.crack) * vis);
+      const S = o.stone;
+      stone.group.visible = true;
+      stone.group.position.set(S.x, S.y, S.z);
+      stone.halves[0].position.x = -0.03 * S.crack;
+      stone.halves[1].position.x = 0.03 * S.crack;
+      stone.halves[0].rotation.z = 0.5 * S.crack;
+      stone.halves[1].rotation.z = -0.5 * S.crack;
+      for (const r of stone.rims) {
+        const mm = r.material as THREE.MeshStandardMaterial;
+        mm.color.set(S.rim);
+        mm.emissive.set(S.rim);
+        mm.emissiveIntensity = 2.2 * S.glow;
+      }
+      fade(stone.group, S.a * vis);
+      fade(stone.glow, Math.sin(Math.PI * S.crack) * S.a * vis);
+    }
+    if (o.whisper > 0.001 && st.actor) {
+      const a = st.actor;
+      const place = rootMatrix(a.x, a.y, a.heading, a.rootY);
+      const head = new THREE.Vector3().setFromMatrixPosition(a.skeleton.head).applyMatrix4(place);
+      const fwd = new THREE.Vector3(Math.sin(a.heading), 0, Math.cos(a.heading));
+      const mouth = toTable(F, head.clone().addScaledVector(fwd, TABLE.mouth.ahead).add(new THREE.Vector3(0, TABLE.mouth.up, 0)));
+      const pw = new THREE.Vector3().setFromMatrixPosition(a.skeleton["hand.R"]).applyMatrix4(place);
+      const stoneAt = toTable(F, pw);
+      const dir = stoneAt.clone().sub(mouth);
+      const q = new THREE.Quaternion().setFromUnitVectors(Z, dir.clone().normalize());
+      whispers.forEach((m, i) => {
+        const k = (st.time * 1.6 + i / whispers.length) % 1;
+        m.visible = true;
+        m.position.copy(mouth).addScaledVector(dir, 0.15 + 0.75 * k);
+        m.quaternion.copy(q);
+        m.scale.setScalar(0.6 + 0.8 * k);
+        fade(m, o.whisper * vis * Math.sin(Math.PI * k));
+      });
     }
     o.slots.forEach((v, k) => {
       if (v * vis <= 0.01) return;
@@ -583,8 +788,10 @@ function tableFx(live: Live) {
       m.visible = true;
       mm.color.set(lit ? TABLE.slotLit : TABLE.slotDim);
       mm.emissive.set(lit ? TABLE.slotLit : TABLE.slotDim);
-      mm.emissiveIntensity = lit ? v * vis : 0.6 * vis;
-      m.scale.y = 0.4 + 0.6 * Math.min(1, v * vis);
+      mm.emissiveIntensity = lit ? 0.6 + v * vis : 0.5 * v * vis;
+      mm.transparent = true;
+      mm.opacity = lit ? vis : Math.min(1, 0.25 + v) * vis;
+      m.scale.y = 0.5 + 0.5 * Math.min(1, v);
     });
     if (o.plate) {
       plate.visible = true;
@@ -603,13 +810,7 @@ function tableFx(live: Live) {
       coins[i].position.set(c.x, c.y + 0.004, c.z);
       fade(coins[i], c.a * vis);
     });
-    o.bars.slice(0, bars.length).forEach((b, i) => {
-      bars[i].visible = true;
-      bars[i].position.set(b.x, b.y + 0.002, b.z);
-      fade(bars[i], b.a * vis);
-    });
   };
 }
 
 export const KITS: Kit[] = [{ kind: "obsidian_table", moves: MOVES, fx: tableFx }];
-
