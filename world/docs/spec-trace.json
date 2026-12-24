@@ -1,7 +1,7 @@
 {
  "spec": "ENGRAM-WORLD-SPEC.md",
  "version": "2.6 (23 Aralık 2026)",
- "base": "origin/main 209e616e",
+ "base": "origin/main 125290ac",
  "requirements": [
   {
    "id": "R1-01",
@@ -2072,7 +2072,7 @@
    "text": "A lock lights above the item while waiting for approval.",
    "impl": [
     "server/src/body.rs:1088",
-    "src/fx/marks.ts:113"
+    "src/fx/marks.ts:183"
    ],
    "rust": [
     "server/src/tests/body.rs::an_approval_lights_the_lock_holds_the_copy_and_the_next_tool_waits_for_it"
@@ -2458,7 +2458,7 @@
    "quote": "İş gelince kollar açılır",
    "text": "The holder arms open when a job comes (and close on return).",
    "impl": [
-    "src/anim/kits/robots.ts:229",
+    "src/anim/kits/robots.ts:230",
     "server/src/body/robots.rs:143"
    ],
    "rust": [],
@@ -4862,7 +4862,7 @@
    "quote": "Elindeki nesne (tabak, kadeh, kitap, fincan) karaktere bağlıdır.",
    "text": "A held object (plate, glass, book, cup) is attached to the character.",
    "impl": [
-    "src/fx/held.ts:26",
+    "src/fx/held.ts:27",
     "src/anim/kits/kit.ts:79"
    ],
    "rust": [],
@@ -4876,7 +4876,7 @@
    "quote": "Hareket kesilirse nesne solup kaybolur.",
    "text": "If the move is cut the held object fades away.",
    "impl": [
-    "src/fx/held.ts:63"
+    "src/fx/held.ts:64"
    ],
    "rust": [
     "server/src/tests/life.rs::acceptance_32_reading_cut_by_a_message_drops_the_book_stands_up_and_walks_to_the_first_tool_within_a_second"
@@ -4894,7 +4894,7 @@
    "impl": [
     "server/src/life.rs:63",
     "src/anim/ekb.ts:142",
-    "src/anim/kits/salon/multistop.ts:247"
+    "src/anim/kits/salon/multistop.ts:246"
    ],
    "rust": [
     "server/src/life.rs::multi_stop_moves_go_through_their_stops"
@@ -4913,7 +4913,7 @@
    "impl": [
     "server/src/life.rs:64",
     "src/anim/ekb.ts:143",
-    "src/anim/kits/salon/multistop.ts:480"
+    "src/anim/kits/salon/multistop.ts:479"
    ],
    "rust": [
     "server/src/life.rs::multi_stop_moves_go_through_their_stops"
@@ -9077,7 +9077,7 @@
    "text": "About 14 m fits at first; fully zoomed out the whole house is visible.",
    "impl": [
     "src/scene/camera.ts:7",
-    "src/main.ts:91"
+    "src/main.ts:93"
    ],
    "rust": [],
    "vitest": [
@@ -9091,7 +9091,7 @@
    "quote": "Karakter basit insan silüeti, robotlar basit humanoid silüet ... Temiz uzay istasyonu",
    "text": "Simple human and humanoid silhouettes, equally simple items, a clean white space-station look.",
    "impl": [
-    "src/character/rig.ts:189",
+    "src/character/rig.ts:200",
     "src/character/robot.ts:46",
     "src/scene/theme.ts:3"
    ],
@@ -9264,7 +9264,7 @@
    "quote": "Aynı eşyanın kopyaları tek geometriyle çizilir",
    "text": "Copies of the same item are drawn from one geometry (instancing).",
    "impl": [
-    "src/scene/instancer.ts:169"
+    "src/scene/instancer.ts:175"
    ],
    "rust": [],
    "vitest": [
@@ -9279,7 +9279,7 @@
    "quote": "\"Hareketi azalt\" sistem ayarı açıksa ışınlanma modu kullanılır",
    "text": "With the OS 'reduce motion' setting on, teleport mode is used.",
    "impl": [
-    "src/main.ts:32",
+    "src/main.ts:33",
     "src/view.ts:66",
     "src/anim/sequence.ts:47"
    ],
@@ -9533,7 +9533,7 @@
    "quote": "Üç oda sırası arasında 2,8 metrelik iki koridor vardır",
    "text": "Two 2.8 m corridors run between the three room rows.",
    "impl": [
-    "src/scene/building.ts:190"
+    "src/scene/building.ts:191"
    ],
    "rust": [],
    "vitest": [
@@ -9623,7 +9623,7 @@
    "quote": "Halı, sandalye ve duvardaki küçük tablolar yol kapatmadığı için dosyada yoktur, krokiden çizilir",
    "text": "Rugs, chairs and small wall pictures are not in the file; they are drawn from the plan.",
    "impl": [
-    "src/scene/building.ts:52"
+    "src/scene/building.ts:53"
    ],
    "rust": [],
    "vitest": [
@@ -9855,7 +9855,7 @@
    "quote": "Kapılar karakter yaklaşınca açılır",
    "text": "Doors open when a character comes near.",
    "impl": [
-    "src/scene/building.ts:729"
+    "src/scene/building.ts:730"
    ],
    "rust": [],
    "vitest": [
@@ -9899,7 +9899,7 @@
    "quote": "Yalnızca kameraya göre en arkada kalan dış duvarlar tam boy çizilir: evin üst ve sol dış duvarı",
    "text": "Only the farthest outer walls (top and left) are drawn full height.",
    "impl": [
-    "src/scene/building.ts:91"
+    "src/scene/building.ts:92"
    ],
    "rust": [],
    "vitest": [
@@ -9914,7 +9914,7 @@
    "quote": "Bütün iç duvarlar, cam bölmeler, kapı kasaları ve kameraya yakın alt ve sağ dış duvarlar her zaman kesiktir",
    "text": "All interior walls, glass partitions, door frames and the near bottom/right outer walls are always cut.",
    "impl": [
-    "src/scene/building.ts:91"
+    "src/scene/building.ts:92"
    ],
    "rust": [],
    "vitest": [
@@ -9943,7 +9943,7 @@
    "quote": "Karakterin yeri bunu değiştirmez, duvarlar yükselip alçalmaz",
    "text": "The character's position never changes the cut; walls never rise or fall.",
    "impl": [
-    "src/scene/building.ts:729"
+    "src/scene/building.ts:730"
    ],
    "rust": [],
    "vitest": [],
@@ -9970,7 +9970,7 @@
    "quote": "Duvar kesiği eşyaları kesmez",
    "text": "The wall cut never cuts items.",
    "impl": [
-    "src/scene/building.ts:91"
+    "src/scene/building.ts:92"
    ],
    "rust": [],
    "vitest": [],
@@ -9998,7 +9998,7 @@
    "quote": "Arkası kameraya dönük pano ve ekranlar cam gibi çizilir, üstündekiler arkadan da görünür",
    "text": "Boards and screens facing away from the camera are drawn see-through so their content shows from behind.",
    "impl": [
-    "src/scene/instancer.ts:169"
+    "src/scene/instancer.ts:175"
    ],
    "rust": [],
    "vitest": [
@@ -10012,15 +10012,18 @@
    "quote": "Kamerayla karakterin arasına giren öteki eşyalar o sırada yarı saydam olur",
    "text": "Items between the camera and the character turn translucent.",
    "impl": [
-    "src/scene/occlusion.ts:54",
-    "src/main.ts:167"
+    "src/main.ts:167",
+    "src/scene/occlusion.ts:1"
    ],
    "rust": [],
    "vitest": [
-    "tests/house-building.test.ts::fades a tall cabinet that hides the character and nothing behind him"
+    "tests/house-building.test.ts::fades a tall cabinet that hides the character and nothing behind him",
+    "tests/ghosting.test.ts::counts only boxes between the body and the camera",
+    "tests/ghosting.test.ts::never ghosts the item in use",
+    "tests/ghosting.test.ts::never flickers: an item keeps each ghost state for at least the hold time"
    ],
    "status": "PARTIAL",
-   "note": "Occlusion works for the position given, but on main that is the demo sequence's character, not a real one."
+   "note": "Since #102 screen-space ghosting is tested (only boxes between body and camera, hold times, never the item in use); on main it follows the demo character, not the server's real one."
   },
   {
    "id": "R16.2-37",
@@ -10177,7 +10180,7 @@
    "text": "A lock mark shows on the item waiting for approval.",
    "impl": [
     "server/src/body.rs:1088",
-    "src/fx/marks.ts:113"
+    "src/fx/marks.ts:183"
    ],
    "rust": [
     "server/src/tests/body.rs::an_approval_lights_the_lock_holds_the_copy_and_the_next_tool_waits_for_it"
@@ -10193,7 +10196,7 @@
    "text": "A queue number shows over each waiting character.",
    "impl": [
     "server/src/body.rs:306",
-    "src/fx/marks.ts:93"
+    "src/fx/marks.ts:158"
    ],
    "rust": [
     "server/src/tests/body.rs::acceptance_5_with_four_robots_on_an_item_the_agent_queues_fifth_and_takes_the_first_copy_freed"
@@ -11582,7 +11585,7 @@
    "quote": "Üst ve sol dış duvar dışındaki bütün duvarlar, karakter nerede olursa olsun 0,35 metre yüksekliktedir.",
    "text": "Every wall except the top and left outer walls is 0.35 m high wherever the character is.",
    "impl": [
-    "src/scene/building.ts:91",
+    "src/scene/building.ts:92",
     "src/scene/building.ts:14",
     "layout/ev-yerlesimi.json:6508"
    ],
@@ -11662,7 +11665,7 @@
    "impl": [
     "server/src/body/life.rs:200",
     "server/src/body/life.rs:707",
-    "src/anim/kits/salon/multistop.ts:472"
+    "src/anim/kits/salon/multistop.ts:471"
    ],
    "rust": [
     "server/src/tests/life.rs::acceptance_32_reading_cut_by_a_message_drops_the_book_stands_up_and_walks_to_the_first_tool_within_a_second"
@@ -12435,9 +12438,9 @@
    "text": "0.1 m path grid, doors never make the walk wait, cut walls 0.35 m, see-through boards, translucent occluding items.",
    "impl": [
     "server/src/rules.rs:151",
-    "src/scene/building.ts:181",
+    "src/scene/building.ts:182",
     "src/scene/building.ts:14",
-    "src/scene/occlusion.ts:54"
+    "src/scene/occlusion.ts:55"
    ],
    "rust": [
     "server/src/tests/layout.rs::the_server_reads_the_same_layout_with_the_spec_grid_and_radius",
@@ -12751,7 +12754,8 @@
     "src/anim/ekb.ts:7",
     "assets/animations.json:8",
     "src/anim/kits/general.ts:150",
-    "src/fx/marks.ts:39"
+    "src/fx/marks.ts:112",
+    "src/fx/marks.ts:372"
    ],
    "rust": [
     "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout"
@@ -12760,10 +12764,11 @@
     "tests/anim/suite.ts::${m.id} stays clear, continuous, on target and facing right",
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/marks-moves.test.ts::${id} shows the ${kind} mark above the character",
+    "tests/marks.test.ts::builds every mark kind as a screen-facing badge that never casts a shadow and draws on top"
    ],
-   "status": "PARTIAL",
-   "note": "Hand-to-chin motion is swept; the three-dot mark above the head is set (f.marks think) but no test checks it."
+   "status": "OK"
   },
   {
    "id": "B0-06",
@@ -12774,7 +12779,8 @@
     "src/anim/ekb.ts:7",
     "assets/animations.json:9",
     "src/anim/kits/general.ts:173",
-    "src/fx/marks.ts:76"
+    "src/fx/marks.ts:133",
+    "src/fx/marks.ts:372"
    ],
    "rust": [
     "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout"
@@ -12783,10 +12789,12 @@
     "tests/anim/suite.ts::${m.id} stays clear, continuous, on target and facing right",
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/marks-moves.test.ts::${id} shows the ${kind} mark above the character",
+    "tests/marks.test.ts::builds every mark kind as a screen-facing badge that never casts a shadow and draws on top",
+    "tests/marks.test.ts::draws the talk balloon as left-aligned text lines, not a centred filter icon"
    ],
-   "status": "PARTIAL",
-   "note": "Facing the camera is checked by the sweep; the speech balloon mark is not checked by any test."
+   "status": "OK"
   },
   {
    "id": "B0-07",
@@ -12797,7 +12805,8 @@
     "src/anim/ekb.ts:7",
     "assets/animations.json:10",
     "src/anim/kits/general.ts:211",
-    "src/fx/marks.ts:93"
+    "src/fx/marks.ts:158",
+    "src/fx/marks.ts:372"
    ],
    "rust": [
     "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout"
@@ -12806,10 +12815,11 @@
     "tests/anim/suite.ts::${m.id} stays clear, continuous, on target and facing right",
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/marks-moves.test.ts::${id} shows the ${kind} mark above the character",
+    "tests/marks.test.ts::builds every mark kind as a screen-facing badge that never casts a shadow and draws on top"
    ],
-   "status": "PARTIAL",
-   "note": "Foot tapping and facing the item are swept; the queue-number mark (copy+1) is not checked by any test."
+   "status": "OK"
   },
   {
    "id": "B0-08",
@@ -12820,8 +12830,9 @@
     "src/anim/ekb.ts:7",
     "assets/animations.json:11",
     "src/anim/kits/general.ts:239",
-    "src/fx/marks.ts:113",
-    "src/anim/actor.ts:216"
+    "src/fx/marks.ts:183",
+    "src/anim/actor.ts:216",
+    "src/fx/marks.ts:372"
    ],
    "rust": [
     "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout"
@@ -12830,10 +12841,11 @@
     "tests/anim/suite.ts::${m.id} stays clear, continuous, on target and facing right",
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/marks-moves.test.ts::${id} shows the ${kind} mark above the character",
+    "tests/marks.test.ts::builds every mark kind as a screen-facing badge that never casts a shadow and draws on top"
    ],
-   "status": "PARTIAL",
-   "note": "Waving at the camera is swept; the lock mark/lock item state is not checked by any test."
+   "status": "OK"
   },
   {
    "id": "B0-09",
@@ -12908,7 +12920,7 @@
    "impl": [
     "src/anim/ekb.ts:10",
     "assets/animations.json:15",
-    "src/anim/kits/salon/multistop.ts:240"
+    "src/anim/kits/salon/multistop.ts:239"
    ],
    "rust": [
     "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
@@ -13067,7 +13079,7 @@
    "impl": [
     "src/anim/ekb.ts:31",
     "assets/animations.json:33",
-    "src/anim/kits/salon/living.ts:445"
+    "src/anim/kits/salon/living.ts:444"
    ],
    "rust": [
     "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
@@ -13178,7 +13190,7 @@
    "impl": [
     "src/anim/ekb.ts:36",
     "assets/animations.json:38",
-    "src/anim/kits/salon/multistop.ts:472"
+    "src/anim/kits/salon/multistop.ts:471"
    ],
    "rust": [
     "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
@@ -13337,7 +13349,7 @@
    "impl": [
     "src/anim/ekb.ts:43",
     "assets/animations.json:45",
-    "src/anim/kits/private/bath.ts:507"
+    "src/anim/kits/private/bath.ts:672"
    ],
    "rust": [
     "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
@@ -13607,8 +13619,9 @@
    "impl": [
     "src/anim/ekb.ts:12",
     "assets/animations.json:17",
-    "src/anim/kits/private/bed.ts:106",
-    "src/anim/kits/private/bed.ts:119"
+    "src/anim/kits/private/bed.ts:98",
+    "src/anim/kits/private/bed.ts:116",
+    "src/fx/marks.ts:213"
    ],
    "rust": [
     "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
@@ -13618,10 +13631,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/marks.test.ts::emits the sleep Z's through the marker system",
+    "tests/marks.test.ts::rises two to three separate Z's for sleep"
    ],
-   "status": "PARTIAL",
-   "note": "Lying down is swept; the zzz mark (zzzStrength, fx.zzz) is not checked."
+   "status": "OK"
   },
   {
    "id": "B1-33",
@@ -13631,7 +13645,8 @@
    "impl": [
     "src/anim/ekb.ts:13",
     "assets/animations.json:18",
-    "src/anim/kits/private/bath.ts:515"
+    "src/anim/kits/private/bath.ts:680",
+    "src/anim/kits/private/bath.ts:1"
    ],
    "rust": [
     "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
@@ -13641,10 +13656,12 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/bath-frost.test.ts::frosts the shower only while someone is inside with the door shut",
+    "tests/bath-frost.test.ts::sweeps a cyan light band from head to toe in 1.5 s"
    ],
    "status": "PARTIAL",
-   "note": "Body motion is swept; the blue light, steam and silhouette effect are not checked."
+   "note": "Since #102 the cyan light band sweeping head to toe and the frosted glass showing the bather are tested; the steam is not."
   },
   {
    "id": "B1-34",
@@ -13654,7 +13671,7 @@
    "impl": [
     "src/anim/ekb.ts:14",
     "assets/animations.json:19",
-    "src/anim/kits/private/bath.ts:510"
+    "src/anim/kits/private/bath.ts:675"
    ],
    "rust": [
     "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
@@ -13807,8 +13824,9 @@
    "impl": [
     "src/anim/ekb.ts:15",
     "assets/animations.json:20",
-    "src/anim/kits/private/bath.ts:522",
-    "src/anim/kits/private/bath.ts:470"
+    "src/anim/kits/private/bath.ts:687",
+    "src/anim/kits/private/bath.ts:612",
+    "src/items/private/bath.ts:1"
    ],
    "rust": [
     "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
@@ -13818,10 +13836,12 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/bath-frost.test.ts::frosts the toilet while occupied and keeps it frosted at rest",
+    "tests/bath-frost.test.ts::lights a #ff5f7e DOLU lamp only while the toilet is occupied"
    ],
    "status": "PARTIAL",
-   "note": "Entering and sitting are swept; the WC sign, door, occupied light and frosted silhouette are built but not checked, and there is no flush sound (no audio in the screen)."
+   "note": "Since #102 the frosted cabin and the DOLU lamp while occupied are tested; the WC sign, the door closing and the flush sound (the screen has no audio) are not."
   },
   {
    "id": "B1-42",
@@ -15250,7 +15270,8 @@
     "src/anim/ekb.ts:74",
     "assets/animations.json:114",
     "src/anim/kits/meeting/phone.ts:95",
-    "src/fx/marks.ts:149"
+    "src/fx/marks.ts:258",
+    "src/fx/marks.ts:372"
    ],
    "rust": [
     "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout"
@@ -15259,10 +15280,11 @@
     "tests/anim/suite.ts::${m.id} stays clear, continuous, on target and facing right",
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/marks-moves.test.ts::${id} shows the ${kind} mark above the character",
+    "tests/marks.test.ts::builds every mark kind as a screen-facing badge that never casts a shadow and draws on top"
    ],
-   "status": "PARTIAL",
-   "note": "Typing is swept; the question-mark mark is not checked."
+   "status": "OK"
   },
   {
    "id": "B2-63",
@@ -15431,8 +15453,8 @@
    "impl": [
     "src/anim/ekb.ts:76",
     "assets/animations.json:122",
-    "src/anim/kits/command/switches.ts:378",
-    "src/anim/kits/command/switches.ts:302"
+    "src/anim/kits/command/switches.ts:359",
+    "src/anim/kits/command/switches.ts:283"
    ],
    "rust": [
     "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout"
@@ -15455,8 +15477,8 @@
    "impl": [
     "src/anim/ekb.ts:76",
     "assets/animations.json:123",
-    "src/anim/kits/command/switches.ts:378",
-    "src/anim/kits/command/switches.ts:312"
+    "src/anim/kits/command/switches.ts:359",
+    "src/anim/kits/command/switches.ts:293"
    ],
    "rust": [
     "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout"
@@ -15479,8 +15501,8 @@
    "impl": [
     "src/anim/ekb.ts:76",
     "assets/animations.json:124",
-    "src/anim/kits/command/switches.ts:378",
-    "src/anim/kits/command/switches.ts:328"
+    "src/anim/kits/command/switches.ts:359",
+    "src/anim/kits/command/switches.ts:309"
    ],
    "rust": [
     "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout"
@@ -15503,8 +15525,8 @@
    "impl": [
     "src/anim/ekb.ts:76",
     "assets/animations.json:125",
-    "src/anim/kits/command/switches.ts:378",
-    "src/anim/kits/command/switches.ts:337"
+    "src/anim/kits/command/switches.ts:359",
+    "src/anim/kits/command/switches.ts:318"
    ],
    "rust": [
     "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout"
@@ -15527,8 +15549,8 @@
    "impl": [
     "src/anim/ekb.ts:76",
     "assets/animations.json:126",
-    "src/anim/kits/command/switches.ts:378",
-    "src/anim/kits/command/switches.ts:357"
+    "src/anim/kits/command/switches.ts:359",
+    "src/anim/kits/command/switches.ts:338"
    ],
    "rust": [
     "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout"
@@ -15551,7 +15573,7 @@
    "impl": [
     "src/anim/ekb.ts:77",
     "assets/animations.json:127",
-    "src/anim/kits/robots.ts:346",
+    "src/anim/kits/robots.ts:347",
     "src/anim/scenes.ts:27"
    ],
    "rust": [
@@ -15576,7 +15598,7 @@
    "impl": [
     "src/anim/ekb.ts:112",
     "assets/animations.json:160",
-    "src/anim/kits/robots.ts:60"
+    "src/anim/kits/robots.ts:61"
    ],
    "rust": [
     "server/src/tests/robots.rs::acceptance_29_twenty_five_robots_leave_ten_docks_and_fifteen_lifts_and_all_go_back_to_a_dock_or_storage"
@@ -15599,7 +15621,7 @@
    "impl": [
     "src/anim/ekb.ts:113",
     "assets/animations.json:161",
-    "src/anim/kits/robots.ts:122"
+    "src/anim/kits/robots.ts:123"
    ],
    "rust": [
     "server/src/tests/robots.rs::acceptance_29_twenty_five_robots_leave_ten_docks_and_fifteen_lifts_and_all_go_back_to_a_dock_or_storage"
@@ -15622,7 +15644,7 @@
    "impl": [
     "src/anim/ekb.ts:114",
     "assets/animations.json:162",
-    "src/anim/kits/robots.ts:87"
+    "src/anim/kits/robots.ts:88"
    ],
    "rust": [
     "server/src/tests/robots.rs::acceptance_29_twenty_five_robots_leave_ten_docks_and_fifteen_lifts_and_all_go_back_to_a_dock_or_storage"
@@ -15645,7 +15667,7 @@
    "impl": [
     "src/anim/ekb.ts:115",
     "assets/animations.json:163",
-    "src/anim/kits/robots.ts:169"
+    "src/anim/kits/robots.ts:170"
    ],
    "rust": [
     "server/src/tests/robots.rs::acceptance_29_twenty_five_robots_leave_ten_docks_and_fifteen_lifts_and_all_go_back_to_a_dock_or_storage"
@@ -15670,7 +15692,7 @@
     "assets/animations.json:128",
     "src/anim/kits/meeting/agents.ts:51",
     "server/src/robots.rs:289",
-    "src/fx/capsule.ts:40"
+    "src/fx/capsule.ts:43"
    ],
    "rust": [
     "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout",
@@ -15696,7 +15718,7 @@
     "src/anim/ekb.ts:78",
     "assets/animations.json:129",
     "src/anim/kits/meeting/agents.ts:76",
-    "src/fx/marks.ts:177"
+    "src/fx/marks.ts:309"
    ],
    "rust": [
     "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout"
@@ -15705,10 +15727,12 @@
     "tests/anim/suite.ts::${m.id} stays clear, continuous, on target and facing right",
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/marks-moves.test.ts::${id} shows the ${kind} mark above the character",
+    "tests/marks.test.ts::gives the stop orb a bloom halo"
    ],
    "status": "PARTIAL",
-   "note": "Body motion is swept; the red orb mark and the robot's red eyes are not checked."
+   "note": "The red orb on the agent's head is now tested (marks-moves, bloom halo); the robot's eyes turning red and its walk back to the station are not."
   },
   {
    "id": "B2-82",
@@ -17450,7 +17474,7 @@
   {
    "id": "R16.2-36",
    "owner": "world-live",
-   "note": "Occlusion works for the position given, but on main that is the demo sequence's character, not a real one."
+   "note": "Since #102 screen-space ghosting is tested (only boxes between body and camera, hold times, never the item in use); on main it follows the demo character, not the server's real one."
   },
   {
    "id": "R16.2-43",
@@ -17723,26 +17747,6 @@
    "note": "The move exists and is swept, but nothing ever schedules stretch (the server only lists it in anims::GENERAL), so the 'only in pastime breaks' rule is not implemented."
   },
   {
-   "id": "B0-05",
-   "owner": "world-anims",
-   "note": "Hand-to-chin motion is swept; the three-dot mark above the head is set (f.marks think) but no test checks it."
-  },
-  {
-   "id": "B0-06",
-   "owner": "world-anims",
-   "note": "Facing the camera is checked by the sweep; the speech balloon mark is not checked by any test."
-  },
-  {
-   "id": "B0-07",
-   "owner": "world-anims",
-   "note": "Foot tapping and facing the item are swept; the queue-number mark (copy+1) is not checked by any test."
-  },
-  {
-   "id": "B0-08",
-   "owner": "world-anims",
-   "note": "Waving at the camera is swept; the lock mark/lock item state is not checked by any test."
-  },
-  {
    "id": "B0-09",
    "owner": "world-anims",
    "note": "Head scratch is swept; the red item flash (FLASH_SECONDS in actor.ts) is not checked by any test."
@@ -17788,14 +17792,9 @@
    "note": "Body motion is swept; the lamp going off and on (lampOn in standing.ts) is not checked."
   },
   {
-   "id": "B1-32",
-   "owner": "world-anims",
-   "note": "Lying down is swept; the zzz mark (zzzStrength, fx.zzz) is not checked."
-  },
-  {
    "id": "B1-33",
    "owner": "world-anims",
-   "note": "Body motion is swept; the blue light, steam and silhouette effect are not checked."
+   "note": "Since #102 the cyan light band sweeping head to toe and the frosted glass showing the bather are tested; the steam is not."
   },
   {
    "id": "B1-35",
@@ -17805,7 +17804,7 @@
   {
    "id": "B1-41",
    "owner": "world-anims",
-   "note": "Entering and sitting are swept; the WC sign, door, occupied light and frosted silhouette are built but not checked, and there is no flush sound (no audio in the screen)."
+   "note": "Since #102 the frosted cabin and the DOLU lamp while occupied are tested; the WC sign, the door closing and the flush sound (the screen has no audio) are not."
   },
   {
    "id": "B1-42",
@@ -18033,11 +18032,6 @@
    "note": "Step back and camera pose are swept; the flash and card are not checked."
   },
   {
-   "id": "B2-62",
-   "owner": "world-anims",
-   "note": "Typing is swept; the question-mark mark is not checked."
-  },
-  {
    "id": "B2-64",
    "owner": "world-anims",
    "note": "Typing is swept; the idea light above the head is not checked."
@@ -18100,7 +18094,7 @@
   {
    "id": "B2-81",
    "owner": "world-anims",
-   "note": "Body motion is swept; the red orb mark and the robot's red eyes are not checked."
+   "note": "The red orb on the agent's head is now tested (marks-moves, bloom halo); the robot's eyes turning red and its walk back to the station are not."
   },
   {
    "id": "B2-84",
