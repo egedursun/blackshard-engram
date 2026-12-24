@@ -415,6 +415,7 @@ const AUTOSTART_TEXT: Record<Autostart["state"], Key> = {
   needs_approval: "autostartNeedsApproval",
   off_in_system: "autostartOffInSystem",
   failed: "autostartFailed",
+  signed_only: "autostartSignedOnly",
   not_in_dev: "autostartNotInDev",
   unsupported: "autostartUnsupported",
 };

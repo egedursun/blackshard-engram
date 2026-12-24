@@ -112,10 +112,10 @@ export function StatusCard({ name, photo, about, doing, tone = "calm", waitingIc
           <span aria-hidden="true" className={cn("absolute -right-0.5 -bottom-0.5 size-3 rounded-full ring-2 ring-card", tone === "busy" ? "bg-brand-cyan" : tone === "waiting" ? "bg-warning" : tone === "quiet" ? "bg-muted-foreground" : "bg-success")} />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-2">
-            <p className="flex min-w-0 flex-1 items-baseline gap-1.5" title={about}>
-              <span data-engram-name className="truncate text-[14px] leading-5 font-semibold text-foreground">{name}</span>
-              {about && <span className="truncate text-[11px] leading-5 text-muted-foreground">{about}</span>}
+          <div data-engram-line className="flex min-w-0 flex-wrap items-center gap-x-2">
+            <p className="flex max-w-full flex-1 items-baseline gap-1.5" title={about}>
+              <span data-engram-name className="shrink-0 text-[14px] leading-5 font-semibold text-foreground">{name}</span>
+              {about && <span className="min-w-0 truncate text-[11px] leading-5 text-muted-foreground">{about}</span>}
             </p>
             {robots && (
               <Tip content={robotTitles?.length ? robotTitles.join(" · ") : null} align="end">

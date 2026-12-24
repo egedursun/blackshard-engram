@@ -453,6 +453,12 @@ fn autostart_registers_once_says_why_it_failed_and_never_retries_by_itself() {
     assert_eq!(decide(false, false, Some("x".into())), Some(State::Failed("x".into())));
     assert_eq!(decide(false, true, None), None);
     assert_eq!(
+        decide(false, false, Some("invalid_signature (SMAppServiceErrorDomain 3)".into())),
+        Some(State::SignedOnly),
+        "an ad-hoc-signed local build says plainly that only signed releases start at login"
+    );
+    assert_eq!(serde_json::to_value(State::SignedOnly).unwrap(), serde_json::json!({ "state": "signed_only" }));
+    assert_eq!(
         serde_json::to_value(State::Failed("r".into())).unwrap(),
         serde_json::json!({ "state": "failed", "reason": "r" })
     );

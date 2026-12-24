@@ -130,7 +130,16 @@ struct Switches {
     people: Option<crate::tools::registry::ServerEntry>,
 }
 
-pub const CLOSED_OUTSIDE: &str = "ListIndexTool";
+pub const LIST_INDEX: &str = "ListIndexTool";
+const OWN_ONLY: &str = "Outside the app this lists only the indices of this person's own memory (text, photos, media and, while people are on, people); naming any other index is refused.";
+
+fn own_only(mut tool: Tool) -> Tool {
+    if tool.name == LIST_INDEX {
+        let said = tool.description.as_deref().unwrap_or("").trim().to_string();
+        tool.description = Some(if said.is_empty() { OWN_ONLY.into() } else { format!("{said} {OWN_ONLY}").into() });
+    }
+    tool
+}
 
 #[derive(Clone)]
 pub struct PhotoTools {
@@ -927,7 +936,7 @@ impl PhotoTools {
     }
 
     fn own_indices(&self, name: &str, arguments: serde_json::Value) -> serde_json::Value {
-        let (Some(data), "ListIndexTool") = (self.service.active_data(), name) else { return arguments };
+        let (Some(data), LIST_INDEX) = (self.service.active_data(), name) else { return arguments };
         let mut arguments = match arguments {
             serde_json::Value::Object(map) => map,
             _ => serde_json::Map::new(),
@@ -1073,13 +1082,14 @@ impl PhotoTools {
         let switches = self.switches();
         let mut tools: Vec<Tool> = self.router.list_all().into_iter().filter(|t| Self::on(&switches, &t.name)).map(Self::read_only).collect();
         if let Some(bridge) = self.service.bridge() {
-            tools.extend(bridge.tools().iter().filter(|t| !(self.outside() && t.name == CLOSED_OUTSIDE)).cloned());
+            let outside = self.outside();
+            tools.extend(bridge.tools().iter().cloned().map(|t| if outside { own_only(t) } else { t }));
         }
         tools
     }
 
     pub fn outside_list(&self) -> Vec<Tool> {
-        self.tool_list().into_iter().filter(|t| t.name != CLOSED_OUTSIDE).collect()
+        self.tool_list().into_iter().map(own_only).collect()
     }
 
     pub fn pages_dir(&self) -> Option<std::path::PathBuf> {
@@ -1090,9 +1100,6 @@ impl PhotoTools {
         let dir = self.pages_dir();
         if name == crate::tools::pages::RESULT_PAGE {
             return crate::tools::pages::call(&arguments, dir.as_deref());
-        }
-        if name == CLOSED_OUTSIDE && self.outside() {
-            return CallToolResult::error(vec![Content::text(format!("Unknown tool: {name}"))]);
         }
         let hooked = match (self.service.active_data(), self.caller.as_ref()) {
             (Some(data), Some(caller)) => crate::tools::hook::hub_of(&data.profile_id).map(|hub| (hub, data, caller.clone())),
@@ -1674,6 +1681,37 @@ mod own_face_tests {
             assert!(super::super::foreign_index("MsearchTool", &serde_json::json!({ "body": [{ "index": folk }, { "query": { "match_all": {} } }] }), profile, false).is_some());
             drop(tools);
             drop(toolbox);
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn an_outside_caller_lists_only_its_own_indices_whether_it_names_one_or_not() {
+            let root = crate::testing::TempDir::new("own-indices");
+            let profile = "0123456789abcdef0123456789abcdef";
+            let other = "fedcba9876543210fedcba9876543210";
+            let data = Arc::new(UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap());
+            for caller in [crate::agent::Caller::Api(crate::agent::SpeakerCell::new(None, false)), crate::agent::Caller::Mcp(crate::agent::SpeakerCell::new(None, false))] {
+                let tools = PhotoTools::new(Arc::new(Signed(Arc::clone(&data)))).with_caller(caller);
+                assert!(tools.outside());
+                for asked in [serde_json::json!({}), serde_json::json!({ "index": "" }), serde_json::json!({ "index": [] })] {
+                    let filled = tools.own_indices(super::super::LIST_INDEX, asked.clone());
+                    let index = filled["index"].as_str().unwrap().to_string();
+                    assert!(!index.is_empty() && index.split(',').all(|p| p.contains(profile)) && !index.contains(other) && !index.contains("bs-*"), "with no index named the list is the profile's own patterns: {asked} -> {index}");
+                    assert_eq!(tools.out_of_scope(super::super::LIST_INDEX, &filled), None);
+                }
+                for foreign in [format!("bs-text-{other}"), format!("bs-text-{other}*"), "*".to_string(), "bs-*".to_string(), "_all".to_string(), format!("bs-text-{profile}*,bs-photos-{other}*"), format!("bs-agentmem-{profile}")] {
+                    let asked = serde_json::json!({ "index": foreign });
+                    let refused = tools.out_of_scope(super::super::LIST_INDEX, &asked);
+                    assert!(refused.as_deref().is_some_and(|m| m.contains("not part of this person's memory")), "{foreign} is refused: {refused:?}");
+                    assert_eq!(tools.own_indices(super::super::LIST_INDEX, asked.clone()), asked, "an index the caller named is kept, so the refusal is what it gets");
+                }
+                for own in [format!("bs-text-{profile}"), format!("bs-photos-{profile}*"), format!("bs-media-{profile}*,bs-text-{profile}*")] {
+                    assert_eq!(tools.out_of_scope(super::super::LIST_INDEX, &serde_json::json!({ "index": own })), None, "{own} is the profile's own");
+                }
+                let described = super::super::own_only(rmcp::model::Tool::new(super::super::LIST_INDEX, "Lists indices.", Arc::new(serde_json::Map::new())));
+                assert!(described.description.as_deref().is_some_and(|d| d.starts_with("Lists indices.") && d.contains("own memory")), "outside callers are told the list is their own: {described:?}");
+                let untouched = super::super::own_only(rmcp::model::Tool::new("SearchIndexTool", "Searches.", Arc::new(serde_json::Map::new())));
+                assert_eq!(untouched.description.as_deref(), Some("Searches."));
+            }
         }
     }
 }

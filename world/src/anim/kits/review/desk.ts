@@ -3,49 +3,47 @@ import type { Vec3 } from "../../../character/pose";
 import { DESK_HEIGHT } from "../../../items/furniture";
 import { EDIT, READER } from "../../../items/library";
 import { fxMat } from "../../../fx/glow";
-import type { Frame } from "../../frame";
-import { hunch } from "../../stance";
-import { fk } from "../../ik";
-import { toWorld } from "../../frame";
+import { buildProp } from "../../../fx/props";
 import { REVIEW_PROPS } from "../../../fx/props/review";
-import { body, bump, clamp01, held, lerp3, ramp, spotOf, vec } from "../kit";
+import { rootMatrix, type Frame } from "../../frame";
+import { hunch, nudge } from "../../stance";
+import { fk } from "../../ik";
+import { smooth } from "../../sequence";
+import { body, bump, clamp01, held, lerp3, ramp, spotOf } from "../kit";
 import { spot } from "../../spots";
 import type { Ctx, FxState, Kit, Live, Spot } from "../types";
 import { DESK_SIT } from "../seat";
-import { active, deskRest, deskChair, deskMove, headPoint, named, pivot, type DeskOpts, type Edge } from "./common";
+import { HELD_FADE } from "../../play";
+import { active, deskRest, deskChair, deskMove, named, pivot, type CutEdge, type DeskOpts, type Edge } from "./common";
 
 const TOP = DESK_HEIGHT;
+const PH = REVIEW_PROPS;
 
 export const DESK_MOVES = {
   reader: { workGap: 0.34, extraIn: 0, extraOut: 0 } as DeskOpts,
-  edit: { workGap: 0.28, extraIn: 0, extraOut: 0 } as DeskOpts,
-  phones: { workGap: 0.28, extraIn: 1.3, extraOut: 1.1 } as DeskOpts,
-  outline: { loop: 3.0, lens: 0.05, hunch: 0.7 },
-  search: { loop: 2.8, turns: 3, run: 1.9, hunch: 0.65 },
-  read: { loop: 3.5, lines: 3, span: 0.96, hunch: 0.9, x0: -0.16, x1: 0.14 },
-  listen: { loop: 3.2, beat: 0.8, nod: 0.12 },
-  video: { loop: 3.5, presses: 3, hunch: 0.55, lean: 0.95 },
-  audio: { loop: 2.4, strips: 4, stripW: 0.42, stripH: 0.05, gap: 0.07, y0: 1.04, z: 0.1, out: 0.32 },
-  jog: { loop: 3.1, turns: 4, run: 1.9, hunch: 0.6 },
-  scrub: { loop: 3.1, stop: 1.95, hunch: 0.45 },
-  lap: { side: 0.13, up: 0.71, ahead: 0.34 },
-  phonesScale: 0.45,
-  grab: 0.42,
-  earScale: 1,
-  ear: { side: 0.165, up: 0.13, roll: -0.6, out: 0.07, below: 0.03, ahead: 0.0 },
-  cupOut: 0.22,
-  cupDown: 0.06,
-  cupAhead: 0.09,
+  edit: { workGap: 0.28, extraIn: 0, extraOut: 0, flip: true } as DeskOpts,
+  phones: { workGap: 0.28, extraIn: 1.3, extraOut: 1.2, flip: true } as DeskOpts,
+  outline: { loop: 3.0, lens: 0.05, hunch: 0.45, zoom: 1.9 },
+  search: { loop: 2.8, turns: 5, run: 1.8, hunch: 0.45, rows: 12 },
+  read: { loop: 3.6, lines: 3, span: 1.2, hunch: 0.6, x0: -0.08, x1: 0.15, lineY: 0.035, pitch: 0.034 },
+  listen: { loop: 3.2, beat: 0.8, nod: 0.09 },
+  video: { loop: 3.6, presses: 3, hunch: 0.35, twist: 0.16 },
+  audio: { loop: 2.4, strips: 4, stripW: 0.4, gap: 0.075, y0: TOP + 0.3, z: 0.1 },
+  jog: { loop: 3.1, turns: 4, run: 1.9, hunch: 0.4 },
+  scrub: { loop: 3.1, stop: 1.9, swings: 3 },
+  jogAt: { x: 0.08, z: 0.3, y: 0.036, drop: 0.05, r: 0.045, hand: 0.065 },
+  button: { x: 0.23, z: 0.34, y: 0.028, press: 0.008 },
+  grab: [0.16, 0.32] as const,
+  oneEar: 0.75,
+  stand: { x: 0.58, z: 0.2, yaw: 0 },
   spinIn: 0.12,
-  bandUp: 0.08,
 };
 
 let current: Spot | null = null;
 
 function lap(f: Frame, side: 1 | -1): Vec3 {
   if (current) return deskRest(current, f, side);
-  const L = DESK_MOVES.lap;
-  return body(f, [side * L.side, L.up, L.ahead]);
+  return body(f, [side * 0.13, 0.71, 0.34]);
 }
 
 function using<T>(s: Spot, fn: () => T): T {
@@ -90,37 +88,45 @@ function crankAngle(t: number): number {
   return spin(t, DESK_MOVES.search.run, DESK_MOVES.search.turns);
 }
 
+function crankSpeed(t: number): number {
+  const S = DESK_MOVES.search;
+  if (t >= S.run) return 0;
+  return clamp01(t / (S.run * DESK_MOVES.spinIn));
+}
+
+function outlinePull(t: number): number {
+  return smooth(ramp(t, 0.35, 1.0)) - smooth(ramp(t, 2.35, 2.95));
+}
+
 function outlineWork(ctx: Ctx, f: Frame, t: number): Frame {
   const s = spotOf(ctx);
   const O = DESK_MOVES.outline;
-  f.body = hunch(f.body, O.hunch);
-  const pull = ramp(t, 0.5, 1.1) - ramp(t, 2.3, 2.9);
+  const pull = outlinePull(t);
+  f.body = hunch(f.body, O.hunch - 0.15 * pull);
   const lens = s.model(0.064, TOP + READER.lensY - 0.06, readerZ(READER.lensZ) + O.lens * pull);
   f.hands.R = { p: lens, w: 1, elbow: [-0.9, -0.8, -0.1], wrist: [0, 0, 0.6], twist: 0.3 };
   f.hands.L = { p: lap(f, 1), w: 1, elbow: [0.6, -1, -0.4], wrist: [0.25, 0, -0.15] };
-  f.look = { p: screenPoint(s, 0, 0), w: 0.9 };
+  f.look = { p: screenPoint(s, 0, 0.02), w: 0.9 };
   return f;
 }
 
 function searchWork(ctx: Ctx, f: Frame, t: number): Frame {
   const s = spotOf(ctx);
   const S = DESK_MOVES.search;
-  f.body = hunch(f.body, S.hunch);
+  const found = bump(t, S.run, S.loop - 0.05, 0.5);
+  f.body = hunch(f.body, S.hunch + 0.25 * found);
   const k = crankKnob(crankAngle(t));
   f.hands.R = { p: s.model(k[0], k[1], k[2]), w: 1, elbow: [-1, -0.6, -0.1], wrist: [0.4, 0, 0] };
   f.hands.L = { p: lap(f, 1), w: 1, elbow: [0.6, -1, -0.4], wrist: [0.25, 0, -0.15] };
-  const stopped = ramp(t, S.run, S.run + 0.2);
-  f.look = { p: screenPoint(s, 0, -0.05), w: 0.9 };
-  f.body.joints.head = [f.body.joints.head[0] - 0.08 * stopped, f.body.joints.head[1], f.body.joints.head[2]];
+  f.look = { p: screenPoint(s, 0, 0.01), w: 0.9 };
   return f;
 }
 
 function readLine(t: number): { line: number; u: number; advance: number } {
   const R = DESK_MOVES.read;
   const i = Math.min(R.lines - 1, Math.floor(t / R.span));
-  const u = clamp01((t - i * R.span) / (R.span * 0.82));
-  const advance = clamp01((t - R.lines * R.span) / (R.loop - R.lines * R.span));
-  return { line: i, u, advance };
+  const v = (t - i * R.span) / R.span;
+  return { line: i, u: clamp01((v - 0.06) / 0.68), advance: smooth(ramp(v, 0.78, 0.98)) };
 }
 
 function readWork(ctx: Ctx, f: Frame, t: number): Frame {
@@ -128,205 +134,242 @@ function readWork(ctx: Ctx, f: Frame, t: number): Frame {
   const R = DESK_MOVES.read;
   f.body = hunch(f.body, R.hunch);
   const { line, u, advance } = readLine(t);
-  const ly = -0.04 - line * 0.04;
-  const back = t >= line * R.span + R.span * 0.82 ? clamp01((t - line * R.span - R.span * 0.82) / (R.span * 0.18)) : 0;
-  const x = advance > 0 ? R.x0 : R.x0 + (R.x1 - R.x0) * (u - back * u);
-  const lastY = -0.04 - R.lines * 0.04;
-  const nextY = advance > 0 ? lastY + (-0.04 - lastY) * advance : back > 0 ? ly - 0.04 * back : ly;
-  const lift = Math.sin(Math.PI * back) * 0.025 + Math.sin(Math.PI * advance) * 0.03;
-  f.hands.R = { p: screenPoint(s, x, nextY, 0.03 + lift), w: 1, elbow: [-0.9, -0.9, -0.1], wrist: [-0.3, 0, 0.2] };
-  const reelA = t * 2.4;
-  const reel = s.model(-READER.reelX + Math.cos(reelA) * 0.035, TOP + 0.23, readerZ(READER.gateZ) + Math.sin(reelA) * 0.035);
-  f.hands.L = { p: reel, w: 1, elbow: [1, -0.4, -0.1], wrist: [0.7, 0, 0] };
-  f.look = { p: screenPoint(s, x, nextY), w: 0.9 };
+  const v = (t - line * R.span) / R.span;
+  const back = smooth(ramp(v, 0.76, 1));
+  const x = R.x0 + (R.x1 - R.x0) * (u - back * u);
+  const lift = Math.sin(Math.PI * back) * 0.035;
+  f.hands.R = { p: screenPoint(s, x, R.lineY - 0.03, 0.045 + lift), w: 1, elbow: [-0.9, -0.9, -0.1], wrist: [-0.5, 0, 0.2] };
+  const turn = (line + advance) * ((Math.PI * 2) / R.lines);
+  const reel = s.model(-READER.reelX + Math.cos(turn) * 0.025, TOP + 0.24, readerZ(READER.gateZ) + Math.sin(turn) * 0.025);
+  f.hands.L = { p: reel, w: 1, elbow: [1, -0.3, -0.2], wrist: [0.9, 0, 0] };
+  f.look = { p: screenPoint(s, x, R.lineY), w: 0.9 };
   return f;
 }
 
-function cupPoint(f: Frame, side: 1 | -1, scale = 1): Vec3 {
-  const h = headPoint(f, [0, 0.13, 0.008]);
-  const c = Math.cos(f.heading);
-  const sn = Math.sin(f.heading);
-  const x = side * (DESK_MOVES.cupOut * scale);
-  const fw = DESK_MOVES.cupAhead * scale;
-  return [h.p[0] + x * c + fw * sn, h.p[1] - DESK_MOVES.cupDown, h.p[2] - x * sn + fw * c];
+function headMatrix(f: Frame): THREE.Matrix4 {
+  return rootMatrix(f.x, f.y, f.heading, f.rootY ?? 0).multiply(fk(f.body).head);
 }
 
-function onHead(f: Frame): { at: Vec3; rot: Vec3 } {
-  const h = headPoint(f, [0, 0.13, 0.008]);
-  return { at: h.p, rot: h.rot };
+function heldOf(f: Frame, m: THREE.Matrix4, opacity = 1) {
+  const p = new THREE.Vector3();
+  const q = new THREE.Quaternion();
+  m.decompose(p, q, new THREE.Vector3());
+  const e = new THREE.Euler().setFromQuaternion(q, "YXZ");
+  return held("headphones", null, opacity, { at: [p.x, p.y, p.z], rot: [e.x, e.y - f.heading, e.z] });
 }
 
-function phonesStand(s: Spot): Vec3 {
-  return s.model(EDIT.phonesX, TOP + 0.27 + DESK_MOVES.bandUp, EDIT.phonesZ);
+function onProp(m: THREE.Matrix4, local: Vec3): Vec3 {
+  const v = new THREE.Vector3(...local).applyMatrix4(m);
+  return [v.x, v.y, v.z];
+}
+
+function mixMatrix(a: THREE.Matrix4, b: THREE.Matrix4, k: number): THREE.Matrix4 {
+  const pa = new THREE.Vector3();
+  const pb = new THREE.Vector3();
+  const qa = new THREE.Quaternion();
+  const qb = new THREE.Quaternion();
+  const sc = new THREE.Vector3();
+  a.decompose(pa, qa, sc);
+  b.decompose(pb, qb, sc);
+  return new THREE.Matrix4().compose(pa.lerp(pb, k), qa.slerp(qb, k), new THREE.Vector3(1, 1, 1));
+}
+
+function itemYaw(s: Spot): number {
+  const a = s.model(0, 0, 0);
+  const b = s.model(1, 0, 0);
+  return Math.atan2(-(b[2] - a[2]), b[0] - a[0]);
+}
+
+export function standMatrix(s: Spot): THREE.Matrix4 {
+  const p = s.model(DESK_MOVES.stand.x, TOP + 0.27 - PH.bandTop + PH.bandW / 2, DESK_MOVES.stand.z);
+  return new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), itemYaw(s) + Math.PI + DESK_MOVES.stand.yaw), new THREE.Vector3(1, 1, 1));
+}
+
+function oneEar(f: Frame): THREE.Matrix4 {
+  const c = new THREE.Vector3(-PH.cupX, PH.cupY, 0);
+  const t = new THREE.Matrix4().makeTranslation(c.x, c.y, c.z).multiply(new THREE.Matrix4().makeRotationZ(DESK_MOVES.oneEar)).multiply(new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z));
+  return headMatrix(f).multiply(t);
+}
+
+const GRIP: Vec3 = [0, PH.bandTop + PH.bandW / 2 + 0.03, 0];
+
+function cupGrip(side: 1 | -1): Vec3 {
+  return [side * (PH.cupX + PH.cupW / 2 + 0.035), PH.cupY, 0];
 }
 
 function listenWork(f: Frame, t: number): Frame {
   const L = DESK_MOVES.listen;
-  const settle = bump(t, 0.15, 2.9, 2.0);
   const beat = Math.sin((t / L.beat) * Math.PI * 2);
-  f.body.joints.head = [f.body.joints.head[0] + 0.08 + L.nod * Math.max(0, beat), f.body.joints.head[1], f.body.joints.head[2] + 0.04 * Math.sin((t / (L.beat * 2)) * Math.PI * 2)];
-  f.body.joints.chest = [f.body.joints.chest[0], f.body.joints.chest[1] + 0.05 * Math.sin((t / (L.beat * 4)) * Math.PI * 2), f.body.joints.chest[2]];
-  const hp = onHead(f);
-  f.hands.L = { p: lerp3(lap(f, 1), cupPoint(f, 1), settle), w: 1, elbow: [0.9, -0.5, -0.2], wrist: [0, 0, -0.8 * settle] };
+  nudge(f.body, "head", 0.06 + L.nod * (0.5 + 0.5 * beat), 0, 0.035 * Math.sin((t / (L.beat * 2)) * Math.PI * 2));
+  nudge(f.body, "chest", 0, 0.05 * Math.sin((t / (L.beat * 4)) * Math.PI * 2), 0);
+  f.hands.L = { p: lap(f, 1), w: 1, elbow: [0.6, -1, -0.4], wrist: [0.25, 0, -0.15] };
   f.hands.R = { p: lap(f, -1), w: 1, elbow: [-0.6, -1, -0.4], wrist: [0.25, 0, 0.15] };
-  f.held = [held("headphones", null, 1, { at: hp.at, rot: hp.rot })];
+  f.held = [heldOf(f, headMatrix(f))];
+  f.look = null;
+  f.lids = 1;
   return f;
 }
 
-function earHold(f: Frame): { hand: Vec3; at: Vec3; rot: Vec3 } {
-  const E = DESK_MOVES.ear;
-  const sk = fk(f.body);
-  const head = new THREE.Matrix4().extractRotation(sk.head);
-  const q = new THREE.Quaternion().setFromRotationMatrix(head).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, E.roll)));
-  const ear = new THREE.Vector3(E.side, E.up, 0.01).applyMatrix4(sk.head);
-  const cup = new THREE.Vector3(REVIEW_PROPS.cupX * DESK_MOVES.earScale, 0, 0).applyQuaternion(q);
-  const at = ear.clone().sub(cup);
-  const hand = ear.clone().add(new THREE.Vector3(E.out, -E.below, E.ahead).applyQuaternion(new THREE.Quaternion().setFromRotationMatrix(head)));
-  const e = new THREE.Euler().setFromQuaternion(q, "YXZ");
-  return { hand: toWorld(f, [hand.x, hand.y, hand.z]), at: toWorld(f, [at.x, at.y, at.z]), rot: [e.x, e.y, e.z] };
+function scrubAngle(t: number): number {
+  const S = DESK_MOVES.scrub;
+  return t < S.stop ? Math.sin((t / S.stop) * Math.PI * 2 * S.swings) * 0.6 : 0;
 }
 
-function phonesIn(lead: "L" | "both"): Edge {
+function scrubWork(ctx: Ctx, f: Frame, t: number): Frame {
+  const s = spotOf(ctx);
+  const S = DESK_MOVES.scrub;
+  const raise = bump(t, S.stop, S.loop - 0.1, 0.45);
+  nudge(f.body, "spine", 0.08, 0, 0);
+  nudge(f.body, "head", 0.06, -0.1, -0.14);
+  const ear = oneEar(f);
+  f.hands.R = { p: onProp(ear, cupGrip(-1)), w: 1, elbow: [-0.9, -0.7, -0.2], wrist: [0, 0, 0.9] };
+  const jog = jogPoint(s, scrubAngle(t), DESK_MOVES.jogAt.r);
+  const up = body(f, [0.2, 1.17, 0.36]);
+  f.hands.L = { p: lerp3(jog, up, raise), w: 1, elbow: [0.9, -0.8, -0.2], wrist: [-1.1 * raise + 0.5 * (1 - raise), 0, -0.15 * raise] };
+  f.held = [heldOf(f, ear)];
+  f.look = null;
+  return f;
+}
+
+function phonesIn(lead: "R" | "both"): Edge {
   return (ctx, f, k) => {
     const s = spotOf(ctx);
-    const P = DESK_MOVES;
-    const stand = phonesStand(s);
     const both = lead === "both";
-    const hp = onHead(f);
-    const final = both ? cupPoint(f, 1) : earHold(f).hand;
-    const above = lerp3(stand, hp.at, 0.5);
-    const L = vec(k, [
-      [0, lap(f, 1)],
-      [0.32, stand],
-      [0.42, stand],
-      [0.7, [above[0], above[1] + 0.04, above[2]]],
-      [0.84, final],
-      [1, both ? lap(f, 1) : final],
-    ]);
-    f.hands.L = { p: L, w: 1, elbow: [0.9, -0.6, -0.2], wrist: [0, 0, both ? -0.6 * bump(k, 0.6, 1, 0.1) : -0.9 * ramp(k, 0.6, 0.84)] };
+    const stand = standMatrix(s);
+    const done = both ? headMatrix(f) : oneEar(f);
+    const q = smooth(ramp(k, 0.24, 0.6));
+    const prop = new THREE.Matrix4().makeTranslation(0, 0.08 * Math.sin(Math.PI * q), 0).multiply(mixMatrix(stand, done, q));
+    const restL = lap(f, 1);
+    const restR = lap(f, -1);
+    const endL = f.hands.L ? f.hands.L.p : restL;
+    const endR = f.hands.R ? f.hands.R.p : restR;
+    const grip = onProp(stand, GRIP);
+    const over: Vec3 = [grip[0], grip[1] + 0.06, grip[2]];
+    let R: Vec3;
+    if (k < 0.16) R = lerp3(restR, over, smooth(k / 0.16));
+    else if (k < 0.23) R = lerp3(over, grip, smooth(ramp(k, 0.16, 0.23)));
+    else if (k < 0.55) R = onProp(prop, GRIP);
+    else if (both && k >= 0.77) R = lerp3(onProp(prop, cupGrip(-1)), endR, smooth(ramp(k, 0.77, 1)));
+    else R = lerp3(onProp(prop, GRIP), onProp(prop, cupGrip(-1)), smooth(ramp(k, 0.55, both ? 0.75 : 0.82)));
+    const cupped = ramp(k, 0.55, both ? 0.75 : 0.82) * (both ? 1 - ramp(k, 0.77, 1) : 1);
+    f.hands.R = { p: R, w: 1, elbow: [-0.9, -0.6, -0.2], wrist: [0.4 * (1 - cupped) * ramp(k, 0.1, 0.23), 0, 0.9 * cupped] };
     if (both) {
-      const Rp = vec(k, [
-        [0, lap(f, -1)],
-        [0.55, lap(f, -1)],
-        [0.84, cupPoint(f, -1)],
-        [1, lap(f, -1)],
-      ]);
-      f.hands.R = { p: Rp, w: 1, elbow: [-0.9, -0.5, -0.2], wrist: [0, 0, 0.8 * bump(k, 0.6, 1, 0.1)] };
+      let L: Vec3;
+      if (k < 0.4) L = restL;
+      else if (k < 0.62) L = lerp3(restL, onProp(prop, cupGrip(1)), smooth(ramp(k, 0.4, 0.62)));
+      else if (k < 0.77) L = onProp(prop, cupGrip(1));
+      else L = lerp3(onProp(prop, cupGrip(1)), endL, smooth(ramp(k, 0.77, 1)));
+      f.hands.L = { p: L, w: 1, elbow: [0.9, -0.6, -0.2], wrist: [0, 0, -0.9 * ramp(k, 0.4, 0.62) * (1 - ramp(k, 0.77, 1))] };
+      f.lids = ramp(k, 0.84, 1);
+    } else {
+      const L = lerp3(restL, endL, smooth(ramp(k, 0.5, 0.95)));
+      f.hands.L = { ...(f.hands.L ?? { w: 1 }), p: L, w: 1 };
     }
-    const sc = P.phonesScale + (1 - P.phonesScale) * ramp(k, 0.55, 0.84);
-    const band: Vec3 = [L[0], L[1] - P.bandUp - 0.18 * sc, L[2]];
-    if (k < P.grab) f.held = [];
-    else if (both) f.held = [k < 0.84 ? held("headphones", null, 1, { at: band, rot: [0, 0, 0], scale: sc }) : held("headphones", null, 1, { at: hp.at, rot: hp.rot })];
-    else {
-      const q = ramp(k, 0.7, 0.84);
-      const h = earHold(f);
-      f.held = [held("headphones", null, 1, { at: lerp3(band, h.at, q), rot: [h.rot[0] * q, h.rot[1] * q, h.rot[2] * q], scale: sc * (1 - q) + P.earScale * q })];
-    }
-    f.look = { p: stand, w: 0.7 * (1 - ramp(k, 0.5, 0.8)) };
+    const o = inHand(k);
+    f.held = o > 0.001 ? [heldOf(f, prop, o)] : [];
+    f.look = k < 0.45 ? { p: onProp(stand, [0, PH.cupY, 0]), w: 0.7 * (1 - ramp(k, 0.25, 0.45)) } : null;
     return f;
   };
 }
 
-function phonesOut(lead: "L" | "both"): Edge {
+function phonesOut(lead: "R" | "both"): Edge {
   const into = phonesIn(lead);
   return (ctx, f, k) => into(ctx, f, 1 - k);
 }
 
-function keyPoint(s: Spot, k: number, down: number): Vec3 {
-  return s.model(EDIT.deckX + EDIT.keyX + k * EDIT.keyStep, TOP + EDIT.keyY + 0.035 - down, EDIT.deckZ + EDIT.keyZ);
+const restCut: CutEdge = (ctx, f) => {
+  f.hands.L = { p: lap(f, 1), w: 1, elbow: [0.6, -1, -0.4], wrist: [0.25, 0, -0.15] };
+  f.hands.R = { p: lap(f, -1), w: 1, elbow: [-0.6, -1, -0.4], wrist: [0.25, 0, 0.15] };
+  f.held = [];
+  f.lids = 0;
+  void ctx;
+  return f;
+};
+
+function buttonPoint(s: Spot, down: number): Vec3 {
+  const B = DESK_MOVES.button;
+  return s.model(B.x, TOP + B.y + 0.04 - down, B.z);
 }
 
 function videoPress(t: number): { i: number; press: number; lean: number } {
   const V = DESK_MOVES.video;
   const span = V.loop / V.presses;
-  const i = Math.floor(t / span) % V.presses;
+  const i = Math.min(V.presses - 1, Math.floor(t / span));
   const u = (t - i * span) / span;
-  return { i, press: bump(u, 0.05, 0.22), lean: bump(u, 0.25, 0.92, 0.25) };
+  return { i, press: bump(u, 0.04, 0.2), lean: bump(u, 0.26, 0.92, 0.3) };
+}
+
+function videoScreen(s: Spot): Vec3 {
+  return s.model(-EDIT.monitorX, TOP + EDIT.monitorY, EDIT.monitorZ + 0.02);
 }
 
 function videoWork(ctx: Ctx, f: Frame, t: number): Frame {
   const s = spotOf(ctx);
   const V = DESK_MOVES.video;
   const p = videoPress(t);
-  f.body = hunch(f.body, V.hunch + 0.45 * p.lean);
-  f.body.joints.chest = [f.body.joints.chest[0], f.body.joints.chest[1] + 0.18 * p.lean, f.body.joints.chest[2]];
-  f.hands.R = { p: keyPoint(s, p.i % 2, 0.022 * p.press), w: 1, elbow: [-0.8, -0.9, -0.2], wrist: [0.35, 0, 0] };
+  f.body = hunch(f.body, V.hunch + 0.5 * p.lean);
+  nudge(f.body, "spine", 0, V.twist * 0.4 * p.lean, 0);
+  nudge(f.body, "chest", 0, V.twist * 0.6 * p.lean, 0);
+  const hover = 0.02 * (1 - p.press) * (1 - p.lean);
+  f.hands.R = { p: buttonPoint(s, DESK_MOVES.button.press * p.press - hover), w: 1, elbow: [-0.7, -1, -0.3], wrist: [0.4, 0, 0.1] };
   f.hands.L = { p: lap(f, 1), w: 1, elbow: [0.6, -1, -0.4], wrist: [0.25, 0, -0.15] };
-  const screen = s.model(-EDIT.monitorX, TOP + EDIT.monitorY, EDIT.monitorZ + 0.02);
-  f.look = { p: lerp3(keyPoint(s, 1, 0), screen, 0.25 + 0.75 * Math.max(p.lean, 1 - p.press)), w: 0.9 };
+  f.look = { p: lerp3(buttonPoint(s, 0), videoScreen(s), 0.35 + 0.65 * Math.max(p.lean, 1 - p.press)), w: 0.9 };
   return f;
 }
 
 function stripPoint(s: Spot, i: number, out: number, dx = 0): Vec3 {
   const A = DESK_MOVES.audio;
-  return s.model(EDIT.monitorX + dx, A.y0 + (A.strips - 1 - i) * A.gap + 0.0 * out, EDIT.monitorZ + 0.03 + (A.z - EDIT.monitorZ - 0.03) * out);
+  return s.model(EDIT.monitorX + dx, A.y0 + (A.strips - 1 - i) * A.gap * out + 0.02 * (1 - out), EDIT.monitorZ + 0.03 + (A.z - EDIT.monitorZ - 0.03) * out);
 }
 
 function audioOut(t: number): number {
   const A = DESK_MOVES.audio;
-  return ramp(t, 0, 0.35) - ramp(t, A.loop - 0.4, A.loop);
+  return smooth(ramp(t, 0, 0.4)) - smooth(ramp(t, A.loop - 0.4, A.loop));
 }
 
 function audioTouch(t: number): { i: number; touch: number } {
-  const span = 0.38;
-  const i = Math.min(DESK_MOVES.audio.strips - 1, Math.max(0, Math.floor((t - 0.4) / span)));
-  const u = (t - 0.4 - i * span) / span;
-  return { i, touch: t < 0.4 || t > 0.4 + span * DESK_MOVES.audio.strips ? 0 : bump(u, 0.1, 0.8, 0.2) };
+  const span = 0.36;
+  const i = Math.min(DESK_MOVES.audio.strips - 1, Math.max(0, Math.floor((t - 0.45) / span)));
+  const u = (t - 0.45 - i * span) / span;
+  return { i, touch: t < 0.45 || t > 0.45 + span * DESK_MOVES.audio.strips ? 0 : bump(u, 0.1, 0.75, 0.25) };
 }
 
 function audioWork(ctx: Ctx, f: Frame, t: number): Frame {
   const s = spotOf(ctx);
   const out = audioOut(t);
-  f.body = hunch(f.body, 0.6);
+  f.body = hunch(f.body, 0.45);
   const { i, touch } = audioTouch(t);
-  const pt = stripPoint(s, i, out, -0.06 + i * 0.04);
-  const ready = lerp3(lap(f, -1), [pt[0], pt[1], pt[2]], Math.min(1, out * 1.2));
-  const tip = lerp3(ready, [pt[0], pt[1], pt[2]], 1);
-  const rel = lerp3(tip, s.model(EDIT.monitorX - 0.05, DESK_MOVES.audio.y0 + 0.06, DESK_MOVES.audio.z + 0.09), (1 - touch) * 0.6 * out);
-  f.hands.R = { p: out < 0.98 ? ready : rel, w: 1, elbow: [-0.9, -0.8, -0.1], wrist: [-0.2, 0, 0.3] };
+  const pt = stripPoint(s, i, out, -0.13 + i * 0.04);
+  const near: Vec3 = [pt[0], pt[1], pt[2]];
+  const off = s.model(EDIT.monitorX - 0.13 + i * 0.04, DESK_MOVES.audio.y0 + (3 - i) * DESK_MOVES.audio.gap, DESK_MOVES.audio.z + 0.07);
+  const reach = smooth(ramp(t, 0.2, 0.5)) * (1 - smooth(ramp(t, DESK_MOVES.audio.loop - 0.55, DESK_MOVES.audio.loop - 0.1)));
+  const tip = lerp3(off, near, touch);
+  f.hands.R = { p: lerp3(lap(f, -1), tip, reach), w: 1, elbow: [-0.45, -1, -0.1], wrist: [-0.3 * reach, 0, 0.3] };
   f.hands.L = { p: lap(f, 1), w: 1, elbow: [0.6, -1, -0.4], wrist: [0.25, 0, -0.15] };
   f.look = { p: stripPoint(s, i, out), w: 0.9 };
   return f;
 }
 
-function jogCenter(s: Spot, angle = 0, r = 0): Vec3 {
-  const x = EDIT.deckX + EDIT.jogX + Math.cos(angle) * r;
-  const z = EDIT.deckZ + EDIT.jogZ - Math.sin(angle) * r;
-  return s.model(x, TOP + EDIT.jogY + 0.045, z);
+function jogPoint(s: Spot, angle = 0, r = 0): Vec3 {
+  const J = DESK_MOVES.jogAt;
+  return s.model(J.x + Math.cos(angle) * r, TOP + J.y + J.hand, J.z - Math.sin(angle) * r);
 }
 
-function jogAngle(t: number, run: number, turns: number): number {
-  return spin(t, run, turns);
+function jogAngle(t: number): number {
+  return spin(t, DESK_MOVES.jog.run, DESK_MOVES.jog.turns);
 }
 
 function jogWork(ctx: Ctx, f: Frame, t: number): Frame {
   const s = spotOf(ctx);
   const J = DESK_MOVES.jog;
-  f.body = hunch(f.body, J.hunch);
-  const a = jogAngle(t, J.run, J.turns);
+  const a = jogAngle(t);
   const tap = bump(t, J.run, J.run + 0.25);
-  const lean = ramp(t, J.run + 0.2, J.run + 0.5) - ramp(t, J.loop - 0.35, J.loop);
-  f.body = hunch(f.body, 0.4 * lean);
-  f.hands.R = { p: jogCenter(s, a, 0.045), w: 1, elbow: [-0.8, -0.9, -0.2], wrist: [0.5 - 0.2 * tap, 0, 0] };
+  const lean = smooth(ramp(t, J.run + 0.15, J.run + 0.5)) - smooth(ramp(t, J.loop - 0.4, J.loop - 0.05));
+  f.body = hunch(f.body, J.hunch + 0.45 * lean);
+  nudge(f.body, "chest", 0, 0.12 * lean, 0);
+  f.hands.R = { p: jogPoint(s, a, DESK_MOVES.jogAt.r), w: 1, elbow: [-0.8, -0.9, -0.2], wrist: [0.5 - 0.2 * tap, 0, 0] };
   f.hands.L = { p: lap(f, 1), w: 1, elbow: [0.6, -1, -0.4], wrist: [0.25, 0, -0.15] };
-  f.look = { p: lerp3(jogCenter(s), s.model(-EDIT.monitorX, TOP + EDIT.monitorY, EDIT.monitorZ), 0.35 + 0.65 * lean), w: 0.9 };
-  return f;
-}
-
-function scrubWork(ctx: Ctx, f: Frame, t: number): Frame {
-  const s = spotOf(ctx);
-  const S = DESK_MOVES.scrub;
-  f.body = hunch(f.body, S.hunch);
-  f.body.joints.head = [f.body.joints.head[0] + 0.05, f.body.joints.head[1] - 0.12, f.body.joints.head[2] + 0.12];
-  const hold = earHold(f);
-  f.hands.L = { p: hold.hand, w: 1, elbow: [1, -0.6, -0.1], wrist: [0, 0, -0.9] };
-  const scrubbing = t < S.stop ? Math.sin(t * 7) * 0.5 : 0;
-  const raise = bump(t, S.stop, S.loop - 0.15, 0.4);
-  const jog = jogCenter(s, scrubbing, 0.045);
-  const up = body(f, [-0.16, 1.18, 0.34]);
-  f.hands.R = { p: lerp3(jog, up, raise), w: 1, elbow: [-0.9, -0.8, -0.2], wrist: [-0.9 * raise + 0.5 * (1 - raise), 0, 0.2 * raise] };
-  f.held = [held("headphones", null, 1, { at: hold.at, rot: hold.rot, scale: DESK_MOVES.earScale })];
-  f.look = { p: s.model(EDIT.monitorX, TOP + EDIT.monitorY, EDIT.monitorZ), w: 0.8 * (0.4 + 0.6 * raise) };
+  f.look = { p: lerp3(jogPoint(s), videoScreen(s), 0.3 + 0.7 * lean), w: 0.9 };
   return f;
 }
 
@@ -334,19 +377,62 @@ function wrapEdge(e: Edge): Edge {
   return (ctx, f, k) => using(spotOf(ctx), () => e(ctx, f, k));
 }
 
+function wrapCut(e: CutEdge): CutEdge {
+  return (ctx, f) => using(spotOf(ctx), () => e(ctx, f));
+}
+
 const reader = DESK_MOVES.reader;
 const edit = DESK_MOVES.edit;
 const phones = DESK_MOVES.phones;
+const REST = wrapCut(restCut);
+const SEAT_ALLOW = { body: /^(hips|thigh)/, part: /^chair\.(cushion|seat)$/ };
 
-const doc_outline = deskMove("doc_outline", "microfilm", DESK_MOVES.outline.loop, reader, (ctx, f, t) => using(spotOf(ctx), () => outlineWork(ctx, f, t)), {}, { allow: [{ body: /^(hips|thigh)/, part: /^chair\.(cushion|seat)$/ }, { body: /^hand\.R$/, part: /^reader\.lens$/ }] });
-const doc_search = deskMove("doc_search", "microfilm", DESK_MOVES.search.loop, reader, (ctx, f, t) => using(spotOf(ctx), () => searchWork(ctx, f, t)), {}, { allow: [{ body: /^(hips|thigh)/, part: /^chair\.(cushion|seat)$/ }, { body: /^hand\.R$/, part: /^crank\.knob$/ }] });
-const doc_read = deskMove("doc_read", "microfilm", DESK_MOVES.read.loop, reader, (ctx, f, t) => using(spotOf(ctx), () => readWork(ctx, f, t)), {}, { allow: [{ body: /^(hips|thigh)/, part: /^chair\.(cushion|seat)$/ }, { body: /^hand\.L$/, part: /^reader\.(hub|reel|film)$/ }] });
-const PHONES_ALLOW = [{ body: /^(hips|thigh)/, part: /^chair\.(cushion|seat)$/ }, { body: /^hand\.L$/, part: /^headphones\.(cup|band|pole)$/ }];
-const listen_audio = deskMove("listen_audio", "editing_desk", DESK_MOVES.listen.loop, phones, (ctx, f, t) => using(spotOf(ctx), () => listenWork(f, t)), { in: wrapEdge(phonesIn("both")), out: wrapEdge(phonesOut("both")) }, { held: "headphones", allow: PHONES_ALLOW });
-const describe_video = deskMove("describe_video", "editing_desk", DESK_MOVES.video.loop, edit, (ctx, f, t) => using(spotOf(ctx), () => videoWork(ctx, f, t)), {}, { allow: [{ body: /^(hips|thigh)/, part: /^chair\.(cushion|seat)$/ }, { body: /^hand\.R$/, part: /^(console\.(body|jog|face)|glow\.keys)$/ }] });
-const describe_audio = deskMove("describe_audio", "editing_desk", DESK_MOVES.audio.loop, edit, (ctx, f, t) => using(spotOf(ctx), () => audioWork(ctx, f, t)));
-const search_video = deskMove("search_video", "editing_desk", DESK_MOVES.jog.loop, edit, (ctx, f, t) => using(spotOf(ctx), () => jogWork(ctx, f, t)), {}, { allow: [{ body: /^(hips|thigh)/, part: /^chair\.(cushion|seat)$/ }, { body: /^hand\.R$/, part: /^console\.(jog|dimple)$/ }] });
-const search_audio = deskMove("search_audio", "editing_desk", DESK_MOVES.scrub.loop, phones, (ctx, f, t) => using(spotOf(ctx), () => scrubWork(ctx, f, t)), { in: wrapEdge(phonesIn("L")), out: wrapEdge(phonesOut("L")) }, { held: "headphones", allow: [...PHONES_ALLOW, { body: /^hand\.R$/, part: /^console\.(jog|dimple)$/ }] });
+const doc_outline = deskMove("doc_outline", "microfilm", DESK_MOVES.outline.loop, reader, (ctx, f, t) => using(spotOf(ctx), () => outlineWork(ctx, f, t)), { cut: REST }, { allow: [SEAT_ALLOW, { body: /^hand\.R$/, part: /^reader\.lens$/ }] });
+const doc_search = deskMove("doc_search", "microfilm", DESK_MOVES.search.loop, reader, (ctx, f, t) => using(spotOf(ctx), () => searchWork(ctx, f, t)), { cut: REST }, { allow: [SEAT_ALLOW, { body: /^hand\.R$/, part: /^crank\.knob$/ }] });
+const doc_read = deskMove("doc_read", "microfilm", DESK_MOVES.read.loop, reader, (ctx, f, t) => using(spotOf(ctx), () => readWork(ctx, f, t)), { cut: REST }, { allow: [SEAT_ALLOW, { body: /^hand\.L$/, part: /^reader\.(hub|reel|film)$/ }] });
+const PHONES_ALLOW = [SEAT_ALLOW, { body: /^hand\.R$/, part: /^(headphones\.(cup|band|pole)|fx\.phones)$/ }];
+const JOG_ALLOW = { body: /^hand\.[LR]$/, part: /^(console\.(jog|dimple)|glow\.jog)$/ };
+const listen_audio = deskMove("listen_audio", "editing_desk", DESK_MOVES.listen.loop, phones, (ctx, f, t) => using(spotOf(ctx), () => listenWork(f, t)), { in: wrapEdge(phonesIn("both")), out: wrapEdge(phonesOut("both")), cut: REST }, { held: "headphones", allow: PHONES_ALLOW });
+const describe_video = deskMove("describe_video", "editing_desk", DESK_MOVES.video.loop, edit, (ctx, f, t) => using(spotOf(ctx), () => videoWork(ctx, f, t)), { cut: REST }, { allow: [SEAT_ALLOW, { body: /^hand\.R$/, part: /^fx\.button/ }] });
+const describe_audio = deskMove("describe_audio", "editing_desk", DESK_MOVES.audio.loop, edit, (ctx, f, t) => using(spotOf(ctx), () => audioWork(ctx, f, t)), { cut: REST });
+const search_video = deskMove("search_video", "editing_desk", DESK_MOVES.jog.loop, edit, (ctx, f, t) => using(spotOf(ctx), () => jogWork(ctx, f, t)), { cut: REST }, { allow: [SEAT_ALLOW, JOG_ALLOW] });
+const search_audio = deskMove("search_audio", "editing_desk", DESK_MOVES.scrub.loop, phones, (ctx, f, t) => using(spotOf(ctx), () => scrubWork(ctx, f, t)), { in: wrapEdge(phonesIn("R")), out: wrapEdge(phonesOut("R")), cut: REST }, { held: "headphones", allow: [...PHONES_ALLOW, JOG_ALLOW] });
+
+const INK = {
+  bg: "#0a0918",
+  head: "#c4b5fd",
+  lit: "#8b6cff",
+  line: "#22d3ee",
+  mark: "#fbbf24",
+};
+
+function words(width: number, seed: number): [number, number][] {
+  const out: [number, number][] = [];
+  let x = 0;
+  let k = seed;
+  while (x < width - 0.012) {
+    const w = Math.min(width - x, 0.022 + 0.04 * ((Math.sin(k * 12.9898) * 43758.5453) % 1 + 1) % 1);
+    out.push([x + w / 2, w]);
+    x += w + 0.01;
+    k++;
+  }
+  return out;
+}
+
+function textRow(width: number, h: number, seed: number, mat: THREE.Material): THREE.Group {
+  const g = new THREE.Group();
+  for (const [x, w] of words(width, seed)) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.002), mat);
+    m.position.x = x;
+    m.name = "fx.word";
+    g.add(m);
+  }
+  return g;
+}
+
+type OutlineRow = { g: THREE.Group; head: boolean; idx: number; mat: THREE.MeshStandardMaterial };
+
+const OUTLINE = [1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0];
 
 function readerFx(live: Live) {
   const s = spot(live.id);
@@ -355,98 +441,229 @@ function readerFx(live: Live) {
   const lensZ = lens ? lens.position.z : 0;
   const reels = named(live.model, "reader.hub").concat(named(live.model, "reader.film"));
   const head = live.part("reader.head");
-  const lines = head ? named(head, "glow.lines") : [];
+  const lines = head ? [...named(head, "glow.lines"), ...named(head, "glow.cursor")] : [];
   const overlay = new THREE.Group();
   overlay.name = "fx.reader";
   if (head) head.add(overlay);
-  const header = Array.from({ length: 4 }, (_, k) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.012, 0.002), fxMat("#fbbf24", 1.6));
-    m.position.set(-0.12, 0.13 - k * 0.075, 0.127);
-    m.name = "fx.header";
-    overlay.add(m);
+  const Z = 0.1255;
+  const bg = new THREE.Mesh(new THREE.BoxGeometry(0.47, 0.272, 0.002), new THREE.MeshStandardMaterial({ color: INK.bg, roughness: 0.6, emissive: new THREE.Color(INK.bg), emissiveIntensity: 0.4 }));
+  bg.position.set(0, 0.01, Z);
+  bg.name = "fx.page";
+  overlay.add(bg);
+  const outline = new THREE.Group();
+  outline.name = "fx.outline";
+  overlay.add(outline);
+  let hi = 0;
+  const orows: OutlineRow[] = OUTLINE.map((h, i) => {
+    const mat = h ? fxMat(INK.head, 0.7) : fxMat(INK.line, 0.55, 0.85);
+    const g = textRow(h ? 0.2 : 0.3, 1, i * 7 + 3, mat);
+    g.name = h ? "fx.heading" : "fx.row";
+    outline.add(g);
+    return { g, head: !!h, idx: h ? hi++ : -1, mat };
+  });
+  const bullets = orows.filter((r) => r.head).map(() => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 0.002), fxMat(INK.mark, 1.8));
+    m.name = "fx.bullet";
+    outline.add(m);
     return m;
   });
-  const rows = Array.from({ length: 9 }, (_, k) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.008, 0.002), new THREE.MeshStandardMaterial({ color: "#bfefff", emissive: "#59d6e8", emissiveIntensity: 0.6, roughness: 0.5, transparent: true }));
-    m.position.set(0, 0.14 - k * 0.04, 0.126);
-    m.name = "fx.row";
-    overlay.add(m);
-    return m;
+  const stream = new THREE.Group();
+  stream.name = "fx.stream";
+  overlay.add(stream);
+  const streamMat = fxMat(INK.line, 0.7, 1);
+  const srows = Array.from({ length: DESK_MOVES.search.rows }, (_, i) => {
+    const g = textRow(i % 4 === 0 ? 0.22 : 0.4, 0.009, i * 5 + 1, i % 4 === 0 ? fxMat(INK.head, 0.8) : streamMat);
+    g.name = "fx.row";
+    stream.add(g);
+    return g;
   });
-  const mark = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.03, 0.002), fxMat("#59d6e8", 1.2, 0.55));
-  mark.name = "fx.found";
-  overlay.add(mark);
+  const smear = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.25, 0.002), fxMat(INK.line, 0.6, 0.2));
+  smear.position.set(0, 0.01, Z + 0.004);
+  smear.name = "fx.blur";
+  overlay.add(smear);
+  const found = new THREE.Group();
+  found.name = "fx.found";
+  for (const [w, h, y] of [[0.44, 0.004, 0.014], [0.44, 0.004, -0.014], [0.004, 0.032, 0]] as const) {
+    for (const sx of w > 0.1 ? [0] : [-0.22, 0.22]) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.002), fxMat(INK.mark, 2));
+      m.position.set(sx, y, 0);
+      found.add(m);
+    }
+  }
+  overlay.add(found);
+  const read = new THREE.Group();
+  read.name = "fx.read";
+  overlay.add(read);
+  const readMat = fxMat(INK.line, 0.6, 0.9);
+  const R = DESK_MOVES.read;
+  const rrows = Array.from({ length: 9 }, (_, i) => {
+    const g = textRow(0.4, 0.01, (i % 3) * 11 + 2, readMat);
+    g.name = "fx.row";
+    read.add(g);
+    return g;
+  });
+  const band = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.026, 0.002), fxMat(INK.lit, 1.1, 0.45));
+  band.position.set(0, R.lineY, Z + 0.001);
+  band.name = "fx.line";
+  read.add(band);
+  const caret = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.03, 0.002), fxMat(INK.mark, 2.2));
+  caret.name = "fx.caret";
+  read.add(caret);
+  const crankArm = READER.crankArm;
+  const blur = new THREE.Mesh(new THREE.RingGeometry(crankArm - 0.03, crankArm + 0.012, 40), new THREE.MeshStandardMaterial({ color: INK.head, emissive: new THREE.Color(INK.head), emissiveIntensity: 0.8, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
+  blur.rotation.x = -Math.PI / 2;
+  blur.position.set(READER.crankX, TOP + READER.crankY + 0.012, readerZ(READER.gateZ));
+  blur.name = "fx.spin";
+  live.model.add(blur);
+  const X0 = -0.215;
   return (st: FxState) => {
     deskChair(live, st, s, reader);
     overlay.visible = false;
+    outline.visible = false;
+    stream.visible = false;
+    read.visible = false;
+    smear.visible = false;
+    found.visible = false;
+    blur.visible = false;
     for (const l of lines) l.visible = true;
     if (crank) crank.rotation.y = 0;
     if (lens) lens.position.z = lensZ;
     for (const r of reels) r.rotation.y = 0;
-    for (const h of header) h.visible = false;
-    mark.visible = false;
-    if (active(st, "doc_outline") && st.phase === "loop") {
+    const id = st.phase === "loop" ? st.move : null;
+    if (!id || !(id === "doc_outline" || id === "doc_search" || id === "doc_read") || !active(st, id)) return;
+    overlay.visible = true;
+    for (const l of lines) l.visible = false;
+    const t = st.t;
+    if (id === "doc_outline") {
       const O = DESK_MOVES.outline;
-      const pull = ramp(st.t, 0.5, 1.1) - ramp(st.t, 2.3, 2.9);
+      const pull = outlinePull(t);
       if (lens) lens.position.z = lensZ + O.lens * pull;
-      overlay.visible = true;
-      for (const l of lines) l.visible = false;
-      rows.forEach((r, k) => {
-        r.visible = true;
-        const fit = 1 - 0.45 * pull;
-        r.position.y = (0.14 - k * 0.04) * fit + 0.01;
-        r.scale.set(fit * (0.6 + 0.4 * ((k * 7) % 5) / 5), 1, 1);
+      outline.visible = true;
+      const z = O.zoom - (O.zoom - 1) * pull;
+      const pitch = 0.0215 * z;
+      let b = 0;
+      orows.forEach((r, i) => {
+        const y = 0.128 - i * pitch;
+        const inside = y > -0.118;
+        r.g.visible = inside;
+        r.g.position.set(X0 + (r.head ? 0 : 0.02 * z), y, Z + 0.0015);
+        r.g.scale.set(Math.min(z, 1.45), (r.head ? 0.014 : 0.007) * z, 1);
+        if (r.head) {
+          const on = smooth(ramp(t, 1.05 + r.idx * 0.22, 1.25 + r.idx * 0.22)) * (1 - smooth(ramp(t, 2.3, 2.55)));
+          r.mat.emissive.set(on > 0.5 ? INK.lit : INK.head);
+          r.mat.color.set(on > 0.5 ? INK.head : INK.head);
+          r.mat.emissiveIntensity = 0.7 + 2.2 * on;
+          const m = bullets[b++];
+          m.visible = inside && on > 0.05;
+          m.position.set(X0 - 0.012, y, Z + 0.002);
+          m.scale.setScalar(0.4 + 0.6 * on);
+        }
       });
-      header.forEach((h, k) => {
-        const on = ramp(st.t, 1.15 + k * 0.25, 1.35 + k * 0.25) * (1 - ramp(st.t, 2.3, 2.6));
-        h.visible = on > 0.01;
-        h.position.y = (0.14 - k * 2 * 0.04) * (1 - 0.45 * pull) + 0.01;
-        (h.material as THREE.MeshStandardMaterial).emissiveIntensity = 2 * on;
-      });
+      for (; b < bullets.length; b++) bullets[b].visible = false;
     }
-    if (active(st, "doc_search") && st.phase === "loop") {
-      const a = crankAngle(st.t);
+    if (id === "doc_search") {
+      const S = DESK_MOVES.search;
+      const a = crankAngle(t);
       if (crank) crank.rotation.y = a;
       for (const r of reels) r.rotation.y = a * 1.6;
-      overlay.visible = true;
-      for (const l of lines) l.visible = false;
-      const speed = st.t < DESK_MOVES.search.run ? 1 - 0.7 * ramp(st.t, DESK_MOVES.search.run * 0.6, DESK_MOVES.search.run) : 0;
-      rows.forEach((r, k) => {
-        r.visible = true;
-        const y = (((0.14 - k * 0.04 + a * 0.02) % 0.36) + 0.36) % 0.36 - 0.18;
-        r.position.y = y;
-        r.scale.set(0.8, 1 + 3 * speed, 1);
-        (r.material as THREE.MeshStandardMaterial).opacity = 1 - 0.6 * speed;
+      const speed = crankSpeed(t);
+      stream.visible = true;
+      const pitch = 0.03;
+      const span = pitch * S.rows;
+      const shift = (a / (Math.PI * 2 * S.turns)) * span;
+      srows.forEach((g, i) => {
+        const y = ((((0.13 - i * pitch + shift) % span) + span) % span) - span + 0.145;
+        g.position.set(X0, y, Z + 0.0015);
+        g.visible = y > -0.12 && y < 0.14;
+        g.scale.set(1, 1 + 2.2 * speed, 1);
       });
-      mark.visible = st.t > DESK_MOVES.search.run;
-      mark.position.set(0, 0.0, 0.127);
-      (mark.material as THREE.MeshStandardMaterial).emissiveIntensity = 1.8 * bump(st.t, DESK_MOVES.search.run, DESK_MOVES.search.loop, 0.4);
+      streamMat.opacity = 1 - 0.55 * speed;
+      streamMat.transparent = true;
+      smear.visible = speed > 0.02;
+      (smear.material as THREE.MeshStandardMaterial).opacity = 0.36 * speed;
+      blur.visible = speed > 0.02;
+      (blur.material as THREE.MeshStandardMaterial).opacity = 0.45 * speed;
+      const flash = bump(t, S.run, S.loop - 0.08, 0.45);
+      found.visible = flash > 0.02;
+      found.position.set(0, 0.01, Z + 0.003);
+      found.children.forEach((m) => (((m as THREE.Mesh).material as THREE.MeshStandardMaterial).emissiveIntensity = 0.6 + 2.2 * flash));
     }
-    if (active(st, "doc_read") && st.phase === "loop") {
-      const { line, advance } = readLine(st.t);
-      for (const r of reels) r.rotation.y = st.t * 2.4;
-      overlay.visible = true;
-      for (const l of lines) l.visible = false;
-      rows.forEach((r, k) => {
-        r.visible = k < 7;
-        r.position.y = 0.12 - k * 0.04 + 0.04 * advance;
-        r.scale.set(0.85, 1, 1);
-        (r.material as THREE.MeshStandardMaterial).opacity = 1;
+    if (id === "doc_read") {
+      const { line, u, advance } = readLine(t);
+      const turn = (line + advance) * ((Math.PI * 2) / R.lines);
+      for (const r of reels) r.rotation.y = turn;
+      read.visible = true;
+      const scroll = (line + advance) * R.pitch;
+      const span = R.pitch * 9;
+      rrows.forEach((g, i) => {
+        const y = ((((R.lineY + (4 - i) * R.pitch + scroll) % span) + span) % span) + R.lineY - 4.5 * R.pitch;
+        g.position.set(X0, y, Z + 0.0015);
+        g.visible = y > -0.12 && y < 0.14;
       });
-      mark.visible = true;
-      mark.position.set(0, -0.04 - line * 0.04 + 0.04 * advance, 0.127);
-      (mark.material as THREE.MeshStandardMaterial).emissiveIntensity = 1.0;
+      const v = (t - line * R.span) / R.span;
+      const back = smooth(ramp(v, 0.76, 1));
+      const x = R.x0 + (R.x1 - R.x0) * (u - back * u);
+      caret.position.set(x, R.lineY, Z + 0.003);
+      caret.visible = back < 0.5;
     }
   };
 }
 
+function inHand(k: number): number {
+  return smooth(ramp(k, DESK_MOVES.grab[0], DESK_MOVES.grab[1]));
+}
+
+function wornAt(phase: string, t: number): number {
+  const P = DESK_MOVES.phones;
+  if (phase === "loop") return 1;
+  if (phase === "enter") return inHand(clamp01((t - DESK_SIT.enter) / P.extraIn));
+  if (phase === "exit") return t < P.extraOut ? inHand(1 - t / P.extraOut) : 0;
+  return 0;
+}
+
+function fadeable(root: THREE.Object3D): THREE.MeshStandardMaterial[] {
+  const out: THREE.MeshStandardMaterial[] = [];
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const c = (m.material as THREE.MeshStandardMaterial).clone();
+    m.material = c;
+    out.push(c);
+  });
+  return out;
+}
+
 function editFx(live: Live) {
   const s = spot(live.id);
+  const J = DESK_MOVES.jogAt;
+  const B = DESK_MOVES.button;
   const deck = live.part("editing.console");
   const jogParts = deck ? [...named(deck, "console.jog"), ...named(deck, "glow.jog"), ...named(deck, "console.dimple")] : [];
   const jog = deck ? pivot(deck, [EDIT.jogX, 0, EDIT.jogZ], jogParts, "fx.jog") : null;
   const stand = live.part("editing.headphones");
+  if (stand) stand.position.set(DESK_MOVES.stand.x, stand.position.y, DESK_MOVES.stand.z);
   const standPhones = stand ? [...named(stand, "headphones.band"), ...named(stand, "headphones.cup")] : [];
+  const rest = buildProp("headphones");
+  rest.name = "fx.phones";
+  const restMats = fadeable(rest);
+  live.overlay.add(rest);
+  const inv = new THREE.Matrix4();
+  const button = new THREE.Group();
+  button.name = "fx.button";
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.014, 0.08), new THREE.MeshStandardMaterial({ color: "#1f2633", roughness: 0.45 }));
+  base.position.y = 0.007;
+  base.name = "fx.button.base";
+  const capMat = fxMat("#22d3ee", 1.1);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.016, 24), capMat);
+  cap.position.y = 0.022;
+  cap.name = "fx.button.cap";
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.003, 8, 28), fxMat("#8b6cff", 1.4));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.0145;
+  ring.name = "fx.button.ring";
+  button.add(base, cap, ring);
+  button.position.set(B.x, TOP, B.z);
+  live.model.add(button);
   const monitors = named(live.model, "screen.video");
   const left = monitors.map((m) => m.parent!).find((p) => p.position.x < 0) ?? null;
   const right = monitors.map((m) => m.parent!).find((p) => p.position.x > 0) ?? null;
@@ -455,7 +672,7 @@ function editFx(live: Live) {
   const film = new THREE.Group();
   film.name = "fx.film";
   if (left) left.add(film);
-  const tones = ["#c4b5fd", "#f472b6", "#34d399", "#8b6cff", "#fbbf24", "#59d6e8"];
+  const tones = ["#c4b5fd", "#f472b6", "#34d399", "#8b6cff", "#fbbf24", "#22d3ee"];
   const frames = tones.map((c, i) => {
     const g = new THREE.Group();
     const bg = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.2, 0.002), fxMat(c, 0.9));
@@ -478,48 +695,67 @@ function editFx(live: Live) {
   const bigBg = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.28, 0.002), fxMat(tones[0], 0.9));
   const bigFg = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.1, 0.002), fxMat(tones[2], 1.0));
   bigFg.position.set(0, -0.09, 0.001);
-  const bigSun = new THREE.Mesh(new THREE.CircleGeometry(0.035, 20), fxMat("#ffd9a8", 1.4));
+  const bigSun = new THREE.Mesh(new THREE.CircleGeometry(0.035, 20), fxMat("#fbbf24", 1.4));
   bigSun.position.set(0.15, 0.07, 0.002);
   for (const m of [bigBg, bigFg, bigSun]) m.name = "fx.frame";
   big.add(bigBg, bigFg, bigSun);
   big.position.z = 0.021;
+  const flashMat = fxMat(tones[0], 1.2);
+  const flashBar = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.014, 0.034), flashMat);
+  flashBar.position.set(0, 0.188, 0);
+  flashBar.name = "fx.flash";
+  if (left) left.add(flashBar);
   const strips = new THREE.Group();
   strips.name = "fx.strips";
   live.overlay.add(strips);
-  const stripTones = ["#59d6e8", "#f472b6", "#8b6cff", "#34d399"];
+  const stripTones = ["#22d3ee", "#f472b6", "#8b6cff", "#34d399"];
   const A = DESK_MOVES.audio;
-  const stripMeshes = stripTones.map((c) => {
+  const stripMeshes = stripTones.map((c, k) => {
     const g = new THREE.Group();
-    for (let i = 0; i < 18; i++) {
-      const h = 0.01 + 0.03 * Math.abs(Math.sin(i * 0.9 + c.length));
-      const b = new THREE.Mesh(new THREE.BoxGeometry(0.014, h, 0.004), fxMat(c, 1.3, 0.9));
-      b.position.x = -A.stripW / 2 + 0.012 + i * (A.stripW / 18);
+    g.name = "fx.band";
+    const n = 16;
+    for (let i = 0; i < n; i++) {
+      const h = 0.014 + 0.036 * Math.abs(Math.sin(i * 0.9 + k * 1.7)) * (0.5 + 0.5 * Math.abs(Math.cos(i * 0.37 + k)));
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.017, h, 0.006), fxMat(c, 1.3));
+      b.position.x = -A.stripW / 2 + A.stripW / n / 2 + i * (A.stripW / n);
       b.name = "fx.strip";
       g.add(b);
     }
     strips.add(g);
     return g;
   });
-  const keys = deck ? named(deck, "glow.keys") : [];
   return (st: FxState) => {
     deskChair(live, st, s, st.move === "listen_audio" || st.move === "search_audio" ? phones : edit);
-    if (jog) jog.rotation.y = 0;
+    if (jog) {
+      jog.position.set(J.x - EDIT.deckX, -J.drop, J.z - EDIT.deckZ);
+      jog.rotation.y = 0;
+    }
     film.visible = false;
     big.visible = false;
     strips.visible = false;
+    flashBar.visible = false;
+    cap.position.y = 0.022;
+    capMat.emissiveIntensity = 1.1;
     for (const m of leftContent) m.visible = true;
     for (const w of rightWave) w.visible = true;
-    for (const p of standPhones) p.visible = true;
-    void keys;
+    for (const p of standPhones) p.visible = false;
+    live.model.updateWorldMatrix(true, false);
+    inv.copy(live.model.matrixWorld).invert();
+    const sm = inv.clone().multiply(standMatrix(s));
+    sm.decompose(rest.position, rest.quaternion, rest.scale);
+    let shown = 1;
     const id = st.phase === "idle" ? null : st.move;
     if (id === "listen_audio" || id === "search_audio") {
-      const extra = phones;
-      const enterBase = DESK_MOVES.phones.extraIn;
-      let worn = st.phase === "loop";
-      if (st.phase === "enter") worn = clamp01((st.t - DESK_SIT.enter) / enterBase) >= DESK_MOVES.grab;
-      if (st.phase === "exit") worn = !st.cut && st.t < extra.extraOut && 1 - st.t / extra.extraOut >= DESK_MOVES.grab;
-      for (const p of standPhones) p.visible = !worn;
-      if (st.phase === "exit" && st.cut) for (const p of standPhones) p.visible = true;
+      if (st.phase === "exit" && st.cut) {
+        const was = st.stopped ? wornAt(st.stopped.phase, st.stopped.t) : 0;
+        shown = 1 - was * (1 - smooth(st.k / HELD_FADE));
+      } else shown = 1 - wornAt(st.phase, st.t);
+    }
+    rest.visible = shown > 0.001;
+    for (const m of restMats) {
+      m.transparent = shown < 0.999;
+      m.opacity = shown;
+      m.depthWrite = shown >= 0.999;
     }
     if (id === "listen_audio" && st.phase === "loop") {
       const pulse = 0.5 + 0.5 * Math.sin((st.t / DESK_MOVES.listen.beat) * Math.PI * 2);
@@ -528,6 +764,7 @@ function editFx(live: Live) {
     if (id === "describe_video" && st.phase === "loop") {
       const p = videoPress(st.t);
       big.visible = true;
+      flashBar.visible = true;
       for (const m of leftContent) m.visible = false;
       const c = tones[(p.i + st.cycle * DESK_MOVES.video.presses) % tones.length];
       (bigBg.material as THREE.MeshStandardMaterial).emissive.set(c);
@@ -537,6 +774,11 @@ function editFx(live: Live) {
       (bigFg.material as THREE.MeshStandardMaterial).color.set(c2);
       bigSun.position.x = 0.15 - 0.1 * p.i;
       (bigBg.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.9 + 1.2 * p.press;
+      flashMat.color.set(c);
+      flashMat.emissive.set(c);
+      flashMat.emissiveIntensity = 0.8 + 2.4 * p.press;
+      cap.position.y = 0.022 - B.press * p.press;
+      capMat.emissiveIntensity = 1.1 + 2.4 * p.press;
     }
     if (id === "describe_audio" && st.phase === "loop") {
       strips.visible = true;
@@ -545,33 +787,36 @@ function editFx(live: Live) {
       for (const w of rightWave) w.visible = out < 0.05;
       stripMeshes.forEach((g, i) => {
         const p = stripPoint(s, i, out);
-        live.model.updateWorldMatrix(true, false);
-        const local = new THREE.Vector3(...p).applyMatrix4(live.model.matrixWorld.clone().invert());
+        const local = new THREE.Vector3(...p).applyMatrix4(inv);
         g.position.copy(local);
+        g.rotation.y = Math.PI;
+        g.visible = out > 0.02;
         const lit = i === touch.i ? touch.touch : 0;
-        g.scale.set(1 + 0.08 * lit, 1 + 0.5 * lit, 1);
-        g.children.forEach((b) => ((((b as THREE.Mesh).material) as THREE.MeshStandardMaterial).emissiveIntensity = 1.0 + 2.0 * lit));
+        g.scale.set(1 + 0.08 * lit, (0.5 + 0.5 * out) * (1 + 0.6 * lit), 1);
+        g.children.forEach((b) => (((b as THREE.Mesh).material as THREE.MeshStandardMaterial).emissiveIntensity = 1.0 + 2.6 * lit));
       });
     }
     if ((id === "search_video" || id === "search_audio") && st.phase === "loop") {
-      const J = DESK_MOVES.jog;
-      const a = id === "search_video" ? jogAngle(st.t, J.run, J.turns) : st.t < DESK_MOVES.scrub.stop ? Math.sin(st.t * 7) * 0.5 : 0;
+      const a = id === "search_video" ? jogAngle(st.t) : scrubAngle(st.t);
       if (jog) jog.rotation.y = a;
       if (id === "search_video") {
+        const run = DESK_MOVES.jog.run;
         film.visible = true;
         for (const m of leftContent) m.visible = false;
-        const shift = a * 0.06;
+        const shift = (a / (Math.PI * 2 * DESK_MOVES.jog.turns)) * 1.08;
         frames.forEach((g, i) => {
           const x = ((((i * 0.18 - shift) % 1.08) + 1.08) % 1.08) - 0.54;
           g.position.x = x;
           g.visible = Math.abs(x) < 0.2;
         });
-        border.visible = st.t > J.run;
+        border.visible = st.t > run;
         border.position.x = 0;
-        const settle = st.t > J.run ? 1 : 0;
-        if (settle) {
+        if (st.t > run) {
           const off = frames.reduce((best, g) => (Math.abs(g.position.x) < Math.abs(best) ? g.position.x : best), 1);
-          frames.forEach((g) => (g.position.x -= off));
+          frames.forEach((g) => {
+            g.position.x -= off;
+            g.visible = Math.abs(g.position.x) < 0.2;
+          });
         }
       } else {
         const frozen = st.t > DESK_MOVES.scrub.stop;

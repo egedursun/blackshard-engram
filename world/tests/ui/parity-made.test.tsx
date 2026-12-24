@@ -108,7 +108,7 @@ describe("robots and long work show their progress", () => {
     await act(() => r.c.select(1));
     await settle();
     expect(r.api.robots).toHaveBeenCalledWith("j9");
-    expect(r.$("[data-crew-summary]")!.textContent).toBe("1/2 bitti");
+    expect(r.$("[data-crew-title]")!.textContent).toBe("2 robot paralel çalışıyor");
     expect(r.$$("[data-robot]").map((b) => b.getAttribute("data-robot"))).toEqual(["done", "running"]);
     expect(r.$$("[data-robot]")[1].textContent).toContain("Robot 2");
     expect(await seriousViolations()).toEqual([]);
@@ -126,16 +126,16 @@ describe("robots and long work show their progress", () => {
     r.push(snapshot({ chat: { answering: { conversation_id: 1, message_id: 2, stopping: false }, queued: [] } }));
     await act(() => r.c.select(1));
     await settle();
-    expect(r.$("[data-crew]")).toBeNull();
+    expect(r.$$("[data-robot]").map((b) => [b.getAttribute("data-robot"), b.hasAttribute("disabled")])).toEqual([["running", true]]);
     await act(async () => {
       await new Promise((ok) => setTimeout(ok, 2_700));
     });
-    expect(r.$$("[data-robot]").map((b) => b.getAttribute("data-robot"))).toEqual(["running"]);
+    expect(r.$$("[data-robot]").map((b) => [b.getAttribute("data-robot"), b.hasAttribute("disabled")])).toEqual([["running", false]]);
     r.api.robots.mockResolvedValue([{ job_id: "r1", title: "A", index: 0, status: "done", started_at: 1_000, ended_at: 5_000, report: "Tamam." }]);
     await act(async () => {
       await new Promise((ok) => setTimeout(ok, 2_700));
     });
-    expect(r.$("[data-crew-summary]")!.textContent).toBe("1/1 bitti");
+    expect(r.$("[data-crew-title]")!.textContent).toBe("1 robot bitirdi");
   }, 15_000);
 
   it("shows a drawing's stage and percent while it is being drawn", async () => {

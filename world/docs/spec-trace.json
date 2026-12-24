@@ -2452,7 +2452,7 @@
    "text": "The screen reports its visibility from the browser's visibilitychange event.",
    "impl": [
     {
-     "at": "src/panel/controller.ts:205",
+     "at": "src/panel/controller.ts:206",
      "has": "this.doc.addEventListener("
     },
     {
@@ -7444,11 +7444,11 @@
      "has": "let screened"
     },
     {
-     "at": "src/panel/conversation.tsx:374",
+     "at": "src/panel/conversation.tsx:375",
      "has": "const closed = usePanel((p) => (p.state.world && !p.state.world.open"
     },
     {
-     "at": "src/panel/conversation.tsx:369",
+     "at": "src/panel/conversation.tsx:370",
      "has": "function Warning"
     }
    ],
@@ -7826,7 +7826,7 @@
      "has": "export function ConversationList"
     },
     {
-     "at": "src/panel/conversation.tsx:413",
+     "at": "src/panel/conversation.tsx:414",
      "has": "export function Conversation"
     },
     {
@@ -7834,7 +7834,7 @@
      "has": "data-action=\"stop\""
     },
     {
-     "at": "src/panel/conversation.tsx:315",
+     "at": "src/panel/conversation.tsx:316",
      "has": "function Queue"
     },
     {
@@ -7933,15 +7933,15 @@
    "text": "Drawings render as images, songs as audio players and documents as download buttons.",
    "impl": [
     {
-     "at": "src/ui/chat/media.tsx:246",
+     "at": "src/ui/chat/media.tsx:282",
      "has": "<img data-file=\"image\" src={url}"
     },
     {
-     "at": "src/ui/chat/media.tsx:461",
+     "at": "src/ui/chat/media.tsx:497",
      "has": "<span data-song data-attachment-card"
     },
     {
-     "at": "src/ui/chat/media.tsx:154",
+     "at": "src/ui/chat/media.tsx:190",
      "has": "<span data-file-card"
     }
    ],
@@ -8161,7 +8161,7 @@
      "has": "removedNote:"
     },
     {
-     "at": "src/panel/controller.ts:829",
+     "at": "src/panel/controller.ts:830",
      "has": "this.tr(\"removedNote\")"
     },
     {
@@ -8246,7 +8246,7 @@
      "has": "pub fn stop"
     },
     {
-     "at": "src/panel/controller.ts:1004",
+     "at": "src/panel/controller.ts:1009",
      "has": "send(now: boolean): boolean {"
     }
    ],
@@ -8273,7 +8273,7 @@
      "has": "Streamed:"
     },
     {
-     "at": "src/panel/controller.ts:1071",
+     "at": "src/panel/controller.ts:1076",
      "has": "stop(): void {"
     }
    ],
@@ -8611,7 +8611,7 @@
      "has": "export function fileProblem"
     },
     {
-     "at": "src/panel/controller.ts:925",
+     "at": "src/panel/controller.ts:930",
      "has": "async attach(files: File[]):"
     },
     {
@@ -9344,7 +9344,7 @@
      "has": "else if (m.role === \"agent\" && (self || m.origin === \"wake\" || m.origin === \"reach_out\"))"
     },
     {
-     "at": "src/panel/controller.ts:564",
+     "at": "src/panel/controller.ts:565",
      "has": "if (fx.notify) this.announce(fx.notify);"
     }
    ],
@@ -9857,7 +9857,7 @@
      "has": "context_tokens:"
     },
     {
-     "at": "src/panel/settings.tsx:78",
+     "at": "src/panel/settings.tsx:79",
      "has": "context_tokens: 1_000_000"
     }
    ],
@@ -11331,7 +11331,7 @@
      "has": "let database_bytes = crate::db::size"
     },
     {
-     "at": "src/panel/settings.tsx:338",
+     "at": "src/panel/settings.tsx:339",
      "has": "data-database-bytes"
     }
    ],
@@ -12023,7 +12023,7 @@
      "has": "if (e.type !== \"snapshot\" && env.seq >"
     },
     {
-     "at": "src/panel/controller.ts:560",
+     "at": "src/panel/controller.ts:561",
      "has": "if (fx.snapshot) this.say({ type:"
     },
     {
@@ -12493,7 +12493,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:205",
+     "at": "src/panel/controller.ts:206",
      "has": "this.doc.addEventListener("
     }
    ],
@@ -12521,7 +12521,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:1014",
+     "at": "src/panel/controller.ts:1019",
      "has": "type: now && s.chat.answering ?"
     }
    ],
@@ -12548,7 +12548,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:1014",
+     "at": "src/panel/controller.ts:1019",
      "has": "type: now && s.chat.answering ?"
     }
    ],
@@ -12575,7 +12575,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:1020",
+     "at": "src/panel/controller.ts:1025",
      "has": "this.say("
     }
    ],
@@ -12602,7 +12602,7 @@
      "has": "pub fn conversation_open"
     },
     {
-     "at": "src/panel/controller.ts:719",
+     "at": "src/panel/controller.ts:720",
      "has": "this.say("
     }
    ],
@@ -12646,7 +12646,7 @@
      "has": "s.offset ="
     },
     {
-     "at": "src/panel/controller.ts:239",
+     "at": "src/panel/controller.ts:240",
      "has": "return Date.now() + this.state.offset;"
     },
     {
@@ -13035,7 +13035,7 @@
      "has": "async fn settings"
     },
     {
-     "at": "src/panel/settings.tsx:143",
+     "at": "src/panel/settings.tsx:144",
      "has": "function NeedRow("
     }
    ],
@@ -14742,7 +14742,7 @@
      "has": "else if (m.role === \"agent\" && (self || m.origin === \"wake\" || m.origin === \"reach_out\"))"
     },
     {
-     "at": "src/panel/controller.ts:564",
+     "at": "src/panel/controller.ts:565",
      "has": "if (fx.notify) this.announce(fx.notify);"
     },
     {
@@ -14801,7 +14801,7 @@
      "has": "if (hidden) fx.notify = { kind:"
     },
     {
-     "at": "src/panel/controller.ts:596",
+     "at": "src/panel/controller.ts:597",
      "has": "if (n.kind === \"approval\") notify("
     },
     {
@@ -14836,11 +14836,11 @@
    "text": "The browser asks for notification permission.",
    "impl": [
     {
-     "at": "src/panel/controller.ts:110",
+     "at": "src/panel/controller.ts:111",
      "has": "function systemPermission"
     },
     {
-     "at": "src/panel/controller.ts:1009",
+     "at": "src/panel/controller.ts:1014",
      "has": "(this.deps.askPermission ??"
     }
    ],
@@ -15168,7 +15168,7 @@
      "has": "let Some"
     },
     {
-     "at": "src/panel/settings.tsx:78",
+     "at": "src/panel/settings.tsx:79",
      "has": "context_tokens: 1_000_000"
     }
    ],
@@ -15268,7 +15268,7 @@
      "has": "pub fn missed_hooks"
     },
     {
-     "at": "src/panel/conversation.tsx:369",
+     "at": "src/panel/conversation.tsx:370",
      "has": "function Warning"
     }
    ],
@@ -16089,7 +16089,7 @@
    "text": "The key's 'keep chats' setting stays off, otherwise world chats are stored twice in BlackShard.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:368",
+     "at": "src/panel/strings.ts:378",
      "has": "stepPersonMore:"
     }
    ],
@@ -20759,7 +20759,7 @@
      "has": "\"id\": \"image_search\""
     },
     {
-     "at": "src/anim/kits/review/board.ts:150",
+     "at": "src/anim/kits/review/board.ts:152",
      "has": "const image_search"
     }
    ],
@@ -20790,7 +20790,7 @@
      "has": "\"id\": \"image_list\""
     },
     {
-     "at": "src/anim/kits/review/board.ts:153",
+     "at": "src/anim/kits/review/board.ts:155",
      "has": "const image_list"
     }
    ],
@@ -20822,7 +20822,7 @@
      "has": "\"id\": \"image_view\""
     },
     {
-     "at": "src/anim/kits/review/board.ts:154",
+     "at": "src/anim/kits/review/board.ts:156",
      "has": "const image_view"
     }
    ],
@@ -20853,7 +20853,7 @@
      "has": "\"id\": \"received_search\""
     },
     {
-     "at": "src/anim/kits/review/mail.ts:306",
+     "at": "src/anim/kits/review/mail.ts:364",
      "has": "const received_search"
     }
    ],
@@ -20885,7 +20885,7 @@
      "has": "\"id\": \"received_list\""
     },
     {
-     "at": "src/anim/kits/review/mail.ts:309",
+     "at": "src/anim/kits/review/mail.ts:368",
      "has": "const received_list"
     }
    ],
@@ -20917,7 +20917,7 @@
      "has": "\"id\": \"received_read\""
     },
     {
-     "at": "src/anim/kits/review/mail.ts:310",
+     "at": "src/anim/kits/review/mail.ts:371",
      "has": "const received_read"
     }
    ],
@@ -20948,11 +20948,11 @@
      "has": "\"id\": \"file_send\""
     },
     {
-     "at": "src/anim/kits/review/mail.ts:314",
+     "at": "src/anim/kits/review/mail.ts:375",
      "has": "const file_send"
     },
     {
-     "at": "src/anim/kits/review/mail.ts:436",
+     "at": "src/anim/kits/review/mail.ts:545",
      "has": "if (active(st, \"file_send\")) {"
     }
    ],
@@ -20980,7 +20980,7 @@
      "has": "(\"mail_tube\", &[\"received_search\","
     },
     {
-     "at": "src/anim/kits/review/mail.ts:314",
+     "at": "src/anim/kits/review/mail.ts:375",
      "has": "const file_send"
     }
    ],
@@ -21008,7 +21008,7 @@
      "has": "\"id\": \"doc_outline\""
     },
     {
-     "at": "src/anim/kits/review/desk.ts:341",
+     "at": "src/anim/kits/review/desk.ts:390",
      "has": "const doc_outline"
     }
    ],
@@ -21040,7 +21040,7 @@
      "has": "\"id\": \"doc_search\""
     },
     {
-     "at": "src/anim/kits/review/desk.ts:342",
+     "at": "src/anim/kits/review/desk.ts:391",
      "has": "const doc_search"
     }
    ],
@@ -21072,7 +21072,7 @@
      "has": "\"id\": \"doc_read\""
     },
     {
-     "at": "src/anim/kits/review/desk.ts:343",
+     "at": "src/anim/kits/review/desk.ts:392",
      "has": "const doc_read"
     }
    ],
@@ -21103,7 +21103,7 @@
      "has": "\"id\": \"listen_audio\""
     },
     {
-     "at": "src/anim/kits/review/desk.ts:345",
+     "at": "src/anim/kits/review/desk.ts:395",
      "has": "const listen_audio"
     }
    ],
@@ -21134,7 +21134,7 @@
      "has": "\"id\": \"describe_video\""
     },
     {
-     "at": "src/anim/kits/review/desk.ts:346",
+     "at": "src/anim/kits/review/desk.ts:396",
      "has": "const describe_video"
     }
    ],
@@ -21165,7 +21165,7 @@
      "has": "\"id\": \"describe_audio\""
     },
     {
-     "at": "src/anim/kits/review/desk.ts:347",
+     "at": "src/anim/kits/review/desk.ts:397",
      "has": "const describe_audio"
     }
    ],
@@ -21197,7 +21197,7 @@
      "has": "\"id\": \"search_video\""
     },
     {
-     "at": "src/anim/kits/review/desk.ts:348",
+     "at": "src/anim/kits/review/desk.ts:398",
      "has": "const search_video"
     }
    ],
@@ -21229,7 +21229,7 @@
      "has": "\"id\": \"search_audio\""
     },
     {
-     "at": "src/anim/kits/review/desk.ts:349",
+     "at": "src/anim/kits/review/desk.ts:399",
      "has": "const search_audio"
     }
    ],
@@ -21452,7 +21452,7 @@
      "has": "\"id\": \"draw\""
     },
     {
-     "at": "src/anim/kits/workshop/drafting.ts:212",
+     "at": "src/anim/kits/workshop/drafting.ts:225",
      "has": "draftMove("
     }
    ],
@@ -21483,7 +21483,7 @@
      "has": "\"id\": \"drawing_search\""
     },
     {
-     "at": "src/anim/kits/workshop/drafting.ts:213",
+     "at": "src/anim/kits/workshop/drafting.ts:225",
      "has": "draftMove("
     }
    ],
@@ -21514,7 +21514,7 @@
      "has": "\"id\": \"drawing_list\""
     },
     {
-     "at": "src/anim/kits/workshop/drafting.ts:214",
+     "at": "src/anim/kits/workshop/drafting.ts:225",
      "has": "draftMove("
     }
    ],
@@ -21546,7 +21546,7 @@
      "has": "\"id\": \"drawing_view\""
     },
     {
-     "at": "src/anim/kits/workshop/drafting.ts:215",
+     "at": "src/anim/kits/workshop/drafting.ts:225",
      "has": "draftMove("
     }
    ],
@@ -21578,7 +21578,7 @@
      "has": "\"id\": \"compose\""
     },
     {
-     "at": "src/anim/kits/workshop/synth.ts:154",
+     "at": "src/anim/kits/workshop/synth.ts:192",
      "has": "synthMove("
     }
    ],
@@ -21610,7 +21610,7 @@
      "has": "\"id\": \"song_search\""
     },
     {
-     "at": "src/anim/kits/workshop/synth.ts:155",
+     "at": "src/anim/kits/workshop/synth.ts:192",
      "has": "synthMove("
     }
    ],
@@ -21642,7 +21642,7 @@
      "has": "\"id\": \"song_list\""
     },
     {
-     "at": "src/anim/kits/workshop/synth.ts:156",
+     "at": "src/anim/kits/workshop/synth.ts:192",
      "has": "synthMove("
     }
    ],
@@ -21674,7 +21674,7 @@
      "has": "\"id\": \"song_open\""
     },
     {
-     "at": "src/anim/kits/workshop/synth.ts:157",
+     "at": "src/anim/kits/workshop/synth.ts:192",
      "has": "synthMove("
     }
    ],
@@ -21735,7 +21735,7 @@
      "has": "\"id\": \"artifact_create.typewriter\""
     },
     {
-     "at": "src/anim/kits/workshop/typewriter.ts:513",
+     "at": "src/anim/kits/workshop/typewriter.ts:733",
      "has": "seatedMove("
     }
    ],
@@ -21768,7 +21768,7 @@
      "has": "\"id\": \"artifact_create.whiteboard\""
     },
     {
-     "at": "src/anim/kits/workshop/whiteboard.ts:253",
+     "at": "src/anim/kits/workshop/whiteboard.ts:270",
      "has": "boardMove("
     }
    ],
@@ -21800,7 +21800,7 @@
      "has": "\"id\": \"artifact_view.typewriter\""
     },
     {
-     "at": "src/anim/kits/workshop/typewriter.ts:514",
+     "at": "src/anim/kits/workshop/typewriter.ts:733",
      "has": "seatedMove("
     }
    ],
@@ -21831,7 +21831,7 @@
      "has": "\"id\": \"artifact_view.whiteboard\""
     },
     {
-     "at": "src/anim/kits/workshop/whiteboard.ts:254",
+     "at": "src/anim/kits/workshop/whiteboard.ts:270",
      "has": "boardMove("
     }
    ],
@@ -21862,7 +21862,7 @@
      "has": "\"id\": \"artifact_str_replace.typewriter\""
     },
     {
-     "at": "src/anim/kits/workshop/typewriter.ts:515",
+     "at": "src/anim/kits/workshop/typewriter.ts:733",
      "has": "seatedMove("
     }
    ],
@@ -21894,7 +21894,7 @@
      "has": "\"id\": \"artifact_str_replace.whiteboard\""
     },
     {
-     "at": "src/anim/kits/workshop/whiteboard.ts:255",
+     "at": "src/anim/kits/workshop/whiteboard.ts:270",
      "has": "boardMove("
     }
    ],
@@ -21926,7 +21926,7 @@
      "has": "\"id\": \"artifact_insert.typewriter\""
     },
     {
-     "at": "src/anim/kits/workshop/typewriter.ts:516",
+     "at": "src/anim/kits/workshop/typewriter.ts:733",
      "has": "seatedMove("
     }
    ],
@@ -21957,7 +21957,7 @@
      "has": "\"id\": \"artifact_insert.whiteboard\""
     },
     {
-     "at": "src/anim/kits/workshop/whiteboard.ts:256",
+     "at": "src/anim/kits/workshop/whiteboard.ts:270",
      "has": "boardMove("
     }
    ],
@@ -21988,7 +21988,7 @@
      "has": "\"id\": \"artifact_list.typewriter\""
     },
     {
-     "at": "src/anim/kits/workshop/typewriter.ts:517",
+     "at": "src/anim/kits/workshop/typewriter.ts:733",
      "has": "seatedMove("
     }
    ],
@@ -22019,7 +22019,7 @@
      "has": "\"id\": \"artifact_list.whiteboard\""
     },
     {
-     "at": "src/anim/kits/workshop/whiteboard.ts:257",
+     "at": "src/anim/kits/workshop/whiteboard.ts:270",
      "has": "boardMove("
     }
    ],
@@ -22051,7 +22051,7 @@
      "has": "\"id\": \"artifact_export.typewriter\""
     },
     {
-     "at": "src/anim/kits/workshop/typewriter.ts:518",
+     "at": "src/anim/kits/workshop/typewriter.ts:733",
      "has": "seatedMove("
     }
    ],
@@ -22083,7 +22083,7 @@
      "has": "\"id\": \"artifact_export.whiteboard\""
     },
     {
-     "at": "src/anim/kits/workshop/whiteboard.ts:258",
+     "at": "src/anim/kits/workshop/whiteboard.ts:270",
      "has": "boardMove("
     }
    ],
@@ -24101,7 +24101,7 @@
    "text": "The chat turns unread; only worlds bound to a person show the system notification.",
    "impl": [
     {
-     "at": "src/panel/controller.ts:585",
+     "at": "src/panel/controller.ts:586",
      "has": "if (n.kind === \"engram\" && !this.ui.keyPerson) return;"
     }
    ],

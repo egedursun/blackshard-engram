@@ -251,6 +251,7 @@ export const LOCAL_RULES = {
   apiFunctionsMax: 128,
   titleMaxWords: 5,
   titleMaxChars: 80,
+  hookImagesKept: 500,
   tunnelCheckSeconds: 20,
   tunnelLogTailKb: 64,
   tunnelDnsSeconds: 5,
