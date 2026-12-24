@@ -8,6 +8,8 @@ mod integration {
     use crate::serve::store;
     use crate::testing::TestApp;
 
+    static ONE_AT_A_TIME: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
     struct World {
         t: TestApp,
         base: String,
@@ -86,6 +88,7 @@ mod integration {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn a_key_lists_reads_and_stops_only_the_background_commands_of_its_own_work() {
+        let _one = ONE_AT_A_TIME.lock().await;
         let w = World::new("controls-shells").await;
         let profile = w.t.profile.clone();
         let hub = w.t.state().tools_for(&profile).unwrap();
@@ -126,8 +129,9 @@ mod integration {
         assert_eq!(w.post(&w.other, &format!("/v1/shells/{}/stop", in_work.id), json!({})).await.0, 404);
         assert_eq!(w.post(&w.mine, &format!("/v1/shells/{}/stop", in_app.id), json!({})).await.0, 404);
         assert_eq!(w.post(&w.mine, &format!("/v1/shells/{}/stop", theirs.id), json!({})).await.0, 404);
+        let before = hub.jobs().view(&in_work.id).unwrap();
         let (status, stopped) = w.post(&w.mine, &format!("/v1/shells/{}/stop", in_work.id), json!({})).await;
-        assert_eq!((status, stopped["stopped"].clone()), (200, json!(true)));
+        assert_eq!((status, stopped["stopped"].clone()), (200, json!(true)), "{before:?} {said}");
         assert!(hub.jobs().view(&in_app.id).unwrap().status == "running", "the app's own command keeps running");
         assert_eq!(w.get("bsk_yanlis", "/v1/shells").await.0, 401);
         for job in [&in_chat, &in_app, &theirs] {
@@ -137,6 +141,7 @@ mod integration {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn a_key_reads_messages_and_stops_only_the_helpers_its_own_work_started() {
+        let _one = ONE_AT_A_TIME.lock().await;
         let w = World::new("controls-helpers").await;
         let data = w.t.data();
         {
@@ -175,6 +180,7 @@ mod integration {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn a_key_changes_the_status_of_its_own_tasks_only() {
+        let _one = ONE_AT_A_TIME.lock().await;
         let w = World::new("controls-tasks").await;
         let data = w.t.data();
         let make = |session: &str, title: &str| {
@@ -205,6 +211,7 @@ mod integration {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn a_key_rewinds_its_own_conversation_and_its_work_files_and_nothing_else() {
+        let _one = ONE_AT_A_TIME.lock().await;
         let w = World::new("controls-rewind").await;
         let data = w.t.data();
         let dir = crate::testing::TempDir::new("controls-rewind-files");
@@ -266,6 +273,7 @@ mod integration {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn a_key_edits_fills_and_deletes_only_the_writing_its_own_work_made() {
+        let _one = ONE_AT_A_TIME.lock().await;
         let w = World::new("controls-artifacts").await;
         let data = w.t.data();
         let make = |session: &str, kind: &str, content: &str| {
@@ -313,6 +321,7 @@ mod integration {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn a_key_lists_and_forgets_only_the_files_its_own_work_wrote() {
+        let _one = ONE_AT_A_TIME.lock().await;
         let w = World::new("controls-made").await;
         let data = w.t.data();
         let dir = crate::testing::TempDir::new("controls-made-files");
@@ -345,6 +354,7 @@ mod integration {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn the_specters_book_and_the_permission_rules_are_read_only_for_any_live_key() {
+        let _one = ONE_AT_A_TIME.lock().await;
         let w = World::new("controls-read").await;
         let data = w.t.data();
         crate::tools::computer::rules::add(&data, crate::tools::computer::rules::Kind::Shell, "git status", 50).unwrap();
