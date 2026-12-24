@@ -310,6 +310,19 @@ CREATE TABLE engram_messages (
 CREATE UNIQUE INDEX engram_messages_seen ON engram_messages(conversation_id, blackshard_id);
 ";
 
+const SCHEMA_ROOMS: &str = "
+CREATE TABLE engram_rooms (
+    world_id INTEGER NOT NULL REFERENCES worlds(id),
+    room_id TEXT NOT NULL,
+    chat_id TEXT NOT NULL,
+    conversation_id INTEGER NOT NULL REFERENCES conversations(id),
+    people TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (world_id, room_id)
+);
+CREATE INDEX engram_rooms_conversation ON engram_rooms(conversation_id, updated_at);
+";
+
 pub const MIGRATIONS: &[Migration] = &[
     Migration { version: 1, sql: SCHEMA_V1 },
     Migration { version: 2, sql: SCHEMA_CHAT },
@@ -343,6 +356,10 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration {
         version: 12,
         sql: SCHEMA_ENGRAM,
+    },
+    Migration {
+        version: 13,
+        sql: SCHEMA_ROOMS,
     },
 ];
 
@@ -591,6 +608,9 @@ mod tests {
             "files",
             "profiles",
             "robot_reads",
+            "engram_chats",
+            "engram_messages",
+            "engram_rooms",
         ] {
             let found: i64 = conn
                 .query_row("SELECT count(*) FROM sqlite_master WHERE name = ?1", [table], |r| r.get(0))

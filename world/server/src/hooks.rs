@@ -475,6 +475,10 @@ impl App {
         let Some(actor) = actor.filter(|_| self.is_open(job.world_id)) else {
             return Ok(decision(Reply::Run, lang));
         };
+        let stored = crate::mirror::room_id_of(&part.input).and_then(|id| crate::mirror::room(&self.db(), job.world_id, &id).ok().flatten());
+        if let Some(seats) = crate::mirror::seats(stored.as_ref(), &part.name, &part.input) {
+            self.body_seats(job.world_id, &call_id, seats);
+        }
         let Some(waiting) = self.body_tool(job.world_id, &actor, &job.id, job.title.as_deref(), &call_id, &mapped.rule) else {
             return Ok(decision(Reply::Run, lang));
         };

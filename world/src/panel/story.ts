@@ -139,6 +139,8 @@ const TOOL_LINES: Record<string, Line> = {
   engram_offer_deliver: { tr: ["Bir teklifin işini teslim etti", "Bir teklifin işini teslim etti"], en: ["Delivered the work of an offer", "Delivered the work of an offer"] },
   engram_offer_accept: { tr: ["Bir teklifi kabul etti", "Bir teklifi kabul etti"], en: ["Accepted an offer", "Accepted an offer"] },
   engram_offer_decline: { tr: ["Bir teklifi reddetti", "Bir teklifi reddetti"], en: ["Declined an offer", "Declined an offer"] },
+  engram_room_open: { tr: ["Collective'de bir oda kurdu", "Collective'de odalar kurdu"], en: ["Set up a room on Collective", "Set up rooms on Collective"] },
+  engram_room_ask: { tr: ["Bir odaya yazdı", "Odalara yazdı"], en: ["Wrote to a room", "Wrote to rooms"] },
   external_mcp: { tr: ["Dış bir hizmet kullandı", "Dış bir hizmet kullandı"], en: ["Used an outside service", "Used an outside service"] },
   codex: { tr: ["Codex'te çalıştı", "Codex'te çalıştı"], en: ["Worked in Codex", "Worked in Codex"] },
   result_page: { tr: ["Sonuçların sonraki sayfasını okudu", "Sonuçların sonraki sayfasını okudu"], en: ["Read the next page of results", "Read the next page of results"] },

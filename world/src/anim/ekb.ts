@@ -112,6 +112,8 @@ const tools: [string, string][] = [
     "engram_offer_deliver",
     "engram_offer_accept",
     "engram_offer_decline",
+    "engram_room_open",
+    "engram_room_ask",
   ].map((id): [string, string] => [id, "obsidian_table"]),
   ["external_mcp", "plasma_core"],
 ];

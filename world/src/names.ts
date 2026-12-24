@@ -247,6 +247,8 @@ export const TOOLS: Record<string, Name> = {
   engram_offer_deliver: { tr: "Teklifi teslim etme", en: "Deliver an offer" },
   engram_offer_accept: { tr: "Teklifi kabul etme", en: "Accept an offer" },
   engram_offer_decline: { tr: "Teklifi reddetme", en: "Decline an offer" },
+  engram_room_open: { tr: "Collective'de oda kurma", en: "Set up a room on Collective" },
+  engram_room_ask: { tr: "Odaya yazma", en: "Write to a room" },
   external_mcp: { tr: "Dış MCP aracı", en: "Outside MCP tool" },
   codex: { tr: "Codex", en: "Codex" },
   result_page: { tr: "Sonuç sayfası", en: "Result page" },

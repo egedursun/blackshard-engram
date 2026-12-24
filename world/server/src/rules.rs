@@ -70,6 +70,7 @@ pub struct Rules {
     pub hook_ack_grace_ms: u64,
     pub health_db_ms: u64,
     pub note_summaries: usize,
+    pub note_rooms: usize,
     pub page_default: usize,
     pub page_max: usize,
     pub attachments_max: usize,
@@ -230,6 +231,7 @@ pub const RULES: Rules = Rules {
     hook_ack_grace_ms: 100,
     health_db_ms: 1_000,
     note_summaries: 5,
+    note_rooms: 5,
     page_default: 20,
     page_max: 100,
     attachments_max: 10,
@@ -464,6 +466,9 @@ pub const COLLECTIVE_RESOURCE: &str = "collective";
 pub const COLLECTIVE_ROUTE: &str = "/api/collective/";
 pub const ENGRAM_FILES_ROUTE: &str = "/api/engram-files/";
 pub const CONTACT_TOOL: &str = "engram_contact";
+pub const ROOM_OPEN_TOOL: &str = "engram_room_open";
+pub const ROOM_ASK_TOOL: &str = "engram_room_ask";
+pub const ROOM_PEOPLE_MAX: usize = 9;
 pub const APP_PERSON_ROLE: &str = "app_person";
 pub const CHAT_ID_MAX: usize = 128;
 pub const MICRO_PER_CREDIT: f64 = 1_000_000.0;

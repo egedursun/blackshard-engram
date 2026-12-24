@@ -163,6 +163,8 @@
     {"id": "engram_offer_deliver", "group": "tool", "item": "obsidian_table", "turn": 3, "enter": 2.6, "exit": 2.6, "held": null},
     {"id": "engram_offer_accept", "group": "tool", "item": "obsidian_table", "turn": 2.8, "enter": 2.6, "exit": 2.6, "held": null},
     {"id": "engram_offer_decline", "group": "tool", "item": "obsidian_table", "turn": 2.6, "enter": 2.6, "exit": 2.6, "held": null},
+    {"id": "engram_room_open", "group": "tool", "item": "obsidian_table", "turn": 3.2, "enter": 2.6, "exit": 2.6, "held": null},
+    {"id": "engram_room_ask", "group": "tool", "item": "obsidian_table", "turn": 3.4, "enter": 2.6, "exit": 2.6, "held": null},
     {"id": "external_mcp", "group": "tool", "item": "plasma_core", "turn": 3.3, "enter": 1, "exit": 0.9, "held": null},
     {"id": "robot_dock_out", "group": "robot", "item": "robot_bay", "loop": 2, "exit": 0.4, "held": null},
     {"id": "robot_lift_up", "group": "robot", "item": "robot_bay", "loop": 4.6, "exit": 1.6, "held": null},

@@ -271,6 +271,12 @@ pub struct AnimationStart {
     pub item: Option<String>,
     pub start: i64,
     pub first_cycle_ms: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub people: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub lit: Option<Vec<u32>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
