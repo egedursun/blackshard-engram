@@ -947,13 +947,13 @@ async fn a_life_part_that_misses_the_note_leaves_its_activities_untold_for_the_n
     let id = seed(&sc, "plants", "self", false, true, now_ms());
     let job = sc.w.jobs(sc.world).into_iter().next().unwrap();
     let job = crate::store::JobRow { kind: JobKind::Trigger, ..job };
-    let missed = sc.w.app.note_with(&job, &[late_life]);
+    let missed = sc.w.app.note_with(&job, &[late_life]).await;
     assert!(!missed.contains("Bitki duvarını suladım."), "{missed}");
     assert!(
         crate::activity::untold(&sc.w.app.db(), sc.world).unwrap().iter().any(|d| d.id == id),
         "a part cut off by the second is not told"
     );
-    let note = sc.w.app.note_with(&job, crate::note::PARTS);
+    let note = sc.w.app.note_with(&job, crate::note::PARTS).await;
     assert!(note.contains("Bitki duvarını suladım."), "{note}");
     assert!(!crate::activity::untold(&sc.w.app.db(), sc.world).unwrap().iter().any(|d| d.id == id));
 }

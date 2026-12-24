@@ -265,6 +265,12 @@ fn a_lost_master_key_stops_the_start_loudly_before_anything_is_recovered() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_blackshard_with_another_hook_version_gets_the_warning_with_both_versions() {
+    let info = crate::hooks::tools().into_iter().find(|t| t.name == crate::hooks::INFO).unwrap();
+    assert_eq!(
+        info.input_schema["properties"]["protocol"]["type"], "integer",
+        "contract 1.1: {{ \"protocol\": 1 }}"
+    );
+    assert!(info.input_schema.get("required").is_none(), "an old BlackShard sends no input");
     let w = start().await;
     let (fake, c) = w.profile("ev").await;
     fake.send(crate::hooks::INFO, json!({ "protocol": 2 })).await.unwrap();
@@ -282,6 +288,26 @@ async fn a_blackshard_with_another_hook_version_gets_the_warning_with_both_versi
     assert_eq!(health["connections"][0]["blackshard_hook_protocol"], 2);
     let checks = crate::setup::checks_of(&w.app, c).await.unwrap();
     assert_eq!((checks.hook_protocol, checks.blackshard_hook_protocol), (1, Some(2)));
+    eventually("the version is saved", || {
+        store::connections(&w.app.db())
+            .unwrap()
+            .iter()
+            .any(|l| l.id == c && l.their_protocol == Some(2))
+    })
+    .await;
+    let reopened = crate::app::App::new(
+        crate::db::open(&w.app.data_dir.join(DB_FILE)).unwrap(),
+        &crate::vault::Memory::fresh(),
+        crate::testkit::quick(),
+        Arc::new(crate::log::Memory::default()),
+    )
+    .unwrap();
+    let again = reopened.connection_view(c);
+    assert_eq!(
+        (again.warning.map(|t| t.code), again.hooks),
+        (Some(crate::text::Code::HooksVersion), crate::protocol::HookState::Setup),
+        "the warning comes back after a restart"
+    );
     fake.send(crate::hooks::INFO, json!({ "protocol": 1 })).await.unwrap();
     assert!(w.app.connection_view(c).warning.is_none(), "a matching version clears it");
 }

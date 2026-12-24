@@ -102,7 +102,7 @@ export function StatusLayer() {
         <StatusCard
           name={name}
           photo={engram?.photo}
-          about={engram ? aboutEngram(engram, lang, c.now()) : undefined}
+          about={engram ? aboutEngram(engram, lang) : undefined}
           doing={doing.text}
           tone={doing.tone}
           waitingIcon={doing.robots ? "bot" : "lock"}
