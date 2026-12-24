@@ -5,12 +5,16 @@ import type { ModelSpec, Size } from "../spec";
 import { arcShell, band, clearGlass, crispLathe, disc, glowMat, hash, many, merged, projectionBack, screenMat, type Inst } from "./parts";
 import { TONES } from "../../scene/theme";
 
-export const CABIN = { height: 2.12, base: 0.08, opening: 0.8, ringY: 1.84, screenY: 1.52 };
+export const CABIN = { height: 2.12, base: 0.08, opening: 0.8, ringY: 1.84, screenY: 1.52, wall: 0.035, rim: 0.03 };
 export const HELIX = { from: 0.3, to: 1.86, radius: 0.16, turns: 2.6, steps: 30, spin: 0.35, tubeR: 0.29, capY: 2.0 };
 export const OBSIDIAN = { radius: 0.7, top: 0.05, chairGap: 0.17 };
 export const SOFA = { seat: 0.42, back: 0.82, arm: 0.62 };
 
 export const ARC_PROXY = { chord: 0.1, thick: 0.02 };
+
+export function cabinInner(w: number, d: number): number {
+  return Math.min(w, d) / 2 - CABIN.wall - ARC_PROXY.thick / 2;
+}
 
 function arcProxy(r: number, h: number, start: number, length: number): number[][] {
   const n = Math.max(1, Math.ceil((r * length) / ARC_PROXY.chord));
@@ -38,7 +42,7 @@ function scanCabin(s: Size): THREE.Group {
   block(g, r * 2, K.base, r * 2, M.shell(), [0, 0, 0], { name: "cabin.base" });
   put(g, G.cyl(r - 0.1, r - 0.1, 0.008, 40), M.shade(), [0, K.base + 0.004, 0], { name: "cabin.pad" });
   put(g, band(r - 0.1, 0.006, 0.014), glowMat(C.glow), [0, K.base + 0.006, 0], { name: "glow.pad" });
-  const wallR = r - 0.03;
+  const wallR = Math.min(s.w, s.d) / 2 - K.wall;
   const h = K.height - K.base;
   const y = K.base + h / 2;
   put(g, arcShell(wallR, h, Math.PI / 2, Math.PI), mat(TONES.parts.smokedGlass, { rough: 0.2, opacity: 0.5, side: THREE.DoubleSide }), [0, y, 0], { name: "cabin.shell" }).userData.boxes = arcProxy(wallR, h, Math.PI / 2, Math.PI);
@@ -75,7 +79,7 @@ function scanCabin(s: Size): THREE.Group {
   put(g, G.circle(wallR - 0.06, 40), glowMat(C.glowSoft), [0, K.height - 0.001, 0], { rot: [Math.PI / 2, 0, 0], name: "glow.top" });
   put(g, band(wallR - 0.05, 0.022, 0.018), glowMat(C.glow), [0, K.ringY, 0], { name: "glow.scan" });
   for (const [ry, c] of [[K.base + 0.2, C.violet], [K.height - 0.06, C.glow]] as const) put(g, band(wallR - 0.012, 0.01, 0.01), glowMat(c), [0, ry, 0], { name: "glow.cabin.ring" });
-  put(g, band(wallR, 0.03, 0.03), M.steel(), [0, K.height - 0.015, 0], { name: "cabin.rim" });
+  put(g, band(wallR, K.rim, K.rim), M.steel(), [0, K.height - K.rim / 2, 0], { name: "cabin.rim" });
   const sx = s.w / 2 - 0.12;
   const sz = s.d / 2 - 0.08;
   block(g, 0.036, K.screenY - K.base - 0.06, 0.036, M.steel(), [sx + 0.05, K.base, sz - 0.03], { name: "cabin.screen.post" });

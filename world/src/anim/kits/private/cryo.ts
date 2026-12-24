@@ -13,10 +13,21 @@ export const CRYO = {
   floor: CRYO_PLATFORM + 0.065,
   dip: 0,
   climbTo: 0.14,
-  reach: 2.5,
+  rest: [0.17, 0.04, 0.88] as [number, number, number],
+  stretch: {
+    shoulder: [0.178, -0.005, 1.43],
+    keys: [
+      [0.17, 0.04, 0.88, 0.2, 0, 1.16],
+      [0.13, 0.24, 1.06, 0.18, 0.08, 1.16],
+      [0.1, 0.2, 1.38, 0.13, 0.17, 1.15],
+      [0.06, 0.14, 1.7, 0.12, 0.24, 1.42],
+      [0.07, 0.03, 1.93, 0.2, 0.12, 1.66],
+    ],
+  },
   arms: 0.3,
-  edge: 0.8,
-  inner: 0.1,
+  cutArms: 0.55,
+  edge: 0.76,
+  lane: 0.07,
   turn: -0.18,
   ramp: [0.1, 0.6] as [number, number],
   inEnter: 4.4,
@@ -29,7 +40,8 @@ export const CRYO = {
   exitMarks: [0, 0.2, 0.32, 0.66, 1],
   cutMarks: [0, 0.02, 0.03, 0.55, 1],
   outEnterMarks: [0, 0.14, 0.55, 1],
-  outLoopMarks: [0, 1.4, 2.2, 3.4],
+  outLoopMarks: [0, 1.2, 2.2, 3.4],
+  twist: 0.22,
   outExitMarks: [0, 0.12, 0.26, 0.64, 1],
   outCutMarks: [0, 0.02, 0.03, 0.55, 1],
   fog: 0.36,
@@ -40,7 +52,7 @@ export const CRYO = {
   steam: 10,
 };
 
-type Geo = { s: Spot; edge: { x: number; y: number }; inner: { x: number; y: number }; out: number; inward: number; face: number };
+type Geo = { s: Spot; edge: { x: number; y: number }; inner: { x: number; y: number }; climb: { x: number; y: number }; out: number; inward: number; face: number };
 
 export function doorTurn(place: Pick<Placement, "x" | "z" | "yaw">): number {
   const [ax, az] = placeWorld(place, 0, 0);
@@ -54,9 +66,9 @@ function cryoGeo(ctx: Ctx): Geo {
   const [cx, cz] = placeWorld(s.place, 0, 0);
   const [ox, oz] = placeWorld(s.place, -d, 1);
   const out = Math.atan2(ox - cx, oz - cz);
-  const edge = pt(s.pose.x + Math.sin(out) * CRYO.edge, s.pose.y + Math.cos(out) * CRYO.edge);
-  const inner = pt(s.pose.x + Math.sin(s.poseLook) * CRYO.inner, s.pose.y + Math.cos(s.poseLook) * CRYO.inner);
-  return { s, edge, inner, out, inward: out + Math.PI, face: CAMERA_HEADING + CRYO.turn };
+  const [lx, lz] = placeWorld(s.place, 0, CRYO.lane);
+  const at = (r: number) => pt(lx + Math.sin(out) * r, lz + Math.cos(out) * r);
+  return { s, edge: at(CRYO.edge), inner: pt(cx, cz), climb: at(CRYO.climbTo), out, inward: out + Math.PI, face: CAMERA_HEADING + CRYO.turn };
 }
 
 function climbStep(a: Frame, b: Frame, k: number, up: boolean): Frame {
@@ -68,33 +80,51 @@ function climbStep(a: Frame, b: Frame, k: number, up: boolean): Frame {
   return f;
 }
 
-function relaxed(g: Geo, t: number, heading = g.face): Frame {
-  const f = stand(g.inner, heading, t, CRYO.floor);
+function tuck(f: Frame): Frame {
+  const y = f.rootY ?? 0;
+  const [sx, sz, sy] = CRYO.rest;
+  reachTo(f, "L", near(f, -sx, sz, y + sy), 1, { elbow: [0.25, -1, -0.5] });
+  reachTo(f, "R", near(f, sx, sz, y + sy), 1, { elbow: [-0.25, -1, -0.5] });
   return f;
+}
+
+function relaxed(g: Geo, t: number, heading = g.face): Frame {
+  return tuck(stand(g.inner, heading, t, CRYO.floor));
 }
 
 function frozen(g: Geo, t: number, k = 1): Frame {
   const f = relaxed(g, t);
   const q = smooth(clamp01(k));
-  const y = CRYO.floor - CRYO.dip;
-  reachTo(f, "L", near(f, -0.2 - 0.02 * q, 0.05 + 0.02 * q, y + 0.92), 1, { elbow: [1, -1, -0.2] });
-  reachTo(f, "R", near(f, 0.2 + 0.02 * q, 0.05 + 0.02 * q, y + 0.92), 1, { elbow: [-1, -1, -0.2] });
   nudge(f.body, "neck", 0.04 * q);
   nudge(f.body, "head", 0.03 * q);
   f.lids = q;
   return f;
 }
 
+function curve(keys: number[][], u: number): number[] {
+  const n = keys.length - 1;
+  const x = clamp01(u) * n;
+  const i = Math.min(n - 1, Math.floor(x));
+  const k = x - i;
+  const p0 = keys[Math.max(0, i - 1)];
+  const p1 = keys[i];
+  const p2 = keys[i + 1];
+  const p3 = keys[Math.min(n, i + 2)];
+  return p1.map((_, j) => 0.5 * (2 * p1[j] + (p2[j] - p0[j]) * k + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * k * k + (3 * p1[j] - p0[j] - 3 * p2[j] + p3[j]) * k * k * k));
+}
+
 function stretching(g: Geo, t: number, k: number): Frame {
   const f = relaxed(g, t);
-  const up = Math.sin(Math.PI * clamp01(k));
+  const up = clamp01(k);
   const y = CRYO.floor - CRYO.dip;
-  const a = up * CRYO.reach;
-  const side = (s: number) => near(f, s * (0.2 - 0.06 * (1 - Math.cos(a))), 0.05 + 0.28 * Math.sin(a), y + 1.42 - 0.5 * Math.cos(a));
-  reachTo(f, "L", side(-1), 1, { elbow: [0.4, -1 + up, -0.2 + 0.6 * up] });
-  reachTo(f, "R", side(1), 1, { elbow: [-0.4, -1 + up, -0.2 + 0.6 * up] });
+  const S = CRYO.stretch;
+  const [x, z, h, ex, ez, eh] = curve(S.keys, up);
+  const pole = (side: number): [number, number, number] => [side * (ex - S.shoulder[0]), eh - S.shoulder[2], ez - S.shoulder[1]];
+  reachTo(f, "L", near(f, -x, z, y + h), 1, { elbow: pole(1) });
+  reachTo(f, "R", near(f, x, z, y + h), 1, { elbow: pole(-1) });
   nudge(f.body, "spine", -0.03 * up);
   nudge(f.body, "chest", -0.04 * up);
+  nudge(f.body, "head", -0.06 * up);
   return f;
 }
 
@@ -103,21 +133,22 @@ function walkIn(g: Geo, t: number, k: number, seconds: number): Frame {
   return step(stand(g.s.stand, g.s.look, t), stand(g.edge, g.inward, t), k);
 }
 
-function walkOut(g: Geo, t: number, k: number, seconds: number): Frame {
+function walkOut(g: Geo, t: number, k: number, seconds: number, tucked = false): Frame {
   void seconds;
-  return step(stand(g.edge, g.out, t), stand(g.s.stand, g.s.look, t), k);
+  const edge = stand(g.edge, g.out, t);
+  return step(tucked ? tuck(edge) : edge, stand(g.s.stand, g.s.look, t), k);
 }
 
 function turnIn(g: Geo, t: number, k: number, from: number, to: number): Frame {
   return step(relaxed(g, t, from), relaxed(g, t, to), k);
 }
 
-function leave(g: Geo, t: number, k: number, marks: number[], seconds: number, from: Frame): Frame {
+function leave(g: Geo, t: number, k: number, marks: number[], seconds: number, from: Frame, arms = CRYO.arms): Frame {
   const q = seg(k, marks);
   const quick = marks[2] - marks[1] < 0.05;
-  const inside = stand(g.inner, quick ? g.face : g.out, t, CRYO.floor);
-  const base = q.i === 0 || (q.i === 1 && quick) ? relaxed(g, t) : q.i === 1 ? turnIn(g, t, q.k, g.face, g.out) : q.i === 2 ? climbStep(inside, stand(g.edge, g.out, t), q.k, false) : walkOut(g, t, q.k, seconds * (marks[4] - marks[3]));
-  const w = Math.max(marks[2], CRYO.arms);
+  const inside = tuck(stand(g.inner, quick ? g.face : g.out, t, CRYO.floor));
+  const base = q.i === 0 || (q.i === 1 && quick) ? relaxed(g, t) : q.i === 1 ? turnIn(g, t, q.k, g.face, g.out) : q.i === 2 ? climbStep(inside, tuck(stand(g.edge, g.out, t)), q.k, false) : walkOut(g, t, q.k, seconds * (marks[4] - marks[3]), true);
+  const w = Math.max(marks[2], arms);
   return k < w ? blend(from, base, smooth(k / w)) : base;
 }
 
@@ -125,13 +156,14 @@ function cryoInFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const g = cryoGeo(ctx);
   if (phase === "loop") return frozen(g, 0);
   const edgeIn = stand(g.edge, g.inward, t);
-  const center = stand(pt(g.inner.x + Math.sin(g.out) * CRYO.climbTo, g.inner.y + Math.cos(g.out) * CRYO.climbTo), g.inward, t, CRYO.floor);
+  const edgeT = tuck(stand(g.edge, g.inward, t));
+  const center = tuck(stand(g.climb, g.inward, t, CRYO.floor));
   if (phase === "enter") {
     const m = CRYO.inMarks;
     const q = seg(t / CRYO.inEnter, m);
     if (q.i === 0) return walkIn(g, t, q.k, CRYO.inEnter * (m[1] - m[0]));
-    if (q.i === 1) return edgeIn;
-    if (q.i === 2) return climbStep(edgeIn, center, q.k, true);
+    if (q.i === 1) return blend(edgeIn, edgeT, smooth(q.k));
+    if (q.i === 2) return climbStep(edgeT, center, q.k, true);
     if (q.i === 3) return step(center, relaxed(g, t), q.k);
     if (q.i === 4) return relaxed(g, t);
     return frozen(g, t, q.k);
@@ -145,36 +177,47 @@ function cryoInFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
     if (sk < m[2]) return walkOut(g, t, k, CRYO.inExit);
     if (sk < m[3]) {
       const q = seg(k, [0, 0.45, 1]);
-      if (q.i === 0) return climbStep(blend(from, center, smooth(q.k)), edgeIn, q.k, false);
-      return walkOut(g, t, q.k, CRYO.inExit * 0.55);
+      if (q.i === 0) return climbStep(blend(from, center, smooth(q.k)), edgeT, q.k, false);
+      return walkOut(g, t, q.k, CRYO.inExit * 0.55, true);
     }
     return leave(g, t, k, CRYO.cutMarks, CRYO.inExit, from);
   }
   return leave(g, t, t / CRYO.inExit, CRYO.exitMarks, CRYO.inExit, from);
 }
 
+function outUp(t: number): number {
+  const q = seg(t, CRYO.outLoopMarks);
+  return q.i === 0 ? smooth(q.k) : q.i === 2 ? 1 - smooth(q.k) : 1;
+}
+
+function outTwist(t: number): number {
+  const q = seg(t, CRYO.outLoopMarks);
+  return q.i === 1 ? Math.sin(Math.PI * q.k) : 0;
+}
+
+function awake(g: Geo, t: number, up: number, twist: number): Frame {
+  const f = stretching(g, t, up);
+  nudge(f.body, "chest", 0, CRYO.twist * twist, 0);
+  nudge(f.body, "head", 0, -1.2 * CRYO.twist * twist, 0);
+  return f;
+}
+
 function cryoOutFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const g = cryoGeo(ctx);
-  if (phase === "loop") {
-    const q = seg(t, CRYO.outLoopMarks);
-    if (q.i === 0) return stretching(g, t, q.k);
-    if (q.i === 1) {
-      const f = stretching(g, t, 0);
-      nudge(f.body, "chest", 0, 0.25 * Math.sin(Math.PI * q.k), 0);
-      nudge(f.body, "head", 0, -0.3 * Math.sin(Math.PI * q.k), 0);
-      return f;
-    }
-    return stretching(g, t, q.k);
-  }
+  if (phase === "loop") return awake(g, t, outUp(t), outTwist(t));
   if (phase === "enter") {
     const q = seg(t / CRYO.outEnter, CRYO.outEnterMarks);
     if (q.i === 0) return frozen(g, 0);
     if (q.i === 1) return frozen(g, t, 1 - 0.25 * smooth(q.k));
     return blend(frozen(g, t, 0.75), stretching(g, t, 0), smooth(q.k));
   }
-  const from = info.from ?? stretching(g, t, 0);
   const k = t / CRYO.outExit;
-  return leave(g, t, k, info.cut ? CRYO.outCutMarks : CRYO.outExitMarks, CRYO.outExit, from);
+  const st = info.stopped;
+  const lt = st && st.phase === "loop" ? st.t : null;
+  const span = info.cut ? CRYO.cutArms : CRYO.arms;
+  const drop = 1 - smooth(clamp01(k / span));
+  const from = lt !== null ? awake(g, t, outUp(lt) * drop, outTwist(lt) * drop) : info.from ?? stretching(g, t, 0);
+  return leave(g, t, k, info.cut ? CRYO.outCutMarks : CRYO.outExitMarks, CRYO.outExit, from, span);
 }
 
 function leaveDoor(k: number, marks: number[]): number {
@@ -298,7 +341,8 @@ const allow = [
 ];
 
 function inside(s: Spot) {
-  return { x: s.pose.x + Math.sin(s.poseLook) * CRYO.inner, y: s.pose.y + Math.cos(s.poseLook) * CRYO.inner, heading: CAMERA_HEADING + CRYO.turn };
+  const [x, y] = placeWorld(s.place, 0, 0);
+  return { x, y, heading: CAMERA_HEADING + CRYO.turn };
 }
 
 export const CRYO_KITS: Kit[] = [

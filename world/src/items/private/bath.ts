@@ -11,7 +11,12 @@ export const SHOWER_TRAY = 0.08;
 export const SHOWER_H = 2.4;
 export const CABIN_H = 2.15;
 export const WC_HEADER = 0.2;
-export const SHOWER_HEAD = { r: 0.17, back: 0.16, drop: 0.11 };
+export const SHOWER_HEAD = { r: 0.17, back: 0.16, drop: 0.11, t: 0.035, rain: 0.02 };
+export const SHOWER_WALL = { post: 0.045, glass: 0.012, frost: 0.012, frostT: 0.6 };
+export const SHOWER_INSET = SHOWER_WALL.post / 2 + SHOWER_WALL.frost + (SHOWER_WALL.glass * SHOWER_WALL.frostT) / 2;
+export const SHOWER_CEILING = SHOWER_H - SHOWER_HEAD.drop - SHOWER_HEAD.rain - 0.003;
+export const WC = { post: 0.05, wall: 0.014, bowlD: 0.56, bowlBack: 0.17 };
+export const WC_INSET = WC.post / 2 + WC.wall / 2;
 export const WC_GLASS = { rest: 0.85, door: 0.88 };
 export const WC_LAMP = { w: 0.17, h: 0.07, x: 0.28 };
 export const WASHER_H = 0.85;
@@ -99,7 +104,7 @@ function shower(s: Size): THREE.Group {
   put(g, G.circle(0.06, 24), M.steel(), [0, SHOWER_TRAY + 0.002, 0], { rot: [-Math.PI / 2, 0, 0], name: "shower.drain" });
   block(g, s.w - 0.1, 0.012, 0.014, M.glow(C.sky, 1.4), [0, 0.035, hd - 0.004], { name: "glow.shower.front" });
   block(g, 0.014, 0.012, s.d - 0.1, M.glow(C.sky, 1.4), [hw - 0.004, 0.035, 0], { name: "glow.shower.side" });
-  const p = 0.045;
+  const p = SHOWER_WALL.post;
   const corners: [number, number][] = [
     [-hw + p / 2, -hd + p / 2],
     [hw - p / 2, -hd + p / 2],
@@ -113,23 +118,25 @@ function shower(s: Size): THREE.Group {
   const hz = -SHOWER_HEAD.back;
   const hy = SHOWER_H - SHOWER_HEAD.drop;
   block(g, 0.03, SHOWER_HEAD.drop - 0.05, 0.03, M.chrome(), [0, hy + 0.02, hz], { name: "shower.stem" });
-  put(g, G.cyl(SHOWER_HEAD.r, SHOWER_HEAD.r, 0.035, 32), shell, [0, hy, hz], { name: "shower.head" });
-  put(g, G.cyl(SHOWER_HEAD.r - 0.03, SHOWER_HEAD.r - 0.03, 0.006, 32), M.glow(C.sky, 1.3), [0, hy - 0.02, hz], { name: "glow.shower.rain" });
+  put(g, G.cyl(SHOWER_HEAD.r, SHOWER_HEAD.r, SHOWER_HEAD.t, 32), shell, [0, hy, hz], { name: "shower.head" });
+  put(g, G.cyl(SHOWER_HEAD.r - 0.03, SHOWER_HEAD.r - 0.03, 0.006, 32), M.glow(C.sky, 1.3), [0, hy - SHOWER_HEAD.rain, hz], { name: "glow.shower.rain" });
   put(g, G.cyl(SHOWER_HEAD.r - 0.05, SHOWER_HEAD.r - 0.05, 0.006, 32), mat(TONES.bath.showerHead, { rough: 0.3 }), [0, hy + 0.02, hz], { name: "shower.headtop" });
   const gy = SHOWER_TRAY + 0.01;
   const gh = SHOWER_H - 0.07 - gy;
   const glass = showerGlass();
   const frost = frostMat();
-  const t = 0.012;
+  const t = SHOWER_WALL.glass;
+  const ft = t * SHOWER_WALL.frostT;
+  const fz = p / 2 + SHOWER_WALL.frost;
   const band0 = 0.85;
   const bandH = 0.9;
   for (const sz of [-1, 1]) {
     block(g, s.w - 2 * p, gh, t, glass, [0, gy, sz * (hd - p / 2)], { name: "shower.glass" });
-    block(g, s.w - 2 * p, bandH, t * 0.6, frost, [0, band0, sz * (hd - p / 2 - 0.012)], { name: "shower.frost" });
+    block(g, s.w - 2 * p, bandH, ft, frost, [0, band0, sz * (hd - fz)], { name: "shower.frost" });
   }
   for (const sx of [-1, 1]) {
     block(g, t, gh, s.d - 2 * p, glass, [sx * (hw - p / 2), gy, 0], { name: "shower.glass" });
-    block(g, t * 0.6, bandH, s.d - 2 * p, frost, [sx * (hw - p / 2 - 0.012), band0, 0], { name: "shower.frost" });
+    block(g, ft, bandH, s.d - 2 * p, frost, [sx * (hw - fz), band0, 0], { name: "shower.frost" });
   }
   block(g, 0.02, gh, 0.03, M.chrome(), [0.05, gy, hd - p / 2], { name: "shower.doorframe" });
   block(g, 0.022, 0.5, 0.022, M.chrome(), [0.12, 0.85, hd - p / 2 + 0.018], { name: "shower.handle" });
@@ -191,13 +198,13 @@ function toilet(s: Size): THREE.Group {
   const hw = s.w / 2;
   const hd = s.d / 2;
   block(g, s.w, 0.04, s.d, M.panel(), [0, 0, 0], { r: 0.015, name: "wc.floor" });
-  const p = 0.05;
+  const p = WC.post;
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) block(g, p, CABIN_H - 0.04, p, shell, [sx * (hw - p / 2), 0.04, sz * (hd - p / 2)], { r: 0.01, name: "wc.post" });
   block(g, s.w, 0.08, s.d, shell, [0, CABIN_H, 0], { r: 0.02, name: "wc.roof" });
   const frost = mat(TONES.bath.frostPanel, { rough: 0.55, opacity: WC_GLASS.rest });
   const gy = 0.06;
   const gh = CABIN_H - gy;
-  const t = 0.014;
+  const t = WC.wall;
   const doorW = 0.78;
   block(g, s.w - 2 * p, gh, t, frost, [0, gy, -hd + p / 2], { name: "wc.wall" });
   for (const sx of [-1, 1]) block(g, t, gh, s.d - 2 * p, frost, [sx * (hw - p / 2), gy, 0], { name: "wc.wall" });
@@ -225,8 +232,8 @@ function toilet(s: Size): THREE.Group {
   const white = M.white();
   block(g, 0.44, 0.62, 0.15, white, [0, 0.04, -hd + p + 0.09], { name: "wc.cistern" });
   block(g, 0.13, 0.008, 0.07, M.chrome(), [0, 0.66, -hd + p + 0.09], { name: "wc.flush" });
-  const bowlD = 0.56;
-  const bowlZ = -hd + p + 0.17 + bowlD / 2;
+  const bowlD = WC.bowlD;
+  const bowlZ = -hd + p + WC.bowlBack + bowlD / 2;
   block(g, 0.28, 0.22, bowlD - 0.14, white, [0, 0.04, bowlZ - 0.04], { name: "wc.bowl" });
   block(g, 0.38, 0.14, bowlD, white, [0, 0.26, bowlZ], { name: "wc.bowl" });
   block(g, 0.22, 0.004, bowlD - 0.24, mat(T.water, { rough: 0.05 }), [0, 0.4, bowlZ + 0.02], { sharp: true, name: "wc.water" });
