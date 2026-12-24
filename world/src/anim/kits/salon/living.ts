@@ -4,7 +4,7 @@ import { fade, fxMat } from "../../../fx/glow";
 import { LOUNGE_TABLE_H, PLANT_HOLDER, PLANT_WALL_H, PUZZLE_AT } from "../../../items/salon";
 import { clonePose, dirToWorld, type Frame } from "../../frame";
 import { nudge } from "../../stance";
-import { add3, body, bump, held, lerp3, spotOf, wave } from "../kit";
+import { add3, body, bump, CAMERA_HEADING, held, lerp3, spotOf, wave } from "../kit";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot } from "../types";
 import { bow, FADE, fadeIn, grip, inStep, own, pivot, posed, show, sm, stepped, turned } from "./common";
 
@@ -29,10 +29,11 @@ export const STARGAZE = {
   loop: 4.4,
   exit: 1.2,
   glass: 0.031,
-  palm: { up: 1.42, side: -0.16 },
-  fog: { up: 1.5, side: 0.16, r: 0.17 },
+  palm: { up: 1.42, side: 0.1 },
+  fog: { up: 1.5, side: 0.24, r: 0.17 },
   star: 0.1,
-  gaze: { x: -8, side: 3.5 },
+  gaze: { yaw: -0.3, out: 3, up: 2.7 },
+  turn: 0.7,
   lean: { yaw: -0.12, roll: -0.1 },
 };
 
@@ -53,7 +54,7 @@ export const PLANTS = {
   squeeze: 0.45,
   spray: [0, 1.9] as [number, number],
   wipe: [2.0, 3.9] as [number, number],
-  leaf: { x: 0.45, y: 1.3, z: 0.16 },
+  leaf: { x: 0.32, y: 1.3, z: 0.16 },
   stroke: 0.05,
   puffs: 6,
 };
@@ -211,11 +212,20 @@ export function fogCenter(f: Pick<Frame, "y">): Vec3 {
   return [STARGAZE.glass, STARGAZE.fog.up, f.y + STARGAZE.fog.side];
 }
 
+export function toward(heading: number, amount: number): number {
+  const gap = Math.atan2(Math.sin(CAMERA_HEADING - heading), Math.cos(CAMERA_HEADING - heading));
+  return heading + Math.sign(gap) * Math.min(Math.abs(gap), amount);
+}
+
 function stargazeFrame(ctx: Ctx, phase: Phase, t: number): Frame {
   const s = spotOf(ctx);
   const S = STARGAZE;
+  const h = toward(s.poseLook, S.turn);
   const f = stepped(s, 0, t);
-  const out: Vec3 = [S.gaze.x, 1.6, f.y + S.gaze.side];
+  const k = phase === "enter" ? sm(t, 0, S.enter * 0.7) : phase === "exit" ? 1 - sm(t, S.exit * 0.3, S.exit) : 1;
+  pivot(f, s.poseLook, h, k);
+  const fw = { x: Math.sin(h + S.gaze.yaw), y: Math.cos(h + S.gaze.yaw) };
+  const out: Vec3 = [f.x + fw.x * S.gaze.out, S.gaze.up, f.y + fw.y * S.gaze.out];
   const palm: Vec3 = [S.glass + 0.05, S.palm.up, f.y + S.palm.side];
   const on = phase === "enter" ? sm(t, 0.2, S.enter) : phase === "exit" ? 1 - sm(t, 0, S.exit * 0.8) : 1;
   let p = palm;
@@ -232,7 +242,7 @@ function stargazeFrame(ctx: Ctx, phase: Phase, t: number): Frame {
     const tip: Vec3 = [S.glass + 0.075, fc[1] + v * S.star, fc[2] + u * S.star];
     p = lerp3(palm, tip, draw);
     wrist = lerp3(wrist, [-0.2, 0, 0], draw);
-    f.look = { p: near > 0.3 ? fc : out, w: 0.9 };
+    f.look = { p: out, w: 0.9 };
   }
   if (on > 0.001) f.hands.R = grip(p, { w: on, elbow: [-0.6, -0.8, -0.4], wrist });
   return f;
@@ -246,7 +256,8 @@ export const stargaze: MoveDef = {
   enter: STARGAZE.enter,
   loop: STARGAZE.loop,
   exit: STARGAZE.exit,
-  facing: "pose",
+  facing: "item",
+  face: 1,
   allow: [{ body: /^hand\.[LR]$/, part: /^glasswall\.pane$/ }],
   frame: stargazeFrame,
 };
@@ -302,7 +313,7 @@ function plantsLoop(s: Spot, t: number): Frame {
   const restR = body(f, [-0.2, 0.9 + f.body.hips[1], 0.06]);
   f.hands.R = grip(lerp3(restR, leaf, wipe), { w: wipe, elbow: [-0.8, -1, -0.2], wrist: [-0.4 * wipe, 0, 0] });
   const front = s.model(P.leaf.x, P.leaf.y, P.leaf.z);
-  f.look = { p: wipe > 0.2 ? leaf : front, w: 0.8 * Math.max(aim, wipe, 0.4) };
+  f.look = { p: wipe > 0.2 ? leaf : front, w: (0.8 - 0.35 * wipe) * Math.max(aim, wipe, 0.4) };
   f.held = [held("spray", null, 1, { at: add3(p, [0, P.grip, 0]), rot: [0.35 * aim, 0, 0] })];
   return f;
 }
@@ -347,6 +358,7 @@ export const plants: MoveDef = {
   loop: PLANTS.loop,
   exit: PLANTS.exit,
   facing: "pose",
+  face: 1,
   allow: [
     { body: /^hand\.R$/, part: /^plantwall\.(leaves|mat)$/ },
     { body: /^hand\.L$/, part: /^(fx\.bottle|plantwall\.(holder|holderpost|leaves))$/ },
@@ -463,6 +475,7 @@ export const puzzle: MoveDef = {
   loop: PUZZLE.loop,
   exit: PUZZLE.exit,
   facing: "pose",
+  face: 1,
   allow: [{ body: /^hand\.[LR]$/, part: /^(puzzle\.cube|puzzle\.tray)$/ }],
   frame: puzzleFrame,
 };

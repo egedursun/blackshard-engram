@@ -3,7 +3,7 @@ import type { Vec3 } from "../../../character/pose";
 import { fxMat } from "../../../fx/glow";
 import { palmWorld } from "../../../fx/held";
 import { WHITEBOARD } from "../../../items/command/atolye";
-import { forwardOf } from "../../../layout";
+import { forwardOf, rightOf } from "../../../layout";
 import type { Frame } from "../../frame";
 import { smooth } from "../../sequence";
 import { spot } from "../../spots";
@@ -19,6 +19,9 @@ export const WB = {
   enter: 0.8,
   exit: 0.8,
   gap: 0.28,
+  turn: -0.4,
+  pivot: 0.18,
+  face: 1.5,
   shift: -0.1,
   write: 0.2,
   tip: 0.075,
@@ -33,11 +36,11 @@ export const WB = {
   pink: "#f472b6",
   red: "#ff5f7e",
   amber: "#fbbf24",
-  create: { loop: 3.4, draw: [0.55, 2.8] as [number, number], fade: 0.4 },
-  view: { loop: 3.6, color: "#fbbf24", box: [0.42, 0.28] as [number, number], targets: [[-0.5, CY + 0.24], [0.02, CY + 0.24], [0.02, CY - 0.18], [0.52, CY - 0.18]] as [number, number][] },
+  create: { loop: 3.4, look: 0.65, draw: [0.55, 2.8] as [number, number], fade: 0.4 },
+  view: { loop: 3.6, look: 0.55, color: "#fbbf24", box: [0.42, 0.28] as [number, number], targets: [[-0.5, CY + 0.24], [0.02, CY + 0.24], [0.02, CY - 0.18], [0.52, CY - 0.18]] as [number, number][] },
   replace: { loop: 3.0, strike: [0.4, 0.95] as [number, number], veil: [0.95, 1.35] as [number, number], write: [1.3, 2.45] as [number, number], old: [0.12, CY + 0.12, 0.22] as [number, number, number], fresh: [-0.14, CY + 0.12] as [number, number] },
-  insert: { loop: 3.6, write: [0.45, 1.35] as [number, number], stick: 1.85, magnet: 2.45, back: 3.1, card: [-0.2, CY + 0.04] as [number, number], press: 0.05, hold: [-0.12, 1.3, 0.3] as Vec3 },
-  list: { loop: 3.4, grab: 0.5, push: [0.55, 0.82] as [number, number], back: [0.82, 1.42] as [number, number], spin: [0.55, 2.2] as [number, number], come: [2.3, 2.9] as [number, number], follow: 0.1, step: 0.32, grip: 0.04, shoulder: [0.18, 1.43, 0] as Vec3, wait: [0.3, 1.32, 0.06] as Vec3, bow: 0.25, variants: 3 },
+  insert: { loop: 3.6, look: 0.55, write: [0.45, 1.35] as [number, number], stick: 1.85, magnet: 2.45, back: 3.1, card: [-0.2, CY + 0.04] as [number, number], press: 0.05, hold: [-0.12, 1.3, 0.3] as Vec3 },
+  list: { loop: 3.4, turn: -0.3, look: 0.5, gap: 0.05, elbow: [1, -0.3, -0.5] as Vec3, grab: 0.5, push: [0.55, 0.82] as [number, number], back: [0.82, 1.42] as [number, number], spin: [0.55, 2.2] as [number, number], come: [2.3, 2.9] as [number, number], follow: 0.1, step: 0.32, grip: 0.04, shoulder: [0.18, 1.43, 0] as Vec3, wait: [0.3, 1.32, 0.06] as Vec3, bow: 0.25, variants: 3 },
   export: { loop: 3.6, gap: 0.16, back: [0.15, 0.85] as [number, number], step: 0.36, raise: [0.85, 1.25] as [number, number], flash: 1.4, eject: [1.5, 2.15] as [number, number], lower: [2.3, 2.6] as [number, number], come: [2.55, 3.5] as [number, number], cam: [-0.08, 1.5, 0.26] as Vec3, star: 0.12 },
   restR: [-0.19, 0.92, 0.08] as Vec3,
   restL: [0.19, 0.92, 0.08] as Vec3,
@@ -53,6 +56,12 @@ function axes(s: Spot) {
 export function workSpot(s: Spot, gap = WB.gap): { x: number; y: number; heading: number } {
   const f = forwardOf(s.poseLook);
   return { x: s.pose.x + f.x * gap, y: s.pose.y + f.y * gap, heading: s.poseLook };
+}
+
+export function turned(x: number, y: number, h: number, turn: number, pivot: number): { x: number; y: number; heading: number } {
+  const a = rightOf(h);
+  const b = rightOf(h + turn);
+  return { x: x + pivot * (a.x - b.x), y: y + pivot * (a.y - b.y), heading: h + turn };
 }
 
 export function anchorOf(s: Spot): number {
@@ -106,7 +115,7 @@ function createLoop(s: Spot, f: Frame, t: number): Frame {
   handAt(f, "R", t < C.draw[0] ? vec(t, [[0, rest], [C.draw[0], first]]) : t > C.draw[1] ? vec(t, [[C.draw[1], tip], [C.loop, rest]]) : tip);
   f.held = [held("marker", "R", 1, { rot: WB.marker })];
   hinge(f, WB.write * bump(t, 0, C.loop, C.loop - 0.8));
-  f.look = { p: boardPt(s, a + x, y), w: 0.8 };
+  f.look = { p: boardPt(s, a + x, y), w: C.look };
   return f;
 }
 
@@ -142,7 +151,7 @@ function viewLoop(s: Spot, f: Frame, t: number): Frame {
   handAt(f, "R", vec(t, keys), { wrist: [0.15, 0, 0] });
   f.held = [held("marker", "R", 1, { rot: WB.marker })];
   const [x, y] = V.targets[viewIndex(t)];
-  f.look = { p: boardPt(s, x, y), w: 0.8 };
+  f.look = { p: boardPt(s, x, y), w: V.look };
   return f;
 }
 
@@ -190,7 +199,7 @@ function insertLoop(s: Spot, f: Frame, t: number): Frame {
   const rp = f.hands.R!.p;
   f.held = [held("marker", "L", 1, { rot: WB.marker })];
   if (holdCard > 0.001) f.held.push(held("card", null, holdCard, { at: [rp[0], rp[1] - 0.02, rp[2]] }));
-  f.look = { p: t < I.write[1] + 0.2 ? card : onBoard, w: 0.8 };
+  f.look = { p: t < I.write[1] + 0.2 ? card : onBoard, w: I.look };
   return f;
 }
 
@@ -208,13 +217,19 @@ export function listBack(t: number): number {
   return t < L.come[0] ? ramp(t, L.back[0], L.back[1]) : 1 - ramp(t, L.come[0], L.come[1]);
 }
 
+function listSpot(s: Spot): { x: number; y: number; heading: number } {
+  const w = workSpot(s, WB.list.gap);
+  return turned(w.x, w.y, w.heading, WB.list.turn, -WB.pivot);
+}
+
 function listBase(s: Spot, t: number): Frame {
   const L = WB.list;
-  const here = { x: s.pose.x, y: s.pose.y };
   const o = s.model(0, 0, 0);
   const z = s.model(0, 0, 1);
+  const p = listSpot(s);
+  const here = { x: p.x, y: p.y };
   const away = { x: here.x + (z[0] - o[0]) * L.step, y: here.y + (z[2] - o[2]) * L.step };
-  const h = s.poseLook;
+  const h = p.heading;
   if (t > L.back[0] && t < L.back[1]) return walkAlong(pathOf([here, away]), L.step * smooth((t - L.back[0]) / (L.back[1] - L.back[0])), t, h, h, h);
   if (t > L.come[0] && t < L.come[1]) return walkAlong(pathOf([away, here]), L.step * smooth((t - L.come[0]) / (L.come[1] - L.come[0])), t, h, h, h);
   const out = t >= L.back[1] && t <= L.come[0];
@@ -230,8 +245,8 @@ function listLoop(s: Spot, f: Frame, t: number): Frame {
   hinge(f, L.bow * bump(t, 0, L.push[1] + 0.3, L.push[1] - 0.2));
   const angle = Math.min(Math.PI * spin(t), L.follow);
   const p = t < L.push[0] ? vec(t, [[0, rest.L], [L.grab * 0.9, topRim(s, x, 0, -0.05)], [L.push[0], topRim(s, x, 0)]]) : t < L.push[1] ? topRim(s, x, angle) : vec(t, [[L.push[1], topRim(s, x, L.follow)], [L.push[1] + 0.12, topRim(s, x, L.follow, -0.1)], [L.push[1] + 0.4, body(f, L.wait)], [L.spin[1] - 0.6, body(f, L.wait)], [L.spin[1] - 0.1, rest.L], [L.loop, rest.L]]);
-  handAt(f, "L", p, { wrist: [-0.3, 0, 0] });
-  f.look = { p: boardPt(s, x, CY + 0.2), w: 0.75 };
+  handAt(f, "L", p, { wrist: [-0.3, 0, 0], elbow: L.elbow });
+  f.look = { p: boardPt(s, x, CY + 0.2), w: L.look };
   return f;
 }
 
@@ -239,12 +254,14 @@ function exportBase(s: Spot, t: number): Frame {
   const E = WB.export;
   const w = workSpot(s, E.gap);
   const f = forwardOf(w.heading);
-  const back = { x: w.x - f.x * E.step, y: w.y - f.y * E.step };
-  const here = { x: w.x, y: w.y };
-  if (t > E.back[0] && t < E.back[1]) return walkAlong(pathOf([here, back]), E.step * smooth((t - E.back[0]) / (E.back[1] - E.back[0])), t, w.heading, w.heading, w.heading);
-  if (t > E.come[0] && t < E.come[1]) return walkAlong(pathOf([back, here]), E.step * smooth((t - E.come[0]) / (E.come[1] - E.come[0])), t, w.heading, w.heading, w.heading);
+  const p = turned(w.x, w.y, w.heading, WB.turn, WB.pivot);
+  const back = { x: p.x - f.x * E.step, y: p.y - f.y * E.step };
+  const here = { x: p.x, y: p.y };
+  const h = p.heading;
+  if (t > E.back[0] && t < E.back[1]) return walkAlong(pathOf([here, back]), E.step * smooth((t - E.back[0]) / (E.back[1] - E.back[0])), t, h, h, h);
+  if (t > E.come[0] && t < E.come[1]) return walkAlong(pathOf([back, here]), E.step * smooth((t - E.come[0]) / (E.come[1] - E.come[0])), t, h, h, h);
   const away = t >= E.back[1] && t <= E.come[0];
-  return standing(away ? back.x : w.x, away ? back.y : w.y, w.heading, t);
+  return standing(away ? back.x : p.x, away ? back.y : p.y, h, t);
 }
 
 function exportLoop(s: Spot, f: Frame, t: number): Frame {
@@ -276,13 +293,15 @@ function boardMove(id: string, loop: number, fn: LoopFn, held0: string | null): 
     enter: WB.enter,
     loop,
     exit: WB.exit,
-    facing: "pose",
+    facing: "item",
     allow: [],
+    face: WB.face,
     frame(ctx: Ctx, phase: Phase, t: number, info: Info) {
       const s = spotOf(ctx);
       const w = workSpot(s, id === "artifact_export.whiteboard" ? WB.export.gap : WB.gap);
       const listing = id === "artifact_list.whiteboard";
-      const at = (time: number) => (id === "artifact_export.whiteboard" && phase === "loop" ? exportBase(s, time) : listing ? (phase === "loop" ? listBase(s, time) : standing(s.pose.x, s.pose.y, s.poseLook, time)) : standing(w.x, w.y, w.heading, time));
+      const p = listing ? listSpot(s) : turned(w.x, w.y, w.heading, WB.turn, id === "artifact_insert.whiteboard" ? 0 : WB.pivot);
+      const at = (time: number) => (id === "artifact_export.whiteboard" && phase === "loop" ? exportBase(s, time) : listing && phase === "loop" ? listBase(s, time) : standing(p.x, p.y, p.heading, time));
       return approachTo(ctx, phase, t, info, { enter: WB.enter, exit: WB.exit }, at, (_c, f, lt) => fn(s, f, lt));
     },
   };

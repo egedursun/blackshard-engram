@@ -13,7 +13,7 @@ import { CAMERA_HEADING, SIT, easedWalk, pathOf, seated, sitPhase, spotOf } from
 import type { Ctx, FxState, Info, Kit, Live, Phase } from "../types";
 import { fadeHeld, clamp01, even, lookTo, near, partsNamed, pt, reachTo, seg, smooth, stand, step, through, toCam, cruise } from "./util";
 
-export const LAUNDRY = { enter: 1.4, loop: 3.0, exit: 1.2, depth: 1.0, turns: 2, roll: 0.16, nod: 0.12, drum: 0.38, stage: 0.72, side: -0.14, back: -0.14 };
+export const LAUNDRY = { enter: 1.4, loop: 3.0, exit: 1.2, depth: 1.0, turns: 2, roll: 0.16, nod: 0.12, drum: 0.38, stage: 1.25, side: -0.14, back: -0.14 };
 
 function laundryWork(ctx: Ctx, t: number): Frame {
   const s = spotOf(ctx);
@@ -680,10 +680,10 @@ function toiletFx(live: Live) {
 const standOn = (part: RegExp) => ({ body: /^foot\./, part });
 
 export const BATH_KITS: Kit[] = [
-  { kind: "washing_machine", moves: [{ id: "laundry", group: "idle_time", item: "washing_machine", held: null, enter: LAUNDRY.enter, loop: LAUNDRY.loop, exit: LAUNDRY.exit, facing: "item", frame: laundryFrame }], fx: laundryFx },
+  { kind: "washing_machine", moves: [{ id: "laundry", group: "idle_time", item: "washing_machine", held: null, enter: LAUNDRY.enter, loop: LAUNDRY.loop, exit: LAUNDRY.exit, facing: "item", face: 1, frame: laundryFrame }], fx: laundryFx },
   {
     kind: "washbasin",
-    moves: [{ id: "brush", group: "activity", item: "washbasin", held: "toothbrush", enter: BRUSH.enter, loop: BRUSH.loop, exit: BRUSH.exit, facing: "pose", allow: [{ body: /^hand\./, part: /^vanity\.(cup|brush|paste|counter)/ }], frame: fadeHeld(brushFrame) }],
+    moves: [{ id: "brush", group: "activity", item: "washbasin", held: "toothbrush", enter: BRUSH.enter, loop: BRUSH.loop, exit: BRUSH.exit, facing: "pose", face: 1, allow: [{ body: /^hand\./, part: /^vanity\.(cup|brush|paste|counter)/ }], frame: fadeHeld(brushFrame) }],
     fx: brushFx,
   },
   {

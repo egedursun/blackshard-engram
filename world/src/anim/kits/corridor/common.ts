@@ -4,7 +4,7 @@ import { blend, toRoot, toWorld, type Frame, type Hand } from "../../frame";
 import { makePath, sample } from "../../path";
 import { smooth } from "../../sequence";
 import { nudge } from "../../stance";
-import { angleLerp, clamp01, easedSpeed, footPlants, seated, standing, walkAlong, type Seat } from "../kit";
+import { angleLerp, CAMERA_HEADING, clamp01, easedSpeed, footPlants, seated, standing, walkAlong, type Seat } from "../kit";
 import { ANKLE } from "../../ik";
 import type { Origin, Spot } from "../types";
 
@@ -25,6 +25,17 @@ export const MOVE = {
 
 export function origin(x: number, y: number, heading: number): Origin {
   return { x, y, heading };
+}
+
+export const CAM = { keep: (45 * Math.PI) / 180 };
+
+export function camward(h: number, keep = CAM.keep): number {
+  const d = Math.atan2(Math.sin(h - CAMERA_HEADING), Math.cos(h - CAMERA_HEADING));
+  return Math.abs(d) <= keep ? h : CAMERA_HEADING + Math.sign(d) * keep;
+}
+
+export function turned(o: Origin, keep = CAM.keep): Origin {
+  return origin(o.x, o.y, camward(o.heading, keep));
 }
 
 export function stand(s: Spot): Origin {

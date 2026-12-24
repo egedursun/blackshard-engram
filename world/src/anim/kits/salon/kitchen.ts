@@ -252,6 +252,7 @@ export const drink: MoveDef = {
   loop: DRINK.loop,
   exit: DRINK.exit,
   facing: "pose",
+  face: 1,
   frame: drinkFrame,
   allow: [{ body: /^hand\.R$/, part: /^synth\.(glass|water|floor|divider|side)$/ }],
 };
@@ -265,6 +266,7 @@ export const coffee: MoveDef = {
   loop: COFFEE.loop,
   exit: COFFEE.exit,
   facing: "pose",
+  face: 1,
   frame: coffeeFrame,
   allow: [
     { body: /^hand\.R$/, part: /^(coffee\.(cup|cuphandle|button|grate|tray|body|bezel)|screen\.coffee)$/ },

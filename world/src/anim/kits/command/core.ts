@@ -15,7 +15,7 @@ export const CORE = {
   loop: 3.3,
   exit: 0.9,
   gap: 0.25,
-  palmZ: 0.45,
+  palmZ: 0.51,
   palmY: 1.1,
   palmX: 0.12,
   breathe: 0.025,
@@ -27,6 +27,7 @@ export const CORE = {
   logoShade: 0.32,
   logoGlow: 0.6,
   tint: 0.85,
+  face: 1.4,
 };
 
 export type LogoShape = "ring" | "triangle" | "square" | "diamond" | "hex" | "star";
@@ -218,4 +219,4 @@ function coreFx(live: Live) {
   };
 }
 
-export const CORE_KIT: Kit = { kind: "plasma_core", moves: [external], fx: coreFx };
+export const CORE_KIT: Kit = { kind: "plasma_core", face: CORE.face, moves: [external], fx: coreFx };

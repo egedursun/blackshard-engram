@@ -1,13 +1,13 @@
 import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
-import { AQUA_TIN, EGG, TANK_BASE, TANK_H } from "../../../items/private/bedroom";
+import { AQUA_TIN, EGG, SCOPE_EP, TANK_BASE, TANK_H, scopeEye, scopeKnob, scopePoint } from "../../../items/private/bedroom";
 import { fxMat } from "../../../fx/glow";
 import { blend, type Frame, type Held } from "../../frame";
 import { ANKLE } from "../../ik";
 import { leanBody, nudge, seatBody } from "../../stance";
 import { sitPhase, spotOf } from "../kit";
 import type { Ctx, FxState, Info, Kit, Live, Phase } from "../types";
-import { fadeHeld, plantTurn, clamp01, lookTo, near, partsNamed, pt, reachTo, seg, smooth, stand, step, through, toCam } from "./util";
+import { fadeHeld, plantTurn, clamp01, local, lookTo, near, partsNamed, pt, reachTo, seg, smooth, stand, step, through, toCam } from "./util";
 
 const mix3 = (a: Vec3, b: Vec3, k: number, lift = 0): Vec3 => {
   const q = smooth(clamp01(k));
@@ -32,8 +32,8 @@ export const WARDROBE = {
   enterMarks: [0, 0.18, 0.5, 0.78, 1],
   loopMarks: [0, 1.5, 2.1, 2.6, 4.0, 4.6, 5.2],
   exitMarks: [0, 0.22, 0.48, 0.8, 1],
-  stage: 0.7,
-  show: 0.45,
+  stage: 1.25,
+  show: 0.3,
 };
 
 function wardrobeGeo(ctx: Ctx) {
@@ -81,29 +81,28 @@ function wardrobeLoop(ctx: Ctx, t: number): Frame {
     const n = Math.min(4, Math.floor(k * 4));
     const flick = garmentTop(ctx, n, 0.03);
     const at: Vec3 = [flick[0], flick[1] - 0.12, flick[2]];
-    l = k < 0.2 ? mix3(idleL, at, k / 0.2) : k > 0.8 ? mix3(at, idleL, (k - 0.8) / 0.2) : at;
-    r = k > 0.7 ? mix3(idleR, grab, (k - 0.7) / 0.3) : idleR;
+    l = k < 0.2 ? mix3(idleL, at, k / 0.2) : k > 0.8 ? mix3(at, grab, (k - 0.8) / 0.2) : at;
   } else if (q.i === 1) {
-    r = mix3(grab, top, q.k);
+    l = mix3(grab, top, q.k);
   } else if (q.i === 2) {
-    r = mix3(top, holdR, q.k, 0.05);
-    held = [{ kind: "jacket", hand: "R", opacity: 1 }];
+    l = mix3(top, holdL, q.k, 0.05);
+    held = [{ kind: "jacket", hand: "L", opacity: 1 }];
   } else if (q.i === 3) {
     const sway = Math.sin(q.k * Math.PI * 2) * 0.15;
-    r = holdR;
-    l = mix3(idleL, holdL, Math.min(1, q.k * 3));
+    l = holdL;
+    r = mix3(idleR, holdR, Math.min(1, q.k * 3));
     nudge(f.body, "chest", 0.06, sway, 0);
-    nudge(f.body, "head", 0.22, -sway * 0.5, 0);
-    held = q.k < 0.33 ? [{ kind: "jacket", hand: "R", opacity: 1 }] : [{ kind: "jacket", hand: null, at: mix3(holdR, holdL, 0.5), opacity: 1 }];
+    nudge(f.body, "head", 0.1, -sway * 0.5, 0);
+    held = q.k < 0.33 ? [{ kind: "jacket", hand: "L", opacity: 1 }] : [{ kind: "jacket", hand: null, at: mix3(holdR, holdL, 0.5), opacity: 1 }];
   } else if (q.i === 4) {
-    r = mix3(holdR, top, q.k, 0.05);
-    l = mix3(holdL, idleL, q.k);
-    held = [{ kind: "jacket", hand: "R", opacity: 1 }];
+    l = mix3(holdL, top, q.k, 0.05);
+    r = mix3(holdR, idleR, q.k);
+    held = [{ kind: "jacket", hand: "L", opacity: 1 }];
   } else {
-    r = mix3(top, idleR, q.k);
+    l = mix3(top, idleL, q.k);
   }
-  reachTo(f, "R", r, 1, { elbow: [-1, -0.8, -0.2] });
-  reachTo(f, "L", l, 1, { elbow: [0.2, -1, -0.2] });
+  reachTo(f, "R", r, 1, { elbow: [-0.2, -1, -0.2] });
+  reachTo(f, "L", l, 1, { elbow: [0.3, -1, -0.4] });
   f.held = held;
   lookTo(f, q.i === 3 ? [f.x, 1.0, f.y] : top, 0.5);
   return f;
@@ -253,11 +252,13 @@ export const AQUA = {
   lid: TANK_BASE + 0.03 + TANK_H + 0.05,
   tin: AQUA_TIN,
   glassY: TANK_BASE + 0.3,
-  sweep: 0.22,
-  center: 0.08,
-  stage: 0.72,
-  lean: 0.4,
-  at: { x: 0.28, z: 0.64 },
+  sweep: 0.18,
+  center: 0.16,
+  stage: 1.25,
+  lean: 0.15,
+  look: 0.45,
+  at: { x: 0.22, z: 0.64 },
+  twist: 0.45,
 };
 
 function aquaGeo(ctx: Ctx) {
@@ -274,6 +275,9 @@ function aquaLoop(ctx: Ctx, t: number): Frame {
   f.body = leanBody(f.body, AQUA.lean * crouch);
   f.body.hips = [f.body.hips[0], f.body.hips[1] + 0.02 * crouch, f.body.hips[2]];
   f.feet = { L: { p: [0.12, ANKLE, -0.03], knee: [0.2, 0, 1] }, R: { p: [-0.12, ANKLE, -0.03], knee: [-0.2, 0, 1] } };
+  const tw = AQUA.twist * (q.i === 0 ? 1 : q.i === 1 ? 1 - smooth(q.k) : q.i === 3 ? smooth(q.k) : 0);
+  nudge(f.body, "spine", 0, tw * 0.4, 0);
+  nudge(f.body, "chest", 0, tw * 0.6, 0);
   const shake = q.i === 0 ? Math.sin(q.k * Math.PI * 8) * 0.025 * Math.sin(Math.PI * q.k) : 0;
   const tinHand: Vec3 = [g.tin[0], g.tin[1] + shake, g.tin[2]];
   const rest = near(f, 0.18, 0.12, 0.95 - 0.02 * crouch);
@@ -282,7 +286,7 @@ function aquaLoop(ctx: Ctx, t: number): Frame {
   const finger = g.s.model(x, AQUA.glassY + 0.08 * Math.sin(q.k * 9), g.front);
   const idleL = near(f, -0.18, 0.12, 0.95 - 0.02 * crouch);
   reachTo(f, "L", q.i === 1 ? mix3(idleL, finger, q.k) : q.i === 2 ? finger : q.i === 3 ? mix3(finger, idleL, q.k) : idleL, 1, { elbow: [1, -0.6, -0.7], wrist: [-0.2, 0, 0] });
-  lookTo(f, q.i >= 1 && q.i <= 3 ? finger : [g.tin[0], AQUA.lid, g.tin[2]], 0.8);
+  lookTo(f, q.i >= 1 && q.i <= 3 ? finger : [g.tin[0], AQUA.lid, g.tin[2]], AQUA.look);
   f.held = [{ kind: "fish_food", hand: "R", opacity: 1 }];
   return f;
 }
@@ -294,6 +298,8 @@ function aquaFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const g = aquaGeo(ctx);
   const at = (k: number) => {
     const f = stand(g.at, toCam(s.poseLook, AQUA.stage), t);
+    nudge(f.body, "spine", 0, AQUA.twist * 0.4, 0);
+    nudge(f.body, "chest", 0, AQUA.twist * 0.6, 0);
     reachTo(f, "R", [g.tin[0], g.tin[1] + 0.02, g.tin[2]], Math.sin(Math.PI * clamp01(k)), { elbow: [-1, -0.7, -0.2] });
     return f;
   };
@@ -355,50 +361,52 @@ export const SCOPE = {
   loop: 4.6,
   exit: 1.2,
   marks: [0, 1.4, 2.0, 2.6, 3.2, 4.6],
-  bend: 1,
-  stage: 0.6,
-  wow: 0.9,
-  back: 0.84,
-  eye: { y: 1.121, z: 0.4625 },
-  knob: { x: 0.06, y: 1.131, z: 0.364 },
+  bend: 0.3,
+  wow: 0.55,
+  reach: 0.3,
+  gaze: 1.2,
+  lift: 0.55,
+  sky: { up: 2.6, out: 3 },
 };
 
 function scopeBody(t: number, bend: number): Frame["body"] {
   const b = stand(pt(0, 0), 0, t).body;
-  b.hips = [0, -0.02 * bend, -0.12 * bend];
+  b.hips = [0, 0, -0.05 * bend];
   nudge(b, "hips", 1.06 * bend);
-  nudge(b, "spine", 0.16 * bend);
-  nudge(b, "chest", 0.12 * bend);
-  nudge(b, "neck", -0.2 * bend);
-  nudge(b, "head", -0.1 * bend);
+  nudge(b, "spine", 0.1 * bend);
+  nudge(b, "chest", 0.06 * bend);
   return b;
 }
 
-function scopeAt(ctx: Ctx, turn: number) {
+function scopeAt(ctx: Ctx) {
   const s = spotOf(ctx);
-  const eye = s.model(0, SCOPE.eye.y, SCOPE.eye.z);
-  const heading = toCam(s.poseLook, SCOPE.stage);
-  const p = pt(eye[0] - Math.sin(heading) * SCOPE.back, eye[2] - Math.cos(heading) * SCOPE.back);
-  return { s, p, heading: toCam(s.poseLook, SCOPE.stage + turn), eye };
+  const eye = s.model(...scopeEye());
+  const o = s.model(0, 0, 0);
+  const x = s.model(-1, 0, 0);
+  const heading = Math.atan2(x[0] - o[0], x[2] - o[2]);
+  const p = pt(eye[0] - Math.sin(heading) * SCOPE.reach, eye[2] - Math.cos(heading) * SCOPE.reach);
+  const knob = s.model(...scopeKnob());
+  const out = s.model(...scopePoint(-SCOPE.gaze, SCOPE_EP.along));
+  return { s, p, heading, eye, knob, out };
 }
 
 function scopeLoop(ctx: Ctx, t: number): Frame {
   const q = seg(t, SCOPE.marks);
   const bend = q.i === 0 ? 1 : q.i === 1 ? 1 - smooth(q.k) : q.i === 2 ? 0 : q.i === 3 ? smooth(q.k) : 1;
   const wow = q.i === 1 ? smooth(q.k) : q.i === 2 ? 1 : q.i === 3 ? 1 - smooth(q.k) : 0;
-  const g = scopeAt(ctx, SCOPE.wow * wow);
-  const s = g.s;
-  const f = stand(g.p, g.heading, t, 0, scopeBody(t, bend * SCOPE.bend));
-  f.feet = { L: { p: [0.13, ANKLE, 0.04], knee: [0.2, 0, 1] }, R: { p: [-0.13, ANKLE, -0.04], knee: [-0.2, 0, 1] } };
-  plantTurn(f, g.heading - toCam(s.poseLook, SCOPE.stage));
-  const knob = s.model(SCOPE.knob.x, SCOPE.knob.y, SCOPE.knob.z);
+  const g = scopeAt(ctx);
+  const heading = toCam(g.heading, SCOPE.wow * wow);
+  const f = stand(g.p, heading, t, 0, scopeBody(t, bend * SCOPE.bend));
+  f.feet = { L: { p: [0.12, ANKLE, 0.02], knee: [0.2, 0, 1] }, R: { p: [-0.12, ANKLE, -0.02], knee: [-0.2, 0, 1] } };
+  plantTurn(f, heading - g.heading);
   const twist = q.i === 0 ? Math.sin(q.k * Math.PI * 4) * 0.4 : 0;
-  const idle = near(f, 0.22, 0.14 + 0.3 * bend, 0.95 - 0.05 * bend);
+  const idle = near(f, 0.2, 0.12 + 0.1 * bend, 0.95 - 0.04 * bend);
   const up = near(f, 0.16, 0.22, 1.2);
-  const r = q.i === 0 ? knob : q.i === 1 ? mix3(knob, up, q.k) : q.i === 2 ? up : q.i === 3 ? mix3(up, idle, q.k) : mix3(idle, knob, (q.k - 0.55) / 0.45);
-  reachTo(f, "R", r, 1, { elbow: [-1, -0.8, -0.1], twist });
-  reachTo(f, "L", near(f, -0.18, 0.14 + 0.1 * bend, 0.95 - 0.12 * bend), 1, { elbow: [1, -1, -0.2] });
-  if (q.i === 2) nudge(f.body, "head", -0.16 * Math.sin(Math.PI * q.k), 0.12 * Math.sin(Math.PI * q.k * 2), 0);
+  const r = q.i === 0 ? g.knob : q.i === 1 ? mix3(g.knob, up, q.k) : q.i === 2 ? up : q.i === 3 ? mix3(up, idle, q.k) : mix3(idle, g.knob, (q.k - 0.55) / 0.45);
+  reachTo(f, "R", r, 1, { elbow: [-0.4, -1, -0.2], twist });
+  reachTo(f, "L", near(f, -0.18, 0.12 + 0.06 * bend, 0.95 - 0.06 * bend), 1, { elbow: [1, -1, -0.2] });
+  const sky = local(f, -0.4, SCOPE.sky.up, SCOPE.sky.out);
+  lookTo(f, mix3(g.out, sky, wow), 0.9);
   return f;
 }
 
@@ -406,8 +414,20 @@ function scopeFrame(ctx: Ctx, phase: Phase, t: number): Frame {
   const s = spotOf(ctx);
   if (phase === "loop") return scopeLoop(ctx, t);
   const rest = stand(s.stand, s.look, t);
-  if (phase === "enter") return blend(rest, scopeLoop(ctx, 0), smooth(t / SCOPE.enter));
-  return blend(scopeLoop(ctx, 0), rest, smooth(t / SCOPE.exit));
+  if (phase === "enter") {
+    const k = t / SCOPE.enter;
+    const f = step(rest, scopeLoop(ctx, 0), k);
+    const low = near(f, 0.2, 0.15, 0.92);
+    const r = k < SCOPE.lift ? low : mix3(low, scopeAt(ctx).knob, smooth((k - SCOPE.lift) / (1 - SCOPE.lift)));
+    reachTo(f, "R", r, smooth(clamp01(k / SCOPE.lift)), { elbow: [-0.4, -1, -0.2] });
+    return f;
+  }
+  const k = t / SCOPE.exit;
+  const f = step(scopeLoop(ctx, 0), rest, k);
+  const low = near(f, 0.2, 0.15, 0.92);
+  const r = k < 1 - SCOPE.lift ? mix3(scopeAt(ctx).knob, low, smooth(k / (1 - SCOPE.lift))) : low;
+  reachTo(f, "R", r, smooth(clamp01((1 - k) / SCOPE.lift)), { elbow: [-0.4, -1, -0.2] });
+  return f;
 }
 
 export const SWING = {
@@ -487,10 +507,10 @@ function swingFx(live: Live) {
 const shell = { body: /.*/, part: /^swing\.(egg|cap|weave|cushion|backcushion|arc|chain)$/ };
 
 export const ROOM_KITS: Kit[] = [
-  { kind: "wardrobe", moves: [{ id: "wardrobe", group: "idle_time", item: "wardrobe", held: "jacket", enter: WARDROBE.enter, loop: WARDROBE.loop, exit: WARDROBE.exit, facing: "item", allow: [{ body: /^(hand|forearm)\.R$/, part: /^wardrobe\.(door|handle|rod)$/ }], frame: fadeHeld(wardrobeFrame) }], fx: wardrobeFx },
+  { kind: "wardrobe", moves: [{ id: "wardrobe", group: "idle_time", item: "wardrobe", held: "jacket", enter: WARDROBE.enter, loop: WARDROBE.loop, exit: WARDROBE.exit, facing: "item", face: 1, allow: [{ body: /^(hand|forearm)\.[LR]$/, part: /^wardrobe\.(door|handle|rod)$/ }], frame: fadeHeld(wardrobeFrame) }], fx: wardrobeFx },
   { kind: "mirror", moves: [{ id: "mirror", group: "idle_time", item: "mirror", held: null, enter: MIRROR.enter, loop: MIRROR.loop, exit: MIRROR.exit, facing: "free", frame: mirrorFrame }] },
-  { kind: "aquarium", moves: [{ id: "aquarium", group: "idle_time", item: "aquarium", held: "fish_food", enter: AQUA.enter, loop: AQUA.loop, exit: AQUA.exit, facing: "item", allow: [{ body: /^hand\./, part: /^aquarium\.(lid|tin|glass|water)$/ }], frame: fadeHeld(aquaFrame) }], fx: aquaFx },
-  { kind: "telescope", moves: [{ id: "telescope", group: "idle_time", item: "telescope", held: null, enter: SCOPE.enter, loop: SCOPE.loop, exit: SCOPE.exit, facing: "item", allow: [{ body: /^hand\.R$/, part: /^telescope\.(knob|tube|focuser|ring)$/ }], frame: scopeFrame }] },
-  { kind: "hanging_chair", moves: [{ id: "swing", group: "idle_time", item: "hanging_chair", held: null, enter: SWING.enter, loop: SWING.loop, exit: SWING.exit, facing: "pose", exitBlend: 0.05, allow: [shell, { body: /^foot\./, part: /^swing\.(base|basetop)$/ }], frame: swingFrame }], fx: swingFx },
+  { kind: "aquarium", moves: [{ id: "aquarium", group: "idle_time", item: "aquarium", held: "fish_food", enter: AQUA.enter, loop: AQUA.loop, exit: AQUA.exit, facing: "item", face: 1, allow: [{ body: /^hand\./, part: /^aquarium\.(lid|tin|glass|water)$/ }], frame: fadeHeld(aquaFrame) }], fx: aquaFx },
+  { kind: "telescope", moves: [{ id: "telescope", group: "idle_time", item: "telescope", held: null, enter: SCOPE.enter, loop: SCOPE.loop, exit: SCOPE.exit, facing: "item", face: 1, allow: [{ body: /^hand\.R$/, part: /^telescope\.(knob|tube|focuser|ring)$/ }], frame: scopeFrame }] },
+  { kind: "hanging_chair", moves: [{ id: "swing", group: "idle_time", item: "hanging_chair", held: null, enter: SWING.enter, loop: SWING.loop, exit: SWING.exit, facing: "pose", face: 1, exitBlend: 0.05, allow: [shell, { body: /^foot\./, part: /^swing\.(base|basetop)$/ }], frame: swingFrame }], fx: swingFx },
 ];
 
