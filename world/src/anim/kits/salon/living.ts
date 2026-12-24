@@ -377,7 +377,7 @@ export function plantsFx(live: Live) {
   bottle.position.set(P.bottle.x, P.bottle.y, P.bottle.z);
   live.overlay.add(bottle);
   const puffs = Array.from({ length: P.puffs }, () => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), fxMat("#e8f6ff", 0.6, 0.45));
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), fxMat("#a5f3fc", 0.9, 0.55));
     m.name = "fx.mist";
     m.castShadow = false;
     live.root.add(m);

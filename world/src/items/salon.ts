@@ -274,9 +274,11 @@ function foodSynth(s: { w: number; d: number }): THREE.Group {
     [0.115, 0.016],
     [0, 0.008],
   ], 24), M.white(), [nx, y + 0.085, zc + 0.02], { name: "synth.plate" });
-  put(g, G.bev(0.09, 0.045, 0.09, 0.006), mat(C.amber, { rough: 0.6 }), [nx, y + 0.1205, zc + 0.02], { name: "synth.food" });
-  put(g, G.bev(0.094, 0.014, 0.094, 0.005), mat(C.rose, { rough: 0.5 }), [nx, y + 0.149, zc + 0.02], { name: "synth.food" });
-  put(g, G.bev(0.024, 0.02, 0.024, 0.005), mat(C.lime, { rough: 0.45 }), [nx + 0.01, y + 0.166, zc + 0.012], { name: "synth.food" });
+  const lit = (c: string) => mat(c, { rough: 0.4, glow: 0.6 });
+  put(g, G.bev(0.13, 0.06, 0.13, 0.008), lit(C.amber), [nx, y + 0.13, zc + 0.02], { name: "synth.food" });
+  put(g, G.bev(0.134, 0.018, 0.134, 0.006), lit(C.rose), [nx, y + 0.169, zc + 0.02], { name: "synth.food" });
+  put(g, G.bev(0.034, 0.034, 0.034, 0.006), lit(C.lime), [nx + 0.02, y + 0.195, zc + 0.008], { name: "synth.food" });
+  put(g, G.bev(0.026, 0.026, 0.026, 0.005), lit(C.violet), [nx - 0.03, y + 0.191, zc + 0.04], { name: "synth.food" });
   put(g, G.bev(0.2, 0.006, 0.05, 0.002), M.glow(C.warm, 1.2), [nx, 1.5 - 0.004, zc + 0.02], { name: "glow.lamp" });
   const gx = w / 2 - 0.16;
   const gz = front - 0.06;
