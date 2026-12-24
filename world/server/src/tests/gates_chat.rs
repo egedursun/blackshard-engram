@@ -439,7 +439,8 @@ fn blackshards_own_wakes_and_triggers_have_no_road_from_the_world() {
             "/v1/files/".to_string(),
             "/v1/conversations/".to_string(),
             "/v1/collective/".to_string(),
-            "/v1/events".to_string()
+            "/v1/events".to_string(),
+            "/v1/audio/transcriptions".to_string()
         ])
     );
     assert_eq!(resources, 2, "the profile and its photo are the only resources the world reads");

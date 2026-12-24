@@ -78,6 +78,8 @@ pub struct Rules {
     pub rename_chars: usize,
     pub file_fetch_ms: u64,
     pub file_fetch_bytes: usize,
+    pub transcribe_bytes: usize,
+    pub transcribe_ms: u64,
     pub need_full: u64,
     pub forced_below: u64,
     pub forced_below_max: u64,
@@ -232,6 +234,8 @@ pub const RULES: Rules = Rules {
     rename_chars: 200,
     file_fetch_ms: 30_000,
     file_fetch_bytes: 64 * 1024 * 1024,
+    transcribe_bytes: 25 * 1024 * 1024,
+    transcribe_ms: 120_000,
     need_full: 100,
     forced_below: 10,
     forced_below_max: 24,
@@ -447,6 +451,7 @@ pub const CHAT_ID_MAX: usize = 128;
 pub const MICRO_PER_CREDIT: f64 = 1_000_000.0;
 pub const RATING_MIN: i64 = 1;
 pub const RATING_MAX: i64 = 5;
+pub const BLACKSHARD_TRANSCRIBE: &str = "/v1/audio/transcriptions";
 pub const SPEAKER_MAX_CHARS: usize = 80;
 pub const SELF_SOURCE: &str = "self";
 pub const NONE_AFFECTED: &str = "none";

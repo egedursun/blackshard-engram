@@ -284,6 +284,11 @@ CREATE TABLE quiet_texts (
 CREATE INDEX quiet_texts_world ON quiet_texts(world_id, created_at);
 ";
 
+const SCHEMA_REPORTS: &str = "
+ALTER TABLE messages ADD COLUMN robots TEXT;
+ALTER TABLE messages ADD COLUMN took_ms INTEGER;
+";
+
 const SCHEMA_ENGRAM: &str = "
 CREATE TABLE engram_chats (
     world_id INTEGER NOT NULL REFERENCES worlds(id),
@@ -333,6 +338,10 @@ pub const MIGRATIONS: &[Migration] = &[
     },
     Migration {
         version: 11,
+        sql: SCHEMA_REPORTS,
+    },
+    Migration {
+        version: 12,
         sql: SCHEMA_ENGRAM,
     },
 ];

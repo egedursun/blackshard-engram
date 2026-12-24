@@ -190,7 +190,7 @@ fn message_rows(conn: &Connection, sql: &str, args: &[SqlValue]) -> Sql<Vec<Valu
     let mut stmt = conn.prepare(sql)?;
     let rows = stmt.query_map(params_from_iter(args.iter()), |r| {
         let view = message_of(r)?;
-        let title: String = r.get(12)?;
+        let title: String = r.get(13)?;
         let origin = view.origin.clone();
         Ok((view, title, origin))
     })?;

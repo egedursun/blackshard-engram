@@ -6,7 +6,7 @@ import { Button } from "../ui/button";
 import { CopyButton, IconButton } from "../ui/chat/controls";
 import { Markdown } from "../ui/chat/markdown";
 import { EngramAvatar } from "../ui/engram-avatar";
-import { engramOf, nameOf } from "./engram";
+import { agentOf, engramOf } from "./engram";
 import { MediaDateProvider } from "../ui/chat/media";
 import { Tip } from "../ui/tip";
 import { cn } from "../ui/utils";
@@ -104,8 +104,8 @@ function ErrorNote({ m, last }: { m: MessageView; last: boolean }) {
 
 export function usageLine(m: MessageView, lang: string, tr: (k: Key, v?: Record<string, string | number>) => string): { line: string; tip: string | null } | null {
   const locale = lang === "tr" ? "tr-TR" : "en-GB";
-  const ms = typeof m.took_ms === "number" && Number.isFinite(m.took_ms) ? m.took_ms : null;
-  const seconds = ms !== null ? (ms / 1000).toLocaleString(locale, { maximumFractionDigits: ms < 10_000 ? 1 : 0 }) : null;
+  const ms = typeof m.took_ms === "number" && Number.isFinite(m.took_ms) && m.took_ms >= 100 ? m.took_ms : null;
+  const seconds = ms !== null ? (ms / 1000).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : null;
   const tokens = m.usage && Number.isFinite(m.usage.total) ? m.usage.total.toLocaleString(locale) : null;
   if (seconds === null && tokens === null) return null;
   const line = seconds !== null && tokens !== null ? tr("usage", { s: seconds, n: tokens }) : seconds !== null ? tr("usageSeconds", { s: seconds }) : tr("usageTokens", { n: tokens! });
@@ -181,17 +181,21 @@ function PersonMessage({ m, head, tail }: { m: MessageView; head: boolean; tail:
   );
 }
 
+const ROBOT_STATUS: Record<string, Key> = { done: "robotDone", stopped: "robotStopped", error: "robotFailed" };
+
 function RobotsLine({ m }: { m: MessageView }) {
   const tr = useTr();
   const [open, setOpen] = useState(false);
-  const text = m.text.trim();
+  const items = (m.robots?.items ?? []).filter((i) => i.text || i.status);
+  const reports = items.filter((i) => i.status !== null).length;
+  const label = m.origin === "robot_message" ? tr("robotsWrote") : reports > 1 ? tr("robotsReported", { n: reports }) : tr("robotsReportedOne");
   return (
     <div data-robots className="py-1">
       <p className="flex items-center justify-center gap-2 text-[12px] text-muted-foreground">
         <Bot className="size-3.5 shrink-0" aria-hidden="true" />
-        <span>{tr(m.origin === "robot_message" ? "robotsWrote" : "robotsReported")}</span>
+        <span data-robots-label>{label}</span>
         <Clock at={m.created_at} />
-        {text && (
+        {items.length > 0 && (
           <Button
             variant="ghost"
             size="sm"
@@ -205,9 +209,19 @@ function RobotsLine({ m }: { m: MessageView }) {
           </Button>
         )}
       </p>
-      {open && text && (
-        <div data-robots-report className="mx-auto mt-2 max-w-[640px] rounded-xl bg-background/30 px-4 py-3 ring-1 ring-inset ring-border/60">
-          <Markdown text={text} files={m.files} className="text-[13.5px]" />
+      {open && items.length > 0 && (
+        <div data-robots-report className="mx-auto mt-2 max-w-[640px] space-y-3 rounded-xl bg-background/30 px-4 py-3 ring-1 ring-inset ring-border/60">
+          {items.map((item, i) => (
+            <section key={i} data-robot-report={item.status ?? "note"} className="space-y-1">
+              <h4 className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] font-medium text-foreground/90">
+                <span className="[overflow-wrap:anywhere]">{item.title}</span>
+                <span className={cn("text-[11px] font-normal", item.status === "done" ? "text-success" : item.status === null ? "text-brand-lavender" : "text-muted-foreground")}>
+                  {item.status === null ? tr("robotNote") : tr(ROBOT_STATUS[item.status] ?? "robotFailed")}
+                </span>
+              </h4>
+              {item.text && <Markdown text={item.text} files={m.files} className="text-[13.5px]" />}
+            </section>
+          ))}
         </div>
       )}
     </div>
@@ -265,7 +279,7 @@ function AgentMessage({ m, streaming, name, photo, head, tail }: { m: MessageVie
           <AgentWork job={m.job_id} live={live} text={m.text}>
         {silent ? (
           <p className="flex items-center gap-2 text-[13px] text-muted-foreground italic">
-            <MessageSquareOff className="size-4 shrink-0" /> {tr("silent")}
+            <MessageSquareOff className="size-4 shrink-0" /> {tr("silentNamed", { name })}
           </p>
         ) : m.text ? (
           <div data-caret={streaming || undefined}>
@@ -279,7 +293,7 @@ function AgentMessage({ m, streaming, name, photo, head, tail }: { m: MessageVie
           <>
         {silent ? (
           <p className="flex items-center gap-2 text-[13px] text-muted-foreground italic">
-            <MessageSquareOff className="size-4 shrink-0" /> {tr("silent")}
+            <MessageSquareOff className="size-4 shrink-0" /> {tr("silentNamed", { name })}
           </p>
         ) : m.text ? (
           <div data-caret={streaming || undefined}>
@@ -305,7 +319,7 @@ function AgentMessage({ m, streaming, name, photo, head, tail }: { m: MessageVie
 export const MessageRow = memo(function MessageRow({ id, head = true, tail = true }: { id: number; head?: boolean; tail?: boolean }) {
   const m = usePanel((c) => c.message(id));
   const streaming = usePanel((c) => c.state.chat.answering?.message_id === id && c.message(id)?.status === "streaming");
-  const name = usePanel((c) => nameOf(c) || c.tr("agent"));
+  const name = usePanel(agentOf);
   const photo = usePanel((c) => engramOf(c)?.photo ?? null);
   if (!m) return null;
   return (

@@ -334,6 +334,7 @@ impl App {
             took_ms: None,
             origin_title: None,
             collective: None,
+            robots: None,
         };
         request::messages(
             &earlier,

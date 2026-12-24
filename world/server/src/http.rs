@@ -41,7 +41,9 @@ fn status_of(code: Code) -> StatusCode {
         Code::RateLimited | Code::KeyRateLimited => StatusCode::TOO_MANY_REQUESTS,
         Code::UnknownConnection | Code::UnknownTool | Code::ActivityNotFound => StatusCode::NOT_FOUND,
         Code::ActivityBadInput | Code::ChatHistoryBadInput | Code::WakeSettingsBadInput => StatusCode::BAD_REQUEST,
-        Code::Unreachable => StatusCode::SERVICE_UNAVAILABLE,
+        Code::Unreachable | Code::SpeechModelMissing | Code::TranscribeUnsupported => StatusCode::SERVICE_UNAVAILABLE,
+        Code::AudioTooLong => StatusCode::PAYLOAD_TOO_LARGE,
+        Code::TranscribeFailed => StatusCode::BAD_GATEWAY,
         Code::OriginRefused => StatusCode::FORBIDDEN,
         Code::AppChatsTaken | Code::CollectiveRefused | Code::CollectiveBusy => StatusCode::CONFLICT,
         Code::CollectiveOwnerOnly => StatusCode::FORBIDDEN,
@@ -511,8 +513,9 @@ pub fn router(app: Arc<App>) -> Router {
         .with_state(Arc::clone(&app));
     let uploads = Router::new()
         .route("/api/attachments", post(conversations::upload))
+        .route("/api/transcribe", post(crate::dictation::transcribe))
         .route_layer(from_fn_with_state(Arc::clone(&app), origin_gate))
-        .layer(DefaultBodyLimit::max(app.rules.attachments_total_bytes))
+        .layer(DefaultBodyLimit::max(app.rules.attachments_total_bytes.max(app.rules.transcribe_bytes)))
         .with_state(Arc::clone(&app));
     let health = Router::new().route("/health", get(health)).with_state(Arc::clone(&app));
     let local = crate::setup::router(Arc::clone(&app))

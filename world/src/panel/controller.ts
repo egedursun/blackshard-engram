@@ -4,11 +4,13 @@ import type { ToastItem, ToastTone } from "../ui/toast";
 import { character } from "../settings/character";
 import { ApiError, type Api, type Dial, type SocketState, type Wire } from "./client";
 import { plain } from "./plain";
-import { nameOf } from "./engram";
+import { agentOf, nameOf } from "./engram";
 import { FORGET_KEY_CODES, forgetKept, lastConnection, rememberConnection, type KeyTrouble, type Keys } from "./desktop";
 import { apply, fileProblem, fresh, limitsKnown, noteUnread, resetUnread, upsertMessage, type State } from "./store";
 import { detect, t, type Key, type Lang } from "./strings";
 import { quoteOf } from "../ui/chat/selection-ask";
+
+const RECOUNT_MS = 300;
 
 export const SEARCH_DEBOUNCE_MS = 250;
 export const OFFLINE_RETRY_MS = [2_000, 5_000, 10_000, 20_000, 30_000];
@@ -69,6 +71,8 @@ export type Ui = {
   speaker: string | null;
   keyPerson: boolean;
   editingSpeaker: boolean;
+  dictationOff: string | null;
+  dictationError: string | null;
 };
 
 export function paired(list: MessageView[]): MessageView[] {
@@ -147,6 +151,7 @@ export class PanelController {
   private nextKey = 1;
   private asked = false;
   private told = new Set<number>();
+  private announced = new Set<number>();
   private chosen = false;
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
   private offlineTimer: ReturnType<typeof setTimeout> | null = null;
@@ -157,6 +162,7 @@ export class PanelController {
   private nextToast = 1;
   private removals = new Map<number, { timer: ReturnType<typeof setTimeout>; conv: ConversationView }>();
   private sendingTimer: ReturnType<typeof setTimeout> | null = null;
+  private recountTimer: ReturnType<typeof setTimeout> | null = null;
   private composer: HTMLTextAreaElement | null = null;
   private snapshots = 0;
   private drafts = new Map<number | null, Draft>();
@@ -192,6 +198,8 @@ export class PanelController {
       speaker: null,
       keyPerson: false,
       editingSpeaker: false,
+      dictationOff: null,
+      dictationError: null,
     };
     this.doc.documentElement.lang = this.ui.lang;
     this.doc.addEventListener("visibilitychange", () => {
@@ -329,6 +337,7 @@ export class PanelController {
   dispose(): void {
     this.flushRemovals();
     if (this.sendingTimer) clearTimeout(this.sendingTimer);
+    if (this.recountTimer) clearTimeout(this.recountTimer);
     this.clearOffline();
     this.wire?.close();
     if (this.searchTimer) clearTimeout(this.searchTimer);
@@ -564,6 +573,7 @@ export class PanelController {
         this.tellWrote(e.conversation_id, e.text);
         changed = true;
       }
+      if (e.type === "conversation" || e.type === "conversation_gone" || (e.type === "message" && e.role !== "person" && e.status !== "streaming" && e.status !== "queued")) this.recount();
       if (e.type === "conversation_gone") this.removals.delete(e.conversation_id);
       if (e.type === "conversation" && this.removals.has(e.conversation_id)) this.state.conversations = this.state.conversations.filter((x) => x.conversation_id !== e.conversation_id);
       if (fx.changed.size) changed = true;
@@ -575,13 +585,17 @@ export class PanelController {
     if (n.kind === "engram" && !this.ui.keyPerson) return;
     const allowed = n.kind === "approval" ? this.alerts.waiting : n.kind === "trigger" ? this.alerts.triggers : n.kind === "robots" ? this.alerts.robots : this.alerts.proactive;
     if (!allowed) return;
+    if (n.message !== undefined) {
+      if (this.announced.has(n.message)) return;
+      this.announced.add(n.message);
+    }
     const notify = this.deps.notify ?? systemNotify(this.doc);
     const name = nameOf(this);
-    const title = name || (n.kind === "wrote" ? this.tr("notifyWrote") : "Engram World");
+    const title = name || (n.kind === "wrote" ? this.tr("notifyWrote", { name: this.tr("agent") }) : this.tr("agent"));
     const body = plain(n.body).replace(/\s+/g, " ").trim().slice(0, 160);
     if (n.kind === "approval") notify(title, this.tr("notifyApproval", { tool: toolLabel(n.body, this.ui.lang) }));
     else if (n.kind === "trigger") notify(title, n.title ? this.tr("notifyTrigger", { title: n.title, body }) : this.tr("notifyTriggerPlain", { body }), n.conversation);
-    else if (n.kind === "robots") notify(title, this.tr("notifyRobots", { body }), n.conversation);
+    else if (n.kind === "robots") notify(title, this.tr("notifyRobots", { n: n.count ?? 1 }), n.conversation);
     else if (n.kind === "engram") notify(n.title ? this.tr("notifyEngram", { name: n.title }) : title, body, n.conversation);
     else notify(title, body, n.conversation);
   }
@@ -650,7 +664,7 @@ export class PanelController {
     const preview = text.replace(/\s+/g, " ").trim();
     this.toast({
       tone: "info",
-      title: own ? this.tr("wroteOnItsOwn") : this.tr("notifyWrote"),
+      title: this.tr(own ? "wroteOnItsOwn" : "notifyWrote", { name: agentOf(this) }),
       body: preview.length > 140 ? `${preview.slice(0, 139)}…` : preview || undefined,
       action: { label: this.tr("openChat"), run: () => void this.select(conversation) },
     });
@@ -709,6 +723,22 @@ export class PanelController {
       this.ui = { ...this.ui, loadingMessages: false };
       this.fail(e);
     }
+  }
+
+  recount(): void {
+    if (this.recountTimer) clearTimeout(this.recountTimer);
+    this.recountTimer = setTimeout(() => {
+      this.recountTimer = null;
+      if (this.state.phase !== "open") return;
+      this.deps.api.conversations({ offset: 0, limit: 1 }).then(
+        (page) => {
+          if (page.unread === undefined || page.unread === this.state.unread) return;
+          this.state.unread = page.unread;
+          this.emit();
+        },
+        () => undefined,
+      );
+    }, RECOUNT_MS);
   }
 
   markRead(id: number, announce = true): void {
@@ -921,10 +951,35 @@ export class PanelController {
     }
   }
 
-  async dictate(file: File): Promise<boolean> {
-    await this.attach([file]);
-    if (!this.ui.pending.some((p) => p.view && p.name === file.name)) return false;
-    return this.canSend() ? this.send(false) : false;
+  clearDictationError(): void {
+    if (this.ui.dictationError) this.patch({ dictationError: null });
+  }
+
+  async dictate(clip: Blob): Promise<void> {
+    const owner = this.state.selected;
+    let text: string;
+    try {
+      text = (await this.deps.api.transcribe(clip, this.ui.lang)).text.trim();
+    } catch (e) {
+      const known = e instanceof ApiError ? e.text : null;
+      const off = known?.code === "speech_model_missing" || known?.code === "transcribe_unsupported";
+      const said = known ? known[this.ui.lang] : this.tr("micFailed");
+      this.patch(off ? { dictationOff: said, dictationError: null } : { dictationError: said });
+      return;
+    }
+    if (!text) {
+      this.patch({ dictationError: this.tr("micHeardNothing") });
+      return;
+    }
+    this.patch({ dictationError: null });
+    if (owner === this.state.selected) {
+      const rest = this.ui.draft.trim();
+      this.patch({ draft: rest ? `${rest} ${text}` : text });
+      this.focusComposer();
+      return;
+    }
+    const kept = this.drafts.get(owner) ?? { text: "", pending: [] };
+    this.drafts.set(owner, { ...kept, text: kept.text.trim() ? `${kept.text.trim()} ${text}` : text });
   }
 
   unpick(key: number): void {

@@ -754,6 +754,7 @@ mod tests {
             took_ms: None,
             origin_title: None,
             collective: None,
+            robots: None,
         }
     }
 

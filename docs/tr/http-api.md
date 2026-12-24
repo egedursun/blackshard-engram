@@ -300,7 +300,7 @@ Böyle bir konuşmayı yalnızca onu açan anahtar görür: `GET /v1/conversatio
 
 | Uç nokta | Ne yapar |
 |---|---|
-| `GET /v1/collective/conversations/{chat_id}` | `{ conversations: [{ thread, person, messages }], owner }`: o konuşmadaki ileti dizileri, kişi ve her mesajın teslim durumu, ücreti ve puanı, uygulamanın gösterdiği gibi. `owner`, sahibin kendi anahtarı için `true`'dur. |
+| `GET /v1/collective/conversations/{chat_id}` | `{ conversations: [{ thread, person, messages }], owner, specters }`: o konuşmadaki ileti dizileri, kişi ve her mesajın teslim durumu, ücreti ve puanı, uygulamanın gösterdiği gibi. `owner`, sahibin kendi anahtarı için `true`'dur. `specters`, kişinin her Specter kimliğini Collective'in gösterdiği `kind` ve `name` ile eşler (en fazla `collective_names_seconds`, 600 saniyede bir sorulur; Collective'e ulaşılamazsa boştur). |
 | `GET /v1/collective/offers?conversation={chat_id}` | `{ offers }`: o konuşmada verilen teklifler. |
 | `POST /v1/collective/offers/{id}/accept` | Açık bir teklifi, kişinin uygulamada yapacağı gibi kabul et. Sormadan ödeme sınırını aşan bir fiyat sahibin uygulamadaki onayını bekler (o konuşma için `GET /v1/approvals`'da görünür); reddedilirse `409` `denied` döner. `{ offer }`. |
 | `POST /v1/collective/offers/{id}/decline` | Açık bir teklifi reddet. `{ offer }`. |

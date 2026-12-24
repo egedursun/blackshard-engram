@@ -87,20 +87,45 @@ fn told(app: &AppHandle<impl Runtime>, access: &Access, chat: &str) {
     crate::collective::changed_in(&access.data, &[chat]);
 }
 
-pub fn conversations(access: &Access, chat: &str) -> Done<Value> {
+pub async fn conversations<R: Runtime>(app: &AppHandle<R>, access: &Access, chat: &str) -> Done<Value> {
     mine(access, chat)?;
-    let conn = access.data.conn()?;
     let mut list = Vec::new();
-    for thread in threads::agent_threads(&conn, chat)? {
-        let person = threads::person(&conn, &thread.peer)?;
-        let messages = threads::tracked_conversation(&conn, &thread.peer, &thread.conversation)?;
-        list.push(crate::commands::talk::AgentConversation {
-            thread,
-            person,
-            messages,
-        });
+    {
+        let conn = access.data.conn()?;
+        for thread in threads::agent_threads(&conn, chat)? {
+            let person = threads::person(&conn, &thread.peer)?;
+            let messages = threads::tracked_conversation(&conn, &thread.peer, &thread.conversation)?;
+            list.push(crate::commands::talk::AgentConversation { thread, person, messages });
+        }
     }
-    Ok(json!({ "conversations": list, "owner": access.owner }))
+    let mut specters = serde_json::Map::new();
+    for peer in list.iter().map(|c| c.thread.peer.clone()).collect::<std::collections::BTreeSet<_>>() {
+        if let Value::Object(found) = names_of(app, access, &peer).await {
+            specters.extend(found);
+        }
+    }
+    Ok(json!({ "conversations": list, "owner": access.owner, "specters": specters }))
+}
+
+fn names() -> &'static std::sync::Mutex<HashMap<String, (std::time::Instant, Value)>> {
+    static NAMES: std::sync::OnceLock<std::sync::Mutex<HashMap<String, (std::time::Instant, Value)>>> = std::sync::OnceLock::new();
+    NAMES.get_or_init(Default::default)
+}
+
+async fn names_of<R: Runtime>(app: &AppHandle<R>, access: &Access, peer: &str) -> Value {
+    let line = format!("{}:{peer}", access.profile());
+    let fresh = std::time::Duration::from_secs(crate::rules::LOCAL.collective_names_seconds as u64);
+    if let Some((at, known)) = crate::state::lock(names()).get(&line) {
+        if at.elapsed() < fresh {
+            return known.clone();
+        }
+    }
+    let Some(state) = app.try_state::<AppState>() else { return json!({}) };
+    let Ok(found) = crate::collective::discovery::inspect(&state, &access.data, vec![peer.to_string()]).await else { return json!({}) };
+    let known: serde_json::Map<String, Value> = found.people.iter().filter(|p| p.id == peer && p.found).flat_map(|p| p.specters.iter()).map(|s| (s.id.clone(), json!({ "kind": s.kind, "name": s.name }))).collect();
+    let known = Value::Object(known);
+    crate::state::lock(names()).insert(line, (std::time::Instant::now(), known.clone()));
+    known
 }
 
 pub fn offer_list<R: Runtime>(app: &AppHandle<R>, access: &Access, chat: &str) -> Done<Value> {
@@ -370,7 +395,7 @@ async fn conversations_route<R: Runtime>(
     Path(chat): Path<String>,
 ) -> Response {
     match access(&ctx, &headers, 0).await {
-        Ok(a) => answer_with(conversations(&a, &chat)),
+        Ok(a) => answer_with(conversations(&ctx.app, &a, &chat).await),
         Err(r) => r,
     }
 }

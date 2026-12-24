@@ -11,7 +11,7 @@ export const C1: ConversationView = { conversation_id: 1, title: "Deniz feneri",
 export const C2: ConversationView = { conversation_id: 2, title: "Kendiliğinden", self_started: true, created_at: 1, updated_at: Date.now() - 120_000, preview: null, unread: false, engram: false };
 
 export function msg(over: Partial<MessageView>): MessageView {
-  return { message_id: 1, conversation_id: 1, seq: 1, role: "agent", text: "", status: "done", created_at: Date.now(), attachments: [], files: [], error: null, job_id: null, usage: null, took_ms: null, origin: null, origin_title: null, collective: null, ...over };
+  return { message_id: 1, conversation_id: 1, seq: 1, role: "agent", text: "", status: "done", created_at: Date.now(), attachments: [], files: [], error: null, job_id: null, usage: null, took_ms: null, origin: null, origin_title: null, robots: null, collective: null, ...over };
 }
 
 export const text = (code: string, tr: string): Text => ({ code: code as Text["code"], tr, en: tr });
@@ -85,6 +85,7 @@ export async function rig(opts: Options = {}): Promise<Rig> {
     messages: vi.fn(async () => ({ messages: opts.messages ?? [], total: (opts.messages ?? []).length, next_offset: null })),
     retry: vi.fn(async () => undefined),
     upload: vi.fn(async (f: File) => ({ attachment_id: uploads++, name: f.name, mime: f.type, size: f.size })),
+    transcribe: vi.fn(async () => ({ text: "Yarın sabah toplantı var" })),
     setup: vi.fn(async () => (opts.setup === undefined ? null : opts.setup)),
     addConnection: vi.fn(),
     editConnection: vi.fn(),
@@ -162,6 +163,10 @@ export function snapshot(over: Record<string, unknown> = {}) {
     limits: { attachments_max: 3, attachments_total_bytes: 1000 },
     ...over,
   };
+}
+
+export function named(name: string) {
+  return { connection: { connection_id: 7, name: "Ev", alive: true, hooks: "linked", warning: null, engram: { name, birth_date: null, photo: null } } };
 }
 
 export { ApiError };

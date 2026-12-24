@@ -5,18 +5,22 @@ import { stageKey } from "../../src/panel/made";
 import { madeOf } from "../../src/panel/work";
 import { metaFor } from "../../src/ui/chat/media";
 import { seriousViolations } from "./axe";
-import { msg, rig, SETUP, settle, snapshot } from "./rig";
+import { msg, rig, SETUP, settle, snapshot, named } from "./rig";
 
 const record = (over: Record<string, unknown>) => ({ id: 1, kind: "tool", name: "agent_run", item: null, actor: "agent", source: "chat", status: "done", forced: false, job_id: "j9", started_at: 1_000, ended_at: 4_000, input: "{}", result: null, shortened: false, ...over });
 
 async function withSteps(records: Record<string, unknown>[], over: Record<string, unknown> = {}) {
   const r = await rig({ messages: [msg({ message_id: 2, text: "Tamam.", job_id: "j9", ...over })] });
   r.api.activity.mockResolvedValue({ total: records.length, offset: 0, next_offset: null, hidden_idle: 0, records });
-  r.push(snapshot({ world: { world_id: 1, name: "Deniz", open: true, reason: null } }));
+  r.push(snapshot(named("Deniz")));
   await act(() => r.c.select(1));
   await settle();
   return r;
 }
+
+const REPORT_TEXT = "(Yardımcıların işini bitirdi; bu mesaj kişinin sözleri değil, onların raporlarını taşıyor. Bunları kullanarak devam et: çıkan sonucu kişiye kendi sözlerinle anlat.)\n\n### Kaynak bul (done)\nüç kaynak buldum.\n\n### Dağ (error)\nBulamadım.\n\nBu robotları kendiliğinden uyandığında başlattın. Ona yazmak istersen cevabın olduğu gibi ona gider; istemezsen stay_silent çağır.";
+const REPORT_VIEW = { quiet: false, items: [{ title: "Kaynak bul", status: "done", text: "üç kaynak buldum." }, { title: "Dağ", status: "error", text: "Bulamadım." }] };
+const NOTE_TEXT = "(Yardımcılarından biri çalışırken sana bir mesaj gönderdi; bu kişiden değil. Hesaba kat ve devam et. Raporu yine işini bitirince gelecek.)\n\n### Kaynak bul\nAz kaldı.";
 
 describe("where an answer came from", () => {
   it("marks answers it wrote on its own and those a trigger brought", async () => {
@@ -31,12 +35,21 @@ describe("where an answer came from", () => {
     expect(r.$$("[data-origin]").map((e) => e.textContent)).toEqual(["Kendiliğinden yazdı", "“Sabah özeti” tetikleyicisinden", "Uyanınca yazdı"]);
   });
 
-  it("opens what the robots reported", async () => {
-    const r = await rig({ messages: [msg({ message_id: 5, role: "robots", text: "## Bulgular\n- üç kaynak" })] });
+  it("opens what each robot reported and never shows the instructions written for the agent", async () => {
+    const r = await rig({ messages: [msg({ message_id: 5, role: "robots", origin: "robot_report", text: REPORT_TEXT, robots: REPORT_VIEW })] });
     r.push(snapshot());
+    expect(r.$("[data-robots-label]")!.textContent).toBe("2 robot raporunu getirdi");
     expect(r.$("[data-robots-report]")).toBeNull();
     act(() => fireEvent.click(screen.getByRole("button", { name: /Raporu göster/ })));
-    expect(r.$("[data-robots-report]")!.textContent).toContain("üç kaynak");
+    const report = r.$("[data-robots-report]")!.textContent!;
+    expect(report).toContain("Kaynak bul");
+    expect(report).toContain("Bitti");
+    expect(report).toContain("üç kaynak");
+    expect(report).toContain("Başaramadı");
+    expect(report).not.toMatch(/Yardımcıların|stay_silent|\(done\)/);
+    act(() => r.c.setLang("en"));
+    expect(r.$("[data-robots-label]")!.textContent).toBe("2 robots brought their reports");
+    expect(r.$("[data-robots-report]")!.textContent).not.toMatch(/Yardımcıların|helpers have finished/);
     expect(await seriousViolations()).toEqual([]);
   });
 });
@@ -44,19 +57,21 @@ describe("where an answer came from", () => {
 describe("notifications by kind", () => {
   it("titles them with the persona's name and words each kind", async () => {
     const r = await rig();
-    r.push(snapshot({ world: { world_id: 1, name: "Deniz", open: true, reason: null } }));
+    r.push(snapshot(named("Deniz")));
     Object.defineProperty(document, "hidden", { value: true, configurable: true });
     try {
       r.push({ type: "message", ...msg({ message_id: 40, conversation_id: 1, text: "Hava güzel olacak.", origin: "trigger", origin_title: "Hava" }) });
-      r.push({ type: "message", ...msg({ message_id: 41, conversation_id: 1, role: "robots", text: "Üç kaynak buldum." }) });
+      r.push({ type: "message", ...msg({ message_id: 39, conversation_id: 1, role: "robots", origin: "robot_message", text: NOTE_TEXT, robots: { quiet: false, items: [{ title: "Kaynak bul", status: null, text: "Az kaldı." }] } }) });
+      r.push({ type: "message", ...msg({ message_id: 41, conversation_id: 1, role: "robots", origin: "robot_report", text: REPORT_TEXT, robots: REPORT_VIEW }) });
+      r.push({ type: "message", ...msg({ message_id: 41, conversation_id: 1, role: "robots", origin: "robot_report", text: REPORT_TEXT, robots: REPORT_VIEW }) });
       r.push({ type: "approval", actor: "agent", job_id: "j", call_id: "c", tool: "shell_run", state: "waiting", item: null, input: null, conversation_id: 1, robot: null });
       expect(r.notified).toEqual([
         ["Deniz", "“Hava” tetikleyicisi: Hava güzel olacak."],
-        ["Deniz", "Robotlar raporladı: Üç kaynak buldum."],
+        ["Deniz", "Robotlar işini bitirdi (2)"],
         ["Deniz", "Onay bekliyor: Komut çalıştırma"],
       ]);
       r.c.alerts = { waiting: false, triggers: true, proactive: true, robots: false };
-      r.push({ type: "message", ...msg({ message_id: 42, conversation_id: 1, role: "robots", text: "İkinci rapor." }) });
+      r.push({ type: "message", ...msg({ message_id: 42, conversation_id: 1, role: "robots", origin: "robot_report", text: REPORT_TEXT, robots: REPORT_VIEW }) });
       r.push({ type: "approval", actor: "agent", job_id: "k", call_id: "d", tool: "shell_run", state: "waiting", item: null, input: null, conversation_id: 1, robot: null });
       expect(r.notified).toHaveLength(3);
     } finally {
@@ -103,6 +118,25 @@ describe("robots and long work show their progress", () => {
     expect(dialog.textContent).toContain("Üç kaynak buldum.");
     expect(r.api.activity).toHaveBeenCalledWith({ job: "r1", kind: "tool", sort: "oldest", limit: 100 });
   });
+
+  it("finds the robots while they work and follows them until they finish", async () => {
+    const r = await rig({ messages: [msg({ message_id: 2, text: "", status: "streaming", job_id: "j9" })] });
+    r.api.activity.mockResolvedValue({ total: 1, offset: 0, next_offset: null, hidden_idle: 0, records: [record({ id: 1, status: "running", ended_at: null, input: JSON.stringify({ tasks: [{ title: "A" }] }) })] });
+    r.api.robots.mockResolvedValueOnce([]).mockResolvedValue([{ job_id: "r1", title: "A", index: 0, status: "running", started_at: 1_000, ended_at: null, report: null }]);
+    r.push(snapshot({ chat: { answering: { conversation_id: 1, message_id: 2, stopping: false }, queued: [] } }));
+    await act(() => r.c.select(1));
+    await settle();
+    expect(r.$("[data-crew]")).toBeNull();
+    await act(async () => {
+      await new Promise((ok) => setTimeout(ok, 2_700));
+    });
+    expect(r.$$("[data-robot]").map((b) => b.getAttribute("data-robot"))).toEqual(["running"]);
+    r.api.robots.mockResolvedValue([{ job_id: "r1", title: "A", index: 0, status: "done", started_at: 1_000, ended_at: 5_000, report: "Tamam." }]);
+    await act(async () => {
+      await new Promise((ok) => setTimeout(ok, 2_700));
+    });
+    expect(r.$("[data-crew-summary]")!.textContent).toBe("1/1 bitti");
+  }, 15_000);
 
   it("shows a drawing's stage and percent while it is being drawn", async () => {
     const r = await withSteps([record({ id: 3, name: "draw", status: "running", ended_at: null, input: JSON.stringify({ title: "Deniz feneri", prompt: "gece" }) })], { status: "streaming", text: "" });

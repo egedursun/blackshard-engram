@@ -119,7 +119,7 @@ describe("the desktop shell", () => {
     r.c.send(false);
     await settle(1);
     expect(desktop.calls).toEqual([
-      ["screen_notify", { title: "Engram World", body: "Onay bekliyor: Komut çalıştırma", conversation: null }],
+      ["screen_notify", { title: "Ajan", body: "Onay bekliyor: Komut çalıştırma", conversation: null }],
       ["screen_notify", { title: "Ajan yazdı", body: "Aklıma sen geldin.", conversation: 2 }],
       ["screen_notify_permission", undefined],
     ]);

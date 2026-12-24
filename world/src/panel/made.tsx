@@ -154,6 +154,8 @@ function robotName(r: CrewView, i: number, tr: (k: Key, v?: Record<string, strin
   return r.title.trim() || tr("crewUnnamed", { n: (r.index ?? i) + 1 });
 }
 
+const CREW_POLL_MS = 2_500;
+
 export function Crew({ job, live }: { job: string; live: boolean }) {
   const c = useController();
   const tr = useTr();
@@ -180,6 +182,23 @@ export function Crew({ job, live }: { job: string; live: boolean }) {
       clearTimeout(timer);
     };
   }, [c, job, live, pulse]);
+  const working = live || (crew ?? []).some((r) => r.status === "running");
+  useEffect(() => {
+    if (!working) return;
+    let on = true;
+    const id = setInterval(
+      () =>
+        c.api.robots(job).then(
+          (list) => on && setCrew(list),
+          () => undefined,
+        ),
+      CREW_POLL_MS,
+    );
+    return () => {
+      on = false;
+      clearInterval(id);
+    };
+  }, [c, job, working]);
   if (!crew?.length) return null;
   const done = crew.filter((r) => r.status !== "running").length;
   const shown = crew.find((r) => r.job_id === open) ?? null;

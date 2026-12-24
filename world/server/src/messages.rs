@@ -66,7 +66,7 @@ pub fn set_job(conn: &Connection, id: i64, job: &str) -> Sql<()> {
 
 pub fn reset(conn: &Connection, id: i64, status: MessageStatus) -> Sql<()> {
     conn.execute(
-        "UPDATE messages SET text = '', status = ?2, error = NULL, usage = NULL WHERE id = ?1",
+        "UPDATE messages SET text = '', status = ?2, error = NULL, usage = NULL, ended_at = NULL, took_ms = NULL WHERE id = ?1",
         params![id, status.as_str()],
     )?;
     conn.execute("DELETE FROM files WHERE message_id = ?1", [id])?;

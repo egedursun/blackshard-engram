@@ -230,7 +230,11 @@ function Messages() {
   const older = usePanel((p) => p.state.olderOffset !== null);
   const loading = usePanel((p) => p.ui.loadingMessages);
   const restoring = usePanel((p) => !p.ui.listReady && !p.ui.listError && p.state.selected === null && !p.state.waitingFresh && !p.state.query);
-  const live = usePanel((p) => p.state.chat.answering !== null);
+  const live = usePanel((p) => p.state.chat.answering !== null || p.ui.sending);
+  const lastRole = usePanel((p) => {
+    const list = p.messageIds();
+    return list.length ? (p.message(list[list.length - 1])?.role ?? null) : null;
+  });
   const scroll = useStickToBottom(live);
   const pin = scroll.pin;
   const pinned = useRef<number | null | undefined>(undefined);
@@ -253,16 +257,21 @@ function Messages() {
     if (before === undefined || last === undefined || last === before) return;
     const from = ids.indexOf(before);
     if (from < 0) return;
-    if (!scroll.atBottom) setUnread((n) => n + (ids.length - 1 - from));
-  }, [ids, scroll.atBottom]);
+    if (lastRole === "person" || scroll.atBottom) {
+      pin();
+      return;
+    }
+    setUnread((n) => n + (ids.length - 1 - from));
+  }, [ids, scroll.atBottom, lastRole, pin]);
   useEffect(() => {
     if (scroll.atBottom) setUnread(0);
   }, [scroll.atBottom]);
 
+  const jumping = !scroll.atBottom && ids.length > 0;
   const jumpLabel = unread === 1 ? tr("newMessageOne") : unread > 1 ? tr("newMessages", { n: unread }) : tr("jump");
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <div ref={scroll.scrollRef} data-messages className="min-h-0 flex-1 overflow-y-auto scrollbar-thin [overflow-anchor:none]" role="log" aria-label={tr("conversation")} aria-live="polite" aria-relevant="additions" tabIndex={0}>
+      <div ref={scroll.scrollRef} data-messages className={cn("min-h-0 flex-1 overflow-y-auto scrollbar-thin [overflow-anchor:none]", jumping && "mb-12")} role="log" aria-label={tr("conversation")} aria-live="polite" aria-relevant="additions" tabIndex={0}>
         <div
           ref={(el) => {
             scroll.contentRef(el);
@@ -298,7 +307,7 @@ function Messages() {
         </div>
       </div>
       <SelectionAsk root={box} label={tr("askSelection")} onAsk={(text) => ask(text)} />
-      {!scroll.atBottom && ids.length > 0 && <JumpToLatest label={jumpLabel} unread={unread > 0} onClick={scroll.scrollToBottom} className="absolute bottom-3 left-1/2 -translate-x-1/2" />}
+      {jumping && <JumpToLatest label={jumpLabel} unread={unread > 0} onClick={scroll.scrollToBottom} className="absolute bottom-2 left-1/2 -translate-x-1/2" />}
     </div>
   );
 }

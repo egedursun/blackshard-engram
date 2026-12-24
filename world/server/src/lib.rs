@@ -10,6 +10,7 @@ pub mod continuity;
 pub mod conversations;
 pub mod crew;
 pub mod db;
+pub mod dictation;
 #[cfg(all(feature = "e2e", not(test)))]
 #[path = "testkit/fake.rs"]
 pub mod fake;

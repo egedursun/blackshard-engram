@@ -713,6 +713,7 @@ async fn notices_and_replies_that_come_while_the_agent_works_wait_and_run_in_ord
 #[tokio::test(flavor = "multi_thread")]
 async fn every_collective_route_answers_only_for_the_keys_own_chat() {
     let w = world("keys-routes").await;
+    w.fake.json("POST", collective_protocol::discovery::paths::INSPECT, json!({ "people": [{ "id": w.owner.id, "found": true, "name": "Selin Uzman", "photo": null, "specters": [{ "id": "expert", "kind": "custom", "name": "Hukuk danışmanı", "card": "", "price_micro": C, "model": null, "workspace": false, "prestige": null, "online": true }] }] }));
     offers::set_pay_limit(&w.caller, 50 * C).unwrap();
     w.fake.json("DELETE", "/v1/messages/*", Value::Null);
     w.fake.json(
@@ -825,7 +826,7 @@ async fn every_collective_route_answers_only_for_the_keys_own_chat() {
             &mine
         };
         assert_eq!(
-            refused(routes::conversations(who, session)),
+            refused(routes::conversations(app, who, session).await),
             404,
             "conversations, {label}"
         );
@@ -867,7 +868,8 @@ async fn every_collective_route_answers_only_for_the_keys_own_chat() {
     assert_eq!(refused(routes::cancel(app, &theirs, &queued).await), 404);
     assert_eq!(refused(routes::cancel(app, &mine, &app_queued).await), 404);
 
-    let listed = routes::conversations(&mine, &chat).unwrap();
+    let listed = routes::conversations(app, &mine, &chat).await.unwrap();
+    assert_eq!(listed["specters"]["expert"]["name"].as_str(), Some("Hukuk danışmanı"), "the key gets the Specters' own names: {listed}");
     assert_eq!(
         listed["conversations"][0]["thread"]["conversation"].as_str(),
         Some(CONVERSATION)
