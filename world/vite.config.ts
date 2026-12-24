@@ -30,6 +30,50 @@ export async function shippedProblems(): Promise<string[]> {
 
 export const CHUNK_MAX = 480 * 1024;
 
+export const STARTUP_JS_MAX = 3 * 1024 * 1024;
+
+export const STARTUP_ROOTS = [/[\\/]src[\\/]main\.ts$/, /[\\/]src[\\/]panel[\\/]index\.tsx$/];
+
+export type BuiltChunk = { type: "chunk"; fileName: string; code: string; imports: string[]; isEntry: boolean; moduleIds: string[] };
+
+export function startupFiles(bundle: Record<string, { type: string }>): BuiltChunk[] {
+  const chunks = Object.values(bundle).filter((c): c is BuiltChunk => c.type === "chunk");
+  const byName = new Map(chunks.map((c) => [c.fileName, c]));
+  const roots = chunks.filter((c) => c.isEntry || c.moduleIds.some((id) => STARTUP_ROOTS.some((r) => r.test(id))));
+  const seen = new Map<string, BuiltChunk>();
+  const stack = [...roots];
+  while (stack.length) {
+    const c = stack.pop()!;
+    if (seen.has(c.fileName)) continue;
+    seen.set(c.fileName, c);
+    for (const name of c.imports) {
+      const next = byName.get(name);
+      if (next) stack.push(next);
+    }
+  }
+  return [...seen.values()];
+}
+
+export function startupProblems(bundle: Record<string, { type: string }>, max = STARTUP_JS_MAX, chunkMax = CHUNK_MAX): string[] {
+  const files = startupFiles(bundle);
+  const size = (c: BuiltChunk) => Buffer.byteLength(c.code);
+  const total = files.reduce((a, c) => a + size(c), 0);
+  const problems = files.filter((c) => size(c) > chunkMax).map((c) => `${c.fileName} is ${size(c)} bytes, above ${chunkMax}`);
+  if (total > max) problems.push(`the screen loads ${total} bytes of JavaScript at startup, above ${max}`);
+  return problems;
+}
+
+export function startupBudget(): Plugin {
+  return {
+    name: "engram-world-startup-budget",
+    apply: "build",
+    generateBundle(_, bundle) {
+      const found = startupProblems(bundle as unknown as Record<string, { type: string }>);
+      if (found.length) this.error(`startup budget: ${found.join("; ")}`);
+    },
+  };
+}
+
 export const NO_SERVER_NOTE = "Engram World: ENGRAM_WORLD_SERVER is not set, so /api and /ws are not proxied and the screen starts offline. Point it at a world server you started for development, e.g. ENGRAM_WORLD_SERVER=http://127.0.0.1:7741 npm run dev";
 
 export function devProxy(server: string | undefined) {
@@ -67,7 +111,7 @@ const SERVER = process.env.ENGRAM_WORLD_SERVER;
 
 export default defineConfig({
   base: "./",
-  plugins: [tailwindcss(), buildGate(shippedProblems), serverNote(SERVER)],
+  plugins: [tailwindcss(), buildGate(shippedProblems), serverNote(SERVER), startupBudget()],
   server: {
     port: 5390,
     strictPort: true,
