@@ -1,9 +1,8 @@
 use std::sync::Arc;
 
-use engram_world_server::app::App;
-use engram_world_server::rules::{DB_FILE, MCP_PATH, RULES};
+use engram_world_server::rules::RULES;
 use engram_world_server::text::{text, Code};
-use engram_world_server::{db, http, log, vault};
+use engram_world_server::{cli, db, http, log, vault};
 
 fn value_of(args: &[String], flag: &str) -> Option<String> {
     args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).cloned()
@@ -18,17 +17,17 @@ fn stop(code: Code, detail: Option<String>) -> ! {
     std::process::exit(1)
 }
 
-fn open_app() -> Arc<App> {
-    let path = db::data_dir().join(DB_FILE);
-    let conn = db::open(&path).unwrap_or_else(|e| stop(Code::Storage, Some(e.to_string())));
-    App::new(conn, &vault::Keychain, RULES, Arc::new(log::Stderr)).unwrap_or_else(|e| stop(Code::Keychain, Some(e)))
-}
-
 #[tokio::main]
 async fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let host = value_of(&args, "--host").unwrap_or_else(|| RULES.listen_host.to_string());
     let port: u16 = value_of(&args, "--port").and_then(|p| p.parse().ok()).unwrap_or(RULES.listen_port);
+    let tls = match (value_of(&args, "--tls-cert"), value_of(&args, "--tls-key")) {
+        (Some(cert), Some(key)) => Some((cert, key)),
+        (None, None) => None,
+        _ => stop(Code::Usage, None),
+    };
+    let data = db::data_dir();
     match args.first().map(String::as_str) {
         Some("connection-add") => {
             let name = args.get(1).cloned().unwrap_or_else(|| stop(Code::Usage, None));
@@ -37,32 +36,41 @@ async fn main() {
                 .filter(|a| !a.starts_with("--"))
                 .cloned()
                 .unwrap_or_else(|| RULES.default_base_url.to_string());
-            let app = open_app();
-            match app.add_connection(&name, &base_url) {
-                Ok((id, token)) => {
-                    println!("connection {id}: {name} -> {base_url}");
-                    println!("MCP: http://{host}:{port}{MCP_PATH}");
-                    println!("Authorization: Bearer {token}");
+            match cli::add(&data, port, &name, &base_url).await {
+                Ok(added) => {
+                    println!("connection {}: {} -> {}", added.id, added.name, added.base_url);
+                    println!("MCP: {}", cli::mcp_line(&host, port, tls.is_some()));
+                    println!("Authorization: Bearer {}", added.token);
                 }
                 Err(code) => stop(code, None),
             }
         }
-        Some("connection-list") => {
-            for link in open_app().links() {
-                println!("{}\t{}\t{}", link.id, link.name, link.base_url);
+        Some("connection-list") => match cli::list(&data, port).await {
+            Ok(all) => {
+                for link in all {
+                    println!("{}\t{}\t{}", link.id, link.name, link.base_url);
+                }
             }
-        }
+            Err(code) => stop(code, None),
+        },
         None | Some("serve") => {
             let loopback = host.parse::<std::net::IpAddr>().map(|ip| ip.is_loopback()).unwrap_or(host == "localhost");
-            if !loopback {
+            if !loopback && tls.is_none() {
                 stop(Code::ListenNeedsTls, None);
             }
-            let app = open_app();
-            let listener = tokio::net::TcpListener::bind((host.as_str(), port))
+            let acceptor = tls
+                .as_ref()
+                .map(|(cert, key)| http::tls_acceptor(std::path::Path::new(cert), std::path::Path::new(key)).unwrap_or_else(|e| stop(Code::TlsFiles, Some(e))));
+            let (listener, app) = cli::open_server(&host, port, &data, &vault::Keychain, RULES, Arc::new(log::Stderr))
                 .await
-                .unwrap_or_else(|e| stop(Code::Internal, Some(e.to_string())));
-            let addr = http::serve(app, listener).await.unwrap_or_else(|e| stop(Code::Internal, Some(e.to_string())));
-            println!("Engram World: http://{addr}");
+                .unwrap_or_else(|(code, detail)| stop(code, Some(detail)));
+            let served = match acceptor {
+                Some(acceptor) => http::serve_tls(app, listener, acceptor).await,
+                None => http::serve(app, listener).await,
+            };
+            let addr = served.unwrap_or_else(|e| stop(Code::Internal, Some(e.to_string())));
+            let scheme = if tls.is_some() { "https" } else { "http" };
+            println!("Engram World: {scheme}://{addr}");
             let _ = tokio::signal::ctrl_c().await;
         }
         Some(_) => stop(Code::Usage, None),

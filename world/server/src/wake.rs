@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use chrono::{Local, Months, TimeZone, Timelike};
+use chrono::{Local, Months, TimeZone};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Value};
 
@@ -94,6 +94,15 @@ pub fn spoken(text: &str) -> String {
     }
 }
 
+pub fn own_conversation(conn: &Connection, world: i64, lang: Lang) -> Sql<i64> {
+    if let Some(id) = self_started(conn, world)? {
+        return Ok(id);
+    }
+    let id = store::add_conversation(conn, world, &say(Code::SelfStartedTitle, lang))?;
+    conn.execute("UPDATE conversations SET self_started = 1 WHERE id = ?1", [id])?;
+    Ok(id)
+}
+
 pub fn self_started(conn: &Connection, world: i64) -> Sql<Option<i64>> {
     conn.query_row(
         "SELECT id FROM conversations WHERE world_id = ?1 AND self_started = 1 AND deleted_at IS NULL ORDER BY id LIMIT 1",
@@ -132,7 +141,7 @@ fn told_before(conn: &Connection, conversation: i64) -> Sql<Vec<(i64, String)>> 
     let mut stmt = conn.prepare(
         "SELECT created_at, text FROM messages WHERE conversation_id = ?1 AND role = 'agent' AND origin IS NOT NULL AND status = 'done' ORDER BY seq",
     )?;
-    let rows = stmt.query_map([conversation], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    let rows = stmt.query_map([conversation], |r| Ok((r.get(0)?, crate::db::read_text(r, 1)?)))?;
     rows.collect()
 }
 
@@ -332,14 +341,27 @@ impl App {
     }
 
     pub fn is_quiet_now(&self, world: i64) -> bool {
-        quiet(&self.wake_settings_of(world), Local::now().hour(), &self.rules)
+        let zone = continuity::time_zone(&self.db(), world).ok().flatten();
+        quiet(&self.wake_settings_of(world), continuity::hour_in(zone, chrono::Utc::now()), &self.rules)
     }
 
     pub async fn run_wake(self: &Arc<Self>, world: i64) {
         let lang = self.lang_of_world(world);
         let now = now_ms();
         let quiet_now = self.is_quiet_now(world);
-        let conversation = self_started(&self.db(), world).ok().flatten();
+        let (conversation, fresh) = {
+            let db = self.db();
+            let before = self_started(&db, world).ok().flatten();
+            let conversation = own_conversation(&db, world, lang).ok();
+            let fresh = conversation
+                .filter(|_| before.is_none())
+                .and_then(|c| store::conversation(&db, c).ok().flatten())
+                .map(|(_, v)| v);
+            (conversation, fresh)
+        };
+        if let Some(view) = fresh {
+            self.emit(world, ServerEvent::Conversation(view));
+        }
         let prompt = self.wake_prompt(world, quiet_now, lang, now);
         let messages = self.wake_messages(conversation, &prompt, lang);
         self.note("wake", &[("world", Field::Num(world)), ("quiet", Field::Num(i64::from(quiet_now)))]);
@@ -348,6 +370,13 @@ impl App {
             Some(asked) => match &asked.streamed {
                 Streamed::Done { text, .. } => {
                     let text = spoken(text);
+                    self.metrics.wake(if text.is_empty() {
+                        "silent"
+                    } else if quiet_now {
+                        "quiet"
+                    } else {
+                        "written"
+                    });
                     if text.is_empty() {
                         self.note("wake_silent", &[("world", Field::Num(world)), ("job", Field::Id(&asked.job))]);
                     } else if quiet_now {
@@ -375,6 +404,7 @@ impl App {
             st.errors
         });
         if !ok {
+            self.metrics.wake("error");
             self.note("wake_error", &[("world", Field::Num(world)), ("errors", Field::Num(i64::from(errors)))]);
         }
     }
@@ -387,14 +417,7 @@ impl App {
         let lang = self.lang_of_world(world);
         let (conversation, message, views) = {
             let db = self.db();
-            let conversation = match self_started(&db, world).ok().flatten() {
-                Some(id) => id,
-                None => {
-                    let id = store::add_conversation(&db, world, &say(Code::SelfStartedTitle, lang)).ok()?;
-                    db.execute("UPDATE conversations SET self_started = 1 WHERE id = ?1", [id]).ok()?;
-                    id
-                }
-            };
+            let conversation = own_conversation(&db, world, lang).ok()?;
             let message = store::add_message(&db, conversation, Role::Agent, text, MessageStatus::Done, job).ok()?;
             db.execute("UPDATE messages SET origin = ?2 WHERE id = ?1", params![message, origin]).ok()?;
             let views = (
@@ -490,6 +513,9 @@ impl App {
         }
         let patch = parse_patch(args)?;
         self.set_wake(job.world_id, &patch)?;
+        if let Some(anim) = crate::tools::phone_of(crate::living::WAKE_SETTINGS) {
+            self.body_phone(job.world_id, &job.id, anim);
+        }
         Ok(rmcp::model::CallToolResult::structured(self.wake_view(job.world_id)))
     }
 }

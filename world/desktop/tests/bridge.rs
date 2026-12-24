@@ -164,8 +164,14 @@ fn notifications_go_through_the_system_and_permission_is_asked_once() {
 fn the_admin_token_reaches_only_this_app_s_screen() {
     let rig = rig();
     let page = rig.server.as_str();
-    assert_eq!(call(&rig, page, "screen_admin", json!({})), Ok(Value::Null));
     let data = rig._dir.path();
+    let made = std::fs::read_to_string(data.join(ADMIN_FILE)).expect("the server makes its admin token at start");
+    assert_eq!(
+        call(&rig, page, "screen_admin", json!({})),
+        Ok(json!({ "header": ADMIN_HEADER, "token": made.trim() }))
+    );
+    std::fs::remove_file(data.join(ADMIN_FILE)).unwrap();
+    assert_eq!(call(&rig, page, "screen_admin", json!({})), Ok(Value::Null));
     std::fs::write(data.join(ADMIN_FILE), "  \n").unwrap();
     assert_eq!(call(&rig, page, "screen_admin", json!({})), Ok(Value::Null));
     std::fs::write(data.join(ADMIN_FILE), "secret-admin-token\n").unwrap();

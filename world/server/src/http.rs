@@ -76,7 +76,8 @@ pub fn signed_in(app: &App, headers: &HeaderMap) -> Result<(String, Session), Re
 
 async fn origin_gate(State(app): State<Arc<App>>, request: Request, next: Next) -> Response {
     let origin = request.headers().get(ORIGIN).and_then(|v| v.to_str().ok());
-    if !app.origin_allowed(origin) {
+    let host = request.headers().get(axum::http::header::HOST).and_then(|v| v.to_str().ok());
+    if !app.origin_fits(origin, host) {
         return failure(Code::OriginRefused);
     }
     next.run(request).await
@@ -117,7 +118,10 @@ async fn login(
         return failure(Code::RateLimited);
     }
     let Ok(Json(asked)) = body else { return failure(Code::BadRequest) };
-    let Some(link) = app.link(asked.connection_id) else {
+    let Some(link) = app.link(asked.connection_id).or_else(|| {
+        app.reload_links();
+        app.link(asked.connection_id)
+    }) else {
         return failure(Code::UnknownConnection);
     };
     let key = asked.api_key.trim();
@@ -137,6 +141,9 @@ async fn login(
         Ok(session) => session,
         Err(code) => return failure(code),
     };
+    if let Some(zone) = asked.time_zone.as_deref().and_then(crate::continuity::parse_zone) {
+        let _ = crate::continuity::save_time_zone(&app.db(), session.world_id, zone);
+    }
     let answer = LoginAnswer {
         world_id: session.world_id,
         connection_id: session.connection_id,
@@ -156,7 +163,19 @@ async fn login(
         .into_response()
 }
 
+async fn logout(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
+    if let Some(world) = cookie_of(&headers).and_then(|token| app.end_session(&token)) {
+        app.emit_state(world);
+    }
+    (
+        StatusCode::NO_CONTENT,
+        [(SET_COOKIE, format!("{COOKIE_NAME}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"))],
+    )
+        .into_response()
+}
+
 async fn connections(State(app): State<Arc<App>>) -> Response {
+    app.reload_links();
     let all: Vec<ConnectionChoice> = app
         .links()
         .into_iter()
@@ -178,6 +197,11 @@ async fn settings(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
     let (needs, needs_open, life, life_limits) = app.person_life(session.world_id);
     let continuity = crate::continuity::load(&app.db(), session.world_id, &app.rules).unwrap_or_else(|_| crate::continuity::Continuity::defaults(&app.rules));
     let gender = app.profile_of_world(session.world_id).map(|p| p.gender).unwrap_or_default();
+    let time_zone = crate::continuity::time_zone(&app.db(), session.world_id)
+        .ok()
+        .flatten()
+        .map(|z| z.name().to_string());
+    let database_bytes = crate::db::size(&app.db());
     match world {
         Ok(Some(world)) => Json(PersonSettings {
             show_app_chats: world.show_app_chats,
@@ -198,6 +222,8 @@ async fn settings(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
             gender,
             body: continuity.body,
             shown_body: continuity.body.unwrap_or_else(|| gender.physique()),
+            time_zone,
+            database_bytes: Some(database_bytes),
         })
         .into_response(),
         _ => failure(Code::Storage),
@@ -240,6 +266,18 @@ async fn change_settings(
         Ok(c) => c,
         Err(code) => return failure(code),
     };
+    let zone = match patch.time_zone.as_deref() {
+        Some(name) => match crate::continuity::parse_zone(name) {
+            Some(zone) => Some(zone),
+            None => return failure(Code::BadRequest),
+        },
+        None => None,
+    };
+    if let Some(zone) = zone {
+        if crate::continuity::save_time_zone(&app.db(), session.world_id, zone).is_err() {
+            return failure(Code::Storage);
+        }
+    }
     if let Some(on) = patch.show_app_chats {
         if let Err(code) = app.show_app_chats(session.world_id, on) {
             return failure(code);
@@ -339,12 +377,12 @@ async fn health(State(app): State<Arc<App>>) -> Response {
     let links: Vec<serde_json::Value> = app
         .links()
         .into_iter()
-        .map(|l| json!({ "connection_id": l.id, "name": l.name, "api": l.alive, "hooks": App::hook_state(&l) }))
+        .map(|l| json!({ "connection_id": l.id, "name": l.name, "api": l.alive, "hooks": App::hook_state(&l), "blackshard_hook_protocol": l.their_protocol }))
         .collect();
     let status = if database { StatusCode::OK } else { StatusCode::SERVICE_UNAVAILABLE };
     (
         status,
-        Json(json!({ "database": database, "hook_protocol": app.rules.hook_protocol, "connections": links })),
+        Json(json!({ "database": database, "hook_protocol": app.rules.hook_protocol, "connections": links, "metrics": app.metrics.counts() })),
     )
         .into_response()
 }
@@ -361,6 +399,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route_layer(from_fn_with_state(Arc::clone(&app), mcp_gate));
     let screens = Router::new()
         .route("/api/login", post(login))
+        .route("/api/logout", post(logout))
         .route("/api/connections", get(connections))
         .route("/api/settings", get(settings).patch(change_settings))
         .route("/api/activity", get(activity_list).delete(activity_clear))
@@ -391,6 +430,111 @@ pub async fn serve(app: Arc<App>, listener: tokio::net::TcpListener) -> std::io:
     serve_until(app, listener, Router::new(), std::future::pending()).await.map(|(addr, _)| addr)
 }
 
+pub fn tls_acceptor(cert: &std::path::Path, key: &std::path::Path) -> Result<tokio_rustls::TlsAcceptor, String> {
+    use tokio_rustls::rustls::pki_types::pem::PemObject;
+    use tokio_rustls::rustls::pki_types::{CertificateDer, PrivateKeyDer};
+    let certs = CertificateDer::pem_file_iter(cert)
+        .map_err(|e| e.to_string())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
+    if certs.is_empty() {
+        return Err(cert.display().to_string());
+    }
+    let key = PrivateKeyDer::from_pem_file(key).map_err(|e| e.to_string())?;
+    #[allow(deprecated)]
+    let provider = Arc::new(tokio_rustls::rustls::crypto::ring::default_provider());
+    let config = tokio_rustls::rustls::ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .map_err(|e| e.to_string())?
+        .with_no_client_auth()
+        .with_single_cert(certs, key)
+        .map_err(|e| e.to_string())?;
+    Ok(tokio_rustls::TlsAcceptor::from(Arc::new(config)))
+}
+
+pub struct TlsListener {
+    addr: SocketAddr,
+    ready: tokio::sync::mpsc::Receiver<(tokio_rustls::server::TlsStream<tokio::net::TcpStream>, SocketAddr)>,
+}
+
+impl TlsListener {
+    pub fn new(listener: tokio::net::TcpListener, acceptor: tokio_rustls::TlsAcceptor, handshake_ms: u64, backlog: usize) -> std::io::Result<TlsListener> {
+        let addr = listener.local_addr()?;
+        let (tx, ready) = tokio::sync::mpsc::channel(backlog);
+        tokio::spawn(async move {
+            loop {
+                let Ok((tcp, peer)) = listener.accept().await else {
+                    tokio::time::sleep(Duration::from_millis(handshake_ms.min(100))).await;
+                    continue;
+                };
+                if tx.is_closed() {
+                    return;
+                }
+                let (acceptor, tx) = (acceptor.clone(), tx.clone());
+                tokio::spawn(async move {
+                    if let Ok(Ok(stream)) = tokio::time::timeout(Duration::from_millis(handshake_ms), acceptor.accept(tcp)).await {
+                        let _ = tx.send((stream, peer)).await;
+                    }
+                });
+            }
+        });
+        Ok(TlsListener { addr, ready })
+    }
+}
+
+impl axum::serve::Listener for TlsListener {
+    type Io = tokio_rustls::server::TlsStream<tokio::net::TcpStream>;
+    type Addr = SocketAddr;
+
+    async fn accept(&mut self) -> (Self::Io, Self::Addr) {
+        match self.ready.recv().await {
+            Some(found) => found,
+            None => std::future::pending().await,
+        }
+    }
+
+    fn local_addr(&self) -> std::io::Result<SocketAddr> {
+        Ok(self.addr)
+    }
+}
+
+pub async fn serve_tls(app: Arc<App>, listener: tokio::net::TcpListener, acceptor: tokio_rustls::TlsAcceptor) -> std::io::Result<SocketAddr> {
+    serve_tls_until(app, listener, acceptor, std::future::pending()).await.map(|(addr, _)| addr)
+}
+
+pub async fn serve_tls_until<F>(
+    app: Arc<App>,
+    listener: tokio::net::TcpListener,
+    acceptor: tokio_rustls::TlsAcceptor,
+    stop: F,
+) -> std::io::Result<(SocketAddr, tokio::task::JoinHandle<()>)>
+where
+    F: std::future::Future<Output = ()> + Send + 'static,
+{
+    use axum::serve::ListenerExt;
+    let addr = listener.local_addr()?;
+    let tls = TlsListener::new(listener, acceptor, app.rules.tls_handshake_ms, app.rules.tls_backlog)?.tap_io(|_| {});
+    let router = start(Arc::clone(&app), addr, true).layer(axum::Extension(crate::setup::Listen(addr)));
+    let served = tokio::spawn(async move {
+        let _ = axum::serve(tls, router.into_make_service_with_connect_info::<SocketAddr>())
+            .with_graceful_shutdown(stop)
+            .await;
+    });
+    Ok((addr, served))
+}
+
+fn start(app: Arc<App>, addr: SocketAddr, tls: bool) -> Router {
+    app.set_origins_on(addr.port(), tls);
+    app.start_watching();
+    crate::liveness::maintain(Arc::clone(&app));
+    crate::liveness::sweep(Arc::clone(&app));
+    crate::living::clock(Arc::clone(&app));
+    crate::memory::sweep(Arc::clone(&app));
+    crate::wake::clock(Arc::clone(&app));
+    crate::profile::watch(Arc::clone(&app));
+    router(app)
+}
+
 pub async fn serve_until<F>(
     app: Arc<App>,
     listener: tokio::net::TcpListener,
@@ -401,15 +545,7 @@ where
     F: std::future::Future<Output = ()> + Send + 'static,
 {
     let addr = listener.local_addr()?;
-    app.set_origins(addr.port());
-    app.start_watching();
-    crate::liveness::maintain(Arc::clone(&app));
-    crate::liveness::sweep(Arc::clone(&app));
-    crate::living::clock(Arc::clone(&app));
-    crate::memory::sweep(Arc::clone(&app));
-    crate::wake::clock(Arc::clone(&app));
-    crate::profile::watch(Arc::clone(&app));
-    let router = router(app).layer(axum::Extension(crate::setup::Listen(addr))).merge(screen);
+    let router = start(app, addr, false).layer(axum::Extension(crate::setup::Listen(addr))).merge(screen);
     let served = tokio::spawn(async move {
         let _ = axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>())
             .with_graceful_shutdown(stop)

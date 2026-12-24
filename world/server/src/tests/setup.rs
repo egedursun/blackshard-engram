@@ -11,7 +11,11 @@ use crate::testkit::{eventually, start, Fake, TestWorld};
 use crate::vault::digest;
 
 async fn setup_call(w: &TestWorld, method: reqwest::Method, path: &str, body: Option<Value>) -> (u16, Value) {
-    let mut request = w.http.request(method, w.url(path));
+    let mut request = w
+        .http
+        .request(method, w.url(path))
+        .header("origin", w.origin())
+        .header(crate::rules::ADMIN_HEADER, w.admin());
     if let Some(body) = body {
         request = request.json(&body);
     }
@@ -28,6 +32,8 @@ async fn from_peer(w: &TestWorld, peer: &str, method: &str, path: &str) -> (u16,
         .method(method)
         .uri(path)
         .header("content-type", "application/json")
+        .header("origin", w.origin())
+        .header(crate::rules::ADMIN_HEADER, w.admin())
         .body(Body::from(json!({ "name": "uzak" }).to_string()))
         .unwrap();
     let response = router.oneshot(request).await.unwrap();
@@ -218,4 +224,129 @@ async fn a_person_keeps_preferences_next_to_the_body_settings() {
         (body["walk_speed"].clone(), body["body"].clone(), body["wake"]["quiet_to"].clone()),
         (json!(3.5), json!("female"), json!(7))
     );
+}
+
+type Attempt<'a> = (Vec<(&'a str, String)>, u16, &'a str);
+
+async fn bare_call(w: &TestWorld, method: reqwest::Method, path: &str, headers: &[(&str, String)], body: Option<Value>) -> (u16, Value) {
+    let mut request = w.http.request(method, w.url(path));
+    for (name, value) in headers {
+        request = request.header(*name, value);
+    }
+    if let Some(body) = body {
+        request = request.json(&body);
+    }
+    let response = request.send().await.unwrap();
+    let status = response.status().as_u16();
+    (status, response.json().await.unwrap_or(Value::Null))
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn server_settings_refuse_any_local_caller_without_the_admin_token_or_the_screens_origin() {
+    let w = start().await;
+    let (fake, id, token) = w.unhooked("ev").await;
+    let admin = w.admin();
+    let origin = w.origin();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(w.app.data_dir.join(crate::rules::ADMIN_FILE)).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600, "the admin token is open only to the user");
+    }
+    assert_eq!(crate::setup::admin_secret(&w.app.data_dir).unwrap(), admin, "the token stays across starts");
+    let routes = [
+        (reqwest::Method::GET, "/api/setup".to_string()),
+        (reqwest::Method::POST, "/api/setup/connections".to_string()),
+        (reqwest::Method::PATCH, format!("/api/setup/connections/{id}")),
+        (reqwest::Method::DELETE, format!("/api/setup/connections/{id}")),
+        (reqwest::Method::POST, format!("/api/setup/connections/{id}/secret")),
+        (reqwest::Method::GET, format!("/api/setup/connections/{id}/checks")),
+    ];
+    let attempts: [Attempt; 4] = [
+        (vec![], 403, "admin_required"),
+        (vec![("origin", origin.clone())], 403, "admin_required"),
+        (
+            vec![("origin", origin.clone()), (crate::rules::ADMIN_HEADER, "0".repeat(admin.len()))],
+            403,
+            "admin_required",
+        ),
+        (
+            vec![("origin", "http://evil.example".to_string()), (crate::rules::ADMIN_HEADER, admin.clone())],
+            403,
+            "origin_refused",
+        ),
+    ];
+    for (method, path) in &routes {
+        for (headers, status, code) in &attempts {
+            let body = Some(json!({ "name": "çalınan", "base_url": "http://127.0.0.1:9" }));
+            let (got, answer) = bare_call(&w, method.clone(), path, headers, body).await;
+            assert_eq!((got, answer["error"]["code"].clone()), (*status, json!(code)), "{method} {path} {headers:?}");
+            assert!(!answer.to_string().contains("Bearer"), "no secret is minted: {answer}");
+        }
+    }
+    assert_eq!(w.app.links().len(), 1, "nothing was added");
+    assert_eq!(w.app.link(id).unwrap().base_url, fake.base_url, "nothing was moved");
+    assert_eq!(w.app.connection_for_token(&token), Some(id), "the old secret still works");
+    let (status, _) = bare_call(
+        &w,
+        reqwest::Method::GET,
+        "/api/setup",
+        &[("origin", origin), (crate::rules::ADMIN_HEADER, admin.clone())],
+        None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    for path in ["/api/setup".to_string(), format!("/api/setup/connections/{id}/checks")] {
+        let (status, body) = bare_call(&w, reqwest::Method::GET, &path, &[(crate::rules::ADMIN_HEADER, admin.clone())], None).await;
+        assert_eq!(status, 200, "a same-origin GET carries no Origin; the admin token is enough: {path} {body}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn moving_a_connection_with_worlds_needs_one_of_its_valid_keys_and_the_new_address_must_take_it() {
+    let w = start().await;
+    let (fake, id, _) = w.unhooked("ev").await;
+    let key = fake.key("k1", Some("p1"));
+    w.signed_in(id, &key).await;
+    let evil = Fake::start().await;
+    let stranger = evil.key("evil", None);
+    let path = format!("/api/setup/connections/{id}");
+    let (status, body) = setup_call(&w, reqwest::Method::PATCH, &path, Some(json!({ "base_url": evil.base_url }))).await;
+    assert_eq!((status, body["error"]["code"].clone()), (400, json!("key_needed")));
+    let (status, body) = setup_call(
+        &w,
+        reqwest::Method::PATCH,
+        &path,
+        Some(json!({ "base_url": evil.base_url, "api_key": stranger })),
+    )
+    .await;
+    assert_eq!((status, body["error"]["code"].clone()), (403, json!("key_refused")), "a key of no world here");
+    let (status, body) = setup_call(&w, reqwest::Method::PATCH, &path, Some(json!({ "base_url": evil.base_url, "api_key": key }))).await;
+    assert_eq!(
+        (status, body["error"]["code"].clone()),
+        (403, json!("key_refused")),
+        "the new address must accept the key"
+    );
+    let (status, body) = setup_call(
+        &w,
+        reqwest::Method::PATCH,
+        &path,
+        Some(json!({ "base_url": "http://127.0.0.1:9", "api_key": key })),
+    )
+    .await;
+    assert_eq!((status, body["error"]["code"].clone()), (503, json!("unreachable")));
+    assert_eq!(w.app.link(id).unwrap().base_url, fake.base_url, "the key never left for another address");
+    let stored: String = w
+        .app
+        .db()
+        .query_row("SELECT base_url FROM connections WHERE id = ?1", [id], |r| r.get(0))
+        .unwrap();
+    assert_eq!(stored, fake.base_url);
+    assert!(evil.chats().is_empty() && evil.asked("wake").is_empty());
+    let (status, body) = setup_call(&w, reqwest::Method::PATCH, &path, Some(json!({ "name": "Ev 2" }))).await;
+    assert_eq!((status, body["name"].clone()), (200, json!("Ev 2")), "a rename needs no key");
+    let moved = fake.base_url.replace("127.0.0.1", "localhost");
+    let (status, body) = setup_call(&w, reqwest::Method::PATCH, &path, Some(json!({ "base_url": moved, "api_key": key }))).await;
+    assert_eq!((status, body["base_url"].clone()), (200, json!(moved)));
+    assert_eq!(w.app.link(id).unwrap().base_url, moved);
 }

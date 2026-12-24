@@ -206,6 +206,7 @@ fn cell(value: rusqlite::types::ValueRef<'_>) -> Value {
         ValueRef::Integer(n) => json!(n),
         ValueRef::Real(f) => json!(f),
         ValueRef::Text(t) => json!(String::from_utf8_lossy(t)),
+        ValueRef::Blob(b) if b.starts_with(&[0x28, 0xb5, 0x2f, 0xfd]) => json!(engram_world_server::db::unpack(b)),
         ValueRef::Blob(b) => json!({ "bytes": b.len() }),
     }
 }

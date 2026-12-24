@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -10,7 +10,7 @@ use crate::body::robot_actor;
 use crate::protocol::{Body, JobKind, MessageStatus, Role};
 use crate::robots::{AGENT_MESSAGE, AGENT_STATUS, AGENT_WAIT};
 use crate::rules::AGENT;
-use crate::store::{self, NewJob};
+use crate::store;
 use crate::testkit::{eventually, Fake, FakeRobot, FakeRun, FakeTool, Screen, Turn, SOON, WAIT};
 use crate::text::{text, Code};
 
@@ -647,40 +647,25 @@ async fn capsules_fly_blue_from_the_tube_to_a_robot_and_green_back_for_messages_
 async fn robots_a_wake_started_follow_its_writing_rule_and_in_quiet_hours_the_answer_stays_hidden() {
     use chrono::Timelike;
     let mut sc = scene(paced(20)).await;
-    let conversation = store::add_conversation(&sc.w.app.db(), sc.world, "kendiliğinden").unwrap();
-    let mut wakes = HashMap::new();
-    for name in ["free", "quiet"] {
-        let id = format!("wake-{name}");
-        store::insert_job(
-            &sc.w.app.db(),
-            &NewJob {
-                id: &id,
-                world_id: sc.world,
-                connection_id: sc.c,
-                blackshard_job_id: Some(&format!("bs-{id}")),
-                kind: JobKind::Wake,
-                parent_job: None,
-                run_id: None,
-                helper_index: None,
-                title: None,
-                conversation_id: Some(conversation),
-            },
-        )
-        .unwrap();
-        wakes.insert(
-            name,
-            json!({ "id": format!("bs-{id}"), "source": "api", "owner": owner(), "conversation_id": "work-k1" }),
-        );
-    }
+    assert_eq!(crate::wake::self_started(&sc.w.app.db(), sc.world).unwrap(), None, "no wake has written yet");
     let hour = chrono::Local::now().hour();
     let none = (hour + 2) % 24;
     quiet_hours(&sc, none, none);
+    sc.fake.wake_turn(Turn {
+        run: run("r-free", vec![robot("Gece", "Yıldızlar parlak.")]),
+        ..Turn::default()
+    });
     sc.fake.turn(Turn {
         answer: "Uyanınca robot gönderdim, işte sonuç".into(),
         ..Turn::default()
     });
     let from = sc.s.seen.len();
-    sc.fake.spawn_robot(&wakes["free"], "r-free", 0, robot("Gece", "Yıldızlar parlak."));
+    sc.w.app.run_wake(sc.world).await;
+    let conversation = crate::wake::self_started(&sc.w.app.db(), sc.world)
+        .unwrap()
+        .expect("the first wake opens the self-started conversation before it asks");
+    let wake = sc.w.jobs(sc.world).into_iter().find(|j| j.kind == JobKind::Wake).unwrap();
+    assert_eq!(wake.conversation_id, Some(conversation));
     eventually("the report of the wake's robot", || reports(&sc.fake).len() == 1).await;
     let free = told(&reports(&sc.fake)[0]);
     assert!(
@@ -689,14 +674,19 @@ async fn robots_a_wake_started_follow_its_writing_rule_and_in_quiet_hours_the_an
     );
     let shown = answer_to_report(&mut sc, from, "Uyanınca robot gönderdim, işte sonuç").await;
     assert_eq!(shown["event"]["conversation_id"], json!(conversation));
+    calm(&sc, "r-free").await;
     quiet_hours(&sc, hour, (hour + 1) % 24);
     assert!(sc.w.app.is_quiet_now(sc.world));
+    sc.fake.wake_turn(Turn {
+        run: run("r-quiet", vec![robot("Sessiz", "Sabah olmadı.")]),
+        ..Turn::default()
+    });
     sc.fake.turn(Turn {
         answer: "Bunu kimse görmemeli".into(),
         ..Turn::default()
     });
     let from = sc.s.seen.len();
-    sc.fake.spawn_robot(&wakes["quiet"], "r-quiet", 0, robot("Sessiz", "Sabah olmadı."));
+    sc.w.app.run_wake(sc.world).await;
     eventually("the quiet report", || reports(&sc.fake).len() == 2).await;
     let quiet = told(&reports(&sc.fake)[1]);
     assert!(quiet.ends_with(&say(Code::ReportWriteQuiet)), "{quiet}");
@@ -712,10 +702,21 @@ async fn robots_a_wake_started_follow_its_writing_rule_and_in_quiet_hours_the_an
         !sc.s.seen[from..].iter().any(|v| v.to_string().contains("kimse görmemeli")),
         "the person never sees it"
     );
-    eventually("the log keeps it", || sc.w.logs.all().contains("quiet_answer")).await;
+    eventually("the log keeps the text like a quiet wake's", || {
+        sc.w.logs
+            .all()
+            .lines()
+            .any(|l| l.contains("\"quiet_answer\"") && l.contains("Bunu kimse görmemeli"))
+    })
+    .await;
     let saved = store::messages(&sc.w.app.db(), conversation).unwrap();
     assert!(saved.iter().all(|m| !m.text.contains("kimse görmemeli")));
     assert_eq!(saved.iter().filter(|m| m.role == Role::Robots && m.status == MessageStatus::Done).count(), 2);
+    assert_eq!(
+        crate::wake::self_started(&sc.w.app.db(), sc.world).unwrap(),
+        Some(conversation),
+        "one self-started conversation"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -871,4 +872,89 @@ async fn a_closed_world_takes_no_robot_body_and_the_robot_comes_out_when_a_scree
     })
     .await;
     assert_eq!(held.await.unwrap(), json!({ "decision": "run" }));
+}
+
+fn helper_of(parent: &Value, run_id: &str, title: &str) -> Value {
+    let mut job = json!({
+        "id": uuid::Uuid::new_v4().to_string(),
+        "source": "helper",
+        "owner": parent["owner"],
+        "conversation_id": parent["conversation_id"],
+        "helper": { "run_id": run_id, "index": 0, "title": title, "parent_job_id": parent["id"] }
+    });
+    if let Some(metadata) = parent.get("metadata") {
+        job["metadata"] = metadata.clone();
+    }
+    job
+}
+
+async fn ended_at(fake: &Fake, helper: &Value, at: &str, report: &str) {
+    let mut end = crate::testkit::fake::event(helper, json!({ "status": "done", "final_text": report, "error": null }));
+    end["at"] = json!(at);
+    fake.send(crate::hooks::JOB_END, end).await.unwrap();
+}
+
+async fn waited(fake: &Fake, parent: &Value, call: &str, name: &str, input: Value) {
+    fake.tool_start(parent, call, name, input).await.unwrap();
+    fake.tool_end(parent, call, name, "done", "{}").await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_report_agent_wait_already_returned_is_never_sent_whichever_hook_arrives_first_and_the_event_times_decide() {
+    let mut sc = scene(paced(20)).await;
+    let started = Arc::new(Notify::new());
+    let hold = Arc::new(Notify::new());
+    sc.fake.turn(Turn {
+        answer: "Hepsine baktım".into(),
+        started: Some(started.clone()),
+        hold: Some(hold.clone()),
+        ..Turn::default()
+    });
+    sc.fake.turn(Turn {
+        answer: "Cem'in raporu geldi".into(),
+        ..Turn::default()
+    });
+    sc.s.say(json!({ "type": "send", "text": "üç robot" })).await;
+    started.notified().await;
+    let (_, chat) = sc.fake.chats().last().cloned().unwrap();
+    let tasks = |title: &str| json!({ "tasks": [{ "title": title, "prompt": "p" }], "background": true });
+    let a = helper_of(&chat, "r-a", "Ada");
+    waited(&sc.fake, &chat, "run-a", crate::robots::AGENT_RUN, tasks("Ada")).await;
+    sc.fake.job_start(&a).await.unwrap();
+    let a_end = crate::testkit::fake::now_iso();
+    tokio::time::sleep(Duration::from_millis(30)).await;
+    waited(&sc.fake, &chat, "wait-a", AGENT_WAIT, json!({ "run_id": "r-a" })).await;
+    ended_at(&sc.fake, &a, &a_end, "Ada'nın raporu").await;
+    let b = helper_of(&chat, "r-b", "Bora");
+    waited(&sc.fake, &chat, "run-b", crate::robots::AGENT_RUN, tasks("Bora")).await;
+    sc.fake.job_start(&b).await.unwrap();
+    ended_at(&sc.fake, &b, &crate::testkit::fake::now_iso(), "Bora'nın raporu").await;
+    tokio::time::sleep(Duration::from_millis(30)).await;
+    waited(&sc.fake, &chat, "wait-b", AGENT_WAIT, json!({ "run_id": "r-b" })).await;
+    let c = helper_of(&chat, "r-c", "Cem");
+    waited(&sc.fake, &chat, "run-c", crate::robots::AGENT_RUN, tasks("Cem")).await;
+    sc.fake.job_start(&c).await.unwrap();
+    waited(&sc.fake, &chat, "status-c", AGENT_STATUS, json!({ "run_id": "r-c", "index": 0 })).await;
+    tokio::time::sleep(Duration::from_millis(30)).await;
+    ended_at(&sc.fake, &c, &crate::testkit::fake::now_iso(), "Cem'in raporu").await;
+    let read: Vec<(String, Option<i64>)> = {
+        let db = sc.w.app.db();
+        let mut stmt = db
+            .prepare("SELECT run_id, read_at FROM robot_reports WHERE world_id = ?1 AND kind = 'report' ORDER BY rowid")
+            .unwrap();
+        stmt.query_map([sc.world], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
+    };
+    assert!(read[0].1.is_some(), "agent_wait ended after Ada had: read, though its end came later");
+    assert!(read[1].1.is_some(), "Bora ended first: read");
+    assert!(read[2].1.is_none(), "agent_status saw Cem still running: not read");
+    hold.notify_one();
+    eventually("the unread report goes out", || reports(&sc.fake).len() == 1).await;
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    assert_eq!(reports(&sc.fake).len(), 1, "only Cem's report is sent, once");
+    let said = told(&reports(&sc.fake)[0]);
+    assert!(said.contains("### Cem (done)\nCem'in raporu"), "{said}");
+    assert!(!said.contains("Ada") && !said.contains("Bora"), "{said}");
 }

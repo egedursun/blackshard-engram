@@ -241,11 +241,16 @@ pub fn leftovers(conn: &Connection, world_id: i64) -> Sql<Vec<LifeDone>> {
     rows.collect()
 }
 
-pub fn tell_leftovers(conn: &Connection, world_id: i64) -> Sql<usize> {
-    conn.execute(
-        "UPDATE leftovers SET told_at = ?2 WHERE world_id = ?1 AND told_at IS NULL",
-        params![world_id, now_ms()],
-    )
+pub fn tell_leftovers(conn: &Connection, world_id: i64, activities: &[i64]) -> Sql<usize> {
+    let now = now_ms();
+    let mut told = 0;
+    for id in activities {
+        told += conn.execute(
+            "UPDATE leftovers SET told_at = ?3 WHERE world_id = ?1 AND activity_id = ?2 AND told_at IS NULL",
+            params![world_id, id, now],
+        )?;
+    }
+    Ok(told)
 }
 
 pub fn recover(conn: &Connection) -> Sql<usize> {

@@ -433,6 +433,9 @@ impl App {
         let q: HistoryQuery = serde_json::from_value(args.clone()).map_err(|_| Code::ChatHistoryBadInput)?;
         let f = filter_of(&q, &self.rules)?;
         let found = lookup(&self.db(), job.world_id, &f)?;
+        if let Some(anim) = crate::tools::phone_of(crate::living::CHAT_HISTORY) {
+            self.body_phone(job.world_id, &job.id, anim);
+        }
         Ok(CallToolResult::structured(found))
     }
 }

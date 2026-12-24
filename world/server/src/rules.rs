@@ -115,6 +115,15 @@ pub struct Rules {
     pub wake_backoff_ms: u64,
     pub wake_pace_permille: u64,
     pub helper_title_chars: usize,
+    pub links_reload_ms: u64,
+    pub cli_probe_ms: u64,
+    pub tls_handshake_ms: u64,
+    pub tls_backlog: usize,
+    pub stream_idle_ms: u64,
+    pub session_idle_ms: u64,
+    pub screen_queue: usize,
+    pub halted_keep_ms: u64,
+    pub upload_keep_ms: i64,
 }
 
 pub const RULES: Rules = Rules {
@@ -233,6 +242,15 @@ pub const RULES: Rules = Rules {
     wake_backoff_ms: 30 * 60 * 1000,
     wake_pace_permille: 1000,
     helper_title_chars: 120,
+    links_reload_ms: 1_000,
+    cli_probe_ms: 1_000,
+    tls_handshake_ms: 10_000,
+    tls_backlog: 64,
+    stream_idle_ms: 60_000,
+    session_idle_ms: 7 * 24 * 60 * 60 * 1000,
+    screen_queue: 1024,
+    halted_keep_ms: 60 * 60 * 1000,
+    upload_keep_ms: 24 * 60 * 60 * 1000,
 };
 
 pub const NEED_DECAY_MS: [(&str, u64); 7] = [
@@ -294,6 +312,8 @@ pub const KEYCHAIN_USER: &str = "master-key";
 pub const SEAL_CONTEXT: &[u8] = b"engram-world/api-key";
 pub const DATA_ENV: &str = "ENGRAM_WORLD_DATA";
 pub const DB_FILE: &str = "world.db";
+pub const ADMIN_FILE: &str = "admin.token";
+pub const ADMIN_HEADER: &str = "x-engram-world-admin";
 pub const META_JOB: &str = "blackshard/job";
 pub const PRIVATE_FILE_MODE: u32 = 0o600;
 pub const PRIVATE_DIR_MODE: u32 = 0o700;
@@ -350,5 +370,8 @@ const _: () = {
     assert!(RULES.compact_percent < RULES.compaction_percent && RULES.compaction_percent < 100);
     assert!(RULES.wake_every >= 1 && RULES.wake_every <= RULES.wake_every_max);
     assert!(RULES.quiet_from < RULES.hours_in_day && RULES.quiet_to < RULES.hours_in_day);
+    assert!(RULES.session_idle_ms > RULES.screen_grace_ms && RULES.screen_queue > 0);
+    assert!(RULES.halted_keep_ms > RULES.stop_wait_ms && RULES.upload_keep_ms > 0);
+    assert!(RULES.stream_idle_ms > RULES.mcp_keep_alive_ms && RULES.links_reload_ms > 0 && RULES.tls_backlog > 0);
     assert!(RULES.wake_errors > 0 && RULES.wake_pace_permille > 0 && RULES.summary_sweep_ms > 0 && RULES.profile_every_ms > 0);
 };

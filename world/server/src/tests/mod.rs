@@ -1,10 +1,13 @@
 mod acceptance;
+mod audit;
 mod chat;
+mod cli;
 mod continuity;
 mod jobs;
 mod liveness;
 mod login;
 mod protocol;
+mod restart;
 mod screen;
 mod setup;
 

@@ -590,6 +590,22 @@ async fn chat_history_filters_by_view_conversation_query_time_role_and_self_star
     assert_eq!(said, json!(say(Code::WorldNotOpen, Lang::Tr)));
 }
 
+async fn phoned(sc: &mut Scene, job: &Value, tool: &str, anim: &str) {
+    let from = sc.s.seen.len();
+    let played = |s: &Screen| {
+        s.seen[from..]
+            .iter()
+            .any(|v| v["event"]["type"] == "animation_start" && v["event"]["animation"] == anim && v["event"]["actor"] == crate::rules::AGENT)
+    };
+    let deadline = Instant::now() + crate::testkit::WAIT;
+    while !played(&sc.s) {
+        assert!(Instant::now() < deadline, "{tool} never played {anim}");
+        let (failed, answer) = sc.fake.world_tool(tool, json!({}), job).await;
+        assert!(!failed, "{answer}");
+        let _ = tokio::time::timeout(Duration::from_millis(100), sc.s.next()).await;
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn wake_settings_changes_only_what_it_names_returns_the_settings_and_works_only_in_chats_and_robot_reports() {
     let mut sc = open(steady(), None).await;
@@ -604,6 +620,7 @@ async fn wake_settings_changes_only_what_it_names_returns_the_settings_and_works
     sc.s.say(json!({ "type": "send", "text": "iki saatte bir yaz" })).await;
     started.notified().await;
     let (_, chat) = sc.fake.chats().last().cloned().unwrap();
+    phoned(&mut sc, &chat, "wake_settings", "proactive_update").await;
     let (failed, now) = sc.fake.world_tool("wake_settings", json!({}), &chat).await;
     assert!(!failed, "{now}");
     assert_eq!(
@@ -637,18 +654,11 @@ async fn wake_settings_changes_only_what_it_names_returns_the_settings_and_works
         page["wake"],
         json!({ "enabled": false, "every": 2, "unit": "hour", "quiet_from": 23, "quiet_to": 7 })
     );
-    for (call, tool, anim) in [("h1", "chat_history", "reach_out_list"), ("h2", "wake_settings", "proactive_update")] {
-        let from = sc.s.seen.len();
-        let answer = sc.fake.tool_start(&chat, call, tool, json!({})).await.unwrap();
-        assert_eq!(answer["decision"], "run");
-        later(&mut sc.s, from, anim, |v| {
-            v["event"]["type"] == "animation_start" && v["event"]["animation"] == anim
-        })
-        .await;
-        sc.fake.tool_end(&chat, call, tool, "done", "{}").await.unwrap();
-    }
-    let rows = sc.w.activity(sc.world);
-    assert!(rows.iter().any(|r| r.name == "chat_history" && r.item.is_none()));
+    phoned(&mut sc, &chat, "chat_history", "reach_out_list").await;
+    assert!(
+        sc.fake.calls().iter().all(|(hook, _, _)| hook != crate::hooks::TOOL_START),
+        "BlackShard sends no tool_start for this server's own tools; the tools play their phone themselves"
+    );
     hold.notify_one();
     let trigger = a_trigger(&sc.fake).await;
     let (failed, said) = sc.fake.world_tool("wake_settings", json!({ "every": 1 }), &trigger).await;
@@ -917,10 +927,10 @@ async fn acceptance_17_a_wake_in_quiet_hours_runs_its_tools_and_live_but_its_tex
             .any(|v| v["event"]["type"] == "message" && v["event"]["text"] == "Bu gece seni düşündüm."),
         "the person never sees it"
     );
-    assert!(
-        crate::wake::self_started(&sc.w.app.db(), sc.world).unwrap().is_none(),
-        "nothing is written to the history"
-    );
+    let own = crate::wake::self_started(&sc.w.app.db(), sc.world)
+        .unwrap()
+        .expect("the wake's conversation is opened before it asks");
+    assert!(store::messages(&sc.w.app.db(), own).unwrap().is_empty(), "nothing is written to the history");
     assert!(!sc.s.seen[from..]
         .iter()
         .any(|v| v["event"]["type"] == "animation_start" && v["event"]["animation"] == "reach_out"));
@@ -991,7 +1001,10 @@ async fn blackshard_wakes_triggers_and_robots_that_reach_out_and_a_triggers_fina
     let kept: Vec<(String, Option<String>)> = {
         let db = sc.w.app.db();
         let mut stmt = db.prepare("SELECT text, origin FROM messages WHERE conversation_id = ?1 ORDER BY seq").unwrap();
-        stmt.query_map([own], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect()
+        stmt.query_map([own], |r| Ok((crate::db::read_text(r, 0)?, r.get(1)?)))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
     };
     assert_eq!(
         kept,

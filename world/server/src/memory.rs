@@ -477,14 +477,23 @@ impl App {
         let (_never, stop) = tokio::sync::watch::channel(false);
         let app = Arc::clone(self);
         let job = world_job.clone();
-        let streamed = blackshard::stream_chat(&self.http, &link.base_url, &key, &body, stop, move |piece| {
-            if let Piece::First = piece {
-                app.check_hooks(&job);
-            }
-        })
+        let streamed = blackshard::stream_chat(
+            &self.http,
+            &link.base_url,
+            &key,
+            &body,
+            stop,
+            std::time::Duration::from_millis(self.rules.stream_idle_ms),
+            move |piece| {
+                if let Piece::First = piece {
+                    app.check_hooks(&job);
+                }
+            },
+        )
         .await;
-        if let Streamed::Done { .. } = &streamed {
+        if let Streamed::Done { usage, .. } = &streamed {
             self.check_hooks(&world_job);
+            self.note_tokens(world, &world_job, usage.as_ref());
         }
         let status = if matches!(streamed, Streamed::Done { .. }) { "done" } else { "error" };
         if kind != JobKind::Summary {

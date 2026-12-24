@@ -10,15 +10,19 @@ use crate::text::{text, Code};
 
 pub async fn run(app: Arc<App>, token: String, socket: WebSocket) {
     let (mut sink, mut stream) = socket.split();
-    let (tx, mut rx) = mpsc::unbounded_channel::<String>();
+    let (tx, mut rx) = mpsc::channel::<String>(app.rules.screen_queue);
     let Some(screen) = app.attach(&token, tx) else { return };
     if let Some(session) = app.session(&token) {
         app.life_tick_world(session.world_id);
     }
+    let catcher = Arc::clone(&app);
     let writer = tokio::spawn(async move {
         while let Some(line) = rx.recv().await {
             if sink.send(Message::Text(line.into())).await.is_err() {
                 break;
+            }
+            if rx.is_empty() {
+                catcher.catch_up(screen);
             }
         }
         let _ = sink.close().await;

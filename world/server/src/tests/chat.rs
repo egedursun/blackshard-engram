@@ -323,7 +323,7 @@ async fn a_stopped_job_that_never_reports_its_end_is_closed_here_after_the_wait_
     })
     .await;
     assert!(stopped.elapsed() >= Duration::from_millis(sc.w.app.rules.stop_wait_ms));
-    eventually("the close here is logged", || sc.w.logs.all().contains("chat_closed_here")).await;
+    assert!(sc.w.logs.all().contains("chat_closed_here"), "the close is logged before the status shows it");
     assert!(sc.w.logs.all().contains("late_call_denied"));
     let row =
         sc.w.activity(sc.world)
@@ -755,6 +755,30 @@ async fn a_503_or_no_connection_is_tried_again_on_the_ladder_then_blackshards_te
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_stream_that_goes_quiet_past_the_idle_limit_ends_as_a_broken_stream_with_its_text_kept() {
+    let mut sc = scene(Rules {
+        stream_idle_ms: 400,
+        ..rules(20)
+    })
+    .await;
+    let never = Arc::new(Notify::new());
+    sc.fake.turn(Turn {
+        answer: "Donan akış burada".into(),
+        pause: Some(never.clone()),
+        ..Turn::default()
+    });
+    let started = Instant::now();
+    let answer = ask(&mut sc, "anlat", None).await;
+    assert!(started.elapsed() >= Duration::from_millis(400));
+    assert_eq!(answer["event"]["status"], "partial");
+    assert_eq!(answer["event"]["text"], "Donan ak");
+    assert_eq!(answer["event"]["error"]["error"]["code"], "stream_broken");
+    assert_eq!(answer["event"]["error"]["retry"], true);
+    eventually("the job ends", || chat_job(&sc).is_none()).await;
+    assert_eq!(sc.fake.gone().len(), 1, "the frozen request was closed");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_broken_stream_is_kept_as_partial_and_a_step_limit_shows_its_text() {
     let mut sc = scene(rules(20)).await;
     sc.fake.turn(Turn {
@@ -1088,13 +1112,13 @@ async fn the_job_start_note_opens_with_the_info_line_and_brings_the_other_conver
     assert_eq!(sc.fake.job_start(&helper).await.unwrap(), json!({ "note": "" }), "robots get no note");
 }
 
-fn slow(_: &crate::app::App, _: &store::JobRow) -> Option<String> {
+fn slow(_: &crate::app::App, _: &store::JobRow) -> Option<crate::note::Said> {
     std::thread::sleep(Duration::from_millis(600));
-    Some("yavaş".into())
+    Some(crate::note::Said::text("yavaş"))
 }
 
-fn fast(_: &crate::app::App, _: &store::JobRow) -> Option<String> {
-    Some("hızlı".into())
+fn fast(_: &crate::app::App, _: &store::JobRow) -> Option<crate::note::Said> {
+    Some(crate::note::Said::text("hızlı"))
 }
 
 #[tokio::test(flavor = "multi_thread")]

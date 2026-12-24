@@ -19,8 +19,7 @@ pub const COMMANDS: &[&str] = &[
     "screen_admin",
 ];
 pub const CAPABILITY: &str = "screen";
-pub const ADMIN_FILE: &str = "admin.token";
-pub const ADMIN_HEADER: &str = "x-engram-world-admin";
+pub use engram_world_server::rules::{ADMIN_FILE, ADMIN_HEADER};
 const ACCOUNT: &str = "screen-key";
 
 pub trait KeyStore: Send + Sync {

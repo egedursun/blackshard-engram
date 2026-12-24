@@ -96,6 +96,10 @@ pub const RESULT_PAGE: &str = "result_page";
 pub const EXTERNAL_ANIM: &str = "external_mcp";
 pub const CODEX_ANIM: &str = "codex";
 pub const WORLD_PHONE: [(&str, &str); 2] = [("chat_history", "reach_out_list"), ("wake_settings", "proactive_update")];
+
+pub fn phone_of(tool: &str) -> Option<&'static str> {
+    WORLD_PHONE.iter().find(|(t, _)| *t == tool).map(|(_, anim)| *anim)
+}
 pub const DENIED_IN_WORLD: [(&str, Code); 3] = [
     ("reach_out", Code::DenyReachOut),
     ("reach_out_list", Code::DenyReachOutList),
@@ -158,6 +162,9 @@ pub fn map(name: &str, input: &Value, job: JobKind, artifacts: &HashMap<String, 
     let bare = name.rsplit(EXTERNAL_MARK).next().unwrap_or(name);
     if let Some((_, anim)) = WORLD_PHONE.iter().find(|(tool, _)| *tool == bare) {
         return known(Rule::InPlace { anim: anim.to_string() });
+    }
+    if [crate::living::LIVE, crate::living::ACTIVITY].contains(&bare) {
+        return known(Rule::Continue);
     }
     if PHONE_TOOLS.contains(&name) || AGENT_IN_PLACE.contains(&name) || name == PARENT_MESSAGE {
         return known(Rule::InPlace { anim: name.to_string() });
@@ -288,6 +295,9 @@ mod tests {
             assert_eq!(rule(name, json!({}), JobKind::Trigger), Rule::InPlace { anim: name.into() }, "{name}");
         }
         assert_eq!(rule("result_page", json!({ "id": "x" }), JobKind::Chat), Rule::Continue);
+        for name in ["live", "activity", "engram__live", "engram__activity"] {
+            assert_eq!(rule(name, json!({}), JobKind::Chat), Rule::Continue, "{name} plays nothing and goes nowhere");
+        }
     }
 
     #[test]

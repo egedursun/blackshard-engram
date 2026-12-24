@@ -5,7 +5,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use rusqlite::Connection;
-use tokio::sync::mpsc::UnboundedSender;
+use tokio::sync::mpsc::error::TrySendError;
+use tokio::sync::mpsc::Sender;
 
 use crate::db::now_ms;
 use crate::log::{self, Field, Sink};
@@ -19,6 +20,17 @@ pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+pub fn origins_for(port: u16, dev_port: u16, dev: bool) -> Vec<String> {
+    let mut ports = vec![port];
+    if dev && dev_port != port {
+        ports.push(dev_port);
+    }
+    ports
+        .into_iter()
+        .flat_map(|p| [format!("http://127.0.0.1:{p}"), format!("http://localhost:{p}")])
+        .collect()
+}
+
 #[derive(Clone, Debug)]
 pub struct Link {
     pub id: i64,
@@ -29,6 +41,7 @@ pub struct Link {
     pub last_answer: Instant,
     pub linked: bool,
     pub warning: Option<Code>,
+    pub their_protocol: Option<u64>,
 }
 
 #[derive(Clone, Debug)]
@@ -52,8 +65,25 @@ pub struct Session {
 struct Screen {
     id: u64,
     session: String,
-    tx: UnboundedSender<String>,
+    tx: Sender<String>,
     visible: bool,
+    behind: bool,
+}
+
+impl Screen {
+    fn push(&mut self, line: &str) -> bool {
+        if self.behind {
+            return !self.tx.is_closed();
+        }
+        match self.tx.try_send(line.to_string()) {
+            Ok(()) => true,
+            Err(TrySendError::Full(_)) => {
+                self.behind = true;
+                true
+            }
+            Err(TrySendError::Closed(_)) => false,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -72,6 +102,7 @@ pub struct App {
     links: Mutex<HashMap<i64, Link>>,
     pending: Mutex<HashMap<String, Pending>>,
     sessions: Mutex<HashMap<String, Session>>,
+    seen: Mutex<HashMap<String, Instant>>,
     live: Mutex<HashMap<i64, Live>>,
     locks: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
     failures: Mutex<HashMap<IpAddr, VecDeque<Instant>>>,
@@ -86,21 +117,28 @@ pub struct App {
     pub profiles: crate::profile::Profiles,
     pub memory: crate::memory::Memory,
     pub wakes: crate::wake::Wakes,
+    admin: String,
+    reloaded: Mutex<Option<Instant>>,
+    tls: AtomicBool,
+    pub metrics: crate::metrics::Metrics,
 }
 
 impl App {
     pub fn new(conn: Connection, vault: &dyn Vault, rules: Rules, log: Arc<dyn Sink>) -> Result<Arc<App>, String> {
-        let sealer = Sealer::new(vault)?;
         let now = Instant::now();
         let _ = crate::layout::house();
         let _ = crate::anims::all();
-        store::unbody_running(&conn).map_err(|e| e.to_string())?;
-        crate::messages::recover(&conn).map_err(|e| e.to_string())?;
         let data_dir = conn
             .path()
             .filter(|p| !p.is_empty())
             .and_then(|p| std::path::Path::new(p).parent().map(std::path::Path::to_path_buf))
             .unwrap_or_else(|| std::env::temp_dir().join(format!("engram-world-{}", uuid::Uuid::new_v4().simple())));
+        let sealed = store::any_sealed(&conn).map_err(|e| e.to_string())?;
+        let sealer = Sealer::from_master(&vault.master_for(&data_dir, sealed.as_deref())?)?;
+        store::unbody_running(&conn).map_err(|e| e.to_string())?;
+        let closed = store::close_world_jobs(&conn).map_err(|e| e.to_string())?;
+        crate::messages::recover(&conn).map_err(|e| e.to_string())?;
+        let admin = crate::setup::admin_secret(&data_dir).map(|t| digest(&t)).unwrap_or_else(|_| digest(&secret()));
         crate::activity::recover(&conn).map_err(|e| e.to_string())?;
         crate::activity::reindex_missing(&conn).map_err(|e| e.to_string())?;
         let life_ids = crate::activity::next_life_id(&conn).map_err(|e| e.to_string())?;
@@ -121,10 +159,14 @@ impl App {
                         last_answer: now,
                         linked: false,
                         warning: None,
+                        their_protocol: None,
                     },
                 )
             })
             .collect();
+        if !closed.is_empty() {
+            log::write(log.as_ref(), "jobs_closed_at_start", &[("count", Field::Num(closed.len() as i64))]);
+        }
         Ok(Arc::new(App {
             rules,
             db: Mutex::new(conn),
@@ -134,6 +176,7 @@ impl App {
             links: Mutex::new(links),
             pending: Mutex::new(HashMap::new()),
             sessions: Mutex::new(HashMap::new()),
+            seen: Mutex::new(HashMap::new()),
             live: Mutex::new(HashMap::new()),
             locks: Mutex::new(HashMap::new()),
             failures: Mutex::new(HashMap::new()),
@@ -148,7 +191,15 @@ impl App {
             profiles,
             memory: crate::memory::Memory::default(),
             wakes: crate::wake::Wakes::default(),
+            admin,
+            reloaded: Mutex::new(None),
+            tls: AtomicBool::new(false),
+            metrics: crate::metrics::Metrics::default(),
         }))
+    }
+
+    pub fn admin_hash(&self) -> &str {
+        &self.admin
     }
 
     pub fn db(&self) -> MutexGuard<'_, Connection> {
@@ -174,6 +225,7 @@ impl App {
                 last_answer: Instant::now(),
                 linked: false,
                 warning: None,
+                their_protocol: None,
             },
         );
         if self.watching.load(Ordering::SeqCst) {
@@ -199,15 +251,89 @@ impl App {
         }
     }
 
-    pub fn connection_for_token(&self, token: &str) -> Option<i64> {
+    pub fn connection_for_token(self: &Arc<Self>, token: &str) -> Option<i64> {
         let presented = digest(token);
-        let mut found = None;
-        for link in lock(&self.links).values() {
-            if same(&presented, &link.token_hash) {
-                found = Some(link.id);
+        let find = |app: &App| {
+            let mut found = None;
+            for link in lock(&app.links).values() {
+                if same(&presented, &link.token_hash) {
+                    found = Some(link.id);
+                }
+            }
+            found
+        };
+        find(self).or_else(|| {
+            self.reload_links();
+            find(self)
+        })
+    }
+
+    pub fn reload_links(self: &Arc<Self>) -> bool {
+        {
+            let mut last = lock(&self.reloaded);
+            let gap = Duration::from_millis(self.rules.links_reload_ms);
+            if last.is_some_and(|t| t.elapsed() < gap) {
+                return false;
+            }
+            *last = Some(Instant::now());
+        }
+        let Ok(stored) = store::connections(&self.db()) else { return false };
+        let mut added = Vec::new();
+        let mut changed = Vec::new();
+        {
+            let mut links = lock(&self.links);
+            links.retain(|id, _| stored.iter().any(|c| c.id == *id));
+            for c in stored {
+                match links.get_mut(&c.id) {
+                    Some(link) => {
+                        if link.token_hash != c.token_hash {
+                            link.linked = false;
+                            link.warning = None;
+                        }
+                        if (link.name.as_str(), link.base_url.as_str(), link.token_hash.as_str())
+                            != (c.name.as_str(), c.base_url.as_str(), c.token_hash.as_str())
+                        {
+                            changed.push(c.id);
+                        }
+                        link.name = c.name;
+                        link.base_url = c.base_url;
+                        link.token_hash = c.token_hash;
+                    }
+                    None => {
+                        added.push(c.id);
+                        links.insert(
+                            c.id,
+                            Link {
+                                id: c.id,
+                                name: c.name,
+                                base_url: c.base_url,
+                                token_hash: c.token_hash,
+                                alive: true,
+                                last_answer: Instant::now(),
+                                linked: false,
+                                warning: None,
+                                their_protocol: None,
+                            },
+                        );
+                    }
+                }
             }
         }
-        found
+        if self.watching.load(Ordering::SeqCst) {
+            for id in &added {
+                crate::liveness::watch(Arc::clone(self), *id);
+            }
+        }
+        for id in &changed {
+            self.broadcast_connection(*id);
+        }
+        if !added.is_empty() || !changed.is_empty() {
+            self.note(
+                "connections_reloaded",
+                &[("added", Field::Num(added.len() as i64)), ("changed", Field::Num(changed.len() as i64))],
+            );
+        }
+        true
     }
 
     pub fn start_watching(self: &Arc<Self>) {
@@ -220,12 +346,26 @@ impl App {
     }
 
     pub fn set_origins(&self, port: u16) {
-        let mut origins = Vec::new();
-        for p in [port, self.rules.dev_screen_port] {
-            origins.push(format!("http://127.0.0.1:{p}"));
-            origins.push(format!("http://localhost:{p}"));
+        self.set_origins_on(port, false);
+    }
+
+    pub fn set_origins_on(&self, port: u16, tls: bool) {
+        let mut all = origins_for(port, self.rules.dev_screen_port, cfg!(debug_assertions));
+        if tls {
+            all = all.into_iter().map(|o| o.replacen("http://", "https://", 1)).collect();
         }
-        *lock(&self.origins) = origins;
+        self.tls.store(tls, Ordering::SeqCst);
+        *lock(&self.origins) = all;
+    }
+
+    pub fn origin_fits(&self, origin: Option<&str>, host: Option<&str>) -> bool {
+        if self.origin_allowed(origin) {
+            return true;
+        }
+        match (origin, host) {
+            (Some(origin), Some(host)) if self.tls.load(Ordering::SeqCst) => origin.trim_end_matches('/') == format!("https://{host}"),
+            _ => false,
+        }
     }
 
     pub fn origin_allowed(&self, origin: Option<&str>) -> bool {
@@ -251,12 +391,70 @@ impl App {
 
     pub fn new_session(&self, session: Session) -> String {
         let token = secret();
+        self.prune_sessions();
         lock(&self.sessions).insert(token.clone(), session);
+        lock(&self.seen).insert(token.clone(), Instant::now());
         token
     }
 
+    pub fn prune_sessions(&self) -> usize {
+        let idle = Duration::from_millis(self.rules.session_idle_ms);
+        let gone: Vec<String> = {
+            let mut seen = lock(&self.seen);
+            let gone: Vec<String> = seen.iter().filter(|(_, t)| t.elapsed() >= idle).map(|(k, _)| k.clone()).collect();
+            for token in &gone {
+                seen.remove(token);
+            }
+            let sessions = lock(&self.sessions);
+            seen.retain(|token, _| sessions.contains_key(token));
+            gone
+        };
+        let mut sessions = lock(&self.sessions);
+        for token in &gone {
+            sessions.remove(token);
+        }
+        let seen = lock(&self.seen);
+        sessions.retain(|token, _| seen.contains_key(token));
+        gone.len()
+    }
+
     pub fn session(&self, token: &str) -> Option<Session> {
+        let idle = Duration::from_millis(self.rules.session_idle_ms);
+        {
+            let mut seen = lock(&self.seen);
+            match seen.get_mut(token) {
+                Some(at) if at.elapsed() < idle => *at = Instant::now(),
+                Some(_) => {
+                    seen.remove(token);
+                    drop(seen);
+                    lock(&self.sessions).remove(token);
+                    self.note("session_expired", &[]);
+                    return None;
+                }
+                None => return None,
+            }
+        }
         lock(&self.sessions).get(token).cloned()
+    }
+
+    pub fn session_count(&self) -> usize {
+        lock(&self.sessions).len()
+    }
+
+    pub fn end_session(&self, token: &str) -> Option<i64> {
+        lock(&self.seen).remove(token);
+        let session = lock(&self.sessions).remove(token)?;
+        let mut live = lock(&self.live);
+        if let Some(entry) = live.get_mut(&session.world_id) {
+            let before = entry.screens.len();
+            entry.screens.retain(|s| s.session != token);
+            if before > 0 && entry.screens.is_empty() {
+                entry.last_left = Some(Instant::now());
+            }
+        }
+        drop(live);
+        self.note("signed_out", &[("world", Field::Num(session.world_id))]);
+        Some(session.world_id)
     }
 
     pub fn sessions_of_world(&self, world_id: i64) -> usize {
@@ -303,9 +501,13 @@ impl App {
         lock(&self.locks).remove(event_id);
     }
 
+    pub fn lock_count(&self) -> usize {
+        lock(&self.locks).len()
+    }
+
     pub fn hook_state(link: &Link) -> HookState {
         match link.warning {
-            Some(Code::HooksSetup) => HookState::Setup,
+            Some(Code::HooksSetup | Code::HooksVersion) => HookState::Setup,
             Some(_) => HookState::Reconnect,
             None if link.linked => HookState::Linked,
             None => HookState::Unknown,
@@ -319,7 +521,7 @@ impl App {
                 name: link.name.clone(),
                 alive: link.alive,
                 hooks: Self::hook_state(&link),
-                warning: link.warning.map(text),
+                warning: link.warning.map(|code| self.warning_text(code, &link)),
             },
             None => ConnectionView {
                 connection_id,
@@ -423,14 +625,14 @@ impl App {
         let entry = live.entry(world_id).or_default();
         entry.seq += 1;
         let line = Self::envelope(entry.seq, event);
-        entry.screens.retain(|s| s.tx.send(line.clone()).is_ok());
+        entry.screens.retain_mut(|s| s.push(&line));
     }
 
     pub fn tell(&self, screen_id: u64, event: ServerEvent) {
         let live = lock(&self.live);
         for entry in live.values() {
             if let Some(screen) = entry.screens.iter().find(|s| s.id == screen_id) {
-                let _ = screen.tx.send(Self::envelope(entry.seq, event.clone()));
+                let _ = screen.tx.try_send(Self::envelope(entry.seq, event.clone()));
             }
         }
     }
@@ -441,7 +643,7 @@ impl App {
         let entry = live.entry(world_id).or_default();
         entry.seq += 1;
         let line = Self::envelope(entry.seq, ServerEvent::WorldState(view));
-        entry.screens.retain(|s| s.tx.send(line.clone()).is_ok());
+        entry.screens.retain_mut(|s| s.push(&line));
     }
 
     pub fn broadcast_connection(&self, connection_id: i64) {
@@ -453,8 +655,9 @@ impl App {
         }
     }
 
-    pub fn attach(&self, token: &str, tx: UnboundedSender<String>) -> Option<u64> {
+    pub fn attach(self: &Arc<Self>, token: &str, tx: Sender<String>) -> Option<u64> {
         let session = self.session(token)?;
+        self.life_ensure(session.world_id);
         let id = self.next_screen.fetch_add(1, Ordering::SeqCst);
         let stages = self.body.guard();
         let body = crate::body::view_in(&stages, session.world_id);
@@ -466,11 +669,12 @@ impl App {
             session: token.to_string(),
             tx,
             visible: true,
+            behind: false,
         });
         entry.last_left = None;
         let line = Self::envelope(entry.seq, self.snapshot(session.world_id, Some(entry), body, life));
         if let Some(screen) = entry.screens.last() {
-            let _ = screen.tx.send(line);
+            let _ = screen.tx.try_send(line);
         }
         Some(id)
     }
@@ -491,10 +695,33 @@ impl App {
                     crate::body::life_in(&stages, world_id),
                 ),
             );
-            if let Some(screen) = entry.screens.iter().find(|s| s.id == screen_id) {
-                let _ = screen.tx.send(line);
+            if let Some(screen) = entry.screens.iter_mut().find(|s| s.id == screen_id) {
+                screen.behind = screen.tx.try_send(line).is_err();
             }
         }
+    }
+
+    pub fn catch_up(&self, screen_id: u64) -> bool {
+        let behind = {
+            let mut live = lock(&self.live);
+            let mut behind = false;
+            for entry in live.values_mut() {
+                for screen in entry.screens.iter_mut().filter(|s| s.id == screen_id && s.behind) {
+                    behind = true;
+                    screen.behind = false;
+                }
+            }
+            behind
+        };
+        if behind {
+            self.note("screen_caught_up", &[]);
+            self.resend_snapshot(screen_id);
+        }
+        behind
+    }
+
+    pub fn is_behind(&self, screen_id: u64) -> bool {
+        lock(&self.live).values().any(|e| e.screens.iter().any(|s| s.id == screen_id && s.behind))
     }
 
     pub fn detach(&self, screen_id: u64) -> Option<i64> {
@@ -573,7 +800,7 @@ impl App {
         entry.last_left = None;
         let line = Self::envelope(entry.seq, self.snapshot(to, Some(entry), body, life));
         for screen in entry.screens.iter().filter(|s| tokens.contains(&s.session)) {
-            let _ = screen.tx.send(line.clone());
+            let _ = screen.tx.try_send(line.clone());
         }
     }
 
@@ -593,13 +820,20 @@ impl App {
         let mut worlds: Vec<i64> = ended.iter().map(|(_, w)| *w).collect();
         worlds.sort();
         worlds.dedup();
+        let names: HashMap<i64, String> = {
+            let db = self.db();
+            worlds
+                .iter()
+                .filter_map(|w| store::world(&db, *w).ok().flatten().map(|r| (*w, r.name)))
+                .collect()
+        };
         let mut live = lock(&self.live);
         for world in &worlds {
             if let Some(entry) = live.get_mut(world) {
                 entry.seq += 1;
                 let view = WorldView {
                     world_id: *world,
-                    name: String::new(),
+                    name: names.get(world).cloned().unwrap_or_default(),
                     open: false,
                     reason: Some(text(Code::KeyInvalidated)),
                 };
@@ -608,7 +842,7 @@ impl App {
                 entry.screens.retain(|s| {
                     let leaving = ended.iter().any(|(t, _)| *t == s.session);
                     if leaving {
-                        let _ = s.tx.send(line.clone());
+                        let _ = s.tx.try_send(line.clone());
                     }
                     !leaving
                 });
@@ -649,10 +883,49 @@ impl App {
         }
     }
 
+    fn warning_text(&self, code: Code, link: &Link) -> crate::text::Text {
+        let mut t = text(code);
+        if code == Code::HooksVersion {
+            let theirs = link.their_protocol.map(|p| p.to_string()).unwrap_or_default();
+            let ours = self.rules.hook_protocol.to_string();
+            let values = [("theirs", theirs.as_str()), ("ours", ours.as_str())];
+            t.tr = crate::text::fill(&t.tr, &values);
+            t.en = crate::text::fill(&t.en, &values);
+        }
+        t
+    }
+
+    pub fn hook_version(&self, connection_id: i64, theirs: Option<u64>) {
+        let changed = {
+            let mut links = lock(&self.links);
+            let Some(link) = links.get_mut(&connection_id) else { return };
+            let was = (link.their_protocol, link.warning);
+            if theirs.is_some() {
+                link.their_protocol = theirs;
+            }
+            match theirs {
+                Some(p) if p != self.rules.hook_protocol => link.warning = Some(Code::HooksVersion),
+                Some(_) if link.warning == Some(Code::HooksVersion) => link.warning = None,
+                _ => {}
+            }
+            was != (link.their_protocol, link.warning)
+        };
+        if changed {
+            self.note(
+                "hook_version",
+                &[("connection", Field::Num(connection_id)), ("theirs", Field::Num(theirs.unwrap_or(0) as i64))],
+            );
+            self.broadcast_connection(connection_id);
+        }
+    }
+
     pub fn missed_hooks(&self, connection_id: i64) {
         let changed = {
             let mut links = lock(&self.links);
             let Some(link) = links.get_mut(&connection_id) else { return };
+            if link.warning == Some(Code::HooksVersion) {
+                return;
+            }
             let next = if link.linked { Code::HooksReconnect } else { Code::HooksSetup };
             let changed = link.warning != Some(next);
             link.warning = Some(next);
@@ -769,6 +1042,7 @@ impl App {
         let waiting: Vec<(String, JobKind, i64)> = running
             .into_iter()
             .filter(|j| crate::mapping::body_of(j.kind, show) == Body::Agent && !self.chats.is_halted(&j.id))
+            .filter(|j| !store::WORLD_KINDS.contains(&j.kind) || self.pending(&j.id).is_some())
             .map(|j| (j.id, j.kind, j.started_at))
             .collect();
         let Some(next) = crate::mapping::successor(&self.rules, &waiting).map(str::to_string) else {
@@ -778,8 +1052,30 @@ impl App {
         Ok(Some(next))
     }
 
+    pub fn prune_leaks(&self) {
+        let sessions = self.prune_sessions();
+        let halted = self.chats.prune_halted(Duration::from_millis(self.rules.halted_keep_ms));
+        let paths = crate::messages::stale_uploads(&self.db(), now_ms() - self.rules.upload_keep_ms).unwrap_or_default();
+        for path in &paths {
+            let _ = std::fs::remove_file(path);
+        }
+        if sessions + halted + paths.len() > 0 {
+            self.note(
+                "pruned",
+                &[
+                    ("sessions", Field::Num(sessions as i64)),
+                    ("halted", Field::Num(halted as i64)),
+                    ("uploads", Field::Num(paths.len() as i64)),
+                ],
+            );
+        }
+    }
+
     pub fn prune_events(&self) -> usize {
-        store::prune_events(&self.db(), now_ms() - self.rules.hook_events_keep_ms).unwrap_or(0)
+        let before = now_ms() - self.rules.hook_events_keep_ms;
+        let db = self.db();
+        let _ = crate::robots::prune_reads(&db, before);
+        store::prune_events(&db, before).unwrap_or(0)
     }
 }
 
@@ -803,5 +1099,25 @@ impl App {
             link.warning = None;
         }
         self.broadcast_connection(id);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::origins_for;
+
+    #[test]
+    fn the_dev_screen_port_is_an_origin_only_in_dev_builds() {
+        assert_eq!(origins_for(7000, 5390, false), vec!["http://127.0.0.1:7000", "http://localhost:7000"]);
+        assert_eq!(
+            origins_for(7000, 5390, true),
+            vec![
+                "http://127.0.0.1:7000",
+                "http://localhost:7000",
+                "http://127.0.0.1:5390",
+                "http://localhost:5390"
+            ]
+        );
+        assert_eq!(origins_for(7000, 7000, true).len(), 2);
     }
 }

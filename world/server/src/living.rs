@@ -294,7 +294,7 @@ impl App {
         life_settings(&self.db(), world, &self.rules).unwrap_or_else(|_| LifeSettings::defaults(&self.rules))
     }
 
-    fn life_ensure(self: &Arc<Self>, world: i64) {
+    pub(crate) fn life_ensure(self: &Arc<Self>, world: i64) {
         let loaded = self.body.guard().get(&world).is_some_and(|st| st.life.loaded);
         if loaded {
             return;
@@ -404,9 +404,15 @@ impl App {
         !self.body.guard().get(&world).is_some_and(|st| st.life_busy())
     }
 
-    pub fn life_note(&self, world: i64, job_id: &str, kind: JobKind) -> NoteLines {
+    pub fn life_told(&self, world: i64, told: &crate::note::Told) {
+        let db = self.db();
+        let _ = activity::mark_noted(&db, &told.activities);
+        let _ = activity::tell_leftovers(&db, world, &told.leftovers);
+    }
+
+    pub fn life_note(&self, world: i64, job_id: &str, kind: JobKind) -> (NoteLines, crate::note::Told) {
         if matches!(kind, JobKind::Summary | JobKind::Helper) {
-            return NoteLines::default();
+            return (NoteLines::default(), crate::note::Told::default());
         }
         let (values, awaited) = {
             let stages = self.body.guard();
@@ -430,16 +436,17 @@ impl App {
         let interrupted = untold.iter().rev().find(|d| d.cut_by.as_deref() == Some(job_id)).map(told_of).or(awaited);
         let since: Vec<Told> = untold.iter().filter(|d| d.cut_by.as_deref() != Some(job_id)).map(told_of).collect();
         let ids: Vec<i64> = untold.iter().map(|d| d.id).collect();
-        let _ = activity::mark_noted(&db, &ids);
-        let leftovers = if kind == JobKind::Wake {
-            let all: Vec<Told> = activity::leftovers(&db, world).unwrap_or_default().iter().map(told_of).collect();
-            let _ = activity::tell_leftovers(&db, world);
-            all
+        let (leftovers, left_ids) = if kind == JobKind::Wake {
+            let found = activity::leftovers(&db, world).unwrap_or_default();
+            (
+                found.iter().map(told_of).collect::<Vec<Told>>(),
+                found.iter().map(|d| d.id).collect::<Vec<i64>>(),
+            )
         } else {
-            Vec::new()
+            (Vec::new(), Vec::new())
         };
         drop(db);
-        life::note_lines(
+        let lines = life::note_lines(
             &NoteFacts {
                 needs: values,
                 since,
@@ -447,6 +454,13 @@ impl App {
                 leftovers,
             },
             &self.rules,
+        );
+        (
+            lines,
+            crate::note::Told {
+                activities: ids,
+                leftovers: left_ids,
+            },
         )
     }
 

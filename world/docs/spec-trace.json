@@ -2664,15 +2664,15 @@
    "quote": "Işınlanma modunda ve ekran görünmezken asansör beklenmez",
    "text": "In teleport mode and while no screen sees it, nothing waits for the lift.",
    "impl": [
-    "server/src/body/robots.rs:48",
-    "server/src/body/robots.rs:199"
+    "server/src/body/robots.rs:215",
+    "server/src/body/robots.rs:48"
    ],
    "rust": [
-    "server/src/body/robots.rs::in_teleport_mode_or_unseen_nothing_waits_for_the_lift"
+    "server/src/body/robots.rs::in_teleport_mode_or_unseen_nothing_waits_for_the_lift",
+    "server/src/body/robots.rs::a_robot_coming_home_in_teleport_mode_swaps_without_waiting_for_the_lift"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Leaving honours both cases (tested), but a return swap in teleport mode still waits lift_ms (robot_home checks only visibility), delaying that dock's next robot."
+   "status": "OK"
   },
   {
    "id": "R5-20",
@@ -7598,12 +7598,13 @@
    "quote": "activity animasyonsuzdur.",
    "text": "The activity tool plays no animation.",
    "impl": [
-    "server/src/tools.rs:148"
+    "server/src/tools.rs:166"
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tools.rs::phones_other_agent_tools_and_parent_message_play_in_place_and_result_page_continues"
+   ],
    "vitest": [],
-   "status": "WRONG",
-   "note": "tools::map has no case for activity (or live): a tool_start for it falls through to plasma_core/external_mcp, so the agent walks and animates."
+   "status": "OK"
   },
   {
    "id": "R13-01",
@@ -7624,18 +7625,16 @@
    "quote": "Uzun metinler zstd ile sıkıştırılır.",
    "text": "Long texts are zstd-compressed.",
    "impl": [
-    "server/src/db.rs:370",
-    "server/src/store.rs:394",
-    "server/src/memory.rs:144",
-    "server/src/store.rs:353"
+    "server/src/db.rs:415",
+    "server/src/db.rs:431",
+    "server/src/store.rs:567"
    ],
    "rust": [
-    "server/src/db.rs::long_texts_are_packed_and_come_back_whole",
-    "server/src/tests/jobs.rs::keys_are_sealed_at_rest_and_neither_keys_inputs_nor_results_reach_the_log"
+    "server/src/db.rs::message_texts_are_kept_packed_old_plain_ones_are_packed_on_open_and_search_still_finds_them",
+    "server/src/db.rs::long_texts_are_packed_and_come_back_whole"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Tool input/result, summaries, reports and final_text are packed, but messages.text is stored as plain TEXT."
+   "status": "OK"
   },
   {
    "id": "R13-03",
@@ -8199,13 +8198,13 @@
    "quote": "... kayıtları durur.",
    "text": "When the person has no valid key left, the world's records stop.",
    "impl": [
-    "server/src/hooks.rs:358",
-    "server/src/hooks.rs:315"
+    "server/src/hooks.rs:414"
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/jobs.rs::a_person_with_no_valid_key_left_gets_no_new_records"
+   ],
    "vitest": [],
-   "status": "WRONG",
-   "note": "ensure_job still maps the person's BlackShard jobs to the keyless world and tool_start writes activity rows regardless of valid keys, so records keep growing."
+   "status": "OK"
   },
   {
    "id": "R14-19",
@@ -8258,12 +8257,16 @@
    "quote": "Başka adres dinlemesi ayarla açılır ve TLS sertifikası ister.",
    "text": "Listening on another address is enabled by a setting and requires a TLS certificate.",
    "impl": [
-    "server/src/main.rs:56"
+    "server/src/main.rs:58",
+    "server/src/http.rs:433",
+    "server/src/http.rs:505"
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/cli.rs::the_server_listens_over_tls_with_the_configured_certificate_and_takes_its_own_https_origin",
+    "server/src/tests/cli.rs::unreadable_tls_files_are_refused_with_their_own_text"
+   ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "main.rs refuses any non-loopback --host with ListenNeedsTls, but there is no TLS support, so another address can never be enabled; untested."
+   "status": "OK"
   },
   {
    "id": "R14-23",
@@ -10764,12 +10767,14 @@
    "quote": "Kanca sürümü uymuyor: Aynı uyarı, sürümler yazar",
    "text": "A hook version mismatch shows the same warning with both versions.",
    "impl": [
-    "server/src/hooks.rs:171"
+    "server/src/app.rs:898",
+    "server/src/hooks.rs:190"
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/audit.rs::a_blackshard_with_another_hook_version_gets_the_warning_with_both_versions"
+   ],
    "vitest": [],
-   "status": "MISSING",
-   "note": "The server only reports its own protocol in hook_info; it never learns BlackShard's version and has no mismatch warning."
+   "status": "OK"
   },
   {
    "id": "R18-07",
@@ -11037,14 +11042,13 @@
    "quote": "/health: kanca sürümü",
    "text": "/health reports the hook version.",
    "impl": [
-    "server/src/http.rs:347"
+    "server/src/http.rs:380"
    ],
    "rust": [
-    "server/src/tests/liveness.rs::a_silent_blackshard_closes_its_worlds_even_with_a_screen_open_and_they_reopen_when_it_answers"
+    "server/src/tests/audit.rs::a_blackshard_with_another_hook_version_gets_the_warning_with_both_versions"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Only the world's own hook_protocol is reported; BlackShard's hook version is never known."
+   "status": "OK"
   },
   {
    "id": "R18-26",
@@ -11052,23 +11056,30 @@
    "quote": "Ölçümler: bekletme süresi",
    "text": "A metric for hold duration.",
    "impl": [
-    "server/src/hooks.rs:347"
+    "server/src/metrics.rs:30",
+    "server/src/hooks.rs:368"
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/audit.rs::health_counts_hold_time_api_errors_wake_results_queue_length_and_tokens_per_person"
+   ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Hold time is only written as a 'held' log line; no metric is collected or exposed."
+   "status": "OK"
   },
   {
    "id": "R18-27",
    "section": "18",
    "quote": "Ölçümler: sıra uzunluğu",
    "text": "A metric for queue length.",
-   "impl": [],
-   "rust": [],
+   "impl": [
+    "server/src/chat.rs:193",
+    "server/src/metrics.rs:45"
+   ],
+   "rust": [
+    "server/src/tests/audit.rs::health_counts_hold_time_api_errors_wake_results_queue_length_and_tokens_per_person",
+    "server/src/tests/audit.rs::the_log_counts_the_queue_and_the_tokens_each_person_spends"
+   ],
    "vitest": [],
-   "status": "MISSING",
-   "note": "No queue-length metric or log field exists."
+   "status": "OK"
   },
   {
    "id": "R18-28",
@@ -11076,13 +11087,14 @@
    "quote": "Ölçümler: API hataları",
    "text": "A metric for API errors.",
    "impl": [
-    "server/src/chat.rs:658",
-    "server/src/chat.rs:709"
+    "server/src/chat.rs:723",
+    "server/src/metrics.rs:37"
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/audit.rs::health_counts_hold_time_api_errors_wake_results_queue_length_and_tokens_per_person"
+   ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Errors appear only as chat_retry/chat_done log lines; no metric is counted or exposed."
+   "status": "OK"
   },
   {
    "id": "R18-29",
@@ -11090,13 +11102,14 @@
    "quote": "Ölçümler: uyanma sonucu",
    "text": "A metric for wake results.",
    "impl": [
-    "server/src/wake.rs:352",
-    "server/src/wake.rs:378"
+    "server/src/wake.rs:373",
+    "server/src/metrics.rs:41"
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/audit.rs::health_counts_hold_time_api_errors_wake_results_queue_length_and_tokens_per_person"
+   ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Wake outcomes are only log lines (wake_silent, wake_error, delivered); no metric is collected."
+   "status": "OK"
   },
   {
    "id": "R18-30",
@@ -11104,12 +11117,15 @@
    "quote": "Ölçümler: kişi başına token",
    "text": "A metric for tokens per person.",
    "impl": [
-    "server/src/chat.rs:690"
+    "server/src/chat.rs:514",
+    "server/src/metrics.rs:49"
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/audit.rs::health_counts_hold_time_api_errors_wake_results_queue_length_and_tokens_per_person",
+    "server/src/tests/audit.rs::the_log_counts_the_queue_and_the_tokens_each_person_spends"
+   ],
    "vitest": [],
-   "status": "MISSING",
-   "note": "usage is stored per message but nothing totals or exposes tokens per person."
+   "status": "OK"
   },
   {
    "id": "R19-01",
@@ -11263,7 +11279,7 @@
     "tests/ui/setup.test.tsx::re-checks the steps every few seconds until they pass"
    ],
    "status": "PARTIAL",
-   "note": "API, MCP, hooks and person are checked, but no check reports whether a model/engine is selected (only that /v1/models answers), and the reported hook version is the server's own constant."
+   "note": "API, MCP, hooks, person and BlackShard's hook version (when hook_info carries it) are checked, but no check reports whether a model/engine is selected (only that /v1/models answers)."
   },
   {
    "id": "T01",
@@ -12353,16 +12369,16 @@
    "quote": "Gizli MCP başlığı, TLS şartı",
    "text": "The MCP endpoint requires a secret header, and listening beyond loopback requires TLS.",
    "impl": [
-    "server/src/hooks.rs:476",
-    "server/src/main.rs:56"
+    "server/src/http.rs:86",
+    "server/src/http.rs:455",
+    "server/src/main.rs:58"
    ],
    "rust": [
     "server/src/tests/acceptance.rs::acceptance_22_a_wrong_mcp_header_gets_401",
-    "server/src/tests/setup.rs::a_new_connection_shows_its_secret_once_and_keeps_only_a_hash"
+    "server/src/tests/cli.rs::the_server_listens_over_tls_with_the_configured_certificate_and_takes_its_own_https_origin"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "The secret header is tested; for TLS the server simply refuses any non-loopback host (no TLS mode exists to enable it), and that refusal is untested."
+   "status": "OK"
   },
   {
    "id": "A28",
@@ -16709,11 +16725,6 @@
    "note": "Needs exist only for the agent by design; no test asserts robot work never touches needs."
   },
   {
-   "id": "R5-19",
-   "owner": "world-audit-server",
-   "note": "Leaving honours both cases (tested), but a return swap in teleport mode still waits lift_ms (robot_home checks only visibility), delaying that dock's next robot."
-  },
-  {
    "id": "R5-31",
    "owner": "world-gates",
    "note": "world_parent() filters parent kinds, but no test starts robots from a trigger or app chat and checks no report is sent."
@@ -17184,19 +17195,9 @@
    "note": "Chat allowed, trigger and robot refused are tested; a robot_report job succeeding is not."
   },
   {
-   "id": "R12.4-06",
-   "owner": "world-audit-server",
-   "note": "tools::map has no case for activity (or live): a tool_start for it falls through to plasma_core/external_mcp, so the agent walks and animates."
-  },
-  {
    "id": "R13-01",
    "owner": "world-gates",
    "note": "No test checks stored timestamps are epoch milliseconds."
-  },
-  {
-   "id": "R13-02",
-   "owner": "world-audit-server",
-   "note": "Tool input/result, summaries, reports and final_text are packed, but messages.text is stored as plain TEXT."
   },
   {
    "id": "R13-20",
@@ -17219,19 +17220,9 @@
    "note": "learn() moves the key when the person differs and keeps non-empty worlds, but no test changes a key's person after its world exists."
   },
   {
-   "id": "R14-18",
-   "owner": "world-audit-server",
-   "note": "ensure_job still maps the person's BlackShard jobs to the keyless world and tool_start writes activity rows regardless of valid keys, so records keep growing."
-  },
-  {
    "id": "R14-19",
    "owner": "world-gates",
    "note": "No password field or request exists (only the API key), but nothing asserts it."
-  },
-  {
-   "id": "R14-22",
-   "owner": "world-audit-server",
-   "note": "main.rs refuses any non-loopback --host with ListenNeedsTls, but there is no TLS support, so another address can never be enabled; untested."
   },
   {
    "id": "R15-21",
@@ -17479,11 +17470,6 @@
    "note": "live and activity with an unknown caller are tested; chat_history and wake_settings with no known caller are not."
   },
   {
-   "id": "R18-06",
-   "owner": "world-audit-server",
-   "note": "The server only reports its own protocol in hook_info; it never learns BlackShard's version and has no mismatch warning."
-  },
-  {
    "id": "R18-08",
    "owner": "world-gates",
    "note": "Refused requests skip check_hooks, but no test asserts that no warning appears."
@@ -17514,36 +17500,6 @@
    "note": "The hooks field is emitted but no test reads it from /health."
   },
   {
-   "id": "R18-25",
-   "owner": "world-audit-server",
-   "note": "Only the world's own hook_protocol is reported; BlackShard's hook version is never known."
-  },
-  {
-   "id": "R18-26",
-   "owner": "world-audit-server",
-   "note": "Hold time is only written as a 'held' log line; no metric is collected or exposed."
-  },
-  {
-   "id": "R18-27",
-   "owner": "world-audit-server",
-   "note": "No queue-length metric or log field exists."
-  },
-  {
-   "id": "R18-28",
-   "owner": "world-audit-server",
-   "note": "Errors appear only as chat_retry/chat_done log lines; no metric is counted or exposed."
-  },
-  {
-   "id": "R18-29",
-   "owner": "world-audit-server",
-   "note": "Wake outcomes are only log lines (wake_silent, wake_error, delivered); no metric is collected."
-  },
-  {
-   "id": "R18-30",
-   "owner": "world-audit-server",
-   "note": "usage is stored per message but nothing totals or exposes tokens per person."
-  },
-  {
    "id": "R19-08",
    "owner": "blackshard",
    "note": "BlackShard-side setup advice; the world neither detects nor warns about it."
@@ -17551,7 +17507,7 @@
   {
    "id": "R19-10",
    "owner": "world-audit-server",
-   "note": "API, MCP, hooks and person are checked, but no check reports whether a model/engine is selected (only that /v1/models answers), and the reported hook version is the server's own constant."
+   "note": "API, MCP, hooks, person and BlackShard's hook version (when hook_info carries it) are checked, but no check reports whether a model/engine is selected (only that /v1/models answers)."
   },
   {
    "id": "T16",
@@ -17602,11 +17558,6 @@
    "id": "A23",
    "owner": "world-gates",
    "note": "The ladder is tested with [60, 120, 180] ms; the 2/5/15 s values are not pinned (const assert only checks ascending order)."
-  },
-  {
-   "id": "A27",
-   "owner": "world-audit-server",
-   "note": "The secret header is tested; for TLS the server simply refuses any non-loopback host (no TLS mode exists to enable it), and that refusal is untested."
   },
   {
    "id": "A30",

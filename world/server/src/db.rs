@@ -233,6 +233,29 @@ CREATE INDEX robot_reports_waiting ON robot_reports(world_id, delivered_at, read
 CREATE INDEX jobs_run ON jobs(world_id, run_id) WHERE run_id IS NOT NULL;
 ";
 
+const SCHEMA_AUDIT: &str = "
+ALTER TABLE robot_reports ADD COLUMN end_at INTEGER;
+CREATE TABLE robot_reads (
+    world_id INTEGER NOT NULL REFERENCES worlds(id),
+    run_id TEXT NOT NULL,
+    helper_index INTEGER,
+    read_at INTEGER NOT NULL
+);
+CREATE INDEX robot_reads_run ON robot_reads(world_id, run_id, read_at);
+CREATE TABLE hook_events_keyed (
+    event_id TEXT NOT NULL,
+    connection_id INTEGER NOT NULL,
+    tool TEXT NOT NULL,
+    answer TEXT NOT NULL,
+    received_at INTEGER NOT NULL,
+    PRIMARY KEY (connection_id, event_id)
+);
+INSERT INTO hook_events_keyed (event_id, connection_id, tool, answer, received_at) SELECT event_id, connection_id, tool, answer, received_at FROM hook_events;
+DROP TABLE hook_events;
+ALTER TABLE hook_events_keyed RENAME TO hook_events;
+CREATE INDEX hook_events_age ON hook_events(received_at);
+";
+
 pub const MIGRATIONS: &[Migration] = &[
     Migration { version: 1, sql: SCHEMA_V1 },
     Migration { version: 2, sql: SCHEMA_CHAT },
@@ -245,6 +268,7 @@ pub const MIGRATIONS: &[Migration] = &[
         version: 5,
         sql: SCHEMA_ROBOTS,
     },
+    Migration { version: 6, sql: SCHEMA_AUDIT },
 ];
 
 #[derive(Debug)]
@@ -331,6 +355,7 @@ pub fn open(path: &Path) -> Result<Connection, DbError> {
     conn.busy_timeout(Duration::from_millis(RULES.db_busy_ms))?;
     conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;")?;
     migrate(&conn, Some(path), MIGRATIONS)?;
+    pack_messages(&conn)?;
     Ok(conn)
 }
 
@@ -375,6 +400,54 @@ pub fn unpack(bytes: &[u8]) -> String {
     zstd::decode_all(bytes).map(|b| String::from_utf8_lossy(&b).to_string()).unwrap_or_default()
 }
 
+pub fn size(conn: &Connection) -> i64 {
+    let pages: i64 = conn.query_row("PRAGMA page_count", [], |r| r.get(0)).unwrap_or(0);
+    let page: i64 = conn.query_row("PRAGMA page_size", [], |r| r.get(0)).unwrap_or(0);
+    let wal = conn
+        .path()
+        .filter(|p| !p.is_empty())
+        .and_then(|p| std::fs::metadata(format!("{p}-wal")).ok())
+        .map(|m| m.len() as i64)
+        .unwrap_or(0);
+    pages * page + wal
+}
+
+pub fn stored_text(text: &str) -> rusqlite::types::Value {
+    if text.is_empty() {
+        rusqlite::types::Value::Text(String::new())
+    } else {
+        rusqlite::types::Value::Blob(pack(text))
+    }
+}
+
+pub fn read_text(row: &rusqlite::Row, index: usize) -> rusqlite::Result<String> {
+    Ok(match row.get_ref(index)? {
+        rusqlite::types::ValueRef::Blob(bytes) => unpack(bytes),
+        rusqlite::types::ValueRef::Text(text) => String::from_utf8_lossy(text).to_string(),
+        _ => String::new(),
+    })
+}
+
+pub fn pack_messages(conn: &Connection) -> rusqlite::Result<usize> {
+    let plain: Vec<(i64, String)> = {
+        let mut stmt = conn.prepare("SELECT id, text FROM messages WHERE typeof(text) = 'text' AND text != ''")?;
+        let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        rows.collect::<rusqlite::Result<_>>()?
+    };
+    if plain.is_empty() {
+        return Ok(0);
+    }
+    conn.execute_batch("BEGIN")?;
+    for (id, text) in &plain {
+        if let Err(e) = conn.execute("UPDATE messages SET text = ?2 WHERE id = ?1", rusqlite::params![id, stored_text(text)]) {
+            let _ = conn.execute_batch("ROLLBACK");
+            return Err(e);
+        }
+    }
+    conn.execute_batch("COMMIT")?;
+    Ok(plain.len())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -403,6 +476,7 @@ mod tests {
             "hook_events",
             "files",
             "profiles",
+            "robot_reads",
         ] {
             let found: i64 = conn
                 .query_row("SELECT count(*) FROM sqlite_master WHERE name = ?1", [table], |r| r.get(0))
@@ -488,6 +562,76 @@ mod tests {
         assert_eq!(version(&conn).unwrap(), latest);
         let x: i64 = conn.query_row("SELECT count(*) FROM sqlite_master WHERE name = 'x'", [], |r| r.get(0)).unwrap();
         assert_eq!(x, 0);
+    }
+
+    #[test]
+    fn message_texts_are_kept_packed_old_plain_ones_are_packed_on_open_and_search_still_finds_them() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("w.db");
+        let (conversation, old) = {
+            let conn = open(&path).unwrap();
+            let c = crate::store::add_connection(&conn, "a", "http://a", "h").unwrap();
+            let w = crate::store::add_world(&conn, c, None).unwrap();
+            let conversation = crate::store::add_conversation(&conn, w, "t").unwrap();
+            conn.execute(
+                "INSERT INTO messages (conversation_id, seq, role, text, status, created_at) VALUES (?1, 1, 'person', 'eski düz metin', 'done', 1)",
+                [conversation],
+            )
+            .unwrap();
+            let old = conn.last_insert_rowid();
+            crate::messages::index(&conn, old, "eski düz metin").unwrap();
+            (conversation, old)
+        };
+        let conn = open(&path).unwrap();
+        let fresh = crate::store::add_message(
+            &conn,
+            conversation,
+            crate::protocol::Role::Agent,
+            "Kırmızı bir gemi",
+            crate::protocol::MessageStatus::Done,
+            None,
+        )
+        .unwrap();
+        let empty = crate::store::add_message(
+            &conn,
+            conversation,
+            crate::protocol::Role::Agent,
+            "",
+            crate::protocol::MessageStatus::Streaming,
+            None,
+        )
+        .unwrap();
+        for (id, text) in [(old, "eski düz metin"), (fresh, "Kırmızı bir gemi")] {
+            let (kind, raw): (String, Vec<u8>) = conn
+                .query_row("SELECT typeof(text), CAST(text AS BLOB) FROM messages WHERE id = ?1", [id], |r| {
+                    Ok((r.get(0)?, r.get(1)?))
+                })
+                .unwrap();
+            assert_eq!(kind, "blob", "{text}");
+            assert!(raw.starts_with(&[0x28, 0xb5, 0x2f, 0xfd]), "{text} is kept as a zstd frame");
+            assert_eq!(unpack(&raw), text);
+        }
+        let all = crate::store::messages(&conn, conversation).unwrap();
+        assert_eq!(
+            all.iter().map(|m| m.text.as_str()).collect::<Vec<_>>(),
+            ["eski düz metin", "Kırmızı bir gemi", ""]
+        );
+        crate::messages::recover(&conn).unwrap();
+        assert_eq!(
+            crate::store::message(&conn, empty).unwrap().unwrap().status,
+            crate::protocol::MessageStatus::Error
+        );
+        let found: Vec<i64> = {
+            let mut stmt = conn
+                .prepare("SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?1 ORDER BY rowid")
+                .unwrap();
+            stmt.query_map([crate::search::fold("kırmızı")], |r| r.get(0))
+                .unwrap()
+                .map(Result::unwrap)
+                .collect()
+        };
+        assert_eq!(found, vec![fresh]);
+        assert_eq!(pack_messages(&conn).unwrap(), 0);
     }
 
     #[test]
