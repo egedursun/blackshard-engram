@@ -216,8 +216,26 @@ describe("server settings", () => {
     await userEvent.click(within(dialog).getAllByRole("button", { name: L.keyPerson })[0]);
     await userEvent.click(await screen.findByRole("option", { name: /Ayşe Kaya/ }));
     await userEvent.click(within(dialog).getByRole("button", { name: new RegExp(L.createKey) }));
-    expect(await within(dialog).findByText("bsk_live_kept")).toBeInTheDocument();
-    expect(await within(dialog).findByText(L.keyMadePersonFailed("Bu kişi artık Kişiler'de yok."))).toBeInTheDocument();
+    const secret = await within(dialog).findByText("bsk_live_kept");
+    const note = await within(dialog).findByText(L.keyMadePersonFailed("Bu kişi artık Kişiler'de yok."));
+    const panel = secret.closest("[role=status]") as HTMLElement;
+    expect(panel).toContainElement(note);
+    expect(within(dialog).getByLabelText(L.keyName).closest("form")).not.toContainElement(note);
+    await userEvent.click(within(panel).getByRole("button", { name: L.done }));
+    expect(within(dialog).queryByText(L.keyMadePersonFailed("Bu kişi artık Kişiler'de yok."))).not.toBeInTheDocument();
+  });
+
+  test("a key that can't be created says why right under the create form", async () => {
+    onCommand("serve_key_create", () => {
+      throw { code: "validation", message: "Anahtar oluşturulamadı." };
+    });
+    const dialog = await openSettings("server");
+    const L = S().server;
+    await userEvent.type(within(dialog).getByLabelText(L.keyName), "Telefon");
+    await userEvent.click(within(dialog).getByRole("button", { name: new RegExp(L.createKey) }));
+    const note = await within(dialog).findByText("Anahtar oluşturulamadı.");
+    expect(within(dialog).getByLabelText(L.keyName).closest("form")).toContainElement(note);
+    expect(note.closest("[role=alert]")).not.toBeNull();
   });
 
   test("a key whose owner was deleted says so, and its owner can be cleared", async () => {
@@ -231,10 +249,45 @@ describe("server settings", () => {
     const L = S().server;
     expect(await within(dialog).findByText(L.keyPersonMissing)).toBeInTheDocument();
     await userEvent.click(within(dialog).getAllByRole("button", { name: new RegExp(L.edit) })[0]);
-    await userEvent.click(within(dialog).getAllByRole("button", { name: L.keyPerson }).at(-1)!);
+    const field = within(dialog).getAllByRole("button", { name: L.keyPerson }).at(-1)!;
+    expect(field).toHaveTextContent(L.keyPersonDeleted);
+    expect(field).not.toHaveTextContent(L.keyPersonNone);
+    await userEvent.click(field);
     await userEvent.click(await screen.findByRole("option", { name: L.keyPersonNone }));
     await userEvent.click(within(dialog).getByRole("button", { name: L.save }));
     await waitFor(() => expect(commandCalls("serve_key_set_person")[0]?.args).toEqual({ id: status.keys[0].id, personId: null }));
+  });
+
+  test("while a key's owner is still loading its edit field says so, not that the key is tied to no one", async () => {
+    status = { ...status, keys: status.keys.map((k, i) => (i === 0 ? { ...k, personId: "y".repeat(32) } : k)) };
+    onCommand("person_get", () => new Promise(() => undefined));
+    const dialog = await openSettings("server");
+    const L = S().server;
+    await userEvent.click(within(dialog).getAllByRole("button", { name: new RegExp(L.edit) })[0]);
+    const field = within(dialog).getAllByRole("button", { name: L.keyPerson }).at(-1)!;
+    expect(field).toHaveTextContent(L.keyPersonLoading);
+    expect(field).not.toHaveTextContent(L.keyPersonNone);
+    expect(field).not.toHaveTextContent(L.keyPersonDeleted);
+  });
+
+  test("a failed keep-conversations save shows in the key's form and is gone when the form opens again", async () => {
+    onCommands({
+      serve_key_update: (a: { limits: object }) => ({ ...status.keys[0], ...a.limits }),
+      serve_key_set_keep: () => {
+        throw { code: "validation", message: "Saklama ayarı kaydedilemedi." };
+      },
+    });
+    const dialog = await openSettings("server");
+    const L = S().server;
+    await userEvent.click(within(dialog).getAllByRole("button", { name: new RegExp(L.edit) })[0]);
+    await userEvent.click(within(dialog).getByRole("switch", { name: new RegExp(L.keepConversations) }));
+    await userEvent.click(within(dialog).getByRole("button", { name: L.save }));
+    const note = await within(dialog).findByText("Saklama ayarı kaydedilemedi.");
+    expect(within(dialog).getByRole("button", { name: L.save }).closest("form")).toContainElement(note);
+    await userEvent.click(within(dialog).getByRole("button", { name: t.common.cancel }));
+    await userEvent.click(within(dialog).getAllByRole("button", { name: new RegExp(L.edit) })[0]);
+    expect(within(dialog).getByRole("button", { name: L.save })).toBeInTheDocument();
+    expect(within(dialog).queryByText("Saklama ayarı kaydedilemedi.")).not.toBeInTheDocument();
   });
 
   test("keeping conversations is set in the key's form, and a key that keeps them says so", async () => {
@@ -283,8 +336,16 @@ describe("server settings", () => {
     await userEvent.clear(rate);
     await userEvent.type(rate, "30");
     await userEvent.click(within(dialog).getByRole("button", { name: L.save }));
-    expect(await within(dialog).findByText("Anahtar güncellenemedi.")).toBeInTheDocument();
+    const note = await within(dialog).findByText("Anahtar güncellenemedi.");
+    const form = within(dialog).getByRole("button", { name: L.save }).closest("form") as HTMLElement;
+    expect(form).toContainElement(note);
+    expect(form).toContainElement(rate);
     expect(within(dialog).getByRole("button", { name: L.save })).toBeEnabled();
+    await userEvent.click(within(form).getByRole("button", { name: t.common.cancel }));
+    await userEvent.click(within(dialog).getAllByRole("button", { name: new RegExp(L.edit) })[0]);
+    expect(within(dialog).queryByText("Anahtar güncellenemedi.")).not.toBeInTheDocument();
+    await userEvent.clear(within(dialog).getAllByLabelText(new RegExp(L.rateLimit))[1]);
+    await userEvent.type(within(dialog).getAllByLabelText(new RegExp(L.rateLimit))[1], "30");
     fail = false;
     await userEvent.click(within(dialog).getByRole("button", { name: L.save }));
     await waitFor(() => expect(within(dialog).queryByRole("button", { name: L.save })).not.toBeInTheDocument());

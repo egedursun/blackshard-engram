@@ -146,7 +146,7 @@ async fn a_chat_answered_401_drops_the_key_and_closes_the_world() {
     fake.revoke("k1");
     s.say(json!({ "type": "send", "text": "geçersiz" })).await;
     s.until("the dropped key", |v| {
-        v["event"]["type"] == "world_state" && v["event"]["reason"]["code"] == "key_invalidated"
+        v["event"]["type"] == "world_state" && v["event"]["reason"]["code"] == "key_other_profile"
     })
     .await;
     assert!(s.closes().await);

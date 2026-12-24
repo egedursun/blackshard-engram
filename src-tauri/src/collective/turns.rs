@@ -1,4 +1,4 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashSet;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use serde_json::Value;
@@ -17,53 +17,73 @@ pub(crate) async fn send<R: Runtime>(app: &AppHandle<R>, state: &AppState, tenan
 }
 
 struct Waiting {
+    id: i64,
     text: String,
     files: Vec<String>,
     origin: Option<Value>,
 }
 
-fn waiting() -> &'static Mutex<HashMap<String, VecDeque<Waiting>>> {
-    static WAITING: OnceLock<Mutex<HashMap<String, VecDeque<Waiting>>>> = OnceLock::new();
-    WAITING.get_or_init(Default::default)
+fn lines() -> &'static Mutex<HashSet<String>> {
+    static LINES: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+    LINES.get_or_init(Default::default)
 }
 
 fn line_of(profile: &str, session: &str) -> String {
     format!("{profile}:{session}")
 }
 
+fn keep(conn: &rusqlite::Connection, session: &str, text: &str, files: &[String], origin: Option<&Value>) -> AppResult<()> {
+    let files = serde_json::to_string(files).map_err(|e| crate::error::AppError::Internal(e.to_string()))?;
+    conn.execute("INSERT INTO collective_deliveries (session_id, text, files, origin, created_at) VALUES (?1, ?2, ?3, ?4, ?5)", rusqlite::params![session, text, files, origin.map(Value::to_string), crate::commands::now_ms()])?;
+    Ok(())
+}
+
+fn next_of(conn: &rusqlite::Connection, session: &str) -> Option<Waiting> {
+    conn.query_row("SELECT id, text, files, origin FROM collective_deliveries WHERE session_id = ?1 ORDER BY id LIMIT 1", [session], |r| {
+        let files: String = r.get(2)?;
+        let origin: Option<String> = r.get(3)?;
+        Ok(Waiting { id: r.get(0)?, text: r.get(1)?, files: serde_json::from_str(&files).unwrap_or_default(), origin: origin.and_then(|o| serde_json::from_str(&o).ok()) })
+    })
+    .ok()
+}
+
+fn waiting_in(conn: &rusqlite::Connection, session: &str) -> bool {
+    conn.query_row("SELECT EXISTS (SELECT 1 FROM collective_deliveries WHERE session_id = ?1)", [session], |r| r.get::<_, bool>(0)).unwrap_or(false)
+}
+
+fn forget(conn: &rusqlite::Connection, id: i64) {
+    let _ = conn.execute("DELETE FROM collective_deliveries WHERE id = ?1", [id]);
+}
+
 #[cfg(test)]
-pub(crate) fn queued(profile: &str, session: &str) -> usize {
-    crate::state::lock(waiting()).get(&line_of(profile, session)).map_or(0, VecDeque::len)
+pub(crate) fn queued(tenant: &UserData, session: &str) -> usize {
+    tenant.conn().ok().and_then(|c| c.query_row("SELECT COUNT(*) FROM collective_deliveries WHERE session_id = ?1", [session], |r| r.get::<_, i64>(0)).ok()).unwrap_or(0) as usize
+}
+
+#[cfg(test)]
+pub(crate) fn hold(tenant: &UserData, session: &str, text: &str, origin: Value) {
+    keep(&tenant.conn().unwrap(), session, text, &[], Some(&origin)).unwrap();
 }
 
 pub(crate) async fn deliver<R: Runtime>(app: &AppHandle<R>, state: &AppState, tenant: Arc<UserData>, session: String, text: String, files: Vec<String>, origin: Option<Value>) -> AppResult<()> {
     let line = line_of(&tenant.profile_id, &session);
-    let item = Waiting { text, files, origin };
-    let item = {
-        let mut lines = crate::state::lock(waiting());
-        match lines.get_mut(&line) {
-            Some(queue) => {
-                queue.push_back(item);
-                return Ok(());
-            }
-            None if state.chat.is_running(&session) => {
-                lines.insert(line, VecDeque::from([item]));
-                drop(lines);
+    {
+        let mut running = crate::state::lock(lines());
+        let conn = tenant.conn()?;
+        if running.contains(&line) || waiting_in(&conn, &session) || state.chat.is_running(&session) {
+            keep(&conn, &session, &text, &files, origin.as_ref())?;
+            drop(conn);
+            if running.insert(line) {
                 spawn_line(app, tenant, session);
-                return Ok(());
             }
-            None => item,
+            return Ok(());
         }
-    };
-    match send(app, state, Arc::clone(&tenant), session.clone(), item.text.clone(), item.files.clone(), item.origin.clone()).await {
+    }
+    match send(app, state, Arc::clone(&tenant), session.clone(), text.clone(), files.clone(), origin.clone()).await {
         Err(_) if state.chat.is_running(&session) => {
-            let fresh = {
-                let mut lines = crate::state::lock(waiting());
-                let fresh = !lines.contains_key(&line);
-                lines.entry(line).or_default().push_front(item);
-                fresh
-            };
-            if fresh {
+            let mut running = crate::state::lock(lines());
+            keep(&*tenant.conn()?, &session, &text, &files, origin.as_ref())?;
+            if running.insert(line) {
                 spawn_line(app, tenant, session);
             }
             Ok(())
@@ -72,30 +92,61 @@ pub(crate) async fn deliver<R: Runtime>(app: &AppHandle<R>, state: &AppState, te
     }
 }
 
+pub fn resume<R: Runtime>(app: &AppHandle<R>, tenant: &Arc<UserData>) {
+    let sessions: Vec<String> = tenant
+        .conn()
+        .ok()
+        .and_then(|c| {
+            let mut stmt = c.prepare("SELECT session_id FROM collective_deliveries GROUP BY session_id ORDER BY MIN(id)").ok()?;
+            let rows = stmt.query_map([], |r| r.get::<_, String>(0)).ok()?;
+            Some(rows.filter_map(Result::ok).collect())
+        })
+        .unwrap_or_default();
+    for session in sessions {
+        if crate::state::lock(lines()).insert(line_of(&tenant.profile_id, &session)) {
+            spawn_line(app, Arc::clone(tenant), session);
+        }
+    }
+}
+
 fn spawn_line<R: Runtime>(app: &AppHandle<R>, tenant: Arc<UserData>, session: String) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let line = line_of(&tenant.profile_id, &session);
         let poll = std::time::Duration::from_millis(crate::rules::LOCAL.busy_poll_ms as u64);
-        while let Some(state) = app.try_state::<AppState>() {
+        loop {
+            let Some(state) = app.try_state::<AppState>() else {
+                crate::state::lock(lines()).remove(&line);
+                break;
+            };
             if state.chat.is_running(&session) {
                 tokio::time::sleep(poll).await;
                 continue;
             }
             let next = {
-                let mut lines = crate::state::lock(waiting());
-                match lines.get_mut(&line).and_then(VecDeque::pop_front) {
+                let mut running = crate::state::lock(lines());
+                match tenant.conn().ok().and_then(|c| next_of(&c, &session)) {
                     Some(next) => next,
                     None => {
-                        lines.remove(&line);
+                        running.remove(&line);
                         break;
                     }
                 }
             };
             match send(&app, &state, Arc::clone(&tenant), session.clone(), next.text.clone(), next.files.clone(), next.origin.clone()).await {
-                Err(_) if state.chat.is_running(&session) => crate::state::lock(waiting()).entry(line.clone()).or_default().push_front(next),
-                Err(e) => eprintln!("collective delivery {session}: {e}"),
-                Ok(_) => tokio::time::sleep(poll).await,
+                Err(_) if state.chat.is_running(&session) => {}
+                Err(e) => {
+                    eprintln!("collective delivery {session}: {e}");
+                    if let Ok(conn) = tenant.conn() {
+                        forget(&conn, next.id);
+                    }
+                }
+                Ok(_) => {
+                    if let Ok(conn) = tenant.conn() {
+                        forget(&conn, next.id);
+                    }
+                    tokio::time::sleep(poll).await;
+                }
             }
         }
     });

@@ -3,6 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import { setDeviceLanguage, t } from "@/i18n";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import type { ToolServer, ToolServerInput } from "@/lib/api";
 import { useTools } from "@/lib/use-tools";
 import { ToolsPanel } from "./tools-panel";
@@ -187,46 +189,102 @@ describe("tools", () => {
   );
 
   test(
-    "the step reporting confirm is a plain one, the card never shows the raw tool name and says once the server is linked",
+    "the step reporting confirm is a plain one, the card never shows the raw tool name, says it is connecting and then that the server is linked",
     inLanguages(async () => {
       servers = fixture("tools_list") as ToolServer[];
-      onCommand("tools_set_hook", (a: { id: string; on: boolean }) => (servers = servers.map((s) => (s.id === a.id ? { ...s, hook: a.on, hookLinked: a.on, hookIssue: null } : s))));
+      const shape = servers.find((s) => s.id === "e".repeat(32))!;
+      expect(shape).toMatchObject({ hook: false, hookIssue: null, hookLinked: false, hookConnecting: false });
+      let finish: () => void = () => undefined;
+      onCommand(
+        "tools_set_hook",
+        (a: { id: string; on: boolean }) =>
+          new Promise<ToolServer[]>((done) => {
+            servers = servers.map((s) => (s.id === a.id ? { ...s, hook: a.on, hookConnecting: a.on } : s));
+            finish = () => done((servers = servers.map((s) => (s.id === a.id ? { ...s, hookConnecting: false, hookLinked: a.on } : s))));
+          }),
+      );
       const dialog = await openTools();
       const card = cardOf(within(dialog).getByRole("switch", { name: L().toggleServer("Notion") }));
       expect(card).not.toHaveTextContent("hook_info");
       expect(within(card).queryByText(L().hook.linked)).not.toBeInTheDocument();
+      expect(within(card).queryByText(L().hook.connecting)).not.toBeInTheDocument();
       await user.click(within(card).getByRole("switch", { name: L().hook.label }));
       const confirm = within(await screen.findByRole("alertdialog")).getByRole("button", { name: L().hook.confirm.action });
-      expect(confirm.className).not.toMatch(/bg-destructive/);
+      expect(confirm.className).toBe(cn(buttonVariants({ variant: "default" })));
+      expect(confirm.className).not.toBe(cn(buttonVariants({ variant: "destructive" })));
       await user.click(confirm);
-      expect(await within(card).findByText(L().hook.linked)).toBeInTheDocument();
+      const connecting = await within(card).findByText(L().hook.connecting);
+      expect(connecting.closest("[role=status]")).not.toBeNull();
+      expect(within(card).queryByText(L().hook.linked)).not.toBeInTheDocument();
+      finish();
+      const linked = await within(card).findByText(L().hook.linked);
+      expect(linked.closest("[role=status]")).not.toBeNull();
+      expect(within(card).queryByText(L().hook.connecting)).not.toBeInTheDocument();
       dialog.view.unmount();
     }),
   );
 
-  test("editing a service takes a pasted configuration, so a renewed header needs no retyping", async () => {
-    servers = (fixture("tools_list") as ToolServer[]).map((s) => (s.id === "e".repeat(32) ? { ...s, name: "Engram World", transport: { type: "http", url: "http://127.0.0.1:7740/mcp" }, headerKeys: ["Authorization"], state: "error" } : s));
+  test(
+    "a hook that is still being linked after a reload says it is connecting",
+    inLanguages(async () => {
+      servers = (fixture("tools_list") as ToolServer[]).map((s) => (s.id === "e".repeat(32) ? { ...s, hook: true, hookConnecting: true } : s));
+      const dialog = await openTools();
+      const card = cardOf(within(dialog).getByRole("switch", { name: L().toggleServer("Notion") }));
+      expect(within(card).getByRole("status")).toHaveTextContent(L().hook.connecting);
+      const other = cardOf(within(dialog).getByRole("switch", { name: L().toggleServer("Dosyalar") }));
+      expect(within(other).queryByText(L().hook.connecting)).not.toBeInTheDocument();
+      dialog.view.unmount();
+    }),
+  );
+
+  test(
+    "editing a service takes a pasted configuration under its own label, keeps the card's name and clears the pasted secret",
+    inLanguages(async () => {
+      servers = (fixture("tools_list") as ToolServer[]).map((s) => (s.id === "e".repeat(32) ? { ...s, name: "Oyun", transport: { type: "http", url: "http://127.0.0.1:7799/mcp" }, headerKeys: ["Authorization"], state: "error" } : s));
+      const dialog = await openTools();
+      const card = cardOf(within(dialog).getByRole("switch", { name: L().toggleServer("Oyun") }));
+      await user.click(within(card).getByRole("button", { name: new RegExp(t.common.edit) }));
+      expect(within(dialog).getByRole("radiogroup", { name: L().modeEdit })).toBeInTheDocument();
+      expect(within(dialog).queryByRole("radiogroup", { name: L().mode })).not.toBeInTheDocument();
+      await user.click(within(dialog).getByRole("radio", { name: L().modeJson }));
+      expect(within(dialog).getByText(L().jsonEditFooter)).toBeInTheDocument();
+      const box = within(dialog).getByRole("textbox", { name: L().jsonLabel });
+      await user.click(box);
+      await user.paste(JSON.stringify({ mcpServers: { a: { command: "npx" }, b: { command: "npx" } } }));
+      await user.click(within(dialog).getByRole("button", { name: L().parse }));
+      expect(await within(dialog).findByText(L().jsonEditOne)).toBeInTheDocument();
+      await user.clear(box);
+      await user.paste(JSON.stringify({ mcpServers: { "oyun-yeni": { command: "npx" } } }));
+      await user.click(within(dialog).getByRole("button", { name: L().parse }));
+      expect(await within(dialog).findByText(L().jsonEditKind)).toBeInTheDocument();
+      expect(box).toHaveValue(JSON.stringify({ mcpServers: { "oyun-yeni": { command: "npx" } } }));
+      await user.clear(box);
+      await user.paste(JSON.stringify({ mcpServers: { "oyun-yeni": { url: "http://127.0.0.1:7799/mcp", headers: { Authorization: "Bearer yeni-gizli" } } } }));
+      await user.click(within(dialog).getByRole("button", { name: L().parse }));
+      expect(await within(dialog).findByLabelText(L().name)).toHaveValue("Oyun");
+      await user.click(within(dialog).getByRole("radio", { name: L().modeJson }));
+      expect(within(dialog).getByRole("textbox", { name: L().jsonLabel })).toHaveValue("");
+      expect(dialog).not.toHaveTextContent("yeni-gizli");
+      await user.click(within(dialog).getByRole("radio", { name: L().modeForm }));
+      await user.click(await within(dialog).findByRole("button", { name: new RegExp(`^${t.common.save}$`) }));
+      await waitFor(() =>
+        expect(commandCalls("tools_save").at(-1)?.args).toMatchObject({ input: { id: "e".repeat(32), name: "Oyun", transport: { type: "http", url: "http://127.0.0.1:7799/mcp" }, headers: [{ key: "Authorization", value: "Bearer yeni-gizli" }] } }),
+      );
+      dialog.view.unmount();
+    }),
+  );
+
+  test("a new service pasted as JSON takes its name from the JSON and leaves no secret in the box", async () => {
     const dialog = await openTools();
-    const card = cardOf(within(dialog).getByRole("switch", { name: L().toggleServer("Engram World") }));
-    await user.click(within(card).getByRole("button", { name: new RegExp(t.common.edit) }));
+    await user.click(within(dialog).getByRole("button", { name: new RegExp(L().addService) }));
+    expect(within(dialog).getByRole("radiogroup", { name: L().mode })).toBeInTheDocument();
     await user.click(within(dialog).getByRole("radio", { name: L().modeJson }));
-    expect(within(dialog).getByText(L().jsonEditFooter)).toBeInTheDocument();
-    const box = within(dialog).getByRole("textbox", { name: L().jsonLabel });
-    await user.click(box);
-    await user.paste(JSON.stringify({ mcpServers: { a: { command: "npx" }, b: { command: "npx" } } }));
+    await user.click(within(dialog).getByRole("textbox", { name: L().jsonLabel }));
+    await user.paste(JSON.stringify({ mcpServers: { oyun: { url: "http://127.0.0.1:7799/mcp", headers: { Authorization: "Bearer gizli" } } } }));
     await user.click(within(dialog).getByRole("button", { name: L().parse }));
-    expect(await within(dialog).findByText(L().jsonEditOne)).toBeInTheDocument();
-    await user.clear(box);
-    await user.paste(JSON.stringify({ mcpServers: { "Engram World": { command: "npx" } } }));
-    await user.click(within(dialog).getByRole("button", { name: L().parse }));
-    expect(await within(dialog).findByText(L().jsonEditKind)).toBeInTheDocument();
-    await user.clear(box);
-    await user.paste(JSON.stringify({ mcpServers: { "Engram World": { url: "http://127.0.0.1:7740/mcp", headers: { Authorization: "Bearer yeni-gizli" } } } }));
-    await user.click(within(dialog).getByRole("button", { name: L().parse }));
-    await user.click(await within(dialog).findByRole("button", { name: new RegExp(`^${t.common.save}$`) }));
-    await waitFor(() =>
-      expect(commandCalls("tools_save")[0]?.args).toMatchObject({ input: { id: "e".repeat(32), name: "Engram World", transport: { type: "http", url: "http://127.0.0.1:7740/mcp" }, headers: [{ key: "Authorization", value: "Bearer yeni-gizli" }] } }),
-    );
+    expect(await within(dialog).findByLabelText(L().name)).toHaveValue("oyun");
+    await user.click(within(dialog).getByRole("radio", { name: L().modeJson }));
+    expect(within(dialog).getByRole("textbox", { name: L().jsonLabel })).toHaveValue("");
   });
 
   test("a failed tool list says why", async () => {

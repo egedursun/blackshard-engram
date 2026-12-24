@@ -86,7 +86,7 @@ const TR_FAQ: FaqItem[] = [
   { category: "setup", q: "“İş ve araç adımlarını bildir” anahtarı ne işe yarar?", a: "BlackShard her işin ve aracın adımlarını evrene bu izinle bildirir; karakterin yürümesi, aracın varınca çalışması ve evrenin ajana verdiği not buna bağlıdır. Kapalıyken sohbet, ihtiyaçlar, zorunlu aktiviteler ve oyalanmalar çalışır ama araçlar canlanmaz ve panelde kurulum uyarısı çıkar. Adres değişirse izin kendiliğinden kapanır, kartta yeniden aç.", tags: "kanca hook iş araç adımları bildir izin anahtar uyarı" },
   { category: "setup", q: "“Kime ait” alanını doldurmam gerekiyor mu?", a: "Kendin için gerekmez, boş kalabilir. Başka biri kendi anahtarıyla girecekse onu “Kime ait”ten seç: engram kiminle konuştuğunu bilir ve aynı kişiye sonradan verilen yeni anahtar da aynı evreni açar. Kimse seçilmezse evren o anahtara bağlı kalır.", tags: "kime ait kişi anahtar sahibi person başka biri" },
   { category: "setup", q: "“Sohbetleri sakla” neden kapalı kalmalı?", a: "Evren kendi sohbetlerini kendisi saklar. Açık olursa aynı sohbetler BlackShard'da ikinci kez saklanır.", tags: "sohbetleri sakla anahtar ayar iki kez" },
-  { category: "setup", q: "Gizli başlığı kaybettim, ne yapmalıyım?", a: "Gizli kısım yalnızca bir kez gösterilir. Ayarlar → Bağlantılar'dan yenisini üret. Eskisi hemen geçersiz olur; yenisini BlackShard'daki Engram World kartının “Başlıklar” alanına gir.", tags: "gizli başlık secret kayıp yenile header" },
+  { category: "setup", q: "Gizli başlığı kaybettim, ne yapmalıyım?", a: "Gizli kısım yalnızca bir kez gösterilir. Evren ayarları → Sunucu ve bağlantılar'da yenisini üret. Eskisi hemen geçersiz olur; yenisini BlackShard'daki Engram World kartının “Başlıklar” alanına gir.", tags: "gizli başlık secret kayıp yenile header" },
   { category: "privacy", q: "Evren neleri görür?", a: "Yalnızca BlackShard'ın kancayla bildirdiklerini: hangi işin başladığını, hangi aracın kullanıldığını, aracın girdisini ve sonucunu, işin ne zaman bittiğini; bir de evrende yaptığın sohbetleri. Engramın hafızasını kendi başına okumaz; karakteri giydirmek ve doğru dilde konuşmak için yalnızca profilin temel bilgilerini (ad, cinsiyet, dil) okur.", tags: "gizlilik görür okur veri hafıza profil araç sonucu" },
   { category: "privacy", q: "Kayıtlarım nerede tutulur?", a: "Bu bilgisayarda, evren sunucusunun kendi veritabanında; dosya yalnızca senin kullanıcına açık izinle oluşturulur. Araç sonuçları özel hafıza içerdiği için ne sonuçlar ne anahtarlar günlüğe yazılır. Kayıtlar yaşa göre kendiliğinden silinmez; sohbetleri ve aktivite kaydını sen silebilirsin. Silmek BlackShard'daki hafızayı etkilemez.", tags: "kayıt veritabanı nerede silme günlük log yerel" },
   { category: "privacy", q: "Anahtarlarım güvende mi?", a: "API anahtarları, işletim sisteminin anahtar deposundaki bir anahtarla şifrelenerek saklanır. Masaüstü uygulaması senin anahtarını anahtarlıkta tutar, tarayıcı yalnızca bu oturum boyunca. BlackShard profil parolası evrende hiç istenmez.", tags: "anahtar şifre güvenlik anahtarlık keychain parola" },
@@ -189,15 +189,15 @@ const tr: InfoCopy = {
     setup: {
       connection: {
         title: "Bağlantıyı ekle",
-        body: "Engram World'de, ilk açılışta ya da Ayarlar → Bağlantılar'da.",
+        body: "Engram World'de, ilk açılışta ya da Evren ayarları → Sunucu ve bağlantılar'da.",
         steps: ["Bağlantıya bir ad ver, örneğin Ev profili", "BlackShard API adresini değiştirmediysen http://127.0.0.1:7731 olarak bırak", "“Bağlantı ekle”ye bas", "“BlackShard için kopyala”ya bas"],
-        tip: "Gizli kısım yalnızca bir kez gösterilir. Kaybedersen Ayarlar → Bağlantılar'dan yenisini üret.",
+        tip: "Gizli kısım yalnızca bir kez gösterilir. Kaybedersen Evren ayarları → Sunucu ve bağlantılar'da yenisini üret.",
       },
       server: {
         title: "API sunucusunu aç",
         body: "BlackShard evrene OpenAI uyumlu API'siyle cevap verir.",
-        steps: ["BlackShard'da Sohbet ayarları → API ve MCP'yi aç", "“Sunucuyu aç”a bas", "Model sekmesinden bir API modeli de seç"],
-        tip: "Evren, BlackShard'da hangi motoru seçtiysen onunla cevap verir: abonelikle Claude Code, Codex ya da Grok Build, bir API anahtarı ya da yerel model.",
+        steps: ["BlackShard'da Sohbet ayarları → API ve MCP'yi aç", "“Sunucuyu aç”ı aç", "Hizmetler'de “OpenAI uyumlu API” ve “MCP sunucusu” açık kalsın; engramın adı, fotoğrafı ve cinsiyeti “MCP sunucusu” üzerinden gelir", "Model sekmesinde “Sağlayıcı” “API anahtarı ya da yerel model” ise bir “API modeli” de seç"],
+        tip: "Evren, BlackShard'ın Model sekmesinde seçtiğin “Sağlayıcı” ile cevap verir: Claude, ChatGPT ya da Grok aboneliği, ya da bir API anahtarı veya yerel model.",
       },
       service: {
         title: "Servisi ekle",
@@ -214,7 +214,7 @@ const tr: InfoCopy = {
       key: {
         title: "Anahtar oluştur",
         body: "Evrene BlackShard API anahtarıyla girilir; kullanıcı adı ya da parola yoktur.",
-        steps: ["API ve MCP sekmesinde Anahtarlar bölümünü aç ve “Anahtar oluştur”a bas", "Kendin için “Kime ait” boş kalabilir", "Başka biri için onu “Kime ait”ten seç; engram onu tanır ve ona kendi evrenini açar", "“Sohbetleri sakla” kapalı kalsın", "bsk_ ile başlayan anahtarın tamamını hemen kopyala"],
+        steps: ["API ve MCP sekmesinde Anahtarlar bölümünde “Anahtar adı”nı yaz ve “Anahtar oluştur”a bas", "Kendin için “Kime ait” boş kalabilir", "Başka biri için onu “Kime ait”ten seç; engram onu tanır ve ona kendi evrenini açar", "“Sohbetleri sakla” kapalı kalsın", "bsk_ ile başlayan anahtarın tamamını hemen kopyala"],
         tip: "Anahtar yalnızca oluşturulduğu anda gösterilir. “Sohbetleri sakla” açık olursa evrendeki sohbetler BlackShard'da ikinci kez saklanır.",
       },
       signIn: {
@@ -369,7 +369,7 @@ const EN_FAQ: FaqItem[] = [
   { category: "setup", q: "What does “Report job and tool steps” do?", a: "With this permission BlackShard reports every job and tool step to the world; the character's walk, the tool running on arrival and the note the world gives the agent all depend on it. While it's off, chat, needs, urgent activities and pastimes still work, but tools don't animate and the panel shows a setup warning. If the address changes, it turns off by itself; turn it on again on the card.", tags: "hook report job tool steps permission switch warning" },
   { category: "setup", q: "Do I have to fill in “Belongs to”?", a: "Not for yourself; it can stay empty. If someone else will sign in with their own key, choose them under “Belongs to”: the engram knows who it's talking to, and a new key given to the same person later opens the same world. With nobody chosen, the world stays tied to that key.", tags: "belongs to person key owner someone else" },
   { category: "setup", q: "Why should “Keep conversations” stay off?", a: "The world keeps its own conversations. With it on, the same conversations would be stored a second time in BlackShard.", tags: "keep conversations key setting twice" },
-  { category: "setup", q: "I lost the secret header. What now?", a: "The secret part is shown only once. Make a new one in Settings → Connections. The old one stops working at once; enter the new one under “Headers” on the Engram World card in BlackShard.", tags: "secret header lost renew" },
+  { category: "setup", q: "I lost the secret header. What now?", a: "The secret part is shown only once. Make a new one in World settings → Server and connections. The old one stops working at once; enter the new one under “Headers” on the Engram World card in BlackShard.", tags: "secret header lost renew" },
   { category: "privacy", q: "What does the world see?", a: "Only what BlackShard reports through the hook: which job started, which tool it used, the tool's input and result, and when the job ended; plus the conversations you have in the world. It never reads the engram's memory on its own; it reads only the profile's basic facts (name, gender and language) to dress the character and speak the right language.", tags: "privacy see read data memory profile tool result" },
   { category: "privacy", q: "Where are my records kept?", a: "On this computer, in the world server's own database, created with access for your user only. Tool results contain private memory, so neither results nor keys are written to the log. Records don't expire by age; you can delete conversations and the activity log yourself. Deleting doesn't touch BlackShard's memory.", tags: "records database where delete log local" },
   { category: "privacy", q: "Are my keys safe?", a: "API keys are stored encrypted with a key kept in the operating system's keychain. The desktop app keeps your key in the keychain; a browser keeps it for this session only. Your BlackShard profile password is never asked for.", tags: "key encryption security keychain password" },
@@ -472,15 +472,15 @@ const en: InfoCopy = {
     setup: {
       connection: {
         title: "Add the connection",
-        body: "In Engram World, on first run or in Settings → Connections.",
+        body: "In Engram World, on first run or in World settings → Server and connections.",
         steps: ["Give the connection a name, such as Home profile", "Leave the BlackShard API address at http://127.0.0.1:7731 unless you changed it", "Click “Add connection”", "Click “Copy for BlackShard”"],
-        tip: "The secret part is shown only once. If you lose it, make a new one in Settings → Connections.",
+        tip: "The secret part is shown only once. If you lose it, make a new one in World settings → Server and connections.",
       },
       server: {
         title: "Turn on the API server",
         body: "BlackShard answers the world through its OpenAI-compatible API.",
-        steps: ["In BlackShard, open Chat settings → API & MCP", "Click “Turn on the server”", "In the Model tab, also pick an API model"],
-        tip: "The world answers with whichever engine you chose in BlackShard: a Claude Code, Codex or Grok Build subscription, an API key or a local model.",
+        steps: ["In BlackShard, open Chat settings → API & MCP", "Switch “Turn on the server” on", "Keep “OpenAI-compatible API” and “MCP server” on under Services; the engram's name, photo and gender come through the “MCP server”", "If the “Provider” in the Model tab is “API key or local model”, also pick an “API model”"],
+        tip: "The world answers with the “Provider” you chose in BlackShard's Model tab: a Claude, ChatGPT or Grok subscription, or an API key or local model.",
       },
       service: {
         title: "Add the service",
@@ -497,7 +497,7 @@ const en: InfoCopy = {
       key: {
         title: "Create a key",
         body: "You sign in to the world with a BlackShard API key; there are no user names or passwords.",
-        steps: ["In the API & MCP tab, open Keys and click “Create key”", "For yourself, “Belongs to” can stay empty", "For someone else, choose them under “Belongs to”; the engram recognises them and opens their own world", "Leave “Keep conversations” off", "Copy the whole key starting with bsk_ right away"],
+        steps: ["In the API & MCP tab, fill in “Key name” under Keys and click “Create key”", "For yourself, “Belongs to” can stay empty", "For someone else, choose them under “Belongs to”; the engram recognises them and opens their own world", "Leave “Keep conversations” off", "Copy the whole key starting with bsk_ right away"],
         tip: "The key is shown only when it's created. With “Keep conversations” on, the world's conversations would be stored a second time in BlackShard.",
       },
       signIn: {

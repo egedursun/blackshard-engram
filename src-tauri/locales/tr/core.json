@@ -578,7 +578,7 @@
       "protocol_other": "Bu sunucu {found} sürümlü kanca protokolünü konuşuyor; BlackShard {wanted} sürümünü konuşuyor, bu yüzden iş ve araç adımları ona bildirilmiyor.",
       "protocol_missing": "Bu sunucu hangi kanca protokolünü konuştuğunu bildirmiyor (BlackShard {wanted} sürümünü konuşuyor), bu yüzden iş ve araç adımları ona bildirilmiyor.",
       "link_down": "Bu sunucuya iş ve araç adımlarını bildiren bağlantı kurulamadı; adımlar bildirilmiyor ve araçlar beklemeden çalışıyor. BlackShard arka planda yeniden bağlanmayı deniyor.",
-      "link_stopped": "Bu sunucuya iş ve araç adımlarını bildiren bağlantı kurulamadı ve BlackShard yeniden denemeyi bıraktı; adımlar bildirilmiyor ve araçlar beklemeden çalışıyor. Yeniden denemek için sunucuyu yeniden bağla ya da \"İş ve araç adımlarını bildir\" iznini kapatıp yeniden aç.",
+      "link_stopped": "Bu sunucuya iş ve araç adımlarını bildiren bağlantı kurulamadı ve BlackShard yeniden denemeyi bıraktı; adımlar bildirilmiyor ve araçlar beklemeden çalışıyor. Yeniden denemek için sunucuyu yeniden bağla ya da “İş ve araç adımlarını bildir” iznini kapatıp yeniden aç.",
       "server_down": "Bu sunucu bağlanana, oturum açmanı istiyorsa da oturum açılana kadar ona iş ve araç adımları bildirilmez; araçlar bu arada beklemeden çalışır."
     }
   },

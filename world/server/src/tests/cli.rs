@@ -274,13 +274,18 @@ async fn connection_move_re_points_a_connection_with_worlds_with_its_key_through
     let key = fake.key("k1", Some("p1"));
     w.signed_in(c, &key).await;
     let moved = format!("{}/v1", fake.base_url.replace("127.0.0.1", "localhost"));
-    let refused = cli::move_to(&w.app.data_dir, w.addr.port(), c, &moved, None).await.unwrap_err();
+    let elsewhere = Fake::start().await;
+    let refused = cli::move_to(&w.app.data_dir, w.addr.port(), c, &elsewhere.base_url, None).await.unwrap_err();
     assert!(
-        refused.contains("enter the BlackShard API key") && refused.contains("BlackShard API anahtarını gir"),
+        refused.contains("knows none of the keys used to sign in on this connection") && refused.contains("anahtarların hiçbirini tanımıyor"),
         "{refused}"
     );
-    let done = cli::move_to(&w.app.data_dir, w.addr.port(), c, &moved, Some(&key)).await.unwrap();
-    assert_eq!(done.base_url, moved.trim_end_matches("/v1"));
+    let done = cli::move_to(&w.app.data_dir, w.addr.port(), c, &moved, None).await.unwrap();
+    assert_eq!(
+        done.base_url,
+        moved.trim_end_matches("/v1"),
+        "the running server proves the move with the key it holds"
+    );
     assert_eq!(w.app.link(c).unwrap().base_url, done.base_url);
 
     let dir = tempfile::tempdir().unwrap();
@@ -295,7 +300,7 @@ async fn connection_move_re_points_a_connection_with_worlds_with_its_key_through
     assert!(cli::move_to(dir.path(), port, offline.id, &fake.base_url, Some("bsk_baska"))
         .await
         .unwrap_err()
-        .contains("Nobody signed in on this connection with this key"));
+        .contains("a key never used on this connection doesn't count"));
     let back = cli::move_to(dir.path(), port, offline.id, &format!("{}/", fake.base_url), Some(&key))
         .await
         .unwrap();
@@ -309,4 +314,30 @@ async fn connection_move_re_points_a_connection_with_worlds_with_its_key_through
             .is_none(),
         "the proven key counts again"
     );
+}
+
+#[test]
+fn connection_move_takes_its_key_from_the_environment_or_standard_input_and_never_from_the_command_line() {
+    let args = |all: &[&str]| all.iter().map(|a| a.to_string()).collect::<Vec<_>>();
+    let mut none = std::io::Cursor::new(Vec::new());
+    assert_eq!(
+        cli::move_key(&args(&["connection-move", "1", "http://x", "--key", "bsk_gorunur"]), None, &mut none),
+        Err(Code::Usage)
+    );
+    assert_eq!(
+        cli::move_key(&args(&["connection-move", "1", "http://x", "--key=bsk_gorunur"]), None, &mut none),
+        Err(Code::Usage)
+    );
+    assert_eq!(cli::move_key(&args(&["connection-move", "1", "http://x"]), None, &mut none), Ok(None));
+    assert_eq!(
+        cli::move_key(&args(&["connection-move", "1", "http://x"]), Some(" bsk_ortam ".into()), &mut none),
+        Ok(Some("bsk_ortam".into()))
+    );
+    let mut piped = std::io::Cursor::new(b"bsk_girdi\n".to_vec());
+    assert_eq!(
+        cli::move_key(&args(&["connection-move", "1", "http://x", "--key-stdin"]), None, &mut piped),
+        Ok(Some("bsk_girdi".into()))
+    );
+    let usage = crate::text::text(Code::Usage);
+    assert!(usage.en.contains(crate::rules::MOVE_KEY_ENV) && usage.tr.contains(crate::rules::MOVE_KEY_ENV) && !usage.en.contains("--key <"));
 }

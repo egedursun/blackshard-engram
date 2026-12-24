@@ -12,7 +12,7 @@ export function useEngram(): EngramView | null {
   return usePanel(engramOf);
 }
 
-export function aboutEngram(e: EngramView | null, lang: Lang, _now?: number): string {
+export function aboutEngram(e: EngramView | null, lang: Lang): string {
   const kind = t(lang, "engramKind");
   const age = e?.age ?? null;
   return age === null ? kind : `${kind} · ${t(lang, "engramAge", { n: age })}`;

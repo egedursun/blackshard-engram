@@ -136,6 +136,8 @@ struct Inner {
     hooked: Mutex<Option<Arc<Hooked>>>,
     silent_models: AtomicBool,
     lost_files: AtomicBool,
+    openai_off: AtomicBool,
+    mcp_off: AtomicBool,
     blocker: Mutex<Option<&'static str>>,
     limited: Mutex<Option<u64>>,
     protocol: Mutex<Option<u64>>,
@@ -399,7 +401,23 @@ async fn keyed(State(inner): State<Arc<Inner>>, request: axum::extract::Request,
     next.run(request).await
 }
 
+async fn services(State(inner): State<Arc<Inner>>, request: axum::extract::Request, next: Next) -> Response {
+    let path = request.uri().path();
+    let off = (path.starts_with("/v1/") && inner.openai_off.load(Ordering::SeqCst)) || (path == crate::rules::MCP_PATH && inner.mcp_off.load(Ordering::SeqCst));
+    if off {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": { "message": "Not found.", "type": "invalid_request_error", "param": null, "code": "not_found" } })),
+        )
+            .into_response();
+    }
+    next.run(request).await
+}
+
 async fn completions(State(inner): State<Arc<Inner>>, headers: HeaderMap, Json(body): Json<Value>) -> Response {
+    if inner.expired_key(&headers) {
+        return expired();
+    }
     let Some(key) = inner.key_of(&headers) else { return unauthorized() };
     let mut owner = json!({ "type": "key", "key_id": key.key_id, "name": key.name });
     if let Some(person) = &key.person_id {
@@ -469,6 +487,8 @@ impl Fake {
             hooked: Mutex::new(None),
             silent_models: AtomicBool::new(false),
             lost_files: AtomicBool::new(false),
+            openai_off: AtomicBool::new(false),
+            mcp_off: AtomicBool::new(false),
             blocker: Mutex::new(None),
             limited: Mutex::new(None),
             protocol: Mutex::new(Some(crate::rules::RULES.hook_protocol)),
@@ -512,7 +532,8 @@ impl Fake {
             .route("/v1/state/{kind}", get(state))
             .route("/v1/events", get(events))
             .with_state(Arc::clone(&inner))
-            .merge(mcp);
+            .merge(mcp)
+            .layer(from_fn_with_state(Arc::clone(&inner), services));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         *inner.base.lock().unwrap() = format!("http://{addr}");
@@ -548,6 +569,12 @@ impl Fake {
         }
     }
 
+    pub fn extend(&self, key_id: &str) {
+        for key in self.inner.keys.lock().unwrap().iter_mut().filter(|k| k.key_id == key_id) {
+            key.expired = false;
+        }
+    }
+
     pub fn block_model(&self, blocker: Option<&'static str>) {
         *self.inner.blocker.lock().unwrap() = blocker;
     }
@@ -570,6 +597,11 @@ impl Fake {
         for key in self.inner.keys.lock().unwrap().iter_mut().filter(|k| k.key_id == key_id) {
             key.person_id = person.map(str::to_string);
         }
+    }
+
+    pub fn switch_services(&self, openai: bool, mcp: bool) {
+        self.inner.openai_off.store(!openai, Ordering::SeqCst);
+        self.inner.mcp_off.store(!mcp, Ordering::SeqCst);
     }
 
     pub fn silence_models(&self, silent: bool) {

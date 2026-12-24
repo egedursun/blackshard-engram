@@ -35,7 +35,9 @@ fn status_of(code: Code) -> StatusCode {
         Code::BadRequest | Code::TooManyFiles => StatusCode::BAD_REQUEST,
         Code::FilesTooLarge | Code::RequestTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
         Code::UnknownConversation | Code::UnknownMessage | Code::UnknownFile => StatusCode::NOT_FOUND,
-        Code::InvalidKey | Code::KeyInvalidated | Code::KeyExpired | Code::NotSignedIn | Code::McpUnauthorized => StatusCode::UNAUTHORIZED,
+        Code::InvalidKey | Code::KeyInvalidated | Code::KeyExpired | Code::KeyOtherProfile | Code::NotSignedIn | Code::McpUnauthorized => {
+            StatusCode::UNAUTHORIZED
+        }
         Code::RateLimited | Code::KeyRateLimited => StatusCode::TOO_MANY_REQUESTS,
         Code::UnknownConnection | Code::UnknownTool | Code::ActivityNotFound => StatusCode::NOT_FOUND,
         Code::ActivityBadInput | Code::ChatHistoryBadInput | Code::WakeSettingsBadInput => StatusCode::BAD_REQUEST,
@@ -108,7 +110,7 @@ async fn mcp_gate(State(app): State<Arc<App>>, mut request: Request, next: Next)
             next.run(request).await
         }
         None => {
-            app.mcp_refused();
+            app.setup.refused(token);
             app.note("mcp_refused", &[]);
             failure(Code::McpUnauthorized)
         }
@@ -139,7 +141,7 @@ async fn login(
         Check::Valid => {}
         Check::Invalid => {
             app.failed(peer.ip());
-            return failure(Code::InvalidKey);
+            return failure(app.refused_code(link.id, &digest(key)).await);
         }
         Check::Expired => return failure(Code::KeyExpired),
         Check::Limited(_) => return failure(Code::KeyRateLimited),

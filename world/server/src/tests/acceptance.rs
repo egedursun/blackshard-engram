@@ -101,7 +101,7 @@ async fn acceptance_22_a_revoked_key_cannot_open_a_world() {
     assert!(w.app.session(&cookie).is_some(), "the liveness probe asks with no key, so it never drops one");
     s.say(json!({ "type": "send", "text": "iptal sonrası" })).await;
     s.until("the key is dropped", |v| {
-        v["event"]["type"] == "world_state" && v["event"]["reason"]["code"] == "key_invalidated"
+        v["event"]["type"] == "world_state" && v["event"]["reason"]["code"] == "key_other_profile"
     })
     .await;
     assert!(s.closes().await);
@@ -109,7 +109,10 @@ async fn acceptance_22_a_revoked_key_cannot_open_a_world() {
     let login = w.login(c, &k1).await;
     assert_eq!(login.status, 401);
     assert!(login.cookie.is_none());
-    assert_eq!(login.body["error"]["code"], "invalid_key");
+    assert_eq!(
+        login.body["error"]["code"], "key_other_profile",
+        "with no other key to prove the address, a revoke and a port swap look the same and both are named"
+    );
     let settings = w
         .http
         .get(w.url("/api/settings"))
