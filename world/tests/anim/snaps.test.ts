@@ -103,6 +103,24 @@ describe("short brisk walks that turn back, from standing and after a think with
         });
 });
 
+describe("a walk held for an exit and halted, or replaced, before it begins", () => {
+  for (const next of ["halt", "stopped", "walk"])
+    it(`think, a held walk, then ${next} before the walk starts: no snaps or sliding feet`, () => {
+      const actor = new Actor({ start: { ...REPLAN.from, heading: 0 } });
+      actor.push({ type: "animation_start", start: 0.3, animation: "think", item: null });
+      const path = [REPLAN.from, REPLAN.to];
+      actor.push({ type: "actor_move", start: 0.6, duration: 0.8 + pathOf(path).length / WALK, path, hold: 0.8 });
+      const at = 1.0;
+      if (next === "halt" || next === "stopped") actor.push({ type: "actor_move", start: at, duration: 0, path: [REPLAN.from] });
+      if (next === "stopped") {
+        actor.push({ type: "animation_stop", at, animation: "think" });
+        actor.push({ type: "animation_start", start: at, animation: "stopped", item: null });
+      }
+      if (next === "walk") actor.push({ type: "actor_move", start: at, duration: 2, path: [REPLAN.from, { x: 25, y: 16 }] });
+      expect(actorProblems(actor, at + 3)).toEqual([]);
+    });
+});
+
 export const AGAIN = { item: "obsidian_table_3", first: "engram_room_open", second: "engram_room_ask", gaps: [0, 0.4, 1.6, 3] };
 
 describe.skipIf(!!pick && !pick.has(AGAIN.first) && !pick.has(AGAIN.second))("a second tool at the same seat, straight after the first, while it stands up and after", () => {

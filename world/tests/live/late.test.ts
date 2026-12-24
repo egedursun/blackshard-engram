@@ -101,6 +101,7 @@ describe("an idle walk re-planned by the server 1.1 to 1.3 s in, told on time or
 const RECORDED = [
   ["screen-chat-mid-walk.json", "a chat during an idle walk, its think and walk told 210 ms late"],
   ["screen-wake-and-room.json", "a chat while stepping out of the pod told 149 ms late, then two room tools at one table"],
+  ["screen-stop-before-walk.json", "a chat whose walk was told 1.5 s late, stopped by the person before the walk began"],
 ] as const;
 
 describe("streams recorded on a live screen at production pace, replayed at their arrival times", () => {

@@ -258,7 +258,7 @@ export class Actor {
     const unstarted = (start: number) => {
       while (segs.length > 1) {
         const last = segs[segs.length - 1].seg;
-        if (last.kind !== "play" || last.t0 <= start) return;
+        if (last.kind === "idle" || last.t0 <= start) return;
         segs.pop();
       }
     };
@@ -277,7 +277,7 @@ export class Actor {
           if (prev.play.stop === null) segs[segs.length - 1].seg = { ...prev, play: { ...prev.play, stop: e.start, cut: true } };
           const cur = segs[segs.length - 1].seg as Extract<Segment, { kind: "play" }>;
           if (cur.play.move.group !== "general" || (cur.play.move.item !== null && cur.play.move.item !== IN_PLACE)) free = Math.max(e.start, playEnd(cur.play) ?? t0);
-          t0 = Math.min(Math.max(t0, playEnd(cur.play) ?? t0), t1 - MIN_WALK);
+          t0 = Math.max(e.start, e.duration > 0 ? Math.min(Math.max(t0, playEnd(cur.play) ?? t0), t1 - MIN_WALK) : Math.max(t0, playEnd(cur.play) ?? t0));
         }
         let brisk = false;
         if (!e.teleport && e.path.length >= 2 && t0 - free >= PIVOT.slack) {
