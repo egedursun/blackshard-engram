@@ -8,17 +8,17 @@ import { SEAT_HEIGHT } from "../../../items/furniture";
 import { forwardOf, type Point } from "../../../layout";
 import type { Frame } from "../../frame";
 import { hunch } from "../../stance";
-import { body, bump, held, lerp3, seated, smooth, spotOf, stepBetween } from "../kit";
+import { body, bump, held, lerp3, ramp, seated, smooth, spotOf } from "../kit";
 import { spot } from "../../spots";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot, Stopped } from "../types";
-import { carryHands, origin, posed, reachTo, sidestep, sitDown, travel } from "./common";
+import { carryHands, origin, plantStep, posed, reachTo, sidestep, sitDown, travel } from "./common";
 import type { Origin } from "../types";
 
 export const CHESS = {
   back: 0.1,
   hips: 0.04,
   front: 0.28,
-  feet: 0.32,
+  feet: 0.29,
   lane: 0.38,
   slide: 1.2,
   stroll: 1.0,
@@ -44,7 +44,14 @@ export const CHESS = {
   scoot: 0.1,
   squares: { white: [[6, 7], [3, 6]] as [number, number][], black: [[1, 0], [2, 1]] as [number, number][] },
   beckonHand: { up: 1.1, out: 0.38, ahead: -0.04 },
+  grab: [0.26, 0.34] as const,
+  drop: [0.66, 0.74] as const,
 };
+
+export function inHand(k: number): number {
+  const C = CHESS;
+  return ramp(k, C.grab[0], C.grab[1]) * (1 - ramp(k, C.drop[0], C.drop[1]));
+}
 
 export const WALK_TIME = CHESS.slide * 2 + CHESS.stroll + CHESS.turn;
 export const HALF = CHESS.rise + WALK_TIME + CHESS.pause + CHESS.sit + CHESS.think + CHESS.move;
@@ -72,7 +79,8 @@ function sideOf(s: Spot, alt: boolean): Side {
 }
 
 function laneX(s: Spot): number {
-  return s.box[0] - CHESS.lane;
+  const aside = sideOf(s, true).stoolAside;
+  return aside.x < (s.box[0] + s.box[2]) / 2 ? s.box[2] + CHESS.lane : s.box[0] - CHESS.lane;
 }
 
 function around(s: Spot, from: Side, to: Side, u: number, t: number): Frame {
@@ -146,7 +154,8 @@ function play(s: Spot, f: Frame, m: MoveIndex, k: number): Frame {
   f.body = hunch(f.body, C.lean * reach);
   f.body.hips = [f.body.hips[0], f.body.hips[1], f.body.hips[2] + C.scoot * reach];
   reachTo(f, "R", p, reach, { elbow: [-0.7, -1, -0.1], wrist: [0.5, 0, 0] });
-  if (k > 0.3 && k < 0.72) f.held = [held(m.color === "white" ? "chess_white" : "chess_black", "R")];
+  const w = inHand(k);
+  if (w > 0) f.held = [held(m.color === "white" ? "chess_white" : "chess_black", "R", w)];
   f.look = { p: square(s, sq.to), w: 0.8 * reach };
   return f;
 }
@@ -236,7 +245,7 @@ function chessExit(s: Spot, t: number, info: Info): Frame {
     }
     const sd = stopSide(s, info.stopped);
     if (k < C.cutRise) return carryHands(sitDown(posed(sd.front, t), seatOfSide(sd), C.front, 1 - k / C.cutRise, t), info.from, k / C.cutHands);
-    return stepBetween(posed(sd.front, t), posed(sd.stand, t), (k - C.cutRise) / (1 - C.cutRise));
+    return plantStep(posed(sd.front, t), posed(sd.stand, t), (k - C.cutRise) / (1 - C.cutRise));
   }
   let u = t;
   if (u < C.rise) return carryHands(sitDown(posed(a.front, t), seatOfSide(a), C.front, 1 - u / C.rise, t), info.from, u / C.rise / C.handBlend);
@@ -294,31 +303,30 @@ export function stoolAt(s: Spot, which: 0 | 1, st: Pick<FxState, "phase" | "t" |
   return sd.stoolAside;
 }
 
-export function whiteMoves(st: Pick<FxState, "phase" | "t" | "cycle">): { done: number; carrying: boolean } {
+export function whiteMoves(st: Pick<FxState, "phase" | "t" | "cycle">): { done: number; hand: number } {
   const C = CHESS;
-  const windowOf = (u: number) => ({ carrying: u > C.move * 0.3 && u < C.move * 0.72, done: u >= C.move * 0.72 });
+  const windowOf = (u: number) => ({ hand: inHand(u / C.move), done: u >= C.move * 0.5 });
   if (st.phase === "enter") {
     const u = st.t - (C.enterStep + C.beckon + C.sit + C.think);
     const w = windowOf(u);
-    return { done: w.done ? 1 : 0, carrying: w.carrying };
+    return { done: w.done ? 1 : 0, hand: w.hand };
   }
   if (st.phase === "loop") {
     const u = st.t - HALF - (C.rise + WALK_TIME + C.pause + C.sit + C.think);
     const w = windowOf(u);
-    return { done: 1 + st.cycle + (w.done ? 1 : 0), carrying: w.carrying };
+    return { done: 1 + st.cycle + (w.done ? 1 : 0), hand: w.hand };
   }
-  return { done: 2 + st.cycle, carrying: false };
+  return { done: 2 + st.cycle, hand: 0 };
 }
 
-export function blackMoves(st: Pick<FxState, "phase" | "t" | "cycle">): { done: number; carrying: boolean } {
+export function blackMoves(st: Pick<FxState, "phase" | "t" | "cycle">): { done: number; hand: number } {
   const C = CHESS;
-  if (st.phase === "enter") return { done: 0, carrying: false };
+  if (st.phase === "enter") return { done: 0, hand: 0 };
   if (st.phase === "loop") {
     const u = Math.min(st.t, HALF) - (C.rise + WALK_TIME + C.pause + C.sit + C.think);
-    const carrying = st.t < HALF && u > C.move * 0.3 && u < C.move * 0.72;
-    return { done: st.cycle + (u >= C.move * 0.72 ? 1 : 0), carrying };
+    return { done: st.cycle + (u >= C.move * 0.5 ? 1 : 0), hand: st.t < HALF ? inHand(u / C.move) : 0 };
   }
-  return { done: 1 + st.cycle, carrying: false };
+  return { done: 1 + st.cycle, hand: 0 };
 }
 
 export function chessFx(live: Live) {
@@ -341,11 +349,11 @@ export function chessFx(live: Live) {
       if (h) h.position.set(p.x, 0, p.y);
     }
     const active = st.move === "chess" && st.phase !== "idle";
-    const w = active ? whiteMoves(st) : { done: 0, carrying: false };
-    const b = active ? blackMoves(st) : { done: 0, carrying: false };
+    const w = active ? whiteMoves(st) : { done: 0, hand: 0 };
+    const b = active ? blackMoves(st) : { done: 0, hand: 0 };
     place(white, CHESS.squares.white[w.done % 2]);
     place(black, CHESS.squares.black[b.done % 2]);
-    fade(white, active && !w.carrying ? 1 : 0);
-    fade(black, active && !b.carrying ? 1 : 0);
+    fade(white, active ? 1 - w.hand : 0);
+    fade(black, active ? 1 - b.hand : 0);
   };
 }

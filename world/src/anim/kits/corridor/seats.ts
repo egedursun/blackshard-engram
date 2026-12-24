@@ -10,7 +10,7 @@ import { hunch, nudge, seatHips } from "../../stance";
 import { DIM } from "../../../character/rig";
 import { body, bump, CAMERA_HEADING, clamp01, num, seated, smooth, spotOf, vec, type Seat } from "../kit";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot, Stopped } from "../types";
-import { local, posed, reachTo, sitDown, stand } from "./common";
+import { local, MOVE, origin, plantStep, posed, reachTo, sitDown, stand } from "./common";
 
 export const SEATS = {
   bench: { height: BENCH_SEAT - 0.012 + 0.03, z: 0.06, front: 0.32, feet: 0.44 },
@@ -255,6 +255,7 @@ function windowBase(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const front = SEATS.window.front;
   const d = windowTurn(s);
   const st = posed(stand(s), t);
+  const out = posed(origin(s.stand.x, s.stand.y, swivelSeat(s, d).heading), t);
   const phi = windowAngle(s, phase, t, info.cut, info.stopped) - chairTurn(s);
   if (phase === "loop") return windowLoop(s, seated(swivelSeat(s, 0), t), t);
   if (phase === "enter") {
@@ -266,17 +267,18 @@ function windowBase(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const k = t / W.exit;
   if (info.cut) {
     const stp = info.stopped;
-    if (stp && stp.phase === "enter" && stp.t / W.enter < W.inSteps.out) return st;
+    if (stp && stp.phase === "enter" && stp.t / W.enter < W.inSteps.out) return plantStep(st, out, k);
     if (!seatedAtStop(stp) && stp) {
       const k0 = stp.phase === "enter" ? (stp.t / W.enter - W.inSteps.out) / (W.inSteps.sit - W.inSteps.out) : 1 - (stp.t / W.exit - W.outSteps.turn) / (W.outSteps.rise - W.outSteps.turn);
-      return sitDown(st, swivelSeat(s, d), front, Math.max(0, k0 * (1 - k)), t);
+      if (k0 < MOVE.sitTurn) return plantStep(sitDown(st, swivelSeat(s, d), front, Math.max(0, k0), t), out, k);
+      return sitDown(out, swivelSeat(s, d), front, Math.max(0, k0 * (1 - k)), t);
     }
     if (k < W.cut) return seated(swivelSeat(s, phi), t);
-    return sitDown(st, swivelSeat(s, d), front, 1 - (k - W.cut) / (1 - W.cut), t);
+    return sitDown(out, swivelSeat(s, d), front, 1 - (k - W.cut) / (1 - W.cut), t);
   }
   if (k < W.outSteps.turn) return seated(swivelSeat(s, phi), t);
-  if (k < W.outSteps.rise) return sitDown(st, swivelSeat(s, d), front, 1 - (k - W.outSteps.turn) / (W.outSteps.rise - W.outSteps.turn), t);
-  return st;
+  if (k < W.outSteps.rise) return sitDown(out, swivelSeat(s, d), front, 1 - (k - W.outSteps.turn) / (W.outSteps.rise - W.outSteps.turn), t);
+  return out;
 }
 
 export const windowSeat: MoveDef = {
@@ -332,7 +334,9 @@ function trees(s: Spot): Vec3[] {
       if (dist < 4.5 && dx * f.x + dy * f.y > -0.2 * dist) out.push({ p: [p.x, GARDEN_MOVE.treeY, p.y], d: dist });
     }
   }
-  return out.sort((a, b) => a.d - b.d).map((x) => x.p);
+  const cam = forwardOf(CAMERA_HEADING);
+  const side = (x: { p: Vec3 }) => ((x.p[0] - s.pose.x) * cam.x + (x.p[2] - s.pose.y) * cam.y > 0 ? 0 : 1);
+  return out.sort((a, b) => side(a) - side(b) || a.d - b.d).map((x) => x.p);
 }
 
 function gardenLoop(s: Spot, f: Frame, t: number): Frame {
