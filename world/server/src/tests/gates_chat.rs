@@ -450,9 +450,10 @@ fn blackshards_own_wakes_and_triggers_have_no_road_from_the_world() {
             "/v1/specters".to_string(),
             "/v1/permissions".to_string(),
             "/v1/artifacts/".to_string(),
-            "/v1/questions".to_string()
+            "/v1/questions".to_string(),
+            "/v1/approvals/".to_string()
         ]),
-        "/v1/questions only lists and answers the world's own ask_user questions"
+        "/v1/questions only lists and answers the world's own ask_user questions; /v1/approvals/ only passes the person's answer to an approval in the world's own key's work (BlackShard checks owns_work and answers 404 approval_gone for anything else)"
     );
     assert_eq!(resources, 2, "the profile and its photo are the only resources the world reads");
     assert_eq!(crate::rules::PROFILE_URI, "blackshard://profile");
