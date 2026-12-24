@@ -7,7 +7,7 @@ import { pathOf, WALK } from "../../src/anim/kits/kit";
 import { cutSeconds } from "../../src/anim/play";
 import { copiesOf, walkRoute } from "../../src/anim/spots";
 import { JOINTS } from "../../src/character/rig";
-import { JUMP, LEG_JUMP, ROOT_JUMP } from "./harness";
+import { JUMP, LEG_JUMP, ROOT_JUMP, STEP_POP } from "./harness";
 
 const FPS = 30;
 const APPROACH = 2.2;
@@ -45,20 +45,28 @@ describe("transitions stay smooth: walk in, enter, loop, interrupt, exit, walk a
       const marks = [0.2, arrive, arrive + m.enter, stop, leave];
       const problems: string[] = [];
       for (const mark of marks) {
-        let prev: { pts: THREE.Vector3[]; root: THREE.Vector3 } | null = null;
+        let prev: { pts: THREE.Vector3[]; world: THREE.Vector3[]; root: THREE.Vector3; walking: boolean } | null = null;
+        let before: THREE.Vector3[] | null = null;
         for (let t = Math.max(0, mark - WINDOW); t <= mark + WINDOW; t += 1 / FPS) {
           const a = actor.at(t);
           const pts = JOINTS.map((j) => new THREE.Vector3().setFromMatrixPosition(a.skeleton[j]));
           const root = new THREE.Vector3(a.x, a.rootY, a.y);
+          const walking = a.phase === "walking" || !!a.frame.planted;
+          const place = new THREE.Matrix4().compose(root, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a.heading), new THREE.Vector3(1, 1, 1));
+          const world = pts.map((p) => p.clone().applyMatrix4(place));
           if (prev && a.opacity > 0.99) {
             JOINTS.forEach((j, i) => {
-              const d = pts[i].distanceTo(prev!.pts[i]);
-              if (d > (/^(foot|shin)/.test(j) ? LEG_JUMP : JUMP)) problems.push(`${j} ${d.toFixed(3)} at ${t.toFixed(2)} (${a.phase}${process.env.DEBUG_T ? ` marks ${marks.map((x) => x.toFixed(2)).join(",")}` : ""})`);
+              const leg = /^(foot|shin)/.test(j);
+              const stepping = leg && walking && prev!.walking;
+              if (stepping && before === null) return;
+              const d = stepping ? world[i].clone().sub(prev!.world[i]).sub(prev!.world[i].clone().sub(before![i])).length() : pts[i].distanceTo(prev!.pts[i]);
+              if (d > (stepping ? STEP_POP : leg ? LEG_JUMP : JUMP)) problems.push(`${j} ${d.toFixed(3)} at ${t.toFixed(2)} (${a.phase}${process.env.DEBUG_T ? ` marks ${marks.map((x) => x.toFixed(2)).join(",")}` : ""})`);
             });
             const rd = root.distanceTo(prev.root);
             if (rd > ROOT_JUMP) problems.push(`root ${rd.toFixed(3)} at ${t.toFixed(2)}`);
           }
-          prev = { pts, root };
+          before = prev ? prev.world : null;
+          prev = { pts, world, root, walking };
         }
       }
       expect(problems.slice(0, 6)).toEqual([]);

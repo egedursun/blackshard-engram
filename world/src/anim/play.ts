@@ -21,6 +21,34 @@ export function exitSeconds(m: Pick<MoveDef, "exit">, cut: boolean): number {
   return cut ? cutSeconds(m) : m.exit;
 }
 
+export const SEAM = { share: 0.15, max: 0.3, place: 0.012, angle: 0.03 };
+
+export function loopFrame(play: Play, ct: number, cycle: number): Frame {
+  const m = play.move;
+  const f = m.frame(play.ctx, "loop", ct, { cycle, cut: false, from: null, stopped: null });
+  const w = Math.min(SEAM.max, m.loop * SEAM.share);
+  if (ct <= m.loop - w) return f;
+  const next = m.frame(play.ctx, "loop", 0, { cycle: cycle + 1, cut: false, from: null, stopped: null });
+  if (seamless(m.frame(play.ctx, "loop", m.loop, { cycle, cut: false, from: null, stopped: null }), next)) return f;
+  return blend(f, next, smooth((ct - (m.loop - w)) / w));
+}
+
+function seamless(a: Frame, b: Frame): boolean {
+  if (Math.hypot(a.x - b.x, a.y - b.y) > SEAM.place || Math.abs(Math.atan2(Math.sin(a.heading - b.heading), Math.cos(a.heading - b.heading))) > SEAM.angle) return false;
+  for (const k of Object.keys(a.body.joints) as (keyof Frame["body"]["joints"])[]) {
+    const p = a.body.joints[k];
+    const q = b.body.joints[k];
+    if (Math.abs(p[0] - q[0]) > SEAM.angle || Math.abs(p[1] - q[1]) > SEAM.angle || Math.abs(p[2] - q[2]) > SEAM.angle) return false;
+  }
+  for (const side of ["L", "R"] as const) {
+    const p = a.hands[side];
+    const q = b.hands[side];
+    if (!p !== !q) return false;
+    if (p && q && (Math.hypot(p.p[0] - q.p[0], p.p[1] - q.p[1], p.p[2] - q.p[2]) > SEAM.place || Math.abs(p.w - q.w) > 0.05)) return false;
+  }
+  return true;
+}
+
 function running(play: Play, rel: number): PlayFrame {
   const m = play.move;
   const t = Math.max(0, rel) + (play.skip ? m.enter : 0);
@@ -29,7 +57,7 @@ function running(play: Play, rel: number): PlayFrame {
   const lt = t - m.enter;
   const cycle = Math.floor(lt / m.loop);
   const ct = lt - cycle * m.loop;
-  return { frame: m.frame(play.ctx, "loop", ct, { cycle, cut: false, from: null, stopped: null }), phase: "loop", t: ct, cycle, k: ct / m.loop, cut: false, lit, stopped: null, after: 0 };
+  return { frame: loopFrame(play, ct, cycle), phase: "loop", t: ct, cycle, k: ct / m.loop, cut: false, lit, stopped: null, after: 0 };
 }
 
 export function playAt(play: Play, time: number): PlayFrame {

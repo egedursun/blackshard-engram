@@ -126,7 +126,10 @@ export type Rig = {
   materials: THREE.MeshStandardMaterial[];
   setOpacity(o: number): void;
   setGaze?(g: [number, number]): void;
+  setHang?(pitch: number): void;
 };
+
+export const HANG = { parts: ["body.hair.back", "body.hair.ends", "body.hair.side", "body.hair.tip", "body.hair.tail", "body.hair.tie"], drop: 0.03, max: 1.1, back: 0, follow: 0.85 };
 
 const boxes = new Map<string, THREE.BufferGeometry>();
 
@@ -271,6 +274,14 @@ export function buildRig(look: Look = lookFor("male")): Rig {
   const front = H.z + H.d / 2;
   if (O.hair.style !== "long") block(j.head, H.w + B.hair.over * 2, 0.085, H.d + B.hair.over * 2, hair, 0, H.y + H.h / 2 - 0.016, H.z, "body.hair.cap", 0.034);
   hairBlocks(j.head, O.hair.style, B, hair, front);
+  const hang = new THREE.Group();
+  hang.name = "body.hair.hang";
+  hang.position.set(0, H.y + H.h / 2 - HANG.drop, H.z - H.d / 2);
+  j.head.add(hang);
+  for (const m of j.head.children.filter((c) => HANG.parts.includes(c.name))) {
+    m.position.sub(hang.position);
+    hang.add(m);
+  }
   for (const sx of [-1, 1]) {
     block(j.head, EYE.w, EYE.h, 0.012, white, sx * EYE.x, H.y + EYE.y, front + 0.002, "body.eye.white", 0.006);
     pupils.push(block(j.head, EYE.pw, EYE.ph, 0.012, eye, sx * EYE.x, H.y + EYE.y, front + 0.006, "body.eye", 0.005));
@@ -320,6 +331,9 @@ export function buildRig(look: Look = lookFor("male")): Rig {
     root,
     joints,
     materials,
+    setHang(pitch: number) {
+      hang.rotation.x = -Math.min(HANG.max, Math.max(-HANG.back, pitch)) * HANG.follow;
+    },
     setGaze(g: [number, number]) {
       pupils.forEach((m, i) => m.position.set(pupilBase[i].x + g[0] * EYE.shiftX, pupilBase[i].y + g[1] * EYE.shiftY, pupilBase[i].z));
       brows.forEach((m, i) => m.position.set(browBase[i].x, browBase[i].y + Math.max(0, g[1]) * EYE.browLift, browBase[i].z));

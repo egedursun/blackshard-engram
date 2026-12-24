@@ -1,9 +1,9 @@
-import type { Pose, Vec3 } from "../../character/pose";
+import { STRIDE, type Pose, type Vec3 } from "../../character/pose";
 import { forwardOf, rightOf, type Point } from "../../layout";
 import { blend, clonePose, frame, toWorld, type Foot, type Frame, type Hand, type Held, type Mark } from "../frame";
 import { angleLerp, makePath, sample, type Path } from "../path";
 import { smooth } from "../sequence";
-import { gaitFeet, gaitHips } from "../gait";
+import { phaseMap, trackGait, type PhaseMap, type Speed, type Track } from "../gait";
 import { calmBody, leanBody, nudge, plantedFeet, seatBody, seatFeet, seatHips, walkBody } from "../stance";
 import { DIM } from "../../character/rig";
 import type { Ctx, Phase, Spot } from "./types";
@@ -187,16 +187,57 @@ export function sitPhase(stand: Frame, seat: Seat, k: number, t: number): Frame 
   return sit;
 }
 
-export function walkAlong(path: Path, distance: number, t: number, endHeading?: number): Frame {
-  const d = Math.min(Math.max(distance, 0), path.length);
-  const s = sample(path, d);
-  const remaining = path.length - d;
-  const stride = Math.max(0, Math.min(1, d / 0.35, remaining / 0.35 + 0.15));
-  const heading = endHeading !== undefined && remaining < 0.6 ? angleLerp(s.heading, endHeading, smooth(1 - remaining / 0.6)) : s.heading;
-  const f = frame(s.x, s.y, heading, walkBody(d, stride, t));
-  f.feet = gaitFeet(d, stride);
-  f.body.hips = [f.body.hips[0], gaitHips(stride, d), f.body.hips[2]];
+export function footPlants(f: Frame): Partial<Record<"L" | "R", { x: number; y: number; heading: number }>> {
+  const out: Partial<Record<"L" | "R", { x: number; y: number; heading: number }>> = {};
+  for (const side of ["L", "R"] as const) {
+    const foot = f.feet[side];
+    if (!foot) continue;
+    const w = toWorld(f, foot.p);
+    out[side] = { x: w[0], y: w[2], heading: f.heading + (foot.yaw ?? 0) };
+  }
+  return out;
+}
+
+export function pathTrack(path: Path, endHeading?: number, startHeading?: number, feet?: Track["feet"]): Track {
+  return {
+    length: path.length,
+    start: startHeading,
+    feet,
+    at(d: number) {
+      const c = Math.min(Math.max(d, 0), path.length);
+      const s = sample(path, c);
+      const remaining = path.length - c;
+      const heading = endHeading !== undefined && remaining < 0.6 ? angleLerp(s.heading, endHeading, smooth(1 - remaining / 0.6)) : s.heading;
+      return { x: s.x, y: s.y, heading };
+    },
+  };
+}
+
+export function walkTrack(track: Track, distance: number, t: number, map: PhaseMap = phaseMap(track.length), heading?: number): Frame {
+  const d = Number.isFinite(track.length) ? Math.min(Math.max(distance, 0), track.length) : Math.max(distance, 0);
+  const at = track.at(d);
+  const root = heading === undefined ? at : { x: at.x, y: at.y, heading };
+  const g = trackGait(track, map, d, root);
+  const amount = Number.isFinite(track.length) ? Math.min(1, d / 0.35, (track.length - d) / 0.35 + 0.15) : Math.min(1, d / 0.35);
+  const f = frame(root.x, root.y, root.heading, walkBody((g.phase + 0.25) * STRIDE, Math.max(0, amount), t));
+  f.feet = g.feet;
+  f.planted = true;
+  f.body.hips = [f.body.hips[0], g.hips, f.body.hips[2]];
   return f;
+}
+
+export function easedSpeed(length: number, seconds: number): Speed {
+  const top = (1.5 * length) / Math.max(1e-6, seconds);
+  return { key: `ease:${length.toFixed(4)}:${seconds.toFixed(4)}`, at: (d: number) => top * Math.sqrt(Math.max(0, 4 * (d / length) * (1 - d / length))) };
+}
+
+export function easedWalk(path: Path, q: number, seconds: number, t: number, endHeading?: number): Frame {
+  return walkAlong(path, path.length * smooth(clamp01(q)), t, endHeading, undefined, undefined, undefined, easedSpeed(path.length, seconds));
+}
+
+export function walkAlong(path: Path, distance: number, t: number, endHeading?: number, startHeading?: number, heading?: number, feet?: Track["feet"], speed?: Speed): Frame {
+  const track = pathTrack(path, endHeading, startHeading, feet);
+  return walkTrack(track, distance, t, phaseMap(track.length, 0, speed), heading);
 }
 
 export function pathOf(points: Point[]): Path {

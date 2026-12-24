@@ -10,7 +10,7 @@ import { forwardOf, type Point } from "../../../layout";
 import { blend, dirToWorld, type Frame } from "../../frame";
 import { fk, jointPoint } from "../../ik";
 import { copiesOf, walkRoute } from "../../spots";
-import { add3, body, bump, held, lerp3, pathOf, sitPhase, walkAlong, walkSeconds, type Seat } from "../kit";
+import { add3, body, bump, held, lerp3, pathOf, walkAlong, walkSeconds, type Seat } from "../kit";
 import { chairAt, chairPlan, deskFrame, type ChairPlan } from "../seat";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot, Stopped } from "../types";
 import { show, grip, mouth, seatedOn, sitDown, sm, standAt, stepped } from "./common";
@@ -44,8 +44,6 @@ export const EAT = {
 
 export const SETTLE = 0.3;
 export const READ_BLEND = 0.3;
-export const DINE_SIT = { pull: 0.38, turn: 0.35 };
-export const EAT_CUT = { scoot: 0.42, rise: 0.69 };
 
 export const EAT_ENTER = EAT.synth + EAT.walk + EAT.dine;
 
@@ -81,7 +79,7 @@ function walkFrame(points: Point[], d: number, t: number, endHeading: number): F
 function eatPlan(): ChairPlan {
   const p = chairPlan(tableSpot(), 0, SEAT_HEIGHT);
   const st = tableSpot().stand;
-  return { ...p, side: { ...p.side, y: st.y + (p.side.y - st.y) * EAT.sideBack } };
+  return { ...p, side: { ...p.side, y: st.y + (p.side.y - st.y) * EAT.sideBack }, cutSide: 1, cutWide: 0.5 };
 }
 
 function platePoint(s: Spot, slide: number): Vec3 {
@@ -222,17 +220,7 @@ function eatFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
     f.held = gone < 1 ? [held("meal", null, 1 - gone, { at: tablePlate(plan) })] : [];
     return f;
   }
-  const ms = mapStop(st, off);
-  const side = standAt({ x: plan.side.x, y: plan.side.y }, plan.side.heading, t);
-  if (ms && ms.phase === "enter" && ms.t / EAT.dine < DINE_SIT.pull) {
-    const from = info.from;
-    return standAt(from ? { x: from.x, y: from.y } : side, from ? from.heading : side.heading, t);
-  }
-  const at = ms ? chairAt(plan, ms.phase, ms.t, EAT.dine, EAT.leave, { cut: false, stopped: null }) : plan.work;
-  const seatNow = (o: { x: number; y: number; heading: number }): Seat => ({ x: o.x, y: o.y, heading: o.heading, height: plan.height });
-  if (k < EAT_CUT.scoot) return seatedOn(seatNow(lerpOrigin(at, plan.out, sm(k, 0, EAT_CUT.scoot))), t);
-  if (k < EAT_CUT.rise) return sitPhase(side, seatNow(plan.out), 1 - (1 - DINE_SIT.turn) * ((k - EAT_CUT.scoot) / (EAT_CUT.rise - EAT_CUT.scoot)), t);
-  return sitPhase(side, seatNow(plan.out), DINE_SIT.turn * (1 - (k - EAT_CUT.rise) / (1 - EAT_CUT.rise)), t);
+  return deskFrame(table, plan, "exit", t, EAT.dine, EAT.leave, { ...info, stopped: mapStop(st, off) }, dine);
 }
 
 export const eat: MoveDef = {
@@ -266,24 +254,13 @@ export function eatBuild(place: Placement): { model: THREE.Group; extras: THREE.
 function eatChair(st: FxState): { x: number; y: number; heading: number } {
   const plan = eatPlan();
   const off = EAT.synth + EAT.walk;
-  if (st.move !== "eat" || st.phase === "idle") {
-    const ms = mapStop(st.stopped, off);
-    if (st.move === "eat" && st.cut && st.stopped && !(st.stopped.phase === "enter" && st.stopped.t < off) && !(ms && ms.phase === "enter" && ms.t / EAT.dine < DINE_SIT.pull)) return lerpOrigin(plan.out, plan.tucked, sm(st.after, 0, 0.9));
-    return plan.tucked;
-  }
+  if (st.move !== "eat" || st.phase === "idle") return plan.tucked;
   if (st.phase === "enter") return st.t < off ? plan.tucked : chairAt(plan, "enter", st.t - off, EAT.dine, EAT.leave, { cut: false, stopped: null });
   if (st.phase === "loop") return plan.work;
   if (st.cut && st.stopped?.phase === "enter" && st.stopped.t < off) return plan.tucked;
   const k = st.t / EAT.leave;
   if (!st.cut) return chairAt(plan, "enter", EAT.dine * (1 - k), EAT.dine, EAT.leave, { cut: false, stopped: null });
-  const ms = mapStop(st.stopped, off);
-  const at = ms ? chairAt(plan, ms.phase, ms.t, EAT.dine, EAT.leave, { cut: false, stopped: null }) : plan.work;
-  if (ms && ms.phase === "enter" && ms.t / EAT.dine < DINE_SIT.pull) return lerpOrigin(at, plan.tucked, sm(k, 0.2, 1));
-  return lerpOrigin(at, plan.out, sm(k, 0, EAT_CUT.scoot));
-}
-
-function lerpOrigin(a: { x: number; y: number; heading: number }, b: { x: number; y: number; heading: number }, k: number) {
-  return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, heading: a.heading + (b.heading - a.heading) * k };
+  return chairAt(plan, "exit", st.t, EAT.dine, EAT.leave, { cut: true, stopped: mapStop(st.stopped, off) });
 }
 
 export function eatFx(live: Live) {

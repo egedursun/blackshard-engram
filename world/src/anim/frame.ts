@@ -46,6 +46,7 @@ export type Frame = {
   eyes?: number;
   rootY?: number;
   floor?: boolean;
+  planted?: boolean;
 };
 
 export type Solved = {
@@ -231,8 +232,34 @@ function defaultFoot(f: Frame, side: Side): Foot {
   return { p: [p[12], p[13], p[14]], knee: KNEE_FORWARD, yaw: 0, toe: 0 };
 }
 
+export const CAPS = { curl: (20 * Math.PI) / 180, neck: (32 * Math.PI) / 180, up: (18 * Math.PI) / 180, seated: -0.3, band: 0.28 };
+
+export function capTorso(pose: Pose): number {
+  const curl = pose.joints.spine[0] + pose.joints.chest[0];
+  const upright = Math.min(1, Math.max(0, (pose.hips[1] - CAPS.seated) / CAPS.band));
+  const over = (curl - CAPS.curl) * upright * upright * (3 - 2 * upright);
+  if (over <= 0) return 0;
+  const keep = (curl - over) / curl;
+  pose.joints.hips[0] += over;
+  pose.joints.spine[0] *= keep;
+  pose.joints.chest[0] *= keep;
+  return over;
+}
+
+export function capNeck(pose: Pose): void {
+  const pitch = pose.joints.neck[0] + pose.joints.head[0];
+  const limit = pitch > 0 ? CAPS.neck : CAPS.up;
+  if (Math.abs(pitch) <= limit) return;
+  const keep = limit / Math.abs(pitch);
+  pose.joints.neck[0] *= keep;
+  pose.joints.head[0] *= keep;
+}
+
 export function solve(f: Frame): Solved {
   const pose = clonePose(f.body);
+  const hinge = capTorso(pose);
+  for (const side of ["L", "R"] as const) if (!f.feet[side]) pose.joints[`thigh.${side}`][0] -= hinge;
+  capNeck(pose);
   let sk = fk(pose);
   for (const side of ["L", "R"] as const) {
     const ft = f.feet[side];
@@ -242,6 +269,7 @@ export function solve(f: Frame): Solved {
   if (f.look && f.look.w > 0) {
     const t = toRoot(f, f.look.p);
     aimHead(pose, sk, new THREE.Vector3(t[0], t[1], t[2]), f.look.w);
+    capNeck(pose);
   }
   const reach: Partial<Record<Side, number>> = {};
   const sides = (["L", "R"] as const).filter((s) => f.hands[s]);

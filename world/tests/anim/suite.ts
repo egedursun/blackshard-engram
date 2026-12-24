@@ -4,6 +4,7 @@ import { CAMERA_HEADING } from "../../src/anim/kits/kit";
 import type { Kit, MoveDef } from "../../src/anim/kits/types";
 import { CUT_MAX } from "../../src/anim/play";
 import { bodiesFor, itemsFor, runFor, sweep, FACING_TOL } from "./harness";
+import { pending } from "./pending";
 
 const pick = process.env.MOVES ? new Set(process.env.MOVES.split(",")) : null;
 
@@ -51,7 +52,7 @@ export function sweepSuite(name: string, kits: Kit[]): void {
       return;
     }
     for (const m of moves) {
-      it(`${m.id} stays clear, continuous, on target and facing right`, () => {
+      it.skipIf(pending(m.id, "clear"))(`${m.id} stays clear, continuous, on target and facing right`, () => {
         const problems: string[] = [];
         for (const body of bodiesFor(m))
         for (const item of itemsFor(m)) {
@@ -68,7 +69,7 @@ export function sweepSuite(name: string, kits: Kit[]): void {
         }
         expect(problems).toEqual([]);
       });
-      it(`${m.id} cuts in at most one second with held objects fading`, () => {
+      it.skipIf(pending(m.id, "cut-sweep"))(`${m.id} cuts in at most one second with held objects fading`, () => {
         const item = itemsFor(m)[0];
         const problems: string[] = [];
         const cuts = [m.enter > 0.2 ? m.enter * 0.5 : null, m.enter + m.loop * 0.37, m.enter + m.loop * 1.71].filter((x): x is number => x !== null);

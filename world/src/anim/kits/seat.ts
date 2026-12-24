@@ -18,12 +18,11 @@ export const DESK_SIT = {
   workGap: 0.19,
   steps: { side: 0.15, pull: 0.38, sit: 0.72 },
   leave: { rise: 0.36, side: 0.6, push: 0.8 },
-  cut: { rise: 0.5, chair: 0.45 },
-  after: 0.9,
+  cut: { side: 0.5, back: 0.72, clear: 0.25, home: [0.5, 0.72] as [number, number], step: 0.06, wide: 0.58 },
   blend: 0.25,
 };
 
-export type ChairPlan = { tucked: Origin; out: Origin; work: Origin; side: Origin; height: number };
+export type ChairPlan = { tucked: Origin; out: Origin; work: Origin; side: Origin; height: number; cutSide?: 1 | -1; cutWide?: number };
 
 export function chairPlan(s: Spot, extra = 0, height = SEAT_HEIGHT, workGap = DESK_SIT.workGap, outGap = DESK_SIT.outGap): ChairPlan {
   const e = extrasOf(s.place)[extra];
@@ -60,9 +59,11 @@ export function chairAt(plan: ChairPlan, phase: Phase, t: number, enter: number,
   }
   const k = exit > 0 ? t / exit : 1;
   if (info.cut) {
+    const C = DESK_SIT.cut;
     const at = info.stopped ? chairAt(plan, info.stopped.phase, info.stopped.t, enter, exit, { cut: false, stopped: null }) : plan.work;
     if (!seatedAt(info.stopped, enter, exit)) return info.stopped && info.stopped.phase === "enter" && info.stopped.t / enter < DESK_SIT.steps.side ? plan.tucked : lerpOrigin(at, plan.tucked, smooth((k - 0.2) / 0.8));
-    return lerpOrigin(at, plan.out, smooth(k / DESK_SIT.cut.chair));
+    if (k < C.home[0]) return lerpOrigin(at, plan.out, smooth(k / C.clear));
+    return lerpOrigin(plan.out, plan.tucked, smooth((k - C.home[0]) / (C.home[1] - C.home[0])));
   }
   const L = DESK_SIT.leave;
   if (k < L.rise) return lerpOrigin(plan.work, plan.out, smooth(k / (L.rise * 0.9)));
@@ -105,21 +106,27 @@ export function deskFrame(s: Spot, plan: ChairPlan, phase: Phase, t: number, ent
   const k = exit > 0 ? t / exit : 1;
   const front = standing(s.pose.x, s.pose.y, plan.work.heading, t);
   if (info.cut) {
+    const C = DESK_SIT.cut;
     if (!seatedAt(info.stopped, enter, exit)) {
       const from = info.from;
       const here = from ? standing(from.x, from.y, from.heading, t) : side;
-      const early = info.stopped && info.stopped.phase === "enter" && info.stopped.t / enter < DESK_SIT.steps.side;
-      return early ? stepBetween(here, stand, k) : here;
+      return stepBetween(here, stand, k);
     }
     const st = info.stopped;
     if (st && st.phase === "enter" && enter > 0 && st.t / enter < DESK_SIT.steps.sit) {
       const s0 = (st.t / enter - S.pull) / (S.sit - S.pull);
-      return sitPhase(side, seatOf(plan, plan.out), s0 * (1 - k), t);
+      if (k < C.side) return sitPhase(side, seatOf(plan, plan.out), s0 * (1 - k / C.side), t);
+      if (k < C.back) return side;
+      return stepBetween(side, stand, (k - C.back) / (1 - C.back));
     }
-    const C = DESK_SIT.cut;
     const from = info.stopped ? chairAt(plan, info.stopped.phase, info.stopped.t, enter, exit, { cut: false, stopped: null }) : plan.work;
-    if (k < C.rise) return rise(seated(seatOf(plan, from), t), front, k / C.rise);
-    return stepBetween(front, side, (k - C.rise) / (1 - C.rise));
+    const f = forwardOf(plan.work.heading);
+    const r = rightOf(plan.work.heading);
+    const w = (plan.cutSide ?? -1) * (plan.cutWide ?? C.wide);
+    const aside = standing(s.pose.x + r.x * w - f.x * C.step, s.pose.y + r.y * w - f.y * C.step, plan.work.heading, t);
+    if (k < C.side) return rise(seated(seatOf(plan, from), t), aside, k / C.side);
+    if (k < C.back) return aside;
+    return stepBetween(aside, stand, (k - C.back) / (1 - C.back));
   }
   const L = DESK_SIT.leave;
   if (k < L.rise) return rise(work(seated(seatOf(plan, plan.work), 0), 0), front, k / L.rise);
@@ -151,9 +158,6 @@ export function placeChair(live: Live, extra: number, at: Origin): void {
 export { body };
 
 export function chairNow(plan: ChairPlan, st: FxState, enter: number, exit: number): Origin {
-  if (st.phase === "idle") {
-    if (!st.move || !st.cut || !seatedAt(st.stopped, enter, exit)) return plan.tucked;
-    return lerpOrigin(plan.out, plan.tucked, smooth(st.after / DESK_SIT.after));
-  }
+  if (st.phase === "idle") return plan.tucked;
   return chairAt(plan, st.phase, st.t, enter, exit, { cut: st.cut, stopped: st.stopped });
 }

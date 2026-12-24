@@ -1,13 +1,12 @@
 import { cycleSeconds } from "../animations";
 import type { Vec3 } from "../../character/pose";
 import { idlePose } from "../../character/pose";
-import { frame, type Frame } from "../frame";
+import { blend, type Frame } from "../frame";
 import { ANKLE } from "../ik";
 import { headingOf } from "../path";
-import { angleLerp, body, bump, CAMERA_HEADING, mark, num, ramp, standing, vec, WALK, wave } from "./kit";
-import { blend } from "../frame";
-import { nudge, walkBody } from "../stance";
-import { gaitFeet, gaitHips } from "../gait";
+import { angleLerp, body, bump, CAMERA_HEADING, mark, ramp, standing, vec, WALK, walkTrack, wave } from "./kit";
+import { nudge } from "../stance";
+import { phaseMap, type Track } from "../gait";
 import { smooth } from "../sequence";
 import type { Ctx, Kit, MoveDef, Phase } from "./types";
 
@@ -25,6 +24,7 @@ export const GENERAL = {
   turnShuffle: 0.5,
   walkRadius: 1.15,
   walkEnter: 0.6,
+  walkStop: 0.6,
 };
 
 function origin(ctx: Ctx, t: number, heading = ctx.origin.heading): Frame {
@@ -87,6 +87,15 @@ function circle(ctx: Ctx, d: number): { x: number; y: number; heading: number } 
   return { x: cx + Math.cos(h0 - a) * r, y: cy - Math.sin(h0 - a) * r, heading: h0 - a };
 }
 
+function circleTrack(ctx: Ctx, length = Infinity): Track {
+  return { length, at: (d: number) => circle(ctx, d) };
+}
+
+function walkDistance(phase: Phase, t: number, cycle: number): number {
+  const e = GENERAL.walkEnter;
+  return phase === "enter" ? (WALK * t * t) / (2 * e) : (WALK * e) / 2 + (cycle * cycleSeconds("walk") + t) * WALK;
+}
+
 const walk: MoveDef = {
   id: "walk",
   group: "general",
@@ -94,24 +103,23 @@ const walk: MoveDef = {
   held: null,
   enter: GENERAL.walkEnter,
   loop: cycleSeconds("walk"),
-  exit: GENERAL.walkEnter,
+  exit: GENERAL.walkStop,
+  exitBlend: 0.05,
   placed: "origin",
   facing: "free",
   frame(ctx, phase, t, info) {
-    const span = cycleSeconds("walk");
-    const e = GENERAL.walkEnter;
     if (phase === "exit") {
-      const from = info.from;
-      if (!from) return origin(ctx, t);
-      return standing(from.x, from.y, from.heading, t);
+      const st = info.stopped;
+      const d0 = st ? walkDistance(st.phase, st.t, info.cycle) : 0;
+      const v = st && st.phase === "enter" ? (WALK * st.t) / GENERAL.walkEnter : WALK;
+      const T = GENERAL.walkStop;
+      const length = d0 + (v * T) / 2;
+      const q = Math.min(t, T);
+      const d = d0 + v * q - (v * q * q) / (2 * T);
+      if (d0 <= 0) return origin(ctx, t);
+      return walkTrack(circleTrack(ctx, length), d, t, phaseMap(length, d0));
     }
-    const d = phase === "enter" ? (WALK * t * t) / (2 * e) : (WALK * e) / 2 + (info.cycle * span + t) * WALK;
-    const stride = phase === "enter" ? t / e : 1;
-    const c = circle(ctx, d);
-    const f = frame(c.x, c.y, c.heading, walkBody(d, stride, t));
-    f.feet = gaitFeet(d, stride);
-    f.body.hips = [f.body.hips[0], gaitHips(stride, d), f.body.hips[2]];
-    return f;
+    return walkTrack(circleTrack(ctx), walkDistance(phase, t, info.cycle), t);
   },
 };
 
@@ -323,17 +331,18 @@ const stopped: MoveDef = {
   placed: "origin",
   facing: "camera",
   frame(ctx, phase, t) {
-    return phased(ctx, phase, t, GENERAL.stopped, ctx.origin.heading, (lt) => {
+    const pose = (lt: number, lift: number) => {
       const f = origin(ctx, lt);
-      const settle = num(lt, [
-        [0, 1],
-        [0.6, 0],
-      ]);
-      f.hands.L = { p: body(f, [0.2, 0.86 + 0.05 * settle, 0.02]), w: 1, elbow: [1, -1, -0.3] };
-      f.hands.R = { p: body(f, [-0.2, 0.86 + 0.05 * settle, 0.02]), w: 1, elbow: [-1, -1, -0.3] };
+      f.hands.L = { p: body(f, [0.2, 0.86 + 0.07 * lift, 0.02 + 0.08 * lift]), w: 1, elbow: [1, -1, -0.3] };
+      f.hands.R = { p: body(f, [-0.2, 0.86 + 0.07 * lift, 0.02 + 0.08 * lift]), w: 1, elbow: [-1, -1, -0.3] };
       f.look = { p: camera(ctx), w: 1 };
       return f;
-    });
+    };
+    if (phase === "enter") {
+      const k = t / GENERAL.stopped.enter;
+      return blend(origin(ctx, t), pose(t, 1 - smooth(k)), smooth(Math.min(1, k * 1.6)));
+    }
+    return phased(ctx, phase, t, GENERAL.stopped, ctx.origin.heading, (lt) => pose(lt, 0));
   },
 };
 
