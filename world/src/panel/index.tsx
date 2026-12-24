@@ -1,5 +1,7 @@
 import { createRoot, type Root } from "react-dom/client";
 
+import { probing, record } from "../probe";
+import type { ServerEnvelope } from "../protocol";
 import { sidePanel } from "../ui/side-panel";
 import { PanelApp } from "./app";
 import { httpApi, socketUrl, webSocketDial } from "./client";
@@ -35,5 +37,6 @@ export function startPanel(doc: Document = document): Mounted | null {
   const win = doc.defaultView;
   if (!win || !wantsPanel(win.location.search)) return null;
   const { admin, ...shell } = shellFor(win);
-  return mountPanel(doc.body, { api: httpApi(undefined, "", admin), dial: webSocketDial(socketUrl(win.location)), ...shell });
+  const onEvent = probing(win.location.search) ? (env: ServerEnvelope) => record(win, env) : undefined;
+  return mountPanel(doc.body, { api: httpApi(undefined, "", admin), dial: webSocketDial(socketUrl(win.location)), ...shell, onEvent });
 }

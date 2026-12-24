@@ -7,6 +7,9 @@ pub mod chat;
 pub mod continuity;
 pub mod conversations;
 pub mod db;
+#[cfg(all(feature = "e2e", not(test)))]
+#[path = "testkit/fake.rs"]
+pub mod fake;
 pub mod history;
 pub mod hooks;
 pub mod http;

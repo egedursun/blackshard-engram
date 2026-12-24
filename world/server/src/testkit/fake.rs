@@ -73,6 +73,13 @@ pub struct FakeRobot {
     pub hold: Option<Arc<Notify>>,
 }
 
+#[derive(Clone)]
+pub struct FakeApproval {
+    pub tool: usize,
+    pub state: &'static str,
+    pub gate: Option<Arc<Notify>>,
+}
+
 #[derive(Clone, Default)]
 pub struct FakeRun {
     pub run_id: String,
@@ -101,6 +108,7 @@ pub struct Turn {
     pub prompt_tokens: Option<u64>,
     pub run: Option<FakeRun>,
     pub resume: Vec<FakeRobot>,
+    pub approvals: Vec<FakeApproval>,
 }
 
 type Client = RunningService<RoleClient, ()>;
@@ -763,6 +771,27 @@ impl Fake {
             if tx.is_closed() {
                 return self.left(&job, &turn, hooked).await;
             }
+            let asked = turn.approvals.iter().find(|a| a.tool == i).filter(|_| hooked && run);
+            let run = match asked {
+                None => run,
+                Some(ask) => {
+                    let _ = self.approval(&job, &call_id, &tool.name, "waiting").await;
+                    if let Some(gate) = &ask.gate {
+                        tokio::select! {
+                            _ = gate.notified() => {}
+                            _ = tx.closed() => {
+                                let _ = self.approval(&job, &call_id, &tool.name, "cancelled").await;
+                                return self.left(&job, &turn, hooked).await;
+                            }
+                        }
+                    }
+                    let _ = self.approval(&job, &call_id, &tool.name, ask.state).await;
+                    if ask.state != "allowed" {
+                        let _ = self.tool_end(&job, &call_id, &tool.name, "cancelled", "").await;
+                    }
+                    ask.state == "allowed"
+                }
+            };
             if run {
                 self.inner.ran.fetch_add(1, Ordering::SeqCst);
                 let run_id = tool.input["run_id"].as_str().unwrap_or("").to_string();

@@ -1,0 +1,478 @@
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+
+import { Control, NOTIFY_SHIM, Recorder, copies, feed, info, lastSeq, near, of, setHidden, stands, type Info, type Log } from "./world";
+
+const LIVE = "world-live: the Three.js screen is not driven by server events yet; turn on when the 3D wiring PR exposes window.__world.scene";
+const AUDIT = "world-audit-server: body_talk skips talk while the denied shrug still plays, so an answer that streams right after a denial is never voiced (spec 4.7); turn on when the server audit fixes land";
+const AUDIT_PHONE = "world-audit-server: the world tools chat_history and wake_settings do not animate the phone on main (spec 12.4); turn on when the server audit PR with phone animations from the world tools lands";
+const AUDIT_ADMIN = "world-audit-server: the setup API is open to any local page on main; turn on when the server audit PR gating it with an admin token lands";
+
+test.describe.configure({ mode: "serial" });
+
+let world: Info;
+let control: Control;
+let context: BrowserContext;
+let page: Page;
+let worldId = 0;
+const recorder = new Recorder();
+const marks: Record<string, number> = {};
+
+function agentRows(p: Page) {
+  return p.locator('li[data-role="agent"]');
+}
+
+async function send(p: Page, text: string, now = false): Promise<void> {
+  const box = p.locator("[data-composer] textarea");
+  await box.fill(text);
+  await p.locator(now ? '[data-action="send-now"]' : '[data-action="send"]').click();
+}
+
+async function answered(p: Page, text: string): Promise<void> {
+  await expect(agentRows(p).filter({ hasText: text }).last()).toHaveAttribute("data-status", "done");
+}
+
+async function held(job: string): Promise<Log[]> {
+  return (await control.logs()).filter((l) => l.event === "held" && l.job === job);
+}
+
+async function chatJob(after: number): Promise<{ id: string; status: string; ended_at: number | null }> {
+  let rows: { id: string; status: string; ended_at: number | null }[] = [];
+  await expect
+    .poll(async () => {
+      rows = await control.sql(`SELECT id, status, ended_at FROM jobs WHERE kind = 'chat' AND started_at >= ${after} ORDER BY started_at`);
+      return rows.length;
+    })
+    .toBeGreaterThan(0);
+  return rows[0];
+}
+
+async function openScreen(): Promise<Page> {
+  const p = await context.newPage();
+  await p.goto(`${world.world}/?probe=1&quality=low`);
+  recorder.start(p);
+  return p;
+}
+
+test.beforeAll(async ({ browser }) => {
+  world = info();
+  control = new Control(world.control);
+  context = await browser.newContext();
+  await context.addInitScript(NOTIFY_SHIM);
+});
+
+test.afterAll(async () => {
+  recorder.stop();
+  await context?.close();
+});
+
+test("logs in with a BlackShard key and opens the world", async () => {
+  page = await openScreen();
+  await expect(page.locator("form[data-login]")).toBeVisible({ timeout: 180_000 });
+  await expect(page.locator("#login-connection option")).toHaveText(["E2E"]);
+  await page.locator("#login-key").fill(world.key);
+  await page.locator("form[data-login] button[type=submit]").click();
+  await expect(page.locator("[data-composer] textarea")).toBeVisible();
+  await expect(page.locator("[data-status]")).toContainText("E2E");
+  await expect.poll(async () => (await feed(page)).some((e) => e.event.type === "snapshot")).toBe(true);
+  const snapshot = of(await feed(page), "snapshot")[0].event;
+  expect(snapshot.world.open).toBe(true);
+  expect(snapshot.connection.hooks).toBe("linked");
+  worldId = snapshot.world.world_id;
+  const now = await control.world(worldId);
+  expect(now.open).toBe(true);
+  expect(now.screens).toBe(1);
+  expect(now.visible).toBe(1);
+  const keys = await control.sql<{ n: number }>(`SELECT count(*) AS n FROM world_keys WHERE world_id = ${worldId}`);
+  expect(keys[0].n).toBe(1);
+});
+
+test("a chat with two tools on different items: one approved after arrival, one denied, plus a world-denied write", async () => {
+  marks.chat = Date.now();
+  const since = await lastSeq(page);
+  await control.turn({
+    answer: "Hafızada buldum, işte çizim.",
+    image: "çizim",
+    tools: [
+      { name: "SearchIndexTool", input: { query: "deniz" }, result: '{"hits":3}' },
+      { name: "web_search", input: { query: "istasyon" }, result: '{"results":[]}' },
+      { name: "reach_out", input: { message: "selam" } },
+    ],
+    approvals: [
+      { tool: 0, state: "allowed", gate: "allow-search" },
+      { tool: 1, state: "denied", gate: "deny-web" },
+    ],
+  });
+  await page.locator("[data-picker]").setInputFiles({ name: "not.txt", mimeType: "text/plain", buffer: Buffer.from("istasyon notu") });
+  await expect(page.locator("[data-composer] [data-chip-name]")).toHaveText("not.txt");
+  await expect(page.locator('[data-action="send"]')).toBeEnabled();
+  await send(page, "Hafızada Deniz'i ara");
+  const person = page.locator('li[data-role="person"]').filter({ hasText: "Hafızada Deniz'i ara" });
+  await expect(person).toBeVisible();
+  await expect(person.locator("[data-sent]")).toContainText("not.txt");
+
+  await expect(page.locator("[data-approval] [data-approval-tool]")).toHaveText("Hafızada arama");
+  await expect(page.locator("[data-status-card] [data-doing]")).toHaveText("BlackShard'da onay bekliyor");
+  let all = await feed(page);
+  const orb = stands("orb_cabinet");
+  const walk = of(all, "actor_move", since).find((m) => m.event.actor === "agent" && near(m.event.path[m.event.path.length - 1], orb));
+  expect(walk, "the agent walks to an orb cabinet copy").toBeTruthy();
+  const arrived = walk!.event.start + walk!.event.duration_ms;
+  const waiting = of(all, "approval", since).find((a) => a.event.tool === "SearchIndexTool" && a.event.state === "waiting");
+  expect(waiting!.server_time).toBeGreaterThanOrEqual(arrived - 50);
+  const locked = of(all, "item_state", since).find((s) => s.event.kind === "orb_cabinet" && s.event.copies.some((c) => c.lock && c.owner === "agent"));
+  expect(locked, "the orb cabinet copy lights its lock").toBeTruthy();
+  expect(locked!.event.copies.find((c) => c.lock)!.lit).toBe(true);
+  const hooked = await control.calls();
+  const searchCall = hooked.calls.find((c) => c.tool === "hook_tool_start" && c.payload.tool?.name === "SearchIndexTool")!.payload.tool!.call_id;
+  const search = hooked.answers.find((a) => a.call_id === searchCall);
+  expect(search?.answer.decision).toBe("run");
+  expect(search!.at).toBeGreaterThanOrEqual(arrived - 50);
+  expect(of(all, "animation_start", since).some((a) => a.event.actor === "agent" && a.event.animation === "SearchIndexTool" && a.event.item?.startsWith("orb_cabinet"))).toBe(true);
+  expect(of(all, "animation_start", since).some((a) => a.event.actor === "agent" && a.event.animation === "approval")).toBe(true);
+
+  await control.release("allow-search");
+  await expect(page.locator("[data-approval] [data-approval-tool]")).toHaveText("Web araması");
+  all = await feed(page);
+  const station = stands("hacker_station");
+  expect(of(all, "actor_move", since).some((m) => m.event.actor === "agent" && near(m.event.path[m.event.path.length - 1], station))).toBe(true);
+  expect(of(all, "item_state", since).some((s) => s.event.kind === "hacker_station" && s.event.copies.some((c) => c.lock))).toBe(true);
+  expect(of(all, "item_state", since).some((s) => s.event.kind === "orb_cabinet" && s.event.copies.every((c) => !c.lock))).toBe(true);
+
+  await control.release("deny-web");
+  await answered(page, "Hafızada buldum, işte çizim.");
+  await expect(page.locator("[data-approval]")).toHaveCount(0);
+  const answer = agentRows(page).filter({ hasText: "Hafızada buldum" }).last();
+  const image = answer.locator('img[data-file="image"]');
+  await expect(image).toBeVisible();
+  expect(await image.getAttribute("src")).toMatch(/^\/api\/files\//);
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(1);
+
+  all = await feed(page);
+  expect(of(all, "approval", since).map((a) => `${a.event.tool}:${a.event.state}`)).toEqual(["SearchIndexTool:waiting", "SearchIndexTool:allowed", "web_search:waiting", "web_search:denied"]);
+  expect(of(all, "animation_start", since).some((a) => a.event.actor === "agent" && a.event.animation === "denied")).toBe(true);
+  expect(of(all, "item_state", since).filter((s) => s.event.kind === "hacker_station").pop()!.event.copies.every((c) => !c.lock)).toBe(true);
+
+  const job = await chatJob(marks.chat);
+  expect(job.status).toBe("done");
+  const rows = await control.sql<{ name: string; status: string; item: string | null }>(`SELECT name, status, item FROM activity_log WHERE job_id = '${job.id}' ORDER BY id`);
+  expect(rows.map((r) => `${r.name}:${r.status}`)).toEqual(["SearchIndexTool:done", "web_search:cancelled", "reach_out:denied"]);
+  expect(rows[0].item).toMatch(/^orb_cabinet/);
+  expect(rows[1].item).toMatch(/^hacker_station/);
+  const decisions = (await control.calls()).calls.filter((c) => c.tool === "hook_tool_start" && c.payload.job.id && c.payload.tool);
+  const reach = decisions.find((c) => c.payload.tool!.name === "reach_out");
+  expect(reach?.answer.decision).toBe("deny");
+  expect(reach?.answer.reason).toBeTruthy();
+  const holds = await held(job.id);
+  expect(holds.find((h) => h.tool === "SearchIndexTool")!.ms!).toBeGreaterThan(200);
+  const messages = await control.sql<{ role: string; status: string }>(`SELECT role, status FROM messages WHERE job_id = '${job.id}' OR id IN (SELECT message_id FROM attachments WHERE name = 'not.txt')`);
+  expect(messages.map((m) => `${m.role}:${m.status}`).sort()).toEqual(["agent:done", "person:done"]);
+  const sent = (await control.calls()).chats.filter((c) => c.body.metadata?.world_kind === "chat");
+  expect(JSON.stringify(sent[sent.length - 1].body)).toContain("not.txt");
+  marks.chatEnd = Date.now();
+  marks.chatSeq = since;
+  marks.chatLast = await lastSeq(page);
+});
+
+test.fixme("the agent turns to the camera and talks while the answer is written, even right after a shrug", async () => {
+  test.info().annotations.push({ type: "fixme", description: AUDIT });
+  const all = (await feed(page)).filter((e) => e.seq > marks.chatSeq && e.seq <= marks.chatLast);
+  expect(of(all, "animation_start").some((a) => a.event.actor === "agent" && a.event.animation === "talk")).toBe(true);
+});
+
+test.fixme("the 3D agent walks to the orb cabinet copy, then to the hacker station, playing the tool animations", () => {
+  test.info().annotations.push({ type: "fixme", description: LIVE });
+  const samples = recorder.between(marks.chat, marks.chatEnd);
+  const at = (kind: string) => samples.findIndex((s) => near(s.scene?.actors.agent, stands(kind), 0.3));
+  expect(at("orb_cabinet")).toBeGreaterThanOrEqual(0);
+  expect(at("hacker_station")).toBeGreaterThan(at("orb_cabinet"));
+  const anims = samples.map((s) => s.scene?.actors.agent.animation);
+  expect(anims).toContain("walk");
+  expect(anims).toContain("SearchIndexTool");
+  expect(anims).toContain("approval");
+  expect(anims).toContain("denied");
+  expect(anims).toContain("talk");
+});
+
+test.fixme("the 3D item copies light up, show the lock while approval waits, and go dark after", () => {
+  test.info().annotations.push({ type: "fixme", description: LIVE });
+  const samples = recorder.between(marks.chat, marks.chatEnd);
+  const orb = copies("orb_cabinet");
+  expect(samples.some((s) => orb.some((id) => s.scene?.items[id]?.lit && s.scene.items[id].lock))).toBe(true);
+  expect(samples.some((s) => copies("hacker_station").some((id) => s.scene?.items[id]?.lock))).toBe(true);
+  const last = samples[samples.length - 1].scene!;
+  expect(orb.every((id) => !last.items[id]?.lock)).toBe(true);
+});
+
+test("the agent's answer shows BlackShard's tool trace with each tool's outcome, and the attachment as a file card", async () => {
+  const answer = agentRows(page).filter({ hasText: "Hafızada buldum" }).last();
+  const trace = answer.locator("[data-tool-trace]");
+  await expect(trace).toContainText("3 adım");
+  await expect(trace.locator('[data-tool="SearchIndexTool"]')).toHaveAttribute("data-tool-status", "done");
+  await expect(trace.locator('[data-tool="web_search"]')).toHaveAttribute("data-tool-status", "cancelled");
+  await expect(trace.locator('[data-tool="reach_out"]')).toHaveAttribute("data-tool-status", "denied");
+  await expect(trace).not.toContainText("SearchIndexTool");
+  const sent = page.locator('li[data-role="person"]').filter({ hasText: "Hafızada Deniz'i ara" }).locator("[data-sent]");
+  await expect(sent.locator("a[download]")).toHaveAttribute("href", /^\/api\/attachments\/\d+$/);
+  const href = await sent.locator("a[download]").getAttribute("href");
+  const file = await page.request.get(`${world.world}${href}`);
+  expect(file.ok()).toBe(true);
+  expect(await file.text()).toBe("istasyon notu");
+});
+
+test("a life activity through live: the agent drinks and thirst fills", async () => {
+  marks.life = Date.now();
+  const since = await lastSeq(page);
+  const before = (await control.world(worldId)).needs[1];
+  expect(before).toBeLessThan(100);
+  await control.turn({ answer: "Su içmeye gidiyorum.", tools: [{ name: "chat_history", input: { view: "conversations" } }, { name: "live", input: { activities: [{ type: "drink" }] } }] });
+  await send(page, "Biraz su iç");
+  await answered(page, "Su içmeye gidiyorum.");
+  const history = (await control.calls()).world_tools.filter((w) => w.tool === "chat_history").pop()!;
+  expect(history.result.total).toBe(1);
+  const live = (await control.calls()).world_tools.filter((w) => w.tool === "live").pop()!;
+  const first = (live.result.activities as { affects: string; type?: string }[])[0];
+  expect(first.affects).toBe("thirst");
+  expect(live.result.needs).toBeTruthy();
+  await expect(page.locator("[data-status-card] [data-doing]")).toHaveText("Su içiyor", { timeout: 60_000 });
+  await expect
+    .poll(async () => (await control.sql<{ status: string }>(`SELECT status FROM life_activities WHERE type = 'drink' AND world_id = ${worldId}`)).map((r) => r.status), { timeout: 60_000 })
+    .toEqual(["done"]);
+  expect((await control.world(worldId)).needs[1]).toBeGreaterThan(99.5);
+  const drinkStates = async () => of(await feed(page), "activity_state", since).filter((a) => a.event.activity === "drink").map((a) => a.event.status);
+  await expect.poll(async () => (await drinkStates()).pop()).toBe("done");
+  expect(await drinkStates()).toContain("running");
+  const all = await feed(page);
+  expect(of(all, "animation_start", since).some((a) => a.event.actor === "agent" && a.event.animation === "drink" && a.event.item?.startsWith("synthesizer_food"))).toBe(true);
+  expect(of(all, "needs", since).length).toBeGreaterThan(0);
+  const logged = await control.sql<{ kind: string; status: string }>(`SELECT kind, status FROM activity_log WHERE world_id = ${worldId} AND name = 'drink'`);
+  expect(logged).toEqual([{ kind: "life", status: "done" }]);
+  await page.locator('[data-action="activity"]').click();
+  await expect(page.locator("[data-activity] [data-record]").filter({ hasText: /drink|Su/ }).first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-activity]")).toHaveCount(0);
+  marks.lifeEnd = Date.now();
+  marks.lifeSeq = since;
+  marks.lifeLast = await lastSeq(page);
+});
+
+test.fixme("chat_history from a world chat plays the phone's reach_out_list move in place", async () => {
+  test.info().annotations.push({ type: "fixme", description: AUDIT_PHONE });
+  const all = (await feed(page)).filter((e) => e.seq > marks.lifeSeq && e.seq <= marks.lifeLast);
+  expect(of(all, "animation_start").some((a) => a.event.actor === "agent" && a.event.animation === "reach_out_list" && a.event.item === null)).toBe(true);
+});
+
+test.fixme("the server setup API refuses a browser that has no admin token", async () => {
+  test.info().annotations.push({ type: "fixme", description: AUDIT_ADMIN });
+  const setup = await page.request.get(`${world.world}/api/setup`);
+  expect([401, 403]).toContain(setup.status());
+});
+
+test.fixme("the 3D agent walks to the food synthesizer and plays the drink loop", () => {
+  test.info().annotations.push({ type: "fixme", description: LIVE });
+  const samples = recorder.between(marks.life, marks.lifeEnd);
+  expect(samples.some((s) => near(s.scene?.actors.agent, stands("synthesizer_food"), 0.3) && s.scene!.actors.agent.animation === "drink")).toBe(true);
+});
+
+test("a robot started with agent_run leaves its dock, works, returns and reports back", async () => {
+  marks.robot = Date.now();
+  const since = await lastSeq(page);
+  await control.turn({
+    answer: "Robotu yolladım.",
+    run: { run_id: "run-e2e", robots: [{ title: "Kaynak robotu", tools: [{ name: "web_search", input: { query: "kaynak" }, result: "{}" }], report: "Üç kaynak buldum.", hold: "robot-home" }] },
+  });
+  await control.turn({ answer: "Robot raporu geldi: üç kaynak." });
+  await send(page, "Bir robot yolla");
+  await answered(page, "Robotu yolladım.");
+  let all = await feed(page);
+  const robotStation = stands("robot_station");
+  expect(of(all, "actor_move", since).some((m) => m.event.actor === "agent" && near(m.event.path[m.event.path.length - 1], robotStation))).toBe(true);
+  expect(of(all, "animation_start", since).some((a) => a.event.actor === "agent" && a.event.animation === "agent_run")).toBe(true);
+  await expect.poll(async () => of(await feed(page), "robot_state", since).some((r) => r.event.light === "on_duty")).toBe(true);
+  all = await feed(page);
+  const out = of(all, "robot_state", since).find((r) => r.event.light === "on_duty")!;
+  const dock = out.event.dock;
+  expect(out.event.moves.map((m) => m.kind)).toContain("exit");
+  const robot = out.event.moves.find((m) => m.kind === "exit")!.actor!;
+  expect(robot).toBeTruthy();
+  await expect.poll(async () => of(await feed(page), "animation_start", since).some((a) => a.event.actor === robot && a.event.animation === "web_search")).toBe(true);
+  const helper = await control.sql<{ id: string; status: string; title: string }>(`SELECT id, status, title FROM jobs WHERE kind = 'helper' AND world_id = ${worldId}`);
+  expect(helper).toEqual([{ id: helper[0].id, status: "running", title: "Kaynak robotu" }]);
+  await expect(page.locator("[data-status-card] [data-robots-chip]")).toHaveText("1 robot çalışıyor");
+
+  await control.release("robot-home");
+  await expect.poll(async () => of(await feed(page), "robot_state", since).some((r) => r.event.dock === dock && r.event.light === "docked" && r.event.moves.some((m) => m.kind === "settle"))).toBe(true);
+  all = await feed(page);
+  expect(of(all, "capsule", since).some((c) => c.event.color === "green" && c.event.from === robot && c.event.to === "agent")).toBe(true);
+  await answered(page, "Robot raporu geldi: üç kaynak.");
+  await expect(page.locator("[data-status-card] [data-robots-chip]")).toHaveCount(0);
+  await expect(page.locator("[data-robots]")).toBeVisible();
+  const report = await control.sql<{ delivered_at: number | null; read_at: number | null }>(`SELECT delivered_at, read_at FROM robot_reports WHERE run_id = 'run-e2e'`);
+  expect(report).toHaveLength(1);
+  expect(report[0].delivered_at).not.toBeNull();
+  expect((await control.sql<{ status: string }>(`SELECT status FROM jobs WHERE kind = 'helper' AND world_id = ${worldId}`))[0].status).toBe("done");
+  const asked = (await control.calls()).chats.filter((c) => c.body.metadata?.world_kind === "robot_report");
+  expect(asked).toHaveLength(1);
+  marks.robotEnd = Date.now();
+  marks.dock = Number(dock.replace(/\D/g, "")) || 0;
+});
+
+test.fixme("the 3D robot leaves its dock through the wide door and returns to the same dock, capsules fly", () => {
+  test.info().annotations.push({ type: "fixme", description: LIVE });
+  const samples = recorder.between(marks.robot, marks.robotEnd);
+  const robots = new Set(samples.flatMap((s) => Object.keys(s.scene?.actors ?? {}).filter((a) => a !== "agent")));
+  expect(robots.size).toBe(1);
+  const [robot] = [...robots];
+  const docked = samples.filter((s) => Object.values(s.scene?.docks ?? {}).some((d) => d.robots.includes(robot)));
+  expect(docked.length).toBeGreaterThan(0);
+  expect(samples.some((s) => s.scene?.docks && Object.values(s.scene.docks).some((d) => d.light === "on_duty"))).toBe(true);
+  expect(samples.some((s) => s.scene?.capsules.some((c) => c.color === "green" && c.from === robot && c.to === "agent"))).toBe(true);
+  const last = samples[samples.length - 1].scene!;
+  expect(Object.values(last.docks).some((d) => d.robots.includes(robot) && d.light === "docked")).toBe(true);
+});
+
+test("stop keeps the text so far as a partial answer", async () => {
+  marks.stop = Date.now();
+  await control.turn({ answer: "Birinci yarım. İkinci yarım.", pause: "stop-pause" });
+  await send(page, "Uzun anlat");
+  const row = agentRows(page).filter({ hasText: "Birinci" }).last();
+  await expect(row).toHaveAttribute("data-status", "streaming");
+  await page.locator('[data-action="stop"]').click();
+  await expect(row).toHaveAttribute("data-status", "partial");
+  await expect(row).not.toContainText("İkinci");
+  const job = await chatJob(marks.stop);
+  await expect.poll(async () => (await control.sql<{ status: string }>(`SELECT status FROM jobs WHERE id = '${job.id}'`))[0].status).not.toBe("running");
+  const stored = await control.sql<{ status: string; text: string }>(`SELECT status, text FROM messages WHERE job_id = '${job.id}' AND role = 'agent'`);
+  expect(stored[0].status).toBe("partial");
+  expect(stored[0].text).toContain("Birinci");
+  await expect(page.locator('[data-action="stop"]')).toHaveCount(0);
+});
+
+test("send-now while walking closes the old job within 5 s and the old tool never runs", async () => {
+  const slow = await page.request.patch(`${world.world}/api/settings`, { data: { walk_speed: 0.5 } });
+  expect(slow.ok()).toBe(true);
+  marks.now = Date.now();
+  const since = await lastSeq(page);
+  await control.turn({ answer: "eski cevap", tools: [{ name: "dna_overview", input: {} }] });
+  await control.turn({ answer: "Yeni mesaja hemen cevap." });
+  await send(page, "DNA'ma bak");
+  const dna = stands("dna_helix");
+  await expect
+    .poll(async () => of(await feed(page), "actor_move", since).some((m) => m.event.actor === "agent" && near(m.event.path[m.event.path.length - 1], dna)))
+    .toBe(true);
+  const move = of(await feed(page), "actor_move", since).find((m) => m.event.actor === "agent" && near(m.event.path[m.event.path.length - 1], dna))!;
+  expect(move.event.start + move.event.duration_ms).toBeGreaterThan(Date.now() + 1000);
+  const old = await chatJob(marks.now);
+  await send(page, "Vazgeç, şunu yap", true);
+  await answered(page, "Yeni mesaja hemen cevap.");
+  const closed = await control.sql<{ status: string; ended_at: number }>(`SELECT status, ended_at FROM jobs WHERE id = '${old.id}'`);
+  expect(closed[0].status).not.toBe("running");
+  const asked = await control.sql<{ created_at: number }>(`SELECT created_at FROM messages WHERE role = 'person' AND text = 'Vazgeç, şunu yap'`);
+  expect(closed[0].ended_at - asked[0].created_at).toBeLessThan(5000);
+  const tool = await control.sql<{ status: string }>(`SELECT status FROM activity_log WHERE job_id = '${old.id}' AND name = 'dna_overview'`);
+  expect(tool[0].status).not.toBe("done");
+  const calls = await control.calls();
+  const start = calls.calls.find((c) => c.tool === "hook_tool_start" && c.payload.job.id && c.payload.tool?.name === "dna_overview")!;
+  expect(start.answer.decision).toBe("deny");
+  expect(calls.calls.some((c) => c.tool === "hook_tool_end" && c.payload.tool?.name === "dna_overview")).toBe(false);
+  expect(calls.gone.length).toBeGreaterThanOrEqual(2);
+  const back = await page.request.patch(`${world.world}/api/settings`, { data: { walk_speed: 2 } });
+  expect(back.ok()).toBe(true);
+});
+
+test("a hidden screen holds no tool: the agent is placed at the items and an approval raises a system notification", async () => {
+  marks.hidden = Date.now();
+  await setHidden(page, true);
+  await expect.poll(async () => (await control.world(worldId)).visible).toBe(0);
+  expect((await control.world(worldId)).screens).toBe(1);
+  const since = await lastSeq(page);
+  const names = ["SearchIndexTool", "draw", "compose", "web_search", "doc_read", "task_list", "find_people", "dna_traits", "image_view", "listen_audio"];
+  await control.turn({
+    answer: "Hepsini gizlice yaptım.",
+    tools: names.map((name) => ({ name, input: {} })),
+    approvals: [{ tool: names.length - 1, state: "allowed", gate: "hidden-approval" }],
+  });
+  await send(page, "Arka planda çalış");
+  await expect.poll(async () => page.evaluate(() => ((window as unknown as { __notes: { body: string }[] }).__notes ?? []).map((n) => n.body).join("|"))).toContain("Ses dinleme");
+  await control.release("hidden-approval");
+  await answered(page, "Hepsini gizlice yaptım.");
+  const job = await chatJob(marks.hidden);
+  const holds = await held(job.id);
+  expect(holds).toHaveLength(names.length);
+  expect(holds.reduce((a, h) => a + (h.ms ?? 0), 0)).toBeLessThan(1000);
+  const all = await feed(page);
+  const walked = of(all, "actor_move", since).filter((m) => m.event.actor === "agent" && !m.event.teleport && m.event.duration_ms > 0);
+  expect(walked).toHaveLength(0);
+  expect(of(all, "actor_teleport", since).filter((t) => t.event.actor === "agent").length + of(all, "actor_move", since).filter((m) => m.event.teleport).length).toBeGreaterThan(0);
+  await setHidden(page, false);
+  await expect.poll(async () => (await control.world(worldId)).visible).toBe(1);
+});
+
+test("BlackShard going silent closes the world on the open screen and the agent walks into cryo", async () => {
+  marks.drop = Date.now();
+  const since = await lastSeq(page);
+  await control.silence(true);
+  await expect.poll(async () => of(await feed(page), "world_state", since).some((w) => !w.event.open && w.event.reason !== null), { timeout: 30_000 }).toBe(true);
+  await expect(page.locator("[data-warning]")).toBeVisible();
+  const all = await feed(page);
+  const cryo = stands("cryo_pod");
+  expect(of(all, "actor_move", since).some((m) => m.event.actor === "agent" && near(m.event.path[m.event.path.length - 1], cryo, 0.6)) || of(all, "actor_teleport", since).some((t) => near(t.event.at, cryo, 0.6))).toBe(true);
+  await expect.poll(async () => of(await feed(page), "animation_start", since).some((a) => a.event.actor === "agent" && a.event.animation === "cryo_in")).toBe(true);
+  expect((await control.world(worldId)).open).toBe(false);
+  const freeze = of(await feed(page), "animation_start", since).find((a) => a.event.actor === "agent" && a.event.animation === "cryo_in")!;
+  await expect.poll(async () => near((await control.world(worldId)).agent, cryo, 0.6), { timeout: 60_000 }).toBe(true);
+  await expect.poll(() => Date.now(), { timeout: 60_000 }).toBeGreaterThan(freeze.event.start + freeze.event.first_cycle_ms);
+  await control.silence(false);
+  await expect.poll(async () => of(await feed(page), "world_state", since).some((w) => w.event.open), { timeout: 30_000 }).toBe(true);
+  await expect(page.locator("[data-warning]")).toHaveCount(0);
+  await expect.poll(async () => of(await feed(page), "animation_start", since).some((a) => a.event.actor === "agent" && a.event.animation === "cryo_out")).toBe(true);
+  marks.dropEnd = Date.now();
+});
+
+test.fixme("the 3D scene shows the closed world and the agent in the cryo pod while BlackShard is away", () => {
+  test.info().annotations.push({ type: "fixme", description: LIVE });
+  const samples = recorder.between(marks.drop, marks.dropEnd);
+  expect(samples.some((s) => s.scene?.closed === true && near(s.scene.actors.agent, stands("cryo_pod"), 0.6) && s.scene.actors.agent.animation === "cryo_in")).toBe(true);
+  expect(samples[samples.length - 1].scene?.closed).toBe(false);
+});
+
+test("closing every screen closes the world into cryo with needs frozen, and reopening wakes it", async () => {
+  const before = await control.world(worldId);
+  expect(before.open).toBe(true);
+  recorder.stop();
+  await page.close();
+  await expect.poll(async () => (await control.world(worldId)).screens).toBe(0);
+  await expect.poll(async () => (await control.world(worldId)).open, { timeout: 15_000 }).toBe(false);
+  const closed = await control.world(worldId);
+  expect(closed.needs_open).toBe(false);
+  expect(near(closed.agent, stands("cryo_pod"), 0.6)).toBe(true);
+  expect(await control.sql(`SELECT id FROM jobs WHERE world_id = ${worldId} AND status = 'running' AND kind != 'helper'`)).toEqual([]);
+  await new Promise((r) => setTimeout(r, 3000));
+  const later = await control.world(worldId);
+  expect(later.needs).toEqual(closed.needs);
+  const stored = await control.sql<{ need: string; value: number }>(`SELECT need, value FROM needs WHERE world_id = ${worldId} ORDER BY need`);
+  expect(stored).toHaveLength(7);
+
+  marks.reopen = Date.now();
+  page = await openScreen();
+  await expect(page.locator("[data-composer] textarea")).toBeVisible({ timeout: 180_000 });
+  await expect(page.locator("form[data-login]")).toHaveCount(0);
+  await expect.poll(async () => of(await feed(page), "snapshot").length).toBeGreaterThan(0);
+  await expect.poll(async () => (await control.world(worldId)).open).toBe(true);
+  const all = await feed(page);
+  const snap = of(all, "snapshot")[0].event;
+  const agent = snap.actors.find((a) => a.actor === "agent")!;
+  expect(near(agent.at, stands("cryo_pod"), 0.6)).toBe(true);
+  await expect.poll(async () => of(await feed(page), "animation_start").some((a) => a.event.actor === "agent" && a.event.animation === "cryo_out")).toBe(true);
+  const reopened = await control.world(worldId);
+  reopened.needs.forEach((v, i) => expect(Math.abs(v - closed.needs[i])).toBeLessThan(0.2));
+  await expect(page.locator('li[data-role="agent"]').first()).toBeVisible();
+  marks.reopenEnd = Date.now();
+});
+
+test.fixme("the reopened 3D world starts with the agent stepping out of the cryo pod", () => {
+  test.info().annotations.push({ type: "fixme", description: LIVE });
+  const samples = recorder.between(marks.reopen);
+  expect(near(samples[0].scene?.actors.agent, stands("cryo_pod"), 0.6)).toBe(true);
+  expect(samples.some((s) => s.scene?.actors.agent.animation === "cryo_out")).toBe(true);
+  expect(samples.every((s) => s.scene?.closed === false)).toBe(true);
+});

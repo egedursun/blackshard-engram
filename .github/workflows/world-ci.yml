@@ -62,3 +62,34 @@ jobs:
         run: cargo clippy --all-targets --locked -- -D warnings
       - name: Tests
         run: cargo test --locked
+
+  e2e:
+    name: World end-to-end
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: world
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: world/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: world/server
+      - run: npm ci --no-audit --no-fund
+      - name: Headless Chromium
+        run: npx playwright install --with-deps --only-shell chromium
+      - name: End-to-end
+        run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: world-e2e-results
+          path: world/node_modules/.e2e-results
+          retention-days: 7

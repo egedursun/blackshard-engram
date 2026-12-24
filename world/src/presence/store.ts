@@ -71,6 +71,10 @@ export function reduce(p: Presence, env: ServerEnvelope): Presence {
       if (LEAVING.has(e.animation)) return { ...p, robots: p.robots.filter((r) => r.id !== e.actor) };
       return p.robots.some((r) => r.id === e.actor) ? p : { ...p, robots: [...p.robots, { id: e.actor, title: null }] };
     }
+    case "robot_state": {
+      const home = new Set(e.moves.filter((m) => m.kind === "settle" && m.actor).map((m) => m.actor));
+      return home.size && p.robots.some((r) => home.has(r.id)) ? { ...p, robots: p.robots.filter((r) => !home.has(r.id)) } : p;
+    }
     case "animation_stop":
       return e.actor === AGENT && p.animation === e.animation ? { ...p, animation: null } : p;
     case "activity_state":
