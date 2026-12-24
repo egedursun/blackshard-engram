@@ -33,6 +33,7 @@ pub mod metrics;
 pub mod mirror;
 pub mod needs;
 pub mod note;
+pub mod offwork;
 pub mod path;
 pub mod pictures;
 pub mod prefs;

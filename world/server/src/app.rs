@@ -20,38 +20,7 @@ pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-pub async fn off_worker<F>(work: F) -> F::Output
-where
-    F: std::future::Future + Send + 'static,
-    F::Output: Send + 'static,
-{
-    let handle = tokio::runtime::Handle::current();
-    let (keep, gone) = tokio::sync::oneshot::channel::<()>();
-    let running = tokio::task::spawn_blocking(move || {
-        handle.block_on(async move {
-            tokio::select! {
-                biased;
-                _ = gone => None,
-                done = work => Some(done),
-            }
-        })
-    });
-    let done = running.await;
-    drop(keep);
-    match done {
-        Ok(Some(done)) => done,
-        Err(failed) if failed.is_panic() => std::panic::resume_unwind(failed.into_panic()),
-        _ => std::future::pending().await,
-    }
-}
-
-pub fn spawn_off<F>(work: F) -> tokio::task::JoinHandle<F::Output>
-where
-    F: std::future::Future + Send + 'static,
-    F::Output: Send + 'static,
-{
-    tokio::spawn(off_worker(work))
-}
+pub use crate::offwork::{off_worker, spawn_off};
 
 struct Facts {
     row: Option<store::WorldRow>,
