@@ -1,6 +1,7 @@
 import { api as life, type Answer } from "../life/api";
 import type {
   ActivityPage,
+  BackgroundView,
   ActivityQuery,
   ActivityRecord,
   Deleted,
@@ -67,6 +68,7 @@ export type Api = {
   clearActivity(): Promise<Deleted>;
   artifact(id: string, format: string): Promise<string>;
   robots(job: string): Promise<CrewView[]>;
+  background?(conversation: number): Promise<BackgroundView>;
 };
 
 export function artifactUrl(id: string, format: string, download = false): string {
@@ -170,6 +172,7 @@ export function httpApi(fetcher: Fetch = (i, init) => fetch(i, init), base = "",
     record: async (id) => unwrap(await life.record(id)),
     clearActivity: async () => unwrap(await life.clear()),
     robots: (job) => call<CrewView[]>("GET", `/api/robots?job=${encodeURIComponent(job)}`),
+    background: (conversation) => call<BackgroundView>("GET", `/api/background?conversation=${conversation}`),
     async artifact(id, format) {
       const r = await fetcher(base + artifactUrl(id, format), { credentials: "same-origin" });
       if (!r.ok) throw await failure(r);
