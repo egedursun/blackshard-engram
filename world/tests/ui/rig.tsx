@@ -98,6 +98,7 @@ export async function rig(opts: Options = {}): Promise<Rig> {
     conversations: vi.fn(async () => ({ conversations, total: conversations.length, next_offset: null, unread: conversations.filter((x) => x.unread).length })),
     rename: vi.fn(async (id: number, title: string) => ({ ...C1, conversation_id: id, title })),
     remove: vi.fn(async () => undefined),
+    working: vi.fn(async () => []),
     messages: vi.fn(async () => ({ messages: opts.messages ?? [], total: (opts.messages ?? []).length, next_offset: null })),
     retry: vi.fn(async () => undefined),
     upload: vi.fn(async (f: File) => ({ attachment_id: uploads++, name: f.name, mime: f.type, size: f.size })),

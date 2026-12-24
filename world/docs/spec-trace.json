@@ -225,7 +225,7 @@
      "has": "pub fn router"
     },
     {
-     "at": "server/src/http.rs:503",
+     "at": "server/src/http.rs:504",
      "has": ".route(\"/api/messages/{id}/retry\","
     },
     {
@@ -8188,7 +8188,7 @@
      "has": "deleteBody:"
     },
     {
-     "at": "src/panel/delete-chat.tsx:52",
+     "at": "src/panel/delete-chat.tsx:43",
      "has": "tr(\"deleteBody\""
     },
     {
@@ -11844,7 +11844,7 @@
      "has": "pub fn may_listen"
     },
     {
-     "at": "server/src/http.rs:563",
+     "at": "server/src/http.rs:564",
      "has": "pub fn tls_acceptor"
     }
    ],
@@ -13045,7 +13045,7 @@
      "has": "let database = tokio::time::timeout(Duration::from_millis(app.rules.health_db_ms), check)"
     },
     {
-     "at": "server/src/http.rs:552",
+     "at": "server/src/http.rs:553",
      "has": ".layer(axum::middleware::from_fn(off_worker))"
     }
    ],
@@ -17728,7 +17728,7 @@
      "has": "async fn mcp_gate"
     },
     {
-     "at": "server/src/http.rs:585",
+     "at": "server/src/http.rs:586",
      "has": "pub struct TlsListener"
     },
     {
@@ -24303,7 +24303,7 @@
    "text": "Files show by name; the world server fetches one with its own key only when opened, never for another world.",
    "impl": [
     {
-     "at": "server/src/collective.rs:301",
+     "at": "server/src/collective.rs:351",
      "has": "pub async fn file(State(app)"
     },
     {
@@ -24369,7 +24369,7 @@
      "has": "export function AcceptDialog("
     },
     {
-     "at": "server/src/collective.rs:135",
+     "at": "server/src/collective.rs:185",
      "has": "pub async fn offer(State(app)"
     }
    ],
@@ -24498,7 +24498,7 @@
     "server/src/tests/mirror.rs::a_deleted_chat_written_again_brings_none_of_the_old_messages_back"
    ],
    "vitest": [
-    "tests/ui/panel.test.tsx::warns before deleting an engram chat that has accepted Collective work, as BlackShard does"
+    "tests/ui/panel.test.tsx::warns before deleting a chat with accepted Collective work, from its header or from the list, as BlackShard does"
    ],
    "status": "OK"
   },

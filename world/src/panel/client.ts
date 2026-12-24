@@ -34,6 +34,8 @@ import type {
 
 export const RECONNECT_MS = [400, 1000, 2500, 5000];
 
+export type Working = { peer: string; name: string | null; offer: string | null };
+
 export class ApiError extends Error {
   status: number;
   text: Text | null;
@@ -52,6 +54,7 @@ export type Api = {
   conversations(q: ConversationQuery): Promise<ConversationPage>;
   rename(id: number, title: string): Promise<ConversationView>;
   remove(id: number): Promise<void>;
+  working(id: number): Promise<Working[]>;
   messages(id: number, offset: number): Promise<MessagePage>;
   retry(id: number): Promise<void>;
   upload(file: File): Promise<AttachmentView>;
@@ -137,6 +140,7 @@ export function httpApi(fetcher: Fetch = (i, init) => fetch(i, init), base = "",
     },
     rename: (id, title) => call<ConversationView>("PATCH", `/api/conversations/${id}`, { title }),
     remove: (id) => call<void>("DELETE", `/api/conversations/${id}`),
+    working: async (id) => (await call<{ working: Working[] }>("GET", `/api/conversations/${id}/working`)).working,
     messages: (id, offset) => call<MessagePage>("GET", `/api/conversations/${id}/messages?offset=${offset}`),
     retry: (id) => call<void>("POST", `/api/messages/${id}/retry`),
     async upload(file) {

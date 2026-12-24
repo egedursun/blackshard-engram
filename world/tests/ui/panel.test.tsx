@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { ApiError, C1, C2, msg, quietBackground, rig, settle, snapshot, text, type Rig } from "./rig";
+import { ApiError, C1, C2, msg, rig, settle, snapshot, text, type Rig } from "./rig";
 
 function type(r: Rig, value: string) {
   fireEvent.change(r.$("[data-composer] textarea")!, { target: { value } });
@@ -281,38 +281,38 @@ describe("the chat panel", () => {
     expect(r.$$("[data-conversation]")).toHaveLength(1);
   });
 
-  it("warns before deleting an engram chat that has accepted Collective work, as BlackShard does", async () => {
-    const chat = "c".repeat(32);
-    const offer = (id: string, state: string, peerName: string | null, peer: string) => ({ id, conversation: "conv-1", direction: "out", peer, peerName, specters: [], priceMicro: 1, deliveryHours: 1, state, createdAt: 1, expiresAt: 2, acceptedAt: null, deadlineAt: null, closedAt: null, acceptedBy: null, declinedBy: null, spec: null, sessionId: chat, deliveryChat: null, earnedMicro: null, refundedMicro: null, cause: null, updatedAt: 1 });
-    const engram = { ...C1, engram: true };
-    const collective = { chat_id: chat, kind: "reply", blackshard_id: "bs-1", peer: "p".repeat(64), name: "Ayşe", conversation: "conv-1", message: "t1", reply: "r1", specters: [], offer: null, offer_id: null, state: null, cause: null, reason: null, delivers: null, files: [], sent: [] };
-    quietBackground();
-    const base = globalThis.fetch;
-    const asked: string[] = [];
-    vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
-      const path = new URL(String(input), "http://world.test").pathname;
-      if (!path.startsWith("/api/collective/")) return base(input, init);
-      asked.push(path);
-      const body = { chat_id: chat, conversation_id: 1, conversations: [], owner: true, specters: {}, pay_limit_micro: null, offers: [offer("a", "accepted", "Ayşe Yılmaz-Karaköseoğlu", "p".repeat(64)), offer("b", "accepted", null, "q".repeat(64)), offer("c", "open", "Açık Teklif", "s".repeat(64)), offer("d", "accepted", "Ayşe Yılmaz-Karaköseoğlu", "p".repeat(64))] };
-      return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
-    }));
-    try {
-      const r = await rig({ conversations: [engram, C2], messages: [msg({ message_id: 9, role: "engram", text: "Hallederim.", collective } as never)] });
-      r.push(snapshot());
-      await settle();
-      await openMenu("Sohbet seçenekleri");
-      fireEvent.click(await screen.findByRole("menuitem", { name: "Sil" }));
-      await settle();
-      const dialog = await screen.findByRole("alertdialog");
-      const warning = await within(dialog).findByText(/ile kabul edilmiş bir iş var/);
-      expect(warning.closest("[data-delete-working]")).not.toBeNull();
-      expect(warning.textContent).toBe("Ayşe Yılmaz-Karaköseoğlu, qqqqqq…qqqq ile kabul edilmiş bir iş var. Silersen ya da engellersen parası iade edilmez.");
-      expect(dialog.textContent).not.toContain("Açık Teklif");
-      expect(dialog.textContent).toContain("BlackShard'daki engram konuşması silinmez.");
-      expect(asked).toContain(`/api/collective/${chat}`);
-    } finally {
-      vi.stubGlobal("fetch", base);
-    }
+  it("warns before deleting a chat with accepted Collective work, from its header or from the list, as BlackShard does", async () => {
+    const r = await rig({ conversations: [{ ...C1, engram: true }, { ...C2, engram: true }] });
+    r.api.working.mockImplementation(async (id: number) =>
+      id === 2
+        ? [
+            { peer: "p".repeat(64), name: "Ayşe Yılmaz-Karaköseoğlu", offer: "a" },
+            { peer: "q".repeat(64), name: null, offer: "b" },
+          ]
+        : [],
+    );
+    r.push(snapshot());
+    await settle();
+    await openMenu("Sohbet seçenekleri");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Sil" }));
+    await settle();
+    let dialog = await screen.findByRole("alertdialog");
+    expect(r.api.working).toHaveBeenLastCalledWith(1);
+    expect(dialog.querySelector("[data-delete-working]")).toBeNull();
+    expect(dialog.textContent).toContain("BlackShard'daki engram konuşması silinmez.");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Vazgeç" }));
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: /^Sohbetleri göster/ }));
+    await settle();
+    await openMenu("Sohbet seçenekleri: Kendiliğinden");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Sil" }));
+    await settle();
+    dialog = await screen.findByRole("alertdialog");
+    expect(r.api.working).toHaveBeenLastCalledWith(2);
+    expect(dialog.textContent).toContain("“Kendiliğinden” sohbeti;");
+    const warning = await within(dialog).findByText(/ile kabul edilmiş bir iş var/);
+    expect(warning.closest("[data-delete-working]")).not.toBeNull();
+    expect(warning.textContent).toBe("Ayşe Yılmaz-Karaköseoğlu, qqqqqq…qqqq ile kabul edilmiş bir iş var. Silersen ya da engellersen parası iade edilmez.");
   });
 
   it("starts a new conversation and follows it once the server creates it", async () => {
