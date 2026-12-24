@@ -106,6 +106,8 @@ pub const MADE_TOOLS: [&str; 3] = ["artifact_", "draw", "compose"];
 pub const MAKERS: [&str; 5] = ["artifact_create", "artifact_str_replace", "artifact_insert", "draw", "compose"];
 const WHERE_ROWS: usize = 50;
 
+type MadeRow = (String, String, Option<Vec<u8>>, Option<Vec<u8>>);
+
 #[derive(Debug, Default, Deserialize)]
 pub struct MadeQuery {
     #[serde(default)]
@@ -287,7 +289,7 @@ pub fn made_in(conn: &Connection, world_id: i64, id: &str) -> Sql<Option<i64>> {
         "SELECT a.job_id, a.name, a.input, a.result FROM activity_log a JOIN activity_fts ON activity_fts.rowid = a.id
          WHERE a.world_id = ?1 AND a.job_id IS NOT NULL AND activity_fts MATCH ?2 ORDER BY a.started_at ASC, a.id ASC LIMIT ?3",
     )?;
-    let mut rows: Vec<(String, String, Option<Vec<u8>>, Option<Vec<u8>>)> = stmt
+    let mut rows: Vec<MadeRow> = stmt
         .query_map(params![world_id, expr, WHERE_ROWS as i64], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
         .collect::<Sql<_>>()?;
     rows.retain(|(_, name, _, _)| made_tool(name));
