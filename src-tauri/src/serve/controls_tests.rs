@@ -234,6 +234,11 @@ mod integration {
             std::fs::write(&worked, "ilk").unwrap();
             crate::tools::computer::checkpoints::save(&conn, &w.work, &worked, 400).unwrap();
             std::fs::write(&worked, "son").unwrap();
+            for (session, path) in [(&w.app_chat, dir.join("uygulama.txt")), (&w.their_work, dir.join("onlar.txt"))] {
+                std::fs::write(&path, "ilk").unwrap();
+                crate::tools::computer::checkpoints::save(&conn, session, &path, 400).unwrap();
+                std::fs::write(&path, "son").unwrap();
+            }
             (asked.id, app_asked.id)
         };
 
@@ -261,7 +266,10 @@ mod integration {
         assert_eq!(timed["files"].as_array().unwrap().len(), 1, "without a conversation the key's work conversation is meant");
         assert_eq!(w.get(&w.other, &format!("/v1/rewind?since=399&conversation={}", w.work)).await.0, 404);
         assert_eq!(w.get(&w.mine, &format!("/v1/rewind?since=1&conversation={}", w.app_chat)).await.0, 404);
-        assert_eq!(w.get(&w.other, "/v1/rewind?since=399").await.1["files"], json!([]), "another key's own work holds nothing of this one");
+        let theirs = w.get(&w.other, "/v1/rewind?since=399").await.1["files"].clone();
+        assert_eq!(theirs.as_array().unwrap().len(), 1, "another key sees only its own work's files: {theirs}");
+        assert!(theirs[0].as_str().unwrap().ends_with("onlar.txt"));
+        assert!(timed["files"][0].as_str().unwrap().ends_with("plan.txt"), "{timed}");
         assert_eq!(w.post(&w.mine, "/v1/rewind", json!({ "since": 399, "mode": "chat" })).await.0, 400);
         assert_eq!(w.post(&w.mine, "/v1/rewind", json!({ "since": "dün" })).await.0, 400);
         assert_eq!(w.post(&w.other, "/v1/rewind", json!({ "since": 399, "conversation": w.work })).await.0, 404);
@@ -269,6 +277,10 @@ mod integration {
         assert_eq!(status, 200, "{restored}");
         assert_eq!(restored["restored"].as_array().unwrap().len(), 1);
         assert_eq!(std::fs::read_to_string(&worked).unwrap(), "ilk");
+        assert_eq!(std::fs::read_to_string(dir.join("uygulama.txt")).unwrap(), "son", "files the app's own chat changed at the same time stay as they are");
+        assert_eq!(std::fs::read_to_string(dir.join("onlar.txt")).unwrap(), "son", "files another key's work changed stay as they are");
+        assert_eq!(crate::tools::computer::checkpoints::changed_since(&data.conn().unwrap(), &w.app_chat, 0).unwrap().len(), 1, "the app chat's own way back is kept");
+        assert_eq!(crate::tools::computer::checkpoints::changed_since(&data.conn().unwrap(), &w.their_work, 0).unwrap().len(), 1);
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -374,6 +386,38 @@ mod integration {
         assert_eq!(w.get("bsk_yanlis", "/v1/permissions").await.0, 401);
         assert_eq!(w.post(&w.mine, "/v1/permissions", json!({ "kind": "shell", "pattern": "rm" })).await.0, 405, "adding a rule stays in BlackShard");
         assert_eq!(crate::tools::computer::rules::load(&data).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_specter_picked_for_a_request_only_ever_narrows_what_that_key_may_see() {
+        let root = crate::testing::TempDir::new("controls-specter-narrow");
+        let profile = "0123456789abcdef0123456789abcdef";
+        let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+        let conn = data.conn().unwrap();
+        let others = [None, Some("Ayşe · İstemci #abc123"), Some("Mehmet"), Some("Ayşe")];
+        for bound in [None, Some("Ayşe")] {
+            let cell = crate::agent::SpeakerCell::bound(bound.map(str::to_string), bound.is_some(), " · İstemci #abc123".into(), "abc123");
+            let caller = crate::agent::Caller::Api(std::sync::Arc::clone(&cell));
+            let usual = caller.viewer(&conn).unwrap();
+            for picked in ["bond", "legacy", "expert"] {
+                cell.set_specters(Some(vec![picked.into()]));
+                let narrow = caller.viewer(&conn).unwrap();
+                assert_eq!((narrow.speaker.clone(), narrow.session.clone(), narrow.works), (usual.speaker.clone(), usual.session.clone(), usual.works), "a Specter never changes who is speaking or where");
+                for owner in others {
+                    assert!(!narrow.sees_speaker(owner) || usual.sees_speaker(owner), "{picked} sees {owner:?} although the key alone wouldn't");
+                    assert!(!narrow.owns_speaker(owner) || usual.owns_speaker(owner));
+                }
+                assert!(!narrow.sees_speaker(None) && usual.sees_speaker(None), "records that belong to nobody close under a Specter");
+                assert_eq!(usual.index_filter(), json!({ "match_all": {} }));
+                assert_ne!(narrow.index_filter(), json!({ "match_all": {} }), "memory search is filtered under a Specter");
+                let mut args = Vec::new();
+                assert_eq!(usual.sql_clause(&mut args), "1 = 1");
+                assert_ne!(narrow.sql_clause(&mut Vec::new()), "1 = 1");
+                assert!(crate::tools::computer::confined(&data, &caller) || !crate::tools::SpecterGate::of(&conn, &[picked.to_string()]).is_ok_and(|g| g.workspace), "a Specter with a workspace works only inside it");
+            }
+            cell.set_specters(None);
+            assert_eq!(caller.viewer(&conn).unwrap(), usual);
+        }
     }
 
     #[test]
