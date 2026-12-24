@@ -130,6 +130,7 @@ export const LOCAL_RULES = {
   documentSections: 200,
   cardPageTokens: 6000,
   collectiveListPage: 10,
+  collectiveNamesSeconds: 600,
   webCachePages: 12,
   webCacheSeconds: 600,
   webLinkChars: 2000,
