@@ -3,6 +3,7 @@ mod audit;
 mod chat;
 mod cli;
 mod continuity;
+mod engram;
 mod jobs;
 mod liveness;
 mod login;

@@ -1,6 +1,9 @@
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+
+use base64::Engine;
 
 use rmcp::model::{ReadResourceRequestParams, ResourceContents};
 use rmcp::transport::streamable_http_client::{StreamableHttpClientTransport, StreamableHttpClientTransportConfig};
@@ -11,8 +14,8 @@ use serde_json::Value;
 use crate::app::{lock, App};
 use crate::db::now_ms;
 use crate::log::Field;
-use crate::protocol::Gender;
-use crate::rules::{MCP_PATH, PROFILE_URI};
+use crate::protocol::{EngramView, Gender};
+use crate::rules::{ENGRAM_DIR, ENGRAM_ROUTE, MCP_PATH, PHOTO_MAX_BYTES, PROFILE_PHOTO_URI, PROFILE_URI};
 use crate::store::{self, Sql};
 use crate::text::Lang;
 
@@ -23,11 +26,19 @@ pub struct Profile {
     pub gender: Gender,
     pub language: Lang,
     pub read_at: i64,
+    pub photo_at: Option<i64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Photo {
+    pub bytes: Vec<u8>,
+    pub mime: &'static str,
 }
 
 #[derive(Default)]
 pub struct Profiles {
     known: Mutex<HashMap<i64, Profile>>,
+    photos: Mutex<HashMap<i64, i64>>,
 }
 
 #[derive(Debug)]
@@ -48,6 +59,33 @@ pub fn parse(text: &str, at: i64) -> Option<Profile> {
         gender: word("gender").and_then(Gender::parse).unwrap_or_default(),
         language: word("language").and_then(Lang::parse).unwrap_or_default(),
         read_at: at,
+        photo_at: value
+            .get("photo")
+            .filter(|p| p.is_object())
+            .map(|p| p.get("updatedAt").and_then(Value::as_i64).unwrap_or(0)),
+    })
+}
+
+pub fn photo_kind(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+        Some("image/jpeg")
+    } else if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Some("image/png")
+    } else if bytes.len() > 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        Some("image/webp")
+    } else {
+        None
+    }
+}
+
+pub fn photo_of(contents: Vec<ResourceContents>) -> Option<Photo> {
+    contents.into_iter().find_map(|c| match c {
+        ResourceContents::BlobResourceContents { blob, .. } => {
+            let bytes = base64::engine::general_purpose::STANDARD.decode(blob.trim()).ok()?;
+            let mime = photo_kind(&bytes)?;
+            (bytes.len() <= PHOTO_MAX_BYTES).then_some(Photo { bytes, mime })
+        }
+        _ => None,
     })
 }
 
@@ -64,6 +102,7 @@ pub fn load(conn: &Connection) -> Sql<HashMap<i64, Profile>> {
                 gender: Gender::parse(&gender).unwrap_or_default(),
                 language: Lang::parse(&language).unwrap_or_default(),
                 read_at: r.get(5)?,
+                photo_at: None,
             },
         ))
     })?;
@@ -84,7 +123,7 @@ pub fn connection_of_world(conn: &Connection, world_id: i64) -> Sql<Option<i64>>
         .optional()
 }
 
-pub async fn read(http: &reqwest::Client, base_url: &str, key: &str, wait: Duration) -> Option<Profile> {
+pub async fn read(http: &reqwest::Client, base_url: &str, key: &str, wait: Duration, known_photo: Option<i64>) -> Option<(Profile, Option<Photo>)> {
     let reading = async {
         let mut config = StreamableHttpClientTransportConfig::with_uri(format!("{}{MCP_PATH}", base_url.trim_end_matches('/')));
         config.retry_config = Arc::new(NoResume);
@@ -95,12 +134,24 @@ pub async fn read(http: &reqwest::Client, base_url: &str, key: &str, wait: Durat
         let transport = StreamableHttpClientTransport::with_client(http.clone(), config);
         let client = ().serve(transport).await.ok()?;
         let result = client.peer().read_resource(ReadResourceRequestParams::new(PROFILE_URI)).await;
-        let _ = client.cancel().await;
-        let text = result.ok()?.contents.into_iter().find_map(|c| match c {
-            ResourceContents::TextResourceContents { text, .. } => Some(text),
+        let profile = result.ok().and_then(|r| {
+            r.contents.into_iter().find_map(|c| match c {
+                ResourceContents::TextResourceContents { text, .. } => Some(text),
+                _ => None,
+            })
+        });
+        let profile = profile.and_then(|text| parse(&text, now_ms()));
+        let photo = match profile.as_ref().and_then(|p| p.photo_at) {
+            Some(at) if known_photo != Some(at) => client
+                .peer()
+                .read_resource(ReadResourceRequestParams::new(PROFILE_PHOTO_URI))
+                .await
+                .ok()
+                .and_then(|r| photo_of(r.contents)),
             _ => None,
-        })?;
-        parse(&text, now_ms())
+        };
+        let _ = client.cancel().await;
+        Some((profile?, photo))
     };
     tokio::time::timeout(wait, reading).await.ok().flatten()
 }
@@ -116,6 +167,17 @@ impl Profiles {
 
     fn put(&self, connection_id: i64, profile: Profile) {
         lock(&self.known).insert(connection_id, profile);
+    }
+
+    fn photo_at(&self, connection_id: i64) -> Option<i64> {
+        lock(&self.photos).get(&connection_id).copied()
+    }
+
+    fn set_photo_at(&self, connection_id: i64, at: Option<i64>) {
+        match at {
+            Some(at) => lock(&self.photos).insert(connection_id, at),
+            None => lock(&self.photos).remove(&connection_id),
+        };
     }
 }
 
@@ -159,17 +221,82 @@ impl App {
         }
     }
 
+    pub fn photo_path(&self, connection_id: i64) -> PathBuf {
+        self.data_dir.join(ENGRAM_DIR).join(format!("{connection_id}.img"))
+    }
+
+    pub fn photo(&self, connection_id: i64) -> Option<Photo> {
+        let bytes = std::fs::read(self.photo_path(connection_id)).ok()?;
+        let mime = photo_kind(&bytes)?;
+        Some(Photo { bytes, mime })
+    }
+
+    fn keep_photo(&self, connection_id: i64, photo: &Photo) -> std::io::Result<()> {
+        let path = self.photo_path(connection_id);
+        if let Some(dir) = path.parent() {
+            crate::db::private_dir(dir)?;
+        }
+        let staging = path.with_extension("next");
+        std::fs::write(&staging, &photo.bytes)?;
+        crate::db::private_file(&staging)?;
+        std::fs::rename(&staging, &path)
+    }
+
+    fn photo_stamp(&self, connection_id: i64) -> Option<i64> {
+        let path = self.photo_path(connection_id);
+        let meta = std::fs::metadata(&path).ok()?;
+        let changed = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_millis() as i64)
+            .unwrap_or(0);
+        Some(self.profiles.photo_at(connection_id).filter(|at| *at > 0).unwrap_or(changed))
+    }
+
+    pub fn engram_view(&self, connection_id: i64) -> Option<EngramView> {
+        let profile = self.profiles.get(connection_id)?;
+        let name = profile.name.trim().to_string();
+        if name.is_empty() {
+            return None;
+        }
+        let photo = self
+            .photo_stamp(connection_id)
+            .map(|stamp| format!("{ENGRAM_ROUTE}{connection_id}/photo?v={stamp}"));
+        Some(EngramView {
+            name,
+            birth_date: profile.birth_date,
+            photo,
+        })
+    }
+
     pub async fn refresh_profile(&self, connection_id: i64, key: &str) -> Option<Profile> {
         let link = self.link(connection_id)?;
         let wait = Duration::from_millis(self.rules.profile_read_ms);
-        let Some(found) = read(&self.http, &link.base_url, key, wait).await else {
+        let known = self.profiles.photo_at(connection_id).filter(|_| self.photo_path(connection_id).is_file());
+        let Some((found, photo)) = read(&self.http, &link.base_url, key, wait, known).await else {
             self.note("profile_missed", &[("connection", Field::Num(connection_id))]);
             return None;
         };
         if save(&self.db(), connection_id, &found).is_err() {
             self.note("profile_unsaved", &[("connection", Field::Num(connection_id))]);
         }
+        let before = self.engram_view(connection_id);
+        match (found.photo_at, photo) {
+            (None, _) => {
+                let _ = std::fs::remove_file(self.photo_path(connection_id));
+                self.profiles.set_photo_at(connection_id, None);
+            }
+            (Some(at), Some(photo)) => match self.keep_photo(connection_id, &photo) {
+                Ok(()) => self.profiles.set_photo_at(connection_id, Some(at)),
+                Err(_) => self.note("photo_unsaved", &[("connection", Field::Num(connection_id))]),
+            },
+            (Some(_), None) => {}
+        }
         self.profiles.put(connection_id, found.clone());
+        if self.engram_view(connection_id) != before {
+            self.broadcast_connection(connection_id);
+        }
         self.note(
             "profile_read",
             &[
@@ -200,7 +327,8 @@ mod tests {
                 birth_date: Some("1990-04-02".into()),
                 gender: Gender::Female,
                 language: Lang::En,
-                read_at: 7
+                read_at: 7,
+                photo_at: None,
             }
         );
         let odd = parse(r#"{ "gender": "robot", "language": "fr" }"#, 1).unwrap();

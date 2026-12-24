@@ -216,7 +216,7 @@ describe("settings", () => {
   });
 
   it("renews a secret and refuses to remove a connection that has worlds", async () => {
-    const r = await rig({ signed: false, setup: { ...SETUP, connections: [{ connection_id: 7, name: "Ev", base_url: "http://127.0.0.1:7731", created_at: 1, worlds: 2 }] } });
+    const r = await rig({ signed: false, setup: { ...SETUP, connections: [{ connection_id: 7, name: "Ev", base_url: "http://127.0.0.1:7731", created_at: 1, worlds: 2, engram: null }] } });
     r.api.checks.mockResolvedValue({ connection_id: 7, api: "ok", mcp: "ok", hooks: "ok", hook_state: "linked", hook_protocol: 1, person: "ok", keys: 1 });
     fireEvent.click(screen.getByRole("button", { name: /Bağlantıları yönet/ }));
     await settle();

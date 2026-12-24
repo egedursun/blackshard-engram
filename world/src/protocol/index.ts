@@ -33,6 +33,7 @@ export type { Deleted } from "./Deleted";
 export type { DockLight } from "./DockLight";
 export type { DockMove } from "./DockMove";
 export type { DockMoveKind } from "./DockMoveKind";
+export type { EngramView } from "./EngramView";
 export type { ErrorAnswer } from "./ErrorAnswer";
 export type { FileKind } from "./FileKind";
 export type { FileView } from "./FileView";

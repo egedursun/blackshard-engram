@@ -63,6 +63,7 @@ pub struct SetupConnection {
     pub base_url: String,
     pub created_at: i64,
     pub worlds: i64,
+    pub engram: Option<crate::protocol::EngramView>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -123,14 +124,14 @@ fn words(code: SetupCode) -> (&'static str, &'static str) {
             "Sunucu ayarları yalnızca sunucunun çalıştığı bilgisayardan değişir.",
             "Server settings can only be changed on the computer the server runs on.",
         ),
-        SetupCode::NameMissing => ("Bağlantıya bir ad verin.", "Give the connection a name."),
+        SetupCode::NameMissing => ("Bağlantıya bir ad ver.", "Give the connection a name."),
         SetupCode::NameTaken => ("Bu adla bir bağlantı zaten var.", "A connection with this name already exists."),
         SetupCode::BadAddress => (
             "Adres http:// ya da https:// ile başlamalı, örneğin http://127.0.0.1:7731.",
             "The address must start with http:// or https://, for example http://127.0.0.1:7731.",
         ),
         SetupCode::ConnectionInUse => (
-            "Bu bağlantıda evrenler var. Kayıtları korumak için silinemez; adını ya da adresini değiştirebilirsiniz.",
+            "Bu bağlantıda evrenler var. Kayıtları korumak için silinemez; adını ya da adresini değiştirebilirsin.",
             "This connection has worlds. It can't be removed so their records stay; you can change its name or address.",
         ),
         SetupCode::UnknownConnection => ("Bu bağlantı yok.", "There is no such connection."),
@@ -140,11 +141,11 @@ fn words(code: SetupCode) -> (&'static str, &'static str) {
             "Server settings can only be changed from the Engram World screen or app.",
         ),
         SetupCode::AdminRequired => (
-            "Sunucu ayarları için yönetici anahtarı gerekir. Engram World uygulamasını kullanın.",
+            "Sunucu ayarları için yönetici anahtarı gerekir. Engram World uygulamasını kullan.",
             "Server settings need the admin token. Use the Engram World app.",
         ),
         SetupCode::KeyNeeded => (
-            "Bu bağlantıda evrenler var. Adresini değiştirmek için o adresteki BlackShard'ın geçerli bir API anahtarını girin.",
+            "Bu bağlantıda evrenler var. Adresini değiştirmek için o adresteki BlackShard'ın geçerli bir API anahtarını gir.",
             "This connection has worlds. To change its address, enter a valid API key of the BlackShard at that address.",
         ),
         SetupCode::KeyRefused => (
@@ -297,6 +298,7 @@ fn view_of(app: &App, connection_id: i64) -> Option<SetupConnection> {
         base_url: link.base_url,
         created_at: created_at(app, connection_id),
         worlds: worlds_on(app, connection_id),
+        engram: app.engram_view(connection_id),
     })
 }
 

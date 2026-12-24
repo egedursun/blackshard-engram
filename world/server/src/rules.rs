@@ -399,6 +399,11 @@ pub const SPEAKER_MAX_CHARS: usize = 80;
 pub const SELF_SOURCE: &str = "self";
 pub const NONE_AFFECTED: &str = "none";
 pub const PROFILE_URI: &str = "blackshard://profile";
+pub const PROFILE_PHOTO_URI: &str = "blackshard://profile/photo";
+pub const ENGRAM_DIR: &str = "engram";
+pub const ENGRAM_ROUTE: &str = "/api/engram/";
+pub const PHOTO_MAX_BYTES: usize = 2 * 1024 * 1024;
+pub const PHOTO_CACHE_SECONDS: u64 = 300;
 pub const WAKE_UNIT: &str = "minute";
 pub const WAKE_UNITS: [(&str, u64); 5] = [
     ("minute", 60 * 1000),

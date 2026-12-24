@@ -4,7 +4,9 @@ use std::time::Duration;
 
 use axum::extract::ws::WebSocketUpgrade;
 use axum::extract::{ConnectInfo, DefaultBodyLimit, Path, Query, Request, State};
-use axum::http::header::{AUTHORIZATION, COOKIE, ORIGIN, SET_COOKIE, WWW_AUTHENTICATE};
+use axum::http::header::{
+    AUTHORIZATION, CACHE_CONTROL, CONTENT_SECURITY_POLICY, CONTENT_TYPE, COOKIE, ORIGIN, SET_COOKIE, WWW_AUTHENTICATE, X_CONTENT_TYPE_OPTIONS,
+};
 use axum::http::{HeaderMap, StatusCode};
 use axum::middleware::{from_fn_with_state, Next};
 use axum::response::{IntoResponse, Response};
@@ -19,7 +21,7 @@ use crate::blackshard::{self, Check};
 use crate::conversations;
 use crate::hooks::{ConnectionId, Mcp};
 use crate::protocol::{ActivityQuery, ConnectionChoice, Deleted, ErrorAnswer, LoginAnswer, LoginRequest, PersonSettings, SettingsPatch};
-use crate::rules::{ADMIN_HEADER, COOKIE as COOKIE_NAME, MCP_PATH};
+use crate::rules::{ADMIN_HEADER, COOKIE as COOKIE_NAME, ENGRAM_ROUTE, MCP_PATH, PHOTO_CACHE_SECONDS};
 use crate::store;
 use crate::text::{text, Code};
 use crate::vault::{digest, same};
@@ -186,17 +188,42 @@ async fn session_state(State(app): State<Arc<App>>, headers: HeaderMap) -> Respo
     }
 }
 
-async fn connections(State(app): State<Arc<App>>) -> Response {
+async fn connections(State(app): State<Arc<App>>, ConnectInfo(peer): ConnectInfo<SocketAddr>) -> Response {
     app.reload_links();
+    let local = crate::setup::is_local(&peer);
     let all: Vec<ConnectionChoice> = app
         .links()
         .into_iter()
         .map(|l| ConnectionChoice {
             connection_id: l.id,
+            engram: if local { app.engram_view(l.id) } else { None },
             name: l.name,
         })
         .collect();
     Json(all).into_response()
+}
+
+pub fn may_see_photo(local: bool, session: Option<&Session>, connection_id: i64) -> bool {
+    local || session.is_some_and(|s| s.connection_id == connection_id)
+}
+
+async fn engram_photo(State(app): State<Arc<App>>, ConnectInfo(peer): ConnectInfo<SocketAddr>, headers: HeaderMap, Path(id): Path<i64>) -> Response {
+    let session = signed_in(&app, &headers).ok().map(|(_, session)| session);
+    if !may_see_photo(crate::setup::is_local(&peer), session.as_ref(), id) {
+        return failure(Code::NotSignedIn);
+    }
+    let Some(photo) = app.photo(id) else { return failure(Code::UnknownFile) };
+    (
+        StatusCode::OK,
+        [
+            (CONTENT_TYPE, photo.mime.to_string()),
+            (X_CONTENT_TYPE_OPTIONS, "nosniff".to_string()),
+            (CONTENT_SECURITY_POLICY, "default-src 'none'; sandbox".to_string()),
+            (CACHE_CONTROL, format!("private, max-age={PHOTO_CACHE_SECONDS}")),
+        ],
+        photo.bytes,
+    )
+        .into_response()
 }
 
 async fn settings(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
@@ -426,6 +453,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/logout", post(logout))
         .route("/api/connections", get(connections))
         .route("/api/session", get(session_state))
+        .route(&format!("{ENGRAM_ROUTE}{{id}}/photo"), get(engram_photo))
         .route("/api/settings", get(settings).patch(change_settings))
         .route("/api/activity", get(activity_list).delete(activity_clear))
         .route("/api/activity/{id}", get(activity_one))

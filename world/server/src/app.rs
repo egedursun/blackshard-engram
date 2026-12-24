@@ -526,6 +526,7 @@ impl App {
                 alive: link.alive,
                 hooks: Self::hook_state(&link),
                 warning: link.warning.map(|code| self.warning_text(code, &link)),
+                engram: self.engram_view(connection_id),
             },
             None => ConnectionView {
                 connection_id,
@@ -533,6 +534,7 @@ impl App {
                 alive: false,
                 hooks: HookState::Unknown,
                 warning: None,
+                engram: None,
             },
         }
     }

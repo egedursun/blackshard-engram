@@ -143,6 +143,8 @@ struct Inner {
     world_results: Mutex<Vec<(String, Value, Value, i64)>>,
     profile: Mutex<Value>,
     profile_reads: AtomicUsize,
+    photo: Mutex<Option<Vec<u8>>>,
+    photo_reads: AtomicUsize,
     summary_turns: Mutex<VecDeque<Turn>>,
     wake_turns: Mutex<VecDeque<Turn>>,
     asked: Mutex<Vec<(String, Value, Value)>>,
@@ -242,6 +244,14 @@ impl rmcp::ServerHandler for ProfileServer {
     }
 
     async fn read_resource(&self, request: ReadResourceRequestParams, _context: RequestContext<RoleServer>) -> Result<ReadResourceResponse, rmcp::ErrorData> {
+        if request.uri == crate::rules::PROFILE_PHOTO_URI {
+            let Some(bytes) = self.inner.photo.lock().unwrap().clone() else {
+                return Err(rmcp::ErrorData::resource_not_found("no photo", None));
+            };
+            self.inner.photo_reads.fetch_add(1, Ordering::SeqCst);
+            let blob = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, bytes);
+            return Ok(ReadResourceResult::new(vec![ResourceContents::blob(blob, crate::rules::PROFILE_PHOTO_URI).with_mime_type("image/jpeg")]).into());
+        }
         if request.uri != crate::rules::PROFILE_URI {
             return Err(rmcp::ErrorData::resource_not_found("unknown resource", None));
         }
@@ -338,6 +348,8 @@ impl Fake {
             world_results: Mutex::new(Vec::new()),
             profile: Mutex::new(json!({ "name": "Deniz", "birthDate": "1990-04-02", "gender": "female", "language": "tr", "textIndex": "deniz-text" })),
             profile_reads: AtomicUsize::new(0),
+            photo: Mutex::new(None),
+            photo_reads: AtomicUsize::new(0),
             summary_turns: Mutex::new(VecDeque::new()),
             wake_turns: Mutex::new(VecDeque::new()),
             asked: Mutex::new(Vec::new()),
@@ -403,6 +415,25 @@ impl Fake {
 
     pub fn set_profile(&self, profile: Value) {
         *self.inner.profile.lock().unwrap() = profile;
+    }
+
+    pub fn portrait() -> Vec<u8> {
+        let text: String = include_str!("engram.jpg.b64").split_whitespace().collect();
+        base64::Engine::decode(&base64::engine::general_purpose::STANDARD, text).unwrap_or_default()
+    }
+
+    pub fn set_photo(&self, photo: Option<Vec<u8>>, updated_at: i64) {
+        let mut profile = self.inner.profile.lock().unwrap();
+        profile["photo"] = if photo.is_some() {
+            json!({ "uri": crate::rules::PROFILE_PHOTO_URI, "updatedAt": updated_at })
+        } else {
+            Value::Null
+        };
+        *self.inner.photo.lock().unwrap() = photo;
+    }
+
+    pub fn photo_reads(&self) -> usize {
+        self.inner.photo_reads.load(Ordering::SeqCst)
     }
 
     pub fn profile_reads(&self) -> usize {

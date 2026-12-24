@@ -100,7 +100,7 @@ async fn a_new_connection_shows_its_secret_once_and_keeps_only_a_hash() {
         assert!(!shown.to_string().contains(&token), "the secret is never shown again: {shown}");
     }
     assert_eq!(overview["connections"][0]["name"], "Ev profili");
-    assert_eq!(listed, json!([{ "connection_id": id, "name": "Ev profili" }]));
+    assert_eq!(listed, json!([{ "connection_id": id, "name": "Ev profili", "engram": null }]));
     assert_eq!(
         (checks["api"].clone(), checks["mcp"].clone(), checks["hooks"].clone(), checks["person"].clone()),
         (json!("ok"), json!("waiting"), json!("waiting"), json!("waiting"))

@@ -1,7 +1,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { Bot, ChevronDown, Droplets, Footprints, GlassWater, Hand, LocateFixed, Lock, Moon, Mouse, Smile, Utensils, X, type LucideIcon } from "lucide-react";
 
-import { ShardAvatar } from "./icons";
+import { EngramAvatar } from "./engram-avatar";
 import { cn } from "./utils";
 import { Button } from "./button";
 import { Tip } from "./tip";
@@ -93,7 +93,7 @@ export function Needs({ meters, title, showLabel, hideLabel }: { meters: NeedMet
   );
 }
 
-export function StatusCard({ name, doing, tone = "calm", waitingIcon = "lock", robots, robotTitles, needs, className }: { name: string; doing: string; tone?: "calm" | "busy" | "waiting" | "quiet"; robots?: string | null; robotTitles?: string[]; needs?: ReactNode; className?: string; waitingIcon?: "lock" | "bot" }) {
+export function StatusCard({ name, photo, about, doing, tone = "calm", waitingIcon = "lock", robots, robotTitles, needs, className }: { name: string; photo?: string | null; about?: string; doing: string; tone?: "calm" | "busy" | "waiting" | "quiet"; robots?: string | null; robotTitles?: string[]; needs?: ReactNode; className?: string; waitingIcon?: "lock" | "bot" }) {
   return (
     <section
       data-status-card
@@ -106,12 +106,15 @@ export function StatusCard({ name, doing, tone = "calm", waitingIcon = "lock", r
     >
       <div className="flex items-center gap-3">
         <span className="relative shrink-0">
-          <ShardAvatar seed="engram-world" initial={name.slice(0, 1).toLocaleUpperCase()} className="size-10 rounded-xl text-[15px]" />
+          <EngramAvatar name={name} photo={photo} className="size-11 rounded-xl text-[15px]" />
           <span aria-hidden="true" className={cn("absolute -right-0.5 -bottom-0.5 size-3 rounded-full ring-2 ring-card", tone === "busy" ? "bg-brand-cyan" : tone === "waiting" ? "bg-warning" : tone === "quiet" ? "bg-muted-foreground" : "bg-success")} />
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-2">
-            <p className="min-w-0 flex-1 truncate text-[13.5px] leading-5 font-semibold text-foreground">{name}</p>
+            <p className="flex min-w-0 flex-1 items-baseline gap-1.5" title={about}>
+              <span data-engram-name className="truncate text-[14px] leading-5 font-semibold text-foreground">{name}</span>
+              {about && <span className="truncate text-[11px] leading-5 text-muted-foreground">{about}</span>}
+            </p>
             {robots && (
               <Tip content={robotTitles?.length ? robotTitles.join(" · ") : null} align="end">
                 <span data-robots-chip tabIndex={0} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-cyan/10 px-1.5 py-px text-[11px] leading-4 font-medium text-brand-cyan ring-1 ring-inset ring-brand-cyan/25 outline-none focus-visible:ring-2 focus-visible:ring-ring">
