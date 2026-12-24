@@ -44,6 +44,7 @@ export const HOLO = {
   fill: { from: 0.92, to: 1.56 },
   chest: { y: 1.1, z: 0.14 },
   personScale: 1.55,
+  figure: 0.8,
   fillColor: "#f472b6",
   chipColor: "#fbbf24",
   pickColor: "#fbbf24",
@@ -301,6 +302,7 @@ function person(): THREE.Group {
     ...[-1, 1].flatMap((sx) => [...slices(sx * 0.05, 0.02, 0.4, 0.07, 0.075, 0.08), ...slices(sx * 0.155, 0.48, 0.79, 0.055, 0.06, 0.07, sx * 0.1)]),
   ])!;
   const shoulders = mergeGeometries([...slices(0, 0.8, 0.87, 0.34, 0.3, 0.14)])!;
+  for (const geo of [body, shoulders]) geo.scale(HOLO.figure, HOLO.figure, HOLO.figure);
   for (const [geo, color] of [[body, "#22d3ee"], [shoulders, "#8b6cff"]] as const) {
     const o = new THREE.Mesh(geo, fxMat(color, 0.9, 0.95));
     o.name = "fx.person.part";
