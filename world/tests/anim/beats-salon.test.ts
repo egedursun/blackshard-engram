@@ -191,17 +191,16 @@ describe("salon beats (Ek B.1)", () => {
     const idle = snap("plants", 0.05);
     expect(visible(fx(idle, "fx.bottle"))).toBe(true);
     const spray = snap("plants", loopAt("plants", 0.8 / PLANTS.loop));
-    expect(holding(spray, "spray", "R", 0.12)).toBe(true);
+    expect(holding(spray, "spray", "L", 0.12)).toBe(true);
     expect(visible(fx(spray, "fx.bottle"))).toBe(false);
     expect(fxAll(spray, "fx.mist").some((o) => o.visible)).toBe(true);
     const wipe = snap("plants", loopAt("plants", (PLANTS.wipe[0] + PLANTS.wipe[1]) / 2 / PLANTS.loop));
     const plant = copiesOf("plant_wall")[0];
-    const tip = palmWorld(wipe.af, "L");
-    expect(tip.x).toBeLessThan(plant.box[2] + 0.12);
-    expect(tip.z).toBeGreaterThan(plant.box[1]);
-    expect(tip.z).toBeLessThan(plant.box[3]);
+    const tip = palmWorld(wipe.af, "R");
+    const [x0, z0, x1, z1] = plant.box;
+    expect(Math.hypot(Math.max(x0 - tip.x, 0, tip.x - x1), Math.max(z0 - tip.z, 0, tip.z - z1))).toBeLessThan(0.12);
     expect(tip.y).toBeGreaterThan(1.1);
-    expect(holding(wipe, "spray", "R", 0.12)).toBe(true);
+    expect(holding(wipe, "spray", "L", 0.12)).toBe(true);
   });
 
   it("handheld throws a leg over the armchair arm and plays the small console", () => {

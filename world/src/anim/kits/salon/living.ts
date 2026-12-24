@@ -46,14 +46,14 @@ export const PLANTS = {
   grip: 0.02,
   grab: 0.4,
   put: 0.55,
-  hold: { side: -0.1, up: 1.22, out: 0.3 },
+  hold: { side: 0.1, up: 1.22, out: 0.3 },
   reach: 0.08,
   raise: 0.06,
   sweep: 0.05,
   squeeze: 0.45,
   spray: [0, 1.9] as [number, number],
   wipe: [2.0, 3.9] as [number, number],
-  leaf: { x: -0.15, y: 1.3, z: 0.16 },
+  leaf: { x: 0.45, y: 1.3, z: 0.16 },
   stroke: 0.05,
   puffs: 6,
 };
@@ -295,12 +295,12 @@ function plantsLoop(s: Spot, t: number): Frame {
   const puff = Math.max(0, Math.sin(((t - P.spray[0]) / P.squeeze) * Math.PI * 2)) * aim;
   const sweep = Math.sin(sm(t, P.spray[0] + 0.2, P.spray[1] - 0.2) * Math.PI * 2) * P.sweep * aim;
   const p = add3(sprayHold(f), dirToWorld(f.heading, [sweep, P.raise * aim, P.reach * aim]));
-  f.hands.R = grip(p, { elbow: [-0.8, -1, -0.2], wrist: [0, 0, 0.3 + 0.25 * puff] });
+  f.hands.L = grip(p, { elbow: [0.8, -1, -0.2], wrist: [0, 0, -0.3 - 0.25 * puff] });
   const wipe = bump(t, P.wipe[0], P.wipe[1], 1.0);
   const stroke = sm(t, P.wipe[0] + 0.45, P.wipe[1] - 0.45);
   const leaf = s.model(P.leaf.x + P.stroke * Math.sin(stroke * Math.PI * 2), P.leaf.y - 0.02 * Math.sin(stroke * Math.PI), P.leaf.z);
-  const restL = body(f, [0.2, 0.9 + f.body.hips[1], 0.06]);
-  f.hands.L = grip(lerp3(restL, leaf, wipe), { w: wipe, elbow: [0.8, -1, -0.2], wrist: [-0.4 * wipe, 0, 0] });
+  const restR = body(f, [-0.2, 0.9 + f.body.hips[1], 0.06]);
+  f.hands.R = grip(lerp3(restR, leaf, wipe), { w: wipe, elbow: [-0.8, -1, -0.2], wrist: [-0.4 * wipe, 0, 0] });
   const front = s.model(P.leaf.x, P.leaf.y, P.leaf.z);
   f.look = { p: wipe > 0.2 ? leaf : front, w: 0.8 * Math.max(aim, wipe, 0.4) };
   f.held = [held("spray", null, 1, { at: add3(p, [0, P.grip, 0]), rot: [0.35 * aim, 0, 0] })];
@@ -315,13 +315,13 @@ function plantsReach(s: Spot, t: number, k: number, toRack: boolean): Frame {
   const P = PLANTS;
   const f = bow(stepped(s, 0, t), P.lean + P.dip * Math.sin(Math.PI * k));
   const rack = add3(s.model(P.bottle.x, P.bottle.y, P.bottle.z), [0, -P.grip, 0]);
-  const restR = body(f, [-0.2, 0.9 + f.body.hips[1], 0.06]);
+  const restL = body(f, [0.2, 0.9 + f.body.hips[1], 0.06]);
   const hold = sprayHold(f);
   const reach = toRack ? 1 - sm(k, 0.75, 1) : sm(k, 0, 0.3);
   const carry = toRack ? 1 - sm(k, 0.05, 0.5) : sm(k, 0.45, 0.95);
   const inHand = toRack ? k < P.put : k >= P.grab;
-  const p = inHand ? lerp3(rack, hold, carry) : lerp3(restR, rack, reach);
-  f.hands.R = grip(p, { w: 1, elbow: [-0.8, -1, -0.2], wrist: [0, 0, 0.3 * (inHand ? 1 : reach)] });
+  const p = inHand ? lerp3(rack, hold, carry) : lerp3(restL, rack, reach);
+  f.hands.L = grip(p, { w: 1, elbow: [0.8, -1, -0.2], wrist: [0, 0, -0.3 * (inHand ? 1 : reach)] });
   f.look = { p: rack, w: 0.7 * (inHand ? 1 - carry : reach) };
   const span = toRack ? P.exit : P.enter;
   const o = toRack ? 1 - fadeIn(k * span, P.put * span - FADE) : fadeIn(k * span, P.grab * span);
@@ -348,8 +348,8 @@ export const plants: MoveDef = {
   exit: PLANTS.exit,
   facing: "pose",
   allow: [
-    { body: /^hand\.L$/, part: /^plantwall\.(leaves|mat)$/ },
-    { body: /^hand\.R$/, part: /^(fx\.bottle|plantwall\.(holder|holderpost|leaves))$/ },
+    { body: /^hand\.R$/, part: /^plantwall\.(leaves|mat)$/ },
+    { body: /^hand\.L$/, part: /^(fx\.bottle|plantwall\.(holder|holderpost|leaves))$/ },
   ],
   frame: plantsFrame,
 };
