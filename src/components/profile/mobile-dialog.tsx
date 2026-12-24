@@ -352,9 +352,10 @@ export function MobileDialog({ open, onClose }: { open: boolean; onClose: () => 
   }, [open, mode, overview, status, managedReady]);
 
   const deviceCount = overview?.devices.length ?? 0;
+  const tunnel = overview?.tunnel ?? null;
   useEffect(() => {
     if (open && mode) void invite(mode);
-  }, [open, mode, deviceCount, invite]);
+  }, [open, mode, deviceCount, tunnel, invite]);
 
   const choose = (next: MobileMode) => {
     if (next === mode) return;
