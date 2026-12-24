@@ -19,7 +19,7 @@ export function Field({ title, description, children }: { title: string; descrip
 
 export function Radio({ selected }: { selected: boolean }) {
   return (
-    <span className={cn("grid size-5 shrink-0 place-items-center rounded-full ring-1 ring-inset transition-colors", selected ? "bg-brand-violet text-white ring-brand-violet" : "ring-border")} aria-hidden="true">
+    <span className={cn("grid size-5 shrink-0 place-items-center rounded-full ring-1 ring-inset transition-colors", selected ? "bg-primary-from text-primary-foreground ring-primary-from" : "ring-border")} aria-hidden="true">
       {selected && <Check className="size-3" strokeWidth={3} />}
     </span>
   );

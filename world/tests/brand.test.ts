@@ -28,6 +28,18 @@ describe("BlackShard brand palette", () => {
     expect(token("background")).toBe(BRAND.background);
   });
 
+  it("wears the same primary gradient tokens as the BlackShard app", () => {
+    const css = join(root, "..", "src", "index.css");
+    if (!existsSync(css)) return;
+    const value = (src: string, name: string) => new RegExp(`--${name}:\\s*([^;]+);`).exec(src)?.[1]?.trim().toLowerCase();
+    const theirs = readFileSync(css, "utf8");
+    const ours = readFileSync(join(root, "src", "ui", "theme.css"), "utf8");
+    for (const name of ["primary", "primary-foreground", "primary-from", "primary-to", "primary-hover-from", "primary-hover-to", "color-primary-from", "color-primary-to", "color-primary-hover-from", "color-primary-hover-to"]) {
+      expect(value(ours, name), name).toBeDefined();
+      expect(value(ours, name), name).toBe(value(theirs, name));
+    }
+  });
+
   it("matches the gem mark's colours and outline", () => {
     const svg = join(root, "..", "design", "logo", "gem.svg");
     if (!existsSync(svg)) return;
