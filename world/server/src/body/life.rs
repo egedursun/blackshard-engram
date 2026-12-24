@@ -10,7 +10,7 @@ use crate::life::{self, Class, Kind, LifeSettings, CRYO_IN, CRYO_OUT, EXERCISES,
 use crate::needs::{self, Needs, COUNT, KEYS};
 use crate::path::{distance, length, to_segment};
 use crate::protocol::{ActivityView, AnimationStart, LifeStatus, NeedView, NeedsView, Point, ServerEvent};
-use crate::rules::{Rules, AGENT, BEAT_WEIGHTS, SELF_SOURCE};
+use crate::rules::{Rules, AGENT, BEAT_REST_MS, BEAT_WEIGHTS, CAMERA_HEADING, SELF_SOURCE};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum After {
@@ -99,6 +99,9 @@ pub struct Life {
     pub seat: Option<&'static Item>,
     pub last_beat: Option<&'static str>,
     pub beats: u64,
+    pub used: Vec<(&'static str, i64)>,
+    pub visits: VecDeque<Visit>,
+    pub left: Option<Point>,
     pub moved_at: i64,
     pub spot_at: i64,
     pub offset_ms: i64,
@@ -108,11 +111,27 @@ pub struct Life {
     pub ids: Option<Arc<AtomicI64>>,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct Visit {
+    pub at: i64,
+    pub spot: Point,
+    pub item: Option<&'static str>,
+}
+
 enum Plan {
     Stay,
     Play(&'static str),
-    Walk(Vec<Point>, Option<&'static str>, Option<&'static Item>),
+    Walk(Vec<Point>, Option<&'static str>, Option<&'static Item>, Option<&'static Item>),
 }
+
+const SETTLED_M: f64 = 0.35;
+const SHIFTS_M: [f64; 4] = [0.0, 0.4, 0.8, 1.2];
+const TURN_MAX: f64 = 2.0 * std::f64::consts::FRAC_PI_3;
+const TRIES: usize = 4;
+const FAR_POOL: usize = 8;
+const HOOK_M: f64 = 0.9;
+const WINDOW_IN_M: f64 = 0.9;
+const WINDOW_GAP_M: f64 = 1.0;
 
 #[derive(Clone, Copy)]
 pub struct Ask<'a> {
@@ -152,6 +171,69 @@ fn round1(v: f64) -> f64 {
 fn near_window(p: Point, rules: &Rules) -> bool {
     let near = rules.window_near_mm as f64 / 1000.0;
     house().windows.iter().any(|(a, b)| to_segment(p, *a, *b) <= near)
+}
+
+fn wrap(a: f64) -> f64 {
+    a.sin().atan2(a.cos())
+}
+
+fn shift(p: Point, h: f64, d: f64) -> Point {
+    Point {
+        x: p.x + h.sin() * d,
+        y: p.y + h.cos() * d,
+    }
+}
+
+fn crosses(a: Point, b: Point, c: Point, d: Point) -> bool {
+    let side = |p: Point, q: Point, r: Point| (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+    side(a, b, c) * side(a, b, d) < 0.0 && side(c, d, a) * side(c, d, b) < 0.0
+}
+
+pub(crate) fn faces_room(p: Point, h: f64, rules: &Rules) -> bool {
+    if wrap(h - CAMERA_HEADING).abs() > (rules.face_spread_deg as f64).to_radians() + 1e-6 {
+        return false;
+    }
+    let reach = rules.face_clear_mm as f64 / 1000.0;
+    if house().grid.segment_clear(p, shift(p, h, reach)) {
+        return true;
+    }
+    let far = shift(p, h, rules.window_near_mm as f64 / 1000.0);
+    house().windows.iter().any(|(a, b)| crosses(p, far, *a, *b))
+}
+
+fn window_points() -> &'static [Point] {
+    static POINTS: std::sync::OnceLock<Vec<Point>> = std::sync::OnceLock::new();
+    POINTS.get_or_init(|| {
+        let grid = &house().grid;
+        let mut all = Vec::new();
+        for (a, b) in &house().windows {
+            let len = distance(*a, *b);
+            let n = (len / WINDOW_GAP_M).floor().max(1.0) as usize;
+            let (ux, uy) = ((b.x - a.x) / len.max(1e-6), (b.y - a.y) / len.max(1e-6));
+            for k in 0..n {
+                let f = (k as f64 + 0.5) / n as f64;
+                let m = Point {
+                    x: a.x + (b.x - a.x) * f,
+                    y: a.y + (b.y - a.y) * f,
+                };
+                all.extend(
+                    [1.0, -1.0]
+                        .iter()
+                        .map(|side| Point {
+                            x: m.x - uy * side * WINDOW_IN_M,
+                            y: m.y + ux * side * WINDOW_IN_M,
+                        })
+                        .filter(|p| grid.is_free(*p)),
+                );
+            }
+        }
+        all
+    })
+}
+
+pub(crate) fn settled_heading(path: &[Point]) -> Option<f64> {
+    let w = path.windows(2).rev().find(|w| distance(w[0], w[1]) > 1e-6)?;
+    (distance(w[0], w[1]) >= SETTLED_M).then(|| (w[1].x - w[0].x).atan2(w[1].y - w[0].y))
 }
 
 impl Stage {
@@ -262,42 +344,180 @@ impl Stage {
         }
     }
 
-    fn pleasant_spot(&mut self, here: Point) -> Option<Point> {
-        let near = self.rules.wander_min_mm as f64 / 1000.0;
-        let spots: Vec<Point> = crate::rules::PLEASANT_SPOTS
+    fn rest_ms(&self, ms: u64) -> i64 {
+        needs::paced(ms, &self.rules).round() as i64
+    }
+
+    fn rested(&self, beat: &str, now: i64) -> bool {
+        let rest = BEAT_REST_MS.iter().find(|(k, _)| *k == beat).map_or(0, |(_, ms)| *ms);
+        self.life
+            .used
+            .iter()
+            .find(|(k, _)| *k == beat)
+            .is_none_or(|(_, at)| now - at >= self.rest_ms(rest))
+    }
+
+    fn may_visit(&self, spot: Point, item: Option<&Item>, now: i64) -> bool {
+        let least = self.rules.wander_min_mm as f64 / 1000.0;
+        let (spots, items) = (self.rest_ms(self.rules.spot_rest_ms), self.rest_ms(self.rules.visit_rest_ms));
+        self.life.left.is_none_or(|l| distance(l, spot) > least)
+            && self.life.visits.iter().all(|v| {
+                let near = now - v.at < spots && distance(v.spot, spot) <= least;
+                let same = now - v.at < items && item.is_some_and(|i| v.item == Some(i.id.as_str()));
+                !near && !same
+            })
+    }
+
+    fn visit(&mut self, spot: Point, item: Option<&'static Item>, now: i64) {
+        let keep = self.rest_ms(self.rules.visit_rest_ms);
+        self.life.visits.retain(|v| now - v.at < keep);
+        self.life.visits.push_back(Visit {
+            at: now,
+            spot,
+            item: item.map(|i| i.id.as_str()),
+        });
+    }
+
+    fn faced(&self, here: Point) -> bool {
+        self.actors.get(AGENT).and_then(|a| a.facing).is_some_and(|h| faces_room(here, h, &self.rules))
+    }
+
+    fn headings(&mut self, toward: Option<f64>) -> Vec<f64> {
+        let spread = (self.rules.face_spread_deg as f64).to_radians();
+        let want = CAMERA_HEADING + (self.life.rng.below(1001) as f64 / 1000.0 - 0.5) * spread;
+        let cost = |g: f64| wrap(g - want).abs() + toward.map_or(0.0, |t| 0.5 * wrap(g - t).abs());
+        let mut all: Vec<f64> = (-4..=4).map(|k| CAMERA_HEADING + f64::from(k) * spread / 4.0).collect();
+        all.sort_by(|a, b| cost(*a).total_cmp(&cost(*b)));
+        all
+    }
+
+    fn approach(&self, here: Point, p: Point, q: Point, g: f64) -> Option<Vec<Point>> {
+        let grid = &house().grid;
+        let into = |path: &[Point]| path.windows(2).rev().find_map(|w| super::heading_of(w[0], w[1]));
+        let mut path = grid.route(here, p)?;
+        let a = into(&path);
+        if a.is_none_or(|a| wrap(g - a).abs() <= TURN_MAX) {
+            path.push(q);
+            return Some(path);
+        }
+        let a = a?;
+        let half = wrap(g - a) / 2.0;
+        for m in [a + half, a + half + std::f64::consts::PI] {
+            let w = shift(p, m, -HOOK_M);
+            if wrap(g - m).abs() > TURN_MAX || !grid.is_free(w) || !grid.segment_clear(w, p) {
+                continue;
+            }
+            let Some(mut path) = grid.route(here, w) else { continue };
+            if into(&path).is_some_and(|b| wrap(m - b).abs() > TURN_MAX) {
+                continue;
+            }
+            path.extend([p, q]);
+            return Some(path);
+        }
+        None
+    }
+
+    fn face_path(&mut self, here: Point, to: Point) -> Option<(Vec<Point>, Point)> {
+        let grid = &house().grid;
+        let natural = grid.route(here, to)?;
+        let arrive = settled_heading(&natural);
+        if arrive.is_some_and(|h| faces_room(to, h, &self.rules)) {
+            return Some((natural, to));
+        }
+        let step = self.rules.face_step_mm as f64 / 1000.0;
+        let toward = arrive.or_else(|| super::heading_of(here, to));
+        for g in self.headings(toward) {
+            for q in SHIFTS_M.iter().map(|a| shift(to, g, *a)) {
+                let p = shift(q, g, -step);
+                let open = grid.is_free(q) && grid.segment_clear(to, q) && faces_room(q, g, &self.rules);
+                if !open || !grid.is_free(p) || !grid.segment_clear(p, q) {
+                    continue;
+                }
+                if let Some(path) = self.approach(here, p, q, g) {
+                    return Some((path, q));
+                }
+            }
+        }
+        None
+    }
+
+    fn step_out(&mut self, here: Point) -> Option<Vec<Point>> {
+        let grid = &house().grid;
+        let least = self.rules.wander_min_mm as f64 / 1000.0;
+        let facing = self.actors.get(AGENT).and_then(|a| a.facing);
+        for g in self.headings(facing.map(|f| f + std::f64::consts::PI)) {
+            for d in [least, least * 0.75] {
+                let q = shift(here, g, d);
+                if grid.is_free(q) && grid.segment_clear(here, q) && faces_room(q, g, &self.rules) && self.life.left.is_none_or(|l| distance(l, q) > least) {
+                    return Some(vec![here, q]);
+                }
+            }
+        }
+        None
+    }
+
+    fn wander_path(&mut self, here: Point, pleasant: bool, now: i64) -> Option<(Vec<Point>, &'static Item)> {
+        let (least, most) = (self.rules.wander_min_mm as f64 / 1000.0, self.rules.wander_near_mm as f64 / 1000.0);
+        let open = |st: &Self, i: &&'static Item| {
+            let p = point(i.stand);
+            distance(p, here) > least && st.may_visit(p, Some(i), now)
+        };
+        let nice: Vec<&'static Item> = crate::rules::PLEASANT_SPOTS
             .iter()
             .flat_map(|item| life::copies(item))
-            .map(|c| point(c.stand))
-            .filter(|p| distance(*p, here) > near)
+            .filter(|i| open(self, i))
             .collect();
-        (!spots.is_empty()).then(|| spots[self.life.rng.below(spots.len())])
+        let near: Vec<&'static Item> = house()
+            .raw
+            .items
+            .iter()
+            .filter(|i| distance(point(i.stand), here) <= most && open(self, i))
+            .collect();
+        let mut far: Vec<&'static Item> = house().raw.items.iter().filter(|i| open(self, i)).collect();
+        far.sort_by(|a, b| distance(point(a.stand), here).total_cmp(&distance(point(b.stand), here)));
+        far.truncate(FAR_POOL);
+        let pools = if pleasant { [nice, near, far] } else { [near, far, Vec::new()] };
+        for mut pool in pools {
+            for _ in 0..TRIES {
+                if pool.is_empty() {
+                    break;
+                }
+                let item = pool.swap_remove(self.life.rng.below(pool.len()));
+                let Some((path, q)) = self.face_path(here, point(item.stand)) else { continue };
+                if distance(q, here) > least && self.may_visit(q, Some(item), now) {
+                    return Some((path, item));
+                }
+            }
+        }
+        None
     }
 
-    fn nearby_spot(&mut self, here: Point) -> Option<Point> {
+    fn window_spot(&mut self, here: Point, now: i64) -> Option<Vec<Point>> {
         let (least, most) = (self.rules.wander_min_mm as f64 / 1000.0, self.rules.wander_near_mm as f64 / 1000.0);
-        let spots: Vec<Point> = house()
-            .raw
-            .items
+        let mut spots: Vec<Point> = window_points()
             .iter()
-            .map(|i| point(i.stand))
-            .filter(|p| (least..=most).contains(&distance(*p, here)))
+            .copied()
+            .filter(|p| (least..=most).contains(&distance(*p, here)) && self.may_visit(*p, None, now))
             .collect();
-        (!spots.is_empty()).then(|| spots[self.life.rng.below(spots.len())])
+        for _ in 0..TRIES {
+            if spots.is_empty() {
+                break;
+            }
+            let to = spots.swap_remove(self.life.rng.below(spots.len()));
+            if let Some((path, q)) = self.face_path(here, to) {
+                if near_window(q, &self.rules) && self.may_visit(q, None, now) {
+                    return Some(path);
+                }
+            }
+        }
+        None
     }
 
-    fn window_spot(&self, here: Point) -> Option<Point> {
-        let most = self.rules.wander_near_mm as f64 / 1000.0;
-        house()
-            .raw
-            .items
-            .iter()
-            .map(|i| point(i.stand))
-            .filter(|p| distance(*p, here) <= most && near_window(*p, &self.rules))
-            .min_by(|a, b| distance(*a, here).total_cmp(&distance(*b, here)))
-    }
-
-    fn seat_for(&self, kind: &str, here: Point) -> Option<(&'static Item, Vec<Point>)> {
-        let copies = life::copies(kind);
+    fn seat_for(&self, kind: &str, here: Point, now: i64) -> Option<(&'static Item, Vec<Point>)> {
+        let copies: Vec<&'static Item> = life::copies(kind)
+            .into_iter()
+            .filter(|c| self.may_visit(point(c.stand), Some(c), now))
+            .collect();
         let stands: Vec<Point> = copies.iter().map(|c| point(c.stand)).collect();
         let (k, path) = house().grid.nearest(here, &stands)?;
         Some((copies[k], path))
@@ -318,23 +538,24 @@ impl Stage {
         self.life.moved_at = at;
     }
 
-    fn plan_beat(&mut self, beat: &'static str, here: Point, tired: bool) -> Option<Plan> {
+    fn plan_beat(&mut self, beat: &'static str, here: Point, tired: bool, now: i64) -> Option<Plan> {
         match beat {
             "stay" => return (!tired).then_some(Plan::Stay),
             "wander" => {
-                let to = if tired { self.pleasant_spot(here) } else { self.nearby_spot(here) }?;
-                return Some(Plan::Walk(self.route(here, to), None, None));
+                let pleasant = tired && self.faced(here);
+                let (path, item) = self.wander_path(here, pleasant, now)?;
+                return Some(Plan::Walk(path, None, None, Some(item)));
             }
             _ => {}
         }
         if let Some(kind) = anims::seat_of(beat) {
-            let (seat, path) = self.seat_for(kind, here)?;
+            let (seat, path) = self.seat_for(kind, here, now)?;
             let there = distance(here, point(seat.stand)) <= self.rules.at_copy_mm as f64 / 1000.0;
-            return (!tired || !there).then_some(Plan::Walk(path, Some(beat), Some(seat)));
+            return (!tired || !there).then_some(Plan::Walk(path, Some(beat), Some(seat), Some(seat)));
         }
         if beat == POCKETS && !near_window(here, &self.rules) {
-            if let Some(to) = self.window_spot(here) {
-                return Some(Plan::Walk(self.route(here, to), Some(beat), None));
+            if let Some(path) = self.window_spot(here, now) {
+                return Some(Plan::Walk(path, Some(beat), None, None));
             }
         }
         (!tired && anims::get(beat).is_some()).then_some(Plan::Play(beat))
@@ -345,12 +566,12 @@ impl Stage {
         let last = self.life.last_beat;
         let mut choices: Vec<(&'static str, u64)> = BEAT_WEIGHTS
             .iter()
-            .filter(|(k, _)| Some(*k) != last)
+            .filter(|(k, _)| Some(*k) != last && self.rested(k, now))
             .map(|(k, w)| (*k, u64::from(*w)))
             .collect();
         while let Some(beat) = rng.weighted(&choices) {
             choices.retain(|(k, _)| *k != beat);
-            if let Some(plan) = self.plan_beat(beat, here, tired) {
+            if let Some(plan) = self.plan_beat(beat, here, tired, now) {
                 return Some((beat, plan));
             }
         }
@@ -385,7 +606,21 @@ impl Stage {
         if self.life.settle_at.is_some() {
             return;
         }
-        let due = (self.life.moved_at + self.static_max()).min(self.life.spot_at + self.spot_max());
+        let here = self.actors.get(AGENT).map(|a| a.position(now)).unwrap_or(Point { x: 0.0, y: 0.0 });
+        let faced = self.faced(here);
+        let stood = self
+            .life
+            .moved_at
+            .max(self.life.free_at)
+            .max(self.actors.get(AGENT).map_or(0, |a| a.stopped_until));
+        if !faced && now < stood + self.rest_ms(self.rules.face_wait_ms) {
+            return;
+        }
+        let due = if faced {
+            (self.life.moved_at + self.static_max()).min(self.life.spot_at + self.spot_max())
+        } else {
+            now
+        };
         let at = match self.life.beat_at {
             Some(at) => at.min(due),
             None => {
@@ -398,26 +633,46 @@ impl Stage {
             return;
         }
         self.life.beat_at = None;
-        let here = self.actors.get(AGENT).map(|a| a.position(now)).unwrap_or(Point { x: 0.0, y: 0.0 });
         let tired = now >= due;
         let picked = match self.pick_beat(now, here, tired) {
             Some(p) => Some(p),
             None if tired => self.pick_beat(now, here, false),
             None => None,
         };
-        if let Some((beat, plan)) = picked {
-            self.beat_start(beat, plan, now, out);
+        match picked {
+            Some((beat, plan)) if faced || matches!(plan, Plan::Walk(..)) => self.beat_start(beat, plan, now, out),
+            _ if !faced => {
+                let walk = match self.wander_path(here, false, now) {
+                    Some((path, item)) => Some((path, Some(item))),
+                    None => self.step_out(here).map(|path| (path, None)),
+                };
+                if let Some((path, item)) = walk {
+                    self.leave(here, path.last().copied().unwrap_or(here), item, now);
+                    self.beat_walk(path, now, out);
+                }
+            }
+            _ => {}
         }
         out.kicks.push(AGENT.to_string());
+    }
+
+    fn leave(&mut self, here: Point, to: Point, item: Option<&'static Item>, now: i64) {
+        self.life.left = Some(here);
+        self.visit(to, item, now);
     }
 
     fn beat_start(&mut self, beat: &'static str, plan: Plan, now: i64, out: &mut Out) {
         self.life.last_beat = Some(beat);
         self.life.beats += 1;
+        self.life.used.retain(|(k, _)| *k != beat);
+        self.life.used.push((beat, now));
         match plan {
             Plan::Stay => {}
             Plan::Play(id) => self.beat_play(id, None, now, out),
-            Plan::Walk(path, then, seat) => {
+            Plan::Walk(path, then, seat, item) => {
+                let here = self.actors.get(AGENT).map(|a| a.position(now)).unwrap_or(Point { x: 0.0, y: 0.0 });
+                let to = path.last().copied().unwrap_or(here);
+                self.leave(here, to, item, now);
                 self.beat_walk(path, now, out);
                 self.life.then = then;
                 self.life.seat = seat;
@@ -600,6 +855,7 @@ impl Stage {
         self.leave_queue(AGENT, out);
         self.release(AGENT, out);
         let stand = act.stops[0];
+        self.leave(here, stand, Some(copy), now);
         let arrive = if hold {
             let path = self.route(here, stand);
             self.walk(AGENT, path, now, out)
@@ -639,9 +895,11 @@ impl Stage {
         let anim = life::anim_of(act.kind.name, act.variant);
         let timing = anims::timing(&anim);
         let item = act.copy.map(|c| c.id.clone());
+        let facing = act.copy.and_then(|c| super::heading_of(point(c.stand), point(c.look)));
         if let Some(a) = self.actors.get_mut(AGENT) {
             a.walk = None;
             a.at = act.stops[0];
+            a.facing = facing.or(a.facing);
             let old = a.playing.take();
             a.playing = Some(super::Playing {
                 id: anim.clone(),
@@ -915,7 +1173,12 @@ impl Stage {
     fn start_idle(&mut self, now: i64, hold: bool, out: &mut Out) {
         let rules = self.rules;
         let hour = self.hour_at(now);
-        let picked = life::pick_pastime(&mut self.life.rng, &self.life.recent, hour, &rules);
+        let mut avoid = self.life.recent.clone();
+        for item in house().raw.items.iter().filter(|i| !self.may_visit(point(i.stand), Some(i), now)) {
+            avoid.spots.push_back(item.id.clone());
+        }
+        let picked =
+            life::pick_pastime(&mut self.life.rng, &avoid, hour, &rules).or_else(|| life::pick_pastime(&mut self.life.rng, &self.life.recent, hour, &rules));
         let (name, spot) = match picked {
             Some((name, spot)) => (name, Some(spot)),
             None => (life::pick_leisure(self.life.last_leisure, self.life.rng.below(life::LEISURE.len())), None),
@@ -2060,6 +2323,169 @@ mod tests {
         assert_ne!(names(&a), names(&seed), "another seed gives other moves");
     }
 
+    struct Hour {
+        beats: Vec<(i64, &'static str)>,
+        visits: Vec<Visit>,
+        moves: Vec<(i64, Vec<Point>)>,
+        items: Vec<(i64, String)>,
+        standing: i64,
+        wrong: i64,
+        wrong_at: Option<(i64, Point, Option<f64>)>,
+        headings: Vec<f64>,
+    }
+
+    fn hour(world: i64) -> (Stage, Hour) {
+        let rules = RULES;
+        let mut st = Stage::new(rules, Settings::defaults(&rules));
+        st.life_load(world, Arc::new(AtomicI64::new(0)), LifeSettings::defaults(&rules), None, 0);
+        st.life.settings.forced_below = 0;
+        let mut h = Hour {
+            beats: Vec::new(),
+            visits: Vec::new(),
+            moves: Vec::new(),
+            items: Vec::new(),
+            standing: 0,
+            wrong: 0,
+            wrong_at: None,
+            headings: Vec::new(),
+        };
+        let (mut still, mut bad, mut fresh) = (0, 0, false);
+        let mut t = 0;
+        while t <= 3_600_000 {
+            let mut out = Out::default();
+            st.life_tick(&held(t, None), &mut out);
+            if st.life.beats > h.beats.len() as u64 {
+                h.beats.push((t, st.life.last_beat.expect("a counted move has a name")));
+            }
+            h.visits.extend(st.life.visits.iter().filter(|v| v.at == t).copied());
+            for e in out.events {
+                match e {
+                    ServerEvent::ActorMove(m) if m.actor == AGENT => {
+                        fresh = true;
+                        h.moves.push((m.start, m.path));
+                    }
+                    ServerEvent::AnimationStart(a) if a.actor == AGENT && a.item.is_some() => {
+                        fresh = false;
+                        h.items.extend(a.item.map(|i| (a.start, i)));
+                    }
+                    _ => {}
+                }
+            }
+            let a = &st.actors[AGENT];
+            let here = a.position(t);
+            let walking = a.walk.as_ref().is_some_and(|w| t < w.start + w.duration);
+            let idle = a.playing.as_ref().is_none_or(|p| p.id == IDLE);
+            let stands =
+                st.life.running.is_none() && !walking && idle && st.life.settle_at.is_none() && t >= st.life.free_at && t >= a.stopped_until && t > 60_000;
+            still = if stands { still + 1_000 } else { 0 };
+            h.standing = h.standing.max(still);
+            let facing = a.facing.filter(|f| faces_room(here, *f, &st.rules));
+            bad = if stands && facing.is_none() { bad + 1_000 } else { 0 };
+            if bad > h.wrong {
+                h.wrong = bad;
+                h.wrong_at = Some((t, here, a.facing));
+            }
+            if let (true, Some(f)) = (stands, facing) {
+                h.headings.push(f);
+                if let Some((_, path)) = h.moves.last().filter(|(_, p)| fresh && p.last().is_some_and(|e| distance(*e, here) < 1e-6)) {
+                    let settled = settled_heading(path);
+                    assert!(
+                        settled.is_some_and(|s| wrap(s - f).abs() < 1e-6),
+                        "at {t} the screen would turn the agent to {settled:?}, not {f}"
+                    );
+                }
+            }
+            t += 1_000;
+        }
+        (st, h)
+    }
+
+    #[test]
+    fn an_hour_of_idle_life_rests_every_move_and_copy_never_steps_back_and_stands_briefly_facing_the_room() {
+        for world in [2, 7, 11] {
+            let (st, h) = hour(world);
+            assert!(h.beats.len() >= 90, "world {world}: {} moves in an hour", h.beats.len());
+            for (k, rest) in BEAT_REST_MS {
+                let times: Vec<i64> = h.beats.iter().filter(|b| b.1 == k).map(|b| b.0).collect();
+                assert!(!times.is_empty(), "world {world}: {k} never came up in an hour");
+                for w in times.windows(2) {
+                    assert!(w[1] - w[0] >= st.rest_ms(rest), "world {world}: {k} again after {} ms", w[1] - w[0]);
+                }
+            }
+            let mut seen: Vec<(&str, i64)> = Vec::new();
+            for v in &h.visits {
+                if let Some(item) = v.item {
+                    if let Some((_, at)) = seen.iter().rev().find(|(i, _)| *i == item) {
+                        assert!(
+                            v.at - at >= st.rest_ms(st.rules.visit_rest_ms),
+                            "world {world}: {item} again after {} ms",
+                            v.at - at
+                        );
+                    }
+                    seen.push((item, v.at));
+                }
+            }
+            for (at, item) in &h.items {
+                assert!(
+                    h.visits.iter().any(|v| v.item == Some(item.as_str()) && v.at <= *at && at - v.at <= 120_000),
+                    "world {world}: {item} at {at} was never counted as a visit"
+                );
+            }
+            let least = st.rules.wander_min_mm as f64 / 1000.0;
+            let corner = h
+                .moves
+                .iter()
+                .flat_map(|(_, p)| {
+                    p.windows(3)
+                        .filter_map(|w| Some(wrap(super::super::heading_of(w[1], w[2])? - super::super::heading_of(w[0], w[1])?).abs()))
+                })
+                .fold(0.0, f64::max);
+            assert!(
+                corner <= 140f64.to_radians(),
+                "world {world}: a walk turns back on itself by {:.0} deg",
+                corner.to_degrees()
+            );
+            for w in h.moves.windows(2) {
+                let (from, to) = (w[0].1[0], *w[1].1.last().unwrap());
+                assert!(
+                    distance(from, to) > least,
+                    "world {world}: the walk at {} goes back to the spot it left at {}",
+                    w[1].0,
+                    w[0].0
+                );
+            }
+            assert!(
+                h.standing <= st.rest_ms(st.rules.idle_static_max_ms) + 1_000,
+                "world {world}: the agent stood for {} ms",
+                h.standing
+            );
+            assert!(
+                h.wrong <= st.rest_ms(st.rules.face_wait_ms) + 1_000,
+                "world {world}: the agent stood {} ms facing a wall or away from the camera: {:?}",
+                h.wrong,
+                h.wrong_at
+            );
+            let spread = (st.rules.face_spread_deg as f64).to_radians();
+            assert!(h.headings.iter().all(|f| wrap(f - CAMERA_HEADING).abs() <= spread + 1e-6));
+        }
+        let (_, a) = hour(5);
+        let (_, b) = hour(5);
+        assert_eq!(a.moves, b.moves, "a seed always gives the same walks");
+        assert_eq!(a.beats, b.beats, "a seed always gives the same moves");
+    }
+
+    #[test]
+    fn every_move_has_a_rest_and_a_weight() {
+        let rested: Vec<&str> = BEAT_REST_MS.iter().map(|(k, _)| *k).collect();
+        let weighed: Vec<&str> = BEAT_WEIGHTS.iter().map(|(k, _)| *k).collect();
+        assert_eq!(rested, weighed);
+        assert!(BEAT_REST_MS.iter().all(|(_, ms)| *ms > RULES.beat_gap_max_ms));
+        assert!(BEAT_REST_MS
+            .iter()
+            .find(|(k, _)| *k == "wander")
+            .is_some_and(|(_, ms)| *ms < RULES.idle_static_max_ms));
+    }
+
     fn held(t: i64, holder: Option<&str>) -> Tick<'_> {
         Tick {
             hold: true,
@@ -2077,7 +2503,7 @@ mod tests {
             st.life.leisure_at = Some(i64::MAX / 4);
             let mut t = 30_000;
             let here = st.actors[AGENT].position(t);
-            let plan = st.plan_beat(id, here, false).unwrap_or_else(|| panic!("{id} has no plan"));
+            let plan = st.plan_beat(id, here, false, t).unwrap_or_else(|| panic!("{id} has no plan"));
             st.beat_start(id, plan, t, &mut Out::default());
             let start = loop {
                 if let Some(p) = st.actors[AGENT].playing.as_ref().filter(|p| p.id == id) {
@@ -2141,7 +2567,7 @@ mod tests {
             st.life.leisure_at = Some(i64::MAX / 4);
             let t = 30_000;
             let here = st.actors[AGENT].position(t);
-            let plan = st.plan_beat(id, here, false).unwrap_or_else(|| panic!("{id} has no plan"));
+            let plan = st.plan_beat(id, here, false, t).unwrap_or_else(|| panic!("{id} has no plan"));
             st.beat_start(id, plan, t, &mut Out::default());
             let arrive = st.life.settle_at.expect("it walks to the seat");
             assert!(arrive > t + 1_000, "{id}: the seat is a walk away");
