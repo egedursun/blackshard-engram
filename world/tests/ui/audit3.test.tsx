@@ -86,6 +86,20 @@ describe("M1. the artifact dock leaves the world visible", () => {
     expect(r.$("[data-artifact]")!.getAttribute("data-artifact-active")).toBeNull();
   });
 
+  it("tells the world how much of it the dock covers, and that nothing is covered once it closes", async () => {
+    const seen: number[] = [];
+    const listen = (e: Event) => seen.push((e as CustomEvent<{ right: number }>).detail.right);
+    document.addEventListener("engram-world:scene-inset", listen);
+    const r = await writingTurn();
+    expect(r.$("[data-artifact-dock]")).not.toBeNull();
+    expect(seen.length).toBeGreaterThan(0);
+    r.push({ type: "step", ...written });
+    await settle();
+    expect(r.$("[data-artifact-dock]")).toBeNull();
+    expect(seen.at(-1)).toBe(0);
+    document.removeEventListener("engram-world:scene-inset", listen);
+  });
+
   it("opens by hand into the same side dock, which stays until it is closed", async () => {
     const r = await rig({ messages: [msg({ message_id: 2, text: "Yazdım.", job_id: "j9" })] });
     r.api.activity.mockResolvedValue({ total: 1, offset: 0, next_offset: null, hidden_idle: 0, records: [written] });

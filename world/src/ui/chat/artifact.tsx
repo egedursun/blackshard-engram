@@ -8,6 +8,7 @@ import { cn } from "../utils";
 import { Button } from "../button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../dialog";
 import { FloatingLayerContext } from "../floating-layer";
+import { announceInset } from "../scene-inset";
 import { Segmented } from "../segmented";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../alert-dialog";
 import { CodeBlock } from "./code-block";
@@ -578,6 +579,28 @@ function reason(err: unknown): string | null {
   return err instanceof Error && err.message ? err.message : null;
 }
 
+function DockInset({ layer }: { layer: HTMLElement | null }) {
+  useEffect(() => {
+    if (!layer) return;
+    const doc = layer.ownerDocument;
+    const tell = () => {
+      const canvas = doc.getElementById("world");
+      const right = canvas ? canvas.getBoundingClientRect().right - layer.getBoundingClientRect().left : layer.getBoundingClientRect().width;
+      announceInset(doc, right);
+    };
+    tell();
+    const seen = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(tell);
+    seen?.observe(layer);
+    doc.defaultView?.addEventListener("resize", tell);
+    return () => {
+      seen?.disconnect();
+      doc.defaultView?.removeEventListener("resize", tell);
+      announceInset(doc, 0);
+    };
+  }, [layer]);
+  return null;
+}
+
 export function ArtifactViewer({ artifact, open, onClose, running = false, docked = false, editable = false, onDeleted, onTouched }: { artifact: Artifact; open: boolean; onClose: () => void; running?: boolean; docked?: boolean; editable?: boolean; onDeleted?: () => void; onTouched?: () => void }) {
   const [layer, setLayer] = useState<HTMLElement | null>(null);
   const t = useUi();
@@ -801,25 +824,28 @@ export function ArtifactViewer({ artifact, open, onClose, running = false, docke
   );
   if (docked) {
     return (
-      <DialogPrimitive.Root open={open} modal={false} onOpenChange={(o) => !o && !saving && onClose()}>
-        <DialogPrimitive.Portal>
-          <DialogPrimitive.Content
-            ref={setLayer}
-            onOpenAutoFocus={(e) => e.preventDefault()}
-            onCloseAutoFocus={(e) => e.preventDefault()}
-            onInteractOutside={(e) => e.preventDefault()}
-            onPointerDownCapture={onTouched}
-            onKeyDownCapture={onTouched}
-            data-artifact-dock
-            className="fixed top-4 right-[calc(var(--panel-w)+12px)] bottom-4 z-40 flex w-[min(460px,calc((100%-var(--panel-w))/2))] animate-panel-in flex-col overflow-hidden rounded-2xl border border-border bg-popover/95 shadow-2xl outline-none backdrop-blur-xl motion-reduce:animate-none"
-          >
-            <FloatingLayerContext.Provider value={layer}>{inner}</FloatingLayerContext.Provider>
-            <DialogPrimitive.Close aria-label={t.common.close} className="absolute top-4 right-4 grid size-8 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-              <X className="size-4" aria-hidden="true" />
-            </DialogPrimitive.Close>
-          </DialogPrimitive.Content>
-        </DialogPrimitive.Portal>
-      </DialogPrimitive.Root>
+      <>
+        <DockInset layer={open ? layer : null} />
+        <DialogPrimitive.Root open={open} modal={false} onOpenChange={(o) => !o && !saving && onClose()}>
+          <DialogPrimitive.Portal>
+            <DialogPrimitive.Content
+              ref={setLayer}
+              onOpenAutoFocus={(e) => e.preventDefault()}
+              onCloseAutoFocus={(e) => e.preventDefault()}
+              onInteractOutside={(e) => e.preventDefault()}
+              onPointerDownCapture={onTouched}
+              onKeyDownCapture={onTouched}
+              data-artifact-dock
+              className="fixed top-4 right-[calc(var(--panel-w)+12px)] bottom-4 z-40 flex w-[min(460px,calc((100%-var(--panel-w))/2))] animate-panel-in flex-col overflow-hidden rounded-2xl border border-border bg-popover/95 shadow-2xl outline-none backdrop-blur-xl motion-reduce:animate-none"
+            >
+              <FloatingLayerContext.Provider value={layer}>{inner}</FloatingLayerContext.Provider>
+              <DialogPrimitive.Close aria-label={t.common.close} className="absolute top-4 right-4 grid size-8 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+                <X className="size-4" aria-hidden="true" />
+              </DialogPrimitive.Close>
+            </DialogPrimitive.Content>
+          </DialogPrimitive.Portal>
+        </DialogPrimitive.Root>
+      </>
     );
   }
   return (
