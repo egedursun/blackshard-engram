@@ -2,7 +2,7 @@ use reqwest::Method;
 use serde_json::{json, Value};
 
 use super::body::{paced, scene, Scene};
-use crate::testkit::{FakeTool, Turn};
+use crate::testkit::{FakeApproval, FakeTool, Turn};
 
 struct Other {
     cookie: String,
@@ -404,4 +404,121 @@ async fn a_worlds_chat_settings_ride_on_every_request_and_only_when_chosen() {
     assert_eq!((cleared["chat"].clone(), cleared["specter"].clone()), (Value::Null, Value::Null));
     super::answered(&mut sc.s, "tekrar").await;
     assert_eq!(sc.fake.chats().last().cloned().unwrap().0["blackshard"], json!({ "context_tokens": 1_000_000 }));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_waiting_approval_is_answered_from_the_world_with_blackshards_choices_and_blackshard_settles_it() {
+    let mut sc = scene(paced(20)).await;
+    let gate = std::sync::Arc::new(tokio::sync::Notify::new());
+    sc.fake.turn(Turn {
+        answer: "Testler geçti".into(),
+        tools: vec![FakeTool {
+            name: "shell_run".into(),
+            input: json!({ "command": "npm test -- --run" }),
+            result: json!({ "output": "ok", "exit_code": 0 }).to_string(),
+        }],
+        approvals: vec![FakeApproval {
+            tool: 0,
+            state: "denied",
+            gate: Some(gate.clone()),
+            suggestion: Some("npm test *".into()),
+        }],
+        ..Turn::default()
+    });
+    sc.s.say(json!({ "type": "send", "text": "testleri çalıştır" })).await;
+    let waiting =
+        sc.s.until("the approval", |v| v["event"]["type"] == "approval" && v["event"]["state"] == "waiting")
+            .await;
+    let id = waiting["event"]["approval_id"]
+        .as_str()
+        .expect("the approval carries BlackShard's id")
+        .to_string();
+    assert_eq!(waiting["event"]["suggestion"], "npm test *", "and the rule Always would save");
+    let decide = |id: Value, choice: &str| json!({ "id": id, "choice": choice });
+    let path = "/api/approvals/decide";
+    assert_eq!(call(&sc, Method::POST, path, Some(decide(json!(id), "sometimes"))).await.0, 400);
+    assert_eq!(call(&sc, Method::POST, path, Some(decide(json!("../x"), "once"))).await.0, 400);
+    let (status, old) = call(&sc, Method::POST, path, Some(decide(Value::Null, "once"))).await;
+    assert_eq!(
+        (status, old["error"]["code"].as_str()),
+        (409, Some("approvals_unsupported")),
+        "a BlackShard that sent no approval id can't be answered from here: {old}"
+    );
+    sc.fake.set_approvals_old(true);
+    let (_, old) = call(&sc, Method::POST, path, Some(decide(json!(id), "once"))).await;
+    assert_eq!(
+        old["error"]["code"], "approvals_unsupported",
+        "a BlackShard without the decide route says to update it, never hangs: {old}"
+    );
+    assert!(old["error"]["en"].as_str().unwrap().contains("Update BlackShard"), "{old}");
+    sc.fake.set_approvals_old(false);
+    let (status, gone) = call(&sc, Method::POST, path, Some(decide(json!("ap-baska"), "once"))).await;
+    assert_eq!(
+        (status, gone["error"]["code"].as_str()),
+        (404, Some("not_this_worlds")),
+        "an approval this world's key does not own is not found: {gone}"
+    );
+    let (status, done) = call(&sc, Method::POST, path, Some(decide(json!(id), "session"))).await;
+    assert_eq!(status, 200, "{done}");
+    assert_eq!(done["decided"], true);
+    sc.s.until("BlackShard settles it and the world follows", |v| {
+        v["event"]["type"] == "approval" && v["event"]["state"] == "allowed"
+    })
+    .await;
+    let decided = sc.fake.decided();
+    assert_eq!(decided.len(), 1);
+    assert_eq!((decided[0].1.as_str(), decided[0].2.as_str()), (id.as_str(), "session"));
+    assert_eq!(
+        call(&sc, Method::POST, path, Some(decide(json!(id), "once"))).await.0,
+        404,
+        "an answered approval is gone"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_approval_held_past_the_stream_deadlines_keeps_the_turn_and_it_finishes_once_answered() {
+    let mut sc = scene(crate::rules::Rules {
+        stream_open_ms: 400,
+        stream_idle_ms: 400,
+        ..paced(20)
+    })
+    .await;
+    sc.fake.set_keep_alive(std::time::Duration::from_millis(100));
+    let gate = std::sync::Arc::new(tokio::sync::Notify::new());
+    sc.fake.turn(Turn {
+        answer: "Bitti".into(),
+        tools: vec![FakeTool {
+            name: "shell_run".into(),
+            input: json!({ "command": "ls" }),
+            result: json!({ "output": "x", "exit_code": 0 }).to_string(),
+        }],
+        approvals: vec![FakeApproval {
+            tool: 0,
+            state: "denied",
+            gate: Some(gate.clone()),
+            suggestion: None,
+        }],
+        ..Turn::default()
+    });
+    sc.s.say(json!({ "type": "send", "text": "çalıştır" })).await;
+    let waiting =
+        sc.s.until("the approval", |v| v["event"]["type"] == "approval" && v["event"]["state"] == "waiting")
+            .await;
+    let id = waiting["event"]["approval_id"].as_str().unwrap().to_string();
+    tokio::time::sleep(std::time::Duration::from_millis(1_500)).await;
+    let (status, done) = call(&sc, Method::POST, "/api/approvals/decide", Some(json!({ "id": id, "choice": "once" }))).await;
+    assert_eq!(
+        status, 200,
+        "the person answered after the open and idle deadlines had passed several times: {done}"
+    );
+    let answer =
+        sc.s.until("the answer to this turn", |v| {
+            v["event"]["type"] == "message" && v["event"]["role"] == "agent" && v["event"]["status"] != "streaming" && v["event"]["text"] != "Merhaba"
+        })
+        .await;
+    assert_eq!(
+        answer["event"]["status"], "done",
+        "BlackShard's keep-alives hold the turn while the approval waits: {answer}"
+    );
+    assert_eq!(answer["event"]["text"], "Bitti");
 }

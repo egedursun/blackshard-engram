@@ -1,13 +1,17 @@
-import { ArrowRight, ExternalLink, FilePen, FileSearch, Globe, Lock, MonitorSmartphone, SquareTerminal, Trash2, Users, Wrench, type LucideIcon } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowRight, ExternalLink, FilePen, FileSearch, Globe, Infinity as Always, Loader2, Lock, MonitorSmartphone, ShieldCheck, SquareTerminal, Trash2, Users, Wrench, type LucideIcon } from "lucide-react";
 
 import type { ApprovalView } from "../protocol";
 import { Button } from "../ui/button";
 import { HighlightedCode } from "../ui/chat/highlighted-code";
+import { InlineError } from "../ui/inline-error";
 import { cn } from "../ui/utils";
 import { humanTool } from "../presence/human";
 import { useController, usePanel, useTr } from "./hooks";
 import { agentOf } from "./engram";
 import type { Key } from "./strings";
+import { controls, type ApprovalChoice } from "./controls-api";
+import { problemOf, sayProblem } from "./library-api";
 
 export type Scope = "shell" | "read" | "write" | "delete" | "move" | "screen" | "open" | "web" | "other";
 
@@ -102,7 +106,51 @@ function Card({ a, name }: { a: ApprovalView; name: string }) {
           {tr("approvalFolder")}: <span className="font-mono text-foreground/80">{asked.cwd}</span>
         </p>
       )}
+      <Decide id={a.approval_id ?? null} suggestion={a.suggestion ?? null} />
     </li>
+  );
+}
+
+function Decide({ id, suggestion }: { id: string | null; suggestion: string | null }) {
+  const tr = useTr();
+  const lang = usePanel((p) => p.ui.lang);
+  const [busy, setBusy] = useState<ApprovalChoice | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    setBusy(null);
+    setError(null);
+  }, [id]);
+  const choose = (choice: ApprovalChoice) => {
+    setBusy(choice);
+    setError(null);
+    controls.decideApproval(id, choice).catch((err) => {
+      setBusy(null);
+      setError(sayProblem(problemOf(err), lang));
+    });
+  };
+  return (
+    <div data-approval-decide className="space-y-2">
+      <InlineError message={error} />
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {suggestion && (
+          <Button size="sm" variant="ghost" data-approval-choice="always" className="mr-auto max-w-full min-w-0 text-muted-foreground" onClick={() => choose("always")} disabled={busy !== null} title={tr("approvalAlwaysHint", { pattern: suggestion })}>
+            {busy === "always" ? <Loader2 className="animate-spin" /> : <Always />}
+            <span className="truncate">
+              {tr("approvalAlways")}: <span className="font-mono text-foreground/85">{suggestion}</span>
+            </span>
+          </Button>
+        )}
+        <Button size="sm" variant="ghost" data-approval-choice="deny" onClick={() => choose("deny")} disabled={busy !== null}>
+          {tr("approvalDeny")}
+        </Button>
+        <Button size="sm" variant="outline" data-approval-choice="session" onClick={() => choose("session")} disabled={busy !== null}>
+          {busy === "session" ? <Loader2 className="animate-spin" /> : <ShieldCheck />} {tr("approvalSession")}
+        </Button>
+        <Button size="sm" data-approval-choice="once" onClick={() => choose("once")} disabled={busy !== null}>
+          {busy === "once" && <Loader2 className="animate-spin" />} {tr("approvalAllow")}
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -142,14 +190,9 @@ export function Approvals() {
         </span>
         <div className="min-w-0 flex-1 space-y-2.5">
           <p className="flex flex-wrap items-baseline gap-x-2 text-[13px] leading-5">
-            <span id="approval-heading" className="font-semibold text-foreground">
-              {tr("approval")}
+            <span id="approval-heading" data-approval-count={approvals.length} className="font-semibold text-foreground">
+              {approvals.length === 1 ? tr("approvalWaitOne") : tr("approvalWaitMany", { n: approvals.length })}
             </span>
-            {approvals.length > 1 && (
-              <span data-approval-count className="text-[11.5px] text-muted-foreground tabular-nums">
-                {tr("approvalCount", { n: approvals.length })}
-              </span>
-            )}
           </p>
           {here.length > 0 && (
             <ul className={cn("space-y-3", other.length > 0 && "border-b border-brand-violet/20 pb-3")}>
@@ -165,7 +208,7 @@ export function Approvals() {
               ))}
             </ul>
           )}
-          <p className="text-[12px] leading-5 text-muted-foreground">{tr("approvalHint")}</p>
+          <p className="text-[12px] leading-5 text-muted-foreground">{tr(here.length > 0 ? "approvalHintHere" : "approvalHint")}</p>
         </div>
       </div>
     </div>

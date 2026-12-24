@@ -316,6 +316,8 @@ pub struct ApprovalView {
     pub input: Option<String>,
     pub conversation_id: Option<i64>,
     pub robot: Option<String>,
+    pub approval_id: Option<String>,
+    pub suggestion: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

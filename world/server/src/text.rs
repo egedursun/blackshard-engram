@@ -89,6 +89,7 @@ pub enum Code {
     RewindAnswering,
     QuestionGone,
     AnswerRefused,
+    ApprovalsUnsupported,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -219,6 +220,10 @@ fn words(code: Code) -> (&'static str, &'static str) {
         Code::NotThisWorlds => (
             "Bu, bu evrenin işi değil ya da artık yok. Engram World yalnızca bu evrenin anahtarıyla başlayan işi görür ve değiştirir.",
             "This isn't this world's work, or it's gone. Engram World sees and changes only the work started with this world's key.",
+        ),
+        Code::ApprovalsUnsupported => (
+            "Bu BlackShard sürümü onaya buradan cevap almayı bilmiyor. BlackShard'ı güncelle ya da onayı BlackShard'da ver.",
+            "This version of BlackShard can't take an answer to an approval from here. Update BlackShard, or answer it in BlackShard.",
         ),
         Code::ControlRefused => (
             "BlackShard bunu şu an yapmadı. Biraz sonra yeniden dene ya da BlackShard'da bak.",
@@ -723,7 +728,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 85] = [
+    const ALL: [Code; 86] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -809,6 +814,7 @@ mod tests {
         Code::RewindAnswering,
         Code::QuestionGone,
         Code::AnswerRefused,
+        Code::ApprovalsUnsupported,
     ];
 
     #[test]
