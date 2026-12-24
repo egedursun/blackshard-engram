@@ -95,6 +95,27 @@ describe("robot dock, elevator and capsule sequences", () => {
     expect(sc.flights.map((f) => f.color)).toEqual(["blue", "green"]);
   });
 
+  it("flies every capsule on a calm arc and lands it over the receiver's head, through the station tube when there is one", () => {
+    const sc = sceneScript("capsules", 1);
+    const frames = (t: number) => new Map(sc.cast.map((c) => [c.name, c.actor.at(t)]));
+    for (const base of sc.flights) {
+      expect(base.duration).toBeGreaterThanOrEqual(CAPSULE.flight);
+      expect(base.duration).toBeLessThanOrEqual(CAPSULE.maxFlight);
+      for (const tube of [null, [base.color === "blue" ? 21 : 23, 1.25, 15] as [number, number, number]]) {
+        const f = { ...base, tube };
+        const at = f.start + f.duration + 0.01;
+        const head = worldJoint(frames(at).get(f.to)!, "head", [0, 0.2, 0]).add(new THREE.Vector3(0, CAPSULE.hover, 0));
+        expect(flightAt(f, frames(at), at).p.distanceTo(head)).toBeLessThan(0.05);
+        if (tube && f.color === "blue") expect(flightAt(f, frames(f.start + 1e-4), f.start + 1e-4).p.distanceTo(new THREE.Vector3(...tube))).toBeLessThan(0.05);
+        if (tube && f.color === "green") {
+          let best = Infinity;
+          for (let t = f.start; t < f.start + f.duration; t += 0.01) best = Math.min(best, flightAt(f, frames(t), t).p.distanceTo(new THREE.Vector3(...tube)));
+          expect(best).toBeLessThan(0.05);
+        }
+      }
+    }
+  });
+
   it("runs the agent_run station sequence: lever, then robots leave their bays for the wide door", () => {
     const sc = sceneScript("agent_run", 1);
     const agent = sc.cast.find((c) => c.name === "agent")!.actor;
