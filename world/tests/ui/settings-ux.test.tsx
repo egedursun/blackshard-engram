@@ -118,9 +118,9 @@ describe("sign in and first run that explain themselves", () => {
   it("tells what went wrong and what to do, with key help folded away", async () => {
     const r = await rig({ signed: false });
     expect(r.$("[data-login-connection]")!.textContent).toBe("Ev");
-    expect(document.body.textContent).not.toContain("Ayarlar → API ve MCP → API anahtarları");
+    expect(document.body.textContent).not.toContain("Sohbet ayarları → API ve MCP → Anahtarlar");
     fireEvent.click(screen.getByRole("button", { name: /Anahtarımı nerede bulurum/ }));
-    expect(document.body.textContent).toContain("Ayarlar → API ve MCP → API anahtarları");
+    expect(document.body.textContent).toContain("Sohbet ayarları → API ve MCP → Anahtarlar");
     r.api.login.mockRejectedValueOnce(new ApiError(401, text("invalid_key", "Anahtar geçersiz.")));
     fireEvent.change(r.$("#login-key")!, { target: { value: "bsk_x" } });
     fireEvent.submit(r.$("[data-login]")!);
