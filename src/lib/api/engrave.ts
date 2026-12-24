@@ -32,6 +32,8 @@ export interface EngraveStatus {
   specters: { id: string; done: number; total: number }[];
   missingCards: string[];
   style: StyleProgress | null;
+  styling?: boolean;
+  styleError?: string | null;
 }
 
 export const engraveApi = {

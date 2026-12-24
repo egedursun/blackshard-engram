@@ -198,7 +198,7 @@ impl App {
             rules,
             db: Mutex::new(conn),
             sealer,
-            http: reqwest::Client::new(),
+            http: crate::blackshard::client(&rules),
             log,
             links: Mutex::new(links),
             pending: Mutex::new(HashMap::new()),
@@ -424,6 +424,21 @@ impl App {
             (Some(origin), Some(host)) if self.tls.load(Ordering::SeqCst) => origin.trim_end_matches('/') == format!("https://{host}"),
             _ => false,
         }
+    }
+
+    pub fn host_fits(&self, host: Option<&str>) -> bool {
+        let Some(host) = host.map(str::trim).filter(|h| !h.is_empty()) else {
+            return true;
+        };
+        if self.tls.load(Ordering::SeqCst) {
+            return true;
+        }
+        let origins = lock(&self.origins);
+        let Some(port) = origins.first().and_then(|o| o.rsplit(':').next()).and_then(|p| p.parse::<u16>().ok()) else {
+            return true;
+        };
+        let named = origins.iter().any(|o| o.strip_prefix("http://").is_some_and(|h| h.eq_ignore_ascii_case(host)));
+        named || host.parse::<std::net::SocketAddr>().is_ok_and(|a| a.ip().is_loopback() && a.port() == port)
     }
 
     pub fn origin_allowed(&self, origin: Option<&str>) -> bool {

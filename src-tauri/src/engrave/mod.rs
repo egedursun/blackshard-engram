@@ -56,6 +56,8 @@ pub struct Status {
     pub specters: Vec<SpecterProgress>,
     pub missing_cards: Vec<String>,
     pub style: crate::style::store::Progress,
+    pub styling: bool,
+    pub style_error: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -82,7 +84,8 @@ pub fn status(data: &UserData) -> AppResult<Status> {
         }
     }
     let style = crate::style::store::progress(&conn, crate::commands::now_ms())?;
-    let mut status = Status { phase: Phase::Idle, done: 0, total, error: None, started_at: None, card: card.clone(), pending: 0, threshold: 0, stale: false, language_changed: false, tagging_ready: false, main: false, specters: Vec::new(), missing_cards, style };
+    let style_error = store::style_error(&conn)?;
+    let mut status = Status { phase: Phase::Idle, done: 0, total, error: None, started_at: None, card: card.clone(), pending: 0, threshold: 0, stale: false, language_changed: false, tagging_ready: false, main: false, specters: Vec::new(), missing_cards, style, styling: false, style_error };
     if let Some(job) = store::job(&conn)? {
         status.phase = match job.state {
             store::JobState::Running => Phase::Running,
@@ -119,7 +122,9 @@ pub fn status(data: &UserData) -> AppResult<Status> {
 
 pub fn emit<R: Runtime>(app: &AppHandle<R>, data: &UserData) {
     if let Ok(mut status) = status(data) {
-        status.tagging_ready = tauri::Manager::try_state::<AppState>(app).map(|s| crate::tagging::ready(&s.models_dir)).unwrap_or(false);
+        let state = tauri::Manager::try_state::<AppState>(app);
+        status.tagging_ready = state.as_ref().map(|s| crate::tagging::ready(&s.models_dir)).unwrap_or(false);
+        status.styling = state.is_some_and(|s| s.engrave.styling(&data.profile_id));
         crate::alerts::emit_shown(app, &data.profile_id, STATUS_EVENT, status);
     }
 }
@@ -131,6 +136,7 @@ pub struct Engraver {
     generation: AtomicU64,
     latest: Mutex<HashMap<String, u64>>,
     runs: Mutex<HashMap<String, (u64, CancellationToken)>>,
+    styling: Mutex<HashMap<String, (u64, CancellationToken)>>,
     commit: Mutex<()>,
 }
 
@@ -146,6 +152,10 @@ impl Engraver {
         crate::state::lock(&self.runs).contains_key(profile)
     }
 
+    pub fn styling(&self, profile: &str) -> bool {
+        crate::state::lock(&self.styling).contains_key(profile)
+    }
+
     pub fn any_running(&self) -> bool {
         !crate::state::lock(&self.runs).is_empty()
     }
@@ -158,6 +168,9 @@ impl Engraver {
         let next = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
         crate::state::lock(&self.latest).insert(profile.to_string(), next);
         if let Some((_, token)) = crate::state::lock(&self.runs).remove(profile) {
+            token.cancel();
+        }
+        if let Some((_, token)) = crate::state::lock(&self.styling).remove(profile) {
             token.cancel();
         }
     }
@@ -192,20 +205,50 @@ impl Engraver {
         let token = CancellationToken::new();
         runs.insert(profile.clone(), (generation, token.clone()));
         drop(runs);
+        if let Some((_, styling)) = crate::state::lock(&self.styling).remove(&profile) {
+            styling.cancel();
+        }
         let lang = crate::state::lang_of(&launch.app, &profile);
         tauri::async_runtime::spawn(crate::i18n::scope(lang, async move {
             let engraver = &launch.state.engrave;
             run(&launch, generation, token).await;
-            {
-                let mut runs = crate::state::lock(&engraver.runs);
-                if runs.get(&profile).is_some_and(|(g, _)| *g == generation) {
-                    runs.remove(&profile);
-                }
-            }
+            engraver.release(&profile, generation);
             if engraver.current(&profile, generation) {
                 emit(&launch.app, &launch.data);
             }
         }));
+    }
+
+    fn release(&self, profile: &str, generation: u64) {
+        let mut runs = crate::state::lock(&self.runs);
+        if runs.get(profile).is_some_and(|(g, _)| *g == generation) {
+            runs.remove(profile);
+        }
+    }
+
+    async fn style<R: Runtime>(&self, launch: &Launch<R>, generation: u64, settings: &ChatSettings, lang: Lang) {
+        let profile = &launch.data.profile_id;
+        let token = CancellationToken::new();
+        {
+            let _commit = crate::state::lock(&self.commit);
+            if !self.current(profile, generation) {
+                return;
+            }
+            crate::state::lock(&self.styling).insert(profile.clone(), (generation, token.clone()));
+        }
+        self.release(profile, generation);
+        emit(&launch.app, &launch.data);
+        let failure = style::run(launch, settings, &token, lang, generation).await;
+        let _commit = crate::state::lock(&self.commit);
+        if !token.is_cancelled() && self.current(profile, generation) {
+            if let Ok(conn) = launch.data.conn() {
+                let _ = store::set_style_error(&conn, failure.as_deref());
+            }
+        }
+        let mut styling = crate::state::lock(&self.styling);
+        if styling.get(profile).is_some_and(|(g, _)| *g == generation) {
+            styling.remove(profile);
+        }
     }
 
     fn stage(&self, generation: u64, data: &UserData, section: &str, values: &card::Values) -> AppResult<bool> {
@@ -631,9 +674,6 @@ async fn run<R: Runtime>(launch: &Launch<R>, generation: u64, token: Cancellatio
             }
         }
         sort_life(launch, &settings, &token, lang, generation).await;
-        if let Some(message) = style::run(launch, &settings, &token, lang, generation).await {
-            return engraver.pause(generation, data, message);
-        }
         if token.is_cancelled() || !engraver.current(&data.profile_id, generation) {
             return;
         }
@@ -698,7 +738,8 @@ async fn run<R: Runtime>(launch: &Launch<R>, generation: u64, token: Cancellatio
             None => (settings.provider.as_str().to_string(), String::new()),
         };
         match engraver.publish(generation, data, &label, &model_label) {
-            Ok(Published::Done) | Ok(Published::Stopped) => return,
+            Ok(Published::Done) => return engraver.style(launch, generation, &settings, lang).await,
+            Ok(Published::Stopped) => return,
             Ok(Published::Missing) => continue 'publish,
             Err(err) => return engraver.pause(generation, data, err.to_string()),
         }
@@ -780,6 +821,11 @@ mod tests {
     }
 
     fn finish_all(data: &UserData) {
+        stage_everything(data);
+        store::publish(&data.conn().unwrap(), store::Publish { provider: "claude", model: "claude-haiku-5-5", now: 2 }).unwrap();
+    }
+
+    fn stage_everything(data: &UserData) {
         let conn = data.conn().unwrap();
         for section in schema::sections() {
             let mut values = vec![Value::Null; section.fields.len()];
@@ -796,7 +842,6 @@ mod tests {
                 store::spectral_stage(&conn, &specter.id, &section.key, &values).unwrap();
             }
         }
-        store::publish(&conn, store::Publish { provider: "claude", model: "claude-haiku-5-5", now: 2 }).unwrap();
     }
 
     mod integration {
@@ -1003,20 +1048,28 @@ mod tests {
         }
 
         fn gateway(reply: String) -> (String, Arc<std::sync::atomic::AtomicUsize>) {
-            use axum::http::header;
+            gateway_with(move |_| Some(reply.clone()))
+        }
+
+        fn gateway_with(reply: impl Fn(&str) -> Option<String> + Clone + Send + Sync + 'static) -> (String, Arc<std::sync::atomic::AtomicUsize>) {
+            use axum::http::{header, StatusCode};
+            use axum::response::IntoResponse;
             let served = Arc::new(std::sync::atomic::AtomicUsize::new(0));
             let count = Arc::clone(&served);
-            let body = format!(
-                "data: {}\n\ndata: {}\n\ndata: [DONE]\n\n",
-                json!({ "choices": [{ "delta": { "content": reply } }] }),
-                json!({ "choices": [{ "delta": {}, "finish_reason": "stop" }] })
-            );
             let app = axum::Router::new().route(
                 "/v1/chat/completions",
-                axum::routing::post(move || {
+                axum::routing::post(move |request: String| {
                     count.fetch_add(1, Ordering::SeqCst);
-                    let body = body.clone();
-                    async move { ([(header::CONTENT_TYPE, "text/event-stream")], body) }
+                    let answer = reply(&request);
+                    async move {
+                        match answer {
+                            None => (StatusCode::BAD_REQUEST, "{\"error\":{\"message\":\"bad request\"}}").into_response(),
+                            Some(reply) => {
+                                let body = format!("data: {}\n\ndata: {}\n\ndata: [DONE]\n\n", json!({ "choices": [{ "delta": { "content": reply } }] }), json!({ "choices": [{ "delta": {}, "finish_reason": "stop" }] }));
+                                ([(header::CONTENT_TYPE, "text/event-stream")], body).into_response()
+                            }
+                        }
+                    }
                 }),
             );
             let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -1121,9 +1174,8 @@ mod tests {
                 j.specters = vec![custom.id.clone(), "s-missing".into()];
             });
             run_now(&launch, 2);
-            let style = 1 + crate::style::label::RETRIES;
-            assert_eq!(served.load(Ordering::SeqCst), schema::total() + style, "staged sections are never asked again; the Style section asks about the one answer paragraph and skips it when the answer is no label set");
-            assert_eq!(crate::style::store::progress(&data.conn().unwrap(), 9).unwrap().skipped, 1);
+            assert_eq!(served.load(Ordering::SeqCst), schema::total(), "staged sections are never asked again and the Specter cards come before any Style labelling");
+            assert_eq!(crate::style::store::progress(&data.conn().unwrap(), 9).unwrap().pending, 1);
             let paused = store::job(&data.conn().unwrap()).unwrap().unwrap();
             assert_eq!((paused.state, paused.error.as_deref()), (store::JobState::Paused, Some(crate::i18n::t_in(Lang::Tr, "core.engrave.search_unavailable").as_str())), "a Specter card waits for the search node");
             job_with(&data, |j| {
@@ -1135,8 +1187,82 @@ mod tests {
             let shown = status(&data).unwrap();
             assert!(shown.card.is_some(), "the card is published");
             assert!(crate::chat::render_engrave_prompt(&data, &persona(), &ChatSettings::default(), Lang::Tr).is_ok());
+            let style = 1 + crate::style::label::RETRIES;
+            assert_eq!(served.load(Ordering::SeqCst), schema::total() + style, "after publishing, the Style section asks about the one answer paragraph and skips it when the answer is no label set");
+            assert_eq!(crate::style::store::progress(&data.conn().unwrap(), 9).unwrap().skipped, 1);
             run_now(&launch, 4);
             assert_eq!(served.load(Ordering::SeqCst), schema::total() + style, "without a running job nothing is asked");
+        }
+
+        #[test]
+        fn every_specter_card_is_published_before_style_labelling_whose_failure_never_pauses_engrave_and_resumes_next_run() {
+            let signed = crate::testdir::Signed::new("engrave-style-after");
+            let data = signed.data();
+            crate::db::set_manual_text(&data.conn().unwrap(), "C01-001", "Adım Deniz.\n\nİstanbul'da büyüdüm.", 2, 1).unwrap();
+            let ipc = crate::testdir::Ipc::new(&signed.state, tauri::generate_handler![]);
+            begin(&data, 1).unwrap();
+            stage_everything(&data);
+            job_with(&data, |j| j.retagged = true);
+            let published: Arc<Mutex<Vec<bool>>> = Arc::default();
+            let (seen, watched) = (Arc::clone(&published), Arc::clone(&data));
+            let (failing, _) = gateway_with(move |_| {
+                let conn = watched.conn().unwrap();
+                let cards = crate::specters::load(&conn).unwrap().specters.iter().all(|s| store::specter_card(&conn, s).unwrap().is_some());
+                crate::state::lock(&seen).push(cards && store::job(&conn).unwrap().is_none() && store::meta(&conn).unwrap().is_some());
+                None
+            });
+            run_now(&launched(&signed, &ipc, Some(failing)), 1);
+            let asked = crate::state::lock(&published).clone();
+            assert!(!asked.is_empty() && asked.iter().all(|p| *p), "the Style section asks nothing before the main card and every Specter card are published: {asked:?}");
+            assert!(store::job(&data.conn().unwrap()).unwrap().is_none(), "a failing Style section never pauses Engrave");
+            let shown = status(&data).unwrap();
+            assert_eq!(shown.phase, Phase::Done);
+            assert!(shown.card.is_some() && shown.missing_cards.is_empty(), "every Specter card is written");
+            assert!(shown.style_error.as_deref().is_some_and(|e| e.contains(&t_in(Lang::Tr, "core.engrave.style_section"))), "{:?}", shown.style_error);
+            assert!(shown.style.pending > 0);
+            assert!(!signed.state.engrave.styling(&data.profile_id) && !signed.state.engrave.running(&data.profile_id));
+
+            begin(&data, 2).unwrap();
+            stage_everything(&data);
+            job_with(&data, |j| j.retagged = true);
+            let (good, served) = gateway_with(|body| Some(Value::Object((1..=5).take_while(|n| body.contains(&format!("\\\"{n}\\\": [\\\"…\\\"]"))).map(|n| (n.to_string(), json!([]))).collect()).to_string()));
+            run_now(&launched(&signed, &ipc, Some(good)), 2);
+            let resumed = status(&data).unwrap();
+            assert_eq!(served.load(Ordering::SeqCst), 1, "the next run labels the remaining paragraphs in one call");
+            assert_eq!((resumed.phase, resumed.style.pending, resumed.style_error), (Phase::Done, 0, None));
+        }
+
+        #[test]
+        fn sampling_a_big_form_never_pauses_engrave_and_the_next_run_finishes_the_sample() {
+            let signed = crate::testdir::Signed::new("engrave-style-sampling");
+            let data = signed.data();
+            for chunk in super::super::style::tests::marked(1_500, 9).chunks(150) {
+                let id = crate::commands::common::new_id();
+                let when = crate::memory::resolve("2015", Some("1980-01-01")).unwrap();
+                crate::memory::set_manual_text(&data.conn().unwrap(), crate::memory::Book::Memories, &id, &when, &chunk.join("\n\n"), 3, 1).unwrap();
+            }
+            let ipc = crate::testdir::Ipc::new(&signed.state, tauri::generate_handler![]);
+            begin(&data, 1).unwrap();
+            stage_everything(&data);
+            job_with(&data, |j| j.retagged = true);
+            let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let counted = Arc::clone(&calls);
+            let (flaky, _) = gateway_with(move |body| if counted.fetch_add(1, Ordering::SeqCst) < 20 { super::super::style::tests::truthful(body) } else { None });
+            run_now(&launched(&signed, &ipc, Some(flaky)), 1);
+            let shown = status(&data).unwrap();
+            assert!(store::job(&data.conn().unwrap()).unwrap().is_none() && shown.phase == Phase::Done && shown.card.is_some() && shown.missing_cards.is_empty(), "the cards are published and Engrave is not paused");
+            assert!(shown.style_error.is_some() && shown.style.sampled == 0 && shown.style.labelled > 0 && shown.style.pending > 0, "{:?}", shown.style);
+            let first = shown.style.labelled;
+
+            begin(&data, 2).unwrap();
+            stage_everything(&data);
+            job_with(&data, |j| j.retagged = true);
+            let (good, served) = gateway_with(super::super::style::tests::truthful);
+            run_now(&launched(&signed, &ipc, Some(good)), 2);
+            let done = status(&data).unwrap();
+            assert_eq!((done.phase, done.style_error.clone(), done.style.sampled, done.style.pending), (Phase::Done, None, 1, 0));
+            assert_eq!(first + served.load(Ordering::SeqCst) * crate::style::store::BATCH, done.style.labelled, "the next run labels only what was missing");
+            assert!(done.style.labelled < 1_500 && done.style.needed == done.style.labelled, "{:?}", done.style);
         }
 
         #[test]

@@ -49,9 +49,8 @@ fn id_of(value: &Value) -> Option<String> {
     value.as_str().map(|s| s.trim().to_lowercase()).filter(|i| crate::profiles::is_valid_id(i))
 }
 
-fn refused<R: tauri::Runtime>(ctx: &Ctx<'_, R>, all: &[collective_protocol::rooms::Refusal]) -> CallToolResult {
-    let Ok(conn) = ctx.data.conn() else { return fail(crate::t!("core.collective.talk.unreachable")) };
-    let explained = rooms::explained(&conn, all);
+async fn refused<R: tauri::Runtime>(ctx: &Ctx<'_, R>, state: &AppState, all: &[collective_protocol::rooms::Refusal]) -> CallToolResult {
+    let Ok(explained) = rooms::explain(state, ctx.data, all).await else { return fail(crate::t!("core.collective.talk.unreachable")) };
     let people: Vec<Value> = explained.iter().map(|r| json!({ "id": r.peer, "name": r.name, "reason": r.reason, "text": r.text, "price": r.price_micro.map(credits), "needed": r.need_micro.map(credits) })).collect();
     let text = explained.iter().map(|r| r.text.clone()).collect::<Vec<_>>().join("\n");
     CallToolResult::error(vec![Content::text(json!({ "error": text, "refused": people, "sent_to": [] }).to_string())])
@@ -126,7 +125,7 @@ pub async fn open<R: tauri::Runtime>(ctx: &Ctx<'_, R>, state: &AppState, args: &
             let value = json!({ "chat_id": room.session_id, "room_id": room.id, "people": people_json(&conn, &present) });
             CallToolResult::success(vec![Content::text(value.to_string())])
         }
-        Ok(Changed::Refused(all)) => refused(ctx, &all),
+        Ok(Changed::Refused(all)) => refused(ctx, state, &all).await,
         Err(e) => fail(e.to_string()),
     };
     if result.is_error == Some(true) {
@@ -236,7 +235,7 @@ pub async fn ask<R: tauri::Runtime>(ctx: &Ctx<'_, R>, state: &AppState, args: &V
     }
     let outcome = rooms::ask(state, ctx.data, rooms::Asked { room: &room, to: &to, text: &message, files: &files, chat_message: None, voice: false, face: false }).await;
     let result = match outcome {
-        Ok(Outcome::Refused(all)) => refused(ctx, &all),
+        Ok(Outcome::Refused(all)) => refused(ctx, state, &all).await,
         Ok(Outcome::Sent(went)) => {
             let held: i64 = went.iter().map(|w| w.held_micro).sum();
             if let Some(chain) = chain.as_deref() {

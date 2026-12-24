@@ -91,7 +91,7 @@ const INERT = "cursor-not-allowed bg-transparent text-muted-foreground/60 ring-b
 
 function counts(status: EngraveStatus) {
   const stage = styleStage(status);
-  if (stage) return { done: formatInteger(stage.labelled), total: formatInteger(stage.total), percent: formatPercent(stylePercent(stage)), value: stylePercent(stage), stage: true };
+  if (stage) return { done: formatInteger(stage.labelled), total: formatInteger(stage.needed), percent: formatPercent(stylePercent(stage)), value: stylePercent(stage), stage: true };
   return { done: formatInteger(status.done), total: formatInteger(status.total), percent: formatPercent(engravePercent(status)), value: engravePercent(status), stage: false };
 }
 
@@ -99,13 +99,24 @@ function styleLines(status: EngraveStatus): string[] {
   const E = t.chat.engrave;
   const style = status.style;
   if (!style || style.total <= 0) return [];
-  return [E.styleLine(formatInteger(style.labelled), formatInteger(style.total)), style.skipped > 0 ? E.styleSkipped(formatInteger(style.skipped)) : null].filter((l): l is string => l !== null);
+  const line = style.needed < style.total ? E.styleSampleLine(formatInteger(style.labelled), formatInteger(style.needed), formatInteger(style.total)) : E.styleLine(formatInteger(style.labelled), formatInteger(style.total));
+  return [line, style.skipped > 0 ? E.styleSkipped(formatInteger(style.skipped)) : null].filter((l): l is string => l !== null);
+}
+
+function styleFailure(status: EngraveStatus): string | null {
+  return status.styleError ? t.chat.engrave.styleFailed(status.styleError) : null;
 }
 
 function StyleTip({ status }: { status: EngraveStatus }) {
   const lines = styleLines(status);
-  if (lines.length === 0) return null;
-  return <span className="mt-0.5 block text-muted-foreground tabular-nums">{lines.join(" · ")}</span>;
+  const failure = styleFailure(status);
+  if (lines.length === 0 && !failure) return null;
+  return (
+    <>
+      {lines.length > 0 && <span className="mt-0.5 block text-muted-foreground tabular-nums">{lines.join(" · ")}</span>}
+      {failure && <span className="mt-0.5 block text-warning [overflow-wrap:anywhere]">{failure}</span>}
+    </>
+  );
 }
 
 export function EngraveControl({ engrave, disabledReason }: { engrave: ReturnType<typeof useEngrave>; disabledReason: string | null }) {
@@ -146,10 +157,10 @@ export function EngraveControl({ engrave, disabledReason }: { engrave: ReturnTyp
   const working = status.phase === "running" || status.phase === "paused";
 
   let main: ReactNode;
-  if (status.phase === "running") {
+  if (status.phase === "running" || stage) {
     main = (
       <Tip content={<><span className="block">{runningLabel}</span>{!stage && <StyleTip status={status} />}</>}>
-        <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={value} aria-label={[runningLabel, ...(stage ? [] : styleLines(status))].join(". ")} tabIndex={0} className={cn(BASE, "min-w-[118px] justify-center bg-brand-violet/[0.08] text-foreground/90 tabular-nums ring-transparent")}>
+        <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={value} aria-label={[runningLabel, ...(stage ? [] : [...styleLines(status), styleFailure(status)])].filter(Boolean).join(". ")} tabIndex={0} className={cn(BASE, "min-w-[118px] justify-center bg-brand-violet/[0.08] text-foreground/90 tabular-nums ring-transparent")}>
           <ProgressOutline percent={value} paused={false} />
           <Loader2 className="size-3.5 animate-spin text-brand-cyan motion-reduce:animate-none" aria-hidden="true" />
           {stage && <span>{E.styleStage}</span>}
@@ -166,14 +177,13 @@ export function EngraveControl({ engrave, disabledReason }: { engrave: ReturnTyp
           type="button"
           disabled={blocked}
           onClick={() => void engrave.resume()}
-          aria-label={stage ? [E.pausedTitle, ...styleLines(status), E.resume].join(". ") : E.resumeLabel(done, total)}
+          aria-label={E.resumeLabel(done, total)}
           className={cn(BASE, "min-w-[118px] justify-center tabular-nums ring-transparent", blocked ? "cursor-not-allowed text-muted-foreground/70" : "cursor-pointer bg-warning/[0.08] text-warning hover:bg-warning/[0.14]")}
         >
           <ProgressOutline percent={value} paused />
           {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Play className="size-3.5" aria-hidden="true" />}
           <span>{E.resume}</span>
           <span className="opacity-60">·</span>
-          {stage && <span>{E.styleStage}</span>}
           <span>{E.progress(done, total)}</span>
         </button>
       </Tip>
@@ -188,7 +198,7 @@ export function EngraveControl({ engrave, disabledReason }: { engrave: ReturnTyp
           type="button"
           disabled={blocked}
           onClick={confirm}
-          aria-label={[title, stale ? staleText : null, when, ...styleLines(status), action].filter(Boolean).join(". ")}
+          aria-label={[title, stale ? staleText : null, when, ...styleLines(status), styleFailure(status), action].filter(Boolean).join(". ")}
           className={cn(
             ICON,
             stale

@@ -8,6 +8,7 @@ mod engram;
 mod gates_chat;
 mod gates_life;
 mod jobs;
+mod keepalive;
 mod liveness;
 mod login;
 mod made;
@@ -15,9 +16,11 @@ mod media;
 mod mirror;
 mod parity;
 mod protocol;
+mod rebinding;
 mod restart;
 mod screen;
 mod setup;
+mod stream;
 
 use serde_json::{json, Value};
 
