@@ -10385,7 +10385,7 @@
     "src/panel/desktop.ts:48"
    ],
    "rust": [
-    "desktop/tests/bridge.rs::notifications_go_through_the_system_and_permission_is_asked_once"
+    "desktop/tests/bridge.rs::notifications_go_through_the_system_in_plain_text_and_permission_is_asked_once"
    ],
    "vitest": [
     "tests/ui/panel.test.tsx::shows the approval warning and the connection state, and notifies while hidden",
@@ -10420,7 +10420,7 @@
     "src/panel/desktop.ts:48"
    ],
    "rust": [
-    "desktop/tests/bridge.rs::notifications_go_through_the_system_and_permission_is_asked_once"
+    "desktop/tests/bridge.rs::notifications_go_through_the_system_in_plain_text_and_permission_is_asked_once"
    ],
    "vitest": [
     "tests/ui/panel.test.tsx::shows the approval warning and the connection state, and notifies while hidden",
