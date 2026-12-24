@@ -13350,7 +13350,7 @@
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:55",
+     "at": "vite.config.ts:99",
      "has": "plugins:"
     },
     {
@@ -13442,7 +13442,7 @@
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:55",
+     "at": "vite.config.ts:99",
      "has": "plugins:"
     },
     {
@@ -18268,7 +18268,7 @@
    "text": "There is no day/night cycle on the space station.",
    "impl": [
     {
-     "at": "src/scene/stage.ts:49",
+     "at": "src/scene/stage.ts:50",
      "has": "const hemi"
     },
     {
