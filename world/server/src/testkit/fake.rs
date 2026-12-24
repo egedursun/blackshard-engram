@@ -389,6 +389,12 @@ impl Fake {
         }
     }
 
+    pub fn reassign(&self, key_id: &str, person: Option<&str>) {
+        for key in self.inner.keys.lock().unwrap().iter_mut().filter(|k| k.key_id == key_id) {
+            key.person_id = person.map(str::to_string);
+        }
+    }
+
     pub fn silence_models(&self, silent: bool) {
         self.inner.silent_models.store(silent, Ordering::SeqCst);
     }
