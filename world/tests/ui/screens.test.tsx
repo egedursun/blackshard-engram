@@ -11,7 +11,6 @@ import { cliAdd, NO_CONNECTIONS_POLL_MS } from "../../src/panel/login";
 import { DEV_COMMAND, offlineHelp } from "../../src/panel/offline";
 import { COACH_KEY } from "../../src/panel/status";
 import { STRINGS } from "../../src/panel/strings";
-import { contrast } from "../../src/scene/theme";
 import { seriousViolations } from "./axe";
 import { rig, SETUP, settle, snapshot } from "./rig";
 
@@ -219,19 +218,3 @@ describe("the needs icons", () => {
   });
 });
 
-describe("the main button", () => {
-  it("keeps BlackShard's exact gradient and hover, and the audit records its measured contrast", () => {
-    const world = readFileSync(join(ROOT, "src/ui/button.tsx"), "utf8");
-    const look = "bg-gradient-to-br from-brand-violet to-[color-mix(in_oklab,var(--brand-violet),var(--brand-cyan))] text-primary-foreground";
-    expect(world).toContain(look);
-    expect(world).toContain("hover:brightness-110");
-    const theme = readFileSync(join(ROOT, "src/ui/theme.css"), "utf8");
-    expect(theme).toContain("--brand-violet: #8b6cff;");
-    expect(theme).toContain("--brand-cyan: #22d3ee;");
-    expect(contrast("#ffffff", "#8b6cff")).toBeCloseTo(3.69, 1);
-    expect(contrast("#ffffff", "#70a3f8")).toBeCloseTo(2.53, 1);
-    const audit = readFileSync(join(ROOT, "docs/ux-audit.md"), "utf8");
-    expect(audit).toContain("3.69:1");
-    expect(audit).toContain("one decision");
-  });
-});

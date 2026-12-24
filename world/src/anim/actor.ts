@@ -1,6 +1,6 @@
 import type { Point } from "../layout";
 import type { BodyType } from "../character/outfit";
-import { blend, solve, type Frame, type Solved } from "./frame";
+import { blend, solve, toRoot, toWorld, type Frame, type Solved } from "./frame";
 import { IN_PLACE } from "./ekb";
 import { move } from "./kits";
 import { footPlants, pathOf, pathTrack, standing, walkAlong } from "./kits/kit";
@@ -65,6 +65,31 @@ function hipsAt(m: MoveDef, ctx: Ctx): number {
 
 export function samePosture(a: MoveDef, b: MoveDef, ctx: Ctx): boolean {
   return Math.abs(hipsAt(a, ctx) - hipsAt(b, ctx)) < POSTURE_GAP;
+}
+
+export const SETTLE = { seconds: 0.5, glide: 0.8, lift: 0.05, reach: 0.12, first: [0, 0.55] as [number, number], second: [0.45, 1] as [number, number] };
+
+function settle(from: Frame, out: Frame, target: Frame, dt: number): Frame {
+  if (!from.planted || target.planted || dt >= SETTLE.seconds || from.opacity < 1) return out;
+  const q = dt / SETTLE.seconds;
+  const start = (["L", "R"] as const).map((side) => (from.feet[side] ? toWorld(from, from.feet[side]!.p) : null));
+  const goal = (["L", "R"] as const).map((side) => (target.feet[side] ? toWorld(target, target.feet[side]!.p) : null));
+  const far = (i: number) => (start[i] && goal[i] ? Math.hypot(goal[i]![0] - start[i]![0], goal[i]![2] - start[i]![2]) : 0);
+  const order = far(0) >= far(1) ? [0, 1] : [1, 0];
+  const feet = { ...out.feet };
+  (["L", "R"] as const).forEach((side, i) => {
+    const a = start[i];
+    const g = goal[i];
+    const foot = target.feet[side];
+    if (!a || !g || !foot) return;
+    const w = order[0] === i ? SETTLE.first : SETTLE.second;
+    const k = Math.min(1, Math.max(0, (q - w[0]) / (w[1] - w[0])));
+    const u = smooth(Math.min(1, k / SETTLE.glide));
+    const lift = SETTLE.lift * Math.sin(Math.PI * k) * Math.min(1, far(i) / SETTLE.reach);
+    const p = toRoot(out, [a[0] + (g[0] - a[0]) * u, a[1] + (g[1] - a[1]) * smooth(k) + lift, a[2] + (g[2] - a[2]) * u]);
+    feet[side] = { ...foot, p };
+  });
+  return { ...out, feet };
 }
 
 export type ActorOptions = { robot?: boolean; start?: Origin; body?: BodyType };
@@ -225,9 +250,9 @@ export class Actor {
         out.heading = f.heading;
       }
       if (f.planted) out.feet = f.feet;
-      return out;
+      return settle(from, out, f, seg.kind === "play" ? t - seg.t0 : Infinity);
     }
-    return f;
+    return seg.kind === "play" && from ? settle(from, f, f, t - seg.t0) : f;
   }
 
   frameAt(t: number): Frame {

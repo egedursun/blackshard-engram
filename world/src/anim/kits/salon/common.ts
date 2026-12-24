@@ -1,4 +1,4 @@
-import type * as THREE from "three";
+import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
 import { DIM } from "../../../character/rig";
 import { forwardOf, rightOf, type Point } from "../../../layout";
@@ -218,4 +218,25 @@ export function stepTrack(t: number, spans: [number, number, number][]): { d: nu
     d = to;
   }
   return { d, moving: 0, back: 0 };
+}
+
+export const FADE = 0.15;
+
+export function fadeIn(t: number, at: number, span = FADE): number {
+  return sm(t, at, at + span);
+}
+
+export function standUp(stand: Frame, seat: Seat, k: number, t: number, front: number, split = 0.45): Frame {
+  const fw = forwardOf(seat.heading);
+  const pre = standing(seat.x + fw.x * front, seat.y + fw.y * front, seat.heading, t);
+  if (k >= split) return stepBetween(pre, stand, (k - split) / (1 - split));
+  return sitDown(stand, seat, COMMON.turnEnd + (COMMON.lowerEnd - COMMON.turnEnd) * (1 - k / split), t, front);
+}
+
+export function own(list: THREE.Object3D[]): void {
+  for (const o of list)
+    o.traverse((c) => {
+      const m = c as THREE.Mesh;
+      if (m.isMesh && !Array.isArray(m.material)) m.material = m.material.clone();
+    });
 }

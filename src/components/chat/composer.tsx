@@ -331,7 +331,7 @@ export function Composer({
           <button type="button" onClick={() => void cancelRecording()} aria-label={L.discardRecording} title={L.discardRecording} className="grid size-9 cursor-pointer place-items-center rounded-full text-muted-foreground outline-none ring-1 ring-inset ring-border transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring">
             <X className="size-4" />
           </button>
-          <button type="button" onClick={() => void finishRecording()} aria-label={L.transcribeAndSend} title={L.transcribeAndSend} className="grid size-9 cursor-pointer place-items-center rounded-full bg-gradient-to-br from-brand-violet to-brand-cyan text-white outline-none transition-[filter] hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring">
+          <button type="button" onClick={() => void finishRecording()} aria-label={L.transcribeAndSend} title={L.transcribeAndSend} className="grid size-9 cursor-pointer place-items-center rounded-full bg-gradient-to-br from-primary-from to-primary-to text-primary-foreground outline-none transition-[filter] hover:from-primary-hover-from hover:to-primary-hover-to focus-visible:ring-2 focus-visible:ring-ring">
             <Check className="size-4" />
           </button>
         </div>
@@ -399,7 +399,7 @@ export function Composer({
               disabled={!canSend}
               aria-label={sendLabel ?? L.send}
               title={sendLabel ?? L.send}
-              className={cn("h-9 shrink-0 cursor-pointer place-items-center rounded-xl bg-gradient-to-br from-brand-violet to-brand-cyan text-white outline-none transition-all hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:bg-none disabled:bg-accent disabled:text-muted-foreground disabled:hover:brightness-100", sendLabel ? "flex items-center gap-1.5 px-3 text-[12.5px] font-medium" : "grid w-9")}
+              className={cn("h-9 shrink-0 cursor-pointer place-items-center rounded-xl bg-gradient-to-br from-primary-from to-primary-to text-primary-foreground outline-none transition-all hover:from-primary-hover-from hover:to-primary-hover-to focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:bg-none disabled:bg-accent disabled:text-muted-foreground", sendLabel ? "flex items-center gap-1.5 px-3 text-[12.5px] font-medium" : "grid w-9")}
             >
               {sending ? <Loader2 className="size-4 animate-spin" /> : <ArrowUp className="size-[18px]" />}
               {sendLabel && <span>{sendLabel}</span>}

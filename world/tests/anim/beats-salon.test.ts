@@ -120,7 +120,7 @@ describe("salon beats (Ek B.1)", () => {
   it("fruit sits on the stool, takes fruit from the bowl, tosses and catches it, then eats", () => {
     const sit = DESK_SIT.steps.sit;
     const P = FRUIT.pick;
-    const pick = snap("fruit", FRUIT.enter * (sit + (1 - sit) * (P.take[1] + 0.02)));
+    const pick = snap("fruit", FRUIT.enter * (sit + (1 - sit) * (P.take[1] + 0.1)));
     expect(holding(pick, "fruit", "L", 0.15)).toBe(true);
     expect(pick.af.pose.hips[1]).toBeLessThan(-0.12);
     const [a, b] = FRUIT.toss[0];
@@ -197,24 +197,25 @@ describe("salon beats (Ek B.1)", () => {
     const wipe = snap("plants", loopAt("plants", (PLANTS.wipe[0] + PLANTS.wipe[1]) / 2 / PLANTS.loop));
     const plant = copiesOf("plant_wall")[0];
     const tip = palmWorld(wipe.af, "R");
-    expect(tip.z).toBeGreaterThan(plant.box[1] - 0.12);
+    const [x0, z0, x1, z1] = plant.box;
+    expect(Math.hypot(Math.max(x0 - tip.x, 0, tip.x - x1), Math.max(z0 - tip.z, 0, tip.z - z1))).toBeLessThan(0.12);
     expect(tip.y).toBeGreaterThan(1.1);
+    expect(holding(wipe, "spray", "L", 0.12)).toBe(true);
   });
 
   it("handheld throws a leg over the armchair arm and plays the small console", () => {
     const s = snap("handheld", loopAt("handheld", 0.5));
     expect(holding(s, "handheld", "L", 0.15)).toBe(true);
-    const chair = copiesOf("armchair")[0];
     const foot = joint(s, "foot.L");
-    expect(foot.x).toBeGreaterThan(chair.box[2] - 0.1);
-    expect(foot.y).toBeGreaterThan(0.15);
+    expect(foot.y).toBeGreaterThan(0.3);
+    expect(foot.z).toBeLessThan(s.af.y - 0.4);
     expect(faces(s)).toBe(true);
   });
 
   it("read picks a book from the shelf, reads it in the armchair and a cut book returns to the shelf by itself", () => {
     const taken = snap("read", READ.t.lift[1]);
     expect(holding(taken, "book", "R", 0.2)).toBe(true);
-    expect(visible(part(taken, "shelf.pick"))).toBe(false);
+    expect(visible(parts(taken, "shelf.stack").at(-1))).toBe(false);
     const reading = snap("read", loopAt("read", 0.3));
     expect(shown(reading, "open_book")).toBeTruthy();
     expect(reading.af.pose.hips[1]).toBeLessThan(-0.12);
@@ -224,7 +225,7 @@ describe("salon beats (Ek B.1)", () => {
     const m = move("read");
     const stop = loopAt("read", 0.5);
     const back = snap("read", stop + cutSeconds(m) + 0.05, { stop, cut: true });
-    expect(visible(part(back, "shelf.pick"))).toBe(true);
+    expect(visible(parts(back, "shelf.stack").at(-1))).toBe(true);
     expect(shown(back, "book")).toBeFalsy();
     expect(shown(back, "open_book")).toBeFalsy();
   });

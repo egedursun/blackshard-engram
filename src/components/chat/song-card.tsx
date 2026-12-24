@@ -121,7 +121,7 @@ function Player({ item }: { item: ArchiveItem }) {
           onClick={toggle}
           disabled={!src || failed}
           aria-label={playing ? C.pause(item.title) : C.play(item.title)}
-          className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full bg-gradient-to-br from-brand-violet to-brand-cyan text-white shadow-[0_0_18px_-4px_rgba(139,92,246,.7)] outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
+          className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full bg-gradient-to-br from-primary-from to-primary-to text-primary-foreground shadow-[0_0_18px_-4px_rgba(139,92,246,.7)] outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
         >
           {failed ? <VolumeX className="size-4" /> : playing ? <Pause className="size-4" /> : <Play className="size-4 translate-x-px" />}
         </button>

@@ -317,7 +317,7 @@ export function AudioPlayer({ url, name, size, className }: { url: string; name:
           onClick={toggle}
           disabled={failed}
           aria-label={on ? t.media.pauseAudio(name) : t.media.playAudio(name)}
-          className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full bg-gradient-to-br from-brand-violet to-brand-cyan text-white outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
+          className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full bg-gradient-to-br from-primary-from to-primary-to text-primary-foreground outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
         >
           {failed ? <VolumeX className="size-4" aria-hidden="true" /> : on ? <Pause className="size-4" aria-hidden="true" /> : <Play className="size-4 translate-x-px" aria-hidden="true" />}
         </button>
@@ -479,7 +479,7 @@ export function SongCard({ url, name, size, seconds }: { url: string; name: stri
           onClick={toggle}
           disabled={failed}
           aria-label={on ? t.media.pause(title) : t.media.play(title)}
-          className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full bg-gradient-to-br from-brand-violet to-brand-cyan text-white shadow-[0_0_18px_-4px_var(--brand-violet)] outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
+          className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full bg-gradient-to-br from-primary-from to-primary-to text-primary-foreground shadow-[0_0_18px_-4px_var(--brand-violet)] outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
         >
           {failed ? <VolumeX className="size-4" /> : on ? <Pause className="size-4" /> : <Play className="size-4 translate-x-px" />}
         </button>

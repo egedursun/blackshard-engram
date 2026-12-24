@@ -31,7 +31,7 @@ function Box({ state, onToggle, label }: { state: "on" | "off" | "mixed"; onTogg
       onClick={onToggle}
       className={cn(
         "grid size-[18px] shrink-0 cursor-pointer place-items-center rounded-[5px] ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-        state === "off" ? "bg-input ring-border hover:ring-muted-foreground/50" : "bg-brand-violet text-white ring-brand-violet",
+        state === "off" ? "bg-input ring-border hover:ring-muted-foreground/50" : "bg-primary-from text-primary-foreground ring-primary-from",
       )}
     >
       {state === "on" && <Check className="size-3" strokeWidth={3} />}

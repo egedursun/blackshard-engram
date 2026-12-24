@@ -127,6 +127,18 @@ describe("contrast", () => {
     }
   });
 
+  it("the obsidian table top stands at least 7:1 off the meeting floor and its rug, with crisp brand lines on it", () => {
+    const O = TONES.obsidian;
+    for (const tone of [O.body, O.violet, O.cyan]) {
+      expect(contrast(tone, FLOORS.gorusme), tone).toBeGreaterThanOrEqual(7);
+      expect(contrast(tone, RUG_TONES.meeting.color), tone).toBeGreaterThanOrEqual(5);
+      expect(contrast(tone, RUG_TONES.meeting.inner), tone).toBeGreaterThanOrEqual(5);
+      expect(contrast(tone, O.body), tone).toBeLessThan(1.2);
+    }
+    for (const line of [O.edge, O.ring, O.web, O.node]) expect(contrast(line, O.body), line).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(O.rim, O.body)).toBeGreaterThanOrEqual(2);
+  });
+
   it("the station hull is darker than every floor", () => {
     for (const [id, f] of floors) expect(luminance(STRUCTURE.hull), id).toBeLessThan(luminance(f) / 4);
   });

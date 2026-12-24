@@ -2,7 +2,7 @@ import type { Vec3 } from "../../../character/pose";
 import { IN_PLACE } from "../../ekb";
 import type { Frame, Held } from "../../frame";
 import { smooth } from "../../sequence";
-import { body, bump, clamp01, mark, ramp, vec } from "../kit";
+import { body, bump, clamp01, mark, num, ramp, vec } from "../kit";
 import type { Ctx, Info, Kit, MoveDef, Phase } from "../types";
 import { eased, mixV, origin, swing } from "./common";
 
@@ -10,11 +10,11 @@ export const AGENT = {
   enter: 0.7,
   exit: 0.7,
   loops: { agent_wait: 3.6, agent_stop: 2.8, parent_message: 2.7, agent_message: 2.6, agent_list: 2.6, agent_status: 2.4 },
-  wait: { scale: 1.6, from: [-1.5, 2.55, 1.7] as Vec3, over: [0, 2.15, 0.1] as Vec3, palm: [-0.08, 1.2, 0.32] as Vec3, fly: 1.3, open: 2.0, part: 0.09, spin: 7 },
+  wait: { scale: 2.0, from: [-1.5, 2.55, 1.7] as Vec3, over: [0, 2.15, 0.1] as Vec3, palm: [-0.08, 1.2, 0.32] as Vec3, fly: 1.3, open: 2.0, part: 0.09, turns: 1, settle: 0.6, swap: 0.16, end: 0.035 },
   stop: { palm: [-0.16, 1.5, 0.42] as Vec3 },
   send: { scale: 1.5, palm: [-0.1, 1.2, 0.32] as Vec3, flick: [-0.1, 1.42, 0.42] as Vec3, away: [-0.4, 2.4, 2.4] as Vec3, wave: [0.3, 1.66, 0.14] as Vec3, rise: 0.055 },
   cup: { scale: 1.5, palms: [0, 1.22, 0.3] as Vec3, toss: [0, 1.42, 0.42] as Vec3, away: [0.5, 2.3, 2.5] as Vec3, gap: 0.05 },
-  panel: { at: [0, 1.72, 0.38] as Vec3, rows: 5, row: 0.045, tileW: 0.105, tileH: 0.075 },
+  panel: { at: [-0.23, 1.44, 0.4] as Vec3, yaw: -0.5, tilt: 0.12, rows: 4, row: 0.066, top: 0.1, lift: 0.012, tileW: 0.158, tileH: 0.142, cols: 3, split: [0.15, 0.75] as [number, number], merge: 0.5 },
 };
 
 function lerp(a: Vec3, b: Vec3, k: number): Vec3 {
@@ -43,7 +43,7 @@ function agentMove(id: keyof typeof AGENT.loops, held: string | null, loop: (ctx
     placed: "origin",
     facing: "free",
     frame(ctx: Ctx, phase: Phase, t: number, info: Info) {
-      return eased(ctx, phase, t, AGENT.enter, AGENT.exit, (lt) => loop(ctx, lt, info));
+      return eased(ctx, phase, t, AGENT.enter, AGENT.exit, (lt) => loop(ctx, lt, info), info.stopped);
     },
   };
 }
@@ -54,15 +54,19 @@ const agentWait = agentMove("agent_wait", null, (ctx, t) => {
   const f = origin(ctx, t);
   const fly = smooth(clamp01(t / W.fly));
   const pod = arc(W.from, W.over, fly, 0.35);
-  const spin = t * W.spin;
+  const u = clamp01(t / W.open);
+  const spin = Math.PI * 2 * W.turns * (1 - (1 - u) * (1 - u));
+  const tilt = 0.25 * (1 - ramp(t, W.open - W.settle, W.open - W.swap));
   const open = ramp(t, W.open, W.open + 0.45);
+  const swap = ramp(t, W.open - W.swap, W.open);
   const shell = ramp(t, 0, 0.2) * (1 - ramp(t, W.open + 0.35, W.open + 0.7));
-  if (open < 0.001) f.held.push(prop(f, "capsule_green", pod, shell, [0, spin, 0.25], W.scale));
-  else {
-    f.held.push(prop(f, "capsule_cap_green", [pod[0] + W.part * open, pod[1], pod[2]], shell, [0, 0, -0.6 * open], W.scale));
-    f.held.push(prop(f, "capsule_cap_green", [pod[0] - W.part * open, pod[1], pod[2]], shell, [0, Math.PI, -0.6 * open], W.scale));
-    f.held.push(prop(f, "flash_green", pod, Math.sin(Math.PI * open) * 0.8, [0, 0, 0], 0.4 + open));
+  if (swap < 0.999) f.held.push(prop(f, "capsule_green", pod, shell * (1 - swap), [0, spin, tilt], W.scale));
+  if (swap > 0.001) {
+    const gap = W.end * W.scale + W.part * open;
+    f.held.push(prop(f, "capsule_cap_green", [pod[0] + gap, pod[1], pod[2]], shell * swap, [0, 0, -0.6 * open], W.scale));
+    f.held.push(prop(f, "capsule_cap_green", [pod[0] - gap, pod[1], pod[2]], shell * swap, [0, Math.PI, -0.6 * open], W.scale));
   }
+  if (open > 0.001) f.held.push(prop(f, "flash_green", pod, Math.sin(Math.PI * open) * 0.8, [0, 0, 0], 0.4 + open));
   const fall = ramp(t, W.open + 0.25, W.open + 0.95);
   const card = ramp(t, W.open + 0.2, W.open + 0.4) * (1 - ramp(t, L - 0.45, L - 0.05));
   if (card > 0.001) f.held.push(prop(f, "report_card", arc(W.over, [W.palm[0], W.palm[1] + 0.05, W.palm[2]], fall, 0.05), card, [0.5, 0, 0]));
@@ -134,26 +138,54 @@ const agentMessage = agentMove("agent_message", "capsule_blue", (ctx, t) => {
   return f;
 });
 
-function panel(f: Frame, t: number, L: number): number {
-  const open = ramp(t, 0, 0.2) * (1 - ramp(t, L - 0.2, L));
+type Axes = { u: Vec3; v: Vec3; n: Vec3 };
+
+function axes(): Axes {
   const P = AGENT.panel;
-  f.held.push(prop(f, "holo_panel", P.at, Math.max(open, 0.35), [0.05, 0, 0]));
-  f.look = { p: body(f, P.at), w: 0.9 };
-  return open;
+  const sy = Math.sin(P.yaw);
+  const cy = Math.cos(P.yaw);
+  const sx = Math.sin(P.tilt);
+  const cx = Math.cos(P.tilt);
+  return { u: [cy, 0, -sy], v: [sy * sx, cx, cy * sx], n: [sy * cx, -sx, cy * cx] };
+}
+
+function onPanel(u: number, v: number, d = 0): Vec3 {
+  const P = AGENT.panel;
+  const A = axes();
+  return [0, 1, 2].map((i) => P.at[i] + A.u[i] * u + A.v[i] * v + A.n[i] * d) as Vec3;
+}
+
+function screen(f: Frame, kind: string, u: number, v: number, d: number, opacity: number, scale = 1): void {
+  const P = AGENT.panel;
+  f.held.push(prop(f, kind, onPanel(u, v, d), opacity, [P.tilt, P.yaw, 0], scale));
+}
+
+function panel(f: Frame, opacity: number): void {
+  screen(f, "holo_panel", 0, 0, 0, opacity);
+  f.look = { p: body(f, onPanel(0, 0.02)), w: 0.75 };
 }
 
 const agentList = agentMove("agent_list", null, (ctx, t) => {
   const P = AGENT.panel;
   const L = AGENT.loops.agent_list;
   const f = origin(ctx, t);
-  const open = panel(f, t, L);
+  panel(f, 1);
+  const out = 1 - ramp(t, L - 0.4, L - 0.08);
   for (let i = 0; i < P.rows; i++) {
-    const show = ramp(t, 0.15 + i * 0.18, 0.35 + i * 0.18) * open;
-    if (show > 0.001) f.held.push(prop(f, "holo_row", [P.at[0], P.at[1] + 0.09 - i * P.row, P.at[2] - 0.01], show, [0.05, 0, 0]));
+    const show = ramp(t, 0.15 + i * 0.22, 0.4 + i * 0.22) * out;
+    if (show > 0.001) screen(f, "holo_row", 0.012 + 0.02 * (1 - show), P.top - i * P.row, -P.lift, show);
   }
-  const row = clamp01((t - 0.3) / 1.8) * (P.rows - 1);
-  const finger: Vec3 = [P.at[0] - 0.09, P.at[1] + 0.09 - row * P.row, P.at[2] - 0.07];
-  f.hands.R = { p: body(f, swing("R", finger, bump(t, 0.05, L - 0.02, L - 1.1))), w: 1, elbow: [-1, -1, -0.3], wrist: [0.2, 0, 0.3] };
+  const row = num(t, [
+    [0.35, 0],
+    [0.75, 0],
+    [1.05, 1],
+    [1.35, 2],
+    [1.65, 3],
+  ]);
+  const finger = onPanel(-0.2, P.top - row * P.row, -0.05);
+  const point = bump(t, 0.1, L - 0.05, L - 1.0);
+  f.hands.R = { p: body(f, swing("R", finger, point)), w: 1, elbow: [-1, -0.9, -0.2], wrist: [0.1, 0, 0.35] };
+  f.look = { p: body(f, onPanel(-0.04, P.top - row * P.row * point)), w: 0.75 };
   return f;
 });
 
@@ -161,23 +193,25 @@ const agentStatus = agentMove("agent_status", null, (ctx, t) => {
   const P = AGENT.panel;
   const L = AGENT.loops.agent_status;
   const f = origin(ctx, t);
-  const open = panel(f, t, L);
+  const split = ramp(t, P.split[0], P.split[1]) * (1 - ramp(t, L - P.merge, L - 0.05));
+  panel(f, 1 - 0.8 * split);
+  const gapU = P.tileW + 0.008;
+  const gapV = P.tileH + 0.008;
   for (let r = 0; r < 2; r++)
-    for (let c = 0; c < 3; c++) {
-      const i = r * 3 + c;
-      const show = ramp(t, 0.15 + i * 0.07, 0.35 + i * 0.07) * open;
-      if (show <= 0.001) continue;
-      const cx = P.at[0] + (1 - c) * P.tileW;
-      const cy = P.at[1] + (0.5 - r) * P.tileH;
-      f.held.push(prop(f, "holo_tile", [cx, cy, P.at[2] - 0.008], show, [0.05, 0, 0]));
-      const dx = Math.sin(t * 2.4 + i * 1.7) * P.tileW * 0.3;
-      const dy = Math.cos(t * 1.9 + i * 2.3) * P.tileH * 0.25;
-      f.held.push(prop(f, "holo_dot", [cx + dx, cy + dy, P.at[2] - 0.014], show, [0.05, 0, 0]));
+    for (let c = 0; c < P.cols; c++) {
+      const i = r * P.cols + c;
+      const tu = (c - 1) * gapU * split;
+      const tv = (0.5 - r) * gapV * split;
+      const s = 0.45 + 0.55 * split;
+      screen(f, "holo_view", tu, tv, -0.004, split, s);
+      const pan = Math.sin(t * (1.3 + 0.3 * i) + i * 1.9);
+      const bob = Math.sin(t * (2.1 + 0.2 * i) + i * 0.7);
+      screen(f, "holo_dot", tu + pan * P.tileW * 0.28 * s, tv + (0.004 + bob * 0.012) * s, -0.008, split * (0.55 + 0.45 * (1 - Math.abs(pan))), s);
     }
-  const spread = 0.02 * Math.sin((t / L) * Math.PI * 2);
-  const hold = bump(t, 0.05, L - 0.02, L - 1.1);
-  f.hands.L = { p: body(f, swing("L", [0.2 + spread, P.at[1] - 0.1, P.at[2] - 0.06], hold)), w: 1, elbow: [1, -1, -0.3], wrist: [0, 0, -0.4] };
-  f.hands.R = { p: body(f, swing("R", [-0.2 - spread, P.at[1] - 0.1, P.at[2] - 0.06], hold)), w: 1, elbow: [-1, -1, -0.3], wrist: [0, 0, 0.4] };
+  const spread = 0.2 * split;
+  const hold = bump(t, 0.05, L - 0.02, L - 0.9);
+  f.hands.L = { p: body(f, swing("L", onPanel(0.05 + spread, -0.1, -0.06), hold)), w: 1, elbow: [1, -1, -0.3], wrist: [0, 0, -0.4] };
+  f.hands.R = { p: body(f, swing("R", onPanel(-0.05 - spread, -0.1, -0.06), hold)), w: 1, elbow: [-1, -1, -0.3], wrist: [0, 0, 0.4] };
   return f;
 });
 
