@@ -117,7 +117,7 @@ export function CitationLink({ href, title, children }: { href: string; title: s
       target="_blank"
       rel="noopener noreferrer nofollow"
       title={title ? `${title} · ${host(href)}` : href}
-      className="mx-0.5 inline-flex max-w-full translate-y-[-1px] cursor-pointer items-center gap-1 rounded-full bg-brand-cyan/10 px-2 py-px align-baseline text-[12.5px] leading-5 font-medium text-brand-cyan ring-1 ring-inset ring-brand-cyan/25 transition-colors hover:bg-brand-cyan/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      className="ml-0.5 inline-flex max-w-full translate-y-[-1px] cursor-pointer items-center gap-1 rounded-full bg-brand-cyan/10 px-2 py-px align-baseline text-[12.5px] leading-5 font-medium text-brand-cyan ring-1 ring-inset ring-brand-cyan/25 transition-colors hover:bg-brand-cyan/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >
       <Globe className="size-3 shrink-0" aria-hidden="true" />
       <span className="[overflow-wrap:anywhere]">{children}</span>
