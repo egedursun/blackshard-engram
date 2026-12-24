@@ -608,6 +608,43 @@ fn seed(sc: &Scene, name: &'static str, source: &'static str, forced: bool, engi
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_cut_step_still_carries_its_count_and_exit_code() {
+    let sc = scene(lively(1000, 10)).await;
+    quiet(&sc).await;
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let shell = json!({ "output": "x".repeat(500), "exit_code": 2 }).to_string();
+    let web: Vec<Value> = (0..6)
+        .map(|i| json!({ "title": format!("Sayfa {i}"), "url": format!("https://ornek.org/{i}"), "snippet": "y".repeat(220) }))
+        .collect();
+    let web = json!({ "query": "fener", "results": web }).to_string();
+    let hits: Vec<Value> = (0..5)
+        .map(|i| json!({ "id": format!("r{i}"), "kind": "memory", "text": "z".repeat(200) }))
+        .collect();
+    let memory = json!({ "results": hits }).to_string();
+    for (call, name, result) in [("s", "shell_run", &shell), ("w", "web_search", &web), ("m", "memory_search", &memory)] {
+        sc.fake
+            .tool_start(&job, call, name, json!({ "query": "fener", "command": "ls" }))
+            .await
+            .unwrap();
+        sc.fake.tool_end(&job, call, name, "done", result).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+    let (_, page) = get(&sc, "/api/activity?names=shell_run,web_search,memory_search").await;
+    let records = page["records"].as_array().unwrap();
+    let pick = |name: &str| records.iter().find(|r| r["name"] == name).unwrap().clone();
+    for name in ["shell_run", "web_search", "memory_search"] {
+        let r = pick(name);
+        assert_eq!(r["shortened"], true, "{name}");
+        assert!(serde_json::from_str::<Value>(r["result"].as_str().unwrap()).is_err(), "{name} is cut");
+    }
+    assert_eq!(pick("shell_run")["summary"], json!({ "count": null, "exit_code": 2 }));
+    assert_eq!(pick("web_search")["summary"], json!({ "count": 6, "exit_code": null }));
+    assert_eq!(pick("memory_search")["summary"], json!({ "count": 5, "exit_code": null }));
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn the_activity_record_filters_sorts_pages_searches_turkish_and_gives_whole_rows_by_id() {
     let sc = scene(lively(1000, 10)).await;
     quiet(&sc).await;
