@@ -21,6 +21,7 @@ export type WorldProbe = {
   flights?: number;
   scene?: Scene;
   fx?: Record<string, number>;
+  face?: { angle: number; hidden: boolean; shown: boolean; at: number };
 };
 
 declare global {
