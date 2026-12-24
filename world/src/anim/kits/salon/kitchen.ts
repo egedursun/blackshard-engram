@@ -288,7 +288,7 @@ export function synthFx(live: Live) {
   const water = live.parts("synth.water");
   const tap = live.parts("glow.tap");
   const w = live.place.w - 0.02;
-  const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 1, 10), fxMat("#22d3ee", 1.1, 0.8));
+  const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 1, 10), fxMat("#22d3ee", 1.6, 0.9));
   stream.name = "fx.stream";
   stream.position.set(w / 2 - 0.16, 0, live.place.d / 2 - 0.05 - 0.06);
   live.overlay.add(stream);
@@ -378,7 +378,7 @@ export function coffeeFx(live: Live) {
   stream.name = "fx.coffee.stream";
   live.overlay.add(stream);
   const steam = [0, 1, 2].map(() => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 8), fxMat("#ffffff", 0.4, 0.35));
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 8), fxMat("#c4b5fd", 0.9, 0.55));
     m.name = "fx.steam";
     m.castShadow = false;
     live.overlay.add(m);

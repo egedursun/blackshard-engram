@@ -187,11 +187,11 @@ function scanFx(live: Live) {
   glow.rotation.x = Math.PI / 2;
   glow.name = "fx.scan.ring";
   live.overlay.add(glow);
-  const sheet = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.08, 40, 1, true), fxMat("#a8ecf5", 1.2, 0.25));
+  const sheet = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.08, 40, 1, true), fxMat("#22d3ee", 1.4, 0.45));
   sheet.name = "fx.scan.sheet";
   (sheet.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
   live.overlay.add(sheet);
-  const line = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.022, 0.014), fxMat("#22d3ee", 4.5, 0.34));
+  const line = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.022, 0.014), fxMat("#22d3ee", 4.5, 0.8));
   line.name = "fx.scan.line";
   live.overlay.add(line);
   const lineSign = (() => {

@@ -7211,7 +7211,7 @@
      "has": "read: [\"bookshelf\", \"armchair\","
     },
     {
-     "at": "src/anim/kits/salon/multistop.ts:491",
+     "at": "src/anim/kits/salon/multistop.ts:499",
      "has": "stops:"
     }
    ],
@@ -16877,7 +16877,7 @@
      "has": "pub(crate) fn life_job_came"
     },
     {
-     "at": "src/anim/kits/salon/multistop.ts:483",
+     "at": "src/anim/kits/salon/multistop.ts:491",
      "has": "id: \"read\","
     },
     {
@@ -19124,7 +19124,7 @@
      "has": "\"id\": \"read\""
     },
     {
-     "at": "src/anim/kits/salon/multistop.ts:483",
+     "at": "src/anim/kits/salon/multistop.ts:491",
      "has": "id: \"read\","
     }
    ],
@@ -20435,7 +20435,7 @@
      "has": "\"id\": \"find_people\""
     },
     {
-     "at": "src/anim/kits/library/hologram.ts:125",
+     "at": "src/anim/kits/library/hologram.ts:127",
      "has": "id: \"find_people\","
     }
    ],
@@ -20467,7 +20467,7 @@
      "has": "\"id\": \"read_person\""
     },
     {
-     "at": "src/anim/kits/library/hologram.ts:187",
+     "at": "src/anim/kits/library/hologram.ts:189",
      "has": "id: \"read_person\","
     }
    ],
@@ -20499,7 +20499,7 @@
      "has": "\"id\": \"speaker_set\""
     },
     {
-     "at": "src/anim/kits/library/hologram.ts:222",
+     "at": "src/anim/kits/library/hologram.ts:224",
      "has": "id: \"speaker_set\","
     }
    ],
@@ -20531,7 +20531,7 @@
      "has": "\"id\": \"person_update\""
     },
     {
-     "at": "src/anim/kits/library/hologram.ts:252",
+     "at": "src/anim/kits/library/hologram.ts:254",
      "has": "id: \"person_update\","
     }
    ],
@@ -22536,7 +22536,7 @@
      "has": "\"id\": \"agent_run\""
     },
     {
-     "at": "src/anim/kits/robots.ts:353",
+     "at": "src/anim/kits/robots.ts:364",
      "has": "id: \"agent_run\","
     },
     {
@@ -22936,7 +22936,7 @@
      "has": "export const HACKER_MOVES"
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:855",
+     "at": "src/anim/kits/command/hacker.ts:856",
      "has": "case \"shell_run\": {"
     }
    ],
@@ -22973,7 +22973,7 @@
      "has": "export const HACKER_MOVES"
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:869",
+     "at": "src/anim/kits/command/hacker.ts:870",
      "has": "case \"shell_output\": {"
     }
    ],
@@ -23010,7 +23010,7 @@
      "has": "export const HACKER_MOVES"
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:881",
+     "at": "src/anim/kits/command/hacker.ts:882",
      "has": "case \"shell_stop\": {"
     }
    ],
@@ -23047,7 +23047,7 @@
      "has": "export const HACKER_MOVES"
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:888",
+     "at": "src/anim/kits/command/hacker.ts:889",
      "has": "case \"file_view\": {"
     }
    ],
@@ -23084,7 +23084,7 @@
      "has": "export const HACKER_MOVES"
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:904",
+     "at": "src/anim/kits/command/hacker.ts:905",
      "has": "case \"file_create\": {"
     }
    ],
@@ -23121,7 +23121,7 @@
      "has": "export const HACKER_MOVES"
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:913",
+     "at": "src/anim/kits/command/hacker.ts:914",
      "has": "case \"file_str_replace\": {"
     }
    ],
@@ -23158,7 +23158,7 @@
      "has": "export const HACKER_MOVES"
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:924",
+     "at": "src/anim/kits/command/hacker.ts:925",
      "has": "case \"file_insert\": {"
     }
    ],
@@ -23195,7 +23195,7 @@
      "has": "export const HACKER_MOVES"
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:934",
+     "at": "src/anim/kits/command/hacker.ts:935",
      "has": "case \"file_move\": {"
     }
    ],
@@ -23232,7 +23232,7 @@
      "has": "export const HACKER_MOVES"
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:946",
+     "at": "src/anim/kits/command/hacker.ts:947",
      "has": "case \"file_delete\": {"
     }
    ],
@@ -23269,7 +23269,7 @@
      "has": "export const HACKER_MOVES"
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:953",
+     "at": "src/anim/kits/command/hacker.ts:954",
      "has": "case \"file_open\": {"
     }
    ],
@@ -23306,7 +23306,7 @@
      "has": "export const HACKER_MOVES"
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:962",
+     "at": "src/anim/kits/command/hacker.ts:963",
      "has": "case \"computer\": {"
     }
    ],
@@ -23343,7 +23343,7 @@
      "has": "export const HACKER_MOVES"
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:972",
+     "at": "src/anim/kits/command/hacker.ts:973",
      "has": "case \"web_search\": {"
     }
    ],
@@ -23380,7 +23380,7 @@
      "has": "export const HACKER_MOVES"
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:989",
+     "at": "src/anim/kits/command/hacker.ts:990",
      "has": "case \"web_fetch\": {"
     }
    ],
