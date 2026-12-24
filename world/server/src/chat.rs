@@ -497,13 +497,25 @@ impl App {
             }
             None => Vec::new(),
         };
-        json!({
+        let mut body = json!({
             "model": self.rules.model,
             "stream": true,
             "stream_options": { "include_usage": true },
             "metadata": { "world_job": world_job, "world_kind": kind.as_str() },
             "messages": list,
-        })
+        });
+        self.speak_as(world, &mut body);
+        body
+    }
+
+    pub fn speak_as(&self, world: i64, body: &mut Value) {
+        let db = self.db();
+        if store::world(&db, world).ok().flatten().is_some_and(|w| w.person_id.is_some()) {
+            return;
+        }
+        if let Ok(Some(name)) = store::speaker(&db, world) {
+            body["user"] = json!(name);
+        }
     }
 
     pub fn note_tokens(&self, world: i64, job: &str, usage: Option<&Value>) {

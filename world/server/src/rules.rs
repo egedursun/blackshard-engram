@@ -328,6 +328,7 @@ pub const RESTING_ON: [&str; 2] = ["tezgah", "sarj"];
 pub const FILES_DIR: &str = "files";
 pub const FILES_ROUTE: &str = "/api/files/";
 pub const BLACKSHARD_FILES: &str = "/v1/files/";
+pub const SPEAKER_MAX_CHARS: usize = 80;
 pub const SELF_SOURCE: &str = "self";
 pub const NONE_AFFECTED: &str = "none";
 pub const PROFILE_URI: &str = "blackshard://profile";
