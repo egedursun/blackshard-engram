@@ -131,7 +131,7 @@ function Header({ docked, listOpen, onToggleList }: { docked: boolean; listOpen:
         </span>
       )}
       {editingSpeaker ? (
-        <SpeakerField speaker={speaker} onSave={c.setSpeaker} onDone={() => c.editSpeaker(false)} compact autoFocus className="min-w-0 flex-1" />
+        <SpeakerField speaker={speaker} name={engramName === "Engram" ? "" : engramName} onSave={c.setSpeaker} onDone={() => c.editSpeaker(false)} compact autoFocus className="min-w-0 flex-1" />
       ) : renaming !== null && renaming === selected ? (
         <TitleEdit key={renaming} id={renaming} title={shown} />
       ) : (
@@ -186,7 +186,7 @@ function Fresh() {
       {name && <p className="mt-1 text-[12.5px] font-medium text-brand-lavender">{aboutEngram(engram, lang, c.now())}</p>}
       <p className="mt-3 max-w-[360px] text-[13px] leading-6 text-muted-foreground text-balance">{name ? tr("freshWrite") : tr("freshHint")}</p>
       {name && <p className="mt-1 max-w-[360px] text-[12px] leading-5 text-muted-foreground/80 text-balance">{tr("freshHint")}</p>}
-      {keyPerson ? <KeyPersonNote className="mt-6" /> : <SpeakerField speaker={speaker} onSave={c.setSpeaker} className="mt-6" />}
+      {keyPerson ? <KeyPersonNote className="mt-6" /> : <SpeakerField speaker={speaker} name={name} onSave={c.setSpeaker} className="mt-6" />}
       <div className="mt-7 w-full">
         <Suggestions title={tr("starters")} items={STARTERS.map((k) => tr(k))} onPick={(text) => c.startWith(text)} />
       </div>

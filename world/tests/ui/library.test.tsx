@@ -6,7 +6,7 @@ import { ControllerContext, usePanel } from "../../src/panel/hooks";
 import { LibraryButton } from "../../src/panel/library";
 import { LangContext } from "../../src/ui/i18n";
 import { seriousViolations } from "./axe";
-import { rig, settle } from "./rig";
+import { rig, settle, snapshot } from "./rig";
 
 const NOW = Date.now();
 
@@ -109,6 +109,13 @@ describe("the library of everything the agent made", () => {
     expect(tabs(dialog)).toEqual(["Writing2", "Drawings1", "Songs1"]);
     expect(within(dialog).getByRole("searchbox", { name: "Search what it made" })).toBeTruthy();
     expect(dialog.querySelector("[data-library-row=artifact]")!.textContent).toContain("Document · 12 lines · Version 3");
+  });
+
+  it("names the engram when its name is known", async () => {
+    stub();
+    const { r, dialog } = await open();
+    act(() => r.push(snapshot({ world: { world_id: 1, name: "Deniz", open: true, reason: null } })));
+    expect(within(dialog).getByText("Deniz senin için ne ürettiyse burada")).toBeTruthy();
   });
 
   it("searches again after a short pause and says when nothing matches", async () => {

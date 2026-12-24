@@ -98,6 +98,6 @@ describe("who is writing", () => {
     await settle();
     const fresh = r.$("[data-fresh]")!;
     expect(fresh.querySelector("[data-speaker-field]")).toBeNull();
-    expect(fresh.querySelector("[data-key-person]")!.textContent).toBe("Kime aitBu anahtarın ait olduğu, Kişiler'deki kişi. Onu kullanan uygulama hangi adı verirse versin, ikiz bu anahtarı kullananı bu kişi sayar.");
+    expect(fresh.querySelector("[data-key-person]")!.textContent).toBe("Kime aitBu anahtarın ait olduğu, Kişiler'deki kişi. Onu kullanan uygulama hangi adı verirse versin, ajanın bu anahtarı kullananı bu kişi sayar.");
   });
 });

@@ -527,6 +527,7 @@ export const STRINGS = {
   listenListening: { tr: "Dinliyor…", en: "Listening…" },
   tasksTitle: { tr: "Görevler", en: "Tasks" },
   tasksHint: { tr: "Ajanın üstlendiği işler. Durumlarını BlackShard'da değiştirebilirsin.", en: "The work your agent has taken on. You can change their status in BlackShard." },
+  tasksHintNamed: { tr: "{name} bir işi üstlendiğinde burada görünür. Durumunu BlackShard'da değiştirebilirsin.", en: "The work {name} has taken on. You can change its status in BlackShard." },
   tasksActive: { tr: "Süren", en: "Ongoing" },
   tasksAll: { tr: "Tümü", en: "All" },
   tasksNone: { tr: "Henüz bir görev yok.", en: "No tasks yet." },

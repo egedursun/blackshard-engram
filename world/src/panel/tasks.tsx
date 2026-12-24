@@ -7,6 +7,7 @@ import { LoadError } from "../ui/load-error";
 import { Segmented } from "../ui/segmented";
 import { Delayed, ListSkeleton } from "../ui/skeleton";
 import { cn } from "../ui/utils";
+import { nameOf } from "./engram";
 import { useController, usePanel, useTr } from "./hooks";
 import { relative, type Key } from "./strings";
 
@@ -36,6 +37,7 @@ function TasksDialog({ onClose }: { onClose: () => void }) {
   const now = c.now();
   const [tasks, setTasks] = useState<TaskItem[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const name = usePanel(nameOf);
   const [view, setView] = useState<"active" | "all">("active");
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -61,7 +63,7 @@ function TasksDialog({ onClose }: { onClose: () => void }) {
             </span>
             <div className="min-w-0 flex-1">
               <DialogTitle className="text-[15px] leading-6">{tr("tasksTitle")}</DialogTitle>
-              <DialogDescription className="text-[12px]">{tr("tasksHint")}</DialogDescription>
+              <DialogDescription className="text-[12px]">{name ? tr("tasksHintNamed", { name }) : tr("tasksHint")}</DialogDescription>
             </div>
           </div>
           <div className="border-b border-border/60 px-6 py-3">

@@ -14,6 +14,7 @@ import { ArtifactSourceProvider, ArtifactViewer, KindIcon, sourceFormat, type Ar
 import { IconButton } from "../ui/chat/controls";
 import { ChatImage, formatClock, MediaProvider, SongCard } from "../ui/chat/media";
 import { artifactUrl } from "./client";
+import { nameOf } from "./engram";
 import { useController, usePanel } from "./hooks";
 import { listMade, madeFileUrl, madeSource, madeWhere, type MadeArtifact, type MadeDrawing, type MadeKind, type MadeSong } from "./library-api";
 
@@ -107,9 +108,32 @@ const SOURCE: ArtifactSource = {
   exportUrl: (id, format) => artifactUrl(id, format, true),
 };
 
+const NAMED = {
+  tr: (name: string) => ({
+    hint: `${name} senin için ne ürettiyse burada`,
+    empty: {
+      artifacts: `${name} senin için bir mektup, liste ya da hikâye yazdığında burada birikir.`,
+      drawings: `${name} senin için bir şey çizdiğinde burada birikir.`,
+      songs: `${name} senin için bir şarkı yaptığında burada birikir.`,
+    },
+  }),
+  en: (name: string) => ({
+    hint: `Everything ${name} has made for you`,
+    empty: {
+      artifacts: `When ${name} writes you a letter, a list or a story, it gathers here.`,
+      drawings: `When ${name} draws something for you, it gathers here.`,
+      songs: `When ${name} makes you a song, it gathers here.`,
+    },
+  }),
+};
+
 function useWords(): Words {
   const lang = usePanel((p) => p.ui.lang);
-  return WORDS[lang] ?? WORDS.en;
+  const name = usePanel(nameOf);
+  return useMemo(() => {
+    const base = WORDS[lang] ?? WORDS.en;
+    return name ? { ...base, ...NAMED[lang === "tr" ? "tr" : "en"](name) } : base;
+  }, [lang, name]);
 }
 
 function useLangCode(): "tr" | "en" {

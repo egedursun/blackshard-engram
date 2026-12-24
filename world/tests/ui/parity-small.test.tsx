@@ -80,6 +80,7 @@ describe("the agent's tasks", () => {
       act(() => fireEvent.click(within(dialog).getByRole("radio", { name: /Tümü/ })));
       expect(r.$$("[data-task]")).toHaveLength(2);
       expect(within(dialog).queryAllByRole("button", { name: /Bitti|İptal/ })).toHaveLength(0);
+      expect(dialog.textContent).toContain("Ajanın üstlendiği işler.");
     } finally {
       globalThis.fetch = original;
     }
@@ -107,6 +108,14 @@ describe("the empty conversation", () => {
     expect(r.sent).toContainEqual({ type: "send", text: "Yarınki işlerimi birlikte planlayalım" });
     expect((r.$("[data-composer] textarea") as HTMLTextAreaElement).value).toBe("");
     expect(await seriousViolations()).toEqual([]);
+  });
+
+  it("speaks of the engram by name where the screen talks about the agent", async () => {
+    const r = await rig({ conversations: [] });
+    r.push(snapshot({ world: { world_id: 1, name: "Deniz", open: true, reason: null } }));
+    expect(r.$("[data-speaker-hint]")!.textContent).toBe("Söylersen Deniz bu konuşmayı seninle yaptığını hatırlar; sana özel anıları yalnızca sana açar.");
+    act(() => r.c.setLang("en"));
+    expect(r.$("[data-speaker-hint]")!.textContent).toBe("If you say who you are, Deniz remembers this conversation as one with you and keeps what you share for you alone.");
   });
 
   it("gives small icon buttons a 44 px touch area", async () => {
