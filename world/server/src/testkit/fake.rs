@@ -126,6 +126,7 @@ pub struct Turn {
     pub progress_hold: Option<Arc<Notify>>,
     pub pictures: Vec<(usize, Vec<FakePicture>)>,
     pub holds: Vec<(usize, Arc<Notify>)>,
+    pub stream: Option<(usize, u64)>,
 }
 
 #[derive(Clone, Debug)]
@@ -448,6 +449,18 @@ async fn collective_settings(State(inner): State<Arc<Inner>>, headers: HeaderMap
 fn chunk(delta: Value, finish: Value) -> String {
     let body = json!({ "id": "chatcmpl-fake", "object": "chat.completion.chunk", "created": 1764900000, "model": "blackshard", "choices": [{ "index": 0, "delta": delta, "finish_reason": finish }] });
     format!("data: {body}\n\n")
+}
+
+async fn send_text(tx: &mpsc::UnboundedSender<String>, text: &str, stream: Option<(usize, u64)>) {
+    let Some((size, gap)) = stream.filter(|(size, _)| *size > 0) else {
+        let _ = tx.send(chunk(json!({ "content": text }), Value::Null));
+        return;
+    };
+    let chars: Vec<char> = text.chars().collect();
+    for piece in chars.chunks(size) {
+        let _ = tx.send(chunk(json!({ "content": piece.iter().collect::<String>() }), Value::Null));
+        tokio::time::sleep(Duration::from_millis(gap)).await;
+    }
 }
 
 impl Inner {
@@ -1741,7 +1754,7 @@ impl Fake {
         let middle = turn.answer.char_indices().nth(turn.answer.chars().count() / 2).map(|(i, _)| i).unwrap_or(0);
         let (first, second) = (&turn.answer[..middle], &turn.answer[middle..]);
         if !first.is_empty() {
-            let _ = tx.send(chunk(json!({ "content": first }), Value::Null));
+            send_text(&tx, first, turn.stream).await;
         }
         if let Some(pause) = &turn.pause {
             tokio::select! {
@@ -1778,7 +1791,7 @@ impl Fake {
             _ => {}
         }
         if !second.is_empty() {
-            let _ = tx.send(chunk(json!({ "content": second }), Value::Null));
+            send_text(&tx, second, turn.stream).await;
         }
         if !turn.files.is_empty() {
             let base = self.inner.base.lock().unwrap().clone();
