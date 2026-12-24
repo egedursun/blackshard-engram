@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { AlarmClock, BookText, Boxes, Cable, Check, Coffee, Footprints, HeartPulse, Languages, Loader2, MessagesSquare, Network, RotateCcw, Undo2, UserRound, Volume2, type LucideIcon } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { AlarmClock, Check, Footprints, HeartPulse, Loader2, MessagesSquare, Moon, Network, Palette, RotateCcw, Timer, Undo2, Volume2, type LucideIcon } from "lucide-react";
 
 import type { PersonSettings, Preferences, PreferencesPatch, SettingsPatch, WakeUnit } from "../protocol";
 import { Alert } from "../ui/alert";
@@ -8,15 +8,13 @@ import { InlineError } from "../ui/inline-error";
 import { Tip } from "../ui/tip";
 import { Button } from "../ui/button";
 import { ValueRow } from "../ui/copy-value";
-import { Choice, Field, Stepper } from "../ui/fields";
+import { Choice, Field, Group, Note, NumberControl, Row, Stepper, ToggleRow } from "../ui/fields";
 import { LoadError } from "../ui/load-error";
 import { Delayed, PanelSkeleton } from "../ui/skeleton";
 import { Segmented } from "../ui/segmented";
 import { SettingsShell, type SettingsTab } from "../ui/settings-shell";
-import { Toggle } from "../ui/toggle";
 import { cn } from "../ui/utils";
-import { falls } from "../life/format";
-import { band, lifePatch } from "../life/settings";
+import { band, lifePatch, needStep, shortDuration } from "../life/settings";
 import { label as lifeLabel } from "../life/words";
 import { character } from "../settings/character";
 import { ApiError } from "./client";
@@ -29,26 +27,22 @@ import { say, type Key } from "./strings";
 type Person = PersonSettings;
 type Edits = { settings: Person; prefs: Preferences };
 
-type Tab = "movement" | "items" | "needs" | "life" | "wake" | "memory" | "chats" | "sound" | "character" | "language" | "listen" | "connections";
+type Tab = "movement" | "needs" | "life" | "memory" | "look" | "connections";
 
-type Group = "life" | "chat" | "look" | "server";
+type Section = "life" | "chat" | "server";
 
-const GROUP_LABEL: Record<Group, Key> = { life: "groupLife", chat: "groupChat", look: "groupLook", server: "sectionServer" };
+const GROUP_LABEL: Record<Section, Key> = { life: "groupLife", chat: "groupChat", server: "sectionServer" };
 
-const TABS: { key: Tab; label: Key; icon: LucideIcon; group: Group }[] = [
-  { key: "movement", label: "tabMovement", icon: Footprints, group: "life" },
-  { key: "items", label: "tabItems", icon: Boxes, group: "life" },
-  { key: "needs", label: "tabNeeds", icon: HeartPulse, group: "life" },
-  { key: "life", label: "tabLife", icon: Coffee, group: "life" },
-  { key: "wake", label: "tabWake", icon: AlarmClock, group: "life" },
-  { key: "memory", label: "tabMemory", icon: BookText, group: "chat" },
-  { key: "chats", label: "tabChats", icon: MessagesSquare, group: "chat" },
-  { key: "sound", label: "tabSound", icon: Volume2, group: "look" },
-  { key: "character", label: "tabCharacter", icon: UserRound, group: "look" },
-  { key: "language", label: "tabLanguage", icon: Languages, group: "look" },
-  { key: "listen", label: "tabListen", icon: Network, group: "server" },
-  { key: "connections", label: "connections", icon: Cable, group: "server" },
+const TABS: { key: Tab; label: Key; body: Key; icon: LucideIcon; group: Section }[] = [
+  { key: "movement", label: "tabMovement", body: "tabMovementBody", icon: Footprints, group: "life" },
+  { key: "needs", label: "tabNeeds", body: "tabNeedsBody", icon: HeartPulse, group: "life" },
+  { key: "life", label: "tabLife", body: "tabLifeBody", icon: AlarmClock, group: "life" },
+  { key: "memory", label: "tabMemory", body: "tabMemoryBody", icon: MessagesSquare, group: "chat" },
+  { key: "look", label: "tabLook", body: "tabLookBody", icon: Palette, group: "chat" },
+  { key: "connections", label: "tabServer", body: "tabServerBody", icon: Network, group: "server" },
 ];
+
+export const TAB_ALIAS: Record<string, Tab> = { items: "movement", wake: "life", chats: "memory", sound: "look", character: "look", language: "look", listen: "connections" };
 
 const UNITS: [WakeUnit, Key][] = [
   ["minute", "unitMinute"],
@@ -58,48 +52,51 @@ const UNITS: [WakeUnit, Key][] = [
   ["month", "unitMonth"],
 ];
 
+const EVERY: Record<WakeUnit, [Key, Key]> = {
+  minute: ["everyMinute", "everyMinuteOne"],
+  hour: ["everyHour", "everyHourOne"],
+  day: ["everyDay", "everyDayOne"],
+  week: ["everyWeek", "everyWeekOne"],
+  month: ["everyMonth", "everyMonthOne"],
+};
+
+export const HOUSE_SPAN_SECONDS_AT = { seconds: 30, speed: 2 };
+export const COPIES_MAX = 4;
+
 export const NEED_DEFAULT_MINUTES: Record<string, number> = { hunger: 120, thirst: 60, sleep: 480, hygiene: 360, oral: 180, toilet: 60, movement: 240 };
 
 export const DEFAULTS = {
   walk_mode: "walk" as const,
   walk_speed: 2,
-  copies: 4,
+  copies: COPIES_MAX,
   forced_below: 10,
   leisure: true,
   leisure_gap_min: 1,
   leisure_gap_max: 3,
   wake: { enabled: true, every: 5, unit: "minute" as WakeUnit, quiet_from: 22, quiet_to: 9 },
   summary_every: 5,
-  context_tokens: 200_000,
+  context_tokens: 1_000_000,
   show_app_chats: false,
   body: null,
   sound: true,
 };
 
-const RESETTABLE: Tab[] = ["movement", "items", "needs", "life", "wake", "memory", "chats", "sound", "character"];
+const RESETTABLE: Tab[] = ["movement", "needs", "life", "memory", "look"];
 
 export function restored(tab: Tab, e: Edits): Edits {
   const s = e.settings;
   const D = DEFAULTS;
   switch (tab) {
     case "movement":
-      return { ...e, settings: { ...s, walk_mode: D.walk_mode, walk_speed: D.walk_speed } };
-    case "items":
-      return { ...e, settings: { ...s, copies: D.copies } };
+      return { ...e, settings: { ...s, walk_mode: D.walk_mode, walk_speed: D.walk_speed, copies: D.copies } };
     case "needs":
       return { ...e, settings: { ...s, forced_below: D.forced_below, needs: s.needs?.map((n) => ({ ...n, minutes: NEED_DEFAULT_MINUTES[n.need] ?? n.minutes })) } };
     case "life":
-      return { ...e, settings: { ...s, leisure: D.leisure, leisure_gap_min: D.leisure_gap_min, leisure_gap_max: D.leisure_gap_max } };
-    case "wake":
-      return { ...e, settings: { ...s, wake: { ...D.wake } } };
+      return { ...e, settings: { ...s, leisure: D.leisure, leisure_gap_min: D.leisure_gap_min, leisure_gap_max: D.leisure_gap_max, wake: { ...D.wake } } };
     case "memory":
-      return { ...e, settings: { ...s, summary_every: D.summary_every, context_tokens: D.context_tokens } };
-    case "chats":
-      return { ...e, settings: { ...s, show_app_chats: D.show_app_chats } };
-    case "sound":
-      return { ...e, prefs: { ...e.prefs, sound: D.sound } };
-    case "character":
-      return { ...e, settings: { ...s, body: D.body } };
+      return { ...e, settings: { ...s, summary_every: D.summary_every, context_tokens: D.context_tokens, show_app_chats: D.show_app_chats } };
+    case "look":
+      return { settings: { ...s, body: D.body }, prefs: { ...e.prefs, sound: D.sound } };
     default:
       return e;
   }
@@ -131,18 +128,22 @@ function diff<T extends object>(before: T, after: T): Partial<T> {
 const METER = { ok: "bg-gradient-to-r from-brand-violet to-brand-cyan", mid: "bg-warning", low: "bg-destructive" };
 const METER_TEXT = { ok: "text-muted-foreground", mid: "text-warning", low: "text-destructive" };
 
-function NeedMeter({ label, value }: { label: string; value: number }) {
+function NeedRow({ label, value, now, rate, children }: { label: string; value: number; now: string; rate: string; children: ReactNode }) {
   const tone = band(value);
   const pct = Math.max(0, Math.min(100, value));
   return (
-    <div data-need-meter={tone}>
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="text-[12px] text-muted-foreground">{label}</span>
-        <span className={cn("text-[12px] font-medium tabular-nums", METER_TEXT[tone])}>{Math.round(value)} / 100</span>
+    <div data-stepper data-need-row className="grid grid-cols-[132px_minmax(0,1fr)_164px] items-center gap-x-6 px-4 py-3">
+      <div className="min-w-0">
+        <p className="truncate text-[13px] font-medium text-foreground/90">{label}</p>
+        <p className={cn("text-[11.5px] tabular-nums", METER_TEXT[tone])}>{now}</p>
       </div>
-      <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value)} className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
-        <div className={cn("h-full rounded-full transition-[width] duration-500 ease-out", METER[tone])} style={{ width: `${pct}%` }} />
+      <div className="min-w-0">
+        <div data-need-meter={tone} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value)} className="h-1.5 overflow-hidden rounded-full bg-muted">
+          <div className={cn("h-full rounded-full transition-[width] duration-500 ease-out", METER[tone])} style={{ width: `${pct}%` }} />
+        </div>
+        <p data-effect className="mt-1.5 text-[11.5px] text-muted-foreground tabular-nums">{rate}</p>
       </div>
+      {children}
     </div>
   );
 }
@@ -156,6 +157,10 @@ function LifePending() {
   );
 }
 
+function hour(n: number, lang: "tr" | "en"): string {
+  return `${String(n).padStart(2, "0")}${lang === "tr" ? "." : ":"}00`;
+}
+
 function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits: (next: Edits) => void }) {
   const c = useController();
   const tr = useTr();
@@ -163,133 +168,214 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
   const s = edits.settings;
   const p = edits.prefs;
   const L = s.continuity_limits;
+  const locale = lang === "tr" ? "tr-TR" : "en-US";
+  const num = (n: number) => n.toLocaleString(locale);
   const setS = (patch: Partial<Person>) => setEdits({ ...edits, settings: { ...s, ...patch } });
   const setP = (patch: Partial<Preferences>) => setEdits({ ...edits, prefs: { ...p, ...patch } });
   switch (tab) {
-    case "movement":
+    case "movement": {
+      const span = Math.round((HOUSE_SPAN_SECONDS_AT.seconds * HOUSE_SPAN_SECONDS_AT.speed) / s.walk_speed);
+      const rest = COPIES_MAX - s.copies;
       return (
-        <div className="space-y-7">
+        <div className="space-y-8">
           <Field title={tr("walkMode")} description={tr("walkModeHint")}>
             <div role="radiogroup" aria-label={tr("walkMode")} className="grid grid-cols-2 gap-2.5">
-              <Choice selected={s.walk_mode === "walk"} onSelect={() => setS({ walk_mode: "walk" })} title={tr("walk")} note={tr("walkNote")} />
-              <Choice selected={s.walk_mode === "teleport"} onSelect={() => setS({ walk_mode: "teleport" })} title={tr("teleport")} note={tr("teleportNote")} />
+              <Choice selected={s.walk_mode === "walk"} onSelect={() => setS({ walk_mode: "walk" })} title={tr("walk")} note={tr("walkNote")} meta={<Footprints className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />} />
+              <Choice selected={s.walk_mode === "teleport"} onSelect={() => setS({ walk_mode: "teleport" })} title={tr("teleport")} note={tr("teleportNote")} meta={<Timer className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />} />
             </div>
           </Field>
-          <Stepper label={tr("walkSpeed")} hint={tr("walkSpeedHint")} unit={tr("walkSpeedUnit")} value={s.walk_speed} min={0.5} max={5} step={0.1} decimals={1} onChange={(v) => setS({ walk_speed: v })} />
+          <Field title={tr("speedItems")} description={tr("speedItemsHint")}>
+            <Group>
+              <Stepper label={tr("walkSpeed")} hint={tr("walkSpeedHint")} unit={tr("walkSpeedUnit")} effect={tr("walkSpeedEffect", { s: span })} value={s.walk_speed} min={0.5} max={5} step={0.1} decimals={1} onChange={(v) => setS({ walk_speed: v })} />
+              <Stepper label={tr("copies")} hint={tr("copiesHint")} unit={tr("copiesUnit")} effect={rest === 0 ? tr("copiesAll") : s.copies === 1 ? tr("copiesOne") : tr("copiesEffect", { n: s.copies, rest })} value={s.copies} min={1} max={COPIES_MAX} onChange={(v) => setS({ copies: v })} />
+            </Group>
+          </Field>
         </div>
       );
-    case "items":
-      return <Stepper label={tr("copies")} hint={tr("copiesHint")} value={s.copies} min={1} max={4} onChange={(v) => setS({ copies: v })} />;
-    case "needs":
+    }
+    case "needs": {
       if (!s.needs || !s.life_limits) return <LifePending />;
+      const limits = s.life_limits;
+      const forced = s.forced_below ?? 0;
+      const words = { day: tr("durDay"), hour: tr("durHour"), minute: tr("durMinute") };
+      const rate = (minutes: number) => (6000 / minutes).toLocaleString(locale, { maximumFractionDigits: minutes > 600 ? 1 : 0 });
       return (
-        <div className="space-y-7">
-          <Field title={tr("tabNeeds")} description={tr("needsHint")}>
-            <div className="grid gap-2.5">
-              {s.needs.map((n) => (
-                <Stepper
-                  key={n.need}
-                  label={tr("needMinutes", { need: lifeLabel("need", n.need, lang) })}
-                  hint={falls(n.minutes, lang)}
-                  top={<NeedMeter label={lifeLabel("need", n.need, lang)} value={n.value} />}
-                  value={n.minutes}
-                  min={s.life_limits!.minutes_min}
-                  max={s.life_limits!.minutes_max}
-                  onChange={(v) => setS({ needs: s.needs!.map((x) => (x.need === n.need ? { ...x, minutes: v } : x)) })}
-                />
-              ))}
-            </div>
+        <div className="space-y-8">
+          <Field title={tr("needsRunDown")} description={tr("needsHint")}>
+            <Group data-needs>
+              <div aria-hidden="true" className="grid grid-cols-[132px_minmax(0,1fr)_164px] gap-x-6 bg-foreground/[0.02] px-4 py-2 text-[11px] font-medium tracking-[0.04em] text-muted-foreground uppercase">
+                <span>{tr("needCol")}</span>
+                <span>{tr("needNowCol")}</span>
+                <span className="text-center">{tr("needFallCol")}</span>
+              </div>
+              {s.needs.map((n) => {
+                const name = lifeLabel("need", n.need, lang);
+                return (
+                  <NeedRow key={n.need} label={name} value={n.value} now={tr("needNow", { n: Math.round(n.value) })} rate={tr("needRate", { n: rate(n.minutes) })}>
+                    <NumberControl
+                      label={name}
+                      format={(v) => shortDuration(v, words)}
+                      move={needStep}
+                      value={n.minutes}
+                      min={limits.minutes_min}
+                      max={limits.minutes_max}
+                      onChange={(v) => setS({ needs: s.needs!.map((x) => (x.need === n.need ? { ...x, minutes: v } : x)) })}
+                    />
+                  </NeedRow>
+                );
+              })}
+              <Note icon={<Timer />}>{tr("needRange", { min: shortDuration(limits.minutes_min, words), max: shortDuration(limits.minutes_max, words) })}</Note>
+            </Group>
           </Field>
-          <Stepper label={tr("forcedBelow")} hint={tr("forcedBelowHint")} value={s.forced_below ?? 0} min={0} max={s.life_limits.forced_below_max} onChange={(v) => setS({ forced_below: v })} />
+          <Field title={tr("urgentTitle")} description={tr("urgentHint")}>
+            <Group>
+              <Stepper label={tr("forcedBelow")} hint={tr("forcedBelowHint")} unit={tr("pointsUnit")} effect={forced === 0 ? tr("forcedOff") : tr("forcedEffect", { n: forced })} value={forced} min={0} max={limits.forced_below_max} onChange={(v) => setS({ forced_below: v })} />
+            </Group>
+          </Field>
         </div>
       );
-    case "life":
-      if (s.leisure === undefined || !s.life_limits) return <LifePending />;
-      return (
-        <div className="space-y-5">
-          <Toggle checked={s.leisure} onChange={(v) => setS({ leisure: v })} label={tr("leisure")} description={tr("leisureHint")} />
-          <div className="grid gap-2.5">
-            <Stepper label={tr("leisureGapMin")} value={s.leisure_gap_min ?? 1} min={s.life_limits.gap_min} max={s.life_limits.gap_max} disabled={!s.leisure} invalid={problems(edits).life !== undefined} onChange={(v) => setS({ leisure_gap_min: v })} />
-            <Stepper label={tr("leisureGapMax")} value={s.leisure_gap_max ?? 3} min={s.life_limits.gap_min} max={s.life_limits.gap_max} disabled={!s.leisure} invalid={problems(edits).life !== undefined} onChange={(v) => setS({ leisure_gap_max: v })} />
-          </div>
-          <InlineError message={problems(edits).life ? tr("gapOrder") : null} />
-        </div>
-      );
-    case "wake": {
+    }
+    case "life": {
       const w = s.wake;
       const setW = (patch: Partial<typeof w>) => setS({ wake: { ...w, ...patch } });
+      const bad = problems(edits).life !== undefined;
+      const [many, one] = EVERY[w.unit];
       return (
-        <div className="space-y-7">
-          <Toggle checked={w.enabled} onChange={(v) => setW({ enabled: v })} label={tr("wake")} description={tr("wakeHint")} />
-          <Stepper label={tr("wakeEvery")} value={w.every} min={1} max={L.wake_every_max} disabled={!w.enabled} onChange={(v) => setW({ every: v })} />
-          <Field title={tr("wakeUnit")}>
-            <Segmented<WakeUnit> value={w.unit} onChange={(unit) => setW({ unit })} label={tr("wakeUnit")} fill options={UNITS.map(([unit, label]) => ({ value: unit, label: tr(label) }))} />
+        <div className="space-y-8">
+          <Field title={tr("leisureTitle")} description={tr("leisureTitleHint")}>
+            {s.leisure === undefined || !s.life_limits ? (
+              <LifePending />
+            ) : (
+              <>
+                <Group data-leisure>
+                  <ToggleRow checked={s.leisure} onChange={(v) => setS({ leisure: v })} label={tr("leisure")} description={tr("leisureHint")} />
+                  <Stepper label={tr("leisureGapMin")} hint={tr("gapMinHint")} unit={tr("minutesUnit")} value={s.leisure_gap_min ?? 1} min={s.life_limits.gap_min} max={s.life_limits.gap_max} disabled={!s.leisure} invalid={bad} onChange={(v) => setS({ leisure_gap_min: v })} />
+                  <Stepper label={tr("leisureGapMax")} hint={tr("gapMaxHint")} unit={tr("minutesUnit")} value={s.leisure_gap_max ?? 3} min={s.life_limits.gap_min} max={s.life_limits.gap_max} disabled={!s.leisure} invalid={bad} onChange={(v) => setS({ leisure_gap_max: v })} />
+                  {s.leisure && !bad && <Note icon={<Timer />}>{tr("gapEffect", { min: s.leisure_gap_min ?? 1, max: s.leisure_gap_max ?? 3 })}</Note>}
+                </Group>
+                <InlineError message={bad ? tr("gapOrder") : null} className="mt-2" />
+              </>
+            )}
+          </Field>
+          <Field title={tr("wakeTitle")} description={tr("wakeTitleHint")}>
+            <Group data-wake>
+              <ToggleRow checked={w.enabled} onChange={(v) => setW({ enabled: v })} label={tr("wake")} description={tr("wakeRule", { days: L.wake_recent_days })} />
+              <Stepper label={tr("wakeEvery")} hint={tr("wakeEveryHint")} unit={tr(UNITS.find(([u]) => u === w.unit)![1]).toLocaleLowerCase(locale)} value={w.every} min={1} max={L.wake_every_max} disabled={!w.enabled} onChange={(v) => setW({ every: v })} />
+              <Row label={tr("wakeUnit")} hint={tr("wakeUnitHint")} disabled={!w.enabled}>
+                <Segmented<WakeUnit> value={w.unit} onChange={(unit) => setW({ unit })} label={tr("wakeUnit")} disabled={!w.enabled} options={UNITS.map(([unit, label]) => ({ value: unit, label: tr(label) }))} />
+              </Row>
+              <Note icon={<AlarmClock />}>{w.enabled ? tr(w.every === 1 ? one : many, { n: w.every }) : tr("wakeOff")}</Note>
+            </Group>
           </Field>
           <Field title={tr("quietHours")} description={tr("quietHoursHint")}>
-            <div className="grid gap-2.5">
-              <Stepper label={tr("quietFrom")} value={w.quiet_from} min={0} max={L.hour_max} onChange={(v) => setW({ quiet_from: v })} />
-              <Stepper label={tr("quietTo")} value={w.quiet_to} min={0} max={L.hour_max} onChange={(v) => setW({ quiet_to: v })} />
-            </div>
-            <p data-quiet className="text-[12px] text-muted-foreground tabular-nums">{w.quiet_from === w.quiet_to ? tr("quietSame") : tr("hours", { from: String(w.quiet_from).padStart(2, "0"), to: String(w.quiet_to).padStart(2, "0") })}</p>
+            <Group data-quiet-hours>
+              <Stepper label={tr("quietFrom")} hint={tr("quietFromHint")} unit={tr("hourUnit")} effect={hour(w.quiet_from, lang)} value={w.quiet_from} min={0} max={L.hour_max} disabled={!w.enabled} onChange={(v) => setW({ quiet_from: v })} />
+              <Stepper label={tr("quietTo")} hint={tr("quietToHint")} unit={tr("hourUnit")} effect={hour(w.quiet_to, lang)} value={w.quiet_to} min={0} max={L.hour_max} disabled={!w.enabled} onChange={(v) => setW({ quiet_to: v })} />
+              <Note icon={<Moon />} data-quiet="">
+                {!w.enabled ? tr("quietOff") : w.quiet_from === w.quiet_to ? tr("quietSame") : tr("quietRange", { from: hour(w.quiet_from, lang), to: hour(w.quiet_to, lang) })}
+              </Note>
+            </Group>
           </Field>
         </div>
       );
     }
     case "memory":
       return (
-        <div className="grid gap-2.5">
-          <Stepper label={tr("summaryEvery")} hint={tr("summaryEveryHint")} value={s.summary_every} min={L.summary_every_min} max={L.summary_every_max} onChange={(v) => setS({ summary_every: v })} />
-          <Stepper label={tr("contextSize")} hint={tr("contextSizeHint")} value={s.context_tokens} min={L.context_tokens_min} max={L.context_tokens_max} step={50_000} onChange={(v) => setS({ context_tokens: v })} />
+        <div className="space-y-8">
+          <Field title={tr("memoryTitle")} description={tr("memoryTitleHint")}>
+            <Group>
+              <Stepper
+                label={tr("summaryEvery")}
+                hint={tr("summaryEveryHint")}
+                unit={tr("answersUnit")}
+                effect={tr(s.summary_every === 1 ? "summaryEffectOne" : "summaryEffect", { n: s.summary_every, idle: L.summary_idle_minutes })}
+                value={s.summary_every}
+                min={L.summary_every_min}
+                max={L.summary_every_max}
+                onChange={(v) => setS({ summary_every: v })}
+              />
+              <Stepper
+                label={tr("contextSize")}
+                hint={tr("contextSizeHint")}
+                unit={tr("tokenUnit")}
+                effect={tr("contextEffect", { at: num(Math.round((s.context_tokens * L.compaction_percent) / 100)), cut: L.compact_percent })}
+                value={s.context_tokens}
+                min={L.context_tokens_min}
+                max={L.context_tokens_max}
+                step={50_000}
+                onChange={(v) => setS({ context_tokens: v })}
+              />
+            </Group>
+          </Field>
+          <Field title={tr("appChatsTitle")} description={tr("appChatsTitleHint")}>
+            <Group>
+              <ToggleRow checked={s.show_app_chats} onChange={(v) => setS({ show_app_chats: v })} label={tr("showAppChats")} description={tr("showAppChatsHint")} />
+            </Group>
+          </Field>
+          {s.database_bytes !== undefined && (
+            <Field title={tr("storageTitle")} description={tr("storageHint")}>
+              <Group>
+                <Row label={tr("storageSize")} hint={tr("storageSizeHint")}>
+                  <span data-database-bytes className="inline-flex h-9 w-[164px] items-center justify-center rounded-lg bg-foreground/[0.04] text-[13px] font-medium tabular-nums text-foreground ring-1 ring-inset ring-border/60">
+                    {tr("megabytes", { n: (s.database_bytes / 1_048_576).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}
+                  </span>
+                </Row>
+              </Group>
+            </Field>
+          )}
         </div>
       );
-    case "chats":
-      return <Toggle checked={s.show_app_chats} onChange={(v) => setS({ show_app_chats: v })} label={tr("showAppChats")} description={tr("showAppChatsHint")} />;
-    case "sound":
+    case "look":
       return (
-        <div className="space-y-4">
-          <Toggle checked={p.sound} onChange={(v) => setP({ sound: v })} label={tr("sound")} description={tr("soundHint")} />
-          <Button variant="secondary" size="sm" disabled={!p.sound} onClick={() => sounds.preview("received")}>
-            <Volume2 /> {tr("soundTest")}
-          </Button>
+        <div className="space-y-8">
+          <Field title={tr("character")} description={tr("characterHint")}>
+            <div role="radiogroup" aria-label={tr("character")} className="grid grid-cols-3 gap-2.5">
+              <Choice selected={s.body === null} onSelect={() => setS({ body: null })} title={tr("fromProfile")} note={tr("fromProfileNote")} />
+              <Choice selected={s.body === "female"} onSelect={() => setS({ body: "female" })} title={tr("female")} />
+              <Choice selected={s.body === "male"} onSelect={() => setS({ body: "male" })} title={tr("male")} />
+            </div>
+          </Field>
+          <Field title={tr("soundTitle")} description={tr("soundTitleHint")}>
+            <Group>
+              <ToggleRow checked={p.sound} onChange={(v) => setP({ sound: v })} label={tr("sound")} description={tr("soundHint")} />
+              <Row label={tr("soundTest")} disabled={!p.sound}>
+                <Button variant="secondary" size="sm" disabled={!p.sound} onClick={() => sounds.preview("received")} className="w-[164px]">
+                  <Volume2 /> {tr("soundTest")}
+                </Button>
+              </Row>
+            </Group>
+          </Field>
+          <Field title={tr("tabLanguage")} description={tr("languageHint")}>
+            <div role="radiogroup" aria-label={tr("tabLanguage")} className="grid grid-cols-2 gap-2.5">
+              <Choice selected={lang === "tr"} onSelect={() => c.setLang("tr")} title="Türkçe" note={lang === "tr" ? tr("languageNow") : undefined} />
+              <Choice selected={lang === "en"} onSelect={() => c.setLang("en")} title="English" note={lang === "en" ? tr("languageNow") : undefined} />
+            </div>
+          </Field>
         </div>
-      );
-    case "character":
-      return (
-        <Field title={tr("character")} description={tr("characterHint")}>
-          <div role="radiogroup" aria-label={tr("character")} className="grid gap-2.5">
-            <Choice selected={s.body === null} onSelect={() => setS({ body: null })} title={tr("fromProfile")} note={tr("fromProfileNote")} />
-            <Choice selected={s.body === "female"} onSelect={() => setS({ body: "female" })} title={tr("female")} />
-            <Choice selected={s.body === "male"} onSelect={() => setS({ body: "male" })} title={tr("male")} />
-          </div>
-        </Field>
-      );
-    case "language":
-      return (
-        <Field title={tr("tabLanguage")} description={tr("languageHint")}>
-          <div role="radiogroup" aria-label={tr("tabLanguage")} className="grid grid-cols-2 gap-2.5">
-            <Choice selected={lang === "tr"} onSelect={() => c.setLang("tr")} title="Türkçe" />
-            <Choice selected={lang === "en"} onSelect={() => c.setLang("en")} title="English" />
-          </div>
-        </Field>
       );
     default:
       return null;
   }
 }
 
-function ServerTab({ tab }: { tab: Tab }) {
+function ServerTab() {
   const tr = useTr();
   const setup = usePanel((p) => p.ui.setup);
   if (!setup) return null;
-  if (tab === "listen")
-    return (
-      <div className="space-y-3">
-        <ValueRow label={tr("listenAddress")} value={setup.listen} />
-        <ValueRow label={tr("mcpAddress")} value={setup.mcp_url} nowrap />
-        <p className="text-[12.5px] leading-5 text-muted-foreground">{tr("listenHint")}</p>
-      </div>
-    );
-  return <Connections />;
+  return (
+    <div className="space-y-8">
+      <Field title={tr("tabListen")} description={tr("listenTitleHint")}>
+        <div data-listen className="space-y-2">
+          <ValueRow label={tr("listenAddress")} value={setup.listen} />
+          <ValueRow label={tr("mcpAddress")} value={setup.mcp_url} nowrap />
+          <p className="pt-1 text-[12px] leading-5 text-muted-foreground">{tr("listenHint")}</p>
+        </div>
+      </Field>
+      <Field title={tr("connections")}>
+        <Connections />
+      </Field>
+    </div>
+  );
 }
 
 function usePerson(open: boolean) {
@@ -335,6 +421,7 @@ export function SettingsDialog() {
       TABS.filter((t) => (t.group === "server" ? local : signed)).map((t) => ({
         key: t.key,
         label: tr(t.label),
+        description: tr(t.body),
         icon: t.icon,
         group: t.group,
         dot: issues[t.key] ? ("warning" as const) : (t.key === "needs" || t.key === "life") && lifeMissing ? ("muted" as const) : undefined,
@@ -344,7 +431,8 @@ export function SettingsDialog() {
 
   useEffect(() => {
     if (!open) return;
-    const pick = tabs.find((t) => t.key === wanted) ?? tabs[0];
+    const want = wanted ? (TAB_ALIAS[wanted] ?? wanted) : null;
+    const pick = tabs.find((t) => t.key === want) ?? tabs[0];
     if (pick) setTab(pick.key);
     setJustSaved(false);
     setSaveError(null);
@@ -399,7 +487,7 @@ export function SettingsDialog() {
         title={tr("settingsTitle")}
         description={tr("settingsBody")}
         tabs={tabs}
-        groupLabel={(g) => tr(GROUP_LABEL[g as Group] ?? "sectionYou")}
+        groupLabel={(g) => tr(GROUP_LABEL[g as Section] ?? "sectionYou")}
         active={current}
         onSelect={setTab}
         footer={
@@ -431,25 +519,25 @@ export function SettingsDialog() {
                   </Button>
                 </Tip>
               )}
-              <p data-save-state className="flex min-w-0 items-center gap-2 text-[12px] text-muted-foreground" aria-live="polite">
+              <p data-save-state className="flex min-w-0 items-center gap-2 text-[12px] whitespace-nowrap text-muted-foreground" aria-live="polite">
                 {!isServer && (blocked || dirty) && <span className={cn("size-2 shrink-0 rounded-full", blocked ? "bg-destructive" : "bg-warning")} aria-hidden="true" />}
                 {!isServer && !dirty && justSaved && <Check className="size-3.5 shrink-0 text-success" aria-hidden="true" />}
-                <span className={cn("leading-tight", blocked ? "text-destructive" : dirty ? "text-warning" : "")}>{note && dirty ? note : status}</span>
+                <span className={cn("truncate leading-tight", blocked ? "text-destructive" : dirty ? "text-warning" : "")}>{note && dirty ? note : status}</span>
               </p>
             </div>
             <div className="flex shrink-0 gap-2">
               {!isServer && dirty ? (
-                <Button variant="ghost" onClick={discard} disabled={saving}>
+                <Button variant="outline" onClick={discard} disabled={saving}>
                   <Undo2 /> {tr("discard")}
                 </Button>
               ) : (
-                <Button variant="ghost" onClick={close} disabled={saving}>
+                <Button variant="outline" onClick={close} disabled={saving}>
                   {tr("close")}
                 </Button>
               )}
               {!isServer && signed && (
                 <Tip content={tr("saveShortcut", { key: `${modKey()}S` })}>
-                  <Button data-action="save-settings" onClick={() => void save()} disabled={saving || !dirty || blocked}>
+                  <Button data-action="save-settings" onClick={() => void save()} disabled={saving || !dirty || blocked} className="min-w-[96px] disabled:bg-linear-to-br disabled:text-primary-foreground disabled:opacity-45">
                     {saving ? <Loader2 className="animate-spin" /> : null} {tr("save")}
                   </Button>
                 </Tip>
@@ -467,7 +555,7 @@ export function SettingsDialog() {
           }}
         >
           {isServer && current ? (
-            <ServerTab tab={current.key} />
+            <ServerTab />
           ) : person.error ? (
             <LoadError compact title={tr("settingsFailed")} detail={person.error} onRetry={person.reload} />
           ) : !edits ? (

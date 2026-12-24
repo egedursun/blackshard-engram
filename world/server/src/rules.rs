@@ -239,7 +239,7 @@ pub const RULES: Rules = Rules {
     compaction_percent: 80,
     compact_percent: 35,
     persona_tokens: 60_000,
-    context_tokens: 200_000,
+    context_tokens: 1_000_000,
     context_tokens_min: 200_000,
     context_tokens_max: 1_000_000,
     wake_every: 5,

@@ -45,6 +45,10 @@ pub fn limits(rules: &Rules) -> ContinuityLimits {
         context_tokens_max: rules.context_tokens_max,
         wake_every_max: rules.wake_every_max,
         hour_max: rules.hours_in_day - 1,
+        compaction_percent: rules.compaction_percent as u32,
+        compact_percent: rules.compact_percent as u32,
+        summary_idle_minutes: (rules.summary_idle_ms / 60_000) as u32,
+        wake_recent_days: (rules.wake_recent_ms / 86_400_000) as u32,
     }
 }
 
@@ -184,7 +188,7 @@ mod tests {
     use crate::rules::RULES;
 
     #[test]
-    fn the_defaults_are_five_minutes_on_quiet_from_ten_to_nine_five_answers_and_two_hundred_thousand() {
+    fn the_defaults_are_five_minutes_on_quiet_from_ten_to_nine_five_answers_and_a_million_tokens() {
         let c = Continuity::defaults(&RULES);
         assert_eq!(
             c.wake,
@@ -196,7 +200,10 @@ mod tests {
                 quiet_to: 9
             }
         );
-        assert_eq!((c.summary_every, c.context_tokens, c.body, c.persona_tokens), (5, 200_000, None, None));
+        assert_eq!((c.summary_every, c.context_tokens, c.body, c.persona_tokens), (5, 1_000_000, None, None));
+        let l = limits(&RULES);
+        assert_eq!((l.context_tokens_min, l.context_tokens_max), (200_000, 1_000_000));
+        assert_eq!((l.compaction_percent, l.compact_percent, l.summary_idle_minutes, l.wake_recent_days), (80, 35, 15, 7));
     }
 
     #[test]

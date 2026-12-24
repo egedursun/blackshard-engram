@@ -421,6 +421,7 @@ export class PanelController {
       rememberConnection(this.doc.defaultView, connection_id);
       void this.deps.keys?.store(connection_id, api_key.trim()).catch(() => {});
       this.patch({ busyLogin: false });
+      if (this.ui.local) void this.loadSetup();
       this.open();
     } catch (e) {
       this.state.loginError = e instanceof ApiError ? e.text : null;
@@ -757,6 +758,7 @@ export class PanelController {
 
   openSettings(tab: string | null = null): void {
     this.patch({ settingsOpen: true, settingsTab: tab });
+    if (this.ui.local) void this.loadSetup();
   }
 
   closeSettings(): void {

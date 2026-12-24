@@ -342,7 +342,7 @@ function ConnectionCard({ connection, fresh, onChanged }: { connection: SetupCon
           <Cable className="size-4" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[13.5px] font-medium text-foreground">{connection.name}</p>
+          <p className="truncate text-[13.5px] font-medium text-foreground" title={connection.name}>{connection.name}</p>
           <p className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
             <code className="truncate font-mono">{connection.base_url}</code>
             <span aria-hidden="true">·</span>

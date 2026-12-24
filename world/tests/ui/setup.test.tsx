@@ -135,27 +135,21 @@ describe("settings", () => {
     await settle();
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getAllByRole("tab").map((t) => t.textContent)).toEqual([
-      "Hareket",
-      "Eşyalar",
+      "Hareket ve eşyalar",
       "İhtiyaçlar",
-      "Oyalanma",
-      "Uyanma",
-      "Sohbet hafızası",
-      "BlackShard sohbetleri",
-      "Ses",
-      "Karakter",
-      "Dil",
-      "Dinleme adresi",
-      "Bağlantılar",
+      "Oyalanma ve uyanma",
+      "Sohbet ve hafıza",
+      "Görünüm, ses ve dil",
+      "Sunucu ve bağlantılar",
     ]);
     fireEvent.click(within(dialog).getByRole("radio", { name: /Işınlanma/ }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Yürüme hızı artır" }));
     fireEvent.click(within(dialog).getByRole("tab", { name: "İhtiyaçlar" }));
     expect(dialog.querySelector("[data-life-pending]")).not.toBeNull();
-    fireEvent.click(within(dialog).getByRole("tab", { name: "Karakter" }));
+    fireEvent.click(within(dialog).getByRole("tab", { name: "Görünüm, ses ve dil" }));
     fireEvent.click(within(dialog).getByRole("radio", { name: /Kadın/ }));
-    fireEvent.click(within(dialog).getByRole("tab", { name: "Uyanma" }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Bitiş (saat) azalt" }));
+    fireEvent.click(within(dialog).getByRole("tab", { name: "Oyalanma ve uyanma" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Sessizlik biter azalt" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Kaydet" }));
     await settle();
     expect(r.api.changeSettings).toHaveBeenCalledWith({ walk_mode: "teleport", walk_speed: 2.1, wake: { quiet_to: 8 }, body: "female" });
@@ -173,10 +167,10 @@ describe("settings", () => {
     fireEvent.click(r.$('[data-action="settings"]')!);
     await settle();
     const dialog = screen.getByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("tab", { name: "Uyanma" }));
+    fireEvent.click(within(dialog).getByRole("tab", { name: "Oyalanma ve uyanma" }));
     fireEvent.click(within(dialog).getByRole("radio", { name: /Saat/ }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Uyanma aralığı artır" }));
-    fireEvent.click(within(dialog).getByRole("tab", { name: "Sohbet hafızası" }));
+    fireEvent.click(within(dialog).getByRole("tab", { name: "Sohbet ve hafıza" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Özet sıklığı artır" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Kaydet" }));
     await settle();
@@ -201,10 +195,10 @@ describe("settings", () => {
     await settle();
     const dialog = screen.getByRole("dialog");
     expect(dialog.querySelector("[data-life-pending]")).toBeNull();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Açlık (dakika) artır" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Açlık artır" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Kaydet" }));
     await settle();
-    expect(r.api.changeSettings).toHaveBeenCalledWith({ need_minutes: [{ need: "hunger", minutes: 481 }] });
+    expect(r.api.changeSettings).toHaveBeenCalledWith({ need_minutes: [{ need: "hunger", minutes: 510 }] });
   });
 
   it("keeps server settings to this computer and manages connections there", async () => {
@@ -212,7 +206,7 @@ describe("settings", () => {
     remote.push(snapshot());
     fireEvent.click(remote.$('[data-action="settings"]')!);
     await settle();
-    expect(within(screen.getByRole("dialog")).queryByRole("tab", { name: "Bağlantılar" })).toBeNull();
+    expect(within(screen.getByRole("dialog")).queryByRole("tab", { name: "Sunucu ve bağlantılar" })).toBeNull();
   });
 
   it("renews a secret and refuses to remove a connection that has worlds", async () => {
@@ -221,7 +215,7 @@ describe("settings", () => {
     fireEvent.click(screen.getByRole("button", { name: /Bağlantıları yönet/ }));
     await settle();
     const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Dinleme adresi", "Bağlantılar"]);
+    expect(within(dialog).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Sunucu ve bağlantılar"]);
     const card = dialog.querySelector('[data-connection="7"]') as HTMLElement;
     expect(card.textContent).toContain("2 evren");
     expect((within(card).getByRole("button", { name: "Sil" }) as HTMLButtonElement).disabled).toBe(true);
