@@ -70,6 +70,19 @@ impl Stage {
         }
     }
 
+    fn lever_at(&self, hold: bool) -> i64 {
+        if !hold {
+            return 0;
+        }
+        self.actors
+            .values()
+            .filter_map(|a| a.playing.as_ref())
+            .filter(|p| p.id == crate::robots::AGENT_RUN)
+            .filter_map(|p| anims::beat_ms(&p.id, "lever").map(|b| p.start + self.scaled(b)))
+            .max()
+            .unwrap_or(0)
+    }
+
     pub(crate) fn pick_dock(&self, now: i64) -> Option<(usize, bool)> {
         if let Some(d) = self.docks.iter().position(|d| d.occupied && d.ready_at <= now) {
             return Some((d, false));
@@ -135,7 +148,7 @@ impl Stage {
             return None;
         }
         let (d, fetched) = self.pick_dock(now)?;
-        let start = now.max(self.docks[d].free_at);
+        let start = now.max(self.docks[d].free_at).max(self.lever_at(hold));
         let lift = if fetched { self.lift_cost(hold) } else { 0 };
         let exit = self.exit_cost(d, fetched, hold);
         let leave = start + lift + exit;

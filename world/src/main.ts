@@ -249,7 +249,9 @@ function render(): void {
     if (lead) updateGhosts(lead.x, lead.y, time, lead);
     if (focused) stage.frameWidth(focused.target, focused.width);
     else {
-      if (controls.follow && lead) followStep(controls.view.target, lead, dt, frameCountSoFar() === 0);
+      const fresh = live.snapshots !== seenSnapshots;
+      seenSnapshots = live.snapshots;
+      if (controls.follow && lead) followStep(controls.view.target, lead, dt, frameCountSoFar() === 0 || fresh);
       stage.frameWidth(blendToHouse(controls.view, houseView()), controls.view.width);
     }
     world.frameMarks({ quaternion: stage.camera.quaternion, perPx: (stage.camera.right - stage.camera.left) / stage.camera.zoom / (canvas.clientWidth || window.innerWidth) });
@@ -314,6 +316,8 @@ function render(): void {
   frameCount(state.phase);
   if (opts.frozenAt === null) requestAnimationFrame(render);
 }
+
+let seenSnapshots = 0;
 
 function frameCountSoFar(): number {
   return frames;

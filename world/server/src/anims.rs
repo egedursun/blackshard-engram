@@ -18,6 +18,7 @@ pub const DOCK_IN: &str = "robot_dock_in";
 pub const LIFT_UP: &str = "robot_lift_up";
 pub const LIFT_DOWN: &str = "robot_lift_down";
 pub const CUT_MIN_MS: i64 = 800;
+pub const SHRUG_MS: i64 = 800;
 pub const CUT_SPEED: f64 = 0.6;
 pub const GENERAL: [&str; 10] = ["idle", "walk", STRETCH, THINK, TALK, QUEUE, APPROVAL, ERROR, DENIED, STOPPED];
 
@@ -35,6 +36,20 @@ pub struct Anim {
     pub cycle: Option<f64>,
     #[serde(default)]
     pub exit: Option<f64>,
+    #[serde(default)]
+    pub beats: Vec<Beat>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Beat {
+    pub id: String,
+    pub at: f64,
+}
+
+pub fn beat_ms(id: &str, beat: &str) -> Option<i64> {
+    let a = get(id)?;
+    let b = a.beats.iter().find(|b| b.id == beat)?;
+    Some(ms(a.enter) + ms(Some(b.at)))
 }
 
 #[derive(Deserialize)]

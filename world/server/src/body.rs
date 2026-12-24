@@ -159,7 +159,25 @@ pub fn life_in(stages: &HashMap<i64, Stage>, world: i64) -> LifeView {
 pub fn view_in(stages: &HashMap<i64, Stage>, world: i64) -> View {
     match stages.get(&world) {
         Some(st) => st.view(now_ms()),
-        None => (Vec::new(), Vec::new(), Vec::new(), robots_at_rest()),
+        None => (vec![asleep_agent(now_ms())], Vec::new(), Vec::new(), robots_at_rest()),
+    }
+}
+
+pub fn asleep_agent(now: i64) -> ActorView {
+    ActorView {
+        actor: AGENT.to_string(),
+        robot: false,
+        job_id: None,
+        at: home_of(AGENT_HOME, 0),
+        walking: None,
+        animation: Some(AnimationStart {
+            actor: AGENT.to_string(),
+            animation: crate::life::CRYO_IN.to_string(),
+            item: house().copies_of(AGENT_HOME).next().map(|i| i.id.clone()),
+            start: now - 3_600_000,
+            first_cycle_ms: 0,
+        }),
+        title: None,
     }
 }
 
@@ -458,6 +476,9 @@ impl Stage {
     fn exit_hold(&self, a: &Actor, now: i64) -> i64 {
         match &a.playing {
             Some(p) if p.id == crate::life::CRYO_OUT && p.told => (p.first_end + self.scaled(anims::timing(&p.id).exit_ms) - now).max(0),
+            Some(p) if p.id == DENIED => {
+                (p.start + self.scaled(anims::SHRUG_MS) - now).max(0) + self.scaled(anims::cut_ms(&p.id, self.rules.exit_cut_ms as i64))
+            }
             Some(p) if anims::general(&p.id) && p.id != IDLE && a.stopped_until > now => a.stopped_until - now,
             Some(p) if anims::general(&p.id) && p.id != IDLE => self.scaled(anims::cut_ms(&p.id, self.rules.exit_cut_ms as i64)),
             Some(p) if p.id != IDLE => 0,
