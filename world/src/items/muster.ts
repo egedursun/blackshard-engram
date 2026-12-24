@@ -8,8 +8,6 @@ import type { Extra, ModelSpec, Placement, Size } from "./spec";
 export const RING_NAME = "durum halkasi";
 export const RING = { gap: 0.55, reach: 1.45, inner: 1.08, clear: 0.2, detour: 0.25, height: 0.46, foot: 0.05, top: 0.41, lid: 0.022, inlay: 0.006, line: 0.004, bevel: 0.012 };
 export const RING_QUADRANTS: Pair[] = [
-  [-1, -1],
-  [1, -1],
   [1, 1],
   [-1, 1],
 ];
@@ -17,9 +15,9 @@ export const RING_LOCAL: Pair[] = [
   [1, 1],
   [-1, 1],
 ];
-export const RING_LAMPS = [3, 2];
+export const RING_LAMPS = [5, 5];
 export const RING_SEGMENTS = 14;
-export const RING_FLOOR = { rim: 0.12, plate: 0.004, seam: 0.012, line: 0.02, hub: 0.3, core: 0.09, tick: 0.16, segments: 64 };
+export const RING_FLOOR = { rim: 0.12, plate: 0.004, seam: 0.012, line: 0.02, hub: 0.3, core: 0.09, tick: 0.16, segments: 64, flush: 0.004, quadrants: [[1, -1], [-1, -1]] as Pair[] };
 
 const TONE = TONES.robots;
 const LAMP_TONES = [C.green, C.glow, C.amber, C.green, TONE.accentSoft, C.glow, C.green, C.amber, C.glow, C.green];
@@ -86,7 +84,7 @@ function statusArc(s: Size): THREE.Group {
   const lamps = RING_LAMPS[s.variant % RING_LAMPS.length];
   const first = RING_LAMPS.slice(0, s.variant % RING_LAMPS.length).reduce((a, b) => a + b, 0);
   const r = mid + 0.045;
-  const a0 = Math.asin((cut + 0.16) / r);
+  const a0 = Math.asin((cut + 0.12) / r);
   const a1 = Math.PI / 2 - a0;
   for (let k = 0; k < lamps; k++) {
     const a = lamps === 1 ? Math.PI / 4 : a0 + ((a1 - a0) * k) / (lamps - 1);
@@ -94,7 +92,7 @@ function statusArc(s: Size): THREE.Group {
     const tx = -q[0] * Math.sin(a);
     const tz = q[1] * Math.cos(a);
     const tone = LAMP_TONES[(first + k) % LAMP_TONES.length];
-    put(g, G.bev(0.085, 0.012, 0.036, 0.004), M.glow(tone, 1.2), [x, deck + RING.inlay + 0.006, z], { rot: [0, Math.atan2(-tz, tx), 0], name: "glow.lamp" });
+    put(g, G.bev(0.06, 0.012, 0.034, 0.004), M.glow(tone, 1.2), [x, deck + RING.inlay + 0.006, z], { rot: [0, Math.atan2(-tz, tx), 0], name: "glow.lamp" });
   }
   const lo = Math.sqrt(inner * inner - cut * cut);
   const hi = Math.sqrt(outer * outer - cut * cut);
@@ -123,6 +121,18 @@ export function ringCenter(p: Pick<Placement, "x" | "z" | "yaw" | "w" | "d" | "v
   return toWorld(p, -q[0] * (RING.gap + p.w / 2), -q[1] * (RING.gap + p.d / 2));
 }
 
+function flatBand(g: THREE.Group, q: Pair, name: string, inner: number, outer: number, cut: number, y: number, h: number, material: THREE.Material): void {
+  const key = `ring.flat.${q[0]}.${q[1]}.${name}:${inner.toFixed(3)}:${outer.toFixed(3)}:${cut.toFixed(3)}`;
+  const geo = shared(key, () => {
+    const pts = [...arcPoints(outer, cut, true, RING_SEGMENTS), ...arcPoints(inner, cut, false, RING_SEGMENTS)];
+    const e = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([u, v]) => new THREE.Vector2(q[0] * u, -q[1] * v))), { depth: h, bevelEnabled: false, curveSegments: RING_SEGMENTS });
+    e.rotateX(-Math.PI / 2);
+    e.computeVertexNormals();
+    return e;
+  });
+  put(g, geo, material, [0, y, 0], { name, shadow: false });
+}
+
 function floorRing(): THREE.Group {
   const g = new THREE.Group();
   g.name = `${RING_NAME}.floor`;
@@ -143,6 +153,24 @@ function floorRing(): THREE.Group {
     put(g, G.box(0.012, 0.002, F.tick), seam, [Math.sin(a) * r, top + 0.001, Math.cos(a) * r], { rot: [0, a, 0], name: "rug.ring.tick", shadow: false });
   }
   put(g, G.plane(F.core, F.core), M.glow(TONE.accentSoft, 1.1), [0, top + 0.0015, 0], { rot: [-Math.PI / 2, 0, Math.PI / 4], name: "glow.ring.core" });
+  const outerArc = ringOuter();
+  const midArc = (outerArc + RING.inner) / 2;
+  const deck = mat(TONE.deck, { rough: 0.4 });
+  const card = mat(TONE.rail, { rough: 0.45 });
+  F.quadrants.forEach((q, qi) => {
+    flatBand(g, q, "rug.ring.flush", RING.inner, outerArc, RING.gap, top, F.flush, card);
+    flatBand(g, q, "rug.ring.display", midArc - 0.15, midArc + 0.15, RING.gap + 0.06, top + F.flush, 0.002, deck);
+    flatBand(g, q, "glow.ring.display", midArc - 0.1, midArc - 0.08, RING.gap + 0.1, top + F.flush + 0.002, 0.002, M.glow(C.glow, 1.1));
+    const r = midArc + 0.04;
+    const a0 = Math.asin((RING.gap + 0.12) / r);
+    const a1 = Math.PI / 2 - a0;
+    const n = RING_LAMPS[qi % RING_LAMPS.length];
+    for (let k = 0; k < n; k++) {
+      const a = a0 + ((a1 - a0) * k) / (n - 1);
+      const tone = LAMP_TONES[(qi * n + k) % LAMP_TONES.length];
+      put(g, G.plane(0.06, 0.034), M.glow(tone, 1.2), [q[0] * r * Math.cos(a), top + F.flush + 0.0025, q[1] * r * Math.sin(a)], { rot: [-Math.PI / 2, 0, Math.atan2(q[1] * Math.cos(a), -q[0] * Math.sin(a))], name: "glow.ring.lamp" });
+    }
+  });
   return g;
 }
 

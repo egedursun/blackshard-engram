@@ -16292,7 +16292,7 @@
      "has": "pub fn nearest"
     },
     {
-     "at": "layout/ev-yerlesimi.json:6542",
+     "at": "layout/ev-yerlesimi.json:6524",
      "has": "\"actor_radius\": 0.3,"
     },
     {
@@ -16827,7 +16827,7 @@
      "has": "export const CUT_WALL_HEIGHT"
     },
     {
-     "at": "layout/ev-yerlesimi.json:6544",
+     "at": "layout/ev-yerlesimi.json:6526",
      "has": "\"wall_cut_height\": 0.35,"
     }
    ],

@@ -9,11 +9,12 @@ import { buildModel, decorPlacements, extrasOf } from "../src/items/catalog";
 import { RING, RING_NAME, RING_QUADRANTS, ringBox, ringCenter } from "../src/items/muster";
 import { ACTOR_RADIUS, type Point } from "../src/layout";
 import { houseBlockers, houseGrid, snapToFree } from "../src/nav";
+import { nonSolid } from "../src/scene/occlusion";
 
 const robot = roomBox("robot");
 const rings = house.obstacles.filter((o) => o.name === RING_NAME);
 const bays = house.items.filter((i) => i.item === "robot_bay");
-const middle = house.items.find((i) => i.id === "robot_bay_4")!;
+const middle = house.items.find((i) => i.id === "robot_bay_3")!;
 const station = house.items.find((i) => i.item === "robot_station")!;
 const pt = (p: [number, number]): Point => ({ x: p[0], y: p[1] });
 
@@ -48,8 +49,13 @@ function walk(g: Grid, a: Point, b: Point): Point[] {
 }
 
 describe("robot bay status ring", () => {
-  it("rings the middle dock's way out with one status arc per quadrant inside the robot room", () => {
+  it("centres the ring on the way out nearest the middle of the open floor, with its arcs south of the middle path", () => {
+    const wings = house.obstacles.filter((o) => o.name === "istasyon").map((o) => o.box[2]);
+    const open = (Math.max(station.box[2], ...wings) + robot[2]) / 2;
+    const nearest = [...bays].sort((a, b) => Math.abs(a.look[0] - open) - Math.abs(b.look[0] - open))[0];
+    expect(nearest.look).toEqual(middle.look);
     expect(rings).toHaveLength(RING_QUADRANTS.length);
+    for (const o of rings) expect(o.box[1]).toBeGreaterThan(middle.look[1]);
     const center: [number, number] = [middle.look[0], middle.look[1]];
     rings.forEach((o, k) => {
       const want = ringBox(center, RING_QUADRANTS[k]);
@@ -103,7 +109,7 @@ describe("robot bay status ring", () => {
     expect(longer).toEqual([]);
   });
 
-  it("turns the arcs so two shared shapes build the whole ring around the middle dock's way out", () => {
+  it("builds the arcs from two shared shapes around the middle dock's way out", () => {
     const placed = decorPlacements().filter((p) => p.kind === RING_NAME);
     expect(new Set(placed.map((p) => p.key)).size).toBe(2);
     for (const p of placed) {
@@ -111,7 +117,13 @@ describe("robot bay status ring", () => {
       expect(c[0], p.id).toBeCloseTo(middle.look[0], 6);
       expect(c[1], p.id).toBeCloseTo(middle.look[1], 6);
     }
-    expect(placed.flatMap((p) => extrasOf(p))).toHaveLength(1);
+    const floor = placed.flatMap((p) => extrasOf(p));
+    expect(floor).toHaveLength(1);
+    const solid: string[] = [];
+    floor[0].build().traverse((o) => {
+      if ((o as THREE.Mesh).isMesh && !nonSolid(o.name)) solid.push(o.name);
+    });
+    expect(solid, "the floor ring and the flush displays on the docks' side are walk-over floor").toEqual([]);
   });
 
   it("stays low so the docks behind it stay in view", () => {
