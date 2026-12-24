@@ -97,14 +97,30 @@ describe("white text on colour", () => {
     expect(navBadge).toContain("bg-destructive-deep");
   });
 
-  it("no badge, chip or pill puts white text on a raw brand or status colour", () => {
+  it("solid destructive buttons, if any, sit on the deep red and darken on hover", () => {
+    const segments = SCREENS.flatMap((d) => files(join(root, d)))
+      .filter((f) => /\.tsx?$/.test(f))
+      .flatMap((f) => [...readFileSync(f, "utf8").matchAll(/"[^"]*"/g)].map((m) => m[0]));
+    const buttons = segments.filter((s) => /(^|[\s"])bg-destructive-deep(?=[\s"])/.test(s) && /(^|[\s"])text-white(?=[\s"])/.test(s) && s.includes("hover:"));
+    const deep = channels(token("destructive-deep"));
+    for (const s of buttons) {
+      const hover = /hover:bg-destructive-deep\/(\d+)/.exec(s);
+      expect(hover, s).not.toBeNull();
+      const alpha = Number(hover![1]) / 100;
+      for (const surface of [token("background"), token("card"), token("popover")]) expect(contrast(WHITE, mix(channels(surface), deep, alpha)), s).toBeGreaterThanOrEqual(contrast(WHITE, deep));
+    }
+    expect(contrast(WHITE, deep)).toBeGreaterThanOrEqual(AA_TEXT);
+    expect(read("src", "ui", "button.tsx")).toContain('"bg-destructive/12 text-destructive ring-1 ring-inset ring-destructive/30 hover:bg-destructive/20"');
+  });
+
+  it("no badge, chip, pill or button puts white text on a raw brand or status colour", () => {
     const raw = /(^|[\s"'`])(bg|from|to)-(brand-violet|brand-cyan|brand-pink|brand-lavender|success|warning|destructive)(?=[\s"'`])/;
     const offenders = SCREENS.flatMap((d) => files(join(root, d)))
       .filter((f) => /\.tsx?$/.test(f))
       .flatMap((f) =>
         [...readFileSync(f, "utf8").matchAll(/"[^"]*"/g)]
           .map((m) => m[0])
-          .filter((s) => /(^|[\s"])text-white(?=[\s"])/.test(s) && /rounded-(full|md)/.test(s) && raw.test(s))
+          .filter((s) => /(^|[\s"])text-white(?=[\s"])/.test(s) && raw.test(s))
           .map((s) => `${relative(root, f)}: ${s.slice(0, 80)}`),
       );
     expect(offenders).toEqual([]);
