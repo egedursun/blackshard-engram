@@ -198,8 +198,9 @@ async fn the_built_screen_follows_the_server_a_chat_with_two_tools_and_a_robot()
         return;
     };
     assert!(dist().join("index.html").exists(), "build the screen first: npm run build in world/");
+    let pace = std::env::var("ENGRAM_WORLD_PACE").ok().and_then(|p| p.parse().ok()).unwrap_or(1000);
     let rules = Rules {
-        pace_permille: 1000,
+        pace_permille: pace,
         ..quick()
     };
     let w = start_serving(rules, screen_router(dist())).await;

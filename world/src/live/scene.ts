@@ -30,6 +30,11 @@ export function sceneOf(live: LiveState, frames: Map<string, ActorFrame>, t: num
     const waiting = live.queueOf(c.kind).length;
     items[id] = { lit: c.lit, lock: c.lock, queue: waiting > 0 ? waiting : null };
   }
+  for (const f of frames.values())
+    for (const fx of f.items) {
+      const known = items[fx.id] ?? { lit: false, lock: false, queue: null };
+      items[fx.id] = { ...known, lit: known.lit || fx.lit > 0.5, lock: known.lock || fx.lock > 0.5 };
+    }
   const docks: Scene["docks"] = {};
   for (const [id, d] of live.docks) {
     const home = live.feed.residentOf(id);

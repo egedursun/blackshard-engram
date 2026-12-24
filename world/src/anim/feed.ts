@@ -262,7 +262,7 @@ export class Feed {
     const from = this.cast.get(c.from);
     const to = this.cast.get(c.to);
     if (!from || !to) return;
-    const start = this.sec(c.start) + (this.lag.get(c.from) ?? 0);
+    const start = this.sec(c.start);
     const a = from.actor.frameAt(start);
     const b = to.actor.frameAt(start);
     const near = c.color === "blue" ? a : b;

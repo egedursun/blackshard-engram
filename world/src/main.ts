@@ -40,7 +40,7 @@ import { sceneOf } from "./live/scene";
 
 declare global {
   interface Window {
-    __engram?: { bus: Bus; view: WorldViewModel };
+    __engram?: { bus: Bus; view: WorldViewModel; live: LiveState | null };
   }
 }
 
@@ -105,7 +105,7 @@ if (live) {
   bus.onState((s) => live.connection(s));
 }
 share({ bus, view });
-window.__engram = { bus, view };
+window.__engram = { bus, view, live };
 watchVisibility(document, (v) => bus.setVisible(v));
 const motion = () => void honourMotion(httpApi(), media.matches, storeOf(window)).catch(() => {});
 bus.onState((s) => {

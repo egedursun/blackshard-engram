@@ -165,7 +165,7 @@ describe("server robot events drive the dock, lift and capsule moves", () => {
     expect(blue.start).toBeCloseTo(6, 5);
     expect(blue.tube).not.toBeNull();
     expect(green.tube).toBeNull();
-    expect(green.start).toBeCloseTo(9 + f.lag.get("robot:j6")!, 5);
+    expect(green.start).toBeCloseTo(9, 5);
     expect(green.duration).toBeGreaterThan(0);
   });
 
