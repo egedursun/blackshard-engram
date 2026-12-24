@@ -327,7 +327,6 @@ export function MemorySection({ stats, onChanged, onOpenAfter }: { stats: DataSt
           <AlertDialogFooter>
             <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive-deep text-white hover:bg-destructive-deep/90"
               onClick={() => {
                 const target = removing;
                 setRemoving(null);
@@ -409,7 +408,6 @@ function ConfirmClear({ scope, stats, onClose, onDone }: { scope: DataScope | nu
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>{t.common.cancel}</AlertDialogCancel>
           <AlertDialogAction
-            className="bg-destructive-deep text-white hover:bg-destructive-deep/90"
             disabled={busy}
             onClick={(e) => {
               e.preventDefault();

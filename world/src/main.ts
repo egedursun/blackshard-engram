@@ -38,6 +38,7 @@ import { warmMarks } from "./fx/marks";
 import { titleLayer } from "./fx/title";
 import { followStep } from "./live/follow";
 import { insetTarget, listenInset, makeInset, stepInset } from "./scene/inset";
+import { FrameLoop } from "./scene/loop";
 
 import { probeOf, probing, type WorldProbe } from "./probe";
 import { sceneOf } from "./live/scene";
@@ -235,6 +236,9 @@ const followFrame = (dt: number) => {
   stage.frameWidth(insetTarget(blendToHouse(controls.view, houseView()), width, canvas.clientWidth || window.innerWidth, right), width);
 };
 const deltas: number[] = [];
+const loop = new FrameLoop((f) => requestAnimationFrame(f), render, () => {
+  last = performance.now();
+});
 const ghosts = new Map<string, THREE.Object3D>();
 
 const focusOwner = opts.focus?.kind === "item" ? opts.focus.id : null;
@@ -305,7 +309,7 @@ function render(): void {
       cool = null;
     }
     frameCount(lead?.phase ?? "idle", frames);
-    requestAnimationFrame(render);
+    loop.next();
     return;
   }
   if (demo && world) {
@@ -321,7 +325,7 @@ function render(): void {
     items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
     stage.renderer.render(stage.scene, stage.camera);
     frameCount(lead?.phase ?? "idle");
-    if (opts.frozenAt === null) requestAnimationFrame(render);
+    if (opts.frozenAt === null) loop.next();
     return;
   }
   const state = opts.actor ? { ...evaluate(0, { reducedMotion: opts.reducedMotion }), x: opts.actor.x, y: opts.actor.y, heading: Math.PI / 4 } : evaluate(time, { reducedMotion: opts.reducedMotion });
@@ -360,7 +364,7 @@ function render(): void {
   items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
   stage.renderer.render(stage.scene, stage.camera);
   frameCount(state.phase);
-  if (opts.frozenAt === null) requestAnimationFrame(render);
+  if (opts.frozenAt === null) loop.next();
 }
 
 let seenSnapshots = 0;
@@ -385,7 +389,8 @@ function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null)
   }
 }
 
-if (opts.frozenAt === null) requestAnimationFrame(render);
+watchVisibility(document, (v) => loop.setShown(v));
+if (opts.frozenAt === null) loop.next();
 else {
   render();
   window.addEventListener("resize", render);
