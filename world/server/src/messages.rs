@@ -217,6 +217,14 @@ pub fn fill(conn: &Connection, views: &mut [MessageView]) -> Sql<()> {
     Ok(())
 }
 
+pub fn world_bytes(conn: &Connection, world_id: i64) -> Sql<i64> {
+    conn.query_row(
+        "SELECT coalesce((SELECT sum(size) FROM attachments WHERE world_id = ?1), 0) + coalesce((SELECT sum(size) FROM files WHERE world_id = ?1), 0)",
+        [world_id],
+        |r| r.get(0),
+    )
+}
+
 pub fn add_attachment(conn: &Connection, world_id: i64, name: &str, mime: &str, size: i64, path: &str) -> Sql<i64> {
     conn.execute(
         "INSERT INTO attachments (world_id, name, mime, size, path, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",

@@ -35,6 +35,24 @@ struct Parts {
     chat: crate::protocol::ChatState,
 }
 
+fn recover(conn: &Connection) -> rusqlite::Result<Vec<String>> {
+    conn.execute_batch("BEGIN")?;
+    let done = (|| {
+        store::unbody_running(conn)?;
+        let closed = store::close_world_jobs(conn)?;
+        crate::messages::recover(conn)?;
+        crate::activity::recover(conn)?;
+        Ok(closed)
+    })();
+    match done {
+        Ok(closed) => conn.execute_batch("COMMIT").map(|_| closed),
+        Err(e) => {
+            let _ = conn.execute_batch("ROLLBACK");
+            Err(e)
+        }
+    }
+}
+
 pub fn version_warning(theirs: Option<u64>, ours: u64) -> Option<Code> {
     theirs.filter(|p| *p != ours).map(|_| Code::HooksVersion)
 }
@@ -161,11 +179,10 @@ impl App {
             .unwrap_or_else(|| std::env::temp_dir().join(format!("engram-world-{}", uuid::Uuid::new_v4().simple())));
         let sealed = store::any_sealed(&conn).map_err(|e| e.to_string())?;
         let sealer = Sealer::from_master(&vault.master_for(&data_dir, sealed.as_deref())?)?;
-        store::unbody_running(&conn).map_err(|e| e.to_string())?;
-        let closed = store::close_world_jobs(&conn).map_err(|e| e.to_string())?;
-        crate::messages::recover(&conn).map_err(|e| e.to_string())?;
+        let healthy = crate::db::checked(&conn);
+        log::write(log.as_ref(), "database_checked", &[("ok", Field::Num(i64::from(healthy)))]);
+        let closed = recover(&conn).map_err(|e| e.to_string())?;
         let admin = crate::setup::admin_secret(&data_dir).map(|t| digest(&t)).unwrap_or_else(|_| digest(&secret()));
-        crate::activity::recover(&conn).map_err(|e| e.to_string())?;
         crate::activity::reindex_missing(&conn).map_err(|e| e.to_string())?;
         let life_ids = crate::activity::next_life_id(&conn).map_err(|e| e.to_string())?;
         let profiles = crate::profile::Profiles::default();
@@ -1246,6 +1263,32 @@ impl App {
                 ],
             );
         }
+    }
+
+    pub fn backup_daily(&self) -> bool {
+        match crate::db::backup_if_due(&self.db(), self.rules.backup_every_ms) {
+            Ok(Some(_)) => {
+                self.note("database_backed_up", &[]);
+                true
+            }
+            Ok(None) => false,
+            Err(_) => {
+                self.note("database_backup_failed", &[]);
+                false
+            }
+        }
+    }
+
+    pub fn close_silent_jobs(self: &Arc<Self>) -> usize {
+        let silent = store::silent_jobs(&self.db(), now_ms() - self.rules.hook_job_silent_ms).unwrap_or_default();
+        let mut closed = 0;
+        for job in silent.into_iter().filter(|j| self.pending(&j.id).is_none()) {
+            if self.finish_job(job.world_id, &job.id, "error", None, true).unwrap_or(false) {
+                closed += 1;
+                self.note("job_silent", &[("job", Field::Id(&job.id))]);
+            }
+        }
+        closed
     }
 
     pub fn prune_events(&self) -> usize {

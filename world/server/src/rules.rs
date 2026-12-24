@@ -82,6 +82,9 @@ pub struct Rules {
     pub upstream_json_bytes: usize,
     pub file_idle_ms: u64,
     pub cli_call_ms: u64,
+    pub world_files_bytes: i64,
+    pub backup_every_ms: i64,
+    pub hook_job_silent_ms: i64,
     pub transcribe_bytes: usize,
     pub transcribe_ms: u64,
     pub need_full: u64,
@@ -276,6 +279,9 @@ pub const RULES: Rules = Rules {
     upstream_json_bytes: 16 * 1024 * 1024,
     file_idle_ms: 30_000,
     cli_call_ms: 30_000,
+    world_files_bytes: 256 * 1024 * 1024 * 1024,
+    backup_every_ms: 24 * 60 * 60 * 1000,
+    hook_job_silent_ms: 6 * 60 * 60 * 1000,
     transcribe_bytes: 25 * 1024 * 1024,
     transcribe_ms: 120_000,
     need_full: 100,
@@ -583,6 +589,7 @@ pub const SEAL_CONTEXT: &[u8] = b"engram-world/api-key";
 pub const DATA_ENV: &str = "ENGRAM_WORLD_DATA";
 pub const DB_FILE: &str = "world.db";
 pub const KEPT_BACKUPS: usize = 3;
+pub const DAILY_BACKUP: &str = "daily.bak";
 pub const AGE_LIMIT: u32 = 150;
 pub const ADMIN_FILE: &str = "admin.token";
 pub const ADMIN_HEADER: &str = "x-engram-world-admin";
@@ -711,6 +718,9 @@ const _: () = {
     assert!(RULES.leisure_same_room_permille < RULES.leisure_recent_room_permille && RULES.leisure_recent_room_permille < 1000);
     assert!(RULES.leisure_repeat_window < LEISURE_MS.len() && RULES.leisure_rooms_window > 0);
     assert!(RULES.upstream_json_bytes > 0 && RULES.file_idle_ms > 0 && RULES.cli_call_ms > RULES.cli_probe_ms);
+    assert!(
+        RULES.world_files_bytes > RULES.attachments_total_bytes as i64 && RULES.backup_every_ms > 0 && RULES.hook_job_silent_ms > RULES.liveness_dead_ms as i64
+    );
     assert!(RULES.stream_idle_ms > RULES.mcp_keep_alive_ms && RULES.links_reload_ms > 0 && RULES.tls_backlog > 0);
     assert!(RULES.header_read_ms > 0 && RULES.connections_max > RULES.tls_backlog);
     assert!(

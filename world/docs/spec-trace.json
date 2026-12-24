@@ -10,7 +10,7 @@
    "text": "When the agent uses a tool, the character walks to that tool's item, the tool runs on arrival and its animation plays.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:420",
+     "at": "server/src/hooks.rs:421",
      "has": "async fn tool_start"
     },
     {
@@ -205,7 +205,7 @@
    "text": "The world grants no tool permissions and runs no robots or triggers; it only observes approvals and helper/trigger jobs via hooks.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:352",
+     "at": "server/src/hooks.rs:353",
      "has": "fn process"
     }
    ],
@@ -311,7 +311,7 @@
    "text": "A bodiless job of the same person runs without waiting.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:420",
+     "at": "server/src/hooks.rs:421",
      "has": "async fn tool_start"
     }
    ],
@@ -368,7 +368,7 @@
    "text": "A job is one BlackShard thinking turn; it is stored once per BlackShard job id.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:527",
+     "at": "server/src/hooks.rs:528",
      "has": "pub fn ensure_job"
     },
     {
@@ -390,11 +390,11 @@
    "text": "Hooks are the MCP calls BlackShard uses to report job and tool steps to the world.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:152",
+     "at": "server/src/hooks.rs:153",
      "has": "pub fn tools"
     },
     {
-     "at": "server/src/hooks.rs:249",
+     "at": "server/src/hooks.rs:250",
      "has": "async fn hook"
     }
    ],
@@ -756,7 +756,7 @@
    "text": "For a matched api job, owner.key_id and owner.person_id are recorded on the sending person's key/world.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:548",
+     "at": "server/src/hooks.rs:549",
      "has": "Some((_, pending)) =>"
     },
     {
@@ -840,7 +840,7 @@
      "has": "\"helper\" => Plan {"
     },
     {
-     "at": "server/src/hooks.rs:592",
+     "at": "server/src/hooks.rs:593",
      "has": "let parent"
     }
    ],
@@ -899,7 +899,7 @@
      "has": "if owner.kind.as_deref() =="
     },
     {
-     "at": "server/src/hooks.rs:562",
+     "at": "server/src/hooks.rs:563",
      "has": "Who::Profile =>"
     },
     {
@@ -965,7 +965,7 @@
    "text": "A job whose person cannot be found appears in no world.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:410",
+     "at": "server/src/hooks.rs:411",
      "has": "let Some"
     }
    ],
@@ -982,11 +982,11 @@
    "text": "For such a job, hold calls are answered run at once and no note is added.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:302",
+     "at": "server/src/hooks.rs:303",
      "has": "self.job_start(connection_id, &envelope.job, deadline).await?"
     },
     {
-     "at": "server/src/hooks.rs:424",
+     "at": "server/src/hooks.rs:425",
      "has": "let (Some(job), Some(part)) = (job,"
     }
    ],
@@ -1162,7 +1162,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/hooks.rs:491",
+     "at": "server/src/hooks.rs:492",
      "has": "let actor"
     }
    ],
@@ -1184,7 +1184,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/hooks.rs:491",
+     "at": "server/src/hooks.rs:492",
      "has": "let actor"
     }
    ],
@@ -1363,7 +1363,7 @@
    "text": "A bodiless job holds no item, joins no queue and never waits.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:491",
+     "at": "server/src/hooks.rs:492",
      "has": "let actor"
     }
    ],
@@ -1605,7 +1605,7 @@
      "has": "export const STRINGS"
     },
     {
-     "at": "server/src/text.rs:542",
+     "at": "server/src/text.rs:544",
      "has": "pub enum Lang"
     }
    ],
@@ -1666,7 +1666,7 @@
      "has": "fn advance"
     },
     {
-     "at": "server/src/hooks.rs:420",
+     "at": "server/src/hooks.rs:421",
      "has": "async fn tool_start"
     }
    ],
@@ -1706,7 +1706,7 @@
    "text": "On hook_tool_start the server looks up the tool's rule.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:448",
+     "at": "server/src/hooks.rs:449",
      "has": "let mapped"
     },
     {
@@ -1902,11 +1902,11 @@
    "text": "hook_tool_end is answered at once; it never waits for the animation.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:356",
+     "at": "server/src/hooks.rs:357",
      "has": "TOOL_END ="
     },
     {
-     "at": "server/src/hooks.rs:267",
+     "at": "server/src/hooks.rs:268",
      "has": "match tokio::time::timeout_at(deadline + Duration::from_millis(self.rules.hook_ack_grace_ms), rx)"
     },
     {
@@ -2078,11 +2078,11 @@
    "text": "A late hook_tool_end is written to its own record by call_id.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:288",
+     "at": "server/src/hooks.rs:289",
      "has": "store:"
     },
     {
-     "at": "server/src/hooks.rs:364",
+     "at": "server/src/hooks.rs:365",
      "has": "let images = crate::pictures::read"
     },
     {
@@ -2259,7 +2259,7 @@
      "has": "Mapped {"
     },
     {
-     "at": "server/src/hooks.rs:449",
+     "at": "server/src/hooks.rs:450",
      "has": "if mapped.unknown {"
     }
    ],
@@ -2299,7 +2299,7 @@
    "text": "The deny reason names the world way: writing the answer, chat_history, wake_settings.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:410",
+     "at": "server/src/hooks.rs:411",
      "has": "let Some"
     },
     {
@@ -2458,7 +2458,7 @@
    "text": "With no open screen the world is closed and nothing is held.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:410",
+     "at": "server/src/hooks.rs:411",
      "has": "let Some"
     },
     {
@@ -3366,7 +3366,7 @@
    "text": "None of these moments is written to the activity log.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:342",
+     "at": "server/src/hooks.rs:343",
      "has": "store:"
     }
    ],
@@ -3868,7 +3868,7 @@
      "has": "pub fn robot_revive"
     },
     {
-     "at": "server/src/hooks.rs:305",
+     "at": "server/src/hooks.rs:306",
      "has": "self.robot_revive("
     }
    ],
@@ -3985,7 +3985,7 @@
      "has": "pub(crate) fn robots_close"
     },
     {
-     "at": "server/src/hooks.rs:410",
+     "at": "server/src/hooks.rs:411",
      "has": "let Some"
     }
    ],
@@ -4804,7 +4804,7 @@
    "text": "English labels are kept under the same need keys as Turkish.",
    "impl": [
     {
-     "at": "server/src/text.rs:315",
+     "at": "server/src/text.rs:317",
      "has": "pub const NEED_LABELS"
     },
     {
@@ -4851,7 +4851,7 @@
    "text": "Labels for hunger per band (tr, with en kept alongside): Tokum | Pek aç değilim | Karnım acıktı | Çok açım.",
    "impl": [
     {
-     "at": "server/src/text.rs:317",
+     "at": "server/src/text.rs:319",
      "has": "(\"Tokum\""
     }
    ],
@@ -4868,7 +4868,7 @@
    "text": "Labels for thirst per band (tr, with en kept alongside): Susamadım | Biraz su içebilirim | Susadım | Çok susadım.",
    "impl": [
     {
-     "at": "server/src/text.rs:323",
+     "at": "server/src/text.rs:325",
      "has": "(\"Susamadım\""
     },
     {
@@ -4891,7 +4891,7 @@
    "text": "Labels for sleep per band (tr, with en kept alongside): Dinlenmişim | Biraz yoruldum | Uykum var | Ayakta zor duruyorum.",
    "impl": [
     {
-     "at": "server/src/text.rs:329",
+     "at": "server/src/text.rs:331",
      "has": "(\"Dinlenmişim\""
     },
     {
@@ -4914,7 +4914,7 @@
    "text": "Labels for hygiene per band (tr, with en kept alongside): Tertemizim | Hâlâ temizim | Duş almam gerek | Çok kirlendim.",
    "impl": [
     {
-     "at": "server/src/text.rs:335",
+     "at": "server/src/text.rs:337",
      "has": "(\"Tertemizim\""
     },
     {
@@ -4938,7 +4938,7 @@
    "text": "Labels for oral per band (tr, with en kept alongside): Ağzım tertemiz | Ağzım fena değil | Dişlerimi fırçalamalıyım | Ağzım çok kirli.",
    "impl": [
     {
-     "at": "server/src/text.rs:341",
+     "at": "server/src/text.rs:343",
      "has": "(\"Ağzım tertemiz\""
     },
     {
@@ -4961,7 +4961,7 @@
    "text": "Labels for toilet per band (tr, with en kept alongside): Tuvaletim yok | Az tuvaletim var | Tuvalete gitmeliyim | Çok sıkıştım.",
    "impl": [
     {
-     "at": "server/src/text.rs:347",
+     "at": "server/src/text.rs:349",
      "has": "(\"Tuvaletim yok\""
     },
     {
@@ -4984,7 +4984,7 @@
    "text": "Labels for movement per band (tr, with en kept alongside): Zindeyim | Biraz hareketsiz kaldım | Hareket etmem gerek | Hareketsizlikten uyuştum.",
    "impl": [
     {
-     "at": "server/src/text.rs:353",
+     "at": "server/src/text.rs:355",
      "has": "(\"Zindeyim\""
     },
     {
@@ -7805,7 +7805,7 @@
    "text": "In a closed world the person's jobs keep running in BlackShard and are logged.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:420",
+     "at": "server/src/hooks.rs:421",
      "has": "async fn tool_start"
     }
    ],
@@ -8005,7 +8005,7 @@
      "has": "pub fn safe_len"
     },
     {
-     "at": "server/src/conversations.rs:317",
+     "at": "server/src/conversations.rs:335",
      "has": "pub async fn file"
     },
     {
@@ -8122,7 +8122,7 @@
    "text": "The conversation list searches titles and message text (Turkish-folded), sorts by date and pages.",
    "impl": [
     {
-     "at": "server/src/messages.rs:277",
+     "at": "server/src/messages.rs:285",
      "has": "pub fn list"
     },
     {
@@ -8155,7 +8155,7 @@
      "has": "pub fn delete_conversation"
     },
     {
-     "at": "server/src/messages.rs:355",
+     "at": "server/src/messages.rs:363",
      "has": "pub fn delete_conversation"
     },
     {
@@ -8384,7 +8384,7 @@
      "has": "pub fn is_halted"
     },
     {
-     "at": "server/src/hooks.rs:420",
+     "at": "server/src/hooks.rs:421",
      "has": "async fn tool_start"
     }
    ],
@@ -8491,7 +8491,7 @@
      "has": "out.push("
     },
     {
-     "at": "server/src/text.rs:233",
+     "at": "server/src/text.rs:234",
      "has": "Code::SummaryHeader => ("
     }
    ],
@@ -8533,7 +8533,7 @@
      "has": "fn old_turn"
     },
     {
-     "at": "server/src/text.rs:239",
+     "at": "server/src/text.rs:240",
      "has": "Code::Showed => (\"gösterdi\", \"showed\"),"
     }
    ],
@@ -8895,7 +8895,7 @@
    "text": "The note is returned in the answer to hook_job_start.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:302",
+     "at": "server/src/hooks.rs:303",
      "has": "self.job_start(connection_id, &envelope.job, deadline).await?"
     },
     {
@@ -9055,7 +9055,7 @@
      "has": "format!(\"{}\\n\\n{}\","
     },
     {
-     "at": "server/src/text.rs:232",
+     "at": "server/src/text.rs:233",
      "has": "Code::NoteHeader => (\"Bu not bilgi"
     }
    ],
@@ -9077,7 +9077,7 @@
      "has": "pub fn wake_prompt"
     },
     {
-     "at": "server/src/text.rs:636",
+     "at": "server/src/text.rs:638",
      "has": "pub fn wake_words"
     }
    ],
@@ -9587,7 +9587,7 @@
      "has": "pub async fn summarize"
     },
     {
-     "at": "server/src/text.rs:593",
+     "at": "server/src/text.rs:595",
      "has": "pub fn memory_words"
     }
    ],
@@ -9914,7 +9914,7 @@
      "has": "if quiet_tools {"
     },
     {
-     "at": "server/src/text.rs:283",
+     "at": "server/src/text.rs:284",
      "has": "Code::SummaryNoTools => ("
     }
    ],
@@ -10032,7 +10032,7 @@
      "has": "fn refused"
     },
     {
-     "at": "server/src/text.rs:241",
+     "at": "server/src/text.rs:242",
      "has": "Code::WorldNotOpen => (\"Bu kişinin"
     }
    ],
@@ -10263,7 +10263,7 @@
    "text": "The live description names need-meeting and pleasure-only groups with the exact spec text.",
    "impl": [
     {
-     "at": "server/src/text.rs:255",
+     "at": "server/src/text.rs:256",
      "has": "Code::LiveDescription => ("
     },
     {
@@ -10340,7 +10340,7 @@
      "has": "if job.kind == JobKind::Helper {"
     },
     {
-     "at": "server/src/text.rs:242",
+     "at": "server/src/text.rs:243",
      "has": "Code::LiveRobot => ("
     }
    ],
@@ -10936,15 +10936,15 @@
    "text": "Long texts are zstd-compressed.",
    "impl": [
     {
-     "at": "server/src/db.rs:577",
+     "at": "server/src/db.rs:621",
      "has": "pub fn stored_text"
     },
     {
-     "at": "server/src/db.rs:593",
+     "at": "server/src/db.rs:637",
      "has": "pub fn pack_messages"
     },
     {
-     "at": "server/src/store.rs:715",
+     "at": "server/src/store.rs:725",
      "has": "params![conversation_id, role,"
     }
    ],
@@ -11612,7 +11612,7 @@
      "has": "pub fn world_by_person"
     },
     {
-     "at": "server/src/hooks.rs:560",
+     "at": "server/src/hooks.rs:561",
      "has": "Who::Person(person) =>"
     }
    ],
@@ -11650,7 +11650,7 @@
      "has": "(_, Some(key)) if !key.is_empty() =>"
     },
     {
-     "at": "server/src/hooks.rs:561",
+     "at": "server/src/hooks.rs:562",
      "has": "Who::Key(key_id) =>"
     }
    ],
@@ -11755,7 +11755,7 @@
    "text": "When the person has no valid key left, the world's records stop.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:444",
+     "at": "server/src/hooks.rs:445",
      "has": "self.note("
     }
    ],
@@ -11789,11 +11789,11 @@
    "text": "API keys are stored encrypted with a master key kept in the OS keychain.",
    "impl": [
     {
-     "at": "server/src/vault.rs:190",
+     "at": "server/src/vault.rs:200",
      "has": "impl Vault"
     },
     {
-     "at": "server/src/vault.rs:269",
+     "at": "server/src/vault.rs:279",
      "has": "pub fn seal"
     }
    ],
@@ -13015,7 +13015,7 @@
    "text": "GET /api/files/{id} serves drawings, songs and documents downloaded from BlackShard.",
    "impl": [
     {
-     "at": "server/src/conversations.rs:317",
+     "at": "server/src/conversations.rs:335",
      "has": "pub async fn file"
     }
    ],
@@ -14236,7 +14236,7 @@
      "has": "pub fn house"
     },
     {
-     "at": "server/src/app.rs:155",
+     "at": "server/src/app.rs:172",
      "has": "let _"
     }
    ],
@@ -14920,7 +14920,7 @@
      "has": "pub async fn rename"
     },
     {
-     "at": "server/src/messages.rs:320",
+     "at": "server/src/messages.rs:328",
      "has": "pub fn rename"
     }
    ],
@@ -15356,11 +15356,11 @@
    "text": "Without hooks there is no tool animation and no note.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:302",
+     "at": "server/src/hooks.rs:303",
      "has": "self.job_start(connection_id, &envelope.job, deadline).await?"
     },
     {
-     "at": "server/src/hooks.rs:420",
+     "at": "server/src/hooks.rs:421",
      "has": "async fn tool_start"
     }
    ],
@@ -15527,7 +15527,7 @@
      "has": "let done = tokio::time::timeout_at(deadline, &mut running)"
     },
     {
-     "at": "server/src/hooks.rs:328",
+     "at": "server/src/hooks.rs:329",
      "has": "pub async fn job_start"
     }
    ],
@@ -15547,7 +15547,7 @@
    "text": "A tool start from an unknown job creates the job from the event's data.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:527",
+     "at": "server/src/hooks.rs:528",
      "has": "pub fn ensure_job"
     }
    ],
@@ -15705,7 +15705,7 @@
      "has": "let files"
     },
     {
-     "at": "server/src/hooks.rs:249",
+     "at": "server/src/hooks.rs:250",
      "has": "async fn hook"
     },
     {
@@ -15732,11 +15732,11 @@
      "has": "pub fn write"
     },
     {
-     "at": "server/src/hooks.rs:234",
+     "at": "server/src/hooks.rs:235",
      "has": "self.note("
     },
     {
-     "at": "server/src/store.rs:908",
+     "at": "server/src/store.rs:918",
      "has": "pub fn keep_quiet("
     }
    ],
@@ -15852,11 +15852,11 @@
    "text": "A metric for hold duration.",
    "impl": [
     {
-     "at": "server/src/metrics.rs:30",
+     "at": "server/src/metrics.rs:31",
      "has": "pub fn held"
     },
     {
-     "at": "server/src/hooks.rs:508",
+     "at": "server/src/hooks.rs:509",
      "has": "self.metrics.held("
     }
    ],
@@ -15877,7 +15877,7 @@
      "has": "self.metrics.queue("
     },
     {
-     "at": "server/src/metrics.rs:45",
+     "at": "server/src/metrics.rs:46",
      "has": "pub fn queue"
     }
    ],
@@ -15899,7 +15899,7 @@
      "has": "self.metrics.api_error("
     },
     {
-     "at": "server/src/metrics.rs:37",
+     "at": "server/src/metrics.rs:38",
      "has": "pub fn api_error"
     }
    ],
@@ -15920,7 +15920,7 @@
      "has": "self.metrics.wake("
     },
     {
-     "at": "server/src/metrics.rs:41",
+     "at": "server/src/metrics.rs:42",
      "has": "pub fn wake"
     }
    ],
@@ -15941,7 +15941,7 @@
      "has": ".tokens(&person,"
     },
     {
-     "at": "server/src/metrics.rs:49",
+     "at": "server/src/metrics.rs:50",
      "has": "pub fn tokens"
     }
    ],
@@ -16686,7 +16686,7 @@
    "text": "Wrong MCP header gets 401; one person's key can't open another's world; a revoked key can't; a new key for the same person moves to the same world after the first message.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:671",
+     "at": "server/src/hooks.rs:672",
      "has": "return Ok(failed(Code::McpUnauthorized,"
     },
     {
@@ -16710,11 +16710,11 @@
    "text": "The same event_id arriving twice runs the tool once.",
    "impl": [
     {
-     "at": "server/src/store.rs:557",
+     "at": "server/src/store.rs:567",
      "has": "pub fn event_answer"
     },
     {
-     "at": "server/src/store.rs:566",
+     "at": "server/src/store.rs:576",
      "has": "pub fn save_event"
     }
    ],
@@ -16752,7 +16752,7 @@
    "text": "Two profiles open at once keep their persons, jobs and records apart.",
    "impl": [
     {
-     "at": "server/src/store.rs:566",
+     "at": "server/src/store.rs:576",
      "has": "pub fn save_event"
     }
    ],
@@ -17185,7 +17185,7 @@
    "text": "Need label sentences follow the 6.2 table (four bands per need, Turkish and English).",
    "impl": [
     {
-     "at": "server/src/text.rs:315",
+     "at": "server/src/text.rs:317",
      "has": "pub const NEED_LABELS"
     },
     {
@@ -24193,7 +24193,7 @@
      "has": "pub fn contact_ended(self: &Arc<Self>"
     },
     {
-     "at": "server/src/hooks.rs:363",
+     "at": "server/src/hooks.rs:364",
      "has": "self.contact_ended(job, &part.name, status, result, since);"
     }
    ],
@@ -24424,7 +24424,7 @@
    "text": "A new engram_reply job kind has a body at priority 1 and is matched before the owner, whatever the show-app-chats setting.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:537",
+     "at": "server/src/hooks.rs:538",
      "has": "kind: JobKind::EngramReply,"
     },
     {
@@ -24485,7 +24485,7 @@
    "text": "Deleting a world chat deletes its rows and sends nothing to BlackShard; the confirmation says the BlackShard engram chat stays.",
    "impl": [
     {
-     "at": "server/src/messages.rs:379",
+     "at": "server/src/messages.rs:387",
      "has": "DELETE FROM engram_chats WHERE conversation_id = ?1"
     },
     {
@@ -24588,7 +24588,7 @@
      "has": "fn room_ended(&self"
     },
     {
-     "at": "server/src/messages.rs:380",
+     "at": "server/src/messages.rs:388",
      "has": "DELETE FROM engram_rooms WHERE conversation_id = ?1"
     }
    ],
