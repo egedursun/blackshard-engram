@@ -4,13 +4,13 @@ use std::sync::Arc;
 
 use super::{Next, Out, Stage};
 use crate::activity::LifeRow;
-use crate::anims::{self, IDLE, STRETCH, THINK};
+use crate::anims::{self, IDLE, POCKETS, THINK};
 use crate::layout::{house, point, Item};
 use crate::life::{self, Class, Kind, LifeSettings, CRYO_IN, CRYO_OUT, EXERCISES, SLEEP};
 use crate::needs::{self, Needs, COUNT, KEYS};
-use crate::path::{distance, length};
+use crate::path::{distance, length, to_segment};
 use crate::protocol::{ActivityView, AnimationStart, LifeStatus, NeedView, NeedsView, Point, ServerEvent};
-use crate::rules::{AGENT, SELF_SOURCE};
+use crate::rules::{Rules, AGENT, BEAT_WEIGHTS, SELF_SOURCE};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum After {
@@ -95,12 +95,23 @@ pub struct Life {
     pub recent: life::Recent,
     pub beat_at: Option<i64>,
     pub settle_at: Option<i64>,
+    pub then: Option<&'static str>,
+    pub seat: Option<&'static Item>,
+    pub last_beat: Option<&'static str>,
+    pub beats: u64,
     pub moved_at: i64,
+    pub spot_at: i64,
     pub offset_ms: i64,
     pub last_tick: Option<i64>,
     pub last_write: i64,
     pub skew: i64,
     pub ids: Option<Arc<AtomicI64>>,
+}
+
+enum Plan {
+    Stay,
+    Play(&'static str),
+    Walk(Vec<Point>, Option<&'static str>, Option<&'static Item>),
 }
 
 #[derive(Clone, Copy)]
@@ -136,6 +147,11 @@ fn status_of(phase: Phase) -> LifeStatus {
 
 fn round1(v: f64) -> f64 {
     (v * 10.0).round() / 10.0
+}
+
+fn near_window(p: Point, rules: &Rules) -> bool {
+    let near = rules.window_near_mm as f64 / 1000.0;
+    house().windows.iter().any(|(a, b)| to_segment(p, *a, *b) <= near)
 }
 
 impl Stage {
@@ -212,6 +228,15 @@ impl Stage {
         needs::paced(self.rules.idle_static_max_ms, &self.rules).round() as i64
     }
 
+    fn spot_max(&self) -> i64 {
+        needs::paced(self.rules.idle_spot_max_ms, &self.rules).round() as i64
+    }
+
+    fn beat_slot(&self, now: i64) -> i64 {
+        let span = needs::paced(self.rules.beat_slot_ms, &self.rules).round().max(1.0) as i64;
+        self.lnow(now).div_euclid(span)
+    }
+
     fn hour_at(&self, now: i64) -> u32 {
         let day = (self.rules.hours_in_day as i64) * 3_600_000;
         ((now + self.life.offset_ms).rem_euclid(day) / 3_600_000) as u32
@@ -220,6 +245,21 @@ impl Stage {
     fn rest_beats(&mut self) {
         self.life.beat_at = None;
         self.life.settle_at = None;
+        self.life.then = None;
+        self.life.seat = None;
+    }
+
+    fn beat_cut(&mut self, now: i64, out: &mut Out) {
+        self.rest_beats();
+        let beating = self
+            .actors
+            .get(AGENT)
+            .and_then(|a| a.playing.as_ref())
+            .is_some_and(|p| BEAT_WEIGHTS.iter().any(|(k, _)| *k == p.id));
+        if beating {
+            self.cut(AGENT, now, out);
+            self.play(AGENT, IDLE, None, None, now, out);
+        }
     }
 
     fn pleasant_spot(&mut self, here: Point) -> Option<Point> {
@@ -245,12 +285,76 @@ impl Stage {
         (!spots.is_empty()).then(|| spots[self.life.rng.below(spots.len())])
     }
 
-    fn wander_to(&mut self, to: Point, now: i64, out: &mut Out) {
-        let here = self.actors.get(AGENT).map(|a| a.position(now)).unwrap_or(to);
-        let path = self.route(here, to);
+    fn window_spot(&self, here: Point) -> Option<Point> {
+        let most = self.rules.wander_near_mm as f64 / 1000.0;
+        house()
+            .raw
+            .items
+            .iter()
+            .map(|i| point(i.stand))
+            .filter(|p| distance(*p, here) <= most && near_window(*p, &self.rules))
+            .min_by(|a, b| distance(*a, here).total_cmp(&distance(*b, here)))
+    }
+
+    fn seat_for(&self, kind: &str, here: Point) -> Option<(&'static Item, Vec<Point>)> {
+        let copies = life::copies(kind);
+        let stands: Vec<Point> = copies.iter().map(|c| point(c.stand)).collect();
+        let (k, path) = house().grid.nearest(here, &stands)?;
+        Some((copies[k], path))
+    }
+
+    fn beat_walk(&mut self, path: Vec<Point>, now: i64, out: &mut Out) {
         let arrive = self.walk(AGENT, path, now, out);
         self.life.settle_at = Some(arrive);
         self.life.moved_at = arrive;
+        if arrive > now {
+            self.life.spot_at = arrive;
+        }
+    }
+
+    fn beat_play(&mut self, id: &'static str, seat: Option<&'static Item>, at: i64, out: &mut Out) {
+        self.play_at(AGENT, id, None, None, seat, at, out);
+        self.life.settle_at = Some(at + self.scaled(anims::timing(id).first_ms));
+        self.life.moved_at = at;
+    }
+
+    fn plan_beat(&mut self, beat: &'static str, here: Point, tired: bool) -> Option<Plan> {
+        match beat {
+            "stay" => return (!tired).then_some(Plan::Stay),
+            "wander" => {
+                let to = if tired { self.pleasant_spot(here) } else { self.nearby_spot(here) }?;
+                return Some(Plan::Walk(self.route(here, to), None, None));
+            }
+            _ => {}
+        }
+        if let Some(kind) = anims::seat_of(beat) {
+            let (seat, path) = self.seat_for(kind, here)?;
+            let there = distance(here, point(seat.stand)) <= self.rules.at_copy_mm as f64 / 1000.0;
+            return (!tired || !there).then_some(Plan::Walk(path, Some(beat), Some(seat)));
+        }
+        if beat == POCKETS && !near_window(here, &self.rules) {
+            if let Some(to) = self.window_spot(here) {
+                return Some(Plan::Walk(self.route(here, to), Some(beat), None));
+            }
+        }
+        (!tired && anims::get(beat).is_some()).then_some(Plan::Play(beat))
+    }
+
+    fn pick_beat(&mut self, now: i64, here: Point, tired: bool) -> Option<(&'static str, Plan)> {
+        let mut rng = life::Seeded::slot(self.rules.life_seed, self.life.world, self.beat_slot(now));
+        let last = self.life.last_beat;
+        let mut choices: Vec<(&'static str, u64)> = BEAT_WEIGHTS
+            .iter()
+            .filter(|(k, _)| Some(*k) != last)
+            .map(|(k, w)| (*k, u64::from(*w)))
+            .collect();
+        while let Some(beat) = rng.weighted(&choices) {
+            choices.retain(|(k, _)| *k != beat);
+            if let Some(plan) = self.plan_beat(beat, here, tired) {
+                return Some((beat, plan));
+            }
+        }
+        None
     }
 
     fn idle_beat(&mut self, now: i64, hold: bool, out: &mut Out) {
@@ -266,13 +370,22 @@ impl Stage {
         }
         if let Some(at) = self.life.settle_at.filter(|at| now >= *at) {
             self.life.settle_at = None;
-            self.play(AGENT, IDLE, None, None, now, out);
-            self.life.moved_at = self.life.moved_at.max(at);
+            match self.life.then.take() {
+                Some(id) => {
+                    let seat = self.life.seat;
+                    self.beat_play(id, seat, at, out);
+                }
+                None => {
+                    self.life.seat = None;
+                    self.play(AGENT, IDLE, None, None, now, out);
+                    self.life.moved_at = self.life.moved_at.max(at);
+                }
+            }
         }
         if self.life.settle_at.is_some() {
             return;
         }
-        let due = self.life.moved_at + self.static_max();
+        let due = (self.life.moved_at + self.static_max()).min(self.life.spot_at + self.spot_max());
         let at = match self.life.beat_at {
             Some(at) => at.min(due),
             None => {
@@ -286,35 +399,30 @@ impl Stage {
         }
         self.life.beat_at = None;
         let here = self.actors.get(AGENT).map(|a| a.position(now)).unwrap_or(Point { x: 0.0, y: 0.0 });
-        let stale = now >= due;
-        let choice = if stale {
-            "pleasant"
-        } else {
-            let weights: Vec<(&str, u64)> = crate::rules::BEAT_WEIGHTS.iter().map(|(k, w)| (*k, u64::from(*w))).collect();
-            self.life.rng.weighted(&weights).unwrap_or("stay")
+        let tired = now >= due;
+        let picked = match self.pick_beat(now, here, tired) {
+            Some(p) => Some(p),
+            None if tired => self.pick_beat(now, here, false),
+            None => None,
         };
-        match choice {
-            "stretch" => {
-                self.play(AGENT, STRETCH, None, None, now, out);
-                self.life.settle_at = Some(now + self.scaled(anims::timing(STRETCH).first_ms));
-                self.life.moved_at = now;
-            }
-            "wander" => {
-                if let Some(to) = self.nearby_spot(here) {
-                    self.wander_to(to, now, out);
-                }
-            }
-            "pleasant" => match self.pleasant_spot(here) {
-                Some(to) => self.wander_to(to, now, out),
-                None => {
-                    self.play(AGENT, STRETCH, None, None, now, out);
-                    self.life.settle_at = Some(now + self.scaled(anims::timing(STRETCH).first_ms));
-                    self.life.moved_at = now;
-                }
-            },
-            _ => {}
+        if let Some((beat, plan)) = picked {
+            self.beat_start(beat, plan, now, out);
         }
         out.kicks.push(AGENT.to_string());
+    }
+
+    fn beat_start(&mut self, beat: &'static str, plan: Plan, now: i64, out: &mut Out) {
+        self.life.last_beat = Some(beat);
+        self.life.beats += 1;
+        match plan {
+            Plan::Stay => {}
+            Plan::Play(id) => self.beat_play(id, None, now, out),
+            Plan::Walk(path, then, seat) => {
+                self.beat_walk(path, now, out);
+                self.life.then = then;
+                self.life.seat = seat;
+            }
+        }
     }
 
     fn exit_of(&self, act: &Act, cut: bool) -> i64 {
@@ -513,6 +621,7 @@ impl Stage {
         self.life.leisure_at = None;
         self.rest_beats();
         self.life.moved_at = now;
+        self.life.spot_at = now;
         self.life_progress(now, out);
     }
 
@@ -539,6 +648,7 @@ impl Stage {
                 call_id: None,
                 job: None,
                 copy: None,
+                seat: None,
                 start: at,
                 first_end: at + self.rules.pace_permille as i64 * timing.first_ms / 1000,
                 exit_ms: self.rules.pace_permille as i64 * timing.exit_ms / 1000,
@@ -594,6 +704,7 @@ impl Stage {
         }
         self.play(AGENT, IDLE, None, None, end, out);
         self.life.moved_at = end;
+        self.life.spot_at = end;
         self.rest_beats();
         self.tell_ended(&act, LifeStatus::Done, end, self.life.free_at, gained, None, out);
         self.write_needs(end, out);
@@ -847,6 +958,7 @@ impl Stage {
             None => {
                 self.life.leisure_at = Some(now + self.gap_ms());
                 self.life.moved_at = now;
+                self.life.spot_at = now;
             }
             Some(at) if now >= at => self.start_idle(now, hold, out),
             Some(_) => self.idle_beat(now, hold, out),
@@ -859,7 +971,7 @@ impl Stage {
         }
         self.life_progress(now, out);
         self.life.leisure_at = None;
-        self.rest_beats();
+        self.beat_cut(now, out);
         let Some(act) = self.life.running.as_ref() else {
             let all: Vec<Act> = self.life.queue.drain(..).collect();
             for act in all {
@@ -902,6 +1014,7 @@ impl Stage {
         if self.life.open && self.life.running.is_none() && self.life.queue.is_empty() && self.life.leisure_at.is_none() {
             self.life.leisure_at = Some(now + self.gap_ms());
             self.life.moved_at = now;
+            self.life.spot_at = now;
         }
     }
 
@@ -1079,6 +1192,7 @@ impl Stage {
             self.play(AGENT, THINK, None, None, now, out);
             self.life.leisure_at = Some(now + self.gap_ms());
             self.life.moved_at = now;
+            self.life.spot_at = now;
             self.write_needs(now, out);
             return;
         }
@@ -1106,6 +1220,7 @@ impl Stage {
         }
         self.life.leisure_at = Some(now + self.gap_ms());
         self.life.moved_at = now;
+        self.life.spot_at = now;
         self.write_needs(now, out);
     }
 
@@ -1152,6 +1267,7 @@ impl Stage {
         self.life.settings = settings;
         if !settings.leisure {
             self.life.leisure_at = None;
+            self.beat_cut(now, out);
             if self.life.running.as_ref().is_some_and(|a| a.engine) {
                 self.life_cut(now, None, Reason::Cut, out);
             }
@@ -1182,6 +1298,7 @@ impl Stage {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::anims::{LOOK_AROUND, STRETCH, YAWN};
     use crate::body::Settings;
     use crate::rules::{Rules, RULES};
 
@@ -1825,6 +1942,225 @@ mod tests {
         let after = st.life_values(t + 8 * 3_600_000);
         for n in 0..COUNT {
             assert!((after[n] - before[n]).abs() < 0.01, "a gap longer than a minute counts as closed: {n}");
+        }
+    }
+
+    type Lived = (Stage, Vec<(i64, &'static str)>, Vec<(AnimationStart, Point)>, i64);
+
+    fn lived(world: i64, rules: Rules, hours: i64) -> Lived {
+        let mut st = Stage::new(rules, Settings::defaults(&rules));
+        st.life_load(world, Arc::new(AtomicI64::new(0)), LifeSettings::defaults(&rules), None, 0);
+        let (mut beats, mut starts) = (Vec::new(), Vec::new());
+        let (mut still, mut longest, mut last) = (0, 0, None::<Point>);
+        let mut t = 0;
+        while t <= hours * 3_600_000 {
+            let mut out = Out::default();
+            st.life_tick(
+                &Tick {
+                    hold: true,
+                    visible: true,
+                    ..tick(t, None)
+                },
+                &mut out,
+            );
+            let here = st.actors[AGENT].position(t);
+            if st.life.beats > beats.len() as u64 {
+                beats.push((t, st.life.last_beat.expect("a counted move has a name")));
+            }
+            assert_eq!(st.life.beats, beats.len() as u64, "one move a tick at most");
+            for e in out.events {
+                if let ServerEvent::AnimationStart(a) = e {
+                    if a.actor == AGENT {
+                        starts.push((a, here));
+                    }
+                }
+            }
+            let idle = st.life.running.is_none();
+            still = if idle && last.is_some_and(|p| distance(p, here) < 1e-6) {
+                still + 1_000
+            } else {
+                0
+            };
+            longest = longest.max(still);
+            last = idle.then_some(here);
+            t += 1_000;
+        }
+        (st, beats, starts, longest)
+    }
+
+    #[test]
+    fn a_day_of_idle_life_plays_every_new_move_by_its_weight_and_never_one_twice_in_a_row() {
+        let (st, beats, starts, longest) = lived(11, RULES, 24);
+        let total = beats.len();
+        assert!(total >= 1_000, "{total} moves in a day");
+        let weight: u32 = BEAT_WEIGHTS.iter().map(|(_, w)| *w).sum();
+        for (k, w) in BEAT_WEIGHTS {
+            let n = beats.iter().filter(|b| b.1 == k).count();
+            let share = n as f64 / total as f64;
+            let fair = f64::from(w) / f64::from(weight);
+            assert!(n > 0, "{k} never came up");
+            assert!(share <= fair * 2.0, "{k} took {share:.3} of the moves against a weight of {fair:.3}");
+        }
+        assert!(beats.windows(2).all(|w| w[0].1 != w[1].1), "a move repeats back to back");
+        for id in [YAWN, LOOK_AROUND, POCKETS, "sit_brief.bench", "sit_brief.sofa", "sit_brief.window_seat"] {
+            let played: Vec<&(AnimationStart, Point)> = starts.iter().filter(|(a, _)| a.animation == id).collect();
+            assert!(!played.is_empty(), "{id} never played");
+            for (a, at) in played {
+                assert_eq!(a.first_cycle_ms, st.scaled(anims::timing(id).first_ms), "{id} runs one loop by its timing");
+                match anims::seat_of(id) {
+                    Some(kind) => {
+                        let seat = a.item.as_deref().and_then(|i| house().item(i)).unwrap_or_else(|| panic!("{id} names no seat"));
+                        assert_eq!(seat.item, kind, "{id} sits on its own kind");
+                        assert!(distance(*at, point(seat.stand)) < 1e-6, "{id} starts at the seat's stand point");
+                    }
+                    None => assert_eq!(a.item, None, "{id} is played in place"),
+                }
+            }
+        }
+        let pockets: Vec<Point> = starts.iter().filter(|(a, _)| a.animation == POCKETS).map(|(_, p)| *p).collect();
+        let windowed = pockets.iter().filter(|p| near_window(**p, &st.rules)).count();
+        assert!(
+            windowed * 2 >= pockets.len(),
+            "hands in pockets by a window {windowed} of {} times",
+            pockets.len()
+        );
+        let slack = BEAT_WEIGHTS.iter().map(|(k, _)| anims::whole_ms(k)).max().unwrap_or(0) + 2_000;
+        assert!(
+            longest <= st.rules.idle_spot_max_ms as i64 + slack,
+            "the agent stood in one spot for {longest} ms"
+        );
+    }
+
+    #[test]
+    fn the_same_seed_and_world_pick_the_same_idle_moves_and_another_seed_or_world_other_ones() {
+        let key = |l: &Lived| -> Vec<String> {
+            let moves = l.1.iter().map(|(t, b)| format!("{t} {b}"));
+            let starts =
+                l.2.iter()
+                    .map(|(a, p)| format!("{} {} {:?} {:.3} {:.3}", a.start, a.animation, a.item, p.x, p.y));
+            moves.chain(starts).collect()
+        };
+        let names = |l: &Lived| -> Vec<&'static str> { l.1.iter().map(|(_, b)| *b).collect() };
+        let a = lived(3, RULES, 2);
+        let b = lived(3, RULES, 2);
+        let world = lived(4, RULES, 2);
+        let seed = lived(
+            3,
+            Rules {
+                life_seed: RULES.life_seed ^ 0x5bd1_e995,
+                ..RULES
+            },
+            2,
+        );
+        assert!(a.1.len() >= 50, "{} moves in two hours", a.1.len());
+        assert_eq!(key(&a), key(&b), "a seed always gives the same moves");
+        assert_ne!(names(&a), names(&world), "another world has its own moves");
+        assert_ne!(names(&a), names(&seed), "another seed gives other moves");
+    }
+
+    fn held(t: i64, holder: Option<&str>) -> Tick<'_> {
+        Tick {
+            hold: true,
+            visible: true,
+            ..tick(t, holder)
+        }
+    }
+
+    #[test]
+    fn a_job_arriving_during_each_idle_move_cuts_it_within_the_quick_exit() {
+        let cap = RULES.exit_cut_ms as i64;
+        for id in BEAT_WEIGHTS.iter().map(|(k, _)| *k).filter(|k| anims::get(k).is_some()) {
+            let mut st = stage(quiet());
+            st.life.settings.forced_below = 0;
+            st.life.leisure_at = Some(i64::MAX / 4);
+            let mut t = 30_000;
+            let here = st.actors[AGENT].position(t);
+            let plan = st.plan_beat(id, here, false).unwrap_or_else(|| panic!("{id} has no plan"));
+            st.beat_start(id, plan, t, &mut Out::default());
+            let start = loop {
+                if let Some(p) = st.actors[AGENT].playing.as_ref().filter(|p| p.id == id) {
+                    break p.start;
+                }
+                t += 100;
+                assert!(t < 600_000, "{id} never played");
+                st.life_tick(&held(t, None), &mut Out::default());
+            };
+            let first = st.scaled(anims::timing(id).first_ms);
+            while t < start + first / 2 {
+                t += 100;
+                st.life_tick(&held(t, None), &mut Out::default());
+            }
+            assert!(st.actors[AGENT].playing.as_ref().is_some_and(|p| p.id == id), "{id} still plays");
+            let mut out = Out::default();
+            st.life_job_came("j1", t, &mut out);
+            st.agent_job("j1", t, &mut out);
+            assert!(
+                out.events
+                    .iter()
+                    .any(|e| matches!(e, ServerEvent::AnimationStop(s) if s.animation == id && s.at == t && s.cut)),
+                "{id} is cut at once"
+            );
+            assert!(
+                st.life.settle_at.is_none() && st.life.then.is_none() && st.life.seat.is_none(),
+                "{id} leaves nothing planned"
+            );
+            let quick = st.scaled(anims::cut_ms(id, cap));
+            assert!(quick <= st.scaled(cap), "{id}: {quick} ms");
+            let from = st.actors[AGENT].position(t);
+            let to = house().copies_of("hacker_station").map(|c| point(c.stand)).next().unwrap();
+            let path = st.route(from, to);
+            let mut walk = Out::default();
+            st.walk(AGENT, path, t, &mut walk);
+            let hold = walk
+                .events
+                .iter()
+                .find_map(|e| match e {
+                    ServerEvent::ActorMove(m) => Some(m.hold_ms),
+                    _ => None,
+                })
+                .expect("the job walks to its tool");
+            assert_eq!(hold, quick, "{id}: the walk to the tool leaves within the quick exit");
+            let mut later = Out::default();
+            for k in 1..=20 {
+                st.life_tick(&held(t + k * 1_000, Some("j1")), &mut later);
+            }
+            assert!(
+                !later.events.iter().any(|e| matches!(e, ServerEvent::AnimationStart(a) if a.animation == id)),
+                "{id} does not come back while the job runs"
+            );
+        }
+    }
+
+    #[test]
+    fn a_job_during_the_walk_to_a_brief_sit_frees_the_seat_and_the_sit_never_starts() {
+        for id in BEAT_WEIGHTS.iter().map(|(k, _)| *k).filter(|k| anims::seat_of(k).is_some()) {
+            let mut st = stage(quiet());
+            st.life.settings.forced_below = 0;
+            st.life.leisure_at = Some(i64::MAX / 4);
+            let t = 30_000;
+            let here = st.actors[AGENT].position(t);
+            let plan = st.plan_beat(id, here, false).unwrap_or_else(|| panic!("{id} has no plan"));
+            st.beat_start(id, plan, t, &mut Out::default());
+            let arrive = st.life.settle_at.expect("it walks to the seat");
+            assert!(arrive > t + 1_000, "{id}: the seat is a walk away");
+            assert!(
+                st.life.seat.is_some_and(|s| Some(s.item.as_str()) == anims::seat_of(id)),
+                "{id} holds a copy of its seat"
+            );
+            let mut out = Out::default();
+            st.life_job_came("j1", t + 1_000, &mut out);
+            assert!(st.life.seat.is_none() && st.life.then.is_none(), "{id}: the job frees the seat");
+            st.life_job_gone("j1", t + 1_000);
+            let mut later = Out::default();
+            let mut now = t + 1_000;
+            while now < arrive + 10_000 {
+                now += 500;
+                st.life_tick(&held(now, None), &mut later);
+            }
+            assert!(
+                !later.events.iter().any(|e| matches!(e, ServerEvent::AnimationStart(a) if a.animation == id)),
+                "{id} never starts after the job"
+            );
         }
     }
 }
