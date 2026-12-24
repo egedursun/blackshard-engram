@@ -517,7 +517,7 @@ export function MobileDialog({ open, onClose }: { open: boolean; onClose: () => 
           <AlertDialogFooter>
             <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive text-white hover:bg-destructive/90"
+              className="bg-destructive-deep text-white hover:bg-destructive-deep/90"
               onClick={() => {
                 const target = unpairing;
                 setUnpairing(null);

@@ -97,12 +97,26 @@ describe("white text on colour", () => {
     for (const [L, C] of stops) for (let h = 0; h < 360; h++) expect(contrast(WHITE, oklchToRgb(L, C, h)), `oklch(${L} ${C} ${h})`).toBeGreaterThanOrEqual(AA_TEXT);
   });
 
-  test("no badge, chip or pill puts white text on a raw brand or status colour", () => {
+  test("solid destructive buttons sit on the deep red and darken on hover", () => {
+    const segments = Object.values(sources).flatMap((src) => [...src.matchAll(/"[^"]*"/g)].map((m) => m[0]));
+    const buttons = segments.filter((s) => /(^|[\s"])bg-destructive-deep(?=[\s"])/.test(s) && /(^|[\s"])text-white(?=[\s"])/.test(s) && s.includes("hover:"));
+    expect(buttons.length).toBeGreaterThanOrEqual(10);
+    const deep = channels(token("destructive-deep"));
+    for (const s of buttons) {
+      const hover = /hover:bg-destructive-deep\/(\d+)/.exec(s);
+      expect(hover, s).not.toBeNull();
+      const alpha = Number(hover![1]) / 100;
+      for (const surface of [token("background"), token("card"), token("popover")]) expect(contrast(WHITE, mix(channels(surface), deep, alpha)), s).toBeGreaterThanOrEqual(contrast(WHITE, deep));
+    }
+    expect(contrast(WHITE, deep)).toBeGreaterThanOrEqual(AA_TEXT);
+  });
+
+  test("no badge, chip, pill or button puts white text on a raw brand or status colour", () => {
     const raw = /(^|[\s"'`])(bg|from|to)-(brand-violet|brand-cyan|brand-pink|brand-lavender|success|warning|destructive)(?=[\s"'`])/;
     const offenders = Object.entries(sources).flatMap(([file, src]) =>
       [...src.matchAll(/"[^"]*"/g)]
         .map((m) => m[0])
-        .filter((s) => /(^|[\s"])text-white(?=[\s"])/.test(s) && /rounded-(full|md)/.test(s) && raw.test(s))
+        .filter((s) => /(^|[\s"])text-white(?=[\s"])/.test(s) && raw.test(s))
         .map((s) => `${file.replace("/src/", "")}: ${s.slice(0, 80)}`),
     );
     expect(offenders).toEqual([]);
