@@ -736,7 +736,7 @@ fn ending(call_id: &str) -> bool {
 
 fn pictures(data: &UserData, job: &Job, result: &CallToolResult) -> Vec<Value> {
     let key = job.owner.get("key_id").and_then(Value::as_str);
-    result.content.iter().filter_map(|c| c.as_image()).filter_map(|image| crate::serve::files::keep_tool_image(data, job.conversation.as_deref(), key, &image.data, &image.mime_type)).collect()
+    result.content.iter().filter_map(|c| c.as_image()).filter_map(|image| crate::serve::keep_tool_image(data, job.conversation.as_deref(), key, &image.data, &image.mime_type)).collect()
 }
 
 fn forget_call(call_id: &str) {

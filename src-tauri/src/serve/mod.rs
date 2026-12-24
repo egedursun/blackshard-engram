@@ -1,4 +1,4 @@
-pub(crate) mod files;
+mod files;
 pub mod feed;
 pub mod functions;
 pub mod live;
@@ -13,6 +13,8 @@ pub mod mcp;
 pub mod openai;
 pub mod stdio;
 pub mod store;
+
+pub use files::keep_tool_image;
 
 use std::collections::HashMap;
 use std::convert::Infallible;
