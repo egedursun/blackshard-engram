@@ -43,7 +43,9 @@ import { artifactActivity, hasSpokenText } from "./chat/helpers";
 import { AssistantMessage, NoticeMessage, UserMessage } from "./chat/message-row";
 import { SpecterChip } from "./chat/specter-chip";
 import { useChatSpecters } from "@/lib/use-chat-specters";
-import { SessionList } from "./chat/session-list";
+import { MenuItem, SessionList } from "./chat/session-list";
+import { useFloatingContainer } from "@/components/ui/floating-layer";
+import { EmptyHint, WarningNote } from "@/components/chat/shared";
 import { specterTitle } from "@/components/chat/collective/shared";
 import { TwinCard, type TwinTone } from "./chat/twin-card";
 import { useChat } from "./chat/use-chat";
@@ -54,7 +56,7 @@ import { useProfilePhoto } from "@/lib/profile-photo";
 import { useStickToBottom } from "./chat/use-stick-to-bottom";
 import { usePersistentState } from "@/lib/use-persistent-state";
 import { useThread } from "./chat/talk/use-thread";
-import { isRoomIn, isRoomOut, NewRoom, RecipientPicker, RoomDeliveries, RoomPeople, RoomReply, RoomTitle, RoomTitleIn, roomRatings, useInRoom, useRoom } from "./chat/room/room-view";
+import { isRoomIn, isRoomOut, NewRoom, RecipientPicker, RoomDeliveries, RoomPeople, RoomReplyExtras, RoomTitle, RoomTitleIn, roomAuthor, roomRatings, useInRoom, useRoom } from "./chat/room/room-view";
 import { RoomFacesScope, type RoomFace } from "./chat/room/room-parts";
 import { OPEN_THREAD_EVENT } from "@/components/chat/collective/shared";
 import { OfferHeaderLine, OffersScope, useOffers } from "@/components/chat/collective/offers";
@@ -227,6 +229,7 @@ export function ChatPage({
   };
   const [picking, setPicking] = useState(false);
   const [roomPicking, setRoomPicking] = useState(false);
+  const floating = useFloatingContainer();
   const [working, setWorking] = useState<string[]>([]);
   useEffect(() => {
     setWorking([]);
@@ -380,19 +383,17 @@ export function ChatPage({
         <SearchField value={query} onChange={setQuery} placeholder={P.searchChats} label={P.searchChats} className="min-w-0 flex-1" />
         {tab === "out" ? (
           <Menu.Root modal={false}>
-            <Menu.Trigger asChild>
-              <Button size="icon" aria-label={t.chat.talk.room.newMenu} aria-expanded={picking || roomPicking}>
-                <UserPlus />
-              </Button>
-            </Menu.Trigger>
-            <Menu.Portal>
-              <Menu.Content align="end" sideOffset={6} collisionPadding={12} className="z-[150] min-w-[13rem] rounded-xl bg-popover p-1.5 shadow-lg ring-1 ring-border/70 outline-none">
-                <Menu.Item onSelect={() => { setRoomPicking(false); setPicking(true); }} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-[14px] text-foreground outline-none data-[highlighted]:bg-accent/70">
-                  <UserPlus className="size-4 text-muted-foreground" /> {t.chat.talk.room.newThread}
-                </Menu.Item>
-                <Menu.Item onSelect={() => { setPicking(false); setRoomPicking(true); }} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-[14px] text-foreground outline-none data-[highlighted]:bg-accent/70">
-                  <Users className="size-4 text-muted-foreground" /> {t.chat.talk.room.newRoom}
-                </Menu.Item>
+            <Tip content={t.chat.talk.newTitle}>
+              <Menu.Trigger asChild>
+                <Button size="icon" aria-label={t.chat.talk.room.newMenu} aria-expanded={picking || roomPicking}>
+                  <UserPlus />
+                </Button>
+              </Menu.Trigger>
+            </Tip>
+            <Menu.Portal container={floating}>
+              <Menu.Content align="end" sideOffset={4} collisionPadding={12} className="z-[150] min-w-[12rem] max-w-[18rem] rounded-xl bg-popover p-1 shadow-lg ring-1 ring-border/70 outline-none">
+                <MenuItem icon={UserPlus} label={t.chat.talk.room.newThread} onSelect={() => { setRoomPicking(false); setPicking(true); }} />
+                <MenuItem icon={Users} label={t.chat.talk.room.newRoom} onSelect={() => { setPicking(false); setRoomPicking(true); }} />
               </Menu.Content>
             </Menu.Portal>
           </Menu.Root>
@@ -606,7 +607,13 @@ export function ChatPage({
                     <ListSkeleton rows={4} lines={2} lead className="py-6" />
                   </Delayed>
                 ) : messages.length === 0 && roomOut ? (
-                  <p className="mx-auto max-w-xl py-10 text-center text-[13px] leading-6 text-muted-foreground">{t.chat.talk.room.empty}</p>
+                  <div className="mx-auto max-w-xl space-y-3 py-6">
+                    <EmptyHint icon={Users} title={t.chat.talk.room.newTitle} body={t.chat.talk.room.empty} />
+                    <p className="flex items-start gap-1.5 text-[11.5px] leading-4 text-muted-foreground">
+                      <Info className="mt-px size-3.5 shrink-0" aria-hidden="true" />
+                      <span>{t.chat.talk.memoryNote}</span>
+                    </p>
+                  </div>
                 ) : messages.length === 0 && threadKind && activeSession?.peer ? (
                   <ThreadEmpty kind={threadKind} person={threadPerson} peer={activeSession.peer} specters={thread?.specters ?? null} me={{ name, seed: profileId }} chosen={thread?.chosen ?? []} onChoose={thread?.choose} />
                 ) : messages.length === 0 && activeSession?.connection ? (
@@ -631,15 +638,11 @@ export function ChatPage({
                       m.role === "user" ? (
                         <li key={m.id} className="list-none space-y-1">
                           <ol>
-                            <UserMessage message={m} onOpenArtifact={openArtifact} canRewind={!threadKind && !running && !sending} onRewind={askRewind} people={talkPeople} specterName={specterLabel} />
+                            <UserMessage message={m} onOpenArtifact={openArtifact} canRewind={!threadKind && !room && !running && !sending} onRewind={askRewind} people={talkPeople} specterName={specterLabel} />
                           </ol>
-                          {thread?.byChat.get(m.id) && <DeliveryNote message={thread.byChat.get(m.id)!} onCancel={(id) => void api.collectiveCancel(id).then(thread.reload, (err) => chat.setError(String((err as { message?: string })?.message ?? err)))} />}
+                          {thread?.byChat.get(m.id) && <DeliveryNote message={thread.byChat.get(m.id)!} onCancel={(id) => void api.collectiveCancel(id).then(thread.reload, (err) => chat.setError(toBackendError(err).message))} />}
                           {room && <RoomDeliveries notes={room.byChat.get(m.id) ?? []} faces={roomFaces} onCancel={(id) => void api.collectiveCancel(id).then(room.reload, (err) => chat.setError(toBackendError(err).message))} />}
                         </li>
-                      ) : room && m.content.origin?.kind === "collective_reply" ? (
-                        <ol key={m.id}>
-                          <RoomReply message={m} room={room} footer={ratings.get(m.id)} />
-                        </ol>
                       ) : m.content.origin?.kind === "collective_notice" ? (
                         <NoticeMessage key={m.id} message={m} />
                       ) : (
@@ -647,18 +650,18 @@ export function ChatPage({
                           key={m.id}
                           message={m}
                           isLast={m.id === lastAssistantId}
-                          footer={ratings.get(m.id)}
-                          canRegenerate={!threadKind && !running && !sending}
-                          fixed={threadKind !== null}
+                          footer={room && m.content.origin?.kind === "collective_reply" ? <RoomReplyExtras message={m} rating={ratings.get(m.id)} /> : ratings.get(m.id)}
+                          canRegenerate={!threadKind && !room && !running && !sending}
+                          fixed={threadKind !== null || Boolean(room)}
                           mine={threadKind === "in"}
                           speech={speech?.messageId === m.id ? speech.phase : null}
-                          canSpeak={Boolean(voiceClone) && threadKind !== "h2a"}
-                          playFiles={threadKind === "h2a" && (settings?.autoSpeak ?? false)}
+                          canSpeak={Boolean(voiceClone) && threadKind !== "h2a" && !room}
+                          playFiles={(threadKind === "h2a" || Boolean(room)) && (settings?.autoSpeak ?? false)}
                           profileId={profileId}
                           name={name}
                           initial={initial}
-                          specterName={m.specter ? specterLabel(m.specter) : null}
-                          author={threadKind === "h2a" && activeSession?.peer ? { name: threadName, photo: threadPerson?.photo ?? null, seed: activeSession.peer } : undefined}
+                          specterName={room && m.content.origin?.kind === "collective_reply" ? roomAuthor(m, room).specterName : m.specter ? specterLabel(m.specter) : null}
+                          author={room && m.content.origin?.kind === "collective_reply" ? roomAuthor(m, room).author : threadKind === "h2a" && activeSession?.peer ? { name: threadName, photo: threadPerson?.photo ?? null, seed: activeSession.peer } : undefined}
                           photos={photoMap}
                           labelFor={tools.labelFor}
                           activeArtifact={activeArtifact}
@@ -857,7 +860,7 @@ export function ChatPage({
           <AlertDialogHeader>
             <AlertDialogTitle>{P.deleteTitle}</AlertDialogTitle>
             <AlertDialogDescription>{P.deleteBody(deleting ? sessionTitle(deleting.title) : "")}</AlertDialogDescription>
-            {working.length > 0 && <p className="rounded-lg bg-warning/10 px-3 py-2 text-[12.5px] leading-5 text-warning ring-1 ring-inset ring-warning/25">{t.chat.talk.room.deleteWorking(working.join(", "))}</p>}
+            {working.length > 0 && <WarningNote>{t.chat.talk.room.deleteWorking(working.join(", "))}</WarningNote>}
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>

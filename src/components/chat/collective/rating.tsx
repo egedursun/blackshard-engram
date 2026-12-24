@@ -268,7 +268,7 @@ export function RatingStrip({
       <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-warning/12 ring-1 ring-inset ring-warning/30">
         <Star className="size-4 fill-warning text-warning" />
       </span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-[12rem] flex-1">
         <p className="text-[13px] font-semibold text-foreground">
           {R.stripTitle}
         </p>

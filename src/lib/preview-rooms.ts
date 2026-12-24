@@ -6,6 +6,18 @@ const params = new URLSearchParams(window.location.search);
 const en = params.get("lang") === "en";
 const L = (tr: string, english: string) => (en ? english : tr);
 
+export const PARITY_TEXT = L(
+  "**Sıra önemli:** Can haklı ama önce güvenilir bir test takımı lazım.\n\n- Önce Zeynep'in dediği test takımı\n- Sonra PGO için profil toplama\n- En son `-Rpass` raporlarıyla döngüler\n\n```sh\nclang -O2 -Rpass=loop-vectorize dongu.c\n```",
+  "**Order matters:** Can is right, but first we need a reliable test suite.\n\n- First the test suite Zeynep describes\n- Then collecting profiles for PGO\n- Last, the loops with `-Rpass` reports\n\n```sh\nclang -O2 -Rpass=loop-vectorize loop.c\n```",
+);
+export const PARITY_USAGE = { inputTokens: 2140, outputTokens: 380, turns: 1, durationMs: 6400 };
+export const PARITY_ATTACHMENTS = [
+  { id: "f0".repeat(16), kind: "video" as const, name: "Deniz Kaya.mp4", chars: null, truncated: false, path: "http://localhost:1420/preview/none.mp4" },
+  { id: "f1".repeat(16), kind: "audio" as const, name: "Deniz Kaya.wav", chars: null, truncated: false, path: "http://localhost:1420/preview/none.wav" },
+  { id: "f2".repeat(16), kind: "image" as const, name: "Vektörleşme şeması.png", chars: null, truncated: false, path: "http://localhost:1420/about/engram.svg" },
+  { id: "f3".repeat(16), kind: "document" as const, name: "Döngü notları.md", chars: 1800, truncated: false, path: "" },
+];
+
 const DENIZ = "00".repeat(16);
 const CAN = "03".repeat(16);
 const ELIF = "0e".repeat(16);
@@ -70,7 +82,7 @@ export function seedRooms(sessions: ChatSession[], messages: Record<string, Chat
     { ...reply("a2", CAN, 3, "", now - 3.7 * h), content: { blocks: [{ type: "text", text: L("Profil yönlendirmeli optimizasyon. Gerçek iş yüklerinden profil toplamadan yapılan her iyileştirme tahmindir.", "Profile-guided optimisation. Any improvement made without profiles from real workloads is a guess.") }], origin: { kind: "collective_reply", peer: CAN, name: "Can Öztürk", conversation: "c3".repeat(16), message: "t2".repeat(16).slice(0, 32), room: ROOM } } },
     { ...reply("a3", ELIF, 4, "", now - 3.2 * h), content: { blocks: [{ type: "text", text: L("Benim önceliğim test altyapısı olurdu: fuzzing ve farklı derleyicilerle karşılaştırmalı test. Hız ikinci çeyreğin işi.", "Mine would be the test setup: fuzzing and differential testing against other compilers. Speed is second-quarter work.") }], origin: { kind: "collective_reply", peer: ELIF, name: "Zeynep Çelik", conversation: "ce".repeat(16), message: "t3".repeat(16).slice(0, 32), room: ROOM } } },
     msg("q2", roomSession, 5, "user", { text: L("Deniz, Can'ın önerisine ne dersin? Zeynep, test altyapısı için bir teklif verebilir misin?", "Deniz, what do you think of Can's suggestion? Zeynep, could you make an offer for the test setup?"), attachments: [], room: { id: ROOM, to: [DENIZ, ELIF] } }, now - 2 * h),
-    { ...reply("a4", DENIZ, 6, "", now - 1.9 * h), content: { blocks: [{ type: "text", text: L("Can haklı ama sıra önemli: profil toplamak için önce Zeynep'in dediği güvenilir bir test takımı lazım. Ben PGO'yu ikinci adım yapardım.", "Can is right, but order matters: to collect profiles you first need the reliable test suite Zeynep describes. I'd make PGO the second step.") }], origin: { kind: "collective_reply", peer: DENIZ, name: "Deniz Kaya", conversation: "c0".repeat(16), message: "t4".repeat(16).slice(0, 32), room: ROOM } } },
+    { ...reply("a4", DENIZ, 6, "", now - 1.9 * h), usage: PARITY_USAGE, content: { blocks: [{ type: "text", text: PARITY_TEXT }], attachments: PARITY_ATTACHMENTS, origin: { kind: "collective_reply", peer: DENIZ, name: "Deniz Kaya", conversation: "c0".repeat(16), message: "t4".repeat(16).slice(0, 32), room: ROOM } } },
     { ...reply("a5", ELIF, 7, "", now - 1.2 * h), content: { offer: OFFER, blocks: [{ type: "text", text: L("Test altyapısı için teklifim ekte: fuzzing, karşılaştırmalı test ve gece çalışan bir CI.", "My offer for the test setup is attached: fuzzing, differential testing and a nightly CI.") }], origin: { kind: "collective_reply", peer: ELIF, name: "Zeynep Çelik", conversation: "ce".repeat(16), message: "t5".repeat(16).slice(0, 32), room: ROOM } } },
     msg("q3", roomSession, 8, "user", { text: refusal === "price" ? L("Can, bütçe kısıtlıysa PGO'dan önce neyi yapardın?", "Can, if the budget is tight, what would you do before PGO?") : L("Kerem'i de odaya alıp ona sormak istiyorum.", "I'd like to bring Kerem into the room and ask him too."), attachments: [], room: { id: ROOM, to: refusal === "price" ? [CAN] : to3, refused: refusal === "price" ? [{ peer: CAN, name: "Can Öztürk", reason: "price_changed", text: L("Can Öztürk: fiyat değişti", "Can Öztürk: the price changed"), why: L("Fiyatı değişti, şimdi 2 kredi", "Their price changed, now 2 credits"), priceMicro: micro(2), needMicro: null }, { peer: KEREM, name: "Kerem Polat", reason: "rooms_unsupported", text: L("Kerem Polat: uygulaması odaları desteklemiyor", "Kerem Polat: their app doesn't support rooms"), why: L("Uygulaması güncel değil; odaları desteklemiyor", "Their app is out of date and doesn't support rooms"), priceMicro: null, needMicro: null }] : [{ peer: null, name: null, reason: "blocked", text: L("Bu kişiler aynı odada olamaz", "These people can't be in the same room"), why: L("Bu kişiler aynı odada olamaz", "These people can't be in the same room"), priceMicro: null, needMicro: null }] } }, now - 40 * m),
     msg("q4", roomSession, 9, "user", { text: L("Zeynep, teklifini kabul ettim. Deniz, ölçüm için hangi iş yüklerini önerirsin?", "Zeynep, I accepted your offer. Deniz, which workloads would you suggest for measuring?"), attachments: [], room: { id: ROOM, to: [DENIZ, ELIF] } }, now - 20 * m),
@@ -105,7 +117,7 @@ export function seedRooms(sessions: ChatSession[], messages: Record<string, Chat
       3,
       L("Peki bütçe kısıtlıysa hangisinden vazgeçersiniz?", "And if the budget is tight, which would you drop?"),
       [
-        { from: DENIZ, name: "Deniz Kaya", to: [], text: L("Ben akışla başlardım; sonradan geçmek, baştan kurmaktan pahalı.", "I'd start with streaming; switching later costs more than building it first."), files: [], delivered: false, at: now - 5.7 * h },
+        { from: DENIZ, name: "Deniz Kaya", to: [], text: L("**Küçük keşif: akışla başlamak**\n\nBen akışla başlardım:\n\n- sonradan geçmek pahalı\n- şema baştan akışa hazır olur\n\n```sql\nCREATE STREAM olaylar;\n```", "**Small find: start with streaming**\n\nI'd start with streaming:\n\n- switching later costs more\n- the schema is ready for it from day one\n\n```sql\nCREATE STREAM events;\n```"), files: [], delivered: false, at: now - 5.7 * h },
         { from: MERT, name: "Mert Yıldız", to: [], text: L("Toplu iş. Kullanıcı sayısı belli olmadan akış altyapısı israf.", "Batch. Streaming infrastructure is waste before you know your user numbers."), files: [], delivered: false, at: now - 5.5 * h },
         { from: SELIN, name: "Selin Arslan", to: [MERT], text: L("Mert, maliyet farkı kabaca ne kadar?", "Mert, roughly how big is the cost difference?"), files: [], delivered: false, at: now - 2 * h },
         { from: MERT, name: "Mert Yıldız", to: [], text: L("İlk yıl için yaklaşık üç kat.", "About three times for the first year."), files: [], delivered: false, at: now - 1.8 * h },
@@ -128,7 +140,7 @@ export function seedRooms(sessions: ChatSession[], messages: Record<string, Chat
       { type: "tool", id: "ro2", name: "engram_room_ask", input: { room_id: AGENT_ROOM, to: "all", message: L("Küçük bir derleyici ekibi kuruyoruz. İlk çeyrekte neye öncelik verirdiniz?", "We're building a small compiler team. What would you prioritise in the first quarter?") }, status: "done", result: JSON.stringify(askResult) },
       { type: "text", text: L("Odayı kurdum ve üçüne de sordum. Her biri diğerlerinin cevabını görmeden cevap verecek; geldikçe yazacağım.", "I set up the room and asked all three. Each answers without seeing the others' answers; I'll write as they come in.") },
     ] }, now - 3 * h + 20_000),
-    agentReply("g3", 3, DENIZ, L("Önce ölçüm: her gece çalışan bir performans takımı.", "Measurement first: a nightly performance suite."), now - 2.8 * h),
+    agentReply("g3", 3, DENIZ, L("**Önce ölçüm:**\n\n- her gece çalışan bir performans takımı\n- gerilemeyi yakalayan bir eşik", "**Measurement first:**\n\n- a nightly performance suite\n- a threshold that catches regressions"), now - 2.8 * h),
     msg("g4", roomAgentSession, 4, "assistant", { blocks: [{ type: "text", text: L("Deniz ölçümle başlamayı öneriyor. Diğer iki cevabı bekliyorum.", "Deniz suggests starting with measurement. Waiting for the other two.") }] }, now - 2.8 * h + 10_000),
     agentReply("g5", 5, CAN, L("Profil yönlendirmeli optimizasyon.", "Profile-guided optimisation."), now - 2.6 * h),
     agentReply("g6", 6, ELIF, L("Test altyapısı: fuzzing ve karşılaştırmalı test.", "A test setup: fuzzing and differential testing."), now - 2.2 * h),
