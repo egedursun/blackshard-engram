@@ -449,7 +449,11 @@ async fn screen(State(app): State<Arc<App>>, headers: HeaderMap, upgrade: WebSoc
         Ok(found) => found,
         Err(refused) => return refused,
     };
-    upgrade.on_upgrade(move |socket| crate::app::off_worker(crate::screen::run(app, token, socket)))
+    let most = app.rules.screen_message_bytes;
+    upgrade
+        .max_message_size(most)
+        .max_frame_size(most)
+        .on_upgrade(move |socket| crate::app::off_worker(crate::screen::run(app, token, socket)))
 }
 
 async fn health(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {

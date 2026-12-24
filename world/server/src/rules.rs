@@ -144,6 +144,9 @@ pub struct Rules {
     pub stream_idle_ms: u64,
     pub session_idle_ms: u64,
     pub screen_queue: usize,
+    pub screen_ping_ms: u64,
+    pub screen_idle_ms: u64,
+    pub screen_message_bytes: usize,
     pub halted_keep_ms: u64,
     pub upload_keep_ms: i64,
     pub life_seed: u64,
@@ -324,6 +327,9 @@ pub const RULES: Rules = Rules {
     stream_idle_ms: 60_000,
     session_idle_ms: 7 * 24 * 60 * 60 * 1000,
     screen_queue: 1024,
+    screen_ping_ms: 20_000,
+    screen_idle_ms: 75_000,
+    screen_message_bytes: 4 * 1024 * 1024,
     halted_keep_ms: 60 * 60 * 1000,
     upload_keep_ms: 24 * 60 * 60 * 1000,
     life_seed: 0x9e37_79b9_7f4a_7c15,
@@ -594,6 +600,7 @@ const _: () = {
     assert!(RULES.wake_every >= 1 && RULES.wake_every <= RULES.wake_every_max);
     assert!(RULES.quiet_from < RULES.hours_in_day && RULES.quiet_to < RULES.hours_in_day);
     assert!(RULES.session_idle_ms > RULES.screen_grace_ms && RULES.screen_queue > 0);
+    assert!(RULES.screen_ping_ms > 0 && RULES.screen_ping_ms * 2 < RULES.screen_idle_ms && RULES.screen_message_bytes >= RULES.api_body_bytes);
     assert!(RULES.halted_keep_ms > RULES.stop_wait_ms && RULES.upload_keep_ms > 0);
     assert!(RULES.beat_gap_min_ms < RULES.beat_gap_max_ms && RULES.beat_gap_max_ms < RULES.idle_static_max_ms);
     assert!(RULES.idle_static_max_ms < RULES.leisure_gap_min_ms && RULES.wander_min_mm < RULES.wander_near_mm);

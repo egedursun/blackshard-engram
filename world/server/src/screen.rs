@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::extract::ws::{Message, WebSocket};
 use futures_util::{SinkExt, StreamExt};
@@ -17,9 +18,18 @@ pub async fn run(app: Arc<App>, token: String, socket: WebSocket) {
         app.life_tick_world(session.world_id);
     }
     let catcher = Arc::clone(&app);
+    let every = Duration::from_millis(app.rules.screen_ping_ms);
     let writer = crate::app::spawn_off(async move {
-        while let Some(line) = rx.recv().await {
-            if sink.send(Message::Text(line.into())).await.is_err() {
+        let mut ping = tokio::time::interval_at(tokio::time::Instant::now() + every, every);
+        loop {
+            let sent = tokio::select! {
+                line = rx.recv() => match line {
+                    Some(line) => sink.send(Message::Text(line.into())).await,
+                    None => break,
+                },
+                _ = ping.tick() => sink.send(Message::Ping(Vec::new().into())).await,
+            };
+            if sent.is_err() {
                 break;
             }
             if rx.is_empty() {
@@ -35,7 +45,16 @@ pub async fn run(app: Arc<App>, token: String, socket: WebSocket) {
             doer.on_screen(&said, screen, one);
         }
     });
-    while let Some(Ok(message)) = stream.next().await {
+    let idle = Duration::from_millis(app.rules.screen_idle_ms);
+    loop {
+        let message = match tokio::time::timeout(idle, stream.next()).await {
+            Ok(Some(Ok(message))) => message,
+            Ok(_) => break,
+            Err(_) => {
+                app.note("screen_silent", &[]);
+                break;
+            }
+        };
         match message {
             Message::Text(line) => {
                 if let Ok(one) = serde_json::from_str::<ScreenMessage>(line.as_str()) {
