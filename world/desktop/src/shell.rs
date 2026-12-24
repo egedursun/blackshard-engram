@@ -279,9 +279,13 @@ pub fn paints(finished: bool, url: &Url) -> bool {
 pub const FIRST_PAINT_WAIT: Duration = Duration::from_secs(4);
 
 pub fn note<R: Runtime>(app: &AppHandle<R>, event: &str) {
+    log_line(app, logs::line(event));
+}
+
+pub fn log_line<R: Runtime>(app: &AppHandle<R>, line: String) {
     match app.try_state::<Screen>() {
-        Some(screen) => screen.log.line(logs::line(event)),
-        None => eprintln!("{}", logs::line(event)),
+        Some(screen) => screen.log.line(line),
+        None => eprintln!("{line}"),
     }
 }
 

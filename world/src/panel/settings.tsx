@@ -23,6 +23,7 @@ import { Connections } from "./setup";
 import { modKey } from "./keys";
 import { sounds } from "./sound";
 import { say, type Key } from "./strings";
+import type { Autostart } from "./desktop";
 
 type Person = PersonSettings;
 type Edits = { settings: Person; prefs: Preferences };
@@ -404,7 +405,52 @@ function ServerTab() {
       <Field title={tr("connections")}>
         <Connections />
       </Field>
+      <AutostartField />
     </div>
+  );
+}
+
+const AUTOSTART_TEXT: Record<Autostart["state"], Key> = {
+  on: "autostartOn",
+  needs_approval: "autostartNeedsApproval",
+  off_in_system: "autostartOffInSystem",
+  failed: "autostartFailed",
+  not_in_dev: "autostartNotInDev",
+  unsupported: "autostartUnsupported",
+};
+
+function AutostartField() {
+  const tr = useTr();
+  const c = useController();
+  const [state, setState] = useState<Autostart | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void c.autostart().then((s) => live && setState(s));
+    return () => {
+      live = false;
+    };
+  }, [c]);
+  if (!state) return null;
+  const retry = () => {
+    setBusy(true);
+    void c.autostart(true).then((s) => {
+      setState(s);
+      setBusy(false);
+    });
+  };
+  return (
+    <Field title={tr("autostartTitle")} description={tr("autostartHint")}>
+      <Group data-autostart={state.state}>
+        <Row label={tr(AUTOSTART_TEXT[state.state], { reason: state.reason ?? "" })}>
+          {state.state === "failed" && (
+            <Button variant="outline" size="sm" disabled={busy} onClick={retry}>
+              {busy ? <Loader2 className="animate-spin" /> : <RotateCcw />} {tr("autostartRetry")}
+            </Button>
+          )}
+        </Row>
+      </Group>
+    </Field>
   );
 }
 

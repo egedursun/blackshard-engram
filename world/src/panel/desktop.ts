@@ -87,6 +87,15 @@ export function desktopPermission(invoke: Invoke, onDenied: () => void = () => {
   };
 }
 
+export type Autostart = { state: "on" | "needs_approval" | "off_in_system" | "failed" | "not_in_dev" | "unsupported"; reason?: string };
+
+export function desktopAutostart(invoke: Invoke): (retry?: boolean) => Promise<Autostart | null> {
+  return (retry = false) => invoke<Autostart>("screen_autostart", { retry }).then(
+    (state) => state,
+    () => null,
+  );
+}
+
 export function desktopLanguage(invoke: Invoke): (lang: Lang) => void {
   let last: Lang | undefined;
   return (lang) => {
@@ -178,7 +187,7 @@ export function desktopOpener(invoke: Invoke): Opener {
   );
 }
 
-export type Shell = { keys: Keys; notify?: Notify; askPermission?: () => void; admin?: AdminHeaders; world?: (world: number | null) => void; language?: (lang: Lang) => void; opener?: Opener };
+export type Shell = { keys: Keys; notify?: Notify; askPermission?: () => void; admin?: AdminHeaders; world?: (world: number | null) => void; language?: (lang: Lang) => void; opener?: Opener; autostart?: (retry?: boolean) => Promise<Autostart | null> };
 
 export function shellFor(win: Window, onDenied: () => void = () => {}): Shell {
   const invoke = desktopBridge(win);
@@ -193,5 +202,5 @@ export function shellFor(win: Window, onDenied: () => void = () => {}): Shell {
       }),
     };
   }
-  return { keys: desktopKeys(invoke), notify: desktopNotify(invoke), askPermission: desktopPermission(invoke, onDenied), admin: desktopAdmin(invoke), world: desktopWorld(invoke), language: desktopLanguage(invoke), opener: desktopOpener(invoke) };
+  return { keys: desktopKeys(invoke), notify: desktopNotify(invoke), askPermission: desktopPermission(invoke, onDenied), admin: desktopAdmin(invoke), world: desktopWorld(invoke), language: desktopLanguage(invoke), opener: desktopOpener(invoke), autostart: desktopAutostart(invoke) };
 }
