@@ -30,6 +30,7 @@ pub(super) fn routes<R: tauri::Runtime>(router: Router<Ctx<R>>) -> Router<Ctx<R>
         .route("/v1/proactive", get(proactive::<R>))
         .route("/v1/state/{kind}", get(state::<R>))
         .merge(super::collective::routes(Router::new()))
+        .merge(super::controls::routes(Router::new()))
 }
 
 fn refused(r: Refusal) -> Response {

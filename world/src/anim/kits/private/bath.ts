@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
-import { COUNTER_T, CUP, SHOWER_H, SHOWER_TRAY, VANITY_TOP } from "../../../items/private/bath";
+import { COUNTER_T, CUP, SHOWER_H, SHOWER_TRAY, SHOWER_WALL, VANITY_TOP, WC } from "../../../items/private/bath";
 import { fxMat, haloMaterial } from "../../../fx/glow";
 import { BRAND, TONES } from "../../../scene/theme";
 import { ISO } from "../../../scene/camera";
@@ -9,7 +9,7 @@ import { blend, type Frame, type Held } from "../../frame";
 import { ANKLE } from "../../ik";
 import { headingOf } from "../../path";
 import { crouchBody, nudge } from "../../stance";
-import { CAMERA_HEADING, easedWalk, pathOf, seated, sitPhase, spotOf } from "../kit";
+import { CAMERA_HEADING, SIT, easedWalk, pathOf, seated, sitPhase, spotOf } from "../kit";
 import type { Ctx, FxState, Info, Kit, Live, Phase } from "../types";
 import { fadeHeld, clamp01, even, lookTo, near, partsNamed, pt, reachTo, seg, smooth, stand, step, through, toCam, cruise } from "./util";
 
@@ -218,21 +218,22 @@ export const SHOWER = {
   loop: 4.0,
   exit: 3.0,
   doorFrom: 0.05,
-  doorSlide: 0.62,
+  doorLap: 0.025,
   approach: 0.27,
   inside: 0.34,
   enterMarks: [0, 0.2, 0.38, 0.6, 1],
   exitMarks: [0, 0.2, 0.5, 0.7, 1],
   cutMarks: [0, 0.52, 0.76, 1],
   frost: { enter: [0.62, 0.8] as [number, number], exit: [0.56, 0.74] as [number, number], cut: [0.42, 0.62] as [number, number] },
-  forward: 0.16,
+  forward: 0,
+  tuck: 0.12,
   loopMarks: [0, 1.1, 2.2, 3.0, 4.0],
 };
 
 function showerGeo(ctx: Ctx) {
   const s = spotOf(ctx);
   const hd = s.place.d / 2;
-  const doorMid = (SHOWER.doorFrom + s.place.w / 2 - 0.045) / 2;
+  const doorMid = (SHOWER.doorFrom + s.place.w / 2 - SHOWER_WALL.post) / 2;
   const front = s.model(doorMid, 0, hd + SHOWER.approach);
   const inside = s.model(doorMid, 0, hd - SHOWER.inside);
   const handle = s.model(SHOWER.doorFrom + 0.07, 1.1, hd);
@@ -260,6 +261,12 @@ function showering(g: ReturnType<typeof showerGeo>, t: number): Frame {
   return f;
 }
 
+function tucked(f: Frame): Frame {
+  nudge(f.body, "upperArm.L", 0, 0, -SHOWER.tuck);
+  nudge(f.body, "upperArm.R", 0, 0, SHOWER.tuck);
+  return f;
+}
+
 function cabinDoor(g: ReturnType<typeof showerGeo>, t: number, k: number): Frame {
   const f = stand(g.front, g.inward, t);
   reachTo(f, "L", g.handle, Math.sin(Math.PI * clamp01(k)), { elbow: [1, -1, -0.3] });
@@ -271,7 +278,7 @@ function showerFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   if (phase === "loop") return showering(g, t);
   const rest = stand(g.s.stand, g.s.look, t);
   const front = stand(g.front, g.inward, t);
-  const inside = stand(g.inside, g.inward, t, SHOWER_TRAY);
+  const inside = tucked(stand(g.inside, g.inward, t, SHOWER_TRAY));
   const center = stand(g.at, g.face, t, SHOWER_TRAY);
   if (phase === "enter") {
     const q = seg(t / SHOWER.enter, SHOWER.enterMarks);
@@ -280,7 +287,7 @@ function showerFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
     if (q.i === 2) return step(front, inside, q.k);
     return blend(step(inside, center, q.k), showering(g, 0), smooth((q.k - 0.6) / 0.4));
   }
-  const out = stand(g.inside, g.inward + Math.PI, t, SHOWER_TRAY);
+  const out = tucked(stand(g.inside, g.inward + Math.PI, t, SHOWER_TRAY));
   const outFront = stand(g.front, g.inward + Math.PI, t);
   if (info.cut) {
     const st = info.stopped;
@@ -459,7 +466,7 @@ function showerFx(live: Live) {
   const tint = new THREE.Color(GLASS.tint);
   return (st: FxState) => {
     const open = showerDoor(st);
-    door.position.set(closedX - SHOWER.doorSlide * open, 0, z - 0.03 * open);
+    door.position.set(closedX - (doorW - SHOWER.doorLap) * open, 0, z - 0.03 * open);
     const f = showerFrost(st);
     live.veil = f;
     glass.opacity = GLASS.clear + (GLASS.frosted - GLASS.clear) * f;
@@ -516,7 +523,7 @@ export const TOILET = {
   exit: 3.4,
   floor: 0.04,
   seat: 0.43,
-  seatAt: 0.42,
+  back: 0.045,
   front: 0.42,
   inside: 0.32,
   slide: 0.78,
@@ -528,7 +535,7 @@ export const TOILET = {
 function toiletGeo(ctx: Ctx) {
   const s = spotOf(ctx);
   const hd = s.place.d / 2;
-  const seatP = s.model(0, 0, -hd + 0.05 + 0.17 + TOILET.seatAt * 0.56 + 0.04);
+  const seatP = s.model(0, 0, -hd + WC.post + WC.bowlBack + WC.bowlD / 2 + TOILET.back);
   const front = s.model(0, 0, hd + TOILET.front);
   const inside = s.model(0, 0, hd - TOILET.inside);
   const handle = s.model(0.29, 1.05, hd + 0.02);
@@ -568,18 +575,13 @@ function toiletFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const outFront = stand(g.front, g.outward, t);
   const marks = info.cut ? TOILET.cutMarks : TOILET.exitMarks;
   const q = seg(t / TOILET.exit, marks);
-  if (q.i === 0) {
-    const f = sitPhase(outIn, g.seat, 1 - q.k * (1 - 0.35), t);
-    f.rootY = TOILET.floor;
-    return f;
-  }
-  if (q.i === 1) {
-    const f = sitPhase(outIn, g.seat, 0.35, t);
+  if (q.i <= 1) {
+    const f = sitPhase(outIn, g.seat, 1 - (1 - SIT.turnEnd) * clamp01(t / TOILET.exit / marks[2]), t);
     f.rootY = TOILET.floor;
     return f;
   }
   if (q.i === 2) {
-    const pre = sitPhase(outIn, g.seat, 0.35, t);
+    const pre = sitPhase(outIn, g.seat, SIT.turnEnd, t);
     pre.rootY = TOILET.floor;
     if (!info.cut) return step(pre, outFront, q.k);
     const f = easedWalk(pathOf([pt(pre.x, pre.y), g.front]), cruise(q.k), TOILET.exit * (marks[3] - marks[2]), t, g.outward);
