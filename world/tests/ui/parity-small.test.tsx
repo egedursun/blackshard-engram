@@ -59,6 +59,33 @@ describe("media details", () => {
   });
 });
 
+describe("the agent's tasks", () => {
+  it("lists ongoing tasks with their status and shows all on request, without controls to change them", async () => {
+    const tasks = [
+      { id: "t1", title: "Raporu bitir", details: "Cuma'ya kadar", status: "in_progress", due: "2026-12-26", updated_at: Date.now() - 60_000 },
+      { id: "t2", title: "Faturayı öde", details: "", status: "done", due: null, updated_at: Date.now() - 3_600_000 },
+    ];
+    const original = globalThis.fetch;
+    globalThis.fetch = (async (url: string) => (String(url).startsWith("/api/made?kind=tasks") ? new Response(JSON.stringify({ items: tasks, total: 2, next_offset: null }), { status: 200 }) : original(url))) as typeof fetch;
+    try {
+      const r = await rig();
+      r.push(snapshot());
+      await act(async () => fireEvent.click(screen.getByRole("button", { name: "Görevler" })));
+      await settle();
+      const dialog = r.$("[data-tasks]")!;
+      expect(r.$$("[data-task]").map((e) => e.getAttribute("data-task"))).toEqual(["in_progress"]);
+      expect(dialog.textContent).toContain("Raporu bitir");
+      expect(dialog.textContent).toContain("Sürüyor");
+      expect(dialog.textContent).toContain("son gün 2026-12-26");
+      act(() => fireEvent.click(within(dialog).getByRole("radio", { name: /Tümü/ })));
+      expect(r.$$("[data-task]")).toHaveLength(2);
+      expect(within(dialog).queryAllByRole("button", { name: /Bitti|İptal/ })).toHaveLength(0);
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+});
+
 describe("composer chips", () => {
   it("count a text document's characters once it is uploaded", async () => {
     const r = await rig();

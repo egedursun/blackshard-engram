@@ -25,6 +25,7 @@ import { aboutEngram, nameOf, useEngram } from "./engram";
 import { MessageRow } from "./message-row";
 import { Approvals } from "./approvals";
 import { LibraryButton } from "./library";
+import { TasksButton } from "./tasks";
 import { keysOf } from "./shortcuts";
 import { relative, say, type Key, type Lang } from "./strings";
 
@@ -142,6 +143,7 @@ function Header({ docked, listOpen, onToggleList }: { docked: boolean; listOpen:
             </h2>
             <Subline count={selected === null ? 0 : count} />
           </div>
+          <TasksButton />
           <LibraryButton />
           {selected !== null && <RowMenu label={tr("options")} items={menu} className="size-8" />}
           {!docked && (

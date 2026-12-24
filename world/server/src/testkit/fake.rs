@@ -742,6 +742,17 @@ impl Fake {
         self.inner.fed.notify_waiters();
     }
 
+    pub fn write_task(&self, tool: &FakeTool) {
+        if tool.name != "task_create" {
+            return;
+        }
+        let result: Value = serde_json::from_str(&tool.result).unwrap_or(Value::Null);
+        let id = result["task"]["id"].as_str().map(str::to_string).unwrap_or_else(|| uuid::Uuid::new_v4().simple().to_string());
+        let now = crate::db::now_ms();
+        let task = json!({ "id": id, "title": tool.input["title"], "details": tool.input["details"].as_str().unwrap_or(""), "status": tool.input["status"].as_str().unwrap_or("open"), "due": tool.input["due"], "createdAt": now, "updatedAt": now });
+        self.inner.made.lock().unwrap().push(("tasks".to_string(), task));
+    }
+
     pub fn write_artifact(&self, tool: &FakeTool) {
         if !tool.name.starts_with("artifact_") {
             return;
@@ -1037,6 +1048,7 @@ impl Fake {
                     }
                 }
                 self.write_artifact(tool);
+                self.write_task(tool);
                 if hooked {
                     let _ = self.tool_end(&job, &call_id, &tool.name, "done", &tool.result).await;
                 }

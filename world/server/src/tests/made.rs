@@ -118,3 +118,19 @@ async fn where_finds_the_conversation_a_piece_was_made_in() {
     assert_eq!(call(&sc, "/api/made/where?id=a1").await.1, json!({ "conversation_id": null }));
     assert_eq!(call(&sc, "/api/made/where?id=nothing").await.1, json!({ "conversation_id": null }));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_agents_tasks_are_listed_read_only_with_their_status() {
+    let mut sc = super::body::scene(super::body::paced(20)).await;
+    sc.fake.turn(crate::testkit::Turn {
+        answer: "Görev ekledim".into(),
+        tools: vec![crate::testkit::FakeTool { name: "task_create".into(), input: serde_json::json!({ "title": "Raporu bitir", "details": "Cuma'ya kadar", "status": "in_progress" }), result: serde_json::json!({ "task": { "id": "t1" } }).to_string() }],
+        ..crate::testkit::Turn::default()
+    });
+    sc.s.say(serde_json::json!({ "type": "send", "text": "görev ekle" })).await;
+    sc.s.until("the answer", |v| v["event"]["type"] == "message" && v["event"]["role"] == "agent" && v["event"]["text"] == "Görev ekledim").await;
+    let page: serde_json::Value = sc.w.http.get(sc.w.url("/api/made?kind=tasks")).header("cookie", format!("engram_world={}", sc.cookie)).send().await.unwrap().json().await.unwrap();
+    assert_eq!(page["items"][0]["title"], "Raporu bitir");
+    assert_eq!(page["items"][0]["status"], "in_progress");
+    assert_eq!(page["items"][0]["details"], "Cuma'ya kadar");
+}

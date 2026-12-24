@@ -97,7 +97,7 @@ pub async fn artifact(State(app): State<Arc<App>>, headers: HeaderMap, Path(id):
         .into_response()
 }
 
-pub const MADE_KINDS: [&str; 3] = ["artifacts", "drawings", "songs"];
+pub const MADE_KINDS: [&str; 4] = ["artifacts", "drawings", "songs", "tasks"];
 pub const MADE_PAGE: usize = 40;
 pub const MADE_PAGE_MAX: usize = 100;
 pub const MADE_SCAN_PAGE: usize = 200;
@@ -151,19 +151,23 @@ struct Made {
     bpm: Option<i64>,
     keyscale: Option<String>,
     duration_ms: Option<i64>,
+    details: Option<String>,
+    status: Option<String>,
+    due: Option<String>,
 }
 
 impl Made {
     fn shown(&self, kind: &str) -> Value {
         match kind {
             "drawings" => json!({ "id": self.id, "title": self.title, "prompt": self.prompt.clone().unwrap_or_default(), "width": self.width, "height": self.height, "created_at": self.created_at.unwrap_or(0) }),
+            "tasks" => json!({ "id": self.id, "title": self.title, "details": self.details.clone().unwrap_or_default(), "status": self.status.clone().unwrap_or_else(|| "open".to_string()), "due": self.due, "updated_at": self.updated_at.or(self.created_at).unwrap_or(0) }),
             "songs" => json!({ "id": self.id, "title": self.title, "style": self.style.clone().unwrap_or_default(), "bpm": self.bpm, "key": self.keyscale, "duration_ms": self.duration_ms, "created_at": self.created_at.unwrap_or(0) }),
             _ => json!({ "id": self.id, "title": self.title, "kind": self.kind.clone().unwrap_or_else(|| "document".to_string()), "language": self.language, "version": self.version.unwrap_or(1), "lines": self.lines, "chars": self.chars, "updated_at": self.updated_at.or(self.created_at).unwrap_or(0) }),
         }
     }
 
     fn haystack(&self) -> String {
-        fold(&[Some(self.title.as_str()), self.prompt.as_deref(), self.style.as_deref()].into_iter().flatten().collect::<Vec<_>>().join(" "))
+        fold(&[Some(self.title.as_str()), self.prompt.as_deref(), self.style.as_deref(), self.details.as_deref()].into_iter().flatten().collect::<Vec<_>>().join(" "))
     }
 }
 
