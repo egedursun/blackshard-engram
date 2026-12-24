@@ -28,18 +28,33 @@ export async function shippedProblems(): Promise<string[]> {
   return module.gateProblems();
 }
 
-const SERVER = process.env.ENGRAM_WORLD_SERVER ?? `http://127.0.0.1:${process.env.ENGRAM_WORLD_PORT ?? 7740}`;
+export const NO_SERVER_NOTE = "Engram World: ENGRAM_WORLD_SERVER is not set, so /api and /ws are not proxied and the screen starts offline. Point it at a world server you started for development, e.g. ENGRAM_WORLD_SERVER=http://127.0.0.1:7741 npm run dev";
+
+export function devProxy(server: string | undefined) {
+  const target = server?.trim();
+  if (!target) return undefined;
+  return { "/api": { target }, "/ws": { target, ws: true } };
+}
+
+export function serverNote(server: string | undefined): Plugin {
+  return {
+    name: "engram-world-server-note",
+    apply: "serve",
+    configureServer() {
+      if (!devProxy(server)) console.warn(NO_SERVER_NOTE);
+    },
+  };
+}
+
+const SERVER = process.env.ENGRAM_WORLD_SERVER;
 
 export default defineConfig({
   base: "./",
-  plugins: [tailwindcss(), buildGate(shippedProblems)],
+  plugins: [tailwindcss(), buildGate(shippedProblems), serverNote(SERVER)],
   server: {
     port: 5390,
     strictPort: true,
-    proxy: {
-      "/api": { target: SERVER },
-      "/ws": { target: SERVER, ws: true },
-    },
+    proxy: devProxy(SERVER),
   },
   preview: { port: 5390, strictPort: true },
   worker: { format: "es" },

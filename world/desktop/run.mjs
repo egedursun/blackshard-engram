@@ -11,6 +11,7 @@ const env = { ...process.env };
 let args;
 if (mode === "dev") {
   env.ENGRAM_WORLD_PORT ??= DEV_SERVER_PORT;
+  env.ENGRAM_WORLD_SERVER ??= `http://127.0.0.1:${env.ENGRAM_WORLD_PORT}`;
   args = ["dev", "--config", "tauri.dev.conf.json", ...extra];
 } else if (mode === "build") {
   args = ["build", "--no-sign", ...(process.platform === "darwin" ? ["--bundles", "app"] : []), ...extra];
