@@ -58,7 +58,7 @@ export type Effects = {
   resync?: boolean;
   moved?: boolean;
   signOut?: Text | null;
-  notify?: { kind: "approval" | "wrote"; body: string };
+  notify?: { kind: "approval" | "wrote"; body: string; conversation?: number };
   changed: Set<"status" | "list" | "messages" | "chat" | "approvals" | "notice">;
 };
 
@@ -151,7 +151,7 @@ export function apply(s: State, env: ServerEnvelope, hidden: boolean): Effects {
         fx.changed.add("messages");
       }
       const self = s.conversations.find((c) => c.conversation_id === m.conversation_id)?.self_started ?? false;
-      if (hidden && self && m.role === "agent" && m.status === "done") fx.notify = { kind: "wrote", body: m.text };
+      if (hidden && self && m.role === "agent" && m.status === "done") fx.notify = { kind: "wrote", body: m.text, conversation: m.conversation_id };
       break;
     }
     case "chat_delta": {

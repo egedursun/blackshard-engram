@@ -1,7 +1,22 @@
+import type { Api } from "./client";
 import type { Notify } from "./controller";
+import type { Lang } from "./strings";
 
 export const LAST_CONNECTION_KEY = "engram-world-connection";
 export const SESSION_KEY_PREFIX = "engram-world-key:";
+export const OPEN_EVENT = "engram-open";
+export const OPEN_PARAM = "conversation";
+export const WORDS = {
+  permissionOff: {
+    tr: { title: "Bildirimler kapalı", body: "Engram World'ün bildirimleri sistem ayarlarında kapalı. Görmek için Sistem Ayarları › Bildirimler'den aç." },
+    en: { title: "Notifications are off", body: "Engram World's notifications are turned off in the system settings. Turn them on in System Settings › Notifications to see them." },
+  },
+  keyNotKept: {
+    tr: { title: "Anahtar saklanamadı", body: "API anahtarı anahtar deposuna yazılamadı. Bir dahaki açılışta yeniden girmen gerekecek." },
+    en: { title: "The key was not kept", body: "The API key could not be written to the keychain. You will need to enter it again next time." },
+  },
+} as const;
+export type Permission = "granted" | "denied" | "default" | "unknown";
 export const FORGET_KEY_CODES: readonly string[] = ["invalid_key", "key_invalidated", "unknown_connection"];
 
 export type Invoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
@@ -46,15 +61,64 @@ export function sessionKeys(storage: () => Storage | undefined): Keys {
 }
 
 export function desktopNotify(invoke: Invoke): Notify {
-  return (title, body) => {
-    void invoke("screen_notify", { title, body }).catch(() => {});
+  return (title, body, conversation) => {
+    void invoke("screen_notify", { title, body, conversation: conversation ?? null }).catch(() => {});
   };
 }
 
-export function desktopPermission(invoke: Invoke): () => void {
+export function desktopPermission(invoke: Invoke, onDenied: () => void = () => {}): () => void {
   return () => {
-    void invoke("screen_notify_permission").catch(() => {});
+    void invoke<Permission>("screen_notify_permission").then(
+      (state) => {
+        if (state === "denied") onDenied();
+      },
+      () => {},
+    );
   };
+}
+
+export function desktopWorld(invoke: Invoke): (world: number | null) => void {
+  let last: number | null | undefined;
+  return (world) => {
+    if (world === last) return;
+    last = world;
+    void invoke("screen_world", { world }).catch(() => {});
+  };
+}
+
+export function withKeyCleanup(api: Api, keys: Keys): Api {
+  return {
+    ...api,
+    async removeConnection(id) {
+      await api.removeConnection(id);
+      await keys.clear(id).catch(() => {});
+    },
+  };
+}
+
+export async function forgetKept(win: Window | null | undefined, keys: Keys): Promise<void> {
+  const connection = lastConnection(win);
+  if (connection !== null) await keys.clear(connection).catch(() => {});
+  try {
+    win?.localStorage.removeItem(LAST_CONNECTION_KEY);
+  } catch {
+    void 0;
+  }
+}
+
+export function openRequests(win: Window, onOpen: (conversation: number) => void): () => void {
+  const asked = Number(new URLSearchParams(win.location.search).get(OPEN_PARAM));
+  if (Number.isInteger(asked) && asked > 0) onOpen(asked);
+  const listener = (e: Event) => {
+    const id = Number((e as CustomEvent<{ conversation?: number }>).detail?.conversation);
+    if (Number.isInteger(id) && id > 0) onOpen(id);
+  };
+  win.addEventListener(OPEN_EVENT, listener);
+  return () => win.removeEventListener(OPEN_EVENT, listener);
+}
+
+export function words(lang: Lang, key: keyof typeof WORDS): { title: string; body: string } {
+  return WORDS[key][lang];
 }
 
 export function desktopAdmin(invoke: Invoke): AdminHeaders {
@@ -82,9 +146,9 @@ export function rememberConnection(win: Window | null | undefined, connection: n
   }
 }
 
-export type Shell = { keys: Keys; notify?: Notify; askPermission?: () => void; admin?: AdminHeaders };
+export type Shell = { keys: Keys; notify?: Notify; askPermission?: () => void; admin?: AdminHeaders; world?: (world: number | null) => void };
 
-export function shellFor(win: Window): Shell {
+export function shellFor(win: Window, onDenied: () => void = () => {}): Shell {
   const invoke = desktopBridge(win);
   if (!invoke) {
     return {
@@ -97,5 +161,5 @@ export function shellFor(win: Window): Shell {
       }),
     };
   }
-  return { keys: desktopKeys(invoke), notify: desktopNotify(invoke), askPermission: desktopPermission(invoke), admin: desktopAdmin(invoke) };
+  return { keys: desktopKeys(invoke), notify: desktopNotify(invoke), askPermission: desktopPermission(invoke, onDenied), admin: desktopAdmin(invoke), world: desktopWorld(invoke) };
 }

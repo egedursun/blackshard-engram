@@ -3,6 +3,7 @@ import { humanTool } from "../presence/human";
 import type { ToastItem, ToastTone } from "../ui/toast";
 import { character } from "../settings/character";
 import { ApiError, type Api, type Dial, type SocketState, type Wire } from "./client";
+import { plain } from "./plain";
 import { FORGET_KEY_CODES, lastConnection, rememberConnection, type Keys } from "./desktop";
 import { apply, fileProblem, fresh, limitsKnown, upsertMessage, type State } from "./store";
 import { detect, t, type Lang } from "./strings";
@@ -17,7 +18,7 @@ export const GROUP_MS = 5 * 60_000;
 
 export type Row = { kind: "day"; key: string; at: number } | { kind: "message"; id: number; head: boolean; tail: boolean };
 
-export type Notify = (title: string, body: string) => void;
+export type Notify = (title: string, body: string, conversation?: number) => void;
 export type Frame = (run: () => void) => void;
 
 export type Deps = {
@@ -28,6 +29,7 @@ export type Deps = {
   notify?: Notify;
   askPermission?: () => void;
   keys?: Keys;
+  onKeyNotKept?: () => void;
   onEvent?: (e: ServerEnvelope) => void;
   frame?: Frame;
 };
@@ -392,7 +394,7 @@ export class PanelController {
     try {
       await this.deps.api.login({ connection_id, api_key: api_key.trim() });
       rememberConnection(this.doc.defaultView, connection_id);
-      void this.deps.keys?.store(connection_id, api_key.trim()).catch(() => {});
+      void this.deps.keys?.store(connection_id, api_key.trim()).catch(() => this.deps.onKeyNotKept?.());
       this.patch({ busyLogin: false });
       this.open();
     } catch (e) {
@@ -487,7 +489,7 @@ export class PanelController {
       if (fx.notify) {
         const notify = this.deps.notify ?? systemNotify(this.doc);
         if (fx.notify.kind === "approval") notify("Engram World", this.tr("notifyApproval", { tool: toolLabel(fx.notify.body, this.ui.lang) }));
-        else notify(this.tr("notifyWrote"), fx.notify.body.slice(0, 160));
+        else notify(this.tr("notifyWrote"), plain(fx.notify.body), fx.notify.conversation);
       }
       if (fx.signOut !== undefined) {
         this.queue.length = 0;

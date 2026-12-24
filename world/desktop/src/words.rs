@@ -175,6 +175,29 @@ impl Lang {
         }
     }
 
+    pub fn notice_title(self, origin: &str) -> &'static str {
+        match (self, origin) {
+            (Lang::Tr, "wake") => "Ajan yazdı",
+            (Lang::En, "wake") => "The agent wrote",
+            (Lang::Tr, _) => "Bir tetikleyici cevaplandı",
+            (Lang::En, _) => "A trigger was answered",
+        }
+    }
+
+    pub fn keychain_missing_title(self) -> &'static str {
+        match self {
+            Lang::Tr => "Anahtar deposu bulunamadı",
+            Lang::En => "No keychain found",
+        }
+    }
+
+    pub fn keychain_missing_body(self) -> &'static str {
+        match self {
+            Lang::Tr => "Bu bilgisayarda bir anahtar deposu (Secret Service) çalışmıyor. Engram World API anahtarlarını yalnızca uygulama açıkken tutar; her açılışta yeniden girmen gerekir. Kalıcı saklamak için GNOME Keyring ya da KWallet gibi bir anahtar deposu kur.",
+            Lang::En => "No keychain (Secret Service) is running on this computer. Engram World keeps API keys only while the app is open, so you will sign in again each time. Install a keychain such as GNOME Keyring or KWallet to keep them.",
+        }
+    }
+
     pub fn menu(self) -> MenuWords {
         match self {
             Lang::Tr => MenuWords {

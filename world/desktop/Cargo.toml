@@ -28,6 +28,7 @@ tauri-build = { version = "2", features = [] }
 axum = { version = "0.8", default-features = false, features = ["tokio", "http1"] }
 engram-world-server = { path = "../server" }
 keyring = "4"
+notify-rust = "4.18"
 rusqlite = { version = "0.32", features = ["bundled"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 serde = { version = "1", features = ["derive"] }
@@ -47,7 +48,9 @@ zbus = "5"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSProcessInfo", "NSString"] }
+block2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSBundle", "NSError", "NSProcessInfo", "NSString"] }
+objc2-user-notifications = { version = "0.3", default-features = false, features = ["std", "block2", "UNUserNotificationCenter", "UNNotificationSettings"] }
 
 [dev-dependencies]
 resvg = { version = "0.51", default-features = false }

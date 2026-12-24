@@ -137,6 +137,10 @@ impl Server {
         self.app.as_deref().map(Status::of)
     }
 
+    pub fn app(&self) -> Option<Arc<App>> {
+        self.app.clone()
+    }
+
     pub fn awake(&self) -> bool {
         self.awake.is_some()
     }
@@ -175,6 +179,10 @@ impl Running {
 
     pub fn status(&self) -> Option<Status> {
         self.lock().as_ref().and_then(Server::status)
+    }
+
+    pub fn app(&self) -> Option<Arc<App>> {
+        self.lock().as_ref().and_then(Server::app)
     }
 
     pub fn stop(&self) {

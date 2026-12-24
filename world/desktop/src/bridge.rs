@@ -8,7 +8,11 @@ use engram_world_server::vault::digest;
 use serde::Serialize;
 use tauri::ipc::{CapabilityBuilder, Invoke};
 use tauri::{AppHandle, Manager, Runtime, State, Url};
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 use tauri_plugin_notification::NotificationExt;
+
+use crate::notices::{self, Permission, Watch};
+use crate::plain::plain;
 
 pub const COMMANDS: &[&str] = &[
     "screen_key_read",
@@ -17,6 +21,8 @@ pub const COMMANDS: &[&str] = &[
     "screen_notify",
     "screen_notify_permission",
     "screen_admin",
+    "screen_world",
+    "screen_key_status",
 ];
 pub const CAPABILITY: &str = "screen";
 pub use engram_world_server::rules::{ADMIN_FILE, ADMIN_HEADER};
@@ -99,24 +105,73 @@ impl<T: KeyStore> KeyStore for std::sync::Arc<T> {
     }
 }
 
+pub type Click = Box<dyn FnOnce() + Send + 'static>;
+
 pub trait Notifier: Send + Sync {
-    fn show(&self, title: &str, body: &str) -> Result<(), String>;
-    fn permit(&self) -> bool;
+    fn show(&self, title: &str, body: &str, click: Option<Click>) -> Result<(), String>;
+    fn permission(&self) -> Permission;
+    fn request(&self) -> Permission;
 }
 
 pub struct System<R: Runtime>(pub AppHandle<R>);
 
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+fn named<R: Runtime>(app: &AppHandle<R>) {
+    static NAMED: std::sync::Once = std::sync::Once::new();
+    #[cfg(target_os = "macos")]
+    NAMED.call_once(|| {
+        if !tauri::is_dev() {
+            let _ = notify_rust::set_application(&app.config().identifier);
+        }
+    });
+    #[cfg(target_os = "linux")]
+    NAMED.call_once(|| {
+        let _ = app;
+    });
+}
+
 impl<R: Runtime> Notifier for System<R> {
-    fn show(&self, title: &str, body: &str) -> Result<(), String> {
-        self.0.notification().builder().title(title).body(body).show().map_err(|e| e.to_string())
+    fn show(&self, title: &str, body: &str, click: Option<Click>) -> Result<(), String> {
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        {
+            named(&self.0);
+            let mut notice = notify_rust::Notification::new();
+            notice.summary(title).body(body);
+            #[cfg(target_os = "linux")]
+            notice.appname(crate::shell::TITLE).action("default", crate::shell::TITLE);
+            std::thread::spawn(move || {
+                if let Ok(handle) = notice.show() {
+                    handle.wait_for_action(|action| {
+                        if action == "default" {
+                            if let Some(click) = click {
+                                click();
+                            }
+                        }
+                    });
+                }
+            });
+            Ok(())
+        }
+        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+        {
+            let _ = click;
+            self.0.notification().builder().title(title).body(body).show().map_err(|e| e.to_string())
+        }
     }
 
-    fn permit(&self) -> bool {
-        self.0
-            .notification()
-            .request_permission()
-            .map(|p| p == tauri_plugin_notification::PermissionState::Granted)
-            .unwrap_or(false)
+    fn permission(&self) -> Permission {
+        notices::permission()
+    }
+
+    fn request(&self) -> Permission {
+        notices::request()
+    }
+}
+
+pub fn system_keys() -> (Box<dyn KeyStore>, bool) {
+    match keyring::Entry::new(KEYCHAIN_SERVICE, "screen-key probe") {
+        Ok(_) => (Box::new(Keychain), true),
+        Err(_) => (Box::new(Memory::default()), false),
     }
 }
 
@@ -126,7 +181,7 @@ pub struct Bridge {
     data: PathBuf,
     scope: String,
     asked: AtomicBool,
-    granted: AtomicBool,
+    kept: bool,
 }
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -137,15 +192,23 @@ pub struct Admin {
 
 impl Bridge {
     pub fn new(keys: Box<dyn KeyStore>, bell: Box<dyn Notifier>, data: &Path) -> Bridge {
-        let scope = digest(&data.display().to_string())[..16].to_string();
         Bridge {
             keys,
             bell,
             data: data.to_path_buf(),
-            scope,
+            scope: scope_of(data),
             asked: AtomicBool::new(false),
-            granted: AtomicBool::new(false),
+            kept: true,
         }
+    }
+
+    pub fn session_only(mut self) -> Bridge {
+        self.kept = false;
+        self
+    }
+
+    pub fn kept(&self) -> bool {
+        self.kept
     }
 
     pub fn account(&self, connection: i64) -> String {
@@ -164,18 +227,23 @@ impl Bridge {
         })
     }
 
-    pub fn tell(&self, title: &str, body: &str) {
-        if self.permit() {
-            let _ = self.bell.show(title, body);
+    pub fn tell(&self, title: &str, body: &str, click: Option<Click>) {
+        if self.permit().may_send() {
+            let _ = self.bell.show(title, &plain(body), click);
         }
     }
 
-    pub fn permit(&self) -> bool {
+    pub fn permit(&self) -> Permission {
         if !self.asked.swap(true, Ordering::SeqCst) {
-            self.granted.store(self.bell.permit(), Ordering::SeqCst);
+            return self.bell.request();
         }
-        self.granted.load(Ordering::SeqCst)
+        self.bell.permission()
     }
+}
+
+pub fn scope_of(data: &Path) -> String {
+    let canonical = std::fs::canonicalize(data).unwrap_or_else(|_| data.to_path_buf());
+    digest(&canonical.to_string_lossy())[..16].to_string()
 }
 
 #[tauri::command]
@@ -198,16 +266,31 @@ fn screen_key_clear(bridge: State<'_, Bridge>, connection: i64) -> Result<(), St
 }
 
 #[tauri::command]
-fn screen_notify(bridge: State<'_, Bridge>, title: String, body: String) -> Result<(), String> {
-    if !bridge.permit() {
-        return Ok(());
-    }
-    bridge.bell.show(&title, &body)
+async fn screen_notify<R: Runtime>(app: AppHandle<R>, bridge: State<'_, Bridge>, title: String, body: String, conversation: Option<i64>) -> Result<(), String> {
+    let click: Click = Box::new(move || crate::shell::open_conversation(&app, conversation));
+    bridge.tell(&title, &body, Some(click));
+    Ok(())
 }
 
 #[tauri::command]
-fn screen_notify_permission(bridge: State<'_, Bridge>) -> bool {
-    bridge.permit()
+async fn screen_notify_permission(bridge: State<'_, Bridge>) -> Result<&'static str, String> {
+    Ok(bridge.permit().name())
+}
+
+#[tauri::command]
+fn screen_world<R: Runtime>(app: AppHandle<R>, world: Option<i64>) {
+    if let Some(watch) = app.try_state::<Watch>() {
+        watch.set_world(world);
+    }
+}
+
+#[tauri::command]
+fn screen_key_status(bridge: State<'_, Bridge>) -> &'static str {
+    if bridge.kept() {
+        "keychain"
+    } else {
+        "session"
+    }
 }
 
 #[tauri::command]
@@ -222,7 +305,9 @@ pub fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'stat
         screen_key_clear,
         screen_notify,
         screen_notify_permission,
-        screen_admin
+        screen_admin,
+        screen_world,
+        screen_key_status
     ]
 }
 

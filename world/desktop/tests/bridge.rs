@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use common::{place, Fixed};
 use engram_world_desktop::bridge::{self, Admin, Bridge, Memory, Notifier, ADMIN_FILE, ADMIN_HEADER};
+use engram_world_desktop::notices::{Permission, Watch};
 use engram_world_desktop::shell::{self, Screen, MAIN};
 use serde_json::{json, Value};
 use tauri::ipc::{CallbackFn, InvokeBody, InvokeResponseBody};
@@ -11,21 +12,41 @@ use tauri::test::{get_ipc_response, mock_builder, MockRuntime, INVOKE_KEY};
 use tauri::webview::InvokeRequest;
 use tauri::{App, Manager, Url, WebviewUrl, WebviewWindow};
 
-#[derive(Clone, Default)]
+#[derive(Clone)]
 struct Bell {
     shown: Arc<Mutex<Vec<(String, String)>>>,
+    clicks: Arc<Mutex<Vec<bridge::Click>>>,
     asked: Arc<Mutex<u32>>,
+    state: Arc<Mutex<Permission>>,
+}
+
+impl Default for Bell {
+    fn default() -> Self {
+        Bell {
+            shown: Default::default(),
+            clicks: Default::default(),
+            asked: Default::default(),
+            state: Arc::new(Mutex::new(Permission::Granted)),
+        }
+    }
 }
 
 impl Notifier for Bell {
-    fn show(&self, title: &str, body: &str) -> Result<(), String> {
+    fn show(&self, title: &str, body: &str, click: Option<bridge::Click>) -> Result<(), String> {
         self.shown.lock().unwrap().push((title.to_string(), body.to_string()));
+        if let Some(click) = click {
+            self.clicks.lock().unwrap().push(click);
+        }
         Ok(())
     }
 
-    fn permit(&self) -> bool {
+    fn permission(&self) -> Permission {
+        *self.state.lock().unwrap()
+    }
+
+    fn request(&self) -> Permission {
         *self.asked.lock().unwrap() += 1;
-        true
+        *self.state.lock().unwrap()
     }
 }
 
@@ -137,27 +158,88 @@ fn only_this_app_s_screen_may_call_the_bridge() {
 }
 
 #[test]
-fn notifications_go_through_the_system_and_permission_is_asked_once() {
+fn notifications_go_through_the_system_in_plain_text_and_permission_is_asked_once() {
     let rig = rig();
     let page = rig.server.as_str();
-    assert_eq!(call(&rig, page, "screen_notify_permission", json!({})), Ok(json!(true)));
+    assert_eq!(call(&rig, page, "screen_notify_permission", json!({})), Ok(json!("granted")));
     assert_eq!(
-        call(&rig, page, "screen_notify", json!({ "title": "Ajan yazdı", "body": "Merhaba" })),
+        call(
+            &rig,
+            page,
+            "screen_notify",
+            json!({ "title": "Ajan yazdı", "body": "**Merhaba** [bak](https://x.y)", "conversation": 4 })
+        ),
         Ok(Value::Null)
     );
     assert_eq!(
-        call(&rig, page, "screen_notify", json!({ "title": "Engram World", "body": "Onay bekliyor" })),
+        call(
+            &rig,
+            page,
+            "screen_notify",
+            json!({ "title": "Engram World", "body": "Onay bekliyor", "conversation": null })
+        ),
         Ok(Value::Null)
     );
-    assert_eq!(call(&rig, page, "screen_notify_permission", json!({})), Ok(json!(true)));
+    assert_eq!(call(&rig, page, "screen_notify_permission", json!({})), Ok(json!("granted")));
     assert_eq!(*rig.bell.asked.lock().unwrap(), 1);
     assert_eq!(
         *rig.bell.shown.lock().unwrap(),
         vec![
-            ("Ajan yazdı".to_string(), "Merhaba".to_string()),
+            ("Ajan yazdı".to_string(), "Merhaba bak".to_string()),
             ("Engram World".to_string(), "Onay bekliyor".to_string())
         ]
     );
+    assert_eq!(rig.bell.clicks.lock().unwrap().len(), 2, "every notification can be clicked");
+}
+
+#[test]
+fn a_denied_permission_is_reported_and_nothing_is_shown() {
+    let rig = rig();
+    *rig.bell.state.lock().unwrap() = Permission::Denied;
+    let page = rig.server.as_str();
+    assert_eq!(call(&rig, page, "screen_notify_permission", json!({})), Ok(json!("denied")));
+    assert_eq!(call(&rig, page, "screen_notify", json!({ "title": "t", "body": "b" })), Ok(Value::Null));
+    assert!(rig.bell.shown.lock().unwrap().is_empty());
+    *rig.bell.state.lock().unwrap() = Permission::Granted;
+    assert_eq!(
+        call(&rig, page, "screen_notify_permission", json!({})),
+        Ok(json!("granted")),
+        "the state is read again, not remembered"
+    );
+}
+
+#[test]
+fn the_screen_tells_which_world_it_shows() {
+    let rig = rig();
+    let page = rig.server.as_str();
+    let handle = rig.app.handle();
+    assert_eq!(handle.state::<Watch>().world(), None);
+    assert_eq!(call(&rig, page, "screen_world", json!({ "world": 3 })), Ok(Value::Null));
+    assert_eq!(handle.state::<Watch>().world(), Some(3));
+    assert_eq!(call(&rig, page, "screen_world", json!({ "world": null })), Ok(Value::Null));
+    assert_eq!(handle.state::<Watch>().world(), None);
+    assert!(call(&rig, "https://example.com/", "screen_world", json!({ "world": 1 })).is_err());
+}
+
+#[test]
+fn the_screen_learns_whether_keys_are_kept() {
+    let rig = rig();
+    assert_eq!(call(&rig, rig.server.as_str(), "screen_key_status", json!({})), Ok(json!("keychain")));
+    let dir = tempfile::tempdir().unwrap();
+    let only = Bridge::new(Box::new(Memory::default()), Box::new(Bell::default()), dir.path()).session_only();
+    assert!(!only.kept());
+}
+
+#[test]
+fn the_key_scope_is_the_canonical_data_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(dir.path().join("a")).unwrap();
+    let plain_path = dir.path().join("a");
+    let winding = dir.path().join("a").join("..").join("a");
+    assert_eq!(bridge::scope_of(&plain_path), bridge::scope_of(&winding));
+    let one = Bridge::new(Box::new(Memory::default()), Box::new(Bell::default()), &plain_path);
+    let two = Bridge::new(Box::new(Memory::default()), Box::new(Bell::default()), &winding);
+    assert_eq!(one.account(1), two.account(1));
 }
 
 #[test]
