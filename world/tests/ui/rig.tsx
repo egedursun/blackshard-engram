@@ -11,7 +11,7 @@ export const C1: ConversationView = { conversation_id: 1, title: "Deniz feneri",
 export const C2: ConversationView = { conversation_id: 2, title: "Kendiliğinden", self_started: true, created_at: 1, updated_at: Date.now() - 120_000 };
 
 export function msg(over: Partial<MessageView>): MessageView {
-  return { message_id: 1, conversation_id: 1, seq: 1, role: "agent", text: "", status: "done", created_at: Date.now(), attachments: [], files: [], error: null, job_id: null, ...over };
+  return { message_id: 1, conversation_id: 1, seq: 1, role: "agent", text: "", status: "done", created_at: Date.now(), attachments: [], files: [], error: null, job_id: null, origin: null, ...over };
 }
 
 export const text = (code: string, tr: string): Text => ({ code: code as Text["code"], tr, en: tr });

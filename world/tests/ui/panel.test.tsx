@@ -145,6 +145,18 @@ describe("the chat panel", () => {
     expect(line.textContent).not.toContain("Deniz");
   });
 
+  it("says the robots reported only on a line that carries a report, not on a message a robot sent while it works", async () => {
+    const r = await rig();
+    r.push(snapshot());
+    r.push({ type: "message", ...msg({ message_id: 41, seq: 2, role: "robots", text: "(One of your helpers sent you a message) ### Deniz yarısı", origin: "robot_message" }) });
+    r.push({ type: "message", ...msg({ message_id: 42, seq: 3, role: "robots", text: "(Your helpers have finished) ### Deniz (done) rapor", origin: "robot_report" }) });
+    expect(row(41)!.querySelector("[data-robots]")!.textContent).toContain("Bir robot çalışırken yazdı");
+    expect(row(41)!.textContent).not.toContain("Robotlar raporladı");
+    expect(row(42)!.querySelector("[data-robots]")!.textContent).toContain("Robotlar raporladı");
+    expect(document.querySelectorAll("[data-robots]").length).toBe(2);
+    expect([...document.querySelectorAll("[data-robots]")].filter((x) => x.textContent!.includes("Robotlar raporladı")).length).toBe(1);
+  });
+
   it("never lets the agent's text run as HTML", async () => {
     const r = await rig();
     r.push(snapshot());

@@ -158,7 +158,7 @@ function RobotsLine({ m }: { m: MessageView }) {
   return (
     <p data-robots className="flex items-center justify-center gap-2 py-1 text-[12px] text-muted-foreground">
       <Bot className="size-3.5 shrink-0" aria-hidden="true" />
-      <span>{tr("robotsReported")}</span>
+      <span>{tr(m.origin === "robot_message" ? "robotsWrote" : "robotsReported")}</span>
       <Clock at={m.created_at} />
     </p>
   );

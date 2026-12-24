@@ -736,6 +736,7 @@ mod tests {
             files: Vec::new(),
             error: None,
             job_id: None,
+            origin: None,
         }
     }
 

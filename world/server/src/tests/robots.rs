@@ -355,6 +355,22 @@ async fn acceptance_38_a_parent_message_reaches_an_idle_chat_once_and_not_at_all
     );
     tokio::time::sleep(Duration::from_millis(300)).await;
     assert_eq!(reports(&sc.fake).len(), 4);
+    let origins: Vec<Option<String>> =
+        sc.w.app
+            .db()
+            .prepare("SELECT origin FROM messages WHERE role = 'robots' ORDER BY id")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+    let message = Some(crate::robots::ORIGIN_MESSAGE.to_string());
+    let report = Some(crate::robots::ORIGIN_REPORT.to_string());
+    assert_eq!(
+        origins,
+        vec![message, report.clone(), report.clone(), report],
+        "only the lines that carry a report say the robots reported"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
