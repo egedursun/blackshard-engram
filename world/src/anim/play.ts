@@ -9,12 +9,20 @@ export const EXIT_BLEND = 0.75;
 export const HELD_FADE = 0.7;
 export const LIT_RAMP = 0.6;
 
-export type Play = { move: MoveDef; ctx: Ctx; start: number; stop: number | null; cut: boolean; skip?: boolean; offset?: number };
+export type Play = { move: MoveDef; ctx: Ctx; start: number; stop: number | null; cut: boolean; skip?: boolean; offset?: number; fresh?: boolean };
 
 export type PlayFrame = { frame: Frame; phase: Phase | "done"; t: number; cycle: number; k: number; cut: boolean; lit: number; stopped: Stopped | null; after: number };
 
 export function cutSeconds(m: Pick<MoveDef, "exit">): number {
   return Math.min(CUT_MAX, Math.max(CUT_MIN, m.exit * CUT_SPEED));
+}
+
+export const FRESH_CUT = 0.25;
+
+export function spanOf(play: Play): number {
+  const span = exitSeconds(play.move, play.cut);
+  if (!play.fresh || !play.cut || play.stop === null || play.skip) return span;
+  return Math.min(span, Math.max(FRESH_CUT, play.stop - play.start));
 }
 
 export function exitSeconds(m: Pick<MoveDef, "exit">, cut: boolean): number {
@@ -66,7 +74,7 @@ export function playAt(play: Play, time: number): PlayFrame {
   const m = play.move;
   const sr = Math.max(0, play.stop - play.start);
   const from = running(play, sr);
-  const span = exitSeconds(m, play.cut);
+  const span = spanOf(play);
   const dt = time - play.stop;
   const cycle = from.cycle;
   const stopped = { phase: from.phase === "done" ? ("exit" as const) : from.phase, t: from.t };
@@ -88,5 +96,5 @@ export function playAt(play: Play, time: number): PlayFrame {
 }
 
 export function playEnd(play: Play): number | null {
-  return play.stop === null ? null : play.stop + exitSeconds(play.move, play.cut);
+  return play.stop === null ? null : play.stop + spanOf(play);
 }

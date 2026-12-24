@@ -98,3 +98,36 @@ describe("a seated, lying or pod state stopped by the server eases out without a
       expect(w.core, `core ${w.core.toFixed(3)} m, ${w.at}`).toBeLessThan(STEP.core);
     });
 });
+
+describe("an approval right after a tool starts at its copy is seen", () => {
+  it("shows approval between the tool start and the allowed restart", () => {
+    let local = S0;
+    const clock = new ServerClock(() => local);
+    clock.sample(S0, S0);
+    const live = new LiveState(clock);
+    const world = buildWorld(null);
+    const orb = spot("orb_cabinet_1");
+    const env = (event: ServerEvent, t: number): ServerEnvelope => ({ seq: 1, server_time: t, event });
+    const agent: ActorView = { actor: FEED.agent, robot: false, job_id: "j", at: orb.stand, walking: null, animation: null, title: null };
+    live.apply([env({ type: "snapshot", world: { world_id: 1, name: "", open: true, reason: null }, connection: { connection_id: 1, name: "", alive: true, hooks: "linked", warning: null }, jobs: [], actors: [agent], items: [], approvals: [], docks: restingDocks(), needs: null, activity: null, chat: { answering: null, queued: [] }, limits: { attachments_max: 1, attachments_total_bytes: 1 } } as ServerEvent, S0)]);
+    const A = S0 + 1000;
+    const batches: [number, ServerEvent[]][] = [
+      [A, [start("SearchIndexTool", A, orb.id)]],
+      [A + 50, [start("approval", A + 50, orb.id)]],
+      [A + 700, [stop("approval", A + 700, false), start("SearchIndexTool", A + 700, orb.id)]],
+    ];
+    const seen = new Set<string>();
+    let k = 0;
+    for (let t = S0; t < A + 3000; t += 1000 / FPS) {
+      while (k < batches.length && batches[k][0] <= t) {
+        clock.sample(batches[k][0], batches[k][0]);
+        live.apply(batches[k][1].map((e) => env(e, batches[k][0])));
+        k++;
+      }
+      local = t;
+      const f = live.frame(world).get(FEED.agent)!;
+      if (f.move) seen.add(f.move);
+    }
+    expect([...seen]).toContain("approval");
+  });
+});

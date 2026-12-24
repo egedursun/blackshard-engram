@@ -142,7 +142,7 @@ export class Actor {
         if (handoff && prev.kind === "play") {
           segs[segs.length - 1].seg = { ...prev, play: { ...prev.play, stop: e.start, cut: false } };
         } else if (prev.kind === "play" && !same) {
-          if (prev.play.stop === null) segs[segs.length - 1].seg = { ...prev, play: { ...prev.play, stop: e.start, cut: true } };
+          if (prev.play.stop === null) segs[segs.length - 1].seg = { ...prev, play: { ...prev.play, stop: e.start, cut: true, fresh: e.start - prev.play.start < prev.play.move.enter } };
           const cur = segs[segs.length - 1].seg as Extract<Segment, { kind: "play" }>;
           t0 = Math.max(e.start, playEnd(cur.play) ?? e.start);
         }
