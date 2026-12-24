@@ -281,8 +281,7 @@ impl Server {
                 let conn = data.conn()?;
                 let keys = store::list_keys(&conn)?;
                 drop(conn);
-                let settings = crate::chat::load_settings(&data)?;
-                let blocker = (settings.provider == Provider::Api && settings.api_model.trim().is_empty()).then_some(Blocker::NoApiModel);
+                let blocker = model_blocker(&crate::chat::load_settings(&data)?);
                 (config, keys, blocker)
             }
             Err(_) => (Config::default(), Vec::new(), Some(Blocker::SignedOut)),
@@ -469,9 +468,16 @@ async fn authorize<R: tauri::Runtime>(ctx: &Ctx<R>, headers: &HeaderMap, cost: u
     }
 }
 
+fn model_blocker(settings: &crate::chat::ChatSettings) -> Option<Blocker> {
+    (settings.provider == Provider::Api && settings.api_model.trim().is_empty()).then_some(Blocker::NoApiModel)
+}
+
 async fn models<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, headers: HeaderMap) -> Response {
     match authorize(&ctx, &headers, 0).await {
-        Ok(_) => json_response(StatusCode::OK, &openai::models(now_ms() / 1000)),
+        Ok((data, _)) => {
+            let blocker = crate::chat::load_settings(&data).ok().as_ref().and_then(model_blocker);
+            json_response(StatusCode::OK, &openai::models(now_ms() / 1000, blocker))
+        }
         Err(e) => error_response(&e),
     }
 }
@@ -1242,6 +1248,30 @@ S(('127.0.0.1', port), H).serve_forever()
             assert!(server.port_owner(port, "x").is_none());
             server.stop();
             assert!(server.webhook_base(&p.id).is_none());
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn the_model_list_says_when_the_api_engine_has_no_model_yet() {
+            let p = testkit::profile("serve-models-blocker");
+            let secret = key(&p, KeyLimits { rate_limit: None, expires_at: None });
+            let choose = |model: &str| {
+                let mut settings = crate::chat::load_settings(&p.data).unwrap();
+                settings.provider = Provider::Api;
+                settings.api_model = model.into();
+                crate::chat::save_settings(&p.data, settings).unwrap();
+            };
+            choose("  ");
+            let data = Arc::clone(&p.data);
+            let server = serve(p, Config { enabled: true, ..Config::default() }).await;
+            let list = || async { server.http.get(format!("{}/v1/models", server.base)).bearer_auth(&secret).send().await.unwrap().json::<serde_json::Value>().await.unwrap() };
+            let blocked = list().await;
+            assert_eq!(blocked["data"][0]["id"], openai::MODEL_ID, "the list still names the model");
+            assert_eq!(blocked["blocker"], "no_api_model");
+            let mut settings = crate::chat::load_settings(&data).unwrap();
+            settings.api_model = "test/model".into();
+            crate::chat::save_settings(&data, settings).unwrap();
+            let ready = list().await;
+            assert!(ready.get("blocker").is_none(), "{ready}");
         }
 
         #[tokio::test(flavor = "multi_thread")]

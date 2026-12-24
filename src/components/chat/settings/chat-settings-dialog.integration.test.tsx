@@ -200,6 +200,64 @@ describe("server settings", () => {
     expect(commandCalls("serve_key_set_person")).toHaveLength(1);
   });
 
+  test("a key whose owner can't be saved still shows its secret and says what went wrong", async () => {
+    const ayse = { id: "a".repeat(32), name: "Ayşe Kaya", nickname: null, relation: "kızım", title: null, organization: null, description: null, rol: null, yakinlik: null, dates: [], contacts: [], source: "manual", hasVoice: false, experiences: 0, lastTalked: null, anecdotes: 0, createdAt: 1, updatedAt: 1 };
+    onCommands({
+      people_search: () => ({ items: [ayse], total: 1 }),
+      person_get: (a: { id: string }) => (a.id === ayse.id ? ayse : null),
+      serve_key_create: { key: { ...status.keys[0], id: "n".repeat(32), name: "Ayşe" }, secret: "bsk_live_kept" },
+      serve_key_set_person: () => {
+        throw { code: "validation", message: "Bu kişi artık Kişiler'de yok." };
+      },
+    });
+    const dialog = await openSettings("server");
+    const L = S().server;
+    await userEvent.type(within(dialog).getByLabelText(L.keyName), "Ayşe");
+    await userEvent.click(within(dialog).getAllByRole("button", { name: L.keyPerson })[0]);
+    await userEvent.click(await screen.findByRole("option", { name: /Ayşe Kaya/ }));
+    await userEvent.click(within(dialog).getByRole("button", { name: new RegExp(L.createKey) }));
+    expect(await within(dialog).findByText("bsk_live_kept")).toBeInTheDocument();
+    expect(await within(dialog).findByText(L.keyMadePersonFailed("Bu kişi artık Kişiler'de yok."))).toBeInTheDocument();
+  });
+
+  test("a key whose owner was deleted says so, and its owner can be cleared", async () => {
+    status = { ...status, keys: status.keys.map((k, i) => (i === 0 ? { ...k, personId: "z".repeat(32) } : k)) };
+    onCommands({
+      person_get: () => null,
+      serve_key_update: (a: { limits: object }) => ({ ...status.keys[0], ...a.limits }),
+      serve_key_set_person: (a: { personId: string | null }) => ({ ...status.keys[0], personId: a.personId }),
+    });
+    const dialog = await openSettings("server");
+    const L = S().server;
+    expect(await within(dialog).findByText(L.keyPersonMissing)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getAllByRole("button", { name: new RegExp(L.edit) })[0]);
+    await userEvent.click(within(dialog).getAllByRole("button", { name: L.keyPerson }).at(-1)!);
+    await userEvent.click(await screen.findByRole("option", { name: L.keyPersonNone }));
+    await userEvent.click(within(dialog).getByRole("button", { name: L.save }));
+    await waitFor(() => expect(commandCalls("serve_key_set_person")[0]?.args).toEqual({ id: status.keys[0].id, personId: null }));
+  });
+
+  test("keeping conversations is set in the key's form, and a key that keeps them says so", async () => {
+    let keep = false;
+    onCommands({
+      serve_key_update: (a: { limits: object }) => ({ ...status.keys[0], ...a.limits, keep }),
+      serve_key_set_keep: (a: { keep: boolean }) => {
+        keep = a.keep;
+        return { ...status.keys[0], keep };
+      },
+    });
+    const dialog = await openSettings("server");
+    const L = S().server;
+    expect(within(dialog).queryByRole("switch", { name: new RegExp(L.keepConversations) })).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(L.keepBadge)).not.toBeInTheDocument();
+    await userEvent.click(within(dialog).getAllByRole("button", { name: new RegExp(L.edit) })[0]);
+    await userEvent.click(within(dialog).getByRole("switch", { name: new RegExp(L.keepConversations) }));
+    expect(commandCalls("serve_key_set_keep")).toHaveLength(0);
+    await userEvent.click(within(dialog).getByRole("button", { name: L.save }));
+    await waitFor(() => expect(commandCalls("serve_key_set_keep")[0]?.args).toEqual({ id: status.keys[0].id, keep: true }));
+    expect(await within(dialog).findByText(L.keepBadge)).toBeInTheDocument();
+  });
+
   test("revoking a key asks first", async () => {
     onCommand("serve_key_revoke", () => status.keys.slice(1));
     const dialog = await openSettings("server");
