@@ -28,13 +28,13 @@ describe("BlackShard brand palette", () => {
     expect(token("background")).toBe(BRAND.background);
   });
 
-  it("wears the same primary gradient tokens as the BlackShard app", () => {
+  it("wears the same primary gradient and deep tokens as the BlackShard app", () => {
     const css = join(root, "..", "src", "index.css");
     if (!existsSync(css)) return;
     const value = (src: string, name: string) => new RegExp(`--${name}:\\s*([^;]+);`).exec(src)?.[1]?.trim().toLowerCase();
     const theirs = readFileSync(css, "utf8");
     const ours = readFileSync(join(root, "src", "ui", "theme.css"), "utf8");
-    for (const name of ["primary", "primary-foreground", "primary-from", "primary-to", "primary-hover-from", "primary-hover-to", "color-primary-from", "color-primary-to", "color-primary-hover-from", "color-primary-hover-to"]) {
+    for (const name of ["primary", "primary-foreground", "primary-from", "primary-to", "primary-hover-from", "primary-hover-to", "color-primary-from", "color-primary-to", "color-primary-hover-from", "color-primary-hover-to", "brand-violet-deep", "color-brand-violet-deep", "brand-cyan-deep", "color-brand-cyan-deep", "brand-pink-deep", "color-brand-pink-deep", "success-deep", "color-success-deep", "warning-deep", "color-warning-deep", "destructive-deep", "color-destructive-deep"]) {
       expect(value(ours, name), name).toBeDefined();
       expect(value(ours, name), name).toBe(value(theirs, name));
     }

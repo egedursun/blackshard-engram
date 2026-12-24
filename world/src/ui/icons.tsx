@@ -13,11 +13,11 @@ export function WorldMark({ className }: { className?: string }) {
 }
 
 const TONES: [string, string][] = [
-  ["var(--brand-violet)", "var(--brand-cyan)"],
-  ["var(--brand-pink)", "var(--brand-violet)"],
-  ["var(--brand-cyan)", "var(--success)"],
-  ["var(--warning)", "var(--brand-pink)"],
-  ["var(--success)", "var(--brand-violet)"],
+  ["var(--brand-violet-deep)", "var(--brand-cyan-deep)"],
+  ["var(--brand-pink-deep)", "var(--brand-violet-deep)"],
+  ["var(--brand-cyan-deep)", "var(--success-deep)"],
+  ["var(--warning-deep)", "var(--brand-pink-deep)"],
+  ["var(--success-deep)", "var(--brand-violet-deep)"],
 ];
 
 function hash(seed: string): number {
@@ -38,7 +38,7 @@ export function ShardAvatar({ seed, initial, className }: { seed: string; initia
       )}
       style={{ backgroundImage: `linear-gradient(135deg, ${a}, ${b})` }}
     >
-      <span className="absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/25 to-transparent" />
+      <span className="absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/10 to-transparent" />
       <span className="relative drop-shadow-[0_1px_2px_rgb(0_0_0/0.35)]">{initial}</span>
     </span>
   );

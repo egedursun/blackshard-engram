@@ -30,6 +30,12 @@
   --brand-cyan: #22d3ee;
   --brand-pink: #f472b6;
   --brand-lavender: #c4b5fd;
+  --brand-violet-deep: #704cdd;
+  --brand-cyan-deep: #017282;
+  --brand-pink-deep: #b5387f;
+  --success-deep: #027652;
+  --warning-deep: #836104;
+  --destructive-deep: #ca2a54;
   --art-06070f: #06070f;
   --art-06b6d4: #06b6d4;
   --art-0891b2: #0891b2;
@@ -88,6 +94,12 @@
   --color-brand-cyan: var(--brand-cyan);
   --color-brand-pink: var(--brand-pink);
   --color-brand-lavender: var(--brand-lavender);
+  --color-brand-violet-deep: var(--brand-violet-deep);
+  --color-brand-cyan-deep: var(--brand-cyan-deep);
+  --color-brand-pink-deep: var(--brand-pink-deep);
+  --color-success-deep: var(--success-deep);
+  --color-warning-deep: var(--warning-deep);
+  --color-destructive-deep: var(--destructive-deep);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);

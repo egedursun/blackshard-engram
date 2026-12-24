@@ -7444,11 +7444,11 @@
      "has": "let screened"
     },
     {
-     "at": "src/panel/conversation.tsx:368",
+     "at": "src/panel/conversation.tsx:365",
      "has": "const closed = usePanel((p) => (p.state.world && !p.state.world.open"
     },
     {
-     "at": "src/panel/conversation.tsx:363",
+     "at": "src/panel/conversation.tsx:360",
      "has": "function Warning"
     }
    ],
@@ -7826,7 +7826,7 @@
      "has": "export function ConversationList"
     },
     {
-     "at": "src/panel/conversation.tsx:407",
+     "at": "src/panel/conversation.tsx:404",
      "has": "export function Conversation"
     },
     {
@@ -7834,7 +7834,7 @@
      "has": "data-action=\"stop\""
     },
     {
-     "at": "src/panel/conversation.tsx:309",
+     "at": "src/panel/conversation.tsx:306",
      "has": "function Queue"
     },
     {
@@ -15251,7 +15251,7 @@
      "has": "pub fn missed_hooks"
     },
     {
-     "at": "src/panel/conversation.tsx:363",
+     "at": "src/panel/conversation.tsx:360",
      "has": "function Warning"
     }
    ],
