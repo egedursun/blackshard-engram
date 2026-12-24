@@ -97,6 +97,23 @@ const en = {
     key: "Key",
     meter: "Time signature",
     seed: "Seed",
+    missingShort: "No longer here",
+  },
+  drawing: {
+    loading: "Loading the drawing…",
+    deleted: "This drawing was deleted.",
+    open: (title: string) => `Enlarge the drawing ${title}`,
+  },
+  song: {
+    loading: "Loading the song…",
+    deleted: "This song was deleted.",
+  },
+  computer: {
+    title: (name: string) => `${name} is using your screen`,
+    titleAnon: "Using your screen",
+    stop: "Stop",
+    using: "using the screen",
+    actions: { screenshot: "looking at the screen", zoom: "looking closer", cursor_position: "finding the pointer", mouse_move: "moving the mouse", left_click: "clicking", right_click: "right-clicking", middle_click: "middle-clicking", double_click: "double-clicking", triple_click: "triple-clicking", left_click_drag: "dragging", left_mouse_down: "holding the mouse button", left_mouse_up: "releasing the mouse button", type: "typing", key: "pressing keys", hold_key: "holding a key", scroll: "scrolling", wait: "waiting" } as Record<string, string>,
   },
   trace: {
     steps: (n: number) => (n === 1 ? "1 step" : `${n} steps`),
@@ -249,6 +266,23 @@ const tr: typeof en = {
     key: "Ton",
     meter: "Ölçü",
     seed: "Tohum",
+    missingShort: "Artık burada değil",
+  },
+  drawing: {
+    loading: "Çizim yükleniyor…",
+    deleted: "Bu çizim silindi.",
+    open: (title: string) => `${title} çizimini büyüt`,
+  },
+  song: {
+    loading: "Şarkı yükleniyor…",
+    deleted: "Bu şarkı silindi.",
+  },
+  computer: {
+    title: (name: string) => `${name} ekranını kullanıyor`,
+    titleAnon: "Ekranını kullanıyor",
+    stop: "Durdur",
+    using: "ekranı kullanıyor",
+    actions: { screenshot: "ekrana bakıyor", zoom: "yakından bakıyor", cursor_position: "imleci buluyor", mouse_move: "fareyi götürüyor", left_click: "tıklıyor", right_click: "sağ tıklıyor", middle_click: "orta tuşa basıyor", double_click: "çift tıklıyor", triple_click: "üç kez tıklıyor", left_click_drag: "sürüklüyor", left_mouse_down: "fareye basılı tutuyor", left_mouse_up: "fareyi bırakıyor", type: "yazıyor", key: "tuşa basıyor", hold_key: "tuşu basılı tutuyor", scroll: "kaydırıyor", wait: "bekliyor" } as Record<string, string>,
   },
   trace: {
     steps: (n: number) => `${n} adım`,

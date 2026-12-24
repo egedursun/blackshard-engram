@@ -124,6 +124,7 @@ pub struct Turn {
     pub approvals: Vec<FakeApproval>,
     pub progress: Vec<(String, f64)>,
     pub progress_hold: Option<Arc<Notify>>,
+    pub holds: Vec<(usize, Arc<Notify>)>,
 }
 
 type Client = RunningService<RoleClient, ()>;
@@ -1283,6 +1284,10 @@ impl Fake {
         .await
     }
 
+    pub fn keep_file(&self, name: &str, mime: &str, bytes: Vec<u8>) {
+        self.inner.files.lock().unwrap().insert(name.to_string(), (mime.to_string(), bytes));
+    }
+
     pub fn robot_job(&self, run_id: &str, index: i64) -> Option<Value> {
         self.inner.helpers.lock().unwrap().get(&(run_id.to_string(), index)).map(|h| h.job.clone())
     }
@@ -1506,6 +1511,12 @@ impl Fake {
                             _ = hold.notified() => {}
                             _ = tx.closed() => return self.left(&job, &turn, hooked).await,
                         }
+                    }
+                }
+                if let Some((_, hold)) = turn.holds.iter().find(|(at, _)| *at == i) {
+                    tokio::select! {
+                        _ = hold.notified() => {}
+                        _ = tx.closed() => return self.left(&job, &turn, hooked).await,
                     }
                 }
                 let run_id = tool.input["run_id"].as_str().unwrap_or("").to_string();
