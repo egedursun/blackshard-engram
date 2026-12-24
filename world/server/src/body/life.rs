@@ -547,8 +547,12 @@ impl Stage {
         self.life.moved_at = at;
     }
 
+    fn spot_due(&self) -> i64 {
+        self.life.spot_at + self.spot_max() - self.scaled(self.rules.turn_allow_ms as i64)
+    }
+
     fn fits(&self, id: &str, now: i64) -> bool {
-        now + self.scaled(anims::whole_ms(id)) <= self.life.spot_at + self.spot_max()
+        now + self.scaled(anims::whole_ms(id)) <= self.spot_due()
     }
 
     fn reach(&self, here: Point) -> f64 {
@@ -638,7 +642,7 @@ impl Stage {
             return;
         }
         let due = if faced {
-            (self.life.moved_at + self.static_max()).min(self.life.spot_at + self.spot_max())
+            (self.life.moved_at + self.static_max()).min(self.spot_due())
         } else {
             now
         };
@@ -2341,7 +2345,7 @@ mod tests {
             "hands in pockets by a window {windowed} of {} times",
             pockets.len()
         );
-        let slack = BEAT_WEIGHTS.iter().map(|(k, _)| anims::whole_ms(k)).max().unwrap_or(0) + 2_000;
+        let slack = 1_000;
         assert!(
             longest <= st.rules.idle_spot_max_ms as i64 + slack,
             "the agent stood in one spot for {longest} ms"
