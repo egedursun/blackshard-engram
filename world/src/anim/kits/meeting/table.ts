@@ -24,7 +24,7 @@ export const TABLE = {
   hunch: 0.25,
   hinge: 0.16,
   gaze: 0.75,
-  across: { from: -0.05, keep: 0.3 },
+  across: { from: -0.2, keep: 0.2 },
   figureScale: 1.7,
   plateW: 0.32,
   plateD: 0.21,
