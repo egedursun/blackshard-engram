@@ -5,7 +5,8 @@ import { BAYS, dockedAt } from "../../src/anim/bays";
 import { Feed, FEED } from "../../src/anim/feed";
 import { MOVES, move } from "../../src/anim/kits";
 import { pathOf, WALK } from "../../src/anim/kits/kit";
-import { spot } from "../../src/anim/spots";
+import { spot, walkRoute } from "../../src/anim/spots";
+import { sceneScript, SCENES } from "../../src/anim/scenes";
 import type { DockMove, ServerEvent, Snapshot } from "../../src/protocol";
 import type { MoveDef } from "../../src/anim/kits/types";
 import { heldLayer } from "../../src/fx/held";
@@ -183,6 +184,30 @@ describe.skipIf(!!pick && !pick.has("robot_lift_up") && !pick.has("robot_lift_do
       expect(actorProblems(c.actor, end, c.since)).toEqual([]);
     });
 
+    it(`${bay}: a fetched robot walks out and turns back toward a desk through the feed without snaps`, () => {
+      const s = spot(bay);
+      const f = new Feed(EPOCH);
+      f.snapshot(empty(bay));
+      const start = EPOCH + 500;
+      const route = walkRoute(s.lookAt, spot("hacker_station_4").stand);
+      const walkMs = Math.round((pathOf(route).length / WALK) * 1000);
+      const moves: DockMove[] = [
+        { kind: "fetch", actor: "robot:b", start, duration_ms: LIFT_MS, title: null },
+        { kind: "exit", actor: "robot:b", start: start + LIFT_MS, duration_ms: EXIT_MS, title: null },
+      ];
+      const events: ServerEvent[] = [
+        { type: "actor_move", actor: "robot:b", path: [s.pose, s.lookAt], start: start + LIFT_MS, duration_ms: EXIT_MS, hold_ms: 0, teleport: false },
+        { type: "animation_start", actor: "robot:b", animation: "think", item: null, start: start + LIFT_MS + EXIT_MS, first_cycle_ms: 0 },
+        { type: "animation_stop", actor: "robot:b", animation: "think", at: start + LIFT_MS + EXIT_MS, cut: false },
+        { type: "actor_move", actor: "robot:b", path: route, start: start + LIFT_MS + EXIT_MS, duration_ms: walkMs, hold_ms: 0, teleport: false },
+        { type: "robot_state", dock: bay, index: BAYS.indexOf(bay), light: "on_duty", occupied: false, robots: ["robot:b"], moves },
+      ];
+      for (const e of events) f.event(e);
+      const c = f.cast.get("robot:b")!;
+      const end = 0.5 + (LIFT_MS + EXIT_MS + walkMs) / 1000 + f.lag.get("robot:b")! + 2;
+      expect(actorProblems(c.actor, end, c.since)).toEqual([]);
+    });
+
     it(`${bay}: the docked robot walks onto the lift and sinks through the feed without snaps`, () => {
       const f = new Feed(EPOCH);
       f.snapshot(empty("none"));
@@ -192,4 +217,15 @@ describe.skipIf(!!pick && !pick.has("robot_lift_up") && !pick.has("robot_lift_do
       expect(actorProblems(c.actor, c.until! - 0.02)).toEqual([]);
     });
   }
+});
+
+describe.skipIf(!!pick && !pick.has("robot_lift_up") && !pick.has("robot_lift_down"))("robot scenes walk out of the dock, off the lift and to the door without snaps", () => {
+  for (const name of SCENES)
+    for (const bay of name === "agent_run" || name === "capsules" ? [1] : BAYS.map((_, i) => i + 1)) {
+      it(`${name} at bay ${bay} has no snaps or sliding feet`, () => {
+        const sc = sceneScript(name, bay);
+        const problems = sc.cast.flatMap((c) => actorProblems(c.actor, sc.length).map((p) => `${c.name}: ${p}`));
+        expect(problems).toEqual([]);
+      });
+    }
 });

@@ -16,11 +16,13 @@ import { spot } from "../../spots";
 import type { Ctx, FxState, Info, Live, MoveDef, Origin, Phase, Spot } from "../types";
 import { local, modelPoint, origin, plantStep, posed, sidestep, stand, towards, travel } from "./common";
 
+const BACK_STEP = 0.36;
+
 export const BEHIND_BACK = { side: 0.06, up: 0.98, back: -0.17, elbow: [1, -0.5, -0.9] as Vec3 };
 
 export const GALLERY = { enter: 0.7, loop: 6.4, exit: 0.7, back: 0.28, tilt: 0.22, lookW: 0.9 };
 export const SHOWCASE = { enter: 0.7, loop: 6.6, exit: 0.8, bend: 0.95, wipeLean: 0.35, wipeY: 1.13, wipeGap: 0.035, wipeSpan: 0.13, reach: 0.24, thigh: { side: 0.11, up: 0.86, ahead: 0.14 } };
-export const WATER = { enter: 1.5, loop: 5.4, exit: 1.8, y: 1.3, right: 0.12, ahead: 0.5, face: 0.028, back: 0.006, tips: 0.055, lean: 0.2, droplets: 8, spray: 6, split: { depth: 0.5, width: 0.16 } };
+export const WATER = { enter: 1.5, loop: 5.4, exit: 1.8, y: 1.3, right: 0.12, ahead: 0.5, edge: 0.34, face: 0.028, back: 0.006, tips: 0.055, lean: 0.2, droplets: 8, spray: 6, split: { depth: 0.5, width: 0.16 } };
 export const PLANET_MOVE = { enter: 0.9, loop: 6.4, exit: 0.9, reach: 0.88, swipeY: 0.18, swipeX: 0.1, gap: 0.025, ringGap: 0.006, lean: 0.75, idleSpin: 0.25, pushSpin: 3.6, coastSpin: 2.4, table: 0.005 };
 export const CONSOLE_MOVE = { enter: 0.6, loop: 8.0, exit: 0.8, gap: 0.33, lampGap: 0.28, lean: 1.0, bloom: 0.06, lampSide: 0.2 };
 export const PLANTER_MOVE = { enter: 0.9, loop: 12.0, exit: 1.0, gap: 0.45, end: 0.4, span: 0.9, pourY: 0.95, pourAhead: 0.33, tilt: 0.75, lean: 0.5, drops: 12, leafLean: 1.15, leafY: 0.92 };
@@ -34,11 +36,20 @@ function exitSpan(exit: number, info: Info): number {
   return info.cut ? cutSeconds({ exit }) : exit;
 }
 
-export function goHome(home: Origin, from: Frame, k: number, t: number, seconds: number, via: Point[] = []): Frame {
+function backSteps(a: Origin, home: Origin, k: number, t: number): Frame {
+  const d = Math.hypot(home.x - a.x, home.y - a.y);
+  const n = Math.max(1, Math.ceil(d / BACK_STEP));
+  const q = clamp01(k) * n;
+  const i = Math.min(n - 1, Math.floor(q));
+  const at = (j: number) => origin(a.x + ((home.x - a.x) * j) / n, a.y + ((home.y - a.y) * j) / n, a.heading + (((((home.heading - a.heading) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) * (j / n));
+  return plantStep(posed(at(i), t), posed(at(i + 1), t), q - i);
+}
+
+export function goHome(home: Origin, from: Frame, k: number, t: number, seconds: number, via: Point[] = [], back = false): Frame {
   const a = origin(from.x, from.y, from.heading);
   const d = Math.hypot(home.x - a.x, home.y - a.y);
   if (via.length === 0 && d < 0.3) return plantStep(posed(a, t), posed(home, t), k);
-  const f = travel(a, home, k, t, via, seconds, d / seconds > 1.1);
+  const f = back && via.length === 0 ? backSteps(a, home, k, t) : travel(a, home, k, t, via, seconds, d / seconds > 1.1);
   const e = smooth(clamp01(k / 0.6));
   for (const [side, sign] of [["L", 1], ["R", -1]] as const) {
     const h = from.hands[side];
@@ -205,7 +216,7 @@ function waterHand(s: Spot, reach: number, t: number): Vec3 {
   const dz = ahead.y - me.y;
   const k = Math.abs(dz) < 1e-6 ? 0 : Math.max(0, (z - me.y) / dz);
   const x = me.x + (ahead.x - me.x) * k * W.ahead + (side.x - me.x) * W.right;
-  const lim = s.place.w / 2 - 0.22;
+  const lim = s.place.w / 2 - W.edge;
   return s.model(Math.max(-lim, Math.min(lim, x)) + sway, W.y + sway * 0.4, z);
 }
 
@@ -243,7 +254,7 @@ function waterFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const s = spotOf(ctx);
   if (phase === "loop") return waterLoop(s, t);
   if (phase === "enter") return travel(stand(s), waterHome(s), t / WATER.enter, t, [], WATER.enter);
-  return goHome(stand(s), info.from ?? waterLoop(s, 0), t / WATER.exit, t, exitSpan(WATER.exit, info));
+  return goHome(stand(s), info.from ?? waterLoop(s, 0), t / WATER.exit, t, exitSpan(WATER.exit, info), [], true);
 }
 
 export const waterWall = moveDef("water_wall", "water_wall", WATER, waterFrame, {
