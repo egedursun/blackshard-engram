@@ -113,10 +113,11 @@ describe("drafts keep their files in their own conversation", () => {
     const box = () => r.$("[data-composer] textarea") as HTMLTextAreaElement;
     expect(box().placeholder).toBe("Bir şey sor ya da anlat…");
     r.setSocket("closed");
-    expect(box().placeholder).toBe(tr("blockOffline"));
+    expect(box().placeholder).toBe(tr("placeholderOffline"));
     r.setSocket("open");
     r.push({ type: "world_state", world_id: 1, name: "", open: false, reason: null });
-    expect(box().placeholder).toBe(tr("blockClosed"));
+    expect(box().placeholder).toBe(tr("placeholderClosed"));
+    expect(r.$("[data-composer-status]")!.textContent).toBe(tr("blockClosed"));
     expect(box().getAttribute("aria-label")).toBe("Bir şey sor ya da anlat…");
   });
 });

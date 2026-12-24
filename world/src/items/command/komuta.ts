@@ -196,7 +196,7 @@ function hackerStation(s: Size): THREE.Group {
 
 function crystal(r: number): THREE.BufferGeometry {
   return shared(`komuta.crystal:${r}`, () => {
-    const g = new THREE.IcosahedronGeometry(r, 0).toNonIndexed();
+    const g = new THREE.IcosahedronGeometry(r, 0);
     g.computeVertexNormals();
     return g;
   });

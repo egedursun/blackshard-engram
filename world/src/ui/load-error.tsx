@@ -48,10 +48,10 @@ export function LoadNotice({ title, detail, onRetry, onDismiss, className }: { t
   );
 }
 
-export function DetailFold({ detail, className }: { detail: string; className?: string }) {
+export function DetailFold({ detail, className, ...rest }: { detail: string; className?: string; "data-detail"?: boolean }) {
   const t = useUi();
   return (
-    <details className={cn("group text-[12px] text-muted-foreground", className)}>
+    <details data-detail={rest["data-detail"] || undefined} className={cn("group text-[12px] text-muted-foreground", className)}>
       <summary className="flex w-fit cursor-pointer list-none items-center gap-1 rounded-md outline-none select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
         {t.loadError.detail}
         <ChevronDown className="size-3.5 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
