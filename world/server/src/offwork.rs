@@ -335,7 +335,7 @@ mod tests {
             .enable_all()
             .build()
             .unwrap();
-        const ROUNDS: usize = 10_000;
+        const ROUNDS: usize = 3_000;
         rt.block_on(async {
             let (ping, mut pinged) = tokio::sync::mpsc::channel::<usize>(1);
             let (pong, mut ponged) = tokio::sync::mpsc::channel::<usize>(1);

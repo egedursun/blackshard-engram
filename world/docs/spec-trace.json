@@ -221,11 +221,11 @@
    "text": "No message is edited in place and no answer is rewritten; 'Yeniden düzenle / Edit again' only copies a message's text into the composer as a new message.",
    "impl": [
     {
-     "at": "server/src/http.rs:480",
+     "at": "server/src/http.rs:486",
      "has": "pub fn router"
     },
     {
-     "at": "server/src/http.rs:503",
+     "at": "server/src/http.rs:509",
      "has": ".route(\"/api/messages/{id}/retry\","
     },
     {
@@ -411,7 +411,7 @@
    "text": "The screen talks to the world server over WebSocket/HTTP; the server talks to BlackShard's HTTP API with the person's key.",
    "impl": [
     {
-     "at": "server/src/http.rs:480",
+     "at": "server/src/http.rs:486",
      "has": "pub fn router"
     },
     {
@@ -433,7 +433,7 @@
    "text": "BlackShard reaches the world over MCP for both world tools and hooks.",
    "impl": [
     {
-     "at": "server/src/http.rs:480",
+     "at": "server/src/http.rs:486",
      "has": "pub fn router"
     },
     {
@@ -600,7 +600,7 @@
    "text": "The world is added once to a profile as an ordinary external MCP server; one /mcp endpoint serves hooks and world tools.",
    "impl": [
     {
-     "at": "server/src/http.rs:480",
+     "at": "server/src/http.rs:486",
      "has": "pub fn router"
     },
     {
@@ -2483,7 +2483,7 @@
      "has": "this.doc.addEventListener("
     },
     {
-     "at": "server/src/screen.rs:82",
+     "at": "server/src/screen.rs:84",
      "has": "ScreenMessage:"
     },
     {
@@ -2929,7 +2929,7 @@
    "text": "While holding, the server streams the response and sends a keep-alive line every 15 s so long holds don't drop.",
    "impl": [
     {
-     "at": "server/src/http.rs:483",
+     "at": "server/src/http.rs:489",
      "has": ".with_sse_keep_alive(Some(Duration::from"
     },
     {
@@ -5710,7 +5710,7 @@
      "has": "pub fn affects"
     },
     {
-     "at": "server/src/rules.rs:547",
+     "at": "server/src/rules.rs:627",
      "has": "pub const NONE_AFFECTED"
     }
    ],
@@ -6940,7 +6940,7 @@
      "has": "fn new_act"
     },
     {
-     "at": "server/src/rules.rs:546",
+     "at": "server/src/rules.rs:626",
      "has": "pub const SELF_SOURCE"
     }
    ],
@@ -7637,7 +7637,7 @@
      "has": "actors.insert("
     },
     {
-     "at": "server/src/rules.rs:507",
+     "at": "server/src/rules.rs:587",
      "has": "pub const AGENT_HOME"
     }
    ],
@@ -9100,7 +9100,7 @@
      "has": "pub fn after"
     },
     {
-     "at": "server/src/rules.rs:568",
+     "at": "server/src/rules.rs:648",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -10011,7 +10011,7 @@
      "has": "pub(crate) async fn caller"
     },
     {
-     "at": "server/src/rules.rs:501",
+     "at": "server/src/rules.rs:581",
      "has": "pub const META_JOB"
     }
    ],
@@ -10797,7 +10797,7 @@
      "has": "pub fn set_wake"
     },
     {
-     "at": "server/src/rules.rs:568",
+     "at": "server/src/rules.rs:648",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -10944,7 +10944,7 @@
      "has": "pub fn pack_messages"
     },
     {
-     "at": "server/src/store.rs:707",
+     "at": "server/src/store.rs:715",
      "has": "params![conversation_id, role,"
     }
    ],
@@ -11242,7 +11242,7 @@
      "has": "CREATE TABLE hook_events ("
     },
     {
-     "at": "server/src/store.rs:562",
+     "at": "server/src/store.rs:574",
      "has": "pub fn prune_events"
     },
     {
@@ -11267,19 +11267,19 @@
    "text": "The schema version is kept; migrations run at open, in order, after a backup; a failed one leaves the version.",
    "impl": [
     {
-     "at": "server/src/db.rs:504",
+     "at": "server/src/db.rs:516",
      "has": "pub fn migrate"
     },
     {
-     "at": "server/src/db.rs:330",
+     "at": "server/src/db.rs:338",
      "has": "pub const MIGRATIONS"
     },
     {
-     "at": "server/src/db.rs:519",
+     "at": "server/src/db.rs:531",
      "has": "prune_backups(path, KEPT_BACKUPS);"
     },
     {
-     "at": "server/src/rules.rs:495",
+     "at": "server/src/rules.rs:575",
      "has": "pub const KEPT_BACKUPS"
     }
    ],
@@ -11304,7 +11304,7 @@
      "has": "struct Copy"
     },
     {
-     "at": "server/src/store.rs:494",
+     "at": "server/src/store.rs:502",
      "has": "pub fn unbody_running"
     },
     {
@@ -11331,7 +11331,7 @@
    "text": "Records are never deleted automatically by age (only hook_events are pruned).",
    "impl": [
     {
-     "at": "server/src/store.rs:566",
+     "at": "server/src/store.rs:574",
      "has": "pub fn prune_events"
     },
     {
@@ -11844,7 +11844,7 @@
      "has": "pub fn may_listen"
     },
     {
-     "at": "server/src/http.rs:563",
+     "at": "server/src/http.rs:569",
      "has": "pub fn tls_acceptor"
     }
    ],
@@ -12523,7 +12523,7 @@
      "has": "Visibility {"
     },
     {
-     "at": "server/src/screen.rs:82",
+     "at": "server/src/screen.rs:84",
      "has": "ScreenMessage:"
     },
     {
@@ -12551,7 +12551,7 @@
      "has": "Send {"
     },
     {
-     "at": "server/src/screen.rs:82",
+     "at": "server/src/screen.rs:84",
      "has": "ScreenMessage:"
     },
     {
@@ -12578,7 +12578,7 @@
      "has": "SendNow {"
     },
     {
-     "at": "server/src/screen.rs:82",
+     "at": "server/src/screen.rs:84",
      "has": "ScreenMessage:"
     },
     {
@@ -12605,7 +12605,7 @@
      "has": "Stop {"
     },
     {
-     "at": "server/src/screen.rs:82",
+     "at": "server/src/screen.rs:84",
      "has": "ScreenMessage:"
     },
     {
@@ -13033,7 +13033,7 @@
    "text": "GET /health reports database, hook protocol and per-connection state for monitoring.",
    "impl": [
     {
-     "at": "server/src/http.rs:459",
+     "at": "server/src/http.rs:465",
      "has": "async fn health"
     },
     {
@@ -13041,11 +13041,11 @@
      "has": "let (token, _) = match signed_in(&app,"
     },
     {
-     "at": "server/src/http.rs:461",
+     "at": "server/src/http.rs:467",
      "has": "let database = tokio::time::timeout(Duration::from_millis(app.rules.health_db_ms), check)"
     },
     {
-     "at": "server/src/http.rs:552",
+     "at": "server/src/http.rs:558",
      "has": ".layer(axum::middleware::from_fn(off_worker))"
     }
    ],
@@ -15025,7 +15025,7 @@
      "has": "let Some"
     },
     {
-     "at": "server/src/store.rs:509",
+     "at": "server/src/store.rs:521",
      "has": "pub fn body_settings"
     }
    ],
@@ -15569,7 +15569,7 @@
      "has": "let earlier"
     },
     {
-     "at": "server/src/store.rs:549",
+     "at": "server/src/store.rs:557",
      "has": "pub fn event_answer"
     },
     {
@@ -15655,7 +15655,7 @@
    "text": "If the server restarts mid-hold, BlackShard runs the tool and the job goes on bodiless.",
    "impl": [
     {
-     "at": "server/src/store.rs:494",
+     "at": "server/src/store.rs:502",
      "has": "pub fn unbody_running"
     },
     {
@@ -15676,7 +15676,7 @@
    "text": "A once-a-minute sweep frees copies owned by no living job.",
    "impl": [
     {
-     "at": "server/src/body.rs:1668",
+     "at": "server/src/body.rs:1703",
      "has": "pub fn body_sweep"
     },
     {
@@ -15709,7 +15709,7 @@
      "has": "async fn hook"
     },
     {
-     "at": "server/src/screen.rs:141",
+     "at": "server/src/screen.rs:143",
      "has": "self.tell("
     }
    ],
@@ -15736,7 +15736,7 @@
      "has": "self.note("
     },
     {
-     "at": "server/src/store.rs:900",
+     "at": "server/src/store.rs:908",
      "has": "pub fn keep_quiet("
     }
    ],
@@ -15756,7 +15756,7 @@
    "text": "/health reports database health.",
    "impl": [
     {
-     "at": "server/src/http.rs:459",
+     "at": "server/src/http.rs:465",
      "has": "async fn health"
     },
     {
@@ -15780,7 +15780,7 @@
    "text": "/health reports whether each connection's BlackShard API answers.",
    "impl": [
     {
-     "at": "server/src/http.rs:468",
+     "at": "server/src/http.rs:474",
      "has": "let links"
     },
     {
@@ -15803,7 +15803,7 @@
    "text": "/health reports each connection's MCP/hook link state.",
    "impl": [
     {
-     "at": "server/src/http.rs:471",
+     "at": "server/src/http.rs:477",
      "has": ".map(|l| json!({ \"connection_id\": l.id,"
     },
     {
@@ -15829,7 +15829,7 @@
    "text": "/health reports the hook version.",
    "impl": [
     {
-     "at": "server/src/http.rs:471",
+     "at": "server/src/http.rs:477",
      "has": ".map(|l| json!({ \"connection_id\": l.id,"
     },
     {
@@ -16513,7 +16513,7 @@
    "text": "Killing the server mid-hold lets the tool run (hook fails open) and no item stays held after restart.",
    "impl": [
     {
-     "at": "server/src/store.rs:494",
+     "at": "server/src/store.rs:502",
      "has": "pub fn unbody_running"
     },
     {
@@ -16534,7 +16534,7 @@
    "text": "An 11-minute hold does not error (keep-alive lines keep the hook stream open).",
    "impl": [
     {
-     "at": "server/src/http.rs:483",
+     "at": "server/src/http.rs:489",
      "has": ".with_sse_keep_alive(Some(Duration::from"
     },
     {
@@ -16710,11 +16710,11 @@
    "text": "The same event_id arriving twice runs the tool once.",
    "impl": [
     {
-     "at": "server/src/store.rs:549",
+     "at": "server/src/store.rs:557",
      "has": "pub fn event_answer"
     },
     {
-     "at": "server/src/store.rs:558",
+     "at": "server/src/store.rs:566",
      "has": "pub fn save_event"
     }
    ],
@@ -16752,7 +16752,7 @@
    "text": "Two profiles open at once keep their persons, jobs and records apart.",
    "impl": [
     {
-     "at": "server/src/store.rs:558",
+     "at": "server/src/store.rs:566",
      "has": "pub fn save_event"
     }
    ],
@@ -16774,7 +16774,7 @@
      "has": "async fn live"
     },
     {
-     "at": "server/src/rules.rs:547",
+     "at": "server/src/rules.rs:627",
      "has": "pub const NONE_AFFECTED"
     }
    ],
@@ -17167,7 +17167,7 @@
      "has": "let external"
     },
     {
-     "at": "server/src/rules.rs:509",
+     "at": "server/src/rules.rs:589",
      "has": "pub const PLASMA_CORE"
     }
    ],
@@ -17727,7 +17727,7 @@
      "has": "async fn mcp_gate"
     },
     {
-     "at": "server/src/http.rs:585",
+     "at": "server/src/http.rs:591",
      "has": "pub struct TlsListener"
     },
     {
@@ -17806,7 +17806,7 @@
      "has": "priority_app_chat:"
     },
     {
-     "at": "server/src/rules.rs:579",
+     "at": "server/src/rules.rs:659",
      "has": "assert!(RULES.priority_chat <"
     },
     {
@@ -17897,7 +17897,7 @@
    "text": "Out of scope: phone app, voice chat, message editing, regenerating an answer.",
    "impl": [
     {
-     "at": "server/src/http.rs:480",
+     "at": "server/src/http.rs:486",
      "has": "pub fn router"
     },
     {
@@ -18238,11 +18238,11 @@
    "text": "Activity window, HTTP endpoints, cookie and server time follow 9.1 and 15.",
    "impl": [
     {
-     "at": "server/src/http.rs:497",
+     "at": "server/src/http.rs:503",
      "has": ".route(\"/api/activity\","
     },
     {
-     "at": "server/src/rules.rs:487",
+     "at": "server/src/rules.rs:567",
      "has": "pub const COOKIE"
     },
     {
@@ -18329,11 +18329,11 @@
    "text": "Conversations and the activity log can be deleted.",
    "impl": [
     {
-     "at": "server/src/http.rs:497",
+     "at": "server/src/http.rs:503",
      "has": ".route(\"/api/activity\","
     },
     {
-     "at": "server/src/http.rs:501",
+     "at": "server/src/http.rs:507",
      "has": ".route(\"/api/conversations/{id}\","
     }
    ],
@@ -24242,7 +24242,7 @@
      "has": "self.mirror_world(session.world_id);"
     },
     {
-     "at": "server/src/screen.rs:106",
+     "at": "server/src/screen.rs:108",
      "has": "self.mirror_conversation(conversation_id);"
     }
    ],
@@ -24670,7 +24670,7 @@
      "has": "room: { max: 9"
     },
     {
-     "at": "server/src/rules.rs:527",
+     "at": "server/src/rules.rs:607",
      "has": "pub const ROOM_PEOPLE_MAX: usize = 9;"
     }
    ],
