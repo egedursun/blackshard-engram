@@ -1018,6 +1018,6 @@ function drawScreens(lower: ReturnType<typeof screen>, upper: ReturnType<typeof 
   upper.end();
 }
 
-export const HACKER_KIT: Kit = { kind: "hacker_station", face: 1, moves: HACKER_MOVES, fx: hackerFx };
+export const HACKER_KIT: Kit = { kind: "hacker_station", face: 2, moves: HACKER_MOVES, fx: hackerFx };
 
 void pose;

@@ -59,6 +59,8 @@ function seamless(a: Frame, b: Frame): boolean {
 
 function faced(m: MoveDef, f: Frame, w: number): Frame {
   if (m.face) f.face = w * m.face;
+  if (m.open) f.open = w * m.open;
+  if (m.upright) f.upright = w * m.upright;
   return f;
 }
 

@@ -60,6 +60,8 @@ export type MoveDef = {
   grips?: string[];
   exitBlend?: number;
   face?: number;
+  open?: number;
+  upright?: number;
   startAt?: (s: Spot) => Origin;
   frame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame;
 };
@@ -105,6 +107,8 @@ export type Kit = {
   kind: string;
   moves: MoveDef[];
   face?: number;
+  open?: number;
+  upright?: number;
   fx?: (live: Live) => FxUpdate;
   build?: (place: Placement) => { model: THREE.Group; extras: THREE.Group[]; owners?: string[] } | null;
 };
