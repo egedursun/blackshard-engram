@@ -99,7 +99,7 @@ describe("the screen around the panel (spec 9.1, 15, 16.4)", () => {
       ["0", "100"],
       ["0", "100"],
     ]);
-    const shown = [...dialog.querySelectorAll("[data-need-meter]")].map((e) => e.textContent?.match(/(\d+) \/ 100/)?.[1]);
+    const shown = [...dialog.querySelectorAll("[data-need-row]")].map((e) => e.textContent?.match(/(\d+)\s*\/\s*100/)?.[1]);
     expect(shown).toEqual(["72", "8"]);
     expect([...dialog.querySelectorAll("[data-need-meter]")].map((e) => e.getAttribute("data-need-meter"))).toEqual(["ok", "low"]);
   });

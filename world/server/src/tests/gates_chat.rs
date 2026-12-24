@@ -420,7 +420,8 @@ fn blackshards_own_wakes_and_triggers_have_no_road_from_the_world() {
         assert!(!live.contains(".call_tool("), "{} calls a BlackShard tool", file.display());
         for (i, _) in live.match_indices("read_resource(") {
             assert!(
-                live[i..].starts_with("read_resource(ReadResourceRequestParams::new(PROFILE_URI))"),
+                live[i..].starts_with("read_resource(ReadResourceRequestParams::new(PROFILE_URI))")
+                    || live[i..].starts_with("read_resource(ReadResourceRequestParams::new(PROFILE_PHOTO_URI))"),
                 "{}",
                 file.display()
             );
@@ -434,8 +435,9 @@ fn blackshards_own_wakes_and_triggers_have_no_road_from_the_world() {
         routes,
         BTreeSet::from(["/v1/models".to_string(), "/v1/chat/completions".to_string(), "/v1/files/".to_string()])
     );
-    assert_eq!(resources, 1, "the profile is the only resource the world reads");
+    assert_eq!(resources, 2, "the profile and its photo are the only resources the world reads");
     assert_eq!(crate::rules::PROFILE_URI, "blackshard://profile");
+    assert_eq!(crate::rules::PROFILE_PHOTO_URI, "blackshard://profile/photo");
 }
 
 #[tokio::test(flavor = "multi_thread")]
