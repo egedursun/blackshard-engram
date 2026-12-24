@@ -15,8 +15,12 @@
   --border: #242433;
   --input: #1c1c2a;
   --ring: #8b6cff;
-  --primary: #8b6cff;
+  --primary: var(--primary-from);
   --primary-foreground: #ffffff;
+  --primary-from: #664ebe;
+  --primary-to: #5669b4;
+  --primary-hover-from: #5b42b1;
+  --primary-hover-to: #4b5da7;
   --secondary: #171724;
   --secondary-foreground: #e4e3f0;
   --destructive: #ff5f7e;
@@ -49,6 +53,10 @@
   --color-ring: var(--ring);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-from: var(--primary-from);
+  --color-primary-to: var(--primary-to);
+  --color-primary-hover-from: var(--primary-hover-from);
+  --color-primary-hover-to: var(--primary-hover-to);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-destructive: var(--destructive);

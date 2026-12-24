@@ -113,7 +113,7 @@ export function SelectionAsk({ rootRef, name, disabledReason, onAsk }: { rootRef
             disabled={!text.trim() || sending || Boolean(disabledReason)}
             aria-label={L.ask}
             title={disabledReason ?? L.ask}
-            className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-lg bg-brand-violet text-white outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
+            className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-lg bg-primary-from text-primary-foreground outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
           >
             <ArrowUp className="size-3.5" />
           </button>

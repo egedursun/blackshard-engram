@@ -357,7 +357,7 @@ export function DateField({
                   className={cn(
                     "relative grid size-9 cursor-pointer place-items-center rounded-lg text-[13px] tabular-nums transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:text-muted-foreground/30",
                     isSelected
-                      ? "bg-gradient-to-br from-brand-violet to-brand-cyan font-semibold text-white shadow-[0_8px_18px_-8px_var(--brand-violet)]"
+                      ? "bg-gradient-to-br from-primary-from to-primary-to font-semibold text-primary-foreground shadow-[0_8px_18px_-8px_var(--brand-violet)]"
                       : isToday
                         ? "text-brand-cyan ring-1 ring-inset ring-brand-cyan/45 hover:bg-accent"
                         : "text-foreground/90 hover:bg-accent",

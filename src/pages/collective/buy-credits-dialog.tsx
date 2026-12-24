@@ -43,8 +43,8 @@ function PackageCard({ pkg, best, saving, lasts, selected, onSelect }: { pkg: Co
     >
       {selected && <span aria-hidden="true" className="pointer-events-none absolute -top-16 -right-12 size-40 rounded-full bg-brand-violet/20 blur-3xl" />}
       <div className="relative flex h-5 items-center justify-between gap-2 px-5 mt-5">
-        {best ? <span className="rounded-full bg-gradient-to-r from-brand-violet to-brand-cyan px-2.5 py-[3px] text-[10.5px] leading-none font-semibold whitespace-nowrap text-white shadow-[0_4px_14px_-6px_var(--brand-cyan)]">{B.best}</span> : <span />}
-        <span className={cn("grid size-5 place-items-center rounded-full ring-1 ring-inset transition-colors", selected ? "bg-gradient-to-br from-brand-violet to-brand-cyan text-white ring-transparent" : "ring-border")}>
+        {best ? <span className="rounded-full bg-gradient-to-r from-primary-from to-primary-to px-2.5 py-[3px] text-[10.5px] leading-none font-semibold whitespace-nowrap text-primary-foreground shadow-[0_4px_14px_-6px_var(--brand-cyan)]">{B.best}</span> : <span />}
+        <span className={cn("grid size-5 place-items-center rounded-full ring-1 ring-inset transition-colors", selected ? "bg-gradient-to-br from-primary-from to-primary-to text-primary-foreground ring-transparent" : "ring-border")}>
           {selected && <Check className="size-3" strokeWidth={3} />}
         </span>
       </div>
