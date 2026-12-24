@@ -123,6 +123,15 @@ struct TurnSpec {
     run: Option<RunSpec>,
     #[serde(default)]
     ignore_stop: bool,
+    #[serde(default)]
+    progress: Vec<ProgressSpec>,
+    progress_hold: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ProgressSpec {
+    stage: String,
+    progress: f64,
 }
 
 fn tools_of(specs: Vec<ToolSpec>) -> Vec<FakeTool> {
@@ -189,6 +198,8 @@ async fn turn(State(c): State<Control>, Json(spec): Json<TurnSpec>) -> Response 
         files,
         run,
         ignore_stop: spec.ignore_stop,
+        progress: spec.progress.into_iter().map(|p| (p.stage, p.progress)).collect(),
+        progress_hold: spec.progress_hold.map(|g| c.gate(&g)),
         ..Turn::default()
     });
     Json(json!({ "queued": true })).into_response()

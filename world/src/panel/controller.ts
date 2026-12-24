@@ -1,9 +1,10 @@
-import type { AttachmentView, ConnectionChoice, ConversationView, MessageView, ScreenMessage, ServerEnvelope, SetupView, Sort, Text } from "../protocol";
+import type { Alerts, AttachmentView, ConnectionChoice, ConversationView, MessageView, ScreenMessage, ServerEnvelope, SetupView, Sort, Text } from "../protocol";
 import { humanTool } from "../presence/human";
 import type { ToastItem, ToastTone } from "../ui/toast";
 import { character } from "../settings/character";
 import { ApiError, type Api, type Dial, type SocketState, type Wire } from "./client";
 import { plain } from "./plain";
+import { nameOf } from "./engram";
 import { FORGET_KEY_CODES, forgetKept, lastConnection, rememberConnection, type Keys } from "./desktop";
 import { apply, fileProblem, fresh, limitsKnown, noteUnread, resetUnread, upsertMessage, type State } from "./store";
 import { detect, t, type Key, type Lang } from "./strings";
@@ -155,6 +156,7 @@ export class PanelController {
   private composer: HTMLTextAreaElement | null = null;
   private snapshots = 0;
   private drafts = new Map<number | null, Draft>();
+  alerts: Alerts = { waiting: true, triggers: true, proactive: true, robots: true };
 
   constructor(deps: Deps) {
     this.deps = deps;
@@ -472,6 +474,7 @@ export class PanelController {
     void this.deps.api.preferences().then(
       (p) => {
         if (p?.language && p.language !== this.ui.lang && !storedLang(this.doc)) this.setLang(p.language, false);
+        if (p?.alerts) this.alerts = { ...p.alerts };
       },
       () => {},
     );
@@ -537,11 +540,7 @@ export class PanelController {
       if (fx.read !== undefined) this.say({ type: "read", conversation_id: fx.read });
       if (fx.moved) this.moved();
       if (fx.resync && (fx.moved || ++this.snapshots > 1)) void this.resync();
-      if (fx.notify) {
-        const notify = this.deps.notify ?? systemNotify(this.doc);
-        if (fx.notify.kind === "approval") notify("Engram World", this.tr("notifyApproval", { tool: toolLabel(fx.notify.body, this.ui.lang) }));
-        else notify(this.tr("notifyWrote"), plain(fx.notify.body), fx.notify.conversation);
-      }
+      if (fx.notify) this.announce(fx.notify);
       if (fx.signOut !== undefined) {
         this.queue.length = 0;
         void this.toLogin(fx.signOut);
@@ -558,6 +557,19 @@ export class PanelController {
       if (fx.changed.size) changed = true;
     }
     if (changed) this.emit();
+  }
+
+  private announce(n: NonNullable<ReturnType<typeof apply>["notify"]>): void {
+    const allowed = n.kind === "approval" ? this.alerts.waiting : n.kind === "trigger" ? this.alerts.triggers : n.kind === "robots" ? this.alerts.robots : this.alerts.proactive;
+    if (!allowed) return;
+    const notify = this.deps.notify ?? systemNotify(this.doc);
+    const name = nameOf(this);
+    const title = name || (n.kind === "wrote" ? this.tr("notifyWrote") : "Engram World");
+    const body = plain(n.body).replace(/\s+/g, " ").trim().slice(0, 160);
+    if (n.kind === "approval") notify(title, this.tr("notifyApproval", { tool: toolLabel(n.body, this.ui.lang) }));
+    else if (n.kind === "trigger") notify(title, n.title ? this.tr("notifyTrigger", { title: n.title, body }) : this.tr("notifyTriggerPlain", { body }), n.conversation);
+    else if (n.kind === "robots") notify(title, this.tr("notifyRobots", { body }), n.conversation);
+    else notify(title, body, n.conversation);
   }
 
   setLang(lang: Lang, save = true): void {

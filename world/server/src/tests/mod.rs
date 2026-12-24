@@ -8,6 +8,7 @@ mod gates_chat;
 mod gates_life;
 mod jobs;
 mod liveness;
+mod made;
 mod parity;
 mod login;
 mod protocol;

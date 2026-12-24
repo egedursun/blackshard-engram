@@ -1,4 +1,4 @@
-import type { ActivityRecord, ApprovalView, ChatState, ConnectionView, ConversationView, Limits, MessageView, PreviewView, ServerEnvelope, Sort, Text, WorldView } from "../protocol";
+import type { ActivityRecord, ProgressView, ApprovalView, ChatState, ConnectionView, ConversationView, Limits, MessageView, PreviewView, ServerEnvelope, Sort, Text, WorldView } from "../protocol";
 import type { SocketState } from "./client";
 
 export type Phase = "checking" | "login" | "open" | "missing";
@@ -27,6 +27,7 @@ export type State = {
   unread: number;
   seenUnread: Map<number, boolean>;
   steps: Map<string, ActivityRecord[]>;
+  progress: Map<string, ProgressView>;
 };
 
 export const NO_LIMITS: Limits = { attachments_max: 0, attachments_total_bytes: 0 };
@@ -56,7 +57,12 @@ export function fresh(): State {
     unread: 0,
     seenUnread: new Map(),
     steps: new Map(),
+    progress: new Map(),
   };
+}
+
+export function progressKey(job: string, tool: string): string {
+  return `${job}/${tool}`;
 }
 
 export const STEP_JOBS = 200;
@@ -99,9 +105,9 @@ export type Effects = {
   resync?: boolean;
   moved?: boolean;
   signOut?: Text | null;
-  notify?: { kind: "approval" | "wrote"; body: string; conversation?: number };
+  notify?: { kind: "approval" | "wrote" | "trigger" | "robots"; body: string; title?: string | null; conversation?: number };
   read?: number;
-  changed: Set<"status" | "list" | "messages" | "chat" | "approvals" | "notice" | "steps">;
+  changed: Set<"status" | "list" | "messages" | "chat" | "approvals" | "notice" | "steps" | "progress">;
 };
 
 const approvalKey = (a: ApprovalView) => `${a.job_id}/${a.call_id ?? a.tool}`;
@@ -201,7 +207,11 @@ export function apply(s: State, env: ServerEnvelope, hidden: boolean): Effects {
         fx.changed.add("messages");
       }
       const self = s.conversations.find((c) => c.conversation_id === m.conversation_id)?.self_started ?? false;
-      if (hidden && self && m.role === "agent" && m.status === "done") fx.notify = { kind: "wrote", body: m.text, conversation: m.conversation_id };
+      if (hidden && m.status === "done" && m.text) {
+        if (m.role === "robots") fx.notify = { kind: "robots", body: m.text, conversation: m.conversation_id };
+        else if (m.role === "agent" && m.origin === "trigger") fx.notify = { kind: "trigger", body: m.text, title: m.origin_title, conversation: m.conversation_id };
+        else if (m.role === "agent" && (self || m.origin === "wake" || m.origin === "reach_out")) fx.notify = { kind: "wrote", body: m.text, conversation: m.conversation_id };
+      }
       const final = FINAL.has(m.status);
       const shown = !(m.status === "streaming" && !m.text);
       const fresh = m.role !== "person" && final;
@@ -234,6 +244,14 @@ export function apply(s: State, env: ServerEnvelope, hidden: boolean): Effects {
       void type;
       upsertStep(s, r);
       fx.changed.add("steps");
+      break;
+    }
+    case "progress": {
+      const { type, ...p } = e;
+      void type;
+      s.progress = new Map(s.progress).set(progressKey(p.job_id, p.tool), p);
+      if (s.progress.size > STEP_JOBS) s.progress.delete(s.progress.keys().next().value!);
+      fx.changed.add("progress");
       break;
     }
     case "refused":

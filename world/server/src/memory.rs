@@ -739,6 +739,7 @@ mod tests {
             origin: None,
             usage: None,
             took_ms: None,
+            origin_title: None,
         }
     }
 

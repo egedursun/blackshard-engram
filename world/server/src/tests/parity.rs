@@ -145,3 +145,82 @@ async fn every_tool_step_is_pushed_to_the_screen_when_it_starts_and_when_it_ends
     assert_eq!(result["results"][0]["url"], "https://example.com/f");
     assert_eq!(steps[0]["event"]["id"], steps[1]["event"]["id"]);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_answer_lists_the_robots_it_sent_with_their_reports() {
+    let mut sc = scene(paced(20)).await;
+    sc.fake.turn(Turn {
+        answer: "Hepsi geldi".into(),
+        run: Some(crate::testkit::FakeRun {
+            run_id: "r-crew".into(),
+            robots: vec![
+                crate::testkit::FakeRobot { title: "Kaynak bul".into(), report: "üç kaynak".into(), ..Default::default() },
+                crate::testkit::FakeRobot { title: "Özetle".into(), report: "kısa özet".into(), ..Default::default() },
+            ],
+            wait: true,
+        }),
+        ..Turn::default()
+    });
+    let done = asked(&mut sc, "robotlarla araştır", None).await;
+    sc.fake.until_robots_done("r-crew", std::time::Duration::from_secs(5)).await;
+    tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+    let job = done["event"]["job_id"].as_str().unwrap().to_string();
+    let (status, crew, _) = call(&sc, &format!("/api/robots?job={job}")).await;
+    assert_eq!(status, 200);
+    let rows: Vec<(Value, Value)> = crew.as_array().unwrap().iter().map(|r| (r["title"].clone(), r["status"].clone())).collect();
+    assert_eq!(rows, vec![(json!("Kaynak bul"), json!("done")), (json!("Özetle"), json!("done"))]);
+    assert!(crew[0]["report"].as_str().unwrap().contains("üç kaynak"));
+    assert_eq!(call(&sc, "/api/robots").await.0, 400);
+    let (_, none, _) = call(&sc, "/api/robots?job=yok").await;
+    assert_eq!(none, json!([]));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_message_tells_whether_it_reached_out_or_a_named_trigger_brought_it() {
+    let sc = scene(paced(20)).await;
+    let id = sc.w.app.deliver(sc.world, "Aklıma geldin.", crate::wake::ORIGIN_REACH, None).unwrap();
+    let view = crate::store::message(&sc.w.app.db(), id).unwrap().unwrap();
+    assert_eq!((view.origin.as_deref(), view.origin_title.as_deref()), (Some("reach_out"), None));
+    {
+        let db = sc.w.app.db();
+        db.execute(
+            "INSERT INTO jobs (id, world_id, connection_id, kind, title, status, started_at) VALUES ('tj', ?1, ?2, 'trigger', 'Sabah özeti', 'done', 1)",
+            rusqlite::params![sc.world, sc.c],
+        )
+        .unwrap();
+    }
+    let id = sc.w.app.deliver(sc.world, "Günaydın, özet hazır.", crate::wake::ORIGIN_TRIGGER, Some("tj")).unwrap();
+    let view = crate::store::message(&sc.w.app.db(), id).unwrap().unwrap();
+    assert_eq!((view.origin.as_deref(), view.origin_title.as_deref()), (Some("trigger"), Some("Sabah özeti")));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_drawing_in_progress_pushes_its_stage_and_percent_from_blackshards_feed() {
+    let mut sc = scene(paced(20)).await;
+    let hold = Arc::new(Notify::new());
+    sc.fake.turn(Turn {
+        answer: "Çizdim".into(),
+        tools: vec![FakeTool { name: "draw".into(), input: json!({ "title": "Fener", "prompt": "gece" }), result: json!({ "drawing_id": "d1", "title": "Fener" }).to_string() }],
+        progress: vec![("load".into(), 0.1), ("draw".into(), 0.4), ("draw".into(), 0.8)],
+        progress_hold: Some(hold.clone()),
+        ..Turn::default()
+    });
+    let from = sc.s.seen.len();
+    sc.s.say(json!({ "type": "send", "text": "çiz" })).await;
+    let last = after(&mut sc, from, "the last progress", |v| v["event"]["type"] == "progress" && v["event"]["progress"] == 0.8).await;
+    assert_eq!((last["event"]["tool"].clone(), last["event"]["stage"].clone()), (json!("draw"), json!("draw")));
+    let step = sc.s.seen[from..].iter().find(|v| v["event"]["type"] == "step" && v["event"]["name"] == "draw").cloned().unwrap();
+    assert_eq!(last["event"]["job_id"], step["event"]["job_id"]);
+    hold.notify_one();
+    after(&mut sc, from, "the answer", |v| v["event"]["type"] == "message" && v["event"]["role"] == "agent" && v["event"]["status"] == "done").await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn notification_kinds_can_be_turned_off_one_by_one() {
+    let sc = scene(paced(20)).await;
+    let r = sc.w.http.patch(sc.w.url("/api/preferences")).header("cookie", format!("engram_world={}", sc.cookie)).json(&json!({ "alerts": { "robots": false } })).send().await.unwrap();
+    let body: Value = r.json().await.unwrap();
+    assert_eq!(body["alerts"], json!({ "waiting": true, "triggers": true, "proactive": true, "robots": false }));
+    let (_, again, _) = call(&sc, "/api/preferences").await;
+    assert_eq!(again["alerts"]["robots"], false);
+}
