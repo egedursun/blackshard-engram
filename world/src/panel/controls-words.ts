@@ -11,6 +11,7 @@ const en = (agent: string, named: boolean) => ({
     job: { title: "Stop this command?", body: (name: string) => `“${name}” is ended right away. Work it left half done isn't undone.`, action: "Stop" },
   },
   activity: {
+    tasks: (done: number, total: number) => `Tasks ${done}/${total}`,
     working: (n: number) => (n === 1 ? "1 job in the background" : `${n} jobs in the background`),
     finished: "Background work finished",
     backgroundTitle: "In the background",
@@ -138,6 +139,7 @@ const tr = (agent: string, named: boolean): Words => ({
     job: { title: "Komut durdurulsun mu?", body: (name: string) => `“${name}” hemen sonlandırılır. Yarıda kalan işi geri alınmaz.`, action: "Durdur" },
   },
   activity: {
+    tasks: (done: number, total: number) => `Görevler ${done}/${total}`,
     working: (n: number) => `${n} iş arka planda`,
     finished: "Arka plandaki işler bitti",
     backgroundTitle: "Arka planda",

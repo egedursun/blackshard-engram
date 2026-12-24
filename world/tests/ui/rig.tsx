@@ -48,6 +48,8 @@ export type Options = {
   deps?: Partial<Deps>;
 };
 
+const NATIVE_FETCH = globalThis.fetch;
+
 export function quietBackground(): void {
   if (vi.isMockFunction(globalThis.fetch)) return;
   const before = globalThis.fetch;
@@ -55,8 +57,10 @@ export function quietBackground(): void {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: string, init?: RequestInit) => {
-      const path = new URL(String(input), "http://world.test").pathname;
+      const url = new URL(String(input), "http://world.test");
+      const path = url.pathname;
       if (path === "/api/background/wait") return json({ cursor: "0", changed: false, tasks: false });
+      if (path === "/api/made" && url.searchParams.get("kind") === "tasks") return before === NATIVE_FETCH ? json({ kind: "tasks", items: [], total: 0, next_offset: null }) : before(input, init);
       if (path.startsWith("/api/shells/") || path.startsWith("/api/helpers/")) return new Response(JSON.stringify({ error: null }), { status: 404, headers: { "content-type": "application/json" } });
       return before(input, init);
     }),
