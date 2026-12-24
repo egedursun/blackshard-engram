@@ -164,6 +164,31 @@ describe("settings that guide and protect", () => {
     expect(layer.className).toContain("z-[60]");
   });
 
+  it("shows whether the desktop starts at login, why it could not, and retries only when asked", async () => {
+    const calls: boolean[] = [];
+    const autostart = vi.fn(async (retry?: boolean) => {
+      calls.push(Boolean(retry));
+      return retry ? { state: "on" as const } : { state: "failed" as const, reason: "invalid_signature (SMAppServiceErrorDomain 3)" };
+    });
+    const r = await rig({ setup: SETUP, settings: LIFE, deps: { autostart } });
+    r.push(snapshot());
+    act(() => r.c.openSettings("connections"));
+    await waitFor(() => expect(document.querySelector("[data-autostart]")).not.toBeNull());
+    const field = document.querySelector("[data-autostart]") as HTMLElement;
+    expect(field.dataset.autostart).toBe("failed");
+    expect(field.textContent).toContain("Açılamadı (invalid_signature (SMAppServiceErrorDomain 3))");
+    expect(calls).toEqual([false]);
+    fireEvent.click(within(field).getByRole("button", { name: /Yeniden dene/ }));
+    await waitFor(() => expect((document.querySelector("[data-autostart]") as HTMLElement).dataset.autostart).toBe("on"));
+    expect(calls).toEqual([false, true]);
+    expect(document.querySelector("[data-autostart]")!.textContent).toContain("Açık");
+  });
+
+  it("leaves the start-at-login field out in a browser", async () => {
+    await openSettings("connections");
+    expect(document.querySelector("[data-autostart]")).toBeNull();
+  });
+
   it("has no serious accessibility violations in settings", async () => {
     await openSettings("wake");
     expect(await seriousViolations(screen.getByRole("dialog"))).toEqual([]);

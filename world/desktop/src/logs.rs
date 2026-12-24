@@ -54,7 +54,17 @@ impl FileLog {
 }
 
 pub fn line(event: &str) -> String {
-    serde_json::json!({ "at": engram_world_server::db::now_ms(), "event": event, "source": "desktop" }).to_string()
+    line_with(event, &[])
+}
+
+pub fn line_with(event: &str, fields: &[(&str, serde_json::Value)]) -> String {
+    let mut out = serde_json::json!({ "at": engram_world_server::db::now_ms(), "event": event, "source": "desktop" });
+    for (key, value) in fields {
+        if !matches!(*key, "at" | "event" | "source") {
+            out[*key] = value.clone();
+        }
+    }
+    out.to_string()
 }
 
 impl Sink for FileLog {
