@@ -127,6 +127,7 @@ export type Rig = {
   setOpacity(o: number): void;
   setGaze?(g: [number, number]): void;
   setHang?(pitch: number): void;
+  setLids?(closed: number): void;
 };
 
 export const HANG = { parts: ["body.hair.back", "body.hair.ends", "body.hair.side", "body.hair.tip", "body.hair.tail", "body.hair.tie"], drop: 0.03, max: 1.1, back: 0, follow: 0.85 };
@@ -282,7 +283,16 @@ export function buildRig(look: Look = lookFor("male")): Rig {
     m.position.sub(hang.position);
     hang.add(m);
   }
+  const lids: THREE.Object3D[] = [];
   for (const sx of [-1, 1]) {
+    const lid = new THREE.Group();
+    lid.name = "body.lid";
+    lid.position.set(sx * EYE.x, H.y + EYE.y + EYE.h / 2, front + 0.01);
+    block(lid, EYE.w + 0.006, EYE.h + 0.004, 0.008, skin, 0, -(EYE.h + 0.004) / 2, 0, "body.lid.skin", 0.005);
+    lid.scale.y = 0;
+    lid.visible = false;
+    j.head.add(lid);
+    lids.push(lid);
     block(j.head, EYE.w, EYE.h, 0.012, white, sx * EYE.x, H.y + EYE.y, front + 0.002, "body.eye.white", 0.006);
     pupils.push(block(j.head, EYE.pw, EYE.ph, 0.012, eye, sx * EYE.x, H.y + EYE.y, front + 0.006, "body.eye", 0.005));
     const soft = O.face.brows === "soft";
@@ -331,6 +341,13 @@ export function buildRig(look: Look = lookFor("male")): Rig {
     root,
     joints,
     materials,
+    setLids(closed: number) {
+      const k = Math.min(1, Math.max(0, closed));
+      for (const l of lids) {
+        l.scale.y = Math.max(1e-3, k);
+        l.visible = k > 0.01;
+      }
+    },
     setHang(pitch: number) {
       hang.rotation.x = -Math.min(HANG.max, Math.max(-HANG.back, pitch)) * HANG.follow;
     },

@@ -44,6 +44,7 @@ export type Frame = {
   marks: Mark[];
   opacity: number;
   eyes?: number;
+  lids?: number;
   rootY?: number;
   floor?: boolean;
   planted?: boolean;
@@ -60,6 +61,7 @@ export type Solved = {
   marks: Mark[];
   opacity: number;
   eyes: number;
+  lids: number;
   rootY: number;
 };
 
@@ -223,6 +225,7 @@ export function blend(a: Frame, b: Frame, k: number): Frame {
     opacity: a.opacity + (b.opacity - a.opacity) * k,
     eyes: a.eyes === undefined && b.eyes === undefined ? undefined : (a.eyes ?? b.eyes ?? 1) + ((b.eyes ?? a.eyes ?? 1) - (a.eyes ?? b.eyes ?? 1)) * k,
     rootY: (a.rootY ?? 0) + ((b.rootY ?? 0) - (a.rootY ?? 0)) * k,
+    lids: (a.lids ?? 0) + ((b.lids ?? 0) - (a.lids ?? 0)) * k,
   };
 }
 
@@ -285,7 +288,7 @@ export function solve(f: Frame): Solved {
     }
   }
   const skeleton = floorClamp(pose);
-  return { x: f.x, y: f.y, heading: f.heading, pose, skeleton, reach, held: f.held, marks: f.marks, opacity: f.opacity, eyes: f.eyes ?? 0, rootY: f.rootY ?? 0 };
+  return { x: f.x, y: f.y, heading: f.heading, pose, skeleton, reach, held: f.held, marks: f.marks, opacity: f.opacity, eyes: f.eyes ?? 0, lids: f.lids ?? 0, rootY: f.rootY ?? 0 };
 }
 
 export const SOLE = 0.061;

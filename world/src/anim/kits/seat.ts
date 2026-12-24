@@ -5,7 +5,7 @@ import { blend, type Frame } from "../frame";
 import { nudge } from "../stance";
 import { angleLerp } from "../path";
 import { smooth } from "../sequence";
-import { atStand, body, clamp01, ramp, seated, sitPhase, standing, stepBetween, type Seat } from "./kit";
+import { SIT, atStand, body, clamp01, ramp, seated, sitPhase, standing, stepBetween, type Seat } from "./kit";
 import type { FxState, Info, Live, Origin, Phase, Spot, Stopped } from "./types";
 
 export const DESK_SIT = {
@@ -18,7 +18,7 @@ export const DESK_SIT = {
   workGap: 0.19,
   steps: { side: 0.15, pull: 0.38, sit: 0.72 },
   leave: { rise: 0.36, side: 0.6, push: 0.8 },
-  cut: { side: 0.5, back: 0.72, clear: 0.25, home: [0.5, 0.72] as [number, number], step: 0.06, wide: 0.58 },
+  cut: { up: 0.3, late: 0.5, lateSide: 0.56, side: 0.5, back: 0.72, clear: 0.25, home: [0.5, 0.72] as [number, number], step: 0.06, wide: 0.58 },
   blend: 0.25,
 };
 
@@ -120,6 +120,17 @@ export function deskFrame(s: Spot, plan: ChairPlan, phase: Phase, t: number, ent
       return stepBetween(side, stand, (k - C.back) / (1 - C.back));
     }
     const from = info.stopped ? chairAt(plan, info.stopped.phase, info.stopped.t, enter, exit, { cut: false, stopped: null }) : plan.work;
+    if (st && st.phase === "enter") {
+      const fr = forwardOf(from.heading);
+      const pre = standing(from.x + fr.x * SIT.front, from.y + fr.y * SIT.front, from.heading, t);
+      const rr = rightOf(plan.work.heading);
+      const ww = (plan.cutSide ?? -1) * C.late;
+      const out = standing(pre.x + rr.x * ww, pre.y + rr.y * ww, plan.work.heading, t);
+      if (k < C.up) return sitPhase(pre, seatOf(plan, from), 1 - (k / C.up) * (1 - SIT.turnEnd), t);
+      if (k < C.lateSide) return stepBetween(pre, out, (k - C.up) / (C.lateSide - C.up));
+      if (k < C.back) return out;
+      return stepBetween(out, stand, (k - C.back) / (1 - C.back));
+    }
     const f = forwardOf(plan.work.heading);
     const r = rightOf(plan.work.heading);
     const w = (plan.cutSide ?? -1) * (plan.cutWide ?? C.wide);

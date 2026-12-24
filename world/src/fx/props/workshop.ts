@@ -67,10 +67,4 @@ export const PROPS: Record<string, PropBuild> = {
     put(o, G.box(0.004, 0.0008, 0.12), mat("#3a4256", { rough: 0.6 }), [-0.05, 0.0012, 0.01]);
     return o;
   },
-  headphones: () => {
-    const o = g("headphones");
-    put(o, G.torus(0.09, 0.008, 24, Math.PI), M.dark(), [0, 0, 0]);
-    for (const sx of [-1, 1]) put(o, G.cyl(0.035, 0.035, 0.03, 18), mat(C.coral, { rough: 0.5 }), [sx * 0.09, -0.01, 0], { rot: [0, 0, Math.PI / 2] });
-    return o;
-  },
 };
