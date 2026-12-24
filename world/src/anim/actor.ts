@@ -49,6 +49,7 @@ export function buildCtx(m: MoveDef, item: string | null, origin: Origin, last: 
 
 export const POSTURE_GAP = 0.15;
 export const COALESCE = 0.15;
+export const KEPT = ["denied", "error"];
 
 const postures = new Map<string, number>();
 
@@ -135,7 +136,7 @@ export class Actor {
       } else if (e.type === "animation_start") {
         unstarted(e.start);
         const brief = segs[segs.length - 1].seg;
-        if (segs.length > 1 && brief.kind === "play" && brief.play.move.group === "general" && e.start - brief.t0 < COALESCE && (brief.play.stop === null || brief.play.stop - brief.t0 < COALESCE)) segs.pop();
+        if (segs.length > 1 && brief.kind === "play" && brief.play.move.group === "general" && !KEPT.includes(brief.play.move.id) && e.start - brief.t0 < COALESCE && (brief.play.stop === null || brief.play.stop - brief.t0 < COALESCE)) segs.pop();
         const prev = segs[segs.length - 1].seg;
         const m = move(e.animation);
         const same = prev.kind === "play" && prev.play.move.group === "tool" && m.group === "tool" && prev.spot !== null && e.item !== null && prev.spot.id === e.item && prev.play.move.item === m.item && m.item !== IN_PLACE && m.item !== null && samePosture(prev.play.move, m, prev.play.ctx);

@@ -1000,6 +1000,10 @@ impl Stage {
             }
             return self.rest(aid, now, hold, out);
         }
+        let shrug = p.start + self.scaled(anims::SHRUG_MS);
+        if p.id == DENIED && now < shrug {
+            return Next::Sleep(if hold { p.first_end.max(shrug) } else { shrug }, wake);
+        }
         if (p.id == ERROR || p.id == DENIED) && (!hold || now >= p.first_end) {
             if voiced {
                 if let Some(a) = self.actors.get_mut(aid) {
