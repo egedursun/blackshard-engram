@@ -128,7 +128,7 @@ pub struct WorldView {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 pub struct EngramView {
     pub name: String,
-    pub birth_date: Option<String>,
+    pub age: Option<u32>,
     pub photo: Option<String>,
 }
 

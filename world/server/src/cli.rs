@@ -135,7 +135,7 @@ pub async fn list(data_dir: &Path, port: u16) -> Result<Vec<Listed>, Code> {
 }
 
 pub fn may_listen(host: &str, tls: bool) -> Result<(), Code> {
-    let loopback = host.parse::<std::net::IpAddr>().map(|ip| ip.is_loopback()).unwrap_or(host == "localhost");
+    let loopback = host.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback());
     if loopback || tls {
         Ok(())
     } else {

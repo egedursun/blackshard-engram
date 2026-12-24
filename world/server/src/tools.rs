@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use serde_json::Value;
 
 use crate::protocol::JobKind;
-use crate::rules::{CODEX_PREFIX, EXTERNAL_MARK, PLASMA_CORE};
+use crate::rules::{AGENT_TOOL_PREFIX, CODEX_PREFIX, EXTERNAL_MARK, PLASMA_CORE};
 use crate::text::Code;
 
 pub const ITEM_TOOLS: &[(&str, &[&str])] = &[
@@ -90,12 +90,15 @@ pub const TYPEWRITER: &str = "typewriter";
 pub const WHITEBOARD: &str = "whiteboard";
 pub const BOARD_KINDS: [&str; 5] = ["code", "html", "svg", "slides", "sheet"];
 pub const PHONE_TOOLS: [&str; 5] = ["ask_user", "stay_silent", "reach_out", "reach_out_list", "proactive_update"];
-pub const AGENT_IN_PLACE: [&str; 5] = ["agent_wait", "agent_stop", "agent_message", "agent_list", "agent_status"];
 pub const PARENT_MESSAGE: &str = "parent_message";
 pub const RESULT_PAGE: &str = "result_page";
 pub const EXTERNAL_ANIM: &str = "external_mcp";
 pub const CODEX_ANIM: &str = "codex";
 pub const WORLD_PHONE: [(&str, &str); 2] = [("chat_history", "reach_out_list"), ("wake_settings", "proactive_update")];
+
+pub fn agent_in_place(tool: &str) -> bool {
+    tool.starts_with(AGENT_TOOL_PREFIX) && tool != crate::robots::AGENT_RUN
+}
 
 pub fn phone_of(tool: &str) -> Option<&'static str> {
     WORLD_PHONE.iter().find(|(t, _)| *t == tool).map(|(_, anim)| *anim)
@@ -159,14 +162,13 @@ pub fn map(name: &str, input: &Value, job: JobKind, artifacts: &HashMap<String, 
     if name == RESULT_PAGE {
         return known(Rule::Continue);
     }
-    let bare = name.rsplit(EXTERNAL_MARK).next().unwrap_or(name);
-    if let Some((_, anim)) = WORLD_PHONE.iter().find(|(tool, _)| *tool == bare) {
+    if let Some(anim) = phone_of(name) {
         return known(Rule::InPlace { anim: anim.to_string() });
     }
-    if [crate::living::LIVE, crate::living::ACTIVITY].contains(&bare) {
+    if [crate::living::LIVE, crate::living::ACTIVITY].contains(&name) {
         return known(Rule::Continue);
     }
-    if PHONE_TOOLS.contains(&name) || AGENT_IN_PLACE.contains(&name) || name == PARENT_MESSAGE {
+    if PHONE_TOOLS.contains(&name) || agent_in_place(name) || name == PARENT_MESSAGE {
         return known(Rule::InPlace { anim: name.to_string() });
     }
     if ARTIFACT_TOOLS.contains(&name) {
@@ -245,7 +247,6 @@ mod tests {
         let mut all: Vec<&'static str> = ITEM_TOOLS.iter().flat_map(|(_, t)| t.iter().copied()).collect();
         all.extend(ARTIFACT_TOOLS);
         all.extend(PHONE_TOOLS);
-        all.extend(AGENT_IN_PLACE);
         all.push(PARENT_MESSAGE);
         all
     }
@@ -294,29 +295,43 @@ mod tests {
         ] {
             assert_eq!(rule(name, json!({}), JobKind::Trigger), Rule::InPlace { anim: name.into() }, "{name}");
         }
+        assert!(agent_in_place("agent_cancel_all") && !agent_in_place("agent_run") && !agent_in_place("takvim__agent_wait"));
         assert_eq!(rule("result_page", json!({ "id": "x" }), JobKind::Chat), Rule::Continue);
-        for name in ["live", "activity", "engram__live", "engram__activity"] {
+        for name in ["live", "activity"] {
             assert_eq!(rule(name, json!({}), JobKind::Chat), Rule::Continue, "{name} plays nothing and goes nowhere");
+        }
+    }
+
+    #[test]
+    fn another_servers_tools_named_like_the_worlds_own_go_to_the_plasma_core() {
+        for name in ["takvim__chat_history", "takvim__live", "takvim__activity", "takvim__wake_settings"] {
+            let mapped = map(name, &json!({}), JobKind::Chat, &HashMap::new());
+            assert_eq!(
+                mapped,
+                Mapped {
+                    rule: Rule::Item {
+                        kind: PLASMA_CORE,
+                        anim: EXTERNAL_ANIM.into()
+                    },
+                    unknown: false
+                },
+                "{name}"
+            );
         }
     }
 
     #[test]
     fn chat_history_plays_the_phones_reach_out_list_and_wake_settings_its_proactive_update() {
         for job in [JobKind::Chat, JobKind::Helper, JobKind::Trigger] {
-            for name in ["chat_history", "engram_world__chat_history"] {
-                assert_eq!(rule(name, json!({}), job), Rule::InPlace { anim: "reach_out_list".into() }, "{name}");
-            }
-            for name in ["wake_settings", "evren__wake_settings"] {
-                assert_eq!(
-                    rule(name, json!({}), job),
-                    Rule::InPlace {
-                        anim: "proactive_update".into()
-                    },
-                    "{name}"
-                );
-            }
+            assert_eq!(rule("chat_history", json!({}), job), Rule::InPlace { anim: "reach_out_list".into() });
+            assert_eq!(
+                rule("wake_settings", json!({}), job),
+                Rule::InPlace {
+                    anim: "proactive_update".into()
+                }
+            );
         }
-        let mapped = map("world__chat_history", &json!({}), JobKind::Chat, &HashMap::new());
+        let mapped = map("chat_history", &json!({}), JobKind::Chat, &HashMap::new());
         assert!(!mapped.unknown && mapped.item().is_none());
         for (_, anim) in WORLD_PHONE {
             assert!(crate::anims::get(anim).is_some_and(|a| a.group == "tool"), "{anim}");

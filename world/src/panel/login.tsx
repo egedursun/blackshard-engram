@@ -92,7 +92,7 @@ export function Login() {
           void c.login(Number(chosen), key);
         }}
       >
-        {engram ? <Engram engram={engram} about={aboutEngram(engram, lang, Date.now())} line={tr("worldWhat")} /> : <Brand title={tr("loginTitle")} body={tr("worldWhat")} />}
+        {engram ? <Engram engram={engram} about={aboutEngram(engram, lang)} line={tr("worldWhat")} /> : <Brand title={tr("loginTitle")} body={tr("worldWhat")} />}
         {switching && (
           <Alert tone="info" data-switching className="mt-6 px-3.5 py-2.5">
             {tr("switchKeyHint")}

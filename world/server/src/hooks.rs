@@ -1,5 +1,5 @@
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock as Content, Implementation, ListToolsResult, PaginatedRequestParams,
@@ -132,7 +132,7 @@ pub fn tools() -> Vec<Tool> {
         Tool::new(
             INFO,
             "Hook protocol version of this world.",
-            schema(json!({ "type": "object", "properties": {} })),
+            schema(json!({ "type": "object", "properties": { "protocol": { "type": "integer" } } })),
         ),
         Tool::new(JOB_START, "A BlackShard job is starting.", schema(event_schema(json!({}), &[]))),
         Tool::new(
@@ -218,9 +218,8 @@ impl App {
         self.hook_contact(connection_id, true);
         let started = Instant::now();
         let key = format!("{connection_id}:{}", envelope.event_id);
-        let gate = self.event_lock(&key);
         let _forget = Forget { app: self, key: &key };
-        let held = gate.lock().await;
+        let held = self.event_lock(&key).lock_owned().await;
         let earlier = store::event_answer(&self.db(), connection_id, &envelope.event_id).map_err(|_| Code::Storage)?;
         if let Some(earlier) = earlier {
             drop(held);
@@ -234,15 +233,19 @@ impl App {
             );
             return serde_json::from_str(&earlier).map_err(|_| Code::Internal);
         }
-        if tool != JOB_END {
-            self.robot_revive(connection_id, &envelope.job).map_err(|_| Code::Storage)?;
-        }
-        let answer = if tool == TOOL_START {
-            self.tool_start(connection_id, &envelope, args).await
+        let answer = if tool == JOB_START {
+            self.job_start(connection_id, &envelope.job).await?
         } else {
-            self.process(connection_id, tool, &envelope, args)
-        }
-        .map_err(|_| Code::Storage)?;
+            if tool != JOB_END {
+                self.robot_revive(connection_id, &envelope.job).map_err(|_| Code::Storage)?;
+            }
+            if tool == TOOL_START {
+                self.tool_start(connection_id, &envelope, args).await
+            } else {
+                self.process(connection_id, tool, &envelope, args)
+            }
+            .map_err(|_| Code::Storage)?
+        };
         store::save_event(&self.db(), &envelope.event_id, connection_id, tool, &answer.to_string()).map_err(|_| Code::Storage)?;
         drop(held);
         self.note(
@@ -257,11 +260,32 @@ impl App {
         Ok(answer)
     }
 
+    pub async fn job_start(self: &Arc<Self>, connection_id: i64, wire: &WireJob) -> Result<Value, Code> {
+        let deadline = tokio::time::Instant::now() + Duration::from_millis(self.rules.note_ms);
+        let (app, owned) = (Arc::clone(self), wire.clone());
+        let mut ready = tokio::task::spawn_blocking(move || {
+            app.robot_revive(connection_id, &owned)?;
+            app.ensure_job(connection_id, &owned)
+        });
+        let job = match tokio::time::timeout_at(deadline, &mut ready).await {
+            Ok(Ok(found)) => found.map_err(|_| Code::Storage)?,
+            Ok(Err(_)) => return Err(Code::Internal),
+            Err(_) => {
+                self.note("job_start_late", &[("job", Field::Id(&wire.id))]);
+                None
+            }
+        };
+        let note = match job {
+            Some(job) => self.note_for(&job, deadline).await,
+            None => String::new(),
+        };
+        Ok(json!({ "note": note }))
+    }
+
     fn process(self: &Arc<Self>, connection_id: i64, tool: &str, envelope: &Envelope, args: &Value) -> rusqlite::Result<Value> {
         let job = self.ensure_job(connection_id, &envelope.job)?;
         let part: Option<ToolPart> = args.get("tool").and_then(|t| serde_json::from_value(t.clone()).ok());
         match tool {
-            JOB_START => Ok(json!({ "note": job.as_ref().map(|j| self.note_for(j)).unwrap_or_default() })),
             TOOL_END => {
                 if let (Some(job), Some(part)) = (&job, &part) {
                     if let Some(call_id) = &part.call_id {

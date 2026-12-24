@@ -265,7 +265,10 @@ impl App {
             .map(|stamp| format!("{ENGRAM_ROUTE}{connection_id}/photo?v={stamp}"));
         Some(EngramView {
             name,
-            birth_date: profile.birth_date,
+            age: profile
+                .birth_date
+                .as_deref()
+                .and_then(|b| crate::continuity::age_of(b, chrono::Local::now().date_naive())),
             photo,
         })
     }
