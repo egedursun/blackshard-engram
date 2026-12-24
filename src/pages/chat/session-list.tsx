@@ -19,9 +19,10 @@ import { useFloatingContainer } from "@/components/ui/floating-layer";
 import { groupSessions } from "./helpers";
 import { FadeScroll } from "@/components/layout/page";
 import { Avatar, photoSrc } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { FaceStack } from "./room/room-parts";
 
-function MenuItem({ icon: Icon, label, danger, onSelect }: { icon: LucideIcon; label: string; danger?: boolean; onSelect: () => void }) {
+export function MenuItem({ icon: Icon, label, danger, onSelect }: { icon: LucideIcon; label: string; danger?: boolean; onSelect: () => void }) {
   return (
     <Menu.Item
       onSelect={onSelect}
@@ -158,7 +159,7 @@ const SessionItem = memo(function SessionItem({
                 {waiting ? <Hand className="size-3 shrink-0 text-brand-lavender" aria-label={t.chat.approvals.waiting(1)} /> : running && <Loader2 className="size-3 shrink-0 animate-spin text-brand-cyan" />}
                 <span className={cn("truncate text-[13.5px]", session.unread ? "font-semibold text-foreground" : "font-medium text-foreground/90")}>{shown}</span>
                 {session.thread === "in" && standing !== undefined && <StandingPill standing={standing} />}
-                {session.room && <span className="shrink-0 rounded-md bg-brand-violet/10 px-1.5 py-px text-[10.5px] font-medium text-brand-lavender ring-1 ring-inset ring-brand-violet/20">{t.chat.talk.room.badge((session.room.side === "in" ? session.room.people.length + 1 : session.room.people.length + 1))}</span>}
+                {session.room && <Badge variant="violet" className="shrink-0 px-1.5 py-px text-[10.5px]">{t.chat.talk.room.badge(session.room.people.length + 1)}</Badge>}
               </span>
               <span className="mt-0.5 block truncate text-[12px] text-muted-foreground">{session.preview ?? (session.connection ? P.connectionTitle : P.noMessagesYet)}</span>
               <span className="mt-0.5 flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground/80 tabular-nums">

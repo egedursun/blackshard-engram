@@ -13,7 +13,7 @@ import { NOT_MEDIA, attachToFirst, mediaCounts, mediaPreview } from "./preview-m
 import { NOT_ARCHIVE, archivePreview, clearSentPreview } from "./preview-archive";
 import { NOT_DNA, dnaPreview } from "./preview-dna";
 import { NOT_COLLECTIVE, collectivePreview, previewSpecterGate } from "./preview-collective";
-import { NOT_ROOMS, roomsPreview, seedRooms } from "./preview-rooms";
+import { NOT_ROOMS, PARITY_ATTACHMENTS, PARITY_TEXT, PARITY_USAGE, roomsPreview, seedRooms } from "./preview-rooms";
 import { NOT_UPDATES, updatesPreview } from "./preview-updates";
 import { NOT_POST, postPreview } from "./preview-post";
 import { NOT_STYLE, previewStyleProgress, stylePreview } from "./preview-style";
@@ -661,6 +661,10 @@ chatMessages[outSession] = [
   ...(previewOfferState === "delivered" ? [{ id: "od".repeat(16), sessionId: outSession, seq: 5, role: "assistant" as const, content: { delivers: "f9".repeat(16), origin: { kind: "collective_reply" as const, peer: "00".repeat(16), name: "Deniz Kaya", conversation: "c1".repeat(16), message: "t1".repeat(16) }, blocks: [{ type: "text" as const, text: "Üç döngünün düzeltmesi ekte; ikisi hizalama, biri takma ad yüzünden vektörleşmiyordu. Önce/sonra -Rpass çıktıları da dosyada." }] }, status: "done" as const, error: null, model: null, usage: null, audioFile: null, specter: "expert", createdAt: chatNow - 10 * 60_000, updatedAt: chatNow - 10 * 60_000 }] : []),
   ...(jobsShown ? [{ id: "on".repeat(16), sessionId: outSession, seq: 4, role: "assistant" as const, content: { blocks: [{ type: "text" as const, text: "Kurduğun bir iş tetiklendi ama bakiyen yetmediği için çalışmadı; ücret alınmadı." }], origin: { kind: "collective_notice" as const, peer: "00".repeat(16), message: "t9".repeat(16) } }, status: "done" as const, error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 5 * 60_000, updatedAt: chatNow - 5 * 60_000 }] : []),
 ];
+if (new URLSearchParams(window.location.search).has("parity")) {
+  const reply = chatMessages[outSession][1];
+  chatMessages[outSession][1] = { ...reply, usage: PARITY_USAGE, content: { ...reply.content, blocks: [{ type: "text", text: PARITY_TEXT }], attachments: PARITY_ATTACHMENTS } };
+}
 chatMessages[inSession] = [
   { id: "iu".repeat(16), sessionId: inSession, seq: 1, role: "user", content: { text: "Merhaba, seramiğe yeni başladım; çamuru merkezlemekte zorlanıyorum. Senin bir yöntemin var mı?", attachments: [], origin: { kind: "collective", from: "04".repeat(16), name: "Ayşe Demir", message: "m1".repeat(16), specters: ["bond"] } }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 5 * 3_600_000, updatedAt: chatNow - 5 * 3_600_000 },
   { id: "ia".repeat(16), sessionId: inSession, seq: 2, role: "assistant", content: { blocks: [{ type: "text", text: "Elbette! Ben dirseklerimi dizime dayayıp çamuru avuç içimle aşağı doğru bastırırım; hız yüksekken su az olsun. İlk haftalarda herkes zorlanır." }] }, status: "done", error: null, model: "claude-haiku-5-5", usage: null, audioFile: null, specter: "bond", createdAt: chatNow - 2 * 3_600_000, updatedAt: chatNow - 2 * 3_600_000 },
