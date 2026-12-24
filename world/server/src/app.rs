@@ -53,6 +53,19 @@ where
     tokio::spawn(off_worker(work))
 }
 
+struct Facts {
+    row: Option<store::WorldRow>,
+    keys: i64,
+    alive: bool,
+}
+
+struct Parts {
+    facts: Facts,
+    connection: ConnectionView,
+    jobs: Vec<store::JobRow>,
+    chat: crate::protocol::ChatState,
+}
+
 pub fn version_warning(theirs: Option<u64>, ours: u64) -> Option<Code> {
     theirs.filter(|p| *p != ours).map(|_| Code::HooksVersion)
 }
@@ -610,11 +623,17 @@ impl App {
         }
     }
 
-    fn world_view(&self, world_id: i64, live: Option<&Live>) -> WorldView {
+    fn world_facts(&self, world_id: i64) -> Facts {
         let (row, keys) = {
             let db = self.db();
             (store::world(&db, world_id).ok().flatten(), store::valid_keys(&db, world_id).unwrap_or(0))
         };
+        let alive = row.as_ref().is_some_and(|r| self.link(r.connection_id).is_some_and(|l| l.alive));
+        Facts { row, keys, alive }
+    }
+
+    fn world_view(&self, world_id: i64, facts: Facts, live: Option<&Live>) -> WorldView {
+        let Facts { row, keys, alive } = facts;
         let Some(row) = row else {
             return WorldView {
                 world_id,
@@ -623,7 +642,6 @@ impl App {
                 reason: None,
             };
         };
-        let alive = self.link(row.connection_id).is_some_and(|l| l.alive);
         let grace = Duration::from_millis(self.rules.screen_grace_ms);
         let screened = live.is_some_and(|l| !l.screens.is_empty() || l.last_left.is_some_and(|t| t.elapsed() < grace));
         let reason = if !alive {
@@ -644,26 +662,34 @@ impl App {
     }
 
     pub fn world_state(&self, world_id: i64) -> WorldView {
+        let facts = self.world_facts(world_id);
         let live = lock(&self.live);
-        self.world_view(world_id, live.get(&world_id))
+        self.world_view(world_id, facts, live.get(&world_id))
     }
 
     pub fn is_open(&self, world_id: i64) -> bool {
         self.world_state(world_id).open
     }
 
-    fn snapshot(&self, world_id: i64, live: Option<&Live>, body: crate::body::View, life: crate::body::LifeView) -> ServerEvent {
+    fn snapshot_parts(&self, world_id: i64) -> Parts {
+        let facts = self.world_facts(world_id);
+        let connection_id = facts.row.as_ref().map(|w| w.connection_id).unwrap_or_default();
+        let jobs = store::running_jobs(&self.db(), world_id).unwrap_or_default();
+        Parts {
+            connection: self.connection_view(connection_id),
+            chat: self.chat_state(world_id),
+            facts,
+            jobs,
+        }
+    }
+
+    fn snapshot(&self, world_id: i64, parts: Parts, live: Option<&Live>, body: crate::body::View, life: crate::body::LifeView) -> ServerEvent {
         let (actors, items, approvals, docks) = body;
         let (needs, activity) = life;
-        let (connection_id, jobs) = {
-            let db = self.db();
-            let connection_id = store::world(&db, world_id).ok().flatten().map(|w| w.connection_id).unwrap_or_default();
-            let jobs = store::running_jobs(&db, world_id).unwrap_or_default();
-            (connection_id, jobs)
-        };
+        let Parts { facts, connection, jobs, chat } = parts;
         ServerEvent::Snapshot(Box::new(Snapshot {
-            world: self.world_view(world_id, live),
-            connection: self.connection_view(connection_id),
+            world: self.world_view(world_id, facts, live),
+            connection,
             jobs: jobs
                 .into_iter()
                 .map(|j| JobView {
@@ -678,7 +704,7 @@ impl App {
             items,
             approvals,
             docks,
-            chat: self.chat_state(world_id),
+            chat,
             limits: crate::protocol::Limits {
                 attachments_max: self.rules.attachments_max,
                 attachments_total_bytes: self.rules.attachments_total_bytes,
@@ -715,8 +741,9 @@ impl App {
     }
 
     pub fn emit_state(&self, world_id: i64) {
+        let facts = self.world_facts(world_id);
         let mut live = lock(&self.live);
-        let view = self.world_view(world_id, live.get(&world_id));
+        let view = self.world_view(world_id, facts, live.get(&world_id));
         let entry = live.entry(world_id).or_default();
         entry.seq += 1;
         let line = Self::envelope(entry.seq, ServerEvent::WorldState(view));
@@ -745,6 +772,7 @@ impl App {
         self.life_ensure(session.world_id);
         self.mirror_world(session.world_id);
         let id = self.next_screen.fetch_add(1, Ordering::SeqCst);
+        let parts = self.snapshot_parts(session.world_id);
         let stages = self.body.guard();
         let body = crate::body::view_in(&stages, session.world_id);
         let life = crate::body::life_in(&stages, session.world_id);
@@ -758,7 +786,7 @@ impl App {
             behind: false,
         });
         entry.last_left = None;
-        let line = Self::envelope(entry.seq, self.snapshot(session.world_id, Some(entry), body, life));
+        let line = Self::envelope(entry.seq, self.snapshot(session.world_id, parts, Some(entry), body, life));
         if let Some(screen) = entry.screens.last() {
             let _ = screen.tx.try_send(line);
         }
@@ -766,16 +794,20 @@ impl App {
     }
 
     pub fn resend_snapshot(&self, screen_id: u64) {
+        let found = lock(&self.live)
+            .iter()
+            .find(|(_, l)| l.screens.iter().any(|s| s.id == screen_id))
+            .map(|(w, _)| *w);
+        let Some(world_id) = found else { return };
+        let parts = self.snapshot_parts(world_id);
         let stages = self.body.guard();
         let mut live = lock(&self.live);
-        let Some((world_id, _)) = live.iter().find(|(_, l)| l.screens.iter().any(|s| s.id == screen_id)).map(|(w, _)| (*w, ())) else {
-            return;
-        };
         if let Some(entry) = live.get_mut(&world_id) {
             let line = Self::envelope(
                 entry.seq,
                 self.snapshot(
                     world_id,
+                    parts,
                     Some(entry),
                     crate::body::view_in(&stages, world_id),
                     crate::body::life_in(&stages, world_id),
@@ -864,6 +896,7 @@ impl App {
         if tokens.is_empty() {
             return;
         }
+        let parts = self.snapshot_parts(to);
         let stages = self.body.guard();
         let body = crate::body::view_in(&stages, to);
         let life = crate::body::life_in(&stages, to);
@@ -884,7 +917,7 @@ impl App {
         let entry = live.entry(to).or_default();
         entry.screens.extend(moving);
         entry.last_left = None;
-        let line = Self::envelope(entry.seq, self.snapshot(to, Some(entry), body, life));
+        let line = Self::envelope(entry.seq, self.snapshot(to, parts, Some(entry), body, life));
         for screen in entry.screens.iter().filter(|s| tokens.contains(&s.session)) {
             let _ = screen.tx.try_send(line.clone());
         }
