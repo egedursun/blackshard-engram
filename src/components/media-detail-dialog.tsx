@@ -10,16 +10,7 @@ import { DateField } from "@/components/ui/date-field";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Text } from "@/components/ui/typography";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmAction } from "@/components/ui/confirm-action";
 import { useLatched } from "@/lib/use-latched";
 import { SpecterVisibility } from "@/components/specter-visibility";
 
@@ -91,14 +82,9 @@ export function MediaDetailDialog({ item: current, sourceLabel, birthDate, onClo
 
   async function remove() {
     if (!item) return;
-    setConfirm(false);
-    try {
-      await api.deleteMedia(item.id);
-      onRemoved(item.id);
-      onClose();
-    } catch (err) {
-      setError(toBackendError(err).message);
-    }
+    await api.deleteMedia(item.id);
+    onRemoved(item.id);
+    onClose();
   }
 
   return (
@@ -161,25 +147,7 @@ export function MediaDetailDialog({ item: current, sourceLabel, birthDate, onClo
           </div>
         </DialogFooter>
       </DialogContent>
-      <AlertDialog open={confirm} onOpenChange={setConfirm}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t.attachments.confirmTitle[item.kind]}</AlertDialogTitle>
-            <AlertDialogDescription>{t.attachments.confirmBody}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={(e) => {
-                e.preventDefault();
-                void remove();
-              }}
-            >
-              {t.attachments.deleteForever}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmAction open={confirm} copy={{ title: t.attachments.confirmTitle[item.kind], body: t.attachments.confirmBody, action: t.attachments.deleteForever, cancel: t.common.cancel }} run={remove} onClose={() => setConfirm(false)} />
     </Dialog>
   );
 }

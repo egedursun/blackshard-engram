@@ -80,7 +80,7 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "server/src/app.rs:1113",
+     "at": "server/src/app.rs:1114",
      "has": "pub fn embody"
     }
    ],
@@ -221,11 +221,11 @@
    "text": "No message is edited in place and no answer is rewritten; 'Yeniden düzenle / Edit again' only copies a message's text into the composer as a new message.",
    "impl": [
     {
-     "at": "server/src/http.rs:480",
+     "at": "server/src/http.rs:486",
      "has": "pub fn router"
     },
     {
-     "at": "server/src/http.rs:503",
+     "at": "server/src/http.rs:509",
      "has": ".route(\"/api/messages/{id}/retry\","
     },
     {
@@ -293,7 +293,7 @@
    "text": "At most one job holds the agent's body in a world at any time.",
    "impl": [
     {
-     "at": "server/src/app.rs:1113",
+     "at": "server/src/app.rs:1114",
      "has": "pub fn embody"
     }
    ],
@@ -411,7 +411,7 @@
    "text": "The screen talks to the world server over WebSocket/HTTP; the server talks to BlackShard's HTTP API with the person's key.",
    "impl": [
     {
-     "at": "server/src/http.rs:480",
+     "at": "server/src/http.rs:486",
      "has": "pub fn router"
     },
     {
@@ -433,7 +433,7 @@
    "text": "BlackShard reaches the world over MCP for both world tools and hooks.",
    "impl": [
     {
-     "at": "server/src/http.rs:480",
+     "at": "server/src/http.rs:486",
      "has": "pub fn router"
     },
     {
@@ -600,7 +600,7 @@
    "text": "The world is added once to a profile as an ordinary external MCP server; one /mcp endpoint serves hooks and world tools.",
    "impl": [
     {
-     "at": "server/src/http.rs:480",
+     "at": "server/src/http.rs:486",
      "has": "pub fn router"
     },
     {
@@ -947,7 +947,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/app.rs:1113",
+     "at": "server/src/app.rs:1114",
      "has": "pub fn embody"
     }
    ],
@@ -1140,7 +1140,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/app.rs:1120",
+     "at": "server/src/app.rs:1121",
      "has": "Body::Robot => {"
     }
    ],
@@ -1206,7 +1206,7 @@
      "has": "pub fn takes_body"
     },
     {
-     "at": "server/src/app.rs:1125",
+     "at": "server/src/app.rs:1126",
      "has": "Body::Agent => {"
     }
    ],
@@ -1228,7 +1228,7 @@
      "has": "pub fn takes_body"
     },
     {
-     "at": "server/src/app.rs:1125",
+     "at": "server/src/app.rs:1126",
      "has": "Body::Agent => {"
     }
    ],
@@ -1250,7 +1250,7 @@
      "has": "Some(holder) => priority(rules,"
     },
     {
-     "at": "server/src/app.rs:1129",
+     "at": "server/src/app.rs:1130",
      "has": "if !crate::mapping::takes_body(&self.rul"
     }
    ],
@@ -1322,7 +1322,7 @@
    "text": "When the bodied job ends, the highest-priority running job takes the body.",
    "impl": [
     {
-     "at": "server/src/app.rs:1172",
+     "at": "server/src/app.rs:1173",
      "has": "pub fn pass_body"
     },
     {
@@ -1910,8 +1910,8 @@
      "has": "match tokio::time::timeout_at(deadline + Duration::from_millis(self.rules.hook_ack_grace_ms), rx)"
     },
     {
-     "at": "server/src/offwork.rs:98",
-     "has": "pub fn off_worker<F>(work: F) -> OffWorker<F::Output>"
+     "at": "server/src/offwork.rs:173",
+     "has": "pub fn off_worker<F>(work: F) -> OffWorker<F>"
     }
    ],
    "rust": [
@@ -2483,7 +2483,7 @@
      "has": "this.doc.addEventListener("
     },
     {
-     "at": "server/src/screen.rs:82",
+     "at": "server/src/screen.rs:84",
      "has": "ScreenMessage:"
     },
     {
@@ -2929,7 +2929,7 @@
    "text": "While holding, the server streams the response and sends a keep-alive line every 15 s so long holds don't drop.",
    "impl": [
     {
-     "at": "server/src/http.rs:483",
+     "at": "server/src/http.rs:489",
      "has": ".with_sse_keep_alive(Some(Duration::from"
     },
     {
@@ -7440,7 +7440,7 @@
    "text": "After 30 s without an answer that connection's worlds count as closed even with a screen open.",
    "impl": [
     {
-     "at": "server/src/app.rs:1091",
+     "at": "server/src/app.rs:1092",
      "has": "pub fn check_alive"
     },
     {
@@ -7557,7 +7557,7 @@
      "has": "self.leave_queue("
     },
     {
-     "at": "server/src/app.rs:1091",
+     "at": "server/src/app.rs:1092",
      "has": "pub fn check_alive"
     }
    ],
@@ -11246,7 +11246,7 @@
      "has": "pub fn prune_events"
     },
     {
-     "at": "server/src/app.rs:1210",
+     "at": "server/src/app.rs:1211",
      "has": "pub fn prune_events"
     },
     {
@@ -11312,8 +11312,8 @@
      "has": "store:"
     },
     {
-     "at": "server/src/offwork.rs:98",
-     "has": "pub fn off_worker<F>(work: F) -> OffWorker<F::Output>"
+     "at": "server/src/offwork.rs:173",
+     "has": "pub fn off_worker<F>(work: F) -> OffWorker<F>"
     }
    ],
    "rust": [
@@ -11335,7 +11335,7 @@
      "has": "pub fn prune_events"
     },
     {
-     "at": "server/src/app.rs:1210",
+     "at": "server/src/app.rs:1211",
      "has": "pub fn prune_events"
     }
    ],
@@ -11844,7 +11844,7 @@
      "has": "pub fn may_listen"
     },
     {
-     "at": "server/src/http.rs:563",
+     "at": "server/src/http.rs:569",
      "has": "pub fn tls_acceptor"
     }
    ],
@@ -12523,7 +12523,7 @@
      "has": "Visibility {"
     },
     {
-     "at": "server/src/screen.rs:82",
+     "at": "server/src/screen.rs:84",
      "has": "ScreenMessage:"
     },
     {
@@ -12551,7 +12551,7 @@
      "has": "Send {"
     },
     {
-     "at": "server/src/screen.rs:82",
+     "at": "server/src/screen.rs:84",
      "has": "ScreenMessage:"
     },
     {
@@ -12578,7 +12578,7 @@
      "has": "SendNow {"
     },
     {
-     "at": "server/src/screen.rs:82",
+     "at": "server/src/screen.rs:84",
      "has": "ScreenMessage:"
     },
     {
@@ -12605,7 +12605,7 @@
      "has": "Stop {"
     },
     {
-     "at": "server/src/screen.rs:82",
+     "at": "server/src/screen.rs:84",
      "has": "ScreenMessage:"
     },
     {
@@ -13033,7 +13033,7 @@
    "text": "GET /health reports database, hook protocol and per-connection state for monitoring.",
    "impl": [
     {
-     "at": "server/src/http.rs:459",
+     "at": "server/src/http.rs:465",
      "has": "async fn health"
     },
     {
@@ -13041,11 +13041,11 @@
      "has": "let (token, _) = match signed_in(&app,"
     },
     {
-     "at": "server/src/http.rs:461",
+     "at": "server/src/http.rs:467",
      "has": "let database = tokio::time::timeout(Duration::from_millis(app.rules.health_db_ms), check)"
     },
     {
-     "at": "server/src/http.rs:552",
+     "at": "server/src/http.rs:558",
      "has": ".layer(axum::middleware::from_fn(off_worker))"
     }
    ],
@@ -15591,7 +15591,7 @@
    "text": "When a job ends with tools still open, they close as cancelled and their copies are released.",
    "impl": [
     {
-     "at": "server/src/app.rs:1141",
+     "at": "server/src/app.rs:1142",
      "has": "pub fn finish_job"
     }
    ],
@@ -15630,11 +15630,11 @@
    "text": "Otherwise the job closes when BlackShard has not answered for 30 seconds.",
    "impl": [
     {
-     "at": "server/src/app.rs:1091",
+     "at": "server/src/app.rs:1092",
      "has": "pub fn check_alive"
     },
     {
-     "at": "server/src/app.rs:1164",
+     "at": "server/src/app.rs:1165",
      "has": "pub fn close_orphans"
     },
     {
@@ -15709,7 +15709,7 @@
      "has": "async fn hook"
     },
     {
-     "at": "server/src/screen.rs:141",
+     "at": "server/src/screen.rs:143",
      "has": "self.tell("
     }
    ],
@@ -15756,7 +15756,7 @@
    "text": "/health reports database health.",
    "impl": [
     {
-     "at": "server/src/http.rs:459",
+     "at": "server/src/http.rs:465",
      "has": "async fn health"
     },
     {
@@ -15780,7 +15780,7 @@
    "text": "/health reports whether each connection's BlackShard API answers.",
    "impl": [
     {
-     "at": "server/src/http.rs:468",
+     "at": "server/src/http.rs:474",
      "has": "let links"
     },
     {
@@ -15803,7 +15803,7 @@
    "text": "/health reports each connection's MCP/hook link state.",
    "impl": [
     {
-     "at": "server/src/http.rs:471",
+     "at": "server/src/http.rs:477",
      "has": ".map(|l| json!({ \"connection_id\": l.id,"
     },
     {
@@ -15829,7 +15829,7 @@
    "text": "/health reports the hook version.",
    "impl": [
     {
-     "at": "server/src/http.rs:471",
+     "at": "server/src/http.rs:477",
      "has": ".map(|l| json!({ \"connection_id\": l.id,"
     },
     {
@@ -16057,7 +16057,7 @@
      "has": "pub fn missed_hooks"
     },
     {
-     "at": "server/src/app.rs:1231",
+     "at": "server/src/app.rs:1232",
      "has": "pub fn retoken_link"
     },
     {
@@ -16534,7 +16534,7 @@
    "text": "An 11-minute hold does not error (keep-alive lines keep the hook stream open).",
    "impl": [
     {
-     "at": "server/src/http.rs:483",
+     "at": "server/src/http.rs:489",
      "has": ".with_sse_keep_alive(Some(Duration::from"
     },
     {
@@ -17727,7 +17727,7 @@
      "has": "async fn mcp_gate"
     },
     {
-     "at": "server/src/http.rs:585",
+     "at": "server/src/http.rs:591",
      "has": "pub struct TlsListener"
     },
     {
@@ -17897,7 +17897,7 @@
    "text": "Out of scope: phone app, voice chat, message editing, regenerating an answer.",
    "impl": [
     {
-     "at": "server/src/http.rs:480",
+     "at": "server/src/http.rs:486",
      "has": "pub fn router"
     },
     {
@@ -17933,7 +17933,7 @@
      "has": "let every"
     },
     {
-     "at": "server/src/app.rs:1092",
+     "at": "server/src/app.rs:1093",
      "has": "let dead"
     }
    ],
@@ -18238,7 +18238,7 @@
    "text": "Activity window, HTTP endpoints, cookie and server time follow 9.1 and 15.",
    "impl": [
     {
-     "at": "server/src/http.rs:497",
+     "at": "server/src/http.rs:503",
      "has": ".route(\"/api/activity\","
     },
     {
@@ -18329,11 +18329,11 @@
    "text": "Conversations and the activity log can be deleted.",
    "impl": [
     {
-     "at": "server/src/http.rs:497",
+     "at": "server/src/http.rs:503",
      "has": ".route(\"/api/activity\","
     },
     {
-     "at": "server/src/http.rs:501",
+     "at": "server/src/http.rs:507",
      "has": ".route(\"/api/conversations/{id}\","
     }
    ],
@@ -24172,7 +24172,7 @@
      "has": "CREATE TABLE engram_chats ("
     },
     {
-     "at": "server/src/mirror.rs:275",
+     "at": "server/src/mirror.rs:279",
      "has": "pub fn remember(conn: &Connection"
     }
    ],
@@ -24189,7 +24189,7 @@
    "text": "A row opens when engram_contact ends with a chat_id; its World chat is the calling job's, and for a robot the chat of the job that started it.",
    "impl": [
     {
-     "at": "server/src/mirror.rs:557",
+     "at": "server/src/mirror.rs:561",
      "has": "pub fn contact_ended(self: &Arc<Self>"
     },
     {
@@ -24211,11 +24211,11 @@
    "text": "A new row skips messages older than the tool's start; a result without chat_id opens no row and raises no error.",
    "impl": [
     {
-     "at": "server/src/mirror.rs:778",
+     "at": "server/src/mirror.rs:790",
      "has": "if made >= row.created_at {"
     },
     {
-     "at": "server/src/mirror.rs:312",
+     "at": "server/src/mirror.rs:316",
      "has": "pub fn chat_id_of(result: &str)"
     }
    ],
@@ -24234,7 +24234,7 @@
    "text": "Reading pages /v1/conversations/{chat_id}/messages after last_seq until more ends, on job start and end, world open, BlackShard reconnect and chat open; streaming messages are not taken.",
    "impl": [
     {
-     "at": "server/src/mirror.rs:723",
+     "at": "server/src/mirror.rs:735",
      "has": "pub async fn mirror_chat(self: &Arc<Self>"
     },
     {
@@ -24242,7 +24242,7 @@
      "has": "self.mirror_world(session.world_id);"
     },
     {
-     "at": "server/src/screen.rs:106",
+     "at": "server/src/screen.rs:108",
      "has": "self.mirror_conversation(conversation_id);"
     }
    ],
@@ -24260,7 +24260,7 @@
    "text": "collective_reply becomes the engram role, dropped, offer and notice become short notice lines, remote_contact is skipped, the agent's message stays the agent's and what the person typed in the app is a person message.",
    "impl": [
     {
-     "at": "server/src/mirror.rs:396",
+     "at": "server/src/mirror.rs:400",
      "has": "pub fn read_message(chat_id: &str, m: &Value)"
     }
    ],
@@ -24279,11 +24279,11 @@
    "text": "Each message lands once by its BlackShard id, waits until the world's own answer in that chat ends, and never starts a request.",
    "impl": [
     {
-     "at": "server/src/mirror.rs:474",
+     "at": "server/src/mirror.rs:478",
      "has": "pub fn store_mirrored(conn: &Connection"
     },
     {
-     "at": "server/src/mirror.rs:730",
+     "at": "server/src/mirror.rs:742",
      "has": "return Read::Deferred;"
     }
    ],
@@ -24342,7 +24342,7 @@
    "text": "An engram message goes to the model as a user turn led by the factual line naming the sender, in Turkish or English, with the offer fields when there is one.",
    "impl": [
     {
-     "at": "server/src/mirror.rs:212",
+     "at": "server/src/mirror.rs:216",
      "has": "Words::ReplyFrom => ("
     },
     {
@@ -24506,7 +24506,7 @@
    "text": "A 404 forgets the row and keeps the messages, a 401 raises today's key warning, and an unreachable BlackShard is retried on the next read.",
    "impl": [
     {
-     "at": "server/src/mirror.rs:759",
+     "at": "server/src/mirror.rs:771",
      "has": "let _ = forget(&self.db(), world, &row.chat_id);"
     }
    ],
@@ -24540,11 +24540,11 @@
    "text": "World follows BlackShard's key-scoped resource.changed event for collective; on it, that chat's state and mirror refresh by themselves.",
    "impl": [
     {
-     "at": "server/src/mirror.rs:636",
+     "at": "server/src/mirror.rs:640",
      "has": "pub fn watch_collective(self: &Arc<Self>, world: i64)"
     },
     {
-     "at": "server/src/mirror.rs:192",
+     "at": "server/src/mirror.rs:196",
      "has": "pub fn collective_change(event: &Value)"
     }
    ],
@@ -24584,7 +24584,7 @@
      "has": "CREATE TABLE engram_rooms ("
     },
     {
-     "at": "server/src/mirror.rs:598",
+     "at": "server/src/mirror.rs:602",
      "has": "fn room_ended(&self"
     },
     {

@@ -1,5 +1,6 @@
 mod acceptance;
 mod audit;
+mod chaos;
 mod chat;
 mod cli;
 mod continuity;
@@ -10,6 +11,7 @@ mod gates_life;
 mod jobs;
 mod keepalive;
 mod liveness;
+mod load;
 mod login;
 mod made;
 mod media;

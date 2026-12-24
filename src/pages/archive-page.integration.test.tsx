@@ -303,10 +303,12 @@ describe("archive detail", () => {
     renderPage();
     const dialog = await openCard("Proje notları.md");
     await userEvent.click(within(dialog).getByRole("button", { name: new RegExp(`^${t.archive.detail.delete}$`) }));
-    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: t.archive.detail.deleteForever }));
-    expect(await within(dialog).findByText("Dosya kilitli.")).toBeInTheDocument();
-    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    const confirm = await screen.findByRole("alertdialog");
+    await userEvent.click(within(confirm).getByRole("button", { name: t.archive.detail.deleteForever }));
+    expect(await within(confirm).findByText("Dosya kilitli.")).toBeInTheDocument();
+    expect(screen.getByRole("alertdialog")).toBe(confirm);
+    expect(within(confirm).getByRole("button", { name: t.archive.detail.deleteForever })).toBeEnabled();
+    expect(dialog).toBeInTheDocument();
   });
 
   test("saving a copy reports where it went", async () => {
