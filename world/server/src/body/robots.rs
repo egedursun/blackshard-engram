@@ -349,6 +349,27 @@ mod tests {
     }
 
     #[test]
+    fn a_walk_that_turns_around_gets_its_turn_allowance_for_agents_and_robots_alike() {
+        let mut st = stage(RULES);
+        let mut out = Out::default();
+        let p = |x: f64, y: f64| Point { x, y };
+        for aid in [crate::rules::AGENT, "robot:t"] {
+            if !st.actors.contains_key(aid) {
+                st.actors.insert(aid.to_string(), super::super::Actor::new(true, p(20.0, 16.6)));
+            }
+            st.actors.get_mut(aid).unwrap().at = p(20.0, 16.6);
+            st.actors.get_mut(aid).unwrap().facing = Some(0.0);
+            let stride = st.stride_ms(&[p(20.0, 16.6), p(20.0, 14.4)]);
+            let back = st.walk(aid, vec![p(20.0, 16.6), p(20.0, 14.4)], 0, &mut out);
+            assert_eq!(back, stride + RULES.turn_allow_ms as i64, "{aid}: a 180 degree turn reads calm");
+            st.actors.get_mut(aid).unwrap().walk = None;
+            let ahead = st.walk(aid, vec![p(20.0, 14.4), p(20.0, 12.2)], 0, &mut out);
+            assert_eq!(ahead, stride, "{aid}: walking on in the same direction adds nothing");
+            st.actors.get_mut(aid).unwrap().walk = None;
+        }
+    }
+
+    #[test]
     fn the_dock_and_lift_take_as_long_as_their_animations_on_the_screen() {
         let st = stage(RULES);
         let whole = |id: &str| {

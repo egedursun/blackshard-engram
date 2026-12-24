@@ -46,6 +46,7 @@ struct Copy {
     id: &'static str,
     kind: &'static str,
     stand: Point,
+    look: Point,
     rank: usize,
     owner: Option<String>,
     lock: bool,
@@ -118,6 +119,7 @@ struct Actor {
     title: Option<String>,
     stopped_until: i64,
     talk_due: Option<String>,
+    facing: Option<f64>,
 }
 
 pub struct Stage {
@@ -210,6 +212,23 @@ pub fn robots_at_rest() -> Vec<crate::protocol::RobotState> {
     Stage::new(crate::rules::RULES, Settings::defaults(&crate::rules::RULES)).dock_views(0)
 }
 
+pub(crate) fn heading_of(a: Point, b: Point) -> Option<f64> {
+    let (dx, dy) = (b.x - a.x, b.y - a.y);
+    (dx.hypot(dy) > 1e-6).then(|| dx.atan2(dy))
+}
+
+fn last_heading(path: &[Point]) -> Option<f64> {
+    path.windows(2).rev().find_map(|w| heading_of(w[0], w[1]))
+}
+
+pub(crate) fn turns_around(facing: Option<f64>, path: &[Point], limit_deg: u64) -> bool {
+    let (Some(f), Some(first)) = (facing, path.windows(2).find_map(|w| heading_of(w[0], w[1]))) else {
+        return false;
+    };
+    let d = (first - f).sin().atan2((first - f).cos()).abs();
+    d > (limit_deg as f64).to_radians()
+}
+
 fn home_of(kind: &str, n: usize) -> Point {
     let all: Vec<_> = house().copies_of(kind).collect();
     all.get(n % all.len().max(1)).map(|i| point(i.stand)).unwrap_or(Point { x: 0.0, y: 0.0 })
@@ -239,6 +258,7 @@ impl Actor {
             title: None,
             stopped_until: 0,
             talk_due: None,
+            facing: None,
         }
     }
 
@@ -279,6 +299,7 @@ impl Stage {
                     id: item.id.as_str(),
                     kind,
                     stand: point(item.stand),
+                    look: point(item.look),
                     rank,
                     owner: None,
                     lock: false,
@@ -422,6 +443,10 @@ impl Stage {
         if let Some(c) = copy {
             self.copies[c].lit = tool;
             out.kinds.push(self.copies[c].kind);
+            let facing = heading_of(self.copies[c].stand, self.copies[c].look);
+            if let (Some(f), Some(a)) = (facing, self.actors.get_mut(aid)) {
+                a.facing = Some(f);
+            }
         }
         out.events.push(ServerEvent::AnimationStart(self.start_event(aid, &playing)));
     }
@@ -522,6 +547,11 @@ impl Stage {
         }
         let Some(a) = self.actors.get(aid) else { return now };
         let hold = if moving == 0 { 0 } else { self.exit_hold(a, now) };
+        let moving = if moving > 0 && !teleport && turns_around(a.facing, &path, self.rules.turn_allow_deg) {
+            moving + self.scaled(self.rules.turn_allow_ms as i64)
+        } else {
+            moving
+        };
         if moving > 0 {
             self.tell_turn_end(aid, now, out);
         }
@@ -529,6 +559,9 @@ impl Stage {
         let Some(actor) = self.actors.get_mut(aid) else { return now };
         let Some(end) = path.last().copied() else { return now };
         actor.at = end;
+        if let Some(f) = last_heading(&path) {
+            actor.facing = Some(f);
+        }
         if duration == 0 {
             actor.walk = None;
             return now;
