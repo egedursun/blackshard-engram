@@ -1952,6 +1952,7 @@ export const chat = {
     styleLabel: (labelled: string, total: string, percent: string) => `Engrav sürüyor: Üslup bölümünde ${total} paragrafın ${labelled} tanesi etiketlendi, ${percent}`,
     styleLine: (labelled: string, total: string) => `Üslup: ${total} paragrafın ${labelled} tanesi etiketlendi`,
     styleSkipped: (n: string) => `${n} paragraf atlandı`,
+    styleFailed: (reason: string) => `Üslup etiketlemesi durdu: ${reason}. Kartlar etkilenmez; kalan paragraflar bir sonraki Engrav kartları yazdıktan sonra etiketlenir.`,
     resume: "Devam ettir",
     resumeLabel: (done: string, total: string) => `Engrav duraklatıldı: ${total} bölümün ${done} tanesi tamamlandı. Devam ettir.`,
     pausedTitle: "Engrav duraklatıldı",

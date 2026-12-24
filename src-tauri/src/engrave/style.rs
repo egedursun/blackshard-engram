@@ -402,11 +402,11 @@ mod tests {
     }
 
     #[test]
-    fn a_model_that_never_answers_pauses_engrave_and_the_labels_already_made_survive_a_cancel() {
+    fn a_model_that_never_answers_stops_the_labelling_with_a_reason_and_the_labels_already_made_survive_a_cancel() {
         let rig = Rig::new("style-pause");
         rig.memory(&paragraphs(6));
         let half = gateway(Arc::new(|body: &str, _| body.contains("numarası 0.").then(|| json!({ "1": [], "2": [], "3": [], "4": [], "5": [] }).to_string())));
-        let failure = rig.run(&half.base, 1).expect("the run stops with a reason");
+        let failure = rig.run(&half.base, 1).expect("the labelling stops with a reason");
         assert!(failure.contains(&crate::i18n::t_in(Lang::Tr, "core.engrave.style_section")), "{failure}");
         assert_eq!(half.served.load(Ordering::SeqCst), 2 + label::RETRIES, "the batch that got no answer was tried four times");
         assert_eq!(rig.progress(), store::Progress { labelled: 5, total: 6, skipped: 0, pending: 1, calls: 1 });
@@ -426,7 +426,7 @@ mod tests {
         let rig = Rig::new("style-transport");
         rig.memory(&paragraphs(2));
         let gate = gateway(Arc::new(|_: &str, n| (n == 0).then(|| json!({ "1": ["ENI-01.1"], "2": ["TNM-03.1", "TNM-03.3"] }).to_string())));
-        let failure = rig.run(&gate.base, 1).expect("the run pauses with a reason");
+        let failure = rig.run(&gate.base, 1).expect("the labelling stops with a reason");
         assert!(failure.contains(&crate::i18n::t_in(Lang::Tr, "core.engrave.style_section")), "{failure}");
         assert_eq!(gate.served.load(Ordering::SeqCst), 1 + label::RETRIES);
         assert_eq!(rig.progress(), store::Progress { labelled: 1, total: 2, skipped: 0, pending: 1, calls: 1 }, "a missing answer is not an invalid one");

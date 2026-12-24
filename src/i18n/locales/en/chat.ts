@@ -1954,6 +1954,7 @@ export const chat: Messages["chat"] = {
     styleLabel: (labelled: string, total: string, percent: string) => `Engrave in progress: ${labelled} of ${total} paragraphs labelled in the Style section, ${percent}`,
     styleLine: (labelled: string, total: string) => `Style: ${labelled} of ${total} paragraphs labelled`,
     styleSkipped: (n: string) => `${n} skipped`,
+    styleFailed: (reason: string) => `Style labelling stopped: ${reason}. The cards aren't affected; the remaining paragraphs are labelled after the next Engrave writes its cards.`,
     resume: "Resume",
     resumeLabel: (done: string, total: string) => `Engrave paused: ${done} of ${total} sections done. Resume.`,
     pausedTitle: "Engrave paused",

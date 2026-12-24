@@ -15,7 +15,7 @@ export function stylePercent(style: StyleProgress): number {
 
 export function styleStage(status: EngraveStatus): StyleProgress | null {
   const style = status.style;
-  if (!style || status.total <= 0 || status.done < status.total) return null;
+  if (!style || !status.styling) return null;
   return style.labelled + style.skipped < style.total ? style : null;
 }
 

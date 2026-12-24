@@ -77,8 +77,8 @@ describe.each(["tr", "en"] as const)("Engrave and the Style section (%s)", (lang
     await waitFor(() => expect(commandCalls("engrave_cancel")).toHaveLength(1));
   });
 
-  test("after the card sections, the pill follows the Style labelling", async () => {
-    installBackend({ engrave_status: status({ phase: "running", done: 45, total: 45, startedAt: 1 }, { labelled: 2_413 }) });
+  test("once the cards are published, the pill follows the Style labelling", async () => {
+    installBackend({ engrave_status: status({ phase: "done", done: 45, total: 45, card: CARD, missingCards: [], styling: true }, { labelled: 2_413 }) });
     render(<Control />);
     const E = t.chat.engrave;
     const bar = await screen.findByRole("progressbar");
@@ -88,13 +88,12 @@ describe.each(["tr", "en"] as const)("Engrave and the Style section (%s)", (lang
     expect(bar).toHaveAccessibleName(E.styleLabel(n(2_413), n(4_826), formatPercent(50)));
   });
 
-  test("paused during Style labelling resumes from the paragraphs, a finished run lists the Style line", async () => {
+  test("a pause is never a Style stage, a finished run lists the Style line", async () => {
     installBackend({ engrave_status: status({ phase: "paused", done: 45, total: 45, startedAt: 1, error: "limit" }) });
     const { unmount } = render(<Control />);
     const E = t.chat.engrave;
-    const resume = await screen.findByRole("button", { name: new RegExp(E.resume) });
-    expect(resume).toHaveTextContent(E.styleStage);
-    expect(resume).toHaveAccessibleName(expect.stringContaining(E.styleLine(n(1_920), n(4_826))));
+    const resume = await screen.findByRole("button", { name: E.resumeLabel(n(45), n(45)) });
+    expect(resume).not.toHaveTextContent(E.styleStage);
     unmount();
 
     installBackend({ engrave_status: status({ phase: "done", done: 45, total: 45, card: CARD, missingCards: [] }, { labelled: 4_812, pending: 0, calls: 0 }) });
@@ -102,6 +101,21 @@ describe.each(["tr", "en"] as const)("Engrave and the Style section (%s)", (lang
     const done = await screen.findByRole("button", { name: new RegExp(E.done) });
     expect(done).toHaveAccessibleName(expect.stringContaining(E.styleLine(n(4_812), n(4_826))));
     expect(done).toHaveAccessibleName(expect.stringContaining(E.styleSkipped(n(14))));
+  });
+
+  test("a Style failure leaves Engrave done and says the labelling continues next run", async () => {
+    installBackend({ engrave_status: status({ phase: "done", done: 45, total: 45, card: CARD, missingCards: [], styleError: "limit" }), specters_get: { specters: [], paused: false } });
+    render(
+      <>
+        <Control />
+        <EngraveOverviewCard onOpen={() => undefined} />
+      </>,
+    );
+    const E = t.chat.engrave;
+    const done = await screen.findByRole("button", { name: new RegExp(E.done) });
+    expect(done).toHaveAccessibleName(expect.stringContaining(E.styleFailed("limit")));
+    expect(screen.queryByRole("button", { name: new RegExp(E.resume) })).not.toBeInTheDocument();
+    expect(await screen.findByTestId("engrave-style")).toHaveTextContent(t.overview.engrave.styleFailed("limit"));
   });
 
   test("the identity card shows labelled of total paragraphs and the skipped count", async () => {
