@@ -31,7 +31,7 @@ function wired(local: () => number = () => 1_000): Wired {
 }
 
 const snap = { type: "snapshot" } as ServerEvent;
-const move: ServerEvent = { type: "actor_move", actor: "agent", path: [], start: 0, duration_ms: 0, teleport: false };
+const move: ServerEvent = { type: "actor_move", actor: "agent", path: [], start: 0, duration_ms: 0, hold_ms: 0, teleport: false };
 
 describe("one shared connection feeds the world and the panel", () => {
   it("opens a single socket for the panel's dial and hands both sides the same batch once per frame", () => {

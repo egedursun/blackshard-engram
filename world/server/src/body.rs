@@ -342,6 +342,7 @@ impl Stage {
                 path: w.path.clone(),
                 start: w.start,
                 duration_ms: w.duration,
+                hold_ms: w.hold,
                 teleport: w.jump,
             }),
             animation: a.playing.as_ref().map(|p| self.start_event(id, p)),
@@ -546,6 +547,7 @@ impl Stage {
                 at: end,
                 start: now,
                 duration_ms: duration,
+                hold_ms: hold,
             })
         } else {
             ServerEvent::ActorMove(ActorMove {
@@ -553,6 +555,7 @@ impl Stage {
                 path,
                 start: now,
                 duration_ms: duration,
+                hold_ms: hold,
                 teleport: false,
             })
         });
@@ -571,6 +574,7 @@ impl Stage {
             at,
             start: now,
             duration_ms: 0,
+            hold_ms: 0,
         }));
     }
 

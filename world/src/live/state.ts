@@ -97,7 +97,7 @@ export class LiveState {
         const now = this.clock.now();
         const end = e.start + e.duration_ms;
         const late = e.start < now - LIVE.late && end > now;
-        if (this.live) this.feed.event(late ? { ...e, start: now, duration_ms: Math.max(end - now, e.duration_ms * LIVE.squeeze) } : e);
+        if (this.live) this.feed.event(late ? { ...e, start: now, duration_ms: Math.max(end - now, e.duration_ms * LIVE.squeeze), hold_ms: Math.max(0, e.start + (e.hold_ms ?? 0) - now) } : e);
         break;
       }
       case "actor_teleport":

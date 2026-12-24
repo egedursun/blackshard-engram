@@ -112,7 +112,7 @@ describe("signing in and reloading never throw the agent or the camera across th
     const frames = replay(
       [
         { at: S0, events: [snapshot([{ actor: FEED.agent, robot: false, job_id: "j", at: desk.stand, walking: null, animation: null, title: null }])] },
-        { at: S0 + 3106, events: [{ type: "actor_move", actor: FEED.agent, path, start: S0 + 868, duration_ms: ms, teleport: false }] },
+        { at: S0 + 3106, events: [{ type: "actor_move", actor: FEED.agent, path, start: S0 + 868, duration_ms: ms, hold_ms: 0, teleport: false }] },
       ],
       S0 + 3106 + ms + 1000,
     );
@@ -127,10 +127,27 @@ describe("signing in and reloading never throw the agent or the camera across th
     const frames = replay(
       [
         { at: S0, events: [snapshot([{ actor: FEED.agent, robot: false, job_id: "j", at: desk.stand, walking: null, animation: null, title: null }])] },
-        { at: S0 + 500, events: [{ type: "actor_move", actor: FEED.agent, path, start: S0 + 500, duration_ms: ms, teleport: false }] },
+        { at: S0 + 500, events: [{ type: "actor_move", actor: FEED.agent, path, start: S0 + 500, duration_ms: ms, hold_ms: 0, teleport: false }] },
       ],
       S0 + 500 + ms + 1000,
     );
+    within(frames);
+  });
+
+    it("a walk with a hold keeps the agent in place until the hold is over, then walks the whole path", () => {
+    const path = walkRoute(desk.stand, spot("orb_cabinet_1").stand);
+    const ms = Math.round((pathOf(path).length / WALK) * 1000);
+    const frames = replay(
+      [
+        { at: S0, events: [snapshot([{ actor: FEED.agent, robot: false, job_id: "j", at: desk.stand, walking: null, animation: null, title: null }])] },
+        { at: S0 + 500, events: [{ type: "actor_move", actor: FEED.agent, path, start: S0 + 500, duration_ms: 1500 + ms, hold_ms: 1500, teleport: false }] },
+      ],
+      S0 + 2000 + ms + 1000,
+    );
+    const held = frames.filter((x) => x.t > S0 + 520 && x.t < S0 + 1990);
+    expect(held.every((x) => Math.hypot(x.f!.x - desk.stand.x, x.f!.y - desk.stand.y) < 0.02)).toBe(true);
+    const moving = frames.find((x) => x.t > S0 + 2000 + ms / 2)!.f!;
+    expect(moving.phase).toBe("walking");
     within(frames);
   });
 

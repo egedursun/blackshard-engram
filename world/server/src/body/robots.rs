@@ -183,6 +183,7 @@ impl Stage {
             path: vec![stand, middle],
             start: start + lift,
             duration_ms: exit,
+            hold_ms: (exit - self.stride_ms(&[stand, middle])).max(0),
             teleport: false,
         }));
         self.play(aid, THINK, None, None, leave, out);

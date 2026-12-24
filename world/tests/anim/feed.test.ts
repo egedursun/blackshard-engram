@@ -35,7 +35,7 @@ function leave(f: Feed, bay: string, robot: string, at: number, fetched: boolean
   if (fetched) moves.push({ kind: "fetch", actor: robot, start, duration_ms: lift, title: null });
   moves.push({ kind: "exit", actor: robot, start: start + lift, duration_ms: EXIT, title: null });
   const events: ServerEvent[] = [
-    { type: "actor_move", actor: robot, path: [s.pose, s.lookAt], start: start + lift, duration_ms: EXIT, teleport: false },
+    { type: "actor_move", actor: robot, path: [s.pose, s.lookAt], start: start + lift, duration_ms: EXIT, hold_ms: 0, teleport: false },
     { type: "animation_start", actor: robot, animation: "think", item: null, start: start + lift + EXIT, first_cycle_ms: 0 },
     { type: "robot_state", ...dock(bay, BAYS.indexOf(bay), false, moves, [robot]) },
   ];
@@ -53,7 +53,7 @@ function comeHome(f: Feed, bay: string, robot: string, from: { x: number; y: num
   if (swap) moves.push({ kind: "store", actor: null, start: arrive, duration_ms: LIFT, title: null });
   moves.push({ kind: "settle", actor: robot, start: settle, duration_ms: 0, title: null });
   f.event({ type: "animation_stop", actor: robot, animation: "think", at: start, cut: false });
-  f.event({ type: "actor_move", actor: robot, path, start, duration_ms: walk, teleport: false });
+  f.event({ type: "actor_move", actor: robot, path, start, duration_ms: walk, hold_ms: 0, teleport: false });
   f.event({ type: "robot_state", ...dock(bay, BAYS.indexOf(bay), true, moves, [robot]) });
   return f.sec(settle);
 }
@@ -145,7 +145,7 @@ describe("server robot events drive the dock, lift and capsule moves", () => {
     f.snapshot(snapshot(() => true));
     const bay = BAYS[1];
     const s = spot(bay);
-    f.event({ type: "actor_move", actor: "robot:j5", path: [s.pose, s.lookAt], start: EPOCH, duration_ms: EXIT, teleport: false });
+    f.event({ type: "actor_move", actor: "robot:j5", path: [s.pose, s.lookAt], start: EPOCH, duration_ms: EXIT, hold_ms: 0, teleport: false });
     expect(f.cast.has("robot:j5")).toBe(false);
     f.event({ type: "robot_state", ...dock(bay, 1, false, [{ kind: "exit", actor: "robot:j5", start: EPOCH, duration_ms: EXIT, title: null }], ["robot:j5"]) });
     expect(f.cast.has("robot:j5")).toBe(true);

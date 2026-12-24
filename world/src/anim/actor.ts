@@ -23,7 +23,7 @@ export const MIN_WALK = 0.2;
 
 export type ActorEvent =
   | { type: "place"; at: number; x: number; y: number; heading: number }
-  | { type: "actor_move"; start: number; duration: number; path: Point[]; teleport?: boolean }
+  | { type: "actor_move"; start: number; duration: number; path: Point[]; teleport?: boolean; hold?: number }
   | { type: "animation_start"; start: number; animation: string; item: string | null }
   | { type: "animation_stop"; at: number; animation: string; cut?: boolean };
 
@@ -119,11 +119,11 @@ export class Actor {
         unstarted(e.start);
         const prev = segs[segs.length - 1].seg;
         const t1 = e.start + Math.max(e.duration, 1e-3);
-        let t0 = e.start;
+        let t0 = Math.min(e.start + Math.max(0, e.hold ?? 0), t1 - MIN_WALK);
         if (prev.kind === "play") {
           if (prev.play.stop === null) segs[segs.length - 1].seg = { ...prev, play: { ...prev.play, stop: e.start, cut: true } };
           const cur = segs[segs.length - 1].seg as Extract<Segment, { kind: "play" }>;
-          t0 = Math.min(Math.max(e.start, playEnd(cur.play) ?? e.start), t1 - MIN_WALK);
+          t0 = Math.min(Math.max(t0, playEnd(cur.play) ?? t0), t1 - MIN_WALK);
         }
         let from = this.memo.get(i);
         if (!from) {
