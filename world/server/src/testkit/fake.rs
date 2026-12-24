@@ -30,6 +30,7 @@ pub struct FakeKey {
     pub person_id: Option<String>,
     pub name: String,
     pub revoked: bool,
+    pub expired: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -133,6 +134,10 @@ struct Inner {
     hooked: Mutex<Option<Arc<Hooked>>>,
     silent_models: AtomicBool,
     lost_files: AtomicBool,
+    blocker: Mutex<Option<&'static str>>,
+    limited: Mutex<Option<u64>>,
+    protocol: Mutex<Option<u64>>,
+    models_asked: Mutex<Vec<bool>>,
     calls: Mutex<Vec<(String, Value, Value)>>,
     answers: Mutex<Vec<(String, Value, i64)>>,
     chats: Mutex<Vec<(Value, Value)>>,
@@ -181,6 +186,14 @@ fn answer_of(result: &CallToolResult) -> Value {
         .unwrap_or(Value::Null)
 }
 
+fn expired() -> Response {
+    (
+        StatusCode::UNAUTHORIZED,
+        Json(json!({ "error": { "message": "This API key has expired.", "type": "invalid_request_error", "param": null, "code": "expired_api_key" } })),
+    )
+        .into_response()
+}
+
 fn unauthorized() -> Response {
     (StatusCode::UNAUTHORIZED, Json(json!({ "error": { "message": "The key is missing, wrong or revoked.", "type": "invalid_request_error", "param": null, "code": "invalid_api_key" } }))).into_response()
 }
@@ -193,7 +206,21 @@ fn chunk(delta: Value, finish: Value) -> String {
 impl Inner {
     fn key_of(&self, headers: &HeaderMap) -> Option<FakeKey> {
         let presented = headers.get("authorization")?.to_str().ok()?.strip_prefix("Bearer ")?.to_string();
-        self.keys.lock().unwrap().iter().find(|k| k.secret == presented && !k.revoked).cloned()
+        self.keys
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|k| k.secret == presented && !k.revoked && !k.expired)
+            .cloned()
+    }
+
+    fn expired_key(&self, headers: &HeaderMap) -> bool {
+        let presented = headers
+            .get("authorization")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.strip_prefix("Bearer "))
+            .unwrap_or("");
+        self.keys.lock().unwrap().iter().any(|k| k.secret == presented && !k.revoked && k.expired)
     }
 }
 
@@ -224,11 +251,25 @@ async fn models(State(inner): State<Arc<Inner>>, headers: HeaderMap) -> Response
     if inner.silent_models.load(Ordering::SeqCst) {
         tokio::time::sleep(Duration::from_secs(3600)).await;
     }
-    match inner.key_of(&headers) {
-        Some(_) => Json(json!({ "object": "list", "data": [{ "id": "blackshard", "object": "model", "created": 1764900000, "owned_by": "blackshard" }] }))
-            .into_response(),
-        None => unauthorized(),
+    inner.models_asked.lock().unwrap().push(headers.contains_key("authorization"));
+    if inner.expired_key(&headers) {
+        return expired();
     }
+    let Some(_) = inner.key_of(&headers) else { return unauthorized() };
+    if let Some(seconds) = *inner.limited.lock().unwrap() {
+        let mut response = (
+            StatusCode::TOO_MANY_REQUESTS,
+            Json(json!({ "error": { "message": "Too many requests.", "type": "requests", "param": null, "code": "rate_limit_exceeded" } })),
+        )
+            .into_response();
+        response.headers_mut().insert("retry-after", seconds.to_string().parse().unwrap());
+        return response;
+    }
+    let mut list = json!({ "object": "list", "data": [{ "id": "blackshard", "object": "model", "created": 1764900000, "owned_by": "blackshard" }] });
+    if let Some(blocker) = *inner.blocker.lock().unwrap() {
+        list["blocker"] = json!(blocker);
+    }
+    Json(list).into_response()
 }
 
 #[derive(Clone)]
@@ -328,6 +369,10 @@ impl Fake {
             hooked: Mutex::new(None),
             silent_models: AtomicBool::new(false),
             lost_files: AtomicBool::new(false),
+            blocker: Mutex::new(None),
+            limited: Mutex::new(None),
+            protocol: Mutex::new(Some(crate::rules::RULES.hook_protocol)),
+            models_asked: Mutex::new(Vec::new()),
             calls: Mutex::new(Vec::new()),
             answers: Mutex::new(Vec::new()),
             chats: Mutex::new(Vec::new()),
@@ -379,8 +424,31 @@ impl Fake {
             person_id: person.map(str::to_string),
             name: format!("{key_id} name"),
             revoked: false,
+            expired: false,
         });
         secret
+    }
+
+    pub fn models_asked(&self) -> Vec<bool> {
+        self.inner.models_asked.lock().unwrap().clone()
+    }
+
+    pub fn expire(&self, key_id: &str) {
+        for key in self.inner.keys.lock().unwrap().iter_mut().filter(|k| k.key_id == key_id) {
+            key.expired = true;
+        }
+    }
+
+    pub fn block_model(&self, blocker: Option<&'static str>) {
+        *self.inner.blocker.lock().unwrap() = blocker;
+    }
+
+    pub fn limit(&self, retry_after: Option<u64>) {
+        *self.inner.limited.lock().unwrap() = retry_after;
+    }
+
+    pub fn speak_protocol(&self, protocol: Option<u64>) {
+        *self.inner.protocol.lock().unwrap() = protocol;
     }
 
     pub fn revoke(&self, key_id: &str) {
@@ -519,10 +587,12 @@ impl Fake {
                 return Err(format!("{name} is not offered"));
             }
         }
-        let params: CallToolRequestParams = serde_json::from_value(json!({ "name": crate::hooks::INFO, "arguments": {} })).unwrap();
+        let own = *self.inner.protocol.lock().unwrap();
+        let arguments = own.map(|p| json!({ "protocol": p })).unwrap_or_else(|| json!({}));
+        let params: CallToolRequestParams = serde_json::from_value(json!({ "name": crate::hooks::INFO, "arguments": arguments })).unwrap();
         let info = hooks.peer().call_tool(params).await.map_err(|e| e.to_string())?;
         let protocol = answer_of(&info).get("protocol").and_then(Value::as_u64).ok_or("no protocol")?;
-        if protocol != 1 {
+        if protocol != own.unwrap_or(crate::rules::RULES.hook_protocol) {
             return Err(format!("protocol {protocol}"));
         }
         *self.inner.hooked.lock().unwrap() = Some(Arc::new(Hooked { hooks, tools }));

@@ -14,6 +14,8 @@ import { say, type Key } from "./strings";
 const FIX: Partial<Record<Code, Key>> = {
   invalid_key: "fixInvalidKey",
   key_invalidated: "fixKeyInvalidated",
+  key_expired: "fixKeyExpired",
+  key_rate_limited: "fixKeyRateLimited",
   unreachable: "fixUnreachable",
   rate_limited: "fixRateLimited",
   unknown_connection: "fixUnknownConnection",

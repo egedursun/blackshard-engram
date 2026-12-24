@@ -67,3 +67,24 @@ async fn the_world_closes_only_after_the_last_screen_has_been_gone_for_the_grace
     eventually("the world closes after the grace", || !w.app.is_open(w1)).await;
     assert!(gone.elapsed() >= grace, "closed after {:?}, before the grace", gone.elapsed());
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_liveness_probe_carries_no_key_so_it_never_counts_against_a_key_or_drops_one_another_profile_refuses() {
+    let w = start().await;
+    let (fake, c) = w.profile("ev").await;
+    let key = fake.key("k1", Some("p1"));
+    let (cookie, _) = w.signed_in(c, &key).await;
+    let keyed_after_login = fake.models_asked().iter().filter(|k| **k).count();
+    let other = crate::testkit::Fake::start().await;
+    w.app.relink(c, &other.base_url);
+    eventually("a few probes reach the other profile", || other.models_asked().len() >= 3).await;
+    assert!(other.models_asked().iter().all(|keyed| !keyed), "every probe goes without a key");
+    assert_eq!(
+        fake.models_asked().iter().filter(|k| **k).count(),
+        keyed_after_login,
+        "only the sign-in asked with the key"
+    );
+    assert!(w.app.session(&cookie).is_some(), "a refusing profile at the address drops no key");
+    let row = crate::store::key_by_hash(&w.app.db(), c, &crate::vault::digest(&key)).unwrap().unwrap();
+    assert!(row.invalid_at.is_none());
+}

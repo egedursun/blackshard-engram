@@ -12,7 +12,18 @@ pub enum Probe {
 pub enum Check {
     Valid,
     Invalid,
+    Expired,
+    Limited(Option<u64>),
     Unreachable,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Listed {
+    pub status: u16,
+    pub code: Option<String>,
+    pub ours: bool,
+    pub blocker: Option<String>,
+    pub retry_after: Option<u64>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -65,12 +76,51 @@ pub async fn models(http: &reqwest::Client, base_url: &str, key: Option<&str>, w
     }
 }
 
-pub async fn check_key(http: &reqwest::Client, base_url: &str, key: &str, wait: Duration) -> Check {
-    match models(http, base_url, Some(key), wait).await {
-        Probe::Answered(StatusCode::OK) => Check::Valid,
-        Probe::Answered(StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN) => Check::Invalid,
+pub fn read_list(status: StatusCode, retry_after: Option<u64>, body: &[u8], model: &str) -> Listed {
+    let value: Value = serde_json::from_slice(body).unwrap_or(Value::Null);
+    let text = |pointer: &str| value.pointer(pointer).and_then(Value::as_str).map(str::to_string);
+    let ours = value
+        .get("data")
+        .and_then(Value::as_array)
+        .is_some_and(|all| all.iter().any(|m| m.get("id").and_then(Value::as_str) == Some(model)));
+    Listed {
+        status: status.as_u16(),
+        code: text("/error/code"),
+        ours,
+        blocker: text("/blocker"),
+        retry_after,
+    }
+}
+
+pub async fn list(http: &reqwest::Client, base_url: &str, key: Option<&str>, wait: Duration, model: &str) -> Option<Listed> {
+    let mut request = http.get(url(base_url, "/v1/models")).timeout(wait);
+    if let Some(key) = key {
+        request = request.bearer_auth(key);
+    }
+    let response = request.send().await.ok()?;
+    let status = response.status();
+    let retry_after = response
+        .headers()
+        .get(reqwest::header::RETRY_AFTER)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.trim().parse::<u64>().ok());
+    let body = response.bytes().await.map(|b| b.to_vec()).unwrap_or_default();
+    Some(read_list(status, retry_after, &body, model))
+}
+
+pub fn judge(listed: Option<&Listed>) -> Check {
+    let Some(listed) = listed else { return Check::Unreachable };
+    match listed.status {
+        200 => Check::Valid,
+        401 | 403 if listed.code.as_deref() == Some(crate::rules::EXPIRED_KEY_CODE) => Check::Expired,
+        401 | 403 => Check::Invalid,
+        429 => Check::Limited(listed.retry_after),
         _ => Check::Unreachable,
     }
+}
+
+pub async fn check_key(http: &reqwest::Client, base_url: &str, key: &str, wait: Duration) -> Check {
+    judge(list(http, base_url, Some(key), wait, crate::rules::RULES.model).await.as_ref())
 }
 
 fn read_line(line: &str, text: &mut String, usage: &mut Option<Value>, on: &mut impl FnMut(Piece<'_>)) -> Option<Streamed> {
@@ -231,6 +281,43 @@ mod tests {
             }
         );
         assert_eq!(seen, vec!["Mer", "haba"]);
+    }
+
+    #[test]
+    fn the_model_list_tells_blackshard_from_any_other_server_and_an_expired_key_from_a_wrong_one() {
+        let ready = read_list(
+            StatusCode::OK,
+            None,
+            br#"{"object":"list","data":[{"id":"blackshard","object":"model"}]}"#,
+            "blackshard",
+        );
+        assert!(ready.ours && ready.blocker.is_none());
+        assert!(matches!(judge(Some(&ready)), Check::Valid));
+        let blocked = read_list(
+            StatusCode::OK,
+            None,
+            br#"{"object":"list","data":[{"id":"blackshard"}],"blocker":"no_api_model"}"#,
+            "blackshard",
+        );
+        assert_eq!(blocked.blocker.as_deref(), Some("no_api_model"));
+        let other = read_list(StatusCode::OK, None, br#"{"object":"list","data":[{"id":"gpt-4o"}]}"#, "blackshard");
+        assert!(!other.ours);
+        let expired = read_list(StatusCode::UNAUTHORIZED, None, br#"{"error":{"code":"expired_api_key"}}"#, "blackshard");
+        assert!(matches!(judge(Some(&expired)), Check::Expired));
+        let wrong = read_list(StatusCode::UNAUTHORIZED, None, br#"{"error":{"code":"invalid_api_key"}}"#, "blackshard");
+        assert!(matches!(judge(Some(&wrong)), Check::Invalid));
+        let limited = read_list(
+            StatusCode::TOO_MANY_REQUESTS,
+            Some(12),
+            br#"{"error":{"code":"rate_limit_exceeded"}}"#,
+            "blackshard",
+        );
+        assert!(matches!(judge(Some(&limited)), Check::Limited(Some(12))));
+        assert!(matches!(
+            judge(Some(&read_list(StatusCode::NOT_FOUND, None, b"", "blackshard"))),
+            Check::Unreachable
+        ));
+        assert!(matches!(judge(None), Check::Unreachable));
     }
 
     #[test]

@@ -1,6 +1,5 @@
-use std::collections::HashSet;
 use std::net::SocketAddr;
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
 use axum::extract::{ConnectInfo, Path, Request, State};
@@ -14,10 +13,10 @@ use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::app::{lock, App};
-use crate::blackshard::{self, Probe};
+use crate::app::App;
+use crate::blackshard;
 use crate::protocol::HookState;
-use crate::rules::{ADMIN_FILE, ADMIN_HEADER, MCP_PATH};
+use crate::rules::{ADMIN_FILE, ADMIN_HEADER, API_SUFFIXES, BLOCKER_NO_MODEL, EXPIRED_KEY_CODE, MCP_PATH, MCP_REFUSED_RECENT_MS};
 use crate::store;
 use crate::vault::{digest, same, secret};
 
@@ -41,10 +40,11 @@ pub enum SetupCode {
     AdminRequired,
     KeyNeeded,
     KeyRefused,
+    KeyExpired,
     Unreachable,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SetupText {
     pub code: SetupCode,
     pub tr: String,
@@ -97,6 +97,18 @@ pub struct ConnectionSecret {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "snake_case")]
+pub enum ApiCheck {
+    Ready,
+    On,
+    NoModel,
+    SignedOut,
+    OtherProfile,
+    WrongAddress,
+    Unreachable,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
 pub enum CheckState {
     Ok,
     Waiting,
@@ -107,7 +119,9 @@ pub enum CheckState {
 pub struct SetupChecks {
     pub connection_id: i64,
     pub api: CheckState,
+    pub api_detail: ApiCheck,
     pub mcp: CheckState,
+    pub mcp_refused: bool,
     pub hooks: CheckState,
     pub hook_state: HookState,
     pub hook_protocol: u64,
@@ -123,14 +137,14 @@ fn words(code: SetupCode) -> (&'static str, &'static str) {
             "Sunucu ayarları yalnızca sunucunun çalıştığı bilgisayardan değişir.",
             "Server settings can only be changed on the computer the server runs on.",
         ),
-        SetupCode::NameMissing => ("Bağlantıya bir ad verin.", "Give the connection a name."),
+        SetupCode::NameMissing => ("Bağlantıya bir ad ver.", "Give the connection a name."),
         SetupCode::NameTaken => ("Bu adla bir bağlantı zaten var.", "A connection with this name already exists."),
         SetupCode::BadAddress => (
-            "Adres http:// ya da https:// ile başlamalı, örneğin http://127.0.0.1:7731.",
-            "The address must start with http:// or https://, for example http://127.0.0.1:7731.",
+            "Adres http:// ya da https:// ile başlamalı. BlackShard'daki “API adresi”ni olduğu gibi yapıştırabilirsin, örneğin http://127.0.0.1:7731/v1.",
+            "The address must start with http:// or https://. You can paste BlackShard's “API address” as it is, for example http://127.0.0.1:7731/v1.",
         ),
         SetupCode::ConnectionInUse => (
-            "Bu bağlantıda evrenler var. Kayıtları korumak için silinemez; adını ya da adresini değiştirebilirsiniz.",
+            "Bu bağlantıda evrenler var. Kayıtları korumak için silinemez; adını ya da adresini değiştirebilirsin.",
             "This connection has worlds. It can't be removed so their records stay; you can change its name or address.",
         ),
         SetupCode::UnknownConnection => ("Bu bağlantı yok.", "There is no such connection."),
@@ -140,16 +154,20 @@ fn words(code: SetupCode) -> (&'static str, &'static str) {
             "Server settings can only be changed from the Engram World screen or app.",
         ),
         SetupCode::AdminRequired => (
-            "Sunucu ayarları için yönetici anahtarı gerekir. Engram World uygulamasını kullanın.",
+            "Sunucu ayarları için yönetici anahtarı gerekir. Engram World uygulamasını kullan.",
             "Server settings need the admin token. Use the Engram World app.",
         ),
         SetupCode::KeyNeeded => (
-            "Bu bağlantıda evrenler var. Adresini değiştirmek için o adresteki BlackShard'ın geçerli bir API anahtarını girin.",
-            "This connection has worlds. To change its address, enter a valid API key of the BlackShard at that address.",
+            "Bu bağlantıda evrenler var. Adresini değiştirmek için bu bağlantıyla girdiğin BlackShard API anahtarını gir; yeni adresteki BlackShard onu kabul etmeli.",
+            "This connection has worlds. To change its address, enter the BlackShard API key you signed in with on this connection; the BlackShard at the new address must accept it.",
         ),
         SetupCode::KeyRefused => (
-            "Anahtar bu bağlantının evrenlerinden birine ait değil ya da yeni adresteki BlackShard onu kabul etmedi.",
-            "The key doesn't belong to a world on this connection, or the BlackShard at the new address didn't accept it.",
+            "Bu anahtarla bu bağlantıda hiç girilmemiş ya da yeni adresteki BlackShard onu tanımıyor. Adresin doğru profile ait olduğunu denetle.",
+            "Nobody signed in on this connection with this key, or the BlackShard at the new address doesn't know it. Check that the address belongs to the right profile.",
+        ),
+        SetupCode::KeyExpired => (
+            "Yeni adresteki BlackShard anahtarı tanıdı ama süresi dolmuş. BlackShard'da anahtarı düzenleyip geçerlilik süresini uzat, sonra yeniden dene.",
+            "The BlackShard at the new address knows the key, but it has expired. Edit the key in BlackShard and extend its validity, then try again.",
         ),
         SetupCode::Unreachable => (
             "Yeni adresteki BlackShard'a ulaşılamıyor.",
@@ -170,23 +188,13 @@ pub fn setup_text(code: SetupCode) -> SetupText {
 fn refuse(code: SetupCode) -> Response {
     let status = match code {
         SetupCode::LocalOnly | SetupCode::OriginRefused | SetupCode::AdminRequired | SetupCode::KeyRefused => StatusCode::FORBIDDEN,
-        SetupCode::NameMissing | SetupCode::BadAddress | SetupCode::KeyNeeded => StatusCode::BAD_REQUEST,
+        SetupCode::NameMissing | SetupCode::BadAddress | SetupCode::KeyNeeded | SetupCode::KeyExpired => StatusCode::BAD_REQUEST,
         SetupCode::Unreachable => StatusCode::SERVICE_UNAVAILABLE,
         SetupCode::NameTaken | SetupCode::ConnectionInUse => StatusCode::CONFLICT,
         SetupCode::UnknownConnection => StatusCode::NOT_FOUND,
         SetupCode::Storage => StatusCode::INTERNAL_SERVER_ERROR,
     };
     (status, Json(SetupError { error: setup_text(code) })).into_response()
-}
-
-static MCP_SEEN: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(|| Mutex::new(HashSet::new()));
-
-pub fn mcp_seen(token_hash: &str) {
-    lock(&MCP_SEEN).insert(token_hash.to_string());
-}
-
-fn was_seen(token_hash: &str) -> bool {
-    lock(&MCP_SEEN).contains(token_hash)
 }
 
 pub fn is_local(peer: &SocketAddr) -> bool {
@@ -235,7 +243,7 @@ async fn admin_only(State(app): State<Arc<App>>, request: Request, next: Next) -
     next.run(request).await
 }
 
-pub fn mcp_url(listen: SocketAddr) -> String {
+pub fn mcp_url(listen: SocketAddr, tls: bool) -> String {
     let host = if listen.ip().is_unspecified() {
         "127.0.0.1".to_string()
     } else {
@@ -246,7 +254,8 @@ pub fn mcp_url(listen: SocketAddr) -> String {
     } else {
         host
     };
-    format!("http://{host}:{}{MCP_PATH}", listen.port())
+    let scheme = if tls { "https" } else { "http" };
+    format!("{scheme}://{host}:{}{MCP_PATH}", listen.port())
 }
 
 fn clean_name(name: Option<&str>) -> Result<String, SetupCode> {
@@ -267,7 +276,18 @@ pub fn clean_address(address: Option<&str>, fallback: &str) -> Result<String, Se
     if host.is_empty() || host.contains(char::is_whitespace) || address.contains(['?', '#']) {
         return Err(SetupCode::BadAddress);
     }
-    Ok(address.trim_end_matches('/').to_string())
+    let origin = address.len() - rest.len() + host.len();
+    let mut base = address.trim_end_matches('/');
+    for suffix in API_SUFFIXES {
+        let Some(cut) = base.len().checked_sub(suffix.len()).filter(|cut| *cut >= origin) else {
+            continue;
+        };
+        if base.is_char_boundary(cut) && base[cut..].eq_ignore_ascii_case(suffix) {
+            base = base[..cut].trim_end_matches('/');
+            break;
+        }
+    }
+    Ok(base.to_string())
 }
 
 fn worlds_on(app: &App, connection_id: i64) -> i64 {
@@ -304,7 +324,7 @@ async fn overview(State(app): State<Arc<App>>, Extension(Listen(listen)): Extens
     let connections = app.links().iter().filter_map(|l| view_of(&app, l.id)).collect();
     Json(SetupView {
         listen: listen.to_string(),
-        mcp_url: mcp_url(listen),
+        mcp_url: mcp_url(listen, app.tls()),
         default_base_url: app.rules.default_base_url.to_string(),
         hook_protocol: app.rules.hook_protocol,
         connections,
@@ -316,7 +336,7 @@ fn secret_answer(app: &App, connection_id: i64, token: String, listen: SocketAdd
     match view_of(app, connection_id) {
         Some(connection) => Json(ConnectionSecret {
             connection,
-            mcp_url: mcp_url(listen),
+            mcp_url: mcp_url(listen, app.tls()),
             header_name: "Authorization".to_string(),
             header_value: format!("Bearer {token}"),
         })
@@ -392,19 +412,25 @@ async fn change(State(app): State<Arc<App>>, Path(id): Path<i64>, body: Result<J
     }
 }
 
+pub async fn prove(http: &reqwest::Client, known: Option<store::KeyRow>, base_url: &str, key: &str, wait: Duration) -> Result<i64, SetupCode> {
+    let Some(known) = known else { return Err(SetupCode::KeyRefused) };
+    match blackshard::check_key(http, base_url, key, wait).await {
+        blackshard::Check::Valid => Ok(known.id),
+        blackshard::Check::Expired => Err(SetupCode::KeyExpired),
+        blackshard::Check::Invalid => Err(SetupCode::KeyRefused),
+        blackshard::Check::Limited(_) | blackshard::Check::Unreachable => Err(SetupCode::Unreachable),
+    }
+}
+
 async fn proven(app: &App, id: i64, base_url: &str, api_key: Option<&str>) -> Result<(), SetupCode> {
     let key = api_key.map(str::trim).filter(|k| !k.is_empty()).ok_or(SetupCode::KeyNeeded)?;
-    let known = store::key_by_hash(&app.db(), id, &digest(key))
-        .map_err(|_| SetupCode::Storage)?
-        .is_some_and(|k| k.invalid_at.is_none());
-    if !known {
-        app.note("setup_key_refused", &[]);
-        return Err(SetupCode::KeyRefused);
-    }
-    match blackshard::check_key(&app.http, base_url, key, Duration::from_millis(app.rules.login_check_ms)).await {
-        blackshard::Check::Valid => Ok(()),
-        blackshard::Check::Invalid => Err(SetupCode::KeyRefused),
-        blackshard::Check::Unreachable => Err(SetupCode::Unreachable),
+    let known = store::key_by_hash(&app.db(), id, &digest(key)).map_err(|_| SetupCode::Storage)?;
+    match prove(&app.http, known, base_url, key, Duration::from_millis(app.rules.login_check_ms)).await {
+        Ok(row) => store::revive_key(&app.db(), row).map_err(|_| SetupCode::Storage),
+        Err(code) => {
+            app.note("setup_key_refused", &[]);
+            Err(code)
+        }
     }
 }
 
@@ -439,19 +465,45 @@ async fn new_secret(State(app): State<Arc<App>>, Extension(Listen(listen)): Exte
     secret_answer(&app, id, token, listen)
 }
 
+pub fn api_check(listed: Option<&blackshard::Listed>, keyed: bool) -> ApiCheck {
+    let Some(listed) = listed else { return ApiCheck::Unreachable };
+    let blackshard_code = matches!(listed.code.as_deref(), Some(EXPIRED_KEY_CODE) | Some("invalid_api_key"));
+    match listed.status {
+        200 if !listed.ours => ApiCheck::WrongAddress,
+        200 if listed.blocker.as_deref() == Some(BLOCKER_NO_MODEL) => ApiCheck::NoModel,
+        200 => ApiCheck::Ready,
+        401 | 403 if !blackshard_code => ApiCheck::WrongAddress,
+        401 | 403 if keyed && listed.code.as_deref() != Some(EXPIRED_KEY_CODE) => ApiCheck::OtherProfile,
+        401 | 403 | 429 => ApiCheck::On,
+        503 => ApiCheck::SignedOut,
+        _ => ApiCheck::WrongAddress,
+    }
+}
+
 pub async fn checks_of(app: &App, id: i64) -> Option<SetupChecks> {
     let link = app.link(id)?;
-    let api = match blackshard::models(&app.http, &link.base_url, None, Duration::from_millis(CHECK_WAIT_MS)).await {
-        Probe::Answered(_) => CheckState::Ok,
-        Probe::Silent => CheckState::Failed,
+    let probe = store::check_key_of(&app.db(), id).ok().flatten();
+    let key = probe.as_ref().and_then(|(_, sealed)| app.sealer.open(sealed));
+    let listed = blackshard::list(&app.http, &link.base_url, key.as_deref(), Duration::from_millis(CHECK_WAIT_MS), app.rules.model).await;
+    let api_detail = api_check(listed.as_ref(), key.is_some());
+    if let (Some(200), Some((row, _))) = (listed.as_ref().map(|l| l.status), probe.as_ref()) {
+        let _ = store::revive_key(&app.db(), *row);
+    }
+    let api = match api_detail {
+        ApiCheck::Ready | ApiCheck::On => CheckState::Ok,
+        _ => CheckState::Failed,
     };
     let hook_state = App::hook_state(&link);
-    let mcp = if link.linked || was_seen(&link.token_hash) {
+    let refused = app.mcp_refused_within(Duration::from_millis(MCP_REFUSED_RECENT_MS));
+    let mcp = if link.linked || link.seen {
         CheckState::Ok
+    } else if refused {
+        CheckState::Failed
     } else {
         CheckState::Waiting
     };
     let hooks = match hook_state {
+        HookState::Linked if link.their_protocol.is_some_and(|p| p != app.rules.hook_protocol) => CheckState::Failed,
         HookState::Linked => CheckState::Ok,
         HookState::Unknown => CheckState::Waiting,
         HookState::Setup | HookState::Reconnect => CheckState::Failed,
@@ -465,7 +517,9 @@ pub async fn checks_of(app: &App, id: i64) -> Option<SetupChecks> {
     Some(SetupChecks {
         connection_id: id,
         api,
+        api_detail,
         mcp,
+        mcp_refused: mcp != CheckState::Ok && refused,
         hooks,
         hook_state,
         hook_protocol: app.rules.hook_protocol,
@@ -525,6 +579,11 @@ mod tests {
         assert!(is_local(&"[::ffff:127.0.0.1]:5000".parse().unwrap()));
         assert!(!is_local(&"192.168.1.20:5000".parse().unwrap()));
         assert!(!is_local(&"[::ffff:10.0.0.2]:5000".parse().unwrap()));
-        assert_eq!(mcp_url("127.0.0.1:7740".parse().unwrap()), "http://127.0.0.1:7740/mcp");
+        assert_eq!(mcp_url("127.0.0.1:7740".parse().unwrap(), false), "http://127.0.0.1:7740/mcp");
+        assert_eq!(
+            mcp_url("0.0.0.0:7740".parse().unwrap(), true),
+            "https://127.0.0.1:7740/mcp",
+            "the copied setting follows TLS"
+        );
     }
 }

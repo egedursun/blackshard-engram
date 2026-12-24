@@ -260,6 +260,12 @@ const SCHEMA_SPEAKER: &str = "
 ALTER TABLE worlds ADD COLUMN speaker TEXT;
 ";
 
+const SCHEMA_LINKS: &str = "
+ALTER TABLE connections ADD COLUMN hooks_linked INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE connections ADD COLUMN mcp_seen INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE connections ADD COLUMN hook_protocol INTEGER;
+";
+
 pub const MIGRATIONS: &[Migration] = &[
     Migration { version: 1, sql: SCHEMA_V1 },
     Migration { version: 2, sql: SCHEMA_CHAT },
@@ -277,6 +283,7 @@ pub const MIGRATIONS: &[Migration] = &[
         version: 7,
         sql: SCHEMA_SPEAKER,
     },
+    Migration { version: 8, sql: SCHEMA_LINKS },
 ];
 
 #[derive(Debug)]

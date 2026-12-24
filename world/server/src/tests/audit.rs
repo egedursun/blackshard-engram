@@ -271,8 +271,12 @@ async fn a_blackshard_with_another_hook_version_gets_the_warning_with_both_versi
     let view = w.app.connection_view(c);
     let warning = view.warning.expect("a mismatch is shown on the connection");
     assert_eq!(warning.code, crate::text::Code::HooksVersion);
-    assert!(warning.en.contains("version is 2, this world's is 1"), "{}", warning.en);
-    assert!(warning.tr.contains("sürümü 2, bu evreninki 1"), "{}", warning.tr);
+    assert!(
+        warning.en.contains("BlackShard speaks hook protocol 2, Engram World speaks 1"),
+        "{}",
+        warning.en
+    );
+    assert!(warning.tr.contains("kanca protokolü 2 ile, Engram World 1 ile"), "{}", warning.tr);
     assert_eq!(view.hooks, crate::protocol::HookState::Setup);
     let health = w.health().await;
     assert_eq!(health["connections"][0]["blackshard_hook_protocol"], 2);

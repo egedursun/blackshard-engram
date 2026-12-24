@@ -13,6 +13,9 @@ pub struct ConnectionRow {
     pub name: String,
     pub base_url: String,
     pub token_hash: String,
+    pub linked: bool,
+    pub seen: bool,
+    pub their_protocol: Option<u64>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -101,16 +104,27 @@ pub fn add_connection(conn: &Connection, name: &str, base_url: &str, token_hash:
 }
 
 pub fn connections(conn: &Connection) -> Sql<Vec<ConnectionRow>> {
-    let mut stmt = conn.prepare("SELECT id, name, base_url, mcp_token_hash FROM connections ORDER BY id")?;
+    let mut stmt = conn.prepare("SELECT id, name, base_url, mcp_token_hash, hooks_linked, mcp_seen, hook_protocol FROM connections ORDER BY id")?;
     let rows = stmt.query_map([], |r| {
         Ok(ConnectionRow {
             id: r.get(0)?,
             name: r.get(1)?,
             base_url: r.get(2)?,
             token_hash: r.get(3)?,
+            linked: r.get(4)?,
+            seen: r.get(5)?,
+            their_protocol: r.get::<_, Option<i64>>(6)?.map(|p| p.max(0) as u64),
         })
     })?;
     rows.collect()
+}
+
+pub fn save_link_state(conn: &Connection, id: i64, linked: bool, seen: bool, their_protocol: Option<u64>) -> Sql<()> {
+    conn.execute(
+        "UPDATE connections SET hooks_linked = ?2, mcp_seen = ?3, hook_protocol = ?4 WHERE id = ?1",
+        params![id, linked, seen, their_protocol.map(|p| p as i64)],
+    )
+    .map(|_| ())
 }
 
 fn world_of(r: &Row) -> Sql<WorldRow> {
@@ -276,6 +290,19 @@ pub fn invalidate_key(conn: &Connection, id: i64) -> Sql<()> {
         params![id, now_ms()],
     )
     .map(|_| ())
+}
+
+pub fn revive_key(conn: &Connection, id: i64) -> Sql<()> {
+    conn.execute("UPDATE world_keys SET invalid_at = NULL WHERE id = ?1", [id]).map(|_| ())
+}
+
+pub fn check_key_of(conn: &Connection, connection_id: i64) -> Sql<Option<(i64, Vec<u8>)>> {
+    conn.query_row(
+        "SELECT k.id, k.api_key FROM world_keys k JOIN worlds w ON w.id = k.world_id WHERE w.connection_id = ?1 ORDER BY k.invalid_at IS NOT NULL, k.added_at DESC LIMIT 1",
+        [connection_id],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )
+    .optional()
 }
 
 pub fn key_secret(conn: &Connection, id: i64) -> Sql<Option<Vec<u8>>> {

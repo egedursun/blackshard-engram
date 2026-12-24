@@ -2,7 +2,7 @@ import type { Notify } from "./controller";
 
 export const LAST_CONNECTION_KEY = "engram-world-connection";
 export const SESSION_KEY_PREFIX = "engram-world-key:";
-export const FORGET_KEY_CODES: readonly string[] = ["invalid_key", "key_invalidated", "unknown_connection"];
+export const FORGET_KEY_CODES: readonly string[] = ["invalid_key", "key_invalidated", "key_expired", "unknown_connection"];
 
 export type Invoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
 
