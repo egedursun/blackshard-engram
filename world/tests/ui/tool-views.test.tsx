@@ -350,13 +350,13 @@ describe("ToolDetails views", () => {
   it("renders document passages with their character position", () => {
     wrap(<ToolDetails step={docSearch} />);
     expect(screen.getByText("rapor.pdf")).toBeTruthy();
-    expect(screen.getByText("1.500. karakter")).toBeTruthy();
+    expect(screen.getByText("1.500. karakterden")).toBeTruthy();
     expect(screen.getByText("Bütçe kalemleri … toplam")).toBeTruthy();
   });
 
   it("shows English passage positions as Character N", () => {
     wrap(<ToolDetails step={docSearch} />, "en");
-    expect(screen.getByText("Character 1,500")).toBeTruthy();
+    expect(screen.getByText("From character 1,500")).toBeTruthy();
   });
 
   it("folds technical failure detail away", () => {

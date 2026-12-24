@@ -7,7 +7,7 @@ import { cn } from "../utils";
 import { CodeBlock } from "./code-block";
 import { DrawingCard, FileCard, SongCard } from "./media";
 import { fileOf, safeLink, type FileRef } from "./files";
-import { CitationLink, useCitation } from "./sources";
+import { CitationLink, sourceKey, useCitation, useCites } from "./sources";
 
 const REMARK_PLUGINS = [remarkGfm];
 
@@ -102,6 +102,13 @@ const components: Components = {
 
 const NO_FILES: readonly FileRef[] = [];
 
+const WRAPPED = /[ \t]?\(\s*(\[[^\]\n]+\]\((https?:\/\/[^)\s]+)\))\s*\)/g;
+
+export function unwrapCitations(text: string, cites: ReadonlyMap<string, string>): string {
+  if (!cites.size) return text;
+  return text.replace(WRAPPED, (whole, link: string, url: string) => (cites.has(sourceKey(url)) ? `${/^[ \t]/.test(whole) ? " " : ""}${link}` : whole));
+}
+
 export function splitBlocks(text: string): string[] {
   const blocks: string[] = [];
   let current: string[] = [];
@@ -160,7 +167,9 @@ const Block = memo(function Block({ text }: { text: string }) {
 });
 
 export const Markdown = memo(function Markdown({ text, files = NO_FILES, className, children }: { text: string; files?: readonly FileRef[]; className?: string; children?: ReactNode }) {
-  const blocks = useMemo(() => splitBlocks(text), [text]);
+  const cites = useCites();
+  const shown = useMemo(() => unwrapCitations(text, cites), [text, cites]);
+  const blocks = useMemo(() => splitBlocks(shown), [shown]);
   return (
     <Files.Provider value={files}>
       <div data-selectable className={cn("text-[14.5px] leading-[1.7] text-foreground/90 [overflow-wrap:anywhere] [&>*:first-child]:mt-0 [&>*:last-child]:mb-0", className)}>

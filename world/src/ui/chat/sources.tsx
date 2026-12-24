@@ -49,6 +49,10 @@ const CiteContext = createContext<ReadonlyMap<string, string>>(NO_CITES);
 
 export const CiteProvider = CiteContext.Provider;
 
+export function useCites(): ReadonlyMap<string, string> {
+  return useContext(CiteContext);
+}
+
 export function useCitation(url: string): string | undefined {
   return useContext(CiteContext).get(sourceKey(url));
 }
