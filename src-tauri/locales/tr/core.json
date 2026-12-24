@@ -828,7 +828,19 @@
       "questions": "Bekleyen sorular",
       "answer": "Soruyu cevapla",
       "proactive": "Önce yazma: durum"
-    }
+    },
+    "controls": {
+      "missing": "Böyle bir şey yok ya da bu anahtarın kendi işi değil. Bir anahtar yalnızca kendi sohbetlerinin ve iş sohbetinin yaptıklarına ulaşır.",
+      "empty_note": "Önce yardımcıya bir şey yaz.",
+      "long_note": "Bu not bir yardımcı için fazla uzun; {rules.helper_message_chars} karaktere kısalt.",
+      "bad_status": "status open, in_progress, done ya da cancelled olmalı.",
+      "bad_since": "since 1970'ten bu yana milisaniye cinsinden bir zaman olmalı.",
+      "bad_mode": "mode both, chat ya da files olmalı.",
+      "since_files": "Zamana göre geri dönmek yalnızca dosyaları geri getirir; mode olarak files gönder ya da message_id ile bir mesajdan geri dön.",
+      "bad_content": "content metnin tamamı olmalı, yazı olarak.",
+      "bad_cell": "row ve col 0'dan başlayan tam sayılar, value bir yazı olmalı."
+    },
+    "specter_unknown": "Kitapta böyle bir Specter yok; dijital klonun tamamıyla konuşmak için specter'ı boş bırak."
   },
   "engrave": {
     "model_unavailable": "Modele ulaşılamıyor. Bağlantını kontrol edip devam ettir.",
@@ -871,7 +883,9 @@
       "insert": "Ekle",
       "list": "Yazdıklarını bul",
       "export": "Dosya olarak dışa aktar"
-    }
+    },
+    "not_sheet": "Yalnızca bir tablonun hücreleri düzenlenebilir.",
+    "outside_sheet": "Bu hücre tablonun dışında; yeni satır ya da sütun yalnızca sonuncunun hemen ardına eklenebilir."
   },
   "computer": {
     "workspace_absolute": "Çalışma klasörü için tam bir klasör yolu seç.",

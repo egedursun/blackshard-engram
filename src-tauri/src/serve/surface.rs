@@ -94,6 +94,28 @@ impl Access {
         store::chat_owner(conn, session).as_deref() == Some(key.as_str())
     }
 
+    pub fn owns_work(&self, conn: &rusqlite::Connection, session: &str) -> bool {
+        let root = session.split(':').next().unwrap_or(session);
+        if root.is_empty() || self.key.is_none() || crate::collective::threads::thread_of_session(conn, root).ok().flatten().is_some() {
+            return false;
+        }
+        self.work.as_deref() == Some(root) || self.owned_by_key(conn, root)
+    }
+
+    pub fn own_sessions(&self, conn: &rusqlite::Connection) -> Vec<String> {
+        let Some(key) = &self.key else { return Vec::new() };
+        let mut found: Vec<String> = self.work.iter().cloned().collect();
+        if let Ok(mut stmt) = conn.prepare("SELECT substr(key, length(?1) + 1) FROM settings WHERE key LIKE ?1 || '%' AND value = ?2 ORDER BY key") {
+            if let Ok(rows) = stmt.query_map(rusqlite::params![OWNER_SETTING, key], |r| r.get::<_, String>(0)) {
+                found.extend(rows.flatten());
+            }
+        }
+        found.sort();
+        found.dedup();
+        found.retain(|s| self.owns_work(conn, s));
+        found
+    }
+
     pub fn owns_engram_chat(&self, conn: &rusqlite::Connection, session: &str) -> bool {
         self.key.is_some() && !self.viewer.as_specter() && self.owned_by_key(conn, session) && engram_chat(conn, session)
     }
@@ -524,6 +546,11 @@ pub fn shares(data: &UserData, record: &crate::agent::Record) -> bool {
         }
 }
 
+fn owned(mut item: Value, own: bool) -> Value {
+    item["own"] = json!(own);
+    item
+}
+
 pub const KINDS: [&str; 10] = ["chats", "tasks", "triggers", "artifacts", "drawings", "songs", "archive", "approvals", "questions", "proactive"];
 
 pub fn collection<R: Runtime>(app: &AppHandle<R>, access: &Access, kind: &str, args: &Value) -> Done<Value> {
@@ -539,14 +566,19 @@ pub fn collection<R: Runtime>(app: &AppHandle<R>, access: &Access, kind: &str, a
     let conn = || access.data.conn().map_err(Refusal::from);
     Ok(match kind {
         "chats" => chats(access, &json!({ "tab": args.get("tab").cloned().unwrap_or(json!("all")), "offset": offset, "limit": limit, "query": args.get("query") }))?,
-        "tasks" => paged(crate::agent::tasks::list(&*conn()?, Some(viewer), &crate::agent::tasks::Filter::default())?.iter().map(|t| json!(t)).collect()),
+        "tasks" => {
+            let conn = conn()?;
+            paged(crate::agent::tasks::list(&conn, Some(viewer), &crate::agent::tasks::Filter::default())?.iter().map(|t| owned(json!(t), t.session_id.as_deref().is_some_and(|s| access.owns_work(&conn, s)))).collect())
+        }
         "triggers" => paged(crate::agent::triggers::list(&*conn()?, Some(viewer))?.iter().map(|t| { let mut v = json!(t); v.as_object_mut().map(|o| o.remove("token")); v }).collect()),
         "artifacts" => {
             if !crate::tools::registry::artifacts_enabled(&access.data) {
                 paged(Vec::new())
             } else {
-                let (items, total) = crate::agent::artifacts::list(&*conn()?, Some(viewer), &crate::agent::artifacts::Filter { query: None, from: None, to: None, limit: Some(limit), offset })?;
+                let conn = conn()?;
+                let (items, total) = crate::agent::artifacts::list(&conn, Some(viewer), &crate::agent::artifacts::Filter { query: None, from: None, to: None, limit: Some(limit), offset })?;
                 let shown = offset + items.len();
+                let items: Vec<Value> = items.iter().map(|a| owned(json!(a), a.session_id.as_deref().is_some_and(|s| access.owns_work(&conn, s)))).collect();
                 json!({ "kind": kind, "items": items, "total": total, "next_offset": (shown < total).then_some(shown) })
             }
         }
