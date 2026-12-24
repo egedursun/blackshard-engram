@@ -1189,6 +1189,11 @@ S(('127.0.0.1', port), H).serve_forever()
             assert!(resources["result"]["resources"].as_array().is_some_and(|r| r.iter().any(|x| x["uri"] == mcp::PERSONA_URI)), "{resources}");
             let (_, _, persona) = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "id": 5, "method": "resources/read", "params": { "uri": mcp::PROFILE_URI } })).await;
             assert!(persona.to_string().contains("Deniz Aksu"), "{persona}");
+            let profile: Value = serde_json::from_str(persona["result"]["contents"][0]["text"].as_str().unwrap_or("{}")).unwrap();
+            assert!(profile["photo"].is_null(), "{profile}");
+            assert!(!resources.to_string().contains(mcp::PROFILE_PHOTO_URI), "{resources}");
+            let (_, _, no_photo) = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "id": 10, "method": "resources/read", "params": { "uri": mcp::PROFILE_PHOTO_URI } })).await;
+            assert!(no_photo.get("error").is_some(), "{no_photo}");
             let (_, _, prompt) = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "id": 6, "method": "prompts/get", "params": { "name": mcp::PROMPT } })).await;
             assert!(prompt["result"]["messages"].is_array(), "{prompt}");
             let (_, _, became) = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": { "name": mcp::BECOME, "arguments": {} } })).await;
