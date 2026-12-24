@@ -181,6 +181,14 @@ describe("Collective in the world chat", () => {
     expect(second.querySelector("[data-pay-limit]")).toBeNull();
   });
 
+  it("a custom Specter shows its own name, and an unknown one its id", async () => {
+    const api = fakeApi(stateOf({ specters: { "custom-law": { kind: "custom", name: "Hukuk danışmanı" } } }));
+    const input = JSON.stringify({ to: PEER, specters: ["custom-law", "custom-x", "expert"], message: "Merhaba", price: 1 });
+    const result = JSON.stringify({ status: "sent", message_id: "t1", conversation: "conv-1", chat_id: CHAT });
+    shown(api, <ContactFrame input={input} result={result} running={false} failed={false} at={1} messages={[]} />);
+    await screen.findByText(/Hukuk danışmanı, custom-x, Expert/);
+  });
+
   it("every Collective string exists in Turkish and English", () => {
     const walk = (a: unknown, b: unknown, path: string): string[] => {
       if (typeof a === "function") return typeof b === "function" ? [] : [path];

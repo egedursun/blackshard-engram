@@ -126,6 +126,7 @@ pub async fn state(State(app): State<Arc<App>>, headers: HeaderMap, Path(chat): 
         "conversations": talks.get("conversations").cloned().unwrap_or(json!([])),
         "offers": offers.get("offers").cloned().unwrap_or(json!([])),
         "owner": owner,
+        "specters": talks.get("specters").filter(|v| v.is_object()).cloned().unwrap_or(json!({})),
         "pay_limit_micro": limit,
     }))
     .into_response()

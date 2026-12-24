@@ -10,7 +10,7 @@ import { useCollectiveApi, type TalkMessage } from "./api";
 import { DeliveryChip, OfferSlot, OfferStateNote, OffersScope } from "./offers";
 import { RatingPicker, RatingStrip, rateable } from "./rating";
 import { BlockButton, PayLimitNote, ReportButton } from "./report";
-import { formatClock, formatCredits, shortId, specterTitle, useCollective, useWords } from "./shared";
+import { formatClock, formatCredits, shortId, specterNameOf, useCollective, useWords } from "./shared";
 import { DeliveryNote, ReceivedFiles } from "./talk-parts";
 
 export type ContactInput = { to?: unknown; specters?: unknown; message?: unknown; files?: unknown };
@@ -72,7 +72,7 @@ export function ContactFrame({ input, result, running, failed, at, messages }: {
   const name = person?.name || shortId(to);
   const spent = (talk?.messages ?? []).reduce((sum, m) => sum + (m.chargedMicro ?? 0), 0);
   if (failed) return null;
-  const specterText = specters.map((s) => specterTitle(w, s)).join(", ");
+  const specterText = specters.map((s) => specterNameOf(w, s, loaded.state?.specters)).join(", ");
   const avatar = (size: string) => <EngramAvatar name={name} photo={person?.photo ?? null} className={cn(size, "rounded-lg text-[11.5px]")} />;
   const cancel = (id: string) => chat && void api.cancel(chat, id).then(loaded.reload, () => undefined);
   return (

@@ -7,7 +7,7 @@ import { EngramAvatar } from "../../engram-avatar";
 import { Markdown } from "../markdown";
 import { DeliveryChip, OfferCard, OfferStateNote, OffersScope } from "./offers";
 import { RatingPicker, rateable } from "./rating";
-import { formatClock, shortId, specterTitle, useCollective, useWords } from "./shared";
+import { formatClock, shortId, specterNameOf, useCollective, useWords } from "./shared";
 import { ReceivedFiles } from "./talk-parts";
 
 export function isCollective(m: MessageView): boolean {
@@ -24,7 +24,7 @@ export function EngramMessage({ m }: { m: MessageView }) {
   const talk = loaded.state?.conversations.find((t) => t.thread.peer === c?.peer) ?? loaded.state?.conversations[0] ?? null;
   const tracked = talk?.messages.find((t) => t.id === c?.message) ?? null;
   const offer = c?.offer_id ? (loaded.state?.offers.find((o) => o.id === c.offer_id) ?? null) : null;
-  const specters = (c?.specters ?? []).map((s) => specterTitle(w, s)).join(", ");
+  const specters = (c?.specters ?? []).map((s) => specterNameOf(w, s, loaded.state?.specters)).join(", ");
   return (
     <div data-engram-message className="flex gap-3">
       <EngramAvatar name={name} photo={talk?.person?.photo ?? null} className="size-8 shrink-0 rounded-lg text-[11.5px]" />

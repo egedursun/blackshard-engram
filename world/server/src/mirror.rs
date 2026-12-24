@@ -30,6 +30,7 @@ type Gates = HashMap<(i64, String), Arc<tokio::sync::Mutex<()>>>;
 pub struct Mirror {
     gates: Mutex<Gates>,
     acting: Mutex<HashSet<String>>,
+    watching: Mutex<HashSet<i64>>,
 }
 
 impl Mirror {
@@ -44,6 +45,24 @@ impl Mirror {
     pub fn end_action(&self, key: &str) {
         lock(&self.acting).remove(key);
     }
+
+    fn watch(&self, world: i64) -> bool {
+        lock(&self.watching).insert(world)
+    }
+
+    fn unwatch(&self, world: i64) {
+        lock(&self.watching).remove(&world);
+    }
+}
+
+pub fn collective_change(event: &Value) -> Option<&str> {
+    if event.get("kind").and_then(Value::as_str) != Some(crate::rules::CHANGED_KIND) {
+        return None;
+    }
+    if event.pointer("/data/resource").and_then(Value::as_str) != Some(crate::rules::COLLECTIVE_RESOURCE) {
+        return None;
+    }
+    event.get("conversation").and_then(Value::as_str)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -429,6 +448,7 @@ impl App {
             conversation
         };
         self.note("engram_chat", &[("job", Field::Id(&job.id)), ("conversation", Field::Num(conversation))]);
+        self.watch_collective(job.world_id);
         self.emit(
             job.world_id,
             ServerEvent::Collective(CollectiveChanged {
@@ -440,7 +460,73 @@ impl App {
 
     pub fn mirror_world(self: &Arc<Self>, world: i64) {
         let rows = chats_of_world(&self.db(), world).unwrap_or_default();
+        if !rows.is_empty() {
+            self.watch_collective(world);
+        }
         self.mirror_rows(rows);
+    }
+
+    pub fn watch_collective(self: &Arc<Self>, world: i64) {
+        if !self.mirror.watch(world) {
+            return;
+        }
+        let app = Arc::clone(self);
+        tokio::spawn(async move {
+            let wait = app.rules.collective_wait_s;
+            let mut after: Option<String> = None;
+            let mut first = true;
+            loop {
+                let watched = chats_of_world(&app.db(), world).map(|r| !r.is_empty()).unwrap_or(false);
+                if (!app.is_open(world) && !first) || !watched {
+                    break;
+                }
+                let Some((base, key, _)) = app.reach_of(world) else { break };
+                let mut url = format!(
+                    "{}{}?kinds={}&limit={}&wait={}",
+                    base.trim_end_matches('/'),
+                    crate::rules::BLACKSHARD_EVENTS,
+                    crate::rules::CHANGED_KIND,
+                    app.rules.mirror_page,
+                    if first { 0 } else { wait }
+                );
+                if let Some(a) = &after {
+                    url.push_str(&format!("&after={a}"));
+                }
+                let sent = app.http.get(&url).bearer_auth(&key).timeout(Duration::from_secs(wait + 10)).send().await;
+                let Ok(response) = sent else {
+                    tokio::time::sleep(Duration::from_millis(app.rules.collective_retry_ms)).await;
+                    continue;
+                };
+                if !response.status().is_success() {
+                    break;
+                }
+                let Ok(page) = response.json::<Value>().await else {
+                    tokio::time::sleep(Duration::from_millis(app.rules.collective_retry_ms)).await;
+                    continue;
+                };
+                if let Some(next) = page.get("next_cursor").and_then(Value::as_str) {
+                    after = Some(next.to_string());
+                }
+                if first {
+                    first = false;
+                    continue;
+                }
+                let chats: HashSet<String> = page
+                    .get("events")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(collective_change)
+                    .map(str::to_string)
+                    .collect();
+                for chat_id in chats {
+                    if chat(&app.db(), world, &chat_id).ok().flatten().is_some() {
+                        app.mirror_chat(world, &chat_id).await;
+                    }
+                }
+            }
+            app.mirror.unwatch(world);
+        });
     }
 
     pub fn mirror_conversation(self: &Arc<Self>, conversation: i64) {

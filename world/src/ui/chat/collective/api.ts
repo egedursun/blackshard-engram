@@ -59,7 +59,9 @@ export type OfferView = {
   updatedAt: number;
 };
 
-export type CollectiveState = { chat_id: string; conversation_id: number; conversations: AgentConversation[]; offers: OfferView[]; owner: boolean; pay_limit_micro: number | null };
+export type SpecterName = { kind: string; name: string | null };
+
+export type CollectiveState = { chat_id: string; conversation_id: number; conversations: AgentConversation[]; offers: OfferView[]; owner: boolean; specters?: Record<string, SpecterName>; pay_limit_micro: number | null };
 
 export type ComplaintCategory = "illegal" | "impersonation" | "harassment" | "fraud" | "copyright" | "other";
 

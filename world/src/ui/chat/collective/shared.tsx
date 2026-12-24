@@ -16,6 +16,13 @@ export function specterTitle(w: CollectiveWords, kind: string, name?: string | n
   return kinds[kind]?.name ?? kind;
 }
 
+export function specterNameOf(w: CollectiveWords, id: string, known?: Record<string, { kind: string; name: string | null }>): string {
+  const found = known?.[id];
+  if (found) return specterTitle(w, found.kind, found.name);
+  const kinds = w.specters.kinds as Record<string, { name: string } | undefined>;
+  return kinds[id]?.name ?? id;
+}
+
 export function shortId(id: string): string {
   return id.length > 12 ? `${id.slice(0, 6)}…${id.slice(-4)}` : id;
 }

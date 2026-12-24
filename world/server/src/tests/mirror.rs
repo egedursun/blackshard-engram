@@ -82,6 +82,17 @@ fn roles(sc: &Scene, c: i64) -> Vec<(Role, String)> {
     store::messages(&sc.w.app.db(), c).unwrap().into_iter().map(|m| (m.role, m.text)).collect()
 }
 
+async fn mirrored(sc: &Scene, c: i64, n: usize) {
+    for _ in 0..50 {
+        sc.w.app.mirror_chat(sc.world, CHAT).await;
+        if engram_count(sc, c) >= n {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    panic!("the chat never showed {n} replies");
+}
+
 fn engram_count(sc: &Scene, c: i64) -> usize {
     roles(sc, c).iter().filter(|(r, _)| *r == Role::Engram).count()
 }
@@ -132,6 +143,7 @@ async fn the_same_message_read_three_times_shows_once() {
     let mut sc = scene(rules()).await;
     let c = written(&mut sc, CHAT).await;
     sc.fake.engram_reply(CHAT, "Bir kez", None, Vec::new());
+    mirrored(&sc, c, 1).await;
     for _ in 0..3 {
         sc.w.app.mirror_chat(sc.world, CHAT).await;
     }
@@ -419,7 +431,7 @@ async fn accepting_an_offer_sends_one_request_and_the_card_reads_accepted() {
     let c = written(&mut sc, CHAT).await;
     let offer = json!({ "offer_id": "o".repeat(32), "state": "open", "spec": "Rapor yaz", "price_credits": 3.5, "delivery_hours": 4 });
     sc.fake.engram_reply(CHAT, "Bunu yaparım", Some(offer), Vec::new());
-    sc.w.app.mirror_chat(sc.world, CHAT).await;
+    mirrored(&sc, c, 1).await;
     let reply = store::messages(&sc.w.app.db(), c)
         .unwrap()
         .into_iter()
@@ -481,7 +493,7 @@ async fn a_file_is_fetched_only_when_opened_and_only_for_its_own_world() {
         .fake
         .engram_file(CHAT, &"f".repeat(32), "rapor.pdf", "application/pdf", b"%PDF-1.4 rapor".to_vec());
     sc.fake.engram_reply(CHAT, "Rapor ekte", None, vec![file]);
-    sc.w.app.mirror_chat(sc.world, CHAT).await;
+    mirrored(&sc, c, 1).await;
     assert!(sc.fake.file_reads().is_empty(), "mirroring downloads nothing");
     let reply = store::messages(&sc.w.app.db(), c)
         .unwrap()
@@ -525,4 +537,23 @@ async fn a_chat_blackshard_no_longer_has_is_forgotten_and_its_messages_stay() {
     assert!(sc.w.app.mirror_chat(sc.world, "gonechat01").await.is_gone());
     assert!(mirror::chats_of_world(&sc.w.app.db(), sc.world).unwrap().is_empty());
     assert_eq!(engram_count(&sc, c), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_collective_change_from_blackshard_refreshes_the_chat_without_any_other_trigger() {
+    let mut sc = scene(rules()).await;
+    let c = written(&mut sc, CHAT).await;
+    sc.w.app.mirror_chat(sc.world, CHAT).await;
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    sc.fake.engram_reply(CHAT, "Canlı gelen cevap", None, Vec::new());
+    assert_eq!(engram_count(&sc, c), 0, "nothing reads the chat yet");
+    sc.fake.feed("resource.changed", Some(CHAT), json!({ "resource": "collective", "id": null }));
+    eventually("the event alone brings the reply", || engram_count(&sc, c) == 1).await;
+    sc.s.until("the screen is told to refresh", |v| {
+        v["event"]["type"] == "collective" && v["event"]["chat_id"] == CHAT
+    })
+    .await;
+    let (status, state) = api(&sc, &sc.cookie, reqwest::Method::GET, &format!("/api/collective/{CHAT}"), None).await;
+    assert_eq!(status, 200);
+    assert_eq!(state["specters"]["custom-law"]["name"], "Hukuk danışmanı");
 }

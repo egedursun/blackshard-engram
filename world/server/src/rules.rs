@@ -34,6 +34,8 @@ pub struct Rules {
     pub collective_fetch_ms: u64,
     pub collective_accept_ms: u64,
     pub engram_file_bytes: usize,
+    pub collective_wait_s: u64,
+    pub collective_retry_ms: u64,
     pub grid_mm: u64,
     pub actor_radius_mm: u64,
     pub grid_margin_mm: u64,
@@ -186,6 +188,8 @@ pub const RULES: Rules = Rules {
     collective_fetch_ms: 30_000,
     collective_accept_ms: 30 * 60_000,
     engram_file_bytes: 260 * 1024 * 1024,
+    collective_wait_s: 20,
+    collective_retry_ms: 5_000,
     grid_mm: 100,
     actor_radius_mm: 300,
     grid_margin_mm: 500,
@@ -432,6 +436,9 @@ pub const FILES_ROUTE: &str = "/api/files/";
 pub const BLACKSHARD_FILES: &str = "/v1/files/";
 pub const BLACKSHARD_CONVERSATIONS: &str = "/v1/conversations/";
 pub const BLACKSHARD_COLLECTIVE: &str = "/v1/collective/";
+pub const BLACKSHARD_EVENTS: &str = "/v1/events";
+pub const CHANGED_KIND: &str = "resource.changed";
+pub const COLLECTIVE_RESOURCE: &str = "collective";
 pub const COLLECTIVE_ROUTE: &str = "/api/collective/";
 pub const ENGRAM_FILES_ROUTE: &str = "/api/engram-files/";
 pub const CONTACT_TOOL: &str = "engram_contact";
