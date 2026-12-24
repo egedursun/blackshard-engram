@@ -4680,13 +4680,17 @@
    "quote": "Bu arada karakter durur, esner ya da evde yürür.",
    "text": "Between pastimes the character stands, yawns or walks around the house.",
    "impl": [
-    "server/src/body/life.rs:459",
-    "src/anim/kits/general.ts:118"
+    "server/src/body/life.rs:256",
+    "server/src/body/life.rs:849",
+    "server/src/life.rs:273"
    ],
-   "rust": [],
+   "rust": [
+    "server/src/body/life.rs::eight_hours_alone_rotate_pastimes_spots_and_rooms_and_the_agent_never_stands_still_for_long",
+    "server/src/body/life.rs::the_same_world_lives_the_same_day_and_another_world_another",
+    "server/src/body/life.rs::a_need_below_the_line_overrides_a_pastime_and_the_breaks_between_them"
+   ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Server only plays idle between pastimes; no yawn/stretch or wandering is ever scheduled (stretch move exists in the kit only)."
+   "status": "OK"
   },
   {
    "id": "R7.3-37",
@@ -12903,10 +12907,13 @@
     "src/anim/ekb.ts:7",
     "assets/animations.json:7",
     "src/anim/kits/general.ts:119",
-    "server/src/anims.rs:15"
+    "server/src/anims.rs:15",
+    "server/src/body/life.rs:298",
+    "server/src/anims.rs:9"
    ],
    "rust": [
-    "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout"
+    "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout",
+    "server/src/body/life.rs::eight_hours_alone_rotate_pastimes_spots_and_rooms_and_the_agent_never_stands_still_for_long"
    ],
    "vitest": [
     "tests/anim/suite.ts::${m.id} stays clear, continuous, on target and facing right",
@@ -17072,11 +17079,6 @@
    "id": "R7.3-32",
    "owner": "world-gates",
    "note": "Random-vs-nearest copy choice in life_start has no test."
-  },
-  {
-   "id": "R7.3-36",
-   "owner": "world-audit-server",
-   "note": "Server only plays idle between pastimes; no yawn/stretch or wandering is ever scheduled (stretch move exists in the kit only)."
   },
   {
    "id": "R7.3-37",
