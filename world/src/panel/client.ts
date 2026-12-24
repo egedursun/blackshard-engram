@@ -98,10 +98,10 @@ export function httpApi(fetcher: Fetch = (i, init) => fetch(i, init), base = "",
   };
   return {
     async session() {
-      const r = await fetcher(base + "/api/settings", { credentials: "same-origin" });
+      const r = await fetcher(base + "/api/session", { credentials: "same-origin" });
       if (r.status === 401) return false;
       if (!r.ok || !(r.headers.get("content-type") ?? "").includes("json")) throw await failure(r);
-      return true;
+      return ((await r.json()) as { signed_in?: boolean }).signed_in === true;
     },
     async connections() {
       const r = await fetcher(base + "/api/connections", { credentials: "same-origin" });

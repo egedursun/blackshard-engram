@@ -142,3 +142,27 @@ async fn a_foreign_origin_is_refused_for_http_and_the_screen_socket() {
         .unwrap();
     assert_eq!(mcp_from_browser.status(), 401);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_session_check_answers_200_whether_or_not_someone_is_signed_in() {
+    let w = start().await;
+    let (fake, c) = w.profile("Ev profili").await;
+    let anonymous = w.http.get(w.url("/api/session")).send().await.unwrap();
+    assert_eq!(anonymous.status(), 200);
+    assert_eq!(anonymous.json::<Value>().await.unwrap(), json!({ "signed_in": false }));
+    let stale = w.http.get(w.url("/api/session")).header("cookie", "engram_world=gone").send().await.unwrap();
+    assert_eq!(stale.status(), 200);
+    assert!(stale.headers().get("set-cookie").unwrap().to_str().unwrap().contains("Max-Age=0"));
+    assert_eq!(stale.json::<Value>().await.unwrap(), json!({ "signed_in": false }));
+    let login = w.login(c, &fake.key("k1", Some("p1"))).await;
+    let cookie = login.cookie.unwrap();
+    let signed = w
+        .http
+        .get(w.url("/api/session"))
+        .header("cookie", format!("engram_world={cookie}"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(signed.status(), 200);
+    assert_eq!(signed.json::<Value>().await.unwrap(), json!({ "signed_in": true }));
+}

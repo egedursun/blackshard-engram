@@ -197,6 +197,7 @@ function Messages() {
   const selected = usePanel((p) => p.state.selected);
   const older = usePanel((p) => p.state.olderOffset !== null);
   const loading = usePanel((p) => p.ui.loadingMessages);
+  const restoring = usePanel((p) => !p.ui.listReady && !p.ui.listError && p.state.selected === null && !p.state.waitingFresh && !p.state.query);
   const live = usePanel((p) => p.state.chat.answering !== null);
   const scroll = useStickToBottom(live);
   const pin = scroll.pin;
@@ -236,10 +237,13 @@ function Messages() {
               <OlderButton label={tr("older")} onClick={() => void c.loadOlder()} />
             </div>
           )}
-          {loading && ids.length === 0 ? (
-            <Delayed>
-              <ListSkeleton rows={4} lines={2} lead className="py-6" />
-            </Delayed>
+          {(loading || restoring) && ids.length === 0 ? (
+            <div data-loading-messages>
+              <span className="sr-only">{tr("restoring")}</span>
+              <Delayed ms={restoring ? 0 : 150}>
+                <ListSkeleton rows={4} lines={2} lead className="py-6" />
+              </Delayed>
+            </div>
           ) : selected === null && ids.length === 0 ? (
             <Fresh />
           ) : (

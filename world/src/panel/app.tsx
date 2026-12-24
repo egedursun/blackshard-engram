@@ -1,7 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { LangContext } from "../ui/i18n";
-import { Delayed, ListSkeleton } from "../ui/skeleton";
+import { BrandLoader } from "../ui/brand-loader";
+import { panelReady } from "../boot";
 import { Toaster } from "../ui/toast";
 import { cn } from "../ui/utils";
 import type { PanelController } from "./controller";
@@ -109,21 +110,29 @@ function Chat() {
   );
 }
 
+function Booting() {
+  const tr = useTr();
+  return (
+    <div data-booting className="grid flex-1 place-items-center px-6 pb-16">
+      <BrandLoader label={tr("booting")} />
+    </div>
+  );
+}
+
 function Body() {
+  const c = useController();
   const phase = usePanel((p) => p.state.phase);
   const connections = usePanel((p) => p.ui.connections);
   const local = usePanel((p) => p.ui.local);
-  if (phase === "checking")
-    return (
-      <div className="flex-1 px-4 pt-6">
-        <Delayed ms={250}>
-          <ListSkeleton rows={5} lines={2} />
-        </Delayed>
-      </div>
-    );
+  const joining = usePanel((p) => p.state.phase === "open" && p.state.world === null && p.state.socket !== "closed");
+  const waiting = phase === "checking" || (phase === "login" && connections.length === 0 && local === null);
+  useEffect(() => {
+    if (!waiting && !joining) panelReady(c.doc.defaultView);
+  }, [waiting, joining, c]);
+  if (waiting) return <Booting />;
   if (phase === "missing") return <Offline />;
   if (phase === "login") {
-    if (connections.length === 0) return local ? <FirstRun /> : local === false ? <NoConnections /> : null;
+    if (connections.length === 0) return local ? <FirstRun /> : <NoConnections />;
     return <Login />;
   }
   return <Chat />;
