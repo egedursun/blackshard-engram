@@ -470,6 +470,11 @@ impl Inner {
     }
 
     pub fn shut_down(&self) {
+        self.stop_all();
+        self.search.shutdown();
+    }
+
+    fn stop_all(&self) {
         self.voice_engine.shutdown();
         self.face_engine.shutdown();
         self.talk_engine.shutdown();
@@ -487,12 +492,12 @@ impl Inner {
         self.chat.grok_login.cancel();
         crate::tools::running::cancel_all();
         crate::tools::hook::wait_all(crate::tools::hook::drain_time());
-        self.search.shutdown();
     }
 
     #[cfg(test)]
     pub fn release_files(&self) {
-        self.shut_down();
+        self.stop_all();
+        self.search.close_down();
         crate::collective::wait_stopped(None, std::time::Duration::from_secs(10));
         if let Ok(memory) = Connection::open_in_memory() {
             *lock(&self.registry) = memory;
