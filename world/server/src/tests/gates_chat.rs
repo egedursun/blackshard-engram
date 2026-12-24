@@ -912,7 +912,7 @@ async fn health_tells_each_connections_hook_link() {
     let (fake, a) = w.profile("ev").await;
     let (plain, b, _) = w.unhooked("iş").await;
     let health = || async {
-        let answer = w.http.get(w.url("/health")).send().await.unwrap();
+        let answer = w.http.get(w.url("/health")).header(crate::rules::ADMIN_HEADER, w.admin()).send().await.unwrap();
         assert_eq!(answer.status(), 200);
         let body: Value = answer.json().await.unwrap();
         let hooks: BTreeMap<i64, String> = body["connections"]
