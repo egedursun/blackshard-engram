@@ -7,10 +7,10 @@ import { fade, fxMat } from "./glow";
 import { BRAND, CUES } from "../scene/theme";
 
 export const CAPSULE = {
-  arc: 0.55,
-  arcPerMeter: 0.12,
+  arc: 0.32,
+  arcPerMeter: 0.07,
   open: 0.7,
-  hover: 0.38,
+  hover: 0.16,
   spin: 9,
   blue: BRAND.cyan,
   green: CUES.done,
@@ -18,8 +18,10 @@ export const CAPSULE = {
   minPx: 20,
   trail: 16,
   trailStep: 0.011,
-  speed: 6,
-  minFlight: 0.6,
+  flight: 1.2,
+  perMeter: 0.05,
+  maxFlight: 1.6,
+  via: 0.55,
 };
 
 export type Flight = { color: "blue" | "green"; from: string; to: string; start: number; duration: number; tube?: Vec3 | null };
@@ -27,7 +29,7 @@ export type Flight = { color: "blue" | "green"; from: string; to: string; start:
 export type FlightState = { visible: boolean; p: THREE.Vector3; open: number; spin: number; arrived: boolean };
 
 export function flightSeconds(a: Vec3, b: Vec3): number {
-  return Math.max(CAPSULE.minFlight, Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / CAPSULE.speed);
+  return Math.min(CAPSULE.maxFlight, CAPSULE.flight + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) * CAPSULE.perMeter);
 }
 
 function headOf(frames: Map<string, ActorFrame>, name: string): THREE.Vector3 | null {
@@ -44,19 +46,29 @@ export function flightAt(f: Flight, frames: Map<string, ActorFrame>, t: number):
   const dt = t - f.start;
   const hidden: FlightState = { visible: false, p: new THREE.Vector3(), open: 0, spin: 0, arrived: false };
   if (dt < 0 || dt > f.duration + CAPSULE.open) return hidden;
-  const sender = f.color === "green" ? handOf(frames, f.from) : f.tube ? new THREE.Vector3(...f.tube) : handOf(frames, f.from);
+  const hand = handOf(frames, f.from);
   const head = headOf(frames, f.to);
-  if (!sender || !head) return hidden;
-  const target = f.color === "blue" && f.tube ? handOf(frames, f.to) ?? head : f.tube && f.color === "green" ? new THREE.Vector3(...f.tube) : head.clone().add(new THREE.Vector3(0, CAPSULE.hover, 0));
+  if (!hand || !head) return hidden;
+  const tube = f.tube ? new THREE.Vector3(...f.tube) : null;
+  const sender = f.color === "blue" && tube ? tube : hand;
+  const target = head.clone().add(new THREE.Vector3(0, CAPSULE.hover, 0));
   if (dt >= f.duration) {
     const k = (dt - f.duration) / CAPSULE.open;
     return { visible: true, p: target, open: smooth(k), spin: dt * CAPSULE.spin, arrived: true };
   }
   const k = smooth(dt / f.duration);
-  const p = sender.clone().lerp(target, k);
-  const dist = sender.distanceTo(target);
-  p.y += Math.sin(k * Math.PI) * (CAPSULE.arc + dist * CAPSULE.arcPerMeter);
-  return { visible: true, p, open: 0, spin: dt * CAPSULE.spin * 0.4, arrived: false };
+  if (f.color === "green" && tube) {
+    const mid = CAPSULE.via;
+    const leg = k < mid ? arcPoint(hand, tube, k / mid) : arcPoint(tube, target, (k - mid) / (1 - mid));
+    return { visible: true, p: leg, open: 0, spin: dt * CAPSULE.spin * 0.4, arrived: false };
+  }
+  return { visible: true, p: arcPoint(sender, target, k), open: 0, spin: dt * CAPSULE.spin * 0.4, arrived: false };
+}
+
+function arcPoint(a: THREE.Vector3, b: THREE.Vector3, k: number): THREE.Vector3 {
+  const p = a.clone().lerp(b, k);
+  p.y += Math.sin(k * Math.PI) * (CAPSULE.arc + a.distanceTo(b) * CAPSULE.arcPerMeter);
+  return p;
 }
 
 type Pod = { group: THREE.Group; body: THREE.Group; left: THREE.Mesh; right: THREE.Mesh; band: THREE.Mesh; flash: THREE.Mesh; trail: THREE.Mesh[]; color: string };

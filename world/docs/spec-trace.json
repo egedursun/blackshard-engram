@@ -2771,7 +2771,8 @@
    ],
    "vitest": [
     "tests/anim/feed.test.ts::capsules become flights between the agent and the robot, through the station tube when the agent is there",
-    "tests/live/screen.test.ts::a robot's green capsule flies to the agent and the blue one leaves from the station tube"
+    "tests/live/screen.test.ts::a robot's green capsule flies to the agent and the blue one leaves from the station tube",
+    "tests/anim/robots.test.ts::flies every capsule on a calm arc and lands it over the receiver's head, through the station tube when there is one"
    ],
    "status": "OK"
   },
@@ -2835,7 +2836,8 @@
    "vitest": [
     "tests/anim/robots.test.ts::flies a blue capsule from the agent to the robot and a green one back, opening over the head",
     "tests/live/screen.test.ts::a robot's green capsule flies to the agent and the blue one leaves from the station tube",
-    "tests/anim/feed.test.ts::capsules become flights between the agent and the robot, through the station tube when the agent is there"
+    "tests/anim/feed.test.ts::capsules become flights between the agent and the robot, through the station tube when the agent is there",
+    "tests/anim/robots.test.ts::flies every capsule on a calm arc and lands it over the receiver's head, through the station tube when there is one"
    ],
    "status": "OK"
   },
@@ -15911,7 +15913,8 @@
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
     "tests/anim/robots.test.ts::flies a blue capsule from the agent to the robot and a green one back, opening over the head",
-    "tests/anim/feed.test.ts::capsules become flights between the agent and the robot, through the station tube when the agent is there"
+    "tests/anim/feed.test.ts::capsules become flights between the agent and the robot, through the station tube when the agent is there",
+    "tests/anim/robots.test.ts::flies every capsule on a calm arc and lands it over the receiver's head, through the station tube when there is one"
    ],
    "status": "PARTIAL",
    "note": "The green report capsule event (also without a wait) and the flight/open over the head are tested; the agent_wait move's own spinning capsule over the head is not checked."
@@ -15963,7 +15966,8 @@
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
     "tests/anim/robots.test.ts::flies a blue capsule from the agent to the robot and a green one back, opening over the head",
-    "tests/anim/feed.test.ts::capsules become flights between the agent and the robot, through the station tube when the agent is there"
+    "tests/anim/feed.test.ts::capsules become flights between the agent and the robot, through the station tube when the agent is there",
+    "tests/anim/robots.test.ts::flies every capsule on a calm arc and lands it over the receiver's head, through the station tube when there is one"
    ],
    "status": "OK"
   },
@@ -15989,7 +15993,8 @@
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
     "tests/anim/robots.test.ts::flies a blue capsule from the agent to the robot and a green one back, opening over the head",
-    "tests/anim/feed.test.ts::capsules become flights between the agent and the robot, through the station tube when the agent is there"
+    "tests/anim/feed.test.ts::capsules become flights between the agent and the robot, through the station tube when the agent is there",
+    "tests/anim/robots.test.ts::flies every capsule on a calm arc and lands it over the receiver's head, through the station tube when there is one"
    ],
    "status": "OK"
   },
