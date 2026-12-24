@@ -54,7 +54,7 @@ function Stat({ label, value, hint, muted = false }: { label: string; value: str
   return (
     <div className="min-w-0">
       <dt className="text-[11px] text-muted-foreground">{label}</dt>
-      <dd className={cn("truncate text-[13px] font-medium", muted ? "text-muted-foreground" : "text-foreground")} title={hint ? `${value} · ${hint}` : value}>
+      <dd className={cn("text-[13px] font-medium [overflow-wrap:anywhere]", muted ? "text-muted-foreground" : "text-foreground")} title={hint ? `${value} · ${hint}` : value}>
         {value}
         {hint && <span className="font-normal text-muted-foreground"> · {hint}</span>}
       </dd>
@@ -82,7 +82,7 @@ function SpecterPanel({ specter, seed }: { specter: Seen; seed: string }) {
             <PrestigeBadge prestige={specter.prestige} className="shrink-0" />
           </div>
           {about && <p className="mt-1 text-[12.5px] leading-[1.5] text-foreground/80">{about}</p>}
-          <dl className="mt-1.5 grid grid-cols-[auto_auto_minmax(0,1fr)] gap-x-5 gap-y-1 max-sm:grid-cols-1">
+          <dl className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1">
             <Stat label={I.price} value={price(specter.price_per_reply_credits)} />
             <Stat label={I.model} value={specter.model ?? I.unknownModel} muted={!specter.model} />
             <Stat label={I.workspace} value={specter.workspace ? I.workspaceOn : I.workspaceOff} hint={specter.workspace ? I.workspaceOnHint : I.workspaceOffHint} />
@@ -158,7 +158,7 @@ function PersonView({ person, order, animate, open, onToggle }: { person: Person
           </p>
         </div>
         {reachable && !open && (
-          <span className="flex shrink-0 items-center gap-1 max-sm:hidden" aria-label={I.specters}>
+          <span className="hidden shrink-0 items-center gap-1 @[34rem]:flex" aria-label={I.specters}>
             {person.specters.slice(0, SHOWN).map((s) => (
               <SpecterChip key={s.id} specter={s} />
             ))}
@@ -208,7 +208,7 @@ export function InspectFrame({ step }: { step: FrameStep }) {
   const openId = chosen === undefined ? firstOpen : chosen;
   if (!running && !people) return null;
   return (
-    <section data-engram-frame="inspect" aria-label={I.title} className="max-w-2xl rounded-2xl bg-background/30 px-3 pt-2.5 pb-0.5 ring-1 ring-inset ring-border/60">
+    <section data-engram-frame="inspect" aria-label={I.title} className="@container max-w-2xl rounded-2xl bg-background/30 px-3 pt-2.5 pb-0.5 ring-1 ring-inset ring-border/60">
       <p className="flex items-center gap-2 px-0.5 pb-1 text-[12px] text-muted-foreground">
         <ScanSearch className={cn("size-3.5 text-brand-lavender", running && "animate-pulse motion-reduce:animate-none")} aria-hidden="true" />
         <span className="font-medium text-foreground/90">{I.title}</span>
