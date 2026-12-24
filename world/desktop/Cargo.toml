@@ -20,6 +20,7 @@ path = "src/main.rs"
 [features]
 probe = []
 keychain = ["engram-world-server/keychain"]
+updater-e2e = []
 
 [build-dependencies]
 resvg = { version = "0.51", default-features = false }
@@ -75,3 +76,9 @@ opt-level = 3
 
 [profile.dev.package.png]
 opt-level = 3
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+strip = true

@@ -1,4 +1,4 @@
-import { ACTIVITIES, TOOLS, baseId } from "../names";
+import { ACTIVITIES, TOOLS, baseId, worldTool } from "../names";
 
 export type Lang = "tr" | "en";
 export type Phrase = { tr: string; en: string };
@@ -25,6 +25,7 @@ export const TOOL_GROUPS = {
   dna: { tr: "DNA'sını inceliyor", en: "Studying its DNA" },
   quiet: { tr: "Sessizce düşünüyor", en: "Thinking quietly" },
   history: { tr: "Eski sohbetlere bakıyor", en: "Looking back at old chats" },
+  world: { tr: "Evrendeki hayatıyla ilgileniyor", en: "Looking after its life in the world" },
   engrams: { tr: "Başka engramlarla görüşüyor", en: "Talking with other engrams" },
   service: { tr: "Bir hizmeti kullanıyor", en: "Using an outside service" },
 } satisfies Record<string, Phrase>;
@@ -53,12 +54,13 @@ const GROUP_OF: [RegExp, ToolGroup][] = [
   [/^dna_/, "dna"],
   [/^stay_silent$/, "quiet"],
   [/^chat_history$/, "history"],
+  [/^(live|activity)$/, "world"],
   [/^engram_/, "engrams"],
   [/^external_mcp$/, "service"],
 ];
 
 export function toolGroup(id: string): ToolGroup | null {
-  const base = baseId(id);
+  const base = worldTool(id) ?? baseId(id);
   for (const [re, group] of GROUP_OF) if (re.test(base)) return group;
   return null;
 }

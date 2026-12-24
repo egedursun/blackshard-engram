@@ -31,7 +31,7 @@ export function ConfirmStop({ pending, onClose }: { pending: Pending | null; onC
         <AlertDialogFooter>
           <AlertDialogCancel disabled={action.busy}>{L.keep}</AlertDialogCancel>
           <AlertDialogAction
-            className="bg-destructive text-white hover:bg-destructive/90"
+            className="bg-destructive-deep text-white hover:bg-destructive-deep/90"
             disabled={action.busy}
             onClick={(e) => {
               e.preventDefault();

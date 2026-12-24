@@ -538,6 +538,7 @@ function hackerMove(id: string): MoveDef {
         const d = rollShift(plan.work.heading, id, rollOf(id, phase === "loop" ? lt : 0));
         return work(ctx, shift(g, d.dx, d.dy), lt, phase === "loop" ? info.cycle : 0);
       });
+      if (phase === "loop") tuck(f, id, t);
       if (phase === "exit") {
         const d = rollShift(plan.work.heading, id, rollAt(id, phase, t, HACK.exit, info.cut, info.stopped));
         shift(f, d.dx, d.dy);
@@ -546,6 +547,17 @@ function hackerMove(id: string): MoveDef {
       return f;
     },
   };
+}
+
+export const TUCK = { lift: 0.06, window: 0.12, full: 0.1, open: 0.07 };
+
+function tuck(f: Frame, id: string, t: number): void {
+  const k = clamp01(Math.abs(rollOf(id, t + TUCK.window) - rollOf(id, t - TUCK.window)) / TUCK.full) * ramp(t, 0, TUCK.open);
+  if (k <= 0) return;
+  for (const side of ["L", "R"] as const) {
+    const foot = f.feet[side];
+    if (foot) f.feet[side] = { ...foot, p: [foot.p[0], foot.p[1] + TUCK.lift * smooth(k), foot.p[2] - 0.04 * smooth(k)] };
+  }
 }
 
 export const UNWIND = { cut: 0.42, exit: 0.2, high: 1.15, highVia: [0.5, 1.2, 0.5] as Vec3 };

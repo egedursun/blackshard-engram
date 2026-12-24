@@ -533,7 +533,7 @@ function Stages({ at }: { at: number }) {
             <span
               className={cn(
                 "grid size-6 shrink-0 place-items-center rounded-full text-[11.5px] font-semibold tabular-nums ring-1 ring-inset transition-colors",
-                state === "done" ? "bg-success/15 text-success ring-success/30" : state === "current" ? "bg-brand-violet text-white ring-brand-violet shadow-[0_0_0_4px_color-mix(in_oklab,var(--brand-violet)_18%,transparent)]" : "bg-background/60 text-muted-foreground ring-border",
+                state === "done" ? "bg-success/15 text-success ring-success/30" : state === "current" ? "bg-primary-from text-primary-foreground ring-primary-from shadow-[0_0_0_4px_color-mix(in_oklab,var(--brand-violet)_18%,transparent)]" : "bg-background/60 text-muted-foreground ring-border",
               )}
             >
               {state === "done" ? <Check className="size-3.5" strokeWidth={3} aria-hidden="true" /> : i + 1}

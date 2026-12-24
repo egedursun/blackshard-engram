@@ -203,6 +203,7 @@ export const AgentWork = memo(function AgentWork({ job, live, text = "", childre
         input: r.input,
         result: r.result,
         shortened: r.shortened,
+        summary: r.summary ?? null,
         icon: toolIcon(r.name),
       })),
     [records, lang],

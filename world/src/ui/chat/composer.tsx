@@ -66,7 +66,7 @@ function Recording({ mic }: { mic: Dictation }) {
       <button type="button" data-action="discard-recording" onClick={mic.onDiscard} aria-label={mic.labels.discard} title={mic.labels.discard} className="grid size-9 cursor-pointer place-items-center rounded-full text-muted-foreground ring-1 ring-inset ring-border outline-none transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring">
         <X className="size-4" aria-hidden="true" />
       </button>
-      <button type="button" data-action="send-recording" onClick={mic.onSend} aria-label={mic.labels.send} title={mic.labels.send} className="grid size-9 cursor-pointer place-items-center rounded-full bg-gradient-to-br from-brand-violet to-brand-cyan text-white outline-none transition-[filter] hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring">
+      <button type="button" data-action="send-recording" onClick={mic.onSend} aria-label={mic.labels.send} title={mic.labels.send} className="grid size-9 cursor-pointer place-items-center rounded-full bg-gradient-to-br from-primary-from to-primary-to text-primary-foreground outline-none transition-[filter] hover:from-primary-hover-from hover:to-primary-hover-to focus-visible:ring-2 focus-visible:ring-ring">
         <Check className="size-4" aria-hidden="true" />
       </button>
     </div>
@@ -277,8 +277,8 @@ export function Composer({
               disabled={!canSend}
               aria-label={running ? labels.queue : labels.send}
               className={cn(
-                "grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl text-white outline-none transition-[filter,scale,background-color] duration-150 hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring active:scale-95 disabled:cursor-not-allowed disabled:bg-none disabled:bg-accent disabled:text-muted-foreground disabled:hover:brightness-100 disabled:active:scale-100",
-                running ? "bg-secondary text-secondary-foreground ring-1 ring-inset ring-border hover:bg-accent" : "bg-gradient-to-br from-brand-violet to-brand-cyan shadow-[0_8px_20px_-10px_var(--brand-violet)]",
+                "grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl text-primary-foreground outline-none transition-[filter,scale,background-color] duration-150 focus-visible:ring-2 focus-visible:ring-ring active:scale-95 disabled:cursor-not-allowed disabled:bg-none disabled:bg-accent disabled:text-muted-foreground disabled:active:scale-100",
+                running ? "bg-secondary text-secondary-foreground ring-1 ring-inset ring-border hover:bg-accent" : "bg-gradient-to-br from-primary-from to-primary-to shadow-[0_8px_20px_-10px_var(--brand-violet)] hover:from-primary-hover-from hover:to-primary-hover-to",
               )}
             >
               {running ? <ListPlus className="size-[18px]" aria-hidden="true" /> : <ArrowUp className="size-[18px]" aria-hidden="true" />}

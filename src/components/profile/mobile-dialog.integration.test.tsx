@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { emit } from "@tauri-apps/api/event";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test } from "vitest";
 
@@ -33,5 +34,22 @@ describe("the phone dialog", () => {
     fireEvent.click(buttons[buttons.length - 1]);
     await waitFor(() => expect(backend.called("mobile_unpair")).toHaveLength(1));
     await waitFor(() => expect(screen.queryByText("Android · Chrome")).toBeNull());
+  });
+
+  test("a new development tunnel brings a new code, so a code never names a tunnel that is gone", async () => {
+    const backend = await collectiveBackend({}, "sync=on");
+    let tunnel: string | null = "old-name.trycloudflare.com";
+    backend.on("mobile_overview", () => ({ devices: [], mode: "local", keychain: true, managed: "off", tunnel }));
+    render(<MobileDialog open onClose={() => undefined} />);
+    await waitFor(() => expect(backend.called("mobile_invite")).toHaveLength(1));
+    tunnel = null;
+    await act(() => emit("mobile://changed", null));
+    await waitFor(() => expect(backend.called("mobile_invite")).toHaveLength(2));
+    tunnel = "new-name.trycloudflare.com";
+    await act(() => emit("mobile://changed", null));
+    await waitFor(() => expect(backend.called("mobile_invite")).toHaveLength(3));
+    await act(() => emit("mobile://changed", null));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(backend.called("mobile_invite")).toHaveLength(3);
   });
 });

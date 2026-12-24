@@ -4,9 +4,9 @@ import { smooth } from "./sequence";
 import { DIM } from "../character/rig";
 
 export const GAIT_IK = {
-  stride: 1.2,
-  stance: 0.58,
-  front: 0.3,
+  stride: 1.5,
+  stance: 0.5,
+  front: 0.34,
   heel: 0.085,
   lift: 0.07,
   width: 0.105,
@@ -16,12 +16,13 @@ export const GAIT_IK = {
   rollFrom: 0.55,
   ramp: 0.5,
   rampMin: 0.25,
-  topSpeed: 3.0,
+  topSpeed: 2.15,
+  glide: 0.15,
   speed: 2.0,
   maxStep: 1.0,
   startPhase: 0.3,
-  lead: 0.02,
-  settle: 0.06,
+  lead: 0,
+  settle: 0.03,
   land: 0.97,
   minStep: 0.4,
   rampIn: 0.45,
@@ -31,7 +32,7 @@ export const GAIT_IK = {
   release: 0.8,
   catch: 0.55,
   window: 5,
-  longer: 0.062,
+  coast: 0.35,
 };
 
 export type TrackPoint = { x: number; y: number; heading: number };
@@ -41,8 +42,12 @@ const SOLE_Y = -0.061;
 const HEEL_Z = -0.06;
 const TOE_Z = 0.15;
 
-function ease(x: number): number {
-  return x < 0.5 ? 2 * x * x : 1 - 2 * (1 - x) * (1 - x);
+function glide(x: number): number {
+  const a = GAIT_IK.glide;
+  const v = 1 / (1 - a);
+  if (x < a) return (v * x * x) / (2 * a);
+  if (x > 1 - a) return 1 - (v * (1 - x) * (1 - x)) / (2 * a);
+  return v * (x - a / 2);
 }
 
 function clamp01(v: number): number {
@@ -73,7 +78,7 @@ export function stepScale(d: number, length: number): number {
   return G.minStep + (1 - G.minStep) * smooth(clamp01(a));
 }
 
-export type PhaseMap = { phi(d: number): number; dist(phi: number): number; scale(d: number): number; start: number; end: number | null; length: number };
+export type PhaseMap = { phi(d: number): number; dist(phi: number): number; scale(d: number): number; start: number; end: number | null; length: number; prior?: PhaseMap; settled?: number };
 
 const maps = new Map<string, PhaseMap>();
 
@@ -131,10 +136,10 @@ export function phaseMap(length: number, from = 0, speed?: Speed): PhaseMap {
     const p0 = exit ? base(from) : lead;
     const p1 = base(length);
     const window = exit ? Math.max(1e-6, length - from) : Math.min(length, G.window);
-    const least = Math.ceil(p0 + 0.2 - 1e-9);
-    const up = Math.max(least, Math.ceil(p1 - lift - 1e-9));
-    const down = Math.max(least, Math.floor(p1 - lift));
-    end = (!exit && p1 - (down + lift) <= G.longer * window ? down : up) + lift;
+    const least = exit ? Math.ceil(2 * p0 - 1e-9) / 2 : Math.ceil(2 * (p0 + 0.2) - 1e-9) / 2;
+    const up = Math.max(least, Math.ceil(2 * (p1 - lift) - 1e-9) / 2);
+    const down = Math.max(least, Math.floor(2 * (p1 - lift)) / 2);
+    end = (exit && p1 - (down + lift) <= G.coast ? down : up) + lift;
     const extra = end - p1;
     const c0 = length - window;
     phi = (d) => (d <= c0 ? base(d) : base(d) + extra * smooth(clamp01((d - c0) / window)));
@@ -143,9 +148,11 @@ export function phaseMap(length: number, from = 0, speed?: Speed): PhaseMap {
     phi,
     dist: (p) => invert(phi, p, exit ? from - 3 : 0, finite ? length : Math.max(from, 0) + 1e4),
     scale,
-    start: exit ? -Infinity : lead,
+    start: lead,
     end,
     length,
+    prior: exit ? phaseMap(Infinity) : undefined,
+    settled: exit ? base(from) + 1 - G.stance : undefined,
   };
   if (maps.size > 2000) maps.clear();
   maps.set(key, map);
@@ -181,8 +188,9 @@ function plantAt(track: Track, map: PhaseMap, strike: number, side: 1 | -1): Pla
     const p = track.at(track.length);
     return { ...lateral(p), heading: p.heading, kind: "end" };
   }
-  const d = map.dist(strike);
-  const ahead = d + G.front * map.scale(d);
+  const use = map.prior && map.settled !== undefined && strike < map.settled ? map.prior : map;
+  const d = use.dist(strike);
+  const ahead = d + G.front * use.scale(d);
   const p = track.at(Number.isFinite(track.length) ? Math.min(ahead, track.length) : ahead);
   return { ...lateral(p), heading: p.heading, kind: "step" };
 }
@@ -213,7 +221,16 @@ function footWorld(track: Track, map: PhaseMap, phi: number, offset: number, sid
     return { x: plant.x + fx * off.z, y: off.y, z: plant.y + fz * off.z, heading: plant.heading, toe: theta, weight: plant.kind === "end" ? 1 : 1 - smooth((k - G.release) / (1 - G.release)) };
   }
   const prev = plantAt(track, map, strike, side);
-  const next = plantAt(track, map, strike + 1, side);
+  let next = plantAt(track, map, strike + 1, side);
+  if (next.kind === "end" && map.prior && map.settled !== undefined && strike + G.stance < map.settled - (1 - G.stance)) {
+    const natural = plantAt(track, map.prior, strike + 1, side);
+    const from = map.settled - (1 - G.stance);
+    const w = smooth(clamp01((phi - from) / Math.max(1e-6, strike + 1 - from)));
+    let dh = (next.heading - natural.heading) % (Math.PI * 2);
+    if (dh > Math.PI) dh -= Math.PI * 2;
+    if (dh < -Math.PI) dh += Math.PI * 2;
+    next = { x: natural.x + (next.x - natural.x) * w, y: natural.y + (next.y - natural.y) * w, heading: natural.heading + dh * w, kind: "end" };
+  }
   const began = strike + G.stance;
   const late = prev.kind === "start" && began < map.start;
   const k = late ? clamp01((phi - map.start) / Math.max(1e-6, strike + 1 - map.start)) : (u - G.stance) / (1 - G.stance);
@@ -223,7 +240,7 @@ function footWorld(track: Track, map: PhaseMap, phi: number, offset: number, sid
   const b = strikeOffset(landTheta);
   const az = a.z;
   const bz = b.z;
-  const e = ease(clamp01((k - G.lead) / (1 - G.lead - G.settle)));
+  const e = glide(clamp01((k - G.lead) / (1 - G.lead - G.settle)));
   const start = { x: prev.x + Math.sin(prev.heading) * az, z: prev.y + Math.cos(prev.heading) * az };
   const end = { x: next.x + Math.sin(next.heading) * bz, z: next.y + Math.cos(next.heading) * bz };
   let dh = (next.heading - prev.heading) % (Math.PI * 2);

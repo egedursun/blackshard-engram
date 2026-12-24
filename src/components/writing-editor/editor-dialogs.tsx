@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import type { PendingImport } from "@/components/writing-editor/use-file-import";
 
-const DESTRUCTIVE = "bg-none bg-destructive text-white shadow-none hover:bg-destructive/90 hover:brightness-100";
+const DESTRUCTIVE = "bg-none bg-destructive-deep text-white shadow-none hover:bg-destructive-deep/90 hover:brightness-100";
 
 export function ConfirmDialog({
   open,

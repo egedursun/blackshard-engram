@@ -49,6 +49,10 @@ Yardımcı süreç betikleri sabitlenmiş kaynakları indirir, derler ve sonuçl
 
 Önizleme ve örnek verileri yalnızca geliştirme kipinde bulunur; üretim derlemelerinde bunlardan hiçbiri yoktur.
 
+## Geliştirme tüneliyle telefon
+
+Geliştirme derlemeleri telefonu yerel bir WebSocket üzerinden de dinler ve `cloudflared` kuruluysa ona bir Cloudflare quick tunnel açar; böylece UDP engelli olsa bile telefon bilgisayara her ağdan ulaşabilir. Durumu sistemin geçici klasöründedir (`blackshard-devtunnel-<port>.json` ve `.log`). Eşleştirme kodu tünelin adresini ancak ad çözümlendikten sonra taşır. Uygulama her tüneli 20 saniyede bir denetler: Cloudflare tüneli düşürdüyse (günlükte "Tunnel not found"), adı artık çözümlenmiyorsa ya da `cloudflared` kapandıysa o `cloudflared`'ı durdurur, yeni bir tünel açar ve yeni bir kod gösterir; aynı port için fazladan çalışan `cloudflared` süreçleri ve artık hiçbir profilin kullanmadığı portların tünelleri de durdurulur. Yayın derlemelerinde tünel yoktur.
+
 ## Kurallar
 
 - **Kodda yorum yok.** Anlamı adlar, tipler ve küçük işlevler taşır. Belgeler `docs/` klasöründedir.

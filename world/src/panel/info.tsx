@@ -164,7 +164,7 @@ function Intro() {
               <li key={step.key} className="flex flex-col items-center px-3 text-center">
                 <span className="relative grid size-12 place-items-center rounded-full bg-background text-brand-lavender shadow-[0_0_26px_-6px_color-mix(in_oklab,var(--brand-violet)_90%,transparent)] ring-1 ring-inset ring-brand-violet/45">
                   <step.icon className="size-5" aria-hidden="true" />
-                  <span className="absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full bg-gradient-to-br from-brand-violet to-brand-cyan text-[10.5px] font-semibold text-white">{i + 1}</span>
+                  <span className="absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full bg-gradient-to-br from-primary-from to-primary-to text-[10.5px] font-semibold text-primary-foreground">{i + 1}</span>
                 </span>
                 <span className="mt-4 block text-[14.5px] font-semibold text-foreground">{x.flow[step.key].title}</span>
                 <span className="mt-1.5 block text-[12.5px] leading-5 text-muted-foreground">{x.flow[step.key].body}</span>
@@ -302,7 +302,7 @@ function Guide() {
               <li key={step.key} className="flex flex-col items-center px-2 text-center">
                 <span className="relative grid size-12 place-items-center rounded-full bg-background text-brand-lavender shadow-[0_0_26px_-6px_color-mix(in_oklab,var(--brand-violet)_90%,transparent)] ring-1 ring-inset ring-brand-violet/45">
                   <step.icon className="size-5" aria-hidden="true" />
-                  <span className="absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full bg-gradient-to-br from-brand-violet to-brand-cyan text-[10.5px] font-semibold text-white">{i + 1}</span>
+                  <span className="absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full bg-gradient-to-br from-primary-from to-primary-to text-[10.5px] font-semibold text-primary-foreground">{i + 1}</span>
                 </span>
                 <span className="mt-4 block text-[14px] font-semibold text-foreground">{g.journey[step.key].title}</span>
                 <span className="mt-1 block text-[12.5px] leading-5 text-muted-foreground">{g.journey[step.key].body}</span>
