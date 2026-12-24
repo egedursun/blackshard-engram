@@ -94,6 +94,26 @@ describe("walk contact", () => {
     expect(worst).toBeLessThan(KNEE_PASSING);
   });
 
+  it("takes steps more often when the walk is faster", () => {
+    const lifts = (seconds: number) => {
+      const actor = new Actor({ start: { x: 0, y: 0, heading: 0 } });
+      actor.push({ type: "actor_move", start: 0, duration: seconds, path: [{ x: 0, y: 0 }, { x: 0, y: 6 }] });
+      let n = 0;
+      let up = false;
+      for (let k = 0; k <= Math.ceil(seconds * FPS); k++) {
+        const s = actor.at(k / FPS);
+        const y = new THREE.Vector3().setFromMatrixPosition(s.skeleton["foot.L"]).y;
+        if (y > 0.1 && !up) n++;
+        up = y > 0.1;
+      }
+      return n / seconds;
+    };
+    const slow = lifts(6);
+    const fast = lifts(2.6);
+    expect(fast).toBeGreaterThan(slow * 1.2);
+    expect(fast * 2.6).toBeLessThan(slow * 6);
+  });
+
   it("ends a walk on both feet side by side so the next pose does not slide them", () => {
     const frames = actorWalk([{ x: 0, y: 0 }, { x: 0, y: 3.3 }], 0);
     const last = frames[frames.length - 1];
