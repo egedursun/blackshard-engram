@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { C, mat, shared, type V3 } from "../kit";
+import { mat, shared, type V3 } from "../kit";
 import { TONES } from "../../scene/theme";
 
 export type Inst = { p: V3; r?: V3; s?: V3 };
@@ -138,7 +138,10 @@ export function band(r: number, h: number, t: number, seg = 40): THREE.BufferGeo
   ], seg);
 }
 
-export const GLASS_PANEL = () => mat(C.glass, { opacity: 0.28, rough: 0.08 });
+export const SMOKED_GLASS = { opacity: 0.3 };
+export const GLASS_PANEL = () => mat(TONES.parts.smokedGlass, { opacity: SMOKED_GLASS.opacity, rough: 0.08 });
+export const PROJECTION = { opacity: 0.85 };
+export const projectionBack = () => mat(TONES.holo.backdrop, { opacity: PROJECTION.opacity, rough: 0.2, side: THREE.BackSide, depthWrite: false });
 export const clearGlass = () => mat(TONES.parts.clearGlass, { opacity: 0.2, rough: 0.05, side: THREE.DoubleSide });
 export const screenMat = () => mat(TONES.parts.screen, { rough: 0.22, emissive: TONES.parts.screenGlow, glow: 0.55 });
 export const glowMat = (color: string) => mat(color, { rough: 0.4, glow: 1.4 });
