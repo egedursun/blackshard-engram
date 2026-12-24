@@ -12,7 +12,7 @@ import * as workshop from "./workshop";
 
 export const KITS: Kit[] = [general, robots, library, review, command, workshop, meeting, salon, priv, corridor].flatMap((g) => g.KITS);
 
-export const MOVES: MoveDef[] = KITS.flatMap((k) => (k.face ? k.moves.map((m) => Object.assign(m, { face: k.face })) : k.moves));
+export const MOVES: MoveDef[] = KITS.flatMap((k) => (k.face ? k.moves.map((m) => Object.assign(m, { face: k.face, open: k.open, upright: k.upright })) : k.moves));
 
 const byId = new Map(MOVES.map((m) => [m.id, m]));
 const byKind = new Map(KITS.map((k) => [k.kind, k]));
