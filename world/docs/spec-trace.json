@@ -5710,7 +5710,7 @@
      "has": "pub fn affects"
     },
     {
-     "at": "server/src/rules.rs:547",
+     "at": "server/src/rules.rs:627",
      "has": "pub const NONE_AFFECTED"
     }
    ],
@@ -6940,7 +6940,7 @@
      "has": "fn new_act"
     },
     {
-     "at": "server/src/rules.rs:546",
+     "at": "server/src/rules.rs:626",
      "has": "pub const SELF_SOURCE"
     }
    ],
@@ -7637,7 +7637,7 @@
      "has": "actors.insert("
     },
     {
-     "at": "server/src/rules.rs:507",
+     "at": "server/src/rules.rs:587",
      "has": "pub const AGENT_HOME"
     }
    ],
@@ -9100,7 +9100,7 @@
      "has": "pub fn after"
     },
     {
-     "at": "server/src/rules.rs:568",
+     "at": "server/src/rules.rs:648",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -10011,7 +10011,7 @@
      "has": "pub(crate) async fn caller"
     },
     {
-     "at": "server/src/rules.rs:501",
+     "at": "server/src/rules.rs:581",
      "has": "pub const META_JOB"
     }
    ],
@@ -10797,7 +10797,7 @@
      "has": "pub fn set_wake"
     },
     {
-     "at": "server/src/rules.rs:568",
+     "at": "server/src/rules.rs:648",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -10944,7 +10944,7 @@
      "has": "pub fn pack_messages"
     },
     {
-     "at": "server/src/store.rs:707",
+     "at": "server/src/store.rs:715",
      "has": "params![conversation_id, role,"
     }
    ],
@@ -11242,7 +11242,7 @@
      "has": "CREATE TABLE hook_events ("
     },
     {
-     "at": "server/src/store.rs:562",
+     "at": "server/src/store.rs:574",
      "has": "pub fn prune_events"
     },
     {
@@ -11267,19 +11267,19 @@
    "text": "The schema version is kept; migrations run at open, in order, after a backup; a failed one leaves the version.",
    "impl": [
     {
-     "at": "server/src/db.rs:504",
+     "at": "server/src/db.rs:516",
      "has": "pub fn migrate"
     },
     {
-     "at": "server/src/db.rs:330",
+     "at": "server/src/db.rs:338",
      "has": "pub const MIGRATIONS"
     },
     {
-     "at": "server/src/db.rs:519",
+     "at": "server/src/db.rs:531",
      "has": "prune_backups(path, KEPT_BACKUPS);"
     },
     {
-     "at": "server/src/rules.rs:495",
+     "at": "server/src/rules.rs:575",
      "has": "pub const KEPT_BACKUPS"
     }
    ],
@@ -11304,7 +11304,7 @@
      "has": "struct Copy"
     },
     {
-     "at": "server/src/store.rs:494",
+     "at": "server/src/store.rs:502",
      "has": "pub fn unbody_running"
     },
     {
@@ -11331,7 +11331,7 @@
    "text": "Records are never deleted automatically by age (only hook_events are pruned).",
    "impl": [
     {
-     "at": "server/src/store.rs:566",
+     "at": "server/src/store.rs:574",
      "has": "pub fn prune_events"
     },
     {
@@ -15025,7 +15025,7 @@
      "has": "let Some"
     },
     {
-     "at": "server/src/store.rs:509",
+     "at": "server/src/store.rs:521",
      "has": "pub fn body_settings"
     }
    ],
@@ -15569,7 +15569,7 @@
      "has": "let earlier"
     },
     {
-     "at": "server/src/store.rs:549",
+     "at": "server/src/store.rs:557",
      "has": "pub fn event_answer"
     },
     {
@@ -15655,7 +15655,7 @@
    "text": "If the server restarts mid-hold, BlackShard runs the tool and the job goes on bodiless.",
    "impl": [
     {
-     "at": "server/src/store.rs:494",
+     "at": "server/src/store.rs:502",
      "has": "pub fn unbody_running"
     },
     {
@@ -15676,7 +15676,7 @@
    "text": "A once-a-minute sweep frees copies owned by no living job.",
    "impl": [
     {
-     "at": "server/src/body.rs:1668",
+     "at": "server/src/body.rs:1703",
      "has": "pub fn body_sweep"
     },
     {
@@ -15736,7 +15736,7 @@
      "has": "self.note("
     },
     {
-     "at": "server/src/store.rs:900",
+     "at": "server/src/store.rs:908",
      "has": "pub fn keep_quiet("
     }
    ],
@@ -16513,7 +16513,7 @@
    "text": "Killing the server mid-hold lets the tool run (hook fails open) and no item stays held after restart.",
    "impl": [
     {
-     "at": "server/src/store.rs:494",
+     "at": "server/src/store.rs:502",
      "has": "pub fn unbody_running"
     },
     {
@@ -16710,11 +16710,11 @@
    "text": "The same event_id arriving twice runs the tool once.",
    "impl": [
     {
-     "at": "server/src/store.rs:549",
+     "at": "server/src/store.rs:557",
      "has": "pub fn event_answer"
     },
     {
-     "at": "server/src/store.rs:558",
+     "at": "server/src/store.rs:566",
      "has": "pub fn save_event"
     }
    ],
@@ -16752,7 +16752,7 @@
    "text": "Two profiles open at once keep their persons, jobs and records apart.",
    "impl": [
     {
-     "at": "server/src/store.rs:558",
+     "at": "server/src/store.rs:566",
      "has": "pub fn save_event"
     }
    ],
@@ -16774,7 +16774,7 @@
      "has": "async fn live"
     },
     {
-     "at": "server/src/rules.rs:547",
+     "at": "server/src/rules.rs:627",
      "has": "pub const NONE_AFFECTED"
     }
    ],
@@ -17167,7 +17167,7 @@
      "has": "let external"
     },
     {
-     "at": "server/src/rules.rs:509",
+     "at": "server/src/rules.rs:589",
      "has": "pub const PLASMA_CORE"
     }
    ],
@@ -17806,7 +17806,7 @@
      "has": "priority_app_chat:"
     },
     {
-     "at": "server/src/rules.rs:579",
+     "at": "server/src/rules.rs:659",
      "has": "assert!(RULES.priority_chat <"
     },
     {
@@ -18242,7 +18242,7 @@
      "has": ".route(\"/api/activity\","
     },
     {
-     "at": "server/src/rules.rs:487",
+     "at": "server/src/rules.rs:567",
      "has": "pub const COOKIE"
     },
     {
@@ -24670,7 +24670,7 @@
      "has": "room: { max: 9"
     },
     {
-     "at": "server/src/rules.rs:527",
+     "at": "server/src/rules.rs:607",
      "has": "pub const ROOM_PEOPLE_MAX: usize = 9;"
     }
    ],
