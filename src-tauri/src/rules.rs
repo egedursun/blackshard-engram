@@ -625,6 +625,8 @@ mod tests {
             format!("{} yanlış şifreden sonra giriş {} saniye kilitlenir; sonraki her hatada süre iki katına çıkar, en fazla {} dakikaya kadar", r.lock_free_attempts, r.lock_base_seconds, r.lock_max_minutes),
             format!("ilk {} deneme serbesttir, sonra bekleme {} saniyeden başlar ve ikiye katlanarak en fazla {} dakikaya çıkar", r.lock_free_attempts, r.lock_base_seconds, r.lock_max_minutes),
             format!("bakiyeyi ve {} gün kuralını sorgu anında uygular; engram başına dakikada {} arama ve incelemeye izin verir", r.stale_after_days, r.search_per_minute),
+            format!("arayan dahil en fazla {} kişi", r.room_max_people),
+            format!("at most {} people, the caller included", r.room_max_people),
         ]
     }
 
@@ -667,7 +669,8 @@ mod tests {
 
     const COLLECTIVE_CODE: [&str; 6] = ["src-tauri/src/collective", "src-tauri/src/specters", "src-tauri/src/serve", "src/pages/collective", "src/components/chat/collective", "src/lib/api"];
 
-    const TECHNICAL: [&str; 42] = [
+    const TECHNICAL: [&str; 43] = [
+        "LETTER_ROOM",
         "QUOTE_DELAY_MS",
         "POLL_MS",
         "BOND_DIM",

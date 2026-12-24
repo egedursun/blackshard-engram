@@ -1,3 +1,4 @@
+import type { RoomRefusal } from "./talk";
 import type { ArtifactFocus } from "./artifacts";
 import { blobBytes, call, subscribe, upload } from "./core";
 
@@ -145,6 +146,14 @@ export interface ChatSession {
   unread: boolean;
   thread: "h2a" | "in" | null;
   peer: string | null;
+  room?: SessionRoom | null;
+}
+
+export interface SessionRoom {
+  id: string;
+  side: "out" | "in";
+  caller?: string;
+  people: string[];
 }
 
 export type AgentMemoryKind = "summary" | "note" | "document" | "image" | "audio" | "video" | "package" | "file";
@@ -236,12 +245,30 @@ export interface ChatUsage {
   durationMs: number;
 }
 
+export interface RoomOriginLine {
+  from: string;
+  name: string;
+  to: string[];
+  text: string;
+  files: { id: string; name: string }[];
+  delivered: boolean;
+  at: number;
+}
+
+export interface RoomOrigin {
+  id: string;
+  me: string;
+  people: { id: string; name: string; specters: string[] }[];
+  to: string[];
+  said: RoomOriginLine[];
+}
+
 export interface ChatMessage {
   id: string;
   sessionId: string;
   seq: number;
   role: "user" | "assistant";
-  content: { text?: string; attachments?: ChatAttachmentRef[]; blocks?: ChatBlock[]; artifact?: { id: string; title: string; version: number; selection: string }; origin?: { kind: "trigger"; id: string; name: string; trigger: string; event: string | null } | { kind: "proactive" } | { kind: "helpers"; runId: string; titles: string[] } | { kind: "collective"; from: string; name: string; message: string; specters: string[]; offer?: { id: string; price_micro: number; deadline_at: number | null; delivery_hours: number | null } } | { kind: "collective_reply"; peer: string; name: string; conversation: string; message: string; specters?: string[]; reply?: string; offer?: { offer_id: string; state: string; spec: string | null; price_credits: number; delivery_hours: number; valid_until: string; deadline: string | null }; delivers?: string } | { kind: "collective_dropped"; peer: string; name: string; reason: string; conversation?: string } | { kind: "collective_offer"; peer: string; name: string; conversation: string; offer: string; state: string; cause?: string | null } | { kind: "collective_notice"; peer: string; message: string }; offer?: string; delivers?: string; silent?: boolean; retry?: { attempt: number; of: number; seconds: number }; issue?: "connection" | "model" };
+  content: { text?: string; attachments?: ChatAttachmentRef[]; blocks?: ChatBlock[]; artifact?: { id: string; title: string; version: number; selection: string }; origin?: { kind: "trigger"; id: string; name: string; trigger: string; event: string | null } | { kind: "proactive" } | { kind: "helpers"; runId: string; titles: string[] } | { kind: "collective"; from: string; name: string; message: string; specters: string[]; room?: RoomOrigin; offer?: { id: string; price_micro: number; deadline_at: number | null; delivery_hours: number | null } } | { kind: "collective_reply"; peer: string; name: string; conversation: string; message: string; specters?: string[]; reply?: string; room?: string; outside?: boolean; offer?: { offer_id: string; state: string; spec: string | null; price_credits: number; delivery_hours: number; valid_until: string; deadline: string | null }; delivers?: string } | { kind: "collective_dropped"; peer: string; name: string; reason: string; conversation?: string; room?: string } | { kind: "collective_offer"; peer: string; name: string; conversation: string; offer: string; state: string; cause?: string | null } | { kind: "collective_notice"; peer: string; message: string }; offer?: string; delivers?: string; room?: { id: string; to: string[]; refused?: RoomRefusal[] }; silent?: boolean; retry?: { attempt: number; of: number; seconds: number }; issue?: "connection" | "model" };
   status: "done" | "streaming" | "stopped" | "error";
   error: string | null;
   model: string | null;

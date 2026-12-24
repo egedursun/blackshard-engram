@@ -8,6 +8,7 @@ pub mod dna;
 pub mod data;
 pub mod chat;
 pub mod collective;
+pub mod rooms;
 pub mod talk;
 pub(crate) mod common;
 pub mod engram;

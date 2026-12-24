@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ReportButton } from "@/pages/chat/talk/report-dialog";
-import { ArrowDown, History, Info, Library, Link2, MessageSquarePlus, MoreHorizontal, Settings2, UserPlus, Volume2, VolumeOff } from "lucide-react";
+import { ArrowDown, History, Info, Library, Link2, MessageSquarePlus, MoreHorizontal, Settings2, UserPlus, Users, Volume2, VolumeOff } from "lucide-react";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 
 import { t } from "@/i18n";
@@ -54,6 +54,8 @@ import { useProfilePhoto } from "@/lib/profile-photo";
 import { useStickToBottom } from "./chat/use-stick-to-bottom";
 import { usePersistentState } from "@/lib/use-persistent-state";
 import { useThread } from "./chat/talk/use-thread";
+import { isRoomIn, isRoomOut, NewRoom, RecipientPicker, RoomDeliveries, RoomPeople, RoomReply, RoomTitle, RoomTitleIn, roomRatings, useInRoom, useRoom } from "./chat/room/room-view";
+import { RoomFacesScope, type RoomFace } from "./chat/room/room-parts";
 import { OPEN_THREAD_EVENT } from "@/components/chat/collective/shared";
 import { OfferHeaderLine, OffersScope, useOffers } from "@/components/chat/collective/offers";
 import { RatingPicker, StandingPill, rateable } from "@/components/chat/collective/rating";
@@ -211,7 +213,9 @@ export function ChatPage({
   const provider = settings?.provider ?? "claude";
   const connected = connections.isConnected(provider);
   const activeSession = chat.activeSession;
-  const thread = useThread(activeSession);
+  const roomOut = isRoomOut(activeSession);
+  const roomIn = isRoomIn(activeSession);
+  const thread = useThread(roomOut ? null : activeSession);
   const offers = useOffers(activeSession?.id ?? null);
   const specterLabel = (id: string): string | null => {
     if (threadKind === "h2a") {
@@ -222,6 +226,17 @@ export function ChatPage({
     return chatSpecters.nameOf(id) ?? (["legacy", "bond", "expert", "probe"].includes(id) ? specterTitle(id) : null);
   };
   const [picking, setPicking] = useState(false);
+  const [roomPicking, setRoomPicking] = useState(false);
+  const [working, setWorking] = useState<string[]>([]);
+  useEffect(() => {
+    setWorking([]);
+    if (!deleting) return;
+    let live = true;
+    api.collectiveSessionWorking(deleting.id).then((list) => live && setWorking([...new Set(list.map((w) => w.name))]), () => undefined);
+    return () => {
+      live = false;
+    };
+  }, [deleting]);
   const [outUnread, setOutUnread] = useState(0);
   useEffect(() => {
     const load = () => api.chatUnreadOutgoing().then(setOutUnread, () => undefined);
@@ -248,6 +263,14 @@ export function ChatPage({
   }, [chat, setTab]);
   const threadKind = activeSession?.thread ?? null;
   const threadPerson = thread?.view?.person ?? null;
+  const room = useRoom(activeSession, talkPeople);
+  const inRoom = useInRoom(activeSession);
+  const roomFaces = useMemo(() => {
+    if (room) return room.faces;
+    const out = new Map<string, RoomFace>();
+    for (const p of inRoom?.people ?? []) out.set(p.id, { name: p.name, photo: talkPeople.get(p.id)?.photo ?? null });
+    return out;
+  }, [room, inRoom, talkPeople]);
   const threadName = threadPerson?.name || activeSession?.title || "";
   const lastAssistantId = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i--) if (messages[i].role === "assistant") return messages[i].id;
@@ -274,6 +297,7 @@ export function ChatPage({
     };
   }, [callers, standings]);
   const ratings = useMemo(() => {
+    if (room) return roomRatings(room, messages);
     const out = new Map<string, ReactNode>();
     const view = thread?.view;
     if (!view) return out;
@@ -291,7 +315,7 @@ export function ChatPage({
       for (const m of view.messages) if (m.direction === "in" && m.chatMessage && rateable(m)) out.set(m.chatMessage, <RatingPicker message={m} side="provider" />);
     }
     return out;
-  }, [thread?.view, threadKind, messages]);
+  }, [thread?.view, threadKind, messages, room]);
   const isRunning = useCallback((id: string) => streaming.has(id) || (id === activeId && running), [streaming, activeId, running]);
 
   const checkFailed = (!connections.ready && Boolean(connections.claude.error || connections.codex.error || connections.grok.error)) || (!settings && settingsError !== null);
@@ -354,31 +378,54 @@ export function ChatPage({
       />
       <div className="flex items-center gap-2">
         <SearchField value={query} onChange={setQuery} placeholder={P.searchChats} label={P.searchChats} className="min-w-0 flex-1" />
-        <Tip content={tab === "out" ? t.chat.talk.newTitle : tab === "in" ? t.chat.talk.newInHint : P.newChat}>
-          <span className="shrink-0">
-            <Button
-              onClick={() => {
-                if (tab === "out") setPicking((v) => !v);
-                else chat.newChat();
-              }}
-              disabled={tab === "in"}
-              size="icon"
-              aria-label={tab === "out" ? t.chat.talk.newTitle : P.newChat}
-              aria-expanded={tab === "out" ? picking : undefined}
-            >
-              {tab === "out" ? <UserPlus /> : <MessageSquarePlus />}
-            </Button>
-          </span>
-        </Tip>
+        {tab === "out" ? (
+          <Menu.Root modal={false}>
+            <Menu.Trigger asChild>
+              <Button size="icon" aria-label={t.chat.talk.room.newMenu} aria-expanded={picking || roomPicking}>
+                <UserPlus />
+              </Button>
+            </Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Content align="end" sideOffset={6} collisionPadding={12} className="z-[150] min-w-[13rem] rounded-xl bg-popover p-1.5 shadow-lg ring-1 ring-border/70 outline-none">
+                <Menu.Item onSelect={() => { setRoomPicking(false); setPicking(true); }} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-[14px] text-foreground outline-none data-[highlighted]:bg-accent/70">
+                  <UserPlus className="size-4 text-muted-foreground" /> {t.chat.talk.room.newThread}
+                </Menu.Item>
+                <Menu.Item onSelect={() => { setPicking(false); setRoomPicking(true); }} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-[14px] text-foreground outline-none data-[highlighted]:bg-accent/70">
+                  <Users className="size-4 text-muted-foreground" /> {t.chat.talk.room.newRoom}
+                </Menu.Item>
+              </Menu.Content>
+            </Menu.Portal>
+          </Menu.Root>
+        ) : (
+          <Tip content={tab === "in" ? t.chat.talk.newInHint : P.newChat}>
+            <span className="shrink-0">
+              <Button onClick={() => chat.newChat()} disabled={tab === "in"} size="icon" aria-label={P.newChat}>
+                <MessageSquarePlus />
+              </Button>
+            </span>
+          </Tip>
+        )}
       </div>
       <ChatTabs
         waiting={outUnread}
         value={tab}
         onChange={(next) => {
           setPicking(false);
+          setRoomPicking(false);
           setTab(next);
         }}
       />
+      {tab === "out" && roomPicking && (
+        <NewRoom
+          me={profileId}
+          onClose={() => setRoomPicking(false)}
+          onCreated={(id) => {
+            setRoomPicking(false);
+            chat.setActiveId(id);
+            void chat.reloadSessions();
+          }}
+        />
+      )}
       {tab === "out" && picking && (
         <NewThread
           known={new Set(chat.sessions.filter((s) => s.thread === "h2a" && s.peer).map((s) => s.peer as string))}
@@ -400,7 +447,24 @@ export function ChatPage({
           <div className="flex min-h-0 min-w-0 flex-[1_1_0] flex-col overflow-hidden md:min-w-[400px] md:rounded-2xl md:border-t-0 md:bg-card/30 md:ring-1 md:ring-inset md:ring-border/70">
             <header className="@container flex h-14 shrink-0 items-center gap-2 border-b border-border/60 px-3 md:gap-3 md:px-5">
               <DetailBack />
-              {threadKind && activeSession?.peer ? (
+              {roomOut && room ? (
+                <>
+                  <RoomTitle room={room} faces={roomFaces} />
+                  {settings && <ClipSwitches name={t.chat.talk.room.everyoneName} voice={settings.autoSpeak} face={settings.talkingFace ?? false} onChange={(patch) => void update(patch)} />}
+                </>
+              ) : roomIn && activeSession?.peer ? (
+                <>
+                  <RoomTitleIn inRoom={inRoom} caller={{ peer: activeSession.peer, name: threadName, photo: talkPeople.get(activeSession.peer)?.photo ?? null }} faces={roomFaces} />
+                  <ReportButton name={threadName} peer={activeSession.peer} />
+                  <BlockButton
+                    name={threadName}
+                    blocked={talkPeople.get(activeSession.peer)?.blocked ?? false}
+                    onBlock={async (blocked) => {
+                      await api.collectiveBlock(activeSession.peer as string, blocked);
+                    }}
+                  />
+                </>
+              ) : threadKind && activeSession?.peer ? (
                 <>
                   <ThreadTitle
                     kind={threadKind}
@@ -433,7 +497,7 @@ export function ChatPage({
                   <EngraveControl engrave={engrave} disabledReason={disabledReason} />
                 </>
               )}
-              {!threadKind && (
+              {!threadKind && !roomOut && (
               <Tip content={t.chat.artifacts.open}>
               <button
                 type="button"
@@ -449,7 +513,7 @@ export function ChatPage({
               </button>
               </Tip>
               )}
-              {!threadKind && voiceClone && settings && (
+              {!threadKind && !roomOut && voiceClone && settings && (
                 <Tip content={<><span className="block font-medium">{P.autoSpeakShort}</span><span className="mt-0.5 block text-muted-foreground">{P.autoSpeakState(settings.autoSpeak)}</span></>}>
                   <button
                     type="button"
@@ -465,7 +529,7 @@ export function ChatPage({
                   </button>
                 </Tip>
               )}
-              {!threadKind && (
+              {!threadKind && !roomOut && (
                 <Menu.Root modal={false}>
                   <Menu.Trigger asChild>
                     <button type="button" aria-label={t.common.more} className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground ring-1 ring-inset ring-border/80 outline-none transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:hidden">
@@ -490,7 +554,7 @@ export function ChatPage({
                   </Menu.Portal>
                 </Menu.Root>
               )}
-              {threadKind !== "h2a" && (
+              {threadKind !== "h2a" && !roomOut && (
               <Tip content={<><span className="block font-medium">{P.settings}</span><span className="mt-0.5 block text-muted-foreground">{modelChip}</span></>} align="end">
               <button
                 type="button"
@@ -508,6 +572,7 @@ export function ChatPage({
               )}
             </header>
             {threadKind === "h2a" && <OfferHeaderLine offers={offers.offers} />}
+            {roomOut && room && <RoomPeople room={room} offers={offers.offers} me={profileId} />}
             {threadKind === "h2a" && thread && thread.specters?.length !== 0 && (
               <div className={cn("shrink-0 border-b px-5 py-2 transition-colors max-md:px-4 max-md:py-1", thread.chosen.length === 0 && thread.specters ? "border-brand-violet/30 bg-brand-violet/[0.07]" : "border-border/60 bg-background/30")}>
                 <div className="flex min-w-0 items-center gap-1">
@@ -540,6 +605,8 @@ export function ChatPage({
                   <Delayed>
                     <ListSkeleton rows={4} lines={2} lead className="py-6" />
                   </Delayed>
+                ) : messages.length === 0 && roomOut ? (
+                  <p className="mx-auto max-w-xl py-10 text-center text-[13px] leading-6 text-muted-foreground">{t.chat.talk.room.empty}</p>
                 ) : messages.length === 0 && threadKind && activeSession?.peer ? (
                   <ThreadEmpty kind={threadKind} person={threadPerson} peer={activeSession.peer} specters={thread?.specters ?? null} me={{ name, seed: profileId }} chosen={thread?.chosen ?? []} onChoose={thread?.choose} />
                 ) : messages.length === 0 && activeSession?.connection ? (
@@ -557,6 +624,7 @@ export function ChatPage({
                   />
                 ) : (
                   <OffersScope value={offers}>
+                  <RoomFacesScope faces={roomFaces}>
                   <ChatMediaProvider key={activeId ?? ""}>
                   <ol className="space-y-7">
                     {messages.map((m) =>
@@ -566,7 +634,12 @@ export function ChatPage({
                             <UserMessage message={m} onOpenArtifact={openArtifact} canRewind={!threadKind && !running && !sending} onRewind={askRewind} people={talkPeople} specterName={specterLabel} />
                           </ol>
                           {thread?.byChat.get(m.id) && <DeliveryNote message={thread.byChat.get(m.id)!} onCancel={(id) => void api.collectiveCancel(id).then(thread.reload, (err) => chat.setError(String((err as { message?: string })?.message ?? err)))} />}
+                          {room && <RoomDeliveries notes={room.byChat.get(m.id) ?? []} faces={roomFaces} onCancel={(id) => void api.collectiveCancel(id).then(room.reload, (err) => chat.setError(toBackendError(err).message))} />}
                         </li>
+                      ) : room && m.content.origin?.kind === "collective_reply" ? (
+                        <ol key={m.id}>
+                          <RoomReply message={m} room={room} footer={ratings.get(m.id)} />
+                        </ol>
                       ) : m.content.origin?.kind === "collective_notice" ? (
                         <NoticeMessage key={m.id} message={m} />
                       ) : (
@@ -600,6 +673,7 @@ export function ChatPage({
                     )}
                   </ol>
                   </ChatMediaProvider>
+                  </RoomFacesScope>
                   </OffersScope>
                 )}
               </div>
@@ -673,7 +747,37 @@ export function ChatPage({
                   }}
                 />
               )}
-                {threadKind === "in" ? (
+                {roomOut && room ? (
+                  <div className="space-y-2">
+                    <RecipientPicker room={room} faces={roomFaces} />
+                    <Composer
+                      sessionId={activeId}
+                      running={false}
+                      disabled={room.to.length === 0 || room.present.length === 0}
+                      disabledReason={room.present.length === 0 ? t.chat.talk.room.addFirst : room.to.length === 0 ? t.chat.talk.room.pick : null}
+                      canRecord={canRecord}
+                      recordCheckFailed={recordCheck.error !== null}
+                      onRecordCheck={checkRecord}
+                      onSend={async (text, attachments) => {
+                        chat.setError(null);
+                        if (!room.view) return false;
+                        try {
+                          await api.collectiveRoomSend(room.view.room.id, room.to, text, attachments, settings?.autoSpeak ?? false, settings?.talkingFace ?? false);
+                          return true;
+                        } catch (err) {
+                          chat.setError(toBackendError(err).message);
+                          return false;
+                        } finally {
+                          room.reload();
+                        }
+                      }}
+                      onStop={() => undefined}
+                      ensureSession={async () => activeId}
+                      placeholder={t.chat.talk.room.placeholder}
+                      sendLabel={room.to.length > 0 ? t.chat.talk.sendPrice(priceText(room.total)) : undefined}
+                    />
+                  </div>
+                ) : threadKind === "in" ? (
                   <ReadOnlyNote />
                 ) : threadKind === "h2a" && thread && thread.specters?.length === 0 ? null : threadKind === "h2a" && thread ? (
                   <Composer
@@ -753,6 +857,7 @@ export function ChatPage({
           <AlertDialogHeader>
             <AlertDialogTitle>{P.deleteTitle}</AlertDialogTitle>
             <AlertDialogDescription>{P.deleteBody(deleting ? sessionTitle(deleting.title) : "")}</AlertDialogDescription>
+            {working.length > 0 && <p className="rounded-lg bg-warning/10 px-3 py-2 text-[12.5px] leading-5 text-warning ring-1 ring-inset ring-warning/25">{t.chat.talk.room.deleteWorking(working.join(", "))}</p>}
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>

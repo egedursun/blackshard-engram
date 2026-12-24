@@ -166,7 +166,7 @@ export function DetailHeader({ item, title, action, onOpenChat }: { item: PostIt
             <Text as="h2" variant="question" className="min-w-0 line-clamp-3 [overflow-wrap:anywhere]">
               {heading}
             </Text>
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex max-w-full flex-wrap items-center gap-2">
               {action}
               {chat && (
                 <Button variant="outline" size="sm" onClick={() => onOpenChat?.(chat)} className="gap-1">

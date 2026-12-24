@@ -44,6 +44,7 @@ Yardımcı süreç betikleri sabitlenmiş kaynakları indirir, derler ve sonuçl
 | `search=<durum>` | Hafıza dizini durumları: `installing`, `runtime`, `starting`, `failed`, `photos-installing`, `photos-captioning`, `photos-failed`. |
 | `claude=missing`, `claude=logout`, `codex=…`, `grok=…` | Sohbet ayarlarındaki abonelik bağlantısı durumları. |
 | `api=none`, `experiences=none` | Boş durumlar. |
+| `remote` | Arayüzü telefon uygulamasının gösterdiği gibi, telefonun yerleşim kurallarıyla gösterir. `npm run test:e2e` bununla her telefon ekranını 320–430 px genişlikte Chromium (Android) ve WebKit (iPhone) üzerinde denetler: hiçbir şey yana kaymamalı, ekran iki uçtan da öteye çekildiğinde üst çubuk ve sekme çubuğu yerinden oynamamalı. |
 
 Örnek: `http://localhost:1420/?user=1&lang=en&page=chat`.
 

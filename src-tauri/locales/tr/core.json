@@ -831,7 +831,19 @@
       "questions": "Bekleyen sorular",
       "answer": "Soruyu cevapla",
       "proactive": "Önce yazma: durum"
-    }
+    },
+    "controls": {
+      "missing": "Böyle bir şey yok ya da bu anahtarın kendi işi değil. Bir anahtar yalnızca kendi sohbetlerinin ve iş sohbetinin yaptıklarına ulaşır.",
+      "empty_note": "Önce yardımcıya bir şey yaz.",
+      "long_note": "Bu not bir yardımcı için fazla uzun; {rules.helper_message_chars} karaktere kısalt.",
+      "bad_status": "status open, in_progress, done ya da cancelled olmalı.",
+      "bad_since": "since 1970'ten bu yana milisaniye cinsinden bir zaman olmalı.",
+      "bad_mode": "mode both, chat ya da files olmalı.",
+      "since_files": "Zamana göre geri dönmek yalnızca dosyaları geri getirir; mode olarak files gönder ya da message_id ile bir mesajdan geri dön.",
+      "bad_content": "content metnin tamamı olmalı, yazı olarak.",
+      "bad_cell": "row ve col 0'dan başlayan tam sayılar, value bir yazı olmalı."
+    },
+    "specter_unknown": "Kitapta böyle bir Specter yok; dijital klonun tamamıyla konuşmak için specter'ı boş bırak."
   },
   "engrave": {
     "model_unavailable": "Modele ulaşılamıyor. Bağlantını kontrol edip devam ettir.",
@@ -874,7 +886,9 @@
       "insert": "Ekle",
       "list": "Yazdıklarını bul",
       "export": "Dosya olarak dışa aktar"
-    }
+    },
+    "not_sheet": "Yalnızca bir tablonun hücreleri düzenlenebilir.",
+    "outside_sheet": "Bu hücre tablonun dışında; yeni satır ya da sütun yalnızca sonuncunun hemen ardına eklenebilir."
   },
   "computer": {
     "workspace_absolute": "Çalışma klasörü için tam bir klasör yolu seç.",
@@ -1307,7 +1321,9 @@
       "offer_deliver": "Teklif edilen işi teslim et",
       "offer_accept": "Teklifi kabul et",
       "offer_decline": "Teklifi reddet",
-      "offer_ask": "{name} adlı kişinin teklifini kabul etmek: {price} kredi, teslim süresi {hours} saat"
+      "offer_ask": "{name} adlı kişinin teklifini kabul etmek: {price} kredi, teslim süresi {hours} saat",
+      "room_open": "Collective'de oda kur",
+      "room_ask": "Collective'de odaya yaz"
     },
     "talk": {
       "not_waiting": "Bu mesaj artık beklemiyor; iptal edilemez.",
@@ -1379,6 +1395,30 @@
         "denied": "Sahibin bu teklifin kabulüne izin vermedi; teklif açık kaldı.",
         "workspace_off": "Sunucu teklifi almadı: bu konuşmadaki Specter'ların hiçbirinin çalışma alanı açık değil. Cevap başına çalışmaya devam et."
       }
+    },
+    "rooms": {
+      "refused": {
+        "balance": "Bakiye yetmiyor: {total} kredi gerekli",
+        "price_changed": "{name}: fiyat değişti",
+        "unreachable": "{name}: ulaşılamıyor",
+        "queue_full": "{name}: kuyruk dolu",
+        "room_full": "Odada arayan dahil en fazla {rules.room_max_people} kişi olabilir",
+        "blocked": "Bu kişiler aynı odada olamaz",
+        "unsupported": "{name}: uygulaması odaları desteklemiyor"
+      },
+      "delivered": "{name} işi teslim etti",
+      "empty": "Odada henüz kimse yok; önce birini ekle.",
+      "choose_people": "Kime yazdığını seç.",
+      "not_in_room": "Odada olmayan birine yazamazsın.",
+      "contact_room": "Bu konuşma bir odaya ait; o odaya engram_room_ask ile yazılır.",
+      "unknown_room": "Bu oda bulunamadı.",
+      "title": "Oda · {names}",
+      "pay_line": "{name}: {price} kredi",
+      "pay_ask": "Odaya gidecek mesajın ödemeleri sormadan ödeme sınırını aşıyor:\n{lines}",
+      "pay_denied": "Ödeme onaylanmadı; mesaj kimseye gitmedi.",
+      "budget": "Bu iş için kalan bütçe {left} kredi; odadaki mesaj {cost} kredi tutuyor. Mesaj kimseye gitmedi.",
+      "free": "Ücretsiz bir Specter'ın bütçesi yok; odaya yazamaz.",
+      "bad_people": "Kişi listesi geçersiz: her kişi için id ve en az bir Specter gerekir."
     }
   },
   "tagging": {

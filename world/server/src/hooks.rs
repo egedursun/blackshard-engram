@@ -15,7 +15,7 @@ use crate::body::{robot_actor, Reply};
 use crate::log::Field;
 use crate::mapping::{self, Who, WireJob};
 use crate::protocol::{ApprovalState, Body, JobKind, ServerEvent};
-use crate::rules::{AGENT, META_JOB};
+use crate::rules::{AGENT, META_JOB, NOWHERE_KEPT};
 use crate::store::{self, JobRow, NewActivity, NewJob};
 use crate::text::{say, Code, Lang};
 use crate::tools::{self, Rule};
@@ -30,6 +30,33 @@ pub const EVENTS: [&str; 5] = [JOB_START, TOOL_START, APPROVAL, TOOL_END, JOB_EN
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ConnectionId(pub i64);
+
+#[derive(Default)]
+pub struct Nowhere(std::sync::Mutex<std::collections::VecDeque<(i64, String)>>);
+
+impl Nowhere {
+    pub fn first(&self, connection_id: i64, job: &str) -> bool {
+        let mut seen = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if seen.iter().any(|(c, j)| *c == connection_id && j == job) {
+            return false;
+        }
+        seen.push_back((connection_id, job.to_string()));
+        while seen.len() > NOWHERE_KEPT {
+            seen.pop_front();
+        }
+        true
+    }
+}
+
+fn owner_word(who: &Who) -> &'static str {
+    match who {
+        Who::Profile => "profile",
+        Who::Person(_) => "person",
+        Who::Key(_) => "key",
+        Who::Nobody => "nobody",
+        Who::Ours(_) | Who::Engram(_) => "world",
+    }
+}
 
 struct Forget<'a> {
     app: &'a App,
@@ -527,7 +554,16 @@ impl App {
         };
         let Some(world_id) = world else {
             drop(db);
-            self.note("job_nowhere", &[("job", Field::Id(&wire.id)), ("kind", Field::Word(plan.kind.as_str()))]);
+            if self.nowhere.first(connection_id, &wire.id) {
+                self.note(
+                    "job_nowhere",
+                    &[
+                        ("job", Field::Id(&wire.id)),
+                        ("kind", Field::Word(plan.kind.as_str())),
+                        ("owner", Field::Word(owner_word(&plan.who))),
+                    ],
+                );
+            }
             return Ok(None);
         };
         if ours.is_none() && store::valid_keys(&db, world_id)? == 0 {

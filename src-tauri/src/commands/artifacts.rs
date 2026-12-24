@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use serde::Serialize;
 use tauri::{AppHandle, State};
 
@@ -5,6 +7,7 @@ use super::common::{blocking, now_ms};
 use crate::agent::artifacts::{self, Artifact, Change, VersionInfo};
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
+use crate::user_data::UserData;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -39,6 +42,52 @@ fn changed<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, change: Chan
     crate::alerts::emit_active(app, crate::agent::CHANGED_EVENT, ());
 }
 
+fn changed_in<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, tenant: &UserData, change: Change) {
+    let _ = artifacts::mirror_id(tenant, &change.id);
+    state.search.agent_changed_for(&tenant.profile_id);
+    crate::alerts::emit_for(app, &tenant.profile_id, artifacts::CHANGED_EVENT, change);
+    crate::alerts::emit_for(app, &tenant.profile_id, crate::agent::CHANGED_EVENT, ());
+}
+
+pub(crate) async fn save_artifact<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, tenant: Arc<UserData>, id: String, content: String) -> AppResult<ArtifactView> {
+    valid(&id)?;
+    let data = Arc::clone(&tenant);
+    let (saved, change) = blocking(move || {
+        let conn = data.conn()?;
+        let artifact = artifacts::edit(&conn, &id, &content, now_ms())?;
+        Ok((view(&conn, &artifact.id, None)?, artifact.change()))
+    })
+    .await?;
+    changed_in(app, state, &tenant, change);
+    Ok(saved)
+}
+
+pub(crate) async fn set_sheet_cell<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, tenant: Arc<UserData>, id: String, row: usize, col: usize, value: String) -> AppResult<ArtifactView> {
+    valid(&id)?;
+    let data = Arc::clone(&tenant);
+    let current = blocking(move || view(&*data.conn()?, &id, None)).await?;
+    if current.artifact.kind != "sheet" {
+        return Err(AppError::Validation(crate::t!("core.artifacts.not_sheet")));
+    }
+    let grid = crate::agent::sheet::evaluate_text(&current.content).1;
+    if row > grid.len() || col > grid.iter().map(Vec::len).max().unwrap_or(0) {
+        return Err(AppError::Validation(crate::t!("core.artifacts.outside_sheet")));
+    }
+    let next = crate::agent::sheet::set_cell(&current.content, row, col, &value);
+    save_artifact(app, state, tenant, current.artifact.id, next).await
+}
+
+pub(crate) async fn delete_artifact<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, tenant: Arc<UserData>, id: String) -> AppResult<bool> {
+    valid(&id)?;
+    let data = Arc::clone(&tenant);
+    let removed = blocking(move || artifacts::delete(&*data.conn()?, &id)).await?;
+    let found = removed.is_some();
+    if let Some(a) = removed {
+        changed_in(app, state, &tenant, Change { id: a.id, version: 0, session_id: a.session_id });
+    }
+    Ok(found)
+}
+
 #[crate::command]
 pub async fn artifacts_list(state: State<'_, AppState>, query: Option<String>) -> AppResult<Vec<Artifact>> {
     let tenant = state.active_data()?;
@@ -54,16 +103,8 @@ pub async fn artifact_get(state: State<'_, AppState>, id: String, version: Optio
 
 #[crate::command]
 pub async fn artifact_save<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, id: String, content: String) -> AppResult<ArtifactView> {
-    valid(&id)?;
     let tenant = state.active_data()?;
-    let (saved, change) = blocking(move || {
-        let conn = tenant.conn()?;
-        let artifact = artifacts::edit(&conn, &id, &content, now_ms())?;
-        Ok((view(&conn, &artifact.id, None)?, artifact.change()))
-    })
-    .await?;
-    changed(&app, &state, change);
-    Ok(saved)
+    save_artifact(&app, &state, tenant, id, content).await
 }
 
 #[crate::command]
@@ -82,13 +123,8 @@ pub async fn artifact_restore<R: tauri::Runtime>(app: AppHandle<R>, state: State
 
 #[crate::command]
 pub async fn artifact_delete<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, id: String) -> AppResult<()> {
-    valid(&id)?;
     let tenant = state.active_data()?;
-    let removed = blocking(move || artifacts::delete(&*tenant.conn()?, &id)).await?;
-    if let Some(a) = removed {
-        changed(&app, &state, Change { id: a.id, version: 0, session_id: a.session_id });
-    }
-    Ok(())
+    delete_artifact(&app, &state, tenant, id).await.map(|_| ())
 }
 
 #[crate::command]

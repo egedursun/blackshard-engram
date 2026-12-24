@@ -168,6 +168,94 @@ export interface OfferView {
   updatedAt: number;
 }
 
+export interface RoomRecord {
+  id: string;
+  sessionId: string;
+  kind: "h2a" | "a2a";
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface RoomPersonView {
+  peer: string;
+  name: string;
+  photo: string | null;
+  conversation: string;
+  specters: string[];
+  names: string[];
+  priceMicro: number;
+  removed: boolean;
+  joinedAt: number;
+}
+
+export interface RoomSaid {
+  seq: number;
+  speaker: string;
+  to: string[];
+  text: string;
+  files: string[];
+  kind: "said" | "delivered";
+  message: string | null;
+  hidden: boolean;
+  at: number;
+}
+
+export interface RoomView {
+  room: RoomRecord;
+  people: RoomPersonView[];
+  messages: TalkMessage[];
+  said: RoomSaid[];
+}
+
+export type RoomRefusalReason = "balance" | "price_changed" | "unreachable" | "queue_full" | "room_full" | "blocked" | "rooms_unsupported" | "unknown";
+
+export interface RoomRefusal {
+  peer: string | null;
+  name: string | null;
+  reason: RoomRefusalReason;
+  text: string;
+  priceMicro: number | null;
+  needMicro: number | null;
+}
+
+export interface RoomChange {
+  view: RoomView | null;
+  refused: RoomRefusal[];
+}
+
+export interface RoomPersonInput {
+  peer: string;
+  specters: string[];
+  names: string[];
+  priceMicro: number;
+}
+
+export interface RoomSent {
+  message: import("./chat").ChatMessage;
+  sent: TalkMessage[];
+  refused: RoomRefusal[];
+}
+
+export interface InRoomPerson {
+  id: string;
+  name: string;
+  specters: string[];
+}
+
+export interface InRoom {
+  room: string;
+  caller: string;
+  sessionId: string;
+  people: InRoomPerson[];
+  updatedAt: number;
+}
+
+export interface SessionWorking {
+  peer: string;
+  name: string;
+  offer: string;
+}
+
 export const talkApi = {
   collectivePayLimit: () => call<number>("collective_pay_limit"),
   collectiveSetPayLimit: (limitMicro: number) => call<number>("collective_set_pay_limit", { limitMicro }),
@@ -193,5 +281,13 @@ export const talkApi = {
   collectiveStanding: () => call<Standing>("collective_standing"),
   collectiveCallersStanding: (peers: string[]) => call<CallerStanding[]>("collective_callers_standing", { peers }),
   collectiveAgentConversations: (sessionId: string) => call<AgentConversation[]>("collective_agent_conversations", { sessionId }),
+  collectiveRoomCreate: (people: RoomPersonInput[]) => call<RoomChange>("collective_room_create", { people }),
+  collectiveRoom: (sessionId: string) => call<RoomView | null>("collective_room", { sessionId }),
+  collectiveRoomsIn: (sessionId: string) => call<RoomView[]>("collective_rooms_in", { sessionId }),
+  collectiveRoomChange: (roomId: string, add: RoomPersonInput[], remove: string[]) => call<RoomChange>("collective_room_change", { roomId, add, remove }),
+  collectiveRoomCheck: (people: string[]) => call<RoomRefusal[]>("collective_room_check", { people }),
+  collectiveRoomSend: (roomId: string, to: string[], text: string, attachments: string[], voice: boolean, face: boolean) => call<RoomSent>("collective_room_send", { roomId, to, text, attachments, voice, face }),
+  collectiveGelenRoom: (sessionId: string) => call<InRoom | null>("collective_gelen_room", { sessionId }),
+  collectiveSessionWorking: (sessionId: string) => call<SessionWorking[]>("collective_session_working", { sessionId }),
   onCollectiveThreads: (handler: () => void) => subscribe<null>("collective://threads", () => handler()),
 };

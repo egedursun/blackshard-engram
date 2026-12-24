@@ -178,7 +178,7 @@ export function BrainDialog() {
             )}
           </p>
         </div>
-        <div className="absolute bottom-8 max-md:bottom-2.5 left-1/2 flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-1 rounded-full bg-black/40 p-1 ring-1 ring-white/10 backdrop-blur">
+        <div className="absolute bottom-8 max-md:bottom-2.5 left-1/2 flex min-w-0 max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-1 rounded-full bg-black/40 p-1 ring-1 ring-white/10 backdrop-blur">
           <Button size="sm" variant="ghost" onClick={() => setRotating((r) => !r)} className="rounded-full" aria-pressed={!rotating}>
             {rotating ? <Pause /> : <Play />} <span className="max-md:sr-only">{rotating ? t.brain.dialog.pause : t.brain.dialog.rotate}</span>
           </Button>
@@ -187,8 +187,8 @@ export function BrainDialog() {
           </Button>
           <ShareButton />
           {focus && (
-            <Button size="sm" variant="ghost" onClick={() => setFocus(null)} className="rounded-full">
-              {t.brain.dialog.allRegions}
+            <Button size="sm" variant="ghost" onClick={() => setFocus(null)} className="min-w-0 shrink rounded-full">
+              <span className="truncate">{t.brain.dialog.allRegions}</span>
             </Button>
           )}
         </div>
