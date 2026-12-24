@@ -364,13 +364,14 @@ function countCells(s: Spot): Cell[] {
   const c0 = g.col(cx - w.dir * g.colW * 0.5);
   const c1 = g.col(cx + w.dir * g.colW * 0.5);
   const near = c1 === c0 ? c0 - w.dir : c0;
+  const hand = g.col(cx) === c1 ? c1 : near;
   return pick(
     g,
     [
       { r: 3, c: c1 },
       { r: 3, c: near },
-      { r: 4, c: near },
-      { r: 4, c: c1 },
+      { r: 4, c: hand },
+      { r: 4, c: hand === c1 ? near : c1 },
       { r: 3, c: c1 + w.dir },
     ],
     3,

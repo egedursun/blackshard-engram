@@ -26,7 +26,7 @@ export const DT = {
   lift: 0.03,
   pencil: [-0.6, 0, 0] as Vec3,
   draw: { loop: 3.6, lean: [0.05, 0.6] as [number, number], strokes: [0.75, 2.3] as [number, number], up: [2.3, 2.75] as [number, number], step: [2.45, 2.85] as [number, number], come: [3.1, 3.55] as [number, number], back: 0.35, bow: 0.68, palm: [-0.42, 0.1] as [number, number] },
-  search: { loop: 4.0, reach: 0.7, out: 1.15, lift: [1.45, 2.55] as [number, number], close: 3.05, travel: 0.42, bow: 1.5, grip: 0.07, sheets: 3, gap: 0.14, x: -0.12, crouch: 0.15, down: [0.0, 0.45] as [number, number], up: [3.4, 3.85] as [number, number], knee: [0.22, 0.82, -0.1] as Vec3, prep: [-0.22, 0.9, 0.18] as Vec3, },
+  search: { loop: 4.0, reach: 0.7, out: 1.15, lift: [1.45, 2.55] as [number, number], close: 3.05, travel: 0.42, bow: [0.9, 0.35] as [number, number], turn: [0.5, 0.15] as [number, number], grip: 0.07, sheets: 3, gap: 0.14, x: 0.04, crouch: 0.4, back: 0, down: [0.0, 0.6] as [number, number], up: [3.35, 3.95] as [number, number], knee: [0.12, 0.62, 0.04] as Vec3, elbow: [0.6, -1, -0.6] as Vec3, spread: [0.3, 0.25, 0] as Vec3, prep: [-0.22, 0.9, 0.18] as Vec3 },
   list: { loop: 3.4, pile: [0.16, 0.12] as [number, number], spots: [[0.0, 0.27], [-0.14, 0.24], [-0.28, 0.27], [-0.42, 0.24]] as [number, number][], lift: 0.075, first: 0.55, each: 0.62, carry: 0.3, size: 0.2, bow: 0.85 },
   view: { loop: 3.8, lay: [0.4, 0.75] as [number, number], drop: [0.3, 1.1, 0.22] as Vec3, pinR: 1.05, pinL: 1.35, lamp: [1.85, 2.5] as [number, number], text: [2.5, 3.25] as [number, number], swing: -0.4, bow: 0.55, lean: 0.35, twist: 0.35, side: -0.5, step: 0.2, go: [1.5, 1.85] as [number, number], back: [3.2, 3.6] as [number, number], sheet: [-0.05, 0.22, 0.44, 0.3] as [number, number, number, number], pins: [[0.1, 0.08], [-0.16, 0.08]] as [number, number][] },
   lampArm: 0.42,
@@ -119,13 +119,16 @@ function sheetCorner(s: Spot, k: number, lift: number): Vec3 {
 
 function searchLoop(s: Spot, f: Frame, t: number): Frame {
   const S = DT.search;
-  const bow = bump(t, 0, S.loop, S.loop - 1.2);
-  hinge(f, S.bow * bow);
-  turn(f, DT.turn * bow);
-  const low = S.crouch * ramp(t, S.down[0], S.down[1]) * (1 - ramp(t, S.up[0], S.up[1]));
-  f.body.hips = [f.body.hips[0], f.body.hips[1] - low, f.body.hips[2]];
-  const r = rest(f);
+  const down = ramp(t, S.down[0], S.down[1]) * (1 - ramp(t, S.up[0], S.up[1]));
   const out = drawerOut(t);
+  hinge(f, down * (S.bow[0] + (S.bow[1] - S.bow[0]) * out));
+  turn(f, down * (S.turn[0] + (S.turn[1] - S.turn[0]) * out));
+  const low = S.crouch * down;
+  f.body.hips = [f.body.hips[0], f.body.hips[1] - low, f.body.hips[2] - S.back * low];
+  const [kx, ky, kz] = S.spread;
+  if (f.feet.L) f.feet.L = { ...f.feet.L, knee: [0.12 + kx * down, ky * down, 1 + kz] };
+  if (f.feet.R) f.feet.R = { ...f.feet.R, knee: [-0.12 - kx * down, ky * down, 1 + kz] };
+  const r = rest(f);
   const span = (S.lift[1] - S.lift[0]) / S.sheets;
   const corner = (k: number) => sheetCorner(s, k, cornerLift(t, k));
   let pR: Vec3;
@@ -137,10 +140,11 @@ function searchLoop(s: Spot, f: Frame, t: number): Frame {
     const next: Vec3 = [n0[0], n0[1] + 0.12, n0[2]];
     const loc = (t - S.lift[0]) / span - i;
     pR = loc < 0.42 ? c : vec(loc, [[0.42, c], [1, next]]);
-  } else pR = vec(t, [[S.lift[1], drawer(s, 1)], [S.close, drawer(s, 0)], [S.close + 0.25, drawer(s, 0, 0.1)], [S.loop, r.R]]);
+  } else pR = vec(t, [[S.lift[1], drawer(s, 1)], [S.close, drawer(s, 0)], [S.close + 0.25, drawer(s, 0, 0.1)], [S.up[0] + 0.3, r.R], [S.loop, r.R]]);
   handAt(f, "R", pR, [0.4, 0, 0], 1, bump(t, S.reach, S.close + 0.3, S.close - S.out - 0.4));
-  const brace = body(f, [S.knee[0], S.knee[1] - low * 0.6, S.knee[2] + low * 0.2]);
+  const brace = body(f, [S.knee[0], S.knee[1] + S.crouch - low, S.knee[2]]);
   handAt(f, "L", vec(t, [[0, r.L], [S.reach + 0.25, brace], [S.close + 0.2, brace], [S.loop, r.L]]), [0.4, 0, 0]);
+  f.hands.L = { ...f.hands.L!, elbow: S.elbow };
   f.look = { p: drawer(s, out, 0.05, 0.05), w: 0.85 };
   return f;
 }

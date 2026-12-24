@@ -4,7 +4,6 @@ export const ENCLOSED = new Set(["shower", "toilet", "cryo_in", "cryo_out"]);
 export const CROUCH = new Set(["laundry", "drawing_search", "exercise.jump_rope", "exercise.punch_bag", "exercise.treadmill", "exercise.pull_up"]);
 
 const LIST: [string, string][] = [
-  ["IndexMappingTool", "head"],
   ["drink", "head"],
   ["coffee", "head"],
   ["snack", "head"],
@@ -35,7 +34,6 @@ const LIST: [string, string][] = [
   ["artifact_insert.whiteboard", "head"],
   ["artifact_list.whiteboard", "head"],
   ["artifact_export.whiteboard", "head"],
-  ["drawing_search", "head"],
   ["puzzle", "head"],
   ["stargaze", "head"],
   ["plants", "head"],
