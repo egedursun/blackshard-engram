@@ -257,6 +257,7 @@ async fn a_summary_comes_after_five_answers_writes_only_the_new_part_and_never_r
     let (body, _) = sc.fake.asked("summary")[0].clone();
     assert_eq!(body["metadata"]["world_kind"], "summary");
     assert_eq!(body["tool_choice"], "none");
+    assert!(body.get("questions").is_none(), "a summary asks nobody");
     assert_eq!(body["messages"].as_array().unwrap().len(), 1);
     let asked = summary_text(&body);
     assert!(asked.contains(&say(Code::SummaryNoTools, Lang::Tr)), "{asked}");

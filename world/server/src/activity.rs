@@ -382,7 +382,8 @@ pub fn filter_of(q: &ActivityQuery, rules: &Rules) -> Result<Filter, Code> {
     })
 }
 
-const RECORD_COLUMNS: &str = "a.id, a.kind, a.name, a.item, a.actor, a.source, a.status, a.forced, a.job_id, a.started_at, a.ended_at, a.input, a.result";
+const RECORD_COLUMNS: &str =
+    "a.id, a.kind, a.name, a.item, a.actor, a.source, a.status, a.forced, a.job_id, a.started_at, a.ended_at, a.input, a.result, a.images";
 
 fn cut_text(text: String, chars: usize) -> (String, bool) {
     if text.chars().count() > chars {
@@ -528,6 +529,7 @@ fn record_of(r: &Row, preview: Option<usize>) -> Sql<ActivityRecord> {
         result,
         shortened: a || b,
         summary,
+        images: crate::pictures::shown(r.get::<_, Option<String>>(13)?.as_deref()),
     })
 }
 
@@ -635,7 +637,7 @@ pub fn call_record(conn: &Connection, job_id: &str, call_id: &str, preview: usiz
     conn.query_row(
         &format!("SELECT {RECORD_COLUMNS}, a.world_id FROM activity_log a WHERE a.job_id = ?1 AND a.call_id = ?2"),
         params![job_id, call_id],
-        |r| Ok((r.get(13)?, record_of(r, Some(preview))?)),
+        |r| Ok((r.get(14)?, record_of(r, Some(preview))?)),
     )
     .optional()
 }

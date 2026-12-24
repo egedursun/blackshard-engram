@@ -25,6 +25,7 @@ import { useController, usePanel, useTr } from "./hooks";
 import { aboutEngram, nameOf, useEngram } from "./engram";
 import { MessageRow } from "./message-row";
 import { Approvals } from "./approvals";
+import { Questions } from "./questions";
 import { LibraryButton } from "./library";
 import { TasksButton } from "./tasks";
 import { keysOf } from "./shortcuts";
@@ -441,6 +442,7 @@ export function Conversation({ docked, listOpen, onToggleList }: { docked: boole
       <Warning />
       <Messages />
       <div className="relative shrink-0 space-y-2 border-t border-border/60 bg-gradient-to-b from-background/10 to-background/30 px-4 pt-3 pb-3">
+        <Questions />
         <Approvals />
         <Queue />
         <Notice />

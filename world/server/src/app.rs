@@ -162,6 +162,7 @@ pub struct App {
     pub metrics: crate::metrics::Metrics,
     pub waiting: crate::waiting::Waiting,
     pub mirror: crate::mirror::Mirror,
+    pub asking: crate::asking::Asking,
 }
 
 impl App {
@@ -240,6 +241,7 @@ impl App {
             metrics: crate::metrics::Metrics::default(),
             waiting: crate::waiting::Waiting::default(),
             mirror: crate::mirror::Mirror::default(),
+            asking: crate::asking::Asking::default(),
         }))
     }
 
@@ -675,6 +677,7 @@ impl App {
             actors,
             items,
             approvals,
+            questions: Some(self.asking.of(world_id)),
             docks,
             chat: self.chat_state(world_id),
             limits: crate::protocol::Limits {

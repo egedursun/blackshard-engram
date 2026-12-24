@@ -44,5 +44,6 @@ mod dictation;
 mod gates_body;
 mod layout;
 mod life;
+mod questions;
 mod robots;
 mod trace;

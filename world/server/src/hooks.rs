@@ -67,6 +67,8 @@ struct ToolPart {
     status: Option<String>,
     #[serde(default)]
     result: Option<String>,
+    #[serde(default)]
+    images: Option<Value>,
 }
 
 fn word(tool: &str) -> &'static str {
@@ -332,6 +334,11 @@ impl App {
                         let since = self.engram_since(job, call_id);
                         store::end_activity(&self.db(), &job.id, call_id, status, result)?;
                         self.contact_ended(job, &part.name, status, result, since);
+                        let images = crate::pictures::read(part.images.as_ref().or(args.get("images")));
+                        crate::pictures::keep(&self.db(), &job.id, call_id, &images)?;
+                        if crate::asking::is_ask(&part.name) {
+                            self.question_call_ended(&job.id, call_id, status);
+                        }
                         self.emit_step(&job.id, call_id);
                         self.body_tool_end(job.world_id, &job.id, call_id, &part.name, status, result);
                         self.route_reach(job, call_id, &part.name, status);
@@ -359,6 +366,7 @@ impl App {
                     let status = args.get("status").and_then(Value::as_str).unwrap_or("done");
                     let final_text = args.get("final_text").and_then(Value::as_str);
                     self.waiting.end_job(&job.id);
+                    self.questions_job_ended(&job.id);
                     let ended = self.finish_job(job.world_id, &job.id, status, final_text, false)?;
                     if ended && job.status == "running" {
                         self.route_trigger(job, status, final_text);
@@ -431,6 +439,14 @@ impl App {
             return Ok(decision(Reply::Deny(code), lang));
         }
         self.robot_tool_start(&job, &part.name, &part.input);
+        if crate::asking::is_ask(&part.name) {
+            self.watch_question(crate::asking::Watch {
+                job: job.clone(),
+                call_id: call_id.clone(),
+                conversation: envelope.job.conversation_id.clone(),
+                input: part.input.clone(),
+            });
+        }
         self.watch_progress(crate::progress::Watch {
             world: job.world_id,
             job_id: job.id.clone(),

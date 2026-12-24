@@ -55,7 +55,7 @@ pub fn matches(event: &Value, tool: &str, conversation: Option<&str>) -> Option<
 }
 
 impl App {
-    fn reach_world(&self, world: i64) -> Option<(String, String)> {
+    pub(crate) fn reach_world(&self, world: i64) -> Option<(String, String)> {
         let (key_row, connection) = {
             let db = self.db();
             (
@@ -66,7 +66,7 @@ impl App {
         Some((self.link(connection)?.base_url, self.key_of(key_row)?))
     }
 
-    fn still_running(&self, job_id: &str, call_id: &str) -> bool {
+    pub(crate) fn still_running(&self, job_id: &str, call_id: &str) -> bool {
         self.db()
             .query_row("SELECT status FROM activity_log WHERE job_id = ?1 AND call_id = ?2", [job_id, call_id], |r| {
                 r.get::<_, String>(0)
