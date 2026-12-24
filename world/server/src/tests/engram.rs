@@ -144,3 +144,42 @@ async fn without_a_photo_resource_the_engram_still_has_its_name_and_no_photo() {
     assert_eq!(fake.photo_reads(), 0, "an older BlackShard without a photo is never asked for one");
     assert_eq!(w.http.get(w.url(&format!("/api/engram/{c}/photo"))).send().await.unwrap().status(), 404);
 }
+
+#[test]
+fn the_profile_and_photo_load_at_start_from_a_stored_key_with_no_keychain() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(crate::rules::DB_FILE);
+    let runtime = || tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
+    let outer = runtime();
+    let before = crate::vault::keychain_calls();
+    let (fake, c) = outer.block_on(async {
+        let first = runtime();
+        let w = crate::testkit::start_on_with(crate::rules::RULES, path.clone(), &first, Box::new(crate::vault::KeyFile)).await;
+        let fake = Fake::start().await;
+        let (c, token) = w.app.add_connection("ev", &fake.base_url).unwrap();
+        fake.connect(&w.mcp(), &token).await.unwrap();
+        fake.set_photo(Some(portrait()), 5);
+        let key = fake.key("k1", Some("p1"));
+        w.signed_in(c, &key).await;
+        eventually("the photo is kept after sign-in", || w.app.photo(c).is_some()).await;
+        std::fs::remove_file(w.app.photo_path(c)).unwrap();
+        tokio::task::spawn_blocking(move || first.shutdown_timeout(std::time::Duration::from_millis(100)))
+            .await
+            .unwrap();
+        drop(w);
+        (fake, c)
+    });
+    assert!(dir.path().join(crate::rules::MASTER_FILE).exists(), "the master key is in the data folder");
+    outer.block_on(async {
+        let second = runtime();
+        let w = crate::testkit::start_on_with(crate::rules::RULES, path.clone(), &second, Box::new(crate::vault::KeyFile)).await;
+        eventually("the photo loads at start without a sign-in", || w.app.photo(c).is_some()).await;
+        assert_eq!(w.app.engram_view(c).unwrap().name, "Deniz");
+        assert!(!w.logs.all().contains("profile_missed"));
+        drop(fake);
+        tokio::task::spawn_blocking(move || second.shutdown_timeout(std::time::Duration::from_millis(100)))
+            .await
+            .unwrap();
+    });
+    assert_eq!(crate::vault::keychain_calls(), before, "no keychain call on either start");
+}

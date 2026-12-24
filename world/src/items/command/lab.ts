@@ -1,8 +1,8 @@
 import * as THREE from "three";
-import { ASIDE, DESK_HEIGHT, diningChair, seatExtra } from "../furniture";
-import { C, G, M, blades, block, foliage, group, mat, put } from "../kit";
+import { ASIDE, DESK_HEIGHT, SEAT_HEIGHT, seatExtra } from "../furniture";
+import { C, G, M, blades, block, foliage, group, mat, put, shared } from "../kit";
 import type { ModelSpec, Size } from "../spec";
-import { arcShell, band, clearGlass, disc, glowMat, hash, many, merged, projectionBack, screenMat, type Inst } from "./parts";
+import { arcShell, band, clearGlass, crispLathe, disc, glowMat, hash, many, merged, projectionBack, screenMat, type Inst } from "./parts";
 import { TONES } from "../../scene/theme";
 
 export const CABIN = { height: 2.12, base: 0.08, opening: 0.8, ringY: 1.84, screenY: 1.52 };
@@ -223,35 +223,210 @@ function labBench(s: Size): THREE.Group {
   return g;
 }
 
+const RING = (n: number) => Array.from({ length: n }, (_, k) => (k * Math.PI * 2) / n);
+
+function polar(r: number, a: number): [number, number] {
+  return [Math.sin(a) * r, Math.cos(a) * r];
+}
+
+function bar(len: number, w: number, h: number, x: number, y: number, z: number, yaw: number): THREE.BufferGeometry {
+  return G.box(len, h, w).clone().rotateY(yaw).translate(x, y, z);
+}
+
+function octRing(r: number, w: number, h: number, y: number): THREE.BufferGeometry[] {
+  const side = 2 * r * Math.sin(Math.PI / 8);
+  const mid = r * Math.cos(Math.PI / 8);
+  return RING(8).map((a0) => {
+    const a = a0 + Math.PI / 8;
+    const [x, z] = polar(mid, a);
+    return bar(side + w, w, h, x, y, z, a);
+  });
+}
+
+function facets(inner: number, outer: number, y: number, pick: (k: number) => boolean): THREE.BufferGeometry {
+  const pos: number[] = [];
+  RING(8).forEach((a0, k) => {
+    const a1 = a0 + Math.PI / 4;
+    const [i0x, i0z] = polar(inner, a0);
+    const [i1x, i1z] = polar(inner, a1);
+    const [o0x, o0z] = polar(outer, a0);
+    const [o1x, o1z] = polar(outer, a1);
+    const tris = [
+      [i0x, i0z, o1x, o1z, o0x, o0z],
+      [i0x, i0z, i1x, i1z, o1x, o1z],
+    ];
+    tris.forEach((t, h) => {
+      if (!pick(k * 2 + h)) return;
+      const cross = (t[2] - t[0]) * (t[5] - t[1]) - (t[3] - t[1]) * (t[4] - t[0]);
+      const order = cross < 0 ? [0, 2, 4] : [0, 4, 2];
+      for (const i of order) pos.push(t[i], y, t[i + 1]);
+    });
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  g.computeBoundingBox();
+  g.computeBoundingSphere();
+  return g;
+}
+
+export const OBSIDIAN_TOP = { thick: 0.05, bevel: 0.025, drop: 0.016, side: 0.03, undercut: 0.03, well: 0.17, wellDepth: 0.012, web: 0.4, inlay: 0.0016, sheen: -Math.PI / 4 };
+
+export function facetTone(i: number): "body" | "violet" | "cyan" {
+  const k = Math.floor(i / 2);
+  const a = ((k + (i % 2 === 0 ? 0.35 : 0.65)) * Math.PI) / 4;
+  const s = Math.cos(a - OBSIDIAN_TOP.sheen);
+  if (s > 0.82) return "violet";
+  if (s > 0.3) return i % 2 === 0 ? "cyan" : "violet";
+  if (s < -0.9) return "cyan";
+  return "body";
+}
+
+export const OBSIDIAN_BASE: [number, number][] = [
+  [0, 0],
+  [0.41, 0],
+  [0.42, 0.01],
+  [0.42, 0.024],
+  [0.412, 0.032],
+  [0.34, 0.032],
+  [0.34, 0.06],
+  [0.2, 0.06],
+  [0.17, 0.14],
+  [0.11, 0.4],
+  [0.13, 0.6],
+  [0.2, DESK_HEIGHT - OBSIDIAN_TOP.thick],
+];
+
+function columnBoxes(pts: [number, number][]): number[][] {
+  const out: number[][] = [];
+  for (let k = 0; k < pts.length - 1; k++) {
+    const [r0, y0] = pts[k];
+    const [r1, y1] = pts[k + 1];
+    if (y1 - y0 < 1e-6) continue;
+    const r = Math.max(r0, r1);
+    out.push([-r, y0, -r, r, y1, r]);
+  }
+  return out;
+}
+
+export const obsidianGloss = (color: string) => mat(color, { rough: 0.35, metal: 0 });
+export const obsidianMatte = (color: string) => mat(color, { rough: 0.75, metal: 0 });
+
+function baked(geo: THREE.BufferGeometry, x: number, y: number, z: number, yaw = 0, sx = 1, sz = 1): THREE.BufferGeometry {
+  return geo.clone().scale(sx, 1, sz).rotateY(yaw).translate(x, y, z);
+}
+
+export const OBSIDIAN_STONE = { x: 0.22, z: -0.14, yaw: 0.5, sx: 1.25, sz: 0.9, h: 0.029, r: 0.044 };
+
 function obsidianTable(s: Size): THREE.Group {
   const g = new THREE.Group();
   g.name = "obsidian_table";
-  const O = OBSIDIAN;
+  const O = OBSIDIAN_TOP;
+  const T = TONES.obsidian;
+  const S = OBSIDIAN_STONE;
   const r = Math.min(s.w, s.d) / 2 - 0.01;
-  const black = mat(C.obsidian, { rough: 0.72, metal: 0 });
-  const ring = mat(TONES.lab.ring, { rough: 0.3, metal: 0.5 });
-  put(g, disc(r, O.top, 0.012, 64), black, [0, DESK_HEIGHT - O.top / 2, 0], { name: "table.top" });
-  put(g, band(r - 0.001, 0.008, 0.006, 64), ring, [0, DESK_HEIGHT - O.top / 2, 0], { name: "table.rim" });
-  const colH = DESK_HEIGHT - O.top - 0.04;
-  const turn: [number, number, number] = [0, Math.PI / 8, 0];
-  put(g, disc(0.13, colH, 0.004, 8), black, [0, 0.04 + colH / 2, 0], { rot: turn, name: "table.column" });
-  put(g, disc(0.18, 0.02, 0.004, 8), ring, [0, DESK_HEIGHT - O.top - 0.01, 0], { rot: turn, name: "table.collar" });
-  put(g, G.cyl(0.4, 0.42, 0.04, 32), black, [0, 0.02, 0], { name: "table.foot" });
-  put(g, band(0.35, 0.004, 0.012, 8), glowMat(C.glow), [0, 0.041, 0], { rot: turn, name: "glow.foot" });
-  const fins: Inst[] = [];
-  for (let k = 0; k < 4; k++) {
-    const a = Math.PI / 8 + (k * Math.PI) / 2;
-    fins.push({ p: [Math.sin(a) * 0.2, 0.04 + 0.11, Math.cos(a) * 0.2], r: [0, a, 0] });
+  const top = DESK_HEIGHT;
+  const flat = r - O.bevel;
+  const lay = top + O.inlay / 2;
+  const floor = top - O.wellDepth;
+  const slotR = OBSIDIAN.radius - 0.09;
+  const key = `${r}`;
+  put(g, merged(`obsidian.top:${key}`, () => [
+    crispLathe(`obsidian.well:${key}`, [
+      [O.well, top],
+      [O.well, floor],
+      [0, floor],
+    ], 8),
+    facets(O.well, flat, top, (i) => facetTone(i) === "body"),
+  ]), obsidianMatte(T.body), [0, 0, 0], { name: "table.top" });
+  for (const tone of ["violet", "cyan"] as const)
+    put(g, shared(`obsidian.facet.${tone}:${key}`, () => facets(O.well, flat, top, (i) => facetTone(i) === tone)), obsidianMatte(T[tone]), [0, 0, 0], { name: "table.facet", shadow: false });
+  const edge = put(g, crispLathe(`obsidian.edge:${key}`, [
+    [0, top - O.thick],
+    [r - O.undercut, top - O.thick],
+    [r, top - O.side],
+    [r, top - O.drop],
+  ], 8), obsidianGloss(T.body), [0, 0, 0], { name: "table.edge" });
+  edge.userData.boxes = [[-r, top - O.thick, -r, r, top - O.drop, r]];
+  const base = put(g, crispLathe("obsidian.base", OBSIDIAN_BASE, 8), obsidianMatte(T.body), [0, 0, 0], { name: "table.column" });
+  base.userData.boxes = columnBoxes(OBSIDIAN_BASE);
+  const stone = crispLathe("obsidian.stone", [
+    [0, 0],
+    [S.r - 0.01, 0],
+    [S.r, 0.011],
+    [S.r - 0.014, 0.025],
+    [0, S.h],
+  ], 6);
+  const rim = put(g, merged(`obsidian.rim:${key}`, () => [
+    crispLathe(`obsidian.bevel:${key}`, [
+      [r, top - O.drop],
+      [flat, top],
+    ], 8),
+    baked(stone, S.x, top, S.z, S.yaw, S.sx, S.sz),
+  ]), obsidianGloss(T.rim), [0, 0, 0], { name: "table.rim" });
+  const sx = S.r * S.sx;
+  rim.userData.boxes = [[-r, top - O.drop, -r, r, top, r], [S.x - sx, top, S.z - sx, S.x + sx, top + S.h, S.z + sx]];
+
+  put(g, merged(`obsidian.glow.edge:${key}`, () => [
+    baked(band(r + 0.002, 0.004, 0.004, 8), 0, top - (O.drop + O.side) / 2, 0),
+    baked(band(0.113, 0.008, 0.006, 8), 0, 0.4, 0),
+    baked(band(O.well + 0.005, O.inlay, 0.008, 8), 0, lay, 0),
+    baked(band(S.r + 0.0005, 0.003, 0.003, 6), S.x, top + 0.011, S.z, S.yaw, S.sx, S.sz),
+  ]), glowMat(T.edge), [0, 0, 0], { name: "glow.edge" });
+  put(g, merged(`obsidian.glow.web:${key}`, () => [
+    baked(band(0.344, 0.006, 0.008, 8), 0, 0.035, 0),
+    baked(band(0.1, O.inlay, 0.005, 8), 0, floor + O.inlay / 2, 0),
+    ...octRing(O.web, 0.004, O.inlay, lay),
+    ...RING(8).map((a0) => {
+      const a = a0 + Math.PI / 8;
+      const [x, z] = polar(slotR, a);
+      return bar(0.09, 0.024, 0.003, x, top + 0.0015, z, a);
+    }),
+  ]), glowMat(T.web), [0, 0, 0], { name: "glow.ripple" });
+  const link = (r0: number, a0: number, r1: number, a1: number, w: number) => {
+    const [x0, z0] = polar(r0, a0);
+    const [x1, z1] = polar(r1, a1);
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    return bar(len + w, w, O.inlay, (x0 + x1) / 2, lay, (z0 + z1) / 2, Math.atan2(-(z1 - z0), x1 - x0));
+  };
+  put(g, merged(`obsidian.glow.ring:${key}`, () =>
+    RING(8).flatMap((a) => [
+      link(O.well + 0.012, a, O.web, a, 0.004),
+      link(O.web, a, slotR, a + Math.PI / 8, 0.004),
+      link(O.web, a, slotR, a - Math.PI / 8, 0.004),
+    ]),
+  ), glowMat(T.ring), [0, 0, 0], { name: "glow.ring" });
+  put(g, merged(`obsidian.glow.node:${key}`, () => [
+    baked(disc(0.03, 0.004, 0.0015, 8), 0, floor + 0.002, 0),
+    ...RING(8).map((a) => {
+      const [x, z] = polar(O.web, a);
+      return bar(0.018, 0.018, 0.003, x, top + 0.0015, z, a);
+    }),
+  ]), glowMat(T.node), [0, 0, 0], { name: "glow.node" });
+  return g;
+}
+
+function obsidianChair(): THREE.Group {
+  const g = new THREE.Group();
+  g.name = "chair.dining";
+  const T = TONES.obsidian;
+  const shell = obsidianGloss(T.body);
+  const pad = mat(T.pad, { rough: 0.85 });
+  const legH = SEAT_HEIGHT - 0.05;
+  const backTop = SEAT_HEIGHT + 0.44;
+  put(g, G.bev(0.44, 0.05, 0.42, 0.012), shell, [0, SEAT_HEIGHT - 0.025, 0.01], { name: "chair.seat" });
+  put(g, G.bev(0.4, 0.03, 0.38, 0.009), pad, [0, SEAT_HEIGHT + 0.012, 0.015], { name: "chair.cushion" });
+  put(g, G.bev(0.42, 0.34, 0.034, 0.012), shell, [0, backTop - 0.17, -0.19], { name: "chair.back" });
+  put(g, G.bev(0.36, 0.22, 0.012, 0.004), pad, [0, backTop - 0.15, -0.167], { name: "chair.backpad" });
+  const frame: [number, number, number, number, number, number][] = [];
+  for (const sx of [-1, 1]) {
+    frame.push([0.028, legH, 0.028, sx * 0.18, legH / 2, 0.18]);
+    frame.push([0.028, backTop - 0.03, 0.028, sx * 0.18, (backTop - 0.03) / 2, -0.19]);
+    frame.push([0.016, 0.016, 0.37, sx * 0.18, 0.16, -0.005]);
   }
-  many(g, G.bev(0.026, 0.22, 0.16, 0.006), black, fins, "table.fin");
-  const slots: Inst[] = [];
-  for (let k = 0; k < 8; k++) {
-    const a = ((k + 0.5) * Math.PI) / 4;
-    slots.push({ p: [Math.sin(a) * (r - 0.08), DESK_HEIGHT + 0.001, Math.cos(a) * (r - 0.08)], r: [0, a, 0] });
-  }
-  many(g, G.box(0.1, 0.003, 0.035), glowMat(C.glow), slots, "glow.slot");
-  put(g, band(r - 0.245, 0.002, 0.01, 64), glowMat(C.violet), [0, DESK_HEIGHT + 0.001, 0], { name: "glow.ripple" });
-  block(g, 0.1, 0.03, 0.07, mat(TONES.lab.knob, { rough: 0.3, metal: 0.2 }), [0.22, DESK_HEIGHT, -0.14], { rot: [0, 0.5, 0], name: "table.stone" });
+  const legs = put(g, merged("obsidian.chair.frame", () => frame.map(([w, h, d, x, y, z]) => baked(G.bev(w, h, d, Math.min(0.004, w * 0.2)), x, y, z))), obsidianGloss(T.rim), [0, 0, 0], { name: "chair.leg" });
+  legs.userData.boxes = frame.map(([w, h, d, x, y, z]) => [x - w / 2, y - h / 2, z - d / 2, x + w / 2, y + h / 2, z + d / 2]);
+  put(g, merged("obsidian.chair.glow", () => [baked(G.box(0.34, 0.005, 0.004), 0, backTop - 0.022, -0.1715), baked(G.box(0.4, 0.004, 0.004), 0, SEAT_HEIGHT - 0.03, 0.2215)]), glowMat(T.edge), [0, 0, 0], { name: "glow.chair" });
   return g;
 }
 
@@ -320,8 +495,7 @@ export const LAB_ITEMS: Record<string, ModelSpec> = {
     build: obsidianTable,
     extras: (p) => {
       const z = p.d / 2 + OBSIDIAN.chairGap;
-      const chair = () => diningChair(TONES.lab.chair);
-      return [seatExtra(p, "command.chair.obsidian", ASIDE, z, Math.PI, chair), seatExtra(p, "command.chair.obsidian", -ASIDE, -z, 0, chair)];
+      return [seatExtra(p, "command.chair.obsidian", ASIDE, z, Math.PI, obsidianChair), seatExtra(p, "command.chair.obsidian", -ASIDE, -z, 0, obsidianChair)];
     },
   },
 };

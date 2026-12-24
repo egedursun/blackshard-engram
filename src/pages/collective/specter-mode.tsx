@@ -37,7 +37,7 @@ export function ModePicker({ value, disabled, onChange }: { value: SpecterMode; 
                     <span className="text-[14px] font-semibold text-foreground">{V[mode].title}</span>
                     <span className="text-[11px] text-muted-foreground">{V[mode].tag}</span>
                   </span>
-                  <span className={cn("grid size-5 shrink-0 place-items-center rounded-full ring-1 ring-inset", chosen ? "bg-brand-violet text-white ring-brand-violet" : "ring-border")}>{chosen && <Check className="size-3" />}</span>
+                  <span className={cn("grid size-5 shrink-0 place-items-center rounded-full ring-1 ring-inset", chosen ? "bg-primary-from text-primary-foreground ring-primary-from" : "ring-border")}>{chosen && <Check className="size-3" />}</span>
                 </span>
                 <span className="mt-1 block text-[12.5px] leading-5 text-muted-foreground">{V[mode].body}</span>
               </span>

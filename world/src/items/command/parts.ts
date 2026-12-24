@@ -59,7 +59,7 @@ export function merged(key: string, make: () => THREE.BufferGeometry[]): THREE.B
   });
 }
 
-function crispLathe(key: string, pts: [number, number][], seg: number): THREE.BufferGeometry {
+export function crispLathe(key: string, pts: [number, number][], seg: number): THREE.BufferGeometry {
   return shared(`crispLathe:${key}:${seg}`, () => {
     const pos: number[] = [];
     const nor: number[] = [];

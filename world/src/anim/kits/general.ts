@@ -6,7 +6,7 @@ import { ANKLE } from "../ik";
 import { headingOf } from "../path";
 import { angleLerp, body, bump, CAMERA_HEADING, clamp01, lerp3, mark, ramp, standing, stepBetween, vec, WALK, walkTrack, wave } from "./kit";
 import { nudge } from "../stance";
-import { phaseMap, type Track } from "../gait";
+import { GAIT_IK, phaseMap, type Track } from "../gait";
 import { smooth } from "../sequence";
 import type { Ctx, Kit, MoveDef, Phase } from "./types";
 
@@ -24,7 +24,10 @@ export const GENERAL = {
   turnShuffle: 0.5,
   walkRadius: 1.15,
   walkEnter: 0.6,
-  walkStop: 0.6,
+  walkStop: 0.8,
+  stopScale: 0.7,
+  stopMin: 0.34,
+  stopMax: 1.0,
 };
 
 function origin(ctx: Ctx, t: number, heading = ctx.origin.heading): Frame {
@@ -104,7 +107,7 @@ const walk: MoveDef = {
   enter: GENERAL.walkEnter,
   loop: cycleSeconds("walk"),
   exit: GENERAL.walkStop,
-  exitBlend: 0.05,
+  exitBlend: 0.001,
   placed: "origin",
   facing: "free",
   frame(ctx, phase, t, info) {
@@ -113,10 +116,15 @@ const walk: MoveDef = {
       const d0 = st ? walkDistance(st.phase, st.t, info.cycle) : 0;
       const v = st && st.phase === "enter" ? (WALK * st.t) / GENERAL.walkEnter : WALK;
       const T = GENERAL.walkStop;
-      const length = d0 + (v * T) / 2;
-      const q = Math.min(t, T);
-      const d = d0 + v * q - (v * q * q) / (2 * T);
       if (d0 <= 0) return origin(ctx, t);
+      const p0 = phaseMap(Infinity).phi(d0);
+      const want = (Math.ceil(2 * p0 - 1e-9) / 2 + GAIT_IK.stance - p0) * GAIT_IK.stride * GENERAL.stopScale;
+      const D = Math.min(v * T * GENERAL.stopMax, Math.max(v * T * GENERAL.stopMin, want));
+      const length = d0 + D;
+      const q = Math.min(t, T);
+      const b = (3 * D) / (T * T) - (2 * v) / T;
+      const c = v / (T * T) - (2 * D) / (T * T * T);
+      const d = d0 + v * q + b * q * q + c * q * q * q;
       return walkTrack(circleTrack(ctx, length), d, t, phaseMap(length, d0));
     }
     return walkTrack(circleTrack(ctx), walkDistance(phase, t, info.cycle), t);

@@ -2,12 +2,14 @@ import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
 import { fade, fxMat } from "../../../fx/glow";
 import { HELIX } from "../../../items/command/lab";
+import type { Placement } from "../../../items/spec";
 import { ISO } from "../../../scene/camera";
-import type { Frame } from "../../frame";
-import { leanBody } from "../../stance";
-import { bump, num, ramp, vec } from "../kit";
+import { spot } from "../../spots";
+import { clonePose, type Frame } from "../../frame";
+import { nudge } from "../../stance";
+import { at, bump, num, ramp, smooth, vec } from "../kit";
 import type { FxState, Kit, Live, Spot } from "../types";
-import { crouch, effect, palmLocal, reach, tool } from "./common";
+import { camSide, effect, modelPoint, palmLocal, reach, tool } from "./common";
 
 export const DNA = {
   overview: 3.6,
@@ -16,27 +18,33 @@ export const DNA = {
   clinvar: 3.4,
   drug: 3.0,
   lookup: 3.2,
-  forward: 0.2,
-  glass: HELIX.tubeR + 0.03,
-  gripAngle: 0.55,
-  push: 0.24,
-  lean: 0.35,
+  enter: 0.6,
+  exit: 0.8,
+  touch: HELIX.tubeR + 0.055,
+  off: 0.05,
+  lean: 0.3,
+  grip: 0.4,
+  turn: 0.36,
+  gripY: 1.22,
   traitRungs: [15, 17, 19],
-  riskRungs: [11, 16, 22],
-  riskBend: 0.5,
+  traitAngle: 0.3,
+  riskRungs: [22, 16, 11],
   clinvarRungs: [16, 19],
+  clipAngles: [0.2, 0.42],
   drugRungs: [15, 18],
+  drugAngle: 0.28,
   lookupRungs: [7, 16, 23],
-  screen: { y: 0.814, z: 0.321, tilt: 0.55 },
+  screen: { y: 0.74, back: 0.045, cy: 0.06, cz: 0.0135, tilt: 0.4 },
+  rise: { y: 0.27, z: 0.12 },
   yellow: "#fbbf24",
   red: "#ff5f7e",
+  cyan: "#22d3ee",
+  violet: "#8b6cff",
+  lavender: "#c4b5fd",
   rungGlow: 2.6,
-  icon: [-0.34, 0.08, -0.12] as Vec3,
-  iconScale: 2.6,
-  console: 0.15,
-  consoleCrouch: 0.27,
-  crouchFrom: 1.3,
-  crouchGain: 0.3,
+  iconAngle: 1.25,
+  iconR: 0.5,
+  iconScale: 2.4,
 };
 
 export function rungY(k: number): number {
@@ -49,26 +57,95 @@ export function rungAngle(k: number): number {
 
 const TOUCH = [{ body: /^hand\./, part: /^(helix\.glass|screen\.dna|helix\.bezel)$/ }];
 
-function m(s: Spot, x: number, y: number, z: number): Vec3 {
-  return s.model(x, y, z);
-}
-
-function onGlass(s: Spot, angle: number, y: number, r = DNA.glass): Vec3 {
-  return m(s, Math.sin(angle) * r, y, Math.cos(angle) * r);
-}
-
 function pick(list: number[], cycle: number): number {
   return list[((cycle % list.length) + list.length) % list.length];
 }
 
-function base(f: Frame, amount = DNA.lean): Frame {
-  f.body = leanBody(f.body, amount);
+function span(s: Spot): number {
+  const c = s.model(0, 0, 0);
+  return Math.hypot(s.pose.x - c[0], s.pose.y - c[2]);
+}
+
+function sign(s: Spot): number {
+  return camSide(s.poseLook) === "R" ? 1 : -1;
+}
+
+export function around(s: Spot, angle: number, y: number, r = DNA.touch): Vec3 {
+  const d = span(s);
+  return at({ x: s.pose.x, y: s.pose.y, heading: s.poseLook }, r * Math.sin(angle), y, d - r * Math.cos(angle));
+}
+
+function aroundLocal(place: Placement, s: Spot, angle: number, y: number, r = DNA.touch): THREE.Vector3 {
+  const w = around(s, angle, y, r);
+  return modelPoint(place, new THREE.Vector3(w[0], w[1], w[2]));
+}
+
+function hinge(f: Frame, amount: number): Frame {
+  const p = clonePose(f.body);
+  nudge(p, "hips", 0.2 * amount);
+  nudge(p, "spine", 0.2 * amount);
+  nudge(p, "chest", 0.12 * amount);
+  nudge(p, "head", -0.2 * amount);
+  p.hips = [p.hips[0], p.hips[1] + 0.005 * amount, p.hips[2] - 0.09 * amount];
+  f.body = p;
   return f;
 }
 
+function reachFor(y: number, side = 0): number {
+  return DNA.lean + Math.max(0, 1.3 - y) * 0.9 + side * 0.15;
+}
+
+function lerp(a: Vec3, b: Vec3, k: number): Vec3 {
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+}
+
+function touchAt(s: Spot, f: Frame, side: "L" | "R", p: Vec3, k: number, extra: Partial<Parameters<typeof reach>[2]> = {}): Frame {
+  if (k <= 0.001) return f;
+  const rest: Vec3 = at(f, (side === "R" ? 1 : -1) * 0.2, 0.95, 0.18);
+  f.hands[side] = reach(lerp(rest, p, k), side, { w: Math.min(1, k * 3), ...extra });
+  void s;
+  return f;
+}
+
+function nearSide(s: Spot, f: Frame): "L" | "R" {
+  const c = padPoint(s.place, 0, 0, 0);
+  const p = s.model(c[0], c[1], c[2]);
+  const l = at(f, -0.2, 1.4, 0);
+  const r = at(f, 0.2, 1.4, 0);
+  return Math.hypot(p[0] - l[0], p[2] - l[2]) < Math.hypot(p[0] - r[0], p[2] - r[2]) ? "L" : "R";
+}
+
 function overviewSpin(t: number): number {
-  const k = Math.min(1, Math.max(0, (t - 0.5) / 2.3));
-  return Math.PI * 2 * (1 - Math.pow(1 - k, 2.4));
+  const push = ramp(t, 0.75, 1.65) * DNA.turn;
+  const coast = ramp(t, 1.65, 3.0);
+  return push + (Math.PI * 2 - DNA.turn) * coast * (1 - 0.15 * (1 - coast));
+}
+
+function overviewHands(t: number): { k: number; turn: number; out: number } {
+  const L = DNA.overview;
+  const k = num(t, [
+    [0, 0],
+    [0.15, 0],
+    [0.6, 1],
+    [1.95, 1],
+    [2.5, 0],
+    [L, 0],
+  ]);
+  const turn = num(t, [
+    [0, 0],
+    [0.75, 0],
+    [1.65, 1],
+    [L, 1],
+  ]);
+  const out = num(t, [
+    [0, DNA.off],
+    [0.45, DNA.off],
+    [0.7, 0],
+    [1.65, 0],
+    [1.9, DNA.off],
+    [L, DNA.off],
+  ]);
+  return { k, turn: t > 2.5 ? 0 : turn, out };
 }
 
 const overview = tool({
@@ -76,46 +153,32 @@ const overview = tool({
   item: "dna_helix",
   allow: TOUCH,
   loop: DNA.overview,
-  offset: { right: 0, forward: DNA.forward },
+  enter: DNA.enter,
+  exit: DNA.exit,
   pose(_ctx, s, f, t) {
-    base(f);
-    const L = DNA.overview;
-    const push = num(t, [
-      [0, 0],
-      [0.45, 0],
-      [1.25, 1],
-      [1.6, 1],
-      [2.2, 0],
-      [L, 0],
-    ]);
-    const grip = bump(t, 0.1, 1.5, 0.9);
-    const y = 1.24;
-    const a = DNA.gripAngle;
-    const shift = -DNA.push * push;
-    const out = 0.06 * (1 - grip);
-    f.hands.L = reach(onGlass(s, -a + shift, y, DNA.glass + out), "L", { elbow: [0.9, -0.8, -0.3], wrist: [0, 0, -0.5] });
-    f.hands.R = reach(onGlass(s, a + shift, y, DNA.glass + out), "R", { elbow: [-0.9, -0.8, -0.3], wrist: [0, 0, 0.5] });
-    f.look = { p: m(s, 0, num(t, [[0, 1.2], [1.6, 1.2], [2.4, 1.7], [3.2, 1.2], [L, 1.2]]), 0), w: 1 };
+    const sg = sign(s);
+    const h = overviewHands(t);
+    hinge(f, DNA.lean + 0.25 * h.k);
+    const cam = camSide(f.heading);
+    const other = cam === "R" ? "L" : "R";
+    const shift = sg * DNA.turn * h.turn;
+    touchAt(s, f, cam, around(s, sg * DNA.grip + shift, DNA.gripY, DNA.touch + h.out), h.k, { wrist: [0, 0, sg * 0.5] });
+    touchAt(s, f, other, around(s, -sg * DNA.grip + shift, DNA.gripY, DNA.touch + h.out), h.k, { wrist: [0, 0, -sg * 0.5] });
+    const c = s.model(0, 0, 0);
+    f.look = { p: [c[0], num(t, [[0, 1.25], [1.4, 1.2], [2.8, 1.75], [3.3, 1.3], [DNA.overview, 1.25]]), c[2]], w: 1 };
     return f;
   },
 });
 
-function touchPose(s: Spot, f: Frame, t: number, rung: number, from: number, to: number, period: number): Frame {
-  const k = num(t, [
+function touchK(t: number, from: number, to: number, period: number): number {
+  return num(t, [
     [0, 0],
     [from, 0],
     [from + 0.45, 1],
     [to, 1],
-    [to + 0.5, 0],
+    [to + 0.55, 0],
     [period, 0],
   ]);
-  const y = rungY(rung);
-  crouch(f, Math.min(0.5, Math.max(0, DNA.crouchFrom - y)) * DNA.crouchGain * k);
-  const rest: Vec3 = [0.18, 1.0, DNA.glass + 0.22];
-  const at: Vec3 = [0.06, y, DNA.glass + 0.012];
-  const p: Vec3 = [rest[0] + (at[0] - rest[0]) * k, rest[1] + (at[1] - rest[1]) * k, rest[2] + (at[2] - rest[2]) * k];
-  f.hands.R = reach(m(s, p[0], p[1], p[2]), "R", { elbow: [-0.9, -0.8, -0.3], wrist: [0.2, 0, 0.2] });
-  return f;
 }
 
 const traits = tool({
@@ -123,20 +186,37 @@ const traits = tool({
   item: "dna_helix",
   allow: TOUCH,
   loop: DNA.traits,
-  offset: { right: 0, forward: DNA.forward },
+  enter: DNA.enter,
+  exit: DNA.exit,
   pose(_ctx, s, f, t, cycle) {
     const rung = pick(DNA.traitRungs, cycle);
-    base(f, DNA.lean + (rungY(rung) < 0.9 ? 0.4 : 0));
-    touchPose(s, f, t, rung, 0.25, 1.6, DNA.traits);
-    f.look = { p: m(s, 0.12, rungY(rung), DNA.glass), w: 1 };
+    const y = rungY(rung);
+    const k = touchK(t, 0.25, 1.7, DNA.traits);
+    hinge(f, DNA.lean + (reachFor(y, 1) - DNA.lean) * k);
+    touchAt(s, f, camSide(f.heading), around(s, sign(s) * DNA.traitAngle, y), k);
+    const icon = around(s, sign(s) * DNA.iconAngle, y + 0.1, DNA.iconR);
+    const touch = around(s, sign(s) * DNA.traitAngle, y, HELIX.tubeR);
+    f.look = { p: lerp(touch, icon, ramp(t, 1.0, 1.6) * (1 - ramp(t, 2.5, 3.0))), w: 1 };
     return f;
   },
 });
 
-function riskGaze(t: number): { i: number; y: number } {
-  const span = DNA.risks / DNA.riskRungs.length;
-  const i = Math.min(DNA.riskRungs.length - 1, Math.floor(t / span));
-  return { i, y: rungY(DNA.riskRungs[i]) };
+function riskLook(t: number): number {
+  const ys = DNA.riskRungs.map(rungY);
+  const L = DNA.risks;
+  return num(t, [
+    [0, ys[0]],
+    [0.8, ys[0]],
+    [1.25, ys[1]],
+    [1.95, ys[1]],
+    [2.4, ys[2]],
+    [3.05, ys[2]],
+    [L, ys[0]],
+  ]);
+}
+
+function riskFocus(t: number): number {
+  return t < 1.05 ? 0 : t < 2.2 ? 1 : t < 3.2 ? 2 : 0;
 }
 
 const risks = tool({
@@ -144,55 +224,36 @@ const risks = tool({
   item: "dna_helix",
   allow: TOUCH,
   loop: DNA.risks,
-  offset: { right: 0, forward: DNA.forward },
+  enter: DNA.enter,
+  exit: DNA.exit,
   pose(_ctx, s, f, t) {
-    const L = DNA.risks;
-    const ys = DNA.riskRungs.map(rungY);
-    const span = L / ys.length;
-    const y = num(t, [
-      [0, ys[ys.length - 1]],
-      [0.35, ys[0]],
-      [span, ys[0]],
-      [span + 0.35, ys[1]],
-      [2 * span, ys[1]],
-      [2 * span + 0.35, ys[2]],
-      [L, ys[2]],
-    ]);
-    const bendOver = Math.min(1, Math.max(0, (1.35 - y) / 0.9));
-    base(f, DNA.lean + DNA.riskBend * bendOver);
-    f.body.hips = [f.body.hips[0], f.body.hips[1] - 0.05 * bendOver, f.body.hips[2]];
-    const knee = 0.12 * bendOver;
+    const y = riskLook(t);
+    const bendK = Math.max(0, Math.min(1, (1.5 - y) / 0.6));
+    hinge(f, DNA.lean + 0.65 * bendK);
     for (const side of ["L", "R"] as const) {
-      const foot = f.feet[side];
-      if (foot) foot.p = [foot.p[0], foot.p[1], foot.p[2] + knee * 0.2];
+      const sx = side === "R" ? 1 : -1;
+      f.hands[side] = reach(at(f, sx * 0.14, 0.9 - 0.04 * bendK, 0.12 + 0.2 * bendK), side, { w: 0.35 + 0.65 * bendK, wrist: [0.5, 0, -sx * 0.2] });
     }
-    f.hands.L = reach(m(s, -0.16, 0.9 + 0.1 * (1 - bendOver), DNA.glass + 0.3 - 0.06 * bendOver), "L", { wrist: [0.6, 0, -0.3] });
-    f.hands.R = reach(m(s, 0.16, 0.9 + 0.1 * (1 - bendOver), DNA.glass + 0.3 - 0.06 * bendOver), "R", { wrist: [0.6, 0, 0.3] });
-    f.look = { p: m(s, 0.05, y, 0), w: 1 };
+    f.look = { p: around(s, sign(s) * 0.15, y, 0), w: 1 };
     return f;
   },
 });
 
 function clipBeat(t: number): { i: number; local: number } {
-  const span = DNA.clinvar / DNA.clinvarRungs.length;
-  const i = Math.min(DNA.clinvarRungs.length - 1, Math.floor(t / span));
-  return { i, local: (t - i * span) / span };
+  const n = DNA.clinvarRungs.length;
+  const w = (DNA.clinvar - 0.4) / n;
+  const i = Math.min(n - 1, Math.floor(t / w));
+  return { i, local: Math.min(1, (t - i * w) / w) };
 }
 
-function clipHand(t: number): { p: Vec3; attached: number } {
-  const { i, local } = clipBeat(t);
-  const y = rungY(DNA.clinvarRungs[i]);
-  const k = num(local, [
+function clipK(local: number): number {
+  return num(local, [
     [0, 0],
-    [0.35, 1],
-    [0.6, 1],
-    [0.95, 0],
+    [0.2, 0],
+    [0.5, 1],
+    [0.72, 1],
     [1, 0],
   ]);
-  const side = i % 2 === 0 ? 0.08 : -0.02;
-  const rest: Vec3 = [0.2, 1.02, DNA.glass + 0.24];
-  const at: Vec3 = [side, y, DNA.glass + 0.03];
-  return { p: [rest[0] + (at[0] - rest[0]) * k, rest[1] + (at[1] - rest[1]) * k, rest[2] + (at[2] - rest[2]) * k], attached: local > 0.5 ? 1 : 0 };
 }
 
 const clinvar = tool({
@@ -200,28 +261,30 @@ const clinvar = tool({
   item: "dna_helix",
   allow: TOUCH,
   loop: DNA.clinvar,
-  offset: { right: 0, forward: DNA.forward },
+  enter: DNA.enter,
+  exit: DNA.exit,
   pose(_ctx, s, f, t) {
-    base(f);
-    const c = clipHand(t);
-    crouch(f, Math.min(0.5, Math.max(0, DNA.crouchFrom - c.p[1])) * DNA.crouchGain);
-    f.hands.R = reach(m(s, c.p[0], c.p[1], c.p[2]), "R", { elbow: [-0.9, -0.8, -0.3], wrist: [0.1, 0, 0.3] });
-    const { i } = clipBeat(t);
-    f.look = { p: m(s, 0.05, rungY(DNA.clinvarRungs[i]), DNA.glass), w: 1 };
+    const { i, local } = clipBeat(t);
+    const k = t > DNA.clinvar - 0.4 ? 0 : clipK(local);
+    const y = rungY(DNA.clinvarRungs[i]);
+    const press = 0.015 * bump(local, 0.55, 0.7);
+    hinge(f, DNA.lean + (reachFor(y, 1) - DNA.lean) * k);
+    touchAt(s, f, camSide(f.heading), around(s, sign(s) * DNA.clipAngles[i], y + 0.04, DNA.touch + 0.02 - press), k);
+    f.look = { p: around(s, sign(s) * DNA.clipAngles[i], y, HELIX.tubeR), w: 1 };
     return f;
   },
 });
 
-function drugBeat(t: number): { y: number; k: number; drop: number } {
+function drugBeat(t: number): { k: number; squeeze: number; drop: number } {
   const k = num(t, [
     [0, 0],
-    [0.3, 0],
-    [0.8, 1],
-    [1.9, 1],
-    [2.5, 0],
+    [0.2, 0],
+    [0.7, 1],
+    [1.7, 1],
+    [2.3, 0],
     [DNA.drug, 0],
   ]);
-  return { y: 0, k, drop: ramp(t, 1.0, 1.5) };
+  return { k, squeeze: bump(t, 0.8, 1.15), drop: ramp(t, 1.0, 1.45) };
 }
 
 const drug = tool({
@@ -229,50 +292,69 @@ const drug = tool({
   item: "dna_helix",
   allow: TOUCH,
   loop: DNA.drug,
-  offset: { right: 0, forward: DNA.forward },
+  enter: DNA.enter,
+  exit: DNA.exit,
   pose(_ctx, s, f, t, cycle) {
-    base(f);
     const rung = pick(DNA.drugRungs, cycle);
+    const y = rungY(rung) + 0.2;
     const { k } = drugBeat(t);
-    const rest: Vec3 = [0.18, 1.08, DNA.glass + 0.24];
-    const at: Vec3 = [0.04, rungY(rung) + 0.13, DNA.glass + 0.035];
-    const p: Vec3 = [rest[0] + (at[0] - rest[0]) * k, rest[1] + (at[1] - rest[1]) * k, rest[2] + (at[2] - rest[2]) * k];
-    crouch(f, Math.min(0.5, Math.max(0, DNA.crouchFrom - p[1])) * DNA.crouchGain);
-    f.hands.R = reach(m(s, p[0], p[1], p[2]), "R", { elbow: [-0.9, -0.7, -0.3], wrist: [0.3, 0, 0.3] });
-    f.look = { p: m(s, 0.04, rungY(rung), DNA.glass), w: 1 };
+    hinge(f, DNA.lean + (reachFor(y - 0.1, 1) - DNA.lean) * k);
+    touchAt(s, f, camSide(f.heading), around(s, sign(s) * DNA.drugAngle, y, DNA.touch + 0.05), k, { wrist: [0.3, 0, 0] });
+    f.look = { p: around(s, sign(s) * DNA.drugAngle, rungY(rung) + 0.05, HELIX.tubeR), w: 1 };
     return f;
   },
 });
 
-function screenPoint(dx: number, dy: number, lift: number): Vec3 {
-  const c = Math.cos(DNA.screen.tilt);
-  const sn = Math.sin(DNA.screen.tilt);
-  return [dx, DNA.screen.y + dy * c + lift * sn, DNA.screen.z - dy * sn + lift * c];
+function consoleZ(place: Pick<Placement, "w" | "d">): number {
+  return Math.min(place.w, place.d) / 2 - 0.01 - DNA.screen.back;
 }
 
-function lookupTap(t: number): { p: Vec3; slide: number } {
-  const keys: [number, number][] = [
-    [-0.05, 0.02],
-    [0.04, 0.03],
-    [0.0, -0.02],
-    [0.06, -0.03],
-  ];
-  const hover = screenPoint(0.02, 0.02, 0.1);
-  const list: [number, Vec3][] = [[0.3, hover]];
-  keys.forEach(([x, y], i) => {
-    const at = 0.45 + i * 0.25;
-    list.push([at, screenPoint(x, y, 0.045)]);
-    list.push([at + 0.08, screenPoint(x, y, 0.02)]);
-    list.push([at + 0.16, screenPoint(x, y, 0.045)]);
+export function padPoint(place: Pick<Placement, "w" | "d">, dx: number, dy: number, lift: number, raise = 1): Vec3 {
+  const p = screenPoint(place, dx, dy, lift);
+  return [p[0], p[1] + DNA.rise.y * raise, p[2] + DNA.rise.z * raise];
+}
+
+export function screenPoint(place: Pick<Placement, "w" | "d">, dx: number, dy: number, lift: number): Vec3 {
+  const S = DNA.screen;
+  const c = Math.cos(-S.tilt);
+  const sn = Math.sin(-S.tilt);
+  const y = S.cy + dy;
+  const z = S.cz + lift;
+  return [dx, S.y + y * c - z * sn, consoleZ(place) + y * sn + z * c];
+}
+
+const KEYS: [number, number][] = [
+  [-0.05, 0.02],
+  [0.05, -0.015],
+  [0.0, 0.02],
+  [0.05, 0.02],
+];
+
+function lookupTap(place: Placement, t: number): { p: Vec3; k: number; key: number } {
+  const hover = padPoint(place, 0, 0.0, 0.07);
+  const list: [number, Vec3][] = [[0.55, hover]];
+  KEYS.forEach(([x, y], i) => {
+    const a = 0.65 + i * 0.22;
+    list.push([a, padPoint(place, x, y, 0.05)]);
+    list.push([a + 0.07, padPoint(place, x, y, 0.015)]);
+    list.push([a + 0.14, padPoint(place, x, y, 0.05)]);
   });
-  list.push([1.55, hover]);
-  const rest: Vec3 = [0.2, 1.0, DNA.glass + 0.26];
-  const p = vec(t, [[0, rest], ...list, [2.0, rest], [DNA.lookup, rest]]);
-  return { p, slide: ramp(t, 1.4, 2.5) };
+  list.push([1.65, hover]);
+  const p = vec(t, [[0, hover], ...list, [DNA.lookup, hover]]);
+  const k = num(t, [
+    [0, 0],
+    [0.1, 0],
+    [0.55, 1],
+    [1.65, 1],
+    [2.1, 0],
+    [DNA.lookup, 0],
+  ]);
+  const key = KEYS.findIndex((_, i) => t >= 0.65 + i * 0.22 + 0.05 && t < 0.65 + i * 0.22 + 0.13);
+  return { p, k, key };
 }
 
 export function lookupSpin(t: number): number {
-  const k = ramp(t, 1.35, 2.5);
+  const k = ramp(t, 1.6, 2.7);
   return Math.PI * 4 * (1 - Math.pow(1 - k, 2));
 }
 
@@ -281,27 +363,21 @@ const lookup = tool({
   item: "dna_helix",
   allow: TOUCH,
   loop: DNA.lookup,
-  offset: { right: 0, forward: DNA.forward + 0.06 },
-  pose(_ctx, s, f, t) {
-    const reachK = num(t, [
-      [0, 0.3],
-      [0.3, 1],
-      [1.45, 1],
-      [1.9, 0.3],
-      [DNA.lookup, 0.3],
-    ]);
-    base(f, DNA.lean + DNA.console * reachK);
-    crouch(f, DNA.consoleCrouch * reachK);
-    const c = lookupTap(t);
-    f.hands.R = reach(m(s, c.p[0], c.p[1], c.p[2]), "R", { elbow: [-0.9, -0.7, -0.2], wrist: [0.4, 0, 0] });
-    const gaze = vec(t, [
-      [0, [0, 1.3, 0]],
-      [0.3, [0, DNA.screen.y, DNA.screen.z]],
-      [1.45, [0, DNA.screen.y, DNA.screen.z]],
-      [2.0, [0, 1.25, 0]],
-      [DNA.lookup, [0, 1.3, 0]],
-    ]);
-    f.look = { p: m(s, gaze[0], gaze[1], gaze[2]), w: 1 };
+  enter: DNA.enter,
+  exit: DNA.exit,
+  offset: { right: 0, forward: 0.06 },
+  pose(_ctx, s, f, t, cycle) {
+    const c = lookupTap(s.place, t);
+    hinge(f, DNA.lean + 0.15 * c.k);
+    const side = nearSide(s, f);
+    const local = c.p;
+    touchAt(s, f, side, s.model(local[0], local[1], local[2]), c.k, { wrist: [0.6, 0, 0] });
+    const screen = padPoint(s.place, 0, 0, 0);
+    const rung = pick(DNA.lookupRungs, cycle);
+    const sp = s.model(screen[0], screen[1], screen[2]);
+    const hp = s.model(0, rungY(rung), 0);
+    const up = ramp(t, 1.55, 2.0);
+    f.look = { p: lerp(sp, hp, up), w: 1 };
     return f;
   },
 });
@@ -323,16 +399,22 @@ function rungGeometry(k: number): THREE.BufferGeometry {
 function icon(kind: "eye" | "ruler"): THREE.Group {
   const g = new THREE.Group();
   g.name = "fx.trait";
-  const mat = fxMat("#fbbf24", 2.2);
+  const mat = fxMat(DNA.yellow, 2.4);
+  const dark = fxMat("#07070b", 0);
+  const plate = new THREE.Mesh(new THREE.CircleGeometry(0.075, 28), fxMat("#07070b", 0.2, 0.82));
+  plate.position.z = -0.004;
+  g.add(plate);
   if (kind === "eye") {
-    const lid = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.006, 8, 28), mat);
+    const lid = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.007, 8, 28), mat);
     lid.scale.set(1, 0.55, 1);
-    const iris = new THREE.Mesh(new THREE.CircleGeometry(0.018, 18), mat);
-    g.add(lid, iris);
+    const iris = new THREE.Mesh(new THREE.CircleGeometry(0.019, 18), mat);
+    const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.008, 14), dark);
+    pupil.position.z = 0.001;
+    g.add(lid, iris, pupil);
   } else {
-    g.add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.022, 0.004), mat));
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.026, 0.004), mat));
     for (let i = 0; i < 6; i++) {
-      const tick = new THREE.Mesh(new THREE.BoxGeometry(0.003, i % 2 ? 0.01 : 0.016, 0.006), fxMat("#2a2f38", 0));
+      const tick = new THREE.Mesh(new THREE.BoxGeometry(0.004, i % 2 ? 0.01 : 0.016, 0.006), dark);
       tick.position.set(-0.05 + i * 0.02, 0.006, 0.002);
       g.add(tick);
     }
@@ -341,19 +423,37 @@ function icon(kind: "eye" | "ruler"): THREE.Group {
   return g;
 }
 
+function clipMesh(): THREE.Group {
+  const g = new THREE.Group();
+  g.name = "fx.clip";
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.056, 0.022), fxMat(DNA.lavender, 1.1));
+  const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.014, 0.03), new THREE.MeshStandardMaterial({ color: "#d6dce4", metalness: 0.7, roughness: 0.3 }));
+  jaw.position.y = -0.034;
+  const dot = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.016, 0.004), fxMat(DNA.red, 2.6));
+  dot.position.set(0, 0.008, 0.012);
+  for (const o of [body, jaw, dot]) {
+    o.name = "fx.clip";
+    o.castShadow = false;
+    g.add(o);
+  }
+  return g;
+}
+
 function dnaFx(live: Live) {
+  const s = spot(live.id);
+  const sg = sign(s);
   const spinning = [...live.parts("helix.strand"), ...live.parts("helix.rung")];
   const helix = new THREE.Group();
   helix.name = "fx.helix";
   live.overlay.add(helix);
   const glows = Array.from({ length: HELIX.steps }, (_, k) => {
-    const o = new THREE.Mesh(rungGeometry(k), fxMat("#59d6e8", DNA.rungGlow));
+    const o = new THREE.Mesh(rungGeometry(k), fxMat(DNA.cyan, DNA.rungGlow));
     o.name = "fx.rung";
     helix.add(o);
     return o;
   });
   const bands = Array.from({ length: 3 }, () => {
-    const o = new THREE.Mesh(new THREE.TorusGeometry(DNA.glass + 0.006, 0.012, 8, 48), fxMat(DNA.yellow, 3));
+    const o = new THREE.Mesh(new THREE.TorusGeometry(HELIX.tubeR + 0.008, 0.012, 8, 48), fxMat(DNA.yellow, 3));
     o.rotation.x = Math.PI / 2;
     o.name = "fx.band";
     live.overlay.add(o);
@@ -373,46 +473,68 @@ function dnaFx(live: Live) {
   const ruler = icon("ruler");
   live.overlay.add(eye, ruler);
   const clips = DNA.clinvarRungs.map(() => {
-    const g = new THREE.Group();
-    g.name = "fx.clip";
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.05, 0.02), fxMat(DNA.red, 1.4));
-    body.name = "fx.clip";
-    const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.012, 0.026), new THREE.MeshStandardMaterial({ color: "#d6dce4", metalness: 0.7, roughness: 0.3 }));
-    jaw.position.y = -0.03;
-    jaw.name = "fx.clip";
-    g.add(body, jaw);
+    const g = clipMesh();
     live.overlay.add(g);
     return g;
   });
   const pipette = new THREE.Group();
   pipette.name = "fx.pipette";
-  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.026, 14, 10), new THREE.MeshStandardMaterial({ color: "#ff5f7e", roughness: 0.5 }));
-  bulb.position.y = 0.15;
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.024, 14, 10), new THREE.MeshStandardMaterial({ color: "#f472b6", roughness: 0.5 }));
+  bulb.position.y = 0.13;
   bulb.scale.set(1, 1.3, 1);
-  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.004, 0.2, 12), fxMat("#34d399", 0.9, 0.85));
-  tube.position.y = 0.04;
-  for (const o of [bulb, tube]) o.name = "fx.pipette";
-  pipette.add(bulb, tube);
+  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.004, 0.16, 12), new THREE.MeshStandardMaterial({ color: "#e8f8fc", roughness: 0.1, transparent: true, opacity: 0.55 }));
+  tube.position.y = 0.03;
+  const fluid = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.003, 0.09, 10), fxMat(DNA.violet, 1.8));
+  fluid.position.y = -0.0;
+  for (const o of [bulb, tube, fluid]) {
+    o.name = "fx.pipette";
+    o.castShadow = false;
+  }
+  pipette.add(bulb, tube, fluid);
   live.overlay.add(pipette);
-  const drop = new THREE.Mesh(new THREE.SphereGeometry(0.01, 10, 8), fxMat("#34d399", 2.4));
+  const drop = new THREE.Mesh(new THREE.SphereGeometry(0.011, 10, 8), fxMat(DNA.violet, 2.6));
   drop.name = "fx.drop";
   live.overlay.add(drop);
   const keys = new THREE.Group();
   keys.name = "fx.keys";
+  const keyCells: THREE.Mesh[] = [];
   for (let r = 0; r < 3; r++)
     for (let c = 0; c < 4; c++) {
-      const kbox = new THREE.Mesh(new THREE.PlaneGeometry(0.036, 0.022), fxMat("#59d6e8", 1.2, 0.85));
-      kbox.position.set(-0.075 + c * 0.05, 0.03 - r * 0.03, 0);
+      const kbox = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.026), fxMat(DNA.cyan, 1.0, 0.8));
+      kbox.position.set(-0.084 + c * 0.056, 0.035 - r * 0.035, 0);
       kbox.name = "fx.keys";
       keys.add(kbox);
+      keyCells.push(kbox);
     }
+  const readout = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.012), fxMat(DNA.yellow, 2.2));
+  readout.position.set(0, 0.062, 0);
+  readout.name = "fx.keys.readout";
+  keys.add(readout);
   live.overlay.add(keys);
-  const sc = screenPoint(0, 0, 0.003);
-  keys.position.set(sc[0], sc[1], sc[2]);
   keys.rotation.x = -DNA.screen.tilt;
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.03, 1, 12, 1, true), fxMat(DNA.cyan, 1.4, 0.35));
+  beam.name = "fx.keys.beam";
+  (beam.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
+  live.overlay.add(beam);
+  const base = screenPoint(live.place, 0, 0, 0.003);
+  const placeKeys = (raise: number) => {
+    const p = padPoint(live.place, 0, 0, 0.003, raise);
+    keys.position.set(p[0], p[1], p[2]);
+    const h = Math.max(0.01, p[1] - base[1]);
+    beam.scale.y = h;
+    beam.position.set((p[0] + base[0]) / 2, base[1] + h / 2, (p[2] + base[2]) / 2);
+    beam.rotation.x = Math.atan2(p[2] - base[2], h);
+  };
+  const keyHit = KEYS.map(([x, y]) => keyCells.reduce((a, b) => (Math.hypot(b.position.x - x, b.position.y - y) < Math.hypot(a.position.x - x, a.position.y - y) ? b : a)));
+  const tint = (o: THREE.Mesh, color: string, glow: number) => {
+    const mat = o.material as THREE.MeshStandardMaterial;
+    mat.color.set(color);
+    mat.emissive.set(color);
+    mat.emissiveIntensity = glow;
+  };
   return (st: FxState) => {
     for (const g of glows) g.visible = false;
-    eye.visible = ruler.visible = pipette.visible = drop.visible = keys.visible = false;
+    eye.visible = ruler.visible = pipette.visible = drop.visible = keys.visible = beam.visible = false;
     for (const b of bands) b.visible = false;
     for (const c of clips) c.visible = false;
     let extra = 0;
@@ -425,24 +547,24 @@ function dnaFx(live: Live) {
       const mat = g.material as THREE.MeshStandardMaterial;
       mat.color.set(color);
       mat.emissive.set(color);
-      fade(g, level);
+      fade(g, Math.min(1, level));
     };
     if (st.move && st.phase !== "idle" && on > 0) {
       if (st.move === "dna_overview") {
-        extra = st.phase === "loop" ? overviewSpin(t) : 0;
-        const sweep = st.phase === "loop" ? ramp(t, 0.8, 2.9) : 0;
-        const fadeAll = st.phase === "loop" ? 1 - ramp(t, 3.1, DNA.overview) : 0;
-        for (let k = 0; k < HELIX.steps; k++) light(k, "#59d6e8", on * fadeAll * Math.min(1, Math.max(0, sweep * (HELIX.steps + 3) - k) / 3));
+        extra = st.phase === "loop" ? sg * overviewSpin(t) : 0;
+        const sweep = st.phase === "loop" ? ramp(t, 0.8, 2.7) : 0;
+        const fadeAll = st.phase === "loop" ? 1 - ramp(t, 3.0, 3.5) : 0;
+        for (let k = 0; k < HELIX.steps; k++) light(k, DNA.cyan, on * fadeAll * Math.min(1, Math.max(0, sweep * (HELIX.steps + 3) - k) / 3));
       }
       if (st.move === "dna_traits") {
         const rung = pick(DNA.traitRungs, st.cycle);
-        const shown = st.phase === "loop" ? ramp(t, 0.65, 1.0) * (1 - ramp(t, 2.7, DNA.traits)) : 0;
-        light(rung, "#fbbf24", on * shown);
-        band(0, rung, "#fbbf24", on * shown);
+        const shown = st.phase === "loop" ? ramp(t, 0.6, 1.0) * (1 - ramp(t, 2.6, 3.0)) : 0;
+        light(rung, DNA.yellow, on * shown);
+        band(0, rung, DNA.yellow, on * shown);
         const ic = st.cycle % 2 === 0 ? eye : ruler;
         if (shown > 0) {
           ic.visible = true;
-          ic.position.set(DNA.icon[0], rungY(rung) + DNA.icon[1], DNA.glass + DNA.icon[2]);
+          ic.position.copy(aroundLocal(live.place, s, sg * DNA.iconAngle, rungY(rung) + 0.1, DNA.iconR));
           ic.scale.setScalar(DNA.iconScale * (0.6 + 0.4 * shown));
           live.root.updateMatrixWorld(true);
           ic.lookAt(ic.getWorldPosition(new THREE.Vector3()).add(ISO));
@@ -450,66 +572,91 @@ function dnaFx(live: Live) {
         }
       }
       if (st.move === "dna_health_risks") {
+        const focus = st.phase === "loop" ? riskFocus(t) : -1;
         DNA.riskRungs.forEach((k, i) => {
-          const blink = 0.7 + 0.3 * Math.sin(st.time * 7 + i * 1.3);
-          const focus = st.phase === "loop" && riskGaze(t).i === i ? 1 : 0.6;
-          light(k, DNA.yellow, on * blink * focus);
-          band(i, k, DNA.yellow, on * blink * focus);
+          const blink = 0.2 + 0.8 * Math.max(0, Math.min(1, 0.5 + 1.6 * Math.sin(st.time * 6.5 + i * 2.1)));
+          const level = on * blink * (focus === i ? 1 : 0.75);
+          light(k, DNA.yellow, level);
+          band(i, k, DNA.yellow, level * (focus === i ? 1 : 0.5));
         });
       }
       if (st.move === "dna_clinvar") {
+        const pulse = 0.55 + 0.45 * Math.sin(st.time * 5);
         DNA.clinvarRungs.forEach((k, i) => {
-          light(k, DNA.red, on * (0.6 + 0.4 * Math.sin(st.time * 5)));
-          band(i, k, DNA.red, on * (0.6 + 0.4 * Math.sin(st.time * 5)));
+          light(k, DNA.red, on * pulse);
+          band(i, k, DNA.red, on * pulse * 0.8);
         });
         const { i, local } = clipBeat(t);
-        const palm = palmLocal(live.place, st, "R");
+        const end = st.phase === "loop" && t > DNA.clinvar - 0.4;
+        const palm = palmLocal(live.place, st, camSide(s.poseLook));
         clips.forEach((c, j) => {
-          const placed = st.phase === "loop" && (j < i || (j === i && local > 0.5));
-          const carrying = st.phase === "loop" && j === i && local <= 0.5;
+          const placed = st.phase === "loop" && (end || j < i || (j === i && local >= 0.62));
+          const carrying = st.phase === "loop" && !end && j === i && local < 0.62;
           if (placed) {
             c.visible = true;
-            c.position.set(j % 2 === 0 ? 0.08 : -0.02, rungY(DNA.clinvarRungs[j]), DNA.glass + 0.012);
-            c.rotation.set(0, 0, 0);
-            fade(c, on * (1 - ramp(t, DNA.clinvar - 0.3, DNA.clinvar)));
+            const p = aroundLocal(live.place, s, sg * DNA.clipAngles[j], rungY(DNA.clinvarRungs[j]) + 0.02, HELIX.tubeR + 0.014);
+            c.position.copy(p);
+            c.rotation.set(0, Math.atan2(p.x, p.z), 0);
+            fade(c, on * (1 - ramp(t, DNA.clinvar - 0.4, DNA.clinvar - 0.05)));
           } else if (carrying && palm) {
-            c.visible = true;
-            c.position.copy(palm).add(new THREE.Vector3(0, 0.02, -0.03));
-            fade(c, on * ramp(local, 0, 0.15));
+            const k = ramp(local, 0.05, 0.2);
+            if (k > 0) {
+              c.visible = true;
+              c.position.copy(palm).add(new THREE.Vector3(0, 0.02, 0));
+              const p = aroundLocal(live.place, s, sg * DNA.clipAngles[j], 1, 1);
+              c.rotation.set(0, Math.atan2(p.x, p.z), 0);
+              fade(c, on * k);
+            }
           }
         });
       }
       if (st.move === "dna_drug_response") {
         const rung = pick(DNA.drugRungs, st.cycle);
-        const palm = palmLocal(live.place, st, "R");
+        const palm = palmLocal(live.place, st, camSide(s.poseLook));
+        const d = st.phase === "loop" ? drugBeat(t) : { k: 0, squeeze: 0, drop: 0 };
         if (palm) {
           pipette.visible = true;
-          pipette.position.copy(palm).add(new THREE.Vector3(0, -0.05, -0.02));
-          pipette.rotation.set(-0.3, 0, 0);
+          pipette.position.copy(palm).add(new THREE.Vector3(0, -0.05, 0));
+          const p = aroundLocal(live.place, s, sg * DNA.drugAngle, 1, 1);
+          pipette.rotation.set(0, Math.atan2(p.x, p.z), 0);
+          pipette.rotateX(-0.25);
+          bulb.scale.set(1 + 0.25 * d.squeeze, 1.3 - 0.35 * d.squeeze, 1 + 0.25 * d.squeeze);
           fade(pipette, on);
         }
         if (st.phase === "loop") {
-          const d = drugBeat(t);
-          if (d.drop > 0 && d.drop < 1) {
+          if (d.drop > 0 && d.drop < 1 && palm) {
             drop.visible = true;
-            drop.position.set(0.04, rungY(rung) + 0.08 - 0.08 * d.drop, DNA.glass + 0.03);
+            const tip = aroundLocal(live.place, s, sg * DNA.drugAngle, rungY(rung) + 0.1, HELIX.tubeR + 0.012);
+            const from = palm.clone().add(new THREE.Vector3(0, -0.14, 0));
+            drop.position.copy(from.lerp(tip, d.drop * d.drop));
             fade(drop, 1);
           }
           const react = st.cycle % 2 === 0;
-          const spread = ramp(t, 1.4, 2.4) * (1 - ramp(t, 2.6, DNA.drug));
+          const spread = ramp(t, 1.35, 2.2) * (1 - ramp(t, 2.45, DNA.drug));
           if (react) {
-            for (let k = rung - 3; k <= rung + 3; k++) if (k >= 0 && k < HELIX.steps) light(k, "#34d399", on * Math.max(0, spread * 4 - Math.abs(k - rung)));
-            band(0, rung, "#34d399", on * spread);
-          } else light(rung, "#8a93a3", on * spread * 0.6);
+            for (let k = rung - 4; k <= rung + 4; k++) if (k >= 0 && k < HELIX.steps) light(k, k === rung ? DNA.violet : DNA.lavender, on * Math.max(0, spread * 5 - Math.abs(k - rung)));
+            band(0, rung, DNA.violet, on * spread);
+          } else {
+            light(rung, DNA.lavender, on * bump(t, 1.35, 2.1) * 0.8);
+            band(0, rung, "#3a3f4a", on * spread * 0.7);
+          }
         }
       }
       if (st.move === "dna_lookup") {
         const rung = pick(DNA.lookupRungs, st.cycle);
+        placeKeys(smooth(on));
         keys.visible = true;
         fade(keys, on);
+        fade(beam, on * 0.8);
+        const tap = st.phase === "loop" ? lookupTap(live.place, t).key : -1;
+        for (const kc of keyCells) tint(kc, DNA.cyan, 0.9);
+        if (tap >= 0) tint(keyHit[tap], DNA.yellow, 3);
+        readout.scale.x = st.phase === "loop" ? Math.max(0.02, Math.min(1, (t - 0.65) / 0.9)) * (1 - ramp(t, 2.9, DNA.lookup)) : 0.02;
         if (st.phase === "loop") {
           extra = lookupSpin(t);
-          light(rung, "#fbbf24", on * ramp(t, 2.3, 2.6) * (1 - ramp(t, 2.95, DNA.lookup)));
+          const stop = ramp(t, 2.45, 2.75) * (1 - ramp(t, 2.95, DNA.lookup - 0.02));
+          light(rung, DNA.yellow, on * stop);
+          band(0, rung, DNA.yellow, on * stop);
         }
       }
     }

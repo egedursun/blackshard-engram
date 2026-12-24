@@ -28,11 +28,11 @@ export const PANEL = {
   plugs: { a: { col: 0, row: 0 }, b: { col: 1, row: 0 }, end: { col: 2, row: 1 } },
   del: { col: 1, row: 0 },
   turns: { trigger_create: 2.8, trigger_update: 3.4, trigger_list: 2.6, trigger_history: 3.0, trigger_delete: 3.0 } as Record<string, number>,
-  create: { take: [0.05, 0.35], come: [0.35, 0.85], seat: [0.85, 1.1], twist: [1.1, 1.45], lit: 1.42, rise: [1.5, 2.2], clear: [0.0, 0.3], hinge: 0.2, out: 0.06, turn: -0.5, lead: 0.08 },
+  create: { take: [0.05, 0.35], come: [0.35, 0.85], seat: [0.85, 1.1], twist: [1.1, 1.45], lit: 1.42, rise: [1.5, 2.2], clear: [0.0, 0.3], hinge: 0.2, out: 0.06, turn: -0.5, lead: 0.08, swap: 0.1 },
   update: { pull: [0.3, 0.65], move: [0.65, 1.35], push: [1.35, 1.6], back: [1.9, 2.25], move2: [2.25, 2.95], push2: [2.95, 3.2], lean: 0.25 },
   list: { reach: [0.15, 0.55], press: [0.55, 0.78], show: [0.7, 2.25], button: { x: 0.22, y: 1.42 } },
   history: { chin: [0.15, 0.6], swipe: [1.0, 1.7], speed: 0.07, bars: 13, step: 0.028, screen: { x: -0.2, y: 1.42, w: 0.36, h: 0.16 } },
-  remove: { reach: [0.15, 0.5], lever: [0.5, 0.85], off: 0.78, grab: [0.9, 1.2], out: [1.2, 1.7], fade: [1.85, 2.2], free: [2.0, 2.45], back: [2.45, 2.85], pull: 0.15, lean: -0.2, reachLean: 0.4 },
+  remove: { reach: [0.15, 0.5], lever: [0.5, 0.85], off: 0.78, grab: [0.9, 1.2], out: [1.2, 1.7], fade: [1.85, 2.2], free: [2.0, 2.45], back: [2.45, 2.85], pull: 0.15, lean: -0.08, reachLean: 0.4 },
   module: { w: 0.1475, h: 0.2, d: 0.024 },
   lamp: { dx: -0.045, dy: -0.055, z: 0.026 },
   jack: { dx: 0.045, dy: -0.055, z: 0.026 },
@@ -120,7 +120,7 @@ function create(ctx: Ctx, f: Frame, t: number): Frame {
   f.hands.L = hand(lerp3(restHand(f, "L"), pl, grip), 1, { elbow: [0.8, -0.9, -0.2], wrist: [0, 0, -0.9] });
   const help = ramp(t, C2.take[0], C2.take[0] + 0.3) * (1 - ramp(t, C2.come[0] + 0.1, C2.come[1] + 0.1));
   f.hands.R = hand(lerp3(restHand(f, "R"), pr, help), 1, { elbow: [-0.8, -0.9, -0.2], wrist: [0, 0, 0.9] });
-  const inHand = ramp(t, C2.take[0], C2.take[1]) * (1 - ramp(t, C2.seat[1] - 0.02, C2.seat[1]));
+  const inHand = ramp(t, C2.take[0], C2.take[1]) * (1 - ramp(t, C2.seat[1] - C2.swap, C2.seat[1] + C2.swap));
   if (inHand > 0.01) f.held = [held("switch_module", null, inHand, { at: [p[0], p[1] - PANEL.module.h / 2, p[2]], rot: [0, yaw - f.heading, twist] })];
   const lamp = lampAt(w, PANEL.slot);
   const at = t < C2.come[0] ? p : t < C2.rise[0] ? M(ctx, s.x, s.y, fz()) : M(ctx, lamp[0], lamp[1], lamp[2]);
@@ -225,12 +225,12 @@ function remove(ctx: Ctx, f: Frame, t: number): Frame {
   const grab = bump(t, D.grab[0] - 0.15, D.free[1], D.free[0] - D.grab[1]);
   const z = fz() + PANEL.module.d / 2 + D.pull * smooth(d.out);
   const pl = M(ctx, c.x - PANEL.module.w / 2 - 0.045, c.y - 0.02, z);
-  const pr = M(ctx, c.x + PANEL.module.w / 2 + 0.06, c.y - 0.05, z - 0.02);
+  const pr = M(ctx, c.x + 0.03, c.y - PANEL.module.h / 2 - 0.04, z + 0.01);
   f.body = leanBody(f.body, D.reachLean * bump(t, D.grab[0] - 0.25, D.out[0] + 0.25, 0.3) + D.lean * bump(t, D.out[1], D.free[1] + 0.2, 0.15));
   let hl = lerp3(restHand(f, "L"), M(ctx, tip[0], tip[1] + 0.02, tip[2] + PANEL.palm * 0.6), onLever);
   hl = lerp3(hl, pl, grab);
   f.hands.L = hand(hl, 1, { elbow: [0.8, -0.8, -0.3], wrist: [-0.5 * onLever, 0, -0.3 - 0.9 * grab] });
-  const support = ramp(t, D.out[0] + 0.1, D.out[1]) * (1 - ramp(t, D.free[0], D.free[1]));
+  const support = 0.6 * ramp(t, D.out[1] - 0.15, D.out[1] + 0.15) * (1 - ramp(t, D.free[0], D.free[1]));
   f.hands.R = hand(lerp3(restHand(f, "R"), pr, support), 1, { elbow: [-0.6, -1, -0.2], wrist: [0, 0, 0.3 + 0.9 * support] });
   const L = PANEL.turns.trigger_delete;
   f.look = { p: M(ctx, c.x, c.y + 0.1 * (1 - d.out), z), w: 0.85 * bump(t, 0.05, L - 0.1, 0.4) };
@@ -460,10 +460,10 @@ function panelFx(live: Live) {
         k = 1 - smooth(st.k);
         lit = base;
       } else if (loop) {
-        const seated = t >= C2.seat[1] ? 1 : 0;
+        const seated = ramp(t, C2.seat[1] - C2.swap, C2.seat[1] + C2.swap);
         const old = st.cycle > 0 ? 1 - ramp(t, C2.clear[0], C2.clear[1]) : 0;
         k = Math.max(seated, old);
-        if (seated) {
+        if (t >= C2.seat[1] - C2.swap) {
           turn = C2.turn * (1 - ramp(t, C2.twist[0], C2.twist[1]));
           lit = ramp(t, C2.lit, C2.lit + 0.12);
         }

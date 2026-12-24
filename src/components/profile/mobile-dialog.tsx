@@ -233,7 +233,7 @@ function ModeCard({ icon: Icon, title, body, selected, onSelect, children }: { i
           <Icon className="size-[18px]" aria-hidden="true" />
         </span>
         <p className="min-w-0 flex-1 text-[14px] font-medium text-foreground">{title}</p>
-        <span className={cn("grid size-5 shrink-0 place-items-center rounded-full ring-1 ring-inset transition-colors", selected ? "bg-gradient-to-br from-brand-violet to-brand-cyan text-white ring-transparent" : "ring-border")}>
+        <span className={cn("grid size-5 shrink-0 place-items-center rounded-full ring-1 ring-inset transition-colors", selected ? "bg-gradient-to-br from-primary-from to-primary-to text-primary-foreground ring-transparent" : "ring-border")}>
           {selected && <Check className="size-3" strokeWidth={3} />}
         </span>
       </div>

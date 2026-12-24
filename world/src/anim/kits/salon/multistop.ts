@@ -4,24 +4,24 @@ import { fxMat } from "../../../fx/glow";
 import { SALON_PROPS } from "../../../fx/props/salon";
 import { buildModel, extrasOf, itemPlacements, placed, placedExtra } from "../../../items/catalog";
 import { SEAT_HEIGHT } from "../../../items/furniture";
-import { COUNTER_H, READ_BOOK, TABLE_H } from "../../../items/salon";
+import { COUNTER_H, SHELF_LOW, TABLE_H } from "../../../items/salon";
 import type { Placement } from "../../../items/spec";
 import { forwardOf, type Point } from "../../../layout";
-import { dirToWorld, type Frame } from "../../frame";
+import { blend, dirToWorld, type Frame } from "../../frame";
 import { fk, jointPoint } from "../../ik";
 import { copiesOf, walkRoute } from "../../spots";
 import { add3, body, bump, easedWalk, held, lerp3, pathOf, walkSeconds, type Seat } from "../kit";
 import { chairAt, chairPlan, deskFrame, type ChairPlan } from "../seat";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot, Stopped } from "../types";
-import { facingTo, show, grip, inStep, mouth, pivot, sitDown, sm, standAt, stepped } from "./common";
-import { drape, HANDHELD, swingIn } from "./seating";
+import { bow, FADE, fadeIn, facingTo, own, show, grip, inStep, mouth, pivot, seatedOn, sitDown, sm, standAt, standUp, stepped } from "./common";
+import { HANDHELD } from "./seating";
 
 const synthSpot = () => copiesOf("synthesizer_food")[0];
 const tableSpot = () => copiesOf("dining_table")[0];
 const shelfSpot = () => copiesOf("bookshelf")[0];
 const chairSpot = () => copiesOf("armchair")[0];
 
-const EASE = 1.7;
+const EASE = 2.0;
 const islandSpot = () => copiesOf("kitchen_island")[0];
 
 function eatPath(): Point[] {
@@ -53,7 +53,7 @@ export const EAT = {
   pinch: 0.03,
 };
 
-export const READ_BLEND = 0.04;
+export const READ_BLEND = 0.25;
 
 export const EAT_ENTER = EAT.synth + EAT.walk + EAT.dine;
 
@@ -69,7 +69,8 @@ export const READ = {
   hold: { up: 0.3, out: 0.3 },
   carry: { up: 0.98, out: 0.08, side: -0.22 },
   flip: [2.5, 3.7] as [number, number],
-  t: { reach: [0.2, 0.8], slide: [0.8, 1.4], lift: [1.4, 1.9], back: [1.7, 2.2] } as Record<string, [number, number]>,
+  t: { reach: [0.25, 0.85], lift: [1.0, 1.6], back: [1.7, 2.2] } as Record<string, [number, number]>,
+  lean: 0.6,
 };
 
 export const READ_ENTER = READ.pull + READ.turn + READ.walk + READ.sit;
@@ -130,7 +131,7 @@ function synthStage(s: Spot, t: number): Frame {
   const p = lift > 0 ? lerp3(under, carry, lift) : under;
   f.hands.L = grip(p, { w: Math.max(take, lift > 0 ? 1 : 0), elbow: [0.8, -1, -0.2], wrist: [-0.2, 0, -0.6] });
   f.look = { p: plate, w: 0.4 * (1 - lift) };
-  if (t >= T.take[1]) f.held = [held("meal", null, 1, { at: sub3(p, rim(f)) })];
+  if (t >= T.take[1]) f.held = [held("meal", null, fadeIn(t, T.take[1]), { at: sub3(p, rim(f)) })];
   if (t >= T.turn[0]) {
     const turn = sm(t, T.turn[0], T.turn[1]);
     const path = eatPath();
@@ -193,7 +194,7 @@ function eatFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
       f.held = [held("meal", null, 1, { at: sub3(p, rim(f)) })];
     } else {
       const q = (k - sit) / (1 - sit);
-      const place = sm(q, 0.55, 0.92);
+      const place = sm(q, 0.55, 0.85);
       const down = add3(tablePlate(plan), rim(f));
       const over = add3(down, [0, 0.12, 0]);
       const p = place < 0.5 ? lerp3(carryPoint(f), over, place * 2) : lerp3(over, down, place * 2 - 1);
@@ -202,8 +203,8 @@ function eatFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
         f.held = [held("meal", null, 1, { at: sub3(p, rim(f)) })];
       } else {
         const lw = f.hands.L;
-        if (lw) f.hands.L = { ...lw, p: lerp3(down, lw.p, sm(q, 0.92, 1)) };
-        f.held = [held("meal", null, 1, { at: tablePlate(plan) }), held("fork", null, sm(q, 0.92, 1), { at: add3(f.hands.R?.p ?? tablePlate(plan), [0, 0.02, 0]) })];
+        if (lw) f.hands.L = { ...lw, p: lerp3(down, lw.p, sm(q, 0.85, 1)) };
+        f.held = [held("meal", null, 1, { at: tablePlate(plan) }), held("fork", null, sm(q, 0.85, 1), { at: add3(f.hands.R?.p ?? tablePlate(plan), [0, 0.02, 0]) })];
       }
     }
     return f;
@@ -304,25 +305,22 @@ export function eatFx(live: Live) {
     const active = st.move === "eat" && st.phase !== "idle";
     const onTable = active && (st.phase === "loop" || st.phase === "exit" || (st.phase === "enter" && st.t > EAT.synth + EAT.walk));
     if (hidden) hidden.visible = !onTable;
-    const forming = active && st.phase === "enter" && st.t < EAT.t.take[1];
+    const forming = active && st.phase === "enter" && st.t < EAT.t.take[1] + FADE;
+    const handed = active && st.phase === "enter" ? 1 - fadeIn(st.t, EAT.t.take[1]) : 0;
     for (const m of synthPlate) m.visible = !active;
     const form = forming ? sm(st.t, EAT.plate.form[0], EAT.plate.form[1]) : 0;
     const slide = forming ? sm(st.t, EAT.plate.slide[0], EAT.plate.slide[1]) : 0;
     const pz = -0.015 + 0.02 + (EAT.plate.z - 0.005) * slide;
     food.position.set(EAT.plate.x, COUNTER_H + 0.085, pz);
     food.scale.setScalar(0.3 + 0.7 * form);
-    show(food, forming, form);
+    show(food, forming, form * handed);
     glowPlate.position.set(EAT.plate.x, COUNTER_H + 0.09, pz);
     show(glowPlate, forming && form < 0.999, Math.sin(form * Math.PI));
     for (const r of ring) ((r as THREE.Mesh).material as THREE.MeshStandardMaterial).emissiveIntensity = 1.2 + 2.5 * (forming ? bump(st.t, EAT.plate.form[0] - 0.2, EAT.plate.form[1] + 0.2) : 0);
   };
 }
 
-function bookPoint(s: Spot, out: number): Vec3 {
-  return s.model(READ_BOOK.x, 1.22 + READ_BOOK.h / 2, 0.21 - READ_BOOK.d / 2 - READ_BOOK.inset + out);
-}
-
-const BOOK_DROP = READ_BOOK.h / 2 - 0.03;
+const BOOK_DROP = SALON_PROPS.book.h / 2 - 0.03;
 
 function bookCarry(f: Frame): Vec3 {
   return body(f, [READ.carry.side, READ.carry.up + f.body.hips[1], READ.carry.out]);
@@ -335,18 +333,30 @@ function carrying(f: Frame): Frame {
   return f;
 }
 
+function stackTop(s: Spot): Vec3 {
+  const w = s.place.w;
+  const side = 0.035;
+  const bay = (w - 2 * side - 2 * side) / 3;
+  const split = -w / 2 + 2 * (bay + side) + side;
+  const top = split + (w - (split + w / 2)) / 2;
+  return s.model(top + 0.01, SHELF_LOW + 0.075, 0.02);
+}
+
 function shelfStage(s: Spot, t: number, reverse: boolean): Frame {
   const T = READ.t;
   const k = reverse ? READ.pull - t : t;
-  const f = stepped(s, READ.step * (sm(k, 0, 0.5) - sm(k, T.back[0], T.back[1])), t);
+  const f = stepped(s, READ.step * (sm(k, 0.1, 0.6) - sm(k, T.back[0], T.back[1])), t);
+  bow(f, READ.lean * bump(k, T.reach[0], T.lift[1], 0.5));
+  const book = stackTop(s);
+  const grab = add3(book, [0, 0.03, 0]);
   const reach = sm(k, T.reach[0], T.reach[1]);
-  const slide = sm(k, T.slide[0], T.slide[1]);
   const lift = sm(k, T.lift[0], T.lift[1]);
-  const spine = add3(bookPoint(s, 0.16 * slide), [0, BOOK_DROP, 0]);
-  const p = lift > 0 ? lerp3(spine, bookCarry(f), lift) : spine;
-  f.hands.R = grip(p, { w: Math.max(reach, lift > 0 ? 1 : 0), elbow: [-0.8, -0.8, -0.2], wrist: [0.4, 0, 0] });
-  f.look = { p: bookPoint(s, 0), w: 0.7 * (1 - lift) };
-  if (k >= T.reach[1]) f.held = [held("book", null, 1, { at: add3(p, [0, -BOOK_DROP, 0]) })];
+  const carry = bookCarry(f);
+  const p = k >= T.reach[1] ? lerp3(grab, carry, lift) : lerp3(body(f, [-0.2, 0.9 + f.body.hips[1], 0.06]), grab, reach);
+  f.hands.R = grip(p, { w: 1, elbow: [-0.8, -0.8, -0.2], wrist: [0.4 * lift - 0.5 * (1 - lift) * reach, 0, 0] });
+  f.look = { p: book, w: 0.7 * (1 - lift) };
+  const o = fadeIn(k, T.reach[1]);
+  if (o > 0.001) f.held = [held("book", null, o, { at: lerp3(book, add3(carry, [0, -BOOK_DROP, 0]), lift), rot: [(Math.PI / 2) * (1 - lift), 0, 0] })];
   return f;
 }
 
@@ -368,15 +378,16 @@ function readHold(f: Frame): Vec3 {
 }
 
 function readPose(t: number, open: number): Frame {
-  const f = drape(chairSpot(), t);
-  f.body.joints.head[0] += 0.1;
+  const f = seatedOn(readSeat(), t, 0, HANDHELD.rest);
+  f.body.joints.spine[0] += 0.08;
+  f.body.joints.head[0] += 0.24;
   f.body.joints.head[1] += 0.05 * Math.sin((t / READ.loop) * Math.PI * 4);
   const c = readHold(f);
   const half = 0.08 * open + 0.02;
   f.hands.L = grip(add3(c, dirToWorld(f.heading, [half, -0.01, 0])), { elbow: [0.8, -1, -0.3], wrist: [-0.7, 0, -0.4] });
   f.hands.R = grip(add3(c, dirToWorld(f.heading, [-half, -0.01, 0])), { elbow: [-0.8, -1, -0.3], wrist: [-0.7, 0, 0.4] });
   f.look = { p: c, w: 0.9 };
-  f.held = open > 0.5 ? [held("open_book", null, 1, { at: c, rot: [0.75, 0, 0] })] : [held("book", null, 1, { at: c, rot: [0.75, 0, Math.PI / 2] })];
+  f.held = [held("book", null, 1 - open, { at: c, rot: [0.75, 0, Math.PI / 2] }), held("open_book", null, open, { at: c, rot: [0.75, 0, 0] })].filter((h) => h.opacity > 0.001);
   return f;
 }
 
@@ -387,16 +398,16 @@ function readSit(q: number, t: number): Frame {
   const H = HANDHELD;
   if (q < H.sit) return carrying(sitDown(stand, seat, q / H.sit, t, H.front));
   const k = (q - H.sit) / (1 - H.sit);
-  const top = readPose(t, sm(k, 0.7, 1));
-  const f = swingIn(chair, k, t, top);
-  const from = bookCarry(f);
+  const top = readPose(t, sm(k, 0.72, 0.92));
+  const f = blend(seatedOn(seat, t, 0, H.rest), top, sm(k, 0, 0.6));
   const to = readHold(top);
-  const hb = sm(k, 0.2, 0.75);
-  if (k < 0.75) {
+  const hb = sm(k, 0.05, 0.6);
+  if (k < 0.6) {
+    const from = bookCarry(f);
     const p = lerp3(from, add3(to, dirToWorld(top.heading, [-0.02, -0.01, 0])), hb);
     f.hands.R = grip(p, { elbow: [-0.8, -1, -0.3], wrist: [-0.7 * hb, 0, 0.4 * hb] });
-    f.hands.L = grip(lerp3(body(f, [0.12, HANDHELD.height + 0.124 + 0.1, 0.24]), add3(to, dirToWorld(top.heading, [0.02, -0.01, 0])), sm(k, 0.45, 0.75)), { elbow: [0.8, -1, -0.3], wrist: [-0.7, 0, -0.4] });
-    f.held = [held("book", null, 1, { at: hb > 0.5 ? lerp3(add3(p, [0, -BOOK_DROP, 0]), to, sm(hb, 0.5, 1)) : add3(p, [0, -BOOK_DROP, 0]), rot: hb > 0.5 ? [0.75, 0, Math.PI / 2] : [0, 0, 0] })];
+    f.hands.L = grip(lerp3(body(f, [0.12, H.height + 0.124 + 0.1, 0.24]), add3(to, dirToWorld(top.heading, [0.02, -0.01, 0])), sm(k, 0.3, 0.6)), { elbow: [0.8, -1, -0.3], wrist: [-0.7, 0, -0.4] });
+    f.held = [held("book", null, 1, { at: lerp3(add3(p, [0, -BOOK_DROP, 0]), to, hb), rot: [0.75 * hb, 0, (Math.PI / 2) * hb] })];
   }
   return f;
 }
@@ -405,6 +416,10 @@ function readSeat(): Seat {
   const s = chairSpot();
   const f = forwardOf(s.poseLook);
   return { x: s.pose.x + f.x * HANDHELD.seat, y: s.pose.y + f.y * HANDHELD.seat, heading: s.poseLook, height: HANDHELD.height, feet: HANDHELD.rest };
+}
+
+function keep(from: Frame | null, k: number) {
+  return (from?.held ?? []).map((h) => held(h.kind, "R", h.opacity * (1 - sm(k, 0, 0.6)), { rot: h.rot })).filter((h) => h.opacity > 0.001);
 }
 
 function readFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
@@ -419,7 +434,8 @@ function readFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
       const c = readHold(f);
       const flip = sm(t, f0, turnEnd);
       const a = 0.12 + (Math.PI - 0.24) * flip;
-      if (t < turnEnd + 0.05) f.held.push(held("page", null, 1, { at: add3(c, [0, 0.006, 0]), rot: [0.75, 0, a] }));
+      const page = sm(t, f0, f0 + 0.12) * (1 - sm(t, turnEnd - 0.08, turnEnd + 0.05));
+      if (page > 0.001) f.held.push(held("page", null, page, { at: add3(c, [0, 0.006, 0]), rot: [0.75, 0, a] }));
       const arc = add3(c, dirToWorld(f.heading, [-Math.cos(a) * 0.08, Math.sin(a) * 0.08, 0]));
       const home = f.hands.R!.p;
       const p = t < turnEnd ? lerp3(home, arc, sm(t, f0, f0 + 0.15)) : lerp3(arc, home, sm(t, turnEnd, f1));
@@ -442,12 +458,16 @@ function readFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
       const k = sm(t / READ_EXIT, 0, 1);
       const hand = from?.hands.R;
       if (hand) f.hands.R = grip(hand.p, { w: hand.w * (1 - k), elbow: hand.elbow ?? [-0.8, -1, -0.2], wrist: hand.wrist ?? [0, 0, 0] });
+      f.held = keep(info.from, k);
       return f;
     }
     const q = st && st.phase === "enter" ? (st.t - toChair) / R.sit : 1;
+    const chair = chairSpot();
+    const stand = standAt(chair.stand, chair.look, t);
     const k = t / READ_EXIT;
-    const f = readSit(q * (1 - k), t);
-    f.held = [];
+    const H = HANDHELD;
+    const f = q < H.sit ? standUp(stand, readSeat(), 1 - (q / H.sit) * (1 - k), t, H.front) : standUp(stand, readSeat(), k, t, H.front);
+    f.held = keep(info.from, k);
     return f;
   }
   if (t < R.rise) {
@@ -474,22 +494,25 @@ export const read: MoveDef = {
     { body: /^(hips|thigh\.[LR])$/, part: /^armchair\.(seat|arm)$/ },
     { body: /^shin\.[LR]$/, part: /^armchair\.(seat|base)$/ },
     { body: /^(shin|foot|thigh)\.[LR]$/, part: /^armchair\.arm$/ },
-    { body: /^(hand|forearm)\.R$/, part: /^shelf\.(pick|books)/ },
+    { body: /^(hand|forearm)\.R$/, part: /^shelf\.(pick|books|stack|top)/ },
   ],
   frame: readFrame,
 };
 
 export function readFx(live: Live) {
-  const pick = live.part("shelf.pick");
+  const stack = live.parts("shelf.stack");
+  const top = stack[stack.length - 1] ?? null;
+  if (top) own([top]);
   return (st: FxState) => {
-    if (!pick) return;
+    if (!top) return;
+    const R = READ;
     const active = st.move === "read" && st.phase !== "idle";
-    let out = false;
-    if (active && st.phase === "enter") out = st.t >= READ.t.reach[1];
-    else if (active && st.phase === "loop") out = true;
-    else if (active && st.phase === "exit") out = st.cut ? true : st.t < READ.rise + READ.turn + READ.walk + (READ.pull - READ.t.reach[1]);
-    const cut = active && st.cut && st.phase === "exit";
-    show(pick, !out || cut, cut ? sm(st.k, 0.7, 1) : 1);
+    let o = 1;
+    if (active && st.phase === "enter") o = 1 - fadeIn(st.t, R.t.reach[1]);
+    else if (active && st.phase === "loop") o = 0;
+    else if (active && st.phase === "exit" && st.cut) o = sm(st.k, 0.7, 1);
+    else if (active && st.phase === "exit") o = 1 - fadeIn(R.pull - (st.t - R.rise - R.turn - R.walk), R.t.reach[1]);
+    show(top, o > 0.01, o);
   };
 }
 

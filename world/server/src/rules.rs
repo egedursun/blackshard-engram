@@ -394,6 +394,7 @@ pub const ADMIN_FILE: &str = "admin.token";
 pub const ADMIN_HEADER: &str = "x-engram-world-admin";
 pub const META_JOB: &str = "blackshard/job";
 pub const PRIVATE_FILE_MODE: u32 = 0o600;
+pub const MASTER_FILE: &str = "master.key";
 pub const PRIVATE_DIR_MODE: u32 = 0o700;
 pub const AGENT: &str = "agent";
 pub const ROBOT_PREFIX: &str = "robot:";
