@@ -19,7 +19,7 @@ import { PresenceContext, StatusLayer } from "./status";
 import type { PresenceStore } from "../presence/store";
 import { FirstRun } from "./setup";
 
-export const DOCK_QUERY = "(min-width: 1800px)";
+export const DOCK_QUERY = "(min-width: 2560px)";
 
 const loadSettings = () => import("./settings");
 const loadActivity = () => import("./activity");

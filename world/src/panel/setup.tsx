@@ -133,7 +133,7 @@ export function SecretCard({ secret }: { secret: ConnectionSecret }) {
           <p className="text-[12px] leading-5 text-muted-foreground">{tr("formNote")}</p>
           <div className="space-y-1.5">
             <ValueRow label={tr("formName")} value={SERVICE_NAME} />
-            <ValueRow label={tr("formUrl")} value={secret.mcp_url} />
+            <ValueRow label={tr("formUrl")} value={secret.mcp_url} nowrap />
             <ValueRow label={tr("formHeader")} value={secret.header_name} />
             <ValueRow label={tr("formValue")} value={secret.header_value} secret />
           </div>
@@ -191,7 +191,8 @@ function Ago({ at }: { at: number }) {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
-  return <>{tr("checkedAgo", { n: Math.max(0, Math.round((now - at) / 1000)) })}</>;
+  const n = Math.max(0, Math.round((now - at) / 1000));
+  return <>{n < 3 ? tr("checkedJustNow") : tr("checkedAgo", { n })}</>;
 }
 
 export function signedIn(checks: SetupChecks | null): CheckState | null {

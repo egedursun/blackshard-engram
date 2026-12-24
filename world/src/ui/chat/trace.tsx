@@ -212,9 +212,12 @@ export function Trace({ steps, live, load, error }: { steps: TraceStep[]; live: 
   const [open, setOpen] = useState(false);
   if (!steps.length && !error) return null;
   const running = steps.find((s) => s.status === "running");
-  const failed = steps.filter((s) => s.status === "error" || s.status === "denied").length;
-  const title = running ? running.title : live ? t.trace.working : t.trace.worked;
-  const detail = [t.trace.steps(steps.length), failed ? t.trace.errors(failed) : null].filter(Boolean).join(" · ");
+  const failed = steps.filter((s) => s.status === "error").length;
+  const denied = steps.filter((s) => s.status === "denied").length;
+  const stopped = steps.filter((s) => s.status === "cancelled" || s.status === "cut").length;
+  const ran = steps.length - denied - stopped;
+  const title = running ? running.title : live ? t.trace.working : ran > 0 ? t.trace.worked : denied > 0 ? t.trace.notRun : t.trace.stoppedAll;
+  const detail = [t.trace.steps(steps.length), failed ? t.trace.errors(failed) : null, denied ? t.trace.deniedCount(denied) : null].filter(Boolean).join(" · ");
   return (
     <div data-trace data-tool-trace className="rounded-xl bg-background/25 ring-1 ring-inset ring-border/60">
       <button

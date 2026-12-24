@@ -95,6 +95,7 @@ function Header({ docked, listOpen, onToggleList }: { docked: boolean; listOpen:
   const keyPerson = usePanel((p) => p.ui.keyPerson);
   const editingSpeaker = usePanel((p) => p.ui.editingSpeaker && !p.ui.keyPerson);
   const S = useUi().speaker;
+  const unread = usePanel((p) => p.ui.unread.length > 0);
   const shown = title || tr("fresh");
   const menu = useMemo(
     () =>
@@ -110,8 +111,9 @@ function Header({ docked, listOpen, onToggleList }: { docked: boolean; listOpen:
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border/60 px-3">
       {!docked && (
-        <IconButton label={listOpen ? tr("hideList") : tr("showList")} onClick={onToggleList} active={listOpen} className="size-8">
+        <IconButton label={listOpen ? tr("hideList") : unread ? `${tr("showList")} · ${tr("unread")}` : tr("showList")} onClick={onToggleList} active={listOpen} className="relative size-8">
           {listOpen ? <PanelLeftClose className="size-4" /> : <PanelLeftOpen className="size-4" />}
+          {unread && !listOpen && <span data-list-unread aria-hidden="true" className="absolute top-1 right-1 size-2 rounded-full bg-brand-cyan ring-2 ring-background" />}
         </IconButton>
       )}
       {editingSpeaker ? (
@@ -143,7 +145,7 @@ const STARTERS: Key[] = ["starter1", "starter2", "starter3"];
 function Fresh() {
   const c = useController();
   const tr = useTr();
-  const name = usePanel((p) => p.state.world?.name || "Engram");
+  const name = usePanel((p) => p.state.world?.name || p.tr("agent"));
   const speaker = usePanel((p) => p.ui.speaker);
   const keyPerson = usePanel((p) => p.ui.keyPerson);
   return (
