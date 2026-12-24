@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 
 import { LangContext } from "../ui/i18n";
 import { BrandLoader } from "../ui/brand-loader";
+import { AvatarSeedContext } from "../ui/engram-avatar";
 import { panelReady } from "../boot";
 import { OpenerProvider } from "../ui/chat/open-link";
 import { Toaster } from "../ui/toast";
@@ -11,6 +12,7 @@ import type { PanelController } from "./controller";
 import { ConversationList } from "./conversation-list";
 import { Conversation } from "./conversation";
 import { PanelHeader } from "./header";
+import { avatarSeed } from "./engram";
 import { ControllerContext, useController, usePanel, useTr } from "./hooks";
 import { Login, NoConnections } from "./login";
 import { Offline } from "./offline";
@@ -77,12 +79,28 @@ function useMedia(query: string): boolean {
   return on;
 }
 
+function useModalOpen(): boolean {
+  const c = useController();
+  const [open, setOpen] = useState(() => c.modalOpen());
+  useEffect(() => {
+    const win = c.doc.defaultView;
+    if (!win?.MutationObserver) return;
+    const check = () => setOpen(c.modalOpen());
+    const observer = new win.MutationObserver(check);
+    observer.observe(c.doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-state"] });
+    check();
+    return () => observer.disconnect();
+  }, [c]);
+  return open;
+}
+
 function Toasts() {
   const c = useController();
   const tr = useTr();
   const items = usePanel((p) => p.ui.toasts);
+  const modal = useModalOpen();
   return createPortal(
-    <div data-toasts className="pointer-events-none fixed top-[132px] right-0 z-[60] flex w-[var(--panel-w)] justify-center px-4">
+    <div data-toasts data-place={modal ? "bottom" : "top"} className={cn("pointer-events-none fixed z-[60] flex justify-center px-4", modal ? "inset-x-0 bottom-4" : "top-[136px] right-0 w-[var(--panel-w)]")}>
       <Toaster items={items} onDismiss={c.dismissToast} label={tr("notifications")} className="w-full max-w-[420px]" />
     </div>,
     c.doc.body,
@@ -103,6 +121,18 @@ function Chat() {
     c.doc.addEventListener(SHOW_LIST_EVENT, open);
     return () => c.doc.removeEventListener(SHOW_LIST_EVENT, open);
   }, [c]);
+  const overlay = !docked && listOpen;
+  useEffect(() => {
+    if (!overlay) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || c.modalOpen()) return;
+      e.preventDefault();
+      setListOpen(false);
+      requestAnimationFrame(() => c.focusComposer());
+    };
+    c.doc.addEventListener("keydown", onKey);
+    return () => c.doc.removeEventListener("keydown", onKey);
+  }, [c, overlay]);
   return (
     <div className="relative flex min-h-0 flex-1">
       {docked && (
@@ -110,9 +140,9 @@ function Chat() {
           <ConversationList />
         </aside>
       )}
-      <Conversation docked={docked} listOpen={show} onToggleList={() => setListOpen((v) => !v)} />
+      <Conversation docked={docked} listOpen={show} onToggleList={() => (listOpen ? setListOpen(false) : c.doc.dispatchEvent(new Event(SHOW_LIST_EVENT)))} inert={overlay} />
       {!docked && (
-        <div className={cn("absolute inset-y-0 left-0 z-20 flex w-[min(340px,88%)] flex-col border-r border-border/70 bg-popover shadow-2xl transition-[transform,opacity] duration-200 motion-reduce:transition-none", listOpen ? "translate-x-0 opacity-100" : "pointer-events-none -translate-x-4 opacity-0")} aria-hidden={!listOpen} inert={!listOpen}>
+        <div data-list-overlay data-open={listOpen || undefined} className={cn("absolute inset-y-0 left-0 z-20 flex w-[min(340px,88%)] flex-col border-r border-border/70 bg-popover shadow-2xl transition-[transform,opacity] duration-200 motion-reduce:transition-none", listOpen ? "translate-x-0 opacity-100" : "pointer-events-none -translate-x-4 opacity-0")} aria-hidden={!listOpen} inert={!listOpen}>
           <ConversationList onPicked={() => setListOpen(false)} />
         </div>
       )}
@@ -171,9 +201,12 @@ function Info() {
 function Lang({ children }: { children: ReactNode }) {
   const c = useController();
   const lang = usePanel((p) => p.ui.lang);
+  const seed = usePanel((p) => avatarSeed(p.state.world?.world_id, p.state.connection?.connection_id ?? (p.ui.connections.length === 1 ? p.ui.connections[0].connection_id : null)));
   return (
     <LangContext.Provider value={lang}>
-      <OpenerProvider value={c.opener}>{children}</OpenerProvider>
+      <AvatarSeedContext.Provider value={seed}>
+        <OpenerProvider value={c.opener}>{children}</OpenerProvider>
+      </AvatarSeedContext.Provider>
     </LangContext.Provider>
   );
 }

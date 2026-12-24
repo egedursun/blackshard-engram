@@ -526,7 +526,11 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(uploads)
         .merge(health)
         .merge(local)
-        .merge(crate::crew::router(Arc::clone(&app)))
+        .merge(
+            crate::crew::router(Arc::clone(&app))
+                .route_layer(from_fn_with_state(Arc::clone(&app), origin_gate))
+                .layer(DefaultBodyLimit::max(app.rules.api_body_bytes)),
+        )
         .layer(axum::middleware::from_fn(off_worker))
 }
 

@@ -98,13 +98,13 @@ export function ArrowLink({ onClick, children }: { onClick: () => void; children
   );
 }
 
-export function TextReveal({ id, title, meta, text, show, hide }: { id: string; title: string; meta?: string; text: string; show: string; hide: string }) {
+export function TextReveal({ id, title, text, show, hide }: { id: string; title: string; text: string; show: string; hide: string }) {
   const [open, setOpen] = useState(false);
   return (
     <div data-reveal={id} className="px-4 py-3">
       <div className="flex items-center justify-between gap-4">
         <p className="min-w-0 text-[13.5px] font-medium text-foreground">
-          {title} {meta && <code className="ml-1.5 font-mono text-[11.5px] font-normal text-muted-foreground">{meta}</code>}
+          {title}
         </p>
         <button type="button" aria-expanded={open} aria-controls={`reveal-${id}`} onClick={() => setOpen((v) => !v)} className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md py-0.5 text-[12.5px] font-medium text-brand-lavender outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
           {open ? hide : show}

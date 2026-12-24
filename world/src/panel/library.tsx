@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Copy, ExternalLink, Library, Loader2, MessageSquare, X } from "lucide-react";
 
+export { LibraryButton } from "./made-buttons";
+
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog";
 import { useUi } from "../ui/i18n";
@@ -10,9 +12,8 @@ import { SearchField } from "../ui/search-field";
 import { Segmented } from "../ui/segmented";
 import { Delayed, ListSkeleton } from "../ui/skeleton";
 import { cn } from "../ui/utils";
-import { ArtifactSourceProvider, ArtifactViewer, KindIcon, sourceFormat, type Artifact, type ArtifactSource } from "../ui/chat/artifact";
-import { IconButton } from "../ui/chat/controls";
-import { ChatImage, formatClock, MediaProvider, SongCard } from "../ui/chat/media";
+import { ArtifactSourceProvider, ArtifactViewer, KindIcon, kindOf, sourceFormat, type Artifact, type ArtifactSource } from "../ui/chat/artifact";
+import { ChatImage, Details, formatClock, MediaProvider, SongCard, type MadeMeta } from "../ui/chat/media";
 import { artifactUrl } from "./client";
 import { nameOf } from "./engram";
 import { useController, usePanel } from "./hooks";
@@ -20,7 +21,6 @@ import { listMade, madeFileUrl, madeSource, madeWhere, problemOf, sayProblem, ty
 
 const WORDS = {
   tr: {
-    button: "Yapıtlar",
     title: "Yapıtlar",
     hint: "Ajanının senin için ürettiği her şey",
     tabs: "Yapıt türü",
@@ -50,12 +50,10 @@ const WORDS = {
     finding: "Sohbet aranıyor…",
     noChat: "Yapıldığı sohbet artık burada yok.",
     chatFailed: "Sohbet bulunamadı, yeniden dene.",
-    version: (v: number) => `Sürüm ${v}`,
     size: (w: number, h: number) => `${w} × ${h}`,
     bpm: (n: number) => `${n} BPM`,
   },
   en: {
-    button: "Made",
     title: "Made",
     hint: "Everything your agent has made for you",
     tabs: "Kind of work",
@@ -75,17 +73,16 @@ const WORDS = {
     more: "Show more",
     loading: "Loading…",
     open: "Open",
-    openNamed: (title: string) => `Open ${title}`,
+    openNamed: (title: string) => `Open: ${title}`,
     copy: "Copy",
-    copyNamed: (title: string) => `Copy ${title}`,
+    copyNamed: (title: string) => `Copy: ${title}`,
     copied: "Copied",
     copyFailed: "Couldn't copy",
     goToChat: "Go to chat",
-    goToChatNamed: (title: string) => `Go to the chat of ${title}`,
+    goToChatNamed: (title: string) => `Go to chat: ${title}`,
     finding: "Finding the chat…",
     noChat: "The chat it was made in is no longer here.",
     chatFailed: "Couldn't find the chat, try again.",
-    version: (v: number) => `Version ${v}`,
     size: (w: number, h: number) => `${w} × ${h}`,
     bpm: (n: number) => `${n} BPM`,
   },
@@ -154,18 +151,6 @@ function relative(lang: "tr" | "en", at: number): string {
   return new Date(at).toLocaleDateString(lang === "tr" ? "tr-TR" : "en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
-export function LibraryButton() {
-  const w = useWords();
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <IconButton label={w.button} onClick={() => setOpen(true)} active={open} className="size-8">
-        <Library className="size-4" aria-hidden="true" />
-      </IconButton>
-      {open && <LibraryDialog open={open} onClose={() => setOpen(false)} />}
-    </>
-  );
-}
 
 export function LibraryDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const w = useWords();
@@ -323,9 +308,11 @@ function GoToChat({ id, title, onGone }: { id: string; title: string; onGone: ()
       <Button data-library-chat variant="ghost" size="sm" disabled={state === "finding" || state === "none"} onClick={go} aria-label={w.goToChatNamed(title)} title={note ?? undefined}>
         {state === "finding" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <MessageSquare aria-hidden="true" />} {w.goToChat}
       </Button>
-      <span role="status" className={cn("basis-full text-[11.5px]", state === "failed" ? "text-destructive" : "text-muted-foreground", !note && state !== "finding" && "sr-only")}>
-        {state === "finding" ? <span className="sr-only">{w.finding}</span> : note}
-      </span>
+      {(note || state === "finding") && (
+        <span role="status" className={cn("basis-full text-[11.5px]", state === "failed" ? "text-destructive" : "text-muted-foreground")}>
+          {state === "finding" ? <span className="sr-only">{w.finding}</span> : note}
+        </span>
+      )}
     </>
   );
 }
@@ -368,7 +355,7 @@ function ArtifactRow({ item, onGone }: { item: MadeArtifact; onGone: () => void 
   const lang = useLangCode();
   const [open, setOpen] = useState(false);
   const artifact = useMemo<Artifact>(() => ({ id: item.id, title: item.title, kind: item.kind, content: null, language: item.language, version: item.version, op: null, at: item.updated_at || null }), [item]);
-  const meta = [t.artifacts.kinds[item.kind] ?? item.kind, item.kind === "code" ? item.language : null, item.lines !== null ? t.artifacts.lines(item.lines) : null, w.version(item.version), relative(lang, item.updated_at)].filter(Boolean).join(" · ");
+  const meta = [kindOf(item, t), item.lines !== null ? t.artifacts.lines(item.lines) : null, relative(lang, item.updated_at)].filter(Boolean).join(" · ");
   return (
     <li data-library-row="artifact" className="flex items-start gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-accent/30">
       <KindIcon kind={item.kind} className="mt-0.5 size-9" />
@@ -415,6 +402,10 @@ function DrawingRow({ item, onGone }: { item: MadeDrawing; onGone: () => void })
   );
 }
 
+export function songMeta(item: MadeSong): MadeMeta {
+  return { tool: "compose", title: item.title, prompt: null, style: item.style || null, lyrics: null, width: null, height: null, length: item.duration_ms ? formatClock(item.duration_ms / 1000) : null, bpm: item.bpm, key: item.key, meter: null, seed: null };
+}
+
 function SongRow({ item, onGone }: { item: MadeSong; onGone: () => void }) {
   const w = useWords();
   const lang = useLangCode();
@@ -430,6 +421,7 @@ function SongRow({ item, onGone }: { item: MadeSong; onGone: () => void }) {
         )}
         <p className="text-[11.5px] text-muted-foreground tabular-nums">{meta}</p>
         <div className="-ml-2 flex flex-wrap items-center gap-1">
+          <Details meta={songMeta(item)} name={item.title} />
           <GoToChat id={item.id} title={item.title} onGone={onGone} />
         </div>
       </div>

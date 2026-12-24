@@ -1423,3 +1423,344 @@ mod live_offers {
         step("both engrams were removed from the server");
     }
 }
+
+mod live_rooms {
+    use super::*;
+    use collective_protocol::api::MICRO_PER_CREDIT as C;
+    use collective_protocol::offers::OfferState;
+    use serde_json::{json, Value};
+
+    use crate::agent::Caller;
+    use crate::collective::rooms::{self, Adding, Asked, Change, Changed, Outcome};
+    use crate::collective::turns::testing as turns;
+    use crate::collective::{offers, threads};
+
+    fn step(what: &str) {
+        eprintln!("live_rooms_round_trip ok: {what}");
+    }
+
+    async fn settle(what: &str, mut kick: impl FnMut(), mut done: impl FnMut() -> bool) {
+        let started = std::time::Instant::now();
+        loop {
+            if done() {
+                return;
+            }
+            assert!(started.elapsed() < std::time::Duration::from_secs(120), "timed out waiting for {what}");
+            kick();
+            tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+        }
+    }
+
+    struct Live {
+        state: AppState,
+        app: tauri::App<tauri::test::MockRuntime>,
+        caller: Arc<crate::user_data::UserData>,
+        people: Vec<Arc<crate::user_data::UserData>>,
+        _models: Vec<crate::testing::MockModel>,
+    }
+
+    const PASSWORD: &str = "oda-şifresi-1";
+
+    async fn member(state: &AppState, name: &str, at: i64, models: &mut Vec<crate::testing::MockModel>) -> Arc<crate::user_data::UserData> {
+        let password = PASSWORD;
+        let profile = state.create_profile(name, "1990-01-01", crate::profiles::Gender::Other, password, crate::i18n::Lang::Tr, at).unwrap();
+        let data = enter(state, &profile.id, password, at + 1);
+        models.push(crate::testing::MockModel::start(&profile.id, Vec::new(), "4").await);
+        let email = format!("rooms-{}@example.test", &profile.id[..8]);
+        super::super::setup::new_credit_key(&profile.id, &email).await.unwrap();
+        super::super::setup::verify_credit_key(state, &data.vault, &code_from_mailpit(&email).await).await.unwrap();
+        super::super::setup::top_up(state, &data.vault, 200, None).await.unwrap();
+        super::super::setup::register(state, &data.vault, password).await.unwrap();
+        super::super::sync::run(state, Arc::clone(&data), quiet()).await.unwrap();
+        data
+    }
+
+    impl Live {
+        async fn price(&self, i: usize, credits: i64, workspace: bool) {
+            let data = &self.people[i];
+            {
+                let conn = data.conn().unwrap();
+                crate::specters::update(&conn, &data.profile_id, "expert", crate::specters::Patch { price_micro: Some(credits * C), everyone: Some(true), workspace: Some(workspace), ..Default::default() }).unwrap();
+                crate::specters::set_on(&conn, "expert", true).unwrap();
+            }
+            let me = super::super::talk::Me::of(&self.state, data).unwrap();
+            let wire = crate::specters::load(&data.conn().unwrap()).unwrap().to_wire(None);
+            let _: () = super::super::client::Client::new().unwrap().signed(&super::super::client::Signer { id: &data.profile_id, key: &me.key }, reqwest::Method::PUT, &collective_protocol::api::paths::specters(&data.profile_id), Some(&wire)).await.unwrap();
+        }
+
+        async fn online(&self, i: usize) {
+            let me = super::super::talk::Me::of(&self.state, &self.people[i]).unwrap();
+            super::super::talk::inbox(&me).await.unwrap();
+        }
+
+        fn kick(&self, i: usize) {
+            super::super::incoming::kick(self.app.handle(), Arc::clone(&self.people[i]));
+        }
+
+        fn kick_caller(&self) {
+            super::super::outgoing::kick(self.app.handle(), Arc::clone(&self.caller));
+            offers::kick(self.app.handle(), Arc::clone(&self.caller));
+        }
+
+        fn id(&self, i: usize) -> String {
+            self.people[i].profile_id.clone()
+        }
+
+        fn close(&self, id: &str) {
+            self.state.sign_in(id, PASSWORD, crate::commands::now_ms()).unwrap();
+            self.state.lock_profile().unwrap();
+            assert!(self.state.runtime(id).is_none(), "the profile's app is closed");
+        }
+
+        fn open(&self, id: &str) -> Arc<crate::user_data::UserData> {
+            let data = enter(&self.state, id, PASSWORD, crate::commands::now_ms());
+            let hub = self.state.tools_for(id).unwrap();
+            hub.attach_test(self.app.handle().clone());
+            hub.approvals().set_owner("");
+            data
+        }
+
+        async fn reserved(&self) -> i64 {
+            super::super::setup::balance(&self.state, &self.caller.vault, 0).await.unwrap().unwrap().0.reserved_micro
+        }
+
+        fn adding(&self, i: usize, credits: i64) -> Adding {
+            Adding { peer: self.id(i), specters: vec!["expert".into()], names: vec!["Expert".into()], price_micro: credits * C }
+        }
+
+        async fn turn(&self, i: usize, marker: &str) -> turns::Sent {
+            let mut found = None;
+            settle(&format!("{marker} at person {i}"), || self.kick(i), || {
+                found = turns::sent().into_iter().find(|s| s.text.contains(marker) && self.people[i].conn().unwrap().query_row("SELECT EXISTS (SELECT 1 FROM chat_sessions WHERE id = ?1)", [&s.session], |r| r.get::<_, bool>(0)).unwrap_or(false));
+                found.is_some()
+            })
+            .await;
+            let sent = found.unwrap();
+            crate::specters::set_session_selection(&self.people[i].conn().unwrap(), &sent.session, Some(&["expert".to_string()])).unwrap();
+            sent
+        }
+
+        async fn answer(&self, i: usize, sent: &turns::Sent, blocks: Vec<Value>) {
+            let data = &self.people[i];
+            data.conn().unwrap().execute("UPDATE chat_messages SET content = ?2 WHERE id = ?1", rusqlite::params![sent.reply, json!({ "blocks": blocks }).to_string()]).unwrap();
+            let message = crate::chat::store::get_message(&data.conn().unwrap(), &sent.reply).unwrap().unwrap();
+            super::super::incoming::after_turn(self.app.handle(), data, &message);
+            let tracked = threads::tracked_by_chat(&data.conn().unwrap(), &sent.reply).unwrap().unwrap().id;
+            settle("the reply to leave", || {}, || threads::tracked(&data.conn().unwrap(), &tracked).unwrap().is_some_and(|t| t.state == "answered")).await;
+        }
+
+        async fn say(&self, i: usize, marker: &str, reply: &str) -> turns::Sent {
+            let sent = self.turn(i, marker).await;
+            self.answer(i, &sent, vec![json!({ "type": "text", "text": reply })]).await;
+            sent
+        }
+
+        async fn heard(&self, room: &rooms::Room, text: &str) {
+            settle(&format!("the caller to hear {text}"), || self.kick_caller(), || rooms::said(&self.caller.conn().unwrap(), &room.id).unwrap().iter().any(|s| s.text == text)).await;
+        }
+
+        async fn ask(&self, room: &rooms::Room, to: &[String], text: &str, files: &[String]) -> Outcome {
+            rooms::ask(&self.state, &self.caller, Asked { room, to, text, files, chat_message: None, voice: false, face: false }).await.unwrap()
+        }
+
+        async fn tool(&self, data: &Arc<crate::user_data::UserData>, session: &str, name: &str, args: Value) -> (bool, Value, String) {
+            let hub = self.state.tools_for(&data.profile_id).unwrap();
+            let r = hub.call(data, &Caller::Chat(session.to_string()), name, args).await;
+            let text = r.content.iter().filter_map(|c| c.as_text().map(|t| t.text.clone())).collect::<Vec<_>>().join("\n");
+            (r.is_error != Some(true), serde_json::from_str(&text[text.find('{').unwrap_or(0)..]).unwrap_or(Value::Null), text)
+        }
+    }
+
+    fn said_of(sent: &turns::Sent) -> Vec<String> {
+        sent.origin.as_ref().and_then(|o| o["room"]["said"].as_array().cloned()).unwrap_or_default().iter().filter_map(|l| l["text"].as_str().map(str::to_string)).collect()
+    }
+
+    fn sent_ok(outcome: Outcome) -> Vec<rooms::Went> {
+        match outcome {
+            Outcome::Sent(all) => all,
+            Outcome::Refused(r) => panic!("refused: {r:?}"),
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "needs a throwaway Obsidian Collective server with COLLECTIVE_DEV=1 (BLACKSHARD_TEST_COLLECTIVE_URL) and its Mailpit (BLACKSHARD_E2E_MAILPIT_URL); run with cargo test-live"]
+    async fn live_rooms_round_trip() {
+        let (Ok(server), Ok(_)) = (std::env::var("BLACKSHARD_TEST_COLLECTIVE_URL"), std::env::var("BLACKSHARD_E2E_MAILPIT_URL")) else {
+            eprintln!("live_rooms_round_trip skipped: set BLACKSHARD_TEST_COLLECTIVE_URL and BLACKSHARD_E2E_MAILPIT_URL to a throwaway Collective server and its Mailpit");
+            return;
+        };
+        assert!(!server.contains(":7900"), "the live room test never runs against the dev server on 7900");
+        std::env::set_var(super::super::client::ENV, server.trim_end_matches('/'));
+        let (_dir, state) = fresh("rooms-live");
+        let mut models = Vec::new();
+        let caller = member(&state, "Mert Moderatör", 1, &mut models).await;
+        let mut people = Vec::new();
+        for (n, name) in ["Ayşe Kaya", "Deniz Aksu", "Can Öztürk", "Tolga Erdem"].iter().enumerate() {
+            people.push(member(&state, name, 10 + n as i64 * 3, &mut models).await);
+        }
+        let app = crate::collective::testkit::mock_app(state.clone());
+        state.tools.attach_test(app.handle().clone());
+        for data in std::iter::once(&caller).chain(people.iter()) {
+            let hub = state.tools_for(&data.profile_id).unwrap();
+            hub.attach_test(app.handle().clone());
+            hub.approvals().set_owner("");
+        }
+        let mut w = Live { state, app, caller, people, _models: models };
+        for i in 0..4 {
+            w.price(i, 1, i == 0).await;
+            w.online(i).await;
+        }
+        step("five engrams joined, four of them serve an Expert at 1 credit and their apps know rooms");
+
+        let session = crate::chat::store::create_session(&w.caller.conn().unwrap(), "Oda", crate::commands::now_ms()).unwrap().id;
+        let room = rooms::create(&w.caller.conn().unwrap(), &session, "h2a", crate::commands::now_ms()).unwrap();
+        let three = [w.adding(0, 1), w.adding(1, 1), w.adding(2, 1)];
+        let done = rooms::change(&w.state, &w.caller, &room, Change { add: &three, remove: &[] }).await.unwrap();
+        assert!(matches!(done, Changed::Done(ref m) if m.len() == 3), "three people join after the server checked them");
+        let (a, b, c, d) = (w.id(0), w.id(1), w.id(2), w.id(3));
+        sent_ok(w.ask(&room, &[a.clone(), b.clone()], "Soru bir: ilk çeyrekte öncelik ne?", &[]).await);
+        let to_a = w.say(0, "Soru bir", "Ayşe: ölçüm").await;
+        let to_b = w.say(1, "Soru bir", "Deniz: profil").await;
+        assert!(said_of(&to_a).is_empty() && said_of(&to_b).is_empty(), "the blind turn: nobody hears the others' answers to the same question");
+        let room_a = &to_a.origin.as_ref().unwrap()["room"];
+        assert_eq!(room_a["people"].as_array().unwrap().len(), 3);
+        assert!(crate::chat::origin_note(to_a.origin.as_ref().unwrap()).contains("Can Öztürk"), "the clone is told who is in the room");
+        w.heard(&room, "Ayşe: ölçüm").await;
+        w.heard(&room, "Deniz: profil").await;
+        step("a three-person room: one request, a blind first turn, both replies in the caller's room");
+
+        sent_ok(w.ask(&room, &[a.clone(), c.clone()], "Soru iki: birbirinize ne dersiniz?", &[]).await);
+        let second_a = w.say(0, "Soru iki", "Ayşe: Deniz'e kısmen katılıyorum").await;
+        let second_c = w.say(2, "Soru iki", "Can: test").await;
+        assert_eq!(said_of(&second_a), ["Deniz: profil"], "a hears b's answer with the next message, never its own");
+        assert_eq!(said_of(&second_c), ["Soru bir: ilk çeyrekte öncelik ne?", "Ayşe: ölçüm", "Deniz: profil"], "c, written to for the first time, hears everything so far");
+        w.heard(&room, "Can: test").await;
+        step("transcripts arrive with the next message");
+
+        w.price(1, 3, false).await;
+        let refused = w.ask(&room, std::slice::from_ref(&b), "Fiyat sorusu", &[]).await;
+        let Outcome::Refused(why) = refused else { panic!("a raised price refuses the message") };
+        let shown = rooms::explained(&w.caller.conn().unwrap(), &why);
+        assert_eq!((shown[0].reason.as_str(), shown[0].price_micro), ("price_changed", Some(3 * C)), "{shown:?}");
+        assert!(shown[0].text.contains("Deniz Aksu"));
+        rooms::change(&w.state, &w.caller, &room, Change { add: &[w.adding(1, 3)], remove: &[] }).await.unwrap();
+        sent_ok(w.ask(&room, std::slice::from_ref(&b), "Fiyat sorusu", &[]).await);
+        w.say(1, "Fiyat sorusu", "Deniz: yeni fiyatla buradayım").await;
+        step("a price-change refusal names the person and the new price; accepting it lets the message go");
+
+        let queued = sent_ok(w.ask(&room, std::slice::from_ref(&c), "Çevrimdışıyken", &[]).await);
+        assert_eq!(threads::tracked(&w.caller.conn().unwrap(), &queued[0].id).unwrap().unwrap().state, "queued", "being offline is no refusal; the message waits");
+        step("an offline participant's message waits in the queue");
+        rooms::change(&w.state, &w.caller, &room, Change { add: &[], remove: std::slice::from_ref(&c) }).await.unwrap();
+        settle("the waiting message to be refunded", || w.kick_caller(), || threads::tracked(&w.caller.conn().unwrap(), &queued[0].id).unwrap().is_some_and(|t| t.state == "cancelled")).await;
+        sent_ok(w.ask(&room, std::slice::from_ref(&a), "c yokken söylenen", &[]).await);
+        w.say(0, "c yokken söylenen", "Ayşe: c yokken").await;
+        w.heard(&room, "Ayşe: c yokken").await;
+        rooms::change(&w.state, &w.caller, &room, Change { add: &[w.adding(2, 1)], remove: &[] }).await.unwrap();
+        let conversation = rooms::member(&w.caller.conn().unwrap(), &room.id, &c).unwrap().unwrap().conversation;
+        sent_ok(w.ask(&room, std::slice::from_ref(&c), "Döndün mü?", &[]).await);
+        let back = w.say(2, "Döndün mü?", "Can: döndüm").await;
+        assert!(said_of(&back).iter().any(|t| t == "Ayşe: c yokken"), "what was said while c was away comes with the next message");
+        assert_eq!(rooms::member(&w.caller.conn().unwrap(), &room.id, &c).unwrap().unwrap().conversation, conversation, "the same conversation goes on");
+        step("removing someone refunds what waited for them; adding them back resumes the same conversation");
+
+        crate::commands::talk::block(&w.state, &w.people[2], &d, true).await.unwrap();
+        let refused = rooms::change(&w.state, &w.caller, &room, Change { add: &[w.adding(3, 1)], remove: &[] }).await.unwrap();
+        let Changed::Refused(why) = refused else { panic!("two people with a block can't share a room") };
+        let shown = rooms::explained(&w.caller.conn().unwrap(), &why);
+        assert_eq!(shown.iter().map(|r| r.text.clone()).collect::<Vec<_>>(), ["Bu kişiler aynı odada olamaz"], "the refusal names nobody");
+        assert!(shown[0].peer.is_none() && shown[0].name.is_none());
+        step("a block refusal: the caller sees only that these people can't share a room");
+
+        let offer_turn = {
+            sent_ok(w.ask(&room, std::slice::from_ref(&a), "Test altyapısı için teklif verir misin?", &[]).await);
+            w.turn(0, "Test altyapısı için").await
+        };
+        let (ok, made, said) = w.tool(&w.people[0], &offer_turn.session, "engram_offer_make", json!({ "spec": "## Kapsam\nTest altyapısı.", "price": 4, "delivery_hours": 2 })).await;
+        assert!(ok, "the clone in the room makes an offer in its own conversation: {said}");
+        let offer = made["offer_id"].as_str().unwrap().to_string();
+        w.answer(0, &offer_turn, vec![json!({ "type": "tool", "id": format!("make-{offer}"), "name": "engram_offer_make", "input": {}, "status": "done", "result": made.to_string() }), json!({ "type": "text", "text": "Teklifim ekte." })]).await;
+        settle("the caller to see the offer", || w.kick_caller(), || offers::get(&w.caller.conn().unwrap(), &offer).unwrap().is_some_and(|k| k.state == OfferState::Open && k.spec.is_some())).await;
+        assert!(rooms::said(&w.caller.conn().unwrap(), &room.id).unwrap().iter().all(|s| !s.text.contains("Kapsam")), "the offer card never enters the room");
+        offers::accept(w.app.handle(), &w.state, &w.caller, offers::Accepting { id: &offer, by: collective_protocol::conversations::SentBy::Human, chain: None }).await.unwrap();
+        let work = w.turn(0, "Test altyapısı.").await;
+        let file = crate::chat::attach(&w.people[0], &work.session, "altyapi.txt", "text/plain", b"fuzz + ci").unwrap().id;
+        let promoted = crate::chat::prepare_turn(&w.people[0], &work.session, "", &[file], None).unwrap().0;
+        let file = promoted["attachments"][0]["id"].as_str().unwrap().to_string();
+        let (ok, _, said) = w.tool(&w.people[0], &work.session, "engram_offer_deliver", json!({ "message": "Teslim ediyorum.", "files": [file] })).await;
+        assert!(ok, "the work is delivered: {said}");
+        w.answer(0, &work, vec![json!({ "type": "text", "text": "Bitti." })]).await;
+        settle("the delivery to reach the caller", || w.kick_caller(), || offers::get(&w.caller.conn().unwrap(), &offer).unwrap().is_some_and(|k| k.state == OfferState::Delivered)).await;
+        let delivered = {
+            let mut found = None;
+            settle("the delivery message in the room chat", || w.kick_caller(), || {
+                found = crate::chat::store::messages(&w.caller.conn().unwrap(), &session).unwrap().into_iter().find(|m| m.content.get("delivers").is_some());
+                found.is_some()
+            })
+            .await;
+            found.unwrap()
+        };
+        let line = rooms::said(&w.caller.conn().unwrap(), &room.id).unwrap().into_iter().find(|s| s.kind == rooms::DELIVERED).expect("the room holds one delivery line");
+        assert!(line.files.is_empty() && !line.text.contains("Teslim ediyorum"), "only who delivered enters the room, never the delivery or its files");
+        let files: Vec<String> = delivered.content["attachments"].as_array().unwrap().iter().filter_map(|a| a["id"].as_str().map(str::to_string)).collect();
+        assert!(!files.is_empty(), "the delivery's files come to the caller");
+        sent_ok(w.ask(&room, std::slice::from_ref(&b), "Ayşe'nin teslimine bak", &files).await);
+        let shared = w.turn(1, "Ayşe'nin teslimine bak").await;
+        assert!(!shared.files.is_empty(), "Odaya ekle: the delivery's files go on like any message's attachments, to whom the caller chooses");
+        assert!(said_of(&shared).iter().any(|t| t.contains("Ayşe Kaya")) && said_of(&shared).iter().all(|t| !t.contains("Teslim ediyorum")), "the others only hear that it was delivered");
+        w.answer(1, &shared, vec![json!({ "type": "text", "text": "Baktım." })]).await;
+        step("an offer, its acceptance, the delivery to the caller alone and Odaya ekle");
+
+        let chat = crate::chat::store::create_session(&w.caller.conn().unwrap(), "Panel", crate::commands::now_ms()).unwrap().id;
+        let add: Vec<Value> = [0usize, 1].iter().map(|i| json!({ "id": w.id(*i), "specters": ["expert"], "price": if *i == 1 { 3 } else { 1 } })).collect();
+        let (ok, opened, said) = w.tool(&w.caller, &chat, "engram_room_open", json!({ "add": add })).await;
+        assert!(ok, "{said}");
+        let agent_room = opened["room_id"].as_str().unwrap().to_string();
+        w.state.tools_for(&w.caller.profile_id).unwrap().approvals().set_owner("");
+        crate::collective::offers::set_pay_limit(&w.caller, 10 * C).unwrap();
+        let (ok, asked, said) = w.tool(&w.caller, &chat, "engram_room_ask", json!({ "room_id": agent_room, "to": "all", "message": "Ajan sorusu: tek kelimeyle?" })).await;
+        assert!(ok, "{said}");
+        assert_eq!((asked["chat_id"].as_str(), asked["to"].as_array().map(Vec::len)), (Some(chat.as_str()), Some(2)));
+        w.say(0, "Ajan sorusu", "Ölçüm.").await;
+        w.say(1, "Ajan sorusu", "Profil.").await;
+        settle("both replies as turns of their own in the agent's chat", || w.kick_caller(), || turns::sent().iter().filter(|s| s.session == chat && s.origin.as_ref().is_some_and(|o| o["kind"] == "collective_reply" && o["room"] == json!(agent_room))).count() == 2).await;
+        step("an agent opens a room and asks it; the replies arrive as separate turns");
+
+        let (me, ayse) = (w.caller.profile_id.clone(), a.clone());
+        w.close(&ayse);
+        sent_ok(w.ask(&room, std::slice::from_ref(&a), "Kapanıp açılınca", &[]).await);
+        w.close(&me);
+        w.people[0] = w.open(&ayse);
+        let reopened = w.say(0, "Kapanıp açılınca", "Ayşe: yeniden açıldım").await;
+        assert!(said_of(&reopened).iter().any(|t| t == "Baktım."), "what was said before the restart still comes with the next message");
+        w.caller = w.open(&me);
+        let conn = w.caller.conn().unwrap();
+        assert_eq!(rooms::present(&conn, &room.id).unwrap().len(), 3, "the room and its people are kept across a restart");
+        drop(conn);
+        w.heard(&room, "Ayşe: yeniden açıldım").await;
+        step("both apps closed and reopened mid-question: the waiting message reached Ayşe, her reply reached the reopened room");
+
+        let before = w.reserved().await;
+        let doomed = sent_ok(w.ask(&room, std::slice::from_ref(&b), "Silinmeden önce", &[]).await);
+        assert!(w.reserved().await > before, "the price is held while the message waits");
+        super::super::outgoing::forget_session(&w.state, &w.caller, &session).await.unwrap();
+        crate::commands::chat::remove_session(&w.caller, &session).unwrap();
+        let conn = w.caller.conn().unwrap();
+        assert!(rooms::get(&conn, &room.id).unwrap().is_none() && rooms::members(&conn, &room.id).unwrap().is_empty() && rooms::said(&conn, &room.id).unwrap().is_empty(), "deleting the room's chat deletes the room, its people and what was said");
+        drop(conn);
+        settle("the waiting message to be cancelled", || w.kick_caller(), || threads::tracked(&w.caller.conn().unwrap(), &doomed[0].id).unwrap().is_some_and(|t| t.state == "cancelled")).await;
+        let started = std::time::Instant::now();
+        while w.reserved().await > before {
+            assert!(started.elapsed() < std::time::Duration::from_secs(90), "the waiting message is refunded when the room is deleted");
+            tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+        }
+        for _ in 0..6 {
+            w.kick(1);
+            tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+        }
+        assert!(!turns::sent().iter().any(|s| s.text.contains("Silinmeden önce")), "a deleted room's waiting message never reaches anyone");
+        step("deleting the room cancels every conversation in it: the waiting message is refunded and never arrives");
+        drop(w);
+    }
+}
+

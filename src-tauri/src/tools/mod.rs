@@ -1,5 +1,6 @@
 pub mod approval;
 pub mod collective;
+pub mod collective_rooms;
 pub mod computer;
 pub mod dna;
 pub mod documents;

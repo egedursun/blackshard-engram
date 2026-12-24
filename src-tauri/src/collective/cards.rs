@@ -126,6 +126,15 @@ fn used(letter: &Letter) -> u64 {
     letter.head.text.len() as u64 + FILE_OVERHEAD + letter.files.iter().map(|f| f.len() as u64 + FILE_OVERHEAD).sum::<u64>()
 }
 
+pub fn load(data: &UserData, session: &str, id: &str) -> AppResult<Option<(FileHead, Vec<u8>)>> {
+    let Some(found) = source(data, session, id)? else { return Ok(None) };
+    let bytes = match std::fs::read(&found.path) {
+        Ok(bytes) if !bytes.is_empty() => bytes,
+        _ => return Ok(None),
+    };
+    Ok(Some((FileHead { name: found.name, mime: found.mime, size: bytes.len() as u64, kind: found.kind.map(str::to_string) }, bytes)))
+}
+
 fn put(letter: &mut Letter, found: Source) -> AppResult<Result<(), String>> {
     let size = std::fs::metadata(&found.path).map(|m| m.len()).unwrap_or(0);
     if size == 0 {

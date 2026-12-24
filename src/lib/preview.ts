@@ -13,6 +13,7 @@ import { NOT_MEDIA, attachToFirst, mediaCounts, mediaPreview } from "./preview-m
 import { NOT_ARCHIVE, archivePreview, clearSentPreview } from "./preview-archive";
 import { NOT_DNA, dnaPreview } from "./preview-dna";
 import { NOT_COLLECTIVE, collectivePreview, previewSpecterGate } from "./preview-collective";
+import { NOT_ROOMS, roomsPreview, seedRooms } from "./preview-rooms";
 import { NOT_UPDATES, updatesPreview } from "./preview-updates";
 import { NOT_POST, postPreview } from "./preview-post";
 import { NOT_STYLE, previewStyleProgress, stylePreview } from "./preview-style";
@@ -710,6 +711,7 @@ const previewTalk = {
     previewOffer({ id: "f7".repeat(16), conversation: "c2".repeat(16), direction: "out", peer: "00".repeat(16), peerName: "Deniz Kaya", sessionId: contactSession, priceMicro: 45_000_000, deliveryHours: 12, createdAt: chatNow - 31 * 60_000, ...(["open", "declined", "withdrawn", "expired"].includes(previewOfferState) ? {} : { acceptedBy: "agent" as const }), ...(previewOfferState === "declined" ? { declinedBy: "agent" as const } : {}), ...(previewOfferState === "refunded" ? { refundedMicro: 45_000_000 } : {}) }),
   ] as OfferView[],
 };
+seedRooms(chatSessions, chatMessages, previewTalk.offers, previewTalk.people, chatNow, previewOffer);
 const proactiveSession = "pr".repeat(16);
 chatSessions.push({ id: "e".repeat(32), title: "Asistanım · bağlantı", createdAt: chatNow - 86_400_000, updatedAt: chatNow - 30 * 60_000, messageCount: 0, preview: null, speaker: "Deniz", speakerSource: "user", proactive: false, connection: true, unread: false, thread: null, peer: null });
 chatSessions.push({ id: proactiveSession, title: "Kendiliğinden", createdAt: chatNow - 2 * 86_400_000, updatedAt: chatNow - 2 * 3_600_000, messageCount: 1, preview: "Deniz'in doğum günü yarın…", speaker: null, speakerSource: null, proactive: true, connection: false, unread: true, thread: null, peer: null });
@@ -1200,6 +1202,8 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     },
   );
   if (collective !== NOT_COLLECTIVE) return collective;
+  const rooms = roomsPreview(cmd, args, chatSessions, chatMessages);
+  if (rooms !== NOT_ROOMS) return rooms;
   const updated = updatesPreview(cmd, previewEmit);
   if (updated !== NOT_UPDATES) return updated;
   switch (cmd) {
@@ -1616,7 +1620,7 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       const fold = (v: string) => v.toLocaleLowerCase("tr");
       const q = fold(String(args?.query ?? "").trim());
       const tab = String(args?.tab ?? "own");
-      const ordered = [...chatSessions, ...manySessions].filter((s) => (tab === "out" ? s.thread === "h2a" : tab === "in" ? s.thread === "in" : !s.thread)).sort((a, b) => b.updatedAt - a.updatedAt);
+      const ordered = [...chatSessions, ...manySessions].filter((s) => (tab === "out" ? s.thread === "h2a" || s.room?.side === "out" : tab === "in" ? s.thread === "in" : !s.thread && !s.room)).sort((a, b) => b.updatedAt - a.updatedAt);
       const found = q ? ordered.filter((s) => [s.title, s.preview ?? "", s.speaker ?? ""].some((f) => fold(f).includes(q))) : ordered;
       const offset = Number(args?.offset ?? 0);
       const items = found.slice(offset, offset + Number(args?.limit ?? 40));

@@ -471,7 +471,7 @@ impl App {
             return;
         }
         let app = Arc::clone(self);
-        tokio::spawn(async move {
+        crate::app::spawn_off(async move {
             let wait = app.rules.collective_wait_s;
             let mut after: Option<String> = None;
             let mut first = true;
@@ -546,7 +546,7 @@ impl App {
             return;
         }
         let app = Arc::clone(self);
-        tokio::spawn(async move {
+        crate::app::spawn_off(async move {
             for row in rows {
                 app.mirror_chat(row.world_id, &row.chat_id).await;
             }

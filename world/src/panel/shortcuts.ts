@@ -54,8 +54,7 @@ export function useShortcuts(c: PanelController, openHelp: () => void): void {
       if (e.defaultPrevented || c.state.phase !== "open") return;
       const id = matchShortcut(e);
       if (!id) return;
-      const modal = c.doc.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"], [data-lightbox]');
-      if (modal && id !== "stop") return;
+      if (c.modalOpen()) return;
       e.preventDefault();
       if (id === "newChat") {
         void c.select(null);

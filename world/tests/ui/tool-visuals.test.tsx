@@ -119,7 +119,7 @@ describe("drawings and songs from their records", () => {
     expect(r.$("[data-song]")!.textContent).toContain("Şarkı · 3:12 · 96 BPM · C minor");
     expect(r.$("[data-song]")!.textContent!.split("3:12").length).toBe(3);
     const play = vi.spyOn(window.HTMLMediaElement.prototype, "play").mockImplementation(() => Promise.resolve());
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Akşam çal" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Çal: Akşam" })));
     expect(r.$("[data-song] audio")!.getAttribute("src")).toBe("/api/made/file/s1?ext=mp3");
     play.mockRestore();
     const pending = r.$('[data-made-pending="compose"]')!;

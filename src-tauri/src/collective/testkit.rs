@@ -120,6 +120,11 @@ impl Fake {
         self.on(method, pattern, move |_| (status, bytes.clone()));
     }
 
+    pub fn reset(&self) {
+        self.book.routes.lock().unwrap().clear();
+        self.book.seen.lock().unwrap().clear();
+    }
+
     pub fn seen(&self, method: &str, pattern: &str) -> Vec<Seen> {
         self.book.seen.lock().unwrap().iter().filter(|s| s.method == method && matches(pattern, &s.path)).cloned().collect()
     }

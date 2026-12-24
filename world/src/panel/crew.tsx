@@ -2,7 +2,9 @@ import { memo, useEffect, useMemo, useState } from "react";
 import { AlertCircle, Check, ChevronRight, CircleStop, Loader2, Users } from "lucide-react";
 
 import type { ActivityRecord, CrewView } from "../protocol";
-import { took } from "../life/format";
+import { tookShown } from "../life/format";
+import { LoadNotice } from "../ui/load-error";
+import { allSteps } from "./steps";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 import { Markdown } from "../ui/chat/markdown";
@@ -96,7 +98,7 @@ export function useNow(active: boolean): number {
 export function robotLine(r: CrewView, now: number, tr: Tr, lang: Lang): string {
   const status = rowStatus(r.status);
   const live = status === "running";
-  return [tr(WORD[status]), r.steps > 0 ? (r.steps === 1 ? tr("crewStepOne") : tr("crewStepMany", { n: r.steps })) : null, live && r.tool ? humanTool(r.tool, lang) : null, took(r.started_at, r.ended_at ?? Math.max(now, r.started_at), lang)].filter(Boolean).join(" · ");
+  return [tr(WORD[status]), r.steps > 0 ? (r.steps === 1 ? tr("crewStepOne") : tr("crewStepMany", { n: r.steps })) : null, live && r.tool ? humanTool(r.tool, lang) : null, tookShown(r.started_at, r.ended_at ?? Math.max(now, r.started_at), lang)].filter(Boolean).join(" · ");
 }
 
 function Brief({ text }: { text: string }) {
@@ -118,22 +120,32 @@ function RobotSteps({ robot }: { robot: CrewView }) {
   const lang = usePanel((p) => p.ui.lang);
   const pushed = usePanel((p) => p.state.steps.get(robot.job_id));
   const [records, setRecords] = useState<ActivityRecord[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let on = true;
-    c.api.activity({ job: robot.job_id, kind: "tool", sort: "oldest", limit: 100 }).then(
-      (page) => on && setRecords(page.records),
-      () => on && setRecords([]),
+    allSteps(c.api, robot.job_id).then(
+      (list) => {
+        if (!on) return;
+        setRecords(list);
+        setFailed(false);
+      },
+      () => {
+        if (!on) return;
+        setRecords((x) => x ?? []);
+        setFailed(true);
+      },
     );
     return () => {
       on = false;
     };
-  }, [c, robot.job_id, robot.status]);
+  }, [c, robot.job_id, robot.status, attempt]);
   const all = useMemo(() => {
     const byId = new Map((records ?? []).map((r) => [r.id, r] as const));
     for (const p of pushed ?? []) byId.set(p.id, p);
     return [...byId.values()].sort((a, b) => a.started_at - b.started_at || a.id - b.id);
   }, [records, pushed]);
-  const steps: TraceStep[] = all.map((r) => ({ id: r.id, name: r.name, title: humanTool(r.name, lang), status: r.status, took: r.ended_at === null ? null : took(r.started_at, r.ended_at, lang), input: r.input, result: r.result, shortened: r.shortened }));
+  const steps: TraceStep[] = all.map((r) => ({ id: r.id, name: r.name, title: humanTool(r.name, lang), status: r.status, took: tookShown(r.started_at, r.ended_at, lang), input: r.input, result: r.result, shortened: r.shortened }));
   const running = robot.status === "running";
   if (records === null)
     return (
@@ -141,6 +153,7 @@ function RobotSteps({ robot }: { robot: CrewView }) {
         <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> {tr("crewLoading")}
       </p>
     );
+  if (failed && !steps.length) return <LoadNotice title={tr("crewStepsFailed")} onRetry={() => setAttempt((n) => n + 1)} />;
   if (!steps.length)
     return running ? (
       <p role="status" className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
@@ -196,6 +209,7 @@ function AgentRow({ row, now, onOpen }: { row: CrewRow; now: number; onOpen: (r:
   const live = row.robot !== null;
   const inline = !live && row.status !== "running" && !!row.report;
   const name = robotName(row.title, row.index, tr);
+  const line = row.robot ? robotLine(row.robot, now, tr, lang) : tr(WORD[row.status]);
   return (
     <li data-robot-row={row.status} className="rounded-lg bg-background/40 ring-1 ring-inset ring-border/50">
       <Button
@@ -203,14 +217,14 @@ function AgentRow({ row, now, onOpen }: { row: CrewRow; now: number; onOpen: (r:
         data-robot={row.status}
         disabled={!live && !inline}
         aria-expanded={inline ? open : undefined}
-        aria-label={live ? tr("crewOpen", { title: name }) : undefined}
+        aria-label={live ? `${tr("crewOpen", { title: name })} · ${line}` : undefined}
         onClick={() => (row.robot ? onOpen(row.robot) : inline && setOpen((o) => !o))}
         className={cn("h-auto w-full justify-start gap-2.5 rounded-lg px-2.5 py-2 text-left font-normal whitespace-normal disabled:opacity-100 max-md:h-auto", live || inline ? "hover:bg-accent/40" : "")}
       >
         <RobotStatusIcon status={row.status} />
         <span className="min-w-0 flex-1">
           <span className="block text-[12.5px] leading-5 font-medium [overflow-wrap:anywhere] text-foreground/90">{name}</span>
-          <span data-robot-line className={cn("block text-[11px] tabular-nums", row.status === "error" ? "text-destructive" : "text-muted-foreground")}>{row.robot ? robotLine(row.robot, now, tr, lang) : tr(WORD[row.status])}</span>
+          <span data-robot-line className={cn("block text-[11px] tabular-nums", row.status === "error" ? "text-destructive" : "text-muted-foreground")}>{line}</span>
         </span>
         {live && <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
         {inline && <ChevronRight className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none", open && "rotate-90")} aria-hidden="true" />}
@@ -258,9 +272,11 @@ export function AgentRunCard({ rows, background }: { rows: CrewRow[]; background
   );
 }
 
-export function useCrew(job: string, live: boolean): CrewView[] | null {
+export function useCrew(job: string, live: boolean): { crew: CrewView[] | null; failed: boolean; retry: () => void } {
   const c = useController();
   const [crew, setCrew] = useState<CrewView[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const ids = useMemo(() => new Set((crew ?? []).map((r) => r.job_id)), [crew]);
   const working = live || !!crew?.some((r) => r.status === "running");
   const pulse = usePanel((p) => {
@@ -273,8 +289,16 @@ export function useCrew(job: string, live: boolean): CrewView[] | null {
     const timer = setTimeout(
       () =>
         c.api.robots(job).then(
-          (list) => on && setCrew(list),
-          () => on && setCrew((x) => x ?? []),
+          (list) => {
+            if (!on) return;
+            setCrew(list);
+            setFailed(false);
+          },
+          () => {
+            if (!on) return;
+            setCrew((x) => x ?? []);
+            setFailed(true);
+          },
         ),
       crew === null ? 0 : 400,
     );
@@ -282,14 +306,18 @@ export function useCrew(job: string, live: boolean): CrewView[] | null {
       on = false;
       clearTimeout(timer);
     };
-  }, [c, job, live, pulse]);
+  }, [c, job, live, pulse, attempt]);
   useEffect(() => {
     if (!working) return;
     let on = true;
     const id = setInterval(
       () =>
         c.api.robots(job).then(
-          (list) => on && setCrew(list),
+          (list) => {
+            if (!on) return;
+            setCrew(list);
+            setFailed(false);
+          },
           () => undefined,
         ),
       CREW_POLL_MS,
@@ -299,11 +327,12 @@ export function useCrew(job: string, live: boolean): CrewView[] | null {
       clearInterval(id);
     };
   }, [c, job, working]);
-  return crew;
+  return { crew, failed, retry: () => setAttempt((n) => n + 1) };
 }
 
 export const AgentRuns = memo(function AgentRuns({ job, live, records }: { job: string; live: boolean; records: readonly ActivityRecord[] }) {
-  const crew = useCrew(job, live);
+  const tr = useTr();
+  const { crew, failed, retry } = useCrew(job, live);
   const cards = useMemo(() => {
     const list = crew ?? [];
     const claimed = new Set<string>();
@@ -317,6 +346,12 @@ export const AgentRuns = memo(function AgentRuns({ job, live, records }: { job: 
     if (rest.length) out.push({ key: "rest", rows: rest.map((r, i) => ({ key: r.job_id, robot: r, index: r.index ?? i, title: r.title, status: rowStatus(r.status), report: r.report })), background: rest.some((r) => r.background) });
     return out.filter((card) => card.rows.length);
   }, [crew, records]);
+  if (failed && !crew?.length)
+    return (
+      <div data-crew data-crew-failed className="w-full max-w-xl">
+        <LoadNotice title={tr("crewLoadFailed")} onRetry={retry} />
+      </div>
+    );
   if (!cards.length) return null;
   return (
     <div data-agent-runs className="flex flex-col gap-2">

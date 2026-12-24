@@ -224,7 +224,7 @@ export function NoConnections() {
         <Disclosure label={tr("noConnectionsCli")} tone="muted" className="w-full">
           <div className="space-y-2">
             <p className="text-[12px] leading-5 text-muted-foreground">{tr("noConnectionsCliBody")}</p>
-            <CodeBlock code={cliAdd(lang)} lang="bash" />
+            <CodeBlock code={cliAdd(lang)} lang="bash" wrap />
           </div>
         </Disclosure>
       </div>

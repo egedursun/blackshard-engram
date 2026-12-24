@@ -1,5 +1,5 @@
-import { memo, useEffect, useState, type ReactNode } from "react";
-import { AlarmClock, AlertCircle, Bot, ChevronDown, MessageSquareOff, PencilLine, RotateCcw, Send } from "lucide-react";
+import { memo, useEffect, useMemo, useState, type ReactNode } from "react";
+import { AlarmClock, AlertCircle, Bot, ChevronDown, Hand, MessageSquareOff, PencilLine, PenLine, RotateCcw, Send } from "lucide-react";
 
 import type { MessageView } from "../protocol";
 import { Button } from "../ui/button";
@@ -7,7 +7,7 @@ import { CopyButton, IconButton } from "../ui/chat/controls";
 import { Markdown } from "../ui/chat/markdown";
 import { EngramAvatar } from "../ui/engram-avatar";
 import { agentOf, engramOf } from "./engram";
-import { MediaDateProvider } from "../ui/chat/media";
+import { MediaDateProvider, ProactiveProvider } from "../ui/chat/media";
 import { Tip } from "../ui/tip";
 import { cn } from "../ui/utils";
 import { useController, usePanel, useTr } from "./hooks";
@@ -52,6 +52,17 @@ function Thinking() {
         ))}
       </span>
       {tr("thinking")}
+    </div>
+  );
+}
+
+export function ApprovalWait({ n, className }: { n: number; className?: string }) {
+  const tr = useTr();
+  const label = n === 1 ? tr("approvalWaitOne") : tr("approvalWaitMany", { n });
+  return (
+    <div data-approval-wait className={cn("flex items-center gap-2 py-1 text-[12.5px] text-brand-lavender", className)} role="status">
+      <Hand className="size-3.5 shrink-0" aria-hidden="true" />
+      {label}
     </div>
   );
 }
@@ -139,14 +150,56 @@ function Actions({ children, shown, className }: { children: ReactNode; shown: b
   );
 }
 
+const FOCUS_HEAD = [/^“(.+)” içinden:$/, /^From “(.+)”:$/];
+
+export function focusOf(text: string): { title: string | null; selection: string; rest: string } | null {
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  let at = 0;
+  let title: string | null = null;
+  for (const head of FOCUS_HEAD) {
+    const hit = head.exec(lines[0]?.trim() ?? "");
+    if (hit) {
+      title = hit[1];
+      at = 1;
+      break;
+    }
+  }
+  const quoted: string[] = [];
+  while (at < lines.length && /^>( |$)/.test(lines[at])) quoted.push(lines[at++].replace(/^> ?/, ""));
+  if (!quoted.length) return null;
+  const rest = lines.slice(at).join("\n").trim();
+  return { title, selection: quoted.join("\n").trim(), rest };
+}
+
+function FocusChip({ title, selection }: { title: string | null; selection: string }) {
+  const tr = useTr();
+  return (
+    <div data-focus className="flex max-w-[85%] min-w-0 flex-col items-start gap-1 rounded-xl bg-background/60 px-3 py-2 text-left ring-1 ring-inset ring-border/70">
+      {title && (
+        <span className="flex max-w-full min-w-0 items-center gap-1.5 text-[12px] font-medium text-foreground/85">
+          <PenLine className="size-3.5 shrink-0 text-brand-lavender" aria-hidden="true" />
+          <span data-focus-title className="min-w-0 [overflow-wrap:anywhere]">{title}</span>
+          <span className="shrink-0 text-muted-foreground">· {tr("focusSelection")}</span>
+        </span>
+      )}
+      <span data-focus-quote className="line-clamp-3 border-l-2 border-brand-violet/50 pl-2 text-[12px] leading-5 whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
+        {selection}
+      </span>
+    </div>
+  );
+}
+
 function PersonMessage({ m, head, tail }: { m: MessageView; head: boolean; tail: boolean }) {
   const c = useController();
   const tr = useTr();
   const lang = usePanel((p) => p.ui.lang);
+  const focus = useMemo(() => focusOf(m.text), [m.text]);
+  const body = focus ? focus.rest : m.text;
   return (
     <div className="group flex flex-col items-end gap-1.5">
+      {focus && <FocusChip title={focus.title} selection={focus.selection} />}
       <SentFiles attachments={m.attachments} />
-      {m.text && (
+      {body && (
         <div className="flex max-w-[85%] items-end justify-end gap-1">
           <Actions shown={false} className="mb-0.5 shrink-0">
             <IconButton label={tr("reuse")} onClick={() => c.reuse(m.text)}>
@@ -163,7 +216,7 @@ function PersonMessage({ m, head, tail }: { m: MessageView; head: boolean; tail:
             )}
             data-selectable
           >
-            {m.text}
+            {body}
           </div>
         </div>
       )}
@@ -213,12 +266,12 @@ function RobotsLine({ m }: { m: MessageView }) {
         <div data-robots-report className="mx-auto mt-2 max-w-[640px] space-y-3 rounded-xl bg-background/30 px-4 py-3 ring-1 ring-inset ring-border/60">
           {items.map((item, i) => (
             <section key={i} data-robot-report={item.status ?? "note"} className="space-y-1">
-              <h4 className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] font-medium text-foreground/90">
+              <h3 className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] font-medium text-foreground/90">
                 <span className="[overflow-wrap:anywhere]">{item.title}</span>
                 <span className={cn("text-[11px] font-normal", item.status === "done" ? "text-success" : item.status === null ? "text-brand-lavender" : "text-muted-foreground")}>
                   {item.status === null ? tr("robotNote") : tr(ROBOT_STATUS[item.status] ?? "robotFailed")}
                 </span>
-              </h4>
+              </h3>
               {item.text && <Markdown text={item.text} files={m.files} className="text-[13.5px]" />}
             </section>
           ))}
@@ -235,7 +288,7 @@ function Origin({ m }: { m: MessageView }) {
   const label = trigger ? (m.origin_title ? tr("originTrigger", { title: m.origin_title }) : tr("originTriggerPlain")) : m.origin === "wake" ? tr("originWake") : tr("originReached");
   const Icon = trigger ? AlarmClock : Send;
   return (
-    <span data-origin={m.origin} className="inline-flex min-w-0 items-center gap-1 rounded-md bg-brand-violet/10 px-1.5 py-px text-[10.5px] font-medium text-brand-lavender ring-1 ring-inset ring-brand-violet/25">
+    <span data-origin={m.origin} className={cn("inline-flex min-w-0 items-center gap-1 rounded-md px-1.5 py-px text-[10.5px] font-medium ring-1 ring-inset", trigger ? "bg-brand-pink/10 text-brand-pink ring-brand-pink/25" : "bg-brand-violet/10 text-brand-lavender ring-brand-violet/25")}>
       <Icon className="size-3 shrink-0" aria-hidden="true" />
       <span className="[overflow-wrap:anywhere]">{label}</span>
     </span>
@@ -247,6 +300,7 @@ function AgentMessage({ m, streaming, name, photo, head, tail }: { m: MessageVie
   const lang = usePanel((p) => p.ui.lang);
   const silent = m.status === "silent";
   const live = m.status === "streaming";
+  const waiting = usePanel((p) => (live ? p.waitingIn(m.conversation_id) : 0));
   return (
     <div className="group relative">
       {head && (
@@ -264,7 +318,7 @@ function AgentMessage({ m, streaming, name, photo, head, tail }: { m: MessageVie
           <Origin m={m} />
         </div>
       )}
-      {!head && m.origin && (
+      {!head && (m.origin === "trigger" || m.origin === "wake" || m.origin === "reach_out") && (
         <div className="mb-1 pl-8">
           <Origin m={m} />
         </div>
@@ -276,7 +330,7 @@ function AgentMessage({ m, streaming, name, photo, head, tail }: { m: MessageVie
           </span>
         )}
         {m.job_id ? (
-          <AgentWork job={m.job_id} live={live} text={m.text}>
+          <AgentWork job={m.job_id} live={live} silent={silent} text={m.text}>
         {silent ? (
           <p className="flex items-center gap-2 text-[13px] text-muted-foreground italic">
             <MessageSquareOff className="size-4 shrink-0" /> {tr("silentNamed", { name })}
@@ -285,7 +339,7 @@ function AgentMessage({ m, streaming, name, photo, head, tail }: { m: MessageVie
           <div data-caret={streaming || undefined}>
             <Markdown text={m.text} files={m.files} className={cn(streaming && "stream-caret")} />
           </div>
-        ) : live ? (
+        ) : live && !waiting ? (
           <Thinking />
         ) : null}
           </AgentWork>
@@ -299,11 +353,12 @@ function AgentMessage({ m, streaming, name, photo, head, tail }: { m: MessageVie
           <div data-caret={streaming || undefined}>
             <Markdown text={m.text} files={m.files} className={cn(streaming && "stream-caret")} />
           </div>
-        ) : live ? (
+        ) : live && !waiting ? (
           <Thinking />
         ) : null}
           </>
         )}
+        {waiting > 0 && <ApprovalWait n={waiting} />}
         {m.error && <ErrorNote m={m} last />}
         {!live && m.text && (
           <Actions shown={tail && !silent} className={tail ? "-mt-1 -ml-1.5" : "absolute -top-3 right-0 z-10 rounded-lg bg-popover/95 p-0.5 shadow-[0_8px_20px_-10px_color-mix(in_oklab,var(--background)_95%,transparent)] ring-1 ring-inset ring-border/80 backdrop-blur-xl"}>
@@ -334,7 +389,9 @@ export const MessageRow = memo(function MessageRow({ id, head = true, tail = tru
       ) : m.role === "robots" ? (
         <RobotsLine m={m} />
       ) : (
-        <AgentMessage m={m} streaming={streaming || m.status === "streaming"} name={name} photo={photo} head={head} tail={tail} />
+        <ProactiveProvider value={m.origin === "wake" || m.origin === "reach_out"}>
+          <AgentMessage m={m} streaming={streaming || m.status === "streaming"} name={name} photo={photo} head={head} tail={tail} />
+        </ProactiveProvider>
       )}
       </MediaDateProvider>
     </li>

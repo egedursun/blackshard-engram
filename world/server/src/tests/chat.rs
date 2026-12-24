@@ -1307,3 +1307,44 @@ fn a_restart_leaves_no_answer_streaming_and_no_message_waiting_unseen() {
     assert_eq!(by_id(half).status, MessageStatus::Partial);
     assert_eq!(by_id(empty).status, MessageStatus::Error);
 }
+
+#[test]
+fn a_retry_notice_and_world_state_updates_at_once_never_deadlock_on_the_database_and_screen_locks() {
+    let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(4).enable_all().build().unwrap();
+    let (sc, message) = runtime.block_on(async {
+        let mut sc = scene(rules(20)).await;
+        let answered = ask(&mut sc, "merhaba", None).await;
+        let message = answered["event"]["message_id"].as_i64().unwrap();
+        (sc, message)
+    });
+    let (world, (tx, done)) = (sc.world, std::sync::mpsc::channel::<()>());
+    let rounds = 3_000;
+    let noticing = {
+        let (app, tx) = (Arc::clone(&sc.w.app), tx.clone());
+        std::thread::spawn(move || {
+            for _ in 0..rounds {
+                app.notice(world, message, Code::ChatRetrying, None, crate::db::now_ms());
+            }
+            let _ = tx.send(());
+        })
+    };
+    let stating = {
+        let app = Arc::clone(&sc.w.app);
+        std::thread::spawn(move || {
+            for _ in 0..rounds {
+                app.emit_state(world);
+                let _ = app.is_open(world);
+            }
+            let _ = tx.send(());
+        })
+    };
+    let finished = (0..2).all(|_| done.recv_timeout(Duration::from_secs(30)).is_ok());
+    if !finished {
+        std::mem::forget(sc);
+        std::mem::forget(runtime);
+        panic!("a retry notice and a world state update deadlocked on the database and screen locks");
+    }
+    noticing.join().unwrap();
+    stating.join().unwrap();
+    runtime.block_on(async move { drop(sc) });
+}
