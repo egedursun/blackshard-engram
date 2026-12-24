@@ -5,17 +5,17 @@ import { Coffee, HeartPulse, History, ScrollText, Trash2, Wrench, X, type Lucide
 import type { ActivityPage, ActivityRecord } from "../protocol";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 import { Badge } from "../ui/badge";
-import { Button } from "../ui/button";
 import { CodeBlock } from "../ui/chat/code-block";
 import { IconButton } from "../ui/chat/controls";
 import { Markdown } from "../ui/chat/markdown";
 import { FloatingLayerContext } from "../ui/floating-layer";
 import { Input } from "../ui/input";
 import { LoadError } from "../ui/load-error";
-import { Block, DetailHeader, DetailPending, EmptyState, Facts, ListControls, ListFooter, ListPending, ListRow, MasterDetail, type Picker } from "../ui/master-detail";
+import { Block, DetailHeader, DetailPending, EmptyState, Facts, ListControls, ListFooter, ListPending, ListRow, MasterDetail, SPLIT_MAX, SPLIT_MIN, type Picker } from "../ui/master-detail";
+import { RowMenu } from "../ui/row-menu";
 import { Toggle } from "../ui/toggle";
 import { cn } from "../ui/utils";
-import { activityName, itemName, toolName } from "../names";
+import { ACTIVITIES, activityName, ITEMS, itemName, TOOLS, toolName } from "../names";
 import { humanTool } from "../presence/human";
 import { blank, clock, oneLine, PAGE, pageLabel, pretty, queryOf, took, type Filters } from "../life/format";
 import { label, options, say, type Lang } from "../life/words";
@@ -63,13 +63,28 @@ function KindTile({ kind, large = false }: { kind: string; large?: boolean }) {
   );
 }
 
+export function peekOf(input: string): string {
+  try {
+    const v = JSON.parse(input) as unknown;
+    if (v && typeof v === "object" && !Array.isArray(v)) {
+      const parts = Object.entries(v as Record<string, unknown>)
+        .filter(([k, x]) => !/(^|_)(id|ids|call|job)$/i.test(k) && (typeof x === "string" || typeof x === "number") && String(x).trim() !== "")
+        .map(([, x]) => String(x).replace(/\s+/g, " ").trim());
+      return oneLine(parts.join(" · "), 80);
+    }
+  } catch {
+    return oneLine(input, 80);
+  }
+  return "";
+}
+
 export function recordTitle(r: Pick<ActivityRecord, "kind" | "name">, lang: Lang): { title: string; id: string | null } {
   const name = r.kind === "tool" ? (toolName(r.name) ?? activityName(r.name)) : (activityName(r.name) ?? toolName(r.name));
   return { title: name ? name[lang] : humanTool(r.name, lang), id: null };
 }
 
 const Row = memo(function Row({ r, selected, lang, onPick }: { r: ActivityRecord; selected: boolean; lang: Lang; onPick: (id: number) => void }) {
-  const peek = oneLine(r.input, 80);
+  const peek = peekOf(r.input);
   const head = recordTitle(r, lang);
   const item = itemName(r.item);
   return (
@@ -87,7 +102,7 @@ const Row = memo(function Row({ r, selected, lang, onPick }: { r: ActivityRecord
           <span>{took(r.started_at, r.ended_at, lang)}</span>
           {r.forced && <span className="rounded-full bg-warning/10 px-1.5 py-px text-[10.5px] font-medium text-warning ring-1 ring-inset ring-warning/25">{say("forced", lang)}</span>}
         </span>
-        {peek && <span className="mt-1 block truncate font-mono text-[11.5px] text-muted-foreground/80">{peek}</span>}
+        {peek && <span data-peek className="mt-1 block truncate text-[12px] text-muted-foreground">{peek}</span>}
       </span>
     </ListRow>
   );
@@ -144,6 +159,34 @@ function errorText(e: unknown, lang: Lang): string {
   return say("failed", lang);
 }
 
+const byName = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label);
+
+export function namesFor(kind: string, lang: Lang): { value: string; label: string }[] {
+  const tools = Object.entries(TOOLS).map(([id, n]) => ({ value: id, label: n[lang] }));
+  const acts = Object.entries(ACTIVITIES)
+    .filter(([id]) => !id.includes(".") && !id.startsWith("robot_"))
+    .map(([id, n]) => ({ value: id, label: n[lang] }));
+  return (kind === "tool" ? tools : kind ? acts : [...tools, ...acts]).sort(byName);
+}
+
+export function itemsFor(lang: Lang): { value: string; label: string }[] {
+  return Object.entries(ITEMS)
+    .map(([id, n]) => ({ value: id, label: n[lang] }))
+    .sort(byName);
+}
+
+export const SPLIT_KEY = "engram-world-activity-split";
+export const SPLIT_DEFAULT = 380;
+
+function storedSplit(doc: Document): number {
+  try {
+    const v = Number(doc.defaultView?.localStorage.getItem(SPLIT_KEY));
+    return Number.isFinite(v) && v >= SPLIT_MIN && v <= SPLIT_MAX ? v : SPLIT_DEFAULT;
+  } catch {
+    return SPLIT_DEFAULT;
+  }
+}
+
 export function ActivityWindow() {
   const c = useController();
   const open = usePanel((p) => p.ui.activityOpen);
@@ -164,6 +207,9 @@ function Activity({ onClose }: { onClose: () => void }) {
   const [asking, setAsking] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [layer, setLayer] = useState<HTMLElement | null>(null);
+  const [split, setSplit] = useState(() => storedSplit(c.doc));
+  const listRef = useRef<HTMLUListElement>(null);
+  const detailRef = useRef<HTMLDivElement>(null);
   const typing = useRef<ReturnType<typeof setTimeout> | null>(null);
   const round = useRef(0);
 
@@ -188,11 +234,28 @@ function Activity({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !asking && !c.ui.settingsOpen) onClose();
+      if (e.key !== "Escape" || e.defaultPrevented || asking || c.ui.settingsOpen) return;
+      if (c.doc.querySelector("[data-lightbox], [role=alertdialog]")) return;
+      const inDetail = detailRef.current?.contains(c.doc.activeElement);
+      if (inDetail) {
+        e.preventDefault();
+        listRef.current?.querySelector<HTMLElement>("[aria-current] button, li[data-selected] button, [aria-current=true]")?.focus();
+        return;
+      }
+      onClose();
     };
     c.doc.addEventListener("keydown", onKey);
     return () => c.doc.removeEventListener("keydown", onKey);
   }, [c, asking, onClose]);
+
+  const resize = (w: number) => {
+    setSplit(w);
+    try {
+      c.doc.defaultView?.localStorage.setItem(SPLIT_KEY, String(w));
+    } catch {
+      void 0;
+    }
+  };
 
   useEffect(() => () => {
     if (typing.current) clearTimeout(typing.current);
@@ -200,16 +263,18 @@ function Activity({ onClose }: { onClose: () => void }) {
 
   const set = (change: Partial<Filters>) => setFilters((f) => ({ ...f, ...change, offset: 0 }));
 
+  const latest = useRef<number | null>(null);
   const pick = useCallback(
     async (id: number) => {
+      latest.current = id;
       setChosen(id);
       setRecord(null);
       setRecordError(null);
       try {
         const r = await c.api.record(id);
-        setRecord((now) => (now && now.id !== id ? now : r));
+        if (latest.current === id) setRecord(r);
       } catch (e) {
-        setRecordError(errorText(e, lang));
+        if (latest.current === id) setRecordError(errorText(e, lang));
       }
     },
     [c, lang],
@@ -227,6 +292,8 @@ function Activity({ onClose }: { onClose: () => void }) {
   const pickers: Picker[] = [
     ...(filters.idle ? [] : [{ label: say("kind", lang), value: filters.kind, options: choice("kind"), onChange: (v: string) => set({ kind: v }) }]),
     ...(filters.idle ? [] : [{ label: say("source", lang), value: filters.source, options: choice("source"), onChange: (v: string) => set({ source: v }) }]),
+    { label: say("name", lang), value: filters.name, options: [{ value: "", label: `${say("name", lang)}: ${all}` }, ...namesFor(filters.idle ? "leisure" : filters.kind, lang)], onChange: (v: string) => set({ name: v }) },
+    { label: say("item", lang), value: filters.item, options: [{ value: "", label: `${say("item", lang)}: ${all}` }, ...itemsFor(lang)], onChange: (v: string) => set({ item: v }) },
     { label: say("actor", lang), value: filters.actor, options: choice("actor"), onChange: (v) => set({ actor: v }) },
     { label: say("status", lang), value: filters.status, options: choice("status"), onChange: (v) => set({ status: v }) },
     ...(filters.idle
@@ -250,17 +317,42 @@ function Activity({ onClose }: { onClose: () => void }) {
       onChange: (v) => set({ sort: v }),
     },
   ];
-  const active = Boolean(filters.query || filters.kind || filters.source || filters.actor || filters.status || filters.forced || filters.sort || filters.from || filters.to);
+  const active = Boolean(filters.query || filters.kind || filters.name || filters.item || filters.source || filters.actor || filters.status || filters.forced || filters.sort || filters.from || filters.to);
   const pageCount = page ? Math.max(1, Math.ceil(page.total / PAGE)) : 1;
   const current = page ? Math.floor(page.offset / PAGE) + 1 : 1;
   const hidden = page && !filters.idle ? page.hidden_idle : 0;
   const rows = useMemo(() => page?.records ?? [], [page]);
 
+  const step = (delta: number, edge?: "first" | "last") => {
+    if (!rows.length) return;
+    const at = rows.findIndex((r) => r.id === chosen);
+    const next = edge === "first" ? 0 : edge === "last" ? rows.length - 1 : at < 0 ? 0 : Math.max(0, Math.min(rows.length - 1, at + delta));
+    const id = rows[next].id;
+    void pick(id);
+    requestAnimationFrame(() => {
+      const el = listRef.current?.querySelector<HTMLElement>(`[data-record="${id}"]`)?.closest("button");
+      el?.focus({ preventScroll: true });
+      el?.scrollIntoView({ block: "nearest" });
+    });
+  };
+
+  const onListKey = (e: React.KeyboardEvent) => {
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+    if (e.key === "ArrowDown" || e.key === "j") step(1);
+    else if (e.key === "ArrowUp" || e.key === "k") step(-1);
+    else if (e.key === "Home") step(0, "first");
+    else if (e.key === "End") step(0, "last");
+    else if (e.key === "Enter" && chosen !== null) detailRef.current?.focus();
+    else return;
+    e.preventDefault();
+  };
+
   const clear = async () => {
     setAsking(false);
     try {
       const done = await c.api.clearActivity();
-      setNote(`${done.deleted} ${say("removed", lang)}`);
+      setNote(null);
+      c.toast({ tone: "success", title: say("removed2", lang), body: `${done.deleted} ${say("removed", lang)}` });
       setChosen(null);
       setRecord(null);
       await load(filters);
@@ -311,10 +403,9 @@ function Activity({ onClose }: { onClose: () => void }) {
                 </span>
               )}
             </div>
-            <Button variant="ghost" size="sm" className="h-8 gap-1.5 text-[12px] text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={() => setAsking(true)}>
-              <Trash2 className="size-3.5" /> {say("remove", lang)}
-            </Button>
-            <IconButton label={say("close", lang)} onClick={onClose} className="size-8">
+            <RowMenu label={say("more", lang)} items={[{ icon: Trash2, label: `${say("remove", lang)}…`, danger: true, onSelect: () => setAsking(true) }]} className="size-8" />
+            <span aria-hidden="true" className="h-5 w-px bg-border/70" />
+            <IconButton label={say("close", lang)} keys={["Esc"]} onClick={onClose} className="size-8">
               <X className="size-4" />
             </IconButton>
           </div>
@@ -327,6 +418,9 @@ function Activity({ onClose }: { onClose: () => void }) {
         <div className="flex min-h-0 flex-1 flex-col p-4">
           <MasterDetail
             className="min-h-0 flex-1"
+            listWidth={split}
+            onListWidth={resize}
+            splitLabel={say("resize", lang)}
             toolbar={
               <ListControls
                 query={query}
@@ -350,7 +444,7 @@ function Activity({ onClose }: { onClose: () => void }) {
               ) : rows.length === 0 ? (
                 <EmptyState icon={ScrollText} title={active || filters.idle ? say("noMatch", lang) : say("none", lang)} body={active ? undefined : say("noneBody", lang)} />
               ) : (
-                <ul className="space-y-0.5">
+                <ul className="space-y-0.5" ref={listRef} onKeyDown={onListKey} aria-label={say("activityTitle", lang)}>
                   {rows.map((r) => (
                     <Row key={r.id} r={r} selected={r.id === chosen} lang={lang} onPick={(id) => void pick(id)} />
                   ))}
@@ -366,7 +460,9 @@ function Activity({ onClose }: { onClose: () => void }) {
               ) : !record ? (
                 <DetailPending />
               ) : (
-                <Detail record={record} lang={lang} />
+                <div ref={detailRef} tabIndex={-1} data-detail-region className="flex min-h-0 flex-1 flex-col outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                  <Detail record={record} lang={lang} />
+                </div>
               )
             }
           />

@@ -1,9 +1,10 @@
+import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 
 import { cn } from "./utils";
 import { Tip } from "./tip";
 
-export function HeaderButton({ icon: Icon, label, hint, onClick, pressed, showLabel = false, className, ...rest }: { icon: LucideIcon; label: string; hint?: string; onClick: () => void; pressed?: boolean; showLabel?: boolean; className?: string; "data-action"?: string }) {
+export function HeaderButton({ icon: Icon, label, hint, onClick, pressed, showLabel = false, className, ...rest }: { icon: LucideIcon; label: string; hint?: ReactNode; onClick: () => void; pressed?: boolean; showLabel?: boolean; className?: string; "data-action"?: string }) {
   return (
     <Tip content={hint ?? label}>
       <button

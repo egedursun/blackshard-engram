@@ -1,6 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 
-import { ActivityWindow } from "./activity";
 import { LangContext } from "../ui/i18n";
 import { Delayed, ListSkeleton } from "../ui/skeleton";
 import { Toaster } from "../ui/toast";
@@ -12,13 +11,44 @@ import { PanelHeader } from "./header";
 import { ControllerContext, useController, usePanel, useTr } from "./hooks";
 import { Login, NoConnections } from "./login";
 import { Offline } from "./offline";
-import { SettingsDialog } from "./settings";
 import { useSounds } from "./sound";
+import { ShortcutSheet } from "./help";
+import { HELP_EVENT, SHOW_LIST_EVENT, useShortcuts } from "./shortcuts";
 import { PresenceContext, StatusLayer } from "./status";
 import type { PresenceStore } from "../presence/store";
 import { FirstRun } from "./setup";
 
 export const DOCK_QUERY = "(min-width: 1800px)";
+
+const loadSettings = () => import("./settings");
+const loadActivity = () => import("./activity");
+const SettingsDialog = lazy(() => loadSettings().then((m) => ({ default: m.SettingsDialog })));
+const ActivityWindow = lazy(() => loadActivity().then((m) => ({ default: m.ActivityWindow })));
+
+function Later() {
+  const c = useController();
+  const settings = usePanel((p) => p.ui.settingsOpen);
+  const activity = usePanel((p) => p.ui.activityOpen);
+  const phase = usePanel((p) => p.state.phase);
+  const [warm, setWarm] = useState(false);
+  useEffect(() => {
+    if (phase === "checking" || warm) return;
+    const win = c.doc.defaultView as (Window & { requestIdleCallback?: (f: () => void) => number }) | null;
+    const go = () => {
+      void loadSettings();
+      if (phase === "open") void loadActivity();
+      setWarm(true);
+    };
+    if (win?.requestIdleCallback) win.requestIdleCallback(go);
+    else setTimeout(go, 200);
+  }, [c, phase, warm]);
+  return (
+    <Suspense fallback={null}>
+      {(settings || warm) && <SettingsDialog />}
+      {activity && <ActivityWindow />}
+    </Suspense>
+  );
+}
 
 function useMedia(query: string): boolean {
   const c = useController();
@@ -43,8 +73,17 @@ function Toasts() {
 function Chat() {
   const tr = useTr();
   const docked = useMedia(DOCK_QUERY);
+  const c = useController();
   const [listOpen, setListOpen] = useState(false);
   const show = docked || listOpen;
+  useEffect(() => {
+    const open = () => {
+      setListOpen(true);
+      requestAnimationFrame(() => c.doc.querySelector<HTMLInputElement>('[data-list] input[type="search"]')?.focus());
+    };
+    c.doc.addEventListener(SHOW_LIST_EVENT, open);
+    return () => c.doc.removeEventListener(SHOW_LIST_EVENT, open);
+  }, [c]);
   return (
     <div className="relative flex min-h-0 flex-1">
       {docked && (
@@ -90,6 +129,13 @@ function Lang({ children }: { children: ReactNode }) {
 
 export function PanelApp({ controller, presence }: { controller: PanelController; presence?: PresenceStore }) {
   useSounds(controller);
+  const [help, setHelp] = useState(false);
+  const openHelp = useCallback(() => setHelp(true), []);
+  useShortcuts(controller, openHelp);
+  useEffect(() => {
+    controller.doc.addEventListener(HELP_EVENT, openHelp);
+    return () => controller.doc.removeEventListener(HELP_EVENT, openHelp);
+  }, [controller, openHelp]);
   return (
     <ControllerContext.Provider value={controller}>
       <PresenceContext.Provider value={presence ?? null}>
@@ -97,9 +143,9 @@ export function PanelApp({ controller, presence }: { controller: PanelController
         <PanelHeader />
         <Body />
         <Toasts />
-        <SettingsDialog />
-        <ActivityWindow />
+        <Later />
         <StatusLayer />
+        <ShortcutSheet open={help} onOpenChange={setHelp} />
       </Lang>
       </PresenceContext.Provider>
     </ControllerContext.Provider>

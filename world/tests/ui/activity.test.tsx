@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { ActivityPage, ActivityRecord } from "../../src/protocol";
@@ -29,6 +29,7 @@ async function opened(page: ActivityPage = pageOf([rec(1), rec(2, { kind: "life"
   r.api.activity.mockResolvedValue(page);
   r.push(snapshot());
   fireEvent.click(screen.getByRole("button", { name: "Aktivite kaydı" }));
+  await waitFor(() => expect(document.querySelector("[data-activity]")).not.toBeNull());
   await settle();
   const win = document.querySelector("[data-activity]") as HTMLElement;
   return { r, win };
@@ -75,7 +76,7 @@ describe("the activity log window", () => {
     fireEvent.click(within(win).getByRole("button", { name: /Filtreleri temizle/ }));
     await settle();
     expect(r.api.activity).toHaveBeenLastCalledWith({ offset: 0, limit: 20 });
-    fireEvent.click(within(win).getByRole("switch", { name: "Motorun oyalanmaları" }));
+    fireEvent.click(within(win).getByRole("switch", { name: "Kendiliğinden oyalanmalar" }));
     await settle();
     expect(r.api.activity).toHaveBeenLastCalledWith({ offset: 0, limit: 20, kind: "leisure", source: "self", forced: false });
   });
@@ -101,14 +102,15 @@ describe("the activity log window", () => {
   it("says when there is nothing yet, and clears the log after asking", async () => {
     const { r, win } = await opened(pageOf([]));
     expect(win.querySelector("[data-empty]")!.textContent).toContain("Henüz kayıt yok");
-    fireEvent.click(within(win).getByRole("button", { name: /Kaydı sil/ }));
+    fireEvent.keyDown(within(win).getByRole("button", { name: "Diğer işlemler" }), { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Kaydı sil/ }));
     const ask = await screen.findByRole("alertdialog");
     expect(ask.textContent).toContain("BlackShard'daki hafızayı etkilemez");
     r.api.clearActivity.mockResolvedValueOnce({ deleted: 12 });
     fireEvent.click(within(ask).getByRole("button", { name: "Kaydı sil" }));
     await settle();
     expect(r.api.clearActivity).toHaveBeenCalled();
-    expect(win.textContent).toContain("12 kayıt silindi");
+    expect(document.querySelector("[data-toast]")!.textContent).toContain("12 kayıt silindi");
   });
 
   it("closes with Escape and keeps every life setting in the one settings dialog", async () => {

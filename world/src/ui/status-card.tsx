@@ -137,7 +137,7 @@ export function StatusCard({ name, doing, tone = "calm", waitingIcon = "lock", r
 export function Coachmark({ title, items, dismiss, onDismiss, className }: { title: string; items: { icon: "drag" | "wheel" | "double"; label: string }[]; dismiss: string; onDismiss: () => void; className?: string }) {
   const ICON = { drag: Hand, wheel: Mouse, double: LocateFixed };
   return (
-    <section data-coachmark role="dialog" aria-label={title} className={cn("pointer-events-auto w-[300px] animate-result-in rounded-2xl bg-popover/95 p-3.5 shadow-[0_24px_48px_-20px_rgb(0_0_0/0.95)] ring-1 ring-inset ring-brand-violet/35 backdrop-blur-xl motion-reduce:animate-none", className)}>
+    <aside data-coachmark aria-label={title} className={cn("pointer-events-auto w-[300px] animate-result-in rounded-2xl bg-popover/95 p-3.5 shadow-[0_24px_48px_-20px_rgb(0_0_0/0.95)] ring-1 ring-inset ring-brand-violet/35 backdrop-blur-xl motion-reduce:animate-none", className)}>
       <div className="flex items-start gap-2">
         <p className="min-w-0 flex-1 text-[13px] font-semibold text-foreground">{title}</p>
         <button type="button" onClick={onDismiss} aria-label={dismiss} className="-mt-1 -mr-1 grid size-7 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
@@ -160,6 +160,6 @@ export function Coachmark({ title, items, dismiss, onDismiss, className }: { tit
       <Button size="sm" className="mt-3 w-full" onClick={onDismiss}>
         {dismiss}
       </Button>
-    </section>
+    </aside>
   );
 }

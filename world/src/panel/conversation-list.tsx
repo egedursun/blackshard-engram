@@ -13,6 +13,7 @@ import { Text } from "../ui/typography";
 import { cn } from "../ui/utils";
 import { useController, usePanel, useTr } from "./hooks";
 import { relative, say, type Key } from "./strings";
+import { keysOf } from "./shortcuts";
 
 const DAY = 86_400_000;
 
@@ -109,7 +110,7 @@ export function ConversationList({ onPicked }: { onPicked?: () => void }) {
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div data-list className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-2 px-4 pt-4 pb-3">
         <h2 id="panel-list-title" className="min-w-0 flex-1 truncate text-[14px] font-semibold text-foreground">
           {tr("conversations")}
@@ -117,6 +118,7 @@ export function ConversationList({ onPicked }: { onPicked?: () => void }) {
         </h2>
         <NewChatButton
           label={tr("newChat")}
+          keys={keysOf("newChat")}
           onClick={() => {
             void c.select(null);
             onPicked?.();
