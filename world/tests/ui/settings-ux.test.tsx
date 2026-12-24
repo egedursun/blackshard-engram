@@ -220,6 +220,7 @@ describe("sign in and first run that explain themselves", () => {
     fireEvent.submit(r.$("[data-login]")!);
     await settle();
     expect(r.$("[data-login-error]")!.textContent).toBe("Anahtar geçersiz.");
+    fireEvent.click(screen.getByRole("button", { name: "Nasıl düzeltirim?" }));
     expect(r.$("[data-login-fix]")!.textContent).toContain("yeniden kopyala");
     expect(await seriousViolations(r.$("[data-login]")!)).toEqual([]);
   });

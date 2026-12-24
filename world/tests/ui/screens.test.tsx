@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 function keys() {
-  return { read: vi.fn(async () => null), store: vi.fn(async () => {}), clear: vi.fn(async () => {}) };
+  return { place: "keychain" as const, read: vi.fn(async () => null), store: vi.fn(async () => {}), clear: vi.fn(async () => {}) };
 }
 
 async function openAccount() {

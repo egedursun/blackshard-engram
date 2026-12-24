@@ -21,6 +21,7 @@ pub struct Counts {
     pub wakes: BTreeMap<String, i64>,
     pub queue: BTreeMap<i64, i64>,
     pub tokens: BTreeMap<String, Tokens>,
+    pub unreadable_texts: i64,
 }
 
 #[derive(Default)]
@@ -55,6 +56,9 @@ impl Metrics {
     }
 
     pub fn counts(&self) -> Counts {
-        lock(&self.0).clone()
+        Counts {
+            unreadable_texts: crate::db::unreadable(),
+            ..lock(&self.0).clone()
+        }
     }
 }

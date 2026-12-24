@@ -499,6 +499,16 @@ pub fn running_on(conn: &Connection, connection_id: i64) -> Sql<Vec<JobRow>> {
     rows.collect()
 }
 
+pub fn silent_jobs(conn: &Connection, before: i64) -> Sql<Vec<JobRow>> {
+    let kinds: Vec<String> = WORLD_KINDS.iter().map(|k| format!("'{}'", k.as_str())).collect();
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {JOB_COLUMNS} FROM jobs j WHERE status = 'running' AND kind NOT IN ({}) AND max(started_at, coalesce((SELECT max(max(a.started_at, coalesce(a.ended_at, 0))) FROM activity_log a WHERE a.job_id = j.id), 0)) < ?1 ORDER BY started_at, rowid",
+        kinds.join(", ")
+    ))?;
+    let rows = stmt.query_map([before], job_of)?;
+    rows.collect()
+}
+
 pub fn unbody_running(conn: &Connection) -> Sql<usize> {
     conn.execute("UPDATE jobs SET embodied = 'none' WHERE status = 'running' AND embodied = 'agent'", [])
 }
