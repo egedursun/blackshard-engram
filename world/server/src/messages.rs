@@ -325,6 +325,33 @@ pub fn rename(conn: &Connection, id: i64, title: &str) -> Sql<()> {
     .map(|_| ())
 }
 
+pub fn delete_from(conn: &Connection, conversation: i64, seq: i64) -> Sql<Vec<String>> {
+    let gone = "SELECT id FROM messages WHERE conversation_id = ?1 AND seq >= ?2";
+    let mut paths = Vec::new();
+    {
+        let mut stmt = conn.prepare(&format!(
+            "SELECT path FROM attachments WHERE message_id IN ({gone}) UNION ALL SELECT path FROM files WHERE message_id IN ({gone})"
+        ))?;
+        let rows = stmt.query_map(params![conversation, seq], |r| r.get::<_, String>(0))?;
+        for row in rows {
+            paths.push(row?);
+        }
+    }
+    conn.execute(&format!("DELETE FROM messages_fts WHERE rowid IN ({gone})"), params![conversation, seq])?;
+    conn.execute(&format!("DELETE FROM attachments WHERE message_id IN ({gone})"), params![conversation, seq])?;
+    conn.execute(&format!("DELETE FROM files WHERE message_id IN ({gone})"), params![conversation, seq])?;
+    conn.execute("DELETE FROM messages WHERE conversation_id = ?1 AND seq >= ?2", params![conversation, seq])?;
+    conn.execute(
+        "DELETE FROM summary_parts WHERE conversation_id = ?1 AND to_seq >= ?2",
+        params![conversation, seq],
+    )?;
+    conn.execute(
+        "UPDATE conversations SET read_seq = min(read_seq, ?2 - 1), updated_at = ?3 WHERE id = ?1",
+        params![conversation, seq, now_ms()],
+    )?;
+    Ok(paths)
+}
+
 pub fn delete_conversation(conn: &Connection, id: i64) -> Sql<Vec<String>> {
     let mut paths = Vec::new();
     {

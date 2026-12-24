@@ -82,6 +82,9 @@ pub enum Code {
     CollectiveOwnerOnly,
     CollectiveBusy,
     EngramChatGone,
+    NotThisWorlds,
+    ControlRefused,
+    RewindAnswering,
     QuestionGone,
     AnswerRefused,
 }
@@ -211,6 +214,15 @@ fn words(code: Code) -> (&'static str, &'static str) {
         ),
         Code::TranscribeFailed => ("Kayıt yazıya dökülemedi. Bir daha dene.", "The recording couldn't be turned into text. Try again."),
         Code::AudioTooLong => ("Kayıt çok uzun. Daha kısa parçalar halinde konuş.", "The recording is too long. Speak in shorter pieces."),
+        Code::NotThisWorlds => (
+            "Bu, bu evrenin işi değil ya da artık yok. Engram World yalnızca bu evrenin anahtarıyla başlayan işi görür ve değiştirir.",
+            "This isn't this world's work, or it's gone. Engram World sees and changes only the work started with this world's key.",
+        ),
+        Code::ControlRefused => (
+            "BlackShard bunu şu an yapmadı. Biraz sonra yeniden dene ya da BlackShard'da bak.",
+            "BlackShard didn't do this right now. Try again in a moment, or look in BlackShard.",
+        ),
+        Code::RewindAnswering => ("Önce cevabı durdur, sonra geri dön.", "Stop the reply first, then go back."),
         Code::QuestionGone => ("Bu soru artık cevap beklemiyor.", "This question is no longer waiting for an answer."),
         Code::AnswerRefused => (
             "BlackShard bu cevabı kabul etmedi. Seçimlerine bakıp yeniden gönder.",
@@ -707,7 +719,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 80] = [
+    const ALL: [Code; 83] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -786,6 +798,9 @@ mod tests {
         Code::TranscribeUnsupported,
         Code::TranscribeFailed,
         Code::AudioTooLong,
+        Code::NotThisWorlds,
+        Code::ControlRefused,
+        Code::RewindAnswering,
         Code::QuestionGone,
         Code::AnswerRefused,
     ];

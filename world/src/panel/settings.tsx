@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { AlarmClock, Check, Footprints, HeartPulse, Loader2, MessagesSquare, Moon, Network, Palette, RotateCcw, Timer, Undo2, Volume2, type LucideIcon } from "lucide-react";
+import { AlarmClock, Check, Footprints, Ghost, HeartPulse, Loader2, MessagesSquare, Moon, Network, Palette, RotateCcw, Timer, Undo2, Volume2, type LucideIcon } from "lucide-react";
 
-import type { Effort, PersonSettings, Preferences, PreferencesPatch, SettingsPatch, WakeUnit } from "../protocol";
+import type { AnswerSettings, AnswerSettingsPatch, Effort, PersonSettings, Preferences, PreferencesPatch, SettingsPatch, WakeUnit } from "../protocol";
 import { Alert } from "../ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 import { InlineError } from "../ui/inline-error";
@@ -19,6 +19,7 @@ import { label as lifeLabel } from "../life/words";
 import { character } from "../settings/character";
 import { ApiError } from "./client";
 import { useController, usePanel, useTr } from "./hooks";
+import { AnsweringTab } from "./answering";
 import { Connections } from "./setup";
 import { modKey } from "./keys";
 import { sounds } from "./sound";
@@ -26,9 +27,9 @@ import { say, type Key } from "./strings";
 import type { Autostart } from "./desktop";
 
 type Person = PersonSettings;
-type Edits = { settings: Person; prefs: Preferences };
+type Edits = { settings: Person; prefs: Preferences; answering: AnswerSettings };
 
-type Tab = "movement" | "needs" | "life" | "memory" | "look" | "connections";
+type Tab = "movement" | "needs" | "life" | "memory" | "answer" | "look" | "connections";
 
 type Section = "life" | "chat" | "server";
 
@@ -39,11 +40,12 @@ const TABS: { key: Tab; label: Key; body: Key; icon: LucideIcon; group: Section 
   { key: "needs", label: "tabNeeds", body: "tabNeedsBody", icon: HeartPulse, group: "life" },
   { key: "life", label: "tabLife", body: "tabLifeBody", icon: AlarmClock, group: "life" },
   { key: "memory", label: "tabMemory", body: "tabMemoryBody", icon: MessagesSquare, group: "chat" },
+  { key: "answer", label: "tabAnswer", body: "tabAnswerBody", icon: Ghost, group: "chat" },
   { key: "look", label: "tabLook", body: "tabLookBody", icon: Palette, group: "chat" },
   { key: "connections", label: "tabServer", body: "tabServerBody", icon: Network, group: "server" },
 ];
 
-export const TAB_ALIAS: Record<string, Tab> = { items: "movement", wake: "life", chats: "memory", sound: "look", character: "look", language: "look", listen: "connections", notifications: "look", thinking: "memory" };
+export const TAB_ALIAS: Record<string, Tab> = { items: "movement", wake: "life", chats: "memory", sound: "look", character: "look", language: "look", listen: "connections", notifications: "look", thinking: "memory", specter: "answer", research: "answer", permissions: "answer" };
 
 const UNITS: [WakeUnit, Key][] = [
   ["minute", "unitMinute"],
@@ -98,7 +100,7 @@ export function effortShown(effort: Effort | null | undefined): Effort | "auto" 
   return effort === "minimal" ? "low" : effort;
 }
 
-const RESETTABLE: Tab[] = ["movement", "needs", "life", "memory", "look"];
+const RESETTABLE: Tab[] = ["movement", "needs", "life", "memory", "answer", "look"];
 
 export function restored(tab: Tab, e: Edits): Edits {
   const s = e.settings;
@@ -112,8 +114,10 @@ export function restored(tab: Tab, e: Edits): Edits {
       return { ...e, settings: { ...s, leisure: D.leisure, leisure_gap_min: D.leisure_gap_min, leisure_gap_max: D.leisure_gap_max, wake: { ...D.wake } } };
     case "memory":
       return { ...e, settings: { ...s, summary_every: D.summary_every, context_tokens: D.context_tokens, show_app_chats: D.show_app_chats }, prefs: { ...e.prefs, effort: D.effort } };
+    case "answer":
+      return { ...e, answering: { ...e.answering, chat: null, specter: null } };
     case "look":
-      return { settings: { ...s, body: D.body }, prefs: { ...e.prefs, sound: D.sound, alerts: { ...D.alerts } } };
+      return { ...e, settings: { ...s, body: D.body }, prefs: { ...e.prefs, sound: D.sound, alerts: { ...D.alerts } } };
     default:
       return e;
   }
@@ -189,6 +193,7 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
   const num = (n: number) => n.toLocaleString(locale);
   const setS = (patch: Partial<Person>) => setEdits({ ...edits, settings: { ...s, ...patch } });
   const setP = (patch: Partial<Preferences>) => setEdits({ ...edits, prefs: { ...p, ...patch } });
+  const setAnswering = (patch: Partial<AnswerSettings>) => setEdits({ ...edits, answering: { ...edits.answering, ...patch } });
   switch (tab) {
     case "movement": {
       const span = Math.round((HOUSE_SPAN_SECONDS_AT.seconds * HOUSE_SPAN_SECONDS_AT.speed) / s.walk_speed);
@@ -356,6 +361,8 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
           )}
         </div>
       );
+    case "answer":
+      return <AnsweringTab answering={edits.answering} setAnswering={setAnswering} />;
     case "look": {
       const alerts = p.alerts ?? DEFAULTS.alerts;
       const setA = (patch: Partial<typeof alerts>) => setP({ alerts: { ...alerts, ...patch } });
@@ -475,8 +482,8 @@ function usePerson(open: boolean) {
     if (!open) return;
     let live = true;
     setError(null);
-    Promise.all([c.api.settings(), c.api.preferences()]).then(
-      ([settings, prefs]) => live && setLoaded({ settings, prefs }),
+    Promise.all([c.api.settings(), c.api.preferences(), c.api.answering()]).then(
+      ([settings, prefs, answering]) => live && setLoaded({ settings, prefs, answering }),
       (e) => live && setError(e instanceof ApiError ? say(c.ui.lang, e.text) : String(e)),
     );
     return () => {
@@ -531,7 +538,8 @@ export function SettingsDialog() {
   const current = tabs.find((t) => t.key === tab) ?? tabs[0];
   const settingsPatch = edits && person.loaded ? settingsChange(person.loaded.settings, edits.settings) : {};
   const prefsPatch = edits && person.loaded ? diff(person.loaded.prefs, edits.prefs) : {};
-  const dirty = Object.keys(settingsPatch).length + Object.keys(prefsPatch).length > 0;
+  const answeringPatch: AnswerSettingsPatch = edits && person.loaded ? diff({ chat: person.loaded.answering.chat, specter: person.loaded.answering.specter }, { chat: edits.answering.chat, specter: edits.answering.specter }) : {};
+  const dirty = Object.keys(settingsPatch).length + Object.keys(prefsPatch).length + Object.keys(answeringPatch).length > 0;
   const blocked = Object.keys(issues).length > 0;
 
   const save = async () => {
@@ -541,10 +549,11 @@ export function SettingsDialog() {
     try {
       const settings = Object.keys(settingsPatch).length ? await c.api.changeSettings(settingsPatch) : person.loaded.settings;
       const prefs = Object.keys(prefsPatch).length ? await c.api.changePreferences(prefsPatch as PreferencesPatch) : person.loaded.prefs;
+      const answering = Object.keys(answeringPatch).length ? await c.api.changeAnswering(answeringPatch) : person.loaded.answering;
       if ("body" in settingsPatch) character.apply({ body: settings.body ?? null }, { gender: settings.gender ?? null });
       sounds.enabled = prefs.sound;
       if (prefs.alerts) c.alerts = { ...prefs.alerts };
-      person.setLoaded({ settings, prefs });
+      person.setLoaded({ settings, prefs, answering });
       setJustSaved(true);
       setNote(null);
     } catch (e) {

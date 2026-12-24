@@ -15,6 +15,7 @@ import { say, when, type Key } from "./strings";
 import { AgentWork, SentFiles } from "./work";
 import { CollectiveTicks } from "./collective";
 import { CollectiveMessage, isCollective } from "../ui/chat/collective/engram-message";
+import { RewindButton } from "./rewind";
 
 function Clock({ at }: { at: number }) {
   const c = useController();
@@ -208,6 +209,7 @@ function PersonMessage({ m, head, tail }: { m: MessageView; head: boolean; tail:
               <PencilLine className="size-3.5" />
             </IconButton>
             <CopyButton text={m.text} />
+            <RewindButton m={m} />
           </Actions>
           <div
             data-body

@@ -25,6 +25,7 @@ import { useController, usePanel, useTr } from "./hooks";
 import { aboutEngram, nameOf, useEngram } from "./engram";
 import { MessageRow } from "./message-row";
 import { Approvals } from "./approvals";
+import { editing } from "./controls-api";
 import { Questions } from "./questions";
 import { LibraryButton, TasksButton } from "./made-buttons";
 import { LiveWork } from "./live-work";
@@ -229,7 +230,8 @@ function Messages() {
   const tr = useTr();
   const [box, setBox] = useState<HTMLDivElement | null>(null);
   const ask = useCallback((text: string, from?: string) => c.quote(text, from), [c]);
-  const source = useMemo<ArtifactSource>(() => ({ latest: (id, format) => c.api.artifact(id, format), exportUrl: (id, format) => artifactUrl(id, format, true) }), [c]);
+  const lang = usePanel((p) => p.ui.lang);
+  const source = useMemo<ArtifactSource>(() => ({ latest: (id, format) => c.api.artifact(id, format), exportUrl: (id, format) => artifactUrl(id, format, true), ...editing(lang) }), [c, lang]);
   const rows = usePanel((p) => p.messageRows());
   const ids = usePanel((p) => p.messageIds());
   const selected = usePanel((p) => p.state.selected);

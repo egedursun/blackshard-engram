@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Copy, ExternalLink, Library, Loader2, MessageSquare, X } from "lucide-react";
+import { Check, Copy, ExternalLink, FileText, Folder, Library, ListX, Loader2, MessageSquare, X } from "lucide-react";
 
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 export { LibraryButton } from "./made-buttons";
 
 import { Button } from "../ui/button";
+import { InlineError } from "../ui/inline-error";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog";
 import { useUi } from "../ui/i18n";
 import { LoadError, LoadNotice } from "../ui/load-error";
@@ -17,7 +19,8 @@ import { ChatImage, Details, formatClock, MediaProvider, SongCard, type MadeMeta
 import { artifactUrl } from "./client";
 import { nameOf } from "./engram";
 import { useController, usePanel } from "./hooks";
-import { listMade, madeFileUrl, madeSource, madeWhere, problemOf, sayProblem, type MadeArtifact, type MadeDrawing, type MadeKind, type MadeSong, type Problem } from "./library-api";
+import { controls, editing } from "./controls-api";
+import { listMade, madeFileUrl, madeSource, madeWhere, problemOf, sayProblem, type MadeArtifact, type MadeDrawing, type MadeKind, type MadeSong, type MadeWritten, type Problem } from "./library-api";
 
 const WORDS = {
   tr: {
@@ -27,12 +30,24 @@ const WORDS = {
     artifacts: "Yazdıkları",
     drawings: "Çizimleri",
     songs: "Şarkıları",
+    written: "Dosyaları",
     search: "Yapıtlarda ara",
     empty: {
       artifacts: "Ajanın senin için bir mektup, liste ya da hikâye yazdığında burada birikir.",
       drawings: "Ajanın senin için bir şey çizdiğinde burada birikir.",
       songs: "Ajanın senin için bir şarkı yaptığında burada birikir.",
+      written: "Ajanın bu evrenden bilgisayarında bir dosya yazdığında burada birikir.",
     },
+    forget: "Listeden kaldır",
+    forgetNamed: (title: string) => `Listeden kaldır: ${title}`,
+    forgetTitle: "Listeden kaldırılsın mı?",
+    forgetBody: "Yalnızca bu listeden kalkar; dosyanın kendisi bilgisayarında olduğu gibi kalır.",
+    keep: "Vazgeç",
+    where: "Yeri",
+    sizeLabel: "Boyut",
+    updated: "Son değişiklik",
+    folder: "Klasör",
+    missing: "Bu dosya artık bilgisayarında bu yolda yok; taşınmış ya da silinmiş olabilir.",
     noun: { one: "yapıt", other: "yapıt" },
     loadError: "Yapıtlar okunamadı",
     searchError: "Arama yapılamadı",
@@ -60,12 +75,24 @@ const WORDS = {
     artifacts: "Writing",
     drawings: "Drawings",
     songs: "Songs",
+    written: "Files",
     search: "Search what it made",
     empty: {
       artifacts: "When your agent writes you a letter, a list or a story, it gathers here.",
       drawings: "When your agent draws something for you, it gathers here.",
       songs: "When your agent makes you a song, it gathers here.",
+      written: "When your agent writes a file on your computer from this world, it gathers here.",
     },
+    forget: "Remove from list",
+    forgetNamed: (title: string) => `Remove ${title} from the list`,
+    forgetTitle: "Remove from the list?",
+    forgetBody: "It only leaves this list; the file itself stays on your computer as it is.",
+    keep: "Keep it",
+    where: "Location",
+    sizeLabel: "Size",
+    updated: "Last changed",
+    folder: "Folder",
+    missing: "This file is no longer at this path on your computer; it may have been moved or deleted.",
     noun: { one: "piece", other: "pieces" },
     loadError: "Couldn't read what it made",
     searchError: "Couldn't search",
@@ -90,22 +117,37 @@ const WORDS = {
 
 type Words = (typeof WORDS)["tr"];
 
-const KINDS: MadeKind[] = ["artifacts", "drawings", "songs"];
+const KINDS: MadeKind[] = ["artifacts", "drawings", "songs", "written"];
 
 const PAGE = 40;
 
 const DEBOUNCE_MS = 200;
 
-type Row = MadeArtifact | MadeDrawing | MadeSong;
+type Row = MadeArtifact | MadeDrawing | MadeSong | MadeWritten;
 
 type Shelf = { rows: Row[] | null; total: number | null; next: number | null; error: Problem | null; moreError: Problem | null; busy: boolean; query: string };
 
 const BLANK: Shelf = { rows: null, total: null, next: null, error: null, moreError: null, busy: false, query: "" };
 
-const SOURCE: ArtifactSource = {
-  latest: (id, format) => madeSource(artifactUrl(id, format)),
-  exportUrl: (id, format) => artifactUrl(id, format, true),
-};
+function sourceFor(lang: "tr" | "en"): ArtifactSource {
+  return {
+    latest: (id, format) => madeSource(artifactUrl(id, format)),
+    exportUrl: (id, format) => artifactUrl(id, format, true),
+    ...editing(lang),
+  };
+}
+
+export function bytesText(n: number, lang: "tr" | "en"): string {
+  const locale = lang === "tr" ? "tr-TR" : "en-GB";
+  const units = ["B", "KB", "MB", "GB"];
+  let value = n;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return `${value.toLocaleString(locale, { maximumFractionDigits: unit === 0 ? 0 : 1 })} ${units[unit]}`;
+}
 
 const NAMED = {
   tr: (name: string) => ({
@@ -114,6 +156,7 @@ const NAMED = {
       artifacts: `${name} senin için bir mektup, liste ya da hikâye yazdığında burada birikir.`,
       drawings: `${name} senin için bir şey çizdiğinde burada birikir.`,
       songs: `${name} senin için bir şarkı yaptığında burada birikir.`,
+      written: `${name} bu evrenden bilgisayarında bir dosya yazdığında burada birikir.`,
     },
   }),
   en: (name: string) => ({
@@ -122,6 +165,7 @@ const NAMED = {
       artifacts: `When ${name} writes you a letter, a list or a story, it gathers here.`,
       drawings: `When ${name} draws something for you, it gathers here.`,
       songs: `When ${name} makes you a song, it gathers here.`,
+      written: `When ${name} writes a file on your computer from this world, it gathers here.`,
     },
   }),
 };
@@ -158,7 +202,7 @@ export function LibraryDialog({ open, onClose }: { open: boolean; onClose: () =>
   const [tab, setTab] = useState<MadeKind>("artifacts");
   const [query, setQuery] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const [shelves, setShelves] = useState<Record<MadeKind, Shelf>>({ artifacts: BLANK, drawings: BLANK, songs: BLANK });
+  const [shelves, setShelves] = useState<Record<MadeKind, Shelf>>({ artifacts: BLANK, drawings: BLANK, songs: BLANK, written: BLANK });
   const asked = useRef(query);
   asked.current = query;
 
@@ -218,6 +262,7 @@ export function LibraryDialog({ open, onClose }: { open: boolean; onClose: () =>
     setAttempt((n) => n + 1);
   };
 
+  const drop = useCallback((kind: MadeKind, id: string) => put(kind, (s) => ({ ...s, rows: (s.rows ?? []).filter((r) => r.id !== id), total: s.total === null ? null : Math.max(0, s.total - 1) })), [put]);
   const shelf = shelves[tab];
   const options = KINDS.map((kind) => ({ value: kind, label: w[kind], count: shelves[kind].total ?? undefined }));
 
@@ -258,7 +303,9 @@ export function LibraryDialog({ open, onClose }: { open: boolean; onClose: () =>
                 <ul className="space-y-1">
                   {shelf.rows.map((row) =>
                     tab === "artifacts" ? (
-                      <ArtifactRow key={row.id} item={row as MadeArtifact} onGone={onClose} />
+                      <ArtifactRow key={row.id} item={row as MadeArtifact} onGone={onClose} onDeleted={() => drop("artifacts", row.id)} />
+                    ) : tab === "written" ? (
+                      <WrittenRow key={row.id} item={row as MadeWritten} onForgot={() => drop("written", row.id)} />
                     ) : tab === "drawings" ? (
                       <DrawingRow key={row.id} item={row as MadeDrawing} onGone={onClose} />
                     ) : (
@@ -349,11 +396,12 @@ function CopySource({ item }: { item: MadeArtifact }) {
   );
 }
 
-function ArtifactRow({ item, onGone }: { item: MadeArtifact; onGone: () => void }) {
+function ArtifactRow({ item, onGone, onDeleted }: { item: MadeArtifact; onGone: () => void; onDeleted: () => void }) {
   const w = useWords();
   const t = useUi();
   const lang = useLangCode();
   const [open, setOpen] = useState(false);
+  const source = useMemo(() => sourceFor(lang), [lang]);
   const artifact = useMemo<Artifact>(() => ({ id: item.id, title: item.title, kind: item.kind, content: null, language: item.language, version: item.version, op: null, at: item.updated_at || null }), [item]);
   const meta = [kindOf(item, t), item.lines !== null ? t.artifacts.lines(item.lines) : null, relative(lang, item.updated_at)].filter(Boolean).join(" · ");
   return (
@@ -371,8 +419,8 @@ function ArtifactRow({ item, onGone }: { item: MadeArtifact; onGone: () => void 
         </div>
       </div>
       {open && (
-        <ArtifactSourceProvider value={SOURCE}>
-          <ArtifactViewer artifact={artifact} open={open} onClose={() => setOpen(false)} />
+        <ArtifactSourceProvider value={source}>
+          <ArtifactViewer artifact={artifact} open={open} editable={item.own === true} onDeleted={onDeleted} onClose={() => setOpen(false)} />
         </ArtifactSourceProvider>
       )}
     </li>
@@ -425,6 +473,81 @@ function SongRow({ item, onGone }: { item: MadeSong; onGone: () => void }) {
           <GoToChat id={item.id} title={item.title} onGone={onGone} />
         </div>
       </div>
+    </li>
+  );
+}
+
+function WrittenRow({ item, onForgot }: { item: MadeWritten; onForgot: () => void }) {
+  const w = useWords();
+  const lang = useLangCode();
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const Icon = item.folder ? Folder : FileText;
+  const facts: [string, string][] = [[w.where, item.path]];
+  if (!item.missing && !item.folder) facts.push([w.sizeLabel, bytesText(item.bytes, lang)]);
+  if (item.updated_at) facts.push([w.updated, relative(lang, item.updated_at)]);
+  const forget = () => {
+    setBusy(true);
+    setError(null);
+    controls.forget(item.id).then(
+      () => {
+        setBusy(false);
+        setAsking(false);
+        onForgot();
+      },
+      (err) => {
+        setBusy(false);
+        setAsking(false);
+        setError(sayProblem(problemOf(err), lang));
+      },
+    );
+  };
+  return (
+    <li data-library-row="written" data-written-missing={item.missing || undefined} className="flex items-start gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-accent/30">
+      <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-brand-violet/25 to-brand-cyan/15 text-brand-lavender ring-1 ring-inset ring-brand-violet/25">
+        <Icon className="size-[55%]" aria-hidden="true" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-[13.5px] leading-5 font-medium [overflow-wrap:anywhere] text-foreground/90">{item.title}</p>
+        {item.folder && <p className="text-[11.5px] text-muted-foreground">{w.folder}</p>}
+        <dl data-written-facts className="mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-0.5 text-[12px]">
+          {facts.map(([label, value]) => (
+            <div key={label} className="contents">
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className={cn("[overflow-wrap:anywhere] text-foreground/85", label === w.where && "font-mono text-[11.5px]")}>{value}</dd>
+            </div>
+          ))}
+        </dl>
+        {item.missing && <p className="mt-1 text-[12px] text-warning">{w.missing}</p>}
+        <div className="mt-1.5 -ml-2 flex flex-wrap items-center gap-1">
+          <Button data-written-forget variant="ghost" size="sm" onClick={() => setAsking(true)} aria-label={w.forgetNamed(item.title)}>
+            <ListX aria-hidden="true" /> {w.forget}
+          </Button>
+        </div>
+        <InlineError message={error} className="mt-1" />
+      </div>
+      <AlertDialog open={asking} onOpenChange={(o) => !busy && setAsking(o)}>
+        <AlertDialogContent data-written-forget-dialog>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{w.forgetTitle}</AlertDialogTitle>
+            <AlertDialogDescription>{w.forgetBody}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>{w.keep}</AlertDialogCancel>
+            <AlertDialogAction
+              data-written-forget-confirm
+              disabled={busy}
+              onClick={(e) => {
+                e.preventDefault();
+                forget();
+              }}
+            >
+              {busy && <Loader2 className="animate-spin" aria-hidden="true" />} {w.forget}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </li>
   );
 }

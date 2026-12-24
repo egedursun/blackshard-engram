@@ -48,7 +48,23 @@ export type Options = {
   deps?: Partial<Deps>;
 };
 
+export function quietBackground(): void {
+  if (vi.isMockFunction(globalThis.fetch)) return;
+  const before = globalThis.fetch;
+  const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: string, init?: RequestInit) => {
+      const path = new URL(String(input), "http://world.test").pathname;
+      if (path === "/api/background/wait") return json({ cursor: "0", changed: false, tasks: false });
+      if (path.startsWith("/api/shells/") || path.startsWith("/api/helpers/")) return new Response(JSON.stringify({ error: null }), { status: 404, headers: { "content-type": "application/json" } });
+      return before(input, init);
+    }),
+  );
+}
+
 export async function rig(opts: Options = {}): Promise<Rig> {
+  quietBackground();
   const sent: unknown[] = [];
   let onEnvelope: (e: { seq: number; server_time: number; event: ServerEvent }) => void = () => {};
   let onState: (s: SocketState) => void = () => {};
@@ -97,8 +113,26 @@ export async function rig(opts: Options = {}): Promise<Rig> {
       Object.assign(person, { ...p, wake: { ...person.wake, ...(p.wake ?? {}) } });
       return { ...person };
     }),
-    preferences: vi.fn(async () => ({ sound: true, language: null, alerts: { waiting: true, triggers: true, proactive: true, robots: true }, effort: null })),
+    preferences: vi.fn(async () => ({
+      sound: true,
+      language: null,
+      alerts: { waiting: true, triggers: true, proactive: true, robots: true },
+      effort: null,
+    })),
     changePreferences: vi.fn(async (p: object) => ({ sound: true, language: null, ...p })),
+    answering: vi.fn(async () => ({
+      chat: null,
+      specter: null,
+      chat_defaults: { max_turns: 24, query_count: 5, retrieval_size: 10, association: true, association_size: 5 },
+      chat_limits: { max_turns_min: 1, max_turns_max: 100, query_count_min: 1, query_count_max: 10, retrieval_size_min: 3, retrieval_size_max: 50, association_size_min: 1, association_size_max: 10 },
+    })),
+    changeAnswering: vi.fn(async (p: object) => ({
+      chat: null,
+      specter: null,
+      chat_defaults: { max_turns: 24, query_count: 5, retrieval_size: 10, association: true, association_size: 5 },
+      chat_limits: { max_turns_min: 1, max_turns_max: 100, query_count_min: 1, query_count_max: 10, retrieval_size_min: 3, retrieval_size_max: 50, association_size_min: 1, association_size_max: 10 },
+      ...p,
+    })),
     activity: vi.fn(async () => ({ total: 0, offset: 0, next_offset: null, hidden_idle: 0, records: [] })),
     record: vi.fn(),
     clearActivity: vi.fn(async () => ({ deleted: 0 })),
