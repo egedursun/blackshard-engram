@@ -106,6 +106,8 @@ export const STRINGS = {
   dropTitle: { tr: "Eklemek için bırak", en: "Drop to attach" },
   dropBody: { tr: "En fazla {n} dosya, toplam {mb} MB", en: "Up to {n} files, {mb} MB in total" },
   removed: { tr: "Sohbet silindi", en: "Conversation deleted" },
+  removedTitle: { tr: "“{title}” silindi", en: "“{title}” deleted" },
+  removedNote: { tr: "Geri alma süresi bitince kalıcı olur; BlackShard'ın hafızası etkilenmez.", en: "It becomes permanent when undo expires; BlackShard's memory is not affected." },
   undo: { tr: "Geri al", en: "Undo" },
   notifications: { tr: "Bildirimler", en: "Notifications" },
   newMessages: { tr: "{n} yeni mesaj", en: "{n} new messages" },

@@ -581,8 +581,8 @@ export class PanelController {
       void this.select(next ? next.conversation_id : null);
     }
     this.toast({
-      title: this.tr("removed"),
-      body: conv.title || this.tr("fresh"),
+      title: this.tr("removedTitle", { title: conv.title || this.tr("fresh") }),
+      body: this.tr("removedNote"),
       ttl: UNDO_MS,
       action: { label: this.tr("undo"), run: () => this.undoRemove(id, wasSelected) },
     });

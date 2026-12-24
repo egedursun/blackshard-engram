@@ -227,7 +227,9 @@ describe("the chat panel", () => {
     expect(r.$$("[data-conversation]")).toHaveLength(1);
     expect(r.$("[data-conversation-title]")!.textContent).toBe("Kendiliğinden");
     const toast = r.$("[data-toast]")!;
-    expect(toast.textContent).toContain("Sohbet silindi");
+    expect(toast.textContent).toContain("“Yeni ad” silindi");
+    expect(toast.textContent).toContain("Geri alma süresi bitince kalıcı olur");
+    expect(toast.textContent).toContain("BlackShard'ın hafızası etkilenmez");
     fireEvent.click(within(toast).getByRole("button", { name: "Geri al" }));
     await settle();
     expect(r.$$("[data-conversation]")).toHaveLength(2);
