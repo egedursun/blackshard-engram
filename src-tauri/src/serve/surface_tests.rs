@@ -1451,6 +1451,34 @@ mod integration {
         assert!(alive < body.find("Bekledim").unwrap(), "{body}");
     }
     #[tokio::test(flavor = "multi_thread")]
+    async fn a_stream_that_waits_for_a_busy_api_slot_answers_at_once_keeps_alive_and_finishes_when_the_slot_frees() {
+        let t = TestApp::new("surface-queued-stream");
+        let slots = crate::serve::slots::Slots::new(1);
+        let (base, secret) = crate::serve::serve_for_test_with(t.handle().clone(), &t.data(), Arc::clone(&slots)).await;
+        let s = Served { t, base, secret, http: reqwest::Client::new() };
+        api_engine(&s.t.data());
+        let _model = MockModel::start(&s.profile(), vec![MockModel::text(&["Sıram geldi"])], "Başlık").await;
+        let taken = crate::serve::slots::Lease::take(&slots, "baska").await.unwrap();
+        let asked = std::time::Instant::now();
+        let mut response = tokio::time::timeout(
+            Duration::from_secs(5),
+            s.http.post(format!("{}/v1/chat/completions", s.base)).bearer_auth(&s.secret).json(&json!({ "model": "blackshard", "stream": true, "messages": [{ "role": "user", "content": "Sıram ne zaman?" }] })).send(),
+        )
+        .await
+        .expect("a stream that waits for a slot answers with its headers at once, so a client's open deadline never cuts it")
+        .unwrap();
+        assert_eq!(response.status(), 200);
+        assert!(asked.elapsed() < Duration::from_secs(5), "{:?}", asked.elapsed());
+        let every = Duration::from_secs(crate::rules::LOCAL.serve_keep_alive_seconds as u64);
+        let (waited, ended) = sse_lines(&mut response, "keep-alive", every + Duration::from_secs(5)).await;
+        assert!(waited.contains("keep-alive") && !ended, "keep-alives flow while every slot is busy, so a client's idle deadline never cuts it: {waited}");
+        assert!(!waited.contains("Sıram geldi"), "the turn has not started while the slot is taken: {waited}");
+        drop(taken);
+        let (rest, ended) = sse_lines(&mut response, "[DONE]", Duration::from_secs(30)).await;
+        assert!(rest.contains("Sıram geldi") && rest.contains("[DONE]"), "once the slot frees the queued turn runs and finishes: {rest} {ended}");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn closing_the_profile_during_a_held_tool_tells_the_universe_before_its_connection_drops() {
         let t = TestApp::new("surface-hook-drain");
         let data = t.data();
