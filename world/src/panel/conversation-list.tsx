@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { KeyRound, LogOut, Pencil, Trash2 } from "lucide-react";
 
 import type { ConversationView, Sort } from "../protocol";
@@ -42,7 +42,7 @@ export function previewLine(conv: ConversationView, tr: (k: Key, v?: Record<stri
   return p.role === "person" ? tr("previewYou", { text: body }) : body;
 }
 
-const Row = memo(function Row({ c: conv, active, busy, queued, waiting }: { c: ConversationView; active: boolean; busy: boolean; queued: boolean; waiting: boolean }) {
+const Row = memo(function Row({ c: conv, active, busy, queued, waiting, onPicked }: { c: ConversationView; active: boolean; busy: boolean; queued: boolean; waiting: boolean; onPicked: () => void }) {
   const c = useController();
   const tr = useTr();
   const lang = usePanel((p) => p.ui.lang);
@@ -71,7 +71,10 @@ const Row = memo(function Row({ c: conv, active, busy, queued, waiting }: { c: C
       unreadLabel={tr("unreadHint")}
       waiting={waiting}
       waitingLabel={tr("waitingHere")}
-      onSelect={() => void c.select(id)}
+      onSelect={() => {
+        void c.select(id);
+        onPicked();
+      }}
       menuLabel={tr("options")}
       menu={menu}
     />
@@ -133,6 +136,7 @@ export function ConversationList({ onPicked }: { onPicked?: () => void }) {
   const [query, setQuery] = useState("");
   const pickedRef = useRef(onPicked);
   pickedRef.current = onPicked;
+  const picked = useCallback(() => pickedRef.current?.(), []);
 
   useEffect(() => {
     if (selected !== null) pickedRef.current?.();
@@ -208,7 +212,7 @@ export function ConversationList({ onPicked }: { onPicked?: () => void }) {
             {groups.map(([label, items]) => (
               <SessionGroup key={label} label={tr(label)}>
                 {items.map((conv) => (
-                  <Row key={conv.conversation_id} c={conv} active={conv.conversation_id === selected} busy={chat.answering?.conversation_id === conv.conversation_id} queued={queued.has(conv.conversation_id)} waiting={waiting.has(conv.conversation_id)} />
+                  <Row key={conv.conversation_id} c={conv} active={conv.conversation_id === selected} busy={chat.answering?.conversation_id === conv.conversation_id} queued={queued.has(conv.conversation_id)} waiting={waiting.has(conv.conversation_id)} onPicked={picked} />
                 ))}
               </SessionGroup>
             ))}

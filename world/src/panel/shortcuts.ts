@@ -54,7 +54,7 @@ export function useShortcuts(c: PanelController, openHelp: () => void): void {
       if (e.defaultPrevented || c.state.phase !== "open") return;
       const id = matchShortcut(e);
       if (!id) return;
-      if (c.modalOpen()) return;
+      if (c.modalOpen() || (id === "stop" && c.overlayOpen())) return;
       e.preventDefault();
       if (id === "newChat") {
         void c.select(null);

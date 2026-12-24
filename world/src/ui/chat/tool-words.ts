@@ -377,6 +377,7 @@ const en = {
     errors: (n: number) => many(n, "error", "errors"),
     denied: (n: number) => `${n} denied`,
     notRun: "Not run",
+    deniedAll: "Denied",
     stoppedAll: "Stopped",
   },
   actions: {
@@ -820,6 +821,7 @@ const tr: ToolWords = {
     errors: (n: number) => `${n} hata`,
     denied: (n: number) => `${n} reddedildi`,
     notRun: "Çalışmadı",
+    deniedAll: "Reddedildi",
     stoppedAll: "Durduruldu",
   },
   actions: {

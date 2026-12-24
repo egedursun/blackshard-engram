@@ -997,6 +997,7 @@ impl Stage {
             .talk_due
             .as_deref()
             .is_some_and(|j| actor.job.as_deref() == Some(j) || actor.last_job.as_deref() == Some(j));
+        let working = actor.job.is_some() || !actor.steps.is_empty();
         if p.id == TALK && actor.job.is_none() && actor.steps.is_empty() {
             if hold && now < p.first_end {
                 return Next::Sleep(p.first_end, wake);
@@ -1053,7 +1054,20 @@ impl Stage {
                     a.talk_due = None;
                 }
             }
-            self.play(aid, if voiced { TALK } else { THINK }, None, None, now, out);
+            self.play(
+                aid,
+                if voiced {
+                    TALK
+                } else if working || aid != AGENT {
+                    THINK
+                } else {
+                    IDLE
+                },
+                None,
+                None,
+                now,
+                out,
+            );
             if voiced {
                 return self.rest(aid, now, hold, out);
             }
@@ -1131,6 +1145,18 @@ impl Stage {
             }
             Some(id) => self.play(aid, id, None, None, turn, out),
             None => self.stop(aid, now, out),
+        }
+    }
+
+    fn puzzled_if_free(&mut self, now: i64, out: &mut Out) {
+        if self.life_living() {
+            return;
+        }
+        let free = self.actors.get(AGENT).is_some_and(|a| {
+            a.job.is_none() && a.steps.is_empty() && a.approval.is_none() && a.playing.as_ref().is_none_or(|p| [IDLE, STOPPED, THINK].contains(&p.id.as_str()))
+        });
+        if free {
+            self.play(AGENT, ERROR, None, None, now, out);
         }
     }
 
@@ -1489,11 +1515,20 @@ impl App {
     }
 
     pub fn body_job_ended(self: &Arc<Self>, world: i64, job: &str, status: &str) {
-        let anim = if status == "stopped" { STOPPED } else { IDLE };
+        let anim = match status {
+            "stopped" => STOPPED,
+            "error" => ERROR,
+            _ => IDLE,
+        };
+        let held = self.has_stage(world) && self.with_stage(world, |st, _| st.actor_of(job).is_some());
         self.body_lost(world, job, Reply::Deny(Code::JobGone), Some(anim));
         if self.has_stage(world) {
             self.with_stage(world, |st, out| {
-                st.life_job_gone(job, now_ms());
+                let now = now_ms();
+                if anim == ERROR && !held {
+                    st.puzzled_if_free(now, out);
+                }
+                st.life_job_gone(job, now);
                 out.kicks.push(AGENT.to_string());
             });
         }
