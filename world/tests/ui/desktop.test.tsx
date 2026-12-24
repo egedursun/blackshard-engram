@@ -283,6 +283,23 @@ describe("notifications that lead somewhere", () => {
     expect(worldOf({ seq: 1, server_time: 0, event: { type: "chat_state", answering: null, queued: [] } } as never)).toBeUndefined();
   });
 
+  it("tell the desktop the screen's language, so menus and notifications match it", async () => {
+    const { desktopLanguage } = await import("../../src/panel/desktop");
+    const { wireShell } = await import("../../src/panel/index");
+    const calls: unknown[] = [];
+    const language = desktopLanguage((async (cmd: string, args?: unknown) => void calls.push([cmd, args])) as unknown as Invoke);
+    const r = await rig();
+    const stop = wireShell(window, { controller: r.c } as never, undefined, language);
+    r.c.setLang("en");
+    r.c.setLang("en");
+    await settle(1);
+    expect(calls).toEqual([
+      ["screen_language", { lang: "tr" }],
+      ["screen_language", { lang: "en" }],
+    ]);
+    stop();
+  });
+
   it("open the asked conversation from the address or from the desktop, once signed in", async () => {
     const { wireShell } = await import("../../src/panel/index");
     const { OPEN_EVENT } = await import("../../src/panel/desktop");
@@ -347,5 +364,29 @@ describe("keys follow connections and sign-out", () => {
     await settle();
     expect(notKept).toHaveBeenCalledTimes(1);
     expect(r.c.state.phase).toBe("open");
+  });
+  it("say when a kept key cannot be read or removed", async () => {
+    const { withKeyCleanup, forgetKept, words: say } = await import("../../src/panel/desktop");
+    const keys = memoryKeys({ 7: "bsk_kept" });
+    keys.read = vi.fn(async () => {
+      throw new Error("locked");
+    });
+    keys.clear = vi.fn(async () => {
+      throw new Error("locked");
+    });
+    localStorage.setItem(LAST_CONNECTION_KEY, "7");
+    const trouble = vi.fn();
+    const r = await rig({ signed: false, deps: { keys, onKeyTrouble: trouble } });
+    expect(trouble).toHaveBeenCalledWith("keyNotRead");
+    expect(r.$("[data-login]")).not.toBeNull();
+    const cleared = vi.fn();
+    const base = { removeConnection: vi.fn(async () => {}) } as unknown as import("../../src/panel/client").Api;
+    await withKeyCleanup(base, keys, cleared).removeConnection(7);
+    await forgetKept(window, keys, cleared);
+    expect(cleared.mock.calls).toEqual([["keyNotCleared"], ["keyNotCleared"]]);
+    for (const lang of ["tr", "en"] as const) {
+      expect(say(lang, "keyNotRead").title).not.toBe("");
+      expect(say(lang, "keyNotCleared").body).not.toBe("");
+    }
   });
 });

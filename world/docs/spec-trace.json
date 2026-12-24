@@ -185,7 +185,7 @@
      "has": "pub async fn stream_chat"
     },
     {
-     "at": "server/src/profile.rs:273",
+     "at": "server/src/profile.rs:290",
      "has": "pub async fn refresh_profile"
     }
    ],
@@ -1510,7 +1510,7 @@
      "has": "tauri ="
     },
     {
-     "at": "desktop/src/shell.rs:359",
+     "at": "desktop/src/shell.rs:437",
      "has": "pub fn launch"
     },
     {
@@ -1532,15 +1532,15 @@
    "text": "Closing the window hides it and the server keeps running behind a tray icon.",
    "impl": [
     {
-     "at": "desktop/src/shell.rs:175",
+     "at": "desktop/src/shell.rs:184",
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:756",
+     "at": "desktop/src/shell.rs:866",
      "has": "pub fn on_event"
     },
     {
-     "at": "desktop/src/shell.rs:547",
+     "at": "desktop/src/shell.rs:636",
      "has": "fn install_tray"
     }
    ],
@@ -1558,11 +1558,11 @@
    "text": "Quitting the app stops the server.",
    "impl": [
     {
-     "at": "desktop/src/shell.rs:756",
+     "at": "desktop/src/shell.rs:866",
      "has": "pub fn on_event"
     },
     {
-     "at": "desktop/src/shell.rs:787",
+     "at": "desktop/src/shell.rs:910",
      "has": "pub fn stop"
     }
    ],
@@ -1619,7 +1619,7 @@
    "text": "Texts sent to the agent follow BlackShard's language.",
    "impl": [
     {
-     "at": "server/src/profile.rs:204",
+     "at": "server/src/profile.rs:207",
      "has": "pub fn lang_of_world"
     }
    ],
@@ -2435,7 +2435,7 @@
    "text": "The screen reports its visibility from the browser's visibilitychange event.",
    "impl": [
     {
-     "at": "src/panel/controller.ts:194",
+     "at": "src/panel/controller.ts:195",
      "has": "this.doc.addEventListener("
     },
     {
@@ -7869,7 +7869,7 @@
    "text": "What the agent writes on its own is collected in a separate self-started conversation and the person can reply there.",
    "impl": [
     {
-     "at": "server/src/wake.rs:417",
+     "at": "server/src/wake.rs:422",
      "has": "pub fn deliver"
     },
     {
@@ -8144,7 +8144,7 @@
      "has": "removedNote:"
     },
     {
-     "at": "src/panel/controller.ts:791",
+     "at": "src/panel/controller.ts:795",
      "has": "body: this.tr(\"removedNote\"),"
     },
     {
@@ -8229,7 +8229,7 @@
      "has": "pub fn stop"
     },
     {
-     "at": "src/panel/controller.ts:931",
+     "at": "src/panel/controller.ts:940",
      "has": "send(now: boolean): boolean {"
     }
    ],
@@ -8256,7 +8256,7 @@
      "has": "Streamed:"
     },
     {
-     "at": "src/panel/controller.ts:998",
+     "at": "src/panel/controller.ts:1007",
      "has": "stop(): void {"
     }
    ],
@@ -8594,7 +8594,7 @@
      "has": "export function fileProblem"
     },
     {
-     "at": "src/panel/controller.ts:877",
+     "at": "src/panel/controller.ts:886",
      "has": "async attach(files: File[]):"
     },
     {
@@ -8830,7 +8830,7 @@
      "has": "pub fn gap_ms"
     },
     {
-     "at": "server/src/wake.rs:401",
+     "at": "server/src/wake.rs:406",
      "has": "let settings"
     }
    ],
@@ -9317,7 +9317,7 @@
    "text": "In normal hours the wake text lands in the self-started conversation and a notification is shown.",
    "impl": [
     {
-     "at": "server/src/wake.rs:417",
+     "at": "server/src/wake.rs:422",
      "has": "pub fn deliver"
     },
     {
@@ -9325,7 +9325,7 @@
      "has": "else if (m.role === \"agent\" && (self || m.origin === \"wake\" || m.origin === \"reach_out\"))"
     },
     {
-     "at": "src/panel/controller.ts:549",
+     "at": "src/panel/controller.ts:553",
      "has": "if (fx.notify) this.announce(fx.notify);"
     }
    ],
@@ -9344,7 +9344,7 @@
    "text": "In normal hours the phone's reach_out animation plays for a delivered wake text.",
    "impl": [
     {
-     "at": "server/src/wake.rs:437",
+     "at": "server/src/wake.rs:439",
      "has": "let Some"
     },
     {
@@ -9414,7 +9414,7 @@
      "has": "pub async fn run_wake"
     },
     {
-     "at": "server/src/wake.rs:417",
+     "at": "server/src/wake.rs:422",
      "has": "pub fn deliver"
     }
    ],
@@ -9516,11 +9516,11 @@
    "text": "When owned by a person in the world, reach_out texts from BlackShard wakes, triggers and robots, and a trigger's final answer, are copied to the self-started conversation.",
    "impl": [
     {
-     "at": "server/src/wake.rs:448",
+     "at": "server/src/wake.rs:453",
      "has": "pub fn route_reach"
     },
     {
-     "at": "server/src/wake.rs:471",
+     "at": "server/src/wake.rs:476",
      "has": "pub fn route_trigger"
     }
    ],
@@ -10743,11 +10743,11 @@
    "text": "wake_settings fields: enabled, every, unit (minute..month), quiet_from/quiet_to 0-23.",
    "impl": [
     {
-     "at": "server/src/wake.rs:528",
+     "at": "server/src/wake.rs:533",
      "has": "pub fn parse_patch"
     },
     {
-     "at": "server/src/wake.rs:497",
+     "at": "server/src/wake.rs:502",
      "has": "pub fn set_wake"
     },
     {
@@ -10768,11 +10768,11 @@
    "text": "Fields not given stay; the call returns the current settings.",
    "impl": [
     {
-     "at": "server/src/wake.rs:497",
+     "at": "server/src/wake.rs:502",
      "has": "pub fn set_wake"
     },
     {
-     "at": "server/src/wake.rs:484",
+     "at": "server/src/wake.rs:489",
      "has": "pub fn wake_view"
     }
    ],
@@ -10789,7 +10789,7 @@
    "text": "wake_settings works only in chat and robot_report jobs.",
    "impl": [
     {
-     "at": "server/src/wake.rs:513",
+     "at": "server/src/wake.rs:518",
      "has": "if !matches!(job.kind, JobKind::Chat |"
     },
     {
@@ -10873,7 +10873,7 @@
    "text": "Stored times are UTC epoch milliseconds.",
    "impl": [
     {
-     "at": "server/src/db.rs:326",
+     "at": "server/src/db.rs:342",
      "has": "pub fn now_ms"
     }
    ],
@@ -10890,11 +10890,11 @@
    "text": "Long texts are zstd-compressed.",
    "impl": [
     {
-     "at": "server/src/db.rs:440",
+     "at": "server/src/db.rs:456",
      "has": "pub fn stored_text"
     },
     {
-     "at": "server/src/db.rs:456",
+     "at": "server/src/db.rs:472",
      "has": "pub fn pack_messages"
     },
     {
@@ -11221,11 +11221,11 @@
    "text": "The schema version is kept; migrations run at open, in order, after a backup; a failed one leaves the version.",
    "impl": [
     {
-     "at": "server/src/db.rs:396",
+     "at": "server/src/db.rs:412",
      "has": "pub fn migrate"
     },
     {
-     "at": "server/src/db.rs:275",
+     "at": "server/src/db.rs:287",
      "has": "pub const MIGRATIONS"
     }
    ],
@@ -11290,7 +11290,7 @@
    "text": "The data size is shown in the settings.",
    "impl": [
     {
-     "at": "server/src/db.rs:428",
+     "at": "server/src/db.rs:444",
      "has": "pub fn size(conn: &Connection)"
     },
     {
@@ -11335,7 +11335,7 @@
    "text": "The secret is generated randomly per connection and entered in BlackShard when adding the server.",
    "impl": [
     {
-     "at": "server/src/vault.rs:288",
+     "at": "server/src/vault.rs:300",
      "has": "pub fn secret"
     },
     {
@@ -11450,23 +11450,23 @@
    "text": "The screen keeps the person's key in the OS keychain in the desktop app, and only for the browser session in a browser.",
    "impl": [
     {
-     "at": "desktop/src/bridge.rs:45",
+     "at": "desktop/src/bridge.rs:47",
      "has": "let entry"
     },
     {
-     "at": "desktop/src/bridge.rs:381",
+     "at": "desktop/src/bridge.rs:432",
      "has": "fn screen_key_store"
     },
     {
-     "at": "src/panel/desktop.ts:42",
+     "at": "src/panel/desktop.ts:50",
      "has": "export function desktopKeys"
     },
     {
-     "at": "src/panel/desktop.ts:54",
+     "at": "src/panel/desktop.ts:62",
      "has": "export function sessionKeys"
     },
     {
-     "at": "src/panel/desktop.ts:160",
+     "at": "src/panel/desktop.ts:181",
      "has": "export function shellFor"
     }
    ],
@@ -11711,7 +11711,7 @@
      "has": "impl Vault"
     },
     {
-     "at": "server/src/vault.rs:257",
+     "at": "server/src/vault.rs:269",
      "has": "pub fn seal"
     }
    ],
@@ -11847,11 +11847,11 @@
    "text": "The database file (and folder) is created with user-only permissions.",
    "impl": [
     {
-     "at": "server/src/db.rs:330",
+     "at": "server/src/db.rs:346",
      "has": "pub fn private_dir"
     },
     {
-     "at": "server/src/db.rs:340",
+     "at": "server/src/db.rs:356",
      "has": "pub fn private_file"
     }
    ],
@@ -11868,7 +11868,7 @@
    "text": "Tool results and keys are never written to the log.",
    "impl": [
     {
-     "at": "server/src/log.rs:40",
+     "at": "server/src/log.rs:39",
      "has": "pub fn write"
     }
    ],
@@ -11973,7 +11973,7 @@
      "has": "if (e.type !== \"snapshot\" && env.seq >"
     },
     {
-     "at": "src/panel/controller.ts:545",
+     "at": "src/panel/controller.ts:549",
      "has": "if (fx.snapshot) this.say({ type:"
     },
     {
@@ -12443,7 +12443,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:194",
+     "at": "src/panel/controller.ts:195",
      "has": "this.doc.addEventListener("
     }
    ],
@@ -12471,7 +12471,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:941",
+     "at": "src/panel/controller.ts:950",
      "has": "type: now && s.chat.answering ?"
     }
    ],
@@ -12498,7 +12498,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:941",
+     "at": "src/panel/controller.ts:950",
      "has": "type: now && s.chat.answering ?"
     }
    ],
@@ -12525,7 +12525,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:947",
+     "at": "src/panel/controller.ts:956",
      "has": "this.say("
     }
    ],
@@ -12552,7 +12552,7 @@
      "has": "pub fn conversation_open"
     },
     {
-     "at": "src/panel/controller.ts:697",
+     "at": "src/panel/controller.ts:701",
      "has": "this.say("
     }
    ],
@@ -12596,7 +12596,7 @@
      "has": "s.offset ="
     },
     {
-     "at": "src/panel/controller.ts:228",
+     "at": "src/panel/controller.ts:229",
      "has": "return Date.now() + this.state.offset;"
     },
     {
@@ -14662,15 +14662,15 @@
      "has": "else if (m.role === \"agent\" && (self || m.origin === \"wake\" || m.origin === \"reach_out\"))"
     },
     {
-     "at": "src/panel/controller.ts:549",
+     "at": "src/panel/controller.ts:553",
      "has": "if (fx.notify) this.announce(fx.notify);"
     },
     {
-     "at": "src/panel/desktop.ts:63",
+     "at": "src/panel/desktop.ts:71",
      "has": "export function desktopNotify"
     },
     {
-     "at": "desktop/src/notices.rs:155",
+     "at": "desktop/src/notices.rs:204",
      "has": "pub fn take(&self, app: &App, resting: bool)"
     }
    ],
@@ -14696,7 +14696,7 @@
      "has": "else if (m.role === \"agent\" && m.origin === \"trigger\")"
     },
     {
-     "at": "desktop/src/notices.rs:155",
+     "at": "desktop/src/notices.rs:204",
      "has": "pub fn take(&self, app: &App, resting: bool)"
     }
    ],
@@ -14721,11 +14721,11 @@
      "has": "if (hidden) fx.notify = { kind:"
     },
     {
-     "at": "src/panel/controller.ts:575",
+     "at": "src/panel/controller.ts:579",
      "has": "if (n.kind === \"approval\") notify("
     },
     {
-     "at": "src/panel/desktop.ts:63",
+     "at": "src/panel/desktop.ts:71",
      "has": "export function desktopNotify"
     },
     {
@@ -14733,7 +14733,7 @@
      "has": "pub fn note(&self, world_id: i64"
     },
     {
-     "at": "desktop/src/notices.rs:142",
+     "at": "desktop/src/notices.rs:191",
      "has": "pub fn approvals(&self, app: &App, resting: bool)"
     }
    ],
@@ -14756,11 +14756,11 @@
    "text": "The browser asks for notification permission.",
    "impl": [
     {
-     "at": "src/panel/controller.ts:104",
+     "at": "src/panel/controller.ts:105",
      "has": "function systemPermission"
     },
     {
-     "at": "src/panel/controller.ts:936",
+     "at": "src/panel/controller.ts:945",
      "has": "(this.deps.askPermission ??"
     }
    ],
@@ -15267,7 +15267,7 @@
      "has": "let wire"
     },
     {
-     "at": "server/src/wake.rs:511",
+     "at": "server/src/wake.rs:516",
      "has": "pub async fn wake_settings_call"
     }
    ],
@@ -15585,21 +15585,26 @@
    "text": "Logging is structured JSON lines carrying job id, event and duration, without content.",
    "impl": [
     {
-     "at": "server/src/log.rs:40",
+     "at": "server/src/log.rs:39",
      "has": "pub fn write"
     },
     {
      "at": "server/src/hooks.rs:227",
      "has": "self.note("
+    },
+    {
+     "at": "server/src/store.rs:887",
+     "has": "pub fn keep_quiet("
     }
    ],
    "rust": [
     "server/src/log.rs::a_line_carries_only_ids_numbers_and_fixed_words",
-    "server/src/tests/jobs.rs::keys_are_sealed_at_rest_and_neither_keys_inputs_nor_results_reach_the_log"
+    "server/src/tests/jobs.rs::keys_are_sealed_at_rest_and_neither_keys_inputs_nor_results_reach_the_log",
+    "server/src/tests/continuity.rs::acceptance_17_a_wake_in_quiet_hours_runs_its_tools_and_live_but_its_text_never_reaches_the_person"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Lines are structured and keys/inputs/results stay out, but wake_quiet_text logs the quiet-hour text verbatim (as section 10 asks), contradicting 'no content'."
+   "status": "OK",
+   "decision": "Coordinator decision (2026-12-24): the log keeps events only. A quiet-hour wake's text and a hidden answer are kept in the database (quiet_texts, packed like messages), never in the log, so section 10's 'the text is kept' and section 18's 'no content' both hold."
   },
   {
    "id": "R18-22",
@@ -17655,11 +17660,11 @@
    "text": "Closing the window keeps the server running; quitting the app stops it.",
    "impl": [
     {
-     "at": "desktop/src/shell.rs:175",
+     "at": "desktop/src/shell.rs:184",
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:756",
+     "at": "desktop/src/shell.rs:866",
      "has": "pub fn on_event"
     }
    ],
@@ -23871,11 +23876,6 @@
    "id": "R18-11",
    "owner": "blackshard",
    "note": "BlackShard-side timeout outside this repo."
-  },
-  {
-   "id": "R18-21",
-   "owner": "world-audit-server",
-   "note": "Lines are structured and keys/inputs/results stay out, but wake_quiet_text logs the quiet-hour text verbatim (as section 10 asks), contradicting 'no content'."
   },
   {
    "id": "B0-01",

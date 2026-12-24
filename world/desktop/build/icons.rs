@@ -91,6 +91,8 @@ pub fn files(root: &Path) -> Vec<(String, Vec<u8>)> {
         ("icon.icns".into(), icns(&ICNS.map(|(kind, s)| (kind, at(s))))),
         ("tray/tray.png".into(), render(&tray, 22)),
         ("tray/tray@2x.png".into(), render(&tray, 44)),
+        ("tray/color.png".into(), render(&small, 32)),
+        ("tray/color@2x.png".into(), render(&small, 64)),
     ]
 }
 

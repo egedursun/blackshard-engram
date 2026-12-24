@@ -272,6 +272,18 @@ ALTER TABLE messages ADD COLUMN ended_at INTEGER;
 UPDATE conversations SET read_seq = coalesce((SELECT max(seq) FROM messages WHERE messages.conversation_id = conversations.id), 0);
 ";
 
+const SCHEMA_QUIET: &str = "
+CREATE TABLE quiet_texts (
+    id INTEGER PRIMARY KEY,
+    world_id INTEGER NOT NULL REFERENCES worlds(id),
+    job_id TEXT,
+    kind TEXT NOT NULL,
+    text BLOB NOT NULL,
+    created_at INTEGER NOT NULL
+);
+CREATE INDEX quiet_texts_world ON quiet_texts(world_id, created_at);
+";
+
 pub const MIGRATIONS: &[Migration] = &[
     Migration { version: 1, sql: SCHEMA_V1 },
     Migration { version: 2, sql: SCHEMA_CHAT },
@@ -293,6 +305,10 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration {
         version: 9,
         sql: SCHEMA_PARITY,
+    },
+    Migration {
+        version: 10,
+        sql: SCHEMA_QUIET,
     },
 ];
 

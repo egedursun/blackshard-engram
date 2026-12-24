@@ -37,6 +37,8 @@ fn a_fresh_clone_builds_its_icons_from_the_sources() {
     assert_eq!(std::fs::read(root().join("icons/gen/32x32.png")).unwrap(), icons::render(&small, 32));
     assert_eq!(std::fs::read(root().join("icons/gen/tray/tray.png")).unwrap(), icons::render(&tray, 22));
     assert_eq!(std::fs::read(root().join("icons/gen/tray/tray@2x.png")).unwrap(), icons::render(&tray, 44));
+    assert_eq!(std::fs::read(root().join("icons/gen/tray/color.png")).unwrap(), icons::render(&small, 32));
+    assert_eq!(std::fs::read(root().join("icons/gen/tray/color@2x.png")).unwrap(), icons::render(&small, 64));
     assert_eq!(
         text("../public/favicon.svg"),
         text("icons/icon-small.svg"),
@@ -331,4 +333,85 @@ fn a_windows_update_stops_the_server_before_the_installer_takes_over() {
     let source = text("src/updater.rs");
     assert!(source.contains(".on_before_exit(move || crate::shell::stop(&stopping))"));
     assert!(text("Cargo.toml").contains("updater-e2e = []"));
+}
+
+#[test]
+fn world_starts_at_login_hidden_and_the_uninstallers_remove_the_entry() {
+    use engram_world_desktop::launch::{desktop_entry, run_value, started_at_login, starts_hidden, AGENT, ARG, MARKER, NAME};
+    let config = json("tauri.conf.json");
+    let mac = json("tauri.macos.conf.json");
+    let plist = text("macos/autostart.plist");
+    assert_eq!(
+        mac["bundle"]["macOS"]["files"][format!("Library/LaunchAgents/{AGENT}")],
+        "./macos/autostart.plist"
+    );
+    assert!(plist.contains("<string>com.blackshard.world.autostart</string>"));
+    assert!(plist.contains("<string>Contents/MacOS/engram-world</string>") && plist.contains(&format!("<string>{ARG}</string>")));
+    assert!(
+        plist.contains("<string>com.blackshard.world</string>"),
+        "the login item is shown under Engram World"
+    );
+    assert_eq!(config["bundle"]["windows"]["nsis"]["installerHooks"], "./windows/hooks.nsh");
+    let hooks = text("windows/hooks.nsh");
+    assert!(
+        hooks.contains("NSIS_HOOK_PREUNINSTALL") && hooks.contains("\"/UPDATE\""),
+        "an update keeps the entry"
+    );
+    assert!(hooks.contains(&format!("CurrentVersion\\Run\" \"{NAME}\"")) && hooks.contains(MARKER));
+    for kind in ["deb", "rpm"] {
+        assert_eq!(config["bundle"]["linux"][kind]["postRemoveScript"], "./linux/postrm.sh");
+    }
+    let postrm = text("linux/postrm.sh");
+    assert!(postrm.contains(&format!(".config/autostart/{NAME}.desktop")) && postrm.contains("^Exec=/usr/bin/engram-world ") && postrm.contains(MARKER));
+    let plain = desktop_entry("/usr/bin/engram-world");
+    assert!(
+        plain.contains("\nExec=/usr/bin/engram-world --autostart\n") && plain.contains("\nTryExec=/usr/bin/engram-world\n"),
+        "{plain}"
+    );
+    let spaced = desktop_entry("/home/deniz/My Apps/Engram World.AppImage");
+    assert!(
+        spaced.contains("\nExec=\"/home/deniz/My Apps/Engram World.AppImage\" --autostart\n"),
+        "{spaced}"
+    );
+    assert_eq!(
+        run_value(r"C:\Users\d\AppData\Local\Engram World\engram-world.exe"),
+        r#""C:\Users\d\AppData\Local\Engram World\engram-world.exe" --autostart"#
+    );
+    assert!(started_at_login(["engram-world".to_string(), ARG.to_string()]));
+    assert!(!started_at_login(["engram-world".to_string()]));
+    assert!(starts_hidden(true, true));
+    assert!(!starts_hidden(true, false), "without a tray it opens its window, or nothing would show it");
+    assert!(!starts_hidden(false, true));
+}
+
+#[test]
+fn the_tray_icon_is_crisp_and_small_on_every_system() {
+    use engram_world_desktop::shell::{late_show, remembers, tray_icon_for};
+    let (mac, templated) = tray_icon_for(true, 1.0);
+    assert!(templated && mac.width() == 22);
+    let (other, templated) = tray_icon_for(false, 2.0);
+    assert!(
+        !templated && other.width() == 64,
+        "Linux and Windows get the small colour mark, not the 512 px icon"
+    );
+    assert_eq!(tray_icon_for(false, 1.0).0.width(), 32);
+    let tray = text(icons::TRAY);
+    for soft in ["1.6", "1.1", "10.5"] {
+        assert!(
+            !tray.contains(&format!("\"{soft}\"")) && !tray.contains(&format!(",{soft} ")),
+            "{soft} lands between pixels"
+        );
+    }
+    assert!(
+        text(icons::SMALL).contains("translate(6.4 6.4) scale(0.8)"),
+        "the small mark sits on the big mark's 80% grid"
+    );
+    let big = text(icons::BIG);
+    for dead in ["id=\"orb\"", "id=\"pl\"", "id=\"beam\"", "id=\"halo\""] {
+        assert!(!big.contains(dead), "{dead}");
+    }
+    assert!(remembers("main") && !remembers("viewer-1"), "only the main window's place is saved");
+    assert!(late_show(false, false));
+    assert!(!late_show(false, true), "a window closed in its first seconds stays closed");
+    assert!(!late_show(true, false));
 }

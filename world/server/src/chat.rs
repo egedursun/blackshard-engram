@@ -751,9 +751,9 @@ impl App {
                     ("job", Field::Id(&world_job)),
                     ("world", Field::Num(world)),
                     ("chars", Field::Num(finish.text.chars().count() as i64)),
-                    ("text", Field::Text(&finish.text)),
                 ],
             );
+            let _ = crate::store::keep_quiet(&self.db(), world, Some(&world_job), crate::store::QUIET_ANSWER, &finish.text);
             finish.text = String::new();
             if finish.status == MessageStatus::Done {
                 finish.status = MessageStatus::Silent;

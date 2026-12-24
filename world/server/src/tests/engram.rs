@@ -74,6 +74,19 @@ async fn the_engram_name_and_photo_reach_the_sign_in_list_the_screen_and_setup_a
     let key = fake.key("k1", Some("p1"));
     let (cookie, _) = w.signed_in(c, &key).await;
     eventually("the photo is kept", || w.app.photo(c).is_some()).await;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(w.app.photo_path(c)).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600, "the photo is private to this user");
+        std::fs::set_permissions(w.app.photo_path(c), std::fs::Permissions::from_mode(0o644)).unwrap();
+        w.app.secure_photo(c);
+        assert_eq!(
+            std::fs::metadata(w.app.photo_path(c)).unwrap().permissions().mode() & 0o777,
+            0o600,
+            "an older, readable photo is made private"
+        );
+    }
     let listed: Value = w.http.get(w.url("/api/connections")).send().await.unwrap().json().await.unwrap();
     let engram = &listed[0]["engram"];
     assert_eq!((&engram["name"], &engram["birth_date"]), (&json!("Deniz"), &json!("1990-04-02")));

@@ -918,8 +918,13 @@ async fn acceptance_17_a_wake_in_quiet_hours_runs_its_tools_and_live_but_its_tex
     let prompt = wake_prompt(&wakes(&sc.fake)[0]);
     assert!(prompt.contains("Şu an sessiz saatler; ona şimdi yazamazsın"), "{prompt}");
     assert!(prompt.contains("işin bitince `stay_silent` çağır"), "{prompt}");
-    eventually("the quiet text reaches the log", || sc.w.logs.all().contains("wake_quiet_text")).await;
-    assert!(sc.w.logs.all().contains("Bu gece seni düşündüm."), "the text goes to the server log");
+    eventually("the quiet wake is logged", || sc.w.logs.all().contains("wake_quiet_text")).await;
+    assert!(!sc.w.logs.all().contains("Bu gece seni düşündüm."), "the log holds events, never the text");
+    let kept = crate::store::quiet_texts(&sc.w.app.db(), sc.world).unwrap();
+    assert!(
+        kept.iter().any(|q| q.kind == crate::store::QUIET_WAKE && q.text == "Bu gece seni düşündüm."),
+        "the quiet text is kept in the database"
+    );
     let results = sc.fake.world_results();
     let live = results.iter().find(|(tool, _, _, _)| tool == "live").expect("live ran");
     assert!(live.2["activities"][0]["type"] == "coffee", "{:?}", live.2);

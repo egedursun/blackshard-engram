@@ -211,8 +211,20 @@ impl Vault for KeyFile {
     }
 }
 
+pub fn keychain_available() -> bool {
+    keyring::Entry::new(KEYCHAIN_SERVICE, KEYCHAIN_USER).is_ok()
+}
+
+pub fn choose(keychain: bool, available: bool) -> &'static str {
+    if keychain && available {
+        "keychain"
+    } else {
+        "file"
+    }
+}
+
 pub fn system() -> Box<dyn Vault> {
-    if uses_keychain() {
+    if choose(uses_keychain(), uses_keychain() && keychain_available()) == "keychain" {
         Box::new(Keychain)
     } else {
         Box::new(KeyFile)
@@ -378,6 +390,14 @@ mod tests {
         let wrong = Counted::with(KEYCHAIN_USER, &hex::encode(random_bytes(RULES.master_key_bytes)));
         assert_eq!(master_from_file(&wrong, dir.path(), Some(&sealed)), Err(lost()));
         assert_eq!(wrong.calls().1, 0);
+    }
+
+    #[test]
+    fn a_signed_build_without_a_keychain_service_keeps_the_key_in_the_file() {
+        assert_eq!(choose(true, true), "keychain");
+        assert_eq!(choose(true, false), "file", "Linux without Secret Service still starts");
+        assert_eq!(choose(false, true), "file");
+        assert_eq!(choose(false, false), "file");
     }
 
     #[test]
