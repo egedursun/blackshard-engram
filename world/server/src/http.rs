@@ -475,7 +475,12 @@ pub fn router(app: Arc<App>) -> Router {
     let local = crate::setup::router(Arc::clone(&app))
         .merge(crate::prefs::router(Arc::clone(&app)))
         .route_layer(from_fn_with_state(Arc::clone(&app), origin_gate));
-    hooks.merge(screens).merge(uploads).merge(health).merge(local).merge(crate::crew::router(Arc::clone(&app)))
+    hooks
+        .merge(screens)
+        .merge(uploads)
+        .merge(health)
+        .merge(local)
+        .merge(crate::crew::router(Arc::clone(&app)))
 }
 
 pub async fn serve(app: Arc<App>, listener: tokio::net::TcpListener) -> std::io::Result<SocketAddr> {

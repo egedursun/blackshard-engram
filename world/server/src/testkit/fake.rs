@@ -285,7 +285,15 @@ async fn state(
     }
     let offset = page.get("offset").and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
     let limit = page.get("limit").and_then(|v| v.parse::<usize>().ok()).unwrap_or(100).clamp(1, 200);
-    let all: Vec<Value> = inner.made.lock().unwrap().iter().rev().filter(|(k, _)| *k == kind).map(|(_, v)| v.clone()).collect();
+    let all: Vec<Value> = inner
+        .made
+        .lock()
+        .unwrap()
+        .iter()
+        .rev()
+        .filter(|(k, _)| *k == kind)
+        .map(|(_, v)| v.clone())
+        .collect();
     let total = all.len();
     let items: Vec<Value> = all.into_iter().skip(offset).take(limit).collect();
     let shown = offset + items.len();
@@ -747,7 +755,10 @@ impl Fake {
             return;
         }
         let result: Value = serde_json::from_str(&tool.result).unwrap_or(Value::Null);
-        let id = result["task"]["id"].as_str().map(str::to_string).unwrap_or_else(|| uuid::Uuid::new_v4().simple().to_string());
+        let id = result["task"]["id"]
+            .as_str()
+            .map(str::to_string)
+            .unwrap_or_else(|| uuid::Uuid::new_v4().simple().to_string());
         let now = crate::db::now_ms();
         let task = json!({ "id": id, "title": tool.input["title"], "details": tool.input["details"].as_str().unwrap_or(""), "status": tool.input["status"].as_str().unwrap_or("open"), "due": tool.input["due"], "createdAt": now, "updatedAt": now });
         self.inner.made.lock().unwrap().push(("tasks".to_string(), task));
@@ -758,7 +769,9 @@ impl Fake {
             return;
         }
         let result: Value = serde_json::from_str(&tool.result).unwrap_or(Value::Null);
-        let Some(id) = result["artifact"]["id"].as_str().or(tool.input["id"].as_str()).map(str::to_string) else { return };
+        let Some(id) = result["artifact"]["id"].as_str().or(tool.input["id"].as_str()).map(str::to_string) else {
+            return;
+        };
         let kind = tool.input["kind"].as_str().or(result["artifact"]["kind"].as_str()).unwrap_or("document");
         let ext = match kind {
             "sheet" => "csv",
@@ -783,9 +796,19 @@ impl Fake {
         };
         let now = chrono::Utc::now().timestamp_millis();
         let mut made = self.inner.made.lock().unwrap();
-        let prior = made.iter().position(|(k, v)| k == "artifacts" && v["id"] == id.as_str()).map(|i| made.remove(i).1);
-        let title = result["artifact"]["title"].as_str().or(tool.input["title"].as_str()).map(str::to_string).or_else(|| prior.as_ref().and_then(|b| b["title"].as_str().map(str::to_string))).unwrap_or_default();
-        let version = result["artifact"]["version"].as_i64().unwrap_or_else(|| prior.as_ref().and_then(|b| b["version"].as_i64()).unwrap_or(0) + 1);
+        let prior = made
+            .iter()
+            .position(|(k, v)| k == "artifacts" && v["id"] == id.as_str())
+            .map(|i| made.remove(i).1);
+        let title = result["artifact"]["title"]
+            .as_str()
+            .or(tool.input["title"].as_str())
+            .map(str::to_string)
+            .or_else(|| prior.as_ref().and_then(|b| b["title"].as_str().map(str::to_string)))
+            .unwrap_or_default();
+        let version = result["artifact"]["version"]
+            .as_i64()
+            .unwrap_or_else(|| prior.as_ref().and_then(|b| b["version"].as_i64()).unwrap_or(0) + 1);
         let created = prior.as_ref().and_then(|b| b["createdAt"].as_i64()).unwrap_or(now);
         made.push((
             "artifacts".to_string(),
@@ -1026,7 +1049,11 @@ impl Fake {
                     let conversation = job["conversation_id"].as_str().map(str::to_string);
                     for (stage, value) in &turn.progress {
                         tokio::time::sleep(Duration::from_millis(250)).await;
-                        self.feed("tool.progress", conversation.as_deref(), json!({ "job": "gen-1", "tool": tool.name, "stage": stage, "progress": value }));
+                        self.feed(
+                            "tool.progress",
+                            conversation.as_deref(),
+                            json!({ "job": "gen-1", "tool": tool.name, "stage": stage, "progress": value }),
+                        );
                     }
                     if let Some(hold) = &turn.progress_hold {
                         tokio::select! {

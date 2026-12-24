@@ -290,7 +290,10 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: SCHEMA_SPEAKER,
     },
     Migration { version: 8, sql: SCHEMA_LINKS },
-    Migration { version: 9, sql: SCHEMA_PARITY },
+    Migration {
+        version: 9,
+        sql: SCHEMA_PARITY,
+    },
 ];
 
 #[derive(Debug)]

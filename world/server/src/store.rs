@@ -598,7 +598,11 @@ pub fn job_conversation(conn: &Connection, job: &JobRow) -> Sql<Option<i64>> {
             return Ok(Some(id));
         }
         let found: Option<i64> = conn
-            .query_row("SELECT conversation_id FROM messages WHERE job_id = ?1 ORDER BY seq DESC LIMIT 1", [&row.id], |r| r.get(0))
+            .query_row(
+                "SELECT conversation_id FROM messages WHERE job_id = ?1 ORDER BY seq DESC LIMIT 1",
+                [&row.id],
+                |r| r.get(0),
+            )
             .optional()?;
         if found.is_some() {
             return Ok(found);
@@ -614,11 +618,7 @@ pub fn job_conversation(conn: &Connection, job: &JobRow) -> Sql<Option<i64>> {
 pub const PREVIEW_CHARS: usize = 200;
 
 pub fn preview_text(text: &str) -> String {
-    let plain: String = text
-        .replace(['*', '`', '#', '>', '|'], " ")
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
+    let plain: String = text.replace(['*', '`', '#', '>', '|'], " ").split_whitespace().collect::<Vec<_>>().join(" ");
     plain.chars().take(PREVIEW_CHARS).collect()
 }
 

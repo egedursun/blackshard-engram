@@ -63,7 +63,12 @@ pub struct Alerts {
     pub robots: bool,
 }
 
-pub const ALL_ALERTS: Alerts = Alerts { waiting: true, triggers: true, proactive: true, robots: true };
+pub const ALL_ALERTS: Alerts = Alerts {
+    waiting: true,
+    triggers: true,
+    proactive: true,
+    robots: true,
+};
 
 impl Default for Alerts {
     fn default() -> Self {
@@ -81,7 +86,12 @@ pub struct Stored {
     pub effort: Option<Effort>,
 }
 
-pub const DEFAULTS: Stored = Stored { sound: true, language: None, alerts: ALL_ALERTS, effort: None };
+pub const DEFAULTS: Stored = Stored {
+    sound: true,
+    language: None,
+    alerts: ALL_ALERTS,
+    effort: None,
+};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct Preferences {
