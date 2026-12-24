@@ -79,6 +79,9 @@ pub struct Rules {
     pub rename_chars: usize,
     pub file_fetch_ms: u64,
     pub file_fetch_bytes: usize,
+    pub upstream_json_bytes: usize,
+    pub file_idle_ms: u64,
+    pub cli_call_ms: u64,
     pub transcribe_bytes: usize,
     pub transcribe_ms: u64,
     pub need_full: u64,
@@ -270,6 +273,9 @@ pub const RULES: Rules = Rules {
     rename_chars: 200,
     file_fetch_ms: 30_000,
     file_fetch_bytes: 64 * 1024 * 1024,
+    upstream_json_bytes: 16 * 1024 * 1024,
+    file_idle_ms: 30_000,
+    cli_call_ms: 30_000,
     transcribe_bytes: 25 * 1024 * 1024,
     transcribe_ms: 120_000,
     need_full: 100,
@@ -704,6 +710,7 @@ const _: () = {
     assert!(RULES.window_near_mm > 0 && RULES.window_near_mm < RULES.wander_near_mm);
     assert!(RULES.leisure_same_room_permille < RULES.leisure_recent_room_permille && RULES.leisure_recent_room_permille < 1000);
     assert!(RULES.leisure_repeat_window < LEISURE_MS.len() && RULES.leisure_rooms_window > 0);
+    assert!(RULES.upstream_json_bytes > 0 && RULES.file_idle_ms > 0 && RULES.cli_call_ms > RULES.cli_probe_ms);
     assert!(RULES.stream_idle_ms > RULES.mcp_keep_alive_ms && RULES.links_reload_ms > 0 && RULES.tls_backlog > 0);
     assert!(RULES.header_read_ms > 0 && RULES.connections_max > RULES.tls_backlog);
     assert!(

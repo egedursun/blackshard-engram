@@ -679,7 +679,7 @@ impl App {
                     tokio::time::sleep(Duration::from_millis(app.rules.collective_retry_ms)).await;
                     continue;
                 }
-                let Ok(page) = response.json::<Value>().await else {
+                let Some(page) = crate::blackshard::json_of(response, app.rules.upstream_json_bytes).await else {
                     tokio::time::sleep(Duration::from_millis(app.rules.collective_retry_ms)).await;
                     continue;
                 };
@@ -775,7 +775,9 @@ impl App {
                 401 | 403 => break Read::Unauthorized(key_row),
                 _ => break Read::Unreachable,
             }
-            let Ok(page) = response.json::<Value>().await else { break Read::Unreachable };
+            let Some(page) = crate::blackshard::json_of(response, self.rules.upstream_json_bytes).await else {
+                break Read::Unreachable;
+            };
             let list = page.get("messages").and_then(Value::as_array).cloned().unwrap_or_default();
             let mut streaming = false;
             {

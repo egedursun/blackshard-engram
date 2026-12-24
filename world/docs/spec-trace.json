@@ -24211,7 +24211,7 @@
    "text": "A new row skips messages older than the tool's start; a result without chat_id opens no row and raises no error.",
    "impl": [
     {
-     "at": "server/src/mirror.rs:790",
+     "at": "server/src/mirror.rs:792",
      "has": "if made >= row.created_at {"
     },
     {
