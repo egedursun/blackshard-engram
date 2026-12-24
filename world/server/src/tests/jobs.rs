@@ -34,6 +34,48 @@ async fn a_job_whose_person_is_unknown_appears_nowhere_and_runs_at_once_without_
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn blackshards_own_wake_follows_the_app_chat_rule_and_a_wake_with_no_world_is_logged_once() {
+    let w = start().await;
+    let (fake, c) = w.profile("ev").await;
+    let k1 = fake.key("k1", Some("p1"));
+    let (cookie, w1) = w.signed_in(c, &k1).await;
+    let mut s = w.screen(&cookie).await;
+    answered(&mut s, "tanış").await;
+    eventually("the person is learned", || w.world(w1).unwrap().person_id.as_deref() == Some("p1")).await;
+    let wake = Fake::job("wake", json!({ "type": "profile", "name": "Ege" }));
+    assert_eq!(fake.job_start(&wake).await.unwrap(), json!({ "note": "" }));
+    assert_eq!(
+        fake.tool_start(&wake, "c1", "web_search", json!({})).await.unwrap(),
+        json!({ "decision": "run" })
+    );
+    fake.job_end(&wake, "done", "").await.unwrap();
+    let nowhere: Vec<String> = w.logs.all().lines().filter(|l| l.contains("\"job_nowhere\"")).map(str::to_string).collect();
+    assert_eq!(nowhere.len(), 1, "one line per job, not one per hook event: {nowhere:?}");
+    assert!(
+        nowhere[0].contains("\"blackshard_wake\"") && nowhere[0].contains("\"profile\""),
+        "{}",
+        nowhere[0]
+    );
+    assert!(w.jobs(w1).iter().all(|j| j.kind != JobKind::BlackshardWake));
+    store::set_show_app_chats(&w.app.db(), w1, true).unwrap();
+    let shown = Fake::job("wake", json!({ "type": "profile", "name": "Ege" }));
+    fake.job_start(&shown).await.unwrap();
+    fake.job_end(&shown, "done", "").await.unwrap();
+    let landed = w
+        .jobs(w1)
+        .into_iter()
+        .find(|j| j.blackshard_job_id.as_deref() == shown["id"].as_str())
+        .expect("the wake lands in the world that shows BlackShard chats");
+    assert_eq!((landed.kind, landed.embodied), (JobKind::BlackshardWake, Body::None));
+    let keyed = Fake::job("wake", Fake::owner("k1", Some("p1")));
+    fake.job_start(&keyed).await.unwrap();
+    assert!(
+        w.jobs(w1).iter().any(|j| j.blackshard_job_id.as_deref() == keyed["id"].as_str()),
+        "a wake owned by a key goes to that person's world"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_tool_start_from_an_unknown_job_creates_the_job_and_a_job_end_closes_its_open_tools() {
     let w = start().await;
     let (fake, c) = w.profile("ev").await;

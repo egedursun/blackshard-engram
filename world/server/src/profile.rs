@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use base64::Engine;
 
@@ -15,7 +15,7 @@ use crate::app::{lock, App};
 use crate::db::now_ms;
 use crate::log::Field;
 use crate::protocol::{EngramView, Gender};
-use crate::rules::{ENGRAM_DIR, ENGRAM_ROUTE, MCP_PATH, PHOTO_MAX_BYTES, PROFILE_PHOTO_URI, PROFILE_URI};
+use crate::rules::{ENGRAM_DIR, ENGRAM_ROUTE, MCP_PATH, PHOTO_MAX_BYTES, PROFILE_KEYS_MAX, PROFILE_PHOTO_URI, PROFILE_URI};
 use crate::store::{self, Sql};
 use crate::text::Lang;
 
@@ -39,6 +39,23 @@ pub struct Photo {
 pub struct Profiles {
     known: Mutex<HashMap<i64, Profile>>,
     photos: Mutex<HashMap<i64, i64>>,
+    readers: Mutex<HashMap<(i64, String), Reader>>,
+}
+
+#[derive(Clone, Copy, Default)]
+struct Reader {
+    worked: Option<Instant>,
+    missed: Option<Instant>,
+}
+
+impl Reader {
+    fn dead(&self) -> bool {
+        match (self.worked, self.missed) {
+            (_, None) => false,
+            (None, Some(_)) => true,
+            (Some(worked), Some(missed)) => missed > worked,
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -179,6 +196,25 @@ impl Profiles {
             None => lock(&self.photos).remove(&connection_id),
         };
     }
+
+    fn read_with(&self, connection_id: i64, key_hash: &str, worked: bool) {
+        let mut readers = lock(&self.readers);
+        let reader = readers.entry((connection_id, key_hash.to_string())).or_default();
+        if worked {
+            reader.worked = Some(Instant::now());
+        } else {
+            reader.missed = Some(Instant::now());
+        }
+    }
+
+    pub fn order<T>(&self, connection_id: i64, keys: &mut [(String, T)]) {
+        let readers = lock(&self.readers);
+        let reader = |hash: &str| readers.get(&(connection_id, hash.to_string())).copied().unwrap_or_default();
+        keys.sort_by_key(|(hash, _)| {
+            let r = reader(hash);
+            (r.dead(), std::cmp::Reverse(r.worked))
+        });
+    }
 }
 
 pub fn watch(app: Arc<App>) {
@@ -189,10 +225,7 @@ pub fn watch(app: Arc<App>) {
         let every = Duration::from_millis(app.rules.profile_every_ms);
         loop {
             for link in app.links() {
-                let probe = store::probe_key(&app.db(), link.id).ok().flatten();
-                if let Some(key) = probe.and_then(|(_, sealed)| app.sealer.open(&sealed)) {
-                    app.refresh_profile(link.id, &key).await;
-                }
+                app.refresh_any(link.id).await;
             }
             tokio::time::sleep(every).await;
         }
@@ -290,14 +323,34 @@ impl App {
         })
     }
 
+    pub async fn refresh_any(&self, connection_id: i64) -> Option<Profile> {
+        let rows = store::sealed_keys(&self.db(), connection_id, i64::MAX as usize).ok()?;
+        let mut live: Vec<(String, Vec<u8>)> = rows
+            .into_iter()
+            .filter(|(row, _, _)| row.invalid_at.is_none())
+            .map(|(_, hash, sealed)| (hash, sealed))
+            .collect();
+        self.profiles.order(connection_id, &mut live);
+        for (_, sealed) in live.into_iter().take(PROFILE_KEYS_MAX) {
+            let Some(key) = self.sealer.open(&sealed) else { continue };
+            if let Some(found) = self.refresh_profile(connection_id, &key).await {
+                return Some(found);
+            }
+        }
+        None
+    }
+
     pub async fn refresh_profile(&self, connection_id: i64, key: &str) -> Option<Profile> {
         let link = self.link(connection_id)?;
         let wait = Duration::from_millis(self.rules.profile_read_ms);
         let known = self.profiles.photo_at(connection_id).filter(|_| self.photo_path(connection_id).is_file());
+        let hash = crate::vault::digest(key);
         let Some((found, photo)) = read(&self.http, &link.base_url, key, wait, known).await else {
+            self.profiles.read_with(connection_id, &hash, false);
             self.note("profile_missed", &[("connection", Field::Num(connection_id))]);
             return None;
         };
+        self.profiles.read_with(connection_id, &hash, true);
         if save(&self.db(), connection_id, &found).is_err() {
             self.note("profile_unsaved", &[("connection", Field::Num(connection_id))]);
         }

@@ -278,3 +278,25 @@ fn the_profile_and_photo_load_at_start_from_a_stored_key_with_no_keychain() {
     });
     assert_eq!(crate::vault::keychain_calls(), before, "no keychain call on either start");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_profile_is_read_with_the_key_that_last_worked_and_a_newer_key_that_expires_never_stalls_it() {
+    let w = start().await;
+    let (fake, c) = w.profile("ev").await;
+    let old = fake.key("k1", Some("p1"));
+    let fresh = fake.key("k2", Some("p2"));
+    w.signed_in(c, &old).await;
+    w.signed_in(c, &fresh).await;
+    eventually("both sign-ins read the profile", || fake.profile_reads() >= 2).await;
+    fake.expire("k2");
+    fake.set_profile(json!({ "name": "Deniz Yıldız", "birthDate": "1990-04-02", "gender": "female", "language": "tr" }));
+    let missed = || w.logs.all().matches("\"profile_missed\"").count();
+    let before = missed();
+    let found = w.app.refresh_any(c).await.expect("the older key still reads the profile");
+    assert_eq!(found.name, "Deniz Yıldız");
+    assert_eq!(missed(), before + 1, "the expired key is tried once, then the next key");
+    fake.set_profile(json!({ "name": "Deniz Kaya", "birthDate": "1990-04-02", "gender": "female", "language": "tr" }));
+    assert_eq!(w.app.refresh_any(c).await.unwrap().name, "Deniz Kaya");
+    assert_eq!(missed(), before + 1, "the key that last worked goes first, the dead one last");
+    assert_eq!(w.app.engram_view(c).unwrap().name, "Deniz Kaya");
+}
