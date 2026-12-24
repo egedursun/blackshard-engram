@@ -221,7 +221,7 @@ pub fn world_is_empty(conn: &Connection, world_id: i64) -> Sql<bool> {
 
 pub fn delete_world(conn: &Connection, world_id: i64) -> Sql<()> {
     crate::activity::delete_all(conn, world_id)?;
-    for table in ["needs", "leftovers", "life_activities"] {
+    for table in ["needs", "leftovers", "life_activities", "engram_chats"] {
         conn.execute(&format!("DELETE FROM {table} WHERE world_id = ?1"), [world_id])?;
     }
     conn.execute("DELETE FROM worlds WHERE id = ?1", [world_id]).map(|_| ())
@@ -296,13 +296,12 @@ pub fn revive_key(conn: &Connection, id: i64) -> Sql<()> {
     conn.execute("UPDATE world_keys SET invalid_at = NULL WHERE id = ?1", [id]).map(|_| ())
 }
 
-pub fn check_key_of(conn: &Connection, connection_id: i64) -> Sql<Option<(i64, Vec<u8>)>> {
-    conn.query_row(
-        "SELECT k.id, k.api_key FROM world_keys k JOIN worlds w ON w.id = k.world_id WHERE w.connection_id = ?1 ORDER BY k.invalid_at IS NOT NULL, k.added_at DESC LIMIT 1",
-        [connection_id],
-        |r| Ok((r.get(0)?, r.get(1)?)),
-    )
-    .optional()
+pub fn sealed_keys(conn: &Connection, connection_id: i64, most: usize) -> Sql<Vec<(KeyRow, String, Vec<u8>)>> {
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {KEY_COLUMNS}, k.key_hash, k.api_key FROM world_keys k JOIN worlds w ON w.id = k.world_id WHERE w.connection_id = ?1 ORDER BY k.invalid_at IS NOT NULL, k.added_at DESC, k.id DESC LIMIT ?2"
+    ))?;
+    let rows = stmt.query_map(params![connection_id, most as i64], |r| Ok((key_of(r)?, r.get(4)?, r.get(5)?)))?;
+    rows.collect()
 }
 
 pub fn key_secret(conn: &Connection, id: i64) -> Sql<Option<Vec<u8>>> {
@@ -586,6 +585,7 @@ pub fn conversation_of(r: &Row) -> Sql<(i64, ConversationView)> {
             updated_at: r.get(5)?,
             preview: None,
             unread: false,
+            engram: false,
         },
     ))
 }
@@ -640,6 +640,7 @@ pub fn decorate(conn: &Connection, view: &mut ConversationView) -> Sql<()> {
             },
         )
         .optional()?;
+    view.engram = conn.query_row("SELECT EXISTS (SELECT 1 FROM engram_chats WHERE conversation_id = ?1)", [id], |r| r.get(0))?;
     view.unread = conn.query_row(
         "SELECT EXISTS (SELECT 1 FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE m.conversation_id = ?1 AND m.role != 'person' AND m.seq > c.read_seq AND m.status IN ('done', 'silent', 'partial', 'error'))",
         [id],
@@ -712,6 +713,8 @@ pub fn role_name(role: Role) -> &'static str {
         Role::Person => "person",
         Role::Agent => "agent",
         Role::Robots => "robots",
+        Role::Engram => "engram",
+        Role::Notice => "notice",
     }
 }
 
@@ -719,14 +722,17 @@ pub fn role_of(text: &str) -> Role {
     match text {
         "person" => Role::Person,
         "robots" => Role::Robots,
+        "engram" => Role::Engram,
+        "notice" => Role::Notice,
+        crate::rules::APP_PERSON_ROLE => Role::Person,
         _ => Role::Agent,
     }
 }
 
-pub fn finish_message(conn: &Connection, id: i64, text: &str, status: MessageStatus, usage: Option<&str>) -> Sql<()> {
+pub fn finish_message(conn: &Connection, id: i64, text: &str, status: MessageStatus, usage: Option<&str>, took_ms: Option<i64>) -> Sql<()> {
     conn.execute(
-        "UPDATE messages SET text = ?2, status = ?3, usage = ?4, ended_at = ?5 WHERE id = ?1",
-        params![id, stored_text(text), status.as_str(), usage, now_ms()],
+        "UPDATE messages SET text = ?2, status = ?3, usage = ?4, ended_at = ?5, took_ms = ?6 WHERE id = ?1",
+        params![id, stored_text(text), status.as_str(), usage, now_ms(), took_ms],
     )?;
     crate::messages::index(conn, id, text)
 }
@@ -742,7 +748,7 @@ pub fn status_of(text: &str) -> MessageStatus {
     }
 }
 
-pub const MESSAGE_COLUMNS: &str = "id, conversation_id, role, text, status, created_at, seq, error, job_id, origin, usage, ended_at";
+pub const MESSAGE_COLUMNS: &str = "id, conversation_id, role, text, status, created_at, seq, error, job_id, origin, usage, took_ms, robots";
 
 pub fn usage_of(text: Option<&str>) -> Option<UsageView> {
     let v: serde_json::Value = serde_json::from_str(text?).ok()?;
@@ -758,15 +764,17 @@ pub fn message_of(r: &Row) -> Sql<MessageView> {
     let status: String = r.get(4)?;
     let error: Option<String> = r.get(7)?;
     let usage: Option<String> = r.get(10)?;
-    let ended: Option<i64> = r.get(11)?;
-    let created: i64 = r.get(5)?;
+    let took: Option<i64> = r.get(11)?;
+    let robots: Option<String> = r.get(12)?;
     let agent = role == "agent";
+    let text = read_text(r, 3)?;
     Ok(MessageView {
         message_id: r.get(0)?,
         conversation_id: r.get(1)?,
         seq: r.get(6)?,
         role: role_of(&role),
-        text: read_text(r, 3)?,
+        robots: (role == "robots").then(|| crate::robots::view_of(robots.as_deref(), &text)),
+        text,
         status: status_of(&status),
         created_at: r.get(5)?,
         attachments: Vec::new(),
@@ -775,8 +783,9 @@ pub fn message_of(r: &Row) -> Sql<MessageView> {
         job_id: r.get(8)?,
         origin: r.get(9)?,
         usage: if agent { usage_of(usage.as_deref()) } else { None },
-        took_ms: ended.filter(|_| agent).map(|e| (e - created).max(0)),
+        took_ms: took.filter(|_| agent).map(|t| t.max(0)),
         origin_title: None,
+        collective: None,
     })
 }
 
@@ -871,4 +880,36 @@ mod tests {
         let raw: Vec<u8> = conn.query_row("SELECT result FROM activity_log", [], |r| r.get(0)).unwrap();
         assert_ne!(raw, "sonuç".as_bytes(), "results are packed with zstd");
     }
+}
+
+pub const QUIET_WAKE: &str = "wake";
+pub const QUIET_ANSWER: &str = "answer";
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct QuietText {
+    pub job_id: Option<String>,
+    pub kind: String,
+    pub text: String,
+    pub created_at: i64,
+}
+
+pub fn keep_quiet(conn: &Connection, world_id: i64, job_id: Option<&str>, kind: &str, text: &str) -> Sql<()> {
+    conn.execute(
+        "INSERT INTO quiet_texts (world_id, job_id, kind, text, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+        params![world_id, job_id, kind, crate::db::pack(text), crate::db::now_ms()],
+    )?;
+    Ok(())
+}
+
+pub fn quiet_texts(conn: &Connection, world_id: i64) -> Sql<Vec<QuietText>> {
+    let mut stmt = conn.prepare("SELECT job_id, kind, text, created_at FROM quiet_texts WHERE world_id = ?1 ORDER BY created_at, id")?;
+    let rows = stmt.query_map([world_id], |r| {
+        Ok(QuietText {
+            job_id: r.get(0)?,
+            kind: r.get(1)?,
+            text: crate::db::unpack(&r.get::<_, Vec<u8>>(2)?),
+            created_at: r.get(3)?,
+        })
+    })?;
+    rows.collect()
 }

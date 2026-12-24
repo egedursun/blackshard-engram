@@ -9,15 +9,16 @@ import { blend, type Frame, type Held } from "../../frame";
 import { ANKLE } from "../../ik";
 import { headingOf } from "../../path";
 import { crouchBody, nudge } from "../../stance";
-import { seated, sitPhase, spotOf } from "../kit";
+import { CAMERA_HEADING, easedWalk, pathOf, seated, sitPhase, spotOf } from "../kit";
 import type { Ctx, FxState, Info, Kit, Live, Phase } from "../types";
-import { clamp01, lookTo, near, partsNamed, pt, reachTo, seg, smooth, stand, step, through } from "./util";
+import { fadeHeld, clamp01, even, lookTo, near, partsNamed, pt, reachTo, seg, smooth, stand, step, through, toCam, cruise } from "./util";
 
-export const LAUNDRY = { enter: 1.4, loop: 3.0, exit: 1.2, depth: 1.0, turns: 2, roll: 0.16, nod: 0.12, drum: 0.38 };
+export const LAUNDRY = { enter: 1.4, loop: 3.0, exit: 1.2, depth: 1.0, turns: 2, roll: 0.16, nod: 0.12, drum: 0.38, stage: 0.72, side: -0.14, back: -0.14 };
 
 function laundryWork(ctx: Ctx, t: number): Frame {
   const s = spotOf(ctx);
-  const f = stand(s.pose, s.poseLook, t, 0, crouchBody(LAUNDRY.depth, 0.5));
+  const at = s.front(LAUNDRY.side, 0, LAUNDRY.back);
+  const f = stand(pt(at[0], at[2]), toCam(s.poseLook, LAUNDRY.stage), t, 0, crouchBody(LAUNDRY.depth, 0.5));
   f.feet = { L: { p: [0.15, ANKLE, 0.0], knee: [0.35, 0.3, 1] }, R: { p: [-0.15, ANKLE, 0.0], knee: [-0.35, 0.3, 1] } };
   const a = (t / LAUNDRY.loop) * LAUNDRY.turns * Math.PI * 2;
   nudge(f.body, "head", LAUNDRY.nod * Math.cos(a), 0, LAUNDRY.roll * Math.sin(a));
@@ -39,8 +40,9 @@ function laundryFx(live: Live) {
   const clothes = partsNamed(live, "washer.laundry");
   const fz = live.place.d / 2;
   const pivot = new THREE.Group();
+  pivot.name = "washer.spin";
   pivot.position.set(0, LAUNDRY.drum, fz - 0.026);
-  live.model.add(pivot);
+  live.overlay.add(pivot);
   for (const c of clothes) {
     c.position.sub(pivot.position);
     pivot.add(c);
@@ -57,10 +59,11 @@ export const BRUSH = {
   exit: 2.0,
   close: 0.18,
   lean: 0.32,
+  rinse: 1.1,
   enterMarks: [0, 0.14, 0.32, 0.46, 0.62, 0.74, 1],
   loopMarks: [0, 2.3, 2.8, 3.4, 3.9, 4.4],
   exitMarks: [0, 0.3, 0.5, 1],
-  mouth: { up: 1.555, ahead: 0.14 },
+  mouth: { up: 1.5, ahead: 0.11, side: -0.08 },
   rest: { side: 0.21, ahead: 0.1, up: 0.9 },
   ready: { side: 0.05, ahead: 0.34, up: 1.1 },
   lift: 0.18,
@@ -97,7 +100,7 @@ function mix3(a: Vec3, b: Vec3, k: number, lift = BRUSH.lift): Vec3 {
 }
 
 function mouthAt(f: Frame, scrub: number, lean: number): Vec3 {
-  return near(f, -0.035 + scrub, BRUSH.mouth.ahead + 0.05 * lean, BRUSH.mouth.up - 0.25 * lean);
+  return near(f, BRUSH.mouth.side + scrub, BRUSH.mouth.ahead + 0.05 * lean, BRUSH.mouth.up - 0.25 * lean);
 }
 
 function leftRest(f: Frame, _g: ReturnType<typeof brushGeo>): Vec3 {
@@ -116,7 +119,7 @@ function leanOf(t: number): number {
 function brushing(g: ReturnType<typeof brushGeo>, t: number): Frame {
   const q = seg(t, BRUSH.loopMarks);
   const lean = leanOf(t);
-  const f = atBasin(g, t, lean * BRUSH.lean * 2.2);
+  const f = atBasin(g, t, lean * BRUSH.lean * BRUSH.rinse);
   const scrub = Math.sin(t * 34) * 0.025 * (q.i === 0 ? smooth(t / 0.3) * (1 - smooth((t - 2.0) / 0.3)) : 0);
   const mouth = mouthAt(f, scrub, 0);
   const side = near(f, 0.2, 0.28, 1.02);
@@ -216,12 +219,13 @@ export const SHOWER = {
   exit: 3.0,
   doorFrom: 0.05,
   doorSlide: 0.62,
-  approach: 0.32,
-  inside: 0.38,
+  approach: 0.27,
+  inside: 0.34,
   enterMarks: [0, 0.2, 0.38, 0.6, 1],
   exitMarks: [0, 0.2, 0.5, 0.7, 1],
-  cutMarks: [0, 0.42, 1],
-  sweep: 3.2,
+  cutMarks: [0, 0.52, 0.76, 1],
+  frost: { enter: [0.62, 0.8] as [number, number], exit: [0.56, 0.74] as [number, number], cut: [0.42, 0.62] as [number, number] },
+  forward: 0.16,
   loopMarks: [0, 1.1, 2.2, 3.0, 4.0],
 };
 
@@ -233,11 +237,12 @@ function showerGeo(ctx: Ctx) {
   const inside = s.model(doorMid, 0, hd - SHOWER.inside);
   const handle = s.model(SHOWER.doorFrom + 0.07, 1.1, hd);
   const facing = headingOf(s.pose.x - front[0], s.pose.y - front[2]);
-  return { s, front: pt(front[0], front[2]), inside: pt(inside[0], inside[2]), handle, inward: facing };
+  const at = pt(s.pose.x + Math.sin(CAMERA_HEADING) * SHOWER.forward, s.pose.y + Math.cos(CAMERA_HEADING) * SHOWER.forward);
+  return { s, front: pt(front[0], front[2]), inside: pt(inside[0], inside[2]), handle, inward: facing, at, face: CAMERA_HEADING };
 }
 
 function showering(g: ReturnType<typeof showerGeo>, t: number): Frame {
-  const f = stand(g.s.pose, g.s.poseLook, t, SHOWER_TRAY);
+  const f = stand(g.at, g.face, t, SHOWER_TRAY);
   const k = (t / SHOWER.loop) * Math.PI * 2;
   const rub = Math.sin(k * 3) * 0.035;
   const q = seg(t, SHOWER.loopMarks);
@@ -267,7 +272,7 @@ function showerFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const rest = stand(g.s.stand, g.s.look, t);
   const front = stand(g.front, g.inward, t);
   const inside = stand(g.inside, g.inward, t, SHOWER_TRAY);
-  const center = stand(g.s.pose, g.s.poseLook, t, SHOWER_TRAY);
+  const center = stand(g.at, g.face, t, SHOWER_TRAY);
   if (phase === "enter") {
     const q = seg(t / SHOWER.enter, SHOWER.enterMarks);
     if (q.i === 0) return step(rest, front, q.k);
@@ -280,10 +285,11 @@ function showerFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   if (info.cut) {
     const st = info.stopped;
     const outside = st && st.phase === "enter" && st.t / SHOWER.enter < SHOWER.enterMarks[3];
-    if (outside) return step(info.from ?? front, front, t / SHOWER.exit);
-    const q = seg(t / SHOWER.exit, SHOWER.cutMarks);
-    if (q.i === 0) return blend(info.from ?? center, center, smooth(q.k));
-    return through([center, out, outFront], q.k);
+    if (outside) return through([info.from ?? front, front, rest], t / SHOWER.exit);
+    const k = t / SHOWER.exit;
+    const m = SHOWER.cutMarks;
+    const walk = k < m[2] ? through([center, out, outFront], even(k / m[2])) : step(outFront, rest, (k - m[2]) / (1 - m[2]));
+    return k < m[1] ? blend(info.from ?? center, walk, smooth(k / m[1])) : walk;
   }
   const q = seg(t / SHOWER.exit, SHOWER.exitMarks);
   if (q.i === 0) return blend(info.from ?? showering(g, 0), center, smooth(q.k));
@@ -334,19 +340,19 @@ export const GLASS = {
   steamTop: 3.2,
 };
 
-function insideShower(st: FxState): number {
-  if (st.move !== "shower" || st.phase === "idle") return 0;
-  if (st.phase === "loop") return 1;
-  if (st.phase === "enter") return st.t / SHOWER.enter >= SHOWER.enterMarks[3] ? 1 : 0;
-  if (st.cut) {
-    const outside = st.stopped && st.stopped.phase === "enter" && st.stopped.t / SHOWER.enter < SHOWER.enterMarks[3];
-    return outside ? 0 : 1 - smooth(st.t / SHOWER.exit / SHOWER.cutMarks[1]);
-  }
-  return st.t / SHOWER.exit < SHOWER.exitMarks[2] ? 1 : 0;
+function outsideAtStop(st: FxState): boolean {
+  return !!st.stopped && st.stopped.phase === "enter" && st.stopped.t / SHOWER.enter < SHOWER.enterMarks[3];
 }
 
 export function showerFrost(st: FxState): number {
-  return clamp01(insideShower(st) * (1 - showerDoor(st)));
+  if (st.move !== "shower" || st.phase === "idle") return 0;
+  if (st.phase === "loop") return 1;
+  const F = SHOWER.frost;
+  if (st.phase === "enter") return smooth((st.t / SHOWER.enter - F.enter[0]) / (F.enter[1] - F.enter[0]));
+  if (st.cut && outsideAtStop(st)) return 0;
+  const was = st.stopped && st.stopped.phase === "enter" ? showerFrost({ ...st, phase: "enter", t: st.stopped.t, cut: false }) : 1;
+  const w = st.cut ? F.cut : F.exit;
+  return was * (1 - smooth((st.t / SHOWER.exit - w[0]) / (w[1] - w[0])));
 }
 
 export function bandAt(t: number): { y: number; k: number } {
@@ -516,7 +522,7 @@ export const TOILET = {
   slide: 0.78,
   enterMarks: [0, 0.14, 0.32, 0.55, 1],
   exitMarks: [0, 0.3, 0.42, 0.72, 1],
-  cutMarks: [0, 0.32, 0.45, 1],
+  cutMarks: [0, 0.3, 0.31, 0.95, 1],
 };
 
 function toiletGeo(ctx: Ctx) {
@@ -575,9 +581,12 @@ function toiletFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   if (q.i === 2) {
     const pre = sitPhase(outIn, g.seat, 0.35, t);
     pre.rootY = TOILET.floor;
-    return step(pre, outFront, q.k);
+    if (!info.cut) return step(pre, outFront, q.k);
+    const f = easedWalk(pathOf([pt(pre.x, pre.y), g.front]), cruise(q.k), TOILET.exit * (marks[3] - marks[2]), t, g.outward);
+    f.rootY = TOILET.floor * (1 - smooth(q.k / 0.7));
+    return f;
   }
-  return info.cut ? outFront : step(outFront, rest, q.k);
+  return step(outFront, rest, q.k);
 }
 
 export function toiletDoor(st: FxState): number {
@@ -669,15 +678,15 @@ function toiletFx(live: Live) {
 const standOn = (part: RegExp) => ({ body: /^foot\./, part });
 
 export const BATH_KITS: Kit[] = [
-  { kind: "washing_machine", moves: [{ id: "laundry", group: "idle_time", item: "washing_machine", held: null, enter: LAUNDRY.enter, loop: LAUNDRY.loop, exit: LAUNDRY.exit, facing: "pose", frame: laundryFrame }], fx: laundryFx },
+  { kind: "washing_machine", moves: [{ id: "laundry", group: "idle_time", item: "washing_machine", held: null, enter: LAUNDRY.enter, loop: LAUNDRY.loop, exit: LAUNDRY.exit, facing: "item", frame: laundryFrame }], fx: laundryFx },
   {
     kind: "washbasin",
-    moves: [{ id: "brush", group: "activity", item: "washbasin", held: "toothbrush", enter: BRUSH.enter, loop: BRUSH.loop, exit: BRUSH.exit, facing: "pose", allow: [{ body: /^hand\./, part: /^vanity\.(cup|brush|paste|counter)/ }], frame: brushFrame }],
+    moves: [{ id: "brush", group: "activity", item: "washbasin", held: "toothbrush", enter: BRUSH.enter, loop: BRUSH.loop, exit: BRUSH.exit, facing: "pose", allow: [{ body: /^hand\./, part: /^vanity\.(cup|brush|paste|counter)/ }], frame: fadeHeld(brushFrame) }],
     fx: brushFx,
   },
   {
     kind: "shower",
-    moves: [{ id: "shower", group: "activity", item: "shower", held: null, enter: SHOWER.enter, loop: SHOWER.loop, exit: SHOWER.exit, facing: "pose", exitBlend: 0.05, allow: [standOn(/^shower\.tray$/), { body: /^hand\./, part: /^shower\.(glass|handle)$/ }], frame: showerFrame }],
+    moves: [{ id: "shower", group: "activity", item: "shower", held: null, enter: SHOWER.enter, loop: SHOWER.loop, exit: SHOWER.exit, facing: "camera", exitBlend: 0.05, allow: [standOn(/^shower\.tray$/), { body: /^hand\./, part: /^shower\.(glass|handle)$/ }], frame: showerFrame }],
     fx: showerFx,
   },
   {

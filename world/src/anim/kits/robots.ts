@@ -309,11 +309,18 @@ function bayFx(live: Live) {
   glow.scale.set(DOCK.shaft * 2.6, DOCK.shaft * 2.6, 1);
   glow.position.set(0, BAY_PLATE + 0.006, BAY_STAND_Z);
   live.overlay.add(glow);
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(DOCK.shaft * 0.92, DOCK.shaft * 0.92, DOCK.beam, 32, 1, true), fxMat(DOCK.blue, 1.4, 0.16));
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(DOCK.shaft * 0.92, DOCK.shaft * 0.92, DOCK.beam, 32, 1, true), fxMat(DOCK.blue, 1.4, 0.34));
   beam.name = "fx.beam";
   beam.position.set(0, DOCK.beam / 2, BAY_STAND_Z);
   (beam.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
   live.overlay.add(beam);
+  const rims = [0, 1].map(() => {
+    const m = new THREE.Mesh(new THREE.TorusGeometry(DOCK.shaft * 0.92, 0.012, 8, 48), fxMat(DOCK.blue, 2.4));
+    m.rotation.x = Math.PI / 2;
+    m.name = "fx.beam.rim";
+    live.overlay.add(m);
+    return m;
+  });
   const lamp = live.part("glow.charge") as THREE.Mesh | null;
   const lampMat = lamp ? (lamp.material as THREE.MeshStandardMaterial) : null;
   return (st: FxState) => {
@@ -331,6 +338,10 @@ function bayFx(live: Live) {
     beam.visible = b.shaft > 0.05;
     beam.scale.set(1, Math.max(0.01, b.shaft), 1);
     beam.position.y = (DOCK.beam * b.shaft) / 2;
+    rims.forEach((m, i) => {
+      m.visible = beam.visible;
+      m.position.set(0, i ? DOCK.beam * b.shaft : 0.02, BAY_STAND_Z);
+    });
     if (lampMat) lampMat.emissiveIntensity = 0.2 + 1.4 * b.charge;
   };
 }

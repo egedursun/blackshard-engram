@@ -89,6 +89,7 @@ export const ACTIVITIES: Record<string, Name> = {
   error: { tr: "Şaşırma", en: "Puzzled" },
   denied: { tr: "Reddedilme", en: "Denied" },
   stopped: { tr: "Durdurulma", en: "Stopped" },
+  engram_reply: { tr: "Collective cevabı", en: "Collective reply" },
   eat: { tr: "Yemek", en: "Meal" },
   drink: { tr: "Su", en: "Water" },
   sleep: { tr: "Uyku", en: "Sleep" },
@@ -198,6 +199,8 @@ export const TOOLS: Record<string, Name> = {
   proactive_update: { tr: "Uyanma ayarı", en: "Wake setting" },
   chat_history: { tr: "Sohbet geçmişi", en: "Chat history" },
   wake_settings: { tr: "Uyanma ayarları", en: "Wake settings" },
+  live: { tr: "Evrende yaşama", en: "Living in the world" },
+  activity: { tr: "Aktivite kaydı", en: "Activity record" },
   task_create: { tr: "Görev oluşturma", en: "Create a task" },
   task_update: { tr: "Görev güncelleme", en: "Update a task" },
   task_list: { tr: "Görevleri listeleme", en: "List tasks" },
@@ -252,8 +255,15 @@ export function baseId(id: string): string {
   return SURFACES.includes(id.slice(dot + 1)) && TOOLS[head] ? head : id;
 }
 
+export const WORLD_TOOLS = ["live", "activity", "chat_history", "wake_settings"];
+
+export function worldTool(id: string): string | null {
+  const bare = id.slice(id.lastIndexOf("__") + (id.includes("__") ? 2 : 0));
+  return WORLD_TOOLS.includes(bare) ? bare : null;
+}
+
 export function toolName(id: string): Name | null {
-  return TOOLS[baseId(id)] ?? null;
+  return TOOLS[baseId(id)] ?? TOOLS[worldTool(id) ?? ""] ?? null;
 }
 
 export function activityName(id: string, variant?: string | null): Name | null {

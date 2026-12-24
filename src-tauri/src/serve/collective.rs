@@ -1,0 +1,516 @@
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use axum::body::Bytes;
+use axum::extract::{Path, Query, State};
+use axum::http::HeaderMap;
+use axum::response::Response;
+use axum::routing::{get, post};
+use axum::Router;
+use serde_json::{json, Value};
+use tauri::{AppHandle, Manager, Runtime};
+
+use super::rest::{access, answer_with, args, body_of};
+use super::surface::{Access, Done, Refusal};
+use super::Ctx;
+use crate::collective::offers;
+use crate::collective::threads;
+use crate::state::AppState;
+
+pub(super) fn routes<R: Runtime>(router: Router<Ctx<R>>) -> Router<Ctx<R>> {
+    router
+        .route(
+            "/v1/collective/conversations/{chat}",
+            get(conversations_route::<R>),
+        )
+        .route("/v1/collective/offers", get(offers_route::<R>))
+        .route("/v1/collective/offers/{id}/accept", post(accept_route::<R>))
+        .route(
+            "/v1/collective/offers/{id}/decline",
+            post(decline_route::<R>),
+        )
+        .route("/v1/collective/messages/{id}/rate", post(rate_route::<R>))
+        .route(
+            "/v1/collective/messages/{id}/cancel",
+            post(cancel_route::<R>),
+        )
+        .route("/v1/collective/letters/{chat}", get(letters_route::<R>))
+        .route("/v1/collective/report", post(report_route::<R>))
+        .route("/v1/collective/people/{peer}/block", post(block_route::<R>))
+        .route("/v1/collective/settings", get(settings_route::<R>))
+}
+
+fn missing() -> Refusal {
+    Refusal::new(
+        404,
+        "not_found",
+        crate::t!("core.serve.surface.conversation_missing"),
+    )
+}
+
+fn owner_only() -> Refusal {
+    Refusal::new(
+        403,
+        "owner_only",
+        crate::t!("core.serve.surface.owner_only"),
+    )
+}
+
+fn refused(e: crate::error::AppError) -> Refusal {
+    match e {
+        crate::error::AppError::Validation(m) => Refusal::new(409, "refused", m),
+        other => Refusal::from(other),
+    }
+}
+
+fn state_of<R: Runtime>(app: &AppHandle<R>) -> Done<tauri::State<'_, AppState>> {
+    app.try_state::<AppState>()
+        .ok_or_else(|| Refusal::new(503, "unavailable", crate::t!("core.serve.not_ready")))
+}
+
+fn mine(access: &Access, chat: &str) -> Done<()> {
+    let conn = access.data.conn()?;
+    if access.owns_engram_chat(&conn, chat) {
+        Ok(())
+    } else {
+        Err(missing())
+    }
+}
+
+fn told(app: &AppHandle<impl Runtime>, access: &Access, chat: &str) {
+    crate::alerts::emit_for(
+        app,
+        access.profile(),
+        crate::collective::incoming::CHANGED_EVENT,
+        (),
+    );
+    crate::collective::changed_in(&access.data, &[chat]);
+}
+
+pub async fn conversations<R: Runtime>(app: &AppHandle<R>, access: &Access, chat: &str) -> Done<Value> {
+    mine(access, chat)?;
+    let mut list = Vec::new();
+    {
+        let conn = access.data.conn()?;
+        for thread in threads::agent_threads(&conn, chat)? {
+            let person = threads::person(&conn, &thread.peer)?;
+            let messages = threads::tracked_conversation(&conn, &thread.peer, &thread.conversation)?;
+            list.push(crate::commands::talk::AgentConversation { thread, person, messages });
+        }
+    }
+    let mut specters = serde_json::Map::new();
+    for peer in list.iter().map(|c| c.thread.peer.clone()).collect::<std::collections::BTreeSet<_>>() {
+        if let Value::Object(found) = names_of(app, access, &peer).await {
+            specters.extend(found);
+        }
+    }
+    Ok(json!({ "conversations": list, "owner": access.owner, "specters": specters }))
+}
+
+fn names() -> &'static std::sync::Mutex<HashMap<String, (std::time::Instant, Value)>> {
+    static NAMES: std::sync::OnceLock<std::sync::Mutex<HashMap<String, (std::time::Instant, Value)>>> = std::sync::OnceLock::new();
+    NAMES.get_or_init(Default::default)
+}
+
+async fn names_of<R: Runtime>(app: &AppHandle<R>, access: &Access, peer: &str) -> Value {
+    let line = format!("{}:{peer}", access.profile());
+    let fresh = std::time::Duration::from_secs(crate::rules::LOCAL.collective_names_seconds as u64);
+    if let Some((at, known)) = crate::state::lock(names()).get(&line) {
+        if at.elapsed() < fresh {
+            return known.clone();
+        }
+    }
+    let Some(state) = app.try_state::<AppState>() else { return json!({}) };
+    let Ok(found) = crate::collective::discovery::inspect(&state, &access.data, vec![peer.to_string()]).await else { return json!({}) };
+    let known: serde_json::Map<String, Value> = found.people.iter().filter(|p| p.id == peer && p.found).flat_map(|p| p.specters.iter()).map(|s| (s.id.clone(), json!({ "kind": s.kind, "name": s.name }))).collect();
+    let known = Value::Object(known);
+    crate::state::lock(names()).insert(line, (std::time::Instant::now(), known.clone()));
+    known
+}
+
+pub fn offer_list<R: Runtime>(app: &AppHandle<R>, access: &Access, chat: &str) -> Done<Value> {
+    mine(access, chat)?;
+    if let Some(state) = app.try_state::<AppState>() {
+        if crate::collective::load(&state, access.profile()).started
+            && !offers::synced_once(&format!("view:{}", access.profile()))
+        {
+            offers::kick(app, Arc::clone(&access.data));
+        }
+    }
+    let conn = access.data.conn()?;
+    Ok(json!({ "offers": offers::views_for(&conn, access.profile(), chat)? }))
+}
+
+fn offer_in(access: &Access, id: &str) -> Done<(offers::Kept, String)> {
+    let id = crate::collective::client::record_id(id)
+        .map_err(|_| missing())?
+        .to_string();
+    let conn = access.data.conn()?;
+    let kept = offers::get(&conn, &id)?.ok_or_else(missing)?;
+    let chat = kept
+        .session_id
+        .clone()
+        .filter(|s| access.owns_engram_chat(&conn, s))
+        .ok_or_else(missing)?;
+    if kept.caller != access.data.profile_id
+        || !threads::agent_threads(&conn, &chat)?
+            .iter()
+            .any(|t| t.conversation == kept.conversation)
+    {
+        return Err(missing());
+    }
+    Ok((kept, chat))
+}
+
+fn not_open() -> Refusal {
+    Refusal::new(
+        409,
+        "not_open",
+        crate::t!("core.collective.offers.errors.not_open"),
+    )
+}
+
+pub async fn accept<R: Runtime>(app: &AppHandle<R>, access: &Access, id: &str) -> Done<Value> {
+    let (kept, chat) = offer_in(access, id)?;
+    if kept.state != collective_protocol::offers::OfferState::Open {
+        return Err(not_open());
+    }
+    let state = state_of(app)?;
+    if offers::asks_first(&access.data, kept.price_micro) {
+        let hub = state.tools_for(access.profile())?;
+        let who = access
+            .data
+            .conn()
+            .ok()
+            .and_then(|c| threads::name_of(&c, &kept.owner))
+            .filter(|n| !n.trim().is_empty())
+            .unwrap_or_else(|| kept.owner.clone());
+        let detail = crate::t!(
+            "core.collective.tools.offer_ask",
+            name = who,
+            price = crate::collective::format_credits(kept.price_micro),
+            hours = kept.delivery_hours
+        );
+        let suggestion = kept.price_micro.to_string();
+        let asking = crate::tools::approval::Asking {
+            session: &chat,
+            scope: crate::tools::approval::Scope::Pay,
+            tool: crate::tools::collective::OFFER_ACCEPT,
+            detail: &detail,
+            cwd: None,
+            agent: None,
+            suggestion: Some(suggestion),
+            remote: true,
+            job: None,
+        };
+        if hub.approvals().ask(Some(app), asking, None).await
+            != crate::tools::approval::Outcome::Allowed
+        {
+            return Err(Refusal::new(
+                409,
+                "denied",
+                crate::t!("core.collective.offers.errors.denied"),
+            ));
+        }
+    }
+    let done = offers::accept(
+        app,
+        &state,
+        &access.data,
+        offers::Accepting {
+            id: &kept.id,
+            by: collective_protocol::conversations::SentBy::Human,
+            chain: None,
+        },
+    )
+    .await
+    .map_err(refused)?;
+    told(app, access, &chat);
+    let conn = access.data.conn()?;
+    Ok(json!({ "offer": offers::view(&conn, access.profile(), done) }))
+}
+
+pub async fn decline<R: Runtime>(app: &AppHandle<R>, access: &Access, id: &str) -> Done<Value> {
+    let (kept, chat) = offer_in(access, id)?;
+    if kept.state != collective_protocol::offers::OfferState::Open {
+        return Err(not_open());
+    }
+    let state = state_of(app)?;
+    let done = offers::decline(
+        app,
+        &state,
+        &access.data,
+        &kept.id,
+        collective_protocol::conversations::SentBy::Human,
+    )
+    .await
+    .map_err(refused)?;
+    told(app, access, &chat);
+    let conn = access.data.conn()?;
+    Ok(json!({ "offer": offers::view(&conn, access.profile(), done) }))
+}
+
+fn message_in(access: &Access, id: &str) -> Done<threads::Tracked> {
+    if !crate::chat::store::is_id(id) {
+        return Err(missing());
+    }
+    let conn = access.data.conn()?;
+    let tracked = threads::tracked(&conn, id)?
+        .filter(|t| t.direction == "out" && access.owns_engram_chat(&conn, &t.session_id))
+        .ok_or_else(missing)?;
+    Ok(tracked)
+}
+
+pub async fn rate<R: Runtime>(
+    app: &AppHandle<R>,
+    access: &Access,
+    id: &str,
+    body: &Value,
+) -> Done<Value> {
+    let tracked = message_in(access, id)?;
+    let score = body.get("score").and_then(Value::as_i64).ok_or_else(|| {
+        Refusal::new(
+            400,
+            "invalid_request",
+            crate::t!("core.collective.rating.score"),
+        )
+    })?;
+    let state = state_of(app)?;
+    let rated = crate::collective::ratings::give(
+        &state,
+        &access.data,
+        &tracked.id,
+        score,
+        crate::collective::ratings::BY_OWNER,
+    )
+    .await
+    .map_err(refused)?;
+    told(app, access, &tracked.session_id);
+    Ok(json!({ "message": rated }))
+}
+
+pub async fn cancel<R: Runtime>(app: &AppHandle<R>, access: &Access, id: &str) -> Done<Value> {
+    let tracked = message_in(access, id)?;
+    if !matches!(tracked.state.as_str(), "sending" | "queued") {
+        return Err(Refusal::new(
+            409,
+            "not_waiting",
+            crate::t!("core.collective.talk.not_waiting"),
+        ));
+    }
+    let state = state_of(app)?;
+    crate::collective::outgoing::cancel(&state, &access.data, &tracked.id)
+        .await
+        .map_err(refused)?;
+    told(app, access, &tracked.session_id);
+    let conn = access.data.conn()?;
+    Ok(json!({ "message": threads::tracked(&conn, &tracked.id)? }))
+}
+
+fn peer_of(access: &Access, chat: &str) -> Done<String> {
+    mine(access, chat)?;
+    let conn = access.data.conn()?;
+    threads::agent_threads(&conn, chat)?
+        .into_iter()
+        .next()
+        .map(|t| t.peer)
+        .ok_or_else(missing)
+}
+
+pub fn letters(access: &Access, chat: &str) -> Done<Value> {
+    let peer = peer_of(access, chat)?;
+    let conn = access.data.conn()?;
+    Ok(json!({ "letters": threads::letters_in(&conn, &peer, chat)? }))
+}
+
+pub async fn report<R: Runtime>(app: &AppHandle<R>, access: &Access, body: &Value) -> Done<Value> {
+    let chat = body
+        .get("conversation")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let peer = peer_of(access, &chat)?;
+    let mut report: crate::commands::talk::Report =
+        serde_json::from_value(body.clone()).map_err(|_| {
+            Refusal::new(
+                400,
+                "invalid_request",
+                crate::t!("core.collective.report.incomplete"),
+            )
+        })?;
+    if report.peer.trim().to_lowercase() != peer {
+        return Err(missing());
+    }
+    let allowed: Vec<String> = {
+        let conn = access.data.conn()?;
+        threads::letters_in(&conn, &peer, &chat)?
+            .into_iter()
+            .map(|l| l.id)
+            .collect()
+    };
+    if report.letters.iter().any(|l| !allowed.contains(l)) {
+        return Err(missing());
+    }
+    report.peer = peer;
+    let state = state_of(app)?;
+    let opened = crate::commands::talk::file_report(&state, &access.data, report)
+        .await
+        .map_err(refused)?;
+    Ok(json!({ "reference": opened.reference, "verified": opened.verified }))
+}
+
+pub async fn block<R: Runtime>(
+    app: &AppHandle<R>,
+    access: &Access,
+    peer: &str,
+    body: &Value,
+) -> Done<Value> {
+    if !access.owner {
+        return Err(owner_only());
+    }
+    let blocked = body.get("blocked").and_then(Value::as_bool).unwrap_or(true);
+    let state = state_of(app)?;
+    crate::commands::talk::block(&state, &access.data, peer, blocked)
+        .await
+        .map_err(refused)?;
+    crate::alerts::emit_for(
+        app,
+        access.profile(),
+        crate::collective::incoming::CHANGED_EVENT,
+        (),
+    );
+    Ok(json!({ "peer": peer.trim().to_lowercase(), "blocked": blocked }))
+}
+
+pub fn settings(access: &Access) -> Done<Value> {
+    if !access.owner {
+        return Err(owner_only());
+    }
+    Ok(json!({ "payLimitMicro": offers::pay_limit(&access.data) }))
+}
+
+async fn conversations_route<R: Runtime>(
+    State(ctx): State<Ctx<R>>,
+    headers: HeaderMap,
+    Path(chat): Path<String>,
+) -> Response {
+    match access(&ctx, &headers, 0).await {
+        Ok(a) => answer_with(conversations(&ctx.app, &a, &chat).await),
+        Err(r) => r,
+    }
+}
+
+async fn offers_route<R: Runtime>(
+    State(ctx): State<Ctx<R>>,
+    headers: HeaderMap,
+    Query(query): Query<HashMap<String, String>>,
+) -> Response {
+    let query = args(query);
+    let chat = query
+        .get("conversation")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    match access(&ctx, &headers, 0).await {
+        Ok(a) => answer_with(offer_list(&ctx.app, &a, &chat)),
+        Err(r) => r,
+    }
+}
+
+async fn accept_route<R: Runtime>(
+    State(ctx): State<Ctx<R>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Response {
+    match access(&ctx, &headers, 1).await {
+        Ok(a) => answer_with(accept(&ctx.app, &a, &id).await),
+        Err(r) => r,
+    }
+}
+
+async fn decline_route<R: Runtime>(
+    State(ctx): State<Ctx<R>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Response {
+    match access(&ctx, &headers, 1).await {
+        Ok(a) => answer_with(decline(&ctx.app, &a, &id).await),
+        Err(r) => r,
+    }
+}
+
+async fn rate_route<R: Runtime>(
+    State(ctx): State<Ctx<R>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    body: Bytes,
+) -> Response {
+    let body = match body_of(&body) {
+        Ok(b) => b,
+        Err(r) => return r,
+    };
+    match access(&ctx, &headers, 1).await {
+        Ok(a) => answer_with(rate(&ctx.app, &a, &id, &body).await),
+        Err(r) => r,
+    }
+}
+
+async fn cancel_route<R: Runtime>(
+    State(ctx): State<Ctx<R>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Response {
+    match access(&ctx, &headers, 1).await {
+        Ok(a) => answer_with(cancel(&ctx.app, &a, &id).await),
+        Err(r) => r,
+    }
+}
+
+async fn letters_route<R: Runtime>(
+    State(ctx): State<Ctx<R>>,
+    headers: HeaderMap,
+    Path(chat): Path<String>,
+) -> Response {
+    match access(&ctx, &headers, 0).await {
+        Ok(a) => answer_with(letters(&a, &chat)),
+        Err(r) => r,
+    }
+}
+
+async fn report_route<R: Runtime>(
+    State(ctx): State<Ctx<R>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    let body = match body_of(&body) {
+        Ok(b) => b,
+        Err(r) => return r,
+    };
+    match access(&ctx, &headers, 1).await {
+        Ok(a) => answer_with(report(&ctx.app, &a, &body).await),
+        Err(r) => r,
+    }
+}
+
+async fn block_route<R: Runtime>(
+    State(ctx): State<Ctx<R>>,
+    headers: HeaderMap,
+    Path(peer): Path<String>,
+    body: Bytes,
+) -> Response {
+    let body = match body_of(&body) {
+        Ok(b) => b,
+        Err(r) => return r,
+    };
+    match access(&ctx, &headers, 1).await {
+        Ok(a) => answer_with(block(&ctx.app, &a, &peer, &body).await),
+        Err(r) => r,
+    }
+}
+
+async fn settings_route<R: Runtime>(State(ctx): State<Ctx<R>>, headers: HeaderMap) -> Response {
+    match access(&ctx, &headers, 0).await {
+        Ok(a) => answer_with(settings(&a)),
+        Err(r) => r,
+    }
+}

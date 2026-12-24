@@ -135,7 +135,7 @@ pub async fn list(data_dir: &Path, port: u16) -> Result<Vec<Listed>, Code> {
 }
 
 pub fn may_listen(host: &str, tls: bool) -> Result<(), Code> {
-    let loopback = host.parse::<std::net::IpAddr>().map(|ip| ip.is_loopback()).unwrap_or(host == "localhost");
+    let loopback = host.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback());
     if loopback || tls {
         Ok(())
     } else {
@@ -149,6 +149,21 @@ fn said(text: &crate::setup::SetupText) -> String {
 
 fn setup_said(code: crate::setup::SetupCode) -> String {
     said(&crate::setup::setup_text(code))
+}
+
+pub fn move_key(args: &[String], env: Option<String>, stdin: &mut dyn std::io::BufRead) -> Result<Option<String>, Code> {
+    if args.iter().any(|a| a == "--key" || a.starts_with("--key=")) {
+        return Err(Code::Usage);
+    }
+    if let Some(key) = env.map(|k| k.trim().to_string()).filter(|k| !k.is_empty()) {
+        return Ok(Some(key));
+    }
+    if !args.iter().any(|a| a == "--key-stdin") {
+        return Ok(None);
+    }
+    let mut line = String::new();
+    stdin.read_line(&mut line).map_err(|_| Code::Usage)?;
+    Ok(Some(line.trim().to_string()).filter(|k| !k.is_empty()))
 }
 
 pub async fn move_to(data_dir: &Path, port: u16, id: i64, base_url: &str, key: Option<&str>) -> Result<Listed, String> {

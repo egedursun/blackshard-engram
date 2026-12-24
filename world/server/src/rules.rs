@@ -28,6 +28,14 @@ pub struct Rules {
     pub priority_app_chat: u8,
     pub priority_trigger: u8,
     pub priority_wake: u8,
+    pub priority_engram_reply: u8,
+    pub mirror_page: usize,
+    pub mirror_fetch_ms: u64,
+    pub collective_fetch_ms: u64,
+    pub collective_accept_ms: u64,
+    pub engram_file_bytes: usize,
+    pub collective_wait_s: u64,
+    pub collective_retry_ms: u64,
     pub grid_mm: u64,
     pub actor_radius_mm: u64,
     pub grid_margin_mm: u64,
@@ -58,6 +66,9 @@ pub struct Rules {
     pub retry_after_max_ms: u64,
     pub unavailable_retry_ms: [u64; 3],
     pub note_ms: u64,
+    pub hook_ack_ms: u64,
+    pub hook_ack_grace_ms: u64,
+    pub health_db_ms: u64,
     pub note_summaries: usize,
     pub page_default: usize,
     pub page_max: usize,
@@ -67,6 +78,8 @@ pub struct Rules {
     pub rename_chars: usize,
     pub file_fetch_ms: u64,
     pub file_fetch_bytes: usize,
+    pub transcribe_bytes: usize,
+    pub transcribe_ms: u64,
     pub need_full: u64,
     pub forced_below: u64,
     pub forced_below_max: u64,
@@ -171,6 +184,14 @@ pub const RULES: Rules = Rules {
     priority_app_chat: 2,
     priority_trigger: 3,
     priority_wake: 4,
+    priority_engram_reply: 1,
+    mirror_page: 100,
+    mirror_fetch_ms: 15_000,
+    collective_fetch_ms: 30_000,
+    collective_accept_ms: 30 * 60_000,
+    engram_file_bytes: 260 * 1024 * 1024,
+    collective_wait_s: 20,
+    collective_retry_ms: 5_000,
     grid_mm: 100,
     actor_radius_mm: 300,
     grid_margin_mm: 500,
@@ -201,6 +222,9 @@ pub const RULES: Rules = Rules {
     retry_after_max_ms: 120_000,
     unavailable_retry_ms: [2_000, 5_000, 15_000],
     note_ms: 1_000,
+    hook_ack_ms: 1_000,
+    hook_ack_grace_ms: 100,
+    health_db_ms: 1_000,
     note_summaries: 5,
     page_default: 20,
     page_max: 100,
@@ -210,6 +234,8 @@ pub const RULES: Rules = Rules {
     rename_chars: 200,
     file_fetch_ms: 30_000,
     file_fetch_bytes: 64 * 1024 * 1024,
+    transcribe_bytes: 25 * 1024 * 1024,
+    transcribe_ms: 120_000,
     need_full: 100,
     forced_below: 10,
     forced_below_max: 24,
@@ -390,8 +416,12 @@ pub const KEYCHAIN_USER: &str = "master-key";
 pub const SEAL_CONTEXT: &[u8] = b"engram-world/api-key";
 pub const DATA_ENV: &str = "ENGRAM_WORLD_DATA";
 pub const DB_FILE: &str = "world.db";
+pub const KEPT_BACKUPS: usize = 3;
+pub const AGE_LIMIT: u32 = 150;
 pub const ADMIN_FILE: &str = "admin.token";
 pub const ADMIN_HEADER: &str = "x-engram-world-admin";
+pub const SEC_FETCH_SITE: &str = "sec-fetch-site";
+pub const SAME_ORIGIN: &str = "same-origin";
 pub const META_JOB: &str = "blackshard/job";
 pub const PRIVATE_FILE_MODE: u32 = 0o600;
 pub const MASTER_FILE: &str = "master.key";
@@ -403,10 +433,25 @@ pub const ROBOT_HOME: &str = "robot_bay";
 pub const PLASMA_CORE: &str = "plasma_core";
 pub const EXTERNAL_MARK: &str = "__";
 pub const CODEX_PREFIX: &str = "codex_";
+pub const AGENT_TOOL_PREFIX: &str = "agent_";
 pub const RESTING_ON: [&str; 2] = ["tezgah", "sarj"];
 pub const FILES_DIR: &str = "files";
 pub const FILES_ROUTE: &str = "/api/files/";
 pub const BLACKSHARD_FILES: &str = "/v1/files/";
+pub const BLACKSHARD_CONVERSATIONS: &str = "/v1/conversations/";
+pub const BLACKSHARD_COLLECTIVE: &str = "/v1/collective/";
+pub const BLACKSHARD_EVENTS: &str = "/v1/events";
+pub const CHANGED_KIND: &str = "resource.changed";
+pub const COLLECTIVE_RESOURCE: &str = "collective";
+pub const COLLECTIVE_ROUTE: &str = "/api/collective/";
+pub const ENGRAM_FILES_ROUTE: &str = "/api/engram-files/";
+pub const CONTACT_TOOL: &str = "engram_contact";
+pub const APP_PERSON_ROLE: &str = "app_person";
+pub const CHAT_ID_MAX: usize = 128;
+pub const MICRO_PER_CREDIT: f64 = 1_000_000.0;
+pub const RATING_MIN: i64 = 1;
+pub const RATING_MAX: i64 = 5;
+pub const BLACKSHARD_TRANSCRIBE: &str = "/v1/audio/transcriptions";
 pub const SPEAKER_MAX_CHARS: usize = 80;
 pub const SELF_SOURCE: &str = "self";
 pub const NONE_AFFECTED: &str = "none";
@@ -415,6 +460,13 @@ pub const EXPIRED_KEY_CODE: &str = "expired_api_key";
 pub const BLOCKER_NO_MODEL: &str = "no_api_model";
 pub const API_SUFFIXES: [&str; 3] = ["/v1/models", "/v1", "/mcp"];
 pub const MCP_REFUSED_RECENT_MS: u64 = 60_000;
+pub const MCP_REFUSALS_KEPT: usize = 32;
+pub const INVALID_KEY_CODE: &str = "invalid_api_key";
+pub const NOT_FOUND_CODE: &str = "not_found";
+pub const KEY_CHECK_EVERY_MS: u64 = 60_000;
+pub const MOVE_KEYS_MAX: usize = 5;
+pub const VERIFY_KEYS_MAX: usize = 3;
+pub const MOVE_KEY_ENV: &str = "ENGRAM_WORLD_API_KEY";
 pub const PROFILE_PHOTO_URI: &str = "blackshard://profile/photo";
 pub const ENGRAM_DIR: &str = "engram";
 pub const ENGRAM_ROUTE: &str = "/api/engram/";
@@ -435,6 +487,8 @@ const _: () = {
     assert!(RULES.priority_chat < RULES.priority_app_chat);
     assert!(RULES.priority_app_chat < RULES.priority_trigger);
     assert!(RULES.priority_trigger < RULES.priority_wake);
+    assert!(RULES.priority_engram_reply == RULES.priority_chat && RULES.mirror_page > 0 && RULES.mirror_fetch_ms > 0);
+    assert!(RULES.collective_fetch_ms < RULES.collective_accept_ms && RULES.engram_file_bytes > RULES.attachments_total_bytes);
     assert!(RULES.liveness_dead_ms > RULES.liveness_every_ms * 2);
     assert!(RULES.screen_grace_ms > 0 && RULES.login_failures > 0);
     assert!(RULES.walk_speed_min_mms <= RULES.walk_speed_mms && RULES.walk_speed_mms <= RULES.walk_speed_max_mms);
@@ -445,7 +499,13 @@ const _: () = {
     assert!(RULES.unavailable_retry_ms[0] < RULES.unavailable_retry_ms[1] && RULES.unavailable_retry_ms[1] < RULES.unavailable_retry_ms[2]);
     assert!(RULES.attachments_total_bytes / 3 * 4 < RULES.request_body_bytes);
     assert!(RULES.page_default <= RULES.page_max && RULES.attachments_max > 0);
-    assert!(RULES.note_ms > 0 && RULES.stop_wait_ms > 0 && RULES.retry_after_default_ms <= RULES.retry_after_max_ms);
+    assert!(
+        RULES.note_ms > 0
+            && RULES.hook_ack_ms > 0
+            && RULES.health_db_ms > 0
+            && RULES.stop_wait_ms > 0
+            && RULES.retry_after_default_ms <= RULES.retry_after_max_ms
+    );
     assert!(RULES.title_chars <= RULES.rename_chars);
     assert!(RULES.label_low < RULES.label_mid && RULES.label_mid < RULES.label_high && RULES.label_high < RULES.need_full);
     assert!(RULES.forced_below <= RULES.forced_below_max && RULES.forced_below_max < RULES.label_low);

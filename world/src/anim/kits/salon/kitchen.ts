@@ -6,7 +6,7 @@ import { COUNTER_H } from "../../../items/salon";
 import { dirToWorld, toRoot, type Frame } from "../../frame";
 import { add3, body, bump, held, lerp3, spotOf, wave } from "../kit";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot, Stopped } from "../types";
-import { bow, grip, inStep, mouth, pivot, show, showFace, sm, stepTrack, turned } from "./common";
+import { bow, FADE, fadeIn, grip, inStep, mouth, own, pivot, show, showFace, sm, stepTrack, turned } from "./common";
 
 export const SYNTH = {
   glass: { x: 0.23, z: 0.195 },
@@ -86,7 +86,7 @@ function drinkEnter(s: Spot, t: number): Frame {
   const p = t >= D.reach[1] ? lerp3(atGlass, chestHold(f, D.chest), lift) : lerp3(restR(f), atGlass, reach);
   f.hands.R = grip(p, { w: t >= D.reach[1] ? 1 : reach, elbow: [-0.6, -1, -0.1], wrist: [0.1 * lift, 0, 0.3 * lift] });
   f.look = { p: glass, w: 0.8 * (1 - lift) };
-  if (t >= D.reach[1]) f.held = [held("tall_glass", null, 1, { at: glassAt(f, p) })];
+  if (t >= D.reach[1]) f.held = [held("tall_glass", null, fadeIn(t, D.reach[1]), { at: glassAt(f, p) })];
   return f;
 }
 
@@ -119,7 +119,7 @@ function drinkExit(s: Spot, t: number, info: Info): Frame {
   const p = t >= B.put[1] ? lerp3(atGlass, restR(f), off) : lerp3(chestHold(f, D.chest), atGlass, put);
   f.hands.R = grip(p, { w: 1 - off, elbow: [-0.6, -1, -0.1] });
   f.look = { p: glass, w: 0.7 * put * (1 - off) };
-  if (t < B.put[1]) f.held = [held("tall_glass", null, 1, { at: glassAt(f, p) })];
+  if (t < B.put[1]) f.held = [held("tall_glass", null, 1 - fadeIn(t, B.put[1] - FADE), { at: glassAt(f, p) })];
   return f;
 }
 
@@ -199,7 +199,7 @@ function coffeeEnter(s: Spot, t: number): Frame {
   f.hands.R = grip(p, { w, elbow: [-0.7, -1, -0.1], wrist: [-0.3 * w, 0, 0] });
   const lookAt = t < T.carry[1] ? cupBase(s, t < T.reach[1] ? "rest" : "grate") : t < T.home[0] ? button : cupBase(s, "grate");
   f.look = { p: lookAt, w: 0.8 * (1 - sm(t, T.lift[0], T.lift[1])) };
-  if (cup) f.held = [cupHeld(s, f, cup)];
+  if (cup) f.held = [cupHeld(s, f, cup, [0, 0, 0], t < T.carry[1] ? fadeIn(t, T.reach[1]) * (1 - fadeIn(t, T.carry[1] - FADE)) : fadeIn(t, T.take[1]))];
   return f;
 }
 
@@ -232,7 +232,7 @@ function coffeeExit(s: Spot, t: number, info: Info): Frame {
   const p = t >= B.put[1] ? lerp3(at, restR(f), off) : lerp3(chestHold(f, C.chest), at, put);
   f.hands.R = grip(p, { w: 1 - off, elbow: [-0.7, -1, -0.1] });
   f.look = { p: cupBase(s, "rest"), w: 0.7 * put * (1 - off) };
-  if (t < B.put[1]) f.held = [cupHeld(s, f, p)];
+  if (t < B.put[1]) f.held = [cupHeld(s, f, p, [0, 0, 0], 1 - fadeIn(t, B.put[1] - FADE))];
   return f;
 }
 
@@ -288,7 +288,7 @@ export function synthFx(live: Live) {
   const water = live.parts("synth.water");
   const tap = live.parts("glow.tap");
   const w = live.place.w - 0.02;
-  const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 1, 10), fxMat("#22d3ee", 1.1, 0.8));
+  const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 1, 10), fxMat("#22d3ee", 1.6, 0.9));
   stream.name = "fx.stream";
   stream.position.set(w / 2 - 0.16, 0, live.place.d / 2 - 0.05 - 0.06);
   live.overlay.add(stream);
@@ -302,14 +302,18 @@ export function synthFx(live: Live) {
     if (active && st.phase === "enter") {
       fill = sm(st.t, D.fill[0], D.fill[1]);
       pour = bump(st.t, D.fill[0] - 0.1, D.fill[1] + 0.05, 0.6);
-      shown = st.t < D.reach[1];
+      opacity = 1 - fadeIn(st.t, D.reach[1]);
+      shown = opacity > 0.01;
     } else if (active && st.phase === "loop") shown = false;
     else if (active && st.phase === "exit") {
       if (st.cut) {
         const had = heldWhenStopped(st.stopped, D.reach[1], D.back.put[1]);
         opacity = had ? sm(st.k, 0.7, 1) : 1;
         if (!had && st.stopped?.phase === "enter") fill = sm(st.stopped.t, D.fill[0], D.fill[1]);
-      } else shown = st.t >= D.back.put[1];
+      } else {
+        opacity = fadeIn(st.t, D.back.put[1] - FADE);
+        shown = opacity > 0.01;
+      }
     }
     for (const m of glass) show(m, shown, opacity);
     for (const m of water) show(m, shown && fill > 0.02, opacity);
@@ -324,32 +328,27 @@ export function synthFx(live: Live) {
   };
 }
 
-function own(list: THREE.Object3D[]): void {
-  for (const o of list) {
-    const m = o as THREE.Mesh;
-    if (m.isMesh && !Array.isArray(m.material)) m.material = m.material.clone();
-  }
-}
-
 type CupState = { at: "rest" | "grate"; opacity: number; shown: boolean; fill: number };
 
 export function cupState(st: Pick<FxState, "move" | "phase" | "t" | "k" | "cut" | "stopped">): CupState {
   const C = COFFEE;
   const T = C.t;
-  const placed = (t: number) => t >= T.carry[1] && t < T.take[1];
+  const placed = (t: number) => t >= T.carry[1] - FADE && t < T.take[1] + FADE;
   const idle: CupState = { at: "rest", opacity: 1, shown: true, fill: 0 };
+  const grate = (t: number): CupState => ({ at: "grate", opacity: fadeIn(t, T.carry[1] - FADE) * (1 - fadeIn(t, T.take[1])), shown: true, fill: sm(t, T.fill[0], T.fill[1]) });
   if (st.move !== "coffee" || st.phase === "idle") return idle;
   if (st.phase === "enter") {
-    if (st.t < T.reach[1]) return idle;
-    if (placed(st.t)) return { at: "grate", opacity: 1, shown: true, fill: sm(st.t, T.fill[0], T.fill[1]) };
+    if (st.t < T.reach[1] + FADE) return { ...idle, opacity: 1 - fadeIn(st.t, T.reach[1]) };
+    if (placed(st.t)) return grate(st.t);
     return { ...idle, shown: false };
   }
   if (st.phase === "loop") return { ...idle, shown: false };
-  if (!st.cut) return { ...idle, shown: st.t >= C.back.put[1] };
+  if (!st.cut) return { ...idle, opacity: fadeIn(st.t, C.back.put[1] - FADE), shown: st.t >= C.back.put[1] - FADE };
   const s = st.stopped;
   if (s && s.phase === "enter" && placed(s.t)) {
-    const out = 1 - sm(st.k, 0, 0.45);
-    return out > 0.01 ? { at: "grate", opacity: out, shown: true, fill: sm(s.t, T.fill[0], T.fill[1]) } : { at: "rest", opacity: sm(st.k, 0.55, 1), shown: true, fill: 0 };
+    const g = grate(s.t);
+    const out = g.opacity * (1 - sm(st.k, 0, 0.45));
+    return out > 0.01 ? { ...g, opacity: out } : { at: "rest", opacity: sm(st.k, 0.55, 1), shown: true, fill: 0 };
   }
   if (s && s.phase === "enter" && s.t < T.reach[1]) return idle;
   if (s && s.phase === "exit" && s.t >= C.back.put[1]) return idle;
@@ -379,7 +378,7 @@ export function coffeeFx(live: Live) {
   stream.name = "fx.coffee.stream";
   live.overlay.add(stream);
   const steam = [0, 1, 2].map(() => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 8), fxMat("#ffffff", 0.4, 0.35));
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 8), fxMat("#c4b5fd", 0.9, 0.55));
     m.name = "fx.steam";
     m.castShadow = false;
     live.overlay.add(m);

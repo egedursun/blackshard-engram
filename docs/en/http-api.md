@@ -258,7 +258,7 @@ The same server shows what happens inside BlackShard while it happens, lets a cl
 
 ### Who sees what
 
-A key that belongs to no one is the owner's own connection: it sees every conversation the app lists outside Obsidian Collective, that is the owner's own chats. Collective conversations are never visible to a key, in either direction: neither the conversations the owner started with other people's Specters (the *Outgoing* tab) nor the ones others hold with the owner's Specters, the same rule the tool hooks follow. A key that belongs to a person (**Belongs to**) or carries a name (`speaker_set`, `user`) sees only that person's conversations and the conversations it started itself. Conversations other people hold with your Specters (the *Incoming* tab), their questions and approvals and anything coming from Collective never appear in the feed, in lists or in hooks. A change that belongs to no conversation (`resource.changed` without `conversation`) always reaches the owner's own key, approval and question changes included; it reaches a key that belongs to someone only when it names nothing, or names a record that key may see, and never when it is about approvals or questions. Revoking a key ends its access at once: its MCP sessions and event streams close, a conversation stream it opened ends with `event: error` (`invalid_api_key`), a request waiting for a conversation's answer gets `401`, pushes stop and every later request gets `401`; the turns themselves go on, as when a client leaves; changing what a key belongs to or the name it carries changes what its open streams show at once.
+A key that belongs to no one is the owner's own connection: it sees every conversation the app lists outside Obsidian Collective, that is the owner's own chats. Collective conversations are never visible to a key, in either direction: neither the conversations the owner started with other people's Specters (the *Outgoing* tab) nor the ones others hold with the owner's Specters, the same rule the tool hooks follow. The one exception is a conversation a key itself opened with `engram_contact`, which only that key sees (see [A key's engram conversations](#a-keys-engram-conversations)). A key that belongs to a person (**Belongs to**) or carries a name (`speaker_set`, `user`) sees only that person's conversations and the conversations it started itself. Conversations other people hold with your Specters (the *Incoming* tab), their questions and approvals and anything coming from Collective never appear in the feed, in lists or in hooks. A change that belongs to no conversation (`resource.changed` without `conversation`) always reaches the owner's own key, approval and question changes included; it reaches a key that belongs to someone only when it names nothing, or names a record that key may see, and never when it is about approvals or questions. Revoking a key ends its access at once: its MCP sessions and event streams close, a conversation stream it opened ends with `event: error` (`invalid_api_key`), a request waiting for a conversation's answer gets `401`, pushes stop and every later request gets `401`; the turns themselves go on, as when a client leaves; changing what a key belongs to or the name it carries changes what its open streams show at once.
 
 ### The event feed
 
@@ -273,7 +273,7 @@ Every event is `{ "cursor", "at", "kind", "conversation", "data" }`. Kinds:
 | Background commands | `shell.started`, `shell.output` (live output), `shell.exited` |
 | Long tools | `tool.progress` (`draw`, `compose`, `listen_audio`) |
 | Approvals and questions | `approval.waiting`, `approval.decided`, `question.asked`, `question.answered`, `question.cancelled` |
-| Changes | `resource.changed` with `resource`: `chats`, `chat`, `tasks`, `triggers`, `artifacts`, `drawings`, `songs`, `archive`, `approvals`, `questions`, `proactive` |
+| Changes | `resource.changed` with `resource`: `chats`, `chat`, `collective` (only for the key's own engram conversations), `tasks`, `triggers`, `artifacts`, `drawings`, `songs`, `archive`, `approvals`, `questions`, `proactive` |
 | Hooks | `hook.denied` (a tool hook answered `deny`) |
 
 The feed keeps the last `feed_events` events (20,000) in memory; a cursor older than that answers `gap: true`. Long texts are cut at `feed_text_chars`; the whole message is always readable with the read endpoints.
@@ -296,6 +296,27 @@ The feed keeps the last `feed_events` events (20,000) in memory; a cursor older 
 | `GET /v1/state/{kind}?offset=&limit=` | `chats`, `tasks`, `triggers` (without the webhook secret), `artifacts`, `drawings`, `songs`, `archive`, `approvals`, `questions`, `proactive`. |
 
 Every list pages with `offset`/`next_offset` (at most `serve_page`, 200, per page; default `resource_page`, 100). Reads don't count against a key's request limit; writes do.
+
+### A key's engram conversations
+
+When `engram_contact` is called from the API or MCP, or by a helper of a job a key started, the reply does not land in the key's work conversation. BlackShard keeps a separate conversation bound to that key (the key, the name it carries and the person it belongs to are written on it, as for `POST /v1/conversations`). The tool's result keeps its fields and adds `chat_id`, that conversation's id. Without `conversation` the key's latest conversation with that person goes on; `new: true` starts a fresh one; a `conversation` that belongs to another key, or to an app chat, is refused (nothing is sent and nothing is held). Conversations made this way before keys were written on them stay in the app and are never continued.
+
+Only the key that made such a conversation sees it: `GET /v1/conversations/{chat_id}`, its messages and its events. The owner's own key does not see another key's, and incoming Specter conversations and app chats stay out of every key's reach. Messages carry `content.origin.kind`: `collective_reply` (the person's reply: `text`, `attachments`, `origin.name`, `origin.offer` when it carries an offer, `origin.delivers` when it delivers one), `collective_offer` (an offer's state changed: `origin.offer`, `origin.state`, `origin.cause`), `collective_dropped` (the message didn't reach them: `origin.reason`), `collective_notice` (a short note) and `remote_contact` (the client's own `engram_contact` call). The clone's reaction is an ordinary `assistant` message. A reply or a note that arrives while the clone is still working in that conversation waits and runs in its own turn when the turn ends, in the order they came.
+
+| Endpoint | What it does |
+|---|---|
+| `GET /v1/collective/conversations/{chat_id}` | `{ conversations: [{ thread, person, messages }], owner, specters }`: the threads in that conversation, the person and every message with its delivery state, cost and rating, as the app shows them. `owner` is `true` for the owner's own key. `specters` maps each of the person's Specter ids to its `kind` and `name`, as Collective shows them (looked up at most every `collective_names_seconds`, 600; empty when Collective can't be reached). |
+| `GET /v1/collective/offers?conversation={chat_id}` | `{ offers }`: the offers made in that conversation. |
+| `POST /v1/collective/offers/{id}/accept` | Accept an open offer, as the person would in the app. A price above the pay-without-asking limit waits for the owner's approval in the app (it shows in `GET /v1/approvals` for that conversation); denied, it answers `409` `denied`. `{ offer }`. |
+| `POST /v1/collective/offers/{id}/decline` | Decline an open offer. `{ offer }`. |
+| `POST /v1/collective/messages/{id}/rate` | `{ "score": 1..5 }`: rate a reply. `{ message }`. |
+| `POST /v1/collective/messages/{id}/cancel` | Cancel a message that is still waiting; what was held comes back. `{ message }`. |
+| `GET /v1/collective/letters/{chat_id}` | `{ letters }`: the person's kept letters in that conversation, for a report. |
+| `POST /v1/collective/report` | `{ conversation, peer, category, email, text, letters }`: report the person of that conversation to Obsidian Collective. `{ reference, verified }`. |
+| `POST /v1/collective/people/{peer}/block` | `{ "blocked": bool }`: block or unblock someone. Only the owner's own key; any other key gets `403` `owner_only`. |
+| `GET /v1/collective/settings` | `{ payLimitMicro }`: the pay-without-asking limit, read-only. Only the owner's own key. |
+
+Each of these answers `404` for another key's conversation, an incoming Specter conversation, an app chat or an unknown id. A change in such a conversation (delivery, offer, rating) comes to its key as `resource.changed` with `resource: "collective"` and that `conversation`; no other key ever hears of it. `GET /v1/files/{id}.{ext}` with that key returns a file the person sent in a reply in that conversation (the attachment's `id`); any other key gets `404`.
 
 ### MCP
 

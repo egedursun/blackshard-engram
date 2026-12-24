@@ -186,10 +186,11 @@ pub fn idle(conn: &Connection, world: i64, cutoff: i64, limit: usize) -> Sql<Vec
 }
 
 const ROBOTS: (&str, &str) = ("Robotlar", "Robots");
+const COLLECTIVE: &str = "Obsidian Collective";
 
 pub fn kept(m: &MessageView) -> bool {
     match (m.role, m.status) {
-        (Role::Person | Role::Robots, MessageStatus::Done) => true,
+        (Role::Person | Role::Robots | Role::Engram | Role::Notice, MessageStatus::Done) => true,
         (Role::Agent, MessageStatus::Done | MessageStatus::Silent) => true,
         (Role::Agent, MessageStatus::Partial) => !m.text.trim().is_empty(),
         _ => false,
@@ -263,6 +264,10 @@ pub fn day_label(ms: i64, lang: Lang) -> String {
 pub fn message_body(m: &MessageView, lang: Lang) -> Option<String> {
     match m.role {
         Role::Robots => (!m.text.trim().is_empty()).then(|| m.text.trim().to_string()),
+        Role::Engram | Role::Notice => {
+            let text = crate::mirror::model_text(m, lang);
+            (!text.trim().is_empty()).then(|| text.trim().to_string())
+        }
         Role::Person => {
             let names: Vec<&str> = m.attachments.iter().map(|a| a.name.as_str()).collect();
             let shown = if names.is_empty() {
@@ -296,6 +301,13 @@ pub fn transcript(messages: &[MessageView], person: &str, persona: &str, after: 
             let who = match m.role {
                 Role::Person => person,
                 Role::Robots => lang.pick(ROBOTS),
+                Role::Engram => m
+                    .collective
+                    .as_ref()
+                    .and_then(|c| c.name.as_deref())
+                    .filter(|n| !n.trim().is_empty())
+                    .unwrap_or(COLLECTIVE),
+                Role::Notice => COLLECTIVE,
                 Role::Agent => persona,
             };
             message_body(m, lang).map(|body| format!("[{}] {who}: {body}", local_minute(m.created_at)))
@@ -503,9 +515,10 @@ impl App {
         let world_now = self.world_of_job(&world_job).unwrap_or(world);
         let _ = self.finish_job(world_now, &world_job, status, None, true);
         self.take_pending(&world_job);
-        if let Streamed::Refused { status, .. } = &streamed {
+        if let Streamed::Refused { status, code, .. } = &streamed {
             if *status == reqwest::StatusCode::UNAUTHORIZED {
-                self.invalidate_key(key_row);
+                let reason = self.key_refused(connection_id, &key, code.as_deref()).await;
+                self.invalidate_key_for(key_row, reason);
             }
         }
         self.note("answered", &[("job", Field::Id(&world_job)), ("status", Field::Word(status))]);
@@ -682,7 +695,7 @@ impl App {
 
     pub fn after_turn(self: &Arc<Self>, conversation: i64) {
         let app = Arc::clone(self);
-        tokio::spawn(async move { app.keep_memory(conversation).await });
+        crate::app::spawn_off(async move { app.keep_memory(conversation).await });
     }
 
     pub async fn memory_sweep(self: &Arc<Self>) {
@@ -709,7 +722,7 @@ impl App {
 }
 
 pub fn sweep(app: Arc<App>) {
-    tokio::spawn(async move {
+    crate::app::spawn_off(async move {
         let every = Duration::from_millis(app.rules.summary_sweep_ms);
         loop {
             tokio::time::sleep(every).await;
@@ -740,6 +753,8 @@ mod tests {
             usage: None,
             took_ms: None,
             origin_title: None,
+            collective: None,
+            robots: None,
         }
     }
 

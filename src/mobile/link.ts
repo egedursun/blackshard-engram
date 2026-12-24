@@ -37,8 +37,8 @@ export interface Pairing {
 
 export interface Ticket {
   v: number;
-  p: string;
-  n: string;
+  p?: string;
+  n?: string;
   k: string;
   c: string;
   o: number;
@@ -107,7 +107,109 @@ function writeStore(name: string, value: string | null): void {
   }
 }
 
+const CHUNK = 7;
+const WIDTHS = [0, 3, 5, 8, 10, 13, 15, 17];
+const MANAGED = 1;
+const P2P = [0xa5, 0x03];
+const CERTHASH = [0xd2, 0x03];
+const IP4 = 0x04;
+const IP6 = 0x29;
+
+function undigits(text: string): Uint8Array | null {
+  const out: number[] = [];
+  for (let at = 0; at < text.length; ) {
+    const width = Math.min(WIDTHS[CHUNK], text.length - at);
+    const count = WIDTHS.indexOf(width);
+    if (count <= 0) return null;
+    let value = BigInt(text.slice(at, at + width));
+    if (value >> BigInt(8 * count) !== 0n) return null;
+    const chunk: number[] = [];
+    for (let i = 0; i < count; i++) {
+      chunk.unshift(Number(value & 0xffn));
+      value >>= 8n;
+    }
+    out.push(...chunk);
+    at += width;
+  }
+  return Uint8Array.from(out);
+}
+
+function component(head: number[], bytes: Uint8Array, sized: boolean): string {
+  const value = multiaddr(Uint8Array.from([...head, ...(sized ? [bytes.length] : []), ...bytes])).getComponents()[0]?.value;
+  if (!value) throw new Error("empty");
+  return value;
+}
+
+class Fields {
+  private at = 0;
+
+  constructor(private readonly bytes: Uint8Array) {}
+
+  get done(): boolean {
+    return this.at === this.bytes.length;
+  }
+
+  take(count: number): Uint8Array {
+    if (this.at + count > this.bytes.length) throw new Error("short");
+    const out = this.bytes.subarray(this.at, this.at + count);
+    this.at += count;
+    return out;
+  }
+
+  field(): Uint8Array {
+    return this.take(this.take(1)[0]);
+  }
+
+  fields(): Uint8Array[] {
+    return Array.from({ length: this.take(1)[0] }, () => this.field());
+  }
+
+  text(): string {
+    return new TextDecoder("utf-8", { fatal: true }).decode(this.field());
+  }
+}
+
+function compactTicket(code: string): Ticket | null {
+  const bytes = undigits(code);
+  if (!bytes) return null;
+  try {
+    const read = new Fields(bytes);
+    const flags = read.take(1)[0];
+    const peer = read.field();
+    const certhash = read.field();
+    const [high, low] = read.take(2);
+    const port = (high << 8) | low;
+    const token = toBase64(read.field()).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    const ips = read.fields().map((ip) => {
+      if (ip.length !== 4 && ip.length !== 16) throw new Error("ip");
+      return component([ip.length === 4 ? IP4 : IP6], ip, false);
+    });
+    const relays = read.fields().map((relay) => multiaddr(relay).toString());
+    const stun = read.fields().map((s) => new TextDecoder("utf-8", { fatal: true }).decode(s));
+    const collective = read.text();
+    const tunnel = read.text();
+    if (!read.done || peer.length === 0 || certhash.length === 0 || token.length === 0) return null;
+    return {
+      v: 2,
+      k: component(P2P, peer, true),
+      c: component(CERTHASH, certhash, true),
+      o: port,
+      i: ips,
+      t: token,
+      m: flags & MANAGED ? "managed" : "local",
+      ...(relays.length > 0 && { r: relays }),
+      ...(stun.length > 0 && { s: stun }),
+      ...(collective && { x: collective }),
+      ...(tunnel && { w: tunnel }),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function ticketFrom(hash: string): Ticket | null {
+  const compact = /#2(\d+)$/.exec(hash.trim());
+  if (compact) return compactTicket(compact[1]);
   const match = /[#&]p=([A-Za-z0-9_-]+)/.exec(hash);
   if (!match) return null;
   try {

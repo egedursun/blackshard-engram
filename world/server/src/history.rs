@@ -173,6 +173,8 @@ fn message_json(m: &crate::protocol::MessageView, title: &str, origin: Option<&s
             crate::protocol::Role::Person => "person",
             crate::protocol::Role::Agent => "agent",
             crate::protocol::Role::Robots => "robots",
+            crate::protocol::Role::Engram => "engram",
+            crate::protocol::Role::Notice => "notice",
         },
         "status": m.status.as_str(),
         "text": m.text,
@@ -188,7 +190,7 @@ fn message_rows(conn: &Connection, sql: &str, args: &[SqlValue]) -> Sql<Vec<Valu
     let mut stmt = conn.prepare(sql)?;
     let rows = stmt.query_map(params_from_iter(args.iter()), |r| {
         let view = message_of(r)?;
-        let title: String = r.get(12)?;
+        let title: String = r.get(13)?;
         let origin = view.origin.clone();
         Ok((view, title, origin))
     })?;

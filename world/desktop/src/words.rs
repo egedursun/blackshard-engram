@@ -1,6 +1,10 @@
+use std::sync::atomic::{AtomicU8, Ordering};
+
 use engram_world_server::text::{text, Code};
 
 use crate::server::{Failure, PORT_ENV};
+
+static CHOSEN: AtomicU8 = AtomicU8::new(0);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lang {
@@ -17,7 +21,36 @@ impl Lang {
     }
 
     pub fn current() -> Lang {
+        Lang::chosen().unwrap_or_else(Lang::system)
+    }
+
+    pub fn system() -> Lang {
         Lang::from_locales(sys_locale::get_locales().collect::<Vec<_>>().iter().map(String::as_str))
+    }
+
+    pub fn parse(value: &str) -> Option<Lang> {
+        match value.trim() {
+            "tr" => Some(Lang::Tr),
+            "en" => Some(Lang::En),
+            _ => None,
+        }
+    }
+
+    pub fn chosen() -> Option<Lang> {
+        match CHOSEN.load(Ordering::SeqCst) {
+            1 => Some(Lang::Tr),
+            2 => Some(Lang::En),
+            _ => None,
+        }
+    }
+
+    pub fn choose(lang: Option<Lang>) {
+        let code = match lang {
+            Some(Lang::Tr) => 1,
+            Some(Lang::En) => 2,
+            None => 0,
+        };
+        CHOSEN.store(code, Ordering::SeqCst);
     }
 
     pub fn from_locales<'a>(locales: impl IntoIterator<Item = &'a str>) -> Lang {
@@ -168,6 +201,13 @@ impl Lang {
         }
     }
 
+    pub fn saved_hint(self, name: &str, macos: bool) -> String {
+        match self {
+            Lang::Tr => format!("{} Tıkla: {}.", self.saved(name), self.reveal(macos)),
+            Lang::En => format!("{} Click: {}.", self.saved(name), self.reveal(macos)),
+        }
+    }
+
     pub fn saved_title(self) -> &'static str {
         match self {
             Lang::Tr => "İndirme tamamlandı",
@@ -175,12 +215,28 @@ impl Lang {
         }
     }
 
-    pub fn notice_title(self, origin: &str) -> &'static str {
-        match (self, origin) {
-            (Lang::Tr, "wake") => "Ajan yazdı",
-            (Lang::En, "wake") => "The agent wrote",
-            (Lang::Tr, _) => "Bir tetikleyici cevaplandı",
-            (Lang::En, _) => "A trigger was answered",
+    pub fn notice_title(self, engram: &str, kind: crate::notices::Kind) -> String {
+        let engram = engram.trim();
+        if !engram.is_empty() {
+            return engram.to_string();
+        }
+        match (self, kind) {
+            (Lang::Tr, crate::notices::Kind::Wrote) => "Ajan yazdı".into(),
+            (Lang::En, crate::notices::Kind::Wrote) => "The agent wrote".into(),
+            _ => crate::shell::TITLE.into(),
+        }
+    }
+
+    pub fn notice_body(self, kind: crate::notices::Kind, title: Option<&str>, body: &str) -> String {
+        use crate::notices::Kind;
+        match (self, kind, title.map(str::trim).filter(|t| !t.is_empty())) {
+            (Lang::Tr, Kind::Trigger, Some(t)) => format!("\u{201c}{t}\u{201d} tetikleyicisi: {body}"),
+            (Lang::En, Kind::Trigger, Some(t)) => format!("Trigger \u{201c}{t}\u{201d}: {body}"),
+            (Lang::Tr, Kind::Trigger, None) => format!("Tetikleyici: {body}"),
+            (Lang::En, Kind::Trigger, None) => format!("Trigger: {body}"),
+            (Lang::Tr, Kind::Robots, _) => format!("Robotlar raporladı: {body}"),
+            (Lang::En, Kind::Robots, _) => format!("The robots reported: {body}"),
+            _ => body.to_string(),
         }
     }
 
@@ -285,6 +341,13 @@ impl Lang {
         }
     }
 
+    pub fn update_downloading(self) -> &'static str {
+        match self {
+            Lang::Tr => "Güncelleme indiriliyor. Kurulunca Engram World yeniden başlar.",
+            Lang::En => "Downloading the update. Engram World restarts once it is installed.",
+        }
+    }
+
     pub fn update_later(self) -> &'static str {
         match self {
             Lang::Tr => "Sonra",
@@ -310,13 +373,6 @@ impl Lang {
         match self {
             Lang::Tr => format!("\u{201c}{name}\u{201d} indirilemedi."),
             Lang::En => format!("\u{201c}{name}\u{201d} could not be downloaded."),
-        }
-    }
-
-    pub fn show_in_folder(self) -> &'static str {
-        match self {
-            Lang::Tr => "Klasörde göster",
-            Lang::En => "Show in folder",
         }
     }
 
@@ -356,6 +412,7 @@ impl Lang {
             ),
             (_, Failure::Listen(detail)) => format!("{}\n{detail}", pick(Code::Internal)),
             (_, Failure::Storage(detail)) => format!("{}\n{detail}", pick(Code::Storage)),
+            (_, Failure::Keychain(detail)) if *detail == engram_world_server::vault::lost() => format!("{}\n{}", pick(Code::Keychain), pick(Code::KeychainLost)),
             (_, Failure::Keychain(detail)) => format!("{}\n{detail}", pick(Code::Keychain)),
         }
     }

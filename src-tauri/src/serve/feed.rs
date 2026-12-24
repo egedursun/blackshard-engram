@@ -154,6 +154,10 @@ pub fn of(profile: &str) -> Arc<Feed> {
     Arc::clone(lock(feeds()).entry(profile.to_string()).or_default())
 }
 
+pub fn collective_changed(profile: &str, session: &str) {
+    of(profile).changed("collective", None, Some(session.to_string()));
+}
+
 struct Tracked {
     profile: String,
     conversation: Option<String>,

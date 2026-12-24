@@ -5,7 +5,9 @@ import { Brush, FilePen, FilePlus2, FileSearch, Globe, Library, MessageCircleQue
 import type { ActivityRecord, AttachmentView } from "../protocol";
 import { ArtifactCard, artifactsOf, type ArtifactStep } from "../ui/chat/artifact";
 import { citationsOf, CiteProvider, Sources } from "../ui/chat/sources";
+import { EngramFrames, FRAME_TOOLS } from "../ui/chat/engram/frames";
 import { Crew, MadePending } from "./made";
+import { Contacts } from "./collective";
 import { AudioPlayer, ChatImage, FileCard, MadeMetaProvider, VideoCard, type MadeMeta } from "../ui/chat/media";
 import { ReadableWords, Trace, type TraceStep } from "../ui/chat/trace";
 import { keyLabel, valueLabel } from "./words";
@@ -114,7 +116,7 @@ function useSteps(job: string, live: boolean) {
 const ARTIFACT_TOOLS = ["artifact_create", "artifact_str_replace", "artifact_insert"];
 const WEB_TOOLS = ["web_search", "web_fetch"];
 const MADE_TOOLS = ["draw", "compose"];
-const WHOLE = [...ARTIFACT_TOOLS, ...WEB_TOOLS, ...MADE_TOOLS];
+const WHOLE = [...ARTIFACT_TOOLS, ...WEB_TOOLS, ...MADE_TOOLS, ...FRAME_TOOLS];
 
 function parseObject(text: string | null): Record<string, unknown> {
   if (!text) return {};
@@ -203,6 +205,7 @@ export const AgentWork = memo(function AgentWork({ job, live, text = "", childre
         input: r.input,
         result: r.result,
         shortened: r.shortened,
+        summary: r.summary ?? null,
         icon: toolIcon(r.name),
       })),
     [records, lang],
@@ -217,6 +220,7 @@ export const AgentWork = memo(function AgentWork({ job, live, text = "", childre
       <ReadableWords keyLabel={keyLabel(lang)} valueLabel={valueLabel(lang)}>
         <Trace steps={steps} live={live} load={load} error={error && !records} />
       </ReadableWords>
+      <EngramFrames steps={whole} />
       {robots && <Crew job={job} live={live} />}
       {pending.map((r) => (
         <MadePending key={r.id} job={job} record={r} />
@@ -226,6 +230,7 @@ export const AgentWork = memo(function AgentWork({ job, live, text = "", childre
       </MadeMetaProvider>
       {!live && <Sources list={cites.list} />}
       <Artifacts records={whole} loading={loading} live={live} />
+      <Contacts records={records ?? []} />
     </>
   );
 });

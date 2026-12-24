@@ -116,7 +116,7 @@ export function ReportButton({ name, peer }: { name: string; peer: string }) {
                           <li key={letter.id}>
                             <label className={cn("flex gap-3 rounded-xl px-3.5 py-3 ring-1 ring-inset transition-colors", letter.signed ? "cursor-pointer" : "cursor-not-allowed opacity-60", on ? "bg-brand-violet/[0.08] ring-brand-violet/40" : "bg-card/40 ring-border/60")}>
                               <input type="checkbox" className="peer sr-only" disabled={!letter.signed} checked={on} onChange={() => toggle(letter.id)} />
-                              <span aria-hidden="true" className={cn("mt-0.5 grid size-[18px] shrink-0 place-items-center rounded-[5px] border-2 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring", on ? "border-brand-violet bg-brand-violet text-white" : "border-muted-foreground/60 bg-transparent")}>
+                              <span aria-hidden="true" className={cn("mt-0.5 grid size-[18px] shrink-0 place-items-center rounded-[5px] border-2 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring", on ? "border-primary-from bg-primary-from text-primary-foreground" : "border-muted-foreground/60 bg-transparent")}>
                                 {on && <Check className="size-3.5" strokeWidth={3} />}
                               </span>
                               <span className="min-w-0 flex-1 space-y-1">

@@ -1,5 +1,5 @@
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock as Content, Implementation, ListToolsResult, PaginatedRequestParams,
@@ -132,7 +132,7 @@ pub fn tools() -> Vec<Tool> {
         Tool::new(
             INFO,
             "Hook protocol version of this world.",
-            schema(json!({ "type": "object", "properties": {} })),
+            schema(json!({ "type": "object", "properties": { "protocol": { "type": "integer" } } })),
         ),
         Tool::new(JOB_START, "A BlackShard job is starting.", schema(event_schema(json!({}), &[]))),
         Tool::new(
@@ -185,6 +185,10 @@ fn decision(reply: Reply, lang: Lang) -> Value {
 
 impl App {
     pub async fn call(self: &Arc<Self>, connection_id: i64, tool: &str, args: Value, meta: Option<Value>) -> CallToolResult {
+        if (tool == INFO || EVENTS.contains(&tool)) && self.link(connection_id).is_some_and(|l| !l.linked) {
+            self.hook_contact(connection_id, false);
+            self.mirror_connection(connection_id);
+        }
         if tool == INFO {
             self.hook_contact(connection_id, false);
             self.hook_version(connection_id, args.get("protocol").and_then(Value::as_u64));
@@ -215,12 +219,43 @@ impl App {
 
     async fn hook(self: &Arc<Self>, connection_id: i64, tool: &str, args: &Value) -> Result<Value, Code> {
         let envelope: Envelope = serde_json::from_value(args.clone()).map_err(|_| Code::BadRequest)?;
+        let key = format!("{connection_id}:{}", envelope.event_id);
+        let _forget = Forget { app: self, key: &key };
+        let held = self.event_lock(&key).lock_owned().await;
+        let wait = if tool == JOB_START { self.rules.note_ms } else { self.rules.hook_ack_ms };
+        let deadline = tokio::time::Instant::now() + Duration::from_millis(wait);
+        if tool == TOOL_START {
+            return self.answer_event(connection_id, tool, envelope, args, held, deadline).await;
+        }
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        let (app, owned, args, job) = (Arc::clone(self), tool.to_string(), args.clone(), envelope.job.id.clone());
+        let forget = key.clone();
+        crate::app::spawn_off(async move {
+            let answer = app.answer_event(connection_id, &owned, envelope, &args, held, deadline).await;
+            app.forget_lock(&forget);
+            let _ = tx.send(answer);
+        });
+        match tokio::time::timeout_at(deadline + Duration::from_millis(self.rules.hook_ack_grace_ms), rx).await {
+            Ok(Ok(answer)) => answer,
+            Ok(Err(_)) => Err(Code::Internal),
+            Err(_) => {
+                self.note("hook_late", &[("tool", Field::Word(word(tool))), ("job", Field::Id(&job))]);
+                Ok(if tool == JOB_START { json!({ "note": "" }) } else { json!({}) })
+            }
+        }
+    }
+
+    async fn answer_event(
+        self: &Arc<Self>,
+        connection_id: i64,
+        tool: &str,
+        envelope: Envelope,
+        args: &Value,
+        held: tokio::sync::OwnedMutexGuard<()>,
+        deadline: tokio::time::Instant,
+    ) -> Result<Value, Code> {
         self.hook_contact(connection_id, true);
         let started = Instant::now();
-        let key = format!("{connection_id}:{}", envelope.event_id);
-        let gate = self.event_lock(&key);
-        let _forget = Forget { app: self, key: &key };
-        let held = gate.lock().await;
         let earlier = store::event_answer(&self.db(), connection_id, &envelope.event_id).map_err(|_| Code::Storage)?;
         if let Some(earlier) = earlier {
             drop(held);
@@ -234,15 +269,19 @@ impl App {
             );
             return serde_json::from_str(&earlier).map_err(|_| Code::Internal);
         }
-        if tool != JOB_END {
-            self.robot_revive(connection_id, &envelope.job).map_err(|_| Code::Storage)?;
-        }
-        let answer = if tool == TOOL_START {
-            self.tool_start(connection_id, &envelope, args).await
+        let answer = if tool == JOB_START {
+            self.job_start(connection_id, &envelope.job, deadline).await?
         } else {
-            self.process(connection_id, tool, &envelope, args)
-        }
-        .map_err(|_| Code::Storage)?;
+            if tool != JOB_END {
+                self.robot_revive(connection_id, &envelope.job).map_err(|_| Code::Storage)?;
+            }
+            if tool == TOOL_START {
+                self.tool_start(connection_id, &envelope, args).await
+            } else {
+                self.process(connection_id, tool, &envelope, args)
+            }
+            .map_err(|_| Code::Storage)?
+        };
         store::save_event(&self.db(), &envelope.event_id, connection_id, tool, &answer.to_string()).map_err(|_| Code::Storage)?;
         drop(held);
         self.note(
@@ -257,17 +296,42 @@ impl App {
         Ok(answer)
     }
 
+    pub async fn job_start(self: &Arc<Self>, connection_id: i64, wire: &WireJob, deadline: tokio::time::Instant) -> Result<Value, Code> {
+        let (app, owned) = (Arc::clone(self), wire.clone());
+        let mut ready = tokio::task::spawn_blocking(move || {
+            app.robot_revive(connection_id, &owned)?;
+            app.ensure_job(connection_id, &owned)
+        });
+        let job = match tokio::time::timeout_at(deadline, &mut ready).await {
+            Ok(Ok(found)) => found.map_err(|_| Code::Storage)?,
+            Ok(Err(_)) => return Err(Code::Internal),
+            Err(_) => {
+                self.note("job_start_late", &[("job", Field::Id(&wire.id))]);
+                None
+            }
+        };
+        if let Some(conversation) = job.as_ref().and_then(|j| store::job_conversation(&self.db(), j).ok().flatten()) {
+            self.mirror_conversation(conversation);
+        }
+        let note = match job {
+            Some(job) => self.note_for(&job, deadline).await,
+            None => String::new(),
+        };
+        Ok(json!({ "note": note }))
+    }
+
     fn process(self: &Arc<Self>, connection_id: i64, tool: &str, envelope: &Envelope, args: &Value) -> rusqlite::Result<Value> {
         let job = self.ensure_job(connection_id, &envelope.job)?;
         let part: Option<ToolPart> = args.get("tool").and_then(|t| serde_json::from_value(t.clone()).ok());
         match tool {
-            JOB_START => Ok(json!({ "note": job.as_ref().map(|j| self.note_for(j)).unwrap_or_default() })),
             TOOL_END => {
                 if let (Some(job), Some(part)) = (&job, &part) {
                     if let Some(call_id) = &part.call_id {
                         let status = part.status.as_deref().unwrap_or("done");
                         let result = part.result.as_deref().unwrap_or("");
+                        let since = self.engram_since(job, call_id);
                         store::end_activity(&self.db(), &job.id, call_id, status, result)?;
+                        self.contact_ended(job, &part.name, status, result, since);
                         self.emit_step(&job.id, call_id);
                         self.body_tool_end(job.world_id, &job.id, call_id, &part.name, status, result);
                         self.route_reach(job, call_id, &part.name, status);
@@ -300,6 +364,10 @@ impl App {
                         self.route_trigger(job, status, final_text);
                     }
                     self.robot_ended(job, status, final_text, event_ms(envelope.at.as_deref()))?;
+                    let conversation = store::job_conversation(&self.db(), job)?;
+                    if let Some(conversation) = conversation {
+                        self.mirror_conversation(conversation);
+                    }
                 }
                 Ok(json!({}))
             }
@@ -406,7 +474,18 @@ impl App {
         if let Some(job) = store::job_by_blackshard(&self.db(), connection_id, &wire.id)? {
             return Ok(Some(job));
         }
-        let plan = mapping::plan(wire, |world_job| self.pending_kind(connection_id, world_job));
+        let engram = match (wire.source.as_str(), wire.conversation_id.as_deref()) {
+            ("chat", Some(chat)) => crate::mirror::chat_on_connection(&self.db(), connection_id, chat)?,
+            _ => None,
+        };
+        let plan = match &engram {
+            Some(row) => mapping::Plan {
+                kind: JobKind::EngramReply,
+                who: Who::Engram(row.world_id),
+                parent: None,
+            },
+            None => mapping::plan(wire, |world_job| self.pending_kind(connection_id, world_job)),
+        };
         let ours = match &plan.who {
             Who::Ours(world_job) => self.pending(world_job).map(|p| (world_job.clone(), p)),
             _ => None,
@@ -427,6 +506,7 @@ impl App {
             Who::Person(person) => store::world_by_person(&db, connection_id, person)?,
             Who::Key(key_id) => store::key_by_blackshard(&db, connection_id, key_id)?.map(|k| k.world_id),
             Who::Profile => store::app_chats_world(&db, connection_id)?,
+            Who::Engram(world) => Some(*world),
             Who::Nobody => None,
         };
         let Some(world_id) = world else {
@@ -465,7 +545,7 @@ impl App {
                         run_id: helper.run_id.as_deref(),
                         helper_index: helper.index,
                         title: title.as_deref(),
-                        conversation_id: None,
+                        conversation_id: engram.as_ref().map(|r| r.conversation_id),
                     },
                 )?;
                 if !inserted {
@@ -534,6 +614,9 @@ impl ServerHandler for Mcp {
             .and_then(|m| serde_json::to_value(m).ok())
             .filter(|m| m.get(META_JOB).is_some())
             .or_else(|| serde_json::to_value(&context.meta).ok());
-        Ok(self.app.call(connection.0, &request.name, args, meta).await.into())
+        let app = Arc::clone(&self.app);
+        Ok(crate::app::off_worker(async move { app.call(connection.0, &request.name, args, meta).await })
+            .await
+            .into())
     }
 }

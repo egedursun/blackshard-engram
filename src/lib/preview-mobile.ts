@@ -30,7 +30,7 @@ function previewQr(): string {
       if (fixed === 1 || (fixed === -1 && random() > 0.52)) cells += `M${x} ${y}h1v1h-1z`;
     }
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges"><path fill="#000" d="${cells}"/></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 ${size + 8} ${size + 8}" shape-rendering="crispEdges"><path fill="#000" d="${cells}"/></svg>`;
 }
 
 function devices() {

@@ -25,6 +25,8 @@ mod tests;
 #[cfg(test)]
 mod offer_tests;
 #[cfg(test)]
+mod key_tests;
+#[cfg(test)]
 pub mod testkit;
 
 use std::collections::HashMap;
@@ -40,6 +42,17 @@ pub const LOCAL_DIR: &str = "sync";
 pub const SYNC_EVENT: &str = "collective://sync";
 pub const SYNC_EVERY_MS: i64 = crate::rules::LOCAL.sync_every_ms();
 pub const MANIFEST_FORMAT: u16 = 1;
+
+pub fn changed_in(data: &crate::user_data::UserData, sessions: &[&str]) {
+    let Ok(conn) = data.conn() else { return };
+    let mut told: Vec<&str> = Vec::new();
+    for session in sessions.iter().copied().filter(|s| !s.is_empty()) {
+        if !told.contains(&session) && crate::serve::store::chat_owner(&conn, session).is_some() && crate::serve::surface::engram_chat(&conn, session) {
+            crate::serve::feed::collective_changed(&data.profile_id, session);
+            told.push(session);
+        }
+    }
+}
 
 pub fn random<const N: usize>() -> [u8; N] {
     use chacha20poly1305::aead::{rand_core::RngCore, OsRng};
@@ -407,6 +420,7 @@ pub fn spawn_scheduler<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
             for runtime in state.open_runtimes() {
                 let profile = runtime.data.profile_id.clone();
                 let local = load(&state, &profile);
+                turns::resume(&app, &runtime.data);
                 if local.started {
                     online::ensure(&app, &profile);
                     if !local.dropped_pending.is_empty() || runtime.data.conn().ok().and_then(|c| offers::pending_deliveries(&c).ok()).is_some_and(|d| !d.is_empty()) {

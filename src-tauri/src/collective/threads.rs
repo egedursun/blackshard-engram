@@ -82,17 +82,17 @@ pub fn add_thread(conn: &Connection, thread: &Thread) -> AppResult<()> {
     Ok(())
 }
 
-pub fn keep_letter(conn: &Connection, letter_id: &str, message: &str, sender: &str, letter: &super::letters::Letter, now: i64) -> AppResult<()> {
+pub fn keep_letter(conn: &Connection, letter_id: &str, message: &str, sender: &str, letter: &super::letters::Letter, now: i64) -> AppResult<bool> {
     let (text, files, signature) = match letter.proof(letter_id, sender) {
         Some(proof) => (proof.text, proof.files, Some(proof.signature)),
         None => (letter.head.text.clone(), letter.digests(), None),
     };
     let files = serde_json::to_string(&files).map_err(|e| crate::error::AppError::Internal(e.to_string()))?;
-    conn.execute(
+    let added = conn.execute(
         "INSERT OR IGNORE INTO collective_letters (id, message, sender, text, files, signature, received_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
         params![letter_id, message, sender, text, files, signature, now],
     )?;
-    Ok(())
+    Ok(added > 0)
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
@@ -112,6 +112,10 @@ pub fn letters_from(conn: &Connection, sender: &str) -> AppResult<Vec<KeptLetter
         Ok(KeptLetter { id: r.get(0)?, text: r.get(1)?, files: serde_json::from_str(&files).unwrap_or_default(), signed: r.get(3)?, received_at: r.get(4)? })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
+}
+
+pub fn letters_in(conn: &Connection, sender: &str, session: &str) -> AppResult<Vec<KeptLetter>> {
+    Ok(letters_from(conn, sender)?.into_iter().filter(|l| conn.query_row("SELECT EXISTS (SELECT 1 FROM collective_letters c JOIN collective_messages m ON m.id = c.message WHERE c.id = ?1 AND m.session_id = ?2)", params![l.id, session], |r| r.get::<_, bool>(0)).unwrap_or(false)).collect())
 }
 
 pub fn proofs(conn: &Connection, sender: &str, ids: &[String]) -> AppResult<Vec<collective_protocol::letters::LetterProof>> {

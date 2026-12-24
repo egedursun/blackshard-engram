@@ -5,10 +5,12 @@ pub mod blackshard;
 pub mod body;
 pub mod chat;
 pub mod cli;
+pub mod collective;
 pub mod continuity;
 pub mod conversations;
 pub mod crew;
 pub mod db;
+pub mod dictation;
 #[cfg(all(feature = "e2e", not(test)))]
 #[path = "testkit/fake.rs"]
 pub mod fake;
@@ -26,6 +28,7 @@ pub mod mapping;
 pub mod memory;
 pub mod messages;
 pub mod metrics;
+pub mod mirror;
 pub mod needs;
 pub mod note;
 pub mod path;
@@ -33,6 +36,7 @@ pub mod prefs;
 pub mod profile;
 pub mod progress;
 pub mod protocol;
+pub mod ranged;
 pub mod request;
 pub mod robots;
 pub mod rules;

@@ -6,7 +6,7 @@ import { ControllerContext, usePanel } from "../../src/panel/hooks";
 import { LibraryButton } from "../../src/panel/library";
 import { LangContext } from "../../src/ui/i18n";
 import { seriousViolations } from "./axe";
-import { rig, settle, snapshot } from "./rig";
+import { rig, settle, snapshot, named } from "./rig";
 
 const NOW = Date.now();
 
@@ -114,7 +114,7 @@ describe("the library of everything the agent made", () => {
   it("names the engram when its name is known", async () => {
     stub();
     const { r, dialog } = await open();
-    act(() => r.push(snapshot({ world: { world_id: 1, name: "Deniz", open: true, reason: null } })));
+    act(() => r.push(snapshot(named("Deniz"))));
     expect(within(dialog).getByText("Deniz senin için ne ürettiyse burada")).toBeTruthy();
   });
 
@@ -196,9 +196,33 @@ describe("the library of everything the agent made", () => {
     expect(screen.getAllByRole("dialog").length).toBe(1);
     await act(async () => fireEvent.click(within(dialog).getByRole("radio", { name: /Şarkıları/ })));
     const song = dialog.querySelector("[data-library-row=song]") as HTMLElement;
-    expect(song.querySelector("audio")!.getAttribute("src")).toBe("/api/made/file/s1?ext=mp3");
+    expect(song.querySelector("audio")!.getAttribute("src")).toBeNull();
     expect(song.textContent).toContain("2:05 · 84 BPM · A minor");
     expect(await seriousViolations(dialog)).toEqual([]);
+  });
+
+  it("fetches no song until it is played, then streams only that one", async () => {
+    const many = [SONGS[0], { ...SONGS[0], id: "s2", title: "Sabah" }, { ...SONGS[0], id: "s3", title: "Gece" }];
+    const s = stub({ lists: { artifacts: [], drawings: [], songs: many } });
+    const play = vi.spyOn(window.HTMLMediaElement.prototype, "play").mockImplementation(function (this: HTMLMediaElement) {
+      this.dispatchEvent(new Event("play"));
+      return Promise.resolve();
+    });
+    const { dialog } = await open();
+    await act(async () => fireEvent.click(within(dialog).getByRole("radio", { name: /Şarkıları/ })));
+    const audios = [...dialog.querySelectorAll<HTMLAudioElement>("[data-library-row=song] audio")];
+    expect(audios.length).toBe(3);
+    expect(audios.map((a) => [a.getAttribute("src"), a.getAttribute("preload")])).toEqual([
+      [null, "none"],
+      [null, "none"],
+      [null, "none"],
+    ]);
+    expect(s.calls.some((c) => c.startsWith("/api/made/file/"))).toBe(false);
+    expect(dialog.querySelector("[data-library-row=song]")!.textContent).toContain("2:05");
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Sabah çal" })));
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(audios.map((a) => a.getAttribute("src"))).toEqual([null, "/api/made/file/s2?ext=mp3", null]);
+    play.mockRestore();
   });
 
   it("shows an empty shelf and a retry when BlackShard cannot be read", async () => {
@@ -214,6 +238,48 @@ describe("the library of everything the agent made", () => {
     await settle();
     expect(dialog.querySelectorAll("[data-library-row=drawing]").length).toBe(1);
     expect(await seriousViolations(dialog)).toEqual([]);
+  });
+
+  it("clears the old results when a search fails and says why in the panel's language, with a retry", async () => {
+    const s = stub();
+    const { dialog } = await open();
+    expect(dialog.querySelectorAll("[data-library-row=artifact]").length).toBe(2);
+    for (const kind of ["artifacts", "drawings", "songs"]) s.fail.add(kind);
+    fireEvent.change(within(dialog).getByRole("searchbox", { name: "Yapıtlarda ara" }), { target: { value: "bütçe" } });
+    await act(async () => await new Promise((r) => setTimeout(r, 260)));
+    await settle();
+    expect(dialog.querySelectorAll("[data-library-row]").length).toBe(0);
+    const alert = within(dialog).getByRole("alert");
+    expect(alert.textContent).toContain("Arama yapılamadı");
+    expect(alert.textContent).toContain("Ulaşılamıyor");
+    expect(alert.textContent).not.toContain("Unreachable");
+    expect(tabs(dialog)).toEqual(["Yazdıkları", "Çizimleri", "Şarkıları"]);
+    s.fail.clear();
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Yeniden dene" })));
+    await act(async () => await new Promise((r) => setTimeout(r, 260)));
+    await settle();
+    expect(dialog.querySelectorAll("[data-library-row=artifact]").length).toBe(1);
+    expect(within(dialog).queryByRole("alert")).toBeNull();
+  });
+
+  it("says a library failure in English when the panel speaks English, and maps a bare status or a lost connection", async () => {
+    const s = stub();
+    s.fail.add("artifacts");
+    const { dialog } = await open("en");
+    const alert = within(dialog).getByRole("alert");
+    expect(alert.textContent).toContain("Couldn't read what it made");
+    expect(alert.textContent).toContain("Unreachable");
+    expect(alert.textContent).not.toContain("Ulaşılamıyor");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("Failed to fetch");
+      }),
+    );
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Try again" })));
+    await settle();
+    expect(within(dialog).getByRole("alert").textContent).toContain("Couldn't reach the world server");
+    expect(within(dialog).getByRole("alert").textContent).not.toContain("Failed to fetch");
   });
 
   it("loads more when there are more pieces than one page", async () => {

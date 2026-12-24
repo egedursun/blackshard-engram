@@ -124,7 +124,10 @@ fn only_new_messages_the_agent_started_in_this_screen_s_world_are_noticed() {
     watch.set_world(Some(mine));
     let found = watch.take(&app, true);
     assert_eq!(
-        found.iter().map(|n| (n.text.as_str(), n.origin.as_str(), n.conversation)).collect::<Vec<_>>(),
+        found
+            .iter()
+            .map(|n| (n.text.as_str(), n.origin.as_deref().unwrap_or(""), n.conversation))
+            .collect::<Vec<_>>(),
         vec![("tetik", "trigger", here)]
     );
     message(&app, here, "agent", "done", Some("wake"), "görünür");
@@ -159,20 +162,27 @@ fn with_the_window_closed_the_shell_notifies_and_points_at_the_conversation() {
     shell::connect(&handle, Bridge::new(Box::new(Memory::default()), Box::new(bell.clone()), dir.path())).unwrap();
     let server = handle.state::<Running>().app().unwrap();
     let (mine, _) = seed(&server);
+    tauri::async_runtime::block_on(async { server.reload_links() });
     let here = conversation(&server, mine, false);
     handle.state::<engram_world_desktop::notices::Watch>().set_world(Some(mine));
     message(&server, here, "agent", "done", Some("wake"), "Merhaba, **sen**");
     assert!(handle.get_webview_window(MAIN).is_none());
     assert!(shell::resting(&handle));
     assert_eq!(shell::notify_closed(&handle, Lang::Tr), 1);
-    assert_eq!(*bell.0.lock().unwrap(), vec![("Ajan yazdı".to_string(), "Merhaba, sen".to_string())]);
+    assert_eq!(
+        *bell.0.lock().unwrap(),
+        vec![("Ev".to_string(), "Merhaba, sen".to_string())],
+        "titled with the engram's name"
+    );
     assert_eq!(shell::notify_closed(&handle, Lang::Tr), 0);
     let page: Url = "http://127.0.0.1:7740/".parse().unwrap();
     assert_eq!(page_for(&page, Some(12)).as_str(), "http://127.0.0.1:7740/?conversation=12");
     assert_eq!(page_for(&page, None), page);
     assert!(open_script(12).contains("'engram-open'") && open_script(12).contains("conversation: 12"));
-    assert_eq!(Lang::En.notice_title("wake"), "The agent wrote");
-    assert_eq!(Lang::Tr.notice_title("trigger"), "Bir tetikleyici cevaplandı");
+    use engram_world_desktop::notices::Kind;
+    assert_eq!(Lang::En.notice_title("", Kind::Wrote), "The agent wrote");
+    assert_eq!(Lang::Tr.notice_title(" ", Kind::Trigger), "Engram World");
+    assert_eq!(Lang::Tr.notice_title("Deniz", Kind::Robots), "Deniz");
     shell::stop(&handle);
 }
 
@@ -186,6 +196,7 @@ fn a_waiting_approval_with_the_window_closed_is_notified_once_and_points_at_its_
     shell::connect(&handle, Bridge::new(Box::new(Memory::default()), Box::new(bell.clone()), dir.path())).unwrap();
     let server = handle.state::<Running>().app().unwrap();
     let (mine, other) = seed(&server);
+    tauri::async_runtime::block_on(async { server.reload_links() });
     let here = conversation(&server, mine, false);
     use engram_world_server::protocol::ApprovalState;
     server.waiting.note(mine, "job-1", Some("c1"), "shell_run", ApprovalState::Waiting, Some(here));
@@ -198,7 +209,7 @@ fn a_waiting_approval_with_the_window_closed_is_notified_once_and_points_at_its_
     assert_eq!(shell::notify_closed(&handle, Lang::En), 1);
     assert_eq!(
         *bell.0.lock().unwrap(),
-        vec![("Engram World".to_string(), "Waiting for approval: shell_run".to_string())]
+        vec![("Ev".to_string(), "Waiting for approval: Run a command".to_string())]
     );
     assert_eq!(shell::notify_closed(&handle, Lang::En), 0, "an approval still waiting is told once");
     let listed = watch.approvals(&server, true);
@@ -213,4 +224,81 @@ fn a_waiting_approval_with_the_window_closed_is_notified_once_and_points_at_its_
     assert!(watch.approvals(&server, false).is_empty(), "a loaded page tells approvals itself");
     assert!(watch.approvals(&server, true).is_empty(), "and what it saw is not repeated");
     shell::stop(&handle);
+}
+
+#[test]
+fn closed_window_notifications_follow_the_persons_alerts_and_name_each_kind() {
+    use engram_world_desktop::notices::{allowed, kind_of, Kind};
+    use engram_world_server::prefs::Alerts;
+    assert_eq!(kind_of("agent", Some("wake")), Kind::Wrote);
+    assert_eq!(
+        kind_of("agent", Some("reach_out")),
+        Kind::Wrote,
+        "a reach-out is the agent writing, not a trigger"
+    );
+    assert_eq!(kind_of("agent", Some("trigger")), Kind::Trigger);
+    assert_eq!(kind_of("robots", None), Kind::Robots);
+    let quiet = Alerts {
+        waiting: false,
+        triggers: false,
+        proactive: true,
+        robots: false,
+    };
+    assert!(allowed(Kind::Wrote, &quiet) && !allowed(Kind::Trigger, &quiet) && !allowed(Kind::Robots, &quiet) && !allowed(Kind::Approval, &quiet));
+    assert_eq!(
+        Lang::Tr.notice_body(Kind::Trigger, Some("Sabah"), "hazır"),
+        "\u{201c}Sabah\u{201d} tetikleyicisi: hazır"
+    );
+    assert_eq!(Lang::En.notice_body(Kind::Trigger, None, "ready"), "Trigger: ready");
+    assert_eq!(Lang::En.notice_body(Kind::Robots, None, "done"), "The robots reported: done");
+    assert_eq!(Lang::En.notice_body(Kind::Wrote, Some("x"), "hi"), "hi");
+    assert_eq!(engram_world_desktop::human::tool("shell_run", Lang::En), "Run a command");
+    assert_eq!(engram_world_desktop::human::tool("shell_run", Lang::Tr), "Komut çalıştırma");
+    assert_eq!(engram_world_desktop::human::tool("mcp__x__y", Lang::En), "An outside service");
+    assert_eq!(engram_world_desktop::human::tool("made_up", Lang::Tr), "Bir araç", "never a raw tool id");
+
+    let dir = tempfile::tempdir().unwrap();
+    let app = mock_builder().build(shell::context()).unwrap();
+    let handle = app.handle().clone();
+    shell::launch(&handle, &place(dir.path(), 0, None), &Fixed).unwrap();
+    let bell = Bell::default();
+    shell::connect(&handle, Bridge::new(Box::new(Memory::default()), Box::new(bell.clone()), dir.path())).unwrap();
+    let server = handle.state::<Running>().app().unwrap();
+    let (mine, _) = seed(&server);
+    tauri::async_runtime::block_on(async { server.reload_links() });
+    let here = conversation(&server, mine, false);
+    handle.state::<Watch>().set_world(Some(mine));
+    let mut stored = engram_world_server::prefs::DEFAULTS;
+    stored.alerts = quiet;
+    engram_world_server::prefs::save(&server.db(), mine, &stored).unwrap();
+    message(&server, here, "agent", "done", Some("trigger"), "tetik");
+    message(&server, here, "robots", "done", None, "rapor");
+    message(&server, here, "agent", "done", Some("reach_out"), "Seni düşündüm");
+    use engram_world_server::protocol::ApprovalState;
+    server.waiting.note(mine, "job-9", Some("c9"), "shell_run", ApprovalState::Waiting, Some(here));
+    assert_eq!(shell::notify_closed(&handle, Lang::En), 1, "only the kinds the person keeps on");
+    assert_eq!(*bell.0.lock().unwrap(), vec![("Ev".to_string(), "Seni düşündüm".to_string())]);
+    stored.alerts = engram_world_server::prefs::ALL_ALERTS;
+    engram_world_server::prefs::save(&server.db(), mine, &stored).unwrap();
+    message(&server, here, "robots", "done", None, "ikinci rapor");
+    assert_eq!(shell::notify_closed(&handle, Lang::En), 1);
+    assert_eq!(bell.0.lock().unwrap().last().unwrap().1, "The robots reported: ikinci rapor");
+    shell::stop(&handle);
+}
+
+#[test]
+fn windows_notification_permission_and_app_id_follow_the_system() {
+    use engram_world_desktop::bridge::{waits_for_click, windows_app_id, MAX_WAITING};
+    use engram_world_desktop::notices::windows_permission;
+    assert_eq!(windows_permission(None, None), Permission::Granted);
+    assert_eq!(windows_permission(Some(1), Some(1)), Permission::Granted);
+    assert_eq!(windows_permission(Some(0), None), Permission::Denied, "all toasts are off");
+    assert_eq!(windows_permission(Some(1), Some(0)), Permission::Denied, "this app's toasts are off");
+    assert_eq!(
+        windows_app_id(r"C:\Program Files\Engram World", "com.blackshard.world", "PS"),
+        "com.blackshard.world"
+    );
+    assert_eq!(windows_app_id(r"C:\src\world\desktop\target\debug", "com.blackshard.world", "PS"), "PS");
+    assert!(waits_for_click(0) && waits_for_click(MAX_WAITING - 1));
+    assert!(!waits_for_click(MAX_WAITING), "past the limit a notification is shown without a parked thread");
 }

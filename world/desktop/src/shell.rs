@@ -76,6 +76,7 @@ pub fn run() {
         .plugin(
             tauri_plugin_window_state::Builder::new()
                 .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED | StateFlags::FULLSCREEN)
+                .with_filter(remembers)
                 .build(),
         )
         .plugin(tauri_plugin_dialog::init())
@@ -90,6 +91,10 @@ pub fn run() {
         .build(context())
         .expect("Engram World failed to start")
         .run(on_event);
+}
+
+pub fn remembers(label: &str) -> bool {
+    label == MAIN
 }
 
 pub fn single_instance<R: Runtime>() -> TauriPlugin<R> {
@@ -155,11 +160,15 @@ fn start<R: Runtime>(app: &AppHandle<R>) {
         let _ = fallback_menu(app, lang);
     }
     app.state::<Tray>().set(usable);
-    if let Err(e) = show(app) {
-        refuse(app, lang, &Failure::Listen(e.to_string()));
+    let at_login = crate::launch::started_at_login(std::env::args());
+    if !crate::launch::starts_hidden(at_login, usable) {
+        if let Err(e) = show(app) {
+            refuse(app, lang, &Failure::Listen(e.to_string()));
+        }
     }
-    watch_status(app, lang);
-    watch_notices(app, lang);
+    crate::launch::register_once(app, &place.data);
+    watch_status(app);
+    watch_notices(app);
     if !kept {
         note(app, "keychain_missing");
         app.dialog()
@@ -169,7 +178,7 @@ fn start<R: Runtime>(app: &AppHandle<R>) {
             .buttons(MessageDialogButtons::OkCustom(lang.ok().into()))
             .show(|_| {});
     }
-    crate::updater::schedule(app, lang);
+    crate::updater::schedule(app);
 }
 
 pub fn resting<R: Runtime>(app: &AppHandle<R>) -> bool {
@@ -179,42 +188,61 @@ pub fn resting<R: Runtime>(app: &AppHandle<R>) -> bool {
 }
 
 pub fn notify_closed<R: Runtime>(app: &AppHandle<R>, lang: Lang) -> usize {
+    use crate::notices::{allowed, kind_of, Kind};
     let (Some(running), Some(watch), Some(bridge)) = (app.try_state::<Running>(), app.try_state::<Watch>(), app.try_state::<Bridge>()) else {
         return 0;
     };
     let Some(server) = running.app() else { return 0 };
     let rest = resting(app);
     let found = watch.take(&server, rest);
+    let waiting = watch.approvals(&server, rest);
+    let Some(world) = watch.world() else { return 0 };
+    let alerts = engram_world_server::prefs::load(&server.db(), world)
+        .ok()
+        .flatten()
+        .map(|s| s.alerts)
+        .unwrap_or_default();
+    let engram = server.persona_name(world);
+    let mut told = 0;
     for notice in &found {
+        let kind = kind_of(&notice.role, notice.origin.as_deref());
+        if !allowed(kind, &alerts) {
+            continue;
+        }
         let handle = app.clone();
         let conversation = notice.conversation;
+        let body = lang.notice_body(kind, notice.title.as_deref(), &crate::plain::plain(&notice.text));
         bridge.tell(
-            lang.notice_title(&notice.origin),
-            &notice.text,
+            &lang.notice_title(&engram, kind),
+            &body,
             Some(Box::new(move || open_conversation(&handle, Some(conversation)))),
         );
+        told += 1;
     }
-    let waiting = watch.approvals(&server, rest);
-    for approval in &waiting {
-        let handle = app.clone();
-        let conversation = approval.conversation_id;
-        bridge.tell(
-            TITLE,
-            &lang.approval_waiting(&approval.tool),
-            Some(Box::new(move || open_conversation(&handle, conversation))),
-        );
+    if allowed(Kind::Approval, &alerts) {
+        for approval in &waiting {
+            let handle = app.clone();
+            let conversation = approval.conversation_id;
+            let body = lang.approval_waiting(&crate::human::tool(&approval.tool, lang));
+            bridge.tell(
+                &lang.notice_title(&engram, Kind::Approval),
+                &body,
+                Some(Box::new(move || open_conversation(&handle, conversation))),
+            );
+            told += 1;
+        }
     }
-    found.len() + waiting.len()
+    told
 }
 
-fn watch_notices<R: Runtime>(app: &AppHandle<R>, lang: Lang) {
+fn watch_notices<R: Runtime>(app: &AppHandle<R>) {
     let app = app.clone();
     std::thread::spawn(move || loop {
         std::thread::sleep(crate::notices::POLL);
         if app.try_state::<Running>().and_then(|r| r.app()).is_none() {
             return;
         }
-        notify_closed(&app, lang);
+        notify_closed(&app, Lang::current());
     });
 }
 
@@ -251,9 +279,13 @@ pub fn paints(finished: bool, url: &Url) -> bool {
 pub const FIRST_PAINT_WAIT: Duration = Duration::from_secs(4);
 
 pub fn note<R: Runtime>(app: &AppHandle<R>, event: &str) {
+    log_line(app, logs::line(event));
+}
+
+pub fn log_line<R: Runtime>(app: &AppHandle<R>, line: String) {
     match app.try_state::<Screen>() {
-        Some(screen) => screen.log.line(logs::line(event)),
-        None => eprintln!("{}", logs::line(event)),
+        Some(screen) => screen.log.line(line),
+        None => eprintln!("{line}"),
     }
 }
 
@@ -332,14 +364,38 @@ fn retry<R: Runtime>(app: &AppHandle<R>) {
     let _ = app.run_on_main_thread(move || start(&handle));
 }
 
-fn watch_status<R: Runtime>(app: &AppHandle<R>, lang: Lang) {
+fn watch_status<R: Runtime>(app: &AppHandle<R>) {
     let app = app.clone();
     std::thread::spawn(move || loop {
         std::thread::sleep(STATUS_EVERY);
         let Some(running) = app.try_state::<Running>() else { return };
         let Some(now) = running.status() else { return };
         if let Some(item) = app.try_state::<StatusItem<R>>() {
-            let _ = item.0.set_text(lang.status(now.open_worlds, now.running_jobs));
+            item.text(&Lang::current().status(now.open_worlds, now.running_jobs));
+        }
+    });
+}
+
+pub fn relabel<R: Runtime>(app: &AppHandle<R>, lang: Lang) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        let has_bar = handle.menu().is_some();
+        #[cfg(target_os = "macos")]
+        if has_bar {
+            if let Ok(bar) = menu::app(&handle, lang) {
+                let _ = handle.set_menu(bar);
+            }
+        }
+        if has_bar && !cfg!(target_os = "macos") && !tray_installed(&handle) {
+            let _ = fallback_menu(&handle, lang);
+        }
+        let Some(tray) = handle.tray_by_id(MAIN) else { return };
+        let now = status_of(&handle);
+        if let Ok((menu, state)) = menu::tray(&handle, lang, &lang.status(now.open_worlds, now.running_jobs)) {
+            let _ = tray.set_menu(Some(menu));
+            if let Some(item) = handle.try_state::<StatusItem<R>>() {
+                item.set(state);
+            }
         }
     });
 }
@@ -354,6 +410,32 @@ pub fn tray_image(scale: f64) -> tauri::image::Image<'static> {
     } else {
         tauri::include_image!("icons/gen/tray/tray.png")
     }
+}
+
+pub fn tray_color_image(scale: f64) -> tauri::image::Image<'static> {
+    if scale >= 1.5 {
+        tauri::include_image!("icons/gen/tray/color@2x.png")
+    } else {
+        tauri::include_image!("icons/gen/tray/color.png")
+    }
+}
+
+pub fn tray_icon_for(macos: bool, scale: f64) -> (tauri::image::Image<'static>, bool) {
+    if macos {
+        (tray_image(scale), true)
+    } else {
+        (tray_color_image(scale), false)
+    }
+}
+
+pub fn retray<R: Runtime>(app: &AppHandle<R>, scale: f64) {
+    let Some(tray) = app.tray_by_id(MAIN) else { return };
+    let (image, templated) = tray_icon_for(cfg!(target_os = "macos"), scale);
+    let _ = if templated {
+        tray.set_icon_templated(Some(image))
+    } else {
+        tray.set_icon(Some(image))
+    };
 }
 
 pub fn launch<R: Runtime>(app: &AppHandle<R>, place: &Place, vault: &dyn Vault) -> Result<WebviewUrl, Failure> {
@@ -463,6 +545,24 @@ pub fn viewer<R: Runtime>(app: &AppHandle<R>, url: &Url, features: tauri::webvie
     guard(builder, app, own).build()
 }
 
+pub fn is_resting<R: Runtime>(window: &WebviewWindow<R>) -> bool {
+    window.url().map(|u| u.scheme() == "about").unwrap_or(false)
+}
+
+pub fn late_show(visible: bool, resting: bool) -> bool {
+    !visible && !resting
+}
+
+fn show_later<R: Runtime>(window: WebviewWindow<R>) {
+    std::thread::spawn(move || {
+        std::thread::sleep(FIRST_PAINT_WAIT);
+        if late_show(window.is_visible().unwrap_or(true), is_resting(&window)) {
+            let _ = window.show();
+            let _ = window.set_focus();
+        }
+    });
+}
+
 pub fn open_window<R: Runtime>(app: &AppHandle<R>, url: WebviewUrl) -> tauri::Result<WebviewWindow<R>> {
     let mut config = app.config().app.windows.iter().find(|w| w.label == MAIN).cloned().unwrap_or_default();
     config.label = MAIN.into();
@@ -481,14 +581,7 @@ pub fn open_window<R: Runtime>(app: &AppHandle<R>, url: WebviewUrl) -> tauri::Re
         }
     });
     let window = builder.build()?;
-    let late = window.clone();
-    std::thread::spawn(move || {
-        std::thread::sleep(FIRST_PAINT_WAIT);
-        if !late.is_visible().unwrap_or(true) {
-            let _ = late.show();
-            let _ = late.set_focus();
-        }
-    });
+    show_later(window.clone());
     #[cfg(feature = "probe")]
     crate::probe::start(window.clone());
     Ok(window)
@@ -535,7 +628,7 @@ fn confirm<R: Runtime>(app: &AppHandle<R>, lang: Lang, path: PathBuf, success: b
             let opener = handle.clone();
             bridge.tell(
                 lang.saved_title(),
-                &lang.saved(&name),
+                &lang.saved_hint(&name, cfg!(target_os = "macos")),
                 Some(Box::new(move || {
                     let _ = opener.opener().reveal_item_in_dir(&path);
                 })),
@@ -547,14 +640,11 @@ fn confirm<R: Runtime>(app: &AppHandle<R>, lang: Lang, path: PathBuf, success: b
 fn install_tray<R: Runtime>(app: &AppHandle<R>, lang: Lang) -> tauri::Result<()> {
     let now = status_of(app);
     let (menu, state) = menu::tray(app, lang, &lang.status(now.open_worlds, now.running_jobs))?;
-    app.manage(StatusItem(state));
+    app.manage(StatusItem(std::sync::Mutex::new(state)));
     let mut builder = TrayIconBuilder::with_id(MAIN);
-    if cfg!(target_os = "macos") {
-        let scale = app.primary_monitor().ok().flatten().map(|m| m.scale_factor()).unwrap_or(2.0);
-        builder = builder.icon_templated(tray_image(scale));
-    } else if let Some(icon) = app.default_window_icon() {
-        builder = builder.icon(icon.clone());
-    }
+    let scale = app.primary_monitor().ok().flatten().map(|m| m.scale_factor()).unwrap_or(2.0);
+    let (image, templated) = tray_icon_for(cfg!(target_os = "macos"), scale);
+    builder = if templated { builder.icon_templated(image) } else { builder.icon(image) };
     builder
         .tooltip(TITLE)
         .menu(&menu)
@@ -687,9 +777,25 @@ fn fallback_menu<R: Runtime>(app: &AppHandle<R>, lang: Lang) -> tauri::Result<()
     Ok(())
 }
 
+pub fn failure_event(failure: &Failure) -> &'static str {
+    match failure {
+        Failure::Port(_) => "start_failed_port",
+        Failure::Privileged(_) => "start_failed_privileged_port",
+        Failure::Busy(_) => "start_failed_busy_port",
+        Failure::Listen(_) => "start_failed_listen",
+        Failure::Storage(_) => "start_failed_storage",
+        Failure::Keychain(_) => "start_failed_keychain",
+    }
+}
+
 fn refuse<R: Runtime>(app: &AppHandle<R>, lang: Lang, failure: &Failure) {
     let message = lang.failure(failure);
     eprintln!("{message}");
+    let data = app
+        .try_state::<Screen>()
+        .map(|s| s.data.clone())
+        .unwrap_or_else(engram_world_server::db::data_dir);
+    FileLog::new(&data).line(logs::line(failure_event(failure)));
     let handle = app.clone();
     app.dialog()
         .message(message)
@@ -707,11 +813,13 @@ fn show<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWindow<R>> {
             .unwrap_or_else(|| WebviewUrl::App("index.html".into()));
         return open_window(app, url);
     };
-    let resting = window.url().map(|u| u.scheme() == "about").unwrap_or(false);
-    if resting {
+    if is_resting(&window) {
         if let Some(screen) = app.try_state::<Screen>() {
             let conversation = app.try_state::<Pending>().and_then(|p| p.0.lock().unwrap_or_else(|e| e.into_inner()).take());
             window.navigate(page_for(&screen.page, conversation))?;
+            window.unminimize()?;
+            show_later(window.clone());
+            return Ok(window);
         }
     }
     window.unminimize()?;
@@ -738,10 +846,16 @@ pub fn reveal<R: Runtime>(app: &AppHandle<R>) {
     }
     if let Err(e) = show(app) {
         eprintln!("Engram World could not open its window: {e}");
+        note(app, "window_open_failed");
     }
 }
 
 pub fn rest<R: Runtime>(app: &AppHandle<R>) {
+    for (label, viewer) in app.webview_windows() {
+        if label.starts_with(VIEWER) {
+            let _ = viewer.close();
+        }
+    }
     let Some(window) = app.get_webview_window(MAIN) else { return };
     let _ = window.hide();
     if let Ok(blank) = BLANK.parse() {
@@ -764,6 +878,19 @@ pub fn on_event<R: Runtime>(app: &AppHandle<R>, event: RunEvent) {
             rest(app);
             close_note(app);
         }
+        RunEvent::WindowEvent {
+            label,
+            event: WindowEvent::CloseRequested { api, .. },
+            ..
+        } if label == MAIN && quit_needs_asking(status_of(app), quitting(app)) => {
+            api.prevent_close();
+            request_quit(app);
+        }
+        RunEvent::WindowEvent {
+            label,
+            event: WindowEvent::ScaleFactorChanged { scale_factor, .. },
+            ..
+        } if label == MAIN => retray(app, scale_factor),
         RunEvent::ExitRequested { code: None, api, .. } if quit_needs_asking(status_of(app), quitting(app)) => {
             api.prevent_exit();
             request_quit(app);

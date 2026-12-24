@@ -391,7 +391,8 @@ function aquarium(s: Size): THREE.Group {
   block(g, tw, TANK_H, td, mat(TONES.bedroom.tankGlass, { rough: 0.05, opacity: 0.2 }), [0, TANK_BASE + 0.03, 0], { name: "aquarium.glass" });
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) block(g, 0.016, TANK_H, 0.016, M.dark(), [sx * (tw / 2 - 0.006), TANK_BASE + 0.03, sz * (td / 2 - 0.006)], { name: "aquarium.post" });
   block(g, tw - 0.04, TANK_H - 0.08, 0.008, mat(TONES.bedroom.tankBack, { rough: 0.5 }), [0, TANK_BASE + 0.05, -td / 2 + 0.016], { name: "aquarium.backdrop" });
-  block(g, tw - 0.03, TANK_H - 0.09, td - 0.03, mat(T.water, { rough: 0.1, opacity: 0.2 }), [0, TANK_BASE + 0.03, 0], { name: "aquarium.water" });
+  block(g, tw - 0.03, TANK_H - 0.09, td - 0.03, mat(TONES.bedroom.tankWater, { rough: 0.1, opacity: 0.3 }), [0, TANK_BASE + 0.03, 0], { name: "aquarium.water" });
+  for (const sz of [-1, 1]) block(g, tw - 0.05, 0.006, 0.006, M.glow(C.glow, 1.2), [0, TANK_BASE + TANK_H - 0.066, sz * (td / 2 - 0.018)], { name: "glow.waterline" });
   block(g, tw - 0.03, 0.05, td - 0.03, mat(T.sand, { rough: 0.95 }), [0, TANK_BASE + 0.03, 0], { name: "aquarium.gravel" });
   block(g, tw, 0.05, td, M.shell(), [0, TANK_BASE + 0.03 + TANK_H, 0], { name: "aquarium.lid" });
   block(g, tw - 0.1, 0.008, 0.04, M.glow(C.glowSoft, 1.0), [0, TANK_BASE + TANK_H + 0.024, 0], { name: "glow.aquarium" });

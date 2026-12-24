@@ -371,6 +371,23 @@ async fn acceptance_38_a_parent_message_reaches_an_idle_chat_once_and_not_at_all
         vec![message, report.clone(), report.clone(), report],
         "only the lines that carry a report say the robots reported"
     );
+    let last = {
+        let db = sc.w.app.db();
+        let id: i64 = db.query_row("SELECT max(id) FROM messages WHERE role = 'robots'", [], |r| r.get(0)).unwrap();
+        crate::store::message(&db, id).unwrap().unwrap()
+    };
+    let shown = last.robots.expect("a robots line carries a report for the person");
+    assert_eq!(
+        shown
+            .items
+            .iter()
+            .map(|i| (i.title.as_str(), i.status.as_deref(), i.text.as_str()))
+            .collect::<Vec<_>>(),
+        vec![("Birlikte", None, "Az kaldı."), ("Birlikte", Some("done"), "Bitti.")]
+    );
+    assert!(!shown.quiet);
+    let leaked = serde_json::to_string(&shown).unwrap();
+    assert!(!leaked.contains(&header(Code::HelpersDone)) && !leaked.contains("stay_silent"), "{leaked}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -740,13 +757,15 @@ async fn robots_a_wake_started_follow_its_writing_rule_and_in_quiet_hours_the_an
         !sc.s.seen[from..].iter().any(|v| v.to_string().contains("kimse görmemeli")),
         "the person never sees it"
     );
-    eventually("the log keeps the text like a quiet wake's", || {
-        sc.w.logs
-            .all()
-            .lines()
-            .any(|l| l.contains("\"quiet_answer\"") && l.contains("Bunu kimse görmemeli"))
+    eventually("the quiet answer is kept in the database like a quiet wake's", || {
+        store::quiet_texts(&sc.w.app.db(), sc.world)
+            .unwrap()
+            .iter()
+            .any(|q| q.kind == store::QUIET_ANSWER && q.text.contains("Bunu kimse görmemeli"))
     })
     .await;
+    assert!(sc.w.logs.all().contains("\"quiet_answer\""), "the event is logged");
+    assert!(!sc.w.logs.all().contains("kimse görmemeli"), "the log never holds the text");
     let saved = store::messages(&sc.w.app.db(), conversation).unwrap();
     assert!(saved.iter().all(|m| !m.text.contains("kimse görmemeli")));
     assert_eq!(saved.iter().filter(|m| m.role == Role::Robots && m.status == MessageStatus::Done).count(), 2);

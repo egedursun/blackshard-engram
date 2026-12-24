@@ -464,21 +464,25 @@ fn http_config(url: &str, secrets: &Secrets) -> Result<StreamableHttpClientTrans
     Ok(config)
 }
 
+fn answered(lower: &str, code: u16, reason: &str) -> bool {
+    lower.contains(&format!("http {code}")) || lower.contains(&format!("{code} {reason}"))
+}
+
 fn http_failure(url: &str, error: &str, headers: bool) -> Failure {
     let lower = error.to_lowercase();
     if lower.contains("auth required") || lower.contains("authorization required") || lower.contains("insufficient scope") {
         return Failure::NeedsAuth;
     }
-    if lower.contains("401") {
+    if answered(&lower, 401, "unauthorized") {
         return if headers { Failure::Failed(crate::t!("core.remote.header_refused")) } else { Failure::NeedsAuth };
     }
     if url.trim_end_matches('/').ends_with("/sse") {
         return Failure::Failed(crate::t!("core.remote.legacy_sse"));
     }
-    if lower.contains("403") {
+    if answered(&lower, 403, "forbidden") {
         return Failure::Failed(crate::t!("core.remote.forbidden"));
     }
-    if lower.contains("404") {
+    if answered(&lower, 404, "not found") {
         return Failure::Failed(crate::t!("core.remote.not_found"));
     }
     if lower.contains("dns") || lower.contains("connect") || lower.contains("error sending request") {
@@ -665,15 +669,62 @@ mod env_tests {
 
 #[cfg(test)]
 mod failure_tests {
-    use super::{http_failure, Failure};
+    use std::collections::BTreeMap;
 
-    #[test]
-    fn a_plain_401_on_a_server_with_headers_says_the_header_was_refused_and_a_challenge_still_asks_to_sign_in() {
-        let refused = http_failure("http://127.0.0.1:7740/mcp", "unexpected server response: HTTP 401 Unauthorized: {}", true);
-        assert!(matches!(refused, Failure::Failed(ref text) if *text == crate::t!("core.remote.header_refused")), "{refused:?}");
-        assert!(matches!(http_failure("http://127.0.0.1:7740/mcp", "unexpected server response: HTTP 401 Unauthorized", false), Failure::NeedsAuth), "without headers a 401 still means signing in");
-        assert!(matches!(http_failure("https://mcp.example.com/mcp", "Auth required", true), Failure::NeedsAuth), "a Bearer challenge is OAuth even with headers");
-        assert!(matches!(http_failure("https://mcp.example.com/mcp", "Insufficient scope", false), Failure::NeedsAuth));
+    use axum::http::{header, StatusCode};
+    use axum::response::IntoResponse;
+
+    use super::{connect, Failure};
+    use crate::tools::registry::{Secrets, ServerEntry};
+
+    async fn answering(challenge: Option<&'static str>) -> String {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let app = axum::Router::new().fallback(move || async move {
+            match challenge {
+                Some(value) => (StatusCode::UNAUTHORIZED, [(header::WWW_AUTHENTICATE, value)], "").into_response(),
+                None => (StatusCode::UNAUTHORIZED, "{}").into_response(),
+            }
+        });
+        tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+        format!("http://{addr}/mcp")
+    }
+
+    async fn tried(url: &str, with_header: bool) -> Failure {
+        let dir = crate::testing::TempDir::new("remote-refused");
+        let entry: ServerEntry = serde_json::from_value(serde_json::json!({ "id": "f".repeat(32), "name": "Oyun", "enabled": true, "transport": { "type": "http", "url": url } })).unwrap();
+        let headers = if with_header { BTreeMap::from([("Authorization".to_string(), "Bearer yanlis".to_string())]) } else { BTreeMap::new() };
+        match connect(&entry, &Secrets { env: BTreeMap::new(), headers }, None, &dir.join("remote.log"), None).await {
+            Ok(_) => panic!("{url} was never meant to connect"),
+            Err(failure) => failure,
+        }
+    }
+
+    fn says(failure: &Failure, key: &str) -> bool {
+        matches!(failure, Failure::Failed(text) if *text == crate::i18n::t(key))
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_real_plain_401_on_a_server_with_headers_says_the_header_was_refused_and_a_challenge_still_asks_to_sign_in() {
+        let plain = answering(None).await;
+        let refused = tried(&plain, true).await;
+        assert!(says(&refused, "core.remote.header_refused"), "{refused:?}");
+        assert!(matches!(tried(&plain, false).await, Failure::NeedsAuth), "without headers a 401 still means signing in");
+        let challenged = answering(Some("Bearer realm=\"oyun\", resource_metadata=\"http://127.0.0.1:1/.well-known/oauth-protected-resource\"")).await;
+        assert!(matches!(tried(&challenged, true).await, Failure::NeedsAuth), "a Bearer challenge is OAuth even with headers");
+        assert!(matches!(tried(&challenged, false).await, Failure::NeedsAuth));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_port_or_path_holding_401_is_never_taken_for_a_refused_header() {
+        let closed = {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            listener.local_addr().unwrap()
+        };
+        let unreachable = tried(&format!("http://{closed}/7401/mcp?port=7401"), true).await;
+        assert!(says(&unreachable, "core.remote.unreachable"), "{unreachable:?}");
     }
 }
 

@@ -52,7 +52,8 @@
       "../../LICENSE": "licenses/LICENSE",
       "NOTICE": "licenses/NOTICE",
       "../server/NOTICE": "licenses/SERVER-NOTICE",
-      "../src/ui/NOTICE": "licenses/SCREEN-NOTICE"
+      "../src/ui/NOTICE": "licenses/SCREEN-NOTICE",
+      "THIRD_PARTY_NOTICES.md": "licenses/THIRD_PARTY_NOTICES.md"
     },
     "windows": {
       "nsis": {
@@ -61,7 +62,8 @@
           "Turkish"
         ],
         "displayLanguageSelector": true,
-        "installMode": "currentUser"
+        "installMode": "currentUser",
+        "installerHooks": "./windows/hooks.nsh"
       },
       "webviewInstallMode": {
         "type": "downloadBootstrapper",
@@ -76,7 +78,8 @@
           "libwebkit2gtk-4.1-0",
           "libgtk-3-0",
           "libayatana-appindicator3-1"
-        ]
+        ],
+        "postRemoveScript": "./linux/postrm.sh"
       },
       "rpm": {
         "depends": [
@@ -84,7 +87,8 @@
           "webkit2gtk4.1",
           "gtk3",
           "libayatana-appindicator-gtk3"
-        ]
+        ],
+        "postRemoveScript": "./linux/postrm.sh"
       },
       "appimage": {
         "bundleMediaFramework": false

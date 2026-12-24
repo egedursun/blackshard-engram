@@ -15,7 +15,7 @@ use crate::user_data::UserData;
 pub const MAX_LIST: usize = crate::rules::LOCAL.serve_page as usize;
 pub const MAX_WAIT: u64 = crate::rules::LOCAL.serve_wait_seconds as u64;
 pub const PAGE: u64 = crate::rules::LOCAL.resource_page as u64;
-const OWNER_SETTING: &str = "serve.owner.";
+use super::store::OWNER_SETTING;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Refusal {
@@ -91,7 +91,11 @@ impl Access {
 
     fn owned_by_key(&self, conn: &rusqlite::Connection, session: &str) -> bool {
         let Some(key) = &self.key else { return false };
-        crate::db::get_setting(conn, &format!("{OWNER_SETTING}{session}")).ok().flatten().as_deref() == Some(key.as_str())
+        store::chat_owner(conn, session).as_deref() == Some(key.as_str())
+    }
+
+    pub fn owns_engram_chat(&self, conn: &rusqlite::Connection, session: &str) -> bool {
+        self.key.is_some() && !self.viewer.as_specter() && self.owned_by_key(conn, session) && engram_chat(conn, session)
     }
 
     pub fn sees_session(&self, conn: &rusqlite::Connection, session: &str) -> bool {
@@ -102,6 +106,9 @@ impl Access {
         let Some((speaker, person)) = row else { return false };
         if crate::collective::threads::thread_of_session(conn, session).ok().flatten().is_some() {
             return false;
+        }
+        if remote_engram_chat(conn, session) {
+            return self.owned_by_key(conn, session);
         }
         if self.owner || self.work.as_deref() == Some(session) || self.owned_by_key(conn, session) {
             return true;
@@ -165,6 +172,16 @@ impl Access {
             None => self.sees_change(item),
         }
     }
+}
+
+pub fn engram_chat(conn: &rusqlite::Connection, session: &str) -> bool {
+    conn.query_row("SELECT EXISTS (SELECT 1 FROM collective_threads WHERE session_id = ?1 AND direction = 'out' AND kind = 'a2a')", [session], |r| r.get::<_, bool>(0)).unwrap_or(false)
+}
+
+pub fn remote_engram_chat(conn: &rusqlite::Connection, session: &str) -> bool {
+    engram_chat(conn, session)
+        && (store::chat_owner(conn, session).is_some()
+            || conn.query_row("SELECT EXISTS (SELECT 1 FROM chat_messages WHERE session_id = ?1 AND json_extract(content, '$.origin.kind') = 'remote_contact')", [session], |r| r.get::<_, bool>(0)).unwrap_or(false))
 }
 
 pub async fn revoked(data: &UserData, key: Option<&str>) {
@@ -254,8 +271,14 @@ pub fn chats(access: &Access, args: &Value) -> Done<Value> {
     let limit = number(args, "limit").unwrap_or(PAGE).clamp(1, MAX_LIST as u64) as usize;
     let query = text(args, "query");
     let conn = access.data.conn()?;
-    let (items, total, next) = if access.owner && tab == Some("own") {
+    let fast = if access.owner && tab == Some("own") {
         let page = chats::sessions_page_in(&conn, tab, query, offset, limit)?;
+        let hidden = conn.query_row("SELECT EXISTS (SELECT 1 FROM collective_threads WHERE direction = 'out' AND kind = 'a2a')", [], |r| r.get::<_, bool>(0)).unwrap_or(true);
+        (!hidden).then_some(page)
+    } else {
+        None
+    };
+    let (items, total, next) = if let Some(page) = fast {
         (page.items, page.total, page.next_offset)
     } else {
         let all = chats::sessions_page_in(&conn, tab, query, 0, usize::MAX >> 2)?.items;

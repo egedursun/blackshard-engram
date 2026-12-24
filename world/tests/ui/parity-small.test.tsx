@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { quoteOf } from "../../src/ui/chat/selection-ask";
 import { extensionOf, recordingType } from "../../src/ui/chat/recorder";
 import { seriousViolations } from "./axe";
-import { msg, rig, SETUP, settle, snapshot } from "./rig";
+import { ApiError, msg, rig, SETUP, settle, snapshot, named } from "./rig";
 
 const record = (over: Record<string, unknown>) => ({ id: 1, kind: "tool", name: "artifact_create", item: null, actor: "agent", source: "chat", status: "done", forced: false, job_id: "j9", started_at: 1_000, ended_at: 4_000, input: "{}", result: null, shortened: false, ...over });
 const scope = globalThis as Record<string, unknown>;
@@ -101,7 +101,7 @@ describe("composer chips", () => {
 describe("the empty conversation", () => {
   it("greets with the engram's name and sends a starter on click", async () => {
     const r = await rig({ conversations: [] });
-    r.push(snapshot({ world: { world_id: 1, name: "Deniz", open: true, reason: null } }));
+    r.push(snapshot(named("Deniz")));
     expect(r.$("[data-fresh-greeting]")!.textContent).toBe("Merhaba, ben Deniz");
     expect(r.$$("[data-starter]")).toHaveLength(4);
     act(() => fireEvent.click(r.$$("[data-starter]")[1]));
@@ -112,7 +112,7 @@ describe("the empty conversation", () => {
 
   it("speaks of the engram by name where the screen talks about the agent", async () => {
     const r = await rig({ conversations: [] });
-    r.push(snapshot({ world: { world_id: 1, name: "Deniz", open: true, reason: null } }));
+    r.push(snapshot(named("Deniz")));
     expect(r.$("[data-speaker-hint]")!.textContent).toBe("Söylersen Deniz bu konuşmayı seninle yaptığını hatırlar; sana özel anıları yalnızca sana açar.");
     act(() => r.c.setLang("en"));
     expect(r.$("[data-speaker-hint]")!.textContent).toBe("If you say who you are, Deniz remembers this conversation as one with you and keeps what you share for you alone.");
@@ -159,7 +159,48 @@ describe("asking about a selection", () => {
   });
 });
 
+describe("asking about a selection inside the artifact viewer", () => {
+  it("puts the button inside the open dialog so it can be clicked, and quotes the text with the piece's title", async () => {
+    const r = await rig({ messages: [msg({ message_id: 2, text: "Yazdım.", job_id: "j9" })] });
+    r.api.activity.mockResolvedValue({ total: 1, offset: 0, next_offset: null, hidden_idle: 0, records: [record({ id: 1, name: "artifact_create", input: JSON.stringify({ title: "Plan", kind: "document", content: "Sabah yürüyüş." }), result: JSON.stringify({ artifact: { id: "a1", title: "Plan", kind: "document", version: 1 } }) })] });
+    r.api.artifact.mockResolvedValue("Sabah yürüyüş, öğlen yüzme.");
+    r.push(snapshot());
+    await act(() => r.c.select(1));
+    await settle();
+    act(() => fireEvent.click(r.$("[data-artifact]")!));
+    await settle();
+    const viewer = r.$("[data-artifact-viewer]")!;
+    const p = viewer.querySelector("[data-selectable] p")!;
+    const range = document.createRange();
+    range.selectNodeContents(p);
+    document.getSelection()!.removeAllRanges();
+    document.getSelection()!.addRange(range);
+    await act(async () => {
+      fireEvent.mouseUp(p);
+      await new Promise((ok) => setTimeout(ok, 5));
+    });
+    const button = r.$("[data-selection-ask]")!;
+    expect(button.closest('[role="dialog"]')).toBe(viewer.closest('[role="dialog"]'));
+    act(() => fireEvent.click(button));
+    expect((r.$("[data-composer] textarea") as HTMLTextAreaElement).value).toContain("> Sabah yürüyüş, öğlen yüzme.");
+    expect((r.$("[data-composer] textarea") as HTMLTextAreaElement).value).toContain("Plan");
+  });
+});
+
 describe("artifacts while they are written", () => {
+  it("shows the card and opens a long piece while it is written, even though its pushed step is cut", async () => {
+    const long = JSON.stringify({ title: "Uzun plan", kind: "document", content: `# Uzun plan\n\n${"Satır \"alıntı\" ve ç.\n".repeat(600)}` });
+    const r = await rig({ messages: [msg({ message_id: 2, text: "", status: "streaming", job_id: "j9" })] });
+    r.api.activity.mockResolvedValue({ total: 1, offset: 0, next_offset: null, hidden_idle: 0, records: [record({ status: "running", ended_at: null, shortened: true, input: `${long.slice(0, 4000)}…` })] });
+    r.push(snapshot({ chat: { answering: { conversation_id: 1, message_id: 2, stopping: false }, queued: [] } }));
+    await act(() => r.c.select(1));
+    await settle();
+    expect(r.$("[data-artifact]")!.textContent).toContain("Uzun plan");
+    const viewer = r.$("[data-artifact-viewer]")!;
+    expect(viewer.querySelector("[data-artifact-writing]")).not.toBeNull();
+    expect(viewer.textContent).toContain("Satır \"alıntı\" ve ç.");
+  });
+
   it("opens the piece being written once, with a writing banner", async () => {
     const r = await rig({ messages: [msg({ message_id: 2, text: "", status: "streaming", job_id: "j9" })] });
     r.api.activity.mockResolvedValue({ total: 1, offset: 0, next_offset: null, hidden_idle: 0, records: [record({ status: "running", ended_at: null, input: JSON.stringify({ title: "Plan", kind: "document", content: "# Plan" }) })] });
@@ -173,7 +214,7 @@ describe("artifacts while they are written", () => {
 });
 
 describe("dictation", () => {
-  it("records with a timer, then uploads the recording and sends it", async () => {
+  it("records with a timer, then puts what was said into the draft to edit, sending nothing", async () => {
     class FakeRecorder {
       static isTypeSupported = (t: string) => t === "audio/webm";
       ondataavailable: ((e: { data: Blob }) => void) | null = null;
@@ -193,17 +234,88 @@ describe("dictation", () => {
     Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia: async () => ({ getTracks: () => [{ stop: () => stopped.push("t") }] }) }, configurable: true });
     const r = await rig();
     r.push(snapshot({ limits: { attachments_max: 5, attachments_total_bytes: 10_000_000 } }));
+    act(() => r.c.setDraft("Not:"));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Sesle yaz" })));
     await settle();
     expect(r.$("[data-recording]")).not.toBeNull();
     expect(r.$("[data-recording-clock]")!.textContent).toMatch(/^0:0\d$/);
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Kaydı gönder" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Yazıya dök" })));
     await settle(10);
-    const file = r.api.upload.mock.calls[0][0] as File;
-    expect([file.type, file.name.startsWith("ses-kaydi-"), file.name.endsWith(".webm")]).toEqual(["audio/webm", true, true]);
-    expect(r.sent).toContainEqual(expect.objectContaining({ type: "send", attachments: [100] }));
+    const [clip, lang] = r.api.transcribe.mock.calls[0] as [Blob, string];
+    expect([clip.type, lang]).toEqual(["audio/webm", "tr"]);
+    expect((r.$("[data-composer] textarea") as HTMLTextAreaElement).value).toBe("Not: Yarın sabah toplantı var");
+    expect(r.api.upload).not.toHaveBeenCalled();
+    expect(r.sent.filter((m) => (m as { type: string }).type === "send")).toEqual([]);
     expect(stopped).toEqual(["t"]);
     expect([recordingType((t) => t === "audio/mp4"), extensionOf("audio/mp4"), extensionOf("audio/ogg;codecs=opus")]).toEqual(["audio/mp4", "m4a", "ogg"]);
+  });
+
+  it("hides the mic and says why when BlackShard has no speech model or is too old", async () => {
+    scope.MediaRecorder = class {
+      static isTypeSupported = () => true;
+      state = "inactive";
+      ondataavailable: ((e: { data: Blob }) => void) | null = null;
+      onstop: (() => void) | null = null;
+      start() {
+        this.state = "recording";
+      }
+      stop() {
+        this.state = "inactive";
+        this.ondataavailable?.({ data: new Blob([new Uint8Array([1])], { type: "audio/webm" }) });
+        this.onstop?.();
+      }
+    };
+    Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia: async () => ({ getTracks: () => [{ stop: () => undefined }] }) }, configurable: true });
+    const r = await rig();
+    r.push(snapshot());
+    r.api.transcribe.mockRejectedValueOnce(new ApiError(503, { code: "speech_model_missing", tr: "Sesle yazmak için ses tanıma modelini BlackShard'da Genel sayfasından kur.", en: "To dictate, install the speech model in BlackShard on the Overview page." }));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Sesle yaz" })));
+    await settle();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Yazıya dök" })));
+    await settle(10);
+    expect(r.$("[data-mic-error]")!.textContent).toContain("Genel sayfasından kur");
+    expect(screen.queryByRole("button", { name: "Sesle yaz" })).toBeNull();
+  });
+
+  it("never leaves the microphone on after a double click or when the chat goes away during the permission prompt", async () => {
+    scope.MediaRecorder = class {
+      static isTypeSupported = () => true;
+      state = "inactive";
+      start() {
+        this.state = "recording";
+      }
+      stop() {
+        this.state = "inactive";
+      }
+    };
+    const opened: { stopped: boolean }[] = [];
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((ok) => (release = ok));
+    Object.defineProperty(navigator, "mediaDevices", {
+      value: {
+        getUserMedia: async () => {
+          const track = { stopped: false };
+          opened.push(track);
+          await gate;
+          return { getTracks: () => [{ stop: () => (track.stopped = true) }] };
+        },
+      },
+      configurable: true,
+    });
+    const r = await rig();
+    r.push(snapshot());
+    const mic = screen.getByRole("button", { name: "Sesle yaz" });
+    act(() => {
+      fireEvent.click(mic);
+      fireEvent.click(mic);
+    });
+    expect(opened).toHaveLength(1);
+    act(() => r.mounted.root.unmount());
+    await act(async () => {
+      release();
+      await new Promise((ok) => setTimeout(ok, 5));
+    });
+    expect(opened.map((t) => t.stopped)).toEqual([true]);
   });
 
   it("explains a denied microphone", async () => {

@@ -16,7 +16,7 @@ use crate::rules::{Rules, COOKIE, MCP_PATH, RULES};
 use crate::store::{self, ActivityRow, JobRow};
 use crate::{db, http, vault};
 
-pub use fake::{Fail, Fake, FakeApproval, FakeFile, FakeRobot, FakeRun, FakeTool, Turn};
+pub use fake::{Fail, Fake, FakeApproval, FakeFile, FakeRobot, FakeRun, FakeTool, Hearing, Turn};
 
 pub const WAIT: Duration = Duration::from_secs(20);
 pub const SOON: Duration = Duration::from_secs(5);
@@ -287,6 +287,19 @@ impl Screen {
 
     pub async fn say(&mut self, value: Value) {
         self.ws.send(Message::Text(value.to_string().into())).await.unwrap();
+    }
+
+    pub async fn pong_within(&mut self, wait: std::time::Duration) -> bool {
+        self.ws.send(Message::Ping(b"ping".to_vec().into())).await.unwrap();
+        let deadline = tokio::time::Instant::now() + wait;
+        loop {
+            match tokio::time::timeout_at(deadline, self.ws.next()).await {
+                Ok(Some(Ok(Message::Pong(_)))) => return true,
+                Ok(Some(Ok(Message::Text(text)))) => self.seen.push(serde_json::from_str(text.as_str()).unwrap()),
+                Ok(Some(Ok(_))) => {}
+                _ => return false,
+            }
+        }
     }
 }
 

@@ -42,9 +42,9 @@ function Qr({ invitation }: { invitation: MobileInvitation | null }) {
   useEffect(() => setCopied(false), [invitation]);
   return (
     <figure className="flex flex-col items-center gap-4">
-      <div className="relative w-full max-w-[264px]">
+      <div className="relative w-full max-w-[300px]">
         <span aria-hidden="true" className="pointer-events-none absolute -inset-8 rounded-[40px] bg-[radial-gradient(closest-side,color-mix(in_oklab,var(--brand-violet)_30%,transparent),transparent)] blur-2xl" />
-        <div className="relative aspect-square rounded-[24px] bg-white p-[18px] shadow-[0_28px_70px_-30px_var(--brand-violet)] ring-1 ring-white/70">
+        <div className="relative aspect-square rounded-[24px] bg-white p-2 shadow-[0_28px_70px_-30px_var(--brand-violet)] ring-1 ring-white/70">
           {invitation ? (
             <div role="img" aria-label={D.qrLabel} className="size-full [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: invitation.svg }} />
           ) : (
@@ -55,12 +55,12 @@ function Qr({ invitation }: { invitation: MobileInvitation | null }) {
           )}
         </div>
       </div>
-      <figcaption className="flex max-w-[264px] items-start gap-2 text-[12px] leading-[1.45] text-muted-foreground">
+      <figcaption className="flex max-w-[300px] items-start gap-2 text-[12px] leading-[1.45] text-muted-foreground">
         <ShieldCheck className="mt-px size-3.5 shrink-0 text-brand-cyan" aria-hidden="true" />
         {D.qrCaption}
       </figcaption>
       {invitation && (
-        <div className="flex w-full max-w-[264px] gap-2">
+        <div className="flex w-full max-w-[300px] gap-2">
           <Button variant="outline" size="sm" className="flex-1" onClick={() => void api.openExternal(import.meta.env.DEV ? `${window.location.origin}/mobile.html${invitation.url.slice(invitation.url.indexOf("#"))}` : invitation.url)}>
             <MonitorSmartphone /> {D.openHere}
           </Button>
@@ -233,7 +233,7 @@ function ModeCard({ icon: Icon, title, body, selected, onSelect, children }: { i
           <Icon className="size-[18px]" aria-hidden="true" />
         </span>
         <p className="min-w-0 flex-1 text-[14px] font-medium text-foreground">{title}</p>
-        <span className={cn("grid size-5 shrink-0 place-items-center rounded-full ring-1 ring-inset transition-colors", selected ? "bg-gradient-to-br from-brand-violet to-brand-cyan text-white ring-transparent" : "ring-border")}>
+        <span className={cn("grid size-5 shrink-0 place-items-center rounded-full ring-1 ring-inset transition-colors", selected ? "bg-gradient-to-br from-primary-from to-primary-to text-primary-foreground ring-transparent" : "ring-border")}>
           {selected && <Check className="size-3" strokeWidth={3} />}
         </span>
       </div>
@@ -352,9 +352,10 @@ export function MobileDialog({ open, onClose }: { open: boolean; onClose: () => 
   }, [open, mode, overview, status, managedReady]);
 
   const deviceCount = overview?.devices.length ?? 0;
+  const tunnel = overview?.tunnel ?? null;
   useEffect(() => {
     if (open && mode) void invite(mode);
-  }, [open, mode, deviceCount, invite]);
+  }, [open, mode, deviceCount, tunnel, invite]);
 
   const choose = (next: MobileMode) => {
     if (next === mode) return;
@@ -517,7 +518,7 @@ export function MobileDialog({ open, onClose }: { open: boolean; onClose: () => 
           <AlertDialogFooter>
             <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive text-white hover:bg-destructive/90"
+              className="bg-destructive-deep text-white hover:bg-destructive-deep/90"
               onClick={() => {
                 const target = unpairing;
                 setUnpairing(null);

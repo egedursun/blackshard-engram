@@ -4,7 +4,7 @@ import type { Frame } from "../../frame";
 import { forwardOf } from "../../../layout";
 import { add3, body, bump, held, lerp3, spotOf, standing } from "../kit";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot } from "../types";
-import { bow, grip, mouth, pivot, posed, showFace, sm } from "./common";
+import { bow, fadeIn, grip, mouth, own, pivot, posed, show, showFace, sm } from "./common";
 
 export const SNACK = {
   enter: 4.6,
@@ -96,7 +96,7 @@ function enterFrame(s: Spot, t: number): Frame {
     const out = add3(snack, dirOut(s));
     const p = lift > 0 ? (lift < 0.5 ? lerp3(snack, out, lift * 2) : lerp3(out, end, lift * 2 - 1)) : take < 0.5 ? lerp3(restR, out, take * 2) : lerp3(out, snack, take * 2 - 1);
     f.hands.R = grip(p, { w: 1, elbow: [-1, -0.3, -0.2], wrist: [-0.3 * take * (1 - lift), 0, 0] });
-    if (t >= T.take[1]) f.held = [held("snack_bar", null, 1, { at: add3(p, [0, 0.015, 0]), rot: [0, 0.2 * (1 - lift), 0] })];
+    if (t >= T.take[1]) f.held = [held("snack_bar", null, fadeIn(t, T.take[1]), { at: add3(p, [0, 0.015, 0]), rot: [0, 0.2 * (1 - lift), 0] })];
   }
   f.look = { p: t < T.lift[1] ? snack : h, w: 0.6 * (1 - sm(t, T.close[1], T.rest[1])) };
   return f;
@@ -150,14 +150,15 @@ export function fridgeFx(live: Live) {
   const door = live.part("fridge.door");
   const base = door ? door.position.x : 0;
   const snackMesh = live.part("fridge.snack");
+  if (snackMesh) own([snackMesh]);
   const light = live.parts("glow.fridge");
   return (st: FxState) => {
     const active = st.move === "snack";
     let slide = active ? doorSlide(st.phase, st.t) : 0;
     if (active && st.phase === "exit" && st.stopped?.phase === "enter") slide = doorSlide("enter", st.stopped.t) * (1 - sm(st.k, 0, 0.8));
     if (door) door.position.x = base + slide;
-    const taken = active && ((st.phase === "enter" && st.t >= SNACK.t.take[1]) || st.phase === "loop" || st.phase === "exit");
-    if (snackMesh) snackMesh.visible = !taken;
+    const o = !active ? 1 : st.phase === "enter" ? 1 - fadeIn(st.t, SNACK.t.take[1]) : 0;
+    if (snackMesh) show(snackMesh, o > 0.01, o);
     for (const l of light) l.visible = slide < -0.05;
   };
 }

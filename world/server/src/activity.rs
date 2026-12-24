@@ -3,14 +3,14 @@ use rusqlite::{params, params_from_iter, Connection, OptionalExtension, Row};
 
 use crate::db::{now_ms, pack, unpack};
 use crate::life::parse_iso;
-use crate::protocol::{ActivityPage, ActivityQuery, ActivityRecord, LifeStatus};
+use crate::protocol::{ActivityPage, ActivityQuery, ActivityRecord, LifeStatus, StepSummary};
 use crate::rules::{Rules, SELF_SOURCE};
 use crate::store::Sql;
 use crate::text::Code;
 
 pub const KINDS: [&str; 3] = ["tool", "life", "leisure"];
 pub const ACTORS: [&str; 2] = ["agent", "robot"];
-pub const SOURCES: [&str; 7] = ["chat", "robot_report", "app_chat", "trigger", "wake", "helper", SELF_SOURCE];
+pub const SOURCES: [&str; 8] = ["chat", "robot_report", "engram_reply", "app_chat", "trigger", "wake", "helper", SELF_SOURCE];
 pub const STATUSES: [&str; 6] = ["running", "done", "cut", "error", "denied", "cancelled"];
 pub const SORTS: [&str; 5] = ["newest", "oldest", "longest", "shortest", "relevance"];
 
@@ -392,11 +392,115 @@ fn cut_text(text: String, chars: usize) -> (String, bool) {
     }
 }
 
+fn result_object(text: &str) -> Option<serde_json::Value> {
+    let trimmed = text.trim();
+    let start = if trimmed.starts_with('{') || trimmed.starts_with('[') {
+        0
+    } else {
+        trimmed.find('{')?
+    };
+    serde_json::from_str(&trimmed[start..]).ok().filter(serde_json::Value::is_object)
+}
+
+fn listed<'a>(value: &'a serde_json::Value, key: &str) -> impl Iterator<Item = &'a serde_json::Map<String, serde_json::Value>> {
+    value
+        .get(key)
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(serde_json::Value::as_object)
+}
+
+fn distinct<'a>(items: impl Iterator<Item = &'a serde_json::Map<String, serde_json::Value>>, key: &str, keep: impl Fn(&serde_json::Value) -> bool) -> usize {
+    let mut seen = std::collections::HashSet::new();
+    items
+        .filter_map(|m| m.get(key).filter(|v| !v.is_null() && keep(v)))
+        .filter(|v| seen.insert(v.to_string()))
+        .count()
+}
+
+fn line_objects(text: &str) -> Vec<serde_json::Map<String, serde_json::Value>> {
+    text.lines()
+        .filter(|l| l.trim_start().starts_with('{'))
+        .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+        .filter_map(|v| match v {
+            serde_json::Value::Object(m) => Some(m),
+            _ => None,
+        })
+        .collect()
+}
+
+fn web_link(v: &serde_json::Value) -> bool {
+    v.as_str().map(str::trim).is_some_and(|u| {
+        let lower = u.to_ascii_lowercase();
+        lower.starts_with("http://") || lower.starts_with("https://")
+    })
+}
+
+pub fn summary_of(name: &str, result: &str) -> Option<StepSummary> {
+    let counted = |n: usize| {
+        Some(StepSummary {
+            count: Some(u32::try_from(n).unwrap_or(u32::MAX)),
+            exit_code: None,
+        })
+    };
+    let any = |_: &serde_json::Value| true;
+    match name {
+        "shell_run" | "shell_output" => {
+            let code = result_object(result)?.get("exit_code")?.as_i64()?;
+            Some(StepSummary {
+                count: None,
+                exit_code: Some(code),
+            })
+        }
+        "view_photos" => counted(distinct(line_objects(result).iter(), "photo_id", any)),
+        "image_view" => counted(distinct(line_objects(result).iter(), "image_id", any)),
+        _ => {
+            let v = result_object(result)?;
+            match name {
+                "web_search" => counted(distinct(listed(&v, "results"), "url", web_link)),
+                "doc_search" => {
+                    let current = listed(&v, "results").count();
+                    counted(if current > 0 { current } else { listed(&v, "passages").count() })
+                }
+                "memory_search" | "received_search" => counted(listed(&v, "results").filter(|r| r.get("id").is_some_and(|i| !i.is_null())).count()),
+                "memory_list" | "received_list" | "memory_read" | "received_read" => {
+                    counted(listed(&v, "records").filter(|r| r.get("id").is_some_and(|i| !i.is_null())).count())
+                }
+                "image_search" | "image_list" => counted(distinct(listed(&v, "images"), "image_id", any)),
+                "search_photos" | "list_photos" => counted(distinct(listed(&v, "photos"), "photo_id", any)),
+                "find_people" => counted(usize::try_from(v.get("count")?.as_u64()?).ok()?),
+                "SearchIndexTool" | "MsearchTool" => {
+                    let groups: Vec<&serde_json::Value> = match v.get("responses").and_then(serde_json::Value::as_array) {
+                        Some(list) => list.iter().filter(|g| g.is_object()).collect(),
+                        None => vec![&v],
+                    };
+                    let mut seen = std::collections::HashSet::new();
+                    for (gi, g) in groups.iter().enumerate() {
+                        for (hi, hit) in g.get("hits").map(|h| listed(h, "hits")).into_iter().flatten().enumerate() {
+                            let key = hit
+                                .get("_id")
+                                .filter(|i| !i.is_null())
+                                .map(|i| i.to_string())
+                                .unwrap_or_else(|| format!("{gi}:{hi}"));
+                            seen.insert(key);
+                        }
+                    }
+                    counted(seen.len())
+                }
+                _ => None,
+            }
+        }
+    }
+}
+
 fn record_of(r: &Row, preview: Option<usize>) -> Sql<ActivityRecord> {
     let input: Option<Vec<u8>> = r.get(11)?;
     let result: Option<Vec<u8>> = r.get(12)?;
     let input = input.map(|b| unpack(&b)).unwrap_or_default();
     let result = result.map(|b| unpack(&b));
+    let name: String = r.get(2)?;
+    let summary = result.as_deref().and_then(|text| summary_of(&name, text));
     let (input, a) = match preview {
         Some(n) => cut_text(input, n),
         None => (input, false),
@@ -411,7 +515,7 @@ fn record_of(r: &Row, preview: Option<usize>) -> Sql<ActivityRecord> {
     Ok(ActivityRecord {
         id: r.get(0)?,
         kind: r.get(1)?,
-        name: r.get(2)?,
+        name,
         item: r.get(3)?,
         actor: r.get(4)?,
         source: r.get(5)?,
@@ -423,6 +527,7 @@ fn record_of(r: &Row, preview: Option<usize>) -> Sql<ActivityRecord> {
         input,
         result,
         shortened: a || b,
+        summary,
     })
 }
 
@@ -546,6 +651,48 @@ pub fn delete_all(conn: &Connection, world_id: i64) -> Sql<i64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_step_summary_counts_what_each_tool_found_and_keeps_the_exit_code() {
+        let n = |name: &str, result: serde_json::Value| summary_of(name, &result.to_string()).and_then(|s| s.count);
+        let web =
+            serde_json::json!({ "results": [{ "url": "https://a.org" }, { "url": "https://a.org" }, { "url": "javascript:x" }, { "url": "http://b.org" }] });
+        assert_eq!(n("web_search", web), Some(2));
+        assert_eq!(n("doc_search", serde_json::json!({ "passages": [{}, {}] })), Some(2));
+        assert_eq!(
+            n(
+                "memory_search",
+                serde_json::json!({ "results": [{ "id": "a" }, { "id": null }, { "id": "b" }] })
+            ),
+            Some(2)
+        );
+        assert_eq!(n("received_read", serde_json::json!({ "records": [{ "id": 1 }] })), Some(1));
+        assert_eq!(
+            n("image_list", serde_json::json!({ "images": [{ "image_id": "i" }, { "image_id": "i" }] })),
+            Some(1)
+        );
+        assert_eq!(
+            n("search_photos", serde_json::json!({ "photos": [{ "photo_id": 1 }, { "photo_id": 2 }] })),
+            Some(2)
+        );
+        assert_eq!(n("find_people", serde_json::json!({ "count": 3 })), Some(3));
+        let msearch = serde_json::json!({ "responses": [{ "hits": { "hits": [{ "_id": "a" }, { "_id": "b" }] } }, { "hits": { "hits": [{ "_id": "a" }] } }] });
+        assert_eq!(n("MsearchTool", msearch), Some(2));
+        assert_eq!(
+            summary_of("view_photos", "{\"photo_id\":1}\n{\"photo_id\":2}\nnot json").and_then(|s| s.count),
+            Some(2)
+        );
+        assert_eq!(
+            summary_of("shell_run", &serde_json::json!({ "output": "", "exit_code": 2 }).to_string()),
+            Some(StepSummary {
+                count: None,
+                exit_code: Some(2)
+            })
+        );
+        assert_eq!(summary_of("shell_run", "{\"output\": \"cut"), None);
+        assert_eq!(summary_of("web_fetch", "{}"), None);
+        assert_eq!(summary_of("web_search", "no json"), None);
+    }
 
     #[test]
     fn turkish_letters_fold_so_either_spelling_finds_the_other() {

@@ -20,7 +20,7 @@ export type Phase = "idle" | "starting" | "recording" | "stopping" | "review" | 
 const LIVE_BARS = 120;
 
 const MIC_BUTTON =
-  "grid shrink-0 cursor-pointer place-items-center rounded-full bg-gradient-to-br from-brand-violet to-brand-cyan text-white transition-transform outline-none hover:scale-[1.04] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-background active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100";
+  "grid shrink-0 cursor-pointer place-items-center rounded-full bg-gradient-to-br from-primary-from to-primary-to text-primary-foreground transition-transform outline-none hover:scale-[1.04] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-background active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100";
 
 function TranscriptionProgress({ percent, startedAt }: { percent: number; startedAt: number }) {
   const [now, setNow] = useState(() => Date.now());
@@ -57,7 +57,7 @@ function LiveRecording({ elapsedMs, wave, stopping, onStop, onCancel }: { elapse
     <div className="space-y-6">
       <div className="flex items-center gap-5">
         <RingProgress value={percent} size={76} stroke={5} className="shrink-0">
-          <span className="grid size-12 place-items-center rounded-full bg-gradient-to-br from-destructive to-brand-pink text-white shadow-[0_0_24px_-4px_var(--destructive)]">
+          <span className="grid size-12 place-items-center rounded-full bg-gradient-to-br from-destructive-deep to-brand-pink-deep text-white shadow-[0_0_24px_-4px_var(--destructive)]">
             <Mic className="size-5" />
           </span>
         </RingProgress>

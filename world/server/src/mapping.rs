@@ -71,6 +71,7 @@ pub enum Who {
     Person(String),
     Key(String),
     Profile,
+    Engram(i64),
     Nobody,
 }
 
@@ -119,7 +120,7 @@ pub fn plan(job: &WireJob, ours: impl Fn(&str) -> Option<JobKind>) -> Plan {
 
 pub fn body_of(kind: JobKind, show_app_chats: bool) -> Body {
     match kind {
-        JobKind::Chat | JobKind::RobotReport | JobKind::Trigger | JobKind::Wake => Body::Agent,
+        JobKind::Chat | JobKind::RobotReport | JobKind::Trigger | JobKind::Wake | JobKind::EngramReply => Body::Agent,
         JobKind::AppChat if show_app_chats => Body::Agent,
         JobKind::Helper => Body::Robot,
         JobKind::AppChat | JobKind::Summary | JobKind::BlackshardWake => Body::None,
@@ -130,6 +131,7 @@ pub fn priority(rules: &Rules, kind: JobKind) -> u8 {
     match kind {
         JobKind::Chat => rules.priority_chat,
         JobKind::RobotReport => rules.priority_robot_report,
+        JobKind::EngramReply => rules.priority_engram_reply,
         JobKind::AppChat => rules.priority_app_chat,
         JobKind::Trigger => rules.priority_trigger,
         _ => rules.priority_wake,

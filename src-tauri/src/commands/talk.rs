@@ -203,14 +203,18 @@ pub struct Report {
 
 #[crate::command]
 pub async fn collective_report(state: State<'_, AppState>, report: Report) -> AppResult<collective_protocol::api::ComplaintOpened> {
-    let peer = valid_peer(&report.peer)?;
     let data = state.active_data()?;
+    file_report(&state, &data, report).await
+}
+
+pub async fn file_report(state: &AppState, data: &Arc<crate::user_data::UserData>, report: Report) -> AppResult<collective_protocol::api::ComplaintOpened> {
+    let peer = valid_peer(&report.peer)?;
     let email = report.email.trim().to_lowercase();
     if !email.contains('@') || report.text.trim().is_empty() {
         return Err(AppError::Validation(crate::i18n::t("core.collective.report.incomplete")));
     }
-    let me = Me::for_settings(&state, &data)?;
-    let reader = Arc::clone(&data);
+    let me = Me::for_settings(state, data)?;
+    let reader = Arc::clone(data);
     let ids = report.letters.clone();
     let sender = peer.clone();
     let evidence = blocking(move || threads::proofs(&*reader.conn()?, &sender, &ids)).await?;

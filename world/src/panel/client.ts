@@ -51,12 +51,13 @@ export type Api = {
   messages(id: number, offset: number): Promise<MessagePage>;
   retry(id: number): Promise<void>;
   upload(file: File): Promise<AttachmentView>;
+  transcribe(clip: Blob, lang: string): Promise<{ text: string }>;
   setup(): Promise<SetupView | null>;
   addConnection(draft: ConnectionDraft): Promise<ConnectionSecret>;
   editConnection(id: number, draft: ConnectionDraft): Promise<SetupConnection>;
   removeConnection(id: number): Promise<void>;
   newSecret(id: number): Promise<ConnectionSecret>;
-  checks(id: number): Promise<SetupChecks>;
+  checks(id: number, now?: boolean): Promise<SetupChecks>;
   settings(): Promise<PersonSettings>;
   changeSettings(patch: SettingsPatch): Promise<PersonSettings>;
   preferences(): Promise<Preferences>;
@@ -89,7 +90,7 @@ async function failure(r: Response): Promise<ApiError> {
   return new ApiError(r.status, text);
 }
 
-export const ADMIN_PATHS = ["/api/setup"];
+export const ADMIN_PATHS = ["/api/setup", "/api/connections"];
 
 export function httpApi(fetcher: Fetch = (i, init) => fetch(i, init), base = "", admin?: () => Promise<Record<string, string>>): Api {
   const extra = async (path: string): Promise<Record<string, string>> => (admin && ADMIN_PATHS.some((p) => path.startsWith(p)) ? await admin() : {});
@@ -112,7 +113,7 @@ export function httpApi(fetcher: Fetch = (i, init) => fetch(i, init), base = "",
       return ((await r.json()) as { signed_in?: boolean }).signed_in === true;
     },
     async connections() {
-      const r = await fetcher(base + "/api/connections", { credentials: "same-origin" });
+      const r = await fetcher(base + "/api/connections", { credentials: "same-origin", headers: await extra("/api/connections") });
       if (!r.ok || !(r.headers.get("content-type") ?? "").includes("json")) throw await failure(r);
       return (await r.json()) as ConnectionChoice[];
     },
@@ -140,6 +141,16 @@ export function httpApi(fetcher: Fetch = (i, init) => fetch(i, init), base = "",
       if (!r.ok) throw await failure(r);
       return (await r.json()) as AttachmentView;
     },
+    async transcribe(clip, lang) {
+      const r = await fetcher(`${base}/api/transcribe?lang=${encodeURIComponent(lang)}`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": clip.type || "audio/webm" },
+        body: clip,
+      });
+      if (!r.ok) throw await failure(r);
+      return (await r.json()) as { text: string };
+    },
     async setup() {
       const r = await fetcher(base + "/api/setup", { credentials: "same-origin", headers: await extra("/api/setup") });
       if (r.status === 403) return null;
@@ -150,7 +161,7 @@ export function httpApi(fetcher: Fetch = (i, init) => fetch(i, init), base = "",
     editConnection: (id, draft) => call<SetupConnection>("PATCH", `/api/setup/connections/${id}`, draft),
     removeConnection: (id) => call<void>("DELETE", `/api/setup/connections/${id}`),
     newSecret: (id) => call<ConnectionSecret>("POST", `/api/setup/connections/${id}/secret`),
-    checks: (id) => call<SetupChecks>("GET", `/api/setup/connections/${id}/checks`),
+    checks: (id, now = false) => call<SetupChecks>("GET", `/api/setup/connections/${id}/checks${now ? "?now=true" : ""}`),
     settings: () => call<PersonSettings>("GET", "/api/settings"),
     changeSettings: (patch) => call<PersonSettings>("PATCH", "/api/settings", patch),
     preferences: () => call<Preferences>("GET", "/api/preferences"),

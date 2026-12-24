@@ -214,7 +214,7 @@ export function AboutInfo() {
         <section className="min-w-0 rounded-[22px] bg-card/50 p-5 ring-1 ring-inset ring-border/70 sm:p-6">
           <Kicker>{m.developer}</Kicker>
           <div className="mt-3 flex items-center gap-4">
-            <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-brand-violet via-brand-cyan to-brand-pink text-[20px] font-semibold text-white shadow-[0_10px_30px_-12px_rgba(139,108,255,.9)]">ED</span>
+            <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary-from to-primary-to text-[20px] font-semibold text-primary-foreground shadow-[0_10px_30px_-12px_rgba(139,108,255,.9)]">ED</span>
             <div className="min-w-0">
               <p className="text-[19px] font-semibold tracking-[-0.01em] text-foreground">Ege Dogan Dursun</p>
               <p className="text-[13px] text-muted-foreground">{m.creator}</p>

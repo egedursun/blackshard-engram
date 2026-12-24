@@ -41,6 +41,7 @@ pub enum Streamed {
     },
     Refused {
         status: StatusCode,
+        code: Option<String>,
         message: Option<String>,
         retry_after: Option<u64>,
     },
@@ -48,6 +49,13 @@ pub enum Streamed {
         text: String,
     },
     Unreachable,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Service {
+    On,
+    Off,
+    Unknown,
 }
 
 pub struct Fetched {
@@ -93,7 +101,28 @@ pub fn read_list(status: StatusCode, retry_after: Option<u64>, body: &[u8], mode
 }
 
 pub async fn list(http: &reqwest::Client, base_url: &str, key: Option<&str>, wait: Duration, model: &str) -> Option<Listed> {
-    let mut request = http.get(url(base_url, "/v1/models")).timeout(wait);
+    ask(http, base_url, "/v1/models", key, wait, model).await
+}
+
+pub fn service(listed: Option<&Listed>) -> Service {
+    let code = listed.and_then(|l| l.code.as_deref());
+    match listed.map(|l| l.status) {
+        Some(401 | 403) if matches!(code, Some(crate::rules::INVALID_KEY_CODE) | Some(crate::rules::EXPIRED_KEY_CODE)) => Service::On,
+        Some(404) if code == Some(crate::rules::NOT_FOUND_CODE) => Service::Off,
+        _ => Service::Unknown,
+    }
+}
+
+pub async fn mcp_service(http: &reqwest::Client, base_url: &str, wait: Duration) -> Service {
+    service(
+        ask(http, base_url, crate::rules::MCP_PATH, None, wait, crate::rules::RULES.model)
+            .await
+            .as_ref(),
+    )
+}
+
+async fn ask(http: &reqwest::Client, base_url: &str, path: &str, key: Option<&str>, wait: Duration, model: &str) -> Option<Listed> {
+    let mut request = http.get(url(base_url, path)).timeout(wait);
     if let Some(key) = key {
         request = request.bearer_auth(key);
     }
@@ -149,14 +178,19 @@ fn read_line(line: &str, text: &mut String, usage: &mut Option<Value>, on: &mut 
 }
 
 fn refusal(status: StatusCode, headers: &reqwest::header::HeaderMap, body: &[u8]) -> Streamed {
-    let message = serde_json::from_slice::<Value>(body)
-        .ok()
-        .and_then(|v| v.pointer("/error/message").and_then(Value::as_str).map(str::to_string));
+    let value = serde_json::from_slice::<Value>(body).ok();
+    let text = |pointer: &str| value.as_ref().and_then(|v| v.pointer(pointer).and_then(Value::as_str).map(str::to_string));
+    let (code, message) = (text("/error/code"), text("/error/message"));
     let retry_after = headers
         .get(reqwest::header::RETRY_AFTER)
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.trim().parse::<u64>().ok());
-    Streamed::Refused { status, message, retry_after }
+    Streamed::Refused {
+        status,
+        code,
+        message,
+        retry_after,
+    }
 }
 
 pub async fn stream_chat(
@@ -216,11 +250,21 @@ pub async fn stream_chat(
     Streamed::Broken { text }
 }
 
-fn file_name(headers: &reqwest::header::HeaderMap) -> Option<String> {
+pub fn file_name(headers: &reqwest::header::HeaderMap) -> Option<String> {
     let value = headers.get(reqwest::header::CONTENT_DISPOSITION)?.to_str().ok()?;
     let start = value.find("filename=")? + "filename=".len();
     let name = value[start..].split(';').next()?.trim().trim_matches('"').to_string();
     (!name.is_empty()).then_some(name)
+}
+
+pub async fn open_file(http: &reqwest::Client, link: &str, key: &str, wait: Duration, range: Option<&str>, head: bool) -> Option<reqwest::Response> {
+    let mut request = if head { http.head(link) } else { http.get(link) }.bearer_auth(key);
+    if let Some(range) = range {
+        request = request.header(reqwest::header::RANGE, range);
+    }
+    let response = tokio::time::timeout(wait, request.send()).await.ok()?.ok()?;
+    let status = response.status();
+    (status.is_success() || status == reqwest::StatusCode::RANGE_NOT_SATISFIABLE).then_some(response)
 }
 
 pub async fn fetch_file(http: &reqwest::Client, link: &str, key: &str, wait: Duration, most: usize) -> Option<Fetched> {

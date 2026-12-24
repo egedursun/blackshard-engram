@@ -182,7 +182,10 @@ impl Profiles {
 }
 
 pub fn watch(app: Arc<App>) {
-    tokio::spawn(async move {
+    for link in app.links() {
+        app.secure_photo(link.id);
+    }
+    crate::app::spawn_off(async move {
         let every = Duration::from_millis(app.rules.profile_every_ms);
         loop {
             for link in app.links() {
@@ -231,14 +234,28 @@ impl App {
         Some(Photo { bytes, mime })
     }
 
+    pub fn secure_photo(&self, connection_id: i64) {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let path = self.photo_path(connection_id);
+            if path.is_file() {
+                let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(crate::rules::PRIVATE_FILE_MODE));
+            }
+        }
+        #[cfg(not(unix))]
+        let _ = connection_id;
+    }
+
     fn keep_photo(&self, connection_id: i64, photo: &Photo) -> std::io::Result<()> {
         let path = self.photo_path(connection_id);
         if let Some(dir) = path.parent() {
             crate::db::private_dir(dir)?;
         }
         let staging = path.with_extension("next");
-        std::fs::write(&staging, &photo.bytes)?;
+        let _ = std::fs::remove_file(&staging);
         crate::db::private_file(&staging)?;
+        std::fs::write(&staging, &photo.bytes)?;
         std::fs::rename(&staging, &path)
     }
 
@@ -265,7 +282,10 @@ impl App {
             .map(|stamp| format!("{ENGRAM_ROUTE}{connection_id}/photo?v={stamp}"));
         Some(EngramView {
             name,
-            birth_date: profile.birth_date,
+            age: profile
+                .birth_date
+                .as_deref()
+                .and_then(|b| crate::continuity::age_of(b, chrono::Local::now().date_naive())),
             photo,
         })
     }

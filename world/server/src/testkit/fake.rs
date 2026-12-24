@@ -63,6 +63,18 @@ pub struct FakeFile {
     pub bytes: Vec<u8>,
 }
 
+type KeptFile = (String, String, Vec<u8>);
+
+#[derive(Clone, Debug, Default)]
+pub struct FakeChat {
+    pub key_id: String,
+    pub messages: Vec<Value>,
+    pub offers: Vec<Value>,
+    pub tracked: Vec<Value>,
+    pub peer: String,
+    pub name: String,
+}
+
 #[derive(Clone, Default)]
 pub struct FakeRobot {
     pub title: String,
@@ -130,12 +142,24 @@ struct Hooked {
     tools: Client,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub enum Hearing {
+    Spoken,
+    Text(String),
+    NoModel,
+    Absent,
+}
+
 struct Inner {
     keys: Mutex<Vec<FakeKey>>,
+    hearing: Mutex<Hearing>,
+    heard: Mutex<Vec<String>>,
     turns: Mutex<VecDeque<Turn>>,
     hooked: Mutex<Option<Arc<Hooked>>>,
     silent_models: AtomicBool,
     lost_files: AtomicBool,
+    openai_off: AtomicBool,
+    mcp_off: AtomicBool,
     blocker: Mutex<Option<&'static str>>,
     limited: Mutex<Option<u64>>,
     protocol: Mutex<Option<u64>>,
@@ -160,6 +184,14 @@ struct Inner {
     made: Mutex<Vec<(String, Value)>>,
     feed: Mutex<Vec<Value>>,
     fed: Notify,
+    file_asks: Mutex<Vec<(String, Option<String>)>>,
+    feed_asks: Mutex<Vec<HashMap<String, String>>>,
+    engram: Mutex<HashMap<String, FakeChat>>,
+    collective_calls: Mutex<Vec<(String, String, Value)>>,
+    message_reads: AtomicUsize,
+    engram_files: Mutex<HashMap<String, KeptFile>>,
+    file_reads: Mutex<Vec<String>>,
+    accept_gate: Mutex<Option<Arc<Notify>>>,
 }
 
 #[derive(Clone)]
@@ -205,6 +237,196 @@ fn unauthorized() -> Response {
     (StatusCode::UNAUTHORIZED, Json(json!({ "error": { "message": "The key is missing, wrong or revoked.", "type": "invalid_request_error", "param": null, "code": "invalid_api_key" } }))).into_response()
 }
 
+fn missing() -> Response {
+    (
+        StatusCode::NOT_FOUND,
+        Json(json!({ "error": { "message": "Not found.", "type": "invalid_request_error", "param": null, "code": "not_found" } })),
+    )
+        .into_response()
+}
+
+fn owner_only() -> Response {
+    (
+        StatusCode::FORBIDDEN,
+        Json(json!({ "error": { "message": "Only the owner's key.", "type": "invalid_request_error", "param": null, "code": "owner_only" } })),
+    )
+        .into_response()
+}
+
+fn chat_of(inner: &Inner, headers: &HeaderMap, id: &str) -> Result<(FakeKey, FakeChat), Response> {
+    let key = inner.key_of(headers).ok_or_else(unauthorized)?;
+    let chat = inner
+        .engram
+        .lock()
+        .unwrap()
+        .get(id)
+        .cloned()
+        .filter(|c| c.key_id == key.key_id)
+        .ok_or_else(missing)?;
+    Ok((key, chat))
+}
+
+async fn chat_messages(
+    State(inner): State<Arc<Inner>>,
+    headers: HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    axum::extract::Query(q): axum::extract::Query<HashMap<String, String>>,
+) -> Response {
+    let (_, chat) = match chat_of(&inner, &headers, &id) {
+        Ok(found) => found,
+        Err(refused) => return refused,
+    };
+    inner.message_reads.fetch_add(1, Ordering::SeqCst);
+    let after: i64 = q.get("after_seq").and_then(|a| a.parse().ok()).unwrap_or(0);
+    let limit: usize = q.get("limit").and_then(|a| a.parse().ok()).unwrap_or(50).clamp(1, 200);
+    let later: Vec<Value> = chat.messages.iter().filter(|m| m["seq"].as_i64().unwrap_or(0) > after).cloned().collect();
+    let more = later.len() > limit;
+    let page: Vec<Value> = later.into_iter().take(limit).collect();
+    let last = page.last().and_then(|m| m["seq"].as_i64()).unwrap_or(after);
+    Json(json!({ "conversation": id, "messages": page, "more": more, "next_after_seq": last })).into_response()
+}
+
+async fn collective_conversations(State(inner): State<Arc<Inner>>, headers: HeaderMap, axum::extract::Path(id): axum::extract::Path<String>) -> Response {
+    let (key, chat) = match chat_of(&inner, &headers, &id) {
+        Ok(found) => found,
+        Err(refused) => return refused,
+    };
+    let thread = json!({ "direction": "out", "peer": chat.peer, "conversation": format!("conv-{id}"), "kind": "a2a", "sessionId": id, "specters": ["expert"], "createdAt": 1 });
+    let person = json!({ "peer": chat.peer, "name": chat.name, "photo": null, "saved": false, "blocked": false, "updatedAt": 1 });
+    let specters = json!({ "expert": { "kind": "expert", "name": null }, "custom-law": { "kind": "custom", "name": "Hukuk danışmanı" } });
+    Json(json!({ "conversations": [{ "thread": thread, "person": person, "messages": chat.tracked }], "owner": key.person_id.is_none(), "specters": specters }))
+        .into_response()
+}
+
+async fn collective_offers(
+    State(inner): State<Arc<Inner>>,
+    headers: HeaderMap,
+    axum::extract::Query(q): axum::extract::Query<HashMap<String, String>>,
+) -> Response {
+    let id = q.get("conversation").cloned().unwrap_or_default();
+    match chat_of(&inner, &headers, &id) {
+        Ok((_, chat)) => Json(json!({ "offers": chat.offers })).into_response(),
+        Err(refused) => refused,
+    }
+}
+
+fn chat_with_offer(inner: &Inner, headers: &HeaderMap, offer: &str) -> Result<(FakeKey, String), Response> {
+    let key = inner.key_of(headers).ok_or_else(unauthorized)?;
+    let found = inner
+        .engram
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|(_, c)| c.key_id == key.key_id && c.offers.iter().any(|o| o["id"] == offer))
+        .map(|(id, _)| id.clone())
+        .ok_or_else(missing)?;
+    Ok((key, found))
+}
+
+async fn collective_offer(
+    State(inner): State<Arc<Inner>>,
+    headers: HeaderMap,
+    axum::extract::Path((id, verb)): axum::extract::Path<(String, String)>,
+) -> Response {
+    let (key, chat) = match chat_with_offer(&inner, &headers, &id) {
+        Ok(found) => found,
+        Err(refused) => return refused,
+    };
+    inner
+        .collective_calls
+        .lock()
+        .unwrap()
+        .push((key.key_id.clone(), format!("offers/{id}/{verb}"), json!({})));
+    let gate = inner.accept_gate.lock().unwrap().clone();
+    if let (Some(gate), "accept") = (gate, verb.as_str()) {
+        gate.notified().await;
+    }
+    let mut engram = inner.engram.lock().unwrap();
+    let Some(offer) = engram.get_mut(&chat).and_then(|c| c.offers.iter_mut().find(|o| o["id"] == id.as_str())) else {
+        return missing();
+    };
+    if offer["state"] != "open" {
+        return (
+            StatusCode::CONFLICT,
+            Json(json!({ "error": { "message": "This offer isn't open.", "type": "invalid_request_error", "param": null, "code": "not_open" } })),
+        )
+            .into_response();
+    }
+    offer["state"] = json!(if verb == "accept" { "accepted" } else { "declined" });
+    Json(json!({ "offer": offer.clone() })).into_response()
+}
+
+async fn collective_message(
+    State(inner): State<Arc<Inner>>,
+    headers: HeaderMap,
+    axum::extract::Path((id, verb)): axum::extract::Path<(String, String)>,
+    Json(body): Json<Value>,
+) -> Response {
+    let Some(key) = inner.key_of(&headers) else { return unauthorized() };
+    let mut engram = inner.engram.lock().unwrap();
+    let Some(tracked) = engram
+        .values_mut()
+        .filter(|c| c.key_id == key.key_id)
+        .find_map(|c| c.tracked.iter_mut().find(|t| t["id"] == id.as_str()))
+    else {
+        return missing();
+    };
+    if verb == "rate" {
+        tracked["rating"] = body["score"].clone();
+        tracked["ratingState"] = json!("pending");
+        tracked["ratingBy"] = json!("owner");
+    } else {
+        tracked["state"] = json!("cancelled");
+    }
+    let message = tracked.clone();
+    drop(engram);
+    inner.collective_calls.lock().unwrap().push((key.key_id, format!("messages/{id}/{verb}"), body));
+    Json(json!({ "message": message })).into_response()
+}
+
+async fn collective_report(State(inner): State<Arc<Inner>>, headers: HeaderMap, Json(body): Json<Value>) -> Response {
+    let id = body["conversation"].as_str().unwrap_or("").to_string();
+    let (key, _) = match chat_of(&inner, &headers, &id) {
+        Ok(found) => found,
+        Err(refused) => return refused,
+    };
+    inner.collective_calls.lock().unwrap().push((key.key_id, "report".into(), body));
+    Json(json!({ "reference": "R-1", "verified": 0 })).into_response()
+}
+
+async fn collective_letters(State(inner): State<Arc<Inner>>, headers: HeaderMap, axum::extract::Path(id): axum::extract::Path<String>) -> Response {
+    match chat_of(&inner, &headers, &id) {
+        Ok(_) => Json(json!({ "letters": [{ "id": "l1", "text": "Merhaba", "files": [], "signed": true, "receivedAt": 1 }] })).into_response(),
+        Err(refused) => refused,
+    }
+}
+
+async fn collective_block(
+    State(inner): State<Arc<Inner>>,
+    headers: HeaderMap,
+    axum::extract::Path(peer): axum::extract::Path<String>,
+    Json(body): Json<Value>,
+) -> Response {
+    let Some(key) = inner.key_of(&headers) else { return unauthorized() };
+    if key.person_id.is_some() {
+        return owner_only();
+    }
+    inner
+        .collective_calls
+        .lock()
+        .unwrap()
+        .push((key.key_id, format!("people/{peer}/block"), body.clone()));
+    Json(json!({ "peer": peer, "blocked": body["blocked"].as_bool().unwrap_or(true) })).into_response()
+}
+
+async fn collective_settings(State(inner): State<Arc<Inner>>, headers: HeaderMap) -> Response {
+    let Some(key) = inner.key_of(&headers) else { return unauthorized() };
+    if key.person_id.is_some() {
+        return owner_only();
+    }
+    Json(json!({ "payLimitMicro": 2_000_000 })).into_response()
+}
+
 fn chunk(delta: Value, finish: Value) -> String {
     let body = json!({ "id": "chatcmpl-fake", "object": "chat.completion.chunk", "created": 1764900000, "model": "blackshard", "choices": [{ "index": 0, "delta": delta, "finish_reason": finish }] });
     format!("data: {body}\n\n")
@@ -241,6 +463,17 @@ async fn file(
     if !signed && inner.key_of(&headers).is_none() {
         return unauthorized();
     }
+    let range = headers.get("range").and_then(|v| v.to_str().ok()).map(str::to_string);
+    inner.file_asks.lock().unwrap().push((name.clone(), range));
+    let owned = inner.engram_files.lock().unwrap().get(&name).cloned();
+    if let Some((key_id, mime, bytes)) = owned {
+        let mine = inner.key_of(&headers).is_some_and(|k| k.key_id == key_id);
+        if !mine {
+            return missing();
+        }
+        inner.file_reads.lock().unwrap().push(name);
+        return ([("content-type", mime)], bytes).into_response();
+    }
     let kept = (!inner.lost_files.load(Ordering::SeqCst))
         .then(|| inner.files.lock().unwrap().get(&name).cloned())
         .flatten();
@@ -254,21 +487,56 @@ async fn file(
     }
 }
 
+const FEED_PAGE: usize = 200;
+
+fn feed_page(feed: &[Value], after: u64, limit: usize, kinds: &[String], conversation: Option<&str>) -> Value {
+    let cursor = |e: &Value| e["cursor"].as_str().and_then(|c| c.parse::<u64>().ok()).unwrap_or(0);
+    let wanted = |e: &Value| {
+        let kind = e["kind"].as_str().unwrap_or("");
+        let family = kind.split('.').next().unwrap_or(kind);
+        let kind_ok = kinds.is_empty() || kinds.iter().any(|k| k == kind || k == family);
+        let conversation_ok = conversation.is_none_or(|c| e["conversation"].as_str() == Some(c));
+        kind_ok && conversation_ok
+    };
+    let mut events = Vec::new();
+    let mut next = after;
+    let mut more = false;
+    for item in feed.iter().filter(|e| cursor(e) > after) {
+        if events.len() >= limit {
+            more = true;
+            break;
+        }
+        next = cursor(item);
+        if wanted(item) {
+            events.push(item.clone());
+        }
+    }
+    if next == after && !more {
+        next = feed.last().map(|e| cursor(e).max(after)).unwrap_or(after);
+    }
+    json!({ "events": events, "next_cursor": next.to_string(), "more": more, "gap": false })
+}
+
 async fn events(State(inner): State<Arc<Inner>>, headers: HeaderMap, axum::extract::Query(q): axum::extract::Query<HashMap<String, String>>) -> Response {
     if inner.key_of(&headers).is_none() {
         return unauthorized();
     }
-    let after: usize = q.get("after").and_then(|a| a.parse().ok()).unwrap_or(0);
+    inner.feed_asks.lock().unwrap().push(q.clone());
+    let after: u64 = q.get("after").or_else(|| q.get("cursor")).and_then(|a| a.parse().ok()).unwrap_or(0);
+    let limit = q.get("limit").and_then(|l| l.parse::<usize>().ok()).unwrap_or(FEED_PAGE).clamp(1, FEED_PAGE);
+    let kinds: Vec<String> = q
+        .get("kinds")
+        .map(|k| k.split(',').map(str::trim).filter(|k| !k.is_empty()).map(str::to_string).collect())
+        .unwrap_or_default();
+    let conversation = q.get("conversation").map(String::as_str).filter(|c| !c.is_empty());
     let wait = q.get("wait").and_then(|w| w.parse::<u64>().ok()).unwrap_or(0).min(30);
     let deadline = tokio::time::Instant::now() + Duration::from_secs(wait);
     loop {
         let fed = inner.fed.notified();
-        let (page, total) = {
-            let feed = inner.feed.lock().unwrap();
-            (feed.iter().skip(after).cloned().collect::<Vec<_>>(), feed.len())
-        };
-        if !page.is_empty() || tokio::time::Instant::now() >= deadline {
-            return Json(json!({ "events": page, "next_cursor": total.to_string(), "more": false, "gap": false })).into_response();
+        let page = feed_page(&inner.feed.lock().unwrap(), after, limit, &kinds, conversation);
+        let empty = page["events"].as_array().is_none_or(Vec::is_empty);
+        if !empty || tokio::time::Instant::now() >= deadline {
+            return Json(page).into_response();
         }
         let _ = tokio::time::timeout_at(deadline, fed).await;
     }
@@ -298,6 +566,37 @@ async fn state(
     let items: Vec<Value> = all.into_iter().skip(offset).take(limit).collect();
     let shown = offset + items.len();
     Json(json!({ "kind": kind, "items": items, "total": total, "next_offset": (shown < total).then_some(shown) })).into_response()
+}
+
+async fn transcriptions(State(inner): State<Arc<Inner>>, headers: HeaderMap, body: axum::body::Bytes) -> Response {
+    if inner.key_of(&headers).is_none() {
+        return unauthorized();
+    }
+    let hearing = inner.hearing.lock().unwrap().clone();
+    if hearing == Hearing::Absent {
+        return (axum::http::StatusCode::NOT_FOUND, "").into_response();
+    }
+    let form = String::from_utf8_lossy(&body).to_string();
+    let has_file = form.contains("name=\"file\"");
+    inner.heard.lock().unwrap().push(form.clone());
+    match hearing {
+        _ if !has_file => (
+            axum::http::StatusCode::BAD_REQUEST,
+            Json(json!({ "error": { "type": "invalid_request_error", "code": "invalid_audio", "message": "no audio" } })),
+        )
+            .into_response(),
+        Hearing::NoModel => (
+            axum::http::StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({ "error": { "type": "server_error", "code": "speech_model_missing", "message": "The speech model is not installed." } })),
+        )
+            .into_response(),
+        Hearing::Text(text) => Json(json!({ "text": text })).into_response(),
+        Hearing::Spoken => Json(
+            json!({ "text": if form.contains("name=\"language\"\r\n\r\nen") { "There's a meeting tomorrow morning" } else { "Yarın sabah toplantı var" } }),
+        )
+        .into_response(),
+        Hearing::Absent => (axum::http::StatusCode::NOT_FOUND, "").into_response(),
+    }
 }
 
 async fn models(State(inner): State<Arc<Inner>>, headers: HeaderMap) -> Response {
@@ -360,7 +659,23 @@ async fn keyed(State(inner): State<Arc<Inner>>, request: axum::extract::Request,
     next.run(request).await
 }
 
+async fn services(State(inner): State<Arc<Inner>>, request: axum::extract::Request, next: Next) -> Response {
+    let path = request.uri().path();
+    let off = (path.starts_with("/v1/") && inner.openai_off.load(Ordering::SeqCst)) || (path == crate::rules::MCP_PATH && inner.mcp_off.load(Ordering::SeqCst));
+    if off {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": { "message": "Not found.", "type": "invalid_request_error", "param": null, "code": "not_found" } })),
+        )
+            .into_response();
+    }
+    next.run(request).await
+}
+
 async fn completions(State(inner): State<Arc<Inner>>, headers: HeaderMap, Json(body): Json<Value>) -> Response {
+    if inner.expired_key(&headers) {
+        return expired();
+    }
     let Some(key) = inner.key_of(&headers) else { return unauthorized() };
     let mut owner = json!({ "type": "key", "key_id": key.key_id, "name": key.name });
     if let Some(person) = &key.person_id {
@@ -426,10 +741,14 @@ impl Fake {
     pub async fn start() -> Fake {
         let inner = Arc::new(Inner {
             keys: Mutex::new(Vec::new()),
+            hearing: Mutex::new(Hearing::Spoken),
+            heard: Mutex::new(Vec::new()),
             turns: Mutex::new(VecDeque::new()),
             hooked: Mutex::new(None),
             silent_models: AtomicBool::new(false),
             lost_files: AtomicBool::new(false),
+            openai_off: AtomicBool::new(false),
+            mcp_off: AtomicBool::new(false),
             blocker: Mutex::new(None),
             limited: Mutex::new(None),
             protocol: Mutex::new(Some(crate::rules::RULES.hook_protocol)),
@@ -454,6 +773,14 @@ impl Fake {
             made: Mutex::new(Vec::new()),
             feed: Mutex::new(Vec::new()),
             fed: Notify::new(),
+            file_asks: Mutex::new(Vec::new()),
+            feed_asks: Mutex::new(Vec::new()),
+            engram: Mutex::new(HashMap::new()),
+            collective_calls: Mutex::new(Vec::new()),
+            message_reads: AtomicUsize::new(0),
+            engram_files: Mutex::new(HashMap::new()),
+            file_reads: Mutex::new(Vec::new()),
+            accept_gate: Mutex::new(None),
         });
         let server = ProfileServer { inner: Arc::clone(&inner) };
         let service = StreamableHttpService::new(
@@ -470,8 +797,19 @@ impl Fake {
             .route("/v1/files/{name}", get(file))
             .route("/v1/state/{kind}", get(state))
             .route("/v1/events", get(events))
+            .route("/v1/conversations/{id}/messages", get(chat_messages))
+            .route("/v1/collective/conversations/{id}", get(collective_conversations))
+            .route("/v1/collective/offers", get(collective_offers))
+            .route("/v1/collective/offers/{id}/{verb}", post(collective_offer))
+            .route("/v1/collective/messages/{id}/{verb}", post(collective_message))
+            .route("/v1/collective/report", post(collective_report))
+            .route("/v1/collective/letters/{id}", get(collective_letters))
+            .route("/v1/collective/people/{peer}/block", post(collective_block))
+            .route("/v1/collective/settings", get(collective_settings))
+            .route("/v1/audio/transcriptions", axum::routing::post(transcriptions))
             .with_state(Arc::clone(&inner))
-            .merge(mcp);
+            .merge(mcp)
+            .layer(from_fn_with_state(Arc::clone(&inner), services));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         *inner.base.lock().unwrap() = format!("http://{addr}");
@@ -497,6 +835,83 @@ impl Fake {
         secret
     }
 
+    pub fn engram_chat(&self, key_id: &str, chat_id: &str, peer: &str, name: &str) {
+        self.inner.engram.lock().unwrap().entry(chat_id.to_string()).or_insert_with(|| FakeChat {
+            key_id: key_id.into(),
+            peer: peer.into(),
+            name: name.into(),
+            ..FakeChat::default()
+        });
+    }
+
+    pub fn engram_message(&self, chat_id: &str, role: &str, status: &str, text: &str, content: Value) -> String {
+        let mut engram = self.inner.engram.lock().unwrap();
+        let chat = engram.get_mut(chat_id).expect("engram chat");
+        let seq = chat.messages.last().and_then(|m| m["seq"].as_i64()).unwrap_or(0) + 1;
+        let id = format!("bs-{chat_id}-{seq}");
+        chat.messages.push(json!({ "id": id, "sessionId": chat_id, "seq": seq, "role": role, "status": status, "text": text, "content": content, "createdAt": crate::db::now_ms() }));
+        id
+    }
+
+    pub fn engram_reply(&self, chat_id: &str, text: &str, offer: Option<Value>, files: Vec<Value>) -> String {
+        let (peer, name) = {
+            let engram = self.inner.engram.lock().unwrap();
+            let chat = engram.get(chat_id).expect("engram chat");
+            (chat.peer.clone(), chat.name.clone())
+        };
+        let tracked = format!("t-{chat_id}-{}", uuid::Uuid::new_v4().simple());
+        let mut origin = json!({ "kind": "collective_reply", "peer": peer, "name": name, "conversation": format!("conv-{chat_id}"), "message": tracked, "reply": uuid::Uuid::new_v4().simple().to_string(), "specters": ["expert"] });
+        if let Some(offer) = &offer {
+            origin["offer"] = offer.clone();
+        }
+        let content = json!({ "text": text, "attachments": files, "origin": origin });
+        {
+            let mut engram = self.inner.engram.lock().unwrap();
+            let chat = engram.get_mut(chat_id).expect("engram chat");
+            chat.tracked.push(json!({ "id": tracked, "direction": "out", "peer": peer, "conversation": format!("conv-{chat_id}"), "sessionId": chat_id, "chatMessage": null, "specters": ["expert"], "priceMicro": 1_000_000, "heldMicro": 0, "chargedMicro": 1_000_000, "state": "answered", "reason": null, "createdAt": crate::db::now_ms(), "updatedAt": crate::db::now_ms(), "rating": null, "ratingState": null, "ratingBy": null, "ratingUntil": null }));
+            if let Some(offer) = &offer {
+                chat.offers.push(json!({ "id": offer["offer_id"], "conversation": format!("conv-{chat_id}"), "direction": "out", "peer": peer, "peerName": name, "specters": ["expert"], "priceMicro": (offer["price_credits"].as_f64().unwrap_or(1.0) * 1_000_000.0) as i64, "deliveryHours": offer["delivery_hours"], "state": "open", "createdAt": 1, "expiresAt": crate::db::now_ms() + 86_400_000, "acceptedAt": null, "deadlineAt": null, "closedAt": null, "acceptedBy": null, "declinedBy": null, "spec": offer["spec"], "sessionId": chat_id, "deliveryChat": null, "earnedMicro": null, "refundedMicro": null, "cause": null, "updatedAt": 1 }));
+            }
+        }
+        self.engram_message(chat_id, "user", "done", text, content)
+    }
+
+    pub fn engram_react(&self, chat_id: &str, text: &str) -> String {
+        self.engram_message(chat_id, "assistant", "done", text, json!({ "blocks": [{ "type": "text", "text": text }] }))
+    }
+
+    pub fn engram_file(&self, chat_id: &str, id: &str, name: &str, mime: &str, bytes: Vec<u8>) -> Value {
+        let key = self.inner.engram.lock().unwrap().get(chat_id).map(|c| c.key_id.clone()).unwrap_or_default();
+        let ext = name.rsplit_once('.').map(|(_, e)| e.to_string()).unwrap_or_else(|| "bin".into());
+        let size = bytes.len();
+        self.inner
+            .engram_files
+            .lock()
+            .unwrap()
+            .insert(format!("{id}.{ext}"), (key, mime.to_string(), bytes));
+        json!({ "id": id, "name": name, "mime": mime, "size": size })
+    }
+
+    pub fn engram_job(chat_id: &str, key_id: &str, person: Option<&str>) -> Value {
+        json!({ "id": uuid::Uuid::new_v4().to_string(), "source": "chat", "owner": Fake::owner(key_id, person), "conversation_id": chat_id })
+    }
+
+    pub fn collective_calls(&self) -> Vec<(String, String, Value)> {
+        self.inner.collective_calls.lock().unwrap().clone()
+    }
+
+    pub fn message_reads(&self) -> usize {
+        self.inner.message_reads.load(Ordering::SeqCst)
+    }
+
+    pub fn file_reads(&self) -> Vec<String> {
+        self.inner.file_reads.lock().unwrap().clone()
+    }
+
+    pub fn hold_accept(&self, gate: Option<Arc<Notify>>) {
+        *self.inner.accept_gate.lock().unwrap() = gate;
+    }
+
     pub fn models_asked(&self) -> Vec<bool> {
         self.inner.models_asked.lock().unwrap().clone()
     }
@@ -504,6 +919,12 @@ impl Fake {
     pub fn expire(&self, key_id: &str) {
         for key in self.inner.keys.lock().unwrap().iter_mut().filter(|k| k.key_id == key_id) {
             key.expired = true;
+        }
+    }
+
+    pub fn extend(&self, key_id: &str) {
+        for key in self.inner.keys.lock().unwrap().iter_mut().filter(|k| k.key_id == key_id) {
+            key.expired = false;
         }
     }
 
@@ -529,6 +950,19 @@ impl Fake {
         for key in self.inner.keys.lock().unwrap().iter_mut().filter(|k| k.key_id == key_id) {
             key.person_id = person.map(str::to_string);
         }
+    }
+
+    pub fn hear(&self, hearing: Hearing) {
+        *self.inner.hearing.lock().unwrap() = hearing;
+    }
+
+    pub fn heard(&self) -> Vec<String> {
+        self.inner.heard.lock().unwrap().clone()
+    }
+
+    pub fn switch_services(&self, openai: bool, mcp: bool) {
+        self.inner.openai_off.store(!openai, Ordering::SeqCst);
+        self.inner.mcp_off.store(!mcp, Ordering::SeqCst);
     }
 
     pub fn silence_models(&self, silent: bool) {
@@ -740,6 +1174,18 @@ impl Fake {
             event(job, json!({ "tool": { "call_id": call_id, "name": name, "status": status, "result": result } })),
         )
         .await
+    }
+
+    pub fn put_file(&self, name: &str, mime: &str, bytes: Vec<u8>) {
+        self.inner.files.lock().unwrap().insert(name.to_string(), (mime.to_string(), bytes));
+    }
+
+    pub fn file_asks(&self) -> Vec<(String, Option<String>)> {
+        self.inner.file_asks.lock().unwrap().clone()
+    }
+
+    pub fn feed_asks(&self) -> Vec<HashMap<String, String>> {
+        self.inner.feed_asks.lock().unwrap().clone()
     }
 
     pub fn feed(&self, kind: &str, conversation: Option<&str>, data: Value) {

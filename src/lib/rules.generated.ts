@@ -130,6 +130,7 @@ export const LOCAL_RULES = {
   documentSections: 200,
   cardPageTokens: 6000,
   collectiveListPage: 10,
+  collectiveNamesSeconds: 600,
   webCachePages: 12,
   webCacheSeconds: 600,
   webLinkChars: 2000,
@@ -250,6 +251,11 @@ export const LOCAL_RULES = {
   titleMaxWords: 5,
   titleMaxChars: 80,
   hookImagesKept: 500,
+  tunnelCheckSeconds: 20,
+  tunnelLogTailKb: 64,
+  tunnelDnsSeconds: 5,
+  mobileTokenBytes: 16,
+  mobileCompactCode: 1,
 } as const;
 
 export const MICRO_PER_CREDIT = 1000000;

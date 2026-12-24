@@ -1,15 +1,15 @@
 import { act, fireEvent } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { aboutEngram, ageOf } from "../../src/panel/engram";
+import { httpApi } from "../../src/panel/client";
+import { aboutEngram } from "../../src/panel/engram";
 import { COACH_KEY } from "../../src/panel/status";
 import { fill, t } from "../../src/panel/strings";
 import type { EngramView } from "../../src/protocol";
 import { seriousViolations } from "./axe";
 import { msg, rig, snapshot } from "./rig";
 
-const DENIZ: EngramView = { name: "Deniz", birth_date: "1990-04-02", photo: "/api/engram/7/photo?v=5" };
-const NOW = new Date(2026, 11, 24).getTime();
+const DENIZ: EngramView = { name: "Deniz", age: 36, photo: "/api/engram/7/photo?v=5" };
 const signedIn = (engram: EngramView | null) => snapshot({ connection: { connection_id: 7, name: "Ev", alive: true, hooks: "linked", warning: null, engram } });
 
 describe("the engram's identity", () => {
@@ -91,13 +91,25 @@ describe("the engram's identity", () => {
     expect(card?.querySelector("[data-connection-engram]")?.textContent).toContain("Deniz");
   });
 
-  it("describes the engram with its age in both languages", () => {
-    expect(ageOf("1990-04-02", NOW)).toBe(36);
-    expect(ageOf("1990-12-25", NOW)).toBe(35);
-    expect(ageOf("not a date", NOW)).toBeNull();
-    expect(aboutEngram(DENIZ, "tr", NOW)).toBe("BlackShard engramı · 36 yaşında");
-    expect(aboutEngram(DENIZ, "en", NOW)).toBe("BlackShard engram · 36 years old");
-    expect(aboutEngram({ ...DENIZ, birth_date: null }, "en", NOW)).toBe("BlackShard engram");
+  it("describes the engram with the age the server sends in both languages", () => {
+    expect(aboutEngram(DENIZ, "tr")).toBe("BlackShard engramı · 36 yaşında");
+    expect(aboutEngram(DENIZ, "en")).toBe("BlackShard engram · 36 years old");
+    expect(aboutEngram({ ...DENIZ, age: null }, "en")).toBe("BlackShard engram");
+    expect(aboutEngram(null, "tr")).toBe("BlackShard engramı");
+  });
+
+  it("asks for the sign-in list with the desktop's admin token so the photo comes along", async () => {
+    const seen: [string, Record<string, string>][] = [];
+    const fetcher = vi.fn(async (input: string, init?: RequestInit) => {
+      seen.push([input, { ...((init?.headers as Record<string, string>) ?? {}) }]);
+      return new Response(JSON.stringify([{ connection_id: 7, name: "Ev", engram: DENIZ }]), { status: 200, headers: { "content-type": "application/json" } });
+    });
+    const listed = await httpApi(fetcher, "", async () => ({ "x-engram-world-admin": "tok" })).connections();
+    expect(listed[0].engram).toEqual(DENIZ);
+    expect(seen).toEqual([["/api/connections", { "x-engram-world-admin": "tok" }]]);
+    seen.length = 0;
+    await httpApi(fetcher).connections();
+    expect(seen).toEqual([["/api/connections", {}]]);
   });
 
   it("fills every copy of a placeholder", () => {

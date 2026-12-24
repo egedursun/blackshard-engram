@@ -16,7 +16,7 @@ import { ChatImage, formatClock, MediaProvider, SongCard } from "../ui/chat/medi
 import { artifactUrl } from "./client";
 import { nameOf } from "./engram";
 import { useController, usePanel } from "./hooks";
-import { listMade, madeFileUrl, madeSource, madeWhere, type MadeArtifact, type MadeDrawing, type MadeKind, type MadeSong } from "./library-api";
+import { listMade, madeFileUrl, madeSource, madeWhere, problemOf, sayProblem, type MadeArtifact, type MadeDrawing, type MadeKind, type MadeSong, type Problem } from "./library-api";
 
 const WORDS = {
   tr: {
@@ -35,6 +35,7 @@ const WORDS = {
     },
     noun: { one: "yapıt", other: "yapıt" },
     loadError: "Yapıtlar okunamadı",
+    searchError: "Arama yapılamadı",
     moreError: "Devamı okunamadı",
     more: "Daha fazla göster",
     loading: "Yükleniyor…",
@@ -69,6 +70,7 @@ const WORDS = {
     },
     noun: { one: "piece", other: "pieces" },
     loadError: "Couldn't read what it made",
+    searchError: "Couldn't search",
     moreError: "Couldn't read the rest",
     more: "Show more",
     loading: "Loading…",
@@ -99,7 +101,7 @@ const DEBOUNCE_MS = 200;
 
 type Row = MadeArtifact | MadeDrawing | MadeSong;
 
-type Shelf = { rows: Row[] | null; total: number | null; next: number | null; error: string | null; moreError: string | null; busy: boolean; query: string };
+type Shelf = { rows: Row[] | null; total: number | null; next: number | null; error: Problem | null; moreError: Problem | null; busy: boolean; query: string };
 
 const BLANK: Shelf = { rows: null, total: null, next: null, error: null, moreError: null, busy: false, query: "" };
 
@@ -152,10 +154,6 @@ function relative(lang: "tr" | "en", at: number): string {
   return new Date(at).toLocaleDateString(lang === "tr" ? "tr-TR" : "en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
-function reason(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
-}
-
 export function LibraryButton() {
   const w = useWords();
   const [open, setOpen] = useState(false);
@@ -171,6 +169,7 @@ export function LibraryButton() {
 
 export function LibraryDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const w = useWords();
+  const lang = useLangCode();
   const [tab, setTab] = useState<MadeKind>("artifacts");
   const [query, setQuery] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -189,7 +188,7 @@ export function LibraryDialog({ open, onClose }: { open: boolean; onClose: () =>
         for (const kind of KINDS) {
           listMade(kind, 0, PAGE, wanted).then(
             (page) => live && put(kind, () => ({ ...BLANK, rows: page.items, total: page.total, next: page.next_offset, query: wanted })),
-            (err) => live && put(kind, (s) => ({ ...s, error: reason(err), busy: false })),
+            (err) => live && put(kind, () => ({ ...BLANK, error: problemOf(err), query: wanted })),
           );
         }
       },
@@ -216,7 +215,10 @@ export function LibraryDialog({ open, onClose }: { open: boolean; onClose: () =>
             return { ...s, rows: merged, total: page.total, next: page.next_offset, busy: false };
           });
         },
-        (err) => put(kind, (s) => ({ ...s, busy: false, moreError: reason(err) })),
+        (err) => {
+          if (asked.current !== wanted) return;
+          put(kind, (s) => ({ ...s, busy: false, moreError: problemOf(err) }));
+        },
       );
     },
     [shelves, put],
@@ -253,7 +255,9 @@ export function LibraryDialog({ open, onClose }: { open: boolean; onClose: () =>
           </div>
           <div data-library-list={tab} className="min-h-0 flex-1 overflow-y-auto px-3 py-3 scrollbar-thin max-md:px-2">
             {shelf.error && shelf.rows === null ? (
-              <LoadError compact title={w.loadError} detail={shelf.error} onRetry={retry} />
+              <div data-library-error>
+                <LoadError compact title={shelf.query.trim() ? w.searchError : w.loadError} hint={sayProblem(shelf.error, lang)} onRetry={retry} />
+              </div>
             ) : shelf.rows === null ? (
               <Delayed>
                 <ListSkeleton rows={5} lines={2} lead className="px-1 pt-1" />
@@ -277,7 +281,7 @@ export function LibraryDialog({ open, onClose }: { open: boolean; onClose: () =>
                     ),
                   )}
                 </ul>
-                {shelf.moreError && <LoadNotice className="mx-2 mt-3" title={w.moreError} detail={shelf.moreError} onRetry={() => more(tab)} />}
+                {shelf.moreError && <LoadNotice className="mx-2 mt-3" title={w.moreError} detail={sayProblem(shelf.moreError, lang)} onRetry={() => more(tab)} />}
                 {shelf.next !== null && (
                   <div className="flex justify-center pt-3 pb-1">
                     <Button data-library-more variant="outline" size="sm" disabled={shelf.busy} onClick={() => more(tab)}>
@@ -417,7 +421,7 @@ function SongRow({ item, onGone }: { item: MadeSong; onGone: () => void }) {
   const meta = [item.duration_ms ? formatClock(item.duration_ms / 1000) : null, item.bpm ? w.bpm(item.bpm) : null, item.key, relative(lang, item.created_at)].filter(Boolean).join(" · ");
   return (
     <li data-library-row="song" className="rounded-xl px-2.5 py-2 transition-colors hover:bg-accent/30">
-      <SongCard url={madeFileUrl(item.id, "mp3")} name={`${item.title}.mp3`} />
+      <SongCard url={madeFileUrl(item.id, "mp3")} name={`${item.title}.mp3`} seconds={item.duration_ms ? item.duration_ms / 1000 : undefined} />
       <div className="-mt-1.5 space-y-0.5 px-1">
         {item.style && (
           <p title={item.style} className="line-clamp-2 text-[12px] leading-[18px] text-foreground/70 [overflow-wrap:anywhere]">

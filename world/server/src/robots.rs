@@ -11,7 +11,7 @@ use crate::db::{now_ms, pack, unpack};
 use crate::hooks::caller_job;
 use crate::log::Field;
 use crate::mapping::WireJob;
-use crate::protocol::{Body, Capsule, CapsuleColor, JobKind, MessageStatus, Role, ServerEvent};
+use crate::protocol::{Body, Capsule, CapsuleColor, JobKind, MessageStatus, RobotItemView, RobotsView, Role, ServerEvent};
 use crate::rules::{AGENT, ROBOT_REFUSED};
 use crate::store::{self, JobRow, Sql};
 use crate::text::{say, Code, Lang};
@@ -55,6 +55,58 @@ pub fn reports_text(reports: &[&Waiting], lang: Lang) -> String {
         .collect::<Vec<_>>()
         .join("\n\n");
     format!("{}\n\n{body}", say(Code::HelpersDone, lang))
+}
+
+pub fn robots_of(messages: &[&Waiting], reports: &[&Waiting], quiet: bool) -> RobotsView {
+    let item = |w: &&Waiting, status: Option<String>| RobotItemView {
+        title: w.title.clone(),
+        status,
+        text: w.text.trim().to_string(),
+    };
+    RobotsView {
+        quiet,
+        items: messages
+            .iter()
+            .map(|m| item(m, None))
+            .chain(reports.iter().map(|r| item(r, Some(r.status.clone()))))
+            .collect(),
+    }
+}
+
+const STATUSES: [&str; 3] = ["done", "stopped", "error"];
+
+pub fn view_of(stored: Option<&str>, text: &str) -> RobotsView {
+    if let Some(view) = stored.and_then(|s| serde_json::from_str::<RobotsView>(s).ok()) {
+        return view;
+    }
+    let notes: Vec<String> = [Code::ReportWriteFree, Code::ReportWriteQuiet]
+        .into_iter()
+        .flat_map(|c| [say(c, Lang::Tr), say(c, Lang::En)])
+        .collect();
+    let quiet = [Lang::Tr, Lang::En].into_iter().any(|l| text.contains(&say(Code::ReportWriteQuiet, l)));
+    let mut items: Vec<RobotItemView> = Vec::new();
+    for line in text.lines() {
+        if let Some(head) = line.strip_prefix("### ") {
+            let (title, status) = match head.rsplit_once(" (") {
+                Some((t, s)) if STATUSES.contains(&s.trim_end_matches(')')) && s.ends_with(')') => (t.to_string(), Some(s.trim_end_matches(')').to_string())),
+                _ => (head.to_string(), None),
+            };
+            items.push(RobotItemView {
+                title,
+                status,
+                text: String::new(),
+            });
+        } else if let Some(last) = items.last_mut() {
+            if !notes.iter().any(|n| line.trim() == n) {
+                last.text.push_str(line);
+                last.text.push('\n');
+            }
+        }
+    }
+    for item in &mut items {
+        item.text = item.text.trim().to_string();
+    }
+    RobotsView { quiet, items }
 }
 
 pub fn messages_text(messages: &[&Waiting], lang: Lang) -> String {
@@ -442,7 +494,9 @@ impl App {
                 mark_delivered(&db, &taken).ok()?;
                 let person = store::add_message(&db, conversation, Role::Robots, &parts.join("\n\n"), MessageStatus::Queued, None).ok()?;
                 let origin = if reports.is_empty() { ORIGIN_MESSAGE } else { ORIGIN_REPORT };
-                db.execute("UPDATE messages SET origin = ?2 WHERE id = ?1", params![person, origin]).ok()?;
+                let shown = serde_json::to_string(&robots_of(&messages, &reports, quiet)).ok();
+                db.execute("UPDATE messages SET origin = ?2, robots = ?3 WHERE id = ?1", params![person, origin, shown])
+                    .ok()?;
                 found = Some((
                     Queued {
                         person,
@@ -491,6 +545,26 @@ mod tests {
             parent_job: None,
             conversation_id: Some(1),
         }
+    }
+
+    #[test]
+    fn an_older_robots_line_shows_the_person_the_reports_and_never_the_agents_instructions() {
+        let a = row("Deniz", "done", "Deniz mavidir.");
+        let b = row("Dağ", "error", "Bulamadım.");
+        for lang in [Lang::Tr, Lang::En] {
+            let text = [reports_text(&[&a, &b], lang), say(Code::ReportWriteQuiet, lang)].join("\n\n");
+            let view = view_of(None, &text);
+            assert!(view.quiet);
+            assert_eq!(
+                view.items
+                    .iter()
+                    .map(|i| (i.title.as_str(), i.status.as_deref(), i.text.as_str()))
+                    .collect::<Vec<_>>(),
+                vec![("Deniz", Some("done"), "Deniz mavidir."), ("Dağ", Some("error"), "Bulamadım.")]
+            );
+        }
+        let stored = serde_json::to_string(&robots_of(&[], &[&a], false)).unwrap();
+        assert_eq!(view_of(Some(&stored), "ignored").items[0].text, "Deniz mavidir.");
     }
 
     #[test]

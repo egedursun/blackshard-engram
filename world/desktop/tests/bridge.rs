@@ -222,6 +222,34 @@ fn the_screen_tells_which_world_it_shows() {
 }
 
 #[test]
+fn the_screen_reads_the_autostart_state_and_a_development_build_never_registers() {
+    let rig = rig();
+    let page = rig.server.as_str();
+    assert_eq!(call(&rig, page, "screen_autostart", json!({})), Ok(json!({ "state": "not_in_dev" })));
+    assert_eq!(
+        call(&rig, page, "screen_autostart", json!({ "retry": true })),
+        Ok(json!({ "state": "not_in_dev" }))
+    );
+    assert!(call(&rig, "https://example.com/", "screen_autostart", json!({})).is_err());
+}
+
+#[test]
+fn the_screen_tells_the_shell_its_language() {
+    use engram_world_desktop::words::Lang;
+    let rig = rig();
+    let page = rig.server.as_str();
+    assert_eq!(call(&rig, page, "screen_language", json!({ "lang": "tr" })), Ok(Value::Null));
+    assert_eq!(Lang::chosen(), Some(Lang::Tr));
+    assert_eq!(Lang::current(), Lang::Tr, "menus, dialogs and notifications follow the screen");
+    assert_eq!(call(&rig, page, "screen_language", json!({ "lang": "de" })), Err(json!("unknown language")));
+    assert_eq!(Lang::chosen(), Some(Lang::Tr));
+    assert!(call(&rig, "https://example.com/", "screen_language", json!({ "lang": "en" })).is_err());
+    assert_eq!(call(&rig, page, "screen_language", json!({ "lang": "en" })), Ok(Value::Null));
+    assert_eq!(Lang::current(), Lang::En);
+    Lang::choose(None);
+}
+
+#[test]
 fn the_screen_learns_whether_keys_are_kept() {
     let rig = rig();
     assert_eq!(call(&rig, rig.server.as_str(), "screen_key_status", json!({})), Ok(json!("keychain")));

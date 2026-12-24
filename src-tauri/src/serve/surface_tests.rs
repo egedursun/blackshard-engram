@@ -3170,6 +3170,7 @@ mod integration {
         let trying: Vec<String> = crate::i18n::Lang::ALL.iter().map(|lang| crate::i18n::tf_in(*lang, "core.tools.hook.link_down", &[])).collect();
         assert!(stopped.iter().all(|t| !t.is_empty() && t != "core.tools.hook.link_stopped") && stopped[0] != stopped[1], "in Turkish and English: {stopped:?}");
         assert!(stopped.iter().zip(&trying).all(|(s, t)| s != t), "a separate text from the one that says it keeps trying");
+        assert!(stopped[0].contains("“İş ve araç adımlarını bildir”") && stopped[1].contains("“Report job and tool steps”") && stopped.iter().all(|t| !t.contains('"')), "the toggle is named in the screen's own curly quotes: {stopped:?}");
         hub.reconnect(&data, &id).unwrap();
         until("the next connect links again", || hub.hook_link(&id).map(|_| ())).await;
         until("and clears the card", || card(&hub, &data, &id).hook_issue.is_none().then_some(())).await;
@@ -3713,6 +3714,37 @@ mod integration {
         let _ = turning.await.unwrap();
         assert!(hub.hook_link(&id).is_none(), "a link made while its server was deleted is never kept");
         assert!(matches!(hub.readiness(&id), crate::tools::links::Readiness::Off));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_hook_link_being_made_shows_as_connecting_until_it_is_linked_and_the_screens_fixture_has_every_card_field() {
+        let t = TestApp::new("surface-hook-connecting");
+        let data = t.data();
+        let (_universe, id, hub, _) = connect_universe(&t, "Oyun", Universe::new(), false).await;
+        assert!(!card(&hub, &data, &id).hook_connecting, "with the permission off nothing is connecting");
+        let gate = hub.gate(crate::tools::links::LINK_INSERT, &id);
+        let turning = {
+            let (hub, data, id) = (hub.clone(), Arc::clone(&data), id.clone());
+            tokio::spawn(async move { hub.set_hook(&data, &id, true).await })
+        };
+        gate.reached().await;
+        let linking = card(&hub, &data, &id);
+        assert!(linking.hook && linking.hook_connecting && !linking.hook_linked && linking.hook_issue.is_none(), "while the link is made the card says it is connecting: {linking:?}");
+        gate.open();
+        turning.await.unwrap().unwrap();
+        let linked = card(&hub, &data, &id);
+        assert!(linked.hook_linked && !linked.hook_connecting && linked.hook_issue.is_none(), "once linked it no longer says connecting: {linked:?}");
+        hub.set_hook(&data, &id, false).await.unwrap();
+        assert!(!card(&hub, &data, &id).hook_connecting);
+
+        let shown = serde_json::to_value(&linked).unwrap();
+        let fixture: Value = serde_json::from_str(include_str!("../../../src/test/fixtures/backend.json")).unwrap();
+        let keys = |v: &Value| v.as_object().map(|o| o.keys().cloned().collect::<std::collections::BTreeSet<_>>()).unwrap_or_default();
+        let servers = fixture["tools_list"].as_array().expect("the screen's fixture lists servers");
+        assert!(!servers.is_empty());
+        for server in servers {
+            assert_eq!(keys(server), keys(&shown), "the screen's fixture for {} has the fields the card really carries", server["id"]);
+        }
     }
 
     #[tokio::test(flavor = "multi_thread")]
