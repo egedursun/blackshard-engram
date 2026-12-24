@@ -19,6 +19,7 @@ use crate::links::{self, Downloads, Route};
 use crate::logs::{self, FileLog};
 use crate::menu::{self, StatusItem, ABOUT, LOGS};
 pub use crate::menu::{OPEN, QUIT};
+use crate::notices::Watch;
 use crate::screen;
 use crate::server::{Failure, Place, Running, Server};
 use crate::status::{self, Status};
@@ -44,6 +45,11 @@ pub struct Screen {
 
 #[derive(Default)]
 pub struct Quitting(pub AtomicBool);
+
+#[derive(Default)]
+pub struct Pending(pub std::sync::Mutex<Option<i64>>);
+
+pub const OPEN_EVENT: &str = "engram-open";
 
 static VIEWERS: AtomicUsize = AtomicUsize::new(0);
 
@@ -104,11 +110,11 @@ fn vault() -> Box<dyn Vault> {
     Box::new(engram_world_server::vault::Keychain)
 }
 
-fn keys() -> Box<dyn KeyStore> {
+fn keys() -> (Box<dyn KeyStore>, bool) {
     #[cfg(feature = "probe")]
-    return Box::new(bridge::Memory::default());
+    return (Box::new(bridge::Memory::default()), true);
     #[cfg(not(feature = "probe"))]
-    Box::new(bridge::Keychain)
+    bridge::system_keys()
 }
 
 fn start<R: Runtime>(app: &AppHandle<R>) {
@@ -117,8 +123,11 @@ fn start<R: Runtime>(app: &AppHandle<R>) {
         Ok(place) => place,
         Err(failure) => return refuse(app, lang, &failure),
     };
+    let (store, kept) = keys();
     let launched = launch(app, &place, vault().as_ref()).and_then(|url| {
-        connect(app, Bridge::new(keys(), Box::new(bridge::System(app.clone())), &place.data)).map_err(|e| Failure::Listen(e.to_string()))?;
+        let bridge = Bridge::new(store, Box::new(bridge::System(app.clone())), &place.data);
+        let bridge = if kept { bridge } else { bridge.session_only() };
+        connect(app, bridge).map_err(|e| Failure::Listen(e.to_string()))?;
         Ok(url)
     });
     if let Err(failure) = launched {
@@ -145,7 +154,78 @@ fn start<R: Runtime>(app: &AppHandle<R>) {
         refuse(app, lang, &Failure::Listen(e.to_string()));
     }
     watch_status(app, lang);
+    watch_notices(app, lang);
+    if !kept {
+        note(app, "keychain_missing");
+        app.dialog()
+            .message(lang.keychain_missing_body())
+            .title(lang.keychain_missing_title())
+            .kind(MessageDialogKind::Warning)
+            .buttons(MessageDialogButtons::OkCustom(lang.ok().into()))
+            .show(|_| {});
+    }
     crate::updater::schedule(app, lang);
+}
+
+pub fn resting<R: Runtime>(app: &AppHandle<R>) -> bool {
+    app.get_webview_window(MAIN)
+        .map(|w| w.url().map(|u| u.scheme() == "about").unwrap_or(true))
+        .unwrap_or(true)
+}
+
+pub fn notify_closed<R: Runtime>(app: &AppHandle<R>, lang: Lang) -> usize {
+    let (Some(running), Some(watch), Some(bridge)) = (app.try_state::<Running>(), app.try_state::<Watch>(), app.try_state::<Bridge>()) else {
+        return 0;
+    };
+    let Some(server) = running.app() else { return 0 };
+    let found = watch.take(&server, resting(app));
+    for notice in &found {
+        let handle = app.clone();
+        let conversation = notice.conversation;
+        bridge.tell(
+            lang.notice_title(&notice.origin),
+            &notice.text,
+            Some(Box::new(move || open_conversation(&handle, Some(conversation)))),
+        );
+    }
+    found.len()
+}
+
+fn watch_notices<R: Runtime>(app: &AppHandle<R>, lang: Lang) {
+    let app = app.clone();
+    std::thread::spawn(move || loop {
+        std::thread::sleep(crate::notices::POLL);
+        if app.try_state::<Running>().and_then(|r| r.app()).is_none() {
+            return;
+        }
+        notify_closed(&app, lang);
+    });
+}
+
+pub fn open_script(conversation: i64) -> String {
+    format!("window.dispatchEvent(new CustomEvent('{OPEN_EVENT}', {{ detail: {{ conversation: {conversation} }} }}))")
+}
+
+pub fn page_for(page: &Url, conversation: Option<i64>) -> Url {
+    let mut url = page.clone();
+    if let Some(id) = conversation {
+        url.query_pairs_mut().append_pair("conversation", &id.to_string());
+    }
+    url
+}
+
+pub fn open_conversation<R: Runtime>(app: &AppHandle<R>, conversation: Option<i64>) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        let loaded = !resting(&handle);
+        if let Some(pending) = handle.try_state::<Pending>() {
+            *pending.0.lock().unwrap_or_else(|e| e.into_inner()) = if loaded { None } else { conversation };
+        }
+        reveal(&handle);
+        if let (true, Some(id), Some(window)) = (loaded, conversation, handle.get_webview_window(MAIN)) {
+            let _ = window.eval(open_script(id));
+        }
+    });
 }
 
 pub fn note<R: Runtime>(app: &AppHandle<R>, event: &str) {
@@ -281,6 +361,12 @@ pub fn launch<R: Runtime>(app: &AppHandle<R>, place: &Place, vault: &dyn Vault) 
         log,
     });
     app.manage(Quitting::default());
+    app.manage(Pending::default());
+    let watch = Watch::default();
+    if let Some(server) = app.state::<Running>().app() {
+        watch.start(&server);
+    }
+    app.manage(watch);
     app.manage(Tray::default());
     app.manage(Downloads::default());
     Ok(url)
@@ -409,9 +495,19 @@ fn confirm<R: Runtime>(app: &AppHandle<R>, lang: Lang, path: PathBuf, success: b
             .show(|_| {});
         return;
     }
-    if let Some(bridge) = app.try_state::<Bridge>() {
-        bridge.tell(lang.saved_title(), &lang.saved(&name));
-    }
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        if let Some(bridge) = handle.try_state::<Bridge>() {
+            let opener = handle.clone();
+            bridge.tell(
+                lang.saved_title(),
+                &lang.saved(&name),
+                Some(Box::new(move || {
+                    let _ = opener.opener().reveal_item_in_dir(&path);
+                })),
+            );
+        }
+    });
 }
 
 fn install_tray<R: Runtime>(app: &AppHandle<R>, lang: Lang) -> tauri::Result<()> {
@@ -580,7 +676,8 @@ fn show<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWindow<R>> {
     let resting = window.url().map(|u| u.scheme() == "about").unwrap_or(false);
     if resting {
         if let Some(screen) = app.try_state::<Screen>() {
-            window.navigate(screen.page.clone())?;
+            let conversation = app.try_state::<Pending>().and_then(|p| p.0.lock().unwrap_or_else(|e| e.into_inner()).take());
+            window.navigate(page_for(&screen.page, conversation))?;
         }
     }
     window.unminimize()?;

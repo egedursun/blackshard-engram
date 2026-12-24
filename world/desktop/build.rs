@@ -8,6 +8,8 @@ const COMMANDS: &[&str] = &[
     "screen_notify",
     "screen_notify_permission",
     "screen_admin",
+    "screen_world",
+    "screen_key_status",
 ];
 
 fn main() {
