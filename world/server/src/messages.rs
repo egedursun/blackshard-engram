@@ -167,6 +167,11 @@ pub fn fill(conn: &Connection, views: &mut [MessageView]) -> Sql<()> {
     for view in views.iter_mut() {
         view.attachments = attachments(conn, view.message_id)?.iter().map(attachment_view).collect();
         view.files = files_of(conn, view.message_id)?.iter().map(file_view).collect();
+        if view.origin.as_deref() == Some(crate::wake::ORIGIN_TRIGGER) {
+            if let Some(job) = view.job_id.as_deref() {
+                view.origin_title = conn.query_row("SELECT title FROM jobs WHERE id = ?1", [job], |r| r.get(0)).optional()?.flatten();
+            }
+        }
     }
     Ok(())
 }

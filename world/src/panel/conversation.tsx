@@ -23,6 +23,7 @@ import { useController, usePanel, useTr } from "./hooks";
 import { aboutEngram, nameOf, useEngram } from "./engram";
 import { MessageRow } from "./message-row";
 import { Approvals } from "./approvals";
+import { LibraryButton } from "./library";
 import { keysOf } from "./shortcuts";
 import { relative, say, type Key, type Lang } from "./strings";
 
@@ -140,6 +141,7 @@ function Header({ docked, listOpen, onToggleList }: { docked: boolean; listOpen:
             </h2>
             <Subline count={selected === null ? 0 : count} />
           </div>
+          <LibraryButton />
           {selected !== null && <RowMenu label={tr("options")} items={menu} className="size-8" />}
           {!docked && (
             <IconButton label={tr("newChat")} keys={keysOf("newChat")} onClick={() => void c.select(null)} className="size-8">

@@ -18,6 +18,7 @@ import type {
   ConversationPage,
   ConversationQuery,
   ConversationView,
+  CrewView,
   ErrorAnswer,
   LoginAnswer,
   LoginRequest,
@@ -64,6 +65,7 @@ export type Api = {
   record(id: number): Promise<ActivityRecord>;
   clearActivity(): Promise<Deleted>;
   artifact(id: string, format: string): Promise<string>;
+  robots(job: string): Promise<CrewView[]>;
 };
 
 export function artifactUrl(id: string, format: string, download = false): string {
@@ -156,6 +158,7 @@ export function httpApi(fetcher: Fetch = (i, init) => fetch(i, init), base = "",
     activity: async (q) => unwrap(await life.activity(q)),
     record: async (id) => unwrap(await life.record(id)),
     clearActivity: async () => unwrap(await life.clear()),
+    robots: (job) => call<CrewView[]>("GET", `/api/robots?job=${encodeURIComponent(job)}`),
     async artifact(id, format) {
       const r = await fetcher(base + artifactUrl(id, format), { credentials: "same-origin" });
       if (!r.ok) throw await failure(r);

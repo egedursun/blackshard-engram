@@ -363,6 +363,13 @@ impl App {
             return Ok(decision(Reply::Deny(code), lang));
         }
         self.robot_tool_start(&job, &part.name, &part.input);
+        self.watch_progress(crate::progress::Watch {
+            world: job.world_id,
+            job_id: job.id.clone(),
+            call_id: call_id.clone(),
+            tool: part.name.clone(),
+            conversation: envelope.job.conversation_id.clone(),
+        });
         let actor = match job.embodied {
             Body::Agent => Some(AGENT.to_string()),
             Body::Robot => Some(robot_actor(&job.id)),

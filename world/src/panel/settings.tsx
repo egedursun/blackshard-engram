@@ -42,7 +42,7 @@ const TABS: { key: Tab; label: Key; body: Key; icon: LucideIcon; group: Section 
   { key: "connections", label: "tabServer", body: "tabServerBody", icon: Network, group: "server" },
 ];
 
-export const TAB_ALIAS: Record<string, Tab> = { items: "movement", wake: "life", chats: "memory", sound: "look", character: "look", language: "look", listen: "connections" };
+export const TAB_ALIAS: Record<string, Tab> = { items: "movement", wake: "life", chats: "memory", sound: "look", character: "look", language: "look", listen: "connections", notifications: "look" };
 
 const UNITS: [WakeUnit, Key][] = [
   ["minute", "unitMinute"],
@@ -79,6 +79,7 @@ export const DEFAULTS = {
   show_app_chats: false,
   body: null,
   sound: true,
+  alerts: { waiting: true, triggers: true, proactive: true, robots: true },
 };
 
 const RESETTABLE: Tab[] = ["movement", "needs", "life", "memory", "look"];
@@ -96,7 +97,7 @@ export function restored(tab: Tab, e: Edits): Edits {
     case "memory":
       return { ...e, settings: { ...s, summary_every: D.summary_every, context_tokens: D.context_tokens, show_app_chats: D.show_app_chats } };
     case "look":
-      return { settings: { ...s, body: D.body }, prefs: { ...e.prefs, sound: D.sound } };
+      return { settings: { ...s, body: D.body }, prefs: { ...e.prefs, sound: D.sound, alerts: { ...D.alerts } } };
     default:
       return e;
   }
@@ -325,7 +326,9 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
           )}
         </div>
       );
-    case "look":
+    case "look": {
+      const alerts = p.alerts ?? DEFAULTS.alerts;
+      const setA = (patch: Partial<typeof alerts>) => setP({ alerts: { ...alerts, ...patch } });
       return (
         <div className="space-y-8">
           <Field title={tr("character")} description={tr("characterHint")}>
@@ -345,6 +348,14 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
               </Row>
             </Group>
           </Field>
+          <Field title={tr("tabNotifications")} description={tr("alertsHint")}>
+            <Group data-alerts>
+              <ToggleRow checked={alerts.waiting} onChange={(v) => setA({ waiting: v })} label={tr("alertWaiting")} description={tr("alertWaitingHint")} />
+              <ToggleRow checked={alerts.triggers} onChange={(v) => setA({ triggers: v })} label={tr("alertTriggers")} description={tr("alertTriggersHint")} />
+              <ToggleRow checked={alerts.proactive} onChange={(v) => setA({ proactive: v })} label={tr("alertProactive")} description={tr("alertProactiveHint")} />
+              <ToggleRow checked={alerts.robots} onChange={(v) => setA({ robots: v })} label={tr("alertRobots")} description={tr("alertRobotsHint")} />
+            </Group>
+          </Field>
           <Field title={tr("tabLanguage")} description={tr("languageHint")}>
             <div role="radiogroup" aria-label={tr("tabLanguage")} className="grid grid-cols-2 gap-2.5">
               <Choice selected={lang === "tr"} onSelect={() => c.setLang("tr")} title="Türkçe" note={lang === "tr" ? tr("languageNow") : undefined} />
@@ -353,6 +364,7 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
           </Field>
         </div>
       );
+    }
     default:
       return null;
   }
@@ -455,6 +467,7 @@ export function SettingsDialog() {
       const prefs = Object.keys(prefsPatch).length ? await c.api.changePreferences(prefsPatch as PreferencesPatch) : person.loaded.prefs;
       if ("body" in settingsPatch) character.apply({ body: settings.body ?? null }, { gender: settings.gender ?? null });
       sounds.enabled = prefs.sound;
+      if (prefs.alerts) c.alerts = { ...prefs.alerts };
       person.setLoaded({ settings, prefs });
       setJustSaved(true);
       setNote(null);

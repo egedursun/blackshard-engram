@@ -776,6 +776,7 @@ pub fn message_of(r: &Row) -> Sql<MessageView> {
         origin: r.get(9)?,
         usage: if agent { usage_of(usage.as_deref()) } else { None },
         took_ms: ended.filter(|_| agent).map(|e| (e - created).max(0)),
+        origin_title: None,
     })
 }
 

@@ -5,7 +5,8 @@ import { Brush, FilePen, FilePlus2, FileSearch, Globe, Library, MessageCircleQue
 import type { ActivityRecord, AttachmentView } from "../protocol";
 import { ArtifactCard, artifactsOf, type ArtifactStep } from "../ui/chat/artifact";
 import { citationsOf, CiteProvider, Sources } from "../ui/chat/sources";
-import { AudioPlayer, ChatImage, FileCard, VideoCard } from "../ui/chat/media";
+import { Crew, MadePending } from "./made";
+import { AudioPlayer, ChatImage, FileCard, MadeMetaProvider, VideoCard, type MadeMeta } from "../ui/chat/media";
 import { ReadableWords, Trace, type TraceStep } from "../ui/chat/trace";
 import { keyLabel, valueLabel } from "./words";
 import { cn } from "../ui/utils";
@@ -109,7 +110,43 @@ function useSteps(job: string, live: boolean) {
 
 const ARTIFACT_TOOLS = ["artifact_create", "artifact_str_replace", "artifact_insert"];
 const WEB_TOOLS = ["web_search", "web_fetch"];
-const WHOLE = [...ARTIFACT_TOOLS, ...WEB_TOOLS];
+const MADE_TOOLS = ["draw", "compose"];
+const WHOLE = [...ARTIFACT_TOOLS, ...WEB_TOOLS, ...MADE_TOOLS];
+
+function parseObject(text: string | null): Record<string, unknown> {
+  if (!text) return {};
+  try {
+    const v = JSON.parse(text.slice(Math.max(0, text.indexOf("{")))) as unknown;
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function madeOf(records: readonly ActivityRecord[]): MadeMeta[] {
+  const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+  const num = (v: unknown) => (typeof v === "number" ? v : null);
+  return records
+    .filter((r) => MADE_TOOLS.includes(r.name) && r.status === "done")
+    .map((r) => {
+      const i = parseObject(r.input);
+      const o = parseObject(r.result);
+      return {
+        tool: r.name as MadeMeta["tool"],
+        title: text(o.title) ?? text(i.title) ?? "",
+        prompt: text(i.prompt) ?? text(i.description),
+        style: text(i.style),
+        lyrics: text(i.lyrics),
+        width: num(o.width) ?? num(i.width),
+        height: num(o.height) ?? num(i.height),
+        length: text(o.length),
+        bpm: num(o.bpm),
+        key: text(o.key),
+        meter: text(o.time_signature),
+        seed: num(o.seed),
+      };
+    });
+}
 
 function useWhole(records: ActivityRecord[] | null): { whole: ActivityRecord[]; loading: boolean } {
   const c = useController();
@@ -168,13 +205,22 @@ export const AgentWork = memo(function AgentWork({ job, live, text = "", childre
     [records, lang],
   );
   const cites = useMemo(() => citationsOf(whole, text), [whole, text]);
+  const made = useMemo(() => madeOf(whole), [whole]);
+  const pending = (records ?? []).filter((r) => r.status === "running" && (r.name === "draw" || r.name === "compose" || r.name === "listen_audio"));
+  const robots = (records ?? []).some((r) => r.name === "agent_run");
   const load = useCallback((id: number) => c.api.record(id).then((r) => ({ input: r.input, result: r.result })), [c]);
   return (
     <>
       <ReadableWords keyLabel={keyLabel(lang)} valueLabel={valueLabel(lang)}>
         <Trace steps={steps} live={live} load={load} error={error && !records} />
       </ReadableWords>
-      <CiteProvider value={cites.cite}>{children}</CiteProvider>
+      {robots && <Crew job={job} live={live} />}
+      {pending.map((r) => (
+        <MadePending key={r.id} job={job} record={r} />
+      ))}
+      <MadeMetaProvider value={made}>
+        <CiteProvider value={cites.cite}>{children}</CiteProvider>
+      </MadeMetaProvider>
       {!live && <Sources list={cites.list} />}
       <Artifacts records={whole} loading={loading} />
     </>

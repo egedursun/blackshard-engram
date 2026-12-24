@@ -6,14 +6,20 @@ use axum::extract::{Path, Query, State};
 use axum::http::header::{CACHE_CONTROL, CONTENT_DISPOSITION, CONTENT_SECURITY_POLICY, CONTENT_TYPE, X_CONTENT_TYPE_OPTIONS};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
+use axum::Json;
+use rusqlite::{params, Connection, OptionalExtension};
 use serde::Deserialize;
+use serde_json::{json, Value};
 
 use crate::app::{App, Session};
 use crate::blackshard;
 use crate::conversations::encoded;
+use crate::db::unpack;
 use crate::http::{failure, signed_in};
 use crate::messages;
 use crate::rules::BLACKSHARD_FILES;
+use crate::search::{fold, words};
+use crate::store::{self, Sql};
 use crate::text::Code;
 
 #[derive(Debug, Default, Deserialize)]
@@ -91,6 +97,235 @@ pub async fn artifact(State(app): State<Arc<App>>, headers: HeaderMap, Path(id):
         .into_response()
 }
 
+pub const MADE_KINDS: [&str; 3] = ["artifacts", "drawings", "songs"];
+pub const MADE_PAGE: usize = 40;
+pub const MADE_PAGE_MAX: usize = 100;
+pub const MADE_SCAN_PAGE: usize = 200;
+pub const MADE_SCAN_MAX: usize = 400;
+pub const MADE_TOOLS: [&str; 3] = ["artifact_", "draw", "compose"];
+pub const MAKERS: [&str; 5] = ["artifact_create", "artifact_str_replace", "artifact_insert", "draw", "compose"];
+const WHERE_ROWS: usize = 50;
+
+#[derive(Debug, Default, Deserialize)]
+pub struct MadeQuery {
+    #[serde(default)]
+    pub kind: Option<String>,
+    #[serde(default)]
+    pub offset: Option<usize>,
+    #[serde(default)]
+    pub limit: Option<usize>,
+    #[serde(default)]
+    pub query: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct FileQuery {
+    #[serde(default)]
+    pub ext: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct WhereQuery {
+    #[serde(default)]
+    pub id: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct Made {
+    id: String,
+    title: String,
+    kind: Option<String>,
+    language: Option<String>,
+    version: Option<i64>,
+    lines: Option<i64>,
+    chars: Option<i64>,
+    updated_at: Option<i64>,
+    created_at: Option<i64>,
+    prompt: Option<String>,
+    width: Option<i64>,
+    height: Option<i64>,
+    style: Option<String>,
+    bpm: Option<i64>,
+    keyscale: Option<String>,
+    duration_ms: Option<i64>,
+}
+
+impl Made {
+    fn shown(&self, kind: &str) -> Value {
+        match kind {
+            "drawings" => json!({ "id": self.id, "title": self.title, "prompt": self.prompt.clone().unwrap_or_default(), "width": self.width, "height": self.height, "created_at": self.created_at.unwrap_or(0) }),
+            "songs" => json!({ "id": self.id, "title": self.title, "style": self.style.clone().unwrap_or_default(), "bpm": self.bpm, "key": self.keyscale, "duration_ms": self.duration_ms, "created_at": self.created_at.unwrap_or(0) }),
+            _ => json!({ "id": self.id, "title": self.title, "kind": self.kind.clone().unwrap_or_else(|| "document".to_string()), "language": self.language, "version": self.version.unwrap_or(1), "lines": self.lines, "chars": self.chars, "updated_at": self.updated_at.or(self.created_at).unwrap_or(0) }),
+        }
+    }
+
+    fn haystack(&self) -> String {
+        fold(&[Some(self.title.as_str()), self.prompt.as_deref(), self.style.as_deref()].into_iter().flatten().collect::<Vec<_>>().join(" "))
+    }
+}
+
+pub fn matches(haystack: &str, wanted: &[String]) -> bool {
+    wanted.iter().all(|w| haystack.contains(w.as_str()))
+}
+
+struct Listed {
+    items: Vec<Made>,
+    total: usize,
+    next_offset: Option<usize>,
+}
+
+async fn listed(app: &App, reach: &Reach, kind: &str, offset: usize, limit: usize) -> Option<Listed> {
+    let url = format!("{}/v1/state/{kind}?offset={offset}&limit={limit}", reach.base_url.trim_end_matches('/'));
+    let response = app.http.get(&url).bearer_auth(&reach.key).timeout(Duration::from_millis(app.rules.file_fetch_ms)).send().await.ok()?;
+    if !response.status().is_success() {
+        return None;
+    }
+    let page: Value = response.json().await.ok()?;
+    let items = page["items"].as_array()?.iter().filter_map(|v| serde_json::from_value::<Made>(v.clone()).ok()).filter(|m| valid_id(&m.id)).collect();
+    Some(Listed {
+        items,
+        total: page["total"].as_u64().unwrap_or(0) as usize,
+        next_offset: page["next_offset"].as_u64().map(|n| n as usize),
+    })
+}
+
+pub async fn made(State(app): State<Arc<App>>, headers: HeaderMap, query: Result<Query<MadeQuery>, QueryRejection>) -> Response {
+    let session = match signed_in(&app, &headers) {
+        Ok((_, s)) => s,
+        Err(refused) => return refused,
+    };
+    let Ok(Query(asked)) = query else { return failure(Code::BadRequest) };
+    let kind = asked.kind.unwrap_or_else(|| "artifacts".to_string());
+    if !MADE_KINDS.contains(&kind.as_str()) {
+        return failure(Code::BadRequest);
+    }
+    let offset = asked.offset.unwrap_or(0);
+    let limit = asked.limit.unwrap_or(MADE_PAGE).clamp(1, MADE_PAGE_MAX);
+    let wanted = words(asked.query.as_deref().unwrap_or(""));
+    let Some(reach) = app.reach(&session) else { return failure(Code::Unreachable) };
+    if wanted.is_empty() {
+        let Some(page) = listed(&app, &reach, &kind, offset, limit).await else { return failure(Code::Unreachable) };
+        let items: Vec<Value> = page.items.iter().map(|m| m.shown(&kind)).collect();
+        return Json(json!({ "kind": kind, "items": items, "total": page.total, "next_offset": page.next_offset })).into_response();
+    }
+    let mut found: Vec<Made> = Vec::new();
+    let mut at = 0;
+    while at < MADE_SCAN_MAX {
+        let Some(page) = listed(&app, &reach, &kind, at, MADE_SCAN_PAGE.min(MADE_SCAN_MAX - at)).await else { return failure(Code::Unreachable) };
+        let seen = page.items.len();
+        found.extend(page.items.into_iter().filter(|m| matches(&m.haystack(), &wanted)));
+        match page.next_offset {
+            Some(next) if next > at && seen > 0 => at = next,
+            _ => break,
+        }
+    }
+    let total = found.len();
+    let items: Vec<Value> = found.iter().skip(offset).take(limit).map(|m| m.shown(&kind)).collect();
+    let shown = offset + items.len();
+    Json(json!({ "kind": kind, "items": items, "total": total, "next_offset": (shown < total).then_some(shown) })).into_response()
+}
+
+fn media_mime(ext: &str) -> Option<&'static str> {
+    match ext {
+        "png" => Some("image/png"),
+        "mp3" => Some("audio/mpeg"),
+        _ => None,
+    }
+}
+
+pub async fn made_file(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<String>, query: Result<Query<FileQuery>, QueryRejection>) -> Response {
+    let session = match signed_in(&app, &headers) {
+        Ok((_, s)) => s,
+        Err(refused) => return refused,
+    };
+    let Ok(Query(asked)) = query else { return failure(Code::BadRequest) };
+    let ext = asked.ext.unwrap_or_default().to_ascii_lowercase();
+    let Some(mime) = media_mime(&ext) else { return failure(Code::BadRequest) };
+    if !valid_id(&id) {
+        return failure(Code::BadRequest);
+    }
+    let Some(reach) = app.reach(&session) else { return failure(Code::Unreachable) };
+    let url = format!("{}{BLACKSHARD_FILES}{id}.{ext}", reach.base_url.trim_end_matches('/'));
+    let Some(fetched) = blackshard::fetch_file(&app.http, &url, &reach.key, Duration::from_millis(app.rules.file_fetch_ms), app.rules.file_fetch_bytes).await else {
+        return failure(Code::UnknownFile);
+    };
+    let name = fetched.name.unwrap_or_else(|| format!("{id}.{ext}"));
+    (
+        StatusCode::OK,
+        [
+            (CONTENT_TYPE, mime.to_string()),
+            (CONTENT_DISPOSITION, format!("inline; filename*=UTF-8''{}", encoded(&name))),
+            (X_CONTENT_TYPE_OPTIONS, "nosniff".to_string()),
+            (CONTENT_SECURITY_POLICY, "default-src 'none'; sandbox".to_string()),
+            (CACHE_CONTROL, "private, max-age=600".to_string()),
+        ],
+        fetched.bytes,
+    )
+        .into_response()
+}
+
+pub fn made_tool(name: &str) -> bool {
+    MADE_TOOLS.iter().any(|p| name.starts_with(p))
+}
+
+fn id_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || c == '-' || c == '_'
+}
+
+pub fn mentions(text: &str, id: &str) -> bool {
+    text.match_indices(id).any(|(at, _)| {
+        let before = text[..at].chars().next_back().is_none_or(|c| !id_char(c));
+        let after = text[at + id.len()..].chars().next().is_none_or(|c| !id_char(c));
+        before && after
+    })
+}
+
+pub fn made_in(conn: &Connection, world_id: i64, id: &str) -> Sql<Option<i64>> {
+    let Some(expr) = crate::activity::match_expr(id) else { return Ok(None) };
+    let mut stmt = conn.prepare(
+        "SELECT a.job_id, a.name, a.input, a.result FROM activity_log a JOIN activity_fts ON activity_fts.rowid = a.id
+         WHERE a.world_id = ?1 AND a.job_id IS NOT NULL AND activity_fts MATCH ?2 ORDER BY a.started_at ASC, a.id ASC LIMIT ?3",
+    )?;
+    let mut rows: Vec<(String, String, Option<Vec<u8>>, Option<Vec<u8>>)> = stmt
+        .query_map(params![world_id, expr, WHERE_ROWS as i64], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+        .collect::<Sql<_>>()?;
+    rows.retain(|(_, name, _, _)| made_tool(name));
+    rows.sort_by_key(|(_, name, _, _)| !MAKERS.contains(&name.as_str()));
+    for (job_id, _, input, result) in rows {
+        let said = [result, input].into_iter().flatten().any(|b| mentions(&unpack(&b), id));
+        if !said {
+            continue;
+        }
+        let Some(job) = store::job(conn, &job_id)? else { continue };
+        let Some(conversation) = store::job_conversation(conn, &job)? else { continue };
+        let live: Option<i64> = conn
+            .query_row("SELECT id FROM conversations WHERE id = ?1 AND world_id = ?2 AND deleted_at IS NULL", params![conversation, world_id], |r| r.get(0))
+            .optional()?;
+        if live.is_some() {
+            return Ok(live);
+        }
+    }
+    Ok(None)
+}
+
+pub async fn made_where(State(app): State<Arc<App>>, headers: HeaderMap, query: Result<Query<WhereQuery>, QueryRejection>) -> Response {
+    let session = match signed_in(&app, &headers) {
+        Ok((_, s)) => s,
+        Err(refused) => return refused,
+    };
+    let Ok(Query(asked)) = query else { return failure(Code::BadRequest) };
+    let id = asked.id.unwrap_or_default();
+    if !valid_id(&id) {
+        return failure(Code::BadRequest);
+    }
+    let found = made_in(&app.db(), session.world_id, &id);
+    match found {
+        Ok(conversation_id) => Json(json!({ "conversation_id": conversation_id })).into_response(),
+        Err(_) => failure(Code::Internal),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -105,5 +340,15 @@ mod tests {
         assert!(!valid_format("x/y"));
         assert!(!valid_format("MD"));
         assert!(binary("pptx") && binary("xlsx") && !binary("csv"));
+    }
+
+    #[test]
+    fn made_items_are_matched_by_every_folded_word_and_only_made_tools_count() {
+        let song = Made { id: "s1".into(), title: "Akşam Şarkısı".into(), style: Some("Lo-fi".into()), ..Made::default() };
+        assert!(matches(&song.haystack(), &words("şarki LO")));
+        assert!(!matches(&song.haystack(), &words("şarkı caz")));
+        assert_eq!(song.shown("songs")["key"], Value::Null);
+        assert!(mentions("{\"id\":\"a1\"}", "a1") && mentions("/v1/files/a1.png", "a1") && !mentions("a1-x", "a1") && !mentions("ba1", "a1"));
+        assert!(made_tool("artifact_create") && made_tool("draw") && made_tool("compose") && !made_tool("web_search"));
     }
 }
