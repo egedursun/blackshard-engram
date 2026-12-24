@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 import { useLang } from "../../i18n";
+import { localeOf, specterTitle } from "../engram/shared";
 import { errorOf, useCollectiveApi, type CollectiveState } from "./api";
 import { COLLECTIVE_WORDS, RULES, type CollectiveWords } from "./words";
 
@@ -10,12 +11,6 @@ export function useWords(): CollectiveWords {
   return COLLECTIVE_WORDS[useLang()];
 }
 
-export function specterTitle(w: CollectiveWords, kind: string, name?: string | null): string {
-  if (name && name.trim()) return name;
-  const kinds = w.specters.kinds as Record<string, { name: string } | undefined>;
-  return kinds[kind]?.name ?? kind;
-}
-
 export function specterNameOf(w: CollectiveWords, id: string, known?: Record<string, { kind: string; name: string | null }>): string {
   const found = known?.[id];
   if (found) return specterTitle(w, found.kind, found.name);
@@ -23,26 +18,14 @@ export function specterNameOf(w: CollectiveWords, id: string, known?: Record<str
   return kinds[id]?.name ?? id;
 }
 
-export function shortId(id: string): string {
-  return id.length > 12 ? `${id.slice(0, 6)}…${id.slice(-4)}` : id;
-}
-
-export function locale(lang: "tr" | "en"): string {
-  return lang === "tr" ? "tr-TR" : "en-GB";
-}
-
 export function formatCredits(micro: number, lang: "tr" | "en"): string {
-  return (micro / RULES.microPerCredit).toLocaleString(locale(lang), { maximumFractionDigits: 2 });
+  return (micro / RULES.microPerCredit).toLocaleString(localeOf(lang), { maximumFractionDigits: 2 });
 }
 
 export function formatDateTime(ms: number, lang: "tr" | "en"): string {
   const date = new Date(ms);
   const sameYear = date.getFullYear() === new Date().getFullYear();
-  return date.toLocaleString(locale(lang), sameYear ? { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-}
-
-export function formatClock(ms: number, lang: "tr" | "en"): string {
-  return new Date(ms).toLocaleTimeString(locale(lang), { hour: "2-digit", minute: "2-digit" });
+  return date.toLocaleString(localeOf(lang), sameYear ? { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
 const cache = new WeakMap<object, Map<string, Promise<CollectiveState>>>();

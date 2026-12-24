@@ -709,16 +709,6 @@ export function say(lang: Lang, text: Text | null | undefined): string {
   return lang === "tr" ? text.tr : text.en;
 }
 
-export function when(lang: Lang, ms: number, now: number): string {
-  const d = new Date(ms);
-  const today = new Date(now);
-  const sameDay = d.toDateString() === today.toDateString();
-  const locale = lang === "tr" ? "tr-TR" : "en-GB";
-  if (sameDay) return d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
-  const sameYear = d.getFullYear() === today.getFullYear();
-  return d.toLocaleDateString(locale, sameYear ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" });
-}
-
 export function relative(lang: Lang, ms: number, now: number): string {
   const rtf = new Intl.RelativeTimeFormat(lang === "tr" ? "tr-TR" : "en-GB", { numeric: "auto", style: "short" });
   const s = Math.round((ms - now) / 1000);

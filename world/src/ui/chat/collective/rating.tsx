@@ -4,6 +4,7 @@ import { Clock3, Loader2, Lock, Star } from "lucide-react";
 import { useLang } from "../../i18n";
 import { cn } from "../../utils";
 import { Tip } from "../../tip";
+import { InlineError } from "../../inline-error";
 import { errorOf, useCollectiveApi, type TalkMessage } from "./api";
 import { useWords } from "./shared";
 import { RULES } from "./words";
@@ -91,11 +92,7 @@ function RatingState({ rating }: { rating: ReturnType<typeof useRating> }) {
           <Lock className="size-3.5" aria-label={R.closed} />
         </Tip>
       )}
-      {rating.error && (
-        <span role="alert" className="text-destructive">
-          {rating.error}
-        </span>
-      )}
+      <InlineError message={rating.error} className="text-[11.5px]" />
     </>
   );
 }

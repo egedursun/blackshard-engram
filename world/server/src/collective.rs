@@ -7,6 +7,7 @@ use axum::http::header::{CACHE_CONTROL, CONTENT_DISPOSITION, CONTENT_LENGTH, CON
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
+use base64::Engine;
 use futures_util::StreamExt;
 use serde_json::{json, Value};
 
@@ -14,7 +15,7 @@ use crate::app::{App, Session};
 use crate::http::{failure, signed_in};
 use crate::log::Field;
 use crate::mirror::{self, ChatRow};
-use crate::rules::{BLACKSHARD_COLLECTIVE, BLACKSHARD_FILES, RATING_MAX, RATING_MIN};
+use crate::rules::{BLACKSHARD_COLLECTIVE, BLACKSHARD_FILES, PHOTO_CACHE_SECONDS, PHOTO_MAX_BYTES, RATING_MAX, RATING_MIN};
 use crate::text::{text, Code};
 
 pub const OFFER_VERBS: [&str; 2] = ["accept", "decline"];
@@ -62,8 +63,12 @@ enum Answer {
 }
 
 async fn call(app: &App, r: &Reach, method: reqwest::Method, path: &str, body: Option<Value>, wait: Duration) -> Answer {
-    let url = format!("{}{path}", r.base.trim_end_matches('/'));
-    let mut request = app.http.request(method, &url).bearer_auth(&r.key).timeout(wait);
+    call_at(app, (&r.base, &r.key, r.key_row), method, path, body, wait).await
+}
+
+async fn call_at(app: &App, (base, key, key_row): (&str, &str, i64), method: reqwest::Method, path: &str, body: Option<Value>, wait: Duration) -> Answer {
+    let url = format!("{}{path}", base.trim_end_matches('/'));
+    let mut request = app.http.request(method, &url).bearer_auth(key).timeout(wait);
     if let Some(body) = body {
         request = request.json(&body);
     }
@@ -77,7 +82,7 @@ async fn call(app: &App, r: &Reach, method: reqwest::Method, path: &str, body: O
     match status {
         200..=299 => Answer::Ok(value),
         401 => {
-            app.invalidate_key(r.key_row);
+            app.invalidate_key(key_row);
             Answer::Failed(refused(Code::KeyInvalidated, None))
         }
         403 => Answer::Failed(refused(Code::CollectiveOwnerOnly, detail)),
@@ -285,6 +290,63 @@ pub async fn block(State(app): State<Arc<App>>, headers: HeaderMap, Path(chat): 
         Answer::Ok(v) => Json(v).into_response(),
         Answer::Failed(response) => response,
     }
+}
+
+fn no_photo() -> Response {
+    (
+        StatusCode::NOT_FOUND,
+        [(CACHE_CONTROL, format!("private, max-age={PHOTO_CACHE_SECONDS}"))],
+        Json(json!({ "error": text(Code::UnknownFile), "detail": null })),
+    )
+        .into_response()
+}
+
+pub async fn photo(State(app): State<Arc<App>>, headers: HeaderMap, Path(peer): Path<String>) -> Response {
+    let session = match signed_in(&app, &headers) {
+        Ok((_, s)) => s,
+        Err(refused) => return refused,
+    };
+    if !plain_id(&peer) {
+        return failure(Code::BadRequest);
+    }
+    let Some((base, key, key_row)) = app.reach_of(session.world_id) else {
+        return failure(Code::Unreachable);
+    };
+    let wait = Duration::from_millis(app.rules.collective_fetch_ms);
+    let found = match call_at(
+        &app,
+        (&base, &key, key_row),
+        reqwest::Method::GET,
+        &format!("{BLACKSHARD_COLLECTIVE}people/{peer}"),
+        None,
+        wait,
+    )
+    .await
+    {
+        Answer::Ok(v) => v,
+        Answer::Failed(response) if response.status() == StatusCode::NOT_FOUND => return no_photo(),
+        Answer::Failed(response) => return response,
+    };
+    let Some(bytes) = found
+        .get("photo")
+        .and_then(Value::as_str)
+        .and_then(|b| base64::engine::general_purpose::STANDARD.decode(b.trim()).ok())
+        .filter(|b| b.len() <= PHOTO_MAX_BYTES)
+    else {
+        return no_photo();
+    };
+    let Some(mime) = crate::profile::photo_kind(&bytes) else { return no_photo() };
+    (
+        StatusCode::OK,
+        [
+            (CONTENT_TYPE, mime.to_string()),
+            (X_CONTENT_TYPE_OPTIONS, "nosniff".to_string()),
+            (CONTENT_SECURITY_POLICY, "default-src 'none'; sandbox".to_string()),
+            (CACHE_CONTROL, format!("private, max-age={PHOTO_CACHE_SECONDS}")),
+        ],
+        bytes,
+    )
+        .into_response()
 }
 
 fn extension(name: &str) -> String {

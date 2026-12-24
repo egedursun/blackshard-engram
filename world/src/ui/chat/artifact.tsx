@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Code2, Copy, Download, FileText, LayoutTemplate, Loader2, Pencil, Presentation, Shapes, Sheet, Trash2, TriangleAlert, X, type LucideIcon } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Code2, Download, FileText, LayoutTemplate, Loader2, Pencil, Presentation, Shapes, Sheet, Trash2, TriangleAlert, X, type LucideIcon } from "lucide-react";
 
 import { useLang, useUi } from "../i18n";
 import { cn } from "../utils";
@@ -9,10 +9,11 @@ import { Button } from "../button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../dialog";
 import { FloatingLayerContext } from "../floating-layer";
 import { Segmented } from "../segmented";
+import { BlockSkeleton, Delayed } from "../skeleton";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../alert-dialog";
 import { CodeBlock } from "./code-block";
 import { Markdown } from "./markdown";
-import { useCopy } from "./use-copy";
+import { CopyButton } from "./controls";
 import { SelectionAsk, useAsk } from "./selection-ask";
 
 export type ArtifactKind = "document" | "code" | "html" | "svg" | "slides" | "sheet";
@@ -328,16 +329,6 @@ function Downloads({ a, content }: { a: Artifact; content: string | null }) {
         </Menu.Content>
       </Menu.Portal>
     </Menu.Root>
-  );
-}
-
-function CopyContent({ content }: { content: string | null }) {
-  const t = useUi();
-  const [copied, copy, failed] = useCopy();
-  return (
-    <Button variant="ghost" size="sm" data-artifact-copy disabled={content === null} onClick={() => content !== null && copy(content)} aria-live="polite">
-      {copied ? <Check className="text-success" /> : <Copy />} {failed ? t.common.copyFailed : copied ? t.artifacts.copied : t.artifacts.copy}
-    </Button>
   );
 }
 
@@ -688,7 +679,7 @@ export function ArtifactViewer({ artifact, open, onClose, running = false, docke
                       <Pencil /> {t.artifacts.edit}
                     </Button>
                   )}
-                  <CopyContent content={content} />
+                  <CopyButton variant="label" data-artifact-copy text={content} />
                   <Downloads a={artifact} content={content} />
                   {canDelete && (
                     <Button variant="ghost" size="icon-sm" data-artifact-delete aria-label={t.artifacts.delete} title={t.artifacts.delete} onClick={() => setDeleting(true)} className="text-muted-foreground hover:text-destructive">
@@ -752,9 +743,9 @@ export function ArtifactViewer({ artifact, open, onClose, running = false, docke
                         {t.artifacts.unavailable}
                       </p>
                     ) : (
-                      <div role="status" className="flex items-center justify-center gap-2 py-16 text-[13px] text-muted-foreground">
-                        <Loader2 className="size-4 animate-spin" aria-hidden="true" /> {t.artifacts.updating}
-                      </div>
+                      <Delayed>
+                        <BlockSkeleton />
+                      </Delayed>
                     )
                   ) : view === "source" && !sourceOnly ? (
                     <CodeBlock code={content} lang={artifact.kind === "document" || artifact.kind === "slides" ? "markdown" : artifact.kind === "sheet" ? "csv" : artifact.kind} wrap />
@@ -853,9 +844,9 @@ export function ArtifactCard({ artifact, running, loading, autoOpen = false }: {
   }, [autoOpen, autoKey]);
   if (!artifact) {
     return loading ? (
-      <div className="flex w-full max-w-md items-center gap-3 rounded-xl bg-background/40 px-3 py-2.5 text-[12.5px] text-muted-foreground ring-1 ring-inset ring-border/70" role="status">
-        <Loader2 className="size-4 animate-spin" aria-hidden="true" /> {t.media.loading}
-      </div>
+      <Delayed>
+        <BlockSkeleton blocks={1} className="w-full max-w-md" />
+      </Delayed>
     ) : null;
   }
   const streamed = artifact.content ? lineCount(artifact.content) : 0;

@@ -5,6 +5,7 @@ import { cn } from "../utils";
 import { Keys } from "../kbd";
 import { ChatImage, iconOf } from "./media";
 import { Tip } from "../tip";
+import { InlineError } from "../inline-error";
 
 const iconButton =
   "grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl text-muted-foreground outline-none transition-[color,background-color,scale] duration-150 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
@@ -287,11 +288,7 @@ export function Composer({
           </Tip>
         </div>
         )}
-        {mic?.error && (
-          <p data-mic-error role="alert" className="px-2 pt-1.5 pb-0.5 text-[12px] text-destructive">
-            {mic.error}
-          </p>
-        )}
+        <InlineError data-mic-error message={mic?.error} className="px-2 pt-1.5 pb-0.5" />
       </form>
       <div data-composer-foot className="flex min-h-5 items-center justify-between gap-3 px-1.5 text-[11.5px] text-muted-foreground">
         <span className="min-w-0 truncate" aria-live="polite">

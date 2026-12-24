@@ -306,16 +306,17 @@ export function OfferSlot({ id, className }: { id: string; className?: string })
   const scope = useOffersScope();
   const offer = scope?.loaded.state?.offers.find((o) => o.id === id);
   if (scope && offer) return <OfferCard chat={scope.chat} offer={offer} onChanged={scope.loaded.reload} className={className} />;
-  const ready = Boolean(scope?.loaded.state || scope?.loaded.error);
+  if (scope?.loaded.error) return <InlineError data-offer-error message={scope.loaded.error} onRetry={scope.loaded.reload} className={cn("max-w-2xl rounded-2xl bg-destructive/[0.06] px-3.5 py-3 ring-1 ring-inset ring-destructive/25", className)} />;
+  const ready = Boolean(scope?.loaded.state);
   return (
-    <p role="status" className={cn("flex max-w-2xl items-center gap-2 rounded-2xl bg-card/50 px-3.5 py-3 text-[12.5px] text-muted-foreground ring-1 ring-inset ring-border/60", className)}>
+    <p data-offer-slot={ready ? "missing" : "loading"} role="status" className={cn("flex max-w-2xl items-center gap-2 rounded-2xl bg-card/50 px-3.5 py-3 text-[12.5px] text-muted-foreground ring-1 ring-inset ring-border/60", className)}>
       {ready ? <FileSignature className="size-4 shrink-0" aria-hidden="true" /> : <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" />}
       {ready ? w.offers.missing : w.offers.loading}
     </p>
   );
 }
 
-function Pill({ tone, icon: Icon, children }: { tone: "violet" | "success" | "warning" | "muted"; icon: typeof Clock3; children: ReactNode }) {
+export function Pill({ tone, icon: Icon, children }: { tone: "violet" | "success" | "warning" | "muted"; icon: typeof Clock3; children: ReactNode }) {
   const tones = { violet: "bg-brand-violet/10 text-brand-lavender ring-brand-violet/25", success: "bg-success/10 text-success ring-success/25", warning: "bg-warning/10 text-warning ring-warning/25", muted: "bg-accent/60 text-muted-foreground ring-border/60" };
   return (
     <span className={cn("inline-flex w-fit max-w-[90%] items-center gap-1.5 rounded-full px-3 py-1 text-[11.5px] font-medium ring-1 ring-inset", tones[tone])}>
