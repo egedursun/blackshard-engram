@@ -16,7 +16,7 @@ import { DETAIL, buildBatches } from "./scene/instancer";
 import { Ghosting, bodyPoints, framePoints, ownerBounds, ownerParts } from "./scene/occlusion";
 import type { Solved } from "./anim/frame";
 import { CLOSE_VIEW_HEIGHT, DESK_VIEW_HEIGHT, ROOM_VIEW_HEIGHT, buildStage } from "./scene/stage";
-import { qualityFrom } from "./scene/theme";
+import { BRAND, qualityFrom } from "./scene/theme";
 import { detectQuality } from "./scene/gpu";
 import { demoLabel } from "./hud";
 import { demoScript } from "./anim/demo";
@@ -33,6 +33,9 @@ import { watchVisibility } from "./live/visibility";
 import { liveMode } from "./live/mode";
 import { share } from "./live/shared";
 import { boardLayer } from "./fx/board";
+import { warmCapsule } from "./fx/capsule";
+import { warmMarks } from "./fx/marks";
+import { titleLayer } from "./fx/title";
 import { followStep } from "./live/follow";
 
 import { probeOf, probing, type WorldProbe } from "./probe";
@@ -52,6 +55,7 @@ const PORTRAIT = 0.45;
 const PORTRAIT_TOP = 1.95;
 const ITEM_VIEW_MIN_WIDTH = 2.6;
 const WARM_FRAMES = 2;
+const WARM = { under: -40, ghosts: 24 };
 
 const panelled = wantsPanel(window.location.search);
 layoutFor(document, panelled);
@@ -98,7 +102,30 @@ character.subscribe(() => {
 
 const world = demo || live ? buildWorld(items) : null;
 if (world) stage.scene.add(world.group);
-let cool = live && world ? world.warm(spot("robot_station_1").stand) : null;
+let cool: (() => void) | null = null;
+let warmed = false;
+
+function warmUp(robots: () => void): () => void {
+  const under = new THREE.Group();
+  under.name = "warm";
+  under.position.y = WARM.under;
+  const owners = items.owners();
+  const step = Math.max(1, Math.floor(owners.length / WARM.ghosts));
+  const lent = owners.filter((_, i) => i % step === 0).map((id) => items.ghost(id));
+  for (const g of lent) under.add(g);
+  under.add(warmMarks(), warmCapsule(BRAND.cyan));
+  const title = titleLayer();
+  title.set("Engram");
+  title.group.visible = true;
+  under.add(title.group);
+  stage.scene.add(under);
+  stage.renderer.compile(stage.scene, stage.camera);
+  return () => {
+    for (const g of lent) under.remove(g);
+    stage.scene.remove(under);
+    robots();
+  };
+}
 const board = live ? boardLayer() : null;
 if (board) stage.scene.add(board.group);
 if (demo && world) {
@@ -261,6 +288,10 @@ function render(): void {
     show(hud, `${demoLabel(lead?.move ?? "idle", lead?.phase ?? "idle")}\n${hint()}`);
     items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
     stage.renderer.render(stage.scene, stage.camera);
+    if (!warmed) {
+      warmed = true;
+      cool = warmUp(world.warm(spot("robot_station_1").stand));
+    }
     if (cool && frameCountSoFar() >= WARM_FRAMES) {
       cool();
       cool = null;
