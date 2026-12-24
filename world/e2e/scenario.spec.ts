@@ -2,8 +2,6 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 import { Control, NOTIFY_SHIM, Recorder, copies, feed, info, lastSeq, near, of, setHidden, stands, type Info, type Log } from "./world";
 
-const LIVE = "world-live: the Three.js screen is not driven by server events yet; turn on when the 3D wiring PR exposes window.__world.scene";
-const AUDIT = "world-audit-server: body_talk skips talk while the denied shrug still plays, so an answer that streams right after a denial is never voiced (spec 4.7); turn on when the server audit fixes land";
 const AUDIT_PHONE = "world-audit-server: the world tools chat_history and wake_settings do not animate the phone on main (spec 12.4); turn on when the server audit PR with phone animations from the world tools lands";
 const AUDIT_ADMIN = "world-audit-server: the setup API is open to any local page on main; turn on when the server audit PR gating it with an admin token lands";
 
@@ -173,14 +171,12 @@ test("a chat with two tools on different items: one approved after arrival, one 
   marks.chatLast = await lastSeq(page);
 });
 
-test.fixme("the agent turns to the camera and talks while the answer is written, even right after a shrug", async () => {
-  test.info().annotations.push({ type: "fixme", description: AUDIT });
+test("the agent turns to the camera and talks while the answer is written, even right after a shrug", async () => {
   const all = (await feed(page)).filter((e) => e.seq > marks.chatSeq && e.seq <= marks.chatLast);
   expect(of(all, "animation_start").some((a) => a.event.actor === "agent" && a.event.animation === "talk")).toBe(true);
 });
 
-test.fixme("the 3D agent walks to the orb cabinet copy, then to the hacker station, playing the tool animations", () => {
-  test.info().annotations.push({ type: "fixme", description: LIVE });
+test("the 3D agent walks to the orb cabinet copy, then to the hacker station, playing the tool animations", () => {
   const samples = recorder.between(marks.chat, marks.chatEnd);
   const at = (kind: string) => samples.findIndex((s) => near(s.scene?.actors.agent, stands(kind), 0.3));
   expect(at("orb_cabinet")).toBeGreaterThanOrEqual(0);
@@ -193,8 +189,7 @@ test.fixme("the 3D agent walks to the orb cabinet copy, then to the hacker stati
   expect(anims).toContain("talk");
 });
 
-test.fixme("the 3D item copies light up, show the lock while approval waits, and go dark after", () => {
-  test.info().annotations.push({ type: "fixme", description: LIVE });
+test("the 3D item copies light up, show the lock while approval waits, and go dark after", () => {
   const samples = recorder.between(marks.chat, marks.chatEnd);
   const orb = copies("orb_cabinet");
   expect(samples.some((s) => orb.some((id) => s.scene?.items[id]?.lit && s.scene.items[id].lock))).toBe(true);
@@ -267,8 +262,7 @@ test.fixme("the server setup API refuses a browser that has no admin token", asy
   expect([401, 403]).toContain(setup.status());
 });
 
-test.fixme("the 3D agent walks to the food synthesizer and plays the drink loop", () => {
-  test.info().annotations.push({ type: "fixme", description: LIVE });
+test("the 3D agent walks to the food synthesizer and plays the drink loop", () => {
   const samples = recorder.between(marks.life, marks.lifeEnd);
   expect(samples.some((s) => near(s.scene?.actors.agent, stands("synthesizer_food"), 0.3) && s.scene!.actors.agent.animation === "drink")).toBe(true);
 });
@@ -316,8 +310,7 @@ test("a robot started with agent_run leaves its dock, works, returns and reports
   marks.dock = Number(dock.replace(/\D/g, "")) || 0;
 });
 
-test.fixme("the 3D robot leaves its dock through the wide door and returns to the same dock, capsules fly", () => {
-  test.info().annotations.push({ type: "fixme", description: LIVE });
+test("the 3D robot leaves its dock through the wide door and returns to the same dock, capsules fly", () => {
   const samples = recorder.between(marks.robot, marks.robotEnd);
   const robots = new Set(samples.flatMap((s) => Object.keys(s.scene?.actors ?? {}).filter((a) => a !== "agent")));
   expect(robots.size).toBe(1);
@@ -428,8 +421,7 @@ test("BlackShard going silent closes the world on the open screen and the agent 
   marks.dropEnd = Date.now();
 });
 
-test.fixme("the 3D scene shows the closed world and the agent in the cryo pod while BlackShard is away", () => {
-  test.info().annotations.push({ type: "fixme", description: LIVE });
+test("the 3D scene shows the closed world and the agent in the cryo pod while BlackShard is away", () => {
   const samples = recorder.between(marks.drop, marks.dropEnd);
   expect(samples.some((s) => s.scene?.closed === true && near(s.scene.actors.agent, stands("cryo_pod"), 0.6) && s.scene.actors.agent.animation === "cryo_in")).toBe(true);
   expect(samples[samples.length - 1].scene?.closed).toBe(false);
@@ -469,8 +461,7 @@ test("closing every screen closes the world into cryo with needs frozen, and reo
   marks.reopenEnd = Date.now();
 });
 
-test.fixme("the reopened 3D world starts with the agent stepping out of the cryo pod", () => {
-  test.info().annotations.push({ type: "fixme", description: LIVE });
+test("the reopened 3D world starts with the agent stepping out of the cryo pod", () => {
   const samples = recorder.between(marks.reopen);
   expect(near(samples[0].scene?.actors.agent, stands("cryo_pod"), 0.6)).toBe(true);
   expect(samples.some((s) => s.scene?.actors.agent.animation === "cryo_out")).toBe(true);
