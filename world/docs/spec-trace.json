@@ -3504,11 +3504,11 @@
    "text": "Each dock has a charger, holder arms on both sides and a platform.",
    "impl": [
     {
-     "at": "src/items/robots.ts:118",
+     "at": "src/items/robots.ts:120",
      "has": "function charger"
     },
     {
-     "at": "src/items/robots.ts:103",
+     "at": "src/items/robots.ts:105",
      "has": "const lift"
     }
    ],
@@ -3548,7 +3548,7 @@
    "text": "The holder arms open when a job comes (and close on return).",
    "impl": [
     {
-     "at": "src/anim/kits/robots.ts:236",
+     "at": "src/anim/kits/robots.ts:237",
      "has": "export function bayState"
     },
     {
@@ -3782,7 +3782,7 @@
    "text": "The status board on screen shows each dock's light from robot_state.",
    "impl": [
     {
-     "at": "src/items/robots.ts:437",
+     "at": "src/items/robots.ts:439",
      "has": "function statusBoard"
     },
     {
@@ -14386,7 +14386,7 @@
    "text": "Boards, pictures, mirrors and the water wall stand on their own thin legs, not hung on walls.",
    "impl": [
     {
-     "at": "src/items/robots.ts:437",
+     "at": "src/items/robots.ts:439",
      "has": "function statusBoard"
     }
    ],
@@ -17315,7 +17315,7 @@
    "text": "The cryo capsule animation (in and out) follows Ek B.",
    "impl": [
     {
-     "at": "src/anim/kits/private/cryo.ts:187",
+     "at": "src/anim/kits/private/cryo.ts:230",
      "has": "if (st.move === \"cryo_in\") {"
     },
     {
@@ -19385,7 +19385,7 @@
      "has": "\"id\": \"laundry\""
     },
     {
-     "at": "src/anim/kits/private/bath.ts:681",
+     "at": "src/anim/kits/private/bath.ts:683",
      "has": "{ kind: \"washing_machine\", moves: [{"
     }
    ],
@@ -19815,7 +19815,7 @@
      "has": "\"id\": \"shower\""
     },
     {
-     "at": "src/anim/kits/private/bath.ts:681",
+     "at": "src/anim/kits/private/bath.ts:683",
      "has": "moves:"
     },
     {
@@ -19853,7 +19853,7 @@
      "has": "\"id\": \"brush\""
     },
     {
-     "at": "src/anim/kits/private/bath.ts:681",
+     "at": "src/anim/kits/private/bath.ts:683",
      "has": "moves:"
     }
    ],
@@ -20075,11 +20075,11 @@
      "has": "\"id\": \"toilet\""
     },
     {
-     "at": "src/anim/kits/private/bath.ts:696",
+     "at": "src/anim/kits/private/bath.ts:698",
      "has": "id: \"toilet\","
     },
     {
-     "at": "src/anim/kits/private/bath.ts:621",
+     "at": "src/anim/kits/private/bath.ts:623",
      "has": "const door"
     },
     {
@@ -20117,11 +20117,11 @@
      "has": "\"id\": \"cryo_in\""
     },
     {
-     "at": "src/anim/kits/private/cryo.ts:308",
+     "at": "src/anim/kits/private/cryo.ts:352",
      "has": "{ id: \"cryo_in\", group: \"activity\","
     },
     {
-     "at": "src/anim/kits/private/cryo.ts:184",
+     "at": "src/anim/kits/private/cryo.ts:227",
      "has": "export function cryoState"
     }
    ],
@@ -20153,11 +20153,11 @@
      "has": "\"id\": \"cryo_out\""
     },
     {
-     "at": "src/anim/kits/private/cryo.ts:309",
+     "at": "src/anim/kits/private/cryo.ts:353",
      "has": "{ id: \"cryo_out\", group: \"activity\","
     },
     {
-     "at": "src/anim/kits/private/cryo.ts:184",
+     "at": "src/anim/kits/private/cryo.ts:227",
      "has": "export function cryoState"
     }
    ],
@@ -20601,7 +20601,7 @@
      "has": "\"id\": \"see_own_face\""
     },
     {
-     "at": "src/anim/kits/library/scan.ts:180",
+     "at": "src/anim/kits/library/scan.ts:181",
      "has": "const seeOwnFace"
     }
    ],
@@ -20633,7 +20633,7 @@
      "has": "\"id\": \"see_own_body\""
     },
     {
-     "at": "src/anim/kits/library/scan.ts:181",
+     "at": "src/anim/kits/library/scan.ts:182",
      "has": "const seeOwnBody"
     }
    ],
@@ -22574,7 +22574,7 @@
      "has": "\"id\": \"agent_run\""
     },
     {
-     "at": "src/anim/kits/robots.ts:364",
+     "at": "src/anim/kits/robots.ts:365",
      "has": "id: \"agent_run\","
     },
     {
@@ -22612,7 +22612,7 @@
      "has": "\"id\": \"robot_dock_out\""
     },
     {
-     "at": "src/anim/kits/robots.ts:68",
+     "at": "src/anim/kits/robots.ts:69",
      "has": "id: \"robot_dock_out\","
     }
    ],
@@ -22645,7 +22645,7 @@
      "has": "\"id\": \"robot_lift_up\""
     },
     {
-     "at": "src/anim/kits/robots.ts:128",
+     "at": "src/anim/kits/robots.ts:129",
      "has": "id: \"robot_lift_up\","
     }
    ],
@@ -22678,7 +22678,7 @@
      "has": "\"id\": \"robot_dock_in\""
     },
     {
-     "at": "src/anim/kits/robots.ts:94",
+     "at": "src/anim/kits/robots.ts:95",
      "has": "id: \"robot_dock_in\","
     }
    ],
@@ -22711,7 +22711,7 @@
      "has": "\"id\": \"robot_lift_down\""
     },
     {
-     "at": "src/anim/kits/robots.ts:176",
+     "at": "src/anim/kits/robots.ts:177",
      "has": "id: \"robot_lift_down\","
     }
    ],

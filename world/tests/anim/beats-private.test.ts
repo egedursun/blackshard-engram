@@ -69,7 +69,7 @@ describe("private room beats", () => {
     const waking = snap("cryo_out", CRYO.outEnter * 0.5);
     expect(Math.abs(part(waking, "cryo.door")!.rotation.y)).toBeGreaterThan(0.5);
     expect(visible(part(waking, "fx.cryo.steam"), 0)).toBe(true);
-    const stretch = snap("cryo_out", loopAt("cryo_out", 0.5 / CRYO.outLoop * 1.4));
+    const stretch = snap("cryo_out", loopAt("cryo_out", (CRYO.outLoopMarks[1] + CRYO.outLoopMarks[2]) / 2 / CRYO.outLoop));
     const head = new THREE.Vector3().setFromMatrixPosition(stretch.af.skeleton.head);
     const hand = new THREE.Vector3().setFromMatrixPosition(stretch.af.skeleton["hand.L"]);
     expect(hand.y).toBeGreaterThan(head.y);
