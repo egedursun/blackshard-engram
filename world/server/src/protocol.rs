@@ -649,6 +649,12 @@ pub struct ConversationGone {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct MessagesRemoved {
+    pub conversation_id: i64,
+    pub from_seq: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
 pub struct Refusal {
     pub error: Text,
 }
@@ -678,6 +684,7 @@ pub enum ServerEvent {
     Question(QuestionView),
     ChatState(ChatState),
     ConversationGone(ConversationGone),
+    MessagesRemoved(MessagesRemoved),
     Refused(Refusal),
     Needs(NeedsView),
     ActivityState(ActivityView),

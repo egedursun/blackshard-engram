@@ -562,7 +562,7 @@
    "text": "The screen computes no state: it draws server events and sends the person's input.",
    "impl": [
     {
-     "at": "src/panel/store.ts:131",
+     "at": "src/panel/store.ts:133",
      "has": "export function apply"
     },
     {
@@ -1494,7 +1494,7 @@
    "text": "Protocol types are generated from Rust (ts-rs), never written twice by hand.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1130",
+     "at": "server/src/protocol.rs:1137",
      "has": "pub fn export"
     }
    ],
@@ -3107,7 +3107,7 @@
      "has": "<div role=\"alert\" aria-labelledby=\"approval-heading\" data-approval"
     },
     {
-     "at": "server/src/protocol.rs:700",
+     "at": "server/src/protocol.rs:707",
      "has": "pub enum ScreenMessage"
     }
    ],
@@ -8075,11 +8075,11 @@
    "text": "Engine-chosen pastimes are hidden by default and shown with a toggle.",
    "impl": [
     {
-     "at": "src/panel/activity.tsx:745",
+     "at": "src/panel/activity.tsx:746",
      "has": "const hidden"
     },
     {
-     "at": "src/panel/activity.tsx:863",
+     "at": "src/panel/activity.tsx:864",
      "has": "<div data-idle className=\"flex"
     }
    ],
@@ -8192,7 +8192,7 @@
      "has": "this.tr(\"removedNote\")"
     },
     {
-     "at": "src/panel/activity.tsx:962",
+     "at": "src/panel/activity.tsx:963",
      "has": "<AlertDialogDescription>{say(\"removeAsk\""
     },
     {
@@ -8592,7 +8592,7 @@
      "has": "attachments_max:"
     },
     {
-     "at": "src/panel/store.ts:296",
+     "at": "src/panel/store.ts:306",
      "has": "export function fileProblem"
     }
    ],
@@ -8634,7 +8634,7 @@
    "text": "The screen refuses files whose total exceeds 45 MB before uploading; the server also refuses (files_too_large / 413).",
    "impl": [
     {
-     "at": "src/panel/store.ts:296",
+     "at": "src/panel/store.ts:306",
      "has": "export function fileProblem"
     },
     {
@@ -9367,7 +9367,7 @@
      "has": "pub fn deliver"
     },
     {
-     "at": "src/panel/store.ts:226",
+     "at": "src/panel/store.ts:236",
      "has": "else if (m.role === \"agent\" && (self || m.origin === \"wake\" || m.origin === \"reach_out\"))"
     },
     {
@@ -11437,7 +11437,7 @@
    "text": "Sign-in is the BlackShard API key only; there is no username or password.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:737",
+     "at": "server/src/protocol.rs:744",
      "has": "pub struct LoginRequest"
     },
     {
@@ -12046,7 +12046,7 @@
    "text": "When the screen sees a skipped seq it asks for a new snapshot, and the server resends one.",
    "impl": [
     {
-     "at": "src/panel/store.ts:134",
+     "at": "src/panel/store.ts:136",
      "has": "if (e.type !== \"snapshot\" && env.seq >"
     },
     {
@@ -12360,7 +12360,7 @@
      "has": "out.events.push("
     },
     {
-     "at": "src/panel/store.ts:159",
+     "at": "src/panel/store.ts:161",
      "has": "case \"approval\": {"
     }
    ],
@@ -12379,7 +12379,7 @@
    "text": "Server event chat_delta, appended to the streaming message.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:657",
+     "at": "server/src/protocol.rs:663",
      "has": "pub struct ChatDelta"
     },
     {
@@ -12387,7 +12387,7 @@
      "has": "ServerEvent:"
     },
     {
-     "at": "src/panel/store.ts:246",
+     "at": "src/panel/store.ts:256",
      "has": "case \"chat_delta\": {"
     }
    ],
@@ -12410,7 +12410,7 @@
      "has": "pub struct MessageView"
     },
     {
-     "at": "src/panel/store.ts:212",
+     "at": "src/panel/store.ts:222",
      "has": "case \"message\": {"
     }
    ],
@@ -12437,7 +12437,7 @@
      "has": "app.emit("
     },
     {
-     "at": "src/panel/store.ts:177",
+     "at": "src/panel/store.ts:179",
      "has": "case \"conversation\": {"
     }
    ],
@@ -12465,7 +12465,7 @@
      "has": "pub fn broadcast_connection"
     },
     {
-     "at": "src/panel/store.ts:150",
+     "at": "src/panel/store.ts:152",
      "has": "case \"connection\":"
     }
    ],
@@ -12492,7 +12492,7 @@
      "has": "pub fn emit_state"
     },
     {
-     "at": "src/panel/store.ts:154",
+     "at": "src/panel/store.ts:156",
      "has": "case \"world_state\":"
     }
    ],
@@ -12513,7 +12513,7 @@
    "text": "Screen message visibility: the server stops holding for hidden screens.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:701",
+     "at": "server/src/protocol.rs:708",
      "has": "Visibility {"
     },
     {
@@ -12541,7 +12541,7 @@
    "text": "Screen message send (text, conversation, attachments).",
    "impl": [
     {
-     "at": "server/src/protocol.rs:704",
+     "at": "server/src/protocol.rs:711",
      "has": "Send {"
     },
     {
@@ -12568,7 +12568,7 @@
    "text": "Screen message send_now: stops the running job and sends at once.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:713",
+     "at": "server/src/protocol.rs:720",
      "has": "SendNow {"
     },
     {
@@ -12595,7 +12595,7 @@
    "text": "Screen message stop.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:722",
+     "at": "server/src/protocol.rs:729",
      "has": "Stop {"
     },
     {
@@ -12622,7 +12622,7 @@
    "text": "Screen message conversation_open: the server sends the streaming answer of that conversation.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:727",
+     "at": "server/src/protocol.rs:734",
      "has": "ConversationOpen {"
     },
     {
@@ -12649,7 +12649,7 @@
    "text": "The snapshot and every event carry the server time.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:692",
+     "at": "server/src/protocol.rs:699",
      "has": "pub struct ServerEnvelope"
     },
     {
@@ -12670,7 +12670,7 @@
    "text": "The screen computes its clock offset and plays walks and animations on server time.",
    "impl": [
     {
-     "at": "src/panel/store.ts:136",
+     "at": "src/panel/store.ts:138",
      "has": "s.offset ="
     },
     {
@@ -14767,7 +14767,7 @@
    "text": "When the agent writes by itself and the screen is hidden, an OS notification shows.",
    "impl": [
     {
-     "at": "src/panel/store.ts:226",
+     "at": "src/panel/store.ts:236",
      "has": "else if (m.role === \"agent\" && (self || m.origin === \"wake\" || m.origin === \"reach_out\"))"
     },
     {
@@ -14801,7 +14801,7 @@
    "text": "When a trigger answers and the screen is hidden, an OS notification shows.",
    "impl": [
     {
-     "at": "src/panel/store.ts:225",
+     "at": "src/panel/store.ts:235",
      "has": "else if (m.role === \"agent\" && m.origin === \"trigger\")"
     },
     {
@@ -14826,7 +14826,7 @@
    "text": "When an approval is waiting and the screen is hidden, an OS notification shows.",
    "impl": [
     {
-     "at": "src/panel/store.ts:164",
+     "at": "src/panel/store.ts:166",
      "has": "if (hidden) fx.notify = { kind:"
     },
     {
@@ -17003,7 +17003,7 @@
    "text": "On a computer whose clock is 10 minutes ahead the character appears where the server has it.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:694",
+     "at": "server/src/protocol.rs:701",
      "has": "pub server_time: i64,"
     },
     {
@@ -18240,7 +18240,7 @@
      "has": "pub const COOKIE"
     },
     {
-     "at": "server/src/protocol.rs:694",
+     "at": "server/src/protocol.rs:701",
      "has": "pub server_time: i64,"
     }
    ],

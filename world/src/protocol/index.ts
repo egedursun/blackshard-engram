@@ -67,6 +67,7 @@ export type { MessageError } from "./MessageError";
 export type { MessagePage } from "./MessagePage";
 export type { MessageStatus } from "./MessageStatus";
 export type { MessageView } from "./MessageView";
+export type { MessagesRemoved } from "./MessagesRemoved";
 export type { NeedMinutes } from "./NeedMinutes";
 export type { NeedSetting } from "./NeedSetting";
 export type { NeedView } from "./NeedView";

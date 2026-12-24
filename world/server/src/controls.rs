@@ -417,6 +417,13 @@ impl App {
         for path in paths {
             let _ = std::fs::remove_file(path);
         }
+        self.emit(
+            world,
+            ServerEvent::MessagesRemoved(crate::protocol::MessagesRemoved {
+                conversation_id: target.conversation,
+                from_seq: target.seq,
+            }),
+        );
         let view = store::conversation(&self.db(), target.conversation).ok().flatten().map(|(_, v)| v);
         if let Some(view) = view {
             self.emit(world, ServerEvent::Conversation(view));

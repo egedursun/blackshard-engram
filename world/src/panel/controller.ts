@@ -578,7 +578,7 @@ export class PanelController {
         this.tellWrote(e.conversation_id, e.text);
         changed = true;
       }
-      if (e.type === "conversation" || e.type === "conversation_gone" || (e.type === "message" && e.role !== "person" && e.status !== "streaming" && e.status !== "queued")) this.recount();
+      if (e.type === "conversation" || e.type === "conversation_gone" || e.type === "messages_removed" || (e.type === "message" && e.role !== "person" && e.status !== "streaming" && e.status !== "queued")) this.recount();
       if (e.type === "conversation_gone") {
         this.removals.delete(e.conversation_id);
         this.dropDraft(e.conversation_id);
