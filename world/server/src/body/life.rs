@@ -366,7 +366,13 @@ impl Stage {
     fn act_view(&self, act: &Act, status: LifeStatus, at: i64, gained: Option<f64>) -> ActivityView {
         let (started_at, ends_at) = match act.phase {
             Phase::Running { start, end } => (Some(start), Some(end)),
-            Phase::Walking { arrive } => (None, Some(arrive + act.planned_ms)),
+            Phase::Walking { arrive } => {
+                let value = match act.kind.class {
+                    Class::Need(n) => self.life_values(arrive)[n],
+                    Class::Leisure => 0.0,
+                };
+                (None, Some(arrive + self.duration_from(act.kind, act.planned_ms, value)))
+            }
             Phase::Planned => (None, None),
         };
         ActivityView {
@@ -1350,6 +1356,56 @@ mod tests {
         let v = st.life_values(start + 20 * 60_000)[2];
         let fallen = 40.0 - start as f64 * 100.0 / (8.0 * 3_600_000.0);
         assert!((v - (fallen + 100.0 / 3.0)).abs() < 0.01, "twenty minutes of sleep gain a third: {v}");
+    }
+
+    #[test]
+    fn sleep_and_exercise_both_end_at_the_asked_minutes_or_when_the_need_is_full_whichever_comes_first() {
+        for (name, need, full_ms) in [("sleep", 2, RULES.sleep_full_ms as i64), ("exercise", 6, RULES.exercise_full_ms as i64)] {
+            for (value, ran) in [(10.0, 60_000), (99.0, full_ms / 100)] {
+                let mut st = stage(quiet());
+                let mut out = Out::default();
+                st.life_set_need(need, value, 0, &mut out);
+                let mut asked = Out::default();
+                let kind = life::kind(name).unwrap();
+                let variant = (name == "exercise").then_some("treadmill");
+                request(
+                    &mut st,
+                    "j",
+                    Request {
+                        kind,
+                        variant,
+                        minutes: Some(1),
+                    },
+                    0,
+                    &mut asked,
+                );
+                st.life_job_gone("j", 0);
+                let mut events = asked.events;
+                events.extend(run(&mut st, 0, 200_000, 250, None));
+                let views: Vec<&ActivityView> = events
+                    .iter()
+                    .filter_map(|e| match e {
+                        ServerEvent::ActivityState(a) if a.activity == name => Some(a),
+                        _ => None,
+                    })
+                    .collect();
+                let running = views
+                    .iter()
+                    .find(|a| a.status == LifeStatus::Running)
+                    .unwrap_or_else(|| panic!("{name} from {value} runs: {:?}", views.iter().map(|a| a.status).collect::<Vec<_>>()));
+                let done = views.iter().find(|a| a.status == LifeStatus::Done).expect("it ends on its own");
+                let start = running.started_at.unwrap();
+                assert!(
+                    (running.ends_at.unwrap() - start - ran).abs() <= 1,
+                    "{name} from {value}: {} ms, not {ran}",
+                    running.ends_at.unwrap() - start
+                );
+                assert_eq!(done.ends_at, running.ends_at, "{name} from {value} ends when it said");
+                for walking in views.iter().filter(|a| a.status == LifeStatus::Walking) {
+                    assert_eq!(walking.ends_at, running.ends_at, "{name} from {value}: the walk already tells the real end");
+                }
+            }
+        }
     }
 
     #[test]
