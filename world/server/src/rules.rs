@@ -151,9 +151,12 @@ pub struct Rules {
     pub leisure_recent_room_permille: u64,
     pub beat_gap_min_ms: u64,
     pub beat_gap_max_ms: u64,
+    pub beat_slot_ms: u64,
     pub idle_static_max_ms: u64,
+    pub idle_spot_max_ms: u64,
     pub wander_near_mm: u64,
     pub wander_min_mm: u64,
+    pub window_near_mm: u64,
 }
 
 pub const RULES: Rules = Rules {
@@ -308,9 +311,12 @@ pub const RULES: Rules = Rules {
     leisure_recent_room_permille: 350,
     beat_gap_min_ms: 14_000,
     beat_gap_max_ms: 30_000,
+    beat_slot_ms: 5_000,
     idle_static_max_ms: 40_000,
+    idle_spot_max_ms: 60_000,
     wander_near_mm: 6_000,
     wander_min_mm: 1_500,
+    window_near_mm: 2_000,
 };
 
 pub const DAY_PARTS: [(u32, u32); 4] = [(0, 6), (6, 12), (12, 18), (18, 24)];
@@ -347,7 +353,17 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 29] = [
     ("planter", [1, 6, 5, 3]),
 ];
 
-pub const BEAT_WEIGHTS: [(&str, u32); 3] = [("stay", 3), ("stretch", 3), ("wander", 4)];
+pub const BEAT_WEIGHTS: [(&str, u32); 9] = [
+    ("stay", 3),
+    ("wander", 4),
+    ("stretch", 2),
+    ("yawn", 2),
+    ("look_around", 2),
+    ("hands_in_pockets", 2),
+    ("sit_brief.bench", 2),
+    ("sit_brief.sofa", 1),
+    ("sit_brief.window_seat", 1),
+];
 pub const PLEASANT_SPOTS: [&str; 7] = [
     "window_seat",
     "garden_bench",
@@ -527,6 +543,8 @@ const _: () = {
     assert!(RULES.halted_keep_ms > RULES.stop_wait_ms && RULES.upload_keep_ms > 0);
     assert!(RULES.beat_gap_min_ms < RULES.beat_gap_max_ms && RULES.beat_gap_max_ms < RULES.idle_static_max_ms);
     assert!(RULES.idle_static_max_ms < RULES.leisure_gap_min_ms && RULES.wander_min_mm < RULES.wander_near_mm);
+    assert!(RULES.beat_slot_ms > 0 && RULES.beat_slot_ms <= RULES.beat_gap_min_ms && RULES.idle_static_max_ms < RULES.idle_spot_max_ms);
+    assert!(RULES.window_near_mm > 0 && RULES.window_near_mm < RULES.wander_near_mm);
     assert!(RULES.leisure_same_room_permille < RULES.leisure_recent_room_permille && RULES.leisure_recent_room_permille < 1000);
     assert!(RULES.leisure_repeat_window < LEISURE_MS.len() && RULES.leisure_rooms_window > 0);
     assert!(RULES.stream_idle_ms > RULES.mcp_keep_alive_ms && RULES.links_reload_ms > 0 && RULES.tls_backlog > 0);

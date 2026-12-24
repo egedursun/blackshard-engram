@@ -269,6 +269,35 @@ fn exercise_is_read_only_for_the_exercise_activity() {
 }
 
 #[test]
+fn every_brief_sit_kind_has_a_reachable_copy_from_every_rooms_stand_points() {
+    let h = house();
+    let kinds: Vec<&str> = crate::rules::BEAT_WEIGHTS.iter().filter_map(|(k, _)| crate::anims::seat_of(k)).collect();
+    assert_eq!(kinds, ["bench", "sofa", "window_seat"]);
+    let mut rooms: BTreeMap<&str, Vec<Point>> = BTreeMap::new();
+    for item in &h.raw.items {
+        rooms.entry(item.room.as_str()).or_default().push(point(item.stand));
+    }
+    for room in h.raw.rooms.keys() {
+        assert!(rooms.contains_key(room.as_str()), "{room} has no stand point");
+    }
+    for kind in kinds {
+        let seats: Vec<Point> = h.copies_of(kind).map(|c| point(c.stand)).collect();
+        assert!(!seats.is_empty(), "{kind} has no copy");
+        for (room, stands) in &rooms {
+            let (k, path) = h.grid.nearest(stands[0], &seats).unwrap_or_else(|| panic!("no {kind} reachable from {room}"));
+            let end = path.last().copied().unwrap_or(stands[0]);
+            assert!(
+                crate::path::distance(end, seats[k]) < 1e-6,
+                "the walk from {room} ends at the {kind} stand point"
+            );
+            for from in stands {
+                assert!(route_len(*from, seats[k]).is_finite(), "no route to the {kind} from {room} at {from:?}");
+            }
+        }
+    }
+}
+
+#[test]
 fn life_items_are_never_tool_items_so_nobody_else_queues_on_them() {
     let tools: BTreeSet<&str> = crate::body::item_kinds().into_iter().collect();
     let mut life_items: Vec<&str> = life::kinds().map(|k| k.item).filter(|i| !i.is_empty()).collect();

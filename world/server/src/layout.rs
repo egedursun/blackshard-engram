@@ -28,6 +28,13 @@ pub struct Door {
 }
 
 #[derive(Clone, Debug, Deserialize)]
+pub struct Window {
+    pub side: String,
+    pub a: f64,
+    pub b: f64,
+}
+
+#[derive(Clone, Debug, Deserialize)]
 pub struct Wall {
     #[serde(rename = "box")]
     pub rect: Rect,
@@ -70,6 +77,8 @@ pub struct Raw {
     pub walls: Vec<Wall>,
     pub items: Vec<Item>,
     pub obstacles: Vec<Obstacle>,
+    #[serde(default)]
+    pub windows: Vec<Window>,
     pub actor_radius: f64,
     pub grid: f64,
 }
@@ -78,6 +87,7 @@ pub struct House {
     pub raw: Raw,
     pub grid: Grid,
     pub doors: Vec<(Point, Point)>,
+    pub windows: Vec<(Point, Point)>,
     pub stands: Vec<Point>,
 }
 
@@ -101,15 +111,40 @@ fn door_segment(rooms: &HashMap<String, Room>, door: &Door) -> Option<(Point, Po
     })
 }
 
+fn bounds(walls: &[Wall]) -> Rect {
+    walls.iter().fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |b, w| {
+        [b[0].min(w.rect[0]), b[1].min(w.rect[1]), b[2].max(w.rect[2]), b[3].max(w.rect[3])]
+    })
+}
+
+fn window_segment(b: Rect, w: &Window) -> Option<(Point, Point)> {
+    let (a, c) = (w.a, w.b);
+    Some(match w.side.as_str() {
+        "top" => (Point { x: a, y: b[1] }, Point { x: c, y: b[1] }),
+        "bottom" => (Point { x: a, y: b[3] }, Point { x: c, y: b[3] }),
+        "left" => (Point { x: b[0], y: a }, Point { x: b[0], y: c }),
+        "right" => (Point { x: b[2], y: a }, Point { x: b[2], y: c }),
+        _ => return None,
+    })
+}
+
 pub fn build(raw: Raw) -> House {
     let mut blockers: Vec<Rect> = raw.walls.iter().map(|w| w.rect).collect();
     blockers.extend(raw.items.iter().map(|i| i.rect));
     blockers.extend(raw.obstacles.iter().map(|o| o.rect));
     let grid = Grid::new(&blockers, RULES.actor_radius_mm as f64 / 1000.0, RULES.grid_mm as f64 / 1000.0);
     let doors = raw.doors.iter().filter_map(|d| door_segment(&raw.rooms, d)).collect();
+    let outer = bounds(&raw.walls);
+    let windows = raw.windows.iter().filter_map(|w| window_segment(outer, w)).collect();
     let mut stands: Vec<Point> = raw.items.iter().map(|i| point(i.stand)).collect();
     stands.extend(raw.items.iter().filter_map(|i| i.alt.as_ref().map(|a| point(a.stand))));
-    House { raw, grid, doors, stands }
+    House {
+        raw,
+        grid,
+        doors,
+        windows,
+        stands,
+    }
 }
 
 pub fn house() -> &'static House {
