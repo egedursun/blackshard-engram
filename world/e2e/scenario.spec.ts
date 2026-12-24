@@ -2,8 +2,6 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 import { Control, NOTIFY_SHIM, Recorder, copies, feed, info, lastSeq, near, of, setHidden, stands, type Info, type Log } from "./world";
 
-const AUDIT_PHONE = "world-audit-server: the world tools chat_history and wake_settings do not animate the phone on main (spec 12.4); turn on when the server audit PR with phone animations from the world tools lands";
-const AUDIT_ADMIN = "world-audit-server: the setup API is open to any local page on main; turn on when the server audit PR gating it with an admin token lands";
 
 test.describe.configure({ mode: "serial" });
 
@@ -250,14 +248,12 @@ test("a life activity through live: the agent drinks and thirst fills", async ()
   marks.lifeLast = await lastSeq(page);
 });
 
-test.fixme("chat_history from a world chat plays the phone's reach_out_list move in place", async () => {
-  test.info().annotations.push({ type: "fixme", description: AUDIT_PHONE });
+test("chat_history from a world chat plays the phone's reach_out_list move in place", async () => {
   const all = (await feed(page)).filter((e) => e.seq > marks.lifeSeq && e.seq <= marks.lifeLast);
   expect(of(all, "animation_start").some((a) => a.event.actor === "agent" && a.event.animation === "reach_out_list" && a.event.item === null)).toBe(true);
 });
 
-test.fixme("the server setup API refuses a browser that has no admin token", async () => {
-  test.info().annotations.push({ type: "fixme", description: AUDIT_ADMIN });
+test("the server setup API refuses a browser that has no admin token", async () => {
   const setup = await page.request.get(`${world.world}/api/setup`);
   expect([401, 403]).toContain(setup.status());
 });
@@ -359,7 +355,7 @@ test("send-now while walking closes the old job within 5 s and the old tool neve
   await answered(page, "Yeni mesaja hemen cevap.");
   const closed = await control.sql<{ status: string; ended_at: number }>(`SELECT status, ended_at FROM jobs WHERE id = '${old.id}'`);
   expect(closed[0].status).not.toBe("running");
-  const asked = await control.sql<{ created_at: number }>(`SELECT created_at FROM messages WHERE role = 'person' AND text = 'Vazgeç, şunu yap'`);
+  const asked = (await control.sql<{ created_at: number; text: string }>(`SELECT created_at, text FROM messages WHERE role = 'person' ORDER BY id`)).filter((m) => m.text === "Vazgeç, şunu yap");
   expect(closed[0].ended_at - asked[0].created_at).toBeLessThan(5000);
   const tool = await control.sql<{ status: string }>(`SELECT status FROM activity_log WHERE job_id = '${old.id}' AND name = 'dna_overview'`);
   expect(tool[0].status).not.toBe("done");

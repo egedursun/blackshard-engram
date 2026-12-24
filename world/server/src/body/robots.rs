@@ -212,7 +212,11 @@ impl Stage {
         };
         let start = arrive.max(self.docks[d].free_at);
         let swap = self.docks[d].occupied;
-        let lift = if swap && visible && self.settings.walk_mode != WalkMode::Teleport { self.store_cost() } else { 0 };
+        let lift = if swap && visible && self.settings.walk_mode != WalkMode::Teleport {
+            self.store_cost()
+        } else {
+            0
+        };
         if swap {
             self.dock_move(d, DockMoveKind::Store, None, start, lift, None);
         }

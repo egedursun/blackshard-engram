@@ -7,8 +7,8 @@ mod jobs;
 mod liveness;
 mod login;
 mod protocol;
-mod screen;
 mod restart;
+mod screen;
 mod setup;
 
 use serde_json::{json, Value};
