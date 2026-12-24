@@ -146,6 +146,7 @@ async fn an_approval_names_the_command_and_the_conversation_it_waits_in() {
             tool: 0,
             state: "allowed",
             gate: Some(gate.clone()),
+            suggestion: None,
         }],
         ..Turn::default()
     });
@@ -179,6 +180,7 @@ async fn a_denied_approval_leaves_its_step_denied_not_cancelled() {
             tool: 0,
             state: "denied",
             gate: None,
+            suggestion: None,
         }],
         ..Turn::default()
     });

@@ -386,6 +386,15 @@ impl App {
                             .map(|v| bounded(v, self.rules.approval_value_chars).to_string()),
                         conversation_id: store::job_conversation(&self.db(), job).ok().flatten(),
                         robot: (job.kind == JobKind::Helper).then(|| job.title.clone().unwrap_or_default()),
+                        approval_id: args
+                            .pointer("/approval/id")
+                            .and_then(Value::as_str)
+                            .filter(|id| crate::controls::plain(id))
+                            .map(str::to_string),
+                        suggestion: args
+                            .pointer("/approval/suggestion")
+                            .filter(|v| v.is_string())
+                            .and_then(|v| bounded(v, self.rules.approval_value_chars).as_str().map(str::to_string)),
                     };
                     self.body_approval(job.world_id, &job.id, part.call_id.as_deref(), &part.name, state, asked);
                     if let (ApprovalState::Denied, Some(call_id)) = (state, part.call_id.as_deref()) {

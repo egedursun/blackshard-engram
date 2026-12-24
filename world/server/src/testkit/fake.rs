@@ -91,6 +91,7 @@ pub struct FakeApproval {
     pub tool: usize,
     pub state: &'static str,
     pub gate: Option<Arc<Notify>>,
+    pub suggestion: Option<String>,
 }
 
 #[derive(Clone, Default)]
@@ -212,6 +213,9 @@ struct Inner {
     controls: Mutex<Controls>,
     questions: Mutex<Vec<(String, Asked)>>,
     answered: Mutex<Vec<(String, Value)>>,
+    deciding: Mutex<HashMap<String, oneshot::Sender<String>>>,
+    decided: Mutex<Vec<(String, String, String)>>,
+    approvals_old: AtomicBool,
 }
 
 #[derive(Clone)]
@@ -890,6 +894,9 @@ impl Fake {
             controls: Mutex::new(Controls::default()),
             questions: Mutex::new(Vec::new()),
             answered: Mutex::new(Vec::new()),
+            deciding: Mutex::new(HashMap::new()),
+            decided: Mutex::new(Vec::new()),
+            approvals_old: AtomicBool::new(false),
         });
         let server = ProfileServer { inner: Arc::clone(&inner) };
         let service = StreamableHttpService::new(
@@ -1470,11 +1477,26 @@ impl Fake {
     }
 
     pub async fn approval_of(&self, job: &Value, call_id: &str, name: &str, input: &Value, state: &str) -> Result<Value, String> {
+        self.approval_asked(job, call_id, name, input, state, &Value::Null).await
+    }
+
+    pub async fn approval_asked(&self, job: &Value, call_id: &str, name: &str, input: &Value, state: &str, approval: &Value) -> Result<Value, String> {
         self.send(
             crate::hooks::APPROVAL,
-            event(job, json!({ "tool": { "call_id": call_id, "name": name, "input": input }, "state": state })),
+            event(
+                job,
+                json!({ "tool": { "call_id": call_id, "name": name, "input": input }, "state": state, "approval": approval }),
+            ),
         )
         .await
+    }
+
+    pub fn decided(&self) -> Vec<(String, String, String)> {
+        self.inner.decided.lock().unwrap().clone()
+    }
+
+    pub fn set_approvals_old(&self, old: bool) {
+        self.inner.approvals_old.store(old, Ordering::SeqCst);
     }
 
     pub async fn job_end(&self, job: &Value, status: &str, final_text: &str) -> Result<Value, String> {
@@ -1678,21 +1700,29 @@ impl Fake {
             let run = match asked {
                 None => run,
                 Some(ask) => {
-                    let _ = self.approval_of(&job, &call_id, &tool.name, &tool.input, "waiting").await;
+                    let approval_id = format!("ap{}", call_id.chars().filter(char::is_ascii_alphanumeric).collect::<String>());
+                    let approval = json!({ "id": approval_id, "scope": "shell", "suggestion": ask.suggestion });
+                    let (answer, decision) = oneshot::channel::<String>();
+                    self.inner.deciding.lock().unwrap().insert(approval_id.clone(), answer);
+                    let _ = self.approval_asked(&job, &call_id, &tool.name, &tool.input, "waiting", &approval).await;
+                    let mut state = ask.state;
                     if let Some(gate) = &ask.gate {
                         tokio::select! {
                             _ = gate.notified() => {}
+                            Ok(choice) = decision => state = if choice == "deny" { "denied" } else { "allowed" },
                             _ = tx.closed() => {
-                                let _ = self.approval_of(&job, &call_id, &tool.name, &tool.input, "cancelled").await;
+                                self.inner.deciding.lock().unwrap().remove(&approval_id);
+                                let _ = self.approval_asked(&job, &call_id, &tool.name, &tool.input, "cancelled", &approval).await;
                                 return self.left(&job, &turn, hooked).await;
                             }
                         }
                     }
-                    let _ = self.approval_of(&job, &call_id, &tool.name, &tool.input, ask.state).await;
-                    if ask.state != "allowed" {
+                    self.inner.deciding.lock().unwrap().remove(&approval_id);
+                    let _ = self.approval_asked(&job, &call_id, &tool.name, &tool.input, state, &approval).await;
+                    if state != "allowed" {
                         let _ = self.tool_end(&job, &call_id, &tool.name, "cancelled", "").await;
                     }
-                    ask.state == "allowed"
+                    state == "allowed"
                 }
             };
             if run {
@@ -1887,6 +1917,7 @@ fn control_routes() -> Router<Arc<Inner>> {
         .route("/v1/helpers/{run}/{index}/message", post(helper_message))
         .route("/v1/helpers/{run}/{index}/stop", post(helper_stop))
         .route("/v1/tasks/{id}/status", post(task_status))
+        .route("/v1/approvals/{id}/decide", post(approval_decide))
         .route("/v1/rewind", get(rewind_preview).post(rewind))
         .route("/v1/specters", get(specters))
         .route("/v1/permissions", get(permissions))
@@ -2009,6 +2040,24 @@ async fn task_status(State(inner): Inn, headers: HeaderMap, axum::extract::Path(
     made[at].1["status"] = b["status"].clone();
     made[at].1["updatedAt"] = json!(crate::db::now_ms());
     Json(json!({ "task": made[at].1 })).into_response()
+}
+
+async fn approval_decide(State(inner): Inn, headers: HeaderMap, axum::extract::Path(id): Id, b: Sent) -> Response {
+    let Some(me) = key_id(&inner, &headers) else { return unauthorized() };
+    if inner.approvals_old.load(Ordering::SeqCst) {
+        return (StatusCode::NOT_FOUND, Json(json!({ "error": { "code": "not_found" } }))).into_response();
+    }
+    let b = body(b);
+    noted(&inner, "POST", format!("/v1/approvals/{id}/decide"), b.clone());
+    let Some(choice) = b["choice"].as_str().filter(|c| crate::rules::APPROVAL_CHOICES.contains(c)).map(str::to_string) else {
+        return (StatusCode::BAD_REQUEST, Json(json!({ "error": { "code": "invalid_choice" } }))).into_response();
+    };
+    let Some(answer) = inner.deciding.lock().unwrap().remove(&id) else {
+        return (StatusCode::NOT_FOUND, Json(json!({ "error": { "code": crate::rules::APPROVAL_GONE } }))).into_response();
+    };
+    inner.decided.lock().unwrap().push((me, id.clone(), choice.clone()));
+    let _ = answer.send(choice);
+    Json(json!({ "decided": true, "approval": id })).into_response()
 }
 
 async fn rewind_preview(State(inner): Inn, headers: HeaderMap, axum::extract::Query(q): Q) -> Response {

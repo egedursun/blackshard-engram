@@ -87,6 +87,7 @@ struct ApprovalSpec {
     tool: usize,
     state: String,
     gate: Option<String>,
+    suggestion: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -255,6 +256,7 @@ async fn turn(State(c): State<Control>, Json(spec): Json<TurnSpec>) -> Response 
                 tool: a.tool,
                 state: state_word(&a.state),
                 gate: a.gate.map(|g| c.gate(&g)),
+                suggestion: a.suggestion,
             })
             .collect(),
         hold: spec.hold.map(|g| c.gate(&g)),
@@ -412,6 +414,12 @@ async fn silence(State(c): State<Control>, Query(q): Query<HashMap<String, Strin
     Json(json!({ "silent": on })).into_response()
 }
 
+async fn approvals_old(State(c): State<Control>, Query(q): Query<HashMap<String, String>>) -> Response {
+    let on = q.get("on").is_some_and(|v| v == "1" || v == "true");
+    c.fake.set_approvals_old(on);
+    Json(json!({ "approvals_old": on })).into_response()
+}
+
 fn mime_of(path: &Path) -> &'static str {
     match path.extension().and_then(|e| e.to_str()).unwrap_or("") {
         "html" => "text/html; charset=utf-8",
@@ -510,6 +518,7 @@ async fn main() {
         .route("/calls", get(calls))
         .route("/logs", get(logs))
         .route("/silence", post(silence))
+        .route("/approvals-old", post(approvals_old))
         .route("/seed", post(seed))
         .with_state(control);
     tokio::spawn(async move {

@@ -248,15 +248,15 @@ describe("approvals say exactly what waits", () => {
     expect(await seriousViolations()).toEqual([]);
   });
 
-  it("offers no way to approve in the world, only the way to the waiting conversation", async () => {
+  it("answers the approval in this conversation with BlackShard's buttons and offers only the way to one waiting elsewhere", async () => {
     const r = await rig();
     r.push(snapshot());
     await act(() => r.c.select(1));
     r.push({ type: "approval", actor: "agent", job_id: "j", call_id: "c", tool: "shell_run", state: "waiting", item: null, input: '{"command":"ls"}', conversation_id: 1, robot: null });
     r.push({ type: "approval", actor: "agent", job_id: "k", call_id: "d", tool: "web_fetch", state: "waiting", item: null, input: '{"url":"https://x.dev"}', conversation_id: 2, robot: null });
     const labels = r.$$("[data-approval] button").map((b) => b.textContent?.trim());
-    expect(labels).toEqual(["Sohbete git"]);
-    expect(r.$("[data-approval]")!.textContent).toContain("Onayı BlackShard'dan ya da telefonundan ver.");
+    expect(labels).toEqual(["Reddet", "Bu sohbette hep izin ver", "İzin ver", "Sohbete git"]);
+    expect(r.$("[data-approval]")!.textContent).toContain("Buradan, BlackShard'dan ya da telefonundan cevap verebilirsin.");
   });
 
   it("reads the path, the address and the screen from the tool's input", () => {

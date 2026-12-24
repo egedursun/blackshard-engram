@@ -16,8 +16,8 @@ use crate::http::{failure, signed_in};
 use crate::made::{valid_id, Reach};
 use crate::protocol::{Role, ServerEvent};
 use crate::rules::{
-    BACKGROUND_KINDS, BLACKSHARD_ARTIFACTS, BLACKSHARD_EVENTS, BLACKSHARD_HELPERS, BLACKSHARD_MADE, BLACKSHARD_PERMISSIONS, BLACKSHARD_REWIND,
-    BLACKSHARD_SHELLS, BLACKSHARD_SPECTERS, BLACKSHARD_TASKS, TASKS_RESOURCE,
+    APPROVAL_CHOICES, BACKGROUND_KINDS, BLACKSHARD_APPROVALS, BLACKSHARD_ARTIFACTS, BLACKSHARD_EVENTS, BLACKSHARD_HELPERS, BLACKSHARD_MADE,
+    BLACKSHARD_PERMISSIONS, BLACKSHARD_REWIND, BLACKSHARD_SHELLS, BLACKSHARD_SPECTERS, BLACKSHARD_TASKS, TASKS_RESOURCE,
 };
 use crate::store;
 use crate::text::Code;
@@ -139,7 +139,7 @@ fn answer(result: Result<Value, Code>) -> Response {
     }
 }
 
-fn plain(part: &str) -> bool {
+pub(crate) fn plain(part: &str) -> bool {
     !part.is_empty() && part.len() <= 80 && part.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
@@ -341,6 +341,48 @@ async fn task_status(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): 
         .await
         .map(|v| json!({ "task": crate::made::task_view(&v["task"], true) })),
     )
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Decision {
+    pub id: Option<String>,
+    pub choice: String,
+}
+
+pub fn decide_refusal(status: u16, body: &Value) -> Code {
+    match (status, body["error"]["code"].as_str()) {
+        (404, Some(code)) if code == crate::rules::APPROVAL_GONE => Code::NotThisWorlds,
+        (404 | 405, _) => Code::ApprovalsUnsupported,
+        (status, _) => refused_by(status),
+    }
+}
+
+async fn approval_decide(State(app): State<Arc<App>>, headers: HeaderMap, body: Result<Json<Decision>, JsonRejection>) -> Response {
+    let (_, reach) = match reach_of(&app, &headers) {
+        Ok(r) => r,
+        Err(r) => return r,
+    };
+    let Ok(Json(asked)) = body else { return failure(Code::BadRequest) };
+    if !APPROVAL_CHOICES.contains(&asked.choice.as_str()) || asked.id.as_deref().is_some_and(|id| !plain(id)) {
+        return failure(Code::BadRequest);
+    }
+    let Some(id) = asked.id else { return failure(Code::ApprovalsUnsupported) };
+    let url = format!("{}{BLACKSHARD_APPROVALS}{id}/decide", reach.base_url.trim_end_matches('/'));
+    let sent = app
+        .http
+        .post(url)
+        .bearer_auth(&reach.key)
+        .timeout(Duration::from_millis(app.rules.control_fetch_ms))
+        .json(&json!({ "choice": asked.choice }))
+        .send()
+        .await;
+    let Ok(response) = sent else { return failure(Code::Unreachable) };
+    let status = response.status().as_u16();
+    let got = response.json::<Value>().await.unwrap_or(Value::Null);
+    if !(200..300).contains(&status) {
+        return failure(decide_refusal(status, &got));
+    }
+    Json(json!({ "decided": got.get("decided").and_then(Value::as_bool).unwrap_or(false) })).into_response()
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -642,6 +684,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/helpers/{run}/{index}/message", post(helper_message))
         .route("/api/helpers/{run}/{index}/stop", post(helper_stop))
         .route("/api/tasks/{id}/status", post(task_status))
+        .route("/api/approvals/decide", post(approval_decide))
         .route("/api/rewind", get(rewind_preview).post(rewind))
         .route("/api/specters", get(specters))
         .route("/api/permissions", get(permissions))

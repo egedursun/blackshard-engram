@@ -670,6 +670,9 @@ pub const WAKE_UNITS: [(&str, u64); 5] = [
     ("month", 30 * 24 * 60 * 60 * 1000),
 ];
 pub const ROBOT_REFUSED: [&str; 1] = ["wake_settings"];
+pub const BLACKSHARD_APPROVALS: &str = "/v1/approvals/";
+pub const APPROVAL_CHOICES: [&str; 4] = ["deny", "once", "session", "always"];
+pub const APPROVAL_GONE: &str = "approval_gone";
 
 const _: () = {
     assert!(RULES.priority_chat == RULES.priority_robot_report);

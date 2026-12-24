@@ -31,6 +31,8 @@ export type Permissions = { rules: PermissionRule[]; blocked_apps: string[] };
 
 export type TaskStatus = "open" | "in_progress" | "done" | "cancelled";
 
+export type ApprovalChoice = "deny" | "once" | "session" | "always";
+
 async function failed(r: Response): Promise<LibraryError> {
   let text: Text | null = null;
   try {
@@ -62,6 +64,7 @@ export const controls = {
   stopJob: (id: string) => call<{ stopped: boolean }>("POST", `/api/shells/${part(id)}/stop`, {}),
   note: (run: string, index: number, text: string) => call<{ state: "running" | "resumed" }>("POST", `/api/helpers/${part(run)}/${index}/message`, { text }),
   stopHelper: (run: string, index: number) => call<{ stopped: number }>("POST", `/api/helpers/${part(run)}/${index}/stop`, {}),
+  decideApproval: (id: string | null, choice: ApprovalChoice) => call<{ decided: boolean }>("POST", "/api/approvals/decide", { id, choice }),
   taskStatus: (id: string, status: TaskStatus) => call<{ task: unknown }>("POST", `/api/tasks/${part(id)}/status`, { status }),
   rewindPreview: (message: number) => call<RewindPreview>("GET", `/api/rewind?message=${message}`),
   rewind: (message: number, mode: RewindMode) => call<Rewound>("POST", "/api/rewind", { message, mode }),

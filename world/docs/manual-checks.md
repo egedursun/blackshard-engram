@@ -28,21 +28,21 @@ Expected:
 <a id="r1-09"></a>
 ## R1-09: the world grants no tool permissions and runs no robots or triggers
 
-Spec 1: "araç izni vermez, robot ya da tetikleyici yürütmez. Bunlar BlackShard'dadır." The world only observes approvals, helper robots and trigger jobs through the hooks.
+Spec 1: "araç izni vermez, robot ya da tetikleyici yürütmez. Bunlar BlackShard'dadır." The world only observes approvals, helper robots and trigger jobs through the hooks. By the owner's decision of 2026-12-24 the approval card offers BlackShard's own answers, and the world passes the person's choice to BlackShard's `POST /v1/approvals/{id}/decide`; BlackShard decides and grants.
 
-Where: `server/src/hooks.rs` (`process`, `tool_start`, `decision`), `server/src/robots.rs`, `server/src/wake.rs` (`route_trigger`).
+Where: `server/src/hooks.rs` (`process`, `tool_start`, `decision`), `server/src/controls.rs` (`approval_decide`), `server/src/robots.rs`, `server/src/wake.rs` (`route_trigger`).
 
 Steps:
 1. Read `process` in `server/src/hooks.rs`. Note the answer it returns for the approval, tool end and job end hooks.
 2. Read `tool_start` and `decision`. List every value the `decision` field can take, and when each one is sent.
-3. In BlackShard, give the engram a task that needs a tool approval. Watch the world screen, then approve or deny the call in BlackShard.
+3. In BlackShard, give the engram a task that needs a tool approval. Watch the world screen, then approve or deny the call in BlackShard. Do it again and answer it with a button on the world's approval card.
 4. In BlackShard, start a helper robot task and set a trigger that fires within a minute. Watch the world screen.
 5. Search `server/src` for code that starts a BlackShard robot, a trigger or a tool by itself (`grep -rn "robots\|trigger" server/src/blackshard.rs`, and any POST to a BlackShard robot or trigger endpoint).
 
 Expected:
 1. The approval, tool end and job end hooks answer `{}`. They report state and change nothing in BlackShard.
 2. `decision` is `run` (the held call goes on once the character reached its item), or `deny` only when the person pressed stop for that job (`PersonStopped`) or the job is gone (`JobGone`). It never answers an approval and never grants a permission. The only other refusal is the world's own `wake_settings` MCP tool for helper robot jobs (`robot_refusal` in `server/src/robots.rs`), which is a tool of the world, not a BlackShard permission.
-3. The agent walks to the approval spot and waits there. The approval is decided only in BlackShard. The world follows the answer it gets through the hooks.
+3. The agent walks to the approval spot and waits there. The approval is decided only in BlackShard, whether the person answered there or on the world's card. The world's card only sends the choice to BlackShard, and the world follows the verdict it gets through the hooks.
 4. Robots leave the dock and walk only after BlackShard's hooks report their job. A trigger's answer shows up as a message after BlackShard ran the trigger job (`route_trigger` only delivers the final text). Robot reports reach the agent as a queued message (`robots_due`). The world never starts a robot or a trigger.
 5. Nothing found. The world only reads and streams chat from BlackShard.
 

@@ -46,7 +46,9 @@ fn status_of(code: Code) -> StatusCode {
         Code::AudioTooLong => StatusCode::PAYLOAD_TOO_LARGE,
         Code::TranscribeFailed => StatusCode::BAD_GATEWAY,
         Code::OriginRefused => StatusCode::FORBIDDEN,
-        Code::AppChatsTaken | Code::CollectiveRefused | Code::CollectiveBusy | Code::ControlRefused | Code::RewindAnswering => StatusCode::CONFLICT,
+        Code::AppChatsTaken | Code::CollectiveRefused | Code::CollectiveBusy | Code::ControlRefused | Code::RewindAnswering | Code::ApprovalsUnsupported => {
+            StatusCode::CONFLICT
+        }
         Code::CollectiveOwnerOnly => StatusCode::FORBIDDEN,
         Code::EngramChatGone => StatusCode::NOT_FOUND,
         Code::NotThisWorlds => StatusCode::NOT_FOUND,
