@@ -221,7 +221,7 @@ export const ExperiencePlayer = forwardRef<PlayerHandle, Props>(function Experie
           onClick={toggle}
           disabled={!!error}
           aria-label={playing ? t.experiences.player.pause : t.experiences.player.play}
-          className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full bg-gradient-to-br from-brand-violet to-brand-cyan text-white shadow-[0_8px_20px_-8px_var(--brand-violet)] outline-none transition-transform hover:scale-[1.05] focus-visible:ring-2 focus-visible:ring-ring active:scale-95 disabled:opacity-50"
+          className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full bg-gradient-to-br from-primary-from to-primary-to text-primary-foreground shadow-[0_8px_20px_-8px_var(--brand-violet)] outline-none transition-transform hover:scale-[1.05] focus-visible:ring-2 focus-visible:ring-ring active:scale-95 disabled:opacity-50"
         >
           {playing ? <Pause className="size-[18px]" fill="currentColor" /> : <Play className="ml-0.5 size-[18px]" fill="currentColor" />}
         </button>

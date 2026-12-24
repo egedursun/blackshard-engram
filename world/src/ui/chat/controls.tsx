@@ -61,7 +61,7 @@ export function JumpToLatest({ label, onClick, unread = false, className }: { la
       onClick={onClick}
       className={cn(
         "flex h-8 animate-result-in cursor-pointer items-center gap-1.5 rounded-full px-3 text-[12px] font-medium whitespace-nowrap shadow-[0_12px_28px_-12px_rgb(0_0_0/0.9)] ring-1 ring-inset outline-none backdrop-blur-xl transition-colors focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] motion-reduce:animate-none",
-        unread ? "bg-brand-violet/90 text-white ring-white/15 hover:bg-brand-violet" : "bg-popover/95 text-foreground/90 ring-border hover:bg-accent",
+        unread ? "bg-primary-from text-primary-foreground ring-white/15 hover:bg-primary-hover-from" : "bg-popover/95 text-foreground/90 ring-border hover:bg-accent",
         className,
       )}
     >

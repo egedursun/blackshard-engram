@@ -18,7 +18,7 @@ export function NavBadge({ count, ring = "ring-card", label, className }: { coun
       aria-hidden={label ? undefined : true}
       aria-label={label}
       title={label}
-      className={cn("pointer-events-none absolute -top-1.5 left-[calc(100%-8px)] z-10 grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-[4px] text-[10px] leading-none font-semibold whitespace-nowrap text-white tabular-nums ring-2", ring, className)}
+      className={cn("pointer-events-none absolute -top-1.5 left-[calc(100%-8px)] z-10 grid h-4 min-w-4 place-items-center rounded-full bg-destructive-deep px-[4px] text-[10px] leading-none font-semibold whitespace-nowrap text-white tabular-nums ring-2", ring, className)}
     >
       {badgeCount(count)}
     </span>

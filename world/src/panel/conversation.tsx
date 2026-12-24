@@ -183,7 +183,7 @@ function Fresh() {
           tr("freshTitle")
         )}
       </h2>
-      {name && <p className="mt-1 text-[12.5px] font-medium text-brand-lavender">{aboutEngram(engram, lang, c.now())}</p>}
+      {name && <p className="mt-1 text-[12.5px] font-medium text-brand-lavender">{aboutEngram(engram, lang)}</p>}
       <p className="mt-3 max-w-[360px] text-[13px] leading-6 text-muted-foreground text-balance">{name ? tr("freshWrite") : tr("freshHint")}</p>
       {name && <p className="mt-1 max-w-[360px] text-[12px] leading-5 text-muted-foreground/80 text-balance">{tr("freshHint")}</p>}
       {keyPerson ? <KeyPersonNote className="mt-6" /> : <SpeakerField speaker={speaker} name={name} onSave={c.setSpeaker} className="mt-6" />}

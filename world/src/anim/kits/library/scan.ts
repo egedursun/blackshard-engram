@@ -8,8 +8,9 @@ import { smooth } from "../../sequence";
 import { nudge } from "../../stance";
 import { body, bump, clamp01, easedWalk, num, pathOf, ramp, standing } from "../kit";
 import { cutSeconds } from "../../play";
+import { spot } from "../../spots";
 import type { FxState, Info, Kit, Live, Spot } from "../types";
-import { effect, reach, tool } from "./common";
+import { camSide, camSign, effect, reach, tool } from "./common";
 
 export const SCAN = {
   face: 3.2,
@@ -25,6 +26,7 @@ export const SCAN = {
   shuffle: 0.05,
   glassAngle: 0.95,
   glassR: 0.47,
+  door: 0.62,
   faceY: 1.62,
   ringTop: 2.0,
   ringBottom: 0.12,
@@ -41,8 +43,23 @@ function inside(s: Spot, t: number): Frame {
   return f;
 }
 
+function center(s: Spot): { x: number; y: number } {
+  const c = s.model(0, 0, 0);
+  return { x: c[0], y: c[2] };
+}
+
+function door(s: Spot): { x: number; y: number } {
+  const c = s.model(0, 0, SCAN.door);
+  return { x: c[0], y: c[2] };
+}
+
+function faceSign(s: Spot): number {
+  return -camSign(s.poseLook);
+}
+
 function lift(s: Spot, f: Frame): Frame {
-  const r = Math.hypot(f.x - s.pose.x, f.y - s.pose.y);
+  const c = center(s);
+  const r = Math.hypot(f.x - c.x, f.y - c.y);
   const k = smooth((STEP_EDGE.outer - r) / (STEP_EDGE.outer - STEP_EDGE.inner));
   f.rootY = STEP_UP * k;
   return f;
@@ -65,7 +82,7 @@ function shuffle(f: Frame, q: number): Frame {
 
 function enterCabin(s: Spot, t: number, k: number, work: Frame): Frame {
   if (k < SCAN.walkIn) {
-    const path = pathOf([s.stand, s.pose]);
+    const path = pathOf([s.stand, door(s), s.pose]);
     const f = lift(s, easedWalk(path, k / SCAN.walkIn, SCAN.enter * SCAN.walkIn, t));
     return blend(f, tuck(f), Math.min(1, (k / SCAN.walkIn) * 3));
   }
@@ -81,7 +98,7 @@ function enterCabin(s: Spot, t: number, k: number, work: Frame): Frame {
 function exitCabin(s: Spot, t: number, k: number, info: Info, work: Frame): Frame {
   if (info.cut && info.stopped?.phase === "enter" && info.from) {
     const from = info.from;
-    const path = pathOf([{ x: from.x, y: from.y }, s.stand]);
+    const path = pathOf([{ x: from.x, y: from.y }, door(s), s.stand]);
     const out = Math.atan2(s.stand.x - from.x, s.stand.y - from.y);
     if (k < SCAN.cutTurn) {
       const q = smooth(k / SCAN.cutTurn);
@@ -91,21 +108,20 @@ function exitCabin(s: Spot, t: number, k: number, info: Info, work: Frame): Fram
     return tuck(lift(s, easedWalk(path, (k - SCAN.cutTurn) / (1 - SCAN.cutTurn), cutSeconds({ exit: SCAN.exit }) * (1 - SCAN.cutTurn), t)));
   }
   if (k < SCAN.release) {
-    const pulled = { ...work, hands: { ...work.hands, L: { p: body(work, [0.22, 1.25, 0.12]), w: 1, elbow: [0.6, -1, -0.4] as Vec3 } } };
-    return blend(work, pulled, smooth(k / SCAN.release));
+    return blend(work, tuck(inside(s, t)), smooth(k / SCAN.walkOut));
   }
   if (k < SCAN.walkOut) {
-    const pulled = { ...work, hands: { ...work.hands, L: { p: body(work, [0.22, 1.25, 0.12]), w: 1, elbow: [0.6, -1, -0.4] as Vec3 } } };
-    return blend(pulled, tuck(inside(s, t)), smooth((k - SCAN.release) / (SCAN.walkOut - SCAN.release)));
+    return blend(work, tuck(inside(s, t)), smooth(k / SCAN.walkOut));
   }
-  const path = pathOf([s.pose, s.stand]);
+  const path = pathOf([s.pose, door(s), s.stand]);
   const q = (k - SCAN.walkOut) / (1 - SCAN.walkOut);
   const f = lift(s, easedWalk(path, q, (info.cut ? cutSeconds({ exit: SCAN.exit }) : SCAN.exit) * (1 - SCAN.walkOut), t));
   return blend(tuck(f), f, smooth((q - 0.6) / 0.4));
 }
 
-function glassPoint(s: Spot, y: number, r = SCAN.glassR): Vec3 {
-  return s.model(Math.sin(SCAN.glassAngle) * r, y - STEP_UP, Math.cos(SCAN.glassAngle) * r);
+function glassPoint(s: Spot, y: number, r = SCAN.glassR, sign = faceSign(s)): Vec3 {
+  const a = sign * SCAN.glassAngle;
+  return s.model(Math.sin(a) * r, y - STEP_UP, Math.cos(a) * r);
 }
 
 function facePose(s: Spot, f: Frame, t: number): Frame {
@@ -116,17 +132,19 @@ function facePose(s: Spot, f: Frame, t: number): Frame {
     [2.6, 1],
     [L, 0.35],
   ]);
-  nudge(f.body, "spine", 0.08 * near, 0.18 * near, -0.05 * near);
-  nudge(f.body, "chest", 0.08 * near, 0.14 * near, -0.05 * near);
-  f.hands.L = reach(glassPoint(s, 1.42 + 0.02 * near, SCAN.glassR - 0.01), "L", { w: near, elbow: [1, -0.8, -0.4], wrist: [0, 0, -0.4] });
+  const side = camSide(s.poseLook);
+  const sg = side === "R" ? -1 : 1;
+  nudge(f.body, "spine", 0.08 * near, 0.18 * near * sg, -0.05 * near * sg);
+  nudge(f.body, "chest", 0.08 * near, 0.14 * near * sg, -0.05 * near * sg);
+  f.hands[side] = reach(glassPoint(s, 1.42 + 0.02 * near, SCAN.glassR - 0.01), side, { w: near, elbow: [-sg, -0.8, -0.4], wrist: [0, 0, -0.4 * sg] });
   f.look = { p: glassPoint(s, SCAN.faceY + 0.02 * Math.sin(t * 2.2), 0.6), w: 1 };
   return f;
 }
 
 function bodyPose(_s: Spot, f: Frame, t: number): Frame {
   const breathe = 0.015 * Math.sin((t / SCAN.body) * Math.PI * 2);
-  f.hands.L = reach(body(f, [0.37, 0.92 + breathe, 0.06]), "L", { elbow: [0.4, -0.2, -1], wrist: [0, 0, -0.3] });
-  f.hands.R = reach(body(f, [-0.37, 0.92 + breathe, 0.06]), "R", { elbow: [-0.4, -0.2, -1], wrist: [0, 0, 0.3] });
+  f.hands.L = reach(body(f, [0.31, 0.94 + breathe, 0.12]), "L", { elbow: [0.4, -0.2, -1], wrist: [0, 0, -0.3] });
+  f.hands.R = reach(body(f, [-0.31, 0.94 + breathe, 0.12]), "R", { elbow: [-0.4, -0.2, -1], wrist: [0, 0, 0.3] });
   const y = ringY(t);
   f.look = { p: body(f, [0, 1.5 + 0.1 * clamp01((y - 1.2) / 0.8), 0.9]), w: 0.7 };
   return f;
@@ -148,7 +166,7 @@ function cabinTool(id: string, loop: number, pose: (s: Spot, f: Frame, t: number
     exitBlend: SCAN.exitBlend,
     allow: [
       { body: /^foot\./, part: /^(cabin\.base|cabin\.pad)$/ },
-      { body: /^hand\.L$/, part: /^cabin\.glass$/ },
+      { body: /^hand\.[LR]$/, part: /^cabin\.glass$/ },
     ],
     pose: (_ctx, s, f, t) => {
       f.rootY = STEP_UP;
@@ -173,25 +191,35 @@ function scanFx(live: Live) {
   sheet.name = "fx.scan.sheet";
   (sheet.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
   live.overlay.add(sheet);
-  const line = new THREE.Mesh(new THREE.TorusGeometry(SCAN.glassR + 0.02, 0.009, 8, 40, Math.PI * 1.1), fxMat("#59d6e8", 3));
+  const line = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.022, 0.014), fxMat("#22d3ee", 4.5, 0.34));
   line.name = "fx.scan.line";
-  line.rotation.set(Math.PI / 2, 0, -Math.PI * 0.05);
   live.overlay.add(line);
+  const lineSign = (() => {
+    try {
+      return faceSign(spot(live.id));
+    } catch {
+      return -1;
+    }
+  })();
+  const lineA = lineSign * SCAN.glassAngle;
+  line.rotation.y = lineA;
   const sx = live.place.w / 2 - 0.12;
   const sz = live.place.d / 2 - 0.08 + 0.0165;
   const face = new THREE.Group();
   face.name = "fx.screen.face";
   face.position.set(sx, SCAN.screen.y, sz);
-  const ink = fxMat("#34d399", 2.2);
-  const outline = new THREE.Mesh(new THREE.RingGeometry(0.036, 0.044, 28), ink);
+  const ink = fxMat("#22d3ee", 2.4);
+  const outline = new THREE.Mesh(new THREE.RingGeometry(0.044, 0.053, 28), ink);
   const eyes = [-1, 1].map((k) => {
-    const e = new THREE.Mesh(new THREE.CircleGeometry(0.006, 12), ink);
-    e.position.set(k * 0.014, 0.01, 0.001);
+    const e = new THREE.Mesh(new THREE.CircleGeometry(0.0075, 12), ink);
+    e.position.set(k * 0.017, 0.012, 0.001);
     return e;
   });
-  const smile = new THREE.Mesh(new THREE.RingGeometry(0.014, 0.019, 20, 1, Math.PI * 1.15, Math.PI * 0.7), ink);
-  smile.position.set(0, -0.002, 0.001);
-  face.add(outline, ...eyes, smile);
+  const smile = new THREE.Mesh(new THREE.RingGeometry(0.017, 0.023, 20, 1, Math.PI * 1.15, Math.PI * 0.7), ink);
+  smile.position.set(0, -0.003, 0.001);
+  const hair = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 0.016), ink);
+  hair.position.set(0, 0.042, 0.001);
+  face.add(outline, ...eyes, smile, hair);
   for (const c of face.children) c.name = "fx.screen.face";
   live.overlay.add(face);
   const bars = Array.from({ length: 5 }, (_, i) => {
@@ -237,7 +265,8 @@ function scanFx(live: Live) {
       if (sweep > 0) {
         line.visible = true;
         const y = SCAN.faceY - 0.14 + 0.3 * (0.5 - 0.5 * Math.cos(((t - 0.6) / 1.8) * Math.PI * 2));
-        line.position.set(0, y, 0);
+        const r = SCAN.glassR + 0.005;
+        line.position.set(Math.sin(lineA) * r, y, Math.cos(lineA) * r);
         fade(line, sweep * on);
       }
       const shown = st.phase === "loop" ? ramp(t, 1.4, 1.9) * (1 - ramp(t, 2.9, SCAN.face)) : 0;

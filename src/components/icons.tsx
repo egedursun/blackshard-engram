@@ -17,11 +17,11 @@ export function ShardMark({ className }: { className?: string }) {
 }
 
 const TONES: [string, string][] = [
-  ["#8b6cff", "#22d3ee"],
-  ["#f472b6", "#8b6cff"],
-  ["#22d3ee", "#34d399"],
-  ["#fbbf24", "#f472b6"],
-  ["#34d399", "#8b6cff"],
+  ["var(--brand-violet-deep)", "var(--brand-cyan-deep)"],
+  ["var(--brand-pink-deep)", "var(--brand-violet-deep)"],
+  ["var(--brand-cyan-deep)", "var(--success-deep)"],
+  ["var(--warning-deep)", "var(--brand-pink-deep)"],
+  ["var(--success-deep)", "var(--brand-violet-deep)"],
 ];
 
 function hash(seed: string): number {
@@ -50,7 +50,7 @@ export function ShardAvatar({
       )}
       style={{ backgroundImage: `linear-gradient(135deg, ${a}, ${b})` }}
     >
-      <span className="absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/25 to-transparent" />
+      <span className="absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/10 to-transparent" />
       <span className="relative drop-shadow-[0_1px_2px_rgb(0_0_0/0.35)]">{initial}</span>
     </span>
   );

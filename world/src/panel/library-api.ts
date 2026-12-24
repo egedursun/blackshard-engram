@@ -1,3 +1,4 @@
+import type { Text } from "../protocol";
 import type { ArtifactKind } from "../ui/chat/artifact";
 
 export type MadeKind = "artifacts" | "drawings" | "songs";
@@ -16,21 +17,68 @@ export type MadeWhere = { conversation_id: number | null };
 
 export class LibraryError extends Error {
   status: number;
-  constructor(status: number, message: string) {
-    super(message);
+  text: Text | null;
+  constructor(status: number, text: Text | null) {
+    super(text?.en ?? `HTTP ${status}`);
     this.status = status;
+    this.text = text;
   }
 }
 
 async function failed(r: Response): Promise<LibraryError> {
-  let message = `HTTP ${r.status}`;
+  let text: Text | null = null;
   try {
-    const body = (await r.json()) as { error?: { en?: string } };
-    if (body.error?.en) message = body.error.en;
+    const body = (await r.json()) as { error?: Partial<Text> | null };
+    const e = body.error;
+    if (e && typeof e.tr === "string" && typeof e.en === "string" && typeof e.code === "string") text = { code: e.code as Text["code"], tr: e.tr, en: e.en };
   } catch {
-    message = `HTTP ${r.status}`;
+    text = null;
   }
-  return new LibraryError(r.status, message);
+  return new LibraryError(r.status, text);
+}
+
+export type Problem = { status: number | null; text: Text | null };
+
+export function problemOf(err: unknown): Problem {
+  if (err instanceof LibraryError) return { status: err.status, text: err.text };
+  return { status: null, text: null };
+}
+
+const PROBLEM = {
+  tr: {
+    offline: "Evren sunucusuna ulaşılamadı. Bağlantını denetleyip yeniden dene.",
+    signedOut: "Oturumun kapanmış. Yeniden giriş yap.",
+    refused: "Bu istek reddedildi.",
+    missing: "Aranan yapıt bulunamadı.",
+    tooMany: "Çok sık istendi. Biraz bekleyip yeniden dene.",
+    blackshard: "BlackShard şu an cevap vermiyor.",
+    server: "Sunucuda bir hata oldu.",
+    other: "İstek tamamlanamadı.",
+  },
+  en: {
+    offline: "Couldn't reach the world server. Check your connection and try again.",
+    signedOut: "You're signed out. Sign in again.",
+    refused: "This request was refused.",
+    missing: "That piece couldn't be found.",
+    tooMany: "Too many requests. Wait a moment and try again.",
+    blackshard: "BlackShard isn't answering right now.",
+    server: "Something went wrong on the server.",
+    other: "The request didn't go through.",
+  },
+};
+
+export function sayProblem(problem: Problem, lang: "tr" | "en"): string {
+  if (problem.text) return lang === "tr" ? problem.text.tr : problem.text.en;
+  const w = PROBLEM[lang] ?? PROBLEM.en;
+  const s = problem.status;
+  if (s === null) return w.offline;
+  if (s === 401) return w.signedOut;
+  if (s === 403) return w.refused;
+  if (s === 404) return w.missing;
+  if (s === 429) return w.tooMany;
+  if (s === 502 || s === 503 || s === 504) return w.blackshard;
+  if (s >= 500) return w.server;
+  return w.other;
 }
 
 export function madeUrl(kind: MadeKind, offset: number, limit: number, query: string): string {

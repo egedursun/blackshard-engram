@@ -3,7 +3,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rusqlite::Connection;
 
-use crate::rules::{DATA_ENV, RULES};
+use crate::rules::{DATA_ENV, FILES_DIR, KEPT_BACKUPS, RULES};
 
 pub struct Migration {
     pub version: i64,
@@ -409,6 +409,32 @@ pub fn backup_path(path: &Path, from: i64) -> PathBuf {
     path.with_file_name(format!("{name}.v{from}-{}.bak", now_ms()))
 }
 
+pub fn backups(path: &Path) -> Vec<PathBuf> {
+    let (Some(dir), Some(name)) = (path.parent(), path.file_name().map(|n| n.to_string_lossy().to_string())) else {
+        return Vec::new();
+    };
+    let prefix = format!("{name}.v");
+    let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
+    let mut found: Vec<(i64, PathBuf)> = entries
+        .filter_map(Result::ok)
+        .filter_map(|e| {
+            let file = e.file_name().to_string_lossy().to_string();
+            let stamp = file.strip_prefix(&prefix)?.strip_suffix(".bak")?.rsplit('-').next()?.parse::<i64>().ok()?;
+            Some((stamp, e.path()))
+        })
+        .collect();
+    found.sort();
+    found.into_iter().map(|(_, p)| p).collect()
+}
+
+pub fn prune_backups(path: &Path, keep: usize) {
+    let all = backups(path);
+    let extra = all.len().saturating_sub(keep);
+    for old in &all[..extra] {
+        let _ = std::fs::remove_file(old);
+    }
+}
+
 pub fn migrate(conn: &Connection, path: Option<&Path>, migrations: &[Migration]) -> Result<Option<PathBuf>, DbError> {
     let current = version(conn)?;
     let pending: Vec<&Migration> = migrations.iter().filter(|m| m.version > current).collect();
@@ -420,6 +446,7 @@ pub fn migrate(conn: &Connection, path: Option<&Path>, migrations: &[Migration])
             let target = backup_path(path, current);
             private_file(&target)?;
             conn.execute("VACUUM INTO ?1", [target.to_string_lossy().to_string()])?;
+            prune_backups(path, KEPT_BACKUPS);
             Some(target)
         }
         _ => None,
@@ -441,16 +468,28 @@ pub fn unpack(bytes: &[u8]) -> String {
     zstd::decode_all(bytes).map(|b| String::from_utf8_lossy(&b).to_string()).unwrap_or_default()
 }
 
-pub fn size(conn: &Connection) -> i64 {
+fn bytes_in(path: &Path) -> i64 {
+    match std::fs::symlink_metadata(path) {
+        Ok(meta) if meta.is_dir() => std::fs::read_dir(path)
+            .map(|entries| entries.filter_map(Result::ok).map(|e| bytes_in(&e.path())).sum())
+            .unwrap_or(0),
+        Ok(meta) if meta.is_file() => meta.len() as i64,
+        _ => 0,
+    }
+}
+
+pub fn size(conn: &Connection, data_dir: &Path) -> i64 {
     let pages: i64 = conn.query_row("PRAGMA page_count", [], |r| r.get(0)).unwrap_or(0);
     let page: i64 = conn.query_row("PRAGMA page_size", [], |r| r.get(0)).unwrap_or(0);
-    let wal = conn
-        .path()
-        .filter(|p| !p.is_empty())
-        .and_then(|p| std::fs::metadata(format!("{p}-wal")).ok())
-        .map(|m| m.len() as i64)
-        .unwrap_or(0);
-    pages * page + wal
+    let file = conn.path().filter(|p| !p.is_empty()).map(PathBuf::from);
+    let (wal, kept) = match &file {
+        Some(file) => (
+            bytes_in(Path::new(&format!("{}-wal", file.display()))),
+            backups(file).iter().map(|b| bytes_in(b)).sum(),
+        ),
+        None => (0, 0),
+    };
+    pages * page + wal + kept + bytes_in(&data_dir.join(FILES_DIR))
 }
 
 pub fn stored_text(text: &str) -> rusqlite::types::Value {
@@ -585,6 +624,55 @@ mod tests {
             assert_eq!(std::fs::metadata(&backup).unwrap().permissions().mode() & 0o777, 0o600);
         }
         assert!(migrate(&conn, Some(&path), &next).unwrap().is_none(), "nothing to do twice");
+    }
+
+    #[test]
+    fn only_the_last_backups_are_kept_and_the_size_counts_them_with_the_files_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("w.db");
+        for stamp in 1..=5 {
+            std::fs::write(dir.path().join(format!("w.db.v{stamp}-{stamp}000.bak")), vec![0u8; 100]).unwrap();
+        }
+        std::fs::write(dir.path().join("other.db.v1-1.bak"), b"x").unwrap();
+        prune_backups(&path, KEPT_BACKUPS);
+        let names: Vec<String> = backups(&path).iter().map(|p| p.file_name().unwrap().to_string_lossy().to_string()).collect();
+        let newest: Vec<String> = (6 - KEPT_BACKUPS as i64..=5).map(|s| format!("w.db.v{s}-{s}000.bak")).collect();
+        assert_eq!(names, newest, "the oldest backups go, the newest stay");
+        assert!(dir.path().join("other.db.v1-1.bak").exists(), "only this database's backups are touched");
+        let conn = open(&path).unwrap();
+        let bare = size(&conn, dir.path());
+        let files = dir.path().join(FILES_DIR).join("sub");
+        std::fs::create_dir_all(&files).unwrap();
+        std::fs::write(files.join("a.bin"), vec![0u8; 4096]).unwrap();
+        std::fs::write(dir.path().join(FILES_DIR).join("b.bin"), vec![0u8; 1000]).unwrap();
+        assert_eq!(size(&conn, dir.path()), bare + 5096, "downloaded files and attachments count");
+        let pages: i64 = conn.query_row("PRAGMA page_count", [], |r| r.get(0)).unwrap();
+        let page: i64 = conn.query_row("PRAGMA page_size", [], |r| r.get(0)).unwrap();
+        assert!(bare >= pages * page + 100 * KEPT_BACKUPS as i64, "the kept backups count: {bare}");
+    }
+
+    #[test]
+    fn a_migration_keeps_only_the_last_backups() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("w.db");
+        private_file(&path).unwrap();
+        let conn = Connection::open(&path).unwrap();
+        migrate(&conn, Some(&path), &MIGRATIONS[..1]).unwrap();
+        for stamp in 1..=KEPT_BACKUPS {
+            std::fs::write(dir.path().join(format!("w.db.v0-{stamp}.bak")), b"old").unwrap();
+        }
+        let next = [
+            Migration { version: 1, sql: SCHEMA_V1 },
+            Migration {
+                version: 2,
+                sql: "ALTER TABLE connections ADD COLUMN note TEXT;",
+            },
+        ];
+        let backup = migrate(&conn, Some(&path), &next).unwrap().unwrap();
+        let kept = backups(&path);
+        assert_eq!(kept.len(), KEPT_BACKUPS);
+        assert_eq!(kept.last(), Some(&backup), "the new backup is kept");
+        assert!(!dir.path().join("w.db.v0-1.bak").exists(), "the oldest is pruned");
     }
 
     #[test]

@@ -84,6 +84,7 @@ export type { SetupText } from "./SetupText";
 export type { SetupView } from "./SetupView";
 export type { Snapshot } from "./Snapshot";
 export type { Sort } from "./Sort";
+export type { StepSummary } from "./StepSummary";
 export type { Text } from "./Text";
 export type { UsageView } from "./UsageView";
 export type { WakePatch } from "./WakePatch";

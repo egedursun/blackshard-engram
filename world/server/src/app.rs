@@ -20,6 +20,10 @@ pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+pub fn version_warning(theirs: Option<u64>, ours: u64) -> Option<Code> {
+    theirs.filter(|p| *p != ours).map(|_| Code::HooksVersion)
+}
+
 pub fn origins_for(port: u16, dev_port: u16, dev: bool) -> Vec<String> {
     let mut ports = vec![port];
     if dev && dev_port != port {
@@ -162,7 +166,7 @@ impl App {
                         last_answer: now,
                         linked: c.linked,
                         seen: c.seen,
-                        warning: None,
+                        warning: version_warning(c.their_protocol, rules.hook_protocol),
                         their_protocol: c.their_protocol,
                     },
                 )
@@ -305,7 +309,7 @@ impl App {
                             link.linked = c.linked;
                             link.seen = c.seen;
                             link.their_protocol = c.their_protocol;
-                            link.warning = None;
+                            link.warning = version_warning(c.their_protocol, self.rules.hook_protocol);
                         }
                         if (link.name.as_str(), link.base_url.as_str(), link.token_hash.as_str())
                             != (c.name.as_str(), c.base_url.as_str(), c.token_hash.as_str())
@@ -329,7 +333,7 @@ impl App {
                                 last_answer: Instant::now(),
                                 linked: c.linked,
                                 seen: c.seen,
-                                warning: None,
+                                warning: version_warning(c.their_protocol, self.rules.hook_protocol),
                                 their_protocol: c.their_protocol,
                             },
                         );
@@ -516,7 +520,10 @@ impl App {
     }
 
     pub fn forget_lock(&self, event_id: &str) {
-        lock(&self.locks).remove(event_id);
+        let mut all = lock(&self.locks);
+        if all.get(event_id).is_some_and(|gate| Arc::strong_count(gate) == 1) {
+            all.remove(event_id);
+        }
     }
 
     pub fn lock_count(&self) -> usize {
@@ -963,13 +970,11 @@ impl App {
             let mut links = lock(&self.links);
             let Some(link) = links.get_mut(&connection_id) else { return };
             let was = (link.their_protocol, link.warning);
-            if theirs.is_some() {
-                link.their_protocol = theirs;
-            }
-            match theirs {
-                Some(p) if p != self.rules.hook_protocol => link.warning = Some(Code::HooksVersion),
-                Some(_) if link.warning == Some(Code::HooksVersion) => link.warning = None,
-                _ => {}
+            link.their_protocol = theirs;
+            match version_warning(theirs, self.rules.hook_protocol) {
+                Some(code) => link.warning = Some(code),
+                None if link.warning == Some(Code::HooksVersion) => link.warning = None,
+                None => {}
             }
             was != (link.their_protocol, link.warning)
         };

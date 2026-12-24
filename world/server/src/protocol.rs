@@ -128,7 +128,7 @@ pub struct WorldView {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 pub struct EngramView {
     pub name: String,
-    pub birth_date: Option<String>,
+    pub age: Option<u32>,
     pub photo: Option<String>,
 }
 
@@ -854,6 +854,15 @@ pub struct ActivityRecord {
     pub input: String,
     pub result: Option<String>,
     pub shortened: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub summary: Option<StepSummary>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, TS)]
+pub struct StepSummary {
+    pub count: Option<u32>,
+    pub exit_code: Option<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]

@@ -128,7 +128,7 @@ export function RecordingPlayer({ adapter, version, autoPlay = false }: Props) {
           onClick={toggle}
           disabled={!src}
           aria-label={playing ? t.questions.player.pause : t.questions.player.play}
-          className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full bg-gradient-to-br from-brand-violet to-brand-cyan text-white shadow-[0_10px_24px_-12px_var(--brand-violet)] outline-none transition-transform hover:scale-[1.04] focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 @[26rem]:size-11"
+          className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full bg-gradient-to-br from-primary-from to-primary-to text-primary-foreground shadow-[0_10px_24px_-12px_var(--brand-violet)] outline-none transition-transform hover:scale-[1.04] focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 @[26rem]:size-11"
         >
           {playing ? <Pause className="size-4 fill-current" /> : <Play className="ml-0.5 size-4 fill-current" />}
         </button>

@@ -4,29 +4,27 @@ import { fade, fxMat } from "../../../fx/glow";
 import { MAGNIFIER } from "../../../fx/props/library";
 import { LIGHT_TABLE, LIGHT_TABLE_HEIGHT } from "../../../items/library";
 import type { Frame, Held } from "../../frame";
-import { leanBody } from "../../stance";
-import { bump, num, ramp, stepBetween, vec } from "../kit";
+import { bump, num, ramp, smooth, stepBetween, vec } from "../kit";
 import type { FxState, Kit, Live, Spot } from "../types";
-import { crouch, effect, reach, tool, workAt, type Offset } from "./common";
+import { effect, hinge, reach, tool, workAt, type Offset } from "./common";
 
 export const LT = {
   search: 3.2,
   list: 3.2,
   view: 2.9,
   top: LIGHT_TABLE_HEIGHT + 0.008,
-  forward: 0.3,
-  photosRight: -0.42,
+  forward: 0.22,
+  photosRight: -0.4,
+  searchRight: -0.3,
   filmRight: 0.2,
-  lean: 0.75,
-  viewLean: 1.1,
-  viewCrouch: 0.12,
-  viewShift: [0.14, 0.24, 0.1] as Vec3,
-  viewTilt: 0.5,
-  viewForward: 0.33,
+  lean: 0.9,
+  searchLean: 1.35,
+  viewLean: 1.4,
+  viewForward: 0.28,
+  viewUp: [0.05, 0.36, 0.26] as Vec3,
+  viewTilt: -0.3,
   hover: 0.075,
-  searchLean: 1.0,
-  searchCrouch: 0.07,
-  searchForward: 0.34,
+  soft: 0.985,
   backNudge: [0.04, 0.05] as [number, number],
   lensReach: MAGNIFIER.handle + MAGNIFIER.lensR,
   grip: 0.03,
@@ -40,37 +38,52 @@ export const LT = {
     [-0.4, 0.02],
     [-0.2, 0.02],
   ] as [number, number][],
-  found: 4,
+  found: 1,
   searchEnter: 1.6,
   searchExit: 1.4,
+  take: [0.42, 0.58] as [number, number],
+  give: [0.42, 0.58] as [number, number],
+  warm: "#ffd9a8",
+  lit: "#22d3ee",
+  pick: "#fbbf24",
 };
 
 function m(s: Spot, x: number, y: number, z: number): Vec3 {
   return s.model(x, y, z);
 }
 
-const photosAt: Offset = { right: LT.photosRight, forward: LT.searchForward };
+const photosAt: Offset = { right: LT.searchRight, forward: LT.forward };
 const filmAt: Offset = { right: LT.filmRight, forward: LT.forward };
+const viewAt: Offset = { right: LT.photosRight, forward: LT.viewForward };
 
-function lensPath(t: number): Vec3 {
+function spotOf(i: number): Vec3 {
   const P = LT.photos;
   const y = LT.top + LT.hover;
-  const at = (i: number): Vec3 => [P[i][0] + (P[i][1] < 0 ? LT.backNudge[0] : 0), y, P[i][1] + (P[i][1] < 0 ? LT.backNudge[1] : 0)];
+  return [P[i][0] + (P[i][1] < 0 ? LT.backNudge[0] : 0), y, P[i][1] + (P[i][1] < 0 ? LT.backNudge[1] : 0)];
+}
+
+export function lensPath(t: number): Vec3 {
+  const P = LT.photos;
+  const y = LT.top + LT.hover;
+  const found: Vec3 = [P[LT.found][0], y - 0.02, P[LT.found][1] + LT.backNudge[1]];
   return vec(t, [
-    [0, at(3)],
-    [0.5, at(0)],
-    [1.0, at(1)],
-    [1.5, at(5)],
-    [1.9, at(4)],
-    [2.25, [P[LT.found][0], y - 0.03, P[LT.found][1]]],
-    [2.8, [P[LT.found][0], y - 0.03, P[LT.found][1]]],
-    [LT.search, at(3)],
+    [0, spotOf(3)],
+    [0.5, spotOf(4)],
+    [1.0, spotOf(5)],
+    [1.55, spotOf(3)],
+    [2.15, found],
+    [2.75, found],
+    [LT.search, spotOf(3)],
   ]);
 }
 
-function lensFrame(s: Spot, f: Frame, lens: Vec3): Frame {
-  f.hands.L = reach(m(s, lens[0], lens[1] + LT.grip, lens[2] + LT.lensReach), "L", { elbow: [0.8, -1, -0.2], wrist: [0.25, 0, 0] });
-  f.held = [{ kind: "magnifier", hand: "L", opacity: 1 }];
+export function lensFound(t: number): number {
+  return bump(t, 2.1, 2.85, 0.45);
+}
+
+function lensFrame(s: Spot, f: Frame, lens: Vec3, held: number): Frame {
+  f.hands.L = reach(m(s, lens[0], lens[1] + LT.grip, lens[2] + LT.lensReach), "L", { w: LT.soft, elbow: [0.8, -1, -0.2], wrist: [0.25, 0, 0] });
+  f.held = held > 0.001 ? [{ kind: "magnifier", hand: "L", opacity: held }] : [];
   return f;
 }
 
@@ -79,13 +92,19 @@ function lensHome(): Vec3 {
 }
 
 function searchPose(s: Spot, f: Frame, t: number): Frame {
-  f.body = leanBody(f.body, LT.searchLean);
-  crouch(f, LT.searchCrouch);
   const lens = lensPath(t);
-  lensFrame(s, f, lens);
-  f.hands.R = reach(m(s, LT.photosRight + 0.22, LT.top + 0.06, 0.38), "R", { wrist: [0.4, 0, 0] });
+  hinge(f, LT.searchLean - 0.25 * smooth(Math.max(0, lens[2] - 0.0) / 0.25));
+  lensFrame(s, f, lens, 1);
+  f.hands.R = reach(m(s, LT.searchRight + 0.3, LT.top + 0.05, 0.36), "R", { wrist: [0.4, 0, 0] });
   f.look = { p: m(s, lens[0], LT.top, lens[2]), w: 1 };
   return f;
+}
+
+export function magnifierHeld(phase: FxState["phase"], k: number, cut: boolean): number {
+  if (phase === "enter") return ramp(k, LT.take[0], LT.take[1]);
+  if (phase === "loop") return 1;
+  if (phase === "exit") return cut ? 1 - smooth(Math.min(1, k / 0.7)) : 1 - ramp(k, LT.give[0], LT.give[1]);
+  return 0;
 }
 
 const searchPhotos = tool({
@@ -100,46 +119,58 @@ const searchPhotos = tool({
   pose: (_ctx, s, f, t) => searchPose(s, f, t),
   enterFrame(_ctx, s, t, k) {
     const work = searchPose(s, workAt(s, 0, photosAt), 0);
-    const grab = (w: number) => {
-      const f = leanBody(workAt(s, t, photosAt).body, LT.lean * w);
-      const at = workAt(s, t, photosAt);
-      at.body = f;
-      const home = lensHome();
-      lensFrame(s, at, [home[0], home[1] + 0.03 * (1 - w), home[2]]);
-      at.held = [];
-      at.look = { p: m(s, home[0], home[1], home[2]), w: 1 };
-      return at;
-    };
-    if (k < 0.45) return stepBetween(workAt(s, t, { right: 0, forward: 0 }), grab(1), k / 0.45);
-    const held = grab(1);
-    held.held = [{ kind: "magnifier", hand: "L", opacity: 1 }];
-    return stepBetween(held, work, (k - 0.45) / 0.55);
+    const home = lensHome();
+    const grab = workAt(s, t, photosAt);
+    hinge(grab, LT.lean);
+    lensFrame(s, grab, home, magnifierHeld("enter", k, false));
+    grab.look = { p: m(s, home[0], home[1], home[2]), w: 1 };
+    if (k < LT.take[0]) return stepBetween(workAt(s, t, { right: 0, forward: 0 }), grab, k / LT.take[0]);
+    if (k < LT.take[1]) return grab;
+    const f = stepBetween(grab, work, (k - LT.take[1]) / (1 - LT.take[1]));
+    f.held = [{ kind: "magnifier", hand: "L", opacity: 1 }];
+    return f;
   },
   exitFrame(_ctx, s, t, k, info) {
     const work = searchPose(s, workAt(s, 0, photosAt), 0);
+    const end = workAt(s, t, { right: 0, forward: 0 });
+    if (info.cut) {
+      const f = stepBetween(work, end, k);
+      f.held = [{ kind: "magnifier", hand: "L", opacity: magnifierHeld("exit", k, true) }];
+      return f;
+    }
     const home = lensHome();
     const down = workAt(s, t, photosAt);
-    down.body = leanBody(down.body, LT.lean);
-    lensFrame(s, down, home);
+    hinge(down, LT.lean);
+    lensFrame(s, down, home, magnifierHeld("exit", k, false));
     down.look = { p: m(s, home[0], home[1], home[2]), w: 1 };
-    if (info.cut) {
-      const end = workAt(s, t, { right: 0, forward: 0 });
-      return stepBetween(work, end, k);
+    if (k < LT.give[0]) {
+      const f = stepBetween(work, down, k / LT.give[0]);
+      f.held = [{ kind: "magnifier", hand: "L", opacity: 1 }];
+      return f;
     }
-    if (k < 0.5) return stepBetween(work, down, k / 0.5);
+    if (k < LT.give[1]) return down;
     const free = { ...down, held: [] as Held[] };
-    return stepBetween(free, workAt(s, t, { right: 0, forward: 0 }), (k - 0.5) / 0.5);
+    return stepBetween(free, end, (k - LT.give[1]) / (1 - LT.give[1]));
   },
 });
 
-function filmReach(t: number): number {
-  return num(t, [
-    [0, 0],
-    [0.3, 0],
-    [1.5, 1],
-    [2.6, 1],
-    [LT.list, 0],
+export function filmHalf(t: number): number {
+  const F = LT.film;
+  const full = (F.x1 - F.x0) / 2;
+  const k = num(t, [
+    [0, 1],
+    [0.35, 1],
+    [1.05, 0],
+    [1.25, 0],
+    [2.0, 1],
+    [LT.list, 1],
   ]);
+  return 0.06 + (full - 0.06) * k;
+}
+
+export function frameLight(t: number, i: number): number {
+  const on = ramp(t, 1.9 + i * 0.11, 2.02 + i * 0.11);
+  return on * (1 - ramp(t, 2.85, 3.15));
 }
 
 const listPhotos = tool({
@@ -148,57 +179,63 @@ const listPhotos = tool({
   loop: LT.list,
   offset: filmAt,
   pose(_ctx, s, f, t) {
-    f.body = leanBody(f.body, LT.lean * 0.8);
+    hinge(f, LT.lean);
     const F = LT.film;
-    const k = filmReach(t);
-    const lift = 0.05 * bump(t, 2.55, LT.list);
+    const half = filmHalf(t);
     const mid = (F.x0 + F.x1) / 2;
-    const half = 0.05 + ((F.x1 - F.x0) / 2 - 0.05) * k;
-    f.hands.L = reach(m(s, mid - half + 0.04, LT.top + 0.055 + lift, F.z + 0.03), "L", { wrist: [0.35, 0, -0.2] });
-    f.hands.R = reach(m(s, mid + half - 0.04, LT.top + 0.055 + lift, F.z + 0.03), "R", { wrist: [0.35, 0, 0.2] });
-    const lit = Math.min(F.frames - 1, Math.floor(ramp(t, 1.4, 2.8) * F.frames));
-    f.look = { p: m(s, F.x0 + ((lit + 0.5) / F.frames) * (F.x1 - F.x0), LT.top, F.z), w: 1 };
+    const lift = 0.04 * bump(t, 0.3, 1.3) + 0.03 * bump(t, 1.2, 2.1);
+    f.hands.L = reach(m(s, mid - half + 0.03, LT.top + 0.05 + lift, F.z + 0.04), "L", { w: LT.soft, wrist: [0.35, 0, -0.2] });
+    f.hands.R = reach(m(s, mid + half - 0.03, LT.top + 0.05 + lift, F.z + 0.04), "R", { w: LT.soft, wrist: [0.35, 0, 0.2] });
+    const step = (F.x1 - F.x0) / F.frames;
+    const lit = Math.max(0, Math.min(F.frames - 1, (t - 1.9) / 0.11));
+    const gx = t < 1.9 ? mid : F.x0 + (lit + 0.5) * step;
+    const back = ramp(t, 2.9, LT.list);
+    f.look = { p: m(s, gx + (mid - gx) * back, LT.top, F.z), w: 1 };
     return f;
   },
 });
 
-function viewLift(t: number): number {
+export function viewLift(t: number): number {
   return num(t, [
     [0, 0],
-    [0.35, 0],
-    [0.95, 1],
-    [2.15, 1],
-    [2.65, 0],
+    [0.45, 0],
+    [1.05, 1],
+    [2.05, 1],
+    [2.6, 0],
     [LT.view, 0],
   ]);
 }
 
-function photoPose(t: number): { c: Vec3; tilt: number; held: boolean } {
+export function photoHeld(t: number): number {
+  return ramp(t, 0.3, 0.45) * (1 - ramp(t, 2.6, 2.75));
+}
+
+export function photoPose(t: number): { c: Vec3; tilt: number } {
   const k = viewLift(t);
   const P = LT.photo;
-  const c: Vec3 = [P.x + LT.viewShift[0] * k, LT.top + 0.004 + LT.viewShift[1] * k, P.z + LT.viewShift[2] * k];
-  return { c, tilt: LT.viewTilt * k + 0.08 * Math.sin(t * 2.2) * k, held: t > 0.3 && t < 2.7 };
+  const c: Vec3 = [P.x + LT.viewUp[0] * k, LT.top + 0.004 + LT.viewUp[1] * k, P.z + LT.viewUp[2] * k];
+  return { c, tilt: LT.viewTilt * k + 0.06 * Math.sin(t * 2.2) * k };
 }
 
 const viewPhotos = tool({
   id: "view_photos",
   item: "light_table",
   loop: LT.view,
-  offset: { right: LT.photosRight, forward: LT.viewForward },
+  offset: viewAt,
   held: "photo",
   allow: [{ body: /^hand\./, part: /^table\.(photo|image|sun|lightbox|frame|bezel)$/ }],
-  approach: { lift: 0.14, back: 0.08, split: 0.5 },
+  approach: { lift: 0.12, back: 0.06, split: 0.5 },
   pose(_ctx, s, f, t) {
     const k = viewLift(t);
-    f.body = leanBody(f.body, LT.viewLean * (1 - 0.65 * k));
-    crouch(f, LT.viewCrouch * (1 - k));
+    hinge(f, LT.viewLean * (1 - 0.8 * k));
     const p = photoPose(t);
     const half = LT.photo.w / 2 + 0.012;
-    const grip = (dx: number): Vec3 => m(s, p.c[0] + dx, p.c[1] + 0.04, p.c[2] + 0.02 * Math.cos(p.tilt));
-    f.hands.L = reach(grip(-half), "L", { wrist: [0.3, 0, -0.5] });
-    f.hands.R = reach(grip(half), "R", { wrist: [0.3, 0, 0.5] });
-    if (p.held) f.held = [{ kind: "photo", hand: null, at: m(s, p.c[0], p.c[1], p.c[2]), rot: [p.tilt, 0, 0], opacity: 1 }];
-    f.look = { p: m(s, p.c[0], p.c[1], p.c[2]), w: 1 };
+    const grip = (dx: number): Vec3 => m(s, p.c[0] + dx, p.c[1] + 0.035, p.c[2] + 0.03 * Math.cos(p.tilt));
+    f.hands.L = reach(grip(-half), "L", { w: LT.soft, wrist: [0.3, 0, -0.5] });
+    f.hands.R = reach(grip(half), "R", { w: LT.soft, wrist: [0.3, 0, 0.5] });
+    const o = photoHeld(t);
+    if (o > 0.001) f.held = [{ kind: "photo", hand: null, at: m(s, p.c[0], p.c[1], p.c[2]), rot: [p.tilt, 0, 0], opacity: o }];
+    f.look = { p: m(s, p.c[0], p.c[1] - 0.02, p.c[2] - 0.04 * k), w: 1 };
     return f;
   },
 });
@@ -210,79 +247,97 @@ function lightTableFx(live: Live) {
   const P = LT.photo;
   const photo = live.model.children.filter((o) => (o.name === "table.photo" || o.name === "table.image" || o.name === "table.sun") && Math.abs(o.position.x - P.x) < 0.06 && Math.abs(o.position.z - P.z) < 0.05);
   const F = LT.film;
-  const strip = new THREE.Mesh(new THREE.BoxGeometry(1, 0.002, F.w), new THREE.MeshStandardMaterial({ color: "#2a2f38", roughness: 0.4 }));
+  const ink = new THREE.MeshStandardMaterial({ color: "#2a2f38", roughness: 0.4 });
+  const strip = new THREE.Mesh(new THREE.BoxGeometry(1, 0.002, F.w), ink);
   strip.name = "fx.film";
   live.overlay.add(strip);
-  const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, F.w + 0.01, 16), new THREE.MeshStandardMaterial({ color: "#2a2f38", roughness: 0.4 }));
-  roll.rotation.x = Math.PI / 2;
-  roll.name = "fx.film.roll";
-  live.overlay.add(roll);
-  const roll2 = roll.clone();
-  roll2.material = (roll.material as THREE.MeshStandardMaterial).clone();
-  live.overlay.add(roll2);
+  const rolls = [0, 1].map(() => {
+    const o = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, F.w + 0.01, 16), ink.clone());
+    o.rotation.x = Math.PI / 2;
+    o.name = "fx.film.roll";
+    live.overlay.add(o);
+    return o;
+  });
   const step = (F.x1 - F.x0) / F.frames;
+  const warm = new THREE.Color(LT.warm);
+  const cyan = new THREE.Color(LT.lit);
   const cells = Array.from({ length: F.frames }, (_, i) => {
-    const o = new THREE.Mesh(new THREE.BoxGeometry(step * 0.8, 0.002, F.w * 0.66), fxMat("#ffd9a8", 1.6));
+    const o = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.002, 0.05), fxMat(LT.warm, 1.2));
     o.position.set(F.x0 + (i + 0.5) * step, LT.top + 0.0035, F.z);
     o.name = "fx.film.frame";
     live.overlay.add(o);
     return o;
   });
-  const pick = new THREE.Mesh(new THREE.RingGeometry(0.09, 0.105, 4, 1), fxMat("#59d6e8", 2.4));
+  const pick = new THREE.Mesh(new THREE.RingGeometry(0.09, 0.108, 4, 1), fxMat(LT.pick, 2.6));
   pick.rotation.set(-Math.PI / 2, 0, Math.PI / 4);
   pick.scale.set(1.0, 0.78, 1);
   pick.name = "fx.photo.pick";
   live.overlay.add(pick);
+  const shine = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.13), fxMat("#fff6e0", 1.6, 0.55));
+  shine.rotation.x = -Math.PI / 2;
+  shine.name = "fx.photo.light";
+  live.overlay.add(shine);
   return (st: FxState) => {
-    strip.visible = roll.visible = roll2.visible = pick.visible = false;
+    strip.visible = pick.visible = shine.visible = false;
+    for (const r of rolls) r.visible = false;
     for (const c of cells) c.visible = false;
-    if (mag) mag.visible = true;
+    if (mag) fade(mag, 1);
     if (film) film.visible = true;
     if (frames) frames.visible = true;
-    for (const o of photo) o.visible = true;
-    const on = effect(st);
+    for (const o of photo) fade(o, 1);
     if (!st.move || st.phase === "idle") return;
+    const on = effect(st);
     const t = st.phase === "loop" ? st.t : 0;
     if (st.move === "search_photos") {
-      const holding = st.phase === "loop" || (st.phase === "enter" && st.k >= 0.45) || (st.phase === "exit" && !st.cut && st.k < 0.5);
-      if (mag) mag.visible = !holding;
-      if (st.phase === "exit" && st.cut && mag) mag.visible = st.k > 0.35;
-      const found = st.phase === "loop" ? bump(t, 2.2, 3.0, 0.4) : 0;
+      if (mag) fade(mag, 1 - magnifierHeld(st.phase, st.k, st.cut));
+      const found = st.phase === "loop" ? lensFound(t) : 0;
       if (found > 0) {
-        pick.visible = true;
         const p = LT.photos[LT.found];
         pick.position.set(p[0], LT.top + 0.006, p[1]);
+        pick.scale.set(1 + 0.08 * found, 0.78 + 0.06 * found, 1);
         fade(pick, found);
       }
       return;
     }
     if (st.move === "list_photos") {
+      if (st.phase !== "loop") return;
       if (film) film.visible = false;
       if (frames) frames.visible = false;
-      const k = st.phase === "loop" ? filmReach(t) : st.phase === "enter" ? 0 : 1 - st.k;
       const mid = (F.x0 + F.x1) / 2;
-      const half = 0.05 + ((F.x1 - F.x0) / 2 - 0.05) * k;
-      strip.visible = roll.visible = roll2.visible = true;
+      const half = filmHalf(t);
+      const full = (F.x1 - F.x0) / 2;
+      const rolled = 1 - (half - 0.06) / (full - 0.06);
+      strip.visible = true;
       strip.scale.x = half * 2;
-      strip.position.set(mid, LT.top + 0.002, F.z);
-      roll.position.set(mid - half, LT.top + 0.022, F.z);
-      roll2.position.set(mid + half, LT.top + 0.022, F.z);
-      fade(strip, 1);
-      fade(roll, 1);
-      fade(roll2, 1);
-      const len = half * 2;
-      void len;
-      const lit = st.phase === "loop" ? ramp(t, 1.4, 2.8) * F.frames : 0;
+      strip.position.set(mid, LT.top + 0.001, F.z);
+      rolls.forEach((r, i) => {
+        r.position.set(mid + (i ? half : -half), LT.top + 0.004 + 0.018 * rolled, F.z);
+        r.scale.setScalar(0.2 + 0.8 * rolled);
+        fade(r, Math.min(1, rolled * 4));
+      });
       cells.forEach((c, i) => {
         const cx = F.x0 + (i + 0.5) * step;
-        c.visible = Math.abs(cx - mid) + step * 0.4 <= half + 0.01;
-        fade(c, on * Math.min(1, Math.max(0.15, lit - i)));
+        const inside = Math.abs(cx - mid) + 0.0425 <= half + 0.002;
+        c.visible = inside;
+        if (!inside) return;
+        const k = frameLight(t, i);
+        const mat = c.material as THREE.MeshStandardMaterial;
+        mat.color.copy(warm).lerp(cyan, k);
+        mat.emissive.copy(warm).lerp(cyan, k);
+        mat.emissiveIntensity = 1.2 + 1.8 * k;
+        c.scale.set(1 + 0.12 * k, 1, 1 + 0.12 * k);
       });
       return;
     }
     if (st.move === "view_photos") {
-      const held = st.phase === "loop" && photoPose(t).held;
-      for (const o of photo) o.visible = !held;
+      const lt = st.phase === "loop" ? st.t : st.phase === "exit" && st.stopped?.phase === "loop" ? st.stopped.t : 0;
+      const held = st.phase === "loop" ? photoHeld(lt) : st.phase === "exit" && st.cut ? photoHeld(lt) * (1 - smooth(Math.min(1, st.k / 0.7))) : 0;
+      for (const o of photo) fade(o, 1 - held);
+      const k = st.phase === "loop" ? viewLift(lt) : 0;
+      if (k > 0.01) {
+        shine.position.set(P.x + LT.viewUp[0] * k, LT.top + 0.003, P.z + LT.viewUp[2] * k * 0.5);
+        fade(shine, on * k * 0.9);
+      }
     }
   };
 }

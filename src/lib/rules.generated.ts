@@ -249,6 +249,9 @@ export const LOCAL_RULES = {
   apiFunctionsMax: 128,
   titleMaxWords: 5,
   titleMaxChars: 80,
+  tunnelCheckSeconds: 20,
+  tunnelLogTailKb: 64,
+  tunnelDnsSeconds: 5,
 } as const;
 
 export const MICRO_PER_CREDIT = 1000000;

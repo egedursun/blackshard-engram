@@ -24,7 +24,7 @@ export const KANBAN = {
   note: 0.11,
   counts: [6, 4, 3, 5],
   turns: { task_create: 3.2, task_update: 2.8, task_list: 3.2 } as Record<string, number>,
-  create: { write: [0.1, 1.15], tear: [1.2, 1.5], stick: [1.5, 2.0], press: 2.0, back: [2.1, 2.7], clear: [0.0, 0.35], lean: 0.45 },
+  create: { write: [0.1, 1.15], tear: [1.2, 1.5], stick: [1.5, 2.0], press: 2.0, swap: 0.12, back: [2.1, 2.7], clear: [0.0, 0.35], lean: 0.45 },
   update: { reach: [0.1, 0.45], touch: 0.45, drag: [0.6, 1.75], leave: 2.0, back: [2.0, 2.5], lean: 0.25 },
   list: { reach: [0.1, 0.5], path: [0.45, 2.55], back: [2.55, 3.0], lean: 0.2 },
   colors: { pick: "#ffffff" },
@@ -98,29 +98,41 @@ function W(ctx: Ctx): number {
   return spotOf(ctx).place.w;
 }
 
+type Hands = { main: "L" | "R"; off: "L" | "R"; m: number };
+
+function handsOf(sd: Sides): Hands {
+  return sd.near === 3 ? { main: "R", off: "L", m: 1 } : { main: "L", off: "R", m: -1 };
+}
+
+function flip(o: { elbow: Vec3; wrist: Vec3 }, m: number): { elbow: Vec3; wrist: Vec3 } {
+  return m > 0 ? o : { elbow: [-o.elbow[0], o.elbow[1], o.elbow[2]], wrist: [o.wrist[0], o.wrist[1], -o.wrist[2]] };
+}
+
 function create(ctx: Ctx, f: Frame, t: number): Frame {
   const K = KANBAN.create;
   const L = KANBAN.turns.task_create;
   const sd = sidesOf(spotOf(ctx));
   const s = stickSpot(W(ctx), sd.near);
-  const pad = body(f, [0.07, 1.1, 0.27]);
+  const h = handsOf(sd);
+  const m = h.m;
+  const pad = body(f, [0.07 * m, 1.1, 0.27]);
   const scrib = Math.sin(t * 26) * 0.012;
   const writing = bump(t, K.write[0], K.write[1], 0.6);
-  const ready = body(f, [-0.06, 1.12, 0.26]);
-  const nib = body(f, [0.05 + scrib, 1.14 + Math.cos(t * 19) * 0.008, 0.28]);
-  const tearAt = body(f, [0.04, 1.2, 0.3]);
+  const ready = body(f, [-0.06 * m, 1.12, 0.26]);
+  const nib = body(f, [(0.05 + scrib) * m, 1.14 + Math.cos(t * 19) * 0.008, 0.28]);
+  const tearAt = body(f, [0.04 * m, 1.2, 0.3]);
   const board = onBoard(ctx, s.x, s.y - 0.03, 0.03 * (1 - bump(t, K.stick[1] - 0.15, K.back[0] + 0.1, 0.1)));
   let pr = lerp3(ready, nib, writing);
   pr = lerp3(pr, tearAt, bump(t, K.tear[0] - 0.05, K.stick[0] + 0.1, 0.2));
   const going = ramp(t, K.stick[0], K.stick[1]) * (1 - ramp(t, K.back[0], K.back[1]));
   pr = lerp3(pr, board, going);
-  f.hands.R = hand(pr, 1, { elbow: [-0.7, -1, -0.3], wrist: [0.3 - 0.8 * going, 0, 0.2] });
-  f.hands.L = hand(pad, 1, { elbow: [0.8, -0.9, -0.3], wrist: [0, 0, -0.3] });
+  f.hands[h.main] = hand(pr, 1, flip({ elbow: [-0.7, -1, -0.3], wrist: [0.3 - 0.8 * going, 0, 0.2] }, m));
+  f.hands[h.off] = hand(pad, 1, flip({ elbow: [0.8, -0.9, -0.3], wrist: [0, 0, -0.3] }, m));
   f.body = leanBody(f.body, K.lean * going);
   nudge(f.body, "head", 0.08 * writing);
   f.look = { p: lerp3(lerp3(pad, tearAt, ramp(t, K.tear[0], K.tear[1])), onBoard(ctx, s.x, s.y, 0), ramp(t, K.tear[1], K.stick[0] + 0.2) * (1 - ramp(t, K.back[0] + 0.2, L - 0.1))), w: 0.8 };
-  const H: Frame["held"] = [held("note_pad", "L", 1, { rot: [-1.2, 0, 0] }), held("pen", "R", 1, { rot: [-0.9, 0, 0.3] })];
-  const torn = ramp(t, K.tear[0], K.tear[0] + 0.12) * (1 - ramp(t, K.press - 0.04, K.press + 0.04));
+  const H: Frame["held"] = [held("note_pad", h.off, 1, { rot: [-1.2, 0, 0] }), held("pen", h.main, 1, { rot: [-0.9, 0, 0.3 * m] })];
+  const torn = ramp(t, K.tear[0], K.tear[0] + 0.12) * (1 - ramp(t, K.press - K.swap, K.press + K.swap));
   if (torn > 0.01) {
     const lift = ramp(t, K.tear[0], K.tear[1]);
     const padTop: Vec3 = [pad[0], pad[1] + 0.03, pad[2]];
@@ -136,7 +148,9 @@ function create(ctx: Ctx, f: Frame, t: number): Frame {
 function update(ctx: Ctx, f: Frame, t: number, cycle: number): Frame {
   const U = KANBAN.update;
   const L = KANBAN.turns.task_update;
-  const d = dragSpots(W(ctx), sidesOf(spotOf(ctx)));
+  const sd = sidesOf(spotOf(ctx));
+  const h = handsOf(sd);
+  const d = dragSpots(W(ctx), sd);
   const there = cycle % 2 === 0;
   const a = there ? d.a : d.b;
   const b = there ? d.b : d.a;
@@ -144,7 +158,7 @@ function update(ctx: Ctx, f: Frame, t: number, cycle: number): Frame {
   const touch = bump(t, U.touch, U.leave, 0.2);
   const k = smooth(clamp01((t - U.drag[0]) / (U.drag[1] - U.drag[0])));
   const p = onBoard(ctx, a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k + Math.sin(Math.PI * k) * 0.04, 0.03 * (1 - touch));
-  f.hands.R = hand(lerp3(restOf(f, "R"), p, reach), 1, pointing("R"));
+  f.hands[h.main] = hand(lerp3(restOf(f, h.main), p, reach), 1, pointing(h.main));
   f.body = leanBody(f.body, U.lean * reach);
   const idle = onBoard(ctx, (d.a.x + d.b.x) / 2, 1.3, -KANBAN.palmOff);
   f.look = { p: lerp3(idle, p, bump(t, 0.05, L - 0.1, 0.6)), w: 0.85 };
@@ -154,11 +168,13 @@ function update(ctx: Ctx, f: Frame, t: number, cycle: number): Frame {
 function list(ctx: Ctx, f: Frame, t: number): Frame {
   const P = KANBAN.list;
   const L = KANBAN.turns.task_list;
-  const path = listPath(W(ctx), sidesOf(spotOf(ctx)));
+  const sd = sidesOf(spotOf(ctx));
+  const h = handsOf(sd);
+  const path = listPath(W(ctx), sd);
   const q = vec(t, path);
   const p = onBoard(ctx, q[0], q[1], 0.01);
   const reach = ramp(t, P.reach[0], P.reach[1]) * (1 - ramp(t, P.back[0], P.back[1]));
-  f.hands.R = hand(lerp3(restOf(f, "R"), p, reach), 1, pointing("R"));
+  f.hands[h.main] = hand(lerp3(restOf(f, h.main), p, reach), 1, pointing(h.main));
   f.body = leanBody(f.body, P.lean * reach);
   const first = path[0][1];
   const idle = onBoard(ctx, first[0], first[1] - 0.1, -KANBAN.palmOff);
@@ -234,8 +250,8 @@ function kanbanFx(live: Live) {
       const C = KANBAN.create;
       const s = stickSpot(w, sides.near);
       let k = 0;
-      if (loop) k = t >= C.press ? 1 : st.cycle > 0 ? 1 - ramp(t, C.clear[0], C.clear[1]) : 0;
-      else if (phase === "exit" && st.stopped && st.stopped.phase === "loop" && st.stopped.t >= C.press) k = 1 - smooth(st.k);
+      if (loop) k = t >= C.press - C.swap ? ramp(t, C.press - C.swap, C.press + C.swap) : st.cycle > 0 ? 1 - ramp(t, C.clear[0], C.clear[1]) : 0;
+      else if (phase === "exit" && st.stopped && st.stopped.phase === "loop" && st.stopped.t >= C.press - C.swap) k = ramp(st.stopped.t, C.press - C.swap, C.press + C.swap) * (1 - smooth(st.k));
       else if (phase === "exit" && st.stopped && st.stopped.phase === "loop" && st.cycle > 0) k = 1 - smooth(st.k);
       stuck.visible = k > 0.01;
       stuckMat.opacity = k;
