@@ -79,6 +79,12 @@ pub struct Rules {
     pub rename_chars: usize,
     pub file_fetch_ms: u64,
     pub file_fetch_bytes: usize,
+    pub upstream_json_bytes: usize,
+    pub file_idle_ms: u64,
+    pub cli_call_ms: u64,
+    pub world_files_bytes: i64,
+    pub backup_every_ms: i64,
+    pub hook_job_silent_ms: i64,
     pub transcribe_bytes: usize,
     pub transcribe_ms: u64,
     pub need_full: u64,
@@ -141,12 +147,16 @@ pub struct Rules {
     pub cli_probe_ms: u64,
     pub tls_handshake_ms: u64,
     pub tls_backlog: usize,
+    pub header_read_ms: u64,
+    pub connections_max: usize,
     pub stream_idle_ms: u64,
     pub stream_open_ms: u64,
     pub connect_ms: u64,
     pub stream_line_bytes: usize,
     pub stream_text_bytes: usize,
     pub session_idle_ms: u64,
+    pub ended_reason_ms: u64,
+    pub ended_reasons_max: usize,
     pub screen_queue: usize,
     pub screen_ping_ms: u64,
     pub screen_idle_ms: u64,
@@ -266,6 +276,12 @@ pub const RULES: Rules = Rules {
     rename_chars: 200,
     file_fetch_ms: 30_000,
     file_fetch_bytes: 64 * 1024 * 1024,
+    upstream_json_bytes: 16 * 1024 * 1024,
+    file_idle_ms: 30_000,
+    cli_call_ms: 30_000,
+    world_files_bytes: 256 * 1024 * 1024 * 1024,
+    backup_every_ms: 24 * 60 * 60 * 1000,
+    hook_job_silent_ms: 6 * 60 * 60 * 1000,
     transcribe_bytes: 25 * 1024 * 1024,
     transcribe_ms: 120_000,
     need_full: 100,
@@ -328,12 +344,16 @@ pub const RULES: Rules = Rules {
     cli_probe_ms: 1_000,
     tls_handshake_ms: 10_000,
     tls_backlog: 64,
+    header_read_ms: 15_000,
+    connections_max: 512,
     stream_idle_ms: 60_000,
     stream_open_ms: 120_000,
     connect_ms: 10_000,
     stream_line_bytes: 8 * 1024 * 1024,
     stream_text_bytes: 32 * 1024 * 1024,
     session_idle_ms: 7 * 24 * 60 * 60 * 1000,
+    ended_reason_ms: 10 * 60 * 1000,
+    ended_reasons_max: 256,
     screen_queue: 1024,
     screen_ping_ms: 20_000,
     screen_idle_ms: 75_000,
@@ -480,6 +500,86 @@ pub const LEISURE_MS: [(&str, u64); 29] = [
     ("planter", 30 * 1000),
 ];
 
+#[derive(Clone, Copy, Debug)]
+pub struct QueryBudget {
+    pub path: &'static str,
+    pub statements: usize,
+    pub rows: usize,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct QueryHistory {
+    pub conversations: usize,
+    pub jobs: usize,
+}
+
+pub const QUERY_HISTORY: QueryHistory = QueryHistory {
+    conversations: 200,
+    jobs: 4_000,
+};
+pub const QUERY_QUIET_MS: u64 = 60 * 60 * 1000;
+pub const QUERY_QUIET_STEP_MS: u64 = 150;
+pub const QUERY_QUIET_TRIES: usize = 100;
+pub const QUERY_LARGE_TABLES: [&str; 10] = [
+    "messages",
+    "jobs",
+    "activity_log",
+    "conversations",
+    "hook_events",
+    "robot_reports",
+    "summary_parts",
+    "files",
+    "attachments",
+    "life_activities",
+];
+pub const QUERY_BUDGETS: [QueryBudget; 9] = [
+    QueryBudget {
+        path: "hook_job",
+        statements: 120,
+        rows: 100,
+    },
+    QueryBudget {
+        path: "life_tick",
+        statements: 8,
+        rows: 20,
+    },
+    QueryBudget {
+        path: "wake_tick",
+        statements: 6,
+        rows: 20,
+    },
+    QueryBudget {
+        path: "session",
+        statements: 2,
+        rows: 4,
+    },
+    QueryBudget {
+        path: "settings",
+        statements: 14,
+        rows: 20,
+    },
+    QueryBudget {
+        path: "conversations",
+        statements: 170,
+        rows: 260,
+    },
+    QueryBudget {
+        path: "messages",
+        statements: 140,
+        rows: 80,
+    },
+    QueryBudget {
+        path: "activity",
+        statements: 6,
+        rows: 40,
+    },
+    QueryBudget {
+        path: "made",
+        statements: 4,
+        rows: 10,
+    },
+];
+
 pub const COOKIE: &str = "engram_world";
 pub const APP_ID: &str = "engram-world";
 pub const MCP_PATH: &str = "/mcp";
@@ -489,6 +589,7 @@ pub const SEAL_CONTEXT: &[u8] = b"engram-world/api-key";
 pub const DATA_ENV: &str = "ENGRAM_WORLD_DATA";
 pub const DB_FILE: &str = "world.db";
 pub const KEPT_BACKUPS: usize = 3;
+pub const DAILY_BACKUP: &str = "daily.bak";
 pub const AGE_LIMIT: u32 = 150;
 pub const ADMIN_FILE: &str = "admin.token";
 pub const ADMIN_HEADER: &str = "x-engram-world-admin";
@@ -616,7 +717,12 @@ const _: () = {
     assert!(RULES.window_near_mm > 0 && RULES.window_near_mm < RULES.wander_near_mm);
     assert!(RULES.leisure_same_room_permille < RULES.leisure_recent_room_permille && RULES.leisure_recent_room_permille < 1000);
     assert!(RULES.leisure_repeat_window < LEISURE_MS.len() && RULES.leisure_rooms_window > 0);
+    assert!(RULES.upstream_json_bytes > 0 && RULES.file_idle_ms > 0 && RULES.cli_call_ms > RULES.cli_probe_ms);
+    assert!(
+        RULES.world_files_bytes > RULES.attachments_total_bytes as i64 && RULES.backup_every_ms > 0 && RULES.hook_job_silent_ms > RULES.liveness_dead_ms as i64
+    );
     assert!(RULES.stream_idle_ms > RULES.mcp_keep_alive_ms && RULES.links_reload_ms > 0 && RULES.tls_backlog > 0);
+    assert!(RULES.header_read_ms > 0 && RULES.connections_max > RULES.tls_backlog);
     assert!(
         RULES.stream_open_ms >= RULES.stream_idle_ms
             && RULES.connect_ms > 0

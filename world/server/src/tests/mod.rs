@@ -1,5 +1,6 @@
 mod acceptance;
 mod audit;
+mod chaos;
 mod chat;
 mod cli;
 mod continuity;
@@ -10,16 +11,21 @@ mod gates_life;
 mod jobs;
 mod keepalive;
 mod liveness;
+mod load;
 mod login;
+mod low_net;
+mod low_store;
 mod made;
 mod media;
 mod mirror;
 mod parity;
+mod perf;
 mod protocol;
 mod rebinding;
 mod restart;
 mod screen;
 mod setup;
+mod slowloris;
 mod stream;
 
 use serde_json::{json, Value};

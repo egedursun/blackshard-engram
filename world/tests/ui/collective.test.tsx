@@ -210,7 +210,7 @@ describe("Collective in the world chat", () => {
     const base = { ...reply().collective!, offer_id: null, files: [] };
     await chat(api, [reply({ message_id: 8, role: "notice", text: "", collective: { ...base, kind: "dropped" } }), reply({ message_id: 9, seq: 4, role: "notice", text: "Ayşe bir süre yanıt veremeyecek.", collective: { ...base, kind: "notice" } })]);
     const dropped = row(8).querySelector('[data-notice="dropped"] > span')!;
-    expect(dropped.className).toContain("rounded-full");
+    expect(dropped.className).toContain("bg-warning/10");
     expect(dropped.className).toContain("text-warning");
     expect(dropped.querySelector("svg")).not.toBeNull();
     expect(dropped.textContent).toBe(COLLECTIVE_WORDS.tr.talk.originDropped("Ayşe"));

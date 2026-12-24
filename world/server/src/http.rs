@@ -86,7 +86,7 @@ pub fn signed_in(app: &App, headers: &HeaderMap) -> Result<(String, Session), Re
             StatusCode::UNAUTHORIZED,
             [(SET_COOKIE, session_cookie(app, None))],
             Json(ErrorAnswer {
-                error: text(Code::NotSignedIn),
+                error: text(app.ended_reason(&token).unwrap_or(Code::NotSignedIn)),
             }),
         )
             .into_response()),
@@ -184,7 +184,14 @@ async fn logout(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
 async fn session_state(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
     match cookie_of(&headers) {
         Some(token) if app.session(&token).is_some() => Json(json!({ "signed_in": true })).into_response(),
-        Some(_) => ([(SET_COOKIE, session_cookie(&app, None))], Json(json!({ "signed_in": false }))).into_response(),
+        Some(token) => match app.ended_reason(&token) {
+            Some(code) => (
+                [(SET_COOKIE, session_cookie(&app, None))],
+                Json(json!({ "signed_in": false, "reason": text(code) })),
+            )
+                .into_response(),
+            None => ([(SET_COOKIE, session_cookie(&app, None))], Json(json!({ "signed_in": false }))).into_response(),
+        },
         None => Json(json!({ "signed_in": false })).into_response(),
     }
 }
@@ -449,11 +456,17 @@ async fn screen(State(app): State<Arc<App>>, headers: HeaderMap, upgrade: WebSoc
         Ok(found) => found,
         Err(refused) => return refused,
     };
+    let (tx, rx) = tokio::sync::mpsc::channel::<String>(app.rules.screen_queue);
+    let Some(id) = app.attach(&token, tx) else {
+        return failure(Code::NotSignedIn);
+    };
+    let left = Arc::clone(&app);
     let most = app.rules.screen_message_bytes;
     upgrade
         .max_message_size(most)
         .max_frame_size(most)
-        .on_upgrade(move |socket| crate::app::off_worker(crate::screen::run(app, token, socket)))
+        .on_failed_upgrade(move |_| left.screen_left(id))
+        .on_upgrade(move |socket| crate::app::off_worker(crate::screen::run(app, token, socket, id, rx)))
 }
 
 async fn health(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
@@ -642,16 +655,63 @@ pub async fn serve_tls_until<F>(
 where
     F: std::future::Future<Output = ()> + Send + 'static,
 {
-    use axum::serve::ListenerExt;
     let addr = listener.local_addr()?;
-    let tls = TlsListener::new(listener, acceptor, app.rules.tls_handshake_ms, app.rules.tls_backlog)?.tap_io(|_| {});
+    let tls = TlsListener::new(listener, acceptor, app.rules.tls_handshake_ms, app.rules.tls_backlog)?;
+    let rules = app.rules;
     let router = start(Arc::clone(&app), addr, true).layer(axum::Extension(crate::setup::Listen(addr)));
-    let served = tokio::spawn(async move {
-        let _ = axum::serve(tls, router.into_make_service_with_connect_info::<SocketAddr>())
-            .with_graceful_shutdown(stop)
-            .await;
-    });
-    Ok((addr, served))
+    Ok((addr, tokio::spawn(run(tls, router, rules, stop))))
+}
+
+async fn run<L, F>(mut listener: L, router: Router, rules: crate::rules::Rules, stop: F)
+where
+    L: axum::serve::Listener<Addr = SocketAddr>,
+    F: std::future::Future<Output = ()> + Send + 'static,
+{
+    use hyper_util::rt::{TokioIo, TokioTimer};
+    let mut builder = hyper::server::conn::http1::Builder::new();
+    builder
+        .timer(TokioTimer::new())
+        .header_read_timeout(Duration::from_millis(rules.header_read_ms));
+    let room = Arc::new(tokio::sync::Semaphore::new(rules.connections_max));
+    let (closing, closed) = tokio::sync::watch::channel(false);
+    let mut open = tokio::task::JoinSet::new();
+    let mut stop = std::pin::pin!(stop);
+    loop {
+        let (io, peer) = tokio::select! {
+            accepted = listener.accept() => accepted,
+            _ = &mut stop => break,
+        };
+        while open.try_join_next().is_some() {}
+        let Ok(seat) = Arc::clone(&room).try_acquire_owned() else {
+            drop(io);
+            continue;
+        };
+        let router = router.clone();
+        let service = hyper::service::service_fn(move |mut request: hyper::Request<hyper::body::Incoming>| {
+            request.extensions_mut().insert(ConnectInfo(peer));
+            let mut router = router.clone();
+            async move { tower_service::Service::call(&mut router, request.map(axum::body::Body::new)).await }
+        });
+        let connection = builder.serve_connection(TokioIo::new(io), service).with_upgrades();
+        let mut closed = closed.clone();
+        open.spawn(async move {
+            let mut connection = std::pin::pin!(connection);
+            let shut = async move {
+                let _ = closed.wait_for(|c| *c).await.map(|_| ());
+            };
+            tokio::select! {
+                _ = connection.as_mut() => {}
+                _ = shut => {
+                    connection.as_mut().graceful_shutdown();
+                    let _ = connection.await;
+                }
+            }
+            drop(seat);
+        });
+    }
+    drop(listener);
+    let _ = closing.send(true);
+    while open.join_next().await.is_some() {}
 }
 
 fn start(app: Arc<App>, addr: SocketAddr, tls: bool) -> Router {
@@ -676,11 +736,7 @@ where
     F: std::future::Future<Output = ()> + Send + 'static,
 {
     let addr = listener.local_addr()?;
+    let rules = app.rules;
     let router = start(app, addr, false).layer(axum::Extension(crate::setup::Listen(addr))).merge(screen);
-    let served = tokio::spawn(async move {
-        let _ = axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>())
-            .with_graceful_shutdown(stop)
-            .await;
-    });
-    Ok((addr, served))
+    Ok((addr, tokio::spawn(run(listener, router, rules, stop))))
 }

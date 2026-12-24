@@ -132,6 +132,9 @@ struct TurnSpec {
     holds: Vec<HoldSpec>,
     #[serde(default)]
     made: Vec<MadeSpec>,
+    stream_chars: Option<usize>,
+    #[serde(default)]
+    stream_ms: u64,
 }
 
 #[derive(Deserialize)]
@@ -263,6 +266,7 @@ async fn turn(State(c): State<Control>, Json(spec): Json<TurnSpec>) -> Response 
         progress_hold: spec.progress_hold.map(|g| c.gate(&g)),
         pictures: pictures_of(spec.pictures),
         holds: spec.holds.into_iter().map(|h| (h.tool, c.gate(&h.gate))).collect(),
+        stream: spec.stream_chars.map(|n| (n, spec.stream_ms)),
         ..Turn::default()
     });
     Json(json!({ "queued": true })).into_response()

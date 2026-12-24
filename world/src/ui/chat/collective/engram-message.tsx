@@ -32,7 +32,7 @@ export function useEngramReply(m: MessageView): EngramReply {
 export function EngramBadge({ reply }: { reply: EngramReply }) {
   const w = useWords();
   return (
-    <span data-collective-badge className="flex min-w-0 items-center gap-1.5 overflow-hidden">
+    <span data-collective-badge className="flex min-w-0 flex-wrap items-center gap-1.5">
       <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-brand-violet/10 px-1.5 py-px text-[10.5px] font-medium text-brand-lavender ring-1 ring-inset ring-brand-violet/25">
         <Orbit className="size-3" aria-hidden="true" />
         {w.world.network}
@@ -40,7 +40,7 @@ export function EngramBadge({ reply }: { reply: EngramReply }) {
       {reply.specters.map((s) => (
         <span key={s} data-specter className="inline-flex min-w-0 items-center gap-1 rounded-md bg-brand-violet/10 px-1.5 py-px text-[10.5px] font-medium text-brand-lavender ring-1 ring-inset ring-brand-violet/20">
           <Ghost className="size-3 shrink-0" aria-hidden="true" />
-          <span className="truncate">{s}</span>
+          <span className="min-w-0 [overflow-wrap:anywhere]">{s}</span>
         </span>
       ))}
     </span>

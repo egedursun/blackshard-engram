@@ -55,7 +55,9 @@ async fn call(app: &App, reach: &Reach, method: Method, path: &str, body: Option
     if !response.status().is_success() {
         return Err(refused_by(status));
     }
-    response.json::<Value>().await.map_err(|_| Code::Unreachable)
+    crate::blackshard::json_of(response, app.rules.upstream_json_bytes)
+        .await
+        .ok_or(Code::Unreachable)
 }
 
 async fn ask(app: &App, reach: &Reach, method: Method, path: &str, body: Option<Value>) -> Result<Value, Code> {

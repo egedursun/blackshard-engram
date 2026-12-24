@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 
 import { Coachmark, Needs, NEED_ORDER, StatusCard, type NeedMeter } from "../ui/status-card";
 import { needName } from "../names";
-import { phraseOf, robotsLine, STATES } from "../presence/phrases";
+import { phraseOf, robotsLine, robotsWaitLine, STATES } from "../presence/phrases";
 import { EMPTY, PresenceStore, type Presence } from "../presence/store";
 import { useController, usePanel, useTr } from "./hooks";
 import type { Lang } from "./strings";
@@ -25,8 +25,8 @@ export function doingOf(p: Presence, lang: Lang, socket: "open" | "connecting" |
   if (!p.open) return { text: STATES.closed[lang], tone: "quiet" };
   if (p.approval) return { text: STATES.approval[lang], tone: "waiting" };
   if (p.animation === "answer_wait") return { text: STATES.asking[lang], tone: "waiting", asking: true };
-  if (p.animation && WAITING_TOOLS.has(p.animation)) return { text: STATES.robotsWait[lang], tone: "waiting", robots: true };
-  if (p.robots.length > 0 && (!p.animation || p.animation === "idle") && !p.answering) return { text: STATES.robotsWait[lang], tone: "waiting", robots: true };
+  if (p.animation && WAITING_TOOLS.has(p.animation)) return { text: robotsWaitLine(p.robots.length, lang), tone: "waiting", robots: true };
+  if (p.robots.length > 0 && (!p.animation || p.animation === "idle") && !p.answering) return { text: robotsWaitLine(p.robots.length, lang), tone: "waiting", robots: true };
   const phrase = phraseOf(p.animation, lang);
   if (phrase) return { text: phrase, tone: p.animation === "sleep" ? "quiet" : "busy" };
   if (p.answering) return { text: STATES.writing[lang], tone: "busy" };
@@ -107,7 +107,7 @@ export function StatusLayer() {
           doing={doing.text}
           tone={doing.tone}
           waitingIcon={doing.robots ? "bot" : doing.asking ? "question" : "lock"}
-          robots={presence.robots.length ? robotsLine(presence.robots.length, lang) : null}
+          robots={presence.robots.length && !doing.robots ? robotsLine(presence.robots.length, lang) : null}
           robotTitles={presence.robots.map((r) => r.title).filter((t): t is string => !!t)}
           needs={meters.length ? <Needs meters={meters} title={tr("needsTitle")} showLabel={tr("needsShow")} hideLabel={tr("needsHide")} /> : null}
         />

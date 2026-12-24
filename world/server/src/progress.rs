@@ -106,7 +106,9 @@ impl App {
             let mut after: Option<String> = None;
             for _ in 0..DRAIN_PAGES {
                 let Ok(r) = page(after.clone(), 0).await else { return };
-                let Ok(v) = r.json::<Value>().await else { return };
+                let Some(v) = crate::blackshard::json_of(r, app.rules.upstream_json_bytes).await else {
+                    return;
+                };
                 let Some(next) = v.get("next_cursor").and_then(Value::as_str) else { return };
                 let moved = after.as_deref() != Some(next);
                 after = Some(next.to_string());
@@ -122,7 +124,7 @@ impl App {
                 if !response.status().is_success() {
                     return;
                 }
-                let Ok(v) = response.json::<Value>().await else {
+                let Some(v) = crate::blackshard::json_of(response, app.rules.upstream_json_bytes).await else {
                     tokio::time::sleep(Duration::from_secs(2)).await;
                     continue;
                 };

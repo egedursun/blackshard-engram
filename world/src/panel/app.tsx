@@ -80,28 +80,37 @@ function useMedia(query: string): boolean {
   return on;
 }
 
-function useModalOpen(): boolean {
+type ToastPlace = "top" | "bottom" | "low";
+
+function useToastPlace(): ToastPlace {
   const c = useController();
-  const [open, setOpen] = useState(() => c.modalOpen());
+  const place = useCallback((): ToastPlace => (c.modalOpen() ? "bottom" : c.doc.querySelector("[data-list-overlay][data-open]") ? "low" : "top"), [c]);
+  const [now, setNow] = useState<ToastPlace>(place);
   useEffect(() => {
     const win = c.doc.defaultView;
     if (!win?.MutationObserver) return;
-    const check = () => setOpen(c.modalOpen());
+    const check = () => setNow(place());
     const observer = new win.MutationObserver(check);
-    observer.observe(c.doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-state"] });
+    observer.observe(c.doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-state", "data-open"] });
     check();
     return () => observer.disconnect();
-  }, [c]);
-  return open;
+  }, [c, place]);
+  return now;
 }
+
+const TOAST_PLACE: Record<ToastPlace, string> = {
+  top: "top-[136px] right-0 w-[var(--panel-w)]",
+  bottom: "inset-x-0 bottom-4",
+  low: "bottom-20 right-0 w-[var(--panel-w)]",
+};
 
 function Toasts() {
   const c = useController();
   const tr = useTr();
   const items = usePanel((p) => p.ui.toasts);
-  const modal = useModalOpen();
+  const place = useToastPlace();
   return createPortal(
-    <div data-toasts data-place={modal ? "bottom" : "top"} className={cn("pointer-events-none fixed z-[60] flex justify-center px-4", modal ? "inset-x-0 bottom-4" : "top-[136px] right-0 w-[var(--panel-w)]")}>
+    <div data-toasts data-place={place} className={cn("pointer-events-none fixed z-[60] flex justify-center px-4", TOAST_PLACE[place])}>
       <Toaster items={items} onDismiss={c.dismissToast} label={tr("notifications")} className="w-full max-w-[420px]" />
     </div>,
     c.doc.body,

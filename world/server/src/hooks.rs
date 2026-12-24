@@ -78,9 +78,10 @@ struct Envelope {
 }
 
 pub fn event_ms(at: Option<&str>) -> i64 {
+    let now = crate::db::now_ms();
     at.and_then(|t| chrono::DateTime::parse_from_rfc3339(t.trim()).ok())
-        .map(|d| d.timestamp_millis())
-        .unwrap_or_else(crate::db::now_ms)
+        .map(|d| d.timestamp_millis().min(now))
+        .unwrap_or(now)
 }
 
 #[derive(Deserialize)]
@@ -387,6 +388,11 @@ impl App {
                         robot: (job.kind == JobKind::Helper).then(|| job.title.clone().unwrap_or_default()),
                     };
                     self.body_approval(job.world_id, &job.id, part.call_id.as_deref(), &part.name, state, asked);
+                    if let (ApprovalState::Denied, Some(call_id)) = (state, part.call_id.as_deref()) {
+                        if store::deny_activity(&self.db(), &job.id, call_id)? {
+                            self.emit_step(&job.id, call_id);
+                        }
+                    }
                 }
                 Ok(json!({}))
             }

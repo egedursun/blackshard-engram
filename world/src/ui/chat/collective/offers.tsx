@@ -160,7 +160,7 @@ function Fact({ label, value, tone, hint }: { label: string; value: string; tone
   return (
     <div className="min-w-0">
       <dt className="text-[11px] text-muted-foreground">{label}</dt>
-      <dd className={cn("truncate text-[13px] font-medium text-foreground tabular-nums", tone === "success" && "text-success", tone === "warning" && "text-warning")}>{value}</dd>
+      <dd className={cn("text-[13px] font-medium [overflow-wrap:anywhere] text-foreground tabular-nums", tone === "success" && "text-success", tone === "warning" && "text-warning")}>{value}</dd>
       {hint && <dd className="text-[11px] leading-4 text-muted-foreground">{hint}</dd>}
     </div>
   );
@@ -259,7 +259,7 @@ export function OfferCard({ chat, offer, onChanged, className }: { chat: string;
         </span>
         <span className="min-w-0 flex-1 leading-tight">
           <span className="block text-[13.5px] font-semibold text-foreground">{O.title}</span>
-          <span className="block truncate text-[11.5px] text-muted-foreground">{owner ? O.mine : name}</span>
+          <span className="block text-[11.5px] [overflow-wrap:anywhere] text-muted-foreground">{owner ? O.mine : name}</span>
         </span>
         <StateBadge state={shown.state} />
       </header>
@@ -319,9 +319,9 @@ export function OfferSlot({ id, className }: { id: string; className?: string })
 export function Pill({ tone, icon: Icon, children }: { tone: "violet" | "success" | "warning" | "muted"; icon: typeof Clock3; children: ReactNode }) {
   const tones = { violet: "bg-brand-violet/10 text-brand-lavender ring-brand-violet/25", success: "bg-success/10 text-success ring-success/25", warning: "bg-warning/10 text-warning ring-warning/25", muted: "bg-accent/60 text-muted-foreground ring-border/60" };
   return (
-    <span className={cn("inline-flex w-fit max-w-[90%] items-center gap-1.5 rounded-full px-3 py-1 text-[11.5px] font-medium ring-1 ring-inset", tones[tone])}>
+    <span className={cn("inline-flex w-fit max-w-full items-center gap-1.5 rounded-2xl px-3 py-1 text-[11.5px] font-medium ring-1 ring-inset", tones[tone])}>
       <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-      <span className="truncate">{children}</span>
+      <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
     </span>
   );
 }

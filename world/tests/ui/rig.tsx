@@ -42,7 +42,7 @@ export type Options = {
   conversations?: ConversationView[];
   connections?: { connection_id: number; name: string; engram?: EngramView | null }[];
   setup?: SetupView | null;
-  session?: () => Promise<boolean>;
+  session?: () => Promise<boolean | Text>;
   manualFrames?: boolean;
   settings?: Record<string, unknown>;
   deps?: Partial<Deps>;

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Check, Loader2, UserRound } from "lucide-react";
 
 import { useUi } from "../i18n";
+import { Bar } from "../skeleton";
 import { cn } from "../utils";
 
 export const SPEAKER_MAX = 80;
@@ -19,6 +20,19 @@ export function KeyPersonNote({ className, name = "" }: { className?: string; na
         {S.keyPerson}
       </p>
       <p data-key-person-hint className="mt-1 text-[11.5px] leading-4 text-muted-foreground">{name ? S.keyPersonHintNamed(name) : S.keyPersonHint}</p>
+    </div>
+  );
+}
+
+export function SpeakerPending({ className }: { className?: string }) {
+  const t = useUi();
+  return (
+    <div data-speaker-pending role="status" aria-label={t.common.loading} aria-busy="true" className={cn("w-full max-w-sm", className)}>
+      <span className="flex h-10 items-center gap-2.5 rounded-xl bg-background/40 px-3 ring-1 ring-inset ring-border/70">
+        <Bar className="size-4 shrink-0 rounded-full" />
+        <Bar className="h-3 w-24" />
+      </span>
+      <Bar className="mx-auto mt-2 h-3 w-3/5" />
     </div>
   );
 }

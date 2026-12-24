@@ -101,3 +101,61 @@ describe("who is writing", () => {
     expect(fresh.querySelector("[data-key-person]")!.textContent).toBe("Kime aitBu anahtarın ait olduğu, Kişiler'deki kişi. Onu kullanan uygulama hangi adı verirse versin, ajanın bu anahtarı kullananı bu kişi sayar.");
   });
 });
+
+describe("a key that belongs to someone", () => {
+  it("never shows “Kimsin?” first: it waits for the world's settings and then says “Kime ait” at once", async () => {
+    localStorage.setItem(COACH_KEY, "1");
+    let answer!: (v: Record<string, unknown>) => void;
+    const r = await rig({ conversations: [], signed: false });
+    r.api.settings.mockImplementation(() => new Promise((ok) => (answer = ok)));
+    await act(async () => r.c.login(7, "bsk_kisi"));
+    await settle();
+    r.push(snapshot());
+    await settle();
+    expect(r.c.ui.keyPerson).toBeNull();
+    expect(r.$("[data-fresh] [data-speaker-pending]")).not.toBeNull();
+    expect(r.$("[data-speaker-field]")).toBeNull();
+    expect(r.$("[data-fresh]")!.textContent).not.toContain("Kimsin?");
+    await act(async () => answer({ speaker: null, key_person: true, gender: "female", body: null, shown_body: "female" }));
+    await settle();
+    expect(r.$("[data-speaker-pending]")).toBeNull();
+    expect(r.$("[data-key-person]")!.textContent).toContain("Kime ait");
+    expect(r.$("[data-speaker-field]")).toBeNull();
+  });
+
+  it("knows from the world's first snapshot, before the settings, and switches the moment the world learns whose key it is", async () => {
+    localStorage.setItem(COACH_KEY, "1");
+    const r = await rig({ conversations: [], signed: false });
+    r.api.settings.mockImplementation(() => new Promise(() => {}));
+    await act(async () => r.c.login(7, "bsk_kisi"));
+    await settle();
+    r.push(snapshot({ world: { world_id: 1, name: "", open: true, reason: null, key_person: true } }));
+    await settle();
+    expect(r.$("[data-key-person]")!.textContent).toContain("Kime ait");
+    expect(r.$("[data-speaker-pending]")).toBeNull();
+  });
+
+  it("asks who is writing for a world not yet tied to anyone and switches to “Kime ait” when the world learns the person", async () => {
+    localStorage.setItem(COACH_KEY, "1");
+    const r = await rig({ conversations: [] });
+    r.push(snapshot({ world: { world_id: 1, name: "", open: true, reason: null, key_person: false } }));
+    await settle();
+    expect(r.$("[data-speaker-field]")).not.toBeNull();
+    r.push({ type: "world_state", world_id: 1, name: "", open: true, reason: null, key_person: true });
+    await settle();
+    expect(r.$("[data-speaker-field]")).toBeNull();
+    expect(r.$("[data-key-person]")!.textContent).toContain("Kime ait");
+  });
+
+  it("asks who is writing once the settings say the key is nobody's, and when they can't be read", async () => {
+    localStorage.setItem(COACH_KEY, "1");
+    const r = await rig({ conversations: [], signed: false });
+    r.api.settings.mockRejectedValue(new Error("down"));
+    await act(async () => r.c.login(7, "bsk_kisi"));
+    await settle();
+    r.push(snapshot());
+    await settle();
+    expect(r.c.ui.keyPerson).toBe(false);
+    expect(r.$("[data-speaker-field]")).not.toBeNull();
+  });
+});

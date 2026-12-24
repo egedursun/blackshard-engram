@@ -41,7 +41,7 @@ function rig() {
 function snapshot(actors: ActorView[], over: Partial<Snapshot> = {}): ServerEvent {
   return {
     type: "snapshot",
-    world: { world_id: 1, name: "Ev", open: true, reason: null },
+    world: { world_id: 1, name: "Ev", open: true, reason: null, key_person: false },
     connection: { connection_id: 1, name: "Ev", alive: true, hooks: "linked", warning: null, engram: null },
     jobs: [],
     actors,
@@ -227,7 +227,7 @@ describe("the live screen plays what the server sends", () => {
     expect(scene.items.orb_cabinet_1).toEqual({ lit: true, lock: true, queue: 1 });
     expect(scene.docks[BAYS[0]]).toEqual({ robots: [], light: "docked" });
     expect(scene.closed).toBe(false);
-    r.feed([{ type: "world_state", world_id: 1, name: "Ev", open: false, reason: null }], S0 + 4000);
+    r.feed([{ type: "world_state", world_id: 1, name: "Ev", open: false, reason: null, key_person: false }], S0 + 4000);
     scene = sceneOf(r.live, r.frame(S0 + 4000), r.live.time());
     expect(scene.closed).toBe(true);
   });

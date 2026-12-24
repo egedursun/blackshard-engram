@@ -267,10 +267,10 @@ export const overview: Messages["overview"] = {
     threshold: (n: string) => `An update is recommended at ${n} changes`,
     style: "Style",
     styleProgress: (labelled: string, total: string) => `${labelled} of ${total} paragraphs labelled`,
-    styleSample: (labelled: string, needed: string, total: string) => `${labelled} of the ${needed} paragraphs needed are labelled · a sample of ${total}`,
+    styleSample: (labelled: string, needed: string) => `${labelled} of the ${needed} paragraphs needed are labelled`,
+    styleSampleOf: (total: string) => `a sample of ${total}`,
     styleSkipped: (n: string) => `${n} skipped`,
     styleSkippedHint: "Skipped paragraphs are tried again once their text changes.",
-    styleFailed: (reason: string) => `Labelling stopped: ${reason}. The cards aren't affected; the remaining paragraphs are labelled after the next Engrave.`,
   },
   automation: {
     title: "Tasks and triggers",
