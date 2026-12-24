@@ -257,10 +257,6 @@ describe("who answers in this world and how it researches", () => {
     ],
   };
   const prefs = {
-    sound: true,
-    language: null,
-    alerts: { waiting: true, triggers: true, proactive: true, robots: true },
-    effort: null,
     chat: null,
     specter: null,
     chat_defaults: { max_turns: 24, query_count: 5, retrieval_size: 10, association: true, association_size: 5 },
@@ -273,8 +269,8 @@ describe("who answers in this world and how it researches", () => {
       "GET /api/permissions": () => json({ rules: [{ id: "r1", kind: "shell", pattern: "git status *", created_at: 1 }, { id: "r2", kind: "app", pattern: "Notes", created_at: 2 }], blocked_apps: ["1Password", "Coinbase"] }),
     });
     const r = await rig({ setup: SETUP });
-    r.api.preferences.mockResolvedValue(prefs);
-    r.api.changePreferences.mockImplementation(async (p: object) => ({ ...prefs, ...p }));
+    r.api.answering.mockResolvedValue(prefs);
+    r.api.changeAnswering.mockImplementation(async (p: object) => ({ ...prefs, ...p }));
     r.push(snapshot());
     act(() => r.c.openSettings("specter"));
     await waitFor(() => expect(document.querySelector("[data-specters]")).not.toBeNull());
@@ -294,7 +290,8 @@ describe("who answers in this world and how it researches", () => {
     expect(r.$("[data-specter-while]")!.textContent).toContain("Çalışma alanı kapalı");
     await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Kaydet" })));
     await settle();
-    expect(r.api.changePreferences).toHaveBeenCalledWith({ specter: "expert" });
+    expect(r.api.changeAnswering).toHaveBeenCalledWith({ specter: "expert" });
+    expect(r.api.changePreferences).not.toHaveBeenCalled();
   });
 
   it("sets BlackShard's research settings for this world only, within BlackShard's limits", async () => {
@@ -308,7 +305,8 @@ describe("who answers in this world and how it researches", () => {
     act(() => fireEvent.click(within(dialog).getByRole("switch", { name: "Serbest çağrışım" })));
     await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Kaydet" })));
     await settle();
-    expect(r.api.changePreferences).toHaveBeenCalledWith({ chat: { max_turns: 24, query_count: 5, retrieval_size: 10, association: false, association_size: 5 } });
+    expect(r.api.changeAnswering).toHaveBeenCalledWith({ chat: { max_turns: 24, query_count: 5, retrieval_size: 10, association: false, association_size: 5 } });
+    expect(r.api.changePreferences).not.toHaveBeenCalled();
   });
 
   it("shows the lasting permissions read-only and says where they are changed", async () => {

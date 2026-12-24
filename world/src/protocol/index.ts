@@ -9,6 +9,8 @@ export type { Alerts } from "./Alerts";
 export type { AlertsPatch } from "./AlertsPatch";
 export type { AnimationStart } from "./AnimationStart";
 export type { AnimationStop } from "./AnimationStop";
+export type { AnswerSettings } from "./AnswerSettings";
+export type { AnswerSettingsPatch } from "./AnswerSettingsPatch";
 export type { Answering } from "./Answering";
 export type { ApiCheck } from "./ApiCheck";
 export type { ApprovalState } from "./ApprovalState";

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { AlarmClock, Check, Footprints, Ghost, HeartPulse, Loader2, MessagesSquare, Moon, Network, Palette, RotateCcw, Timer, Undo2, Volume2, type LucideIcon } from "lucide-react";
 
-import type { Effort, PersonSettings, Preferences, PreferencesPatch, SettingsPatch, WakeUnit } from "../protocol";
+import type { AnswerSettings, AnswerSettingsPatch, Effort, PersonSettings, Preferences, PreferencesPatch, SettingsPatch, WakeUnit } from "../protocol";
 import { Alert } from "../ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 import { InlineError } from "../ui/inline-error";
@@ -27,7 +27,7 @@ import { say, type Key } from "./strings";
 import type { Autostart } from "./desktop";
 
 type Person = PersonSettings;
-type Edits = { settings: Person; prefs: Preferences };
+type Edits = { settings: Person; prefs: Preferences; answering: AnswerSettings };
 
 type Tab = "movement" | "needs" | "life" | "memory" | "answer" | "look" | "connections";
 
@@ -115,9 +115,9 @@ export function restored(tab: Tab, e: Edits): Edits {
     case "memory":
       return { ...e, settings: { ...s, summary_every: D.summary_every, context_tokens: D.context_tokens, show_app_chats: D.show_app_chats }, prefs: { ...e.prefs, effort: D.effort } };
     case "answer":
-      return { ...e, prefs: { ...e.prefs, chat: null, specter: null } };
+      return { ...e, answering: { ...e.answering, chat: null, specter: null } };
     case "look":
-      return { settings: { ...s, body: D.body }, prefs: { ...e.prefs, sound: D.sound, alerts: { ...D.alerts } } };
+      return { ...e, settings: { ...s, body: D.body }, prefs: { ...e.prefs, sound: D.sound, alerts: { ...D.alerts } } };
     default:
       return e;
   }
@@ -193,6 +193,7 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
   const num = (n: number) => n.toLocaleString(locale);
   const setS = (patch: Partial<Person>) => setEdits({ ...edits, settings: { ...s, ...patch } });
   const setP = (patch: Partial<Preferences>) => setEdits({ ...edits, prefs: { ...p, ...patch } });
+  const setAnswering = (patch: Partial<AnswerSettings>) => setEdits({ ...edits, answering: { ...edits.answering, ...patch } });
   switch (tab) {
     case "movement": {
       const span = Math.round((HOUSE_SPAN_SECONDS_AT.seconds * HOUSE_SPAN_SECONDS_AT.speed) / s.walk_speed);
@@ -361,7 +362,7 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
         </div>
       );
     case "answer":
-      return <AnsweringTab prefs={p} setP={setP} />;
+      return <AnsweringTab answering={edits.answering} setAnswering={setAnswering} />;
     case "look": {
       const alerts = p.alerts ?? DEFAULTS.alerts;
       const setA = (patch: Partial<typeof alerts>) => setP({ alerts: { ...alerts, ...patch } });
@@ -481,8 +482,8 @@ function usePerson(open: boolean) {
     if (!open) return;
     let live = true;
     setError(null);
-    Promise.all([c.api.settings(), c.api.preferences()]).then(
-      ([settings, prefs]) => live && setLoaded({ settings, prefs }),
+    Promise.all([c.api.settings(), c.api.preferences(), c.api.answering()]).then(
+      ([settings, prefs, answering]) => live && setLoaded({ settings, prefs, answering }),
       (e) => live && setError(e instanceof ApiError ? say(c.ui.lang, e.text) : String(e)),
     );
     return () => {
@@ -537,7 +538,8 @@ export function SettingsDialog() {
   const current = tabs.find((t) => t.key === tab) ?? tabs[0];
   const settingsPatch = edits && person.loaded ? settingsChange(person.loaded.settings, edits.settings) : {};
   const prefsPatch = edits && person.loaded ? diff(person.loaded.prefs, edits.prefs) : {};
-  const dirty = Object.keys(settingsPatch).length + Object.keys(prefsPatch).length > 0;
+  const answeringPatch: AnswerSettingsPatch = edits && person.loaded ? diff({ chat: person.loaded.answering.chat, specter: person.loaded.answering.specter }, { chat: edits.answering.chat, specter: edits.answering.specter }) : {};
+  const dirty = Object.keys(settingsPatch).length + Object.keys(prefsPatch).length + Object.keys(answeringPatch).length > 0;
   const blocked = Object.keys(issues).length > 0;
 
   const save = async () => {
@@ -547,10 +549,11 @@ export function SettingsDialog() {
     try {
       const settings = Object.keys(settingsPatch).length ? await c.api.changeSettings(settingsPatch) : person.loaded.settings;
       const prefs = Object.keys(prefsPatch).length ? await c.api.changePreferences(prefsPatch as PreferencesPatch) : person.loaded.prefs;
+      const answering = Object.keys(answeringPatch).length ? await c.api.changeAnswering(answeringPatch) : person.loaded.answering;
       if ("body" in settingsPatch) character.apply({ body: settings.body ?? null }, { gender: settings.gender ?? null });
       sounds.enabled = prefs.sound;
       if (prefs.alerts) c.alerts = { ...prefs.alerts };
-      person.setLoaded({ settings, prefs });
+      person.setLoaded({ settings, prefs, answering });
       setJustSaved(true);
       setNote(null);
     } catch (e) {

@@ -11358,7 +11358,7 @@
      "has": "let database_bytes = crate::db::size"
     },
     {
-     "at": "src/panel/settings.tsx:354",
+     "at": "src/panel/settings.tsx:355",
      "has": "data-database-bytes"
     }
    ],
@@ -13528,7 +13528,7 @@
    "text": "Sound can be turned off.",
    "impl": [
     {
-     "at": "src/panel/settings.tsx:379",
+     "at": "src/panel/settings.tsx:380",
      "has": "<ToggleRow checked={p.sound}"
     },
     {
@@ -15268,7 +15268,7 @@
      "has": "pub const DEFAULTS"
     },
     {
-     "at": "src/panel/settings.tsx:379",
+     "at": "src/panel/settings.tsx:380",
      "has": "<ToggleRow checked={p.sound}"
     },
     {

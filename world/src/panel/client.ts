@@ -1,5 +1,7 @@
 import { api as life, type Answer } from "../life/api";
 import type {
+  AnswerSettings,
+  AnswerSettingsPatch,
   ActivityPage,
   BackgroundView,
   ActivityQuery,
@@ -63,6 +65,8 @@ export type Api = {
   settings(): Promise<PersonSettings>;
   changeSettings(patch: SettingsPatch): Promise<PersonSettings>;
   preferences(): Promise<Preferences>;
+  answering(): Promise<AnswerSettings>;
+  changeAnswering(patch: AnswerSettingsPatch): Promise<AnswerSettings>;
   changePreferences(patch: PreferencesPatch): Promise<Preferences>;
   activity(q: ActivityQuery): Promise<ActivityPage>;
   record(id: number): Promise<ActivityRecord>;
@@ -170,6 +174,8 @@ export function httpApi(fetcher: Fetch = (i, init) => fetch(i, init), base = "",
     changeSettings: (patch) => call<PersonSettings>("PATCH", "/api/settings", patch),
     preferences: () => call<Preferences>("GET", "/api/preferences"),
     changePreferences: (patch) => call<Preferences>("PATCH", "/api/preferences", patch),
+    answering: () => call<AnswerSettings>("GET", "/api/answering"),
+    changeAnswering: (patch) => call<AnswerSettings>("PATCH", "/api/answering", patch),
     activity: async (q) => unwrap(await life.activity(q)),
     record: async (id) => unwrap(await life.record(id)),
     clearActivity: async () => unwrap(await life.clear()),

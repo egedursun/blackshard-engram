@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Ban, Brain, FilePen, FileSearch, Gem, HeartHandshake, Laptop, MessagesSquare, Puzzle, Repeat2, ScanSearch, ShieldCheck, SquareTerminal, Wrench, Briefcase, type LucideIcon } from "lucide-react";
 
-import type { ChatTuning, Preferences } from "../protocol";
+import type { AnswerSettings, ChatTuning } from "../protocol";
 import { Alert } from "../ui/alert";
 import { Button } from "../ui/button";
 import { Choice, Field, Group, Note, Stepper, ToggleRow } from "../ui/fields";
@@ -127,7 +127,7 @@ export function SpecterPicker({ value, onChange }: { value: string | null; onCha
   );
 }
 
-export function ResearchFields({ prefs, onChange }: { prefs: Preferences; onChange: (chat: ChatTuning | null) => void }) {
+export function ResearchFields({ prefs, onChange }: { prefs: AnswerSettings; onChange: (chat: ChatTuning | null) => void }) {
   const w = useControlWords().research;
   const L = prefs.chat_limits;
   const D = prefs.chat_defaults;
@@ -250,11 +250,11 @@ export function PermissionRules() {
   );
 }
 
-export function AnsweringTab({ prefs, setP }: { prefs: Preferences; setP: (patch: Partial<Preferences>) => void }) {
+export function AnsweringTab({ answering, setAnswering }: { answering: AnswerSettings; setAnswering: (patch: Partial<AnswerSettings>) => void }) {
   return (
     <div data-answering className="space-y-8">
-      <SpecterPicker value={prefs.specter ?? null} onChange={(specter) => setP({ specter })} />
-      <ResearchFields prefs={prefs} onChange={(chat) => setP({ chat })} />
+      <SpecterPicker value={answering.specter ?? null} onChange={(specter) => setAnswering({ specter })} />
+      <ResearchFields prefs={answering} onChange={(chat) => setAnswering({ chat })} />
       <PermissionRules />
     </div>
   );

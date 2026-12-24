@@ -156,6 +156,10 @@ pub struct Preferences {
     pub language: Option<Language>,
     pub alerts: Alerts,
     pub effort: Option<Effort>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct AnswerSettings {
     pub chat: Option<ChatTuning>,
     pub specter: Option<String>,
     pub chat_defaults: ChatTuning,
@@ -192,6 +196,10 @@ pub struct PreferencesPatch {
     #[serde(default, with = "maybe")]
     #[ts(as = "Option<Effort>", optional = nullable)]
     pub effort: Option<Option<Effort>>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, TS)]
+pub struct AnswerSettingsPatch {
     #[serde(default, with = "maybe")]
     #[ts(as = "Option<ChatTuning>", optional = nullable)]
     pub chat: Option<Option<ChatTuning>>,
@@ -218,6 +226,11 @@ fn view(stored: &Stored) -> Preferences {
         language: stored.language,
         alerts: stored.alerts,
         effort: stored.effort,
+    }
+}
+
+fn answering(stored: &Stored) -> AnswerSettings {
+    AnswerSettings {
         chat: stored.chat,
         specter: stored.specter.clone(),
         chat_defaults: chat_defaults(&crate::rules::RULES),
@@ -246,16 +259,7 @@ pub fn save(conn: &Connection, world_id: i64, stored: &Stored) -> rusqlite::Resu
     Ok(())
 }
 
-pub fn apply(mut stored: Stored, patch: &PreferencesPatch) -> Result<Stored, Code> {
-    if let Some(v) = patch.sound {
-        stored.sound = v;
-    }
-    if let Some(v) = patch.language {
-        stored.language = v;
-    }
-    if let Some(e) = patch.effort {
-        stored.effort = e;
-    }
+pub fn apply_answering(mut stored: Stored, patch: &AnswerSettingsPatch) -> Result<Stored, Code> {
     if let Some(chat) = patch.chat {
         if chat.is_some_and(|c| !c.fits(&crate::rules::RULES)) {
             return Err(Code::BadRequest);
@@ -268,6 +272,19 @@ pub fn apply(mut stored: Stored, patch: &PreferencesPatch) -> Result<Stored, Cod
             return Err(Code::BadRequest);
         }
         stored.specter = specter.map(str::to_string);
+    }
+    Ok(stored)
+}
+
+pub fn apply(mut stored: Stored, patch: &PreferencesPatch) -> Result<Stored, Code> {
+    if let Some(v) = patch.sound {
+        stored.sound = v;
+    }
+    if let Some(v) = patch.language {
+        stored.language = v;
+    }
+    if let Some(e) = patch.effort {
+        stored.effort = e;
     }
     if let Some(a) = &patch.alerts {
         let mut next = stored.alerts;
@@ -312,13 +329,51 @@ async fn change(State(app): State<Arc<App>>, headers: HeaderMap, body: Result<Js
     Json(view(&next)).into_response()
 }
 
+async fn read_answering(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
+    let (_, session) = match signed_in(&app, &headers) {
+        Ok(found) => found,
+        Err(refused) => return refused,
+    };
+    let loaded = load(&app.db(), session.world_id);
+    match loaded {
+        Ok(Some(stored)) => Json(answering(&stored)).into_response(),
+        _ => failure(Code::Storage),
+    }
+}
+
+async fn change_answering(State(app): State<Arc<App>>, headers: HeaderMap, body: Result<Json<AnswerSettingsPatch>, axum::extract::rejection::JsonRejection>) -> Response {
+    let (_, session) = match signed_in(&app, &headers) {
+        Ok(found) => found,
+        Err(refused) => return refused,
+    };
+    let Ok(Json(patch)) = body else { return failure(Code::BadRequest) };
+    let db = app.db();
+    let stored = match load(&db, session.world_id) {
+        Ok(Some(stored)) => stored,
+        _ => return failure(Code::Storage),
+    };
+    let next = match apply_answering(stored, &patch) {
+        Ok(next) => next,
+        Err(code) => return failure(code),
+    };
+    if save(&db, session.world_id, &next).is_err() {
+        return failure(Code::Storage);
+    }
+    Json(answering(&next)).into_response()
+}
+
 pub fn router(app: Arc<App>) -> Router {
-    Router::new().route("/api/preferences", get(read).patch(change)).with_state(app)
+    Router::new()
+        .route("/api/preferences", get(read).patch(change))
+        .route("/api/answering", get(read_answering).patch(change_answering))
+        .with_state(app)
 }
 
 pub fn export(config: &ts_rs::Config) -> Result<(), String> {
     ChatTuning::export_all(config).map_err(|e| e.to_string())?;
     ChatLimits::export_all(config).map_err(|e| e.to_string())?;
+    AnswerSettings::export_all(config).map_err(|e| e.to_string())?;
+    AnswerSettingsPatch::export_all(config).map_err(|e| e.to_string())?;
     Preferences::export_all(config).map_err(|e| e.to_string())?;
     PreferencesPatch::export_all(config).map_err(|e| e.to_string())
 }
@@ -331,20 +386,20 @@ mod tests {
     fn blackshards_chat_settings_are_kept_only_within_blackshards_own_ranges() {
         let r = &crate::rules::RULES;
         let good = ChatTuning { max_turns: 12, query_count: 3, retrieval_size: 20, association: false, association_size: 2 };
-        let patch: PreferencesPatch = serde_json::from_value(serde_json::json!({ "chat": good, "specter": " expert " })).unwrap();
-        let next = apply(DEFAULTS, &patch).unwrap();
+        let patch: AnswerSettingsPatch = serde_json::from_value(serde_json::json!({ "chat": good, "specter": " expert " })).unwrap();
+        let next = apply_answering(DEFAULTS, &patch).unwrap();
         assert_eq!((next.chat, next.specter.as_deref()), (Some(good), Some("expert")));
         for bad in [ChatTuning { max_turns: 0, ..good }, ChatTuning { query_count: 11, ..good }, ChatTuning { retrieval_size: 2, ..good }, ChatTuning { association_size: 11, ..good }] {
-            let patch: PreferencesPatch = serde_json::from_value(serde_json::json!({ "chat": bad })).unwrap();
-            assert_eq!(apply(DEFAULTS, &patch), Err(Code::BadRequest));
+            let patch: AnswerSettingsPatch = serde_json::from_value(serde_json::json!({ "chat": bad })).unwrap();
+            assert_eq!(apply_answering(DEFAULTS, &patch), Err(Code::BadRequest));
         }
-        let patch: PreferencesPatch = serde_json::from_value(serde_json::json!({ "specter": "../kitap" })).unwrap();
-        assert_eq!(apply(DEFAULTS, &patch), Err(Code::BadRequest));
-        let cleared: PreferencesPatch = serde_json::from_value(serde_json::json!({ "chat": null, "specter": "" })).unwrap();
-        let back = apply(next, &cleared).unwrap();
+        let patch: AnswerSettingsPatch = serde_json::from_value(serde_json::json!({ "specter": "../kitap" })).unwrap();
+        assert_eq!(apply_answering(DEFAULTS, &patch), Err(Code::BadRequest));
+        let cleared: AnswerSettingsPatch = serde_json::from_value(serde_json::json!({ "chat": null, "specter": "" })).unwrap();
+        let back = apply_answering(next, &cleared).unwrap();
         assert_eq!((back.chat, back.specter), (None, None));
         assert!(chat_defaults(r).fits(r), "BlackShard's own defaults fit its ranges");
-        let shown = view(&DEFAULTS);
+        let shown = answering(&DEFAULTS);
         assert_eq!((shown.chat_defaults, shown.chat_limits.max_turns_max), (chat_defaults(r), r.chat_max_turns_max));
     }
 
