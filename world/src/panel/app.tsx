@@ -14,7 +14,8 @@ import { Login, NoConnections } from "./login";
 import { Offline } from "./offline";
 import { useSounds } from "./sound";
 import { ShortcutSheet } from "./help";
-import { HELP_EVENT, SHOW_LIST_EVENT, useShortcuts } from "./shortcuts";
+import { HELP_EVENT, INFO_EVENT, SHOW_LIST_EVENT, useShortcuts } from "./shortcuts";
+import type { InfoTab } from "./info-copy";
 import { PresenceContext, StatusLayer } from "./status";
 import type { PresenceStore } from "../presence/store";
 import { FirstRun } from "./setup";
@@ -23,8 +24,10 @@ export const DOCK_QUERY = "(min-width: 2560px)";
 
 const loadSettings = () => import("./settings");
 const loadActivity = () => import("./activity");
+const loadInfo = () => import("./info");
 const SettingsDialog = lazy(() => loadSettings().then((m) => ({ default: m.SettingsDialog })));
 const ActivityWindow = lazy(() => loadActivity().then((m) => ({ default: m.ActivityWindow })));
+const InfoWindow = lazy(() => loadInfo().then((m) => ({ default: m.InfoWindow })));
 
 function Later() {
   const c = useController();
@@ -138,6 +141,25 @@ function Body() {
   return <Chat />;
 }
 
+function Info() {
+  const c = useController();
+  const [state, setState] = useState<{ open: boolean; tab: InfoTab; seen: boolean }>({ open: false, tab: "intro", seen: false });
+  useEffect(() => {
+    const show = (e: Event) => {
+      const tab = (e as CustomEvent<InfoTab | undefined>).detail;
+      setState((s) => ({ open: true, tab: tab ?? s.tab, seen: true }));
+    };
+    c.doc.addEventListener(INFO_EVENT, show);
+    return () => c.doc.removeEventListener(INFO_EVENT, show);
+  }, [c]);
+  if (!state.seen) return null;
+  return (
+    <Suspense fallback={null}>
+      <InfoWindow open={state.open} onOpenChange={(open) => setState((s) => ({ ...s, open }))} tab={state.tab} onTab={(tab) => setState((s) => ({ ...s, tab }))} />
+    </Suspense>
+  );
+}
+
 function Lang({ children }: { children: ReactNode }) {
   const lang = usePanel((p) => p.ui.lang);
   return <LangContext.Provider value={lang}>{children}</LangContext.Provider>;
@@ -162,6 +184,7 @@ export function PanelApp({ controller, presence }: { controller: PanelController
         <Later />
         <StatusLayer />
         <ShortcutSheet open={help} onOpenChange={setHelp} />
+        <Info />
       </Lang>
       </PresenceContext.Provider>
     </ControllerContext.Provider>

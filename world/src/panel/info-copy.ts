@@ -1,0 +1,652 @@
+import type { Lang } from "./strings";
+
+export type InfoTab = "intro" | "guide" | "faq" | "keys" | "about";
+export type FaqCategory = "general" | "setup" | "privacy" | "costs" | "house" | "people" | "app";
+export type RoomKey = "library" | "review" | "command" | "workshop" | "lab" | "meeting" | "salon" | "bedroom" | "bath" | "gym" | "robots";
+export type SetupCard = "connection" | "server" | "service" | "hooks" | "key" | "signIn";
+export type HouseCard = "tools" | "robots" | "needs" | "leisure" | "wake" | "cryo";
+export type TipKey = "around" | "teleport" | "hidden" | "notify" | "sound" | "approve";
+
+type Titled = { title: string; body: string };
+type Section = { kicker: string; title: string; body?: string };
+type Fact = { value: string; label: string };
+
+export type FaqItem = { category: FaqCategory; q: string; a: string; tags: string };
+
+export type InfoCopy = {
+  title: string;
+  line: string;
+  lead: string;
+  tabsLabel: string;
+  tabs: Record<InfoTab, string>;
+  version: string;
+  intro: {
+    hero: { kicker: string; title: string; body: string };
+    facts: Record<"rooms" | "needs" | "bays" | "pastimes", Fact>;
+    flowSection: Section;
+    flow: Record<"write" | "think" | "report" | "walk", Titled>;
+    splitSection: Section;
+    world: { title: string; points: string[] };
+    blackshard: { title: string; points: string[] };
+    principlesSection: Section;
+    principles: Record<"local" | "own" | "mind", Titled>;
+  };
+  guide: {
+    step: string;
+    start: Section;
+    journey: Record<"connection" | "server" | "service" | "hooks" | "key", Titled>;
+    setupSection: Section;
+    setup: Record<SetupCard, { title: string; body: string; steps: string[]; tip: string }>;
+    houseSection: Section;
+    house: Record<HouseCard, { title: string; body: string; points: string[] }>;
+    roomsSection: Section;
+    rooms: Record<RoomKey, { name: string; body: string }>;
+    tipsSection: Section;
+    tips: Record<TipKey, Titled>;
+  };
+  faq: {
+    title: string;
+    lead: string;
+    placeholder: string;
+    searchLabel: string;
+    categoriesLabel: string;
+    count: string;
+    results: string;
+    resultOne: string;
+    noResults: string;
+    emptyTitle: string;
+    emptyBody: string;
+    topMatch: string;
+    notFoundTitle: string;
+    notFoundBody: string;
+    toGuide: string;
+    categories: Record<FaqCategory | "all", string>;
+    items: FaqItem[];
+  };
+  keys: {
+    section: Section;
+    world: string;
+    gestures: Record<"drag" | "wheel" | "double", { label: string; key: string }>;
+    quick: string;
+  };
+  about: {
+    hero: { kicker: string; body: string };
+    release: { kicker: string; early: string; body: string; runs: string; runsValue: string; licence: string; price: string; free: string; source: string; defaults: string; server: string; api: string };
+    licence: { title: string; name: string; body: string; points: string[]; warranty: string; adapted: string; copyright: string; link: string; notice: string };
+    stack: { title: string; body: string; rows: [string, string][] };
+    developer: { title: string; role: string; website: string; contact: string; repository: string };
+    notices: { title: string; body: string; ui: string; server: string; show: string; hide: string };
+  };
+};
+
+const TR_FAQ: FaqItem[] = [
+  { category: "general", q: "Engram World nedir?", a: "Engram World, engramının evidir: BlackShard'ın yanında çalışan, engramını yaşarken ve çalışırken izlediğin, onunla konuştuğun ayrı bir uygulama. Engram bir araç kullanınca karakteri izometrik bir uzay istasyonunda o aracın eşyasına yürür, araç o an çalışır.", tags: "nedir ne işe yarar engram ev istasyon tanıtım" },
+  { category: "general", q: "BlackShard ile ilişkisi ne?", a: "Evren engrama bir beden ve bir ev verir, aklı BlackShard'da kalır. Evren model çalıştırmaz, kişilik ya da asıl hafıza tutmaz, araç onayı vermez, robot ya da tetikleyici yürütmez; bunların hepsi BlackShard'dadır. Evren bedeni, eşyaları, ihtiyaçları, oyalanmaları, aktivite kaydını, kendi sohbetlerini ve özetlerini, kendiliğinden uyanmayı ekler.", tags: "blackshard fark ilişki model hafıza kişilik onay robot tetikleyici" },
+  { category: "general", q: "BlackShard kapalıyken çalışır mı?", a: "Hayır. Cevaplar BlackShard'ın API'sinden gelir. Evren BlackShard'a 10 saniyede bir yoklama yollar; 30 saniye cevap gelmezse o bağlantıdaki evrenler, ekran açık olsa da kapalı sayılır ve panelde nedeni yazar.", tags: "kapalı çevrimdışı bağlantı yok cevap vermiyor yoklama" },
+  { category: "setup", q: "“İş ve araç adımlarını bildir” anahtarı ne işe yarar?", a: "BlackShard her işin ve aracın adımlarını evrene bu izinle bildirir; karakterin yürümesi, aracın varınca çalışması ve evrenin ajana verdiği not buna bağlıdır. Kapalıyken sohbet, ihtiyaçlar, zorunlu aktiviteler ve oyalanmalar çalışır ama araçlar canlanmaz ve panelde kurulum uyarısı çıkar. Adres değişirse izin kendiliğinden kapanır, kartta yeniden aç.", tags: "kanca hook iş araç adımları bildir izin anahtar uyarı" },
+  { category: "setup", q: "“Kime ait” alanını doldurmam gerekiyor mu?", a: "Kendin için gerekmez, boş kalabilir. Başka biri kendi anahtarıyla girecekse onu “Kime ait”ten seç: engram kiminle konuştuğunu bilir ve aynı kişiye sonradan verilen yeni anahtar da aynı evreni açar. Kimse seçilmezse evren o anahtara bağlı kalır.", tags: "kime ait kişi anahtar sahibi person başka biri" },
+  { category: "setup", q: "“Sohbetleri sakla” neden kapalı kalmalı?", a: "Evren kendi sohbetlerini kendisi saklar. Açık olursa aynı sohbetler BlackShard'da ikinci kez saklanır.", tags: "sohbetleri sakla anahtar ayar iki kez" },
+  { category: "setup", q: "Gizli başlığı kaybettim, ne yapmalıyım?", a: "Gizli kısım yalnızca bir kez gösterilir. Ayarlar → Bağlantılar'dan yenisini üret. Eskisi hemen geçersiz olur; yenisini BlackShard'daki Engram World kartının “Başlıklar” alanına gir.", tags: "gizli başlık secret kayıp yenile header" },
+  { category: "privacy", q: "Evren neleri görür?", a: "Yalnızca BlackShard'ın kancayla bildirdiklerini: hangi işin başladığını, hangi aracın kullanıldığını, aracın girdisini ve sonucunu, işin ne zaman bittiğini; bir de evrende yaptığın sohbetleri. Engramın hafızasını kendi başına okumaz; karakteri giydirmek ve doğru dilde konuşmak için yalnızca profilin temel bilgilerini (ad, cinsiyet, dil) okur.", tags: "gizlilik görür okur veri hafıza profil araç sonucu" },
+  { category: "privacy", q: "Kayıtlarım nerede tutulur?", a: "Bu bilgisayarda, evren sunucusunun kendi veritabanında; dosya yalnızca senin kullanıcına açık izinle oluşturulur. Araç sonuçları özel hafıza içerdiği için ne sonuçlar ne anahtarlar günlüğe yazılır. Kayıtlar yaşa göre kendiliğinden silinmez; sohbetleri ve aktivite kaydını sen silebilirsin. Silmek BlackShard'daki hafızayı etkilemez.", tags: "kayıt veritabanı nerede silme günlük log yerel" },
+  { category: "privacy", q: "Anahtarlarım güvende mi?", a: "API anahtarları, işletim sisteminin anahtar deposundaki bir anahtarla şifrelenerek saklanır. Masaüstü uygulaması senin anahtarını anahtarlıkta tutar, tarayıcı yalnızca bu oturum boyunca. BlackShard profil parolası evrende hiç istenmez.", tags: "anahtar şifre güvenlik anahtarlık keychain parola" },
+  { category: "privacy", q: "Bu bilgisayardan dışarı bir şey gider mi?", a: "Evren yalnızca BlackShard ile konuşur. Varsayılan olarak yalnızca 127.0.0.1 adresini dinler; başka bir adresi dinlemesi ayarla açılır ve TLS sertifikası ister.", tags: "dışarı internet ağ dinleme tls sertifika uzak" },
+  { category: "costs", q: "Evren bir şeye mal olur mu?", a: "Evrenin kendisi ücretsizdir ve model çalıştırmaz. Her cevap, uyanma, özet ve robot raporu, BlackShard'ın API'sine orada seçtiğin motorla giden sıradan bir istektir; BlackShard'daki bir sohbet gibi o motorun token'ını ya da aboneliğini kullanır.", tags: "maliyet ücret para token abonelik fiyat" },
+  { category: "costs", q: "Ben yazmadan neler token kullanır?", a: "Kendiliğinden uyanma (varsayılan 5 dakikada bir; yalnızca evren açıkken ve son 7 günde yazdıysan), sohbet özetleri (5 cevapta bir ya da 15 dakikalık sessizlikten sonra) ve robotlar bitince gelen raporlar. İhtiyaçlar, aktiviteler ve oyalanmalar hiç model kullanmaz.", tags: "token uyanma özet rapor kendiliğinden arka plan" },
+  { category: "costs", q: "Daha az harcamak için ne yapabilirim?", a: "Uyanma aralığını uzat ya da uyanmayı kapat, özetleri daha seyrek yaptır; hepsi Ayarlar'da. Art arda 3 kez hata alan uyanma, yeniden denemeden önce 30 dakika bekler.", tags: "az harcama tasarruf uyanma kapat aralık özet" },
+  { category: "house", q: "Engram neden hemen cevap vermek yerine yürüyor?", a: "Araç, karakter eşyaya varınca çalışır; bu yüzden yürüyüş cevaba eklenir: çoğu zaman birkaç saniye, evin bir ucundan öbürüne en fazla yaklaşık 30 saniye. Yürüme hızı varsayılan 2 m/sn'dir (0,5-5). Işınlanmada her eşya değişimi 1 saniye sürer; hiçbir ekran görünmüyorsa hiçbir şey beklemez.", tags: "yürüme neden yavaş bekleme ışınlanma hız" },
+  { category: "house", q: "Robotlar nedir?", a: "Robotlar, BlackShard'ın agent_run ile başlattığı yardımcılardır. Robot odasındaki on yuvadan çıkarlar, fazlası alttaki depodan asansörle gelir. Engramla aynı eşyaları ve sırayı kullanırlar, ihtiyaçları yoktur. Bitince raporları yeşil kapsülle engrama uçar; her rapor en fazla bir kez iletilir ve panelde “Robotlar raporladı” yazar.", tags: "robot yardımcı agent_run yuva kapsül rapor asansör" },
+  { category: "house", q: "Bir ihtiyaç azalınca ne olur?", a: "Her ihtiyaç kendi süresinde 100'den 0'a iner; örneğin açlık 2, susuzluk 1 saatte. Engram sayıyı değil “Karnım acıktı” gibi bir cümleyi görür; sayılar yalnızca Ayarlar'da görünür. Bir ihtiyaç 10'un altına inince evren aktiviteyi kendisi başlatır, önce en düşüğü. Süreleri ve bu sınırı Ayarlar'dan değiştirebilirsin; 0 sınırı kapatır.", tags: "ihtiyaç açlık uyku azalır zorunlu sınır yemek" },
+  { category: "house", q: "Sessiz saatler nedir?", a: "Engramın sana kendiliğinden yazmadığı, senin yerel saatine göre belirlenen saatlerdir; varsayılan 22.00-09.00. Bu sırada yine uyanır ve araç kullanabilir, ama yazdıkları sana gösterilmez. Başlangıç ve bitiş aynıysa sessiz saat yoktur.", tags: "sessiz saat gece rahatsız etme uyanma" },
+  { category: "house", q: "Engram yaptığı şeyi neden yarıda bıraktı?", a: "Yeni bir mesaj, robot raporu ya da tetikleyici yemeği, uykuyu, sporu ve oyalanmayı hemen keser; su içme, duş, diş ve tuvalet önce biter. Kesilen uyku ve spor o ana kadarki kazancı korur, kesilen yemek hiçbir şey değiştirmez. Yarım kalan, sonraki uyanmada bir kez söylenir; devam edip etmeyeceğine engram karar verir.", tags: "yarım kesildi bıraktı aktivite uyku yemek" },
+  { category: "people", q: "Birden fazla kişi kullanabilir mi?", a: "Evet. Her kişi kendi BlackShard anahtarıyla girer ve kendi evrenini alır: beden, eşyalar, ihtiyaçlar, kayıtlar ve sohbetler. Evrenler birbirini görmez; aktivite kaydı ve sohbet geçmişi başkasının kaydını döndürmez. Öteki kişiler aynı ekranı tarayıcıdan açar; başka bir bilgisayardan ulaşmak için gereken ağ ve sertifika sana aittir.", tags: "birden fazla kişi aile paylaşım ayrı evren tarayıcı" },
+  { category: "people", q: "“BlackShard sohbetlerimi göster” ne yapar?", a: "BlackShard'da ya da telefonda yaptığın sohbetler de evrende bedenle görünür. Bir bağlantıda bunu tek bir evren açabilir; böylece iki beden aynı işi yapmaz.", tags: "blackshard sohbetlerimi göster telefon uygulama sohbet" },
+  { category: "people", q: "Birden fazla BlackShard profili bağlayabilir miyim?", a: "Evet. Her profil için bir bağlantı ekle; aynı sunucu her profile kendi gizli başlığıyla eklenir. Her profilin kişileri, işleri ve kayıtları ayrı kalır.", tags: "profil birden fazla bağlantı ayrı" },
+  { category: "app", q: "Uygulamayı kapatınca ne olur?", a: "Pencereyi kapatmak ekranı kapatır. Son ekran kapandıktan 30 saniye sonra evren kapanır: engram kriyo kapsülüne girer, süren aktivite kesilir, ihtiyaçlar donar. Sunucu menü çubuğundaki simgeyle çalışmayı sürdürür, böylece öteki kişilerin evreni açık kalır; simgenin menüsündeki Çık sunucuyu durdurur. Sunucu çalıştıkça bu arada BlackShard'da başlayan işler orada sürer ve aktivite kaydına yazılır.", tags: "kapat çık kriyo kapsül pencere menü çubuğu" },
+  { category: "app", q: "Bilgisayar uyurken engram yorulur mu?", a: "Hayır. Saat 60 saniyeden uzun durursa, örneğin bilgisayar uyuduğunda, aradaki süre kapalı sayılır: ihtiyaçlar azalmaz, kaçan uyanmalar telafi edilmez.", tags: "uyku bilgisayar kapak kapalı süre ihtiyaç" },
+  { category: "app", q: "Araç onayını evrenden verebilir miyim?", a: "Hayır. Bir araç onay isteyince eşyanın üstünde kilit yanar ve panelde beklediği yazar; onayı BlackShard'dan ya da telefonundan verirsin.", tags: "onay izin kilit araç bekliyor" },
+  { category: "app", q: "Mesajı düzenleyebilir ya da cevabı yeniden yazdırabilir miyim?", a: "Hayır, mesaj düzenleme ve cevabı yeniden yazdırma evrende yok. Cevabı durdurabilir, “Şimdi gönder” ile süren cevabı kesip yenisini yollayabilir, hata alan mesajı yeniden deneyebilir ve sohbetleri silebilirsin.", tags: "düzenle yeniden yaz durdur şimdi gönder yeniden dene" },
+];
+
+const tr: InfoCopy = {
+  title: "Engram World",
+  line: "Engramının evi: onu burada izler, onunla burada konuşursun.",
+  lead: "Tanıtım, kurulum rehberi, sık sorulan sorular ve kısayollar.",
+  tabsLabel: "Engram World hakkında",
+  tabs: { intro: "Tanıtım", guide: "Rehber", faq: "SSS", keys: "Kısayollar", about: "Hakkında" },
+  version: "Sürüm {v}",
+  intro: {
+    hero: {
+      kicker: "Engram World",
+      title: "Engramın burada bir bedenle yaşar",
+      body: "Engramın BlackShard'da bir araç kullanınca, izometrik bir uzay istasyonundaki karakteri o aracın eşyasına yürür, araç o an çalışır ve animasyonu oynar. İş yokken yer, uyur, yıkanır, spor yapar ve oyalanır. Sağdaki panelden onunla konuşursun.",
+    },
+    facts: {
+      rooms: { value: "11", label: "oda, kütüphaneden robot odasına" },
+      needs: { value: "7", label: "zamanla azalan ihtiyaç" },
+      bays: { value: "10", label: "robot yuvası; fazlası alttaki depodan çıkar" },
+      pastimes: { value: "29", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
+    },
+    flowSection: { kicker: "Nasıl çalışır", title: "Mesajından evin içinde bir yürüyüşe" },
+    flow: {
+      write: { title: "Sen yazarsın", body: "Sağdaki panelde, her sohbette olduğu gibi." },
+      think: { title: "BlackShard düşünür", body: "Mesajın BlackShard'ın API'sine gider, orada seçtiğin motor cevaplar." },
+      report: { title: "Adımlar bildirilir", body: "BlackShard her araç adımını çalıştırmadan önce evrene haber verir." },
+      walk: { title: "Engram yürür", body: "Karakter eşyaya yürür, araç varınca çalışır, cevap son animasyon bitince görünür." },
+    },
+    splitSection: {
+      kicker: "Engram World ve BlackShard",
+      title: "İki uygulama, tek engram",
+      body: "Engram World, BlackShard'ın yanında çalışan ayrı bir uygulamadır. Engrama bir beden ve bir ev verir; engramın aklı BlackShard'da kalır.",
+    },
+    world: {
+      title: "Engram World'ün kattıkları",
+      points: [
+        "Yürüyen bir beden ve her aracın kullanıldığı eşyalar",
+        "Yedi ihtiyaç, onları karşılayan aktiviteler ve oyalanmalar",
+        "Her aracın, ihtiyacın ve oyalanmanın yazıldığı aktivite kaydı",
+        "Kendi sohbetleri ve uzun sohbetleri hafızada tutan özetler",
+        "Arada bir kendiliğinden uyanıp yapacak bir şey araması",
+        "BlackShard'ın başlattığı yardımcılar için robotlar",
+      ],
+    },
+    blackshard: {
+      title: "BlackShard'da kalanlar",
+      points: [
+        "Modelin kendisi ve cevap veren motor",
+        "Kişilik ve asıl hafıza, yani engramın kendisi",
+        "Araç onayları: onları BlackShard'dan ya da telefonundan verirsin",
+        "Robotların ve tetikleyicilerin çalıştırılması",
+        "API anahtarları, sahipleri ve sınırları",
+      ],
+    },
+    principlesSection: { kicker: "İlkeler", title: "Üzerine kurulduğu üç ilke" },
+    principles: {
+      local: { title: "Bu bilgisayarda", body: "Evren sunucusu BlackShard'ın yanında çalışır ve varsayılan olarak yalnızca bu bilgisayarı dinler. Kayıtları burada, kendi veritabanında durur." },
+      own: { title: "Her evren kendine ait", body: "Kendi anahtarıyla giren her kişinin kendi evreni olur. Evrenler birbirinin kaydını da sohbetini de görmez." },
+      mind: { title: "Kendi modeli yok", body: "Evren hiçbir zaman model çalıştırmaz. Her cevap, uyanma ve özet, BlackShard'ın API'sine giden sıradan bir istektir." },
+    },
+  },
+  guide: {
+    step: "Adım {n}",
+    start: {
+      kicker: "Başlarken",
+      title: "Bir kez kur, beş adımda",
+      body: "Engram World bir BlackShard profiline bağlanır. Birden fazla profil kullanıyorsan adımları her profil için yinele.",
+    },
+    journey: {
+      connection: { title: "Bağlantı", body: "Engram World'de ekle, ayarı kopyala" },
+      server: { title: "API sunucusu", body: "BlackShard'ın sunucusunu aç, model seç" },
+      service: { title: "Servis", body: "Ayarı BlackShard'ın Araçlar'ına yapıştır" },
+      hooks: { title: "Adımlar", body: "İş ve araç adımlarını bildirmeyi aç" },
+      key: { title: "Anahtar", body: "Bir anahtar oluştur ve onunla gir" },
+    },
+    setupSection: {
+      kicker: "Adım adım",
+      title: "BlackShard'ı bağlamak",
+      body: "Kurulum ekranı her adımı birkaç saniyede bir denetler ve tamamlananı işaretler.",
+    },
+    setup: {
+      connection: {
+        title: "Bağlantıyı ekle",
+        body: "Engram World'de, ilk açılışta ya da Ayarlar → Bağlantılar'da.",
+        steps: ["Bağlantıya bir ad ver, örneğin Ev profili", "BlackShard API adresini değiştirmediysen http://127.0.0.1:7731 olarak bırak", "“Bağlantı ekle”ye bas", "“BlackShard için kopyala”ya bas"],
+        tip: "Gizli kısım yalnızca bir kez gösterilir. Kaybedersen Ayarlar → Bağlantılar'dan yenisini üret.",
+      },
+      server: {
+        title: "API sunucusunu aç",
+        body: "BlackShard evrene OpenAI uyumlu API'siyle cevap verir.",
+        steps: ["BlackShard'da Sohbet ayarları → API ve MCP'yi aç", "“Sunucuyu aç”a bas", "Model sekmesinden bir API modeli de seç"],
+        tip: "Evren, BlackShard'da hangi motoru seçtiysen onunla cevap verir: abonelikle Claude Code, Codex ya da Grok Build, bir API anahtarı ya da yerel model.",
+      },
+      service: {
+        title: "Servisi ekle",
+        body: "Evren, BlackShard'a sıradan bir dış MCP sunucusu olarak eklenir.",
+        steps: ["Sohbet ayarları → Araçlar → “Servis ekle”", "“JSON yapıştır”a geç ve kopyaladığını yapıştır", "“Çözümle”ye bas; adın Engram World, türün Uzak sunucu olduğunu gör", "“Kaydet”e bas"],
+        tip: "Adres http ile başlar; sunucu senin bilgisayarında çalıştığı için bu kabul edilir.",
+      },
+      hooks: {
+        title: "İş ve araç adımlarını bildir",
+        body: "Bu anahtar, karakterin engramın işleriyle birlikte hareket etmesini sağlar.",
+        steps: ["Araçlar sekmesindeki “Bağlı servisler” listesinde yeni Engram World kartını bul", "“İş ve araç adımlarını bildir”i aç", "“Aç” ile onayla"],
+        tip: "Kapalıyken sohbet, ihtiyaçlar ve oyalanmalar yine çalışır; araçlar canlanmaz ve panelde kurulum uyarısı çıkar. Adres değişirse bu izin kendiliğinden kapanır, yeniden aç.",
+      },
+      key: {
+        title: "Anahtar oluştur",
+        body: "Evrene BlackShard API anahtarıyla girilir; kullanıcı adı ya da parola yoktur.",
+        steps: ["API ve MCP sekmesinde Anahtarlar bölümünü aç ve “Anahtar oluştur”a bas", "Kendin için “Kime ait” boş kalabilir", "Başka biri için onu “Kime ait”ten seç; engram onu tanır ve ona kendi evrenini açar", "“Sohbetleri sakla” kapalı kalsın", "bsk_ ile başlayan anahtarın tamamını hemen kopyala"],
+        tip: "Anahtar yalnızca oluşturulduğu anda gösterilir. “Sohbetleri sakla” açık olursa evrendeki sohbetler BlackShard'da ikinci kez saklanır.",
+      },
+      signIn: {
+        title: "Gir",
+        body: "Bağlantıyı seç ve anahtarı yapıştır.",
+        steps: ["Birden fazla bağlantı varsa doğru olanı seç", "Anahtarı yapıştır ve “Gir”e bas", "Son kurulum adımı ilk işle kendiliğinden tamamlanır"],
+        tip: "Masaüstü uygulaması anahtarı sistem anahtarlığında saklar ve sonraki açılışta sessizce girer; tarayıcı yalnızca bu oturum boyunca tutar.",
+      },
+    },
+    houseSection: {
+      kicker: "Evin içinde",
+      title: "Engram evde ne yapar",
+      body: "Gördüğün her şey evren sunucusundan gelir; ekran yalnızca onu çizer.",
+    },
+    house: {
+      tools: {
+        title: "Araçlar ve eşyalar",
+        body: "BlackShard'ın her aracının bir eşyası vardır: hafıza aramaları anı küresi dolabında, web hacker istasyonunda, belgeler daktiloda.",
+        points: ["En yakın boş kopyaya yürür, araç varınca çalışır", "Yanan eşya kullanımdadır; kilit, BlackShard'da bir onayın beklediğini gösterir", "Her eşyadan dört kopya vardır; hepsi doluysa engram da robotlar da aynı sıraya girer", "Başka MCP sunucularının araçlarının hepsi plazma çekirdeğine gider"],
+      },
+      robots: {
+        title: "Robotlar",
+        body: "BlackShard agent_run ile bir yardımcı başlatınca bir robot yuvasından çıkar.",
+        points: ["Engram robot istasyonuna yalnızca agent_run için yürür", "On yuva vardır; fazlası alttaki depodan asansörle çıkar", "İşinin başlığı üstünde yazar, aynı eşyaları ve sırayı kullanır", "Raporu yeşil bir kapsülle döner; her rapor sana bir kez ulaşır"],
+      },
+      needs: {
+        title: "İhtiyaçlar ve aktiviteler",
+        body: "Açlık, susuzluk, uyku, temizlik, ağız temizliği, tuvalet ve hareket zamanla azalır.",
+        points: ["Engram her ihtiyaç için bir cümle görür, sayı görmez", "Onları kendisi de karşılayabilir, örneğin araştırmadan önce yemek yer", "Bir ihtiyaç 10'un altına inince evren aktiviteyi modele sormadan başlatır", "Yeni mesaj yemeği, uykuyu ve sporu keser; duş gibi kısa olanlar önce biter"],
+      },
+      leisure: {
+        title: "Oyalanmalar",
+        body: "Kahve, kitap, satranç, teleskop: hiçbir ihtiyacı değiştirmeyen 29 küçük an.",
+        points: ["İş yokken 1-3 dakikada bir, model çağırmadan birini seçer", "Kahve susuzluğu, atıştırma açlığı gidermez", "Gelen her iş oyalanmayı hemen keser", "Aktivite kaydı, istemezsen bunları gizler"],
+      },
+      wake: {
+        title: "Kendiliğinden uyanma",
+        body: "Engram arada bir kendiliğinden uyanır ve yapacak bir şey olup olmadığına bakar.",
+        points: ["Varsayılan olarak 5 dakikada bir; evren açıkken ve son 7 günde ona yazdıysan", "Yazdıkları, kendiliğinden yazdıklarının toplandığı ayrı bir sohbete düşer", "Sessiz saatlerde (varsayılan 22.00-09.00) çalışabilir ama yazdıkları sana gösterilmez", "Aralığı Ayarlar'dan değiştirir ya da kapatırsın"],
+      },
+      cryo: {
+        title: "Kriyo kapsülü",
+        body: "Açık ekran kalmayınca evren kapanır ve engram kriyo kapsülüne girer.",
+        points: ["Son ekran kapandıktan 30 saniye sonra kapanır", "İhtiyaçlar donar, kapsüldeyken hiçbiri azalmaz", "Bir ekran açılınca kapsülden çıkar; kaçan uyanmalar telafi edilmez", "Sunucu çalıştıkça işler BlackShard'da sürer ve aktivite kaydına yazılır"],
+      },
+    },
+    roomsSection: {
+      kicker: "Ev",
+      title: "On bir oda, tek istasyon",
+      body: "Yaklaşık 46 x 31 metrelik, tek katlı bir uzay istasyonu. Oda oda, engramın orada kullandığı eşyalarla.",
+    },
+    rooms: {
+      library: { name: "Kütüphane", body: "Hafızada arama, anı saklama ve kişiler" },
+      review: { name: "İnceleme", body: "Gelen dosyalar, belgeler, görseller ve kayıtlar" },
+      command: { name: "Komuta", body: "Kabuk, web, görevler, tetikleyiciler ve dış servisler" },
+      workshop: { name: "Atölye", body: "Yazı, plan, çizim ve şarkı" },
+      lab: { name: "Laboratuvar", body: "Kendi yüzüne, bedenine ve DNA'sına bakmak" },
+      meeting: { name: "Görüşme", body: "Obsidian Collective'teki engramlarla buluşmalar" },
+      salon: { name: "Salon", body: "Yemek, su ve oyalanmaların çoğu" },
+      bedroom: { name: "Yatak odası", body: "Uyku, kriyo kapsülü ve sakin oyalanmalar" },
+      bath: { name: "Banyo", body: "Duş, diş ve tuvalet" },
+      gym: { name: "Spor odası", body: "Hareket ihtiyacı; burada oyalanma yoktur" },
+      robots: { name: "Robotlar", body: "Yardımcıların yuvaları ve robot istasyonu" },
+    },
+    tipsSection: { kicker: "Bilmekte yarar var", title: "Küçük ama işe yarar" },
+    tips: {
+      around: { title: "Evde gezinmek", body: "Evi sürükleyerek kaydır, tekerlekle yakınlaş; çift tıklayınca kamera yeniden engramı takip eder." },
+      teleport: { title: "Yürüme ya da ışınlanma", body: "Ayarlar'da ışınlanmayı seçersen her eşya değişimi yürüyüş yerine 1 saniye sürer." },
+      hidden: { title: "Gizli ekran beklemez", body: "Hiçbir ekran görünmüyorsa araçlar beklemeden çalışır ve karakter doğrudan eşyaya konur." },
+      notify: { title: "Bildirimler", body: "Pencere görünmüyorken engramın kendiliğinden yazdığı mesaj, tetikleyici cevabı ve bekleyen onay bildirim olarak gelir." },
+      sound: { title: "Ses", body: "Mesaj gelince, onay beklerken ve robotlar raporlayınca hafif bir ses çalar. Ayarlar'dan kapatabilirsin." },
+      approve: { title: "Onaylar", body: "Araç onayını BlackShard'dan ya da telefonundan verirsin; evren yalnızca birinin beklediğini gösterir." },
+    },
+  },
+  faq: {
+    title: "Sıkça sorulan sorular",
+    lead: "Evrenin nasıl davrandığına dair kısa ve açık cevaplar.",
+    placeholder: "Sorularda ara",
+    searchLabel: "Sorularda ara",
+    categoriesLabel: "Kategoriler",
+    count: "{n} soru",
+    results: "{n} sonuç",
+    resultOne: "1 sonuç",
+    noResults: "Sonuç yok",
+    emptyTitle: "Eşleşen soru yok",
+    emptyBody: "Başka kelimeler dene ya da rehbere göz at.",
+    topMatch: "En iyi eşleşme",
+    notFoundTitle: "Aradığını bulamadın mı?",
+    notFoundBody: "Rehber kurulumu ve evi adım adım anlatır.",
+    toGuide: "Rehberi aç",
+    categories: { all: "Tümü", general: "Genel", setup: "Kurulum", privacy: "Gizlilik", costs: "Maliyet", house: "Evde", people: "Kişiler", app: "Uygulama" },
+    items: TR_FAQ,
+  },
+  keys: {
+    section: { kicker: "Klavye ve fare", title: "Fareye uzanmadan gezin", body: "Sohbette, pencerelerde ve evde en çok kullanılan hareketler." },
+    world: "Evde",
+    gestures: {
+      drag: { label: "Evi kaydır", key: "Sürükle" },
+      wheel: { label: "Yakınlaş ya da uzaklaş", key: "Tekerlek" },
+      double: { label: "Engramı yeniden takip et", key: "Çift tıkla" },
+    },
+    quick: "Bu listenin kısa hâli için istediğin yerde ? tuşuna bas.",
+  },
+  about: {
+    hero: { kicker: "Hakkında", body: "Engram World, BlackShard'daki engramına bir beden ve bir ev verir: işini yaparken izlersin, onunla konuşursun, ihtiyaçlarını ve günlerini görürsün." },
+    release: {
+      kicker: "Sürüm",
+      early: "Erken sürüm",
+      body: "Engram World, BlackShard ile birlikte geliştiriliyor. Yeni sürümler aynı depodan çıkar.",
+      runs: "Çalıştığı yer",
+      runsValue: "Masaüstü, tarayıcı",
+      licence: "Lisans",
+      price: "Fiyat",
+      free: "Ücretsiz",
+      source: "Kaynak kodu",
+      defaults: "Varsayılan adresler",
+      server: "Evren sunucusu",
+      api: "BlackShard API",
+    },
+    licence: {
+      title: "Lisans",
+      name: "Apache License 2.0",
+      body: "Engram World açık kaynaktır. Lisansın koşullarıyla, ticari amaçla da kullanabilir, değiştirebilir ve paylaşabilirsin.",
+      points: ["Her amaçla kullanabilirsin", "Kaynağı okuyabilir, değiştirebilir, üzerine kurabilirsin", "Lisansı ve notları koruyarak paylaşabilirsin"],
+      warranty: "Lisansta yazdığı gibi, hiçbir garanti olmadan sunulur.",
+      adapted: "Arayüzün bir kısmı BlackShard'ın tasarım kitinden, uyanma ve sohbet hafızası BlackShard'ın agent/proactive.rs ve agent/summary.rs kodundan uyarlandı; ikisi de Apache 2.0 lisanslıdır ve notları korunur.",
+      copyright: "© Ege Dogan Dursun",
+      link: "Lisans",
+      notice: "Notlar",
+    },
+    stack: {
+      title: "Üzerine kurulduğu",
+      body: "Engram World'ü mümkün kılan açık kaynak temeller.",
+      rows: [
+        ["Rust · axum · tokio", "Evren sunucusu"],
+        ["rmcp", "BlackShard ile MCP"],
+        ["SQLite · rusqlite", "Kayıtlar ve sohbetler"],
+        ["three.js", "İstasyon ve karakter"],
+        ["React", "Panel"],
+        ["Tauri 2", "Masaüstü uygulaması"],
+      ],
+    },
+    developer: { title: "Geliştirici", role: "BlackShard'ın ve Engram World'ün yaratıcısı", website: "Web sitesi", contact: "İletişim", repository: "Depo" },
+    notices: { title: "Apache 2.0 notları", body: "Lisansın istediği NOTICE metinleri, depodaki hâliyle.", ui: "Arayüz kiti", server: "Evren sunucusu", show: "Metni göster", hide: "Metni gizle" },
+  },
+};
+
+const EN_FAQ: FaqItem[] = [
+  { category: "general", q: "What is Engram World?", a: "Engram World is your engram's home: a separate app beside BlackShard where you watch your engram live and work, and talk to it. When the engram uses a tool, its character walks to that tool's item in an isometric space station, and the tool runs on arrival.", tags: "what is it purpose engram home station introduction" },
+  { category: "general", q: "How is it related to BlackShard?", a: "The world gives the engram a body and a home; its mind stays in BlackShard. The world runs no model, keeps no persona or real memory, gives no tool approvals and runs no robots or triggers; all of that stays in BlackShard. It adds the body, items, needs, pastimes, the activity log, its own conversations and summaries, and waking on its own.", tags: "blackshard difference relation model memory persona approval robot trigger" },
+  { category: "general", q: "Does it work while BlackShard is closed?", a: "No. Answers come from BlackShard's API. The world checks on BlackShard every 10 seconds; after 30 seconds without an answer, the worlds on that connection count as closed even with a screen open, and the panel says why.", tags: "closed offline no connection not answering check" },
+  { category: "setup", q: "What does “Report job and tool steps” do?", a: "With this permission BlackShard reports every job and tool step to the world; the character's walk, the tool running on arrival and the note the world gives the agent all depend on it. While it's off, chat, needs, urgent activities and pastimes still work, but tools don't animate and the panel shows a setup warning. If the address changes, it turns off by itself; turn it on again on the card.", tags: "hook report job tool steps permission switch warning" },
+  { category: "setup", q: "Do I have to fill in “Belongs to”?", a: "Not for yourself; it can stay empty. If someone else will sign in with their own key, choose them under “Belongs to”: the engram knows who it's talking to, and a new key given to the same person later opens the same world. With nobody chosen, the world stays tied to that key.", tags: "belongs to person key owner someone else" },
+  { category: "setup", q: "Why should “Keep conversations” stay off?", a: "The world keeps its own conversations. With it on, the same conversations would be stored a second time in BlackShard.", tags: "keep conversations key setting twice" },
+  { category: "setup", q: "I lost the secret header. What now?", a: "The secret part is shown only once. Make a new one in Settings → Connections. The old one stops working at once; enter the new one under “Headers” on the Engram World card in BlackShard.", tags: "secret header lost renew" },
+  { category: "privacy", q: "What does the world see?", a: "Only what BlackShard reports through the hook: which job started, which tool it used, the tool's input and result, and when the job ended; plus the conversations you have in the world. It never reads the engram's memory on its own; it reads only the profile's basic facts (name, gender and language) to dress the character and speak the right language.", tags: "privacy see read data memory profile tool result" },
+  { category: "privacy", q: "Where are my records kept?", a: "On this computer, in the world server's own database, created with access for your user only. Tool results contain private memory, so neither results nor keys are written to the log. Records don't expire by age; you can delete conversations and the activity log yourself. Deleting doesn't touch BlackShard's memory.", tags: "records database where delete log local" },
+  { category: "privacy", q: "Are my keys safe?", a: "API keys are stored encrypted with a key kept in the operating system's keychain. The desktop app keeps your key in the keychain; a browser keeps it for this session only. Your BlackShard profile password is never asked for.", tags: "key encryption security keychain password" },
+  { category: "privacy", q: "Does anything leave this computer?", a: "The world talks only to BlackShard. By default it listens only on 127.0.0.1; listening on another address is a setting and needs a TLS certificate.", tags: "leave internet network listen tls certificate remote" },
+  { category: "costs", q: "Does the world cost anything?", a: "The world itself is free and runs no model. Every answer, wake, summary and robot report is an ordinary request to BlackShard's API on the engine you chose there, so it uses that engine's tokens or subscription just like a chat in BlackShard.", tags: "cost price money tokens subscription" },
+  { category: "costs", q: "What uses tokens when I'm not writing?", a: "Waking on its own (every 5 minutes by default, only while the world is open and you wrote in the last 7 days), conversation summaries (after 5 answers or 15 minutes of quiet) and the reports that come when robots finish. Needs, activities and pastimes use no model at all.", tags: "tokens wake summary report background" },
+  { category: "costs", q: "How can I spend less?", a: "Lengthen the wake interval or turn waking off, and summarise less often; all of it is in Settings. A wake that fails three times in a row waits 30 minutes before trying again.", tags: "spend less save wake off interval summary" },
+  { category: "house", q: "Why does the engram walk instead of answering at once?", a: "A tool runs when the character reaches its item, so the walk is added to the answer: usually a few seconds, at most about 30 from one end of the house to the other. Walking speed is 2 m/s by default (0.5 to 5). With teleporting, each change of item takes 1 second, and when no screen is visible nothing waits at all.", tags: "walk why slow waiting teleport speed" },
+  { category: "house", q: "What are the robots?", a: "Robots are the helpers BlackShard starts with agent_run. They leave the ten bays in the robot room, and more come up from the store below on the lift. They use the same items and queues as the engram and have no needs. When one finishes, its report flies to the engram in a green capsule; each report is delivered at most once, and the panel says “The robots reported”.", tags: "robot helper agent_run bay capsule report lift" },
+  { category: "house", q: "What happens when a need runs low?", a: "Each need runs from 100 to 0 over its own time, such as hunger in 2 hours and thirst in 1. The engram sees a sentence like “I'm getting hungry”, never a number; numbers show only in Settings. When a need drops below 10, the world starts the activity itself, the lowest first. You can change the times and this threshold in Settings; 0 turns it off.", tags: "need hunger sleep runs down urgent threshold eat" },
+  { category: "house", q: "What are quiet hours?", a: "Hours, in your local time, when the engram doesn't write to you on its own: 22:00 to 09:00 by default. It still wakes and may use tools, but what it writes isn't shown to you. When start and end are the same, there are no quiet hours.", tags: "quiet hours night do not disturb wake" },
+  { category: "house", q: "Why did the engram stop what it was doing?", a: "A new message, a robot report or a trigger cuts a meal, sleep, exercise or a pastime at once; a drink, a shower, brushing and the toilet finish first. Cut sleep and exercise keep what they gained so far; a cut meal changes nothing. What was left unfinished is mentioned once at the next wake, and the engram decides whether to go back to it.", tags: "stopped cut unfinished activity sleep meal" },
+  { category: "people", q: "Can more than one person use it?", a: "Yes. Each person signs in with their own BlackShard key and gets their own world: body, items, needs, records and conversations. Worlds never see each other; the activity log and chat history never return another person's records. Other people open the same screen in a browser; reaching it from another computer needs a network and certificate you set up.", tags: "more than one person family share separate world browser" },
+  { category: "people", q: "What does “Show my BlackShard chats” do?", a: "Chats you have in BlackShard itself or on your phone also show in the world, with the body. Only one world per connection can turn this on, so two bodies never do the same job.", tags: "show my blackshard chats phone app chat" },
+  { category: "people", q: "Can I connect more than one BlackShard profile?", a: "Yes. Add one connection for each profile; the same server is added to every profile with its own secret header. Each profile's people, jobs and records stay apart.", tags: "profile more than one connection separate" },
+  { category: "app", q: "What happens when I close the app?", a: "Closing the window closes the screen. 30 seconds after the last screen closes, the world closes: the engram goes into the cryo capsule, the running activity stops and needs freeze. The server keeps running behind the menu bar icon, so other people's worlds stay open; Quit in that icon's menu stops it. While the server runs, jobs that start in BlackShard meanwhile keep running there and go into the activity log.", tags: "close quit cryo capsule window menu bar" },
+  { category: "app", q: "Does the engram get tired while the computer sleeps?", a: "No. If the clock stops for more than 60 seconds, as when the computer sleeps, that time counts as closed: needs don't run down and missed wakes aren't made up.", tags: "sleep computer lid closed time need" },
+  { category: "app", q: "Can I approve tools in the world?", a: "No. When a tool asks for approval, a lock lights above its item and the panel says it's waiting; you approve it in BlackShard or on your phone.", tags: "approval permission lock tool waiting" },
+  { category: "app", q: "Can I edit a message or have an answer rewritten?", a: "No; editing messages and rewriting answers aren't part of the world. You can stop an answer, use “Send now” to cut the running answer and send a new message, retry a message that failed and delete conversations.", tags: "edit rewrite regenerate stop send now retry" },
+];
+
+const en: InfoCopy = {
+  title: "Engram World",
+  line: "Your engram's home, where you watch them and talk to them.",
+  lead: "An introduction, the setup guide, frequent questions and shortcuts.",
+  tabsLabel: "About Engram World",
+  tabs: { intro: "Introduction", guide: "Guide", faq: "FAQ", keys: "Shortcuts", about: "About" },
+  version: "Version {v}",
+  intro: {
+    hero: {
+      kicker: "Engram World",
+      title: "Here your engram lives in a body",
+      body: "When your engram uses a tool in BlackShard, its character walks to that tool's item in an isometric space station, the tool runs on arrival and its animation plays. With no work to do, it eats, sleeps, washes, exercises and passes the time. You talk to it in the panel on the right.",
+    },
+    facts: {
+      rooms: { value: "11", label: "rooms, from the library to the robot room" },
+      needs: { value: "7", label: "needs that run down over time" },
+      bays: { value: "10", label: "robot bays; more come up from the store below" },
+      pastimes: { value: "29", label: "pastimes that touch no need" },
+    },
+    flowSection: { kicker: "How it works", title: "From your message to a walk across the house" },
+    flow: {
+      write: { title: "You write", body: "In the panel on the right, as in any chat." },
+      think: { title: "BlackShard thinks", body: "Your message goes to BlackShard's API and the engine you chose there answers." },
+      report: { title: "Steps are reported", body: "BlackShard tells the world about each tool step before it runs." },
+      walk: { title: "The engram walks", body: "The character walks to the item, the tool runs on arrival, and the answer shows when the last animation ends." },
+    },
+    splitSection: {
+      kicker: "Engram World and BlackShard",
+      title: "Two apps, one engram",
+      body: "Engram World is a separate app that runs beside BlackShard. It gives the engram a body and a home; the engram's mind stays in BlackShard.",
+    },
+    world: {
+      title: "What Engram World adds",
+      points: [
+        "A body that walks, and the items each tool is used at",
+        "Seven needs, the activities that meet them, and pastimes",
+        "An activity log of every tool, need and pastime",
+        "Its own conversations, with summaries that keep long chats in memory",
+        "Waking on its own now and then to look for something to do",
+        "Robots for the helpers BlackShard starts",
+      ],
+    },
+    blackshard: {
+      title: "What stays in BlackShard",
+      points: [
+        "The model and the engine that answers",
+        "The persona and the real memory: the engram itself",
+        "Tool approvals: you give them in BlackShard or on your phone",
+        "Running the robots and triggers",
+        "API keys, who they belong to and their limits",
+      ],
+    },
+    principlesSection: { kicker: "Principles", title: "The three principles it is built on" },
+    principles: {
+      local: { title: "On this computer", body: "The world server runs beside BlackShard and by default listens only on this computer. Its records stay here, in its own database." },
+      own: { title: "Each world is its own", body: "Everyone who signs in with their own key gets their own world. Worlds never see each other's records or conversations." },
+      mind: { title: "No model of its own", body: "The world never runs a model. Every answer, wake and summary is an ordinary request to BlackShard's API." },
+    },
+  },
+  guide: {
+    step: "Step {n}",
+    start: {
+      kicker: "Getting started",
+      title: "Set up once, in five steps",
+      body: "Engram World connects to one BlackShard profile. If you use more than one profile, repeat the steps for each.",
+    },
+    journey: {
+      connection: { title: "Connection", body: "Add it in Engram World and copy the setting" },
+      server: { title: "API server", body: "Turn on BlackShard's server and pick a model" },
+      service: { title: "Service", body: "Paste the setting into BlackShard's Tools" },
+      hooks: { title: "Steps", body: "Turn on reporting job and tool steps" },
+      key: { title: "Key", body: "Create a key and sign in with it" },
+    },
+    setupSection: {
+      kicker: "Step by step",
+      title: "Connecting BlackShard",
+      body: "The setup screen checks each step every few seconds and ticks it once it's done.",
+    },
+    setup: {
+      connection: {
+        title: "Add the connection",
+        body: "In Engram World, on first run or in Settings → Connections.",
+        steps: ["Give the connection a name, such as Home profile", "Leave the BlackShard API address at http://127.0.0.1:7731 unless you changed it", "Click “Add connection”", "Click “Copy for BlackShard”"],
+        tip: "The secret part is shown only once. If you lose it, make a new one in Settings → Connections.",
+      },
+      server: {
+        title: "Turn on the API server",
+        body: "BlackShard answers the world through its OpenAI-compatible API.",
+        steps: ["In BlackShard, open Chat settings → API & MCP", "Click “Turn on the server”", "In the Model tab, also pick an API model"],
+        tip: "The world answers with whichever engine you chose in BlackShard: a Claude Code, Codex or Grok Build subscription, an API key or a local model.",
+      },
+      service: {
+        title: "Add the service",
+        body: "The world joins BlackShard as an ordinary outside MCP server.",
+        steps: ["Chat settings → Tools → “Add service”", "Switch to “Paste JSON” and paste what you copied", "Click “Parse” and check that the name is Engram World and the type is Remote server", "Click “Save”"],
+        tip: "The address starts with http; that's accepted because the server runs on your computer.",
+      },
+      hooks: {
+        title: "Report job and tool steps",
+        body: "This switch lets the character move along with the engram's work.",
+        steps: ["Find the new Engram World card in the “Connected services” list in the Tools tab", "Turn on “Report job and tool steps”", "Confirm with “Turn on”"],
+        tip: "While it's off, chat, needs and pastimes still work; tools don't animate and the panel shows a setup warning. If the address changes, it turns off by itself; turn it on again.",
+      },
+      key: {
+        title: "Create a key",
+        body: "You sign in to the world with a BlackShard API key; there are no user names or passwords.",
+        steps: ["In the API & MCP tab, open Keys and click “Create key”", "For yourself, “Belongs to” can stay empty", "For someone else, choose them under “Belongs to”; the engram recognises them and opens their own world", "Leave “Keep conversations” off", "Copy the whole key starting with bsk_ right away"],
+        tip: "The key is shown only when it's created. With “Keep conversations” on, the world's conversations would be stored a second time in BlackShard.",
+      },
+      signIn: {
+        title: "Sign in",
+        body: "Choose the connection and paste the key.",
+        steps: ["If there is more than one connection, choose the right one", "Paste the key and click “Sign in”", "The last setup step completes itself with the first job"],
+        tip: "The desktop app keeps the key in the system keychain and signs in quietly next time; a browser keeps it for this session only.",
+      },
+    },
+    houseSection: {
+      kicker: "In the house",
+      title: "What the engram does at home",
+      body: "Everything you see comes from the world server; the screen only draws it.",
+    },
+    house: {
+      tools: {
+        title: "Tools and items",
+        body: "Every BlackShard tool has an item: memory searches at the orb cabinet, the web at the hacker station, documents at the typewriter.",
+        points: ["It walks to the nearest free copy, and the tool runs on arrival", "A lit item is in use; a lock means an approval is waiting in BlackShard", "There are four copies of each item; when all are busy, the engram and robots join the same queue", "Tools of other MCP servers all go to the plasma core"],
+      },
+      robots: {
+        title: "Robots",
+        body: "When BlackShard starts a helper with agent_run, a robot leaves its bay.",
+        points: ["The engram walks to the robot station only for agent_run", "There are ten bays; more robots come up from the store below on the lift", "Its job title shows above it, and it uses the same items and queues", "Its report comes back in a green capsule; each report reaches you once"],
+      },
+      needs: {
+        title: "Needs and activities",
+        body: "Hunger, thirst, sleep, cleanliness, oral care, toilet and movement run down over time.",
+        points: ["The engram sees a sentence for each need, never a number", "It can meet them itself, such as eating before some research", "When a need drops below 10, the world starts the activity without asking the model", "A new message cuts a meal, sleep or exercise; short ones like a shower finish first"],
+      },
+      leisure: {
+        title: "Pastimes",
+        body: "Coffee, a book, chess, the telescope: 29 small moments that change no need.",
+        points: ["With no job, it picks one every 1 to 3 minutes without a model", "Coffee doesn't quench thirst and a snack doesn't ease hunger", "Any job cuts a pastime at once", "The activity log hides these unless you ask for them"],
+      },
+      wake: {
+        title: "Waking on its own",
+        body: "Now and then the engram wakes by itself and looks for something to do.",
+        points: ["Every 5 minutes by default, while the world is open and you wrote to it in the last 7 days", "What it writes lands in a separate conversation of things it wrote on its own", "In quiet hours (22:00 to 09:00 by default) it may work, but its words aren't shown to you", "Change the interval or turn it off in Settings"],
+      },
+      cryo: {
+        title: "The cryo capsule",
+        body: "When no screen is left open, the world closes and the engram goes into the cryo capsule.",
+        points: ["It closes 30 seconds after the last screen", "Needs freeze; none of them run down in the capsule", "Opening a screen brings it out; missed wakes aren't made up", "While the server runs, jobs keep running in BlackShard and go into the activity log"],
+      },
+    },
+    roomsSection: {
+      kicker: "The house",
+      title: "Eleven rooms, one station",
+      body: "A single-storey space station of about 46 by 31 metres. Room by room, with the items the engram uses there.",
+    },
+    rooms: {
+      library: { name: "Library", body: "Searching memory, saving memories and people" },
+      review: { name: "Review", body: "Received files, documents, images and recordings" },
+      command: { name: "Command", body: "Shell, web, tasks, triggers and outside services" },
+      workshop: { name: "Workshop", body: "Writing, plans, drawing and songs" },
+      lab: { name: "Laboratory", body: "Looking at its own face, body and DNA" },
+      meeting: { name: "Meeting", body: "Meetings with engrams on Obsidian Collective" },
+      salon: { name: "Lounge", body: "Food, water and most pastimes" },
+      bedroom: { name: "Bedroom", body: "Sleep, the cryo capsule and quiet pastimes" },
+      bath: { name: "Bathroom", body: "Shower, teeth and toilet" },
+      gym: { name: "Gym", body: "The movement need; there are no pastimes here" },
+      robots: { name: "Robots", body: "The helpers' bays and the robot station" },
+    },
+    tipsSection: { kicker: "Worth knowing", title: "Small things that help" },
+    tips: {
+      around: { title: "Getting around", body: "Drag the house to move and scroll to zoom; double-click and the camera follows the engram again." },
+      teleport: { title: "Walk or teleport", body: "Choose teleporting in Settings and each change of item takes 1 second instead of a walk." },
+      hidden: { title: "A hidden screen never waits", body: "If no screen is visible, tools run without waiting and the character is placed straight at the item." },
+      notify: { title: "Notifications", body: "While the window isn't visible, a message the engram wrote on its own, a trigger's answer and a waiting approval arrive as notifications." },
+      sound: { title: "Sound", body: "A soft sound plays when a message arrives, an approval waits or the robots report. You can turn it off in Settings." },
+      approve: { title: "Approvals", body: "You approve tools in BlackShard or on your phone; the world only shows that one is waiting." },
+    },
+  },
+  faq: {
+    title: "Frequently asked questions",
+    lead: "Short, plain answers about how the world behaves.",
+    placeholder: "Search the questions",
+    searchLabel: "Search the questions",
+    categoriesLabel: "Categories",
+    count: "{n} questions",
+    results: "{n} results",
+    resultOne: "1 result",
+    noResults: "No results",
+    emptyTitle: "No question matches",
+    emptyBody: "Try other words, or look through the guide.",
+    topMatch: "Best match",
+    notFoundTitle: "Didn't find it?",
+    notFoundBody: "The guide walks through setup and the house step by step.",
+    toGuide: "Open the guide",
+    categories: { all: "All", general: "General", setup: "Setup", privacy: "Privacy", costs: "Costs", house: "In the house", people: "People", app: "The app" },
+    items: EN_FAQ,
+  },
+  keys: {
+    section: { kicker: "Keyboard and mouse", title: "Get around without reaching for the mouse", body: "The moves you'll use most in the chat, the windows and the house." },
+    world: "In the house",
+    gestures: {
+      drag: { label: "Move around the house", key: "Drag" },
+      wheel: { label: "Zoom in or out", key: "Scroll" },
+      double: { label: "Follow the engram again", key: "Double-click" },
+    },
+    quick: "Press ? anywhere for a short version of this list.",
+  },
+  about: {
+    hero: { kicker: "About", body: "Engram World gives your BlackShard engram a body and a home: you watch it work, talk to it, and see its needs and its days." },
+    release: {
+      kicker: "Release",
+      early: "Early release",
+      body: "Engram World is developed alongside BlackShard. New versions come from the same repository.",
+      runs: "Runs on",
+      runsValue: "Desktop, browser",
+      licence: "Licence",
+      price: "Price",
+      free: "Free",
+      source: "Source code",
+      defaults: "Default addresses",
+      server: "World server",
+      api: "BlackShard API",
+    },
+    licence: {
+      title: "Licence",
+      name: "Apache License 2.0",
+      body: "Engram World is open source. Under the terms of the licence you may use, change and share it, commercially too.",
+      points: ["Use it for any purpose", "Read, change and build on the source", "Share it, keeping the licence and the notices"],
+      warranty: "As the licence says, it comes without any warranty.",
+      adapted: "Parts of the interface are adapted from BlackShard's design kit, and waking and conversation memory adapt BlackShard's agent/proactive.rs and agent/summary.rs; both are under Apache 2.0 and their notices are kept.",
+      copyright: "© Ege Dogan Dursun",
+      link: "Licence",
+      notice: "Notices",
+    },
+    stack: {
+      title: "Built on",
+      body: "The open-source foundations that make Engram World possible.",
+      rows: [
+        ["Rust · axum · tokio", "World server"],
+        ["rmcp", "MCP with BlackShard"],
+        ["SQLite · rusqlite", "Records and conversations"],
+        ["three.js", "The station and the character"],
+        ["React", "Panel"],
+        ["Tauri 2", "Desktop app"],
+      ],
+    },
+    developer: { title: "Developer", role: "Creator of BlackShard and Engram World", website: "Website", contact: "Contact", repository: "Repository" },
+    notices: { title: "Apache 2.0 notices", body: "The NOTICE texts the licence asks for, as they are in the repository.", ui: "Interface kit", server: "World server", show: "Show the text", hide: "Hide the text" },
+  },
+};
+
+export const INFO: Record<Lang, InfoCopy> = { tr, en };
+
+export function fill(text: string, vars: Record<string, string | number>): string {
+  return Object.entries(vars).reduce((s, [k, v]) => s.replace(`{${k}}`, String(v)), text);
+}
