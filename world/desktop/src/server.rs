@@ -75,8 +75,14 @@ pub struct Server {
     awake: Option<Awake>,
 }
 
+#[allow(deprecated)]
+pub fn tls() {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+}
+
 impl Server {
     pub fn start(place: &Place, vault: &dyn Vault, log: Arc<dyn Sink>, screen: impl FnOnce(SocketAddr) -> Router) -> Result<Server, Failure> {
+        tls();
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .thread_name("engram-world-server")
             .enable_all()

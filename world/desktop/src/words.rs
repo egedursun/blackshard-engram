@@ -34,6 +34,41 @@ impl Lang {
         }
     }
 
+    pub fn update_title(self) -> &'static str {
+        match self {
+            Lang::Tr => "Engram World güncellemesi hazır",
+            Lang::En => "An Engram World update is ready",
+        }
+    }
+
+    pub fn update_body(self, version: &str, current: &str) -> String {
+        match self {
+            Lang::Tr => format!("Engram World {version} hazır (şu an {current}). Kurulunca uygulama yeniden başlar; sunucu kısa bir süre durur, evren kapanıp yeniden açılır."),
+            Lang::En => format!("Engram World {version} is ready (you have {current}). Installing restarts the app; the server stops for a moment and the world closes and opens again."),
+        }
+    }
+
+    pub fn update_install(self) -> &'static str {
+        match self {
+            Lang::Tr => "Kur ve yeniden başlat",
+            Lang::En => "Install and restart",
+        }
+    }
+
+    pub fn update_later(self) -> &'static str {
+        match self {
+            Lang::Tr => "Sonra",
+            Lang::En => "Later",
+        }
+    }
+
+    pub fn update_failed(self, detail: &str) -> String {
+        match self {
+            Lang::Tr => format!("Güncelleme kurulamadı. Engram World olduğu gibi çalışmaya devam ediyor.\n{detail}"),
+            Lang::En => format!("The update could not be installed. Engram World keeps running as it is.\n{detail}"),
+        }
+    }
+
     pub fn saved(self, name: &str) -> String {
         match self {
             Lang::Tr => format!("\u{201c}{name}\u{201d} İndirilenler klasörüne kaydedildi."),

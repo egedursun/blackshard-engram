@@ -1,0 +1,251 @@
+name: World release
+
+on:
+  push:
+    tags: ["world-v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: world-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  MACOSX_DEPLOYMENT_TARGET: "13.4"
+  PUBLISH: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/world-v') }}
+  LATEST_TAG: world-latest
+  ENGRAM_WORLD_UPDATE_URL: https://github.com/${{ github.repository }}/releases/download/world-latest/latest.json
+  ENGRAM_WORLD_UPDATER_PUBKEY: ${{ vars.ENGRAM_WORLD_UPDATER_PUBKEY }}
+
+permissions:
+  contents: write
+
+jobs:
+  prepare:
+    name: ${{ github.event_name == 'push' && 'Create the draft World release' || 'Check the World release (nothing is published)' }}
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Read the World version
+        id: version
+        shell: bash
+        run: |
+          version="$(node -p "require('./world/package.json').version")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=world-v$version" >> "$GITHUB_OUTPUT"
+
+      - name: Check that the tag matches the World version
+        if: env.PUBLISH == 'true'
+        shell: bash
+        run: |
+          if [ "${GITHUB_REF_NAME}" != "${{ steps.version.outputs.tag }}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match world/package.json version ${{ steps.version.outputs.version }}."
+            exit 1
+          fi
+
+      - name: Check that updates can be signed and checked
+        if: env.PUBLISH == 'true'
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.ENGRAM_WORLD_UPDATER_PRIVATE_KEY }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ] || [ -z "$ENGRAM_WORLD_UPDATER_PUBKEY" ]; then
+            echo "::error::Set the ENGRAM_WORLD_UPDATER_PRIVATE_KEY and ENGRAM_WORLD_UPDATER_PRIVATE_KEY_PASSWORD secrets and the ENGRAM_WORLD_UPDATER_PUBKEY variable; World releases carry signed update packages."
+            exit 1
+          fi
+
+      - name: Create or reuse the draft release, never marked latest
+        if: env.PUBLISH == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --draft --latest=false --verify-tag \
+              --title "Engram World ${{ steps.version.outputs.version }}" \
+              --notes "Engram World ${{ steps.version.outputs.version }}. The app updates itself from the World update feed."
+          fi
+
+  build:
+    name: Build World (${{ matrix.name }})
+    needs: prepare
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS (Apple Silicon)
+            os: macos-latest
+            target: aarch64-apple-darwin
+          - name: Linux (x64)
+            os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+          - name: Windows (x64)
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+    env:
+      BUNDLE: world/desktop/target/${{ matrix.target }}/release/bundle
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: world/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: world/desktop
+          key: ${{ matrix.target }}
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev libdbus-1-dev pkg-config patchelf rpm
+
+      - name: Enable macOS signing and notarization when certificates are configured
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -n "$APPLE_CERTIFICATE" ]; then
+            for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+              echo "$name=${!name}" >> "$GITHUB_ENV"
+            done
+          elif [ "$PUBLISH" = "true" ]; then
+            echo "::error::Set the Apple secrets (APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY, APPLE_ID, APPLE_PASSWORD, APPLE_TEAM_ID); published World builds are signed and notarized."
+            exit 1
+          else
+            echo "No Apple certificate configured; this check builds an ad-hoc signed app."
+          fi
+
+      - name: Sign update packages when the updater key is configured
+        shell: bash
+        env:
+          KEY: ${{ secrets.ENGRAM_WORLD_UPDATER_PRIVATE_KEY }}
+          PASSWORD: ${{ secrets.ENGRAM_WORLD_UPDATER_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEY" ]; then
+            {
+              echo "TAURI_SIGNING_PRIVATE_KEY<<WORLD_KEY_END"
+              echo "$KEY"
+              echo "WORLD_KEY_END"
+              echo "TAURI_SIGNING_PRIVATE_KEY_PASSWORD=$PASSWORD"
+            } >> "$GITHUB_ENV"
+          else
+            echo "No updater signing key; building without update packages."
+          fi
+
+      - name: Install the screen's packages
+        working-directory: world
+        run: npm ci --no-audit --no-fund
+
+      - name: Build, sign and bundle
+        working-directory: world
+        run: npm run desktop:release -- --target ${{ matrix.target }}
+
+      - name: Notarize and staple the disk image
+        if: runner.os == 'macOS' && env.APPLE_ID != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          for dmg in "$BUNDLE"/dmg/*.dmg; do
+            xcrun notarytool submit "$dmg" --apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait
+            xcrun stapler staple "$dmg"
+            xcrun stapler validate "$dmg"
+          done
+
+      - name: Check the signature and the notarization ticket of the app
+        if: runner.os == 'macOS' && env.APPLE_ID != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="$BUNDLE/macos/Engram World.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          xcrun stapler validate "$app"
+          spctl --assess --type execute --verbose=4 "$app"
+
+      - name: Keep the build outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: world-${{ matrix.target }}
+          if-no-files-found: error
+          path: |
+            ${{ env.BUNDLE }}/macos/*.app.tar.gz
+            ${{ env.BUNDLE }}/macos/*.app.tar.gz.sig
+            ${{ env.BUNDLE }}/dmg/*.dmg
+            ${{ env.BUNDLE }}/appimage/*.AppImage
+            ${{ env.BUNDLE }}/appimage/*.AppImage.sig
+            ${{ env.BUNDLE }}/deb/*.deb
+            ${{ env.BUNDLE }}/rpm/*.rpm
+            ${{ env.BUNDLE }}/nsis/*-setup.exe
+            ${{ env.BUNDLE }}/nsis/*-setup.exe.sig
+            ${{ env.BUNDLE }}/msi/*.msi
+
+  publish:
+    name: Publish the World release and its update feed
+    needs: [prepare, build]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/world-v')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: outputs
+          pattern: world-*
+
+      - name: Write latest.json from the signed packages of every platform
+        run: |
+          node world/desktop/release/manifest.mjs \
+            --version "${{ needs.prepare.outputs.version }}" \
+            --tag "${{ needs.prepare.outputs.tag }}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --dir outputs \
+            --out latest.json \
+            --require darwin-aarch64,linux-x86_64,windows-x86_64
+          cat latest.json
+
+      - name: Upload the installers and publish the release, never marked latest
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          set -euo pipefail
+          find outputs -type f ! -name "*.sig" -print0 | xargs -0 gh release upload "$TAG" --clobber
+          gh release upload "$TAG" latest.json --clobber
+          gh release edit "$TAG" --draft=false --latest=false
+
+      - name: Point the World update feed at this release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$LATEST_TAG" > /dev/null 2>&1; then
+            gh release create "$LATEST_TAG" --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "Engram World update feed" \
+              --notes "The Engram World app reads latest.json from this release to find its updates. Installers are on the world-v* releases."
+          fi
+          gh release upload "$LATEST_TAG" latest.json --clobber
+          gh release edit "$LATEST_TAG" --prerelease --latest=false

@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Engram World",
-  "mainBinaryName": "engram-world-desktop",
+  "mainBinaryName": "engram-world",
   "version": "../package.json",
   "identifier": "com.blackshard.world",
   "build": {
@@ -45,8 +45,58 @@
     "publisher": "Ege Dogan Dursun",
     "copyright": "Copyright © 2026 Ege Dogan Dursun. Licensed under the Apache License 2.0.",
     "license": "Apache-2.0",
-    "macOS": {
-      "minimumSystemVersion": "13.4"
+    "longDescription": "Engram World is the isometric station where a BlackShard engram lives and works. The app runs the world server on this computer and shows the world in a window; other people on the same computer open it in a browser.",
+    "homepage": "https://egedursun.github.io/blackshard-engram",
+    "resources": {
+      "../../LICENSE": "licenses/LICENSE",
+      "NOTICE": "licenses/NOTICE",
+      "../server/NOTICE": "licenses/SERVER-NOTICE",
+      "../src/ui/NOTICE": "licenses/SCREEN-NOTICE"
+    },
+    "windows": {
+      "nsis": {
+        "languages": [
+          "English",
+          "Turkish"
+        ],
+        "displayLanguageSelector": true,
+        "installMode": "currentUser"
+      },
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      }
+    },
+    "linux": {
+      "deb": {
+        "section": "utils",
+        "depends": [
+          "libc6 (>= 2.39)",
+          "libwebkit2gtk-4.1-0",
+          "libgtk-3-0",
+          "libayatana-appindicator3-1"
+        ]
+      },
+      "rpm": {
+        "depends": [
+          "glibc >= 2.39",
+          "webkit2gtk4.1",
+          "gtk3",
+          "libayatana-appindicator-gtk3"
+        ]
+      },
+      "appimage": {
+        "bundleMediaFramework": false
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "passive"
+      }
     }
   }
 }
