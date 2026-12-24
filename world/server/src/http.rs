@@ -449,11 +449,17 @@ async fn screen(State(app): State<Arc<App>>, headers: HeaderMap, upgrade: WebSoc
         Ok(found) => found,
         Err(refused) => return refused,
     };
+    let (tx, rx) = tokio::sync::mpsc::channel::<String>(app.rules.screen_queue);
+    let Some(id) = app.attach(&token, tx) else {
+        return failure(Code::NotSignedIn);
+    };
+    let left = Arc::clone(&app);
     let most = app.rules.screen_message_bytes;
     upgrade
         .max_message_size(most)
         .max_frame_size(most)
-        .on_upgrade(move |socket| crate::app::off_worker(crate::screen::run(app, token, socket)))
+        .on_failed_upgrade(move |_| left.screen_left(id))
+        .on_upgrade(move |socket| crate::app::off_worker(crate::screen::run(app, token, socket, id, rx)))
 }
 
 async fn health(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
