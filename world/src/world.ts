@@ -119,7 +119,15 @@ export function buildWorld(hider: Hider | null): World {
         r.setEyes(1);
         group.add(r.root);
       });
+      const people = [1, 0.5].map((o, i) => {
+        const r = buildRig(lookFor(look ?? "male"));
+        r.root.position.set(at.x - 1 - i, ROBOT_POOL.under, at.y);
+        r.setOpacity(o);
+        group.add(r.root);
+        return r;
+      });
       return () => {
+        for (const r of people) group.remove(r.root);
         for (const r of rigs) {
           group.remove(r.root);
           if (spare.length < ROBOT_POOL.keep) spare.push(r);

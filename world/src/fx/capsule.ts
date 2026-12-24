@@ -73,6 +73,12 @@ function arcPoint(a: THREE.Vector3, b: THREE.Vector3, k: number): THREE.Vector3 
 
 type Pod = { group: THREE.Group; body: THREE.Group; left: THREE.Mesh; right: THREE.Mesh; band: THREE.Mesh; flash: THREE.Mesh; trail: THREE.Mesh[]; color: string };
 
+export function warmCapsule(color: string): THREE.Group {
+  const p = pod(color);
+  p.group.traverse((o) => (o.visible = true));
+  return p.group;
+}
+
 function pod(color: string): Pod {
   const group = new THREE.Group();
   group.name = "fx.capsule";

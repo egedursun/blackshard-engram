@@ -354,6 +354,19 @@ function alpha(g: THREE.Object3D, a: number): void {
   });
 }
 
+export function warmMarks(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = "marks.warm";
+  for (const make of Object.values(BUILD)) {
+    if (!make) continue;
+    const b = make();
+    layered(b.group);
+    b.group.traverse((o) => (o.visible = true));
+    group.add(b.group);
+  }
+  return group;
+}
+
 function layered(g: THREE.Object3D): void {
   let i = 0;
   g.traverse((o) => {
