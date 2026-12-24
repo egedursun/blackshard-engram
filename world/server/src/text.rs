@@ -50,6 +50,7 @@ pub enum Code {
     NoteHeader,
     SummaryHeader,
     NoteSummaries,
+    NoteRooms,
     Showed,
     ChatRetrying,
     WorldNotOpen,
@@ -221,6 +222,7 @@ fn words(code: Code) -> (&'static str, &'static str) {
             "What you remember from the earlier part of this conversation",
         ),
         Code::NoteSummaries => ("Kişinin öteki sohbetlerinden son özetler:", "The latest summaries from the person's other conversations:"),
+        Code::NoteRooms => ("Bu sohbetten açtığın Obsidian Collective odaları; aynı odaya yazmak için room_id ile engram_room_ask kullan:", "Obsidian Collective rooms you opened from this conversation; to write to the same room, use engram_room_ask with its room_id:"),
         Code::Showed => ("gösterdi", "showed"),
         Code::ChatRetrying => ("BlackShard şu an cevap veremedi, yeniden denenecek.", "BlackShard couldn't answer just now; it will be tried again."),
         Code::WorldNotOpen => ("Bu kişinin evreni açık değil.", "This person's world is not open."),
@@ -705,7 +707,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 79] = [
+    const ALL: [Code; 80] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -748,6 +750,7 @@ mod tests {
         Code::NoteHeader,
         Code::SummaryHeader,
         Code::NoteSummaries,
+        Code::NoteRooms,
         Code::Showed,
         Code::ChatRetrying,
         Code::WorldNotOpen,

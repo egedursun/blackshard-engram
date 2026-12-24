@@ -4,7 +4,7 @@ import { blend, solve, toRoot, toWorld, type Frame, type Solved } from "./frame"
 import { IN_PLACE } from "./ekb";
 import { move } from "./kits";
 import { footPlants, pathOf, pathTrack, standing, walkAlong } from "./kits/kit";
-import type { Ctx, FxState, MoveDef, Origin, Phase, Spot } from "./kits/types";
+import type { Ctx, FxState, MoveDef, Origin, Phase, Seats, Spot } from "./kits/types";
 import { playAt, playEnd, type Play } from "./play";
 import { smooth } from "./sequence";
 import { trapezoid, trapezoidSpeed } from "./gait";
@@ -24,7 +24,7 @@ export const MIN_WALK = 0.2;
 export type ActorEvent =
   | { type: "place"; at: number; x: number; y: number; heading: number }
   | { type: "actor_move"; start: number; duration: number; path: Point[]; teleport?: boolean; hold?: number }
-  | { type: "animation_start"; start: number; animation: string; item: string | null }
+  | { type: "animation_start"; start: number; animation: string; item: string | null; seats?: Seats | null }
   | { type: "animation_stop"; at: number; animation: string; cut?: boolean };
 
 export type ItemFx = { id: string } & FxState;
@@ -183,7 +183,7 @@ export class Actor {
         const ctx = buildCtx(m, e.item, same && prev.kind === "play" ? prev.play.ctx.origin : { x: from.x, y: from.y, heading: from.heading }, lastSpot, this.robot);
         if (ctx.spot && m.item !== null && m.item !== IN_PLACE) lastSpot = ctx.spot;
         const fresh = segs.length === 1 && segs[0].seg.kind === "idle" && segs[0].seg.t0 === -Infinity;
-        segs.push({ seg: { kind: "play", t0, play: { move: m, ctx, start: t0, stop: null, cut: false, skip: same, offset: handoff ? hand.at : 0 }, spot: ctx.spot }, from: fresh ? null : from });
+        segs.push({ seg: { kind: "play", t0, play: { move: m, ctx, start: t0, stop: null, cut: false, skip: same, offset: handoff ? hand.at : 0, seats: e.seats ?? null }, spot: ctx.spot }, from: fresh ? null : from });
       } else {
         const cur = segs[segs.length - 1];
         if (cur.seg.kind === "play" && cur.seg.play.move.id === e.animation && cur.seg.play.stop === null) {
@@ -291,6 +291,7 @@ export class Actor {
         stopped: pf.stopped,
         after: pf.after,
         lit: general ? 0 : i === segs.length - 1 ? pf.lit : 0,
+        seats: seg.play.seats ?? null,
         flash,
         lock,
         actor: i === segs.length - 1 ? s : null,

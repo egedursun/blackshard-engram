@@ -134,6 +134,7 @@ pub struct Stage {
     settles: HashMap<String, i64>,
     greet: std::collections::HashSet<String>,
     approvals: HashMap<String, ApprovalView>,
+    seats: HashMap<String, crate::mirror::Seats>,
     seq: u64,
     pub(crate) life: life::Life,
 }
@@ -180,6 +181,8 @@ pub fn asleep_agent(now: i64) -> ActorView {
             item: house().copies_of(AGENT_HOME).next().map(|i| i.id.clone()),
             start: now - 3_600_000,
             first_cycle_ms: 0,
+            people: None,
+            lit: None,
         }),
         title: None,
     }
@@ -322,6 +325,7 @@ impl Stage {
             settles: HashMap::new(),
             greet: std::collections::HashSet::new(),
             approvals: HashMap::new(),
+            seats: HashMap::new(),
             seq: 0,
             life: life::Life::default(),
         }
@@ -375,12 +379,15 @@ impl Stage {
     }
 
     fn start_event(&self, actor: &str, p: &Playing) -> AnimationStart {
+        let seats = p.call_id.as_ref().and_then(|c| self.seats.get(c));
         AnimationStart {
             actor: actor.to_string(),
             animation: p.id.clone(),
             item: p.copy.map(|c| self.copies[c].id).or(p.seat).map(str::to_string),
             start: p.start,
             first_cycle_ms: p.first_end - p.start,
+            people: seats.map(|s| s.people),
+            lit: seats.map(|s| s.lit.clone()),
         }
     }
 
@@ -1296,6 +1303,15 @@ impl App {
         waits.then_some(rx)
     }
 
+    pub fn body_seats(self: &Arc<Self>, world: i64, call_id: &str, seats: crate::mirror::Seats) {
+        if !self.has_stage(world) {
+            return;
+        }
+        self.with_stage(world, |st, _| {
+            st.seats.insert(call_id.to_string(), seats);
+        });
+    }
+
     pub fn body_tool_end(self: &Arc<Self>, world: i64, job: &str, call_id: &str, name: &str, status: &str, result: &str) {
         if !self.has_stage(world) {
             return;
@@ -1304,6 +1320,7 @@ impl App {
             if tools::ARTIFACT_TOOLS.contains(&name) {
                 tools::learn_artifacts(result, &mut st.artifacts);
             }
+            st.seats.remove(call_id);
             let Some(aid) = st.actor_of(job) else { return };
             if let Some(p) = st
                 .actors
@@ -1361,6 +1378,8 @@ impl App {
                         item: copy.map(|c| st.copies[c].id.to_string()),
                         start: now,
                         first_cycle_ms: st.scaled(anims::timing(anims::APPROVAL).first_ms),
+                        people: None,
+                        lit: None,
                     }));
                 }
                 ApprovalState::Allowed => {
@@ -1405,6 +1424,8 @@ impl App {
                     item: None,
                     start: now,
                     first_cycle_ms: st.scaled(anims::timing(anims::ANSWER_WAIT).first_ms),
+                    people: None,
+                    lit: None,
                 }));
             } else {
                 let held = st.actors.get(&aid).is_some_and(|a| a.approval.is_some() && a.approval.as_deref() == call_id);

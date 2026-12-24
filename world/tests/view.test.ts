@@ -21,4 +21,10 @@ describe("dev framings", () => {
     expect(o.reducedMotion).toBe(true);
     expect(parseView("?actor=x,1", false).actor).toBeNull();
   });
+
+  it("a room demo takes how many sit at the table and who is lit", () => {
+    expect(parseView("?anim=engram_room_ask&people=9&lit=1,3,12", false).demo?.seats).toEqual({ people: 9, lit: [1, 3] });
+    expect(parseView("?anim=engram_room_open&people=4", false).demo?.seats).toEqual({ people: 4, lit: [0, 1, 2, 3] });
+    expect(parseView("?anim=engram_room_open", false).demo?.seats).toBeNull();
+  });
 });

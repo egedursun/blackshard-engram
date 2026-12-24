@@ -1,5 +1,5 @@
 import { blend, type Frame } from "./frame";
-import type { Ctx, MoveDef, Phase, Stopped } from "./kits/types";
+import type { Ctx, MoveDef, Phase, Seats, Stopped } from "./kits/types";
 import { smooth } from "./sequence";
 
 export const CUT_MAX = 1.0;
@@ -9,7 +9,7 @@ export const EXIT_BLEND = 0.75;
 export const HELD_FADE = 0.7;
 export const LIT_RAMP = 0.6;
 
-export type Play = { move: MoveDef; ctx: Ctx; start: number; stop: number | null; cut: boolean; skip?: boolean; offset?: number; fresh?: boolean };
+export type Play = { move: MoveDef; ctx: Ctx; start: number; stop: number | null; cut: boolean; skip?: boolean; offset?: number; fresh?: boolean; seats?: Seats | null };
 
 export type PlayFrame = { frame: Frame; phase: Phase | "done"; t: number; cycle: number; k: number; cut: boolean; lit: number; stopped: Stopped | null; after: number };
 

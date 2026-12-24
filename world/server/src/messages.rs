@@ -350,6 +350,7 @@ pub fn delete_conversation(conn: &Connection, id: i64) -> Sql<Vec<String>> {
     )?;
     conn.execute("DELETE FROM engram_messages WHERE conversation_id = ?1", [id])?;
     conn.execute("DELETE FROM engram_chats WHERE conversation_id = ?1", [id])?;
+    conn.execute("DELETE FROM engram_rooms WHERE conversation_id = ?1", [id])?;
     conn.execute("DELETE FROM messages WHERE conversation_id = ?1", [id])?;
     conn.execute("DELETE FROM summary_parts WHERE conversation_id = ?1", [id])?;
     conn.execute("DELETE FROM conversations WHERE id = ?1", [id])?;

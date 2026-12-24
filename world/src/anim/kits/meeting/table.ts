@@ -10,7 +10,7 @@ import { spot } from "../../spots";
 import { hunch, nudge } from "../../stance";
 import { body, bump, clamp01, ramp, spotOf, vec } from "../kit";
 import { chairNow, chairPlan, deskFrame, placeChair, DESK_SIT } from "../seat";
-import type { Ctx, FxState, Info, Kit, Live, MoveDef, Phase, Spot } from "../types";
+import type { Ctx, FxState, Info, Kit, Live, MoveDef, Phase, Seats, Spot } from "../types";
 import { mixV } from "./common";
 
 export const TABLE = {
@@ -62,7 +62,10 @@ export const TABLE = {
     engram_offer_deliver: 3.0,
     engram_offer_accept: 2.8,
     engram_offer_decline: 2.6,
+    engram_room_open: 3.2,
+    engram_room_ask: 3.4,
   },
+  room: { max: 9, radius: 0.5, span: 0.9, scale: 0.8, rise: 0.07, guess: 3, dim: 0.32 },
 };
 
 type Id = keyof typeof TABLE.loops;
@@ -121,7 +124,66 @@ const SEARCH_SPOTS: [number, number, string][] = [
   [0.02, -0.06, TABLE.pink],
 ];
 
-const SCRIPTS: Record<Id, (t: number) => Look> = {
+export function roomSeat(i: number, n: number): [number, number] {
+  const R = TABLE.room;
+  const a = n <= 1 ? 0 : -((R.span * Math.PI) / 2) + (i * R.span * Math.PI) / (n - 1);
+  return [Math.sin(a) * R.radius, -Math.cos(a) * R.radius];
+}
+
+function seatsOr(seats: Seats | null | undefined): Seats {
+  const n = Math.min(TABLE.room.max, Math.max(0, seats?.people ?? TABLE.room.guess));
+  const lit = (seats?.lit ?? Array.from({ length: n }, (_, i) => i)).filter((i) => i >= 0 && i < n);
+  return { people: n, lit };
+}
+
+const SCRIPTS: Record<Id, (t: number, seats?: Seats | null) => Look> = {
+  engram_room_open(t, seats) {
+    const L = TABLE.loops.engram_room_open;
+    const R = TABLE.room;
+    const o = blank();
+    const { people, lit } = seatsOr(seats);
+    const raise = bump(t, 0.2, L - 0.2, 0.7);
+    o.R = { x: 0.04, y: Y(0.1 * raise), z: 0.4 - 0.06 * raise, w: 1, down: raise < 0.5 };
+    o.L = rest("L");
+    o.lean = 0.5 * raise;
+    const out = 1 - ramp(t, L - 0.35, L - 0.05);
+    for (let i = 0; i < people; i++) {
+      const [x, z] = roomSeat(i, people);
+      const stays = lit.includes(i);
+      const rise = ramp(t, 0.35 + i * 0.12, 0.95 + i * 0.12);
+      const gone = stays ? 0 : ramp(t, 1.6, 2.4);
+      const a = rise * (1 - gone) * out;
+      if (a > 0.001) o.figures.push({ x, y: TABLE.top - R.rise * (1 - rise), z, s: R.scale, a, color: stays ? TABLE.violet : TABLE.lavender });
+    }
+    o.eye = [0, TABLE.top + 0.1, -0.1];
+    return o;
+  },
+  engram_room_ask(t, seats) {
+    const L = TABLE.loops.engram_room_ask;
+    const R = TABLE.room;
+    const o = blank();
+    const { people, lit } = seatsOr(seats);
+    const say = bump(t, 0.25, 1.6, 0.6);
+    o.R = { x: 0.04, y: Y(0.1 * say), z: 0.4 - 0.06 * say, w: 1, up: say > 0.5 };
+    o.L = rest("L");
+    o.lean = 0.6 * say;
+    o.whisper = 0;
+    for (let i = 0; i < 3; i++) {
+      const k = ramp(t, 0.9 + i * 0.3, 1.9 + i * 0.3);
+      if (k > 0 && k < 1) o.ripples.push({ x: 0, y: TABLE.top, z: 0, r: 0.05 + k * R.radius, a: Math.sin(Math.PI * Math.sqrt(k)) });
+    }
+    const out = 1 - ramp(t, L - 0.35, L - 0.05);
+    const shown = ramp(t, 0.1, 0.5) * out;
+    for (let i = 0; i < people; i++) {
+      const [x, z] = roomSeat(i, people);
+      const asked = lit.includes(i);
+      const glow = asked ? ramp(t, 1.4, 1.9) : 0;
+      const a = shown * (R.dim + (1 - R.dim) * glow);
+      if (a > 0.001) o.figures.push({ x, y: TABLE.top, z, s: R.scale * (1 + 0.12 * glow), a, color: asked && glow > 0.5 ? TABLE.cyan : TABLE.lavender });
+    }
+    o.eye = [0, TABLE.top + 0.04, 0];
+    return o;
+  },
   engram_search(t) {
     const L = TABLE.loops.engram_search;
     const o = blank();
@@ -614,7 +676,7 @@ function tableFx(live: Live) {
     root.add(m);
     return m;
   });
-  const figures = [0, 1, 2, 3].map(() => {
+  const figures = Array.from({ length: TABLE.room.max }, () => {
     const g = figureMesh();
     root.add(g);
     return g;
@@ -718,7 +780,7 @@ function tableFx(live: Live) {
       vis = st.phase === "idle" ? 0 : 1 - ramp(st.k, 0, 0.35);
       if (vis <= 0.001) return;
     }
-    const o = SCRIPTS[id](t);
+    const o = SCRIPTS[id](t, st.seats);
     o.ripples.slice(0, rings.length).forEach((r, i) => {
       const m = rings[i];
       m.visible = true;
