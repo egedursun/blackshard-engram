@@ -721,7 +721,7 @@ impl App {
                     &key,
                     &body,
                     stop.clone(),
-                    Duration::from_millis(self.rules.stream_idle_ms),
+                    blackshard::Pace::of(&self.rules),
                     &mut on,
                 )
                 .await;
