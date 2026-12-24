@@ -44,11 +44,12 @@ function Status() {
   const asked = usePanel((p) => p.state.questions.some((q) => q.conversation_id == null || q.conversation_id === p.state.selected));
   const waitingHere = usePanel((p) => (p.state.selected === null ? 0 : p.waitingIn(p.state.selected)));
   const waitingThere = usePanel((p) => p.state.approvals.some((a) => a.conversation_id != null && a.conversation_id === p.state.chat.answering?.conversation_id));
+  const closed = usePanel((p) => p.state.world !== null && !p.state.world.open);
   if (offline)
     return (
       <span data-composer-offline className="inline-flex min-w-0 items-center gap-1.5 text-warning">
         <WifiOff className="size-3 shrink-0" aria-hidden="true" />
-        <span className="min-w-0 truncate" title={tr("composerOffline")}>
+        <span className="min-w-0 [overflow-wrap:anywhere]">
           {tr("composerOffline")}
         </span>
       </span>
@@ -67,7 +68,9 @@ function Status() {
             ? `${here ? (waitingHere === 1 ? tr("approvalWaitOne") : tr("approvalWaitMany", { n: waitingHere })) : tr("approvalWaitElsewhere")}${queued ? ` · ${tr("statusQueued", { n: queued })}` : ""}`
             : answering
               ? `${here ? tr("answering") : tr("answeringElsewhere")}${queued ? ` · ${tr("statusQueued", { n: queued })}` : ""}`
-              : "";
+              : closed
+                ? tr("blockClosed")
+                : "";
   if (!line) return null;
   return (
     <span data-composer-status data-approval-wait={approval || undefined} className={cn("inline-flex items-center gap-1.5", approval || waits ? "text-brand-lavender" : "text-foreground/75")}>
@@ -148,6 +151,8 @@ function useDictation(): Dictation {
   };
 }
 
+const SHORT_BLOCK: Partial<Record<Key, Key>> = { blockConnecting: "placeholderConnecting", blockOffline: "placeholderOffline", blockClosed: "placeholderClosed", blockUploading: "placeholderUploading" };
+
 export function Composer() {
   const c = useController();
   const tr = useTr();
@@ -160,12 +165,13 @@ export function Composer() {
   const lang = usePanel((p) => p.ui.lang);
   const block = usePanel((p) => p.sendBlock());
   const files = useMemo(() => pending.map((p) => chipOf(p, lang, tr)), [pending, lang, tr]);
-  const running = answering !== null;
+  const here = answering !== null && answering.conversation_id === selected;
+  const running = here;
   const waiting = usePanel((p) => (p.state.chat.answering ? p.waitingIn(p.state.chat.answering.conversation_id) : 0));
   const mic = useDictation();
   const labels: ComposerLabels = useMemo(
     () => ({
-      placeholder: block ? tr(block) : tr("placeholder"),
+      placeholder: block ? tr(SHORT_BLOCK[block] ?? block) : tr("placeholder"),
       label: tr("placeholder"),
       attach: tr("attach"),
       send: tr("send"),
@@ -210,7 +216,7 @@ export function Composer() {
       onFiles={(f) => void c.attach(f)}
       onRemove={(key) => c.unpick(Number(key))}
       files={files}
-      running={answering}
+      running={here ? answering : null}
       canSend={ready}
       labels={labels}
       focusKey={selected}

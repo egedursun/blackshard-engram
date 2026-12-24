@@ -107,7 +107,11 @@ async fn the_engram_name_and_photo_reach_the_sign_in_list_the_screen_and_setup_a
     let anyone: Value = w.http.get(w.url("/api/connections")).send().await.unwrap().json().await.unwrap();
     let engram = &anyone[0]["engram"];
     let age = crate::continuity::age_of("1990-04-02", chrono::Local::now().date_naive()).unwrap();
-    assert_eq!((&engram["name"], &engram["age"]), (&json!("Deniz"), &json!(age)));
+    assert_eq!(
+        (&engram["name"], &engram["age"], &engram["body"]),
+        (&json!("Deniz"), &json!(age), &json!("female")),
+        "the signed-out screen shows the same body as the world"
+    );
     assert!(engram.get("birth_date").is_none(), "the birth date never leaves: {engram}");
     assert!(engram["photo"].is_null(), "no photo for a caller that is not the screen: {engram}");
     let photo = format!("/api/engram/{c}/photo?v=5");

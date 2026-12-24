@@ -52,7 +52,11 @@ describe("the status card above the world", () => {
     localStorage.setItem(COACH_KEY, "1");
     const r = await rig();
     r.push(snapshot({ jobs: [], actors: [agent(null), { actor: "robot-1", robot: true, job_id: "r", at: { x: 0, y: 0 }, walking: null, animation: null, title: "Teklifler" }, { actor: "robot-2", robot: true, job_id: "s", at: { x: 0, y: 0 }, walking: null, animation: null, title: null }], needs: { open: true, at: 0, needs } }));
+    expect(card()!.querySelector("[data-robots-chip]")).toBeNull();
+    expect(card()!.querySelector("[data-doing]")!.textContent).toBe("2 robottan rapor bekliyor");
+    r.push({ type: "animation_start", actor: "agent", animation: "talk", item: null, start: 0, first_cycle_ms: 1 });
     expect(card()!.querySelector("[data-robots-chip]")!.textContent).toBe("2 robot çalışıyor");
+    expect(card()!.querySelector("[data-doing]")!.textContent).toBe("Konuşuyor");
     const icons = [...card()!.querySelectorAll("[data-needs] > button [data-need]")].map((n) => n.getAttribute("data-need"));
     expect(icons).toEqual(["hunger", "thirst", "sleep", "hygiene", "oral", "toilet", "movement"]);
     expect(card()!.querySelector('[data-need="sleep"]')!.hasAttribute("data-low")).toBe(true);

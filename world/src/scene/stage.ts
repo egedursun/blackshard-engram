@@ -30,6 +30,7 @@ export function buildStage(canvas: HTMLCanvasElement, quality: Quality = QUALITY
   const preset = QUALITY_PRESETS[quality];
   useSmoothShadows();
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance", preserveDrawingBuffer: true, stencil: true });
+  renderer.debug.checkShaderErrors = import.meta.env.DEV;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.pixelRatio));
   renderer.setClearColor(RENDER.backdrop[1], 0);
   document.body.style.background = spaceBackground(`radial-gradient(120% 90% at 50% 45%, ${RENDER.backdrop[0]} 0%, ${RENDER.backdrop[1]} 100%)`, window.devicePixelRatio || 1);

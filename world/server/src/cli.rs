@@ -39,9 +39,13 @@ fn base(port: u16) -> String {
     format!("http://{}:{port}", RULES.listen_host)
 }
 
-async fn running(data_dir: &Path, port: u16) -> Option<(reqwest::Client, String, String)> {
+fn client(wait: Duration) -> reqwest::Client {
+    reqwest::Client::builder().timeout(wait).build().unwrap_or_default()
+}
+
+async fn running(data_dir: &Path, port: u16, wait: Duration) -> Option<(reqwest::Client, String, String)> {
     let admin = read_admin(data_dir)?;
-    let http = reqwest::Client::new();
+    let http = client(wait);
     let answered = http
         .get(format!("{}/health", base(port)))
         .timeout(Duration::from_millis(RULES.cli_probe_ms))
@@ -60,7 +64,11 @@ fn refused(answer: &Value) -> Code {
 }
 
 pub async fn add(data_dir: &Path, port: u16, name: &str, base_url: &str) -> Result<Added, Code> {
-    if let Some((http, base, admin)) = running(data_dir, port).await {
+    add_within(data_dir, port, name, base_url, Duration::from_millis(RULES.cli_call_ms)).await
+}
+
+pub async fn add_within(data_dir: &Path, port: u16, name: &str, base_url: &str, wait: Duration) -> Result<Added, Code> {
+    if let Some((http, base, admin)) = running(data_dir, port, wait).await {
         let response = http
             .post(format!("{base}/api/setup/connections"))
             .header("origin", &base)
@@ -101,7 +109,7 @@ pub async fn add(data_dir: &Path, port: u16, name: &str, base_url: &str) -> Resu
 }
 
 pub async fn list(data_dir: &Path, port: u16) -> Result<Vec<Listed>, Code> {
-    if let Some((http, base, admin)) = running(data_dir, port).await {
+    if let Some((http, base, admin)) = running(data_dir, port, Duration::from_millis(RULES.cli_call_ms)).await {
         let answer: Value = http
             .get(format!("{base}/api/setup"))
             .header("origin", &base)
@@ -171,7 +179,7 @@ pub async fn move_to(data_dir: &Path, port: u16, id: i64, base_url: &str, key: O
         let t = crate::text::text(Code::Internal);
         format!("{} / {}", t.en, t.tr)
     };
-    if let Some((http, base, admin)) = running(data_dir, port).await {
+    if let Some((http, base, admin)) = running(data_dir, port, Duration::from_millis(RULES.cli_call_ms)).await {
         let response = http
             .patch(format!("{base}/api/setup/connections/{id}"))
             .header("origin", &base)
@@ -208,9 +216,15 @@ pub async fn move_to(data_dir: &Path, port: u16, id: i64, base_url: &str, key: O
             .filter(|k| !k.is_empty())
             .ok_or_else(|| setup_said(crate::setup::SetupCode::KeyNeeded))?;
         let known = crate::store::key_by_hash(&conn, id, &digest(key)).map_err(|_| setup_said(crate::setup::SetupCode::Storage))?;
-        let row = crate::setup::prove(&reqwest::Client::new(), known, &base_url, key, Duration::from_millis(RULES.login_check_ms))
-            .await
-            .map_err(setup_said)?;
+        let row = crate::setup::prove(
+            &client(Duration::from_millis(RULES.cli_call_ms)),
+            known,
+            &base_url,
+            key,
+            Duration::from_millis(RULES.login_check_ms),
+        )
+        .await
+        .map_err(setup_said)?;
         crate::store::revive_key(&conn, row).map_err(|_| setup_said(crate::setup::SetupCode::Storage))?;
     }
     conn.execute("UPDATE connections SET base_url = ?2 WHERE id = ?1", rusqlite::params![id, base_url])

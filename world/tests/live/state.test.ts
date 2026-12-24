@@ -38,7 +38,7 @@ function rig(skew = 0): Rig {
 function snapshot(actors: ActorView[], over: Partial<Snapshot> = {}): ServerEvent {
   return {
     type: "snapshot",
-    world: { world_id: 1, name: "Ev", open: true, reason: null },
+    world: { world_id: 1, name: "Ev", open: true, reason: null, key_person: false },
     connection: { connection_id: 1, name: "Ev", alive: true, hooks: "linked", warning: null, engram: null },
     jobs: [],
     actors,
@@ -222,7 +222,7 @@ describe("the server stream drives the world", () => {
 
     it("a closed world without a body animation keeps the agent in the capsule", () => {
     const r = rig();
-    r.feed([snapshot([agent({ at: B })], { world: { world_id: 1, name: "Ev", open: false, reason: null } })], S0);
+    r.feed([snapshot([agent({ at: B })], { world: { world_id: 1, name: "Ev", open: false, reason: null, key_person: false } })], S0);
     expect(pos(r, S0 + 10).move).toBe(LIVE.cryo);
   });
 });

@@ -115,7 +115,7 @@ describe.each(["tr", "en"] as const)("Engrave and the Style section (%s)", (lang
     const done = await screen.findByRole("button", { name: new RegExp(E.done) });
     expect(done).toHaveAccessibleName(expect.stringContaining(E.styleFailed("limit")));
     expect(screen.queryByRole("button", { name: new RegExp(E.resume) })).not.toBeInTheDocument();
-    expect(await screen.findByTestId("engrave-style")).toHaveTextContent(t.overview.engrave.styleFailed("limit"));
+    expect(await screen.findByTestId("engrave-style")).toHaveTextContent(E.styleFailed("limit"));
   });
 
   test("the identity card shows labelled of total paragraphs and the skipped count", async () => {
@@ -147,7 +147,9 @@ describe.each(["tr", "en"] as const)("Engrave and the Style section (%s)", (lang
     expect(done).not.toHaveAccessibleName(expect.stringContaining(E.styleLine(n(895), n(30_412))));
     const L = t.overview.engrave;
     const row = await screen.findByTestId("engrave-style");
-    expect(row).toHaveTextContent(L.styleSample(n(895), n(895), n(30_412)));
+    expect(row).toHaveTextContent(L.styleSample(n(895), n(895)));
+    expect(row).toHaveTextContent(L.styleSampleOf(n(30_412)));
+    expect(row).not.toHaveTextContent("·");
     expect(within(row).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "100");
     unmount();
 

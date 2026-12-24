@@ -252,7 +252,8 @@ describe("traceHeader", () => {
     expect(traceHeader([webSearch, failed, shell, memory], false, "tr").detail).toBe("4 adım · 1 arama · 1 işlem adımı · 2 internet adımı · 1 hata");
     expect(traceHeader([webSearch], false, "en").detail).toBe("1 step");
     expect(traceHeader([webSearch, { ...failed, status: "denied" }, step("notion__q", {}, {})], false, "en").detail).toBe("3 steps · 2 web steps · 1 service step · 1 denied");
-    expect(traceHeader([{ ...webSearch, status: "denied" }], false, "tr").title).toBe("Çalışmadı");
+    expect(traceHeader([{ ...webSearch, status: "denied" }], false, "tr")).toEqual({ title: "Reddedildi", detail: "1 adım" });
+    expect(traceHeader([{ ...webSearch, status: "denied" }, { ...webSearch, status: "cancelled" }], false, "tr").title).toBe("Çalışmadı");
   });
 });
 

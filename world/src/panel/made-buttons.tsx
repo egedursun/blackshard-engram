@@ -24,6 +24,26 @@ export function DialogPending({ title, onClose }: { title: string; onClose: () =
   );
 }
 
+export function LibraryHost({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const tr = useTr();
+  if (!open) return null;
+  return (
+    <Suspense fallback={<DialogPending title={tr("libraryButton")} onClose={onClose} />}>
+      <LibraryDialog open onClose={onClose} />
+    </Suspense>
+  );
+}
+
+export function TasksHost({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const tr = useTr();
+  if (!open) return null;
+  return (
+    <Suspense fallback={<DialogPending title={tr("tasksTitle")} onClose={onClose} />}>
+      <TasksDialog onClose={onClose} />
+    </Suspense>
+  );
+}
+
 export function LibraryButton() {
   const tr = useTr();
   const [open, setOpen] = useState(false);

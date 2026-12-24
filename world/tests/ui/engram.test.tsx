@@ -1,5 +1,5 @@
 import { act, fireEvent } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { httpApi } from "../../src/panel/client";
 import { aboutEngram } from "../../src/panel/engram";
@@ -7,9 +7,11 @@ import { COACH_KEY } from "../../src/panel/status";
 import { fill, t } from "../../src/panel/strings";
 import type { EngramView } from "../../src/protocol";
 import { seriousViolations } from "./axe";
-import { msg, rig, snapshot } from "./rig";
+import { msg, rig, settle, snapshot } from "./rig";
+import { character } from "../../src/settings/character";
+import { BODY_KEY_PREFIX, LAST_CONNECTION_KEY } from "../../src/panel/desktop";
 
-const DENIZ: EngramView = { name: "Deniz", age: 36, photo: "/api/engram/7/photo?v=5" };
+const DENIZ: EngramView = { name: "Deniz", age: 36, photo: "/api/engram/7/photo?v=5", body: "female" };
 const signedIn = (engram: EngramView | null) => snapshot({ connection: { connection_id: 7, name: "Ev", alive: true, hooks: "linked", warning: null, engram } });
 
 describe("the engram's identity", () => {
@@ -116,5 +118,29 @@ describe("the engram's identity", () => {
     expect(fill("{n} of {n}, {m}", { n: 2, m: "x" })).toBe("2 of 2, x");
     expect(t("en", "engramAge", { n: 3 })).toBe("3 years old");
     expect(t("tr", "statusTip", { conn: "Ev", state: "açık" })).toBe("Ev bağlantısı · açık");
+  });
+});
+
+describe("the body in the pod", () => {
+  afterEach(() => character.apply({ body: null }, { gender: null }));
+
+  it("is the engram's own on the sign-in, the same one the world shows once signed in", async () => {
+    localStorage.setItem(LAST_CONNECTION_KEY, "7");
+    const r = await rig({ signed: false, connections: [{ connection_id: 7, name: "Ev", engram: DENIZ }], settings: { gender: "female", body: null, shown_body: "female" } });
+    await settle();
+    expect(r.c.state.phase).toBe("login");
+    expect(character.get()).toBe("female");
+    await act(async () => r.c.login(7, "bsk_ev"));
+    await settle();
+    expect(character.get()).toBe("female");
+    expect(localStorage.getItem(`${BODY_KEY_PREFIX}7`)).toBe("female");
+  });
+
+  it("keeps the body this screen last showed for the connection, even when it was chosen in settings", async () => {
+    localStorage.setItem(LAST_CONNECTION_KEY, "7");
+    localStorage.setItem(`${BODY_KEY_PREFIX}7`, "male");
+    await rig({ signed: false, connections: [{ connection_id: 7, name: "Ev", engram: DENIZ }] });
+    await settle();
+    expect(character.get()).toBe("male");
   });
 });

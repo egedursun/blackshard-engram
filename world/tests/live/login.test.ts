@@ -27,7 +27,7 @@ type Batch = { at: number; events: ServerEvent[] };
 function snapshot(actors: ActorView[]): ServerEvent {
   return {
     type: "snapshot",
-    world: { world_id: 1, name: "", open: true, reason: null },
+    world: { world_id: 1, name: "", open: true, reason: null, key_person: false },
     connection: {
       connection_id: 1,
       name: "",

@@ -187,6 +187,10 @@ impl Mirror {
     fn unwatch(&self, world: i64) {
         lock(&self.watching).remove(&world);
     }
+
+    pub fn watching(&self, world: i64) -> bool {
+        lock(&self.watching).contains(&world)
+    }
 }
 
 pub fn collective_change(event: &Value) -> Option<&str> {
@@ -665,9 +669,17 @@ impl App {
                     continue;
                 };
                 if !response.status().is_success() {
-                    break;
+                    if matches!(response.status().as_u16(), 401 | 403 | 404) {
+                        break;
+                    }
+                    app.note(
+                        "collective_watch_retry",
+                        &[("world", Field::Num(world)), ("status", Field::Num(i64::from(response.status().as_u16())))],
+                    );
+                    tokio::time::sleep(Duration::from_millis(app.rules.collective_retry_ms)).await;
+                    continue;
                 }
-                let Ok(page) = response.json::<Value>().await else {
+                let Some(page) = crate::blackshard::json_of(response, app.rules.upstream_json_bytes).await else {
                     tokio::time::sleep(Duration::from_millis(app.rules.collective_retry_ms)).await;
                     continue;
                 };
@@ -763,7 +775,9 @@ impl App {
                 401 | 403 => break Read::Unauthorized(key_row),
                 _ => break Read::Unreachable,
             }
-            let Ok(page) = response.json::<Value>().await else { break Read::Unreachable };
+            let Some(page) = crate::blackshard::json_of(response, self.rules.upstream_json_bytes).await else {
+                break Read::Unreachable;
+            };
             let list = page.get("messages").and_then(Value::as_array).cloned().unwrap_or_default();
             let mut streaming = false;
             {

@@ -6,6 +6,7 @@ import { Button } from "../ui/button";
 import { CopyButton, IconButton } from "../ui/chat/controls";
 import { Markdown } from "../ui/chat/markdown";
 import { EngramAvatar } from "../ui/engram-avatar";
+import { DetailFold } from "../ui/load-error";
 import { agentOf, engramOf } from "./engram";
 import { MediaDateProvider, ProactiveProvider } from "../ui/chat/media";
 import { Tip } from "../ui/tip";
@@ -81,7 +82,7 @@ function ErrorNote({ m, last }: { m: MessageView; last: boolean }) {
         <RotateCcw className="size-3.5 shrink-0 animate-spin [animation-direction:reverse] [animation-duration:2s]" aria-hidden="true" />
         <span>{say(lang, e.error)}</span>
         <Countdown at={e.next_try_at} />
-        {e.detail && <span className="basis-full pl-5 text-muted-foreground">{e.detail}</span>}
+        {e.detail && <DetailFold data-detail detail={e.detail} className="basis-full pl-5" />}
       </div>
     );
   }
@@ -91,7 +92,7 @@ function ErrorNote({ m, last }: { m: MessageView; last: boolean }) {
         <MessageSquareOff className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
         <span className="min-w-0">
           {say(lang, e.error)}
-          {e.detail && <span className="block text-muted-foreground/80">{e.detail}</span>}
+          {e.detail && <DetailFold data-detail detail={e.detail} className="mt-1" />}
         </span>
       </div>
     );
@@ -102,7 +103,7 @@ function ErrorNote({ m, last }: { m: MessageView; last: boolean }) {
         <AlertCircle className="mt-0.5 size-4 shrink-0" />
         <span className="min-w-0">
           {say(lang, e.error)}
-          {e.detail && <span data-detail className="mt-0.5 block text-destructive/80">{e.detail}</span>}
+          {e.detail && <DetailFold data-detail detail={e.detail} className="mt-1 text-destructive/80 [&_summary]:hover:text-destructive" />}
         </span>
       </p>
       {e.retry && (

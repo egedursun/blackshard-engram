@@ -25,7 +25,7 @@ const INNER = CRYO_H - 0.16;
 function snapshot(agent: ActorView, open: boolean): ServerEvent {
   return {
     type: "snapshot",
-    world: { world_id: 1, name: "", open, reason: null },
+    world: { world_id: 1, name: "", open, reason: null, key_person: false },
     connection: { connection_id: 1, name: "", alive: true, hooks: "linked", warning: null, engram: null },
     jobs: [],
     actors: [agent],
@@ -194,6 +194,7 @@ describe("signing in wakes the agent: cryo_out plays once and it ends outside th
             name: "",
             open: true,
             reason: null,
+            key_person: false,
           },
         ],
       },

@@ -12,8 +12,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import type { PendingImport } from "@/components/writing-editor/use-file-import";
 
-const DESTRUCTIVE = "bg-none bg-destructive-deep text-white shadow-none hover:bg-destructive-deep/90 hover:brightness-100";
-
 export function ConfirmDialog({
   open,
   onOpenChange,
@@ -39,7 +37,6 @@ export function ConfirmDialog({
         <AlertDialogFooter>
           <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
           <AlertDialogAction
-            className={DESTRUCTIVE}
             onClick={() => {
               onOpenChange(false);
               onConfirm();
@@ -79,7 +76,7 @@ export function ImportChoiceDialog({
           <Button variant="secondary" onClick={() => choose("append")}>
             {t.writings.editor.append}
           </Button>
-          <AlertDialogAction className={DESTRUCTIVE} onClick={() => choose("replace")}>
+          <AlertDialogAction onClick={() => choose("replace")}>
             {t.writings.editor.replace}
           </AlertDialogAction>
         </AlertDialogFooter>

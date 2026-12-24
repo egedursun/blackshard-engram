@@ -173,7 +173,7 @@ impl App {
         if !response.status().is_success() {
             return None;
         }
-        response.json().await.ok()
+        crate::blackshard::json_of(response, self.rules.upstream_json_bytes).await
     }
 
     async fn changed_after(&self, base: &str, key: &str, after: Option<String>, wait: u64) -> Option<Option<String>> {
@@ -198,7 +198,7 @@ impl App {
         if !response.status().is_success() {
             return None;
         }
-        let page: Value = response.json().await.ok()?;
+        let page: Value = crate::blackshard::json_of(response, self.rules.upstream_json_bytes).await?;
         Some(page.get("next_cursor").and_then(Value::as_str).map(str::to_string))
     }
 

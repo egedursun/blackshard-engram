@@ -60,6 +60,41 @@ async fn a_session_ends_on_logout_or_after_its_idle_time_and_the_map_is_pruned()
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn an_event_sent_while_a_behind_screen_catches_up_never_comes_before_its_fresh_snapshot() {
+    let w = start_with(Rules { screen_queue: 4, ..quick() }).await;
+    let (fake, c) = w.profile("ev").await;
+    let (cookie, world) = w.signed_in(c, &fake.key("k1", Some("p1"))).await;
+    let (tx, mut rx) = tokio::sync::mpsc::channel(w.app.rules.screen_queue);
+    let screen = w.app.attach(&cookie, tx).unwrap();
+    for _ in 0..10 {
+        w.app.emit_state(world);
+    }
+    assert!(w.app.is_behind(screen));
+    while rx.try_recv().is_ok() {}
+    let view = w.app.connection_view(c);
+    let held = w.app.db();
+    let app = Arc::clone(&w.app);
+    let catching = std::thread::spawn(move || app.catch_up(screen));
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    while !w.logs.all().contains("screen_caught_up") {
+        assert!(std::time::Instant::now() < deadline, "catch_up never started");
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    w.app.emit(world, crate::protocol::ServerEvent::Connection(view));
+    drop(held);
+    assert!(catching.join().unwrap());
+    let first: Value = serde_json::from_str(&rx.try_recv().expect("something is queued")).unwrap();
+    assert_eq!(first["event"]["type"], "snapshot", "the fresh snapshot comes first: {first}");
+    assert!(!w.app.is_behind(screen));
+    w.app.emit_state(world);
+    let mut flowed = false;
+    while let Ok(line) = rx.try_recv() {
+        flowed |= serde_json::from_str::<Value>(&line).unwrap()["event"]["type"] == "world_state";
+    }
+    assert!(flowed, "events flow again");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_screen_that_falls_behind_stops_queueing_and_gets_a_fresh_snapshot_once_it_drains() {
     let w = start_with(Rules { screen_queue: 4, ..quick() }).await;
     let (fake, c) = w.profile("ev").await;
