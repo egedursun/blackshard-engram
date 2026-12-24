@@ -96,7 +96,7 @@ pub fn signed_in(app: &App, headers: &HeaderMap) -> Result<(String, Session), Re
 async fn origin_gate(State(app): State<Arc<App>>, request: Request, next: Next) -> Response {
     let origin = request.headers().get(ORIGIN).and_then(|v| v.to_str().ok());
     let host = request.headers().get(axum::http::header::HOST).and_then(|v| v.to_str().ok());
-    if !app.origin_fits(origin, host) {
+    if !app.origin_fits(origin, host) || !app.host_fits(host) {
         return failure(Code::OriginRefused);
     }
     next.run(request).await
