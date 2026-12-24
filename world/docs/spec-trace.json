@@ -5688,7 +5688,7 @@
      "has": "pub fn affects"
     },
     {
-     "at": "server/src/rules.rs:511",
+     "at": "server/src/rules.rs:520",
      "has": "pub const NONE_AFFECTED"
     }
    ],
@@ -6918,7 +6918,7 @@
      "has": "fn new_act"
     },
     {
-     "at": "server/src/rules.rs:510",
+     "at": "server/src/rules.rs:519",
      "has": "pub const SELF_SOURCE"
     }
    ],
@@ -9078,7 +9078,7 @@
      "has": "pub fn after"
     },
     {
-     "at": "server/src/rules.rs:532",
+     "at": "server/src/rules.rs:541",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -10775,7 +10775,7 @@
      "has": "pub fn set_wake"
     },
     {
-     "at": "server/src/rules.rs:532",
+     "at": "server/src/rules.rs:541",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -16746,7 +16746,7 @@
      "has": "async fn live"
     },
     {
-     "at": "server/src/rules.rs:511",
+     "at": "server/src/rules.rs:520",
      "has": "pub const NONE_AFFECTED"
     }
    ],
@@ -17778,7 +17778,7 @@
      "has": "priority_app_chat:"
     },
     {
-     "at": "server/src/rules.rs:543",
+     "at": "server/src/rules.rs:552",
      "has": "assert!(RULES.priority_chat <"
     },
     {
