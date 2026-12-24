@@ -53,7 +53,7 @@ tokenizers = { version = "0.22", default-features = false, features = ["fancy-re
 rmcp = { version = "3.12", default-features = false, features = ["server", "client", "macros", "transport-streamable-http-server", "transport-child-process", "transport-streamable-http-client-reqwest", "auth", "reqwest-tls-no-provider", "base64"] }
 rcgen = "0.14"
 bcrypt = "0.19"
-axum = { version = "0.8", default-features = false, features = ["tokio", "http1", "query"] }
+axum = { version = "0.8", default-features = false, features = ["tokio", "http1", "query", "multipart"] }
 reqwest13 = { package = "reqwest", version = "0.13", default-features = false, features = ["rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 http = "1"

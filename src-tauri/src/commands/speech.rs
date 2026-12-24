@@ -8,8 +8,6 @@ use crate::error::{AppError, AppResult};
 use crate::model::{self, ModelStatus};
 use crate::state::AppState;
 
-const MIN_CLIP_MS: i64 = 300;
-
 #[crate::command]
 pub async fn model_status(state: State<'_, AppState>) -> AppResult<ModelStatus> {
     Ok({
@@ -72,7 +70,7 @@ pub async fn transcribe_clip(state: State<'_, AppState>, request: Request<'_>) -
     blocking(move || {
         let no_speech = || AppError::Validation(crate::t!("core.commands.recording.no_speech"));
         let samples = audio::decode_f32_le(&bytes)?;
-        if audio::duration_ms(samples.len()) < MIN_CLIP_MS || audio::is_effectively_silent(&samples) {
+        if audio::duration_ms(samples.len()) < audio::MIN_CLIP_MS || audio::is_effectively_silent(&samples) {
             return Err(no_speech());
         }
         let text = with_whisper(&inner, |ctx| crate::transcribe::run(ctx, &samples, |_| {}))?;
