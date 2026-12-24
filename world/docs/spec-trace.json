@@ -3049,15 +3049,15 @@
    "id": "R4.6-04",
    "section": "4.6",
    "quote": "Panelde \"BlackShard'da onay bekliyor\" ve aracın adı yazar",
-   "text": "The panel shows 'Waiting for approval in BlackShard' and the tool name.",
+   "text": "The panel says how many actions wait for the person, in BlackShard's own approval bar wording ('1 action waiting for you'), and names each tool.",
    "impl": [
     {
      "at": "src/panel/approvals.tsx:185",
      "has": "<div role=\"alert\" aria-labelledby=\"approval-heading\" data-approval"
     },
     {
-     "at": "src/panel/strings.ts:45",
-     "has": "approval:"
+     "at": "src/panel/strings.ts:667",
+     "has": "approvalWaitOne:"
     }
    ],
    "rust": [
@@ -3067,7 +3067,8 @@
     "tests/ui/panel.test.tsx::shows the approval warning and the connection state, and notifies while hidden",
     "tests/ui/parity-core.test.tsx::shows the command, its folder, the robot that asked and how many wait"
    ],
-   "status": "OK"
+   "status": "OK",
+   "decision": "Owner decision (2026-12-24, component audit finding 58): the card is answered in the world with BlackShard's buttons, so it no longer says the approval waits in BlackShard; it uses BlackShard's ApprovalBar wording. Only a BlackShard too old to take the answer still points to BlackShard."
   },
   {
    "id": "R4.6-05",
@@ -3100,7 +3101,7 @@
    "text": "The approval itself is decided only by BlackShard: the world's card offers BlackShard's own answers (Deny, Allow, Always allow in this chat, Always allow with its rule) and passes the person's choice to BlackShard's approval route with the world's key, then follows BlackShard's verdict from the hooks; a BlackShard that can't take the answer says so in Turkish and English. The screen's socket can never carry an approval.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:46",
+     "at": "src/panel/strings.ts:45",
      "has": "approvalHint:"
     },
     {
@@ -8198,7 +8199,7 @@
    "text": "The delete confirmations say deletion is permanent and does not affect BlackShard's memory.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:139",
+     "at": "src/panel/strings.ts:138",
      "has": "removedNote:"
     },
     {
@@ -16138,7 +16139,7 @@
    "text": "The key's 'keep chats' setting stays off, otherwise world chats are stored twice in BlackShard.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:392",
+     "at": "src/panel/strings.ts:391",
      "has": "stepPersonMore:"
     }
    ],
@@ -24503,7 +24504,7 @@
      "has": "DELETE FROM engram_chats WHERE conversation_id = ?1"
     },
     {
-     "at": "src/panel/strings.ts:141",
+     "at": "src/panel/strings.ts:140",
      "has": "removedEngram:"
     }
    ],

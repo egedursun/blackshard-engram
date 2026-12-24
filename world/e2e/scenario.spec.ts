@@ -107,7 +107,7 @@ test("a chat with two tools on different items: one approved after arrival, one 
   await expect(person.locator("[data-sent]")).toContainText("not.txt");
 
   await expect(page.locator("[data-approval] [data-approval-tool]")).toHaveText("Hafızada arama");
-  await expect(page.locator("[data-status-card] [data-doing]")).toHaveText("BlackShard'da onay bekliyor");
+  await expect(page.locator("[data-status-card] [data-doing]")).toHaveText("1 işlem iznini bekliyor");
   let all = await feed(page);
   const orb = stands("orb_cabinet");
   const walk = of(all, "actor_move", since).find((m) => m.event.actor === "agent" && near(m.event.path[m.event.path.length - 1], orb));

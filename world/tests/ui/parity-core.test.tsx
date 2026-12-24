@@ -239,7 +239,7 @@ describe("approvals say exactly what waits", () => {
     expect(bar.querySelector("[data-approval-detail]")!.textContent).toBe("ls -la /tmp");
     expect(bar.querySelector("[data-approval-cwd]")!.textContent).toBe("Klasör: /Users/a/iş");
     expect(bar.querySelector("[data-approval-robot]")!.textContent).toBe("“Araştırmacı” robotu adına");
-    expect(bar.querySelector("[data-approval-count]")!.textContent).toBe("2 onay bekliyor");
+    expect(bar.querySelector("[data-approval-count]")!.textContent).toBe("2 işlem iznini bekliyor");
     expect(bar.querySelector("[data-approval-elsewhere]")!.textContent).toContain("“Kendiliğinden” sohbetinde bekliyor");
     act(() => fireEvent.click(screen.getByRole("button", { name: "Sohbete git" })));
     await settle();

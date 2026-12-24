@@ -190,14 +190,9 @@ export function Approvals() {
         </span>
         <div className="min-w-0 flex-1 space-y-2.5">
           <p className="flex flex-wrap items-baseline gap-x-2 text-[13px] leading-5">
-            <span id="approval-heading" className="font-semibold text-foreground">
-              {tr("approval")}
+            <span id="approval-heading" data-approval-count={approvals.length} className="font-semibold text-foreground">
+              {approvals.length === 1 ? tr("approvalWaitOne") : tr("approvalWaitMany", { n: approvals.length })}
             </span>
-            {approvals.length > 1 && (
-              <span data-approval-count className="text-[11.5px] text-muted-foreground tabular-nums">
-                {tr("approvalCount", { n: approvals.length })}
-              </span>
-            )}
           </p>
           {here.length > 0 && (
             <ul className={cn("space-y-3", other.length > 0 && "border-b border-brand-violet/20 pb-3")}>

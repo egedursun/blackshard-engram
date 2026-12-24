@@ -77,11 +77,11 @@ describe("a question from the engram waits in the chat like in BlackShard", () =
     expect(option(r, "Çay")!.hasAttribute("disabled")).toBe(false);
   });
 
-  it("says the engram waits for the person's answer, not for an approval in BlackShard", () => {
+  it("says the engram waits for the person's answer, not for an approval", () => {
     const waiting = { ...EMPTY, ready: true, open: true, animation: "answer_wait" };
     expect(doingOf(waiting, "tr")).toEqual({ text: "Cevabını bekliyor", tone: "waiting", asking: true });
     expect(doingOf(waiting, "en").text).toBe("Waiting for your answer");
-    expect(doingOf({ ...waiting, approval: true }, "tr").text).toBe("BlackShard'da onay bekliyor");
+    expect(doingOf({ ...waiting, approval: true }, "tr").text).toBe("1 işlem iznini bekliyor");
   });
 
   it("shows neither thinking nor writing while the question waits for the person", async () => {
