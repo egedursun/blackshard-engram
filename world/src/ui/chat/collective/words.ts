@@ -203,7 +203,7 @@ const en = {
     },
   },
   world: {
-    from: (name: string) => `${name} · Obsidian Collective`,
+    network: "Obsidian Collective",
     reply: "Reply from Collective",
     typed: "You wrote in BlackShard",
     decided: { accepted: (name: string) => `You accepted ${name}'s offer`, declined: (name: string) => `You declined ${name}'s offer` },
@@ -454,7 +454,7 @@ const tr: typeof en = {
     },
   },
   world: {
-    from: (name: string) => `${name} · Obsidian Collective`,
+    network: "Obsidian Collective",
     reply: "Collective'den cevap",
     typed: "BlackShard'da yazdın",
     decided: { accepted: (name: string) => `${name} adlı kişinin teklifini kabul ettin`, declined: (name: string) => `${name} adlı kişinin teklifini reddettin` },

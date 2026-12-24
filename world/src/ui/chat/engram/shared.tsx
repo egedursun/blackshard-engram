@@ -2,10 +2,10 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, Copy, Star, UserRound } from "lucide-react";
 
 import { useLang, type Lang } from "../../i18n";
-import { initialOf } from "../../engram-avatar";
-import { ShardAvatar } from "../../icons";
+import { EngramAvatar } from "../../engram-avatar";
 import { cn } from "../../utils";
 import { useCopy } from "../use-copy";
+import { locale as localeOf } from "../tool-words";
 import { ENGRAM_WORDS, MICRO_PER_CREDIT, type EngramWords } from "./words";
 
 export type SearchPrestige = "new" | { score: number; raters: number } | null | undefined;
@@ -17,9 +17,7 @@ export function useEngramWords(): EngramWords {
   return ENGRAM_WORDS[useLang()];
 }
 
-export function localeOf(lang: Lang): string {
-  return lang === "tr" ? "tr-TR" : "en-GB";
-}
+export { localeOf };
 
 export function formatCount(n: number, lang: Lang): string {
   return new Intl.NumberFormat(localeOf(lang)).format(n);
@@ -35,7 +33,7 @@ export function creditsText(credits: number, lang: Lang): string {
   return ENGRAM_WORDS[lang].credits(shown);
 }
 
-export function specterTitle(W: EngramWords, kind: string, name?: string | null): string {
+export function specterTitle(W: { specters: { kinds: object } }, kind: string, name?: string | null): string {
   if (name && name.trim()) return name;
   const kinds = W.specters.kinds as Record<string, { name: string } | undefined>;
   return kinds[kind]?.name ?? kind;
@@ -51,7 +49,7 @@ export function shortId(id: string): string {
   return id.length > 12 ? `${id.slice(0, 6)}…${id.slice(-4)}` : id;
 }
 
-export function PersonAvatar({ seed, name, className }: { seed: string; name: string | null | undefined; className?: string }) {
+export function PersonAvatar({ seed, name, photo, className }: { seed: string; name: string | null | undefined; photo?: string | null; className?: string }) {
   if (!name?.trim()) {
     return (
       <span aria-hidden="true" className={cn("grid size-11 shrink-0 place-items-center rounded-xl border border-dashed border-border bg-muted/40 text-muted-foreground", className)}>
@@ -59,7 +57,7 @@ export function PersonAvatar({ seed, name, className }: { seed: string; name: st
       </span>
     );
   }
-  return <ShardAvatar seed={seed} initial={initialOf(name)} className={className} />;
+  return <EngramAvatar seed={seed} name={name} photo={photo} className={className} />;
 }
 
 export function CopyId({ id, className }: { id: string; className?: string }) {
@@ -178,13 +176,4 @@ export function useLive(running: boolean): boolean {
   const seen = useRef(running);
   if (running) seen.current = true;
   return seen.current;
-}
-
-export function parseJson(text: string | null | undefined): unknown {
-  if (!text) return null;
-  try {
-    return JSON.parse(text);
-  } catch {
-    return null;
-  }
 }

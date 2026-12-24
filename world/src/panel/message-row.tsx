@@ -12,21 +12,12 @@ import { MediaDateProvider, ProactiveProvider } from "../ui/chat/media";
 import { Tip } from "../ui/tip";
 import { cn } from "../ui/utils";
 import { useController, usePanel, useTr } from "./hooks";
-import { say, when, type Key } from "./strings";
+import { say, type Key } from "./strings";
 import { AgentWork, SentFiles } from "./work";
 import { CollectiveTicks } from "./collective";
-import { CollectiveMessage, isCollective } from "../ui/chat/collective/engram-message";
+import { EngramBadge, EngramExtra, EngramFooter, EngramLead, hasFooter, NoticeLine, useEngramReply } from "../ui/chat/collective/engram-message";
+import { Clock, fullTime } from "../ui/chat/clock";
 import { RewindButton } from "./rewind";
-
-function Clock({ at }: { at: number }) {
-  const c = useController();
-  const lang = usePanel((p) => p.ui.lang);
-  return (
-    <time dateTime={new Date(at).toISOString()} className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
-      {when(lang, at, c.now())}
-    </time>
-  );
-}
 
 function Countdown({ at }: { at: number }) {
   const c = useController();
@@ -139,10 +130,6 @@ function Usage({ m }: { m: MessageView }) {
     </span>
   );
   return u.tip ? <Tip content={u.tip}>{body}</Tip> : body;
-}
-
-function fullTime(lang: string, at: number): string {
-  return new Date(at).toLocaleString(lang === "tr" ? "tr-TR" : "en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
 function Actions({ children, shown, className }: { children: ReactNode; shown: boolean; className?: string }) {
@@ -300,27 +287,47 @@ function Origin({ m }: { m: MessageView }) {
   );
 }
 
-function AgentMessage({ m, streaming, name, photo, head, tail }: { m: MessageView; streaming: boolean; name: string; photo: string | null; head: boolean; tail: boolean }) {
+type Author = { name: string; photo: string | null; seed: string };
+
+function AgentMessage({ m, streaming, name: own, photo: ownPhoto, head, tail, author, badge, lead, extra, footer }: { m: MessageView; streaming: boolean; name: string; photo: string | null; head: boolean; tail: boolean; author?: Author; badge?: ReactNode; lead?: ReactNode; extra?: ReactNode; footer?: ReactNode }) {
   const tr = useTr();
-  const lang = usePanel((p) => p.ui.lang);
   const silent = m.status === "silent";
   const live = m.status === "streaming";
   const waiting = usePanel((p) => (live ? p.waitingIn(m.conversation_id) : 0));
+  const name = author?.name ?? own;
+  const photo = author ? author.photo : ownPhoto;
+  const body = silent ? (
+    <p className="flex items-center gap-2 text-[13px] text-muted-foreground italic">
+      <MessageSquareOff className="size-4 shrink-0" /> {tr("silentNamed", { name })}
+    </p>
+  ) : m.text ? (
+    <div data-caret={streaming || undefined}>
+      <Markdown text={m.text} files={m.files} className={cn(streaming && "stream-caret")} />
+    </div>
+  ) : live && !waiting ? (
+    <Thinking />
+  ) : null;
+  const actions =
+    !live && m.text ? (
+      <Actions shown={(tail && !silent) || Boolean(footer)} className={footer ? undefined : tail ? "-mt-1 -ml-1.5" : "absolute -top-3 right-0 z-10 rounded-lg bg-popover/95 p-0.5 shadow-[0_8px_20px_-10px_color-mix(in_oklab,var(--background)_95%,transparent)] ring-1 ring-inset ring-border/80 backdrop-blur-xl"}>
+        <CopyButton text={m.text} />
+        <Usage m={m} />
+      </Actions>
+    ) : null;
   return (
-    <div className="group relative">
+    <div className="group relative" data-author={author ? "collective" : undefined}>
       {head && (
-        <div className="mb-1.5 flex items-center gap-2">
-          <EngramAvatar name={name} photo={photo} className="size-6 rounded-full text-[10.5px]" />
-          <span className="min-w-0 truncate text-[13px] font-semibold text-foreground/90">{name}</span>
-          <span title={fullTime(lang, m.created_at)}>
-            <Clock at={m.created_at} />
-          </span>
+        <div className={cn("mb-1.5 flex min-w-0 items-center gap-2", author && "flex-wrap gap-y-0.5")}>
+          <EngramAvatar name={name} photo={photo} seed={author?.seed} className="size-6 rounded-full text-[10.5px]" />
+          <span className={cn("min-w-0 text-[13px] font-semibold text-foreground/90", author ? "[overflow-wrap:anywhere]" : "truncate")}>{name}</span>
+          <Clock at={m.created_at} />
           {m.status === "partial" && (
             <span data-badge className="shrink-0 rounded-md bg-accent px-1.5 py-px text-[10.5px] text-muted-foreground">
               {tr("partial")}
             </span>
           )}
           <Origin m={m} />
+          {badge}
         </div>
       )}
       {!head && (m.origin === "trigger" || m.origin === "wake" || m.origin === "reach_out") && (
@@ -334,45 +341,46 @@ function AgentMessage({ m, streaming, name, photo, head, tail }: { m: MessageVie
             {tr("partial")}
           </span>
         )}
+        {lead}
         {m.job_id ? (
           <AgentWork job={m.job_id} live={live} silent={silent} text={m.text}>
-        {silent ? (
-          <p className="flex items-center gap-2 text-[13px] text-muted-foreground italic">
-            <MessageSquareOff className="size-4 shrink-0" /> {tr("silentNamed", { name })}
-          </p>
-        ) : m.text ? (
-          <div data-caret={streaming || undefined}>
-            <Markdown text={m.text} files={m.files} className={cn(streaming && "stream-caret")} />
-          </div>
-        ) : live && !waiting ? (
-          <Thinking />
-        ) : null}
+            {body}
           </AgentWork>
         ) : (
-          <>
-        {silent ? (
-          <p className="flex items-center gap-2 text-[13px] text-muted-foreground italic">
-            <MessageSquareOff className="size-4 shrink-0" /> {tr("silentNamed", { name })}
-          </p>
-        ) : m.text ? (
-          <div data-caret={streaming || undefined}>
-            <Markdown text={m.text} files={m.files} className={cn(streaming && "stream-caret")} />
-          </div>
-        ) : live && !waiting ? (
-          <Thinking />
-        ) : null}
-          </>
+          body
         )}
+        {extra}
         {waiting > 0 && <ApprovalWait n={waiting} />}
         {m.error && <ErrorNote m={m} last />}
-        {!live && m.text && (
-          <Actions shown={tail && !silent} className={tail ? "-mt-1 -ml-1.5" : "absolute -top-3 right-0 z-10 rounded-lg bg-popover/95 p-0.5 shadow-[0_8px_20px_-10px_color-mix(in_oklab,var(--background)_95%,transparent)] ring-1 ring-inset ring-border/80 backdrop-blur-xl"}>
-            <CopyButton text={m.text} />
-            <Usage m={m} />
-          </Actions>
+        {footer && !live ? (
+          <div className="-mt-1 -ml-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5">
+            {actions}
+            {footer}
+          </div>
+        ) : (
+          actions
         )}
       </div>
     </div>
+  );
+}
+
+function EngramReply({ m, name, photo, head, tail }: { m: MessageView; name: string; photo: string | null; head: boolean; tail: boolean }) {
+  const reply = useEngramReply(m);
+  return (
+    <AgentMessage
+      m={m}
+      streaming={m.status === "streaming"}
+      name={name}
+      photo={photo}
+      head={head}
+      tail={tail}
+      author={{ name: reply.name, photo: reply.photo, seed: reply.seed }}
+      badge={<EngramBadge reply={reply} />}
+      lead={<EngramLead reply={reply} />}
+      extra={<EngramExtra reply={reply} />}
+      footer={hasFooter(reply) ? <EngramFooter reply={reply} /> : undefined}
+    />
   );
 }
 
@@ -385,9 +393,13 @@ export const MessageRow = memo(function MessageRow({ id, head = true, tail = tru
   return (
     <li data-id={id} data-status={m.status} data-role={m.role} data-head={head || undefined} className={cn("[contain-intrinsic-size:auto_96px] [content-visibility:auto]", head ? "pt-6 first:pt-0 [[data-day]+&]:pt-3" : "pt-1.5")}>
       <MediaDateProvider value={m.created_at}>
-      {isCollective(m) ? (
+      {m.role === "engram" ? (
         <CollectiveTicks>
-          <CollectiveMessage m={m} />
+          <EngramReply m={m} name={name} photo={photo} head={head} tail={tail} />
+        </CollectiveTicks>
+      ) : m.role === "notice" ? (
+        <CollectiveTicks>
+          <NoticeLine m={m} />
         </CollectiveTicks>
       ) : m.role === "person" ? (
         <PersonMessage m={m} head={head} tail={tail} />

@@ -4,6 +4,7 @@ import { AlertCircle, Ban, Check, ChevronDown, Loader2, Sparkles, Wrench, type L
 import { useLang, useUi } from "../i18n";
 import { cn } from "../utils";
 import { Disclosure } from "../disclosure";
+import { InlineError } from "../inline-error";
 import { CodeBlock } from "./code-block";
 import type { StepSummary } from "../../protocol";
 import { describeStep, isFailed, traceHeader } from "./tool-describe";
@@ -216,13 +217,7 @@ const Step = memo(function Step({ step, load }: { step: TraceStep; load?: (id: n
         {open && (
           <div className="space-y-3 border-t border-border/50 px-3 py-3">
             {bodyFailed && !fresh && (
-              <p data-step-failed role="alert" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-destructive">
-                <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
-                <span className="min-w-0">{t.trace.bodyFailed}</span>
-                <button type="button" onClick={() => setAttempt((n) => n + 1)} className="cursor-pointer rounded font-medium text-foreground/85 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-                  {t.common.retry}
-                </button>
-              </p>
+              <InlineError data-step-failed message={t.trace.bodyFailed} onRetry={() => setAttempt((n) => n + 1)} />
             )}
             {typed ? (
               <div data-typed>

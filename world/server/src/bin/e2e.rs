@@ -406,6 +406,55 @@ async fn seed(State(c): State<Control>, Json(spec): Json<Value>) -> Response {
     Json(json!({ "seeded": true })).into_response()
 }
 
+async fn engram(State(c): State<Control>, Json(spec): Json<Value>) -> Response {
+    for person in spec["people"].as_array().cloned().unwrap_or_default() {
+        let photo = person["photo"].as_bool().unwrap_or(false).then(Fake::portrait);
+        c.fake
+            .collective_person(person["id"].as_str().unwrap_or(""), person["name"].as_str().unwrap_or(""), photo.as_deref());
+    }
+    let (Some(chat), Some(peer), Some(name)) = (spec["chat"].as_str(), spec["peer"].as_str(), spec["name"].as_str()) else {
+        return Json(json!({ "seeded": true })).into_response();
+    };
+    c.fake.engram_chat("e2e-key", chat, peer, name);
+    let Some(text) = spec["text"].as_str() else {
+        return Json(json!({ "chat": chat })).into_response();
+    };
+    let files: Vec<Value> = spec["files"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+        .iter()
+        .map(|f| {
+            let bytes = if f["portrait"].as_bool().unwrap_or(false) {
+                Fake::portrait()
+            } else {
+                f["text"].as_str().unwrap_or("").as_bytes().to_vec()
+            };
+            c.fake.engram_file(
+                chat,
+                f["id"].as_str().unwrap_or(""),
+                f["name"].as_str().unwrap_or(""),
+                f["mime"].as_str().unwrap_or("application/octet-stream"),
+                bytes,
+            )
+        })
+        .collect();
+    let offer = spec.get("offer").filter(|o| o.is_object()).cloned();
+    let id = c.fake.engram_reply(chat, text, offer, files);
+    let job = Fake::engram_job(chat, "e2e-key", Some("person-e2e"));
+    let reaction = spec["reaction"].as_str().unwrap_or("").to_string();
+    if let Err(e) = c.fake.job_start(&job).await {
+        return (StatusCode::BAD_GATEWAY, e).into_response();
+    }
+    if !reaction.is_empty() {
+        c.fake.engram_react(chat, &reaction);
+    }
+    if let Err(e) = c.fake.job_end(&job, "done", &reaction).await {
+        return (StatusCode::BAD_GATEWAY, e).into_response();
+    }
+    Json(json!({ "chat": chat, "message": id })).into_response()
+}
+
 async fn silence(State(c): State<Control>, Query(q): Query<HashMap<String, String>>) -> Response {
     let on = q.get("on").is_some_and(|v| v == "1" || v == "true");
     c.fake.silence_models(on);
@@ -511,6 +560,7 @@ async fn main() {
         .route("/logs", get(logs))
         .route("/silence", post(silence))
         .route("/seed", post(seed))
+        .route("/engram", post(engram))
         .with_state(control);
     tokio::spawn(async move {
         let _ = axum::serve(control_listener, router).await;

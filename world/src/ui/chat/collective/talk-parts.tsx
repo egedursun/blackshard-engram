@@ -2,7 +2,8 @@ import { CircleCheck, CircleSlash, Clock3, Loader2, Tag } from "lucide-react";
 
 import { useLang } from "../../i18n";
 import { cn } from "../../utils";
-import { FileCard } from "../media";
+import { FileStack } from "../media";
+import { OfferStateNote, Pill } from "./offers";
 import { engramFileUrl, type TalkMessage } from "./api";
 import { formatCredits, useWords } from "./shared";
 import type { CollectiveFile } from "../../../protocol";
@@ -41,12 +42,27 @@ export function DeliveryNote({ message, onCancel }: { message: TalkMessage; onCa
 
 export function ReceivedFiles({ message, files }: { message: number; files: CollectiveFile[] }) {
   const w = useWords();
-  if (!files.length) return null;
+  return <FileStack side="received" label={w.world.files} files={files.map((f, i) => ({ key: `e${message}-${i}`, url: engramFileUrl(message, i), name: f.name, size: f.size, mime: f.mime, note: w.world.fileNote }))} />;
+}
+
+export function CollectiveNote({ kind, state, cause, text, name }: { kind: string; state: string; cause: string | null; text: string; name: string }) {
+  const w = useWords();
+  if (kind === "offer" || kind === "decision") return <OfferStateNote name={name} state={state} cause={cause} />;
+  if (kind === "dropped") {
+    return (
+      <div data-notice="dropped" className="flex justify-center">
+        <Pill tone="warning" icon={CircleSlash}>
+          {w.talk.originDropped(name)}
+        </Pill>
+      </div>
+    );
+  }
   return (
-    <div data-received className="flex flex-col gap-2" aria-label={w.world.files}>
-      {files.map((f, i) => (
-        <FileCard key={f.id} url={engramFileUrl(message, i)} name={f.name} size={f.size} mime={f.mime} note={w.world.fileNote} className="my-0" />
-      ))}
+    <div data-notice={kind || "notice"} role="status" className="flex justify-center">
+      <span className="flex max-w-[92%] items-start gap-2 rounded-2xl bg-warning/[0.08] px-3.5 py-2 text-[12.5px] leading-5 text-foreground/85 ring-1 ring-inset ring-warning/25">
+        <CircleSlash className="mt-0.5 size-3.5 shrink-0 text-warning" aria-hidden="true" />
+        <span className="min-w-0 [overflow-wrap:anywhere]">{text || w.world.notice}</span>
+      </span>
     </div>
   );
 }

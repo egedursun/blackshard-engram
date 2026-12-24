@@ -229,7 +229,7 @@
      "has": ".route(\"/api/messages/{id}/retry\","
     },
     {
-     "at": "src/panel/message-row.tsx:209",
+     "at": "src/panel/message-row.tsx:196",
      "has": "<IconButton label={tr(\"reuse\")}"
     }
    ],
@@ -4238,7 +4238,7 @@
      "has": "let person"
     },
     {
-     "at": "src/panel/message-row.tsx:249",
+     "at": "src/panel/message-row.tsx:236",
      "has": "robotsReported"
     }
    ],
@@ -7823,7 +7823,7 @@
    "text": "The chat panel is always open on the right side and cannot be closed; the rest of the screen is the world.",
    "impl": [
     {
-     "at": "src/panel/app.tsx:240",
+     "at": "src/panel/app.tsx:244",
      "has": "export function PanelApp"
     },
     {
@@ -7857,7 +7857,7 @@
      "has": "export function Conversation"
     },
     {
-     "at": "src/ui/chat/composer.tsx:265",
+     "at": "src/ui/chat/composer.tsx:266",
      "has": "data-action=\"stop\""
     },
     {
@@ -8726,7 +8726,7 @@
      "has": "pub fn retry"
     },
     {
-     "at": "src/panel/message-row.tsx:74",
+     "at": "src/panel/message-row.tsx:65",
      "has": "function ErrorNote"
     }
    ],
@@ -11844,7 +11844,7 @@
      "has": "pub fn may_listen"
     },
     {
-     "at": "server/src/http.rs:576",
+     "at": "server/src/http.rs:577",
      "has": "pub fn tls_acceptor"
     }
    ],
@@ -13045,7 +13045,7 @@
      "has": "let database = tokio::time::timeout(Duration::from_millis(app.rules.health_db_ms), check)"
     },
     {
-     "at": "server/src/http.rs:565",
+     "at": "server/src/http.rs:566",
      "has": ".layer(axum::middleware::from_fn(off_worker))"
     }
    ],
@@ -17727,7 +17727,7 @@
      "has": "async fn mcp_gate"
     },
     {
-     "at": "server/src/http.rs:598",
+     "at": "server/src/http.rs:599",
      "has": "pub struct TlsListener"
     },
     {
@@ -24302,11 +24302,11 @@
    "text": "Files show by name; the world server fetches one with its own key only when opened, never for another world.",
    "impl": [
     {
-     "at": "server/src/collective.rs:301",
+     "at": "server/src/collective.rs:363",
      "has": "pub async fn file(State(app)"
     },
     {
-     "at": "src/ui/chat/collective/talk-parts.tsx:42",
+     "at": "src/ui/chat/collective/talk-parts.tsx:43",
      "has": "export function ReceivedFiles("
     }
    ],
@@ -24368,7 +24368,7 @@
      "has": "export function AcceptDialog("
     },
     {
-     "at": "server/src/collective.rs:135",
+     "at": "server/src/collective.rs:140",
      "has": "pub async fn offer(State(app)"
     }
    ],
@@ -24388,7 +24388,7 @@
    "text": "Mirrored engram replies can be rated like in BlackShard's chat.",
    "impl": [
     {
-     "at": "src/ui/chat/collective/rating.tsx:103",
+     "at": "src/ui/chat/collective/rating.tsx:100",
      "has": "export function RatingPicker("
     }
    ],
@@ -24405,7 +24405,7 @@
    "text": "Block and the read-only pay limit show only to a world on the owner's key.",
    "impl": [
     {
-     "at": "src/ui/chat/collective/contact-frame.tsx:173",
+     "at": "src/ui/chat/collective/contact-frame.tsx:171",
      "has": "{owner && <BlockButton"
     }
    ],
@@ -24523,7 +24523,7 @@
    "text": "Two worlds writing to the same person each show only their own reply.",
    "impl": [
     {
-     "at": "server/src/collective.rs:43",
+     "at": "server/src/collective.rs:44",
      "has": "fn reach(app: &App, headers: &HeaderMap, chat: &str)"
     }
    ],
@@ -24561,7 +24561,7 @@
    "text": "Custom Specter names come from the specters field of the conversations route, falling back to the id.",
    "impl": [
     {
-     "at": "src/ui/chat/collective/shared.tsx:19",
+     "at": "src/ui/chat/collective/shared.tsx:14",
      "has": "export function specterNameOf("
     }
    ],
