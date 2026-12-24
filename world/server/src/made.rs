@@ -3,8 +3,9 @@ use std::time::Duration;
 
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Path, Query, State};
-use axum::http::header::{CACHE_CONTROL, CONTENT_DISPOSITION, CONTENT_SECURITY_POLICY, CONTENT_TYPE, X_CONTENT_TYPE_OPTIONS};
-use axum::http::{HeaderMap, StatusCode};
+use axum::body::Body;
+use axum::http::header::{ACCEPT_RANGES, CACHE_CONTROL, CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_SECURITY_POLICY, CONTENT_TYPE, RANGE, X_CONTENT_TYPE_OPTIONS};
+use axum::http::{HeaderMap, HeaderValue, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use rusqlite::{params, Connection, OptionalExtension};
@@ -17,6 +18,7 @@ use crate::conversations::encoded;
 use crate::db::unpack;
 use crate::http::{failure, signed_in};
 use crate::messages;
+use crate::ranged;
 use crate::rules::BLACKSHARD_FILES;
 use crate::search::{fold, words};
 use crate::store::{self, Sql};
@@ -291,7 +293,26 @@ fn media_mime(ext: &str) -> Option<&'static str> {
     }
 }
 
-pub async fn made_file(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<String>, query: Result<Query<FileQuery>, QueryRejection>) -> Response {
+fn upstream_len(response: &reqwest::Response, name: reqwest::header::HeaderName) -> Option<u64> {
+    response.headers().get(name).and_then(|v| v.to_str().ok()).and_then(|v| v.trim().parse().ok())
+}
+
+fn upstream_total(response: &reqwest::Response) -> Option<u64> {
+    response
+        .headers()
+        .get(reqwest::header::CONTENT_RANGE)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.rsplit_once('/'))
+        .and_then(|(_, total)| total.trim().parse().ok())
+}
+
+pub async fn made_file(
+    State(app): State<Arc<App>>,
+    method: Method,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    query: Result<Query<FileQuery>, QueryRejection>,
+) -> Response {
     let session = match signed_in(&app, &headers) {
         Ok((_, s)) => s,
         Err(refused) => return refused,
@@ -306,30 +327,57 @@ pub async fn made_file(State(app): State<Arc<App>>, headers: HeaderMap, Path(id)
         return failure(Code::Unreachable);
     };
     let url = format!("{}{BLACKSHARD_FILES}{id}.{ext}", reach.base_url.trim_end_matches('/'));
-    let Some(fetched) = blackshard::fetch_file(
-        &app.http,
-        &url,
-        &reach.key,
-        Duration::from_millis(app.rules.file_fetch_ms),
-        app.rules.file_fetch_bytes,
-    )
-    .await
-    else {
+    let range = headers.get(RANGE).and_then(|v| v.to_str().ok());
+    let head = method == Method::HEAD;
+    let Some(upstream) = blackshard::open_file(&app.http, &url, &reach.key, Duration::from_millis(app.rules.file_fetch_ms), range, head).await else {
         return failure(Code::UnknownFile);
     };
-    let name = fetched.name.unwrap_or_else(|| format!("{id}.{ext}"));
-    (
-        StatusCode::OK,
-        [
-            (CONTENT_TYPE, mime.to_string()),
-            (CONTENT_DISPOSITION, format!("inline; filename*=UTF-8''{}", encoded(&name))),
-            (X_CONTENT_TYPE_OPTIONS, "nosniff".to_string()),
-            (CONTENT_SECURITY_POLICY, "default-src 'none'; sandbox".to_string()),
-            (CACHE_CONTROL, "private, max-age=600".to_string()),
-        ],
-        fetched.bytes,
-    )
-        .into_response()
+    let most = app.rules.file_fetch_bytes as u64;
+    if upstream.status() == reqwest::StatusCode::RANGE_NOT_SATISFIABLE {
+        return ranged::unsatisfiable(upstream_total(&upstream).unwrap_or(0));
+    }
+    let name = blackshard::file_name(upstream.headers()).unwrap_or_else(|| format!("{id}.{ext}"));
+    let mut out = HeaderMap::new();
+    for (key, value) in [
+        (CONTENT_TYPE, mime.to_string()),
+        (CONTENT_DISPOSITION, format!("inline; filename*=UTF-8''{}", encoded(&name))),
+        (X_CONTENT_TYPE_OPTIONS, "nosniff".to_string()),
+        (CONTENT_SECURITY_POLICY, "default-src 'none'; sandbox".to_string()),
+        (CACHE_CONTROL, "private, max-age=600".to_string()),
+    ] {
+        if let Ok(v) = HeaderValue::from_str(&value) {
+            out.insert(key, v);
+        }
+    }
+    let partial = upstream.status() == reqwest::StatusCode::PARTIAL_CONTENT;
+    let (status, skip, take) = if partial {
+        let Some(total) = upstream_total(&upstream).filter(|t| *t <= most) else {
+            return failure(Code::UnknownFile);
+        };
+        let count = upstream_len(&upstream, reqwest::header::CONTENT_LENGTH);
+        for key in [CONTENT_RANGE, CONTENT_LENGTH] {
+            if let Some(v) = upstream.headers().get(key.as_str()).and_then(|v| HeaderValue::from_bytes(v.as_bytes()).ok()) {
+                out.insert(key, v);
+            }
+        }
+        out.insert(ACCEPT_RANGES, HeaderValue::from_static("bytes"));
+        (StatusCode::PARTIAL_CONTENT, 0, count.unwrap_or(total))
+    } else {
+        match upstream_len(&upstream, reqwest::header::CONTENT_LENGTH) {
+            Some(len) if len > most => return failure(Code::UnknownFile),
+            Some(len) => match ranged::framed(ranged::Span::of(&headers, len), len, &mut out) {
+                Some(framed) => framed,
+                None => return ranged::unsatisfiable(len),
+            },
+            None if head => (StatusCode::OK, 0, 0),
+            None => (StatusCode::OK, 0, most),
+        }
+    };
+    if head {
+        return (status, out).into_response();
+    }
+    let body = ranged::window(Box::pin(upstream.bytes_stream()), skip, take);
+    (status, out, Body::from_stream(body)).into_response()
 }
 
 pub fn made_tool(name: &str) -> bool {

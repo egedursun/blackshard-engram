@@ -4,7 +4,7 @@ use axum::body::Bytes;
 use axum::extract::rejection::{BytesRejection, JsonRejection, QueryRejection};
 use axum::extract::{Path, Query, State};
 use axum::http::header::{CACHE_CONTROL, CONTENT_DISPOSITION, CONTENT_SECURITY_POLICY, CONTENT_TYPE, X_CONTENT_TYPE_OPTIONS};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::{HeaderMap, HeaderValue, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde::Deserialize;
@@ -13,6 +13,7 @@ use serde_json::json;
 use crate::app::{App, Session};
 use crate::http::{failure, signed_in};
 use crate::messages;
+use crate::ranged;
 use crate::protocol::{ConversationPage, ConversationPatch, ConversationQuery, FileKind, MessagePage, MessageStatus, NewConversation, ServerEvent};
 use crate::rules::FILES_DIR;
 use crate::store;
@@ -280,7 +281,23 @@ pub fn playable_video(mime: &str) -> bool {
     matches!(mime, "video/mp4" | "video/webm" | "video/ogg" | "video/quicktime")
 }
 
-pub async fn attachment(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>) -> Response {
+fn served_headers(mime: String, disposition: String) -> HeaderMap {
+    let mut headers = HeaderMap::new();
+    for (name, value) in [
+        (CONTENT_TYPE, mime),
+        (CONTENT_DISPOSITION, disposition),
+        (X_CONTENT_TYPE_OPTIONS, "nosniff".to_string()),
+        (CONTENT_SECURITY_POLICY, "default-src 'none'; sandbox".to_string()),
+        (CACHE_CONTROL, "private".to_string()),
+    ] {
+        if let Ok(v) = HeaderValue::from_str(&value) {
+            headers.insert(name, v);
+        }
+    }
+    headers
+}
+
+pub async fn attachment(State(app): State<Arc<App>>, method: Method, headers: HeaderMap, Path(id): Path<i64>) -> Response {
     let session = match session_of(&app, &headers) {
         Ok(s) => s,
         Err(refused) => return refused,
@@ -288,51 +305,29 @@ pub async fn attachment(State(app): State<Arc<App>>, headers: HeaderMap, Path(id
     let Ok(Some((name, mime, path))) = messages::attachment_file(&app.db(), session.world_id, id) else {
         return failure(Code::UnknownFile);
     };
-    let Ok(bytes) = std::fs::read(&path) else {
-        return failure(Code::UnknownFile);
-    };
     let inline = shown_inline(FileKind::Image, &mime) || shown_inline(FileKind::Audio, &mime) || playable_video(&mime);
     let mime = if inline { mime } else { "application/octet-stream".to_string() };
     let disposition = format!("{}; filename*=UTF-8''{}", if inline { "inline" } else { "attachment" }, encoded(&name));
-    (
-        StatusCode::OK,
-        [
-            (CONTENT_TYPE, mime),
-            (CONTENT_DISPOSITION, disposition),
-            (X_CONTENT_TYPE_OPTIONS, "nosniff".to_string()),
-            (CONTENT_SECURITY_POLICY, "default-src 'none'; sandbox".to_string()),
-            (CACHE_CONTROL, "private".to_string()),
-        ],
-        bytes,
-    )
-        .into_response()
+    match ranged::serve(std::path::Path::new(&path), &method, &headers, served_headers(mime, disposition)).await {
+        Some(response) => response,
+        None => failure(Code::UnknownFile),
+    }
 }
 
-pub async fn file(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<String>) -> Response {
+pub async fn file(State(app): State<Arc<App>>, method: Method, headers: HeaderMap, Path(id): Path<String>) -> Response {
     let session = match session_of(&app, &headers) {
         Ok(s) => s,
         Err(refused) => return refused,
     };
     let found = messages::file(&app.db(), session.world_id, &id);
     let Ok(Some(found)) = found else { return failure(Code::UnknownFile) };
-    let Ok(bytes) = std::fs::read(&found.path) else {
-        return failure(Code::UnknownFile);
-    };
     let inline = shown_inline(found.kind, &found.mime);
     let mime = if inline { found.mime.clone() } else { "application/octet-stream".to_string() };
     let disposition = format!("{}; filename*=UTF-8''{}", if inline { "inline" } else { "attachment" }, encoded(&found.name));
-    (
-        StatusCode::OK,
-        [
-            (CONTENT_TYPE, mime),
-            (CONTENT_DISPOSITION, disposition),
-            (X_CONTENT_TYPE_OPTIONS, "nosniff".to_string()),
-            (CONTENT_SECURITY_POLICY, "default-src 'none'; sandbox".to_string()),
-            (CACHE_CONTROL, "private".to_string()),
-        ],
-        bytes,
-    )
-        .into_response()
+    match ranged::serve(std::path::Path::new(&found.path), &method, &headers, served_headers(mime, disposition)).await {
+        Some(response) => response,
+        None => failure(Code::UnknownFile),
+    }
 }
 
 #[cfg(test)]

@@ -434,17 +434,23 @@ export function VideoCard({ url, name, size, className }: { url: string; name: s
   );
 }
 
-export function SongCard({ url, name, size }: { url: string; name: string; size?: number }) {
+export function SongCard({ url, name, size, seconds }: { url: string; name: string; size?: number; seconds?: number }) {
   const t = useUi();
   const lang = useLang();
   const ref = useRef<HTMLAudioElement>(null);
+  const [armed, setArmed] = useState(false);
   const [on, setOn] = useState(false);
   const [failed, setFailed] = useState(false);
   const [current, setCurrent] = useState(0);
-  const [duration, setDuration] = useState(0);
+  const [loaded, setLoaded] = useState(0);
+  const duration = loaded || (seconds && seconds > 0 ? seconds : 0);
   const toggle = () => {
     const el = ref.current;
     if (!el) return;
+    if (!armed) {
+      el.src = url;
+      setArmed(true);
+    }
     if (el.paused) void el.play().catch(() => setFailed(true));
     else el.pause();
   };
@@ -452,12 +458,12 @@ export function SongCard({ url, name, size }: { url: string; name: string; size?
   const meta = useMade("compose", name);
   const title = meta?.title || humanTitle(name);
   return (
-    <span data-song data-attachment-card data-file="audio" className="my-3 block w-full max-w-md overflow-hidden rounded-2xl bg-gradient-to-br from-brand-violet/[0.08] via-background/40 to-brand-cyan/[0.05] ring-1 ring-inset ring-border/70">
+    <span data-song data-attachment-card data-file="audio" data-song-armed={armed ? "" : undefined} className="my-3 block w-full max-w-md overflow-hidden rounded-2xl bg-gradient-to-br from-brand-violet/[0.08] via-background/40 to-brand-cyan/[0.05] ring-1 ring-inset ring-border/70">
       <audio
         ref={ref}
-        src={url}
-        preload="metadata"
-        onLoadedMetadata={(e) => Number.isFinite(e.currentTarget.duration) && setDuration(e.currentTarget.duration)}
+        src={armed ? url : undefined}
+        preload="none"
+        onLoadedMetadata={(e) => Number.isFinite(e.currentTarget.duration) && setLoaded(e.currentTarget.duration)}
         onTimeUpdate={(e) => setCurrent(e.currentTarget.currentTime)}
         onPlay={(e) => {
           exclusive(e.currentTarget);
@@ -465,7 +471,7 @@ export function SongCard({ url, name, size }: { url: string; name: string; size?
         }}
         onPause={() => setOn(false)}
         onEnded={() => setOn(false)}
-        onError={() => setFailed(true)}
+        onError={() => armed && setFailed(true)}
       />
       <span className="flex items-center gap-3 px-3.5 pt-3 pb-2">
         <button
@@ -500,7 +506,7 @@ export function SongCard({ url, name, size }: { url: string; name: string; size?
             max={duration || 0}
             step={0.1}
             value={current}
-            disabled={failed || duration <= 0}
+            disabled={failed || !armed || loaded <= 0}
             aria-label={t.media.seek}
             onChange={(e) => {
               const next = Number(e.currentTarget.value);
