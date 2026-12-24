@@ -10,10 +10,8 @@ use crate::protocol::{Refusal, ScreenMessage, ServerEvent};
 use crate::store;
 use crate::text::{text, Code};
 
-pub async fn run(app: Arc<App>, token: String, socket: WebSocket) {
+pub async fn run(app: Arc<App>, token: String, socket: WebSocket, screen: u64, mut rx: mpsc::Receiver<String>) {
     let (mut sink, mut stream) = socket.split();
-    let (tx, mut rx) = mpsc::channel::<String>(app.rules.screen_queue);
-    let Some(screen) = app.attach(&token, tx) else { return };
     if let Some(session) = app.session(&token) {
         app.life_tick_world(session.world_id);
     }
@@ -69,14 +67,18 @@ pub async fn run(app: Arc<App>, token: String, socket: WebSocket) {
     }
     drop(work);
     let _ = doing.await;
-    if let Some(world) = app.detach(screen) {
-        app.body_visibility(world);
-        app.life_tick_world(world);
-    }
+    app.screen_left(screen);
     writer.abort();
 }
 
 impl App {
+    pub fn screen_left(self: &Arc<Self>, screen: u64) {
+        if let Some(world) = self.detach(screen) {
+            self.body_visibility(world);
+            self.life_tick_world(world);
+        }
+    }
+
     pub fn on_screen(self: &Arc<Self>, token: &str, screen: u64, asked: ScreenMessage) {
         match asked {
             ScreenMessage::Visibility { visible } => {
