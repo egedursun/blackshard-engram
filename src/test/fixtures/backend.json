@@ -470,8 +470,11 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
+   "specterReason": null,
    "hook": false,
-   "hookIssue": null
+   "hookIssue": null,
+   "hookLinked": false,
+   "hookConnecting": false
   },
   {
    "id": "memory",
@@ -562,8 +565,11 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
+   "specterReason": null,
    "hook": false,
-   "hookIssue": null
+   "hookIssue": null,
+   "hookLinked": false,
+   "hookConnecting": false
   },
   {
    "id": "photos",
@@ -627,8 +633,11 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
+   "specterReason": null,
    "hook": false,
-   "hookIssue": null
+   "hookIssue": null,
+   "hookLinked": false,
+   "hookConnecting": false
   },
   {
    "id": "people",
@@ -665,8 +674,11 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
+   "specterReason": null,
    "hook": false,
-   "hookIssue": null
+   "hookIssue": null,
+   "hookLinked": false,
+   "hookConnecting": false
   },
   {
    "id": "documents",
@@ -748,8 +760,11 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
+   "specterReason": null,
    "hook": false,
-   "hookIssue": null
+   "hookIssue": null,
+   "hookLinked": false,
+   "hookConnecting": false
   },
   {
    "id": "audio",
@@ -777,8 +792,11 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
+   "specterReason": null,
    "hook": false,
-   "hookIssue": null
+   "hookIssue": null,
+   "hookLinked": false,
+   "hookConnecting": false
   },
   {
    "id": "perception",
@@ -833,8 +851,11 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
+   "specterReason": null,
    "hook": false,
-   "hookIssue": null
+   "hookIssue": null,
+   "hookLinked": false,
+   "hookConnecting": false
   },
   {
    "id": "dna",
@@ -907,8 +928,11 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
+   "specterReason": null,
    "hook": false,
-   "hookIssue": null
+   "hookIssue": null,
+   "hookLinked": false,
+   "hookConnecting": false
   },
   {
    "id": "drawings",
@@ -954,8 +978,11 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
+   "specterReason": null,
    "hook": false,
-   "hookIssue": null
+   "hookIssue": null,
+   "hookLinked": false,
+   "hookConnecting": false
   },
   {
    "id": "songs",
@@ -1001,8 +1028,11 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
+   "specterReason": null,
    "hook": false,
-   "hookIssue": null
+   "hookIssue": null,
+   "hookLinked": false,
+   "hookConnecting": false
   },
   {
    "id": "artifacts",
@@ -1066,8 +1096,11 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
+   "specterReason": null,
    "hook": false,
-   "hookIssue": null
+   "hookIssue": null,
+   "hookLinked": false,
+   "hookConnecting": false
   },
   {
    "id": "tasks",
@@ -1113,8 +1146,11 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
+   "specterReason": null,
    "hook": false,
-   "hookIssue": null
+   "hookIssue": null,
+   "hookLinked": false,
+   "hookConnecting": false
   },
   {
    "id": "triggers",
@@ -1178,8 +1214,11 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
+   "specterReason": null,
    "hook": false,
-   "hookIssue": null
+   "hookIssue": null,
+   "hookLinked": false,
+   "hookConnecting": false
   },
   {
    "id": "conversation",
@@ -1243,8 +1282,11 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
+   "specterReason": null,
    "hook": false,
-   "hookIssue": null
+   "hookIssue": null,
+   "hookLinked": false,
+   "hookConnecting": false
   },
   {
    "id": "agents",
@@ -1317,8 +1359,11 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
+   "specterReason": null,
    "hook": false,
-   "hookIssue": null
+   "hookIssue": null,
+   "hookLinked": false,
+   "hookConnecting": false
   },
   {
    "id": "system",
@@ -1427,8 +1472,11 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
+   "specterReason": null,
    "hook": false,
-   "hookIssue": null
+   "hookIssue": null,
+   "hookLinked": false,
+   "hookConnecting": false
   },
   {
    "id": "screen",
@@ -1456,8 +1504,11 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
+   "specterReason": null,
    "hook": false,
-   "hookIssue": null
+   "hookIssue": null,
+   "hookLinked": false,
+   "hookConnecting": false
   },
   {
    "id": "web",
@@ -1494,8 +1545,11 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
+   "specterReason": null,
    "hook": false,
-   "hookIssue": null
+   "hookIssue": null,
+   "hookLinked": false,
+   "hookConnecting": false
   },
   {
    "id": "ffffffffffffffffffffffffffffffff",
@@ -1504,6 +1558,7 @@
    "enabled": true,
    "inSpecters": false,
    "specterOff": false,
+   "specterReason": null,
    "transport": {
     "type": "stdio",
     "command": "npx",
@@ -1548,7 +1603,9 @@
    ],
    "signedIn": false,
    "hook": false,
-   "hookIssue": null
+   "hookIssue": null,
+   "hookLinked": false,
+   "hookConnecting": false
   },
   {
    "id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
@@ -1567,8 +1624,11 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
+   "specterReason": null,
    "hook": false,
-   "hookIssue": null
+   "hookIssue": null,
+   "hookLinked": false,
+   "hookConnecting": false
   }
  ],
  "codex_models": [

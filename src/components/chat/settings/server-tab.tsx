@@ -250,11 +250,26 @@ function LimitFields({ validity, onValidity, rate, onRate, keep, disabled, idPre
   );
 }
 
+function OwnerPending({ missing }: { missing: boolean }) {
+  const L = t.chat.settings.server;
+  return missing ? (
+    <span className="flex min-w-0 items-center gap-2 px-1 text-foreground">
+      <UserX className="size-4 shrink-0 text-warning" aria-hidden="true" />
+      <span className="truncate">{L.keyPersonDeleted}</span>
+    </span>
+  ) : (
+    <span className="flex min-w-0 items-center gap-2 px-1 text-muted-foreground">
+      <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" />
+      <span className="truncate">{L.keyPersonLoading}</span>
+    </span>
+  );
+}
+
 function KeyRow({ item, onRevoke, onSave, onForgetSpeaker, onKeep }: { item: ServeKey; onRevoke: () => void; onSave: (limits: ServeKeyLimits, personId: string | null) => Promise<void>; onForgetSpeaker: () => Promise<unknown>; onKeep: (keep: boolean) => Promise<unknown> }) {
   const L = t.chat.settings.server;
   const forget = useAction();
   const keeping = useAction();
-  const { person: owner, missing } = usePersonLookup(item.personId);
+  const { person: owner, missing, loading } = usePersonLookup(item.personId);
   const [editing, setEditing] = useState(false);
   const [validity, setValidity] = useState<Validity | "keep">("keep");
   const [rate, setRate] = useState("");
@@ -262,6 +277,7 @@ function KeyRow({ item, onRevoke, onSave, onForgetSpeaker, onKeep }: { item: Ser
   const [chosen, setChosen] = useState(false);
   const [keep, setKeep] = useState(item.keep);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const expired = item.expiresAt !== null && item.expiresAt <= Date.now();
 
   function open() {
@@ -270,6 +286,8 @@ function KeyRow({ item, onRevoke, onSave, onForgetSpeaker, onKeep }: { item: Ser
     setPerson(owner);
     setChosen(false);
     setKeep(item.keep);
+    setSaveError(null);
+    keeping.clear();
     setEditing(true);
   }
 
@@ -283,14 +301,15 @@ function KeyRow({ item, onRevoke, onSave, onForgetSpeaker, onKeep }: { item: Ser
     const rateLimit = parseRate(rate);
     if (rateLimit === undefined || saving) return;
     setSaving(true);
+    setSaveError(null);
     try {
       await onSave({ rateLimit, expiresAt: expiresAt(validity, item.expiresAt) }, chosen ? (person?.id ?? null) : item.personId);
       if (keep !== item.keep) {
         if (!(await keeping.run(() => onKeep(keep)))) return;
       }
       setEditing(false);
-    } catch {
-      return;
+    } catch (err) {
+      setSaveError(toBackendError(err).message);
     } finally {
       setSaving(false);
     }
@@ -356,13 +375,14 @@ function KeyRow({ item, onRevoke, onSave, onForgetSpeaker, onKeep }: { item: Ser
           <LimitFields validity={validity} onValidity={setValidity} rate={rate} onRate={setRate} keep={!expired} disabled={saving} idPrefix={`key-${item.id}`} />
           <div className="space-y-1">
             <span className="block text-[12px] font-medium text-foreground/85">{L.keyPerson}</span>
-            <PersonCombobox value={person} onChange={choose} label={L.keyPerson} placeholder={L.keyPersonNone} noneLabel={L.keyPersonNone} noneIcon={<UserX />} disabled={saving} className="w-full" />
+            <PersonCombobox value={chosen ? person : owner} onChange={choose} label={L.keyPerson} placeholder={L.keyPersonNone} empty={!chosen && (missing || loading) ? <OwnerPending missing={missing} /> : undefined} noneLabel={L.keyPersonNone} noneIcon={<UserX />} disabled={saving} className="w-full" />
             <p className="text-[12px] leading-5 text-muted-foreground">{missing && !chosen ? L.keyPersonMissingHint : L.keyPersonHint}</p>
           </div>
           <div className="border-t border-border/50 pt-2.5">
             <Toggle checked={keep} onChange={setKeep} disabled={saving} label={L.keepConversations} description={L.keepConversationsHint} />
             <InlineError message={keeping.error} />
           </div>
+          <InlineError message={saveError} />
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" size="sm" className="h-8" onClick={() => setEditing(false)} disabled={saving}>
               {t.common.cancel}
@@ -464,6 +484,9 @@ export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChoos
   const keyPages = usePaged(status?.keys ?? [], LIST_PAGE);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [personError, setPersonError] = useState<string | null>(null);
+  const [keysError, setKeysError] = useState<string | null>(null);
   const [port, setPort] = useState(String(status?.config.port ?? DEFAULT_PORT));
   const [name, setName] = useState("");
   const [newPerson, setNewPerson] = useState<PersonRecord | null>(null);
@@ -508,7 +531,8 @@ export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChoos
     const rateLimit = parseRate(rate);
     if (!name.trim() || creating || rateLimit === undefined) return;
     setCreating(true);
-    setError(null);
+    setCreateError(null);
+    setPersonError(null);
     try {
       const created = await serve.createKey(name, { rateLimit, expiresAt: expiresAt(validity, null) });
       setSecret(created.secret);
@@ -520,34 +544,28 @@ export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChoos
         try {
           await serve.setPerson(created.key.id, newPerson.id);
         } catch (err) {
-          setError(L.keyMadePersonFailed(toBackendError(err).message));
+          setPersonError(L.keyMadePersonFailed(toBackendError(err).message));
         }
       }
     } catch (err) {
-      setError(toBackendError(err).message);
+      setCreateError(toBackendError(err).message);
     } finally {
       setCreating(false);
     }
   }
 
   async function save(item: ServeKey, limits: ServeKeyLimits, personId: string | null) {
-    setError(null);
-    try {
-      await serve.updateKey(item.id, limits);
-      if (personId !== item.personId) await serve.setPerson(item.id, personId);
-    } catch (err) {
-      setError(toBackendError(err).message);
-      throw err;
-    }
+    await serve.updateKey(item.id, limits);
+    if (personId !== item.personId) await serve.setPerson(item.id, personId);
   }
 
   async function revoke(item: ServeKey) {
     setRevoking(null);
-    setError(null);
+    setKeysError(null);
     try {
       await serve.revokeKey(item.id);
     } catch (err) {
-      setError(toBackendError(err).message);
+      setKeysError(toBackendError(err).message);
     }
   }
 
@@ -675,6 +693,7 @@ export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChoos
               <PersonCombobox value={newPerson} onChange={setNewPerson} label={L.keyPerson} placeholder={L.keyPersonNone} noneLabel={L.keyPersonNone} noneIcon={<UserX />} disabled={creating} className="w-full" />
               <p className="text-[12px] leading-5 text-muted-foreground">{L.keyPersonHint}</p>
             </div>
+            {createError && <ErrorNote>{createError}</ErrorNote>}
             <div className="flex justify-end">
               <Button type="submit" size="sm" className="h-9" disabled={!name.trim() || creating || parseRate(rate) === undefined}>
                 {creating ? <Loader2 className="animate-spin" /> : <KeyRound />} {L.createKey}
@@ -691,8 +710,18 @@ export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChoos
                 <code className="min-w-0 flex-1 font-mono text-[12.5px] break-all text-foreground select-all">{secret}</code>
                 <CopyButton text={secret} />
               </div>
+              {personError && <ErrorNote>{personError}</ErrorNote>}
               <div className="flex justify-end">
-                <Button type="button" size="sm" variant="outline" className="h-8" onClick={() => setSecret(null)}>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8"
+                  onClick={() => {
+                    setSecret(null);
+                    setPersonError(null);
+                  }}
+                >
                   {L.done}
                 </Button>
               </div>
@@ -710,6 +739,7 @@ export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChoos
               <ListFooter count={status.keys.length} page={keyPages.page} pageCount={keyPages.pageCount} onPageChange={keyPages.setPage} />
             </div>
           )}
+          {keysError && <ErrorNote>{keysError}</ErrorNote>}
         </div>
       </Field>
 

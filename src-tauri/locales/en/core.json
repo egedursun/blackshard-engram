@@ -578,7 +578,7 @@
       "protocol_other": "This server speaks hook protocol {found}; BlackShard speaks {wanted}, so job and tool steps are not reported to it.",
       "protocol_missing": "This server doesn't say which hook protocol it speaks (BlackShard speaks {wanted}), so job and tool steps are not reported to it.",
       "link_down": "The connection for job and tool steps to this server is down, so steps are not reported and tools run without waiting. BlackShard keeps trying to connect again in the background.",
-      "link_stopped": "The connection for job and tool steps to this server is down and BlackShard has stopped trying, so steps are not reported and tools run without waiting. To try again, reconnect the server, or turn \"Report job and tool steps\" off and on again.",
+      "link_stopped": "The connection for job and tool steps to this server is down and BlackShard has stopped trying, so steps are not reported and tools run without waiting. To try again, reconnect the server, or turn “Report job and tool steps” off and on again.",
       "server_down": "Job and tool steps are not reported to this server until it is connected, and signed in if it asks for that. Tools run without waiting meanwhile."
     }
   },

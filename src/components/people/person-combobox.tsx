@@ -25,18 +25,22 @@ async function searchPeople(query: string, offset: number, limit: number) {
   return page;
 }
 
-export function usePersonLookup(id: string | null | undefined): { person: PersonRecord | null; missing: boolean } {
-  const [found, setFound] = useState<{ person: PersonRecord | null; missing: boolean }>(() => ({ person: id ? (known.get(id) ?? null) : null, missing: false }));
+type Lookup = { person: PersonRecord | null; missing: boolean; loading: boolean };
+
+function lookupOf(id: string | null | undefined): Lookup {
+  const person = id ? (known.get(id) ?? null) : null;
+  return { person, missing: false, loading: Boolean(id) && person === null };
+}
+
+export function usePersonLookup(id: string | null | undefined): Lookup {
+  const [found, setFound] = useState<Lookup>(() => lookupOf(id));
   useEffect(() => {
-    if (!id) {
-      setFound({ person: null, missing: false });
-      return;
-    }
-    setFound({ person: known.get(id) ?? null, missing: false });
+    setFound(lookupOf(id));
+    if (!id) return;
     let live = true;
     void api.personGet(id).then(
-      (person) => live && setFound(person ? { person: remember(person), missing: false } : { person: null, missing: true }),
-      () => undefined,
+      (person) => live && setFound(person ? { person: remember(person), missing: false, loading: false } : { person: null, missing: true, loading: false }),
+      () => live && setFound((f) => ({ ...f, loading: false })),
     );
     return () => {
       live = false;
@@ -64,7 +68,7 @@ export function PersonLine({ person, selected = false }: { person: PersonRecord;
   );
 }
 
-export function PersonCombobox({ value, onChange, label, placeholder, noneLabel, noneIcon, onNone, disabled, className }: { value: PersonRecord | null; onChange: (person: PersonRecord | null) => void; label: string; placeholder: string; noneLabel?: string; noneIcon?: ReactNode; onNone?: () => void; disabled?: boolean; className?: string }) {
+export function PersonCombobox({ value, onChange, label, placeholder, empty, noneLabel, noneIcon, onNone, disabled, className }: { value: PersonRecord | null; onChange: (person: PersonRecord | null) => void; label: string; placeholder: string; empty?: ReactNode; noneLabel?: string; noneIcon?: ReactNode; onNone?: () => void; disabled?: boolean; className?: string }) {
   return (
     <Combobox<PersonRecord>
       value={value}
@@ -75,6 +79,7 @@ export function PersonCombobox({ value, onChange, label, placeholder, noneLabel,
       renderValue={(p) => <PersonLine person={p} />}
       label={label}
       placeholder={placeholder}
+      empty={empty}
       pinned={noneLabel ? [{ key: "none", label: noneLabel, icon: noneIcon ?? <UserPlus />, onSelect: () => (onNone ?? (() => onChange(null)))() }] : []}
       disabled={disabled}
       className={className}

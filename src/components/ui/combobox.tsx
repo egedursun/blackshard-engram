@@ -253,6 +253,7 @@ export interface ComboboxProps<T> {
   renderValue: (item: T) => ReactNode;
   label: string;
   placeholder: string;
+  empty?: ReactNode;
   searchPlaceholder?: string;
   pinned?: Pinned;
   trailing?: Pinned;
@@ -268,7 +269,7 @@ const GAP = 6;
 const WIDTH = 380;
 const HEIGHT = 420;
 
-export function Combobox<T>({ value, onChange, search, itemKey, renderRow, renderValue, label, placeholder, searchPlaceholder, pinned, trailing, emptyText, noMatchText, clearLabel, disabled, className, pageSize }: ComboboxProps<T>) {
+export function Combobox<T>({ value, onChange, search, itemKey, renderRow, renderValue, label, placeholder, empty, searchPlaceholder, pinned, trailing, emptyText, noMatchText, clearLabel, disabled, className, pageSize }: ComboboxProps<T>) {
   const C = t.ui.combobox;
   const phone = useIsPhone();
   const floating = useFloatingContainer();
@@ -379,7 +380,7 @@ export function Combobox<T>({ value, onChange, search, itemKey, renderRow, rende
         }}
         className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg bg-input py-1.5 pr-9 pl-2.5 text-left text-[13.5px] ring-1 ring-inset ring-border outline-none transition-[box-shadow] hover:ring-muted-foreground/40 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {value ? renderValue(value) : <span className="px-1 text-muted-foreground">{placeholder}</span>}
+        {value ? renderValue(value) : (empty ?? <span className="px-1 text-muted-foreground">{placeholder}</span>)}
         <ChevronDown className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
       </button>
       {value && !disabled && (

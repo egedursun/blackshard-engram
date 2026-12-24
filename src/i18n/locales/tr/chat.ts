@@ -546,6 +546,8 @@ export const chat = {
       forgetSpeaker: (name: string) => `${name} adını bu anahtardan kaldır`,
       keyPerson: "Kime ait",
       keyPersonNone: "Kimseye bağlı değil",
+      keyPersonDeleted: "Silinmiş kişi",
+      keyPersonLoading: "Kişi yükleniyor…",
       keepConversations: "Sohbetleri sakla",
       keepBadge: "Sohbetleri saklıyor",
       keyPersonMissing: "Kime ait: silinmiş kişi",
@@ -1179,7 +1181,7 @@ export const chat = {
     web_fetch: "Sayfayı okudu",
   },
   tools: {
-    hook: { label: "İş ve araç adımlarını bildir", body: "Açıksa BlackShard her işin başında ve sonunda, her araç çalışmadan önce ve bittiğinde, bir onay beklerken ve sonuçlandığında bu sunucuya haber verir; araç, sunucunun “çalıştır” cevabını bekler ya da sunucu nedenini söyleyerek reddedebilir. Bir oyun dünyası gibi klonu gösteren uygulamalar için. Obsidian Collective konuşmalarında hiç haber gitmez.", sees: "Bu sunucu her aracın girdisini ve sonucunu görür. Yalnızca güvendiğin bir uygulama için aç.", linked: "Bağlı: iş ve araç adımları bu sunucuya bildiriliyor.", confirm: { title: "İş ve araç adımları bu sunucuya bildirilsin mi?", body: "Bu sunucu her aracın girdisini ve sonucunu görecek; araçlarının okuduğu dosyalar, mesajlar ve komut çıktıları da buna dahil. Ayrıca bir aracı çalışmadan önce bekletebilir ya da reddedebilir. Yalnızca güvendiğin bir uygulama için aç.", action: "Aç" } },
+    hook: { label: "İş ve araç adımlarını bildir", body: "Açıksa BlackShard her işin başında ve sonunda, her araç çalışmadan önce ve bittiğinde, bir onay beklerken ve sonuçlandığında bu sunucuya haber verir; araç, sunucunun “çalıştır” cevabını bekler ya da sunucu nedenini söyleyerek reddedebilir. Bir oyun dünyası gibi klonu gösteren uygulamalar için. Obsidian Collective konuşmalarında hiç haber gitmez.", sees: "Bu sunucu her aracın girdisini ve sonucunu görür. Yalnızca güvendiğin bir uygulama için aç.", linked: "Bağlı: iş ve araç adımları bu sunucuya bildiriliyor.", connecting: "Bağlanıyor…", confirm: { title: "İş ve araç adımları bu sunucuya bildirilsin mi?", body: "Bu sunucu her aracın girdisini ve sonucunu görecek; araçlarının okuduğu dosyalar, mesajlar ve komut çıktıları da buna dahil. Ayrıca bir aracı çalışmadan önce bekletebilir ya da reddedebilir. Yalnızca güvendiğin bir uygulama için aç.", action: "Aç" } },
     inSpecters: { label: "Specter konuşmalarında da", body: "Açıksa çalışma alanı açık bir Specter'la konuşanlar da bu sunucunun araçlarını kullanabilir; sunucunun erişebildiği her şey onlara açılır. Çalışma alanı kapalı Specter'larda etkisi yoktur." },
     specterBanner: (name: string) => `${name} seçiliyken soluk görünen araçlar kapalı. Ayarların değişmez; Varsayılan'a dönünce her şey kaldığı yerden çalışır.`,
     payLimit: {
@@ -1491,6 +1493,7 @@ export const chat = {
     addTitle: "Servis ekle",
     editorHint: "Herhangi bir MCP sunucusunu bağla; araçları dijital ikizine katılır.",
     mode: "Ekleme biçimi",
+    modeEdit: "Düzenleme biçimi",
     modeForm: "Form ile",
     modeJson: "JSON yapıştır",
     jsonPlaceholder: '{\n  "mcpServers": {\n    "dosyalar": {\n      "command": "npx",\n      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/Users/ben/Belgeler"]\n    }\n  }\n}',
