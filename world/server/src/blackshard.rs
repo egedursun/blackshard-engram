@@ -64,6 +64,32 @@ pub struct Fetched {
     pub name: Option<String>,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct Pace {
+    pub open: Duration,
+    pub idle: Duration,
+    pub line_bytes: usize,
+    pub text_bytes: usize,
+}
+
+impl Pace {
+    pub fn of(rules: &crate::rules::Rules) -> Pace {
+        Pace {
+            open: Duration::from_millis(rules.stream_open_ms),
+            idle: Duration::from_millis(rules.stream_idle_ms),
+            line_bytes: rules.stream_line_bytes,
+            text_bytes: rules.stream_text_bytes,
+        }
+    }
+}
+
+pub fn client(rules: &crate::rules::Rules) -> reqwest::Client {
+    reqwest::Client::builder()
+        .connect_timeout(Duration::from_millis(rules.connect_ms))
+        .build()
+        .unwrap_or_default()
+}
+
 pub enum Piece<'a> {
     First,
     Text(&'a str),
@@ -199,15 +225,16 @@ pub async fn stream_chat(
     key: &str,
     body: &Value,
     mut stop: tokio::sync::watch::Receiver<bool>,
-    idle: Duration,
+    pace: Pace,
     mut on: impl FnMut(Piece<'_>),
 ) -> Streamed {
-    let mut text = String::new();
+    let text = String::new();
     let sending = http.post(url(base_url, "/v1/chat/completions")).bearer_auth(key).json(body).send();
     let response = tokio::select! {
-        sent = sending => match sent {
-            Ok(response) => response,
-            Err(_) => return Streamed::Unreachable,
+        sent = tokio::time::timeout(pace.open, sending) => match sent {
+            Ok(Ok(response)) => response,
+            Ok(Err(_)) => return Streamed::Unreachable,
+            Err(_) => return Streamed::Broken { text },
         },
         _ = stop.wait_for(|s| *s) => return Streamed::Stopped { text },
     };
@@ -215,39 +242,92 @@ pub async fn stream_chat(
         let status = response.status();
         let headers = response.headers().clone();
         let body = tokio::select! {
-            body = response.bytes() => body.map(|b| b.to_vec()).unwrap_or_default(),
+            body = tokio::time::timeout(pace.idle, capped(response, pace.line_bytes)) => body.unwrap_or_default(),
             _ = stop.wait_for(|s| *s) => return Streamed::Stopped { text },
         };
         return refusal(status, &headers, &body);
     }
     let mut stream = response.bytes_stream();
-    let mut buffer: Vec<u8> = Vec::new();
-    let mut usage = None;
-    let mut first = true;
+    let mut reader = Reader::new(&pace, text);
     loop {
         let chunk = tokio::select! {
-            chunk = tokio::time::timeout(idle, stream.next()) => match chunk {
+            chunk = tokio::time::timeout(pace.idle, stream.next()) => match chunk {
                 Ok(chunk) => chunk,
-                Err(_) => return Streamed::Broken { text },
+                Err(_) => return reader.broken(),
             },
-            _ = stop.wait_for(|s| *s) => return Streamed::Stopped { text },
+            _ = stop.wait_for(|s| *s) => return Streamed::Stopped { text: reader.text },
         };
-        let Some(chunk) = chunk else { break };
-        let Ok(chunk) = chunk else { return Streamed::Broken { text } };
-        buffer.extend_from_slice(&chunk);
-        while let Some(end) = buffer.iter().position(|b| *b == b'\n') {
-            let raw: Vec<u8> = buffer.drain(..=end).collect();
-            let line = String::from_utf8_lossy(&raw).trim_end_matches(['\r', '\n']).to_string();
-            if first && line.starts_with("data:") {
-                first = false;
-                on(Piece::First);
-            }
-            if let Some(end) = read_line(&line, &mut text, &mut usage, &mut on) {
-                return end;
-            }
+        let Some(Ok(chunk)) = chunk else { return reader.broken() };
+        if let Some(end) = reader.feed(&chunk, &mut on) {
+            return end;
         }
     }
-    Streamed::Broken { text }
+}
+
+pub struct Reader {
+    buffer: Vec<u8>,
+    pub text: String,
+    usage: Option<Value>,
+    first: bool,
+    line_bytes: usize,
+    text_bytes: usize,
+}
+
+impl Reader {
+    pub fn new(pace: &Pace, text: String) -> Reader {
+        Reader {
+            buffer: Vec::new(),
+            text,
+            usage: None,
+            first: true,
+            line_bytes: pace.line_bytes,
+            text_bytes: pace.text_bytes,
+        }
+    }
+
+    pub fn broken(&mut self) -> Streamed {
+        Streamed::Broken {
+            text: std::mem::take(&mut self.text),
+        }
+    }
+
+    pub fn feed(&mut self, chunk: &[u8], on: &mut impl FnMut(Piece<'_>)) -> Option<Streamed> {
+        self.buffer.extend_from_slice(chunk);
+        let mut start = 0;
+        while let Some(at) = self.buffer[start..].iter().position(|b| *b == b'\n') {
+            let end = start + at;
+            if end - start > self.line_bytes {
+                return Some(self.broken());
+            }
+            let line = String::from_utf8_lossy(&self.buffer[start..end]).trim_end_matches('\r').to_string();
+            start = end + 1;
+            if self.first && line.starts_with("data:") {
+                self.first = false;
+                on(Piece::First);
+            }
+            if let Some(end) = read_line(&line, &mut self.text, &mut self.usage, on) {
+                return Some(end);
+            }
+            if self.text.len() > self.text_bytes {
+                return Some(self.broken());
+            }
+        }
+        self.buffer.drain(..start);
+        (self.buffer.len() > self.line_bytes).then(|| self.broken())
+    }
+}
+
+async fn capped(response: reqwest::Response, most: usize) -> Vec<u8> {
+    let mut stream = response.bytes_stream();
+    let mut bytes = Vec::new();
+    while let Some(Ok(chunk)) = stream.next().await {
+        bytes.extend_from_slice(&chunk);
+        if bytes.len() > most {
+            bytes.truncate(most);
+            break;
+        }
+    }
+    bytes
 }
 
 pub fn file_name(headers: &reqwest::header::HeaderMap) -> Option<String> {
