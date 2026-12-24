@@ -782,7 +782,7 @@ export const chat = {
       write: (name: string, _detail: string) => `${name} bir dosyayı değiştirmek istiyor`,
       screen: (name: string, _detail: string) => `${name} ekranını görmek istiyor`,
       app: (name: string, app: string) => `${name}, ${app} uygulamasını kullanmak istiyor`,
-      open: (name: string, _detail: string) => `${name} bunu kendi uygulamasında açmak istiyor`,
+      open: (name: string, _detail: string) => `${name} bunu varsayılan uygulamada açmak istiyor`,
       pay: (name: string, _detail: string) => `${name} ücretli bir Specter'a yazmak istiyor`,
     },
     payNote: (detail: string) => `${detail}. Fiyat ve trafik bakiyenden ayrılır; cevap gelmezse geri döner.`,
