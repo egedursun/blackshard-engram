@@ -182,6 +182,7 @@ pub struct WorldView {
     pub name: String,
     pub open: bool,
     pub reason: Option<Text>,
+    pub key_person: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
@@ -189,6 +190,7 @@ pub struct EngramView {
     pub name: String,
     pub age: Option<u32>,
     pub photo: Option<String>,
+    pub body: Physique,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]

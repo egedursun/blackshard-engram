@@ -159,6 +159,12 @@ export function phraseOf(animation: string | null, lang: Lang): string | null {
   return null;
 }
 
+export function robotsWaitLine(n: number, lang: Lang): string {
+  if (n < 1) return STATES.robotsWait[lang];
+  if (lang === "tr") return `${n} robottan rapor bekliyor`;
+  return n === 1 ? "Waiting for 1 robot to report" : `Waiting for ${n} robots to report`;
+}
+
 export function robotsLine(n: number, lang: Lang): string {
   if (lang === "tr") return `${n} robot çalışıyor`;
   return n === 1 ? "1 robot at work" : `${n} robots at work`;

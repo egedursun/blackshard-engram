@@ -5,6 +5,7 @@ import { cn } from "../utils";
 import { Keys } from "../kbd";
 import { ChatImage, iconOf } from "./media";
 import { Tip } from "../tip";
+import { InlineError } from "../inline-error";
 
 const iconButton =
   "grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl text-muted-foreground outline-none transition-[color,background-color,scale] duration-150 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
@@ -177,7 +178,7 @@ export function Composer({
           e.preventDefault();
           send(false);
         }}
-        className="rounded-2xl bg-card/70 p-2 shadow-[0_12px_32px_-20px_rgb(0_0_0/0.9)] ring-1 ring-inset ring-border/80 backdrop-blur-xl transition-[box-shadow] duration-200 focus-within:ring-brand-violet/50 focus-within:shadow-[0_0_0_4px_color-mix(in_oklab,var(--brand-violet)_12%,transparent)]"
+        className="@container/composer rounded-2xl bg-card/70 p-2 shadow-[0_12px_32px_-20px_rgb(0_0_0/0.9)] ring-1 ring-inset ring-border/80 backdrop-blur-xl transition-[box-shadow] duration-200 focus-within:ring-brand-violet/50 focus-within:shadow-[0_0_0_4px_color-mix(in_oklab,var(--brand-violet)_12%,transparent)]"
       >
         {files.length > 0 && (
           <ul className="flex flex-wrap gap-2 px-1 pt-1 pb-2" aria-label={labels.files}>
@@ -228,7 +229,7 @@ export function Composer({
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 send(e.metaKey || e.ctrlKey ? running !== null : false);
-              } else if (e.key === "Escape" && running) {
+              } else if (e.key === "Escape" && running && !e.nativeEvent.defaultPrevented) {
                 if (onEscape ? onEscape() : (onStop(), true)) e.preventDefault();
               }
             }}
@@ -251,9 +252,10 @@ export function Composer({
                 data-action="send-now"
                 onClick={() => send(true)}
                 disabled={!canSend}
-                className="flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-brand-violet/[0.12] px-3 text-[12.5px] font-medium text-[color-mix(in_oklab,var(--brand-violet),white_40%)] ring-1 ring-inset ring-brand-violet/35 outline-none transition-[background-color,scale] hover:bg-brand-violet/[0.2] focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40"
+                aria-label={labels.sendNow}
+                className="flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-brand-violet/[0.12] px-3 text-[12.5px] @max-[26rem]/composer:px-2.5 font-medium text-[color-mix(in_oklab,var(--brand-violet),white_40%)] ring-1 ring-inset ring-brand-violet/35 outline-none transition-[background-color,scale] hover:bg-brand-violet/[0.2] focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40"
               >
-                <Zap className="size-3.5" aria-hidden="true" /> {labels.sendNow}
+                <Zap className="size-3.5" aria-hidden="true" /> <span data-send-now-label className="@max-[26rem]/composer:sr-only">{labels.sendNow}</span>
               </button>
             </Tip>
           )}
@@ -287,17 +289,13 @@ export function Composer({
           </Tip>
         </div>
         )}
-        {mic?.error && (
-          <p data-mic-error role="alert" className="px-2 pt-1.5 pb-0.5 text-[12px] text-destructive">
-            {mic.error}
-          </p>
-        )}
+        <InlineError data-mic-error message={mic?.error} className="px-2 pt-1.5 pb-0.5" />
       </form>
-      <div data-composer-foot className="flex min-h-5 items-center justify-between gap-3 px-1.5 text-[11.5px] text-muted-foreground">
-        <span className="min-w-0 truncate" aria-live="polite">
+      <div data-composer-foot className="flex min-h-5 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1.5 text-[11.5px] text-muted-foreground">
+        <span className="min-w-0 [overflow-wrap:anywhere]" aria-live="polite">
           {status}
         </span>
-        <span id={hintId} data-hint className="flex shrink-0 items-center gap-3">
+        <span id={hintId} data-hint className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
           <span className="sr-only">{labels.label && labels.placeholder !== labels.label ? `${labels.placeholder}. ${labels.hint}` : labels.hint}</span>
           {hints?.map((h) => (
             <span key={h.label} aria-hidden="true" className="inline-flex items-center gap-1.5 whitespace-nowrap">

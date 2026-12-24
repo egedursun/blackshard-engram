@@ -5,7 +5,8 @@ import { useUi } from "../i18n";
 import { cn } from "../utils";
 import { Tip } from "../tip";
 import { TipLabel } from "../kbd";
-import { useCopy } from "./use-copy";
+import { Button } from "../button";
+import { useCopy, type CopySource } from "./use-copy";
 
 export function IconButton({ label, onClick, children, active, disabled, tone, className, keys }: { label: string; onClick: () => void; children: ReactNode; active?: boolean; disabled?: boolean; tone?: "danger"; className?: string; keys?: string[] }) {
   return (
@@ -27,13 +28,26 @@ export function IconButton({ label, onClick, children, active, disabled, tone, c
   );
 }
 
-export function CopyButton({ text }: { text: string }) {
+type DataProps = { [key: `data-${string}`]: string | boolean | undefined };
+
+export function CopyButton({ text, variant = "icon", label, disabled, className, ...data }: { text: CopySource | null; variant?: "icon" | "label"; label?: string; disabled?: boolean; className?: string } & DataProps) {
   const t = useUi();
-  const [copied, copy, failed] = useCopy();
+  const [copied, copy, failed, busy] = useCopy();
+  const state = failed ? t.common.copyFailed : copied ? t.common.copied : t.common.copy;
+  const icon = failed ? <X className="size-3.5 text-destructive" /> : copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />;
+  const press = () => text !== null && copy(text);
+  if (variant === "label") {
+    return (
+      <Button type="button" variant="ghost" size="sm" {...data} disabled={disabled || busy || text === null} onClick={press} aria-label={label} aria-live="polite" className={cn("gap-1.5", failed && "text-destructive", className)}>
+        {icon}
+        <span role={failed ? "alert" : undefined}>{state}</span>
+      </Button>
+    );
+  }
   return (
     <>
-      <IconButton label={failed ? t.common.copyFailed : copied ? t.common.copied : t.common.copy} onClick={() => copy(text)}>
-        {failed ? <X className="size-3.5 text-destructive" /> : copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
+      <IconButton label={label && !copied && !failed ? label : state} onClick={press} disabled={disabled || busy || text === null} className={className}>
+        {icon}
       </IconButton>
       {failed && (
         <span role="alert" className="text-[11.5px] text-destructive">

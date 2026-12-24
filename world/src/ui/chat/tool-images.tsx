@@ -34,9 +34,8 @@ export function ToolImages({ step }: { step: PicturedStep }) {
   const name = bare(step.name);
   const images = step.images ?? [];
   if (step.status === "running") return null;
-  if (PHOTO_TOOLS.includes(name)) {
-    const photos = photoHits(name, step.input, step.result);
-    if (!photos.length) return null;
+  const photos = PHOTO_TOOLS.includes(name) ? photoHits(name, step.input, step.result) : [];
+  if (photos.length) {
     return (
       <div data-photo-grid className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-2">
         {photos.map((p, i) => {

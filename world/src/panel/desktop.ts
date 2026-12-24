@@ -1,9 +1,11 @@
+import type { BodyType } from "../character/outfit";
 import type { Api } from "./client";
 import type { Notify } from "./controller";
 import type { Lang } from "./strings";
 
 export const LAST_CONNECTION_KEY = "engram-world-connection";
 export const SESSION_KEY_PREFIX = "engram-world-key:";
+export const BODY_KEY_PREFIX = "engram-world-body:";
 export const OPEN_EVENT = "engram-open";
 export const OPEN_PARAM = "conversation";
 export const WORDS = {
@@ -31,7 +33,10 @@ export const SIGN_OUT_CODES: readonly string[] = ["key_invalidated", ...KEEP_KEY
 
 export type Invoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
 
+export type KeyPlace = "keychain" | "session";
+
 export type Keys = {
+  place: KeyPlace;
   read(connection: number): Promise<string | null>;
   store(connection: number, key: string): Promise<void>;
   clear(connection: number): Promise<void>;
@@ -51,6 +56,7 @@ export function desktopBridge(win: Window | null | undefined): Invoke | null {
 
 export function desktopKeys(invoke: Invoke): Keys {
   return {
+    place: "keychain",
     read: async (connection) => (await invoke<string | null>("screen_key_read", { connection })) ?? null,
     store: async (connection, key) => {
       await invoke("screen_key_store", { connection, key });
@@ -64,6 +70,7 @@ export function desktopKeys(invoke: Invoke): Keys {
 export function sessionKeys(storage: () => Storage | undefined): Keys {
   const at = (connection: number) => `${SESSION_KEY_PREFIX}${connection}`;
   return {
+    place: "session",
     read: async (connection) => storage()?.getItem(at(connection)) ?? null,
     store: async (connection, key) => storage()?.setItem(at(connection), key),
     clear: async (connection) => storage()?.removeItem(at(connection)),
@@ -173,6 +180,23 @@ export function lastConnection(win: Window | null | undefined): number | null {
 export function rememberConnection(win: Window | null | undefined, connection: number): void {
   try {
     win?.localStorage.setItem(LAST_CONNECTION_KEY, String(connection));
+  } catch {
+    void 0;
+  }
+}
+
+export function rememberedBody(win: Window | null | undefined, connection: number): BodyType | null {
+  try {
+    const v = win?.localStorage.getItem(`${BODY_KEY_PREFIX}${connection}`);
+    return v === "male" || v === "female" ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+export function rememberBody(win: Window | null | undefined, connection: number, body: BodyType): void {
+  try {
+    win?.localStorage.setItem(`${BODY_KEY_PREFIX}${connection}`, body);
   } catch {
     void 0;
   }

@@ -34,6 +34,8 @@ pub fn maintain(app: Arc<App>) {
         loop {
             app.prune_events();
             app.prune_leaks();
+            app.close_silent_jobs();
+            app.backup_daily();
             tokio::time::sleep(every).await;
         }
     });

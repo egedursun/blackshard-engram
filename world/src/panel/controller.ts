@@ -1,4 +1,4 @@
-import type { Alerts, AttachmentView, ConnectionChoice, MessageView, ScreenMessage, ServerEnvelope, SetupView, Sort, Text } from "../protocol";
+import type { Alerts, AttachmentView, ConnectionChoice, EngramView, MessageView, ScreenMessage, ServerEnvelope, SetupView, Sort, Text } from "../protocol";
 import { humanTool } from "../presence/human";
 import type { ToastItem, ToastTone } from "../ui/toast";
 import { character } from "../settings/character";
@@ -6,7 +6,7 @@ import { ApiError, type Api, type Dial, type SocketState, type Wire } from "./cl
 import { plain } from "./plain";
 import { forgetPreviews } from "./previews";
 import { agentOf, nameOf } from "./engram";
-import { FORGET_KEY_CODES, forgetKept, lastConnection, rememberConnection, type Autostart, type KeyTrouble, type Keys } from "./desktop";
+import { FORGET_KEY_CODES, SIGN_OUT_CODES, forgetKept, lastConnection, rememberBody, rememberConnection, rememberedBody, type Autostart, type KeyPlace, type KeyTrouble, type Keys } from "./desktop";
 import { apply, fileProblem, fresh, limitsKnown, noteUnread, resetUnread, upsertMessage, type State } from "./store";
 import { detect, t, type Key, type Lang } from "./strings";
 import { quoteOf } from "../ui/chat/selection-ask";
@@ -72,7 +72,7 @@ export type Ui = {
   toasts: ToastItem[];
   sending: boolean;
   speaker: string | null;
-  keyPerson: boolean;
+  keyPerson: boolean | null;
   editingSpeaker: boolean;
   dictationOff: string | null;
   dictationError: string | null;
@@ -200,7 +200,7 @@ export class PanelController {
       toasts: [],
       sending: false,
       speaker: null,
-      keyPerson: false,
+      keyPerson: null,
       editingSpeaker: false,
       dictationOff: null,
       dictationError: null,
@@ -307,10 +307,10 @@ export class PanelController {
       const signed = await this.deps.api.session();
       this.offlineTries = 0;
       void this.loadSetup();
-      if (signed) this.open();
+      if (signed === true) this.open();
       else {
         const quiet = await this.signInQuietly();
-        if (quiet !== true) await this.toLogin(quiet);
+        if (quiet !== true) await this.toLogin(quiet ?? (signed === false ? null : signed));
       }
     } catch {
       this.offline();
@@ -386,7 +386,7 @@ export class PanelController {
     if (this.sendingTimer) clearTimeout(this.sendingTimer);
     this.sendingTimer = null;
     this.clearDrafts();
-    this.ui = { ...this.ui, activityOpen: false, pending: [], draft: "", renaming: null, removing: null, listReady: false, listError: null, searching: false, loadingMessages: false, messagesFailed: false, toasts: [], sending: false, speaker: null, keyPerson: false, editingSpeaker: false };
+    this.ui = { ...this.ui, activityOpen: false, pending: [], draft: "", renaming: null, removing: null, listReady: false, listError: null, searching: false, loadingMessages: false, messagesFailed: false, toasts: [], sending: false, speaker: null, keyPerson: null, editingSpeaker: false };
     forgetPreviews();
   }
 
@@ -421,7 +421,15 @@ export class PanelController {
     }
   }
 
-  async toLogin(reason: Text | null): Promise<void> {
+  private signOutReason(reason: Text | null): Text | null {
+    if (reason && SIGN_OUT_CODES.includes(reason.code)) return reason;
+    const world = this.state.world;
+    if (world && !world.open && world.reason && SIGN_OUT_CODES.includes(world.reason.code)) return world.reason;
+    return reason;
+  }
+
+  async toLogin(given: Text | null): Promise<void> {
+    const reason = this.signOutReason(given);
     this.forgetKey(reason);
     this.wire?.close();
     this.wire = null;
@@ -501,9 +509,11 @@ export class PanelController {
     void this.deps.api.settings().then(
       (s) => {
         if (s?.body !== undefined) character.apply({ body: s.body }, { gender: s.gender ?? null });
+        const connection = lastConnection(this.doc.defaultView);
+        if (s?.shown_body && connection !== null) rememberBody(this.doc.defaultView, connection, s.shown_body);
         this.patch({ speaker: s?.speaker ?? null, keyPerson: s?.key_person === true });
       },
-      () => {},
+      () => this.patch({ keyPerson: false }),
     );
   }
 
@@ -526,10 +536,11 @@ export class PanelController {
     this.state.socket = s;
     if (s === "open") this.say({ type: "visibility", visible: !this.doc.hidden });
     if (s === "open" && this.state.selected !== null) this.say({ type: "conversation_open", conversation_id: this.state.selected });
-    if (s === "closed") {
+    if (s === "closed" && this.queue.length) this.flush();
+    if (s === "closed" && this.state.phase === "open") {
       void this.deps.api.session().then(
         (signed) => {
-          if (!signed && this.state.phase === "open") void this.toLogin(this.state.world?.reason ?? null);
+          if (signed !== true && this.state.phase === "open") void this.toLogin(signed === false ? null : signed);
         },
         () => {},
       );
@@ -567,6 +578,11 @@ export class PanelController {
         return;
       }
       const e = env.event;
+      const view = e.type === "world_state" ? e : e.type === "snapshot" ? e.world : null;
+      if (view && typeof view.key_person === "boolean" && view.key_person !== this.ui.keyPerson) {
+        this.ui = { ...this.ui, keyPerson: view.key_person, editingSpeaker: view.key_person ? false : this.ui.editingSpeaker };
+        changed = true;
+      }
       if (e.type === "message" && e.role === "agent" && e.status === "done" && e.conversation_id !== this.state.selected && !this.told.has(e.message_id) && this.snapshots > 0) {
         this.told.add(e.message_id);
         this.tellWrote(e.conversation_id, e.text);
@@ -653,7 +669,8 @@ export class PanelController {
 
   fail(e: unknown): void {
     if (e instanceof ApiError && e.status === 401) {
-      void this.toLogin(e.text);
+      if (this.queue.length) this.flush();
+      if (this.state.phase === "open") void this.toLogin(e.text);
       return;
     }
     this.state.notice = e instanceof ApiError ? e.text : null;
@@ -866,6 +883,16 @@ export class PanelController {
     return (await this.deps.autostart?.(retry).catch(() => null)) ?? null;
   }
 
+  get keyPlace(): KeyPlace | null {
+    return this.deps.keys?.place ?? null;
+  }
+
+  showBodyOf(connection_id: number, engram: EngramView | null): void {
+    if (this.state.phase !== "login") return;
+    const body = rememberedBody(this.doc.defaultView, connection_id) ?? engram?.body ?? null;
+    if (body) character.apply({ body });
+  }
+
   async storedKey(connection_id: number): Promise<string | null> {
     return (
       (await this.deps.keys?.read(connection_id).catch(() => {
@@ -1066,7 +1093,7 @@ export class PanelController {
 
   escapeStop(): boolean {
     const answering = this.state.chat.answering;
-    if (!answering || answering.stopping || this.overlayOpen() || this.waitingIn(answering.conversation_id) > 0) return false;
+    if (!answering || answering.stopping || this.overlayOpen() || this.modalOpen() || this.waitingIn(answering.conversation_id) > 0) return false;
     this.stop();
     return true;
   }
@@ -1074,7 +1101,7 @@ export class PanelController {
 
 export const MODALS = '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [role="menu"][data-state="open"], [data-lightbox]';
 
-export const OVERLAYS = `${MODALS}, [data-activity], [data-list-overlay][data-open]`;
+export const OVERLAYS = `${MODALS}, [data-activity], [data-list-overlay][data-open], [data-artifact-dock]`;
 
 export function dayKey(ms: number): string {
   const d = new Date(ms);

@@ -166,6 +166,43 @@ async fn an_approval_names_the_command_and_the_conversation_it_waits_in() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_denied_approval_leaves_its_step_denied_not_cancelled() {
+    let mut sc = scene(paced(20)).await;
+    sc.fake.turn(Turn {
+        answer: "Reddedildi, çalıştırmadım.".into(),
+        tools: vec![FakeTool {
+            name: "shell_run".into(),
+            input: json!({ "command": "rm -rf /tmp/eski" }),
+            result: json!({ "output": "", "exit_code": 0 }).to_string(),
+        }],
+        approvals: vec![FakeApproval {
+            tool: 0,
+            state: "denied",
+            gate: None,
+        }],
+        ..Turn::default()
+    });
+    sc.s.say(json!({ "type": "send", "text": "sil" })).await;
+    let denied =
+        sc.s.until("the denied step", |v| {
+            v["event"]["type"] == "step" && v["event"]["name"] == "shell_run" && v["event"]["status"] == "denied"
+        })
+        .await;
+    let job = denied["event"]["job_id"].as_str().unwrap().to_string();
+    sc.s.until("the answer", |v| v["event"]["type"] == "message" && v["event"]["status"] == "done")
+        .await;
+    let (_, page, _) = call(&sc, &format!("/api/activity?job={job}")).await;
+    let statuses: Vec<Value> = page["records"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|r| r["name"] == "shell_run")
+        .map(|r| r["status"].clone())
+        .collect();
+    assert_eq!(statuses, vec![json!("denied")], "the cancelled tool end after a denial keeps the step denied");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn an_artifact_is_read_back_from_blackshard_at_its_latest_version() {
     let mut sc = scene(paced(20)).await;
     sc.fake.turn(Turn {
@@ -521,6 +558,11 @@ async fn a_conversation_lists_its_background_commands_and_robots_and_a_made_file
         answer: "Sunucu açık".into(),
         tools: vec![
             FakeTool {
+                name: "task_create".into(),
+                input: json!({ "title": "Sunucuyu izle" }),
+                result: json!({ "task": { "id": "t-izle", "title": "Sunucuyu izle" }, "hint": "" }).to_string(),
+            },
+            FakeTool {
                 name: "shell_run".into(),
                 input: json!({ "command": "npm run dev", "background": true }),
                 result: json!({ "job_id": "s1", "status": "running", "cwd": "/work" }).to_string(),
@@ -536,7 +578,7 @@ async fn a_conversation_lists_its_background_commands_and_robots_and_a_made_file
                 result: "{}".into(),
             },
         ],
-        holds: vec![(2, held.clone())],
+        holds: vec![(3, held.clone())],
         ..Turn::default()
     });
     let from = sc.s.seen.len();
@@ -561,6 +603,7 @@ async fn a_conversation_lists_its_background_commands_and_robots_and_a_made_file
         (json!("npm run dev"), json!("running"), json!("ready\n"))
     );
     assert_eq!(view["robots"], json!([]));
+    assert_eq!(view["tasks"], json!(["t-izle"]));
     held.notify_one();
     after(&mut sc, from, "the answer", |v| {
         v["event"]["type"] == "message" && v["event"]["role"] == "agent" && v["event"]["status"] == "done"
@@ -568,7 +611,7 @@ async fn a_conversation_lists_its_background_commands_and_robots_and_a_made_file
     .await;
     assert_eq!(call(&sc, "/api/background").await.0, 400);
     let (_, other, _) = call(&sc, "/api/background?conversation=999").await;
-    assert_eq!(other, json!({ "robots": [], "jobs": [] }));
+    assert_eq!(other, json!({ "robots": [], "jobs": [], "tasks": [] }));
     assert_eq!(call(&sc, "/api/made/file/d7?ext=png").await.0, 200);
     assert_eq!(call(&sc, "/api/made/file/d8?ext=png").await.0, 404);
 }

@@ -7,16 +7,7 @@ import { formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmAction } from "@/components/ui/confirm-action";
 import { CopyButton, IconButton } from "@/pages/chat/controls";
 import { ArtifactBody } from "./artifact-body";
 import { KindIcon, kindLabel } from "./artifact-meta";
@@ -24,6 +15,7 @@ import { SelectionAsk } from "./selection-ask";
 import type { ArtifactPanel } from "./use-artifact-panel";
 import { shortcutLabel } from "@/lib/platform";
 import { BlockSkeleton, Delayed } from "@/components/ui/skeleton";
+import { useRoomBelow } from "@/components/ui/floating-layer";
 
 const FORMATS: Partial<Record<ArtifactKind, string[]>> = { slides: ["pptx", "md"], sheet: ["xlsx", "csv"] };
 
@@ -31,6 +23,7 @@ function ExportButton({ kind, onExport }: { kind: ArtifactKind; onExport: (forma
   const L = t.chat.artifacts;
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const room = useRoomBelow(ref, open);
   const formats = FORMATS[kind];
   useEffect(() => {
     if (!open) return;
@@ -53,7 +46,7 @@ function ExportButton({ kind, onExport }: { kind: ArtifactKind; onExport: (forma
         <Download className="size-3.5" />
       </IconButton>
       {open && (
-        <div role="menu" aria-label={L.download} className="absolute top-full right-0 z-30 mt-1 w-56 overflow-hidden rounded-lg bg-popover p-1 shadow-lg ring-1 ring-border" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
+        <div role="menu" aria-label={L.download} style={{ maxHeight: room }} className="absolute top-full right-0 z-30 mt-1 w-56 overflow-y-auto overscroll-contain scrollbar-thin rounded-lg bg-popover p-1 shadow-lg ring-1 ring-border" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
           {formats.map((format) => (
             <button
               key={format}
@@ -412,18 +405,7 @@ export function ArtifactViewer({
         </div>
       )}
 
-      <AlertDialog open={deleting} onOpenChange={setDeleting}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{L.deleteTitle}</AlertDialogTitle>
-            <AlertDialogDescription>{L.deleteBody(artifact.title)}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{L.cancel}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void api.artifactDelete(artifact.id).catch((err) => setError(toBackendError(err).message))}>{L.delete}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmAction open={deleting} copy={{ title: L.deleteTitle, body: L.deleteBody(artifact.title), action: L.delete, cancel: L.cancel }} run={() => api.artifactDelete(artifact.id)} onClose={() => setDeleting(false)} />
     </>
   );
 }

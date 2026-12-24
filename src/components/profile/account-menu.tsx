@@ -16,6 +16,7 @@ import { useIsPhone } from "@/lib/use-phone";
 import { OPEN_MOBILE_EVENT } from "@/lib/open-page";
 import { BadgeAnchor, NavDot } from "@/components/ui/nav-badge";
 import { initialOf } from "@/lib/people";
+import { MenuContent } from "@/components/ui/menu-content";
 
 function Badge({ count, className }: { count: number; className?: string }) {
   return (
@@ -122,12 +123,11 @@ export function AccountMenu({ profile, current, disabled, onOpenAccount, onLeave
           </button>
         </Menu.Trigger>
         <Menu.Portal>
-          <Menu.Content
+          <MenuContent
             side={phone ? "bottom" : "right"}
             align="end"
             sideOffset={10}
-            collisionPadding={12}
-            className="z-[150] w-64 rounded-xl bg-popover p-1 shadow-lg ring-1 ring-border/70 outline-none"
+            className="w-64 p-1"
           >
             <div className="flex items-center gap-3 px-2.5 pt-2 pb-2.5">
               <ProfileAvatar seed={profile.id} initial={initialOf(profile.displayName)} className="size-9 rounded-xl text-[14px]" />
@@ -166,7 +166,7 @@ export function AccountMenu({ profile, current, disabled, onOpenAccount, onLeave
               </>
             )}
             <p className="px-2.5 pt-2 pb-1 text-[10.5px] text-muted-foreground/60 tabular-nums select-text">{M.build(__APP_VERSION__, __BUILD_ID__)}</p>
-          </Menu.Content>
+          </MenuContent>
         </Menu.Portal>
       </Menu.Root>
       <LockProfileDialog open={confirmLock} onOpenChange={setConfirmLock} onConfirm={() => void leave(true)} />

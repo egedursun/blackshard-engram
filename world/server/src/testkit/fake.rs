@@ -126,6 +126,7 @@ pub struct Turn {
     pub progress_hold: Option<Arc<Notify>>,
     pub pictures: Vec<(usize, Vec<FakePicture>)>,
     pub holds: Vec<(usize, Arc<Notify>)>,
+    pub stream: Option<(usize, u64)>,
 }
 
 #[derive(Clone, Debug)]
@@ -172,6 +173,7 @@ struct Inner {
     turns: Mutex<VecDeque<Turn>>,
     hooked: Mutex<Option<Arc<Hooked>>>,
     silent_models: AtomicBool,
+    failing_events: Mutex<usize>,
     lost_files: AtomicBool,
     openai_off: AtomicBool,
     mcp_off: AtomicBool,
@@ -203,6 +205,7 @@ struct Inner {
     feed_asks: Mutex<Vec<HashMap<String, String>>>,
     engram: Mutex<HashMap<String, FakeChat>>,
     collective_calls: Mutex<Vec<(String, String, Value)>>,
+    people: Mutex<HashMap<String, Value>>,
     message_reads: AtomicUsize,
     engram_files: Mutex<HashMap<String, KeptFile>>,
     file_reads: Mutex<Vec<String>>,
@@ -437,6 +440,15 @@ async fn collective_block(
     Json(json!({ "peer": peer, "blocked": body["blocked"].as_bool().unwrap_or(true) })).into_response()
 }
 
+async fn collective_person(State(inner): State<Arc<Inner>>, headers: HeaderMap, axum::extract::Path(peer): axum::extract::Path<String>) -> Response {
+    let Some(key) = inner.key_of(&headers) else { return unauthorized() };
+    inner.collective_calls.lock().unwrap().push((key.key_id, format!("people/{peer}"), Value::Null));
+    match inner.people.lock().unwrap().get(&peer) {
+        Some(found) => Json(found.clone()).into_response(),
+        None => (StatusCode::NOT_FOUND, Json(json!({ "error": { "message": "not found" } }))).into_response(),
+    }
+}
+
 async fn collective_settings(State(inner): State<Arc<Inner>>, headers: HeaderMap) -> Response {
     let Some(key) = inner.key_of(&headers) else { return unauthorized() };
     if key.person_id.is_some() {
@@ -448,6 +460,18 @@ async fn collective_settings(State(inner): State<Arc<Inner>>, headers: HeaderMap
 fn chunk(delta: Value, finish: Value) -> String {
     let body = json!({ "id": "chatcmpl-fake", "object": "chat.completion.chunk", "created": 1764900000, "model": "blackshard", "choices": [{ "index": 0, "delta": delta, "finish_reason": finish }] });
     format!("data: {body}\n\n")
+}
+
+async fn send_text(tx: &mpsc::UnboundedSender<String>, text: &str, stream: Option<(usize, u64)>) {
+    let Some((size, gap)) = stream.filter(|(size, _)| *size > 0) else {
+        let _ = tx.send(chunk(json!({ "content": text }), Value::Null));
+        return;
+    };
+    let chars: Vec<char> = text.chars().collect();
+    for piece in chars.chunks(size) {
+        let _ = tx.send(chunk(json!({ "content": piece.iter().collect::<String>() }), Value::Null));
+        tokio::time::sleep(Duration::from_millis(gap)).await;
+    }
 }
 
 impl Inner {
@@ -540,6 +564,19 @@ async fn events(State(inner): State<Arc<Inner>>, headers: HeaderMap, axum::extra
         return unauthorized();
     }
     inner.feed_asks.lock().unwrap().push(q.clone());
+    let failing = {
+        let mut left = inner.failing_events.lock().unwrap();
+        let fail = *left > 0;
+        *left = left.saturating_sub(1);
+        fail
+    };
+    if failing {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({ "error": { "message": "busy", "code": "unavailable" } })),
+        )
+            .into_response();
+    }
     let after: u64 = q.get("after").or_else(|| q.get("cursor")).and_then(|a| a.parse().ok()).unwrap_or(0);
     let limit = q.get("limit").and_then(|l| l.parse::<usize>().ok()).unwrap_or(FEED_PAGE).clamp(1, FEED_PAGE);
     let kinds: Vec<String> = q
@@ -824,6 +861,7 @@ impl Fake {
             turns: Mutex::new(VecDeque::new()),
             hooked: Mutex::new(None),
             silent_models: AtomicBool::new(false),
+            failing_events: Mutex::new(0),
             lost_files: AtomicBool::new(false),
             openai_off: AtomicBool::new(false),
             mcp_off: AtomicBool::new(false),
@@ -855,6 +893,7 @@ impl Fake {
             feed_asks: Mutex::new(Vec::new()),
             engram: Mutex::new(HashMap::new()),
             collective_calls: Mutex::new(Vec::new()),
+            people: Mutex::new(HashMap::new()),
             message_reads: AtomicUsize::new(0),
             engram_files: Mutex::new(HashMap::new()),
             file_reads: Mutex::new(Vec::new()),
@@ -885,6 +924,7 @@ impl Fake {
             .route("/v1/collective/messages/{id}/{verb}", post(collective_message))
             .route("/v1/collective/report", post(collective_report))
             .route("/v1/collective/letters/{id}", get(collective_letters))
+            .route("/v1/collective/people/{peer}", get(collective_person))
             .route("/v1/collective/people/{peer}/block", post(collective_block))
             .route("/v1/collective/settings", get(collective_settings))
             .route("/v1/audio/transcriptions", axum::routing::post(transcriptions))
@@ -980,6 +1020,15 @@ impl Fake {
         json!({ "id": uuid::Uuid::new_v4().to_string(), "source": "chat", "owner": Fake::owner(key_id, person), "conversation_id": chat_id })
     }
 
+    pub fn collective_person(&self, peer: &str, name: &str, photo: Option<&[u8]>) {
+        let photo = photo.map(|b| base64::Engine::encode(&base64::engine::general_purpose::STANDARD, b));
+        self.inner
+            .people
+            .lock()
+            .unwrap()
+            .insert(peer.to_string(), json!({ "id": peer, "name": name, "photo": photo }));
+    }
+
     pub fn collective_calls(&self) -> Vec<(String, String, Value)> {
         self.inner.collective_calls.lock().unwrap().clone()
     }
@@ -1047,6 +1096,10 @@ impl Fake {
     pub fn switch_services(&self, openai: bool, mcp: bool) {
         self.inner.openai_off.store(!openai, Ordering::SeqCst);
         self.inner.mcp_off.store(!mcp, Ordering::SeqCst);
+    }
+
+    pub fn fail_events(&self, times: usize) {
+        *self.inner.failing_events.lock().unwrap() = times;
     }
 
     pub fn silence_models(&self, silent: bool) {
@@ -1741,7 +1794,7 @@ impl Fake {
         let middle = turn.answer.char_indices().nth(turn.answer.chars().count() / 2).map(|(i, _)| i).unwrap_or(0);
         let (first, second) = (&turn.answer[..middle], &turn.answer[middle..]);
         if !first.is_empty() {
-            let _ = tx.send(chunk(json!({ "content": first }), Value::Null));
+            send_text(&tx, first, turn.stream).await;
         }
         if let Some(pause) = &turn.pause {
             tokio::select! {
@@ -1778,7 +1831,7 @@ impl Fake {
             _ => {}
         }
         if !second.is_empty() {
-            let _ = tx.send(chunk(json!({ "content": second }), Value::Null));
+            send_text(&tx, second, turn.stream).await;
         }
         if !turn.files.is_empty() {
             let base = self.inner.base.lock().unwrap().clone();

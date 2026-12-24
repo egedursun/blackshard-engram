@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 import { ConfirmAction } from "../ui/confirm-action";
 import { WarningNote } from "../ui/warning-note";
-import { shortId } from "../ui/chat/collective/shared";
+import { shortId } from "../ui/chat/engram/shared";
 import { ApiError } from "./client";
 import { useController, usePanel, useTr } from "./hooks";
 import { say } from "./strings";

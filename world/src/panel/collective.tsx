@@ -14,9 +14,13 @@ export function CollectiveTicks({ children }: { children: ReactNode }) {
 }
 
 export function Contacts({ records }: { records: readonly ActivityRecord[] }) {
-  const messages = usePanel((p) => p.state.messages);
   const contacts = records.filter((r) => r.name === CONTACT_TOOL && r.status !== "denied");
   if (!contacts.length) return null;
+  return <ContactList contacts={contacts} />;
+}
+
+function ContactList({ contacts }: { contacts: readonly ActivityRecord[] }) {
+  const messages = usePanel((p) => p.state.messages);
   return (
     <CollectiveTicks>
       <div data-contacts className="flex flex-col gap-2">

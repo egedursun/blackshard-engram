@@ -19,9 +19,11 @@ import { useFloatingContainer } from "@/components/ui/floating-layer";
 import { groupSessions } from "./helpers";
 import { FadeScroll } from "@/components/layout/page";
 import { Avatar, photoSrc } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { FaceStack } from "./room/room-parts";
+import { MenuContent } from "@/components/ui/menu-content";
 
-function MenuItem({ icon: Icon, label, danger, onSelect }: { icon: LucideIcon; label: string; danger?: boolean; onSelect: () => void }) {
+export function MenuItem({ icon: Icon, label, danger, onSelect }: { icon: LucideIcon; label: string; danger?: boolean; onSelect: () => void }) {
   return (
     <Menu.Item
       onSelect={onSelect}
@@ -158,7 +160,7 @@ const SessionItem = memo(function SessionItem({
                 {waiting ? <Hand className="size-3 shrink-0 text-brand-lavender" aria-label={t.chat.approvals.waiting(1)} /> : running && <Loader2 className="size-3 shrink-0 animate-spin text-brand-cyan" />}
                 <span className={cn("truncate text-[13.5px]", session.unread ? "font-semibold text-foreground" : "font-medium text-foreground/90")}>{shown}</span>
                 {session.thread === "in" && standing !== undefined && <StandingPill standing={standing} />}
-                {session.room && <span className="shrink-0 rounded-md bg-brand-violet/10 px-1.5 py-px text-[10.5px] font-medium text-brand-lavender ring-1 ring-inset ring-brand-violet/20">{t.chat.talk.room.badge((session.room.side === "in" ? session.room.people.length + 1 : session.room.people.length + 1))}</span>}
+                {session.room && <Badge variant="violet" className="shrink-0 px-1.5 py-px text-[10.5px]">{t.chat.talk.room.badge(session.room.people.length + 1)}</Badge>}
               </span>
               <span className="mt-0.5 block truncate text-[12px] text-muted-foreground">{session.preview ?? (session.connection ? P.connectionTitle : P.noMessagesYet)}</span>
               <span className="mt-0.5 flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground/80 tabular-nums">
@@ -188,21 +190,20 @@ const SessionItem = memo(function SessionItem({
                 </Menu.Trigger>
               </Tip>
               <Menu.Portal container={container}>
-                <Menu.Content
+                <MenuContent
                   align="end"
                   sideOffset={4}
-                  collisionPadding={12}
                   onCloseAutoFocus={(e) => {
                     if (chose.current) e.preventDefault();
                     chose.current = false;
                   }}
-                  className="z-[150] min-w-[12rem] max-w-[18rem] rounded-xl bg-popover p-1 shadow-lg ring-1 ring-border/70 outline-none"
+                  className="min-w-[12rem] max-w-[18rem] p-1"
                 >
                   {!session.thread && <MenuItem icon={UserRound} label={speakerNote ?? S.button} onSelect={() => { chose.current = true; start("speaker"); }} />}
                   <MenuItem icon={Pencil} label={P.rename} onSelect={() => { chose.current = true; start("title"); }} />
                   <Menu.Separator className="mx-1.5 my-1 h-px bg-border/70" />
                   <MenuItem icon={Trash2} label={t.common.delete} danger onSelect={() => { chose.current = true; onDelete(session); }} />
-                </Menu.Content>
+                </MenuContent>
               </Menu.Portal>
             </Menu.Root>
           </div>

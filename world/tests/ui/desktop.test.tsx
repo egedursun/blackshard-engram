@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { httpApi } from "../../src/panel/client";
@@ -33,9 +33,10 @@ function fakeDesktop(answers: Record<string, (args?: Record<string, unknown>) =>
   return { calls, store, internals: { invoke } };
 }
 
-function memoryKeys(start: Record<number, string> = {}): Keys & { kept: Map<number, string> } {
+function memoryKeys(start: Record<number, string> = {}, place: Keys["place"] = "keychain"): Keys & { kept: Map<number, string> } {
   const kept = new Map(Object.entries(start).map(([k, v]) => [Number(k), v]));
   return {
+    place,
     kept,
     read: vi.fn(async (c: number) => kept.get(c) ?? null),
     store: vi.fn(async (c: number, k: string) => void kept.set(c, k)),
@@ -180,7 +181,7 @@ describe("signing in quietly", () => {
   it.each([
     ["invalid_key", "Anahtar geçersiz."],
     ["key_expired", "Bu anahtarın süresi dolmuş."],
-    ["key_other_profile", "Bu adresteki BlackShard bu bağlantının profili olmayabilir."],
+    ["key_other_profile", "Bu adresteki BlackShard anahtarı tanımıyor; adres artık başka bir profile ait olabilir."],
   ])("keeps the kept key on %s, since the address may be wrong or the key may be extended", async (code, words) => {
     const keys = await refusedWith(401, code, words);
     expect(keys.clear).not.toHaveBeenCalled();
@@ -212,13 +213,85 @@ describe("signing in quietly", () => {
     r.push(snapshot());
     r.push({ type: "world_state", world_id: 1, name: "", open: false, reason: text(code, "Anahtar kabul edilmedi.") });
     await settle();
-    expect(r.$("[data-login-error]")!.textContent).toBe("Anahtar kabul edilmedi.");
+    expect(r.$("[data-login-error]")!.textContent).toBe(code === "key_other_profile" ? "Bu adresteki BlackShard anahtarı tanımıyor; adres artık başka bir profile ait olabilir." : "Anahtar kabul edilmedi.");
     expect(keys.clear).not.toHaveBeenCalled();
     expect(keys.kept.get(7)).toBe("bsk_kept");
     r.api.login.mockResolvedValueOnce({ world_id: 1, connection_id: 7 });
     fireEvent.click(await screen.findByRole("button", { name: /Kayıtlı anahtarla yeniden gir/ }));
     await settle();
     expect(r.api.login).toHaveBeenLastCalledWith({ connection_id: 7, api_key: "bsk_kept" });
+  });
+});
+
+describe("a key that ends mid-session", () => {
+  const expired = () => text("key_expired", "Bu anahtarın süresi dolmuş.");
+  const closing = { type: "world_state", world_id: 1, name: "", open: false };
+
+  it.each([
+    ["the browser", "session" as const, "Anahtar bu tarayıcı sekmesinde"],
+    ["the desktop app", "keychain" as const, "Anahtar bu bilgisayarda, sistem anahtarlığında"],
+  ])("shows why on the sign-in in %s when the socket closes before the queued notice is drawn", async (_, place, kept) => {
+    const keys = memoryKeys({ 7: "bsk_kept" }, place);
+    localStorage.setItem(LAST_CONNECTION_KEY, "7");
+    const r = await rig({ deps: { keys }, manualFrames: true });
+    r.runFrames();
+    r.api.session.mockResolvedValue(false);
+    r.push({ ...closing, reason: expired() });
+    r.setSocket("closed");
+    await settle();
+    expect(r.c.state.phase).toBe("login");
+    expect(r.$("[data-login-error]")!.textContent).toBe("Bu anahtarın süresi dolmuş.");
+    expect(await screen.findByRole("button", { name: /Kayıtlı anahtarla yeniden gir/ })).not.toBeNull();
+    expect(r.$("#login-error")!.textContent).not.toContain(kept);
+    expect(r.$("[data-login-kept]")!.textContent).toContain(kept);
+    expect(r.$("[data-login-fix]")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Nasıl düzeltirim?" }));
+    expect(r.$("[data-login-fix]")!.textContent).toContain("“Kayıtlı anahtarla yeniden gir”e bas");
+    expect(keys.kept.get(7)).toBe("bsk_kept");
+  });
+
+  it("keeps the reason when a refused call races the notice, and a later bare refusal never wipes it", async () => {
+    const keys = memoryKeys({ 7: "bsk_kept" });
+    localStorage.setItem(LAST_CONNECTION_KEY, "7");
+    const r = await rig({ deps: { keys }, manualFrames: true });
+    r.runFrames();
+    r.push({ ...closing, reason: expired() });
+    r.api.conversations.mockRejectedValue(new ApiError(401, text("not_signed_in", "Oturum açık değil.")));
+    await act(async () => r.c.fail(new ApiError(401, text("not_signed_in", "Oturum açık değil."))));
+    await settle();
+    expect(r.$("[data-login-error]")!.textContent).toBe("Bu anahtarın süresi dolmuş.");
+    await act(async () => r.c.fail(new ApiError(401, text("not_signed_in", "Oturum açık değil."))));
+    r.runFrames();
+    await settle();
+    expect(r.$("[data-login-error]")!.textContent).toBe("Bu anahtarın süresi dolmuş.");
+    expect(await screen.findByRole("button", { name: /Kayıtlı anahtarla yeniden gir/ })).not.toBeNull();
+  });
+
+  it("takes the reason from the server when the notice never arrived", async () => {
+    const keys = memoryKeys({ 7: "bsk_kept" }, "session");
+    localStorage.setItem(LAST_CONNECTION_KEY, "7");
+    const r = await rig({ deps: { keys } });
+    r.api.session.mockResolvedValue(text("key_other_profile", "Bu adresteki BlackShard anahtarı tanımıyor; adres artık başka bir profile ait olabilir."));
+    r.setSocket("closed");
+    await settle();
+    expect(r.$("[data-login-error]")!.textContent).toBe("Bu adresteki BlackShard anahtarı tanımıyor; adres artık başka bir profile ait olabilir.");
+    expect(r.$("[data-login-kept]")!.textContent).toContain("Anahtar bu tarayıcı sekmesinde");
+    expect(r.$("[data-login-kept]")!.textContent).not.toContain("bilgisayarda saklı");
+    fireEvent.click(screen.getByRole("button", { name: "Nasıl düzeltirim?" }));
+    expect(r.$("[data-login-fix]")!.textContent).toContain("sunucu anahtarın kendi sakladığı kopyasını");
+    expect(r.$("[data-login-compact]")).not.toBeNull();
+    const card = r.$("#login-error")!.parentElement!;
+    expect(card.firstElementChild!.id).toBe("login-error");
+    expect(r.$("[data-key-note]")).toBeNull();
+  });
+
+  it("asks the server on a fresh start and shows its reason after a failed quiet sign-in", async () => {
+    const r = await rig({ session: async () => text("key_expired", "Bu anahtarın süresi dolmuş.") });
+    await settle();
+    expect(r.c.state.phase).toBe("login");
+    expect(r.$("[data-login-error]")!.textContent).toBe("Bu anahtarın süresi dolmuş.");
+    fireEvent.click(screen.getByRole("button", { name: "Nasıl düzeltirim?" }));
+    expect(r.$("[data-login-fix]")!.textContent).toContain("anahtarı yeniden yazıp gir");
   });
 });
 
@@ -244,12 +317,14 @@ describe("the admin token", () => {
     ]);
     expect(seen[1][1]["content-type"]).toBe("application/json");
     const plain: string[] = [];
-    await httpApi(async (input, init) => {
+    const probe = async (input: string, init?: RequestInit) => {
       plain.push(JSON.stringify(init?.headers ?? {}));
       void input;
       return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
-    }).setup();
-    expect(plain).toEqual(["{}"]);
+    };
+    expect(await httpApi(probe).setup()).toBeNull();
+    expect(await httpApi(probe, "", async () => ({})).setup()).toBeNull();
+    expect(plain).toEqual([]);
   });
 });
 

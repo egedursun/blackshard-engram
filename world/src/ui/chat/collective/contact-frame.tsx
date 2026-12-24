@@ -6,12 +6,16 @@ import { useLang } from "../../i18n";
 import { cn } from "../../utils";
 import { EngramAvatar } from "../../engram-avatar";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../dialog";
-import { useCollectiveApi, type TalkMessage } from "./api";
-import { DeliveryChip, OfferSlot, OfferStateNote, OffersScope } from "./offers";
+import { InlineError } from "../../inline-error";
+import { Clock } from "../clock";
+import { Markdown } from "../markdown";
+import { shortId } from "../engram/shared";
+import { photoOf, useCollectiveApi, type TalkMessage } from "./api";
+import { DeliveryChip, OfferSlot, OffersScope } from "./offers";
 import { RatingPicker, RatingStrip, rateable } from "./rating";
 import { BlockButton, PayLimitNote, ReportButton } from "./report";
-import { formatClock, formatCredits, shortId, specterNameOf, useCollective, useWords } from "./shared";
-import { DeliveryNote, ReceivedFiles } from "./talk-parts";
+import { formatCredits, specterNameOf, useCollective, useWords } from "./shared";
+import { CollectiveNote, DeliveryNote, ReceivedFiles } from "./talk-parts";
 
 export type ContactInput = { to?: unknown; specters?: unknown; message?: unknown; files?: unknown };
 export type ContactResult = { message_id?: string; conversation?: string; chat_id?: string };
@@ -45,13 +49,6 @@ export function entriesOf(messages: readonly MessageView[], chat: string, tracke
   return out;
 }
 
-function NoteLine({ e, name }: { e: Extract<Entry, { side: "note" }>; name: string }) {
-  const w = useWords();
-  if (e.kind === "offer" || e.kind === "decision") return <OfferStateNote name={name} state={e.state} cause={e.cause} />;
-  if (e.kind === "dropped") return <p className="text-center text-[11.5px] text-warning">{w.talk.originDropped(name)}</p>;
-  return <p className="text-center text-[11.5px] text-muted-foreground">{e.text}</p>;
-}
-
 export function ContactFrame({ input, result, running, failed, at, messages }: { input: string; result: string | null; running: boolean; failed: boolean; at: number; messages: readonly MessageView[] }) {
   const w = useWords();
   const lang = useLang();
@@ -73,7 +70,7 @@ export function ContactFrame({ input, result, running, failed, at, messages }: {
   const spent = (talk?.messages ?? []).reduce((sum, m) => sum + (m.chargedMicro ?? 0), 0);
   if (failed) return null;
   const specterText = specters.map((s) => specterNameOf(w, s, loaded.state?.specters)).join(", ");
-  const avatar = (size: string) => <EngramAvatar name={name} photo={person?.photo ?? null} className={cn(size, "rounded-lg text-[11.5px]")} />;
+  const avatar = (size: string) => <EngramAvatar name={name} seed={to || undefined} photo={photoOf(person?.photo, to)} className={cn(size, "rounded-lg text-[11.5px]")} />;
   const cancel = (id: string) => chat && void api.cancel(chat, id).then(loaded.reload, () => undefined);
   return (
     <>
@@ -84,9 +81,9 @@ export function ContactFrame({ input, result, running, failed, at, messages }: {
             <span className="min-w-0 flex-1 leading-tight">
               <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-semibold text-foreground">
                 <MessagesSquare className="size-3.5 shrink-0 text-brand-lavender" />
-                <span className="min-w-0 truncate">{C.with(name)}</span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">{C.with(name)}</span>
               </span>
-              <span className="block truncate text-[11px] text-muted-foreground">{[specterText, spent > 0 ? C.spent(w.credits(formatCredits(spent, lang))) : null].filter(Boolean).join(" · ")}</span>
+              <span className="block text-[11px] [overflow-wrap:anywhere] text-muted-foreground">{[specterText, spent > 0 ? C.spent(w.credits(formatCredits(spent, lang))) : null].filter(Boolean).join(" · ")}</span>
             </span>
             {chat && (
               <span className="flex shrink-0 items-center gap-0.5 text-[12px] font-medium text-brand-lavender">
@@ -105,6 +102,7 @@ export function ContactFrame({ input, result, running, failed, at, messages }: {
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border/50 px-3 py-1.5">
           {chat && rateable(tracked) ? <RatingPicker chat={chat} message={tracked} onRated={loaded.reload} /> : <span />}
           {tracked ? <DeliveryNote message={tracked} onCancel={cancel} /> : running ? <p className="text-right text-[11px] text-muted-foreground">{w.talk.status.sending}</p> : null}
+          <InlineError data-collective-error message={loaded.error} onRetry={loaded.reload} className="basis-full" />
         </div>
       </section>
       {chat && (
@@ -163,11 +161,11 @@ function ContactDialog(props: {
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-[720px]" data-contact-dialog>
         <div className="flex h-[min(640px,calc(100vh-6rem))] flex-col">
-          <div className="flex shrink-0 items-center gap-3 border-b border-border/70 px-6 py-4 pr-14">
+          <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-border/70 px-6 py-4 pr-14">
             {avatar}
             <div className="min-w-0 flex-1">
-              <DialogTitle className="truncate">{C.with(name)}</DialogTitle>
-              <DialogDescription className="mt-0.5 truncate text-[12px]">{[specters, spent > 0 ? C.spent(w.credits(formatCredits(spent, lang))) : null].filter(Boolean).join(" · ")}</DialogDescription>
+              <DialogTitle className="[overflow-wrap:anywhere]">{C.with(name)}</DialogTitle>
+              <DialogDescription className="mt-0.5 text-[12px] [overflow-wrap:anywhere]">{[specters, spent > 0 ? C.spent(w.credits(formatCredits(spent, lang))) : null].filter(Boolean).join(" · ")}</DialogDescription>
             </div>
             <ReportButton chat={chat} name={name} peer={peer} />
             {owner && <BlockButton chat={chat} name={name} peer={peer} blocked={blocked} onDone={onChanged} />}
@@ -178,10 +176,12 @@ function ContactDialog(props: {
             {entries.map((e) =>
               e.side === "sent" ? (
                 <div key={e.key} data-entry="sent" className="ml-auto max-w-[85%] space-y-1">
-                  <p className="text-right text-[11px] text-muted-foreground">
-                    {C.agent} · {formatClock(e.at, lang)}
+                  <p className="flex items-center justify-end gap-1 text-[11px] text-muted-foreground">
+                    {C.agent} · <Clock at={e.at} />
                   </p>
-                  <div className="rounded-2xl rounded-br-md bg-brand-violet/[0.12] px-4 py-2.5 text-[14px] leading-[1.65] whitespace-pre-wrap text-foreground ring-1 ring-inset ring-brand-violet/25 [overflow-wrap:anywhere]">{e.text}</div>
+                  <div className="rounded-2xl rounded-br-md bg-brand-violet/[0.12] px-4 py-2.5 text-foreground ring-1 ring-inset ring-brand-violet/25 [overflow-wrap:anywhere]">
+                    <Markdown text={e.text} />
+                  </div>
                   {e.files > 0 && (
                     <p className="flex items-center justify-end gap-1 text-[11.5px] text-muted-foreground">
                       <Paperclip className="size-3" /> {C.files(e.files)}
@@ -191,18 +191,22 @@ function ContactDialog(props: {
                 </div>
               ) : e.side === "reply" ? (
                 <div key={e.key} data-entry="reply" className="group max-w-[85%] space-y-1">
-                  <p className="text-[11px] text-muted-foreground">
-                    {name} · {formatClock(e.at, lang)}
+                  <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                    {name} · <Clock at={e.at} />
                   </p>
                   {e.message.collective?.delivers && <DeliveryChip />}
                   <ReceivedFiles message={e.message.message_id} files={e.message.collective?.files ?? []} />
-                  {e.text && <div className="rounded-2xl rounded-tl-md bg-card/70 px-4 py-2.5 text-[14px] leading-[1.65] whitespace-pre-wrap text-foreground ring-1 ring-inset ring-border/70 [overflow-wrap:anywhere]">{e.text}</div>}
+                  {e.text && (
+                    <div className="rounded-2xl rounded-tl-md bg-card/70 px-4 py-2.5 text-foreground ring-1 ring-inset ring-border/70 [overflow-wrap:anywhere]">
+                      <Markdown text={e.text} />
+                    </div>
+                  )}
                   {e.message.collective?.offer_id && <OfferSlot id={e.message.collective.offer_id} />}
                   {lastReply.has(e.key) && rateable(e.tracked) && e.tracked.id !== latest?.id && <RatingPicker chat={chat} message={e.tracked} onRated={onChanged} className="pl-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 motion-reduce:transition-none" />}
                 </div>
               ) : (
                 <div key={e.key} data-entry="note">
-                  <NoteLine e={e} name={name} />
+                  <CollectiveNote kind={e.kind} state={e.state} cause={e.cause} text={e.text} name={name} />
                 </div>
               ),
             )}

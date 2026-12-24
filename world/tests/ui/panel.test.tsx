@@ -121,7 +121,8 @@ describe("the chat panel", () => {
     r.push({ type: "message", ...msg({ message_id: 20, status: "error", error: { error: text("chat_model_error", "Model bir hata verdi."), detail: "Model çöktü.", retry: true, next_try_at: null } }) });
     const box = row(20)!.querySelector('[data-error="error"]')!;
     expect(box.textContent).toContain("Model bir hata verdi.");
-    expect(box.querySelector("[data-detail]")!.textContent).toBe("Model çöktü.");
+    expect(box.querySelector("[data-detail] summary")!.textContent).toBe("Teknik ayrıntı");
+    expect(box.querySelector("[data-detail] p")!.textContent).toBe("Model çöktü.");
     fireEvent.click(within(row(20)!).getByRole("button", { name: /Yeniden dene/ }));
     expect(r.api.retry).toHaveBeenCalledWith(20);
     r.push({ type: "message", ...msg({ message_id: 21, seq: 3, status: "streaming", error: { error: text("chat_retrying", "Yeniden denenecek."), detail: "Motor yok.", retry: false, next_try_at: Date.now() + 5_000 } }) });

@@ -20,7 +20,8 @@
     "desktop:release": "node desktop/run.mjs release",
     "desktop:licences": "node desktop/release/licences.mjs",
     "e2e": "playwright test -c e2e/playwright.config.ts",
-    "trace": "vitest run tests/trace.test.ts"
+    "trace": "vitest run tests/trace.test.ts",
+    "turntable": "node e2e/turntable.mjs"
   },
   "dependencies": {
     "@radix-ui/react-alert-dialog": "1.2.1",

@@ -15,7 +15,7 @@ import { previewLine, PREVIEW_CHARS } from "../../src/panel/conversation-list";
 import { EFFORTS, effortShown } from "../../src/panel/settings";
 import { robotLine } from "../../src/panel/crew";
 import type { CrewView } from "../../src/protocol";
-import { dueOf } from "../../src/panel/tasks";
+import { dueOf } from "../../src/panel/task-parts";
 import { avatarSeed } from "../../src/panel/engram";
 import { COACH_KEY } from "../../src/panel/status";
 import { t } from "../../src/panel/strings";

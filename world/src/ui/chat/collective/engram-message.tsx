@@ -1,71 +1,83 @@
-import { Orbit } from "lucide-react";
+import { Ghost, Orbit } from "lucide-react";
 
 import type { MessageView } from "../../../protocol";
-import { useLang } from "../../i18n";
-import { cn } from "../../utils";
-import { EngramAvatar } from "../../engram-avatar";
-import { Markdown } from "../markdown";
-import { DeliveryChip, OfferCard, OfferStateNote, OffersScope } from "./offers";
+import { InlineError } from "../../inline-error";
+import { shortId } from "../engram/shared";
+import { photoOf, type TalkMessage } from "./api";
+import { DeliveryChip, OfferSlot, OffersScope } from "./offers";
 import { RatingPicker, rateable } from "./rating";
-import { formatClock, shortId, specterNameOf, useCollective, useWords } from "./shared";
-import { ReceivedFiles } from "./talk-parts";
+import { specterNameOf, useCollective, useWords, type Loaded } from "./shared";
+import { CollectiveNote, ReceivedFiles } from "./talk-parts";
 
 export function isCollective(m: MessageView): boolean {
   return m.role === "engram" || m.role === "notice";
 }
 
-export function EngramMessage({ m }: { m: MessageView }) {
+export type EngramReply = { m: MessageView; chat: string | null; loaded: Loaded; name: string; photo: string | null; seed: string; specters: string[]; tracked: TalkMessage | null };
+
+export function useEngramReply(m: MessageView): EngramReply {
   const w = useWords();
-  const lang = useLang();
   const c = m.collective;
   const chat = c?.chat_id ?? null;
   const loaded = useCollective(chat);
-  const name = c?.name || (c?.peer ? shortId(c.peer) : w.world.reply);
-  const talk = loaded.state?.conversations.find((t) => t.thread.peer === c?.peer) ?? loaded.state?.conversations[0] ?? null;
+  const peer = c?.peer ?? "";
+  const talk = loaded.state?.conversations.find((t) => t.thread.peer === peer) ?? loaded.state?.conversations[0] ?? null;
+  const person = talk?.person ?? null;
+  const name = person?.name || c?.name || (peer ? shortId(peer) : w.world.reply);
   const tracked = talk?.messages.find((t) => t.id === c?.message) ?? null;
-  const offer = c?.offer_id ? (loaded.state?.offers.find((o) => o.id === c.offer_id) ?? null) : null;
-  const specters = (c?.specters ?? []).map((s) => specterNameOf(w, s, loaded.state?.specters)).join(", ");
+  const specters = (c?.specters ?? []).map((s) => specterNameOf(w, s, loaded.state?.specters));
+  return { m, chat, loaded, name, photo: photoOf(person?.photo, peer), seed: peer || name, specters, tracked };
+}
+
+export function EngramBadge({ reply }: { reply: EngramReply }) {
+  const w = useWords();
   return (
-    <div data-engram-message className="flex gap-3">
-      <EngramAvatar name={name} photo={talk?.person?.photo ?? null} className="size-8 shrink-0 rounded-lg text-[11.5px]" />
-      <div className="group min-w-0 max-w-[85%] flex-1 space-y-1.5">
-        <p className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
-          <Orbit className="size-3.5 shrink-0 text-brand-lavender" aria-hidden="true" />
-          <span className="truncate font-medium text-foreground/85">{w.world.from(name)}</span>
-          {specters && <span className="truncate">· {specters}</span>}
-          <span className="shrink-0 tabular-nums">· {formatClock(m.created_at, lang)}</span>
-        </p>
-        {c?.delivers && <DeliveryChip />}
-        {c && <ReceivedFiles message={m.message_id} files={c.files} />}
-        {m.text && (
-          <div className="rounded-2xl rounded-tl-md bg-card/70 px-4 py-2.5 text-[14px] leading-[1.65] text-foreground ring-1 ring-inset ring-brand-violet/20 [overflow-wrap:anywhere]">
-            <Markdown text={m.text} />
-          </div>
-        )}
-        {chat && c?.offer_id && (
-          <OffersScope chat={chat} loaded={loaded}>
-            {offer ? <OfferCard chat={chat} offer={offer} onChanged={loaded.reload} /> : null}
-          </OffersScope>
-        )}
-        {chat && rateable(tracked) && <RatingPicker chat={chat} message={tracked} onRated={loaded.reload} className={cn("pl-1")} />}
-      </div>
-    </div>
+    <span data-collective-badge className="flex min-w-0 flex-wrap items-center gap-1.5">
+      <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-brand-violet/10 px-1.5 py-px text-[10.5px] font-medium text-brand-lavender ring-1 ring-inset ring-brand-violet/25">
+        <Orbit className="size-3" aria-hidden="true" />
+        {w.world.network}
+      </span>
+      {reply.specters.map((s) => (
+        <span key={s} data-specter className="inline-flex min-w-0 items-center gap-1 rounded-md bg-brand-violet/10 px-1.5 py-px text-[10.5px] font-medium text-brand-lavender ring-1 ring-inset ring-brand-violet/20">
+          <Ghost className="size-3 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 [overflow-wrap:anywhere]">{s}</span>
+        </span>
+      ))}
+    </span>
   );
+}
+
+export function EngramLead({ reply }: { reply: EngramReply }) {
+  return reply.m.collective?.delivers ? <DeliveryChip /> : null;
+}
+
+export function EngramExtra({ reply }: { reply: EngramReply }) {
+  const c = reply.m.collective;
+  const offer = c?.offer_id ?? null;
+  return (
+    <>
+      {c && <ReceivedFiles message={reply.m.message_id} files={c.files} />}
+      {reply.chat && offer && (
+        <OffersScope chat={reply.chat} loaded={reply.loaded}>
+          <OfferSlot id={offer} />
+        </OffersScope>
+      )}
+      {!offer && <InlineError data-collective-error message={reply.loaded.error} onRetry={reply.loaded.reload} />}
+    </>
+  );
+}
+
+export function hasFooter(reply: EngramReply): boolean {
+  return Boolean(reply.chat) && rateable(reply.tracked);
+}
+
+export function EngramFooter({ reply }: { reply: EngramReply }) {
+  if (!reply.chat || !rateable(reply.tracked)) return null;
+  return <RatingPicker chat={reply.chat} message={reply.tracked} onRated={reply.loaded.reload} />;
 }
 
 export function NoticeLine({ m }: { m: MessageView }) {
-  const w = useWords();
   const c = m.collective;
   const name = c?.name || (c?.peer ? shortId(c.peer) : "");
-  if (c && (c.kind === "offer" || c.kind === "decision")) return <OfferStateNote name={name} state={c.state ?? ""} cause={c.cause} />;
-  if (c?.kind === "dropped") return <p data-notice="dropped" className="text-center text-[11.5px] text-warning">{w.talk.originDropped(name)}</p>;
-  return (
-    <p data-notice={c?.kind ?? "notice"} className="text-center text-[11.5px] text-muted-foreground">
-      {m.text || w.world.notice}
-    </p>
-  );
-}
-
-export function CollectiveMessage({ m }: { m: MessageView }) {
-  return m.role === "engram" ? <EngramMessage m={m} /> : <NoticeLine m={m} />;
+  return <CollectiveNote kind={c?.kind ?? "notice"} state={c?.state ?? ""} cause={c?.cause ?? null} text={m.text} name={name} />;
 }

@@ -171,10 +171,9 @@ mod integration {
         pub sends: Arc<Mutex<Vec<RoomSend>>>,
         pub refuse: Arc<Mutex<Vec<Refusal>>>,
         pub check: Arc<Mutex<Vec<Refusal>>>,
-        _turn: tokio::sync::MutexGuard<'static, ()>,
+        _turn: tokio::sync::OwnedMutexGuard<()>,
     }
 
-    static ONE_AT_A_TIME: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
     static SHARED: std::sync::OnceLock<Fake> = std::sync::OnceLock::new();
 
     fn shared() -> &'static Fake {
@@ -219,7 +218,7 @@ mod integration {
     }
 
     pub(super) async fn room_world(tag: &str, names: &[&str]) -> RoomWorld {
-        let turn = ONE_AT_A_TIME.lock().await;
+        let turn = testkit::turn().await;
         let fake = shared();
         let p = testkit::profile(tag);
         let people: Vec<(String, Arc<crate::user_data::UserData>)> = names.iter().map(|n| p.another(n)).collect();

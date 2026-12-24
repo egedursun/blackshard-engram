@@ -4,7 +4,9 @@ import { Radar, Search } from "lucide-react";
 import { useLang } from "../../i18n";
 import { ShowMoreButton } from "../../show-more";
 import { cn } from "../../utils";
-import { CopyId, formatCount, Highlighted, parseJson, PersonAvatar, PrestigeBadge, shortId, specterTitle, termsOf, useEngramWords, useLive, useTypewriter, type SearchPrestige } from "./shared";
+import { CopyId, formatCount, Highlighted, PersonAvatar, PrestigeBadge, shortId, specterTitle, termsOf, useEngramWords, useLive, useTypewriter, type SearchPrestige } from "./shared";
+import { parseJson } from "../tool-results";
+import { personPhotoUrl } from "../collective/api";
 
 export type FrameStep = { name: string; status: string; input: string | null; result: string | null };
 
@@ -75,7 +77,7 @@ function Result({ person, terms, partialOf, order, animate }: { person: SearchPe
   return (
     <li data-search-person className={cn("py-3", animate && "animate-result-in motion-reduce:animate-none")} style={animate ? { animationDelay: `${order * 70}ms` } : undefined}>
       <div className="flex items-center gap-2.5">
-        <PersonAvatar seed={person.id} name={name} className="size-7 rounded-lg text-[11px]" />
+        <PersonAvatar seed={person.id} name={name} photo={personPhotoUrl(person.id)} className="size-7 rounded-lg text-[11px]" />
         <div className="min-w-0 flex-1 leading-tight">
           <p className="truncate text-[13.5px] font-semibold text-[color-mix(in_oklab,var(--brand-violet),white_45%)]" title={name}>
             {name}

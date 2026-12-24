@@ -60,6 +60,8 @@ export const STRINGS = {
   restoring: { tr: "Sohbetlerin getiriliyor…", en: "Bringing back your chats…" },
   offline: { tr: "BlackShard cevap vermiyor", en: "BlackShard isn't answering" },
   hooksUnknown: { tr: "BlackShard'ın ilk haberi bekleniyor", en: "Waiting for BlackShard's first report" },
+  offlineShort: { tr: "Cevap yok", en: "Not answering" },
+  hooksUnknownShort: { tr: "Haber bekleniyor", en: "Awaiting a report" },
   socketOpen: { tr: "Sunucuya bağlı", en: "Connected to the server" },
   socketConnecting: { tr: "Sunucuya bağlanıyor…", en: "Connecting to the server…" },
   socketClosed: { tr: "Sunucuyla bağlantı koptu, yeniden deneniyor", en: "Lost the server, trying again" },
@@ -347,11 +349,16 @@ export const STRINGS = {
   coachDouble: { tr: "Çift tıklayınca ajanı takip et", en: "Double-click to follow your agent" },
   coachDismiss: { tr: "Anladım", en: "Got it" },
   keyHelp: { tr: "Anahtarımı nerede bulurum?", en: "Where do I find my key?" },
+  fixHow: { tr: "Nasıl düzeltirim?", en: "How do I fix this?" },
+  headKeyOtherProfile: { tr: "Bu adresteki BlackShard anahtarı tanımıyor; adres artık başka bir profile ait olabilir.", en: "The BlackShard at this address doesn't know the key; the address may now belong to another profile." },
   keyHelpBody: { tr: "BlackShard'da Sohbet ayarları → API ve MCP → Anahtarlar bölümünde “Anahtar adı”nı yaz, “Anahtar oluştur”a bas ve bsk_ ile başlayan anahtarın tamamını kopyala. Kendin için “Kime ait” “Kimseye bağlı değil” kalabilir.", en: "In BlackShard, open Chat settings → API & MCP → Keys, fill in “Key name”, click “Create key” and copy the whole key starting with bsk_. For yourself, “Belongs to” can stay “Not tied to anyone”." },
   fixInvalidKey: { tr: "Anahtarı BlackShard'dan yeniden kopyala; başından ya da sonundan eksik kalmasın. İptal ettiysen yeni bir anahtar oluştur.", en: "Copy the key from BlackShard again and make sure none of it is missing. If you revoked it, create a new key." },
   fixKeyInvalidated: { tr: "BlackShard'da yeni bir anahtar oluştur ve onunla gir.", en: "Create a new key in BlackShard and sign in with it." },
-  fixKeyExpired: { tr: "Anahtar bu bilgisayarda saklı kaldı. Süresini uzattıktan sonra “Kayıtlı anahtarla yeniden gir”e bas; istersen yeni bir anahtar da oluşturabilirsin.", en: "The key stays saved on this computer. Once you've extended it, press “Sign in again with the saved key”; you can also create a new key." },
-  fixKeyOtherProfile: { tr: "Anahtar bu bilgisayarda saklı kaldı. Sunucunun çalıştığı bilgisayarda Evren ayarları → Sunucu ve bağlantılar'da bu bağlantıyı düzenleyip BlackShard'daki “API adresi”ni yaz; saklı anahtar yeni adreste kendiliğinden denenir.", en: "The key stays saved on this computer. On the computer the server runs on, edit this connection in World settings → Server and connections and enter BlackShard's “API address”; the saved key is tried at the new address by itself." },
+  fixKeyExpired: { tr: "BlackShard'da süresini uzattıktan sonra anahtarı yeniden yazıp gir ya da yeni bir anahtar oluşturup onunla gir.", en: "Once you've extended it in BlackShard, enter the key again to sign in, or create a new key and sign in with that." },
+  fixKeyExpiredSaved: { tr: "BlackShard'da süresini uzattıktan sonra “Kayıtlı anahtarla yeniden gir”e bas; istersen yeni bir anahtar oluşturup onunla da girebilirsin.", en: "Once you've extended it in BlackShard, press “Sign in again with the saved key”; you can also create a new key and sign in with that." },
+  fixKeyOtherProfile: { tr: "Sunucunun çalıştığı bilgisayarda Evren ayarları → Sunucu ve bağlantılar'da bu bağlantıyı düzenleyip BlackShard'daki “API adresi”ni yaz; sunucu anahtarın kendi sakladığı kopyasını yeni adreste kendiliğinden dener. Anahtar iptal edildiyse yeni bir anahtarla gir.", en: "On the computer the server runs on, edit this connection in World settings → Server and connections and enter BlackShard's “API address”; the server tries its own saved copy of the key at the new address by itself. If the key was revoked, sign in with a new key." },
+  keptKeychain: { tr: "Anahtar bu bilgisayarda, sistem anahtarlığında saklı kaldı.", en: "The key stays saved in this computer's system keychain." },
+  keptSession: { tr: "Anahtar bu tarayıcı sekmesinde, sekme kapanana kadar saklı kalır.", en: "The key stays saved in this browser tab until the tab is closed." },
   editConnection: { tr: "Bağlantıyı düzenle", en: "Edit the connection" },
   signInSaved: { tr: "Kayıtlı anahtarla yeniden gir", en: "Sign in again with the saved key" },
   fixKeyRateLimited: { tr: "Bir dakika bekleyip yeniden dene ya da BlackShard'da anahtarı düzenleyip istek sınırını artır.", en: "Wait a minute and try again, or edit the key in BlackShard and raise its request limit." },
@@ -499,7 +506,7 @@ export const STRINGS = {
   quietToHint: { tr: "Bu saatte yeniden yazabilir.", en: "At this hour it may write again." },
   quietRange: { tr: "Her gün {from} ile {to} arası sessiz", en: "Quiet every day from {from} to {to}" },
   memoryTitle: { tr: "Sohbet hafızası", en: "Chat memory" },
-  memoryTitleHint: { tr: "Uzun sohbetler ajana sığsın diye evren onları özetler. Asıl mesajlar silinmez, ajan chat_history ile hepsini bulabilir. BlackShard'ın hafızası etkilenmez.", en: "So long conversations fit your agent, the world summarises them. The original messages are never deleted and your agent can find them all with chat_history. BlackShard's memory is not affected." },
+  memoryTitleHint: { tr: "Uzun sohbetler ajana sığsın diye evren onları özetler. Asıl mesajlar silinmez, ajan sohbet geçmişinde arayarak hepsini bulabilir. BlackShard'ın hafızası etkilenmez.", en: "So long conversations fit your agent, the world summarises them. The original messages are never deleted and your agent can find them all by searching the chat history. BlackShard's memory is not affected." },
   answersUnit: { tr: "cevap", en: "answers" },
   summaryEffect: { tr: "Her {n} cevapta bir ya da {idle} dakika sessizlikten sonra özetlenir", en: "Summarised every {n} answers, or after {idle} minutes of silence" },
   summaryEffectOne: { tr: "Her cevaptan sonra ya da {idle} dakika sessizlikten sonra özetlenir", en: "Summarised after every answer, or after {idle} minutes of silence" },
@@ -644,6 +651,10 @@ export const STRINGS = {
   blockOffline: { tr: "Sunucuyla bağlantı koptu; dönünce gönderebilirsin", en: "The server is gone for now; you can send once it's back" },
   blockClosed: { tr: "Evren kapalı; yazdığın sıraya girer, evren açılınca cevaplanır", en: "The world is closed; what you send waits and is answered once it opens" },
   blockUploading: { tr: "Dosyalar hazırlanınca gönderebilirsin", en: "You can send once the files are ready" },
+  placeholderConnecting: { tr: "Bağlanınca yazabilirsin…", en: "You can write once connected…" },
+  placeholderOffline: { tr: "Bağlantı dönünce gönderebilirsin", en: "You can send once it's back" },
+  placeholderClosed: { tr: "Evren kapalı, yine de yazabilirsin", en: "The world is closed, you can still write" },
+  placeholderUploading: { tr: "Dosyalar hazırlanıyor…", en: "Getting the files ready…" },
   unreadHint: { tr: "Okunmamış cevap var", en: "Has an unread answer" },
   unreadOne: { tr: "1 okunmamış sohbet", en: "1 unread conversation" },
   unreadMany: { tr: "{n} okunmamış sohbet", en: "{n} unread conversations" },
@@ -707,16 +718,6 @@ export function t(lang: Lang, key: Key, vars: Record<string, string | number> = 
 export function say(lang: Lang, text: Text | null | undefined): string {
   if (!text) return "";
   return lang === "tr" ? text.tr : text.en;
-}
-
-export function when(lang: Lang, ms: number, now: number): string {
-  const d = new Date(ms);
-  const today = new Date(now);
-  const sameDay = d.toDateString() === today.toDateString();
-  const locale = lang === "tr" ? "tr-TR" : "en-GB";
-  if (sameDay) return d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
-  const sameYear = d.getFullYear() === today.getFullYear();
-  return d.toLocaleDateString(locale, sameYear ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" });
 }
 
 export function relative(lang: Lang, ms: number, now: number): string {

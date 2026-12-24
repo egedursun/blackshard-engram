@@ -18,7 +18,7 @@ import { house, type Box } from "../../src/house";
 import { PARTITIONS } from "../../src/items/catalog";
 import { nonSolid } from "../../src/scene/occlusion";
 import { builtAll, shrink } from "../models";
-import { intersects, obbFrom, obbOf, type OBB } from "../obb";
+import { intersects, obbFrom, partsOf, type OBB } from "../obb";
 
 export const FPS = 30;
 export const BODY_SHRINK = 0.008;
@@ -220,13 +220,13 @@ export function sweep(m: MoveDef, run: Run): SweepResult {
     const dyn = live ? solidsOf(live.root) : [];
     const props = [...statics, ...dyn];
     for (const mesh of body) {
-      const o = shrink(obbOf(mesh), BODY_SHRINK);
-      const box = aabbOf(o);
+      const parts = partsOf(mesh).map((o) => shrink(o, BODY_SHRINK));
+      const boxes = parts.map(aabbOf);
       const bname = mesh.parent?.name ?? "body";
       for (const p of props) {
-        if (!box.intersectsBox(p.aabb)) continue;
+        if (!boxes.some((b) => b.intersectsBox(p.aabb))) continue;
         if (allow.some((a) => a.body.test(bname) && a.part.test(p.name))) continue;
-        if (intersects(o, p.obb)) {
+        if (parts.some((o) => intersects(o, p.obb))) {
           const key = `${bname}/${p.name}`;
           if (!hits.has(key)) hits.set(key, { body: bname, part: p.name, t });
         }

@@ -9,7 +9,7 @@ import { EngramFrames, FRAME_TOOLS } from "../ui/chat/engram/frames";
 import { linkedIn, MadeDone, MadePending, shownInText } from "./made";
 import { AgentRuns } from "./crew";
 import { Contacts } from "./collective";
-import { AudioPlayer, ChatImage, FileCard, MadeMetaProvider, VideoCard, type MadeMeta } from "../ui/chat/media";
+import { FileStack, MadeMetaProvider, type MadeMeta } from "../ui/chat/media";
 import { ReadableWords, Trace, type TraceStep } from "../ui/chat/trace";
 import { AskedCard } from "../ui/chat/asked-card";
 import { keyLabel, valueLabel } from "./words";
@@ -37,17 +37,6 @@ export function toolIcon(name: string): LucideIcon | undefined {
   return undefined;
 }
 
-const IMAGE = /^image\/(png|jpe?g|gif|webp)$/;
-const VIDEO = /^video\/(mp4|webm|ogg|quicktime)$/;
-const AUDIO = /^audio\//;
-
-export function sentKind(mime: string): "image" | "video" | "audio" | "file" {
-  if (IMAGE.test(mime)) return "image";
-  if (VIDEO.test(mime)) return "video";
-  if (AUDIO.test(mime)) return "audio";
-  return "file";
-}
-
 export function attachmentUrl(id: number): string {
   return `/api/attachments/${id}`;
 }
@@ -55,28 +44,8 @@ export function attachmentUrl(id: number): string {
 export function SentFiles({ attachments }: { attachments: AttachmentView[] }) {
   const lang = usePanel((p) => p.ui.lang);
   const chars = (n: number) => `${t(lang, n === 1 ? "charsOne" : "charsMany", { n: n.toLocaleString(lang === "tr" ? "tr-TR" : "en-GB") })}${n > LONG_DOCUMENT ? ` · ${t(lang, "readInParts")}` : ""}`;
-  if (!attachments.length) return null;
-  return (
-    <ul data-sent className="flex w-full max-w-[85%] flex-col items-end gap-2">
-      {attachments.map((a) => {
-        const url = attachmentUrl(a.attachment_id);
-        const kind = sentKind(a.mime);
-        return (
-          <li key={a.attachment_id} data-sent-file={kind} className={kind === "image" ? "max-w-[320px]" : "w-full max-w-[340px]"}>
-            {kind === "image" ? (
-              <ChatImage id={`a${a.attachment_id}`} url={previewOfSent(a.attachment_id) ?? url} name={a.name} size={a.size} className="ml-auto" imageClassName="max-h-56" />
-            ) : kind === "video" ? (
-              <VideoCard url={url} name={a.name} size={a.size} className="ml-auto" />
-            ) : kind === "audio" ? (
-              <AudioPlayer url={url} name={a.name} size={a.size} className="ml-auto" />
-            ) : (
-              <FileCard url={url} name={a.name} size={a.size} mime={a.mime} note={a.chars != null ? chars(a.chars) : undefined} className="my-0" />
-            )}
-          </li>
-        );
-      })}
-    </ul>
-  );
+  const files = attachments.map((a) => ({ key: `a${a.attachment_id}`, url: attachmentUrl(a.attachment_id), preview: previewOfSent(a.attachment_id), name: a.name, size: a.size, mime: a.mime, note: a.chars != null ? chars(a.chars) : undefined }));
+  return <FileStack files={files} side="sent" />;
 }
 
 export function mergeSteps(fetched: ActivityRecord[] | null, pushed: ActivityRecord[] | undefined): ActivityRecord[] | null {

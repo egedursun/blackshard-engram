@@ -15,6 +15,7 @@ import { useFloatingContainer } from "@/components/ui/floating-layer";
 import { Segmented } from "@/components/ui/segmented";
 import { Textarea } from "@/components/ui/textarea";
 import { Tip } from "@/components/ui/tip";
+import { MenuContent } from "@/components/ui/menu-content";
 
 const KINDS: InnerKind[] = ["thought", "feeling", "intent", "curiosity", "action"];
 
@@ -54,7 +55,7 @@ function KindPicker({ value, onChange }: { value: InnerKind; onChange: (kind: In
         </button>
       </Menu.Trigger>
       <Menu.Portal container={container}>
-        <Menu.Content align="start" sideOffset={6} collisionPadding={12} className="z-[150] w-72 max-w-[calc(100vw-2rem)] rounded-xl bg-popover p-1.5 shadow-lg ring-1 ring-border/70 outline-none">
+        <MenuContent align="start" sideOffset={6} className="w-72 max-w-[calc(100vw-2rem)] p-1.5">
           <Menu.RadioGroup value={value} onValueChange={(v) => onChange(v as InnerKind)}>
             {KINDS.map((kind) => (
               <Menu.RadioItem
@@ -73,7 +74,7 @@ function KindPicker({ value, onChange }: { value: InnerKind; onChange: (kind: In
               </Menu.RadioItem>
             ))}
           </Menu.RadioGroup>
-        </Menu.Content>
+        </MenuContent>
       </Menu.Portal>
     </Menu.Root>
   );
@@ -288,7 +289,6 @@ function InnerStates({ name, items, onView }: { name: string; items: InnerState[
           <AlertDialogFooter>
             <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive-deep text-white hover:bg-destructive-deep/90"
               onClick={() => {
                 if (deleting) remove(deleting);
                 setDeleting(null);

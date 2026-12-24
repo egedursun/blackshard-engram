@@ -99,7 +99,7 @@ describe("the library of everything the agent made", () => {
     expect(within(dialog).getByRole("heading", { name: "Yapıtlar" })).toBeTruthy();
     expect(within(dialog).getByText("Ajanının senin için ürettiği her şey")).toBeTruthy();
     expect(tabs(dialog)).toEqual(["Yazdıkları2", "Çizimleri1", "Şarkıları1", "Dosyaları1"]);
-    expect(s.calls.filter((c) => c.startsWith("/api/made?")).length).toBe(4);
+    expect(s.calls.filter((c) => c.startsWith("/api/made?") && !c.includes("kind=tasks")).length).toBe(4);
     const rows = dialog.querySelectorAll("[data-library-row=artifact]");
     expect(rows.length).toBe(2);
     expect(rows[0].textContent).toContain(ARTIFACTS[0].title);

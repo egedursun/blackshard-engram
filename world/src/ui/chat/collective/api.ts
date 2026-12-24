@@ -94,6 +94,17 @@ export type CollectiveApi = {
 
 export const COLLECTIVE_ROUTE = "/api/collective/";
 
+export const PHOTO_ROUTE = "/api/collective-photos/";
+
+export function personPhotoUrl(peer: string): string {
+  return PHOTO_ROUTE + encodeURIComponent(peer);
+}
+
+export function photoOf(photo: string | null | undefined, peer: string | null | undefined): string | null {
+  if (photo) return photo.startsWith("data:") ? photo : `data:image/jpeg;base64,${photo}`;
+  return peer ? personPhotoUrl(peer) : null;
+}
+
 export function engramFileUrl(message: number, index: number): string {
   return `/api/engram-files/${message}/${index}`;
 }

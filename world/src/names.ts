@@ -32,7 +32,7 @@ export const ITEMS: Record<string, Name> = {
   microfilm: { tr: "Mikrofilm okuyucu", en: "Microfilm reader" },
   mirror: { tr: "Boy aynası", en: "Full-length mirror" },
   music_player: { tr: "Müzik çalar", en: "Music player" },
-  obsidian_table: { tr: "Obsidyen yuvarlak masa", en: "Obsidian round table" },
+  obsidian_table: { tr: "Obsidyen sekizgen masa", en: "Obsidian octagonal table" },
   orb_bench: { tr: "Anı küresi tezgâhı", en: "Memory orb bench" },
   orb_cabinet: { tr: "Anı küresi dolabı", en: "Memory orb cabinet" },
   planet_model: { tr: "Gezegen maketi", en: "Planet model" },

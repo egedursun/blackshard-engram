@@ -4,12 +4,14 @@ import { AlertCircle, Ban, Check, ChevronDown, Loader2, Sparkles, Wrench, type L
 import { useLang, useUi } from "../i18n";
 import { cn } from "../utils";
 import { Disclosure } from "../disclosure";
+import { InlineError } from "../inline-error";
 import { CodeBlock } from "./code-block";
 import type { StepSummary } from "../../protocol";
 import { describeStep, isFailed, traceHeader } from "./tool-describe";
 import { hasTypedDetails, ToolDetails } from "./tool-views";
 import { withoutMisnamed } from "./tool-results";
-import { hasPictures, ToolImages, type ToolImageRef } from "./tool-images";
+import { hasPictures, ToolImages, toolImageUrl, type ToolImageRef } from "./tool-images";
+import { ChatImage } from "./media";
 
 export type TraceStep = {
   id: number;
@@ -182,7 +184,7 @@ const Step = memo(function Step({ step, load }: { step: TraceStep; load?: (id: n
   }, [open, step.id, step.status, step.shortened, fresh, load, attempt]);
   const body = fresh ? full.body : { input: step.input, result: step.result };
   const like = { name: step.name, status: step.status, input: body.input, result: body.result };
-  const look = describeStep({ ...like, shortened: full ? false : step.shortened, summary: step.summary }, lang);
+  const look = describeStep({ ...like, shortened: full ? false : step.shortened, summary: step.summary, pictures: step.images?.length }, lang);
   const Icon = look.icon ?? step.icon ?? Wrench;
   const typed = !step.shortened || fresh ? hasTypedDetails(like) || hasPictures({ ...like, images: step.images }) : false;
   return (
@@ -215,13 +217,7 @@ const Step = memo(function Step({ step, load }: { step: TraceStep; load?: (id: n
         {open && (
           <div className="space-y-3 border-t border-border/50 px-3 py-3">
             {bodyFailed && !fresh && (
-              <p data-step-failed role="alert" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-destructive">
-                <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
-                <span className="min-w-0">{t.trace.bodyFailed}</span>
-                <button type="button" onClick={() => setAttempt((n) => n + 1)} className="cursor-pointer rounded font-medium text-foreground/85 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-                  {t.common.retry}
-                </button>
-              </p>
+              <InlineError data-step-failed message={t.trace.bodyFailed} onRetry={() => setAttempt((n) => n + 1)} />
             )}
             {typed ? (
               <div data-typed>
@@ -243,6 +239,32 @@ const Step = memo(function Step({ step, load }: { step: TraceStep; load?: (id: n
     </li>
   );
 });
+
+const PICTURES_SHOWN = 6;
+
+function Pictures({ steps, onMore }: { steps: TraceStep[]; onMore: () => void }) {
+  const t = useUi();
+  const shots = steps.filter((s) => s.status !== "running" && s.images?.length).flatMap((s) => (s.images ?? []).map((_, i) => ({ step: s, i, n: s.images?.length ?? 1 })));
+  if (!shots.length) return null;
+  const shown = shots.slice(0, PICTURES_SHOWN);
+  const more = shots.length - shown.length;
+  return (
+    <ul data-trace-pictures aria-label={t.toolImages.label} className="flex flex-wrap gap-1.5 border-t border-border/50 px-3 py-2.5">
+      {shown.map(({ step, i, n }) => (
+        <li key={`${step.id}-${i}`} data-trace-picture className="size-16 shrink-0">
+          <ChatImage id={`tool-${step.id}-${i}`} url={toolImageUrl(step.id, i)} name={t.toolImages.numbered(step.title, i + 1, n)} className="size-16 rounded-lg" imageClassName="size-16 max-h-none object-cover" />
+        </li>
+      ))}
+      {more > 0 && (
+        <li className="size-16 shrink-0">
+          <button type="button" onClick={onMore} aria-label={t.toolImages.more(more)} className="grid size-16 cursor-pointer place-items-center rounded-lg bg-background/40 text-[12.5px] font-medium text-muted-foreground tabular-nums ring-1 ring-inset ring-border/60 outline-none transition-colors hover:bg-accent/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+            +{more}
+          </button>
+        </li>
+      )}
+    </ul>
+  );
+}
 
 export function Trace({ steps: given, live, load, error }: { steps: TraceStep[]; live: boolean; load?: (id: number) => Promise<StepBody>; error?: boolean }) {
   const t = useUi();
@@ -269,6 +291,7 @@ export function Trace({ steps: given, live, load, error }: { steps: TraceStep[];
         </span>
         <ChevronDown className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none", open && "rotate-180")} aria-hidden="true" />
       </button>
+      {!open && <Pictures steps={steps} onMore={() => setOpen(true)} />}
       {steps.length > 0 && (
         <ol hidden={!open} data-trace-timeline className="relative space-y-2 border-t border-border/50 px-3 py-3 before:absolute before:top-4 before:bottom-4 before:left-[23px] before:w-px before:bg-border/70">
           {steps.map((s) => (

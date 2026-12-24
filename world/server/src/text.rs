@@ -75,6 +75,7 @@ pub enum Code {
     TlsFiles,
     KeychainLost,
     DatabaseNewer,
+    WorldFilesFull,
     HooksVersion,
     KeyExpired,
     KeyRateLimited,
@@ -305,6 +306,7 @@ fn words(code: Code) -> (&'static str, &'static str) {
             "Robotlar wake_settings kullanamaz. Kendiliğinden yazma ayarları yalnızca ajanındır.",
             "Robots can't use wake_settings. Writing on your own is set by the agent alone.",
         ),
+        Code::WorldFilesFull => ("Bu evrende saklanan dosyalar {limit} sınırına ulaştı. Yer açmak için artık gerekmeyen sohbetleri sil; dosyaları da onlarla birlikte silinir.", "The files kept in this world have reached the {limit} limit. To free space, delete conversations you no longer need; their files go with them."),
         Code::DatabaseNewer => ("Bu veritabanı Engram World'ün daha yeni bir sürümüyle yazılmış (şema {found}, bu sürüm {known} biliyor). Kayıtları bozmamak için açılmadı. Engram World'ü güncelle ya da veri klasöründeki world.db'nin yedeğini (world.db.v*.bak) kullan.", "This database was written by a newer Engram World (schema {found}; this version knows {known}). It was not opened so its records stay intact. Update Engram World, or use a backup of world.db (world.db.v*.bak) in the data folder."),
         Code::TlsFiles => ("TLS sertifikası ya da anahtarı okunamadı. --tls-cert ve --tls-key PEM dosyalarını gösterin.", "The TLS certificate or key could not be read. Point --tls-cert and --tls-key at PEM files."),
         Code::KeychainLost => ("Kayıtlı API anahtarlarını açan ana anahtar sistemin anahtar deposunda yok. Yeni bir anahtar yaratılmadı, çünkü eskileri açılamaz olurdu. Anahtar deposunu yedekten geri yükle ya da baştan başlamak için veri klasöründeki world.db dosyasını kenara taşı.", "The master key that opens the saved API keys is missing from the system keychain. No new key was made, since the old ones could no longer be opened. Restore the keychain from a backup, or move world.db in the data folder aside to start over."),
@@ -721,7 +723,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 84] = [
+    const ALL: [Code; 85] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -789,6 +791,7 @@ mod tests {
         Code::TlsFiles,
         Code::KeychainLost,
         Code::DatabaseNewer,
+        Code::WorldFilesFull,
         Code::HooksVersion,
         Code::KeyExpired,
         Code::KeyRateLimited,

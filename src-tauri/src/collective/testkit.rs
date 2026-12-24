@@ -86,6 +86,12 @@ pub struct Fake {
     pub url: String,
     book: Book,
     task: tokio::task::JoinHandle<()>,
+    held: Option<tokio::sync::OwnedMutexGuard<()>>,
+}
+
+pub async fn turn() -> tokio::sync::OwnedMutexGuard<()> {
+    static TURNS: std::sync::OnceLock<Arc<tokio::sync::Mutex<()>>> = std::sync::OnceLock::new();
+    Arc::clone(TURNS.get_or_init(Arc::default)).lock_owned().await
 }
 
 impl Fake {
@@ -97,12 +103,14 @@ impl Fake {
         let task = tokio::spawn(async move {
             let _ = axum::serve(listener, app).await;
         });
-        Self { url, book, task }
+        Self { url, book, task, held: None }
     }
 
     pub async fn current() -> Self {
-        let fake = Self::start().await;
+        let turn = turn().await;
+        let mut fake = Self::start().await;
         std::env::set_var(super::client::ENV, &fake.url);
+        fake.held = Some(turn);
         fake
     }
 

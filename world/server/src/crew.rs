@@ -25,6 +25,7 @@ pub const OUTPUT_KEPT: usize = 200_000;
 const SHELL_RUN: &str = "shell_run";
 const SHELL_OUTPUT: &str = "shell_output";
 const SHELL_STOP: &str = "shell_stop";
+const TASK_CREATE: &str = "task_create";
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 pub struct CrewView {
@@ -59,6 +60,7 @@ pub struct ShellJobView {
 pub struct BackgroundView {
     pub robots: Vec<CrewView>,
     pub jobs: Vec<ShellJobView>,
+    pub tasks: Vec<String>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -288,10 +290,32 @@ pub fn shell_jobs(conn: &Connection, world_id: i64, conversation: i64, now: i64)
     Ok(jobs)
 }
 
+pub fn chat_tasks(conn: &Connection, world_id: i64, conversation: i64) -> Sql<Vec<String>> {
+    let mut stmt = conn.prepare(&format!(
+        "SELECT a.result FROM activity_log a
+         WHERE a.world_id = ?1 AND a.kind = 'tool' AND a.name = ?3
+           AND (a.job_id IN ({TURNS}) OR a.job_id IN (SELECT h.id FROM jobs h WHERE h.world_id = ?1 AND h.kind = 'helper' AND h.parent_job IN ({TURNS})))
+         ORDER BY a.started_at, a.id"
+    ))?;
+    let rows = stmt.query_map(params![world_id, conversation, TASK_CREATE], |r| r.get::<_, Option<Vec<u8>>>(0))?;
+    let mut ids: Vec<String> = Vec::new();
+    for row in rows {
+        let Some(result) = row?.and_then(|b| json_in(&unpack(&b))) else { continue };
+        let Some(id) = result.get("task").and_then(|t| text_of(t, "id")) else {
+            continue;
+        };
+        if !ids.contains(&id) {
+            ids.push(id);
+        }
+    }
+    Ok(ids)
+}
+
 pub fn background(conn: &Connection, world_id: i64, conversation: i64, now: i64) -> Sql<BackgroundView> {
     Ok(BackgroundView {
         robots: recent_crew(conn, world_id, conversation, now)?,
         jobs: shell_jobs(conn, world_id, conversation, now)?,
+        tasks: chat_tasks(conn, world_id, conversation)?,
     })
 }
 
@@ -528,6 +552,41 @@ mod tests {
         assert_eq!(jobs[0].cwd.as_deref(), Some("/work"));
         assert!(jobs[1].ended_at.is_some() && jobs[0].ended_at.is_none());
         assert!(shell_jobs(&conn, 1, 5, now + RECENT_MS + 5_000).unwrap().iter().all(|j| j.status == "running"));
+    }
+
+    #[test]
+    fn the_tasks_of_a_chat_are_the_ones_its_turns_and_robots_created() {
+        let conn = db();
+        job(&conn, "p", None, "", "done", Some(20));
+        job(&conn, "other", None, "", "done", Some(20));
+        job(&conn, "r1", Some(("p", "run", 0)), "Robot", "done", Some(20));
+        conn.execute("UPDATE jobs SET conversation_id = 5 WHERE id = 'p'", []).unwrap();
+        conn.execute_batch("INSERT INTO conversations (id, world_id, title, created_at, updated_at) VALUES (6, 1, 'b', 1, 1); UPDATE jobs SET conversation_id = 6 WHERE id = 'other';").unwrap();
+        tool(
+            &conn,
+            "p",
+            TASK_CREATE,
+            r#"{"title":"Raporu bitir"}"#,
+            Some(r#"{"task":{"id":"t1","title":"Raporu bitir"},"hint":"x"}"#),
+            "done",
+            11,
+        );
+        tool(
+            &conn,
+            "r1",
+            TASK_CREATE,
+            r#"{"title":"Kaynak"}"#,
+            Some(r#"{"task":{"id":"t2","title":"Kaynak"}}"#),
+            "done",
+            12,
+        );
+        tool(&conn, "p", "task_update", r#"{"id":"t9"}"#, Some(r#"{"task":{"id":"t9"}}"#), "done", 13);
+        tool(&conn, "p", TASK_CREATE, r#"{"title":"Yarım"}"#, None, "running", 14);
+        tool(&conn, "p", TASK_CREATE, r#"{"title":"Hata"}"#, Some("title is required."), "error", 15);
+        tool(&conn, "other", TASK_CREATE, r#"{"title":"Başka"}"#, Some(r#"{"task":{"id":"t3"}}"#), "done", 16);
+        assert_eq!(chat_tasks(&conn, 1, 5).unwrap(), vec!["t1".to_string(), "t2".to_string()]);
+        assert_eq!(chat_tasks(&conn, 1, 6).unwrap(), vec!["t3".to_string()]);
+        assert_eq!(background(&conn, 1, 5, 100).unwrap().tasks, vec!["t1".to_string(), "t2".to_string()]);
     }
 
     #[test]

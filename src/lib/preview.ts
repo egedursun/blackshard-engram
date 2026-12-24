@@ -13,7 +13,7 @@ import { NOT_MEDIA, attachToFirst, mediaCounts, mediaPreview } from "./preview-m
 import { NOT_ARCHIVE, archivePreview, clearSentPreview } from "./preview-archive";
 import { NOT_DNA, dnaPreview } from "./preview-dna";
 import { NOT_COLLECTIVE, collectivePreview, previewSpecterGate } from "./preview-collective";
-import { NOT_ROOMS, roomsPreview, seedRooms } from "./preview-rooms";
+import { NOT_ROOMS, PARITY_ATTACHMENTS, PARITY_TEXT, PARITY_USAGE, roomsPreview, seedRooms } from "./preview-rooms";
 import { NOT_UPDATES, updatesPreview } from "./preview-updates";
 import { NOT_POST, postPreview } from "./preview-post";
 import { NOT_STYLE, previewStyleProgress, stylePreview } from "./preview-style";
@@ -412,7 +412,7 @@ let previewWorkLimit = 20;
 const ENGRAVE_TOTAL = 45;
 const engraveDemo = new URLSearchParams(window.location.search).get("engrave");
 const engraveCardOf = (createdAt: number): EngraveCard => ({ version: 3, lang: "tr", createdAt, startedAt: createdAt - 3_600_000, provider: "claude", model: "claude-haiku-5-5", records: 2968, sections: ENGRAVE_TOTAL, fields: 202, filled: 195 });
-let engraveCard: EngraveCard | null = engraveDemo === "done" || engraveDemo === "stale" ? engraveCardOf(Date.now() - 86_400_000) : null;
+let engraveCard: EngraveCard | null = engraveDemo === "done" || engraveDemo === "stale" || engraveDemo === "stylefailed" ? engraveCardOf(Date.now() - 86_400_000) : null;
 let engraveJob: { startedAt: number; base: number; paused: boolean; error: string | null } | null =
   engraveDemo === "running" ? { startedAt: Date.now(), base: 7, paused: false, error: null } : engraveDemo === "paused" ? { startedAt: Date.now(), base: 23, paused: true, error: "Claude kullanım sınırına ulaşıldı." } : null;
 
@@ -430,7 +430,7 @@ function engraveStatus(): EngraveStatus {
   const taggingReady = modelPreview().taggingReady;
   if (!engraveCard) return { phase: "idle", done: 0, total: ENGRAVE_TOTAL, error: null, startedAt: null, card: null, pending: 0, threshold: 0, stale: false, languageChanged: false, taggingReady, main: false, specters: [], missingCards: ["bond", "expert", "probe"], style: previewStyleProgress("idle", 0, false) };
   const pending = engraveDemo === "stale" ? 312 : 4;
-  return { phase: "done", done: ENGRAVE_TOTAL, total: ENGRAVE_TOTAL, error: null, startedAt: null, card: engraveCard, pending, threshold: 297, stale: pending >= 297, languageChanged: false, taggingReady, main: false, specters: [], missingCards: [], style: previewStyleProgress("done", 0, engraveDemo === "stale") };
+  return { phase: "done", done: ENGRAVE_TOTAL, total: ENGRAVE_TOTAL, error: null, startedAt: null, card: engraveCard, pending, threshold: 297, stale: pending >= 297, languageChanged: false, taggingReady, main: false, specters: [], missingCards: [], style: previewStyleProgress("done", 0, engraveDemo === "stale"), styleError: engraveDemo === "stylefailed" ? (new URLSearchParams(window.location.search).get("lang") === "en" ? "Claude usage limit reached (the 5-hour window is full and reopens at 21:40)" : "Claude kullanım sınırına ulaşıldı (5 saatlik pencere dolu, 21:40’ta yeniden açılıyor)") : null };
 }
 
 const chatMediaPreview = new URLSearchParams(window.location.search).has("chatmedia");
@@ -572,11 +572,25 @@ const previewSearchPeople = (page: number) => {
   }));
 };
 const previewCard = (who: string, lines: string[]) => `## Kimlik ve Konuşma Biçimi\n\n### Kimlik\n\n- **Adlar ve doğum:** Adın ${who}.\n- **Diller:** Türkçe ve İngilizce konuşursun.\n\n## Meslek, İş ve Eğitim\n\n### Şu anki iş\n\n${lines.map((l) => `- ${l}`).join("\n")}\n\n## Teknoloji ve Araçlar\n\n- **Cihazlar ve teknoloji:** Linux masaüstü, Neovim ve kendi derlediğin araç zinciri.\n\n## Değerler\n\n- **Temel değerler:** Açıklık, sabır ve işi kökünden anlamak.`;
+const previewManySpecters = (() => {
+  const query = new URLSearchParams(window.location.search);
+  const count = Math.min(24, Math.max(0, Number(query.get("talkSpecters")) || 0));
+  const en = query.get("lang") === "en";
+  const topics = en
+    ? [["Compiler mentoring", "For engineers new to compilers; knows how to read LLVM passes, write the first optimisation and get a patch through review."], ["Career talks", "Ten years of choices between startups and large teams, promotions, changing fields and negotiating an offer without burning bridges."], ["Code review", "Reads your pull request the way a senior reviewer would: naming, tests, edge cases and the change you did not mean to make."], ["Rust embedded", "Writes firmware in Rust for small boards, keeps an open source RTOS alive and explains ownership without the jargon."], ["Systems design", "Talks through queues, caches and back pressure, and where a design will crack first when traffic doubles overnight."], ["Interview practice", "Runs mock interviews for systems and compiler roles, then tells you plainly what to fix before the real one."]]
+    : [["Derleyici mentorluğu", "Derleyiciye yeni başlayan mühendisler için; LLVM geçişlerini okumayı, ilk optimizasyonu yazmayı ve yamayı incelemeden geçirmeyi bilir."], ["Kariyer sohbeti", "Girişimler ve büyük ekipler arasında on yıllık seçimler, terfiler, alan değiştirmek ve teklif pazarlığını köprüleri yakmadan yapmak."], ["Kod incelemesi", "Pull request'ini kıdemli bir inceleyici gibi okur: adlandırma, testler, uç durumlar ve istemeden yaptığın değişiklik."], ["Gömülü Rust", "Küçük kartlar için Rust ile yazılım yazar, açık kaynak bir RTOS'u ayakta tutar ve sahipliği jargon olmadan anlatır."], ["Sistem tasarımı", "Kuyrukları, önbellekleri ve geri basıncı konuşur; trafik bir gecede iki katına çıkınca tasarımın önce nereden çatlayacağını söyler."], ["Mülakat provası", "Sistem ve derleyici rolleri için deneme mülakatı yapar, gerçeğinden önce neyi düzeltmen gerektiğini açıkça söyler."]];
+  return Array.from({ length: count }, (_, i) => {
+    const [name, description] = topics[i % topics.length];
+    const round = Math.floor(i / topics.length);
+    return { id: `many-${i}`, kind: "custom", name: round ? `${name} ${round + 1}` : name, description, price_per_reply_credits: (i % 4) * 0.5, model: "claude-opus-5-5", workspace: i % 3 === 0, prestige: i % 3 === 1 ? ("new" as const) : { score: 4.9 - (i % 5) * 0.1, raters: 40 + i * 7 }, online: i % 2 === 0, card: previewCard("Deniz Kaya", [`**${name}:** ${description}`]) };
+  });
+})();
 const previewInspected = {
   people: [
     { id: "00".repeat(16), found: true, name: "Deniz Kaya", specters: [
       { id: "expert", kind: "expert", name: null, price_per_reply_credits: 2, model: "claude-opus-5-5", workspace: true, prestige: { score: 4.8, raters: 214 }, online: true, card: previewCard("Deniz Kaya", ["**Şu anki iş:** Derleyici optimizasyonları üzerine çalışan bir yazılım mühendisisin; LLVM'e katkı veriyorsun.", "**Güncel projeler:** Döngü vektörleştirme için yeni bir geçiş yazıyorsun."]) },
       { id: "c1", kind: "custom", name: "Mentorluk", description: "Yazılıma yeni başlayanlar ve genç mühendisler için; kod incelemesi, kariyer seçimleri ve ilk ekip deneyimleri konusunda on yıllık birikimimi bilir.", price_per_reply_credits: 0.5, model: "claude-opus-5-5", workspace: false, prestige: "new", online: true, card: previewCard("Deniz Kaya", ["**Mentorluk:** Yeni başlayan mühendislere kod incelemesi ve kariyer konusunda yol gösterirsin."]) },
+      ...previewManySpecters,
     ] },
     { id: "01".repeat(16), found: true, name: "Mert Aydın", specters: [
       { id: "expert", kind: "expert", name: null, price_per_reply_credits: 0, model: null, workspace: false, prestige: "new", online: false, card: previewCard("Mert Aydın", ["**Şu anki iş:** Rust ile gömülü sistemler geliştiriyorsun; açık kaynak bir RTOS'un bakımcısısın."]) },
@@ -661,6 +675,10 @@ chatMessages[outSession] = [
   ...(previewOfferState === "delivered" ? [{ id: "od".repeat(16), sessionId: outSession, seq: 5, role: "assistant" as const, content: { delivers: "f9".repeat(16), origin: { kind: "collective_reply" as const, peer: "00".repeat(16), name: "Deniz Kaya", conversation: "c1".repeat(16), message: "t1".repeat(16) }, blocks: [{ type: "text" as const, text: "Üç döngünün düzeltmesi ekte; ikisi hizalama, biri takma ad yüzünden vektörleşmiyordu. Önce/sonra -Rpass çıktıları da dosyada." }] }, status: "done" as const, error: null, model: null, usage: null, audioFile: null, specter: "expert", createdAt: chatNow - 10 * 60_000, updatedAt: chatNow - 10 * 60_000 }] : []),
   ...(jobsShown ? [{ id: "on".repeat(16), sessionId: outSession, seq: 4, role: "assistant" as const, content: { blocks: [{ type: "text" as const, text: "Kurduğun bir iş tetiklendi ama bakiyen yetmediği için çalışmadı; ücret alınmadı." }], origin: { kind: "collective_notice" as const, peer: "00".repeat(16), message: "t9".repeat(16) } }, status: "done" as const, error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 5 * 60_000, updatedAt: chatNow - 5 * 60_000 }] : []),
 ];
+if (new URLSearchParams(window.location.search).has("parity")) {
+  const reply = chatMessages[outSession][1];
+  chatMessages[outSession][1] = { ...reply, usage: PARITY_USAGE, content: { ...reply.content, blocks: [{ type: "text", text: PARITY_TEXT }], attachments: PARITY_ATTACHMENTS } };
+}
 chatMessages[inSession] = [
   { id: "iu".repeat(16), sessionId: inSession, seq: 1, role: "user", content: { text: "Merhaba, seramiğe yeni başladım; çamuru merkezlemekte zorlanıyorum. Senin bir yöntemin var mı?", attachments: [], origin: { kind: "collective", from: "04".repeat(16), name: "Ayşe Demir", message: "m1".repeat(16), specters: ["bond"] } }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 5 * 3_600_000, updatedAt: chatNow - 5 * 3_600_000 },
   { id: "ia".repeat(16), sessionId: inSession, seq: 2, role: "assistant", content: { blocks: [{ type: "text", text: "Elbette! Ben dirseklerimi dizime dayayıp çamuru avuç içimle aşağı doğru bastırırım; hız yüksekken su az olsun. İlk haftalarda herkes zorlanır." }] }, status: "done", error: null, model: "claude-haiku-5-5", usage: null, audioFile: null, specter: "bond", createdAt: chatNow - 2 * 3_600_000, updatedAt: chatNow - 2 * 3_600_000 },

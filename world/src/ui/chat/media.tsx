@@ -275,6 +275,9 @@ export function MediaProvider({ children }: { children: ReactNode }) {
   );
 }
 
+export const LIGHTBOX_MAX_PX = 1400;
+export const LIGHTBOX_MIN_PX = 720;
+
 export function useMedia(entry: MediaEntry): { open: () => void; standalone: ReactNode } {
   const registry = useContext(MediaContext);
   const [alone, setAlone] = useState(false);
@@ -600,9 +603,11 @@ function Lightbox({ entries, index, onIndex, onClose }: { entries: MediaEntry[];
     },
     [entries.length, index, onIndex],
   );
+  const [size, setSize] = useState<{ ratio: number; width: number } | null>(null);
   useEffect(() => {
     setLoaded(false);
     setBroken(false);
+    setSize(null);
     for (const n of [entries[index - 1], entries[index + 1]]) if (n) new Image().src = n.url;
   }, [entries, index]);
   const position = many ? t.media.position(index + 1, entries.length) : null;
@@ -682,9 +687,18 @@ function Lightbox({ entries, index, onIndex, onClose }: { entries: MediaEntry[];
               src={entry.url}
               alt={entry.name}
               draggable={false}
-              onLoad={() => setLoaded(true)}
+              onLoad={(e) => {
+                const img = e.currentTarget;
+                const vector = /\.svg($|\?)/i.test(entry.url) || /svg/.test(entry.name);
+                setSize({ ratio: img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 4 / 3, width: vector || !img.naturalWidth ? LIGHTBOX_MAX_PX : Math.max(img.naturalWidth, LIGHTBOX_MIN_PX) });
+                setLoaded(true);
+              }}
               onError={() => setBroken(true)}
-              className={cn("block max-h-[calc(100vh-9rem)] max-w-[min(1400px,calc(100vw-10rem))] rounded-xl object-contain shadow-[0_40px_80px_-30px_rgb(0_0_0/0.8)] ring-1 ring-inset ring-border/70 transition-opacity duration-300", loaded ? "opacity-100" : "size-40 opacity-0")}
+              data-lightbox-image
+              data-lightbox-width={size?.width}
+              data-lightbox-ratio={size?.ratio}
+              style={size ? { width: `min(${size.width}px, ${LIGHTBOX_MAX_PX}px, calc(100vw - 10rem), calc((100vh - 9rem) * ${size.ratio}))`, aspectRatio: String(size.ratio) } : undefined}
+              className={cn("block h-auto rounded-xl object-contain shadow-[0_40px_80px_-30px_rgb(0_0_0/0.8)] ring-1 ring-inset ring-border/70 transition-opacity duration-300", loaded ? "opacity-100" : "size-40 opacity-0")}
             />
           </div>
         )}
@@ -695,5 +709,44 @@ function Lightbox({ entries, index, onIndex, onClose }: { entries: MediaEntry[];
         )}
       </div>
     </LightboxShell>
+  );
+}
+
+const SHOWN_IMAGE = /^image\/(png|jpe?g|gif|webp)$/;
+const SHOWN_VIDEO = /^video\/(mp4|webm|ogg|quicktime)$/;
+const SHOWN_AUDIO = /^audio\//;
+
+export function fileKind(mime: string): "image" | "video" | "audio" | "file" {
+  if (SHOWN_IMAGE.test(mime)) return "image";
+  if (SHOWN_VIDEO.test(mime)) return "video";
+  if (SHOWN_AUDIO.test(mime)) return "audio";
+  return "file";
+}
+
+export type StackedFile = { key: string; url: string; preview?: string | null; name: string; size: number; mime: string; note?: string };
+
+export function FileStack({ files, side, label }: { files: readonly StackedFile[]; side: "sent" | "received"; label?: string }) {
+  if (!files.length) return null;
+  const sent = side === "sent";
+  const align = sent ? "ml-auto" : undefined;
+  return (
+    <ul data-sent={sent || undefined} data-received={!sent || undefined} aria-label={label} className={cn("flex w-full max-w-[85%] flex-col gap-2", sent ? "items-end" : "items-start")}>
+      {files.map((f) => {
+        const kind = fileKind(f.mime);
+        return (
+          <li key={f.key} data-sent-file={sent ? kind : undefined} data-received-file={sent ? undefined : kind} className={kind === "image" ? "max-w-[320px]" : "w-full max-w-[340px]"}>
+            {kind === "image" ? (
+              <ChatImage id={f.key} url={f.preview ?? f.url} name={f.name} size={f.size} className={align} imageClassName="max-h-56" />
+            ) : kind === "video" ? (
+              <VideoCard url={f.url} name={f.name} size={f.size} className={align} />
+            ) : kind === "audio" ? (
+              <AudioPlayer url={f.url} name={f.name} size={f.size} className={align} />
+            ) : (
+              <FileCard url={f.url} name={f.name} size={f.size} mime={f.mime} note={f.note} className="my-0" />
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }

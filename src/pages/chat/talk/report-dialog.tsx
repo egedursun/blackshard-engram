@@ -26,7 +26,7 @@ function Labelled({ id, label, hint, children }: { id: string; label: string; hi
   );
 }
 
-export function ReportButton({ name, peer }: { name: string; peer: string }) {
+export function ReportButton({ name, peer, className }: { name: string; peer: string; className?: string }) {
   const R = t.chat.talk.report;
   const [open, setOpen] = useState(false);
   const [letters, setLetters] = useState<KeptLetter[] | null>(null);
@@ -70,7 +70,7 @@ export function ReportButton({ name, peer }: { name: string; peer: string }) {
 
   return (
     <>
-      <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(true)} aria-label={R.button} className="h-8 shrink-0 gap-1.5 text-[12px] text-muted-foreground hover:text-foreground max-md:w-8 max-md:px-0">
+      <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(true)} aria-label={R.button} className={cn("h-8 shrink-0 gap-1.5 text-[12px] text-muted-foreground hover:text-foreground max-md:w-8 max-md:px-0", className)}>
         <Flag className="size-4 md:size-3.5" />
         <span className="max-md:sr-only">{R.button}</span>
       </Button>

@@ -35,6 +35,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - name: Chromium for the menu layout tests
+        run: npx playwright install ${{ runner.os == 'Linux' && '--with-deps ' || '' }}chromium
       - name: Typecheck
         if: runner.os == 'Linux'
         run: npm run typecheck

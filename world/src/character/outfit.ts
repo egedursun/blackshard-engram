@@ -2,6 +2,8 @@ export type BodyType = "male" | "female";
 export type Gender = "male" | "female" | "other";
 export type HairStyle = "short" | "bob" | "long" | "ponytail";
 
+export const HAIR_STYLES: HairStyle[] = ["short", "bob", "long", "ponytail"];
+
 export type Proportions = {
   bevel: number;
   segments: number;

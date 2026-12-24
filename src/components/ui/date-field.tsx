@@ -100,7 +100,7 @@ export function DateField({
   const panelRef = useRef<HTMLDivElement>(null);
   const dayRefs = useRef(new Map<string, HTMLButtonElement>());
   const [open, setOpen] = useState(false);
-  const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
+  const [position, setPosition] = useState<{ top: number; left: number; maxHeight: number } | null>(null);
   const [cursor, setCursor] = useState<Date>(() => startOfToday());
   const [focusDay, setFocusDay] = useState(false);
   const weekStart = useMemo(firstDayOfWeek, []);
@@ -129,12 +129,13 @@ export function DateField({
     const trigger = triggerRef.current;
     if (!trigger) return;
     const rect = trigger.getBoundingClientRect();
-    const height = panelRef.current?.offsetHeight ?? 380;
+    const height = panelRef.current ? Math.max(panelRef.current.offsetHeight, panelRef.current.scrollHeight) : 380;
     const spaceBelow = window.innerHeight - rect.bottom - GAP;
     const top = spaceBelow >= height || rect.top < height + GAP ? rect.bottom + GAP : rect.top - GAP - height;
     const preferred = align === "right" ? rect.right - PANEL_WIDTH : rect.left;
     const left = Math.min(Math.max(GAP, preferred), window.innerWidth - PANEL_WIDTH - GAP);
-    setPosition({ top: Math.max(GAP, top), left });
+    const at = Math.max(GAP, top);
+    setPosition({ top: at, left, maxHeight: Math.max(0, window.innerHeight - at - GAP) });
   }, [align]);
 
   useLayoutEffect(() => {
@@ -267,9 +268,10 @@ export function DateField({
             top: position?.top ?? -9999,
             left: position?.left ?? -9999,
             width: PANEL_WIDTH,
+            maxHeight: position?.maxHeight,
             visibility: position ? "visible" : "hidden",
           }}
-          className="z-[60] rounded-2xl border border-border/80 bg-card/95 p-4 shadow-[0_30px_70px_-20px_rgb(0_0_0/0.75)] ring-1 ring-white/[0.04] backdrop-blur-xl"
+          className="z-[60] overflow-y-auto overscroll-contain scrollbar-thin rounded-2xl border border-border/80 bg-card/95 p-4 shadow-[0_30px_70px_-20px_rgb(0_0_0/0.75)] ring-1 ring-white/[0.04] backdrop-blur-xl"
         >
           <div className="mb-3 flex items-center gap-1.5">
             <button
