@@ -38,7 +38,7 @@ export const WB = {
   replace: { loop: 3.0, strike: [0.4, 0.95] as [number, number], veil: [0.95, 1.35] as [number, number], write: [1.3, 2.45] as [number, number], old: [0.12, CY + 0.12, 0.22] as [number, number, number], fresh: [-0.14, CY + 0.12] as [number, number] },
   insert: { loop: 3.6, write: [0.45, 1.35] as [number, number], stick: 1.85, magnet: 2.45, back: 3.1, card: [-0.2, CY + 0.04] as [number, number], press: 0.05, hold: [-0.12, 1.3, 0.3] as Vec3 },
   list: { loop: 3.4, grab: 0.5, push: [0.55, 0.82] as [number, number], back: [0.82, 1.42] as [number, number], spin: [0.55, 2.2] as [number, number], come: [2.3, 2.9] as [number, number], follow: 0.1, step: 0.32, grip: 0.04, shoulder: [0.18, 1.43, 0] as Vec3, wait: [0.3, 1.32, 0.06] as Vec3, bow: 0.25, variants: 3 },
-  export: { loop: 3.6, gap: 0.16, back: [0.15, 0.85] as [number, number], step: 0.36, raise: [0.85, 1.25] as [number, number], flash: 1.4, eject: [1.5, 2.15] as [number, number], lower: [2.3, 2.6] as [number, number], come: [2.65, 3.4] as [number, number], cam: [-0.08, 1.5, 0.26] as Vec3, star: 0.12 },
+  export: { loop: 3.6, gap: 0.16, back: [0.15, 0.85] as [number, number], step: 0.36, raise: [0.85, 1.25] as [number, number], flash: 1.4, eject: [1.5, 2.15] as [number, number], lower: [2.3, 2.6] as [number, number], come: [2.55, 3.5] as [number, number], cam: [-0.08, 1.5, 0.26] as Vec3, star: 0.12 },
   restR: [-0.19, 0.92, 0.08] as Vec3,
   restL: [0.19, 0.92, 0.08] as Vec3,
 };
