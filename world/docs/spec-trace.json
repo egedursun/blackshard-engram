@@ -7444,11 +7444,11 @@
      "has": "let screened"
     },
     {
-     "at": "src/panel/conversation.tsx:378",
+     "at": "src/panel/conversation.tsx:379",
      "has": "const closed = usePanel((p) => (p.state.world && !p.state.world.open"
     },
     {
-     "at": "src/panel/conversation.tsx:373",
+     "at": "src/panel/conversation.tsx:374",
      "has": "function Warning"
     }
    ],
@@ -7826,7 +7826,7 @@
      "has": "export function ConversationList"
     },
     {
-     "at": "src/panel/conversation.tsx:417",
+     "at": "src/panel/conversation.tsx:418",
      "has": "export function Conversation"
     },
     {
@@ -7834,7 +7834,7 @@
      "has": "data-action=\"stop\""
     },
     {
-     "at": "src/panel/conversation.tsx:319",
+     "at": "src/panel/conversation.tsx:320",
      "has": "function Queue"
     },
     {
@@ -7933,15 +7933,15 @@
    "text": "Drawings render as images, songs as audio players and documents as download buttons.",
    "impl": [
     {
-     "at": "src/ui/chat/media.tsx:269",
+     "at": "src/ui/chat/media.tsx:305",
      "has": "<img data-file=\"image\" src={url}"
     },
     {
-     "at": "src/ui/chat/media.tsx:503",
+     "at": "src/ui/chat/media.tsx:523",
      "has": "<span data-song data-attachment-card"
     },
     {
-     "at": "src/ui/chat/media.tsx:177",
+     "at": "src/ui/chat/media.tsx:213",
      "has": "<span data-file-card"
     }
    ],
@@ -13315,7 +13315,7 @@
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:37",
+     "at": "vite.config.ts:55",
      "has": "plugins:"
     },
     {
@@ -13407,7 +13407,7 @@
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:37",
+     "at": "vite.config.ts:55",
      "has": "plugins:"
     },
     {
@@ -15268,7 +15268,7 @@
      "has": "pub fn missed_hooks"
     },
     {
-     "at": "src/panel/conversation.tsx:373",
+     "at": "src/panel/conversation.tsx:374",
      "has": "function Warning"
     }
    ],

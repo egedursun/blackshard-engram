@@ -511,3 +511,64 @@ async fn a_robots_row_never_makes_a_conversation_unread() {
     assert_eq!(row["unread"], false);
     assert_eq!(page["unread"], before["unread"]);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_conversation_lists_its_background_commands_and_robots_and_a_made_file_answers_from_its_record() {
+    let mut sc = scene(paced(20)).await;
+    let held = Arc::new(Notify::new());
+    sc.fake.keep_file("d7.png", "image/png", vec![137, 80, 78, 71]);
+    sc.fake.turn(Turn {
+        answer: "Sunucu açık".into(),
+        tools: vec![
+            FakeTool {
+                name: "shell_run".into(),
+                input: json!({ "command": "npm run dev", "background": true }),
+                result: json!({ "job_id": "s1", "status": "running", "cwd": "/work" }).to_string(),
+            },
+            FakeTool {
+                name: "shell_output".into(),
+                input: json!({ "job_id": "s1" }),
+                result: json!({ "job_id": "s1", "status": "running", "exit_code": null, "output": "ready\n" }).to_string(),
+            },
+            FakeTool {
+                name: "computer".into(),
+                input: json!({ "action": "left_click" }),
+                result: "{}".into(),
+            },
+        ],
+        holds: vec![(2, held.clone())],
+        ..Turn::default()
+    });
+    let from = sc.s.seen.len();
+    sc.s.say(json!({ "type": "send", "text": "sunucuyu aç" })).await;
+    let running = after(&mut sc, from, "the computer step", |v| {
+        v["event"]["type"] == "step" && v["event"]["name"] == "computer" && v["event"]["status"] == "running"
+    })
+    .await;
+    assert_eq!(
+        serde_json::from_str::<Value>(running["event"]["input"].as_str().unwrap()).unwrap()["action"],
+        "left_click"
+    );
+    let conversation = sc.s.seen[from..].iter().find_map(|v| v["event"]["conversation_id"].as_i64()).unwrap();
+    let (status, view, _) = call(&sc, &format!("/api/background?conversation={conversation}")).await;
+    assert_eq!(status, 200);
+    assert_eq!(
+        (
+            view["jobs"][0]["command"].clone(),
+            view["jobs"][0]["status"].clone(),
+            view["jobs"][0]["output"].clone()
+        ),
+        (json!("npm run dev"), json!("running"), json!("ready\n"))
+    );
+    assert_eq!(view["robots"], json!([]));
+    held.notify_one();
+    after(&mut sc, from, "the answer", |v| {
+        v["event"]["type"] == "message" && v["event"]["role"] == "agent" && v["event"]["status"] == "done"
+    })
+    .await;
+    assert_eq!(call(&sc, "/api/background").await.0, 400);
+    let (_, other, _) = call(&sc, "/api/background?conversation=999").await;
+    assert_eq!(other, json!({ "robots": [], "jobs": [] }));
+    assert_eq!(call(&sc, "/api/made/file/d7?ext=png").await.0, 200);
+    assert_eq!(call(&sc, "/api/made/file/d8?ext=png").await.0, 404);
+}

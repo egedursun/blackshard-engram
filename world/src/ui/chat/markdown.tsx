@@ -73,7 +73,7 @@ function FileLink({ href, label, image }: { href: string; label: string; image: 
   const name = kind === "document" ? file.name : label && !/^(mp3|wav|png|jpe?g|webp|gif)$/i.test(label) ? label : file.name;
   if (kind === "image") return <DrawingCard id={file.file_id} url={file.url} name={name} size={file.size || undefined} />;
   if (kind === "audio") return <SongCard url={file.url} name={name} size={file.size || undefined} />;
-  return <FileCard url={file.url} name={file.name} size={file.size || undefined} mime={file.mime} note={label && label !== file.name && label.toUpperCase() !== (file.name.split(".").pop() ?? "").toUpperCase() ? label : undefined} />;
+  return <FileCard url={file.url} probe name={file.name} size={file.size || undefined} mime={file.mime} note={label && label !== file.name && label.toUpperCase() !== (file.name.split(".").pop() ?? "").toUpperCase() ? label : undefined} />;
 }
 
 function TaskBox({ checked }: { checked: boolean }) {

@@ -5,14 +5,16 @@ import { describe, expect, it } from "vitest";
 
 import { ArtifactCard, artifactsOf, autoKeyOf, metaOf, viewerMeta, type Artifact } from "../../src/ui/chat/artifact";
 import { LangContext, UI } from "../../src/ui/i18n";
-import { meterOf } from "../../src/ui/chat/media";
+import { meterOf, ProactiveProvider } from "../../src/ui/chat/media";
+import { DrawingView } from "../../src/ui/chat/made-cards";
 import { traceHeader } from "../../src/ui/chat/tool-describe";
 import { TOOL_WORDS } from "../../src/ui/chat/tool-words";
 import { tookShown } from "../../src/life/format";
 import { focusOf } from "../../src/panel/message-row";
 import { previewLine, PREVIEW_CHARS } from "../../src/panel/conversation-list";
 import { EFFORTS, effortShown } from "../../src/panel/settings";
-import { robotLine, tasksOf } from "../../src/panel/made";
+import { robotLine } from "../../src/panel/crew";
+import type { CrewView } from "../../src/protocol";
 import { dueOf } from "../../src/panel/tasks";
 import { avatarSeed } from "../../src/panel/engram";
 import { COACH_KEY } from "../../src/panel/status";
@@ -55,36 +57,31 @@ describe("1. a turn waiting for approval says so", () => {
 });
 
 describe("2. robot rows", () => {
+  const robot = (over: Partial<CrewView>): CrewView => ({ job_id: "r1", title: "Kaynak bul", index: 0, status: "running", started_at: 0, ended_at: null, report: null, run_id: "x", prompt: null, steps: 0, tool: null, background: false, ...over });
+
   it("hide a duration under a second and read like BlackShard's helper line", () => {
-    const say = (k: Parameters<typeof t>[1], v?: Record<string, string | number>) => t("tr", k, v);
     expect(tookShown(1_000, 1_400, "tr")).toBeNull();
     expect(tookShown(1_000, 13_000, "tr")).toBe("12 sn");
-    expect(robotLine({ status: "done", started_at: 0, ended_at: 400 }, { steps: 0, tool: null }, 0, "tr", say)).toBe("Bitti");
-    expect(robotLine({ status: "running", started_at: 0, ended_at: null }, { steps: 3, tool: "web_search" }, 5_000, "tr", say)).toMatch(/^Çalışıyor · 3 adım · .+ · 5 sn$/);
+    expect(robotLine(robot({ status: "done", ended_at: 400 }), 0, tr, "tr")).toBe("Bitti");
+    expect(robotLine(robot({ steps: 3, tool: "web_search" }), 5_000, tr, "tr")).toMatch(/^Çalışıyor · 3 adım · .+ · 5 sn$/);
   });
 
-  it("reads the brief, the background flag and placeholder titles from the agent_run step", () => {
-    const run = record({ name: "agent_run", status: "running", input: JSON.stringify({ tasks: [{ title: "Kaynak bul", prompt: "Üç kaynak bul" }, { title: "" }] }), result: JSON.stringify({ background: true }) });
-    expect(tasksOf([run])).toEqual({ tasks: [{ title: "Kaynak bul", prompt: "Üç kaynak bul" }, { title: "", prompt: null }], background: true, running: true });
-  });
-
-  it("shows placeholder rows while robots start, an error with retry when the list fails, and the step count per robot", async () => {
-    const run = record({ id: 5, name: "agent_run", status: "running", input: JSON.stringify({ tasks: [{ title: "Kaynak bul", prompt: "Üç kaynak bul" }] }), result: null });
-    const r = await rig({ messages: [msg({ message_id: 2, text: "", status: "streaming", job_id: "j9" })] });
+  it("shows a load error with retry when the robots can't be read, then the rows with their status in the name", async () => {
+    const run = record({ id: 5, name: "agent_run", status: "done", input: JSON.stringify({ tasks: [{ title: "Kaynak bul" }] }), result: JSON.stringify({ run_id: "x" }) });
+    const r = await rig({ messages: [msg({ message_id: 2, text: "tamam", job_id: "j9" })] });
     r.api.activity.mockResolvedValue({ total: 1, offset: 0, next_offset: null, hidden_idle: 0, records: [run] });
     r.api.robots.mockRejectedValue(new Error("down"));
     r.push(snapshot());
     await act(() => r.c.select(1));
     await settle();
-    expect(r.$("[data-crew]")!.textContent).toContain(tr("crewLoadFailed"));
-    r.api.robots.mockResolvedValue([{ job_id: "r1", title: "Kaynak bul", index: 0, status: "running", started_at: Date.now() - 400, ended_at: null, report: null, steps: 2, tool: "web_search" }]);
-    await act(async () => fireEvent.click(within(r.$("[data-crew]")!).getByRole("button", { name: /Yeniden dene/ })));
+    expect(r.$("[data-crew-failed]")!.textContent).toContain(tr("crewLoadFailed"));
+    r.api.robots.mockResolvedValue([robot({ status: "done", started_at: 1_000, ended_at: 1_400, steps: 2 })]);
+    await act(async () => fireEvent.click(within(r.$("[data-crew-failed]")!).getByRole("button", { name: /Yeniden dene/ })));
     await act(async () => await new Promise((ok) => setTimeout(ok, 500)));
     await settle();
     const line = r.$("[data-robot-line]")!.textContent!;
-    expect(line).toContain("2 adım");
-    expect(line).not.toMatch(/0 sn/);
-    expect(r.$("[data-robot]")!.getAttribute("aria-label")).toContain("Çalışıyor");
+    expect(line).toBe("Bitti · 2 adım");
+    expect(r.$("[data-robot]")!.getAttribute("aria-label")).toContain("Bitti · 2 adım");
   });
 });
 
@@ -302,7 +299,7 @@ describe("16. the effort picker", () => {
     expect(effortShown(null)).toBe("auto");
     const strings = readFileSync(join(ROOT, "src/panel/strings.ts"), "utf8");
     expect(strings).not.toMatch(/tabThinking|effortMinimal|En az/);
-    expect(readFileSync(join(ROOT, "src/panel/made.tsx"), "utf8")).toContain('tr("crewLoadFailed")');
+    expect(readFileSync(join(ROOT, "src/panel/crew.tsx"), "utf8")).toContain('tr("crewLoadFailed")');
   });
 });
 
@@ -342,16 +339,15 @@ describe("18. parity minors", () => {
     expect(r.c.hasDraft(2)).toBe(false);
   });
 
-  it("marks a drawing that was deleted and tags what the agent made on its own", async () => {
-    const r = await rig({ messages: [msg({ message_id: 2, text: "![Deniz](/api/files/f1)", origin: "reach_out", files: [{ file_id: "f1", url: "/api/files/f1", kind: "image", name: "Deniz", mime: "image/png", size: 10 }] })] });
-    r.push(snapshot());
-    await act(() => r.c.select(1));
-    await settle();
-    const img = r.$("[data-drawing] img");
-    if (img) fireEvent.error(img);
-    await settle();
-    expect(r.$("[data-drawing-deleted]")!.textContent).toContain("Bu çizim silindi.");
-    expect(r.$("[data-proactive]")!.textContent).toBe("Kendiliğinden");
+  it("tags a drawing the agent made on its own", async () => {
+    render(
+      <LangContext.Provider value="tr">
+        <ProactiveProvider value>
+          <DrawingView id="d1" url="/api/made/file/d1?ext=png" title="Deniz" source="record" />
+        </ProactiveProvider>
+      </LangContext.Provider>,
+    );
+    expect(document.querySelector("[data-proactive]")!.textContent).toBe("Kendiliğinden");
   });
 
   it("enlarges the profile photo and seeds the avatar per world", async () => {

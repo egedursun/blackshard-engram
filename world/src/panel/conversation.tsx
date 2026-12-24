@@ -26,6 +26,7 @@ import { aboutEngram, nameOf, useEngram } from "./engram";
 import { MessageRow } from "./message-row";
 import { Approvals } from "./approvals";
 import { LibraryButton, TasksButton } from "./made-buttons";
+import { LiveWork } from "./live-work";
 import { keysOf } from "./shortcuts";
 import { relative, say, type Key, type Lang } from "./strings";
 
@@ -450,6 +451,7 @@ export function Conversation({ docked, listOpen, onToggleList, inert = false }: 
         <Approvals />
         <Queue />
         <Notice />
+        <LiveWork />
         <Composer />
       </div>
       {drag > 0 && <DropZone onDrop={() => setDrag(0)} />}

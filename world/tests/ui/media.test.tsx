@@ -24,8 +24,8 @@ describe("media in agent messages, ported from BlackShard's chat", () => {
         <Markdown text={"![Fener](/api/files/d1)\n\n![Deniz](/api/files/d2)"} files={files} />
       </MediaProvider>,
     );
-    expect(screen.getAllByText("Drawing · 4 KB").length).toBe(1);
-    fireEvent.click(screen.getByRole("button", { name: "Enlarge Fener" }));
+    expect(document.querySelectorAll('[data-drawing="file"]').length).toBe(2);
+    fireEvent.click(screen.getByRole("button", { name: "Enlarge the drawing Fener" }));
     const box = screen.getByRole("dialog", { name: "Image viewer" });
     expect(within(box).getByText(/1 of 2/)).toBeTruthy();
     expect(within(box).getByRole("link", { name: "Download Fener" }).getAttribute("href")).toBe("/api/files/d1");

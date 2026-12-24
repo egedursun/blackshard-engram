@@ -6,7 +6,8 @@ import type { ActivityRecord, AttachmentView } from "../protocol";
 import { ArtifactCard, artifactsOf, type ArtifactStep } from "../ui/chat/artifact";
 import { citationsOf, CiteProvider, Sources } from "../ui/chat/sources";
 import { EngramFrames, FRAME_TOOLS } from "../ui/chat/engram/frames";
-import { Crew, MadePending } from "./made";
+import { linkedIn, MadeDone, MadePending, shownInText } from "./made";
+import { AgentRuns } from "./crew";
 import { Contacts } from "./collective";
 import { AudioPlayer, ChatImage, FileCard, MadeMetaProvider, VideoCard, type MadeMeta } from "../ui/chat/media";
 import { ReadableWords, Trace, type TraceStep } from "../ui/chat/trace";
@@ -113,7 +114,7 @@ function useSteps(job: string, live: boolean) {
 const ARTIFACT_TOOLS = ["artifact_create", "artifact_str_replace", "artifact_insert"];
 const WEB_TOOLS = ["web_search", "web_fetch"];
 const MADE_TOOLS = ["draw", "compose"];
-const WHOLE = [...ARTIFACT_TOOLS, ...WEB_TOOLS, ...MADE_TOOLS, ...FRAME_TOOLS];
+const WHOLE = [...ARTIFACT_TOOLS, ...WEB_TOOLS, ...MADE_TOOLS, ...FRAME_TOOLS, "agent_run"];
 
 function parseObject(text: string | null): Record<string, unknown> {
   if (!text) return {};
@@ -135,6 +136,8 @@ export function madeOf(records: readonly ActivityRecord[]): MadeMeta[] {
       const o = parseObject(r.result);
       return {
         tool: r.name as MadeMeta["tool"],
+        id: text(r.name === "draw" ? o.drawing_id : o.song_id),
+        orientation: text(i.orientation),
         title: text(o.title) ?? text(i.title) ?? "",
         prompt: text(i.prompt) ?? text(i.description),
         style: text(i.style),
@@ -214,7 +217,9 @@ export const AgentWork = memo(function AgentWork({ job, live, silent = false, te
   const cites = useMemo(() => citationsOf(whole, text), [whole, text]);
   const made = useMemo(() => madeOf(whole), [whole]);
   const pending = (records ?? []).filter((r) => r.status === "running" && (r.name === "draw" || r.name === "compose" || r.name === "listen_audio"));
-  const runs = useMemo(() => (records ?? []).filter((r) => r.name === "agent_run"), [records]);
+  const runs = useMemo(() => whole.filter((r) => r.name === "agent_run"), [whole]);
+  const linked = useMemo(() => linkedIn(text), [text]);
+  const shown = useMemo(() => made.filter((m) => m.id && !shownInText(m, linked, made)), [made, linked]);
   const load = useCallback((id: number) => c.api.record(id).then((r) => ({ input: r.input, result: r.result })), [c]);
   return (
     <>
@@ -222,13 +227,16 @@ export const AgentWork = memo(function AgentWork({ job, live, silent = false, te
         <Trace steps={steps} live={live} load={load} error={error && !records} />
       </ReadableWords>
       <EngramFrames steps={whole} />
-      {runs.length > 0 && <Crew job={job} live={live} runs={runs} />}
+      {runs.length > 0 && <AgentRuns job={job} live={live} records={runs} />}
       {pending.map((r) => (
         <MadePending key={r.id} job={job} record={r} />
       ))}
       <MadeMetaProvider value={made}>
         <CiteProvider value={cites.cite}>{children}</CiteProvider>
       </MadeMetaProvider>
+      {shown.map((m) => (
+        <MadeDone key={`${m.tool}-${m.id}`} meta={m} />
+      ))}
       {!live && !silent && <Sources list={cites.list} />}
       <Artifacts records={whole} loading={loading} live={live} />
       <Contacts records={records ?? []} />
