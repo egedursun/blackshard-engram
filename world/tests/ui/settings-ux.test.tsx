@@ -70,13 +70,14 @@ describe("settings that guide and protect", () => {
     expect((within(dialog).getByRole("button", { name: "Kaydet" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("saves with Cmd or Ctrl+S and confirms with a toast", async () => {
+  it("saves with Cmd or Ctrl+S and confirms once, in the footer", async () => {
     const { r, dialog } = await openSettings("items");
     fireEvent.click(within(dialog).getByRole("button", { name: "Eşya kopyası azalt" }));
     fireEvent.keyDown(dialog.querySelector("[data-stepper]")!, { key: "s", metaKey: true });
     await settle();
     expect(r.api.changeSettings).toHaveBeenCalledWith({ copies: 3 });
-    expect(document.querySelector("[data-toast]")!.textContent).toContain("Ayarlar kaydedildi");
+    expect(dialog.querySelector("[data-save-state]")!.textContent).toBe("Kaydedildi");
+    expect(document.querySelector("[data-toast]")).toBeNull();
   });
 
   it("asks before throwing unsaved changes away, and keeps them on 'keep editing'", async () => {

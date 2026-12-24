@@ -197,13 +197,13 @@ impl Access {
 }
 
 pub fn engram_chat(conn: &rusqlite::Connection, session: &str) -> bool {
-    conn.query_row("SELECT EXISTS (SELECT 1 FROM collective_threads WHERE session_id = ?1 AND direction = 'out' AND kind = 'a2a')", [session], |r| r.get::<_, bool>(0)).unwrap_or(false)
+    conn.query_row("SELECT EXISTS (SELECT 1 FROM collective_threads WHERE session_id = ?1 AND direction = 'out' AND kind = 'a2a') OR EXISTS (SELECT 1 FROM collective_rooms WHERE session_id = ?1 AND kind = 'a2a')", [session], |r| r.get::<_, bool>(0)).unwrap_or(false)
 }
 
 pub fn remote_engram_chat(conn: &rusqlite::Connection, session: &str) -> bool {
     engram_chat(conn, session)
         && (store::chat_owner(conn, session).is_some()
-            || conn.query_row("SELECT EXISTS (SELECT 1 FROM chat_messages WHERE session_id = ?1 AND json_extract(content, '$.origin.kind') = 'remote_contact')", [session], |r| r.get::<_, bool>(0)).unwrap_or(false))
+            || conn.query_row("SELECT EXISTS (SELECT 1 FROM chat_messages WHERE session_id = ?1 AND json_extract(content, '$.origin.kind') IN ('remote_contact', 'remote_room'))", [session], |r| r.get::<_, bool>(0)).unwrap_or(false))
 }
 
 pub async fn revoked(data: &UserData, key: Option<&str>) {

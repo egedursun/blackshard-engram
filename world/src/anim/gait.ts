@@ -33,6 +33,7 @@ export const GAIT_IK = {
   catch: 0.55,
   window: 5,
   coast: 0.35,
+  swingReach: 0.97,
 };
 
 export type TrackPoint = { x: number; y: number; heading: number };
@@ -195,7 +196,7 @@ function plantAt(track: Track, map: PhaseMap, strike: number, side: 1 | -1): Pla
   return { ...lateral(p), heading: p.heading, kind: "step" };
 }
 
-type FootWorld = { x: number; y: number; z: number; heading: number; toe: number; weight: number };
+type FootWorld = { x: number; y: number; z: number; heading: number; toe: number; weight: number; air: number };
 
 function footWorld(track: Track, map: PhaseMap, phi: number, offset: number, side: 1 | -1): FootWorld {
   const G = GAIT_IK;
@@ -218,7 +219,7 @@ function footWorld(track: Track, map: PhaseMap, phi: number, offset: number, sid
     }
     const fx = Math.sin(plant.heading);
     const fz = Math.cos(plant.heading);
-    return { x: plant.x + fx * off.z, y: off.y, z: plant.y + fz * off.z, heading: plant.heading, toe: theta, weight: plant.kind === "end" ? 1 : 1 - smooth((k - G.release) / (1 - G.release)) };
+    return { x: plant.x + fx * off.z, y: off.y, z: plant.y + fz * off.z, heading: plant.heading, toe: theta, weight: plant.kind === "end" ? 1 : 1 - smooth((k - G.release) / (1 - G.release)), air: 0 };
   }
   const prev = plantAt(track, map, strike, side);
   let next = plantAt(track, map, strike + 1, side);
@@ -253,6 +254,7 @@ function footWorld(track: Track, map: PhaseMap, phi: number, offset: number, sid
     heading: prev.heading + dh * e,
     toe: liftTheta + (landTheta - liftTheta) * smooth(k * 1.2),
     weight: smooth((k - G.catch) / (1 - G.catch)),
+    air: Math.sin(Math.PI * clamp01(k)),
   };
 }
 
@@ -272,18 +274,33 @@ export function trackGait(track: Track, map: PhaseMap, d: number, root: TrackPoi
   const phi = map.phi(d);
   const feet: Partial<Record<"L" | "R", Foot>> = {};
   let hip = 0;
-  for (const [side, offset, sx] of [["L", 0, 1], ["R", 0.5, -1]] as const) {
-    const w = footWorld(track, map, phi, offset, sx);
+  const legs = (["L", "R"] as const).map((side) => {
+    const sx = side === "L" ? 1 : -1;
+    const w = footWorld(track, map, phi, side === "L" ? 0 : 0.5, sx);
     const [lx, lz] = toLocal(root, w.x, w.z);
-    let yaw = (w.heading - root.heading) % (Math.PI * 2);
-    if (yaw > Math.PI) yaw -= Math.PI * 2;
-    if (yaw < -Math.PI) yaw += Math.PI * 2;
-    feet[side] = { p: [lx, w.y + (ANKLE + SOLE_Y), lz], knee: [sx * 0.08, 0, 1], toe: w.toe, yaw };
     const hx = sx * DIM.hipX;
     const h = Math.hypot(lx - hx, lz);
     const reach = GAIT_IK.reach * LEG;
     const top = w.y + (ANKLE + SOLE_Y) + Math.sqrt(Math.max(0, reach * reach - h * h));
     hip = Math.min(hip, w.weight * Math.min(0, top - (DIM.hipHeight + DIM.hipY)));
+    return { side, sx, w, lx, lz, hx };
+  });
+  for (const { side, sx, w, lx, lz, hx } of legs) {
+    let yaw = (w.heading - root.heading) % (Math.PI * 2);
+    if (yaw > Math.PI) yaw -= Math.PI * 2;
+    if (yaw < -Math.PI) yaw += Math.PI * 2;
+    const p: [number, number, number] = [lx, w.y + (ANKLE + SOLE_Y), lz];
+    const hy = DIM.hipHeight + DIM.hipY + hip;
+    const v = [p[0] - hx, p[1] - hy, p[2]];
+    const d = Math.hypot(v[0], v[1], v[2]);
+    const max = GAIT_IK.swingReach * LEG;
+    if (w.air > 0 && d > max) {
+      const k = (d - (d - max) * w.air) / d;
+      p[0] = hx + v[0] * k;
+      p[1] = hy + v[1] * k;
+      p[2] = v[2] * k;
+    }
+    feet[side] = { p, knee: [sx * 0.08, 0, 1], toe: w.toe, yaw };
   }
   return { feet, hips: hip, phase: phi };
 }

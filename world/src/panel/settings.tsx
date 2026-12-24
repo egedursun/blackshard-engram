@@ -9,7 +9,7 @@ import { Tip } from "../ui/tip";
 import { Button } from "../ui/button";
 import { ValueRow } from "../ui/copy-value";
 import { Choice, Field, Group, Note, NumberControl, Row, Stepper, ToggleRow } from "../ui/fields";
-import { LoadError } from "../ui/load-error";
+import { PanelError } from "../ui/load-error";
 import { Delayed, PanelSkeleton } from "../ui/skeleton";
 import { Segmented } from "../ui/segmented";
 import { SettingsShell, type SettingsTab } from "../ui/settings-shell";
@@ -86,15 +86,19 @@ export const DEFAULTS = {
   effort: null as Effort | null,
 };
 
-const EFFORTS: { value: Effort | null; label: Key; note: Key }[] = [
-  { value: null, label: "effortAuto", note: "effortAutoNote" },
-  { value: "minimal", label: "effortMinimal", note: "effortMinimalNote" },
+export const EFFORTS: { value: Effort | "auto"; label: Key; note: Key }[] = [
+  { value: "auto", label: "effortAuto", note: "effortAutoNote" },
   { value: "low", label: "effortLow", note: "effortLowNote" },
   { value: "medium", label: "effortMedium", note: "effortMediumNote" },
   { value: "high", label: "effortHigh", note: "effortHighNote" },
   { value: "xhigh", label: "effortXhigh", note: "effortXhighNote" },
   { value: "max", label: "effortMax", note: "effortMaxNote" },
 ];
+
+export function effortShown(effort: Effort | null | undefined): Effort | "auto" {
+  if (!effort) return "auto";
+  return effort === "minimal" ? "low" : effort;
+}
 
 const RESETTABLE: Tab[] = ["movement", "needs", "life", "memory", "answer", "look"];
 
@@ -325,10 +329,17 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
             </Group>
           </Field>
           <Field title={tr("effortTitle")} description={tr("effortHint")}>
-            <div role="radiogroup" aria-label={tr("effortTitle")} data-effort className="grid gap-2">
-              {EFFORTS.map((o) => (
-                <Choice key={o.label} selected={(p.effort ?? null) === o.value} onSelect={() => setP({ effort: o.value })} title={tr(o.label)} note={tr(o.note)} />
-              ))}
+            <div data-effort className="space-y-2">
+              <Segmented<Effort | "auto">
+                fill
+                label={tr("effortTitle")}
+                value={effortShown(p.effort)}
+                onChange={(v) => setP({ effort: v === "auto" ? null : v })}
+                options={EFFORTS.map((o) => ({ value: o.value, label: tr(o.label), hint: tr(o.note) }))}
+              />
+              <p data-effort-note className="text-[12px] leading-5 text-muted-foreground">
+                {tr(EFFORTS.find((o) => o.value === effortShown(p.effort))?.note ?? "effortAutoNote")}
+              </p>
             </div>
           </Field>
           <Field title={tr("appChatsTitle")} description={tr("appChatsTitleHint")}>
@@ -542,7 +553,6 @@ export function SettingsDialog() {
       person.setLoaded({ settings, prefs });
       setJustSaved(true);
       setNote(null);
-      c.toast({ tone: "success", title: tr("savedToast") });
     } catch (e) {
       setSaveError(e instanceof ApiError ? say(lang, e.text) : tr("saveFailed"));
     } finally {
@@ -641,7 +651,7 @@ export function SettingsDialog() {
           {isServer && current ? (
             <ServerTab />
           ) : person.error ? (
-            <LoadError compact title={tr("settingsFailed")} detail={person.error} onRetry={person.reload} />
+            <PanelError title={tr("settingsFailed")} detail={person.error} onRetry={person.reload} className="min-h-[360px]" />
           ) : !edits ? (
             <Delayed>
               <PanelSkeleton lines={4} />

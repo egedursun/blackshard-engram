@@ -4,7 +4,15 @@ export type EkbLine = { id: string; group: Group; item: string | null; section: 
 
 export const IN_PLACE = "in_place";
 
-const general = ["idle", "walk", "stretch", "think", "talk", "queue", "approval", "error", "denied", "stopped", "engram_reply"];
+const general: [string, string | null][] = [
+  ...["idle", "walk", "stretch", "think", "talk", "queue", "approval", "error", "denied", "stopped", "engram_reply"].map((id): [string, null] => [id, null]),
+  ["yawn", null],
+  ["look_around", null],
+  ["hands_in_pockets", null],
+  ["sit_brief.bench", "bench"],
+  ["sit_brief.sofa", "sofa"],
+  ["sit_brief.window_seat", "window_seat"],
+];
 
 const life: [string, string][] = [
   ["eat", "synthesizer_food"],
@@ -116,7 +124,7 @@ const robot: [string, string][] = [
 ];
 
 export const EK_B: EkbLine[] = [
-  ...general.map((id): EkbLine => ({ id, group: "general", item: null, section: "B.0" })),
+  ...general.map(([id, item]): EkbLine => ({ id, group: "general", item, section: "B.0" })),
   ...life.map(([id, item]): EkbLine => ({ id, group: "activity", item, section: "B.1" })),
   ...leisure.map(([id, item]): EkbLine => ({ id, group: "idle_time", item, section: "B.1" })),
   ...tools.map(([id, item]): EkbLine => ({ id, group: "tool", item, section: "B.2" })),

@@ -15,8 +15,11 @@ import { cn } from "../ui/utils";
 import { useController, usePanel, useTr } from "./hooks";
 import { relative, say, type Key } from "./strings";
 import { keysOf } from "./shortcuts";
+import { plain } from "./plain";
 
 const DAY = 86_400_000;
+
+export const PREVIEW_CHARS = 140;
 
 function groupOf(ms: number, now: number): Key {
   const start = new Date(now);
@@ -35,7 +38,7 @@ export function previewLine(conv: ConversationView, tr: (k: Key, v?: Record<stri
   if (p.role !== "person" && p.status === "streaming" && !p.text) return tr("previewWriting");
   if (p.role !== "person" && p.status === "error" && !p.text) return tr("previewFailed");
   const files = p.files === 1 ? tr("previewFile") : p.files > 1 ? tr("previewFiles", { n: p.files }) : "";
-  const body = p.text || files;
+  const body = plain(p.text, PREVIEW_CHARS) || files;
   return p.role === "person" ? tr("previewYou", { text: body }) : body;
 }
 

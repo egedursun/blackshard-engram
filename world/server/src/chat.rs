@@ -507,13 +507,17 @@ impl App {
             "messages": list,
         });
         self.speak_as(world, &mut body);
+        self.think_as(world, &mut body);
         let prefs = crate::prefs::load(&self.db(), world).ok().flatten();
-        if let Some(effort) = prefs.as_ref().and_then(|p| p.effort) {
-            body["reasoning_effort"] = json!(effort.as_str());
-        }
         let context = crate::continuity::load(&self.db(), world, &self.rules).ok().map(|c| c.context_tokens);
         body["blackshard"] = crate::request::blackshard(prefs.as_ref(), context);
         body
+    }
+
+    pub fn think_as(&self, world: i64, body: &mut Value) {
+        if let Some(effort) = crate::prefs::load(&self.db(), world).ok().flatten().and_then(|p| p.effort) {
+            body["reasoning_effort"] = json!(effort.as_str());
+        }
     }
 
     pub fn speak_as(&self, world: i64, body: &mut Value) {
@@ -637,8 +641,9 @@ impl App {
         }
     }
 
-    fn notice(&self, world: i64, message_id: i64, code: Code, detail: Option<String>, at: i64) {
-        if let Some(mut view) = store::message(&self.db(), message_id).ok().flatten() {
+    pub(crate) fn notice(&self, world: i64, message_id: i64, code: Code, detail: Option<String>, at: i64) {
+        let found = store::message(&self.db(), message_id).ok().flatten();
+        if let Some(mut view) = found {
             view.error = Some(MessageError {
                 error: text(code),
                 detail,

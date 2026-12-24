@@ -171,7 +171,10 @@ async fn happen<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &
             threads::set_state(&*data.conn()?, &tracked.id, state_name, Some(reason_name(*reason)), now)?;
             if let Some(thread) = thread.clone().filter(|t| t.kind == "a2a" && *reason != DropReason::Cancelled) {
                 let name = threads::name_of(&*data.conn()?, &tracked.peer).unwrap_or_default();
-                let origin = json!({ "kind": "collective_dropped", "peer": tracked.peer, "name": name, "conversation": thread.conversation, "message": tracked.id, "reason": reason_name(*reason) });
+                let mut origin = json!({ "kind": "collective_dropped", "peer": tracked.peer, "name": name, "conversation": thread.conversation, "message": tracked.id, "reason": reason_name(*reason) });
+                if let Some(room) = room_id_of_opt(&*data.conn()?, &thread.conversation) {
+                    origin["room"] = json!(room);
+                }
                 let text = match reason {
                     DropReason::PriceChanged => crate::t!("ai.chat.collective_price_changed", name = name, price = price_micro.map(super::format_credits).unwrap_or_default()),
                     DropReason::Balance => crate::t!("ai.chat.collective_no_balance", name = name),
@@ -211,8 +214,19 @@ async fn arrive<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &
     let files = super::cards::stage(data, &thread.session_id, letter).await;
     let offer = arrival.offer.map(super::offers::agent_view);
     let delivers = super::offers::in_conversation(&*data.conn()?, &thread.conversation)?.into_iter().find(|o| o.delivered_reply.as_deref() == Some(arrival.reply)).map(|o| o.id);
+    let room = {
+        let conn = data.conn()?;
+        let heard = super::rooms::Heard { peer: &tracked.peer, conversation: &thread.conversation, text: &text, files: &files, reply: arrival.reply, delivered: delivers.is_some() };
+        super::rooms::heard(&conn, &heard, crate::commands::now_ms())?
+    };
     if thread.kind == "a2a" {
         let mut origin = json!({ "kind": "collective_reply", "peer": tracked.peer, "name": name, "conversation": thread.conversation, "message": tracked.id, "reply": arrival.reply, "specters": tracked.specters });
+        if let Some((id, outside)) = &room {
+            origin["room"] = json!(id);
+            if *outside {
+                origin["outside"] = json!(true);
+            }
+        }
         if let Some(offer) = &offer {
             origin["offer"] = offer.clone();
         }
@@ -230,6 +244,13 @@ async fn arrive<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &
     let attachments = if files.is_empty() { json!([]) } else { crate::chat::prepare_turn(data, &thread.session_id, "", &files, None)?.0["attachments"].take() };
     let conn = data.conn()?;
     let mut content = json!({ "blocks": [{ "type": "text", "text": text }], "attachments": attachments, "origin": { "kind": "collective_reply", "peer": tracked.peer, "message": tracked.id, "reply": arrival.reply } });
+    if let Some((id, outside)) = &room {
+        content["origin"]["room"] = json!(id);
+        content["origin"]["name"] = json!(name);
+        if *outside {
+            content["origin"]["outside"] = json!(true);
+        }
+    }
     if let Some(kept) = arrival.offer {
         content["offer"] = json!(kept.id);
     }
@@ -251,6 +272,10 @@ async fn arrive<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &
 
 fn arrived(conn: &rusqlite::Connection, session: &str, reply: &str) -> bool {
     conn.query_row("SELECT EXISTS (SELECT 1 FROM chat_messages WHERE session_id = ?1 AND json_extract(content, '$.origin.reply') = ?2)", rusqlite::params![session, reply], |r| r.get::<_, bool>(0)).unwrap_or(false)
+}
+
+fn room_id_of_opt(conn: &rusqlite::Connection, conversation: &str) -> Option<String> {
+    super::rooms::of_conversation(conn, conversation).ok().flatten().map(|(room, _)| room.id)
 }
 
 pub fn reply_turn_notice(conn: &rusqlite::Connection, session: &str, status: &str, reply: &str) -> Option<String> {

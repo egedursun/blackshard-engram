@@ -250,7 +250,7 @@ describe("traceHeader", () => {
 
   it("summarises steps, categories, errors and denials", () => {
     expect(traceHeader([webSearch, failed, shell, memory], false, "tr").detail).toBe("4 adım · 1 arama · 1 işlem adımı · 2 internet adımı · 1 hata");
-    expect(traceHeader([webSearch], false, "en").detail).toBe("1 step · 1 web step");
+    expect(traceHeader([webSearch], false, "en").detail).toBe("1 step");
     expect(traceHeader([webSearch, { ...failed, status: "denied" }, step("notion__q", {}, {})], false, "en").detail).toBe("3 steps · 2 web steps · 1 service step · 1 denied");
     expect(traceHeader([{ ...webSearch, status: "denied" }], false, "tr").title).toBe("Çalışmadı");
   });
@@ -289,7 +289,7 @@ describe("ToolDetails views", () => {
     expect(box.textContent).toContain("a.txt");
     expect(box.textContent).toContain("ls -la");
     const meta = box.querySelector("[data-meta]")!;
-    expect(meta.textContent).toContain("çıkış 0");
+    expect(meta.textContent).toContain("Çıkış kodu: 0");
     expect(meta.textContent).toContain("Klasör: /work/proje");
     expect(meta.textContent).toContain("Çalışma klasörüyle sınırlı");
     expect(box.textContent).toContain("Çalışma alanında kaldı.");

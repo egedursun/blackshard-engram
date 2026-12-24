@@ -106,6 +106,7 @@ pub struct Rules {
     pub list_limit_max: usize,
     pub preview_chars: usize,
     pub step_chars: usize,
+    pub approval_value_chars: usize,
     pub progress_watch_ms: u64,
     pub progress_wait_s: u64,
     pub profile_every_ms: u64,
@@ -150,9 +151,12 @@ pub struct Rules {
     pub leisure_recent_room_permille: u64,
     pub beat_gap_min_ms: u64,
     pub beat_gap_max_ms: u64,
+    pub beat_slot_ms: u64,
     pub idle_static_max_ms: u64,
+    pub idle_spot_max_ms: u64,
     pub wander_near_mm: u64,
     pub wander_min_mm: u64,
+    pub window_near_mm: u64,
     pub control_fetch_ms: u64,
     pub background_wait_s: u64,
     pub background_feed_page: usize,
@@ -279,6 +283,7 @@ pub const RULES: Rules = Rules {
     list_limit_max: 100,
     preview_chars: 300,
     step_chars: 4_000,
+    approval_value_chars: 2_000,
     progress_watch_ms: 30 * 60_000,
     progress_wait_s: 10,
     profile_every_ms: 5 * 60 * 1000,
@@ -323,9 +328,12 @@ pub const RULES: Rules = Rules {
     leisure_recent_room_permille: 350,
     beat_gap_min_ms: 14_000,
     beat_gap_max_ms: 30_000,
+    beat_slot_ms: 5_000,
     idle_static_max_ms: 40_000,
+    idle_spot_max_ms: 60_000,
     wander_near_mm: 6_000,
     wander_min_mm: 1_500,
+    window_near_mm: 2_000,
     control_fetch_ms: 15_000,
     background_wait_s: 25,
     background_feed_page: 200,
@@ -379,7 +387,17 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 29] = [
     ("planter", [1, 6, 5, 3]),
 ];
 
-pub const BEAT_WEIGHTS: [(&str, u32); 3] = [("stay", 3), ("stretch", 3), ("wander", 4)];
+pub const BEAT_WEIGHTS: [(&str, u32); 9] = [
+    ("stay", 3),
+    ("wander", 4),
+    ("stretch", 2),
+    ("yawn", 2),
+    ("look_around", 2),
+    ("hands_in_pockets", 2),
+    ("sit_brief.bench", 2),
+    ("sit_brief.sofa", 1),
+    ("sit_brief.window_seat", 1),
+];
 pub const PLEASANT_SPOTS: [&str; 7] = [
     "window_seat",
     "garden_bench",
@@ -487,6 +505,15 @@ pub const RATING_MIN: i64 = 1;
 pub const RATING_MAX: i64 = 5;
 pub const BLACKSHARD_TRANSCRIBE: &str = "/v1/audio/transcriptions";
 pub const BACKGROUND_KINDS: &str = "shell,helper,resource.changed";
+pub const BLACKSHARD_STATE: &str = "/v1/state/";
+pub const BLACKSHARD_MADE: &str = "/v1/made";
+pub const BLACKSHARD_SHELLS: &str = "/v1/shells/";
+pub const BLACKSHARD_HELPERS: &str = "/v1/helpers/";
+pub const BLACKSHARD_TASKS: &str = "/v1/tasks/";
+pub const BLACKSHARD_REWIND: &str = "/v1/rewind";
+pub const BLACKSHARD_SPECTERS: &str = "/v1/specters";
+pub const BLACKSHARD_PERMISSIONS: &str = "/v1/permissions";
+pub const BLACKSHARD_ARTIFACTS: &str = "/v1/artifacts/";
 pub const TASKS_RESOURCE: &str = "tasks";
 pub const SPEAKER_MAX_CHARS: usize = 80;
 pub const SELF_SOURCE: &str = "self";
@@ -497,6 +524,8 @@ pub const BLOCKER_NO_MODEL: &str = "no_api_model";
 pub const API_SUFFIXES: [&str; 3] = ["/v1/models", "/v1", "/mcp"];
 pub const MCP_REFUSED_RECENT_MS: u64 = 60_000;
 pub const MCP_REFUSALS_KEPT: usize = 32;
+pub const NOWHERE_KEPT: usize = 256;
+pub const PROFILE_KEYS_MAX: usize = 5;
 pub const INVALID_KEY_CODE: &str = "invalid_api_key";
 pub const NOT_FOUND_CODE: &str = "not_found";
 pub const KEY_CHECK_EVERY_MS: u64 = 60_000;
@@ -559,6 +588,8 @@ const _: () = {
     assert!(RULES.halted_keep_ms > RULES.stop_wait_ms && RULES.upload_keep_ms > 0);
     assert!(RULES.beat_gap_min_ms < RULES.beat_gap_max_ms && RULES.beat_gap_max_ms < RULES.idle_static_max_ms);
     assert!(RULES.idle_static_max_ms < RULES.leisure_gap_min_ms && RULES.wander_min_mm < RULES.wander_near_mm);
+    assert!(RULES.beat_slot_ms > 0 && RULES.beat_slot_ms <= RULES.beat_gap_min_ms && RULES.idle_static_max_ms < RULES.idle_spot_max_ms);
+    assert!(RULES.window_near_mm > 0 && RULES.window_near_mm < RULES.wander_near_mm);
     assert!(RULES.leisure_same_room_permille < RULES.leisure_recent_room_permille && RULES.leisure_recent_room_permille < 1000);
     assert!(RULES.leisure_repeat_window < LEISURE_MS.len() && RULES.leisure_rooms_window > 0);
     assert!(RULES.stream_idle_ms > RULES.mcp_keep_alive_ms && RULES.links_reload_ms > 0 && RULES.tls_backlog > 0);

@@ -3,6 +3,7 @@ import { ChevronDown, ExternalLink, Globe, ImageIcon } from "lucide-react";
 
 import { useLang, type Lang } from "../i18n";
 import { cn } from "../utils";
+import { LinkFailed, useOpenLink } from "./open-link";
 import { HighlightedCode } from "./highlighted-code";
 import { actionLabel, isFailed, kindLabel, toolFailure, type TraceStepLike } from "./tool-describe";
 import { agentHits, fetched, host, imageHits, inputQueries, parseJson, passages, readableUrl, searchHits, webHits } from "./tool-results";
@@ -100,7 +101,6 @@ function Meta({ items }: { items: (string | null | false)[] }) {
 
 export function WorkDetails({ step, lang }: { step: TraceStepLike; lang: Lang }) {
   const W = TOOL_WORDS[lang].work;
-  const C = TOOL_WORDS[lang].toolCard;
   const input = objectOf(step.input);
   const result = objectOf(step.result);
   const path = `${W.path}: ${str(result.path) ?? str(input.path) ?? ""}`;
@@ -124,7 +124,7 @@ export function WorkDetails({ step, lang }: { step: TraceStepLike; lang: Lang })
               <Box>{output.trim() ? output : W.noOutput}</Box>
             </div>
           )}
-          <Meta items={[code !== null && C.exitCode(code), cwd && `${W.folder}: ${cwd}`, result.sandboxed === true && W.sandboxed]} />
+          <Meta items={[code !== null && `${W.exit}: ${code}`, cwd && `${W.folder}: ${cwd}`, result.sandboxed === true && W.sandboxed]} />
           {note && <p className="text-[11.5px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">{note}</p>}
         </div>
       );
@@ -180,6 +180,7 @@ const LINK = "group block w-full cursor-pointer rounded-lg bg-background/40 px-2
 export function ToolDetails({ step }: { step: TraceStepLike }) {
   const lang = useLang();
   const L = TOOL_WORDS[lang].toolCard;
+  const link = useOpenLink();
   const [full, setFull] = useState(false);
   const parsed = useMemo(() => details(step), [step]);
   const { queries, hits, web, page, found, recalled, images } = parsed;
@@ -257,7 +258,7 @@ export function ToolDetails({ step }: { step: TraceStepLike }) {
                   </span>
                   {im.score !== null && <span className="ml-auto shrink-0 tabular-nums">{Math.round(im.score * 100)}%</span>}
                 </span>
-                {im.caption && <span className="mt-0.5 line-clamp-2 block text-[12px] leading-5 text-foreground/70">{im.caption}</span>}
+                {im.caption && <span className="mt-0.5 line-clamp-2 text-[12px] leading-5 text-foreground/70">{im.caption}</span>}
                 {(im.person || im.day) && <span className="mt-0.5 block text-[10.5px] text-muted-foreground tabular-nums">{[im.person ? L.sentBy(im.person) : null, im.day ? formatDay(im.day, lang) : null].filter(Boolean).join(" · ")}</span>}
               </span>
             </li>
@@ -268,32 +269,34 @@ export function ToolDetails({ step }: { step: TraceStepLike }) {
         <ul data-web className="space-y-2">
           {cap(web, LIMIT.web).map((r) => (
             <li key={r.url}>
-              <a href={r.url} target="_blank" rel="noopener noreferrer nofollow" title={readableUrl(r.url)} className={LINK}>
+              <a href={r.url} target="_blank" rel="noopener noreferrer nofollow" title={readableUrl(r.url)} onClick={link.onClick(r.url)} className={LINK}>
                 <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                   <span className="line-clamp-1 min-w-0 [overflow-wrap:anywhere]">{host(r.url)}</span>
                   {r.date && <span className="shrink-0 tabular-nums">· {r.date.slice(0, 10)}</span>}
                   <ExternalLink className="ml-auto size-3 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden="true" />
                 </span>
-                <span className="mt-0.5 line-clamp-2 block text-[12.5px] font-medium text-foreground/90 [overflow-wrap:anywhere]">{r.title || readableUrl(r.url)}</span>
-                {r.snippet && <span className="mt-0.5 line-clamp-2 block text-[12px] leading-5 text-foreground/70">{r.snippet}</span>}
+                <span className="mt-0.5 line-clamp-2 text-[12.5px] font-medium text-foreground/90 [overflow-wrap:anywhere]">{r.title || readableUrl(r.url)}</span>
+                {r.snippet && <span className="mt-0.5 line-clamp-2 text-[12px] leading-5 text-foreground/70">{r.snippet}</span>}
                 <span className="sr-only"> ({L.newTab})</span>
               </a>
+              <LinkFailed show={link.failed === r.url} className="mt-1 px-1" />
             </li>
           ))}
         </ul>
       )}
       {page && (
-        <a data-page href={page.url} target="_blank" rel="noopener noreferrer nofollow" title={readableUrl(page.url)} className={cn(LINK, "flex items-center gap-2.5")}>
+        <a data-page href={page.url} target="_blank" rel="noopener noreferrer nofollow" title={readableUrl(page.url)} onClick={link.onClick(page.url)} className={cn(LINK, "flex items-center gap-2.5")}>
           <Globe className="size-4 shrink-0 text-brand-cyan" aria-hidden="true" />
           <span className="min-w-0 flex-1">
-            <span className="line-clamp-2 block text-[12.5px] font-medium text-foreground/90 [overflow-wrap:anywhere]">{page.title ?? host(page.url)}</span>
-            <span className="line-clamp-2 block font-mono text-[11px] break-all text-muted-foreground">{readableUrl(page.url)}</span>
+            <span className="line-clamp-2 text-[12.5px] font-medium text-foreground/90 [overflow-wrap:anywhere]">{page.title ?? host(page.url)}</span>
+            <span className="line-clamp-2 font-mono text-[11px] break-all text-muted-foreground">{readableUrl(page.url)}</span>
             <span className="sr-only"> ({L.newTab})</span>
           </span>
           {page.total !== null && <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{L.chars(page.total, formatCount(page.total, lang))}</span>}
           <ExternalLink className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         </a>
       )}
+      {page && <LinkFailed show={link.failed === page.url} className="px-1" />}
       {found.length > 0 && (
         <ul data-passages className="space-y-2">
           {cap(found, LIMIT.found).map((p, i) => (

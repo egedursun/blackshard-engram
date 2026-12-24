@@ -235,7 +235,7 @@ struct Listed {
 }
 
 async fn listed(app: &App, reach: &Reach, kind: &str, offset: usize, limit: usize) -> Option<Listed> {
-    let list = if kind == "written" { "/v1/made".to_string() } else { format!("/v1/state/{kind}") };
+    let list = if kind == "written" { crate::rules::BLACKSHARD_MADE.to_string() } else { format!("{}{kind}", crate::rules::BLACKSHARD_STATE) };
     let url = format!("{}{list}?offset={offset}&limit={limit}", reach.base_url.trim_end_matches('/'));
     let response = app
         .http

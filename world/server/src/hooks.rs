@@ -15,7 +15,7 @@ use crate::body::{robot_actor, Reply};
 use crate::log::Field;
 use crate::mapping::{self, Who, WireJob};
 use crate::protocol::{ApprovalState, Body, JobKind, ServerEvent};
-use crate::rules::{AGENT, META_JOB};
+use crate::rules::{AGENT, META_JOB, NOWHERE_KEPT};
 use crate::store::{self, JobRow, NewActivity, NewJob};
 use crate::text::{say, Code, Lang};
 use crate::tools::{self, Rule};
@@ -30,6 +30,33 @@ pub const EVENTS: [&str; 5] = [JOB_START, TOOL_START, APPROVAL, TOOL_END, JOB_EN
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ConnectionId(pub i64);
+
+#[derive(Default)]
+pub struct Nowhere(std::sync::Mutex<std::collections::VecDeque<(i64, String)>>);
+
+impl Nowhere {
+    pub fn first(&self, connection_id: i64, job: &str) -> bool {
+        let mut seen = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if seen.iter().any(|(c, j)| *c == connection_id && j == job) {
+            return false;
+        }
+        seen.push_back((connection_id, job.to_string()));
+        while seen.len() > NOWHERE_KEPT {
+            seen.pop_front();
+        }
+        true
+    }
+}
+
+fn owner_word(who: &Who) -> &'static str {
+    match who {
+        Who::Profile => "profile",
+        Who::Person(_) => "person",
+        Who::Key(_) => "key",
+        Who::Nobody => "nobody",
+        Who::Ours(_) | Who::Engram(_) => "world",
+    }
+}
 
 struct Forget<'a> {
     app: &'a App,
@@ -346,8 +373,10 @@ impl App {
                     self.waiting
                         .note(job.world_id, &job.id, part.call_id.as_deref(), &part.name, state, job.conversation_id);
                     let asked = crate::body::Asked {
-                        input: Some(&part.input).filter(|v| !v.is_null()).map(Value::to_string),
-                        conversation_id: store::job_conversation(&self.db(), job)?,
+                        input: Some(&part.input)
+                            .filter(|v| !v.is_null())
+                            .map(|v| bounded(v, self.rules.approval_value_chars).to_string()),
+                        conversation_id: store::job_conversation(&self.db(), job).ok().flatten(),
                         robot: (job.kind == JobKind::Helper).then(|| job.title.clone().unwrap_or_default()),
                     };
                     self.body_approval(job.world_id, &job.id, part.call_id.as_deref(), &part.name, state, asked);
@@ -511,7 +540,16 @@ impl App {
         };
         let Some(world_id) = world else {
             drop(db);
-            self.note("job_nowhere", &[("job", Field::Id(&wire.id)), ("kind", Field::Word(plan.kind.as_str()))]);
+            if self.nowhere.first(connection_id, &wire.id) {
+                self.note(
+                    "job_nowhere",
+                    &[
+                        ("job", Field::Id(&wire.id)),
+                        ("kind", Field::Word(plan.kind.as_str())),
+                        ("owner", Field::Word(owner_word(&plan.who))),
+                    ],
+                );
+            }
             return Ok(None);
         };
         if ours.is_none() && store::valid_keys(&db, world_id)? == 0 {
@@ -618,5 +656,32 @@ impl ServerHandler for Mcp {
         Ok(crate::app::off_worker(async move { app.call(connection.0, &request.name, args, meta).await })
             .await
             .into())
+    }
+}
+
+pub fn bounded(value: &Value, chars: usize) -> Value {
+    match value {
+        Value::String(text) if text.chars().count() > chars => Value::String(format!("{}…", text.chars().take(chars).collect::<String>())),
+        Value::Array(list) => Value::Array(list.iter().map(|v| bounded(v, chars)).collect()),
+        Value::Object(map) => Value::Object(map.iter().map(|(k, v)| (k.clone(), bounded(v, chars))).collect()),
+        other => other.clone(),
+    }
+}
+
+#[cfg(test)]
+mod bounded_tests {
+    use serde_json::json;
+
+    use super::bounded;
+
+    #[test]
+    fn an_approval_keeps_its_shape_but_long_values_are_cut() {
+        let long = "x".repeat(5_000);
+        let cut = bounded(&json!({ "command": "ls -la", "file_text": long, "list": [long.clone(), 3] }), 2_000);
+        assert_eq!(cut["command"], "ls -la");
+        assert_eq!(cut["file_text"].as_str().unwrap().chars().count(), 2_001);
+        assert!(cut["file_text"].as_str().unwrap().ends_with('…'));
+        assert_eq!(cut["list"][0].as_str().unwrap().chars().count(), 2_001);
+        assert_eq!(cut["list"][1], 3);
     }
 }

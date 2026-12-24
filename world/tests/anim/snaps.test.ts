@@ -1,7 +1,13 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { Actor, type ActorFrame } from "../../src/anim/actor";
-import { MOVES } from "../../src/anim/kits";
+import { BAYS, dockedAt } from "../../src/anim/bays";
+import { Feed, FEED } from "../../src/anim/feed";
+import { MOVES, move } from "../../src/anim/kits";
+import { pathOf, WALK } from "../../src/anim/kits/kit";
+import { spot, walkRoute } from "../../src/anim/spots";
+import { sceneScript, SCENES } from "../../src/anim/scenes";
+import type { DockMove, ServerEvent, Snapshot } from "../../src/protocol";
 import type { MoveDef } from "../../src/anim/kits/types";
 import { heldLayer } from "../../src/fx/held";
 import { JOINTS } from "../../src/character/rig";
@@ -119,4 +125,107 @@ describe("no snaps, pops or foot slips at 60 fps through enter, loop, exit and c
       expect(problems).toEqual([]);
     });
   }
+});
+
+const EPOCH = 1_000_000;
+const LIFT_MS = 3000;
+const EXIT_MS = 2000;
+
+function play(a: Actor, id: string, bay: string, at: number): number {
+  const m = move(id);
+  a.push({ type: "animation_start", start: at, animation: m.id, item: bay });
+  a.push({ type: "animation_stop", at: at + m.loop, animation: m.id });
+  return at + m.loop + m.exit;
+}
+
+function walk(a: Actor, path: { x: number; y: number }[], at: number): number {
+  const d = pathOf(path).length / WALK;
+  a.push({ type: "actor_move", start: at, duration: d, path });
+  return at + d;
+}
+
+function empty(bay: string): Snapshot {
+  return { docks: BAYS.map((id, i) => ({ dock: id, index: i, light: "docked", occupied: id !== bay, robots: [], moves: [] })), actors: [] } as unknown as Snapshot;
+}
+
+describe.skipIf(!!pick && !pick.has("robot_lift_up") && !pick.has("robot_lift_down"))("robot lift sequences on the robot rig through the dock, the walk and the feed", () => {
+  for (const bay of BAYS) {
+    it(`${bay}: dock_out, walk out and back, dock_in, lift_down, lift_up and walk out again without snaps or sliding feet`, () => {
+      const s = spot(bay);
+      const a = new Actor({ robot: true, start: dockedAt(s) });
+      let t = play(a, FEED.moves.out, bay, 0.5);
+      t = walk(a, [s.pose, s.lookAt], t);
+      t = walk(a, [s.lookAt, s.pose], t + 0.6);
+      t = play(a, FEED.moves.into, bay, t + 0.1);
+      t = play(a, FEED.moves.down, bay, t + 0.5);
+      t = play(a, FEED.moves.up, bay, t + 0.5);
+      t = walk(a, [s.front(0, 0, 0.25), s.lookAt].map((p) => (Array.isArray(p) ? { x: p[0], y: p[2] } : p)), t);
+      expect(actorProblems(a, t + 1)).toEqual([]);
+    });
+
+    it(`${bay}: a fetched robot rises on the lift and walks out through the feed without snaps or sliding feet`, () => {
+      const s = spot(bay);
+      const f = new Feed(EPOCH);
+      f.snapshot(empty(bay));
+      const start = EPOCH + 500;
+      const moves: DockMove[] = [
+        { kind: "fetch", actor: "robot:a", start, duration_ms: LIFT_MS, title: null },
+        { kind: "exit", actor: "robot:a", start: start + LIFT_MS, duration_ms: EXIT_MS, title: null },
+      ];
+      const events: ServerEvent[] = [
+        { type: "actor_move", actor: "robot:a", path: [s.pose, s.lookAt], start: start + LIFT_MS, duration_ms: EXIT_MS, hold_ms: 0, teleport: false },
+        { type: "animation_start", actor: "robot:a", animation: "think", item: null, start: start + LIFT_MS + EXIT_MS, first_cycle_ms: 0 },
+        { type: "robot_state", dock: bay, index: BAYS.indexOf(bay), light: "on_duty", occupied: false, robots: ["robot:a"], moves },
+      ];
+      for (const e of events) f.event(e);
+      const c = f.cast.get("robot:a")!;
+      const up = move(FEED.moves.up);
+      const end = 0.5 + up.loop + up.exit + pathOf([s.pose, s.lookAt]).length / WALK + 2;
+      expect(actorProblems(c.actor, end, c.since)).toEqual([]);
+    });
+
+    it(`${bay}: a fetched robot walks out and turns back toward a desk through the feed without snaps`, () => {
+      const s = spot(bay);
+      const f = new Feed(EPOCH);
+      f.snapshot(empty(bay));
+      const start = EPOCH + 500;
+      const route = walkRoute(s.lookAt, spot("hacker_station_4").stand);
+      const walkMs = Math.round((pathOf(route).length / WALK) * 1000);
+      const moves: DockMove[] = [
+        { kind: "fetch", actor: "robot:b", start, duration_ms: LIFT_MS, title: null },
+        { kind: "exit", actor: "robot:b", start: start + LIFT_MS, duration_ms: EXIT_MS, title: null },
+      ];
+      const events: ServerEvent[] = [
+        { type: "actor_move", actor: "robot:b", path: [s.pose, s.lookAt], start: start + LIFT_MS, duration_ms: EXIT_MS, hold_ms: 0, teleport: false },
+        { type: "animation_start", actor: "robot:b", animation: "think", item: null, start: start + LIFT_MS + EXIT_MS, first_cycle_ms: 0 },
+        { type: "animation_stop", actor: "robot:b", animation: "think", at: start + LIFT_MS + EXIT_MS, cut: false },
+        { type: "actor_move", actor: "robot:b", path: route, start: start + LIFT_MS + EXIT_MS, duration_ms: walkMs, hold_ms: 0, teleport: false },
+        { type: "robot_state", dock: bay, index: BAYS.indexOf(bay), light: "on_duty", occupied: false, robots: ["robot:b"], moves },
+      ];
+      for (const e of events) f.event(e);
+      const c = f.cast.get("robot:b")!;
+      const end = 0.5 + (LIFT_MS + EXIT_MS + walkMs) / 1000 + f.lag.get("robot:b")! + 2;
+      expect(actorProblems(c.actor, end, c.since)).toEqual([]);
+    });
+
+    it(`${bay}: the docked robot walks onto the lift and sinks through the feed without snaps`, () => {
+      const f = new Feed(EPOCH);
+      f.snapshot(empty("none"));
+      const start = EPOCH + 500;
+      f.event({ type: "robot_state", dock: bay, index: BAYS.indexOf(bay), light: "docked", occupied: true, robots: [], moves: [{ kind: "store", actor: null, start, duration_ms: LIFT_MS, title: null }] });
+      const c = [...f.cast.values()].find((x) => x.until !== null)!;
+      expect(actorProblems(c.actor, c.until! - 0.02)).toEqual([]);
+    });
+  }
+});
+
+describe.skipIf(!!pick && !pick.has("robot_lift_up") && !pick.has("robot_lift_down"))("robot scenes walk out of the dock, off the lift and to the door without snaps", () => {
+  for (const name of SCENES)
+    for (const bay of name === "agent_run" || name === "capsules" ? [1] : BAYS.map((_, i) => i + 1)) {
+      it(`${name} at bay ${bay} has no snaps or sliding feet`, () => {
+        const sc = sceneScript(name, bay);
+        const problems = sc.cast.flatMap((c) => actorProblems(c.actor, sc.length).map((p) => `${c.name}: ${p}`));
+        expect(problems).toEqual([]);
+      });
+    }
 });

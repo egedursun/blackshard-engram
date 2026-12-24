@@ -204,6 +204,10 @@ impl Seeded {
         Seeded(seed ^ (world as u64).wrapping_mul(0x2545_f491_4f6c_dd1d))
     }
 
+    pub fn slot(seed: u64, world: i64, slot: i64) -> Seeded {
+        Seeded::new(seed ^ (slot as u64).wrapping_mul(0xd6e8_feb8_6659_fd93), world)
+    }
+
     pub fn roll(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
         let mut z = self.0;

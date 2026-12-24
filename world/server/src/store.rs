@@ -642,7 +642,7 @@ pub fn decorate(conn: &Connection, view: &mut ConversationView) -> Sql<()> {
         .optional()?;
     view.engram = conn.query_row("SELECT EXISTS (SELECT 1 FROM engram_chats WHERE conversation_id = ?1)", [id], |r| r.get(0))?;
     view.unread = conn.query_row(
-        "SELECT EXISTS (SELECT 1 FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE m.conversation_id = ?1 AND m.role != 'person' AND m.seq > c.read_seq AND m.status IN ('done', 'silent', 'partial', 'error'))",
+        "SELECT EXISTS (SELECT 1 FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE m.conversation_id = ?1 AND m.role = 'agent' AND m.seq > c.read_seq AND m.status IN ('done', 'silent', 'partial', 'error'))",
         [id],
         |r| r.get(0),
     )?;
@@ -659,7 +659,7 @@ pub fn mark_read(conn: &Connection, id: i64) -> Sql<bool> {
 
 pub fn unread_count(conn: &Connection, world_id: i64) -> Sql<i64> {
     conn.query_row(
-        "SELECT count(*) FROM conversations c WHERE c.world_id = ?1 AND c.deleted_at IS NULL AND EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND m.role != 'person' AND m.seq > c.read_seq AND m.status IN ('done', 'silent', 'partial', 'error'))",
+        "SELECT count(*) FROM conversations c WHERE c.world_id = ?1 AND c.deleted_at IS NULL AND EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND m.role = 'agent' AND m.seq > c.read_seq AND m.status IN ('done', 'silent', 'partial', 'error'))",
         [world_id],
         |r| r.get(0),
     )
