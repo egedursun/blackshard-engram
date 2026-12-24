@@ -2452,7 +2452,7 @@
    "text": "The screen reports its visibility from the browser's visibilitychange event.",
    "impl": [
     {
-     "at": "src/panel/controller.ts:205",
+     "at": "src/panel/controller.ts:206",
      "has": "this.doc.addEventListener("
     },
     {
@@ -8161,7 +8161,7 @@
      "has": "removedNote:"
     },
     {
-     "at": "src/panel/controller.ts:829",
+     "at": "src/panel/controller.ts:830",
      "has": "this.tr(\"removedNote\")"
     },
     {
@@ -8246,7 +8246,7 @@
      "has": "pub fn stop"
     },
     {
-     "at": "src/panel/controller.ts:1004",
+     "at": "src/panel/controller.ts:1009",
      "has": "send(now: boolean): boolean {"
     }
    ],
@@ -8273,7 +8273,7 @@
      "has": "Streamed:"
     },
     {
-     "at": "src/panel/controller.ts:1071",
+     "at": "src/panel/controller.ts:1076",
      "has": "stop(): void {"
     }
    ],
@@ -8611,7 +8611,7 @@
      "has": "export function fileProblem"
     },
     {
-     "at": "src/panel/controller.ts:925",
+     "at": "src/panel/controller.ts:930",
      "has": "async attach(files: File[]):"
     },
     {
@@ -9344,7 +9344,7 @@
      "has": "else if (m.role === \"agent\" && (self || m.origin === \"wake\" || m.origin === \"reach_out\"))"
     },
     {
-     "at": "src/panel/controller.ts:564",
+     "at": "src/panel/controller.ts:565",
      "has": "if (fx.notify) this.announce(fx.notify);"
     }
    ],
@@ -9857,7 +9857,7 @@
      "has": "context_tokens:"
     },
     {
-     "at": "src/panel/settings.tsx:78",
+     "at": "src/panel/settings.tsx:79",
      "has": "context_tokens: 1_000_000"
     }
    ],
@@ -11331,7 +11331,7 @@
      "has": "let database_bytes = crate::db::size"
     },
     {
-     "at": "src/panel/settings.tsx:338",
+     "at": "src/panel/settings.tsx:339",
      "has": "data-database-bytes"
     }
    ],
@@ -12023,7 +12023,7 @@
      "has": "if (e.type !== \"snapshot\" && env.seq >"
     },
     {
-     "at": "src/panel/controller.ts:560",
+     "at": "src/panel/controller.ts:561",
      "has": "if (fx.snapshot) this.say({ type:"
     },
     {
@@ -12493,7 +12493,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:205",
+     "at": "src/panel/controller.ts:206",
      "has": "this.doc.addEventListener("
     }
    ],
@@ -12521,7 +12521,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:1014",
+     "at": "src/panel/controller.ts:1019",
      "has": "type: now && s.chat.answering ?"
     }
    ],
@@ -12548,7 +12548,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:1014",
+     "at": "src/panel/controller.ts:1019",
      "has": "type: now && s.chat.answering ?"
     }
    ],
@@ -12575,7 +12575,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:1020",
+     "at": "src/panel/controller.ts:1025",
      "has": "this.say("
     }
    ],
@@ -12602,7 +12602,7 @@
      "has": "pub fn conversation_open"
     },
     {
-     "at": "src/panel/controller.ts:719",
+     "at": "src/panel/controller.ts:720",
      "has": "this.say("
     }
    ],
@@ -12646,7 +12646,7 @@
      "has": "s.offset ="
     },
     {
-     "at": "src/panel/controller.ts:239",
+     "at": "src/panel/controller.ts:240",
      "has": "return Date.now() + this.state.offset;"
     },
     {
@@ -13035,7 +13035,7 @@
      "has": "async fn settings"
     },
     {
-     "at": "src/panel/settings.tsx:143",
+     "at": "src/panel/settings.tsx:144",
      "has": "function NeedRow("
     }
    ],
@@ -14742,7 +14742,7 @@
      "has": "else if (m.role === \"agent\" && (self || m.origin === \"wake\" || m.origin === \"reach_out\"))"
     },
     {
-     "at": "src/panel/controller.ts:564",
+     "at": "src/panel/controller.ts:565",
      "has": "if (fx.notify) this.announce(fx.notify);"
     },
     {
@@ -14801,7 +14801,7 @@
      "has": "if (hidden) fx.notify = { kind:"
     },
     {
-     "at": "src/panel/controller.ts:596",
+     "at": "src/panel/controller.ts:597",
      "has": "if (n.kind === \"approval\") notify("
     },
     {
@@ -14836,11 +14836,11 @@
    "text": "The browser asks for notification permission.",
    "impl": [
     {
-     "at": "src/panel/controller.ts:110",
+     "at": "src/panel/controller.ts:111",
      "has": "function systemPermission"
     },
     {
-     "at": "src/panel/controller.ts:1009",
+     "at": "src/panel/controller.ts:1014",
      "has": "(this.deps.askPermission ??"
     }
    ],
@@ -15168,7 +15168,7 @@
      "has": "let Some"
     },
     {
-     "at": "src/panel/settings.tsx:78",
+     "at": "src/panel/settings.tsx:79",
      "has": "context_tokens: 1_000_000"
     }
    ],
@@ -16089,7 +16089,7 @@
    "text": "The key's 'keep chats' setting stays off, otherwise world chats are stored twice in BlackShard.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:368",
+     "at": "src/panel/strings.ts:378",
      "has": "stepPersonMore:"
     }
    ],
@@ -24101,7 +24101,7 @@
    "text": "The chat turns unread; only worlds bound to a person show the system notification.",
    "impl": [
     {
-     "at": "src/panel/controller.ts:585",
+     "at": "src/panel/controller.ts:586",
      "has": "if (n.kind === \"engram\" && !this.ui.keyPerson) return;"
     }
    ],
