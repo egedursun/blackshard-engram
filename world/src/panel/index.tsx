@@ -8,12 +8,11 @@ import { httpApi, socketUrl, webSocketDial, type Dial } from "./client";
 import { PanelController, type Deps } from "./controller";
 import { shellFor } from "./desktop";
 import { PresenceStore } from "../presence/store";
+import { wantsPanel } from "./wants";
 
 export type Mounted = { controller: PanelController; root: Root; host: HTMLElement; presence: PresenceStore };
 
-export function wantsPanel(search: string): boolean {
-  return new URLSearchParams(search).get("panel") !== "0";
-}
+export { wantsPanel } from "./wants";
 
 export function mountPanel(parent: HTMLElement, deps: Deps): Mounted {
   const doc = deps.doc ?? parent.ownerDocument;

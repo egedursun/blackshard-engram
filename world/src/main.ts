@@ -37,6 +37,8 @@ import { followStep } from "./live/follow";
 
 import { probeOf, probing, type WorldProbe } from "./probe";
 import { sceneOf } from "./live/scene";
+import { layoutFor, startBoot } from "./boot";
+import { wantsPanel } from "./panel/wants";
 
 declare global {
   interface Window {
@@ -49,6 +51,9 @@ const PORTRAIT = 0.45;
 const PORTRAIT_TOP = 1.95;
 const ITEM_VIEW_MIN_WIDTH = 2.6;
 
+const panelled = wantsPanel(window.location.search);
+layoutFor(document, panelled);
+const boot = startBoot(document, { wait: panelled ? ["scene", "panel"] : ["scene"] });
 const canvas = document.getElementById("world") as HTMLCanvasElement;
 const media = window.matchMedia("(prefers-reduced-motion: reduce)");
 const opts = parseView(window.location.search, media.matches);
@@ -316,6 +321,7 @@ function frameCountSoFar(): number {
 
 function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null): void {
   frames++;
+  if (frames === 1) boot.ready("scene");
   const time = (performance.now() - startedAt) / 1000;
   const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
   const info = stage.renderer.info.render;

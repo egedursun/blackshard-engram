@@ -18,7 +18,7 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "src/main.ts:237",
+     "at": "src/main.ts:242",
      "has": "if (live && world) {"
     },
     {
@@ -123,7 +123,7 @@
      "has": "pub fn activity_page"
     },
     {
-     "at": "server/src/http.rs:340",
+     "at": "server/src/http.rs:352",
      "has": "async fn activity_list"
     }
    ],
@@ -217,11 +217,11 @@
    "text": "No message is edited in place and no answer is rewritten; 'Yeniden düzenle / Edit again' only copies a message's text into the composer as a new message.",
    "impl": [
     {
-     "at": "server/src/http.rs:402",
+     "at": "server/src/http.rs:414",
      "has": "pub fn router"
     },
     {
-     "at": "server/src/http.rs:423",
+     "at": "server/src/http.rs:436",
      "has": ".route(\"/api/messages/{id}/retry\","
     },
     {
@@ -407,7 +407,7 @@
    "text": "The screen talks to the world server over WebSocket/HTTP; the server talks to BlackShard's HTTP API with the person's key.",
    "impl": [
     {
-     "at": "server/src/http.rs:402",
+     "at": "server/src/http.rs:414",
      "has": "pub fn router"
     },
     {
@@ -429,7 +429,7 @@
    "text": "BlackShard reaches the world over MCP for both world tools and hooks.",
    "impl": [
     {
-     "at": "server/src/http.rs:402",
+     "at": "server/src/http.rs:414",
      "has": "pub fn router"
     },
     {
@@ -570,7 +570,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:237",
+     "at": "src/main.ts:242",
      "has": "if (live && world) {"
     },
     {
@@ -596,7 +596,7 @@
    "text": "The world is added once to a profile as an ordinary external MCP server; one /mcp endpoint serves hooks and world tools.",
    "impl": [
     {
-     "at": "server/src/http.rs:402",
+     "at": "server/src/http.rs:414",
      "has": "pub fn router"
     },
     {
@@ -1843,7 +1843,7 @@
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
-     "at": "src/main.ts:237",
+     "at": "src/main.ts:242",
      "has": "if (live && world) {"
     }
    ],
@@ -2435,7 +2435,7 @@
    "text": "The screen reports its visibility from the browser's visibilitychange event.",
    "impl": [
     {
-     "at": "src/panel/controller.ts:156",
+     "at": "src/panel/controller.ts:183",
      "has": "this.doc.addEventListener("
     },
     {
@@ -2840,7 +2840,7 @@
      "has": "export class Feed"
     },
     {
-     "at": "src/main.ts:274",
+     "at": "src/main.ts:279",
      "has": "const state"
     },
     {
@@ -2848,7 +2848,7 @@
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
-     "at": "src/main.ts:237",
+     "at": "src/main.ts:242",
      "has": "if (live && world) {"
     }
    ],
@@ -2885,7 +2885,7 @@
    "text": "While holding, the server streams the response and sends a keep-alive line every 15 s so long holds don't drop.",
    "impl": [
     {
-     "at": "server/src/http.rs:405",
+     "at": "server/src/http.rs:417",
      "has": ".with_sse_keep_alive(Some(Duration::from"
     },
     {
@@ -3007,7 +3007,7 @@
    "text": "The panel shows 'Waiting for approval in BlackShard' and the tool name.",
    "impl": [
     {
-     "at": "src/panel/conversation.tsx:265",
+     "at": "src/panel/conversation.tsx:271",
      "has": "<div role=\"alert\" data-approval"
     },
     {
@@ -3056,7 +3056,7 @@
      "has": "approvalHint:"
     },
     {
-     "at": "src/panel/conversation.tsx:265",
+     "at": "src/panel/conversation.tsx:271",
      "has": "<div role=\"alert\" data-approval"
     },
     {
@@ -3777,7 +3777,7 @@
      "has": "lights("
     },
     {
-     "at": "src/main.ts:239",
+     "at": "src/main.ts:244",
      "has": "board?.update(live.lights());"
     }
    ],
@@ -7416,11 +7416,11 @@
      "has": "let screened"
     },
     {
-     "at": "src/panel/conversation.tsx:346",
+     "at": "src/panel/conversation.tsx:352",
      "has": "const warning"
     },
     {
-     "at": "src/panel/conversation.tsx:341",
+     "at": "src/panel/conversation.tsx:347",
      "has": "function Warning"
     }
    ],
@@ -7768,7 +7768,7 @@
    "text": "The chat panel is always open on the right side and cannot be closed; the rest of the screen is the world.",
    "impl": [
     {
-     "at": "src/panel/app.tsx:137",
+     "at": "src/panel/app.tsx:168",
      "has": "export function PanelApp"
     },
     {
@@ -7776,7 +7776,7 @@
      "has": "export const SIDE_PANEL_CLASS"
     },
     {
-     "at": "src/ui/world.css:29",
+     "at": "src/ui/world.css:30",
      "has": "body.has-panel #world {"
     }
    ],
@@ -7794,11 +7794,11 @@
    "text": "The panel holds the conversation list, selected conversation, composer, stop button, queued message, approval warning and connection state.",
    "impl": [
     {
-     "at": "src/panel/conversation-list.tsx:73",
+     "at": "src/panel/conversation-list.tsx:75",
      "has": "export function ConversationList"
     },
     {
-     "at": "src/panel/conversation.tsx:380",
+     "at": "src/panel/conversation.tsx:386",
      "has": "export function Conversation"
     },
     {
@@ -7806,11 +7806,11 @@
      "has": "data-action=\"stop\""
     },
     {
-     "at": "src/panel/conversation.tsx:287",
+     "at": "src/panel/conversation.tsx:293",
      "has": "function Queue"
     },
     {
-     "at": "src/panel/conversation.tsx:259",
+     "at": "src/panel/conversation.tsx:265",
      "has": "function Approvals"
     },
     {
@@ -7994,7 +7994,7 @@
      "has": "function Activity"
     },
     {
-     "at": "server/src/http.rs:340",
+     "at": "server/src/http.rs:352",
      "has": "async fn activity_list"
     },
     {
@@ -8072,7 +8072,7 @@
      "has": "pub async fn list"
     },
     {
-     "at": "src/panel/conversation-list.tsx:107",
+     "at": "src/panel/conversation-list.tsx:109",
      "has": "const search"
     }
    ],
@@ -8124,11 +8124,11 @@
    "text": "The delete confirmations say deletion is permanent and does not affect BlackShard's memory.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:112",
+     "at": "src/panel/strings.ts:124",
      "has": "removedNote:"
     },
     {
-     "at": "src/panel/controller.ts:655",
+     "at": "src/panel/controller.ts:700",
      "has": "body: this.tr(\"removedNote\"),"
     },
     {
@@ -8213,7 +8213,7 @@
      "has": "pub fn stop"
     },
     {
-     "at": "src/panel/controller.ts:768",
+     "at": "src/panel/controller.ts:813",
      "has": "send(now: boolean): boolean {"
     }
    ],
@@ -8240,7 +8240,7 @@
      "has": "Streamed:"
     },
     {
-     "at": "src/panel/controller.ts:818",
+     "at": "src/panel/controller.ts:863",
      "has": "stop(): void {"
     }
    ],
@@ -8575,7 +8575,7 @@
      "has": "export function fileProblem"
     },
     {
-     "at": "src/panel/controller.ts:731",
+     "at": "src/panel/controller.ts:776",
      "has": "async attach(files: File[]):"
     },
     {
@@ -9306,7 +9306,7 @@
      "has": "if (hidden && self && m.role ==="
     },
     {
-     "at": "src/panel/controller.ts:487",
+     "at": "src/panel/controller.ts:514",
      "has": "if (fx.notify) {"
     }
    ],
@@ -11719,7 +11719,7 @@
      "has": "pub fn may_listen"
     },
     {
-     "at": "server/src/http.rs:445",
+     "at": "server/src/http.rs:458",
      "has": "pub fn tls_acceptor"
     }
    ],
@@ -11867,7 +11867,7 @@
    "text": "The screen protocol is JSON over WebSocket.",
    "impl": [
     {
-     "at": "server/src/http.rs:374",
+     "at": "server/src/http.rs:386",
      "has": "async fn screen"
     },
     {
@@ -11930,7 +11930,7 @@
      "has": "if (e.type !== \"snapshot\" && env.seq >"
     },
     {
-     "at": "src/panel/controller.ts:484",
+     "at": "src/panel/controller.ts:511",
      "has": "if (fx.snapshot) this.say({ type:"
     },
     {
@@ -12399,7 +12399,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:156",
+     "at": "src/panel/controller.ts:183",
      "has": "this.doc.addEventListener("
     }
    ],
@@ -12427,7 +12427,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:778",
+     "at": "src/panel/controller.ts:823",
      "has": "type: now && s.chat.answering ?"
     }
    ],
@@ -12454,7 +12454,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:778",
+     "at": "src/panel/controller.ts:823",
      "has": "type: now && s.chat.answering ?"
     }
    ],
@@ -12481,7 +12481,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:821",
+     "at": "src/panel/controller.ts:829",
      "has": "this.say("
     }
    ],
@@ -12508,7 +12508,7 @@
      "has": "pub fn conversation_open"
     },
     {
-     "at": "src/panel/controller.ts:577",
+     "at": "src/panel/controller.ts:622",
      "has": "this.say("
     }
    ],
@@ -12552,7 +12552,7 @@
      "has": "s.offset ="
     },
     {
-     "at": "src/panel/controller.ts:183",
+     "at": "src/panel/controller.ts:210",
      "has": "return Date.now() + this.state.offset;"
     },
     {
@@ -12661,7 +12661,7 @@
    "text": "GET /api/connections lists connection names for sign-in.",
    "impl": [
     {
-     "at": "server/src/http.rs:177",
+     "at": "server/src/http.rs:189",
      "has": "async fn connections"
     }
    ],
@@ -12782,19 +12782,19 @@
    "text": "GET/DELETE /api/activity and GET /api/activity/{id} serve the activity record with the same filters as the activity tool.",
    "impl": [
     {
-     "at": "server/src/http.rs:311",
+     "at": "server/src/http.rs:323",
      "has": "fn query_of"
     },
     {
-     "at": "server/src/http.rs:340",
+     "at": "server/src/http.rs:352",
      "has": "async fn activity_list"
     },
     {
-     "at": "server/src/http.rs:352",
+     "at": "server/src/http.rs:364",
      "has": "async fn activity_one"
     },
     {
-     "at": "server/src/http.rs:363",
+     "at": "server/src/http.rs:375",
      "has": "async fn activity_clear"
     },
     {
@@ -12818,11 +12818,11 @@
    "text": "GET/PATCH /api/settings read and change the person's settings.",
    "impl": [
     {
-     "at": "server/src/http.rs:190",
+     "at": "server/src/http.rs:202",
      "has": "async fn settings"
     },
     {
-     "at": "server/src/http.rs:235",
+     "at": "server/src/http.rs:247",
      "has": "async fn change_settings"
     }
    ],
@@ -12883,11 +12883,11 @@
    "text": "GET /health reports database, hook protocol and per-connection state for monitoring.",
    "impl": [
     {
-     "at": "server/src/http.rs:382",
+     "at": "server/src/http.rs:394",
      "has": "async fn health"
     },
     {
-     "at": "server/src/http.rs:375",
+     "at": "server/src/http.rs:387",
      "has": "let (token, _) = match signed_in(&app,"
     }
    ],
@@ -12907,7 +12907,7 @@
    "text": "Need values are shown to the person as numbers on the settings page.",
    "impl": [
     {
-     "at": "server/src/http.rs:190",
+     "at": "server/src/http.rs:202",
      "has": "async fn settings"
     },
     {
@@ -12976,7 +12976,7 @@
    "text": "The camera follows the character.",
    "impl": [
     {
-     "at": "src/main.ts:299",
+     "at": "src/main.ts:304",
      "has": "if (controls.follow) {"
     },
     {
@@ -12984,7 +12984,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:247",
+     "at": "src/main.ts:252",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -13043,7 +13043,7 @@
      "has": "export const FOLLOW_WIDTH"
     },
     {
-     "at": "src/main.ts:137",
+     "at": "src/main.ts:142",
      "has": "const houseView"
     }
    ],
@@ -13301,7 +13301,7 @@
    "text": "Target is 60 fps on a mid-range laptop.",
    "impl": [
     {
-     "at": "src/main.ts:322",
+     "at": "src/main.ts:328",
      "has": "const hook"
     }
    ],
@@ -13335,7 +13335,7 @@
    "text": "With the OS 'reduce motion' setting on, teleport mode is used.",
    "impl": [
     {
-     "at": "src/main.ts:53",
+     "at": "src/main.ts:58",
      "has": "const media"
     },
     {
@@ -13351,7 +13351,7 @@
      "has": "export async function honourMotion"
     },
     {
-     "at": "src/main.ts:110",
+     "at": "src/main.ts:115",
      "has": "const motion"
     }
    ],
@@ -14092,7 +14092,7 @@
      "has": "update("
     },
     {
-     "at": "src/main.ts:242",
+     "at": "src/main.ts:247",
      "has": "building.update("
     }
    ],
@@ -14291,7 +14291,7 @@
    "text": "Items between the camera and the character turn translucent.",
    "impl": [
     {
-     "at": "src/main.ts:211",
+     "at": "src/main.ts:216",
      "has": "const live"
     },
     {
@@ -14299,7 +14299,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:244",
+     "at": "src/main.ts:249",
      "has": "if (lead) updateGhosts(lead.x, lead.y,"
     }
    ],
@@ -14612,7 +14612,7 @@
      "has": "if (hidden && self && m.role ==="
     },
     {
-     "at": "src/panel/controller.ts:487",
+     "at": "src/panel/controller.ts:514",
      "has": "if (fx.notify) {"
     },
     {
@@ -14659,7 +14659,7 @@
      "has": "if (hidden) fx.notify = { kind:"
     },
     {
-     "at": "src/panel/controller.ts:489",
+     "at": "src/panel/controller.ts:516",
      "has": "if (fx.notify.kind === \"approval\")"
     },
     {
@@ -14683,11 +14683,11 @@
    "text": "The browser asks for notification permission.",
    "impl": [
     {
-     "at": "src/panel/controller.ts:71",
+     "at": "src/panel/controller.ts:96",
      "has": "function systemPermission"
     },
     {
-     "at": "src/panel/controller.ts:773",
+     "at": "src/panel/controller.ts:818",
      "has": "(this.deps.askPermission ??"
     }
    ],
@@ -14810,7 +14810,7 @@
      "has": "pub fn defaults"
     },
     {
-     "at": "server/src/http.rs:246",
+     "at": "server/src/http.rs:258",
      "has": "let Some"
     }
    ],
@@ -14832,7 +14832,7 @@
      "has": "walk_speed_mms:"
     },
     {
-     "at": "server/src/http.rs:249",
+     "at": "server/src/http.rs:258",
      "has": "let Some"
     },
     {
@@ -14860,7 +14860,7 @@
      "has": "copies:"
     },
     {
-     "at": "server/src/http.rs:256",
+     "at": "server/src/http.rs:258",
      "has": "let Some"
     }
    ],
@@ -15034,7 +15034,7 @@
      "has": "show_app_chats INTEGER NOT NULL DEFAULT"
     },
     {
-     "at": "server/src/http.rs:288",
+     "at": "server/src/http.rs:290",
      "has": "let Some"
     }
    ],
@@ -15107,7 +15107,7 @@
      "has": "pub fn missed_hooks"
     },
     {
-     "at": "src/panel/conversation.tsx:341",
+     "at": "src/panel/conversation.tsx:347",
      "has": "function Warning"
     }
    ],
@@ -15527,11 +15527,11 @@
    "text": "/health reports database health.",
    "impl": [
     {
-     "at": "server/src/http.rs:382",
+     "at": "server/src/http.rs:394",
      "has": "async fn health"
     },
     {
-     "at": "server/src/http.rs:375",
+     "at": "server/src/http.rs:387",
      "has": "let (token, _) = match signed_in(&app,"
     }
    ],
@@ -15551,11 +15551,11 @@
    "text": "/health reports whether each connection's BlackShard API answers.",
    "impl": [
     {
-     "at": "server/src/http.rs:390",
+     "at": "server/src/http.rs:402",
      "has": "let links"
     },
     {
-     "at": "server/src/http.rs:375",
+     "at": "server/src/http.rs:387",
      "has": "let (token, _) = match signed_in(&app,"
     }
    ],
@@ -15574,7 +15574,7 @@
    "text": "/health reports each connection's MCP/hook link state.",
    "impl": [
     {
-     "at": "server/src/http.rs:393",
+     "at": "server/src/http.rs:405",
      "has": ".map(|l| json!({ \"connection_id\": l.id,"
     },
     {
@@ -15582,7 +15582,7 @@
      "has": "pub fn hook_state"
     },
     {
-     "at": "server/src/http.rs:375",
+     "at": "server/src/http.rs:387",
      "has": "let (token, _) = match signed_in(&app,"
     }
    ],
@@ -15600,11 +15600,11 @@
    "text": "/health reports the hook version.",
    "impl": [
     {
-     "at": "server/src/http.rs:393",
+     "at": "server/src/http.rs:405",
      "has": ".map(|l| json!({ \"connection_id\": l.id,"
     },
     {
-     "at": "server/src/http.rs:375",
+     "at": "server/src/http.rs:387",
      "has": "let (token, _) = match signed_in(&app,"
     }
    ],
@@ -15911,7 +15911,7 @@
      "has": "pub async fn checks_of"
     },
     {
-     "at": "src/panel/setup.tsx:242",
+     "at": "src/panel/setup.tsx:243",
      "has": "export function Checklist"
     }
    ],
@@ -16258,7 +16258,7 @@
    "text": "An 11-minute hold does not error (keep-alive lines keep the hook stream open).",
    "impl": [
     {
-     "at": "server/src/http.rs:405",
+     "at": "server/src/http.rs:417",
      "has": ".with_sse_keep_alive(Some(Duration::from"
     },
     {
@@ -17074,7 +17074,7 @@
    "text": "The cryo capsule animation (in and out) follows Ek B.",
    "impl": [
     {
-     "at": "src/anim/kits/private/cryo.ts:152",
+     "at": "src/anim/kits/private/cryo.ts:153",
      "has": "if (st.move === \"cryo_in\") {"
     },
     {
@@ -17111,7 +17111,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:247",
+     "at": "src/main.ts:252",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -17451,7 +17451,7 @@
      "has": "async fn mcp_gate"
     },
     {
-     "at": "server/src/http.rs:467",
+     "at": "server/src/http.rs:480",
      "has": "pub struct TlsListener"
     },
     {
@@ -17502,7 +17502,7 @@
      "has": "pub fn quick"
     },
     {
-     "at": "src/main.ts:237",
+     "at": "src/main.ts:242",
      "has": "if (live && world) {"
     }
    ],
@@ -17621,7 +17621,7 @@
    "text": "Out of scope: phone app, voice chat, message editing, regenerating an answer.",
    "impl": [
     {
-     "at": "server/src/http.rs:402",
+     "at": "server/src/http.rs:414",
      "has": "pub fn router"
     },
     {
@@ -17961,7 +17961,7 @@
    "text": "Activity window, HTTP endpoints, cookie and server time follow 9.1 and 15.",
    "impl": [
     {
-     "at": "server/src/http.rs:417",
+     "at": "server/src/http.rs:430",
      "has": ".route(\"/api/activity\","
     },
     {
@@ -18052,11 +18052,11 @@
    "text": "Conversations and the activity log can be deleted.",
    "impl": [
     {
-     "at": "server/src/http.rs:417",
+     "at": "server/src/http.rs:430",
      "has": ".route(\"/api/activity\","
     },
     {
-     "at": "server/src/http.rs:421",
+     "at": "server/src/http.rs:434",
      "has": ".route(\"/api/conversations/{id}\","
     }
    ],
@@ -19875,11 +19875,11 @@
      "has": "\"id\": \"cryo_in\""
     },
     {
-     "at": "src/anim/kits/private/cryo.ts:230",
+     "at": "src/anim/kits/private/cryo.ts:231",
      "has": "{ id: \"cryo_in\", group: \"activity\","
     },
     {
-     "at": "src/anim/kits/private/cryo.ts:149",
+     "at": "src/anim/kits/private/cryo.ts:150",
      "has": "export function cryoState"
     }
    ],
@@ -19911,11 +19911,11 @@
      "has": "\"id\": \"cryo_out\""
     },
     {
-     "at": "src/anim/kits/private/cryo.ts:231",
+     "at": "src/anim/kits/private/cryo.ts:232",
      "has": "{ id: \"cryo_out\", group: \"activity\","
     },
     {
-     "at": "src/anim/kits/private/cryo.ts:149",
+     "at": "src/anim/kits/private/cryo.ts:150",
      "has": "export function cryoState"
     }
    ],

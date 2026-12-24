@@ -1,0 +1,164 @@
+html {
+  background: var(--background);
+}
+
+#boot {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(60% 50% at 50% 42%, color-mix(in oklab, var(--brand-violet) 16%, transparent), transparent 70%),
+    radial-gradient(40% 35% at 62% 60%, color-mix(in oklab, var(--brand-cyan) 7%, transparent), transparent 70%),
+    var(--background);
+  color: var(--foreground);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  transition:
+    opacity 480ms cubic-bezier(0.4, 0, 0.2, 1),
+    visibility 0s linear 480ms;
+}
+
+#boot.boot-out {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+#boot.boot-out .boot-stack {
+  transform: scale(1.04);
+  filter: blur(2px);
+}
+
+.boot-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  transition:
+    transform 480ms cubic-bezier(0.4, 0, 0.2, 1),
+    filter 480ms ease;
+  animation: boot-rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.boot-gem {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+}
+
+.boot-halo {
+  position: absolute;
+  inset: -34px;
+  border-radius: 9999px;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--brand-violet) 50%, transparent), transparent);
+  filter: blur(14px);
+  animation: bs-halo 2.6s ease-in-out infinite;
+}
+
+.boot-ring {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 30px;
+}
+
+.boot-ring > span {
+  position: absolute;
+  inset: -60%;
+  background: conic-gradient(from 0deg, transparent 0deg, var(--brand-violet) 90deg, var(--brand-cyan) 180deg, var(--brand-pink) 250deg, transparent 330deg);
+  animation: boot-spin 1.6s linear infinite;
+}
+
+.boot-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 90px;
+  height: 90px;
+  border-radius: 27px;
+  background: linear-gradient(150deg, color-mix(in oklab, var(--brand-violet) 24%, var(--background)), color-mix(in oklab, var(--brand-cyan) 4%, var(--background)) 60%, color-mix(in oklab, var(--brand-pink) 14%, var(--background)));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent);
+}
+
+.boot-mark {
+  width: 58px;
+  height: 58px;
+  animation: bs-float 3.2s ease-in-out infinite;
+}
+
+.boot-name {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--foreground);
+}
+
+.boot-bar {
+  position: relative;
+  display: block;
+  width: 148px;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: color-mix(in oklab, var(--foreground) 8%, transparent);
+}
+
+.boot-bar > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, var(--brand-cyan), var(--brand-violet), var(--brand-pink), transparent);
+  animation: boot-sweep 1.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+@keyframes boot-rise {
+  from {
+    opacity: 0.4;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes boot-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes boot-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot-stack,
+  .boot-halo,
+  .boot-ring > span,
+  .boot-mark,
+  .boot-bar > span {
+    animation: none;
+  }
+  .boot-bar > span {
+    width: 100%;
+    opacity: 0.5;
+  }
+  #boot,
+  .boot-stack {
+    transition-duration: 160ms;
+  }
+  #boot.boot-out .boot-stack {
+    transform: none;
+    filter: none;
+  }
+}

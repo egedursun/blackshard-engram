@@ -54,6 +54,8 @@ Returns the single model the server offers.
 { "object": "list", "data": [{ "id": "blackshard", "object": "model", "created": 1764900000, "owned_by": "blackshard" }] }
 ```
 
+When the engine is API and no API model is chosen in the Model tab, the list also carries `"blocker": "no_api_model"`: chat requests are refused until a model is chosen.
+
 ### `POST /v1/chat/completions`
 
 Takes an OpenAI Chat Completions request and answers as your digital clone.
@@ -305,7 +307,7 @@ An app connected to BlackShard as an outside MCP server (for example a game worl
 
 | Tool | When | Waits | Answer |
 |---|---|---|---|
-| `hook_info` | When the permission is turned on and when the server connects | – | `{ "protocol": 1 }`. If the major version is not 1 (or the tool is missing), hooks stay off and the server card says so. |
+| `hook_info` | When the permission is turned on and when the server connects | – | BlackShard sends its own protocol as the input (`{ "protocol": 1 }`) and the server answers with its own: `{ "protocol": 1 }`. The server can compare the two. If the major version is not 1 (or the tool is missing), hooks stay off and the server card says so. |
 | `hook_job_start` | A job starts: an app chat turn, a /v1 request, a wake-up, a helper, a trigger run | at most 5 s (`hook_job_start_seconds`) for each server on its own; a server that is late adds no note, the others' notes are kept | `{ "note": "…" }` or an empty note. The note is added at the end of the job's hidden note. Helper jobs get no note. |
 | `hook_tool_start` | Before every tool, memory search and web search included | no time limit | `{ "decision": "run" }` or `{ "decision": "deny", "reason": "…" }` |
 | `hook_approval` | An approval starts waiting and when it is settled | no | `{}` |
@@ -367,7 +369,7 @@ from mcp.server.fastmcp import FastMCP
 world = FastMCP("universe")
 
 @world.tool()
-async def hook_info() -> dict:
+async def hook_info(protocol: int | None = None) -> dict:
     return {"protocol": 1}
 
 @world.tool()

@@ -7,7 +7,7 @@ import { LoadError } from "../ui/load-error";
 import { NoResults } from "../ui/no-results";
 import { SearchField } from "../ui/search-field";
 import { Select } from "../ui/select";
-import { Delayed, ListSkeleton } from "../ui/skeleton";
+import { ListSkeleton } from "../ui/skeleton";
 import { LoadMore, NewChatButton, SessionGroup, SessionItem } from "../ui/chat/session-list";
 import { Text } from "../ui/typography";
 import { cn } from "../ui/utils";
@@ -32,6 +32,7 @@ const Row = memo(function Row({ c: conv, active, busy, queued }: { c: Conversati
   const tr = useTr();
   const lang = usePanel((p) => p.ui.lang);
   const id = conv.conversation_id;
+  const unread = usePanel((p) => p.ui.unread.includes(id));
   const menu = useMemo(
     () => [
       { icon: Pencil, label: tr("rename"), onSelect: () => c.startRename(id) },
@@ -51,6 +52,7 @@ const Row = memo(function Row({ c: conv, active, busy, queued }: { c: Conversati
       time={relative(lang, conv.updated_at, c.now())}
       timeIso={new Date(conv.updated_at).toISOString()}
       badge={queued ? tr("queued") : undefined}
+      unread={unread ? tr("unread") : undefined}
       onSelect={() => void c.select(id)}
       menuLabel={tr("options")}
       menu={menu}
@@ -137,9 +139,7 @@ export function ConversationList({ onPicked }: { onPicked?: () => void }) {
           listError ? (
             <LoadError compact title={tr("listFailed")} detail={say(lang, listError)} onRetry={() => void c.loadList(false)} />
           ) : (
-            <Delayed>
-              <ListSkeleton rows={6} lines={2} className="pt-1" />
-            </Delayed>
+            <ListSkeleton rows={6} lines={2} className="pt-1" />
           )
         ) : conversations.length === 0 ? (
           c.state.query ? (

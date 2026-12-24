@@ -174,6 +174,18 @@ async fn logout(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
     (StatusCode::NO_CONTENT, [(SET_COOKIE, session_cookie(&app, None))]).into_response()
 }
 
+async fn session_state(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
+    match cookie_of(&headers) {
+        Some(token) if app.session(&token).is_some() => Json(json!({ "signed_in": true })).into_response(),
+        Some(_) => (
+            [(SET_COOKIE, format!("{COOKIE_NAME}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"))],
+            Json(json!({ "signed_in": false })),
+        )
+            .into_response(),
+        None => Json(json!({ "signed_in": false })).into_response(),
+    }
+}
+
 async fn connections(State(app): State<Arc<App>>) -> Response {
     app.reload_links();
     let all: Vec<ConnectionChoice> = app
@@ -413,6 +425,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/login", post(login))
         .route("/api/logout", post(logout))
         .route("/api/connections", get(connections))
+        .route("/api/session", get(session_state))
         .route("/api/settings", get(settings).patch(change_settings))
         .route("/api/activity", get(activity_list).delete(activity_clear))
         .route("/api/activity/{id}", get(activity_one))

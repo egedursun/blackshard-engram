@@ -19,6 +19,7 @@ const PRESSES: Record<ShortcutId, Press[]> = {
 
 export const SHOW_LIST_EVENT = "engram-world:show-list";
 export const HELP_EVENT = "engram-world:help";
+export const INFO_EVENT = "engram-world:info";
 
 export function keysOf(id: ShortcutId, mac = isMac()): string[] {
   const p = PRESSES[id][0];

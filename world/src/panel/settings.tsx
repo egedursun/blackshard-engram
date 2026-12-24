@@ -285,7 +285,7 @@ function ServerTab({ tab }: { tab: Tab }) {
     return (
       <div className="space-y-3">
         <ValueRow label={tr("listenAddress")} value={setup.listen} />
-        <ValueRow label={tr("mcpAddress")} value={setup.mcp_url} />
+        <ValueRow label={tr("mcpAddress")} value={setup.mcp_url} nowrap />
         <p className="text-[12.5px] leading-5 text-muted-foreground">{tr("listenHint")}</p>
       </div>
     );

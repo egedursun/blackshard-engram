@@ -23,8 +23,9 @@ export const CRYO = {
   outLoopMarks: [0, 1.4, 2.2, 3.4],
   outExitMarks: [0, 0.62, 1],
   cutMarks: [0, 0.25, 1],
-  fog: 0.82,
-  glow: 2.8,
+  fog: 0.36,
+  frost: 0.24,
+  glow: 1.5,
   backThin: 0.22,
   ice: "#5aa9ff",
 };
@@ -203,7 +204,7 @@ function cryoFx(live: Live) {
       doorMat.depthWrite = false;
     }
     if (frostMat && frostBase) {
-      frostMat.opacity = frostBase.opacity + (0.55 - frostBase.opacity) * c.fog;
+      frostMat.opacity = frostBase.opacity + (CRYO.frost - frostBase.opacity) * c.fog;
       frostMat.emissiveIntensity = frostBase.glow + CRYO.glow * c.glow * (0.85 + 0.15 * Math.sin(st.time * 2));
       frostMat.color.copy(frostBase.color).lerp(ice, c.glow);
       frostMat.emissive.copy(frostBase.emissive).lerp(ice, c.glow);
