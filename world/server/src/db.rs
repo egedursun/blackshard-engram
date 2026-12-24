@@ -375,6 +375,7 @@ pub const MIGRATIONS: &[Migration] = &[
 pub enum DbError {
     Io(std::io::Error),
     Sql(rusqlite::Error),
+    Newer { found: i64, known: i64 },
 }
 
 impl std::fmt::Display for DbError {
@@ -382,6 +383,12 @@ impl std::fmt::Display for DbError {
         match self {
             DbError::Io(e) => write!(f, "{e}"),
             DbError::Sql(e) => write!(f, "{e}"),
+            DbError::Newer { found, known } => {
+                let t = crate::text::text(crate::text::Code::DatabaseNewer);
+                let (found, known) = (found.to_string(), known.to_string());
+                let values = [("found", found.as_str()), ("known", known.as_str())];
+                write!(f, "{} / {}", crate::text::fill(&t.en, &values), crate::text::fill(&t.tr, &values))
+            }
         }
     }
 }
@@ -496,6 +503,10 @@ pub fn prune_backups(path: &Path, keep: usize) {
 
 pub fn migrate(conn: &Connection, path: Option<&Path>, migrations: &[Migration]) -> Result<Option<PathBuf>, DbError> {
     let current = version(conn)?;
+    let known = migrations.last().map_or(0, |m| m.version);
+    if current > known {
+        return Err(DbError::Newer { found: current, known });
+    }
     let pending: Vec<&Migration> = migrations.iter().filter(|m| m.version > current).collect();
     if pending.is_empty() {
         return Ok(None);
@@ -735,6 +746,27 @@ mod tests {
         assert_eq!(kept.len(), KEPT_BACKUPS);
         assert_eq!(kept.last(), Some(&backup), "the new backup is kept");
         assert!(!dir.path().join("w.db.v0-1.bak").exists(), "the oldest is pruned");
+    }
+
+    #[test]
+    fn a_database_from_a_newer_world_is_refused_and_left_as_it_was() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("w.db");
+        let latest = MIGRATIONS.last().unwrap().version;
+        open(&path).unwrap().execute_batch(&format!("PRAGMA user_version = {}", latest + 3)).unwrap();
+        let refused = open(&path).expect_err("a newer database is refused");
+        assert!(matches!(refused, DbError::Newer { found, known } if found == latest + 3 && known == latest));
+        let said = refused.to_string();
+        assert!(
+            said.contains(&format!("schema {}", latest + 3)) && said.contains("şema") && !said.contains('{'),
+            "{said}"
+        );
+        assert_eq!(
+            version(&Connection::open(&path).unwrap()).unwrap(),
+            latest + 3,
+            "the newer database is untouched"
+        );
+        assert!(backups(&path).is_empty(), "no backup is taken of a database we did not migrate");
     }
 
     #[test]

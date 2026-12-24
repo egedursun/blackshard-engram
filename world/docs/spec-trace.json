@@ -1605,7 +1605,7 @@
      "has": "export const STRINGS"
     },
     {
-     "at": "server/src/text.rs:540",
+     "at": "server/src/text.rs:542",
      "has": "pub enum Lang"
     }
    ],
@@ -4804,7 +4804,7 @@
    "text": "English labels are kept under the same need keys as Turkish.",
    "impl": [
     {
-     "at": "server/src/text.rs:313",
+     "at": "server/src/text.rs:315",
      "has": "pub const NEED_LABELS"
     },
     {
@@ -4851,7 +4851,7 @@
    "text": "Labels for hunger per band (tr, with en kept alongside): Tokum | Pek aç değilim | Karnım acıktı | Çok açım.",
    "impl": [
     {
-     "at": "server/src/text.rs:315",
+     "at": "server/src/text.rs:317",
      "has": "(\"Tokum\""
     }
    ],
@@ -4868,7 +4868,7 @@
    "text": "Labels for thirst per band (tr, with en kept alongside): Susamadım | Biraz su içebilirim | Susadım | Çok susadım.",
    "impl": [
     {
-     "at": "server/src/text.rs:321",
+     "at": "server/src/text.rs:323",
      "has": "(\"Susamadım\""
     },
     {
@@ -4891,7 +4891,7 @@
    "text": "Labels for sleep per band (tr, with en kept alongside): Dinlenmişim | Biraz yoruldum | Uykum var | Ayakta zor duruyorum.",
    "impl": [
     {
-     "at": "server/src/text.rs:327",
+     "at": "server/src/text.rs:329",
      "has": "(\"Dinlenmişim\""
     },
     {
@@ -4914,7 +4914,7 @@
    "text": "Labels for hygiene per band (tr, with en kept alongside): Tertemizim | Hâlâ temizim | Duş almam gerek | Çok kirlendim.",
    "impl": [
     {
-     "at": "server/src/text.rs:333",
+     "at": "server/src/text.rs:335",
      "has": "(\"Tertemizim\""
     },
     {
@@ -4938,7 +4938,7 @@
    "text": "Labels for oral per band (tr, with en kept alongside): Ağzım tertemiz | Ağzım fena değil | Dişlerimi fırçalamalıyım | Ağzım çok kirli.",
    "impl": [
     {
-     "at": "server/src/text.rs:339",
+     "at": "server/src/text.rs:341",
      "has": "(\"Ağzım tertemiz\""
     },
     {
@@ -4961,7 +4961,7 @@
    "text": "Labels for toilet per band (tr, with en kept alongside): Tuvaletim yok | Az tuvaletim var | Tuvalete gitmeliyim | Çok sıkıştım.",
    "impl": [
     {
-     "at": "server/src/text.rs:345",
+     "at": "server/src/text.rs:347",
      "has": "(\"Tuvaletim yok\""
     },
     {
@@ -4984,7 +4984,7 @@
    "text": "Labels for movement per band (tr, with en kept alongside): Zindeyim | Biraz hareketsiz kaldım | Hareket etmem gerek | Hareketsizlikten uyuştum.",
    "impl": [
     {
-     "at": "server/src/text.rs:351",
+     "at": "server/src/text.rs:353",
      "has": "(\"Zindeyim\""
     },
     {
@@ -8491,7 +8491,7 @@
      "has": "out.push("
     },
     {
-     "at": "server/src/text.rs:232",
+     "at": "server/src/text.rs:233",
      "has": "Code::SummaryHeader => ("
     }
    ],
@@ -8533,7 +8533,7 @@
      "has": "fn old_turn"
     },
     {
-     "at": "server/src/text.rs:238",
+     "at": "server/src/text.rs:239",
      "has": "Code::Showed => (\"gösterdi\", \"showed\"),"
     }
    ],
@@ -9055,7 +9055,7 @@
      "has": "format!(\"{}\\n\\n{}\","
     },
     {
-     "at": "server/src/text.rs:231",
+     "at": "server/src/text.rs:232",
      "has": "Code::NoteHeader => (\"Bu not bilgi"
     }
    ],
@@ -9077,7 +9077,7 @@
      "has": "pub fn wake_prompt"
     },
     {
-     "at": "server/src/text.rs:634",
+     "at": "server/src/text.rs:636",
      "has": "pub fn wake_words"
     }
    ],
@@ -9587,7 +9587,7 @@
      "has": "pub async fn summarize"
     },
     {
-     "at": "server/src/text.rs:591",
+     "at": "server/src/text.rs:593",
      "has": "pub fn memory_words"
     }
    ],
@@ -9914,7 +9914,7 @@
      "has": "if quiet_tools {"
     },
     {
-     "at": "server/src/text.rs:282",
+     "at": "server/src/text.rs:283",
      "has": "Code::SummaryNoTools => ("
     }
    ],
@@ -10032,7 +10032,7 @@
      "has": "fn refused"
     },
     {
-     "at": "server/src/text.rs:240",
+     "at": "server/src/text.rs:241",
      "has": "Code::WorldNotOpen => (\"Bu kişinin"
     }
    ],
@@ -10263,7 +10263,7 @@
    "text": "The live description names need-meeting and pleasure-only groups with the exact spec text.",
    "impl": [
     {
-     "at": "server/src/text.rs:254",
+     "at": "server/src/text.rs:255",
      "has": "Code::LiveDescription => ("
     },
     {
@@ -10340,7 +10340,7 @@
      "has": "if job.kind == JobKind::Helper {"
     },
     {
-     "at": "server/src/text.rs:241",
+     "at": "server/src/text.rs:242",
      "has": "Code::LiveRobot => ("
     }
    ],
@@ -10919,7 +10919,7 @@
    "text": "Stored times are UTC epoch milliseconds.",
    "impl": [
     {
-     "at": "server/src/db.rs:401",
+     "at": "server/src/db.rs:408",
      "has": "pub fn now_ms"
     }
    ],
@@ -10936,11 +10936,11 @@
    "text": "Long texts are zstd-compressed.",
    "impl": [
     {
-     "at": "server/src/db.rs:554",
+     "at": "server/src/db.rs:565",
      "has": "pub fn stored_text"
     },
     {
-     "at": "server/src/db.rs:570",
+     "at": "server/src/db.rs:581",
      "has": "pub fn pack_messages"
     },
     {
@@ -11267,7 +11267,7 @@
    "text": "The schema version is kept; migrations run at open, in order, after a backup; a failed one leaves the version.",
    "impl": [
     {
-     "at": "server/src/db.rs:497",
+     "at": "server/src/db.rs:504",
      "has": "pub fn migrate"
     },
     {
@@ -11275,7 +11275,7 @@
      "has": "pub const MIGRATIONS"
     },
     {
-     "at": "server/src/db.rs:508",
+     "at": "server/src/db.rs:519",
      "has": "prune_backups(path, KEPT_BACKUPS);"
     },
     {
@@ -11352,11 +11352,11 @@
    "text": "The data size is shown in the settings.",
    "impl": [
     {
-     "at": "server/src/db.rs:540",
+     "at": "server/src/db.rs:551",
      "has": "pub fn size(conn: &Connection, data_dir: &Path)"
     },
     {
-     "at": "server/src/db.rs:551",
+     "at": "server/src/db.rs:562",
      "has": "pages * page + wal + kept + bytes_in(&data_dir.join(FILES_DIR))"
     },
     {
@@ -11930,11 +11930,11 @@
    "text": "The database file (and folder) is created with user-only permissions.",
    "impl": [
     {
-     "at": "server/src/db.rs:405",
+     "at": "server/src/db.rs:412",
      "has": "pub fn private_dir"
     },
     {
-     "at": "server/src/db.rs:415",
+     "at": "server/src/db.rs:422",
      "has": "pub fn private_file"
     }
    ],
@@ -17185,7 +17185,7 @@
    "text": "Need label sentences follow the 6.2 table (four bands per need, Turkish and English).",
    "impl": [
     {
-     "at": "server/src/text.rs:313",
+     "at": "server/src/text.rs:315",
      "has": "pub const NEED_LABELS"
     },
     {
