@@ -1,9 +1,12 @@
 pub mod awake;
 pub mod bridge;
 pub mod links;
+pub mod logs;
+pub mod menu;
 pub mod screen;
 pub mod server;
 pub mod shell;
+pub mod status;
 pub mod updater;
 pub mod words;
 

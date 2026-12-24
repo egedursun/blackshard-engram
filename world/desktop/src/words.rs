@@ -17,7 +17,207 @@ impl Lang {
     }
 
     pub fn current() -> Lang {
-        Lang::of(sys_locale::get_locale().as_deref())
+        Lang::from_locales(sys_locale::get_locales().collect::<Vec<_>>().iter().map(String::as_str))
+    }
+
+    pub fn from_locales<'a>(locales: impl IntoIterator<Item = &'a str>) -> Lang {
+        for locale in locales {
+            let l = locale.trim().to_ascii_lowercase();
+            if l == "tr" || l.starts_with("tr-") || l.starts_with("tr_") {
+                return Lang::Tr;
+            }
+            if l == "en" || l.starts_with("en-") || l.starts_with("en_") {
+                return Lang::En;
+            }
+        }
+        Lang::En
+    }
+
+    pub fn headline(self, failure: &Failure) -> &'static str {
+        match (self, failure) {
+            (Lang::Tr, Failure::Port(_)) => "Port ayarı geçersiz",
+            (Lang::En, Failure::Port(_)) => "The port setting is not valid",
+            (Lang::Tr, Failure::Privileged(_)) => "Bu port kullanılamaz",
+            (Lang::En, Failure::Privileged(_)) => "This port cannot be used",
+            (Lang::Tr, Failure::Busy(_)) => "Port kullanımda",
+            (Lang::En, Failure::Busy(_)) => "The port is in use",
+            (Lang::Tr, Failure::Listen(_)) => "Sunucu başlatılamadı",
+            (Lang::En, Failure::Listen(_)) => "The server could not start",
+            (Lang::Tr, Failure::Storage(_)) => "Veri klasörü kullanılamıyor",
+            (Lang::En, Failure::Storage(_)) => "The data folder cannot be used",
+            (Lang::Tr, Failure::Keychain(_)) => "Anahtar deposu açılamadı",
+            (Lang::En, Failure::Keychain(_)) => "The keychain could not be opened",
+        }
+    }
+
+    pub fn already_running(self, port: u16) -> String {
+        match self {
+            Lang::Tr => format!("Bu bilgisayarda {port} portunda zaten bir Engram World çalışıyor. Onu açabilir, kapattıktan sonra yeniden deneyebilir ya da {PORT_ENV} ile başka bir port seçebilirsin."),
+            Lang::En => format!("An Engram World is already running on port {port} on this computer. You can open it, try again after closing it, or choose another port with {PORT_ENV}."),
+        }
+    }
+
+    pub fn open_running(self) -> &'static str {
+        match self {
+            Lang::Tr => "Çalışanı aç",
+            Lang::En => "Open it",
+        }
+    }
+
+    pub fn retry(self) -> &'static str {
+        match self {
+            Lang::Tr => "Yeniden dene",
+            Lang::En => "Try again",
+        }
+    }
+
+    pub fn close_title(self) -> &'static str {
+        match self {
+            Lang::Tr => "Engram World arka planda çalışıyor",
+            Lang::En => "Engram World keeps running in the background",
+        }
+    }
+
+    pub fn close_body(self, macos: bool) -> &'static str {
+        match (self, macos) {
+            (Lang::Tr, true) => "Pencereyi kapattın, ekran kapandı ve evren 30 saniye içinde kriyoya geçecek. Sunucu çalışmayı sürdürüyor: BlackShard'dan gelen işler kaydedilir, öteki kişiler tarayıcıdan bağlanabilir. Yeniden açmak için Dock'taki ya da menü çubuğundaki Engram World simgesini kullan; tamamen kapatmak için menü çubuğundaki simgeden Çık'ı seç.",
+            (Lang::En, true) => "You closed the window: the screen is closed and the world goes into cryo within 30 seconds. The server keeps running, so work from BlackShard is recorded and other people can still connect from a browser. To open it again, use the Engram World icon in the Dock or the menu bar; to quit completely, choose Quit from the menu bar icon.",
+            (Lang::Tr, false) => "Pencereyi kapattın, ekran kapandı ve evren 30 saniye içinde kriyoya geçecek. Sunucu çalışmayı sürdürüyor: BlackShard'dan gelen işler kaydedilir, öteki kişiler tarayıcıdan bağlanabilir. Yeniden açmak için sistem tepsisindeki Engram World simgesini kullan; tamamen kapatmak için oradan Çık'ı seç.",
+            (Lang::En, false) => "You closed the window: the screen is closed and the world goes into cryo within 30 seconds. The server keeps running, so work from BlackShard is recorded and other people can still connect from a browser. To open it again, use the Engram World icon in the system tray; to quit completely, choose Quit there.",
+        }
+    }
+
+    pub fn quit_title(self) -> &'static str {
+        match self {
+            Lang::Tr => "Engram World'den çıkılsın mı?",
+            Lang::En => "Quit Engram World?",
+        }
+    }
+
+    pub fn quit_body(self, running: usize) -> String {
+        match self {
+            Lang::Tr => format!("Şu anda {running} iş sürüyor. Çıkarsan sunucu durur, bu işlerin evrendeki adımları kaydedilmez ve kimse bu bilgisayardaki evrene bağlanamaz. İşlerin kendisi BlackShard'da sürer."),
+            Lang::En => format!("{running} {} running right now. If you quit, the server stops, the world no longer records their steps and nobody can connect to this computer's world. The work itself goes on in BlackShard.", if running == 1 { "job is" } else { "jobs are" }),
+        }
+    }
+
+    pub fn quit_action(self) -> &'static str {
+        match self {
+            Lang::Tr => "Yine de çık",
+            Lang::En => "Quit anyway",
+        }
+    }
+
+    pub fn cancel(self) -> &'static str {
+        match self {
+            Lang::Tr => "Vazgeç",
+            Lang::En => "Cancel",
+        }
+    }
+
+    pub fn status(self, open_worlds: usize, running_jobs: usize) -> String {
+        match (self, open_worlds, running_jobs) {
+            (Lang::Tr, 0, 0) => "Sunucu çalışıyor, açık evren yok".into(),
+            (Lang::En, 0, 0) => "Server running, no world open".into(),
+            (Lang::Tr, w, 0) => format!("{w} evren açık"),
+            (Lang::En, 1, 0) => "1 world open".into(),
+            (Lang::En, w, 0) => format!("{w} worlds open"),
+            (Lang::Tr, w, j) => format!("{w} evren açık, {j} iş sürüyor"),
+            (Lang::En, w, j) => format!(
+                "{w} {} open, {j} {} running",
+                if w == 1 { "world" } else { "worlds" },
+                if j == 1 { "job" } else { "jobs" }
+            ),
+        }
+    }
+
+    pub fn about(self) -> &'static str {
+        match self {
+            Lang::Tr => "Engram World hakkında",
+            Lang::En => "About Engram World",
+        }
+    }
+
+    pub fn about_body(self, version: &str) -> String {
+        match self {
+            Lang::Tr => format!("Engram World {version}\nBir BlackShard engramının yaşadığı ve çalıştığı istasyon.\n\nTelif hakkı © 2026 Ege Dogan Dursun.\nApache Lisansı 2.0 ile lisanslanmıştır. Kullanılan açık kaynak bileşenlerin bildirimleri uygulamayla birlikte gelir."),
+            Lang::En => format!("Engram World {version}\nThe station where a BlackShard engram lives and works.\n\nCopyright © 2026 Ege Dogan Dursun.\nLicensed under the Apache License 2.0. The notices of the open-source components it uses ship with the app."),
+        }
+    }
+
+    pub fn licences(self) -> &'static str {
+        match self {
+            Lang::Tr => "Lisansları göster",
+            Lang::En => "Show licences",
+        }
+    }
+
+    pub fn open_logs(self) -> &'static str {
+        match self {
+            Lang::Tr => "Günlükleri göster",
+            Lang::En => "Show logs",
+        }
+    }
+
+    pub fn reveal(self, macos: bool) -> &'static str {
+        match (self, macos) {
+            (Lang::Tr, true) => "Finder'da göster",
+            (Lang::En, true) => "Show in Finder",
+            (Lang::Tr, false) => "Klasörde göster",
+            (Lang::En, false) => "Show in folder",
+        }
+    }
+
+    pub fn saved_title(self) -> &'static str {
+        match self {
+            Lang::Tr => "İndirme tamamlandı",
+            Lang::En => "Download finished",
+        }
+    }
+
+    pub fn menu(self) -> MenuWords {
+        match self {
+            Lang::Tr => MenuWords {
+                services: "Servisler",
+                hide: "Engram World'ü gizle",
+                hide_others: "Diğerlerini gizle",
+                show_all: "Tümünü göster",
+                quit: "Engram World'den çık",
+                edit: "Düzen",
+                undo: "Geri al",
+                redo: "Yinele",
+                cut: "Kes",
+                copy: "Kopyala",
+                paste: "Yapıştır",
+                select_all: "Tümünü seç",
+                view: "Görünüm",
+                fullscreen: "Tam ekran",
+                window: "Pencere",
+                minimize: "Küçült",
+                zoom: "Büyüt",
+                close_window: "Pencereyi kapat",
+            },
+            Lang::En => MenuWords {
+                services: "Services",
+                hide: "Hide Engram World",
+                hide_others: "Hide Others",
+                show_all: "Show All",
+                quit: "Quit Engram World",
+                edit: "Edit",
+                undo: "Undo",
+                redo: "Redo",
+                cut: "Cut",
+                copy: "Copy",
+                paste: "Paste",
+                select_all: "Select All",
+                view: "View",
+                fullscreen: "Enter Full Screen",
+                window: "Window",
+                minimize: "Minimize",
+                zoom: "Zoom",
+                close_window: "Close Window",
+            },
+        }
     }
 
     pub fn open(self) -> &'static str {
@@ -107,10 +307,16 @@ impl Lang {
         };
         match (self, failure) {
             (Lang::Tr, Failure::Port(value)) => format!(
-                "{PORT_ENV} değeri \u{201c}{value}\u{201d} geçerli bir port değil. 1 ile 65535 arasında bir sayı yaz ya da değişkeni kaldır, o zaman varsayılan port kullanılır."
+                "{PORT_ENV} değeri \u{201c}{value}\u{201d} geçerli bir port değil. 1024 ile 65535 arasında bir sayı yaz ya da değişkeni kaldır, o zaman varsayılan port kullanılır."
             ),
             (Lang::En, Failure::Port(value)) => format!(
-                "{PORT_ENV} is set to \u{201c}{value}\u{201d}, which is not a valid port. Use a number from 1 to 65535, or unset it to use the default port."
+                "{PORT_ENV} is set to \u{201c}{value}\u{201d}, which is not a valid port. Use a number from 1024 to 65535, or unset it to use the default port."
+            ),
+            (Lang::Tr, Failure::Privileged(port)) => format!(
+                "{PORT_ENV} değeri {port}. 1024'ün altındaki portlar yönetici hakkı ister ve başka hizmetlere ayrılmıştır. 1024 ile 65535 arasında bir port seç ya da değişkeni kaldır, o zaman varsayılan port kullanılır."
+            ),
+            (Lang::En, Failure::Privileged(port)) => format!(
+                "{PORT_ENV} is set to {port}. Ports below 1024 need administrator rights and belong to other services. Choose a port from 1024 to 65535, or unset it to use the default port."
             ),
             (Lang::Tr, Failure::Busy(port)) => format!(
                 "Engram World sunucusu {port} portunu açamadı, port kullanımda. Başka bir Engram World sunucusu çalışıyorsa onu kapat ya da {PORT_ENV} ile başka bir port seç."
@@ -122,5 +328,52 @@ impl Lang {
             (_, Failure::Storage(detail)) => format!("{}\n{detail}", pick(Code::Storage)),
             (_, Failure::Keychain(detail)) => format!("{}\n{detail}", pick(Code::Keychain)),
         }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MenuWords {
+    pub services: &'static str,
+    pub hide: &'static str,
+    pub hide_others: &'static str,
+    pub show_all: &'static str,
+    pub quit: &'static str,
+    pub edit: &'static str,
+    pub undo: &'static str,
+    pub redo: &'static str,
+    pub cut: &'static str,
+    pub copy: &'static str,
+    pub paste: &'static str,
+    pub select_all: &'static str,
+    pub view: &'static str,
+    pub fullscreen: &'static str,
+    pub window: &'static str,
+    pub minimize: &'static str,
+    pub zoom: &'static str,
+    pub close_window: &'static str,
+}
+
+impl MenuWords {
+    pub fn all(&self) -> [&'static str; 18] {
+        [
+            self.services,
+            self.hide,
+            self.hide_others,
+            self.show_all,
+            self.quit,
+            self.edit,
+            self.undo,
+            self.redo,
+            self.cut,
+            self.copy,
+            self.paste,
+            self.select_all,
+            self.view,
+            self.fullscreen,
+            self.window,
+            self.minimize,
+            self.zoom,
+            self.close_window,
+        ]
     }
 }

@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::path::Path;
 
 use engram_world_desktop::links::{destination, route, Downloads, Route};
@@ -47,16 +48,19 @@ fn other_schemes_are_refused() {
 fn downloads_land_in_the_downloads_folder_without_overwriting() {
     let dir = tempfile::tempdir().unwrap();
     let downloads = dir.path();
-    assert_eq!(destination(downloads, Path::new("/somewhere/else/report.md")), downloads.join("report.md"));
+    assert_eq!(
+        destination(downloads, Path::new("/somewhere/else/report.md"), &HashSet::new()),
+        downloads.join("report.md")
+    );
     std::fs::write(downloads.join("report.md"), "old").unwrap();
-    assert_eq!(destination(downloads, Path::new("report.md")), downloads.join("report (1).md"));
+    assert_eq!(destination(downloads, Path::new("report.md"), &HashSet::new()), downloads.join("report (1).md"));
     std::fs::write(downloads.join("report (1).md"), "old").unwrap();
-    assert_eq!(destination(downloads, Path::new("report.md")), downloads.join("report (2).md"));
-    assert_eq!(destination(downloads, Path::new("../../.ssh")), downloads.join("ssh"));
-    assert_eq!(destination(downloads, Path::new("")), downloads.join("download"));
-    assert_eq!(destination(downloads, Path::new("a\u{7}b.txt")), downloads.join("a_b.txt"));
+    assert_eq!(destination(downloads, Path::new("report.md"), &HashSet::new()), downloads.join("report (2).md"));
+    assert_eq!(destination(downloads, Path::new("../../.ssh"), &HashSet::new()), downloads.join("ssh"));
+    assert_eq!(destination(downloads, Path::new(""), &HashSet::new()), downloads.join("download"));
+    assert_eq!(destination(downloads, Path::new("a\u{7}b.txt"), &HashSet::new()), downloads.join("a_b.txt"));
     std::fs::write(downloads.join("notes"), "old").unwrap();
-    assert_eq!(destination(downloads, Path::new("notes")), downloads.join("notes (1)"));
+    assert_eq!(destination(downloads, Path::new("notes"), &HashSet::new()), downloads.join("notes (1)"));
 }
 
 #[test]
@@ -66,4 +70,25 @@ fn a_finished_download_remembers_where_it_went() {
     downloads.begin(&url, "/tmp/x/report.md".into());
     assert_eq!(downloads.finish(&url), Some("/tmp/x/report.md".into()));
     assert_eq!(downloads.finish(&url), None);
+}
+
+#[test]
+fn simultaneous_downloads_of_the_same_name_get_their_own_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let downloads = Downloads::default();
+    let a: Url = "http://127.0.0.1:7740/api/files/1".parse().unwrap();
+    let b: Url = "http://127.0.0.1:7740/api/files/2".parse().unwrap();
+    let c: Url = "http://127.0.0.1:7740/api/files/3".parse().unwrap();
+    let first = downloads.reserve(&a, dir.path(), Path::new("report.md"));
+    let second = downloads.reserve(&b, dir.path(), Path::new("report.md"));
+    let third = downloads.reserve(&c, dir.path(), Path::new("report.md"));
+    assert_eq!(first, dir.path().join("report.md"));
+    assert_eq!(second, dir.path().join("report (1).md"));
+    assert_eq!(third, dir.path().join("report (2).md"));
+    assert_eq!(downloads.finish(&a), Some(first.clone()));
+    let again = downloads.reserve(&a, dir.path(), Path::new("report.md"));
+    assert_eq!(again, first, "a finished, unwritten name is free again");
+    let mut taken = HashSet::new();
+    taken.insert(dir.path().join("x.txt"));
+    assert_eq!(destination(dir.path(), Path::new("x.txt"), &taken), dir.path().join("x (1).txt"));
 }

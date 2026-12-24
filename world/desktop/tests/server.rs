@@ -136,6 +136,10 @@ fn a_bad_port_setting_is_refused_with_its_value() {
     assert_eq!(port_from(Some("")), Ok(RULES.listen_port));
     assert_eq!(port_from(Some("  ")), Ok(RULES.listen_port));
     assert_eq!(port_from(Some(" 7811 ")), Ok(7811));
+    assert_eq!(port_from(Some("1024")), Ok(1024));
+    for low in [1u16, 80, 443, 1023] {
+        assert_eq!(port_from(Some(&low.to_string())), Err(Failure::Privileged(low)));
+    }
     for bad in ["abc", "0", "70000", "-1", "77 40", "7740x"] {
         assert_eq!(port_from(Some(bad)), Err(Failure::Port(bad.trim().to_string())), "{bad}");
     }
@@ -209,4 +213,44 @@ fn the_policy_lets_the_window_reach_its_app_bridge() {
     let connect = policy.split("; ").find(|d| d.starts_with("connect-src")).unwrap();
     assert!(connect.contains("ipc:") && connect.contains("http://ipc.localhost"), "{connect}");
     assert!(!connect.contains('*'));
+}
+
+#[test]
+fn the_server_reports_open_worlds_and_running_jobs() {
+    let dir = tempfile::tempdir().unwrap();
+    let running = Running::new(start(&place(dir.path(), 0, None)).unwrap());
+    let now = running.status().unwrap();
+    assert_eq!(now, engram_world_desktop::status::Status::default());
+    assert!(!now.busy());
+    assert!(engram_world_desktop::status::Status {
+        open_worlds: 0,
+        running_jobs: 1
+    }
+    .busy());
+    running.stop();
+    assert_eq!(running.status(), None);
+}
+
+#[test]
+fn a_running_engram_world_is_told_apart_from_another_program_on_the_port() {
+    use engram_world_desktop::status::{is_engram_world, probe};
+    let dir = tempfile::tempdir().unwrap();
+    let server = start(&place(dir.path(), 0, None)).unwrap();
+    assert!(probe(server.addr()));
+    let other = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = other.local_addr().unwrap();
+    std::thread::spawn(move || {
+        if let Ok((mut stream, _)) = other.accept() {
+            use std::io::{Read, Write};
+            let mut buf = [0u8; 512];
+            let _ = stream.read(&mut buf);
+            let _ = stream.write_all(b"HTTP/1.1 200 OK\r\ncontent-type: application/json\r\n\r\n{\"ok\":true}");
+        }
+    });
+    assert!(!probe(addr));
+    assert!(!probe("127.0.0.1:9".parse().unwrap()));
+    assert!(is_engram_world(
+        "HTTP/1.1 200 OK\r\n\r\n{\"database\":true,\"hook_protocol\":1,\"connections\":[]}"
+    ));
+    assert!(!is_engram_world("not json"));
 }

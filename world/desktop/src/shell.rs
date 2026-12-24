@@ -1,8 +1,9 @@
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::time::Duration;
 
-use engram_world_server::log::Stderr;
+use engram_world_server::log::Sink;
 use engram_world_server::vault::Vault;
 use tauri::menu::{Menu, MenuItem, Submenu};
 use tauri::plugin::TauriPlugin;
@@ -15,15 +16,20 @@ use tauri_plugin_window_state::StateFlags;
 
 use crate::bridge::{self, Bridge, KeyStore};
 use crate::links::{self, Downloads, Route};
+use crate::logs::{self, FileLog};
+use crate::menu::{self, StatusItem, ABOUT, LOGS};
+pub use crate::menu::{OPEN, QUIT};
 use crate::screen;
 use crate::server::{Failure, Place, Running, Server};
+use crate::status::{self, Status};
 use crate::words::Lang;
 
 pub const MAIN: &str = "main";
+pub const VIEWER: &str = "viewer";
 pub const TITLE: &str = "Engram World";
-pub const OPEN: &str = "open";
-pub const QUIT: &str = "quit";
 pub const BLANK: &str = "about:blank";
+pub const CLOSE_NOTE: &str = ".close-note-shown";
+pub const STATUS_EVERY: Duration = Duration::from_secs(10);
 pub const SHOWN_EVENT: &str = "engram-window";
 const APP_PLACES: [&str; 2] = ["tauri://localhost", "http://tauri.localhost"];
 
@@ -32,7 +38,14 @@ pub struct Screen {
     pub page: Url,
     pub server: Url,
     pub own: Vec<Url>,
+    pub data: PathBuf,
+    pub log: Arc<FileLog>,
 }
+
+#[derive(Default)]
+pub struct Quitting(pub AtomicBool);
+
+static VIEWERS: AtomicUsize = AtomicUsize::new(0);
 
 #[derive(Default)]
 pub struct Tray(pub AtomicBool);
@@ -109,18 +122,128 @@ fn start<R: Runtime>(app: &AppHandle<R>) {
         Ok(url)
     });
     if let Err(failure) = launched {
+        if let Failure::Busy(port) = failure {
+            return busy(app, lang, port);
+        }
         return refuse(app, lang, &failure);
     }
-    let tray = install_tray(app, lang);
-    if let Err(e) = &tray {
-        eprintln!("Engram World tray: {e}");
+    #[cfg(target_os = "macos")]
+    if let Ok(bar) = menu::app(app, lang) {
+        let _ = app.set_menu(bar);
+    }
+    app.on_menu_event(|app, event| on_menu(app, event.id().as_ref()));
+    let built = install_tray(app, lang);
+    if built.is_err() {
+        note(app, "tray_failed");
+    }
+    let usable = tray_usable(built.is_ok(), tray_visible());
+    if !usable && !cfg!(target_os = "macos") {
         let _ = fallback_menu(app, lang);
     }
-    app.state::<Tray>().set(tray.is_ok());
+    app.state::<Tray>().set(usable);
     if let Err(e) = show(app) {
         refuse(app, lang, &Failure::Listen(e.to_string()));
     }
+    watch_status(app, lang);
     crate::updater::schedule(app, lang);
+}
+
+pub fn note<R: Runtime>(app: &AppHandle<R>, event: &str) {
+    match app.try_state::<Screen>() {
+        Some(screen) => screen.log.line(logs::line(event)),
+        None => eprintln!("{}", logs::line(event)),
+    }
+}
+
+pub fn tray_usable(built: bool, visible: bool) -> bool {
+    built && visible
+}
+
+#[cfg(target_os = "linux")]
+pub fn tray_visible() -> bool {
+    let Ok(session) = zbus::blocking::Connection::session() else { return false };
+    let Ok(bus) = zbus::blocking::fdo::DBusProxy::new(&session) else {
+        return false;
+    };
+    zbus::names::BusName::try_from("org.kde.StatusNotifierWatcher")
+        .ok()
+        .and_then(|name| bus.name_has_owner(name).ok())
+        .unwrap_or(false)
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn tray_visible() -> bool {
+    true
+}
+
+fn busy<R: Runtime>(app: &AppHandle<R>, lang: Lang, port: u16) {
+    let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
+    let handle = app.clone();
+    if status::probe(addr) {
+        app.dialog()
+            .message(lang.already_running(port))
+            .title(lang.headline(&Failure::Busy(port)))
+            .kind(MessageDialogKind::Warning)
+            .buttons(MessageDialogButtons::YesNoCancelCustom(
+                lang.open_running().into(),
+                lang.retry().into(),
+                lang.quit().into(),
+            ))
+            .show_with_result(move |answer| match busy_choice(&answer, lang) {
+                Busy::Open => {
+                    let _ = handle.opener().open_url(format!("http://{addr}/"), None::<&str>);
+                    handle.exit(0);
+                }
+                Busy::Retry => retry(&handle),
+                Busy::Quit => handle.exit(1),
+            });
+        return;
+    }
+    app.dialog()
+        .message(lang.failure(&Failure::Busy(port)))
+        .title(lang.headline(&Failure::Busy(port)))
+        .kind(MessageDialogKind::Error)
+        .buttons(MessageDialogButtons::OkCancelCustom(lang.retry().into(), lang.quit().into()))
+        .show(move |again| if again { retry(&handle) } else { handle.exit(1) });
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Busy {
+    Open,
+    Retry,
+    Quit,
+}
+
+pub fn busy_choice(answer: &tauri_plugin_dialog::MessageDialogResult, lang: Lang) -> Busy {
+    use tauri_plugin_dialog::MessageDialogResult as Answer;
+    match answer {
+        Answer::Yes => Busy::Open,
+        Answer::No => Busy::Retry,
+        Answer::Custom(label) if label == lang.open_running() => Busy::Open,
+        Answer::Custom(label) if label == lang.retry() => Busy::Retry,
+        _ => Busy::Quit,
+    }
+}
+
+fn retry<R: Runtime>(app: &AppHandle<R>) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || start(&handle));
+}
+
+fn watch_status<R: Runtime>(app: &AppHandle<R>, lang: Lang) {
+    let app = app.clone();
+    std::thread::spawn(move || loop {
+        std::thread::sleep(STATUS_EVERY);
+        let Some(running) = app.try_state::<Running>() else { return };
+        let Some(now) = running.status() else { return };
+        if let Some(item) = app.try_state::<StatusItem<R>>() {
+            let _ = item.0.set_text(lang.status(now.open_worlds, now.running_jobs));
+        }
+    });
+}
+
+pub fn status_of<R: Runtime>(app: &AppHandle<R>) -> Status {
+    app.try_state::<Running>().and_then(|r| r.status()).unwrap_or_default()
 }
 
 pub fn tray_image(scale: f64) -> tauri::image::Image<'static> {
@@ -134,13 +257,9 @@ pub fn tray_image(scale: f64) -> tauri::image::Image<'static> {
 pub fn launch<R: Runtime>(app: &AppHandle<R>, place: &Place, vault: &dyn Vault) -> Result<WebviewUrl, Failure> {
     let dev = tauri::is_dev();
     let assets = screen::Bundle::new(app.asset_resolver());
-    let server = Server::start(place, vault, Arc::new(Stderr), |addr| {
-        if dev {
-            axum::Router::new()
-        } else {
-            screen::router(assets, addr)
-        }
-    })?;
+    let log = Arc::new(FileLog::new(&place.data));
+    let sink: Arc<dyn Sink> = log.clone();
+    let server = Server::start(place, vault, sink, |addr| if dev { axum::Router::new() } else { screen::router(assets, addr) })?;
     let served = server.url().parse::<Url>().map_err(|e| Failure::Listen(e.to_string()))?;
     let url = if dev {
         WebviewUrl::App("index.html".into())
@@ -158,7 +277,10 @@ pub fn launch<R: Runtime>(app: &AppHandle<R>, place: &Place, vault: &dyn Vault) 
         page,
         server: served,
         own,
+        data: place.data.clone(),
+        log,
     });
+    app.manage(Quitting::default());
     app.manage(Tray::default());
     app.manage(Downloads::default());
     Ok(url)
@@ -183,9 +305,54 @@ fn own_places<R: Runtime>(app: &AppHandle<R>, url: &WebviewUrl) -> Vec<Url> {
 }
 
 fn open_elsewhere<R: Runtime>(app: &AppHandle<R>, url: &Url) {
-    if let Err(e) = app.opener().open_url(url.as_str(), None::<&str>) {
-        eprintln!("Engram World could not open a link: {e}");
+    if app.opener().open_url(url.as_str(), None::<&str>).is_err() {
+        note(app, "link_not_opened");
     }
+}
+
+pub fn viewer_label() -> String {
+    format!("{VIEWER}-{}", VIEWERS.fetch_add(1, Ordering::SeqCst) + 1)
+}
+
+fn guard<'a, R: Runtime, M: Manager<R>>(builder: WebviewWindowBuilder<'a, R, M>, app: &AppHandle<R>, own: Vec<Url>) -> WebviewWindowBuilder<'a, R, M> {
+    let lang = Lang::current();
+    let (navigating, opening) = (app.clone(), app.clone());
+    let own_nav = own.clone();
+    builder
+        .on_navigation(move |url| match links::route(url, &own_nav) {
+            Route::InApp => true,
+            Route::Browser => {
+                open_elsewhere(&navigating, url);
+                false
+            }
+            Route::Refuse => false,
+        })
+        .on_new_window(move |url, features| match links::route(&url, &own) {
+            Route::InApp => match viewer(&opening, &url, features) {
+                Ok(window) => NewWindowResponse::Create { window },
+                Err(_) => NewWindowResponse::Deny,
+            },
+            Route::Browser => {
+                open_elsewhere(&opening, &url);
+                NewWindowResponse::Deny
+            }
+            Route::Refuse => NewWindowResponse::Deny,
+        })
+        .on_download(move |webview, event| download(webview.app_handle(), lang, event))
+}
+
+pub fn viewer<R: Runtime>(app: &AppHandle<R>, url: &Url, features: tauri::webview::NewWindowFeatures) -> tauri::Result<WebviewWindow<R>> {
+    let own = own_places(app, &WebviewUrl::External(url.clone()));
+    let builder = WebviewWindowBuilder::new(app, viewer_label(), WebviewUrl::External(BLANK.parse().expect("blank page")))
+        .title(TITLE)
+        .inner_size(960.0, 720.0)
+        .min_inner_size(480.0, 360.0)
+        .background_color(tauri::window::Color(20, 26, 37, 255))
+        .window_features(features)
+        .on_document_title_changed(|window, title| {
+            let _ = window.set_title(if title.trim().is_empty() { TITLE } else { title.as_str() });
+        });
+    guard(builder, app, own).build()
 }
 
 pub fn open_window<R: Runtime>(app: &AppHandle<R>, url: WebviewUrl) -> tauri::Result<WebviewWindow<R>> {
@@ -196,27 +363,7 @@ pub fn open_window<R: Runtime>(app: &AppHandle<R>, url: WebviewUrl) -> tauri::Re
     #[cfg(feature = "probe")]
     let url = crate::probe::url(url);
     config.url = url;
-    let lang = Lang::current();
-    let (navigating, opening) = (app.clone(), app.clone());
-    let (own_nav, own_new) = (own.clone(), own);
-    let builder = WebviewWindowBuilder::from_config(app, &config)?
-        .on_navigation(move |url| match links::route(url, &own_nav) {
-            Route::InApp => true,
-            Route::Browser => {
-                open_elsewhere(&navigating, url);
-                false
-            }
-            Route::Refuse => false,
-        })
-        .on_new_window(move |url, _| match links::route(&url, &own_new) {
-            Route::InApp => NewWindowResponse::Allow,
-            Route::Browser => {
-                open_elsewhere(&opening, &url);
-                NewWindowResponse::Deny
-            }
-            Route::Refuse => NewWindowResponse::Deny,
-        })
-        .on_download(move |webview, event| download(webview.app_handle(), lang, event));
+    let builder = guard(WebviewWindowBuilder::from_config(app, &config)?, app, own);
     #[cfg(feature = "probe")]
     let builder = crate::probe::watch(builder);
     let window = builder.build()?;
@@ -233,11 +380,11 @@ fn download<R: Runtime>(app: &AppHandle<R>, lang: Lang, event: DownloadEvent<'_>
             let Some(dir) = app.path().download_dir().ok().or_else(|| destination.parent().map(PathBuf::from)) else {
                 return false;
             };
-            let target = links::destination(&dir, destination);
-            *destination = target.clone();
-            if let Some(downloads) = app.try_state::<Downloads>() {
-                downloads.begin(&url, target);
-            }
+            let target = match app.try_state::<Downloads>() {
+                Some(downloads) => downloads.reserve(&url, &dir, destination),
+                None => links::destination(&dir, destination, &Default::default()),
+            };
+            *destination = target;
             true
         }
         DownloadEvent::Finished { url, path, success } => {
@@ -258,26 +405,19 @@ fn confirm<R: Runtime>(app: &AppHandle<R>, lang: Lang, path: PathBuf, success: b
             .message(lang.not_saved(&name))
             .title(TITLE)
             .kind(MessageDialogKind::Error)
+            .buttons(MessageDialogButtons::OkCustom(lang.ok().into()))
             .show(|_| {});
         return;
     }
-    let handle = app.clone();
-    app.dialog()
-        .message(lang.saved(&name))
-        .title(TITLE)
-        .kind(MessageDialogKind::Info)
-        .buttons(MessageDialogButtons::OkCancelCustom(lang.show_in_folder().into(), lang.ok().into()))
-        .show(move |show| {
-            if show {
-                let _ = handle.opener().reveal_item_in_dir(&path);
-            }
-        });
+    if let Some(bridge) = app.try_state::<Bridge>() {
+        bridge.tell(lang.saved_title(), &lang.saved(&name));
+    }
 }
 
 fn install_tray<R: Runtime>(app: &AppHandle<R>, lang: Lang) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, OPEN, lang.open(), true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, QUIT, lang.quit(), true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &quit])?;
+    let now = status_of(app);
+    let (menu, state) = menu::tray(app, lang, &lang.status(now.open_worlds, now.running_jobs))?;
+    app.manage(StatusItem(state));
     let mut builder = TrayIconBuilder::with_id(MAIN);
     if cfg!(target_os = "macos") {
         let scale = app.primary_monitor().ok().flatten().map(|m| m.scale_factor()).unwrap_or(2.0);
@@ -289,7 +429,6 @@ fn install_tray<R: Runtime>(app: &AppHandle<R>, lang: Lang) -> tauri::Result<()>
         .tooltip(TITLE)
         .menu(&menu)
         .show_menu_on_left_click(cfg!(target_os = "macos"))
-        .on_menu_event(|app, event| on_menu(app, event.id().as_ref()))
         .on_tray_icon_event(|tray, event| {
             if let TrayIconEvent::Click {
                 button: MouseButton::Left,
@@ -309,20 +448,112 @@ fn install_tray<R: Runtime>(app: &AppHandle<R>, lang: Lang) -> tauri::Result<()>
 pub fn on_menu<R: Runtime>(app: &AppHandle<R>, id: &str) {
     match id {
         OPEN => reveal(app),
-        QUIT => app.exit(0),
+        QUIT => request_quit(app),
+        ABOUT => about(app, Lang::current()),
+        LOGS => show_logs(app),
         _ => {}
     }
 }
 
-fn fallback_menu<R: Runtime>(app: &AppHandle<R>, lang: Lang) -> tauri::Result<()> {
-    let menu = if cfg!(target_os = "macos") {
-        Menu::default(app)?
-    } else {
-        let quit = MenuItem::with_id(app, QUIT, lang.quit(), true, Some("CmdOrCtrl+Q"))?;
-        Menu::with_items(app, &[&Submenu::with_items(app, TITLE, true, &[&quit])?])?
+pub fn quit_needs_asking(status: Status, quitting: bool) -> bool {
+    !quitting && status.busy()
+}
+
+fn quitting<R: Runtime>(app: &AppHandle<R>) -> bool {
+    app.try_state::<Quitting>().is_some_and(|q| q.0.load(Ordering::SeqCst))
+}
+
+pub fn quit_now<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(q) = app.try_state::<Quitting>() {
+        q.0.store(true, Ordering::SeqCst);
+    }
+    app.exit(0);
+}
+
+pub fn request_quit<R: Runtime>(app: &AppHandle<R>) {
+    let now = status_of(app);
+    if !quit_needs_asking(now, quitting(app)) || app.try_state::<tauri_plugin_dialog::Dialog<R>>().is_none() {
+        return quit_now(app);
+    }
+    let lang = Lang::current();
+    let handle = app.clone();
+    app.dialog()
+        .message(lang.quit_body(now.running_jobs))
+        .title(lang.quit_title())
+        .kind(MessageDialogKind::Warning)
+        .buttons(MessageDialogButtons::OkCancelCustom(lang.quit_action().into(), lang.cancel().into()))
+        .show(move |confirmed| {
+            if confirmed {
+                quit_now(&handle);
+            }
+        });
+}
+
+pub fn licences_dir<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
+    app.path().resource_dir().ok().map(|d| d.join("licenses")).filter(|d| d.is_dir())
+}
+
+fn about<R: Runtime>(app: &AppHandle<R>, lang: Lang) {
+    let version = app.package_info().version.to_string();
+    let handle = app.clone();
+    app.dialog()
+        .message(lang.about_body(&version))
+        .title(lang.about())
+        .kind(MessageDialogKind::Info)
+        .buttons(MessageDialogButtons::OkCancelCustom(lang.licences().into(), lang.ok().into()))
+        .show(move |licences| {
+            if !licences {
+                return;
+            }
+            if let Some(dir) = licences_dir(&handle) {
+                let _ = handle.opener().reveal_item_in_dir(dir.join("NOTICE"));
+            } else {
+                let _ = handle
+                    .opener()
+                    .open_url("https://github.com/egedursun/blackshard-engram/blob/main/LICENSE", None::<&str>);
+            }
+        });
+}
+
+fn show_logs<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(screen) = app.try_state::<Screen>() {
+        let path = screen.log.path().to_path_buf();
+        if !path.exists() {
+            screen.log.line(logs::line("logs_opened"));
+        }
+        let _ = app.opener().reveal_item_in_dir(path);
+    }
+}
+
+pub fn close_note_due(data: &Path) -> bool {
+    let marker = data.join(CLOSE_NOTE);
+    if marker.exists() {
+        return false;
+    }
+    std::fs::create_dir_all(data).is_ok() && std::fs::write(&marker, b"").is_ok()
+}
+
+fn close_note<R: Runtime>(app: &AppHandle<R>) {
+    let Some(data) = app.try_state::<Screen>().map(|s| s.data.clone()) else {
+        return;
     };
-    app.set_menu(menu)?;
-    app.on_menu_event(|app, event| on_menu(app, event.id().as_ref()));
+    if !close_note_due(&data) || app.try_state::<tauri_plugin_dialog::Dialog<R>>().is_none() {
+        return;
+    }
+    let lang = Lang::current();
+    app.dialog()
+        .message(lang.close_body(cfg!(target_os = "macos")))
+        .title(lang.close_title())
+        .kind(MessageDialogKind::Info)
+        .buttons(MessageDialogButtons::OkCustom(lang.ok().into()))
+        .show(|_| {});
+}
+
+fn fallback_menu<R: Runtime>(app: &AppHandle<R>, lang: Lang) -> tauri::Result<()> {
+    let about = MenuItem::with_id(app, ABOUT, lang.about(), true, None::<&str>)?;
+    let logs = MenuItem::with_id(app, LOGS, lang.open_logs(), true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, QUIT, lang.quit(), true, Some("CmdOrCtrl+Q"))?;
+    app.set_menu(Menu::with_items(app, &[&Submenu::with_items(app, TITLE, true, &[&about, &logs, &quit])?])?)?;
     Ok(())
 }
 
@@ -332,8 +563,9 @@ fn refuse<R: Runtime>(app: &AppHandle<R>, lang: Lang, failure: &Failure) {
     let handle = app.clone();
     app.dialog()
         .message(message)
-        .title(TITLE)
+        .title(lang.headline(failure))
         .kind(MessageDialogKind::Error)
+        .buttons(MessageDialogButtons::OkCustom(lang.ok().into()))
         .show(move |_| handle.exit(1));
 }
 
@@ -399,6 +631,11 @@ pub fn on_event<R: Runtime>(app: &AppHandle<R>, event: RunEvent) {
         } if label == MAIN && tray_installed(app) => {
             api.prevent_close();
             rest(app);
+            close_note(app);
+        }
+        RunEvent::ExitRequested { code: None, api, .. } if quit_needs_asking(status_of(app), quitting(app)) => {
+            api.prevent_exit();
+            request_quit(app);
         }
         RunEvent::WindowEvent {
             label,

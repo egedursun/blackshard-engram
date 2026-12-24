@@ -2,12 +2,14 @@
 
 ## Masaüstü uygulaması
 
-`world/desktop` bir Tauri 2 uygulamasıdır. Evren sunucusunu kendi içinde çalıştırır ve ekranı bir pencerede açar. Pencere kapanınca ekran da kapanır (sayfa boşaltılır, WebSocket kopar, 30 saniye sonra evren kapanır ve ajan kriyoya girer), sunucu menü çubuğundaki simgeyle çalışmayı sürdürür. Simgenin menüsündeki "Engram World'ü aç" ekranı yeniden kurar, Çık sunucuyu durdurur. Simge kurulamazsa pencereyi kapatmak uygulamadan çıkar ve uygulama menüsünde Çık bulunur. Öteki kişiler aynı ekranı tarayıcıdan `http://127.0.0.1:7740` adresinde açar.
+`world/desktop` bir Tauri 2 uygulamasıdır. Evren sunucusunu kendi içinde çalıştırır ve ekranı bir pencerede açar. Pencere kapanınca ekran da kapanır (sayfa boşaltılır, WebSocket kopar, 30 saniye sonra evren kapanır ve ajan kriyoya girer), sunucu menü çubuğundaki simgeyle çalışmayı sürdürür. İlk kapatışta bunu bir kez anlatan bir not çıkar. Simgenin menüsünde "Engram World'ü aç", sunucunun durumu (açık evrenler ve süren işler), Hakkında, Günlükleri göster ve Çık bulunur; iş sürerken Çık önce sorar. Simge kurulamazsa ya da Linux'ta görünmeyecekse (oturumda StatusNotifierWatcher yoksa) pencereyi kapatmak uygulamadan çıkar ve uygulama menüsünde Çık bulunur. macOS menüleri ve iletişim kutularının düğmeleri Türkçe ve İngilizcedir. Pencere en az 1040×700'dür. Öteki kişiler aynı ekranı tarayıcıdan `http://127.0.0.1:7740` adresinde açar.
 
 Uygulamanın penceresinde:
 
-- İndirmeler İndirilenler klasörüne, var olan dosyanın üstüne yazmadan kaydedilir. Bitince "Klasörde göster" düğmeli bir onay çıkar.
-- Evrenin kendi sayfaları pencerede kalır. Öteki bağlantılar (yeni sekmede açılanlar da) sistemin tarayıcısında açılır.
+- İndirmeler İndirilenler klasörüne, var olan dosyanın ve aynı anda süren başka bir indirmenin üstüne yazmadan kaydedilir. Bitince bir bildirim çıkar, yalnızca başarısız bir indirme bir iletişim kutusu açar.
+- Evrenin kendi sayfaları pencerede kalır, yeni sekmede açılanlar başlıklı ayrı bir pencerede açılır. Öteki bağlantılar sistemin tarayıcısında açılır.
+- Günlük, veri klasöründeki `logs/engram-world.log` dosyasına yazılır (1 MB'ta döner, üç dosya tutulur, içerik değil yalnızca olaylar yazılır).
+- Port doluysa iletişim kutusu yeniden denemeyi önerir; portta başka bir Engram World çalışıyorsa onu açmayı da önerir. 1024'ün altındaki portlar reddedilir.
 - API anahtarı her bağlantı için işletim sisteminin anahtar deposunda ("Engram World" hizmeti) saklanır, uygulama açılınca ekran sessizce giriş yapar. Sunucu anahtarı reddederse anahtar silinir. Tarayıcıda anahtar yalnızca oturum boyunca (sessionStorage) tutulur.
 - Bildirimler (ajanın kendiliğinden yazdığı mesaj, tetikleyici cevabı, bekleyen onay) pencere görünmüyorken işletim sistemi bildirimiyle gelir, izin bir kez istenir. Tarayıcıda `Notification` kullanılır.
 - Kurulum uçlarının yönetici anahtarı veri klasöründeki `admin.token` dosyasından okunur ve yalnızca bu pencereye verilir.
@@ -24,12 +26,14 @@ Simgeler derlemede `build.rs` içinde `desktop/icons/*.svg` dosyalarından üret
 
 ## Desktop app
 
-`world/desktop` is a Tauri 2 app. It runs the world server in-process and opens the screen in a window. Closing the window closes the screen too (the page is unloaded, the WebSocket drops, after 30 seconds the world closes and the agent goes into cryo), while the server keeps running behind the menu bar icon. "Open Engram World" in that icon's menu rebuilds the screen, Quit stops the server. If the icon cannot be installed, closing the window quits the app and the app menu carries Quit. Other people open the same screen in a browser at `http://127.0.0.1:7740`.
+`world/desktop` is a Tauri 2 app. It runs the world server in-process and opens the screen in a window. Closing the window closes the screen too (the page is unloaded, the WebSocket drops, after 30 seconds the world closes and the agent goes into cryo), while the server keeps running behind the menu bar icon. The first close explains this once. The icon's menu has "Open Engram World", the server's status (open worlds and running jobs), About, Show logs and Quit; Quit asks first while work is running. If the icon cannot be installed, or would be invisible on Linux (no StatusNotifierWatcher on the session bus), closing the window quits the app and the app menu carries Quit. The macOS menus and dialog buttons are in Turkish and English. The window is at least 1040×700. Other people open the same screen in a browser at `http://127.0.0.1:7740`.
 
 In the app's window:
 
-- Downloads are saved to the Downloads folder without overwriting an existing file. When one finishes, a confirmation with "Show in folder" appears.
-- The world's own pages stay in the window. Other links, including ones that open a new tab, open in the system browser.
+- Downloads are saved to the Downloads folder without overwriting an existing file or another download running at the same time. A finished download shows a notification; only a failed one opens a dialog.
+- The world's own pages stay in the window, and the ones that open a new tab get their own titled window. Other links open in the system browser.
+- The log is written to `logs/engram-world.log` in the data folder (it rotates at 1 MB and keeps three files, and records events, never content).
+- If the port is taken, the dialog offers to try again, and to open the other Engram World when one runs on that port. Ports below 1024 are refused.
 - The API key is kept per connection in the OS keychain (service "Engram World"), and the screen signs in quietly when the app opens. If the server refuses the key, it is removed. In a browser the key is kept only for the session (sessionStorage).
 - Notifications (a message the agent wrote on its own, a trigger's answer, a waiting approval) arrive as OS notifications while the window is not visible; permission is asked once. Browsers use `Notification`.
 - The admin token for the setup API is read from `admin.token` in the data folder and handed only to this window.

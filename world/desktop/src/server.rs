@@ -14,8 +14,10 @@ use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 
 use crate::awake::{Awake, REASON};
+use crate::status::Status;
 
 pub const PORT_ENV: &str = "ENGRAM_WORLD_PORT";
+pub const MIN_PORT: u16 = 1024;
 const DEV_SUFFIX: &str = "-dev";
 const SERVE_WAIT: Duration = Duration::from_secs(2);
 const TASK_WAIT: Duration = Duration::from_secs(1);
@@ -32,7 +34,8 @@ pub fn port_from(value: Option<&str>) -> Result<u16, Failure> {
         return Ok(RULES.listen_port);
     };
     match raw.parse::<u16>() {
-        Ok(port) if port > 0 => Ok(port),
+        Ok(port) if port >= MIN_PORT => Ok(port),
+        Ok(port) if port > 0 => Err(Failure::Privileged(port)),
         _ => Err(Failure::Port(raw.to_string())),
     }
 }
@@ -61,6 +64,7 @@ impl Place {
 #[derive(Debug, PartialEq, Eq)]
 pub enum Failure {
     Port(String),
+    Privileged(u16),
     Busy(u16),
     Listen(String),
     Storage(String),
@@ -73,6 +77,7 @@ pub struct Server {
     served: Option<JoinHandle<()>>,
     runtime: Option<Runtime>,
     awake: Option<Awake>,
+    app: Option<Arc<App>>,
 }
 
 #[allow(deprecated)]
@@ -98,6 +103,7 @@ impl Server {
         let addr = listener.local_addr().map_err(|e| Failure::Listen(e.to_string()))?;
         let conn = db::open(&place.data.join(DB_FILE)).map_err(|e| Failure::Storage(e.to_string()))?;
         let app = App::new(conn, vault, place.rules(addr.port()), log).map_err(Failure::Keychain)?;
+        let kept = Arc::clone(&app);
         let (stop, stopped) = oneshot::channel::<()>();
         let screen = screen(addr);
         let (addr, served) = runtime
@@ -111,6 +117,7 @@ impl Server {
             served: Some(served),
             runtime: Some(runtime),
             awake: Awake::begin(REASON),
+            app: Some(kept),
         })
     }
 
@@ -126,12 +133,17 @@ impl Server {
         self.runtime.is_some()
     }
 
+    pub fn status(&self) -> Option<Status> {
+        self.app.as_deref().map(Status::of)
+    }
+
     pub fn awake(&self) -> bool {
         self.awake.is_some()
     }
 
     pub fn stop(&mut self) {
         self.awake = None;
+        self.app = None;
         if let Some(stop) = self.stop.take() {
             let _ = stop.send(());
         }
@@ -159,6 +171,10 @@ impl Running {
 
     pub fn addr(&self) -> Option<SocketAddr> {
         self.lock().as_ref().map(Server::addr)
+    }
+
+    pub fn status(&self) -> Option<Status> {
+        self.lock().as_ref().and_then(Server::status)
     }
 
     pub fn stop(&self) {

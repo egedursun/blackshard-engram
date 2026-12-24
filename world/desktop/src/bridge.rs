@@ -164,6 +164,12 @@ impl Bridge {
         })
     }
 
+    pub fn tell(&self, title: &str, body: &str) {
+        if self.permit() {
+            let _ = self.bell.show(title, body);
+        }
+    }
+
     pub fn permit(&self) -> bool {
         if !self.asked.swap(true, Ordering::SeqCst) {
             self.granted.store(self.bell.permit(), Ordering::SeqCst);
