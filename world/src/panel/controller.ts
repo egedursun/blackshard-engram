@@ -4,6 +4,7 @@ import type { ToastItem, ToastTone } from "../ui/toast";
 import { character } from "../settings/character";
 import { ApiError, type Api, type Dial, type SocketState, type Wire } from "./client";
 import { plain } from "./plain";
+import { forgetPreviews } from "./previews";
 import { agentOf, nameOf } from "./engram";
 import { FORGET_KEY_CODES, forgetKept, lastConnection, rememberConnection, type Autostart, type KeyTrouble, type Keys } from "./desktop";
 import { apply, fileProblem, fresh, limitsKnown, noteUnread, resetUnread, upsertMessage, type State } from "./store";
@@ -67,6 +68,7 @@ export type Ui = {
   setupEdit: boolean;
   draft: string;
   loadingMessages: boolean;
+  messagesFailed: boolean;
   toasts: ToastItem[];
   sending: boolean;
   speaker: string | null;
@@ -194,6 +196,7 @@ export class PanelController {
       setupEdit: false,
       draft: "",
       loadingMessages: false,
+      messagesFailed: false,
       toasts: [],
       sending: false,
       speaker: null,
@@ -386,8 +389,9 @@ export class PanelController {
     this.removals.clear();
     if (this.sendingTimer) clearTimeout(this.sendingTimer);
     this.sendingTimer = null;
-    this.ui = { ...this.ui, activityOpen: false, pending: [], draft: "", renaming: null, listReady: false, listError: null, searching: false, loadingMessages: false, toasts: [], sending: false, speaker: null, keyPerson: false, editingSpeaker: false };
-    this.drafts.clear();
+    this.clearDrafts();
+    this.ui = { ...this.ui, activityOpen: false, pending: [], draft: "", renaming: null, listReady: false, listError: null, searching: false, loadingMessages: false, messagesFailed: false, toasts: [], sending: false, speaker: null, keyPerson: false, editingSpeaker: false };
+    forgetPreviews();
   }
 
   private moved(): void {
@@ -402,8 +406,8 @@ export class PanelController {
     this.chosen = false;
     for (const r of this.removals.values()) clearTimeout(r.timer);
     this.removals.clear();
+    this.clearDrafts();
     this.ui = { ...this.ui, renaming: null, listReady: false, pending: [], draft: "" };
-    this.drafts.clear();
   }
 
   private async resync(): Promise<void> {
@@ -575,7 +579,10 @@ export class PanelController {
         changed = true;
       }
       if (e.type === "conversation" || e.type === "conversation_gone" || (e.type === "message" && e.role !== "person" && e.status !== "streaming" && e.status !== "queued")) this.recount();
-      if (e.type === "conversation_gone") this.removals.delete(e.conversation_id);
+      if (e.type === "conversation_gone") {
+        this.removals.delete(e.conversation_id);
+        this.dropDraft(e.conversation_id);
+      }
       if (e.type === "conversation" && this.removals.has(e.conversation_id)) this.state.conversations = this.state.conversations.filter((x) => x.conversation_id !== e.conversation_id);
       if (fx.changed.size) changed = true;
     }
@@ -671,6 +678,23 @@ export class PanelController {
     });
   }
 
+  private clearDrafts(): void {
+    for (const d of this.drafts.values()) for (const p of d.pending) revoke(this.doc, p.preview);
+    for (const p of this.ui.pending) revoke(this.doc, p.preview);
+    this.drafts.clear();
+  }
+
+  dropDraft(id: number): void {
+    const kept = this.drafts.get(id);
+    if (!kept) return;
+    for (const p of kept.pending) revoke(this.doc, p.preview);
+    this.drafts.delete(id);
+  }
+
+  hasDraft(id: number | null): boolean {
+    return this.drafts.has(id);
+  }
+
   private swapDraft(from: number | null, to: number | null): void {
     if (from === to) return;
     const text = this.ui.draft;
@@ -708,7 +732,7 @@ export class PanelController {
     s.messages = [];
     s.olderOffset = null;
     s.waitingFresh = false;
-    this.patch({ renaming: null, loadingMessages: id !== null });
+    this.patch({ renaming: null, loadingMessages: id !== null, messagesFailed: false });
     if (id === null) return;
     try {
       const page = await this.deps.api.messages(id, 0);
@@ -721,7 +745,7 @@ export class PanelController {
       this.markRead(id, false);
       this.patch({ loadingMessages: false });
     } catch (e) {
-      this.ui = { ...this.ui, loadingMessages: false };
+      this.ui = { ...this.ui, loadingMessages: false, messagesFailed: true };
       this.fail(e);
     }
   }
@@ -855,6 +879,7 @@ export class PanelController {
     this.removals.delete(id);
     try {
       await this.deps.api.remove(id);
+      this.dropDraft(id);
     } catch (e) {
       const s = this.state;
       if (!s.conversations.some((c) => c.conversation_id === id)) {
@@ -1078,7 +1103,26 @@ export class PanelController {
     if (!answering) return;
     this.say({ type: "stop", conversation_id: answering.conversation_id });
   }
+
+  overlayOpen(): boolean {
+    return this.doc.querySelector(OVERLAYS) !== null;
+  }
+
+  modalOpen(): boolean {
+    return this.doc.querySelector(MODALS) !== null;
+  }
+
+  escapeStop(): boolean {
+    const answering = this.state.chat.answering;
+    if (!answering || answering.stopping || this.overlayOpen() || this.waitingIn(answering.conversation_id) > 0) return false;
+    this.stop();
+    return true;
+  }
 }
+
+export const MODALS = '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [role="menu"][data-state="open"], [data-lightbox]';
+
+export const OVERLAYS = `${MODALS}, [data-activity], [data-list-overlay][data-open]`;
 
 export function dayKey(ms: number): string {
   const d = new Date(ms);

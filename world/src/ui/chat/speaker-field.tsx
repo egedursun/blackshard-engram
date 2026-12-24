@@ -10,7 +10,7 @@ export function cleanSpeaker(raw: string): string {
   return raw.trim().replace(/\s+/g, " ").slice(0, SPEAKER_MAX);
 }
 
-export function KeyPersonNote({ className }: { className?: string }) {
+export function KeyPersonNote({ className, name = "" }: { className?: string; name?: string }) {
   const S = useUi().speaker;
   return (
     <div data-key-person className={cn("w-full max-w-sm rounded-xl bg-background/40 px-3.5 py-2.5 text-left ring-1 ring-inset ring-border/70", className)}>
@@ -18,7 +18,7 @@ export function KeyPersonNote({ className }: { className?: string }) {
         <UserRound className="size-4 shrink-0 text-brand-lavender" aria-hidden="true" />
         {S.keyPerson}
       </p>
-      <p className="mt-1 text-[11.5px] leading-4 text-muted-foreground">{S.keyPersonHint}</p>
+      <p data-key-person-hint className="mt-1 text-[11.5px] leading-4 text-muted-foreground">{name ? S.keyPersonHintNamed(name) : S.keyPersonHint}</p>
     </div>
   );
 }

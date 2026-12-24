@@ -63,7 +63,7 @@ describe("media in agent messages, ported from BlackShard's chat", () => {
   it("keeps tool steps folded, names them for people and loads the whole input when opened", async () => {
     const load = vi.fn(async () => ({ input: '{"query":"uzun"}', result: "tam sonuç" }));
     render(<Trace live={false} load={load} steps={[{ id: 7, name: "web_search", title: "Web araması", status: "done", took: "3 s", input: '{"query":"ku', result: "kısa", shortened: true }]} />);
-    const head = screen.getByRole("button", { name: /Researched the web · 1 step · 1 web step/ });
+    const head = screen.getByRole("button", { name: /Researched the web · 1 step$/ });
     expect(head.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByRole("button", { name: /Searched the web/ })).toBeNull();
     expect(document.querySelector('[data-tool="web_search"]')!.getAttribute("data-tool-status")).toBe("done");
@@ -78,7 +78,7 @@ describe("media in agent messages, ported from BlackShard's chat", () => {
 
   it("shows tool results as a human summary and keeps ids and escapes out of sight", () => {
     render(<Trace live={false} steps={[{ id: 8, name: "artifact_create", title: "Belge oluşturma", status: "done", took: "2 s", input: JSON.stringify({ title: "Plan", kind: "document", content: "# Plan\n\n## Bir\n- madde" }), result: '{"artifact":{"id":"a1","title":"Plan","version":1}}', shortened: false }]} />);
-    fireEvent.click(screen.getByRole("button", { name: /^Wrote · 1 step · 1 writing step/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Wrote · 1 step$/ }));
     fireEvent.click(screen.getByRole("button", { name: /Wrote “Plan”/ }));
     const step = document.querySelector('[data-tool="artifact_create"]')!;
     expect(step.querySelector("[data-summary]")!.textContent).toBe("Plan · version 1");
@@ -89,9 +89,9 @@ describe("media in agent messages, ported from BlackShard's chat", () => {
     expect(screen.getByRole("button", { name: "Raw data" }).getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("counts sheets in rows and columns and humanises song titles", () => {
+  it("counts a sheet in lines like BlackShard and humanises song titles", () => {
     render(<ArtifactCard artifact={{ title: "Bütçe", kind: "sheet", content: "Kalem,Tutar,Sahibi\nCam,4200,Mert\nHarç,1850,Sen", language: null, id: null, version: null, op: null, at: null }} />);
-    expect(screen.getByRole("button", { name: /Bütçe/ }).textContent).toContain("Sheet · 2 rows · 3 columns");
+    expect(screen.getByRole("button", { name: /Bütçe/ }).textContent).toContain("Sheet · 3 lines");
     expect(humanTitle("lighthouse-at-dusk.mp3")).toBe("Lighthouse at dusk");
     expect(humanTitle("Deniz Feneri.mp3")).toBe("Deniz Feneri");
   });
@@ -117,7 +117,7 @@ describe("the panel wires media, steps and drafts", () => {
     r.push(snapshot());
     await act(() => r.c.select(1));
     await settle();
-    expect(r.api.activity).toHaveBeenCalledWith({ job: "j9", kind: "tool", sort: "oldest", limit: 100 });
+    expect(r.api.activity).toHaveBeenCalledWith({ job: "j9", kind: "tool", sort: "oldest", limit: 100, offset: 0 });
     expect(r.$("[data-trace]")!.textContent).toContain("2 adım");
     expect(r.$('[data-artifact="document"]')!.textContent).toContain("Plan");
     expect(await seriousViolations()).toEqual([]);
@@ -137,7 +137,7 @@ describe("the panel wires media, steps and drafts", () => {
     r.push(snapshot());
     const img = r.$('[data-sent-file="image"] img')!;
     expect(img.getAttribute("src")).toBe("/api/attachments/6");
-    fireEvent.click(screen.getByRole("button", { name: "deniz.jpg büyüt" }));
+    fireEvent.click(screen.getByRole("button", { name: "Büyüt: deniz.jpg" }));
     expect(screen.getByRole("dialog", { name: "Görsel görüntüleyici" })).toBeTruthy();
   });
 

@@ -1,4 +1,4 @@
-import { Fragment, useRef, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 
 import { cn } from "./utils";
@@ -32,6 +32,12 @@ export function SettingsShell<K extends string>({
   footer: ReactNode;
 }) {
   const navRef = useRef<HTMLElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const shown = active?.key;
+  useEffect(() => {
+    panelRef.current?.scrollTo?.({ top: 0 });
+    if (panelRef.current) panelRef.current.scrollTop = 0;
+  }, [shown]);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -83,7 +89,7 @@ export function SettingsShell<K extends string>({
               <h2 className="truncate text-[15px] font-semibold text-foreground">{active?.label ?? ""}</h2>
               {active?.description && <p className="mt-0.5 text-[12.5px] leading-5 text-muted-foreground">{active.description}</p>}
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-7 pt-6 pb-8 scrollbar-thin" role="tabpanel" aria-label={active?.label ?? ""}>
+            <div ref={panelRef} data-settings-panel className="min-h-0 flex-1 overflow-y-auto px-7 pt-6 pb-8 scrollbar-thin" role="tabpanel" aria-label={active?.label ?? ""}>
               {children}
             </div>
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border/70 bg-background/30 px-7 py-3.5">{footer}</div>

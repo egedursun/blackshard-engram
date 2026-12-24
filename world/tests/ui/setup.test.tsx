@@ -159,7 +159,7 @@ describe("settings", () => {
     expect(r.api.changePreferences).not.toHaveBeenCalled();
     expect(character.setting()).toBe("female");
     expect(dialog.querySelector("[data-save-state]")!.textContent).toBe("Kaydedildi");
-    expect(document.querySelector("[data-toast]")!.textContent).toContain("Ayarlar kaydedildi");
+    expect(document.querySelector("[data-toast]")).toBeNull();
   });
 
   it("takes the body from the person's settings on opening and keeps wake and memory there", async () => {

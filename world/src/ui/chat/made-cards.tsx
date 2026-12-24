@@ -3,7 +3,7 @@ import { Brush, ImageOff, Music } from "lucide-react";
 
 import { useUi } from "../i18n";
 import { cn } from "../utils";
-import { hasDetails, MadeDetailsDialog, useMedia, type MadeMeta } from "./media";
+import { hasDetails, MadeDetailsDialog, Unprompted, useMedia, type MadeMeta } from "./media";
 
 const MAX_HEIGHT_REM = 22;
 const MAX_WIDTH_REM = 34;
@@ -218,7 +218,7 @@ export const DrawingView = memo(function DrawingView({ id, url, title, ratio: gi
             className={cn("size-full object-cover transition-[opacity,transform] duration-700 ease-out group-hover:scale-[1.015] motion-reduce:transition-none", look === "ready" ? "opacity-100" : "opacity-0")}
           />
         </span>
-        <Caption title={title} />
+        <Caption title={title} trailing={<Unprompted />} />
       </button>
       {standalone}
       {details && meta && <MadeDetailsDialog meta={meta} name={title} onClose={() => setDetails(false)} />}

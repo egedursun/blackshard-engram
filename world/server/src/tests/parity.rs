@@ -252,6 +252,17 @@ async fn an_answer_lists_the_robots_it_sent_with_their_reports() {
     let rows: Vec<(Value, Value)> = crew.as_array().unwrap().iter().map(|r| (r["title"].clone(), r["status"].clone())).collect();
     assert_eq!(rows, vec![(json!("Kaynak bul"), json!("done")), (json!("Özetle"), json!("done"))]);
     assert!(crew[0]["report"].as_str().unwrap().contains("üç kaynak"));
+    assert!(crew[0]["steps"].is_i64(), "each robot carries its step count");
+    assert_eq!(crew[0]["tool"], Value::Null, "a finished robot runs no tool");
+    let foreign =
+        sc.w.http
+            .get(sc.w.url(&format!("/api/robots?job={job}")))
+            .header("cookie", format!("engram_world={}", sc.cookie))
+            .header("origin", "http://evil.example")
+            .send()
+            .await
+            .unwrap();
+    assert_ne!(foreign.status().as_u16(), 200, "another origin can't read the robots");
     assert_eq!(call(&sc, "/api/robots").await.0, 400);
     let (_, none, _) = call(&sc, "/api/robots?job=yok").await;
     assert_eq!(none, json!([]));
@@ -462,6 +473,43 @@ async fn an_attached_text_document_says_how_many_characters_it_has() {
     assert_eq!(text["chars"], 13);
     let image: Value = up("a.png", "image/png", vec![137, 80, 78, 71]).await.unwrap().json().await.unwrap();
     assert!(image["chars"].is_null());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_robots_row_never_makes_a_conversation_unread() {
+    let mut sc = scene(paced(20)).await;
+    sc.fake.turn(Turn {
+        answer: "tamam".into(),
+        ..Turn::default()
+    });
+    let done = asked(&mut sc, "selam", None).await;
+    let c = done["event"]["conversation_id"].as_i64().unwrap();
+    let from = sc.s.seen.len();
+    sc.s.say(json!({ "type": "read", "conversation_id": c })).await;
+    after(&mut sc, from, "the read row", |v| {
+        v["event"]["type"] == "conversation" && v["event"]["conversation_id"] == c && v["event"]["unread"] == false
+    })
+    .await;
+    let (_, before, _) = call(&sc, "/api/conversations").await;
+    crate::store::add_message(
+        &sc.w.app.db(),
+        c,
+        crate::protocol::Role::Robots,
+        "Robotlar işini bitirdi",
+        crate::protocol::MessageStatus::Done,
+        None,
+    )
+    .unwrap();
+    let (_, page, _) = call(&sc, "/api/conversations").await;
+    let row = page["conversations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["conversation_id"] == c)
+        .unwrap()
+        .clone();
+    assert_eq!(row["unread"], false);
+    assert_eq!(page["unread"], before["unread"]);
 }
 
 #[tokio::test(flavor = "multi_thread")]

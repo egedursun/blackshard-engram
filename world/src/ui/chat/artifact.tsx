@@ -1,11 +1,13 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Code2, Copy, Download, FileText, LayoutTemplate, Loader2, Presentation, Shapes, Sheet, TriangleAlert, type LucideIcon } from "lucide-react";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Code2, Copy, Download, FileText, LayoutTemplate, Loader2, Presentation, Shapes, Sheet, TriangleAlert, X, type LucideIcon } from "lucide-react";
 
 import { useLang, useUi } from "../i18n";
 import { cn } from "../utils";
 import { Button } from "../button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../dialog";
+import { FloatingLayerContext } from "../floating-layer";
 import { Segmented } from "../segmented";
 import { CodeBlock } from "./code-block";
 import { Markdown } from "./markdown";
@@ -16,9 +18,9 @@ export type ArtifactKind = "document" | "code" | "html" | "svg" | "slides" | "sh
 
 export type ArtifactOp = "create" | "rewrite" | "replace" | "insert";
 
-export type Artifact = { id: string | null; title: string; kind: ArtifactKind; content: string | null; language: string | null; version: number | null; op: ArtifactOp | null; at: number | null };
+export type Artifact = { id: string | null; title: string; kind: ArtifactKind; content: string | null; language: string | null; version: number | null; op: ArtifactOp | null; at: number | null; origin?: string | null };
 
-export type ArtifactStep = { name: string; input: string; result: string | null; status: string; at: number | null };
+export type ArtifactStep = { name: string; input: string; result: string | null; status: string; at: number | null; key?: string | number };
 
 export type ArtifactSource = { latest: (id: string, format: string) => Promise<string>; exportUrl: (id: string, format: string) => string };
 
@@ -190,7 +192,8 @@ export function artifactsOf(steps: ArtifactStep[]): Artifact[] {
       const line = typeof input.insert_line === "number" ? input.insert_line : Number(input.insert_line ?? 0) || 0;
       content = content === null ? null : insertAfter(content, line, str(input.text) ?? "");
     }
-    out.set(key, { id, title: title || before?.title || "", kind, content, language, version, op, at: step.at });
+    const origin = before?.origin ?? (step.key !== undefined ? String(step.key) : null);
+    out.set(key, { id, title: title || before?.title || "", kind, content, language, version, op, at: step.at, origin });
   }
   return [...out.values()].filter((a) => a.title || a.id);
 }
@@ -208,19 +211,22 @@ function lineCount(text: string): number {
   return text ? text.split("\n").length : 0;
 }
 
-export function measure(a: Artifact, t: ReturnType<typeof useUi>): string | null {
+export function measure(a: { content: string | null }, t: ReturnType<typeof useUi>): string | null {
   if (a.content === null) return null;
-  if (a.kind === "document") return t.artifacts.words(a.content.split(/\s+/).filter(Boolean).length);
-  if (a.kind === "slides") return t.artifacts.slides(a.content.split(/\n\s*---+\s*\n/).filter((s) => s.trim()).length);
-  if (a.kind === "sheet") {
-    const rows = rowsOf(a.content).filter((r) => r.some((c) => c.trim()));
-    return `${t.artifacts.rows(Math.max(0, rows.length - 1))} · ${t.artifacts.columns(Math.max(0, ...rows.map((r) => r.length)))}`;
-  }
   return t.artifacts.lines(lineCount(a.content));
 }
 
+export function kindOf(a: Pick<Artifact, "kind" | "language">, t: ReturnType<typeof useUi>): string {
+  return [t.artifacts.kinds[a.kind], a.kind === "code" ? a.language : null].filter(Boolean).join(" · ");
+}
+
 export function metaOf(a: Artifact, t: ReturnType<typeof useUi>): string {
-  return [t.artifacts.kinds[a.kind], a.kind === "code" ? a.language : null, measure(a, t), a.version !== null ? t.artifacts.version(a.version) : null].filter(Boolean).join(" · ");
+  return [kindOf(a, t), measure(a, t), a.version !== null && a.version > 1 ? t.artifacts.version(a.version) : null].filter(Boolean).join(" · ");
+}
+
+export function viewerMeta(a: Artifact, content: string | null, fresh: boolean, t: ReturnType<typeof useUi>, lang: "tr" | "en"): string {
+  const same = !fresh || content === a.content;
+  return [kindOf(a, t), measure({ content }, t), same && a.op ? `${t.artifacts.ops[a.op]}${a.at ? ` · ${relativeTime(lang, a.at)}` : ""}` : null].filter(Boolean).join(" · ");
 }
 
 export function rowsOf(content: string): string[][] {
@@ -416,13 +422,14 @@ function SheetView({ content }: { content: string }) {
 function Preview({ a, content }: { a: Artifact; content: string }) {
   if (a.kind === "document") return <Markdown text={content} />;
   if (a.kind === "code") return <CodeBlock code={content} lang={a.language} />;
-  if (a.kind === "html") return <iframe data-html-preview title={a.title} sandbox="" srcDoc={content} className="h-[60vh] w-full rounded-xl bg-white ring-1 ring-inset ring-border/70" />;
+  if (a.kind === "html") return <iframe data-html-preview title={a.title} sandbox="" referrerPolicy="no-referrer" srcDoc={content} className="h-[60vh] w-full rounded-xl bg-white ring-1 ring-inset ring-border/70" />;
   if (a.kind === "svg") return <img data-svg-preview alt={a.title} src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(content)}`} className="mx-auto max-h-[60vh] max-w-full rounded-xl bg-white/95 p-4 ring-1 ring-inset ring-border/70" />;
   if (a.kind === "slides") return <Slides content={content} />;
   return <SheetView content={content} />;
 }
 
-export function ArtifactViewer({ artifact, open, onClose, running = false }: { artifact: Artifact; open: boolean; onClose: () => void; running?: boolean }) {
+export function ArtifactViewer({ artifact, open, onClose, running = false, docked = false }: { artifact: Artifact; open: boolean; onClose: () => void; running?: boolean; docked?: boolean }) {
+  const [layer, setLayer] = useState<HTMLElement | null>(null);
   const t = useUi();
   const lang = useLang();
   const [view, setView] = useState<"preview" | "source">("preview");
@@ -430,12 +437,10 @@ export function ArtifactViewer({ artifact, open, onClose, running = false }: { a
   const { content, state } = useLatest(artifact, open);
   const ask = useAsk();
   const [body, setBody] = useState<HTMLDivElement | null>(null);
-  const shown = useMemo(() => ({ ...artifact, content }), [artifact, content]);
-  const meta = [metaOf(shown, t), artifact.op ? t.artifacts.ops[artifact.op] : null, artifact.at ? relativeTime(lang, artifact.at) : null].filter(Boolean).join(" · ");
-  return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-[960px]">
-        <div data-artifact-viewer data-artifact-state={state} className="flex max-h-[86vh] min-h-0 flex-col">
+  const meta = viewerMeta(artifact, content, state === "fresh", t, lang);
+  const inner = (
+    <>
+        <div data-artifact-viewer data-artifact-state={state} data-artifact-docked={docked || undefined} className={cn("flex min-h-0 flex-col", docked ? "flex-1" : "max-h-[86vh]")}>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border/70 py-4 pr-16 pl-6">
             <KindIcon kind={artifact.kind} className="size-9" />
             <div className="min-w-0 flex-1">
@@ -501,21 +506,59 @@ export function ArtifactViewer({ artifact, open, onClose, running = false }: { a
             }}
           />
         )}
-      </DialogContent>
+    </>
+  );
+  if (docked) {
+    return (
+      <DialogPrimitive.Root open={open} modal={false} onOpenChange={(o) => !o && onClose()}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Content
+            ref={setLayer}
+            onOpenAutoFocus={(e) => e.preventDefault()}
+            onCloseAutoFocus={(e) => e.preventDefault()}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="fixed top-4 bottom-4 left-4 z-40 flex w-[min(960px,calc(100%-var(--panel-w)-32px))] animate-panel-in flex-col overflow-hidden rounded-2xl border border-border bg-popover/95 shadow-2xl outline-none backdrop-blur-xl motion-reduce:animate-none"
+          >
+            <FloatingLayerContext.Provider value={layer}>{inner}</FloatingLayerContext.Provider>
+            <DialogPrimitive.Close aria-label={t.common.close} className="absolute top-4 right-4 grid size-8 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+              <X className="size-4" aria-hidden="true" />
+            </DialogPrimitive.Close>
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
+    );
+  }
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-[960px]">{inner}</DialogContent>
     </Dialog>
   );
 }
 
 const AUTO_OPENED = new Set<string>();
 
+export function forgetAutoOpened(): void {
+  AUTO_OPENED.clear();
+}
+
+export function autoKeyOf(a: Artifact | null): string {
+  if (!a) return "";
+  if (a.origin) return `step:${a.origin}`;
+  return a.id ? `id:${a.id}` : "";
+}
+
+function roomy(): boolean {
+  return typeof window !== "undefined" && (window.matchMedia?.("(min-width: 1024px)").matches ?? true);
+}
+
 export function ArtifactCard({ artifact, running, loading, autoOpen = false }: { artifact: Artifact | null; running?: boolean; loading?: boolean; autoOpen?: boolean }) {
   const t = useUi();
-  const [open, setOpen] = useState(false);
-  const autoKey = artifact ? `${artifact.id ?? artifact.title}` : "";
+  const [open, setOpen] = useState<false | "modal" | "docked">(false);
+  const autoKey = autoKeyOf(artifact);
   useEffect(() => {
     if (!autoOpen || !autoKey || AUTO_OPENED.has(autoKey)) return;
     AUTO_OPENED.add(autoKey);
-    setOpen(true);
+    setOpen(roomy() ? "docked" : "modal");
   }, [autoOpen, autoKey]);
   if (!artifact) {
     return loading ? (
@@ -526,7 +569,7 @@ export function ArtifactCard({ artifact, running, loading, autoOpen = false }: {
   }
   const streamed = artifact.content ? lineCount(artifact.content) : 0;
   const meta = running ? [t.artifacts.writing, streamed ? t.artifacts.lines(streamed) : null].filter(Boolean).join(" · ") : metaOf(artifact, t);
-  const active = running || open;
+  const active = running || open !== false;
   return (
     <>
       <button
@@ -535,7 +578,7 @@ export function ArtifactCard({ artifact, running, loading, autoOpen = false }: {
         data-artifact-version={artifact.version ?? undefined}
         data-artifact-active={active || undefined}
         aria-current={active ? "true" : undefined}
-        onClick={() => setOpen(true)}
+        onClick={() => setOpen("modal")}
         title={t.artifacts.open(artifact.title)}
         className={cn("group flex w-full max-w-md cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring", active ? "bg-brand-violet/[0.06] ring-brand-violet/50" : "bg-background/40 ring-border/70 hover:bg-accent/40 hover:ring-brand-violet/35")}
       >
@@ -549,7 +592,7 @@ export function ArtifactCard({ artifact, running, loading, autoOpen = false }: {
         </span>
         <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
       </button>
-      {open && <ArtifactViewer artifact={artifact} open={open} running={running} onClose={() => setOpen(false)} />}
+      {open && <ArtifactViewer artifact={artifact} open docked={open === "docked"} running={running} onClose={() => setOpen(false)} />}
     </>
   );
 }

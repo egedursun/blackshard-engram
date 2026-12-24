@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, Circle, CircleDot, ListChecks, XCircle, type LucideIcon } from "lucide-react";
 
-import { IconButton } from "../ui/chat/controls";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 import { LoadError } from "../ui/load-error";
 import { Segmented } from "../ui/segmented";
@@ -24,13 +23,29 @@ const LOOK: Record<string, { icon: LucideIcon; label: Key; tone: string }> = {
   cancelled: { icon: XCircle, label: "taskCancelled", tone: "text-muted-foreground" },
 };
 
+const TASK_PAGE = 100;
+const TASK_PAGES = 10;
+
 export async function loadTasks(): Promise<TaskItem[]> {
-  const r = await fetch("/api/made?kind=tasks&offset=0&limit=100", { credentials: "same-origin" });
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  return ((await r.json()) as Page).items;
+  const all: TaskItem[] = [];
+  let offset: number | null = 0;
+  for (let i = 0; i < TASK_PAGES && offset !== null; i++) {
+    const r = await fetch(`/api/made?kind=tasks&offset=${offset}&limit=${TASK_PAGE}`, { credentials: "same-origin" });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const page = (await r.json()) as Page;
+    all.push(...page.items.filter((t) => !all.some((x) => x.id === t.id)));
+    offset = page.next_offset;
+  }
+  return all;
 }
 
-function TasksDialog({ onClose }: { onClose: () => void }) {
+export function dueOf(due: string, lang: "tr" | "en"): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(due);
+  if (!m) return due;
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).toLocaleDateString(lang === "tr" ? "tr-TR" : "en-GB", { day: "numeric", month: "long", year: "numeric" });
+}
+
+export function TasksDialog({ onClose }: { onClose: () => void }) {
   const tr = useTr();
   const lang = usePanel((p) => p.ui.lang);
   const c = useController();
@@ -100,7 +115,7 @@ function TasksDialog({ onClose }: { onClose: () => void }) {
                         {t.details && <p className="mt-0.5 text-[12.5px] leading-5 [overflow-wrap:anywhere] whitespace-pre-wrap text-muted-foreground">{t.details}</p>}
                         <p className="mt-1 flex flex-wrap gap-x-2 text-[11.5px] text-muted-foreground">
                           <span className={look.tone}>{tr(look.label)}</span>
-                          {t.due && <span>· {tr("taskDue", { date: t.due })}</span>}
+                          {t.due && ACTIVE.includes(t.status) && <span data-task-due>· {tr("taskDue", { date: dueOf(t.due, lang) })}</span>}
                           {t.updated_at > 0 && <span>· {relative(lang, t.updated_at, now)}</span>}
                         </p>
                       </div>
@@ -113,18 +128,5 @@ function TasksDialog({ onClose }: { onClose: () => void }) {
         </div>
       </DialogContent>
     </Dialog>
-  );
-}
-
-export function TasksButton() {
-  const tr = useTr();
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <IconButton label={tr("tasksTitle")} onClick={() => setOpen(true)} active={open} className="size-8">
-        <ListChecks className="size-4" aria-hidden="true" />
-      </IconButton>
-      {open && <TasksDialog onClose={() => setOpen(false)} />}
-    </>
   );
 }
