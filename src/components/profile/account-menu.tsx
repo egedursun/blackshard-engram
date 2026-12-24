@@ -19,7 +19,7 @@ import { initialOf } from "@/lib/people";
 
 function Badge({ count, className }: { count: number; className?: string }) {
   return (
-    <span className={cn("grid h-[18px] min-w-[18px] place-items-center rounded-full bg-brand-pink px-1 text-[10px] leading-none font-semibold text-white tabular-nums", className)}>
+    <span className={cn("grid h-[18px] min-w-[18px] place-items-center rounded-full bg-brand-pink-deep px-1 text-[10px] leading-none font-semibold text-white tabular-nums", className)}>
       {count > 9 ? "9+" : count}
     </span>
   );

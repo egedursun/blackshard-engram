@@ -216,11 +216,21 @@ pub async fn stream_chat(
     Streamed::Broken { text }
 }
 
-fn file_name(headers: &reqwest::header::HeaderMap) -> Option<String> {
+pub fn file_name(headers: &reqwest::header::HeaderMap) -> Option<String> {
     let value = headers.get(reqwest::header::CONTENT_DISPOSITION)?.to_str().ok()?;
     let start = value.find("filename=")? + "filename=".len();
     let name = value[start..].split(';').next()?.trim().trim_matches('"').to_string();
     (!name.is_empty()).then_some(name)
+}
+
+pub async fn open_file(http: &reqwest::Client, link: &str, key: &str, wait: Duration, range: Option<&str>, head: bool) -> Option<reqwest::Response> {
+    let mut request = if head { http.head(link) } else { http.get(link) }.bearer_auth(key);
+    if let Some(range) = range {
+        request = request.header(reqwest::header::RANGE, range);
+    }
+    let response = tokio::time::timeout(wait, request.send()).await.ok()?.ok()?;
+    let status = response.status();
+    (status.is_success() || status == reqwest::StatusCode::RANGE_NOT_SATISFIABLE).then_some(response)
 }
 
 pub async fn fetch_file(http: &reqwest::Client, link: &str, key: &str, wait: Duration, most: usize) -> Option<Fetched> {

@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import { DESK_HEIGHT } from "./furniture";
-import { C, G, M, block, group, mat, put } from "./kit";
+import { C, G, M, block, brandMark, group, mat, put } from "./kit";
 import type { ModelSpec, Size } from "./spec";
 import { TONES } from "../scene/theme";
-import { brandMark } from "./kit";
+import { GLASS_PANEL } from "./command/parts";
 
 export const BAY_PLATE = 0.025;
 export const BAY_PAD_R = 0.5;
@@ -47,7 +47,7 @@ const STATUS = [C.green, C.glow, C.amber, C.green, TONE.dim, C.glow, C.green, TO
 const FLAT: [number, number, number] = [-Math.PI / 2, 0, 0];
 
 function panelMat(glass: boolean): THREE.MeshStandardMaterial {
-  return glass ? mat(C.glass, { rough: 0.06, opacity: 0.26 }) : M.shell();
+  return glass ? GLASS_PANEL() : M.shell();
 }
 
 function screenMat(glass: boolean): THREE.MeshStandardMaterial {

@@ -89,7 +89,7 @@ async function failure(r: Response): Promise<ApiError> {
   return new ApiError(r.status, text);
 }
 
-export const ADMIN_PATHS = ["/api/setup"];
+export const ADMIN_PATHS = ["/api/setup", "/api/connections"];
 
 export function httpApi(fetcher: Fetch = (i, init) => fetch(i, init), base = "", admin?: () => Promise<Record<string, string>>): Api {
   const extra = async (path: string): Promise<Record<string, string>> => (admin && ADMIN_PATHS.some((p) => path.startsWith(p)) ? await admin() : {});
@@ -112,7 +112,7 @@ export function httpApi(fetcher: Fetch = (i, init) => fetch(i, init), base = "",
       return ((await r.json()) as { signed_in?: boolean }).signed_in === true;
     },
     async connections() {
-      const r = await fetcher(base + "/api/connections", { credentials: "same-origin" });
+      const r = await fetcher(base + "/api/connections", { credentials: "same-origin", headers: await extra("/api/connections") });
       if (!r.ok || !(r.headers.get("content-type") ?? "").includes("json")) throw await failure(r);
       return (await r.json()) as ConnectionChoice[];
     },
