@@ -1,5 +1,5 @@
-import { memo, useEffect, useState } from "react";
-import { AlertCircle, Check, ChevronDown, Loader2, Sparkles, Wrench, type LucideIcon } from "lucide-react";
+import { createContext, memo, useContext, useEffect, useState, type ReactNode } from "react";
+import { AlertCircle, Ban, Check, ChevronDown, Loader2, Sparkles, Wrench, type LucideIcon } from "lucide-react";
 
 import { useUi } from "../i18n";
 import { cn } from "../utils";
@@ -32,6 +32,14 @@ export function pretty(text: string): { code: string; lang: string | null } {
   return { code: text, lang: null };
 }
 
+type Words = { key: (k: string) => string; value: (v: string) => string };
+
+const WordsContext = createContext<Words>({ key: (k) => humanKey(k), value: (v) => v });
+
+export function ReadableWords({ keyLabel, valueLabel, children }: { keyLabel: (k: string) => string; valueLabel: (v: string) => string; children: ReactNode }) {
+  return <WordsContext.Provider value={{ key: keyLabel, value: valueLabel }}>{children}</WordsContext.Provider>;
+}
+
 const HIDDEN = /(^|_)(id|ids|uuid|call|job|seq|sig|hash|token)$/i;
 const LONG = 280;
 
@@ -46,7 +54,7 @@ function parsed(text: string | null): unknown {
   }
 }
 
-function humanKey(key: string): string {
+export function humanKey(key: string): string {
   const words = key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").trim().toLowerCase();
   return words.charAt(0).toLocaleUpperCase() + words.slice(1);
 }
@@ -71,24 +79,26 @@ function Clamp({ text }: { text: string }) {
 
 function ValueOf({ value }: { value: unknown }) {
   const t = useUi();
+  const words = useContext(WordsContext);
   if (value === null || value === undefined || value === "") return <span className="text-[12.5px] text-muted-foreground italic">{t.trace.empty}</span>;
-  if (typeof value === "string") return <Clamp text={value} />;
+  if (typeof value === "string") return <Clamp text={words.value(value)} />;
   if (typeof value === "number" || typeof value === "boolean") return <span className="text-[12.5px] text-foreground/85 tabular-nums">{String(value)}</span>;
   if (Array.isArray(value)) {
-    if (value.every((v) => v === null || typeof v !== "object")) return <Clamp text={value.map(String).join(", ")} />;
+    if (value.every((v) => v === null || typeof v !== "object")) return <Clamp text={value.map((v) => words.value(String(v))).join(", ")} />;
     return <span className="text-[12.5px] text-foreground/85">{t.trace.items(value.length)}</span>;
   }
   return <Fields data={value as Record<string, unknown>} nested />;
 }
 
 function Fields({ data, nested = false }: { data: Record<string, unknown>; nested?: boolean }) {
+  const words = useContext(WordsContext);
   const rows = Object.entries(data).filter(([k, v]) => !HIDDEN.test(k) && v !== null && v !== undefined && !(nested && typeof v === "object"));
   if (!rows.length) return null;
   return (
     <dl data-fields className={cn("grid grid-cols-[minmax(72px,auto)_minmax(0,1fr)] gap-x-3 gap-y-1.5", nested && "rounded-lg bg-background/40 px-2.5 py-2 ring-1 ring-inset ring-border/50")}>
       {rows.map(([k, v]) => (
         <div key={k} className="contents">
-          <dt className="pt-px text-[11.5px] text-muted-foreground">{humanKey(k)}</dt>
+          <dt className="pt-px text-[11.5px] text-muted-foreground">{words.key(k)}</dt>
           <dd className="min-w-0">
             <ValueOf value={v} />
           </dd>
@@ -115,7 +125,7 @@ function readableRaw(text: string): string {
   return JSON.stringify(v, null, 2).replace(/\\n/g, "\n").replace(/\\"/g, '"');
 }
 
-function Section({ label, text, empty, result }: { label: string; text: string | null; empty: string; result?: boolean }) {
+export function Section({ label, text, empty, result }: { label: string; text: string | null; empty: string; result?: boolean }) {
   const t = useUi();
   const value = parsed(text);
   const summary = result ? summaryOf(value, t.trace.version) : null;
@@ -174,6 +184,8 @@ const Step = memo(function Step({ step, load }: { step: TraceStep; load?: (id: n
           {step.took && <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{step.took}</span>}
           {running ? (
             <Loader2 className="size-3.5 shrink-0 animate-spin text-brand-cyan" aria-label={t.trace.running} />
+          ) : step.status === "cancelled" || step.status === "cut" ? (
+            <Ban className="size-3.5 shrink-0 text-muted-foreground" aria-label={t.trace.cancelled} />
           ) : failed ? (
             <AlertCircle className="size-3.5 shrink-0 text-destructive" aria-label={t.trace.failed} />
           ) : (

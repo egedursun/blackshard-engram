@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { sounds } from "../../src/panel/sound";
@@ -19,8 +19,9 @@ async function openSettings(tab: string | null = null, settings: Record<string, 
   const r = await rig({ setup: SETUP, settings });
   r.push(snapshot());
   act(() => r.c.openSettings(tab));
+  await waitFor(() => expect(document.querySelector("[data-settings]")).not.toBeNull());
   await settle();
-  return { r, dialog: screen.getByRole("dialog") };
+  return { r, dialog: document.querySelector("[data-settings]")!.closest('[role="dialog"]') as HTMLElement };
 }
 
 class FakeAudio {

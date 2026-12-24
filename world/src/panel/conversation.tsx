@@ -18,6 +18,7 @@ import { Composer } from "./composer";
 import type { Row } from "./controller";
 import { useController, usePanel, useTr } from "./hooks";
 import { MessageRow } from "./message-row";
+import { keysOf } from "./shortcuts";
 import { relative, say, type Key, type Lang } from "./strings";
 
 function TitleEdit({ id, title }: { id: number; title: string }) {
@@ -110,7 +111,7 @@ function Header({ docked, listOpen, onToggleList }: { docked: boolean; listOpen:
           </div>
           {selected !== null && <RowMenu label={tr("options")} items={menu} className="size-8" />}
           {!docked && (
-            <IconButton label={tr("newChat")} onClick={() => void c.select(null)} className="size-8">
+            <IconButton label={tr("newChat")} keys={keysOf("newChat")} onClick={() => void c.select(null)} className="size-8">
               <SquarePen className="size-4" />
             </IconButton>
           )}

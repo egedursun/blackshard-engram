@@ -4,6 +4,7 @@ import { Loader2, Sparkles, SquarePen } from "lucide-react";
 import { cn } from "../utils";
 import { RowMenu, type RowMenuItem } from "../row-menu";
 import { Tip } from "../tip";
+import { TipLabel } from "../kbd";
 
 export const SessionItem = memo(function SessionItem({
   id,
@@ -79,9 +80,9 @@ export function SessionGroup({ label, children }: { label: string; children: Rea
   );
 }
 
-export function NewChatButton({ label, onClick }: { label: string; onClick: () => void }) {
+export function NewChatButton({ label, onClick, keys }: { label: string; onClick: () => void; keys?: string[] }) {
   return (
-    <Tip content={label}>
+    <Tip content={keys?.length ? <TipLabel label={label} keys={keys} /> : label}>
       <button
         type="button"
         data-action="new"

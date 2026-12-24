@@ -9,10 +9,56 @@ import { SearchField } from "./search-field";
 import { Select } from "./select";
 import { Delayed, DetailSkeleton, ListSkeleton } from "./skeleton";
 
-export function MasterDetail({ toolbar, list, footer, detail, className }: { toolbar: ReactNode; list: ReactNode; footer?: ReactNode; detail: ReactNode; className?: string }) {
+export const SPLIT_MIN = 280;
+export const SPLIT_MAX = 640;
+
+function Splitter({ width, onWidth, label }: { width: number; onWidth: (w: number) => void; label: string }) {
+  const clamp = (w: number) => Math.round(Math.max(SPLIT_MIN, Math.min(SPLIT_MAX, w)));
   return (
-    <div className={cn("grid min-h-0 overflow-hidden rounded-2xl bg-card/30 ring-1 ring-inset ring-border/70 grid-cols-[minmax(300px,380px)_minmax(0,1fr)]", className)}>
-      <div className="flex min-h-0 flex-col border-r border-border/60">
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={label}
+      aria-valuemin={SPLIT_MIN}
+      aria-valuemax={SPLIT_MAX}
+      aria-valuenow={width}
+      tabIndex={0}
+      data-splitter
+      onPointerDown={(e) => {
+        e.preventDefault();
+        const start = e.clientX;
+        const from = width;
+        const move = (ev: PointerEvent) => onWidth(clamp(from + ev.clientX - start));
+        const up = () => {
+          window.removeEventListener("pointermove", move);
+          window.removeEventListener("pointerup", up);
+        };
+        window.addEventListener("pointermove", move);
+        window.addEventListener("pointerup", up);
+      }}
+      onKeyDown={(e) => {
+        const step = e.shiftKey ? 64 : 16;
+        if (e.key === "ArrowLeft") onWidth(clamp(width - step));
+        else if (e.key === "ArrowRight") onWidth(clamp(width + step));
+        else if (e.key === "Home") onWidth(SPLIT_MIN);
+        else if (e.key === "End") onWidth(SPLIT_MAX);
+        else return;
+        e.preventDefault();
+      }}
+      className="group absolute inset-y-0 z-10 -ml-1.5 w-3 cursor-col-resize outline-none"
+      style={{ left: width }}
+    >
+      <span aria-hidden="true" className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-border/60 transition-colors group-hover:bg-brand-violet/60 group-focus-visible:bg-brand-violet group-active:bg-brand-violet" />
+    </div>
+  );
+}
+
+export function MasterDetail({ toolbar, list, footer, detail, className, listWidth, onListWidth, splitLabel = "" }: { toolbar: ReactNode; list: ReactNode; footer?: ReactNode; detail: ReactNode; className?: string; listWidth?: number; onListWidth?: (w: number) => void; splitLabel?: string }) {
+  const resizable = listWidth !== undefined && onListWidth !== undefined;
+  return (
+    <div className={cn("relative grid min-h-0 overflow-hidden rounded-2xl bg-card/30 ring-1 ring-inset ring-border/70", !resizable && "grid-cols-[minmax(300px,380px)_minmax(0,1fr)]", className)} style={resizable ? { gridTemplateColumns: `${listWidth}px minmax(0,1fr)` } : undefined}>
+      {resizable && <Splitter width={listWidth} onWidth={onListWidth} label={splitLabel} />}
+      <div className={cn("flex min-h-0 flex-col", !resizable && "border-r border-border/60")}>
         <div className="space-y-2.5 border-b border-border/60 p-3">{toolbar}</div>
         <div className="min-h-[160px] flex-1 overflow-y-auto p-2 scrollbar-thin [mask-image:linear-gradient(to_bottom,transparent,black_12px)]">{list}</div>
         {footer && <div className="border-t border-border/60 px-3 py-2">{footer}</div>}

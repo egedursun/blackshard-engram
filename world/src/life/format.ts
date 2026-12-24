@@ -10,6 +10,8 @@ export type Filters = {
   source: string;
   status: string;
   forced: "" | "true" | "false";
+  name: string;
+  item: string;
   sort: string;
   from: string;
   to: string;
@@ -18,7 +20,7 @@ export type Filters = {
 };
 
 export function blank(): Filters {
-  return { query: "", kind: "", actor: "", source: "", status: "", forced: "", sort: "", from: "", to: "", offset: 0, idle: false };
+  return { query: "", kind: "", actor: "", source: "", status: "", forced: "", name: "", item: "", sort: "", from: "", to: "", offset: 0, idle: false };
 }
 
 function isoOf(local: string): string | undefined {
@@ -40,6 +42,8 @@ export function queryOf(f: Filters): ActivityQuery {
     if (f.source) q.source = f.source;
     if (f.forced) q.forced = f.forced === "true";
   }
+  if (f.name) q.names = [f.name];
+  if (f.item) q.items = [f.item];
   if (f.actor) q.actor = f.actor;
   if (f.status) q.status = f.status;
   if (f.sort && (f.sort !== "relevance" || text)) q.sort = f.sort;

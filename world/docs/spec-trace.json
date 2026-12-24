@@ -5637,15 +5637,17 @@
    "quote": "BlackShard'daki hafızayı etkilemez, arayüz bunu söyler.",
    "text": "The delete confirmations say deletion is permanent and does not affect BlackShard's memory.",
    "impl": [
-    "src/panel/strings.ts:114",
+    "src/panel/strings.ts:111",
+    "src/panel/controller.ts:633",
     "src/panel/activity.tsx:378",
     "src/life/words.ts:55"
    ],
    "rust": [],
    "vitest": [
-    "tests/ui/activity.test.tsx::says when there is nothing yet, and clears the log after asking"
+    "tests/ui/activity.test.tsx::says when there is nothing yet, and clears the log after asking",
+    "tests/ui/panel.test.tsx::renames from the options menu and deletes with an undo instead of a dialog"
    ],
-   "status": "PARTIAL",
+   "status": "OK",
    "note": "Since #99 a conversation is deleted with an undo toast ('Sohbet silindi') and no longer says the deletion is permanent and leaves BlackShard's memory alone; only the activity log's clear dialog still says so."
   },
   {
@@ -10670,14 +10672,17 @@
    "text": "Sound defaults to on and is set by the person.",
    "impl": [
     "server/src/prefs.rs:32",
-    "src/panel/settings.tsx:183"
+    "src/panel/settings.tsx:183",
+    "src/panel/sound.ts:90"
    ],
    "rust": [
     "server/src/tests/setup.rs::a_person_keeps_preferences_next_to_the_body_settings",
     "server/src/prefs.rs::a_patch_changes_only_what_it_names_and_old_overlapping_fields_are_ignored"
    ],
-   "vitest": [],
-   "status": "PARTIAL",
+   "vitest": [
+    "tests/ui/settings-ux.test.tsx::plays soft sounds made in code, only when the sound setting is on"
+   ],
+   "status": "OK",
    "note": "The toggle is stored and defaults on, but nothing on the screen plays or mutes any sound by it."
   },
   {
@@ -17074,11 +17079,6 @@
    "note": "No test asserts the panel's placement or that it has no close control; the activity test only checks the window sits outside #panel."
   },
   {
-   "id": "R9.1-14",
-   "owner": "world-ux",
-   "note": "Since #99 a conversation is deleted with an undo toast ('Sohbet silindi') and no longer says the deletion is permanent and leaves BlackShard's memory alone; only the activity log's clear dialog still says so."
-  },
-  {
    "id": "R9.2-07",
    "owner": "world-gates",
    "note": "The close-after-wait behaviour is tested with overridden waits; the 5 s default in RULES is not pinned by any test."
@@ -17462,11 +17462,6 @@
    "id": "R17-05",
    "owner": "world-gates",
    "note": "Default 4, refusal of 0 and acceptance of 1 are tested; refusal above 4 is not."
-  },
-  {
-   "id": "R17-14",
-   "owner": "world-ux",
-   "note": "The toggle is stored and defaults on, but nothing on the screen plays or mutes any sound by it."
   },
   {
    "id": "R18-03",

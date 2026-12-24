@@ -4,11 +4,12 @@ import { ArrowDown, Check, ChevronUp, Copy, X } from "lucide-react";
 import { useUi } from "../i18n";
 import { cn } from "../utils";
 import { Tip } from "../tip";
+import { TipLabel } from "../kbd";
 import { useCopy } from "./use-copy";
 
-export function IconButton({ label, onClick, children, active, disabled, tone, className }: { label: string; onClick: () => void; children: ReactNode; active?: boolean; disabled?: boolean; tone?: "danger"; className?: string }) {
+export function IconButton({ label, onClick, children, active, disabled, tone, className, keys }: { label: string; onClick: () => void; children: ReactNode; active?: boolean; disabled?: boolean; tone?: "danger"; className?: string; keys?: string[] }) {
   return (
-    <Tip content={label}>
+    <Tip content={keys?.length ? <TipLabel label={label} keys={keys} /> : label}>
       <button
         type="button"
         onClick={onClick}
