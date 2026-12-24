@@ -141,6 +141,8 @@ pub struct Rules {
     pub cli_probe_ms: u64,
     pub tls_handshake_ms: u64,
     pub tls_backlog: usize,
+    pub header_read_ms: u64,
+    pub connections_max: usize,
     pub stream_idle_ms: u64,
     pub stream_open_ms: u64,
     pub connect_ms: u64,
@@ -328,6 +330,8 @@ pub const RULES: Rules = Rules {
     cli_probe_ms: 1_000,
     tls_handshake_ms: 10_000,
     tls_backlog: 64,
+    header_read_ms: 15_000,
+    connections_max: 512,
     stream_idle_ms: 60_000,
     stream_open_ms: 120_000,
     connect_ms: 10_000,
@@ -617,6 +621,7 @@ const _: () = {
     assert!(RULES.leisure_same_room_permille < RULES.leisure_recent_room_permille && RULES.leisure_recent_room_permille < 1000);
     assert!(RULES.leisure_repeat_window < LEISURE_MS.len() && RULES.leisure_rooms_window > 0);
     assert!(RULES.stream_idle_ms > RULES.mcp_keep_alive_ms && RULES.links_reload_ms > 0 && RULES.tls_backlog > 0);
+    assert!(RULES.header_read_ms > 0 && RULES.connections_max > RULES.tls_backlog);
     assert!(
         RULES.stream_open_ms >= RULES.stream_idle_ms
             && RULES.connect_ms > 0

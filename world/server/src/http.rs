@@ -641,16 +641,63 @@ pub async fn serve_tls_until<F>(
 where
     F: std::future::Future<Output = ()> + Send + 'static,
 {
-    use axum::serve::ListenerExt;
     let addr = listener.local_addr()?;
-    let tls = TlsListener::new(listener, acceptor, app.rules.tls_handshake_ms, app.rules.tls_backlog)?.tap_io(|_| {});
+    let tls = TlsListener::new(listener, acceptor, app.rules.tls_handshake_ms, app.rules.tls_backlog)?;
+    let rules = app.rules;
     let router = start(Arc::clone(&app), addr, true).layer(axum::Extension(crate::setup::Listen(addr)));
-    let served = tokio::spawn(async move {
-        let _ = axum::serve(tls, router.into_make_service_with_connect_info::<SocketAddr>())
-            .with_graceful_shutdown(stop)
-            .await;
-    });
-    Ok((addr, served))
+    Ok((addr, tokio::spawn(run(tls, router, rules, stop))))
+}
+
+async fn run<L, F>(mut listener: L, router: Router, rules: crate::rules::Rules, stop: F)
+where
+    L: axum::serve::Listener<Addr = SocketAddr>,
+    F: std::future::Future<Output = ()> + Send + 'static,
+{
+    use hyper_util::rt::{TokioIo, TokioTimer};
+    let mut builder = hyper::server::conn::http1::Builder::new();
+    builder
+        .timer(TokioTimer::new())
+        .header_read_timeout(Duration::from_millis(rules.header_read_ms));
+    let room = Arc::new(tokio::sync::Semaphore::new(rules.connections_max));
+    let (closing, closed) = tokio::sync::watch::channel(false);
+    let mut open = tokio::task::JoinSet::new();
+    let mut stop = std::pin::pin!(stop);
+    loop {
+        let (io, peer) = tokio::select! {
+            accepted = listener.accept() => accepted,
+            _ = &mut stop => break,
+        };
+        while open.try_join_next().is_some() {}
+        let Ok(seat) = Arc::clone(&room).try_acquire_owned() else {
+            drop(io);
+            continue;
+        };
+        let router = router.clone();
+        let service = hyper::service::service_fn(move |mut request: hyper::Request<hyper::body::Incoming>| {
+            request.extensions_mut().insert(ConnectInfo(peer));
+            let mut router = router.clone();
+            async move { tower_service::Service::call(&mut router, request.map(axum::body::Body::new)).await }
+        });
+        let connection = builder.serve_connection(TokioIo::new(io), service).with_upgrades();
+        let mut closed = closed.clone();
+        open.spawn(async move {
+            let mut connection = std::pin::pin!(connection);
+            let shut = async move {
+                let _ = closed.wait_for(|c| *c).await.map(|_| ());
+            };
+            tokio::select! {
+                _ = connection.as_mut() => {}
+                _ = shut => {
+                    connection.as_mut().graceful_shutdown();
+                    let _ = connection.await;
+                }
+            }
+            drop(seat);
+        });
+    }
+    drop(listener);
+    let _ = closing.send(true);
+    while open.join_next().await.is_some() {}
 }
 
 fn start(app: Arc<App>, addr: SocketAddr, tls: bool) -> Router {
@@ -675,11 +722,7 @@ where
     F: std::future::Future<Output = ()> + Send + 'static,
 {
     let addr = listener.local_addr()?;
+    let rules = app.rules;
     let router = start(app, addr, false).layer(axum::Extension(crate::setup::Listen(addr))).merge(screen);
-    let served = tokio::spawn(async move {
-        let _ = axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>())
-            .with_graceful_shutdown(stop)
-            .await;
-    });
-    Ok((addr, served))
+    Ok((addr, tokio::spawn(run(listener, router, rules, stop))))
 }
