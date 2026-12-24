@@ -15,6 +15,7 @@ import { SelectionAsk } from "./selection-ask";
 import type { ArtifactPanel } from "./use-artifact-panel";
 import { shortcutLabel } from "@/lib/platform";
 import { BlockSkeleton, Delayed } from "@/components/ui/skeleton";
+import { useRoomBelow } from "@/components/ui/floating-layer";
 
 const FORMATS: Partial<Record<ArtifactKind, string[]>> = { slides: ["pptx", "md"], sheet: ["xlsx", "csv"] };
 
@@ -22,6 +23,7 @@ function ExportButton({ kind, onExport }: { kind: ArtifactKind; onExport: (forma
   const L = t.chat.artifacts;
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const room = useRoomBelow(ref, open);
   const formats = FORMATS[kind];
   useEffect(() => {
     if (!open) return;
@@ -44,7 +46,7 @@ function ExportButton({ kind, onExport }: { kind: ArtifactKind; onExport: (forma
         <Download className="size-3.5" />
       </IconButton>
       {open && (
-        <div role="menu" aria-label={L.download} className="absolute top-full right-0 z-30 mt-1 w-56 overflow-hidden rounded-lg bg-popover p-1 shadow-lg ring-1 ring-border" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
+        <div role="menu" aria-label={L.download} style={{ maxHeight: room }} className="absolute top-full right-0 z-30 mt-1 w-56 overflow-y-auto overscroll-contain scrollbar-thin rounded-lg bg-popover p-1 shadow-lg ring-1 ring-border" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
           {formats.map((format) => (
             <button
               key={format}

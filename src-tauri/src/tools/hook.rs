@@ -905,7 +905,7 @@ pub fn approval(profile: &str, request: &super::approval::Request) {
         "denied" => "denied",
         _ => "cancelled",
     };
-    let payload = event(&job, json!({ "tool": { "call_id": call_id, "name": request.tool, "input": request.detail }, "state": state }));
+    let payload = event(&job, json!({ "tool": { "call_id": call_id, "name": request.tool, "input": request.detail }, "state": state, "approval": { "id": request.id, "scope": request.scope, "suggestion": request.suggestion } }));
     deliver(profile, &job.id, &job_targets(&job, &hooks, APPROVAL, false), APPROVAL, &payload);
 }
 

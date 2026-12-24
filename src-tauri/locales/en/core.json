@@ -816,7 +816,7 @@
       "conversation_missing": "There is no such conversation, or this key may not see it.",
       "bad_tab": "tab must be own, out, in or all.",
       "busy": "Your digital clone is still answering in this conversation; wait for the answer, then write again.",
-      "approvals_note": "These wait for the person's decision in BlackShard. They can be seen here but only the person can allow or deny them, in the app.",
+      "approvals_note": "These wait for the person's decision. Only the person allows or denies them: in BlackShard, or in the app that started this work with its own key, which passes the person's answer on.",
       "question_missing": "There is no such question waiting, or this key may not see it.",
       "bad_answer": "answers needs one answer per question, each with choices from its options or an other text.",
       "unknown_kind": "Unknown list: {kind}."
@@ -837,6 +837,7 @@
       "empty_note": "Write something for the helper first.",
       "long_note": "This note is too long for a helper; shorten it to {rules.helper_message_chars} characters.",
       "bad_status": "status must be open, in_progress, done or cancelled.",
+      "bad_choice": "choice must be deny, once, session or always.",
       "bad_since": "since must be a time in milliseconds since 1970.",
       "bad_mode": "mode must be both, chat or files.",
       "since_files": "Going back by time only restores files; send mode files, or go back from a message with message_id.",

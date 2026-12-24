@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { OUTFITS, PROPORTIONS, lookFor, type HairStyle, type Look, type Proportions } from "./outfit";
 
 export const JOINTS = [
@@ -108,13 +109,16 @@ export const PALETTE = {
 export const BLOCK: Proportions = PROPORTIONS.male;
 
 export const HAIR = {
-  bob: { len: 0.27, side: 0.04, back: 0.065, fringe: 0.05, sweep: 0.05, tip: 0.05 },
-  long: { over: 0.01, lift: 0.012, crown: 0.062, round: 0.026, part: 0.016, back: 0.06, nape: 0.36, low: 0.04, taper: 0.03, down: 0.13, side: 0.036, lock: 0.04, end: 0.05, fringe: 0.052, sweep: 0.062, strands: [0.014, 0.03, 0.006, 0.026] },
+  short: { over: 0.016, crown: 0.06, lift: 0.026, round: 0.034, shell: 0.009, inset: 0.03, nape: 0.47, ear: 0.004, temple: 0.012, burn: { out: 0.008, low: -0.03, front: 0.07, back: 0.04 }, fringe: { w: 0.7, x: -0.03, top: 0.025, low: 0.075, back: 0.03, ahead: 0.01 } },
+  bob: { over: 0.024, crown: 0.06, lift: 0.022, round: 0.03, back: 0.03, side: 0.03, inset: 0.03, below: 0.012, temple: 0.016, tip: { low: 0.012, high: 0.05, front: 0.075, ahead: 0.014 }, fringe: [{ w: 0.56, x: -0.05, top: 0.02, low: 0.07, back: 0.026, ahead: 0.01 }, { w: 0.3, x: 0.083, top: 0.0175, low: 0.0525, back: 0.026, ahead: 0.006 }] },
+  long: { over: 0.02, crown: 0.064, lift: 0.014, round: 0.026, part: 0.016, sweep: 0.6, back: 0.05, side: 0.03, inset: 0.03, below: 0.012, jaw: 0.012, temple: 0.05, lock: { low: 0.04, top: 0.04, front: 0.064, ahead: 0.016 }, pivot: 0.02, hang: 0.012, taper: 0.01, depth: 0.045, down: 0.13, end: 0.05, strands: [0.014, 0.03, 0.006, 0.026], fringe: [{ w: 1.07, x: 0, top: 0.01, low: 0.062, back: 0.024, ahead: 0.016 }, { w: 0.46, x: -0.062, top: 0.012, low: 0.07, back: 0.022, ahead: 0.018 }] },
+  tail: { w: 0.07, h: 0.16, d: 0.07, tie: 0.03, y: 0.06, taper: 0.85 },
   brow: { w: 0.046, h: 0.009, tilt: 0.16 },
   open: { w: 0.064, inset: 0.002, lap: 0.03 },
   lash: { w: 0.016, h: 0.01, out: 0.022, up: 0.026 },
-  tail: { w: 0.07, h: 0.16, d: 0.07, tie: 0.03 },
 };
+
+export const EAR = { w: 0.022, h: 0.05, d: 0.04, out: 0.008, y: -0.005, z: -0.01 };
 
 export const FLUSH = /^body\.(eye|brow|lash|nose|mouth|ear|top\.inner|jacket\.band|chest\.panel|cuff)/;
 
@@ -130,7 +134,7 @@ export type Rig = {
   setLids?(closed: number): void;
 };
 
-export const HANG = { parts: ["body.hair.back", "body.hair.ends", "body.hair.side", "body.hair.tip", "body.hair.tail", "body.hair.tie"], drop: 0.03, max: 1.1, back: 0, follow: 0.85 };
+export const HANG = { max: 1.1, back: 0, follow: 0.85 };
 
 const boxes = new Map<string, THREE.BufferGeometry>();
 
@@ -153,53 +157,89 @@ function block(parent: THREE.Object3D, w: number, h: number, d: number, mat: THR
   return m;
 }
 
-function hairBlocks(head: THREE.Object3D, style: HairStyle, B: Proportions, hair: THREE.Material, front: number): void {
+export type HairSlab = [number, number, number, number, number, number, number];
+
+export type HairShape = { shell: HairSlab[]; drape: HairSlab[]; pivot: [number, number, number] };
+
+type Fringe = { w: number; x: number; top: number; low: number; back: number; ahead: number };
+
+export function hairShape(style: HairStyle, B: Proportions): HairShape {
   const H = B.head;
   const top = H.y + H.h / 2;
+  const bot = H.y - H.h / 2;
+  const back = H.z - H.d / 2;
+  const front = H.z + H.d / 2;
+  const hw = H.w / 2;
+  const ear = H.y + EAR.y + EAR.h / 2;
+  const shell: HairSlab[] = [];
+  const drape: HairSlab[] = [];
+  let pivot: [number, number, number] = [0, top, back];
+  const both = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, r: number) => shell.push([x0, y0, z0, x1, y1, z1, r], [-x1, y0, z0, -x0, y1, z1, r]);
+  const fringe = (f: Fringe, r: number) => shell.push([f.x - (f.w * H.w) / 2, top - f.low, front - f.back, f.x + (f.w * H.w) / 2, top - f.top, front + f.ahead, r]);
   if (style === "long") {
     const L = HAIR.long;
-    const skull = H.z - H.d / 2;
-    const nape = H.y - H.h * L.nape;
-    const bottom = H.y - H.h / 2 - L.down;
-    block(head, H.w + L.over * 2, L.crown, H.d + L.over * 2, hair, 0, top + L.lift - L.crown / 2, H.z - 0.004, "body.hair.cap", L.round);
-    const sweepW = (H.w + L.over * 2) * 0.6;
-    block(head, sweepW, L.part, H.d * 0.9, hair, -(H.w + L.over * 2) / 2 + sweepW / 2 + 0.006, top + L.lift + L.part / 2 - 0.004, H.z + 0.006, "body.hair.sweep", 0.008);
-    block(head, H.w + L.over * 2, top - nape, L.back, hair, 0, (top + nape) / 2 - 0.004, skull - L.back / 2 + 0.01, "body.hair.back", 0.026);
-    const lowW = H.w - L.taper;
-    block(head, lowW, nape - bottom, L.low, hair, 0, (nape + bottom) / 2 + 0.002, skull - L.low / 2 + 0.02, "body.hair.lower", 0.022);
-    const strand = lowW / L.strands.length;
+    shell.push([-(hw + L.over), top + L.lift - L.crown, back - L.over, hw + L.over, top + L.lift, front + L.over - L.fringe[0].ahead, L.round]);
+    const sweep = (H.w + L.over * 2) * L.sweep;
+    const sx = -(hw + L.over) + 0.006;
+    shell.push([sx, top + L.lift - 0.004, H.z + 0.006 - H.d * 0.45, sx + sweep, top + L.lift + L.part - 0.004, H.z + 0.006 + H.d * 0.45, 0.008]);
+    shell.push([-(hw + L.side), bot - L.below, back - L.back, hw + L.side, top - L.inset, back + L.inset, L.round]);
+    both(hw - L.inset, hw + L.side, bot + L.jaw, top - L.inset, back - L.back, front - L.temple, 0.016);
+    both(hw - L.inset, hw + L.side, bot - L.lock.low, top - L.lock.top, front - L.lock.front, front - L.lock.ahead, 0.016);
+    for (const f of L.fringe) fringe(f, 0.014);
+    pivot = [0, bot + L.pivot, back - L.depth / 2];
+    const lw = hw + L.side - L.taper;
+    const low = bot - L.down;
+    drape.push([-lw, low, back - L.depth, lw, bot + L.pivot + L.hang, back, 0.022]);
+    const strand = (lw * 2) / L.strands.length;
     L.strands.forEach((drop, i) => {
-      block(head, strand - 0.006, L.end + drop, L.low - 0.008, hair, -lowW / 2 + strand * (i + 0.5), bottom - drop / 2 + 0.004, skull - L.low / 2 + 0.024, "body.hair.ends", 0.016);
+      const x0 = -lw + strand * i + 0.003;
+      drape.push([x0, low - drop - L.end / 2 + 0.004, back - L.depth + 0.004, x0 + strand - 0.006, low + L.end / 2 + 0.004, back - 0.004, 0.016]);
     });
-    const jaw = H.y - H.h / 2 + 0.012;
-    for (const sx of [-1, 1]) {
-      block(head, L.side, top - jaw - 0.02, H.d * 0.66, hair, sx * (H.w / 2 + L.side / 2 - 0.004), (top + jaw) / 2 - 0.01, H.z - 0.055, "body.hair.side", 0.016);
-      const lockBottom = H.y - H.h / 2 - L.lock;
-      block(head, L.side, top - 0.04 - lockBottom, 0.06, hair, sx * (H.w / 2 + L.side / 2 - 0.004), (top - 0.04 + lockBottom) / 2, front - 0.048, "body.hair.lock", 0.016);
-    }
-    block(head, H.w + L.over * 2, L.fringe, 0.04, hair, 0, top - 0.036, front - 0.004, "body.hair.fringe", 0.014);
-    block(head, H.w * 0.46, L.fringe + 0.012, 0.042, hair, -L.sweep, top - 0.044, front - 0.001, "body.hair.fringe", 0.014);
-    return;
+    return { shell, drape, pivot };
   }
   if (style === "bob") {
-    const L = HAIR.bob;
-    block(head, H.w + B.hair.over * 2, L.len + 0.06, L.back, hair, 0, top - (L.len + 0.06) / 2 + 0.01, H.z - H.d / 2 + L.back / 2 - B.hair.over, "body.hair.back", 0.02);
-    for (const sx of [-1, 1]) {
-      block(head, L.side, L.len, H.d * 0.8, hair, sx * (H.w / 2 + L.side / 2 - 0.004), top - L.len / 2 - 0.02, H.z - 0.025, "body.hair.side", 0.014);
-      block(head, L.side, L.tip, H.d * 0.3, hair, sx * (H.w / 2 + L.side / 2 - 0.004), top - L.len - 0.02 + L.tip / 2, H.z + H.d * 0.28, "body.hair.tip", 0.012);
-    }
-    block(head, H.w * 0.56, L.fringe, 0.036, hair, -L.sweep, top - 0.045, front - 0.008, "body.hair.fringe", 0.012);
-    block(head, H.w * 0.3, L.fringe * 0.7, 0.032, hair, H.w * 0.3, top - 0.035, front - 0.01, "body.hair.fringe", 0.01);
-    return;
+    const O = HAIR.bob;
+    shell.push([-(hw + O.over), top - O.crown, back - O.over, hw + O.over, top + O.lift, front + O.over, O.round]);
+    shell.push([-(hw + O.side), bot - O.below, back - O.back, hw + O.side, top - O.inset, back + O.inset, 0.02]);
+    both(hw - O.inset, hw + O.side, bot - O.below, top - O.inset, back - O.back, front - O.temple, 0.014);
+    both(hw - O.inset, hw + O.side, bot - O.tip.low, bot + O.tip.high, front - O.tip.front, front - O.tip.ahead, 0.012);
+    for (const f of O.fringe) fringe(f, 0.012);
+    return { shell, drape, pivot };
   }
-  block(head, H.w + B.hair.over * 2, H.h * 0.62, B.hair.back, hair, 0, H.y + H.h * 0.14, H.z - H.d / 2 + B.hair.back / 2 - B.hair.over, "body.hair.back", 0.02);
-  block(head, H.w * 0.7, B.hair.fringe, 0.04, hair, -0.03, top - 0.05, front - 0.01, "body.hair.fringe", 0.012);
-  for (const sx of [-1, 1]) block(head, 0.024, 0.085, H.d * 0.5, hair, sx * (H.w / 2 + 0.004), H.y + 0.06, H.z - 0.04, "body.hair.side", 0.01);
+  const S = HAIR.short;
+  const nape = H.y - H.h * S.nape;
+  shell.push([-(hw + S.over), top - S.crown, back - S.over, hw + S.over, top + S.lift, front + S.over, S.round]);
+  shell.push([-(hw + S.shell), nape, back - S.shell, hw + S.shell, top - S.inset, back + S.inset, 0.016]);
+  both(hw - S.inset, hw + S.shell, ear - S.ear, top - S.inset, back - S.shell, front - S.temple, 0.012);
+  both(hw - S.inset, hw + S.burn.out, H.y + S.burn.low, ear, front - S.burn.front, front - S.burn.back, 0.01);
+  fringe(S.fringe, 0.012);
   if (style === "ponytail") {
     const T = HAIR.tail;
-    block(head, T.w, T.tie, T.d, hair, 0, H.y + 0.06, H.z - H.d / 2 - B.hair.over - T.d / 2 + 0.01, "body.hair.tie", 0.01);
-    block(head, T.w * 0.85, T.h, T.d * 0.85, hair, 0, H.y + 0.06 - T.h / 2, H.z - H.d / 2 - B.hair.over - T.d / 2 + 0.01, "body.hair.tail", 0.02);
+    const ty = H.y + T.y;
+    const tz = back - S.shell - T.d / 2 + 0.01;
+    shell.push([-T.w / 2, ty - T.tie / 2, tz - T.d / 2, T.w / 2, ty + T.tie / 2, tz + T.d / 2, 0.01]);
+    pivot = [0, ty, tz];
+    drape.push([(-T.w * T.taper) / 2, ty - T.h, tz - (T.d * T.taper) / 2, (T.w * T.taper) / 2, ty, tz + (T.d * T.taper) / 2, 0.02]);
   }
+  return { shell, drape, pivot };
+}
+
+const hairCache = new Map<string, THREE.BufferGeometry>();
+
+function hairMesh(key: string, slabs: HairSlab[], mat: THREE.Material, name: string, at: THREE.Vector3): THREE.Mesh {
+  const local = slabs.map(([x0, y0, z0, x1, y1, z1]) => [x0 - at.x, y0 - at.y, z0 - at.z, x1 - at.x, y1 - at.y, z1 - at.z]);
+  let g = hairCache.get(key);
+  if (!g) {
+    g = mergeGeometries(
+      local.map(([x0, y0, z0, x1, y1, z1], i) => softBox(x1 - x0, y1 - y0, z1 - z0, slabs[i][6]).clone().translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)),
+      false,
+    )!;
+    hairCache.set(key, g);
+  }
+  const m = new THREE.Mesh(g, mat);
+  m.name = name;
+  m.userData.boxes = local;
+  return m;
 }
 
 export function buildRig(look: Look = lookFor("male")): Rig {
@@ -265,7 +305,7 @@ export function buildRig(look: Look = lookFor("male")): Rig {
   }
   block(j.chest, B.chest.w, B.chest.h, B.chest.d, suit, 0, B.chest.y, 0, "body.chest");
   if (O.top.panel) block(j.chest, B.chest.w * 0.5, B.chest.h * 0.55, 0.01, suitLight, 0, B.chest.y + 0.02, B.chest.d / 2 + 0.001, "body.chest.panel", 0.004);
-  block(j.chest, B.collar.w, B.collar.h, B.collar.d, accent, 0, B.collar.y, 0, "body.collar", 0.01);
+  block(j.chest, B.collar.w, B.collar.h, B.collar.d, suitJoint, 0, B.collar.y, 0, "body.collar", 0.01);
   block(j.neck, B.neck.w, B.neck.h, B.neck.w, skinShade, 0, B.neck.y, 0, "body.neck", 0.012);
 
   const H = B.head;
@@ -273,16 +313,14 @@ export function buildRig(look: Look = lookFor("male")): Rig {
   const brows: THREE.Mesh[] = [];
   block(j.head, H.w, H.h, H.d, skin, 0, H.y, H.z, "body.head", 0.03);
   const front = H.z + H.d / 2;
-  if (O.hair.style !== "long") block(j.head, H.w + B.hair.over * 2, 0.085, H.d + B.hair.over * 2, hair, 0, H.y + H.h / 2 - 0.016, H.z, "body.hair.cap", 0.034);
-  hairBlocks(j.head, O.hair.style, B, hair, front);
+  const shape = hairShape(O.hair.style, B);
+  const key = `${look.body}:${O.hair.style}`;
+  j.head.add(hairMesh(`${key}:shell`, shape.shell, hair, "body.hair", new THREE.Vector3()));
   const hang = new THREE.Group();
   hang.name = "body.hair.hang";
-  hang.position.set(0, H.y + H.h / 2 - HANG.drop, H.z - H.d / 2);
+  hang.position.set(...shape.pivot);
   j.head.add(hang);
-  for (const m of j.head.children.filter((c) => HANG.parts.includes(c.name))) {
-    m.position.sub(hang.position);
-    hang.add(m);
-  }
+  if (shape.drape.length) hang.add(hairMesh(`${key}:drape`, shape.drape, hair, "body.hair.drape", hang.position));
   const lids: THREE.Object3D[] = [];
   for (const sx of [-1, 1]) {
     const lid = new THREE.Group();
@@ -300,7 +338,7 @@ export function buildRig(look: Look = lookFor("male")): Rig {
     if (soft) brow.rotation.z = -sx * HAIR.brow.tilt;
     brows.push(brow);
     if (O.face.lashes) block(j.head, HAIR.lash.w, HAIR.lash.h, 0.012, eye, sx * (EYE.x + HAIR.lash.out), H.y + EYE.y + HAIR.lash.up, front + 0.006, "body.lash", 0.003);
-    block(j.head, 0.022, 0.05, 0.04, skinShade, sx * (H.w / 2 + 0.008), H.y - 0.005, H.z - 0.01, "body.ear", 0.008);
+    block(j.head, EAR.w, EAR.h, EAR.d, skinShade, sx * (H.w / 2 + EAR.out), H.y + EAR.y, H.z + EAR.z, "body.ear", 0.008);
   }
   block(j.head, 0.026, 0.026, 0.02, skinShade, 0, H.y - 0.025, front + 0.006, "body.nose", 0.008);
   block(j.head, 0.06, 0.014, 0.01, mouth, 0, H.y - 0.068, front + 0.002, "body.mouth", 0.005);

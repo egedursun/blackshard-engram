@@ -8,7 +8,7 @@ import { buildRig } from "../src/character/rig";
 import { BODIES, lookFor } from "../src/character/outfit";
 import { buildTypewriter } from "../src/items/typewriter";
 import { typewriter } from "../src/layout";
-import { intersects, meshes, obbOf, solids } from "./obb";
+import { intersects, meshes, partsOf, solids } from "./obb";
 
 const opts = { reducedMotion: false };
 const tl = timeline(opts);
@@ -35,9 +35,9 @@ describe.each(BODIES)("%s body against the typewriter set", (kind) => {
       set(evaluate(t, opts));
       const propBoxes = props.map((p) => ({ name: p.name, boxes: p.obbs() }));
       for (const m of body) {
-        const o = obbOf(m);
+        const parts = partsOf(m);
         for (const p of propBoxes) {
-          if (p.boxes.some((b) => intersects(o, b))) {
+          if (p.boxes.some((b) => parts.some((o) => intersects(o, b)))) {
             const key = `${m.parent?.name}/${p.name}`;
             if (!hits.has(key)) hits.set(key, t);
           }

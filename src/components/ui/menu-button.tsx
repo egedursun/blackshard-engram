@@ -15,6 +15,7 @@ export interface MenuItem {
 
 const GAP = 4;
 const WIDTH = 224;
+const MAX_HEIGHT = 288;
 
 export function MenuButton({ label, title, items, children, align = "end", disabled, className }: { label: string; title?: string; items: MenuItem[]; children: ReactNode; align?: "start" | "end"; disabled?: boolean; className?: string }) {
   const floating = useFloatingContainer();
@@ -22,16 +23,19 @@ export function MenuButton({ label, title, items, children, align = "end", disab
   const menu = useRef<HTMLDivElement>(null);
   const menuId = useId();
   const [open, setOpen] = useState(false);
-  const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
+  const [position, setPosition] = useState<{ top: number; left: number; maxHeight: number } | null>(null);
 
   const place = useCallback(() => {
     const rect = trigger.current?.getBoundingClientRect();
     if (!rect) return;
-    const height = menu.current?.offsetHeight ?? 200;
-    const below = window.innerHeight - rect.bottom - GAP;
-    const top = below >= height || rect.top < height ? rect.bottom + GAP : rect.top - GAP - height;
+    const height = Math.min(menu.current?.scrollHeight ?? 200, MAX_HEIGHT);
+    const below = window.innerHeight - rect.bottom - GAP * 2;
+    const above = rect.top - GAP * 2;
+    const down = below >= height || below >= above;
+    const maxHeight = Math.max(0, Math.min(MAX_HEIGHT, down ? below : above));
+    const top = down ? rect.bottom + GAP : rect.top - GAP - Math.min(height, maxHeight);
     const preferred = align === "end" ? rect.right - WIDTH : rect.left;
-    setPosition({ top: Math.max(GAP, top), left: Math.min(Math.max(GAP, preferred), window.innerWidth - WIDTH - GAP) });
+    setPosition({ top: Math.max(GAP, top), left: Math.min(Math.max(GAP, preferred), window.innerWidth - WIDTH - GAP), maxHeight });
   }, [align]);
 
   useLayoutEffect(() => {
@@ -100,8 +104,8 @@ export function MenuButton({ label, title, items, children, align = "end", disab
             role="menu"
             aria-label={label}
             onKeyDown={onKeyDown}
-            style={position ? { top: position.top, left: position.left, width: WIDTH } : { visibility: "hidden", width: WIDTH }}
-            className="fixed z-[160] max-h-72 overflow-y-auto rounded-xl bg-popover p-1 shadow-[0_18px_40px_-18px_rgb(0_0_0/0.8)] ring-1 ring-border/70 scrollbar-thin"
+            style={position ? { top: position.top, left: position.left, width: WIDTH, maxHeight: position.maxHeight } : { visibility: "hidden", width: WIDTH }}
+            className="fixed z-[160] max-h-72 overflow-y-auto overscroll-contain rounded-xl bg-popover p-1 shadow-[0_18px_40px_-18px_rgb(0_0_0/0.8)] ring-1 ring-border/70 scrollbar-thin"
           >
             {items.map((item) => (
               <button

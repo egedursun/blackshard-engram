@@ -572,11 +572,25 @@ const previewSearchPeople = (page: number) => {
   }));
 };
 const previewCard = (who: string, lines: string[]) => `## Kimlik ve Konuşma Biçimi\n\n### Kimlik\n\n- **Adlar ve doğum:** Adın ${who}.\n- **Diller:** Türkçe ve İngilizce konuşursun.\n\n## Meslek, İş ve Eğitim\n\n### Şu anki iş\n\n${lines.map((l) => `- ${l}`).join("\n")}\n\n## Teknoloji ve Araçlar\n\n- **Cihazlar ve teknoloji:** Linux masaüstü, Neovim ve kendi derlediğin araç zinciri.\n\n## Değerler\n\n- **Temel değerler:** Açıklık, sabır ve işi kökünden anlamak.`;
+const previewManySpecters = (() => {
+  const query = new URLSearchParams(window.location.search);
+  const count = Math.min(24, Math.max(0, Number(query.get("talkSpecters")) || 0));
+  const en = query.get("lang") === "en";
+  const topics = en
+    ? [["Compiler mentoring", "For engineers new to compilers; knows how to read LLVM passes, write the first optimisation and get a patch through review."], ["Career talks", "Ten years of choices between startups and large teams, promotions, changing fields and negotiating an offer without burning bridges."], ["Code review", "Reads your pull request the way a senior reviewer would: naming, tests, edge cases and the change you did not mean to make."], ["Rust embedded", "Writes firmware in Rust for small boards, keeps an open source RTOS alive and explains ownership without the jargon."], ["Systems design", "Talks through queues, caches and back pressure, and where a design will crack first when traffic doubles overnight."], ["Interview practice", "Runs mock interviews for systems and compiler roles, then tells you plainly what to fix before the real one."]]
+    : [["Derleyici mentorluğu", "Derleyiciye yeni başlayan mühendisler için; LLVM geçişlerini okumayı, ilk optimizasyonu yazmayı ve yamayı incelemeden geçirmeyi bilir."], ["Kariyer sohbeti", "Girişimler ve büyük ekipler arasında on yıllık seçimler, terfiler, alan değiştirmek ve teklif pazarlığını köprüleri yakmadan yapmak."], ["Kod incelemesi", "Pull request'ini kıdemli bir inceleyici gibi okur: adlandırma, testler, uç durumlar ve istemeden yaptığın değişiklik."], ["Gömülü Rust", "Küçük kartlar için Rust ile yazılım yazar, açık kaynak bir RTOS'u ayakta tutar ve sahipliği jargon olmadan anlatır."], ["Sistem tasarımı", "Kuyrukları, önbellekleri ve geri basıncı konuşur; trafik bir gecede iki katına çıkınca tasarımın önce nereden çatlayacağını söyler."], ["Mülakat provası", "Sistem ve derleyici rolleri için deneme mülakatı yapar, gerçeğinden önce neyi düzeltmen gerektiğini açıkça söyler."]];
+  return Array.from({ length: count }, (_, i) => {
+    const [name, description] = topics[i % topics.length];
+    const round = Math.floor(i / topics.length);
+    return { id: `many-${i}`, kind: "custom", name: round ? `${name} ${round + 1}` : name, description, price_per_reply_credits: (i % 4) * 0.5, model: "claude-opus-5-5", workspace: i % 3 === 0, prestige: i % 3 === 1 ? ("new" as const) : { score: 4.9 - (i % 5) * 0.1, raters: 40 + i * 7 }, online: i % 2 === 0, card: previewCard("Deniz Kaya", [`**${name}:** ${description}`]) };
+  });
+})();
 const previewInspected = {
   people: [
     { id: "00".repeat(16), found: true, name: "Deniz Kaya", specters: [
       { id: "expert", kind: "expert", name: null, price_per_reply_credits: 2, model: "claude-opus-5-5", workspace: true, prestige: { score: 4.8, raters: 214 }, online: true, card: previewCard("Deniz Kaya", ["**Şu anki iş:** Derleyici optimizasyonları üzerine çalışan bir yazılım mühendisisin; LLVM'e katkı veriyorsun.", "**Güncel projeler:** Döngü vektörleştirme için yeni bir geçiş yazıyorsun."]) },
       { id: "c1", kind: "custom", name: "Mentorluk", description: "Yazılıma yeni başlayanlar ve genç mühendisler için; kod incelemesi, kariyer seçimleri ve ilk ekip deneyimleri konusunda on yıllık birikimimi bilir.", price_per_reply_credits: 0.5, model: "claude-opus-5-5", workspace: false, prestige: "new", online: true, card: previewCard("Deniz Kaya", ["**Mentorluk:** Yeni başlayan mühendislere kod incelemesi ve kariyer konusunda yol gösterirsin."]) },
+      ...previewManySpecters,
     ] },
     { id: "01".repeat(16), found: true, name: "Mert Aydın", specters: [
       { id: "expert", kind: "expert", name: null, price_per_reply_credits: 0, model: null, workspace: false, prestige: "new", online: false, card: previewCard("Mert Aydın", ["**Şu anki iş:** Rust ile gömülü sistemler geliştiriyorsun; açık kaynak bir RTOS'un bakımcısısın."]) },

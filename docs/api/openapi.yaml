@@ -73,7 +73,7 @@ tags:
   - name: Updates
     description: "The app's own updates: the current state, checking on request, restarting into a downloaded version once no long job is running, and leaving it to install when the app closes."
   - name: HTTP API
-    description: "The OpenAI-compatible API's BlackShard endpoints: the live event feed, talking to the clone in its chats, approvals (read-only), questions, writing first and state. Described in docs/en/http-api.md."
+    description: "The OpenAI-compatible API's BlackShard endpoints: the live event feed, talking to the clone in its chats, approvals, questions, writing first and state. Described in docs/en/http-api.md."
 paths:
   "/active_profile":
     post:
@@ -12066,7 +12066,7 @@ paths:
       tags:
         - HTTP API
       operationId: http_approvals
-      summary: "What waits for the person's approval (read-only)"
+      summary: "What waits for the person's approval"
       servers:
         - url: "http://127.0.0.1:7731"
           description: "The profile's local API & MCP server (Chat settings → API & MCP)"
@@ -12088,6 +12088,50 @@ paths:
       responses:
         "200":
           description: "{ approvals, next_offset, note }"
+          content:
+            "application/json":
+              schema:
+                type: object
+        "401":
+          description: Missing, wrong or expired key.
+        "404":
+          description: Not found, or not visible to this key.
+  "/v1/approvals/{id}/decide":
+    post:
+      tags:
+        - HTTP API
+      operationId: http_approval_decide
+      summary: "Pass the person's answer to an approval waiting in the key's own work; only the key whose work asked can"
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              required:
+                - choice
+              properties:
+                choice:
+                  type: string
+                  enum:
+                    - deny
+                    - once
+                    - session
+                    - always
+      responses:
+        "200":
+          description: "{ decided, approval }"
           content:
             "application/json":
               schema:
