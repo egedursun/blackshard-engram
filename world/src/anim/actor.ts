@@ -282,7 +282,7 @@ export class Actor {
       const lock = m.id === "approval" && pf.phase !== "done" && (i === segs.length - 1 || (end !== null && t < end)) ? 1 : 0;
       items.push({
         id: seg.spot.id,
-        move: general ? null : m.id,
+        move: general && m.item === null ? null : m.id,
         phase: pf.phase === "done" ? "idle" : pf.phase,
         t: pf.t,
         cycle: pf.cycle,

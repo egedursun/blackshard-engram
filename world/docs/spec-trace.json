@@ -18370,7 +18370,8 @@
     "tests/gates-screen.test.ts::has every general move and every tool line of Ek B as a shared move",
     "tests/gates-screen.test.ts::drives the robot rig with the same joints as the human rig",
     "tests/gates-screen.test.ts::plays every general move on a robot exactly as on the agent",
-    "tests/gates-screen.test.ts::keeps the robot body clear and continuous through every general move but the walk and every tool move"
+    "tests/gates-screen.test.ts::keeps the robot body clear and continuous through every general move but the walk",
+    "tests/gates-screen.test.ts::keeps the robot body clear and continuous through every tool move"
    ],
    "status": "PARTIAL",
    "note": "Every general move plays on a robot exactly as on the agent and stays clear, except the walk: since #104's planted walk the robot rig's right foot jumps 0.28 m at 1.37 s (tests/anim harness, robot body)."
@@ -18761,7 +18762,7 @@
    "id": "B0-12",
    "section": "B.0",
    "quote": "şuna bir doğallık kat",
-   "text": "Natural idle moves between tools, shared by the agent and the robots (group general, enter/loop/exit, loops close on the same pose): yawn (a hand to the mouth, the shoulders rise, the eyes close and it lets go slowly, facing the camera at 3/4); look_around (a calm scan led by the eyes and head, the torso and a little of the hips following toward the nearest window, feet planted, within the neck cap); hands_in_pockets (weight on one leg, the free heel up, both hands at the hip pockets, glancing toward the nearest window); sit_brief.bench and sit_brief.sofa (walk to the stand point, sit from the pose point on the nearest bench or sofa, rest a few seconds with a glance toward the camera, stand back at the stand point). The server picks the nearest copy of the seat kind; scheduling is not part of this line.",
+   "text": "Natural idle moves between tools, shared by the agent and the robots (group general, enter/loop/exit, loops close on the same pose): yawn (a hand to the mouth, the shoulders rise, the eyes close and it lets go slowly, facing the camera at 3/4); look_around (a calm scan led by the eyes and head, the torso and a little of the hips following toward the nearest window, feet planted, within the neck cap); hands_in_pockets (weight on one leg, the free heel up, both hands at the hip pockets, glancing toward the nearest window); sit_brief.bench, sit_brief.sofa and sit_brief.window_seat (walk to the stand point, sit from the pose point on the nearest bench, sofa or window seat, the window seat swivelling out first, rest a few seconds with a glance toward the camera, stand back at the stand point). The server picks the nearest copy of the seat kind; scheduling is not part of this line.",
    "impl": [
     {
      "at": "src/anim/ekb.ts:9",
@@ -18794,6 +18795,10 @@
     {
      "at": "src/anim/kits/general.ts:705",
      "has": "id: \"sit_brief.sofa\","
+    },
+    {
+     "at": "src/anim/kits/general.ts:1",
+     "has": "id: \"sit_brief.window_seat\","
     }
    ],
    "rust": [
@@ -18805,6 +18810,7 @@
     "tests/anim/beats-general.test.ts::hands_in_pockets rests the weight on one leg, the free heel up, both hands at the hip pockets",
     "tests/anim/beats-general.test.ts::sit_brief.bench sits down from the pose point on every bench, rests a few seconds and stands back at the stand point",
     "tests/anim/beats-general.test.ts::sit_brief.sofa sits down from the pose point on the sofa, rests a few seconds and stands back at the stand point",
+    "tests/anim/beats-general.test.ts::sit_brief.window_seat swivels the window seat out, sits from the pose point, rests a few seconds and stands back at the stand point",
     "tests/anim/beats-general.test.ts::the brief sits turn the chest and the face toward the camera while resting",
     "tests/anim/suite.ts::${m.id} stays clear, continuous, on target and facing right",
     "tests/anim/snaps.test.ts::${m.id} moves without snaps, prop pops or sliding feet",
@@ -18812,7 +18818,7 @@
     "tests/gates-screen.test.ts::plays every general move on a robot exactly as on the agent"
    ],
    "status": "OK",
-   "decision": "Owner decision 2026-12-24: natural idle moves (\"şuna bir doğallık kat\"): yawn, look_around, hands_in_pockets, sit_brief.bench, sit_brief.sofa"
+   "decision": "Owner decision 2026-12-24: natural idle moves (\"şuna bir doğallık kat\"): yawn, look_around, hands_in_pockets, sit_brief.bench, sit_brief.sofa, sit_brief.window_seat"
   },
   {
    "id": "B1-01",
@@ -20255,7 +20261,8 @@
     "tests/gates-screen.test.ts::has every general move and every tool line of Ek B as a shared move",
     "tests/gates-screen.test.ts::drives the robot rig with the same joints as the human rig",
     "tests/gates-screen.test.ts::plays every tool move on a robot exactly as on the agent",
-    "tests/gates-screen.test.ts::keeps the robot body clear and continuous through every general move but the walk and every tool move"
+    "tests/gates-screen.test.ts::keeps the robot body clear and continuous through every general move but the walk",
+    "tests/gates-screen.test.ts::keeps the robot body clear and continuous through every tool move"
    ],
    "status": "OK"
   },

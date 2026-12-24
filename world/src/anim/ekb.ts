@@ -11,6 +11,7 @@ const general: [string, string | null][] = [
   ["hands_in_pockets", null],
   ["sit_brief.bench", "bench"],
   ["sit_brief.sofa", "sofa"],
+  ["sit_brief.window_seat", "window_seat"],
 ];
 
 const life: [string, string][] = [

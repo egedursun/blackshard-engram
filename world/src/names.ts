@@ -95,6 +95,7 @@ export const ACTIVITIES: Record<string, Name> = {
   hands_in_pockets: { tr: "Eller cepte", en: "Hands in pockets" },
   "sit_brief.bench": { tr: "Kısa oturma · Koridor bankı", en: "Brief sit · Bench" },
   "sit_brief.sofa": { tr: "Kısa oturma · Köşe koltuk", en: "Brief sit · Sofa" },
+  "sit_brief.window_seat": { tr: "Kısa oturma · Pencere koltuğu", en: "Brief sit · Window seat" },
   eat: { tr: "Yemek", en: "Meal" },
   drink: { tr: "Su", en: "Water" },
   sleep: { tr: "Uyku", en: "Sleep" },

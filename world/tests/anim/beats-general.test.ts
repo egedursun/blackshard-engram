@@ -117,8 +117,12 @@ describe("natural idle moves between tools (owner decision 2026-12-24) and the g
     expect(sitsAndStands("sit_brief.sofa")).toEqual([]);
   });
 
+  it("sit_brief.window_seat swivels the window seat out, sits from the pose point, rests a few seconds and stands back at the stand point", () => {
+    expect(sitsAndStands("sit_brief.window_seat")).toEqual([]);
+  });
+
   it("the brief sits turn the chest and the face toward the camera while resting", () => {
-    for (const id of ["sit_brief.bench", "sit_brief.sofa"]) {
+    for (const id of ["sit_brief.bench", "sit_brief.sofa", "sit_brief.window_seat"]) {
       const m = move(id);
       const item = copiesOf(m.item!)[0].id;
       const rest = snap(id, loopAt(id, 0.01), { item });

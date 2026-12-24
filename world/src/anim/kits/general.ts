@@ -5,7 +5,7 @@ import { blend, type Foot, type Frame } from "../frame";
 import { ANKLE } from "../ik";
 import { headingOf } from "../path";
 import { add3, angleLerp, body, bump, CAMERA_HEADING, clamp01, held, lerp3, mark, num, ramp, seated, spotOf, standing, stepBetween, vec, WALK, walkTrack, wave, type Seat } from "./kit";
-import { BENCH_MOVE, bench, seatSpot } from "./corridor/seats";
+import { BENCH_MOVE, bench, seatSpot, swivelSeat, WINDOW_MOVE, windowSeat } from "./corridor/seats";
 import { lounge } from "./salon/seating";
 import { mouth, seatedOn, sitDown, standAt, standUp } from "./salon/common";
 import { SOFA_SEAT } from "../../items/salon";
@@ -488,6 +488,7 @@ export const IDLE_MOVES = {
   pockets: { enter: 1.2, loop: 8.4, exit: 1.0 },
   bench: { enter: BENCH_MOVE.enter, loop: 4.2, exit: BENCH_MOVE.exit },
   sofa: { enter: 2.0, loop: 4.2, exit: 1.8 },
+  window: { enter: WINDOW_MOVE.enter, loop: 4.2, exit: WINDOW_MOVE.exit },
 };
 
 function wrapAngle(a: number): number {
@@ -745,6 +746,24 @@ const sitBench: MoveDef = {
   },
 };
 
+const sitWindow: MoveDef = {
+  id: "sit_brief.window_seat",
+  group: "general",
+  item: "window_seat",
+  held: null,
+  ...IDLE_MOVES.window,
+  placed: "item",
+  facing: "item",
+  exitBlend: windowSeat.exitBlend,
+  allow: windowSeat.allow,
+  frame(ctx, phase, t, info) {
+    const s = spotOf(ctx);
+    if (phase !== "loop") return windowSeat.frame(ctx, phase, t, info);
+    const seat = swivelSeat(s, 0);
+    return seatedRest(seated(seat, t), t, seatCamera(seat.x, seat.y));
+  },
+};
+
 function sofaSeat(s: Spot): Seat {
   return { x: s.pose.x, y: s.pose.y, heading: s.poseLook, height: SOFA_SEAT, feet: REST.sofaFeet };
 }
@@ -777,4 +796,4 @@ const sitSofa: MoveDef = {
   },
 };
 
-export const KITS: Kit[] = [{ kind: "general", moves: [idle, walk, stretch, think, talk, queue, approval, error, denied, stopped, engramReply, yawn, lookAround, handsInPockets, sitBench, sitSofa] }];
+export const KITS: Kit[] = [{ kind: "general", moves: [idle, walk, stretch, think, talk, queue, approval, error, denied, stopped, engramReply, yawn, lookAround, handsInPockets, sitBench, sitSofa, sitWindow] }];

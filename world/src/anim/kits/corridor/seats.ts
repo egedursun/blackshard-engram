@@ -309,7 +309,7 @@ function windowFx(live: Live) {
   const sp = spot(live.id);
   const depth = windowDepth(sp);
   return (st: FxState) => {
-    live.model.rotation.y = st.move === "window_seat" ? windowAngle(sp, st.phase, st.t, st.cut, st.stopped, st.after) : 0;
+    live.model.rotation.y = st.move === "window_seat" || st.move === "sit_brief.window_seat" ? windowAngle(sp, st.phase, st.t, st.cut, st.stopped, st.after) : 0;
     const on = st.move === "window_seat" && st.phase === "loop";
     const u = on ? lightAt(st.t) : -1;
     star.position.set(u * W.lightSpan * 0.5, W.lightY, depth);
