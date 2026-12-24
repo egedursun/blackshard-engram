@@ -1,10 +1,11 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
-import { AlertTriangle, ArrowRight, Cable, Check, CheckCircle2, CircleDashed, KeyRound, Loader2, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowRight, Cable, Check, CheckCircle2, CircleDashed, Copy, KeyRound, Loader2, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 
 import type { CheckState, ConnectionSecret, SetupChecks, SetupConnection, Text } from "../protocol";
 import { Alert } from "../ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
+import { useCopy } from "../ui/chat/use-copy";
 import { ValueRow } from "../ui/copy-value";
 import { Disclosure } from "../ui/disclosure";
 import { WorldMark } from "../ui/icons";
@@ -85,10 +86,30 @@ function ConnectionForm({ initial, submitLabel, onSubmit, onCancel, primary = fa
   );
 }
 
+export const SERVICE_NAME = "Engram World";
+
+export function blackShardConfig(secret: Pick<ConnectionSecret, "mcp_url" | "header_name" | "header_value">): string {
+  return JSON.stringify({ mcpServers: { [SERVICE_NAME]: { url: secret.mcp_url, headers: { [secret.header_name]: secret.header_value } } } }, null, 2);
+}
+
+function hidden(value: string): string {
+  const [scheme, ...rest] = value.split(" ");
+  const token = rest.length ? rest.join(" ") : scheme;
+  const shown = `${"•".repeat(10)}${token.slice(-4)}`;
+  return rest.length ? `${scheme} ${shown}` : shown;
+}
+
 export function SecretCard({ secret }: { secret: ConnectionSecret }) {
   const tr = useTr();
+  const [copied, copy, failed] = useCopy();
+  const [once, setOnce] = useState(false);
+  useEffect(() => {
+    if (copied) setOnce(true);
+  }, [copied]);
+  const config = blackShardConfig(secret);
+  const preview = blackShardConfig({ ...secret, header_value: hidden(secret.header_value) });
   return (
-    <section data-secret className="space-y-3 rounded-2xl bg-card/50 p-4 ring-1 ring-inset ring-border/70">
+    <section data-secret className="space-y-3.5 rounded-2xl bg-card/50 p-4 ring-1 ring-inset ring-border/70">
       <div className="flex items-start gap-3">
         <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-violet/12 text-brand-lavender ring-1 ring-inset ring-brand-violet/25">
           <KeyRound className="size-4" aria-hidden="true" />
@@ -98,11 +119,26 @@ export function SecretCard({ secret }: { secret: ConnectionSecret }) {
           <p className="mt-0.5 text-[12px] leading-5 text-muted-foreground">{tr("secretWhere")}</p>
         </div>
       </div>
-      <div className="space-y-1.5">
-        <ValueRow label={tr("mcpAddress")} value={secret.mcp_url} />
-        <ValueRow label={tr("headerName")} value={secret.header_name} />
-        <ValueRow label={tr("headerValue")} value={secret.header_value} secret />
-      </div>
+      <Button type="button" data-copy-config onClick={() => copy(config)} className="h-10 w-full">
+        {copied ? <Check /> : <Copy />} {tr("copyForBlackShard")}
+      </Button>
+      <p data-copy-state aria-live="polite" className={cn("-mt-1.5 text-center text-[12px] leading-5", failed ? "text-destructive" : "text-success", !once && !failed && "sr-only")}>
+        {failed ? tr("configCopyFailed") : once ? tr("configCopied") : ""}
+      </p>
+      <pre data-config-preview data-selectable aria-label={tr("configPreview")} className="overflow-x-auto rounded-xl bg-background/60 px-3.5 py-3 font-mono text-[11.5px] leading-[1.6] text-foreground/90 ring-1 ring-inset ring-border/60 scrollbar-thin">
+        <code>{preview}</code>
+      </pre>
+      <Disclosure label={tr("formTitle")} tone="muted">
+        <div data-form-fields className="space-y-2">
+          <p className="text-[12px] leading-5 text-muted-foreground">{tr("formNote")}</p>
+          <div className="space-y-1.5">
+            <ValueRow label={tr("formName")} value={SERVICE_NAME} />
+            <ValueRow label={tr("formUrl")} value={secret.mcp_url} />
+            <ValueRow label={tr("formHeader")} value={secret.header_name} />
+            <ValueRow label={tr("formValue")} value={secret.header_value} secret />
+          </div>
+        </div>
+      </Disclosure>
       <Alert tone="warning" className="px-3.5 py-2.5">
         {tr("secretOnce")}
       </Alert>
@@ -158,9 +194,14 @@ function Ago({ at }: { at: number }) {
   return <>{tr("checkedAgo", { n: Math.max(0, Math.round((now - at) / 1000)) })}</>;
 }
 
+export function signedIn(checks: SetupChecks | null): CheckState | null {
+  if (!checks) return null;
+  return checks.person === "ok" || checks.keys > 0 ? "ok" : checks.person;
+}
+
 export function done(checks: SetupChecks | null): number {
   if (!checks) return 0;
-  return [checks.api, checks.mcp, checks.hooks, checks.person].filter((s) => s === "ok").length;
+  return [checks.api, checks.mcp, checks.hooks, signedIn(checks)].filter((s) => s === "ok").length;
 }
 
 export function useChecks(id: number, address: string, enabled = true) {
@@ -198,7 +239,7 @@ export function useChecks(id: number, address: string, enabled = true) {
   return { checks, at, failed, busy, again: () => setRound((n) => n + 1) };
 }
 
-export function Checklist({ connection, mcpUrl, titled = true, live }: { connection: SetupConnection; mcpUrl: string; titled?: boolean; live?: ReturnType<typeof useChecks> }) {
+export function Checklist({ connection, titled = true, live }: { connection: SetupConnection; titled?: boolean; live?: ReturnType<typeof useChecks> }) {
   const tr = useTr();
   const own = useChecks(connection.connection_id, connection.base_url, !live);
   const { checks, at, failed, busy, again } = live ?? own;
@@ -228,7 +269,7 @@ export function Checklist({ connection, mcpUrl, titled = true, live }: { connect
       </div>
       <ol className="divide-y divide-border/60 overflow-hidden rounded-xl bg-background/40 ring-1 ring-inset ring-border/60">
         <Step n={1} state={checks?.api ?? null} title={tr("stepApi")} detail={checks?.api === "ok" ? tr("stepApiOk", { url }) : tr("stepApiFix")} more={tr("stepApiMore", { url })} />
-        <Step n={2} state={checks?.mcp ?? null} title={tr("stepMcp")} detail={checks?.mcp === "ok" ? tr("stepMcpOk") : tr("stepMcpFix")} more={tr("stepMcpMore", { mcp: mcpUrl })} />
+        <Step n={2} state={checks?.mcp ?? null} title={tr("stepMcp")} detail={checks?.mcp === "ok" ? tr("stepMcpOk") : tr("stepMcpFix")} more={tr("stepMcpMore")} />
         <Step
           n={3}
           state={checks?.hooks ?? null}
@@ -236,7 +277,7 @@ export function Checklist({ connection, mcpUrl, titled = true, live }: { connect
           detail={checks?.hooks === "ok" ? tr("stepHooksOk", { n: checks.hook_protocol }) : checks?.hook_state === "reconnect" ? tr("stepHooksReconnect") : tr("stepHooksFix")}
           more={tr("stepHooksMore")}
         />
-        <Step n={4} state={checks?.person ?? null} title={tr("stepPerson")} detail={checks?.person === "ok" ? tr("stepPersonOk") : (checks?.keys ?? 0) > 0 ? tr("stepPersonWait") : tr("stepPersonFix")} more={tr("stepPersonMore")} />
+        <Step n={4} state={signedIn(checks)} title={tr("stepPerson")} detail={signedIn(checks) === "ok" ? tr("stepPersonOk") : tr("stepPersonFix")} more={tr("stepPersonMore")} />
       </ol>
     </section>
   );
@@ -262,7 +303,7 @@ function Confirm({ open, title, body, action, tone = "destructive", onConfirm, o
   );
 }
 
-function ConnectionCard({ connection, mcpUrl, fresh, onChanged }: { connection: SetupConnection; mcpUrl: string; fresh: ConnectionSecret | null; onChanged: (secret?: ConnectionSecret) => void }) {
+function ConnectionCard({ connection, fresh, onChanged }: { connection: SetupConnection; fresh: ConnectionSecret | null; onChanged: (secret?: ConnectionSecret) => void }) {
   const c = useController();
   const tr = useTr();
   const speak = useSay();
@@ -345,7 +386,7 @@ function ConnectionCard({ connection, mcpUrl, fresh, onChanged }: { connection: 
         {open && (
           <div className="space-y-5 px-4 pb-4">
             {secret && <SecretCard secret={secret} />}
-            <Checklist connection={connection} mcpUrl={mcpUrl} titled={false} />
+            <Checklist connection={connection} titled={false} />
           </div>
         )}
       </div>
@@ -371,7 +412,7 @@ export function Connections() {
       <p className="text-[12.5px] leading-5 text-muted-foreground">{tr("connectionsHint")}</p>
       <ul className="space-y-3">
         {setup.connections.map((conn) => (
-          <ConnectionCard key={conn.connection_id} connection={conn} mcpUrl={setup.mcp_url} fresh={fresh?.connection.connection_id === conn.connection_id ? fresh : null} onChanged={changed} />
+          <ConnectionCard key={conn.connection_id} connection={conn} fresh={fresh?.connection.connection_id === conn.connection_id ? fresh : null} onChanged={changed} />
         ))}
       </ul>
       {adding ? (
@@ -429,7 +470,7 @@ function Connect({ secret, connection }: { secret: ConnectionSecret; connection:
   return (
     <div className="space-y-6">
       <SecretCard secret={secret} />
-      <Checklist connection={connection} mcpUrl={secret.mcp_url} live={live} />
+      <Checklist connection={connection} live={live} />
       <div className={cn("space-y-3 rounded-2xl p-4 ring-1 ring-inset", ready ? "bg-success/[0.06] ring-success/25" : "bg-background/30 ring-border/60")}>
         <p className="text-[12.5px] leading-5 text-foreground/85">{ready ? tr("readyToSign") : tr("notReady")}</p>
         <Button onClick={() => void c.toLogin(null)} variant={ready ? "default" : "secondary"} className="h-10 w-full">

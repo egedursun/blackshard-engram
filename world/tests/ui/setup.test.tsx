@@ -2,6 +2,7 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DEV_COMMAND } from "../../src/panel/offline";
+import { blackShardConfig, SERVICE_NAME } from "../../src/panel/setup";
 import { character } from "../../src/settings/character";
 import { ApiError, rig, SETUP, settle, snapshot, text } from "./rig";
 
@@ -32,10 +33,21 @@ describe("first run and setup", () => {
     await settle();
     expect(r.api.addConnection).toHaveBeenLastCalledWith({ name: "Ev profili", base_url: "http://127.0.0.1:7731" });
     const secret = r.$("[data-secret]")!;
-    expect(secret.textContent).toContain("http://127.0.0.1:7740/mcp");
-    expect(secret.textContent).toContain("Bearer gizli-deger-123");
+    expect(secret.querySelector("[data-config-preview]")!.textContent).toContain('"url": "http://127.0.0.1:7740/mcp"');
+    expect(secret.querySelector("[data-config-preview]")!.textContent).not.toContain("gizli-deger-123");
     expect(secret.textContent).toContain("yalnızca şimdi gösterilir");
-    expect(within(secret).getAllByRole("button", { name: "Kopyala" })).toHaveLength(3);
+    const writeText = vi.fn(async (_: string) => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    fireEvent.click(within(secret).getByRole("button", { name: "BlackShard için kopyala" }));
+    await settle();
+    expect(JSON.parse(writeText.mock.calls[0][0])).toEqual({ mcpServers: { "Engram World": { url: "http://127.0.0.1:7740/mcp", headers: { Authorization: "Bearer gizli-deger-123" } } } });
+    expect(secret.querySelector("[data-copy-state]")!.textContent).toBe("Kopyalandı. Şimdi BlackShard'a yapıştır.");
+    expect(secret.querySelector("[data-form-fields]")).toBeNull();
+    fireEvent.click(within(secret).getByRole("button", { name: /Form ile eklemek istersen/ }));
+    const form = secret.querySelector("[data-form-fields]") as HTMLElement;
+    expect(form.textContent).toContain("Bağlantı türü: Uzak sunucu; adres http ile başlar, bilgisayarında çalıştığı için bu kabul edilir.");
+    expect(form.textContent).toContain("Bearer gizli-deger-123");
+    expect(within(form).getAllByRole("button", { name: "Kopyala" })).toHaveLength(4);
     const steps = r.$$("[data-step]").map((s) => [s.getAttribute("data-step"), s.getAttribute("data-state")]);
     expect(steps).toEqual([
       ["1", "ok"],
@@ -43,13 +55,20 @@ describe("first run and setup", () => {
       ["3", "failed"],
       ["4", "waiting"],
     ]);
-    expect(r.$('[data-step="2"] [data-step-detail]')!.textContent).toBe("Bu evreni BlackShard'a araç sunucusu olarak ekle.");
+    expect(r.$$("[data-step] p:first-child").map((p) => p.textContent)).toEqual([
+      "1.Sohbet ayarları → API ve MCP'de “Sunucuyu aç”.",
+      "2.Sohbet ayarları → Araçlar → “Servis ekle”. “JSON yapıştır”a geç, kopyaladığını yapıştır, “Çözümle”ye, sonra “Kaydet”e bas.",
+      "3.Eklenen “Engram World” kartında “İş ve araç adımlarını bildir”i aç ve “Aç” ile onayla.",
+      "4.“API ve MCP” sekmesinde bir anahtar oluştur. Kendin için “Kime ait” boş kalabilir.",
+    ]);
+    expect(r.$('[data-step="2"] [data-step-detail]')!.textContent).toBe("Henüz bağlanmadı. “Kaydet”e bastıktan birkaç saniye sonra burada işaretlenir.");
     expect(r.$('[data-step="2"] [data-step-more]')).toBeNull();
     fireEvent.click(within(r.$('[data-step="2"]')!).getByRole("button", { name: /Nasıl yapılır/ }));
-    expect(r.$('[data-step="2"] [data-step-more]')!.textContent).toContain("http://127.0.0.1:7740/mcp");
+    expect(r.$('[data-step="2"] [data-step-more]')!.textContent).toContain("“Uzak sunucu”");
     expect(r.$("[data-progress]")!.textContent).toBe("1/4 hazır");
     expect(r.$('[data-step="3"]')!.textContent).toContain("İş ve araç adımlarını bildir");
-    expect(r.$('[data-step="4"]')!.textContent).toContain("Kime ait");
+    expect(r.$('[data-step="4"] [data-step-detail]')!.textContent).toContain("onu Kişiler'den seçersen ajan onu tanır ve ona kendi evrenini açar");
+    expect(document.body.textContent).not.toMatch(/kendini seç|choose yourself/);
     r.api.connections.mockResolvedValue([{ connection_id: 7, name: "Ev profili" }]);
     fireEvent.click(screen.getByRole("button", { name: /Girişe geç/ }));
     await settle();
@@ -61,18 +80,19 @@ describe("first run and setup", () => {
     const r = await rig({ signed: false, connections: [], setup: SETUP });
     r.api.addConnection.mockResolvedValueOnce(SECRET);
     r.api.checks.mockResolvedValueOnce({ connection_id: 7, api: "failed", mcp: "waiting", hooks: "waiting", hook_state: "unknown", hook_protocol: 1, person: "waiting", keys: 0 });
-    r.api.checks.mockResolvedValue({ connection_id: 7, api: "ok", mcp: "ok", hooks: "ok", hook_state: "linked", hook_protocol: 1, person: "ok", keys: 1 });
+    r.api.checks.mockResolvedValue({ connection_id: 7, api: "ok", mcp: "ok", hooks: "ok", hook_state: "linked", hook_protocol: 1, person: "waiting", keys: 1 });
     fireEvent.change(screen.getByRole("textbox", { name: "Ad" }), { target: { value: "Ev profili" } });
     fireEvent.submit(r.$("[data-connection-form]")!);
     await settle();
     expect(r.$('[data-step="1"]')!.getAttribute("data-state")).toBe("failed");
-    expect(r.$('[data-step="1"]')!.textContent).toContain("API sunucusunu aç.");
+    expect(r.$('[data-step="1"]')!.textContent).toContain("Model sekmesinden bir API modeli de seç.");
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3_100);
     });
     await settle();
     expect(r.$$("[data-step]").map((s) => s.getAttribute("data-state"))).toEqual(["ok", "ok", "ok", "ok"]);
     expect(r.$('[data-step="3"]')!.textContent).toContain("Kanca protokolü 1 uyuyor");
+    expect(r.$('[data-step="4"] [data-step-detail]')!.textContent).toBe("Bir anahtarla giriş yapıldı.");
   });
 
   it("tells a screen on another computer that connections are added on the server's computer", async () => {
@@ -212,6 +232,41 @@ describe("settings", () => {
     fireEvent.click(within(confirm).getByRole("button", { name: "Yeni gizli başlık" }));
     await settle();
     expect(r.api.newSecret).toHaveBeenCalledWith(7);
-    expect(card.querySelector("[data-secret]")!.textContent).toContain("Bearer yeni-gizli");
+    const writeText = vi.fn(async (_: string) => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    fireEvent.click(within(card.querySelector("[data-secret]") as HTMLElement).getByRole("button", { name: "BlackShard için kopyala" }));
+    await settle();
+    expect(writeText.mock.calls[0][0]).toContain('"Authorization": "Bearer yeni-gizli"');
+  });
+});
+
+type Pair = { key: string; value: string };
+
+function blackShardReads(text: string): { name: string; kind: "http" | "stdio"; url: string; headers: Pair[] }[] {
+  const root = JSON.parse(text) as Record<string, unknown>;
+  if (!root || typeof root !== "object" || Array.isArray(root)) throw new Error("not an object");
+  const isServer = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === "object" && !Array.isArray(v) && ("command" in (v as object) || "url" in (v as object) || "serverUrl" in (v as object));
+  const container = root.mcpServers ?? root.servers ?? root.mcp_servers;
+  const entries: [string, unknown][] = container && typeof container === "object" && !Array.isArray(container) ? Object.entries(container as Record<string, unknown>) : isServer(root) ? [[typeof root.name === "string" ? root.name : "", root]] : Object.entries(root).filter(([, v]) => isServer(v));
+  if (entries.length === 0) throw new Error("no server");
+  return entries.filter(([, v]) => isServer(v)).map(([name, raw]) => {
+    const s = raw as Record<string, unknown>;
+    const url = typeof s.url === "string" ? s.url : typeof s.serverUrl === "string" ? s.serverUrl : "";
+    const headers = s.headers && typeof s.headers === "object" && !Array.isArray(s.headers) ? Object.entries(s.headers as Record<string, unknown>).map(([key, v]) => ({ key, value: typeof v === "string" ? v : v == null ? "" : JSON.stringify(v) })) : [];
+    return { name: name.slice(0, 60), kind: url ? "http" : "stdio", url, headers };
+  });
+}
+
+describe("the setting copied for BlackShard", () => {
+  it("is one remote service BlackShard's “Paste JSON” reads into the form as is", () => {
+    const text = blackShardConfig(SECRET);
+    expect(text).toContain("\n  ");
+    const read = blackShardReads(text);
+    expect(read).toEqual([{ name: "Engram World", kind: "http", url: "http://127.0.0.1:7740/mcp", headers: [{ key: "Authorization", value: "Bearer gizli-deger-123" }] }]);
+    expect(SERVICE_NAME).toBe("Engram World");
+    const url = new URL(read[0].url);
+    expect(url.protocol === "https:" || (url.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname))).toBe(true);
+    expect(url.pathname).toBe("/mcp");
+    expect(/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(read[0].headers[0].key)).toBe(true);
   });
 });
