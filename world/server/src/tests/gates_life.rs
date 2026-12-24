@@ -109,6 +109,7 @@ impl Sim {
                     alive: true,
                     holder,
                     running_jobs: jobs,
+                    offset_ms: 0,
                 },
                 &mut out,
             );
