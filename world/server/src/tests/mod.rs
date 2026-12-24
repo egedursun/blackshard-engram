@@ -15,6 +15,7 @@ mod media;
 mod mirror;
 mod parity;
 mod protocol;
+mod rebinding;
 mod restart;
 mod screen;
 mod setup;
