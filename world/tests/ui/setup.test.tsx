@@ -88,11 +88,16 @@ describe("first run and setup", () => {
     expect(r.$('[data-step="1"]')!.getAttribute("data-state")).toBe("failed");
     expect(r.$('[data-step="1"] [data-step-detail]')!.textContent).toBe("http://127.0.0.1:7731 cevap vermiyor. BlackShard açık mı ve “Sunucuyu aç” açık mı bak. İkinci bir profilin adresi 7732 gibi başka bir bağlantı noktasıdır.");
     expect(r.$('[data-step="1"]')!.textContent).not.toContain("API modeli");
+    expect(r.$('[data-step="1"] [data-step-badge]')!.getAttribute("data-slot")).toBe("badge");
+    expect(r.$('[data-step="1"] [data-step-badge]')!.className).toContain("text-warning");
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3_100);
     });
     await settle();
     expect(r.$$("[data-step]").map((s) => s.getAttribute("data-state"))).toEqual(["ok", "ok", "ok", "ok"]);
+    expect(r.$$("[data-step-badge]").map((b) => b.getAttribute("data-step-badge"))).toEqual(["ok", "ok", "ok", "ok"]);
+    const bar = r.$('[data-checklist] [data-slot="progress"]')!;
+    expect([bar.getAttribute("role"), bar.getAttribute("aria-valuenow"), bar.getAttribute("aria-valuemax")]).toEqual(["progressbar", "4", "4"]);
     expect(r.$('[data-step="1"] [data-step-detail]')!.textContent).toBe("http://127.0.0.1:7731 cevap veriyor, model hazır.");
     expect(r.$('[data-step="3"] [data-step-detail]')!.textContent).toBe("BlackShard her işi ve aracı evrene bildiriyor. BlackShard ve Engram World kanca protokolü 1 ile konuşuyor.");
     expect(r.$('[data-step="4"] [data-step-detail]')!.textContent).toBe("Bir anahtarla giriş yapıldı.");

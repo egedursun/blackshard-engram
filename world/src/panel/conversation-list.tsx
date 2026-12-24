@@ -1,16 +1,16 @@
 import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { KeyRound, LogOut, Pencil, Trash2 } from "lucide-react";
+import { KeyRound, LogOut, MessagesSquare, Pencil, Trash2 } from "lucide-react";
 
 import type { ConversationView, Sort } from "../protocol";
 import { InlineError } from "../ui/inline-error";
 import { LoadError } from "../ui/load-error";
+import { EmptyState } from "../ui/empty-state";
 import { NoResults } from "../ui/no-results";
 import { RowMenu } from "../ui/row-menu";
 import { SearchField } from "../ui/search-field";
 import { Select } from "../ui/select";
 import { ListSkeleton } from "../ui/skeleton";
 import { LoadMore, NewChatButton, SessionGroup, SessionItem } from "../ui/chat/session-list";
-import { Text } from "../ui/typography";
 import { cn } from "../ui/utils";
 import { useController, usePanel, useTr } from "./hooks";
 import { relative, say, type Key } from "./strings";
@@ -198,9 +198,7 @@ export function ConversationList({ onPicked }: { onPicked?: () => void }) {
           c.state.query ? (
             <NoResults compact noun={{ one: tr("chatNoun"), other: tr("chatNoun") }} onClear={() => search("")} className={cn(searching && "opacity-50")} />
           ) : (
-            <Text variant="caption" className="px-2 py-6 text-center" data-empty>
-              {tr("empty")}
-            </Text>
+            <EmptyState compact icon={MessagesSquare} title={tr("empty")} className="px-2" />
           )
         ) : (
           <div className={cn("space-y-4 pb-2 transition-opacity", searching && "opacity-50")} aria-busy={searching || undefined}>

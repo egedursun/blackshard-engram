@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useState } from "react";
-import { AlertCircle, Check, ChevronRight, CircleStop, Loader2, Users } from "lucide-react";
+import { AlertCircle, Check, ChevronRight, CircleStop, ListTree, Loader2, Users } from "lucide-react";
 
 import type { ActivityRecord, CrewView } from "../protocol";
 import { tookShown } from "../life/format";
@@ -11,7 +11,9 @@ import { Markdown } from "../ui/chat/markdown";
 import { Trace, type TraceStep } from "../ui/chat/trace";
 import { cn } from "../ui/utils";
 import { humanTool } from "../presence/human";
-import { useController, usePanel, useTr } from "./hooks";
+import { EmptyState } from "../ui/empty-state";
+import { IconTile } from "../ui/icon-tile";
+import { useController, useNow, usePanel, useTr } from "./hooks";
 import { HelperNote, RobotStop } from "./background";
 import { onChange } from "./controls-api";
 import type { Key, Lang } from "./strings";
@@ -85,18 +87,6 @@ export function RobotStatusIcon({ status, className }: { status: RowStatus; clas
   return <AlertCircle className={cn("size-3.5 shrink-0 text-destructive", className)} aria-hidden="true" />;
 }
 
-export function useNow(active: boolean): number {
-  const c = useController();
-  const [now, setNow] = useState(() => c.now());
-  useEffect(() => {
-    setNow(c.now());
-    if (!active) return;
-    const id = setInterval(() => setNow(c.now()), 1000);
-    return () => clearInterval(id);
-  }, [c, active]);
-  return now;
-}
-
 export function robotLine(r: CrewView, now: number, tr: Tr, lang: Lang): string {
   const status = rowStatus(r.status);
   const live = status === "running";
@@ -162,7 +152,7 @@ function RobotSteps({ robot }: { robot: CrewView }) {
         <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> {tr("crewStarting")}
       </p>
     ) : (
-      <p className="text-[12.5px] text-muted-foreground">{tr("crewNoSteps")}</p>
+      <EmptyState compact icon={ListTree} title={tr("crewNoSteps")} className="py-6" />
     );
   return <Trace steps={steps} live={running} load={(id) => c.api.record(id).then((r) => ({ input: r.input, result: r.result }))} />;
 }
@@ -178,9 +168,7 @@ export function RobotDialog({ robot, name, onClose }: { robot: CrewView; name: s
       <DialogContent className="max-w-[720px]">
         <div data-robot-dialog className="flex max-h-[min(640px,calc(100vh-6rem))] min-h-0 flex-col">
           <div className="flex shrink-0 items-start gap-3 border-b border-border/70 py-4 pr-14 pl-6">
-            <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-brand-pink/10 text-brand-pink ring-1 ring-inset ring-brand-pink/25">
-              <Users className="size-4" aria-hidden="true" />
-            </span>
+            <IconTile icon={Users} tone="pink" className="mt-0.5 size-8" />
             <div className="min-w-0 flex-1">
               <DialogTitle className="text-[15px] leading-6 [overflow-wrap:anywhere]">{name}</DialogTitle>
               <DialogDescription data-robot-line className="mt-0.5 flex items-center gap-1.5 text-[12px] tabular-nums">

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ChevronDown, RotateCcw, SlidersHorizontal, type LucideIcon } from "lucide-react";
+import { ChevronDown, RotateCcw, SlidersHorizontal } from "lucide-react";
 
 import { useUi } from "./i18n";
 import { cn } from "./utils";
@@ -102,19 +102,6 @@ export function ListRow({ selected, onSelect, children, lead, aside, className }
       </button>
       {aside}
     </li>
-  );
-}
-
-export function EmptyState({ icon: Icon, title, body, action }: { icon: LucideIcon; title: string; body?: string; action?: ReactNode }) {
-  return (
-    <div data-empty className="flex flex-1 flex-col items-center justify-center gap-2 px-8 py-16 text-center">
-      <span className="grid size-11 place-items-center rounded-2xl bg-brand-violet/10 text-brand-lavender ring-1 ring-inset ring-brand-violet/25">
-        <Icon className="size-5" />
-      </span>
-      <p className="mt-1 text-[14px] font-medium text-foreground/90">{title}</p>
-      {body && <p className="max-w-sm text-[12.5px] leading-5 text-muted-foreground">{body}</p>}
-      {action && <div className="mt-2">{action}</div>}
-    </div>
   );
 }
 

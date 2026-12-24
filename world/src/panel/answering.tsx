@@ -1,22 +1,25 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Ban, Brain, FilePen, FileSearch, Gem, HeartHandshake, Laptop, MessagesSquare, Puzzle, Repeat2, ScanSearch, ShieldCheck, SquareTerminal, Wrench, Briefcase, type LucideIcon } from "lucide-react";
+import { Ban, Brain, FilePen, FileSearch, Laptop, MessagesSquare, Repeat2, ShieldCheck, SquareTerminal, Wrench, type LucideIcon } from "lucide-react";
 
 import type { AnswerSettings, ChatTuning } from "../protocol";
+import type { Noun } from "../ui/i18n";
 import { Alert } from "../ui/alert";
-import { Button } from "../ui/button";
 import { Choice, Field, Group, Note, Stepper, ToggleRow } from "../ui/fields";
+import { SpecterArt } from "../ui/chat/engram/specter-art";
+import { EmptyState } from "../ui/empty-state";
+import { IconTile } from "../ui/icon-tile";
 import { LoadError } from "../ui/load-error";
+import { NoResults } from "../ui/no-results";
+import { ShowMoreButton } from "../ui/show-more";
 import { SearchField } from "../ui/search-field";
 import { Delayed, ListSkeleton } from "../ui/skeleton";
 import { cn } from "../ui/utils";
-import { controls, type PermissionRule, type Permissions, type Specter, type SpecterBook, type SpecterKind } from "./controls-api";
+import { controls, type PermissionRule, type Permissions, type Specter, type SpecterBook } from "./controls-api";
 import { useControlWords, type ControlWords } from "./controls-words";
 import { usePanel } from "./hooks";
 import { problemOf, sayProblem } from "./library-api";
 
 export const RULES_PAGE = 8;
-
-const KIND_ICON: Record<SpecterKind, LucideIcon> = { legacy: Gem, bond: HeartHandshake, expert: Briefcase, probe: ScanSearch, custom: Puzzle };
 
 const RULE_ICON: Record<string, LucideIcon> = { shell: SquareTerminal, read: FileSearch, write: FilePen, app: ShieldCheck };
 
@@ -24,18 +27,26 @@ export function specterName(s: Specter, w: ControlWords): string {
   return s.kind === "custom" ? (s.name?.trim() || w.specter.kinds.custom.name) : (w.specter.kinds[s.kind]?.name ?? s.kind);
 }
 
-function Mark({ icon: Icon, tone = "violet" }: { icon: LucideIcon; tone?: "violet" | "muted" }) {
+function Thumb({ dim = false, children }: { dim?: boolean; children: ReactNode }) {
   return (
-    <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg ring-1 ring-inset", tone === "violet" ? "bg-gradient-to-br from-brand-violet/25 to-brand-cyan/15 text-brand-lavender ring-brand-violet/25" : "bg-background/40 text-muted-foreground ring-border/60")} aria-hidden="true">
-      <Icon className="size-4" />
+    <span data-specter-art aria-hidden="true" className={cn("relative aspect-[16/10] w-[72px] shrink-0 overflow-hidden rounded-lg ring-1 ring-inset ring-white/10", dim && "opacity-45 grayscale-[0.6]")}>
+      {children}
     </span>
   );
 }
 
-function Point({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+function DefaultArt() {
+  return (
+    <span className="absolute inset-0 grid place-items-center bg-[radial-gradient(120%_120%_at_30%_20%,color-mix(in_oklab,var(--brand-violet),transparent_55%),transparent_60%),radial-gradient(120%_120%_at_80%_90%,color-mix(in_oklab,var(--brand-cyan),transparent_65%),transparent_60%)] bg-[var(--art-06070f)]">
+      <MessagesSquare className="size-5 text-foreground/85" aria-hidden="true" />
+    </span>
+  );
+}
+
+function Point({ icon, children }: { icon: LucideIcon; children: ReactNode }) {
   return (
     <li className="flex gap-3">
-      <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-brand-violet/12 text-brand-lavender ring-1 ring-inset ring-brand-violet/25 [&_svg]:size-3.5">{icon}</span>
+      <IconTile icon={icon} className="mt-0.5 size-7" />
       <span className="min-w-0 text-[12.5px] leading-5 text-muted-foreground">{children}</span>
     </li>
   );
@@ -46,10 +57,10 @@ function WhileOn({ specter, w, workspace }: { specter: Specter; w: ControlWords;
     <section data-specter-while className="space-y-3 rounded-2xl bg-brand-violet/[0.05] p-4 ring-1 ring-inset ring-brand-violet/25">
       <h3 className="text-[13.5px] font-semibold [overflow-wrap:anywhere] text-foreground">{w.specter.whileOn(specterName(specter, w))}</h3>
       <ul className="space-y-2.5">
-        <Point icon={<Brain />}>{w.specter.memory}</Point>
-        <Point icon={<Wrench />}>{workspace ? w.specter.toolsOn : w.specter.toolsOff}</Point>
-        <Point icon={<Laptop />}>{w.specter.local}</Point>
-        <Point icon={<Repeat2 />}>{w.specter.midway}</Point>
+        <Point icon={Brain}>{w.specter.memory}</Point>
+        <Point icon={Wrench}>{workspace ? w.specter.toolsOn : w.specter.toolsOff}</Point>
+        <Point icon={Laptop}>{w.specter.local}</Point>
+        <Point icon={Repeat2}>{w.specter.midway}</Point>
       </ul>
     </section>
   );
@@ -78,7 +89,7 @@ export function SpecterPicker({ value, onChange }: { value: string | null; onCha
     <div className="space-y-5">
       <Field title={w.specter.title} description={w.specter.body}>
         {error ? (
-          <LoadError compact title={w.specter.failed} hint={error} onRetry={() => setRound((n) => n + 1)} />
+          <LoadError compact title={w.specter.failed} detail={error} onRetry={() => setRound((n) => n + 1)} />
         ) : book === null ? (
           <Delayed>
             <ListSkeleton rows={3} lines={2} lead />
@@ -96,7 +107,11 @@ export function SpecterPicker({ value, onChange }: { value: string | null; onCha
               </Alert>
             )}
             <div role="radiogroup" aria-label={w.specter.title} data-specters className="grid gap-2">
-              <Choice selected={!chosen} onSelect={() => onChange(null)} title={w.specter.defaultName} note={w.specter.defaultBody} meta={<Mark icon={MessagesSquare} />} />
+              <Choice selected={!chosen} onSelect={() => onChange(null)} title={w.specter.defaultName} note={w.specter.defaultBody} meta={
+                  <Thumb>
+                    <DefaultArt />
+                  </Thumb>
+                } />
               {book.specters.map((s) => {
                 const ready = s.ready && book.engraved;
                 return (
@@ -112,7 +127,11 @@ export function SpecterPicker({ value, onChange }: { value: string | null; onCha
                           {!ready && book.engraved && <span className="mt-1 inline-flex rounded-md bg-accent/70 px-1.5 py-px text-[10.5px] font-medium text-muted-foreground">{w.specter.noCard}</span>}
                         </>
                       }
-                      meta={<Mark icon={KIND_ICON[s.kind] ?? Puzzle} tone={ready ? "violet" : "muted"} />}
+                      meta={
+                        <Thumb dim={!ready}>
+                          <SpecterArt kind={s.kind} seed={s.id} label={specterName(s, w)} className="absolute inset-0 size-full" />
+                        </Thumb>
+                      }
                     />
                   </div>
                 );
@@ -154,7 +173,7 @@ export function ResearchFields({ prefs, onChange }: { prefs: AnswerSettings; onC
 
 type Item = { key: string; label: string; tag?: string; icon: LucideIcon; mono?: boolean };
 
-function RuleList({ id, title, hint, items, empty, search, noMatch, tone, icon }: { id: string; title: string; hint: string; items: Item[]; empty: string; search: string; noMatch: string; tone: "allow" | "block"; icon: LucideIcon }) {
+function RuleList({ id, title, hint, items, empty, search, noun, tone, icon }: { id: string; title: string; hint: string; items: Item[]; empty: string; search: string; noun: Noun; tone: "allow" | "block"; icon: LucideIcon }) {
   const w = useControlWords().rules;
   const lang = usePanel((p) => p.ui.lang);
   const [query, setQuery] = useState("");
@@ -180,9 +199,9 @@ function RuleList({ id, title, hint, items, empty, search, noMatch, tone, icon }
       </div>
       {items.length > RULES_PAGE && <SearchField value={query} onChange={setQuery} placeholder={search} label={search} />}
       {items.length === 0 ? (
-        <p className="rounded-lg bg-background/40 px-3 py-3 text-center text-[12px] text-muted-foreground ring-1 ring-inset ring-border/40">{empty}</p>
+        <EmptyState compact data-rules-empty icon={icon} title={empty} className="py-5" />
       ) : shown.length === 0 ? (
-        <p className="rounded-lg bg-background/40 px-3 py-3 text-center text-[12px] text-muted-foreground ring-1 ring-inset ring-border/40">{noMatch}</p>
+        <NoResults compact noun={noun} onClear={() => setQuery("")} className="py-5" />
       ) : (
         <ul className="divide-y divide-border/40 overflow-hidden rounded-lg bg-background/50 ring-1 ring-inset ring-border/50">
           {visible.map((item) => {
@@ -199,9 +218,9 @@ function RuleList({ id, title, hint, items, empty, search, noMatch, tone, icon }
       )}
       {shown.length > visible.length && (
         <div className="flex justify-center">
-          <Button variant="ghost" size="sm" data-rules-more onClick={() => setCount((n) => n + RULES_PAGE)}>
+          <ShowMoreButton data-rules-more expanded={false} onClick={() => setCount((n) => n + RULES_PAGE)}>
             {w.more(Math.min(RULES_PAGE, shown.length - visible.length))}
-          </Button>
+          </ShowMoreButton>
         </div>
       )}
     </section>
@@ -233,16 +252,16 @@ export function PermissionRules() {
           {w.readOnly}
         </Note>
         {error ? (
-          <LoadError compact title={w.failed} hint={error} onRetry={() => setRound((n) => n + 1)} />
+          <LoadError compact title={w.failed} detail={error} onRetry={() => setRound((n) => n + 1)} />
         ) : data === null ? (
           <Delayed>
             <ListSkeleton rows={3} lines={1} />
           </Delayed>
         ) : (
           <>
-            <RuleList id="commands" tone="allow" icon={ShieldCheck} title={w.title} hint={w.hint} items={data.rules.filter((r) => r.kind !== "app").map(item)} empty={w.empty} search={w.search} noMatch={w.noMatch} />
-            <RuleList id="apps" tone="allow" icon={ShieldCheck} title={w.appsTitle} hint={w.appsHint} items={data.rules.filter((r) => r.kind === "app").map(item)} empty={w.appsEmpty} search={w.search} noMatch={w.noMatch} />
-            <RuleList id="blocked" tone="block" icon={Ban} title={w.blockedTitle} hint={w.blockedHint} items={data.blocked_apps.map((name) => ({ key: name, label: name, icon: Ban }))} empty={w.blockedEmpty} search={w.searchBlocked} noMatch={w.noMatch} />
+            <RuleList id="commands" tone="allow" icon={ShieldCheck} title={w.title} hint={w.hint} items={data.rules.filter((r) => r.kind !== "app").map(item)} empty={w.empty} search={w.search} noun={w.noun} />
+            <RuleList id="apps" tone="allow" icon={ShieldCheck} title={w.appsTitle} hint={w.appsHint} items={data.rules.filter((r) => r.kind === "app").map(item)} empty={w.appsEmpty} search={w.search} noun={w.noun} />
+            <RuleList id="blocked" tone="block" icon={Ban} title={w.blockedTitle} hint={w.blockedHint} items={data.blocked_apps.map((name) => ({ key: name, label: name, icon: Ban }))} empty={w.blockedEmpty} search={w.searchBlocked} noun={w.blockedNoun} />
           </>
         )}
       </div>

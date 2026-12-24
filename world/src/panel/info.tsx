@@ -48,10 +48,10 @@ import { ITEMS } from "../names";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 import { ShardMark, WorldMark } from "../ui/icons";
 import { AccordionItem, ArrowLink, CategoryButton, SubTabs, TextReveal } from "../ui/guide";
-import { Keys } from "../ui/kbd";
+import { IconTile, type IconTone } from "../ui/icon-tile";
 import { SearchField } from "../ui/search-field";
 import { cn } from "../ui/utils";
-import { shortcutGroups } from "./help";
+import { ShortcutList, shortcutGroups, type Row } from "./help";
 import { useController, useTr, usePanel } from "./hooks";
 import { Button } from "../ui/button";
 import { fill, INFO, type FaqCategory, type FaqItem, type GuideTarget, type HouseCard, type InfoCopy, type InfoTab, type JourneyStage, type RoomKey, type SetupCard, type TipKey } from "./info-copy";
@@ -81,18 +81,8 @@ function SectionTitle({ kicker, title, body, className }: { kicker?: string; tit
   );
 }
 
-function Tile({ icon: Icon, tone = "violet", size = "md" }: { icon: LucideIcon; tone?: "violet" | "cyan" | "pink" | "amber"; size?: "sm" | "md" }) {
-  const tones = {
-    violet: "from-brand-violet/25 to-brand-violet/5 text-brand-lavender ring-brand-violet/30",
-    cyan: "from-brand-cyan/25 to-brand-cyan/5 text-brand-cyan ring-brand-cyan/30",
-    pink: "from-brand-pink/25 to-brand-pink/5 text-brand-pink ring-brand-pink/30",
-    amber: "from-amber-300/25 to-amber-300/5 text-amber-200 ring-amber-300/30",
-  };
-  return (
-    <span className={cn("grid shrink-0 place-items-center bg-gradient-to-br ring-1 ring-inset", size === "md" ? "size-11 rounded-xl" : "size-9 rounded-lg", tones[tone])}>
-      <Icon className={size === "md" ? "size-5" : "size-4"} aria-hidden="true" />
-    </span>
-  );
+function Tile({ icon, tone = "violet", size = "md" }: { icon: LucideIcon; tone?: IconTone; size?: "sm" | "md" }) {
+  return <IconTile icon={icon} tone={tone} className={size === "md" ? "size-11 rounded-xl" : "size-9"} />;
 }
 
 function ExternalLink({ icon: Icon, label, href }: { icon: LucideIcon; label: string; href: string }) {
@@ -245,12 +235,12 @@ const SETUP: { key: SetupCard; icon: LucideIcon; stage: JourneyStage; target?: G
   { key: "key", icon: KeyRound, stage: "signIn" },
   { key: "signIn", icon: LogIn, stage: "signIn" },
 ];
-const HOUSE: { key: HouseCard; icon: LucideIcon; tone: "violet" | "cyan" | "pink" | "amber"; target?: GuideTarget }[] = [
+const HOUSE: { key: HouseCard; icon: LucideIcon; tone: IconTone; target?: GuideTarget }[] = [
   { key: "tools", icon: Wrench, tone: "violet" },
   { key: "robots", icon: Bot, tone: "violet" },
   { key: "needs", icon: HeartPulse, tone: "cyan", target: "needs" },
   { key: "leisure", icon: Coffee, tone: "pink", target: "life" },
-  { key: "wake", icon: AlarmClock, tone: "amber", target: "life" },
+  { key: "wake", icon: AlarmClock, tone: "warning", target: "life" },
   { key: "cryo", icon: Snowflake, tone: "cyan" },
 ];
 export const ROOMS: { key: RoomKey; items: string[] }[] = [
@@ -560,37 +550,25 @@ function Shortcuts() {
   const { m } = useCopy();
   const k = m.keys;
   const groups = shortcutGroups();
-  const card = (title: string, icon: LucideIcon, rows: { label: string; keys: string[][] }[], key: string) => (
+  const card = (title: string, icon: LucideIcon, rows: Row[], key: string, hint?: string) => (
     <section key={key} data-keys-group={key} className="rounded-2xl bg-card/50 p-5 ring-1 ring-inset ring-border/70">
       <div className="mb-3 flex items-center gap-3">
         <Tile icon={icon} size="sm" />
         <h4 className="text-[15px] font-semibold text-foreground">{title}</h4>
       </div>
-      <dl className="divide-y divide-border/50">
-        {rows.map((r) => (
-          <div key={r.label} className="flex items-center justify-between gap-4 py-2.5">
-            <dt className="text-[13.5px] text-foreground/90">{r.label}</dt>
-            <dd className="flex shrink-0 items-center gap-1.5">
-              {r.keys
-                .filter((ks) => ks.length)
-                .map((ks, i) => (
-                  <Keys key={i} keys={ks} />
-                ))}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <ShortcutList rows={rows} hint={hint} roomy />
     </section>
   );
+  const rows = (g: (typeof groups)[number]): Row[] => g.lines.map((l) => ({ label: tr(l.label), keys: l.keys, pair: l.pair }));
   return (
     <div data-info-keys className="space-y-8">
       <SectionTitle kicker={k.section.kicker} title={k.section.title} body={k.section.body} />
       <div className="grid items-start gap-4 md:grid-cols-2">
         <div className="space-y-4">
-          {card(tr(groups[0].title), GROUP_ICONS[groups[0].title], groups[0].lines.map((l) => ({ label: tr(l.label), keys: l.keys })), groups[0].title)}
+          {card(tr(groups[0].title), GROUP_ICONS[groups[0].title], rows(groups[0]), groups[0].title, groups[0].hint && tr(groups[0].hint))}
           {card(k.world, Mouse, (["drag", "wheel", "double"] as const).map((id) => ({ label: k.gestures[id].label, keys: [[k.gestures[id].key]] })), "world")}
         </div>
-        <div className="space-y-4">{groups.slice(1).map((g) => card(tr(g.title), GROUP_ICONS[g.title] ?? Layers, g.lines.map((l) => ({ label: tr(l.label), keys: l.keys })), g.title))}</div>
+        <div className="space-y-4">{groups.slice(1).map((g) => card(tr(g.title), GROUP_ICONS[g.title] ?? Layers, rows(g), g.title, g.hint && tr(g.hint)))}</div>
       </div>
       <p className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
         <Lightbulb className="size-3.5 text-amber-300" aria-hidden="true" />
@@ -701,7 +679,7 @@ function About() {
 
       <section data-info-notices className="rounded-[22px] bg-card/50 p-6 ring-1 ring-inset ring-border/70">
         <div className="flex items-start gap-3.5">
-          <Tile icon={ScrollText} tone="amber" size="sm" />
+          <Tile icon={ScrollText} tone="warning" size="sm" />
           <div className="min-w-0">
             <p className="text-[16px] font-semibold text-foreground">{a.notices.title}</p>
             <p className="mt-0.5 text-[13px] leading-6 text-muted-foreground">{a.notices.body}</p>

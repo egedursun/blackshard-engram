@@ -127,6 +127,9 @@ describe("info window", () => {
     await openInfo();
     await tab("keys");
     expect(document.querySelectorAll("[data-keys-group]")).toHaveLength(shortcutGroups().length + 1);
+    expect(document.querySelector('[data-keys-group="scGroupChat"]')!.textContent).toContain("ya da");
+    expect(document.querySelector('[data-keys-group="scGroupWorld"]')!.textContent).toContain("Önce evrene tıkla ya da Tab ile odaklan.");
+    expect(document.querySelector('[data-keys-group="scGroupWorld"]')!.textContent).not.toMatch(/←ya da/);
     await tab("about");
     expect(document.querySelector("[data-info-version]")?.textContent).toBe(pkg.version);
     expect(document.querySelector("[data-info-about]")?.textContent).toContain("Apache License 2.0");

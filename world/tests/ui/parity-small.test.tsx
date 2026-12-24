@@ -81,7 +81,33 @@ describe("the agent's tasks", () => {
       act(() => fireEvent.click(within(dialog).getByRole("radio", { name: /Tümü/ })));
       expect(r.$$("[data-task]")).toHaveLength(2);
       expect(within(dialog).queryAllByRole("button", { name: /Bitti|İptal/ })).toHaveLength(0);
+      expect(r.$$("[data-task] [data-task-mark]")).toHaveLength(2);
+      expect(r.$('[data-task="done"] [data-task-mark]')!.className).toContain("bg-success");
       expect(dialog.textContent).toContain("Ajanın üstlendiği işler.");
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+});
+
+describe("the agent's tasks when they cannot be read", () => {
+  it("says so with the technical detail and tries again", async () => {
+    const original = globalThis.fetch;
+    let fail = true;
+    globalThis.fetch = (async (url: string) => (String(url).startsWith("/api/made?kind=tasks") ? (fail ? new Response("nope", { status: 503 }) : new Response(JSON.stringify({ items: [], total: 0, next_offset: null }), { status: 200 })) : original(url))) as typeof fetch;
+    try {
+      const r = await rig();
+      r.push(snapshot());
+      await act(async () => fireEvent.click(screen.getByRole("button", { name: "Görevler" })));
+      await settle();
+      const dialog = r.$("[data-tasks]")!;
+      await waitFor(() => expect(within(dialog).getByRole("alert")).toBeTruthy());
+      expect(within(dialog).getByRole("alert").querySelector("details")).not.toBeNull();
+      fail = false;
+      await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Yeniden dene" })));
+      await settle();
+      await waitFor(() => expect(r.$("[data-tasks-empty]")).not.toBeNull());
+      expect(r.$("[data-tasks-empty]")!.getAttribute("data-empty")).not.toBeNull();
     } finally {
       globalThis.fetch = original;
     }
