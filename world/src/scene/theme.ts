@@ -397,6 +397,7 @@ export const TONES = {
     duvetCuff: mixHex(BRAND.lavender, NEUTRAL.white, 0.62),
     foil: mixHex(GEM.abyss, BRAND.muted, 0.25),
     tankBack: mixHex(GEM.night, GEM.tealNight, 0.45),
+    tankWater: mixHex(GEM.sea, GEM.cyanDeep, 0.4),
     poufTints: [mixHex(BRAND.lavender, NEUTRAL.white, 0.3), mixHex(BRAND.pink, NEUTRAL.white, 0.5), mixHex(BRAND.cyan, NEUTRAL.white, 0.55)],
   },
   bath: {
@@ -443,6 +444,7 @@ export const TONES = {
   },
   parts: {
     clearGlass: "#d6ecff",
+    smokedGlass: mixHex(GEM.tealNight, GEM.night, 0.45),
     screen: DERIVED.screenDeep,
     screenGlow: mixHex(GEM.night, GEM.sea, 0.35),
   },
@@ -493,6 +495,17 @@ export const TONES = {
     waves: [BRAND.cyan, BRAND.violet, BRAND.pink, BRAND.lavender],
     prints: [mixHex(BRAND.cyan, NEUTRAL.white, 0.3), mixHex(DERIVED.periwinkle, NEUTRAL.white, 0.3), mixHex(BRAND.violet, NEUTRAL.white, 0.3), mixHex(BRAND.pink, NEUTRAL.white, 0.3)],
     printShade: GEM.indigo,
+  },
+  holo: {
+    slice: DERIVED.cyanGlow,
+    edge: GEM.ice,
+    accent: BRAND.violet,
+    pick: BRAND.pink,
+    backdrop: mixHex(GEM.night, GEM.abyss, 0.5),
+    card: mixHex(GEM.night, GEM.tealNight, 0.35),
+    beam: BRAND.cyan,
+    lens: GEM.abyss,
+    smoke: mixHex(GEM.tealNight, GEM.night, 0.5),
   },
   corridor: {
     tint: "#ffffff",
