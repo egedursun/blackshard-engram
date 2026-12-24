@@ -547,8 +547,12 @@ impl Stage {
         self.life.moved_at = at;
     }
 
-    fn reach(&self, here: Point, now: i64) -> f64 {
-        if !self.life.wide && self.faced(here) && now < self.life.spot_at + self.spot_max() {
+    fn fits(&self, id: &str, now: i64) -> bool {
+        now + self.scaled(anims::whole_ms(id)) <= self.life.spot_at + self.spot_max()
+    }
+
+    fn reach(&self, here: Point) -> f64 {
+        if !self.life.wide && self.faced(here) {
             IDLE_WALK_M
         } else {
             f64::INFINITY
@@ -556,7 +560,7 @@ impl Stage {
     }
 
     fn plan_beat(&mut self, beat: &'static str, here: Point, tired: bool, now: i64) -> Option<Plan> {
-        let reach = self.reach(here, now);
+        let reach = self.reach(here);
         match beat {
             "stay" => return (!tired).then_some(Plan::Stay),
             "wander" => {
@@ -569,13 +573,13 @@ impl Stage {
         if let Some(kind) = anims::seat_of(beat) {
             let (seat, path) = self.seat_for(kind, here, reach, now)?;
             let there = distance(here, point(seat.stand)) <= self.rules.at_copy_mm as f64 / 1000.0;
-            return (!tired || !there).then_some(Plan::Walk(path, Some(beat), Some(seat), Some(seat)));
+            return (!there || (!tired && self.fits(beat, now))).then_some(Plan::Walk(path, Some(beat), Some(seat), Some(seat)));
         }
         if beat == POCKETS && !near_window(here, &self.rules) {
             let path = self.window_spot(here, reach, now)?;
             return Some(Plan::Walk(path, Some(beat), None, None));
         }
-        (!tired && anims::get(beat).is_some()).then_some(Plan::Play(beat))
+        (!tired && anims::get(beat).is_some() && self.fits(beat, now)).then_some(Plan::Play(beat))
     }
 
     fn pick_beat(&mut self, now: i64, here: Point, tired: bool) -> Option<(&'static str, Plan)> {
@@ -651,40 +655,56 @@ impl Stage {
         }
         self.life.beat_at = None;
         let tired = now >= due;
-        let mut picked = match self.pick_beat(now, here, tired) {
+        let picked = match self.pick_beat(now, here, tired) {
             Some(p) => Some(p),
             None if tired => self.pick_beat(now, here, false),
             None => None,
         };
-        if tired && faced && !matches!(picked, Some((_, Plan::Walk(..) | Plan::Play(_)))) {
-            self.life.wide = true;
-            if let Some(p) = self.pick_beat(now, here, true) {
-                self.life.widened += 1;
-                picked = Some(p);
-            }
-            self.life.wide = false;
-        }
         let moves = |p: &Plan| matches!(p, Plan::Walk(..)) || (faced && !(tired && matches!(p, Plan::Stay)));
         match picked {
             Some((beat, plan)) if moves(&plan) => self.beat_start(beat, plan, now, out),
-            _ if !faced || tired => {
-                let reach = self.reach(here, now);
-                let mut walk = match self.wander_path(here, false, reach, now) {
-                    Some((path, item)) => Some((path, Some(item))),
-                    None => self.step_out(here).map(|path| (path, None)),
-                };
-                if walk.is_none() && reach.is_finite() {
-                    walk = self.wander_path(here, false, f64::INFINITY, now).map(|(path, item)| (path, Some(item)));
-                    self.life.widened += u64::from(walk.is_some());
-                }
-                if let Some((path, item)) = walk {
-                    self.leave(here, path.last().copied().unwrap_or(here), item, now);
-                    self.beat_walk(path, now, out);
-                }
-            }
+            _ if !faced || tired => self.walk_off(here, faced, now, out),
             _ => {}
         }
         out.kicks.push(AGENT.to_string());
+    }
+
+    fn walk_off(&mut self, here: Point, faced: bool, now: i64, out: &mut Out) {
+        let reach = self.reach(here);
+        let near = match self.wander_path(here, false, reach, now) {
+            Some((path, item)) => Some((path, Some(item))),
+            None => self.step_out(here).map(|path| (path, None)),
+        };
+        if let Some((path, item)) = near {
+            self.leave(here, path.last().copied().unwrap_or(here), item, now);
+            self.beat_walk(path, now, out);
+            return;
+        }
+        if faced {
+            self.life.wide = true;
+            let wide = self.pick_beat(now, here, true);
+            self.life.wide = false;
+            if let Some((beat, plan)) = wide {
+                self.life.widened += 1;
+                self.beat_start(beat, plan, now, out);
+                return;
+            }
+        }
+        if reach.is_finite() {
+            if let Some((path, item)) = self.wander_path(here, false, f64::INFINITY, now) {
+                self.life.widened += 1;
+                self.leave(here, path.last().copied().unwrap_or(here), Some(item), now);
+                self.beat_walk(path, now, out);
+            }
+        }
+    }
+
+    fn beat_walking(&self, now: i64) -> bool {
+        self.life.settle_at.is_some_and(|at| now < at)
+            && self
+                .actors
+                .get(AGENT)
+                .is_some_and(|a| a.walk.as_ref().is_some_and(|w| now < w.start + w.duration))
     }
 
     fn leave(&mut self, here: Point, to: Point, item: Option<&'static Item>, now: i64) {
@@ -1256,7 +1276,7 @@ impl Stage {
                 self.life.moved_at = now;
                 self.life.spot_at = now;
             }
-            Some(at) if now >= at => self.start_idle(now, hold, out),
+            Some(at) if now >= at && !self.beat_walking(now) => self.start_idle(now, hold, out),
             Some(_) => self.idle_beat(now, hold, out),
         }
     }
@@ -2372,6 +2392,8 @@ mod tests {
         moves: Vec<(i64, Vec<Point>)>,
         items: Vec<(i64, String)>,
         standing: i64,
+        spot: i64,
+        spot_at: Option<(i64, Point)>,
         wrong: i64,
         wrong_at: Option<(i64, Point, Option<f64>)>,
         headings: Vec<f64>,
@@ -2388,16 +2410,19 @@ mod tests {
             moves: Vec::new(),
             items: Vec::new(),
             standing: 0,
+            spot: 0,
+            spot_at: None,
             wrong: 0,
             wrong_at: None,
             headings: Vec::new(),
         };
-        let (mut still, mut bad, mut fresh) = (0, 0, false);
+        let (mut still, mut bad, mut fresh, mut walked) = (0, 0, false, 0);
+        let (mut rooted, mut last) = (0, None::<Point>);
         let mut t = 0;
         while t <= 3_600_000 {
             let mut out = Out::default();
             let before = st.actors[AGENT].position(t);
-            let capped = st.life.running.is_none() && st.reach(before, t).is_finite();
+            let capped = st.life.running.is_none() && st.reach(before).is_finite();
             let widened = st.life.widened;
             st.life_tick(&held(t, None), &mut out);
             let pastime = out
@@ -2416,6 +2441,12 @@ mod tests {
                             "world {world}: facing the room at {t}, the agent still walked {:.1} m",
                             length(&m.path)
                         );
+                        assert!(
+                            m.start >= walked,
+                            "world {world}: a walk at {} cuts into the walk still running until {walked}",
+                            m.start
+                        );
+                        walked = m.start + m.duration_ms;
                         let need = st.stride_ms(&m.path) + st.scaled(st.rules.turn_allow_ms as i64);
                         assert!(
                             m.duration_ms - m.hold_ms <= need + 1,
@@ -2441,6 +2472,17 @@ mod tests {
                 st.life.running.is_none() && !walking && idle && st.life.settle_at.is_none() && t >= st.life.free_at && t >= a.stopped_until && t > 60_000;
             still = if stands { still + 1_000 } else { 0 };
             h.standing = h.standing.max(still);
+            let free = st.life.running.is_none();
+            rooted = if free && last.is_some_and(|p| distance(p, here) < 1e-6) {
+                rooted + 1_000
+            } else {
+                0
+            };
+            if rooted > h.spot {
+                h.spot = rooted;
+                h.spot_at = Some((t, here));
+            }
+            last = free.then_some(here);
             let facing = a.facing.filter(|f| faces_room(here, *f, &st.rules));
             bad = if stands && facing.is_none() { bad + 1_000 } else { 0 };
             if bad > h.wrong {
@@ -2517,6 +2559,12 @@ mod tests {
                 h.standing
             );
             assert!(
+                h.spot <= st.spot_max() + 1_000,
+                "world {world}: the agent stayed rooted to one spot for {} ms, moves in place included: {:?}",
+                h.spot,
+                h.spot_at
+            );
+            assert!(
                 h.wrong <= st.rest_ms(st.rules.face_wait_ms) + 1_000,
                 "world {world}: the agent stood {} ms facing a wall or away from the camera: {:?}",
                 h.wrong,
@@ -2562,6 +2610,7 @@ mod tests {
             if id == POCKETS {
                 st.actors.get_mut(AGENT).unwrap().at = window_points()[0];
             }
+            st.life.spot_at = t;
             let here = st.actors[AGENT].position(t);
             let plan = st.plan_beat(id, here, false, t).unwrap_or_else(|| panic!("{id} has no plan"));
             st.beat_start(id, plan, t, &mut Out::default());
