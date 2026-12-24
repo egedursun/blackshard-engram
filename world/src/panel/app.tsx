@@ -17,6 +17,7 @@ import { HELP_EVENT, SHOW_LIST_EVENT, useShortcuts } from "./shortcuts";
 import { PresenceContext, StatusLayer } from "./status";
 import type { PresenceStore } from "../presence/store";
 import { FirstRun } from "./setup";
+import { StageLabel } from "./stage";
 
 export const DOCK_QUERY = "(min-width: 1800px)";
 
@@ -153,6 +154,7 @@ export function PanelApp({ controller, presence }: { controller: PanelController
         <Later />
         <StatusLayer />
         <ShortcutSheet open={help} onOpenChange={setHelp} />
+        <StageLabel />
       </Lang>
       </PresenceContext.Provider>
     </ControllerContext.Provider>

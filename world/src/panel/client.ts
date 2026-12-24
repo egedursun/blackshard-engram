@@ -43,6 +43,7 @@ export type Api = {
   session(): Promise<boolean>;
   connections(): Promise<ConnectionChoice[]>;
   login(asked: LoginRequest): Promise<LoginAnswer>;
+  logout(): Promise<void>;
   conversations(q: ConversationQuery): Promise<ConversationPage>;
   rename(id: number, title: string): Promise<ConversationView>;
   remove(id: number): Promise<void>;
@@ -109,6 +110,7 @@ export function httpApi(fetcher: Fetch = (i, init) => fetch(i, init), base = "",
       return (await r.json()) as ConnectionChoice[];
     },
     login: (asked) => call<LoginAnswer>("POST", "/api/login", asked),
+    logout: () => call<void>("POST", "/api/logout"),
     conversations(q) {
       const params = new URLSearchParams();
       if (q.query) params.set("query", q.query);

@@ -108,7 +108,7 @@ describe("first run and setup", () => {
     const r = await rig({ session: async () => (up ? true : Promise.reject(new Error("down"))) });
     const offline = r.$("[data-offline]")!;
     expect(offline.textContent).toContain("Evren sunucusuna ulaşılamıyor");
-    expect(offline.textContent).toContain("Menü çubuğundaki Engram World simgesinden");
+    expect(offline.textContent).toContain("Engram World uygulamasının açık olduğunu denetle");
     expect(offline.textContent).not.toContain(DEV_COMMAND);
     fireEvent.click(within(offline).getByRole("button", { name: /Geliştiriciler için/ }));
     expect(offline.textContent).toContain(DEV_COMMAND);

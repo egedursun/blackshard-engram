@@ -4,9 +4,24 @@ import { RotateCcw, ServerOff } from "lucide-react";
 import { Button } from "../ui/button";
 import { CodeBlock } from "../ui/chat/code-block";
 import { Disclosure } from "../ui/disclosure";
+import { desktopBridge } from "./desktop";
 import { useController, usePanel, useTr } from "./hooks";
+import { platformOf, type Platform } from "./keys";
+import type { Key } from "./strings";
 
 export const DEV_COMMAND = "cd world/server && cargo run --release -- serve";
+
+export type Shell = "desktop" | "browser";
+
+const DESKTOP_HELP: Record<Platform, Key> = { mac: "offlineBody", windows: "offlineBodyWindows", linux: "offlineBodyLinux" };
+
+export function offlineHelp(shell: Shell, platform: Platform): Key {
+  return shell === "desktop" ? DESKTOP_HELP[platform] : "offlineBodyBrowser";
+}
+
+export function devBuild(): boolean {
+  return import.meta.env.DEV === true;
+}
 
 function Countdown({ at }: { at: number }) {
   const tr = useTr();
@@ -24,6 +39,8 @@ export function Offline() {
   const c = useController();
   const tr = useTr();
   const retryAt = usePanel((p) => p.ui.retryAt);
+  const win = c.doc.defaultView;
+  const help = offlineHelp(desktopBridge(win) ? "desktop" : "browser", platformOf(win?.navigator));
   return (
     <div data-offline className="min-h-0 flex-1 overflow-y-auto px-6 pt-14 pb-10 scrollbar-thin">
       <div className="mx-auto flex max-w-[420px] flex-col items-center text-center">
@@ -34,7 +51,7 @@ export function Offline() {
           </span>
         </span>
         <h2 className="mt-5 text-[20px] font-semibold tracking-tight text-foreground">{tr("offlineTitle")}</h2>
-        <p className="mt-2 text-[13.5px] leading-6 text-muted-foreground text-balance">{tr("offlineBody")}</p>
+        <p data-offline-help={help} className="mt-2 text-[13.5px] leading-6 text-muted-foreground text-balance">{tr(help)}</p>
         <div className="mt-6 w-full space-y-3 rounded-2xl bg-card/50 p-4 text-left ring-1 ring-inset ring-border/70">
           <div className="flex items-center gap-3" role="status" aria-live="polite">
             <span className="relative flex size-2.5 shrink-0">
@@ -48,12 +65,14 @@ export function Offline() {
           </div>
           <p className="text-[12px] leading-5 text-muted-foreground">{tr("offlineAuto")}</p>
         </div>
-        <Disclosure label={tr("forDevelopers")} tone="muted" className="mt-5 w-full text-left">
-          <div className="space-y-2">
-            <p className="text-[12px] leading-5 text-muted-foreground">{tr("offlineDev")}</p>
-            <CodeBlock code={DEV_COMMAND} lang="bash" />
-          </div>
-        </Disclosure>
+        {devBuild() && (
+          <Disclosure label={tr("forDevelopers")} tone="muted" className="mt-5 w-full text-left">
+            <div className="space-y-2">
+              <p className="text-[12px] leading-5 text-muted-foreground">{tr("offlineDev")}</p>
+              <CodeBlock code={DEV_COMMAND} lang="bash" />
+            </div>
+          </Disclosure>
+        )}
       </div>
     </div>
   );

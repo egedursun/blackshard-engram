@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 import { Keys } from "../ui/kbd";
 import { useTr } from "./hooks";
@@ -5,9 +7,11 @@ import { modKey, shiftKey } from "./keys";
 import { keysOf, type ShortcutId } from "./shortcuts";
 import type { Key } from "./strings";
 
-type Line = { label: Key; keys: string[][] };
+export type Line = { label: Key; keys: string[][]; pair?: boolean };
 
-function groups(): { title: Key; lines: Line[] }[] {
+export type Group = { title: Key; hint?: Key; lines: Line[] };
+
+export function groups(): Group[] {
   const k = (id: ShortcutId) => [keysOf(id)];
   return [
     {
@@ -27,19 +31,29 @@ function groups(): { title: Key; lines: Line[] }[] {
       lines: [
         { label: "scActivity", keys: k("activity") },
         { label: "scSettings", keys: k("settings") },
-        { label: "scHelp", keys: [["?"], keysOf("help").length ? [modKey(), "/"] : []] },
+        { label: "scHelp", keys: [["?"], [modKey(), "/"]] },
+      ],
+    },
+    {
+      title: "scGroupWorld",
+      hint: "scWorldHint",
+      lines: [
+        { label: "scPan", keys: [["←"], ["↑"], ["↓"], ["→"]], pair: true },
+        { label: "scZoomIn", keys: [["+"]] },
+        { label: "scZoomOut", keys: [["−"]] },
+        { label: "scFollow", keys: [["F"]] },
       ],
     },
     {
       title: "scGroupActivity",
       lines: [
-        { label: "scMove", keys: [["↑"], ["↓"]] },
+        { label: "scMove", keys: [["↑"], ["↓"]], pair: true },
         { label: "scOpen", keys: [["↵"]] },
         { label: "scBack", keys: [["Esc"]] },
-        { label: "scResize", keys: [["←"], ["→"]] },
+        { label: "scResize", keys: [["←"], ["→"]], pair: true },
       ],
     },
-  ];
+  ].filter((g) => g.lines.length > 0) as Group[];
 }
 
 export function ShortcutSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -54,17 +68,23 @@ export function ShortcutSheet({ open, onOpenChange }: { open: boolean; onOpenCha
           </div>
           <div className="grid min-h-0 gap-6 overflow-y-auto px-6 py-5 scrollbar-thin sm:grid-cols-2">
             {groups().map((g) => (
-              <section key={g.title} className={g.title === "scGroupChat" ? "sm:row-span-2" : undefined}>
-                <h3 className="mb-2 text-[10.5px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{tr(g.title)}</h3>
+              <section key={g.title} data-shortcut-group={g.title} className={g.title === "scGroupChat" ? "sm:row-span-2" : undefined}>
+                <h3 className="mb-2 text-[10.5px] font-medium tracking-[0.08em] text-muted-foreground uppercase">
+                  {tr(g.title)}
+                </h3>
+                {g.hint && <p className="-mt-1 mb-2 text-[12px] leading-5 text-muted-foreground">{tr(g.hint)}</p>}
                 <dl className="space-y-1.5">
                   {g.lines.map((l) => (
                     <div key={l.label} className="flex items-center justify-between gap-3">
                       <dt className="text-[13px] text-foreground/90">{tr(l.label)}</dt>
-                      <dd className="flex shrink-0 items-center gap-1.5">
+                      <dd data-keys className="flex shrink-0 items-center gap-1.5">
                         {l.keys
                           .filter((ks) => ks.length)
                           .map((ks, i) => (
-                            <Keys key={i} keys={ks} />
+                            <Fragment key={i}>
+                              {i > 0 && !l.pair && <span className="text-[11px] text-muted-foreground">{tr("scOr")}</span>}
+                              <Keys keys={ks} />
+                            </Fragment>
                           ))}
                       </dd>
                     </div>

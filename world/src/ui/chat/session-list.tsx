@@ -88,7 +88,7 @@ export function NewChatButton({ label, onClick, keys }: { label: string; onClick
         data-action="new"
         onClick={onClick}
         aria-label={label}
-        className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg bg-gradient-to-br from-brand-violet to-[color-mix(in_oklab,var(--brand-violet),var(--brand-cyan))] text-white shadow-[0_8px_24px_-10px_var(--brand-violet)] outline-none transition-[filter] hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring"
+        className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg bg-gradient-to-br from-(--primary-from) to-(--primary-to) text-white shadow-[0_8px_24px_-10px_var(--brand-violet)] outline-none transition-[filter] hover:brightness-90 focus-visible:ring-2 focus-visible:ring-ring"
       >
         <SquarePen className="size-4" />
       </button>

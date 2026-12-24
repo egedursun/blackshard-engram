@@ -9184,12 +9184,15 @@
    "quote": "Kişi sürükler ve yakınlaştırır",
    "text": "The person can drag and zoom.",
    "impl": [
-    "src/scene/camera.ts:78",
-    "src/scene/camera.ts:58"
+    "src/scene/camera.ts:97",
+    "src/scene/camera.ts:61",
+    "src/scene/camera.ts:79"
    ],
    "rust": [],
    "vitest": [
-    "tests/house-building.test.ts::keeps the point under the cursor fixed while zooming and pans along the floor"
+    "tests/house-building.test.ts::keeps the point under the cursor fixed while zooming and pans along the floor",
+    "tests/camera-keys.test.ts::zooms with + and − inside the limits and follows the agent with F",
+    "tests/camera-keys.test.ts::pans one step of the view with the arrows, in the direction of the arrow on screen"
    ],
    "status": "OK"
   },
@@ -9199,7 +9202,7 @@
    "quote": "çift tıklayınca takibe döner",
    "text": "A double-click returns the camera to following.",
    "impl": [
-    "src/scene/camera.ts:140"
+    "src/scene/camera.ts:149"
    ],
    "rust": [],
    "vitest": [],
@@ -12171,7 +12174,7 @@
    "text": "The camera follows the character and can be dragged.",
    "impl": [
     "src/scene/camera.ts:7",
-    "src/scene/camera.ts:78",
+    "src/scene/camera.ts:97",
     "src/main.ts:14"
    ],
    "rust": [],
