@@ -14,10 +14,10 @@
     "test": "vitest run",
     "check": "tsc -b && vitest run && vite build",
     "e2e:screen": "vite build && cd server && cargo test --locked -- --ignored screen",
-    "desktop:icons": "node desktop/icons.mjs",
     "desktop:vite": "vite --port 5400 --strictPort --host 127.0.0.1",
     "desktop:dev": "node desktop/run.mjs dev",
     "desktop:build": "node desktop/run.mjs build",
+    "desktop:release": "node desktop/run.mjs release",
     "e2e": "playwright test -c e2e/playwright.config.ts",
     "trace": "vitest run tests/trace.test.ts"
   },

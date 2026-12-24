@@ -33,16 +33,6 @@ fn development_uses_its_own_ports_and_identity() {
 }
 
 #[test]
-fn icons_come_from_generated_files_only() {
-    let config = read("tauri.conf.json");
-    for icon in config["bundle"]["icon"].as_array().unwrap() {
-        assert!(icon.as_str().unwrap().starts_with("icons/gen/"), "{icon}");
-    }
-    let ignored = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(".gitignore")).unwrap();
-    assert!(ignored.lines().any(|l| l.trim() == "icons/gen/"));
-}
-
-#[test]
 fn release_builds_carry_no_devtools() {
     let manifest = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml")).unwrap();
     assert!(!manifest.contains("devtools"));

@@ -62,6 +62,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(crate::updater::plugin())
         .invoke_handler(bridge::handler())
         .setup(|app| {
             start(app.handle());
@@ -118,6 +119,15 @@ fn start<R: Runtime>(app: &AppHandle<R>) {
     app.state::<Tray>().set(tray.is_ok());
     if let Err(e) = show(app) {
         refuse(app, lang, &Failure::Listen(e.to_string()));
+    }
+    crate::updater::schedule(app, lang);
+}
+
+pub fn tray_image(scale: f64) -> tauri::image::Image<'static> {
+    if scale >= 1.5 {
+        tauri::include_image!("icons/gen/tray/tray@2x.png")
+    } else {
+        tauri::include_image!("icons/gen/tray/tray.png")
     }
 }
 
@@ -270,7 +280,8 @@ fn install_tray<R: Runtime>(app: &AppHandle<R>, lang: Lang) -> tauri::Result<()>
     let menu = Menu::with_items(app, &[&open, &quit])?;
     let mut builder = TrayIconBuilder::with_id(MAIN);
     if cfg!(target_os = "macos") {
-        builder = builder.icon_templated(tauri::include_image!("icons/gen/tray/44x44.png"));
+        let scale = app.primary_monitor().ok().flatten().map(|m| m.scale_factor()).unwrap_or(2.0);
+        builder = builder.icon_templated(tray_image(scale));
     } else if let Some(icon) = app.default_window_icon() {
         builder = builder.icon(icon.clone());
     }

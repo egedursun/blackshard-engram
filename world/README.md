@@ -18,7 +18,9 @@ Uygulamanın penceresinde:
 - `npm run desktop:dev`: Vite'ı 5400 portunda ve uygulamayı geliştirme kipinde başlatır. Gömülü sunucu 7741 portunu ve ayrı bir veri klasörünü (`engram-world-dev`) kullanır.
 - `npm run desktop:build`: imzasız `Engram World.app` üretir (`$CARGO_TARGET_DIR/release/bundle/macos/`, ya da `desktop/target/...`).
 
-Simgeler derlemede `desktop/icons/*.svg` dosyalarından üretilir (`npm run desktop:icons`), depoya girmez. Sunucu portu `ENGRAM_WORLD_PORT` (geçersiz bir değer açılışta bir uyarıyla reddedilir), veri klasörü `ENGRAM_WORLD_DATA` ile değişir. Bağlantılar ekrandaki kurulum bölümünden ya da `engram-world-server connection-add` ile eklenir, uygulama ve sunucu aynı veri klasörünü kullanır.
+- `npm run desktop:release`: imzalı paketleri ve (imza anahtarı varsa) güncelleme paketlerini üretir. `world-release.yml` bunu kullanır.
+
+Simgeler derlemede `build.rs` içinde `desktop/icons/*.svg` dosyalarından üretilir (`desktop/icons/gen`, depoya girmez), yeni bir klonda ek bir adım gerekmez. Ekranın `public/favicon.svg` dosyası küçük işaretin kopyasıdır. 32 pikselin altındaki boyutlar sade `icon-small.svg` işaretini, menü çubuğu simgesi 22 pt'lik kalıbın 1× ve 2× resmini kullanır. Sunucu portu `ENGRAM_WORLD_PORT` (geçersiz bir değer açılışta bir uyarıyla reddedilir), veri klasörü `ENGRAM_WORLD_DATA` ile değişir. Bağlantılar ekrandaki kurulum bölümünden ya da `engram-world-server connection-add` ile eklenir, uygulama ve sunucu aynı veri klasörünü kullanır.
 
 ## Desktop app
 
@@ -38,4 +40,28 @@ From `world/`:
 - `npm run desktop:dev`: starts Vite on port 5400 and the app in dev mode. The embedded server uses port 7741 and a separate data folder (`engram-world-dev`).
 - `npm run desktop:build`: produces an unsigned `Engram World.app` (in `$CARGO_TARGET_DIR/release/bundle/macos/`, or `desktop/target/...`).
 
-Icons are generated from `desktop/icons/*.svg` at build time (`npm run desktop:icons`) and are not committed. `ENGRAM_WORLD_PORT` changes the server port (an invalid value is refused at start with a dialog) and `ENGRAM_WORLD_DATA` the data folder. Connections are added from the screen's setup section or with `engram-world-server connection-add`; the app and the server use the same data folder.
+- `npm run desktop:release`: builds signed bundles and, when the signing key is set, update packages. `world-release.yml` uses it.
+
+Icons are rendered from `desktop/icons/*.svg` by `build.rs` at build time (into `desktop/icons/gen`, not committed), so a fresh clone needs no extra step. The screen's `public/favicon.svg` is a copy of the small mark. Sizes up to 32 px use the simplified `icon-small.svg` mark, and the menu bar icon has a 1× and a 2× image of a 22 pt template. `ENGRAM_WORLD_PORT` changes the server port (an invalid value is refused at start with a dialog) and `ENGRAM_WORLD_DATA` the data folder. Connections are added from the screen's setup section or with `engram-world-server connection-add`; the app and the server use the same data folder.
+
+## Yayın
+
+`.github/workflows/world-release.yml` bir `world-v<sürüm>` etiketinde (`world/package.json` içindeki sürüm) ya da elle (hiçbir şey yayımlamayan bir deneme) çalışır. macOS (Apple Silicon), Linux ve Windows paketlerini üretir, macOS uygulamasını ve disk görüntüsünü imzalar ve noter onayından geçirir, güncelleme paketlerini imzalar, `world-v<sürüm>` yayınını "en son" işaretlemeden yayımlar (BlackShard'ın yayınları en son kalır) ve `latest.json` dosyasını `world-latest` yayınına yükler. Uygulama güncellemelerini yalnızca `https://github.com/<repo>/releases/download/world-latest/latest.json` adresinden okur, BlackShard'ın beslemesinden asla. Yerel paketler (`npm run desktop:build`) imzasız kalır ve güncellenmez.
+
+İlk yayından önce sahibin oluşturacakları:
+
+- bir güncelleme anahtar çifti: `npx tauri signer generate -w ~/.tauri/engram-world.key` (deponun dışında);
+- `engram-world.key.pub` içeriğini taşıyan `ENGRAM_WORLD_UPDATER_PUBKEY` depo değişkeni;
+- `ENGRAM_WORLD_UPDATER_PRIVATE_KEY` (`engram-world.key` içeriği) ve `ENGRAM_WORLD_UPDATER_PRIVATE_KEY_PASSWORD` (parolası) depo gizlileri;
+- henüz yoksa BlackShard'ın yayınının kullandığı Apple gizlileri: `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD` ve `APPLE_TEAM_ID`.
+
+## Release
+
+`.github/workflows/world-release.yml` runs on a `world-v<version>` tag (the version in `world/package.json`) or by hand (a check that publishes nothing). It builds macOS (Apple Silicon), Linux and Windows, signs and notarizes the macOS app and disk image, signs the update packages, publishes the `world-v<version>` release without marking it latest (BlackShard's releases stay the latest), and uploads `latest.json` to the `world-latest` release. The app reads its updates only from `https://github.com/<repo>/releases/download/world-latest/latest.json`, never from BlackShard's feed. Local builds (`npm run desktop:build`) stay unsigned and never update.
+
+Before the first release, the owner creates:
+
+- an updater key pair, with `npx tauri signer generate -w ~/.tauri/engram-world.key` (outside the repository);
+- the repository variable `ENGRAM_WORLD_UPDATER_PUBKEY`, holding the contents of `engram-world.key.pub`;
+- the repository secrets `ENGRAM_WORLD_UPDATER_PRIVATE_KEY` (the contents of `engram-world.key`) and `ENGRAM_WORLD_UPDATER_PRIVATE_KEY_PASSWORD` (its password);
+- the Apple secrets that BlackShard's release already uses, if they are not there yet: `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD` and `APPLE_TEAM_ID`.
