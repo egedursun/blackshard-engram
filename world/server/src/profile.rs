@@ -295,7 +295,7 @@ impl App {
         }
         self.profiles.put(connection_id, found.clone());
         if self.engram_view(connection_id) != before {
-            self.broadcast_connection(connection_id);
+            self.announce_connection(connection_id);
         }
         self.note(
             "profile_read",

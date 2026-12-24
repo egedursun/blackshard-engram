@@ -652,6 +652,14 @@ impl App {
         entry.screens.retain_mut(|s| s.push(&line));
     }
 
+    pub fn announce_connection(&self, connection_id: i64) {
+        let worlds = store::worlds_of(&self.db(), connection_id).unwrap_or_default();
+        let view = self.connection_view(connection_id);
+        for world in worlds {
+            self.emit(world, ServerEvent::Connection(view.clone()));
+        }
+    }
+
     pub fn broadcast_connection(&self, connection_id: i64) {
         let worlds = store::worlds_of(&self.db(), connection_id).unwrap_or_default();
         let view = self.connection_view(connection_id);
