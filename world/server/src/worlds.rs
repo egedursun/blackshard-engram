@@ -85,6 +85,7 @@ impl App {
     }
 
     pub fn learn(self: &Arc<Self>, connection_id: i64, key_row: i64, key_id: &str, person_id: Option<&str>) -> rusqlite::Result<()> {
+        let mut bound = None;
         let moved = {
             let db = self.db();
             store::set_key_blackshard(&db, key_row, key_id)?;
@@ -101,6 +102,7 @@ impl App {
                 }
                 None if current.person_id.is_none() => {
                     store::set_person(&db, current.id, person)?;
+                    bound = Some(current.id);
                     None
                 }
                 None => {
@@ -110,6 +112,9 @@ impl App {
                 }
             }
         };
+        if let Some(world) = bound {
+            self.emit_state(world);
+        }
         if let Some((from, to)) = moved {
             self.moved(key_row, from, to)?;
         }

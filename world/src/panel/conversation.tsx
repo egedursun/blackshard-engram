@@ -14,7 +14,7 @@ import { useStickToBottom } from "../ui/chat/use-stick-to-bottom";
 import { ErrorValue, LoadNotice } from "../ui/load-error";
 import { NavBadge } from "../ui/nav-badge";
 import { RowMenu } from "../ui/row-menu";
-import { KeyPersonNote, SpeakerField } from "../ui/chat/speaker-field";
+import { KeyPersonNote, SpeakerField, SpeakerPending } from "../ui/chat/speaker-field";
 import { useUi } from "../ui/i18n";
 import { Delayed, ListSkeleton, ValueSkeleton } from "../ui/skeleton";
 import { EngramAvatar } from "../ui/engram-avatar";
@@ -190,7 +190,7 @@ function Fresh() {
       {name && <p className="mt-1 text-[12.5px] font-medium text-brand-lavender">{aboutEngram(engram, lang)}</p>}
       <p className="mt-3 max-w-[360px] text-[13px] leading-6 text-muted-foreground text-balance">{name ? tr("freshWrite") : tr("freshHint")}</p>
       {name && <p className="mt-1 max-w-[360px] text-[12px] leading-5 text-muted-foreground/80 text-balance">{tr("freshHint")}</p>}
-      {keyPerson ? <KeyPersonNote name={name} className="mt-6" /> : <SpeakerField speaker={speaker} name={name} onSave={c.setSpeaker} className="mt-6" />}
+      {keyPerson === null ? <SpeakerPending className="mt-6" /> : keyPerson ? <KeyPersonNote name={name} className="mt-6" /> : <SpeakerField speaker={speaker} name={name} onSave={c.setSpeaker} className="mt-6" />}
       <div className="mt-7 w-full">
         <Suggestions title={tr("starters")} items={STARTERS.map((k) => tr(k))} onPick={(text) => c.startWith(text)} />
       </div>
