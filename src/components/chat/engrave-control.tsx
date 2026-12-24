@@ -113,7 +113,13 @@ function StyleTip({ status }: { status: EngraveStatus }) {
   if (lines.length === 0 && !failure) return null;
   return (
     <>
-      {lines.length > 0 && <span className="mt-0.5 block text-muted-foreground tabular-nums">{lines.join(" · ")}</span>}
+      {lines.length > 0 && (
+        <span className="mt-0.5 flex flex-wrap gap-x-3 text-muted-foreground tabular-nums">
+          {lines.map((line) => (
+            <span key={line}>{line}</span>
+          ))}
+        </span>
+      )}
       {failure && <span className="mt-0.5 block text-warning [overflow-wrap:anywhere]">{failure}</span>}
     </>
   );

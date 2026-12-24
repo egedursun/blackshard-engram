@@ -25,17 +25,22 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: "wa
 
 function StyleRow({ style, running, error }: { style: StyleProgress; running: boolean; error: string | null }) {
   const L = t.overview.engrave;
-  const label = style.needed < style.total ? L.styleSample(formatInteger(style.labelled), formatInteger(style.needed), formatInteger(style.total)) : L.styleProgress(formatInteger(style.labelled), formatInteger(style.total));
+  const parts = style.needed < style.total ? [L.styleSample(formatInteger(style.labelled), formatInteger(style.needed)), L.styleSampleOf(formatInteger(style.total))] : [L.styleProgress(formatInteger(style.labelled), formatInteger(style.total))];
+  const label = parts.join(", ");
   return (
     <div data-testid="engrave-style" className="space-y-2 rounded-lg bg-background/40 px-3 py-2.5 ring-1 ring-inset ring-border/60">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px]">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12.5px]">
         <Feather className={cn("size-3.5 shrink-0", running ? "text-brand-cyan" : "text-brand-lavender")} aria-hidden="true" />
         <span className="font-medium text-foreground/90">{L.style}</span>
-        <span className="text-muted-foreground tabular-nums">{label}</span>
+        {parts.map((part) => (
+          <span key={part} className="text-muted-foreground tabular-nums">
+            {part}
+          </span>
+        ))}
         {style.skipped > 0 && (
           <Tip content={L.styleSkippedHint} align="start">
             <span tabIndex={0} aria-label={`${L.styleSkipped(formatInteger(style.skipped))}. ${L.styleSkippedHint}`} className="rounded-sm text-warning/90 tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              · {L.styleSkipped(formatInteger(style.skipped))}
+              {L.styleSkipped(formatInteger(style.skipped))}
             </span>
           </Tip>
         )}
