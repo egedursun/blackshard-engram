@@ -238,7 +238,8 @@ describe("the chat panel", () => {
     let dialog = await screen.findByRole("alertdialog");
     expect(dialog.hasAttribute("data-delete-chat")).toBe(true);
     expect(within(dialog).getByRole("heading").textContent).toBe("Sohbet silinsin mi?");
-    expect(dialog.textContent).toContain("“Yeni ad” sohbeti ekleriyle birlikte kalıcı olarak silinir.");
+    expect(dialog.textContent).toContain("“Yeni ad” sohbeti; ekleri, cevaplardaki dosyalar ve sohbet özetiyle birlikte kalıcı olarak silinir.");
+    expect(dialog.textContent).toContain("Engramın bu sohbette BlackShard'a kendi kaydettiği anılar ve yaptığı yapıtlar kalır");
     expect(dialog.textContent).toContain("BlackShard'ın hafızası etkilenmez.");
     expect(dialog.textContent).not.toContain("engram konuşması");
     expect(r.$("[data-toast]")).toBeNull();

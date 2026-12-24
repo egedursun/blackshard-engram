@@ -15,7 +15,7 @@ use crate::protocol::{
     Answering, Body, ChatDelta, ChatState, ConversationGone, FileView, JobKind, MessageError, MessageStatus, MessageView, Role, ServerEvent,
 };
 use crate::request::{self, Sent as Outgoing};
-use crate::rules::FILES_DIR;
+use crate::rules::{FILES_DIR, TITLE_MORE};
 use crate::store::{self, NewJob};
 use crate::text::{text, Code};
 
@@ -106,7 +106,17 @@ struct Finish {
 }
 
 pub fn title_of(text: &str, chars: usize) -> String {
-    text.chars().take(chars).collect::<String>().trim().to_string()
+    let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if flat.chars().count() <= chars {
+        return flat;
+    }
+    let room = chars.saturating_sub(TITLE_MORE.chars().count());
+    let cut: String = flat.chars().take(room + 1).collect();
+    let kept = match cut.rfind(' ') {
+        Some(at) if at > 0 => cut[..at].trim_end().to_string(),
+        _ => cut.chars().take(room).collect(),
+    };
+    format!("{kept}{TITLE_MORE}")
 }
 
 fn retry_wait(rules: &crate::rules::Rules, seconds: Option<u64>) -> u64 {
@@ -1024,7 +1034,13 @@ mod tests {
     #[test]
     fn a_title_is_the_start_of_the_first_message() {
         assert_eq!(title_of("  Merhaba  ", 60), "Merhaba");
-        assert_eq!(title_of(&"ş".repeat(80), 60).chars().count(), 60);
+        assert_eq!(title_of(&"ş".repeat(80), 60), format!("{}…", "ş".repeat(59)));
+        assert_eq!(
+            title_of("Büyükannemin seksen beşinci doğum günü için Kadıköy'deki eski meyhanede", 60),
+            "Büyükannemin seksen beşinci doğum günü için Kadıköy'deki…"
+        );
+        assert_eq!(title_of("bir  iki\nüç", 60), "bir iki üç");
+        assert_eq!(title_of(&"a".repeat(60), 60), "a".repeat(60));
     }
 
     #[test]

@@ -29,7 +29,7 @@ async function opened(page: ActivityPage = pageOf([rec(1), rec(2, { kind: "life"
   const r = await rig();
   r.api.activity.mockResolvedValue(page);
   r.push(snapshot());
-  fireEvent.click(screen.getByRole("button", { name: "Aktivite kaydı" }));
+  fireEvent.click(screen.getByRole("button", { name: "Etkinlik kaydı" }));
   await waitFor(() => expect(document.querySelector("[data-activity]")).not.toBeNull());
   await settle();
   const win = document.querySelector("[data-activity]") as HTMLElement;
@@ -44,7 +44,7 @@ describe("the activity log window", () => {
     expect(win.className).toContain("w-[calc(100%-var(--panel-w)-32px)]");
     expect(win.getAttribute("aria-modal")).toBe("false");
     expect(r.$("[data-composer]")).not.toBeNull();
-    expect(within(win).getByRole("heading", { name: "Aktivite kaydı" })).toBeTruthy();
+    expect(within(win).getByRole("heading", { name: "Etkinlik kaydı" })).toBeTruthy();
     expect(r.api.activity).toHaveBeenLastCalledWith({ offset: 0, limit: 20 });
     expect([...win.querySelectorAll("[data-record]")].map((e) => e.getAttribute("data-record"))).toEqual(["1", "2"]);
     expect(win.textContent).toContain("1–2 / 45");
@@ -54,7 +54,7 @@ describe("the activity log window", () => {
     expect([life.querySelector("[data-title]")!.textContent, life.querySelector("[data-item]")!.textContent, life.querySelector("[data-tool-id]")]).toEqual(["Yemek yedi", "Yemek sentezleyici", null]);
     expect(win.textContent).toContain("45 kayıt");
     expect(win.querySelector("[data-idle]")!.textContent).toContain("3 gizli");
-    fireEvent.click(screen.getByRole("button", { name: "Aktivite kaydı" }));
+    fireEvent.click(screen.getByRole("button", { name: "Etkinlik kaydı" }));
     expect(document.querySelector("[data-activity]")).toBeNull();
   });
 

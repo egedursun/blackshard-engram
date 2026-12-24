@@ -373,6 +373,8 @@ pub const RULES: Rules = Rules {
     helper_note_chars: 4_000,
 };
 
+pub const TITLE_MORE: &str = "…";
+
 pub const DAY_PARTS: [(u32, u32); 4] = [(0, 6), (6, 12), (12, 18), (18, 24)];
 
 pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 29] = [
