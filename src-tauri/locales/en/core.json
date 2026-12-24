@@ -809,6 +809,7 @@
     "work_title": "{name} · connection",
     "port_taken_by_profile": "Port {port} is used by the {profile} profile. Choose a different port.",
     "surface": {
+      "owner_only": "Only the app owner's own key can do this.",
       "conversation_missing": "There is no such conversation, or this key may not see it.",
       "bad_tab": "tab must be own, out, in or all.",
       "busy": "Your digital clone is still answering in this conversation; wait for the answer, then write again.",
@@ -1296,6 +1297,7 @@
       "contact_free": "You can't hand work on from this Specter because it is free: handing work on is paid from what the caller paid for this job. Do the work in your own workspace and tell the caller if needed.",
       "contact_budget": "This send ({cost} credits: the price, traffic and what is held for the reply) goes over what is left for this job ({left} credits); it wasn't sent and nothing was charged. The budget is the owner's share of what the caller paid for this job. Do the work yourself or tell the caller.",
       "remote_chat": "{name} · {via}",
+      "contact_conversation_missing": "This conversation wasn't found or doesn't belong to this key; nothing was sent and nothing was charged. You can write again without conversation or with new: true.",
       "contact_file_name": "Each file needs a name: the file name with its extension, such as report.pdf.",
       "contact_file_data": "{name} needs data: the file's bytes as base64.",
       "offer_make": "Make the caller an offer",
@@ -1305,6 +1307,7 @@
       "offer_ask": "Accept {name}'s offer: {price} credits, delivery time {hours} hours"
     },
     "talk": {
+      "not_waiting": "This message isn't waiting any more, so it can't be cancelled.",
       "unreachable": "This person can't be reached right now; the Specters you chose aren't open to you or they paused.",
       "price_changed": "The price changed; look at the new price and send again.",
       "queue_full": "This person's queue is full; try again a little later.",

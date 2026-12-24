@@ -185,7 +185,7 @@ pub fn watch(app: Arc<App>) {
     for link in app.links() {
         app.secure_photo(link.id);
     }
-    tokio::spawn(async move {
+    crate::app::spawn_off(async move {
         let every = Duration::from_millis(app.rules.profile_every_ms);
         loop {
             for link in app.links() {

@@ -58,6 +58,9 @@ pub struct Rules {
     pub retry_after_max_ms: u64,
     pub unavailable_retry_ms: [u64; 3],
     pub note_ms: u64,
+    pub hook_ack_ms: u64,
+    pub hook_ack_grace_ms: u64,
+    pub health_db_ms: u64,
     pub note_summaries: usize,
     pub page_default: usize,
     pub page_max: usize,
@@ -201,6 +204,9 @@ pub const RULES: Rules = Rules {
     retry_after_max_ms: 120_000,
     unavailable_retry_ms: [2_000, 5_000, 15_000],
     note_ms: 1_000,
+    hook_ack_ms: 1_000,
+    hook_ack_grace_ms: 100,
+    health_db_ms: 1_000,
     note_summaries: 5,
     page_default: 20,
     page_max: 100,
@@ -450,7 +456,13 @@ const _: () = {
     assert!(RULES.unavailable_retry_ms[0] < RULES.unavailable_retry_ms[1] && RULES.unavailable_retry_ms[1] < RULES.unavailable_retry_ms[2]);
     assert!(RULES.attachments_total_bytes / 3 * 4 < RULES.request_body_bytes);
     assert!(RULES.page_default <= RULES.page_max && RULES.attachments_max > 0);
-    assert!(RULES.note_ms > 0 && RULES.stop_wait_ms > 0 && RULES.retry_after_default_ms <= RULES.retry_after_max_ms);
+    assert!(
+        RULES.note_ms > 0
+            && RULES.hook_ack_ms > 0
+            && RULES.health_db_ms > 0
+            && RULES.stop_wait_ms > 0
+            && RULES.retry_after_default_ms <= RULES.retry_after_max_ms
+    );
     assert!(RULES.title_chars <= RULES.rename_chars);
     assert!(RULES.label_low < RULES.label_mid && RULES.label_mid < RULES.label_high && RULES.label_high < RULES.need_full);
     assert!(RULES.forced_below <= RULES.forced_below_max && RULES.forced_below_max < RULES.label_low);

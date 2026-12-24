@@ -76,7 +76,9 @@ pub async fn give(
         )));
     }
     threads::set_rating(&*data.conn()?, id, score, by)?;
-    send(state, data, id, score as u8).await?;
+    let sent = send(state, data, id, score as u8).await;
+    super::changed_in(data, &[&tracked.session_id]);
+    sent?;
     threads::tracked(&*data.conn()?, id)?.ok_or_else(not_found)
 }
 

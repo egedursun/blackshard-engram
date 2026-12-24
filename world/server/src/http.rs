@@ -162,7 +162,7 @@ async fn login(
     app.pump(world);
     let reader = Arc::clone(&app);
     let (connection, secret) = (link.id, key.to_string());
-    tokio::spawn(async move { reader.refresh_profile(connection, &secret).await });
+    crate::app::spawn_off(async move { reader.refresh_profile(connection, &secret).await });
     (StatusCode::OK, [(SET_COOKIE, session_cookie(&app, Some(&token)))], Json(answer)).into_response()
 }
 
@@ -441,11 +441,14 @@ async fn screen(State(app): State<Arc<App>>, headers: HeaderMap, upgrade: WebSoc
         Ok(found) => found,
         Err(refused) => return refused,
     };
-    upgrade.on_upgrade(move |socket| crate::screen::run(app, token, socket))
+    upgrade.on_upgrade(move |socket| crate::app::off_worker(crate::screen::run(app, token, socket)))
 }
 
 async fn health(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
-    let database = app.db().query_row("SELECT 1", [], |r| r.get::<_, i64>(0)).is_ok();
+    let check = app.db_async(|conn| conn.query_row("SELECT 1", [], |r| r.get::<_, i64>(0)).is_ok());
+    let database = tokio::time::timeout(Duration::from_millis(app.rules.health_db_ms), check)
+        .await
+        .unwrap_or(false);
     let status = if database { StatusCode::OK } else { StatusCode::SERVICE_UNAVAILABLE };
     if !is_admin(&app, &headers) {
         return (status, Json(json!({ "app": crate::rules::APP_ID, "ok": database, "database": database }))).into_response();
@@ -510,6 +513,11 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(health)
         .merge(local)
         .merge(crate::crew::router(Arc::clone(&app)))
+        .layer(axum::middleware::from_fn(off_worker))
+}
+
+async fn off_worker(request: Request, next: Next) -> Response {
+    crate::app::off_worker(next.run(request)).await
 }
 
 pub async fn serve(app: Arc<App>, listener: tokio::net::TcpListener) -> std::io::Result<SocketAddr> {
