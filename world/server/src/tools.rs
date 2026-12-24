@@ -74,6 +74,8 @@ pub const ITEM_TOOLS: &[(&str, &[&str])] = &[
             "engram_offer_deliver",
             "engram_offer_accept",
             "engram_offer_decline",
+            "engram_room_open",
+            "engram_room_ask",
         ],
     ),
 ];

@@ -672,6 +672,8 @@ impl Stage {
             item,
             start: at,
             first_cycle_ms: end - at,
+            people: None,
+            lit: None,
         }));
         self.tell(&act, LifeStatus::Running, at, None, None, out);
         self.life.running = Some(act);

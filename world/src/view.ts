@@ -1,4 +1,5 @@
 import { bodyFor, type BodyType } from "./character/outfit";
+import type { Seats } from "./anim/kits/types";
 
 export type ViewMode = "room" | "desk" | "close" | "follow" | "behind" | "side" | "parked" | "house" | "portrait";
 
@@ -18,7 +19,7 @@ export type ViewOptions = {
   body: BodyType | null;
 };
 
-export type Demo = { anim: string | null; scene: string | null; copy: number; item: string | null; stop: number | null; cut: boolean; at: string | null; bay: number; robot: boolean };
+export type Demo = { anim: string | null; scene: string | null; copy: number; item: string | null; stop: number | null; cut: boolean; at: string | null; bay: number; robot: boolean; seats: Seats | null };
 
 export function parseDemo(q: URLSearchParams): Demo | null {
   const anim = q.get("anim");
@@ -39,7 +40,15 @@ export function parseDemo(q: URLSearchParams): Demo | null {
     at: q.get("at"),
     bay: Math.max(1, Math.round(n("bay") ?? 1)),
     robot: q.get("robot") === "1",
+    seats: seatsOf(n("people"), q.get("lit")),
   };
+}
+
+function seatsOf(people: number | null, lit: string | null): Seats | null {
+  if (people === null) return null;
+  const n = Math.max(0, Math.round(people));
+  const on = lit === null ? Array.from({ length: n }, (_, i) => i) : lit.split(",").map(Number).filter((i) => Number.isInteger(i) && i >= 0 && i < n);
+  return { people: n, lit: on };
 }
 
 export function parseActor(raw: string | null): { x: number; y: number } | null {

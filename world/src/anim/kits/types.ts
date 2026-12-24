@@ -63,7 +63,10 @@ export type MoveDef = {
   frame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame;
 };
 
+export type Seats = { people: number; lit: number[] };
+
 export type FxState = {
+  seats?: Seats | null;
   move: string | null;
   phase: Phase | "idle";
   t: number;

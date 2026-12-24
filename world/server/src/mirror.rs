@@ -9,7 +9,7 @@ use crate::app::{lock, App};
 use crate::db::now_ms;
 use crate::log::Field;
 use crate::protocol::{CollectiveChanged, CollectiveFile, CollectiveOffer, CollectiveSent, CollectiveView, MessageStatus, MessageView, Role, ServerEvent};
-use crate::rules::{APP_PERSON_ROLE, CONTACT_TOOL};
+use crate::rules::{APP_PERSON_ROLE, CONTACT_TOOL, ROOM_ASK_TOOL, ROOM_OPEN_TOOL, ROOM_PEOPLE_MAX};
 use crate::store::{self, JobRow};
 use crate::text::{fill, Lang};
 
@@ -25,6 +25,140 @@ pub struct ChatRow {
 }
 
 type Gates = HashMap<(i64, String), Arc<tokio::sync::Mutex<()>>>;
+
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct RoomPerson {
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RoomRow {
+    pub world_id: i64,
+    pub room_id: String,
+    pub chat_id: String,
+    pub conversation_id: i64,
+    pub people: Vec<RoomPerson>,
+    pub updated_at: i64,
+}
+
+impl RoomRow {
+    pub fn names(&self) -> Vec<String> {
+        self.people
+            .iter()
+            .map(|p| {
+                if p.name.trim().is_empty() {
+                    p.id.chars().take(12).collect()
+                } else {
+                    p.name.clone()
+                }
+            })
+            .collect()
+    }
+}
+
+fn room_of_row(r: &rusqlite::Row) -> Sql<RoomRow> {
+    let people: String = r.get(4)?;
+    Ok(RoomRow {
+        world_id: r.get(0)?,
+        room_id: r.get(1)?,
+        chat_id: r.get(2)?,
+        conversation_id: r.get(3)?,
+        people: serde_json::from_str(&people).unwrap_or_default(),
+        updated_at: r.get(5)?,
+    })
+}
+
+const ROOM_COLUMNS: &str = "world_id, room_id, chat_id, conversation_id, people, updated_at";
+
+pub fn room(conn: &Connection, world: i64, room_id: &str) -> Sql<Option<RoomRow>> {
+    conn.query_row(
+        &format!("SELECT {ROOM_COLUMNS} FROM engram_rooms WHERE world_id = ?1 AND room_id = ?2"),
+        params![world, room_id],
+        room_of_row,
+    )
+    .optional()
+}
+
+pub fn rooms_of_conversation(conn: &Connection, conversation: i64, limit: usize) -> Sql<Vec<RoomRow>> {
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {ROOM_COLUMNS} FROM engram_rooms WHERE conversation_id = ?1 ORDER BY updated_at DESC, room_id LIMIT ?2"
+    ))?;
+    let rows = stmt.query_map(params![conversation, limit as i64], room_of_row)?;
+    rows.collect()
+}
+
+pub fn remember_room(conn: &Connection, row: &RoomRow) -> Sql<()> {
+    conn.execute(
+        "INSERT INTO engram_rooms (world_id, room_id, chat_id, conversation_id, people, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+         ON CONFLICT (world_id, room_id) DO UPDATE SET chat_id = excluded.chat_id, conversation_id = excluded.conversation_id, people = excluded.people, updated_at = excluded.updated_at",
+        params![row.world_id, row.room_id, row.chat_id, row.conversation_id, serde_json::to_string(&row.people).unwrap_or_default(), row.updated_at],
+    )
+    .map(|_| ())
+}
+
+fn object_of(result: &str) -> Option<Value> {
+    serde_json::from_str(result.trim()).ok().or_else(|| {
+        let start = result.find('{')?;
+        let end = result.rfind('}')?;
+        (end > start).then(|| serde_json::from_str(&result[start..=end]).ok()).flatten()
+    })
+}
+
+pub fn room_id_of(value: &Value) -> Option<String> {
+    value
+        .get("room_id")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|c| !c.is_empty() && c.len() <= crate::rules::CHAT_ID_MAX && c.chars().all(|ch| ch.is_ascii_alphanumeric()))
+        .map(str::to_string)
+}
+
+fn ids_of(value: Option<&Value>) -> Vec<String> {
+    value
+        .and_then(Value::as_array)
+        .map(|l| {
+            l.iter()
+                .filter_map(|v| v.as_str().or_else(|| v.get("id").and_then(Value::as_str)))
+                .map(|s| s.trim().to_lowercase())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+pub struct Seats {
+    pub people: u32,
+    pub lit: Vec<u32>,
+}
+
+pub fn seats(stored: Option<&RoomRow>, tool: &str, input: &Value) -> Option<Seats> {
+    let before: Vec<String> = stored.map(|r| r.people.iter().map(|p| p.id.clone()).collect()).unwrap_or_default();
+    match tool {
+        ROOM_OPEN_TOOL => {
+            let removed = ids_of(input.get("remove"));
+            let mut all = before.clone();
+            for id in ids_of(input.get("add")) {
+                if !all.contains(&id) {
+                    all.push(id);
+                }
+            }
+            all.truncate(ROOM_PEOPLE_MAX);
+            let lit = all.iter().enumerate().filter(|(_, id)| !removed.contains(id)).map(|(i, _)| i as u32).collect();
+            Some(Seats { people: all.len() as u32, lit })
+        }
+        ROOM_ASK_TOOL => {
+            let mut all = before;
+            all.truncate(ROOM_PEOPLE_MAX);
+            let to = match input.get("to") {
+                Some(Value::String(s)) if s.trim().eq_ignore_ascii_case("all") => all.clone(),
+                other => ids_of(other),
+            };
+            let lit = all.iter().enumerate().filter(|(_, id)| to.contains(id)).map(|(i, _)| i as u32).collect();
+            Some(Seats { people: all.len() as u32, lit })
+        }
+        _ => None,
+    }
+}
 
 #[derive(Default)]
 pub struct Mirror {
@@ -421,7 +555,7 @@ impl App {
     }
 
     pub fn contact_ended(self: &Arc<Self>, job: &JobRow, name: &str, status: &str, result: &str, started: i64) {
-        if name != CONTACT_TOOL || status != "done" {
+        if ![CONTACT_TOOL, ROOM_OPEN_TOOL, ROOM_ASK_TOOL].contains(&name) || status != "done" {
             return;
         }
         let Some(chat_id) = chat_id_of(result) else { return };
@@ -438,6 +572,9 @@ impl App {
             let fresh = chat(&db, job.world_id, &chat_id).ok().flatten().is_none();
             if remember(&db, job.world_id, &chat_id, conversation, started).is_err() {
                 return;
+            }
+            if name != CONTACT_TOOL {
+                self.room_ended(&db, job.world_id, name, result, &chat_id, conversation);
             }
             if fresh {
                 if let Ok(Some((_, view))) = store::conversation(&db, conversation) {
@@ -456,6 +593,36 @@ impl App {
                 chat_id,
             }),
         );
+    }
+
+    fn room_ended(&self, db: &Connection, world: i64, name: &str, result: &str, chat_id: &str, conversation: i64) {
+        let Some(found) = object_of(result) else { return };
+        let Some(room_id) = room_id_of(&found) else { return };
+        let stored = room(db, world, &room_id).ok().flatten();
+        let people: Vec<RoomPerson> = match (name, found.get("people").and_then(Value::as_array)) {
+            (ROOM_OPEN_TOOL, Some(list)) => list
+                .iter()
+                .filter_map(|p| {
+                    Some(RoomPerson {
+                        id: p.get("id")?.as_str()?.to_string(),
+                        name: p.get("name").and_then(Value::as_str).unwrap_or("").to_string(),
+                    })
+                })
+                .take(ROOM_PEOPLE_MAX)
+                .collect(),
+            _ => stored.as_ref().map(|r| r.people.clone()).unwrap_or_default(),
+        };
+        let row = RoomRow {
+            world_id: world,
+            room_id,
+            chat_id: chat_id.to_string(),
+            conversation_id: conversation,
+            people,
+            updated_at: now_ms(),
+        };
+        if remember_room(db, &row).is_ok() {
+            self.note("engram_room", &[("conversation", Field::Num(conversation))]);
+        }
     }
 
     pub fn mirror_world(self: &Arc<Self>, world: i64) {

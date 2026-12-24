@@ -31,7 +31,7 @@ impl Said {
 
 pub type Part = fn(&App, &JobRow) -> Option<Said>;
 
-pub const PARTS: &[Part] = &[life, summaries];
+pub const PARTS: &[Part] = &[life, summaries, rooms];
 
 pub fn life(app: &App, job: &JobRow) -> Option<Said> {
     let (lines, told) = app.life_note(job.world_id, &job.id, job.kind);
@@ -51,6 +51,23 @@ fn summaries(app: &App, job: &JobRow) -> Option<Said> {
     Some(Said::text(format!(
         "{}\n{}",
         say(Code::NoteSummaries, app.lang_of_world(job.world_id)),
+        lines.join("\n")
+    )))
+}
+
+fn rooms(app: &App, job: &JobRow) -> Option<Said> {
+    if !matches!(job.kind, JobKind::Chat | JobKind::RobotReport | JobKind::Wake) {
+        return None;
+    }
+    let conversation = job.conversation_id.or_else(|| crate::store::job_conversation(&app.db(), job).ok().flatten())?;
+    let found = crate::mirror::rooms_of_conversation(&app.db(), conversation, app.rules.note_rooms).ok()?;
+    if found.is_empty() {
+        return None;
+    }
+    let lines: Vec<String> = found.iter().map(|r| format!("- {}: {}", r.room_id, r.names().join(", "))).collect();
+    Some(Said::text(format!(
+        "{}\n{}",
+        say(Code::NoteRooms, app.lang_of_world(job.world_id)),
         lines.join("\n")
     )))
 }
