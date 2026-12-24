@@ -20080,7 +20080,7 @@
      "has": "\"id\": \"ListIndexTool\""
     },
     {
-     "at": "src/anim/kits/library/cabinet.ts:121",
+     "at": "src/anim/kits/library/cabinet.ts:185",
      "has": "id: \"ListIndexTool\","
     }
    ],
@@ -20112,7 +20112,7 @@
      "has": "\"id\": \"IndexMappingTool\""
     },
     {
-     "at": "src/anim/kits/library/cabinet.ts:143",
+     "at": "src/anim/kits/library/cabinet.ts:227",
      "has": "id: \"IndexMappingTool\","
     }
    ],
@@ -20144,7 +20144,7 @@
      "has": "\"id\": \"SearchIndexTool\""
     },
     {
-     "at": "src/anim/kits/library/cabinet.ts:189",
+     "at": "src/anim/kits/library/cabinet.ts:283",
      "has": "id: \"SearchIndexTool\","
     }
    ],
@@ -20176,7 +20176,7 @@
      "has": "\"id\": \"MsearchTool\""
     },
     {
-     "at": "src/anim/kits/library/cabinet.ts:196",
+     "at": "src/anim/kits/library/cabinet.ts:340",
      "has": "id: \"MsearchTool\","
     }
    ],
@@ -20208,7 +20208,7 @@
      "has": "\"id\": \"CountTool\""
     },
     {
-     "at": "src/anim/kits/library/cabinet.ts:218",
+     "at": "src/anim/kits/library/cabinet.ts:400",
      "has": "id: \"CountTool\","
     }
    ],
@@ -20240,7 +20240,7 @@
      "has": "\"id\": \"life_save\""
     },
     {
-     "at": "src/anim/kits/library/bench.ts:68",
+     "at": "src/anim/kits/library/bench.ts:75",
      "has": "id: \"life_save\","
     }
    ],
@@ -20272,7 +20272,7 @@
      "has": "\"id\": \"life_update\""
     },
     {
-     "at": "src/anim/kits/library/bench.ts:96",
+     "at": "src/anim/kits/library/bench.ts:103",
      "has": "id: \"life_update\","
     }
    ],
@@ -20304,7 +20304,7 @@
      "has": "\"id\": \"life_forget\""
     },
     {
-     "at": "src/anim/kits/library/bench.ts:151",
+     "at": "src/anim/kits/library/bench.ts:136",
      "has": "id: \"life_forget\","
     }
    ],
@@ -20336,7 +20336,7 @@
      "has": "\"id\": \"find_people\""
     },
     {
-     "at": "src/anim/kits/library/hologram.ts:61",
+     "at": "src/anim/kits/library/hologram.ts:125",
      "has": "id: \"find_people\","
     }
    ],
@@ -20368,7 +20368,7 @@
      "has": "\"id\": \"read_person\""
     },
     {
-     "at": "src/anim/kits/library/hologram.ts:77",
+     "at": "src/anim/kits/library/hologram.ts:187",
      "has": "id: \"read_person\","
     }
    ],
@@ -20400,7 +20400,7 @@
      "has": "\"id\": \"speaker_set\""
     },
     {
-     "at": "src/anim/kits/library/hologram.ts:99",
+     "at": "src/anim/kits/library/hologram.ts:222",
      "has": "id: \"speaker_set\","
     }
    ],
@@ -20432,7 +20432,7 @@
      "has": "\"id\": \"person_update\""
     },
     {
-     "at": "src/anim/kits/library/hologram.ts:130",
+     "at": "src/anim/kits/library/hologram.ts:252",
      "has": "id: \"person_update\","
     }
    ],
@@ -20464,7 +20464,7 @@
      "has": "\"id\": \"see_own_face\""
     },
     {
-     "at": "src/anim/kits/library/scan.ts:162",
+     "at": "src/anim/kits/library/scan.ts:180",
      "has": "const seeOwnFace"
     }
    ],
@@ -20496,7 +20496,7 @@
      "has": "\"id\": \"see_own_body\""
     },
     {
-     "at": "src/anim/kits/library/scan.ts:163",
+     "at": "src/anim/kits/library/scan.ts:181",
      "has": "const seeOwnBody"
     }
    ],
@@ -20528,7 +20528,7 @@
      "has": "\"id\": \"search_photos\""
     },
     {
-     "at": "src/anim/kits/library/lighttable.ts:92",
+     "at": "src/anim/kits/library/lighttable.ts:111",
      "has": "id: \"search_photos\","
     }
    ],
@@ -20559,7 +20559,7 @@
      "has": "\"id\": \"list_photos\""
     },
     {
-     "at": "src/anim/kits/library/lighttable.ts:146",
+     "at": "src/anim/kits/library/lighttable.ts:177",
      "has": "id: \"list_photos\","
     }
    ],
@@ -20591,7 +20591,7 @@
      "has": "\"id\": \"view_photos\""
     },
     {
-     "at": "src/anim/kits/library/lighttable.ts:184",
+     "at": "src/anim/kits/library/lighttable.ts:221",
      "has": "id: \"view_photos\","
     }
    ],
@@ -21123,7 +21123,7 @@
      "has": "\"id\": \"dna_overview\""
     },
     {
-     "at": "src/anim/kits/library/dna.ts:75",
+     "at": "src/anim/kits/library/dna.ts:152",
      "has": "id: \"dna_overview\","
     }
    ],
@@ -21155,7 +21155,7 @@
      "has": "\"id\": \"dna_traits\""
     },
     {
-     "at": "src/anim/kits/library/dna.ts:122",
+     "at": "src/anim/kits/library/dna.ts:185",
      "has": "id: \"dna_traits\","
     }
    ],
@@ -21187,7 +21187,7 @@
      "has": "\"id\": \"dna_health_risks\""
     },
     {
-     "at": "src/anim/kits/library/dna.ts:143",
+     "at": "src/anim/kits/library/dna.ts:223",
      "has": "id: \"dna_health_risks\","
     }
    ],
@@ -21219,7 +21219,7 @@
      "has": "\"id\": \"dna_clinvar\""
     },
     {
-     "at": "src/anim/kits/library/dna.ts:199",
+     "at": "src/anim/kits/library/dna.ts:260",
      "has": "id: \"dna_clinvar\","
     }
    ],
@@ -21251,7 +21251,7 @@
      "has": "\"id\": \"dna_drug_response\""
     },
     {
-     "at": "src/anim/kits/library/dna.ts:228",
+     "at": "src/anim/kits/library/dna.ts:291",
      "has": "id: \"dna_drug_response\","
     }
    ],
@@ -21283,7 +21283,7 @@
      "has": "\"id\": \"dna_lookup\""
     },
     {
-     "at": "src/anim/kits/library/dna.ts:280",
+     "at": "src/anim/kits/library/dna.ts:362",
      "has": "id: \"dna_lookup\","
     }
    ],
