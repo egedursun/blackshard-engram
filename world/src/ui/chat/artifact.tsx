@@ -10,8 +10,9 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../dialog
 import { FloatingLayerContext } from "../floating-layer";
 import { announceInset } from "../scene-inset";
 import { Segmented } from "../segmented";
+import { ConfirmAction } from "../confirm-action";
+import { IconTile } from "../icon-tile";
 import { BlockSkeleton, Delayed } from "../skeleton";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../alert-dialog";
 import { CodeBlock } from "./code-block";
 import { Markdown } from "./markdown";
 import { CopyButton } from "./controls";
@@ -211,12 +212,7 @@ export function artifactsOf(steps: ArtifactStep[]): Artifact[] {
 }
 
 export function KindIcon({ kind, className }: { kind: ArtifactKind; className?: string }) {
-  const Icon = ICONS[kind] ?? FileText;
-  return (
-    <span className={cn("grid shrink-0 place-items-center rounded-lg bg-gradient-to-br from-brand-violet/25 to-brand-cyan/15 text-brand-lavender ring-1 ring-inset ring-brand-violet/25", className)}>
-      <Icon className="size-[55%]" aria-hidden="true" />
-    </span>
-  );
+  return <IconTile icon={ICONS[kind] ?? FileText} className={className} />;
 }
 
 function lineCount(text: string): number {
@@ -654,15 +650,9 @@ export function ArtifactViewer({ artifact, open, onClose, running = false, docke
   const remove = async () => {
     if (!source?.remove || !artifact.id) return;
     setError(null);
-    try {
-      await source.remove(artifact.id);
-      setDeleting(false);
-      setGone(true);
-      onDeleted?.();
-    } catch (err) {
-      setDeleting(false);
-      setError(reason(err));
-    }
+    await source.remove(artifact.id);
+    setGone(true);
+    onDeleted?.();
   };
   const inner = (
     <>
@@ -791,27 +781,13 @@ export function ArtifactViewer({ artifact, open, onClose, running = false, docke
             }}
           />
         )}
-        <AlertDialog open={deleting} onOpenChange={setDeleting}>
-          <AlertDialogContent data-artifact-delete-dialog>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{t.artifacts.deleteTitle}</AlertDialogTitle>
-              <AlertDialogDescription className="[overflow-wrap:anywhere]">{t.artifacts.deleteBody(artifact.title)}</AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>{t.artifacts.cancel}</AlertDialogCancel>
-              <AlertDialogAction
-                data-artifact-delete-confirm
-                className="bg-destructive-deep text-white hover:bg-destructive-deep/90"
-                onClick={(e) => {
-                  e.preventDefault();
-                  void remove();
-                }}
-              >
-                {t.artifacts.delete}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <ConfirmAction
+          open={deleting}
+          copy={{ title: t.artifacts.deleteTitle, body: t.artifacts.deleteBody(artifact.title), action: t.artifacts.delete, cancel: t.artifacts.cancel, content: { "data-artifact-delete-dialog": true }, confirm: { "data-artifact-delete-confirm": true } }}
+          run={remove}
+          failure={(err) => reason(err) ?? t.artifacts.deleteFailed}
+          onClose={() => setDeleting(false)}
+        />
     </>
   );
   if (docked) {

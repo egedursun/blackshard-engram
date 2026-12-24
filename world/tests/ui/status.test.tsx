@@ -30,9 +30,9 @@ describe("the status card above the world", () => {
     r.push({ type: "animation_start", actor: "agent", animation: "coffee", item: "coffee_machine", start: 0, first_cycle_ms: 1 });
     expect(card()!.querySelector("[data-doing]")!.textContent).toBe("Kahve yapıyor");
     r.push({ type: "approval", actor: "agent", job_id: "j", call_id: "c", tool: "shell_run", state: "waiting", item: null });
-    expect(card()!.querySelector("[data-doing]")!.textContent).toBe("BlackShard'da onay bekliyor");
+    expect(card()!.querySelector("[data-doing]")!.textContent).toBe("1 işlem iznini bekliyor");
     act(() => r.c.setLang("en"));
-    expect(card()!.querySelector("[data-doing]")!.textContent).toBe("Waiting for approval in BlackShard");
+    expect(card()!.querySelector("[data-doing]")!.textContent).toBe("1 action waiting for you");
     expect(card()!.textContent).not.toMatch(/Bekliyor|bekliyor/);
   });
 

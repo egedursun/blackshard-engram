@@ -30,6 +30,7 @@ const en = {
   markdown: { image: "Image", download: "Download", done: "Done", todo: "Not done yet" },
   pagination: { label: "Pages", previous: "Previous page", next: "Next page" },
   filters: { filters: "Filters", show: "Show filters", hide: "Hide filters", clear: "Clear filters" },
+  masterDetail: { back: "Back to the list" },
   password: { show: "Show key", hide: "Hide key", capsLock: "Caps Lock is on." },
   more: "More options",
   stepper: {
@@ -192,6 +193,7 @@ const en = {
     delete: "Delete",
     deleteTitle: "Delete this artifact?",
     deleteBody: (title: string) => `“${title}” will be permanently deleted with all its versions. This can't be undone.`,
+    deleteFailed: "It couldn't be deleted just now. Try again.",
     unsaved: "You have unsaved changes",
     saveShortcut: (keys: string) => `Save (${keys})`,
     saved: "Saved",
@@ -240,6 +242,7 @@ const tr: typeof en = {
   markdown: { image: "Görsel", download: "İndir", done: "Yapıldı", todo: "Henüz yapılmadı" },
   pagination: { label: "Sayfalar", previous: "Önceki sayfa", next: "Sonraki sayfa" },
   filters: { filters: "Filtreler", show: "Filtreleri göster", hide: "Filtreleri gizle", clear: "Filtreleri temizle" },
+  masterDetail: { back: "Listeye dön" },
   password: { show: "Anahtarı göster", hide: "Anahtarı gizle", capsLock: "Büyük harf kilidi açık." },
   more: "Diğer seçenekler",
   stepper: {
@@ -402,6 +405,7 @@ const tr: typeof en = {
     delete: "Sil",
     deleteTitle: "Bu yapıt silinsin mi?",
     deleteBody: (title: string) => `“${title}” bütün sürümleriyle kalıcı olarak silinir. Bu işlem geri alınamaz.`,
+    deleteFailed: "Şu an silinemedi. Yeniden dene.",
     unsaved: "Kaydedilmemiş değişiklikler var",
     saveShortcut: (keys: string) => `Kaydet (${keys})`,
     saved: "Kaydedildi",

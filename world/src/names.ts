@@ -207,7 +207,7 @@ export const TOOLS: Record<string, Name> = {
   chat_history: { tr: "Sohbet geçmişi", en: "Chat history" },
   wake_settings: { tr: "Uyanma ayarları", en: "Wake settings" },
   live: { tr: "Evrende yaşama", en: "Living in the world" },
-  activity: { tr: "Aktivite kaydı", en: "Activity record" },
+  activity: { tr: "Etkinlik kaydı", en: "Activity record" },
   task_create: { tr: "Görev oluşturma", en: "Create a task" },
   task_update: { tr: "Görev güncelleme", en: "Update a task" },
   task_list: { tr: "Görevleri listeleme", en: "List tasks" },

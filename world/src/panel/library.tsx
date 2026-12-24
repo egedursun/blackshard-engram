@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ExternalLink, FileText, Folder, Library, ListX, Loader2, MessageSquare } from "lucide-react";
+import { ExternalLink, FileText, Folder, ImageIcon, Library, ListX, Loader2, MessageSquare, Music, type LucideIcon } from "lucide-react";
 
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 export { LibraryButton } from "./made-buttons";
 
 import { Button } from "../ui/button";
-import { InlineError } from "../ui/inline-error";
+import { ConfirmAction } from "../ui/confirm-action";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog";
 import { useUi } from "../ui/i18n";
 import { LoadError, LoadNotice } from "../ui/load-error";
+import { EmptyState } from "../ui/empty-state";
+import { IconTile } from "../ui/icon-tile";
 import { NoResults } from "../ui/no-results";
 import { SearchField } from "../ui/search-field";
 import { Segmented } from "../ui/segmented";
@@ -33,6 +34,7 @@ const WORDS = {
     songs: "Şarkıları",
     written: "Dosyaları",
     search: "Yapıtlarda ara",
+    emptyTitle: "Henüz burada bir şey yok",
     empty: {
       artifacts: "Ajanın senin için bir mektup, liste ya da hikâye yazdığında burada birikir.",
       drawings: "Ajanın senin için bir şey çizdiğinde burada birikir.",
@@ -54,7 +56,6 @@ const WORDS = {
     searchError: "Arama yapılamadı",
     moreError: "Devamı okunamadı",
     more: "Daha fazla göster",
-    loading: "Yükleniyor…",
     open: "Aç",
     openNamed: (title: string) => `Aç: ${title}`,
     copyNamed: (title: string) => `Kopyala: ${title}`,
@@ -75,6 +76,7 @@ const WORDS = {
     songs: "Songs",
     written: "Files",
     search: "Search what it made",
+    emptyTitle: "Nothing here yet",
     empty: {
       artifacts: "When your agent writes you a letter, a list or a story, it gathers here.",
       drawings: "When your agent draws something for you, it gathers here.",
@@ -96,7 +98,6 @@ const WORDS = {
     searchError: "Couldn't search",
     moreError: "Couldn't read the rest",
     more: "Show more",
-    loading: "Loading…",
     open: "Open",
     openNamed: (title: string) => `Open: ${title}`,
     copyNamed: (title: string) => `Copy: ${title}`,
@@ -113,6 +114,8 @@ const WORDS = {
 type Words = (typeof WORDS)["tr"];
 
 const KINDS: MadeKind[] = ["artifacts", "drawings", "songs", "written"];
+
+const KIND_ICON: Record<MadeKind, LucideIcon> = { artifacts: FileText, drawings: ImageIcon, songs: Music, written: Folder };
 
 const PAGE = 40;
 
@@ -193,6 +196,7 @@ function relative(lang: "tr" | "en", at: number): string {
 
 export function LibraryDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const w = useWords();
+  const t = useUi();
   const lang = useLangCode();
   const [tab, setTab] = useState<MadeKind>("artifacts");
   const [query, setQuery] = useState("");
@@ -266,9 +270,7 @@ export function LibraryDialog({ open, onClose }: { open: boolean; onClose: () =>
       <DialogContent className="w-[min(94vw,44rem)]">
         <div data-library className="flex min-h-0 flex-1 flex-col">
           <DialogHeader className="flex items-start gap-3 space-y-0">
-            <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-brand-violet/15 text-brand-lavender ring-1 ring-inset ring-brand-violet/25">
-              <Library className="size-4" aria-hidden="true" />
-            </span>
+            <IconTile icon={Library} className="mt-0.5 size-8" />
             <div className="min-w-0 flex-1">
               <DialogTitle>{w.title}</DialogTitle>
               <DialogDescription>{w.hint}</DialogDescription>
@@ -281,7 +283,7 @@ export function LibraryDialog({ open, onClose }: { open: boolean; onClose: () =>
           <div data-library-list={tab} className="min-h-0 flex-1 overflow-y-auto px-3 py-3 scrollbar-thin max-md:px-2">
             {shelf.error && shelf.rows === null ? (
               <div data-library-error>
-                <LoadError compact title={shelf.query.trim() ? w.searchError : w.loadError} hint={sayProblem(shelf.error, lang)} onRetry={retry} />
+                <LoadError compact title={shelf.query.trim() ? w.searchError : w.loadError} detail={sayProblem(shelf.error, lang)} onRetry={retry} />
               </div>
             ) : shelf.rows === null ? (
               <Delayed>
@@ -290,9 +292,7 @@ export function LibraryDialog({ open, onClose }: { open: boolean; onClose: () =>
             ) : shelf.rows.length === 0 && shelf.query.trim() ? (
               <NoResults compact noun={w.noun} onClear={() => setQuery("")} className="py-14" />
             ) : shelf.rows.length === 0 ? (
-              <p role="status" data-library-empty className="mx-auto max-w-[340px] px-2 py-14 text-center text-[13px] leading-relaxed text-muted-foreground">
-                {w.empty[tab]}
-              </p>
+              <EmptyState compact data-library-empty icon={KIND_ICON[tab]} title={w.emptyTitle} body={w.empty[tab]} className="py-14" />
             ) : (
               <MediaProvider>
                 <ul className="space-y-1">
@@ -312,7 +312,7 @@ export function LibraryDialog({ open, onClose }: { open: boolean; onClose: () =>
                 {shelf.next !== null && (
                   <div className="flex justify-center pt-3 pb-1">
                     <Button data-library-more variant="outline" size="sm" disabled={shelf.busy} onClick={() => more(tab)}>
-                      {shelf.busy && <Loader2 className="animate-spin" aria-hidden="true" />} {shelf.busy ? w.loading : w.more}
+                      {shelf.busy && <Loader2 className="animate-spin" aria-hidden="true" />} {shelf.busy ? t.common.loading : w.more}
                     </Button>
                   </div>
                 )}
@@ -444,33 +444,17 @@ function WrittenRow({ item, onForgot }: { item: MadeWritten; onForgot: () => voi
   const w = useWords();
   const lang = useLangCode();
   const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const Icon = item.folder ? Folder : FileText;
   const facts: [string, string][] = [[w.where, item.path]];
   if (!item.missing && !item.folder) facts.push([w.sizeLabel, bytesText(item.bytes, lang)]);
   if (item.updated_at) facts.push([w.updated, relative(lang, item.updated_at)]);
-  const forget = () => {
-    setBusy(true);
-    setError(null);
-    controls.forget(item.id).then(
-      () => {
-        setBusy(false);
-        setAsking(false);
-        onForgot();
-      },
-      (err) => {
-        setBusy(false);
-        setAsking(false);
-        setError(sayProblem(problemOf(err), lang));
-      },
-    );
+  const forget = async () => {
+    await controls.forget(item.id);
+    onForgot();
   };
   return (
     <li data-library-row="written" data-written-missing={item.missing || undefined} className="flex items-start gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-accent/30">
-      <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-brand-violet/25 to-brand-cyan/15 text-brand-lavender ring-1 ring-inset ring-brand-violet/25">
-        <Icon className="size-[55%]" aria-hidden="true" />
-      </span>
+      <IconTile icon={Icon} className="mt-0.5 size-9" />
       <div className="min-w-0 flex-1">
         <p className="text-[13.5px] leading-5 font-medium [overflow-wrap:anywhere] text-foreground/90">{item.title}</p>
         {item.folder && <p className="text-[11.5px] text-muted-foreground">{w.folder}</p>}
@@ -488,29 +472,14 @@ function WrittenRow({ item, onForgot }: { item: MadeWritten; onForgot: () => voi
             <ListX aria-hidden="true" /> {w.forget}
           </Button>
         </div>
-        <InlineError message={error} className="mt-1" />
       </div>
-      <AlertDialog open={asking} onOpenChange={(o) => !busy && setAsking(o)}>
-        <AlertDialogContent data-written-forget-dialog>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{w.forgetTitle}</AlertDialogTitle>
-            <AlertDialogDescription>{w.forgetBody}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>{w.keep}</AlertDialogCancel>
-            <AlertDialogAction
-              data-written-forget-confirm
-              disabled={busy}
-              onClick={(e) => {
-                e.preventDefault();
-                forget();
-              }}
-            >
-              {busy && <Loader2 className="animate-spin" aria-hidden="true" />} {w.forget}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmAction
+        open={asking}
+        copy={{ title: w.forgetTitle, body: w.forgetBody, action: w.forget, cancel: w.keep, content: { "data-written-forget-dialog": true }, confirm: { "data-written-forget-confirm": true } }}
+        run={forget}
+        failure={(err) => sayProblem(problemOf(err), lang)}
+        onClose={() => setAsking(false)}
+      />
     </li>
   );
 }

@@ -1201,6 +1201,8 @@ pub struct Asked {
     pub input: Option<String>,
     pub conversation_id: Option<i64>,
     pub robot: Option<String>,
+    pub approval_id: Option<String>,
+    pub suggestion: Option<String>,
 }
 
 impl App {
@@ -1380,6 +1382,8 @@ impl App {
                 input: asked.input.clone(),
                 conversation_id: asked.conversation_id,
                 robot: asked.robot.clone(),
+                approval_id: asked.approval_id.clone(),
+                suggestion: asked.suggestion.clone(),
             };
             if state == ApprovalState::Waiting {
                 st.approvals.insert(key, view.clone());

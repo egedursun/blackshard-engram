@@ -1079,7 +1079,11 @@ async fn a_conversation_is_renamed_and_deleted_for_good_in_its_own_world_only() 
     let done = later(&mut sc.s, from, "the answer", settled).await;
     let c = done["event"]["conversation_id"].as_i64().unwrap();
     let title = store::conversation(&sc.w.app.db(), c).unwrap().unwrap().1.title;
-    assert_eq!(title.chars().count(), 60, "the title is the first 60 characters");
+    assert_eq!(
+        title,
+        format!("{}…", "a".repeat(59)),
+        "a long first message gives a 60-character title that ends in an ellipsis"
+    );
     let other = sc.fake.key("k2", Some("p2"));
     let (cookie2, _) = sc.w.signed_in(sc.c, &other).await;
     let (status, _) = call(

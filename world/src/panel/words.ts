@@ -55,7 +55,7 @@ const KEYS: Record<string, { tr: string; en: string }> = {
   body: { tr: "Sorgu", en: "Query" },
   email: { tr: "E-posta", en: "E-mail" },
   phone: { tr: "Telefon", en: "Phone" },
-  activities: { tr: "Aktiviteler", en: "Activities" },
+  activities: { tr: "Etkinlikler", en: "Activities" },
   exercise: { tr: "Spor", en: "Exercise" },
 };
 

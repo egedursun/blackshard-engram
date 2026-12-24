@@ -222,7 +222,7 @@ describe("the chat panel", () => {
     expect(r.$("[data-login-error]")!.textContent).toBe("Anahtar artık geçersiz.");
   });
 
-  it("renames from the options menu and deletes with an undo instead of a dialog", async () => {
+  it("renames from the options menu and deletes only after asking, staying open with the error when it fails", async () => {
     const r = await rig();
     r.push(snapshot());
     await openMenu("Sohbet seçenekleri");
@@ -236,26 +236,84 @@ describe("the chat panel", () => {
     await openMenu("Sohbet seçenekleri");
     fireEvent.click(await screen.findByRole("menuitem", { name: "Sil" }));
     await settle();
-    expect(screen.queryByRole("alertdialog")).toBeNull();
-    expect(r.$$("[data-conversation]")).toHaveLength(1);
-    expect(r.$("[data-conversation-title]")!.textContent).toBe("Kendiliğinden");
-    const toast = r.$("[data-toast]")!;
-    expect(toast.textContent).toContain("“Yeni ad” silindi");
-    expect(toast.textContent).toContain("Geri alma süresi bitince kalıcı olur");
-    expect(toast.textContent).toContain("BlackShard'ın hafızası etkilenmez");
-    fireEvent.click(within(toast).getByRole("button", { name: "Geri al" }));
+    let dialog = await screen.findByRole("alertdialog");
+    expect(dialog.hasAttribute("data-delete-chat")).toBe(true);
+    expect(within(dialog).getByRole("heading").textContent).toBe("Sohbet silinsin mi?");
+    expect(dialog.textContent).toContain("“Yeni ad” sohbeti; ekleri, cevaplardaki dosyalar ve sohbet özetiyle birlikte kalıcı olarak silinir.");
+    expect(dialog.textContent).toContain("Engramın bu sohbette BlackShard'a kendi kaydettiği anılar ve yaptığı yapıtlar kalır");
+    expect(dialog.textContent).toContain("BlackShard'ın hafızası etkilenmez.");
+    expect(dialog.textContent).not.toContain("engram konuşması");
+    expect(r.$("[data-toast]")).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Vazgeç" }));
     await settle();
-    expect(r.$$("[data-conversation]")).toHaveLength(2);
-    expect(r.$("[data-conversation-title]")!.textContent).toBe("Yeni ad");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(r.api.remove).not.toHaveBeenCalled();
+    expect(r.$$("[data-conversation]")).toHaveLength(2);
+
+    r.api.remove.mockRejectedValueOnce(new ApiError(500, text("storage", "Kayıt yazılamadı.")));
     await openMenu("Sohbet seçenekleri");
     fireEvent.click(await screen.findByRole("menuitem", { name: "Sil" }));
     await settle();
-    act(() => r.c.flushRemovals());
+    dialog = await screen.findByRole("alertdialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Sil" }));
     await settle();
-    expect(r.api.remove).toHaveBeenCalledWith(1);
+    dialog = screen.getByRole("alertdialog");
+    expect(within(dialog).getByRole("alert").textContent).toBe("Kayıt yazılamadı.");
+    expect(r.$$("[data-conversation]")).toHaveLength(2);
+    expect(r.$("[data-conversation-title]")!.textContent).toBe("Yeni ad");
+
+    let finish!: () => void;
+    r.api.remove.mockImplementationOnce(() => new Promise<void>((ok) => (finish = ok)));
+    const confirm = within(dialog).getByRole("button", { name: "Sil" });
+    fireEvent.click(confirm);
+    await settle(2);
+    expect(confirm.hasAttribute("disabled")).toBe(true);
+    expect(confirm.getAttribute("aria-busy")).toBe("true");
+    expect((within(dialog).getByRole("button", { name: "Vazgeç" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(within(dialog).queryByRole("alert")).toBeNull();
+    await act(async () => finish());
+    await settle();
+    expect(r.api.remove).toHaveBeenCalledTimes(2);
+    expect(r.api.remove).toHaveBeenLastCalledWith(1);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(r.$$("[data-conversation]")).toHaveLength(1);
+    expect(r.$("[data-conversation-title]")!.textContent).toBe("Kendiliğinden");
     r.push({ type: "conversation_gone", conversation_id: 1 });
     expect(r.$$("[data-conversation]")).toHaveLength(1);
+  });
+
+  it("warns before deleting a chat with accepted Collective work, from its header or from the list, as BlackShard does", async () => {
+    const r = await rig({ conversations: [{ ...C1, engram: true }, { ...C2, engram: true }] });
+    r.api.working.mockImplementation(async (id: number) =>
+      id === 2
+        ? [
+            { peer: "p".repeat(64), name: "Ayşe Yılmaz-Karaköseoğlu", offer: "a" },
+            { peer: "q".repeat(64), name: null, offer: "b" },
+          ]
+        : [],
+    );
+    r.push(snapshot());
+    await settle();
+    await openMenu("Sohbet seçenekleri");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Sil" }));
+    await settle();
+    let dialog = await screen.findByRole("alertdialog");
+    expect(r.api.working).toHaveBeenLastCalledWith(1);
+    expect(dialog.querySelector("[data-delete-working]")).toBeNull();
+    expect(dialog.textContent).toContain("BlackShard'daki engram konuşması silinmez.");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Vazgeç" }));
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: /^Sohbetleri göster/ }));
+    await settle();
+    await openMenu("Sohbet seçenekleri: Kendiliğinden");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Sil" }));
+    await settle();
+    dialog = await screen.findByRole("alertdialog");
+    expect(r.api.working).toHaveBeenLastCalledWith(2);
+    expect(dialog.textContent).toContain("“Kendiliğinden” sohbeti;");
+    const warning = await within(dialog).findByText(/ile kabul edilmiş bir iş var/);
+    expect(warning.closest("[data-delete-working]")).not.toBeNull();
+    expect(warning.textContent).toBe("Ayşe Yılmaz-Karaköseoğlu, qqqqqq…qqqq ile kabul edilmiş bir iş var. Silersen ya da engellersen parası iade edilmez.");
   });
 
   it("starts a new conversation and follows it once the server creates it", async () => {

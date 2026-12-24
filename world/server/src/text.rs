@@ -89,6 +89,7 @@ pub enum Code {
     RewindAnswering,
     QuestionGone,
     AnswerRefused,
+    ApprovalsUnsupported,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -220,6 +221,10 @@ fn words(code: Code) -> (&'static str, &'static str) {
             "Bu, bu evrenin işi değil ya da artık yok. Engram World yalnızca bu evrenin anahtarıyla başlayan işi görür ve değiştirir.",
             "This isn't this world's work, or it's gone. Engram World sees and changes only the work started with this world's key.",
         ),
+        Code::ApprovalsUnsupported => (
+            "Bu BlackShard sürümü onaya buradan cevap almayı bilmiyor. BlackShard'ı güncelle ya da onayı BlackShard'da ver.",
+            "This version of BlackShard can't take an answer to an approval from here. Update BlackShard, or answer it in BlackShard.",
+        ),
         Code::ControlRefused => (
             "BlackShard bunu şu an yapmadı. Biraz sonra yeniden dene ya da BlackShard'da bak.",
             "BlackShard didn't do this right now. Try again in a moment, or look in BlackShard.",
@@ -241,7 +246,7 @@ fn words(code: Code) -> (&'static str, &'static str) {
         Code::ChatRetrying => ("BlackShard şu an cevap veremedi, yeniden denenecek.", "BlackShard couldn't answer just now; it will be tried again."),
         Code::WorldNotOpen => ("Bu kişinin evreni açık değil.", "This person's world is not open."),
         Code::LiveRobot => (
-            "Robotlar live kullanamaz. Yaşam aktiviteleri yalnızca ajanındır.",
+            "Robotlar live kullanamaz. Yaşam etkinlikleri yalnızca ajanındır.",
             "Robots can't use live. Life activities belong to the agent alone.",
         ),
         Code::LiveBadInput => (
@@ -254,11 +259,11 @@ fn words(code: Code) -> (&'static str, &'static str) {
         ),
         Code::ActivityNotFound => ("Bu kayıt yok.", "There is no such record."),
         Code::LiveDescription => (
-            "Evrendeki bedeninle bir yaşam aktivitesi ya da oyalanma başlatır, sürmekte olan varsa sıraya ekler. stop: true süren aktiviteyi keser ve sırayı boşaltır. İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter. Bunlar hiçbir ihtiyacı değiştirmez. Kahve ve şarap susuzluğu, atıştırma ve meyve açlığı gidermez, dans hareket ihtiyacını karşılamaz. Acıktıysan eat, susadıysan drink kullan. minutes yalnızca uykuda (1-60) ve sporda (1-5) geçerlidir. Uyku bu iş bitince başlar.",
+            "Evrendeki bedeninle bir yaşam etkinliği ya da oyalanma başlatır, sürmekte olan varsa sıraya ekler. stop: true süren etkinliği keser ve sırayı boşaltır. İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter. Bunlar hiçbir ihtiyacı değiştirmez. Kahve ve şarap susuzluğu, atıştırma ve meyve açlığı gidermez, dans hareket ihtiyacını karşılamaz. Acıktıysan eat, susadıysan drink kullan. minutes yalnızca uykuda (1-60) ve sporda (1-5) geçerlidir. Uyku bu iş bitince başlar.",
             "Starts a life activity or a pastime with your body in the world, or queues it if one is already going. stop: true cuts the running activity and empties the queue. The ones that meet a need: eat hunger, drink thirst, sleep sleep, shower hygiene, brush oral hygiene, toilet toilet, exercise movement. The ones just for pleasure: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter. These change no need. Coffee and wine don't quench thirst, a snack and fruit don't end hunger, dancing doesn't meet the need to move. If you are hungry use eat, if you are thirsty use drink. minutes only applies to sleep (1-60) and exercise (1-5). Sleep starts when this job ends.",
         ),
         Code::ActivityDescription => (
-            "Evrendeki aktivite kaydını okur: araçlar, robotlar, ihtiyaç aktiviteleri ve oyalanmalar. id verilirse tek kaydın tamamı döner. Listede girdi ve sonucun ilk 300 karakteri gelir. kind ve source verilmezse motorun kendi seçtiği oyalanmalar gizlenir, kaçının gizlendiği hidden_idle alanında yazar. Zamanlar ISO 8601'dir. Salt okunurdur.",
+            "Evrendeki etkinlik kaydını okur: araçlar, robotlar, ihtiyaç etkinlikleri ve oyalanmalar. id verilirse tek kaydın tamamı döner. Listede girdi ve sonucun ilk 300 karakteri gelir. kind ve source verilmezse motorun kendi seçtiği oyalanmalar gizlenir, kaçının gizlendiği hidden_idle alanında yazar. Zamanlar ISO 8601'dir. Salt okunurdur.",
             "Reads the activity record of the world: tools, robots, need activities and pastimes. With id the whole record comes back. A list carries the first 300 characters of the input and the result. Without kind and source the pastimes the engine picked on its own are hidden, and hidden_idle says how many. Times are ISO 8601. Read only.",
         ),
         Code::ChatHistoryDescription => (
@@ -723,7 +728,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 85] = [
+    const ALL: [Code; 86] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -809,6 +814,7 @@ mod tests {
         Code::RewindAnswering,
         Code::QuestionGone,
         Code::AnswerRefused,
+        Code::ApprovalsUnsupported,
     ];
 
     #[test]

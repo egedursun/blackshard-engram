@@ -49,6 +49,7 @@ function stub(over: Partial<Stub> = {}): Stub {
       }
       const forgot = url.pathname.match(/^\/api\/made\/([^/]+)\/forget$/);
       if (forgot) {
+        if (s.fail.has("forget")) return json({ error: { code: "storage", tr: "Kayıt yazılamadı", en: "Couldn't write" } }, 500);
         s.lists.written = (s.lists.written ?? []).filter((w) => (w as { id: string }).id !== forgot[1]);
         return json({ forgotten: true });
       }
@@ -250,6 +251,26 @@ describe("the library of everything the agent made", () => {
     expect(within(dialog).getByRole("radio", { name: /Dosyaları/ }).textContent).toBe("Dosyaları0");
   });
 
+  it("keeps the forget dialog open with the reason when taking a file off the list fails", async () => {
+    const s = stub();
+    s.fail.add("forget");
+    const { dialog } = await open();
+    await act(async () => fireEvent.click(within(dialog).getByRole("radio", { name: /Dosyaları/ })));
+    const row = dialog.querySelector("[data-library-row=written]") as HTMLElement;
+    await act(async () => fireEvent.click(within(row).getByRole("button", { name: "Listeden kaldır: rapor.md" })));
+    await act(async () => fireEvent.click(document.querySelector("[data-written-forget-confirm]")!));
+    await settle();
+    const confirm = document.querySelector("[data-written-forget-dialog]") as HTMLElement;
+    expect(confirm).not.toBeNull();
+    expect(within(confirm).getByRole("alert").textContent).toContain("Kayıt yazılamadı");
+    expect(dialog.querySelectorAll("[data-library-row=written]").length).toBe(1);
+    s.fail.delete("forget");
+    await act(async () => fireEvent.click(document.querySelector("[data-written-forget-confirm]")!));
+    await settle();
+    expect(document.querySelector("[data-written-forget-dialog]")).toBeNull();
+    expect(dialog.querySelectorAll("[data-library-row=written]").length).toBe(0);
+  });
+
   it("lets the world's own writing be edited and deleted from the library", async () => {
     const own = [{ ...ARTIFACTS[0], own: true }, { ...ARTIFACTS[1], own: false }];
     stub({ lists: { artifacts: own, drawings: [], songs: [], written: [] }, source: { "a1.md": "# Fener", "a2.csv": "a,b" } });
@@ -266,6 +287,7 @@ describe("the library of everything the agent made", () => {
     s.fail.add("drawings");
     const { dialog } = await open();
     expect(within(dialog).getByText("Ajanın senin için bir mektup, liste ya da hikâye yazdığında burada birikir.")).toBeTruthy();
+    expect(dialog.querySelector("[data-library-empty]")!.textContent).toContain("Henüz burada bir şey yok");
     await act(async () => fireEvent.click(within(dialog).getByRole("radio", { name: /Çizimleri/ })));
     expect(within(dialog).getByRole("alert").textContent).toContain("Yapıtlar okunamadı");
     s.fail.clear();

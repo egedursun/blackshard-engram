@@ -1,6 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
-import { Control, NOTIFY_SHIM, Recorder, copies, feed, info, lastSeq, near, of, setHidden, stands, type Info, type Log } from "./world";
+import { DETAIL_MIN } from "../src/ui/master-detail";
+import { Control, NOTIFY_SHIM, Recorder, clipped, copies, feed, info, lastSeq, near, of, setHidden, stands, type Info, type Log } from "./world";
 
 
 test.describe.configure({ mode: "serial" });
@@ -107,7 +108,7 @@ test("a chat with two tools on different items: one approved after arrival, one 
   await expect(person.locator("[data-sent]")).toContainText("not.txt");
 
   await expect(page.locator("[data-approval] [data-approval-tool]")).toHaveText("Hafızada arama");
-  await expect(page.locator("[data-status-card] [data-doing]")).toHaveText("BlackShard'da onay bekliyor");
+  await expect(page.locator("[data-status-card] [data-doing]")).toHaveText("1 işlem iznini bekliyor");
   let all = await feed(page);
   const orb = stands("orb_cabinet");
   const walk = of(all, "actor_move", since).find((m) => m.event.actor === "agent" && near(m.event.path[m.event.path.length - 1], orb));
@@ -246,6 +247,34 @@ test("a life activity through live: the agent drinks and thirst fills", async ()
   marks.lifeEnd = Date.now();
   marks.lifeSeq = since;
   marks.lifeLast = await lastSeq(page);
+});
+
+test("the activity window clips no text at 1040 and 1440: narrow shows one pane with a way back", async () => {
+  const before = page.viewportSize()!;
+  await page.locator('[data-action="activity"]').click();
+  const win = page.locator("[data-activity]");
+  await expect(win.locator("[data-record]").first()).toBeVisible();
+  for (const [width, height, one] of [[1040, 800, "list"], [1440, 900, "both"]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(win.locator("[data-master-detail]")).toHaveAttribute("data-master-detail", one);
+    expect(await clipped(page, "[data-activity]"), `${width} list`).toEqual([]);
+    await win.locator("[data-record]").first().click();
+    await expect(win.locator("[data-detail]")).toBeVisible();
+    expect(await clipped(page, "[data-activity]"), `${width} record`).toEqual([]);
+    expect((await win.locator("[data-master-detail-pane]").boundingBox())!.width).toBeGreaterThanOrEqual(DETAIL_MIN);
+    if (one === "list") {
+      await win.locator("[data-master-back]").click();
+      await expect(win.locator("[data-master-detail]")).toHaveAttribute("data-master-detail", "list");
+    }
+    await win.getByRole("searchbox").fill("eşleşmeyecek-bir-arama");
+    await expect(win.locator("[data-list-empty]")).toBeVisible();
+    expect(await clipped(page, "[data-activity]"), `${width} no match`).toEqual([]);
+    await win.getByRole("searchbox").fill("");
+    await expect(win.locator("[data-record]").first()).toBeVisible();
+  }
+  await page.setViewportSize(before);
+  await page.keyboard.press("Escape");
+  await expect(win).toHaveCount(0);
 });
 
 test("chat_history from a world chat plays the phone's reach_out_list move in place", async () => {
