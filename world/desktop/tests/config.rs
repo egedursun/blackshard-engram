@@ -70,7 +70,8 @@ fn download_words_exist_in_both_languages() {
     for lang in [Lang::Tr, Lang::En] {
         assert!(lang.saved("a.md").contains("a.md"));
         assert!(lang.not_saved("a.md").contains("a.md"));
-        assert!(!lang.show_in_folder().is_empty() && !lang.ok().is_empty());
+        assert!(!lang.ok().is_empty());
+        assert!(lang.saved_hint("a.md", true).contains(lang.reveal(true)));
     }
     assert_ne!(Lang::Tr.saved("a"), Lang::En.saved("a"));
 }
@@ -160,4 +161,15 @@ fn tauri_pages_carry_a_strict_policy() {
         assert!(csp.contains(part), "{part}");
     }
     assert!(!csp.contains("unsafe-eval"));
+}
+
+#[test]
+fn a_lost_master_key_is_explained_in_one_language() {
+    use engram_world_desktop::server::Failure;
+    let lost = Failure::Keychain(engram_world_server::vault::lost());
+    let t = engram_world_server::text::text(engram_world_server::text::Code::KeychainLost);
+    let tr = Lang::Tr.failure(&lost);
+    let en = Lang::En.failure(&lost);
+    assert!(tr.contains(&t.tr) && !tr.contains(&t.en), "{tr}");
+    assert!(en.contains(&t.en) && !en.contains(&t.tr), "{en}");
 }

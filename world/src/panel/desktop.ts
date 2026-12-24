@@ -15,6 +15,14 @@ export const WORDS = {
     tr: { title: "Anahtar saklanamadı", body: "API anahtarı anahtar deposuna yazılamadı. Bir dahaki açılışta yeniden girmen gerekecek." },
     en: { title: "The key was not kept", body: "The API key could not be written to the keychain. You will need to enter it again next time." },
   },
+  keyNotRead: {
+    tr: { title: "Saklı anahtar okunamadı", body: "Kayıtlı API anahtarı anahtar deposundan okunamadı. Girmek için anahtarını yeniden yaz." },
+    en: { title: "The kept key could not be read", body: "The saved API key could not be read from the keychain. Enter your key again to sign in." },
+  },
+  keyNotCleared: {
+    tr: { title: "Saklı anahtar silinemedi", body: "API anahtarı anahtar deposundan silinemedi. Gerekirse sistemin anahtar deposundan elle sil." },
+    en: { title: "The kept key could not be removed", body: "The API key could not be removed from the keychain. Remove it by hand in the system keychain if you need to." },
+  },
 } as const;
 export type Permission = "granted" | "denied" | "default" | "unknown";
 export const FORGET_KEY_CODES: readonly string[] = ["invalid_key", "key_invalidated", "key_expired", "unknown_connection"];
@@ -77,6 +85,17 @@ export function desktopPermission(invoke: Invoke, onDenied: () => void = () => {
   };
 }
 
+export function desktopLanguage(invoke: Invoke): (lang: Lang) => void {
+  let last: Lang | undefined;
+  return (lang) => {
+    if (lang === last) return;
+    last = lang;
+    void invoke("screen_language", { lang }).catch(() => {
+      last = undefined;
+    });
+  };
+}
+
 export function desktopWorld(invoke: Invoke): (world: number | null) => void {
   let last: number | null | undefined;
   return (world) => {
@@ -86,19 +105,21 @@ export function desktopWorld(invoke: Invoke): (world: number | null) => void {
   };
 }
 
-export function withKeyCleanup(api: Api, keys: Keys): Api {
+export type KeyTrouble = "keyNotRead" | "keyNotCleared";
+
+export function withKeyCleanup(api: Api, keys: Keys, onTrouble: (trouble: KeyTrouble) => void = () => {}): Api {
   return {
     ...api,
     async removeConnection(id) {
       await api.removeConnection(id);
-      await keys.clear(id).catch(() => {});
+      await keys.clear(id).catch(() => onTrouble("keyNotCleared"));
     },
   };
 }
 
-export async function forgetKept(win: Window | null | undefined, keys: Keys): Promise<void> {
+export async function forgetKept(win: Window | null | undefined, keys: Keys, onTrouble: (trouble: KeyTrouble) => void = () => {}): Promise<void> {
   const connection = lastConnection(win);
-  if (connection !== null) await keys.clear(connection).catch(() => {});
+  if (connection !== null) await keys.clear(connection).catch(() => onTrouble("keyNotCleared"));
   try {
     win?.localStorage.removeItem(LAST_CONNECTION_KEY);
   } catch {
@@ -155,7 +176,7 @@ export function desktopOpener(invoke: Invoke): Opener {
   );
 }
 
-export type Shell = { keys: Keys; notify?: Notify; askPermission?: () => void; admin?: AdminHeaders; world?: (world: number | null) => void; opener?: Opener };
+export type Shell = { keys: Keys; notify?: Notify; askPermission?: () => void; admin?: AdminHeaders; world?: (world: number | null) => void; language?: (lang: Lang) => void; opener?: Opener };
 
 export function shellFor(win: Window, onDenied: () => void = () => {}): Shell {
   const invoke = desktopBridge(win);
@@ -170,5 +191,5 @@ export function shellFor(win: Window, onDenied: () => void = () => {}): Shell {
       }),
     };
   }
-  return { keys: desktopKeys(invoke), notify: desktopNotify(invoke), askPermission: desktopPermission(invoke, onDenied), admin: desktopAdmin(invoke), world: desktopWorld(invoke), opener: desktopOpener(invoke) };
+  return { keys: desktopKeys(invoke), notify: desktopNotify(invoke), askPermission: desktopPermission(invoke, onDenied), admin: desktopAdmin(invoke), world: desktopWorld(invoke), language: desktopLanguage(invoke), opener: desktopOpener(invoke) };
 }

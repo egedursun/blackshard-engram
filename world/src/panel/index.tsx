@@ -6,9 +6,10 @@ import { sidePanel } from "../ui/side-panel";
 import { PanelApp } from "./app";
 import { httpApi, socketUrl, webSocketDial, type Dial } from "./client";
 import { PanelController, type Deps } from "./controller";
-import { openRequests, shellFor, withKeyCleanup, words } from "./desktop";
+import { openRequests, shellFor, withKeyCleanup, words, type KeyTrouble } from "./desktop";
 import { PresenceStore } from "../presence/store";
 import { wantsPanel } from "./wants";
+import type { Lang } from "./strings";
 
 export type Mounted = { controller: PanelController; root: Root; host: HTMLElement; presence: PresenceStore };
 
@@ -39,7 +40,7 @@ export function worldOf(env: ServerEnvelope): number | null | undefined {
   return undefined;
 }
 
-export function wireShell(win: Window, mounted: Mounted, world?: (world: number | null) => void): () => void {
+export function wireShell(win: Window, mounted: Mounted, world?: (world: number | null) => void, language?: (lang: Lang) => void): () => void {
   const c = mounted.controller;
   let wanted: number | null = null;
   const tryOpen = () => {
@@ -52,8 +53,10 @@ export function wireShell(win: Window, mounted: Mounted, world?: (world: number 
     wanted = id;
     tryOpen();
   });
+  language?.(c.ui.lang);
   const stopWatch = c.subscribe(() => {
     if (c.state.phase !== "open") world?.(null);
+    language?.(c.ui.lang);
     tryOpen();
   });
   return () => {
@@ -66,23 +69,23 @@ export function startPanel(doc: Document = document, shared: { dial: Dial } | nu
   const win = doc.defaultView;
   if (!win || !wantsPanel(win.location.search)) return null;
   let mounted: Mounted | null = null;
-  const say = (key: "permissionOff" | "keyNotKept") => {
+  const say = (key: "permissionOff" | "keyNotKept" | KeyTrouble) => {
     if (!mounted) return;
     const text = words(mounted.controller.ui.lang, key);
     mounted.controller.toast({ tone: "info", title: text.title, body: text.body, ttl: 8_000 });
   };
-  const { admin, world, ...shell } = shellFor(win, () => say("permissionOff"));
-  const api = withKeyCleanup(httpApi(undefined, "", admin), shell.keys);
+  const { admin, world, language, ...shell } = shellFor(win, () => say("permissionOff"));
+  const api = withKeyCleanup(httpApi(undefined, "", admin), shell.keys, say);
   const probe = probing(win.location.search);
   const onEvent = (env: ServerEnvelope) => {
     if (probe) record(win, env);
     const id = worldOf(env);
     if (id !== undefined) world?.(id);
   };
-  const deps = { api, ...shell, onEvent, onKeyNotKept: () => say("keyNotKept") };
+  const deps = { api, ...shell, onEvent, onKeyNotKept: () => say("keyNotKept"), onKeyTrouble: say };
   mounted = shared
     ? mountPanel(doc.body, { ...deps, dial: shared.dial, frame: (run) => queueMicrotask(run) })
     : mountPanel(doc.body, { ...deps, dial: webSocketDial(socketUrl(win.location)) });
-  wireShell(win, mounted, world);
+  wireShell(win, mounted, world, language);
   return mounted;
 }

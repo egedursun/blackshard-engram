@@ -95,6 +95,28 @@ pub fn permission() -> Permission {
     Permission::Granted
 }
 
+pub fn windows_permission(all_toasts: Option<u32>, this_app: Option<u32>) -> Permission {
+    if all_toasts == Some(0) || this_app == Some(0) {
+        Permission::Denied
+    } else {
+        Permission::Granted
+    }
+}
+
+#[cfg(windows)]
+pub mod win {
+    const PUSH: &str = r"Software\Microsoft\Windows\CurrentVersion\PushNotifications";
+    const SETTINGS: &str = r"Software\Microsoft\Windows\CurrentVersion\Notifications\Settings";
+
+    pub fn toasts() -> Option<u32> {
+        windows_registry::CURRENT_USER.open(PUSH).ok()?.get_u32("ToastEnabled").ok()
+    }
+
+    pub fn app(id: &str) -> Option<u32> {
+        windows_registry::CURRENT_USER.open(format!(r"{SETTINGS}\{id}")).ok()?.get_u32("Enabled").ok()
+    }
+}
+
 pub fn request() -> Permission {
     #[cfg(target_os = "macos")]
     if permission() == Permission::Default {
@@ -107,8 +129,35 @@ pub fn request() -> Permission {
 pub struct Notice {
     pub conversation: i64,
     pub world: i64,
-    pub origin: String,
+    pub role: String,
+    pub origin: Option<String>,
+    pub title: Option<String>,
     pub text: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Wrote,
+    Trigger,
+    Robots,
+    Approval,
+}
+
+pub fn kind_of(role: &str, origin: Option<&str>) -> Kind {
+    match (role, origin) {
+        ("robots", _) => Kind::Robots,
+        (_, Some("trigger")) => Kind::Trigger,
+        _ => Kind::Wrote,
+    }
+}
+
+pub fn allowed(kind: Kind, alerts: &engram_world_server::prefs::Alerts) -> bool {
+    match kind {
+        Kind::Wrote => alerts.proactive,
+        Kind::Trigger => alerts.triggers,
+        Kind::Robots => alerts.robots,
+        Kind::Approval => alerts.waiting,
+    }
 }
 
 #[derive(Default)]
@@ -157,8 +206,9 @@ impl Watch {
         let found: Vec<(i64, Notice)> = {
             let db = app.db();
             let Ok(mut stmt) = db.prepare(
-                "SELECT m.id, m.conversation_id, c.world_id, m.origin, m.text FROM messages m JOIN conversations c ON c.id = m.conversation_id \
-                 WHERE m.id > ?1 AND m.role = 'agent' AND m.status = 'done' AND m.origin IS NOT NULL AND c.deleted_at IS NULL ORDER BY m.id LIMIT 50",
+                "SELECT m.id, m.conversation_id, c.world_id, m.role, m.origin, (SELECT j.title FROM jobs j WHERE j.id = m.job_id), m.text \
+                 FROM messages m JOIN conversations c ON c.id = m.conversation_id \
+                 WHERE m.id > ?1 AND m.status = 'done' AND ((m.role = 'agent' AND m.origin IS NOT NULL) OR m.role = 'robots') AND c.deleted_at IS NULL ORDER BY m.id LIMIT 50",
             ) else {
                 return Vec::new();
             };
@@ -168,8 +218,10 @@ impl Watch {
                     Notice {
                         conversation: r.get(1)?,
                         world: r.get(2)?,
-                        origin: r.get(3)?,
-                        text: r.get(4)?,
+                        role: r.get(3)?,
+                        origin: r.get(4)?,
+                        title: r.get(5)?,
+                        text: r.get(6)?,
                     },
                 ))
             });

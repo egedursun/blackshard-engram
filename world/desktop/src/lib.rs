@@ -1,5 +1,7 @@
 pub mod awake;
 pub mod bridge;
+pub mod human;
+pub mod launch;
 pub mod links;
 pub mod logs;
 pub mod menu;
