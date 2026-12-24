@@ -282,17 +282,25 @@ export function eatFx(live: Live) {
   }
   const synthPlate = [...live.parts("synth.plate"), ...live.parts("synth.food")];
   const ring = live.parts("glow.ring");
-  const glowPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.02, 24), fxMat("#a8ecf5", 1.6, 0.6));
+  const glowPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.02, 24), fxMat("#22d3ee", 1.8, 0.8));
   glowPlate.name = "fx.plate";
   live.overlay.add(glowPlate);
   const food = new THREE.Group();
   food.name = "fx.meal";
   const plateMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.014, 24), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.4 }));
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(SALON_PROPS.plate.food, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: "#fbbf24", roughness: 0.7 }));
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(SALON_PROPS.plate.food, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), fxMat("#fbbf24", 0.45));
   dome.position.y = 0.008;
+  dome.scale.set(1.3, 1.5, 1.3);
+  const garnish = [
+    new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.016, 0.05), fxMat("#f472b6", 0.6)),
+    new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.022, 0.022), fxMat("#34d399", 0.5)),
+  ];
+  garnish[0].position.y = 0.008 + SALON_PROPS.plate.food * 1.5;
+  garnish[1].position.set(0.012, 0.024 + SALON_PROPS.plate.food * 1.5, -0.008);
+  for (const m of garnish) m.name = "fx.meal.garnish";
   plateMesh.name = "fx.meal.plate";
   dome.name = "fx.meal.food";
-  food.add(plateMesh, dome);
+  food.add(plateMesh, dome, ...garnish);
   live.overlay.add(food);
   const w = live.place.w - 0.02;
   void w;

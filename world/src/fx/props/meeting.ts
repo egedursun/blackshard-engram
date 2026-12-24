@@ -52,8 +52,9 @@ export const PROPS: Record<string, PropBuild> = {
   },
   obsidian_stone: () => {
     const o = g("obsidian_stone");
-    put(o, G.sphere(0.045, 16, 10), mat(C.obsidian, { rough: 0.6, metal: 0, glow: 0.45, emissive: BRAND.violet }), [0, 0.02, 0], { scale: [1.15, 0.5, 0.9] });
-    put(o, G.torus(0.05, 0.006, 32), mat(BRAND.lavender, { rough: 0.3, glow: 2.2 }), [0, 0.02, 0], { rot: [Math.PI / 2, 0, 0], scale: [1.04, 0.82, 1], name: "glow.rim" });
+    put(o, G.sphere(0.045, 16, 10), mat(C.obsidian, { rough: 0.6, metal: 0, glow: 0.85, emissive: BRAND.violet }), [0, 0.02, 0], { scale: [1.15, 0.5, 0.9] });
+    put(o, G.torus(0.05, 0.011, 32), mat(BRAND.lavender, { rough: 0.3, glow: 2.6 }), [0, 0.02, 0], { rot: [Math.PI / 2, 0, 0], scale: [1.04, 0.82, 1], name: "glow.rim" });
+    put(o, G.bev(0.03, 0.004, 0.012, 0.0015), mat(BRAND.lavender, { rough: 0.3, glow: 2.0 }), [-0.008, 0.043, -0.006], { rot: [0, 0.5, 0], name: "glow.facet" });
     return o;
   },
   msg_balloon: balloon("#ffffff", C.ink),
@@ -98,8 +99,8 @@ export const PROPS: Record<string, PropBuild> = {
     for (let i = 0; i < 3; i++) put(o, G.box(0.06 - i * 0.012, 0.002, 0.008), M.white(), [-0.005, 0.003, -0.03 + i * 0.025]);
     return o;
   },
-  holo_panel: panel("holo_panel", MEETING_PROPS.panel.w, MEETING_PROPS.panel.h, 0.24),
-  holo_tile: panel("holo_tile", MEETING_PROPS.tile.w, MEETING_PROPS.tile.h, 0.3),
+  holo_panel: panel("holo_panel", MEETING_PROPS.panel.w, MEETING_PROPS.panel.h, 0.4),
+  holo_tile: panel("holo_tile", MEETING_PROPS.tile.w, MEETING_PROPS.tile.h, 0.45),
   holo_row: () => {
     const o = g("holo_row");
     put(o, G.box(0.04, 0.034, 0.012), mat(BRAND.foreground, { rough: 0.3, glow: 0.9 }), [-0.175, 0, 0]);

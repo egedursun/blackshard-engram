@@ -387,8 +387,13 @@ impl App {
                     } else if quiet_now {
                         self.note(
                             "wake_quiet_text",
-                            &[("world", Field::Num(world)), ("job", Field::Id(&asked.job)), ("text", Field::Text(&text))],
+                            &[
+                                ("world", Field::Num(world)),
+                                ("job", Field::Id(&asked.job)),
+                                ("chars", Field::Num(text.chars().count() as i64)),
+                            ],
                         );
+                        let _ = crate::store::keep_quiet(&self.db(), world, Some(&asked.job), crate::store::QUIET_WAKE, &text);
                     } else {
                         self.deliver(world, &text, ORIGIN_WAKE, Some(&asked.job));
                     }

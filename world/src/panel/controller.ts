@@ -5,7 +5,7 @@ import { character } from "../settings/character";
 import { ApiError, type Api, type Dial, type SocketState, type Wire } from "./client";
 import { plain } from "./plain";
 import { nameOf } from "./engram";
-import { FORGET_KEY_CODES, forgetKept, lastConnection, rememberConnection, type Keys } from "./desktop";
+import { FORGET_KEY_CODES, forgetKept, lastConnection, rememberConnection, type KeyTrouble, type Keys } from "./desktop";
 import { apply, fileProblem, fresh, limitsKnown, noteUnread, resetUnread, upsertMessage, type State } from "./store";
 import { detect, t, type Key, type Lang } from "./strings";
 import { quoteOf } from "../ui/chat/selection-ask";
@@ -32,6 +32,7 @@ export type Deps = {
   askPermission?: () => void;
   keys?: Keys;
   onKeyNotKept?: () => void;
+  onKeyTrouble?: (trouble: KeyTrouble) => void;
   opener?: (url: string) => Promise<boolean>;
   onEvent?: (e: ServerEnvelope) => void;
   frame?: Frame;
@@ -346,7 +347,10 @@ export class PanelController {
     const keys = this.deps.keys;
     const connection_id = lastConnection(this.doc.defaultView);
     if (!keys || connection_id === null) return null;
-    const api_key = await keys.read(connection_id).catch(() => null);
+    const api_key = await keys.read(connection_id).catch(() => {
+      this.deps.onKeyTrouble?.("keyNotRead");
+      return null;
+    });
     if (!api_key) return null;
     try {
       await this.deps.api.login({ connection_id, api_key });
@@ -360,7 +364,7 @@ export class PanelController {
   private forgetKey(reason: Text | null): void {
     const connection_id = lastConnection(this.doc.defaultView);
     if (!reason || !FORGET_KEY_CODES.includes(reason.code) || connection_id === null) return;
-    void this.deps.keys?.clear(connection_id).catch(() => {});
+    void this.deps.keys?.clear(connection_id).catch(() => this.deps.onKeyTrouble?.("keyNotCleared"));
   }
 
   private forget(): void {
@@ -429,7 +433,7 @@ export class PanelController {
     const connection_id = this.state.connection?.connection_id ?? lastConnection(this.doc.defaultView);
     if (connection_id !== null) rememberConnection(this.doc.defaultView, connection_id);
     await this.deps.api.logout().catch(() => {});
-    if (this.deps.keys) await forgetKept(this.doc.defaultView, this.deps.keys);
+    if (this.deps.keys) await forgetKept(this.doc.defaultView, this.deps.keys, (t) => this.deps.onKeyTrouble?.(t));
     if (connection_id !== null) rememberConnection(this.doc.defaultView, connection_id);
     await this.toLogin(null);
     this.patch({ switching });
@@ -849,7 +853,12 @@ export class PanelController {
   }
 
   async storedKey(connection_id: number): Promise<string | null> {
-    return (await this.deps.keys?.read(connection_id).catch(() => null)) ?? null;
+    return (
+      (await this.deps.keys?.read(connection_id).catch(() => {
+        this.deps.onKeyTrouble?.("keyNotRead");
+        return null;
+      })) ?? null
+    );
   }
 
   openSetup(connection_id: number | null, edit = false): void {

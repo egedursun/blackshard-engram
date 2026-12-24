@@ -612,7 +612,8 @@ function serverLights(live: Live): Lights {
     }
   const rows: THREE.Mesh[] = [];
   for (let r = 0; r < HACK.lightRows; r++) {
-    const m = overlayMesh(live.overlay, new THREE.BoxGeometry(HACK.towerW - 0.08, 0.062, 0.003), new THREE.MeshStandardMaterial({ color: HACK.colors.off, roughness: 0.6, transparent: true, opacity: 0 }), "fx.server.off");
+    const m = overlayMesh(live.overlay, new THREE.BoxGeometry(HACK.towerW - 0.08, 0.062, 0.003), new THREE.MeshStandardMaterial({ color: HACK.colors.off, roughness: 0.6, transparent: true, opacity: 0.96 }), "fx.server.off");
+    m.visible = false;
     m.position.set(tx, 0.2725 + r * 0.075, d2 + 0.0005);
     rows.push(m);
   }
