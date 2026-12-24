@@ -40,7 +40,7 @@ function Choice({ selected, title, note, onSelect }: { selected: boolean; title:
         selected ? "bg-brand-violet/[0.08] ring-brand-violet/40" : "ring-border/60 hover:bg-accent/40",
       )}
     >
-      <span className={cn("mt-0.5 grid size-4 shrink-0 place-items-center rounded-full ring-1 ring-inset", selected ? "bg-brand-violet text-white ring-brand-violet" : "ring-border")}>{selected && <Check className="size-3" />}</span>
+      <span className={cn("mt-0.5 grid size-4 shrink-0 place-items-center rounded-full ring-1 ring-inset", selected ? "bg-primary-from text-primary-foreground ring-primary-from" : "ring-border")}>{selected && <Check className="size-3" />}</span>
       <span className="min-w-0">
         <span className="block text-[13px] font-medium text-foreground">{title}</span>
         <span className="block text-[12px] leading-5 text-muted-foreground">{note}</span>
