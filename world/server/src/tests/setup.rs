@@ -316,7 +316,11 @@ async fn moving_a_connection_with_worlds_needs_one_of_its_valid_keys_and_the_new
     let stranger = evil.key("evil", None);
     let path = format!("/api/setup/connections/{id}");
     let (status, body) = setup_call(&w, reqwest::Method::PATCH, &path, Some(json!({ "base_url": evil.base_url }))).await;
-    assert_eq!((status, body["error"]["code"].clone()), (400, json!("key_needed")));
+    assert_eq!(
+        (status, body["error"]["code"].clone()),
+        (403, json!("key_refused")),
+        "the saved key is tried by itself and the other profile refuses it"
+    );
     let (status, body) = setup_call(
         &w,
         reqwest::Method::PATCH,
@@ -418,21 +422,21 @@ async fn with_a_key_step_one_checks_the_model_and_that_the_address_is_this_profi
     let w = start().await;
     let (fake, id) = w.profile("ev").await;
     w.signed_in(id, &fake.key("k1", Some("p1"))).await;
-    assert_eq!(checks_of(&w, id).await["api_detail"], "ready");
+    assert_eq!(checks_now(&w, id).await["api_detail"], "ready");
     fake.block_model(Some(crate::rules::BLOCKER_NO_MODEL));
-    let checks = checks_of(&w, id).await;
+    let checks = checks_now(&w, id).await;
     assert_eq!((checks["api"].clone(), checks["api_detail"].clone()), (json!("failed"), json!("no_model")));
     fake.block_model(None);
     let other = Fake::start().await;
     w.app.relink(id, &other.base_url);
-    let checks = checks_of(&w, id).await;
+    let checks = checks_now(&w, id).await;
     assert_eq!(
         (checks["api"].clone(), checks["api_detail"].clone()),
         (json!("failed"), json!("other_profile")),
         "another profile doesn't know this connection's key"
     );
     w.app.relink(id, &fake.base_url);
-    assert_eq!(checks_of(&w, id).await["api_detail"], "ready");
+    assert_eq!(checks_now(&w, id).await["api_detail"], "ready");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -478,7 +482,9 @@ async fn an_expired_key_is_told_apart_from_a_wrong_one_when_moving_and_signing_i
     assert_eq!((status, body["error"]["code"].clone()), (400, json!("key_expired")));
     let login = w.login(id, &key).await;
     assert_eq!((login.status, login.body["error"]["code"].clone()), (401, json!("key_expired")));
-    assert!(login.body["error"]["tr"].as_str().unwrap().contains("yeni anahtar oluştur"));
+    assert!(login.body["error"]["tr"].as_str().unwrap().contains("BlackShard'da süresini uzat"));
+    assert!(login.body["error"]["en"].as_str().unwrap().contains("“Active for”"));
+    assert!(body["error"]["en"].as_str().unwrap().contains("“Active for”") && body["error"]["tr"].as_str().unwrap().contains("“Geçerlilik süresi”"));
     let wrong = w.login(id, "bsk_yanlis").await;
     assert_eq!(wrong.body["error"]["code"], "invalid_key");
     let fresh = fake.key("k2", Some("p1"));
@@ -507,10 +513,26 @@ async fn step_three_compares_blackshards_own_protocol_with_the_worlds() {
     let (quiet, quiet_token) = w.app.add_connection("eski", &silent.base_url).unwrap();
     silent.connect(&w.mcp(), &quiet_token).await.unwrap();
     let checks = checks_of(&w, quiet).await;
-    assert_eq!(checks["hooks"], "ok");
+    assert_eq!(checks["hooks"], "waiting", "no reported protocol is no match yet: {checks}");
     assert!(
         checks.get("blackshard_hook_protocol").is_none_or(Value::is_null),
         "an old BlackShard says nothing and the world claims no match: {checks}"
+    );
+    fake.send(crate::hooks::INFO, json!({})).await.unwrap();
+    let checks = checks_of(&w, id).await;
+    assert_eq!(
+        (checks["hooks"].clone(), checks["blackshard_hook_protocol"].clone()),
+        (json!("waiting"), Value::Null),
+        "a BlackShard that stops reporting its protocol drops the saved one"
+    );
+    assert_eq!(
+        crate::store::connections(&w.app.db())
+            .unwrap()
+            .into_iter()
+            .find(|c| c.id == id)
+            .unwrap()
+            .their_protocol,
+        None
     );
     let newer = Fake::start().await;
     newer.speak_protocol(Some(2));
@@ -573,4 +595,211 @@ async fn the_mcp_and_hook_link_survive_a_restart_and_a_new_secret_resets_them() 
     setup_call(&w, reqwest::Method::POST, &format!("/api/setup/connections/{id}/secret"), None).await;
     let saved = crate::store::connections(&w.app.db()).unwrap().into_iter().find(|c| c.id == id).unwrap();
     assert_eq!((saved.linked, saved.seen, saved.their_protocol), (false, false, None));
+}
+
+async fn patch_address(w: &TestWorld, id: i64, body: Value) -> (u16, Value) {
+    setup_call(w, reqwest::Method::PATCH, &format!("/api/setup/connections/{id}"), Some(body)).await
+}
+
+async fn checks_now(w: &TestWorld, id: i64) -> Value {
+    setup_call(w, reqwest::Method::GET, &format!("/api/setup/connections/{id}/checks?now=true"), None)
+        .await
+        .1
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_port_swap_between_profiles_never_locks_a_connection_since_the_move_proves_itself_with_the_saved_key() {
+    let w = start().await;
+    let (home, id) = w.profile("ev").await;
+    let key = home.key("k1", Some("p1"));
+    let (cookie, _) = w.signed_in(id, &key).await;
+    let mut s = w.screen(&cookie).await;
+    s.until("snapshot", crate::testkit::of_type("snapshot")).await;
+    let other = Fake::start().await;
+    w.app.relink(id, &other.base_url);
+    s.say(json!({ "type": "send", "text": "merhaba" })).await;
+    let closed = s
+        .until("the world closes", |v| v["event"]["type"] == "world_state" && v["event"]["open"] == false)
+        .await;
+    assert_eq!(closed["event"]["reason"]["code"], "key_other_profile", "{closed}");
+    assert!(closed["event"]["reason"]["tr"].as_str().unwrap().contains("bu bağlantının profili olmayabilir"));
+    let row = crate::store::key_by_hash(&w.app.db(), id, &digest(&key)).unwrap().unwrap();
+    assert!(row.invalid_at.is_some(), "the key no longer opens the world at the wrong address");
+    let login = w.login(id, &key).await;
+    assert_eq!(
+        (login.status, login.body["error"]["code"].clone()),
+        (401, json!("key_other_profile")),
+        "a key that worked here before points at the address, not at the key"
+    );
+    assert!(other.chats().is_empty());
+    let (status, body) = patch_address(&w, id, json!({ "base_url": format!("{}/v1", home.base_url) })).await;
+    assert_eq!(
+        (status, body["base_url"].clone()),
+        (200, json!(home.base_url)),
+        "no key pasted and none on the screen: {body}"
+    );
+    assert!(crate::store::key_by_hash(&w.app.db(), id, &digest(&key)).unwrap().unwrap().invalid_at.is_none());
+    let (cookie, _) = w.signed_in(id, &key).await;
+    let mut s = w.screen(&cookie).await;
+    assert_eq!(crate::tests::answered(&mut s, "geri döndüm").await["event"]["status"], "done");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_key_refused_where_another_key_of_the_connection_still_works_is_revoked() {
+    let w = start().await;
+    let (fake, id) = w.profile("ev").await;
+    let k1 = fake.key("k1", Some("p1"));
+    let k2 = fake.key("k2", Some("p2"));
+    w.signed_in(id, &k2).await;
+    let (cookie, _) = w.signed_in(id, &k1).await;
+    let mut s = w.screen(&cookie).await;
+    s.until("snapshot", crate::testkit::of_type("snapshot")).await;
+    fake.revoke("k1");
+    s.say(json!({ "type": "send", "text": "merhaba" })).await;
+    let closed = s
+        .until("the world closes", |v| v["event"]["type"] == "world_state" && v["event"]["open"] == false)
+        .await;
+    assert_eq!(closed["event"]["reason"]["code"], "key_invalidated", "the address is verified by k2");
+    assert_eq!(w.login(id, &k1).await.body["error"]["code"], "key_invalidated");
+    assert_eq!(w.login(id, "bsk_hic_kullanilmadi").await.body["error"]["code"], "invalid_key");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_key_that_expires_mid_session_ends_it_as_expired_and_works_again_once_extended() {
+    let w = start().await;
+    let (fake, id) = w.profile("ev").await;
+    let key = fake.key("k1", Some("p1"));
+    let (cookie, _) = w.signed_in(id, &key).await;
+    let mut s = w.screen(&cookie).await;
+    s.until("snapshot", crate::testkit::of_type("snapshot")).await;
+    fake.expire("k1");
+    s.say(json!({ "type": "send", "text": "merhaba" })).await;
+    let closed = s
+        .until("the world closes", |v| v["event"]["type"] == "world_state" && v["event"]["open"] == false)
+        .await;
+    assert_eq!(closed["event"]["reason"]["code"], "key_expired");
+    assert!(closed["event"]["reason"]["tr"].as_str().unwrap().contains("BlackShard'da süresini uzat"));
+    assert!(closed["event"]["reason"]["en"].as_str().unwrap().contains("“Active for”"));
+    let failed = s
+        .until("the refused answer", |v| v["event"]["type"] == "message" && v["event"]["status"] == "error")
+        .await;
+    assert_eq!(failed["event"]["error"]["error"]["code"], "key_expired");
+    fake.extend("k1");
+    let (cookie, _) = w.signed_in(id, &key).await;
+    let mut s = w.screen(&cookie).await;
+    assert_eq!(crate::tests::answered(&mut s, "uzattım").await["event"]["status"], "done");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_move_with_no_saved_key_asks_for_one_and_a_rate_limit_has_its_own_text() {
+    let w = start().await;
+    let (fake, id, _) = w.unhooked("ev").await;
+    crate::store::add_world(&w.app.db(), id, Some("p1")).unwrap();
+    let moved = fake.base_url.replace("127.0.0.1", "localhost");
+    let (status, body) = patch_address(&w, id, json!({ "base_url": moved })).await;
+    assert_eq!((status, body["error"]["code"].clone()), (400, json!("key_needed")));
+    let key = fake.key("k1", Some("p1"));
+    w.signed_in(id, &key).await;
+    fake.limit(Some(20));
+    let (status, body) = patch_address(&w, id, json!({ "base_url": moved })).await;
+    assert_eq!((status, body["error"]["code"].clone()), (429, json!("key_limited")));
+    assert!(body["error"]["tr"].as_str().unwrap().contains("istek sınırı dolu"));
+    fake.limit(None);
+    let (status, _) = patch_address(&w, id, json!({ "base_url": format!("HTTP://{}", moved.trim_start_matches("http://")) })).await;
+    assert_eq!(status, 200);
+    assert_eq!(w.app.link(id).unwrap().base_url, moved, "an uppercase scheme is read as http");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn step_one_asks_with_the_key_at_most_once_a_minute_unless_asked_now_and_never_with_a_dropped_key() {
+    let w = start().await;
+    let (fake, id) = w.profile("ev").await;
+    let key = fake.key("k1", Some("p1"));
+    w.signed_in(id, &key).await;
+    let keyed = || fake.models_asked().iter().filter(|k| **k).count();
+    let before = keyed();
+    for _ in 0..3 {
+        assert_eq!(checks_of(&w, id).await["api_detail"], "ready");
+    }
+    assert_eq!(
+        keyed(),
+        before + 1,
+        "the key is used once a minute at most, so BlackShard's “last used” isn't pinned at now"
+    );
+    fake.block_model(Some(crate::rules::BLOCKER_NO_MODEL));
+    assert_eq!(checks_of(&w, id).await["api_detail"], "ready", "the remembered answer stands inside the minute");
+    assert_eq!(checks_now(&w, id).await["api_detail"], "no_model", "“Check now” asks again");
+    assert_eq!(keyed(), before + 2);
+    fake.block_model(None);
+    fake.expire("k1");
+    let checks = checks_now(&w, id).await;
+    assert_eq!((checks["api"].clone(), checks["api_detail"].clone()), (json!("failed"), json!("key_expired")));
+    let row = crate::store::key_by_hash(&w.app.db(), id, &digest(&key)).unwrap().unwrap();
+    w.app.invalidate_key(row.id);
+    let asked = keyed();
+    let checks = checks_now(&w, id).await;
+    assert_eq!(
+        (
+            checks["api"].clone(),
+            checks["api_detail"].clone(),
+            checks["person"].clone(),
+            checks["keys_refused"].clone()
+        ),
+        (json!("ok"), json!("on"), json!("failed"), json!(true)),
+        "a dropped key is a sign-in problem, not an address problem: {checks}"
+    );
+    assert_eq!(keyed(), asked, "a dropped key is never sent");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn step_one_tells_the_openai_api_and_the_mcp_server_being_off_apart_from_a_wrong_address() {
+    let w = start().await;
+    let (fake, id) = w.profile("ev").await;
+    assert_eq!(checks_of(&w, id).await["blackshard_mcp"], "on");
+    fake.switch_services(false, true);
+    let checks = checks_now(&w, id).await;
+    assert_eq!(
+        (checks["api"].clone(), checks["api_detail"].clone()),
+        (json!("failed"), json!("openai_off")),
+        "BlackShard's own 404 is the OpenAI-compatible API turned off: {checks}"
+    );
+    fake.switch_services(true, false);
+    let checks = checks_now(&w, id).await;
+    assert_eq!(
+        (checks["api"].clone(), checks["api_detail"].clone(), checks["blackshard_mcp"].clone()),
+        (json!("failed"), json!("on"), json!("off")),
+        "with the MCP server off the engram's name, photo and gender never arrive"
+    );
+    fake.switch_services(true, true);
+    let checks = checks_now(&w, id).await;
+    assert_eq!((checks["api"].clone(), checks["blackshard_mcp"].clone()), (json!("ok"), json!("on")));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refused_secret_fails_step_two_only_for_the_connection_it_belongs_to() {
+    let w = start().await;
+    let (_, first, stale) = w.unhooked("ev").await;
+    let (_, second, _) = w.unhooked("iş").await;
+    let old = w.app.link(first).unwrap();
+    setup_call(&w, reqwest::Method::POST, &format!("/api/setup/connections/{first}/secret"), None).await;
+    assert_ne!(w.app.link(first).unwrap().token_hash, old.token_hash);
+    let knock = |token: &str| {
+        w.http
+            .post(w.mcp())
+            .header("authorization", format!("Bearer {token}"))
+            .header("accept", "application/json, text/event-stream")
+            .json(&json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {} }))
+            .send()
+    };
+    assert_eq!(knock(&stale).await.unwrap().status(), 401);
+    assert_eq!(
+        (checks_of(&w, first).await["mcp"].clone(), checks_of(&w, second).await["mcp"].clone()),
+        (json!("failed"), json!("waiting"))
+    );
+    assert_eq!(knock("yabanci").await.unwrap().status(), 401);
+    assert_eq!(
+        checks_of(&w, second).await["mcp"],
+        "waiting",
+        "an unknown secret is pinned on no connection while two wait"
+    );
 }

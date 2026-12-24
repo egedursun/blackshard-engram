@@ -246,6 +246,7 @@ pub fn delete_session(conn: &Connection, id: &str) -> AppResult<Vec<String>> {
     let mut stmt = conn.prepare("SELECT audio_file FROM chat_messages WHERE session_id = ?1 AND audio_file IS NOT NULL")?;
     let audio: Vec<String> = stmt.query_map(params![id], |r| r.get(0))?.collect::<Result<_, _>>()?;
     conn.execute("DELETE FROM chat_sessions WHERE id = ?1", params![id])?;
+    conn.execute("DELETE FROM collective_deliveries WHERE session_id = ?1", params![id])?;
     crate::specters::forget_session(conn, id)?;
     Ok(audio)
 }

@@ -101,7 +101,7 @@ async fn acceptance_22_a_revoked_key_cannot_open_a_world() {
     assert!(w.app.session(&cookie).is_some(), "the liveness probe asks with no key, so it never drops one");
     s.say(json!({ "type": "send", "text": "iptal sonrası" })).await;
     s.until("the key is dropped", |v| {
-        v["event"]["type"] == "world_state" && v["event"]["reason"]["code"] == "key_invalidated"
+        v["event"]["type"] == "world_state" && v["event"]["reason"]["code"] == "key_other_profile"
     })
     .await;
     assert!(s.closes().await);
@@ -109,7 +109,10 @@ async fn acceptance_22_a_revoked_key_cannot_open_a_world() {
     let login = w.login(c, &k1).await;
     assert_eq!(login.status, 401);
     assert!(login.cookie.is_none());
-    assert_eq!(login.body["error"]["code"], "invalid_key");
+    assert_eq!(
+        login.body["error"]["code"], "key_other_profile",
+        "with no other key to prove the address, a revoke and a port swap look the same and both are named"
+    );
     let settings = w
         .http
         .get(w.url("/api/settings"))
@@ -247,6 +250,27 @@ async fn the_same_event_id_from_two_connections_is_two_events_and_no_event_lock_
     let (fake, _, _) = &worlds[0];
     assert!(fake.send(JOB_START, event(&jobs[0], json!({}))).await.is_err());
     assert_eq!(w.app.lock_count(), 0, "an event that fails frees its lock too");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_retry_waiting_on_a_failed_event_keeps_the_lock_so_a_third_copy_waits_its_turn() {
+    let w = start().await;
+    let key = "1:retried";
+    let first = w.app.event_lock(key).lock_owned().await;
+    let app = Arc::clone(&w.app);
+    let retry = tokio::spawn(async move { app.event_lock(key).lock_owned().await });
+    eventually("the retry waits on the lock", || Arc::strong_count(&w.app.event_lock(key)) == 4).await;
+    drop(first);
+    w.app.forget_lock(key);
+    let second = retry.await.unwrap();
+    assert_eq!(w.app.lock_count(), 1, "the failed first attempt leaves the lock to the waiting retry");
+    let third = w.app.event_lock(key);
+    assert!(third.try_lock().is_err(), "a third copy waits for the retry instead of running beside it");
+    drop(second);
+    assert!(third.try_lock().is_ok());
+    drop(third);
+    w.app.forget_lock(key);
+    assert_eq!(w.app.lock_count(), 0, "the last one out frees the lock");
 }
 
 #[tokio::test(flavor = "multi_thread")]

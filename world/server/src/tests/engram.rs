@@ -1,7 +1,8 @@
 use serde_json::{json, Value};
 
 use crate::app::Session;
-use crate::http::may_see_photo;
+use crate::continuity::age_of;
+use crate::http::{may_see_photo, origin_of};
 use crate::profile::{parse, photo_kind, photo_of};
 use crate::testkit::{eventually, of_type, start, Fake};
 use rmcp::model::ResourceContents;
@@ -54,16 +55,32 @@ fn only_a_real_image_of_a_bounded_size_is_taken_as_the_photo() {
 }
 
 #[test]
-fn the_photo_is_shown_to_this_computer_and_to_people_signed_in_on_its_connection() {
+fn the_photo_is_shown_to_the_screen_or_desktop_on_this_computer_and_to_people_signed_in_on_its_connection() {
     let session = Session {
         world_id: 1,
         key_row: 1,
         connection_id: 7,
     };
-    assert!(may_see_photo(true, None, 7));
-    assert!(may_see_photo(false, Some(&session), 7));
-    assert!(!may_see_photo(false, Some(&session), 8), "another connection's engram stays hidden");
-    assert!(!may_see_photo(false, None, 7), "nobody signed in from another computer sees it");
+    assert!(may_see_photo(true, true, None, 7));
+    assert!(!may_see_photo(true, false, None, 7), "any other process on this computer does not see it");
+    assert!(may_see_photo(false, false, Some(&session), 7));
+    assert!(!may_see_photo(false, false, Some(&session), 8), "another connection's engram stays hidden");
+    assert!(!may_see_photo(false, true, None, 7), "nobody signed in from another computer sees it");
+    assert_eq!(origin_of("http://127.0.0.1:7740/x?y=1"), Some("http://127.0.0.1:7740"));
+    assert_eq!(origin_of("https://ev.local"), Some("https://ev.local"));
+    assert_eq!(origin_of("ev.local/x"), None);
+    assert_eq!(origin_of("http:///x"), None);
+}
+
+#[test]
+fn the_age_is_counted_from_the_birth_date_and_odd_dates_give_none() {
+    let day = |y, m, d| chrono::NaiveDate::from_ymd_opt(y, m, d).unwrap();
+    assert_eq!(age_of("1990-04-02", day(2026, 4, 2)), Some(36));
+    assert_eq!(age_of("1990-04-02", day(2026, 4, 1)), Some(35));
+    assert_eq!(age_of("1990-04-02T00:00:00Z", day(2026, 12, 24)), Some(36));
+    assert_eq!(age_of("not a date", day(2026, 1, 1)), None);
+    assert_eq!(age_of("2030-01-01", day(2026, 1, 1)), None);
+    assert_eq!(age_of("1800-01-01", day(2026, 1, 1)), None);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -74,12 +91,75 @@ async fn the_engram_name_and_photo_reach_the_sign_in_list_the_screen_and_setup_a
     let key = fake.key("k1", Some("p1"));
     let (cookie, _) = w.signed_in(c, &key).await;
     eventually("the photo is kept", || w.app.photo(c).is_some()).await;
-    let listed: Value = w.http.get(w.url("/api/connections")).send().await.unwrap().json().await.unwrap();
-    let engram = &listed[0]["engram"];
-    assert_eq!((&engram["name"], &engram["birth_date"]), (&json!("Deniz"), &json!("1990-04-02")));
-    let photo = engram["photo"].as_str().unwrap().to_string();
-    assert_eq!(photo, format!("/api/engram/{c}/photo?v=5"));
-    let served = w.http.get(w.url(&photo)).send().await.unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(w.app.photo_path(c)).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600, "the photo is private to this user");
+        std::fs::set_permissions(w.app.photo_path(c), std::fs::Permissions::from_mode(0o644)).unwrap();
+        w.app.secure_photo(c);
+        assert_eq!(
+            std::fs::metadata(w.app.photo_path(c)).unwrap().permissions().mode() & 0o777,
+            0o600,
+            "an older, readable photo is made private"
+        );
+    }
+    let anyone: Value = w.http.get(w.url("/api/connections")).send().await.unwrap().json().await.unwrap();
+    let engram = &anyone[0]["engram"];
+    let age = crate::continuity::age_of("1990-04-02", chrono::Local::now().date_naive()).unwrap();
+    assert_eq!((&engram["name"], &engram["age"]), (&json!("Deniz"), &json!(age)));
+    assert!(engram.get("birth_date").is_none(), "the birth date never leaves: {engram}");
+    assert!(engram["photo"].is_null(), "no photo for a caller that is not the screen: {engram}");
+    let photo = format!("/api/engram/{c}/photo?v=5");
+    assert_eq!(w.http.get(w.url(&photo)).send().await.unwrap().status(), 401, "nor the photo itself");
+    let screen_list: Value = w
+        .http
+        .get(w.url("/api/connections"))
+        .header(crate::rules::SEC_FETCH_SITE, crate::rules::SAME_ORIGIN)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(screen_list[0]["engram"]["photo"], json!(photo));
+    let desktop_list: Value = w
+        .http
+        .get(w.url("/api/connections"))
+        .header(crate::rules::ADMIN_HEADER, w.admin())
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(desktop_list[0]["engram"]["photo"], json!(photo));
+    let signed_list: Value = w
+        .http
+        .get(w.url("/api/connections"))
+        .header("cookie", format!("{}={cookie}", crate::rules::COOKIE))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(signed_list[0]["engram"]["photo"], json!(photo));
+    let wrong = w.http.get(w.url(&photo)).header(crate::rules::ADMIN_HEADER, "yanlis").send().await.unwrap();
+    assert_eq!(wrong.status(), 401);
+    let foreign = w.http.get(w.url(&photo)).header("referer", "http://evil.example/page").send().await.unwrap();
+    assert_eq!(foreign.status(), 401, "a page from elsewhere does not see it");
+    let from_page = w.http.get(w.url(&photo)).header("referer", w.url("/?panel")).send().await.unwrap();
+    assert_eq!(from_page.status(), 200, "the screen's own image request carries its page");
+    let by_admin = w.http.get(w.url(&photo)).header(crate::rules::ADMIN_HEADER, w.admin()).send().await.unwrap();
+    assert_eq!(by_admin.status(), 200);
+    let served = w
+        .http
+        .get(w.url(&photo))
+        .header(crate::rules::SEC_FETCH_SITE, crate::rules::SAME_ORIGIN)
+        .send()
+        .await
+        .unwrap();
     assert_eq!(served.status(), 200);
     assert_eq!(served.headers()["content-type"], "image/jpeg");
     assert!(served.headers()["cache-control"].to_str().unwrap().starts_with("private"));
@@ -116,6 +196,7 @@ async fn the_engram_name_and_photo_reach_the_sign_in_list_the_screen_and_setup_a
     assert_eq!(
         w.http
             .get(w.url(&format!("/api/engram/{c}/photo?v=9")))
+            .header("cookie", format!("{}={cookie}", crate::rules::COOKIE))
             .send()
             .await
             .unwrap()
@@ -129,7 +210,14 @@ async fn the_engram_name_and_photo_reach_the_sign_in_list_the_screen_and_setup_a
     w.app.refresh_profile(c, &key).await.unwrap();
     assert!(w.app.photo(c).is_none(), "a photo removed in BlackShard is removed here too");
     assert_eq!(w.app.engram_view(c).unwrap().photo, None);
-    assert_eq!(w.http.get(w.url(&photo)).send().await.unwrap().status(), 404);
+    let gone = w
+        .http
+        .get(w.url(&photo))
+        .header("cookie", format!("{}={cookie}", crate::rules::COOKIE))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(gone.status(), 404);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -137,12 +225,19 @@ async fn without_a_photo_resource_the_engram_still_has_its_name_and_no_photo() {
     let w = start().await;
     let (fake, c) = w.profile("ev").await;
     let key = fake.key("k1", Some("p1"));
-    w.signed_in(c, &key).await;
+    let (cookie, _) = w.signed_in(c, &key).await;
     eventually("the profile is read", || w.app.engram_view(c).is_some()).await;
     let engram = w.app.engram_view(c).unwrap();
     assert_eq!((engram.name.as_str(), engram.photo), ("Deniz", None));
     assert_eq!(fake.photo_reads(), 0, "an older BlackShard without a photo is never asked for one");
-    assert_eq!(w.http.get(w.url(&format!("/api/engram/{c}/photo"))).send().await.unwrap().status(), 404);
+    let none = w
+        .http
+        .get(w.url(&format!("/api/engram/{c}/photo")))
+        .header("cookie", format!("{}={cookie}", crate::rules::COOKIE))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(none.status(), 404);
 }
 
 #[test]

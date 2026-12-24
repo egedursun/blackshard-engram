@@ -11,6 +11,7 @@ pub mod managed;
 pub mod push;
 pub mod secrets;
 mod session;
+pub mod ticket;
 pub mod wire;
 
 use std::collections::{HashMap, HashSet};
@@ -599,27 +600,6 @@ pub struct Invitation {
     pub svg: String,
 }
 
-#[derive(Serialize)]
-struct Ticket<'a> {
-    v: u8,
-    p: &'a str,
-    n: &'a str,
-    k: String,
-    c: String,
-    o: u16,
-    i: Vec<String>,
-    t: &'a str,
-    m: Mode,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    r: Vec<String>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    s: Vec<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    x: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    w: Option<String>,
-}
-
 pub const PWA_URL: &str = match option_env!("BLACKSHARD_MOBILE_URL") {
     Some(url) => url,
     None => "https://egedursun.github.io/blackshard-engram/m/",
@@ -628,12 +608,13 @@ pub const PWA_URL: &str = match option_env!("BLACKSHARD_MOBILE_URL") {
 pub async fn invite(state: &AppState, profile: &str, name: &str, mode: Mode) -> AppResult<Invitation> {
     ensure(state, profile)?;
     set_mode(state, profile, mode)?;
-    let token = {
-        let mut bytes = [0u8; 24];
+    let secret = {
+        let mut bytes = vec![0u8; usize::try_from(crate::rules::LOCAL.mobile_token_bytes).unwrap_or_default()];
         rand::Rng::fill_bytes(&mut rand::rng(), &mut bytes);
-        base64::Engine::encode(&base64::engine::general_purpose::URL_SAFE_NO_PAD, bytes)
+        bytes
     };
-    inner().lock().pairing.insert(profile.to_string(), Pairing { token: token.clone() });
+    let token = base64::Engine::encode(&base64::engine::general_purpose::URL_SAFE_NO_PAD, &secret);
+    inner().lock().pairing.insert(profile.to_string(), Pairing { token });
     let mut waited = 0;
     let (peer, port, certhash) = loop {
         let found = {
@@ -650,30 +631,21 @@ pub async fn invite(state: &AppState, profile: &str, name: &str, mode: Mode) -> 
         }
     };
     let route = if mode == Mode::Managed { managed_route(profile).await } else { None };
-    let ticket = Ticket {
-        v: 1,
-        p: profile,
-        n: name,
-        k: peer.to_string(),
-        c: certhash,
-        o: port,
-        i: addrs::all().iter().map(ToString::to_string).chain([std::net::Ipv4Addr::LOCALHOST.to_string()]).collect(),
-        t: &token,
-        m: mode,
-        r: route.as_ref().and_then(|r| r.relay.first().cloned()).into_iter().collect(),
-        s: route.as_ref().map(|r| r.stun.clone()).unwrap_or_default(),
-        x: route.map(|r| r.collective),
-        w: dev_tunnel(port),
+    let ticket = ticket::Ticket {
+        peer: ticket::peer_bytes(&peer),
+        certhash: ticket::certhash_bytes(&certhash).ok_or_else(|| AppError::Internal(crate::t!("core.mobile.not_running")))?,
+        port,
+        token: secret,
+        ips: addrs::all().into_iter().chain([std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST)]).collect(),
+        managed: mode == Mode::Managed,
+        relays: route.as_ref().and_then(|r| r.relay.first()).and_then(|r| ticket::relay_bytes(r)).into_iter().collect(),
+        stun: route.as_ref().map(|r| r.stun.clone()).unwrap_or_default(),
+        collective: route.map(|r| r.collective),
+        tunnel: dev_tunnel(port),
     };
-    let json = serde_json::to_vec(&ticket).map_err(|e| AppError::Internal(e.to_string()))?;
-    let url = format!("{PWA_URL}#p={}", base64::Engine::encode(&base64::engine::general_purpose::URL_SAFE_NO_PAD, json));
-    let svg = qrcode::QrCode::with_error_correction_level(url.as_bytes(), qrcode::EcLevel::M)
-        .map_err(|e| AppError::Internal(e.to_string()))?
-        .render::<qrcode::render::svg::Color>()
-        .quiet_zone(false)
-        .dark_color(qrcode::render::svg::Color("#000000"))
-        .light_color(qrcode::render::svg::Color("#ffffff"))
-        .build();
+    let code = if crate::rules::LOCAL.mobile_compact_code != 0 { ticket::encode(&ticket)? } else { ticket::legacy(&ticket, profile, name)? };
+    let url = format!("{PWA_URL}#{code}");
+    let svg = qr_svg(&url)?;
     Ok(Invitation { url, svg })
 }
 
@@ -688,6 +660,19 @@ async fn managed_route(profile: &str) -> Option<managed::Route> {
         tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     }
     None
+}
+
+pub const QR_LEVEL: qrcode::EcLevel = qrcode::EcLevel::L;
+
+pub fn qr_svg(url: &str) -> AppResult<String> {
+    Ok(qrcode::QrCode::with_error_correction_level(url.as_bytes(), QR_LEVEL)
+        .map_err(|e| AppError::Internal(e.to_string()))?
+        .render::<qrcode::render::svg::Color>()
+        .quiet_zone(true)
+        .module_dimensions(1, 1)
+        .dark_color(qrcode::render::svg::Color("#000000"))
+        .light_color(qrcode::render::svg::Color("#ffffff"))
+        .build())
 }
 
 pub fn inviting(profile: &str) -> bool {
@@ -895,13 +880,22 @@ mod tests {
             ensure(&p.state, &p.id).unwrap();
             ensure(&p.state, &p.id).unwrap();
             let invitation = tokio::time::timeout(std::time::Duration::from_secs(20), invite(&p.state, &p.id, "Deniz Aksu", Mode::Local)).await.unwrap().unwrap();
-            assert!(invitation.url.starts_with(PWA_URL) && invitation.url.contains("#p="));
             assert!(invitation.svg.starts_with("<?xml") || invitation.svg.contains("<svg"));
-            let ticket = invitation.url.split("#p=").nth(1).unwrap();
-            let json: serde_json::Value = serde_json::from_slice(&base64::Engine::decode(&base64::engine::general_purpose::URL_SAFE_NO_PAD, ticket).unwrap()).unwrap();
             let (peer, certhash) = identity_of(&p.id).unwrap();
-            assert_eq!((json["k"].as_str(), json["c"].as_str(), json["m"].as_str()), (Some(peer.as_str()), Some(certhash.as_str()), Some("local")));
-            assert!(json["i"].as_array().unwrap().iter().any(|ip| ip == "127.0.0.1"));
+            let fragment = invitation.url.split('#').nth(1).unwrap();
+            if crate::rules::LOCAL.mobile_compact_code != 0 {
+                assert!(invitation.url.starts_with(&format!("{PWA_URL}#{}", ticket::VERSION)));
+                let code = ticket::decode(fragment).unwrap();
+                assert_eq!((code.peer, code.certhash, code.managed), (ticket::peer_bytes(&peer.parse().unwrap()), ticket::certhash_bytes(&certhash).unwrap(), false));
+                assert!(code.ips.contains(&std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST)));
+                assert_eq!(code.token.len(), 16);
+            } else {
+                assert!(invitation.url.starts_with(&format!("{PWA_URL}#p=")), "phones that read only the JSON code keep pairing");
+                let json: serde_json::Value = serde_json::from_slice(&base64::Engine::decode(&base64::engine::general_purpose::URL_SAFE_NO_PAD, fragment.trim_start_matches("p=")).unwrap()).unwrap();
+                assert_eq!((json["v"].as_i64(), json["k"].as_str(), json["c"].as_str(), json["m"].as_str(), json["n"].as_str()), (Some(1), Some(peer.as_str()), Some(certhash.as_str()), Some("local"), Some("Deniz Aksu")));
+                assert!(json["i"].as_array().unwrap().iter().any(|ip| ip == "127.0.0.1"));
+                assert!(json["t"].as_str().is_some_and(|t| !t.is_empty()));
+            }
             assert!(inviting(&p.id));
             let saved = secrets::load(&p.state, &p.id).unwrap().unwrap().0;
             assert_eq!(saved.port, port_of(&p.id).unwrap(), "the node's port is saved for next time");

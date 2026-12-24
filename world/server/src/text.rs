@@ -76,6 +76,7 @@ pub enum Code {
     HooksVersion,
     KeyExpired,
     KeyRateLimited,
+    KeyOtherProfile,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -97,8 +98,12 @@ fn words(code: Code) -> (&'static str, &'static str) {
             "BlackShard no longer accepts this key. If it was revoked, sign in with a new key.",
         ),
         Code::KeyExpired => (
-            "Bu anahtarın süresi dolmuş. BlackShard'da yeni anahtar oluştur ve onunla gir.",
-            "This key has expired. Create a new key in BlackShard and sign in with it.",
+            "Bu anahtarın süresi dolmuş. BlackShard'da süresini uzat: Sohbet ayarları → API ve MCP → Anahtarlar'da anahtarı düzenle ve “Geçerlilik süresi”ni değiştir. Sonra aynı anahtarla yeniden gir.",
+            "This key has expired. Extend it in BlackShard: in Chat settings → API & MCP → Keys, edit the key and change “Active for”. Then sign in again with the same key.",
+        ),
+        Code::KeyOtherProfile => (
+            "Bu adresteki BlackShard anahtarı tanımıyor, oysa anahtar bu bağlantıda daha önce çalıştı. Bu adresteki BlackShard bu bağlantının profili olmayabilir: profiller bağlantı noktalarını değiştirmiş olabilir. Anahtar iptal edildiyse yeni bir anahtarla gir.",
+            "The BlackShard at this address doesn't know the key, although it worked on this connection before. The BlackShard at this address may not be this connection's profile: the profiles may have swapped ports. If the key was revoked, sign in with a new key.",
         ),
         Code::KeyRateLimited => (
             "Bu anahtarın dakikalık istek sınırı doldu. Bir dakika bekleyip yeniden dene ya da BlackShard'da anahtarın istek sınırını artır.",
@@ -116,8 +121,8 @@ fn words(code: Code) -> (&'static str, &'static str) {
         Code::NotSignedIn => ("Oturum açık değil.", "You are not signed in."),
         Code::OriginRefused => ("Bu kaynaktan gelen isteklere izin verilmiyor.", "Requests from this origin are not allowed."),
         Code::McpUnauthorized => (
-            "Gizli başlık yanlış. Engram World'de Ayarlar → Bağlantılar'dan yeni bir gizli başlık üretip BlackShard'daki servise yapıştır.",
-            "The secret header is wrong. Make a new secret header in Engram World under Settings → Connections and paste it into the service in BlackShard.",
+            "Gizli başlık yanlış. Engram World'de Evren ayarları → Sunucu ve bağlantılar'da yeni bir gizli başlık üretip BlackShard'daki servise yapıştır.",
+            "The secret header is wrong. Make a new secret header in Engram World under World settings → Server and connections and paste it into the service in BlackShard.",
         ),
         Code::UnknownTool => ("Bu araç yok.", "There is no such tool."),
         Code::HooksSetup => (
@@ -139,8 +144,8 @@ fn words(code: Code) -> (&'static str, &'static str) {
         Code::Storage => ("Veritabanına yazılamıyor.", "The database can't be written."),
         Code::Keychain => ("İşletim sisteminin anahtar deposuna ulaşılamadı.", "The system keychain could not be reached."),
         Code::Usage => (
-            "Kullanım: engram-world-server [serve | connection-add <ad> [adres] | connection-list | connection-move <numara> <adres> [--key <anahtar>]] [--host <adres>] [--port <port>] [--tls-cert <pem> --tls-key <pem>]",
-            "Usage: engram-world-server [serve | connection-add <name> [address] | connection-list | connection-move <number> <address> [--key <key>]] [--host <address>] [--port <port>] [--tls-cert <pem> --tls-key <pem>]",
+            "Kullanım: engram-world-server [serve | connection-add <ad> [adres] | connection-list | connection-move <numara> <adres> [--key-stdin]] [--host <adres>] [--port <port>] [--tls-cert <pem> --tls-key <pem>]. connection-move önce bu bağlantıda saklı anahtarları dener; başka bir anahtar gerekirse onu komut satırına yazma, ENGRAM_WORLD_API_KEY ortam değişkeniyle ya da --key-stdin ile standart girdiden ver.",
+            "Usage: engram-world-server [serve | connection-add <name> [address] | connection-list | connection-move <number> <address> [--key-stdin]] [--host <address>] [--port <port>] [--tls-cert <pem> --tls-key <pem>]. connection-move first tries the keys saved for the connection; if another key is needed, don't put it on the command line: pass it in the ENGRAM_WORLD_API_KEY environment variable or on standard input with --key-stdin.",
         ),
         Code::Internal => ("Sunucuda bir hata oldu.", "Something went wrong on the server."),
         Code::DenyReachOut => (
@@ -679,7 +684,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 68] = [
+    const ALL: [Code; 69] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -748,6 +753,7 @@ mod tests {
         Code::HooksVersion,
         Code::KeyExpired,
         Code::KeyRateLimited,
+        Code::KeyOtherProfile,
     ];
 
     #[test]

@@ -104,7 +104,7 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R, tauri_plugin_updater::Config> {
     }
 }
 
-pub fn schedule<R: Runtime>(app: &AppHandle<R>, lang: Lang) {
+pub fn schedule<R: Runtime>(app: &AppHandle<R>) {
     let (key, url) = (pubkey(), endpoint());
     if !enabled(tauri::is_dev(), key.as_deref(), url.as_ref()) {
         return;
@@ -115,7 +115,7 @@ pub fn schedule<R: Runtime>(app: &AppHandle<R>, lang: Lang) {
         tokio::time::sleep(first_check()).await;
         loop {
             if let Some(update) = find(&app, &key, &url).await {
-                deliver(&app, lang, update).await;
+                deliver(&app, Lang::current(), update).await;
             }
             tokio::time::sleep(EVERY).await;
         }

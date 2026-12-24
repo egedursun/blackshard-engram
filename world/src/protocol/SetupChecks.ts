@@ -2,5 +2,6 @@
 import type { ApiCheck } from "./ApiCheck";
 import type { CheckState } from "./CheckState";
 import type { HookState } from "./HookState";
+import type { ServiceState } from "./ServiceState";
 
-export type SetupChecks = { connection_id: number, api: CheckState, api_detail: ApiCheck, mcp: CheckState, mcp_refused: boolean, hooks: CheckState, hook_state: HookState, hook_protocol: number, blackshard_hook_protocol?: number, person: CheckState, keys: number, };
+export type SetupChecks = { connection_id: number, api: CheckState, api_detail: ApiCheck, blackshard_mcp: ServiceState, mcp: CheckState, mcp_refused: boolean, hooks: CheckState, hook_state: HookState, hook_protocol: number, blackshard_hook_protocol?: number, person: CheckState, keys: number, keys_refused: boolean, };

@@ -757,13 +757,15 @@ async fn robots_a_wake_started_follow_its_writing_rule_and_in_quiet_hours_the_an
         !sc.s.seen[from..].iter().any(|v| v.to_string().contains("kimse görmemeli")),
         "the person never sees it"
     );
-    eventually("the log keeps the text like a quiet wake's", || {
-        sc.w.logs
-            .all()
-            .lines()
-            .any(|l| l.contains("\"quiet_answer\"") && l.contains("Bunu kimse görmemeli"))
+    eventually("the quiet answer is kept in the database like a quiet wake's", || {
+        store::quiet_texts(&sc.w.app.db(), sc.world)
+            .unwrap()
+            .iter()
+            .any(|q| q.kind == store::QUIET_ANSWER && q.text.contains("Bunu kimse görmemeli"))
     })
     .await;
+    assert!(sc.w.logs.all().contains("\"quiet_answer\""), "the event is logged");
+    assert!(!sc.w.logs.all().contains("kimse görmemeli"), "the log never holds the text");
     let saved = store::messages(&sc.w.app.db(), conversation).unwrap();
     assert!(saved.iter().all(|m| !m.text.contains("kimse görmemeli")));
     assert_eq!(saved.iter().filter(|m| m.role == Role::Robots && m.status == MessageStatus::Done).count(), 2);

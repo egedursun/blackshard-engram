@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use engram_world_server::app::App;
@@ -9,12 +9,13 @@ use engram_world_server::vault::digest;
 use serde::Serialize;
 use tauri::ipc::{CapabilityBuilder, Invoke};
 use tauri::{AppHandle, Manager, Runtime, State, Url};
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::notices::{self, Permission, Watch};
 use crate::plain::plain;
+use crate::words::Lang;
 
 pub const COMMANDS: &[&str] = &[
     "screen_key_read",
@@ -26,6 +27,7 @@ pub const COMMANDS: &[&str] = &[
     "screen_world",
     "screen_key_status",
     "screen_open_link",
+    "screen_language",
 ];
 pub const CAPABILITY: &str = "screen";
 pub use engram_world_server::rules::{ADMIN_FILE, ADMIN_HEADER};
@@ -121,6 +123,31 @@ pub trait Notifier: Send + Sync {
 
 pub struct System<R: Runtime>(pub AppHandle<R>);
 
+pub const MAX_WAITING: usize = 8;
+static WAITING: AtomicUsize = AtomicUsize::new(0);
+
+pub fn waits_for_click(waiting: usize) -> bool {
+    waiting < MAX_WAITING
+}
+
+#[cfg(windows)]
+fn app_id_of<R: Runtime>(app: &AppHandle<R>) -> String {
+    let dir = tauri::utils::platform::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|d| d.display().to_string()))
+        .unwrap_or_default();
+    windows_app_id(&dir, &app.config().identifier, tauri_winrt_notification::Toast::POWERSHELL_APP_ID)
+}
+
+pub fn windows_app_id(exe_dir: &str, identifier: &str, powershell: &str) -> String {
+    let dir = exe_dir.replace('\\', "/");
+    if dir.ends_with("/target/debug") || dir.ends_with("/target/release") {
+        powershell.to_string()
+    } else {
+        identifier.to_string()
+    }
+}
+
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 fn named<R: Runtime>(app: &AppHandle<R>) {
     static NAMED: std::sync::Once = std::sync::Once::new();
@@ -145,20 +172,40 @@ impl<R: Runtime> Notifier for System<R> {
             notice.summary(title).body(body);
             #[cfg(target_os = "linux")]
             notice.appname(crate::shell::TITLE).action("default", crate::shell::TITLE);
+            let Some(click) = click.filter(|_| waits_for_click(WAITING.fetch_add(1, Ordering::SeqCst))) else {
+                WAITING.fetch_sub(1, Ordering::SeqCst);
+                return notice.show().map(|_| ()).map_err(|e| e.to_string());
+            };
             std::thread::spawn(move || {
                 if let Ok(handle) = notice.show() {
                     handle.wait_for_action(|action| {
                         if action == "default" {
-                            if let Some(click) = click {
-                                click();
-                            }
+                            click();
                         }
                     });
                 }
+                WAITING.fetch_sub(1, Ordering::SeqCst);
             });
             Ok(())
         }
-        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+        #[cfg(windows)]
+        {
+            use tauri_winrt_notification::Toast;
+            let id = app_id_of(&self.0);
+            let click = Mutex::new(click);
+            Toast::new(&id)
+                .title(title)
+                .text1(body)
+                .on_activated(move |_| {
+                    if let Some(click) = click.lock().unwrap_or_else(|e| e.into_inner()).take() {
+                        click();
+                    }
+                    Ok(())
+                })
+                .show()
+                .map_err(|e| e.to_string())
+        }
+        #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
         {
             let _ = click;
             self.0.notification().builder().title(title).body(body).show().map_err(|e| e.to_string())
@@ -166,10 +213,16 @@ impl<R: Runtime> Notifier for System<R> {
     }
 
     fn permission(&self) -> Permission {
+        #[cfg(windows)]
+        return notices::windows_permission(notices::win::toasts(), notices::win::app(&app_id_of(&self.0)));
+        #[cfg(not(windows))]
         notices::permission()
     }
 
     fn request(&self) -> Permission {
+        #[cfg(windows)]
+        return self.permission();
+        #[cfg(not(windows))]
         notices::request()
     }
 }
@@ -289,15 +342,13 @@ impl KeyStore for SealedFile {
 }
 
 pub fn system_keys(app: Option<Arc<App>>, data: &Path) -> (Box<dyn KeyStore>, bool) {
-    if !engram_world_server::vault::uses_keychain() {
-        return match app {
-            Some(app) => (Box::new(SealedFile::new(app, data)), true),
-            None => (Box::new(Memory::default()), false),
-        };
+    let keychain = engram_world_server::vault::uses_keychain() && keyring::Entry::new(KEYCHAIN_SERVICE, "screen-key probe").is_ok();
+    if keychain {
+        return (Box::new(Cached::new(Keychain)), true);
     }
-    match keyring::Entry::new(KEYCHAIN_SERVICE, "screen-key probe") {
-        Ok(_) => (Box::new(Cached::new(Keychain)), true),
-        Err(_) => (Box::new(Memory::default()), false),
+    match app {
+        Some(app) => (Box::new(SealedFile::new(app, data)), true),
+        None => (Box::new(Memory::default()), false),
     }
 }
 
@@ -399,8 +450,10 @@ async fn screen_notify<R: Runtime>(app: AppHandle<R>, bridge: State<'_, Bridge>,
 }
 
 #[tauri::command]
-async fn screen_notify_permission(bridge: State<'_, Bridge>) -> Result<&'static str, String> {
-    Ok(bridge.permit().name())
+async fn screen_notify_permission<R: Runtime>(app: AppHandle<R>) -> Result<&'static str, String> {
+    tauri::async_runtime::spawn_blocking(move || app.try_state::<Bridge>().map(|b| b.permit().name()).unwrap_or(Permission::Unknown.name()))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -430,6 +483,16 @@ pub fn openable(url: &str) -> Option<Url> {
 }
 
 #[tauri::command]
+fn screen_language<R: Runtime>(app: AppHandle<R>, lang: String) -> Result<(), String> {
+    let lang = Lang::parse(&lang).ok_or_else(|| "unknown language".to_string())?;
+    if Lang::chosen() != Some(lang) {
+        Lang::choose(Some(lang));
+        crate::shell::relabel(&app, lang);
+    }
+    Ok(())
+}
+
+#[tauri::command]
 fn screen_open_link<R: Runtime>(app: AppHandle<R>, url: String) -> Result<(), String> {
     let target = openable(&url).ok_or_else(|| "refused".to_string())?;
     app.opener().open_url(target.as_str(), None::<&str>).map_err(|e| e.to_string())
@@ -445,7 +508,8 @@ pub fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'stat
         screen_admin,
         screen_world,
         screen_key_status,
-        screen_open_link
+        screen_open_link,
+        screen_language
     ]
 }
 

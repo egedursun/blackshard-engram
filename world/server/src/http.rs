@@ -4,7 +4,9 @@ use std::time::Duration;
 
 use axum::extract::ws::WebSocketUpgrade;
 use axum::extract::{ConnectInfo, DefaultBodyLimit, Path, Query, Request, State};
-use axum::http::header::{AUTHORIZATION, CACHE_CONTROL, CONTENT_SECURITY_POLICY, CONTENT_TYPE, COOKIE, ORIGIN, SET_COOKIE, X_CONTENT_TYPE_OPTIONS};
+use axum::http::header::{
+    AUTHORIZATION, CACHE_CONTROL, CONTENT_SECURITY_POLICY, CONTENT_TYPE, COOKIE, HOST, ORIGIN, REFERER, SET_COOKIE, X_CONTENT_TYPE_OPTIONS,
+};
 use axum::http::{HeaderMap, StatusCode};
 use axum::middleware::{from_fn_with_state, Next};
 use axum::response::{IntoResponse, Response};
@@ -19,7 +21,7 @@ use crate::blackshard::{self, Check};
 use crate::conversations;
 use crate::hooks::{ConnectionId, Mcp};
 use crate::protocol::{ActivityQuery, ConnectionChoice, Deleted, ErrorAnswer, LoginAnswer, LoginRequest, PersonSettings, SettingsPatch};
-use crate::rules::{ADMIN_HEADER, COOKIE as COOKIE_NAME, ENGRAM_ROUTE, MCP_PATH, PHOTO_CACHE_SECONDS};
+use crate::rules::{ADMIN_HEADER, COOKIE as COOKIE_NAME, ENGRAM_ROUTE, MCP_PATH, PHOTO_CACHE_SECONDS, SAME_ORIGIN, SEC_FETCH_SITE};
 use crate::store;
 use crate::text::{text, Code};
 use crate::vault::{digest, same};
@@ -33,7 +35,9 @@ fn status_of(code: Code) -> StatusCode {
         Code::BadRequest | Code::TooManyFiles => StatusCode::BAD_REQUEST,
         Code::FilesTooLarge | Code::RequestTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
         Code::UnknownConversation | Code::UnknownMessage | Code::UnknownFile => StatusCode::NOT_FOUND,
-        Code::InvalidKey | Code::KeyInvalidated | Code::KeyExpired | Code::NotSignedIn | Code::McpUnauthorized => StatusCode::UNAUTHORIZED,
+        Code::InvalidKey | Code::KeyInvalidated | Code::KeyExpired | Code::KeyOtherProfile | Code::NotSignedIn | Code::McpUnauthorized => {
+            StatusCode::UNAUTHORIZED
+        }
         Code::RateLimited | Code::KeyRateLimited => StatusCode::TOO_MANY_REQUESTS,
         Code::UnknownConnection | Code::UnknownTool | Code::ActivityNotFound => StatusCode::NOT_FOUND,
         Code::ActivityBadInput | Code::ChatHistoryBadInput | Code::WakeSettingsBadInput => StatusCode::BAD_REQUEST,
@@ -108,7 +112,7 @@ async fn mcp_gate(State(app): State<Arc<App>>, mut request: Request, next: Next)
             next.run(request).await
         }
         None => {
-            app.mcp_refused();
+            app.setup.refused(token);
             app.note("mcp_refused", &[]);
             failure(Code::McpUnauthorized)
         }
@@ -139,7 +143,7 @@ async fn login(
         Check::Valid => {}
         Check::Invalid => {
             app.failed(peer.ip());
-            return failure(Code::InvalidKey);
+            return failure(app.refused_code(link.id, &digest(key)).await);
         }
         Check::Expired => return failure(Code::KeyExpired),
         Check::Limited(_) => return failure(Code::KeyRateLimited),
@@ -162,7 +166,7 @@ async fn login(
     app.pump(world);
     let reader = Arc::clone(&app);
     let (connection, secret) = (link.id, key.to_string());
-    tokio::spawn(async move { reader.refresh_profile(connection, &secret).await });
+    crate::app::spawn_off(async move { reader.refresh_profile(connection, &secret).await });
     (StatusCode::OK, [(SET_COOKIE, session_cookie(&app, Some(&token)))], Json(answer)).into_response()
 }
 
@@ -176,37 +180,66 @@ async fn logout(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
 async fn session_state(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
     match cookie_of(&headers) {
         Some(token) if app.session(&token).is_some() => Json(json!({ "signed_in": true })).into_response(),
-        Some(_) => (
-            [(SET_COOKIE, format!("{COOKIE_NAME}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"))],
-            Json(json!({ "signed_in": false })),
-        )
-            .into_response(),
+        Some(_) => ([(SET_COOKIE, session_cookie(&app, None))], Json(json!({ "signed_in": false }))).into_response(),
         None => Json(json!({ "signed_in": false })).into_response(),
     }
 }
 
-async fn connections(State(app): State<Arc<App>>, ConnectInfo(peer): ConnectInfo<SocketAddr>) -> Response {
+async fn connections(State(app): State<Arc<App>>, ConnectInfo(peer): ConnectInfo<SocketAddr>, headers: HeaderMap) -> Response {
     app.reload_links();
     let local = crate::setup::is_local(&peer);
+    let trusted = is_admin(&app, &headers) || from_screen(&app, &headers);
+    let session = signed_in(&app, &headers).ok().map(|(_, session)| session);
     let all: Vec<ConnectionChoice> = app
         .links()
         .into_iter()
         .map(|l| ConnectionChoice {
             connection_id: l.id,
-            engram: if local { app.engram_view(l.id) } else { None },
+            engram: app.engram_view(l.id).filter(|_| local).map(|mut engram| {
+                if !may_see_photo(local, trusted, session.as_ref(), l.id) {
+                    engram.photo = None;
+                }
+                engram
+            }),
             name: l.name,
         })
         .collect();
     Json(all).into_response()
 }
 
-pub fn may_see_photo(local: bool, session: Option<&Session>, connection_id: i64) -> bool {
-    local || session.is_some_and(|s| s.connection_id == connection_id)
+pub fn is_admin(app: &App, headers: &HeaderMap) -> bool {
+    let presented = headers.get(ADMIN_HEADER).and_then(|v| v.to_str().ok()).map(str::trim).unwrap_or("");
+    !presented.is_empty() && same(&digest(presented), app.admin_hash())
+}
+
+pub fn origin_of(url: &str) -> Option<&str> {
+    let (scheme, rest) = url.split_once("://")?;
+    let end = rest.find('/').map_or(url.len(), |at| scheme.len() + 3 + at);
+    (!scheme.is_empty() && end > scheme.len() + 3).then(|| &url[..end])
+}
+
+pub fn from_screen(app: &App, headers: &HeaderMap) -> bool {
+    let header = |name: &str| headers.get(name).and_then(|v| v.to_str().ok());
+    let host = header(HOST.as_str());
+    if let Some(origin) = header(ORIGIN.as_str()) {
+        return app.origin_fits(Some(origin), host);
+    }
+    if header(SEC_FETCH_SITE).is_some_and(|site| site == SAME_ORIGIN) {
+        return true;
+    }
+    header(REFERER.as_str())
+        .and_then(origin_of)
+        .is_some_and(|origin| app.origin_fits(Some(origin), host))
+}
+
+pub fn may_see_photo(local: bool, trusted: bool, session: Option<&Session>, connection_id: i64) -> bool {
+    session.is_some_and(|s| s.connection_id == connection_id) || (local && trusted)
 }
 
 async fn engram_photo(State(app): State<Arc<App>>, ConnectInfo(peer): ConnectInfo<SocketAddr>, headers: HeaderMap, Path(id): Path<i64>) -> Response {
     let session = signed_in(&app, &headers).ok().map(|(_, session)| session);
-    if !may_see_photo(crate::setup::is_local(&peer), session.as_ref(), id) {
+    let trusted = is_admin(&app, &headers) || from_screen(&app, &headers);
+    if !may_see_photo(crate::setup::is_local(&peer), trusted, session.as_ref(), id) {
         return failure(Code::NotSignedIn);
     }
     let Some(photo) = app.photo(id) else { return failure(Code::UnknownFile) };
@@ -237,7 +270,7 @@ async fn settings(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
         .ok()
         .flatten()
         .map(|z| z.name().to_string());
-    let database_bytes = crate::db::size(&app.db());
+    let database_bytes = crate::db::size(&app.db(), &app.data_dir);
     match world {
         Ok(Some(world)) => Json(PersonSettings {
             show_app_chats: world.show_app_chats,
@@ -412,15 +445,16 @@ async fn screen(State(app): State<Arc<App>>, headers: HeaderMap, upgrade: WebSoc
         Ok(found) => found,
         Err(refused) => return refused,
     };
-    upgrade.on_upgrade(move |socket| crate::screen::run(app, token, socket))
+    upgrade.on_upgrade(move |socket| crate::app::off_worker(crate::screen::run(app, token, socket)))
 }
 
 async fn health(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
-    let database = app.db().query_row("SELECT 1", [], |r| r.get::<_, i64>(0)).is_ok();
+    let check = app.db_async(|conn| conn.query_row("SELECT 1", [], |r| r.get::<_, i64>(0)).is_ok());
+    let database = tokio::time::timeout(Duration::from_millis(app.rules.health_db_ms), check)
+        .await
+        .unwrap_or(false);
     let status = if database { StatusCode::OK } else { StatusCode::SERVICE_UNAVAILABLE };
-    let presented = headers.get(ADMIN_HEADER).and_then(|v| v.to_str().ok()).map(str::trim).unwrap_or("");
-    let admin = !presented.is_empty() && same(&digest(presented), app.admin_hash());
-    if !admin {
+    if !is_admin(&app, &headers) {
         return (status, Json(json!({ "app": crate::rules::APP_ID, "ok": database, "database": database }))).into_response();
     }
     let links: Vec<serde_json::Value> = app
@@ -484,6 +518,11 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(health)
         .merge(local)
         .merge(crate::crew::router(Arc::clone(&app)))
+        .layer(axum::middleware::from_fn(off_worker))
+}
+
+async fn off_worker(request: Request, next: Next) -> Response {
+    crate::app::off_worker(next.run(request)).await
 }
 
 pub async fn serve(app: Arc<App>, listener: tokio::net::TcpListener) -> std::io::Result<SocketAddr> {

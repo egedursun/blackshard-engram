@@ -1,8 +1,11 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use crate::app::{App, Session};
+use crate::blackshard::{self, Check};
 use crate::log::Field;
 use crate::protocol::ServerEvent;
+use crate::rules::VERIFY_KEYS_MAX;
 use crate::store;
 use crate::text::Code;
 use crate::vault::digest;
@@ -37,6 +40,43 @@ impl App {
             &[("world", Field::Num(session.world_id)), ("connection", Field::Num(connection_id))],
         );
         Ok(session)
+    }
+
+    pub async fn refused_code(&self, connection_id: i64, hash: &str) -> Code {
+        if store::key_by_hash(&self.db(), connection_id, hash).ok().flatten().is_none() {
+            return Code::InvalidKey;
+        }
+        if self.address_verified(connection_id, hash).await {
+            Code::KeyInvalidated
+        } else {
+            Code::KeyOtherProfile
+        }
+    }
+
+    pub async fn key_refused(&self, connection_id: i64, key: &str, code: Option<&str>) -> Code {
+        if code == Some(crate::rules::EXPIRED_KEY_CODE) {
+            return Code::KeyExpired;
+        }
+        match self.refused_code(connection_id, &digest(key)).await {
+            Code::InvalidKey => Code::KeyInvalidated,
+            other => other,
+        }
+    }
+
+    async fn address_verified(&self, connection_id: i64, except: &str) -> bool {
+        let Some(link) = self.link(connection_id) else { return false };
+        let others = store::sealed_keys(&self.db(), connection_id, VERIFY_KEYS_MAX + 1).unwrap_or_default();
+        let wait = Duration::from_millis(self.rules.login_check_ms);
+        for (_, _, sealed) in others.into_iter().filter(|(_, h, _)| h != except).take(VERIFY_KEYS_MAX) {
+            let Some(key) = self.sealer.open(&sealed) else { continue };
+            if matches!(
+                blackshard::check_key(&self.http, &link.base_url, &key, wait).await,
+                Check::Valid | Check::Expired
+            ) {
+                return true;
+            }
+        }
+        false
     }
 
     pub fn key_of(&self, key_row: i64) -> Option<String> {

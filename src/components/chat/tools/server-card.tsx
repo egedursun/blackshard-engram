@@ -126,6 +126,7 @@ export function ServerCard({ server, tools, specterName = null, onEdit }: { serv
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [askHook, setAskHook] = useState(false);
+  const [hooking, setHooking] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loginUrl, setLoginUrl] = useState<string | null>(null);
@@ -164,6 +165,7 @@ export function ServerCard({ server, tools, specterName = null, onEdit }: { serv
   const specterOff = specterName !== null && server.specterOff;
   const toolsDisabled = !server.enabled || specterOff;
   const canExpand = server.tools.length > 0;
+  const hookConnecting = !server.hookIssue && !server.hookLinked && (hooking || (server.hook && Boolean(server.hookConnecting)));
 
   return (
     <div className={cn("relative min-w-0 rounded-xl bg-background/40 ring-1 ring-inset transition-colors", server.enabled && server.state === "ready" ? "ring-border/70" : "ring-border/50")}>
@@ -316,7 +318,16 @@ export function ServerCard({ server, tools, specterName = null, onEdit }: { serv
             <p className="text-[12.5px] font-medium text-foreground/90">{L.hook.label}</p>
             <p className="mt-0.5 text-[11.5px] leading-4 text-muted-foreground">{L.hook.body}</p>
             {server.hook && <p className="mt-1.5 text-[11.5px] leading-4 font-medium text-warning">{L.hook.sees}</p>}
-            {server.hook && server.hookIssue && <p className="mt-1.5 text-[11.5px] leading-4 text-destructive">{server.hookIssue}</p>}
+            {server.hook && server.hookIssue && (
+              <p className="mt-1.5 text-[11.5px] leading-4 text-destructive" role="status">
+                {server.hookIssue}
+              </p>
+            )}
+            {hookConnecting && (
+              <p className="mt-1.5 flex items-center gap-1.5 text-[11.5px] leading-4 font-medium text-brand-cyan" role="status">
+                <Loader2 className="size-3.5 shrink-0 animate-spin" /> {L.hook.connecting}
+              </p>
+            )}
             {server.hook && !server.hookIssue && server.hookLinked && (
               <p className="mt-1.5 flex items-center gap-1.5 text-[11.5px] leading-4 font-medium text-success" role="status">
                 <CheckCircle2 className="size-3.5 shrink-0" /> {L.hook.linked}
@@ -338,7 +349,10 @@ export function ServerCard({ server, tools, specterName = null, onEdit }: { serv
           onCancel={() => setAskHook(false)}
           onConfirm={() => {
             setAskHook(false);
-            void run("hook", () => tools.setHook(server.id, true));
+            setHooking(true);
+            void run("hook", () => tools.setHook(server.id, true)).finally(() => {
+              if (alive.current) setHooking(false);
+            });
           }}
         />
       )}

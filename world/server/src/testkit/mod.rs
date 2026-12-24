@@ -288,6 +288,19 @@ impl Screen {
     pub async fn say(&mut self, value: Value) {
         self.ws.send(Message::Text(value.to_string().into())).await.unwrap();
     }
+
+    pub async fn pong_within(&mut self, wait: std::time::Duration) -> bool {
+        self.ws.send(Message::Ping(b"ping".to_vec().into())).await.unwrap();
+        let deadline = tokio::time::Instant::now() + wait;
+        loop {
+            match tokio::time::timeout_at(deadline, self.ws.next()).await {
+                Ok(Some(Ok(Message::Pong(_)))) => return true,
+                Ok(Some(Ok(Message::Text(text)))) => self.seen.push(serde_json::from_str(text.as_str()).unwrap()),
+                Ok(Some(Ok(_))) => {}
+                _ => return false,
+            }
+        }
+    }
 }
 
 pub fn of_type(kind: &'static str) -> impl Fn(&Value) -> bool {

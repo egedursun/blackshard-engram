@@ -298,7 +298,7 @@ impl App {
         self.note("chat_stopped", &[("job", Field::Id(job))]);
         let app = Arc::clone(self);
         let job = job.to_string();
-        tokio::spawn(async move {
+        crate::app::spawn_off(async move {
             let ended = waiter.notified();
             tokio::pin!(ended);
             ended.as_mut().enable();
@@ -466,7 +466,7 @@ impl App {
         }
         self.note("chat_sent", &[("job", Field::Id(&world_job)), ("world", Field::Num(world))]);
         let app = Arc::clone(self);
-        tokio::spawn(async move {
+        crate::app::spawn_off(async move {
             if app.memory.wait(next.conversation_id).await {
                 app.note("chat_waited_compaction", &[("job", Field::Id(&world_job))]);
             }
@@ -590,7 +590,7 @@ impl App {
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<Gated>();
         let app = Arc::clone(self);
         let job = world_job.to_string();
-        let task = tokio::spawn(async move {
+        let task = crate::app::spawn_off(async move {
             let mut talked = false;
             while let Some(item) = rx.recv().await {
                 let event = match item {
@@ -659,6 +659,7 @@ impl App {
         let streamed = if body.to_string().len() > self.rules.request_body_bytes {
             Streamed::Refused {
                 status: reqwest::StatusCode::PAYLOAD_TOO_LARGE,
+                code: None,
                 message: None,
                 retry_after: None,
             }
@@ -708,7 +709,9 @@ impl App {
                 )
                 .await;
                 let wait = match &streamed {
-                    Streamed::Refused { status, retry_after, message } if *status == reqwest::StatusCode::TOO_MANY_REQUESTS && !waited => {
+                    Streamed::Refused {
+                        status, retry_after, message, ..
+                    } if *status == reqwest::StatusCode::TOO_MANY_REQUESTS && !waited => {
                         waited = true;
                         Some((retry_wait(&self.rules, *retry_after), Code::ChatRetrying, message.clone()))
                     }
@@ -757,9 +760,9 @@ impl App {
                     ("job", Field::Id(&world_job)),
                     ("world", Field::Num(world)),
                     ("chars", Field::Num(finish.text.chars().count() as i64)),
-                    ("text", Field::Text(&finish.text)),
                 ],
             );
+            let _ = crate::store::keep_quiet(&self.db(), world, Some(&world_job), crate::store::QUIET_ANSWER, &finish.text);
             finish.text = String::new();
             if finish.status == MessageStatus::Done {
                 finish.status = MessageStatus::Silent;
@@ -802,8 +805,8 @@ impl App {
         }
         drop(gate);
         let _ = gated.await;
-        if let (true, Some(row)) = (finish.drop_key, key_row) {
-            self.invalidate_key(row);
+        if let (true, Some(row), Some((code, _, _))) = (finish.drop_key, key_row, finish.error.as_ref()) {
+            self.invalidate_key_for(row, *code);
         }
         lock(&self.chats.shown).remove(&message_id);
         if let Some(world) = self.world_of_job(&world_job) {
@@ -891,9 +894,9 @@ impl App {
                     fail(text, Code::ChatModelError, message, true)
                 }
             }
-            Streamed::Refused { status, message, .. } => {
+            Streamed::Refused { status, code, message, .. } => {
                 let code = match status {
-                    reqwest::StatusCode::UNAUTHORIZED => Code::KeyInvalidated,
+                    reqwest::StatusCode::UNAUTHORIZED => self.key_refused(link.id, key, code.as_deref()).await,
                     reqwest::StatusCode::TOO_MANY_REQUESTS => Code::ChatRateLimited,
                     reqwest::StatusCode::SERVICE_UNAVAILABLE => Code::ChatUnavailable,
                     reqwest::StatusCode::BAD_GATEWAY => Code::ChatModelError,
@@ -901,7 +904,7 @@ impl App {
                     _ => Code::ChatRefused,
                 };
                 Finish {
-                    drop_key: code == Code::KeyInvalidated,
+                    drop_key: status == reqwest::StatusCode::UNAUTHORIZED,
                     ..fail(String::new(), code, message, code != Code::RequestTooLarge)
                 }
             }

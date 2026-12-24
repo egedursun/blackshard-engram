@@ -123,6 +123,8 @@ export const mobile = {
     ],
     scannerTitle: "Masaüstündeki kodu okut",
     scannerHint: "Kodu çerçevenin içine getir.",
+    torchOn: "Işığı aç",
+    torchOff: "Işığı kapat",
     cameraDenied: "Kameraya erişilemedi. Tarayıcının ayarlarından bu siteye kamera izni ver.",
     cameraMissing: "Bu cihazda kullanılabilir bir kamera bulunamadı.",
     notTicket: "Bu bir BlackShard eşleştirme kodu değil.",

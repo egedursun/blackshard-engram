@@ -1,6 +1,7 @@
-use std::sync::mpsc::RecvTimeoutError;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+
+use tokio::time::Instant;
 
 use crate::app::App;
 use crate::log::Field;
@@ -59,41 +60,35 @@ pub fn wants_note(kind: JobKind) -> bool {
 }
 
 impl App {
-    pub fn note_for(self: &Arc<Self>, job: &JobRow) -> String {
-        self.note_with(job, PARTS)
+    pub async fn note_for(self: &Arc<Self>, job: &JobRow, deadline: Instant) -> String {
+        self.note_until(job, PARTS, deadline).await
     }
 
-    pub fn note_with(self: &Arc<Self>, job: &JobRow, parts: &[Part]) -> String {
+    pub async fn note_with(self: &Arc<Self>, job: &JobRow, parts: &[Part]) -> String {
+        self.note_until(job, parts, Instant::now() + Duration::from_millis(self.rules.note_ms)).await
+    }
+
+    pub async fn note_until(self: &Arc<Self>, job: &JobRow, parts: &[Part], deadline: Instant) -> String {
         if !wants_note(job.kind) {
             return String::new();
         }
-        let deadline = Instant::now() + Duration::from_millis(self.rules.note_ms);
-        let (tx, rx) = std::sync::mpsc::channel::<Option<Said>>();
-        let (app, row, list) = (Arc::clone(self), job.clone(), parts.to_vec());
-        std::thread::spawn(move || {
-            for part in list {
-                if Instant::now() >= deadline {
-                    break;
-                }
-                let said = part(&app, &row).filter(|t| !t.text.trim().is_empty());
-                if tx.send(said).is_err() {
-                    break;
-                }
-            }
-        });
         let mut found = Vec::new();
-        loop {
-            match rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
-                Ok(Some(said)) if Instant::now() < deadline => {
+        for part in parts.iter().copied() {
+            let (app, row) = (Arc::clone(self), job.clone());
+            let mut running = tokio::task::spawn_blocking(move || part(&app, &row).filter(|t| !t.text.trim().is_empty()));
+            let done = tokio::time::timeout_at(deadline, &mut running).await;
+            if done.is_err() || Instant::now() >= deadline {
+                running.abort();
+                self.note("note_cut", &[("job", Field::Id(&job.id))]);
+                break;
+            }
+            match done {
+                Ok(Ok(Some(said))) => {
                     self.life_told(job.world_id, &said.told);
                     found.push(said.text);
                 }
-                Ok(None) => {}
-                Ok(Some(_)) | Err(RecvTimeoutError::Timeout) => {
-                    self.note("note_cut", &[("job", Field::Id(&job.id))]);
-                    break;
-                }
-                Err(RecvTimeoutError::Disconnected) => break,
+                Ok(Ok(None)) => {}
+                _ => break,
             }
         }
         if found.is_empty() {

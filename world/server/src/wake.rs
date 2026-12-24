@@ -155,7 +155,7 @@ fn local_long(ms: i64) -> String {
 }
 
 pub fn clock(app: Arc<App>) {
-    tokio::spawn(async move {
+    crate::app::spawn_off(async move {
         let every = Duration::from_millis(app.rules.wake_tick_ms);
         loop {
             tokio::time::sleep(every).await;
@@ -233,7 +233,7 @@ impl App {
             let claimed = self.wakes.with(world, |st| !std::mem::replace(&mut st.running, true));
             if claimed {
                 let app = Arc::clone(self);
-                tokio::spawn(async move { app.run_wake(world).await });
+                crate::app::spawn_off(async move { app.run_wake(world).await });
             }
         }
     }
@@ -388,8 +388,13 @@ impl App {
                     } else if quiet_now {
                         self.note(
                             "wake_quiet_text",
-                            &[("world", Field::Num(world)), ("job", Field::Id(&asked.job)), ("text", Field::Text(&text))],
+                            &[
+                                ("world", Field::Num(world)),
+                                ("job", Field::Id(&asked.job)),
+                                ("chars", Field::Num(text.chars().count() as i64)),
+                            ],
                         );
+                        let _ = crate::store::keep_quiet(&self.db(), world, Some(&asked.job), crate::store::QUIET_WAKE, &text);
                     } else {
                         self.deliver(world, &text, ORIGIN_WAKE, Some(&asked.job));
                     }

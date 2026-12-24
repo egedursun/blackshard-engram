@@ -1,5 +1,6 @@
 import type { ActivityRecord, ProgressView, ApprovalView, ChatState, ConnectionView, ConversationView, Limits, MessageView, PreviewView, ServerEnvelope, Sort, Text, WorldView } from "../protocol";
 import type { SocketState } from "./client";
+import { SIGN_OUT_CODES } from "./desktop";
 
 export type Phase = "checking" | "login" | "open" | "missing";
 
@@ -147,7 +148,7 @@ export function apply(s: State, env: ServerEnvelope, hidden: boolean): Effects {
       break;
     case "world_state":
       s.world = e;
-      if (!e.open && e.reason?.code === "key_invalidated") fx.signOut = e.reason;
+      if (!e.open && e.reason && SIGN_OUT_CODES.includes(e.reason.code)) fx.signOut = e.reason;
       fx.changed.add("status");
       break;
     case "approval": {

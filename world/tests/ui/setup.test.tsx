@@ -2,7 +2,7 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DEV_COMMAND } from "../../src/panel/offline";
-import { blackShardConfig, SERVICE_NAME } from "../../src/panel/setup";
+import { blackShardConfig, formNoteKey, SERVICE_NAME } from "../../src/panel/setup";
 import { character } from "../../src/settings/character";
 import { ApiError, rig, SETUP, settle, snapshot, text } from "./rig";
 
@@ -15,6 +15,7 @@ const SECRET = {
 
 afterEach(() => {
   vi.useRealTimers();
+  localStorage.clear();
 });
 
 describe("first run and setup", () => {
@@ -56,10 +57,10 @@ describe("first run and setup", () => {
       ["4", "waiting"],
     ]);
     expect(r.$$("[data-step] p:first-child").map((p) => p.textContent)).toEqual([
-      "1.Sohbet ayarları → API ve MCP'de “Sunucuyu aç”; Hizmetler'de “OpenAI uyumlu API” açık kalsın.",
+      "1.Sohbet ayarları → API ve MCP'de “Sunucuyu aç” açık olsun; Hizmetler'de “OpenAI uyumlu API” ve “MCP sunucusu” da açık kalsın.",
       "2.Sohbet ayarları → Araçlar → “Servis ekle”. “JSON yapıştır”a geç, kopyaladığını yapıştır, “Çözümle”ye, sonra “Kaydet”e bas.",
       "3.Eklenen “Engram World” kartında “İş ve araç adımlarını bildir”i aç ve “Aç” ile onayla.",
-      "4.“API ve MCP” sekmesindeki Anahtarlar'da bir anahtar oluştur. Kendin için “Kime ait” “Kimseye bağlı değil” kalabilir.",
+      "4.“API ve MCP” sekmesindeki Anahtarlar'da “Anahtar adı”nı yaz ve “Anahtar oluştur”a bas. Kendin için “Kime ait” “Kimseye bağlı değil” kalabilir.",
     ]);
     expect(r.$('[data-step="2"] [data-step-detail]')!.textContent).toBe("Henüz bağlanmadı. “Kaydet”e bastıktan birkaç saniye sonra burada işaretlenir.");
     expect(r.$('[data-step="2"] [data-step-more]')).toBeNull();
@@ -236,34 +237,40 @@ describe("settings", () => {
     expect(card.querySelector("[data-secret]")!.textContent).toContain("“Engram World” kartında Düzenle'ye bas, “JSON yapıştır”a geç");
   });
 
-  it("moves a connection that has worlds with the key saved for it, and asks for one when none is saved", async () => {
+  it("moves a connection that has worlds, sends the key saved for it on the first key_needed by itself, and asks for one when none is saved", async () => {
     const stored = new Map<number, string>([[7, "bsk_kayitli"]]);
     const keys = { read: vi.fn(async (id: number) => stored.get(id) ?? null), store: vi.fn(async () => {}), clear: vi.fn(async () => {}) };
     const r = await rig({ signed: false, setup: { ...SETUP, connections: [{ connection_id: 7, name: "Ev", base_url: "http://127.0.0.1:7731", created_at: 1, worlds: 2, engram: null }] }, deps: { keys } });
-    r.api.checks.mockResolvedValue({ connection_id: 7, api: "failed", api_detail: "unreachable", mcp: "ok", mcp_refused: false, hooks: "ok", hook_state: "linked", hook_protocol: 1, blackshard_hook_protocol: 1, person: "ok", keys: 1 });
+    r.api.checks.mockResolvedValue({ connection_id: 7, api: "failed", api_detail: "unreachable", blackshard_mcp: "unknown", mcp: "ok", mcp_refused: false, hooks: "ok", hook_state: "linked", hook_protocol: 1, blackshard_hook_protocol: 1, person: "ok", keys: 1, keys_refused: false });
     fireEvent.click(screen.getByRole("button", { name: /Bağlantıları yönet/ }));
     await settle();
     const card = screen.getByRole("dialog").querySelector('[data-connection="7"]') as HTMLElement;
     fireEvent.click(within(card).getByRole("button", { name: /Düzenle/ }));
     fireEvent.change(within(card).getByRole("textbox", { name: /BlackShard'daki API adresi/ }), { target: { value: "http://127.0.0.1:7733/v1" } });
     r.api.editConnection.mockRejectedValueOnce(new ApiError(400, text("key_needed", "Bu bağlantıda evrenler var.")));
-    fireEvent.submit(card.querySelector("[data-connection-form]")!);
-    await settle();
-    expect(keys.read).toHaveBeenCalledWith(7);
-    const field = card.querySelector("[data-connection-key] input") as HTMLInputElement;
-    expect(field.value).toBe("bsk_kayitli");
-    expect(card.querySelector("[data-connection-key]")!.textContent).toContain("kayıtlı olan dolduruldu");
     r.api.editConnection.mockResolvedValueOnce({ connection_id: 7, name: "Ev", base_url: "http://127.0.0.1:7733", created_at: 1, worlds: 2 });
     fireEvent.submit(card.querySelector("[data-connection-form]")!);
     await settle();
-    expect(r.api.editConnection).toHaveBeenLastCalledWith(7, { name: "Ev", base_url: "http://127.0.0.1:7733/v1", api_key: "bsk_kayitli" });
+    expect(keys.read).toHaveBeenCalledWith(7);
+    expect(r.api.editConnection.mock.calls).toEqual([
+      [7, { name: "Ev", base_url: "http://127.0.0.1:7733/v1" }],
+      [7, { name: "Ev", base_url: "http://127.0.0.1:7733/v1", api_key: "bsk_kayitli" }],
+    ]);
+    expect(card.querySelector("[data-connection-form]")).toBeNull();
+    expect(keys.clear).not.toHaveBeenCalled();
     stored.clear();
     fireEvent.click(within(card).getByRole("button", { name: /Düzenle/ }));
     r.api.editConnection.mockRejectedValueOnce(new ApiError(403, text("key_refused", "Anahtar tanınmadı.")));
     fireEvent.submit(card.querySelector("[data-connection-form]")!);
     await settle();
     expect((card.querySelector("[data-connection-key] input") as HTMLInputElement).value).toBe("");
-    expect(card.querySelector("[data-connection-key]")!.textContent).toContain("bu bağlantıyla girdiğin anahtarı yapıştır");
+    expect(card.querySelector("[data-connection-key]")!.textContent).toContain("Sunucu bu bağlantıda saklı anahtarları kendisi dener");
+    r.api.editConnection.mockRejectedValueOnce(new ApiError(429, text("key_limited", "İstek sınırı dolu.")));
+    fireEvent.change(card.querySelector("[data-connection-key] input")!, { target: { value: "bsk_baska" } });
+    fireEvent.submit(card.querySelector("[data-connection-form]")!);
+    await settle();
+    expect(r.api.editConnection).toHaveBeenLastCalledWith(7, { name: "Ev", base_url: "http://127.0.0.1:7731", api_key: "bsk_baska" });
+    expect(within(card).getByRole("alert").textContent).toBe("İstek sınırı dolu.");
   });
 
   it("tells each step's problem apart: no model, another profile, a wrong address, a refused header and protocols", async () => {
@@ -282,21 +289,88 @@ describe("settings", () => {
       return [1, 2, 3].map((n) => card.querySelector(`[data-step="${n}"] [data-step-detail]`)!.textContent);
     };
     let [api, mcp, hooks] = await seen({ api_detail: "no_model" });
-    expect(api).toContain("API modeli seçili değil");
+    expect(api).toBe("Sunucu açık ama Model sekmesinde “Sağlayıcı” “API anahtarı ya da yerel model” iken bir “API modeli” seçilmemiş; seçene kadar sohbetler reddedilir.");
+    expect(api).not.toContain("motor");
     expect(mcp).toContain("gizli başlık yanlış");
     expect(hooks).toBe("Kancalar çalışıyor ama BlackShard hangi kanca protokolünü konuştuğunu bildirmiyor. BlackShard'ı güncelle.");
     [api, , hooks] = await seen({ api_detail: "other_profile", blackshard_hook_protocol: 2, hooks: "failed" });
     expect(api).toContain("adres başka bir profile ait olabilir");
-    expect(hooks).toContain("BlackShard kanca protokolü 2, Engram World 1 ile konuşuyor");
+    expect(hooks).toBe("BlackShard kanca protokolü 2 ile, Engram World 1 ile konuşuyor. Protokoller uymadığı için iş ve araç adımları bildirilmiyor. BlackShard'ı ya da Engram World'ü güncelle.");
     [api] = await seen({ api_detail: "wrong_address" });
     expect(api).toBe("http://127.0.0.1:7731 bir BlackShard API'si gibi cevap vermiyor (yanlış adres). BlackShard'daki “API adresi”ni yapıştır; “OpenAI uyumlu API” açık olmalı.");
     [api] = await seen({ api_detail: "signed_out" });
     expect(api).toContain("giriş yapılmamış");
     fireEvent.click(within(card.querySelector('[data-step="1"]') as HTMLElement).getByRole("button", { name: /Nasıl yapılır/ }));
-    expect(card.querySelector('[data-step="1"] [data-step-more]')!.textContent).toContain("sondaki /v1'i silmen gerekmez");
-    await seen({ api_detail: "ready", person: "waiting", keys: 0 });
+    const more = card.querySelector('[data-step="1"] [data-step-more]')!.textContent!;
+    expect(more).toContain("sondaki /v1'i silmen gerekmez");
+    expect(more).toContain("Evren ayarları → Sunucu ve bağlantılar");
+    expect(more).not.toContain("Ayarlar → Bağlantılar");
+    [api] = await seen({ api_detail: "openai_off" });
+    expect(api).toBe("http://127.0.0.1:7731 BlackShard'a ait ama “OpenAI uyumlu API” kapalı. BlackShard'da Sohbet ayarları → API ve MCP → Hizmetler'de “OpenAI uyumlu API”yi aç.");
+    [api] = await seen({ api_detail: "key_expired" });
+    expect(api).toContain("BlackShard'da süresini uzat");
+    expect(api).toContain("“Geçerlilik süresi”");
+    [api] = await seen({ api: "failed", api_detail: "on", blackshard_mcp: "off" });
+    expect(api).toContain("“MCP sunucusu” kapalı: engramın adı, fotoğrafı ve cinsiyeti BlackShard'dan gelemez");
+    expect(card.querySelector("[data-setup-engram]")!.getAttribute("data-setup-engram")).toBe("mcp_off");
+    expect(card.querySelector("[data-engram-mcp-off]")!.textContent).toContain("Hizmetler'de “MCP sunucusu”nu aç");
+    expect(r.api.checks).toHaveBeenLastCalledWith(7, true);
+    await seen({ api_detail: "ready", person: "failed", keys: 1, keys_refused: true });
+    expect(card.querySelector('[data-step="4"]')!.getAttribute("data-state")).toBe("failed");
+    expect(card.querySelector('[data-step="4"] [data-step-detail]')!.textContent).toContain("profiller bağlantı noktalarını değiştirmiş olabilir");
+    await seen({ api_detail: "ready", person: "ok", keys: 1 });
+    expect(card.querySelector('[data-step="4"]')!.getAttribute("data-state")).toBe("ok");
     fireEvent.click(within(card.querySelector('[data-step="4"]') as HTMLElement).getByRole("button", { name: /Nasıl yapılır/ }));
     expect(card.querySelector('[data-step="4"] [data-step-more]')!.textContent).toContain("“Sohbetleri sakla” kapalı kalsın: açılırsa evrendeki sohbetler BlackShard'da ikinci kez saklanır.");
+  });
+});
+
+describe("a key that may be fine at the wrong address", () => {
+  it("says the address may belong to another profile, keeps the key and opens the connection for editing on this computer", async () => {
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    const keys = {
+      read: vi.fn(async () => {
+        await gate;
+        return "bsk_kayitli";
+      }),
+      store: vi.fn(async () => {}),
+      clear: vi.fn(async () => {}),
+    };
+    localStorage.setItem("engram-world-connection", "7");
+    const r = await rig({ signed: false, setup: { ...SETUP, connections: [{ connection_id: 7, name: "Ev", base_url: "http://127.0.0.1:7731", created_at: 1, worlds: 1, engram: null }] }, deps: { keys } });
+    r.api.login.mockRejectedValueOnce(new ApiError(401, text("key_other_profile", "Bu adresteki BlackShard bu bağlantının profili olmayabilir.")));
+    open();
+    r.api.checks.mockResolvedValue({ connection_id: 7, api: "ok", api_detail: "on", blackshard_mcp: "on", mcp: "ok", mcp_refused: false, hooks: "ok", hook_state: "linked", hook_protocol: 1, blackshard_hook_protocol: 1, person: "failed", keys: 1, keys_refused: true });
+    await settle();
+    expect(r.$("[data-login-error]")!.textContent).toBe("Bu adresteki BlackShard bu bağlantının profili olmayabilir.");
+    expect(r.$("[data-login-fix]")!.textContent).toContain("Evren ayarları → Sunucu ve bağlantılar'da bu bağlantıyı düzenleyip");
+    expect(keys.clear).not.toHaveBeenCalled();
+    expect(await screen.findByRole("button", { name: /Kayıtlı anahtarla yeniden gir/ })).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Bağlantıyı düzenle/ }));
+    await settle();
+    const card = screen.getByRole("dialog").querySelector('[data-connection="7"]') as HTMLElement;
+    expect(card.querySelector("[data-connection-form]")).not.toBeNull();
+    expect(card.querySelector('[data-step="4"] [data-step-detail]')!.textContent).toContain("saklı anahtarlar yeni adreste kendiliğinden denenir");
+  });
+});
+
+describe("the steps while they load", () => {
+  it("says it is checking instead of showing a failure before the first answer", async () => {
+    let answer!: (v: unknown) => void;
+    const r = await rig({ signed: false, setup: { ...SETUP, connections: [{ connection_id: 7, name: "Ev", base_url: "http://127.0.0.1:7731", created_at: 1, worlds: 1, engram: null }] } });
+    r.api.checks.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    fireEvent.click(screen.getByRole("button", { name: /Bağlantıları yönet/ }));
+    await settle();
+    const card = screen.getByRole("dialog").querySelector('[data-connection="7"]') as HTMLElement;
+    fireEvent.click(within(card).getByRole("button", { name: /Kurulum adımları/ }));
+    await settle();
+    expect([1, 2, 3, 4].map((n) => card.querySelector(`[data-step="${n}"] [data-step-detail]`)!.textContent)).toEqual(["Denetleniyor…", "Denetleniyor…", "Denetleniyor…", "Denetleniyor…"]);
+    expect(card.textContent).not.toContain("cevap vermiyor");
+    expect(r.api.checks).toHaveBeenCalledWith(7, false);
+    answer({ connection_id: 7, api: "failed", api_detail: "unreachable", blackshard_mcp: "unknown", mcp: "waiting", mcp_refused: false, hooks: "waiting", hook_state: "unknown", hook_protocol: 1, person: "waiting", keys: 0, keys_refused: false });
+    await settle();
+    expect(card.querySelector('[data-step="1"] [data-step-detail]')!.textContent).toContain("cevap vermiyor");
   });
 });
 
@@ -321,33 +395,36 @@ describe("the setup steps behind a warning", () => {
 });
 
 
-type Pair = { key: string; value: string };
+type Parsed = { name: string; draft: { kind: string; url: string; headers: { key: string; value: string }[] } };
+type ParseConfig = (text: string) => { items: Parsed[]; skipped: string[] };
 
-function blackShardReads(text: string): { name: string; kind: "http" | "stdio"; url: string; headers: Pair[] }[] {
-  const root = JSON.parse(text) as Record<string, unknown>;
-  if (!root || typeof root !== "object" || Array.isArray(root)) throw new Error("not an object");
-  const isServer = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === "object" && !Array.isArray(v) && ("command" in (v as object) || "url" in (v as object) || "serverUrl" in (v as object));
-  const container = root.mcpServers ?? root.servers ?? root.mcp_servers;
-  const entries: [string, unknown][] = container && typeof container === "object" && !Array.isArray(container) ? Object.entries(container as Record<string, unknown>) : isServer(root) ? [[typeof root.name === "string" ? root.name : "", root]] : Object.entries(root).filter(([, v]) => isServer(v));
-  if (entries.length === 0) throw new Error("no server");
-  return entries.filter(([, v]) => isServer(v)).map(([name, raw]) => {
-    const s = raw as Record<string, unknown>;
-    const url = typeof s.url === "string" ? s.url : typeof s.serverUrl === "string" ? s.serverUrl : "";
-    const headers = s.headers && typeof s.headers === "object" && !Array.isArray(s.headers) ? Object.entries(s.headers as Record<string, unknown>).map(([key, v]) => ({ key, value: typeof v === "string" ? v : v == null ? "" : JSON.stringify(v) })) : [];
-    return { name: name.slice(0, 60), kind: url ? "http" : "stdio", url, headers };
-  });
+const BLACKSHARD_PARSER = import.meta.glob<{ parseConfig: ParseConfig }>("../../../src/components/chat/tools/mcp-config.ts");
+
+async function blackShardReads(text: string) {
+  const loaders = Object.values(BLACKSHARD_PARSER);
+  expect(loaders).toHaveLength(1);
+  const { parseConfig } = await loaders[0]();
+  const read = parseConfig(text);
+  expect(read.skipped).toEqual([]);
+  return read.items.map((i) => ({ name: i.name, kind: i.draft.kind, url: i.draft.url, headers: i.draft.headers.map((h) => ({ key: h.key, value: h.value })) }));
 }
 
 describe("the setting copied for BlackShard", () => {
-  it("is one remote service BlackShard's “Paste JSON” reads into the form as is", () => {
+  it("is one remote service BlackShard's own “Paste JSON” parser reads into the form as is", async () => {
     const text = blackShardConfig(SECRET);
     expect(text).toContain("\n  ");
-    const read = blackShardReads(text);
+    const read = await blackShardReads(text);
     expect(read).toEqual([{ name: "Engram World", kind: "http", url: "http://127.0.0.1:7740/mcp", headers: [{ key: "Authorization", value: "Bearer gizli-deger-123" }] }]);
     expect(SERVICE_NAME).toBe("Engram World");
     const url = new URL(read[0].url);
     expect(url.protocol === "https:" || (url.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname))).toBe(true);
     expect(url.pathname).toBe("/mcp");
     expect(/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(read[0].headers[0].key)).toBe(true);
+  });
+
+  it("tells BlackShard an http address is fine only on this computer", () => {
+    expect(formNoteKey("http://127.0.0.1:7740/mcp")).toBe("formNote");
+    expect(formNoteKey("https://192.168.1.20:7740/mcp")).toBe("formNoteTls");
+    expect(formNoteKey("http://192.168.1.20:7740/mcp")).toBe("formNoteOpen");
   });
 });

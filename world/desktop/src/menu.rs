@@ -9,7 +9,17 @@ pub const ABOUT: &str = "about";
 pub const LOGS: &str = "logs";
 pub const STATUS: &str = "status";
 
-pub struct StatusItem<R: Runtime>(pub MenuItem<R>);
+pub struct StatusItem<R: Runtime>(pub std::sync::Mutex<MenuItem<R>>);
+
+impl<R: Runtime> StatusItem<R> {
+    pub fn set(&self, item: MenuItem<R>) {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = item;
+    }
+
+    pub fn text(&self, text: &str) {
+        let _ = self.0.lock().unwrap_or_else(|e| e.into_inner()).set_text(text);
+    }
+}
 
 pub fn tray<R: Runtime>(app: &AppHandle<R>, lang: Lang, status: &str) -> tauri::Result<(Menu<R>, MenuItem<R>)> {
     let open = MenuItem::with_id(app, OPEN, lang.open(), true, None::<&str>)?;

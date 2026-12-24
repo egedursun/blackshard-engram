@@ -1,4 +1,4 @@
-import { fireEvent } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { httpApi } from "../../src/panel/client";
@@ -171,10 +171,20 @@ describe("signing in quietly", () => {
     return keys;
   }
 
-  it("forgets a kept key the server refuses and says why", async () => {
-    const keys = await refusedWith(401, "invalid_key", "Anahtar geçersiz.");
+  it("forgets a kept key only when BlackShard revoked it at an address another key proved right", async () => {
+    const keys = await refusedWith(401, "key_invalidated", "BlackShard bu anahtarı artık kabul etmiyor.");
     expect(keys.clear).toHaveBeenCalledWith(7);
     expect(keys.kept.size).toBe(0);
+  });
+
+  it.each([
+    ["invalid_key", "Anahtar geçersiz."],
+    ["key_expired", "Bu anahtarın süresi dolmuş."],
+    ["key_other_profile", "Bu adresteki BlackShard bu bağlantının profili olmayabilir."],
+  ])("keeps the kept key on %s, since the address may be wrong or the key may be extended", async (code, words) => {
+    const keys = await refusedWith(401, code, words);
+    expect(keys.clear).not.toHaveBeenCalled();
+    expect(keys.kept.get(7)).toBe("bsk_eski");
   });
 
   it("keeps the kept key when BlackShard is only unreachable", async () => {
@@ -193,6 +203,22 @@ describe("signing in quietly", () => {
     expect(keys.clear).toHaveBeenCalledWith(7);
     expect(keys.kept.size).toBe(0);
     expect(r.$("[data-login-error]")!.textContent).toBe("Anahtar artık geçersiz.");
+  });
+
+  it.each(["key_expired", "key_other_profile"])("signs out on %s mid-session but keeps the key and signs in again with it", async (code) => {
+    const keys = memoryKeys({ 7: "bsk_kept" });
+    localStorage.setItem(LAST_CONNECTION_KEY, "7");
+    const r = await rig({ deps: { keys } });
+    r.push(snapshot());
+    r.push({ type: "world_state", world_id: 1, name: "", open: false, reason: text(code, "Anahtar kabul edilmedi.") });
+    await settle();
+    expect(r.$("[data-login-error]")!.textContent).toBe("Anahtar kabul edilmedi.");
+    expect(keys.clear).not.toHaveBeenCalled();
+    expect(keys.kept.get(7)).toBe("bsk_kept");
+    r.api.login.mockResolvedValueOnce({ world_id: 1, connection_id: 7 });
+    fireEvent.click(await screen.findByRole("button", { name: /Kayıtlı anahtarla yeniden gir/ }));
+    await settle();
+    expect(r.api.login).toHaveBeenLastCalledWith({ connection_id: 7, api_key: "bsk_kept" });
   });
 });
 
@@ -283,6 +309,23 @@ describe("notifications that lead somewhere", () => {
     expect(worldOf({ seq: 1, server_time: 0, event: { type: "chat_state", answering: null, queued: [] } } as never)).toBeUndefined();
   });
 
+  it("tell the desktop the screen's language, so menus and notifications match it", async () => {
+    const { desktopLanguage } = await import("../../src/panel/desktop");
+    const { wireShell } = await import("../../src/panel/index");
+    const calls: unknown[] = [];
+    const language = desktopLanguage((async (cmd: string, args?: unknown) => void calls.push([cmd, args])) as unknown as Invoke);
+    const r = await rig();
+    const stop = wireShell(window, { controller: r.c } as never, undefined, language);
+    r.c.setLang("en");
+    r.c.setLang("en");
+    await settle(1);
+    expect(calls).toEqual([
+      ["screen_language", { lang: "tr" }],
+      ["screen_language", { lang: "en" }],
+    ]);
+    stop();
+  });
+
   it("open the asked conversation from the address or from the desktop, once signed in", async () => {
     const { wireShell } = await import("../../src/panel/index");
     const { OPEN_EVENT } = await import("../../src/panel/desktop");
@@ -347,5 +390,29 @@ describe("keys follow connections and sign-out", () => {
     await settle();
     expect(notKept).toHaveBeenCalledTimes(1);
     expect(r.c.state.phase).toBe("open");
+  });
+  it("say when a kept key cannot be read or removed", async () => {
+    const { withKeyCleanup, forgetKept, words: say } = await import("../../src/panel/desktop");
+    const keys = memoryKeys({ 7: "bsk_kept" });
+    keys.read = vi.fn(async () => {
+      throw new Error("locked");
+    });
+    keys.clear = vi.fn(async () => {
+      throw new Error("locked");
+    });
+    localStorage.setItem(LAST_CONNECTION_KEY, "7");
+    const trouble = vi.fn();
+    const r = await rig({ signed: false, deps: { keys, onKeyTrouble: trouble } });
+    expect(trouble).toHaveBeenCalledWith("keyNotRead");
+    expect(r.$("[data-login]")).not.toBeNull();
+    const cleared = vi.fn();
+    const base = { removeConnection: vi.fn(async () => {}) } as unknown as import("../../src/panel/client").Api;
+    await withKeyCleanup(base, keys, cleared).removeConnection(7);
+    await forgetKept(window, keys, cleared);
+    expect(cleared.mock.calls).toEqual([["keyNotCleared"], ["keyNotCleared"]]);
+    for (const lang of ["tr", "en"] as const) {
+      expect(say(lang, "keyNotRead").title).not.toBe("");
+      expect(say(lang, "keyNotCleared").body).not.toBe("");
+    }
   });
 });

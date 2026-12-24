@@ -1699,6 +1699,20 @@ const MIGRATIONS: &[(i64, &str)] = &[
     ALTER TABLE agent_triggers ADD COLUMN origin_metadata TEXT;
     ",
 ),
+(
+    59,
+    "
+    CREATE TABLE collective_deliveries (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        session_id TEXT    NOT NULL,
+        text       TEXT    NOT NULL,
+        files      TEXT    NOT NULL DEFAULT '[]',
+        origin     TEXT,
+        created_at INTEGER NOT NULL
+    );
+    CREATE INDEX idx_collective_deliveries_session ON collective_deliveries(session_id, id);
+    ",
+),
 ];
 #[cfg(test)]
 pub fn migrations() -> &'static [(i64, &'static str)] {

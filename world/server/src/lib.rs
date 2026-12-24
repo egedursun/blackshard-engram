@@ -34,6 +34,7 @@ pub mod prefs;
 pub mod profile;
 pub mod progress;
 pub mod protocol;
+pub mod ranged;
 pub mod request;
 pub mod robots;
 pub mod rules;

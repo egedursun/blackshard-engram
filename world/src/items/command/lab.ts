@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { ASIDE, DESK_HEIGHT, SEAT_HEIGHT, seatExtra } from "../furniture";
 import { C, G, M, blades, block, foliage, group, mat, put, shared } from "../kit";
 import type { ModelSpec, Size } from "../spec";
-import { arcShell, band, clearGlass, crispLathe, disc, glowMat, hash, many, merged, screenMat, type Inst } from "./parts";
+import { arcShell, band, clearGlass, crispLathe, disc, glowMat, hash, many, merged, projectionBack, screenMat, type Inst } from "./parts";
 import { TONES } from "../../scene/theme";
 
 export const CABIN = { height: 2.12, base: 0.08, opening: 0.8, ringY: 1.84, screenY: 1.52 };
@@ -41,7 +41,7 @@ function scanCabin(s: Size): THREE.Group {
   const wallR = r - 0.03;
   const h = K.height - K.base;
   const y = K.base + h / 2;
-  put(g, arcShell(wallR, h, Math.PI / 2, Math.PI), mat(TONES.lab.shell, { rough: 0.25, opacity: 0.55, side: THREE.DoubleSide }), [0, y, 0], { name: "cabin.shell" }).userData.boxes = arcProxy(wallR, h, Math.PI / 2, Math.PI);
+  put(g, arcShell(wallR, h, Math.PI / 2, Math.PI), mat(TONES.parts.smokedGlass, { rough: 0.2, opacity: 0.5, side: THREE.DoubleSide }), [0, y, 0], { name: "cabin.shell" }).userData.boxes = arcProxy(wallR, h, Math.PI / 2, Math.PI);
   many(
     g,
     G.bev(0.05, h, 0.03, 0.006),
@@ -73,7 +73,8 @@ function scanCabin(s: Size): THREE.Group {
     put(g, G.box(capR * 0.6, 0.008, 0.004), glowMat(C.glow), [Math.sin(a) * (wallR + 0.027), K.height + 0.035, Math.cos(a) * (wallR + 0.027)], { rot: [0, a, 0], name: "glow.top.edge" });
   }
   put(g, G.circle(wallR - 0.06, 40), glowMat(C.glowSoft), [0, K.height - 0.001, 0], { rot: [Math.PI / 2, 0, 0], name: "glow.top" });
-  put(g, band(wallR - 0.05, 0.012, 0.014), glowMat(C.glow), [0, K.ringY, 0], { name: "glow.scan" });
+  put(g, band(wallR - 0.05, 0.022, 0.018), glowMat(C.glow), [0, K.ringY, 0], { name: "glow.scan" });
+  for (const [ry, c] of [[K.base + 0.2, C.violet], [K.height - 0.06, C.glow]] as const) put(g, band(wallR - 0.012, 0.01, 0.01), glowMat(c), [0, ry, 0], { name: "glow.cabin.ring" });
   put(g, band(wallR, 0.03, 0.03), M.steel(), [0, K.height - 0.015, 0], { name: "cabin.rim" });
   const sx = s.w / 2 - 0.12;
   const sz = s.d / 2 - 0.08;
@@ -97,7 +98,7 @@ function helixParts(): { a: THREE.BufferGeometry; b: THREE.BufferGeometry; rungs
   const strand = (phase: number) => () =>
     Array.from({ length: H.steps }, (_, k) => {
       const p = at(k, phase);
-      return G.bev(0.044, 0.044, 0.044, 0.007).clone().rotateY(Math.atan2(p.x, p.z)).translate(p.x, p.y, p.z);
+      return G.bev(0.054, 0.054, 0.054, 0.008).clone().rotateY(Math.atan2(p.x, p.z)).translate(p.x, p.y, p.z);
     });
   const a = merged(`helix.cube.a:${key}`, strand(0));
   const b = merged(`helix.cube.b:${key}`, strand(Math.PI));
@@ -105,7 +106,7 @@ function helixParts(): { a: THREE.BufferGeometry; b: THREE.BufferGeometry; rungs
     Array.from({ length: H.steps }, (_, k) => {
       const p = at(k, 0);
       const ang = Math.atan2(p.x, p.z);
-      return G.bev(H.radius * 2 - 0.05, 0.012, 0.012, 0.002).clone().rotateY(ang - Math.PI / 2).translate(0, p.y, 0);
+      return G.bev(H.radius * 2 - 0.05, 0.014, 0.014, 0.002).clone().rotateY(ang - Math.PI / 2).translate(0, p.y, 0);
     }),
   );
   return { a, b, rungs };
@@ -120,6 +121,8 @@ function dnaHelix(s: Size): THREE.Group {
   block(g, H.tubeR * 2 + 0.1, 0.05, H.tubeR * 2 + 0.1, M.shade(), [0, 0.12, 0], { name: "helix.collar" });
   put(g, G.torus(r - 0.07, 0.009, 32), glowMat(C.glow), [0, 0.122, 0], { rot: [Math.PI / 2, 0, 0], name: "glow.base" });
   put(g, G.cyl(H.tubeR, H.tubeR, H.capY - 0.17, 32, true), clearGlass(), [0, 0.17 + (H.capY - 0.17) / 2, 0], { name: "helix.glass" }).userData.boxes = arcProxy(H.tubeR, H.capY - 0.17, 0, Math.PI * 2);
+  put(g, G.cyl(H.tubeR - 0.012, H.tubeR - 0.012, H.capY - 0.19, 32, true), projectionBack(), [0, 0.18 + (H.capY - 0.19) / 2, 0], { name: "fx.column" });
+  for (const ry of [0.2, H.capY - 0.03]) put(g, band(H.tubeR + 0.004, 0.012, 0.01, 32), glowMat(C.glow), [0, ry, 0], { name: "glow.tube" });
   put(g, G.cyl(H.tubeR + 0.03, H.tubeR + 0.03, 0.08, 32), M.shell(), [0, H.capY + 0.04, 0], { name: "helix.cap" });
   put(g, G.circle(H.tubeR - 0.02, 32), glowMat(C.glowSoft), [0, H.capY - 0.001, 0], { rot: [Math.PI / 2, 0, 0], name: "glow.cap" });
 
@@ -129,7 +132,7 @@ function dnaHelix(s: Size): THREE.Group {
   const parts = helixParts();
   const strandA = put(g, parts.a, glowMat(C.glow), [0, 0, 0], { name: "helix.strand" });
   const strandB = put(g, parts.b, glowMat(C.violet), [0, 0, 0], { name: "helix.strand" });
-  const rungs = put(g, parts.rungs, mat(TONES.lab.rungs, { rough: 0.4, glow: 0.35 }), [0, 0, 0], { name: "helix.rung" });
+  const rungs = put(g, parts.rungs, mat(C.rose, { rough: 0.4, glow: 0.35 }), [0, 0, 0], { name: "helix.rung" });
   for (const m of [strandA, strandB, rungs]) m.userData.spin = H.spin;
   const con = group(g, [0, 0.12, r - 0.045]);
   block(con, 0.2, 0.012, 0.07, M.shade(), [0, 0, 0], { name: "helix.console.foot" });

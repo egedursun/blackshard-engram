@@ -1,36 +1,54 @@
 import { useEffect, useRef, useState } from "react";
-import jsQR from "jsqr";
-import { CameraOff, X } from "lucide-react";
+import { CameraOff, Flashlight, FlashlightOff, X } from "lucide-react";
 
 import { t } from "@/i18n";
 import { Button } from "@/components/ui/button";
 
+import { bestDecode, CAMERA, CROP_EDGE, fit, FULL_EDGE, FULL_EVERY, scanRegion, type Decode, type Region } from "./qr-decode";
+
+type Capabilities = MediaTrackCapabilities & { torch?: boolean; focusMode?: string[] };
+type Advanced = MediaTrackConstraintSet & { torch?: boolean; focusMode?: string };
+
 export function Scanner({ onCode, onCancel, message }: { onCode: (text: string) => void; onCancel: () => void; message: string | null }) {
   const P = t.mobile.phone;
   const video = useRef<HTMLVideoElement | null>(null);
+  const frame = useRef<HTMLDivElement | null>(null);
+  const track = useRef<MediaStreamTrack | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [torch, setTorch] = useState<boolean | null>(null);
   const done = useRef(onCode);
   done.current = onCode;
 
   useEffect(() => {
     let stream: MediaStream | null = null;
-    let frame = 0;
+    let raf = 0;
     let alive = true;
+    let turn = 0;
+    let decode: Decode | null = null;
+    void bestDecode().then((found) => {
+      decode = found;
+    });
     const canvas = document.createElement("canvas");
     const context = canvas.getContext("2d", { willReadFrequently: true });
-    const tick = () => {
+    const read = async () => {
       const element = video.current;
-      if (!alive || !element || !context) return;
-      if (element.readyState >= element.HAVE_ENOUGH_DATA && element.videoWidth > 0) {
-        const scale = Math.min(1, 720 / Math.max(element.videoWidth, element.videoHeight));
-        canvas.width = Math.round(element.videoWidth * scale);
-        canvas.height = Math.round(element.videoHeight * scale);
-        context.drawImage(element, 0, 0, canvas.width, canvas.height);
-        const image = context.getImageData(0, 0, canvas.width, canvas.height);
-        const found = jsQR(image.data, image.width, image.height, { inversionAttempts: "dontInvert" });
-        if (found?.data) done.current(found.data);
-      }
-      frame = requestAnimationFrame(tick);
+      if (!element || !context || !decode || element.readyState < element.HAVE_ENOUGH_DATA || element.videoWidth === 0) return;
+      const source = { width: element.videoWidth, height: element.videoHeight };
+      const full = turn++ % FULL_EVERY === FULL_EVERY - 1;
+      const box = frame.current?.getBoundingClientRect().width || Math.min(window.innerWidth, window.innerHeight);
+      const region: Region = full ? { x: 0, y: 0, ...source } : scanRegion(source, { width: element.clientWidth || window.innerWidth, height: element.clientHeight || window.innerHeight }, box);
+      const size = fit(region, full ? FULL_EDGE : CROP_EDGE);
+      canvas.width = size.width;
+      canvas.height = size.height;
+      context.drawImage(element, region.x, region.y, region.width, region.height, 0, 0, size.width, size.height);
+      const text = await decode(context.getImageData(0, 0, size.width, size.height)).catch(() => null);
+      if (text && alive) done.current(text);
+    };
+    const tick = () => {
+      if (!alive) return;
+      void read().finally(() => {
+        if (alive) raf = requestAnimationFrame(tick);
+      });
     };
     (async () => {
       if (!navigator.mediaDevices?.getUserMedia) {
@@ -38,13 +56,18 @@ export function Scanner({ onCode, onCancel, message }: { onCode: (text: string) 
         return;
       }
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+        stream = await navigator.mediaDevices.getUserMedia({ video: CAMERA, audio: false });
         if (!alive) return;
         const element = video.current;
         if (!element) return;
+        const camera = stream.getVideoTracks?.()[0] ?? null;
+        track.current = camera;
+        const can = (camera?.getCapabilities?.() ?? {}) as Capabilities;
+        if (can.focusMode?.includes("continuous")) await camera?.applyConstraints({ advanced: [{ focusMode: "continuous" } as Advanced] }).catch(() => undefined);
+        if (can.torch) setTorch(false);
         element.srcObject = stream;
         await element.play().catch(() => undefined);
-        frame = requestAnimationFrame(tick);
+        raf = requestAnimationFrame(tick);
       } catch (err) {
         const name = err instanceof DOMException ? err.name : "";
         setProblem(name === "NotFoundError" || name === "OverconstrainedError" ? P.cameraMissing : P.cameraDenied);
@@ -52,10 +75,16 @@ export function Scanner({ onCode, onCancel, message }: { onCode: (text: string) 
     })();
     return () => {
       alive = false;
-      cancelAnimationFrame(frame);
-      stream?.getTracks().forEach((track) => track.stop());
+      cancelAnimationFrame(raf);
+      track.current = null;
+      stream?.getTracks().forEach((each) => each.stop());
     };
   }, [P.cameraDenied, P.cameraMissing]);
+
+  const light = async () => {
+    const next = !torch;
+    await track.current?.applyConstraints({ advanced: [{ torch: next } as Advanced] }).then(() => setTorch(next)).catch(() => setTorch(null));
+  };
 
   if (problem) {
     return (
@@ -76,13 +105,20 @@ export function Scanner({ onCode, onCancel, message }: { onCode: (text: string) 
     <div className="fixed inset-0 z-50 flex flex-col bg-black">
       <video ref={video} playsInline muted className="absolute inset-0 size-full object-cover" />
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 grid place-items-center">
-        <div className="size-[min(72vw,300px)] rounded-[28px] shadow-[0_0_0_200vmax_rgba(0,0,0,.55)] ring-2 ring-white/85" />
+        <div ref={frame} className="size-[min(80vw,340px)] rounded-[28px] shadow-[0_0_0_200vmax_rgba(0,0,0,.55)] ring-2 ring-white/85" />
       </div>
       <div className="relative flex items-center justify-between px-5 pt-[max(var(--safe-head),1.25rem)]">
         <p className="text-[15px] font-semibold text-white">{P.scannerTitle}</p>
-        <Button variant="ghost" size="icon" aria-label={P.cancel} onClick={onCancel} className="text-white hover:bg-white/10 hover:text-white">
-          <X />
-        </Button>
+        <div className="flex items-center gap-1">
+          {torch !== null && (
+            <Button variant="ghost" size="icon" aria-label={torch ? P.torchOff : P.torchOn} aria-pressed={torch} onClick={() => void light()} className="text-white hover:bg-white/10 hover:text-white">
+              {torch ? <FlashlightOff /> : <Flashlight />}
+            </Button>
+          )}
+          <Button variant="ghost" size="icon" aria-label={P.cancel} onClick={onCancel} className="text-white hover:bg-white/10 hover:text-white">
+            <X />
+          </Button>
+        </div>
       </div>
       <div className="relative mt-auto px-6 pb-[max(var(--safe-bottom),1.5rem)] text-center">
         <p role="status" className="text-[14px] leading-6 text-white/85">{message ?? P.scannerHint}</p>

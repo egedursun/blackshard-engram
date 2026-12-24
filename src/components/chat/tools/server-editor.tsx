@@ -173,13 +173,15 @@ export function ServerEditor({ initial, tools, onClose, onSaved }: { initial: Dr
           setParsed(null);
           setError(L.jsonEditKind);
         } else {
-          setDraft({ ...only, id: initial.id });
+          setDraft({ ...only, id: initial.id, name: draft.name.trim() ? draft.name : only.name });
+          setJson("");
           setResult(null);
           setMode("form");
           setParsed(null);
         }
         return;
       }
+      if (outcome.items.length > 0) setJson("");
       if (outcome.items.length === 1 && outcome.skipped.length === 0) {
         setDraft({ ...outcome.items[0].draft, id: initial.id });
         setResult(null);
@@ -209,7 +211,7 @@ export function ServerEditor({ initial, tools, onClose, onSaved }: { initial: Dr
           setMode(next);
           setError(null);
         }}
-        label={L.mode}
+        label={initial.id ? L.modeEdit : L.mode}
         options={[
           { value: "form", label: L.modeForm },
           { value: "json", label: L.modeJson },

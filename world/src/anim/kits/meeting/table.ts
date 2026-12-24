@@ -553,7 +553,7 @@ function stoneMesh(): { group: THREE.Group; halves: THREE.Group[]; rims: THREE.M
   const R = TABLE.stoneR;
   const group = new THREE.Group();
   group.name = "fx.stone";
-  const body = new THREE.MeshStandardMaterial({ color: "#14161b", roughness: 0.5, metalness: 0, emissive: TABLE.violet, emissiveIntensity: 0.45 });
+  const body = new THREE.MeshStandardMaterial({ color: "#14161b", roughness: 0.5, metalness: 0, emissive: TABLE.violet, emissiveIntensity: 0.85 });
   const rims: THREE.Mesh[] = [];
   const halves = [-1, 1].map((sx) => {
     const h = new THREE.Group();
@@ -562,7 +562,7 @@ function stoneMesh(): { group: THREE.Group; halves: THREE.Group[]; rims: THREE.M
     m.scale.set(1.15, 0.5, 0.9);
     m.position.y = R * 0.45;
     h.add(m);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(R * 1.02, 0.006, 8, 24, Math.PI), fxMat(TABLE.lavender, 2.2, 1));
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(R * 1.02, 0.011, 8, 24, Math.PI), fxMat(TABLE.lavender, 2.6, 1));
     rim.rotation.set(Math.PI / 2, 0, sx < 0 ? -Math.PI / 2 : Math.PI / 2);
     rim.scale.set(1.13, 0.9, 1);
     rim.position.y = R * 0.45;
@@ -576,6 +576,12 @@ function stoneMesh(): { group: THREE.Group; halves: THREE.Group[]; rims: THREE.M
   glow.position.y = R * 0.45;
   glow.name = "fx.stone.glow";
   group.add(glow);
+  const halo = new THREE.Mesh(new THREE.RingGeometry(R * 1.45, R * 1.85, 40), fxMat(TABLE.lavender, 2.0, 0.8));
+  halo.rotation.x = -Math.PI / 2;
+  halo.position.y = 0.003;
+  halo.name = "fx.stone.halo";
+  group.add(halo);
+  rims.push(halo);
   group.traverse((c) => (c.castShadow = false));
   return { group, halves, rims, glow };
 }
@@ -764,7 +770,7 @@ function tableFx(live: Live) {
         const mm = r.material as THREE.MeshStandardMaterial;
         mm.color.set(S.rim);
         mm.emissive.set(S.rim);
-        mm.emissiveIntensity = 2.2 * S.glow;
+        mm.emissiveIntensity = 2.6 * S.glow;
       }
       fade(stone.group, S.a * vis);
       fade(stone.glow, Math.sin(Math.PI * S.crack) * S.a * vis);

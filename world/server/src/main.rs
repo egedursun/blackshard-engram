@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use engram_world_server::rules::RULES;
+use engram_world_server::rules::{MOVE_KEY_ENV, RULES};
 use engram_world_server::text::{text, Code};
 use engram_world_server::{cli, db, http, log, vault};
 
@@ -48,7 +48,8 @@ async fn main() {
         Some("connection-move") => {
             let id: i64 = args.get(1).and_then(|a| a.parse().ok()).unwrap_or_else(|| stop(Code::Usage, None));
             let base_url = args.get(2).filter(|a| !a.starts_with("--")).cloned().unwrap_or_else(|| stop(Code::Usage, None));
-            match cli::move_to(&data, port, id, &base_url, value_of(&args, "--key").as_deref()).await {
+            let key = cli::move_key(&args, std::env::var(MOVE_KEY_ENV).ok(), &mut std::io::stdin().lock()).unwrap_or_else(|code| stop(code, None));
+            match cli::move_to(&data, port, id, &base_url, key.as_deref()).await {
                 Ok(moved) => println!("connection {}: {} -> {}", moved.id, moved.name, moved.base_url),
                 Err(said) => {
                     eprintln!("{said}");

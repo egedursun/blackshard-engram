@@ -12,6 +12,7 @@ import { Suggestions } from "../ui/chat/suggestions";
 import { Input } from "../ui/input";
 import { useStickToBottom } from "../ui/chat/use-stick-to-bottom";
 import { LoadNotice } from "../ui/load-error";
+import { NavBadge } from "../ui/nav-badge";
 import { RowMenu } from "../ui/row-menu";
 import { KeyPersonNote, SpeakerField } from "../ui/chat/speaker-field";
 import { useUi } from "../ui/i18n";
@@ -123,11 +124,7 @@ function Header({ docked, listOpen, onToggleList }: { docked: boolean; listOpen:
           <IconButton label={`${listOpen ? tr("hideList") : tr("showList")}${unread > 0 ? ` · ${unread === 1 ? tr("unreadOne") : tr("unreadMany", { n: unread })}` : ""}`} onClick={onToggleList} active={listOpen} className="size-8">
             {listOpen ? <PanelLeftClose className="size-4" /> : <PanelLeftOpen className="size-4" />}
           </IconButton>
-          {unread > 0 && (
-            <span data-unread-badge aria-hidden="true" className="pointer-events-none absolute -top-1 -right-1 grid h-4 min-w-4 place-items-center rounded-full bg-brand-pink px-1 text-[10px] leading-none font-semibold text-white shadow-[0_0_8px_color-mix(in_oklab,var(--brand-pink)_60%,transparent)] tabular-nums">
-              {unread > 99 ? "99+" : unread}
-            </span>
-          )}
+          <NavBadge count={unread} />
         </span>
       )}
       {editingSpeaker ? (
@@ -183,7 +180,7 @@ function Fresh() {
           tr("freshTitle")
         )}
       </h2>
-      {name && <p className="mt-1 text-[12.5px] font-medium text-brand-lavender">{aboutEngram(engram, lang, c.now())}</p>}
+      {name && <p className="mt-1 text-[12.5px] font-medium text-brand-lavender">{aboutEngram(engram, lang)}</p>}
       <p className="mt-3 max-w-[360px] text-[13px] leading-6 text-muted-foreground text-balance">{name ? tr("freshWrite") : tr("freshHint")}</p>
       {name && <p className="mt-1 max-w-[360px] text-[12px] leading-5 text-muted-foreground/80 text-balance">{tr("freshHint")}</p>}
       {keyPerson ? <KeyPersonNote className="mt-6" /> : <SpeakerField speaker={speaker} name={name} onSave={c.setSpeaker} className="mt-6" />}

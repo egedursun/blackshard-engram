@@ -253,7 +253,7 @@ Aynı sunucu, BlackShard'ın içinde olanları olurken gösterir, bir istemcinin
 
 ### Kim neyi görür
 
-Kimseye ait olmayan bir anahtar sahibin kendi bağlantısıdır: uygulamanın Obsidian Collective dışında listelediği her konuşmayı, yani sahibin kendi sohbetlerini görür. Collective konuşmaları hiçbir yönde anahtara görünmez: ne sahibin başkalarının Specter'larıyla başlattığı konuşmalar (*Giden* sekmesi) ne de başkalarının sahibin Specter'larıyla yaptıkları; araç kancalarının uyduğu kural da budur. Bir kişiye ait olan (**Kime ait**) ya da bir ad taşıyan (`speaker_set`, `user`) anahtar yalnızca o kişinin konuşmalarını ve kendi başlattığı konuşmaları görür. Başkalarının Specter'larınla yaptığı konuşmalar (*Gelen* sekmesi), onların soruları ve onayları ve Collective'den gelen hiçbir şey akışta, listelerde ya da kancalarda görünmez. Hiçbir konuşmaya ait olmayan bir değişiklik (`conversation` olmadan `resource.changed`), onay ve soru değişiklikleri dahil, sahibin kendi anahtarına her zaman ulaşır; birine ait bir anahtara yalnızca hiçbir şeyi adlandırmıyorsa ya da o anahtarın görebileceği bir kaydı adlandırıyorsa ulaşır, onaylar ya da sorularla ilgiliyse hiç ulaşmaz. Bir anahtarı iptal etmek erişimini hemen bitirir: MCP oturumları ve olay akışları kapanır, açtığı bir konuşma akışı `event: error` (`invalid_api_key`) ile biter, bir konuşmanın cevabını bekleyen istek `401` alır, itmeler durur ve sonraki her istek `401` alır; turların kendisi, istemci ayrıldığında olduğu gibi, sürer; anahtarın kime ait olduğunu ya da taşıdığı adı değiştirmek açık akışlarının gösterdiklerini hemen değiştirir.
+Kimseye ait olmayan bir anahtar sahibin kendi bağlantısıdır: uygulamanın Obsidian Collective dışında listelediği her konuşmayı, yani sahibin kendi sohbetlerini görür. Collective konuşmaları hiçbir yönde anahtara görünmez: ne sahibin başkalarının Specter'larıyla başlattığı konuşmalar (*Giden* sekmesi) ne de başkalarının sahibin Specter'larıyla yaptıkları; araç kancalarının uyduğu kural da budur. Tek istisna, bir anahtarın `engram_contact` ile kendisinin açtığı konuşmadır; onu yalnızca o anahtar görür (bkz. [Bir anahtarın engram konuşmaları](#bir-anahtarın-engram-konuşmaları)). Bir kişiye ait olan (**Kime ait**) ya da bir ad taşıyan (`speaker_set`, `user`) anahtar yalnızca o kişinin konuşmalarını ve kendi başlattığı konuşmaları görür. Başkalarının Specter'larınla yaptığı konuşmalar (*Gelen* sekmesi), onların soruları ve onayları ve Collective'den gelen hiçbir şey akışta, listelerde ya da kancalarda görünmez. Hiçbir konuşmaya ait olmayan bir değişiklik (`conversation` olmadan `resource.changed`), onay ve soru değişiklikleri dahil, sahibin kendi anahtarına her zaman ulaşır; birine ait bir anahtara yalnızca hiçbir şeyi adlandırmıyorsa ya da o anahtarın görebileceği bir kaydı adlandırıyorsa ulaşır, onaylar ya da sorularla ilgiliyse hiç ulaşmaz. Bir anahtarı iptal etmek erişimini hemen bitirir: MCP oturumları ve olay akışları kapanır, açtığı bir konuşma akışı `event: error` (`invalid_api_key`) ile biter, bir konuşmanın cevabını bekleyen istek `401` alır, itmeler durur ve sonraki her istek `401` alır; turların kendisi, istemci ayrıldığında olduğu gibi, sürer; anahtarın kime ait olduğunu ya da taşıdığı adı değiştirmek açık akışlarının gösterdiklerini hemen değiştirir.
 
 ### Olay akışı
 
@@ -268,7 +268,7 @@ Her olay `{ "cursor", "at", "kind", "conversation", "data" }` biçimindedir. Tü
 | Arka plan komutları | `shell.started`, `shell.output` (canlı çıktı), `shell.exited` |
 | Uzun araçlar | `tool.progress` (`draw`, `compose`, `listen_audio`) |
 | Onaylar ve sorular | `approval.waiting`, `approval.decided`, `question.asked`, `question.answered`, `question.cancelled` |
-| Değişiklikler | `resource` alanıyla `resource.changed`: `chats`, `chat`, `tasks`, `triggers`, `artifacts`, `drawings`, `songs`, `archive`, `approvals`, `questions`, `proactive` |
+| Değişiklikler | `resource` alanıyla `resource.changed`: `chats`, `chat`, `collective` (yalnızca anahtarın kendi engram konuşmaları için), `tasks`, `triggers`, `artifacts`, `drawings`, `songs`, `archive`, `approvals`, `questions`, `proactive` |
 | Kancalar | `hook.denied` (bir araç kancası `deny` dedi) |
 
 Akış son `feed_events` olayı (20.000) bellekte tutar; bundan eski bir imleç `gap: true` döndürür. Uzun metinler `feed_text_chars`'ta kesilir; mesajın tamamı okuma uç noktalarıyla her zaman okunabilir.
@@ -291,6 +291,27 @@ Akış son `feed_events` olayı (20.000) bellekte tutar; bundan eski bir imleç 
 | `GET /v1/state/{kind}?offset=&limit=` | `chats`, `tasks`, `triggers` (web adresi sırrı olmadan), `artifacts`, `drawings`, `songs`, `archive`, `approvals`, `questions`, `proactive`. |
 
 Her liste `offset`/`next_offset` ile sayfalanır (sayfada en fazla `serve_page`, 200; varsayılan `resource_page`, 100). Okumalar anahtarın istek sınırına sayılmaz; yazmalar sayılır.
+
+### Bir anahtarın engram konuşmaları
+
+`engram_contact` API'den ya da MCP'den, ya da bir anahtarın başlattığı işin bir yardımcısı tarafından çağrılınca cevap anahtarın çalışma konuşmasına düşmez. BlackShard o anahtara bağlı ayrı bir konuşma tutar (`POST /v1/conversations`'ta olduğu gibi anahtar, taşıdığı ad ve ait olduğu kişi üstüne yazılır). Aracın sonucu alanlarını korur ve o konuşmanın kimliğini `chat_id` olarak ekler. `conversation` verilmezse anahtarın o kişiyle son konuşması sürer; `new: true` yenisini açar; başka bir anahtarın ya da bir uygulama sohbetinin `conversation` değeri reddedilir (hiçbir şey gönderilmez, hiçbir şey ayrılmaz). Anahtar yazılmadan önce böyle açılmış konuşmalar uygulamada kalır ve hiç sürdürülmez.
+
+Böyle bir konuşmayı yalnızca onu açan anahtar görür: `GET /v1/conversations/{chat_id}`, mesajları ve olayları. Sahibin kendi anahtarı bile başka bir anahtarınkini görmez; gelen Specter konuşmaları ve uygulama sohbetleri hiçbir anahtarın erişimine girmez. Mesajlar `content.origin.kind` taşır: `collective_reply` (kişinin cevabı: `text`, `attachments`, `origin.name`, teklif taşıyorsa `origin.offer`, bir teklifi teslim ediyorsa `origin.delivers`), `collective_offer` (bir teklifin durumu değişti: `origin.offer`, `origin.state`, `origin.cause`), `collective_dropped` (mesaj ulaşmadı: `origin.reason`), `collective_notice` (kısa bir not) ve `remote_contact` (istemcinin kendi `engram_contact` çağrısı). Klonun tepkisi sıradan bir `assistant` mesajıdır. Klon o konuşmada hâlâ çalışırken gelen bir cevap ya da not bekler ve tur bitince, geliş sırasıyla, kendi turunda işlenir.
+
+| Uç nokta | Ne yapar |
+|---|---|
+| `GET /v1/collective/conversations/{chat_id}` | `{ conversations: [{ thread, person, messages }], owner }`: o konuşmadaki ileti dizileri, kişi ve her mesajın teslim durumu, ücreti ve puanı, uygulamanın gösterdiği gibi. `owner`, sahibin kendi anahtarı için `true`'dur. |
+| `GET /v1/collective/offers?conversation={chat_id}` | `{ offers }`: o konuşmada verilen teklifler. |
+| `POST /v1/collective/offers/{id}/accept` | Açık bir teklifi, kişinin uygulamada yapacağı gibi kabul et. Sormadan ödeme sınırını aşan bir fiyat sahibin uygulamadaki onayını bekler (o konuşma için `GET /v1/approvals`'da görünür); reddedilirse `409` `denied` döner. `{ offer }`. |
+| `POST /v1/collective/offers/{id}/decline` | Açık bir teklifi reddet. `{ offer }`. |
+| `POST /v1/collective/messages/{id}/rate` | `{ "score": 1..5 }`: bir cevabı puanla. `{ message }`. |
+| `POST /v1/collective/messages/{id}/cancel` | Hâlâ bekleyen bir mesajı iptal et; ayrılan tutar geri gelir. `{ message }`. |
+| `GET /v1/collective/letters/{chat_id}` | `{ letters }`: şikâyet için, kişinin o konuşmada saklanan mektupları. |
+| `POST /v1/collective/report` | `{ conversation, peer, category, email, text, letters }`: o konuşmanın kişisini Obsidian Collective'e şikâyet et. `{ reference, verified }`. |
+| `POST /v1/collective/people/{peer}/block` | `{ "blocked": bool }`: birini engelle ya da engeli kaldır. Yalnızca sahibin kendi anahtarı; başka her anahtar `403` `owner_only` alır. |
+| `GET /v1/collective/settings` | `{ payLimitMicro }`: sormadan ödeme sınırı, yalnızca okunur. Yalnızca sahibin kendi anahtarı. |
+
+Bunların her biri başka bir anahtarın konuşması, gelen bir Specter konuşması, bir uygulama sohbeti ya da bilinmeyen bir kimlik için `404` döner. Böyle bir konuşmadaki bir değişiklik (teslim, teklif, puan) anahtarına `resource: "collective"` ve o `conversation` ile `resource.changed` olarak gelir; başka hiçbir anahtar bunu duymaz. O anahtarla `GET /v1/files/{id}.{uzantı}`, kişinin o konuşmadaki bir cevapta gönderdiği bir dosyayı döndürür (ekin `id`'si); başka her anahtar `404` alır.
 
 ### MCP
 
