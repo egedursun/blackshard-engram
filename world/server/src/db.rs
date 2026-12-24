@@ -323,6 +323,14 @@ CREATE TABLE engram_rooms (
 CREATE INDEX engram_rooms_conversation ON engram_rooms(conversation_id, updated_at);
 ";
 
+const SCHEMA_LOOKUPS: &str = "
+CREATE INDEX activity_job ON activity_log(job_id);
+CREATE INDEX messages_job ON messages(job_id);
+CREATE INDEX jobs_running ON jobs(connection_id) WHERE status = 'running';
+CREATE INDEX messages_streaming ON messages(conversation_id) WHERE status = 'streaming';
+CREATE INDEX messages_queued ON messages(conversation_id) WHERE status = 'queued';
+";
+
 const SCHEMA_PICTURES: &str = "
 ALTER TABLE activity_log ADD COLUMN images TEXT;
 ";
@@ -368,6 +376,10 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration {
         version: 14,
         sql: SCHEMA_ROOMS,
+    },
+    Migration {
+        version: 15,
+        sql: SCHEMA_LOOKUPS,
     },
 ];
 

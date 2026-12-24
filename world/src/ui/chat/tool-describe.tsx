@@ -13,6 +13,7 @@ export interface TraceStepLike {
   result: string | null;
   shortened?: boolean;
   summary?: StepSummary | null;
+  pictures?: number;
 }
 
 export interface StepLook {
@@ -307,12 +308,14 @@ export function describeStep(step: TraceStepLike, lang: Lang): StepLook {
       return look(Database, running ? L.explaining : done(L.explained));
     case "search_photos":
     case "list_photos": {
-      const count = tally(() => photoHits(name, step.input, step.result).length);
+      const hits = tally(() => photoHits(name, step.input, step.result).length);
+      const count = step.pictures ? Math.max(hits ?? 0, step.pictures) : hits;
       const shown = count === null ? null : L.photos(count);
       return look(ImageIcon, name === "search_photos" ? (running ? L.photoSearching : done(L.photoSearched, shown)) : running ? L.photoListing : done(L.photoListed, shown));
     }
     case "view_photos": {
-      const count = tally(() => photoHits(name, step.input, step.result).length);
+      const hits = tally(() => photoHits(name, step.input, step.result).length);
+      const count = step.pictures ? Math.max(hits ?? 0, step.pictures) : hits;
       return look(Eye, running ? L.photoViewing : done(count === null ? L.photosViewed : L.photoViewed(count)));
     }
     case "see_own_face":
@@ -442,7 +445,8 @@ export function traceHeader(steps: readonly { name: string; status: string }[], 
   const serviceSteps = count(isServiceTool);
   const collectiveSteps = count(isCollectiveTool);
   const worldSteps = count(isWorldTool);
-  const memorySteps = steps.length - webSteps - docSteps - serviceSteps - agentSteps - artifactSteps - workSteps - collectiveSteps - worldSteps;
+  const askSteps = count((name) => name === "ask_user");
+  const memorySteps = steps.length - webSteps - docSteps - serviceSteps - agentSteps - artifactSteps - workSteps - collectiveSteps - worldSteps - looked - askSteps;
   const parts = (
     [
       [searches, L.searches],
@@ -460,9 +464,12 @@ export function traceHeader(steps: readonly { name: string; status: string }[], 
   const redundant = parts.length === 1 && parts[0][0] === steps.length;
   const summary = redundant ? "" : parts.map(([n, word]) => word(n)).join(" · ");
   const only = (n: number) => n > 0 && n === steps.length;
-  const doneTitle = only(webSteps) ? L.doneWeb : only(docSteps) ? L.doneDoc : only(memorySteps) ? L.doneMemory : only(agentSteps) ? L.doneAgent : only(artifactSteps) ? L.doneArtifact : only(workSteps) ? L.doneWork : only(collectiveSteps) ? L.doneCollective : only(worldSteps) ? L.doneWorld : L.done;
+  const C = TOOL_WORDS[lang].toolCard;
+  const ONE_TOOL: Record<string, string> = { ask_user: C.asked, see_own_face: C.faceViewed, see_own_body: C.bodyViewed, search_photos: C.photoSearched, list_photos: C.photoListed, view_photos: C.photosViewed };
+  const sameTool = steps.length > 0 && steps.every((s) => s.name === steps[0].name) ? ONE_TOOL[steps[0].name] : undefined;
+  const doneTitle = sameTool ?? (only(looked) ? C.photosViewed : only(webSteps) ? L.doneWeb : only(docSteps) ? L.doneDoc : only(memorySteps) ? L.doneMemory : only(agentSteps) ? L.doneAgent : only(artifactSteps) ? L.doneArtifact : only(workSteps) ? L.doneWork : only(collectiveSteps) ? L.doneCollective : only(worldSteps) ? L.doneWorld : L.done);
   const service = running && isServiceTool(running.name) ? serviceParts(running.name, lang) : null;
-  const title = running ? (liveTitle[worldTool(running.name) ?? running.name] ?? (service ? L.usingService(service.server) : L.researching)) : live ? L.recalling : ran > 0 || !steps.length ? doneTitle : denied > 0 ? L.notRun : L.stoppedAll;
-  const detail = [L.steps(steps.length), summary, failed > 0 ? L.errors(failed) : "", denied > 0 ? L.denied(denied) : ""].filter(Boolean).join(" · ");
+  const title = running ? (liveTitle[worldTool(running.name) ?? running.name] ?? (service ? L.usingService(service.server) : L.researching)) : live ? L.recalling : ran > 0 || !steps.length ? doneTitle : denied > 0 && stopped === 0 ? L.deniedAll : denied > 0 ? L.notRun : L.stoppedAll;
+  const detail = [L.steps(steps.length), summary, failed > 0 ? L.errors(failed) : "", denied > 0 && title !== L.deniedAll ? L.denied(denied) : ""].filter(Boolean).join(" · ");
   return { title, detail };
 }

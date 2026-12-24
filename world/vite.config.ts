@@ -48,6 +48,21 @@ export function serverNote(server: string | undefined): Plugin {
   };
 }
 
+export const ROOM_DRAWS: Record<string, number> = {
+  house: 461,
+  salon: 132,
+  yatak: 127,
+  banyo: 117,
+  spor: 115,
+  kutuphane: 111,
+  komuta: 203,
+  atolye: 377,
+  robot: 128,
+  inceleme: 296,
+  gorusme: 113,
+  lab: 112,
+};
+
 const SERVER = process.env.ENGRAM_WORLD_SERVER;
 
 export default defineConfig({
@@ -85,7 +100,7 @@ export default defineConfig({
     testTimeout: 180000,
     projects: [
       { extends: true, test: { name: "world", include: ["tests/**/*.test.ts"], environment: "node" } },
-      { extends: true, test: { name: "ui", include: ["tests/ui/**/*.test.tsx"], environment: "happy-dom", setupFiles: ["tests/ui/setup.ts"], alias: { "@/i18n": fileURLToPath(new URL("./tests/ui/blackshard-i18n.ts", import.meta.url)) } } },
+      { extends: true, test: { name: "ui", include: ["tests/ui/**/*.test.tsx"], environment: "happy-dom", setupFiles: ["tests/ui/react-hook.ts", "tests/ui/setup.ts"], alias: { "@/i18n": fileURLToPath(new URL("./tests/ui/blackshard-i18n.ts", import.meta.url)) } } },
     ],
   },
 });

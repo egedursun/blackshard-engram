@@ -476,6 +476,30 @@ async fn acceptance_13_a_job_stopped_mid_walk_never_runs_its_tool_and_frees_the_
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_refused_chat_after_a_stop_shows_the_puzzled_reaction_not_the_stopped_pose() {
+    let mut sc = scene(paced(50)).await;
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    sc.fake.job_end(&job, "stopped", "").await.unwrap();
+    sc.s.until("the stopped pose", |v| {
+        v["event"]["type"] == "animation_start" && v["event"]["actor"] == AGENT && v["event"]["animation"] == "stopped"
+    })
+    .await;
+    sc.fake.switch_services(false, true);
+    sc.s.say(json!({ "type": "send", "text": "bu hata alacak" })).await;
+    sc.s.until("the refused answer", |v| v["event"]["type"] == "message" && v["event"]["status"] == "error")
+        .await;
+    sc.s.until("the puzzled reaction", |v| {
+        v["event"]["type"] == "animation_start" && v["event"]["actor"] == AGENT && v["event"]["animation"] == "error"
+    })
+    .await;
+    sc.s.until("back to rest", |v| {
+        v["event"]["type"] == "animation_start" && v["event"]["actor"] == AGENT && v["event"]["animation"] == "idle"
+    })
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn acceptance_35_a_screen_with_a_clock_ten_minutes_ahead_puts_the_character_where_the_server_has_it() {
     let mut sc = scene(paced(200)).await;
     let job = Fake::job("trigger", owner());

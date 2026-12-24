@@ -166,6 +166,7 @@ const en = {
   toolImages: {
     label: "Images",
     numbered: (title: string, i: number, n: number) => (n === 1 ? title : `${title} · ${i} of ${n}`),
+    more: (n: number) => (n === 1 ? "1 more image, show the steps" : `${n} more images, show the steps`),
   },
   artifacts: {
     kinds: { document: "Document", code: "Code", html: "Web page", svg: "Vector image", slides: "Slides", sheet: "Sheet" } as Record<string, string>,
@@ -375,6 +376,7 @@ const tr: typeof en = {
   toolImages: {
     label: "Görseller",
     numbered: (title: string, i: number, n: number) => (n === 1 ? title : `${title} · ${i}/${n}`),
+    more: (n: number) => `${n} görsel daha, adımları göster`,
   },
   artifacts: {
     kinds: { document: "Belge", code: "Kod", html: "Web sayfası", svg: "Vektör görsel", slides: "Sunum", sheet: "Tablo" } as Record<string, string>,

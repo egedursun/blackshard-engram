@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
-import { Check, ChevronDown, PanelLeftClose, PanelLeftOpen, Paperclip, Pencil, Settings2, SquarePen, Trash2, UserRound, X } from "lucide-react";
+import { Check, ChevronDown, Library, ListChecks, PanelLeftClose, PanelLeftOpen, Paperclip, Pencil, Settings2, SquarePen, Trash2, UserRound, X } from "lucide-react";
 
 import { Alert } from "../ui/alert";
 import { Button } from "../ui/button";
@@ -19,6 +19,7 @@ import { useUi } from "../ui/i18n";
 import { Delayed, ListSkeleton, ValueSkeleton } from "../ui/skeleton";
 import { EngramAvatar } from "../ui/engram-avatar";
 import { cn } from "../ui/utils";
+import { useNarrow } from "../ui/use-narrow";
 import { Composer } from "./composer";
 import type { Row } from "./controller";
 import { useController, usePanel, useTr } from "./hooks";
@@ -27,7 +28,7 @@ import { MessageRow } from "./message-row";
 import { Approvals } from "./approvals";
 import { editing } from "./controls-api";
 import { Questions } from "./questions";
-import { LibraryButton, TasksButton } from "./made-buttons";
+import { LibraryButton, LibraryHost, TasksButton, TasksHost } from "./made-buttons";
 import { LiveWork } from "./live-work";
 import { keysOf } from "./shortcuts";
 import { relative, say, type Key, type Lang } from "./strings";
@@ -112,6 +113,8 @@ function Header({ docked, listOpen, onToggleList }: { docked: boolean; listOpen:
   const engramName = usePanel(nameOf);
   const avatarName = engramName || "Engram";
   const shown = title || tr("fresh");
+  const [made, setMade] = useState<"tasks" | "library" | null>(null);
+  const [measure, narrow] = useNarrow();
   const menu = useMemo(
     () =>
       selected === null
@@ -123,8 +126,9 @@ function Header({ docked, listOpen, onToggleList }: { docked: boolean; listOpen:
           ],
     [c, selected, tr, speaker, keyPerson, S],
   );
+  const narrowMenu = useMemo(() => [{ icon: ListChecks, label: tr("tasksTitle"), onSelect: () => setMade("tasks") }, { icon: Library, label: tr("libraryButton"), onSelect: () => setMade("library") }, ...menu], [menu, tr]);
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border/60 px-3">
+    <header ref={measure} data-conversation-header data-narrow={narrow || undefined} className="flex h-14 shrink-0 items-center gap-2 border-b border-border/60 px-3">
       {!docked && (
         <span className="relative">
           <IconButton label={`${listOpen ? tr("hideList") : tr("showList")}${unread > 0 ? ` · ${unread === 1 ? tr("unreadOne") : tr("unreadMany", { n: unread })}` : ""}`} onClick={onToggleList} active={listOpen} className="size-8">
@@ -141,14 +145,22 @@ function Header({ docked, listOpen, onToggleList }: { docked: boolean; listOpen:
         <>
           <EngramAvatar name={avatarName} photo={engram?.photo} enlarge={ui.media.enlarge(avatarName)} className="ml-1 size-8 rounded-full text-[12px]" />
           <div className="min-w-0 flex-1 pl-1" onDoubleClick={() => selected !== null && c.startRename(selected)}>
-            <h2 data-conversation-title className="truncate text-[14px] leading-5 font-semibold tracking-[-0.005em] text-foreground">
+            <h2 data-conversation-title title={shown} className="truncate text-[14px] leading-5 font-semibold tracking-[-0.005em] text-foreground">
               {shown}
             </h2>
             <Subline count={selected === null ? 0 : count} />
           </div>
-          <TasksButton />
-          <LibraryButton />
-          {selected !== null && <RowMenu label={tr("options")} items={menu} className="size-8" />}
+          {narrow ? (
+            <RowMenu label={tr("options")} items={narrowMenu} className="size-8" />
+          ) : (
+            <>
+              <TasksButton />
+              <LibraryButton />
+              {selected !== null && <RowMenu label={tr("options")} items={menu} className="size-8" />}
+            </>
+          )}
+          <TasksHost open={made === "tasks"} onClose={() => setMade(null)} />
+          <LibraryHost open={made === "library"} onClose={() => setMade(null)} />
           {!docked && (
             <IconButton label={tr("newChat")} keys={keysOf("newChat")} onClick={() => void c.select(null)} className="size-8">
               <SquarePen className="size-4" />

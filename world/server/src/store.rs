@@ -402,7 +402,11 @@ pub fn jobs_of(conn: &Connection, world_id: i64) -> Sql<Vec<JobRow>> {
 }
 
 pub fn running_jobs(conn: &Connection, world_id: i64) -> Sql<Vec<JobRow>> {
-    Ok(jobs_of(conn, world_id)?.into_iter().filter(|j| j.status == "running").collect())
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {JOB_COLUMNS} FROM jobs WHERE world_id = ?1 AND status = 'running' ORDER BY started_at, rowid"
+    ))?;
+    let rows = stmt.query_map([world_id], job_of)?;
+    rows.collect()
 }
 
 pub fn end_job(conn: &Connection, id: &str, status: &str, final_text: Option<&str>) -> Sql<bool> {
@@ -456,12 +460,20 @@ pub fn start_activity(conn: &Connection, a: &NewActivity) -> Sql<bool> {
 
 pub fn end_activity(conn: &Connection, job_id: &str, call_id: &str, status: &str, result: &str) -> Sql<bool> {
     let changed = conn.execute(
-        "UPDATE activity_log SET status = ?3, result = ?4, ended_at = ?5 WHERE job_id = ?1 AND call_id = ?2",
+        "UPDATE activity_log SET status = CASE WHEN status = 'denied' AND ?3 = 'cancelled' THEN 'denied' ELSE ?3 END, result = ?4, ended_at = ?5 WHERE job_id = ?1 AND call_id = ?2",
         params![job_id, call_id, status, pack(result), now_ms()],
     )?;
     if changed == 1 {
         crate::activity::index_call(conn, job_id, call_id)?;
     }
+    Ok(changed == 1)
+}
+
+pub fn deny_activity(conn: &Connection, job_id: &str, call_id: &str) -> Sql<bool> {
+    let changed = conn.execute(
+        "UPDATE activity_log SET status = 'denied', ended_at = ?3 WHERE job_id = ?1 AND call_id = ?2 AND status = 'running'",
+        params![job_id, call_id, now_ms()],
+    )?;
     Ok(changed == 1)
 }
 

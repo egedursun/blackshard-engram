@@ -1107,7 +1107,7 @@ impl App {
         }
     }
 
-    pub fn answered(&self, connection_id: i64) {
+    pub fn answered(self: &Arc<Self>, connection_id: i64) {
         let revived = {
             let mut links = lock(&self.links);
             let Some(link) = links.get_mut(&connection_id) else { return };
@@ -1119,6 +1119,7 @@ impl App {
         if revived {
             self.note("blackshard_back", &[("connection", Field::Num(connection_id))]);
             self.broadcast_connection(connection_id);
+            self.mirror_connection(connection_id);
         }
     }
 

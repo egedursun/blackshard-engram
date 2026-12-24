@@ -126,6 +126,7 @@ pub struct Turn {
     pub progress_hold: Option<Arc<Notify>>,
     pub pictures: Vec<(usize, Vec<FakePicture>)>,
     pub holds: Vec<(usize, Arc<Notify>)>,
+    pub stream: Option<(usize, u64)>,
 }
 
 #[derive(Clone, Debug)]
@@ -172,6 +173,7 @@ struct Inner {
     turns: Mutex<VecDeque<Turn>>,
     hooked: Mutex<Option<Arc<Hooked>>>,
     silent_models: AtomicBool,
+    failing_events: Mutex<usize>,
     lost_files: AtomicBool,
     openai_off: AtomicBool,
     mcp_off: AtomicBool,
@@ -450,6 +452,18 @@ fn chunk(delta: Value, finish: Value) -> String {
     format!("data: {body}\n\n")
 }
 
+async fn send_text(tx: &mpsc::UnboundedSender<String>, text: &str, stream: Option<(usize, u64)>) {
+    let Some((size, gap)) = stream.filter(|(size, _)| *size > 0) else {
+        let _ = tx.send(chunk(json!({ "content": text }), Value::Null));
+        return;
+    };
+    let chars: Vec<char> = text.chars().collect();
+    for piece in chars.chunks(size) {
+        let _ = tx.send(chunk(json!({ "content": piece.iter().collect::<String>() }), Value::Null));
+        tokio::time::sleep(Duration::from_millis(gap)).await;
+    }
+}
+
 impl Inner {
     fn key_of(&self, headers: &HeaderMap) -> Option<FakeKey> {
         let presented = headers.get("authorization")?.to_str().ok()?.strip_prefix("Bearer ")?.to_string();
@@ -540,6 +554,19 @@ async fn events(State(inner): State<Arc<Inner>>, headers: HeaderMap, axum::extra
         return unauthorized();
     }
     inner.feed_asks.lock().unwrap().push(q.clone());
+    let failing = {
+        let mut left = inner.failing_events.lock().unwrap();
+        let fail = *left > 0;
+        *left = left.saturating_sub(1);
+        fail
+    };
+    if failing {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({ "error": { "message": "busy", "code": "unavailable" } })),
+        )
+            .into_response();
+    }
     let after: u64 = q.get("after").or_else(|| q.get("cursor")).and_then(|a| a.parse().ok()).unwrap_or(0);
     let limit = q.get("limit").and_then(|l| l.parse::<usize>().ok()).unwrap_or(FEED_PAGE).clamp(1, FEED_PAGE);
     let kinds: Vec<String> = q
@@ -824,6 +851,7 @@ impl Fake {
             turns: Mutex::new(VecDeque::new()),
             hooked: Mutex::new(None),
             silent_models: AtomicBool::new(false),
+            failing_events: Mutex::new(0),
             lost_files: AtomicBool::new(false),
             openai_off: AtomicBool::new(false),
             mcp_off: AtomicBool::new(false),
@@ -1047,6 +1075,10 @@ impl Fake {
     pub fn switch_services(&self, openai: bool, mcp: bool) {
         self.inner.openai_off.store(!openai, Ordering::SeqCst);
         self.inner.mcp_off.store(!mcp, Ordering::SeqCst);
+    }
+
+    pub fn fail_events(&self, times: usize) {
+        *self.inner.failing_events.lock().unwrap() = times;
     }
 
     pub fn silence_models(&self, silent: bool) {
@@ -1741,7 +1773,7 @@ impl Fake {
         let middle = turn.answer.char_indices().nth(turn.answer.chars().count() / 2).map(|(i, _)| i).unwrap_or(0);
         let (first, second) = (&turn.answer[..middle], &turn.answer[middle..]);
         if !first.is_empty() {
-            let _ = tx.send(chunk(json!({ "content": first }), Value::Null));
+            send_text(&tx, first, turn.stream).await;
         }
         if let Some(pause) = &turn.pause {
             tokio::select! {
@@ -1778,7 +1810,7 @@ impl Fake {
             _ => {}
         }
         if !second.is_empty() {
-            let _ = tx.send(chunk(json!({ "content": second }), Value::Null));
+            send_text(&tx, second, turn.stream).await;
         }
         if !turn.files.is_empty() {
             let base = self.inner.base.lock().unwrap().clone();
