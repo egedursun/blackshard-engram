@@ -365,7 +365,7 @@ async function frontendRun(kind, tag) {
 }
 
 function ensureBrowser() {
-  const install = spawnSync(node, [playwright, "install", "chromium"], { cwd: root, stdio: "inherit", windowsHide: true });
+  const install = spawnSync(node, [playwright, "install", "chromium", "webkit"], { cwd: root, stdio: "inherit", windowsHide: true });
   if (install.status !== 0) process.exit(1);
 }
 
