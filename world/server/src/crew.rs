@@ -301,7 +301,9 @@ pub fn chat_tasks(conn: &Connection, world_id: i64, conversation: i64) -> Sql<Ve
     let mut ids: Vec<String> = Vec::new();
     for row in rows {
         let Some(result) = row?.and_then(|b| json_in(&unpack(&b))) else { continue };
-        let Some(id) = result.get("task").and_then(|t| text_of(t, "id")) else { continue };
+        let Some(id) = result.get("task").and_then(|t| text_of(t, "id")) else {
+            continue;
+        };
         if !ids.contains(&id) {
             ids.push(id);
         }
@@ -560,8 +562,24 @@ mod tests {
         job(&conn, "r1", Some(("p", "run", 0)), "Robot", "done", Some(20));
         conn.execute("UPDATE jobs SET conversation_id = 5 WHERE id = 'p'", []).unwrap();
         conn.execute_batch("INSERT INTO conversations (id, world_id, title, created_at, updated_at) VALUES (6, 1, 'b', 1, 1); UPDATE jobs SET conversation_id = 6 WHERE id = 'other';").unwrap();
-        tool(&conn, "p", TASK_CREATE, r#"{"title":"Raporu bitir"}"#, Some(r#"{"task":{"id":"t1","title":"Raporu bitir"},"hint":"x"}"#), "done", 11);
-        tool(&conn, "r1", TASK_CREATE, r#"{"title":"Kaynak"}"#, Some(r#"{"task":{"id":"t2","title":"Kaynak"}}"#), "done", 12);
+        tool(
+            &conn,
+            "p",
+            TASK_CREATE,
+            r#"{"title":"Raporu bitir"}"#,
+            Some(r#"{"task":{"id":"t1","title":"Raporu bitir"},"hint":"x"}"#),
+            "done",
+            11,
+        );
+        tool(
+            &conn,
+            "r1",
+            TASK_CREATE,
+            r#"{"title":"Kaynak"}"#,
+            Some(r#"{"task":{"id":"t2","title":"Kaynak"}}"#),
+            "done",
+            12,
+        );
         tool(&conn, "p", "task_update", r#"{"id":"t9"}"#, Some(r#"{"task":{"id":"t9"}}"#), "done", 13);
         tool(&conn, "p", TASK_CREATE, r#"{"title":"Yarım"}"#, None, "running", 14);
         tool(&conn, "p", TASK_CREATE, r#"{"title":"Hata"}"#, Some("title is required."), "error", 15);
