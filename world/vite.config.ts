@@ -28,6 +28,8 @@ export async function shippedProblems(): Promise<string[]> {
   return module.gateProblems();
 }
 
+export const CHUNK_MAX = 480 * 1024;
+
 const SERVER = process.env.ENGRAM_WORLD_SERVER ?? `http://127.0.0.1:${process.env.ENGRAM_WORLD_PORT ?? 7740}`;
 
 export default defineConfig({
@@ -45,10 +47,22 @@ export default defineConfig({
   worker: { format: "es" },
   build: {
     target: "es2022",
-    chunkSizeWarningLimit: 900,
+    chunkSizeWarningLimit: 500,
     rolldownOptions: {
       onwarn(warning, warn) {
         if (warning.code !== "MODULE_LEVEL_DIRECTIVE") warn(warning);
+      },
+      output: {
+        strictExecutionOrder: true,
+        codeSplitting: {
+          groups: [
+            { name: "three", test: /node_modules[\\/]three[\\/]/, priority: 30, maxSize: CHUNK_MAX },
+            { name: "react", test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 20 },
+            { name: "markdown", test: /node_modules[\\/](react-markdown|remark-[\w-]+|micromark[\w-]*|mdast-[\w-]+|hast-[\w-]+|unist-[\w-]+|unified|vfile[\w-]*|bail|trough|devlop|is-plain-obj|property-information|space-separated-tokens|comma-separated-tokens|decode-named-character-reference|character-entities[\w-]*|ccount|escape-string-regexp|markdown-table|longest-streak|zwitch|html-url-attributes|estree-util-is-identifier-name|trim-lines|inline-style-parser|style-to-[\w-]+)[\\/]/, priority: 20 },
+            { name: "ui", test: /node_modules[\\/](@radix-ui|@floating-ui|lucide-react|class-variance-authority|clsx|tailwind-merge)[\\/]/, priority: 15, maxSize: CHUNK_MAX },
+            { name: "scene", test: /[\\/]src[\\/](anim|items|scene|character|fx|live|life|house|layout|nav|names|world|view|probe|boot|hud|presence|settings)[\\/.]/, priority: 10, maxSize: CHUNK_MAX },
+          ],
+        },
       },
     },
   },

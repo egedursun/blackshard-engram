@@ -66,3 +66,31 @@ export function DetailSkeleton({ fields = ["w-[240px]", "w-full h-40"], classNam
     </div>
   );
 }
+
+export function ValueSkeleton({ className }: { className?: string }) {
+  const t = useUi();
+  return (
+    <span role="status" aria-label={t.common.loading} data-value-skeleton className="inline-flex items-center align-middle">
+      <Bar className={cn("inline-block h-[0.8em] w-10", className)} />
+    </span>
+  );
+}
+
+export function BlockSkeleton({ blocks = 2, className }: { blocks?: number; className?: string }) {
+  const t = useUi();
+  return (
+    <div role="status" aria-label={t.common.loading} aria-busy="true" data-block-skeleton className={cn("space-y-4", className)}>
+      {Array.from({ length: blocks }, (_, i) => (
+        <div key={i} className="flex items-start gap-4 rounded-2xl bg-card/30 px-5 py-4 ring-1 ring-inset ring-border/70">
+          <Bar className="size-9 shrink-0 rounded-xl" />
+          <span className="flex min-w-0 flex-1 flex-col gap-2 pt-0.5">
+            <Bar className={cn("h-3.5", i % 2 ? "w-1/4" : "w-1/3")} />
+            <Bar className="h-3 w-3/4" />
+            <Bar className="h-3 w-1/2" />
+          </span>
+          <Bar className="h-8 w-24 shrink-0" />
+        </div>
+      ))}
+    </div>
+  );
+}

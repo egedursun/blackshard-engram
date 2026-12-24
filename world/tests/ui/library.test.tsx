@@ -96,7 +96,7 @@ describe("the library of everything the agent made", () => {
     const rows = dialog.querySelectorAll("[data-library-row=artifact]");
     expect(rows.length).toBe(2);
     expect(rows[0].textContent).toContain(ARTIFACTS[0].title);
-    expect(rows[0].textContent).toContain("Belge · 12 satır · Sürüm 3");
+    expect(rows[0].textContent).toContain("Belge · 12 satır");
     expect(dialog.textContent).not.toContain("a1");
     expect(await seriousViolations(dialog)).toEqual([]);
   });
@@ -108,7 +108,7 @@ describe("the library of everything the agent made", () => {
     expect(within(dialog).getByText("Everything your agent has made for you")).toBeTruthy();
     expect(tabs(dialog)).toEqual(["Writing2", "Drawings1", "Songs1"]);
     expect(within(dialog).getByRole("searchbox", { name: "Search what it made" })).toBeTruthy();
-    expect(dialog.querySelector("[data-library-row=artifact]")!.textContent).toContain("Document · 12 lines · Version 3");
+    expect(dialog.querySelector("[data-library-row=artifact]")!.textContent).toContain("Document · 12 lines");
   });
 
   it("names the engram when its name is known", async () => {
@@ -190,7 +190,7 @@ describe("the library of everything the agent made", () => {
     expect(drawing.querySelector("img")!.getAttribute("src")).toBe("/api/made/file/d1?ext=png");
     expect(within(drawing).getByTitle(DRAWINGS[0].prompt)).toBeTruthy();
     expect(drawing.textContent).toContain("1024 × 768");
-    await act(async () => fireEvent.click(within(drawing).getByRole("button", { name: "Fener büyüt" })));
+    await act(async () => fireEvent.click(within(drawing).getByRole("button", { name: "Büyüt: Fener" })));
     expect(screen.getAllByRole("dialog").length).toBe(2);
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.getAllByRole("dialog").length).toBe(1);
@@ -219,7 +219,7 @@ describe("the library of everything the agent made", () => {
     ]);
     expect(s.calls.some((c) => c.startsWith("/api/made/file/"))).toBe(false);
     expect(dialog.querySelector("[data-library-row=song]")!.textContent).toContain("2:05");
-    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Sabah çal" })));
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Çal: Sabah" })));
     expect(play).toHaveBeenCalledTimes(1);
     expect(audios.map((a) => a.getAttribute("src"))).toEqual([null, "/api/made/file/s2?ext=mp3", null]);
     play.mockRestore();

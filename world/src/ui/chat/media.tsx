@@ -10,7 +10,26 @@ import { Dialog, DialogContent, DialogTitle } from "../dialog";
 
 const SWIPE_PX = 48;
 
-export type MadeMeta = { tool: "draw" | "compose"; title: string; prompt: string | null; style: string | null; lyrics: string | null; width: number | null; height: number | null; length: string | null; bpm: number | null; key: string | null; meter: string | null; seed: number | null };
+export type MadeMeta = { tool: "draw" | "compose"; title: string; prompt: string | null; style: string | null; lyrics: string | null; width: number | null; height: number | null; length: string | null; bpm: number | null; key: string | null; meter: string | null; seed: number | null; voice?: string | null; bytes?: number | null };
+
+const ProactiveContext = createContext(false);
+
+export const ProactiveProvider = ProactiveContext.Provider;
+
+export function meterOf(meter: string | null): string | null {
+  if (!meter) return null;
+  return /^\d+$/.test(meter.trim()) ? `${meter.trim()}/4` : meter;
+}
+
+function Unprompted() {
+  const t = useUi();
+  if (!useContext(ProactiveContext)) return null;
+  return (
+    <span data-proactive className="shrink-0 text-[11.5px] text-muted-foreground">
+      {t.media.proactive}
+    </span>
+  );
+}
 
 const MadeContext = createContext<readonly MadeMeta[]>([]);
 
@@ -31,8 +50,9 @@ function useMade(tool: MadeMeta["tool"], name: string): MadeMeta | null {
   return useMemo(() => metaFor(list, tool, name), [list, tool, name]);
 }
 
-function Details({ meta, name }: { meta: MadeMeta; name: string }) {
+export function Details({ meta, name }: { meta: MadeMeta; name: string }) {
   const t = useUi();
+  const lang = useLang();
   const [open, setOpen] = useState(false);
   const rows: [string, string | null][] = [
     [t.media.prompt, meta.prompt],
@@ -41,7 +61,9 @@ function Details({ meta, name }: { meta: MadeMeta; name: string }) {
     [t.media.length, meta.length],
     [t.media.tempo, meta.bpm ? `${meta.bpm} BPM` : null],
     [t.media.key, meta.key],
-    [t.media.meter, meta.meter],
+    [t.media.meter, meterOf(meta.meter)],
+    [t.media.voice, meta.voice ?? null],
+    [t.media.fileSize, meta.bytes ? formatBytes(meta.bytes, lang) : null],
     [t.media.seed, meta.seed !== null ? String(meta.seed) : null],
   ];
   const shown = rows.filter((r): r is [string, string] => !!r[1]);
@@ -149,7 +171,8 @@ export function FileCard({ url, name, size, mime, note, className }: { url?: str
   const t = useUi();
   const lang = useLang();
   const Icon = iconOf(name, mime);
-  const meta = [extOf(name), size ? formatBytes(size, lang) : null, note].filter(Boolean).join(" · ");
+  const packaged = ["ZIP", "GZ", "TAR", "7Z", "RAR", "TGZ"].includes(extOf(name) ?? "");
+  const meta = [extOf(name), size ? formatBytes(size, lang) : null, note ?? (packaged ? t.media.package : null)].filter(Boolean).join(" · ");
   return (
     <span data-file-card data-attachment-card data-file="document" className={cn("my-2 flex w-full max-w-md items-center gap-3 rounded-xl bg-background/40 px-3 py-2.5 ring-1 ring-inset ring-border/70", className)}>
       <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-violet/10 text-brand-lavender ring-1 ring-inset ring-brand-violet/25">
@@ -227,7 +250,7 @@ function useMedia(entry: MediaEntry): { open: () => void; standalone: ReactNode 
   return { open, standalone: alone ? <Lightbox entries={[entry]} index={0} onIndex={() => undefined} onClose={() => setAlone(false)} /> : null };
 }
 
-export const ChatImage = memo(function ChatImage({ id, url, name, size, className, imageClassName }: { id: string; url: string; name: string; size?: number; className?: string; imageClassName?: string }) {
+export const ChatImage = memo(function ChatImage({ id, url, name, size, className, imageClassName, onBroken }: { id: string; url: string; name: string; size?: number; className?: string; imageClassName?: string; onBroken?: () => void }) {
   const t = useUi();
   const [broken, setBroken] = useState(false);
   const date = useContext(MediaDate);
@@ -243,7 +266,10 @@ export const ChatImage = memo(function ChatImage({ id, url, name, size, classNam
         aria-label={t.media.enlarge(name)}
         className={cn("group relative block w-fit max-w-full cursor-zoom-in overflow-hidden rounded-xl bg-background/60 ring-1 ring-inset ring-border/70 outline-none transition-shadow hover:ring-border focus-visible:ring-2 focus-visible:ring-ring", className)}
       >
-        <img data-file="image" src={url} alt={name} loading="lazy" draggable={false} onError={() => setBroken(true)} className={cn("block max-h-80 max-w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.02] motion-reduce:transition-none", imageClassName)} />
+        <img data-file="image" src={url} alt={name} loading="lazy" draggable={false} onError={() => {
+            setBroken(true);
+            onBroken?.();
+          }} className={cn("block max-h-80 max-w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.02] motion-reduce:transition-none", imageClassName)} />
       </button>
       {standalone}
     </>
@@ -254,6 +280,21 @@ export function DrawingCard({ id, url, name, size }: { id: string; url: string; 
   const t = useUi();
   const lang = useLang();
   const meta = useMade("draw", name);
+  const [gone, setGone] = useState(false);
+  useEffect(() => setGone(false), [url]);
+  if (gone) {
+    return (
+      <span data-drawing data-drawing-deleted data-attachment-card className="my-3 block w-full max-w-md overflow-hidden rounded-2xl bg-card/40 ring-1 ring-inset ring-border/60">
+        <span className="grid aspect-[4/3] place-items-center bg-muted/20 text-muted-foreground">
+          <ImageOff className="size-6" aria-hidden="true" />
+        </span>
+        <span className="flex items-center gap-2 px-3 py-2 text-[12.5px] text-muted-foreground">
+          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{t.media.drawingDeleted}</span>
+          <Unprompted />
+        </span>
+      </span>
+    );
+  }
   return (
     <span data-drawing data-attachment-card className="my-3 block w-full max-w-md overflow-hidden rounded-2xl bg-background/30 ring-1 ring-inset ring-border/70">
       <span className="flex items-center gap-2.5 px-3 py-2">
@@ -266,10 +307,11 @@ export function DrawingCard({ id, url, name, size }: { id: string; url: string; 
           </span>
           <span className="block text-[11px] text-muted-foreground tabular-nums">{[t.media.drawing, meta?.width && meta.height ? `${meta.width} × ${meta.height}` : null, size ? formatBytes(size, lang) : null].filter(Boolean).join(" · ")}</span>
         </span>
+        <Unprompted />
         {meta && <Details meta={meta} name={name} />}
         <DownloadAction url={url} name={name} />
       </span>
-      <ChatImage id={id} url={url} name={name} size={size} className="w-full rounded-none ring-0" imageClassName="w-full max-h-[420px] object-contain bg-background/40" />
+      <ChatImage id={id} url={url} name={name} size={size} onBroken={() => setGone(true)} className="w-full rounded-none ring-0" imageClassName="w-full max-h-[420px] object-contain bg-background/40" />
     </span>
   );
 }
@@ -481,7 +523,7 @@ export function SongCard({ url, name, size, seconds }: { url: string; name: stri
           aria-label={on ? t.media.pause(title) : t.media.play(title)}
           className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full bg-gradient-to-br from-primary-from to-primary-to text-primary-foreground shadow-[0_0_18px_-4px_var(--brand-violet)] outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
         >
-          {failed ? <VolumeX className="size-4" /> : on ? <Pause className="size-4" /> : <Play className="size-4 translate-x-px" />}
+          {failed ? <VolumeX className="size-4" aria-hidden="true" /> : on ? <Pause className="size-4" aria-hidden="true" /> : <Play className="size-4 translate-x-px" aria-hidden="true" />}
         </button>
         <span className="min-w-0 flex-1 space-y-0.5">
           <span className="flex items-center gap-2">
@@ -489,6 +531,7 @@ export function SongCard({ url, name, size, seconds }: { url: string; name: stri
             <span className="min-w-0 truncate text-[13px] font-medium text-foreground/90" title={name}>
               {title}
             </span>
+            <Unprompted />
           </span>
           <span className="block text-[12px] [overflow-wrap:anywhere] text-muted-foreground tabular-nums">{failed ? t.media.cannotPlay : [t.media.song, meta?.length ?? null, meta?.bpm ? `${meta.bpm} BPM` : null, meta?.key ?? null, meta ? null : extOf(name), meta ? null : size ? formatBytes(size, lang) : null].filter(Boolean).join(" · ")}</span>
         </span>

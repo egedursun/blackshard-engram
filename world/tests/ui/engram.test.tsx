@@ -21,7 +21,7 @@ describe("the engram's identity", () => {
     const card = r.$("[data-status-card]")!;
     expect(card.querySelector("[data-engram-name]")!.textContent).toBe("Deniz");
     expect(card.querySelector("[data-engram-photo] img")!.getAttribute("src")).toBe(DENIZ.photo);
-    expect(card.textContent).toContain("BlackShard engramı");
+    expect(card.textContent).toContain("BlackShard ajanı");
     const answer = r.$('li[data-role="agent"]')!;
     expect(answer.textContent).toContain("Deniz");
     expect(answer.querySelector("[data-engram-photo] img")!.getAttribute("src")).toBe(DENIZ.photo);
@@ -36,7 +36,7 @@ describe("the engram's identity", () => {
     await act(() => r.c.select(null));
     expect(r.$("[data-fresh-name]")!.textContent).toBe("Deniz");
     expect(r.$("[data-fresh] [data-engram-photo] img")!.getAttribute("src")).toBe(DENIZ.photo);
-    expect(r.$("[data-fresh]")!.textContent).toContain("BlackShard engramı");
+    expect(r.$("[data-fresh]")!.textContent).toContain("BlackShard ajanı");
   });
 
   it("follows a new photo or name from BlackShard without a reload", async () => {
@@ -92,10 +92,10 @@ describe("the engram's identity", () => {
   });
 
   it("describes the engram with the age the server sends in both languages", () => {
-    expect(aboutEngram(DENIZ, "tr")).toBe("BlackShard engramı · 36 yaşında");
-    expect(aboutEngram(DENIZ, "en")).toBe("BlackShard engram · 36 years old");
-    expect(aboutEngram({ ...DENIZ, age: null }, "en")).toBe("BlackShard engram");
-    expect(aboutEngram(null, "tr")).toBe("BlackShard engramı");
+    expect(aboutEngram(DENIZ, "tr")).toBe("BlackShard ajanı · 36 yaşında");
+    expect(aboutEngram(DENIZ, "en")).toBe("BlackShard agent · 36 years old");
+    expect(aboutEngram({ ...DENIZ, age: null }, "en")).toBe("BlackShard agent");
+    expect(aboutEngram(null, "tr")).toBe("BlackShard ajanı");
   });
 
   it("asks for the sign-in list with the desktop's admin token so the photo comes along", async () => {

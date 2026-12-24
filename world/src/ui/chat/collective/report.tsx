@@ -129,7 +129,7 @@ export function ReportButton({ chat, name, peer }: { chat: string; name: string;
                                   <span className={letter.signed ? "text-success" : ""}>{letter.signed ? R.signed : R.unsigned}</span>
                                   <span className="ml-auto tabular-nums">{formatDateTime(letter.receivedAt, lang)}</span>
                                 </span>
-                                <span className="line-clamp-3 block text-[13px] leading-5 whitespace-pre-wrap text-foreground/90">{letter.text || R.empty}</span>
+                                <span className="line-clamp-3 text-[13px] leading-5 whitespace-pre-wrap text-foreground/90">{letter.text || R.empty}</span>
                                 {letter.files.map((f) => (
                                   <span key={f.sha256} className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
                                     <Paperclip className="size-3" />

@@ -13,10 +13,12 @@ import { ReadableWords, Trace, type TraceStep } from "../ui/chat/trace";
 import { keyLabel, valueLabel } from "./words";
 import { cn } from "../ui/utils";
 import { humanTool } from "../presence/human";
-import { took } from "../life/format";
+import { tookShown } from "../life/format";
 import { useController, usePanel } from "./hooks";
 import { t } from "./strings";
-
+import { allSteps } from "./steps";
+import { previewOfSent } from "./previews";
+import { LONG_DOCUMENT } from "./composer";
 
 export function toolIcon(name: string): LucideIcon | undefined {
   if (name === "draw" || name.startsWith("drawing_")) return Brush;
@@ -33,7 +35,6 @@ export function toolIcon(name: string): LucideIcon | undefined {
   return undefined;
 }
 
-const previews = new Map<number, string>();
 const IMAGE = /^image\/(png|jpe?g|gif|webp)$/;
 const VIDEO = /^video\/(mp4|webm|ogg|quicktime)$/;
 const AUDIO = /^audio\//;
@@ -49,13 +50,9 @@ export function attachmentUrl(id: number): string {
   return `/api/attachments/${id}`;
 }
 
-export function rememberPreview(id: number, url: string): void {
-  previews.set(id, url);
-}
-
 export function SentFiles({ attachments }: { attachments: AttachmentView[] }) {
   const lang = usePanel((p) => p.ui.lang);
-  const chars = (n: number) => t(lang, n === 1 ? "charsOne" : "charsMany", { n: n.toLocaleString(lang === "tr" ? "tr-TR" : "en-GB") });
+  const chars = (n: number) => `${t(lang, n === 1 ? "charsOne" : "charsMany", { n: n.toLocaleString(lang === "tr" ? "tr-TR" : "en-GB") })}${n > LONG_DOCUMENT ? ` · ${t(lang, "readInParts")}` : ""}`;
   if (!attachments.length) return null;
   return (
     <ul data-sent className="flex w-full max-w-[85%] flex-col items-end gap-2">
@@ -65,7 +62,7 @@ export function SentFiles({ attachments }: { attachments: AttachmentView[] }) {
         return (
           <li key={a.attachment_id} data-sent-file={kind} className={kind === "image" ? "max-w-[320px]" : "w-full max-w-[340px]"}>
             {kind === "image" ? (
-              <ChatImage id={`a${a.attachment_id}`} url={previews.get(a.attachment_id) ?? url} name={a.name} size={a.size} className="ml-auto" imageClassName="max-h-56" />
+              <ChatImage id={`a${a.attachment_id}`} url={previewOfSent(a.attachment_id) ?? url} name={a.name} size={a.size} className="ml-auto" imageClassName="max-h-56" />
             ) : kind === "video" ? (
               <VideoCard url={url} name={a.name} size={a.size} className="ml-auto" />
             ) : kind === "audio" ? (
@@ -97,10 +94,10 @@ function useSteps(job: string, live: boolean) {
   const pushed = usePanel((p) => p.state.steps.get(job));
   useEffect(() => {
     let on = true;
-    c.api.activity({ job, kind: "tool", sort: "oldest", limit: 100 }).then(
-      (page) => {
+    allSteps(c.api, job).then(
+      (list) => {
         if (!on) return;
-        setRecords(page.records);
+        setRecords(list);
         setError(false);
       },
       () => on && setError(true),
@@ -147,8 +144,10 @@ export function madeOf(records: readonly ActivityRecord[]): MadeMeta[] {
         length: text(o.length),
         bpm: num(o.bpm),
         key: text(o.key),
-        meter: text(o.time_signature),
+        meter: text(o.time_signature) ?? (typeof o.time_signature === "number" ? String(o.time_signature) : null),
         seed: num(o.seed),
+        voice: text(o.voice) ?? text(i.voice),
+        bytes: num(o.bytes),
       };
     });
 }
@@ -157,15 +156,17 @@ function useWhole(records: ActivityRecord[] | null): { whole: ActivityRecord[]; 
   const c = useController();
   const mine = useMemo(() => (records ?? []).filter((r) => WHOLE.includes(r.name)), [records]);
   const [full, setFull] = useState<Map<number, ActivityRecord>>(new Map());
-  const missing = mine.filter((r) => r.shortened && r.status !== "running" && full.get(r.id)?.status !== r.status).map((r) => r.id);
+  const [failed, setFailed] = useState<Map<number, string>>(new Map());
+  const missing = mine.filter((r) => r.shortened && r.status !== "running" && full.get(r.id)?.status !== r.status && failed.get(r.id) !== r.status).map((r) => r.id);
   const wanted = missing.join(",");
   useEffect(() => {
     if (!wanted) return;
     let on = true;
+    const statuses = new Map(mine.map((r) => [r.id, r.status] as const));
     for (const id of wanted.split(",").map(Number)) {
       c.api.record(id).then(
         (r) => on && setFull((m) => new Map(m).set(id, r)),
-        () => undefined,
+        () => on && setFailed((m) => new Map(m).set(id, statuses.get(id) ?? "")),
       );
     }
     return () => {
@@ -176,7 +177,7 @@ function useWhole(records: ActivityRecord[] | null): { whole: ActivityRecord[]; 
 }
 
 function Artifacts({ records, loading, live }: { records: ActivityRecord[]; loading: boolean; live: boolean }) {
-  const steps: ArtifactStep[] = useMemo(() => records.filter((r) => ARTIFACT_TOOLS.includes(r.name)).map((r) => ({ name: r.name, input: r.input, result: r.result, status: r.status, at: r.ended_at ?? r.started_at })), [records]);
+  const steps: ArtifactStep[] = useMemo(() => records.filter((r) => ARTIFACT_TOOLS.includes(r.name)).map((r) => ({ name: r.name, input: r.input, result: r.result, status: r.status, at: r.ended_at ?? r.started_at, key: r.id })), [records]);
   const made = useMemo(() => artifactsOf(steps), [steps]);
   const running = steps.some((r) => r.status === "running");
   if (!made.length) return loading && steps.length ? <ArtifactCard artifact={null} loading /> : null;
@@ -189,7 +190,7 @@ function Artifacts({ records, loading, live }: { records: ActivityRecord[]; load
   );
 }
 
-export const AgentWork = memo(function AgentWork({ job, live, text = "", children }: { job: string; live: boolean; text?: string; children?: ReactNode }) {
+export const AgentWork = memo(function AgentWork({ job, live, silent = false, text = "", children }: { job: string; live: boolean; silent?: boolean; text?: string; children?: ReactNode }) {
   const c = useController();
   const lang = usePanel((p) => p.ui.lang);
   const { records, error } = useSteps(job, live);
@@ -201,7 +202,7 @@ export const AgentWork = memo(function AgentWork({ job, live, text = "", childre
         name: r.name,
         title: humanTool(r.name, lang),
         status: r.status,
-        took: r.ended_at === null ? null : took(r.started_at, r.ended_at, lang),
+        took: tookShown(r.started_at, r.ended_at, lang),
         input: r.input,
         result: r.result,
         shortened: r.shortened,
@@ -213,7 +214,7 @@ export const AgentWork = memo(function AgentWork({ job, live, text = "", childre
   const cites = useMemo(() => citationsOf(whole, text), [whole, text]);
   const made = useMemo(() => madeOf(whole), [whole]);
   const pending = (records ?? []).filter((r) => r.status === "running" && (r.name === "draw" || r.name === "compose" || r.name === "listen_audio"));
-  const robots = (records ?? []).some((r) => r.name === "agent_run");
+  const runs = useMemo(() => (records ?? []).filter((r) => r.name === "agent_run"), [records]);
   const load = useCallback((id: number) => c.api.record(id).then((r) => ({ input: r.input, result: r.result })), [c]);
   return (
     <>
@@ -221,14 +222,14 @@ export const AgentWork = memo(function AgentWork({ job, live, text = "", childre
         <Trace steps={steps} live={live} load={load} error={error && !records} />
       </ReadableWords>
       <EngramFrames steps={whole} />
-      {robots && <Crew job={job} live={live} />}
+      {runs.length > 0 && <Crew job={job} live={live} runs={runs} />}
       {pending.map((r) => (
         <MadePending key={r.id} job={job} record={r} />
       ))}
       <MadeMetaProvider value={made}>
         <CiteProvider value={cites.cite}>{children}</CiteProvider>
       </MadeMetaProvider>
-      {!live && <Sources list={cites.list} />}
+      {!live && !silent && <Sources list={cites.list} />}
       <Artifacts records={whole} loading={loading} live={live} />
       <Contacts records={records ?? []} />
     </>

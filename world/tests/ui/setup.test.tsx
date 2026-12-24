@@ -159,7 +159,7 @@ describe("settings", () => {
     expect(r.api.changePreferences).not.toHaveBeenCalled();
     expect(character.setting()).toBe("female");
     expect(dialog.querySelector("[data-save-state]")!.textContent).toBe("Kaydedildi");
-    expect(document.querySelector("[data-toast]")!.textContent).toContain("Ayarlar kaydedildi");
+    expect(document.querySelector("[data-toast]")).toBeNull();
   });
 
   it("takes the body from the person's settings on opening and keeps wake and memory there", async () => {
@@ -311,7 +311,7 @@ describe("settings", () => {
     expect(api).toContain("BlackShard'da süresini uzat");
     expect(api).toContain("“Geçerlilik süresi”");
     [api] = await seen({ api: "failed", api_detail: "on", blackshard_mcp: "off" });
-    expect(api).toContain("“MCP sunucusu” kapalı: engramın adı, fotoğrafı ve cinsiyeti BlackShard'dan gelemez");
+    expect(api).toContain("“MCP sunucusu” kapalı: ajanın adı, fotoğrafı ve cinsiyeti BlackShard'dan gelemez");
     expect(card.querySelector("[data-setup-engram]")!.getAttribute("data-setup-engram")).toBe("mcp_off");
     expect(card.querySelector("[data-engram-mcp-off]")!.textContent).toContain("Hizmetler'de “MCP sunucusu”nu aç");
     expect(r.api.checks).toHaveBeenLastCalledWith(7, true);

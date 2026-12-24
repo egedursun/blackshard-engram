@@ -11,22 +11,21 @@ import { artifactUrl } from "./client";
 import { Suggestions } from "../ui/chat/suggestions";
 import { Input } from "../ui/input";
 import { useStickToBottom } from "../ui/chat/use-stick-to-bottom";
-import { LoadNotice } from "../ui/load-error";
+import { ErrorValue, LoadNotice } from "../ui/load-error";
 import { NavBadge } from "../ui/nav-badge";
 import { RowMenu } from "../ui/row-menu";
 import { KeyPersonNote, SpeakerField } from "../ui/chat/speaker-field";
 import { useUi } from "../ui/i18n";
-import { Delayed, ListSkeleton } from "../ui/skeleton";
+import { Delayed, ListSkeleton, ValueSkeleton } from "../ui/skeleton";
 import { EngramAvatar } from "../ui/engram-avatar";
 import { cn } from "../ui/utils";
 import { Composer } from "./composer";
 import type { Row } from "./controller";
 import { useController, usePanel, useTr } from "./hooks";
-import { aboutEngram, nameOf, useEngram } from "./engram";
+import { aboutEngram, agentOf, nameOf, useEngram } from "./engram";
 import { MessageRow } from "./message-row";
 import { Approvals } from "./approvals";
-import { LibraryButton } from "./library";
-import { TasksButton } from "./tasks";
+import { LibraryButton, TasksButton } from "./made-buttons";
 import { keysOf } from "./shortcuts";
 import { relative, say, type Key, type Lang } from "./strings";
 
@@ -76,10 +75,12 @@ function Subline({ count }: { count: number }) {
   const lang = usePanel((p) => p.ui.lang);
   const speaker = usePanel((p) => (p.ui.keyPerson ? null : p.ui.speaker));
   const updated = usePanel((p) => p.state.conversations.find((x) => x.conversation_id === p.state.selected)?.updated_at ?? null);
+  const loading = usePanel((p) => p.ui.loadingMessages && p.state.selected !== null);
+  const failed = usePanel((p) => p.ui.messagesFailed && p.state.selected !== null);
   const messages = count === 0 ? tr("noMessages") : count === 1 ? tr("messageOne") : tr("messageCount", { n: count });
   return (
     <p className="truncate text-[11.5px] text-muted-foreground tabular-nums">
-      {messages}
+      {count === 0 && loading ? <ValueSkeleton className="w-16" /> : count === 0 && failed ? <ErrorValue /> : messages}
       {updated !== null && count > 0 && <span> · {tr("updated", { when: relative(lang, updated, c.now()) })}</span>}
       {speaker && (
         <span data-speaker title={S.byUser(speaker)}>
@@ -101,10 +102,12 @@ function Header({ docked, listOpen, onToggleList }: { docked: boolean; listOpen:
   const speaker = usePanel((p) => (p.ui.keyPerson ? null : p.ui.speaker));
   const keyPerson = usePanel((p) => p.ui.keyPerson);
   const editingSpeaker = usePanel((p) => p.ui.editingSpeaker && !p.ui.keyPerson);
-  const S = useUi().speaker;
+  const ui = useUi();
+  const S = ui.speaker;
   const unread = usePanel((p) => p.state.unread);
   const engram = useEngram();
-  const engramName = usePanel(nameOf) || "Engram";
+  const engramName = usePanel(nameOf);
+  const avatarName = usePanel(agentOf);
   const shown = title || tr("fresh");
   const menu = useMemo(
     () =>
@@ -128,12 +131,12 @@ function Header({ docked, listOpen, onToggleList }: { docked: boolean; listOpen:
         </span>
       )}
       {editingSpeaker ? (
-        <SpeakerField speaker={speaker} name={engramName === "Engram" ? "" : engramName} onSave={c.setSpeaker} onDone={() => c.editSpeaker(false)} compact autoFocus className="min-w-0 flex-1" />
+        <SpeakerField speaker={speaker} name={engramName} onSave={c.setSpeaker} onDone={() => c.editSpeaker(false)} compact autoFocus className="min-w-0 flex-1" />
       ) : renaming !== null && renaming === selected ? (
         <TitleEdit key={renaming} id={renaming} title={shown} />
       ) : (
         <>
-          <EngramAvatar name={engramName} photo={engram?.photo} className="ml-1 size-8 rounded-full text-[12px]" />
+          <EngramAvatar name={avatarName} photo={engram?.photo} enlarge={ui.media.enlarge(avatarName)} className="ml-1 size-8 rounded-full text-[12px]" />
           <div className="min-w-0 flex-1 pl-1" onDoubleClick={() => selected !== null && c.startRename(selected)}>
             <h2 data-conversation-title className="truncate text-[14px] leading-5 font-semibold tracking-[-0.005em] text-foreground">
               {shown}
@@ -162,13 +165,15 @@ function Fresh() {
   const lang = usePanel((p) => p.ui.lang);
   const engram = useEngram();
   const name = usePanel(nameOf);
+  const agent = usePanel(agentOf);
+  const ui = useUi();
   const speaker = usePanel((p) => p.ui.speaker);
   const keyPerson = usePanel((p) => p.ui.keyPerson);
   return (
     <div data-fresh className="mx-auto flex max-w-[440px] flex-col items-center pt-[10vh] text-center">
       <span className="relative grid size-20 place-items-center">
         <span className="absolute inset-0 rounded-[22px] bg-gradient-to-br from-brand-violet/45 to-brand-cyan/35 blur-xl" />
-        <EngramAvatar name={name || "Engram"} photo={engram?.photo} className="relative size-20 rounded-[22px] text-[26px]" />
+        <EngramAvatar name={name || agent} photo={engram?.photo} enlarge={ui.media.enlarge(name || agent)} className="relative size-20 rounded-[22px] text-[26px]" />
       </span>
       <h2 data-fresh-greeting className="mt-5 text-[20px] font-semibold tracking-tight text-foreground">
         {name ? (
@@ -183,7 +188,7 @@ function Fresh() {
       {name && <p className="mt-1 text-[12.5px] font-medium text-brand-lavender">{aboutEngram(engram, lang)}</p>}
       <p className="mt-3 max-w-[360px] text-[13px] leading-6 text-muted-foreground text-balance">{name ? tr("freshWrite") : tr("freshHint")}</p>
       {name && <p className="mt-1 max-w-[360px] text-[12px] leading-5 text-muted-foreground/80 text-balance">{tr("freshHint")}</p>}
-      {keyPerson ? <KeyPersonNote className="mt-6" /> : <SpeakerField speaker={speaker} name={name} onSave={c.setSpeaker} className="mt-6" />}
+      {keyPerson ? <KeyPersonNote name={name} className="mt-6" /> : <SpeakerField speaker={speaker} name={name} onSave={c.setSpeaker} className="mt-6" />}
       <div className="mt-7 w-full">
         <Suggestions title={tr("starters")} items={STARTERS.map((k) => tr(k))} onPick={(text) => c.startWith(text)} />
       </div>
@@ -410,7 +415,7 @@ function DropZone({ onDrop }: { onDrop: () => void }) {
 
 const hasFiles = (e: DragEvent) => [...(e.dataTransfer?.types ?? [])].includes("Files");
 
-export function Conversation({ docked, listOpen, onToggleList }: { docked: boolean; listOpen: boolean; onToggleList: () => void }) {
+export function Conversation({ docked, listOpen, onToggleList, inert = false }: { docked: boolean; listOpen: boolean; onToggleList: () => void; inert?: boolean }) {
   const c = useController();
   const tr = useTr();
   const [drag, setDrag] = useState(0);
@@ -418,6 +423,8 @@ export function Conversation({ docked, listOpen, onToggleList }: { docked: boole
     <section
       className="relative flex min-h-0 min-w-0 flex-1 flex-col"
       aria-label={tr("conversation")}
+      inert={inert}
+      data-inert={inert || undefined}
       onDragEnter={(e) => {
         if (!hasFiles(e)) return;
         e.preventDefault();

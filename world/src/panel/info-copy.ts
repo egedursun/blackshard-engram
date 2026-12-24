@@ -5,6 +5,8 @@ export type FaqCategory = "general" | "setup" | "privacy" | "costs" | "house" | 
 export type RoomKey = "library" | "review" | "command" | "workshop" | "lab" | "meeting" | "salon" | "bedroom" | "bath" | "gym" | "robots";
 export type SetupCard = "connection" | "server" | "service" | "hooks" | "key" | "signIn";
 export type HouseCard = "tools" | "robots" | "needs" | "leisure" | "wake" | "cryo";
+export type JourneyStage = "connection" | "blackshard" | "signIn";
+export type GuideTarget = "connections" | "setup" | "needs" | "life" | "look";
 export type TipKey = "around" | "teleport" | "hidden" | "notify" | "sound" | "approve";
 
 type Titled = { title: string; body: string };
@@ -34,7 +36,8 @@ export type InfoCopy = {
   guide: {
     step: string;
     start: Section;
-    journey: Record<"connection" | "server" | "service" | "hooks" | "key", Titled>;
+    journey: Record<JourneyStage, Titled>;
+    goTo: Record<GuideTarget, string>;
     setupSection: Section;
     setup: Record<SetupCard, { title: string; body: string; steps: string[]; tip: string }>;
     houseSection: Section;
@@ -171,16 +174,15 @@ const tr: InfoCopy = {
     step: "Adım {n}",
     start: {
       kicker: "Başlarken",
-      title: "Bir kez kur, beş adımda",
-      body: "Engram World bir BlackShard profiline bağlanır. Birden fazla profil kullanıyorsan adımları her profil için yinele.",
+      title: "Bir kez kur, üç aşamada",
+      body: "Engram World bir BlackShard profiline bağlanır. Kurulum ekranındaki gibi üç aşama vardır: bağlantı, BlackShard ve giriş. Birden fazla profil kullanıyorsan her profil için yinele.",
     },
     journey: {
       connection: { title: "Bağlantı", body: "Engram World'de ekle, ayarı kopyala" },
-      server: { title: "API sunucusu", body: "BlackShard'ın sunucusunu aç, model seç" },
-      service: { title: "Servis", body: "Ayarı BlackShard'ın Araçlar'ına yapıştır" },
-      hooks: { title: "Adımlar", body: "İş ve araç adımlarını bildirmeyi aç" },
-      key: { title: "Anahtar", body: "Bir anahtar oluştur ve onunla gir" },
+      blackshard: { title: "BlackShard", body: "Sunucuyu aç, servisi ekle, adımları bildirmeyi aç" },
+      signIn: { title: "Giriş", body: "Bir anahtar oluştur ve onunla gir" },
     },
+    goTo: { connections: "Bağlantıları aç", setup: "Kurulum adımlarını aç", needs: "İhtiyaç ayarlarını aç", life: "Uyanma ayarlarını aç", look: "Bildirim ayarlarını aç" },
     setupSection: {
       kicker: "Adım adım",
       title: "BlackShard'ı bağlamak",
@@ -196,8 +198,8 @@ const tr: InfoCopy = {
       server: {
         title: "API sunucusunu aç",
         body: "BlackShard evrene OpenAI uyumlu API'siyle cevap verir.",
-        steps: ["BlackShard'da Sohbet ayarları → API ve MCP'yi aç", "“Sunucuyu aç”ı aç", "Hizmetler'de “OpenAI uyumlu API” ve “MCP sunucusu” açık kalsın; engramın adı, fotoğrafı ve cinsiyeti “MCP sunucusu” üzerinden gelir", "Model sekmesinde “Sağlayıcı” “API anahtarı ya da yerel model” ise bir “API modeli” de seç"],
-        tip: "Evren, BlackShard'ın Model sekmesinde seçtiğin “Sağlayıcı” ile cevap verir: Claude, ChatGPT ya da Grok aboneliği, ya da bir API anahtarı veya yerel model.",
+        steps: ["BlackShard'da Sohbet ayarları → API ve MCP'yi aç", "“Sunucuyu aç”ı aç", "Hizmetler'de “OpenAI uyumlu API” ve “MCP sunucusu” açık kalsın; engramın adı, fotoğrafı ve cinsiyeti “MCP sunucusu” üzerinden gelir", "Model sekmesinde “Sağlayıcı” “API anahtarı ya da yerel model” ise orada bir “API modeli” seçili olsun"],
+        tip: "Evren model seçmez; BlackShard'ın Model sekmesinde seçtiğin “Sağlayıcı” ile cevap verir: Claude, ChatGPT ya da Grok aboneliği, ya da bir API anahtarı veya yerel model.",
       },
       service: {
         title: "Servisi ekle",
@@ -340,7 +342,7 @@ const tr: InfoCopy = {
       body: "Engram World açık kaynaktır. Lisansın koşullarıyla, ticari amaçla da kullanabilir, değiştirebilir ve paylaşabilirsin.",
       points: ["Her amaçla kullanabilirsin", "Kaynağı okuyabilir, değiştirebilir, üzerine kurabilirsin", "Lisansı ve notları koruyarak paylaşabilirsin"],
       warranty: "Lisansta yazdığı gibi, hiçbir garanti olmadan sunulur.",
-      adapted: "Arayüzün bir kısmı BlackShard'ın tasarım kitinden, uyanma ve sohbet hafızası BlackShard'ın agent/proactive.rs ve agent/summary.rs kodundan uyarlandı; ikisi de Apache 2.0 lisanslıdır ve notları korunur.",
+      adapted: "Arayüzün bir kısmı BlackShard'ın tasarım kitinden, uyanma ve sohbet hafızası BlackShard'ın kendi uyanma ve özet kodundan uyarlandı; ikisi de Apache 2.0 lisanslıdır ve notları korunur.",
       copyright: "© Ege Dogan Dursun",
       link: "Lisans",
       notice: "Notlar",
@@ -454,16 +456,15 @@ const en: InfoCopy = {
     step: "Step {n}",
     start: {
       kicker: "Getting started",
-      title: "Set up once, in five steps",
-      body: "Engram World connects to one BlackShard profile. If you use more than one profile, repeat the steps for each.",
+      title: "Set up once, in three stages",
+      body: "Engram World connects to one BlackShard profile. As on the setup screen, there are three stages: connection, BlackShard and sign-in. If you use more than one profile, repeat them for each.",
     },
     journey: {
       connection: { title: "Connection", body: "Add it in Engram World and copy the setting" },
-      server: { title: "API server", body: "Turn on BlackShard's server and pick a model" },
-      service: { title: "Service", body: "Paste the setting into BlackShard's Tools" },
-      hooks: { title: "Steps", body: "Turn on reporting job and tool steps" },
-      key: { title: "Key", body: "Create a key and sign in with it" },
+      blackshard: { title: "BlackShard", body: "Turn on the server, add the service, turn on step reports" },
+      signIn: { title: "Sign in", body: "Create a key and sign in with it" },
     },
+    goTo: { connections: "Open connections", setup: "Open the setup steps", needs: "Open needs settings", life: "Open waking settings", look: "Open notification settings" },
     setupSection: {
       kicker: "Step by step",
       title: "Connecting BlackShard",
@@ -479,8 +480,8 @@ const en: InfoCopy = {
       server: {
         title: "Turn on the API server",
         body: "BlackShard answers the world through its OpenAI-compatible API.",
-        steps: ["In BlackShard, open Chat settings → API & MCP", "Switch “Turn on the server” on", "Keep “OpenAI-compatible API” and “MCP server” on under Services; the engram's name, photo and gender come through the “MCP server”", "If the “Provider” in the Model tab is “API key or local model”, also pick an “API model”"],
-        tip: "The world answers with the “Provider” you chose in BlackShard's Model tab: a Claude, ChatGPT or Grok subscription, or an API key or local model.",
+        steps: ["In BlackShard, open Chat settings → API & MCP", "Switch “Turn on the server” on", "Keep “OpenAI-compatible API” and “MCP server” on under Services; the engram's name, photo and gender come through the “MCP server”", "If the “Provider” in the Model tab is “API key or local model”, an “API model” must be chosen there"],
+        tip: "The world never picks a model; it answers with the “Provider” you chose in BlackShard's Model tab: a Claude, ChatGPT or Grok subscription, or an API key or local model.",
       },
       service: {
         title: "Add the service",
@@ -623,7 +624,7 @@ const en: InfoCopy = {
       body: "Engram World is open source. Under the terms of the licence you may use, change and share it, commercially too.",
       points: ["Use it for any purpose", "Read, change and build on the source", "Share it, keeping the licence and the notices"],
       warranty: "As the licence says, it comes without any warranty.",
-      adapted: "Parts of the interface are adapted from BlackShard's design kit, and waking and conversation memory adapt BlackShard's agent/proactive.rs and agent/summary.rs; both are under Apache 2.0 and their notices are kept.",
+      adapted: "Parts of the interface are adapted from BlackShard's design kit, and waking and conversation memory adapt BlackShard's own waking and summary code; both are under Apache 2.0 and their notices are kept.",
       copyright: "© Ege Dogan Dursun",
       link: "Licence",
       notice: "Notices",

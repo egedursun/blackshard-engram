@@ -25,6 +25,8 @@ pub struct CrewView {
     pub started_at: i64,
     pub ended_at: Option<i64>,
     pub report: Option<String>,
+    pub steps: i64,
+    pub tool: Option<String>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -37,7 +39,9 @@ pub fn crew(conn: &Connection, world_id: i64, parent: &str) -> Sql<Vec<CrewView>
     let mut stmt = conn.prepare(
         "SELECT j.id, coalesce(j.title, ''), j.helper_index, j.status, j.started_at, j.ended_at,
                 (SELECT r.report FROM robot_reports r WHERE r.job_id = j.id AND r.kind = 'report' AND r.report IS NOT NULL ORDER BY r.created_at DESC LIMIT 1),
-                j.final_text
+                j.final_text,
+                (SELECT count(*) FROM activity_log a WHERE a.job_id = j.id AND a.kind = 'tool'),
+                (SELECT a.name FROM activity_log a WHERE a.job_id = j.id AND a.kind = 'tool' AND a.status = 'running' ORDER BY a.started_at DESC, a.id DESC LIMIT 1)
          FROM jobs j WHERE j.world_id = ?1 AND j.parent_job = ?2 AND j.kind = 'helper' ORDER BY coalesce(j.helper_index, 0), j.started_at",
     )?;
     let rows = stmt.query_map(params![world_id, parent], |r| {
@@ -52,6 +56,8 @@ pub fn crew(conn: &Connection, world_id: i64, parent: &str) -> Sql<Vec<CrewView>
             started_at: r.get(4)?,
             ended_at: r.get(5)?,
             report,
+            steps: r.get(8)?,
+            tool: r.get(9)?,
         })
     })?;
     rows.collect()

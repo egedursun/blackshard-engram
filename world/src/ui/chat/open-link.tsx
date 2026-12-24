@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useState, type MouseEvent } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type MouseEvent } from "react";
 import { AlertTriangle } from "lucide-react";
 
 import { useUi } from "../i18n";
@@ -10,9 +10,16 @@ const OpenerContext = createContext<Opener | null>(null);
 
 export const OpenerProvider = OpenerContext.Provider;
 
+export const LINK_NOTICE_MS = 3_000;
+
 export function useOpenLink(): { failed: string | null; onClick: (url: string) => (e: MouseEvent) => void } {
   const opener = useContext(OpenerContext);
   const [failed, setFailed] = useState<string | null>(null);
+  useEffect(() => {
+    if (!failed) return;
+    const id = setTimeout(() => setFailed(null), LINK_NOTICE_MS);
+    return () => clearTimeout(id);
+  }, [failed]);
   const onClick = useCallback(
     (url: string) => (e: MouseEvent) => {
       if (!opener || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;

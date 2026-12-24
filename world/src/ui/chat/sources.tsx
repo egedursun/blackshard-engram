@@ -98,7 +98,7 @@ export function Sources({ list }: { list: Source[] }) {
                   {host(s.url).slice(0, 1)}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="line-clamp-2 block text-[12.5px] leading-5 font-medium [overflow-wrap:anywhere] text-foreground/90">{s.title || host(s.url)}</span>
+                  <span className="line-clamp-2 text-[12.5px] leading-5 font-medium [overflow-wrap:anywhere] text-foreground/90">{s.title || host(s.url)}</span>
                   <span className="block text-[11px] [overflow-wrap:anywhere] text-muted-foreground">{host(s.url)}</span>
                   <LinkFailed show={link.failed === s.url} className="block" />
                 </span>

@@ -116,7 +116,7 @@ describe("robots and long work show their progress", () => {
     await settle();
     const dialog = r.$("[data-robot-dialog]")!;
     expect(dialog.textContent).toContain("Üç kaynak buldum.");
-    expect(r.api.activity).toHaveBeenCalledWith({ job: "r1", kind: "tool", sort: "oldest", limit: 100 });
+    expect(r.api.activity).toHaveBeenCalledWith({ job: "r1", kind: "tool", sort: "oldest", limit: 100, offset: 0 });
   });
 
   it("finds the robots while they work and follows them until they finish", async () => {
@@ -126,7 +126,7 @@ describe("robots and long work show their progress", () => {
     r.push(snapshot({ chat: { answering: { conversation_id: 1, message_id: 2, stopping: false }, queued: [] } }));
     await act(() => r.c.select(1));
     await settle();
-    expect(r.$("[data-crew]")).toBeNull();
+    expect(r.$("[data-robot-placeholder]")!.textContent).toContain("A");
     await act(async () => {
       await new Promise((ok) => setTimeout(ok, 2_700));
     });
@@ -154,7 +154,7 @@ describe("robots and long work show their progress", () => {
     const r = await withSteps([compose], { text: "**Akşam**: [MP3](/api/files/s1)", files: [{ file_id: "s1", url: "/api/files/s1", kind: "audio", name: "Akşam.mp3", mime: "audio/mpeg", size: 3_000_000 }] });
     const card = r.$("[data-song]")!;
     expect(card.textContent).toContain("Şarkı · 3:12 · 96 BPM · C minor");
-    act(() => fireEvent.click(screen.getByRole("button", { name: "Akşam ayrıntıları" })));
+    act(() => fireEvent.click(screen.getByRole("button", { name: "Ayrıntılar: Akşam" })));
     const dialog = r.$("[data-made-dialog]")!;
     expect(dialog.textContent).toContain("lo-fi");
     expect(dialog.textContent).toContain("Gün biter");
