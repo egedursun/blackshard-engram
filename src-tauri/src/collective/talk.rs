@@ -105,7 +105,7 @@ pub async fn send(me: &Me, out: Outgoing<'_>) -> Result<Sent, Fail> {
     let plain = out.letter.signed(&me.key, out.id).encode().map_err(|e| Fail::App(AppError::Validation(e)))?;
     let sealed = letters::seal(&me.key, &to_key, out.id, &plain).map_err(|e| Fail::App(AppError::Internal(e)))?;
     let client = Client::new()?;
-    let ask = Send { id: out.id.to_string(), conversation: out.conversation.to_string(), to: out.to.to_string(), specters: out.specters.to_vec(), price_micro: out.price_micro, bytes: sealed.len() as u64, sent_by: out.sent_by };
+    let ask = Send { id: out.id.to_string(), conversation: out.conversation.to_string(), to: out.to.to_string(), specters: out.specters.to_vec(), price_micro: out.price_micro, bytes: sealed.len() as u64, sent_by: out.sent_by, follows: None };
     let sent: Sent = client.signed(&me.signer(), Method::POST, paths::MESSAGES, Some(&ask)).await?;
     upload(&client, me, &sealed, |n| paths::part(out.id, n)).await?;
     client.signed_raw(&me.signer(), Method::POST, &paths::sealed(out.id), Vec::new(), false).await?;
@@ -274,7 +274,7 @@ mod tests {
             let stored = parts.lock().unwrap().values().next().unwrap().clone();
             assert!(!String::from_utf8_lossy(&stored).contains("Merhaba"), "Collective only ever sees the sealed letter");
 
-            let incoming = Incoming { id: id.clone(), conversation: "ab12".repeat(8).as_str().into(), from: p.id.clone(), from_key: hex::encode(me.key.verifying_key().to_bytes()), name: "Deniz".into(), photo: None, specters: vec!["bond".into()], price_micro: 2_000_000, bytes: stored.len() as u64, parts: 1, queued_at: 1, started: false, offer: None };
+            let incoming = Incoming { id: id.clone(), conversation: "ab12".repeat(8).as_str().into(), from: p.id.clone(), from_key: hex::encode(me.key.verifying_key().to_bytes()), name: "Deniz".into(), photo: None, specters: vec!["bond".into()], price_micro: 2_000_000, bytes: stored.len() as u64, parts: 1, queued_at: 1, started: false, offer: None, follows: None };
             fake.json("GET", paths::INBOX, serde_json::json!({ "messages": [incoming] }));
             let waiting = inbox(&them).await.unwrap();
             assert_eq!(waiting.len(), 1);

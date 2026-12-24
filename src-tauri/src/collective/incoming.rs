@@ -211,7 +211,7 @@ async fn pull<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>) -> bo
             None => {}
         }
         let key = talk::profile(&me, &turn.peer).await.map(|p| p.public_key).unwrap_or_default();
-        let stand_in = Incoming { id: turn.id.clone(), conversation: String::new(), from: turn.peer.clone(), from_key: key, name: String::new(), photo: None, specters: Vec::new(), price_micro: 0, bytes: 0, parts: 0, queued_at: now, started: true, offer: None };
+        let stand_in = Incoming { id: turn.id.clone(), conversation: String::new(), from: turn.peer.clone(), from_key: key, name: String::new(), photo: None, specters: Vec::new(), price_micro: 0, bytes: 0, parts: 0, queued_at: now, started: true, offer: None, follows: None };
         with_desk(&data.profile_id, |d| d.running.insert(turn.id.clone(), stand_in));
         let app = app.clone();
         let data = Arc::clone(data);
@@ -675,7 +675,7 @@ mod tests {
             let conversation = "ab12".repeat(8);
             talk::send(&w.caller, talk::Outgoing { id: &id, to: &w.owner.id, to_key: &to_key, conversation: &conversation, specters: &["bond".to_string()], price_micro: 0, letter: &Letter::text(text), sent_by: collective_protocol::conversations::SentBy::Human }).await.unwrap();
             let bytes = w.parts.lock().unwrap().iter().find(|(k, _)| k.contains(&id)).map(|(_, v)| v.len()).unwrap_or(0) as u64;
-            Incoming { id, conversation, from: w.caller_id.clone(), from_key: hex::encode(w.caller.key.verifying_key().to_bytes()), name: "Ayşe Kaya".into(), photo: None, specters: vec!["bond".into()], price_micro: 0, bytes, parts: 1, queued_at: 1, started: false, offer: None }
+            Incoming { id, conversation, from: w.caller_id.clone(), from_key: hex::encode(w.caller.key.verifying_key().to_bytes()), name: "Ayşe Kaya".into(), photo: None, specters: vec!["bond".into()], price_micro: 0, bytes, parts: 1, queued_at: 1, started: false, offer: None, follows: None }
         }
 
         async fn until(what: &str, mut done: impl FnMut() -> bool) {
