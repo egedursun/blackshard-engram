@@ -18,15 +18,15 @@ export function makeGrid(bounds: Box, blockers: Box[], radius: number, step: num
   const cols = Math.ceil((bounds[2] - x0) / step) + 1;
   const rows = Math.ceil((bounds[3] - y0) / step) + 1;
   const blocked = new Uint8Array(cols * rows);
-  for (let j = 0; j < rows; j++) {
-    for (let i = 0; i < cols; i++) {
-      const x = x0 + i * step;
-      const y = y0 + j * step;
-      for (const b of blockers) {
-        if (distanceToBox(x, y, b) < radius - 1e-9) {
-          blocked[j * cols + i] = 1;
-          break;
-        }
+  for (const b of blockers) {
+    const i0 = Math.max(0, Math.floor((b[0] - radius - x0) / step) - 1);
+    const i1 = Math.min(cols - 1, Math.ceil((b[2] + radius - x0) / step) + 1);
+    const j0 = Math.max(0, Math.floor((b[1] - radius - y0) / step) - 1);
+    const j1 = Math.min(rows - 1, Math.ceil((b[3] + radius - y0) / step) + 1);
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        const k = j * cols + i;
+        if (blocked[k] === 0 && distanceToBox(x0 + i * step, y0 + j * step, b) < radius - 1e-9) blocked[k] = 1;
       }
     }
   }

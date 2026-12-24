@@ -330,6 +330,38 @@ async fn capped(response: reqwest::Response, most: usize) -> Vec<u8> {
     bytes
 }
 
+pub async fn body_within(response: reqwest::Response, most: usize) -> Option<Vec<u8>> {
+    let mut stream = response.bytes_stream();
+    let mut bytes = Vec::new();
+    while let Some(chunk) = stream.next().await {
+        bytes.extend_from_slice(&chunk.ok()?);
+        if bytes.len() > most {
+            return None;
+        }
+    }
+    Some(bytes)
+}
+
+pub async fn json_of(response: reqwest::Response, most: usize) -> Option<Value> {
+    serde_json::from_slice(&body_within(response, most).await?).ok()
+}
+
+pub fn idle_bounded<S, E>(stream: S, idle: Duration) -> impl futures_util::Stream<Item = Result<axum::body::Bytes, std::io::Error>> + Send
+where
+    S: futures_util::Stream<Item = Result<axum::body::Bytes, E>> + Send + Unpin + 'static,
+    E: std::error::Error + Send + Sync + 'static,
+{
+    futures_util::stream::unfold(Some(stream), move |state| async move {
+        let mut stream = state?;
+        match tokio::time::timeout(idle, stream.next()).await {
+            Ok(Some(Ok(chunk))) => Some((Ok(chunk), Some(stream))),
+            Ok(Some(Err(e))) => Some((Err(std::io::Error::other(e)), None)),
+            Ok(None) => None,
+            Err(_) => Some((Err(std::io::Error::new(std::io::ErrorKind::TimedOut, "upstream went quiet")), None)),
+        }
+    })
+}
+
 pub fn file_name(headers: &reqwest::header::HeaderMap) -> Option<String> {
     let value = headers.get(reqwest::header::CONTENT_DISPOSITION)?.to_str().ok()?;
     let start = value.find("filename=")? + "filename=".len();

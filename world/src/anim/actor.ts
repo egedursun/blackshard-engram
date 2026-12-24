@@ -272,10 +272,10 @@ export class Actor {
     for (let i = segs.length - 1; i >= 1; i--) {
       const seg = segs[i].seg;
       if (seg.kind !== "play" || !seg.spot) continue;
-      const pf = playAt(seg.play, t);
       const end = playEnd(seg.play);
       const stillLit = i === segs.length - 1 || (end !== null && t < end + AFTER_LIVE);
       if (!stillLit || items.some((x) => x.id === seg.spot!.id)) continue;
+      const pf = playAt(seg.play, t);
       const m = seg.play.move;
       const general = m.group === "general";
       const flash = m.id === "error" && t - seg.t0 < FLASH_SECONDS ? Math.sin(((t - seg.t0) / FLASH_SECONDS) * Math.PI) : 0;

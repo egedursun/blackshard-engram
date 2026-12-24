@@ -288,7 +288,6 @@ function InnerStates({ name, items, onView }: { name: string; items: InnerState[
           <AlertDialogFooter>
             <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive-deep text-white hover:bg-destructive-deep/90"
               onClick={() => {
                 if (deleting) remove(deleting);
                 setDeleting(null);

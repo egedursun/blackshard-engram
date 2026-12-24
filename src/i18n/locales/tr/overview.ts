@@ -262,10 +262,10 @@ export const overview = {
     threshold: (n: string) => `${n} değişiklikte güncelleme önerilir`,
     style: "Üslup",
     styleProgress: (labelled: string, total: string) => `${total} paragrafın ${labelled} tanesi etiketli`,
-    styleSample: (labelled: string, needed: string, total: string) => `Gereken ${needed} paragrafın ${labelled} tanesi etiketli · ${total} paragraftan örneklem`,
+    styleSample: (labelled: string, needed: string) => `Gereken ${needed} paragrafın ${labelled} tanesi etiketli`,
+    styleSampleOf: (total: string) => `${total} paragraftan örneklem`,
     styleSkipped: (n: string) => `${n} atlandı`,
     styleSkippedHint: "Atlanan paragraflar, metinleri değişince yeniden denenir.",
-    styleFailed: (reason: string) => `Etiketleme durdu: ${reason}. Kartlar etkilenmez; kalan paragraflar bir sonraki Engrav'dan sonra etiketlenir.`,
   },
   automation: {
     title: "Görevler ve tetikleyiciler",

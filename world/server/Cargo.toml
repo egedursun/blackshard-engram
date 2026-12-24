@@ -33,6 +33,9 @@ axum = { version = "0.8", default-features = false, features = ["tokio", "http1"
 futures-util = "0.3"
 hex = "0.4"
 http = { version = "1", optional = true }
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+tower-service = "0.3"
 keyring = "4"
 reqwest = { version = "0.13", default-features = false, features = ["json", "stream"] }
 rmcp = { version = "3.12", default-features = false, features = ["server", "transport-streamable-http-server", "client", "transport-streamable-http-client-reqwest"] }
@@ -49,6 +52,7 @@ zstd = "0.13"
 
 [dev-dependencies]
 http = "1"
+rusqlite = { version = "0.32", features = ["bundled", "trace"] }
 tempfile = "3"
 tower = { version = "0.5", features = ["util"] }
 tokio-tungstenite = "0.29"

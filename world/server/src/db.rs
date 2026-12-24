@@ -3,7 +3,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rusqlite::Connection;
 
-use crate::rules::{DATA_ENV, FILES_DIR, KEPT_BACKUPS, RULES};
+use crate::rules::{DAILY_BACKUP, DATA_ENV, FILES_DIR, KEPT_BACKUPS, RULES};
 
 pub struct Migration {
     pub version: i64,
@@ -323,6 +323,14 @@ CREATE TABLE engram_rooms (
 CREATE INDEX engram_rooms_conversation ON engram_rooms(conversation_id, updated_at);
 ";
 
+const SCHEMA_LOOKUPS: &str = "
+CREATE INDEX activity_job ON activity_log(job_id);
+CREATE INDEX messages_job ON messages(job_id);
+CREATE INDEX jobs_running ON jobs(connection_id) WHERE status = 'running';
+CREATE INDEX messages_streaming ON messages(conversation_id) WHERE status = 'streaming';
+CREATE INDEX messages_queued ON messages(conversation_id) WHERE status = 'queued';
+";
+
 const SCHEMA_PICTURES: &str = "
 ALTER TABLE activity_log ADD COLUMN images TEXT;
 ";
@@ -368,6 +376,10 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration {
         version: 14,
         sql: SCHEMA_ROOMS,
+    },
+    Migration {
+        version: 15,
+        sql: SCHEMA_LOOKUPS,
     },
 ];
 
@@ -534,8 +546,52 @@ pub fn pack(text: &str) -> Vec<u8> {
     zstd::encode_all(text.as_bytes(), RULES.zstd_level).unwrap_or_else(|_| text.as_bytes().to_vec())
 }
 
+static UNREADABLE: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+
+pub fn unreadable() -> i64 {
+    UNREADABLE.load(std::sync::atomic::Ordering::SeqCst)
+}
+
 pub fn unpack(bytes: &[u8]) -> String {
-    zstd::decode_all(bytes).map(|b| String::from_utf8_lossy(&b).to_string()).unwrap_or_default()
+    match zstd::decode_all(bytes) {
+        Ok(b) => String::from_utf8_lossy(&b).to_string(),
+        Err(_) => {
+            UNREADABLE.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            String::new()
+        }
+    }
+}
+
+pub fn checked(conn: &Connection) -> bool {
+    conn.query_row("PRAGMA quick_check", [], |r| r.get::<_, String>(0)).is_ok_and(|v| v == "ok")
+}
+
+pub fn backup_if_due(conn: &Connection, every_ms: i64) -> Result<Option<PathBuf>, DbError> {
+    let Some(path) = conn.path().filter(|p| !p.is_empty()).map(PathBuf::from) else {
+        return Ok(None);
+    };
+    let target = daily_backup(&path);
+    let age = std::fs::metadata(&target)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.elapsed().ok())
+        .map(|d| d.as_millis() as i64);
+    if age.is_some_and(|ms| ms < every_ms) {
+        return Ok(None);
+    }
+    let fresh = target.with_extension(format!("bak.new-{}", uuid::Uuid::new_v4().simple()));
+    private_file(&fresh)?;
+    let written = conn.execute("VACUUM INTO ?1", [fresh.to_string_lossy().to_string()]).map_err(DbError::from);
+    let placed = written.and_then(|_| std::fs::rename(&fresh, &target).map_err(DbError::from));
+    if placed.is_err() {
+        let _ = std::fs::remove_file(&fresh);
+    }
+    placed.map(|_| Some(target))
+}
+
+pub fn daily_backup(path: &Path) -> PathBuf {
+    let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+    path.with_file_name(format!("{name}.{DAILY_BACKUP}"))
 }
 
 fn bytes_in(path: &Path) -> i64 {
@@ -555,7 +611,7 @@ pub fn size(conn: &Connection, data_dir: &Path) -> i64 {
     let (wal, kept) = match &file {
         Some(file) => (
             bytes_in(Path::new(&format!("{}-wal", file.display()))),
-            backups(file).iter().map(|b| bytes_in(b)).sum(),
+            backups(file).iter().map(|b| bytes_in(b)).sum::<i64>() + bytes_in(&daily_backup(file)),
         ),
         None => (0, 0),
     };

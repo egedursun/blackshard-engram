@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { AlertTriangle, Archive, Check, Contact, Copy, Gauge, KeyRound, Loader2, Pencil, Timer, Trash2, UserRound, UserX, X } from "lucide-react";
 
 import { t } from "@/i18n";
@@ -7,6 +7,7 @@ import { formatBytes, formatDate, formatInteger, formatPercent, formatRelative }
 import { HighlightedCode } from "@/components/chat/highlighted-code";
 import type { ServeState } from "@/lib/use-serve";
 import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -184,33 +185,15 @@ function parseRate(text: string): number | null | undefined {
   return n >= 1 && n <= MAX_RATE ? n : undefined;
 }
 
-function Badge({ tone, icon, children, title }: { tone: "muted" | "warning" | "danger" | "brand"; icon: ReactNode; children: ReactNode; title?: string }) {
-  return (
-    <span
-      title={title}
-      className={cn(
-        "inline-flex h-5 shrink-0 items-center gap-1 rounded-full px-2 text-[11px] font-medium whitespace-nowrap ring-1 ring-inset",
-        tone === "muted" && "bg-foreground/[0.04] text-muted-foreground ring-border/70",
-        tone === "warning" && "bg-warning/10 text-warning ring-warning/30",
-        tone === "danger" && "bg-destructive/10 text-destructive ring-destructive/30",
-        tone === "brand" && "bg-brand-violet/10 text-brand-lavender ring-brand-violet/30",
-      )}
-    >
-      {icon}
-      {children}
-    </span>
-  );
-}
-
 function ExpiryBadge({ expiresAt: at }: { expiresAt: number | null }) {
   const L = t.chat.settings.server;
-  const icon = <Timer className="size-3" />;
-  if (at === null) return <Badge tone="muted" icon={icon}>{L.noExpiry}</Badge>;
+  const icon = <Timer />;
+  if (at === null) return <Badge size="sm" variant="outline" icon={icon}>{L.noExpiry}</Badge>;
   const left = at - Date.now();
-  if (left <= 0) return <Badge tone="danger" icon={icon}>{L.expired}</Badge>;
+  if (left <= 0) return <Badge size="sm" variant="destructive" icon={icon}>{L.expired}</Badge>;
   const label = left < DAY ? L.hoursLeft(Math.max(1, Math.ceil(left / 3_600_000))) : L.daysLeft(Math.ceil(left / DAY));
   return (
-    <Badge tone={left < 7 * DAY ? "warning" : "muted"} icon={icon} title={L.expiresOn(formatDate(at))}>
+    <Badge size="sm" variant={left < 7 * DAY ? "warning" : "outline"} icon={icon} title={L.expiresOn(formatDate(at))}>
       {label}
     </Badge>
   );
@@ -326,32 +309,31 @@ function KeyRow({ item, onRevoke, onSave, onForgetSpeaker, onKeep }: { item: Ser
           </p>
           <div className="flex flex-wrap items-center gap-1.5">
             <ExpiryBadge expiresAt={item.expiresAt} />
-            <Badge tone={item.rateLimit === null ? "muted" : "brand"} icon={<Gauge className="size-3" />}>
+            <Badge size="sm" variant={item.rateLimit === null ? "outline" : "violet"} icon={<Gauge />}>
               {item.rateLimit === null ? L.unlimited : L.limitBadge(formatInteger(item.rateLimit))}
             </Badge>
             {owner && (
-              <Badge tone="muted" icon={<Contact className="size-3" />} title={L.keyPersonHint}>
+              <Badge size="sm" variant="outline" icon={<Contact />} title={L.keyPersonHint}>
                 {L.keyPersonBadge(owner.name)}
               </Badge>
             )}
             {missing && (
-              <Badge tone="warning" icon={<UserX className="size-3" />} title={L.keyPersonMissingHint}>
+              <Badge size="sm" variant="warning" icon={<UserX />} title={L.keyPersonMissingHint}>
                 {L.keyPersonMissing}
               </Badge>
             )}
             {item.keep && (
-              <Badge tone="brand" icon={<Archive className="size-3" />} title={L.keepConversationsHint}>
+              <Badge size="sm" variant="violet" icon={<Archive />} title={L.keepConversationsHint}>
                 {L.keepBadge}
               </Badge>
             )}
             {item.speaker && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-success/10 py-0.5 pr-1 pl-2 text-[11px] font-medium text-success ring-1 ring-inset ring-success/25" title={L.keySpeakerHint}>
-                <UserRound className="size-3" />
+              <Badge size="sm" variant="success" icon={<UserRound />} title={L.keySpeakerHint} className="pr-1">
                 {L.keySpeaker(item.speaker)}
                 <button type="button" onClick={() => void forget.run(onForgetSpeaker)} disabled={forget.busy} aria-label={L.forgetSpeaker(item.speaker)} title={L.forgetSpeaker(item.speaker)} className="grid size-4 cursor-pointer place-items-center rounded-full outline-none transition-colors hover:bg-success/20 focus-visible:ring-2 focus-visible:ring-ring">
                   <X className="size-3" />
                 </button>
-              </span>
+              </Badge>
             )}
           </div>
           <InlineError message={forget.error} />

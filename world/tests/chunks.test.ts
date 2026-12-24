@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import config, { CHUNK_MAX } from "../vite.config";
+import config, { CHUNK_MAX, STARTUP_JS_MAX, startupFiles, startupProblems } from "../vite.config";
 
 const ROOT = join(__dirname, "..");
 
@@ -20,5 +20,25 @@ describe("the screen's code is split so no chunk is too big", () => {
     expect(buttons).toMatch(/lazy\(\(\) => import\("\.\/tasks"\)/);
     expect(buttons).toContain("<BlockSkeleton");
     expect(readFileSync(join(ROOT, "src/panel/conversation.tsx"), "utf8")).not.toMatch(/from "\.\/library"|from "\.\/tasks"/);
+  });
+
+  it("fails the build when the JavaScript loaded at startup grows past its budget, lazy chunks aside", () => {
+    const chunk = (fileName: string, bytes: number, imports: string[], extra: Partial<{ isEntry: boolean; moduleIds: string[] }> = {}) => ({ type: "chunk", fileName, code: "x".repeat(bytes), imports, isEntry: false, moduleIds: [], ...extra });
+    const bundle = {
+      "index.js": chunk("index.js", 10, ["three.js"], { isEntry: true, moduleIds: ["/w/src/main.ts"] }),
+      "three.js": chunk("three.js", 100, []),
+      "panel.js": chunk("panel.js", 50, ["react.js"], { moduleIds: ["/w/src/panel/index.tsx"] }),
+      "react.js": chunk("react.js", 40, []),
+      "library.js": chunk("library.js", 900, ["react.js"]),
+      "world.css": { type: "asset" },
+    };
+    expect(startupFiles(bundle).map((c) => c.fileName).sort()).toEqual(["index.js", "panel.js", "react.js", "three.js"]);
+    expect(startupProblems(bundle, 200, 120)).toEqual([]);
+    expect(startupProblems(bundle, 199, 120)).toEqual(["the screen loads 200 bytes of JavaScript at startup, above 199"]);
+    expect(startupProblems(bundle, 1000, 99)).toEqual(["three.js is 100 bytes, above 99"]);
+    expect(STARTUP_JS_MAX).toBeLessThanOrEqual(3 * 1024 * 1024);
+    const plugins = (config as unknown as { plugins: { name: string }[] }).plugins.flat();
+    expect(plugins.map((p) => p.name)).toContain("engram-world-startup-budget");
+    expect(readFileSync(join(ROOT, "src/scene/stage.ts"), "utf8")).toMatch(/renderer\.debug\.checkShaderErrors = import\.meta\.env\.DEV;/);
   });
 });

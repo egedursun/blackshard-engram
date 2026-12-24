@@ -786,3 +786,47 @@ async fn the_room_animations_carry_how_many_sit_at_the_table_and_who_is_lit() {
         "other animations leave the fields out"
     );
 }
+
+fn watchful() -> Rules {
+    Rules {
+        collective_wait_s: 1,
+        collective_retry_ms: 100,
+        ..rules()
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_collective_watch_comes_back_with_blackshard_while_the_same_screen_stays_open() {
+    let mut sc = scene(watchful()).await;
+    let c = written(&mut sc, CHAT).await;
+    eventually("the watch runs", || sc.w.app.mirror.watching(sc.world)).await;
+    sc.fake.silence_models(true);
+    eventually("the world closes with blackshard", || !sc.w.app.is_open(sc.world)).await;
+    eventually("the watch stops with the world", || !sc.w.app.mirror.watching(sc.world)).await;
+    sc.fake.silence_models(false);
+    eventually("the world opens again", || sc.w.app.is_open(sc.world)).await;
+    eventually("the watch is back without a new screen", || sc.w.app.mirror.watching(sc.world)).await;
+    tokio::time::sleep(std::time::Duration::from_millis(1_500)).await;
+    sc.fake.engram_reply(CHAT, "Dönüşte gelen cevap", None, Vec::new());
+    sc.fake.feed("resource.changed", Some(CHAT), json!({ "resource": "collective", "id": null }));
+    eventually("the reply arrives on the screen that never left", || engram_count(&sc, c) == 1).await;
+    sc.s.until("the screen is told", |v| v["event"]["type"] == "collective" && v["event"]["chat_id"] == CHAT)
+        .await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_busy_blackshard_feed_is_retried_and_the_collective_watch_keeps_going() {
+    let mut sc = scene(watchful()).await;
+    let c = written(&mut sc, CHAT).await;
+    eventually("the watch runs", || sc.w.app.mirror.watching(sc.world)).await;
+    sc.fake.fail_events(3);
+    eventually("the busy answers are retried", || {
+        sc.w.logs.all().matches("collective_watch_retry").count() >= 3
+    })
+    .await;
+    assert!(sc.w.app.mirror.watching(sc.world), "a 503 does not end the watch");
+    tokio::time::sleep(std::time::Duration::from_millis(1_500)).await;
+    sc.fake.engram_reply(CHAT, "Meşgulden sonra", None, Vec::new());
+    sc.fake.feed("resource.changed", Some(CHAT), json!({ "resource": "collective", "id": null }));
+    eventually("the reply still arrives", || engram_count(&sc, c) == 1).await;
+}

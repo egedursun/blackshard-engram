@@ -35,6 +35,24 @@ struct Parts {
     chat: crate::protocol::ChatState,
 }
 
+fn recover(conn: &Connection) -> rusqlite::Result<Vec<String>> {
+    conn.execute_batch("BEGIN")?;
+    let done = (|| {
+        store::unbody_running(conn)?;
+        let closed = store::close_world_jobs(conn)?;
+        crate::messages::recover(conn)?;
+        crate::activity::recover(conn)?;
+        Ok(closed)
+    })();
+    match done {
+        Ok(closed) => conn.execute_batch("COMMIT").map(|_| closed),
+        Err(e) => {
+            let _ = conn.execute_batch("ROLLBACK");
+            Err(e)
+        }
+    }
+}
+
 pub fn version_warning(theirs: Option<u64>, ours: u64) -> Option<Code> {
     theirs.filter(|p| *p != ours).map(|_| Code::HooksVersion)
 }
@@ -123,6 +141,7 @@ pub struct App {
     pending: Mutex<HashMap<String, Pending>>,
     sessions: Mutex<HashMap<String, Session>>,
     seen: Mutex<HashMap<String, Instant>>,
+    ended: Mutex<HashMap<String, (Code, Instant)>>,
     live: Mutex<HashMap<i64, Live>>,
     locks: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
     failures: Mutex<HashMap<IpAddr, VecDeque<Instant>>>,
@@ -160,11 +179,10 @@ impl App {
             .unwrap_or_else(|| std::env::temp_dir().join(format!("engram-world-{}", uuid::Uuid::new_v4().simple())));
         let sealed = store::any_sealed(&conn).map_err(|e| e.to_string())?;
         let sealer = Sealer::from_master(&vault.master_for(&data_dir, sealed.as_deref())?)?;
-        store::unbody_running(&conn).map_err(|e| e.to_string())?;
-        let closed = store::close_world_jobs(&conn).map_err(|e| e.to_string())?;
-        crate::messages::recover(&conn).map_err(|e| e.to_string())?;
+        let healthy = crate::db::checked(&conn);
+        log::write(log.as_ref(), "database_checked", &[("ok", Field::Num(i64::from(healthy)))]);
+        let closed = recover(&conn).map_err(|e| e.to_string())?;
         let admin = crate::setup::admin_secret(&data_dir).map(|t| digest(&t)).unwrap_or_else(|_| digest(&secret()));
-        crate::activity::recover(&conn).map_err(|e| e.to_string())?;
         crate::activity::reindex_missing(&conn).map_err(|e| e.to_string())?;
         let life_ids = crate::activity::next_life_id(&conn).map_err(|e| e.to_string())?;
         let profiles = crate::profile::Profiles::default();
@@ -203,6 +221,7 @@ impl App {
             pending: Mutex::new(HashMap::new()),
             sessions: Mutex::new(HashMap::new()),
             seen: Mutex::new(HashMap::new()),
+            ended: Mutex::new(HashMap::new()),
             live: Mutex::new(HashMap::new()),
             locks: Mutex::new(HashMap::new()),
             failures: Mutex::new(HashMap::new()),
@@ -449,11 +468,17 @@ impl App {
     pub fn limited(&self, ip: IpAddr) -> bool {
         let window = Duration::from_millis(self.rules.login_window_ms);
         let mut all = lock(&self.failures);
-        let seen = all.entry(ip).or_default();
-        while seen.front().is_some_and(|t| t.elapsed() >= window) {
-            seen.pop_front();
-        }
-        seen.len() >= self.rules.login_failures
+        all.retain(|_, seen| {
+            while seen.front().is_some_and(|t| t.elapsed() >= window) {
+                seen.pop_front();
+            }
+            !seen.is_empty()
+        });
+        all.get(&ip).is_some_and(|seen| seen.len() >= self.rules.login_failures)
+    }
+
+    pub fn failing_peers(&self) -> usize {
+        lock(&self.failures).len()
     }
 
     pub fn failed(&self, ip: IpAddr) {
@@ -506,6 +531,34 @@ impl App {
             }
         }
         lock(&self.sessions).get(token).cloned()
+    }
+
+    pub fn ended_reason(&self, token: &str) -> Option<Code> {
+        let keep = Duration::from_millis(self.rules.ended_reason_ms);
+        lock(&self.ended)
+            .get(&digest(token))
+            .filter(|(_, at)| at.elapsed() < keep)
+            .map(|(code, _)| *code)
+    }
+
+    pub fn remember_ended(&self, tokens: &[String], reason: Code) {
+        if tokens.is_empty() {
+            return;
+        }
+        let keep = Duration::from_millis(self.rules.ended_reason_ms);
+        let most = self.rules.ended_reasons_max;
+        let now = Instant::now();
+        let mut ended = lock(&self.ended);
+        ended.retain(|_, (_, at)| at.elapsed() < keep);
+        for token in tokens {
+            ended.insert(digest(token), (reason, now));
+        }
+        while ended.len() > most {
+            let Some(oldest) = ended.iter().min_by_key(|(_, (_, at))| *at).map(|(k, _)| k.clone()) else {
+                break;
+            };
+            ended.remove(&oldest);
+        }
     }
 
     pub fn session_count(&self) -> usize {
@@ -626,6 +679,7 @@ impl App {
                 name: String::new(),
                 open: false,
                 reason: None,
+                key_person: false,
             };
         };
         let grace = Duration::from_millis(self.rules.screen_grace_ms);
@@ -641,6 +695,7 @@ impl App {
         };
         WorldView {
             world_id,
+            key_person: row.person_id.is_some(),
             name: row.name,
             open: reason.is_none(),
             reason: reason.map(text),
@@ -807,17 +862,7 @@ impl App {
     }
 
     pub fn catch_up(&self, screen_id: u64) -> bool {
-        let behind = {
-            let mut live = lock(&self.live);
-            let mut behind = false;
-            for entry in live.values_mut() {
-                for screen in entry.screens.iter_mut().filter(|s| s.id == screen_id && s.behind) {
-                    behind = true;
-                    screen.behind = false;
-                }
-            }
-            behind
-        };
+        let behind = self.is_behind(screen_id);
         if behind {
             self.note("screen_caught_up", &[]);
             self.resend_snapshot(screen_id);
@@ -923,6 +968,7 @@ impl App {
             }
             gone
         };
+        self.remember_ended(&ended.iter().map(|(t, _)| t.clone()).collect::<Vec<_>>(), reason);
         let mut worlds: Vec<i64> = ended.iter().map(|(_, w)| *w).collect();
         worlds.sort();
         worlds.dedup();
@@ -942,6 +988,7 @@ impl App {
                     name: names.get(world).cloned().unwrap_or_default(),
                     open: false,
                     reason: Some(text(reason)),
+                    key_person: false,
                 };
                 let line = Self::envelope(entry.seq, ServerEvent::WorldState(view));
                 let before = entry.screens.len();
@@ -1073,7 +1120,7 @@ impl App {
         }
     }
 
-    pub fn answered(&self, connection_id: i64) {
+    pub fn answered(self: &Arc<Self>, connection_id: i64) {
         let revived = {
             let mut links = lock(&self.links);
             let Some(link) = links.get_mut(&connection_id) else { return };
@@ -1085,6 +1132,7 @@ impl App {
         if revived {
             self.note("blackshard_back", &[("connection", Field::Num(connection_id))]);
             self.broadcast_connection(connection_id);
+            self.mirror_connection(connection_id);
         }
     }
 
@@ -1205,6 +1253,32 @@ impl App {
                 ],
             );
         }
+    }
+
+    pub fn backup_daily(&self) -> bool {
+        match crate::db::backup_if_due(&self.db(), self.rules.backup_every_ms) {
+            Ok(Some(_)) => {
+                self.note("database_backed_up", &[]);
+                true
+            }
+            Ok(None) => false,
+            Err(_) => {
+                self.note("database_backup_failed", &[]);
+                false
+            }
+        }
+    }
+
+    pub fn close_silent_jobs(self: &Arc<Self>) -> usize {
+        let silent = store::silent_jobs(&self.db(), now_ms() - self.rules.hook_job_silent_ms).unwrap_or_default();
+        let mut closed = 0;
+        for job in silent.into_iter().filter(|j| self.pending(&j.id).is_none()) {
+            if self.finish_job(job.world_id, &job.id, "error", None, true).unwrap_or(false) {
+                closed += 1;
+                self.note("job_silent", &[("job", Field::Id(&job.id))]);
+            }
+        }
+        closed
     }
 
     pub fn prune_events(&self) -> usize {

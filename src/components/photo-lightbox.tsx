@@ -158,7 +158,7 @@ function StandaloneDetails({
           <Button variant="ghost" size="sm" onClick={() => setConfirming(false)} disabled={saving} autoFocus>
             {t.common.cancel}
           </Button>
-          <Button size="sm" onClick={() => void remove()} disabled={saving} className="bg-none bg-destructive-deep text-white shadow-none hover:bg-destructive-deep/90 hover:brightness-100">
+          <Button size="sm" variant="destructive-solid" onClick={() => void remove()} disabled={saving}>
             {saving && <Loader2 className="animate-spin" />} {t.common.delete}
           </Button>
         </div>

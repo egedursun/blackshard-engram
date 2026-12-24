@@ -6,15 +6,11 @@ import { api, type ChatMessage, type ChatToolBlock, type RoomView } from "@/lib/
 import { formatCredits } from "@/lib/format";
 import { displayName } from "@/lib/human-text";
 import { parseJson } from "@/components/chat/trace/tool-results";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { Avatar, photoSrc } from "@/components/ui/avatar";
-import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
-import { DeliveryNote, ReceivedFiles } from "@/pages/chat/talk/talk-parts";
-import { clock } from "@/pages/chat/helpers";
+import { DeliveryNote } from "@/pages/chat/talk/talk-parts";
 import { FaceStack, type RoomFace } from "@/pages/chat/room/room-parts";
 import { shortId } from "./shared";
-import { RatingPicker, rateable } from "./rating";
-import { DeliveryChip, OfferSlot } from "./offers";
+import { rateable } from "./rating";
+import { TranscriptDialog, type TranscriptEntry } from "./transcript-dialog";
 
 type OpenInput = { room_id?: unknown; add?: unknown; remove?: unknown };
 type AskInput = { room_id?: unknown; to?: unknown; message?: unknown; files?: unknown };
@@ -117,8 +113,6 @@ export function RoomFrame({ block, sessionId }: { block: ChatToolBlock; sessionI
   );
 }
 
-type Entry = { key: string; peer: string | null; text: string; at: number; message?: ChatMessage; to?: string[]; dropped?: boolean };
-
 function RoomDialog({ open, onClose, sessionId, view, spent }: { open: boolean; onClose: () => void; sessionId: string; view: RoomView; spent: number }) {
   const R = t.chat.talk.room.frame;
   const faces = facesOf(view);
@@ -134,76 +128,47 @@ function RoomDialog({ open, onClose, sessionId, view, spent }: { open: boolean; 
       void off.then((f) => f());
     };
   }, [open, sessionId]);
-  const entries = useMemo(() => {
-    const out: Entry[] = [];
-    for (const m of messages ?? []) {
+  const name = (id: string) => displayName(faces.get(id)?.name) || shortId(id);
+  const conversations = useMemo(() => new Map(view.people.map((p) => [p.conversation, p.peer])), [view.people]);
+  const entries = useMemo((): TranscriptEntry[] | null => {
+    if (messages === null) return null;
+    const out: TranscriptEntry[] = [];
+    const lastOf = new Map<string, string>();
+    for (const m of messages) {
       const origin = m.content.origin;
-      if (m.role === "user" && origin?.kind === "collective_reply" && origin.room === view.room.id) out.push({ key: m.id, peer: origin.peer, text: typeof m.content.text === "string" ? m.content.text : "", at: m.createdAt, message: m });
-      else if (m.role === "user" && origin?.kind === "collective_dropped" && origin.room === view.room.id) out.push({ key: m.id, peer: origin.peer, text: "", at: m.createdAt, dropped: true });
-      else if (m.role === "assistant")
+      if (m.role === "user" && origin?.kind === "collective_reply" && origin.room === view.room.id) {
+        const tracked = view.messages.find((x) => x.id === origin.message) ?? null;
+        out.push({ key: m.id, side: "reply", at: m.createdAt, text: typeof m.content.text === "string" ? m.content.text : "", peer: origin.peer, name: name(origin.peer), photo: faces.get(origin.peer)?.photo ?? null, files: m.content.attachments ?? [], offer: origin.offer?.offer_id, delivers: Boolean(origin.delivers), rate: rateable(tracked) ? tracked : null });
+        if (tracked) lastOf.set(tracked.id, m.id);
+      } else if (m.role === "user" && origin?.kind === "collective_offer" && conversations.has(origin.conversation)) {
+        out.push({ key: m.id, side: "offer", name: name(conversations.get(origin.conversation) as string), state: origin.state, cause: origin.cause ?? null });
+      } else if (m.role === "user" && origin?.kind === "collective_dropped" && origin.room === view.room.id) {
+        out.push({ key: m.id, side: "dropped", name: name(origin.peer) });
+      } else if (m.role === "assistant") {
         for (const b of m.content.blocks ?? []) {
           if (b.type !== "tool" || b.name !== "engram_room_ask" || b.status !== "done") continue;
           const result = (parseJson(b.result) ?? {}) as Result;
           const input = (b.input ?? {}) as AskInput;
-          if (result.room_id === view.room.id) out.push({ key: `${m.id}:${b.id}`, peer: null, text: typeof input.message === "string" ? input.message : "", at: m.createdAt, to: result.to ?? [] });
+          if (result.room_id !== view.room.id) continue;
+          const ids = Object.values(result.messages ?? {});
+          out.push({ key: `${m.id}:${b.id}`, side: "sent", at: m.createdAt, text: typeof input.message === "string" ? input.message : "", label: `${t.chat.talk.contact.agent} · ${t.chat.talk.room.toLine((result.to ?? []).map(name).join(", "))}`, fileNames: Array.isArray(input.files) ? input.files.filter((f): f is string => typeof f === "string") : [], tracked: view.messages.filter((x) => ids.includes(x.id)).map((x) => ({ message: x, name: name(x.peer) })) });
         }
+      }
     }
-    return out;
-  }, [messages, view.room.id]);
-  const name = (id: string) => displayName(faces.get(id)?.name) || shortId(id);
-  const tracked = (message: ChatMessage | undefined) => {
-    const origin = message?.content.origin;
-    return origin?.kind === "collective_reply" ? (view.messages.find((x) => x.id === origin.message) ?? null) : null;
-  };
+    const last = new Set(lastOf.values());
+    return out.map((e) => (e.side === "reply" && !last.has(e.key) ? { ...e, rate: null } : e));
+  }, [messages, view, conversations]);
+  const latest = useMemo(() => [...view.messages].sort((a, b) => b.createdAt - a.createdAt).find((m) => rateable(m)) ?? null, [view.messages]);
+  const present = view.people.filter((p) => !p.removed);
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-[720px]">
-        <div className="flex h-[min(640px,calc(100vh-6rem))] flex-col">
-          <div className="flex shrink-0 items-center gap-3 border-b border-border/70 px-6 py-4 pr-14">
-            <FaceStack ids={view.people.filter((p) => !p.removed).map((p) => p.peer)} faces={faces} size="size-8" />
-            <div className="min-w-0 flex-1">
-              <DialogTitle className="truncate">{R.title}</DialogTitle>
-              <DialogDescription className="mt-0.5 truncate text-[12px]">{[view.people.filter((p) => !p.removed).map((p) => `${p.name} (${p.names.join(", ")})`).join(" · "), spent > 0 ? R.spent(t.collective.credits(formatCredits(spent))) : null].filter(Boolean).join(" · ")}</DialogDescription>
-            </div>
-          </div>
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5 scrollbar-thin">
-            {messages === null ? (
-              <Delayed>
-                <ListSkeleton rows={4} lines={2} lead />
-              </Delayed>
-            ) : (
-              entries.map((e) =>
-                e.peer === null ? (
-                  <div key={e.key} className="ml-auto max-w-[85%] space-y-1">
-                    <p className="text-right text-[11px] text-muted-foreground">
-                      {t.chat.talk.contact.agent} · {t.chat.talk.room.toLine((e.to ?? []).map(name).join(", "))} · {clock(e.at)}
-                    </p>
-                    <div className="rounded-2xl rounded-br-md bg-brand-violet/[0.12] px-4 py-2.5 text-[14px] leading-[1.65] whitespace-pre-wrap text-foreground ring-1 ring-inset ring-brand-violet/25 [overflow-wrap:anywhere]">{e.text}</div>
-                  </div>
-                ) : e.dropped ? (
-                  <p key={e.key} className="text-center text-[11.5px] text-warning">
-                    {t.chat.talk.originDropped(name(e.peer))}
-                  </p>
-                ) : (
-                  <div key={e.key} className="flex max-w-[85%] gap-2.5">
-                    <Avatar seed={e.peer} name={name(e.peer)} src={photoSrc(faces.get(e.peer)?.photo)} className="mt-0.5 size-7 rounded-full text-[11px]" />
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <p className="text-[11px] text-muted-foreground">
-                        {name(e.peer)} · {clock(e.at)}
-                      </p>
-                      {e.message?.content.origin?.kind === "collective_reply" && e.message.content.origin.delivers && <DeliveryChip />}
-                      {(e.message?.content.attachments ?? []).length > 0 && <ReceivedFiles items={e.message?.content.attachments ?? []} at={e.at} />}
-                      {e.text && e.text !== "…" && <div className="rounded-2xl rounded-tl-md bg-card/70 px-4 py-2.5 text-[14px] leading-[1.65] whitespace-pre-wrap text-foreground ring-1 ring-inset ring-border/70 [overflow-wrap:anywhere]">{e.text}</div>}
-                      {e.message?.content.origin?.kind === "collective_reply" && e.message.content.origin.offer && <OfferSlot id={e.message.content.origin.offer.offer_id} />}
-                      {rateable(tracked(e.message)) && <RatingPicker message={tracked(e.message)!} side="caller" />}
-                    </div>
-                  </div>
-                ),
-              )
-            )}
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
+    <TranscriptDialog
+      open={open}
+      onClose={onClose}
+      avatar={<FaceStack ids={present.map((p) => p.peer)} faces={faces} size="size-8" />}
+      title={R.title}
+      description={[present.map((p) => `${p.name} (${p.names.join(", ")})`).join(" · "), spent > 0 ? R.spent(t.collective.credits(formatCredits(spent))) : null].filter(Boolean).join(" · ")}
+      latest={latest}
+      entries={entries}
+    />
   );
 }

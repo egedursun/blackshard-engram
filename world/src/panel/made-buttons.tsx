@@ -24,6 +24,26 @@ export function DialogPending({ title, onClose }: { title: string; onClose: () =
   );
 }
 
+export function LibraryHost({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const tr = useTr();
+  if (!open) return null;
+  return (
+    <Suspense fallback={<DialogPending title={tr("libraryButton")} onClose={onClose} />}>
+      <LibraryDialog open onClose={onClose} />
+    </Suspense>
+  );
+}
+
+export function TasksHost({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const tr = useTr();
+  if (!open) return null;
+  return (
+    <Suspense fallback={<DialogPending title={tr("tasksTitle")} onClose={onClose} />}>
+      <TasksDialog onClose={onClose} />
+    </Suspense>
+  );
+}
+
 export function LibraryButton() {
   const tr = useTr();
   const [open, setOpen] = useState(false);
@@ -49,11 +69,16 @@ export function TasksButton() {
       <IconButton label={tr("tasksTitle")} onClick={() => setOpen(true)} active={open} className="size-8">
         <ListChecks className="size-4" aria-hidden="true" />
       </IconButton>
-      {open && (
-        <Suspense fallback={<DialogPending title={tr("tasksTitle")} onClose={() => setOpen(false)} />}>
-          <TasksDialog onClose={() => setOpen(false)} />
-        </Suspense>
-      )}
+      {open && <TasksOpen onClose={() => setOpen(false)} />}
     </>
+  );
+}
+
+export function TasksOpen({ onClose }: { onClose: () => void }) {
+  const tr = useTr();
+  return (
+    <Suspense fallback={<DialogPending title={tr("tasksTitle")} onClose={onClose} />}>
+      <TasksDialog onClose={onClose} />
+    </Suspense>
   );
 }

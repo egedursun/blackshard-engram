@@ -106,7 +106,7 @@ pub async fn transcribe(
         .await;
     let Ok(response) = sent else { return failure(Code::Unreachable) };
     let status = response.status().as_u16();
-    let answer: Value = response.json().await.unwrap_or(Value::Null);
+    let answer: Value = crate::blackshard::json_of(response, app.rules.upstream_json_bytes).await.unwrap_or(Value::Null);
     if !(200..300).contains(&status) {
         return failure(refusal(status, &answer));
     }

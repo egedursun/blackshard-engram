@@ -245,7 +245,7 @@ describe("settings", () => {
 
   it("moves a connection that has worlds, sends the key saved for it on the first key_needed by itself, and asks for one when none is saved", async () => {
     const stored = new Map<number, string>([[7, "bsk_kayitli"]]);
-    const keys = { read: vi.fn(async (id: number) => stored.get(id) ?? null), store: vi.fn(async () => {}), clear: vi.fn(async () => {}) };
+    const keys = { place: "keychain" as const, read: vi.fn(async (id: number) => stored.get(id) ?? null), store: vi.fn(async () => {}), clear: vi.fn(async () => {}) };
     const r = await rig({ signed: false, setup: { ...SETUP, connections: [{ connection_id: 7, name: "Ev", base_url: "http://127.0.0.1:7731", created_at: 1, worlds: 2, engram: null }] }, deps: { keys } });
     r.api.checks.mockResolvedValue({ connection_id: 7, api: "failed", api_detail: "unreachable", blackshard_mcp: "unknown", mcp: "ok", mcp_refused: false, hooks: "ok", hook_state: "linked", hook_protocol: 1, blackshard_hook_protocol: 1, person: "ok", keys: 1, keys_refused: false });
     fireEvent.click(screen.getByRole("button", { name: /Bağlantıları yönet/ }));
@@ -336,6 +336,7 @@ describe("a key that may be fine at the wrong address", () => {
     let open!: () => void;
     const gate = new Promise<void>((resolve) => (open = resolve));
     const keys = {
+      place: "keychain" as const,
       read: vi.fn(async () => {
         await gate;
         return "bsk_kayitli";
@@ -345,11 +346,12 @@ describe("a key that may be fine at the wrong address", () => {
     };
     localStorage.setItem("engram-world-connection", "7");
     const r = await rig({ signed: false, setup: { ...SETUP, connections: [{ connection_id: 7, name: "Ev", base_url: "http://127.0.0.1:7731", created_at: 1, worlds: 1, engram: null }] }, deps: { keys } });
-    r.api.login.mockRejectedValueOnce(new ApiError(401, text("key_other_profile", "Bu adresteki BlackShard bu bağlantının profili olmayabilir.")));
+    r.api.login.mockRejectedValueOnce(new ApiError(401, text("key_other_profile", "Bu adresteki BlackShard anahtarı tanımıyor; adres artık başka bir profile ait olabilir.")));
     open();
     r.api.checks.mockResolvedValue({ connection_id: 7, api: "ok", api_detail: "on", blackshard_mcp: "on", mcp: "ok", mcp_refused: false, hooks: "ok", hook_state: "linked", hook_protocol: 1, blackshard_hook_protocol: 1, person: "failed", keys: 1, keys_refused: true });
     await settle();
-    expect(r.$("[data-login-error]")!.textContent).toBe("Bu adresteki BlackShard bu bağlantının profili olmayabilir.");
+    expect(r.$("[data-login-error]")!.textContent).toBe("Bu adresteki BlackShard anahtarı tanımıyor; adres artık başka bir profile ait olabilir.");
+    fireEvent.click(screen.getByRole("button", { name: "Nasıl düzeltirim?" }));
     expect(r.$("[data-login-fix]")!.textContent).toContain("Evren ayarları → Sunucu ve bağlantılar'da bu bağlantıyı düzenleyip");
     expect(keys.clear).not.toHaveBeenCalled();
     expect(await screen.findByRole("button", { name: /Kayıtlı anahtarla yeniden gir/ })).not.toBeNull();
