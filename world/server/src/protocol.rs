@@ -541,6 +541,7 @@ pub enum ServerEvent {
     ActivityState(ActivityView),
     RobotState(RobotState),
     Capsule(Capsule),
+    Step(ActivityRecord),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]

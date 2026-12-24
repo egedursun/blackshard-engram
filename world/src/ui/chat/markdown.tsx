@@ -7,6 +7,7 @@ import { cn } from "../utils";
 import { CodeBlock } from "./code-block";
 import { DrawingCard, FileCard, SongCard } from "./media";
 import { fileOf, safeLink, type FileRef } from "./files";
+import { CitationLink, sourceKey, useCitation, useCites } from "./sources";
 
 const REMARK_PLUGINS = [remarkGfm];
 
@@ -23,6 +24,16 @@ function ExternalLink({ href, children }: { href: string; children: ReactNode })
     <a href={href} target="_blank" rel="noopener noreferrer nofollow" title={href} className="cursor-pointer text-brand-cyan underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none">
       {children}
     </a>
+  );
+}
+
+function WebLink({ href, children }: { href: string; children: ReactNode }) {
+  const cited = useCitation(href);
+  if (cited === undefined) return <ExternalLink href={href}>{children}</ExternalLink>;
+  return (
+    <CitationLink href={href} title={cited}>
+      {children}
+    </CitationLink>
   );
 }
 
@@ -63,7 +74,7 @@ const components: Components = {
     const target = safeLink(href);
     if (!target) return <span className="text-foreground/90">{children}</span>;
     if (target.startsWith("/api/files/")) return <FileLink href={target} label={textOf(children)} image={false} />;
-    return <ExternalLink href={target}>{children}</ExternalLink>;
+    return <WebLink href={target}>{children}</WebLink>;
   },
   img: ({ src, alt }) => <Img src={src} alt={alt} />,
   ul: ({ children }) => <ul className="my-2.5 list-disc space-y-1 pl-5 marker:text-muted-foreground">{children}</ul>,
@@ -90,6 +101,13 @@ const components: Components = {
 };
 
 const NO_FILES: readonly FileRef[] = [];
+
+const WRAPPED = /[ \t]?\(\s*(\[[^\]\n]+\]\((https?:\/\/[^)\s]+)\))\s*\)/g;
+
+export function unwrapCitations(text: string, cites: ReadonlyMap<string, string>): string {
+  if (!cites.size) return text;
+  return text.replace(WRAPPED, (whole, link: string, url: string) => (cites.has(sourceKey(url)) ? `${/^[ \t]/.test(whole) ? " " : ""}${link}` : whole));
+}
 
 export function splitBlocks(text: string): string[] {
   const blocks: string[] = [];
@@ -149,7 +167,9 @@ const Block = memo(function Block({ text }: { text: string }) {
 });
 
 export const Markdown = memo(function Markdown({ text, files = NO_FILES, className, children }: { text: string; files?: readonly FileRef[]; className?: string; children?: ReactNode }) {
-  const blocks = useMemo(() => splitBlocks(text), [text]);
+  const cites = useCites();
+  const shown = useMemo(() => unwrapCitations(text, cites), [text, cites]);
+  const blocks = useMemo(() => splitBlocks(shown), [shown]);
   return (
     <Files.Provider value={files}>
       <div data-selectable className={cn("text-[14.5px] leading-[1.7] text-foreground/90 [overflow-wrap:anywhere] [&>*:first-child]:mt-0 [&>*:last-child]:mb-0", className)}>

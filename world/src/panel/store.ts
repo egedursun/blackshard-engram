@@ -1,4 +1,4 @@
-import type { ApprovalView, ChatState, ConnectionView, ConversationView, Limits, MessageView, PreviewView, ServerEnvelope, Sort, Text, WorldView } from "../protocol";
+import type { ActivityRecord, ApprovalView, ChatState, ConnectionView, ConversationView, Limits, MessageView, PreviewView, ServerEnvelope, Sort, Text, WorldView } from "../protocol";
 import type { SocketState } from "./client";
 
 export type Phase = "checking" | "login" | "open" | "missing";
@@ -26,6 +26,7 @@ export type State = {
   loginError: Text | null;
   unread: number;
   seenUnread: Map<number, boolean>;
+  steps: Map<string, ActivityRecord[]>;
 };
 
 export const NO_LIMITS: Limits = { attachments_max: 0, attachments_total_bytes: 0 };
@@ -54,7 +55,19 @@ export function fresh(): State {
     loginError: null,
     unread: 0,
     seenUnread: new Map(),
+    steps: new Map(),
   };
+}
+
+export const STEP_JOBS = 200;
+
+export function upsertStep(s: State, r: ActivityRecord): void {
+  if (!r.job_id) return;
+  const list = s.steps.get(r.job_id) ?? [];
+  const at = list.findIndex((x) => x.id === r.id);
+  const next = at >= 0 ? list.map((x, i) => (i === at ? r : x)) : [...list, r].sort((a, b) => a.started_at - b.started_at || a.id - b.id);
+  s.steps = new Map(s.steps).set(r.job_id, next);
+  if (s.steps.size > STEP_JOBS) s.steps.delete(s.steps.keys().next().value!);
 }
 
 const FINAL = new Set(["done", "silent", "partial", "error"]);
@@ -88,7 +101,7 @@ export type Effects = {
   signOut?: Text | null;
   notify?: { kind: "approval" | "wrote"; body: string; conversation?: number };
   read?: number;
-  changed: Set<"status" | "list" | "messages" | "chat" | "approvals" | "notice">;
+  changed: Set<"status" | "list" | "messages" | "chat" | "approvals" | "notice" | "steps">;
 };
 
 const approvalKey = (a: ApprovalView) => `${a.job_id}/${a.call_id ?? a.tool}`;
@@ -214,6 +227,13 @@ export function apply(s: State, env: ServerEnvelope, hidden: boolean): Effects {
         s.messages = s.messages.map((x, i) => (i === at ? { ...m, text: m.text + e.text, error: null } : x));
         fx.changed.add("messages");
       }
+      break;
+    }
+    case "step": {
+      const { type, ...r } = e;
+      void type;
+      upsertStep(s, r);
+      fx.changed.add("steps");
       break;
     }
     case "refused":

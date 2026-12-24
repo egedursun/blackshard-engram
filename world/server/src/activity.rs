@@ -526,6 +526,15 @@ pub fn record(conn: &Connection, world_id: i64, id: i64) -> Sql<Option<ActivityR
     .optional()
 }
 
+pub fn call_record(conn: &Connection, job_id: &str, call_id: &str, preview: usize) -> Sql<Option<(i64, ActivityRecord)>> {
+    conn.query_row(
+        &format!("SELECT {RECORD_COLUMNS}, a.world_id FROM activity_log a WHERE a.job_id = ?1 AND a.call_id = ?2"),
+        params![job_id, call_id],
+        |r| Ok((r.get(13)?, record_of(r, Some(preview))?)),
+    )
+    .optional()
+}
+
 pub fn delete_all(conn: &Connection, world_id: i64) -> Sql<i64> {
     conn.execute(
         "DELETE FROM activity_fts WHERE rowid IN (SELECT id FROM activity_log WHERE world_id = ?1)",

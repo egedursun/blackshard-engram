@@ -108,6 +108,7 @@ const en = {
     empty: "Nothing",
     items: (n: number) => (n === 1 ? "1 item" : `${n} items`),
   },
+  sources: { title: (n: number) => (n === 1 ? "1 source" : `${n} sources`), newTab: "(opens in a new tab)" },
   artifacts: {
     kinds: { document: "Document", code: "Code", html: "Web page", svg: "Vector image", slides: "Slides", sheet: "Sheet" } as Record<string, string>,
     lines: (n: number) => (n === 1 ? "1 line" : `${n} lines`),
@@ -245,6 +246,7 @@ const tr: typeof en = {
     empty: "Boş",
     items: (n: number) => `${n} öge`,
   },
+  sources: { title: (n: number) => `${n} kaynak`, newTab: "(yeni sekmede açılır)" },
   artifacts: {
     kinds: { document: "Belge", code: "Kod", html: "Web sayfası", svg: "Vektör görsel", slides: "Sunum", sheet: "Tablo" } as Record<string, string>,
     lines: (n: number) => `${n} satır`,
