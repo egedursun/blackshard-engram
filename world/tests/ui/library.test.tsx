@@ -49,6 +49,7 @@ function stub(over: Partial<Stub> = {}): Stub {
       }
       const forgot = url.pathname.match(/^\/api\/made\/([^/]+)\/forget$/);
       if (forgot) {
+        if (s.fail.has("forget")) return json({ error: { code: "storage", tr: "Kayıt yazılamadı", en: "Couldn't write" } }, 500);
         s.lists.written = (s.lists.written ?? []).filter((w) => (w as { id: string }).id !== forgot[1]);
         return json({ forgotten: true });
       }
@@ -248,6 +249,26 @@ describe("the library of everything the agent made", () => {
     expect(s.calls).toContain("/api/made/w1/forget");
     expect(dialog.querySelectorAll("[data-library-row=written]").length).toBe(0);
     expect(within(dialog).getByRole("radio", { name: /Dosyaları/ }).textContent).toBe("Dosyaları0");
+  });
+
+  it("keeps the forget dialog open with the reason when taking a file off the list fails", async () => {
+    const s = stub();
+    s.fail.add("forget");
+    const { dialog } = await open();
+    await act(async () => fireEvent.click(within(dialog).getByRole("radio", { name: /Dosyaları/ })));
+    const row = dialog.querySelector("[data-library-row=written]") as HTMLElement;
+    await act(async () => fireEvent.click(within(row).getByRole("button", { name: "Listeden kaldır: rapor.md" })));
+    await act(async () => fireEvent.click(document.querySelector("[data-written-forget-confirm]")!));
+    await settle();
+    const confirm = document.querySelector("[data-written-forget-dialog]") as HTMLElement;
+    expect(confirm).not.toBeNull();
+    expect(within(confirm).getByRole("alert").textContent).toContain("Kayıt yazılamadı");
+    expect(dialog.querySelectorAll("[data-library-row=written]").length).toBe(1);
+    s.fail.delete("forget");
+    await act(async () => fireEvent.click(document.querySelector("[data-written-forget-confirm]")!));
+    await settle();
+    expect(document.querySelector("[data-written-forget-dialog]")).toBeNull();
+    expect(dialog.querySelectorAll("[data-library-row=written]").length).toBe(0);
   });
 
   it("lets the world's own writing be edited and deleted from the library", async () => {

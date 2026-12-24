@@ -1,4 +1,4 @@
-import type { Alerts, AttachmentView, ConnectionChoice, ConversationView, MessageView, ScreenMessage, ServerEnvelope, SetupView, Sort, Text } from "../protocol";
+import type { Alerts, AttachmentView, ConnectionChoice, MessageView, ScreenMessage, ServerEnvelope, SetupView, Sort, Text } from "../protocol";
 import { humanTool } from "../presence/human";
 import type { ToastItem, ToastTone } from "../ui/toast";
 import { character } from "../settings/character";
@@ -16,7 +16,6 @@ const RECOUNT_MS = 300;
 export const SEARCH_DEBOUNCE_MS = 250;
 export const OFFLINE_RETRY_MS = [2_000, 5_000, 10_000, 20_000, 30_000];
 export const LANG_KEY = "engram-world-lang";
-export const UNDO_MS = 6_000;
 export const TOAST_MS = 4_000;
 export const SENDING_MS = 10_000;
 export const GROUP_MS = 5 * 60_000;
@@ -61,6 +60,7 @@ export type Ui = {
   listError: Text | null;
   searching: boolean;
   renaming: number | null;
+  removing: number | null;
   settingsOpen: boolean;
   activityOpen: boolean;
   settingsTab: string | null;
@@ -163,7 +163,6 @@ export class PanelController {
   private queuedIdsCache: number[] = [];
   private rowsCache: { from: number[]; rows: Row[] } = { from: [], rows: [] };
   private nextToast = 1;
-  private removals = new Map<number, { timer: ReturnType<typeof setTimeout>; conv: ConversationView }>();
   private sendingTimer: ReturnType<typeof setTimeout> | null = null;
   private recountTimer: ReturnType<typeof setTimeout> | null = null;
   private composer: HTMLTextAreaElement | null = null;
@@ -189,6 +188,7 @@ export class PanelController {
       listError: null,
       searching: false,
       renaming: null,
+      removing: null,
       settingsOpen: false,
       activityOpen: false,
       settingsTab: null,
@@ -210,7 +210,6 @@ export class PanelController {
       this.say({ type: "visibility", visible: !this.doc.hidden });
       if (!this.doc.hidden && this.state.selected !== null) this.markRead(this.state.selected);
     });
-    this.doc.defaultView?.addEventListener("pagehide", () => this.flushRemovals());
   }
 
   subscribe = (listener: () => void): (() => void) => {
@@ -339,7 +338,6 @@ export class PanelController {
   }
 
   dispose(): void {
-    this.flushRemovals();
     if (this.sendingTimer) clearTimeout(this.sendingTimer);
     if (this.recountTimer) clearTimeout(this.recountTimer);
     this.clearOffline();
@@ -385,12 +383,10 @@ export class PanelController {
     Object.assign(this.state, fresh(), { phase, socket });
     this.chosen = false;
     this.snapshots = 0;
-    for (const r of this.removals.values()) clearTimeout(r.timer);
-    this.removals.clear();
     if (this.sendingTimer) clearTimeout(this.sendingTimer);
     this.sendingTimer = null;
     this.clearDrafts();
-    this.ui = { ...this.ui, activityOpen: false, pending: [], draft: "", renaming: null, listReady: false, listError: null, searching: false, loadingMessages: false, messagesFailed: false, toasts: [], sending: false, speaker: null, keyPerson: false, editingSpeaker: false };
+    this.ui = { ...this.ui, activityOpen: false, pending: [], draft: "", renaming: null, removing: null, listReady: false, listError: null, searching: false, loadingMessages: false, messagesFailed: false, toasts: [], sending: false, speaker: null, keyPerson: false, editingSpeaker: false };
     forgetPreviews();
   }
 
@@ -404,10 +400,8 @@ export class PanelController {
     s.olderOffset = null;
     s.waitingFresh = false;
     this.chosen = false;
-    for (const r of this.removals.values()) clearTimeout(r.timer);
-    this.removals.clear();
     this.clearDrafts();
-    this.ui = { ...this.ui, renaming: null, listReady: false, pending: [], draft: "" };
+    this.ui = { ...this.ui, renaming: null, removing: null, listReady: false, pending: [], draft: "" };
   }
 
   private async resync(): Promise<void> {
@@ -580,10 +574,9 @@ export class PanelController {
       }
       if (e.type === "conversation" || e.type === "conversation_gone" || e.type === "messages_removed" || (e.type === "message" && e.role !== "person" && e.status !== "streaming" && e.status !== "queued")) this.recount();
       if (e.type === "conversation_gone") {
-        this.removals.delete(e.conversation_id);
         this.dropDraft(e.conversation_id);
+        if (this.ui.removing === e.conversation_id) this.ui = { ...this.ui, removing: null };
       }
-      if (e.type === "conversation" && this.removals.has(e.conversation_id)) this.state.conversations = this.state.conversations.filter((x) => x.conversation_id !== e.conversation_id);
       if (fx.changed.size) changed = true;
     }
     if (changed) this.emit();
@@ -832,73 +825,32 @@ export class PanelController {
   }
 
   askRemove(id: number | null): void {
-    if (id !== null) this.remove(id);
+    if (id !== null && this.state.conversations.some((c) => c.conversation_id === id)) this.patch({ removing: id });
   }
 
-  remove(id: number): void {
+  cancelRemove(): void {
+    this.patch({ removing: null });
+  }
+
+  async remove(id: number): Promise<void> {
     const s = this.state;
     const at = s.conversations.findIndex((c) => c.conversation_id === id);
-    if (at < 0 || this.removals.has(id)) return;
-    const conv = s.conversations[at];
-    const wasSelected = s.selected === id;
-    s.conversations = s.conversations.filter((c) => c.conversation_id !== id);
-    s.total = Math.max(0, s.total - 1);
-    const timer = setTimeout(() => void this.commitRemoval(id), UNDO_MS);
-    this.removals.set(id, { timer, conv });
-    if (wasSelected) {
-      const next = s.conversations[Math.min(at, s.conversations.length - 1)];
-      void this.select(next ? next.conversation_id : null);
-    }
-    this.toast({
-      title: this.tr("removedTitle", { title: conv.title || this.tr("fresh") }),
-      body: conv.engram ? `${this.tr("removedNote")} ${this.tr("removedEngram")}` : this.tr("removedNote"),
-      ttl: UNDO_MS,
-      action: { label: this.tr("undo"), run: () => this.undoRemove(id, wasSelected) },
-    });
-    this.emit();
-  }
-
-  undoRemove(id: number, reselect = false): void {
-    const pending = this.removals.get(id);
-    if (!pending) return;
-    clearTimeout(pending.timer);
-    this.removals.delete(id);
-    const s = this.state;
-    if (!s.conversations.some((c) => c.conversation_id === id)) {
-      const sign = s.sort === "newest" ? -1 : 1;
-      s.conversations = [...s.conversations, pending.conv].sort((a, b) => sign * (a.updated_at - b.updated_at) || sign * (a.conversation_id - b.conversation_id));
-      s.total += 1;
-    }
-    if (reselect) void this.select(id);
-    this.emit();
-  }
-
-  private async commitRemoval(id: number): Promise<void> {
-    const pending = this.removals.get(id);
-    if (!pending) return;
-    this.removals.delete(id);
     try {
       await this.deps.api.remove(id);
-      this.dropDraft(id);
     } catch (e) {
-      const s = this.state;
-      if (!s.conversations.some((c) => c.conversation_id === id)) {
-        s.conversations = [pending.conv, ...s.conversations];
-        s.total += 1;
-      }
-      this.fail(e);
+      if (e instanceof ApiError && e.status === 401) void this.toLogin(e.text);
+      throw e;
     }
-  }
-
-  flushRemovals(): void {
-    for (const [id, pending] of [...this.removals]) {
-      clearTimeout(pending.timer);
-      void this.commitRemoval(id);
+    this.dropDraft(id);
+    if (s.conversations.some((c) => c.conversation_id === id)) {
+      s.conversations = s.conversations.filter((c) => c.conversation_id !== id);
+      s.total = Math.max(0, s.total - 1);
     }
-  }
-
-  pendingRemoval(id: number): boolean {
-    return this.removals.has(id);
+    if (s.selected === id) {
+      const next = s.conversations[Math.min(Math.max(at, 0), s.conversations.length - 1)];
+      void this.select(next ? next.conversation_id : null);
+    }
+    this.patch({ removing: null });
   }
 
   dismissNotice(): void {

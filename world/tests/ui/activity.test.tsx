@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ActivityPage, ActivityRecord } from "../../src/protocol";
 import { shownInput } from "../../src/panel/activity";
-import { rig, settle, snapshot } from "./rig";
+import { ApiError, rig, settle, snapshot, text } from "./rig";
 
 const rec = (id: number, over: Partial<ActivityRecord> = {}): ActivityRecord => ({
   id,
@@ -142,6 +142,24 @@ describe("the activity log window", () => {
     await settle();
     expect(r.api.clearActivity).toHaveBeenCalled();
     expect(document.querySelector("[data-toast]")!.textContent).toContain("12 kayıt silindi");
+  });
+
+  it("keeps the clear dialog open with the reason when clearing the log fails", async () => {
+    const { r, win } = await opened(pageOf([]));
+    fireEvent.keyDown(within(win).getByRole("button", { name: "Diğer işlemler" }), { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Kaydı sil/ }));
+    const ask = await screen.findByRole("alertdialog");
+    r.api.clearActivity.mockRejectedValueOnce(new ApiError(500, text("storage", "Kayıt yazılamadı.")));
+    fireEvent.click(within(ask).getByRole("button", { name: "Kaydı sil" }));
+    await settle();
+    expect(screen.getByRole("alertdialog")).toBe(ask);
+    expect(within(ask).getByRole("alert").textContent).toBe("Kayıt yazılamadı.");
+    expect(document.querySelector("[data-toast]")).toBeNull();
+    r.api.clearActivity.mockResolvedValueOnce({ deleted: 3 });
+    fireEvent.click(within(ask).getByRole("button", { name: "Kaydı sil" }));
+    await settle();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(document.querySelector("[data-toast]")!.textContent).toContain("3 kayıt silindi");
   });
 
   it("closes with Escape and keeps every life setting in the one settings dialog", async () => {

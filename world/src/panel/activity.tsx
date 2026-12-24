@@ -53,7 +53,7 @@ import {
 } from "lucide-react";
 
 import type { ActivityPage, ActivityRecord } from "../protocol";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
+import { ConfirmAction } from "../ui/confirm-action";
 import { CodeBlock } from "../ui/chat/code-block";
 import { IconButton } from "../ui/chat/controls";
 import { Markdown } from "../ui/chat/markdown";
@@ -627,7 +627,6 @@ function Activity({ onClose }: { onClose: () => void }) {
   const [record, setRecord] = useState<ActivityRecord | null>(null);
   const [recordError, setRecordError] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
   const [layer, setLayer] = useState<HTMLElement | null>(null);
   const [split, setSplit] = useState(() => storedSplit(c.doc));
   const [preset, setPreset] = useState<Preset | null>(null);
@@ -774,17 +773,11 @@ function Activity({ onClose }: { onClose: () => void }) {
   };
 
   const clear = async () => {
-    setAsking(false);
-    try {
-      const done = await c.api.clearActivity();
-      setNote(null);
-      c.toast({ tone: "success", title: say("removed2", lang), body: `${done.deleted} ${say("removed", lang)}` });
-      setChosen(null);
-      setRecord(null);
-      await load(filters);
-    } catch (e) {
-      setNote(errorText(e, lang));
-    }
+    const done = await c.api.clearActivity();
+    c.toast({ tone: "success", title: say("removed2", lang), body: `${done.deleted} ${say("removed", lang)}` });
+    setChosen(null);
+    setRecord(null);
+    void load(filters);
   };
 
   const ui = useUi();
@@ -876,11 +869,6 @@ function Activity({ onClose }: { onClose: () => void }) {
             </IconButton>
           </div>
         </div>
-        {note && (
-          <p role="status" className="border-b border-border/60 bg-success/[0.06] px-6 py-2 text-[12.5px] text-success">
-            {note}
-          </p>
-        )}
         <div className="flex min-h-0 flex-1 flex-col p-4">
           <MasterDetail
             className="min-h-0 flex-1"
@@ -956,18 +944,13 @@ function Activity({ onClose }: { onClose: () => void }) {
             }
           />
         </div>
-        <AlertDialog open={asking} onOpenChange={setAsking}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{say("remove", lang)}</AlertDialogTitle>
-              <AlertDialogDescription>{say("removeAsk", lang)}</AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>{t(lang, "cancel")}</AlertDialogCancel>
-              <AlertDialogAction onClick={() => void clear()}>{say("remove", lang)}</AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <ConfirmAction
+          open={asking}
+          copy={{ title: say("remove", lang), body: say("removeAsk", lang), action: say("remove", lang), cancel: t(lang, "cancel"), content: { "data-activity-clear-dialog": true }, confirm: { "data-activity-clear-confirm": true } }}
+          run={clear}
+          failure={(e) => errorText(e, lang)}
+          onClose={() => setAsking(false)}
+        />
       </FloatingLayerContext.Provider>
     </section>
   );

@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Copy, ExternalLink, FileText, Folder, Library, ListX, Loader2, MessageSquare, X } from "lucide-react";
 
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 export { LibraryButton } from "./made-buttons";
 
 import { Button } from "../ui/button";
-import { InlineError } from "../ui/inline-error";
+import { ConfirmAction } from "../ui/confirm-action";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog";
 import { useUi } from "../ui/i18n";
 import { LoadError, LoadNotice } from "../ui/load-error";
@@ -481,27 +480,13 @@ function WrittenRow({ item, onForgot }: { item: MadeWritten; onForgot: () => voi
   const w = useWords();
   const lang = useLangCode();
   const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const Icon = item.folder ? Folder : FileText;
   const facts: [string, string][] = [[w.where, item.path]];
   if (!item.missing && !item.folder) facts.push([w.sizeLabel, bytesText(item.bytes, lang)]);
   if (item.updated_at) facts.push([w.updated, relative(lang, item.updated_at)]);
-  const forget = () => {
-    setBusy(true);
-    setError(null);
-    controls.forget(item.id).then(
-      () => {
-        setBusy(false);
-        setAsking(false);
-        onForgot();
-      },
-      (err) => {
-        setBusy(false);
-        setAsking(false);
-        setError(sayProblem(problemOf(err), lang));
-      },
-    );
+  const forget = async () => {
+    await controls.forget(item.id);
+    onForgot();
   };
   return (
     <li data-library-row="written" data-written-missing={item.missing || undefined} className="flex items-start gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-accent/30">
@@ -525,29 +510,14 @@ function WrittenRow({ item, onForgot }: { item: MadeWritten; onForgot: () => voi
             <ListX aria-hidden="true" /> {w.forget}
           </Button>
         </div>
-        <InlineError message={error} className="mt-1" />
       </div>
-      <AlertDialog open={asking} onOpenChange={(o) => !busy && setAsking(o)}>
-        <AlertDialogContent data-written-forget-dialog>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{w.forgetTitle}</AlertDialogTitle>
-            <AlertDialogDescription>{w.forgetBody}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>{w.keep}</AlertDialogCancel>
-            <AlertDialogAction
-              data-written-forget-confirm
-              disabled={busy}
-              onClick={(e) => {
-                e.preventDefault();
-                forget();
-              }}
-            >
-              {busy && <Loader2 className="animate-spin" aria-hidden="true" />} {w.forget}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmAction
+        open={asking}
+        copy={{ title: w.forgetTitle, body: w.forgetBody, action: w.forget, cancel: w.keep, content: { "data-written-forget-dialog": true }, confirm: { "data-written-forget-confirm": true } }}
+        run={forget}
+        failure={(err) => sayProblem(problemOf(err), lang)}
+        onClose={() => setAsking(false)}
+      />
     </li>
   );
 }
