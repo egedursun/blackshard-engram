@@ -7,6 +7,7 @@ pub mod chat;
 pub mod cli;
 pub mod continuity;
 pub mod conversations;
+pub mod crew;
 pub mod db;
 #[cfg(all(feature = "e2e", not(test)))]
 #[path = "testkit/fake.rs"]
@@ -17,10 +18,10 @@ pub mod http;
 pub mod layout;
 pub mod life;
 pub mod links;
-pub mod made;
 pub mod liveness;
 pub mod living;
 pub mod log;
+pub mod made;
 pub mod mapping;
 pub mod memory;
 pub mod messages;
@@ -30,6 +31,7 @@ pub mod note;
 pub mod path;
 pub mod prefs;
 pub mod profile;
+pub mod progress;
 pub mod protocol;
 pub mod request;
 pub mod robots;

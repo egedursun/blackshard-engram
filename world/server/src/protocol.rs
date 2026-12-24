@@ -425,6 +425,8 @@ pub struct AttachmentView {
     pub name: String,
     pub mime: String,
     pub size: i64,
+    #[serde(default)]
+    pub chars: Option<i64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -487,6 +489,7 @@ pub struct MessageView {
     pub origin: Option<String>,
     pub usage: Option<UsageView>,
     pub took_ms: Option<i64>,
+    pub origin_title: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -541,6 +544,8 @@ pub enum ServerEvent {
     ActivityState(ActivityView),
     RobotState(RobotState),
     Capsule(Capsule),
+    Step(ActivityRecord),
+    Progress(crate::progress::ProgressView),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -991,6 +996,7 @@ pub fn export(dir: &std::path::Path) -> Result<(), String> {
     Deleted::export_all(&config).map_err(|e| e.to_string())?;
     crate::setup::export(&config)?;
     crate::prefs::export(&config)?;
+    crate::crew::export(&config)?;
     let mut names: Vec<String> = std::fs::read_dir(dir)
         .map_err(|e| e.to_string())?
         .filter_map(|e| e.ok())

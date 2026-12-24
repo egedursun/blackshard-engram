@@ -1,10 +1,13 @@
 import { createContext, memo, useContext, useEffect, useState, type ReactNode } from "react";
 import { AlertCircle, Ban, Check, ChevronDown, Loader2, Sparkles, Wrench, type LucideIcon } from "lucide-react";
 
-import { useUi } from "../i18n";
+import { useLang, useUi } from "../i18n";
 import { cn } from "../utils";
 import { Disclosure } from "../disclosure";
 import { CodeBlock } from "./code-block";
+import { describeStep, isFailed, traceHeader } from "./tool-describe";
+import { hasTypedDetails, ToolDetails } from "./tool-views";
+import { withoutMisnamed } from "./tool-results";
 
 export type TraceStep = {
   id: number;
@@ -149,10 +152,11 @@ export function Section({ label, text, empty, result }: { label: string; text: s
 
 const Step = memo(function Step({ step, load }: { step: TraceStep; load?: (id: number) => Promise<StepBody> }) {
   const t = useUi();
+  const lang = useLang();
   const [open, setOpen] = useState(false);
   const [full, setFull] = useState<StepBody | null>(null);
   const running = step.status === "running";
-  const failed = step.status === "error" || step.status === "denied";
+  const failed = isFailed(step.status);
   useEffect(() => {
     if (!open || !step.shortened || full || !load) return;
     let live = true;
@@ -165,7 +169,10 @@ const Step = memo(function Step({ step, load }: { step: TraceStep; load?: (id: n
     };
   }, [open, step.id, step.shortened, full, load]);
   const body = full ?? { input: step.input, result: step.result };
-  const Icon = step.icon ?? Wrench;
+  const like = { name: step.name, status: step.status, input: body.input, result: body.result };
+  const look = describeStep(like, lang);
+  const Icon = look.icon ?? step.icon ?? Wrench;
+  const typed = !step.shortened || full ? hasTypedDetails(like) : false;
   return (
     <li data-trace-step={step.name} data-tool={step.name} data-tool-status={step.status} data-state={step.status} className="relative">
       <div className="rounded-xl bg-background/30 ring-1 ring-inset ring-border/60">
@@ -175,11 +182,11 @@ const Step = memo(function Step({ step, load }: { step: TraceStep; load?: (id: n
           aria-expanded={open}
           className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[12.5px] outline-none transition-colors hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span className={cn("grid size-6 shrink-0 place-items-center rounded-md ring-1 ring-inset", failed ? "bg-destructive/10 text-destructive ring-destructive/30" : "bg-brand-violet/10 text-brand-lavender ring-brand-violet/25")}>
+          <span className={cn("grid size-6 shrink-0 place-items-center rounded-md ring-1 ring-inset", failed ? "bg-destructive/10 text-destructive ring-destructive/30" : look.tone)}>
             <Icon className="size-3.5" aria-hidden="true" />
           </span>
-          <span className="min-w-0 flex-1 truncate text-foreground/85">
-            {step.title}
+          <span data-step-title className="line-clamp-2 min-w-0 flex-1 leading-5 [overflow-wrap:anywhere] text-foreground/85">
+            {look.title}
           </span>
           {step.took && <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{step.took}</span>}
           {running ? (
@@ -195,8 +202,16 @@ const Step = memo(function Step({ step, load }: { step: TraceStep; load?: (id: n
         </button>
         {open && (
           <div className="space-y-3 border-t border-border/50 px-3 py-3">
-            <Section label={t.trace.input} text={body.input} empty="—" />
-            <Section label={t.trace.result} text={body.result} empty={running ? t.trace.noResult : "—"} result />
+            {typed ? (
+              <div data-typed>
+                <ToolDetails step={like} />
+              </div>
+            ) : (
+              <>
+                <Section label={t.trace.input} text={body.input} empty="—" />
+                <Section label={t.trace.result} text={body.result} empty={running ? t.trace.noResult : "—"} result />
+              </>
+            )}
             <Disclosure label={t.trace.raw} tone="muted">
               <CodeBlock code={[body.input, body.result].filter((x): x is string => !!x && x.trim() !== "").map(readableRaw).join("\n\n")} wrap className="[&_pre]:max-h-60 [&_pre]:text-[11.5px] [&_pre]:leading-[18px]" />
             </Disclosure>
@@ -207,17 +222,14 @@ const Step = memo(function Step({ step, load }: { step: TraceStep; load?: (id: n
   );
 });
 
-export function Trace({ steps, live, load, error }: { steps: TraceStep[]; live: boolean; load?: (id: number) => Promise<StepBody>; error?: boolean }) {
+export function Trace({ steps: given, live, load, error }: { steps: TraceStep[]; live: boolean; load?: (id: number) => Promise<StepBody>; error?: boolean }) {
   const t = useUi();
+  const lang = useLang();
   const [open, setOpen] = useState(false);
+  const steps = withoutMisnamed(given);
   if (!steps.length && !error) return null;
-  const running = steps.find((s) => s.status === "running");
-  const failed = steps.filter((s) => s.status === "error").length;
-  const denied = steps.filter((s) => s.status === "denied").length;
-  const stopped = steps.filter((s) => s.status === "cancelled" || s.status === "cut").length;
-  const ran = steps.length - denied - stopped;
-  const title = running ? running.title : live ? t.trace.working : ran > 0 ? t.trace.worked : denied > 0 ? t.trace.notRun : t.trace.stoppedAll;
-  const detail = [t.trace.steps(steps.length), failed ? t.trace.errors(failed) : null, denied ? t.trace.deniedCount(denied) : null].filter(Boolean).join(" · ");
+  const running = steps.some((s) => s.status === "running");
+  const head = traceHeader(steps, live, lang);
   return (
     <div data-trace data-tool-trace className="rounded-xl bg-background/25 ring-1 ring-inset ring-border/60">
       <button
@@ -229,9 +241,9 @@ export function Trace({ steps, live, load, error }: { steps: TraceStep[]; live: 
         <span className="grid size-6 shrink-0 place-items-center rounded-md bg-gradient-to-br from-brand-violet/25 to-brand-cyan/20 text-brand-lavender ring-1 ring-inset ring-brand-violet/25">
           {running || live ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Sparkles className="size-3.5" aria-hidden="true" />}
         </span>
-        <span className="min-w-0 flex-1 truncate text-[12.5px] text-foreground/85">
-          {error ? t.trace.loadFailed : title}
-          {!error && <span className="text-muted-foreground"> · {detail}</span>}
+        <span data-trace-title className="min-w-0 flex-1 text-[12.5px] leading-5 [overflow-wrap:anywhere] text-foreground/85">
+          {error && !steps.length ? t.trace.loadFailed : head.title}
+          {!(error && !steps.length) && <span className="text-muted-foreground"> · {head.detail}</span>}
         </span>
         <ChevronDown className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none", open && "rotate-180")} aria-hidden="true" />
       </button>

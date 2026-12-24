@@ -1,0 +1,230 @@
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { ControllerContext, usePanel } from "../../src/panel/hooks";
+import { LibraryButton } from "../../src/panel/library";
+import { LangContext } from "../../src/ui/i18n";
+import { seriousViolations } from "./axe";
+import { rig, settle, snapshot } from "./rig";
+
+const NOW = Date.now();
+
+const ARTIFACTS = [
+  { id: "a1", title: "Deniz feneri üzerine uzun, çok uzun ve hiç kısaltılmaması gereken bir mektup", kind: "document", language: null, version: 3, lines: 12, chars: 400, updated_at: NOW - 3_600_000 },
+  { id: "a2", title: "Bütçe", kind: "sheet", language: null, version: 1, lines: 4, chars: 60, updated_at: NOW - 7_200_000 },
+];
+const DRAWINGS = [{ id: "d1", title: "Fener", prompt: "a lighthouse at dusk over a calm sea", width: 1024, height: 768, created_at: NOW - 60_000 }];
+const SONGS = [{ id: "s1", title: "Akşam", style: "lo-fi piano", bpm: 84, key: "A minor", duration_ms: 125_000, created_at: NOW - 60_000 }];
+
+type Lists = { artifacts: unknown[]; drawings: unknown[]; songs: unknown[] };
+
+type Stub = { calls: string[]; fail: Set<string>; where: Record<string, number | null>; lists: Lists; source: Record<string, string> };
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+}
+
+function stub(over: Partial<Stub> = {}): Stub {
+  const s: Stub = { calls: [], fail: new Set(), where: { a1: 2, d1: 1 }, lists: { artifacts: ARTIFACTS, drawings: DRAWINGS, songs: SONGS }, source: { "a1.md": "# Fener\n\nen güncel hâli" }, ...over };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: string) => {
+      const url = new URL(String(input), "http://world.test");
+      s.calls.push(url.pathname + url.search);
+      if (url.pathname === "/api/made") {
+        const kind = url.searchParams.get("kind") as keyof Lists;
+        if (s.fail.has(kind)) return json({ error: { code: "unreachable", tr: "Ulaşılamıyor", en: "Unreachable" } }, 503);
+        const query = (url.searchParams.get("query") ?? "").toLocaleLowerCase("tr");
+        const offset = Number(url.searchParams.get("offset") ?? 0);
+        const limit = Number(url.searchParams.get("limit") ?? 40);
+        const all = s.lists[kind].filter((i) => !query || String((i as { title: string }).title).toLocaleLowerCase("tr").includes(query));
+        const items = all.slice(offset, offset + limit);
+        return json({ kind, items, total: all.length, next_offset: offset + items.length < all.length ? offset + items.length : null });
+      }
+      if (url.pathname === "/api/made/where") {
+        const id = url.searchParams.get("id")!;
+        return json({ conversation_id: s.where[id] ?? null });
+      }
+      const piece = url.pathname.match(/^\/api\/artifacts\/([^/]+)$/);
+      if (piece) {
+        const text = s.source[`${piece[1]}.${url.searchParams.get("format")}`];
+        return text === undefined ? json({ error: null }, 404) : new Response(text, { status: 200 });
+      }
+      return json({ error: null }, 404);
+    }),
+  );
+  return s;
+}
+
+function Lang({ children }: { children: ReactNode }) {
+  const lang = usePanel((p) => p.ui.lang);
+  return <LangContext.Provider value={lang}>{children}</LangContext.Provider>;
+}
+
+async function open(lang: "tr" | "en" = "tr") {
+  const r = await rig();
+  if (lang === "en") act(() => r.c.setLang("en", false));
+  const view = render(
+    <ControllerContext.Provider value={r.c}>
+      <Lang>
+        <LibraryButton />
+      </Lang>
+    </ControllerContext.Provider>,
+  );
+  const button = within(view.container).getByRole("button", { name: lang === "tr" ? "Yapıtlar" : "Made" });
+  await act(async () => fireEvent.click(button));
+  await settle();
+  return { r, dialog: screen.getByRole("dialog") };
+}
+
+const tabs = (dialog: HTMLElement) => within(dialog).getAllByRole("radio").map((b) => b.textContent);
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("the library of everything the agent made", () => {
+  it("opens with a labelled header and tabs that count each kind, and lists writing in full", async () => {
+    const s = stub();
+    const { dialog } = await open();
+    expect(dialog.getAttribute("aria-labelledby")).toBeTruthy();
+    expect(within(dialog).getByRole("heading", { name: "Yapıtlar" })).toBeTruthy();
+    expect(within(dialog).getByText("Ajanının senin için ürettiği her şey")).toBeTruthy();
+    expect(tabs(dialog)).toEqual(["Yazdıkları2", "Çizimleri1", "Şarkıları1"]);
+    expect(s.calls.filter((c) => c.startsWith("/api/made?")).length).toBe(3);
+    const rows = dialog.querySelectorAll("[data-library-row=artifact]");
+    expect(rows.length).toBe(2);
+    expect(rows[0].textContent).toContain(ARTIFACTS[0].title);
+    expect(rows[0].textContent).toContain("Belge · 12 satır · Sürüm 3");
+    expect(dialog.textContent).not.toContain("a1");
+    expect(await seriousViolations(dialog)).toEqual([]);
+  });
+
+  it("speaks English when the panel does", async () => {
+    stub();
+    const { dialog } = await open("en");
+    expect(within(dialog).getByRole("heading", { name: "Made" })).toBeTruthy();
+    expect(within(dialog).getByText("Everything your agent has made for you")).toBeTruthy();
+    expect(tabs(dialog)).toEqual(["Writing2", "Drawings1", "Songs1"]);
+    expect(within(dialog).getByRole("searchbox", { name: "Search what it made" })).toBeTruthy();
+    expect(dialog.querySelector("[data-library-row=artifact]")!.textContent).toContain("Document · 12 lines · Version 3");
+  });
+
+  it("names the engram when its name is known", async () => {
+    stub();
+    const { r, dialog } = await open();
+    act(() => r.push(snapshot({ world: { world_id: 1, name: "Deniz", open: true, reason: null } })));
+    expect(within(dialog).getByText("Deniz senin için ne ürettiyse burada")).toBeTruthy();
+  });
+
+  it("searches again after a short pause and says when nothing matches", async () => {
+    const s = stub();
+    const { dialog } = await open();
+    const before = s.calls.length;
+    fireEvent.change(within(dialog).getByRole("searchbox", { name: "Yapıtlarda ara" }), { target: { value: "bütçe" } });
+    expect(s.calls.length).toBe(before);
+    await act(async () => await new Promise((r) => setTimeout(r, 260)));
+    await settle();
+    const asked = s.calls.slice(before);
+    expect(asked.length).toBe(3);
+    expect(asked.every((c) => new URLSearchParams(c.split("?")[1]).get("query") === "bütçe")).toBe(true);
+    expect(dialog.querySelectorAll("[data-library-row=artifact]").length).toBe(1);
+    expect(tabs(dialog)).toEqual(["Yazdıkları1", "Çizimleri0", "Şarkıları0"]);
+    fireEvent.change(within(dialog).getByRole("searchbox", { name: "Yapıtlarda ara" }), { target: { value: "caz" } });
+    await act(async () => await new Promise((r) => setTimeout(r, 260)));
+    await settle();
+    expect(within(dialog).getByText("Aramana uyan yapıt yok")).toBeTruthy();
+    await act(async () => fireEvent.click(dialog.querySelector("[data-library-list] [role=status] button")!));
+    await settle();
+    expect(dialog.querySelectorAll("[data-library-row=artifact]").length).toBe(2);
+  });
+
+  it("opens a piece at its latest version from BlackShard", async () => {
+    const s = stub();
+    const { dialog } = await open();
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: `Aç: ${ARTIFACTS[0].title}` })));
+    await settle();
+    expect(s.calls).toContain("/api/artifacts/a1?format=md");
+    const viewer = document.querySelector("[data-artifact-viewer]") as HTMLElement;
+    expect(viewer.getAttribute("data-artifact-state")).toBe("fresh");
+    expect(viewer.textContent).toContain("en güncel hâli");
+    expect(viewer.querySelector("[data-artifact-download]")!.getAttribute("href")).toBe("/api/artifacts/a1?format=md&download=1");
+  });
+
+  it("copies the latest source and says when copying failed", async () => {
+    stub();
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const { dialog } = await open();
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: `Kopyala: ${ARTIFACTS[0].title}` })));
+    await settle();
+    expect(writeText).toHaveBeenCalledWith("# Fener\n\nen güncel hâli");
+    expect(within(dialog).getByRole("button", { name: `Kopyala: ${ARTIFACTS[0].title}` }).textContent).toContain("Kopyalandı");
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Kopyala: Bütçe" })));
+    await settle();
+    expect(within(dialog).getByRole("button", { name: "Kopyala: Bütçe" }).textContent).toContain("Kopyalanamadı");
+  });
+
+  it("goes to the chat a piece was made in and closes, or says the chat is gone", async () => {
+    const s = stub();
+    const { r, dialog } = await open();
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Sohbete git: Bütçe" })));
+    await settle();
+    const gone = within(dialog).getByRole("button", { name: "Sohbete git: Bütçe" }) as HTMLButtonElement;
+    expect(gone.disabled).toBe(true);
+    expect(within(dialog).getByText("Yapıldığı sohbet artık burada yok.")).toBeTruthy();
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: `Sohbete git: ${ARTIFACTS[0].title}` })));
+    await settle();
+    expect(s.calls).toContain("/api/made/where?id=a1");
+    expect(r.c.state.selected).toBe(2);
+    expect(r.api.messages).toHaveBeenCalledWith(2, 0);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("shows drawings with their prompt and songs with their tempo and key", async () => {
+    stub();
+    const { dialog } = await open();
+    await act(async () => fireEvent.click(within(dialog).getByRole("radio", { name: /Çizimleri/ })));
+    const drawing = dialog.querySelector("[data-library-row=drawing]") as HTMLElement;
+    expect(drawing.querySelector("img")!.getAttribute("src")).toBe("/api/made/file/d1?ext=png");
+    expect(within(drawing).getByTitle(DRAWINGS[0].prompt)).toBeTruthy();
+    expect(drawing.textContent).toContain("1024 × 768");
+    await act(async () => fireEvent.click(within(drawing).getByRole("button", { name: "Fener büyüt" })));
+    expect(screen.getAllByRole("dialog").length).toBe(2);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.getAllByRole("dialog").length).toBe(1);
+    await act(async () => fireEvent.click(within(dialog).getByRole("radio", { name: /Şarkıları/ })));
+    const song = dialog.querySelector("[data-library-row=song]") as HTMLElement;
+    expect(song.querySelector("audio")!.getAttribute("src")).toBe("/api/made/file/s1?ext=mp3");
+    expect(song.textContent).toContain("2:05 · 84 BPM · A minor");
+    expect(await seriousViolations(dialog)).toEqual([]);
+  });
+
+  it("shows an empty shelf and a retry when BlackShard cannot be read", async () => {
+    const s = stub({ lists: { artifacts: [], drawings: [], songs: [] } });
+    s.fail.add("drawings");
+    const { dialog } = await open();
+    expect(within(dialog).getByText("Ajanın senin için bir mektup, liste ya da hikâye yazdığında burada birikir.")).toBeTruthy();
+    await act(async () => fireEvent.click(within(dialog).getByRole("radio", { name: /Çizimleri/ })));
+    expect(within(dialog).getByRole("alert").textContent).toContain("Yapıtlar okunamadı");
+    s.fail.clear();
+    s.lists.drawings = DRAWINGS;
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Yeniden dene" })));
+    await settle();
+    expect(dialog.querySelectorAll("[data-library-row=drawing]").length).toBe(1);
+    expect(await seriousViolations(dialog)).toEqual([]);
+  });
+
+  it("loads more when there are more pieces than one page", async () => {
+    const many = Array.from({ length: 45 }, (_, i) => ({ ...ARTIFACTS[1], id: `p${i}`, title: `Parça ${i + 1}` }));
+    const s = stub({ lists: { artifacts: many, drawings: [], songs: [] } });
+    const { dialog } = await open();
+    expect(dialog.querySelectorAll("[data-library-row=artifact]").length).toBe(40);
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Daha fazla göster" })));
+    await settle();
+    expect(s.calls).toContain("/api/made?kind=artifacts&offset=40&limit=40");
+    expect(dialog.querySelectorAll("[data-library-row=artifact]").length).toBe(45);
+    expect(within(dialog).queryByRole("button", { name: "Daha fazla göster" })).toBeNull();
+  });
+});

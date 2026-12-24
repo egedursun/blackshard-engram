@@ -110,6 +110,8 @@ pub struct Turn {
     pub run: Option<FakeRun>,
     pub resume: Vec<FakeRobot>,
     pub approvals: Vec<FakeApproval>,
+    pub progress: Vec<(String, f64)>,
+    pub progress_hold: Option<Arc<Notify>>,
 }
 
 type Client = RunningService<RoleClient, ()>;
@@ -155,6 +157,9 @@ struct Inner {
     asked: Mutex<Vec<(String, Value, Value)>>,
     helpers: Mutex<HashMap<(String, i64), Helper>>,
     helper_change: Notify,
+    made: Mutex<Vec<(String, Value)>>,
+    feed: Mutex<Vec<Value>>,
+    fed: Notify,
 }
 
 #[derive(Clone)]
@@ -247,6 +252,52 @@ async fn file(
         )
             .into_response(),
     }
+}
+
+async fn events(State(inner): State<Arc<Inner>>, headers: HeaderMap, axum::extract::Query(q): axum::extract::Query<HashMap<String, String>>) -> Response {
+    if inner.key_of(&headers).is_none() {
+        return unauthorized();
+    }
+    let after: usize = q.get("after").and_then(|a| a.parse().ok()).unwrap_or(0);
+    let wait = q.get("wait").and_then(|w| w.parse::<u64>().ok()).unwrap_or(0).min(30);
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(wait);
+    loop {
+        let fed = inner.fed.notified();
+        let (page, total) = {
+            let feed = inner.feed.lock().unwrap();
+            (feed.iter().skip(after).cloned().collect::<Vec<_>>(), feed.len())
+        };
+        if !page.is_empty() || tokio::time::Instant::now() >= deadline {
+            return Json(json!({ "events": page, "next_cursor": total.to_string(), "more": false, "gap": false })).into_response();
+        }
+        let _ = tokio::time::timeout_at(deadline, fed).await;
+    }
+}
+
+async fn state(
+    State(inner): State<Arc<Inner>>,
+    headers: HeaderMap,
+    axum::extract::Path(kind): axum::extract::Path<String>,
+    axum::extract::Query(page): axum::extract::Query<HashMap<String, String>>,
+) -> Response {
+    if inner.key_of(&headers).is_none() {
+        return unauthorized();
+    }
+    let offset = page.get("offset").and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
+    let limit = page.get("limit").and_then(|v| v.parse::<usize>().ok()).unwrap_or(100).clamp(1, 200);
+    let all: Vec<Value> = inner
+        .made
+        .lock()
+        .unwrap()
+        .iter()
+        .rev()
+        .filter(|(k, _)| *k == kind)
+        .map(|(_, v)| v.clone())
+        .collect();
+    let total = all.len();
+    let items: Vec<Value> = all.into_iter().skip(offset).take(limit).collect();
+    let shown = offset + items.len();
+    Json(json!({ "kind": kind, "items": items, "total": total, "next_offset": (shown < total).then_some(shown) })).into_response()
 }
 
 async fn models(State(inner): State<Arc<Inner>>, headers: HeaderMap) -> Response {
@@ -400,6 +451,9 @@ impl Fake {
             asked: Mutex::new(Vec::new()),
             helpers: Mutex::new(HashMap::new()),
             helper_change: Notify::new(),
+            made: Mutex::new(Vec::new()),
+            feed: Mutex::new(Vec::new()),
+            fed: Notify::new(),
         });
         let server = ProfileServer { inner: Arc::clone(&inner) };
         let service = StreamableHttpService::new(
@@ -414,6 +468,8 @@ impl Fake {
             .route("/v1/models", get(models))
             .route("/v1/chat/completions", post(completions))
             .route("/v1/files/{name}", get(file))
+            .route("/v1/state/{kind}", get(state))
+            .route("/v1/events", get(events))
             .with_state(Arc::clone(&inner))
             .merge(mcp);
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -686,12 +742,36 @@ impl Fake {
         .await
     }
 
+    pub fn feed(&self, kind: &str, conversation: Option<&str>, data: Value) {
+        let mut feed = self.inner.feed.lock().unwrap();
+        let cursor = feed.len() + 1;
+        feed.push(json!({ "cursor": cursor.to_string(), "at": now_iso(), "kind": kind, "conversation": conversation, "data": data }));
+        drop(feed);
+        self.inner.fed.notify_waiters();
+    }
+
+    pub fn write_task(&self, tool: &FakeTool) {
+        if tool.name != "task_create" {
+            return;
+        }
+        let result: Value = serde_json::from_str(&tool.result).unwrap_or(Value::Null);
+        let id = result["task"]["id"]
+            .as_str()
+            .map(str::to_string)
+            .unwrap_or_else(|| uuid::Uuid::new_v4().simple().to_string());
+        let now = crate::db::now_ms();
+        let task = json!({ "id": id, "title": tool.input["title"], "details": tool.input["details"].as_str().unwrap_or(""), "status": tool.input["status"].as_str().unwrap_or("open"), "due": tool.input["due"], "createdAt": now, "updatedAt": now });
+        self.inner.made.lock().unwrap().push(("tasks".to_string(), task));
+    }
+
     pub fn write_artifact(&self, tool: &FakeTool) {
         if !tool.name.starts_with("artifact_") {
             return;
         }
         let result: Value = serde_json::from_str(&tool.result).unwrap_or(Value::Null);
-        let Some(id) = result["artifact"]["id"].as_str().or(tool.input["id"].as_str()).map(str::to_string) else { return };
+        let Some(id) = result["artifact"]["id"].as_str().or(tool.input["id"].as_str()).map(str::to_string) else {
+            return;
+        };
         let kind = tool.input["kind"].as_str().or(result["artifact"]["kind"].as_str()).unwrap_or("document");
         let ext = match kind {
             "sheet" => "csv",
@@ -714,6 +794,26 @@ impl Fake {
             }
             _ => return,
         };
+        let now = chrono::Utc::now().timestamp_millis();
+        let mut made = self.inner.made.lock().unwrap();
+        let prior = made
+            .iter()
+            .position(|(k, v)| k == "artifacts" && v["id"] == id.as_str())
+            .map(|i| made.remove(i).1);
+        let title = result["artifact"]["title"]
+            .as_str()
+            .or(tool.input["title"].as_str())
+            .map(str::to_string)
+            .or_else(|| prior.as_ref().and_then(|b| b["title"].as_str().map(str::to_string)))
+            .unwrap_or_default();
+        let version = result["artifact"]["version"]
+            .as_i64()
+            .unwrap_or_else(|| prior.as_ref().and_then(|b| b["version"].as_i64()).unwrap_or(0) + 1);
+        let created = prior.as_ref().and_then(|b| b["createdAt"].as_i64()).unwrap_or(now);
+        made.push((
+            "artifacts".to_string(),
+            json!({ "id": id, "sessionId": null, "speaker": null, "source": "api", "kind": kind, "language": tool.input["language"], "title": title, "version": version, "chars": after.chars().count(), "lines": after.lines().count(), "createdAt": created, "updatedAt": now }),
+        ));
         files.insert(name, ("text/plain".to_string(), after.into_bytes()));
     }
 
@@ -945,6 +1045,23 @@ impl Fake {
             };
             if run {
                 self.inner.ran.fetch_add(1, Ordering::SeqCst);
+                if ["draw", "compose", "listen_audio"].contains(&tool.name.as_str()) && !turn.progress.is_empty() {
+                    let conversation = job["conversation_id"].as_str().map(str::to_string);
+                    for (stage, value) in &turn.progress {
+                        tokio::time::sleep(Duration::from_millis(250)).await;
+                        self.feed(
+                            "tool.progress",
+                            conversation.as_deref(),
+                            json!({ "job": "gen-1", "tool": tool.name, "stage": stage, "progress": value }),
+                        );
+                    }
+                    if let Some(hold) = &turn.progress_hold {
+                        tokio::select! {
+                            _ = hold.notified() => {}
+                            _ = tx.closed() => return self.left(&job, &turn, hooked).await,
+                        }
+                    }
+                }
                 let run_id = tool.input["run_id"].as_str().unwrap_or("").to_string();
                 if tool.name == crate::robots::AGENT_WAIT {
                     let seconds = tool.input["timeout"].as_u64().unwrap_or(5);
@@ -958,6 +1075,7 @@ impl Fake {
                     }
                 }
                 self.write_artifact(tool);
+                self.write_task(tool);
                 if hooked {
                     let _ = self.tool_end(&job, &call_id, &tool.name, "done", &tool.result).await;
                 }
@@ -1013,6 +1131,12 @@ impl Fake {
                 let id = uuid::Uuid::new_v4().simple().to_string();
                 let name = format!("{id}.{}", f.ext);
                 self.inner.files.lock().unwrap().insert(name.clone(), (f.mime.clone(), f.bytes.clone()));
+                let now = chrono::Utc::now().timestamp_millis();
+                match f.ext.as_str() {
+                    "png" => self.inner.made.lock().unwrap().push(("drawings".to_string(), json!({ "id": id, "title": f.label, "prompt": f.label, "depicts": null, "width": 512, "height": 512, "createdAt": now }))),
+                    "mp3" => self.inner.made.lock().unwrap().push(("songs".to_string(), json!({ "id": id, "title": f.label, "style": "pop", "about": null, "bpm": 120, "keyscale": "C major", "timesignature": "4", "durationMs": 60000, "createdAt": now }))),
+                    _ => {}
+                }
                 let url = format!("{base}/v1/files/{name}?sig=s{id}");
                 links.push_str(&match f.ext.as_str() {
                     "png" => format!("\n\n![{}]({url})", f.label),

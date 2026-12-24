@@ -294,3 +294,15 @@ fn the_bridge_is_granted_to_the_main_window_only() {
     );
     assert!(answer.is_err());
 }
+
+#[test]
+fn the_screen_can_open_only_web_and_mail_links_through_the_desktop() {
+    let rig = rig();
+    let page = rig.server.as_str();
+    for bad in ["file:///etc/passwd", "javascript:alert(1)", "not a url", "tauri://localhost/x"] {
+        assert_eq!(call(&rig, page, "screen_open_link", json!({ "url": bad })), Err(json!("refused")), "{bad}");
+    }
+    assert!(bridge::openable("https://example.com/a").is_some());
+    assert!(bridge::openable("mailto:a@example.com").is_some());
+    assert!(call(&rig, "https://example.com/", "screen_open_link", json!({ "url": "https://example.com/" })).is_err());
+}

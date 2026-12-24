@@ -111,7 +111,10 @@ describe("the conversation reads like a premium chat", () => {
     const r = await rig({ conversations: [], messages: [] });
     r.push(snapshot());
     fireEvent.click(screen.getByRole("button", { name: "Yarınki işlerimi birlikte planlayalım" }));
-    expect((r.$("[data-composer] textarea") as HTMLTextAreaElement).value).toBe("Yarınki işlerimi birlikte planlayalım");
+    expect(r.sent).toContainEqual({ type: "send", text: "Yarınki işlerimi birlikte planlayalım" });
+    r.setSocket("closed");
+    fireEvent.click(screen.getByRole("button", { name: "Son konuşmamızı özetle" }));
+    expect((r.$("[data-composer] textarea") as HTMLTextAreaElement).value).toBe("Son konuşmamızı özetle");
   });
 
   it("puts an earlier message back into the composer to edit", async () => {

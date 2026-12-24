@@ -10,6 +10,7 @@ const COMMANDS: &[&str] = &[
     "screen_admin",
     "screen_world",
     "screen_key_status",
+    "screen_open_link",
 ];
 
 fn main() {

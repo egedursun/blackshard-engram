@@ -164,7 +164,7 @@ describe("the chat panel", () => {
     r.push({ type: "message", ...msg({ message_id: 30, text: evil }) });
     const body = row(30)!;
     expect(body.querySelector("img, script")).toBeNull();
-    expect(body.querySelectorAll("a").length).toBe(0);
+    expect([...body.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["https://evil.example/t.png"]);
     expect(body.querySelector("[onerror], [href^='javascript']")).toBeNull();
     expect((window as unknown as { hacked?: number }).hacked).toBeUndefined();
     r.push({ type: "message", ...msg({ message_id: 31, seq: 2, role: "person", text: "<b>kalın değil</b>" }) });

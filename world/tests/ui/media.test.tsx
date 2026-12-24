@@ -63,24 +63,23 @@ describe("media in agent messages, ported from BlackShard's chat", () => {
   it("keeps tool steps folded, names them for people and loads the whole input when opened", async () => {
     const load = vi.fn(async () => ({ input: '{"query":"uzun"}', result: "tam sonuç" }));
     render(<Trace live={false} load={load} steps={[{ id: 7, name: "web_search", title: "Web araması", status: "done", took: "3 s", input: '{"query":"ku', result: "kısa", shortened: true }]} />);
-    const head = screen.getByRole("button", { name: /Worked · 1 step/ });
+    const head = screen.getByRole("button", { name: /Researched the web · 1 step · 1 web step/ });
     expect(head.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByRole("button", { name: /Web araması/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Searched the web/ })).toBeNull();
     expect(document.querySelector('[data-tool="web_search"]')!.getAttribute("data-tool-status")).toBe("done");
     fireEvent.click(head);
-    fireEvent.click(screen.getByRole("button", { name: /Web araması/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Searched the web/ }));
     await act(async () => await Promise.resolve());
     expect(load).toHaveBeenCalledWith(7);
     const detail = document.querySelector('[data-tool="web_search"]')!;
-    expect(detail.querySelector("[data-fields]")!.textContent).toBe("Queryuzun");
-    expect(detail.textContent).toContain("tam sonuç");
-    expect(detail.textContent).not.toContain('"query"');
+    expect(detail.querySelector("[data-typed]")!.textContent).toContain("uzun");
+    expect(detail.querySelector("[data-typed]")!.textContent).not.toContain('"query"');
   });
 
   it("shows tool results as a human summary and keeps ids and escapes out of sight", () => {
     render(<Trace live={false} steps={[{ id: 8, name: "artifact_create", title: "Belge oluşturma", status: "done", took: "2 s", input: JSON.stringify({ title: "Plan", kind: "document", content: "# Plan\n\n## Bir\n- madde" }), result: '{"artifact":{"id":"a1","title":"Plan","version":1}}', shortened: false }]} />);
-    fireEvent.click(screen.getByRole("button", { name: /Worked/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Belge oluşturma/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Wrote · 1 step · 1 writing step/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Wrote “Plan”/ }));
     const step = document.querySelector('[data-tool="artifact_create"]')!;
     expect(step.querySelector("[data-summary]")!.textContent).toBe("Plan · version 1");
     const shown = [...step.querySelectorAll("[data-fields], [data-summary]")].map((n) => n.textContent).join(" ");
@@ -125,7 +124,7 @@ describe("the panel wires media, steps and drafts", () => {
   });
 
   it("shows what the person attached as file cards in the sent message", async () => {
-    const r = await rig({ messages: [msg({ message_id: 3, role: "person", text: "bak", attachments: [{ attachment_id: 5, name: "teklif.pdf", mime: "application/pdf", size: 2048 }] })] });
+    const r = await rig({ messages: [msg({ message_id: 3, role: "person", text: "bak", attachments: [{ attachment_id: 5, name: "teklif.pdf", mime: "application/pdf", size: 2048, chars: null }] })] });
     r.push(snapshot());
     const sent = r.$("[data-sent]")!;
     expect(sent.textContent).toContain("teklif.pdf");
@@ -134,7 +133,7 @@ describe("the panel wires media, steps and drafts", () => {
   });
 
   it("shows images the person sent as thumbnails that open in the lightbox", async () => {
-    const r = await rig({ messages: [msg({ message_id: 4, role: "person", text: "foto", attachments: [{ attachment_id: 6, name: "deniz.jpg", mime: "image/jpeg", size: 4096 }] })] });
+    const r = await rig({ messages: [msg({ message_id: 4, role: "person", text: "foto", attachments: [{ attachment_id: 6, name: "deniz.jpg", mime: "image/jpeg", size: 4096, chars: null }] })] });
     r.push(snapshot());
     const img = r.$('[data-sent-file="image"] img')!;
     expect(img.getAttribute("src")).toBe("/api/attachments/6");

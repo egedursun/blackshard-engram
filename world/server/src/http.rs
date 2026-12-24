@@ -459,6 +459,9 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/messages/{id}/retry", post(conversations::retry))
         .route("/api/files/{id}", get(conversations::file))
         .route("/api/artifacts/{id}", get(crate::made::artifact))
+        .route("/api/made", get(crate::made::made))
+        .route("/api/made/file/{id}", get(crate::made::made_file))
+        .route("/api/made/where", get(crate::made::made_where))
         .route("/api/attachments/{id}", get(conversations::attachment))
         .route_layer(from_fn_with_state(Arc::clone(&app), origin_gate))
         .layer(DefaultBodyLimit::max(app.rules.api_body_bytes))
@@ -472,7 +475,12 @@ pub fn router(app: Arc<App>) -> Router {
     let local = crate::setup::router(Arc::clone(&app))
         .merge(crate::prefs::router(Arc::clone(&app)))
         .route_layer(from_fn_with_state(Arc::clone(&app), origin_gate));
-    hooks.merge(screens).merge(uploads).merge(health).merge(local)
+    hooks
+        .merge(screens)
+        .merge(uploads)
+        .merge(health)
+        .merge(local)
+        .merge(crate::crew::router(Arc::clone(&app)))
 }
 
 pub async fn serve(app: Arc<App>, listener: tokio::net::TcpListener) -> std::io::Result<SocketAddr> {

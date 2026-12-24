@@ -11,7 +11,7 @@ export const C1: ConversationView = { conversation_id: 1, title: "Deniz feneri",
 export const C2: ConversationView = { conversation_id: 2, title: "Kendiliğinden", self_started: true, created_at: 1, updated_at: Date.now() - 120_000, preview: null, unread: false };
 
 export function msg(over: Partial<MessageView>): MessageView {
-  return { message_id: 1, conversation_id: 1, seq: 1, role: "agent", text: "", status: "done", created_at: Date.now(), attachments: [], files: [], error: null, job_id: null, origin: null, usage: null, took_ms: null, ...over };
+  return { message_id: 1, conversation_id: 1, seq: 1, role: "agent", text: "", status: "done", created_at: Date.now(), attachments: [], files: [], error: null, job_id: null, usage: null, took_ms: null, origin: null, origin_title: null, ...over };
 }
 
 export const text = (code: string, tr: string): Text => ({ code: code as Text["code"], tr, en: tr });
@@ -96,12 +96,13 @@ export async function rig(opts: Options = {}): Promise<Rig> {
       Object.assign(person, { ...p, wake: { ...person.wake, ...(p.wake ?? {}) } });
       return { ...person };
     }),
-    preferences: vi.fn(async () => ({ sound: true, language: null })),
+    preferences: vi.fn(async () => ({ sound: true, language: null, alerts: { waiting: true, triggers: true, proactive: true, robots: true }, effort: null })),
     changePreferences: vi.fn(async (p: object) => ({ sound: true, language: null, ...p })),
     activity: vi.fn(async () => ({ total: 0, offset: 0, next_offset: null, hidden_idle: 0, records: [] })),
     record: vi.fn(),
     clearActivity: vi.fn(async () => ({ deleted: 0 })),
     artifact: vi.fn(async () => "güncel içerik"),
+    robots: vi.fn(async () => []),
   };
   const notified: [string, string][] = [];
   const frames: (() => void)[] = [];

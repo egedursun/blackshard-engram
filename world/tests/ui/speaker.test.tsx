@@ -35,7 +35,7 @@ describe("who is writing", () => {
     const field = within(fresh).getByRole("textbox", { name: "Yazanın adı soyadı" }) as HTMLInputElement;
     expect(fresh.querySelector("[data-speaker-field]")!.textContent).toContain("Kimsin?");
     expect(field.placeholder).toBe("Adın soyadın (boşsa anonim)");
-    expect(fresh.querySelector("[data-speaker-hint]")!.textContent).toBe("Söylersen dijital ikizin bu konuşmayı seninle yaptığını hatırlar; sana özel anıları yalnızca sana açar.");
+    expect(fresh.querySelector("[data-speaker-hint]")!.textContent).toBe("Söylersen ajanın bu konuşmayı seninle yaptığını hatırlar; sana özel anıları yalnızca sana açar.");
     fireEvent.change(field, { target: { value: "  Mert   Yılmaz " } });
     fireEvent.submit(fresh.querySelector("[data-speaker-field]")!);
     await settle();
@@ -98,6 +98,6 @@ describe("who is writing", () => {
     await settle();
     const fresh = r.$("[data-fresh]")!;
     expect(fresh.querySelector("[data-speaker-field]")).toBeNull();
-    expect(fresh.querySelector("[data-key-person]")!.textContent).toBe("Kime aitBu anahtarın ait olduğu, Kişiler'deki kişi. Onu kullanan uygulama hangi adı verirse versin, ikiz bu anahtarı kullananı bu kişi sayar.");
+    expect(fresh.querySelector("[data-key-person]")!.textContent).toBe("Kime aitBu anahtarın ait olduğu, Kişiler'deki kişi. Onu kullanan uygulama hangi adı verirse versin, ajanın bu anahtarı kullananı bu kişi sayar.");
   });
 });

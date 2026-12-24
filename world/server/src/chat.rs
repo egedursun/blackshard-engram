@@ -506,6 +506,9 @@ impl App {
             "messages": list,
         });
         self.speak_as(world, &mut body);
+        if let Some(effort) = crate::prefs::load(&self.db(), world).ok().flatten().and_then(|p| p.effort) {
+            body["reasoning_effort"] = json!(effort.as_str());
+        }
         body
     }
 

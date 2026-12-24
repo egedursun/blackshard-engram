@@ -31,6 +31,21 @@ pub fn is_image(mime: &str) -> bool {
     matches!(mime, "image/jpeg" | "image/png" | "image/webp" | "image/gif")
 }
 
+pub fn audio_format(mime: &str) -> Option<&'static str> {
+    let base = mime.split(';').next().unwrap_or("").trim().to_ascii_lowercase();
+    Some(match base.as_str() {
+        "audio/wav" | "audio/x-wav" | "audio/wave" | "audio/vnd.wave" => "wav",
+        "audio/mpeg" | "audio/mp3" => "mp3",
+        "audio/mp4" | "audio/x-m4a" | "audio/m4a" => "m4a",
+        "audio/aac" | "audio/x-aac" => "aac",
+        "audio/flac" | "audio/x-flac" => "flac",
+        "audio/ogg" => "ogg",
+        "audio/opus" => "opus",
+        "audio/webm" => "webm",
+        _ => return None,
+    })
+}
+
 pub struct Sent<'a> {
     pub message: &'a MessageView,
     pub attachments: Vec<(&'a Attachment, Vec<u8>)>,
@@ -69,6 +84,8 @@ fn new_turn(sent: &Sent) -> Value {
         let data = format!("data:{};base64,{}", a.mime, base64(bytes));
         if is_image(&a.mime) {
             parts.push(json!({ "type": "image_url", "image_url": { "url": data } }));
+        } else if let Some(format) = audio_format(&a.mime) {
+            parts.push(json!({ "type": "input_audio", "input_audio": { "data": base64(bytes), "format": format } }));
         } else {
             parts.push(json!({ "type": "file", "file": { "filename": a.name, "file_data": data } }));
         }
@@ -100,6 +117,15 @@ pub fn messages(earlier: &[MessageView], compact: Option<&(i64, String)>, sent: 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn recordings_go_as_input_audio_in_a_format_blackshard_listens_to() {
+        assert_eq!(audio_format("audio/webm;codecs=opus"), Some("webm"));
+        assert_eq!(audio_format("audio/mpeg"), Some("mp3"));
+        assert_eq!(audio_format("audio/x-m4a"), Some("m4a"));
+        assert_eq!(audio_format("audio/midi"), None);
+        assert_eq!(audio_format("video/webm"), None);
+    }
 
     #[test]
     fn base64_matches_the_standard_alphabet_and_padding() {

@@ -7,6 +7,9 @@ import { cn } from "../utils";
 import { CodeBlock } from "./code-block";
 import { DrawingCard, FileCard, SongCard } from "./media";
 import { fileOf, safeLink, type FileRef } from "./files";
+import { CitationLink, sourceKey, useCitation, useCites } from "./sources";
+import { LinkFailed, useOpenLink } from "./open-link";
+import { ImageIcon } from "lucide-react";
 
 const REMARK_PLUGINS = [remarkGfm];
 
@@ -19,10 +22,46 @@ function textOf(node: ReactNode): string {
 }
 
 function ExternalLink({ href, children }: { href: string; children: ReactNode }) {
+  const link = useOpenLink();
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer nofollow" title={href} className="cursor-pointer text-brand-cyan underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none">
+    <>
+      <a href={href} onClick={link.onClick(href)} target="_blank" rel="noopener noreferrer nofollow" title={href} className="cursor-pointer text-brand-cyan underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none">
+        {children}
+      </a>
+      <LinkFailed show={link.failed === href} className="ml-1.5" />
+    </>
+  );
+}
+
+function ImageLink({ href, alt }: { href: string; alt: string }) {
+  const t = useUi();
+  const link = useOpenLink();
+  return (
+    <>
+      <a
+        data-image-link
+        href={href}
+        onClick={link.onClick(href)}
+        target="_blank"
+        rel="noopener noreferrer nofollow"
+        title={href}
+        className="inline-flex max-w-full items-center gap-1.5 rounded-md bg-background/50 px-2 py-0.5 align-baseline text-[13px] text-brand-cyan ring-1 ring-inset ring-border/60 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      >
+        <ImageIcon className="size-3.5 shrink-0" aria-hidden="true" />
+        <span className="[overflow-wrap:anywhere]">{t.links.image(alt)}</span>
+      </a>
+      <LinkFailed show={link.failed === href} className="ml-1.5" />
+    </>
+  );
+}
+
+function WebLink({ href, children }: { href: string; children: ReactNode }) {
+  const cited = useCitation(href);
+  if (cited === undefined) return <ExternalLink href={href}>{children}</ExternalLink>;
+  return (
+    <CitationLink href={href} title={cited}>
       {children}
-    </a>
+    </CitationLink>
   );
 }
 
@@ -52,6 +91,7 @@ function Img({ src, alt }: { src?: unknown; alt?: string }) {
   const t = useUi();
   const target = safeLink(typeof src === "string" ? src : undefined);
   if (target && target.startsWith("/api/files/")) return <FileLink href={target} label={alt ?? ""} image />;
+  if (target && /^https?:/i.test(target)) return <ImageLink href={target} alt={alt ?? ""} />;
   return <span>{alt || t.markdown.image}</span>;
 }
 
@@ -63,7 +103,7 @@ const components: Components = {
     const target = safeLink(href);
     if (!target) return <span className="text-foreground/90">{children}</span>;
     if (target.startsWith("/api/files/")) return <FileLink href={target} label={textOf(children)} image={false} />;
-    return <ExternalLink href={target}>{children}</ExternalLink>;
+    return <WebLink href={target}>{children}</WebLink>;
   },
   img: ({ src, alt }) => <Img src={src} alt={alt} />,
   ul: ({ children }) => <ul className="my-2.5 list-disc space-y-1 pl-5 marker:text-muted-foreground">{children}</ul>,
@@ -84,12 +124,19 @@ const components: Components = {
       <table className="w-full border-collapse text-[13.5px]">{children}</table>
     </div>
   ),
-  th: ({ children }) => <th className="border-b border-border px-2 py-1.5 text-left font-medium text-foreground">{children}</th>,
-  td: ({ children }) => <td className="border-b border-border/50 px-2 py-1.5 align-top">{children}</td>,
+  th: ({ children }) => <th className="min-w-[7rem] border-b border-border px-2 py-1.5 text-left font-medium text-foreground">{children}</th>,
+  td: ({ children }) => <td className="min-w-[7rem] border-b border-border/50 px-2 py-1.5 align-top">{children}</td>,
   input: ({ checked, type }) => (type === "checkbox" ? <TaskBox checked={Boolean(checked)} /> : null),
 };
 
 const NO_FILES: readonly FileRef[] = [];
+
+const WRAPPED = /[ \t]?\(\s*(\[[^\]\n]+\]\((https?:\/\/[^)\s]+)\))\s*\)/g;
+
+export function unwrapCitations(text: string, cites: ReadonlyMap<string, string>): string {
+  if (!cites.size) return text;
+  return text.replace(WRAPPED, (whole, link: string, url: string) => (cites.has(sourceKey(url)) ? `${/^[ \t]/.test(whole) ? " " : ""}${link}` : whole));
+}
 
 export function splitBlocks(text: string): string[] {
   const blocks: string[] = [];
@@ -149,7 +196,9 @@ const Block = memo(function Block({ text }: { text: string }) {
 });
 
 export const Markdown = memo(function Markdown({ text, files = NO_FILES, className, children }: { text: string; files?: readonly FileRef[]; className?: string; children?: ReactNode }) {
-  const blocks = useMemo(() => splitBlocks(text), [text]);
+  const cites = useCites();
+  const shown = useMemo(() => unwrapCitations(text, cites), [text, cites]);
+  const blocks = useMemo(() => splitBlocks(shown), [shown]);
   return (
     <Files.Provider value={files}>
       <div data-selectable className={cn("text-[14.5px] leading-[1.7] text-foreground/90 [overflow-wrap:anywhere] [&>*:first-child]:mt-0 [&>*:last-child]:mb-0", className)}>

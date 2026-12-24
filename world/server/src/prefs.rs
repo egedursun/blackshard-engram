@@ -23,18 +23,98 @@ pub enum Language {
     En,
 }
 
+fn on() -> bool {
+    true
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum Effort {
+    Minimal,
+    Low,
+    Medium,
+    High,
+    Xhigh,
+    Max,
+}
+
+impl Effort {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Effort::Minimal => "minimal",
+            Effort::Low => "low",
+            Effort::Medium => "medium",
+            Effort::High => "high",
+            Effort::Xhigh => "xhigh",
+            Effort::Max => "max",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct Alerts {
+    #[serde(default = "on")]
+    pub waiting: bool,
+    #[serde(default = "on")]
+    pub triggers: bool,
+    #[serde(default = "on")]
+    pub proactive: bool,
+    #[serde(default = "on")]
+    pub robots: bool,
+}
+
+pub const ALL_ALERTS: Alerts = Alerts {
+    waiting: true,
+    triggers: true,
+    proactive: true,
+    robots: true,
+};
+
+impl Default for Alerts {
+    fn default() -> Self {
+        ALL_ALERTS
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Stored {
     pub sound: bool,
     pub language: Option<Language>,
+    #[serde(default)]
+    pub alerts: Alerts,
+    #[serde(default)]
+    pub effort: Option<Effort>,
 }
 
-pub const DEFAULTS: Stored = Stored { sound: true, language: None };
+pub const DEFAULTS: Stored = Stored {
+    sound: true,
+    language: None,
+    alerts: ALL_ALERTS,
+    effort: None,
+};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct Preferences {
     pub sound: bool,
     pub language: Option<Language>,
+    pub alerts: Alerts,
+    pub effort: Option<Effort>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, TS)]
+pub struct AlertsPatch {
+    #[serde(default)]
+    #[ts(optional)]
+    pub waiting: Option<bool>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub triggers: Option<bool>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub proactive: Option<bool>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub robots: Option<bool>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, TS)]
@@ -45,6 +125,12 @@ pub struct PreferencesPatch {
     #[serde(default, with = "maybe")]
     #[ts(as = "Option<Language>", optional = nullable)]
     pub language: Option<Option<Language>>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub alerts: Option<AlertsPatch>,
+    #[serde(default, with = "maybe")]
+    #[ts(as = "Option<Effort>", optional = nullable)]
+    pub effort: Option<Option<Effort>>,
 }
 
 mod maybe {
@@ -63,6 +149,8 @@ fn view(stored: &Stored) -> Preferences {
     Preferences {
         sound: stored.sound,
         language: stored.language,
+        alerts: stored.alerts,
+        effort: stored.effort,
     }
 }
 
@@ -93,6 +181,17 @@ pub fn apply(mut stored: Stored, patch: &PreferencesPatch) -> Result<Stored, Cod
     }
     if let Some(v) = patch.language {
         stored.language = v;
+    }
+    if let Some(e) = patch.effort {
+        stored.effort = e;
+    }
+    if let Some(a) = &patch.alerts {
+        let mut next = stored.alerts;
+        next.waiting = a.waiting.unwrap_or(next.waiting);
+        next.triggers = a.triggers.unwrap_or(next.triggers);
+        next.proactive = a.proactive.unwrap_or(next.proactive);
+        next.robots = a.robots.unwrap_or(next.robots);
+        stored.alerts = next;
     }
     Ok(stored)
 }
@@ -156,8 +255,20 @@ mod tests {
             old,
             Stored {
                 sound: false,
-                language: Some(Language::Tr)
+                language: Some(Language::Tr),
+                alerts: ALL_ALERTS,
+                effort: None
             }
         );
+        let quiet: PreferencesPatch = serde_json::from_str(r#"{"alerts": {"robots": false}}"#).unwrap();
+        let next = apply(DEFAULTS, &quiet).unwrap();
+        assert_eq!(next.alerts, Alerts { robots: false, ..ALL_ALERTS });
+        let back: Stored = serde_json::from_str(&serde_json::to_string(&next).unwrap()).unwrap();
+        assert_eq!(back, next);
+        let deep: PreferencesPatch = serde_json::from_str(r#"{"effort": "high"}"#).unwrap();
+        let next = apply(next, &deep).unwrap();
+        assert_eq!(next.effort, Some(Effort::High));
+        let reset: PreferencesPatch = serde_json::from_str(r#"{"effort": null}"#).unwrap();
+        assert_eq!(apply(next, &reset).unwrap().effort, None);
     }
 }

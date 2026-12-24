@@ -739,6 +739,7 @@ mod tests {
             origin: None,
             usage: None,
             took_ms: None,
+            origin_title: None,
         }
     }
 
@@ -831,6 +832,7 @@ mod tests {
             name: "deniz.png".into(),
             mime: "image/png".into(),
             size: 1,
+            chars: None,
         });
         let quiet = message(2, 2, Role::Agent, MessageStatus::Silent, "");
         let gone = message(3, 3, Role::Agent, MessageStatus::Error, "x");

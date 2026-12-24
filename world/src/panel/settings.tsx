@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { AlarmClock, Check, Footprints, HeartPulse, Loader2, MessagesSquare, Moon, Network, Palette, RotateCcw, Timer, Undo2, Volume2, type LucideIcon } from "lucide-react";
 
-import type { PersonSettings, Preferences, PreferencesPatch, SettingsPatch, WakeUnit } from "../protocol";
+import type { Effort, PersonSettings, Preferences, PreferencesPatch, SettingsPatch, WakeUnit } from "../protocol";
 import { Alert } from "../ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 import { InlineError } from "../ui/inline-error";
@@ -42,7 +42,7 @@ const TABS: { key: Tab; label: Key; body: Key; icon: LucideIcon; group: Section 
   { key: "connections", label: "tabServer", body: "tabServerBody", icon: Network, group: "server" },
 ];
 
-export const TAB_ALIAS: Record<string, Tab> = { items: "movement", wake: "life", chats: "memory", sound: "look", character: "look", language: "look", listen: "connections" };
+export const TAB_ALIAS: Record<string, Tab> = { items: "movement", wake: "life", chats: "memory", sound: "look", character: "look", language: "look", listen: "connections", notifications: "look", thinking: "memory" };
 
 const UNITS: [WakeUnit, Key][] = [
   ["minute", "unitMinute"],
@@ -79,7 +79,19 @@ export const DEFAULTS = {
   show_app_chats: false,
   body: null,
   sound: true,
+  alerts: { waiting: true, triggers: true, proactive: true, robots: true },
+  effort: null as Effort | null,
 };
+
+const EFFORTS: { value: Effort | null; label: Key; note: Key }[] = [
+  { value: null, label: "effortAuto", note: "effortAutoNote" },
+  { value: "minimal", label: "effortMinimal", note: "effortMinimalNote" },
+  { value: "low", label: "effortLow", note: "effortLowNote" },
+  { value: "medium", label: "effortMedium", note: "effortMediumNote" },
+  { value: "high", label: "effortHigh", note: "effortHighNote" },
+  { value: "xhigh", label: "effortXhigh", note: "effortXhighNote" },
+  { value: "max", label: "effortMax", note: "effortMaxNote" },
+];
 
 const RESETTABLE: Tab[] = ["movement", "needs", "life", "memory", "look"];
 
@@ -94,9 +106,9 @@ export function restored(tab: Tab, e: Edits): Edits {
     case "life":
       return { ...e, settings: { ...s, leisure: D.leisure, leisure_gap_min: D.leisure_gap_min, leisure_gap_max: D.leisure_gap_max, wake: { ...D.wake } } };
     case "memory":
-      return { ...e, settings: { ...s, summary_every: D.summary_every, context_tokens: D.context_tokens, show_app_chats: D.show_app_chats } };
+      return { ...e, settings: { ...s, summary_every: D.summary_every, context_tokens: D.context_tokens, show_app_chats: D.show_app_chats }, prefs: { ...e.prefs, effort: D.effort } };
     case "look":
-      return { settings: { ...s, body: D.body }, prefs: { ...e.prefs, sound: D.sound } };
+      return { settings: { ...s, body: D.body }, prefs: { ...e.prefs, sound: D.sound, alerts: { ...D.alerts } } };
     default:
       return e;
   }
@@ -307,6 +319,13 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
               />
             </Group>
           </Field>
+          <Field title={tr("effortTitle")} description={tr("effortHint")}>
+            <div role="radiogroup" aria-label={tr("effortTitle")} data-effort className="grid gap-2">
+              {EFFORTS.map((o) => (
+                <Choice key={o.label} selected={(p.effort ?? null) === o.value} onSelect={() => setP({ effort: o.value })} title={tr(o.label)} note={tr(o.note)} />
+              ))}
+            </div>
+          </Field>
           <Field title={tr("appChatsTitle")} description={tr("appChatsTitleHint")}>
             <Group>
               <ToggleRow checked={s.show_app_chats} onChange={(v) => setS({ show_app_chats: v })} label={tr("showAppChats")} description={tr("showAppChatsHint")} />
@@ -325,7 +344,9 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
           )}
         </div>
       );
-    case "look":
+    case "look": {
+      const alerts = p.alerts ?? DEFAULTS.alerts;
+      const setA = (patch: Partial<typeof alerts>) => setP({ alerts: { ...alerts, ...patch } });
       return (
         <div className="space-y-8">
           <Field title={tr("character")} description={tr("characterHint")}>
@@ -345,6 +366,14 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
               </Row>
             </Group>
           </Field>
+          <Field title={tr("tabNotifications")} description={tr("alertsHint")}>
+            <Group data-alerts>
+              <ToggleRow checked={alerts.waiting} onChange={(v) => setA({ waiting: v })} label={tr("alertWaiting")} description={tr("alertWaitingHint")} />
+              <ToggleRow checked={alerts.triggers} onChange={(v) => setA({ triggers: v })} label={tr("alertTriggers")} description={tr("alertTriggersHint")} />
+              <ToggleRow checked={alerts.proactive} onChange={(v) => setA({ proactive: v })} label={tr("alertProactive")} description={tr("alertProactiveHint")} />
+              <ToggleRow checked={alerts.robots} onChange={(v) => setA({ robots: v })} label={tr("alertRobots")} description={tr("alertRobotsHint")} />
+            </Group>
+          </Field>
           <Field title={tr("tabLanguage")} description={tr("languageHint")}>
             <div role="radiogroup" aria-label={tr("tabLanguage")} className="grid grid-cols-2 gap-2.5">
               <Choice selected={lang === "tr"} onSelect={() => c.setLang("tr")} title="Türkçe" note={lang === "tr" ? tr("languageNow") : undefined} />
@@ -353,6 +382,7 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
           </Field>
         </div>
       );
+    }
     default:
       return null;
   }
@@ -455,6 +485,7 @@ export function SettingsDialog() {
       const prefs = Object.keys(prefsPatch).length ? await c.api.changePreferences(prefsPatch as PreferencesPatch) : person.loaded.prefs;
       if ("body" in settingsPatch) character.apply({ body: settings.body ?? null }, { gender: settings.gender ?? null });
       sounds.enabled = prefs.sound;
+      if (prefs.alerts) c.alerts = { ...prefs.alerts };
       person.setLoaded({ settings, prefs });
       setJustSaved(true);
       setNote(null);

@@ -1,13 +1,84 @@
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AudioLines, Brush, ChevronLeft, ChevronRight, Download, File, FileArchive, FileCode2, FileSpreadsheet, FileText, Film, ImageOff, Loader2, Music, Pause, Play, VolumeX } from "lucide-react";
+import { AudioLines, Brush, ChevronLeft, ChevronRight, Download, File, FileArchive, FileCode2, FileSpreadsheet, FileText, Film, ImageOff, Info, Loader2, Music, Pause, Play, VolumeX } from "lucide-react";
 
 import { useLang, useUi } from "../i18n";
 import { cn } from "../utils";
 import { Button } from "../button";
 import { LightboxShell } from "../lightbox-shell";
 import { Tip } from "../tip";
+import { Dialog, DialogContent, DialogTitle } from "../dialog";
 
 const SWIPE_PX = 48;
+
+export type MadeMeta = { tool: "draw" | "compose"; title: string; prompt: string | null; style: string | null; lyrics: string | null; width: number | null; height: number | null; length: string | null; bpm: number | null; key: string | null; meter: string | null; seed: number | null };
+
+const MadeContext = createContext<readonly MadeMeta[]>([]);
+
+export const MadeMetaProvider = MadeContext.Provider;
+
+function fold(text: string): string {
+  return text.toLocaleLowerCase("tr-TR").replace(/\.[a-z0-9]{1,5}$/i, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+export function metaFor(list: readonly MadeMeta[], tool: MadeMeta["tool"], name: string): MadeMeta | null {
+  const mine = list.filter((m) => m.tool === tool);
+  const key = fold(name);
+  return mine.find((m) => m.title && (fold(m.title) === key || key.includes(fold(m.title)) || fold(m.title).includes(key))) ?? (mine.length === 1 ? mine[0] : null);
+}
+
+function useMade(tool: MadeMeta["tool"], name: string): MadeMeta | null {
+  const list = useContext(MadeContext);
+  return useMemo(() => metaFor(list, tool, name), [list, tool, name]);
+}
+
+function Details({ meta, name }: { meta: MadeMeta; name: string }) {
+  const t = useUi();
+  const [open, setOpen] = useState(false);
+  const rows: [string, string | null][] = [
+    [t.media.prompt, meta.prompt],
+    [t.media.style, meta.style],
+    [t.media.size, meta.width && meta.height ? `${meta.width} × ${meta.height}` : null],
+    [t.media.length, meta.length],
+    [t.media.tempo, meta.bpm ? `${meta.bpm} BPM` : null],
+    [t.media.key, meta.key],
+    [t.media.meter, meta.meter],
+    [t.media.seed, meta.seed !== null ? String(meta.seed) : null],
+  ];
+  const shown = rows.filter((r): r is [string, string] => !!r[1]);
+  if (!shown.length && !meta.lyrics) return null;
+  return (
+    <>
+      <Tip content={t.media.detailsOf(name)}>
+        <button type="button" data-made-details onClick={() => setOpen(true)} aria-label={t.media.detailsOf(name)} className="hit-44 relative grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+          <Info className="size-4" aria-hidden="true" />
+        </button>
+      </Tip>
+      {open && (
+        <Dialog open onOpenChange={(o) => !o && setOpen(false)}>
+          <DialogContent className="max-w-[560px]">
+            <div data-made-dialog className="max-h-[80vh] overflow-y-auto px-6 py-5 scrollbar-thin">
+              <DialogTitle className="pr-10 text-[15px] leading-6 [overflow-wrap:anywhere]">{meta.title || name}</DialogTitle>
+              <dl className="mt-4 grid grid-cols-[minmax(80px,auto)_minmax(0,1fr)] gap-x-4 gap-y-2 text-[13px]">
+                {shown.map(([k, v]) => (
+                  <div key={k} className="contents">
+                    <dt className="text-muted-foreground">{k}</dt>
+                    <dd className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] text-foreground/90">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+              {meta.lyrics && (
+                <div className="mt-4 space-y-1.5">
+                  <p className="text-[12px] text-muted-foreground">{t.media.lyrics}</p>
+                  <p className="text-[13px] leading-6 whitespace-pre-wrap [overflow-wrap:anywhere] text-foreground/90">{meta.lyrics}</p>
+                </div>
+              )}
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+    </>
+  );
+}
 
 export function formatBytes(bytes: number, lang: "tr" | "en" = "en"): string {
   const locale = lang === "tr" ? "tr-TR" : "en-US";
@@ -44,7 +115,15 @@ export function iconOf(name: string, mime = "") {
   return File;
 }
 
-export type MediaEntry = { id: string; url: string; name: string; size?: number };
+export type MediaEntry = { id: string; url: string; name: string; size?: number; date?: number | null };
+
+const MediaDate = createContext<number | null>(null);
+
+export const MediaDateProvider = MediaDate.Provider;
+
+export function mediaDate(lang: "tr" | "en", at: number): string {
+  return new Date(at).toLocaleString(lang === "tr" ? "tr-TR" : "en-GB", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
 
 type Registry = { register: (entry: MediaEntry) => () => void; open: (id: string) => void };
 
@@ -58,7 +137,7 @@ function DownloadAction({ url, name, className }: { url: string; name: string; c
         href={url}
         download={name}
         aria-label={t.media.downloadNamed(name)}
-        className={cn("grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground ring-1 ring-inset ring-border/70 outline-none transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring", className)}
+        className={cn("hit-44 relative grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground ring-1 ring-inset ring-border/70 outline-none transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring", className)}
       >
         <Download className="size-4" aria-hidden="true" />
       </a>
@@ -151,7 +230,8 @@ function useMedia(entry: MediaEntry): { open: () => void; standalone: ReactNode 
 export const ChatImage = memo(function ChatImage({ id, url, name, size, className, imageClassName }: { id: string; url: string; name: string; size?: number; className?: string; imageClassName?: string }) {
   const t = useUi();
   const [broken, setBroken] = useState(false);
-  const entry = useMemo(() => ({ id, url, name, size }), [id, url, name, size]);
+  const date = useContext(MediaDate);
+  const entry = useMemo(() => ({ id, url, name, size, date }), [id, url, name, size, date]);
   const { open, standalone } = useMedia(entry);
   if (broken) return <MissingTile name={name} className={className} />;
   return (
@@ -173,6 +253,7 @@ export const ChatImage = memo(function ChatImage({ id, url, name, size, classNam
 export function DrawingCard({ id, url, name, size }: { id: string; url: string; name: string; size?: number }) {
   const t = useUi();
   const lang = useLang();
+  const meta = useMade("draw", name);
   return (
     <span data-drawing data-attachment-card className="my-3 block w-full max-w-md overflow-hidden rounded-2xl bg-background/30 ring-1 ring-inset ring-border/70">
       <span className="flex items-center gap-2.5 px-3 py-2">
@@ -183,8 +264,9 @@ export function DrawingCard({ id, url, name, size }: { id: string; url: string; 
           <span className="block truncate text-[13px] font-medium text-foreground/90" title={name}>
             {name}
           </span>
-          <span className="block text-[11px] text-muted-foreground tabular-nums">{[t.media.drawing, size ? formatBytes(size, lang) : null].filter(Boolean).join(" · ")}</span>
+          <span className="block text-[11px] text-muted-foreground tabular-nums">{[t.media.drawing, meta?.width && meta.height ? `${meta.width} × ${meta.height}` : null, size ? formatBytes(size, lang) : null].filter(Boolean).join(" · ")}</span>
         </span>
+        {meta && <Details meta={meta} name={name} />}
         <DownloadAction url={url} name={name} />
       </span>
       <ChatImage id={id} url={url} name={name} size={size} className="w-full rounded-none ring-0" imageClassName="w-full max-h-[420px] object-contain bg-background/40" />
@@ -367,7 +449,8 @@ export function SongCard({ url, name, size }: { url: string; name: string; size?
     else el.pause();
   };
   const progress = duration > 0 ? Math.min(100, (current / duration) * 100) : 0;
-  const title = humanTitle(name);
+  const meta = useMade("compose", name);
+  const title = meta?.title || humanTitle(name);
   return (
     <span data-song data-attachment-card data-file="audio" className="my-3 block w-full max-w-md overflow-hidden rounded-2xl bg-gradient-to-br from-brand-violet/[0.08] via-background/40 to-brand-cyan/[0.05] ring-1 ring-inset ring-border/70">
       <audio
@@ -401,8 +484,9 @@ export function SongCard({ url, name, size }: { url: string; name: string; size?
               {title}
             </span>
           </span>
-          <span className="block truncate text-[12px] text-muted-foreground tabular-nums">{failed ? t.media.cannotPlay : [t.media.song, extOf(name), size ? formatBytes(size, lang) : null].filter(Boolean).join(" · ")}</span>
+          <span className="block text-[12px] [overflow-wrap:anywhere] text-muted-foreground tabular-nums">{failed ? t.media.cannotPlay : [t.media.song, meta?.length ?? null, meta?.bpm ? `${meta.bpm} BPM` : null, meta?.key ?? null, meta ? null : extOf(name), meta ? null : size ? formatBytes(size, lang) : null].filter(Boolean).join(" · ")}</span>
         </span>
+        {meta && <Details meta={meta} name={title} />}
         <DownloadAction url={url} name={name} className="ring-0" />
       </span>
       <span className="flex items-center gap-2.5 px-3.5 pb-3">
@@ -463,7 +547,7 @@ function Lightbox({ entries, index, onIndex, onClose }: { entries: MediaEntry[];
           <p className="truncate text-[14px] font-medium text-foreground" title={entry.name}>
             {entry.name}
           </p>
-          <p className="truncate text-[12px] text-muted-foreground tabular-nums">{[entry.size ? formatBytes(entry.size, lang) : null, position].filter(Boolean).join(" · ")}</p>
+          <p data-lightbox-meta className="text-[12px] [overflow-wrap:anywhere] text-muted-foreground tabular-nums">{[entry.date ? mediaDate(lang, entry.date) : null, entry.size ? formatBytes(entry.size, lang) : null, position].filter(Boolean).join(" · ")}</p>
         </div>
       }
       actions={

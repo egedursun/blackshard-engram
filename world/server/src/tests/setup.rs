@@ -191,7 +191,11 @@ async fn a_person_keeps_preferences_next_to_the_body_settings() {
     };
     let (status, first) = call(reqwest::Method::GET, "/api/preferences", None).await;
     assert_eq!(status, 200);
-    assert_eq!(first, json!({ "sound": true, "language": null }), "the screen's own choices only");
+    assert_eq!(
+        first,
+        json!({ "sound": true, "language": null, "alerts": { "waiting": true, "triggers": true, "proactive": true, "robots": true }, "effort": null }),
+        "the screen's own choices only"
+    );
     let (status, changed) = call(reqwest::Method::PATCH, "/api/preferences", Some(json!({ "sound": false, "language": "en" }))).await;
     assert_eq!(
         (status, changed["sound"].clone(), changed["language"].clone()),

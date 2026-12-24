@@ -1,5 +1,5 @@
 import { memo, useEffect, useState, type ReactNode } from "react";
-import { AlertCircle, Bot, MessageSquareOff, PencilLine, RotateCcw } from "lucide-react";
+import { AlarmClock, AlertCircle, Bot, ChevronDown, MessageSquareOff, PencilLine, RotateCcw, Send } from "lucide-react";
 
 import type { MessageView } from "../protocol";
 import { Button } from "../ui/button";
@@ -7,6 +7,7 @@ import { CopyButton, IconButton } from "../ui/chat/controls";
 import { Markdown } from "../ui/chat/markdown";
 import { EngramAvatar } from "../ui/engram-avatar";
 import { engramOf, nameOf } from "./engram";
+import { MediaDateProvider } from "../ui/chat/media";
 import { Tip } from "../ui/tip";
 import { cn } from "../ui/utils";
 import { useController, usePanel, useTr } from "./hooks";
@@ -180,12 +181,48 @@ function PersonMessage({ m, head, tail }: { m: MessageView; head: boolean; tail:
 
 function RobotsLine({ m }: { m: MessageView }) {
   const tr = useTr();
+  const [open, setOpen] = useState(false);
+  const text = m.text.trim();
   return (
-    <p data-robots className="flex items-center justify-center gap-2 py-1 text-[12px] text-muted-foreground">
-      <Bot className="size-3.5 shrink-0" aria-hidden="true" />
-      <span>{tr(m.origin === "robot_message" ? "robotsWrote" : "robotsReported")}</span>
-      <Clock at={m.created_at} />
-    </p>
+    <div data-robots className="py-1">
+      <p className="flex items-center justify-center gap-2 text-[12px] text-muted-foreground">
+        <Bot className="size-3.5 shrink-0" aria-hidden="true" />
+        <span>{tr(m.origin === "robot_message" ? "robotsWrote" : "robotsReported")}</span>
+        <Clock at={m.created_at} />
+        {text && (
+          <Button
+            variant="ghost"
+            size="sm"
+            data-robots-toggle
+            aria-expanded={open}
+            onClick={() => setOpen((v) => !v)}
+            className="h-7 gap-1 px-1.5 text-[11.5px] text-brand-lavender hover:text-brand-lavender"
+          >
+            {open ? tr("robotsHide") : tr("robotsShow")}
+            <ChevronDown className={cn("size-3.5 transition-transform motion-reduce:transition-none", open && "rotate-180")} aria-hidden="true" />
+          </Button>
+        )}
+      </p>
+      {open && text && (
+        <div data-robots-report className="mx-auto mt-2 max-w-[640px] rounded-xl bg-background/30 px-4 py-3 ring-1 ring-inset ring-border/60">
+          <Markdown text={text} files={m.files} className="text-[13.5px]" />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Origin({ m }: { m: MessageView }) {
+  const tr = useTr();
+  if (m.origin !== "trigger" && m.origin !== "wake" && m.origin !== "reach_out") return null;
+  const trigger = m.origin === "trigger";
+  const label = trigger ? (m.origin_title ? tr("originTrigger", { title: m.origin_title }) : tr("originTriggerPlain")) : m.origin === "wake" ? tr("originWake") : tr("originReached");
+  const Icon = trigger ? AlarmClock : Send;
+  return (
+    <span data-origin={m.origin} className="inline-flex min-w-0 items-center gap-1 rounded-md bg-brand-violet/10 px-1.5 py-px text-[10.5px] font-medium text-brand-lavender ring-1 ring-inset ring-brand-violet/25">
+      <Icon className="size-3 shrink-0" aria-hidden="true" />
+      <span className="[overflow-wrap:anywhere]">{label}</span>
+    </span>
   );
 }
 
@@ -208,6 +245,12 @@ function AgentMessage({ m, streaming, name, photo, head, tail }: { m: MessageVie
               {tr("partial")}
             </span>
           )}
+          <Origin m={m} />
+        </div>
+      )}
+      {!head && m.origin && (
+        <div className="mb-1 pl-8">
+          <Origin m={m} />
         </div>
       )}
       <div className="space-y-3 pl-8" aria-busy={live || undefined}>
@@ -217,7 +260,7 @@ function AgentMessage({ m, streaming, name, photo, head, tail }: { m: MessageVie
           </span>
         )}
         {m.job_id ? (
-          <AgentWork job={m.job_id} live={live}>
+          <AgentWork job={m.job_id} live={live} text={m.text}>
         {silent ? (
           <p className="flex items-center gap-2 text-[13px] text-muted-foreground italic">
             <MessageSquareOff className="size-4 shrink-0" /> {tr("silent")}
@@ -265,6 +308,7 @@ export const MessageRow = memo(function MessageRow({ id, head = true, tail = tru
   if (!m) return null;
   return (
     <li data-id={id} data-status={m.status} data-role={m.role} data-head={head || undefined} className={cn("[contain-intrinsic-size:auto_96px] [content-visibility:auto]", head ? "pt-6 first:pt-0 [[data-day]+&]:pt-3" : "pt-1.5")}>
+      <MediaDateProvider value={m.created_at}>
       {m.role === "person" ? (
         <PersonMessage m={m} head={head} tail={tail} />
       ) : m.role === "robots" ? (
@@ -272,6 +316,7 @@ export const MessageRow = memo(function MessageRow({ id, head = true, tail = tru
       ) : (
         <AgentMessage m={m} streaming={streaming || m.status === "streaming"} name={name} photo={photo} head={head} tail={tail} />
       )}
+      </MediaDateProvider>
     </li>
   );
 });
