@@ -108,7 +108,6 @@ const pairs = {
   dayCount: { tr: "{n} kayıt", en: "{n} records" },
   dayOne: { tr: "1 kayıt", en: "1 record" },
   overview: { tr: "Bu listede", en: "In this list" },
-  nothingTitle: { tr: "Gösterilecek kayıt yok", en: "Nothing to show" },
   nothingBody: { tr: "Aramayı ya da filtreleri değiştirmeyi dene; kendiliğinden oyalanmalar ayrı bir düğmeyle gelir.", en: "Try another search or other filters; the pastimes it chose itself have their own switch." },
   statTools: { tr: "Araç kullanımı", en: "Tool uses" },
   statLife: { tr: "Karşılanan ihtiyaç", en: "Needs met" },

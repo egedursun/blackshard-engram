@@ -711,3 +711,42 @@ function Lightbox({ entries, index, onIndex, onClose }: { entries: MediaEntry[];
     </LightboxShell>
   );
 }
+
+const SHOWN_IMAGE = /^image\/(png|jpe?g|gif|webp)$/;
+const SHOWN_VIDEO = /^video\/(mp4|webm|ogg|quicktime)$/;
+const SHOWN_AUDIO = /^audio\//;
+
+export function fileKind(mime: string): "image" | "video" | "audio" | "file" {
+  if (SHOWN_IMAGE.test(mime)) return "image";
+  if (SHOWN_VIDEO.test(mime)) return "video";
+  if (SHOWN_AUDIO.test(mime)) return "audio";
+  return "file";
+}
+
+export type StackedFile = { key: string; url: string; preview?: string | null; name: string; size: number; mime: string; note?: string };
+
+export function FileStack({ files, side, label }: { files: readonly StackedFile[]; side: "sent" | "received"; label?: string }) {
+  if (!files.length) return null;
+  const sent = side === "sent";
+  const align = sent ? "ml-auto" : undefined;
+  return (
+    <ul data-sent={sent || undefined} data-received={!sent || undefined} aria-label={label} className={cn("flex w-full max-w-[85%] flex-col gap-2", sent ? "items-end" : "items-start")}>
+      {files.map((f) => {
+        const kind = fileKind(f.mime);
+        return (
+          <li key={f.key} data-sent-file={sent ? kind : undefined} data-received-file={sent ? undefined : kind} className={kind === "image" ? "max-w-[320px]" : "w-full max-w-[340px]"}>
+            {kind === "image" ? (
+              <ChatImage id={f.key} url={f.preview ?? f.url} name={f.name} size={f.size} className={align} imageClassName="max-h-56" />
+            ) : kind === "video" ? (
+              <VideoCard url={f.url} name={f.name} size={f.size} className={align} />
+            ) : kind === "audio" ? (
+              <AudioPlayer url={f.url} name={f.name} size={f.size} className={align} />
+            ) : (
+              <FileCard url={f.url} name={f.name} size={f.size} mime={f.mime} note={f.note} className="my-0" />
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

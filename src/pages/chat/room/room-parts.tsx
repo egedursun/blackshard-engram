@@ -1,13 +1,14 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
-import { AlertTriangle, PackageCheck, Users } from "lucide-react";
+import { PackageCheck, Users } from "lucide-react";
 
 import { t } from "@/i18n";
 import type { ChatAttachmentRef, RoomOrigin, RoomRefusal } from "@/lib/api";
 import { displayName } from "@/lib/human-text";
 import { cn } from "@/lib/utils";
 import { Avatar, photoSrc } from "@/components/ui/avatar";
+import { Alert } from "@/components/ui/alert";
 import { shortId } from "@/components/chat/collective/shared";
-import { ReceivedFiles } from "@/pages/chat/talk/talk-parts";
+import { PeerBubble, ReceivedFiles } from "@/pages/chat/talk/talk-parts";
 import { clock } from "@/pages/chat/helpers";
 
 export type RoomFace = { name: string; photo: string | null };
@@ -52,18 +53,14 @@ function refusalLine(r: RoomRefusal, faces: Map<string, RoomFace>): { name: stri
   return cut > 0 ? { name: name ?? null, why: r.text.slice(cut + 2) } : { name: null, why: r.text };
 }
 
-export function RoomRefused({ refused }: { refused: RoomRefusal[] }) {
+export function RoomRefused({ refused, onDismiss }: { refused: RoomRefusal[]; onDismiss?: () => void }) {
   const R = t.chat.talk.room;
   const faces = useRoomFaces();
   return (
-    <div role="status" className="w-full max-w-md rounded-xl border border-warning/25 bg-[var(--warning-soft)] px-3.5 py-3 text-left" aria-label={R.refusedLabel}>
-      <p className="flex items-center gap-2 text-[13px] font-semibold text-foreground">
-        <AlertTriangle className="size-4 shrink-0 text-warning" aria-hidden="true" />
-        {R.refusedLabel}
-      </p>
-      <ul className="mt-1.5 space-y-1 pl-6">
+    <Alert tone="warning" title={R.refusedLabel} aria-label={R.refusedLabel} onDismiss={onDismiss} className="w-full max-w-md px-3.5 py-3">
+      <ul className="space-y-1">
         {refused.map((r, i) => (
-          <li key={`${r.reason}-${r.peer ?? i}`} className="text-[12.5px] leading-5 text-foreground/85 [overflow-wrap:anywhere]">
+          <li key={`${r.reason}-${r.peer ?? i}`} className="text-[12.5px] leading-5 [overflow-wrap:anywhere]">
             {(() => {
               const line = refusalLine(r, faces);
               return line.name ? (
@@ -79,8 +76,8 @@ export function RoomRefused({ refused }: { refused: RoomRefusal[] }) {
           </li>
         ))}
       </ul>
-      <p className="mt-2 pl-6 text-[11.5px] text-muted-foreground">{R.wentToNobody}</p>
-    </div>
+      <p className="mt-2 text-[11.5px] text-muted-foreground">{R.wentToNobody}</p>
+    </Alert>
   );
 }
 
@@ -115,7 +112,7 @@ export function RoomHeard({ room, attachments, at }: { room: RoomOrigin; attachm
                   <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{clock(line.at)}</span>
                 </p>
                 {files.length > 0 && <ReceivedFiles items={files} at={at} />}
-                {line.text && <div className="w-fit max-w-[85%] rounded-2xl rounded-tl-md bg-card/50 px-3.5 py-2 text-[13.5px] leading-[1.6] whitespace-pre-wrap text-foreground/90 ring-1 ring-inset ring-border/60 [overflow-wrap:anywhere]">{line.text}</div>}
+                {line.text && <PeerBubble text={line.text} compact />}
               </div>
             </li>
           );

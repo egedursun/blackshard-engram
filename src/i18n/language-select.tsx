@@ -7,6 +7,7 @@ import { InlineError } from "@/components/ui/inline-error";
 import { useFloatingContainer } from "@/components/ui/floating-layer";
 
 import { LANGUAGES, t, useLanguage, type Language } from ".";
+import { MenuContent } from "@/components/ui/menu-content";
 
 export function LanguageSelect({
   onChange,
@@ -46,7 +47,7 @@ export function LanguageSelect({
           </button>
         </Menu.Trigger>
         <Menu.Portal container={container}>
-          <Menu.Content align="start" sideOffset={6} collisionPadding={12} className="z-[150] min-w-[var(--radix-dropdown-menu-trigger-width)] rounded-xl bg-popover p-1 shadow-lg ring-1 ring-border/70 outline-none">
+          <MenuContent align="start" sideOffset={6} className="min-w-[var(--radix-dropdown-menu-trigger-width)] p-1">
             <Menu.RadioGroup value={lang} onValueChange={(next) => next !== lang && onChange(next as Language)}>
               {LANGUAGES.map((l) => (
                 <Menu.RadioItem
@@ -63,7 +64,7 @@ export function LanguageSelect({
                 </Menu.RadioItem>
               ))}
             </Menu.RadioGroup>
-          </Menu.Content>
+          </MenuContent>
         </Menu.Portal>
       </Menu.Root>
       <InlineError message={error} onRetry={retryUiLanguage} className={cn(floating && "rounded-md bg-card/80 px-2 py-1 backdrop-blur-xl")} />

@@ -164,12 +164,12 @@ function hardBreaks(text: string): string {
     .join("\n");
 }
 
-export const Markdown = memo(function Markdown({ text, className, document, sources }: { text: string; className?: string; document?: boolean; sources?: ReadonlyMap<string, string> }) {
+export const Markdown = memo(function Markdown({ text, className, document, breaks, sources }: { text: string; className?: string; document?: boolean; breaks?: boolean; sources?: ReadonlyMap<string, string> }) {
   const cited = useMemo(() => (sources && sources.size > 0 ? citing(sources) : null), [sources]);
   return (
     <div className={cn("text-[14.5px] leading-[1.7] text-foreground/90 [overflow-wrap:anywhere]", className)}>
       <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={document ? documentComponents : (cited ?? components)} skipHtml>
-        {document ? hardBreaks(text) : text}
+        {document || breaks ? hardBreaks(text) : text}
       </ReactMarkdown>
     </div>
   );

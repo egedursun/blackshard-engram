@@ -4,7 +4,9 @@ import { ChevronDown, ScanSearch, UserX } from "lucide-react";
 import { useLang } from "../../i18n";
 import { cn } from "../../utils";
 import { Markdown } from "../markdown";
-import { CopyId, creditsText, describeSpecter, parseJson, PersonAvatar, PrestigeBadge, shortId, specterTitle, useEngramWords, useLive, type SearchPrestige } from "./shared";
+import { CopyId, creditsText, describeSpecter, PersonAvatar, PrestigeBadge, shortId, specterTitle, useEngramWords, useLive, type SearchPrestige } from "./shared";
+import { parseJson } from "../tool-results";
+import { personPhotoUrl } from "../collective/api";
 import { SpecterArt, type SpecterKind } from "./specter-art";
 import type { FrameStep } from "./search-frame";
 
@@ -141,7 +143,7 @@ function PersonView({ person, order, animate, open, onToggle }: { person: Person
       <div onClick={reachable ? onToggle : undefined} className={cn("flex w-full items-center gap-2.5 rounded-lg text-left", reachable && "-mx-1.5 w-[calc(100%+0.75rem)] cursor-pointer px-1.5 py-1 transition-colors hover:bg-muted/30")}>
         <span className="relative shrink-0">
           {named ? (
-            <PersonAvatar seed={person.id} name={named} className="size-8 rounded-lg text-[11.5px]" />
+            <PersonAvatar seed={person.id} name={named} photo={person.found ? personPhotoUrl(person.id) : null} className="size-8 rounded-lg text-[11.5px]" />
           ) : (
             <span className="grid size-8 place-items-center rounded-lg bg-muted/40 text-muted-foreground ring-1 ring-inset ring-border/60">
               <UserX className="size-4" aria-hidden="true" />

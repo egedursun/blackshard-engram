@@ -96,28 +96,30 @@ pub async fn tools_approvals(state: State<'_, AppState>) -> AppResult<Vec<crate:
 
 #[crate::command]
 pub async fn tools_approval_decide(state: State<'_, AppState>, id: String, choice: crate::tools::approval::Choice, pattern: Option<String>) -> AppResult<bool> {
+    decide_approval(&state.active_tools()?, state.active_data()?, &id, choice, pattern).await
+}
+
+pub(crate) async fn decide_approval(hub: &Hub, data: Arc<UserData>, id: &str, choice: crate::tools::approval::Choice, pattern: Option<String>) -> AppResult<bool> {
     use crate::tools::approval::{Choice, Scope};
     use crate::tools::computer::rules;
     if choice == Choice::Always {
-        let request = state.active_tools()?.approvals().pending().into_iter().find(|r| r.id == id).ok_or_else(|| AppError::Validation(crate::t!("core.approvals.gone")))?;
+        let request = hub.approvals().pending().into_iter().find(|r| r.id == id).ok_or_else(|| AppError::Validation(crate::t!("core.approvals.gone")))?;
         let kind = match request.scope {
             Scope::Shell => rules::Kind::Shell,
             Scope::Read => rules::Kind::Read,
             Scope::Write => rules::Kind::Write,
             Scope::App => rules::Kind::App,
             Scope::Pay => {
-                let data = state.active_data()?;
                 let amount = request.suggestion.as_deref().and_then(|s| s.parse::<i64>().ok()).ok_or_else(|| AppError::Validation(crate::t!("core.approvals.gone")))?;
                 blocking(move || crate::collective::offers::raise_pay_limit(&data, amount)).await?;
-                return Ok(state.active_tools()?.approvals().decide(&id, choice));
+                return Ok(hub.approvals().decide(id, choice));
             }
             Scope::Screen | Scope::Open => return Err(AppError::Validation(crate::t!("core.approvals.gone"))),
         };
         let pattern = pattern.or(request.suggestion).ok_or_else(|| AppError::Validation(crate::t!("core.computer.rule_too_wide")))?;
-        let data = state.active_data()?;
         blocking(move || rules::add(&data, kind, &pattern, now_ms()).map(|_| ())).await?;
     }
-    Ok(state.active_tools()?.approvals().decide(&id, choice))
+    Ok(hub.approvals().decide(id, choice))
 }
 
 #[derive(serde::Serialize)]

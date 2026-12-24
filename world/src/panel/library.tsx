@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Copy, ExternalLink, FileText, Folder, Library, ListX, Loader2, MessageSquare, X } from "lucide-react";
+import { ExternalLink, FileText, Folder, ImageIcon, Library, ListX, Loader2, MessageSquare, Music, type LucideIcon } from "lucide-react";
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 export { LibraryButton } from "./made-buttons";
@@ -9,11 +9,14 @@ import { InlineError } from "../ui/inline-error";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog";
 import { useUi } from "../ui/i18n";
 import { LoadError, LoadNotice } from "../ui/load-error";
+import { EmptyState } from "../ui/empty-state";
+import { IconTile } from "../ui/icon-tile";
 import { NoResults } from "../ui/no-results";
 import { SearchField } from "../ui/search-field";
 import { Segmented } from "../ui/segmented";
 import { Delayed, ListSkeleton } from "../ui/skeleton";
 import { cn } from "../ui/utils";
+import { CopyButton } from "../ui/chat/controls";
 import { ArtifactSourceProvider, ArtifactViewer, KindIcon, kindOf, sourceFormat, type Artifact, type ArtifactSource } from "../ui/chat/artifact";
 import { ChatImage, Details, formatClock, MediaProvider, SongCard, type MadeMeta } from "../ui/chat/media";
 import { artifactUrl } from "./client";
@@ -32,6 +35,7 @@ const WORDS = {
     songs: "Şarkıları",
     written: "Dosyaları",
     search: "Yapıtlarda ara",
+    emptyTitle: "Henüz burada bir şey yok",
     empty: {
       artifacts: "Ajanın senin için bir mektup, liste ya da hikâye yazdığında burada birikir.",
       drawings: "Ajanın senin için bir şey çizdiğinde burada birikir.",
@@ -53,13 +57,9 @@ const WORDS = {
     searchError: "Arama yapılamadı",
     moreError: "Devamı okunamadı",
     more: "Daha fazla göster",
-    loading: "Yükleniyor…",
     open: "Aç",
     openNamed: (title: string) => `Aç: ${title}`,
-    copy: "Kopyala",
     copyNamed: (title: string) => `Kopyala: ${title}`,
-    copied: "Kopyalandı",
-    copyFailed: "Kopyalanamadı",
     goToChat: "Sohbete git",
     goToChatNamed: (title: string) => `Sohbete git: ${title}`,
     finding: "Sohbet aranıyor…",
@@ -77,6 +77,7 @@ const WORDS = {
     songs: "Songs",
     written: "Files",
     search: "Search what it made",
+    emptyTitle: "Nothing here yet",
     empty: {
       artifacts: "When your agent writes you a letter, a list or a story, it gathers here.",
       drawings: "When your agent draws something for you, it gathers here.",
@@ -98,13 +99,9 @@ const WORDS = {
     searchError: "Couldn't search",
     moreError: "Couldn't read the rest",
     more: "Show more",
-    loading: "Loading…",
     open: "Open",
     openNamed: (title: string) => `Open: ${title}`,
-    copy: "Copy",
     copyNamed: (title: string) => `Copy: ${title}`,
-    copied: "Copied",
-    copyFailed: "Couldn't copy",
     goToChat: "Go to chat",
     goToChatNamed: (title: string) => `Go to chat: ${title}`,
     finding: "Finding the chat…",
@@ -118,6 +115,8 @@ const WORDS = {
 type Words = (typeof WORDS)["tr"];
 
 const KINDS: MadeKind[] = ["artifacts", "drawings", "songs", "written"];
+
+const KIND_ICON: Record<MadeKind, LucideIcon> = { artifacts: FileText, drawings: ImageIcon, songs: Music, written: Folder };
 
 const PAGE = 40;
 
@@ -198,6 +197,7 @@ function relative(lang: "tr" | "en", at: number): string {
 
 export function LibraryDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const w = useWords();
+  const t = useUi();
   const lang = useLangCode();
   const [tab, setTab] = useState<MadeKind>("artifacts");
   const [query, setQuery] = useState("");
@@ -271,9 +271,7 @@ export function LibraryDialog({ open, onClose }: { open: boolean; onClose: () =>
       <DialogContent className="w-[min(94vw,44rem)]">
         <div data-library className="flex min-h-0 flex-1 flex-col">
           <DialogHeader className="flex items-start gap-3 space-y-0">
-            <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-brand-violet/15 text-brand-lavender ring-1 ring-inset ring-brand-violet/25">
-              <Library className="size-4" aria-hidden="true" />
-            </span>
+            <IconTile icon={Library} className="mt-0.5 size-8" />
             <div className="min-w-0 flex-1">
               <DialogTitle>{w.title}</DialogTitle>
               <DialogDescription>{w.hint}</DialogDescription>
@@ -286,7 +284,7 @@ export function LibraryDialog({ open, onClose }: { open: boolean; onClose: () =>
           <div data-library-list={tab} className="min-h-0 flex-1 overflow-y-auto px-3 py-3 scrollbar-thin max-md:px-2">
             {shelf.error && shelf.rows === null ? (
               <div data-library-error>
-                <LoadError compact title={shelf.query.trim() ? w.searchError : w.loadError} hint={sayProblem(shelf.error, lang)} onRetry={retry} />
+                <LoadError compact title={shelf.query.trim() ? w.searchError : w.loadError} detail={sayProblem(shelf.error, lang)} onRetry={retry} />
               </div>
             ) : shelf.rows === null ? (
               <Delayed>
@@ -295,9 +293,7 @@ export function LibraryDialog({ open, onClose }: { open: boolean; onClose: () =>
             ) : shelf.rows.length === 0 && shelf.query.trim() ? (
               <NoResults compact noun={w.noun} onClear={() => setQuery("")} className="py-14" />
             ) : shelf.rows.length === 0 ? (
-              <p role="status" data-library-empty className="mx-auto max-w-[340px] px-2 py-14 text-center text-[13px] leading-relaxed text-muted-foreground">
-                {w.empty[tab]}
-              </p>
+              <EmptyState compact data-library-empty icon={KIND_ICON[tab]} title={w.emptyTitle} body={w.empty[tab]} className="py-14" />
             ) : (
               <MediaProvider>
                 <ul className="space-y-1">
@@ -317,7 +313,7 @@ export function LibraryDialog({ open, onClose }: { open: boolean; onClose: () =>
                 {shelf.next !== null && (
                   <div className="flex justify-center pt-3 pb-1">
                     <Button data-library-more variant="outline" size="sm" disabled={shelf.busy} onClick={() => more(tab)}>
-                      {shelf.busy && <Loader2 className="animate-spin" aria-hidden="true" />} {shelf.busy ? w.loading : w.more}
+                      {shelf.busy && <Loader2 className="animate-spin" aria-hidden="true" />} {shelf.busy ? t.common.loading : w.more}
                     </Button>
                   </div>
                 )}
@@ -364,38 +360,6 @@ function GoToChat({ id, title, onGone }: { id: string; title: string; onGone: ()
   );
 }
 
-function CopySource({ item }: { item: MadeArtifact }) {
-  const w = useWords();
-  const [state, setState] = useState<"idle" | "busy" | "copied" | "failed">("idle");
-  const timer = useRef<number | null>(null);
-  useEffect(
-    () => () => {
-      if (timer.current !== null) window.clearTimeout(timer.current);
-    },
-    [],
-  );
-  const show = (next: "copied" | "failed") => {
-    setState(next);
-    if (timer.current !== null) window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setState("idle"), 1400);
-  };
-  const copy = () => {
-    setState("busy");
-    madeSource(artifactUrl(item.id, sourceFormat(item.kind, item.language)))
-      .then((text) => navigator.clipboard.writeText(text))
-      .then(
-        () => show("copied"),
-        () => show("failed"),
-      );
-  };
-  return (
-    <Button data-library-copy variant="ghost" size="sm" disabled={state === "busy"} onClick={copy} aria-label={w.copyNamed(item.title)} aria-live="polite">
-      {state === "copied" ? <Check className="text-success" aria-hidden="true" /> : state === "failed" ? <X className="text-destructive" aria-hidden="true" /> : <Copy aria-hidden="true" />}
-      {state === "copied" ? w.copied : state === "failed" ? w.copyFailed : w.copy}
-    </Button>
-  );
-}
-
 function ArtifactRow({ item, onGone, onDeleted }: { item: MadeArtifact; onGone: () => void; onDeleted: () => void }) {
   const w = useWords();
   const t = useUi();
@@ -414,7 +378,7 @@ function ArtifactRow({ item, onGone, onDeleted }: { item: MadeArtifact; onGone: 
           <Button data-library-open variant="ghost" size="sm" onClick={() => setOpen(true)} aria-label={w.openNamed(item.title)}>
             <ExternalLink aria-hidden="true" /> {w.open}
           </Button>
-          <CopySource item={item} />
+          <CopyButton variant="label" data-library-copy text={() => madeSource(artifactUrl(item.id, sourceFormat(item.kind, item.language)))} label={w.copyNamed(item.title)} />
           <GoToChat id={item.id} title={item.title} onGone={onGone} />
         </div>
       </div>
@@ -505,9 +469,7 @@ function WrittenRow({ item, onForgot }: { item: MadeWritten; onForgot: () => voi
   };
   return (
     <li data-library-row="written" data-written-missing={item.missing || undefined} className="flex items-start gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-accent/30">
-      <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-brand-violet/25 to-brand-cyan/15 text-brand-lavender ring-1 ring-inset ring-brand-violet/25">
-        <Icon className="size-[55%]" aria-hidden="true" />
-      </span>
+      <IconTile icon={Icon} className="mt-0.5 size-9" />
       <div className="min-w-0 flex-1">
         <p className="text-[13.5px] leading-5 font-medium [overflow-wrap:anywhere] text-foreground/90">{item.title}</p>
         {item.folder && <p className="text-[11.5px] text-muted-foreground">{w.folder}</p>}

@@ -144,6 +144,30 @@ describe("the activity log window", () => {
     expect(document.querySelector("[data-toast]")!.textContent).toContain("12 kayıt silindi");
   });
 
+  it("offers Clear in the list when the filters match nothing, and keeps the overview in the detail pane", async () => {
+    const { r, win } = await opened();
+    r.api.activity.mockResolvedValue(pageOf([]));
+    fireEvent.click(within(win).getByRole("button", { name: /Filtreler/ }));
+    fireEvent.change(within(win).getByRole("combobox", { name: "Tür" }), { target: { value: "life" } });
+    await settle();
+    const empty = win.querySelector("[data-list-empty]") as HTMLElement;
+    expect(empty.textContent).toContain("Bu filtrelerle kayıt yok");
+    expect(win.querySelector("[data-overview]")).not.toBeNull();
+    expect(win.querySelectorAll("[data-empty]")).toHaveLength(1);
+    r.api.activity.mockResolvedValue(pageOf([rec(1)]));
+    fireEvent.click(within(empty).getByRole("button", { name: /Filtreleri temizle/ }));
+    await settle();
+    expect(r.api.activity).toHaveBeenLastCalledWith({ offset: 0, limit: 20 });
+    expect(win.querySelector("[data-list-empty]")).toBeNull();
+  });
+
+  it("marks what a robot did with the robot room's people icon in brand pink, never a raw amber", async () => {
+    const { win } = await opened(pageOf([rec(1, { actor: "robot" })]));
+    const mark = win.querySelector('[data-record="1"]')!.closest("li")!.querySelector("[data-robot-mark]")!;
+    expect(mark.className).toContain("text-brand-pink");
+    expect(win.innerHTML).not.toMatch(/amber-/);
+  });
+
   it("closes with Escape and keeps every life setting in the one settings dialog", async () => {
     const { r } = await opened();
     fireEvent.keyDown(document, { key: "Escape" });

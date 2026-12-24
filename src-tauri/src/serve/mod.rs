@@ -877,8 +877,13 @@ async fn completions<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, headers: Head
     let stream = parsed.stream;
     let include_usage = parsed.include_usage;
     let legacy = parsed.options.legacy;
-    let Some(permit) = slots::Lease::take(&ctx.slots, &key).await else {
-        return error_response(&unavailable(crate::t!("core.serve.stopped")));
+    let permit = match slots::Lease::try_take(&ctx.slots, &key) {
+        Some(permit) => permit,
+        None if stream => return queued(ctx, headers, data, parsed, key, include_usage, legacy),
+        None => match slots::Lease::take(&ctx.slots, &key).await {
+            Some(permit) => permit,
+            None => return error_response(&unavailable(crate::t!("core.serve.stopped"))),
+        },
     };
     let activity = Activity::begin(&ctx.stats, &ctx.app, &ctx.owner);
     let token = ctx.cancel.child_token();
@@ -919,6 +924,60 @@ async fn completions<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, headers: Head
         return json_response(StatusCode::OK, &openai::completion(&id, created, &format!("{text}{links}"), openai::usage(outcome.usage.as_ref())));
     }
     let (tx, rx) = mpsc::unbounded_channel::<Event>();
+    stream_turn(Turned { ctx, headers, key, prepared, permit, activity, token, run, id, created, include_usage, legacy }, tx);
+    events_of(rx)
+}
+
+struct Turned<R: tauri::Runtime> {
+    ctx: Ctx<R>,
+    headers: HeaderMap,
+    key: String,
+    prepared: Prepared<R>,
+    permit: Arc<slots::Lease>,
+    activity: Activity<R>,
+    token: CancellationToken,
+    run: Option<crate::tools::running::Run>,
+    id: String,
+    created: i64,
+    include_usage: bool,
+    legacy: bool,
+}
+
+fn events_of(rx: mpsc::UnboundedReceiver<Event>) -> Response {
+    let events = futures_util::stream::unfold(rx, |mut rx| async move { rx.recv().await.map(|e| (Ok::<Event, Infallible>(e), rx)) });
+    Sse::new(events).keep_alive(KeepAlive::new().interval(Duration::from_secs(crate::rules::LOCAL.serve_keep_alive_seconds as u64)).text("keep-alive")).into_response()
+}
+
+fn queued<R: tauri::Runtime>(ctx: Ctx<R>, headers: HeaderMap, data: Arc<crate::user_data::UserData>, parsed: openai::Parsed, key: String, include_usage: bool, legacy: bool) -> Response {
+    let (tx, rx) = mpsc::unbounded_channel::<Event>();
+    tauri::async_runtime::spawn(async move {
+        let refuse = |tx: &mpsc::UnboundedSender<Event>, e: RequestError| {
+            let _ = tx.send(Event::default().data(e.body().to_string()));
+            let _ = tx.send(Event::default().data("[DONE]"));
+        };
+        let permit = tokio::select! {
+            permit = slots::Lease::take(&ctx.slots, &key) => permit,
+            _ = tx.closed() => return,
+        };
+        let Some(permit) = permit else { return refuse(&tx, unavailable(crate::t!("core.serve.stopped"))) };
+        let activity = Activity::begin(&ctx.stats, &ctx.app, &ctx.owner);
+        let token = ctx.cancel.child_token();
+        let prepared = match prepare(&ctx, data, parsed, &key, &token).await {
+            Ok(p) => p,
+            Err(e) => return refuse(&tx, e),
+        };
+        let id = format!("chatcmpl-{}", crate::chat::store::new_id());
+        let created = now_ms() / 1000;
+        prepared.made.set_stop(Some(token.clone()));
+        prepared.made.set_lease(Some(Arc::clone(&permit)));
+        let run = prepared.made.job().map(|scope| crate::tools::running::Run::new(&prepared.data.profile_id, scope, token.clone()));
+        stream_turn(Turned { ctx, headers, key, prepared, permit, activity, token, run, id, created, include_usage, legacy }, tx);
+    });
+    events_of(rx)
+}
+
+fn stream_turn<R: tauri::Runtime>(turned: Turned<R>, tx: mpsc::UnboundedSender<Event>) {
+    let Turned { ctx, headers, key, prepared, permit, activity, token, run, id, created, include_usage, legacy } = turned;
     let data_event = |v: Value| Event::default().data(v.to_string());
     let _ = tx.send(data_event(openai::chunk(&id, created, serde_json::json!({ "role": "assistant", "content": "" }), None)));
     let gone = tx.clone();
@@ -971,8 +1030,6 @@ async fn completions<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, headers: Head
         }
         let _ = tx.send(Event::default().data("[DONE]"));
     });
-    let events = futures_util::stream::unfold(rx, |mut rx| async move { rx.recv().await.map(|e| (Ok::<Event, Infallible>(e), rx)) });
-    Sse::new(events).keep_alive(KeepAlive::new().interval(Duration::from_secs(crate::rules::LOCAL.serve_keep_alive_seconds as u64)).text("keep-alive")).into_response()
 }
 
 #[cfg(test)]

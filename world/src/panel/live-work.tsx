@@ -9,13 +9,14 @@ import { IconButton } from "../ui/chat/controls";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 import { InlineError } from "../ui/inline-error";
 import { cn } from "../ui/utils";
-import { RobotDialog, RobotStatusIcon, robotLine, robotName, rowStatus, useNow } from "./crew";
+import { RobotDialog, RobotStatusIcon, robotLine, robotName, rowStatus } from "./crew";
 import { JobStop, useBackgroundWait, useJobOutput } from "./background";
 import { ConfirmStop, type Pending } from "./confirm-stop";
 import { changed, controls, onChange, type TaskStatus } from "./controls-api";
 import { useControlWords } from "./controls-words";
 import { agentOf } from "./engram";
-import { useController, usePanel, useTr } from "./hooks";
+import { IconTile } from "../ui/icon-tile";
+import { useController, useNow, usePanel, useTr } from "./hooks";
 import { problemOf, sayProblem } from "./library-api";
 import { TasksOpen } from "./made-buttons";
 import { ACTIVE, dueOf, loadTasks, TASK_ORDER, TaskCheck, type TaskItem } from "./task-parts";
@@ -81,9 +82,7 @@ export function JobDialog({ job, onClose }: { job: ShellJobView; onClose: () => 
       <DialogContent className="max-w-[760px]">
         <div data-job-dialog data-job-source={full ? "blackshard" : "seen"} className="flex h-[min(600px,calc(100vh-6rem))] flex-col">
           <div className="flex shrink-0 items-start gap-3 border-b border-border/70 py-4 pr-14 pl-6">
-            <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-brand-cyan/10 text-brand-cyan ring-1 ring-inset ring-brand-cyan/25">
-              <SquareTerminal className="size-4" aria-hidden="true" />
-            </span>
+            <IconTile icon={SquareTerminal} tone="cyan" className="mt-0.5 size-8" />
             <div className="min-w-0 flex-1">
               <DialogTitle className="font-mono text-[14px] leading-6 [overflow-wrap:anywhere]">{firstLine(job.command)}</DialogTitle>
               <DialogDescription data-job-line className="mt-0.5 text-[12px] [overflow-wrap:anywhere] tabular-nums">{[jobLine(shown, now, tr, lang), job.cwd].filter(Boolean).join(" · ")}</DialogDescription>

@@ -445,11 +445,25 @@ export function OfferSlot({ id, className }: { id: string; className?: string })
   );
 }
 
-export function OfferHeaderLine({ offers }: { offers: OfferView[] }) {
+export function OfferHeaderLine({ offers, compact = false }: { offers: OfferView[]; compact?: boolean }) {
   const H = t.chat.offers.header;
   const live = latestLive(offers, "out");
   if (!live) return null;
   const text = live.state === "accepted" ? H.accepted(live.deadlineAt !== null ? formatDateTime(live.deadlineAt) : "—") : H.open(credits(live.priceMicro), formatDateTime(live.expiresAt));
+  if (compact) {
+    return (
+      <button
+        type="button"
+        onClick={() => scrollToAnchor(offerAnchor(live.id))}
+        title={`${text} · ${H.show}`}
+        aria-label={`${text} · ${H.show}`}
+        className={cn("hit-44 flex w-full min-w-0 cursor-pointer items-center gap-1 rounded-md text-left text-[11px] font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring", live.state === "accepted" ? "text-brand-lavender" : "text-brand-cyan")}
+      >
+        <FileSignature className="size-3 shrink-0" aria-hidden="true" />
+        <span className="whitespace-nowrap">{live.state === "accepted" ? H.short.accepted : H.short.open}</span>
+      </button>
+    );
+  }
   return (
     <button
       type="button"

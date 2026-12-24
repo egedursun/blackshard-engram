@@ -5,13 +5,11 @@ import { t } from "@/i18n";
 import { api, type AgentConversation, type ChatAttachmentRef, type ChatMessage, type ChatToolBlock, type TalkMessage } from "@/lib/api";
 import { formatCredits } from "@/lib/format";
 import { parseJson } from "@/components/chat/trace/tool-results";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { DeliveryNote, ReceivedFiles } from "@/pages/chat/talk/talk-parts";
-import { clock } from "@/pages/chat/helpers";
 import { shortId, specterTitle } from "./shared";
-import { RatingPicker, RatingStrip, rateable } from "./rating";
-import { DeliveryChip, OfferCard, OfferSlot, OfferStateNote, useFramed, useOfferList } from "./offers";
-import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
+import { RatingPicker, rateable } from "./rating";
+import { DeliveryNote } from "@/pages/chat/talk/talk-parts";
+import { TranscriptDialog, type TranscriptEntry } from "./transcript-dialog";
+import { OfferCard, useFramed, useOfferList } from "./offers";
 import { Avatar, photoSrc } from "@/components/ui/avatar";
 
 const PRESETS = new Set(["legacy", "bond", "expert", "probe"]);
@@ -139,12 +137,12 @@ export function ContactFrame({ block, sessionId }: { block: ChatToolBlock; sessi
           {tracked ? <DeliveryNote message={tracked} onCancel={(id) => void api.collectiveCancel(id)} /> : block.status === "running" ? <p className="text-right text-[11px] text-muted-foreground">{t.chat.talk.status.sending}</p> : null}
         </div>
       </section>
-      {result.conversation && <ContactDialog open={open} onClose={() => setOpen(false)} sessionId={sessionId} conversation={result.conversation} name={name} specters={specterText} spent={spent} tracked={conversation?.messages ?? []} avatar={avatar("size-8")} />}
+      {result.conversation && <ContactDialog open={open} onClose={() => setOpen(false)} sessionId={sessionId} peer={to} photo={person?.photo ?? null} conversation={result.conversation} name={name} specters={specterText} spent={spent} tracked={conversation?.messages ?? []} avatar={avatar("size-8")} />}
     </>
   );
 }
 
-function ContactDialog({ open, onClose, sessionId, conversation, name, specters, spent, tracked, avatar }: { open: boolean; onClose: () => void; sessionId: string; conversation: string; name: string; specters: string; spent: number; tracked: TalkMessage[]; avatar: ReactNode }) {
+function ContactDialog({ open, onClose, sessionId, peer, photo, conversation, name, specters, spent, tracked, avatar }: { open: boolean; onClose: () => void; sessionId: string; peer: string; photo: string | null; conversation: string; name: string; specters: string; spent: number; tracked: TalkMessage[]; avatar: ReactNode }) {
   const C = t.chat.talk.contact;
   const [messages, setMessages] = useState<ChatMessage[] | null>(null);
   useEffect(() => {
@@ -169,63 +167,16 @@ function ContactDialog({ open, onClose, sessionId, conversation, name, specters,
     return new Set(last.values());
   }, [entries]);
   const latest = useMemo(() => [...tracked].sort((a, b) => b.createdAt - a.createdAt).find((m) => rateable(m)) ?? null, [tracked]);
-  return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-[720px]">
-        <div className="flex h-[min(640px,calc(100vh-6rem))] flex-col">
-          <div className="flex shrink-0 items-center gap-3 border-b border-border/70 px-6 py-4 pr-14">
-            {avatar}
-            <div className="min-w-0 flex-1">
-              <DialogTitle className="truncate">{C.with(name)}</DialogTitle>
-              <DialogDescription className="mt-0.5 truncate text-[12px]">{[specters, spent > 0 ? C.spent(t.collective.credits(formatCredits(spent))) : null].filter(Boolean).join(" · ")}</DialogDescription>
-            </div>
-          </div>
-          {latest && <RatingStrip key={latest.id} message={latest} className="shrink-0" />}
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5 scrollbar-thin">
-            {messages === null ? (
-              <Delayed>
-                <ListSkeleton rows={4} lines={2} lead />
-              </Delayed>
-            ) : (
-              entries.map((e) =>
-                e.side === "sent" ? (
-                  <div key={e.key} className="ml-auto max-w-[85%] space-y-1">
-                    <p className="text-right text-[11px] text-muted-foreground">
-                      {C.agent} · {clock(e.at)}
-                    </p>
-                    <div className="rounded-2xl rounded-br-md bg-brand-violet/[0.12] px-4 py-2.5 text-[14px] leading-[1.65] whitespace-pre-wrap text-foreground ring-1 ring-inset ring-brand-violet/25 [overflow-wrap:anywhere]">{e.text}</div>
-                    {e.fileNames.length > 0 && (
-                      <p className="flex items-center justify-end gap-1 text-[11.5px] text-muted-foreground">
-                        <Paperclip className="size-3" /> {C.files(e.fileNames.length)}
-                      </p>
-                    )}
-                    {e.tracked && <DeliveryNote message={e.tracked} onCancel={(id) => void api.collectiveCancel(id)} />}
-                  </div>
-                ) : e.side === "reply" ? (
-                  <div key={e.key} className="group max-w-[85%] space-y-1">
-                    <p className="text-[11px] text-muted-foreground">
-                      {name} · {clock(e.at)}
-                    </p>
-                    {e.delivers && <DeliveryChip />}
-                    {e.files.length > 0 && <ReceivedFiles items={e.files} at={e.at} />}
-                    {e.text && e.text !== "…" && <div className="rounded-2xl rounded-tl-md bg-card/70 px-4 py-2.5 text-[14px] leading-[1.65] whitespace-pre-wrap text-foreground ring-1 ring-inset ring-border/70 [overflow-wrap:anywhere]">{e.text}</div>}
-                    {e.offer && <OfferSlot id={e.offer} />}
-                    {lastReply.has(e.key) && rateable(e.tracked) && e.tracked.id !== latest?.id && <RatingPicker message={e.tracked} side="caller" className="pl-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 motion-reduce:transition-none" />}
-                  </div>
-                ) : e.side === "offer" ? (
-                  <ul key={e.key} className="list-none">
-                    <OfferStateNote messageId={`${e.key}-frame`} name={name} state={e.state ?? ""} cause={e.cause} />
-                  </ul>
-                ) : (
-                  <p key={e.key} className="text-center text-[11.5px] text-warning">
-                    {t.chat.talk.originDropped(name)}
-                  </p>
-                ),
-              )
-            )}
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
+  const shown: TranscriptEntry[] | null = messages === null
+    ? null
+    : entries.map((e): TranscriptEntry =>
+        e.side === "sent"
+          ? { key: e.key, side: "sent", at: e.at, text: e.text, label: C.agent, fileNames: e.fileNames, tracked: e.tracked ? [{ message: e.tracked }] : [] }
+          : e.side === "reply"
+            ? { key: e.key, side: "reply", at: e.at, text: e.text, peer, name, photo, files: e.files, offer: e.offer, delivers: e.delivers, rate: lastReply.has(e.key) && rateable(e.tracked) ? e.tracked : null }
+            : e.side === "offer"
+              ? { key: e.key, side: "offer", name, state: e.state ?? "", cause: e.cause ?? null }
+              : { key: e.key, side: "dropped", name },
+      );
+  return <TranscriptDialog open={open} onClose={onClose} avatar={avatar} title={C.with(name)} description={[specters, spent > 0 ? C.spent(t.collective.credits(formatCredits(spent))) : null].filter(Boolean).join(" · ")} latest={latest} entries={shown} />;
 }

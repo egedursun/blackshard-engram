@@ -299,7 +299,7 @@ export class Actor {
         robot: this.robot,
       });
     }
-    if (cur.seg.kind === "walk") phase = "walking";
+    if (cur.seg.kind === "walk") phase = t < cur.seg.t1 ? "walking" : "idle";
     else if (cur.seg.kind === "play") {
       const pf = playAt(cur.seg.play, t);
       phase = pf.phase;

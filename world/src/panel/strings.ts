@@ -296,7 +296,7 @@ export const STRINGS = {
   walkSpeedUnit: { tr: "m/sn", en: "m/s" },
   copies: { tr: "Eşya kopyası", en: "Item copies" },
   copiesHint: { tr: "Ajan ve robotlar en yakın boş kopyayı kullanır, hepsi doluysa sıraya girer. Robot istasyonu ve ihtiyaç eşyaları her zaman tektir.", en: "Your agent and robots use the nearest free copy and queue when all are busy. The robot station and need items always have one." },
-  needsHint: { tr: "Her ihtiyaç 100'den 0'a bu sürede iner, karşılayan aktivite onu yeniden doldurur. Evren kapalıyken değerler donar. Sayılar yalnızca burada görünür; ajan yalnızca cümleyi görür.", en: "Each need runs down from 100 to 0 in this time and the activity that meets it fills it again. Values freeze while the world is closed. The numbers show only here; your agent sees only a sentence." },
+  needsHint: { tr: "Her ihtiyaç 100'den 0'a bu sürede iner, karşılayan etkinlik onu yeniden doldurur. Evren kapalıyken değerler donar. Sayılar yalnızca burada görünür; ajan yalnızca cümleyi görür.", en: "Each need runs down from 100 to 0 in this time and the activity that meets it fills it again. Values freeze while the world is closed. The numbers show only here; your agent sees only a sentence." },
   needMinutes: { tr: "{need} (dakika)", en: "{need} (minutes)" },
   forcedBelow: { tr: "Zorunluluk sınırı", en: "Urgency threshold" },
   forcedBelowHint: { tr: "Bedenli bir iş ya da süren bir aktivite yokken, bu değerin altına inen ihtiyacı ajan sormadan karşılar. Uyku ve spor 100'e kadar sürer.", en: "With no job holding the body and no activity running, your agent meets any need below this without being asked. Sleep and exercise run until 100." },
@@ -722,16 +722,6 @@ export function t(lang: Lang, key: Key, vars: Record<string, string | number> = 
 export function say(lang: Lang, text: Text | null | undefined): string {
   if (!text) return "";
   return lang === "tr" ? text.tr : text.en;
-}
-
-export function when(lang: Lang, ms: number, now: number): string {
-  const d = new Date(ms);
-  const today = new Date(now);
-  const sameDay = d.toDateString() === today.toDateString();
-  const locale = lang === "tr" ? "tr-TR" : "en-GB";
-  if (sameDay) return d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
-  const sameYear = d.getFullYear() === today.getFullYear();
-  return d.toLocaleDateString(locale, sameYear ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" });
 }
 
 export function relative(lang: Lang, ms: number, now: number): string {

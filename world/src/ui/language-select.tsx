@@ -4,6 +4,7 @@ import { Check, ChevronDown, Languages } from "lucide-react";
 import { cn } from "./utils";
 import { useFloatingContainer } from "./floating-layer";
 import { LANGUAGES, useLang, useUi, type Lang } from "./i18n";
+import { MenuContent } from "./menu-content";
 
 export function LanguageSelect({ onChange, className, compact, floating, short }: { onChange: (language: Lang) => void; className?: string; compact?: boolean; floating?: boolean; short?: boolean }) {
   const lang = useLang();
@@ -32,7 +33,7 @@ export function LanguageSelect({ onChange, className, compact, floating, short }
           </button>
         </Menu.Trigger>
         <Menu.Portal container={container}>
-          <Menu.Content align="end" sideOffset={6} collisionPadding={12} className="z-[150] min-w-[var(--radix-dropdown-menu-trigger-width)] rounded-xl bg-popover p-1 shadow-lg ring-1 ring-border/70 outline-none">
+          <MenuContent align="end" sideOffset={6} className="min-w-[var(--radix-dropdown-menu-trigger-width)] p-1">
             <Menu.RadioGroup value={lang} onValueChange={(next) => next !== lang && onChange(next as Lang)}>
               {LANGUAGES.map((l) => (
                 <Menu.RadioItem
@@ -49,7 +50,7 @@ export function LanguageSelect({ onChange, className, compact, floating, short }
                 </Menu.RadioItem>
               ))}
             </Menu.RadioGroup>
-          </Menu.Content>
+          </MenuContent>
         </Menu.Portal>
       </Menu.Root>
     </div>

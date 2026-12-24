@@ -177,6 +177,12 @@ pub struct Rules {
     pub wander_near_mm: u64,
     pub wander_min_mm: u64,
     pub window_near_mm: u64,
+    pub visit_rest_ms: u64,
+    pub spot_rest_ms: u64,
+    pub face_spread_deg: u64,
+    pub face_clear_mm: u64,
+    pub face_step_mm: u64,
+    pub face_wait_ms: u64,
     pub control_fetch_ms: u64,
     pub background_wait_s: u64,
     pub background_feed_page: usize,
@@ -366,14 +372,20 @@ pub const RULES: Rules = Rules {
     leisure_rooms_window: 2,
     leisure_same_room_permille: 40,
     leisure_recent_room_permille: 350,
-    beat_gap_min_ms: 14_000,
-    beat_gap_max_ms: 30_000,
+    beat_gap_min_ms: 9_000,
+    beat_gap_max_ms: 18_000,
     beat_slot_ms: 5_000,
-    idle_static_max_ms: 40_000,
-    idle_spot_max_ms: 60_000,
+    idle_static_max_ms: 22_000,
+    idle_spot_max_ms: 40_000,
     wander_near_mm: 6_000,
     wander_min_mm: 1_500,
     window_near_mm: 2_000,
+    visit_rest_ms: 10 * 60 * 1000,
+    spot_rest_ms: 4 * 60 * 1000,
+    face_spread_deg: 40,
+    face_clear_mm: 1_000,
+    face_step_mm: 1_000,
+    face_wait_ms: 1_500,
     control_fetch_ms: 15_000,
     background_wait_s: 25,
     background_feed_page: 200,
@@ -437,6 +449,18 @@ pub const BEAT_WEIGHTS: [(&str, u32); 9] = [
     ("sit_brief.bench", 2),
     ("sit_brief.sofa", 1),
     ("sit_brief.window_seat", 1),
+];
+pub const CAMERA_HEADING: f64 = std::f64::consts::FRAC_PI_4;
+pub const BEAT_REST_MS: [(&str, u64); 9] = [
+    ("stay", 40_000),
+    ("wander", 20_000),
+    ("stretch", 4 * 60 * 1000),
+    ("yawn", 4 * 60 * 1000),
+    ("look_around", 4 * 60 * 1000),
+    ("hands_in_pockets", 4 * 60 * 1000),
+    ("sit_brief.bench", 5 * 60 * 1000),
+    ("sit_brief.sofa", 5 * 60 * 1000),
+    ("sit_brief.window_seat", 5 * 60 * 1000),
 ];
 pub const PLEASANT_SPOTS: [&str; 7] = [
     "window_seat",
@@ -719,6 +743,8 @@ const _: () = {
     assert!(RULES.idle_static_max_ms < RULES.leisure_gap_min_ms && RULES.wander_min_mm < RULES.wander_near_mm);
     assert!(RULES.beat_slot_ms > 0 && RULES.beat_slot_ms <= RULES.beat_gap_min_ms && RULES.idle_static_max_ms < RULES.idle_spot_max_ms);
     assert!(RULES.window_near_mm > 0 && RULES.window_near_mm < RULES.wander_near_mm);
+    assert!(RULES.spot_rest_ms < RULES.visit_rest_ms && RULES.face_spread_deg < 90 && RULES.face_step_mm >= 350);
+    assert!(RULES.face_clear_mm > 0 && RULES.face_wait_ms < RULES.beat_gap_min_ms);
     assert!(RULES.leisure_same_room_permille < RULES.leisure_recent_room_permille && RULES.leisure_recent_room_permille < 1000);
     assert!(RULES.leisure_repeat_window < LEISURE_MS.len() && RULES.leisure_rooms_window > 0);
     assert!(RULES.upstream_json_bytes > 0 && RULES.file_idle_ms > 0 && RULES.cli_call_ms > RULES.cli_probe_ms);

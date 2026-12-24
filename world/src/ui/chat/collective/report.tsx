@@ -3,6 +3,7 @@ import { Ban, Check, Flag, Loader2, Paperclip, ShieldCheck, ShieldOff, Wallet } 
 
 import { useLang } from "../../i18n";
 import { cn } from "../../utils";
+import { InlineError } from "../../inline-error";
 import { Alert } from "../../alert";
 import { Button } from "../../button";
 import { Input } from "../../input";
@@ -203,10 +204,11 @@ export function BlockButton({ chat, name, peer, blocked, onDone }: { chat: strin
   };
   return (
     <>
-      <Button type="button" variant="ghost" size="sm" data-block disabled={busy} onClick={() => (blocked ? void run(false) : setAsking(true))} aria-label={blocked ? W.unblock : W.block} title={error ?? undefined} className={cn("h-8 shrink-0 gap-1.5 text-[12px]", blocked ? "text-muted-foreground" : "text-destructive/85 hover:text-destructive")}>
+      <Button type="button" variant="ghost" size="sm" data-block disabled={busy} onClick={() => (blocked ? void run(false) : setAsking(true))} aria-label={blocked ? W.unblock : W.block} className={cn("h-8 shrink-0 gap-1.5 text-[12px]", blocked ? "text-muted-foreground" : "text-destructive/85 hover:text-destructive")}>
         {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Ban className="size-3.5" />}
         <span className="max-md:sr-only">{blocked ? W.unblock : W.block}</span>
       </Button>
+      <InlineError data-block-error message={error} onRetry={() => void run(!blocked)} className="order-last basis-full justify-end" />
       <AlertDialog open={asking} onOpenChange={setAsking}>
         <AlertDialogContent>
           <AlertDialogHeader>

@@ -422,7 +422,7 @@ mod integration {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    async fn approvals_are_seen_and_announced_but_never_granted_and_questions_are_answered_remotely() {
+    async fn approvals_are_seen_and_announced_never_granted_over_mcp_or_outside_the_keys_own_work_and_questions_are_answered_remotely() {
         let s = Served::new("surface-approvals").await;
         let data = s.t.data();
         let session = crate::chat::store::create_session(&data.conn().unwrap(), "İş", 1).unwrap().id;
@@ -443,9 +443,14 @@ mod integration {
         let id = http["approvals"][0]["id"].as_str().unwrap().to_string();
         let tools = names(&client.list_all_tools().await.unwrap());
         assert!(!tools.iter().any(|t| t.contains("approv") && t != crate::serve::live::APPROVALS || t.contains("decide") || t.contains("allow") || t.contains("deny")), "no tool can decide: {tools:?}");
-        for path in [format!("/v1/approvals/{id}"), format!("/v1/approvals/{id}/allow"), format!("/v1/approvals/{id}/decide")] {
+        for path in [format!("/v1/approvals/{id}"), format!("/v1/approvals/{id}/allow")] {
             let (status, _) = s.post(&path, json!({ "choice": "once" })).await;
             assert!(status == 404 || status == 405, "{path}: {status}");
+        }
+        for choice in ["once", "session", "always", "deny"] {
+            let (status, refused) = s.post(&format!("/v1/approvals/{id}/decide"), json!({ "choice": choice })).await;
+            assert_eq!(status, 404, "a key never decides for a conversation that is not its own work: {choice}");
+            assert!(refused.contains("approval_gone"), "and says so in a way an app can tell from a missing route: {refused}");
         }
         for name in ["approval_decide", "tools_approval_decide", "approve"] {
             let refused = client.call_tool(CallToolRequestParams::new(name.to_string())).await;
@@ -1283,9 +1288,20 @@ mod integration {
         until("both wait for the person", || (hub.approvals().pending().len() == 2).then_some(())).await;
         until("both approvals are told", || (universe.called(APPROVAL).len() >= 2).then_some(())).await;
         let pending = hub.approvals().pending();
+        let told: std::collections::HashSet<String> = universe.called(APPROVAL).iter().filter(|a| a["state"] == "waiting").filter_map(|a| a["approval"]["id"].as_str().map(str::to_string)).collect();
+        assert_eq!(told, pending.iter().map(|p| p.id.clone()).collect::<std::collections::HashSet<_>>(), "a waiting approval names its own id so the app that started the work can answer it");
+        assert!(universe.called(APPROVAL).iter().all(|a| a["approval"]["scope"] == "write"), "and says what kind of permission it asks for");
         hub.approvals().decide(&pending[0].id, crate::tools::approval::Choice::Once);
         until("the first one finishes its helper", || (universe.called(JOB_END).iter().filter(|j| j["job"]["source"] == "api").count() == 1).then_some(())).await;
-        hub.approvals().decide(&pending[1].id, crate::tools::approval::Choice::Once);
+        let (status, refused) = s.post(&format!("/v1/approvals/{}/decide", pending[1].id), json!({ "choice": "sometimes" })).await;
+        assert_eq!(status, 400, "{refused}");
+        assert!(refused.contains("invalid_choice"), "{refused}");
+        let (status, decided) = s.post(&format!("/v1/approvals/{}/decide", pending[1].id), json!({ "choice": "once" })).await;
+        assert_eq!(status, 200, "the key that owns the work passes the person's answer on: {decided}");
+        assert_eq!(serde_json::from_str::<Value>(&decided).unwrap()["decided"], true, "{decided}");
+        let (status, gone) = s.post(&format!("/v1/approvals/{}/decide", pending[1].id), json!({ "choice": "once" })).await;
+        assert_eq!(status, 404, "an answered approval is gone");
+        assert!(gone.contains("approval_gone"), "{gone}");
         assert_eq!(first.await.unwrap(), 200);
         assert_eq!(second.await.unwrap(), 200);
         until("both jobs end", || (universe.called(JOB_END).iter().filter(|j| j["job"]["source"] == "api").count() == 2).then_some(())).await;
@@ -1434,6 +1450,34 @@ mod integration {
         let alive = body.find("keep-alive").expect("keep-alive lines while the hook holds");
         assert!(alive < body.find("Bekledim").unwrap(), "{body}");
     }
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_stream_that_waits_for_a_busy_api_slot_answers_at_once_keeps_alive_and_finishes_when_the_slot_frees() {
+        let t = TestApp::new("surface-queued-stream");
+        let slots = crate::serve::slots::Slots::new(1);
+        let (base, secret) = crate::serve::serve_for_test_with(t.handle().clone(), &t.data(), Arc::clone(&slots)).await;
+        let s = Served { t, base, secret, http: reqwest::Client::new() };
+        api_engine(&s.t.data());
+        let _model = MockModel::start(&s.profile(), vec![MockModel::text(&["Sıram geldi"])], "Başlık").await;
+        let taken = crate::serve::slots::Lease::take(&slots, "baska").await.unwrap();
+        let asked = std::time::Instant::now();
+        let mut response = tokio::time::timeout(
+            Duration::from_secs(5),
+            s.http.post(format!("{}/v1/chat/completions", s.base)).bearer_auth(&s.secret).json(&json!({ "model": "blackshard", "stream": true, "messages": [{ "role": "user", "content": "Sıram ne zaman?" }] })).send(),
+        )
+        .await
+        .expect("a stream that waits for a slot answers with its headers at once, so a client's open deadline never cuts it")
+        .unwrap();
+        assert_eq!(response.status(), 200);
+        assert!(asked.elapsed() < Duration::from_secs(5), "{:?}", asked.elapsed());
+        let every = Duration::from_secs(crate::rules::LOCAL.serve_keep_alive_seconds as u64);
+        let (waited, ended) = sse_lines(&mut response, "keep-alive", every + Duration::from_secs(5)).await;
+        assert!(waited.contains("keep-alive") && !ended, "keep-alives flow while every slot is busy, so a client's idle deadline never cuts it: {waited}");
+        assert!(!waited.contains("Sıram geldi"), "the turn has not started while the slot is taken: {waited}");
+        drop(taken);
+        let (rest, ended) = sse_lines(&mut response, "[DONE]", Duration::from_secs(30)).await;
+        assert!(rest.contains("Sıram geldi") && rest.contains("[DONE]"), "once the slot frees the queued turn runs and finishes: {rest} {ended}");
+    }
+
     #[tokio::test(flavor = "multi_thread")]
     async fn closing_the_profile_during_a_held_tool_tells_the_universe_before_its_connection_drops() {
         let t = TestApp::new("surface-hook-drain");

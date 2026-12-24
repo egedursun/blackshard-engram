@@ -1,24 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Check, ChevronLeft, ChevronRight, FileSignature, Ghost, Loader2, PackagePlus, Plus, Star, UserMinus, UserPlus, Users, X } from "lucide-react";
-import * as Menu from "@radix-ui/react-dropdown-menu";
+import { ChevronLeft, ChevronRight, Loader2, PackagePlus, UserMinus, UserPlus, Users, X } from "lucide-react";
 
 import { t } from "@/i18n";
 import { api, toBackendError, type ChatMessage, type ChatSession, type InRoom, type InspectedSpecter, type OfferView, type RoomPersonInput, type RoomRefusal, type RoomView, type TalkMessage, type TalkPerson } from "@/lib/api";
-import { formatCredits, formatDateTime, formatInteger } from "@/lib/format";
 import { displayName } from "@/lib/human-text";
 import { cn } from "@/lib/utils";
 import { RULES } from "@/lib/rules.generated";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { InlineError } from "@/components/ui/inline-error";
+import { LoadNotice } from "@/components/ui/load-error";
 import { Tip } from "@/components/ui/tip";
 import { Avatar, photoSrc } from "@/components/ui/avatar";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { useFloatingContainer } from "@/components/ui/floating-layer";
 import { PersonPicker } from "@/components/chat/collective/person-picker";
 import { shortId, specterTitle } from "@/components/chat/collective/shared";
-import { formatScore, RatingPicker, rateable } from "@/components/chat/collective/rating";
-import { DeliveryChip, ReplyOffer, latestLive } from "@/components/chat/collective/offers";
+import { RatingPicker, rateable } from "@/components/chat/collective/rating";
+import { OfferHeaderLine } from "@/components/chat/collective/offers";
 import { updateDraft } from "@/components/chat/composer-drafts";
-import { DeliveryNote, PeerMessage, priceText } from "@/pages/chat/talk/talk-parts";
+import { BlockButton, DeliveryNote, PersonAvatar, SpecterMeta, SpecterPicker, ThreadTitle, priceText } from "@/pages/chat/talk/talk-parts";
+import { ReportButton } from "@/pages/chat/talk/report-dialog";
 import { FaceStack, RoomRefused, type RoomFace } from "./room-parts";
 
 export type RoomState = {
@@ -35,6 +36,7 @@ export type RoomState = {
   change: (add: RoomPersonInput[], remove: string[]) => Promise<RoomRefusal[]>;
   reload: () => void;
   byChat: Map<string, TalkMessage[]>;
+  people: Map<string, TalkPerson>;
 };
 
 export function isRoomOut(session: ChatSession | null): boolean {
@@ -129,7 +131,7 @@ export function useRoom(session: ChatSession | null, people: Map<string, TalkPer
   );
 
   if (!sessionId) return null;
-  return { view, specters, present, faces, to, setTo, total, error, setError, busy, change, reload, byChat };
+  return { view, specters, present, faces, to, setTo, total, error, setError, busy, change, reload, byChat, people };
 }
 
 function priceOf(list: InspectedSpecter[] | undefined, chosen: string[]): number {
@@ -148,69 +150,9 @@ export function inputOf(peer: string, list: InspectedSpecter[] | undefined, chos
 export function RoomTitle({ room, faces }: { room: RoomState; faces: Map<string, RoomFace> }) {
   const R = t.chat.talk.room;
   const names = room.present.map((p) => displayName(faces.get(p.peer)?.name, p.name)).join(", ");
-  return (
-    <div className="flex min-w-0 flex-1 items-center gap-2.5">
-      {room.present.length > 0 ? <FaceStack ids={room.present.map((p) => p.peer)} faces={faces} /> : <Users className="size-5 shrink-0 text-muted-foreground" />}
-      <div className="min-w-0 leading-tight">
-        <p className="truncate text-[14px] font-semibold text-foreground">{room.present.length > 0 ? R.title(names) : R.newTitle}</p>
-        <p className="truncate text-[11.5px] text-muted-foreground">{R.sub(room.present.length + 1)}</p>
-      </div>
-    </div>
-  );
+  return <ThreadTitle kind="h2a" person={null} peer="" avatar={room.present.length > 0 ? <FaceStack ids={room.present.map((p) => p.peer)} faces={faces} /> : <Users className="size-5 shrink-0 text-muted-foreground" />} title={room.present.length > 0 ? R.title(names) : R.newTitle} sub={R.sub(room.present.length + 1)} />;
 }
 
-function SpecterChoice({ peer, list, chosen, onChoose, container }: { peer: string; list: InspectedSpecter[] | undefined; chosen: string[]; onChoose: (ids: string[]) => void; container: HTMLElement | null }) {
-  const T = t.chat.talk;
-  if (!list) return <Loader2 className="size-3.5 animate-spin text-muted-foreground" aria-label={T.loadingSpecters} />;
-  if (list.length === 0) return <span className="text-[11.5px] text-warning">{T.noSpecter}</span>;
-  const picked = list.filter((s) => chosen.includes(s.id));
-  return (
-    <Menu.Root modal={false}>
-      <Menu.Trigger asChild>
-        <button type="button" aria-label={t.chat.talk.room.specterFor(peer)} className="flex min-w-0 cursor-pointer items-center gap-1 rounded-md bg-brand-violet/10 px-1.5 py-0.5 text-[11.5px] font-medium text-brand-lavender ring-1 ring-inset ring-brand-violet/25 outline-none hover:bg-brand-violet/[0.16] focus-visible:ring-2 focus-visible:ring-ring">
-          <Ghost className="size-3 shrink-0" />
-          <span className="truncate" title={picked.length > 0 ? picked.map((s) => specterTitle(s.kind, s.name)).join(", ") : undefined}>{picked.length > 0 ? picked.map((s) => specterTitle(s.kind, s.name)).join(", ") : T.pickPrompt}</span>
-        </button>
-      </Menu.Trigger>
-      <Menu.Portal container={container}>
-        <Menu.Content align="start" sideOffset={6} collisionPadding={12} className="z-[150] w-[22rem] max-w-[calc(100vw-2rem)] rounded-xl bg-popover p-1.5 shadow-lg ring-1 ring-border/70 outline-none">
-          <p className="px-2 pt-1 pb-1.5 text-[11.5px] leading-4 text-muted-foreground">{T.pickHint}</p>
-          {list.map((s) => {
-            const on = chosen.includes(s.id);
-            return (
-              <Menu.CheckboxItem
-                key={s.id}
-                checked={on}
-                onSelect={(e) => {
-                  e.preventDefault();
-                  const next = on ? chosen.filter((c) => c !== s.id) : [...chosen, s.id];
-                  if (next.length > 0) onChoose(next);
-                }}
-                className={cn("flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-2 outline-none select-none data-[highlighted]:bg-accent/70", on && "bg-brand-violet/[0.08]")}
-              >
-                <span className={cn("grid size-4 shrink-0 place-items-center rounded-[5px] ring-1 ring-inset", on ? "bg-primary-from text-primary-foreground ring-primary-from" : "ring-foreground/40")}>{on && <Check className="size-3" strokeWidth={3} />}</span>
-                <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">{specterTitle(s.kind, s.name)}</span>
-                <span className="shrink-0 text-[11.5px] text-muted-foreground tabular-nums">{priceText(s.price_micro)}</span>
-              </Menu.CheckboxItem>
-            );
-          })}
-        </Menu.Content>
-      </Menu.Portal>
-    </Menu.Root>
-  );
-}
-
-function OfferLine({ offer }: { offer: OfferView | null }) {
-  if (!offer) return null;
-  const H = t.chat.offers.header;
-  const text = offer.state === "accepted" ? H.accepted(offer.deadlineAt !== null ? formatDateTime(offer.deadlineAt) : "—") : H.open(t.collective.credits(formatCredits(offer.priceMicro)), formatDateTime(offer.expiresAt));
-  return (
-    <span title={text} className={cn("flex min-w-0 items-center gap-1 text-[11px] font-medium", offer.state === "accepted" ? "text-brand-lavender" : "text-brand-cyan")}>
-      <FileSignature className="size-3 shrink-0" aria-hidden="true" />
-      <span className="truncate">{text}</span>
-    </span>
-  );
-}
 
 function useEdges(count: number) {
   const ref = useRef<HTMLUListElement>(null);
@@ -256,7 +198,6 @@ function EdgeArrow({ side, onClick }: { side: "left" | "right"; onClick: () => v
 
 export function RoomPeople({ room, offers, me }: { room: RoomState; offers: OfferView[]; me: string }) {
   const R = t.chat.talk.room;
-  const container = useFloatingContainer();
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
   const [refused, setRefused] = useState<RoomRefusal[]>([]);
@@ -268,49 +209,46 @@ export function RoomPeople({ room, offers, me }: { room: RoomState; offers: Offe
       <div className="relative">
       {strip.edges.left && <EdgeArrow side="left" onClick={() => strip.page(-1)} />}
       {strip.edges.right && <EdgeArrow side="right" onClick={() => strip.page(1)} />}
-      <ul ref={strip.ref} style={fadeOf(strip.edges)} className="flex min-w-0 snap-x gap-2 overflow-x-auto pb-1 scrollbar-thin" aria-label={R.people}>
+      <ul ref={strip.ref} style={fadeOf(strip.edges)} className="flex min-w-0 snap-x items-start gap-2 overflow-x-auto pb-1 scrollbar-thin" aria-label={R.people}>
         {room.present.map((p) => {
           const face = room.faces.get(p.peer);
           const list = room.specters.get(p.peer);
           const prestige = prestigeOf(list, p.specters);
           const online = (list ?? []).some((s) => s.online);
-          const offer = latestLive(offers.filter((o) => o.peer === p.peer), "out");
+          const mine = offers.filter((o) => o.peer === p.peer);
           return (
-            <li key={p.peer} className="flex w-[15rem] shrink-0 snap-start items-start gap-2 rounded-xl bg-card/50 px-2.5 py-2 ring-1 ring-inset ring-border/60 max-md:w-[13.5rem]">
-              <span className="relative shrink-0">
-                <Avatar seed={p.peer} name={displayName(face?.name, p.name)} src={photoSrc(face?.photo)} className="size-8 rounded-lg text-[11px]" />
-                {list && <span aria-hidden="true" className={cn("absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-background", online ? "bg-success" : "bg-destructive")} />}
-              </span>
-              <div className="min-w-0 flex-1 space-y-1 leading-tight">
-                <p className="flex min-w-0 items-center gap-1.5">
-                  <span title={displayName(face?.name, p.name)} className="truncate text-[12.5px] font-semibold text-foreground">{displayName(face?.name, p.name)}</span>
-                  <span className="flex shrink-0 items-center gap-0.5 text-[11px] text-muted-foreground tabular-nums" title={prestige ? t.chat.collective.prestigeHint(formatInteger(prestige.raters)) : undefined}>
-                    {prestige ? (
-                      <>
-                        <Star className="size-3 fill-warning text-warning" />
-                        {formatScore(prestige.score)}
-                      </>
-                    ) : (
-                      <span className="text-brand-cyan">{t.chat.collective.isNew}</span>
-                    )}
-                  </span>
-                </p>
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <SpecterChoice peer={displayName(face?.name, p.name)} list={list} chosen={p.specters} container={container} onChoose={(ids) => void run([{ ...inputOf(p.peer, list, ids), person: p.name }], [])} />
-                  <span className={cn("shrink-0 text-[11.5px] tabular-nums", p.priceMicro <= 0 ? "text-success" : "text-muted-foreground")}>{priceText(p.priceMicro)}</span>
-                </span>
-                {list && priceOf(list, p.specters) > p.priceMicro && (
-                  <button type="button" title={R.newPrice(priceText(priceOf(list, p.specters)))} onClick={() => void run([{ ...inputOf(p.peer, list, p.specters), person: p.name }], [])} className="block w-full cursor-pointer truncate text-left text-[11px] font-medium text-warning underline-offset-2 hover:underline">
-                    {R.newPrice(priceText(priceOf(list, p.specters)))}
+            <li key={p.peer} className="w-[15rem] shrink-0 snap-start space-y-1 rounded-xl bg-card/50 px-2.5 py-2 ring-1 ring-inset ring-border/60 max-md:w-[14rem]">
+              <div className="flex items-start gap-2">
+                <PersonAvatar person={{ peer: p.peer, name: displayName(face?.name, p.name), photo: face?.photo ?? null, saved: false, blocked: false, updatedAt: 0 }} peer={p.peer} online={list ? online : undefined} />
+                <div className="min-w-0 flex-1 leading-tight">
+                  <p title={displayName(face?.name, p.name)} className="truncate text-[12.5px] font-semibold text-foreground">{displayName(face?.name, p.name)}</p>
+                  {list && list.length > 0 && <SpecterMeta specter={{ ...(list.find((s) => p.specters.includes(s.id)) ?? list[0]), prestige: prestige ?? null, price_micro: p.priceMicro }} />}
+                  <OfferHeaderLine offers={mine} compact />
+                </div>
+                <Tip content={R.remove}>
+                  <button type="button" aria-label={R.removeOf(displayName(face?.name, p.name))} onClick={() => setRemoving(p.peer)} className="-mt-0.5 -mr-1 grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none hover:bg-accent/60 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring max-md:size-11">
+                    <UserMinus className="size-3.5" />
                   </button>
-                )}
-                <OfferLine offer={offer} />
+                </Tip>
               </div>
-              <Tip content={R.remove}>
-                <button type="button" aria-label={R.removeOf(displayName(face?.name, p.name))} onClick={() => setRemoving(p.peer)} className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none hover:bg-accent/60 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring">
-                  <UserMinus className="size-3.5" />
+              {list && priceOf(list, p.specters) > p.priceMicro && (
+                <button type="button" title={R.newPrice(priceText(priceOf(list, p.specters)))} onClick={() => void run([{ ...inputOf(p.peer, list, p.specters), person: p.name }], [])} className="block w-full cursor-pointer truncate text-left text-[11px] font-medium text-warning underline-offset-2 hover:underline">
+                  {R.newPrice(priceText(priceOf(list, p.specters)))}
                 </button>
-              </Tip>
+              )}
+              <div className="-ml-1 flex items-center gap-0.5">
+                <SpecterPicker compact specters={list ?? null} chosen={p.specters} onChoose={(ids) => ids.length > 0 && void run([{ ...inputOf(p.peer, list, ids), person: p.name }], [])} />
+                <ReportButton name={displayName(face?.name, p.name)} peer={p.peer} className="w-8 px-0 max-md:size-11 [&>span]:sr-only" />
+                <BlockButton
+                  name={displayName(face?.name, p.name)}
+                  blocked={room.people.get(p.peer)?.blocked ?? false}
+                  className="w-8 px-0 max-md:size-11 [&>span]:sr-only"
+                  onBlock={async (blocked) => {
+                    await api.collectiveBlock(p.peer, blocked);
+                    room.reload();
+                  }}
+                />
+              </div>
             </li>
           );
         })}
@@ -322,9 +260,10 @@ export function RoomPeople({ room, offers, me }: { room: RoomState; offers: Offe
         </li>
       </ul>
       </div>
+      {room.error && <LoadNotice title={R.loadFailed} detail={room.error} onRetry={room.reload} onDismiss={() => room.setError(null)} className="mt-1.5" />}
       {refused.length > 0 && (
         <div className="mt-1 flex justify-end">
-          <RoomRefused refused={refused} />
+          <RoomRefused refused={refused} onDismiss={() => setRefused([])} />
         </div>
       )}
       {adding && (
@@ -354,7 +293,15 @@ export function RoomPeople({ room, offers, me }: { room: RoomState; offers: Offe
   );
 }
 
-export function AddPerson({ exclude, onAdd, onClose, action }: { exclude: Set<string>; onAdd: (input: RoomPersonInput) => Promise<void>; onClose: () => void; action?: string }) {
+function CloseButton({ onClose }: { onClose: () => void }) {
+  return (
+    <button type="button" aria-label={t.common.close} onClick={onClose} className="absolute top-2 right-2 grid size-6 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:size-11">
+      <X className="size-3.5" />
+    </button>
+  );
+}
+
+export function AddPerson({ exclude, onAdd, onClose, action }: { exclude: Set<string>; onAdd: (input: RoomPersonInput) => Promise<void>; onClose?: () => void; action?: string }) {
   const R = t.chat.talk.room;
   const [peer, setPeer] = useState<string | null>(null);
   const [list, setList] = useState<InspectedSpecter[] | undefined>(undefined);
@@ -380,33 +327,13 @@ export function AddPerson({ exclude, onAdd, onClose, action }: { exclude: Set<st
   }, [peer]);
   return (
     <div className="relative mt-2 space-y-2 rounded-xl bg-background/40 p-2.5 ring-1 ring-inset ring-border/60">
-      <button type="button" aria-label={t.common.close} onClick={onClose} className="absolute top-2 right-2 grid size-6 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-        <X className="size-3.5" />
-      </button>
+      {onClose && <CloseButton onClose={onClose} />}
       {peer === null ? (
         <PersonPicker inputId="room-add-id" label={R.addTitle} action={R.choosePerson} autoFocus include={(p) => !exclude.has(p.peer) && !p.blocked} onPick={async (id) => setPeer(id)} />
       ) : (
         <div className="space-y-2">
           <p className="text-[12.5px] font-medium text-foreground">{R.chooseSpecters(displayName(name) || shortId(peer))}</p>
-          {list === undefined ? (
-            <Loader2 className="size-4 animate-spin text-muted-foreground" />
-          ) : list.length === 0 ? (
-            <p className="text-[12px] text-warning">{t.chat.talk.noSpecter}</p>
-          ) : (
-            <ul className="flex flex-wrap gap-1.5">
-              {list.map((s) => {
-                const on = chosen.includes(s.id);
-                return (
-                  <li key={s.id}>
-                    <button type="button" aria-pressed={on} onClick={() => setChosen(on ? chosen.filter((c) => c !== s.id) : [...chosen, s.id])} className={cn("flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-[12px] ring-1 ring-inset outline-none focus-visible:ring-2 focus-visible:ring-ring", on ? "bg-brand-violet/15 text-foreground ring-brand-violet/40" : "text-muted-foreground ring-border/70 hover:bg-accent/50")}>
-                      {on ? <Check className="size-3" /> : <Plus className="size-3" />}
-                      {specterTitle(s.kind, s.name)} · {priceText(s.price_micro)}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+          <SpecterPicker specters={list ?? null} chosen={chosen} onChoose={setChosen} />
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" size="sm" onClick={() => setPeer(null)}>
               {t.common.back}
@@ -443,6 +370,7 @@ export function NewRoom({ me, onClose, onCreated }: { me: string; onClose: () =>
   const full = people.length + 1 >= RULES.roomMaxPeople;
   return (
     <div className="relative space-y-2 rounded-xl bg-background/40 p-2.5 ring-1 ring-inset ring-border/60">
+      <CloseButton onClose={onClose} />
       <p className="flex items-center gap-1.5 pr-6 text-[12.5px] font-semibold text-foreground">
         <Users className="size-3.5 text-brand-lavender" /> {R.newTitle}
       </p>
@@ -451,18 +379,19 @@ export function NewRoom({ me, onClose, onCreated }: { me: string; onClose: () =>
         <ul className="flex flex-wrap gap-1.5" aria-label={R.people}>
           {people.map((p) => (
             <li key={p.peer} className="flex items-center gap-1.5 rounded-lg bg-card/60 py-0.5 pr-1 pl-2 text-[12px] ring-1 ring-inset ring-border/60">
-              <span className="truncate">{p.names.join(", ")}</span>
-              <span className="text-muted-foreground">· {shortId(p.peer)}</span>
-              <button type="button" aria-label={t.common.remove} onClick={() => setPeople(people.filter((x) => x.peer !== p.peer))} className="grid size-5 cursor-pointer place-items-center rounded text-muted-foreground hover:text-foreground">
+              <Avatar seed={p.peer} name={displayName(p.person)} className="size-5 rounded-full text-[9px]" />
+              <span className="truncate">{displayName(p.person) || shortId(p.peer)}</span>
+              <span className="truncate text-muted-foreground">· {p.names.join(", ")}</span>
+              <button type="button" aria-label={t.common.remove} onClick={() => setPeople(people.filter((x) => x.peer !== p.peer))} className="grid size-5 cursor-pointer place-items-center rounded text-muted-foreground hover:text-foreground max-md:size-11">
                 <X className="size-3" />
               </button>
             </li>
           ))}
         </ul>
       )}
-      {!full && <AddPerson exclude={new Set([...people.map((p) => p.peer), me])} onClose={onClose} action={R.addToList} onAdd={async (input) => setPeople([...people.filter((p) => p.peer !== input.peer), input])} />}
-      {refused.length > 0 && <RoomRefused refused={refused} />}
-      {error && <p className="text-[12px] text-destructive">{error}</p>}
+      {!full && <AddPerson exclude={new Set([...people.map((p) => p.peer), me])} action={R.addToList} onAdd={async (input) => setPeople([...people.filter((p) => p.peer !== input.peer), input])} />}
+      {refused.length > 0 && <RoomRefused refused={refused} onDismiss={() => setRefused([])} />}
+      <InlineError message={error} />
       <div className="flex justify-end">
         <Button
           type="button"
@@ -497,14 +426,14 @@ export function RecipientPicker({ room, faces }: { room: RoomState; faces: Map<s
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-1.5" role="group" aria-label={R.to}>
       <span className="text-[11.5px] font-medium text-muted-foreground">{R.to}</span>
-      <button type="button" aria-pressed={everyone} onClick={() => room.setTo(everyone ? [] : room.present.map((p) => p.peer))} className={cn("cursor-pointer rounded-full px-2.5 py-1 text-[11.5px] font-medium ring-1 ring-inset outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-9", everyone ? "bg-brand-violet/15 text-foreground ring-brand-violet/40" : "text-muted-foreground ring-border/70 hover:bg-accent/50")}>
+      <button type="button" aria-pressed={everyone} onClick={() => room.setTo(everyone ? [] : room.present.map((p) => p.peer))} className={cn("cursor-pointer rounded-full px-2.5 py-1 text-[11.5px] font-medium ring-1 ring-inset outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11", everyone ? "bg-brand-violet/15 text-foreground ring-brand-violet/40" : "text-muted-foreground ring-border/70 hover:bg-accent/50")}>
         {R.everyone}
       </button>
       {room.present.map((p) => {
         const on = room.to.includes(p.peer);
         const face = faces.get(p.peer);
         return (
-          <button key={p.peer} type="button" aria-pressed={on} onClick={() => toggle(p.peer)} className={cn("flex cursor-pointer items-center gap-1.5 rounded-full py-0.5 pr-2.5 pl-0.5 text-[11.5px] ring-1 ring-inset outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-9", on ? "bg-brand-violet/15 text-foreground ring-brand-violet/40" : "text-muted-foreground ring-border/70 hover:bg-accent/50")}>
+          <button key={p.peer} type="button" aria-pressed={on} onClick={() => toggle(p.peer)} className={cn("flex cursor-pointer items-center gap-1.5 rounded-full py-0.5 pr-2.5 pl-0.5 text-[11.5px] ring-1 ring-inset outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11", on ? "bg-brand-violet/15 text-foreground ring-brand-violet/40" : "text-muted-foreground ring-border/70 hover:bg-accent/50")}>
             <Avatar seed={p.peer} name={displayName(face?.name, p.name)} src={photoSrc(face?.photo)} className="size-5 rounded-full text-[9px]" />
             {displayName(face?.name, p.name)}
           </button>
@@ -515,20 +444,26 @@ export function RecipientPicker({ room, faces }: { room: RoomState; faces: Map<s
   );
 }
 
-export function RoomReply({ message, room, footer }: { message: ChatMessage; room: RoomState; footer?: ReactNode }) {
-  const R = t.chat.talk.room;
+export function roomAuthor(message: ChatMessage, room: RoomState): { author: { name: string; photo: string | null; seed: string }; specterName: string | null } {
   const origin = message.content.origin;
   const peer = origin && "peer" in origin ? origin.peer : "";
   const face = room.faces.get(peer);
   const person = room.view?.people.find((p) => p.peer === peer);
+  const shown = displayName(face?.name, person?.name ?? (origin && "name" in origin ? origin.name : "")) || shortId(peer);
+  return { author: { name: shown, photo: face?.photo ?? null, seed: peer }, specterName: person && person.names.length > 0 ? person.names.join(", ") : null };
+}
+
+export function RoomReplyExtras({ message, rating }: { message: ChatMessage; rating?: ReactNode }) {
+  const R = t.chat.talk.room;
+  const origin = message.content.origin;
   const files = message.content.attachments ?? [];
-  const delivers = message.content.delivers;
   const outside = origin?.kind === "collective_reply" && origin.outside;
-  const asText: ChatMessage = { ...message, content: { ...message.content, text: (message.content.blocks ?? []).filter((b): b is { type: "text"; text: string } => b.type === "text").map((b) => b.text).join("\n\n") } };
+  const share = Boolean(message.content.delivers) && files.length > 0;
+  if (!outside && !share && !rating) return null;
   return (
-    <PeerMessage message={asText} peer={peer} name={face?.name ?? person?.name ?? ""} person={{ peer, name: face?.name ?? person?.name ?? "", photo: face?.photo ?? null, saved: false, blocked: false, updatedAt: 0 }} specters={person?.names ?? []} badge={delivers ? <DeliveryChip /> : outside ? <span className="text-[11px] text-muted-foreground">{R.outside}</span> : undefined}>
-      {message.content.offer && <ReplyOffer id={message.content.offer} />}
-      {delivers && files.length > 0 && (
+    <div className="flex flex-wrap items-center gap-2">
+      {outside && <Badge variant="outline" className="px-2 py-px text-[11px] font-normal">{R.outside}</Badge>}
+      {share && (
         <Button
           type="button"
           size="sm"
@@ -545,8 +480,8 @@ export function RoomReply({ message, room, footer }: { message: ChatMessage; roo
           {R.addToRoom}
         </Button>
       )}
-      {footer}
-    </PeerMessage>
+      {rating}
+    </div>
   );
 }
 
@@ -583,10 +518,12 @@ export function RoomTitleIn({ inRoom, caller, faces }: { inRoom: InRoom | null; 
   const R = t.chat.talk.room;
   const count = (inRoom?.people.length ?? 0) + 1;
   return (
-    <div className="flex min-w-0 flex-1 items-center gap-2.5">
-      <Avatar seed={caller.peer} name={displayName(caller.name)} src={photoSrc(caller.photo)} className="size-8 rounded-lg text-[11px]" />
-      <div className="min-w-0 leading-tight">
-        <p className="truncate text-[14px] font-semibold text-foreground">{R.inTitle(displayName(caller.name), count)}</p>
+    <ThreadTitle
+      kind="in"
+      person={{ peer: caller.peer, name: caller.name, photo: caller.photo, saved: false, blocked: false, updatedAt: 0 }}
+      peer={caller.peer}
+      title={R.inTitle(displayName(caller.name), count)}
+      sub={
         <span className="flex items-center gap-1.5">
           <span className="flex -space-x-1.5">
             {(inRoom?.people ?? []).map((p) => (
@@ -597,10 +534,10 @@ export function RoomTitleIn({ inRoom, caller, faces }: { inRoom: InRoom | null; 
               </Tip>
             ))}
           </span>
-          <span className="truncate text-[11.5px] text-muted-foreground">{t.chat.talk.incoming}</span>
+          <span className="truncate">{t.chat.talk.incoming}</span>
         </span>
-      </div>
-    </div>
+      }
+    />
   );
 }
 
