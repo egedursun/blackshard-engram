@@ -73,3 +73,36 @@ fn many_screens_and_long_polls_on_a_small_blocking_pool_keep_the_server_answerin
     });
     rt.shutdown_timeout(Duration::from_secs(1));
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_screen_whose_handshake_has_finished_sees_every_later_event() {
+    let w = start_with(quick()).await;
+    let (fake, c) = w.profile("ev").await;
+    let key = fake.key("k1", Some("p1"));
+    let (cookie, world) = w.signed_in(c, &key).await;
+    for n in 0..40 {
+        let mut s = w.screen(&cookie).await;
+        let title = format!("el sıkışma {n}");
+        let made = w
+            .http
+            .post(w.url("/api/conversations"))
+            .header("cookie", format!("engram_world={cookie}"))
+            .json(&json!({ "title": title }))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(made.status(), 201);
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+        loop {
+            let seen = s
+                .next_before(deadline)
+                .await
+                .unwrap_or_else(|| panic!("round {n}: the event made right after the handshake never came"));
+            if seen["event"]["type"] == "conversation" && seen["event"]["title"] == title.as_str() {
+                break;
+            }
+        }
+    }
+    drop(w.screen(&cookie).await);
+    crate::testkit::eventually("every screen is let go", || w.app.screens(world).0 == 0).await;
+}

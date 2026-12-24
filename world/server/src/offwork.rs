@@ -326,4 +326,66 @@ mod tests {
             assert_eq!(dropped.load(Ordering::SeqCst), 64, "aborted work is dropped, not leaked");
         });
     }
+
+    #[test]
+    fn no_wakeup_is_lost_when_work_is_woken_from_tasks_and_threads_at_once() {
+        let rt = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(4)
+            .max_blocking_threads(4)
+            .enable_all()
+            .build()
+            .unwrap();
+        const ROUNDS: usize = 10_000;
+        rt.block_on(async {
+            let (ping, mut pinged) = tokio::sync::mpsc::channel::<usize>(1);
+            let (pong, mut ponged) = tokio::sync::mpsc::channel::<usize>(1);
+            let echo = spawn_off(async move {
+                while let Some(n) = pinged.recv().await {
+                    if pong.send(n + 1).await.is_err() {
+                        break;
+                    }
+                }
+            });
+            let player = spawn_off(async move {
+                let mut n = 0;
+                for _ in 0..ROUNDS {
+                    ping.send(n).await.unwrap();
+                    n = ponged.recv().await.unwrap();
+                }
+                n
+            });
+            let bell = Arc::new(tokio::sync::Notify::new());
+            let heard = Arc::new(AtomicUsize::new(0));
+            let (ear, counted) = (Arc::clone(&bell), Arc::clone(&heard));
+            let listener = spawn_off(async move {
+                for _ in 0..ROUNDS {
+                    ear.notified().await;
+                    counted.fetch_add(1, Ordering::SeqCst);
+                }
+            });
+            let ringer = std::thread::spawn({
+                let (bell, heard) = (Arc::clone(&bell), Arc::clone(&heard));
+                move || {
+                    for i in 0..ROUNDS {
+                        bell.notify_one();
+                        while heard.load(Ordering::SeqCst) <= i {
+                            std::thread::yield_now();
+                        }
+                    }
+                }
+            });
+            let all = async {
+                let n = player.await.unwrap();
+                listener.await.unwrap();
+                n
+            };
+            assert_eq!(
+                tokio::time::timeout(Duration::from_secs(60), all).await.ok(),
+                Some(ROUNDS),
+                "a lost wakeup stalls the ping-pong"
+            );
+            echo.abort();
+            ringer.join().unwrap();
+        });
+    }
 }
