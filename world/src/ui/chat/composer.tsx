@@ -240,7 +240,7 @@ export function Composer({
           />
           {mic?.available && (
             <Tip content={mic.sending ? mic.labels.sending : mic.labels.start}>
-              <button type="button" data-action="dictate" onClick={mic.onStart} disabled={mic.sending || attachOff !== null} aria-label={mic.sending ? mic.labels.sending : mic.labels.start} className={iconButton}>
+              <button type="button" data-action="dictate" onClick={mic.onStart} disabled={mic.sending || attachOff !== null} aria-label={mic.sending ? mic.labels.sending : mic.labels.start} className={cn(iconButton, running && "@max-[26rem]/composer:hidden")}>
                 {mic.sending ? <Loader2 className="size-[18px] animate-spin" aria-hidden="true" /> : <Mic className="size-[18px]" aria-hidden="true" />}
               </button>
             </Tip>
@@ -292,7 +292,7 @@ export function Composer({
         <InlineError data-mic-error message={mic?.error} className="px-2 pt-1.5 pb-0.5" />
       </form>
       <div data-composer-foot className="flex min-h-5 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1.5 text-[11.5px] text-muted-foreground">
-        <span className="min-w-0 [overflow-wrap:anywhere]" aria-live="polite">
+        <span data-composer-foot-status className="max-w-full min-w-0 shrink-0 [overflow-wrap:anywhere]" aria-live="polite">
           {status}
         </span>
         <span id={hintId} data-hint className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1">

@@ -73,7 +73,7 @@ function Status() {
                 : "";
   if (!line) return null;
   return (
-    <span data-composer-status data-approval-wait={approval || undefined} className={cn("inline-flex items-center gap-1.5", approval || waits ? "text-brand-lavender" : "text-foreground/75")}>
+    <span data-composer-status data-approval-wait={approval || undefined} className={cn("inline-flex max-w-full items-center gap-1.5", approval || waits ? "text-brand-lavender" : "text-foreground/75")}>
       {waits ? (
         <MessageCircleQuestion data-composer-asked className="size-3 shrink-0" aria-hidden="true" />
       ) : approval ? (

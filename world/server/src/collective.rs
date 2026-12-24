@@ -137,6 +137,56 @@ pub async fn state(State(app): State<Arc<App>>, headers: HeaderMap, Path(chat): 
     .into_response()
 }
 
+pub async fn working(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>) -> Response {
+    let (_, session) = match signed_in(&app, &headers) {
+        Ok(found) => found,
+        Err(refused) => return refused,
+    };
+    let chats = {
+        let db = app.db();
+        match crate::store::conversation(&db, id) {
+            Ok(Some((world, _))) if world == session.world_id => {}
+            Ok(_) => return failure(Code::UnknownConversation),
+            Err(_) => return failure(Code::Storage),
+        }
+        match mirror::chats_of_conversation(&db, id) {
+            Ok(chats) => chats,
+            Err(_) => return failure(Code::Storage),
+        }
+    };
+    let mut working: Vec<Value> = Vec::new();
+    if chats.is_empty() {
+        return Json(json!({ "working": working })).into_response();
+    }
+    let Some((base, key, key_row)) = app.reach_of(session.world_id) else {
+        return failure(Code::Unreachable);
+    };
+    let wait = Duration::from_millis(app.rules.collective_fetch_ms);
+    for row in chats {
+        let path = format!("{BLACKSHARD_COLLECTIVE}offers?conversation={}", row.chat_id);
+        let r = Reach {
+            session: session.clone(),
+            row,
+            base: base.clone(),
+            key: key.clone(),
+            key_row,
+        };
+        let offers = match call(&app, &r, reqwest::Method::GET, &path, None, wait).await {
+            Answer::Ok(v) => v.get("offers").and_then(Value::as_array).cloned().unwrap_or_default(),
+            Answer::Failed(response) => return response,
+        };
+        for o in offers.iter().filter(|o| o.get("state").and_then(Value::as_str) == Some("accepted")) {
+            let Some(peer) = o.get("peer").and_then(Value::as_str) else { continue };
+            if working.iter().any(|w| w["peer"] == peer) {
+                continue;
+            }
+            let name = o.get("peerName").and_then(Value::as_str).filter(|n| !n.trim().is_empty());
+            working.push(json!({ "peer": peer, "name": name, "offer": o.get("id").cloned().unwrap_or(Value::Null) }));
+        }
+    }
+    Json(json!({ "working": working })).into_response()
+}
+
 pub async fn offer(State(app): State<Arc<App>>, headers: HeaderMap, Path((chat, id, verb)): Path<(String, String, String)>) -> Response {
     if !OFFER_VERBS.contains(&verb.as_str()) || !plain_id(&id) {
         return failure(Code::BadRequest);

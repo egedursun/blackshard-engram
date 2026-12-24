@@ -3,9 +3,9 @@ import { AlertTriangle, ArrowRight, Cable, Check, CheckCircle2, CircleDashed, Co
 
 import type { ApiCheck, CheckState, ConnectionSecret, ServiceState, SetupChecks, SetupConnection, Text } from "../protocol";
 import { Alert } from "../ui/alert";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
+import { ConfirmAction } from "../ui/confirm-action";
 import { useCopy } from "../ui/chat/use-copy";
 import { ValueRow } from "../ui/copy-value";
 import { Disclosure } from "../ui/disclosure";
@@ -406,26 +406,6 @@ export function Checklist({ connection, titled = true, live }: { connection: Set
   );
 }
 
-function Confirm({ open, title, body, action, tone = "destructive", onConfirm, onClose }: { open: boolean; title: string; body: string; action: string; tone?: "destructive" | "default"; onConfirm: () => void; onClose: () => void }) {
-  const tr = useTr();
-  return (
-    <AlertDialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{body}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{tr("cancel")}</AlertDialogCancel>
-          <AlertDialogAction tone={tone} onClick={onConfirm}>
-            {action}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  );
-}
-
 function ConnectionCard({ connection, fresh, onChanged }: { connection: SetupConnection; fresh: ConnectionSecret | null; onChanged: (secret?: ConnectionSecret) => void }) {
   const c = useController();
   const tr = useTr();
@@ -448,27 +428,20 @@ function ConnectionCard({ connection, fresh, onChanged }: { connection: SetupCon
   const [error, setError] = useState<Text | null>(null);
   const inUse = connection.worlds > 0;
   const renew = async () => {
-    setAsk(null);
-    try {
-      const next = await c.api.newSecret(connection.connection_id);
-      setSecret(next);
-      setRenewed(true);
-      setOpen(true);
-      c.toast({ tone: "success", title: tr("secretMade") });
-    } catch (e) {
-      setError(errorText(e));
-    }
+    setError(null);
+    const next = await c.api.newSecret(connection.connection_id);
+    setSecret(next);
+    setRenewed(true);
+    setOpen(true);
+    c.toast({ tone: "success", title: tr("secretMade") });
   };
   const remove = async () => {
-    setAsk(null);
-    try {
-      await c.api.removeConnection(connection.connection_id);
-      c.toast({ tone: "success", title: tr("connectionRemoved"), body: connection.name });
-      onChanged();
-    } catch (e) {
-      setError(errorText(e));
-    }
+    setError(null);
+    await c.api.removeConnection(connection.connection_id);
+    c.toast({ tone: "success", title: tr("connectionRemoved"), body: connection.name });
+    onChanged();
   };
+  const failed = (e: unknown) => speak(errorText(e)) || tr("actionFailed");
   return (
     <li ref={card} data-connection={connection.connection_id} className="rounded-2xl bg-background/30 ring-1 ring-inset ring-border/70">
       <div className="flex items-start gap-3 px-4 pt-3.5 pb-2">
@@ -534,8 +507,8 @@ function ConnectionCard({ connection, fresh, onChanged }: { connection: SetupCon
           </div>
         )}
       </div>
-      <Confirm open={ask === "secret"} title={tr("newSecretTitle")} body={tr("newSecretBody")} action={tr("newSecret")} tone="default" onConfirm={() => void renew()} onClose={() => setAsk(null)} />
-      <Confirm open={ask === "remove"} title={tr("removeConnectionTitle")} body={tr("removeConnectionBody")} action={tr("remove")} onConfirm={() => void remove()} onClose={() => setAsk(null)} />
+      <ConfirmAction open={ask === "secret"} copy={{ title: tr("newSecretTitle"), body: tr("newSecretBody"), action: tr("newSecret"), cancel: tr("cancel"), tone: "default" }} run={renew} failure={failed} onClose={() => setAsk(null)} />
+      <ConfirmAction open={ask === "remove"} copy={{ title: tr("removeConnectionTitle"), body: tr("removeConnectionBody"), action: tr("remove"), cancel: tr("cancel") }} run={remove} failure={failed} onClose={() => setAsk(null)} />
     </li>
   );
 }
