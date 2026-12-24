@@ -30,6 +30,7 @@ const en = {
   markdown: { image: "Image", download: "Download", done: "Done", todo: "Not done yet" },
   pagination: { label: "Pages", previous: "Previous page", next: "Next page" },
   filters: { filters: "Filters", show: "Show filters", hide: "Hide filters", clear: "Clear filters" },
+  masterDetail: { back: "Back to the list" },
   password: { show: "Show key", hide: "Hide key", capsLock: "Caps Lock is on." },
   more: "More options",
   stepper: {
@@ -239,6 +240,7 @@ const tr: typeof en = {
   markdown: { image: "Görsel", download: "İndir", done: "Yapıldı", todo: "Henüz yapılmadı" },
   pagination: { label: "Sayfalar", previous: "Önceki sayfa", next: "Sonraki sayfa" },
   filters: { filters: "Filtreler", show: "Filtreleri göster", hide: "Filtreleri gizle", clear: "Filtreleri temizle" },
+  masterDetail: { back: "Listeye dön" },
   password: { show: "Anahtarı göster", hide: "Anahtarı gizle", capsLock: "Büyük harf kilidi açık." },
   more: "Diğer seçenekler",
   stepper: {

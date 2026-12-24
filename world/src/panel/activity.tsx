@@ -453,9 +453,9 @@ function Overview({ rows, lang }: { rows: ActivityRecord[]; lang: Lang }) {
             <p className="mt-0.5 text-[12.5px] leading-5 text-muted-foreground">{say("pick", lang)}</p>
           </div>
         </div>
-        <section aria-label={say("overview", lang)} className="overflow-hidden rounded-xl ring-1 ring-inset ring-border/60">
+        <section data-overview-stats aria-label={say("overview", lang)} className="@container overflow-hidden rounded-xl ring-1 ring-inset ring-border/60">
           <h3 className="border-b border-border/50 bg-popover px-4 py-2 text-[12px] font-medium text-foreground/80">{say("overview", lang)}</h3>
-          <div className="grid grid-cols-2 gap-px bg-border/50">
+          <div className="grid grid-cols-1 gap-px bg-border/50 @[19rem]:grid-cols-2">
             <Stat icon={Zap} label={say("statTools", lang)} value={count("tool").toLocaleString(lang === "tr" ? "tr-TR" : "en-GB")} sub={failed ? say("statFailed", lang).replace("{n}", String(failed)) : undefined} />
             <Stat icon={Utensils} label={say("statLife", lang)} value={count("life").toLocaleString(lang === "tr" ? "tr-TR" : "en-GB")} />
             <Stat icon={Coffee} label={say("statLeisure", lang)} value={count("leisure").toLocaleString(lang === "tr" ? "tr-TR" : "en-GB")} />
