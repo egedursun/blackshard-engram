@@ -1,0 +1,109 @@
+import * as THREE from "three";
+import { applyPose } from "../../src/character/pose";
+import { buildRig } from "../../src/character/rig";
+import { lookFor, type BodyType } from "../../src/character/outfit";
+import { CAMERA_HEADING } from "../../src/anim/kits/kit";
+import type { MoveDef } from "../../src/anim/kits/types";
+import { heldLayer } from "../../src/fx/held";
+import { buildLive } from "../../src/fx/live";
+import { angleGap } from "../../src/items/place";
+import { ISO } from "../../src/scene/camera";
+import { spot } from "../../src/anim/spots";
+import { runFor, staticSolids } from "./harness";
+
+export const QUALITY = {
+  fps: 10,
+  curl: (22 * Math.PI) / 180,
+  knee: (22 * Math.PI) / 180,
+  standing: -0.12,
+  squat: -0.12,
+  seatGap: 0.16,
+  face: 0.1,
+  facing: (100 * Math.PI) / 180,
+  seam: 0.035,
+};
+
+export type Quality = { limits: string[]; squats: string[]; facing: number; occluded: number; frames: number; seam: number };
+
+const D = 180 / Math.PI;
+
+function supported(pelvis: THREE.Vector3, tops: THREE.Box3[]): boolean {
+  return tops.some((b) => pelvis.x >= b.min.x - 0.05 && pelvis.x <= b.max.x + 0.05 && pelvis.z >= b.min.z - 0.05 && pelvis.z <= b.max.z + 0.05 && b.max.y <= pelvis.y + 0.02 && b.max.y >= pelvis.y - QUALITY.seatGap);
+}
+
+export function quality(m: MoveDef, item: string | null, body: BodyType): Quality {
+  const run = runFor(m, item, { body, loops: 2 });
+  const rig = buildRig(lookFor(body));
+  const scene = new THREE.Group();
+  scene.add(rig.root);
+  const live = item ? buildLive(spot(item).place) : null;
+  if (live) scene.add(live.root);
+  const held = heldLayer();
+  scene.add(held.group);
+  const area = run.spot ? run.spot.box : null;
+  const statics = area ? staticSolids([area[0] - 1, area[1] - 1, area[2] + 1, area[3] + 1], new Set(live ? live.owners : [])) : [];
+  const out: Quality = { limits: [], squats: [], facing: 0, occluded: 0, frames: 0, seam: 0 };
+  const ray = new THREE.Raycaster();
+  const gaps: number[] = [];
+  const n = Math.ceil(run.end * QUALITY.fps);
+  for (let i = 0; i <= n; i++) {
+    const t = i / QUALITY.fps;
+    const af = run.actor.at(t);
+    if (af.phase !== "loop") continue;
+    rig.root.position.set(af.x, af.rootY, af.y);
+    rig.root.rotation.y = af.heading;
+    applyPose(rig, af.pose);
+    if (live) {
+      const s = af.items.find((x) => x.id === live.id);
+      if (s) live.update(s);
+    }
+    held.update(af);
+    scene.updateMatrixWorld(true);
+    out.frames++;
+    gaps.push(angleGap(af.heading, CAMERA_HEADING));
+    const j = af.pose.joints;
+    const standing = af.pose.hips[1] > QUALITY.standing;
+    const curl = j.spine[0] + j.chest[0];
+    if (standing && curl > QUALITY.curl && !out.limits.some((x) => x.startsWith("curl"))) out.limits.push(`curl ${(curl * D).toFixed(0)}° at ${t.toFixed(1)}`);
+    for (const side of ["L", "R"] as const) {
+      const foot = af.frame.feet[side];
+      const planted = foot && foot.p[1] < 0.075;
+      const knee = j[`shin.${side}`][0];
+      if (standing && planted && knee > QUALITY.knee && !out.limits.some((x) => x.startsWith("knee"))) out.limits.push(`knee ${(knee * D).toFixed(0)}° standing at ${t.toFixed(1)}`);
+    }
+    if (af.pose.hips[1] < QUALITY.squat) {
+      const pelvis = new THREE.Vector3().setFromMatrixPosition(rig.joints.hips.matrixWorld);
+      pelvis.y -= 0.1;
+      const dyn: THREE.Box3[] = [];
+      if (live) live.root.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (mesh.isMesh && mesh.visible) dyn.push(new THREE.Box3().setFromObject(mesh));
+      });
+      if (!supported(pelvis, [...statics.map((s) => s.aabb), ...dyn]) && !out.squats.length) out.squats.push(`hips ${af.pose.hips[1].toFixed(2)} with nothing under the pelvis at ${t.toFixed(1)}`);
+    }
+    const head = rig.joints.head.matrixWorld;
+    const face = new THREE.Vector3(0, 0.13, 0.15).applyMatrix4(head);
+    ray.set(face, ISO);
+    ray.far = 40;
+    const targets: THREE.Object3D[] = [held.group];
+    if (live) targets.push(live.root.children[0]);
+    const hit = ray.intersectObjects(targets, true).find((h) => {
+      const mesh = h.object as THREE.Mesh;
+      for (let q: THREE.Object3D | null = mesh; q; q = q.parent) if (!q.visible) return false;
+      const mat = mesh.material as THREE.Material & { opacity?: number };
+      return !Array.isArray(mat) && (mat.opacity ?? 1) > 0.35 && h.distance > 0.02;
+    });
+    if (hit) out.occluded++;
+  }
+  out.facing = gaps.length ? gaps.reduce((a, b) => a + b, 0) / gaps.length : 0;
+  const seam = m.enter + m.loop;
+  const h = 1 / 60;
+  const world = (t: number) => {
+    const f = run.actor.at(t);
+    const place = new THREE.Matrix4().compose(new THREE.Vector3(f.x, f.rootY, f.y), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), f.heading), new THREE.Vector3(1, 1, 1));
+    return Object.values(f.skeleton).map((x) => new THREE.Vector3().setFromMatrixPosition(x).applyMatrix4(place));
+  };
+  const [p3, p1, q1, q3] = [seam - 3 * h, seam - h, seam + h, seam + 3 * h].map(world);
+  out.seam = Math.max(...p1.map((p, k) => p.distanceTo(q1[k]) - Math.max(p3[k].distanceTo(p), q1[k].distanceTo(q3[k]))));
+  return out;
+}

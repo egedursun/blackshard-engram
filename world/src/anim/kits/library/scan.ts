@@ -6,7 +6,8 @@ import { blend, type Frame } from "../../frame";
 import { ANKLE } from "../../ik";
 import { smooth } from "../../sequence";
 import { nudge } from "../../stance";
-import { body, bump, clamp01, num, pathOf, ramp, standing, walkAlong } from "../kit";
+import { body, bump, clamp01, easedWalk, num, pathOf, ramp, standing } from "../kit";
+import { cutSeconds } from "../../play";
 import type { FxState, Info, Kit, Live, Spot } from "../types";
 import { effect, reach, tool } from "./common";
 
@@ -65,7 +66,7 @@ function shuffle(f: Frame, q: number): Frame {
 function enterCabin(s: Spot, t: number, k: number, work: Frame): Frame {
   if (k < SCAN.walkIn) {
     const path = pathOf([s.stand, s.pose]);
-    const f = lift(s, walkAlong(path, path.length * smooth(k / SCAN.walkIn), t));
+    const f = lift(s, easedWalk(path, k / SCAN.walkIn, SCAN.enter * SCAN.walkIn, t));
     return blend(f, tuck(f), Math.min(1, (k / SCAN.walkIn) * 3));
   }
   if (k < SCAN.turn) {
@@ -87,7 +88,7 @@ function exitCabin(s: Spot, t: number, k: number, info: Info, work: Frame): Fram
       const f = standing(from.x, from.y, from.heading + Math.atan2(Math.sin(out - from.heading), Math.cos(out - from.heading)) * q, t);
       return tuck(lift(s, shuffle(f, q)));
     }
-    return tuck(lift(s, walkAlong(path, path.length * smooth((k - SCAN.cutTurn) / (1 - SCAN.cutTurn)), t)));
+    return tuck(lift(s, easedWalk(path, (k - SCAN.cutTurn) / (1 - SCAN.cutTurn), cutSeconds({ exit: SCAN.exit }) * (1 - SCAN.cutTurn), t)));
   }
   if (k < SCAN.release) {
     const pulled = { ...work, hands: { ...work.hands, L: { p: body(work, [0.22, 1.25, 0.12]), w: 1, elbow: [0.6, -1, -0.4] as Vec3 } } };
@@ -99,7 +100,7 @@ function exitCabin(s: Spot, t: number, k: number, info: Info, work: Frame): Fram
   }
   const path = pathOf([s.pose, s.stand]);
   const q = (k - SCAN.walkOut) / (1 - SCAN.walkOut);
-  const f = lift(s, walkAlong(path, path.length * smooth(q), t));
+  const f = lift(s, easedWalk(path, q, (info.cut ? cutSeconds({ exit: SCAN.exit }) : SCAN.exit) * (1 - SCAN.walkOut), t));
   return blend(tuck(f), f, smooth((q - 0.6) / 0.4));
 }
 

@@ -26,6 +26,7 @@ export const NEAR = 2.2;
 export const FULL_WALL = 3.0;
 export const JUMP = 0.13;
 export const LEG_JUMP = 0.22;
+export const STEP_POP = 0.36;
 export const ROOT_JUMP = 0.11;
 export const REACH_TOL = 0.012;
 export const FACING_TOL = 0.2;
@@ -198,6 +199,8 @@ export function sweep(m: MoveDef, run: Run): SweepResult {
   const heldLog: SweepResult["held"] = [];
   let prev: Map<string, THREE.Vector3> | null = null;
   let prevRoot: THREE.Vector3 | null = null;
+  let prevWorld: Map<string, THREE.Vector3> | null = null;
+  let beforeWorld: Map<string, THREE.Vector3> | null = null;
   const n = Math.ceil(run.end * FPS);
   for (let f = 0; f <= n; f++) {
     const t = f / FPS;
@@ -232,15 +235,28 @@ export function sweep(m: MoveDef, run: Run): SweepResult {
     const pts = new Map<string, THREE.Vector3>();
     for (const j of JOINTS) pts.set(j, new THREE.Vector3().setFromMatrixPosition(af.skeleton[j]));
     const root = new THREE.Vector3(af.x, af.rootY, af.y);
+    const place = new THREE.Matrix4().compose(root, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), af.heading), new THREE.Vector3(1, 1, 1));
+    const world = new Map<string, THREE.Vector3>();
+    for (const j of JOINTS) world.set(j, pts.get(j)!.clone().applyMatrix4(place));
+    const stepping = !!af.frame.planted && !!frames[frames.length - 2]?.frame.planted;
     if (prev && af.opacity > 0.99 && frames[frames.length - 2].opacity > 0.99) {
       for (const j of JOINTS) {
+        const leg = /^(foot|shin)/.test(j);
+        if (leg && stepping) {
+          if (!prevWorld || !beforeWorld) continue;
+          const d = world.get(j)!.clone().sub(prevWorld.get(j)!).sub(prevWorld.get(j)!.clone().sub(beforeWorld.get(j)!)).length();
+          if (d > STEP_POP) jumps.push({ joint: j, t, d });
+          continue;
+        }
         const d = pts.get(j)!.distanceTo(prev.get(j)!);
-        if (d > (/^(foot|shin)/.test(j) ? LEG_JUMP : JUMP)) jumps.push({ joint: j, t, d });
+        if (d > (leg ? LEG_JUMP : JUMP)) jumps.push({ joint: j, t, d });
       }
       const rd = root.distanceTo(prevRoot!);
       if (rd > ROOT_JUMP) jumps.push({ joint: "root", t, d: rd });
     }
     prev = pts;
+    beforeWorld = prevWorld;
+    prevWorld = world;
     prevRoot = root;
     for (const what of limitProblems(af.pose)) if (!limits.some((l) => l.what.split(" ")[0] === what.split(" ")[0])) limits.push({ t, what });
     for (const side of ["L", "R"] as const) {

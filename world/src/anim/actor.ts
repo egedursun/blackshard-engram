@@ -3,12 +3,11 @@ import type { BodyType } from "../character/outfit";
 import { blend, solve, type Frame, type Solved } from "./frame";
 import { IN_PLACE } from "./ekb";
 import { move } from "./kits";
-import { pathOf, standing, walkAlong } from "./kits/kit";
+import { footPlants, pathOf, pathTrack, standing, walkAlong } from "./kits/kit";
 import type { Ctx, FxState, MoveDef, Origin, Phase, Spot } from "./kits/types";
 import { playAt, playEnd, type Play } from "./play";
 import { smooth } from "./sequence";
-import { angleLerp } from "./path";
-import { trapezoid } from "./gait";
+import { trapezoid, trapezoidSpeed } from "./gait";
 import { floorAt, nearestOf, spot } from "./spots";
 import { standBody } from "./stance";
 
@@ -172,26 +171,38 @@ export class Actor {
         f.opacity = smooth(there ? (k - 0.5) / 0.5 : 1 - k / 0.5);
         return f;
       }
+      const h0 = from ? from.heading : undefined;
       if (k >= 1) {
         const end = walkAlong(path, path.length, t);
         f = standing(end.x, end.y, end.heading, t, standBody(t));
-      } else f = walkAlong(path, trapezoid(k, seg.t1 - seg.t0) * path.length, t);
+      } else {
+        const d = trapezoid(k, seg.t1 - seg.t0, path.length) * path.length;
+        const speed = trapezoidSpeed(seg.t1 - seg.t0, path.length);
+        const free = walkAlong(path, d, t);
+        let heading: number | undefined;
+        if (h0 !== undefined) {
+          const ref = pathTrack(path).at(0).heading;
+          const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+          let first = wrap(ref - h0);
+          if (first < -Math.PI + 0.05) first += Math.PI * 2;
+          const delta = first + wrap(free.heading - ref);
+          const span = SEGMENT_BLEND + TURN_PER_RAD * Math.abs(delta);
+          if (t - seg.t0 < span) heading = h0 + delta * smooth((t - seg.t0) / span);
+        }
+        f = walkAlong(path, d, t, undefined, h0, heading, from ? footPlants(from) : undefined, speed);
+      }
     } else {
       f = playAt(seg.play, t).frame;
-    }
-    if (from && seg.kind === "walk" && !seg.teleport) {
-      const gap = Math.abs(Math.atan2(Math.sin(f.heading - from.heading), Math.cos(f.heading - from.heading)));
-      const span = SEGMENT_BLEND + TURN_PER_RAD * gap;
-      if (t - seg.t0 < span) f.heading = angleLerp(from.heading, f.heading, smooth((t - seg.t0) / span));
     }
     if (from && t - seg.t0 < SEGMENT_BLEND && !(seg.kind === "walk" && seg.teleport)) {
       const b = from.opacity < 1 ? 1 : smooth((t - seg.t0) / SEGMENT_BLEND);
       const out = blend(from, f, b);
-      if (seg.kind === "walk") {
+      if (seg.kind === "walk" || f.planted) {
         out.x = f.x;
         out.y = f.y;
         out.heading = f.heading;
       }
+      if (f.planted) out.feet = f.feet;
       return out;
     }
     return f;

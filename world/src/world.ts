@@ -149,6 +149,7 @@ export function buildWorld(hider: Hider | null): World {
         applyPose(b.rig, af.pose);
         b.rig.setOpacity(af.opacity);
         if ("setEyes" in b.rig) b.rig.setEyes(af.eyes);
+        b.rig.setLids?.(af.lids);
         b.held.update(af);
         b.marks.update(af, t);
         b.title.set(b.actor.robot ? (cues?.titles.get(b.name) ?? null) : null);

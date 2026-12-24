@@ -12865,7 +12865,7 @@
     "src/anim/ekb.ts:7",
     "assets/animations.json:5",
     "src/anim/kits/general.ts:91",
-    "src/anim/gait.ts:24"
+    "src/anim/gait.ts:1"
    ],
    "rust": [
     "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout"
@@ -12875,10 +12875,15 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/walk-skate.test.ts::keeps planted heels and toes still on the floor while walking at full speed"
+    "tests/walk-skate.test.ts::keeps planted heels and toes still at full speed on a straight line",
+    "tests/walk-skate.test.ts::keeps the feet planted through start, stop and corners of a real walk",
+    "tests/walk-skate.test.ts::keeps the feet planted while the walk animation circles and when it stops",
+    "tests/walk-skate.test.ts::passes over a nearly straight stance leg instead of crouching",
+    "tests/walk-skate.test.ts::takes steps more often when the walk is faster",
+    "tests/walk-skate.test.ts::ends a walk on both feet side by side so the next pose does not slide them"
    ],
-   "status": "PARTIAL",
-   "note": "Gait is distance-locked so cadence scales with speed, but tests only walk at the default WALK speed; no test varies the speed setting."
+   "status": "OK",
+   "note": "World-planted gait: steps follow the path and the speed profile; tests check no skate at start, stop, corners and turns, a straight stance leg and a higher step rate at a faster walk."
   },
   {
    "id": "B0-04",
@@ -17593,11 +17598,6 @@
    "id": "B0-01",
    "owner": "world-gates",
    "note": "The Actor plays general moves on the robot rig and the feed test sees a robot in think, but the sweep runs general moves on human bodies only."
-  },
-  {
-   "id": "B0-03",
-   "owner": "world-gates",
-   "note": "Gait is distance-locked so cadence scales with speed, but tests only walk at the default WALK speed; no test varies the speed setting."
   },
   {
    "id": "B0-04",

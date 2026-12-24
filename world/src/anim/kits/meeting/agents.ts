@@ -68,8 +68,10 @@ const agentWait = agentMove("agent_wait", null, (ctx, t) => {
   if (card > 0.001) f.held.push(prop(f, "report_card", arc(W.over, [W.palm[0], W.palm[1] + 0.05, W.palm[2]], fall, 0.05), card, [0.5, 0, 0]));
   const catchHand = bump(t, W.open - 0.1, L - 0.05, 1.0);
   f.hands.R = { p: body(f, W.palm), w: catchHand, elbow: [-1, -1, -0.3], wrist: [-0.9, 0, 0.5] };
-  const target = fall > 0.4 ? body(f, W.palm) : body(f, pod);
-  f.look = { p: target, w: 0.85 };
+  const a = body(f, pod);
+  const b = body(f, W.palm);
+  const q = smooth(fall);
+  f.look = { p: [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q, a[2] + (b[2] - a[2]) * q], w: 0.85 * ramp(t, 0, 0.35) * (1 - ramp(t, L - 0.5, L - 0.05)) };
   return f;
 });
 
