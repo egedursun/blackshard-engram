@@ -333,9 +333,6 @@ impl Stage {
         };
         let result = ended_at.map(|_| {
             let mut r = serde_json::json!({ "status": status.as_str(), "affects": life::affects(act.kind.name) });
-            if let Some(g) = gained {
-                r["gained"] = serde_json::json!(round1(g));
-            }
             if act.forced {
                 r["forced"] = serde_json::json!(true);
             }
@@ -1030,7 +1027,7 @@ impl Stage {
         if !self.life.open {
             return;
         }
-        self.life_progress(now, out);
+        self.life_progress(now.min(needs_at - self.life.skew), out);
         let rates = self.life_rates();
         let rules = self.rules;
         self.life.needs.rebase(needs_at, &rates, &rules);

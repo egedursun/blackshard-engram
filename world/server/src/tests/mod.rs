@@ -5,6 +5,7 @@ mod cli;
 mod continuity;
 mod engram;
 mod gates_chat;
+mod gates_life;
 mod jobs;
 mod liveness;
 mod login;

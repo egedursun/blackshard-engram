@@ -150,7 +150,7 @@ export const WEIGHTS = {
   footSide: 0.3,
   footAhead: 0.42,
   enterMarks: [0, 0.36, 0.53, 0.68, 0.84, 1],
-  exitMarks: [0, 0.14, 0.3, 0.46, 0.64, 1],
+  exitMarks: [0, 0.1, 0.22, 0.34, 0.5, 0.64, 1],
   cutMarks: [0, 0.68, 1],
   around: 0.38,
 };
@@ -310,7 +310,9 @@ function benchFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   if (q.i === 2) return q.k < 0.35 ? restLie(g, t, 1 - smooth(q.k / 0.35)) : blend(restLie(g, t, 0), straddle(g, t), smooth((q.k - 0.35) / 0.65));
   if (q.i === 3) return swingOver(g, t, 1 - q.k);
   if (q.i === 4) return sitPhase(atFront, g.seat, 1 - q.k, t);
-  return walkWay(g, q.k, t, true);
+  const f = walkWay(g, q.k, t, true);
+  if (q.k < 0.15) return blend(atFront, f, smooth(q.k / 0.15));
+  return f;
 }
 
 function benchFx(live: Live) {

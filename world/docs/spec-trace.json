@@ -43,11 +43,11 @@
    "text": "With no job the agent eats, sleeps, washes, exercises and idles with pastimes.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:799",
+     "at": "server/src/body/life.rs:796",
      "has": "fn start_idle"
     },
     {
-     "at": "server/src/body/life.rs:781",
+     "at": "server/src/body/life.rs:778",
      "has": "fn start_forced"
     },
     {
@@ -101,7 +101,7 @@
      "has": "pub const KEYS"
     },
     {
-     "at": "server/src/body/life.rs:401",
+     "at": "server/src/body/life.rs:398",
      "has": "out.events.push("
     }
    ],
@@ -3064,7 +3064,7 @@
      "has": "fn agent_job"
     },
     {
-     "at": "server/src/body/life.rs:853",
+     "at": "server/src/body/life.rs:850",
      "has": "pub(crate) fn life_job_came"
     },
     {
@@ -3404,7 +3404,7 @@
    "text": "Robots have no needs.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1174",
+     "at": "server/src/body/life.rs:1171",
      "has": "pub(crate) fn life_living"
     }
    ],
@@ -4356,7 +4356,7 @@
      "has": "(\"eat\", \"hunger\", \"synthesizer_food\","
     },
     {
-     "at": "server/src/body/life.rs:575",
+     "at": "server/src/body/life.rs:572",
      "has": "fn life_finish"
     }
    ],
@@ -4388,18 +4388,19 @@
      "has": "(\"drink\", \"thirst\", \"synthesizer_food\","
     },
     {
-     "at": "server/src/body/life.rs:575",
+     "at": "server/src/body/life.rs:572",
      "has": "fn life_finish"
     }
    ],
    "rust": [
     "server/src/needs.rs::the_table_holds_the_seven_needs_in_order_with_their_fall_times",
     "server/src/life.rs::needs_activities_affect_their_need_and_every_pastime_affects_none",
-    "server/src/life.rs::durations_follow_the_tables_and_minutes_only_count_for_sleep_and_exercise"
+    "server/src/life.rs::durations_follow_the_tables_and_minutes_only_count_for_sleep_and_exercise",
+    "server/src/tests/gates_life.rs::the_need_table_pins_fall_times_activities_durations_and_items",
+    "server/src/tests/gates_life.rs::a_finished_need_activity_fills_only_its_own_need_and_the_others_keep_falling"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Fall time, mapping and 15 s are pinned; no test checks that a finished drink sets thirst to 100."
+   "status": "OK"
   },
   {
    "id": "R6.1-06",
@@ -4452,7 +4453,7 @@
      "has": "(\"shower\", \"hygiene\", \"shower\", true),"
     },
     {
-     "at": "server/src/body/life.rs:575",
+     "at": "server/src/body/life.rs:572",
      "has": "fn life_finish"
     }
    ],
@@ -4483,17 +4484,18 @@
      "has": "(\"brush\", \"oral\", \"washbasin\", true),"
     },
     {
-     "at": "server/src/body/life.rs:575",
+     "at": "server/src/body/life.rs:572",
      "has": "fn life_finish"
     }
    ],
    "rust": [
     "server/src/needs.rs::the_table_holds_the_seven_needs_in_order_with_their_fall_times",
-    "server/src/life.rs::needs_activities_affect_their_need_and_every_pastime_affects_none"
+    "server/src/life.rs::needs_activities_affect_their_need_and_every_pastime_affects_none",
+    "server/src/tests/gates_life.rs::the_need_table_pins_fall_times_activities_durations_and_items",
+    "server/src/tests/gates_life.rs::a_finished_need_activity_fills_only_its_own_need_and_the_others_keep_falling"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Fall time and mapping pinned; the 30 s duration and the fill to 100 for brush are not asserted."
+   "status": "OK"
   },
   {
    "id": "R6.1-09",
@@ -4514,17 +4516,18 @@
      "has": "(\"toilet\", \"toilet\", \"toilet\", true),"
     },
     {
-     "at": "server/src/body/life.rs:575",
+     "at": "server/src/body/life.rs:572",
      "has": "fn life_finish"
     }
    ],
    "rust": [
     "server/src/needs.rs::the_table_holds_the_seven_needs_in_order_with_their_fall_times",
-    "server/src/life.rs::needs_activities_affect_their_need_and_every_pastime_affects_none"
+    "server/src/life.rs::needs_activities_affect_their_need_and_every_pastime_affects_none",
+    "server/src/tests/gates_life.rs::the_need_table_pins_fall_times_activities_durations_and_items",
+    "server/src/tests/gates_life.rs::a_finished_need_activity_fills_only_its_own_need_and_the_others_keep_falling"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Fall time and mapping pinned; the 30 s duration and the fill to 100 for toilet are not asserted."
+   "status": "OK"
   },
   {
    "id": "R6.1-10",
@@ -4569,14 +4572,15 @@
      "has": "fn life_rates"
     },
     {
-     "at": "server/src/body/life.rs:575",
+     "at": "server/src/body/life.rs:572",
      "has": "fn life_finish"
     }
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/gates_life.rs::a_finished_need_activity_fills_only_its_own_need_and_the_others_keep_falling"
+   ],
    "vitest": [],
-   "status": "UNTESTED",
-   "note": "Only the own need is touched in code, but no test checks the other six needs keep decaying normally during a need activity."
+   "status": "OK"
   },
   {
    "id": "R6.1-12",
@@ -4589,7 +4593,7 @@
      "has": "pub fn affects"
     },
     {
-     "at": "server/src/body/life.rs:575",
+     "at": "server/src/body/life.rs:572",
      "has": "fn life_finish"
     }
    ],
@@ -4624,7 +4628,7 @@
    "text": "Sleep/exercise end as soon as the value reaches 100.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:449",
+     "at": "server/src/body/life.rs:446",
      "has": "fn duration_from"
     }
    ],
@@ -4641,14 +4645,15 @@
    "text": "Durations start on arrival at the item; the walk is not counted.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:516",
+     "at": "server/src/body/life.rs:513",
      "has": "fn life_arrive"
     }
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival"
+   ],
    "vitest": [],
-   "status": "UNTESTED",
-   "note": "Running phase starts at arrival, but no test separates walk time from the activity duration (test walks are a few ms)."
+   "status": "OK"
   },
   {
    "id": "R6.1-16",
@@ -4657,7 +4662,7 @@
    "text": "For multi-stop moves the walk between stops is inside the duration.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:459",
+     "at": "server/src/body/life.rs:456",
      "has": "fn stop_at"
     },
     {
@@ -4665,10 +4670,12 @@
      "has": "pub fn stops"
     }
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival",
+    "server/src/tests/gates_life.rs::a_finished_need_activity_fills_only_its_own_need_and_the_others_keep_falling"
+   ],
    "vitest": [],
-   "status": "UNTESTED",
-   "note": "Server keeps one duration for all stops; no test checks that inter-stop walking does not extend it."
+   "status": "OK"
   },
   {
    "id": "R6.1-17",
@@ -4705,14 +4712,18 @@
     {
      "at": "server/src/life.rs:482",
      "has": "pub fn note_lines"
+    },
+    {
+     "at": "server/src/body/life.rs:334",
+     "has": "let result"
     }
    ],
    "rust": [
-    "server/src/tests/life.rs::acceptance_26_make_a_coffee_and_every_other_pastime_affects_nothing_and_is_logged"
+    "server/src/tests/life.rs::acceptance_26_make_a_coffee_and_every_other_pastime_affects_nothing_and_is_logged",
+    "server/src/tests/gates_life.rs::live_answers_at_once_with_started_queued_an_iso_end_and_seven_sentences_but_never_a_number"
    ],
    "vitest": [],
-   "status": "UNTESTED",
-   "note": "live/note carry only sentences, but no test asserts no numeric value reaches the agent; activity results do expose a numeric 'gained'."
+   "status": "OK"
   },
   {
    "id": "R6.2-02",
@@ -4729,7 +4740,7 @@
      "has": "pub fn label"
     },
     {
-     "at": "server/src/body/life.rs:405",
+     "at": "server/src/body/life.rs:402",
      "has": "pub(crate) fn needs_view"
     }
    ],
@@ -4787,14 +4798,19 @@
     {
      "at": "server/src/text.rs:267",
      "has": "(\"Susamadım\""
+    },
+    {
+     "at": "server/src/needs.rs:27",
+     "has": "pub fn band"
     }
    ],
    "rust": [
-    "server/src/needs.rs::labels_follow_the_four_bands"
+    "server/src/needs.rs::labels_follow_the_four_bands",
+    "server/src/tests/gates_life.rs::every_need_says_the_spec_sentence_for_each_of_its_four_bands",
+    "server/src/tests/gates_life.rs::live_answers_at_once_with_started_queued_an_iso_end_and_seven_sentences_but_never_a_number"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Only 'Biraz su içebilirim' is asserted; the other three thirst sentences are not."
+   "status": "OK"
   },
   {
    "id": "R6.2-06",
@@ -4805,14 +4821,19 @@
     {
      "at": "server/src/text.rs:273",
      "has": "(\"Dinlenmişim\""
+    },
+    {
+     "at": "server/src/needs.rs:27",
+     "has": "pub fn band"
     }
    ],
    "rust": [
-    "server/src/needs.rs::labels_follow_the_four_bands"
+    "server/src/needs.rs::labels_follow_the_four_bands",
+    "server/src/tests/gates_life.rs::every_need_says_the_spec_sentence_for_each_of_its_four_bands",
+    "server/src/tests/gates_life.rs::live_answers_at_once_with_started_queued_an_iso_end_and_seven_sentences_but_never_a_number"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "'Uykum var' and 'Ayakta zor duruyorum' asserted; the two upper bands are not."
+   "status": "OK"
   },
   {
    "id": "R6.2-07",
@@ -4823,15 +4844,20 @@
     {
      "at": "server/src/text.rs:279",
      "has": "(\"Tertemizim\""
+    },
+    {
+     "at": "server/src/needs.rs:27",
+     "has": "pub fn band"
     }
    ],
    "rust": [
     "server/src/needs.rs::labels_follow_the_four_bands",
-    "server/src/tests/life.rs::the_note_parts_tell_needs_forced_acts_the_last_engine_pastime_the_interruption_and_leftovers_once_on_a_wake"
+    "server/src/tests/life.rs::the_note_parts_tell_needs_forced_acts_the_last_engine_pastime_the_interruption_and_leftovers_once_on_a_wake",
+    "server/src/tests/gates_life.rs::every_need_says_the_spec_sentence_for_each_of_its_four_bands",
+    "server/src/tests/gates_life.rs::live_answers_at_once_with_started_queued_an_iso_end_and_seven_sentences_but_never_a_number"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "'Hâlâ temizim' is not asserted; the other three are."
+   "status": "OK"
   },
   {
    "id": "R6.2-08",
@@ -4842,14 +4868,19 @@
     {
      "at": "server/src/text.rs:285",
      "has": "(\"Ağzım tertemiz\""
+    },
+    {
+     "at": "server/src/needs.rs:27",
+     "has": "pub fn band"
     }
    ],
    "rust": [
-    "server/src/needs.rs::labels_follow_the_four_bands"
+    "server/src/needs.rs::labels_follow_the_four_bands",
+    "server/src/tests/gates_life.rs::every_need_says_the_spec_sentence_for_each_of_its_four_bands",
+    "server/src/tests/gates_life.rs::live_answers_at_once_with_started_queued_an_iso_end_and_seven_sentences_but_never_a_number"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Only 'Ağzım tertemiz' is asserted."
+   "status": "OK"
   },
   {
    "id": "R6.2-09",
@@ -4860,14 +4891,19 @@
     {
      "at": "server/src/text.rs:291",
      "has": "(\"Tuvaletim yok\""
+    },
+    {
+     "at": "server/src/needs.rs:27",
+     "has": "pub fn band"
     }
    ],
    "rust": [
-    "server/src/needs.rs::labels_follow_the_four_bands"
+    "server/src/needs.rs::labels_follow_the_four_bands",
+    "server/src/tests/gates_life.rs::every_need_says_the_spec_sentence_for_each_of_its_four_bands",
+    "server/src/tests/gates_life.rs::live_answers_at_once_with_started_queued_an_iso_end_and_seven_sentences_but_never_a_number"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Only 'Az tuvaletim var' is asserted."
+   "status": "OK"
   },
   {
    "id": "R6.2-10",
@@ -4878,14 +4914,19 @@
     {
      "at": "server/src/text.rs:297",
      "has": "(\"Zindeyim\""
+    },
+    {
+     "at": "server/src/needs.rs:27",
+     "has": "pub fn band"
     }
    ],
    "rust": [
-    "server/src/needs.rs::labels_follow_the_four_bands"
+    "server/src/needs.rs::labels_follow_the_four_bands",
+    "server/src/tests/gates_life.rs::every_need_says_the_spec_sentence_for_each_of_its_four_bands",
+    "server/src/tests/gates_life.rs::live_answers_at_once_with_started_queued_an_iso_end_and_seven_sentences_but_never_a_number"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Only the two lower bands are asserted."
+   "status": "OK"
   },
   {
    "id": "R6.3-01",
@@ -4894,11 +4935,11 @@
    "text": "When a need is below 10 the server starts its activity itself, without asking the model.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:740",
+     "at": "server/src/body/life.rs:737",
      "has": "fn forced_need"
     },
     {
-     "at": "server/src/body/life.rs:781",
+     "at": "server/src/body/life.rs:778",
      "has": "fn start_forced"
     },
     {
@@ -4921,17 +4962,21 @@
    "text": "Forced activity only starts with no embodied job, no running activity and no pending activity.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:815",
+     "at": "server/src/body/life.rs:812",
      "has": "pub(crate) fn life_next"
+    },
+    {
+     "at": "server/src/body/life.rs:826",
+     "has": "if self.life_begin(now, holder, hold,"
     }
    ],
    "rust": [
     "server/src/body/life.rs::the_lowest_need_below_the_line_starts_by_itself_only_when_nothing_else_is_going",
-    "server/src/tests/life.rs::acceptance_11_thirst_falling_below_ten_in_an_hour_of_sleep_does_not_break_it_and_the_agent_drinks_on_waking"
+    "server/src/tests/life.rs::acceptance_11_thirst_falling_below_ten_in_an_hour_of_sleep_does_not_break_it_and_the_agent_drinks_on_waking",
+    "server/src/tests/gates_life.rs::a_forced_activity_waits_for_a_pending_one_and_cuts_an_engine_pastime_at_once"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Embodied-job and running-activity conditions are tested; waiting for a non-empty queue is not."
+   "status": "OK"
   },
   {
    "id": "R6.3-03",
@@ -4940,14 +4985,15 @@
    "text": "An engine-picked pastime does not block a forced activity; it is cut.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:825",
+     "at": "server/src/body/life.rs:822",
      "has": "let engine"
     }
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/gates_life.rs::a_forced_activity_waits_for_a_pending_one_and_cuts_an_engine_pastime_at_once"
+   ],
    "vitest": [],
-   "status": "UNTESTED",
-   "note": "life_next cuts an engine pastime when a need is below the line, but no test drives that case."
+   "status": "OK"
   },
   {
    "id": "R6.3-04",
@@ -4974,20 +5020,20 @@
    "text": "Forced sleep and forced exercise run until the value reaches 100.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:781",
+     "at": "server/src/body/life.rs:778",
      "has": "fn start_forced"
     },
     {
-     "at": "server/src/body/life.rs:449",
+     "at": "server/src/body/life.rs:446",
      "has": "fn duration_from"
     }
    ],
    "rust": [
-    "server/src/body/life.rs::forced_sleep_and_exercise_run_to_a_hundred_with_a_random_exercise"
+    "server/src/body/life.rs::forced_sleep_and_exercise_run_to_a_hundred_with_a_random_exercise",
+    "server/src/tests/gates_life.rs::a_forced_sleep_runs_until_sleep_reaches_a_hundred"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Forced exercise to 100 is tested; forced sleep is not."
+   "status": "OK"
   },
   {
    "id": "R6.3-06",
@@ -4996,16 +5042,16 @@
    "text": "The exercise type of a forced exercise is random.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:777",
+     "at": "server/src/body/life.rs:774",
      "has": "fn random_variant"
     }
    ],
    "rust": [
-    "server/src/body/life.rs::forced_sleep_and_exercise_run_to_a_hundred_with_a_random_exercise"
+    "server/src/body/life.rs::forced_sleep_and_exercise_run_to_a_hundred_with_a_random_exercise",
+    "server/src/tests/gates_life.rs::forced_and_unnamed_exercises_pick_a_random_kind_and_a_named_one_is_kept"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Test only checks a variant is set, not that it varies."
+   "status": "OK"
   },
   {
    "id": "R6.3-07",
@@ -5062,15 +5108,15 @@
      "has": "fn status_of"
     },
     {
-     "at": "server/src/body/life.rs:469",
+     "at": "server/src/body/life.rs:466",
      "has": "fn life_start"
     },
     {
-     "at": "server/src/body/life.rs:516",
+     "at": "server/src/body/life.rs:513",
      "has": "fn life_arrive"
     },
     {
-     "at": "server/src/body/life.rs:575",
+     "at": "server/src/body/life.rs:572",
      "has": "fn life_finish"
     }
    ],
@@ -5088,21 +5134,21 @@
    "text": "A planned or walking activity can only become cancelled.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:649",
+     "at": "server/src/body/life.rs:646",
      "has": "_ => {"
     },
     {
-     "at": "server/src/body/life.rs:667",
+     "at": "server/src/body/life.rs:664",
      "has": "fn life_cancel_queue"
     }
    ],
    "rust": [
     "server/src/body/life.rs::another_job_waits_for_a_short_activity_and_then_the_queue_is_cancelled",
-    "server/src/tests/life.rs::closing_cuts_the_activity_turns_the_queue_into_leftovers_and_puts_the_agent_in_the_capsule"
+    "server/src/tests/life.rs::closing_cuts_the_activity_turns_the_queue_into_leftovers_and_puts_the_agent_in_the_capsule",
+    "server/src/tests/gates_life.rs::a_walking_activity_is_cancelled_never_cut_and_a_cut_long_activity_cancels_the_rest_of_the_queue"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Cancelling a planned (queued) activity is tested; cancelling one that is walking is not."
+   "status": "OK"
   },
   {
    "id": "R7.1-03",
@@ -5111,7 +5157,7 @@
    "text": "A running activity that is interrupted becomes cut.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:632",
+     "at": "server/src/body/life.rs:629",
      "has": "fn life_cut"
     }
    ],
@@ -5132,7 +5178,7 @@
      "has": "pub struct Life"
     },
     {
-     "at": "server/src/body/life.rs:723",
+     "at": "server/src/body/life.rs:720",
      "has": "fn life_begin"
     }
    ],
@@ -5154,7 +5200,7 @@
      "has": "pub struct Life"
     },
     {
-     "at": "server/src/body/life.rs:890",
+     "at": "server/src/body/life.rs:887",
      "has": "pub(crate) fn life_job_gone"
     }
    ],
@@ -5172,7 +5218,7 @@
    "text": "Long activities: the starting job's next tool waits until the queued activities end.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:679",
+     "at": "server/src/body/life.rs:676",
      "has": "fn life_gate"
     }
    ],
@@ -5189,7 +5235,7 @@
    "text": "Short activities: the starting job's next tool also waits for them.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:679",
+     "at": "server/src/body/life.rs:676",
      "has": "fn life_gate"
     }
    ],
@@ -5206,26 +5252,26 @@
    "text": "Long activities: another embodied job cuts them at once and cancels the queue.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:853",
+     "at": "server/src/body/life.rs:850",
      "has": "pub(crate) fn life_job_came"
     },
     {
-     "at": "server/src/body/life.rs:632",
+     "at": "server/src/body/life.rs:629",
      "has": "fn life_cut"
     },
     {
-     "at": "server/src/body/life.rs:667",
+     "at": "server/src/body/life.rs:664",
      "has": "fn life_cancel_queue"
     }
    ],
    "rust": [
     "server/src/tests/life.rs::acceptance_7_a_message_during_sleep_cuts_it_at_once_and_twenty_minutes_gain_a_third",
     "server/src/tests/life.rs::acceptance_32_reading_cut_by_a_message_drops_the_book_stands_up_and_walks_to_the_first_tool_within_a_second",
-    "server/src/body/life.rs::a_cut_sleep_keeps_its_gain_and_a_cut_meal_changes_nothing"
+    "server/src/body/life.rs::a_cut_sleep_keeps_its_gain_and_a_cut_meal_changes_nothing",
+    "server/src/tests/gates_life.rs::a_walking_activity_is_cancelled_never_cut_and_a_cut_long_activity_cancels_the_rest_of_the_queue"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "The immediate cut is tested; cancelling the rest of the queue after a long-activity cut is not."
+   "status": "OK"
   },
   {
    "id": "R7.2-04",
@@ -5234,11 +5280,11 @@
    "text": "Short activities: another embodied job waits for them to finish, then the queue is cancelled.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:880",
+     "at": "server/src/body/life.rs:877",
      "has": "let free"
     },
     {
-     "at": "server/src/body/life.rs:597",
+     "at": "server/src/body/life.rs:594",
      "has": "if self.life.drain_after {"
     }
    ],
@@ -5299,7 +5345,7 @@
      "has": "pub fn life_wake_allowed"
     },
     {
-     "at": "server/src/body/life.rs:1166",
+     "at": "server/src/body/life.rs:1163",
      "has": "pub(crate) fn life_busy"
     }
    ],
@@ -5320,16 +5366,16 @@
      "has": "if !self.life_wake_allowed(world) {"
     },
     {
-     "at": "server/src/body/life.rs:1166",
+     "at": "server/src/body/life.rs:1163",
      "has": "pub(crate) fn life_busy"
     }
    ],
    "rust": [
-    "server/src/tests/continuity.rs::a_wake_is_skipped_without_piling_up_unless_open_recent_bodiless_idle_and_free"
+    "server/src/tests/continuity.rs::a_wake_is_skipped_without_piling_up_unless_open_recent_bodiless_idle_and_free",
+    "server/src/tests/gates_life.rs::a_short_activity_holds_a_due_wake_back_and_closing_cuts_it"
    ],
    "vitest": [],
-   "status": "UNTESTED",
-   "note": "life_busy covers any non-engine activity, but the wake-skip test only uses sleep."
+   "status": "OK"
   },
   {
    "id": "R7.2-09",
@@ -5338,7 +5384,7 @@
    "text": "Long activities: another need falling below 10 does not interrupt; it is done afterwards.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:815",
+     "at": "server/src/body/life.rs:812",
      "has": "pub(crate) fn life_next"
     }
    ],
@@ -5355,7 +5401,7 @@
    "text": "Short activities: same, not interrupted by another low need.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:815",
+     "at": "server/src/body/life.rs:812",
      "has": "pub(crate) fn life_next"
     }
    ],
@@ -5373,7 +5419,7 @@
    "text": "Long activities: closing the world cuts them.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1029",
+     "at": "server/src/body/life.rs:1026",
      "has": "fn life_close"
     }
    ],
@@ -5391,14 +5437,15 @@
    "text": "Short activities: closing the world cuts them too.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1029",
+     "at": "server/src/body/life.rs:1026",
      "has": "fn life_close"
     }
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/gates_life.rs::a_short_activity_holds_a_due_wake_back_and_closing_cuts_it"
+   ],
    "vitest": [],
-   "status": "UNTESTED",
-   "note": "life_close cuts whatever runs; closing tests only have a long activity running (short ones are only queued)."
+   "status": "OK"
   },
   {
    "id": "R7.2-13",
@@ -5407,11 +5454,11 @@
    "text": "Sleep asked within a job starts when that job ends.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:938",
+     "at": "server/src/body/life.rs:935",
      "has": "deferred ="
     },
     {
-     "at": "server/src/body/life.rs:890",
+     "at": "server/src/body/life.rs:887",
      "has": "pub(crate) fn life_job_gone"
     }
    ],
@@ -5429,7 +5476,7 @@
    "text": "The same job's later tools do not wait for the sleep.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:705",
+     "at": "server/src/body/life.rs:702",
      "has": ".any(|a| a.by_job.as_deref() =="
     }
    ],
@@ -5446,7 +5493,7 @@
    "text": "Another job's tool and answer wait for a short activity; the model keeps thinking meanwhile.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:880",
+     "at": "server/src/body/life.rs:877",
      "has": "let free"
     }
    ],
@@ -5464,11 +5511,11 @@
    "text": "A cut sleep or exercise keeps the gain made so far.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:567",
+     "at": "server/src/body/life.rs:564",
      "has": "fn gained_now"
     },
     {
-     "at": "server/src/body/life.rs:632",
+     "at": "server/src/body/life.rs:629",
      "has": "fn life_cut"
     }
    ],
@@ -5487,7 +5534,7 @@
    "text": "A cut meal or short activity leaves the value unchanged.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:567",
+     "at": "server/src/body/life.rs:564",
      "has": "fn gained_now"
     }
    ],
@@ -5505,7 +5552,7 @@
    "text": "Cut and cancelled activities are stored as leftovers and told once in the next wake's note.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:619",
+     "at": "server/src/body/life.rs:616",
      "has": "fn leftover"
     },
     {
@@ -5548,7 +5595,7 @@
    "text": "Forced activities are never leftovers; rule 6.3 simply fires again.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:619",
+     "at": "server/src/body/life.rs:616",
      "has": "fn leftover"
     },
     {
@@ -5556,10 +5603,11 @@
      "has": "if !forced && !engine {"
     }
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/gates_life.rs::a_cut_forced_activity_is_never_left_over_and_the_rule_simply_starts_it_again"
+   ],
    "vitest": [],
-   "status": "UNTESTED",
-   "note": "leftover() and recover() skip forced rows, but no test cuts a forced activity and checks no leftover."
+   "status": "OK"
   },
   {
    "id": "R7.2-21",
@@ -5568,16 +5616,16 @@
    "text": "The starting job's own answer does not wait for the activity, only for the tool animation.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:872",
+     "at": "server/src/body/life.rs:869",
      "has": "if act.by_job.as_deref() == Some(job) {"
     }
    ],
    "rust": [
-    "server/src/tests/life.rs::acceptance_10_go_to_sleep_answers_at_once_and_sleep_starts_when_the_job_ends"
+    "server/src/tests/life.rs::acceptance_10_go_to_sleep_answers_at_once_and_sleep_starts_when_the_job_ends",
+    "server/src/tests/gates_life.rs::the_starting_jobs_answer_does_not_wait_for_the_shower_it_starts_at_once"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Only the deferred-sleep case is tested; e.g. 'yıkanıyorum' with a shower starting at once is not."
+   "status": "OK"
   },
   {
    "id": "R7.3-01",
@@ -5635,16 +5683,22 @@
     {
      "at": "src/anim/ekb.ts:26",
      "has": "[\"coffee\", \"coffee_machine\"],"
+    },
+    {
+     "at": "src/names.ts:4",
+     "has": "export const ITEMS"
     }
    ],
    "rust": [
-    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
+    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
+    "server/src/tests/gates_life.rs::the_pastime_table_gives_every_pastime_its_item_and_duration",
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival"
    ],
    "vitest": [
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/gates-life.test.ts::names every pastime's item as the spec does, in Turkish and English"
    ],
-   "status": "PARTIAL",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
+   "status": "OK"
   },
   {
    "id": "R7.3-04",
@@ -5663,16 +5717,22 @@
     {
      "at": "src/anim/ekb.ts:27",
      "has": "[\"snack\", \"fridge\"],"
+    },
+    {
+     "at": "src/names.ts:4",
+     "has": "export const ITEMS"
     }
    ],
    "rust": [
-    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
+    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
+    "server/src/tests/gates_life.rs::the_pastime_table_gives_every_pastime_its_item_and_duration",
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival"
    ],
    "vitest": [
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/gates-life.test.ts::names every pastime's item as the spec does, in Turkish and English"
    ],
-   "status": "PARTIAL",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
+   "status": "OK"
   },
   {
    "id": "R7.3-05",
@@ -5691,16 +5751,22 @@
     {
      "at": "src/anim/ekb.ts:28",
      "has": "[\"fruit\", \"kitchen_island\"],"
+    },
+    {
+     "at": "src/names.ts:4",
+     "has": "export const ITEMS"
     }
    ],
    "rust": [
-    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
+    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
+    "server/src/tests/gates_life.rs::the_pastime_table_gives_every_pastime_its_item_and_duration",
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival"
    ],
    "vitest": [
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/gates-life.test.ts::names every pastime's item as the spec does, in Turkish and English"
    ],
-   "status": "PARTIAL",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
+   "status": "OK"
   },
   {
    "id": "R7.3-06",
@@ -5719,16 +5785,22 @@
     {
      "at": "src/anim/ekb.ts:29",
      "has": "[\"lounge\", \"sofa\"],"
+    },
+    {
+     "at": "src/names.ts:4",
+     "has": "export const ITEMS"
     }
    ],
    "rust": [
-    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
+    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
+    "server/src/tests/gates_life.rs::the_pastime_table_gives_every_pastime_its_item_and_duration",
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival"
    ],
    "vitest": [
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/gates-life.test.ts::names every pastime's item as the spec does, in Turkish and English"
    ],
-   "status": "PARTIAL",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
+   "status": "OK"
   },
   {
    "id": "R7.3-07",
@@ -5747,16 +5819,22 @@
     {
      "at": "src/anim/ekb.ts:30",
      "has": "[\"spin\", \"swivel_chair\"],"
+    },
+    {
+     "at": "src/names.ts:4",
+     "has": "export const ITEMS"
     }
    ],
    "rust": [
-    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
+    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
+    "server/src/tests/gates_life.rs::the_pastime_table_gives_every_pastime_its_item_and_duration",
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival"
    ],
    "vitest": [
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/gates-life.test.ts::names every pastime's item as the spec does, in Turkish and English"
    ],
-   "status": "PARTIAL",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
+   "status": "OK"
   },
   {
    "id": "R7.3-08",
@@ -5775,16 +5853,22 @@
     {
      "at": "src/anim/ekb.ts:31",
      "has": "[\"puzzle\", \"coffee_table\"],"
+    },
+    {
+     "at": "src/names.ts:4",
+     "has": "export const ITEMS"
     }
    ],
    "rust": [
-    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
+    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
+    "server/src/tests/gates_life.rs::the_pastime_table_gives_every_pastime_its_item_and_duration",
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival"
    ],
    "vitest": [
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/gates-life.test.ts::names every pastime's item as the spec does, in Turkish and English"
    ],
-   "status": "PARTIAL",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
+   "status": "OK"
   },
   {
    "id": "R7.3-09",
@@ -5803,16 +5887,22 @@
     {
      "at": "src/anim/ekb.ts:32",
      "has": "[\"music\", \"music_player\"],"
+    },
+    {
+     "at": "src/names.ts:4",
+     "has": "export const ITEMS"
     }
    ],
    "rust": [
-    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
+    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
+    "server/src/tests/gates_life.rs::the_pastime_table_gives_every_pastime_its_item_and_duration",
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival"
    ],
    "vitest": [
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/gates-life.test.ts::names every pastime's item as the spec does, in Turkish and English"
    ],
-   "status": "PARTIAL",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
+   "status": "OK"
   },
   {
    "id": "R7.3-10",
@@ -5831,16 +5921,22 @@
     {
      "at": "src/anim/ekb.ts:33",
      "has": "[\"stargaze\", \"glass_wall\"],"
+    },
+    {
+     "at": "src/names.ts:4",
+     "has": "export const ITEMS"
     }
    ],
    "rust": [
-    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
+    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
+    "server/src/tests/gates_life.rs::the_pastime_table_gives_every_pastime_its_item_and_duration",
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival"
    ],
    "vitest": [
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/gates-life.test.ts::names every pastime's item as the spec does, in Turkish and English"
    ],
-   "status": "PARTIAL",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
+   "status": "OK"
   },
   {
    "id": "R7.3-11",
@@ -5859,16 +5955,22 @@
     {
      "at": "src/anim/ekb.ts:34",
      "has": "[\"plants\", \"plant_wall\"],"
+    },
+    {
+     "at": "src/names.ts:4",
+     "has": "export const ITEMS"
     }
    ],
    "rust": [
-    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
+    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
+    "server/src/tests/gates_life.rs::the_pastime_table_gives_every_pastime_its_item_and_duration",
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival"
    ],
    "vitest": [
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/gates-life.test.ts::names every pastime's item as the spec does, in Turkish and English"
    ],
-   "status": "PARTIAL",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
+   "status": "OK"
   },
   {
    "id": "R7.3-12",
@@ -5887,16 +5989,22 @@
     {
      "at": "src/anim/ekb.ts:35",
      "has": "[\"handheld\", \"armchair\"],"
+    },
+    {
+     "at": "src/names.ts:4",
+     "has": "export const ITEMS"
     }
    ],
    "rust": [
-    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
+    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
+    "server/src/tests/gates_life.rs::the_pastime_table_gives_every_pastime_its_item_and_duration",
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival"
    ],
    "vitest": [
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/gates-life.test.ts::names every pastime's item as the spec does, in Turkish and English"
    ],
-   "status": "PARTIAL",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
+   "status": "OK"
   },
   {
    "id": "R7.3-13",
@@ -5915,17 +6023,23 @@
     {
      "at": "src/anim/ekb.ts:36",
      "has": "[\"read\", \"bookshelf\"],"
+    },
+    {
+     "at": "src/names.ts:4",
+     "has": "export const ITEMS"
     }
    ],
    "rust": [
     "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
-    "server/src/life.rs::durations_follow_the_tables_and_minutes_only_count_for_sleep_and_exercise"
+    "server/src/life.rs::durations_follow_the_tables_and_minutes_only_count_for_sleep_and_exercise",
+    "server/src/tests/gates_life.rs::the_pastime_table_gives_every_pastime_its_item_and_duration",
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival"
    ],
    "vitest": [
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/gates-life.test.ts::names every pastime's item as the spec does, in Turkish and English"
    ],
-   "status": "PARTIAL",
-   "note": "Server item (life.rs) is not pinned by a Rust test; the client kit item is checked by timings vitest; duration is pinned."
+   "status": "OK"
   },
   {
    "id": "R7.3-14",
@@ -5944,16 +6058,22 @@
     {
      "at": "src/anim/ekb.ts:37",
      "has": "[\"wine\", \"wine_corner\"],"
+    },
+    {
+     "at": "src/names.ts:4",
+     "has": "export const ITEMS"
     }
    ],
    "rust": [
-    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
+    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
+    "server/src/tests/gates_life.rs::the_pastime_table_gives_every_pastime_its_item_and_duration",
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival"
    ],
    "vitest": [
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/gates-life.test.ts::names every pastime's item as the spec does, in Turkish and English"
    ],
-   "status": "PARTIAL",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
+   "status": "OK"
   },
   {
    "id": "R7.3-15",
@@ -5972,16 +6092,22 @@
     {
      "at": "src/anim/ekb.ts:38",
      "has": "[\"wardrobe\", \"wardrobe\"],"
+    },
+    {
+     "at": "src/names.ts:4",
+     "has": "export const ITEMS"
     }
    ],
    "rust": [
-    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
+    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
+    "server/src/tests/gates_life.rs::the_pastime_table_gives_every_pastime_its_item_and_duration",
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival"
    ],
    "vitest": [
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/gates-life.test.ts::names every pastime's item as the spec does, in Turkish and English"
    ],
-   "status": "PARTIAL",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
+   "status": "OK"
   },
   {
    "id": "R7.3-16",
@@ -6000,16 +6126,22 @@
     {
      "at": "src/anim/ekb.ts:39",
      "has": "[\"mirror\", \"mirror\"],"
+    },
+    {
+     "at": "src/names.ts:4",
+     "has": "export const ITEMS"
     }
    ],
    "rust": [
-    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
+    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
+    "server/src/tests/gates_life.rs::the_pastime_table_gives_every_pastime_its_item_and_duration",
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival"
    ],
    "vitest": [
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/gates-life.test.ts::names every pastime's item as the spec does, in Turkish and English"
    ],
-   "status": "PARTIAL",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
+   "status": "OK"
   },
   {
    "id": "R7.3-17",
@@ -6028,16 +6160,22 @@
     {
      "at": "src/anim/ekb.ts:40",
      "has": "[\"aquarium\", \"aquarium\"],"
+    },
+    {
+     "at": "src/names.ts:4",
+     "has": "export const ITEMS"
     }
    ],
    "rust": [
-    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
+    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
+    "server/src/tests/gates_life.rs::the_pastime_table_gives_every_pastime_its_item_and_duration",
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival"
    ],
    "vitest": [
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/gates-life.test.ts::names every pastime's item as the spec does, in Turkish and English"
    ],
-   "status": "PARTIAL",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
+   "status": "OK"
   },
   {
    "id": "R7.3-18",
@@ -6056,16 +6194,22 @@
     {
      "at": "src/anim/ekb.ts:41",
      "has": "[\"swing\", \"hanging_chair\"],"
+    },
+    {
+     "at": "src/names.ts:4",
+     "has": "export const ITEMS"
     }
    ],
    "rust": [
-    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
+    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
+    "server/src/tests/gates_life.rs::the_pastime_table_gives_every_pastime_its_item_and_duration",
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival"
    ],
    "vitest": [
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/gates-life.test.ts::names every pastime's item as the spec does, in Turkish and English"
    ],
-   "status": "PARTIAL",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
+   "status": "OK"
   },
   {
    "id": "R7.3-19",
@@ -6084,16 +6228,22 @@
     {
      "at": "src/anim/ekb.ts:42",
      "has": "[\"telescope\", \"telescope\"],"
+    },
+    {
+     "at": "src/names.ts:4",
+     "has": "export const ITEMS"
     }
    ],
    "rust": [
-    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
+    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
+    "server/src/tests/gates_life.rs::the_pastime_table_gives_every_pastime_its_item_and_duration",
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival"
    ],
    "vitest": [
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/gates-life.test.ts::names every pastime's item as the spec does, in Turkish and English"
    ],
-   "status": "PARTIAL",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
+   "status": "OK"
   },
   {
    "id": "R7.3-20",
@@ -6112,16 +6262,22 @@
     {
      "at": "src/anim/ekb.ts:43",
      "has": "[\"laundry\", \"washing_machine\"],"
+    },
+    {
+     "at": "src/names.ts:4",
+     "has": "export const ITEMS"
     }
    ],
    "rust": [
-    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
+    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
+    "server/src/tests/gates_life.rs::the_pastime_table_gives_every_pastime_its_item_and_duration",
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival"
    ],
    "vitest": [
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/gates-life.test.ts::names every pastime's item as the spec does, in Turkish and English"
    ],
-   "status": "PARTIAL",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
+   "status": "OK"
   },
   {
    "id": "R7.3-21",
@@ -6140,17 +6296,23 @@
     {
      "at": "src/anim/ekb.ts:44",
      "has": "[\"chess\", \"chess_table\"],"
+    },
+    {
+     "at": "src/names.ts:4",
+     "has": "export const ITEMS"
     }
    ],
    "rust": [
     "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
-    "server/src/life.rs::durations_follow_the_tables_and_minutes_only_count_for_sleep_and_exercise"
+    "server/src/life.rs::durations_follow_the_tables_and_minutes_only_count_for_sleep_and_exercise",
+    "server/src/tests/gates_life.rs::the_pastime_table_gives_every_pastime_its_item_and_duration",
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival"
    ],
    "vitest": [
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/gates-life.test.ts::names every pastime's item as the spec does, in Turkish and English"
    ],
-   "status": "PARTIAL",
-   "note": "Server item (life.rs) is not pinned by a Rust test; the client kit item is checked by timings vitest; duration is pinned."
+   "status": "OK"
   },
   {
    "id": "R7.3-22",
@@ -6169,16 +6331,22 @@
     {
      "at": "src/anim/ekb.ts:45",
      "has": "[\"planet\", \"planet_model\"],"
+    },
+    {
+     "at": "src/names.ts:4",
+     "has": "export const ITEMS"
     }
    ],
    "rust": [
-    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
+    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
+    "server/src/tests/gates_life.rs::the_pastime_table_gives_every_pastime_its_item_and_duration",
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival"
    ],
    "vitest": [
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/gates-life.test.ts::names every pastime's item as the spec does, in Turkish and English"
    ],
-   "status": "PARTIAL",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
+   "status": "OK"
   },
   {
    "id": "R7.3-23",
@@ -6197,16 +6365,22 @@
     {
      "at": "src/anim/ekb.ts:46",
      "has": "[\"gallery\", \"gallery\"],"
+    },
+    {
+     "at": "src/names.ts:4",
+     "has": "export const ITEMS"
     }
    ],
    "rust": [
-    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
+    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
+    "server/src/tests/gates_life.rs::the_pastime_table_gives_every_pastime_its_item_and_duration",
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival"
    ],
    "vitest": [
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/gates-life.test.ts::names every pastime's item as the spec does, in Turkish and English"
    ],
-   "status": "PARTIAL",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
+   "status": "OK"
   },
   {
    "id": "R7.3-24",
@@ -6225,16 +6399,22 @@
     {
      "at": "src/anim/ekb.ts:47",
      "has": "[\"garden\", \"garden_bench\"],"
+    },
+    {
+     "at": "src/names.ts:4",
+     "has": "export const ITEMS"
     }
    ],
    "rust": [
-    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
+    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
+    "server/src/tests/gates_life.rs::the_pastime_table_gives_every_pastime_its_item_and_duration",
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival"
    ],
    "vitest": [
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/gates-life.test.ts::names every pastime's item as the spec does, in Turkish and English"
    ],
-   "status": "PARTIAL",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
+   "status": "OK"
   },
   {
    "id": "R7.3-25",
@@ -6253,16 +6433,22 @@
     {
      "at": "src/anim/ekb.ts:48",
      "has": "[\"water_wall\", \"water_wall\"],"
+    },
+    {
+     "at": "src/names.ts:4",
+     "has": "export const ITEMS"
     }
    ],
    "rust": [
-    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
+    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
+    "server/src/tests/gates_life.rs::the_pastime_table_gives_every_pastime_its_item_and_duration",
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival"
    ],
    "vitest": [
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/gates-life.test.ts::names every pastime's item as the spec does, in Turkish and English"
    ],
-   "status": "PARTIAL",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
+   "status": "OK"
   },
   {
    "id": "R7.3-26",
@@ -6281,16 +6467,22 @@
     {
      "at": "src/anim/ekb.ts:49",
      "has": "[\"showcase\", \"showcase\"],"
+    },
+    {
+     "at": "src/names.ts:4",
+     "has": "export const ITEMS"
     }
    ],
    "rust": [
-    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
+    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
+    "server/src/tests/gates_life.rs::the_pastime_table_gives_every_pastime_its_item_and_duration",
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival"
    ],
    "vitest": [
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/gates-life.test.ts::names every pastime's item as the spec does, in Turkish and English"
    ],
-   "status": "PARTIAL",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
+   "status": "OK"
   },
   {
    "id": "R7.3-27",
@@ -6309,16 +6501,22 @@
     {
      "at": "src/anim/ekb.ts:50",
      "has": "[\"sculpture\", \"sculpture\"],"
+    },
+    {
+     "at": "src/names.ts:4",
+     "has": "export const ITEMS"
     }
    ],
    "rust": [
-    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
+    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
+    "server/src/tests/gates_life.rs::the_pastime_table_gives_every_pastime_its_item_and_duration",
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival"
    ],
    "vitest": [
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/gates-life.test.ts::names every pastime's item as the spec does, in Turkish and English"
    ],
-   "status": "PARTIAL",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
+   "status": "OK"
   },
   {
    "id": "R7.3-28",
@@ -6337,16 +6535,22 @@
     {
      "at": "src/anim/ekb.ts:51",
      "has": "[\"window_seat\", \"window_seat\"],"
+    },
+    {
+     "at": "src/names.ts:4",
+     "has": "export const ITEMS"
     }
    ],
    "rust": [
-    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
+    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
+    "server/src/tests/gates_life.rs::the_pastime_table_gives_every_pastime_its_item_and_duration",
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival"
    ],
    "vitest": [
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/gates-life.test.ts::names every pastime's item as the spec does, in Turkish and English"
    ],
-   "status": "PARTIAL",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
+   "status": "OK"
   },
   {
    "id": "R7.3-29",
@@ -6365,16 +6569,22 @@
     {
      "at": "src/anim/ekb.ts:52",
      "has": "[\"bench\", \"bench\"],"
+    },
+    {
+     "at": "src/names.ts:4",
+     "has": "export const ITEMS"
     }
    ],
    "rust": [
-    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
+    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
+    "server/src/tests/gates_life.rs::the_pastime_table_gives_every_pastime_its_item_and_duration",
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival"
    ],
    "vitest": [
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/gates-life.test.ts::names every pastime's item as the spec does, in Turkish and English"
    ],
-   "status": "PARTIAL",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
+   "status": "OK"
   },
   {
    "id": "R7.3-30",
@@ -6393,16 +6603,22 @@
     {
      "at": "src/anim/ekb.ts:53",
      "has": "[\"console\", \"console\"],"
+    },
+    {
+     "at": "src/names.ts:4",
+     "has": "export const ITEMS"
     }
    ],
    "rust": [
-    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
+    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
+    "server/src/tests/gates_life.rs::the_pastime_table_gives_every_pastime_its_item_and_duration",
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival"
    ],
    "vitest": [
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/gates-life.test.ts::names every pastime's item as the spec does, in Turkish and English"
    ],
-   "status": "PARTIAL",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
+   "status": "OK"
   },
   {
    "id": "R7.3-31",
@@ -6421,16 +6637,22 @@
     {
      "at": "src/anim/ekb.ts:54",
      "has": "[\"planter\", \"planter\"],"
+    },
+    {
+     "at": "src/names.ts:4",
+     "has": "export const ITEMS"
     }
    ],
    "rust": [
-    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
+    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
+    "server/src/tests/gates_life.rs::the_pastime_table_gives_every_pastime_its_item_and_duration",
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival"
    ],
    "vitest": [
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/gates-life.test.ts::names every pastime's item as the spec does, in Turkish and English"
    ],
-   "status": "PARTIAL",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
+   "status": "OK"
   },
   {
    "id": "R7.3-32",
@@ -6439,14 +6661,16 @@
    "text": "For multi-copy items the engine picks a random copy; an agent request gets the nearest copy.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:473",
+     "at": "server/src/body/life.rs:470",
      "has": "let copy"
     }
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/gates_life.rs::the_engine_takes_a_random_copy_and_the_agent_the_nearest_one",
+    "server/src/tests/gates_life.rs::the_pastime_table_gives_every_pastime_its_item_and_duration"
+   ],
    "vitest": [],
-   "status": "UNTESTED",
-   "note": "Random-vs-nearest copy choice in life_start has no test."
+   "status": "OK"
   },
   {
    "id": "R7.3-33",
@@ -6455,11 +6679,11 @@
    "text": "With no job and no activity the server starts a random pastime without calling the model.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:799",
+     "at": "server/src/body/life.rs:796",
      "has": "fn start_idle"
     },
     {
-     "at": "server/src/body/life.rs:815",
+     "at": "server/src/body/life.rs:812",
      "has": "pub(crate) fn life_next"
     }
    ],
@@ -6520,7 +6744,7 @@
      "has": "fn idle_beat"
     },
     {
-     "at": "server/src/body/life.rs:849",
+     "at": "server/src/body/life.rs:846",
      "has": "Some(_) => self.idle_beat(now, hold,"
     },
     {
@@ -6543,14 +6767,15 @@
    "text": "The in-between idling is not logged.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:592",
+     "at": "server/src/body/life.rs:589",
      "has": "self.play("
     }
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/gates_life.rs::the_engine_idles_between_pastimes_without_writing_the_idling_down"
+   ],
    "vitest": [],
-   "status": "UNTESTED",
-   "note": "Idle between pastimes writes no row, but nothing asserts it."
+   "status": "OK"
   },
   {
    "id": "R7.3-38",
@@ -6559,25 +6784,25 @@
    "text": "An engine pastime is cut at once by a job, an activity request or a forced need.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:853",
+     "at": "server/src/body/life.rs:850",
      "has": "pub(crate) fn life_job_came"
     },
     {
-     "at": "server/src/body/life.rs:922",
+     "at": "server/src/body/life.rs:919",
      "has": "if self.life.running.as_ref().is_some_an"
     },
     {
-     "at": "server/src/body/life.rs:825",
+     "at": "server/src/body/life.rs:822",
      "has": "let engine"
     }
    ],
    "rust": [
     "server/src/tests/life.rs::acceptance_27_an_engine_pastime_is_cut_at_once_by_a_message_and_by_a_wake_and_leaves_nothing_unfinished",
-    "server/src/body/life.rs::the_engine_idles_with_random_pastimes_never_the_same_twice_and_anything_cuts_them_without_a_leftover"
+    "server/src/body/life.rs::the_engine_idles_with_random_pastimes_never_the_same_twice_and_anything_cuts_them_without_a_leftover",
+    "server/src/tests/gates_life.rs::a_forced_activity_waits_for_a_pending_one_and_cuts_an_engine_pastime_at_once"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Cut by a job (message, wake) is tested; cut by a live request or a forced need is not."
+   "status": "OK"
   },
   {
    "id": "R7.3-39",
@@ -6586,7 +6811,7 @@
    "text": "An engine pastime never makes anyone wait (no exit wait).",
    "impl": [
     {
-     "at": "server/src/body/life.rs:641",
+     "at": "server/src/body/life.rs:638",
      "has": "self.life.free_at ="
     }
    ],
@@ -6604,7 +6829,7 @@
    "text": "An engine pastime never blocks a wake.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1166",
+     "at": "server/src/body/life.rs:1163",
      "has": "pub(crate) fn life_busy"
     }
    ],
@@ -6621,7 +6846,7 @@
    "text": "A cut engine pastime is never a leftover.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:619",
+     "at": "server/src/body/life.rs:616",
      "has": "fn leftover"
     }
    ],
@@ -6639,7 +6864,7 @@
    "text": "Engine pastimes are logged with source: self.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:748",
+     "at": "server/src/body/life.rs:745",
      "has": "fn new_act"
     },
     {
@@ -6660,7 +6885,7 @@
    "text": "The agent starts a pastime with live; it queues like any other activity.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:905",
+     "at": "server/src/body/life.rs:902",
      "has": "pub(crate) fn life_request"
     }
    ],
@@ -6678,7 +6903,7 @@
    "text": "An agent-requested pastime follows 7.2's long column (cut at once by another embodied job).",
    "impl": [
     {
-     "at": "server/src/body/life.rs:875",
+     "at": "server/src/body/life.rs:872",
      "has": "if act.engine || !act.kind.short {"
     }
    ],
@@ -6695,7 +6920,7 @@
    "text": "An agent-requested pastime is logged with the requesting job's source.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:947",
+     "at": "server/src/body/life.rs:944",
      "has": "act.source ="
     },
     {
@@ -6726,7 +6951,7 @@
      "has": "\"id\": \"eat\""
     },
     {
-     "at": "server/src/body/life.rs:516",
+     "at": "server/src/body/life.rs:513",
      "has": "fn life_arrive"
     }
    ],
@@ -6794,7 +7019,7 @@
    "text": "The cut exit is added before the next tool's walk.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:641",
+     "at": "server/src/body/life.rs:638",
      "has": "self.life.free_at ="
     }
    ],
@@ -6811,7 +7036,7 @@
    "text": "The character walks to the stand point, moves to the pose point on enter, back to stand on exit.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:491",
+     "at": "server/src/body/life.rs:488",
      "has": "let stand"
     },
     {
@@ -6821,15 +7046,20 @@
     {
      "at": "src/anim/kits/kit.ts:115",
      "has": "export function atStand"
+    },
+    {
+     "at": "src/anim/kits/private/gym.ts:313",
+     "has": "const f"
     }
    ],
    "rust": [],
    "vitest": [
     "tests/sequence.test.ts::sits down at the pose point during the enter part",
-    "tests/anim/multistop.test.ts::${id} visits ${stops.join(\" → \")} in order"
+    "tests/anim/multistop.test.ts::${id} visits ${stops.join(\" → \")} in order",
+    "tests/gates-life.test.ts::walks to the stand point, takes the pose point on entering and goes back to stand on leaving"
    ],
    "status": "PARTIAL",
-   "note": "Asserted for the typewriter sequence and multi-stop moves; single-stop activity kits are not checked to reach pose and return to stand."
+   "note": "Since #129 moved stand and pose points clear of every box, three moves miss them: sofa_1 lounge and garden_bench_1 garden sit 0.42 and 0.45 m from the pose point, and sculpture_1 ends 0.10 m from its stand. The test pins exactly these (SEAT_GAPS in tests/gates-life.test.ts)."
   },
   {
    "id": "R7.4-06",
@@ -6848,10 +7078,10 @@
    ],
    "rust": [],
    "vitest": [
-    "tests/anim/suite.ts::${m.id} stays clear, continuous, on target and facing right"
+    "tests/anim/suite.ts::${m.id} stays clear, continuous, on target and facing right",
+    "tests/gates-life.test.ts::enters the item box only between entering and leaving"
    ],
-   "status": "PARTIAL",
-   "note": "Sweeps check body-vs-mesh collisions, not entry into the layout item box outside the transition."
+   "status": "OK"
   },
   {
    "id": "R7.4-07",
@@ -6869,9 +7099,10 @@
     }
    ],
    "rust": [],
-   "vitest": [],
-   "status": "UNTESTED",
-   "note": "Held layer follows the hand, but no test checks the object stays attached to the character."
+   "vitest": [
+    "tests/gates-life.test.ts::keeps a held plate, glass, book or cup with the character while it moves"
+   ],
+   "status": "OK"
   },
   {
    "id": "R7.4-08",
@@ -7057,11 +7288,11 @@
     }
    ],
    "rust": [
-    "server/src/tests/liveness.rs::the_world_closes_only_after_the_last_screen_has_been_gone_for_the_grace"
+    "server/src/tests/liveness.rs::the_world_closes_only_after_the_last_screen_has_been_gone_for_the_grace",
+    "server/src/tests/gates_life.rs::the_open_and_closed_world_timings_keep_their_spec_values"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Grace behaviour is tested with a 1.5 s test rule; the 30 s default is not asserted."
+   "status": "OK"
   },
   {
    "id": "R8-03",
@@ -7102,11 +7333,12 @@
     }
    ],
    "rust": [
-    "server/src/tests/liveness.rs::a_silent_blackshard_closes_its_worlds_even_with_a_screen_open_and_they_reopen_when_it_answers"
+    "server/src/tests/liveness.rs::a_silent_blackshard_closes_its_worlds_even_with_a_screen_open_and_they_reopen_when_it_answers",
+    "server/src/tests/gates_life.rs::the_open_and_closed_world_timings_keep_their_spec_values",
+    "server/src/tests/gates_life.rs::the_server_asks_every_profile_for_get_v1_models_on_its_interval"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Probe loop tested with a 100 ms test rule; the 10 s default and the /v1/models path are not asserted."
+   "status": "OK"
   },
   {
    "id": "R8-05",
@@ -7149,11 +7381,12 @@
     }
    ],
    "rust": [
-    "server/src/tests/liveness.rs::a_silent_blackshard_closes_its_worlds_even_with_a_screen_open_and_they_reopen_when_it_answers"
+    "server/src/tests/liveness.rs::a_silent_blackshard_closes_its_worlds_even_with_a_screen_open_and_they_reopen_when_it_answers",
+    "server/src/tests/gates_life.rs::the_open_and_closed_world_timings_keep_their_spec_values",
+    "server/src/tests/gates_life.rs::a_silent_blackshard_closes_its_worlds_only_after_the_dead_time"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Behaviour tested with a 3 s test rule; the 30 s default is not asserted."
+   "status": "OK"
   },
   {
    "id": "R8-07",
@@ -7168,14 +7401,20 @@
     {
      "at": "src/panel/conversation.tsx:360",
      "has": "const closed = usePanel((p) => (p.state.world && !p.state.world.open"
+    },
+    {
+     "at": "src/panel/conversation.tsx:355",
+     "has": "function Warning"
     }
    ],
    "rust": [
-    "server/src/tests/liveness.rs::a_silent_blackshard_closes_its_worlds_even_with_a_screen_open_and_they_reopen_when_it_answers"
+    "server/src/tests/liveness.rs::a_silent_blackshard_closes_its_worlds_even_with_a_screen_open_and_they_reopen_when_it_answers",
+    "server/src/tests/gates_life.rs::a_silent_blackshard_closes_its_worlds_only_after_the_dead_time"
    ],
-   "vitest": [],
-   "status": "PARTIAL",
-   "note": "Server sends world_closed_unreachable; no UI test checks the panel shows that reason."
+   "vitest": [
+    "tests/ui/gates-life.test.tsx::says why the world is closed while the screen stays open and clears it when the world opens"
+   ],
+   "status": "OK"
   },
   {
    "id": "R8-08",
@@ -7184,7 +7423,7 @@
    "text": "On closing the running activity is cut.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1029",
+     "at": "server/src/body/life.rs:1026",
      "has": "fn life_close"
     }
    ],
@@ -7202,11 +7441,11 @@
    "text": "On closing the queue is written to leftovers.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1039",
+     "at": "server/src/body/life.rs:1036",
      "has": "self.life_cancel_queue("
     },
     {
-     "at": "server/src/body/life.rs:619",
+     "at": "server/src/body/life.rs:616",
      "has": "fn leftover"
     }
    ],
@@ -7224,7 +7463,7 @@
    "text": "On closing the needs freeze.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1036",
+     "at": "server/src/body/life.rs:1033",
      "has": "self.life.needs.rebase("
     }
    ],
@@ -7242,7 +7481,7 @@
    "text": "On closing, held tool calls are released.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1045",
+     "at": "server/src/body/life.rs:1042",
      "has": "self.leave_queue("
     },
     {
@@ -7251,11 +7490,11 @@
     }
    ],
    "rust": [
-    "server/src/tests/body.rs::hiding_the_screen_mid_walk_releases_the_held_call_and_places_the_character_at_the_item"
+    "server/src/tests/body.rs::hiding_the_screen_mid_walk_releases_the_held_call_and_places_the_character_at_the_item",
+    "server/src/tests/gates_life.rs::blackshard_dropping_with_the_screen_open_releases_the_held_call"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Release on hiding the screen is tested; release of a held call when BlackShard drops with the screen visible is not."
+   "status": "OK"
   },
   {
    "id": "R8-12",
@@ -7264,7 +7503,7 @@
    "text": "On closing the agent goes into the cryo capsule.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1057",
+     "at": "server/src/body/life.rs:1054",
      "has": "self.play("
     }
    ],
@@ -7284,11 +7523,11 @@
    "text": "Closing because BlackShard dropped with a screen in view: the agent walks to the capsule.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1118",
+     "at": "server/src/body/life.rs:1119",
      "has": "self.life_close("
     },
     {
-     "at": "server/src/body/life.rs:1049",
+     "at": "server/src/body/life.rs:1046",
      "has": "let start"
     }
    ],
@@ -7305,7 +7544,7 @@
    "text": "Without a screen the agent is placed in the capsule directly.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1054",
+     "at": "server/src/body/life.rs:1051",
      "has": "self.place("
     }
    ],
@@ -7330,10 +7569,12 @@
      "has": "pub const AGENT_HOME"
     }
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/gates_life.rs::a_new_world_starts_with_the_agent_in_the_capsule_and_its_exit_holds_no_job",
+    "server/src/tests/gates_life.rs::the_open_and_closed_world_timings_keep_their_spec_values"
+   ],
    "vitest": [],
-   "status": "UNTESTED",
-   "note": "Agent home is cryo_pod, but no test checks a fresh world's first agent position."
+   "status": "OK"
   },
   {
    "id": "R8-16",
@@ -7342,7 +7583,7 @@
    "text": "On opening the agent comes out of the capsule (cryo_out).",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1062",
+     "at": "server/src/body/life.rs:1059",
      "has": "fn life_open"
     }
    ],
@@ -7360,7 +7601,7 @@
    "text": "The capsule exit animation never holds a job.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1093",
+     "at": "server/src/body/life.rs:1090",
      "has": "self.play("
     },
     {
@@ -7368,10 +7609,11 @@
      "has": "fn ready_at"
     }
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/gates_life.rs::a_new_world_starts_with_the_agent_in_the_capsule_and_its_exit_holds_no_job"
+   ],
    "vitest": [],
-   "status": "UNTESTED",
-   "note": "cryo_out is not a tool animation so ready_at ignores it, but no test sends a tool during it."
+   "status": "OK"
   },
   {
    "id": "R8-18",
@@ -7380,7 +7622,7 @@
    "text": "Need time restarts from the moment of opening.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1064",
+     "at": "server/src/body/life.rs:1061",
      "has": "self.life.needs.at ="
     }
    ],
@@ -7415,21 +7657,26 @@
    "text": "Computer sleep: a gap over 60 s between clock ticks counts as closed time.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1117",
+     "at": "server/src/body/life.rs:1114",
      "has": "if lnow - last >"
     },
     {
      "at": "server/src/rules.rs:224",
      "has": "clock_gap_ms:"
+    },
+    {
+     "at": "server/src/body/life.rs:1030",
+     "has": "self.life_progress("
     }
    ],
    "rust": [
     "server/src/body/life.rs::closing_cuts_the_activity_queues_the_rest_as_leftovers_freezes_the_needs_and_a_clock_gap_counts_as_closed",
-    "server/src/tests/life.rs::acceptance_18_needs_keep_their_closing_values_through_eight_closed_hours_and_through_computer_sleep"
+    "server/src/tests/life.rs::acceptance_18_needs_keep_their_closing_values_through_eight_closed_hours_and_through_computer_sleep",
+    "server/src/tests/gates_life.rs::a_clock_gap_of_more_than_a_minute_counts_as_closed_and_a_minute_does_not",
+    "server/src/tests/gates_life.rs::the_open_and_closed_world_timings_keep_their_spec_values"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "An 8 h gap is tested; the 60 s threshold itself is not (no boundary test)."
+   "status": "OK"
   },
   {
    "id": "R8-21",
@@ -7438,7 +7685,7 @@
    "text": "State is written every 5 s and on every state change.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1135",
+     "at": "server/src/body/life.rs:1132",
      "has": "if lnow - self.life.last_write >="
     },
     {
@@ -7446,16 +7693,17 @@
      "has": "life_write_ms:"
     },
     {
-     "at": "server/src/body/life.rs:426",
+     "at": "server/src/body/life.rs:423",
      "has": "fn write_needs"
     }
    ],
    "rust": [
-    "server/src/tests/life.rs::the_state_is_written_every_few_seconds_and_on_every_change_and_the_screen_gets_needs_and_activity_in_the_snapshot"
+    "server/src/tests/life.rs::the_state_is_written_every_few_seconds_and_on_every_change_and_the_screen_gets_needs_and_activity_in_the_snapshot",
+    "server/src/tests/gates_life.rs::the_state_is_written_every_five_seconds_and_when_an_activity_ends",
+    "server/src/tests/gates_life.rs::the_open_and_closed_world_timings_keep_their_spec_values"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Periodic and on-change writes tested with a 150 ms rule; the 5 s default is not asserted."
+   "status": "OK"
   },
   {
    "id": "R8-22",
@@ -7490,11 +7738,11 @@
     }
    ],
    "rust": [
-    "server/src/tests/body.rs::a_closed_world_and_a_bodiless_job_never_hold_or_take_a_copy"
+    "server/src/tests/body.rs::a_closed_world_and_a_bodiless_job_never_hold_or_take_a_copy",
+    "server/src/tests/gates_life.rs::jobs_in_a_closed_world_still_run_and_are_written_to_the_record"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Tools run unheld in a closed world (tested); that they are still written to the activity record is not asserted."
+   "status": "OK"
   },
   {
    "id": "R9.1-01",
@@ -9851,11 +10099,11 @@
     }
    ],
    "rust": [
-    "server/src/living.rs::live_takes_one_to_seven_known_activities_with_minutes_only_for_sleep_and_exercise"
+    "server/src/living.rs::live_takes_one_to_seven_known_activities_with_minutes_only_for_sleep_and_exercise",
+    "server/src/tests/gates_life.rs::exercise_is_read_only_for_the_exercise_activity"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "An unknown variant is rejected; that exercise is ignored on other types is not asserted."
+   "status": "OK"
   },
   {
    "id": "R12.1-05",
@@ -9864,14 +10112,15 @@
    "text": "If exercise is not given a random kind is chosen.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:787",
+     "at": "server/src/body/life.rs:789",
      "has": "let mut"
     }
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/gates_life.rs::forced_and_unnamed_exercises_pick_a_random_kind_and_a_named_one_is_kept"
+   ],
    "vitest": [],
-   "status": "UNTESTED",
-   "note": "live without exercise picks random_variant, but no test checks a variant is set for that path."
+   "status": "OK"
   },
   {
    "id": "R12.1-06",
@@ -9880,7 +10129,7 @@
    "text": "stop: true cuts the running activity and empties the queue.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:917",
+     "at": "server/src/body/life.rs:914",
      "has": "if stop {"
     }
    ],
@@ -9897,7 +10146,7 @@
    "text": "With both stop and activities, stop happens first.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:917",
+     "at": "server/src/body/life.rs:914",
      "has": "if stop {"
     }
    ],
@@ -9914,7 +10163,7 @@
    "text": "When an activity is running new ones are queued.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:864",
+     "at": "server/src/body/life.rs:861",
      "has": "self.life.queue.push_back("
     }
    ],
@@ -9984,7 +10233,7 @@
      "has": "fn outcome_json"
     },
     {
-     "at": "server/src/body/life.rs:968",
+     "at": "server/src/body/life.rs:965",
      "has": "fn estimate"
     }
    ],
@@ -9992,11 +10241,11 @@
     "server/src/tests/life.rs::acceptance_26_make_a_coffee_and_every_other_pastime_affects_nothing_and_is_logged",
     "server/src/tests/life.rs::acceptance_10_go_to_sleep_answers_at_once_and_sleep_starts_when_the_job_ends",
     "server/src/tests/life.rs::the_same_jobs_next_tool_waits_for_a_short_activity_and_stop_cuts_and_empties_without_leftovers",
-    "server/src/body/life.rs::a_need_activity_fills_its_need_on_completion_and_a_pastime_changes_nothing"
+    "server/src/body/life.rs::a_need_activity_fills_its_need_on_completion_and_a_pastime_changes_nothing",
+    "server/src/tests/gates_life.rs::live_answers_at_once_with_started_queued_an_iso_end_and_seven_sentences_but_never_a_number"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "started, starts_after_this_job, stopped and needs are asserted; the queued field and the ISO expected_end in the tool result are not."
+   "status": "OK"
   },
   {
    "id": "R12.1-12",
@@ -10027,11 +10276,11 @@
    "text": "A request from a bodiless job starts once the body is free.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:941",
+     "at": "server/src/body/life.rs:938",
      "has": "} else if !embodied {"
     },
     {
-     "at": "server/src/body/life.rs:723",
+     "at": "server/src/body/life.rs:720",
      "has": "fn life_begin"
     }
    ],
@@ -10060,10 +10309,11 @@
      "has": "pub const ITEM_TOOLS"
     }
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/gates_life.rs::life_items_are_never_tool_items_so_nobody_else_queues_on_them"
+   ],
    "vitest": [],
-   "status": "UNTESTED",
-   "note": "Life items and tool items are disjoint so robots never queue on them, but no test checks that."
+   "status": "OK"
   },
   {
    "id": "R12.2-01",
@@ -10117,14 +10367,18 @@
     {
      "at": "server/src/activity.rs:442",
      "has": "let Some"
+    },
+    {
+     "at": "server/src/activity.rs:446",
+     "has": "add(\"a.started_at <= ?\","
     }
    ],
    "rust": [
-    "server/src/tests/life.rs::the_activity_record_filters_sorts_pages_searches_turkish_and_gives_whole_rows_by_id"
+    "server/src/tests/life.rs::the_activity_record_filters_sorts_pages_searches_turkish_and_gives_whole_rows_by_id",
+    "server/src/tests/gates_life.rs::the_activity_tool_bounds_by_to_sorts_by_length_ranks_a_query_and_changes_nothing"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "from is tested; to is not tested for activity."
+   "status": "OK"
   },
   {
    "id": "R12.2-04",
@@ -10257,14 +10511,18 @@
     {
      "at": "server/src/activity.rs:496",
      "has": "let order"
+    },
+    {
+     "at": "server/src/activity.rs:353",
+     "has": "None if query.is_some() =>"
     }
    ],
    "rust": [
-    "server/src/tests/life.rs::the_activity_record_filters_sorts_pages_searches_turkish_and_gives_whole_rows_by_id"
+    "server/src/tests/life.rs::the_activity_record_filters_sorts_pages_searches_turkish_and_gives_whole_rows_by_id",
+    "server/src/tests/gates_life.rs::the_activity_tool_bounds_by_to_sorts_by_length_ranks_a_query_and_changes_nothing"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "newest and oldest orders are asserted; longest order, shortest and relevance-by-default with a query are not."
+   "status": "OK"
   },
   {
    "id": "R12.2-11",
@@ -10354,10 +10612,11 @@
      "has": "async fn activity_call"
     }
    ],
-   "rust": [],
+   "rust": [
+    "server/src/tests/gates_life.rs::the_activity_tool_bounds_by_to_sorts_by_length_ranks_a_query_and_changes_nothing"
+   ],
    "vitest": [],
-   "status": "UNTESTED",
-   "note": "activity_call only reads, but no test asserts a call leaves the record unchanged."
+   "status": "OK"
   },
   {
    "id": "R12.3-01",
@@ -10504,11 +10763,11 @@
    ],
    "rust": [
     "server/src/tests/continuity.rs::wake_settings_changes_only_what_it_names_returns_the_settings_and_works_only_in_chats_and_robot_reports",
-    "server/src/tests/robots.rs::robots_are_refused_wake_settings_and_live_with_the_world_reason"
+    "server/src/tests/robots.rs::robots_are_refused_wake_settings_and_live_with_the_world_reason",
+    "server/src/tests/gates_life.rs::wake_settings_works_in_a_robot_report_job"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Chat allowed, trigger and robot refused are tested; a robot_report job succeeding is not."
+   "status": "OK"
   },
   {
    "id": "R12.4-04",
@@ -11874,7 +12133,7 @@
      "has": "pub struct NeedsView"
     },
     {
-     "at": "server/src/body/life.rs:432",
+     "at": "server/src/body/life.rs:429",
      "has": "out.events.push("
     }
    ],
@@ -11895,7 +12154,7 @@
      "has": "pub struct ActivityView"
     },
     {
-     "at": "server/src/body/life.rs:401",
+     "at": "server/src/body/life.rs:398",
      "has": "out.events.push("
     },
     {
@@ -14899,7 +15158,7 @@
    "text": "Without hooks needs, forced activities and engine pastimes keep working.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:741",
+     "at": "server/src/body/life.rs:738",
      "has": "let below"
     }
    ],
@@ -15873,7 +16132,7 @@
    "text": "A message during sleep cuts it at once; 20 minutes of sleep gain 33 points.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:853",
+     "at": "server/src/body/life.rs:850",
      "has": "pub(crate) fn life_job_came"
     }
    ],
@@ -15893,7 +16152,7 @@
    "text": "A message during a shower lets the shower finish, then the first tool starts.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:853",
+     "at": "server/src/body/life.rs:850",
      "has": "pub(crate) fn life_job_came"
     }
    ],
@@ -15911,11 +16170,11 @@
    "text": "'Eat, then research': the meal completes before the research tool starts.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:925",
+     "at": "server/src/body/life.rs:923",
      "has": "let mut"
     },
     {
-     "at": "server/src/body/life.rs:705",
+     "at": "server/src/body/life.rs:702",
      "has": ".any(|a| a.by_job.as_deref() =="
     }
    ],
@@ -15933,7 +16192,7 @@
    "text": "'Go to sleep': the answer shows at once and the sleep starts when the job ends.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:938",
+     "at": "server/src/body/life.rs:935",
      "has": "deferred ="
     }
    ],
@@ -15951,7 +16210,7 @@
    "text": "Thirst falling below 10 during an hour of sleep does not break it; the agent drinks on waking.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:740",
+     "at": "server/src/body/life.rs:737",
      "has": "fn forced_need"
     }
    ],
@@ -16103,7 +16362,7 @@
    "text": "Needs keep their closing values through 8 closed hours and through computer sleep.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1117",
+     "at": "server/src/body/life.rs:1114",
      "has": "if lnow - last >"
     },
     {
@@ -16296,15 +16555,15 @@
    "text": "A message or a wake during an engine pastime cuts it at once, both start without waiting, and no leftover is written.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:853",
+     "at": "server/src/body/life.rs:850",
      "has": "pub(crate) fn life_job_came"
     },
     {
-     "at": "server/src/body/life.rs:922",
+     "at": "server/src/body/life.rs:919",
      "has": "if self.life.running.as_ref().is_some_an"
     },
     {
-     "at": "server/src/body/life.rs:1166",
+     "at": "server/src/body/life.rs:1163",
      "has": "pub(crate) fn life_busy"
     }
    ],
@@ -16449,7 +16708,7 @@
      "has": "self.scaled("
     },
     {
-     "at": "server/src/body/life.rs:853",
+     "at": "server/src/body/life.rs:850",
      "has": "pub(crate) fn life_job_came"
     },
     {
@@ -16719,11 +16978,11 @@
     }
    ],
    "rust": [
-    "server/src/tests/liveness.rs::the_world_closes_only_after_the_last_screen_has_been_gone_for_the_grace"
+    "server/src/tests/liveness.rs::the_world_closes_only_after_the_last_screen_has_been_gone_for_the_grace",
+    "server/src/tests/gates_life.rs::the_open_and_closed_world_timings_keep_their_spec_values"
    ],
    "vitest": [],
-   "status": "UNTESTED",
-   "note": "Behaviour is tested with a 150 ms grace from quick(); nothing pins the 30 s default."
+   "status": "OK"
   },
   {
    "id": "A05",
@@ -16736,17 +16995,18 @@
      "has": "clock_gap_ms:"
     },
     {
-     "at": "server/src/body/life.rs:1117",
+     "at": "server/src/body/life.rs:1114",
      "has": "if lnow - last >"
     }
    ],
    "rust": [
     "server/src/body/life.rs::closing_cuts_the_activity_queues_the_rest_as_leftovers_freezes_the_needs_and_a_clock_gap_counts_as_closed",
-    "server/src/tests/life.rs::acceptance_18_needs_keep_their_closing_values_through_eight_closed_hours_and_through_computer_sleep"
+    "server/src/tests/life.rs::acceptance_18_needs_keep_their_closing_values_through_eight_closed_hours_and_through_computer_sleep",
+    "server/src/tests/gates_life.rs::a_clock_gap_of_more_than_a_minute_counts_as_closed_and_a_minute_does_not",
+    "server/src/tests/gates_life.rs::the_open_and_closed_world_timings_keep_their_spec_values"
    ],
    "vitest": [],
-   "status": "UNTESTED",
-   "note": "Tests use an 8 h gap; a threshold anywhere below 8 h would pass, so the 60 s value is not pinned."
+   "status": "OK"
   },
   {
    "id": "A06",
@@ -16856,7 +17116,7 @@
      "has": "if (st.move === \"cryo_in\") {"
     },
     {
-     "at": "server/src/body/life.rs:1057",
+     "at": "server/src/body/life.rs:1054",
      "has": "self.play("
     }
    ],
@@ -16967,11 +17227,11 @@
    "text": "The same job's next tool waits for the activity it asked for, except sleep.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:705",
+     "at": "server/src/body/life.rs:702",
      "has": ".any(|a| a.by_job.as_deref() =="
     },
     {
-     "at": "server/src/body/life.rs:938",
+     "at": "server/src/body/life.rs:935",
      "has": "deferred ="
     }
    ],
@@ -16990,11 +17250,11 @@
    "text": "Sleep starts when the job that asked for it ends.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:938",
+     "at": "server/src/body/life.rs:935",
      "has": "deferred ="
     },
     {
-     "at": "server/src/body/life.rs:895",
+     "at": "server/src/body/life.rs:892",
      "has": "if act.after == After::JobEnds &&"
     }
    ],
@@ -17011,7 +17271,7 @@
    "text": "A forced activity never interrupts a running activity.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:740",
+     "at": "server/src/body/life.rs:737",
      "has": "fn forced_need"
     }
    ],
@@ -17029,7 +17289,7 @@
    "text": "A wake turn is skipped while any (non-engine) activity runs.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:1166",
+     "at": "server/src/body/life.rs:1163",
      "has": "pub(crate) fn life_busy"
     },
     {
@@ -17069,11 +17329,13 @@
    ],
    "rust": [
     "server/src/body/life.rs::the_engine_idles_with_random_pastimes_never_the_same_twice_and_anything_cuts_them_without_a_leftover",
-    "server/src/life.rs::durations_follow_the_tables_and_minutes_only_count_for_sleep_and_exercise"
+    "server/src/life.rs::durations_follow_the_tables_and_minutes_only_count_for_sleep_and_exercise",
+    "server/src/tests/gates_life.rs::the_pastime_table_gives_every_pastime_its_item_and_duration",
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival",
+    "server/src/tests/gates_life.rs::the_open_and_closed_world_timings_keep_their_spec_values"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "The 1-3 min gap is pinned, but only 2 of the 29 pastime durations (read, chess) are asserted."
+   "status": "OK"
   },
   {
    "id": "A20",
@@ -17121,7 +17383,7 @@
      "has": "life_write_ms:"
     },
     {
-     "at": "server/src/body/life.rs:1135",
+     "at": "server/src/body/life.rs:1132",
      "has": "if lnow - self.life.last_write >="
     }
    ],
@@ -17592,11 +17854,12 @@
     }
    ],
    "rust": [
-    "server/src/life.rs::durations_follow_the_tables_and_minutes_only_count_for_sleep_and_exercise"
+    "server/src/life.rs::durations_follow_the_tables_and_minutes_only_count_for_sleep_and_exercise",
+    "server/src/tests/gates_life.rs::the_pastime_table_gives_every_pastime_its_item_and_duration",
+    "server/src/tests/gates_life.rs::every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Only chess (90 s) among the corridor pastimes is pinned; gallery, bench, garden etc. are not."
+   "status": "OK"
   },
   {
    "id": "A42",
@@ -19407,15 +19670,15 @@
    "text": "Gym: the agent picks the exercise; if it does not pick one, or the exercise is forced, a random one is used.",
    "impl": [
     {
-     "at": "server/src/body/life.rs:777",
+     "at": "server/src/body/life.rs:774",
      "has": "fn random_variant"
     },
     {
-     "at": "server/src/body/life.rs:785",
+     "at": "server/src/body/life.rs:782",
      "has": "let variant"
     },
     {
-     "at": "server/src/body/life.rs:787",
+     "at": "server/src/body/life.rs:789",
      "has": "let mut"
     },
     {
@@ -19430,11 +19693,11 @@
    "rust": [
     "server/src/body/life.rs::forced_sleep_and_exercise_run_to_a_hundred_with_a_random_exercise",
     "server/src/living.rs::live_takes_one_to_seven_known_activities_with_minutes_only_for_sleep_and_exercise",
-    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase"
+    "server/src/life.rs::every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase",
+    "server/src/tests/gates_life.rs::forced_and_unnamed_exercises_pick_a_random_kind_and_a_named_one_is_kept"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Agent choice and the forced random pick are tested; the random pick when the agent asks for exercise without a variant (body/life.rs:780) has no test."
+   "status": "OK"
   },
   {
    "id": "B1-36",
@@ -19451,7 +19714,7 @@
      "has": "\"id\": \"exercise.pull_up\""
     },
     {
-     "at": "src/anim/kits/private/gym.ts:673",
+     "at": "src/anim/kits/private/gym.ts:675",
      "has": "moves:"
     }
    ],
@@ -19482,7 +19745,7 @@
      "has": "\"id\": \"exercise.weights\""
     },
     {
-     "at": "src/anim/kits/private/gym.ts:679",
+     "at": "src/anim/kits/private/gym.ts:681",
      "has": "id: \"exercise.weights\","
     }
    ],
@@ -19513,7 +19776,7 @@
      "has": "\"id\": \"exercise.jump_rope\""
     },
     {
-     "at": "src/anim/kits/private/gym.ts:699",
+     "at": "src/anim/kits/private/gym.ts:701",
      "has": "moves:"
     }
    ],
@@ -19544,7 +19807,7 @@
      "has": "\"id\": \"exercise.punch_bag\""
     },
     {
-     "at": "src/anim/kits/private/gym.ts:704",
+     "at": "src/anim/kits/private/gym.ts:706",
      "has": "moves:"
     }
    ],
@@ -19575,7 +19838,7 @@
      "has": "\"id\": \"exercise.treadmill\""
     },
     {
-     "at": "src/anim/kits/private/gym.ts:709",
+     "at": "src/anim/kits/private/gym.ts:711",
      "has": "moves:"
     }
    ],
@@ -23556,344 +23819,9 @@
    "note": "agent_wait marking reads is tested; agent_status and the index-only case are not."
   },
   {
-   "id": "R6.1-05",
-   "owner": "world-gates",
-   "note": "Fall time, mapping and 15 s are pinned; no test checks that a finished drink sets thirst to 100."
-  },
-  {
-   "id": "R6.1-08",
-   "owner": "world-gates",
-   "note": "Fall time and mapping pinned; the 30 s duration and the fill to 100 for brush are not asserted."
-  },
-  {
-   "id": "R6.1-09",
-   "owner": "world-gates",
-   "note": "Fall time and mapping pinned; the 30 s duration and the fill to 100 for toilet are not asserted."
-  },
-  {
-   "id": "R6.1-11",
-   "owner": "world-gates",
-   "note": "Only the own need is touched in code, but no test checks the other six needs keep decaying normally during a need activity."
-  },
-  {
-   "id": "R6.1-15",
-   "owner": "world-gates",
-   "note": "Running phase starts at arrival, but no test separates walk time from the activity duration (test walks are a few ms)."
-  },
-  {
-   "id": "R6.1-16",
-   "owner": "world-gates",
-   "note": "Server keeps one duration for all stops; no test checks that inter-stop walking does not extend it."
-  },
-  {
-   "id": "R6.2-01",
-   "owner": "world-gates",
-   "note": "live/note carry only sentences, but no test asserts no numeric value reaches the agent; activity results do expose a numeric 'gained'."
-  },
-  {
-   "id": "R6.2-05",
-   "owner": "world-gates",
-   "note": "Only 'Biraz su içebilirim' is asserted; the other three thirst sentences are not."
-  },
-  {
-   "id": "R6.2-06",
-   "owner": "world-gates",
-   "note": "'Uykum var' and 'Ayakta zor duruyorum' asserted; the two upper bands are not."
-  },
-  {
-   "id": "R6.2-07",
-   "owner": "world-gates",
-   "note": "'Hâlâ temizim' is not asserted; the other three are."
-  },
-  {
-   "id": "R6.2-08",
-   "owner": "world-gates",
-   "note": "Only 'Ağzım tertemiz' is asserted."
-  },
-  {
-   "id": "R6.2-09",
-   "owner": "world-gates",
-   "note": "Only 'Az tuvaletim var' is asserted."
-  },
-  {
-   "id": "R6.2-10",
-   "owner": "world-gates",
-   "note": "Only the two lower bands are asserted."
-  },
-  {
-   "id": "R6.3-02",
-   "owner": "world-gates",
-   "note": "Embodied-job and running-activity conditions are tested; waiting for a non-empty queue is not."
-  },
-  {
-   "id": "R6.3-03",
-   "owner": "world-gates",
-   "note": "life_next cuts an engine pastime when a need is below the line, but no test drives that case."
-  },
-  {
-   "id": "R6.3-05",
-   "owner": "world-gates",
-   "note": "Forced exercise to 100 is tested; forced sleep is not."
-  },
-  {
-   "id": "R6.3-06",
-   "owner": "world-gates",
-   "note": "Test only checks a variant is set, not that it varies."
-  },
-  {
-   "id": "R7.1-02",
-   "owner": "world-gates",
-   "note": "Cancelling a planned (queued) activity is tested; cancelling one that is walking is not."
-  },
-  {
-   "id": "R7.2-03",
-   "owner": "world-gates",
-   "note": "The immediate cut is tested; cancelling the rest of the queue after a long-activity cut is not."
-  },
-  {
-   "id": "R7.2-08",
-   "owner": "world-gates",
-   "note": "life_busy covers any non-engine activity, but the wake-skip test only uses sleep."
-  },
-  {
-   "id": "R7.2-12",
-   "owner": "world-gates",
-   "note": "life_close cuts whatever runs; closing tests only have a long activity running (short ones are only queued)."
-  },
-  {
-   "id": "R7.2-20",
-   "owner": "world-gates",
-   "note": "leftover() and recover() skip forced rows, but no test cuts a forced activity and checks no leftover."
-  },
-  {
-   "id": "R7.2-21",
-   "owner": "world-gates",
-   "note": "Only the deferred-sleep case is tested; e.g. 'yıkanıyorum' with a shower starting at once is not."
-  },
-  {
-   "id": "R7.3-03",
-   "owner": "world-gates",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
-  },
-  {
-   "id": "R7.3-04",
-   "owner": "world-gates",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
-  },
-  {
-   "id": "R7.3-05",
-   "owner": "world-gates",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
-  },
-  {
-   "id": "R7.3-06",
-   "owner": "world-gates",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
-  },
-  {
-   "id": "R7.3-07",
-   "owner": "world-gates",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
-  },
-  {
-   "id": "R7.3-08",
-   "owner": "world-gates",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
-  },
-  {
-   "id": "R7.3-09",
-   "owner": "world-gates",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
-  },
-  {
-   "id": "R7.3-10",
-   "owner": "world-gates",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
-  },
-  {
-   "id": "R7.3-11",
-   "owner": "world-gates",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
-  },
-  {
-   "id": "R7.3-12",
-   "owner": "world-gates",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
-  },
-  {
-   "id": "R7.3-13",
-   "owner": "world-gates",
-   "note": "Server item (life.rs) is not pinned by a Rust test; the client kit item is checked by timings vitest; duration is pinned."
-  },
-  {
-   "id": "R7.3-14",
-   "owner": "world-gates",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
-  },
-  {
-   "id": "R7.3-15",
-   "owner": "world-gates",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
-  },
-  {
-   "id": "R7.3-16",
-   "owner": "world-gates",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
-  },
-  {
-   "id": "R7.3-17",
-   "owner": "world-gates",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
-  },
-  {
-   "id": "R7.3-18",
-   "owner": "world-gates",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
-  },
-  {
-   "id": "R7.3-19",
-   "owner": "world-gates",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
-  },
-  {
-   "id": "R7.3-20",
-   "owner": "world-gates",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
-  },
-  {
-   "id": "R7.3-21",
-   "owner": "world-gates",
-   "note": "Server item (life.rs) is not pinned by a Rust test; the client kit item is checked by timings vitest; duration is pinned."
-  },
-  {
-   "id": "R7.3-22",
-   "owner": "world-gates",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
-  },
-  {
-   "id": "R7.3-23",
-   "owner": "world-gates",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
-  },
-  {
-   "id": "R7.3-24",
-   "owner": "world-gates",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
-  },
-  {
-   "id": "R7.3-25",
-   "owner": "world-gates",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
-  },
-  {
-   "id": "R7.3-26",
-   "owner": "world-gates",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
-  },
-  {
-   "id": "R7.3-27",
-   "owner": "world-gates",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
-  },
-  {
-   "id": "R7.3-28",
-   "owner": "world-gates",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
-  },
-  {
-   "id": "R7.3-29",
-   "owner": "world-gates",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
-  },
-  {
-   "id": "R7.3-30",
-   "owner": "world-gates",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
-  },
-  {
-   "id": "R7.3-31",
-   "owner": "world-gates",
-   "note": "Server item and duration match the spec but no test pins them; only the client kit item is checked (timings vitest)."
-  },
-  {
-   "id": "R7.3-32",
-   "owner": "world-gates",
-   "note": "Random-vs-nearest copy choice in life_start has no test."
-  },
-  {
-   "id": "R7.3-37",
-   "owner": "world-gates",
-   "note": "Idle between pastimes writes no row, but nothing asserts it."
-  },
-  {
-   "id": "R7.3-38",
-   "owner": "world-gates",
-   "note": "Cut by a job (message, wake) is tested; cut by a live request or a forced need is not."
-  },
-  {
    "id": "R7.4-05",
-   "owner": "world-gates",
-   "note": "Asserted for the typewriter sequence and multi-stop moves; single-stop activity kits are not checked to reach pose and return to stand."
-  },
-  {
-   "id": "R7.4-06",
-   "owner": "world-gates",
-   "note": "Sweeps check body-vs-mesh collisions, not entry into the layout item box outside the transition."
-  },
-  {
-   "id": "R7.4-07",
-   "owner": "world-gates",
-   "note": "Held layer follows the hand, but no test checks the object stays attached to the character."
-  },
-  {
-   "id": "R8-02",
-   "owner": "world-gates",
-   "note": "Grace behaviour is tested with a 1.5 s test rule; the 30 s default is not asserted."
-  },
-  {
-   "id": "R8-04",
-   "owner": "world-gates",
-   "note": "Probe loop tested with a 100 ms test rule; the 10 s default and the /v1/models path are not asserted."
-  },
-  {
-   "id": "R8-06",
-   "owner": "world-gates",
-   "note": "Behaviour tested with a 3 s test rule; the 30 s default is not asserted."
-  },
-  {
-   "id": "R8-07",
-   "owner": "world-gates",
-   "note": "Server sends world_closed_unreachable; no UI test checks the panel shows that reason."
-  },
-  {
-   "id": "R8-11",
-   "owner": "world-gates",
-   "note": "Release on hiding the screen is tested; release of a held call when BlackShard drops with the screen visible is not."
-  },
-  {
-   "id": "R8-15",
-   "owner": "world-gates",
-   "note": "Agent home is cryo_pod, but no test checks a fresh world's first agent position."
-  },
-  {
-   "id": "R8-17",
-   "owner": "world-gates",
-   "note": "cryo_out is not a tool animation so ready_at ignores it, but no test sends a tool during it."
-  },
-  {
-   "id": "R8-20",
-   "owner": "world-gates",
-   "note": "An 8 h gap is tested; the 60 s threshold itself is not (no boundary test)."
-  },
-  {
-   "id": "R8-21",
-   "owner": "world-gates",
-   "note": "Periodic and on-change writes tested with a 150 ms rule; the 5 s default is not asserted."
-  },
-  {
-   "id": "R8-23",
-   "owner": "world-gates",
-   "note": "Tools run unheld in a closed world (tested); that they are still written to the activity record is not asserted."
+   "owner": "world-anims",
+   "note": "Since #129 moved stand and pose points clear of every box, three moves miss them: sofa_1 lounge and garden_bench_1 garden sit 0.42 and 0.45 m from the pose point, and sculpture_1 ends 0.10 m from its stand. The test pins exactly these (SEAT_GAPS in tests/gates-life.test.ts)."
   },
   {
    "id": "R9.3-08",
@@ -23914,46 +23842,6 @@
    "id": "R11-01",
    "owner": "manual",
    "note": "Automated: the NOTICE names memory.rs after agent/summary.rs and every MemoryWords text equals ai.json agent.summary in tr and en. Still by hand: the scheme (trigger, cut plan, merge, transcript, cleaning) against summary.rs; see docs/manual-checks.md (R11-01)."
-  },
-  {
-   "id": "R12.1-04",
-   "owner": "world-gates",
-   "note": "An unknown variant is rejected; that exercise is ignored on other types is not asserted."
-  },
-  {
-   "id": "R12.1-05",
-   "owner": "world-gates",
-   "note": "live without exercise picks random_variant, but no test checks a variant is set for that path."
-  },
-  {
-   "id": "R12.1-11",
-   "owner": "world-gates",
-   "note": "started, starts_after_this_job, stopped and needs are asserted; the queued field and the ISO expected_end in the tool result are not."
-  },
-  {
-   "id": "R12.1-14",
-   "owner": "world-gates",
-   "note": "Life items and tool items are disjoint so robots never queue on them, but no test checks that."
-  },
-  {
-   "id": "R12.2-03",
-   "owner": "world-gates",
-   "note": "from is tested; to is not tested for activity."
-  },
-  {
-   "id": "R12.2-10",
-   "owner": "world-gates",
-   "note": "newest and oldest orders are asserted; longest order, shortest and relevance-by-default with a query are not."
-  },
-  {
-   "id": "R12.2-15",
-   "owner": "world-gates",
-   "note": "activity_call only reads, but no test asserts a call leaves the record unchanged."
-  },
-  {
-   "id": "R12.4-03",
-   "owner": "world-gates",
-   "note": "Chat allowed, trigger and robot refused are tested; a robot_report job succeeding is not."
   },
   {
    "id": "R16-06",
@@ -24151,34 +24039,14 @@
    "note": "Release order and the missing tool_end are asserted, but no assertion that the agent actually walks to the second item; screen side not covered."
   },
   {
-   "id": "A04",
-   "owner": "world-gates",
-   "note": "Behaviour is tested with a 150 ms grace from quick(); nothing pins the 30 s default."
-  },
-  {
-   "id": "A05",
-   "owner": "world-gates",
-   "note": "Tests use an 8 h gap; a threshold anywhere below 8 h would pass, so the 60 s value is not pinned."
-  },
-  {
    "id": "A14",
    "owner": "world-gates",
    "note": "Routes ignore other actors by construction (static grid), but no test checks two actors crossing."
   },
   {
-   "id": "A19",
-   "owner": "world-gates",
-   "note": "The 1-3 min gap is pinned, but only 2 of the 29 pastime durations (read, chess) are asserted."
-  },
-  {
    "id": "A30",
    "owner": "world-gates",
    "note": "Order is enforced only by a compile-time const assert in rules.rs; no test exercises app_chat priority against chat or trigger."
-  },
-  {
-   "id": "A41",
-   "owner": "world-gates",
-   "note": "Only chess (90 s) among the corridor pastimes is pinned; gallery, bench, garden etc. are not."
   },
   {
    "id": "B0-01",
@@ -24194,11 +24062,6 @@
    "id": "B1-33",
    "owner": "world-anims",
    "note": "Since #102 the cyan light band sweeping head to toe and the frosted glass showing the bather are tested; the steam is not."
-  },
-  {
-   "id": "B1-35",
-   "owner": "world-gates",
-   "note": "Agent choice and the forced random pick are tested; the random pick when the agent asks for exercise without a variant (body/life.rs:780) has no test."
   },
   {
    "id": "B1-41",

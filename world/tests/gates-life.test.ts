@@ -1,0 +1,126 @@
+import { describe, expect, it } from "vitest";
+import { EK_B, MULTI_STOP } from "../src/anim/ekb";
+import { hasMove, move } from "../src/anim/kits";
+import { copiesOf } from "../src/anim/spots";
+import { heldLayer, palmWorld } from "../src/fx/held";
+import { ITEMS } from "../src/names";
+import { runFor } from "./anim/harness";
+
+const PASTIMES: [string, string, string][] = [
+  ["coffee", "coffee_machine", "Kahve makinesi"],
+  ["snack", "fridge", "Buzdolabı"],
+  ["fruit", "kitchen_island", "Mutfak adası"],
+  ["lounge", "sofa", "Köşe koltuk"],
+  ["spin", "swivel_chair", "Döner koltuk"],
+  ["puzzle", "coffee_table", "Sehpa"],
+  ["music", "music_player", "Müzik çalar"],
+  ["stargaze", "glass_wall", "Cam duvar"],
+  ["plants", "plant_wall", "Bitki duvarı"],
+  ["handheld", "armchair", "Tekli koltuk"],
+  ["read", "bookshelf", "Kitaplık"],
+  ["wine", "wine_corner", "Şarap köşesi"],
+  ["wardrobe", "wardrobe", "Gardırop"],
+  ["mirror", "mirror", "Boy aynası"],
+  ["aquarium", "aquarium", "Akvaryum"],
+  ["swing", "hanging_chair", "Asılı koltuk"],
+  ["telescope", "telescope", "Teleskop"],
+  ["laundry", "washing_machine", "Çamaşır makinesi"],
+  ["chess", "chess_table", "Satranç masası"],
+  ["planet", "planet_model", "Gezegen maketi"],
+  ["gallery", "gallery", "Tablo galerisi"],
+  ["garden", "garden_bench", "İç bahçe bankı"],
+  ["water_wall", "water_wall", "Su duvarı"],
+  ["showcase", "showcase", "Vitrin"],
+  ["sculpture", "sculpture", "Heykel"],
+  ["window_seat", "window_seat", "Seyir koltuğu"],
+  ["bench", "bench", "Koridor bankı"],
+  ["console", "console", "Konsol"],
+  ["planter", "planter", "Saksılık"],
+];
+
+const STEP = 1 / 30;
+const MARKERS = ["jump_rope"];
+
+const gap = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+const inside = (p: { x: number; y: number }, b: number[]) => p.x > b[0] && p.x < b[2] && p.y > b[1] && p.y < b[3];
+
+const single = EK_B.filter((l) => (l.group === "activity" || l.group === "idle_time") && l.item && hasMove(l.id) && !MULTI_STOP[l.id] && !l.id.startsWith("cryo_"));
+
+describe("pastime items (spec 7.3)", () => {
+  it("names every pastime's item as the spec does, in Turkish and English", () => {
+    for (const [kind, item, name] of PASTIMES) {
+      expect(EK_B.find((l) => l.id === kind)?.item, kind).toBe(item);
+      expect(ITEMS[item]?.tr, kind).toBe(name);
+      expect(ITEMS[item]?.en, kind).toBeTruthy();
+    }
+    expect(EK_B.filter((l) => l.group === "idle_time").map((l) => l.id)).toEqual(PASTIMES.map(([k]) => k));
+  });
+});
+
+const SEAT_GAPS = ["sofa_1 lounge sits 0.42 m from the pose point", "garden_bench_1 garden sits 0.45 m from the pose point", "sculpture_1 sculpture ends 0.10 m from stand"];
+
+describe("the shape of an activity (spec 7.4)", () => {
+  it("walks to the stand point, takes the pose point on entering and goes back to stand on leaving", () => {
+    expect(single.length).toBeGreaterThan(30);
+    const off: string[] = [];
+    for (const l of single) {
+      const m = move(l.id);
+      for (const s of copiesOf(m.item!)) {
+        const run = runFor(m, s.id, { loops: 1 });
+        if (gap(run.actor.at(0), s.stand) >= 0.01) off.push(`${s.id} ${l.id} starts ${gap(run.actor.at(0), s.stand).toFixed(2)} m from stand`);
+        if (gap(s.stand, s.pose) > 0.05 && gap(run.actor.at(m.enter), s.pose) >= 0.3) off.push(`${s.id} ${l.id} sits ${gap(run.actor.at(m.enter), s.pose).toFixed(2)} m from the pose point`);
+        if (gap(run.actor.at(run.end), s.stand) >= 0.1) off.push(`${s.id} ${l.id} ends ${gap(run.actor.at(run.end), s.stand).toFixed(2)} m from stand`);
+      }
+    }
+    expect(off).toEqual(SEAT_GAPS);
+  });
+
+  it("enters the item box only between entering and leaving", () => {
+    for (const l of single) {
+      const m = move(l.id);
+      for (const s of copiesOf(m.item!)) {
+        if (!MARKERS.includes(s.kind)) expect(inside(s.stand, s.box), `${s.id} stand is outside its box`).toBe(false);
+        const run = runFor(m, s.id, { loops: 1 });
+        const leave = run.stop! + m.exit + 1e-6;
+        for (let t = 0; t <= run.end + 1; t += STEP) {
+          if (!MARKERS.includes(s.kind) && inside(run.actor.at(t), s.box)) expect(t, `${s.id} ${l.id} is inside its box at ${t.toFixed(2)} s`).toBeLessThanOrEqual(leave);
+        }
+      }
+    }
+  });
+
+  it("keeps a held plate, glass, book or cup with the character while it moves", () => {
+    const kinds = new Set<string>();
+    for (const id of ["eat", "drink", "coffee", "read", "wine"]) {
+      const m = move(id);
+      const run = runFor(m, copiesOf(m.item!)[0].id, { loops: 1 });
+      const layer = heldLayer();
+      let carried = 0;
+      let last: { x: number; y: number } | null = null;
+      let before = new Map<string, { x: number; y: number }>();
+      for (let t = 0; t <= run.end; t += STEP) {
+        const af = run.actor.at(t);
+        layer.update(af);
+        const shown = layer.shown();
+        const walking = last !== null && gap(last, af) > 0.02;
+        const now = new Map<string, { x: number; y: number }>();
+        af.held.forEach((h, n) => {
+          if (shown[n].opacity < 0.5) return;
+          const at = shown[n].position;
+          const key = `${h.kind}#${n}`;
+          now.set(key, { x: at.x, y: at.z });
+          if (h.hand && !h.at) expect(at.distanceTo(palmWorld(af, h.hand)), `${id} ${h.kind} in hand at ${t.toFixed(2)} s`).toBeLessThan(1e-6);
+          kinds.add(h.kind);
+          const prev = before.get(key);
+          if (!walking || !prev || gap(prev, { x: at.x, y: at.z }) < 0.002) return;
+          expect(Math.hypot(at.x - af.x, at.z - af.y), `${id} ${h.kind} moves with the character at ${t.toFixed(2)} s`).toBeLessThan(0.7);
+          carried++;
+        });
+        before = now;
+        last = { x: af.x, y: af.y };
+      }
+      if (MULTI_STOP[id]) expect(carried, `${id} carries what it holds between its stops`).toBeGreaterThan(0);
+    }
+    expect(kinds.size).toBeGreaterThanOrEqual(5);
+  });
+});

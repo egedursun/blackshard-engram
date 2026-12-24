@@ -7,7 +7,7 @@ export type Status = (typeof STATUSES)[number];
 export const OWNERS = ["world-live", "world-ux", "world-audit-server", "world-audit-desktop", "world-anims", "world-gates", "blackshard", "manual"] as const;
 
 export const MIN_REQUIREMENTS = 967;
-export const MAX_OPEN = 210;
+export const MAX_OPEN = 130;
 export const ACCEPTANCE = 40;
 
 export type Requirement = {
