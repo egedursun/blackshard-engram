@@ -421,7 +421,7 @@ function ConnectionCard({ connection, fresh, onChanged }: { connection: SetupCon
           </span>
         )}
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[13.5px] font-medium text-foreground">
+          <p className="truncate text-[13.5px] font-medium text-foreground" title={connection.engram ? `${connection.name} · ${connection.engram.name}` : connection.name}>
             {connection.name}
             {connection.engram && <span data-connection-engram className="font-normal text-muted-foreground"> · {connection.engram.name}</span>}
           </p>

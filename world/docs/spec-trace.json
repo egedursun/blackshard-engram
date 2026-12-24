@@ -6328,7 +6328,7 @@
     "server/src/rules.rs:227"
    ],
    "rust": [
-    "server/src/continuity.rs::the_defaults_are_five_minutes_on_quiet_from_ten_to_nine_five_answers_and_two_hundred_thousand"
+    "server/src/continuity.rs::the_defaults_are_five_minutes_on_quiet_from_ten_to_nine_five_answers_and_a_million_tokens"
    ],
    "vitest": [],
    "status": "OK"
@@ -6616,7 +6616,7 @@
    ],
    "rust": [
     "server/src/continuity.rs::quiet_hours_wrap_midnight_and_equal_ends_mean_none",
-    "server/src/continuity.rs::the_defaults_are_five_minutes_on_quiet_from_ten_to_nine_five_answers_and_two_hundred_thousand"
+    "server/src/continuity.rs::the_defaults_are_five_minutes_on_quiet_from_ten_to_nine_five_answers_and_a_million_tokens"
    ],
    "vitest": [],
    "status": "OK"
@@ -6879,17 +6879,21 @@
    "id": "R11-15",
    "section": "11",
    "quote": "Bağlam boyutu ayardır, varsayılan 200.000.",
-   "text": "The context size is a setting, default 200,000.",
+   "text": "The context size is a setting, default 1,000,000 (owner decision).",
    "impl": [
     "server/src/continuity.rs:19",
-    "server/src/rules.rs:224"
+    "server/src/rules.rs:231",
+    "src/panel/settings.tsx:78"
    ],
    "rust": [
-    "server/src/continuity.rs::the_defaults_are_five_minutes_on_quiet_from_ten_to_nine_five_answers_and_two_hundred_thousand",
+    "server/src/continuity.rs::the_defaults_are_five_minutes_on_quiet_from_ten_to_nine_five_answers_and_a_million_tokens",
     "server/src/tests/continuity.rs::the_persona_share_is_the_first_tool_less_answers_prompt_tokens_minus_the_chat_and_sixty_thousand_until_then"
    ],
-   "vitest": [],
-   "status": "OK"
+   "vitest": [
+    "tests/ui/settings-ux.test.tsx::defaults the context to a million tokens, says what it does and restores it"
+   ],
+   "status": "OK",
+   "note": "Owner decision: the default is 1,000,000 tokens (\"defaultu 1M\"), above the spec's 200,000; BlackShard's own code default (ChatSettings::default) is 250,000. The range stays 200,000-1,000,000."
   },
   {
    "id": "R11-16",
@@ -7946,11 +7950,19 @@
    "section": "13",
    "quote": "Boyut ayarlarda gösterilir.",
    "text": "The data size is shown in the settings.",
-   "impl": [],
-   "rust": [],
-   "vitest": [],
-   "status": "MISSING",
-   "note": "Neither /api/settings nor the settings dialog reports the database or files size."
+   "impl": [
+    "server/src/db.rs:403",
+    "server/src/http.rs:204",
+    "src/panel/settings.tsx:319"
+   ],
+   "rust": [
+    "server/src/tests/audit.rs::settings_show_the_database_size_and_quiet_hours_follow_the_persons_own_time_zone"
+   ],
+   "vitest": [
+    "tests/ui/settings-ux.test.tsx::defaults the context to a million tokens, says what it does and restores it"
+   ],
+   "status": "OK",
+   "note": "Settings → Chats and memory → Records shows the world database size in MB from PersonSettings.database_bytes."
   },
   {
    "id": "R14-01",
@@ -10626,7 +10638,7 @@
     "server/src/rules.rs:227"
    ],
    "rust": [
-    "server/src/continuity.rs::the_defaults_are_five_minutes_on_quiet_from_ten_to_nine_five_answers_and_two_hundred_thousand",
+    "server/src/continuity.rs::the_defaults_are_five_minutes_on_quiet_from_ten_to_nine_five_answers_and_a_million_tokens",
     "server/src/continuity.rs::settings_are_checked_against_their_limits_and_a_missing_field_stays",
     "server/src/text.rs::the_limits_the_texts_name_are_the_rules"
    ],
@@ -10644,7 +10656,7 @@
     "server/src/continuity.rs:91"
    ],
    "rust": [
-    "server/src/continuity.rs::the_defaults_are_five_minutes_on_quiet_from_ten_to_nine_five_answers_and_two_hundred_thousand",
+    "server/src/continuity.rs::the_defaults_are_five_minutes_on_quiet_from_ten_to_nine_five_answers_and_a_million_tokens",
     "server/src/continuity.rs::settings_are_checked_against_their_limits_and_a_missing_field_stays"
    ],
    "vitest": [],
@@ -10660,7 +10672,7 @@
     "server/src/continuity.rs:118"
    ],
    "rust": [
-    "server/src/continuity.rs::the_defaults_are_five_minutes_on_quiet_from_ten_to_nine_five_answers_and_two_hundred_thousand",
+    "server/src/continuity.rs::the_defaults_are_five_minutes_on_quiet_from_ten_to_nine_five_answers_and_a_million_tokens",
     "server/src/continuity.rs::settings_are_checked_against_their_limits_and_a_missing_field_stays",
     "server/src/tests/continuity.rs::a_summary_comes_after_five_answers_writes_only_the_new_part_and_never_rewrites_one"
    ],
@@ -10671,17 +10683,22 @@
    "id": "R17-11",
    "section": "17",
    "quote": "Bağlam boyutu: 200.000, 200.000-1.000.000, Kişi",
-   "text": "Context size defaults to 200,000, bounded 200,000-1,000,000.",
+   "text": "Context size defaults to 1,000,000 (owner decision), bounded 200,000-1,000,000.",
    "impl": [
-    "server/src/rules.rs:224",
-    "server/src/continuity.rs:124"
+    "server/src/rules.rs:231",
+    "server/src/continuity.rs:124",
+    "src/panel/settings.tsx:78"
    ],
    "rust": [
     "server/src/continuity.rs::settings_are_checked_against_their_limits_and_a_missing_field_stays",
+    "server/src/continuity.rs::the_defaults_are_five_minutes_on_quiet_from_ten_to_nine_five_answers_and_a_million_tokens",
     "server/src/tests/continuity.rs::the_persona_share_is_the_first_tool_less_answers_prompt_tokens_minus_the_chat_and_sixty_thousand_until_then"
    ],
-   "vitest": [],
-   "status": "OK"
+   "vitest": [
+    "tests/ui/settings-ux.test.tsx::defaults the context to a million tokens, says what it does and restores it"
+   ],
+   "status": "OK",
+   "note": "Owner decision: the default is 1,000,000 tokens (\"defaultu 1M\"), above the spec's 200,000; BlackShard's own code default (ChatSettings::default) is 250,000. The range stays 200,000-1,000,000."
   },
   {
    "id": "R17-12",
@@ -17340,11 +17357,6 @@
    "id": "R13-20",
    "owner": "world-gates",
    "note": "A negative rule; no test guards against an age-based cleanup being added."
-  },
-  {
-   "id": "R13-21",
-   "owner": "world-ux",
-   "note": "Neither /api/settings nor the settings dialog reports the database or files size."
   },
   {
    "id": "R14-13",

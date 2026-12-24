@@ -48,7 +48,7 @@ describe("settings that guide and protect", () => {
   it("groups the sections, shows every limit and restores a section to its defaults", async () => {
     const { r, dialog } = await openSettings("movement");
     expect(dialog.textContent).toContain("Yaşam");
-    expect(dialog.querySelector("[data-range]")!.textContent).toContain("0,5 ile 5,0 arası");
+    expect(dialog.querySelector("[data-range]")!.textContent).toContain("0,5–5,0 m/sn");
     fireEvent.click(within(dialog).getByRole("button", { name: "Yürüme hızı artır" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Yürüme hızı artır" }));
     expect(dialog.querySelector("[data-save-state]")!.textContent).toBe("Kaydedilmemiş değişiklikler var");
@@ -63,7 +63,7 @@ describe("settings that guide and protect", () => {
 
   it("refuses a shortest gap longer than the longest gap and says why", async () => {
     const { dialog } = await openSettings("life");
-    for (let i = 0; i < 4; i++) fireEvent.click(within(dialog).getByRole("button", { name: "En kısa ara (dakika) artır" }));
+    for (let i = 0; i < 4; i++) fireEvent.click(within(dialog).getByRole("button", { name: "En kısa ara artır" }));
     expect(dialog.querySelectorAll('[data-stepper][data-invalid]')).toHaveLength(2);
     expect(dialog.textContent).toContain("En kısa ara, en uzun aradan uzun olamaz.");
     expect(dialog.querySelector("[data-save-state]")!.textContent).toBe("İşaretli değeri düzelt");
@@ -106,6 +106,62 @@ describe("settings that guide and protect", () => {
     r.push({ type: "approval", actor: "agent", job_id: "k", call_id: "c", tool: "web_search", state: "waiting", item: null });
     expect(FakeAudio.made).toBe(before);
     delete win.AudioContext;
+  });
+
+  it("defaults the context to a million tokens, says what it does and restores it", async () => {
+    const { r, dialog } = await openSettings("memory", { ...LIFE, context_tokens: 300_000, database_bytes: 4_404_019 });
+    const context = within(dialog).getByRole("spinbutton", { name: "Bağlam boyutu" });
+    expect(context.getAttribute("aria-valuenow")).toBe("300000");
+    const row = context.closest("[data-stepper]") as HTMLElement;
+    expect(row.querySelector("[data-range]")!.textContent).toBe("200.000–1.000.000 token");
+    expect(row.querySelector("[data-effect]")!.textContent).toBe("Sohbet 240.000 token'ı geçince ilk mesaj kalır, en eski yaklaşık %35 tek özete çevrilir");
+    expect(dialog.querySelector("[data-database-bytes]")!.textContent).toBe("4,2 MB");
+    fireEvent.click(within(dialog).getByRole("button", { name: /Varsayılanlara dön/ }));
+    expect(context.getAttribute("aria-valuenow")).toBe("1000000");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Kaydet" }));
+    await settle();
+    expect(r.api.changeSettings).toHaveBeenCalledWith({ context_tokens: 1_000_000 });
+  });
+
+  it("shows need run-down times in hours and days and steps them by sensible amounts", async () => {
+    const needs = [
+      { need: "hunger", minutes: 110, value: 72 },
+      { need: "sleep", minutes: 1440, value: 40 },
+    ];
+    const { r, dialog } = await openSettings("needs", { ...LIFE, needs });
+    const hunger = within(dialog).getByRole("spinbutton", { name: "Açlık" }) as HTMLInputElement;
+    const sleep = within(dialog).getByRole("spinbutton", { name: "Uyku" }) as HTMLInputElement;
+    expect(hunger.value).toBe("1 sa 50 dk");
+    expect(sleep.value).toBe("1 g");
+    expect(within(dialog).getAllByRole("heading", { name: "İhtiyaçlar" })).toHaveLength(1);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Açlık artır" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Açlık artır" }));
+    expect(hunger.value).toBe("2 sa 30 dk");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Uyku artır" }));
+    expect(sleep.value).toBe("1 g 1 sa");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Uyku azalt" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Uyku azalt" }));
+    expect(sleep.value).toBe("23 sa 30 dk");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Kaydet" }));
+    await settle();
+    expect(r.api.changeSettings).toHaveBeenCalledWith({ need_minutes: [{ need: "hunger", minutes: 150 }, { need: "sleep", minutes: 1410 }] });
+  });
+
+  it("turns the wake interval, unit and quiet hours off with waking", async () => {
+    const { dialog } = await openSettings("wake");
+    fireEvent.click(within(dialog).getByRole("switch", { name: "Kendiliğinden uyansın" }));
+    for (const name of ["Uyanma aralığı", "Sessizlik başlar", "Sessizlik biter"]) expect((within(dialog).getByRole("spinbutton", { name }) as HTMLInputElement).disabled).toBe(true);
+    expect(within(dialog).getAllByRole("radio", { name: /Dakika|Saat/ }).every((b) => (b as HTMLButtonElement).disabled)).toBe(true);
+    expect(dialog.querySelector("[data-quiet]")!.textContent).toBe("Uyanma kapalıyken sessiz saatlerin bir etkisi yok");
+  });
+
+  it("reloads the server's connections when settings open and shows toasts above the dialog", async () => {
+    const { r } = await openSettings("connections");
+    expect(r.api.setup.mock.calls.length).toBeGreaterThan(1);
+    act(() => r.c.toast({ tone: "success", title: "x" }));
+    const layer = document.querySelector("[data-toasts]") as HTMLElement;
+    expect(layer.parentElement).toBe(document.body);
+    expect(layer.className).toContain("z-[60]");
   });
 
   it("has no serious accessibility violations in settings", async () => {
