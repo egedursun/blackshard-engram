@@ -290,9 +290,15 @@ impl Actor {
         }
     }
 
+    fn striding(&self, now: i64) -> bool {
+        self.walk
+            .as_ref()
+            .is_some_and(|w| !w.jump && now >= w.start + w.hold && now < w.start + w.duration)
+    }
+
     fn heading(&self, now: i64) -> Option<f64> {
         match &self.walk {
-            Some(w) if !w.jump && now >= w.start + w.hold && now < w.start + w.duration => {
+            Some(w) if self.striding(now) => {
                 let t = (now - w.start - w.hold) as f64 / (w.duration - w.hold).max(1) as f64;
                 let mut left = length(&w.path) * t;
                 for pair in w.path.windows(2) {
@@ -602,7 +608,8 @@ impl Stage {
         let Some(a) = self.actors.get(aid) else { return now };
         let hold = if moving == 0 { 0 } else { self.exit_hold(a, now) };
         let moving = if moving > 0 && !teleport && turns_around(a.heading(now), &path, self.rules.turn_allow_deg) {
-            moving + self.scaled(self.rules.turn_allow_ms as i64)
+            let turn = if a.striding(now) { self.rules.turn_back_ms } else { self.rules.turn_allow_ms };
+            moving + self.scaled(turn as i64)
         } else {
             moving
         };

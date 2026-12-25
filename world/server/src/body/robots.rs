@@ -365,6 +365,15 @@ mod tests {
             st.actors.get_mut(aid).unwrap().walk = None;
             let ahead = st.walk(aid, vec![p(20.0, 14.4), p(20.0, 12.2)], 0, &mut out);
             assert_eq!(ahead, stride, "{aid}: walking on in the same direction adds nothing");
+            let mid = ahead / 2;
+            let here = st.actors[aid].position(mid);
+            let reversed = st.walk(aid, vec![here, p(20.0, 14.4)], mid, &mut out);
+            let back_stride = st.stride_ms(&[here, p(20.0, 14.4)]);
+            assert_eq!(
+                reversed,
+                mid + back_stride + RULES.turn_back_ms as i64,
+                "{aid}: reversing a walk in stride brakes and turns"
+            );
             st.actors.get_mut(aid).unwrap().walk = None;
         }
     }

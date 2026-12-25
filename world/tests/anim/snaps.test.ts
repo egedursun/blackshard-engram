@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { Actor } from "../../src/anim/actor";
 import { BAYS, dockedAt } from "../../src/anim/bays";
@@ -86,7 +88,17 @@ describe("a walk re-planned mid-stride by a second walk on the human and the rob
       });
 });
 
-export const BRISK = { at: { x: 22, y: 6.8 }, hold: 0.8, around: { deg: 90, seconds: 0.6 }, standing: [1.13], think: [0.9, 1.13], turns: [90, 120, 150, 180] };
+export const BRISK = { at: { x: 22, y: 6.8 }, hold: 0.8, around: { deg: 90, seconds: 0.3 }, standing: [1.13], think: [0.9, 1.13], turns: [90, 120, 150, 180] };
+
+describe("the server's turn allowances", () => {
+  it("are the ones these gates play: a turn from standing and a reversal in stride", () => {
+    const rules = readFileSync(join(__dirname, "../../server/src/rules.rs"), "utf8");
+    const value = (key: string) => Number(rules.match(new RegExp(`\\b${key}: ([\\d_]+),`))![1].replace(/_/g, ""));
+    expect(BRISK.around.seconds * 1000).toBe(value("turn_allow_ms"));
+    expect(REPLAN.around.seconds * 1000).toBe(value("turn_back_ms"));
+    expect([BRISK.around.deg, REPLAN.around.deg]).toEqual([value("turn_allow_deg"), value("turn_allow_deg")]);
+  });
+});
 
 describe("short brisk walks that turn back, from standing and after a think with the server's hold", () => {
   for (const think of [false, true])
