@@ -387,7 +387,7 @@ test("send-now while walking closes the old job within 5 s and the old tool neve
   expect(slow.ok()).toBe(true);
   marks.now = Date.now();
   const since = await lastSeq(page);
-  await control.turn({ answer: "eski cevap", tools: [{ name: "dna_overview", input: {} }] });
+  await control.turn({ answer: "eski cevap, yavaş yavaş yazılıyor", tools: [{ name: "dna_overview", input: {} }], stream_chars: 2, stream_ms: 250 });
   await control.turn({ answer: "Yeni mesaja hemen cevap." });
   await send(page, "DNA'ma bak");
   const dna = stands("dna_helix");
