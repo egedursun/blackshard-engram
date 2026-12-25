@@ -27,7 +27,7 @@ export const NEGLECT = {
   specks: [0.4, 0.7, 1],
   smudge: [0.05, 0.08, 0.11],
   drips: [0, 6, 14],
-  pile: [4, 9, 14],
+  pile: [6, 11, 16],
   spill: [0, 0, 3],
   folded: [2, 4, 7],
   lumps: [3, 6, 9],
@@ -228,12 +228,17 @@ function laundry(out: Pieces, stage: number): void {
   const x0 = body.x;
   const d = Math.min(p.d - 0.02, 0.42) - 0.04;
   const z = -p.d / 2 + d / 2 + 0.03;
-  const height = [0.22, 0.4, 0.52][stage - 1];
+  const level = BASKET.h + [-0.01, 0.01, 0.02][stage - 1];
+  const peak = [0.02, 0.08, 0.18][stage - 1];
   const n = NEGLECT.pile[stage - 1];
+  const hx = Math.max(0.04, w / 2 - 0.05);
+  const hz = Math.max(0.04, d / 2 - 0.05);
   for (let k = 0; k < n; k++) {
-    const y = 0.06 + (k / n) * (height - 0.06);
-    const spread = y > BASKET.h ? 0.7 : 1;
-    out.addLocal(p, GEO.lump, T.laundry[k % T.laundry.length], [x0 + (r() - 0.5) * w * spread, y, z + (r() - 0.5) * d * spread], new THREE.Euler(r(), r() * 3, r()), new THREE.Vector3(0.07 + r() * 0.03, 0.05, 0.07 + r() * 0.03));
+    const u = (r() - 0.5) * 2;
+    const v = (r() - 0.5) * 2;
+    const fall = Math.max(0, 1 - (u * u + v * v) / 2);
+    const y = level + peak * fall + (r() - 0.5) * 0.03;
+    out.addLocal(p, GEO.lump, T.laundry[k % T.laundry.length], [x0 + u * hx, y, z + v * hz], new THREE.Euler(0.4 * r(), r() * 3, 0.4 * r()), new THREE.Vector3(0.08 + r() * 0.03, 0.04, 0.07 + r() * 0.03));
   }
   for (let k = 0; k < NEGLECT.spill[stage - 1]; k++) out.addLocal(p, GEO.slab, T.laundry[(k + 2) % T.laundry.length], [x0 - 0.12 + k * 0.16, 0.012, z + d / 2 + 0.18 + r() * 0.1], new THREE.Euler(0, r() * 2, 0), new THREE.Vector3(0.24, 0.02, 0.16));
   if (stage >= 2) out.addLocal(p, GEO.slab, T.laundry[1], [x0 - w / 2 - 0.02, BASKET.h - 0.12, z], new THREE.Euler(0, 0, -1.2), new THREE.Vector3(0.24, 0.02, 0.14));
