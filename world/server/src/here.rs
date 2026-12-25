@@ -12,6 +12,7 @@ pub enum Doing {
     Standing,
     Walking { to: Option<Point> },
     Life(&'static str),
+    Eating(&'static str),
     Sitting,
     Using,
     Cryo,
@@ -91,6 +92,11 @@ pub fn live_names(kind: &str) -> Vec<String> {
     let mut out: Vec<String> = LIFE.iter().filter(|(_, _, item, _)| *item == kind).map(|(n, _, _, _)| n.to_string()).collect();
     out.extend(EXERCISES.iter().filter(|(_, item)| *item == kind).map(|(v, _)| format!("{EXERCISE} {v}")));
     out.extend(LEISURE.iter().filter(|(_, item)| *item == kind).map(|(n, _)| n.to_string()));
+    for c in crate::choices::CHOICES.iter().filter(|c| c.kind != EXERCISE) {
+        if !out.iter().any(|n| n == c.kind) && (c.ids)().into_iter().any(|id| (c.item)(id) == Some(kind)) {
+            out.push(c.kind.to_string());
+        }
+    }
     if NAP_SEATS.contains(&kind) {
         out.push(NAP.to_string());
     }
@@ -164,6 +170,13 @@ fn doing_line(seen: &Seen, lang: Lang) -> String {
         Doing::Cryo => w(lang, HereWords::Cryo).to_string(),
         Doing::Sitting => fill(w(lang, HereWords::Sitting), &[("item", &item())]),
         Doing::Using => fill(w(lang, HereWords::Using), &[("item", &item())]),
+        Doing::Eating(id) => match crate::rules::snacks::snack_of(id) {
+            Some(s) => {
+                let (tr, en) = crate::text::snacks::said(crate::text::snacks::SnackWords::Eating, s);
+                fill(w(lang, HereWords::Doing), &[("doing", lang.pick((&tr, &en)))])
+            }
+            None => w(lang, HereWords::Standing).to_string(),
+        },
         Doing::Life(kind) => match doing(kind) {
             Some(d) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick(d))]),
             None => w(lang, HereWords::Standing).to_string(),
