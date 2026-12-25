@@ -37,6 +37,26 @@ type Segment =
   | { kind: "play"; t0: number; play: Play; spot: Spot | null; turn: Turn }
   | { kind: "turn"; t0: number; t1: number; x: number; y: number; heading: number; turn: Turn; base: { seg: Segment; from: Frame | null } | null };
 
+type Entry = { seg: Segment; from: Frame | null };
+
+type Fold = { count: number; time: number; segs: Entry[]; lastSpot: Spot | null };
+
+export const FOLD = { after: 30, batch: 16, keep: 3, margin: 1 };
+
+function compact(segs: Entry[], lastSpot: Spot | null, count: number, time: number): Fold {
+  let live = segs.length;
+  for (let k = 1; k < segs.length; k++) {
+    const s = segs[k].seg;
+    const end = s.kind === "play" ? playEnd(s.play) : null;
+    if (s.t0 > time - FOLD.margin || (end !== null && end + AFTER_LIVE > time - FOLD.margin)) {
+      live = k;
+      break;
+    }
+  }
+  const from = Math.max(1, live - FOLD.keep);
+  return { count, time, segs: [segs[0], ...segs.slice(from)].map((x) => ({ ...x })), lastSpot };
+}
+
 function eventTime(e: ActorEvent): number {
   return e.type === "place" ? e.at : e.type === "animation_stop" ? e.at : e.start;
 }
@@ -240,19 +260,32 @@ export class Actor {
   }
 
   push(e: ActorEvent): void {
+    const from = this.fold?.count ?? 0;
     if (e.type === "animation_stop") {
-      const ahead = this.events.findIndex((x) => x.type === "animation_start" && x.animation === e.animation && x.start > e.at);
-      if (ahead >= 0) {
-        this.events.splice(ahead, 1);
-        this.memo.clear();
-        this.turns.clear();
-        this.carries.clear();
-        this.pivots.clear();
+      const ahead = this.events.findIndex((x, i) => i >= from && x.type === "animation_start" && x.animation === e.animation && x.start > e.at);
+      const early = ahead < 0 && from > 0 ? this.events.findIndex((x, i) => i < from && x.type === "animation_start" && x.animation === e.animation && x.start > e.at) : -1;
+      const hit = ahead >= 0 ? ahead : early;
+      if (hit >= 0) {
+        if (hit < from) this.fold = null;
+        this.events.splice(hit, 1);
+        this.forget();
         return;
       }
     }
-    this.events.push(e);
-    this.events.sort((a, b) => eventTime(a) - eventTime(b));
+    const at = eventTime(e);
+    if (this.fold && at < this.fold.time) this.fold = null;
+    let lo = 0;
+    let hi = this.events.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (eventTime(this.events[mid]) <= at) lo = mid + 1;
+      else hi = mid;
+    }
+    this.events.splice(lo, 0, e);
+    this.forget();
+  }
+
+  private forget(): void {
     this.memo.clear();
     this.turns.clear();
     this.carries.clear();
@@ -267,10 +300,20 @@ export class Actor {
   private turns = new Map<number, Turn>();
   private carries = new Map<number, Replan | null>();
   private pivots = new Map<number, { seg: Extract<Segment, { kind: "turn" }>; from: Frame } | null>();
+  private fold: Fold | null = null;
 
-  private segments(upTo: number): { segs: { seg: Segment; from: Frame | null }[]; lastSpot: Spot | null } {
-    const segs: { seg: Segment; from: Frame | null }[] = [{ seg: { kind: "idle", t0: -Infinity, origin: this.origin }, from: null }];
-    let lastSpot: Spot | null = null;
+  folded(): number {
+    return this.fold?.count ?? 0;
+  }
+
+  private segments(upTo: number): { segs: Entry[]; lastSpot: Spot | null } {
+    const base = this.fold && upTo >= this.fold.time ? this.fold : null;
+    const segs: Entry[] = base ? base.segs.map((x) => ({ ...x })) : [{ seg: { kind: "idle", t0: -Infinity, origin: this.origin }, from: null }];
+    let lastSpot: Spot | null = base ? base.lastSpot : null;
+    const first = base ? base.count : 0;
+    let mark = first;
+    while (mark < this.events.length && eventTime(this.events[mark]) <= upTo - FOLD.after) mark++;
+    if (mark - first < FOLD.batch) mark = -1;
     const unstarted = (start: number) => {
       while (segs.length > 1) {
         const last = segs[segs.length - 1].seg;
@@ -278,9 +321,11 @@ export class Actor {
         segs.pop();
       }
     };
-    this.events.forEach((e, i) => {
+    for (let i = first; i < this.events.length; i++) {
+      const e = this.events[i];
       const at = eventTime(e);
-      if (at > upTo) return;
+      if (at > upTo) break;
+      if (i === mark) this.fold = compact(segs, lastSpot, i, eventTime(this.events[i - 1]));
       if (e.type === "place") {
         segs.push({ seg: { kind: "idle", t0: at, origin: { x: e.x, y: e.y, heading: e.heading } }, from: null });
       } else if (e.type === "actor_move") {
@@ -384,7 +429,8 @@ export class Actor {
           cur.seg = { ...cur.seg, play: { ...cur.seg.play, stop: Math.max(e.at, cur.seg.play.start), cut: !!e.cut } };
         }
       }
-    });
+    }
+    if (mark === this.events.length) this.fold = compact(segs, lastSpot, mark, eventTime(this.events[mark - 1]));
     while (segs.length > 1 && segs[segs.length - 1].seg.t0 > upTo) segs.pop();
     return { segs, lastSpot };
   }
