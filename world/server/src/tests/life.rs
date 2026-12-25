@@ -140,6 +140,40 @@ async fn acceptance_7_a_message_during_sleep_cuts_it_at_once_and_twenty_minutes_
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_nap_is_woken_by_a_message_and_the_clone_hears_that_it_woke_and_how_long_a_whole_nap_lasted() {
+    let mut sc = scene(lively(10, 10)).await;
+    quiet(&sc).await;
+    let (_, answer) = trigger_asks(&sc, json!({ "activities": [{ "type": "nap", "minutes": 30 }] })).await;
+    assert_eq!(answer["activities"][0]["affects"], "none");
+    sc.s.until("the nap", state("nap", "running")).await;
+    let chat = Fake::job("trigger", owner());
+    let sent = now_ms();
+    let note = sc.fake.job_start(&chat).await.unwrap()["note"].as_str().unwrap().to_string();
+    let cut = sc.s.until("the woken nap", state("nap", "cut")).await;
+    assert!(cut["event"]["at"].as_i64().unwrap() - sent < 400, "the nap is cut at once");
+    assert!(note.contains("Kestirirken uyandım."), "{note}");
+    assert!(!note.contains("dakika kestirdim"), "{note}");
+    let row = sc.w.activity(sc.world).into_iter().find(|a| a.name == "nap").unwrap();
+    let seat = row.item.clone().expect("the nap names its seat");
+    assert!(crate::rules::NAP_SEATS.contains(&seat.as_str()), "{seat}");
+    sc.fake.job_end(&chat, "done", "").await.unwrap();
+    let (_, _) = trigger_asks(&sc, json!({ "activities": [{ "type": "nap", "minutes": 5 }] })).await;
+    sc.s.until("a whole nap", state("nap", "done")).await;
+    let lines: Vec<String> =
+        sc.w.activity(sc.world)
+            .into_iter()
+            .filter(|a| a.name == "nap" && a.status == "done")
+            .map(|a| crate::life::capital_tr(crate::text::nap_place(a.item.as_deref()).0))
+            .collect();
+    assert_eq!(lines.len(), 1);
+    let next = Fake::job("trigger", owner());
+    let note = sc.fake.job_start(&next).await.unwrap()["note"].as_str().unwrap().to_string();
+    let told = note.lines().find(|l| l.ends_with(" dakika kestirdim.")).unwrap_or_else(|| panic!("{note}"));
+    assert!(told.starts_with(&format!("{} ", lines[0])), "{note}");
+    sc.fake.job_end(&next, "done", "").await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn acceptance_8_a_message_during_a_shower_waits_for_the_shower_then_runs_its_first_tool_and_the_queue_is_dropped() {
     let mut sc = scene(lively(10, 10)).await;
     quiet(&sc).await;
@@ -759,7 +793,7 @@ async fn the_world_tools_need_a_known_caller_and_an_open_world() {
     }
     let job = Fake::job("trigger", owner());
     sc.fake.job_start(&job).await.unwrap();
-    let (failed, answer) = sc.fake.world_tool("live", json!({ "activities": [{ "type": "nap" }] }), &job).await;
+    let (failed, answer) = sc.fake.world_tool("live", json!({ "activities": [{ "type": "siesta" }] }), &job).await;
     assert!(failed && answer.as_str().unwrap().contains("live"));
     let Scene { w, fake, world, s, .. } = sc;
     drop(s);

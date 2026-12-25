@@ -60,6 +60,11 @@ const leisure: [string, string][] = [
   ["bench", "bench"],
   ["console", "console"],
   ["planter", "planter"],
+  ["nap.sofa", "sofa"],
+  ["nap.armchair", "armchair"],
+  ["nap.swivel_chair", "swivel_chair"],
+  ["nap.hanging_chair", "hanging_chair"],
+  ["nap.window_seat", "window_seat"],
   ["tv", "tv"],
 ];
 
