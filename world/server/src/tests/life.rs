@@ -1186,3 +1186,34 @@ async fn each_job_start_note_opens_with_where_the_agent_is_what_it_does_and_what
     assert!(here.starts_with("Banyodayım. Yanımda: ışık ve buhar kabini.\nŞu an duş alıyorum.\n"), "{note}");
     sc.fake.job_end(&second, "done", "").await.unwrap();
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_screen_reads_the_look_from_the_world_and_a_chosen_look_dresses_the_note_too() {
+    let mut sc = scene(lively(10, 10)).await;
+    patch(&sc, json!({ "leisure": false })).await;
+    let (status, settings) = get(&sc, "/api/settings").await;
+    assert_eq!(status, 200);
+    assert_eq!(
+        settings["looks"]["female"],
+        serde_json::to_value(crate::wardrobe::legacy(crate::protocol::Physique::Female)).unwrap()
+    );
+    assert_eq!(settings["looks"]["male"]["outer"]["tone"]["main"], "#3d5a94");
+    let mut red = crate::wardrobe::legacy(crate::protocol::Physique::Female);
+    red.outer = Some(crate::wardrobe::Worn {
+        piece: "jacket".into(),
+        colour: Some("red".into()),
+        pattern: "plain".into(),
+        tone: None,
+    });
+    crate::wardrobe::choose(&sc.w.app.db(), sc.world, &red, now_ms()).unwrap();
+    let (_, settings) = get(&sc, "/api/settings").await;
+    assert_eq!(settings["looks"]["male"], serde_json::to_value(&red).unwrap());
+    let job = Fake::job("trigger", owner());
+    let note = sc.fake.job_start(&job).await.unwrap()["note"].as_str().unwrap().to_string();
+    assert!(
+        note.contains("Üstümde: beyaz tişört, kırmızı ceket, lacivert kumaş pantolon, kahverengi spor ayakkabı."),
+        "{note}"
+    );
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+    let _ = &mut sc;
+}
