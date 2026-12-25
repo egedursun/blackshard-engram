@@ -1,3 +1,4 @@
+pub mod tv;
 pub mod wardrobe;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
