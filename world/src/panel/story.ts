@@ -192,6 +192,7 @@ const LIFE_LINES: Record<string, Name> = {
   bench: { tr: "Koridordaki bankta mola verdi", en: "Took a break on a bench" },
   console: { tr: "Konsoldaki çiçekleri düzeltti", en: "Tidied the console table" },
   planter: { tr: "Saksıları suladı", en: "Watered the planter" },
+  nap: { tr: "Kestirdi", en: "Took a nap" },
   robot_dock_out: { tr: "Yuvasından çıktı", en: "Left its bay" },
   robot_lift_up: { tr: "Asansörle yukarı çıktı", en: "Came up the lift" },
   robot_dock_in: { tr: "Yuvasına döndü", en: "Went back to its bay" },
@@ -240,6 +241,7 @@ const LIFE_NOW: Record<string, Name> = {
   bench: { tr: "Koridordaki bankta mola veriyor", en: "Taking a break on a bench" },
   console: { tr: "Konsoldaki çiçekleri düzeltiyor", en: "Tidying the console table" },
   planter: { tr: "Saksıları suluyor", en: "Watering the planter" },
+  nap: { tr: "Kestiriyor", en: "Napping" },
 };
 
 const OTHER: Line = { tr: ["Bir araç kullandı: {x}", "Bir araç kullandı"], en: ["Used a tool: {x}", "Used a tool"] };

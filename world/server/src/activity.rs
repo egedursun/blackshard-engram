@@ -107,7 +107,7 @@ pub fn save_life(conn: &Connection, row: &LifeRow) -> Sql<()> {
     conn.execute(
         "INSERT INTO life_activities (id, world_id, type, variant, planned_ms, status, forced, by_job, started_at, ended_at, gained, kind, item, copy, source, engine, cut_by, requested_at, input)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)
-         ON CONFLICT(id) DO UPDATE SET status = excluded.status, started_at = excluded.started_at, ended_at = excluded.ended_at, gained = excluded.gained, copy = excluded.copy, cut_by = excluded.cut_by, variant = excluded.variant",
+         ON CONFLICT(id) DO UPDATE SET status = excluded.status, started_at = excluded.started_at, ended_at = excluded.ended_at, gained = excluded.gained, copy = excluded.copy, cut_by = excluded.cut_by, variant = excluded.variant, item = excluded.item",
         params![
             row.id,
             row.world_id,
@@ -140,8 +140,8 @@ pub fn save_life(conn: &Connection, row: &LifeRow) -> Sql<()> {
     let log_id = match existing {
         Some(id) => {
             conn.execute(
-                "UPDATE activity_log SET status = ?2, result = ?3, ended_at = ?4 WHERE id = ?1",
-                params![id, log_status(row.status), row.result.as_deref().map(pack), row.ended_at],
+                "UPDATE activity_log SET status = ?2, result = ?3, ended_at = ?4, item = coalesce(?5, item) WHERE id = ?1",
+                params![id, log_status(row.status), row.result.as_deref().map(pack), row.ended_at, row.item],
             )?;
             id
         }
@@ -194,6 +194,7 @@ pub struct LifeDone {
     pub cut_by: Option<String>,
     pub by_job: Option<String>,
     pub reason: Option<String>,
+    pub variant: Option<String>,
 }
 
 fn done_of(r: &Row) -> Sql<LifeDone> {
@@ -212,6 +213,7 @@ fn done_of(r: &Row) -> Sql<LifeDone> {
         cut_by: r.get(7)?,
         by_job: r.get(8)?,
         reason: r.get(9)?,
+        variant: r.get(10)?,
     })
 }
 
@@ -219,7 +221,7 @@ const DONE_COLUMNS: &str = "l.id, l.type, l.status, l.forced, l.engine, l.starte
 
 pub fn untold(conn: &Connection, world_id: i64) -> Sql<Vec<LifeDone>> {
     let mut stmt = conn.prepare(&format!(
-        "SELECT {DONE_COLUMNS}, NULL FROM life_activities l WHERE l.world_id = ?1 AND l.noted_at IS NULL AND l.status IN ('done', 'cut', 'cancelled') ORDER BY coalesce(l.ended_at, l.requested_at), l.id"
+        "SELECT {DONE_COLUMNS}, NULL, l.variant FROM life_activities l WHERE l.world_id = ?1 AND l.noted_at IS NULL AND l.status IN ('done', 'cut', 'cancelled') ORDER BY coalesce(l.ended_at, l.requested_at), l.id"
     ))?;
     let rows = stmt.query_map([world_id], done_of)?;
     rows.collect()
@@ -235,7 +237,7 @@ pub fn mark_noted(conn: &Connection, ids: &[i64]) -> Sql<()> {
 
 pub fn leftovers(conn: &Connection, world_id: i64) -> Sql<Vec<LifeDone>> {
     let mut stmt = conn.prepare(&format!(
-        "SELECT {DONE_COLUMNS}, o.reason FROM leftovers o JOIN life_activities l ON l.id = o.activity_id WHERE o.world_id = ?1 AND o.told_at IS NULL ORDER BY o.rowid"
+        "SELECT {DONE_COLUMNS}, o.reason, l.variant FROM leftovers o JOIN life_activities l ON l.id = o.activity_id WHERE o.world_id = ?1 AND o.told_at IS NULL ORDER BY o.rowid"
     ))?;
     let rows = stmt.query_map([world_id], done_of)?;
     rows.collect()

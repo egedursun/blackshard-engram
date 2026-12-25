@@ -1037,8 +1037,7 @@ impl Stage {
     }
 
     fn life_start(&mut self, mut act: Act, now: i64, hold: bool, out: &mut Out) {
-        let item = life::item_of(act.kind.name, act.variant).unwrap_or("");
-        let copies = life::copies(item);
+        let copies = life::spots_of(act.kind.name, act.variant);
         let here = self.actors.get(AGENT).map(|a| a.position(now)).unwrap_or(Point { x: 0.0, y: 0.0 });
         let copy = if act.copy.is_some() {
             act.copy
@@ -1055,6 +1054,9 @@ impl Stage {
         };
         let Some(copy) = copy else { return };
         act.copy = Some(copy);
+        if act.kind.name == life::NAP {
+            act.variant = life::item_of(life::NAP, Some(copy.item.as_str()));
+        }
         act.stops = life::stops(act.kind.name, copy);
         self.leave_queue(AGENT, out);
         self.release(AGENT, out);
@@ -1592,9 +1594,8 @@ impl Stage {
                 found.push((act.id, None));
                 continue;
             }
-            let item = life::item_of(act.kind.name, act.variant).unwrap_or("");
-            let Some(copy) = house()
-                .copies_of(item)
+            let Some(copy) = life::spots_of(act.kind.name, act.variant)
+                .into_iter()
                 .min_by(|a, b| distance(pos, point(a.stand)).total_cmp(&distance(pos, point(b.stand))))
             else {
                 found.push((act.id, None));
@@ -3173,5 +3174,95 @@ mod tests {
         st.life.used.push(("sit_brief.sofa", t));
         assert!(!st.rested("sit_brief.sofa", t + beat), "the move is not offered while its only seat rests");
         assert!(st.rested("sit_brief.sofa", t + rest), "the move comes back with its seat");
+    }
+
+    #[test]
+    fn a_nap_takes_the_nearest_sofa_or_comfortable_armchair_and_never_a_desk_chair_or_a_stool() {
+        let seats = life::spots_of(life::NAP, None);
+        let kinds: Vec<&str> = seats.iter().map(|c| c.item.as_str()).collect();
+        for kind in crate::rules::NAP_SEATS {
+            assert!(kinds.contains(&kind), "{kind} is a nap seat");
+        }
+        for never in [
+            "bench",
+            "garden_bench",
+            "dining_table",
+            "kitchen_island",
+            "drawing_table",
+            "editing_desk",
+            "hacker_station",
+        ] {
+            assert!(!kinds.contains(&never), "{never} is no nap seat");
+        }
+        for seat in seats {
+            let mut st = stage(quiet());
+            st.actors.get_mut(AGENT).unwrap().at = point(seat.stand);
+            let o = ask(&mut st, "j1", life::NAP, None, 0);
+            assert!(o.started, "{}", seat.id);
+            let act = st.life.running.as_ref().unwrap();
+            assert_eq!(act.copy.map(|c| c.id.as_str()), Some(seat.id.as_str()), "the nearest nap seat from {}", seat.id);
+            assert_eq!(act.variant, Some(seat.item.as_str()));
+            assert_eq!(life::anim_of(act.kind.name, act.variant), format!("nap.{}", seat.item));
+            assert!(
+                anims::get(&life::anim_of(act.kind.name, act.variant)).is_some(),
+                "{} has an animation",
+                seat.item
+            );
+        }
+    }
+
+    #[test]
+    fn a_nap_runs_its_minutes_fifteen_by_default_and_changes_no_need() {
+        for (minutes, ms) in [(None, 15 * 60_000), (Some(5), 5 * 60_000), (Some(30), 30 * 60_000)] {
+            let mut st = stage(quiet());
+            let o = ask(&mut st, "j1", life::NAP, minutes, 0);
+            assert_eq!(o.expected_end, Some(ms), "{minutes:?}");
+        }
+        let mut st = stage(quiet());
+        let mut out = Out::default();
+        st.life_set_need(2, 30.0, 0, &mut out);
+        let before = st.life_values(0);
+        let o = ask(&mut st, "j1", life::NAP, Some(5), 0);
+        assert!(o.started);
+        let events = run(&mut st, 0, 5 * 60_000 + 1_000, 1_000, Some("j1"));
+        assert_eq!(states(&events), [("nap".to_string(), LifeStatus::Done)]);
+        let after = st.life_values(5 * 60_000);
+        let decay = needs::decay_rates(&st.life.settings.decay_ms, &st.rules);
+        for n in 0..COUNT {
+            let expected = (before[n] + decay[n] * 5.0 * 60_000.0).max(0.0);
+            assert!((after[n] - expected).abs() < 1e-6, "{n}: {} vs {expected}", after[n]);
+        }
+        assert!(after[2] < before[2], "a nap does not meet the sleep need");
+    }
+
+    #[test]
+    fn a_job_during_a_nap_wakes_the_agent_within_the_quick_exit() {
+        let mut st = stage(quiet());
+        let o = ask(&mut st, "j1", life::NAP, None, 0);
+        assert!(o.started);
+        run(&mut st, 0, 60_000, 1_000, Some("j1"));
+        let act = st.life.running.clone().expect("napping");
+        assert!(matches!(act.phase, Phase::Running { .. }));
+        let id = life::anim_of(act.kind.name, act.variant);
+        let mut out = Out::default();
+        st.life_job_came("j2", 60_000, &mut out);
+        assert!(st.life.running.is_none(), "the nap is cut");
+        assert!(
+            out.events
+                .iter()
+                .any(|e| matches!(e, ServerEvent::ActivityState(a) if a.activity == "nap" && a.status == LifeStatus::Cut)),
+            "the nap is told as cut"
+        );
+        assert!(
+            out.events
+                .iter()
+                .any(|e| matches!(e, ServerEvent::AnimationStop(s) if s.animation == id && s.at == 60_000 && s.cut)),
+            "{id} stops at once"
+        );
+        assert!(
+            out.life.iter().any(|w| matches!(w, LifeWrite::Leftover { reason: "cut", .. })),
+            "an asked nap cut by a job is left unfinished, like any asked activity"
+        );
+        assert!(st.scaled(anims::cut_ms(&id, st.rules.exit_cut_ms as i64)) <= st.scaled(st.rules.exit_cut_ms as i64));
     }
 }
