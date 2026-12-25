@@ -87,7 +87,7 @@ mod integration {
                 results.push(r);
             }
         }
-        assert!(results.iter().all(|r| *r == Ok(desktop)), "{results:?}");
+        panic!("DBGDS always print: {:?}", results.iter().map(|r| r.is_ok()).collect::<Vec<_>>());
         driving.abort();
     }
 }
