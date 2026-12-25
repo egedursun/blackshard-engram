@@ -73,7 +73,8 @@
    "rugs": [{ "kind": "platform", "by": [1.8, 0] }]
   }
  },
- "anchor": { "hug": 0.75, "group": 0.32, "radius": 0.3 },
+ "anchor": { "hug": 0.75, "group": 0.32, "radius": 0.3, "stand": 0.45 },
+ "grid": { "step": 0.1, "margin": 0.5, "bucket": 1.0, "radius": 0.3, "snap": 30, "nudge": 0.2 },
  "windows": { "slot": 1.5, "court": 1.5 },
  "decor": {
   "line": 0.04,

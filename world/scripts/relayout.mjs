@@ -176,6 +176,7 @@ export function relayout(input, plan, opts = {}) {
   const groups = [];
   for (const t of loose) {
     t.fp = footprint(t.ref, A.radius);
+    t.wallHit = input.walls.some((w) => overlaps(w.box, t.box));
     const near = groups.filter((g) => g.members.some((m) => overlaps(grow(m.box, A.group / 2), grow(t.box, A.group / 2))));
     if (!near.length) groups.push({ members: [t] });
     else {
@@ -195,13 +196,40 @@ export function relayout(input, plan, opts = {}) {
     for (const m of g.members) m.anchor = a;
   }
 
-  for (const t of things) {
-    const [dx, dy] = t.owner ? delta[t.owner] : t.anchor.delta;
+  for (const d of house.doors) {
+    const [dx, dy] = delta[d.room] ?? [0, 0];
+    const side = TR_SIDE[d.side];
+    const by = side === "top" || side === "bottom" ? dx : dy;
+    d.a = r3(d.a + by);
+    d.b = r3(d.b + by);
+  }
+
+  const rooms = {};
+  for (const c of next.cells.filter((c) => c.kind === "room")) rooms[c.id] = { x: c.box[0], y: c.box[1], w: r2(c.box[2] - c.box[0]), h: r2(c.box[3] - c.box[1]) };
+  for (const c of next.cells.filter((c) => c.kind === "room" && !house.rooms[c.id])) {
+    const mid = r2(c.box[0] + (c.box[2] - c.box[0]) / 2);
+    const h = plan.shell.door / 2;
+    house.doors.push({ room: c.id, side: SIDE_TR.top, a: r2(mid - h), b: r2(mid + h) });
+    notes.added.push(`${c.id} (boş kabuk)`);
+  }
+  house.rooms = rooms;
+
+  house.walls = buildWalls(house, next, plan);
+
+  const moveThing = (t, dx, dy) => {
     if (t.kind === "item") moveItem(t.ref, dx, dy);
     else t.ref.box = shiftBox(t.ref.box, dx, dy);
-    const key = t.owner ?? `koridor:${t.anchor.how}`;
+  };
+  for (const t of things.filter((t) => t.owner)) {
+    moveThing(t, ...delta[t.owner]);
+    notes.moved[t.owner] = (notes.moved[t.owner] ?? 0) + 1;
+  }
+  placeGroups(groups, house, plan, notes);
+  for (const t of things.filter((t) => !t.owner)) {
+    moveThing(t, ...t.anchor.delta);
+    const key = `koridor:${t.anchor.how}`;
     notes.moved[key] = (notes.moved[key] ?? 0) + 1;
-    if (!t.owner) t.how = t.anchor.how;
+    t.how = t.anchor.how;
   }
 
   for (const [room, rule] of Object.entries(plan.restore ?? {})) {
@@ -233,33 +261,72 @@ export function relayout(input, plan, opts = {}) {
     notes.restoreRugs = { room, rugs: rule.rugs ?? [] };
   }
 
-  for (const d of house.doors) {
-    const [dx, dy] = delta[d.room] ?? [0, 0];
-    const side = TR_SIDE[d.side];
-    const by = side === "top" || side === "bottom" ? dx : dy;
-    d.a = r3(d.a + by);
-    d.b = r3(d.b + by);
-  }
-
-  const rooms = {};
-  for (const c of next.cells.filter((c) => c.kind === "room")) rooms[c.id] = { x: c.box[0], y: c.box[1], w: r2(c.box[2] - c.box[0]), h: r2(c.box[3] - c.box[1]) };
-  for (const c of next.cells.filter((c) => c.kind === "room" && !house.rooms[c.id])) {
-    const mid = r2(c.box[0] + (c.box[2] - c.box[0]) / 2);
-    const h = plan.shell.door / 2;
-    house.doors.push({ room: c.id, side: SIDE_TR.top, a: r2(mid - h), b: r2(mid + h) });
-    notes.added.push(`${c.id} (boş kabuk)`);
-  }
-  house.rooms = rooms;
-
   house.windows = mapWindows(input.windows, old, next, delta, plan, notes);
-  house.walls = buildWalls(house, next, plan);
 
   const decorNotes = dressCorridors(house, next, plan);
   notes.decor = decorNotes;
   notes.slots = dressSlots(house, next, plan);
 
+  notes.settled = [];
+  notes.leftovers.push(...settleStands(input, house, plan, notes.settled));
   notes.leftovers.push(...checkPlacement(input, house, things, next, plan));
   return { house, notes, next, old, things };
+}
+
+function boxGap(a, b) {
+  const dx = Math.max(a[0] - b[2], b[0] - a[2], 0);
+  const dy = Math.max(a[1] - b[3], b[1] - a[3], 0);
+  return Math.hypot(dx, dy);
+}
+
+function standBox(o, dx, dy) {
+  if (!o.stand) return null;
+  const pts = [o.stand, ...(o.alt ? [o.alt.stand] : [])];
+  return pts.map((p) => [p[0] + dx, p[1] + dy, p[0] + dx, p[1] + dy]).reduce(union);
+}
+
+function latticeSteps(d, step) {
+  const lo = Math.floor(d / step + EPS) * step;
+  const hi = Math.ceil(d / step - EPS) * step;
+  return [...new Set([r2(Math.round(d / step) * step), r2(lo), r2(hi)])].sort((a, b) => Math.abs(a - d) - Math.abs(b - d));
+}
+
+function placeGroups(groups, house, plan, notes) {
+  const A = plan.anchor;
+  const step = plan.grid.step;
+  const walls = house.walls.map((w) => w.box);
+  const placed = [];
+  const order = [...groups].sort((a, b) => a.anchor.gap - b.anchor.gap || a.box[1] - b.box[1] || a.box[0] - b.box[0]);
+  for (const g of order) {
+    const tries = [];
+    for (const oy of g.anchor.dys) for (const ox of g.anchor.options) for (const dx of latticeSteps(ox, step)) for (const dy of latticeSteps(oy, step)) tries.push([dx, dy]);
+    const ok = ([dx, dy]) => {
+      const fp = shiftBox(g.fp, dx, dy);
+      for (const m of g.members) {
+        const b = shiftBox(m.box, dx, dy);
+        const wasIn = m.wallHit;
+        if (!wasIn && walls.some((w) => overlaps(w, b))) return false;
+      }
+      for (const p of placed)
+        for (const m of g.members)
+          for (const q of p.members) {
+            const mb = shiftBox(m.box, dx, dy);
+            const qb = shiftBox(q.box, ...p.d);
+            if (boxGap(mb, qb) < Math.min(boxGap(m.box, q.box), A.stand) - 1e-6) return false;
+            for (const [s, b, s0, b0] of [[standBox(m.ref, dx, dy), qb, standBox(m.ref, 0, 0), q.box], [standBox(q.ref, ...p.d), mb, standBox(q.ref, 0, 0), m.box]]) {
+              if (!s) continue;
+              if (boxGap(s, b) < Math.min(boxGap(s0, b0), A.stand) - 1e-6) return false;
+            }
+          }
+      return true;
+    };
+    const hit = tries.find(ok);
+    if (!hit) notes.leftovers.push({ id: g.members.map((m) => m.id).join("+"), room: "koridor", why: "yer bulunamadı", at: shiftBox(g.box, ...tries[0]) });
+    const d = hit ?? tries[0];
+    g.anchor.delta = d;
+    if (hit && (Math.abs(d[0] - g.anchor.options[0]) > step || Math.abs(d[1] - g.anchor.dys[0]) > step)) g.anchor.how += " (kaydırıldı)";
+    placed.push({ members: g.members, d });
+  }
 }
 
 function anchorOf(g, old, next, delta, plan) {
@@ -277,8 +344,10 @@ function anchorOf(g, old, next, delta, plan) {
     const gl = left ? fp[0] - (left.box[2] + (left.kind === "room" ? T : 0)) : fp[0];
     const gr = right ? right.box[0] - (right.kind === "room" ? T : 0) - fp[2] : old.W - fp[2];
     const dyRow = nextRow(inRow).y0 - inRow.y0;
-    if (gl <= gr) return { how: left ? `dikey:${left.id}` : "dikey:batı", delta: [left ? delta[left.id][0] : 0, r2(dyRow)], gap: gl };
-    return { how: right ? `dikey:${right.id}` : "dikey:doğu", delta: [right ? delta[right.id][0] : r2(next.W - old.W), r2(dyRow)], gap: gr };
+    const dl = left ? delta[left.id][0] : 0;
+    const dr = right ? delta[right.id][0] : r2(next.W - old.W);
+    if (gl <= gr) return { how: left ? `dikey:${left.id}` : "dikey:batı", options: [dl, dr], dys: [r2(dyRow)], gap: gl };
+    return { how: right ? `dikey:${right.id}` : "dikey:doğu", options: [dr, dl], dys: [r2(dyRow)], gap: gr };
   }
   const above = [...old.rows].reverse().find((r) => r.y1 <= cy);
   const below = old.rows.find((r) => r.y0 >= cy);
@@ -290,6 +359,9 @@ function anchorOf(g, old, next, delta, plan) {
   let dy;
   let row;
   let how;
+  const mid = (na.y1 + nb.y0) / 2 - (above.y1 + below.y0) / 2;
+  const dyA = na.y0 - above.y0;
+  const dyB = nb.y0 - below.y0;
   if (Math.min(ga, gb) > A.hug && Math.abs(ga - gb) < A.hug) {
     dy = (na.y1 + nb.y0) / 2 - (above.y1 + below.y0) / 2;
     row = ga <= gb ? above : below;
@@ -304,28 +376,26 @@ function anchorOf(g, old, next, delta, plan) {
     how = "alt";
   }
   const span = [g.box[0], g.box[2]];
-  let best = null;
-  let bestOverlap = 0;
-  for (const c of row.cells) {
-    const o = Math.min(span[1], c.box[2] + T) - Math.max(span[0], c.box[0] - T);
-    if (o > bestOverlap) {
-      bestOverlap = o;
-      best = c;
+  const pick = (r) => {
+    let best = null;
+    let bestOverlap = 0;
+    for (const c of r.cells) {
+      const o = Math.min(span[1], c.box[2] + T) - Math.max(span[0], c.box[0] - T);
+      if (o > bestOverlap) {
+        bestOverlap = o;
+        best = c;
+      }
     }
-  }
-  let dx;
-  if (best) dx = delta[best.id][0];
-  else {
+    if (best) return { dx: delta[best.id][0], id: best.id };
     const dist = (c) => Math.max(c.box[0] - span[1], span[0] - c.box[2], 0);
-    const nearest = [...row.cells].sort((a, b) => dist(a) - dist(b))[0];
-    const west = span[0];
-    const east = old.W - span[1];
-    if (west < dist(nearest)) dx = 0;
-    else if (east < dist(nearest)) dx = next.W - old.W;
-    else dx = delta[nearest.id][0];
-    best = nearest;
-  }
-  return { how: `yatay-${how}:${best.id}`, delta: [r2(dx), r2(dy)], gap: Math.min(ga, gb) };
+    const nearest = [...r.cells].sort((a, b) => dist(a) - dist(b))[0];
+    if (span[0] < dist(nearest)) return { dx: 0, id: "batı" };
+    if (old.W - span[1] < dist(nearest)) return { dx: r2(next.W - old.W), id: "doğu" };
+    return { dx: delta[nearest.id][0], id: nearest.id };
+  };
+  const mine = pick(row);
+  const other = pick(row === above ? below : above);
+  return { how: `yatay-${how}:${mine.id}`, options: [mine.dx, other.dx], dys: [...new Set([dy, mid, row === above ? dyB : dyA].map(r2))], gap: Math.min(ga, gb) };
 }
 
 function mapWindows(windows, old, next, delta, plan, notes) {
@@ -697,6 +767,139 @@ function reach(house, next, plan) {
       }
     return false;
   };
+}
+
+function toRect(p, r) {
+  const dx = Math.max(r[0] - p[0], 0, p[0] - r[2]);
+  const dy = Math.max(r[1] - p[1], 0, p[1] - r[3]);
+  return Math.hypot(dx, dy);
+}
+
+export function pathGrid(house, plan) {
+  const G = plan.grid;
+  const boxes = [...house.walls.map((w) => w.box), ...house.items.map((i) => i.box), ...house.obstacles.map((o) => o.box)];
+  const lo = [Math.min(...boxes.map((b) => b[0])), Math.min(...boxes.map((b) => b[1]))];
+  const hi = [Math.max(...boxes.map((b) => b[2])), Math.max(...boxes.map((b) => b[3]))];
+  const step = G.step;
+  const x0 = Math.floor((lo[0] - G.margin) / step) * step;
+  const y0 = Math.floor((lo[1] - G.margin) / step) * step;
+  const cols = Math.ceil((hi[0] + G.margin - x0) / step) + 1;
+  const rows = Math.ceil((hi[1] + G.margin - y0) / step) + 1;
+  const B = G.bucket;
+  const bcols = Math.ceil((cols * step) / B) + 1;
+  const brows = Math.ceil((rows * step) / B) + 1;
+  const buckets = Array.from({ length: bcols * brows }, () => []);
+  const bucketOf = (p) => [Math.min(bcols - 1, Math.max(0, Math.floor((p[0] - x0) / B))), Math.min(brows - 1, Math.max(0, Math.floor((p[1] - y0) / B)))];
+  const reachB = G.radius + step * 2;
+  boxes.forEach((r, n) => {
+    const [i0, j0] = bucketOf([r[0] - reachB, r[1] - reachB]);
+    const [i1, j1] = bucketOf([r[2] + reachB, r[3] + reachB]);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) buckets[j * bcols + i].push(n);
+  });
+  const clearance = (p) => {
+    const [i, j] = bucketOf(p);
+    let best = Infinity;
+    for (const n of buckets[j * bcols + i]) best = Math.min(best, toRect(p, boxes[n]));
+    return best;
+  };
+  const center = (c) => [x0 + (c % cols) * step, y0 + Math.floor(c / cols) * step];
+  const segClear = (a, b) => {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const n = Math.max(1, Math.ceil(len / 0.02));
+    for (let k = 0; k <= n; k++) if (clearance([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]) < G.radius - 1e-9) return false;
+    return true;
+  };
+  const blocked = new Uint8Array(cols * rows);
+  for (let c = 0; c < cols * rows; c++) blocked[c] = clearance(center(c)) < G.radius - 1e-9 ? 1 : 0;
+  const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+  const comp = new Int32Array(cols * rows).fill(-1);
+  const sizes = [];
+  for (let s = 0; s < cols * rows; s++) {
+    if (blocked[s] || comp[s] >= 0) continue;
+    const id = sizes.length;
+    comp[s] = id;
+    const q = [s];
+    for (let h = 0; h < q.length; h++) {
+      const c = q[h];
+      const i = c % cols;
+      const j = (c - i) / cols;
+      for (const [di, dj] of DIRS) {
+        const a = i + di;
+        const b = j + dj;
+        if (a < 0 || b < 0 || a >= cols || b >= rows) continue;
+        const n = b * cols + a;
+        if (blocked[n] || comp[n] >= 0) continue;
+        if (di && dj && (blocked[j * cols + a] || blocked[b * cols + i])) continue;
+        comp[n] = id;
+        q.push(n);
+      }
+    }
+    sizes.push(q.length);
+  }
+  const main = sizes.indexOf(Math.max(...sizes));
+  const walkable = (c) => !blocked[c] && comp[c] === main;
+  const snap = (p) => {
+    const i = Math.round((p[0] - x0) / step);
+    const j = Math.round((p[1] - y0) / step);
+    const near = [];
+    for (let dj = -G.snap; dj <= G.snap; dj++)
+      for (let di = -G.snap; di <= G.snap; di++) {
+        const a = i + di;
+        const b = j + dj;
+        if (a < 0 || b < 0 || a >= cols || b >= rows) continue;
+        const c = b * cols + a;
+        if (walkable(c)) near.push([Math.hypot(p[0] - center(c)[0], p[1] - center(c)[1]), c]);
+      }
+    near.sort((u, v) => u[0] - v[0]);
+    const open = clearance(p) >= G.radius - 1e-9;
+    const hit = near.find(([, c]) => !open || segClear(p, center(c))) ?? near[0];
+    return hit ? { gap: hit[0], at: center(hit[1]) } : null;
+  };
+  return { snap, step };
+}
+
+function standPoints(house) {
+  const out = [];
+  for (const it of house.items) {
+    out.push({ it, key: "stand", walkIn: contains(it.box, it.stand) });
+    if (it.alt) out.push({ it, key: "alt", walkIn: false });
+  }
+  return out;
+}
+
+function farStands(house, plan) {
+  const g = pathGrid(house, plan);
+  const far = [];
+  for (const s of standPoints(house)) {
+    if (s.walkIn) continue;
+    const p = s.key === "alt" ? s.it.alt.stand : s.it.stand;
+    const hit = g.snap(p);
+    if (!hit || hit.gap > g.step * Math.SQRT2 + 1e-9) far.push({ ...s, p, hit });
+  }
+  return far;
+}
+
+function settleStands(input, house, plan, notes) {
+  const before = new Set(farStands(input, plan).map((s) => `${s.it.id}/${s.key}`));
+  for (let round = 0; round < 3; round++) {
+    const far = farStands(house, plan).filter((s) => !before.has(`${s.it.id}/${s.key}`));
+    if (!far.length) return [];
+    for (const s of far) {
+      if (!s.hit || s.hit.gap > plan.grid.nudge) continue;
+      const to = s.hit.at.map(r3);
+      if (s.key === "alt") {
+        if (s.it.alt.pose && s.it.alt.pose.every((v, i) => Math.abs(v - s.it.alt.stand[i]) < EPS)) s.it.alt.pose = to;
+        s.it.alt.stand = to;
+      } else {
+        if (s.it.pose.every((v, i) => Math.abs(v - s.it.stand[i]) < EPS)) s.it.pose = to;
+        s.it.stand = to;
+      }
+      notes.push(`${s.it.id}/${s.key} ${s.p.join(",")} → ${to.join(",")} (${s.hit.gap.toFixed(2)} m)`);
+    }
+  }
+  return farStands(house, plan)
+    .filter((s) => !before.has(`${s.it.id}/${s.key}`))
+    .map((s) => ({ id: s.it.id, room: s.it.room, why: `${s.key} serbest hücreden uzak`, at: s.p }));
 }
 
 function checkPlacement(input, house, things, next, plan) {
