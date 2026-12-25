@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import type { Pose } from "../character/pose";
-import { DIM, ORDER, type JointName } from "../character/rig";
+import { ARM_BULK, BELLY, DIM, ORDER, type JointName } from "../character/rig";
 import {
+  armBulk,
+  bellyOf,
   proportionsFor,
   type Ahead,
   type BodyType,
@@ -40,6 +42,15 @@ type LegPart = Pair & { name: string; against: Pair[] };
 export type Fit = { body: BodyType; build: Build; parts: Record<Side, Part[]>; legs: Record<Side, LegPart[]> };
 
 const SIDES = ["L", "R"] as const;
+
+function bellyShape(body: BodyType, build: Build, flat: boolean): Shape {
+  const b = bellyOf(body, build, flat);
+  if (!b) return { bone: "spine", c: [0, 0, 0], h: [0, 0, 0] };
+  const [, lo, hi] = BELLY.tiers[0];
+  const y0 = b.y - b.h / 2 + b.h * lo;
+  const y1 = b.y - b.h / 2 + b.h * hi;
+  return { bone: "spine", c: [0, (y0 + y1) / 2, (b.front + b.rear) / 2], h: [b.w / 2, (y1 - y0) / 2, Math.max(0, b.front - b.rear) / 2] };
+}
 
 function torso(P: Proportions): Record<string, Shape> {
   const az = (part: Ahead) => P.ahead?.[part] ?? 0;
@@ -103,11 +114,15 @@ function torso(P: Proportions): Record<string, Shape> {
   return all;
 }
 
-function arm(P: Proportions, side: Side): Record<string, Shape> {
+function arm(P: Proportions, side: Side, bulk: { w: number; d: number } | null = null): Record<string, Shape> {
   const sx = side === "L" ? 1 : -1;
   const az = (part: Ahead) => P.ahead?.[part] ?? 0;
   const out = (part: Outward) => sx * (P.out?.[part] ?? 0);
+  const fat: Shape = bulk
+    ? { bone: `upperArm.${side}`, c: [out("upperArm"), -DIM.upperArm * ARM_BULK.at, az("upperArm")], h: [bulk.w / 2, (DIM.upperArm * ARM_BULK.len) / 2, bulk.d / 2] }
+    : { bone: `upperArm.${side}`, c: [out("upperArm"), -DIM.upperArm * ARM_BULK.at, az("upperArm")], h: [P.upperArm.w / 2, (DIM.upperArm * ARM_BULK.len) / 2, P.upperArm.d / 2] };
   return {
+    bulk: fat,
     shoulder: {
       bone: `upperArm.${side}`,
       c: [out("shoulder"), -0.02, 0],
@@ -148,15 +163,16 @@ function arm(P: Proportions, side: Side): Record<string, Shape> {
 
 const AGAINST: Record<string, string[]> = {
   shoulder: ["head", "neck"],
-  upperArm: ["head", "neck", "waist", "hips", "hem", "thigh.L", "thigh.R"],
-  elbow: ["head", "neck", "chest", "waist", "hips", "hem", "thigh.L", "thigh.R", "knee.L", "knee.R"],
-  forearm: ["head", "neck", "chest", "waist", "hips", "hem", "thigh.L", "thigh.R", "knee.L", "knee.R"],
-  cuff: ["head", "neck", "chest", "waist", "hips", "hem", "thigh.L", "thigh.R", "knee.L", "knee.R", "shin.L", "shin.R"],
-  hand: ["head", "neck", "chest", "waist", "hips", "hem", "thigh.L", "thigh.R", "knee.L", "knee.R", "shin.L", "shin.R"],
-  thumb: ["head", "neck", "chest", "waist", "hips", "hem", "thigh.L", "thigh.R", "knee.L", "knee.R", "shin.L", "shin.R"],
+  bulk: ["head", "neck", "chest", "waist", "belly", "hips", "hem", "thigh.L", "thigh.R"],
+  upperArm: ["head", "neck", "waist", "belly", "hips", "hem", "thigh.L", "thigh.R"],
+  elbow: ["head", "neck", "chest", "waist", "belly", "hips", "hem", "thigh.L", "thigh.R", "knee.L", "knee.R"],
+  forearm: ["head", "neck", "chest", "waist", "belly", "hips", "hem", "thigh.L", "thigh.R", "knee.L", "knee.R"],
+  cuff: ["head", "neck", "chest", "waist", "belly", "hips", "hem", "thigh.L", "thigh.R", "knee.L", "knee.R", "shin.L", "shin.R"],
+  hand: ["head", "neck", "chest", "waist", "belly", "hips", "hem", "thigh.L", "thigh.R", "knee.L", "knee.R", "shin.L", "shin.R"],
+  thumb: ["head", "neck", "chest", "waist", "belly", "hips", "hem", "thigh.L", "thigh.R", "knee.L", "knee.R", "shin.L", "shin.R"],
 };
 
-const UPPER = new Set(["shoulder", "upperArm", "elbow"]);
+const UPPER = new Set(["shoulder", "upperArm", "bulk", "elbow"]);
 
 const LEG_AGAINST: Record<string, string[]> = {
   thigh: ["waist", "chest", "thigh", "knee", "shin", "shoe"],
@@ -168,7 +184,7 @@ const OTHER: Record<Side, Side> = { L: "R", R: "L" };
 
 const MATES = new Set(["hand", "thumb"]);
 
-const OLD = new Set(["upperArm", "elbow", "forearm", "cuff", "hand", "thumb"]);
+const OLD = new Set(["upperArm", "bulk", "elbow", "forearm", "cuff", "hand", "thumb"]);
 
 const fits = new Map<string, Fit | null>();
 
@@ -183,12 +199,15 @@ export function fitFor(body: BodyType, build: Build = "medium"): Fit | null {
   const B = proportionsFor(body, build);
   const was = torso(M);
   const now = torso(B);
+  was.belly = bellyShape(body, build, true);
+  now.belly = bellyShape(body, build, false);
   const parts = {} as Record<Side, Part[]>;
   for (const side of SIDES) {
     const am = arm(M, side);
-    const ab = arm(B, side);
+    const fat = armBulk(body, build);
+    const ab = arm(B, side, fat);
     const om = arm(M, OTHER[side]);
-    const ob = arm(B, OTHER[side]);
+    const ob = arm(B, OTHER[side], fat);
     parts[side] = Object.keys(am).map((n) => ({
       mates: MATES.has(n) ? [...MATES].map((t) => ({ bone: om[t].bone, was: om[t], now: ob[t] })) : [],
       name: n,
@@ -409,7 +428,7 @@ function slid(pose: Pose, sk: Skeleton, side: Side, by: THREE.Vector3): Pose {
   return out;
 }
 
-function bestTurn(pose: Pose, base: Skeleton, fit: Fit, side: Side): { pose: Pose; cost: number } {
+function bestTurn(pose: Pose, base: Skeleton, fit: Fit, side: Side): { pose: Pose; cost: number; turn: number } {
   const H = FIT.hold;
   const sk = fk(pose);
   const cost = (t: number) => armExcess(fk(turned(pose, sk, side, t)), base, fit, side).sum + H.lean * Math.abs(t);
@@ -435,29 +454,42 @@ function bestTurn(pose: Pose, base: Skeleton, fit: Fit, side: Side): { pose: Pos
       }
     }
   }
-  return { pose: best ? turned(pose, sk, side, best) : pose, cost: low };
+  return { pose: best ? turned(pose, sk, side, best) : pose, cost: low, turn: best };
 }
 
-function holdSide(pose: Pose, base: Skeleton, fit: Fit, side: Side, face: boolean): boolean {
+export type Hold = { turn: number; slide: [number, number, number] };
+
+export function holdSeed(pose: Pose, base: Skeleton, fit: Fit, side: Side, face: boolean): Hold | null {
   const H = FIT.hold;
   const sk = fk(pose);
   const start = armExcess(sk, base, fit, side);
-  if (start.sum <= FIT.still) return false;
+  if (start.sum <= FIT.still) return null;
   let pick = bestTurn(pose, base, fit, side);
+  let slide = new THREE.Vector3();
+  let turn = pick.turn;
   const left = armExcess(fk(pick.pose), base, fit, side);
   if (!face && left.sum > H.short && left.push.lengthSq() > 1e-12) {
     const dir = left.push.clone().normalize();
     for (let i = 1; i <= H.tries; i++) {
       const s = (H.slide * i) / H.tries;
-      const moved = slid(pose, sk, side, dir.clone().multiplyScalar(s));
-      const got = bestTurn(moved, base, fit, side);
+      const by = dir.clone().multiplyScalar(s);
+      const got = bestTurn(slid(pose, sk, side, by), base, fit, side);
       const c = got.cost + H.cost * s;
-      if (c < pick.cost) pick = { pose: got.pose, cost: c };
+      if (c < pick.cost) {
+        pick = { pose: got.pose, cost: c, turn: got.turn };
+        slide = by;
+        turn = got.turn;
+      }
     }
   }
-  if (pick.pose === pose) return false;
-  for (const j of [`upperArm.${side}`, `forearm.${side}`, `hand.${side}`] as JointName[]) pose.joints[j] = pick.pose.joints[j];
-  return true;
+  if (!turn && !slide.lengthSq()) return null;
+  const l = slide.applyQuaternion(worldQuat(sk, "chest").invert());
+  return { turn, slide: [l.x, l.y, l.z] };
+}
+
+export function holdFace(pose: Pose, side: Side): boolean {
+  const sk = fk(pose);
+  return point(sk, `hand.${side}`, -PALM).distanceTo(new THREE.Vector3(...FIT.mouth).applyMatrix4(sk.head)) < FIT.face;
 }
 
 function fitSide(
@@ -474,15 +506,7 @@ function fitSide(
   const S = point(sk, ua);
   const E = point(sk, fa);
   const P = point(sk, `hand.${side}`, -PALM);
-  if (held)
-    return holdSide(
-      pose,
-      base,
-      fit,
-      side,
-      P.distanceTo(new THREE.Vector3(...FIT.mouth).applyMatrix4(sk.head)) <
-        FIT.face,
-    );
+  if (held) return false;
   const all = needs(sk, base, side, fit, held);
   if (shared)
     for (const n of all)
@@ -606,12 +630,12 @@ function swung(pose: Pose, sk: Skeleton, side: Side, turn: number): Pose {
   return out;
 }
 
-function legSide(pose: Pose, base: Skeleton, fit: Fit, side: Side): boolean {
+export function legSeed(pose: Pose, base: Skeleton, fit: Fit, side: Side): number {
   const sk = fk(pose);
   const L = FIT.leg;
   const now = Math.max(0, legExcess(sk, base, fit, side) - L.slack);
-  if (now <= FIT.still) return false;
-  if (point(sk, `foot.${side}`).distanceTo(point(sk, `thigh.${side}`)) < 1e-4) return false;
+  if (now <= FIT.still) return 0;
+  if (point(sk, `foot.${side}`).distanceTo(point(sk, `thigh.${side}`)) < 1e-4) return 0;
   const cost = (t: number) => Math.max(0, legExcess(fk(swung(pose, sk, side, t)), base, fit, side) - L.slack) + L.lean * Math.abs(t);
   let best = 0;
   let low = now;
@@ -623,7 +647,7 @@ function legSide(pose: Pose, base: Skeleton, fit: Fit, side: Side): boolean {
       best = t;
     }
   }
-  if (best === 0) return false;
+  if (best === 0) return 0;
   let span = L.turn / L.steps;
   for (let k = 0; k < L.refine; k++) {
     span /= 2;
@@ -635,18 +659,7 @@ function legSide(pose: Pose, base: Skeleton, fit: Fit, side: Side): boolean {
       }
     }
   }
-  const out = swung(pose, sk, side, best);
-  pose.joints[`thigh.${side}`] = out.joints[`thigh.${side}`];
-  pose.joints[`foot.${side}`] = out.joints[`foot.${side}`];
-  return true;
-}
-
-export function fitLegs(pose: Pose, base: Skeleton, fit: Fit): void {
-  for (let round = 0; round < FIT.leg.rounds; round++) {
-    let moved = false;
-    for (const side of SIDES) moved = legSide(pose, base, fit, side) || moved;
-    if (!moved) break;
-  }
+  return best;
 }
 
 export function fitBody(
@@ -654,9 +667,41 @@ export function fitBody(
   fit: Fit,
   held: Partial<Record<Side, boolean>>,
 ): void {
-  const base = fk(pose);
-  fitLegs(pose, base, fit);
-  fitArms(pose, base, fit, held);
+  fitArms(pose, fk(pose), fit, held);
+}
+
+export type Bend = { L?: Hold; R?: Hold; kL?: number; kR?: number; head?: [number, number]; drape?: Record<string, number> };
+
+export function bend(pose: Pose, b: Bend, w: number): void {
+  if (w <= 0) return;
+  for (const side of SIDES) {
+    const k = b[side === "L" ? "kL" : "kR"];
+    if (!k) continue;
+    const out = swung(pose, fk(pose), side, w * k);
+    pose.joints[`thigh.${side}`] = out.joints[`thigh.${side}`];
+    pose.joints[`foot.${side}`] = out.joints[`foot.${side}`];
+  }
+  if (b.head) {
+    const h = pose.joints.head;
+    pose.joints.head = [h[0] + w * b.head[0], h[1] + w * b.head[1], h[2]];
+  }
+  for (const side of SIDES) {
+    const h = b[side];
+    if (!h) continue;
+    let out = pose;
+    if (h.slide[0] || h.slide[1] || h.slide[2]) {
+      const sk = fk(out);
+      const by = new THREE.Vector3(...h.slide).multiplyScalar(w).applyQuaternion(worldQuat(sk, "chest"));
+      out = slid(out, sk, side, by);
+    }
+    if (h.turn) out = turned(out, fk(out), side, w * h.turn);
+    for (const j of [`upperArm.${side}`, `forearm.${side}`, `hand.${side}`] as JointName[]) pose.joints[j] = out.joints[j];
+  }
+  if (b.drape) {
+    const d: Record<string, number> = {};
+    for (const [key, v] of Object.entries(b.drape)) if (v) d[key] = w * v;
+    if (Object.keys(d).length) pose.drape = d;
+  }
 }
 
 export function fitArms(

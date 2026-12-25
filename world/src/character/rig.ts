@@ -156,15 +156,15 @@ export type Rig = {
   setOpacity(o: number): void;
   setGaze?(g: [number, number]): void;
   setHang?(pitch: number, nod?: number, turn?: number): void;
-  setReach?(): void;
+  setReach?(drape?: Record<string, number>): void;
   setLids?(closed: number): void;
 };
 
 export const HANG = { max: 1.1, back: 0, follow: 0.85, twist: 0.85 };
 
-export const BELLY = { bevel: 0.028, tiers: [[1, 0, 0.62], [0.78, 0.4, 0.95]] as [number, number, number][] };
+export const BELLY = { least: 0.02, bevel: 0.028, tiers: [[1, 0, 0.62], [0.78, 0.4, 0.95]] as [number, number, number][] };
 
-export const ARM_BULK = { len: 0.62, at: 0.42, bevel: 0.026 };
+export const ARM_BULK = { len: 0.55, at: 0.5, bevel: 0.026 };
 
 export const FOLD = { blend: 0.03, least: 0.12, margin: 0.004, round: 1.2, steps: 4 };
 
@@ -350,11 +350,11 @@ export function beardShape(style: BeardStyle, B: Proportions): BeardShape {
 
 const hairCache = new Map<string, THREE.BufferGeometry>();
 
-type Fold = { fold: THREE.Group; w: number; y: [number, number]; z: [number, number] };
+type Fold = { fold: THREE.Group; key: string; w: number; y: [number, number]; z: [number, number] };
 
 type Reach = [THREE.Vector3, THREE.Vector3, number, number];
 
-function foldOf(parent: THREE.Object3D, mesh: THREE.Mesh): Fold {
+function foldOf(parent: THREE.Object3D, mesh: THREE.Mesh, key: string): Fold {
   const fold = new THREE.Group();
   fold.name = "body.hair.fold";
   parent.add(fold);
@@ -362,15 +362,30 @@ function foldOf(parent: THREE.Object3D, mesh: THREE.Mesh): Fold {
   const boxes = mesh.userData.boxes as number[][];
   const lo = (i: number) => Math.min(...boxes.map((b) => b[i]));
   const hi = (i: number) => Math.max(...boxes.map((b) => b[i + 3]));
-  return { fold, w: Math.max(-lo(0), hi(0)), y: [lo(1), hi(1)], z: [lo(2), hi(2)] };
+  return { fold, key, w: Math.max(-lo(0), hi(0)), y: [lo(1), hi(1)], z: [lo(2), hi(2)] };
 }
 
-function narrow(f: Fold, reach: Reach[]): void {
+export function foldSwing(y: [number, number], z: [number, number], t: number): { y: number; z: number } {
+  const top = y[1];
+  const mid = (z[0] + z[1]) / 2;
+  const c = Math.cos(t);
+  const s = Math.sin(t);
+  return { y: top - (top * c - mid * s), z: mid - (top * s + mid * c) };
+}
+
+function narrow(f: Fold, reach: Reach[], swing = 0): void {
   f.fold.scale.x = 1;
   f.fold.position.x = 0;
+  const at = swing ? foldSwing(f.y, f.z, swing) : null;
+  if (at || f.fold.rotation.x) {
+    f.fold.rotation.x = swing;
+    f.fold.position.y = at?.y ?? 0;
+    f.fold.position.z = at?.z ?? 0;
+  }
   const parent = f.fold.parent!;
   parent.updateWorldMatrix(true, false);
   const inv = parent.matrixWorld.clone().invert();
+  if (at) inv.premultiply(new THREE.Matrix4().makeRotationX(-swing).multiply(new THREE.Matrix4().makeTranslation(0, -at.y, -at.z)));
   let lo = -f.w;
   let hi = f.w;
   const p = new THREE.Vector3();
@@ -575,15 +590,19 @@ export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean 
     block(j.hips, pw, J.hem - J.band, 0.01, placket, 0, J.hemY + J.band / 2, (B.hips.d + J.flare) / 2 + az("hips") + HAIR.open.inset, "body.top.inner", 0.004);
   }
   const belly = bellyOf(look.body, look.build);
+  let tuck: THREE.Group | null = null;
   if (belly) {
-    const front = Math.max(B.chest.d / 2 + az("chest"), (B.hips.d + J.flare) / 2 + az("hips")) + belly.out;
-    const rear = B.waist.d / 2 + az("waist") - belly.sink;
+    const { front, rear } = belly;
+    tuck = new THREE.Group();
+    tuck.name = "body.belly.tuck";
+    tuck.position.z = rear;
+    j.spine.add(tuck);
     for (const [share, lo, hi] of BELLY.tiers) {
-      const tip = rear + (front - rear) * share;
+      const tip = (front - rear) * share;
       const y0 = belly.y - belly.h / 2 + belly.h * lo;
       const y1 = belly.y - belly.h / 2 + belly.h * hi;
-      block(j.spine, belly.w, y1 - y0, tip - rear, O.top.cropped && inner ? inner : suit, 0, (y0 + y1) / 2, (tip + rear) / 2, "body.belly", BELLY.bevel);
-      block(j.spine, pw, y1 - y0, 0.01, placket, 0, (y0 + y1) / 2, tip + HAIR.open.inset, "body.top.inner", 0.004);
+      block(tuck, belly.w, y1 - y0, tip, O.top.cropped && inner ? inner : suit, 0, (y0 + y1) / 2, tip / 2, "body.belly", BELLY.bevel);
+      block(tuck, pw, y1 - y0, 0.01, placket, 0, (y0 + y1) / 2, tip + HAIR.open.inset, "body.top.inner", 0.004);
     }
   }
   block(j.chest, B.chest.w, B.chest.h, B.chest.d, suit, 0, B.chest.y, az("chest"), "body.chest");
@@ -608,8 +627,8 @@ export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean 
   if (shape.drape.length && B.fit && O.hair.style === "long") {
     const up = new THREE.Vector3(...OFFSET.neck).add(new THREE.Vector3(...OFFSET.head)).negate();
     const flat = shape.drape.map(([x0, y0, z0, x1, y1, z1, r]): HairSlab => [x0, y0, Math.max(z0, z1 - HAIR.long.flat), x1, y1, z1, Math.min(r, HAIR.long.flat / 2 - 1e-3)]);
-    folds.push(foldOf(j.chest, hairMesh(`${key}:drape`, flat, hair, "body.hair.drape", up)));
-  } else if (shape.drape.length) folds.push(foldOf(hang, hairMesh(`${key}:drape`, shape.drape, hair, "body.hair.drape", hang.position)));
+    folds.push(foldOf(j.chest, hairMesh(`${key}:drape`, flat, hair, "body.hair.drape", up), `hair:${O.hair.style}`));
+  } else if (shape.drape.length) folds.push(foldOf(hang, hairMesh(`${key}:drape`, shape.drape, hair, "body.hair.drape", hang.position), `hair:${O.hair.style}`));
   let beardHang: THREE.Group | null = null;
   if (O.beard) {
     const whisker = O.beard.color === O.hair.color ? hair : mat(O.beard.color, 0.62);
@@ -627,7 +646,7 @@ export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean 
       chin.name = "body.beard.hang";
       chin.position.set(...beard.pivot);
       j.head.add(chin);
-      folds.push(foldOf(chin, hairMesh(`${bkey}:drape`, beard.drape, whisker, "body.beard.drape", chin.position)));
+      folds.push(foldOf(chin, hairMesh(`${bkey}:drape`, beard.drape, whisker, "body.beard.drape", chin.position), `beard:${O.beard.style}`));
       beardHang = chin;
     }
   }
@@ -710,7 +729,8 @@ export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean 
         beardHang.scale.y = Math.max(BEARD.long.least, 1 - Math.max(0, nod) * BEARD.long.tuck);
       }
     },
-    setReach() {
+    setReach(drape?: Record<string, number>) {
+      if (tuck) tuck.scale.z = Math.max(BELLY.least, 1 - (drape?.belly ?? 0));
       if (!folds.length) return;
       const reach: Reach[] = [];
       for (const side of ["L", "R"] as const) {
@@ -724,7 +744,7 @@ export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean 
         const sx = side === "L" ? 1 : -1;
         reach.push([S, E, r(B.upperArm), sx], [E, W, r(B.forearm), sx], [W, T, r(B.hand), sx]);
       }
-      for (const f of folds) narrow(f, reach);
+      for (const f of folds) narrow(f, reach, drape?.[f.key] ?? 0);
     },
     setGaze(g: [number, number]) {
       pupils.forEach((m, i) => m.position.set(pupilBase[i].x + g[0] * EYE.shiftX, pupilBase[i].y + g[1] * EYE.shiftY, pupilBase[i].z));

@@ -12,6 +12,7 @@ export type Vec3 = [number, number, number];
 export type Pose = {
   joints: Record<JointName, Vec3>;
   hips: Vec3;
+  drape?: Record<string, number>;
 };
 
 export const STRIDE = 2.0 * cycleSeconds("walk");
@@ -288,7 +289,7 @@ export function applyPose(rig: Rig, pose: Pose): void {
   rig.setGaze?.(gazeOf(pose));
   const j = pose.joints;
   rig.setHang?.(j.hips[0] + j.spine[0] + j.chest[0] + j.neck[0] + j.head[0], j.neck[0] + j.head[0], j.neck[1] + j.head[1]);
-  rig.setReach?.();
+  rig.setReach?.(pose.drape);
 }
 
 export const GAZE = { up: 0.35, side: 0.9 };

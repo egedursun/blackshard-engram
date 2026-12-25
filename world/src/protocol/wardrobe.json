@@ -902,9 +902,9 @@
   "render": {
     "arm_bulk_permille": 900,
     "belly": {
-      "drop_permille": 120,
-      "height_permille": 850,
-      "out_permille": 900,
+      "drop_permille": 100,
+      "height_permille": 800,
+      "out_permille": 500,
       "sink_permille": 150,
       "width_permille": 880
     },

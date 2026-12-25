@@ -20,6 +20,7 @@ import {
 } from "../../src/character/outfit";
 import { fitBody, fitFor } from "../../src/anim/fit";
 import { clonePose } from "../../src/anim/frame";
+import type { Curve } from "../../src/anim/bake";
 import { buildLive } from "../../src/fx/live";
 import { partsOf, type OBB } from "../obb";
 import { shrink } from "../models";
@@ -47,14 +48,14 @@ export const CLIP = {
 
 export type Variant = { name: string; look: Look; only?: RegExp };
 
-const ARMS = /^body\.(hand|thumb|cuff|forearm|elbow|upperArm)$/;
+export const ARMS = /^body\.(hand|thumb|cuff|forearm|elbow|upperArm)$/;
 
 export const PIECES: { mesh: RegExp; attach: string; soft: RegExp }[] = [
   { mesh: /^body\.hair/, attach: "head", soft: ARMS },
   { mesh: /^body\.(beard|stubble)/, attach: "head", soft: ARMS },
 ];
 
-function softPair(a: Part, b: Part): { piece: Part; arm: Part } | null {
+export function softPair(a: Part, b: Part): { piece: Part; arm: Part } | null {
   for (const p of PIECES) {
     if (p.mesh.test(a.mesh) && p.soft.test(b.mesh)) return { piece: a, arm: b };
     if (p.mesh.test(b.mesh) && p.soft.test(a.mesh)) return { piece: b, arm: a };
@@ -62,9 +63,9 @@ function softPair(a: Part, b: Part): { piece: Part; arm: Part } | null {
   return null;
 }
 
-const CORE = /^body\.(head|ear|nose|mouth|eye|brow|lash|lid)/;
+export const CORE = /^body\.(head|ear|nose|mouth|eye|brow|lash|lid)/;
 
-const HANGING = /\.drape$/;
+export const HANGING = /\.drape$/;
 
 export function pressed(
   piece: OBB,
@@ -84,7 +85,7 @@ export function pressed(
   return { d: c.d, t: 2 * radius(piece, c.n) - CLIP.through, head: false };
 }
 
-function apart(a: Part, b: Part): boolean {
+export function apart(a: Part, b: Part): boolean {
   for (const p of PIECES) {
     const x = p.mesh.test(a.mesh);
     const y = p.mesh.test(b.mesh);
@@ -98,7 +99,7 @@ function apart(a: Part, b: Part): boolean {
   return true;
 }
 
-type Part = {
+export type Part = {
   bone: string;
   mesh: string;
   obb: OBB;
@@ -108,7 +109,7 @@ type Part = {
   mine: boolean;
 };
 
-type Place = {
+export type Place = {
   pose: Pose;
   x: number;
   y: number;
@@ -121,7 +122,7 @@ type Place = {
 
 const pick = process.env.MOVES ? new Set(process.env.MOVES.split(",")) : null;
 
-const near = new Set<string>();
+export const near = new Set<string>();
 for (const [child, parent] of Object.entries(PARENT))
   if (parent) near.add(`${child}|${parent}`).add(`${parent}|${child}`);
 
@@ -161,7 +162,7 @@ export function depth(a: OBB, b: OBB): number {
   return contact(a, b)?.d ?? 0;
 }
 
-function pose(rig: Rig, at: Place, only?: RegExp, skip = false): Part[] {
+export function pose(rig: Rig, at: Place, only?: RegExp, skip = false): Part[] {
   rig.root.position.set(at.x, at.rootY, at.y);
   rig.root.rotation.y = at.heading;
   applyPose(rig, at.pose);
@@ -192,7 +193,7 @@ function pose(rig: Rig, at: Place, only?: RegExp, skip = false): Part[] {
   return out;
 }
 
-type Seen = {
+export type Seen = {
   hits: Set<string>;
   self: Map<string, { d: number; what: string }>;
   deep: Map<
@@ -202,7 +203,7 @@ type Seen = {
   inHead: Map<string, number>;
 };
 
-function seen(parts: Part[], at: Place): Seen {
+export function seen(parts: Part[], at: Place): Seen {
   const hits = new Set<string>();
   for (const p of parts.filter((x) => x.mine))
     for (const s of at.props) {
@@ -267,7 +268,7 @@ function seen(parts: Part[], at: Place): Seen {
 
 const rigs = new Map<string, Rig>();
 
-function rigOf(key: string, look: Look): Rig {
+export function rigOf(key: string, look: Look): Rig {
   let r = rigs.get(key);
   if (!r) {
     r = buildRig(look);
@@ -407,8 +408,9 @@ export function loopPlaces(
   item: string | null,
   body: BodyType,
   build: Build = "medium",
+  curves?: Map<string, Curve>,
 ): Place[] {
-  const run = runFor(m, item, { body, build, loops: 1, stop: null });
+  const run = runFor(m, item, { body, build, loops: 1, stop: null, curves });
   const live = item ? buildLive(spot(item).place) : null;
   const statics = staticSolids(
     areaOf(m, run),

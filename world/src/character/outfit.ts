@@ -41,7 +41,7 @@ export type Proportions = {
 
 export type Ahead = "chest" | "waist" | "hips" | "upperArm" | "forearm" | "thigh" | "knee" | "shin";
 
-export const BUILD_AHEAD: Record<Ahead, number> = { chest: 0.5, waist: -1, hips: 0, upperArm: 1, forearm: 1, thigh: -1, knee: 1, shin: 1 };
+export const BUILD_AHEAD: Record<Ahead, number> = { chest: 0, waist: -1, hips: 0, upperArm: 1, forearm: 1, thigh: -1, knee: 1, shin: 1 };
 
 export type Outward = "shoulder" | "upperArm" | "elbow" | "forearm" | "thigh" | "knee" | "shin";
 
@@ -162,15 +162,23 @@ export function standBack(body: BodyType, build: Build = "medium"): number {
   return Math.max(0, (wardrobe.render.stand_back_permille / 1000) * ((B.waist.w - M.waist.w) / 2 - (B.out?.shoulder ?? 0)));
 }
 
-export type Belly = { w: number; h: number; y: number; out: number; sink: number };
+export type Belly = { w: number; h: number; y: number; front: number; rear: number };
 
-export function bellyOf(body: BodyType, build: Build = "medium"): Belly | null {
+export function bellyOf(body: BodyType, build: Build = "medium", flat = false): Belly | null {
   const M = proportionsFor(body, "medium");
   const B = proportionsFor(body, build);
   const R = wardrobe.render.belly;
   const out = (R.out_permille / 1000) * (B.waist.d - M.waist.d);
   if (out <= 0) return null;
-  return { w: (R.width_permille / 1000) * B.waist.w, h: (R.height_permille / 1000) * B.waist.h, y: B.waist.y - (R.drop_permille / 1000) * B.waist.h, out, sink: (R.sink_permille / 1000) * B.waist.d };
+  const az = (q: Proportions, part: Ahead) => q.ahead?.[part] ?? 0;
+  const plane = (q: Proportions) => Math.max(q.chest.d / 2 + az(q, "chest"), (q.hips.d + q.jacket.flare) / 2 + az(q, "hips"));
+  return {
+    w: (R.width_permille / 1000) * B.waist.w,
+    h: (R.height_permille / 1000) * B.waist.h,
+    y: B.waist.y - (R.drop_permille / 1000) * B.waist.h,
+    front: flat ? plane(M) : plane(B) + out,
+    rear: B.waist.d / 2 + az(B, "waist") - (R.sink_permille / 1000) * B.waist.d,
+  };
 }
 
 export function armBulk(body: BodyType, build: Build = "medium"): { w: number; d: number } | null {

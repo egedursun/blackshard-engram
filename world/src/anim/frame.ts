@@ -4,7 +4,7 @@ import { JOINTS } from "../character/rig";
 import { aimHead, fk, NECK_SHARE, palmPoint, solveArm, solveLeg, type Side, type Skeleton } from "./ik";
 import { ISO } from "../scene/camera";
 import { angleLerp } from "./path";
-import { fitBody, type Fit } from "./fit";
+import { bend, fitBody, type Bend, type Fit } from "./fit";
 
 export const ELBOW_OUT = 0.45;
 export const ELBOW_DOWN = 1.0;
@@ -355,7 +355,7 @@ export function posture(f: Frame): Pose {
   return pose;
 }
 
-export function solve(f: Frame, fit: Fit | null = null): Solved {
+export function solve(f: Frame, fit: Fit | null = null, bent: { bend: Bend; w: number } | null = null): Solved {
   const pose = posture(f);
   const reach: Partial<Record<Side, number>> = {};
   const sides = (["L", "R"] as const).filter((s) => f.hands[s]);
@@ -371,6 +371,7 @@ export function solve(f: Frame, fit: Fit | null = null): Solved {
     }
   }
   if (fit) fitBody(pose, fit, { L: (f.hands.L?.w ?? 0) >= 0.5, R: (f.hands.R?.w ?? 0) >= 0.5 });
+  if (bent) bend(pose, bent.bend, bent.w);
   const skeleton = floorClamp(pose);
   return { x: f.x, y: f.y, heading: f.heading, pose, skeleton, reach, held: f.held, marks: f.marks, opacity: f.opacity, eyes: f.eyes ?? 0, lids: f.lids ?? 0, rootY: f.rootY ?? 0 };
 }

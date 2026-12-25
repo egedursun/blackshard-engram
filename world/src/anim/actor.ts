@@ -3,13 +3,14 @@ import type { TvView } from "../protocol/TvView";
 import { standBack, type BodyType, type Build } from "../character/outfit";
 import type { Vec3 } from "../character/pose";
 import { blend, solve, toRoot, toWorld, type Frame, type Solved } from "./frame";
-import { fitFor, type Fit } from "./fit";
+import { fitFor, type Bend, type Fit } from "./fit";
+import { BAKE, bendAt, curvesFor, type Curve } from "./bake";
 import { angleLerp, slice } from "./path";
 import { IN_PLACE } from "./ekb";
 import { handoff as handoffOf, move } from "./moves";
 import { footPlants, pathOf, pathTrack, standing, walkAlong } from "./kits/kit";
 import type { Ctx, FxState, MoveDef, Origin, Phase, Seats, Spot } from "./kits/types";
-import { playAt, playEnd, type Play } from "./play";
+import { EXIT_BLEND, playAt, playEnd, type Play } from "./play";
 import { smooth } from "./sequence";
 import { carried, carryAt, GAIT_IK, phaseMap, trapezoid, trapezoidSpeed, type Carry, type Speed } from "./gait";
 import { floorAt, nearestOf, spot } from "./spots";
@@ -248,7 +249,7 @@ function turnFeet(from: Frame, out: Frame, target: Frame, dt: number, lead: 0 | 
   return { ...out, feet };
 }
 
-export type ActorOptions = { robot?: boolean; start?: Origin; body?: BodyType; build?: Build };
+export type ActorOptions = { robot?: boolean; start?: Origin; body?: BodyType; build?: Build; curves?: Map<string, Curve> };
 
 export class Actor {
   readonly robot: boolean;
@@ -257,17 +258,44 @@ export class Actor {
   private origin: Origin;
   private fit: Fit | null = null;
   private back = 0;
+  private curves = new Map<string, Curve>();
+  private fixed: Map<string, Curve> | null;
 
   constructor(opts: ActorOptions = {}) {
     this.robot = !!opts.robot;
     this.body = opts.body ?? "male";
     this.origin = opts.start ?? { x: 0, y: 0, heading: 0 };
+    this.fixed = opts.curves ?? null;
     this.fitTo(this.body, opts.build);
   }
 
   fitTo(body: BodyType, build?: Build): void {
     this.fit = this.robot ? null : fitFor(body, build);
     this.back = this.robot ? 0 : standBack(body, build);
+    this.curves = this.robot ? new Map() : this.fixed ?? curvesFor(body, build);
+  }
+
+  private bendOf(entry: { seg: Segment; from: Frame | null }, t: number): { bend: Bend; w: number } | null {
+    const { seg, from } = entry;
+    if (seg.kind !== "play") return null;
+    const m = seg.play.move;
+    const c = this.curves.get(m.id);
+    if (!c) return null;
+    const pf = playAt(seg.play, t);
+    const ramp = (tt: number) => (m.enter >= BAKE.ramp ? smooth(Math.min(1, Math.max(0, (tt - m.enter + BAKE.ramp) / BAKE.ramp))) : m.enter > 0 ? smooth(Math.min(1, tt / m.enter)) : 1);
+    let ct = 0;
+    let w = 1;
+    if (pf.phase === "done") return null;
+    if (pf.phase === "enter") w = ramp(pf.t);
+    else if (pf.phase === "loop") ct = pf.t;
+    else {
+      const st = pf.stopped;
+      if (st?.phase === "loop") ct = st.t;
+      else w = ramp(st?.t ?? 0);
+      w *= 1 - smooth(Math.min(1, pf.k / (m.exitBlend ?? EXIT_BLEND)));
+    }
+    if (from && from.opacity >= 1 && t - seg.t0 < SEGMENT_BLEND) w *= smooth((t - seg.t0) / SEGMENT_BLEND);
+    return w > 0 ? { bend: bendAt(c, ct, m.loop), w } : null;
   }
 
   push(e: ActorEvent): void {
@@ -551,7 +579,7 @@ export class Actor {
     const { segs } = this.segments(t);
     const cur = segs[segs.length - 1];
     const f = this.frameOf(cur, t);
-    const s = solve(f, this.fit);
+    const s = solve(f, this.fit, this.bendOf(cur, t));
     if (this.robot && f.eyes === undefined) s.eyes = segs.length > 1 ? 1 : 0;
     const items: ItemFx[] = [];
     let phase: ActorFrame["phase"] = "idle";
