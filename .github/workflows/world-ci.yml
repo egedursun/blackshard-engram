@@ -130,7 +130,7 @@ jobs:
           workspaces: world/server
       - run: npm ci --no-audit --no-fund
       - name: Headless Chromium
-        run: npx playwright install --with-deps --only-shell chromium
+        run: npx playwright install --with-deps chromium
       - name: End-to-end
         run: npm run e2e
       - uses: actions/upload-artifact@v4

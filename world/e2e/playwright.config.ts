@@ -14,6 +14,7 @@ export default defineConfig({
   use: {
     ...devices["Desktop Chrome"],
     headless: true,
+    channel: "chromium",
     viewport: { width: 1600, height: 900 },
     locale: "tr-TR",
     trace: "retain-on-failure",
