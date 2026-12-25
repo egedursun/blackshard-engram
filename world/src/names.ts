@@ -43,6 +43,7 @@ export const ITEMS: Record<string, Name> = {
   samovar: { tr: "Semaver", en: "Samovar" },
   sand_stove: { tr: "Kum ocağı", en: "Hot-sand stove" },
   ice_cream_counter: { tr: "Dondurma tezgahı", en: "Gelato counter" },
+  plant_bed: { tr: "Sera yatağı", en: "Greenhouse bed" },
   plasma_core: { tr: "Plazma çekirdeği", en: "Plasma core" },
   pull_up_bar: { tr: "Barfiks barı", en: "Pull-up bar" },
   punch_bag: { tr: "Kum torbası", en: "Punching bag" },
