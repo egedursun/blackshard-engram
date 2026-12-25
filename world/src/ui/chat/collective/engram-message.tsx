@@ -51,12 +51,12 @@ export function EngramLead({ reply }: { reply: EngramReply }) {
   return reply.m.collective?.delivers ? <DeliveryChip /> : null;
 }
 
-export function EngramExtra({ reply }: { reply: EngramReply }) {
+export function EngramExtra({ reply, autoPlay = false }: { reply: EngramReply; autoPlay?: boolean }) {
   const c = reply.m.collective;
   const offer = c?.offer_id ?? null;
   return (
     <>
-      {c && <ReceivedFiles message={reply.m.message_id} files={c.files} />}
+      {c && <ReceivedFiles message={reply.m.message_id} files={c.files} autoPlay={autoPlay} />}
       {reply.chat && offer && (
         <OffersScope chat={reply.chat} loaded={reply.loaded}>
           <OfferSlot id={offer} />
