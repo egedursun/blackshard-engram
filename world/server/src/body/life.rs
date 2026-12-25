@@ -8,7 +8,7 @@ use crate::anims::{self, IDLE, POCKETS, THINK};
 use crate::layout::{house, point, Item};
 use crate::life::{self, Class, Kind, LifeSettings, CRYO_IN, CRYO_OUT, EXERCISES, SLEEP};
 use crate::needs::{self, Needs, COUNT, KEYS};
-use crate::path::{distance, length, to_segment};
+use crate::path::{along, distance, length, to_segment};
 use crate::protocol::{ActivityView, AnimationStart, LifeStatus, NeedView, NeedsView, Point, ServerEvent};
 use crate::rules::{Rules, AGENT, BEAT_REST_MS, BEAT_WEIGHTS, CAMERA_HEADING, SELF_SOURCE};
 
@@ -127,7 +127,6 @@ enum Plan {
 }
 
 const SETTLED_M: f64 = 0.35;
-const SPECK_M: f64 = 0.05;
 const SHIFTS_M: [f64; 4] = [0.0, 0.4, 0.8, 1.2];
 const TURN_MAX: f64 = 2.0 * std::f64::consts::FRAC_PI_3;
 const TRIES: usize = 4;
@@ -236,9 +235,12 @@ fn window_points() -> &'static [Point] {
     })
 }
 
+fn heading_at(path: &[Point], run: f64) -> Option<f64> {
+    super::heading_of(along(path, (run - SETTLED_M).max(0.0)), along(path, run))
+}
+
 fn last_leg(path: &[Point]) -> Option<f64> {
-    let w = path.windows(2).rev().find(|w| distance(w[0], w[1]) >= SPECK_M)?;
-    super::heading_of(w[0], w[1])
+    heading_at(path, length(path))
 }
 
 pub(crate) fn settled_heading(path: &[Point]) -> Option<f64> {
@@ -426,7 +428,10 @@ impl Stage {
         None
     }
 
-    fn face_path(&mut self, here: Point, to: Point) -> Option<(Vec<Point>, Point)> {
+    fn face_path(&mut self, here: Point, to: Point, reach: f64) -> Option<(Vec<Point>, Point)> {
+        if distance(here, to) > reach + SHIFTS_M[SHIFTS_M.len() - 1] {
+            return None;
+        }
         let grid = &house().grid;
         let natural = grid.route(here, to)?;
         let arrive = settled_heading(&natural);
@@ -492,7 +497,9 @@ impl Stage {
                     break;
                 }
                 let item = pool.swap_remove(self.life.rng.below(pool.len()));
-                let Some((path, q)) = self.face_path(here, point(item.stand)) else { continue };
+                let Some((path, q)) = self.face_path(here, point(item.stand), reach) else {
+                    continue;
+                };
                 if distance(q, here) > least && length(&path) <= reach && self.may_visit(q, Some(item), now) {
                     return Some((path, item));
                 }
@@ -513,7 +520,7 @@ impl Stage {
                 break;
             }
             let to = spots.swap_remove(self.life.rng.below(spots.len()));
-            if let Some((path, q)) = self.face_path(here, to) {
+            if let Some((path, q)) = self.face_path(here, to, reach) {
                 if near_window(q, &self.rules) && length(&path) <= reach && self.may_visit(q, None, now) {
                     return Some(path);
                 }
@@ -528,6 +535,9 @@ impl Stage {
             .filter(|c| self.may_visit(point(c.stand), Some(c), now))
             .collect();
         let stands: Vec<Point> = copies.iter().map(|c| point(c.stand)).collect();
+        if stands.iter().all(|p| distance(*p, here) > reach) {
+            return None;
+        }
         let (k, path) = house().grid.nearest(here, &stands)?;
         (length(&path) <= reach).then_some((copies[k], path))
     }
@@ -2380,15 +2390,43 @@ mod tests {
     }
 
     fn turns(path: &[Point]) -> f64 {
-        let mut pts: Vec<Point> = Vec::new();
-        for p in path {
-            if pts.last().is_none_or(|q| distance(*q, *p) >= SPECK_M) {
-                pts.push(*p);
-            }
+        let mut run = 0.0;
+        let mut reads = Vec::new();
+        for w in path.windows(2) {
+            run += distance(w[0], w[1]);
+            reads.extend(heading_at(path, run));
         }
-        pts.windows(3)
-            .filter_map(|w| Some(wrap(super::super::heading_of(w[1], w[2])? - super::super::heading_of(w[0], w[1])?).abs()))
-            .fold(0.0, f64::max)
+        reads.windows(2).map(|w| wrap(w[1] - w[0]).abs()).fold(0.0, f64::max)
+    }
+
+    #[test]
+    fn a_route_ending_on_a_short_kink_arrives_along_its_last_metres_and_a_real_turn_back_still_counts() {
+        let (from, corner) = (Point { x: 1.0, y: 1.0 }, Point { x: 1.0, y: 3.0 });
+        let kink = [from, corner, shift(corner, 159f64.to_radians(), 0.058)];
+        let tail = super::super::heading_of(kink[1], kink[2]).unwrap();
+        assert!(wrap(tail).abs() > 150f64.to_radians(), "the fixture ends on a 159 deg kink");
+        let arrive = last_leg(&kink).expect("a long route has an arrival heading");
+        let screen = super::super::heading_of(along(&kink, length(&kink) - SETTLED_M), kink[2]).unwrap();
+        assert!(
+            wrap(arrive).abs() < 10f64.to_radians(),
+            "the kink turned the arrival to {:.0} deg",
+            arrive.to_degrees()
+        );
+        assert!(wrap(arrive - screen).abs() < 1e-9, "the arrival is the heading the screen shows");
+        assert!(
+            turns(&kink) < 10f64.to_radians(),
+            "the kink reads as a {:.0} deg corner",
+            turns(&kink).to_degrees()
+        );
+        let back = [from, corner, Point { x: 1.0, y: 2.8 }];
+        assert!(turns(&back) > 170f64.to_radians(), "a walk that comes back 20 cm still turns back");
+        assert!(last_leg(&back).is_some_and(|h| wrap(h - std::f64::consts::PI).abs() < 1e-9));
+        let near = [from, Point { x: 1.1, y: 1.1 }];
+        assert!(
+            last_leg(&near).is_some_and(|h| wrap(h - std::f64::consts::FRAC_PI_4).abs() < 1e-9),
+            "a short walk reads end to end"
+        );
+        assert_eq!(last_leg(&[from]), None);
     }
 
     struct Hour {
