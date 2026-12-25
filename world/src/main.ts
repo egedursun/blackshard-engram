@@ -438,6 +438,7 @@ function render(): void {
     world.frameMarks({ quaternion: stage.camera.quaternion, perPx: (stage.camera.right - stage.camera.left) / stage.camera.zoom / (canvas.clientWidth || window.innerWidth) });
     show(hud, `${demoLabel(lead?.move ?? "idle", lead?.phase ?? "idle")}\n${hint()}`);
     items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
+    stationScene.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
     screen.set(director.show(lead?.items ?? null, time, tvLang, null) ?? tvStill);
     stepScreen(time);
     const ghostKey = [...ghosts.keys()].join(",");
@@ -482,6 +483,7 @@ function render(): void {
     world.frameMarks({ quaternion: stage.camera.quaternion, perPx: (stage.camera.right - stage.camera.left) / stage.camera.zoom / (canvas.clientWidth || window.innerWidth) });
     show(hud, `${demoLabel(demo.label, lead?.phase ?? "idle")}\n${hint()}`);
     items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
+    stationScene.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
     screen.set(director.show(lead?.items ?? null, time, tvLang, tvDemo) ?? tvStill);
     stepScreen(time);
     stage.renderer.render(stage.scene, stage.camera);
@@ -526,6 +528,7 @@ function render(): void {
   }
   show(hud, `${label(state)}\n${hint()}`);
   items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
+    stationScene.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
   stepScreen(time);
   stage.renderer.render(stage.scene, stage.camera);
   frameCount(state.phase);

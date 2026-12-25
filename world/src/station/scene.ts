@@ -13,7 +13,9 @@ import { STATION_TONES as T } from "./theme";
 type P = { x: number; y: number };
 
 const std = (color: string, roughness = 0.6, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness: 0, ...extra });
-const glowing = (color: string, intensity: number) => std(color, 0.4, { emissive: new THREE.Color(color), emissiveIntensity: intensity });
+const glowing = (color: string, intensity: number = STATION.finish.glow) => std(color, 0.4, { emissive: new THREE.Color(color), emissiveIntensity: intensity });
+const matte = (color: string) => std(color, STATION.finish.matte);
+const metallic = (color: string) => std(color, STATION.finish.rough, { metalness: STATION.finish.metal });
 
 export type StationScene = {
   group: THREE.Group;
@@ -21,6 +23,7 @@ export type StationScene = {
   doorOpen(): number[];
   moving(seen: (s: THREE.Sphere) => boolean): boolean;
   service(): { id: string; phase: string; placed: string | null }[];
+  setDetail(on: boolean): void;
 };
 
 function hashed(i: number, j: number): number {
@@ -80,15 +83,17 @@ function paving(plazas: Box[], strips: Box[]): { box: Box; color: THREE.Color }[
   return out;
 }
 
-function tileMesh(name: string, list: { box: Box; color: THREE.Color; lift?: number }[], top: number, gap: number, roughness: number): THREE.InstancedMesh {
-  const geo = new THREE.BoxGeometry(1, top, 1);
-  geo.translate(0, top / 2, 0);
+type Tile = { box: Box; color: THREE.Color; lift?: number; top: number; gap: number };
+
+function tileMesh(name: string, list: Tile[], roughness: number): THREE.InstancedMesh {
+  const geo = new THREE.BoxGeometry(1, 1, 1);
+  geo.translate(0, 0.5, 0);
   const mesh = new THREE.InstancedMesh(geo, std("#ffffff", roughness), Math.max(1, list.length));
   mesh.name = name;
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   list.forEach((t, k) => {
-    m4.compose(new THREE.Vector3((t.box[0] + t.box[2]) / 2, t.lift ?? 0, (t.box[1] + t.box[3]) / 2), q, new THREE.Vector3(Math.max(t.box[2] - t.box[0] - gap, 0.005), 1, Math.max(t.box[3] - t.box[1] - gap, 0.005)));
+    m4.compose(new THREE.Vector3((t.box[0] + t.box[2]) / 2, t.lift ?? 0, (t.box[1] + t.box[3]) / 2), q, new THREE.Vector3(Math.max(t.box[2] - t.box[0] - t.gap, 0.005), t.top, Math.max(t.box[3] - t.box[1] - t.gap, 0.005)));
     mesh.setMatrixAt(k, m4);
     mesh.setColorAt(k, t.color);
   });
@@ -303,10 +308,10 @@ export function buildStation(options: { reducedMotion?: boolean } = {}): Station
   const kit = new Kit();
   const S = STATION;
 
-  const deckMat = std(T.deck, 0.7);
-  const deckSide = std(T.deckSide, 0.55);
-  const edgeMat = std(T.deckEdge, 0.6);
-  const hullGlow = glowing(T.hullLight, 1.4);
+  const deckMat = matte(T.deck);
+  const deckSide = matte(T.deckSide);
+  const edgeMat = matte(T.deckEdge);
+  const hullGlow = glowing(T.hullLight);
   for (const d of station.deck) {
     kit.box(deckSide, d, -S.deck.depth, S.deck.top - 0.01);
     kit.box(deckMat, d, S.deck.top - 0.01, S.deck.top);
@@ -322,13 +327,13 @@ export function buildStation(options: { reducedMotion?: boolean } = {}): Station
   for (let x = xW + S.deck.panel; x < hull[2] - 0.2; x += S.deck.panel) kit.box(deckMat, [x - S.deck.seam / 2, yN - 0.004, x + S.deck.seam / 2, yN + 0.01], -1.2, -0.7);
   for (let z = yN + S.deck.panel; z < hull[3] - 0.2; z += S.deck.panel) kit.box(deckMat, [xW - 0.004, z - S.deck.seam / 2, xW + 0.01, z + S.deck.seam / 2], -1.2, -0.7);
 
-  const farMats = { post: std(T.rib, 0.35, { metalness: 0.2 }), base: std(T.deckSide, 0.5), rail: std(T.rib, 0.35, { metalness: 0.2 }), glow: glowing(T.hullLight, 1.2), glass: new THREE.MeshPhysicalMaterial({ color: T.glass, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide }) };
-  const nearMats = { cut: std(STRUCTURE.cut, 0.9), strip: glowing(STRUCTURE.strip, 1.1) };
+  const farMats = { post: metallic(T.rib), base: matte(T.deckSide), rail: metallic(T.rib), glow: glowing(T.hullLight), glass: new THREE.MeshPhysicalMaterial({ color: T.glass, roughness: 0.05, metalness: 0, transparent: true, opacity: STATION.finish.glass, depthWrite: false, side: THREE.DoubleSide }) };
+  const nearMats = { cut: matte(STRUCTURE.cut), strip: glowing(STRUCTURE.strip) };
   const bridgeGlass = farMats.glass;
-  const facade = std(T.kafe.facade, 0.8);
-  const facadeTrim = std(T.kafe.facadeTrim, 0.6);
+  const facade = matte(T.kafe.facade);
+  const facadeTrim = matte(T.kafe.facadeTrim);
   const glazing = farMats.glass;
-  const signGlow = glowing(T.kafe.backlight, 1.4);
+  const signGlow = glowing(T.kafe.backlight);
   for (const w of station.walls) {
     if (w.kind === "far") far(kit, w, farMats);
     else if (w.kind === "near") near(kit, w, nearMats);
@@ -341,20 +346,20 @@ export function buildStation(options: { reducedMotion?: boolean } = {}): Station
     }
   }
   lintels(kit, station.walls, { facade, trim: facadeTrim });
-  const canopyPale = std(T.kafe.linen, 0.85);
+  const canopyPale = matte(T.kafe.linen);
   const canopyKit = new Kit();
   const canopyBoxes: Box[] = [];
   for (const f of station.features) {
     if (f.kind === "awning") {
-      awning(canopyKit, f.box, std((T.kafe as unknown as Record<string, string>)[f.name] ?? T.kafe.awningA, 0.85), canopyPale, std(T.kafe.facadeTrim, 0.85));
+      awning(canopyKit, f.box, matte((T.kafe as unknown as Record<string, string>)[f.name] ?? T.kafe.awningA), canopyPale, matte(T.kafe.facadeTrim));
       canopyBoxes.push(f.box);
-    } else if (f.kind === "lights") strand(kit, f.box, { cord: std(T.kafe.metal, 0.5), bulb: glowing(T.kafe.candle, 1.4) });
+    } else if (f.kind === "lights") strand(kit, f.box, { cord: matte(T.kafe.metal), bulb: glowing(T.kafe.candle) });
   }
 
   const br = station.airlock.bridge;
   const B = S.bridge;
   kit.box(deckSide, [br[0] - 0.12, br[1], br[2] + 0.12, br[3]], -0.42, -B.deck);
-  kit.box(std(T.paving, 0.6), [br[0], br[1], br[2], br[3]], -B.deck, 0.004);
+  kit.box(matte(T.paving), [br[0], br[1], br[2], br[3]], -B.deck, 0.004);
   kit.box(hullGlow, [br[2] + 0.1, br[1], br[2] + 0.12, br[3]], -0.3, -0.27);
   kit.box(hullGlow, [br[0] - 0.12, br[1], br[0] - 0.1, br[3]], -0.3, -0.27);
   const ribs = Math.max(2, Math.round((br[3] - br[1]) / B.ribs));
@@ -372,11 +377,11 @@ export function buildStation(options: { reducedMotion?: boolean } = {}): Station
 
   const A = S.airlock;
   const door = station.airlock.door;
-  const frameMat = std(STRUCTURE.frame, 0.35, { metalness: 0.2 });
-  const doorGlow = glowing(T.hullLight, 1.1);
+  const frameMat = metallic(STRUCTURE.frame);
+  const doorGlow = glowing(T.hullLight);
   kit.bevel(frameMat, [door[0] - A.frame, door[1] - 0.04, door[0], door[3] + 0.04], 0, A.head, 0.01);
   kit.bevel(frameMat, [door[2], door[1] - 0.04, door[2] + A.frame, door[3] + 0.04], 0, A.head, 0.01);
-  kit.bevel(std(STRUCTURE.wall, 0.82), [door[0] - A.frame, door[1], door[2] + A.frame, door[3]], A.head, A.lintel, 0.01);
+  kit.bevel(matte(STRUCTURE.wall), [door[0] - A.frame, door[1], door[2] + A.frame, door[3]], A.head, A.lintel, 0.01);
   kit.bevel(frameMat, [door[0] - A.frame, door[1] - 0.05, door[2] + A.frame, door[3] + 0.05], A.head - 0.08, A.head, 0.01);
   kit.box(doorGlow, [door[0], door[1] - 0.055, door[2], door[1] - 0.045], A.head - 0.06, A.head - 0.03);
   const gateY = br[1];
@@ -385,16 +390,16 @@ export function buildStation(options: { reducedMotion?: boolean } = {}): Station
   kit.bevel(frameMat, [br[0] - 0.14, gateY - 0.09, br[2] + 0.14, gateY + 0.09], A.head - 0.1, A.head, 0.01);
   kit.box(doorGlow, [br[0], gateY + 0.09, br[2], gateY + 0.1], A.head - 0.07, A.head - 0.04);
 
-  const ribMat = std(T.rib, 0.3, { metalness: 0.25 });
-  const ribDeep = std(T.ribDeep, 0.45, { metalness: 0.2 });
+  const ribMat = metallic(T.rib);
+  const ribDeep = metallic(T.ribDeep);
   const paneGlass = farMats.glass;
-  const roofGlass = new THREE.MeshPhysicalMaterial({ color: T.glass, roughness: 0.08, metalness: 0, transparent: true, opacity: STATION.pavilion.roofGlass, depthWrite: false, side: THREE.DoubleSide });
+  const roofGlass = farMats.glass;
   for (const v of station.venues) if (v.kind === "pavilion") pavilion(kit, v, { rib: ribMat, ribDeep, glass: paneGlass, roof: roofGlass });
 
 
   const P = S.paving;
   const paved = paving([...station.plazas], [...station.paving].sort((p, q) => Math.max(q[2] - q[0], q[3] - q[1]) - Math.max(p[2] - p[0], p[3] - p[1])));
-  const jointMat = std(T.joint, 0.9);
+  const jointMat = matte(T.joint);
   for (const p of [...station.paving, ...station.plazas]) kit.box(jointMat, p, S.deck.top, P.top * 0.4);
   for (const m of kit.meshes("station")) group.add(m);
   const inlay: { box: Box; color: THREE.Color }[] = [];
@@ -430,7 +435,7 @@ export function buildStation(options: { reducedMotion?: boolean } = {}): Station
     const c = T.kafe.floor[f.name as keyof typeof T.kafe.floor] ?? T.kafe.floor.kafe;
     for (const t of tiles([f.box], 0.6)) patterned.push({ box: t.box, color: shade(c, (t.i + t.j) % 2 ? 0.03 : -0.02), lift: S.plaza.inlay });
   }
-  group.add(tileMesh("station.paving", [...paved, ...inlay.map((t) => ({ ...t, lift: S.plaza.inlay })), ...patterned], P.top, P.gap, 0.62));
+  const stone: Tile[] = [...paved, ...inlay.map((t) => ({ ...t, lift: S.plaza.inlay })), ...patterned].map((t) => ({ ...t, top: P.top, gap: P.gap }));
 
   const grounds: { box: Box; color: THREE.Color }[] = [];
   const groundTile: Record<string, { tile: number; a: string; b: string; vary: number }> = {
@@ -444,7 +449,7 @@ export function buildStation(options: { reducedMotion?: boolean } = {}): Station
     const kind = v.id === "kamp" ? { ...g, a: T.forest, b: T.forestNeedle } : g;
     for (const t of tiles([v.box], kind.tile)) grounds.push({ box: t.box, color: shade(hashed(t.i * 3, t.j * 7) < 0.5 ? kind.a : kind.b, (hashed(t.i, t.j) - 0.5) * kind.vary) });
   }
-  group.add(tileMesh("station.ground", grounds, S.ground.top, 0.004, 0.92));
+  group.add(tileMesh("station.floor", [...stone, ...grounds.map((t) => ({ ...t, top: S.ground.top, gap: S.ground.gap }))], STATION.finish.tile));
 
   const leafMat = new THREE.MeshPhysicalMaterial({ color: T.glass, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.38, depthWrite: false });
   const leafFrame = std(STRUCTURE.frame, 0.35, { metalness: 0.25 });
@@ -552,6 +557,9 @@ export function buildStation(options: { reducedMotion?: boolean } = {}): Station
       fading = fadeCanopies(dt, actors);
     },
     doorOpen: () => [...open],
+    setDetail: (on) => {
+      service.group.visible = on;
+    },
     moving: (seen) => fading || service.busy() || doors.some((d, k) => moving[k] && seen(new THREE.Sphere(new THREE.Vector3(d.center.x, 1.2, d.center.y), 1.6))),
     service: () => service.probe(),
   };
