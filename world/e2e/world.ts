@@ -19,6 +19,8 @@ export type TurnSpec = {
   image?: string;
   run?: { run_id: string; wait?: boolean; robots: { title: string; tools?: Tool[]; report?: string; tell?: string; hold?: string }[] };
   ignore_stop?: boolean;
+  stream_chars?: number;
+  stream_ms?: number;
 };
 
 export type WorldNow = {
