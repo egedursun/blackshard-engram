@@ -31,7 +31,7 @@ export function SeasonChip({ date, time, season, part, lang, seasonName, partNam
   const SeasonIcon = SEASON_ICON[season];
   const PartIcon = PART_ICON[part];
   return (
-    <Tip content={full} align="start">
+    <Tip content={full} align="end" className="max-w-full min-w-0">
       <section data-season-chip={season} data-part={part} tabIndex={0} aria-label={full} className={cn("pointer-events-auto inline-flex items-center gap-2.5 rounded-2xl bg-card/85 py-2 pr-3.5 pl-2 shadow-[0_24px_48px_-24px_rgb(0_0_0/0.9)] ring-1 ring-inset ring-border/80 backdrop-blur-xl outline-none [background-image:linear-gradient(180deg,rgb(255_255_255/0.05),transparent_60%)] focus-visible:ring-2 focus-visible:ring-ring", "animate-result-in motion-reduce:animate-none", className)}>
         <span className={cn("grid size-8 shrink-0 place-items-center rounded-xl ring-1 ring-inset", SEASON_TONE[season])}>
           <SeasonIcon className="size-4" aria-hidden="true" />
