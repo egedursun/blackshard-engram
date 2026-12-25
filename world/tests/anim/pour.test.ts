@@ -32,7 +32,7 @@ function teaGlass(_s: Spot, af: ActorFrame): Opening {
 }
 
 const POURS: PourSpec[] = [
-  { move: "wine", vessel: /^bottle$/, mouth: [0, CORE_PROPS.bottle.mouth, 0], into: (s) => ({ at: at(s.model(WINE_GLASS.x, WINE_COUNTER + 0.03 + W.stem + W.bowl, WINE_GLASS.z)), r: W.rim }), stream: "fx.wine.stream" },
+  { move: "wine", vessel: /^bottle_open$/, sealed: /^bottle$/, mouth: [0, CORE_PROPS.bottle.mouth, 0], into: (s) => ({ at: at(s.model(WINE_GLASS.x, WINE_COUNTER + 0.03 + W.stem + W.bowl, WINE_GLASS.z)), r: W.rim }), stream: "fx.wine.stream" },
   { move: "tea", vessel: /^demlik$/, mouth: TEA.potTip, into: teaGlass, stream: "fx.tea.stream" },
   { move: "turkish_coffee", vessel: /^cezve$/, mouth: COFFEE_T.lip, into: (s) => ({ at: at(s.model(Q.cup[0], top + 0.01 + cup.h, Q.cup[1])), r: cup.r }), stream: "fx.cezve.stream" },
   { move: "planter", vessel: /^watering_can$/, mouth: CAN.spout, into: (s) => ({ at: at(s.model(0, PLANTER_HEIGHT, 0)), r: 0, box: { hw: s.place.w / 2 - 0.03, hd: s.place.d / 2 - 0.03 } }) },
