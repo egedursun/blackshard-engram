@@ -3,4 +3,4 @@ import type { AlertsPatch } from "./AlertsPatch";
 import type { Effort } from "./Effort";
 import type { Language } from "./Language";
 
-export type PreferencesPatch = { sound?: boolean, language?: Language | null, alerts?: AlertsPatch, effort?: Effort | null, };
+export type PreferencesPatch = { sound?: boolean, language?: Language | null, alerts?: AlertsPatch, effort?: Effort | null, auto_speak?: boolean, };

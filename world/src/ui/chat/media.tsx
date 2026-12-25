@@ -323,7 +323,7 @@ export function DrawingCard({ id, url, name, size }: { id: string; url: string; 
 
 let playing: HTMLMediaElement | null = null;
 
-function exclusive(el: HTMLMediaElement): void {
+export function exclusive(el: HTMLMediaElement): void {
   if (playing && playing !== el) playing.pause();
   playing = el;
 }

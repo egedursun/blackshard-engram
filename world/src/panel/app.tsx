@@ -19,6 +19,7 @@ import { ControllerContext, useController, usePanel, useTr } from "./hooks";
 import { Login, NoConnections } from "./login";
 import { Offline } from "./offline";
 import { useSounds } from "./sound";
+import { useAutoSpeak } from "./voice";
 import { ShortcutSheet } from "./help";
 import { HELP_EVENT, INFO_EVENT, SHOW_LIST_EVENT, useShortcuts } from "./shortcuts";
 import type { InfoTab } from "./info-copy";
@@ -245,6 +246,7 @@ function Title() {
 
 export function PanelApp({ controller, presence }: { controller: PanelController; presence?: PresenceStore }) {
   useSounds(controller);
+  useAutoSpeak(controller);
   const [help, setHelp] = useState(false);
   const openHelp = useCallback(() => setHelp(true), []);
   useShortcuts(controller, openHelp);

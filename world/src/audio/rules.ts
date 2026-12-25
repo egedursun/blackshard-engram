@@ -27,6 +27,7 @@ export const OCCLUSION = {
 };
 
 export const VOICE = {
+  anchor: "agent",
   floor: 0.35,
   cutoff: 1800,
 };
