@@ -4,6 +4,7 @@ import { room } from "../layout";
 import { ISO } from "./camera";
 import { useSmoothShadows } from "./shadows";
 import { spaceBackground } from "./stars";
+import type { LightState } from "./daylight";
 import { LIGHTS, QUALITY, QUALITY_PRESETS, RENDER, RIM_OFFSET as RIM, type Quality } from "./theme";
 
 export const ISO_DIRECTION = ISO;
@@ -21,6 +22,7 @@ export type Stage = {
   scene: THREE.Scene;
   camera: THREE.OrthographicCamera;
   key: THREE.DirectionalLight;
+  setLight(state: LightState): void;
   resize(): void;
   aspect(): number;
   frameWidth(target: THREE.Vector3, width: number): void;
@@ -96,13 +98,24 @@ export function buildStage(canvas: HTMLCanvasElement, quality: Quality = QUALITY
 
   const aspect = () => (canvas.clientWidth || window.innerWidth) / (canvas.clientHeight || window.innerHeight);
   let shadowSpan = -1;
+  const keyAt = KEY_OFFSET.clone();
+  const fillAt = FILL_OFFSET.clone();
+  const rimAt = RIM_OFFSET.clone();
+  const seen = target0();
+  const setLight = (s: LightState) => {
+    applyLight({ hemi, key, fill, rim, scene, renderer }, s, { key: keyAt, fill: fillAt, rim: rimAt });
+    if (seen.ok) light(seen.target, seen.height);
+  };
   const light = (target: THREE.Vector3, viewHeight: number) => {
+    seen.ok = true;
+    seen.target.copy(target);
+    seen.height = viewHeight;
     const span = Math.min(Math.max(viewHeight * aspect() * 0.62, SHADOW_MIN), SHADOW_MAX);
-    key.position.copy(target).add(KEY_OFFSET);
+    key.position.copy(target).add(keyAt);
     key.target.position.copy(target);
-    fill.position.copy(target).add(FILL_OFFSET);
+    fill.position.copy(target).add(fillAt);
     fill.target.position.copy(target);
-    rim.position.copy(target).add(RIM_OFFSET);
+    rim.position.copy(target).add(rimAt);
     rim.target.position.copy(target);
     if (Math.abs(span - shadowSpan) > 0.25) {
       shadowSpan = span;
@@ -130,6 +143,7 @@ export function buildStage(canvas: HTMLCanvasElement, quality: Quality = QUALITY
     scene,
     camera,
     key,
+    setLight,
     resize,
     aspect,
     frame,
@@ -137,4 +151,37 @@ export function buildStage(canvas: HTMLCanvasElement, quality: Quality = QUALITY
       frame(target, width / aspect());
     },
   };
+}
+
+export type LightRig = {
+  hemi: THREE.HemisphereLight;
+  key: THREE.DirectionalLight;
+  fill: THREE.DirectionalLight;
+  rim: THREE.DirectionalLight;
+  scene: THREE.Scene;
+  renderer: { toneMappingExposure: number };
+};
+
+const UP = new THREE.Vector3(0, 1, 0);
+
+export function applyLight(rig: LightRig, s: LightState, at: { key: THREE.Vector3; fill: THREE.Vector3; rim: THREE.Vector3 }): void {
+  rig.hemi.color.copy(s.hemiSky);
+  rig.hemi.groundColor.copy(s.hemiGround);
+  rig.hemi.intensity = s.hemi;
+  rig.key.color.copy(s.key);
+  rig.key.intensity = s.keyIntensity;
+  rig.fill.color.copy(s.fill);
+  rig.fill.intensity = s.fillIntensity;
+  rig.rim.color.copy(s.rim);
+  rig.rim.intensity = s.rimIntensity;
+  rig.scene.environmentIntensity = s.environment;
+  rig.renderer.toneMappingExposure = s.exposure;
+  at.key.copy(KEY_OFFSET).applyAxisAngle(UP, s.keyTurn);
+  at.key.y *= s.keyLow;
+  at.fill.copy(FILL_OFFSET).applyAxisAngle(UP, s.keyTurn);
+  at.rim.copy(RIM_OFFSET).applyAxisAngle(UP, s.keyTurn);
+}
+
+function target0(): { ok: boolean; target: THREE.Vector3; height: number } {
+  return { ok: false, target: new THREE.Vector3(), height: ROOM_VIEW_HEIGHT };
 }

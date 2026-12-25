@@ -308,6 +308,8 @@ export type Building = {
   update(time: number, dt: number, actors: Point[]): void;
   doorOpen(): number[];
   moving(seen: Seen): boolean;
+  lamps: { x: number; z: number }[];
+  fill: THREE.Material;
 };
 
 export function roomLines(): { room: string; box: Box }[] {
@@ -491,6 +493,7 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
   const tops = new Collector();
   const flat = new Collector();
   const glow = new Collector();
+  const lamps: { x: number; z: number }[] = [];
   const clear = new Collector();
 
   const hw = hull[2] - hull[0];
@@ -725,6 +728,7 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
       solid.bevel(frameMat, housing, SCONCE.y, SCONCE.y + SCONCE.h, 0.008);
       const lens: Box = along ? [a - SCONCE.w * 0.45, face + d + SCONCE.depth, a + SCONCE.w * 0.45, face + d + SCONCE.depth + 0.004] : [face + d + SCONCE.depth, a - SCONCE.w * 0.45, face + d + SCONCE.depth + 0.004, a + SCONCE.w * 0.45];
       glow.box(sconceMat(room), lens, SCONCE.y + 0.03, SCONCE.y + SCONCE.h - 0.03);
+      lamps.push({ x: at.x, z: at.y });
     }
     const mid3 = along ? (wall.box[1] + wall.box[3]) / 2 : (wall.box[0] + wall.box[2]) / 2;
     for (const o of open) {
@@ -879,6 +883,8 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
     group,
     space,
     exterior,
+    lamps,
+    fill: materialClass(sideWallMat) ?? sideWallMat,
     update(time, dt, actors) {
       ticked = time !== clock;
       clock = time;
