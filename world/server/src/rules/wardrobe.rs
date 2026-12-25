@@ -355,7 +355,7 @@ pub const HAIR_STYLES: [Style; 7] = [
         id: BALD,
         tr: "kel",
         en: "bald",
-        modelled: false,
+        modelled: true,
     },
     Style {
         id: "short",
@@ -385,13 +385,13 @@ pub const HAIR_STYLES: [Style; 7] = [
         id: "bun",
         tr: "topuz",
         en: "bun",
-        modelled: false,
+        modelled: true,
     },
     Style {
         id: "afro",
         tr: "afro",
         en: "afro",
-        modelled: false,
+        modelled: true,
     },
 ];
 
@@ -406,43 +406,43 @@ pub const BEARDS: [Style; 8] = [
         id: "stubble",
         tr: "kirli sakal",
         en: "stubble",
-        modelled: false,
+        modelled: true,
     },
     Style {
         id: "moustache",
         tr: "bıyık",
         en: "moustache",
-        modelled: false,
+        modelled: true,
     },
     Style {
         id: "thick_moustache",
         tr: "kalın bıyık",
         en: "thick moustache",
-        modelled: false,
+        modelled: true,
     },
     Style {
         id: "goatee",
         tr: "keçi sakalı",
         en: "goatee",
-        modelled: false,
+        modelled: true,
     },
     Style {
         id: "sideburns",
         tr: "favori",
         en: "sideburns",
-        modelled: false,
+        modelled: true,
     },
     Style {
         id: "short_beard",
         tr: "kısa sakal",
         en: "short beard",
-        modelled: false,
+        modelled: true,
     },
     Style {
         id: "long_beard",
         tr: "uzun sakal",
         en: "long beard",
-        modelled: false,
+        modelled: true,
     },
 ];
 
@@ -548,15 +548,15 @@ pub const SLIM: [Delta; 9] = [
 ];
 
 pub const LARGE: [Delta; 9] = [
-    delta("neck", 1.12, 1.12),
-    delta("chest", 1.12, 1.16),
-    delta("waist", 1.2, 1.24),
-    delta("hips", 1.12, 1.14),
+    delta("neck", 1.1, 1.1),
+    delta("chest", 1.04, 1.08),
+    delta("waist", 1.03, 1.06),
+    delta("hips", 1.04, 1.08),
     delta("shoulder", 1.1, 1.1),
-    delta("upperArm", 1.16, 1.16),
-    delta("forearm", 1.12, 1.12),
-    delta("thigh", 1.16, 1.16),
-    delta("shin", 1.1, 1.1),
+    delta("upperArm", 1.1, 1.06),
+    delta("forearm", 1.06, 1.0),
+    delta("thigh", 1.08, 1.04),
+    delta("shin", 1.06, 1.04),
 ];
 
 pub const BUILDS: [Build; 3] = [
@@ -564,7 +564,7 @@ pub const BUILDS: [Build; 3] = [
         id: "slim",
         tr: "ince",
         en: "slim",
-        modelled: false,
+        modelled: true,
         deltas: &SLIM,
     },
     Build {
@@ -578,7 +578,7 @@ pub const BUILDS: [Build; 3] = [
         id: "large",
         tr: "iri",
         en: "large",
-        modelled: false,
+        modelled: true,
         deltas: &LARGE,
     },
 ];
@@ -670,3 +670,4 @@ pub const JACKET_TRIM: &str = "#ff8a5c";
 pub const TRAINER_SOLE: &str = "#eef1f5";
 pub const LIGHTER_PERMILLE: u32 = 120;
 pub const DEEPER_PERMILLE: u32 = 160;
+pub const STUBBLE_PERMILLE: u32 = 300;
