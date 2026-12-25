@@ -73,7 +73,7 @@ export function PanelHeader() {
   const [title, setTitle] = useState<HTMLElement | null>(null);
   const [status, setStatus] = useState<HTMLElement | null>(null);
   const open = phase === "open";
-  const fold = useHeaderFold(header, [title, status], open, canSettings, `${world}|${lang}|${socket}|${connection}`);
+  const fold = useHeaderFold(header, [title, status], open, canSettings, `${world}|${lang}|${socket}|${connection}`, 1);
   const narrow = fold > 0;
   const games = useGameStore();
   const gameOpen = useGame((s) => s.open);

@@ -20,4 +20,13 @@ describe("the world header folds its buttons before it cuts the brand or the con
     expect(buttonsWidth(1, false, true)).toBeLessThan(buttonsWidth(1, true, true));
     expect(buttonsWidth(0, true, true)).toBeGreaterThan(buttonsWidth(1, true, true));
   });
+
+  it("counts the games button with activity, so the header folds before the name is cut", () => {
+    const text = 190;
+    expect(buttonsWidth(0, true, true, 1)).toBe(buttonsWidth(0, true, true) + 32 + 6);
+    expect(buttonsWidth(2, true, true, 1)).toBe(32);
+    const fits = FOLD_FRAME_PX + buttonsWidth(0, true, true) + text;
+    expect(foldFor(fits, text, true, true)).toBe(0);
+    expect(foldFor(fits, text, true, true, 1)).toBe(1);
+  });
 });

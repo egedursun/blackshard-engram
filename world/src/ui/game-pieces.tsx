@@ -16,30 +16,15 @@ const SHAPES: Record<ChessKind, string[]> = {
 
 const EYE: Record<ChessKind, string | null> = { p: null, r: null, b: "M24.7 13.6l-3.9 5.2", n: "M24.6 14.8a1.1 1.1 0 1 1 0 2.2a1.1 1.1 0 1 1 0-2.2z", q: null, k: null };
 
-function Shades() {
-  return (
-    <defs>
-      <linearGradient id="piece-light-fill" x1="0" y1="0" x2="0.35" y2="1">
-        <stop offset="0" className="[stop-color:var(--piece-light)]" />
-        <stop offset="1" className="[stop-color:var(--piece-light-shade)]" />
-      </linearGradient>
-      <linearGradient id="piece-dark-fill" x1="0" y1="0" x2="0.35" y2="1">
-        <stop offset="0" className="[stop-color:var(--piece-dark)]" />
-        <stop offset="1" className="[stop-color:var(--piece-dark-shade)]" />
-      </linearGradient>
-    </defs>
-  );
-}
-
 const SHADE: Record<PieceShade, { body: string; rim: string; mark: string; glow: string }> = {
   light: {
-    body: "fill-[url(#piece-light-fill)]",
+    body: "fill-piece-light",
     rim: "stroke-piece-light-edge",
     mark: "stroke-piece-light-edge fill-piece-light-edge",
     glow: "drop-shadow-[0_3px_3px_color-mix(in_oklab,var(--board-frame)_80%,transparent)]",
   },
   dark: {
-    body: "fill-[url(#piece-dark-fill)]",
+    body: "fill-piece-dark",
     rim: "stroke-piece-dark-edge",
     mark: "stroke-piece-dark-edge fill-piece-dark-edge",
     glow: "drop-shadow-[0_3px_3px_color-mix(in_oklab,var(--board-frame)_90%,transparent)]",
@@ -51,7 +36,6 @@ export function ChessPiece({ kind, shade, className }: { kind: ChessKind; shade:
   const eye = EYE[kind];
   return (
     <svg viewBox="0 0 45 45" aria-hidden="true" focusable="false" className={cn("size-full", s.glow, className)}>
-      <Shades />
       <g className={cn(s.body, s.rim)} strokeWidth={1.35} strokeLinejoin="round">
         {SHAPES[kind].map((d) => (
           <path key={d} d={d} />
@@ -68,7 +52,6 @@ export function DamaPiece({ shade, king, className }: { shade: PieceShade; king:
   const s = SHADE[shade];
   return (
     <svg viewBox="0 0 45 45" aria-hidden="true" focusable="false" className={cn("size-full", s.glow, className)}>
-      <Shades />
       <ellipse cx={22.5} cy={26} rx={15.5} ry={6.5} className={cn(s.body, s.rim)} strokeWidth={1.3} />
       <path d="M7 22v4c0 3.6 6.9 6.5 15.5 6.5S38 29.6 38 26v-4" className={cn(s.body, s.rim)} strokeWidth={1.3} />
       <ellipse cx={22.5} cy={22} rx={15.5} ry={6.5} className={cn(s.body, s.rim)} strokeWidth={1.3} />
@@ -82,7 +65,6 @@ export function Checker({ shade, className }: { shade: PieceShade; className?: s
   const s = SHADE[shade];
   return (
     <svg viewBox="0 0 40 40" aria-hidden="true" focusable="false" className={cn("size-full", s.glow, className)}>
-      <Shades />
       <circle cx={20} cy={20} r={17.5} className={cn(s.body, s.rim)} strokeWidth={1.6} />
       <circle cx={20} cy={20} r={11.5} className={cn(s.rim, "opacity-40")} fill="none" strokeWidth={1.2} />
       <circle cx={20} cy={20} r={5} className={cn(s.rim, "opacity-25")} fill="none" strokeWidth={1} />

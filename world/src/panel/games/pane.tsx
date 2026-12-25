@@ -370,7 +370,7 @@ function Picker({ again }: { again: boolean }) {
           const Icon = KIND_ICON[k];
           const on = kind === k;
           return (
-            <Button key={k} variant={on ? "tinted" : "secondary"} role="radio" aria-checked={on} data-kind={k} onClick={() => store.pick(k)} className="h-auto flex-col items-start gap-1.5 whitespace-normal rounded-xl p-3 text-left">
+            <Button key={k} variant={on ? "tinted" : "secondary"} role="radio" aria-checked={on} data-kind={k} onClick={() => store.pick(k)} className="h-auto flex-col items-start justify-start gap-1.5 self-stretch whitespace-normal rounded-xl p-3 text-left">
               <Icon className={cn("size-5", on ? "text-brand-lavender" : "text-muted-foreground")} aria-hidden="true" />
               <span className="text-sm font-semibold text-foreground">{w.kind[k]}</span>
               <span className="text-[11px] leading-snug font-normal text-muted-foreground">{w.kindLine[k]}</span>

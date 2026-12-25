@@ -50,7 +50,7 @@ describe("the world header at the desktop minimum", () => {
   });
 
   it("keeps every button while the brand fits beside them", async () => {
-    Width.px = 520;
+    Width.px = 560;
     vi.stubGlobal("ResizeObserver", Width);
     Object.defineProperty(HTMLElement.prototype, "scrollWidth", {
       configurable: true,
@@ -66,6 +66,7 @@ describe("the world header at the desktop minimum", () => {
     expect(head.querySelector('[data-action="shortcuts"]')).not.toBeNull();
     expect(head.querySelector('[data-action="activity"]')).not.toBeNull();
     expect(head.querySelector('[data-action="settings"]')).not.toBeNull();
+    expect(head.querySelector('[data-action="games"]')).not.toBeNull();
     Width.px = 380;
   });
 });
