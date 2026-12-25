@@ -111,6 +111,20 @@ describe("television programs", () => {
     expect(differs(a, none)).toBeGreaterThan(30);
   });
 
+  it("scrolls the news ticker through its whole text", () => {
+    const lines = ["Robot Atlas raporunu bitirdi", "Kolektif'te Tasarım odasında yeni mesajlar var"];
+    const band = (t: number) => {
+      const r = frame({ channel: "haber", program: "ana_haber", lines }, t);
+      const out: string[] = [];
+      for (let x = 0; x < W; x++) out.push(r.get(x, H - 4).join());
+      return out.join("|");
+    };
+    const seen = new Set<string>();
+    for (let t = 3; t < 3 + 30; t += 0.5) seen.add(band(t));
+    expect(seen.size).toBeGreaterThan(40);
+    expect(band(3)).not.toEqual(band(3.5));
+  });
+
   it("draws the planet weather it is given on the map and the week strip", () => {
     const cold = ["Kuzey Kıta|snow|-4", "Batı Denizi|rain|9", "Ekvator|cloud|20", "Doğu Kıta|wind|11", "Güney Adaları|storm|17"];
     const warm = ["Kuzey Kıta|sun|6", "Batı Denizi|sun|19", "Ekvator|sun|33", "Doğu Kıta|sun|24", "Güney Adaları|sun|28"];
