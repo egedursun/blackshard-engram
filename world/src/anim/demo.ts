@@ -5,5 +5,5 @@ import { sceneScript } from "./scenes";
 
 export function demoScript(d: Demo, body: BodyType = "male"): Script {
   if (d.scene) return sceneScript(d.scene, d.bay, body);
-  return animScript({ id: d.anim!, copy: d.copy, item: d.item, stop: d.stop, cut: d.cut, at: d.at, robot: d.robot, body, seats: d.seats });
+  return animScript({ id: d.anim!, copy: d.copy, item: d.item, stop: d.stop, cut: d.cut, at: d.at, robot: d.robot, partner: d.partner, body, seats: d.seats });
 }
