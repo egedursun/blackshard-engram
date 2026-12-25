@@ -10,6 +10,7 @@ pub const EXERCISE: &str = "exercise";
 pub const NAP: &str = "nap";
 pub const READ: &str = "read";
 pub const SLEEP: &str = "sleep";
+pub const TV: &str = "tv";
 
 pub const LIFE: [(&str, &str, &str, bool); 7] = [
     ("eat", "hunger", "synthesizer_food", false),
@@ -29,7 +30,7 @@ pub const EXERCISES: [(&str, &str); 5] = [
     ("treadmill", "treadmill"),
 ];
 
-pub const LEISURE: [(&str, &str); 29] = [
+pub const LEISURE: [(&str, &str); 30] = [
     ("coffee", "coffee_machine"),
     ("snack", "fridge"),
     ("fruit", "kitchen_island"),
@@ -59,6 +60,7 @@ pub const LEISURE: [(&str, &str); 29] = [
     ("bench", "bench"),
     ("console", "console"),
     ("planter", "planter"),
+    ("tv", "tv"),
 ];
 
 pub const ASKED: [(&str, &str); 1] = [(NAP, NAP_SEATS[0])];
@@ -430,6 +432,7 @@ pub struct Told {
     pub ran_ms: i64,
     pub reason: Option<String>,
     pub variant: Option<String>,
+    pub shown: Option<String>,
     pub book: Option<String>,
 }
 
@@ -482,6 +485,33 @@ fn reason_words(reason: Option<&str>) -> (&'static str, &'static str) {
     }
 }
 
+fn watched_lines(t: &Told, words: Option<LifeWords>) -> Option<Vec<(String, String)>> {
+    if t.kind != TV || t.status != "done" || words.is_some() {
+        return None;
+    }
+    let lines = crate::tv::watched(t.variant.as_deref()?, t.shown.as_deref())?;
+    let (tt, te) = life_words(if t.forced { LifeWords::Forced } else { LifeWords::Done });
+    Some(
+        lines
+            .into_iter()
+            .enumerate()
+            .map(|(k, (tr, en))| {
+                if k == 0 {
+                    (capital_tr(&fill(tt, &tr, "", 0, "", "")), capital(&fill(te, &en, "", 0, "", "")))
+                } else {
+                    (tr, en)
+                }
+            })
+            .collect(),
+    )
+}
+
+fn told_lines(t: &Told, words: Option<LifeWords>) -> Vec<(String, String)> {
+    watched_lines(t, words)
+        .or_else(|| read_lines(t, words))
+        .unwrap_or_else(|| told_line(t, words).into_iter().collect())
+}
+
 fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
     let p = phrase_of(&t.kind)?;
     let timed = gain_ms(&t.kind, &crate::rules::RULES).is_some() || t.kind == NAP;
@@ -507,22 +537,17 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
     Some((capital_tr(&tr), capital(&en)))
 }
 
-fn told_lines(t: &Told, words: Option<LifeWords>) -> Vec<(String, String)> {
-    let base = told_line(t, words);
-    let reading = if t.kind == READ {
-        t.book.as_deref().and_then(crate::books::Reading::parse)
-    } else {
-        None
-    };
-    let Some(r) = reading else {
-        return base.into_iter().collect();
-    };
+fn read_lines(t: &Told, words: Option<LifeWords>) -> Option<Vec<(String, String)>> {
+    if t.kind != READ {
+        return None;
+    }
+    let r = t.book.as_deref().and_then(crate::books::Reading::parse)?;
     let done = t.status == "done" && words.is_none();
     let facts = crate::books::told_lines(&r, done);
     if done && !facts.is_empty() {
-        return facts;
+        return Some(facts);
     }
-    base.into_iter().chain(facts).collect()
+    Some(told_line(t, words).into_iter().chain(facts).collect())
 }
 
 pub fn told_since(all: &[Told]) -> Vec<Told> {
@@ -575,6 +600,81 @@ pub fn note_lines(facts: &NoteFacts, rules: &Rules) -> NoteLines {
 mod tests {
     use super::*;
     use crate::rules::RULES;
+
+    fn tv(status: &str, program: &str, shown: Option<String>) -> Told {
+        Told {
+            kind: TV.to_string(),
+            status: status.to_string(),
+            forced: false,
+            engine: false,
+            ran_ms: 120_000,
+            reason: None,
+            variant: Some(program.to_string()),
+            shown,
+            book: None,
+        }
+    }
+
+    #[test]
+    fn watching_tv_is_told_with_the_channel_and_the_program_and_the_news_that_was_on() {
+        let since = |t: Told| NoteFacts {
+            needs: None,
+            since: vec![t],
+            interrupted: None,
+            leftovers: vec![],
+        };
+        let doc = note_lines(&since(tv("done", "okyanus_derinlikleri", None)), &RULES);
+        assert_eq!(doc.tr, vec!["Belgesel kanalında Okyanus Derinlikleri'ni izledim.".to_string()]);
+        assert_eq!(doc.en, vec!["I watched Ocean Depths on the documentary channel.".to_string()]);
+        let news = crate::tv::Lines {
+            tr: vec!["Robot «Atlas» işini bitirdi".into(), "Kolektif'te Ayşe ile bir odada yeni mesajlar var".into()],
+            en: vec!["A robot finished “Atlas”".into(), "New messages in a Collective room with Ayşe".into()],
+        };
+        let shown = crate::tv::show_of("ana_haber", &news, 0).map(|s| s.stored());
+        let told = note_lines(&since(tv("done", "ana_haber", shown)), &RULES);
+        assert_eq!(
+            told.tr,
+            vec![
+                "Haber kanalında Ana Haber'i izledim.".to_string(),
+                "Haberlerde: Robot «Atlas» işini bitirdi; Kolektif'te Ayşe ile bir odada yeni mesajlar var.".to_string(),
+            ]
+        );
+        assert_eq!(
+            told.en[1],
+            "On the news: A robot finished “Atlas”; New messages in a Collective room with Ayşe."
+        );
+        let cartoon = note_lines(&since(tv("done", "kup_kedi", None)), &RULES);
+        assert_eq!(cartoon.tr, vec!["Çizgi film kanalında Küp Kedi'yi izledim.".to_string()]);
+    }
+
+    #[test]
+    fn a_cut_tv_follows_the_same_interruption_words_as_every_pastime_and_changes_no_need() {
+        let cut = note_lines(
+            &NoteFacts {
+                needs: None,
+                since: vec![],
+                interrupted: Some(tv("cut", "mac_gunu", None)),
+                leftovers: vec![],
+            },
+            &RULES,
+        );
+        assert_eq!(cut.tr, vec!["Bu iş gelince televizyon izlemek yarıda kaldı.".to_string()]);
+        assert_eq!(cut.en, vec!["This job cut watching TV short.".to_string()]);
+        let early = note_lines(
+            &NoteFacts {
+                needs: None,
+                since: vec![tv("cut", "mac_gunu", None)],
+                interrupted: None,
+                leftovers: vec![],
+            },
+            &RULES,
+        );
+        assert_eq!(early.tr, vec!["Televizyon izlemek yarıda kaldı.".to_string()]);
+        assert_eq!(affects(TV), NONE_AFFECTED);
+        assert!(is_leisure(TV));
+        assert_eq!(item_of(TV, Some("okyanus_derinlikleri")), Some("tv"));
+        assert_eq!(anim_of(TV, Some("okyanus_derinlikleri")), "tv");
+    }
 
     fn read(status: &str, from: Option<u8>, to: Option<u8>) -> Told {
         let book = crate::books::known("Suç ve Ceza").unwrap();
@@ -648,6 +748,7 @@ mod tests {
             ran_ms,
             reason: None,
             variant: None,
+            shown: None,
             book: None,
         }
     }
@@ -655,7 +756,7 @@ mod tests {
     #[test]
     fn every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase() {
         let all: Vec<Kind> = kinds().collect();
-        assert_eq!(all.len(), 37);
+        assert_eq!(all.len(), 38);
         for k in &all {
             assert!(base_ms(k.name) > 0, "{}", k.name);
             assert!(phrase_of(k.name).is_some(), "{}", k.name);

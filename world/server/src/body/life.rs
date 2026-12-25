@@ -54,6 +54,7 @@ pub struct Act {
     pub input: String,
     pub begin_value: f64,
     pub book: Option<Reading>,
+    pub show: Option<crate::tv::Show>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -116,6 +117,8 @@ pub struct Life {
     pub last_write: i64,
     pub skew: i64,
     pub ids: Option<Arc<AtomicI64>>,
+    pub tv_news: crate::tv::Lines,
+    pub tv_news_at: Option<i64>,
     pub drunk: crate::drunk::Drunk,
     pub books: Vec<Shelved>,
 }
@@ -847,6 +850,10 @@ impl Stage {
                     r["book"]["from"] = serde_json::json!(from);
                 }
             }
+            if let Some(s) = &act.show {
+                r["channel"] = serde_json::json!(s.channel);
+                r["program"] = serde_json::json!(s.program);
+            }
             r.to_string()
         });
         LifeRow {
@@ -872,6 +879,7 @@ impl Stage {
             input: act.input.clone(),
             result,
             book: act.book.as_ref().map(Reading::stored),
+            shown: act.show.as_ref().map(crate::tv::Show::stored),
         }
     }
 
@@ -1050,6 +1058,9 @@ impl Stage {
             r.from = Some(s.point);
             out.life.push(LifeWrite::Book(Box::new(s)));
         }
+        if act.kind.name == life::TV {
+            act.show = act.variant.and_then(|p| crate::tv::show_of(p, &self.life.tv_news, at));
+        }
         let anim = life::anim_of(act.kind.name, act.variant);
         let timing = anims::timing(&anim);
         let item = act.copy.map(|c| c.id.clone());
@@ -1073,6 +1084,7 @@ impl Stage {
                 failed: false,
                 tool: false,
                 told: false,
+                tv: act.show.clone(),
             });
             if let Some(old) = old {
                 out.events.push(ServerEvent::AnimationStop(crate::protocol::AnimationStop {
@@ -1091,6 +1103,7 @@ impl Stage {
             first_cycle_ms: end - at,
             people: None,
             lit: None,
+            tv: act.show.as_ref().map(crate::protocol::TvView::from),
         }));
         self.tell(&act, LifeStatus::Running, at, None, None, out);
         self.life.running = Some(act);
@@ -1287,14 +1300,32 @@ impl Stage {
         needs::lowest_below(&self.life_values(now), below as f64)
     }
 
+    fn tv_program(&mut self, channel: Option<&'static str>) -> Option<&'static str> {
+        let ids = crate::tv::ids();
+        let channel = match channel {
+            Some(c) => c,
+            None => *ids.get(self.life.rng.below(ids.len().max(1)))?,
+        };
+        let list = crate::tv::program_ids(Some(channel));
+        (!list.is_empty()).then(|| list[self.life.rng.below(list.len())])
+    }
+
     fn new_act(&mut self, kind: Kind, variant: Option<&'static str>, minutes: Option<u64>, now: i64) -> Act {
         let mut input = serde_json::json!({ "type": kind.name });
         if let Some(m) = minutes {
             input["minutes"] = serde_json::json!(m);
         }
-        if let Some(v) = variant {
-            input["exercise"] = serde_json::json!(v);
-        }
+        let variant = if kind.name == life::TV {
+            if let Some(c) = variant {
+                input["channel"] = serde_json::json!(c);
+            }
+            self.tv_program(variant)
+        } else {
+            if let Some(v) = variant {
+                input["exercise"] = serde_json::json!(v);
+            }
+            variant
+        };
         Act {
             id: self.life_id(),
             kind,
@@ -1314,6 +1345,7 @@ impl Stage {
             input: input.to_string(),
             begin_value: 0.0,
             book: None,
+            show: None,
         }
     }
 
@@ -1422,6 +1454,15 @@ impl Stage {
         }
     }
 
+    pub(crate) fn tv_news_stale(&self, now: i64) -> bool {
+        self.life.tv_news_at.is_none_or(|at| now - at >= crate::rules::tv::NEWS_REFRESH_MS)
+    }
+
+    pub(crate) fn set_tv_news(&mut self, news: crate::tv::Lines, now: i64) {
+        self.life.tv_news = news;
+        self.life.tv_news_at = Some(now);
+    }
+
     pub(crate) fn life_job_came(&mut self, job: &str, now: i64, out: &mut Out) {
         if !self.life.loaded || !self.life.open {
             return;
@@ -1504,7 +1545,7 @@ impl Stage {
             };
             let mut act = self.new_act(r.kind, variant, r.minutes, now);
             self.choose_book(&mut act, r.book.as_ref(), now);
-            if r.variant.is_none() && act.variant.is_some() {
+            if r.variant.is_none() && act.variant.is_some() && r.kind.name == life::EXERCISE {
                 let mut input: serde_json::Value = serde_json::from_str(&act.input).unwrap_or_default();
                 input["exercise"] = serde_json::json!(act.variant);
                 act.input = input.to_string();
@@ -2993,6 +3034,81 @@ mod tests {
                 .any(|e| matches!(e, ServerEvent::ActorMove(m) if m.actor == AGENT && m.start == t)),
             "a tired agent stays put at {spot:?}"
         );
+    }
+
+    fn tv_start(events: &[ServerEvent]) -> Option<AnimationStart> {
+        events.iter().find_map(|e| match e {
+            ServerEvent::AnimationStart(a) if a.animation == life::TV => Some(a.clone()),
+            _ => None,
+        })
+    }
+
+    #[test]
+    fn the_tv_pastime_turns_on_the_asked_channel_with_the_news_it_has_and_otherwise_the_world_picks() {
+        let mut st = stage(quiet());
+        let news = crate::tv::Lines {
+            tr: vec!["Robot «Atlas» işini bitirdi".into()],
+            en: vec!["A robot finished “Atlas”".into()],
+        };
+        st.set_tv_news(news.clone(), 0);
+        assert!(!st.tv_news_stale(1_000));
+        assert!(st.tv_news_stale(crate::rules::tv::NEWS_REFRESH_MS));
+        let kind = life::kind(life::TV).unwrap();
+        let mut out = Out::default();
+        let asked = request(
+            &mut st,
+            "j1",
+            Request {
+                kind,
+                variant: Some("haber"),
+                minutes: None,
+                book: None,
+            },
+            1_000,
+            &mut out,
+        );
+        assert!(asked[0].started || st.life.running.is_some() || !st.life.queue.is_empty());
+        let mut events = out.events;
+        events.extend(run(&mut st, 1_000, 60_000, 250, Some("j1")));
+        let start = tv_start(&events).expect("the tv starts");
+        let tv = start.tv.expect("with a show");
+        assert_eq!(tv.channel, "haber");
+        assert!(crate::tv::program_ids(Some("haber")).contains(&tv.program.as_str()));
+        assert_eq!(tv.lines.tr, news.tr);
+        assert_eq!(tv.lines.en, news.en);
+        let running = st.life.running.as_ref().expect("running");
+        let input: serde_json::Value = serde_json::from_str(&running.input).unwrap();
+        assert_eq!(input["channel"], "haber");
+        assert!(input.get("exercise").is_none());
+        let (actors, _, _, _) = st.view(30_000);
+        let shown = actors
+            .iter()
+            .find(|a| a.actor == AGENT)
+            .and_then(|a| a.animation.clone())
+            .and_then(|a| a.tv)
+            .expect("the snapshot keeps the show");
+        assert_eq!(shown.program, tv.program);
+
+        let mut other = stage(quiet());
+        let mut out = Out::default();
+        request(
+            &mut other,
+            "j2",
+            Request {
+                kind,
+                variant: None,
+                minutes: None,
+                book: None,
+            },
+            1_000,
+            &mut out,
+        );
+        let mut events = out.events;
+        events.extend(run(&mut other, 1_000, 60_000, 250, Some("j2")));
+        let picked = tv_start(&events).and_then(|a| a.tv).expect("a picked show");
+        assert_eq!(crate::tv::channel_of(&picked.program).map(|c| c.id.as_str()), Some(picked.channel.as_str()));
+        let input: serde_json::Value = serde_json::from_str(&other.life.running.as_ref().unwrap().input).unwrap();
+        assert!(input.get("channel").is_none());
     }
 
     const SEATS: [&str; 7] = ["bench", "sofa", "window_seat", "armchair", "swivel_chair", "hanging_chair", "garden_bench"];
