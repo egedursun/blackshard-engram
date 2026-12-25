@@ -17,7 +17,7 @@ export const RITUAL = {
   ready: 0.12,
   aside: 0.14,
   steady: 0.045,
-  cap: { side: -0.075, toward: 0.03, carry: 0.32 },
+  cap: { side: -0.075, toward: 0.03, carry: 0.32, pinch: 0.028 },
   fill: { tap: 1.3, pour: 1.2, shot: 1.4, long: 1.1, drip: 2.4, water: 1.5, milk: 1.2 },
   shot: 0.32,
   base: 0.5,
@@ -273,12 +273,12 @@ function capKind(k: K, t: Capped): string {
 }
 
 function capIn(k: K, t: Capped): PropIn {
-  return { kind: capKind(k, t), grip: { tip: [0, CAP[t].h, 0], axis: [0, 1, 0], up: [0, 0, -1], grip: [0, CAP[t].h / 2, 0] }, tilt: 0 };
+  return { kind: capKind(k, t), grip: { tip: [0, CAP[t].h, 0], axis: [0, 1, 0], up: [0, 0, -1], grip: [0, CAP[t].h / 2 + RITUAL.cap.pinch, 0] }, tilt: 0 };
 }
 
 function capTop(at: Vec3, t: Capped, heading: number): Vec3 {
   const c = CAP[t].at;
-  return offsetBy(at, [c[0], c[1] + CAP[t].h / 2, c[2]], heading);
+  return offsetBy(at, [c[0], c[1] + CAP[t].h / 2 + RITUAL.cap.pinch, c[2]], heading);
 }
 
 function capRest(k: K, at: Vec3, heading: number): Vec3 {
@@ -292,7 +292,7 @@ function uncap(k: K, key: string, open: string, at: Vec3, t: Capped, root?: Root
   const h = hd(k, root);
   const top = capTop(at, t, h);
   const rest = capRest(k, at, h);
-  const held = up(rest, CAP[t].h / 2);
+  const held = up(rest, CAP[t].h / 2 + RITUAL.cap.pinch);
   k.plan.beat({ dur: P.reach, ...(root ? { root } : {}), R: up(top, 0.03), look: top });
   k.plan.beat({ dur: 0.15, R: top });
   k.plan.beat({ dur: RITUAL.twist.dur, tag: "twist", osc: osc("twist") });
@@ -313,7 +313,7 @@ function recap(k: K, key: string, kind: string, at: Vec3, t: Capped, root?: Root
   const h = hd(k, root);
   const top = capTop(at, t, h);
   const rest = capRest(k, at, h);
-  const held = up(rest, CAP[t].h / 2);
+  const held = up(rest, CAP[t].h / 2 + RITUAL.cap.pinch);
   k.plan.beat({ dur: RITUAL.cap.carry, ...(root ? { root } : {}), R: held, look: rest });
   k.plan.beat({ dur: P.swap, inR: capIn(k, t) }, (s) => s.delete("cap"));
   k.plan.beat({ dur: RITUAL.cap.carry, R: up(top, 0.02), look: top });
