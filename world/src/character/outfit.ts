@@ -1,5 +1,6 @@
 import type { BodyLooks, Look as Dressed, Tone, Worn } from "../protocol";
 import wardrobe from "../protocol/wardrobe.json";
+import { LEGACY_WEAR } from "./wear-rules";
 
 export type BodyType = "male" | "female";
 export type Gender = "male" | "female" | "other";
@@ -56,7 +57,12 @@ export type Outfit = {
   accents: { color: string };
   skin: { color: string; shade: string };
   face: { eye: string; white: string; mouth: string; lashes: boolean; brows: "straight" | "soft" };
+  dress?: Dress;
 };
+
+export type Garment = { piece: string; color: string; light: string; deep: string; pattern: string };
+
+export type Dress = { one: Garment | null; top: Garment | null; outer: Garment | null; bottom: Garment | null; socks: Garment | null; shoes: Garment; head: Garment | null; eyes: Garment | null; extras: Garment[] };
 
 export type Build = "slim" | "medium" | "large";
 
@@ -193,6 +199,7 @@ export function outfitOf(look: Dressed, body: BodyType): Outfit {
   const style = HAIR_STYLES.find((h) => h === look.hair.style) ?? HAIR_STYLES[0];
   const beard = BEARD_STYLES.find((b) => b === look.beard?.style);
   const whiskers = look.beard?.tone?.main ?? swatch(wardrobe.hair_colours, look.beard?.colour);
+  const dressed = dressOf(look);
   return {
     hair: { style, color: look.hair.tone?.main ?? swatch(wardrobe.hair_colours, look.hair.colour) },
     ...(beard ? { beard: { style: beard, color: whiskers, stubble: blend(skin, whiskers, RULES.stubble_permille) } } : {}),
@@ -209,6 +216,44 @@ export function outfitOf(look: Dressed, body: BodyType): Outfit {
     accents: { color: RULES.jacket_trim },
     skin: { color: skin, shade: shade(look.skin.tone, 0, mix(skin, 0, RULES.deeper_permille)) },
     face: { eye: look.eyes.tone?.main ?? swatch(wardrobe.eyes, look.eyes.name), white: face.white, mouth: face.mouth, lashes: face.lashes, brows: face.brows === "soft" ? "soft" : "straight" },
+    ...(dressed ? { dress: dressed } : {}),
+  };
+}
+
+function cloth(w: Worn): Garment {
+  const main = garment(w);
+  return { piece: w.piece, color: main, light: shade(w.tone, 0, mix(main, 255, RULES.lighter_permille)), deep: shade(w.tone, 1, mix(main, 0, RULES.deeper_permille)), pattern: w.pattern };
+}
+
+function legacyWear(look: Dressed): boolean {
+  const is = (w: Worn | null | undefined, ids: string[]) => !!w && w.pattern === "plain" && ids.includes(w.piece);
+  const L = LEGACY_WEAR;
+  return (
+    !look.one_piece &&
+    is(look.outer, L.outer) &&
+    (!look.top || is(look.top, L.top)) &&
+    is(look.bottom, L.bottom) &&
+    is(look.shoes, L.shoes) &&
+    is(look.socks, L.socks) &&
+    !look.head &&
+    !look.eyewear &&
+    !look.extras.length
+  );
+}
+
+export function dressOf(look: Dressed): Dress | undefined {
+  if (legacyWear(look)) return undefined;
+  const of = (w: Worn | null | undefined) => (w ? cloth(w) : null);
+  return {
+    one: of(look.one_piece),
+    top: of(look.top),
+    outer: of(look.outer),
+    bottom: of(look.bottom),
+    socks: look.socks.piece === LEGACY_WEAR.socks[0] ? null : cloth(look.socks),
+    shoes: cloth(look.shoes),
+    head: of(look.head),
+    eyes: of(look.eyewear),
+    extras: look.extras.map(cloth),
   };
 }
 

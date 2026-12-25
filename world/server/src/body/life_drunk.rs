@@ -37,6 +37,7 @@ fn ask(st: &mut Stage, name: &str, minutes: Option<u64>, now: i64) -> Outcome {
         variant: None,
         minutes,
         book: None,
+        wear: None,
     }];
     let ask = Ask {
         job: "j1",
@@ -165,6 +166,7 @@ fn a_glass_cut_while_drinking_counts_one_cut_on_the_way_does_not_and_nothing_els
         variant: None,
         minutes: None,
         book: None,
+        wear: None,
     }];
     let walking = Ask {
         job: "j1",
@@ -266,6 +268,7 @@ fn a_drunk_agent_walks_to_its_pastime_in_the_slowed_time_and_the_estimate_ends_w
             variant: None,
             minutes: None,
             book: None,
+            wear: None,
         }];
         let walking = Ask {
             job: "j1",
