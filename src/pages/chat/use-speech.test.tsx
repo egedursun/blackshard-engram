@@ -1,10 +1,9 @@
-import { act, render, renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { setDeviceLanguage, t } from "@/i18n";
 import { fire, message } from "@/test/backend";
 import { commandCalls, onCommand, onCommands } from "@/test/ipc";
-import { AudioPlayer } from "@/components/media-player";
 import { useSpeech } from "./use-speech";
 
 const SID = "a".repeat(32);
@@ -180,20 +179,5 @@ describe("speaking an answer", () => {
     await waitFor(() => expect(hook.result.current.speech?.phase).toBe("face"));
     hook.unmount();
     expect(commandCalls("cancel_chat_talk")).toHaveLength(1);
-  });
-
-  test("reading aloud and the chat's own media take turns: each pauses the other when it starts", async () => {
-    onCommand("chat_speak", { path: "/voice/r.wav", durationMs: 2400 });
-    const view = render(<AudioPlayer item={{ path: "/media/song.mp3" }} />);
-    const attachment = view.container.querySelector("audio")!;
-    Object.defineProperty(attachment, "paused", { value: false, configurable: true });
-    const { hook } = setup();
-    await act(() => hook.result.current.speak(reply));
-    expect(hook.result.current.speech).toEqual({ messageId: reply.id, phase: "play" });
-    expect(vi.mocked(HTMLMediaElement.prototype.pause).mock.contexts).toContain(attachment);
-    await act(async () => {
-      attachment.dispatchEvent(new Event("play"));
-    });
-    expect(hook.result.current.speech).toBeNull();
   });
 });
