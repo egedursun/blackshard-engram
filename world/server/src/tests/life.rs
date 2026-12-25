@@ -991,7 +991,11 @@ async fn the_note_parts_tell_needs_forced_acts_the_last_engine_pastime_the_inter
     let (wake, told) = sc.w.app.life_note(sc.world, "some-wake", JobKind::Wake);
     let lines: Vec<&String> = wake.tr.iter().filter(|l| l.starts_with("Yarım kalan")).collect();
     assert_eq!(lines.len(), 2, "a note that never went out told nothing: {:?}", wake.tr);
-    assert!(wake.tr.last().unwrap().contains("sana kalmış"));
+    assert!(
+        wake.tr.last().unwrap().starts_with("Yarım kalan"),
+        "the leftovers close the note with nothing after them: {:?}",
+        wake.tr
+    );
     sc.w.app.life_told(sc.world, &told);
     let (twice, _) = sc.w.app.life_note(sc.world, "next-wake", JobKind::Wake);
     assert!(!twice.tr.iter().any(|l| l.starts_with("Yarım kalan")), "leftovers are told once");
