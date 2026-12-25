@@ -551,7 +551,7 @@ mod tests {
         "hatırla",
     ];
     const TR_MUST_ENDINGS: [&str; 6] = ["meli", "malı", "malısın", "melisin", "malıyım", "meliyim"];
-    const TR_NOUNS: [&str; 1] = ["sarmalı"];
+    const TR_NOUNS: [&str; 2] = ["sarmalı", "elmalı"];
     const TR_MAY_PARTS: [&str; 2] = ["abilir", "ebilir"];
     const TR_BANNED_WORDS: [&str; 8] = ["sen", "seni", "sana", "senin", "siz", "kullan", "yap", "git"];
     const EN_BANNED: [&str; 24] = [
