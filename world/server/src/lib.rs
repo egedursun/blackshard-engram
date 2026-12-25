@@ -57,6 +57,7 @@ mod testkit;
 mod tests;
 pub mod text;
 pub mod tools;
+pub mod tv;
 pub mod vault;
 pub mod waiting;
 pub mod wake;
