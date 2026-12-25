@@ -15,9 +15,10 @@ use crate::life::{self, iso, LifeSettings, NoteFacts, NoteLines, Told};
 use crate::log::Field;
 use crate::needs::{self, Needs, COUNT, KEYS};
 use crate::protocol::{ActivityPage, ActivityQuery, ActivityRecord, Body, JobKind, LifeLimits, NeedMinutes, NeedSetting, SettingsPatch};
+use crate::rules::music::{GENRE_KEY, TRACK_KEY};
 use crate::rules::Rules;
 use crate::store::{self, JobRow};
-use crate::text::{say, Code, Lang};
+use crate::text::{music_catalogue, say, Code, Lang, MUSIC_GENRE_HINT};
 
 pub const LIVE: &str = "live";
 pub const ACTIVITY: &str = "activity";
@@ -36,6 +37,7 @@ fn described(code: Code, lang: Lang) -> String {
 pub fn tools(rules: &Rules, lang: Lang) -> Vec<Tool> {
     let types: Vec<&str> = life::kinds().map(|k| k.name).collect();
     let exercises: Vec<&str> = life::EXERCISES.iter().map(|(v, _)| *v).collect();
+    let genres: Vec<&str> = crate::music::genres().collect();
     let live = json!({
         "type": "object",
         "properties": {
@@ -57,7 +59,9 @@ pub fn tools(rules: &Rules, lang: Lang) -> Vec<Tool> {
                                 "author": { "type": "string", "maxLength": crate::rules::books::AUTHOR_CHARS },
                                 "genre": { "type": "string", "enum": crate::books::genre_ids() }
                             }
-                        }
+                        },
+                        GENRE_KEY: { "type": "string", "enum": genres, "description": lang.pick(MUSIC_GENRE_HINT) },
+                        TRACK_KEY: { "type": "string", "description": music_catalogue(lang) }
                     },
                     "required": ["type"]
                 }
@@ -134,6 +138,16 @@ pub fn clock(app: Arc<App>) {
     });
 }
 
+fn music_variant(item: &Value) -> Result<Option<&'static str>, Code> {
+    if let Some(v) = item.get(TRACK_KEY).filter(|v| !v.is_null()) {
+        return v.as_str().and_then(crate::music::named).map(|t| Some(t.id.as_str())).ok_or(Code::LiveBadInput);
+    }
+    match item.get(GENRE_KEY) {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => v.as_str().and_then(crate::music::genre).map(Some).ok_or(Code::LiveBadInput),
+    }
+}
+
 pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool), Code> {
     let stop = match args.get("stop") {
         None | Some(Value::Null) => false,
@@ -160,10 +174,14 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
             }
             (Some(_), None) => None,
         };
-        let variant = match (item.get("exercise"), item.get("channel")) {
-            (Some(v), _) if name == life::EXERCISE && !v.is_null() => Some(v.as_str().and_then(life::variant).ok_or(Code::LiveBadInput)?),
-            (_, Some(v)) if name == life::TV && !v.is_null() => Some(v.as_str().and_then(crate::tv::channel_id).ok_or(Code::LiveBadInput)?),
-            _ => None,
+        let variant = if name == life::MUSIC {
+            music_variant(item)?
+        } else {
+            match (item.get("exercise"), item.get("channel")) {
+                (Some(v), _) if name == life::EXERCISE && !v.is_null() => Some(v.as_str().and_then(life::variant).ok_or(Code::LiveBadInput)?),
+                (_, Some(v)) if name == life::TV && !v.is_null() => Some(v.as_str().and_then(crate::tv::channel_id).ok_or(Code::LiveBadInput)?),
+                _ => None,
+            }
         };
         let book = match item.get("book") {
             Some(v) if name == life::READ && !v.is_null() => Some(asked_book(v)?),
@@ -800,6 +818,64 @@ mod tests {
             .as_array()
             .unwrap();
         assert!(types.iter().any(|t| t == "nap"));
+    }
+
+    #[test]
+    fn music_takes_a_genre_or_a_catalogue_track_by_name_and_leaves_the_pick_to_the_world_otherwise() {
+        let t = crate::music::of_genre("jazz")[0];
+        let ok = parse_requests(
+            &json!({ "activities": [
+                { "type": "music", "genre": "jazz" },
+                { "type": "music", "track": t.title.to_lowercase() },
+                { "type": "music", "track": t.id, "genre": "rock" },
+                { "type": "music" },
+                { "type": "music", "genre": null, "track": null }
+            ] }),
+            &RULES,
+        )
+        .unwrap();
+        assert_eq!(
+            ok.0.iter().map(|r| r.variant).collect::<Vec<_>>(),
+            [Some("jazz"), Some(t.id.as_str()), Some(t.id.as_str()), None, None]
+        );
+        for bad in [
+            json!({ "activities": [{ "type": "music", "genre": "polka" }] }),
+            json!({ "activities": [{ "type": "music", "track": "a song nobody has" }] }),
+            json!({ "activities": [{ "type": "music", "track": 7 }] }),
+        ] {
+            assert_eq!(parse_requests(&bad, &RULES).err(), Some(Code::LiveBadInput), "{bad}");
+        }
+        assert_eq!(
+            parse_requests(&json!({ "activities": [{ "type": "coffee", "genre": "jazz" }] }), &RULES)
+                .unwrap()
+                .0[0]
+                .variant,
+            None
+        );
+    }
+
+    #[test]
+    fn the_live_tool_offers_the_music_catalogue_as_facts_in_both_languages() {
+        for lang in [Lang::Tr, Lang::En] {
+            let tools = tools(&RULES, lang);
+            let live = tools.iter().find(|t| t.name == LIVE).unwrap();
+            let props = &live.input_schema["properties"]["activities"]["items"]["properties"];
+            let genres: Vec<&str> = props["genre"]["enum"].as_array().unwrap().iter().map(|g| g.as_str().unwrap()).collect();
+            assert_eq!(genres, crate::music::genres().collect::<Vec<_>>());
+            assert_eq!(props["genre"]["description"], lang.pick(MUSIC_GENRE_HINT));
+            let catalogue = props["track"]["description"].as_str().unwrap();
+            assert_eq!(catalogue, music_catalogue(lang));
+            assert!(catalogue.starts_with(lang.pick(crate::text::MUSIC_HEAD)));
+            for t in crate::music::player() {
+                assert!(catalogue.contains(&format!("{} — {}", t.title, t.artist)), "{}", t.id);
+            }
+            for g in crate::music::genres() {
+                assert!(catalogue.contains(&format!("{}: ", lang.pick(crate::text::music_genre(g)))), "{g}");
+            }
+            for t in crate::music::catalogue().tracks.iter().filter(|t| t.genre.is_none()) {
+                assert!(!catalogue.contains(&format!("{} — {}", t.title, t.artist)), "{}", t.id);
+            }
+        }
     }
 
     #[test]
