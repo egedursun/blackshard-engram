@@ -82,6 +82,7 @@
   "clear": 0.3,
   "door": 0.6,
   "reach": 1.0,
+  "keep": [{ "why": "hava kilidi", "box": [12.0, -0.16, 14.84, 4.5] }],
   "sequence": ["console", "bench", "planter", "showcase", "bench", "gallery", "gallery"],
   "pieces": {
    "console": { "name": "koridor konsolu", "len": 2.0, "depth": 0.4 },

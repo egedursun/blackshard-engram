@@ -539,7 +539,7 @@ function dressCorridors(house, next, plan) {
   const free = (box, f) => {
     const others = all();
     const lane = passage(f, box);
-    return !others.some((b) => overlaps(b, box, P.clear) || overlaps(b, lane)) && !stands.some((s) => overlaps(s, box)) && !zones.some((z) => overlaps(z, box));
+    return !others.some((b) => overlaps(b, box, P.clear) || overlaps(b, lane)) && !stands.some((s) => overlaps(s, box)) && !zones.some((z) => overlaps(z, box)) && !(P.keep ?? []).some((k) => overlaps(k.box, box));
   };
   const report = [];
   let seq = 0;
