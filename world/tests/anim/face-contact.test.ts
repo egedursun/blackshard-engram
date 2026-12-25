@@ -6,6 +6,7 @@ import { SNACK } from "../../src/anim/kits/salon/fridge";
 import { EAT } from "../../src/anim/kits/salon/multistop";
 import { SERVED, mealMove } from "../../src/items/meals";
 import { mealKind } from "../../src/fx/props/meals";
+import { toolHand } from "../../src/anim/kits/salon/meals";
 import { FRUIT } from "../../src/anim/kits/salon/seating";
 import { CIGAR } from "../../src/anim/kits/terrace/cigar";
 import { CIGARETTE } from "../../src/anim/kits/terrace/cigarette";
@@ -29,7 +30,7 @@ const CASES: Case[] = [
   { id: "tea", prop: "tea_glass", shape: "vessel", anchor: ["mouth"], hand: "R", window: full(drinkSip()) },
   { id: "turkish_coffee", prop: "coffee_cup", shape: "vessel", anchor: ["mouth"], hand: "R", window: full(drinkSip()) },
   { id: "ice_cream", prop: "ice_cream_cone", shape: "ball", anchor: ["mouth"], hand: "L", window: full(iceSip()) },
-  ...SERVED.map((m): Case => ({ id: mealMove(m), prop: mealKind(m, m.utensil === "hands" ? "piece" : "tool"), shape: m.utensil === "hands" ? "ball" : "stick", anchor: ["mouth"], hand: "R", window: full(EAT.bite) })),
+  ...SERVED.map((m): Case => ({ id: mealMove(m), prop: mealKind(m, m.utensil === "hands" ? "piece" : "tool"), shape: m.utensil === "hands" ? "ball" : "stick", anchor: ["mouth"], hand: toolHand(m), window: full(EAT.bite) })),
 ];
 
 contactSuite(CASES);

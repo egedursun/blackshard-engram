@@ -4,7 +4,10 @@ import { FAMILIES, MEALS, SERVED, UTENSILS, mealMove, mealOfMove } from "../src/
 import { KNIFE, familyOf, hasLook, lookOf, mealKind } from "../src/fx/props/meals";
 import { buildProp, hasProp } from "../src/fx/props";
 import { hasMove, move } from "../src/anim/kits";
-import { pieceGrip } from "../src/anim/kits/salon/meals";
+import { pieceGrip, toolHand } from "../src/anim/kits/salon/meals";
+import { EAT } from "../src/anim/kits/salon/multistop";
+import { heldMatrix, palmWorld } from "../src/fx/held";
+import { runFor } from "./anim/harness";
 import { synthUser } from "../src/anim/kits/salon/synth";
 import { activityName } from "../src/names";
 
@@ -35,7 +38,7 @@ describe("meals", () => {
         expect(hasProp(mealKind(m, "tool")), m.id).toBe(true);
         expect(lookOf(m.id).piece, m.id).toBeUndefined();
       }
-      expect(FAMILIES).toContain(familyOf(lookOf(m.id).vessel));
+      expect(familyOf(lookOf(m.id).vessel), m.id).toBe(m.family);
       expect(synthUser({ move: mv.id, phase: "enter" }), m.id).not.toBeNull();
     }
     expect(hasMove("eat.ice_cream")).toBe(false);
@@ -78,6 +81,36 @@ describe("meals", () => {
       const box = new THREE.Box3().setFromObject(buildProp(mealKind(m, "piece")));
       expect(g.tip[2], m.id).toBeLessThanOrEqual(box.min.z + 0.012);
       expect(Math.hypot(...g.tip), m.id).toBeLessThan(0.16);
+    }
+  });
+
+  it("eats right-handed: knife in the right hand and fork in the left carrying the bite, spoon, chopsticks and hand foods in the right", () => {
+    expect(SERVED.filter((m) => m.utensil === "knife_fork").every((m) => toolHand(m) === "L")).toBe(true);
+    expect(SERVED.filter((m) => m.utensil !== "knife_fork").every((m) => toolHand(m) === "R")).toBe(true);
+    const nearest = (af: ReturnType<ReturnType<typeof runFor>["actor"]["at"]>, kind: string): "L" | "R" | null => {
+      const h = af.held.find((x) => x.kind === kind && x.opacity > 0.5);
+      if (!h) return null;
+      const at = new THREE.Vector3().setFromMatrixPosition(heldMatrix(af, h));
+      const l = palmWorld(af, "L").distanceTo(at);
+      const r = palmWorld(af, "R").distanceTo(at);
+      return Math.min(l, r) > 0.09 ? null : l < r ? "L" : "R";
+    };
+    const bite = (EAT.bite[0] + EAT.bite[1]) / 2;
+    for (const id of ["steak", "pancakes", "spaghetti", "tomato_soup", "ramen", "sushi", "hamburger", "pizza"]) {
+      const m = SERVED.find((x) => x.id === id)!;
+      const mv = move(mealMove(m));
+      for (const body of ["male", "female"] as const) {
+        const run = runFor(mv, "synthesizer_food_1", { body });
+        for (const t of [bite, EAT.loop - 0.6]) {
+          const af = run.actor.at(mv.enter + t);
+          if (m.utensil === "hands") {
+            expect(nearest(af, mealKind(m, "piece")), `${id} ${body} ${t}`).toBe("R");
+          } else {
+            expect(nearest(af, mealKind(m, "tool")), `${id} ${body} ${t}`).toBe(toolHand(m));
+          }
+          if (m.utensil === "knife_fork") expect(nearest(af, KNIFE), `${id} ${body} ${t}`).toBe("R");
+        }
+      }
     }
   });
 

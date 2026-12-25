@@ -21,8 +21,8 @@ export const MEAL = {
   surface: { plate: 0.032, bowl: 0.048, board: 0.04, basket: 0.042, pot: 0.056, pan: 0.026, clay: 0.056, steamer: 0.03, glass: 0.05 },
   aim: [-0.03, 0.012, -0.015] as Vec3,
   dip: 0.022,
-  knifeAt: [0.085, 0.05, -0.05] as Vec3,
-  knifeRot: [0.55, -0.75, 0] as Vec3,
+  knifeAt: [-0.085, 0.05, -0.05] as Vec3,
+  knifeRot: [0.55, 0.75, 0] as Vec3,
   saw: { at: [1.95, 3.05] as [number, number], amp: 0.012, rate: 3 },
   steady: [0.1, 0.05, -0.02] as Vec3,
   restL: [0.2, 0.07, -0.12] as Vec3,
@@ -55,6 +55,20 @@ export function pieceGrip(m: Meal): Grip {
   return g;
 }
 
+export type Side = "L" | "R";
+
+export function toolHand(m: Pick<Meal, "utensil">): Side {
+  return m.utensil === "knife_fork" ? "L" : "R";
+}
+
+function mirror(v: Vec3, side: Side): Vec3 {
+  return side === "R" ? v : [-v[0], v[1], v[2]];
+}
+
+function turn(v: Vec3, side: Side): Vec3 {
+  return side === "R" ? v : [v[0], -v[1], -v[2]];
+}
+
 function toolGrip(m: Meal): Grip {
   return m.utensil === "spoon" ? MEAL.spoon : m.utensil === "chopsticks" ? MEAL.sticks : MEAL.fork;
 }
@@ -72,21 +86,36 @@ function chew(f: Frame, t: number, bite: number): void {
 
 function toolRest(m: Meal) {
   const g = toolGrip(m);
+  const side = toolHand(m);
+  const rot = turn(MEAL.rest, side);
+  const at = mirror(MEAL.aim, side);
   const surface = MEAL.surface[lookOf(m.id).vessel];
   const reach = new THREE.Vector3(g.tip[0] - g.grip[0], g.tip[1] - g.grip[1], g.tip[2] - g.grip[2]);
   return (f: Pick<Frame, "heading">, plate: Vec3, scoop: number): Hold => {
-    const aim = add3(plate, add3(dirToWorld(f.heading, MEAL.aim), [0, surface - MEAL.dip * scoop, 0]));
-    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(MEAL.rest[0], f.heading + MEAL.rest[1], MEAL.rest[2], "YXZ"));
+    const aim = add3(plate, add3(dirToWorld(f.heading, at), [0, surface - MEAL.dip * scoop, 0]));
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rot[0], f.heading + rot[1], rot[2], "YXZ"));
     const r = reach.clone().applyQuaternion(q);
-    return inHand(g, [aim[0] - r.x, aim[1] - r.y, aim[2] - r.z], f.heading, MEAL.rest);
+    return inHand(g, [aim[0] - r.x, aim[1] - r.y, aim[2] - r.z], f.heading, rot);
   };
 }
+
+function mouthAim(side: Side): Aim {
+  return side === "R" ? EAT.mouth : { ...EAT.mouth, axis: mirror(EAT.mouth.axis, side) };
+}
+
+const ARM: Record<Side, { elbow: Vec3; wrist: Vec3 }> = {
+  R: { elbow: [-0.8, -1, -0.2], wrist: [-0.3, 0, 0.3] },
+  L: { elbow: [0.8, -1, -0.2], wrist: [-0.3, 0, -0.3] },
+};
 
 function utensilWork(m: Meal) {
   const g = toolGrip(m);
   const tool = mealKind(m, "tool");
   const dish = mealKind(m, "dish");
   const resting = toolRest(m);
+  const side = toolHand(m);
+  const other: Side = side === "R" ? "L" : "R";
+  const aimed = mouthAim(side);
   return (f: Frame, t: number, plan: ChairPlan): Frame => {
     const plate = lifted(m, plan, f, t);
     const bite = bump(t, ...EAT.bite);
@@ -95,14 +124,14 @@ function utensilWork(m: Meal) {
     chew(f, t, bite);
     f.look = { p: bite > 0.5 ? mo : plate, w: 0.6 };
     const rest = resting(f, plate, scoop);
-    const h = bite > 0 ? mixHold(rest, toFace(f, g, EAT.mouth), bite) : rest;
-    f.hands.R = { p: h.grip, w: 1, elbow: [-0.8, -1, -0.2], wrist: [-0.3, 0, 0.3] };
+    const h = bite > 0 ? mixHold(rest, toFace(f, g, aimed), bite) : rest;
+    f.hands[side] = { p: h.grip, w: 1, ...ARM[side] };
     const out: Held[] = [held(dish, null, 1, { at: plate }), held(tool, null, 1, { at: h.at, rot: bodyRot(h, f.heading) })];
     if (m.utensil === "knife_fork") {
       const q = MEAL.saw;
       const saw = Math.sin((t - q.at[0]) * Math.PI * 2 * q.rate) * bump(t, q.at[0], q.at[1], 0.6) * q.amp;
       const k = knifeHold(f, plate, saw);
-      f.hands.L = { p: k.grip, w: 1, elbow: [0.8, -1, -0.3], wrist: [-0.4, 0, -0.3] };
+      f.hands[other] = { p: k.grip, w: 1, ...ARM[other] };
       out.push(held(KNIFE, null, 1, { at: k.at, rot: bodyRot(k, f.heading) }));
     } else if (m.utensil === "spoon" || lookOf(m.id).vessel === "bowl") {
       f.hands.L = { p: add3(plate, dirToWorld(f.heading, MEAL.steady)), w: 0.9, elbow: [0.8, -1, -0.3], wrist: [-0.5, 0, -0.3] };
