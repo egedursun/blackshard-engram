@@ -4,6 +4,7 @@ import { C, G, M, blades, block, blooms, foliage, group, mat, planterPot, put, s
 import { toLocal } from "./place";
 import type { Extra, ModelSpec, Placement, Size } from "./spec";
 import { TONES } from "../scene/theme";
+import { OPEN_FRONT } from "./access-rules";
 
 export const CHESS_TOP = 0.68;
 export const CHESS_SQUARE = 0.058;
@@ -510,7 +511,7 @@ export const ITEMS: Record<string, ModelSpec> = {
   gallery: { build: buildGallery, board: true, variants: 2 },
   garden_bench: { build: buildGardenBench },
   water_wall: { build: buildWaterWall, board: true },
-  showcase: { build: buildShowcase },
+  showcase: { build: buildShowcase, access: OPEN_FRONT },
   sculpture: { build: buildSculpture },
   window_seat: { build: (s) => buildArmchair(s, 0.78, true, C.cushion) },
   bench: { build: buildBench },
