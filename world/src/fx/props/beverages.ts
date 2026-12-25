@@ -308,6 +308,24 @@ export const TOOL = {
 
 type V3 = [number, number, number];
 
+export const CAP = {
+  bottle: { r: 0.0135, h: 0.014, at: [0, TOOL.bottle.lip, 0] as V3 },
+  carton: { r: 0.012, h: 0.012, at: [TOOL.carton.mouth[0], TOOL.carton.lip, 0] as V3 },
+};
+
+export type Capped = keyof typeof CAP;
+
+export function capTone(kind: Capped, id: string): string {
+  return kind === "bottle" ? T.cap[id.length % T.cap.length] : T.cap[2];
+}
+
+function capProp(kind: Capped, id: string): THREE.Group {
+  const o = g(kind === "bottle" ? `bev.cap.bottle.${id}` : "bev.cap.carton");
+  const C = CAP[kind];
+  put(o, G.cyl(C.r, C.r, C.h, 12), mat(capTone(kind, id), { rough: 0.4 }), [0, C.h / 2, 0], { name: "prop.cap" });
+  return o;
+}
+
 function bottleOf(b: Poured, open: boolean): THREE.Group {
   const o = g(`bev.bottle.${b.id}${open ? ".open" : ""}`);
   const B = TOOL.bottle;
@@ -317,7 +335,7 @@ function bottleOf(b: Poured, open: boolean): THREE.Group {
   put(o, G.cyl(0.012, 0.012, B.lip - B.body - B.neck, 12, true), glass, [0, (B.body + B.neck + B.lip) / 2, 0]);
   put(o, G.cyl(B.r - 0.003, B.r - 0.003, B.body * 0.85, 18), mat(b.colour, { rough: 0.2, opacity: 0.9 }), [0, B.body * 0.45, 0], { name: "prop.fill" });
   put(o, G.cyl(B.r + 0.001, B.r + 0.001, B.body * 0.4, 18, true), mat(T.label, { rough: 0.7 }), [0, B.body * 0.5, 0]);
-  if (!open) put(o, G.cyl(0.0135, 0.0135, 0.014, 12), mat(T.cap[b.id.length % T.cap.length], { rough: 0.4 }), [0, B.lip + 0.007, 0], { name: "prop.cap" });
+  if (!open) put(o, G.cyl(CAP.bottle.r, CAP.bottle.r, CAP.bottle.h, 12), mat(capTone("bottle", b.id), { rough: 0.4 }), [0, B.lip + CAP.bottle.h / 2, 0], { name: "prop.cap" });
   return o;
 }
 
@@ -341,7 +359,7 @@ function cartonOf(b: Poured, open: boolean): THREE.Group {
   put(o, G.box(K.w + 0.001, K.h * 0.34, K.w + 0.001), mat(b.colour, { rough: 0.6 }), [0, K.h * 0.38, 0]);
   put(o, G.cone(K.w * 0.7, K.h * 0.14, 4), mat(T.carton, { rough: 0.7 }), [0, K.h * 0.89, 0], { rot: [0, Math.PI / 4, 0] });
   put(o, G.cyl(0.011, 0.011, 0.008, 12), mat(T.carton, { rough: 0.6 }), [TOOL.carton.mouth[0], K.lip - 0.004, 0]);
-  if (!open) put(o, G.cyl(0.012, 0.012, 0.012, 12), mat(T.cap[2], { rough: 0.4 }), [TOOL.carton.mouth[0], K.lip + 0.006, 0], { name: "prop.cap" });
+  if (!open) put(o, G.cyl(CAP.carton.r, CAP.carton.r, CAP.carton.h, 12), mat(capTone("carton", b.id), { rough: 0.4 }), [TOOL.carton.mouth[0], K.lip + CAP.carton.h / 2, 0], { name: "prop.cap" });
   return o;
 }
 
@@ -460,6 +478,7 @@ export const PROPS: Record<string, PropBuild> = {
   ...Object.fromEntries(BEVERAGES.flatMap((b) => [
     [`bev.bottle.${b.id}`, () => bottleOf(b, false)],
     [`bev.bottle.${b.id}.open`, () => bottleOf(b, true)],
+    [`bev.cap.bottle.${b.id}`, () => capProp("bottle", b.id)],
     [`bev.can.${b.id}`, () => canOf(b, false)],
     [`bev.can.${b.id}.open`, () => canOf(b, true)],
     [`bev.carton.${b.id}`, () => cartonOf(b, false)],
@@ -470,6 +489,7 @@ export const PROPS: Record<string, PropBuild> = {
   ])),
   ...Object.fromEntries(STREAM_TONES.flatMap((c) => STREAM_LENGTHS.map((len) => [`bev.stream.${c}.${Math.round(len * 100)}`, streamProp(c, len)]))),
   "bev.jar": () => jarOf(null, false),
+  "bev.cap.carton": () => capProp("carton", ""),
   "bev.blender.base": blenderBase,
   "bev.jug": () => jugOf(T.milk, "bev.jug"),
   "bev.jug.apple": () => jugOf(BEVERAGES.find((x) => x.id === "hot_apple_juice")!.colour, "bev.jug.apple"),

@@ -19,7 +19,7 @@ import { chestAt, RITUAL, ritualOf } from "./rituals";
 import { stationOf, type Station } from "./station";
 
 export const SIP = {
-  marks: [0, 0.7, 1.3, 1.8, 2.8, 3.4, 4.0],
+  marks: [0, 0.6, 1.15, 1.6, 2.5, 3.05, 3.6],
   raised: { right: 0.05, fwd: 0.3, up: 1.34 },
   tilt: 0.1,
   elbow: [-0.45, -1, 0.35] as Vec3,

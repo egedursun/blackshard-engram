@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
 import { STREAM_LENGTHS, streamKind, surfaceY, TOOL, VESSEL } from "../../../fx/props/beverages";
-import { DRINK_TONES } from "../../../fx/props/beverages";
+import { CAP, DRINK_TONES, type Capped } from "../../../fx/props/beverages";
 import type { Poured } from "../../../items/beverages";
 import { rightOf } from "../../../layout";
 import type { Beat, PropIn, Root } from "../bar/common";
@@ -11,12 +11,13 @@ import type { Station } from "./station";
 
 export const RITUAL = {
   chest: { right: 0.07, fwd: 0.27, up: 1.16 },
-  pace: { reach: 0.5, swap: 0.2, back: 0.3, appear: 0.35, settle: 0.25, lift: 0.8, step: 0.6 },
+  pace: { reach: 0.45, swap: 0.2, back: 0.3, appear: 0.35, settle: 0.25, lift: 0.8, step: 0.6 },
   clear: 0.03,
   tilt: { bottle: 1.95, can: 1.9, carton: 2.05, pitcher: 1.7, jar: 1.7, jug: 1.6, teapot: 0.95, icecup: 1.9, bowl: 1.4, whisk: 0 },
   ready: 0.12,
   aside: 0.14,
-  steady: 0.05,
+  steady: 0.045,
+  cap: { side: -0.075, toward: 0.03, carry: 0.32 },
   fill: { tap: 1.3, pour: 1.2, shot: 1.4, long: 1.1, drip: 2.4, water: 1.5, milk: 1.2 },
   shot: 0.32,
   base: 0.5,
@@ -24,7 +25,7 @@ export const RITUAL = {
   shake: { amp: 0.05, hz: 4.4, at: 1.12 },
   whisk: { r: 0.02, hz: 4 },
   froth: { r: 0.01, hz: 1.2, dur: 1.5 },
-  twist: { r: 0.01, hz: 2.5, dur: 0.6 },
+  twist: { r: 0.01, hz: 2.5, dur: 0.4 },
   steep: 1.2,
   matcha: { whisk: 0.1 },
   blend: 1.2,
@@ -243,40 +244,83 @@ function coldPour(k: K): void {
     ["box", c.kind, st.src],
   ]);
   const body = toolHand(k, st.src, c.t, st.work);
-  iceInto(k, st.glass, null);
+  const capped = !!c.open && c.t !== "can";
+  if (!capped) iceInto(k, st.glass, null);
   let held = c.kind;
-  if (c.open) {
-    const cap = up(st.src, toolTop(c.t) + 0.012);
-    k.plan.beat({ dur: P.reach, root: st.work, R: up(cap, 0.03), look: cap });
-    k.plan.beat({ dur: 0.2, R: cap });
-    k.plan.beat({ dur: c.t === "can" ? 0.3 : RITUAL.twist.dur, tag: c.t === "can" ? "open" : "twist", osc: c.t === "can" ? undefined : osc("twist"), R: up(cap, c.t === "can" ? 0.03 : 0) }, (s) => {
-      s.set("box", { kind: c.open!, at: st.src, o: 1, s: 1, yaw: hd(k) });
-    });
+  if (c.open && c.t === "can") {
+    const tab = up(st.src, toolTop(c.t) + 0.012);
+    k.plan.beat({ dur: P.reach, root: st.work, R: up(tab, 0.03), look: tab });
+    k.plan.beat({ dur: 0.2, R: tab });
+    k.plan.beat({ dur: 0.3, tag: "open", R: up(tab, 0.03) }, (s) => s.set("box", { kind: c.open!, at: st.src, o: 1, s: 1, yaw: hd(k) }));
+    held = c.open;
+  } else if (c.open) {
+    uncap(k, "box", c.open, st.src, c.t as Capped, st.work, st.glass);
     held = c.open;
   }
   k.plan.beat({ dur: P.reach, root: st.work, R: body, L: steadyOn(k, st.glass), look: st.src });
   k.plan.beat({ dur: P.swap, inR: toolIn(held, c.t) }, (s) => s.delete("box"));
   pourWith(k, "R", held, c.t, st.glass, 0, 1, k.b.colour, RITUAL.fill.pour, st.workR);
   place(k, "R", "box", held, st.src, toolHand(k, st.src, c.t));
-  if (c.open && c.t !== "can") recap(k, "box", c.kind, st.src, c.t);
+  if (c.open && c.t !== "can") recap(k, "box", c.kind, st.src, c.t as Capped);
   fade(k, "box");
   handOff(k, st.glass, st.pick);
   drop(k, "box");
   takeGlass(k, st.pick, st.workR);
 }
 
-function recap(k: K, key: string, kind: string, at: Vec3, t: Tool, root?: Root): void {
-  const cap = up(at, toolTop(t) + 0.012);
-  k.plan.beat({ dur: 0.3, ...(root ? { root } : {}), R: cap, look: cap });
-  k.plan.beat({ dur: RITUAL.twist.dur * 0.6, tag: "recap", osc: osc("twist") }, (s) => s.set(key, { kind, at, o: 1, s: 1, yaw: hd(k) }));
-  k.plan.beat({ dur: RITUAL.pace.back, R: null });
+function capKind(k: K, t: Capped): string {
+  return t === "bottle" ? `bev.cap.bottle.${k.b.id}` : "bev.cap.carton";
 }
 
-function uncap(k: K, key: string, open: string, at: Vec3, t: Tool, root?: Root): void {
-  const cap = up(at, toolTop(t) + 0.012);
-  k.plan.beat({ dur: RITUAL.pace.reach, ...(root ? { root } : {}), R: up(cap, 0.03), look: cap });
-  k.plan.beat({ dur: 0.2, R: cap });
-  k.plan.beat({ dur: RITUAL.twist.dur, tag: "twist", osc: osc("twist") }, (s) => s.set(key, { kind: open, at, o: 1, s: 1, yaw: hd(k) }));
+function capIn(k: K, t: Capped): PropIn {
+  return { kind: capKind(k, t), grip: { tip: [0, CAP[t].h, 0], axis: [0, 1, 0], up: [0, 0, -1], grip: [0, CAP[t].h / 2, 0] }, tilt: 0 };
+}
+
+function capTop(at: Vec3, t: Capped, heading: number): Vec3 {
+  const c = CAP[t].at;
+  return offsetBy(at, [c[0], c[1] + CAP[t].h / 2, c[2]], heading);
+}
+
+function capRest(k: K, at: Vec3, heading: number): Vec3 {
+  const C = RITUAL.cap;
+  const p = sideways(k, at, C.side, heading);
+  return [p[0] - Math.sin(heading) * C.toward, p[1], p[2] - Math.cos(heading) * C.toward];
+}
+
+function uncap(k: K, key: string, open: string, at: Vec3, t: Capped, root?: Root, ice: Vec3 | null = null): void {
+  const P = RITUAL.pace;
+  const h = hd(k, root);
+  const top = capTop(at, t, h);
+  const rest = capRest(k, at, h);
+  const held = up(rest, CAP[t].h / 2);
+  k.plan.beat({ dur: P.reach, ...(root ? { root } : {}), R: up(top, 0.03), look: top });
+  k.plan.beat({ dur: 0.15, R: top });
+  k.plan.beat({ dur: RITUAL.twist.dur, tag: "twist", osc: osc("twist") });
+  const drop = ice && k.b.ice ? ice : null;
+  k.plan.beat({ dur: P.swap, inR: capIn(k, t), R: up(top, 0.01) }, (s) => {
+    s.set(key, { kind: open, at, o: 1, s: 1, yaw: h });
+    if (drop) s.set("ice", { kind: "bev.ice", at: [drop[0], k.st.ceiling, drop[2]], o: 1, s: 1 });
+  });
+  k.plan.beat({ dur: RITUAL.cap.carry, R: up(held, 0.03), look: rest, ...(drop ? { tag: "ice" } : {}) }, (s) => {
+    if (drop) s.set("ice", { kind: "bev.ice", at: up(drop, VESSEL[k.b.vessel].foot + 0.01), o: 1, s: 1 });
+  });
+  k.plan.beat({ dur: 0.12, R: held }, (s) => s.delete("ice"));
+  k.plan.beat({ dur: P.swap, inR: null }, (s) => s.set("cap", { kind: capKind(k, t), at: rest, o: 1, s: 1, yaw: h }));
+}
+
+function recap(k: K, key: string, kind: string, at: Vec3, t: Capped, root?: Root): void {
+  const P = RITUAL.pace;
+  const h = hd(k, root);
+  const top = capTop(at, t, h);
+  const rest = capRest(k, at, h);
+  const held = up(rest, CAP[t].h / 2);
+  k.plan.beat({ dur: RITUAL.cap.carry, ...(root ? { root } : {}), R: held, look: rest });
+  k.plan.beat({ dur: P.swap, inR: capIn(k, t) }, (s) => s.delete("cap"));
+  k.plan.beat({ dur: RITUAL.cap.carry, R: up(top, 0.02), look: top });
+  k.plan.beat({ dur: 0.12, R: top });
+  k.plan.beat({ dur: RITUAL.twist.dur * 0.6, tag: "recap", osc: osc("twist") });
+  k.plan.beat({ dur: P.swap, inR: null }, (s) => s.set(key, { kind, at, o: 1, s: 1, yaw: h }));
+  k.plan.beat({ dur: P.back, R: null });
 }
 
 function coldBlend(k: K): void {

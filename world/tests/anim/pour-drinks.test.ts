@@ -4,7 +4,13 @@ import { shapeBeats } from "../../src/anim/kits/drinks/moves";
 import { heldMatrix } from "../../src/fx/held";
 import { TOOL, VESSEL, vesselOrigin } from "../../src/fx/props/beverages";
 import { BEVERAGES, moveOf, type Poured } from "../../src/items/beverages";
-import { pourProblems, type Opening, type PourSpec } from "./pour";
+import { move } from "../../src/anim/kits";
+import { itemsFor, runFor } from "./harness";
+import { POUR, pourProblems, type Opening, type PourSpec } from "./pour";
+
+const SEALED: Partial<Record<keyof typeof TOOL, RegExp>> = { bottle: /^bev\.bottle\.[a-z_]+$/, carton: /^bev\.carton\.[a-z_]+$/ };
+
+const SHOWN = { open: 0.75, cap: 0.25 };
 
 const TOOLS: [RegExp, keyof typeof TOOL, boolean][] = [
   [/^bev\.bottle\./, "bottle", true],
@@ -38,6 +44,7 @@ const POURS: PourSpec[] = BEVERAGES.filter((b) => shapeBeats(b).some((x) => x.ta
     mouth: (TOOL[t] as { mouth: [number, number, number] }).mouth,
     into: receiving(b) as PourSpec["into"],
     ...(stream ? { stream: "fx.drink.pour" } : {}),
+    ...(SEALED[t] ? { sealed: SEALED[t] } : {}),
   }));
 });
 
@@ -48,5 +55,36 @@ describe("every drink pour tips the bottle, can, carton, pitcher, jar, jug, teap
   for (const p of POURS)
     it(`${p.move} pours from the ${p.vessel.source.replace(/[\\^$]/g, "")} mouth into the glass`, () => {
       expect(pourProblems(p)).toEqual([]);
+    });
+});
+
+const CAPPED = BEVERAGES.filter((b) => shapeBeats(b).some((x) => x.tag === "twist"));
+
+function capProblems(b: Poured): string[] {
+  const m = move(moveOf(b));
+  const run = runFor(m, itemsFor(m)[0], { loops: 1 });
+  const out: string[] = [];
+  let open = 0;
+  for (let t = 0; t <= run.end; t += POUR.step) {
+    const af = run.actor.at(t);
+    const unsealed = af.held.some((h) => /^bev\.(bottle|carton)\..*\.open$/.test(h.kind) && h.opacity > SHOWN.open);
+    const cap = af.held.some((h) => h.kind.startsWith("bev.cap.") && h.opacity > SHOWN.cap);
+    if (unsealed) open++;
+    if (unsealed && !cap) {
+      out.push(`${m.id}: open with no cap in hand or on the counter at ${t.toFixed(2)}`);
+      break;
+    }
+  }
+  if (!open) out.push(`${m.id}: never opened`);
+  return out;
+}
+
+describe("a cap taken off a bottle or carton is always in the right hand or standing on the counter until it goes back on", () => {
+  it("covers every capped drink", () => {
+    expect(CAPPED.map((b) => b.id)).toEqual(expect.arrayContaining(["ayran", "milk", "orange_juice", "cold_brew"]));
+  });
+  for (const b of CAPPED)
+    it(`${moveOf(b)} keeps its cap in sight`, () => {
+      expect(capProblems(b)).toEqual([]);
     });
 });
