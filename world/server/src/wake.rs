@@ -146,14 +146,6 @@ fn told_before(conn: &Connection, conversation: i64) -> Sql<Vec<(i64, String)>> 
     rows.collect()
 }
 
-fn local_long(ms: i64) -> String {
-    Local
-        .timestamp_millis_opt(ms)
-        .single()
-        .map(|d| d.format("%A %Y-%m-%d %H:%M").to_string())
-        .unwrap_or_default()
-}
-
 pub fn clock(app: Arc<App>) {
     crate::app::spawn_off(async move {
         let every = Duration::from_millis(app.rules.wake_tick_ms);
@@ -240,6 +232,8 @@ impl App {
 
     pub fn wake_prompt(&self, world: i64, quiet_now: bool, lang: Lang, now: i64) -> String {
         let w = |k: WakeWords| lang.pick(wake_words(k));
+        let zone = self.zone_of(world);
+        let local_long = |ms: i64| crate::calendar::long_words(ms, zone, lang);
         let (person, last, talks, latest, said) = {
             let db = self.db();
             let person = store::world(&db, world).ok().flatten().map(|r| r.name).filter(|n| !n.trim().is_empty());
@@ -298,7 +292,7 @@ impl App {
         fill(
             w(WakeWords::Prompt),
             &[
-                ("now", &local_long(now)),
+                ("now", &crate::calendar::now_words(&crate::calendar::calendar_at(now, zone), lang)),
                 ("person", &person),
                 ("last", &last),
                 ("talks", &talks),
