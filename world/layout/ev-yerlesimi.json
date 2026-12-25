@@ -67,6 +67,18 @@
    "y": 24.32,
    "w": 12,
    "h": 7
+  },
+  "muzik": {
+   "x": 45.9,
+   "y": 12.16,
+   "w": 7.5,
+   "h": 9
+  },
+  "teras": {
+   "x": 45.9,
+   "y": 24.32,
+   "w": 7.5,
+   "h": 7
   }
  },
  "doors": [
@@ -183,6 +195,18 @@
    "side": "üst",
    "a": 39.54,
    "b": 40.94
+  },
+  {
+   "room": "muzik",
+   "side": "üst",
+   "a": 50.9,
+   "b": 52.3
+  },
+  {
+   "room": "teras",
+   "side": "üst",
+   "a": 48.9,
+   "b": 50.4
   }
  ],
  "walls": [
@@ -593,7 +617,7 @@
     45.9,
     9.16
    ],
-   "outer": "right",
+   "outer": null,
    "height": "cut"
   },
   {
@@ -713,7 +737,7 @@
     45.9,
     21.32
    ],
-   "outer": "right",
+   "outer": null,
    "height": "cut"
   },
   {
@@ -813,7 +837,7 @@
     45.9,
     31.48
    ],
-   "outer": "right",
+   "outer": null,
    "height": "cut"
   },
   {
@@ -835,26 +859,6 @@
    ],
    "outer": "left",
    "height": "full"
-  },
-  {
-   "box": [
-    45.74,
-    9,
-    45.9,
-    12.2
-   ],
-   "outer": "right",
-   "height": "cut"
-  },
-  {
-   "box": [
-    45.74,
-    21.1,
-    45.9,
-    24.4
-   ],
-   "outer": "right",
-   "height": "cut"
   },
   {
    "box": [
@@ -875,6 +879,96 @@
    ],
    "outer": "top",
    "height": "full"
+  },
+  {
+   "box": [
+    45.9,
+    -0.16,
+    53.559999999999995,
+    0
+   ],
+   "outer": "top",
+   "height": "full"
+  },
+  {
+   "box": [
+    53.4,
+    -0.16,
+    53.559999999999995,
+    24.32
+   ],
+   "outer": "right",
+   "height": "cut"
+  },
+  {
+   "box": [
+    45.9,
+    12.0,
+    50.9,
+    12.16
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    52.3,
+    12.0,
+    53.559999999999995,
+    12.16
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    45.9,
+    21.16,
+    53.559999999999995,
+    21.32
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    45.9,
+    24.16,
+    48.9,
+    24.32
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    50.4,
+    24.16,
+    53.559999999999995,
+    24.32
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    53.4,
+    24.16,
+    53.559999999999995,
+    31.48
+   ],
+   "outer": "right",
+   "height": "cut"
+  },
+  {
+   "box": [
+    45.9,
+    31.32,
+    53.559999999999995,
+    31.48
+   ],
+   "outer": "bottom",
+   "height": "cut"
   }
  ],
  "items": [
@@ -6546,6 +6640,69 @@
     22.57,
     18.11
    ]
+  },
+  {
+   "name": "kanepe",
+   "box": [
+    48.4,
+    20.3,
+    50.9,
+    21.1
+   ]
+  },
+  {
+   "name": "lamba",
+   "box": [
+    51.25,
+    20.55,
+    51.55,
+    20.85
+   ]
+  },
+  {
+   "name": "lamba",
+   "box": [
+    46.2,
+    17.95,
+    46.5,
+    18.25
+   ]
+  },
+  {
+   "name": "yan sehpa",
+   "box": [
+    47.7,
+    20.5,
+    48.1,
+    20.9
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    46.08,
+    20.68,
+    46.4,
+    21.0
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    53.0,
+    20.68,
+    53.32,
+    21.0
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    46.08,
+    12.3,
+    46.4,
+    12.62
+   ]
   }
  ],
  "note": "box: x0,y0,x1,y1. stand: yürüyüşün bittiği nokta. pose: hareketin yapıldığı nokta (oturma, yatma), stand ile aynı olabilir. look: durduğu yerde baktığı nokta. pose_look: hareketi yaparken baktığı nokta. alt: aynı eşyanın ikinci durağı. obstacles: dekor, yalnızca engel. windows: cam olan dış duvar aralıkları.",
@@ -6615,8 +6772,8 @@
   },
   {
    "side": "right",
-   "a": 25.82,
-   "b": 29.82
+   "a": 24.5,
+   "b": 31.15
   },
   {
    "side": "bottom",
@@ -6627,6 +6784,16 @@
    "side": "bottom",
    "a": 20.18,
    "b": 32.98
+  },
+  {
+   "side": "top",
+   "a": 46.7,
+   "b": 52.6
+  },
+  {
+   "side": "bottom",
+   "a": 46.05,
+   "b": 53.25
   }
  ]
 }

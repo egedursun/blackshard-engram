@@ -255,6 +255,8 @@ export const ROOMS: { key: RoomKey; items: string[] }[] = [
   { key: "bath", items: ["washbasin", "shower", "toilet", "washing_machine"] },
   { key: "gym", items: ["pull_up_bar", "weight_bench", "jump_rope", "punch_bag", "treadmill"] },
   { key: "robots", items: ["robot_station", "robot_bay"] },
+  { key: "music", items: [] },
+  { key: "terrace", items: [] },
 ];
 const TIPS: { key: TipKey; icon: LucideIcon }[] = [
   { key: "around", icon: Mouse },
@@ -381,13 +383,15 @@ function Guide({ onNavigate }: { onNavigate?: (target: GuideTarget) => void }) {
             <div key={room.key} data-room={room.key} className={cn("rounded-2xl bg-card/40 p-4 ring-1 ring-inset ring-border/70", room.key === "salon" && "lg:col-span-2")}>
               <p className="text-[14px] font-semibold text-foreground">{g.rooms[room.key].name}</p>
               <p className="mt-0.5 text-[12.5px] leading-5 text-muted-foreground">{g.rooms[room.key].body}</p>
-              <ul className="mt-3 flex flex-wrap gap-1.5">
-                {room.items.map((id) => (
-                  <li key={id} className="rounded-md bg-foreground/[0.05] px-2 py-0.5 text-[11.5px] text-foreground/80 ring-1 ring-inset ring-border/60">
-                    {ITEMS[id]?.[lang] ?? id}
-                  </li>
-                ))}
-              </ul>
+              {room.items.length > 0 && (
+                <ul className="mt-3 flex flex-wrap gap-1.5">
+                  {room.items.map((id) => (
+                    <li key={id} className="rounded-md bg-foreground/[0.05] px-2 py-0.5 text-[11.5px] text-foreground/80 ring-1 ring-inset ring-border/60">
+                      {ITEMS[id]?.[lang] ?? id}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           ))}
         </div>

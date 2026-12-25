@@ -33,7 +33,7 @@ describe("space environment", () => {
   const openings = skyOpenings();
 
   it("has one window opening per window on the full-height top and left walls", () => {
-    expect(openings.length).toBe(9);
+    expect(openings.length).toBe(10);
     for (const o of openings) expect(["top", "left"]).toContain(o.side);
     expect(openings.filter((o) => o.y0 === 0)).toHaveLength(1);
   });

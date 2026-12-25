@@ -104,6 +104,7 @@ pub struct Life {
     pub then: Option<&'static str>,
     pub seat: Option<&'static Item>,
     pub last_beat: Option<&'static str>,
+    pub last_pick: Option<Pick>,
     pub beats: u64,
     pub used: Vec<(&'static str, i64)>,
     pub visits: VecDeque<Visit>,
@@ -121,6 +122,27 @@ pub struct Life {
     pub tv_news_at: Option<i64>,
     pub drunk: crate::drunk::Drunk,
     pub books: Vec<Shelved>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Miss {
+    Tired,
+    Unfit,
+    Far,
+    NoRoute,
+    Visited,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Pick {
+    pub open: Vec<&'static str>,
+    pub missed: Vec<(&'static str, Miss)>,
+}
+
+impl Pick {
+    pub fn weighted(&self) -> bool {
+        self.missed.is_empty()
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -653,30 +675,74 @@ impl Stage {
         }
     }
 
-    fn plan_beat(&mut self, beat: &'static str, here: Point, tired: bool, now: i64) -> Option<Plan> {
+    fn plan_beat(&mut self, beat: &'static str, here: Point, tired: bool, now: i64) -> Result<Plan, Miss> {
         let reach = self.reach(here);
         match beat {
-            "stay" => return (!tired).then_some(Plan::Stay),
+            "stay" => return if tired { Err(Miss::Tired) } else { Ok(Plan::Stay) },
             "wander" => {
                 let pleasant = tired && self.faced(here);
-                let (path, item) = self.wander_path(here, pleasant, reach, now)?;
-                return Some(Plan::Walk(path, None, None, Some(item)));
+                let (path, item) = self.wander_path(here, pleasant, reach, now).ok_or(Miss::NoRoute)?;
+                return Ok(Plan::Walk(path, None, None, Some(item)));
             }
             _ => {}
         }
         if let Some(kind) = anims::seat_of(beat) {
-            let (seat, path) = self.seat_for(kind, here, reach, now)?;
+            let (seat, path) = self.seat_for(kind, here, reach, now).ok_or_else(|| self.seat_miss(kind, here, reach, now))?;
             let there = distance(here, point(seat.stand)) <= self.rules.at_copy_mm as f64 / 1000.0;
-            return (!there || (!tired && self.fits(beat, now))).then_some(Plan::Walk(path, Some(beat), Some(seat), Some(seat)));
+            if !there || (!tired && self.fits(beat, now)) {
+                return Ok(Plan::Walk(path, Some(beat), Some(seat), Some(seat)));
+            }
+            return Err(if tired { Miss::Tired } else { Miss::Unfit });
         }
         if beat == POCKETS && !near_window(here, &self.rules) {
-            let path = self.window_spot(here, reach, now)?;
-            return Some(Plan::Walk(path, Some(beat), None, None));
+            let path = self.window_spot(here, reach, now).ok_or_else(|| self.window_miss(here, now))?;
+            return Ok(Plan::Walk(path, Some(beat), None, None));
         }
-        (!tired && anims::get(beat).is_some() && self.fits(beat, now)).then_some(Plan::Play(beat))
+        if tired {
+            return Err(Miss::Tired);
+        }
+        if anims::get(beat).is_some() && self.fits(beat, now) {
+            Ok(Plan::Play(beat))
+        } else {
+            Err(Miss::Unfit)
+        }
     }
 
-    fn pick_beat(&mut self, now: i64, here: Point, tired: bool) -> Option<(&'static str, Plan)> {
+    fn seat_miss(&self, kind: &str, here: Point, reach: f64, now: i64) -> Miss {
+        let open: Vec<Point> = life::copies(kind)
+            .into_iter()
+            .filter(|c| self.may_visit(point(c.stand), Some(c), now))
+            .map(|c| point(c.stand))
+            .collect();
+        if open.is_empty() {
+            return Miss::Visited;
+        }
+        if open.iter().all(|p| distance(*p, here) > reach) {
+            return Miss::Far;
+        }
+        match house().grid.nearest(here, &open) {
+            Some(_) => Miss::Far,
+            None => Miss::NoRoute,
+        }
+    }
+
+    fn window_miss(&self, here: Point, now: i64) -> Miss {
+        let (least, most) = (self.rules.wander_min_mm as f64 / 1000.0, self.rules.wander_near_mm as f64 / 1000.0);
+        let ranged: Vec<Point> = window_points()
+            .iter()
+            .copied()
+            .filter(|p| (least..=most).contains(&distance(*p, here)))
+            .collect();
+        if ranged.is_empty() {
+            return Miss::Far;
+        }
+        if ranged.iter().all(|p| !self.may_visit(*p, None, now)) {
+            return Miss::Visited;
+        }
+        Miss::NoRoute
+    }
+
+    fn pick_beat(&mut self, now: i64, here: Point, tired: bool) -> Option<(&'static str, Plan, Pick)> {
         let mut rng = life::Seeded::slot(self.rules.life_seed, self.life.world, self.beat_slot(now));
         let last = self.life.last_beat;
         let mut choices: Vec<(&'static str, u64)> = BEAT_WEIGHTS
@@ -684,10 +750,15 @@ impl Stage {
             .filter(|(k, _)| Some(*k) != last && self.rested(k, now))
             .map(|(k, w)| (*k, u64::from(*w)))
             .collect();
+        let mut pick = Pick {
+            open: choices.iter().map(|(k, _)| *k).collect(),
+            missed: Vec::new(),
+        };
         while let Some(beat) = rng.weighted(&choices) {
             choices.retain(|(k, _)| *k != beat);
-            if let Some(plan) = self.plan_beat(beat, here, tired, now) {
-                return Some((beat, plan));
+            match self.plan_beat(beat, here, tired, now) {
+                Ok(plan) => return Some((beat, plan, pick)),
+                Err(miss) => pick.missed.push((beat, miss)),
             }
         }
         None
@@ -756,7 +827,7 @@ impl Stage {
         };
         let moves = |p: &Plan| matches!(p, Plan::Walk(..)) || (faced && !(tired && matches!(p, Plan::Stay)));
         match picked {
-            Some((beat, plan)) if moves(&plan) => self.beat_start(beat, plan, now, out),
+            Some((beat, plan, pick)) if moves(&plan) => self.beat_start(beat, plan, pick, now, out),
             _ if !faced || tired => self.walk_off(here, faced, now, out),
             _ => {}
         }
@@ -778,9 +849,9 @@ impl Stage {
             self.life.wide = true;
             let wide = self.pick_beat(now, here, true);
             self.life.wide = false;
-            if let Some((beat, plan)) = wide {
+            if let Some((beat, plan, pick)) = wide {
                 self.life.widened += 1;
-                self.beat_start(beat, plan, now, out);
+                self.beat_start(beat, plan, pick, now, out);
                 return;
             }
         }
@@ -806,8 +877,9 @@ impl Stage {
         self.visit(to, item, now);
     }
 
-    fn beat_start(&mut self, beat: &'static str, plan: Plan, now: i64, out: &mut Out) {
+    fn beat_start(&mut self, beat: &'static str, plan: Plan, pick: Pick, now: i64, out: &mut Out) {
         self.life.last_beat = Some(beat);
+        self.life.last_pick = Some(pick);
         self.life.beats += 1;
         self.life.used.retain(|(k, _)| *k != beat);
         self.life.used.push((beat, now));
@@ -1808,6 +1880,7 @@ mod tests {
     use crate::anims::{LOOK_AROUND, STRETCH, YAWN};
     use crate::body::Settings;
     use crate::rules::{Rules, RULES};
+    use std::collections::HashMap;
 
     fn stage(rules: Rules) -> Stage {
         let mut st = Stage::new(rules, Settings::defaults(&rules));
@@ -2467,12 +2540,12 @@ mod tests {
         }
     }
 
-    type Lived = (Stage, Vec<(i64, &'static str)>, Vec<(AnimationStart, Point)>, i64);
+    type Lived = (Stage, Vec<(i64, &'static str)>, Vec<(AnimationStart, Point)>, i64, Vec<Pick>);
 
     fn lived(world: i64, rules: Rules, hours: i64) -> Lived {
         let mut st = Stage::new(rules, Settings::defaults(&rules));
         st.life_load(world, Arc::new(AtomicI64::new(0)), LifeSettings::defaults(&rules), None, 0);
-        let (mut beats, mut starts) = (Vec::new(), Vec::new());
+        let (mut beats, mut starts, mut picks) = (Vec::new(), Vec::new(), Vec::new());
         let (mut still, mut longest, mut last) = (0, 0, None::<Point>);
         let mut t = 0;
         while t <= hours * 3_600_000 {
@@ -2488,6 +2561,7 @@ mod tests {
             let here = st.actors[AGENT].position(t);
             if st.life.beats > beats.len() as u64 {
                 beats.push((t, st.life.last_beat.expect("a counted move has a name")));
+                picks.push(st.life.last_pick.clone().expect("a counted move says why it was picked"));
             }
             assert_eq!(st.life.beats, beats.len() as u64, "one move a tick at most");
             for e in out.events {
@@ -2507,21 +2581,66 @@ mod tests {
             last = idle.then_some(here);
             t += 1_000;
         }
-        (st, beats, starts, longest)
+        (st, beats, starts, longest, picks)
+    }
+
+    const SEEDED_DAY: u64 = 0x44f6_32a2_c205_95ad;
+
+    fn fingerprint(l: &Lived) -> u64 {
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        let moves = l.1.iter().map(|(t, b)| format!("{t} {b}"));
+        let starts =
+            l.2.iter()
+                .map(|(a, p)| format!("{} {} {:?} {:.3} {:.3}", a.start, a.animation, a.item, p.x, p.y));
+        for line in moves.chain(starts) {
+            for byte in line.bytes().chain(*b"\n") {
+                h ^= u64::from(byte);
+                h = h.wrapping_mul(0x0100_0000_01b3);
+            }
+        }
+        h
+    }
+
+    #[test]
+    fn recording_why_a_beat_was_picked_leaves_a_seeded_day_unchanged() {
+        let l = lived(11, RULES, 6);
+        assert_eq!(fingerprint(&l), SEEDED_DAY, "the moves and their starts of world 11's first six hours");
     }
 
     #[test]
     fn a_day_of_idle_life_plays_every_new_move_by_its_weight_and_never_one_twice_in_a_row() {
-        let (st, beats, starts, longest) = lived(11, RULES, 24);
+        let (st, beats, starts, longest, picks) = lived(11, RULES, 24);
         let total = beats.len();
         assert!(total >= 1_000, "{total} moves in a day");
+        let weighted: Vec<&'static str> = beats.iter().zip(&picks).filter(|(_, p)| p.weighted()).map(|(b, _)| b.1).collect();
+        assert!(!weighted.is_empty(), "no move came from its first draw");
         let weight: u32 = BEAT_WEIGHTS.iter().map(|(_, w)| *w).sum();
         for (k, w) in BEAT_WEIGHTS {
-            let n = beats.iter().filter(|b| b.1 == k).count();
-            let share = n as f64 / total as f64;
+            assert!(beats.iter().any(|b| b.1 == k), "{k} never came up");
+            let share = weighted.iter().filter(|b| **b == k).count() as f64 / weighted.len() as f64;
             let fair = f64::from(w) / f64::from(weight);
-            assert!(n > 0, "{k} never came up");
-            assert!(share <= fair * 2.0, "{k} took {share:.3} of the moves against a weight of {fair:.3}");
+            assert!(share <= fair * 2.0, "{k} took {share:.3} of the weighted picks against a weight of {fair:.3}");
+        }
+        let mut started: HashMap<&'static str, i64> = HashMap::new();
+        let mut previous: Option<&'static str> = None;
+        for ((t, beat), pick) in beats.iter().zip(&picks) {
+            assert!(pick.open.contains(beat), "{beat} at {t} came from outside its choice set");
+            assert!(previous.is_none_or(|p| !pick.open.contains(&p)), "the last move was offered again at {t}");
+            if !pick.weighted() {
+                for (missed, why) in &pick.missed {
+                    assert!(
+                        pick.open.contains(missed) && missed != beat,
+                        "{missed} ({why:?}) at {t} was not a draw of this pick"
+                    );
+                    let rest = BEAT_REST_MS.iter().find(|(k, _)| k == missed).map_or(0, |(_, ms)| *ms);
+                    assert!(
+                        started.get(missed).is_none_or(|at| t - at >= st.rest_ms(rest)),
+                        "{missed} was still resting when it failed at {t}"
+                    );
+                }
+            }
+            started.insert(beat, *t);
+            previous = Some(beat);
         }
         assert!(beats.windows(2).all(|w| w[0].1 != w[1].1), "a move repeats back to back");
         for id in [YAWN, LOOK_AROUND, POCKETS, "sit_brief.bench", "sit_brief.sofa", "sit_brief.window_seat"] {
@@ -2846,8 +2965,8 @@ mod tests {
             }
             st.life.spot_at = t;
             let here = st.actors[AGENT].position(t);
-            let plan = st.plan_beat(id, here, false, t).unwrap_or_else(|| panic!("{id} has no plan"));
-            st.beat_start(id, plan, t, &mut Out::default());
+            let plan = st.plan_beat(id, here, false, t).unwrap_or_else(|m| panic!("{id} has no plan: {m:?}"));
+            st.beat_start(id, plan, Pick::default(), t, &mut Out::default());
             let start = loop {
                 if let Some(p) = st.actors[AGENT].playing.as_ref().filter(|p| p.id == id) {
                     break p.start;
@@ -2910,8 +3029,8 @@ mod tests {
             st.life.leisure_at = Some(i64::MAX / 4);
             let t = 30_000;
             let here = st.actors[AGENT].position(t);
-            let plan = st.plan_beat(id, here, false, t).unwrap_or_else(|| panic!("{id} has no plan"));
-            st.beat_start(id, plan, t, &mut Out::default());
+            let plan = st.plan_beat(id, here, false, t).unwrap_or_else(|m| panic!("{id} has no plan: {m:?}"));
+            st.beat_start(id, plan, Pick::default(), t, &mut Out::default());
             let arrive = st.life.settle_at.expect("it walks to the seat");
             assert!(arrive > t + 1_000, "{id}: the seat is a walk away");
             assert!(

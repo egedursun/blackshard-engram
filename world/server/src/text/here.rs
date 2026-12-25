@@ -10,7 +10,7 @@ const fn place(id: &'static str, here: (&'static str, &'static str), name: (&'st
 
 pub const CORRIDOR: &str = "koridor";
 
-pub const ROOMS: [Room; 12] = [
+pub const ROOMS: [Room; 14] = [
     place("salon", ("Salondayım.", "I am in the living room."), ("salon", "living room")),
     place("yatak", ("Yatak odasındayım.", "I am in the bedroom."), ("yatak odası", "bedroom")),
     place("banyo", ("Banyodayım.", "I am in the bathroom."), ("banyo", "bathroom")),
@@ -30,6 +30,8 @@ pub const ROOMS: [Room; 12] = [
         ("görüşme odası", "meeting room"),
     ),
     place("lab", ("Laboratuvardayım.", "I am in the lab."), ("laboratuvar", "lab")),
+    place("muzik", ("Müzik odasındayım.", "I am in the music room."), ("müzik odası", "music room")),
+    place("teras", ("Terastayım.", "I am on the terrace."), ("teras", "terrace")),
     place(CORRIDOR, ("Koridordayım.", "I am in the corridor."), ("koridor", "corridor")),
 ];
 
