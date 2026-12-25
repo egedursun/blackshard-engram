@@ -120,20 +120,8 @@ export const PROPS: Record<string, PropBuild> = {
     put(o, G.box(q.t - 0.006, q.h - 0.01, q.w - 0.008), mat(C.paper, { rough: 0.8 }), [0, 0, 0.005]);
     return o;
   },
-  open_book: () => {
-    const o = g("open_book");
-    const q = SALON_PROPS.page;
-    for (const sx of [-1, 1]) {
-      const half = new THREE.Group();
-      half.rotation.z = sx * 0.12;
-      put(half, G.box(q.w, 0.006, q.h), mat(C.coral, { rough: 0.85 }), [sx * q.w / 2, -0.004, 0]);
-      put(half, G.box(q.w - 0.008, 0.01, q.h - 0.012), mat(C.paper, { rough: 0.8 }), [sx * (q.w / 2 - 0.002), 0.004, 0]);
-      o.add(half);
-    }
-    return o;
-  },
-  page: () => {
-    const o = g("page");
+  book_page: () => {
+    const o = g("book_page");
     const q = SALON_PROPS.page;
     put(o, G.box(q.w - 0.01, 0.003, q.h - 0.014), mat(C.paper, { rough: 0.8 }), [(q.w - 0.01) / 2, 0, 0]);
     return o;
