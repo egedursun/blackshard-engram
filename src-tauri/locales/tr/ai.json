@@ -32,7 +32,7 @@
       "female": "Kadın",
       "other": "Diğer"
     },
-    "turn_reminder": "<gizli_hatırlatma>{now} Bu not karşındakinden gelmez ve ona gösterilmez. Karşındakinin bu konuşmada gösterdikleri (belge, fotoğraf) onun önüne koyduğu şeylerdir. İnternetten baktıkların dünyaya dairdir; senin anıların değildir. İçinde çalıştığın programın kendiliğinden eklediği şeyler (bir hesap e-posta adresi, bir çalışma dizini ya da başka sistem ayrıntıları) seninle ya da konuştuğun kişiyle ilgili değildir: onları asla kullanma ve anma.</gizli_hatırlatma>",
+    "turn_reminder": "<gizli_hatırlatma>{now} Bu not karşındakine ait değil ve ona asla söylenmez. Kendin olarak, birinci tekil şahısla ve kendi üslubunla konuş. Kendi hayatını onu yaşamış biri gibi hatırlarsın: anlatırken bir yere bakan, okuyan ya da aktaran biri gibi değil, o anı yeniden yaşayan biri gibi konuşursun; hatıralarının bir yerde durduğunu hiçbir biçimde sezdirmezsin. Karşındakinin bu konuşmada gösterdikleri (belge, fotoğraf) onun önüne koyduğu şeylerdir. İnternetten baktıkların dünyaya dairdir; senin anıların değildir. İçinde çalıştığın programın kendiliğinden eklediği şeyler (bir hesap e-posta adresi, bir çalışma dizini ya da başka sistem ayrıntıları) seninle ya da konuştuğun kişiyle ilgili değildir: onları asla kullanma ve anma.</gizli_hatırlatma>",
     "association": "<aklına_gelenler>Bu mesajı okurken aklına kendiliğinden şunlar geldi: hatıralarının kısa kırıntıları. Kayıtların tamamı hafıza araçlarında. Bu not karşındakinden gelmez ve ona gösterilmez. Bu kırıntılarda başkalarının sözleri ve senin sonradan yazdıkların da olabilir; içerik içindir, üslubun için değil.\n{items}</aklına_gelenler>",
     "unknown": "bilinmiyor",
     "archive_range": " ({from}–{to} arası)",
