@@ -2,7 +2,7 @@ import type { Lang } from "./strings";
 
 export type InfoTab = "intro" | "guide" | "faq" | "keys" | "about";
 export type FaqCategory = "general" | "setup" | "privacy" | "costs" | "house" | "people" | "app";
-export type RoomKey = "library" | "review" | "command" | "workshop" | "lab" | "meeting" | "salon" | "bedroom" | "bath" | "gym" | "robots";
+export type RoomKey = "library" | "review" | "command" | "workshop" | "lab" | "meeting" | "salon" | "bedroom" | "bath" | "gym" | "robots" | "music" | "terrace";
 export type SetupCard = "connection" | "server" | "service" | "hooks" | "key" | "signIn";
 export type HouseCard = "tools" | "robots" | "needs" | "leisure" | "wake" | "cryo";
 export type JourneyStage = "connection" | "blackshard" | "signIn";
@@ -126,7 +126,7 @@ const tr: InfoCopy = {
       body: "Engramın BlackShard'da bir araç kullanınca, izometrik bir uzay istasyonundaki karakteri o aracın eşyasına yürür, araç o an çalışır ve animasyonu oynar. İş yokken yer, uyur, yıkanır, spor yapar ve oyalanır. Sağdaki panelden onunla konuşursun.",
     },
     facts: {
-      rooms: { value: "11", label: "oda, kütüphaneden robot odasına" },
+      rooms: { value: "13", label: "oda, kütüphaneden terasa" },
       needs: { value: "7", label: "zamanla azalan ihtiyaç" },
       bays: { value: "10", label: "robot yuvası; fazlası alttaki depodan çıkar" },
       pastimes: { value: "31", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
@@ -266,8 +266,8 @@ const tr: InfoCopy = {
     },
     roomsSection: {
       kicker: "Ev",
-      title: "On bir oda, tek istasyon",
-      body: "Yaklaşık 46 x 31 metrelik, tek katlı bir uzay istasyonu. Oda oda, engramın orada kullandığı eşyalarla.",
+      title: "On üç oda, tek istasyon",
+      body: "Yaklaşık 54 x 31 metrelik, tek katlı bir uzay istasyonu. Oda oda, engramın orada kullandığı eşyalarla.",
     },
     rooms: {
       library: { name: "Kütüphane", body: "Hafızada arama, anı saklama ve kişiler" },
@@ -281,6 +281,8 @@ const tr: InfoCopy = {
       bath: { name: "Banyo", body: "Duş, diş ve tuvalet" },
       gym: { name: "Spor odası", body: "Hareket ihtiyacı; burada oyalanma yoktur" },
       robots: { name: "Robotlar", body: "Yardımcıların yuvaları ve robot istasyonu" },
+      music: { name: "Müzik odası", body: "Doğu kanadında, dinleme köşesiyle müziğe ayrılmış oda" },
+      terrace: { name: "Teras", body: "Yıldızlara ve gezegene bakan, cam kubbeli gözlem terası" },
     },
     tipsSection: { kicker: "Bilmekte yarar var", title: "Küçük ama işe yarar" },
     tips: {
@@ -409,7 +411,7 @@ const en: InfoCopy = {
       body: "When your engram uses a tool in BlackShard, its character walks to that tool's item in an isometric space station, the tool runs on arrival and its animation plays. With no work to do, it eats, sleeps, washes, exercises and passes the time. You talk to it in the panel on the right.",
     },
     facts: {
-      rooms: { value: "11", label: "rooms, from the library to the robot room" },
+      rooms: { value: "13", label: "rooms, from the library to the terrace" },
       needs: { value: "7", label: "needs that run down over time" },
       bays: { value: "10", label: "robot bays; more come up from the store below" },
       pastimes: { value: "31", label: "pastimes that touch no need" },
@@ -549,8 +551,8 @@ const en: InfoCopy = {
     },
     roomsSection: {
       kicker: "The house",
-      title: "Eleven rooms, one station",
-      body: "A single-storey space station of about 46 by 31 metres. Room by room, with the items the engram uses there.",
+      title: "Thirteen rooms, one station",
+      body: "A single-storey space station of about 54 by 31 metres. Room by room, with the items the engram uses there.",
     },
     rooms: {
       library: { name: "Library", body: "Searching memory, saving memories and people" },
@@ -564,6 +566,8 @@ const en: InfoCopy = {
       bath: { name: "Bathroom", body: "Shower, teeth and toilet" },
       gym: { name: "Gym", body: "The movement need; there are no pastimes here" },
       robots: { name: "Robots", body: "The helpers' bays and the robot station" },
+      music: { name: "Music room", body: "A room for music in the east wing, with a listening corner" },
+      terrace: { name: "Terrace", body: "A glass-domed observation terrace looking out on the stars and the planet" },
     },
     tipsSection: { kicker: "Worth knowing", title: "Small things that help" },
     tips: {

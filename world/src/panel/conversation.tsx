@@ -440,7 +440,7 @@ export function Conversation({ docked, listOpen, onToggleList, inert = false }: 
   const [drag, setDrag] = useState(0);
   return (
     <section
-      className="relative flex min-h-0 min-w-0 flex-1 flex-col"
+      className={cn("relative flex min-h-0 min-w-0 flex-1 flex-col", inert && "invisible")}
       aria-label={tr("conversation")}
       inert={inert}
       data-inert={inert || undefined}

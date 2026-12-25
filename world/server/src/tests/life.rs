@@ -637,6 +637,7 @@ fn seed(sc: &Scene, name: &'static str, source: &'static str, forced: bool, engi
         input: json!({ "type": name }).to_string(),
         result: Some(json!({ "status": "done", "affects": crate::life::affects(name) }).to_string()),
         shown: None,
+        book: None,
     };
     activity::save_life(&sc.w.app.db(), &row).unwrap();
     id
@@ -1321,4 +1322,62 @@ async fn a_reloaded_world_counts_only_the_wine_the_clone_chose_and_not_the_engin
     let tipsy = note(&sc.fake.job_start(&second).await.unwrap());
     assert!(tipsy.contains("\nÇakırkeyfim.\n"), "{tipsy}");
     sc.fake.job_end(&second, "done", "").await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_book_keeps_its_place_through_a_reloaded_world_the_note_tells_where_the_clone_is_and_the_log_shows_the_book_and_point() {
+    let sc = scene(lively(10, 10)).await;
+    quiet(&sc).await;
+    let note = |n: &Value| n["note"].as_str().unwrap().to_string();
+    let first = Fake::job("trigger", owner());
+    sc.fake.job_start(&first).await.unwrap();
+    let answer = ask(&sc, &first, json!({ "activities": [{ "type": "read", "book": { "title": "Suç ve Ceza" } }] })).await;
+    assert_eq!(answer["activities"][0]["book"]["title"], "Suç ve Ceza");
+    assert_eq!(answer["activities"][0]["book"]["author"], "Fyodor Dostoyevski");
+    assert!(answer["activities"][0]["book"].get("point").is_none(), "a new book has no place yet: {answer}");
+    let reads = |sc: &Scene| sc.w.activity(sc.world).into_iter().filter(|a| a.name == "read" && a.status == "done").count();
+    eventually("the first reading ends", || reads(&sc) == 1).await;
+    sc.fake.job_end(&first, "done", "").await.unwrap();
+    let row = sc.w.activity(sc.world).into_iter().find(|a| a.name == "read" && a.status == "done").unwrap();
+    let input: Value = serde_json::from_str(&row.input).unwrap();
+    assert_eq!(input["book"]["title"], "Suç ve Ceza");
+    let result: Value = serde_json::from_str(row.result.as_deref().unwrap()).unwrap();
+    assert_eq!(
+        (result["book"]["title"].clone(), result["book"]["point"].clone()),
+        (json!("Suç ve Ceza"), json!(20))
+    );
+    let second = Fake::job("trigger", owner());
+    let told = note(&sc.fake.job_start(&second).await.unwrap());
+    assert!(
+        told.contains("Suç ve Ceza'yı okumaya başladım.\nSuç ve Ceza'nın başlarındayım (yaklaşık %20)."),
+        "{told}"
+    );
+    assert!(
+        told.contains("\nOkumakta olduğum kitaplar: “Suç ve Ceza” (Fyodor Dostoyevski, %20).\n"),
+        "{told}"
+    );
+    sc.fake.job_end(&second, "done", "").await.unwrap();
+    sc.w.app.body.guard().remove(&sc.world);
+    let third = Fake::job("trigger", owner());
+    let remembered = note(&sc.fake.job_start(&third).await.unwrap());
+    assert!(
+        remembered.contains("Okumakta olduğum kitaplar: “Suç ve Ceza” (Fyodor Dostoyevski, %20)."),
+        "{remembered}"
+    );
+    let again = ask(&sc, &third, json!({ "activities": [{ "type": "read" }] })).await;
+    assert_eq!(again["activities"][0]["book"]["title"], "Suç ve Ceza");
+    assert_eq!(again["activities"][0]["book"]["point"], 20);
+    eventually("the second reading ends", || reads(&sc) == 2).await;
+    sc.fake.job_end(&third, "done", "").await.unwrap();
+    let stored: (i64, String) =
+        sc.w.app
+            .db()
+            .query_row("SELECT point, title FROM books WHERE world_id = ?1", [sc.world], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap();
+    assert_eq!(stored, (40, "Suç ve Ceza".to_string()));
+    let fourth = Fake::job("trigger", owner());
+    let later = note(&sc.fake.job_start(&fourth).await.unwrap());
+    assert!(later.contains("Suç ve Ceza'nın ortalarına yaklaştım (yaklaşık %40)."), "{later}");
+    assert!(!later.contains("okumaya başladım"), "{later}");
+    sc.fake.job_end(&fourth, "done", "").await.unwrap();
 }

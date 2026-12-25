@@ -831,9 +831,31 @@ async fn the_path_grid_is_built_once_and_every_world_walks_on_the_same_one() {
 }
 
 #[test]
-fn the_farthest_two_points_of_the_house_are_about_thirty_seconds_apart() {
+fn the_farthest_two_points_of_the_house_are_thirty_seconds_plus_the_walk_across_the_east_wing() {
+    const SPEC_SECONDS: f64 = 30.0;
+    const SPEC_WIDTH_M: f64 = 46.06;
+    const TOLERANCE: f64 = 0.1;
     assert_eq!(RULES.walk_speed_mms, 2000);
-    let all: Vec<(String, Point)> = house().raw.items.iter().map(|i| (i.id.clone(), point(i.stand))).collect();
+    let (left, right) = house()
+        .raw
+        .walls
+        .iter()
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(l, r), w| (l.min(w.rect[0]), r.max(w.rect[2])));
+    let grown = crate::rules::stride_ms(right - left - SPEC_WIDTH_M, RULES.walk_speed_mms) as f64 / 1000.0;
+    let expected = SPEC_SECONDS + grown;
+    let stocked: BTreeSet<&str> = house().raw.items.iter().map(|i| i.room.as_str()).collect();
+    let mut all: Vec<(String, Point)> = house().raw.items.iter().map(|i| (i.id.clone(), point(i.stand))).collect();
+    let mut bare: Vec<(&String, &crate::layout::Room)> = house().raw.rooms.iter().filter(|(name, _)| !stocked.contains(name.as_str())).collect();
+    bare.sort_by(|a, b| a.0.cmp(b.0));
+    all.extend(bare.into_iter().map(|(name, r)| {
+        (
+            name.clone(),
+            Point {
+                x: r.x + r.w / 2.0,
+                y: r.y + r.h / 2.0,
+            },
+        )
+    }));
     let mut pairs: Vec<(f64, usize, usize)> = Vec::new();
     for a in 0..all.len() {
         for b in a + 1..all.len() {
@@ -847,7 +869,13 @@ fn the_farthest_two_points_of_the_house_are_about_thirty_seconds_apart() {
         .map(|(_, a, b)| (length(&house().grid.route(all[*a].1, all[*b].1).unwrap()), *a, *b))
         .fold((0.0, 0, 0), |best, p| if p.0 > best.0 { p } else { best });
     let seconds = crate::rules::stride_ms(metres, RULES.walk_speed_mms) as f64 / 1000.0;
-    assert!((27.0..=33.0).contains(&seconds), "{} → {}: {metres:.1} m is {seconds:.1} s", all[a].0, all[b].0);
+    let band = expected * (1.0 - TOLERANCE)..=expected * (1.0 + TOLERANCE);
+    assert!(
+        band.contains(&seconds),
+        "{} → {}: {metres:.1} m is {seconds:.1} s, expected {expected:.1} s",
+        all[a].0,
+        all[b].0
+    );
 }
 
 #[test]
