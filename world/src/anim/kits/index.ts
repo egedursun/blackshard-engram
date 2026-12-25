@@ -4,6 +4,7 @@ import * as general from "./general";
 import * as library from "./library";
 import * as meeting from "./meeting";
 import * as music from "./music";
+import * as nap from "./nap";
 import * as priv from "./private";
 import { CRYO } from "./private/cryo";
 import * as review from "./review";
@@ -12,7 +13,7 @@ import * as salon from "./salon";
 import type { Kit, MoveDef } from "./types";
 import * as workshop from "./workshop";
 
-export const KITS: Kit[] = [general, robots, library, review, command, workshop, meeting, salon, priv, corridor, music].flatMap((g) => g.KITS);
+export const KITS: Kit[] = [general, robots, library, review, command, workshop, meeting, salon, priv, corridor, nap, music].flatMap((g) => g.KITS);
 
 export const MOVES: MoveDef[] = KITS.flatMap((k) => (k.face ? k.moves.map((m) => Object.assign(m, { face: k.face, open: k.open, upright: k.upright })) : k.moves));
 

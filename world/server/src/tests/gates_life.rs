@@ -22,7 +22,7 @@ use crate::testkit::{eventually, of_type, quick, start_with, Fake, FakeTool, Tes
 const SIM: i64 = 9_000_001;
 const DAY: i64 = 24 * 60 * 60 * 1000;
 
-const PASTIMES: [(&str, &str, u64); 34] = [
+const PASTIMES: [(&str, &str, u64); 35] = [
     ("coffee", "coffee_machine", 45),
     ("snack", "fridge", 30),
     ("fruit", "kitchen_island", 30),
@@ -52,11 +52,7 @@ const PASTIMES: [(&str, &str, u64); 34] = [
     ("bench", "bench", 30),
     ("console", "console", 20),
     ("planter", "planter", 30),
-    ("guitar", "guitar", 60),
-    ("violin", "violin", 60),
-    ("piano", "piano", 90),
-    ("harp", "harp", 75),
-    ("flute", "flute", 45),
+    ("tv", "tv", 120),
 ];
 
 const MANY: [&str; 6] = ["showcase", "gallery", "window_seat", "bench", "console", "planter"];
@@ -1187,6 +1183,7 @@ fn seed(sc: &Scene, name: &'static str, at: i64, ran: i64) -> i64 {
         cut_by: None,
         input: json!({ "type": name }).to_string(),
         result: Some(json!({ "status": "done", "affects": life::affects(name) }).to_string()),
+        shown: None,
     };
     activity::save_life(&sc.w.app.db(), &row).unwrap();
     id

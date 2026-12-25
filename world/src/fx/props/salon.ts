@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { C, G, M, mat, put } from "../../items/kit";
 import type { PropBuild } from "./core";
+import { remoteModel } from "../../items/tv";
 
 export const SALON_PROPS = {
   glass: { rt: 0.04, rb: 0.034, h: 0.13, water: 0.085 },
@@ -23,6 +24,11 @@ function g(name: string): THREE.Group {
 const glassMat = () => mat(C.glass, { rough: 0.05, opacity: 0.4, side: THREE.DoubleSide });
 
 export const PROPS: Record<string, PropBuild> = {
+  remote: () => {
+    const o = g("remote");
+    o.add(remoteModel());
+    return o;
+  },
   tall_glass: () => {
     const o = g("tall_glass");
     const q = SALON_PROPS.glass;

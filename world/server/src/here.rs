@@ -1,8 +1,8 @@
 use crate::layout::{house, point, Item, Rect};
-use crate::life::{NoteLines, EXERCISE, EXERCISES, LEISURE, LIFE};
+use crate::life::{NoteLines, EXERCISE, EXERCISES, LEISURE, LIFE, NAP};
 use crate::path::distance;
 use crate::protocol::{CalendarView, Point};
-use crate::rules::Rules;
+use crate::rules::{Rules, NAP_SEATS};
 use crate::text::here::{doing, drunk_words, here_words, item_name, room, HereWords, CORRIDOR};
 use crate::text::{fill, Lang};
 use crate::wardrobe::{describe, Look};
@@ -90,6 +90,9 @@ pub fn live_names(kind: &str) -> Vec<String> {
     let mut out: Vec<String> = LIFE.iter().filter(|(_, _, item, _)| *item == kind).map(|(n, _, _, _)| n.to_string()).collect();
     out.extend(EXERCISES.iter().filter(|(_, item)| *item == kind).map(|(v, _)| format!("{EXERCISE} {v}")));
     out.extend(LEISURE.iter().filter(|(_, item)| *item == kind).map(|(n, _)| n.to_string()));
+    if NAP_SEATS.contains(&kind) {
+        out.push(NAP.to_string());
+    }
     out
 }
 
@@ -317,7 +320,7 @@ mod tests {
             [
                 "Yatak odasındayım. Yanımda: gardırop.",
                 "Şu an ayakta duruyorum.",
-                "Odadaki eşyalar: gardırop (live: wardrobe), boy aynası (live: mirror), akvaryum (live: aquarium), kriyo kapsülü, yatak (live: sleep), şarap köşesi (live: wine), teleskop (live: telescope), asılı koltuk (live: swing).",
+                "Odadaki eşyalar: gardırop (live: wardrobe), boy aynası (live: mirror), akvaryum (live: aquarium), kriyo kapsülü, yatak (live: sleep), şarap köşesi (live: wine), teleskop (live: telescope), asılı koltuk (live: swing, nap).",
                 "Saçım: kısa, kahverengi. Üstümde: mavi ceket, lacivert kumaş pantolon, lacivert spor ayakkabı.",
                 "Odada robot yok.",
                 "Bugün 25 Aralık 2026, Cuma. Saat 12:06. Mevsim: kış. Günün vakti: öğle.",
@@ -328,7 +331,7 @@ mod tests {
             [
                 "I am in the bedroom. Next to me: wardrobe.",
                 "Right now I am standing.",
-                "Items in the room: wardrobe (live: wardrobe), full-length mirror (live: mirror), aquarium (live: aquarium), cryo pod, bed (live: sleep), wine corner (live: wine), telescope (live: telescope), hanging chair (live: swing).",
+                "Items in the room: wardrobe (live: wardrobe), full-length mirror (live: mirror), aquarium (live: aquarium), cryo pod, bed (live: sleep), wine corner (live: wine), telescope (live: telescope), hanging chair (live: swing, nap).",
                 "My hair: short, brown. I am wearing: blue jacket, navy trousers, navy trainers.",
                 "There are no robots in the room.",
                 "Today is Friday, 25 December 2026. The time is 12:06. The season: winter. The time of day: midday.",

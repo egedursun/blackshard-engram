@@ -4,6 +4,7 @@ import type { Box, HouseItem } from "../../house";
 import type { Point } from "../../layout";
 import type { Placement } from "../../items/spec";
 import type { Frame, Solved } from "../frame";
+import type { TvView } from "../../protocol/TvView";
 
 export type Group = "general" | "tool" | "activity" | "idle_time" | "robot";
 export type Phase = "enter" | "loop" | "exit";
@@ -70,6 +71,7 @@ export type Seats = { people: number; lit: number[] };
 
 export type FxState = {
   seats?: Seats | null;
+  tv?: TvView | null;
   move: string | null;
   phase: Phase | "idle";
   t: number;

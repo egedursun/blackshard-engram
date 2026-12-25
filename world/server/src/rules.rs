@@ -1,3 +1,4 @@
+pub mod bar;
 pub mod calendar;
 pub mod tv;
 pub mod wardrobe;
@@ -109,6 +110,9 @@ pub struct Rules {
     pub minutes_min: u64,
     pub sleep_minutes_max: u64,
     pub exercise_minutes_max: u64,
+    pub nap_minutes_min: u64,
+    pub nap_minutes_max: u64,
+    pub nap_minutes: u64,
     pub live_max: usize,
     pub leisure_gap_min_ms: u64,
     pub leisure_gap_max_ms: u64,
@@ -320,6 +324,9 @@ pub const RULES: Rules = Rules {
     minutes_min: 1,
     sleep_minutes_max: 60,
     exercise_minutes_max: 5,
+    nap_minutes_min: 5,
+    nap_minutes_max: 30,
+    nap_minutes: 15,
     live_max: 7,
     leisure_gap_min_ms: 60 * 1000,
     leisure_gap_max_ms: 3 * 60 * 1000,
@@ -429,7 +436,7 @@ pub const TITLE_MORE: &str = "…";
 
 pub const DAY_PARTS: [(u32, u32); 4] = [(0, 6), (6, 12), (12, 18), (18, 24)];
 
-pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 34] = [
+pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 35] = [
     ("coffee", [1, 9, 5, 2]),
     ("snack", [2, 3, 5, 4]),
     ("fruit", [1, 6, 5, 3]),
@@ -459,11 +466,7 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 34] = [
     ("bench", [2, 4, 5, 4]),
     ("console", [2, 4, 5, 4]),
     ("planter", [1, 6, 5, 3]),
-    ("guitar", [2, 3, 6, 7]),
-    ("violin", [1, 4, 5, 6]),
-    ("piano", [2, 4, 5, 7]),
-    ("harp", [2, 3, 5, 6]),
-    ("flute", [1, 5, 5, 4]),
+    ("tv", [2, 3, 5, 9]),
 ];
 
 pub const BEAT_WEIGHTS: [(&str, u32); 9] = [
@@ -480,6 +483,7 @@ pub const BEAT_WEIGHTS: [(&str, u32); 9] = [
 pub const CAMERA_HEADING: f64 = std::f64::consts::FRAC_PI_4;
 pub const WINDOW_IN_MM: [u64; 3] = [900, 1_200, 1_500];
 pub const GLAZING: [&str; 1] = ["glass_wall"];
+pub const NAP_SEATS: [&str; 5] = ["sofa", "armchair", "swivel_chair", "hanging_chair", "window_seat"];
 pub const BEAT_REST_MS: [(&str, u64); 9] = [
     ("stay", 40_000),
     ("wander", 20_000),
@@ -521,7 +525,7 @@ pub const LIFE_MS: [(&str, u64); 7] = [
     ("exercise", 5 * 60 * 1000),
 ];
 
-pub const LEISURE_MS: [(&str, u64); 34] = [
+pub const LEISURE_MS: [(&str, u64); 35] = [
     ("coffee", 45 * 1000),
     ("snack", 30 * 1000),
     ("fruit", 30 * 1000),
@@ -551,11 +555,7 @@ pub const LEISURE_MS: [(&str, u64); 34] = [
     ("bench", 30 * 1000),
     ("console", 20 * 1000),
     ("planter", 30 * 1000),
-    ("guitar", 60 * 1000),
-    ("violin", 60 * 1000),
-    ("piano", 90 * 1000),
-    ("harp", 75 * 1000),
-    ("flute", 45 * 1000),
+    ("tv", 2 * 60 * 1000),
 ];
 
 #[derive(Clone, Copy, Debug)]
@@ -768,6 +768,7 @@ const _: () = {
     assert!(RULES.leisure_gap_floor_ms <= RULES.leisure_gap_min_ms && RULES.leisure_gap_min_ms <= RULES.leisure_gap_max_ms);
     assert!(RULES.leisure_gap_max_ms <= RULES.leisure_gap_ceiling_ms);
     assert!(RULES.clock_gap_ms > RULES.life_write_ms && RULES.list_limit <= RULES.list_limit_max);
+    assert!(RULES.nap_minutes_min <= RULES.nap_minutes && RULES.nap_minutes <= RULES.nap_minutes_max && RULES.nap_minutes_max <= RULES.sleep_minutes_max);
     assert!(RULES.sleep_minutes_max * 60 * 1000 == RULES.sleep_full_ms && RULES.exercise_minutes_max * 60 * 1000 == RULES.exercise_full_ms);
     assert!(RULES.summary_every_min <= RULES.summary_every && RULES.summary_every <= RULES.summary_every_max);
     assert!(RULES.context_tokens_min <= RULES.context_tokens && RULES.context_tokens <= RULES.context_tokens_max);
