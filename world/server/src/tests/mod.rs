@@ -56,4 +56,5 @@ mod layout;
 mod life;
 mod questions;
 mod robots;
+mod speech;
 mod trace;

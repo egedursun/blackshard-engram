@@ -24,7 +24,7 @@ The OpenAI-compatible API answers with the engine chosen under **Chat settings â
 |---|---|---|
 | Port | `7731` | Any port from 1024 to 65535. A profile that never saved its settings is offered the first port no other open profile uses (7731, 7732 and on). |
 | Allow access from your local network | Off | When on, the server also listens on your network address, which the tab shows. Every request still needs a key. Only use it on networks you trust. |
-| OpenAI-compatible API | On | Serves `/v1/models`, `/v1/chat/completions`, `/v1/audio/transcriptions`, `/v1/files/{id}.png`, `/v1/files/{id}.{format}` and `/v1/files/tool-{id}.{ext}`. |
+| OpenAI-compatible API | On | Serves `/v1/models`, `/v1/chat/completions`, `/v1/audio/transcriptions`, `/v1/audio/speech`, `/v1/audio/voice`, `/v1/files/{id}.png`, `/v1/files/{id}.{format}` and `/v1/files/tool-{id}.{ext}`. |
 | MCP server | On | Serves `/mcp`. |
 | The connected AI | Becomes the person | For MCP: whether the connected AI becomes the person or tells about them. See [Modes](#modes). |
 
@@ -41,7 +41,7 @@ Keys belong to the signed-in user and work for both the API and MCP. Create one 
 Each key can also have:
 
 - **Active for:** 7, 30, 60 or 90 days, 1 year, or no expiry. After that, requests get `401 expired_api_key`. You can extend a key at any time with **Edit**; an expired key can be given a new period the same way.
-- **Request limit:** the most requests per minute, from 1 to 10,000, or unlimited. Over the limit, requests get `429 rate_limit_exceeded` with a `Retry-After` header. The window slides over the last 60 seconds and each key has its own. For the API, every chat completion and transcription counts and `/v1/models` doesn't. For MCP, only `tools/call`, `prompts/get` and `resources/read` count; connecting, listing and pings never do.
+- **Request limit:** the most requests per minute, from 1 to 10,000, or unlimited. Over the limit, requests get `429 rate_limit_exceeded` with a `Retry-After` header. The window slides over the last 60 seconds and each key has its own. For the API, every chat completion, transcription and speech counts and `/v1/models` and `/v1/audio/voice` don't. For MCP, only `tools/call`, `prompts/get` and `resources/read` count; connecting, listing and pings never do.
 - **Belongs to:** the person in your People who uses this key, picked with **Edit**, or no one. Whatever name the app gives in `user` or with `speaker_set`, the clone takes whoever uses the key to be this person; a name never ties a key to someone. Until you pick, the key belongs to no one.
 
 ## Endpoints
@@ -216,6 +216,28 @@ The text is trimmed, and repeated lines and the lines Whisper is known to invent
 - A missing or empty `file` part, or audio that can't be decoded, answers `400 invalid_audio`.
 - Speech recognition needs the speech model. Until it is downloaded on BlackShard's **Overview** page, requests answer `503 speech_model_missing`, with a message that says so.
 - Recordings are transcribed one at a time, together with the app's own; a request waits for its turn. Each request counts against the key's request limit.
+
+### `POST /v1/audio/speech`
+
+Reads text aloud in the clone's own voice: the voice clone made on BlackShard's **Voice** page, with the same voice model, on this computer, and the same path as **Listen** under a reply in the app's chat. The text is cleaned the way a chat reply is before it is spoken (headings, list marks, quote marks, `*` and `` ` `` are left out). Nothing is sent to the clone and nothing is kept.
+
+```bash
+curl http://127.0.0.1:7731/v1/audio/speech \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"input": "Tomorrow I'm going to the sea with my mother."}' \
+  -o reply.wav
+```
+
+The body is JSON, as in OpenAI's speech API. `input` is required. `response_format` may be left out or set to `wav`; any other format answers `400 invalid_parameter`. Other OpenAI fields such as `model`, `voice` or `speed` are accepted and ignored: the voice is always the clone's. The answer is `audio/wav`, with its length in milliseconds in the `X-Audio-Duration-Ms` header.
+
+- A missing or empty `input` answers `400 invalid_input`.
+- Until the voice model is installed on BlackShard's **Voice** page, requests answer `503 voice_model_missing`; without a voice clone they answer `409 no_voice_clone`. Both come with a message that says so.
+- Text is spoken one request at a time, together with the app's own reading aloud; a request waits for its turn. Each request counts against the key's request limit.
+
+### `GET /v1/audio/voice`
+
+Says whether `POST /v1/audio/speech` can speak right now, so an app can show a listen button only when it works: `{"ready": true, "code": null}`, or `{"ready": false, "code": "voice_model_missing" | "no_voice_clone"}`. It does not count against the key's request limit.
 
 ### Trigger web addresses
 

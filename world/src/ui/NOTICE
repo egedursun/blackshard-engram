@@ -2,7 +2,8 @@ BlackShard design kit, copied into Engram World
 
 The components, theme tokens, brand mark and chat building blocks in this
 folder are copied from BlackShard (src/components/ui, src/components/chat,
-src/index.css and public/brand/gem.svg in the same repository).
+src/pages/chat/listen-button.tsx, src/index.css and public/brand/gem.svg in
+the same repository).
 
 Copyright Ege Dogan Dursun.
 Licensed under the Apache License, Version 2.0. See the LICENSE and NOTICE

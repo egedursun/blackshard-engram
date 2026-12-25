@@ -29,7 +29,10 @@ import type {
   MessagePage,
   ScreenMessage,
   ServerEnvelope,
+  SpeechTalk,
+  SpeechView,
   Text,
+  VoiceView,
 } from "../protocol";
 
 export const RECONNECT_MS = [400, 1000, 2500, 5000];
@@ -78,6 +81,10 @@ export type Api = {
   robots(job: string): Promise<CrewView[]>;
   answer(id: string, answer: QuestionAnswer): Promise<void>;
   background?(conversation: number): Promise<BackgroundView>;
+  voice?(): Promise<VoiceView>;
+  speech?(id: number): Promise<SpeechView>;
+  speechPlay?(id: number, fromMs: number): Promise<SpeechTalk>;
+  voiceStop?(): Promise<SpeechTalk>;
 };
 
 export function artifactUrl(id: string, format: string, download = false): string {
@@ -189,6 +196,10 @@ export function httpApi(fetcher: Fetch = (i, init) => fetch(i, init), base = "",
     robots: (job) => call<CrewView[]>("GET", `/api/robots?job=${encodeURIComponent(job)}`),
     answer: (id, answer) => call<void>("POST", `/api/questions/${encodeURIComponent(id)}/answer`, answer),
     background: (conversation) => call<BackgroundView>("GET", `/api/background?conversation=${conversation}`),
+    voice: () => call<VoiceView>("GET", "/api/voice"),
+    speech: (id) => call<SpeechView>("POST", `/api/messages/${id}/speech`),
+    speechPlay: (id, fromMs) => call<SpeechTalk>("POST", `/api/messages/${id}/speech/play`, { from_ms: fromMs }),
+    voiceStop: () => call<SpeechTalk>("POST", "/api/voice/stop", {}),
     async artifact(id, format) {
       const r = await fetcher(base + artifactUrl(id, format), { credentials: "same-origin" });
       if (!r.ok) throw await failure(r);

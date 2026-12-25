@@ -25,6 +25,8 @@ import { Connections } from "./setup";
 import { modKey } from "./keys";
 import { sounds } from "./sound";
 import { MixField } from "./mix";
+import { voiceOf } from "./voice";
+import { ReadAloud } from "../ui/chat/read-aloud";
 import { say, type Key } from "./strings";
 import type { Autostart } from "./desktop";
 
@@ -84,6 +86,7 @@ export const DEFAULTS = {
   show_app_chats: false,
   body: null,
   sound: true,
+  auto_speak: false,
   alerts: { waiting: true, triggers: true, proactive: true, robots: true },
   effort: null as Effort | null,
 };
@@ -119,7 +122,7 @@ export function restored(tab: Tab, e: Edits): Edits {
     case "answer":
       return { ...e, answering: { ...e.answering, chat: null, specter: null } };
     case "look":
-      return { ...e, settings: { ...s, body: D.body }, prefs: { ...e.prefs, sound: D.sound, alerts: { ...D.alerts } } };
+      return { ...e, settings: { ...s, body: D.body }, prefs: { ...e.prefs, sound: D.sound, auto_speak: D.auto_speak, alerts: { ...D.alerts } } };
     default:
       return e;
   }
@@ -381,6 +384,9 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
               </Row>
             </Group>
           </Field>
+          <Field title={tr("voiceTitle")} description={tr("voiceTitleHint")}>
+            <ReadAloud checked={p.auto_speak ?? false} onChange={(v) => setP({ auto_speak: v })} />
+          </Field>
           <MixField />
           <Field title={tr("tabNotifications")} description={tr("alertsHint")}>
             <Group data-alerts>
@@ -549,6 +555,7 @@ export function SettingsDialog() {
       const answering = Object.keys(answeringPatch).length ? await c.api.changeAnswering(answeringPatch) : person.loaded.answering;
       if ("body" in settingsPatch) character.apply({ body: settings.body ?? null }, { gender: settings.gender ?? null });
       sounds.enabled = prefs.sound;
+      voiceOf(c).took(prefs);
       if (prefs.alerts) c.alerts = { ...prefs.alerts };
       person.setLoaded({ settings, prefs, answering });
       setJustSaved(true);

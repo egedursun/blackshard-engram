@@ -50,6 +50,7 @@ import { layoutFor, startBoot } from "./boot";
 import { wantsPanel } from "./panel/wants";
 import { worldAudio } from "./audio/engine";
 import { roomOf } from "./audio/rooms";
+import { VOICE } from "./audio/rules";
 
 declare global {
   interface Window {
@@ -260,7 +261,7 @@ audio.useRooms(roomOf);
 const hearFrom = (lead: { x: number; y: number } | null) => {
   const ground = groundTarget(controls.view.target, 0);
   audio.listen(ground.x, ground.z, controls.view.width);
-  if (lead) audio.place(FEED.agent, lead.x, lead.y);
+  if (lead) audio.place(VOICE.anchor, lead.x, lead.y);
 };
 const loop = new FrameLoop((f) => requestAnimationFrame(f), render, () => {
   last = performance.now();
