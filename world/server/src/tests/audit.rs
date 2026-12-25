@@ -493,6 +493,10 @@ async fn a_held_database_stalls_no_worker_so_health_screen_pings_and_hook_acks_s
     })
     .await;
     eventually("the late events are saved for replay", || w.app.lock_count() == 0).await;
-    assert_eq!(w.http.get(w.url("/health")).send().await.unwrap().status(), 200);
+    eprintln!("DBGHEALTH app {:p} final health starts", Arc::as_ptr(&w.app));
+    let t1 = std::time::Instant::now();
+    let final_health = w.http.get(w.url("/health")).send().await.unwrap().status();
+    eprintln!("DBGHEALTH app {:p} health {:?} in {:?}", Arc::as_ptr(&w.app), final_health, t1.elapsed());
+    assert_eq!(final_health, 200);
     assert!(screen.pong_within(Duration::from_millis(500)).await);
 }

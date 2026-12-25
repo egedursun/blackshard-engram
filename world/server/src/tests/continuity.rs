@@ -858,7 +858,9 @@ async fn a_closed_world_never_wakes_and_opening_starts_the_count_again() {
     drop(sc.s);
     eventually("the world closes", || !sc.w.app.is_open(sc.world)).await;
     let closed = wakes(&sc.fake).len();
+    eprintln!("DBGWAKE closed at {:?} with {} wakes", std::time::SystemTime::now(), closed);
     tokio::time::sleep(Duration::from_millis(800)).await;
+    eprintln!("DBGWAKE after sleep {} wakes {:?}", wakes(&sc.fake).len(), sc.w.logs.all().lines().filter(|l| l.contains("wake") || l.contains("close") || l.contains("open")).collect::<Vec<_>>());
     assert_eq!(wakes(&sc.fake).len(), closed, "a closed world never wakes");
     assert_eq!(sc.w.app.wakes.of(sc.world).next_at, None);
     sc.s = sc.w.screen(&sc.cookie).await;

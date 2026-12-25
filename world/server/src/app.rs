@@ -134,6 +134,7 @@ struct Live {
 pub struct App {
     pub rules: Rules,
     db: Mutex<Connection>,
+    dbg_holder: Mutex<(&'static std::panic::Location<'static>, Instant)>,
     db_path: Option<std::path::PathBuf>,
     pub sealer: Sealer,
     pub http: reqwest::Client,
@@ -216,6 +217,7 @@ impl App {
         Ok(Arc::new(App {
             rules,
             db: Mutex::new(conn),
+            dbg_holder: Mutex::new((std::panic::Location::caller(), Instant::now())),
             db_path,
             sealer,
             http: crate::blackshard::client(&rules),
@@ -263,8 +265,18 @@ impl App {
         &self.admin
     }
 
+    #[track_caller]
     pub fn db(&self) -> MutexGuard<'_, Connection> {
-        lock(&self.db)
+        let at = std::panic::Location::caller();
+        let t = Instant::now();
+        let g = lock(&self.db);
+        let waited = t.elapsed();
+        let mut holder = lock(&self.dbg_holder);
+        if waited > Duration::from_millis(250) {
+            eprintln!("DBGLOCK app {:p} waited {:?} at {} after {} (held since {:?} ago)", self, waited, at, holder.0, holder.1.elapsed());
+        }
+        *holder = (at, Instant::now());
+        g
     }
 
     pub async fn blocking<T: Send + 'static>(self: &Arc<Self>, work: impl FnOnce(&Arc<App>) -> T + Send + 'static) -> T {
