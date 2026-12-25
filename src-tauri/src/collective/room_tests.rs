@@ -164,9 +164,9 @@ mod integration {
     use super::*;
 
     pub(super) struct RoomWorld {
+        pub people: Vec<(String, Arc<crate::user_data::UserData>)>,
         pub fake: &'static Fake,
         pub p: testkit::Profile,
-        pub people: Vec<(String, Arc<crate::user_data::UserData>)>,
         pub names: Vec<String>,
         pub sends: Arc<Mutex<Vec<RoomSend>>>,
         pub refuse: Arc<Mutex<Vec<Refusal>>>,
