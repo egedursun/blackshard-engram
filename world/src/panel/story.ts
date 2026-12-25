@@ -3,6 +3,8 @@ import { house } from "../house";
 import { baseId, ITEMS, NEEDS, type Name } from "../names";
 import { UI } from "../ui/i18n";
 import { say, type Lang } from "../life/words";
+import { beverage } from "../items/beverages";
+import { drink as barDrink } from "../items/drinks";
 
 export const ROOMS: Record<string, Name> = {
   salon: { tr: "Salon", en: "Living room" },
@@ -372,7 +374,37 @@ function variantOf(input: string | null): string | null {
   return typeof e === "string" ? e : null;
 }
 
+const POURED: Record<string, { key: string; done: Name; now: Name }> = {
+  drink: { key: "beverage", done: { tr: "Mutfakta {x} içti", en: "Drank {x} in the kitchen" }, now: { tr: "Mutfakta {x} içiyor", en: "Drinking {x} in the kitchen" } },
+  coffee: {
+    key: "brew",
+    done: { tr: "Kahve makinesinde {x} hazırlayıp içti", en: "Made {x} at the coffee machine and drank it" },
+    now: { tr: "Kahve makinesinde {x} hazırlıyor", en: "Making {x} at the coffee machine" },
+  },
+  wine: { key: "wine", done: { tr: "Şarap köşesinde {x} içti", en: "Had a glass of {x} at the wine corner" }, now: { tr: "Şarap köşesinde {x} içiyor", en: "Having a glass of {x} at the wine corner" } },
+};
+
+function pouredName(id: string, lang: Lang): string | null {
+  const b = beverage(id);
+  if (b) return lang === "tr" ? b.tr : b.a;
+  const d = barDrink(id);
+  return d ? d[lang] : null;
+}
+
+export function pouredLine(r: Pick<ActivityRecord, "name" | "input"> & { status?: string }, lang: Lang): string | null {
+  const p = POURED[r.name];
+  if (!p) return null;
+  const v = parse(r.input);
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const id = (v as Record<string, unknown>)[p.key];
+  const name = typeof id === "string" ? pouredName(id, lang) : null;
+  if (!name) return null;
+  return (r.status === "running" ? p.now : p.done)[lang].replace("{x}", name);
+}
+
 function lifeLine(r: Pick<ActivityRecord, "name" | "input"> & { status?: string }, lang: Lang): string {
+  const poured = pouredLine(r, lang);
+  if (poured) return poured;
   const [head, tail] = r.name.split(".");
   const variant = tail ?? variantOf(r.input);
   const table = r.status === "running" ? LIFE_NOW : LIFE_LINES;
