@@ -9,6 +9,8 @@ import { applyPose } from "../../src/character/pose";
 import { buildRig } from "../../src/character/rig";
 import { lookFor, proportionsFor, type BodyType } from "../../src/character/outfit";
 import { heldMatrix, palmWorld } from "../../src/fx/held";
+import { buildLive } from "../../src/fx/live";
+import { spot } from "../../src/anim/spots";
 import { PALM } from "../../src/anim/ik";
 import { FPS, bodiesFor, itemsFor, runFor } from "./harness";
 
@@ -148,6 +150,47 @@ describe("personal care touches the face, hair and hands where it should", () =>
       const problems: string[] = [];
       for (const body of bodiesFor(m)) for (const item of itemsFor(m)) problems.push(...check(c, body, item));
       expect(problems.slice(0, 8)).toEqual([]);
+    });
+  }
+});
+
+const MIRROR = { clear: 0.08, joints: ["head", "hand.L", "hand.R", "forearm.L", "forearm.R"] as const, moves: ["face_wash", "shave", "beard_trim", "hair_comb", "hair_dry", "face_mask", "cream"] };
+
+function mirrorPlane(item: string): { at: THREE.Vector3; n: THREE.Vector3 } {
+  const live = buildLive(spot(item).place);
+  live.root.updateMatrixWorld(true);
+  let face: THREE.Object3D | null = null;
+  live.root.traverse((o) => {
+    if (o.name === "face.mirror") face = o;
+  });
+  if (!face) throw new Error(`${item} has no mirror`);
+  const m = (face as THREE.Object3D).matrixWorld;
+  return { at: new THREE.Vector3().setFromMatrixPosition(m), n: new THREE.Vector3(0, 0, 1).transformDirection(m) };
+}
+
+describe("the washbasin's mirror glass stays out of reach of every care move", () => {
+  for (const id of MIRROR.moves) {
+    it(`${id} keeps the head, arms and held props in front of the mirror`, () => {
+      const m = move(id);
+      const problems: string[] = [];
+      for (const body of bodiesFor(m))
+        for (const item of itemsFor(m)) {
+          const plane = mirrorPlane(item!);
+          const run = runFor(m, item, { body });
+          const n = Math.ceil(run.end * FPS);
+          for (let i = 0; i <= n; i++) {
+            const t = i / FPS;
+            const af = run.actor.at(t);
+            const root = new THREE.Matrix4().compose(new THREE.Vector3(af.x, af.rootY, af.y), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), af.heading), new THREE.Vector3(1, 1, 1));
+            const points: [string, THREE.Vector3][] = MIRROR.joints.map((j) => [j, new THREE.Vector3().setFromMatrixPosition(af.skeleton[j]).applyMatrix4(root)]);
+            for (const h of af.held) points.push([h.kind, new THREE.Vector3().setFromMatrixPosition(heldMatrix(af, h))]);
+            for (const [what, p] of points) {
+              const d = p.clone().sub(plane.at).dot(plane.n);
+              if (d < MIRROR.clear) problems.push(`${body} ${item} at ${t.toFixed(2)}: ${what} ${d.toFixed(3)} m from the mirror`);
+            }
+          }
+        }
+      expect(problems.slice(0, 6)).toEqual([]);
     });
   }
 });

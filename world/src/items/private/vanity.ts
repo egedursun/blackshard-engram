@@ -17,7 +17,7 @@ export const VANITY = {
   inset: 0.065,
   rug: 0.32,
   stool: { r: 0.17, h: 0.47, back: 0.175, legs: 0.36 },
-  mirror: { w: 0.6, h: 0.66, rise: 0.1, back: 0.06, frame: 0.022, t: 0.022, bulbs: 11, bulb: 0.018 },
+  mirror: { w: 0.6, h: 0.8, rise: 0.1, back: 0.06, frame: 0.022, t: 0.022, bulbs: 13, bulb: 0.018 },
   spots: {
     cup: [0.0, 0.09] as [number, number],
     perfume: [-0.282, 0.24] as [number, number],
@@ -111,9 +111,9 @@ function mirror(g: THREE.Group, geo: VanityGeo): void {
   pivot.name = "dresser.mirror";
   g.add(pivot);
   put(pivot, G.extrude(`care.arch.frame.${Mi.w}`, () => archRing(Mi.w, Mi.h, Mi.frame), Mi.t), brassM, [0, 0, 0], { name: "dresser.mirror.frame" });
-  put(pivot, G.extrude(`care.arch.back.${Mi.w}`, () => archShape(Mi.w + 0.004, Mi.h + 0.002), Mi.t * 0.6), mat(T.lacquer, { rough: 0.3 }), [0, 0, Mi.t * 0.15], { name: "dresser.mirror.back" });
+  put(pivot, G.extrude(`care.arch.back.${Mi.w}`, () => archShape(Mi.w + 0.004, Mi.h + 0.002), Mi.t * 0.6), mat(T.mirror, { rough: 0.06, metal: 0.3, opacity: 0.28, side: THREE.DoubleSide }), [0, 0, Mi.t * 0.15], { name: "dresser.mirror.back" });
   const face = G.extrude(`care.arch.face.${Mi.w}`, () => archShape(Mi.w, Mi.h - Mi.frame * 0.2), 0.004);
-  put(pivot, face, mat(T.mirror, { rough: 0.05, metal: 0.55 }), [0, 0, -Mi.t / 2 - 0.002], { name: "dresser.mirror.glass" });
+  put(pivot, face, mat(T.mirror, { rough: 0.05, metal: 0.55, opacity: 0.3, side: THREE.DoubleSide }), [0, 0, -Mi.t / 2 - 0.002], { name: "dresser.mirror.glass" });
   const glint = mat(T.glint, { rough: 0.1, glow: 0.25, opacity: 0.3 });
   put(pivot, G.plane(0.05, Mi.h * 0.6), glint, [-Mi.w * 0.22, Mi.h * 0.42, -Mi.t / 2 - 0.0045], { rot: [0, Math.PI, 0.45], name: "dresser.mirror.glint", shadow: false });
   put(pivot, G.plane(0.022, Mi.h * 0.45), glint, [-Mi.w * 0.08, Mi.h * 0.4, -Mi.t / 2 - 0.0045], { rot: [0, Math.PI, 0.45], name: "dresser.mirror.glint", shadow: false });

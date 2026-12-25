@@ -1,7 +1,7 @@
 use crate::layout::{house, point, Item};
 use crate::needs::{self, COUNT};
 use crate::protocol::Point;
-use crate::rules::{Rules, LEISURE_MS, LEISURE_SPAN_MS, LIFE_MS, NAP_SEATS, NONE_AFFECTED, RULES};
+use crate::rules::{Rules, FACIAL_HAIR_KINDS, LEISURE_MS, LEISURE_SPAN_MS, LIFE_MS, NAP_SEATS, NONE_AFFECTED, RULES};
 use crate::text::{left_half, life_words, nap_place, phrase_of, LifeWords};
 
 pub const CRYO_IN: &str = "cryo_in";
@@ -320,10 +320,14 @@ impl Recent {
     }
 }
 
-pub fn pick_pastime(rng: &mut Seeded, recent: &Recent, hour: u32, rules: &Rules) -> Option<(&'static str, &'static Item)> {
+pub fn offered(name: &str, bearded: bool) -> bool {
+    bearded || !FACIAL_HAIR_KINDS.contains(&name)
+}
+
+pub fn pick_pastime(rng: &mut Seeded, recent: &Recent, hour: u32, bearded: bool, rules: &Rules) -> Option<(&'static str, &'static Item)> {
     let mut choices: Vec<((&'static str, &'static Item), u64)> = Vec::new();
     for (name, item) in LEISURE.iter() {
-        if recent.kinds.contains(name) {
+        if recent.kinds.contains(name) || !offered(name, bearded) {
             continue;
         }
         let base = leisure_weight(name, hour);
@@ -348,8 +352,8 @@ pub fn pick_pastime(rng: &mut Seeded, recent: &Recent, hour: u32, rules: &Rules)
     rng.weighted(&choices)
 }
 
-pub fn pick_leisure(last: Option<&str>, roll: usize) -> &'static str {
-    let choices: Vec<&'static str> = LEISURE.iter().map(|(k, _)| *k).filter(|k| Some(*k) != last).collect();
+pub fn pick_leisure(last: Option<&str>, roll: usize, bearded: bool) -> &'static str {
+    let choices: Vec<&'static str> = LEISURE.iter().map(|(k, _)| *k).filter(|k| Some(*k) != last && offered(k, bearded)).collect();
     choices[roll % choices.len()]
 }
 
@@ -1011,7 +1015,7 @@ mod tests {
         let mut last = None;
         let mut seen = std::collections::HashSet::new();
         for roll in 0..2000 {
-            let next = pick_leisure(last, random_below(1000) + roll);
+            let next = pick_leisure(last, random_below(1000) + roll, true);
             assert_ne!(Some(next), last);
             seen.insert(next);
             last = Some(next);
@@ -1019,9 +1023,37 @@ mod tests {
         assert_eq!(seen.len(), LEISURE.len(), "every pastime comes up");
         for (name, _) in LEISURE {
             for roll in 0..LEISURE.len() {
-                assert_ne!(pick_leisure(Some(name), roll), name);
+                assert_ne!(pick_leisure(Some(name), roll, true), name);
             }
         }
+    }
+
+    #[test]
+    fn shave_and_beard_trim_are_only_picked_for_a_look_with_facial_hair() {
+        let mut bare = std::collections::HashSet::new();
+        let mut bearded = std::collections::HashSet::new();
+        for seed in 0..60 {
+            let mut rng = Seeded::new(RULES.life_seed, seed);
+            for hour in [7, 9, 19, 21] {
+                for _ in 0..20 {
+                    if let Some((name, _)) = pick_pastime(&mut rng, &Recent::default(), hour, false, &RULES) {
+                        bare.insert(name);
+                    }
+                    if let Some((name, _)) = pick_pastime(&mut rng, &Recent::default(), hour, true, &RULES) {
+                        bearded.insert(name);
+                    }
+                }
+            }
+        }
+        for roll in 0..LEISURE.len() * 4 {
+            bare.insert(pick_leisure(None, roll, false));
+        }
+        for kind in crate::rules::FACIAL_HAIR_KINDS {
+            assert!(!bare.contains(kind), "{kind} is never picked without facial hair");
+            assert!(bearded.contains(kind), "{kind} is picked with facial hair");
+            assert!(!offered(kind, false) && offered(kind, true));
+        }
+        assert!(offered("face_wash", false) && offered("makeup", false));
     }
 
     #[test]

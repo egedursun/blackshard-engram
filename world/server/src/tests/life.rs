@@ -391,6 +391,14 @@ async fn acceptance_26_make_a_coffee_and_every_other_pastime_affects_nothing_and
     let job = Fake::job("trigger", owner());
     sc.fake.job_start(&job).await.unwrap();
     for (name, _) in crate::life::LEISURE {
+        if crate::rules::FACIAL_HAIR_KINDS.contains(&name) {
+            let (failed, answer) = sc
+                .fake
+                .world_tool("live", json!({ "activities": [{ "type": name }], "stop": true }), &job)
+                .await;
+            assert!(failed && answer.as_str().unwrap_or_default().contains("kirli sakal varken"), "{name}: {answer}");
+            continue;
+        }
         let answer = ask(&sc, &job, json!({ "activities": [{ "type": name }], "stop": true })).await;
         assert_eq!(answer["activities"][0]["affects"], "none", "{name}");
         if answer["activities"][0]["started"] != true {
@@ -413,7 +421,7 @@ async fn acceptance_26_make_a_coffee_and_every_other_pastime_affects_nothing_and
         );
     }
     let logged: Vec<String> = sc.w.activity(sc.world).into_iter().filter(|a| a.kind_is_leisure()).map(|a| a.name).collect();
-    for (name, _) in crate::life::LEISURE {
+    for (name, _) in crate::life::LEISURE.iter().filter(|(n, _)| !crate::rules::FACIAL_HAIR_KINDS.contains(n)) {
         assert!(logged.iter().any(|l| l == name), "{name} is logged");
     }
 }
@@ -590,7 +598,7 @@ async fn acceptance_34_a_day_of_engine_idling_leaves_the_default_record_on_tools
     let mut idle = 0;
     let mut t = start;
     while t < start + day {
-        let name = crate::life::pick_leisure(None, idle);
+        let name = crate::life::pick_leisure(None, idle, true);
         seed(&sc, name, "self", false, true, t);
         idle += 1;
         t += 3 * 60_000;

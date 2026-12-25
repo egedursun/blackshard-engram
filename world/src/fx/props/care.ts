@@ -17,6 +17,7 @@ export const CARE_PROPS = {
   clipper: { len: 0.058, w: 0.014, t: 0.006, lever: 0.05 },
   polish: { w: 0.026, h: 0.034, d: 0.02, cap: 0.034, capR: 0.0075, stem: 0.03 },
   perfume: { w: 0.05, h: 0.062, d: 0.03, neck: 0.012, cap: 0.024, capR: 0.013 },
+  can: { r: 0.024, h: 0.12, cap: 0.03 },
 };
 
 export const CARE_GRIP = {
@@ -31,6 +32,7 @@ export const CARE_GRIP = {
   clipper: [0, 0.045, -0.01] as [number, number, number],
   polish: [0, 0.075, 0] as [number, number, number],
   perfume: [0, 0.09, 0] as [number, number, number],
+  can: [0, 0.07, 0] as [number, number, number],
 };
 
 function g(name: string): THREE.Group {
@@ -203,6 +205,17 @@ export function perfumeBottle(name = "perfume_bottle"): THREE.Group {
   return finish(o);
 }
 
+export function foamCan(name = "foam_can"): THREE.Group {
+  const o = g(name);
+  const q = CARE_PROPS.can;
+  put(o, G.cyl(q.r, q.r, q.h, 24), mat(T.dryer, { rough: 0.3, metal: 0.2 }), [0, q.h / 2, 0], { name: "prop.vessel" });
+  put(o, G.cyl(q.r + 0.0005, q.r + 0.0005, q.h * 0.4, 24), mat(T.grip, { rough: 0.4 }), [0, q.h * 0.45, 0], { name: "prop.label" });
+  put(o, G.cyl(q.r * 0.92, q.r, 0.012, 24), M.chrome(), [0, q.h + 0.006, 0], { name: "prop.rim" });
+  put(o, G.cyl(q.r * 0.55, q.r * 0.7, q.cap * 0.5, 18), mat(T.brass, { rough: 0.32, metal: 0.4 }), [0, q.h + 0.012 + q.cap * 0.25, 0], { name: "prop.tip" });
+  put(o, G.box(0.006, 0.006, 0.014), M.dark(), [0, q.h + 0.012 + q.cap * 0.45, q.r * 0.5], { name: "prop.nozzle" });
+  return finish(o);
+}
+
 export const PROPS: Record<string, PropBuild> = {
   razor: () => razor(),
   trimmer: () => trimmer(),
@@ -234,6 +247,19 @@ export const PROPS: Record<string, PropBuild> = {
   polish_bottle_open: () => polishBottle("polish_bottle_open", true),
   polish_brush: () => polishBrush(),
   perfume_bottle: () => perfumeBottle(),
+  foam_can: () => foamCan(),
+  foam: () => {
+    const o = g("foam");
+    const m = mat(T.foam, { rough: 0.95 });
+    for (const [x, y, z, r] of [
+      [0, 0, 0, 0.018],
+      [0.012, 0.004, 0.006, 0.012],
+      [-0.01, 0.003, -0.004, 0.013],
+      [0.002, 0.012, 0.002, 0.011],
+    ] as [number, number, number, number][])
+      put(o, G.sphere(r, 12, 8), m, [x, y, z], { name: "prop.foam", shadow: false });
+    return o;
+  },
   perfume_mist: () => {
     const o = g("perfume_mist");
     const m = mat(T.foam, { rough: 0.9, opacity: 0.32, depthWrite: false });

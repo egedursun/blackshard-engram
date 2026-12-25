@@ -1,11 +1,11 @@
 use crate::layout::{house, point, Item, Rect};
-use crate::life::{NoteLines, EXERCISE, EXERCISES, LEISURE, LIFE, NAP};
+use crate::life::{offered, NoteLines, EXERCISE, EXERCISES, LEISURE, LIFE, NAP};
 use crate::path::distance;
 use crate::protocol::{CalendarView, Point};
 use crate::rules::{Rules, NAP_SEATS};
 use crate::text::here::{doing, drunk_words, here_words, item_name, room, HereWords, CORRIDOR};
 use crate::text::{fill, Lang};
-use crate::wardrobe::{describe, Look};
+use crate::wardrobe::{describe, has_facial_hair, Look};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Doing {
@@ -87,10 +87,15 @@ pub fn around(at: Point, rules: &Rules) -> Vec<(&'static Item, f64)> {
     found
 }
 
-pub fn live_names(kind: &str) -> Vec<String> {
+pub fn live_names(kind: &str, bearded: bool) -> Vec<String> {
     let mut out: Vec<String> = LIFE.iter().filter(|(_, _, item, _)| *item == kind).map(|(n, _, _, _)| n.to_string()).collect();
     out.extend(EXERCISES.iter().filter(|(_, item)| *item == kind).map(|(v, _)| format!("{EXERCISE} {v}")));
-    out.extend(LEISURE.iter().filter(|(_, item)| *item == kind).map(|(n, _)| n.to_string()));
+    out.extend(
+        LEISURE
+            .iter()
+            .filter(|(n, item)| *item == kind && offered(n, bearded))
+            .map(|(n, _)| n.to_string()),
+    );
     if NAP_SEATS.contains(&kind) {
         out.push(NAP.to_string());
     }
@@ -109,7 +114,7 @@ fn item_kind(id: &str) -> Option<&'static str> {
     house().item(id).map(|i| i.item.as_str())
 }
 
-fn listed(found: &[(&'static Item, f64)], lang: Lang, most: usize) -> String {
+fn listed(found: &[(&'static Item, f64)], lang: Lang, most: usize, bearded: bool) -> String {
     let mut kinds: Vec<(&'static str, usize)> = Vec::new();
     for (item, _) in found {
         match kinds.iter_mut().find(|(k, _)| *k == item.item.as_str()) {
@@ -127,7 +132,7 @@ fn listed(found: &[(&'static Item, f64)], lang: Lang, most: usize) -> String {
             } else {
                 name
             };
-            let live = live_names(kind);
+            let live = live_names(kind, bearded);
             if live.is_empty() {
                 name
             } else {
@@ -240,7 +245,10 @@ pub fn lines_in(seen: &Seen, look: &Look, when: &CalendarView, lang: Lang, rules
         } else {
             HereWords::RoomItems
         };
-        out.push(fill(w(lang, words), &[("items", &listed(&found, lang, rules.here_items_max))]));
+        out.push(fill(
+            w(lang, words),
+            &[("items", &listed(&found, lang, rules.here_items_max, has_facial_hair(look)))],
+        ));
     }
     let look = look_line(look, lang);
     if !look.is_empty() {
@@ -395,7 +403,7 @@ mod tests {
             [
                 "Banyodayım. Yanımda: ışık ve buhar kabini.",
                 "Şu an duş alıyorum.",
-                "Odadaki eşyalar: ışık ve buhar kabini (live: shower), aynalı lavabo (live: brush, face_wash, shave, beard_trim, hair_comb, hair_dry, face_mask, cream), tuvalet kabini (live: toilet), çamaşır makinesi (live: laundry).",
+                "Odadaki eşyalar: ışık ve buhar kabini (live: shower), aynalı lavabo (live: brush, face_wash, hair_comb, hair_dry, face_mask, cream), tuvalet kabini (live: toilet), çamaşır makinesi (live: laundry).",
                 "Saçım: kısa, kahverengi. Üstümde: mavi ceket, lacivert kumaş pantolon, lacivert spor ayakkabı.",
                 "Odadaki robotlar: “Raporları derle”: yürüyor.",
                 "Bugün 25 Aralık 2026, Cuma. Saat 12:06. Mevsim: kış. Günün vakti: öğle.",
@@ -406,11 +414,34 @@ mod tests {
             [
                 "I am in the bathroom. Next to me: light and steam cabin.",
                 "Right now I am taking a shower.",
-                "Items in the room: light and steam cabin (live: shower), mirrored washbasin (live: brush, face_wash, shave, beard_trim, hair_comb, hair_dry, face_mask, cream), toilet cabin (live: toilet), washing machine (live: laundry).",
+                "Items in the room: light and steam cabin (live: shower), mirrored washbasin (live: brush, face_wash, hair_comb, hair_dry, face_mask, cream), toilet cabin (live: toilet), washing machine (live: laundry).",
                 "My hair: short, brown. I am wearing: blue jacket, navy trousers, navy trainers.",
                 "Robots in the room: “Raporları derle”: walking.",
                 "Today is Friday, 25 December 2026. The time is 12:06. The season: winter. The time of day: midday.",
             ]
+        );
+    }
+
+    #[test]
+    fn the_washbasin_offers_shave_and_beard_trim_only_to_a_look_with_facial_hair() {
+        let line = |look: &Look| lines(&shower(), look, &today(), &RULES).en[2].clone();
+        let bare = line(&male());
+        assert!(
+            bare.contains("mirrored washbasin (live: brush, face_wash, hair_comb, hair_dry, face_mask, cream)"),
+            "{bare}"
+        );
+        for style in ["stubble", "moustache", "short_beard"] {
+            let mut look = male();
+            look.beard.style = style.into();
+            let with = line(&look);
+            assert!(
+                with.contains("mirrored washbasin (live: brush, face_wash, shave, beard_trim, hair_comb, hair_dry, face_mask, cream)"),
+                "{style}: {with}"
+            );
+        }
+        assert_eq!(
+            live_names("washbasin", false),
+            ["brush", "face_wash", "hair_comb", "hair_dry", "face_mask", "cream"]
         );
     }
 

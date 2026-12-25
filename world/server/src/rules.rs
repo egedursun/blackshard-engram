@@ -473,7 +473,7 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 46] = [
     ("tea", [2, 6, 6, 5]),
     ("turkish_coffee", [1, 7, 4, 2]),
     ("ice_cream", [0, 2, 6, 3]),
-    ("face_wash", [1, 6, 3, 5]),
+    ("face_wash", [0, 6, 3, 5]),
     ("shave", [0, 6, 2, 1]),
     ("beard_trim", [0, 3, 3, 2]),
     ("hair_comb", [0, 6, 3, 3]),
@@ -514,6 +514,7 @@ pub const CARE_KINDS: [&str; 11] = [
     "nail_polish",
     "perfume",
 ];
+pub const FACIAL_HAIR_KINDS: [&str; 2] = ["shave", "beard_trim"];
 pub const CARE_MS_MIN: u64 = 3 * 60 * 1000;
 pub const CARE_MS_MAX: u64 = 10 * 60 * 1000;
 pub const BEAT_REST_MS: [(&str, u64); 9] = [

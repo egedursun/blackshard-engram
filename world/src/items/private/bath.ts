@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { C, G, M, block, mat, put } from "../kit";
 import type { ModelSpec, Size } from "../spec";
 import { BRAND, TONES } from "../../scene/theme";
-import { CARE_PROPS, comb, creamJar, hairDryer, lid, maskJar, razor, trimmer } from "../../fx/props/care";
+import { CARE_PROPS, comb, creamJar, foamCan, hairDryer, lid, maskJar, razor, trimmer } from "../../fx/props/care";
 
 export const VANITY_TOP = 0.82;
 export const COUNTER_T = 0.035;
@@ -32,6 +32,7 @@ export const GROOM = {
   cream: { x: -0.44, z: 0.2 },
   mask: { x: -0.56, z: 0.2 },
   dryer: { x: -0.74, z: 0.15, yaw: 2.6 },
+  foam: { x: -0.2, z: 0.17 },
 };
 
 const T = {
@@ -65,6 +66,7 @@ function groom(g: THREE.Group, top: number): void {
   lay(lid("vanity.groom.creamlid", CARE_PROPS.jar, TONES.care.lid), "vanity.groom.creamlid", R.cream.x, top + CARE_PROPS.jar.h, R.cream.z, [0, 0, 0]);
   lay(maskJar("vanity.groom.mask"), "vanity.groom.mask", R.mask.x, top, R.mask.z, [0, 0, 0]);
   lay(lid("vanity.groom.masklid", CARE_PROPS.mask, TONES.care.brass), "vanity.groom.masklid", R.mask.x, top + CARE_PROPS.mask.h, R.mask.z, [0, 0, 0]);
+  lay(foamCan("vanity.groom.foam"), "vanity.groom.foam", R.foam.x, top, R.foam.z, [0, 0, 0]);
   lay(hairDryer("vanity.groom.dryer"), "vanity.groom.dryer", R.dryer.x, top + CARE_PROPS.dryer.r, R.dryer.z, [0, R.dryer.yaw, Math.PI / 2]);
 }
 
@@ -115,8 +117,9 @@ function washbasin(s: Size): THREE.Group {
   groom(g, top);
   const postX = s.w / 2 - 0.05;
   const postZ = -s.d / 2 + 0.035;
-  for (const sx of [-1, 1]) block(g, 0.035, MIRROR_TOP + 0.06 - top, 0.035, shell, [sx * postX, top, postZ], { name: "mirror.post" });
-  block(g, s.w - 0.06, 0.035, 0.035, shell, [0, MIRROR_TOP + 0.03, postZ], { name: "mirror.beam" });
+  const rail = s.glass ? mat(TONES.bath.mirrorGlass, { rough: 0.1, opacity: 0.3 }) : shell;
+  for (const sx of [-1, 1]) block(g, 0.035, MIRROR_TOP + 0.06 - top, 0.035, rail, [sx * postX, top, postZ], { name: "mirror.post" });
+  block(g, s.w - 0.06, 0.035, 0.035, rail, [0, MIRROR_TOP + 0.03, postZ], { name: "mirror.beam" });
   block(g, s.w - 0.1, 0.07, 0.014, mat(T.stone, { rough: 0.25 }), [0, top, postZ + 0.025], { name: "vanity.splash" });
   const mw = s.w - 0.2;
   const mh = MIRROR_TOP - MIRROR_BOTTOM;

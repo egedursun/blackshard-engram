@@ -133,6 +133,7 @@ export const GRIPS: Record<string, Grip> = {
   comb: { tip: [0, -Q.comb.h * 0.055 - Q.comb.teeth, -Q.comb.len / 2 + Q.comb.handle + (Q.comb.len - Q.comb.handle) / 2], axis: [0, -1, 0], up: [0, 0, 1], grip: CARE_GRIP.comb },
   hair_dryer: { tip: [0, 0, Q.dryer.front + Q.dryer.nozzle], axis: [0, 0, 1], up: [0, 1, 0], grip: CARE_GRIP.dryer },
   jar: { tip: [0, Q.jar.h, 0], axis: [0, 1, 0], up: [0, 0, 1], grip: CARE_GRIP.jar },
+  can: { tip: [0, Q.can.h, 0], axis: [0, 1, 0], up: [0, 0, 1], grip: CARE_GRIP.can },
   palm: { tip: [0, Q.jar.h, 0], axis: [0, 1, 0], up: [0, 0, 1], grip: CARE_GRIP.palm },
 };
 
@@ -230,7 +231,7 @@ export type Tool = {
   free(f: Frame, g: Geo): { p: Vec3; w: number; wrist?: Vec3; elbow?: Vec3 } | null;
   rinse?: boolean;
   reach?: number;
-  prep?: { dur: number; frame(f: Frame, k: number, g: Geo, tool: Hold): void };
+  before?: { dur: number; frame(g: Geo, k: number): Frame };
 };
 
 export const TOOL_MARKS = { enter: [0, 0.2, 0.34, 0.56, 1], exit: [0, 0.25, 0.45, 0.6, 0.76, 1] };
@@ -303,20 +304,12 @@ function toolFrame(tool: Tool): MoveDef["frame"] {
     const grab = (f: Frame) => near(f, side === "R" ? 0.15 : -0.15, 0.2, 0.95);
     if (phase === "loop") return looping(tool, g, t);
     if (phase === "enter") {
-      const prep = tool.prep?.dur ?? 0;
-      const E = tool.enter - prep;
-      const tt = Math.min(t, E);
-      const q = seg(tt / E, TOOL_MARKS.enter);
-      if (t > E && tool.prep) {
-        const k = (t - E) / prep;
-        const f = toolBody(tool, g, t, 0);
-        const h = toward(ready(f, side, tool.grip), firstHold(tool, f), span(k, 0.65, 1), 0.05);
-        arm(f, side, h.grip, 1, [0.2, 0, (side === "R" ? 0.5 : -0.5) * span(k, 0.65, 1)], lerp3(BASIN.elbowR, tool.elbow ?? BASIN.high[side], span(k, 0.65, 1)));
-        tool.prep.frame(f, k, g, h);
-        f.held = [held(tool.prop, side, f, h), ...f.held];
-        return f;
-      }
-      if (q.i === 0) return shuffle(at(g, g.s.stand, t), mirror(at(g, spot, t, 0.25), 0.5), q.k);
+      const B = tool.before?.dur ?? 0;
+      if (tool.before && t < B) return tool.before.frame(g, t / B);
+      const E = tool.enter - B;
+      const q = seg((t - B) / E, TOOL_MARKS.enter);
+      const start = tool.before ? g.work : g.s.stand;
+      if (q.i === 0) return shuffle(at(g, start, t), mirror(at(g, spot, t, 0.25), 0.5), q.k);
       if (q.i === 1) {
         const f = mirror(at(g, spot, t, 0.25 + BASIN.bend * span(q.k, 0.2, 1)), 0.5);
         return arm(f, side, mid3(grab(f), H.grip, q.k, 0.06), span(q.k, 0, 0.6), [0.6, 0, 0]);
@@ -326,14 +319,6 @@ function toolFrame(tool: Tool): MoveDef["frame"] {
         const h = toward(H, ready(f, side, tool.grip), q.k, 0.08);
         arm(f, side, h.grip, 1, [0.6 * (1 - q.k), 0, 0]);
         f.held = [held(tool.prop, side, f, h)];
-        return f;
-      }
-      if (tool.prep) {
-        const f = mirror(at(g, g.work, t));
-        const h = ready(f, side, tool.grip);
-        arm(f, side, h.grip);
-        f.held = [held(tool.prop, side, f, h)];
-        tool.prep.frame(f, 0, g, h);
         return f;
       }
       const f = toolBody(tool, g, t, 0);
@@ -382,9 +367,10 @@ function toolFrame(tool: Tool): MoveDef["frame"] {
 }
 
 function homeAway(tool: Tool, st: FxState): boolean {
-  const E = tool.enter - (tool.prep?.dur ?? 0);
+  const B = tool.before?.dur ?? 0;
+  const E = tool.enter - B;
   const M = TOOL_MARKS;
-  if (st.phase === "enter") return st.t >= E * M.enter[2] + BASIN.fade;
+  if (st.phase === "enter") return st.t >= B + E * M.enter[2] + BASIN.fade;
   if (st.phase === "exit") return !st.cut && st.t < tool.exit * M.exit[3] - BASIN.fade;
   return st.phase === "loop";
 }
@@ -438,6 +424,78 @@ const CHIN_TIP: Aim = { at: [0, ANCHOR.chin[1] + 0.006, ANCHOR.chin[2] + 0.004],
 
 const RZ = GRIPS.razor;
 
+export const FOAM = { dur: 4.2, marks: [0, 0.15, 0.3, 0.47, 0.6, 0.72, 1], press: 0.6, palm: [0.04, 0.3, 1.08] as Vec3, can: [-0.02, 0.32, 1.1] as Vec3 };
+
+function canHome(g: Geo): Hold {
+  return home(g, [GROOM.foam.x, 0, GROOM.foam.z], [0, 0, 0], CARE_GRIP.can);
+}
+
+function canFront(f: Frame): Hold {
+  return carry(GRIPS.can, near(f, FOAM.can[0], FOAM.can[1], FOAM.can[2]), f.heading, [0, 0, 0]);
+}
+
+function palmUp(f: Frame): Vec3 {
+  return near(f, FOAM.palm[0], FOAM.palm[1], FOAM.palm[2]);
+}
+
+function foamOn(f: Frame, p: Vec3, opacity: number) {
+  return setOn("foam", f, [p[0], p[1] + 0.012, p[2]], f.heading, opacity);
+}
+
+function foaming(g: Geo, k: number): Frame {
+  const M = FOAM.marks;
+  const q = seg(k, M);
+  const t = k * FOAM.dur;
+  const C = canHome(g);
+  const restL = (f: Frame) => near(f, -0.15, 0.2, 0.95);
+  const restR = (f: Frame) => near(f, 0.15, 0.2, 0.95);
+  if (q.i === 0) return shuffle(at(g, g.s.stand, t), mirror(at(g, g.work, t)), q.k);
+  if (q.i === 1) {
+    const f = mirror(at(g, g.work, t, BASIN.bend * 0.7 * span(q.k, 0.2, 1)), 0.5);
+    const up = lifted(C, BASIN.above).grip;
+    return arm(f, "L", q.k < 0.6 ? mid3(restL(f), up, q.k / 0.6, 0.03) : mid3(up, C.grip, (q.k - 0.6) / 0.4), span(q.k, 0, 0.4), [0, 0, 0.3]);
+  }
+  if (q.i === 2) {
+    const f = mirror(at(g, g.work, t, BASIN.bend * 0.7 * (1 - span(q.k, 0, 0.5))), 0.6);
+    const h = q.k < 0.3 ? toward(C, lifted(C, BASIN.above), q.k / 0.3) : toward(lifted(C, BASIN.above), canFront(f), (q.k - 0.3) / 0.7, 0.03);
+    arm(f, "L", h.grip, 1, [0, 0, 0.3]);
+    arm(f, "R", mid3(restR(f), palmUp(f), span(q.k, 0.2, 0.7), 0.02), span(q.k, 0, 0.4), [-0.6, 0, -0.6]);
+    f.held = [held("foam_can", "L", f, h)];
+    if (q.k > FOAM.press) f.held.push(foamOn(f, palmUp(f), span(q.k, FOAM.press, 1)));
+    return f;
+  }
+  if (q.i === 3) {
+    const f = mirror(at(g, g.work, t, BASIN.bend * 0.7 * span(q.k, 0.3, 1)), 0.5);
+    const h = q.k < 0.7 ? toward(canFront(f), lifted(C, BASIN.above), q.k / 0.7, 0.03) : toward(lifted(C, BASIN.above), C, (q.k - 0.7) / 0.3);
+    arm(f, "L", h.grip, 1, [0, 0, 0.3]);
+    arm(f, "R", palmUp(f), 1, [-0.6, 0, -0.6]);
+    f.held = [held("foam_can", "L", f, h), foamOn(f, palmUp(f), 1)];
+    return f;
+  }
+  const f = mirror(at(g, g.work, t, q.i === 4 ? BASIN.bend * 0.7 * (1 - span(q.k, 0, 0.3)) : 0), 0.6);
+  if (q.i === 4) {
+    const up = lifted(C, BASIN.above).grip;
+    arm(f, "L", q.k < 0.3 ? mid3(C.grip, up, q.k / 0.3) : mid3(up, restL(f), (q.k - 0.3) / 0.7, 0.02), 1 - span(q.k, 0.3, 0.8), [0, 0, 0.3]);
+    arm(f, "R", mid3(palmUp(f), headAt(f, [ANCHOR.cheekR[0] - 0.02, ANCHOR.cheekR[1], ANCHOR.cheekR[2] + 0.05]), q.k), 1, [-0.6 * (1 - q.k), 0, -0.6 * (1 - q.k)], lerp3(BASIN.elbowR, BASIN.cheek.R, q.k));
+    f.held = [foamOn(f, palmUp(f), 1 - span(q.k, 0.5, 1))];
+    return f;
+  }
+  const rub = Math.sin(q.k * Math.PI * 6) * 0.015;
+  const cheek: Vec3 = [ANCHOR.cheekR[0] - 0.02, ANCHOR.cheekR[1], ANCHOR.cheekR[2] + 0.05];
+  const chin: Vec3 = [0, ANCHOR.chin[1] + 0.01, ANCHOR.chin[2] + 0.05];
+  const along = path3(q.k, [
+    [0, cheek],
+    [0.22, cheek],
+    [0.36, chin],
+    [0.46, chin],
+    [0.6, cheek],
+  ]);
+  const onFaceP = headAt(f, [along[0], along[1] + rub * (1 - span(q.k, 0.55, 0.62)), along[2]]);
+  const p = q.k < 0.6 ? onFaceP : mid3(onFaceP, restR(f), (q.k - 0.6) / 0.2, 0.02);
+  arm(f, "R", p, 1 - span(q.k, 0.78, 1), [0, 0, 0], lerp3(BASIN.cheek.R, BASIN.elbowR, span(q.k, 0.6, 0.8)));
+  return f;
+}
+
 const SHAVE_TOOL: Tool = {
   id: "shave",
   reach: 0.3,
@@ -447,7 +505,7 @@ const SHAVE_TOOL: Tool = {
   side: "R",
   spot: "right",
   home: HOMES.razor,
-  enter: 5.4,
+  enter: 7.8,
   exit: 3.7,
   rinse: true,
   first: R_TOP,
@@ -467,18 +525,7 @@ const SHAVE_TOOL: Tool = {
     { dur: 0.7, tool: hop(CHIN_TIP, R_TOP, [-0.03, 0.01, 0.05], RZ) },
   ],
   free: () => null,
-  prep: {
-    dur: 2.0,
-    frame(f, k) {
-      const rub = Math.sin(k * Math.PI * 8) * 0.012;
-      const cheek = headAt(f, [0.07, ANCHOR.chin[1] + 0.04 + rub, ANCHOR.chin[2] + 0.06]);
-      const chin = headAt(f, [0.02 + rub, ANCHOR.chin[1] + 0.01, ANCHOR.chin[2] + 0.06]);
-      const low = near(f, -0.16, 0.2, 0.95);
-      const p = k < 0.3 ? mid3(low, chin, k / 0.3, 0.04) : k < 0.5 ? chin : k < 0.62 ? mid3(chin, cheek, (k - 0.5) / 0.12) : k < 0.75 ? cheek : mid3(cheek, low, (k - 0.75) / 0.25, 0.03);
-      const w = span(k, 0, 0.3) * (1 - span(k, 0.75, 1));
-      arm(f, "L", p, w, [0.6, 0.3, 0.4], BASIN.cheek.L);
-    },
-  },
+  before: { dur: FOAM.dur, frame: foaming },
 };
 
 const TR = GRIPS.trimmer;
@@ -896,7 +943,7 @@ export function basinFx(live: Live) {
   stream.rotation.x = BASIN.pour;
   live.overlay.add(stream);
   const parts = new Map<string, THREE.Object3D[]>();
-  for (const n of [...Object.values(TOOL_PART), "cream", "creamlid", "mask", "masklid"]) parts.set(n, named(live, `vanity.groom.${n}`));
+  for (const n of [...Object.values(TOOL_PART), "cream", "creamlid", "mask", "masklid", "foam"]) parts.set(n, named(live, `vanity.groom.${n}`));
   const show = (n: string, v: boolean) => {
     for (const o of parts.get(n) ?? []) o.visible = v;
   };
@@ -909,6 +956,9 @@ export function basinFx(live: Live) {
       const tool = TOOLS.find((x) => x.id === id)!;
       show(n, !(st.move === id && st.phase !== "idle" && homeAway(tool, st)));
     }
+    const foamT = st.t;
+    const foamOut = st.move === "shave" && st.phase === "enter" && foamT >= FOAM.dur * FOAM.marks[2] + BASIN.fade && foamT < FOAM.dur * FOAM.marks[4] - BASIN.fade;
+    show("foam", !foamOut);
     for (const m of JARS) {
       const busy = st.move === m.id && st.phase !== "idle";
       show(m.prop, !(busy && jarAway(m, st)));
