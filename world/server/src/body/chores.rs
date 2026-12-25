@@ -168,6 +168,13 @@ mod tests {
         assert_eq!(started.animation, "sweep");
         assert_eq!(started.item.as_deref(), Some("cleaning_closet_1"));
         assert!(out.life.is_empty(), "nothing is done yet");
+        assert!(
+            st.seen(arrive)
+                .robots
+                .iter()
+                .any(|r| r.doing == crate::here::RobotDoing::Working("cleaning_closet_1")),
+            "the engram sees the robot at work at the closet"
+        );
         let end = started.start + started.first_cycle_ms;
         let mut out = Out::default();
         st.errands_tick(end - 1, true, &mut out);
