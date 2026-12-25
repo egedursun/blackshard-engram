@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { OUTFITS, PROPORTIONS, lookFor, proportionsFor, type Ahead, type BeardStyle, type HairStyle, type Look, type Outward, type Proportions } from "./outfit";
+import { OUTFITS, PROPORTIONS, armBulk, bellyOf, lookFor, proportionsFor, type Ahead, type BeardStyle, type HairStyle, type Look, type Outward, type Proportions } from "./outfit";
 
 export const JOINTS = [
   "hips",
@@ -161,6 +161,10 @@ export type Rig = {
 };
 
 export const HANG = { max: 1.1, back: 0, follow: 0.85, twist: 0.85 };
+
+export const BELLY = { bevel: 0.028, tiers: [[1, 0, 0.62], [0.78, 0.4, 0.95]] as [number, number, number][] };
+
+export const ARM_BULK = { len: 0.62, at: 0.42, bevel: 0.026 };
 
 export const FOLD = { blend: 0.03, least: 0.12, margin: 0.004, round: 1.2, steps: 4 };
 
@@ -570,6 +574,18 @@ export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean 
     block(j.spine, pw, B.waist.h - 0.01, 0.01, placket, 0, B.waist.y, B.waist.d / 2 + az("waist") + HAIR.open.inset, "body.top.inner", 0.004);
     block(j.hips, pw, J.hem - J.band, 0.01, placket, 0, J.hemY + J.band / 2, (B.hips.d + J.flare) / 2 + az("hips") + HAIR.open.inset, "body.top.inner", 0.004);
   }
+  const belly = bellyOf(look.body, look.build);
+  if (belly) {
+    const front = Math.max(B.chest.d / 2 + az("chest"), (B.hips.d + J.flare) / 2 + az("hips")) + belly.out;
+    const rear = B.waist.d / 2 + az("waist") - belly.sink;
+    for (const [share, lo, hi] of BELLY.tiers) {
+      const tip = rear + (front - rear) * share;
+      const y0 = belly.y - belly.h / 2 + belly.h * lo;
+      const y1 = belly.y - belly.h / 2 + belly.h * hi;
+      block(j.spine, belly.w, y1 - y0, tip - rear, O.top.cropped && inner ? inner : suit, 0, (y0 + y1) / 2, (tip + rear) / 2, "body.belly", BELLY.bevel);
+      block(j.spine, pw, y1 - y0, 0.01, placket, 0, (y0 + y1) / 2, tip + HAIR.open.inset, "body.top.inner", 0.004);
+    }
+  }
   block(j.chest, B.chest.w, B.chest.h, B.chest.d, suit, 0, B.chest.y, az("chest"), "body.chest");
   if (O.top.panel) block(j.chest, B.chest.w * 0.5, B.chest.h * 0.55, 0.01, suitLight, 0, B.chest.y + 0.02, B.chest.d / 2 + az("chest") + 0.001, "body.chest.panel", 0.004);
   block(j.chest, B.collar.w, B.collar.h, B.collar.d, suitJoint, 0, B.collar.y, 0, "body.collar", 0.01);
@@ -637,12 +653,14 @@ export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean 
   block(j.head, 0.026, 0.026, 0.02, skinShade, 0, H.y - 0.025, front + 0.006, "body.nose", 0.008);
   block(j.head, MOUTH.w, MOUTH.h, MOUTH.d, mouth, ...facePoint(B, "mouth"), "body.mouth", 0.005);
 
+  const bulk = armBulk(look.body, look.build);
   for (const side of ["L", "R"] as const) {
     const sx = side === "L" ? 1 : -1;
     const out = (part: Outward) => sx * (B.out?.[part] ?? 0);
     const ua = j[`upperArm.${side}`];
     block(ua, B.shoulder.s, B.shoulder.s, B.shoulder.s, suit, out("shoulder"), -0.02, 0, "body.shoulder");
     block(ua, B.upperArm.w, DIM.upperArm - 0.03, B.upperArm.d, suit, out("upperArm"), -DIM.upperArm / 2, az("upperArm"), "body.upperArm");
+    if (bulk) block(ua, bulk.w, DIM.upperArm * ARM_BULK.len, bulk.d, suit, out("upperArm"), -DIM.upperArm * ARM_BULK.at, az("upperArm"), "body.upperArm.bulk", ARM_BULK.bevel);
     const fa = j[`forearm.${side}`];
     block(fa, B.elbow.s, B.elbow.s, B.elbow.s, suitJoint, out("elbow"), 0, 0, "body.elbow", 0.022);
     block(fa, B.forearm.w, B.forearm.len - 0.04, B.forearm.d, suit, out("forearm"), -B.forearm.len / 2 - 0.01, az("forearm"), "body.forearm");

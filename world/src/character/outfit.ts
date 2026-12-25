@@ -41,7 +41,7 @@ export type Proportions = {
 
 export type Ahead = "chest" | "waist" | "hips" | "upperArm" | "forearm" | "thigh" | "knee" | "shin";
 
-export const BUILD_AHEAD: Record<Ahead, number> = { chest: 0, waist: -1, hips: 0, upperArm: 1, forearm: 1, thigh: -1, knee: 1, shin: 1 };
+export const BUILD_AHEAD: Record<Ahead, number> = { chest: 0.5, waist: -1, hips: 0, upperArm: 1, forearm: 1, thigh: -1, knee: 1, shin: 1 };
 
 export type Outward = "shoulder" | "upperArm" | "elbow" | "forearm" | "thigh" | "knee" | "shin";
 
@@ -160,6 +160,26 @@ export function standBack(body: BodyType, build: Build = "medium"): number {
   const M = proportionsFor(body, "medium");
   const B = proportionsFor(body, build);
   return Math.max(0, (wardrobe.render.stand_back_permille / 1000) * ((B.waist.w - M.waist.w) / 2 - (B.out?.shoulder ?? 0)));
+}
+
+export type Belly = { w: number; h: number; y: number; out: number; sink: number };
+
+export function bellyOf(body: BodyType, build: Build = "medium"): Belly | null {
+  const M = proportionsFor(body, "medium");
+  const B = proportionsFor(body, build);
+  const R = wardrobe.render.belly;
+  const out = (R.out_permille / 1000) * (B.waist.d - M.waist.d);
+  if (out <= 0) return null;
+  return { w: (R.width_permille / 1000) * B.waist.w, h: (R.height_permille / 1000) * B.waist.h, y: B.waist.y - (R.drop_permille / 1000) * B.waist.h, out, sink: (R.sink_permille / 1000) * B.waist.d };
+}
+
+export function armBulk(body: BodyType, build: Build = "medium"): { w: number; d: number } | null {
+  const M = proportionsFor(body, "medium");
+  const B = proportionsFor(body, build);
+  const k = wardrobe.render.arm_bulk_permille / 1000;
+  const w = k * (B.upperArm.w - M.upperArm.w);
+  const d = k * (B.upperArm.d - M.upperArm.d);
+  return w > 0 && d > 0 ? { w: B.upperArm.w + w, d: B.upperArm.d + d } : null;
 }
 
 export function buildOf(look: Dressed | null | undefined): Build {
