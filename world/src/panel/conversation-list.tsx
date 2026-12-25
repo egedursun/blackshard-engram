@@ -168,7 +168,7 @@ export function ConversationList({ onPicked, onClose }: { onPicked?: () => void;
     <div data-list className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-2 px-4 pt-4 pb-3">
         {onClose && (
-          <IconButton label={tr("hideList")} onClick={onClose} active className="-ml-1 size-8">
+          <IconButton label={tr("backToChat")} onClick={onClose} active className="-ml-1 size-8">
             <PanelLeftClose className="size-4" />
           </IconButton>
         )}

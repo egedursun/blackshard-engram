@@ -57,7 +57,7 @@ for (const [width, height] of SIZES) {
         { box: under, step: STEP_PX },
       );
       expect(strays).toEqual([]);
-      await overlay.getByRole("button", { name: t(lang, "hideList") }).click();
+      await overlay.getByRole("button", { name: t(lang, "backToChat") }).click();
       await expect(page.locator("[data-list-overlay][data-open]")).toHaveCount(0);
       await expect(page.locator("[data-composer] textarea")).toBeVisible();
       await context.close();

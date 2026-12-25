@@ -342,7 +342,7 @@ describe("minors. the list drawer and its toasts", () => {
       expect(chat.className.split(" ")).toContain("invisible");
       expect(chat.hasAttribute("inert")).toBe(true);
       expect([...chat.parentElement!.children].filter((el) => el !== chat && el !== overlay && el.getAttribute("aria-hidden") === "true")).toEqual([]);
-      const close = within(overlay).getByRole("button", { name: t(lang, "hideList") });
+      const close = within(overlay).getByRole("button", { name: t(lang, "backToChat") });
       act(() => fireEvent.click(close));
       await settle();
       expect(overlay.hasAttribute("data-open")).toBe(false);
