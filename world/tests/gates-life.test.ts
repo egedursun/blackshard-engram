@@ -18,6 +18,7 @@ const PASTIMES: [string, string, string][] = [
   ["plants", "plant_wall", "Bitki duvarı"],
   ["handheld", "armchair", "Tekli koltuk"],
   ["read", "bookshelf", "Kitaplık"],
+  ["read.bed", "bed", "Yatak"],
   ["wine", "wine_corner", "Şarap köşesi"],
   ["wardrobe", "wardrobe", "Gardırop"],
   ["mirror", "mirror", "Boy aynası"],

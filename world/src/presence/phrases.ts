@@ -128,6 +128,7 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   console: { tr: "Konsol masasını düzenliyor", en: "Tidying the console table" },
   planter: { tr: "Saksıları suluyor", en: "Watering the planters" },
   nap: { tr: "Kestiriyor", en: "Napping" },
+  "read.bed": { tr: "Yatakta kitap okuyor", en: "Reading a book on the bed" },
   "nap.sofa": { tr: "Köşe koltukta kestiriyor", en: "Napping on the sofa" },
   "nap.armchair": { tr: "Tekli koltukta kestiriyor", en: "Napping in the armchair" },
   "nap.swivel_chair": { tr: "Döner koltukta kestiriyor", en: "Napping in the swivel chair" },
