@@ -285,6 +285,15 @@ pub struct HelperView {
     pub finished_at: Option<i64>,
 }
 
+impl HelperView {
+    pub fn told(&self) -> Option<String> {
+        match self.report.as_deref() {
+            Some(report) if self.status == "error" => Some(crate::t!("core.subagents.failed", error = crate::i18n::for_clone(report))),
+            other => other.map(str::to_string),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Transcript {
@@ -719,7 +728,7 @@ async fn run_inner<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, he
 }
 
 fn reports_json(views: &[HelperView]) -> Value {
-    json!(views.iter().map(|h| json!({ "index": h.index, "title": h.title, "status": h.status, "ok": h.status == "done", "report": h.report, "steps": h.steps })).collect::<Vec<_>>())
+    json!(views.iter().map(|h| json!({ "index": h.index, "title": h.title, "status": h.status, "ok": h.status == "done", "report": h.told(), "steps": h.steps })).collect::<Vec<_>>())
 }
 
 async fn deliver<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, session: String, run_id: String) {
@@ -750,7 +759,7 @@ async fn deliver<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, sess
         let titles: Vec<String> = views.iter().map(|h| h.title.clone()).collect();
         let body = views
             .iter()
-            .map(|h| format!("### {} ({})\n{}", h.title, h.status, h.report.clone().unwrap_or_default()))
+            .map(|h| format!("### {} ({})\n{}", h.title, h.status, h.told().unwrap_or_default()))
             .collect::<Vec<_>>()
             .join("\n\n");
         let text = crate::t!("ai.agent.helpers_done", reports = body);
@@ -875,7 +884,8 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
             let helpers: Vec<Value> = page
                 .into_iter()
                 .map(|h| {
-                    let full = h.report.as_deref().unwrap_or("").trim();
+                    let told = h.told().unwrap_or_default();
+                    let full = told.trim();
                     let mut preview: String = full.chars().take(300).collect();
                     if preview.len() < full.len() {
                         preview.push('…');
@@ -905,7 +915,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
                         "seconds": (h.finished_at.unwrap_or(now) - h.started_at) / 1000,
                         "actions": actions,
                         "latest_text": if finished { None } else { latest },
-                        "report": if finished { h.report.clone() } else { None },
+                        "report": if finished { h.told() } else { None },
                     })
                 })
                 .collect();
@@ -1040,6 +1050,20 @@ mod tests {
         assert_eq!(steps.blocks[0]["status"], "done");
         assert_eq!((steps.blocks[2]["type"].as_str(), steps.blocks[2]["from"].as_str()), (Some("steer"), Some("clone")), "a note from the clone is told apart from one by the person");
         assert_eq!(steps.last_text, "Buldum.");
+    }
+
+    #[test]
+    fn a_failed_helper_reaches_its_clone_as_a_fixed_fact_while_its_own_report_stays() {
+        for lang in crate::i18n::Lang::ALL {
+            crate::i18n::within(lang, || {
+                let shown = crate::t!("core.chat.api.key_rejected", detail = "401");
+                let view = |status: &str| super::HelperView { run_id: "r".into(), index: 0, session_id: "s".into(), title: "t".into(), prompt: "p".into(), status: status.into(), steps: 0, tool: None, report: Some(shown.clone()), started_at: 0, finished_at: Some(1) };
+                let failed = view("error");
+                assert_eq!(failed.told(), Some(crate::t!("core.subagents.failed", error = crate::t!("core.clone.chat.api.key_rejected", detail = "401"))));
+                assert_eq!(failed.report.as_deref(), Some(shown.as_str()), "the person still sees the engine's own words");
+                assert_eq!(view("done").told(), Some(shown.clone()), "a finished helper's report goes as it was written");
+            });
+        }
     }
 
     mod integration {

@@ -573,7 +573,7 @@ pub(crate) mod integration {
         let (ok, said) = call(&w, &w.owner.data, incoming.clone(), "engram_offer_make", json!({ "spec": "Bir iş daha", "price": 1, "delivery_hours": 1 })).await;
         assert!(!ok && said == crate::t!("core.collective.offers.errors.accepted_first", offer = second), "{said}");
         w.owner.data.conn().unwrap().execute("UPDATE collective_offers SET state = 'delivered' WHERE id = ?1", rusqlite::params![second]).unwrap();
-        for (code, key) in [(collective_protocol::ErrorCode::OffersUnsupported, "core.collective.offers.errors.caller_old"), (collective_protocol::ErrorCode::AlreadyStarted, "core.collective.offers.errors.already"), (collective_protocol::ErrorCode::NotPermitted, "core.collective.offers.errors.not_permitted")] {
+        for (code, key) in [(collective_protocol::ErrorCode::OffersUnsupported, "core.clone.collective.offers.errors.caller_old"), (collective_protocol::ErrorCode::AlreadyStarted, "core.collective.offers.errors.already"), (collective_protocol::ErrorCode::NotPermitted, "core.collective.offers.errors.not_permitted")] {
             *w.server.refuse.lock().unwrap() = Some(code);
             let (ok, said) = call(&w, &w.owner.data, incoming.clone(), "engram_offer_make", json!({ "spec": "x", "price": 1, "delivery_hours": 1 })).await;
             assert!(!ok && said == crate::i18n::t(key), "{code:?}: {said}");

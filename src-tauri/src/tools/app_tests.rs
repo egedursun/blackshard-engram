@@ -417,7 +417,7 @@ mod contact_integration {
                 (json!([{ "name": "bozuk.txt", "data": "%%%" }]), crate::t!("core.collective.tools.contact_file_data", name = "bozuk.txt")),
                 (json!([5]), crate::t!("core.collective.tools.contact_missing_files")),
                 (json!(["0123456789abcdef0123456789abcdef"]), crate::t!("core.collective.tools.contact_missing_files")),
-                (json!(vec!["x"; crate::collective::cards::MAX_FILES + 1]), crate::t!("core.commands.chat.too_many_attachments")),
+                (json!(vec!["x"; crate::collective::cards::MAX_FILES + 1]), crate::t!("core.clone.commands.chat.too_many_attachments")),
             ] {
                 let (ok, said) = call(chat.clone(), "engram_contact", letter(json!({ "files": files }))).await;
                 assert!(!ok && said == expected, "{files}: {said}");
@@ -559,7 +559,7 @@ for line in sys.stdin:
             assert_eq!((drawing.depicts.as_deref(), drawing.reason.as_str(), drawing.session_id.as_deref(), drawing.steps), (Some("Bozcaada"), "request", Some(d.session.as_str()), 8));
             assert!(crate::agent::drawings::file_path(&d.data, &drawing).is_file());
             let (failed, said) = d.call("draw", json!({ "prompt": "a huge mural", "title": "Duvar" })).await;
-            assert!(!failed && said == crate::t!("core.image.memory"), "{said}");
+            assert!(!failed && said == crate::t!("core.clone.image.memory"), "{said}");
             assert_eq!(crate::agent::drawings::count(&d.data.conn().unwrap()).unwrap(), 1, "a failed drawing leaves no record");
             let files = || std::fs::read_dir(crate::agent::drawings::dir(&d.data)).unwrap().count();
             let before = files();
