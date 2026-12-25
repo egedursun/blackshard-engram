@@ -11,6 +11,8 @@ import { sitPhase, spotOf } from "../kit";
 import type { Ctx, FxState, Info, Kit, Live, MoveDef, Phase } from "../types";
 import { CORNER_WINES } from "../../../items/beverages";
 import { drink as barDrink } from "../../../items/drinks";
+import { rightOf } from "../../../layout";
+import { flowOf, heldSpout, pourStream } from "../../../fx/pour";
 import { fadeHeld, clamp01, hideInstance, lookTo, near, pt, reachTo, seg, smooth, stand, step, through } from "./util";
 
 export const WINE = {
@@ -24,6 +26,10 @@ export const WINE = {
   rackAt: { x: -0.02, z: 0.56 },
   pourStep: 0.4,
   pourSide: 0.07,
+  tilt: 1.9,
+  pourGap: 0.05,
+  flow: [1.4, 1.8] as [number, number],
+  stream: "#5a1428",
   frontGap: 0.41,
   enterMarks: [0, 0.09, 0.18, 0.27, 0.42, 0.49, 0.55, 0.6, 0.8, 1],
   loopMarks: [0, 1.4, 2.4, 4.3, 5.0],
@@ -51,6 +57,10 @@ function bottleLocal(): Vec3 {
   return [x, y, 0.51 / 2 - 0.03 - 0.136];
 }
 
+function glassTop(): number {
+  return CORE_PROPS.wineGlass.stem + CORE_PROPS.wineGlass.bowl;
+}
+
 function wineGeo(ctx: Ctx) {
   const s = spotOf(ctx);
   const alt = s.alt!;
@@ -64,7 +74,11 @@ function wineGeo(ctx: Ctx) {
   const heading = Math.PI;
   const chair = { x: alt.pose.x + Math.sin(heading) * WINE.seatAhead, y: alt.pose.y + Math.cos(heading) * WINE.seatAhead, heading, height: WINE.seat, feet: WINE.seatFeet };
   const front = pt(chair.x + Math.sin(chair.heading) * WINE.frontGap, chair.y + Math.cos(chair.heading) * WINE.frontGap);
-  return { s, alt, grip, pulled, glass, bottleDown, rackAt: pt(rackAt[0], rackAt[2]), pour: pt(pour[0], pour[2]), chair, front, window: [0.0, 1.5, alt.pose.y] as Vec3 };
+  const r = rightOf(s.look);
+  const mouth = CORE_PROPS.bottle.mouth;
+  const side = mouth * Math.sin(WINE.tilt);
+  const pourHand: Vec3 = [glass[0] + r.x * side, glass[1] + glassTop() + WINE.pourGap - mouth * Math.cos(WINE.tilt), glass[2] + r.y * side];
+  return { s, alt, grip, pulled, glass, pourHand, bottleDown, rackAt: pt(rackAt[0], rackAt[2]), pour: pt(pour[0], pour[2]), chair, front, window: [0.0, 1.5, alt.pose.y] as Vec3 };
 }
 
 const bottle = (side: "L" | "R" | null, rot: Vec3 = [0, 0, 0], at?: Vec3): Held => ({ kind: "bottle", hand: side, rot, opacity: 1, ...(at ? { at } : {}) });
@@ -143,14 +157,14 @@ function wineFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
     }
     if (q.i === 3) {
       const tilt = smooth(Math.min(1, q.k * 3)) * (1 - smooth((q.k - 0.85) / 0.15));
-      reachTo(pour, "R", mix3(near(pour, 0.16, 0.24, 1.08), [g.glass[0] + 0.1, g.glass[1] + 0.27, g.glass[2] + 0.02], Math.min(1, q.k * 3)), 1, { elbow: el });
+      reachTo(pour, "R", mix3(near(pour, 0.16, 0.24, 1.08), g.pourHand, Math.min(1, q.k * 3)), 1, { elbow: el });
       reachTo(pour, "L", [g.glass[0] - 0.03, g.glass[1] + 0.06, g.glass[2] + 0.04], smooth(Math.min(1, q.k * 4)), { elbow: [1, -0.8, -0.2] });
-      pour.held = [bottle("R", [0, 0, 1.9 * tilt])];
+      pour.held = [bottle("R", [0, 0, -WINE.tilt * tilt])];
       lookTo(pour, g.glass, 0.8);
       return pour;
     }
     if (q.i === 4) {
-      reachTo(pour, "R", mix3([g.glass[0] + 0.1, g.glass[1] + 0.27, g.glass[2] + 0.02], [g.bottleDown[0], g.bottleDown[1] + 0.12, g.bottleDown[2]], q.k, 0.05), 1, { elbow: el });
+      reachTo(pour, "R", mix3(g.pourHand, [g.bottleDown[0], g.bottleDown[1] + 0.12, g.bottleDown[2]], q.k, 0.05), 1, { elbow: el });
       reachTo(pour, "L", [g.glass[0] - 0.03, g.glass[1] + 0.06, g.glass[2] + 0.04], 1 - smooth(q.k), { elbow: [1, -0.8, -0.2] });
       pour.held = [bottle("R")];
       return pour;
@@ -295,8 +309,12 @@ function wineFx(live: Live) {
   const tint = (fill.material as THREE.MeshStandardMaterial).color.clone();
   live.overlay.add(fill);
   const stores = new Map<THREE.InstancedMesh, Map<number, THREE.Matrix4>>();
+  const stream = pourStream(live, "fx.wine.stream", WINE.stream);
   return (st: FxState) => {
     const v = wineShown(st);
+    const spout = isWine(st.move) ? heldSpout(st.actor, "bottle", [0, CORE_PROPS.bottle.mouth, 0]) : null;
+    ((stream.mesh.material as THREE.MeshStandardMaterial).color as THREE.Color).set(wineColour(st.move) ?? WINE.stream);
+    stream.set(spout?.at ?? null, fill.position.y, spout ? flowOf(spout.tilt, WINE.flow[0], WINE.flow[1]) : 0);
     for (const { mesh, index } of meshes) {
       let m = stores.get(mesh);
       if (!m) {

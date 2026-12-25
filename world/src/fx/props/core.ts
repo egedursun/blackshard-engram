@@ -13,7 +13,7 @@ function g(name: string): THREE.Group {
   return out;
 }
 
-export const CORE_PROPS = { fruit: { r: 0.04 }, wineGlass: { stem: 0.08, bowl: 0.09, rim: 0.032 } };
+export const CORE_PROPS = { fruit: { r: 0.04 }, wineGlass: { stem: 0.08, bowl: 0.09, rim: 0.032 }, bottle: { mouth: 0.295, cork: 0.04 } };
 
 export const CORE: Record<string, PropBuild> = {
   engram_holo: () => {
@@ -56,7 +56,7 @@ export const CORE: Record<string, PropBuild> = {
     const o = g("bottle");
     put(o, G.cyl(0.036, 0.036, 0.2, 20), mat("#3d1f2a", { rough: 0.25 }), [0, 0.1, 0]);
     put(o, G.cyl(0.013, 0.033, 0.06, 16), mat("#3d1f2a", { rough: 0.25 }), [0, 0.23, 0]);
-    put(o, G.cyl(0.0125, 0.0125, 0.04, 12), mat(C.wood, { rough: 0.7 }), [0, 0.275, 0]);
+    put(o, G.cyl(0.0125, 0.0125, CORE_PROPS.bottle.cork, 12), mat(C.wood, { rough: 0.7 }), [0, CORE_PROPS.bottle.mouth - CORE_PROPS.bottle.cork / 2, 0]);
     put(o, G.cyl(0.037, 0.037, 0.07, 20), mat(C.paper, { rough: 0.7 }), [0, 0.1, 0]);
     return o;
   },
