@@ -466,7 +466,7 @@ impl Hub {
                 if book.epoch(&entry.id) != epoch {
                     return;
                 }
-                book.put_live(&entry.id, Live { state: State::Ready, error: None, tools: main.tools.clone(), at: Instant::now() });
+                book.put_live(&entry.id, Live { state: State::Ready, error: None, tools: main.tools().to_vec(), at: Instant::now() });
                 book.state(&entry.id).pending()
             };
             if relink {
@@ -501,8 +501,9 @@ impl Hub {
             match result {
                 Ok(remote) => {
                     let remote = Arc::new(remote);
-                    let tools = remote.tools.clone();
+                    let tools = remote.tools().to_vec();
                     let command = remote.is_command();
+                    self.watch_tools(&entry.id, &remote);
                     book.put_main(&entry.id, remote);
                     book.put_live(&entry.id, Live { state: State::Ready, error: None, tools, at: Instant::now() });
                     match book.state(&entry.id) {
@@ -539,6 +540,29 @@ impl Hub {
             Some(true) => self.recheck(&entry.id),
             Some(false) => self.relink(&entry.id),
             None => {}
+        }
+    }
+
+    fn watch_tools(&self, id: &str, remote: &Arc<Remote>) {
+        let hub = self.clone();
+        let id = id.to_string();
+        let relist = remote.relisting();
+        let remote = Arc::downgrade(remote);
+        tauri::async_runtime::spawn(async move {
+            while relist.woken().await {
+                let Some(remote) = remote.upgrade() else { return };
+                hub.relisted(&id, &remote).await;
+            }
+        });
+    }
+
+    async fn relisted(&self, id: &str, remote: &Arc<Remote>) {
+        if !remote.relist().await {
+            return;
+        }
+        let mut book = self.book();
+        if self.remote(id).is_some_and(|r| Arc::ptr_eq(&r, remote)) {
+            book.put_live(id, Live { state: State::Ready, error: None, tools: remote.tools().to_vec(), at: Instant::now() });
         }
     }
 
@@ -629,6 +653,11 @@ impl Hub {
             let pending = registry::load(data).unwrap_or_default().iter().any(|e| e.enabled && !e.builtin() && matches!(self.live(&e.id).state, State::Connecting | State::Idle) && !self.remote(&e.id).is_some_and(|r| r.alive()));
             if !pending || tokio::time::timeout_at(deadline, changed).await.is_err() {
                 break;
+            }
+        }
+        for entry in registry::load(data).unwrap_or_default().into_iter().filter(|e| e.enabled && !e.builtin()) {
+            if let Some(remote) = self.remote(&entry.id).filter(|r| r.alive()) {
+                self.relisted(&entry.id, &remote).await;
             }
         }
     }
@@ -832,7 +861,7 @@ impl Hub {
                     let Some(remote) = self.remote(&entry.id).filter(|r| r.alive()) else { continue };
                     let slug = registry::slug(&entry.name, &slugs);
                     slugs.push(slug.clone());
-                    for tool in remote.tools.iter().filter(|t| entry.tool_enabled(&t.name) && !(entry.hook && hook::is_hook(&t.name))) {
+                    for tool in remote.tools().iter().filter(|t| entry.tool_enabled(&t.name) && !(entry.hook && hook::is_hook(&t.name))) {
                         let taken: Vec<String> = out.iter().map(|e| e.tool.name.to_string()).collect();
                         let name = exposed_name(&slug, &tool.name, &taken);
                         let mut renamed = tool.clone();
@@ -1294,7 +1323,7 @@ impl Hub {
         let _ = std::fs::remove_file(&log);
         Ok(match result {
             Ok(remote) => {
-                let tools = remote.tools.iter().map(|t| tool_view(t, String::new(), true)).collect();
+                let tools = remote.tools().iter().map(|t| tool_view(t, String::new(), true)).collect();
                 TestResult { ok: true, needs_auth: false, error: None, tools }
             }
             Err(Failure::NeedsAuth) => TestResult { ok: false, needs_auth: true, error: None, tools: Vec::new() },
