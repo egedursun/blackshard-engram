@@ -9,7 +9,7 @@ function snap(over: Partial<Snapshot> = {}): ServerEvent {
   return {
     type: "snapshot",
     world: { world_id: 1, name: "Deniz", open: true, reason: null, key_person: false },
-    connection: { connection_id: 1, name: "Ev", alive: true, hooks: "linked", warning: null, engram: null },
+    connection: { connection_id: 1, name: "Ev", alive: true, blackshard: "ready", hooks: "linked", warning: null, engram: null },
     jobs: [],
     actors: [{ actor: "agent", robot: false, job_id: null, at: { x: 1, y: 1 }, walking: null, animation: null, title: null }],
     items: [],

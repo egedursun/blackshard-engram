@@ -490,7 +490,7 @@ async fn health(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
     let links: Vec<serde_json::Value> = app
         .links()
         .into_iter()
-        .map(|l| json!({ "connection_id": l.id, "name": l.name, "api": l.alive, "hooks": App::hook_state(&l), "blackshard_hook_protocol": l.their_protocol }))
+        .map(|l| json!({ "connection_id": l.id, "name": l.name, "api": l.alive, "blackshard": app.blackshard_state(&l), "hooks": App::hook_state(&l), "blackshard_hook_protocol": l.their_protocol }))
         .collect();
     (
         status,

@@ -14,6 +14,8 @@ pub struct Rules {
     pub model: &'static str,
     pub liveness_every_ms: u64,
     pub liveness_dead_ms: u64,
+    pub liveness_retry_ms: u64,
+    pub restart_grace_ms: u64,
     pub login_check_ms: u64,
     pub screen_grace_ms: u64,
     pub hook_events_keep_ms: i64,
@@ -228,6 +230,8 @@ pub const RULES: Rules = Rules {
     model: "blackshard",
     liveness_every_ms: 10_000,
     liveness_dead_ms: 30_000,
+    liveness_retry_ms: 2_000,
+    restart_grace_ms: 90_000,
     login_check_ms: 10_000,
     screen_grace_ms: 30_000,
     hook_events_keep_ms: 24 * 60 * 60 * 1000,
@@ -654,6 +658,8 @@ pub const QUERY_BUDGETS: [QueryBudget; 9] = [
 pub const COOKIE: &str = "engram_world";
 pub const APP_ID: &str = "engram-world";
 pub const MCP_PATH: &str = "/mcp";
+pub const SIGNED_OUT_STATUS: u16 = 503;
+pub const USER_AGENT: &str = concat!("engram-world/", env!("CARGO_PKG_VERSION"));
 pub const KEYCHAIN_SERVICE: &str = "Engram World";
 pub const KEYCHAIN_USER: &str = "master-key";
 pub const SEAL_CONTEXT: &[u8] = b"engram-world/api-key";
@@ -757,6 +763,7 @@ const _: () = {
     assert!(RULES.priority_engram_reply == RULES.priority_chat && RULES.mirror_page > 0 && RULES.mirror_fetch_ms > 0);
     assert!(RULES.collective_fetch_ms < RULES.collective_accept_ms && RULES.engram_file_bytes > RULES.attachments_total_bytes);
     assert!(RULES.liveness_dead_ms > RULES.liveness_every_ms * 2);
+    assert!(RULES.liveness_retry_ms < RULES.liveness_every_ms && RULES.restart_grace_ms > RULES.liveness_dead_ms);
     assert!(RULES.screen_grace_ms > 0 && RULES.login_failures > 0);
     assert!(RULES.walk_speed_min_mms <= RULES.walk_speed_mms && RULES.walk_speed_mms <= RULES.walk_speed_max_mms);
     assert!(RULES.walk_speed_max_mms * WALK_PEAK_PERMILLE <= ROOT_FRAME_MM * FRAME_HZ * 1000 && WALK_PEAK_PERMILLE >= 1000);

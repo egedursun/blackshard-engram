@@ -207,6 +207,8 @@ struct Inner {
     turns: Mutex<VecDeque<Turn>>,
     hooked: Mutex<Option<Arc<Hooked>>>,
     silent_models: AtomicBool,
+    locked: AtomicBool,
+    agent: Mutex<Option<String>>,
     failing_events: Mutex<usize>,
     lost_files: AtomicBool,
     openai_off: AtomicBool,
@@ -861,6 +863,19 @@ async fn keyed(State(inner): State<Arc<Inner>>, request: axum::extract::Request,
 }
 
 async fn services(State(inner): State<Arc<Inner>>, request: axum::extract::Request, next: Next) -> Response {
+    let agent = request
+        .headers()
+        .get(axum::http::header::USER_AGENT)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+    *inner.agent.lock().unwrap() = agent;
+    if inner.locked.load(Ordering::SeqCst) {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({ "error": { "message": "No one is signed in to this profile.", "type": "server_error", "param": null, "code": "unavailable" } })),
+        )
+            .into_response();
+    }
     let path = request.uri().path();
     let off = (path.starts_with("/v1/") && inner.openai_off.load(Ordering::SeqCst)) || (path == crate::rules::MCP_PATH && inner.mcp_off.load(Ordering::SeqCst));
     if off {
@@ -962,6 +977,8 @@ impl Fake {
             turns: Mutex::new(VecDeque::new()),
             hooked: Mutex::new(None),
             silent_models: AtomicBool::new(false),
+            locked: AtomicBool::new(false),
+            agent: Mutex::new(None),
             failing_events: Mutex::new(0),
             lost_files: AtomicBool::new(false),
             openai_off: AtomicBool::new(false),
@@ -1215,6 +1232,14 @@ impl Fake {
 
     pub fn fail_events(&self, times: usize) {
         *self.inner.failing_events.lock().unwrap() = times;
+    }
+
+    pub fn lock_profile(&self, locked: bool) {
+        self.inner.locked.store(locked, Ordering::SeqCst);
+    }
+
+    pub fn last_agent(&self) -> Option<String> {
+        self.inner.agent.lock().unwrap().clone()
     }
 
     pub fn silence_models(&self, silent: bool) {

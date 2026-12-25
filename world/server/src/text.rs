@@ -22,6 +22,8 @@ pub enum Code {
     HooksSetup,
     HooksReconnect,
     WorldClosedUnreachable,
+    WorldClosedRestarting,
+    WorldClosedLocked,
     WorldClosedNoKey,
     WorldClosedNoScreen,
     AppChatsTaken,
@@ -157,6 +159,8 @@ fn words(code: Code) -> (&'static str, &'static str) {
             "BlackShard didn't report this job. In Chat settings → Tools, check that “Report job and tool steps” is on for the “Engram World” card; if it is, turn it off and on again.",
         ),
         Code::WorldClosedUnreachable => ("BlackShard cevap vermiyor, evren kapalı.", "BlackShard isn't answering, so the world is closed."),
+        Code::WorldClosedRestarting => ("BlackShard yeniden başlıyor, evren kapalı.", "BlackShard is restarting, so the world is closed."),
+        Code::WorldClosedLocked => ("BlackShard'da oturum kapalı, evren kapalı.", "BlackShard is signed out, so the world is closed."),
         Code::WorldClosedNoKey => ("Geçerli anahtar kalmadı, evren kapalı.", "No valid key is left, so the world is closed."),
         Code::WorldClosedNoScreen => ("Açık ekran yok, evren kapalı.", "No screen is open, so the world is closed."),
         Code::AppChatsTaken => (
@@ -795,7 +799,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 91] = [
+    const ALL: [Code; 93] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -809,6 +813,8 @@ mod tests {
         Code::HooksSetup,
         Code::HooksReconnect,
         Code::WorldClosedUnreachable,
+        Code::WorldClosedRestarting,
+        Code::WorldClosedLocked,
         Code::WorldClosedNoKey,
         Code::WorldClosedNoScreen,
         Code::AppChatsTaken,
