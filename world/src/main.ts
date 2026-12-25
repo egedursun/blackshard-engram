@@ -41,6 +41,10 @@ import { liveMode } from "./live/mode";
 import { share } from "./live/shared";
 import { boardLayer } from "./fx/board";
 import { ScreenLayer } from "./fx/screen";
+import { TvDirector } from "./fx/tv-show";
+import { TV_DEMO } from "./items/tv";
+import type { TvView } from "./protocol/TvView";
+import type { Show } from "./tv/show";
 import { pickLang } from "./life/words";
 import { warmCapsule } from "./fx/capsule";
 import { warmMarks } from "./fx/marks";
@@ -121,7 +125,11 @@ const bounds = ownerBounds(itemPieces, items.prototype);
 const ghosting = new Ghosting(ownerParts(itemPieces, items.prototype));
 const screen = new ScreenLayer();
 stage.scene.add(screen.group);
-if (opts.tv) screen.set({ channel: opts.tv, program: "", since: 0, lines: [], lang: pickLang(window.location.search, navigator.language) });
+const tvLang = pickLang(window.location.search, navigator.language);
+const tvStill: Show | null = opts.tv ? { channel: opts.tv, program: "", since: 0, lines: [], lang: tvLang } : null;
+const tvDemo: TvView = { channel: opts.tv ?? TV_DEMO, program: "", lines: { tr: [], en: [] } };
+const director = new TvDirector();
+if (tvStill) screen.set(tvStill);
 
 const active = buildTypewriter(typewriter, true);
 const lamps = lampPool();
@@ -416,6 +424,7 @@ function render(): void {
     world.frameMarks({ quaternion: stage.camera.quaternion, perPx: (stage.camera.right - stage.camera.left) / stage.camera.zoom / (canvas.clientWidth || window.innerWidth) });
     show(hud, `${demoLabel(lead?.move ?? "idle", lead?.phase ?? "idle")}\n${hint()}`);
     items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
+    screen.set(director.show(lead?.items ?? null, time, tvLang, null) ?? tvStill);
     stepScreen(time);
     const ghostKey = [...ghosts.keys()].join(",");
     const moved = stillness.step(stage.camera, [...world.watched(), ...boardWatch], [building, items, screen]) || ghostKey !== seenGhosts || !warmed || (warm?.primer.loaded ?? false) || lit || daylight.busy;
@@ -458,6 +467,7 @@ function render(): void {
     world.frameMarks({ quaternion: stage.camera.quaternion, perPx: (stage.camera.right - stage.camera.left) / stage.camera.zoom / (canvas.clientWidth || window.innerWidth) });
     show(hud, `${demoLabel(demo.label, lead?.phase ?? "idle")}\n${hint()}`);
     items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
+    screen.set(director.show(lead?.items ?? null, time, tvLang, tvDemo) ?? tvStill);
     stepScreen(time);
     stage.renderer.render(stage.scene, stage.camera);
     frameCount(lead?.phase ?? "idle");
@@ -560,3 +570,4 @@ else {
   window.addEventListener("resize", render);
   void screen.ready().then(() => render());
 }
+screen.onLoad(() => (opts.frozenAt === null ? loop.wake() : render()));
