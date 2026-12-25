@@ -2,8 +2,8 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import type { ActorFrame } from "../../src/anim/actor";
 import type { Grip } from "../../src/anim/face";
-import { BASIN, FACE_WASH, GRIPS as BASIN_GRIPS, JARS, TOOLS, beatSpans } from "../../src/anim/kits/care/basin";
-import { CLIP, GRIPS as VANITY_GRIPS, MAKEUP, POLISH } from "../../src/anim/kits/care/vanity";
+import { FACE_WASH, GRIPS as BASIN_GRIPS, JARS, TOOLS, beatSpans } from "../../src/anim/kits/care/basin";
+import { GRIPS as VANITY_GRIPS, MAKEUP, POLISH } from "../../src/anim/kits/care/vanity";
 import { move } from "../../src/anim/moves";
 import { applyPose } from "../../src/character/pose";
 import { buildRig } from "../../src/character/rig";
@@ -51,9 +51,6 @@ const CASES: Case[] = [
   { id: "nail_clip", prop: "nail_clipper", grip: VANITY_GRIPS.clipper, kind: "hand", windows: [[0.35, 4.9]] },
   { id: "nail_polish", prop: "polish_brush", grip: VANITY_GRIPS.polish_brush, kind: "hand", windows: [span(POLISH.loopMarks, 1), span(POLISH.loopMarks, 2), span(POLISH.loopMarks, 4), span(POLISH.loopMarks, 5), span(POLISH.loopMarks, 7)] },
 ];
-
-void CLIP;
-void BASIN;
 
 type Rigged = { rig: ReturnType<typeof buildRig>; head: { w: number; h: number; d: number; y: number; z: number }; bevel: number };
 
