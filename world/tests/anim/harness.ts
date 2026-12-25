@@ -3,6 +3,7 @@ import { Actor, type ActorFrame } from "../../src/anim/actor";
 import { IN_PLACE } from "../../src/anim/ekb";
 import { move } from "../../src/anim/kits";
 import type { MoveDef, Spot } from "../../src/anim/kits/types";
+import type { BookView } from "../../src/protocol/BookView";
 import { cutSeconds } from "../../src/anim/play";
 import { AFTER_LIVE } from "../../src/anim/actor";
 import { IN_PLACE_SPOT } from "../../src/anim/scripts";
@@ -127,12 +128,12 @@ export function staticSolids(area: Box, skip: Set<string>): Solid[] {
 
 export type Run = { actor: Actor; item: string | null; spot: Spot | null; end: number; stop: number | null; cut: boolean };
 
-export function runFor(m: MoveDef, itemId: string | null, opts: { stop?: number | null; cut?: boolean; loops?: number; body?: BodyType; build?: Build; robot?: boolean; curves?: Map<string, Curve> } = {}): Run {
+export function runFor(m: MoveDef, itemId: string | null, opts: { stop?: number | null; cut?: boolean; loops?: number; body?: BodyType; build?: Build; robot?: boolean; book?: BookView | null; curves?: Map<string, Curve> } = {}): Run {
   const s = itemId ? spot(itemId) : null;
   const inPlace = m.item === null || m.item === IN_PLACE;
   const start = inPlace ? IN_PLACE_SPOT : m.startAt ? m.startAt(s!) : { x: s!.stand.x, y: s!.stand.y, heading: s!.look };
   const actor = new Actor({ start, robot: opts.robot ?? m.group === "robot", body: opts.body, build: opts.build, curves: opts.curves });
-  actor.push({ type: "animation_start", start: 0, animation: m.id, item: inPlace ? null : itemId });
+  actor.push({ type: "animation_start", start: 0, animation: m.id, item: inPlace ? null : itemId, book: opts.book ?? null });
   const loops = opts.loops ?? LOOPS;
   const stop = opts.stop === undefined ? m.enter + m.loop * loops : opts.stop;
   if (stop !== null) actor.push({ type: "animation_stop", at: stop, animation: m.id, cut: !!opts.cut });

@@ -552,9 +552,9 @@ async fn acceptance_32_reading_cut_by_a_message_drops_the_book_stands_up_and_wal
         start - at
     );
     let seen = &sc.s.seen[before..];
-    assert!(seen
-        .iter()
-        .any(|v| v["event"]["type"] == "animation_stop" && v["event"]["animation"] == "read" && v["event"]["actor"] == AGENT));
+    assert!(seen.iter().any(|v| v["event"]["type"] == "animation_stop"
+        && v["event"]["animation"].as_str().is_some_and(|a| a == "read" || a == "read.bed")
+        && v["event"]["actor"] == AGENT));
     let end = walk["event"]["path"].as_array().unwrap().last().unwrap().clone();
     assert!(crate::layout::house()
         .copies_of("hacker_station")
@@ -566,7 +566,8 @@ async fn acceptance_32_reading_cut_by_a_message_drops_the_book_stands_up_and_wal
         x: started["x"].as_f64().unwrap(),
         y: started["y"].as_f64().unwrap(),
     };
-    let near = [shelf.stand, chair.stand]
+    let bed = crate::layout::house().copies_of("bed").next().unwrap();
+    let near = [shelf.stand, chair.stand, bed.alt.as_ref().unwrap().stand]
         .iter()
         .map(|p| crate::path::distance(from, crate::layout::point(*p)))
         .fold(f64::INFINITY, f64::min);

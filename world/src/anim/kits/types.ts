@@ -5,6 +5,7 @@ import type { Point } from "../../layout";
 import type { Placement } from "../../items/spec";
 import type { Frame, Solved } from "../frame";
 import type { TvView } from "../../protocol/TvView";
+import type { BookView } from "../../protocol/BookView";
 
 export type Group = "general" | "tool" | "activity" | "idle_time" | "robot";
 export type Phase = "enter" | "loop" | "exit";
@@ -36,6 +37,7 @@ export type Ctx = {
   origin: Origin;
   robot: boolean;
   back?: number;
+  book?: BookView | null;
 };
 
 export type Stopped = { phase: Phase; t: number };
