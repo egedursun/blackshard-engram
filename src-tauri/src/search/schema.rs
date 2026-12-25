@@ -35,7 +35,7 @@ pub fn before_only() -> Value {
     json!({ "bool": { "must_not": [after_snapshot()] } })
 }
 
-pub const TAGS_GUIDE: &str = "Ids of the life-story fields (from the person's interview schema) this chunk is about, chosen by a local model; empty when the content has none of the person's own words. Used to decide what each Specter may see.";
+pub const TAGS_GUIDE: &str = "Ids of the life-story fields (from the person's interview schema) this chunk is about, chosen by a local model; empty when the content has none of the person's own words. What each Specter may see is set from these ids.";
 
 pub fn text_alias(profile_id: &str) -> String {
     format!("bs-text-{profile_id}")
@@ -128,15 +128,15 @@ fn guide(lang: Lang) -> Value {
             "writing_platform / writing_source": "Where the writing was published or which file it came from, if known.",
             "event_date": "First day the content may belong to (YYYY-MM-DD): the memory's day or the start of its period, the writing date or the day of the experience. Empty for answers.",
             "event_end": "Last day the content may belong to. Equal to event_date when the exact day is known. To find records of a period, match the overlap: event_date <= period end and event_end >= period start.",
-            "event_precision": "How exactly the person remembers when it happened: day, month, season, year, age (a span of their age, such as 7 to 8 years old) or range (a span of years). Anything but day means the person does not remember the exact date: speak of it as approximately then, never invent a day.",
+            "event_precision": "How exactly the person remembers when it happened: day, month, season, year, age (a span of their age, such as 7 to 8 years old) or range (a span of years). Anything but day means the exact date is not known.",
             "event_time": "Only for experiences: the clock time the conversation started (HH:MM), if known.",
             "participants": "Only for experiences: names of the people the person talked with (keyword values in participants.keyword).",
             "event_year": "Every year from event_date to event_end, for quick year filters and aggregations.",
             "origin": "typed = typed by the person; transcript = transcribed from their voice recording; edited_transcript = transcript corrected by the person; written = imported or written text; recording = experience transcribed from an imported audio recording; imported_transcript = experience imported as text.",
             "updated_at": "Last time the person changed the record (epoch milliseconds).",
             "tags": TAGS_GUIDE,
-            "kesit": format!("Which side of the cloning the record is on. önce = the person's life before they were cloned (everything above describes it). sonra = what the clone lived after that: memories it kept (kind memory, in its own words), notes and pieces it wrote (kind writing; notes have writing_category not) and its conversations (kind experience; content is the conversation, '{self_label}' lines are the clone's own words, and summary holds what it was about). Both sides come back from the same search; filter on kesit to keep one.", self_label = t_in(lang, "core.experience.self_label")),
-            "speaker / speaker_name": "Only for kesit sonra: who the record belongs to (the person the clone was talking with). Search results already contain only what belongs to the person you are talking with, or to nobody in particular.",
+            "kesit": format!("Which side of the moment the memory was put together the record is on. önce = the person's life before that moment (everything above describes it). sonra = what was lived after it: memories kept then (kind memory, in the person's own words), notes and pieces written then (kind writing; notes have writing_category not) and the conversations of that time (kind experience; content is the conversation, '{self_label}' lines are the person's own words, and summary holds what it was about). Both sides come back from the same search; filter on kesit to keep one.", self_label = t_in(lang, "core.experience.self_label")),
+            "speaker / speaker_name": "Only for kesit sonra: who the record belongs to (the one the conversation was with). Search results already contain only what belongs to the person you are talking with, or to nobody in particular.",
             "session_id / source": "Only for kesit sonra: the conversation the record came from and how it arrived (chat, api, mcp, collective, owner).",
             "summary": "Only for kind experience with kesit sonra: what the conversation was about, on its first chunk."
         },

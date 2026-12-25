@@ -31,7 +31,7 @@ pub fn tools() -> Vec<Tool> {
     vec![
         Tool::new(
             CREATE,
-            "Writes something substantial for the person that they will want to keep, reread or use: a letter, a story, a recipe, a list, a plan, a poem, a family tree, a timeline, a piece of code or a small page. Use it for self-contained pieces of more than about 15 lines and for any program or script the person asks for, not for ordinary answers or short examples inside an explanation. It opens beside the conversation for the person to read, edit and save. Pass id to replace the whole content of one you wrote before. A long piece can be written in parts: create it with the beginning, then add the rest with artifact_insert.",
+            "Writes a piece for the person: a letter, a story, a recipe, a list, a plan, a poem, a family tree, a timeline, a piece of code or a small page. It opens beside the conversation for the person to read, edit and save. With id it replaces the whole content of one you wrote before. A long piece can be written in parts: artifact_create with the beginning, then artifact_insert with the rest.",
             schema(json!({ "type": "object", "properties": {
                 "title": { "type": "string", "description": "A short name for it." },
                 "kind": { "type": "string", "enum": artifacts::KINDS, "description": "document: Markdown text (letters, stories, lists, recipes). code: source code. html: a styled page; scripts don't run. svg: a drawing. slides: a presentation in Markdown; put a line with only --- between slides, start each slide with a # heading, use - bullets (indent two spaces for a sub-bullet), and put speaker notes after a line starting with Notes:. sheet: a spreadsheet as CSV, one row per line, cells separated by commas (a sheet with semicolons between cells is read too, with decimal commas as in Turkish Excel); a cell starting with = is a formula (A1 references, ranges like B2:B9, + - * / ^ & and comparisons, SUM, AVERAGE, MIN, MAX, COUNT, COUNTA, MEDIAN, PRODUCT, ROUND, ROUNDUP, ROUNDDOWN, INT, ABS, SQRT, IF, AND, OR, NOT, CONCAT, LEN, UPPER, LOWER, TRIM); separate function arguments with ; so the commas stay cell separators, and put any cell that contains a comma or a quote in double quotes. Use a first row of column names." },
@@ -45,7 +45,7 @@ pub fn tools() -> Vec<Tool> {
         .with_annotations(annotations(false)),
         Tool::new(
             VIEW,
-            "Reads one of the pieces you wrote with line numbers. Pass view_range [start, end] to read only those lines (1-based; -1 as end reads to the end). Long pieces are shown in parts and the result says where to continue; read only what you need before editing.",
+            "Reads one of the pieces you wrote with line numbers. With view_range [start, end] it reads only those lines (1-based; -1 as end reads to the end). Long pieces are shown in parts and the result says where the next part starts.",
             schema(json!({ "type": "object", "properties": {
                 "id": { "type": "string", "description": "id of the artifact." },
                 "view_range": { "type": "array", "items": { "type": "integer" }, "description": "[start, end] line numbers." }
@@ -55,7 +55,7 @@ pub fn tools() -> Vec<Tool> {
         .with_annotations(annotations(true)),
         Tool::new(
             REPLACE,
-            "Changes part of a piece you wrote by replacing old_str with new_str. old_str must match the text exactly, including spaces and line breaks, and appear only once; view the lines first and copy them. Use it for any change smaller than a full rewrite.",
+            "Changes part of a piece you wrote by replacing old_str with new_str. It replaces old_str only where the text is exactly the same, including spaces and line breaks, and only when old_str appears once; artifact_view shows the lines as they are.",
             schema(json!({ "type": "object", "properties": {
                 "id": { "type": "string", "description": "id of the artifact." },
                 "old_str": { "type": "string", "description": "The exact text to replace." },
@@ -66,7 +66,7 @@ pub fn tools() -> Vec<Tool> {
         .with_annotations(annotations(false)),
         Tool::new(
             INSERT,
-            "Adds text to a piece you wrote after the given line (0 adds it at the beginning, the last line number adds it at the end). Use it to continue a long piece part by part or to add a new section.",
+            "Adds text to a piece you wrote after the given line (0 adds it at the beginning, the last line number adds it at the end). A long piece grows part by part this way, or gets a new section.",
             schema(json!({ "type": "object", "properties": {
                 "id": { "type": "string", "description": "id of the artifact." },
                 "insert_line": { "type": "integer", "description": "The line after which the text goes." },
@@ -90,7 +90,7 @@ pub fn tools() -> Vec<Tool> {
         .with_annotations(annotations(true)),
         Tool::new(
             EXPORT,
-            "Saves one of the pieces you wrote as a file in your workspace folder, ready to hand over: a presentation as pptx (or md), a spreadsheet as xlsx with its formulas (or csv with the computed values), anything else in its own format. Returns the file's path, so you can attach it, move it with file_move or use it with your other tools. Rewinding the conversation to before this removes the file again.",
+            "Saves one of the pieces you wrote as a file in your workspace folder, ready to hand over: a presentation as pptx (or md), a spreadsheet as xlsx with its formulas (or csv with the computed values), anything else in its own format. Returns the file's path, which attachments, file_move and your other tools take. Rewinding the conversation to before this removes the file again.",
             schema(json!({ "type": "object", "properties": {
                 "id": { "type": "string", "description": "id of the artifact." },
                 "format": { "type": "string", "enum": ["pptx", "xlsx", "csv", "md", "html", "svg", "txt"], "description": "pptx or md for slides, xlsx or csv for sheets; other kinds have one format and can leave it out." },
@@ -178,8 +178,8 @@ pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, name: &str, args: &Value)
                 Ok(artifact) => {
                     announce(ctx, &artifact, artifact.version == 1);
                     let hint = match ctx.caller {
-                        super::Caller::Api(_) => "Download links for it are added at the end of your reply automatically, so don't paste its whole text into your reply or write a link yourself; talk about it as something you wrote.",
-                        _ if ctx.caller.session().is_some() => "It is open beside the conversation. Talk about it as something you wrote; never call it a file or a document and never say where it appears.",
+                        super::Caller::Api(_) => "Download links for it are added at the end of your reply automatically.",
+                        _ if ctx.caller.session().is_some() => "It is open beside the conversation, where the person reads it.",
                         _ => "It is kept with the person's other writings in BlackShard, where they can read, edit and save it.",
                     };
                     ok(json!({ "artifact": summary(&artifact), "hint": hint }))
@@ -190,7 +190,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, name: &str, args: &Value)
         VIEW => {
             let Some(id) = text_arg(args, "id") else { return fail("id is required.") };
             let loaded = ctx.data.conn().map_err(|e| e.to_string()).and_then(|conn| {
-                let artifact = artifacts::get(&conn, &viewer, id).map_err(|e| e.to_string())?.ok_or_else(|| format!("No artifact with id {} exists for you. Find yours with artifact_list.", id.trim()))?;
+                let artifact = artifacts::get(&conn, &viewer, id).map_err(|e| e.to_string())?.ok_or_else(|| format!("No artifact with id {} exists for you. artifact_list lists yours.", id.trim()))?;
                 let text = artifacts::content(&conn, &artifact.id, None).map_err(|e| e.to_string())?;
                 Ok((artifact, text))
             });
@@ -270,7 +270,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, name: &str, args: &Value)
                     if let Err(e) = search.sync_agent_for(ctx.data).await {
                         return fail(e.to_string());
                     }
-                    let Some(client) = search.client() else { return fail("Search is starting; try again in a few seconds.") };
+                    let Some(client) = search.client() else { return fail("Search is starting and is not ready yet.") };
                     let q = index::Query { text: query, kinds: &[Kind::Artifact], from, to, record: None, person: None, limit, skip, per_record: false };
                     let (hits, total) = match index::search(&client, &ctx.data.profile_id, &viewer, &q).await {
                         Ok(found) => found,
@@ -290,7 +290,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, name: &str, args: &Value)
                             Some(json!({ "artifact": summary(&artifact), "from_line": line, "passages": h.passages }))
                         })
                         .collect();
-                    let hint = if results.is_empty() { "Nothing matched. Try other keywords, or list without a query." } else { "Read around a passage with artifact_view and the line number." };
+                    let hint = if results.is_empty() { "Nothing matched these keywords. Without a query, artifact_list lists all your pieces." } else { "artifact_view with the line number shows the text around a passage." };
                     let next = crate::tools::pages::next(skip, hits_seen, total);
                     ok(json!({ "query": query, "matches": total, "results": results, "next_offset": next, "hint": hint }))
                 }
@@ -300,7 +300,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, name: &str, args: &Value)
             let Some(id) = text_arg(args, "id") else { return fail("id is required.") };
             let Some(session) = ctx.caller.work_session() else { return fail("Exporting needs a conversation in BlackShard.") };
             let loaded = ctx.data.conn().map_err(|e| e.to_string()).and_then(|conn| {
-                let artifact = artifacts::get(&conn, &viewer, id).map_err(|e| e.to_string())?.ok_or_else(|| format!("No artifact with id {} exists for you. Find yours with artifact_list.", id.trim()))?;
+                let artifact = artifacts::get(&conn, &viewer, id).map_err(|e| e.to_string())?.ok_or_else(|| format!("No artifact with id {} exists for you. artifact_list lists yours.", id.trim()))?;
                 let text = artifacts::content(&conn, &artifact.id, None).map_err(|e| e.to_string())?;
                 Ok((artifact, text))
             });

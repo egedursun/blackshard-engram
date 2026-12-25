@@ -96,7 +96,7 @@ pub fn kind_of(raw: &str) -> AppResult<String> {
     if KINDS.contains(&kind.as_str()) {
         Ok(kind)
     } else {
-        Err(AppError::Validation(format!("kind must be one of {}.", KINDS.join(", "))))
+        Err(AppError::Validation(format!("kind is one of {}.", KINDS.join(", "))))
     }
 }
 
@@ -139,7 +139,7 @@ pub fn export_bytes(artifact: &Artifact, content: &str, format: &str) -> AppResu
         ("sheet", "xlsx") => super::sheet::xlsx(content, &artifact.title),
         ("sheet", "csv") => Ok(super::sheet::values_csv(content).into_bytes()),
         (_, f) if formats(artifact).contains(&f) => Ok(content.as_bytes().to_vec()),
-        _ => return Err(AppError::Validation(format!("format must be one of {}.", formats(artifact).join(", ")))),
+        _ => return Err(AppError::Validation(format!("format is one of {}.", formats(artifact).join(", ")))),
     };
     made.map_err(|e| AppError::Internal(e.to_string()))
 }
@@ -270,7 +270,7 @@ pub fn get(conn: &Connection, viewer: &Viewer, id: &str) -> AppResult<Option<Art
 }
 
 fn visible(conn: &Connection, viewer: &Viewer, id: &str) -> AppResult<Artifact> {
-    get(conn, viewer, id)?.ok_or_else(|| AppError::Validation(format!("No artifact with id {} exists for you. Find yours with artifact_list.", id.trim())))
+    get(conn, viewer, id)?.ok_or_else(|| AppError::Validation(format!("No artifact with id {} exists for you. artifact_list lists yours.", id.trim())))
 }
 
 pub fn content(conn: &Connection, id: &str, version: Option<i64>) -> AppResult<String> {
@@ -353,9 +353,9 @@ pub struct Replaced {
 
 fn edit_error(e: EditError, current: &Artifact) -> AppError {
     AppError::Validation(match e {
-        EditError::Empty => "old_str must not be empty; use artifact_insert to add text.".into(),
+        EditError::Empty => "old_str is empty; artifact_insert adds text.".into(),
         EditError::NotFound => format!(
-            "old_str was not found in \"{}\" (version {}). It must match exactly, including spaces and line breaks. View the lines you want to change with artifact_view and copy them exactly.",
+            "old_str was not found in \"{}\" (version {}). It matches only text that is exactly the same, including spaces and line breaks; artifact_view shows the lines as they are.",
             current.title, current.version
         ),
         EditError::Ambiguous { count, lines } => format!("old_str appears {count} times (starting on lines {}). Include more surrounding text so it matches only one place.", lines.iter().map(usize::to_string).collect::<Vec<_>>().join(", ")),
