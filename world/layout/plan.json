@@ -1,0 +1,110 @@
+{
+ "corridor": 2.84,
+ "wall": 0.16,
+ "rows": [
+  {
+   "depth": 9,
+   "cells": [
+    { "room": "kutuphane", "w": 12 },
+    { "room": "komuta", "w": 14 },
+    { "room": "atolye", "w": 14 },
+    { "room": "bar", "w": 7.5 },
+    { "slot": "bos_1" }
+   ]
+  },
+  {
+   "depth": 9,
+   "cells": [
+    { "room": "salon", "w": 10 },
+    { "room": "robot", "w": 14.6 },
+    { "room": "inceleme", "w": 14 },
+    { "room": "muzik", "w": 7.5 },
+    { "slot": "bos_2" }
+   ]
+  },
+  {
+   "depth": 7,
+   "cells": [
+    { "room": "yatak", "w": 8.9 },
+    { "room": "banyo", "w": 4.2 },
+    { "room": "spor", "w": 6 },
+    { "room": "gorusme", "w": 14 },
+    { "room": "lab", "w": 12 },
+    { "room": "teras", "w": 7.5 }
+   ]
+  },
+  {
+   "depth": 12,
+   "cells": [
+    { "court": "avlu" },
+    { "room": "hobi", "w": 12 },
+    { "room": "sinema", "w": 12 },
+    { "room": "oyun", "w": 12 },
+    { "slot": "bos_3" }
+   ]
+  },
+  {
+   "depth": 12,
+   "cells": [
+    { "room": "bowling", "w": 12 },
+    { "room": "okculuk", "w": 12 },
+    { "room": "sera", "w": 12 },
+    { "room": "spa", "w": 12 },
+    { "slot": "bos_4" }
+   ]
+  }
+ ],
+ "shell": { "door": 1.4, "window": 1.0 },
+ "restore": {
+  "lab": {
+   "w": 9,
+   "items": {
+    "scan_cabin_1": [0.77, 0],
+    "scan_cabin_2": [1.32, 0],
+    "scan_cabin_3": [1.87, 0],
+    "scan_cabin_4": [2.42, 0],
+    "dna_helix_1": [1.8, 0],
+    "dna_helix_2": [1.8, 0],
+    "dna_helix_3": [1.8, 0],
+    "dna_helix_4": [1.8, 0]
+   },
+   "obstacles": [{ "name": "saksi", "at": [8.62, 0.29], "by": [2.77, 0] }],
+   "add": [{ "name": "saksi", "box": [11.39, 6.34, 11.71, 6.66] }],
+   "rugs": [{ "kind": "platform", "by": [1.8, 0] }]
+  }
+ },
+ "anchor": { "hug": 0.75, "group": 0.32, "radius": 0.3 },
+ "windows": { "slot": 1.5, "court": 1.5 },
+ "decor": {
+  "line": 0.04,
+  "margin": 0.4,
+  "gap": 1.0,
+  "clear": 0.3,
+  "door": 0.6,
+  "reach": 1.0,
+  "sequence": ["console", "bench", "planter", "showcase", "bench", "gallery", "gallery"],
+  "pieces": {
+   "console": { "name": "koridor konsolu", "len": 2.0, "depth": 0.4 },
+   "bench": { "name": "koridor banki", "len": 1.6, "depth": 0.42 },
+   "planter": { "name": "koridor saksiligi", "len": 3.0, "depth": 0.4 },
+   "showcase": { "name": "koridor vitrini", "len": 2.0, "depth": 0.45 },
+   "gallery": { "name": "koridor tablosu", "len": 1.4, "depth": 0.1, "gap": 0.2 }
+  },
+  "pot": { "name": "saksi", "size": 0.32, "inset": 0.2, "pitch": 4.5 }
+ },
+ "runner": { "width": 0.7, "inset": 3.6, "tone": "runner", "radius": 0.18 },
+ "court": {
+  "kinds": ["cim yatagi", "alcak cit", "bahce havuzu", "cicek saksisi", "yol lambasi"],
+  "bench": { "item": "garden_bench", "name": "iç bahçe bankı" },
+  "lawn": { "inset": 0.3, "depth": 1.8, "deep": 11 },
+  "fountain": { "size": 1.8, "shift": 0.95 },
+  "hedge": { "inset": 0.2, "depth": 0.35, "from": -2.75, "to": 2.25 },
+  "pots": { "size": 0.7, "at": [[-1.9, -2.0], [1.95, -2.0], [1.95, 1.9], [-1.9, 1.9]] },
+  "lights": { "size": 0.14, "at": [[-1.35, -1.4], [1.35, -1.4], [1.35, 1.3], [-1.35, 1.3]] },
+  "benches": [
+   { "box": [-0.8, -3.2, 0.8, -2.08], "stand": [0, -1.63], "pose": [0, -2.64], "pose_look": [0, -0.62] },
+   { "box": [-3.35, -0.8, -2.23, 0.8], "stand": [-1.78, 0], "pose": [-2.79, 0], "pose_look": [-0.77, 0] }
+  ]
+ },
+ "code": { "points": ["src/anim/scenes.ts", "src/anim/scripts.ts"] }
+}
