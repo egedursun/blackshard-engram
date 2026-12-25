@@ -31,15 +31,13 @@ function fromRootDir(heading: number, d: THREE.Vector3): Vec3 {
   return [d.x * c + d.z * s, d.y, -d.x * s + d.z * c];
 }
 
-function wristFor(f: Frame, side: "L" | "R", want: THREE.Quaternion, arm: THREE.Quaternion): { twist: number; wrist: Vec3; q: THREE.Quaternion } {
+function wristFor(want: THREE.Quaternion, arm: THREE.Quaternion): { twist: number; wrist: Vec3; q: THREE.Quaternion } {
   const rel = arm.clone().invert().multiply(want);
   const full = 2 * Math.atan2(rel.y, rel.w);
   const wrapped = Math.atan2(Math.sin(full), Math.cos(full));
   const twist = THREE.MathUtils.clamp(wrapped * ORIENT.share, -ORIENT.twist, ORIENT.twist);
   const rest = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), twist).invert().multiply(rel);
   const e = new THREE.Euler().setFromQuaternion(rest, "XYZ");
-  void f;
-  void side;
   return { twist, wrist: [e.x, e.y, e.z], q: rest };
 }
 
@@ -53,7 +51,7 @@ export function orient(f: Frame, aims: Partial<Record<"L" | "R", Aim>>): Frame {
     for (const side of sides) {
       const want = handBasis(f.heading, side, aims[side]!);
       const arm = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().extractRotation(sk[`forearm.${side}`]));
-      const w = wristFor(f, side, want, arm);
+      const w = wristFor(want, arm);
       const palm = new THREE.Vector3(0, -PALM, 0);
       const shift = palm.clone().applyQuaternion(w.q).sub(palm).applyQuaternion(arm);
       const d = fromRootDir(f.heading, shift);

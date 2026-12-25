@@ -50,7 +50,7 @@ export const PINBALL = {
   grab: 0.005,
   corner: { out: 0.05, y: 0.92, ahead: 0.12 },
   via: { out: 0.07, y: 0.93, ahead: 0.04 },
-  rest: { side: 0.06, up: 0.08, back: 0.05, down: 0.4, over: 0.03 },
+  rest: { side: 0.06, up: 0.068, back: 0.05, down: 0.4, over: 0.03 },
   follow: 0.22,
   look: 0.85,
   roll: 0.035,

@@ -26,7 +26,7 @@ export const CONSOLE = {
   join: [3.0, 3.5] as [number, number],
   settle: [3.4, 4.2] as [number, number],
   put: { free: [0, 0.45] as [number, number], down: [0.45, 1.05] as [number, number], release: 1.05, back: [1.05, 1.45] as [number, number], rise: [1.45, 3.0] as [number, number], step: [3.0, 3.6] as [number, number] },
-  cut: { drop: [0, 0.3] as [number, number], rise: [0.15, 1.0] as [number, number], hand: 0.35 },
+  cut: { drop: [0, 0.3] as [number, number], rise: [0.15, 1.0] as [number, number], hand: 0.35, show: 0.7 },
   fade: 0.12,
   hold: { up: 0.3, ahead: 0.3, pitch: -0.5 },
   carry: { side: -0.1, up: 0.34, ahead: 0.26, pitch: -0.2, yaw: 0.2 },
@@ -239,7 +239,7 @@ function enterFrame(s: Spot, t: number): Frame {
   return f;
 }
 
-function putDown(s: Spot, t: number, from: Frame): Frame {
+function putDown(s: Spot, t: number): Frame {
   const P = C.put;
   const rest = padRestPose(s);
   if (t < P.down[0]) {
@@ -248,7 +248,6 @@ function putDown(s: Spot, t: number, from: Frame): Frame {
     holdPad(b, carryPad(b), ["R"]);
     const f = blend(a, b, sm(t, P.free));
     f.held = [padHeld(f, mixPad(playPad(a, 0), carryPad(b), sm(t, P.free)))];
-    void from;
     return f;
   }
   const f = sitting(s, t);
@@ -311,7 +310,7 @@ function exitFrame(s: Spot, t: number, info: Info): Frame {
   if (info.cut) return cutFrame(s, t, info);
   const P = C.put;
   const stand = standAt(s.stand, s.look, t);
-  if (t < P.rise[0]) return putDown(s, t, info.from ?? playing(s, 0));
+  if (t < P.rise[0]) return putDown(s, t);
   return standUp(stand, seatOf(s), sm(t, [P.rise[0], P.step[1]]), t, C.front);
 }
 
@@ -329,7 +328,7 @@ export function padShown(st: FxState): number {
   if (st.phase === "loop") return 0;
   if (st.cut) {
     if (st.stopped?.phase === "enter" && st.stopped.t < C.reach[1]) return 1;
-    return smooth(clamp01(st.k / 0.7));
+    return smooth(clamp01((st.k - C.cut.drop[1]) / (C.cut.show - C.cut.drop[1])));
   }
   return fade(st.t, C.put.release);
 }
