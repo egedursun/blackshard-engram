@@ -107,7 +107,7 @@ export const CUT = {
   oneWaist: { seam: { h: 0.012, grow: 0.004 }, belt: { h: 0.03, grow: 0.006, buckle: { w: 0.034, h: 0.026, d: 0.005 } }, sash: { h: 0.034, grow: 0.01, knot: { w: 0.04, h: 0.032, d: 0.006, x: 0.05 }, tail: { w: 0.024, h: 0.075, d: 0.003, gap: 0.006, tilt: 0.12 } } },
   shoes: {
     dress: { h: 0.05, narrow: 0.006, sole: { h: 0.012, grow: 0.004, color: "#2a1d17" }, heel: { d: 0.05, h: 0.022 }, lace: { w: 0.03, h: 0.003, d: 0.004, n: 3, gap: 0.014, from: 0.42 }, cap: { d: 0.003, at: 0.055 }, rough: 0.55 },
-    boots: { top: 0.03, sole: { h: 0.024, grow: 0.006, color: "#2b2622" }, shaft: { h: 0.13, grow: 0.004 }, collar: { h: 0.016, grow: 0.004 }, lace: { s: 0.008, d: 0.002, n: 4, gap: 0.026, from: 0.02 }, tab: { w: 0.024, h: 0.026, d: 0.004 }, rough: 0.72 },
+    boots: { top: 0.01, sole: { h: 0.024, grow: 0.006, color: "#2b2622" }, shaft: { h: 0.13, grow: 0.004 }, collar: { h: 0.016, grow: 0.004 }, lace: { s: 0.008, d: 0.002, n: 4, gap: 0.026, from: 0.02 }, tab: { w: 0.024, h: 0.026, d: 0.004 }, rough: 0.72 },
     heels: { vamp: { d: 0.09, h: 0.034, narrow: 0.008, lift: 0.006 }, foot: { narrow: 0.02, lift: 0.02, h: 0.03, short: 0.03 }, cup: { d: 0.06, h: 0.03, lift: 0.03, narrow: 0.012 }, post: { w: 0.02, d: 0.022, at: 0.016 }, rough: 0.5 },
     sandals: { sole: { h: 0.02, color: "#b08a5e" }, foot: { narrow: 0.016, h: 0.032, short: 0.03 }, straps: [{ at: 0.72, d: 0.024 }, { at: 0.48, d: 0.02 }, { at: 0.06, d: 0.016 }], grow: 0.004, rough: 0.6 },
     slippers: { sole: { h: 0.022 }, foot: { narrow: 0.016, h: 0.034, short: 0.02 }, toe: { share: 0.56, h: 0.05, grow: 0.006 }, rough: 1.0 },
