@@ -33,6 +33,8 @@ import { watchVisibility } from "./live/visibility";
 import { liveMode } from "./live/mode";
 import { share } from "./live/shared";
 import { boardLayer } from "./fx/board";
+import { ScreenLayer } from "./fx/screen";
+import { pickLang } from "./life/words";
 import { warmCapsule } from "./fx/capsule";
 import { warmMarks } from "./fx/marks";
 import { titleLayer } from "./fx/title";
@@ -89,6 +91,9 @@ const items = buildBatches(itemPieces);
 stage.scene.add(items.group);
 const bounds = ownerBounds(itemPieces, items.prototype);
 const ghosting = new Ghosting(ownerParts(itemPieces, items.prototype));
+const screen = new ScreenLayer();
+stage.scene.add(screen.group);
+if (opts.tv) screen.set({ channel: opts.tv, program: "", since: 0, lines: [], lang: pickLang(window.location.search, navigator.language) });
 
 const active = buildTypewriter(typewriter, true);
 const lamps = lampPool();
@@ -330,6 +335,10 @@ function updateGhosts(x: number, z: number, time: number, body: ActorFrame | nul
     }
 }
 
+function stepScreen(time: number): void {
+  screen.step(time, { camera: stage.camera, perPx: (stage.camera.right - stage.camera.left) / stage.camera.zoom / (canvas.clientWidth || window.innerWidth), hidden: (id) => ghosts.has(id) });
+}
+
 function render(): void {
   const nowMs = performance.now();
   const dt = Math.min((nowMs - last) / 1000, 0.1);
@@ -359,12 +368,13 @@ function render(): void {
     world.frameMarks({ quaternion: stage.camera.quaternion, perPx: (stage.camera.right - stage.camera.left) / stage.camera.zoom / (canvas.clientWidth || window.innerWidth) });
     show(hud, `${demoLabel(lead?.move ?? "idle", lead?.phase ?? "idle")}\n${hint()}`);
     items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
+    stepScreen(time);
     const ghostKey = [...ghosts.keys()].join(",");
-    const moved = stillness.step(stage.camera, [...world.watched(), ...boardWatch], [building, items]) || ghostKey !== seenGhosts || !warmed || (warm?.primer.loaded ?? false);
+    const moved = stillness.step(stage.camera, [...world.watched(), ...boardWatch], [building, items, screen]) || ghostKey !== seenGhosts || !warmed || (warm?.primer.loaded ?? false);
     seenGhosts = ghostKey;
     if (!moved && loop.idling) {
       frameCount(lead?.phase ?? "idle", frames, false);
-      loop.next(true, world.due(live.time()) * 1000 + REST_LATE);
+      loop.next(true, Math.min(world.due(live.time()) * 1000 + REST_LATE, screen.dueMs(time)));
       return;
     }
     warm?.primer.step();
@@ -380,7 +390,7 @@ function render(): void {
       gpu?.arm();
     }
     frameCount(lead?.phase ?? "idle", frames);
-    loop.next(!moved, world.due(live.time()) * 1000 + REST_LATE);
+    loop.next(!moved, Math.min(world.due(live.time()) * 1000 + REST_LATE, screen.dueMs(time)));
     return;
   }
   if (opts.demo && world && !demo) {
@@ -400,6 +410,7 @@ function render(): void {
     world.frameMarks({ quaternion: stage.camera.quaternion, perPx: (stage.camera.right - stage.camera.left) / stage.camera.zoom / (canvas.clientWidth || window.innerWidth) });
     show(hud, `${demoLabel(demo.label, lead?.phase ?? "idle")}\n${hint()}`);
     items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
+    stepScreen(time);
     stage.renderer.render(stage.scene, stage.camera);
     frameCount(lead?.phase ?? "idle");
     if (opts.frozenAt === null) loop.next();
@@ -440,6 +451,7 @@ function render(): void {
   }
   show(hud, `${label(state)}\n${hint()}`);
   items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
+  stepScreen(time);
   stage.renderer.render(stage.scene, stage.camera);
   frameCount(state.phase);
   if (opts.frozenAt === null) loop.next();
@@ -470,7 +482,7 @@ function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null,
   const time = (performance.now() - startedAt) / 1000;
   const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
   const info = stage.renderer.info.render;
-  const hook: WorldProbe = Object.assign(probeOf(window), { ready: true, time, phase, frames, frameMs: mean(deltas), drawCalls: info.calls, triangles: info.triangles, ghosts: [...ghosts.keys()] });
+  const hook: WorldProbe = Object.assign(probeOf(window), { ready: true, time, phase, frames, frameMs: mean(deltas), drawCalls: info.calls, triangles: info.triangles, ghosts: [...ghosts.keys()], tv: { ...screen.stats } });
   if (live && cast && world) {
     if (gpu) hook.gpu = gpu.gpu(primed);
     hook.live = { serverTime: bus.clock.now(), t: live.time(), offset: bus.clock.offset, seq: bus.seq, gaps: bus.gaps, snapshots: live.snapshots, events: live.events, open: live.world?.open ?? null, serving: live.serving, socket: bus.state };
@@ -498,4 +510,5 @@ if (opts.frozenAt === null) loop.next();
 else {
   render();
   window.addEventListener("resize", render);
+  void screen.ready().then(() => render());
 }
