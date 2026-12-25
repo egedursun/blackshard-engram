@@ -28,8 +28,8 @@ export const TERRACE_ITEMS = {
   },
   samovar: { x: 0.11, z: 0.03, body: 0.125, base: 0.045, lift: 0.13, height: 0.34, tap: { y: 0.17, out: 0.06 }, pot: { r: 0.07, h: 0.1 }, tray: { x: -0.21, z: 0.05, r: 0.15 }, mine: [-0.12, 0.22] as [number, number], under: [0.11, 0.205] as [number, number] },
   stove: { tray: { x: 0.1, z: -0.02, w: 0.46, d: 0.36, rim: 0.05, sand: 0.03 }, rest: [0.0, 0.08] as [number, number], heat: [0.14, -0.02] as [number, number], sink: 0.012, cup: [-0.2, 0.17] as [number, number], tin: [-0.26, -0.12] as [number, number] },
-  ice: { h: 0.88, hood: 0.16, tubs: [[-0.15, 0.04], [0.0, 0.04], [0.15, 0.04]] as [number, number][], tub: 0.06, cones: [-0.15, 0.22] as [number, number], scoop: [0.19, 0.2] as [number, number], lid: 0.26, lidZ: 0.02, slide: 0.08 },
-  rail: { h: 1.0, post: 0.025, bay: 0.92, light: 2.36, sag: 0.22, bulbs: 9 },
+  ice: { h: 0.88, hood: 0.16, tubs: [[-0.15, 0.04], [0.0, 0.04], [0.15, 0.04]] as [number, number][], tub: 0.06, cones: [-0.15, 0.22] as [number, number], scoop: [0.19, 0.2] as [number, number], lid: 0.26, lidZ: 0.02, slide: 0.06 },
+  rail: { h: 1.0, post: 0.025, bay: 0.92, light: 2.36, sag: 0.22, bulbs: 9, bulb: 0.019, wire: 0.006 },
   bench: { seat: 0.44, back: 0.86, d: 0.6 },
   tray: { h: 0.46, r: 0.28 },
   lantern: { h: 0.46 },
@@ -46,6 +46,8 @@ const woodDeep = () => mat(TONE.walnutDeep, { rough: 0.6 });
 const brass = () => mat(T.brass, { rough: 0.32, metal: 0.7 });
 const brassDeep = () => mat(T.brassDeep, { rough: 0.38, metal: 0.65 });
 const glass = () => mat(C.glass, { rough: 0.05, opacity: 0.22 });
+const clearGlass = () => mat(C.glass, { rough: 0.05, opacity: 0.4, side: THREE.DoubleSide });
+const GLOW = 1.2;
 
 function cabinet(g: THREE.Group, s: Size, name: string, paint: THREE.Material): number {
   const h = I.counter - I.top;
@@ -102,7 +104,7 @@ function sideTable(g: THREE.Group, x: number, z: number): void {
   block(g, 0.05, Q.tableH - 0.06, 0.05, woodDeep(), [x, 0.03, z], { name: "cigar_table.stem" });
   block(g, 0.3, 0.03, 0.3, woodDeep(), [x, 0, z], { name: "cigar_table.base" });
   const top = Q.tableH;
-  const crystal = mat(C.glass, { rough: 0.08, opacity: 0.55 });
+  const crystal = clearGlass();
   put(g, G.cyl(0.06, 0.054, 0.03, 24), crystal, [x + Q.ashtray[0], top + 0.015, z + Q.ashtray[1]], { name: "cigar_table.ashtray" });
   put(g, G.cyl(0.044, 0.044, 0.004, 20), mat(T.ash, { rough: 0.95 }), [x + Q.ashtray[0], top + 0.024, z + Q.ashtray[1]], { name: "cigar_table.ash" });
   block(g, Q.lid.w, Q.lid.h, Q.lid.d, mat(TONE.walnutDeep, { rough: 0.35 }), [x + Q.humidor[0], top, z + Q.humidor[1]], { rot: [0, Q.lid.turn, 0], name: "cigar_table.humidor" });
@@ -114,9 +116,9 @@ function sideTable(g: THREE.Group, x: number, z: number): void {
   tumbler.position.set(x + Q.glass[0], top, z + Q.glass[1]);
   g.add(tumbler);
   const W = TERRACE_PROPS.whisky;
-  put(tumbler, G.cyl(W.r, W.r * 0.9, W.h, 20, true), mat(C.glass, { rough: 0.05, opacity: 0.4, side: THREE.DoubleSide }), [0, W.h / 2, 0], { name: "cigar_table.glass" });
-  put(tumbler, G.cyl(W.r * 0.9, W.r * 0.9, 0.006, 20), mat(C.glass, { rough: 0.05, opacity: 0.4 }), [0, 0.003, 0], { name: "cigar_table.glass" });
-  put(tumbler, G.cyl(W.r - 0.004, W.r * 0.9 - 0.003, W.fill, 18), mat(TONE.teak, { rough: 0.1, opacity: 0.85 }), [0, 0.006 + W.fill / 2, 0], { name: "cigar_table.whisky" });
+  put(tumbler, G.cyl(W.r, W.r * 0.9, W.h, 20, true), clearGlass(), [0, W.h / 2, 0], { name: "cigar_table.glass" });
+  put(tumbler, G.cyl(W.r * 0.9, W.r * 0.9, 0.006, 20), clearGlass(), [0, 0.003, 0], { name: "cigar_table.glass" });
+  put(tumbler, G.cyl(W.r - 0.004, W.r * 0.9 - 0.003, W.fill, 18), mat(TONE.teak, { rough: 0.2 }), [0, 0.006 + W.fill / 2, 0], { name: "cigar_table.whisky" });
 }
 
 function cigarChair(s: Size): THREE.Group {
@@ -188,7 +190,7 @@ function sandStove(s: Size): THREE.Group {
   for (const sz of [-1, 1]) block(g, tr.w, tr.rim, 0.014, copper, [tr.x, top, tr.z + sz * (tr.d / 2 - 0.007)], { name: "sand_stove.tray" });
   for (const sx of [-1, 1]) block(g, 0.014, tr.rim, tr.d - 0.028, copper, [tr.x + sx * (tr.w / 2 - 0.007), top, tr.z], { name: "sand_stove.tray" });
   block(g, tr.w - 0.028, tr.sand - 0.012, tr.d - 0.028, mat(TONE.sandDeep, { rough: 0.98 }), [tr.x, top + 0.012, tr.z], { sharp: true, name: "sand_stove.sand" });
-  block(g, tr.w + 0.02, 0.01, 0.008, M.glow(TONE.heat, 0.9), [tr.x, top - 0.012, tr.z + tr.d / 2 + 0.006], { sharp: true, name: "glow.sand_stove" });
+  block(g, tr.w + 0.02, 0.01, 0.008, M.glow(TONE.heat, GLOW), [tr.x, top - 0.012, tr.z + tr.d / 2 + 0.006], { sharp: true, name: "glow.sand_stove" });
   const cz = TERRACE_PROPS.cezve;
   const cezve = new THREE.Group();
   cezve.name = "sand_stove.cezve";
@@ -223,7 +225,7 @@ function iceCounter(s: Size): THREE.Group {
     block(g, Q.tub * 2, 0.012, Q.tub * 2, M.chrome(), [x, Q.h - 0.002, z], { sharp: true, name: "ice_counter.tub" });
     put(g, G.hemi(Q.tub * 0.85), mat(tubs[k], { rough: 0.6 }), [x, Q.h + 0.008, z], { scale: [1, 0.45, 1], name: "ice_counter.bowl" });
   });
-  block(g, s.w - 0.08, 0.014, Q.lid, mat(C.glass, { rough: 0.05, opacity: 0.35 }), [0, Q.h + Q.hood, Q.lidZ], { sharp: true, name: "ice_counter.lid" });
+  block(g, s.w - 0.08, 0.014, Q.lid, glass(), [0, Q.h + Q.hood, Q.lidZ], { sharp: true, name: "ice_counter.lid" });
   for (const sx of [-1, 1]) {
     block(g, 0.008, Q.hood, Q.lid, glass(), [sx * (s.w / 2 - 0.035), Q.h, Q.lidZ], { sharp: true, name: "ice_counter.pane" });
     for (const sz of [-1, 1]) block(g, 0.014, Q.hood, 0.014, brass(), [sx * (s.w / 2 - 0.035), Q.h, Q.lidZ + sz * (Q.lid / 2 - 0.007)], { name: "ice_counter.post" });
@@ -267,7 +269,7 @@ function railing(s: Size): THREE.Group {
     put(holder, G.cyl(0.011, 0.011, R.light - R.h, 10), brassDeep(), [x, R.h + (R.light - R.h) / 2, 0], { name: "rail.mast" });
     put(holder, G.sphere(0.016, 10, 8), brass(), [x, R.light, 0], { name: "rail.knob" });
   }
-  const bulb = M.glow(TONE.bulb, 1.4);
+  const bulb = M.glow(TONE.bulb, GLOW);
   const wire = mat(TONE.walnutDeep, { rough: 0.6 });
   for (let k = 0; k + 1 < lamps.length; k++) {
     const a = lamps[k];
@@ -280,12 +282,12 @@ function railing(s: Size): THREE.Group {
       const y1 = R.light - 0.01 - R.sag * 4 * u1 * (1 - u1);
       const x0 = a + (b - a) * u0;
       const x1 = a + (b - a) * u1;
-      const m = put(holder, G.box(Math.hypot(x1 - x0, y1 - y0), 0.004, 0.004), wire, [(x0 + x1) / 2, (y0 + y1) / 2, 0], { name: "rail.wire" });
+      const m = put(holder, G.bev(Math.hypot(x1 - x0, y1 - y0), R.wire, R.wire), wire, [(x0 + x1) / 2, (y0 + y1) / 2, 0], { name: "rail.wire" });
       m.rotation.z = Math.atan2(y1 - y0, x1 - x0);
     }
     for (let i = 1; i <= R.bulbs; i++) {
       const u = i / (R.bulbs + 1);
-      put(holder, G.sphere(0.014, 10, 8), bulb, [a + (b - a) * u, R.light - 0.03 - R.sag * 4 * u * (1 - u), 0], { name: "glow.rail.bulb" });
+      put(holder, G.sphere(R.bulb, 10, 8), bulb, [a + (b - a) * u, R.light - 0.03 - R.sag * 4 * u * (1 - u), 0], { name: "glow.rail.bulb" });
     }
   }
   return g;
@@ -298,10 +300,10 @@ function lantern(s: Size): THREE.Group {
   block(g, w, 0.03, w, brassDeep(), [0, 0, 0], { name: "lantern.base" });
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) block(g, 0.014, L.h - 0.1, 0.014, brass(), [sx * (w / 2 - 0.02), 0.03, sz * (w / 2 - 0.02)], { name: "lantern.post" });
   for (const r of [0, Math.PI / 2]) {
-    const pane = put(g, G.box(w - 0.05, L.h - 0.12, 0.004), mat(TONE.candle, { rough: 0.2, opacity: 0.32 }), [0, 0.04 + (L.h - 0.12) / 2, 0], { name: "lantern.pane" });
+    const pane = put(g, G.box(w - 0.05, L.h - 0.12, 0.004), clearGlass(), [0, 0.04 + (L.h - 0.12) / 2, 0], { name: "lantern.pane" });
     pane.rotation.y = r;
   }
-  put(g, G.cyl(0.03, 0.03, 0.09, 14), M.glow(TONE.candle, 1.1), [0, 0.075, 0], { name: "glow.lantern.candle" });
+  put(g, G.cyl(0.03, 0.03, 0.09, 14), M.glow(TONE.candle, GLOW), [0, 0.075, 0], { name: "glow.lantern.candle" });
   block(g, w, 0.025, w, brassDeep(), [0, L.h - 0.07, 0], { name: "lantern.cap" });
   put(g, G.cone(w * 0.42, 0.06, 4), brass(), [0, L.h - 0.015, 0], { rot: [0, Math.PI / 4, 0], name: "lantern.roof" });
   put(g, G.torus(0.02, 0.004, 12), brass(), [0, L.h + 0.02, 0], { name: "lantern.ring" });

@@ -188,6 +188,7 @@ export const RUG_TONES = {
   runner: { color: "#8994a5", inner: "#9da7b6" },
   typing: { color: "#d8ccb7", inner: "#e4dbcb" },
   music: { color: "#a88a9a", inner: "#bea2b0" },
+  terrace: { color: "#d9a184", inner: "#e6b89c" },
 };
 
 export const LIGHTS = {
