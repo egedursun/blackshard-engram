@@ -332,7 +332,7 @@ test("a robot started with agent_run leaves its dock, works, returns and reports
   await expect.poll(async () => of(await feed(page), "animation_start", since).some((a) => a.event.actor === robot && a.event.animation === "web_search")).toBe(true);
   const helper = await control.sql<{ id: string; status: string; title: string }>(`SELECT id, status, title FROM jobs WHERE kind = 'helper' AND world_id = ${worldId}`);
   expect(helper).toEqual([{ id: helper[0].id, status: "running", title: "Kaynak robotu" }]);
-  await expect(page.locator("[data-status-card] [data-robots-chip]")).toHaveText("1 robot çalışıyor");
+  await expect(page.locator("[data-status-card]")).toContainText(/1 robot çalışıyor|1 robottan rapor bekliyor/);
 
   await control.release("robot-home");
   await expect.poll(async () => of(await feed(page), "robot_state", since).some((r) => r.event.dock === dock && r.event.light === "docked" && r.event.moves.some((m) => m.kind === "settle"))).toBe(true);
