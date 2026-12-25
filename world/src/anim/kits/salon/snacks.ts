@@ -25,7 +25,6 @@ export const SNACKING = {
   hold: {
     R: [-0.06, 0, 0.28] as Vec3,
     L: [0.08, -0.01, 0.28] as Vec3,
-    rest: [-0.12, -0.1, 0.24] as Vec3,
     up: 0.06,
   },
   standing: 1.16,
@@ -34,8 +33,9 @@ export const SNACKING = {
   shift: [0, 0, -0.004] as Vec3,
   dip: { lift: 0.03, pitch: -Math.PI / 2, spoon: -1.15, rest: -0.55, depth: 0.012, above: 0.055 },
   tilt: -0.18,
-  pull: { strip: [-0.09, 0.08, 0.02] as Vec3, lid: [-0.08, 0.09, 0.03] as Vec3, wrap: [0.04, 0.1, 0.0] as Vec3 },
+  pull: { strip: [-0.09, 0.08, 0.02] as Vec3, lid: [-0.08, 0.09, 0.03] as Vec3, wrap: [-0.05, 0.1, 0.02] as Vec3 },
   strokes: 3,
+  handoff: 0.45,
 };
 
 type Src = {
@@ -47,7 +47,6 @@ type Src = {
   base(s: Spot, t: number, info: Info, work: (f: Frame, t: number) => Frame): Frame;
   exitFrame(s: Spot, t: number, info: Info, work: (f: Frame, t: number) => Frame): Frame;
   restL(f: Frame): Vec3;
-  restR(f: Frame): Vec3;
   allow: Allow[];
   exitBlend?: number;
 };
@@ -78,9 +77,8 @@ function cabinet(item: string, take: (s: Spot) => Vec3, allow: Allow[], fit: Fit
     level: SNACKING.standing,
     enterFrame: (s, t, _info, place) => cabinetEnter(door(s), t, take(door(s)), place, fit),
     base: (s, t, _info, work) => work(posed(s, s.poseLook, t), t),
-    exitFrame: (s, t, _info, work) => work(posed(s, s.poseLook, t), t),
+    exitFrame: (s, t, info, work) => work(posed(s, info.stopped?.phase === "enter" && info.stopped.t < SNACK.t.turn[0] ? s.look : s.poseLook, t), t),
     restL: standRestL,
-    restR: standRestR,
     allow,
   };
 }
@@ -103,7 +101,6 @@ const SOURCES: Record<string, Src> = {
     base: (s, t, info, work) => fruitSeatFrame(s, "loop", t, info, work),
     exitFrame: (s, t, info, work) => fruitSeatFrame(s, "exit", t, info, work),
     restL: fruitRestL,
-    restR: (f) => add3(fruitHold(f), dirToWorld(f.heading, [-0.06, -0.14, -0.08])),
     allow: [
       { body: /^(hips|thigh\.[LR])$/, part: /^stool\.(cushion|seat)$/ },
       { body: /^(hand|forearm)\.[LR]$/, part: /^island\.(fruit|bowl)$/ },
@@ -340,35 +337,49 @@ function prepWork(src: Src, s: Snack, f: Frame, t: number): Frame {
   const k = t / P;
   if (s.eat === "bite") {
     const end = biteRest(src, f, s);
-    const turn = sm(t, 0, Math.min(0.6, P * 0.4));
-    const h = mixHold(start, end, turn);
-    f.hands.R = hand(h.grip, "R");
     const out: Held[] = [];
+    if (cover !== "wrap" && cover !== "peel") {
+      const h = mixHold(start, end, sm(t, 0, Math.min(0.6, P * 0.4)));
+      f.hands.R = hand(h.grip, "R");
+      f.hands.L = hand(src.restL(f), "L");
+      f.held = [heldAt(kindOf(s), h, f, 1)];
+      f.look = { p: worldOf(h, shapeOf(kindOf(s)).grip.tip), w: 0.6 };
+      return f;
+    }
+    const sh = shapeOf(kindOf(s));
+    const steady = inHand(sh.grip, level(src, f, SNACKING.hold.L), f.heading, [sh.stick ? Math.PI / 2 : 0, 0, 0]);
+    const give = SNACKING.handoff;
+    const h = t < P - give ? mixHold(start, steady, sm(t, 0, give)) : mixHold(steady, end, sm(t, P - give, P));
+    const lOn = sm(t, 0, give * 0.8) * (1 - sm(t, P - give * 0.4, P));
+    f.hands.L = hand(lerp3(src.restL(f), h.grip, lOn), "L");
+    const tipW = worldOf(h, sh.grip.tip);
+    const work0 = give;
+    const work1 = P - give;
+    let rp: Vec3 = h.grip;
     let main = 1;
-    let lp = src.restL(f);
     if (cover === "wrap") {
-      const sh = shapeOf(kindOf(s));
-      const tipW = worldOf(h, sh.grip.tip);
-      const pull = sm(t, 0.65, 1.25);
+      const pull = sm(t, work0 + 0.15, work1 - 0.1);
       const off = dirToWorld(f.heading, SNACKING.pull.wrap);
       const at = lerp3([0, 0, 0], off, pull);
-      lp = lerp3(src.restL(f), add3(tipW, at), bump(t, 0.2, P, 0.9));
-      out.push(held(kindOf(s, "cover"), null, 1 - sm(t, 1.15, 1.45), { at: add3(h.at, at), rot: bodyRot(h, f.heading) }));
-    } else if (cover === "peel") {
-      const sh = shapeOf(kindOf(s));
+      const grab = add3(tipW, at);
+      if (t >= work0 && t < work1) rp = lerp3(h.grip, grab, sm(t, work0, work0 + 0.15));
+      else if (t >= work1) rp = lerp3(add3(tipW, off), h.grip, sm(t, work1, P - give * 0.4));
+      out.push(held(kindOf(s, "cover"), null, 1 - sm(t, work1 - 0.2, work1 + 0.1), { at: add3(h.at, at), rot: bodyRot(h, f.heading) }));
+    } else {
       const n = SNACKING.strokes;
-      const q = sm(t, 0.35, P - 0.3);
+      const q = sm(t, work0 + 0.1, work1 - 0.05);
       const stroke = (q * n) % 1;
-      const tipW = worldOf(h, sh.grip.tip);
       const down = lerp3(tipW, worldOf(h, sh.grip.grip), 0.7);
-      lp = lerp3(src.restL(f), lerp3(tipW, down, Math.sin(stroke * Math.PI)), bump(t, 0.05, P, P - 0.85));
+      const path = lerp3(tipW, down, Math.sin(stroke * Math.PI));
+      if (t >= work0 && t < work1) rp = lerp3(h.grip, path, sm(t, work0, work0 + 0.15));
+      else if (t >= work1) rp = lerp3(tipW, h.grip, sm(t, work1, P - give * 0.4));
       main = q;
       out.push(held(kindOf(s, "cover"), null, 1 - q, { at: h.at, rot: bodyRot(h, f.heading) }));
     }
-    f.hands.L = hand(lp, "L");
+    f.hands.R = hand(rp, "R");
     out.unshift(heldAt(kindOf(s), h, f, main));
     f.held = out;
-    f.look = { p: worldOf(h, shapeOf(kindOf(s)).grip.tip), w: 0.6 };
+    f.look = { p: tipW, w: 0.6 };
     return f;
   }
   const c = holdL(src, f, s);
@@ -486,7 +497,7 @@ export function pantryFx(live: Live) {
   return (st: FxState) => {
     const active = snackOfMove(st.move)?.item === "pantry";
     let slide = active ? doorSlide(st.phase, st.t, PANTRY.fit.travel) : 0;
-    if (active && st.phase === "exit" && st.stopped?.phase === "enter") slide = doorSlide("enter", st.stopped.t, PANTRY.fit.travel) * (1 - sm(st.k, 0, 0.8));
+    if (active && st.phase === "exit" && st.stopped?.phase === "enter") slide = doorSlide("enter", st.stopped.t, PANTRY.fit.travel) * (1 - sm(st.k, SNACK.shut[0], SNACK.shut[1]));
     if (door) door.position.x = base + slide;
   };
 }

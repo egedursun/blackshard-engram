@@ -552,9 +552,9 @@ async fn acceptance_32_reading_cut_by_a_message_drops_the_book_stands_up_and_wal
         start - at
     );
     let seen = &sc.s.seen[before..];
-    assert!(seen
-        .iter()
-        .any(|v| v["event"]["type"] == "animation_stop" && v["event"]["animation"] == "read" && v["event"]["actor"] == AGENT));
+    assert!(seen.iter().any(|v| v["event"]["type"] == "animation_stop"
+        && v["event"]["animation"].as_str().is_some_and(|a| a == "read" || a == "read.bed")
+        && v["event"]["actor"] == AGENT));
     let end = walk["event"]["path"].as_array().unwrap().last().unwrap().clone();
     assert!(crate::layout::house()
         .copies_of("hacker_station")
@@ -566,7 +566,8 @@ async fn acceptance_32_reading_cut_by_a_message_drops_the_book_stands_up_and_wal
         x: started["x"].as_f64().unwrap(),
         y: started["y"].as_f64().unwrap(),
     };
-    let near = [shelf.stand, chair.stand]
+    let bed = crate::layout::house().copies_of("bed").next().unwrap();
+    let near = [shelf.stand, chair.stand, bed.alt.as_ref().unwrap().stand]
         .iter()
         .map(|p| crate::path::distance(from, crate::layout::point(*p)))
         .fold(f64::INFINITY, f64::min);
@@ -1380,4 +1381,64 @@ async fn a_book_keeps_its_place_through_a_reloaded_world_the_note_tells_where_th
     assert!(later.contains("Suç ve Ceza'nın ortalarına yaklaştım (yaklaşık %40)."), "{later}");
     assert!(!later.contains("okumaya başladım"), "{later}");
     sc.fake.job_end(&fourth, "done", "").await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_named_snack_and_a_fruit_the_world_picks_are_eaten_where_they_are_kept_told_by_name_and_change_no_need() {
+    let sc = scene(lively(10, 10)).await;
+    quiet(&sc).await;
+    for need in ["hunger", "thirst", "sleep", "hygiene", "oral", "toilet", "movement"] {
+        sc.w.app.set_need(sc.world, need, 60.0);
+    }
+    let before = values(&sc);
+    let first = Fake::job("trigger", owner());
+    sc.fake.job_start(&first).await.unwrap();
+    let answer = ask(
+        &sc,
+        &first,
+        json!({ "activities": [{ "type": "snack", "snack": "turkish_delight" }, { "type": "fruit" }] }),
+    )
+    .await;
+    assert_eq!(answer["activities"][0]["affects"], "none");
+    assert_eq!(answer["activities"][1]["affects"], "none");
+    let eaten = |sc: &Scene| {
+        sc.w.activity(sc.world)
+            .into_iter()
+            .filter(|a| (a.name == "snack" || a.name == "fruit") && a.status == "done")
+            .count()
+    };
+    eventually("both are eaten", || eaten(&sc) == 2).await;
+    sc.fake.job_end(&first, "done", "").await.unwrap();
+    let after = values(&sc);
+    for n in 0..7 {
+        assert!(after[n] <= before[n] + 1e-9, "need {n}: {} then {}", before[n], after[n]);
+    }
+    let rows = sc.w.activity(sc.world);
+    let input = |name: &str| -> Value { serde_json::from_str(&rows.iter().find(|a| a.name == name && a.status == "done").unwrap().input).unwrap() };
+    assert_eq!(input("snack")["snack"], "turkish_delight");
+    let fruit = input("fruit")["fruit"].as_str().unwrap().to_string();
+    let picked = crate::rules::snacks::on_menu(crate::rules::snacks::Menu::Fruit, &fruit).unwrap_or_else(|| panic!("{fruit}"));
+    let stored: Vec<(String, Option<String>, Option<String>)> = {
+        let db = sc.w.app.db();
+        let mut stmt = db
+            .prepare("SELECT type, variant, item FROM life_activities WHERE world_id = ?1 ORDER BY id")
+            .unwrap();
+        stmt.query_map([sc.world], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
+    };
+    assert!(
+        stored.contains(&("snack".into(), Some("turkish_delight".into()), Some(crate::rules::snacks::PANTRY.into()))),
+        "{stored:?}"
+    );
+    assert!(
+        stored.contains(&("fruit".into(), Some(fruit.clone()), Some("kitchen_island".into()))),
+        "{stored:?}"
+    );
+    let second = Fake::job("trigger", owner());
+    let note = sc.fake.job_start(&second).await.unwrap()["note"].as_str().unwrap().to_string();
+    assert!(note.contains("Mutfakta lokum yedim."), "{note}");
+    assert!(note.contains(&format!("Mutfakta {} yedim.", picked.tr)), "{note}");
+    sc.fake.job_end(&second, "done", "").await.unwrap();
 }

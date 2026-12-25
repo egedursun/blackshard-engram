@@ -101,6 +101,9 @@ pub fn live_names(kind: &str) -> Vec<String> {
     if NAP_SEATS.contains(&kind) {
         out.push(NAP.to_string());
     }
+    if crate::rules::books::SPOTS.contains(&kind) && !out.iter().any(|n| n == crate::life::READ) {
+        out.push(crate::life::READ.to_string());
+    }
     out
 }
 
@@ -392,7 +395,7 @@ mod tests {
             [
                 "Yatak odasındayım. Yanımda: gardırop.",
                 "Şu an ayakta duruyorum.",
-                "Odadaki eşyalar: gardırop (live: wardrobe), boy aynası (live: mirror), akvaryum (live: aquarium), kriyo kapsülü, yatak (live: sleep), şarap köşesi (live: wine), teleskop (live: telescope), asılı koltuk (live: swing, nap).",
+                "Odadaki eşyalar: gardırop (live: wardrobe), boy aynası (live: mirror), akvaryum (live: aquarium), kriyo kapsülü, yatak (live: sleep, read), şarap köşesi (live: wine), teleskop (live: telescope), asılı koltuk (live: swing, nap).",
                 "Saçım: kısa, kahverengi. Üstümde: mavi ceket, lacivert kumaş pantolon, lacivert spor ayakkabı.",
                 "Odada robot yok.",
                 "Bugün 25 Aralık 2026, Cuma. Saat 12:06. Mevsim: kış. Günün vakti: öğle.",
@@ -403,7 +406,7 @@ mod tests {
             [
                 "I am in the bedroom. Next to me: wardrobe.",
                 "Right now I am standing.",
-                "Items in the room: wardrobe (live: wardrobe), full-length mirror (live: mirror), aquarium (live: aquarium), cryo pod, bed (live: sleep), wine corner (live: wine), telescope (live: telescope), hanging chair (live: swing, nap).",
+                "Items in the room: wardrobe (live: wardrobe), full-length mirror (live: mirror), aquarium (live: aquarium), cryo pod, bed (live: sleep, read), wine corner (live: wine), telescope (live: telescope), hanging chair (live: swing, nap).",
                 "My hair: short, brown. I am wearing: blue jacket, navy trousers, navy trainers.",
                 "There are no robots in the room.",
                 "Today is Friday, 25 December 2026. The time is 12:06. The season: winter. The time of day: midday.",
@@ -709,6 +712,26 @@ mod tests {
                 });
             }
         }
+        for m in crate::rules::meals::served() {
+            all.push(Seen {
+                at: stand("dining_table_1"),
+                doing: Doing::Eating(m.id),
+                item: Some("dining_table_1"),
+                robots: Vec::new(),
+                drunk: 0,
+                books: Vec::new(),
+            });
+        }
+        for s in crate::rules::snacks::SNACKS {
+            all.push(Seen {
+                at: stand("pantry_1"),
+                doing: Doing::Eating(s.id),
+                item: Some("pantry_1"),
+                robots: Vec::new(),
+                drunk: 0,
+                books: Vec::new(),
+            });
+        }
         all.push(Seen { books: shelf(), ..bedroom() });
         let sober = all.len();
         for level in 1..=crate::rules::DRUNK_TOP + 1 {
@@ -717,6 +740,21 @@ mod tests {
             }
         }
         all
+    }
+
+    #[test]
+    fn eating_a_named_snack_says_which_and_the_pantry_and_bowl_list_what_is_taken_there() {
+        let seen = Seen {
+            at: stand("pantry_1"),
+            doing: Doing::Eating("turkish_delight"),
+            item: Some("pantry_1"),
+            ..bedroom()
+        };
+        assert_eq!(doing_line(&seen, Lang::Tr), "Şu an mutfakta lokum yiyorum.");
+        assert_eq!(doing_line(&seen, Lang::En), "Right now I am eating Turkish delight in the kitchen.");
+        assert_eq!(live_names("pantry"), ["snack"]);
+        assert_eq!(live_names("fridge"), ["snack"]);
+        assert_eq!(live_names("kitchen_island"), ["fruit"]);
     }
 
     #[test]

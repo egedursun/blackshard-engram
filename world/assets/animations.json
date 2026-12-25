@@ -44,6 +44,7 @@
     {"id": "plants", "group": "idle_time", "item": "plant_wall", "enter": 2, "loop": 4, "exit": 2, "held": "spray"},
     {"id": "handheld", "group": "idle_time", "item": "armchair", "enter": 3, "loop": 3.2, "exit": 2.4, "held": "handheld"},
     {"id": "read", "group": "idle_time", "item": "bookshelf", "enter": 6.528, "loop": 4, "exit": 5.328, "held": "book", "stops": ["bookshelf", "armchair", "bookshelf"]},
+    {"id": "read.bed", "group": "idle_time", "item": "bed", "enter": 5.8, "loop": 4, "exit": 5.4, "held": "book", "stops": ["bed.alt"]},
     {"id": "wine", "group": "idle_time", "item": "wine_corner", "enter": 9, "loop": 5, "exit": 8.4, "held": "wine_glass", "stops": ["wine_corner", "wine_corner.alt"]},
     {"id": "wardrobe", "group": "idle_time", "item": "wardrobe", "enter": 3.4, "loop": 5.2, "exit": 3.2, "held": "jacket"},
     {"id": "mirror", "group": "idle_time", "item": "mirror", "enter": 1, "loop": 4.4, "exit": 1, "held": null},

@@ -1,4 +1,5 @@
 import { SERVED } from "../items/meals";
+import { SNACKS, moveId } from "../items/snacks";
 import { ACTIVITIES, TOOLS, baseId, worldTool } from "../names";
 
 export type Lang = "tr" | "en";
@@ -70,6 +71,10 @@ const firstUpper = (text: string, lang: Lang) => text.charAt(0).toLocaleUpperCas
 
 export const MEAL_PHRASES: Record<string, Phrase> = Object.fromEntries(SERVED.map((m) => [`eat.${m.id}`, { tr: `${firstUpper(m.tr, "tr")} yiyor`, en: `Eating ${m.en_a}` }]));
 
+const EATING: Record<string, Phrase> = Object.fromEntries(
+  SNACKS.map((s) => [moveId(s), { tr: `${s.tr.charAt(0).toLocaleUpperCase("tr-TR")}${s.tr.slice(1)} yiyor`, en: `Eating ${s.en_a}` }]),
+);
+
 export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   idle: { tr: "Dinleniyor", en: "Taking it easy" },
   walk: { tr: "Yürüyor", en: "Walking" },
@@ -133,6 +138,7 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   console: { tr: "Konsol masasını düzenliyor", en: "Tidying the console table" },
   planter: { tr: "Saksıları suluyor", en: "Watering the planters" },
   nap: { tr: "Kestiriyor", en: "Napping" },
+  "read.bed": { tr: "Yatakta kitap okuyor", en: "Reading a book on the bed" },
   "nap.sofa": { tr: "Köşe koltukta kestiriyor", en: "Napping on the sofa" },
   "nap.armchair": { tr: "Tekli koltukta kestiriyor", en: "Napping in the armchair" },
   "nap.swivel_chair": { tr: "Döner koltukta kestiriyor", en: "Napping in the swivel chair" },
@@ -149,6 +155,7 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   robot_dock_in: { tr: "Yuvasına dönüyor", en: "Going back to its bay" },
   robot_lift_down: { tr: "Depoya iniyor", en: "Going down to storage" },
   ...MEAL_PHRASES,
+  ...EATING,
 };
 
 export const STATES = {

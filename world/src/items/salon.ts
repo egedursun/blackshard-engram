@@ -394,12 +394,31 @@ function island(s: { w: number; d: number }): THREE.Group {
     [-0.04, 0.12, -0.02, 0.042],
   ];
   fruit.forEach(([x, y, z, r], k) => put(g, G.sphere(r, 16, 12), P.fruit(k), [bx + x, COUNTER_H + y, fz + z], { name: "island.fruit" }));
+  bowlDressing(g, bx, fz);
   block(g, 0.34, 0.018, 0.24, M.wood(), [-0.45, COUNTER_H, -0.08], { name: "island.board" });
   block(g, 0.05, 0.018, 0.03, M.wood(), [-0.645, COUNTER_H, -0.08], { name: "island.board" });
   const herb = group(g, [-0.85, COUNTER_H, -0.12], 0, "island.herb");
   const soil = planterPot(herb, 0.11, 0.1, 0.11, P.pot(), { name: "island.pot" });
   foliage(herb, [0, soil, 0], 0.13, 4);
   return g;
+}
+
+export const BOWL_DRESSING = { banana: { r: 0.016, len: 0.11, x: -0.06, y: 0.115, z: 0.07 }, grapes: { r: 0.016, x: 0.085, y: 0.105, z: -0.045 } };
+
+function bowlDressing(g: THREE.Object3D, bx: number, fz: number): void {
+  const B = BOWL_DRESSING.banana;
+  const yellow = mat(SALON.banana, { rough: 0.5 });
+  for (let k = 0; k < 3; k++) put(g, G.capsule(B.r, B.len), yellow, [bx + B.x + k * 0.012, COUNTER_H + B.y + k * 0.008, fz + B.z - k * 0.022], { rot: [Math.PI / 2 - 0.25, 0.5 + k * 0.18, 0.35], name: "island.fruit" });
+  put(g, G.cyl(0.006, 0.007, 0.03, 8), mat(SALON.stem, { rough: 0.7 }), [bx + B.x - 0.03, COUNTER_H + B.y + 0.03, fz + B.z + 0.04], { rot: [0.6, 0, 0.5], name: "island.fruit" });
+  const R = BOWL_DRESSING.grapes;
+  const grape = mat(SALON.grape, { rough: 0.3 });
+  const rows = [3, 3, 2, 1];
+  rows.forEach((n, row) => {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + row;
+      put(g, G.sphere(R.r, 10, 8), grape, [bx + R.x + Math.cos(a) * 0.018 * (n / 3), COUNTER_H + R.y - row * 0.014, fz + R.z + Math.sin(a) * 0.018 * (n / 3) + row * 0.012], { name: "island.fruit" });
+    }
+  });
 }
 
 function islandExtras(p: Placement): Extra[] {

@@ -71,9 +71,10 @@ pub const LEISURE: [(&str, &str); 35] = [
 
 pub const ASKED: [(&str, &str); 1] = [(NAP, NAP_SEATS[0])];
 
-pub const STOPS: [(&str, &[(&str, bool)]); 7] = [
+pub const STOPS: [(&str, &[(&str, bool)]); 8] = [
     ("eat", &[("synthesizer_food", false), ("dining_table", false)]),
     ("read", &[("bookshelf", false), ("armchair", false), ("bookshelf", false)]),
+    ("read.bed", &[("bed", true)]),
     ("wine", &[("wine_corner", false), ("wine_corner", true)]),
     ("chess", &[("chess_table", false), ("chess_table", true)]),
     ("tea", &[("samovar", false), ("samovar", true), ("samovar", false)]),
@@ -142,12 +143,22 @@ pub fn item_of(name: &str, variant: Option<&str>) -> Option<&'static str> {
     if name == NAP {
         return variant.and_then(|v| NAP_SEATS.iter().copied().find(|s| *s == v)).or(Some(NAP_SEATS[0]));
     }
+    if name == READ {
+        if let Some(spot) = read_spot(variant) {
+            return Some(spot);
+        }
+    }
     kind(name).map(|k| k.item)
+}
+
+pub fn read_spot(variant: Option<&str>) -> Option<&'static str> {
+    variant.and_then(|v| crate::rules::books::SPOTS.iter().copied().find(|s| *s == v))
 }
 
 pub fn anim_of(name: &str, variant: Option<&str>) -> String {
     match variant {
         Some(v) if name == NAP || choices::moves(name, v) => format!("{name}.{v}"),
+        Some(v) if name == READ && read_spot(Some(v)).is_some_and(|s| s != crate::rules::books::SHELF) => format!("{name}.{v}"),
         _ => name.to_string(),
     }
 }
@@ -345,6 +356,9 @@ pub fn spots_of(name: &str, variant: Option<&str>) -> Vec<&'static Item> {
     if name == NAP && variant.is_none() {
         return NAP_SEATS.iter().flat_map(|kind| copies(kind)).collect();
     }
+    if name == READ && read_spot(variant).is_none() {
+        return crate::rules::books::SPOTS.iter().flat_map(|kind| copies(kind)).collect();
+    }
     item_of(name, variant).map(copies).unwrap_or_default()
 }
 
@@ -353,7 +367,8 @@ pub fn copies(item: &str) -> Vec<&'static Item> {
 }
 
 pub fn stops(name: &str, copy: &Item) -> Vec<Point> {
-    let Some((_, list)) = STOPS.iter().find(|(k, _)| *k == name) else {
+    let key = if name == READ { anim_of(READ, Some(&copy.item)) } else { name.to_string() };
+    let Some((_, list)) = STOPS.iter().find(|(k, _)| *k == key) else {
         return vec![point(copy.stand)];
     };
     list.iter()
@@ -907,6 +922,62 @@ mod tests {
     }
 
     #[test]
+    fn a_snack_or_fruit_is_told_by_name_with_its_source_its_move_and_the_accusative_when_left_half_eaten() {
+        let told_as = |kind: &str, status: &str, variant: Option<&str>, words: Option<LifeWords>| {
+            let mut t = told(kind, status, false, false, 30_000);
+            t.variant = variant.map(str::to_string);
+            told_line(&t, words).unwrap()
+        };
+        assert_eq!(
+            told_as("snack", "done", Some("turkish_delight"), None),
+            ("Mutfakta lokum yedim.".to_string(), "I ate Turkish delight in the kitchen.".to_string())
+        );
+        assert_eq!(told_as("fruit", "done", Some("banana"), None).1, "I ate a banana in the kitchen.");
+        assert_eq!(told_as("fruit", "done", Some("apple"), None).1, "I ate an apple in the kitchen.");
+        assert_eq!(
+            told_as("snack", "cut", Some("turkish_delight"), None),
+            (
+                "Mutfakta lokumu yarıda bıraktım.".to_string(),
+                "I left my Turkish delight in the kitchen half-eaten.".to_string()
+            )
+        );
+        assert_eq!(told_as("snack", "cut", Some("yogurt"), None).0, "Mutfakta yoğurdu yarıda bıraktım.");
+        assert_eq!(
+            told_as("fruit", "cut", Some("cherries"), Some(LifeWords::Interrupted)).0,
+            "Bu iş gelince mutfakta kirazı yarıda bıraktım."
+        );
+        assert_eq!(
+            told_as("snack", "cancelled", Some("popcorn"), None).0,
+            "Sıradaki mutfaktaki patlamış mısır iptal oldu."
+        );
+        assert_eq!(
+            told_as("snack", "done", None, None),
+            ("Buzdolabından bir şey atıştırdım.".to_string(), "I had a snack from the fridge.".to_string())
+        );
+        assert_eq!(told_as("snack", "done", Some("banana"), None).0, "Buzdolabından bir şey atıştırdım.");
+        assert_eq!(item_of("snack", Some("potato_chips")), Some(crate::rules::snacks::PANTRY));
+        assert_eq!(item_of("snack", Some("yogurt")), Some("fridge"));
+        assert_eq!(item_of("fruit", Some("banana")), Some("kitchen_island"));
+        assert_eq!(item_of("snack", None), Some("fridge"));
+        assert_eq!(anim_of("snack", Some("yogurt")), "snack.yogurt");
+        assert_eq!(anim_of("snack", Some("banana")), "snack");
+        assert_eq!(anim_of("coffee", Some("yogurt")), "coffee");
+        assert_eq!(base_ms("snack"), 30_000);
+        assert_eq!(base_ms("fruit"), 30_000);
+        assert_eq!(affects("snack"), crate::rules::NONE_AFFECTED);
+        for s in crate::rules::snacks::SNACKS {
+            let kind = s.menu.as_str();
+            let id = anim_of(kind, Some(s.id));
+            let a = crate::anims::get(&id).unwrap_or_else(|| panic!("{id}"));
+            assert_eq!(a.item.as_deref(), item_of(kind, Some(s.id)), "{id}");
+            for status in ["done", "cut", "cancelled"] {
+                let (tr, en) = told_as(kind, status, Some(s.id), None);
+                assert!(tr.contains(if status == "cut" { s.acc } else { s.tr }) && en.contains(s.en), "{tr} / {en}");
+            }
+        }
+    }
+
+    #[test]
     fn every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase() {
         let all: Vec<Kind> = kinds().collect();
         assert_eq!(all.len(), 43);
@@ -971,6 +1042,14 @@ mod tests {
         let shelf = house().copies_of("bookshelf").next().unwrap();
         let chair = house().copies_of("armchair").next().unwrap();
         assert_eq!(stops("read", shelf), vec![point(shelf.stand), point(chair.stand), point(shelf.stand)]);
+        let bed = house().copies_of("bed").next().unwrap();
+        assert_eq!(stops("read", bed), vec![point(bed.alt.as_ref().unwrap().stand)]);
+        assert_eq!(anim_of(READ, Some("bookshelf")), "read");
+        assert_eq!(anim_of(READ, Some("bed")), "read.bed");
+        assert_eq!(item_of(READ, Some("bed")), Some("bed"));
+        assert_eq!(item_of(READ, None), Some("bookshelf"));
+        let spots: Vec<&str> = spots_of(READ, None).iter().map(|i| i.item.as_str()).collect();
+        assert_eq!(spots, vec!["bookshelf", "bed"]);
         let wine = house().copies_of("wine_corner").next().unwrap();
         assert_eq!(stops("wine", wine), vec![point(wine.stand), point(wine.alt.as_ref().unwrap().stand)]);
         let ashtray = house().copies_of("ashtray_stand").next().unwrap();

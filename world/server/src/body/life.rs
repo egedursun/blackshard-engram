@@ -1064,7 +1064,17 @@ impl Stage {
     fn life_start(&mut self, mut act: Act, now: i64, hold: bool, out: &mut Out) {
         let copies = life::spots_of(act.kind.name, act.variant);
         let here = self.actors.get(AGENT).map(|a| a.position(now)).unwrap_or(Point { x: 0.0, y: 0.0 });
-        let copy = if act.copy.is_some() {
+        let reading = act.kind.name == life::READ && life::read_spot(act.variant).is_none();
+        let copy = if reading {
+            let last = act.engine.then(|| self.life.recent.rooms.back()).flatten();
+            let away: Vec<&'static Item> = copies.iter().copied().filter(|c| Some(&c.room) != last).collect();
+            let pool = if away.is_empty() { copies.clone() } else { away };
+            let firsts: Vec<Point> = pool.iter().map(|c| life::stops(life::READ, c)[0]).collect();
+            match house().grid.nearest(here, &firsts) {
+                Some((k, _)) => pool.get(k).copied(),
+                None => pool.first().copied(),
+            }
+        } else if act.copy.is_some() {
             act.copy
         } else if copies.len() <= 1 {
             copies.first().copied()
@@ -1081,6 +1091,9 @@ impl Stage {
         act.copy = Some(copy);
         if act.kind.name == life::NAP {
             act.variant = life::item_of(life::NAP, Some(copy.item.as_str()));
+        }
+        if act.kind.name == life::READ {
+            act.variant = life::read_spot(Some(copy.item.as_str()));
         }
         act.stops = life::stops(act.kind.name, copy);
         self.leave_queue(AGENT, out);
@@ -1157,6 +1170,7 @@ impl Stage {
                 tool: false,
                 told: false,
                 tv: act.show.clone(),
+                book: act.book.as_ref().map(|b| crate::protocol::BookView::from(&b.book)),
             });
             if let Some(old) = old {
                 out.events.push(ServerEvent::AnimationStop(crate::protocol::AnimationStop {
@@ -1176,6 +1190,7 @@ impl Stage {
             people: None,
             lit: None,
             tv: act.show.as_ref().map(crate::protocol::TvView::from),
+            book: act.book.as_ref().map(|b| crate::protocol::BookView::from(&b.book)),
         }));
         self.tell(&act, LifeStatus::Running, at, None, None, out);
         self.life.running = Some(act);
@@ -1444,6 +1459,14 @@ impl Stage {
             .map(|s| if s.point >= crate::rules::books::DONE { 0 } else { s.point })
     }
 
+    fn variant_at(&self, kind: Kind, spot: &Item, now: i64) -> Option<&'static str> {
+        let here: Vec<(&'static str, u64)> = crate::choices::weighted(kind.name)
+            .into_iter()
+            .filter(|(id, _)| crate::choices::item_of(kind.name, id) == Some(spot.item.as_str()))
+            .collect();
+        life::Seeded::slot(self.rules.life_seed, self.life.world, now).weighted(&here)
+    }
+
     fn random_variant(&mut self, kind: Kind, now: i64) -> Option<&'static str> {
         let hour = self.hour_at(now);
         self.life.rng.weighted(&crate::choices::weighted_at(kind.name, hour))
@@ -1481,10 +1504,10 @@ impl Stage {
             None => (life::pick_leisure(self.life.last_leisure, self.life.rng.below(life::LEISURE.len())), None),
         };
         let Some(kind) = life::kind(name) else { return };
-        let variant = self.random_variant(kind, now);
+        let variant = spot.and_then(|s| self.variant_at(kind, s, now));
         let mut act = self.new_act(kind, variant, None, now);
         act.engine = true;
-        act.copy = spot.filter(|s| life::item_of(kind.name, variant) == Some(s.item.as_str()));
+        act.copy = spot;
         self.choose_book(&mut act, None, now);
         out.life.push(LifeWrite::Row(Box::new(self.row(&act, LifeStatus::Planned, None, None, None))));
         self.life_start(act, now, hold, out);
@@ -2582,7 +2605,7 @@ mod tests {
         (st, beats, starts, longest, picks)
     }
 
-    const SEEDED_DAY: u64 = 0xbdf7_18c8_6a7f_4c08;
+    const SEEDED_DAY: u64 = 0xe80f_14e2_65a4_14b6;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;
@@ -2597,6 +2620,22 @@ mod tests {
             }
         }
         h
+    }
+
+    #[test]
+    fn the_engine_picks_a_snack_or_fruit_kept_where_it_went_without_drawing_from_the_day() {
+        let (_, _, starts, _, _) = lived(11, RULES, 12);
+        let eaten: Vec<&AnimationStart> = starts
+            .iter()
+            .map(|(a, _)| a)
+            .filter(|a| a.animation.starts_with("snack") || a.animation.starts_with("fruit"))
+            .collect();
+        assert!(!eaten.is_empty(), "no snack or fruit in twelve hours");
+        for a in eaten {
+            let (kind, id) = a.animation.split_once('.').unwrap_or_else(|| panic!("{} has no item", a.animation));
+            let copy = house().item(a.item.as_deref().unwrap()).unwrap();
+            assert_eq!(Some(copy.item.as_str()), life::item_of(kind, Some(id)), "{}", a.animation);
+        }
     }
 
     #[test]
@@ -3642,5 +3681,69 @@ mod tests {
             assert_eq!(hunger.round(), 100.0, "{id}");
             assert_eq!(states(&events), [("eat".to_string(), LifeStatus::Done)]);
         }
+    fn read_start(at: &str, genre: Option<&'static str>) -> AnimationStart {
+        let mut st = still();
+        if let Some(a) = st.actors.get_mut(AGENT) {
+            a.at = point(house().item(at).unwrap().stand);
+        }
+        let mut out = Out::default();
+        let kind = life::kind(life::READ).unwrap();
+        let book = genre.map(|g| Asked {
+            genre: Some(g),
+            ..Asked::default()
+        });
+        request(
+            &mut st,
+            "j",
+            Request {
+                kind,
+                variant: None,
+                minutes: None,
+                book,
+            },
+            0,
+            &mut out,
+        );
+        let mut events = out.events;
+        events.extend(run(&mut st, 0, 60_000, 250, Some("j")));
+        events
+            .iter()
+            .find_map(|e| match e {
+                ServerEvent::AnimationStart(a) if a.animation.starts_with(life::READ) => Some(a.clone()),
+                _ => None,
+            })
+            .expect("a reading starts")
+    }
+
+    #[test]
+    fn reading_takes_the_nearest_spot_and_the_screen_gets_the_book_to_draw() {
+        let bed = read_start("wardrobe_1", Some("manga"));
+        assert_eq!(bed.animation, "read.bed");
+        assert_eq!(bed.item.as_deref(), Some("bed_1"));
+        let shown = bed.book.expect("the book travels with the move");
+        assert_eq!(shown.genre.as_deref(), Some("manga"));
+        assert!(crate::books::known(&shown.title).is_some());
+        let shelf = read_start("sofa_1", None);
+        assert_eq!(shelf.animation, "read");
+        assert_eq!(shelf.item.as_deref(), Some("bookshelf_1"));
+        assert!(shelf.book.is_some());
+        let mut st = still();
+        let mut out = Out::default();
+        let coffee = life::kind("coffee").unwrap();
+        request(
+            &mut st,
+            "c",
+            Request {
+                kind: coffee,
+                variant: None,
+                minutes: None,
+                book: None,
+            },
+            0,
+            &mut out,
+        );
+        let mut events = out.events;
+        events.extend(run(&mut st, 0, 30_000, 250, Some("c")));
+        assert!(events.iter().all(|e| !matches!(e, ServerEvent::AnimationStart(a) if a.book.is_some())));
     }
 }
