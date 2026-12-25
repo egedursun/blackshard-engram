@@ -574,9 +574,8 @@ function legExcess(sk: Skeleton, base: Skeleton, fit: Fit, side: Side): number {
     const then = boxOf(base, part.was);
     for (const s of part.against) {
       const was = apart(then, boxOf(base, s.was)).sep;
-      const w = fade(was);
-      if (w <= 0) continue;
-      sum += Math.max(0, was - apart(mine, boxOf(sk, s.now)).sep) * w;
+      if (was > FIT.reach) continue;
+      sum += Math.max(0, Math.max(0, -apart(mine, boxOf(sk, s.now)).sep) - Math.max(0, -was) - FIT.hold.allow);
     }
   }
   return sum;
