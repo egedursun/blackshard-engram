@@ -283,8 +283,8 @@ fn words(code: Code) -> (&'static str, &'static str) {
         ),
         Code::ActivityNotFound => ("Bu kayıt yok.", "There is no such record."),
         Code::LiveDescription => (
-            "Evrendeki bedeninle bir yaşam etkinliği ya da oyalanma başlatır, sürmekte olan varsa sıraya ekler. stop: true süren etkinliği keser ve sırayı boşaltır. İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter, tv. Bunlar hiçbir ihtiyacı değiştirmez. Kahve ve şarap susuzluğu, atıştırma ve meyve açlığı gidermez, dans hareket ihtiyacını karşılamaz. eat açlığı giderir, drink susuzluğu giderir. nap en yakın kanepede ya da rahat koltukta kestirmektir, masa sandalyesi ve tabure buna dahil değildir. Kestirme hiçbir ihtiyacı değiştirmez, uyku ihtiyacını da. minutes yalnızca uykuda (1-60), sporda (1-5) ve kestirmede (5-30, verilmezse 15) geçerlidir. tv salondaki televizyonu açar; channel ile kanal verilebilir (haber, film, dizi, belgesel, spor, cizgi_film, muzik, yemek, gezi, doga, bilim, tarih, yarisma, talk_show, komedi, reality, hava_durumu), verilmezse kanalı World seçer. read kitap okumaktır; book ile kitap verilebilir: title kitabın adı, author yazarı, genre türüdür (roman, polisiye, gerilim, korku, bilim_kurgu, fantastik, romantik, macera, tarihi_roman, klasikler, siir, cizgi_roman, manga, biyografi, tarih, felsefe, psikoloji, bilim, kisisel_gelisim, is_dunyasi, sanat, gezi, yemek_kitabi). Kitap verilmezse World yarım kalan son kitabı sürdürür, yoksa tanınmış bir kitap seçer. Her kitabın yeri ayrı tutulur: tamamlanan her okuma onu bir sonraki noktaya taşır (%0, %20, %40, %60, %80, %100), yarıda kalan okuma taşımaz. Uyku bu iş bitince başlar.",
-            "Starts a life activity or a pastime with your body in the world, or queues it if one is already going. stop: true cuts the running activity and empties the queue. The ones that meet a need: eat hunger, drink thirst, sleep sleep, shower hygiene, brush oral hygiene, toilet toilet, exercise movement. The ones just for pleasure: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter, tv. These change no need. Coffee and wine don't quench thirst, a snack and fruit don't end hunger, dancing doesn't meet the need to move. eat ends hunger, drink ends thirst. nap is a nap on the nearest sofa or comfortable armchair, not on a desk chair or a stool. A nap changes no need, the sleep need included. minutes only applies to sleep (1-60), exercise (1-5) and nap (5-30, 15 when not given). tv turns on the television in the living room; channel names the channel (haber, film, dizi, belgesel, spor, cizgi_film, muzik, yemek, gezi, doga, bilim, tarih, yarisma, talk_show, komedi, reality, hava_durumu), and without it the World picks the channel. read is reading a book; book names it: title is the book's name, author its author, genre its genre (roman, polisiye, gerilim, korku, bilim_kurgu, fantastik, romantik, macera, tarihi_roman, klasikler, siir, cizgi_roman, manga, biyografi, tarih, felsefe, psikoloji, bilim, kisisel_gelisim, is_dunyasi, sanat, gezi, yemek_kitabi). Without a book the World picks up the last book in progress, or else a well-known book. Each book keeps its own place: every finished reading moves it to the next point (0, 20, 40, 60, 80, 100%), a reading cut short does not. Sleep starts when this job ends.",
+            "Evrendeki bedeninle bir yaşam etkinliği ya da oyalanma başlatır, sürmekte olan varsa sıraya ekler. stop: true süren etkinliği keser ve sırayı boşaltır. İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter, tv, face_wash, shave, beard_trim, hair_comb, hair_dry, face_mask, cream, makeup, nail_clip, nail_polish, perfume. Bunlar hiçbir ihtiyacı değiştirmez. Kahve ve şarap susuzluğu, atıştırma ve meyve açlığı gidermez, dans hareket ihtiyacını karşılamaz. eat açlığı giderir, drink susuzluğu giderir. face_wash, shave, beard_trim, hair_comb, hair_dry, face_mask ve cream banyodaki aynalı lavaboda, makeup, nail_clip, nail_polish ve perfume yatak odasındaki makyaj masasında olur; her biri 3-10 dakika sürer. Bunlar sakalı, saçı, makyajı ve tırnak rengini değiştirmez; görünüşü yalnızca gardırop değiştirir. nap en yakın kanepede ya da rahat koltukta kestirmektir, masa sandalyesi ve tabure buna dahil değildir. Kestirme hiçbir ihtiyacı değiştirmez, uyku ihtiyacını da. minutes yalnızca uykuda (1-60), sporda (1-5) ve kestirmede (5-30, verilmezse 15) geçerlidir. tv salondaki televizyonu açar; channel ile kanal verilebilir (haber, film, dizi, belgesel, spor, cizgi_film, muzik, yemek, gezi, doga, bilim, tarih, yarisma, talk_show, komedi, reality, hava_durumu), verilmezse kanalı World seçer. read kitap okumaktır; book ile kitap verilebilir: title kitabın adı, author yazarı, genre türüdür (roman, polisiye, gerilim, korku, bilim_kurgu, fantastik, romantik, macera, tarihi_roman, klasikler, siir, cizgi_roman, manga, biyografi, tarih, felsefe, psikoloji, bilim, kisisel_gelisim, is_dunyasi, sanat, gezi, yemek_kitabi). Kitap verilmezse World yarım kalan son kitabı sürdürür, yoksa tanınmış bir kitap seçer. Her kitabın yeri ayrı tutulur: tamamlanan her okuma onu bir sonraki noktaya taşır (%0, %20, %40, %60, %80, %100), yarıda kalan okuma taşımaz. Uyku bu iş bitince başlar.",
+            "Starts a life activity or a pastime with your body in the world, or queues it if one is already going. stop: true cuts the running activity and empties the queue. The ones that meet a need: eat hunger, drink thirst, sleep sleep, shower hygiene, brush oral hygiene, toilet toilet, exercise movement. The ones just for pleasure: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter, tv, face_wash, shave, beard_trim, hair_comb, hair_dry, face_mask, cream, makeup, nail_clip, nail_polish, perfume. These change no need. Coffee and wine don't quench thirst, a snack and fruit don't end hunger, dancing doesn't meet the need to move. eat ends hunger, drink ends thirst. face_wash, shave, beard_trim, hair_comb, hair_dry, face_mask and cream happen at the mirrored washbasin in the bathroom, makeup, nail_clip, nail_polish and perfume at the vanity table in the bedroom; each lasts 3-10 minutes. They don't change the beard, the hair, the makeup or the nail colour; only the wardrobe changes the look. nap is a nap on the nearest sofa or comfortable armchair, not on a desk chair or a stool. A nap changes no need, the sleep need included. minutes only applies to sleep (1-60), exercise (1-5) and nap (5-30, 15 when not given). tv turns on the television in the living room; channel names the channel (haber, film, dizi, belgesel, spor, cizgi_film, muzik, yemek, gezi, doga, bilim, tarih, yarisma, talk_show, komedi, reality, hava_durumu), and without it the World picks the channel. read is reading a book; book names it: title is the book's name, author its author, genre its genre (roman, polisiye, gerilim, korku, bilim_kurgu, fantastik, romantik, macera, tarihi_roman, klasikler, siir, cizgi_roman, manga, biyografi, tarih, felsefe, psikoloji, bilim, kisisel_gelisim, is_dunyasi, sanat, gezi, yemek_kitabi). Without a book the World picks up the last book in progress, or else a well-known book. Each book keeps its own place: every finished reading moves it to the next point (0, 20, 40, 60, 80, 100%), a reading cut short does not. Sleep starts when this job ends.",
         ),
         Code::ActivityDescription => (
             "Evrendeki etkinlik kaydını okur: araçlar, robotlar, ihtiyaç etkinlikleri ve oyalanmalar. id verilirse tek kaydın tamamı döner. Listede girdi ve sonucun ilk 300 karakteri gelir. kind ve source verilmezse motorun kendi seçtiği oyalanmalar gizlenir, kaçının gizlendiği hidden_idle alanında yazar. Zamanlar ISO 8601'dir. Salt okunurdur.",
@@ -408,7 +408,7 @@ const fn phrase(kind: &'static str, past: (&'static str, &'static str), noun: (&
     Phrase { kind, past, noun }
 }
 
-pub const PHRASES: [Phrase; 38] = [
+pub const PHRASES: [Phrase; 49] = [
     phrase("eat", ("yemek yedim", "ate a meal"), ("yemek", "my meal")),
     phrase("drink", ("su içtim", "drank some water"), ("su içmek", "my drink of water")),
     phrase("sleep", ("uyudum", "slept"), ("uyku", "my sleep")),
@@ -523,6 +523,41 @@ pub const PHRASES: [Phrase; 38] = [
     phrase("planter", ("saksıları suladım", "watered the planters"), ("saksılar", "the planters")),
     phrase("nap", ("kestirdim", "napped"), ("kestirme", "my nap")),
     phrase("tv", ("televizyon izledim", "watched TV"), ("televizyon izlemek", "watching TV")),
+    phrase(
+        "face_wash",
+        ("lavaboda yüzümü yıkadım", "washed my face at the washbasin"),
+        ("yüz yıkama", "my face wash"),
+    ),
+    phrase("shave", ("lavaboda tıraş oldum", "shaved at the washbasin"), ("tıraş", "my shave")),
+    phrase(
+        "beard_trim",
+        ("lavaboda sakalımı düzelttim", "trimmed my beard at the washbasin"),
+        ("sakal düzeltme", "my beard trim"),
+    ),
+    phrase(
+        "hair_comb",
+        ("aynanın karşısında saçımı taradım", "combed my hair at the mirror"),
+        ("saç tarama", "combing my hair"),
+    ),
+    phrase(
+        "hair_dry",
+        ("saçımı fönle kuruttum", "dried my hair with the hair dryer"),
+        ("saç kurutma", "my blow-dry"),
+    ),
+    phrase("face_mask", ("yüzüme maske yaptım", "put on a face mask"), ("yüz maskesi", "my face mask")),
+    phrase(
+        "cream",
+        ("yüzüme krem sürdüm", "put cream on my face"),
+        ("krem sürme", "putting cream on my face"),
+    ),
+    phrase(
+        "makeup",
+        ("makyaj masasında makyaj yaptım", "did my makeup at the vanity table"),
+        ("makyaj", "my makeup"),
+    ),
+    phrase("nail_clip", ("tırnaklarımı kestim", "clipped my nails"), ("tırnak kesme", "clipping my nails")),
+    phrase("nail_polish", ("tırnaklarıma oje sürdüm", "painted my nails"), ("oje sürme", "my nail polish")),
+    phrase("perfume", ("parfüm sıktım", "put on perfume"), ("parfüm sıkma", "putting on perfume")),
 ];
 
 pub const NAP_PLACES: [(&str, (&str, &str)); 5] = [
@@ -922,7 +957,8 @@ mod tests {
 
     #[test]
     fn the_live_description_tells_the_two_groups_apart_word_for_word() {
-        assert!(text(Code::LiveDescription).tr.contains("İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter, tv. Bunlar hiçbir ihtiyacı değiştirmez. Kahve ve şarap susuzluğu, atıştırma ve meyve açlığı gidermez, dans hareket ihtiyacını karşılamaz. eat açlığı giderir, drink susuzluğu giderir."));
+        assert!(text(Code::LiveDescription).tr.contains("İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter, tv, face_wash, shave, beard_trim, hair_comb, hair_dry, face_mask, cream, makeup, nail_clip, nail_polish, perfume. Bunlar hiçbir ihtiyacı değiştirmez. Kahve ve şarap susuzluğu, atıştırma ve meyve açlığı gidermez, dans hareket ihtiyacını karşılamaz. eat açlığı giderir, drink susuzluğu giderir. face_wash, shave, beard_trim, hair_comb, hair_dry, face_mask ve cream banyodaki aynalı lavaboda, makeup, nail_clip, nail_polish ve perfume yatak odasındaki makyaj masasında olur; her biri 3-10 dakika sürer. Bunlar sakalı, saçı, makyajı ve tırnak rengini değiştirmez; görünüşü yalnızca gardırop değiştirir."));
+        assert!(text(Code::LiveDescription).en.contains("eat ends hunger, drink ends thirst. face_wash, shave, beard_trim, hair_comb, hair_dry, face_mask and cream happen at the mirrored washbasin in the bathroom, makeup, nail_clip, nail_polish and perfume at the vanity table in the bedroom; each lasts 3-10 minutes. They don't change the beard, the hair, the makeup or the nail colour; only the wardrobe changes the look."));
     }
 
     #[test]

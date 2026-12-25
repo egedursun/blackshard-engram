@@ -30,7 +30,7 @@ pub const EXERCISES: [(&str, &str); 5] = [
     ("treadmill", "treadmill"),
 ];
 
-pub const LEISURE: [(&str, &str); 30] = [
+pub const LEISURE: [(&str, &str); 41] = [
     ("coffee", "coffee_machine"),
     ("snack", "fridge"),
     ("fruit", "kitchen_island"),
@@ -61,6 +61,17 @@ pub const LEISURE: [(&str, &str); 30] = [
     ("console", "console"),
     ("planter", "planter"),
     ("tv", "tv"),
+    ("face_wash", "washbasin"),
+    ("shave", "washbasin"),
+    ("beard_trim", "washbasin"),
+    ("hair_comb", "washbasin"),
+    ("hair_dry", "washbasin"),
+    ("face_mask", "washbasin"),
+    ("cream", "washbasin"),
+    ("makeup", "vanity"),
+    ("nail_clip", "vanity"),
+    ("nail_polish", "vanity"),
+    ("perfume", "vanity"),
 ];
 
 pub const ASKED: [(&str, &str); 1] = [(NAP, NAP_SEATS[0])];
@@ -756,7 +767,7 @@ mod tests {
     #[test]
     fn every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase() {
         let all: Vec<Kind> = kinds().collect();
-        assert_eq!(all.len(), 38);
+        assert_eq!(all.len(), 49);
         for k in &all {
             assert!(base_ms(k.name) > 0, "{}", k.name);
             assert!(phrase_of(k.name).is_some(), "{}", k.name);
@@ -923,6 +934,70 @@ mod tests {
         assert_eq!(capital_tr("iç bahçede oturdum."), "İç bahçede oturdum.");
         assert_eq!(capital_tr("ılık"), "Ilık");
         assert_eq!(capital_tr("şarap"), "Şarap");
+    }
+
+    #[test]
+    fn personal_care_takes_three_to_ten_minutes_at_the_washbasin_or_the_vanity_and_changes_no_need() {
+        use crate::rules::{CARE_KINDS, CARE_MS_MAX, CARE_MS_MIN};
+        for kind in CARE_KINDS {
+            let k = super::kind(kind).unwrap_or_else(|| panic!("{kind}"));
+            assert_eq!(k.class, Class::Leisure, "{kind}");
+            assert_eq!(affects(kind), "none", "{kind}");
+            assert!(LEISURE.iter().any(|(n, _)| *n == kind), "the engine may pick {kind}");
+            assert!(["washbasin", "vanity"].contains(&k.item), "{kind}");
+            assert!(!copies(k.item).is_empty(), "{kind}");
+            let ms = planned_ms(kind, None, &RULES);
+            assert!((CARE_MS_MIN..=CARE_MS_MAX).contains(&ms), "{kind}: {ms}");
+        }
+        assert_eq!(affects("shower"), "hygiene");
+        assert_eq!(affects("brush"), "oral");
+        for (lang, text) in [(crate::text::Lang::Tr, "her biri"), (crate::text::Lang::En, "each lasts")] {
+            let d = crate::text::say(crate::text::Code::LiveDescription, lang);
+            assert!(d.contains(&format!("{text} {}-{} ", CARE_MS_MIN / 60_000, CARE_MS_MAX / 60_000)), "{d}");
+        }
+    }
+
+    #[test]
+    fn personal_care_facts_are_told_in_the_first_person() {
+        let lines = |t: Told| {
+            note_lines(
+                &NoteFacts {
+                    since: vec![t],
+                    ..NoteFacts::default()
+                },
+                &RULES,
+            )
+        };
+        let done = |kind: &str| lines(told(kind, "done", false, false, 180_000));
+        assert_eq!(done("face_wash").tr, ["Lavaboda yüzümü yıkadım."]);
+        assert_eq!(done("face_wash").en, ["I washed my face at the washbasin."]);
+        assert_eq!(done("shave").tr, ["Lavaboda tıraş oldum."]);
+        assert_eq!(done("beard_trim").en, ["I trimmed my beard at the washbasin."]);
+        assert_eq!(done("hair_comb").tr, ["Aynanın karşısında saçımı taradım."]);
+        assert_eq!(done("hair_dry").en, ["I dried my hair with the hair dryer."]);
+        assert_eq!(done("face_mask").tr, ["Yüzüme maske yaptım."]);
+        assert_eq!(done("cream").en, ["I put cream on my face."]);
+        assert_eq!(done("makeup").tr, ["Makyaj masasında makyaj yaptım."]);
+        assert_eq!(done("nail_clip").en, ["I clipped my nails."]);
+        assert_eq!(done("nail_polish").tr, ["Tırnaklarıma oje sürdüm."]);
+        assert_eq!(done("perfume").en, ["I put on perfume."]);
+        let cut = lines(told("shave", "cut", false, false, 60_000));
+        assert_eq!(
+            (cut.tr.as_slice(), cut.en.as_slice()),
+            (
+                ["Tıraş yarıda kaldı.".to_string()].as_slice(),
+                ["My shave was cut short.".to_string()].as_slice()
+            )
+        );
+        let job = note_lines(
+            &NoteFacts {
+                interrupted: Some(told("nail_polish", "cut", false, false, 60_000)),
+                ..NoteFacts::default()
+            },
+            &RULES,
+        );
+        assert_eq!(job.tr, ["Bu iş gelince oje sürme yarıda kaldı."]);
+        assert_eq!(job.en, ["This job cut my nail polish short."]);
     }
 
     #[test]

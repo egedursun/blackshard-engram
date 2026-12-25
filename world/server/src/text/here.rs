@@ -35,7 +35,7 @@ pub const ROOMS: [Room; 14] = [
     place(CORRIDOR, ("Koridordayım.", "I am in the corridor."), ("koridor", "corridor")),
 ];
 
-pub const ITEMS: [(&str, &str, &str); 63] = [
+pub const ITEMS: [(&str, &str, &str); 64] = [
     ("aquarium", "akvaryum", "aquarium"),
     ("armchair", "tekli koltuk", "armchair"),
     ("bed", "yatak", "bed"),
@@ -91,6 +91,7 @@ pub const ITEMS: [(&str, &str, &str); 63] = [
     ("treadmill", "koşu bandı", "treadmill"),
     ("tv", "televizyon", "television"),
     ("typewriter", "daktilo", "typewriter"),
+    ("vanity", "makyaj masası", "vanity table"),
     ("wardrobe", "gardırop", "wardrobe"),
     ("washbasin", "aynalı lavabo", "mirrored washbasin"),
     ("washing_machine", "çamaşır makinesi", "washing machine"),
@@ -101,7 +102,7 @@ pub const ITEMS: [(&str, &str, &str); 63] = [
     ("wine_corner", "şarap köşesi", "wine corner"),
 ];
 
-pub const DOING: [(&str, &str, &str); 37] = [
+pub const DOING: [(&str, &str, &str); 48] = [
     ("eat", "yemek yiyorum", "I am eating a meal"),
     ("drink", "su içiyorum", "I am drinking water"),
     ("sleep", "uyuyorum", "I am sleeping"),
@@ -143,6 +144,17 @@ pub const DOING: [(&str, &str, &str); 37] = [
     ("console", "konsoldaki çiçekleri düzeltiyorum", "I am tidying the flowers on the console"),
     ("planter", "saksıları suluyorum", "I am watering the planters"),
     ("tv", "salonda televizyon izliyorum", "I am watching TV in the living room"),
+    ("face_wash", "lavaboda yüzümü yıkıyorum", "I am washing my face at the washbasin"),
+    ("shave", "lavaboda tıraş oluyorum", "I am shaving at the washbasin"),
+    ("beard_trim", "lavaboda sakalımı düzeltiyorum", "I am trimming my beard at the washbasin"),
+    ("hair_comb", "aynanın karşısında saçımı tarıyorum", "I am combing my hair at the mirror"),
+    ("hair_dry", "saçımı fönle kurutuyorum", "I am drying my hair with the hair dryer"),
+    ("face_mask", "yüzüme maske yapıyorum", "I am putting on a face mask"),
+    ("cream", "yüzüme krem sürüyorum", "I am putting cream on my face"),
+    ("makeup", "makyaj masasında makyaj yapıyorum", "I am doing my makeup at the vanity table"),
+    ("nail_clip", "tırnaklarımı kesiyorum", "I am clipping my nails"),
+    ("nail_polish", "tırnaklarıma oje sürüyorum", "I am painting my nails"),
+    ("perfume", "parfüm sıkıyorum", "I am putting on perfume"),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

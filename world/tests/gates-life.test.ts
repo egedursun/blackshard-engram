@@ -42,6 +42,17 @@ const PASTIMES: [string, string, string][] = [
   ["nap.hanging_chair", "hanging_chair", "Asılı koltuk"],
   ["nap.window_seat", "window_seat", "Seyir koltuğu"],
   ["tv", "tv", "Televizyon"],
+  ["face_wash", "washbasin", "Aynalı lavabo"],
+  ["shave", "washbasin", "Aynalı lavabo"],
+  ["beard_trim", "washbasin", "Aynalı lavabo"],
+  ["hair_comb", "washbasin", "Aynalı lavabo"],
+  ["hair_dry", "washbasin", "Aynalı lavabo"],
+  ["face_mask", "washbasin", "Aynalı lavabo"],
+  ["cream", "washbasin", "Aynalı lavabo"],
+  ["makeup", "vanity", "Makyaj masası"],
+  ["nail_clip", "vanity", "Makyaj masası"],
+  ["nail_polish", "vanity", "Makyaj masası"],
+  ["perfume", "vanity", "Makyaj masası"],
 ];
 
 const STEP = 1 / 30;

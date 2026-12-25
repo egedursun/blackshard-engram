@@ -1477,6 +1477,34 @@
    "id": "mirror_1"
   },
   {
+   "item": "vanity",
+   "room": "yatak",
+   "box": [
+    7.84,
+    27.65,
+    8.87,
+    28.35
+   ],
+   "stand": [
+    8.32,
+    28.7
+   ],
+   "look": [
+    8.5,
+    28.15
+   ],
+   "name": "makyaj masası",
+   "pose": [
+    8.02,
+    28.0
+   ],
+   "pose_look": [
+    8.87,
+    28.0
+   ],
+   "id": "vanity_1"
+  },
+  {
    "item": "aquarium",
    "room": "yatak",
    "box": [

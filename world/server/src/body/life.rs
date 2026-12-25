@@ -2584,7 +2584,7 @@ mod tests {
         (st, beats, starts, longest, picks)
     }
 
-    const SEEDED_DAY: u64 = 0x44f6_32a2_c205_95ad;
+    const SEEDED_DAY: u64 = 0xec46_2b09_e640_5664;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;

@@ -66,6 +66,17 @@ const leisure: [string, string][] = [
   ["nap.hanging_chair", "hanging_chair"],
   ["nap.window_seat", "window_seat"],
   ["tv", "tv"],
+  ["face_wash", "washbasin"],
+  ["shave", "washbasin"],
+  ["beard_trim", "washbasin"],
+  ["hair_comb", "washbasin"],
+  ["hair_dry", "washbasin"],
+  ["face_mask", "washbasin"],
+  ["cream", "washbasin"],
+  ["makeup", "vanity"],
+  ["nail_clip", "vanity"],
+  ["nail_polish", "vanity"],
+  ["perfume", "vanity"],
 ];
 
 const tools: [string, string][] = [

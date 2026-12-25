@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { C, G, M, block, mat, put } from "../kit";
 import type { ModelSpec, Size } from "../spec";
 import { BRAND, TONES } from "../../scene/theme";
+import { CARE_PROPS, comb, creamJar, hairDryer, lid, maskJar, razor, trimmer } from "../../fx/props/care";
 
 export const VANITY_TOP = 0.82;
 export const COUNTER_T = 0.035;
@@ -23,6 +24,15 @@ export const WASHER_H = 0.85;
 export const TUB_H = 0.58;
 export const TUB_PLINTH = 0.06;
 export const CUP = { x: 0.34, z: 0.22, paste: -0.3, pasteZ: 0.245 };
+export const GROOM = {
+  tray: { x: 0.56, z: -0.04, w: 0.26, d: 0.13 },
+  razor: { x: 0.5, z: -0.075, yaw: -1.35 },
+  trimmer: { x: 0.56, z: -0.03, yaw: -1.45 },
+  comb: { x: 0.63, z: -0.005, yaw: -1.6 },
+  cream: { x: 0.55, z: 0.17 },
+  mask: { x: 0.67, z: 0.12 },
+  dryer: { x: -0.66, z: 0.06, yaw: 2.6 },
+};
 
 const T = {
   stone: TONES.bath.stone,
@@ -35,6 +45,28 @@ const T = {
 
 const showerGlass = () => mat(TONES.bath.showerGlass, { rough: 0.06, opacity: 0.3 });
 const frostMat = () => mat(T.frost, { rough: 0.35, opacity: 0.55 });
+
+function groom(g: THREE.Group, top: number): void {
+  const R = GROOM;
+  const brassTone = mat(TONES.care.brass, { rough: 0.32, metal: 0.4 });
+  put(g, G.rbox(R.tray.w, 0.01, R.tray.d, 0.004), mat(TONES.care.marble, { rough: 0.2 }), [R.tray.x, top + 0.005, R.tray.z], { name: "vanity.groom.tray" });
+  put(g, G.rbox(R.tray.w + 0.004, 0.004, R.tray.d + 0.004, 0.002), brassTone, [R.tray.x, top + 0.002, R.tray.z], { name: "vanity.groom.tray" });
+  const lay = (o: THREE.Object3D, name: string, x: number, y: number, z: number, rot: [number, number, number]) => {
+    o.name = name;
+    o.position.set(x, y, z);
+    o.rotation.set(rot[0], rot[1], rot[2], "YXZ");
+    g.add(o);
+  };
+  const ty = top + 0.01;
+  lay(razor("vanity.groom.razor"), "vanity.groom.razor", R.razor.x, ty + CARE_PROPS.razor.r, R.razor.z, [0, R.razor.yaw, 0]);
+  lay(trimmer("vanity.groom.trimmer"), "vanity.groom.trimmer", R.trimmer.x, ty + CARE_PROPS.trimmer.r, R.trimmer.z, [0, R.trimmer.yaw, 0]);
+  lay(comb("vanity.groom.comb"), "vanity.groom.comb", R.comb.x, ty + CARE_PROPS.comb.t / 2, R.comb.z, [0, R.comb.yaw, Math.PI / 2]);
+  lay(creamJar("vanity.groom.cream"), "vanity.groom.cream", R.cream.x, top, R.cream.z, [0, 0, 0]);
+  lay(lid("vanity.groom.creamlid", CARE_PROPS.jar, TONES.care.lid), "vanity.groom.creamlid", R.cream.x, top + CARE_PROPS.jar.h, R.cream.z, [0, 0, 0]);
+  lay(maskJar("vanity.groom.mask"), "vanity.groom.mask", R.mask.x, top, R.mask.z, [0, 0, 0]);
+  lay(lid("vanity.groom.masklid", CARE_PROPS.mask, TONES.care.brass), "vanity.groom.masklid", R.mask.x, top + CARE_PROPS.mask.h, R.mask.z, [0, 0, 0]);
+  lay(hairDryer("vanity.groom.dryer"), "vanity.groom.dryer", R.dryer.x, top + CARE_PROPS.dryer.r, R.dryer.z, [0, R.dryer.yaw, Math.PI / 2]);
+}
 
 function washbasin(s: Size): THREE.Group {
   const g = new THREE.Group();
@@ -80,6 +112,7 @@ function washbasin(s: Size): THREE.Group {
   put(g, G.bev(0.1, 0.022, 0.034, 0.006), mat(C.white, { rough: 0.4 }), [CUP.paste, top + 0.012, CUP.pasteZ], { name: "vanity.paste" });
   put(g, G.cyl(0.03, 0.03, 0.13, 16), M.white(), [-0.5, top + 0.065, -0.14], { name: "vanity.soap" });
   put(g, G.cyl(0.006, 0.006, 0.05, 8), chrome, [-0.5, top + 0.15, -0.14], { name: "vanity.pump" });
+  groom(g, top);
   const postX = s.w / 2 - 0.05;
   const postZ = -s.d / 2 + 0.035;
   for (const sx of [-1, 1]) block(g, 0.035, MIRROR_TOP + 0.06 - top, 0.035, shell, [sx * postX, top, postZ], { name: "mirror.post" });
