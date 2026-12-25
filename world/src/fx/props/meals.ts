@@ -151,6 +151,8 @@ const F = {
   whiteBean: "#f2ead6",
   huskDark: "#a88c52",
   sponge: "#b07a3e",
+  cutlery: "#dfe6ee",
+  lacquer: "#7a2a22",
 };
 
 const food = (c: string, rough = 0.7) => mat(c, { rough });
@@ -2116,34 +2118,40 @@ export function pieceRest(m: Meal): { at: V3; rot: number } {
   return { at: [p.at[0] + gx, base + p.at[1] + p.grip[1], p.at[2] + gz], rot: p.rot };
 }
 
+const cutlery = () => mat(F.cutlery, { rough: 0.22, metal: 0.35 });
+
 function forkModel(o: THREE.Object3D, bite: string): void {
   const F2 = MEAL_PROP.fork;
-  put(o, G.box(0.011, 0.004, F2.len), M.chrome(), [0, 0, F2.z], { name: "prop.handle" });
-  put(o, G.box(0.02, 0.004, 0.014), M.chrome(), [0, 0.001, F2.z + F2.len / 2 + 0.004]);
-  for (const x of [-0.0075, -0.0025, 0.0025, 0.0075]) put(o, G.box(0.0022, 0.003, 0.028), M.chrome(), [x, 0.002, F2.tine]);
+  const steel = cutlery();
+  put(o, G.rbox(0.013, 0.0055, F2.len, 0.002), steel, [0, 0, F2.z], { name: "prop.handle" });
+  put(o, G.rbox(0.022, 0.005, 0.016, 0.002), steel, [0, 0.001, F2.z + F2.len / 2 + 0.005]);
+  for (const x of [-0.0078, -0.0026, 0.0026, 0.0078]) put(o, G.box(0.003, 0.004, 0.03), steel, [x, 0.002, F2.tine]);
   put(o, G.rbox(F2.bite.r * 2, F2.bite.r * 1.2, F2.bite.r * 2, F2.bite.r * 0.5), food(bite), [0, F2.bite.y, F2.bite.z], { name: "prop.tip" });
 }
 
 function spoonModel(o: THREE.Object3D, bite: string): void {
   const S = MEAL_PROP.spoon;
-  put(o, G.box(0.009, 0.004, S.len - 0.03), M.chrome(), [0, 0, -0.02], { name: "prop.handle" });
-  put(o, G.hemi(S.bowl.r), M.chrome(), [0, 0.006, S.bowl.z], { rot: [Math.PI, 0, 0], scale: [1, 0.45, 1.35], name: "prop.tip" });
+  const steel = cutlery();
+  put(o, G.rbox(0.011, 0.005, S.len - 0.03, 0.002), steel, [0, 0, -0.02], { name: "prop.handle" });
+  put(o, G.hemi(S.bowl.r), steel, [0, 0.006, S.bowl.z], { rot: [Math.PI, 0, 0], scale: [1, 0.45, 1.35], name: "prop.tip" });
   put(o, G.cyl(S.bowl.r * 0.85, S.bowl.r * 0.85, 0.002, 18), mat(bite, { rough: 0.3 }), [0, 0.0045, S.bowl.z], { scale: [1, 1, 1.3] });
 }
 
 function sticksModel(o: THREE.Object3D, bite: string): void {
   const S = MEAL_PROP.sticks;
-  const wood = mat(F.black, { rough: 0.45 });
+  const wood = mat(F.lacquer, { rough: 0.4 });
   const tilt = Math.atan2(S.gap, S.len);
-  put(o, G.cyl(S.r * 0.6, S.r, S.len, 8), wood, [S.gap / 2, 0, S.len / 2 - 0.07], { rot: [Math.PI / 2, 0, 0], name: "prop.handle" });
-  put(o, G.cyl(S.r * 0.6, S.r, S.len, 8), wood, [-S.gap / 2, 0.004, S.len / 2 - 0.07], { rot: [Math.PI / 2, tilt, 0] });
+  put(o, G.cyl(S.r * 0.65, S.r * 1.2, S.len, 8), wood, [S.gap / 2, 0, S.len / 2 - 0.07], { rot: [Math.PI / 2, 0, 0], name: "prop.handle" });
+  put(o, G.cyl(S.r * 0.65, S.r * 1.2, S.len, 8), wood, [-S.gap / 2, 0.004, S.len / 2 - 0.07], { rot: [Math.PI / 2, tilt, 0] });
   put(o, G.rbox(S.bite.r * 2, S.bite.r * 1.2, S.bite.r * 2, S.bite.r * 0.5), food(bite), [0, 0.002, S.bite.z], { name: "prop.tip" });
 }
 
 function knifeModel(o: THREE.Object3D): void {
   const K = MEAL_PROP.knife;
-  put(o, G.box(0.012, 0.005, K.len - K.blade), M.chrome(), [0, 0, -K.blade / 2], { name: "prop.handle" });
-  put(o, G.box(0.016, 0.0015, K.blade), M.chrome(), [0.002, 0, (K.len - K.blade) / 2], { name: "prop.blade" });
+  const steel = cutlery();
+  put(o, G.rbox(0.015, 0.007, K.len - K.blade, 0.003), steel, [0, 0, -K.blade / 2], { name: "prop.handle" });
+  put(o, G.box(0.02, 0.0025, K.blade), steel, [0.0025, 0, (K.len - K.blade) / 2], { name: "prop.blade" });
+  put(o, G.box(0.004, 0.0026, K.blade - 0.006), mat(F.white, { rough: 0.15, metal: 0.2 }), [0.0105, 0, (K.len - K.blade) / 2]);
 }
 
 function buildTool(m: Meal): THREE.Group {

@@ -1,5 +1,6 @@
 import { BEVERAGES, CORNER_WINES, moveOf } from "../items/beverages";
 import { drink as barDrink } from "../items/drinks";
+import { SERVED } from "../items/meals";
 import { SNACKS, moveId } from "../items/snacks";
 import { ACTIVITIES, TOOLS, baseId, worldTool } from "../names";
 
@@ -83,6 +84,11 @@ const POURED: Record<string, Phrase> = Object.fromEntries([
   ...BEVERAGES.map((b) => [moveOf(b), pouring(b.served === "cold" ? "drink" : "coffee", b.tr, b.a)]),
   ...CORNER_WINES.map((id) => [`wine.${id}`, pouring("wine", barDrink(id)!.tr, barDrink(id)!.en)]),
 ]);
+
+const firstUpper = (text: string, lang: Lang) => text.charAt(0).toLocaleUpperCase(lang === "tr" ? "tr-TR" : "en-GB") + text.slice(1);
+
+export const MEAL_PHRASES: Record<string, Phrase> = Object.fromEntries(SERVED.map((m) => [`eat.${m.id}`, { tr: `${firstUpper(m.tr, "tr")} yiyor`, en: `Eating ${m.en_a}` }]));
+
 const EATING: Record<string, Phrase> = Object.fromEntries(
   SNACKS.map((s) => [moveId(s), { tr: `${s.tr.charAt(0).toLocaleUpperCase("tr-TR")}${s.tr.slice(1)} yiyor`, en: `Eating ${s.en_a}` }]),
 );
@@ -167,6 +173,7 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   robot_dock_in: { tr: "Yuvasına dönüyor", en: "Going back to its bay" },
   robot_lift_down: { tr: "Depoya iniyor", en: "Going down to storage" },
   ...POURED,
+  ...MEAL_PHRASES,
   ...EATING,
 };
 

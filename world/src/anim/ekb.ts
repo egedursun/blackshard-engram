@@ -1,4 +1,5 @@
 import { BEVERAGES, CORNER_WINES, moveOf } from "../items/beverages";
+import { SERVED, mealMove } from "../items/meals";
 import { SNACKS, moveId } from "../items/snacks";
 import type { Group } from "./kits/types";
 
@@ -158,6 +159,7 @@ export const EXTRA_IDS: EkbLine[] = [
   ...BEVERAGES.map((b): EkbLine => ({ id: moveOf(b), group: b.served === "cold" ? "activity" : "idle_time", item: b.served === "cold" ? "synthesizer_food" : "coffee_machine", section: "B.1" })),
   ...CORNER_WINES.map((id): EkbLine => ({ id: `wine.${id}`, group: "idle_time", item: "wine_corner", section: "B.1" })),
   ...SNACKS.map((s): EkbLine => ({ id: moveId(s), group: "idle_time", item: s.item, section: "B.1" })),
+  ...SERVED.map((m): EkbLine => ({ id: mealMove(m), group: "activity", item: "synthesizer_food", section: "B.1" })),
 ];
 
 export const CONTINUES = ["result_page"];
