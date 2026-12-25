@@ -1,8 +1,10 @@
-use crate::body::{path_clearance, wait_spot, walk_ms, Settings};
+use crate::body::{path_clearance, wait_spot, walk_legs, walk_ms, walk_time, Settings};
 use crate::layout::{house, point, Rect};
 use crate::path::{distance, length, to_rect, to_segment};
 use crate::protocol::{Point, WalkMode};
-use crate::rules::{RESTING_ON, RULES};
+use crate::rules::{
+    stride_ms, FRAME_HZ, RESTING_ON, ROOT_FRAME_MM, RULES, WALK_MIN_MS, WALK_PEAK_PERMILLE, WALK_RAMP_BRISK_MS, WALK_RAMP_MIN_MS, WALK_RAMP_MS, WALK_TOP_MMS,
+};
 use crate::tools;
 
 const TOLERANCE: f64 = 0.10;
@@ -35,7 +37,7 @@ fn kinds(tools: &[(&str, serde_json::Value)]) -> Vec<&'static str> {
         .collect()
 }
 
-fn average_walk(tools: &[(&str, serde_json::Value)]) -> f64 {
+fn average_walk(tools: &[(&str, serde_json::Value)]) -> (f64, f64) {
     let kinds = kinds(tools);
     let starts: Vec<Point> = house().copies_of(kinds[0]).map(|i| point(i.stand)).collect();
     let settings = Settings {
@@ -43,7 +45,15 @@ fn average_walk(tools: &[(&str, serde_json::Value)]) -> f64 {
         speed_mms: RULES.walk_speed_mms,
         copies: RULES.copies,
     };
-    starts.iter().map(|s| walk_ms(&kinds, *s, RULES, settings) as f64 / 1000.0).sum::<f64>() / starts.len() as f64
+    let (walked, ramps) = starts.iter().fold((0.0, 0.0), |(walked, ramps), s| {
+        let (ms, legs) = walk_legs(&kinds, *s, RULES, settings);
+        let ramp: i64 = legs
+            .iter()
+            .map(|(path, _)| stride_ms(length(path), RULES.walk_speed_mms) - (length(path) * 1_000_000.0 / RULES.walk_speed_mms as f64).round() as i64)
+            .sum();
+        (walked + ms as f64 / 1000.0, ramps + ramp as f64 / 1000.0)
+    });
+    (walked / starts.len() as f64, ramps / starts.len() as f64)
 }
 
 #[test]
@@ -209,13 +219,17 @@ fn acceptance_4_the_three_example_jobs_walk_within_ten_percent_of_the_spec() {
         ),
     ];
     for (name, tools, spec) in examples {
-        let walked = average_walk(&tools);
-        assert!((walked - spec).abs() <= spec * TOLERANCE, "{name}: {walked:.1} s, spec {spec} s");
+        let (walked, ramps) = average_walk(&tools);
+        let ramped = spec + ramps;
+        assert!(
+            (walked - ramped).abs() <= ramped * TOLERANCE,
+            "{name}: {walked:.1} s, spec {spec} s at length / speed, {ramped:.1} s with its ramps"
+        );
     }
 }
 
 #[test]
-fn walking_takes_length_over_speed_and_teleporting_takes_one_second_per_change() {
+fn walking_takes_its_stride_time_and_teleporting_takes_one_second_per_change() {
     let start = point(house().copies_of("orb_cabinet").next().unwrap().stand);
     let kinds = ["orb_cabinet", "hacker_station", "typewriter"];
     let at = |mode, speed| {
@@ -230,12 +244,78 @@ fn walking_takes_length_over_speed_and_teleporting_takes_one_second_per_change()
             },
         )
     };
+    let strides = |speed_mms| {
+        let (_, legs) = walk_legs(
+            &kinds,
+            start,
+            RULES,
+            Settings {
+                walk_mode: WalkMode::Walk,
+                speed_mms,
+                copies: RULES.copies,
+            },
+        );
+        legs.iter()
+            .map(|(path, turned)| stride_ms(length(path), speed_mms) + if *turned { RULES.turn_allow_ms as i64 } else { 0 })
+            .sum::<i64>()
+    };
     let normal = at(WalkMode::Walk, RULES.walk_speed_mms);
     let fast = at(WalkMode::Walk, RULES.walk_speed_max_mms);
+    assert_eq!((normal, fast), (strides(RULES.walk_speed_mms), strides(RULES.walk_speed_max_mms)));
     let ratio = normal as f64 / fast as f64;
-    let expected = RULES.walk_speed_max_mms as f64 / RULES.walk_speed_mms as f64;
+    let expected = strides(RULES.walk_speed_mms) as f64 / strides(RULES.walk_speed_max_mms) as f64;
     assert!((ratio - expected).abs() < 0.01, "{ratio}");
     assert_eq!(at(WalkMode::Teleport, RULES.walk_speed_mms), 2 * RULES.teleport_ms as i64);
+}
+
+fn client_peak(seconds: f64, metres: f64, least_ms: u64) -> f64 {
+    let total = seconds.max(WALK_MIN_MS as f64 / 1000.0);
+    let share = (WALK_RAMP_MS as f64 / 1000.0 / total).min(0.5);
+    let least = (least_ms as f64 / 1000.0 / total).min(0.5);
+    let share = share.min(least.max(1.0 - metres / total / (WALK_TOP_MMS as f64 / 1000.0)));
+    metres / total / (1.0 - share)
+}
+
+#[test]
+fn every_timed_walk_peaks_at_or_under_its_speed_setting_whose_max_is_the_per_frame_root_limit() {
+    let peaks = |speed_mms: u64| {
+        let settings = Settings {
+            walk_mode: WalkMode::Walk,
+            speed_mms,
+            copies: RULES.copies,
+        };
+        (1..=240u64).flat_map(move |n| {
+            [0.0, std::f64::consts::PI].into_iter().map(move |facing| {
+                let mm = n * 50;
+                let to = Point {
+                    x: 22.0,
+                    y: 16.0 + mm as f64 / 1000.0,
+                };
+                let ms = walk_time(vec![Point { x: 22.0, y: 16.0 }, to], facing, settings);
+                let metres = mm as f64 / 1000.0;
+                let seconds = ms as f64 / 1000.0;
+                (
+                    metres,
+                    facing,
+                    client_peak(seconds, metres, WALK_RAMP_MIN_MS).max(client_peak(seconds, metres, WALK_RAMP_BRISK_MS)),
+                )
+            })
+        })
+    };
+    assert_eq!(RULES.walk_speed_max_mms, ROOT_FRAME_MM * FRAME_HZ * 1000 / WALK_PEAK_PERMILLE);
+    assert_eq!(WALK_PEAK_PERMILLE, 1000);
+    for speed_mms in (RULES.walk_speed_min_mms..=RULES.walk_speed_max_mms).step_by(100) {
+        let speed = speed_mms as f64 / 1000.0;
+        for (metres, facing, peak) in peaks(speed_mms) {
+            assert!(
+                peak <= speed * WALK_PEAK_PERMILLE as f64 / 1000.0 + 1e-9,
+                "{metres} m at {speed} m/s peaks at {peak}"
+            );
+            assert!(peak * 1000.0 <= (ROOT_FRAME_MM * FRAME_HZ) as f64 + 1e-6, "{metres} m at {speed} m/s");
+            let reaches = facing == 0.0 && speed_mms < WALK_TOP_MMS && metres >= speed * WALK_RAMP_MS as f64 / 1000.0;
+            assert!(!reaches || peak >= speed * (1.0 - 3e-3), "{metres} m at {speed} m/s only peaks at {peak}");
+        }
+    }
 }
 
 #[test]
