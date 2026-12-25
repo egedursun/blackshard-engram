@@ -283,6 +283,13 @@ export const SEASON_PLANTS = {
   settle: 1e-4,
 };
 
+export const PLANET_SEASONS: Record<"winter" | "spring" | "summer" | "autumn", { land: string; high: string; snow: number }> = {
+  winter: { land: "#77867a", high: "#a3a9a6", snow: 0.62 },
+  spring: { land: "#4f9f48", high: "#a6cf63", snow: 0.22 },
+  summer: { land: "#2f7f36", high: "#b49c5e", snow: 0.1 },
+  autumn: { land: "#b46a2a", high: "#d2a43a", snow: 0.28 },
+};
+
 export const KEY_SWEEP = { swing: 0.35, lean: 0.2, low: 0.4 };
 
 export const DAYLIGHT_EASE = { rate: 2.5, settle: 1e-4 };
