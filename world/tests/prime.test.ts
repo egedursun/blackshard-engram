@@ -115,8 +115,10 @@ describe("the shader primer", () => {
     const f = fakeRenderer(cost, clock);
     const p = new Primer(f.renderer, scene, new THREE.PerspectiveCamera(), () => clock.t);
     p.load(drawn(scene));
-    const cheap = await frames(p, clock, 16, PRIME.calm + 6);
-    expect(cheap.at(-1)).toBeGreaterThan(PRIME.first);
+    const least = 1;
+    expect(p.size).toBe(least);
+    const cheap = await frames(p, clock, 16, PRIME.calm + 3);
+    expect(cheap.at(-1)).toBeGreaterThan(least);
     const before = p.size;
     cost.ms = PRIME.budget * 2;
     await frames(p, clock, 16, 2);
@@ -126,8 +128,23 @@ describe("the shader primer", () => {
     const drawsBefore = f.draws.length;
     await frames(p, clock, PRIME.frame * 2, 2);
     expect(p.size).toBeLessThan(settled);
-    expect(p.size).toBeGreaterThanOrEqual(1);
+    expect(p.size).toBeGreaterThanOrEqual(least);
     expect(f.draws.length).toBeGreaterThanOrEqual(drawsBefore);
+  });
+
+  it("on a software GL whose every frame takes a second, it still starts and finishes in about its step count", async () => {
+    const scene = new THREE.Scene();
+    const parts = Array.from({ length: 3000 }, (_, i) => box(new THREE.MeshBasicMaterial(), `p${i}`));
+    scene.add(...parts);
+    const clock = { t: 0 };
+    const f = fakeRenderer({ ms: 400 }, clock);
+    const p = new Primer(f.renderer, scene, new THREE.PerspectiveCamera(), () => clock.t);
+    p.load(drawn(scene));
+    const sizes = await frames(p, clock, 1000, PRIME.calm + PRIME.steps * 2 + 5);
+    expect(p.finished).toBe(true);
+    expect(sizes.length).toBeLessThanOrEqual(PRIME.calm + PRIME.steps + 3);
+    expect(Math.min(...sizes.slice(PRIME.calm))).toBeGreaterThanOrEqual(Math.ceil(3000 / PRIME.steps));
+    expect(f.draws.flat().length).toBe(3000);
   });
 });
 
@@ -162,6 +179,39 @@ describe("the primer waits for the screen to settle", () => {
     expect(compiled).toBe(0);
     tick(16);
     expect(compiled).toBe(1);
+  });
+});
+
+describe("the primer does not wait forever for a calm screen", () => {
+  it("starts after its patience runs out although no frame run was calm", () => {
+    const scene = new THREE.Scene();
+    scene.add(box(new THREE.MeshBasicMaterial(), "only"));
+    let compiled = 0;
+    const renderer = {
+      compileAsync: (o: THREE.Object3D) => {
+        compiled++;
+        return Promise.resolve(o);
+      },
+      render: () => {},
+      getViewport: (v: THREE.Vector4) => v,
+      setViewport: () => {},
+      getScissor: (v: THREE.Vector4) => v,
+      setScissor: () => {},
+      getScissorTest: () => false,
+      setScissorTest: () => {},
+    } as unknown as ConstructorParameters<typeof Primer>[0];
+    const clock = { t: 0 };
+    const p = new Primer(renderer, scene, new THREE.PerspectiveCamera(), () => clock.t);
+    p.load(drawn(scene));
+    let frames = 0;
+    while (compiled === 0 && frames < 1000) {
+      clock.t += frames % 3 === 2 ? 200 : 16;
+      p.step();
+      frames++;
+    }
+    expect(compiled).toBe(1);
+    expect(clock.t).toBeGreaterThanOrEqual(PRIME.patience);
+    expect(clock.t).toBeLessThan(PRIME.patience + 500);
   });
 });
 
