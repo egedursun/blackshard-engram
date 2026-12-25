@@ -164,7 +164,7 @@
    "text": "The world wakes the agent on its own (self-started wakes).",
    "impl": [
     {
-     "at": "server/src/wake.rs:375",
+     "at": "server/src/wake.rs:380",
      "has": "let asked"
     }
    ],
@@ -1453,7 +1453,7 @@
      "has": "- src/memory.rs: conversation summaries"
     },
     {
-     "at": "server/src/wake.rs:375",
+     "at": "server/src/wake.rs:380",
      "has": "let asked"
     },
     {
@@ -7928,7 +7928,7 @@
    "text": "What the agent writes on its own is collected in a separate self-started conversation and the person can reply there.",
    "impl": [
     {
-     "at": "server/src/wake.rs:424",
+     "at": "server/src/wake.rs:429",
      "has": "pub fn deliver"
     },
     {
@@ -8891,7 +8891,7 @@
      "has": "pub fn gap_ms"
     },
     {
-     "at": "server/src/wake.rs:408",
+     "at": "server/src/wake.rs:413",
      "has": "let settings"
     }
    ],
@@ -9326,7 +9326,7 @@
    "text": "Wakes keep their tools and live both in normal and quiet hours (no tool_choice none).",
    "impl": [
     {
-     "at": "server/src/wake.rs:375",
+     "at": "server/src/wake.rs:380",
      "has": "let asked"
     }
    ],
@@ -9378,7 +9378,7 @@
    "text": "In normal hours the wake text lands in the self-started conversation and a notification is shown.",
    "impl": [
     {
-     "at": "server/src/wake.rs:424",
+     "at": "server/src/wake.rs:429",
      "has": "pub fn deliver"
     },
     {
@@ -9405,7 +9405,7 @@
    "text": "In normal hours the phone's reach_out animation plays for a delivered wake text.",
    "impl": [
     {
-     "at": "server/src/wake.rs:441",
+     "at": "server/src/wake.rs:446",
      "has": "let Some"
     },
     {
@@ -9432,7 +9432,7 @@
    "text": "In quiet hours the wake text is never shown or stored; it is written to the server log.",
    "impl": [
     {
-     "at": "server/src/wake.rs:382",
+     "at": "server/src/wake.rs:387",
      "has": "} else if quiet_now {"
     }
    ],
@@ -9453,7 +9453,7 @@
      "has": "pub fn spoken"
     },
     {
-     "at": "server/src/wake.rs:387",
+     "at": "server/src/wake.rs:385",
      "has": "if text.is_empty() {"
     }
    ],
@@ -9475,7 +9475,7 @@
      "has": "pub async fn run_wake"
     },
     {
-     "at": "server/src/wake.rs:424",
+     "at": "server/src/wake.rs:429",
      "has": "pub fn deliver"
     }
    ],
@@ -9577,11 +9577,11 @@
    "text": "When owned by a person in the world, reach_out texts from BlackShard wakes, triggers and robots, and a trigger's final answer, are copied to the self-started conversation.",
    "impl": [
     {
-     "at": "server/src/wake.rs:455",
+     "at": "server/src/wake.rs:460",
      "has": "pub fn route_reach"
     },
     {
-     "at": "server/src/wake.rs:478",
+     "at": "server/src/wake.rs:483",
      "has": "pub fn route_trigger"
     }
    ],
@@ -10804,11 +10804,11 @@
    "text": "wake_settings fields: enabled, every, unit (minute..month), quiet_from/quiet_to 0-23.",
    "impl": [
     {
-     "at": "server/src/wake.rs:535",
+     "at": "server/src/wake.rs:540",
      "has": "pub fn parse_patch"
     },
     {
-     "at": "server/src/wake.rs:504",
+     "at": "server/src/wake.rs:509",
      "has": "pub fn set_wake"
     },
     {
@@ -10829,11 +10829,11 @@
    "text": "Fields not given stay; the call returns the current settings.",
    "impl": [
     {
-     "at": "server/src/wake.rs:504",
+     "at": "server/src/wake.rs:509",
      "has": "pub fn set_wake"
     },
     {
-     "at": "server/src/wake.rs:491",
+     "at": "server/src/wake.rs:496",
      "has": "pub fn wake_view"
     }
    ],
@@ -10850,7 +10850,7 @@
    "text": "wake_settings works only in chat and robot_report jobs.",
    "impl": [
     {
-     "at": "server/src/wake.rs:520",
+     "at": "server/src/wake.rs:525",
      "has": "if !matches!(job.kind, JobKind::Chat |"
     },
     {
@@ -15398,7 +15398,7 @@
      "has": "let wire"
     },
     {
-     "at": "server/src/wake.rs:518",
+     "at": "server/src/wake.rs:523",
      "has": "pub async fn wake_settings_call"
     }
    ],
@@ -15932,7 +15932,7 @@
    "text": "A metric for wake results.",
    "impl": [
     {
-     "at": "server/src/wake.rs:380",
+     "at": "server/src/wake.rs:385",
      "has": "self.metrics.wake("
     },
     {
