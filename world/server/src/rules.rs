@@ -1,5 +1,6 @@
 pub mod bar;
 pub mod calendar;
+pub mod music;
 pub mod tv;
 pub mod wardrobe;
 

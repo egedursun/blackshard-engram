@@ -535,6 +535,73 @@ pub fn nap_place(seat: Option<&str>) -> (&'static str, &'static str) {
     NAP_PLACES.iter().find(|(k, _)| Some(*k) == seat).map_or(NAP_PLACES[0].1, |(_, words)| *words)
 }
 
+pub const MUSIC_GENRES: [(&str, (&str, &str)); 20] = [
+    ("pop", ("pop", "pop")),
+    ("rock", ("rock", "rock")),
+    ("metal", ("metal", "metal")),
+    ("punk", ("punk", "punk")),
+    ("jazz", ("caz", "jazz")),
+    ("blues", ("blues", "blues")),
+    ("soul", ("soul", "soul")),
+    ("funk", ("funk", "funk")),
+    ("disco", ("disko", "disco")),
+    ("rnb", ("R&B", "R&B")),
+    ("hiphop", ("hip hop", "hip hop")),
+    ("electronic", ("elektronik müzik", "electronic music")),
+    ("house", ("house", "house")),
+    ("lofi", ("lo-fi", "lo-fi")),
+    ("ambient", ("ambient", "ambient")),
+    ("classical", ("klasik müzik", "classical music")),
+    ("country", ("country", "country")),
+    ("folk", ("folk", "folk")),
+    ("reggae", ("reggae", "reggae")),
+    ("latin", ("Latin müzik", "Latin music")),
+];
+
+pub const MUSIC_PAST: (&str, &str) = (
+    "salonda {genre} dinledim: {title}, {artist}",
+    "listened to {genre} in the salon: {title}, {artist}",
+);
+
+pub const MUSIC_NOUN: (&str, &str) = ("salonda çalan {title}", "the {title} playing in the salon");
+
+pub const MUSIC_HEAD: (&str, &str) = (
+    "Salondaki müzik çalarda olan parçalar, türüne göre (parça — sanatçı):",
+    "The tracks on the salon's music player, by genre (track — artist):",
+);
+
+pub const MUSIC_GENRE_HINT: (&str, &str) = (
+    "music için katalogdaki türlerden biri. track da genre da yoksa evren bir parça seçer.",
+    "For music, one of the catalogue's genres. With neither track nor genre, the world picks a track.",
+);
+
+pub const MUSIC_ANY: (&str, &str) = ("müzik", "music");
+
+pub fn music_genre(id: &str) -> (&'static str, &'static str) {
+    MUSIC_GENRES.iter().find(|(g, _)| *g == id).map_or(MUSIC_ANY, |(_, w)| *w)
+}
+
+pub fn music_words(genre: &str, title: &str, artist: &str) -> ((String, String), (String, String)) {
+    let (gt, ge) = music_genre(genre);
+    let fill = |t: &str, g: &str| t.replace("{genre}", g).replace("{title}", title).replace("{artist}", artist);
+    (
+        (fill(MUSIC_PAST.0, gt), fill(MUSIC_PAST.1, ge)),
+        (fill(MUSIC_NOUN.0, gt), fill(MUSIC_NOUN.1, ge)),
+    )
+}
+
+pub fn music_catalogue(lang: Lang) -> String {
+    let head = lang.pick(MUSIC_HEAD);
+    let parts: Vec<String> = crate::music::genres()
+        .map(|g| {
+            let name = lang.pick(music_genre(g));
+            let tracks: Vec<String> = crate::music::of_genre(g).iter().map(|t| format!("{} — {}", t.title, t.artist)).collect();
+            format!("{name}: {}", tracks.join("; "))
+        })
+        .collect();
+    format!("{head} {}", parts.join(" | "))
+}
+
 pub fn phrase_of(kind: &str) -> Option<&'static Phrase> {
     PHRASES.iter().find(|p| p.kind == kind)
 }
@@ -1108,6 +1175,14 @@ mod tests {
         for (seat, (tr, en)) in NAP_PLACES {
             all.push((format!("NAP_PLACES {seat}"), tr, en));
         }
+        for (genre, (tr, en)) in MUSIC_GENRES {
+            all.push((format!("MUSIC_GENRES {genre}"), tr, en));
+        }
+        all.push(("MUSIC_ANY".into(), MUSIC_ANY.0, MUSIC_ANY.1));
+        all.push(("MUSIC_PAST".into(), MUSIC_PAST.0, MUSIC_PAST.1));
+        all.push(("MUSIC_NOUN".into(), MUSIC_NOUN.0, MUSIC_NOUN.1));
+        all.push(("MUSIC_HEAD".into(), MUSIC_HEAD.0, MUSIC_HEAD.1));
+        all.push(("MUSIC_GENRE_HINT".into(), MUSIC_GENRE_HINT.0, MUSIC_GENRE_HINT.1));
         for w in [
             MemoryWords::System,
             MemoryWords::Input,
