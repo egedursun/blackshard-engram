@@ -73,6 +73,7 @@ struct Playing {
     first_end: i64,
     exit_ms: i64,
     ended: bool,
+    ended_at: Option<i64>,
     failed: bool,
     tool: bool,
     told: bool,
@@ -445,6 +446,7 @@ impl Stage {
             first_end: now + first,
             exit_ms: exit,
             ended: false,
+            ended_at: None,
             failed: false,
             tool,
             told: false,
@@ -552,7 +554,10 @@ impl Stage {
         }
         p.told = true;
         let cut = anims::timing(&p.id).exit_ms > self.rules.exit_cut_ms as i64;
-        let at = now.max(p.first_end);
+        let at = match p.ended_at {
+            Some(ended) if ended <= p.first_end => p.first_end,
+            _ => now.max(p.first_end),
+        };
         out.events.push(ServerEvent::AnimationStop(AnimationStop {
             actor: aid.to_string(),
             animation: p.id.clone(),
@@ -900,6 +905,7 @@ impl Stage {
                             p.call_id = Some(step.call_id.clone());
                             p.job = Some(step.job.clone());
                             p.ended = false;
+                            p.ended_at = None;
                             p.failed = false;
                         }
                         Self::reply(&mut step, Reply::Run, out);
@@ -1357,6 +1363,7 @@ impl App {
                 .filter(|p| p.call_id.as_deref() == Some(call_id))
             {
                 p.ended = true;
+                p.ended_at = Some(now_ms());
                 p.failed = status == "error";
                 out.kicks.push(aid);
             }
