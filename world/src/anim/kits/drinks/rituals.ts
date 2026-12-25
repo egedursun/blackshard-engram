@@ -17,7 +17,7 @@ export const RITUAL = {
   ready: 0.12,
   aside: 0.14,
   steady: 0.045,
-  cap: { side: -0.075, toward: 0.03, carry: 0.32, pinch: 0.06, lift: 0.04 },
+  cap: { side: -0.065, toward: 0.06, carry: 0.32, pinch: 0.06, lift: 0.04 },
   fill: { tap: 1.3, pour: 1.2, shot: 1.4, long: 1.1, drip: 2.4, water: 1.5, milk: 1.2 },
   shot: 0.32,
   base: 0.5,
