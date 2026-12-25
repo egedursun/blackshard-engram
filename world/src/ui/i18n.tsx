@@ -62,6 +62,16 @@ const en = {
     keyPersonHint: "The person in your People this key belongs to. Whatever name the app using it gives, your agent takes whoever uses this key to be this person.",
     keyPersonHintNamed: (name: string) => `The person in your People this key belongs to. Whatever name the app using it gives, ${name} takes whoever uses this key to be this person.`,
   },
+  voice: {
+    autoSpeak: "Read answers aloud automatically",
+    autoSpeakHint: "Each answer is read out as soon as it finishes, in its own voice, from its body in the world. When this is off, you can still listen with the button under any answer.",
+    listen: "Listen in its voice",
+    stopSpeech: "Stop reading aloud",
+    preparing: "Preparing",
+    autoSpeakButton: "Read answers aloud",
+    autoSpeakShort: "Voice replies",
+    autoSpeakState: (on: boolean): string => (on ? "On: every answer is read aloud in its own voice when it's done. Click to turn off." : "Off: answers come as text only. Click to have every answer read aloud in its own voice."),
+  },
   media: {
     viewer: "Image viewer",
     enlarge: (name: string) => `Enlarge ${name}`,
@@ -273,6 +283,16 @@ const tr: typeof en = {
     keyPerson: "Kime ait",
     keyPersonHint: "Bu anahtarın ait olduğu, Kişiler'deki kişi. Onu kullanan uygulama hangi adı verirse versin, ajanın bu anahtarı kullananı bu kişi sayar.",
     keyPersonHintNamed: (name: string) => `Bu anahtarın ait olduğu, Kişiler'deki kişi. Onu kullanan uygulama hangi adı verirse versin, ${name} bu anahtarı kullananı bu kişi sayar.`,
+  },
+  voice: {
+    autoSpeak: "Cevapları otomatik seslendir",
+    autoSpeakHint: "Her cevap bittiğinde kendiliğinden, kendi sesiyle ve evrendeki bedeninden okunur. Kapalıyken her cevabın altındaki tuşla dinleyebilirsin.",
+    listen: "Kendi sesiyle dinle",
+    stopSpeech: "Seslendirmeyi durdur",
+    preparing: "Hazırlanıyor",
+    autoSpeakButton: "Otomatik seslendir",
+    autoSpeakShort: "Sesli yanıt",
+    autoSpeakState: (on: boolean): string => (on ? "Açık: her cevap bitince kendi sesiyle otomatik okunur. Kapatmak için tıkla." : "Kapalı: cevaplar yalnızca yazılı gelir. Her cevabı kendi sesiyle otomatik okutmak için tıkla."),
   },
   media: {
     viewer: "Görsel görüntüleyici",
