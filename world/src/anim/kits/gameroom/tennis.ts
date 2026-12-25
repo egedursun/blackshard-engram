@@ -39,22 +39,22 @@ export const TENNIS = {
   look: 0.7,
   bounce: { own: 0.8, far: 0.75, slow: 0.8, serve: [1, 0.95, 0.8] as [number, number, number] },
   pads: {
-    ready: pad([0.16, 1.04, 0.4], [0.3, 0.8, 0.45], [0, -0.2, 1]),
-    serveReady: pad([0.3, 0.9, 0.26], [0.7, 0.4, 0.3], [-0.2, 0, 1], -0.15),
-    serveBack: pad([0.42, 0.93, 0.18], [0.8, 0.3, 0.1], [-0.3, 0.1, 1], -0.35, 0.01),
-    serve: pad([0.06, 0.98, 0.42], [0.8, 0.15, 0.55], [-0.5, 0.2, 0.85], 0.05, 0.02),
-    serveFollow: pad([-0.05, 1.05, 0.5], [0.6, 0.3, 0.75], [-0.6, 0.3, 0.6], 0.25),
-    fhBack: pad([0.56, 0.9, 0.16], [0.85, 0.25, -0.1], [0, -0.3, 1], -0.4, 0.02),
-    fh: pad([0.42, 1.02, 0.46], [0.75, 0.25, 0.35], [-0.3, -0.1, 1], -0.05, 0.03),
-    fhFollow: pad([0.06, 1.2, 0.52], [0.35, 0.85, 0.2], [-0.6, 0, 0.8], 0.3),
-    bhBack: pad([-0.1, 0.92, 0.28], [-0.6, 0.3, 0.5], [0.3, 0, 1], 0.3, 0.02),
-    bh: pad([-0.06, 0.95, 0.42], [-0.6, 0.35, 0.55], [0.4, 0, 1], 0.05, 0.03),
-    bhFollow: pad([0.24, 1.08, 0.55], [0.15, 0.6, 0.8], [0.3, 0.4, 1], -0.15),
-    flat: pad([0.1, 0.92, 0.4], [0.35, 0.05, 0.9], [0, 1, 0]),
+    ready: pad([0.16, 1.17, 0.44], [0.3, 0.8, 0.45], [0, -0.2, 1]),
+    serveReady: pad([0.3, 1.03, 0.3], [0.7, 0.4, 0.3], [-0.2, 0, 1], -0.15),
+    serveBack: pad([0.42, 1.06, 0.18], [0.8, 0.3, 0.1], [-0.3, 0.1, 1], -0.35, 0.01),
+    serve: pad([0.06, 1.11, 0.42], [0.8, 0.15, 0.55], [-0.5, 0.2, 0.85], 0.05, 0.02),
+    serveFollow: pad([-0.05, 1.18, 0.5], [0.6, 0.3, 0.75], [-0.6, 0.3, 0.6], 0.25),
+    fhBack: pad([0.56, 1.03, 0.16], [0.85, 0.25, -0.1], [0, -0.3, 1], -0.4, 0.02),
+    fh: pad([0.42, 1.15, 0.5], [0.75, 0.25, 0.35], [-0.3, -0.1, 1], -0.05, 0.03),
+    fhFollow: pad([0.06, 1.33, 0.52], [0.35, 0.85, 0.2], [-0.6, 0, 0.8], 0.3),
+    bhBack: pad([-0.1, 1.05, 0.33], [-0.6, 0.3, 0.5], [0.3, 0, 1], 0.3, 0.02),
+    bh: pad([-0.06, 1.08, 0.46], [-0.6, 0.35, 0.55], [0.4, 0, 1], 0.05, 0.03),
+    bhFollow: pad([0.24, 1.21, 0.55], [0.15, 0.6, 0.8], [0.3, 0.4, 1], -0.15),
+    flat: pad([0.1, 1.02, 0.4], [0.35, 0.05, 0.9], [0, 1, 0]),
     carry: pad([0.22, 1.05, 0.32], [0.2, 0.9, 0.3], [0, -0.2, 1]),
   },
   stroke: { back: 0.32, follow: 0.2, settle: 0.6 },
-  hands: { restR: [0.2, 0.86, 0.1] as Vec3, restL: [-0.2, 0.86, 0.1] as Vec3, hold: [-0.02, 0.93, 0.4] as Vec3, ready: [-0.25, 0.94, 0.24] as Vec3, carry: [-0.16, 0.95, 0.3] as Vec3 },
+  hands: { restR: [0.2, 0.86, 0.1] as Vec3, restL: [-0.2, 0.86, 0.1] as Vec3, hold: [-0.02, 1.05, 0.42] as Vec3, ready: [-0.25, 1.04, 0.28] as Vec3, carry: [-0.16, 0.95, 0.3] as Vec3 },
   elbow: { R: [-0.8, -0.6, -0.2] as Vec3, L: [0.6, -1, -0.3] as Vec3 },
   wrist: { R: [0.12, 0, 0.15] as Vec3, L: [0, 0, -0.15] as Vec3 },
   twist: { L: -0.7 },
@@ -68,10 +68,10 @@ export const TENNIS = {
     { t: 5.88, who: 0, kind: "fh" },
   ] as { t: number; who: Side; kind: "serve" | "fh" | "bh" }[],
   toss: { rise: 0.25, release: 0.45, top: 0.62, lift: 0.06, high: 0.1 },
-  long: { flight: 0.62, catch: [-0.15, 1.01, 0.36] as Vec3 },
-  back: { hold: 6.8, low: [-0.15, 0.88, 0.28] as Vec3, release: 7.0, at: [-0.12, 0.95, 0.4] as Vec3, follow: [-0.1, 1.04, 0.5] as Vec3, catch: 7.75 },
-  keep: { drop: 6.25, hits: [6.45, 6.9], catch: 7.35, at: [-0.06, 0.96, 0.4] as Vec3 },
-  solo: { release: 0.3, drop: 0.2, gaps: [0.5, 0.5, 0.6, 0.45, 0.5, 0.7, 0.5, 0.5], wobble: 0.025, catch: [0.0, 0.98, 0.38] as Vec3, rise: 0.4 },
+  long: { flight: 0.62, catch: [-0.15, 1.12, 0.38] as Vec3 },
+  back: { hold: 6.8, low: [-0.15, 0.98, 0.3] as Vec3, release: 7.0, at: [-0.12, 1.05, 0.42] as Vec3, follow: [-0.1, 1.14, 0.52] as Vec3, catch: 7.75 },
+  keep: { drop: 6.25, hits: [6.45, 6.9], catch: 7.35, at: [-0.06, 1.08, 0.42] as Vec3 },
+  solo: { release: 0.3, drop: 0.2, gaps: [0.5, 0.5, 0.6, 0.45, 0.5, 0.7, 0.5, 0.5], wobble: 0.025, catch: [0.0, 1.1, 0.4] as Vec3, rise: 0.4 },
 };
 
 const C = TENNIS;
@@ -160,7 +160,7 @@ function leftList(side: Side, cycle: number): Key<Vec3>[] {
       const K = C.keep;
       const over = add(C.pads.flat.c, [0, C.face + 0.196 - C.palm, 0]);
       const caught = C.rally[5].t + C.long.flight;
-      out.push({ t: caught - 0.4, v: H.ready }, { t: caught, v: C.long.catch }, { t: caught + 0.12, v: C.long.catch }, { t: K.drop - 0.15, v: over }, { t: K.drop, v: over }, { t: K.drop + 0.35, v: [-0.12, 1.0, 0.34] }, { t: K.catch, v: K.at }, { t: K.catch + 0.45, v: H.hold }, { t: D, v: H.hold });
+      out.push({ t: caught - 0.4, v: H.ready }, { t: caught, v: C.long.catch }, { t: caught + 0.12, v: C.long.catch }, { t: K.drop - 0.15, v: over }, { t: K.drop, v: over }, { t: K.drop + 0.35, v: [-0.12, 1.1, 0.36] }, { t: K.catch, v: K.at }, { t: K.catch + 0.45, v: H.hold }, { t: D, v: H.hold });
     }
     return out;
   }
