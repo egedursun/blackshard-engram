@@ -75,7 +75,7 @@ mod integration {
         assert!(ok, "{text}");
         let run_id = crate::agent::subagents::of_session(&d.data.conn().unwrap(), &d.session).unwrap()[0].run_id.clone();
         assert!(d.call("agent_message", json!({ "run_id": "yok", "index": 0, "message": "x" })).await.1.contains("No helpers"));
-        assert!(d.call("agent_message", json!({ "run_id": run_id, "index": 3, "message": "x" })).await.1.contains("index must be"));
+        assert!(d.call("agent_message", json!({ "run_id": run_id, "index": 3, "message": "x" })).await.1.contains("index is one of the helpers"));
         let (ok, said) = d.call("agent_message", json!({ "run_id": run_id, "index": 0, "message": "   " })).await;
         assert!(!ok && said == crate::t!("core.subagents.empty_message"), "{said}");
         let (ok, said) = d.call("agent_message", json!({ "run_id": run_id, "index": 0, "message": "En yükseğini de söyle" })).await;

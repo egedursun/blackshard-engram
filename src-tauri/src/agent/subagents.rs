@@ -44,7 +44,7 @@ pub fn tools() -> Vec<Tool> {
     vec![
         Tool::new(
             RUN,
-            "Works on several independent parts of a bigger job at the same time. Each part is done by a helper that is you, with your memory and tools, starting fresh without this conversation, and that reports back what it found or did. Use it when the parts don't depend on each other and each needs real work, such as searching many memories, documents or web pages, or preparing several pieces at once; do small or connected steps yourself. By default the helpers work in the background: you can keep talking, and their reports arrive in this conversation when they finish. Call agent_wait if you need the reports before you answer, or set background to false to wait for them right away.",
+            "Works on several independent parts of a bigger job at the same time. Each part is done by a helper that is you, with your memory and tools, starting fresh without this conversation, and that reports back what it found or did. By default the helpers work in the background: the conversation goes on, and their reports arrive in this conversation when they finish. agent_wait returns the reports in the current turn; with background false this call itself waits for them.",
             schema(json!({ "type": "object", "properties": {
                 "tasks": { "type": "array", "minItems": 1, "maxItems": MAX_HELPERS, "items": { "type": "object", "properties": {
                     "title": { "type": "string", "description": "A short name for this part." },
@@ -81,7 +81,7 @@ pub fn tools() -> Vec<Tool> {
             schema(json!({ "type": "object", "properties": {
                 "run_id": { "type": "string" },
                 "index": { "type": "integer", "description": "Which helper, from 0." },
-                "message": { "type": "string", "description": "What you want to tell it, with everything it needs to act on it." }
+                "message": { "type": "string", "description": "The message for it, with everything it needs to act on it." }
             }, "required": ["run_id", "index", "message"] })),
         )
         .with_title(crate::t!("core.subagents.tools.message"))
@@ -109,9 +109,9 @@ pub fn tools() -> Vec<Tool> {
         .with_annotations(annotations(true)),
         Tool::new(
             PARENT,
-            "Sends a short message to the agent that started you, while you keep working: a finding it needs now, a question you can settle without it, or how far you are. It reads it in its turn, or in its next one if it is busy. Your report still comes at the end as usual; don't use this for the report itself.",
+            "Sends a short message to the agent that started you while you keep working: a finding it needs now, a question that does not block you, or how far you are. It reads it in its turn, or in its next one if it is busy. Your report at the end is separate from these messages.",
             schema(json!({ "type": "object", "properties": {
-                "message": { "type": "string", "description": "What it should know, complete on its own." }
+                "message": { "type": "string", "description": "The message, complete on its own." }
             }, "required": ["message"] })),
         )
         .with_title(crate::t!("core.subagents.tools.parent"))
@@ -266,7 +266,7 @@ async fn to_parent<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, args: &Val
             tauri::async_runtime::spawn(async move { deliver_messages(app, data, session).await });
         }
     }
-    CallToolResult::success(vec![Content::text(json!({ "sent": true, "note": "The agent that started you gets this in its turn. Keep working on your part; your report still comes at the end." }).to_string())])
+    CallToolResult::success(vec![Content::text(json!({ "sent": true, "note": "The agent that started you gets this in its turn. Your report at the end is separate." }).to_string())])
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -857,7 +857,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
             let run_id = args.get("run_id").and_then(Value::as_str).unwrap_or("").trim().to_string();
             let Some(views) = owned(&run_id) else { return fail(format!("No helpers with run_id {run_id} in this conversation.")) };
             let Some(index) = args.get("index").and_then(Value::as_u64).map(|i| i as usize).filter(|i| views.iter().any(|h| h.index == *i)) else {
-                return fail(format!("index must be one of the helpers of this run, from 0 to {}.", views.len().saturating_sub(1)));
+                return fail(format!("index is one of the helpers of this run, from 0 to {}.", views.len().saturating_sub(1)));
             };
             let text = args.get("message").and_then(Value::as_str).unwrap_or("");
             let made = crate::tools::hook::origin(ctx.data, ctx.caller);
@@ -920,7 +920,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
                 })
                 .collect();
             if details.is_empty() {
-                return fail(format!("index must be one of the helpers of this run, from 0 to {}.", views.len().saturating_sub(1)));
+                return fail(format!("index is one of the helpers of this run, from 0 to {}.", views.len().saturating_sub(1)));
             }
             let told = ctx.data.conn().ok().and_then(|c| messages_of_run(&c, &run_id, true).ok()).unwrap_or_default();
             let messages: Vec<Value> = told.iter().map(|m| json!({ "index": m.index, "title": m.title, "message": m.text, "at": crate::chat::iso_time(m.created_at) })).collect();
@@ -984,7 +984,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
                 });
                 let helpers: Vec<Value> = titles.iter().enumerate().map(|(i, t)| json!({ "index": i, "title": t })).collect();
                 return CallToolResult::success(vec![Content::text(
-                    json!({ "run_id": run_id, "background": true, "helpers": helpers, "note": "The helpers are working in the background. Tell the person, in your own words, that they've started; their reports will arrive in this conversation when they finish. If you need the reports before you answer, call agent_wait." }).to_string(),
+                    json!({ "run_id": run_id, "background": true, "helpers": helpers, "note": "The helpers are working in the background; their reports arrive in this conversation when they finish. agent_wait returns them in the current turn." }).to_string(),
                 )]);
             }
             let outcomes = tokio::select! {

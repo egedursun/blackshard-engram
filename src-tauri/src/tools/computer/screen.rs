@@ -160,7 +160,7 @@ struct Shot {
 fn capture(region: Option<[i64; 4]>) -> Result<Shot, String> {
     if !permission::screen() {
         permission::request_screen();
-        return Err("BlackShard is not allowed to see the screen yet. Ask the person to allow it under System Settings → Privacy & Security → Screen Recording, then try again.".into());
+        return Err("BlackShard is not allowed to see the screen yet. The person allows it under System Settings → Privacy & Security → Screen Recording; after that, the screen works.".into());
     }
     let (monitor, geometry) = primary()?;
     let raw: RgbaImage = monitor.capture_image().map_err(|e| format!("The screen can't be captured: {e}"))?;
@@ -258,7 +258,7 @@ fn with_modifiers(enigo: &mut Enigo, modifiers: &[Key], act: impl FnOnce(&mut En
 fn act(action: &str, args: &Value, geometry: Geometry) -> Result<Option<(i64, i64)>, String> {
     if !permission::input() {
         let _ = Enigo::new(&enigo::Settings { open_prompt_to_get_permissions: true, ..Default::default() });
-        return Err("BlackShard is not allowed to control the mouse and keyboard yet. Ask the person to allow it under System Settings → Privacy & Security → Accessibility, then try again.".into());
+        return Err("BlackShard is not allowed to control the mouse and keyboard yet. The person allows it under System Settings → Privacy & Security → Accessibility; after that, the mouse and keyboard work.".into());
     }
     let mut enigo = Enigo::new(&enigo::Settings::default()).map_err(|e| format!("The mouse and keyboard can't be used: {e}"))?;
     let modifiers = match action {
@@ -401,7 +401,7 @@ fn target_app(action: &str, args: &Value) -> Option<String> {
 pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, settings: &Settings, args: &Value) -> CallToolResult {
     let action = args.get("action").and_then(Value::as_str).unwrap_or("").to_string();
     if !ACTIONS.contains(&action.as_str()) {
-        return fail(format!("action must be one of: {}.", ACTIONS.join(", ")));
+        return fail(format!("action is one of: {}.", ACTIONS.join(", ")));
     }
     if settings.mode != Mode::Full {
         if let Err(e) = ctx.permit(Scope::Screen, NAME, &action, None).await {
@@ -415,7 +415,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, settings: &Settings, args
         if let Some(app_name) = app_name {
             let apps = super::rules::apps(ctx.data).unwrap_or_default();
             if super::rules::blocked(&apps, &app_name) {
-                return fail(format!("{app_name} is on the person's blocked list for screen control, so you can't use it. Tell them what to do there themselves, or ask them to allow it in the settings."));
+                return fail(format!("{app_name} is on the person's blocked list for screen control, so the screen tool doesn't act on it. The person unblocks apps in the settings."));
             }
             if settings.mode != Mode::Full {
                 if let Err(e) = ctx.permit(Scope::App, NAME, &app_name, None).await {
