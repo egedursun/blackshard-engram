@@ -1204,9 +1204,10 @@ mod tests {
             stage_everything(&data);
             job_with(&data, |j| j.retagged = true);
             let published: Arc<Mutex<Vec<bool>>> = Arc::default();
-            let (seen, watched) = (Arc::clone(&published), Arc::clone(&data));
+            let (seen, watched) = (Arc::clone(&published), Arc::downgrade(&data));
             let (failing, _) = gateway_with(move |_| {
-                let conn = watched.conn().unwrap();
+                let data = watched.upgrade()?;
+                let conn = data.conn().unwrap();
                 let cards = crate::specters::load(&conn).unwrap().specters.iter().all(|s| store::specter_card(&conn, s).unwrap().is_some());
                 crate::state::lock(&seen).push(cards && store::job(&conn).unwrap().is_none() && store::meta(&conn).unwrap().is_some());
                 None

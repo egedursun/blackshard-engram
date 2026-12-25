@@ -1410,6 +1410,7 @@ S(('127.0.0.1', port), H).serve_forever()
             crate::chat::save_settings(&data, settings).unwrap();
             let ready = list().await;
             assert!(ready.get("blocker").is_none(), "{ready}");
+            drop(data);
         }
 
         #[tokio::test(flavor = "multi_thread")]
@@ -1461,6 +1462,7 @@ S(('127.0.0.1', port), H).serve_forever()
             let answer = ask(json!({ "max_turns": 3, "query_count": 2, "retrieval_size": 4, "association": false, "association_size": 1, "context_tokens": 300_000, "specter": "" })).await.unwrap();
             assert_ne!(answer.status(), 400, "valid settings pass and the request goes on to the model");
             assert_eq!(crate::chat::load_settings(&data).unwrap(), saved, "the saved chat settings stay exactly as they were");
+            drop(data);
         }
 
         #[cfg(unix)]
