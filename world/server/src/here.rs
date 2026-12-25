@@ -13,6 +13,7 @@ pub enum Doing {
     Walking { to: Option<Point> },
     Life(&'static str),
     Eating(&'static str),
+    Drinking(&'static str, &'static str),
     Sitting,
     Using,
     Cryo,
@@ -182,6 +183,10 @@ fn doing_line(seen: &Seen, lang: Lang) -> String {
                 }
                 None => w(lang, HereWords::Standing).to_string(),
             },
+        },
+        Doing::Drinking(kind, id) => match crate::text::here::doing_named(kind, id) {
+            Some(d) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick((d.0.as_str(), d.1.as_str())))]),
+            None => w(lang, HereWords::Standing).to_string(),
         },
         Doing::Life(kind) => match doing(kind) {
             Some(d) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick(d))]),
@@ -691,6 +696,18 @@ mod tests {
                 drunk: 0,
                 books: Vec::new(),
             });
+        }
+        for c in crate::choices::CHOICES.iter().filter(|c| crate::text::here::DOING_NAMED.iter().any(|(k, _, _)| *k == c.kind)) {
+            for v in crate::choices::ids(c.kind) {
+                all.push(Seen {
+                    at: Point { x: 6.0, y: 22.7 },
+                    doing: Doing::Drinking(c.kind, v),
+                    item: None,
+                    robots: Vec::new(),
+                    drunk: 0,
+                    books: Vec::new(),
+                });
+            }
         }
         all.push(Seen { books: shelf(), ..bedroom() });
         let sober = all.len();

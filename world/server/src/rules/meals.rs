@@ -232,7 +232,11 @@ pub fn meal_of(id: &str) -> Option<&'static Meal> {
 }
 
 pub fn ids() -> Vec<&'static str> {
-    MEALS.iter().map(|m| m.id).collect()
+    served().map(|m| m.id).collect()
+}
+
+pub fn routed_ids() -> Vec<&'static str> {
+    ROUTES.iter().map(|(m, _)| *m).collect()
 }
 
 pub fn routed(id: &str) -> Option<&'static str> {
@@ -244,7 +248,7 @@ pub fn served() -> impl Iterator<Item = &'static Meal> {
 }
 
 pub fn item(id: &str) -> Option<&'static str> {
-    meal_of(id).map(|_| ITEM)
+    meal_of(id).filter(|m| routed(m.id).is_none()).map(|_| ITEM)
 }
 
 pub fn weight(id: &str) -> u64 {
@@ -380,6 +384,15 @@ mod tests {
         assert_eq!(served().count(), MEALS.len() - ROUTES.len());
         assert!(served().all(|m| item(m.id) == Some(ITEM)));
         assert!((0..24).all(|h| !fits("ice_cream", h)));
+        assert!(!ids().contains(&"ice_cream") && routed_ids() == ["ice_cream"]);
+        assert_eq!(item("ice_cream"), None);
+        let (kind, variant) = crate::choices::routed("eat", "ice_cream").unwrap();
+        assert_eq!((kind.name, variant), ("ice_cream", None));
+        let (kind, variant) = crate::choices::routed("eat", "ramen").unwrap();
+        assert_eq!((kind.name, variant), ("eat", Some("ramen")));
+        assert!(crate::choices::accepted("eat").contains(&"ice_cream"));
+        assert_eq!(crate::choices::accepted("eat").len(), MEALS.len());
+        assert_eq!(crate::choices::routed_ask("eat", &json!({ "type": "eat", "meal": "dondurma" })).err(), Some(crate::text::Code::LiveBadInput));
     }
 
     #[test]
