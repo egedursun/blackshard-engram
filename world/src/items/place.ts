@@ -100,6 +100,7 @@ function nearestStandFront(box: Box): Pair {
 }
 
 export function obstacleYaw(o: HouseObstacle, front: Front = "none"): number {
+  if (o.face) return yawOf(SIDE_DIR[o.face][0], SIDE_DIR[o.face][1]);
   if (front === "none") return 0;
   const dir = front === "wall" ? nearestWallFront(o.box) : front === "stand" ? nearestStandFront(o.box) : SIDE_DIR[front];
   return yawOf(dir[0], dir[1]);

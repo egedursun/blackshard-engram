@@ -5,7 +5,7 @@ export type ViewMode = "room" | "desk" | "close" | "follow" | "behind" | "side" 
 
 const VIEWS: ViewMode[] = ["room", "desk", "close", "follow", "behind", "side", "parked", "house", "portrait"];
 
-export type Focus = { kind: "room" | "item" | "corridor" | "area"; id: string };
+export type Focus = { kind: "room" | "item" | "corridor" | "area" | "venue" | "station"; id: string };
 
 export type ViewOptions = {
   frozenAt: number | null;
@@ -60,7 +60,7 @@ export function parseActor(raw: string | null): { x: number; y: number } | null 
 
 export function parseFocus(raw: string | null): Focus | null {
   if (!raw) return null;
-  const m = /^(room|item|corridor|area):([\p{L}\p{N}_. #,-]+)$/u.exec(raw);
+  const m = /^(room|item|corridor|area|venue|station):([\p{L}\p{N}_. #,-]+)$/u.exec(raw);
   return m ? { kind: m[1] as Focus["kind"], id: m[2] } : null;
 }
 

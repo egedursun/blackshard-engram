@@ -11,7 +11,10 @@ import { LAMP, buildTypewriter, lampPool } from "./items/typewriter";
 import { forwardOf, rightOf, room, typewriter, typewriters } from "./layout";
 import { buildBuilding, corridorBoxes } from "./scene/building";
 import { SITE_FLOOR, siteBox } from "./scene/exterior";
-import { FOLLOW_HEIGHT, FOLLOW_EASE, FOLLOW_WIDTH, attachControls, blendToHouse, fitBox, groundTarget, type Controls } from "./scene/camera";
+import { FOLLOW_HEIGHT, FOLLOW_EASE, FOLLOW_WIDTH, attachControls, blendToZone, fitBox, groundTarget, type Controls } from "./scene/camera";
+import { buildStation } from "./station/scene";
+import { mapBox, onStation, station, venueAt } from "./station/layout";
+import { STATION } from "./station/rules";
 import { DETAIL, buildBatches, setGlow } from "./scene/instancer";
 import { Daylight, lightOf } from "./scene/daylight";
 import { buildPools, lampSpots } from "./scene/pools";
@@ -90,6 +93,8 @@ const quality = qualityFrom(window.location.search, detectQuality());
 const stage = buildStage(canvas, quality);
 const building = buildBuilding({ reducedMotion: opts.reducedMotion, quality });
 stage.scene.add(building.group);
+const stationScene = buildStation({ reducedMotion: opts.reducedMotion });
+stage.scene.add(stationScene.group);
 
 const placed = placements();
 const bodyNow = () => opts.body ?? character.get();
@@ -261,15 +266,23 @@ const sideDir = new THREE.Vector3(right.x, 0.12, right.y).normalize();
 const target = new THREE.Vector3();
 const charPos = new THREE.Vector3();
 
-const hull = siteBox();
-const houseView = () => fitBox(hull, stage.aspect(), undefined, undefined, SITE_FLOOR);
+const site = siteBox();
+const hull = mapBox();
+const houseView = () => fitBox(site, stage.aspect(), undefined, undefined, SITE_FLOOR);
+const mapView = () => fitBox(hull, stage.aspect(), STATION.view.mapTop, undefined, SITE_FLOOR);
+let leadAt: { x: number; y: number } | null = null;
+const zoneView = () => {
+  if (!leadAt || !onStation(leadAt.x, leadAt.y)) return houseView();
+  const v = venueAt(leadAt.x, leadAt.y);
+  return v ? fitBox(v.box, stage.aspect(), STATION.view.venueTop, 1.04) : mapView();
+};
 const first = opts.actor ?? evaluate(opts.frozenAt ?? 0, { reducedMotion: opts.reducedMotion });
 const controls: Controls = { view: { target: groundTarget(new THREE.Vector3(first.x, 0, first.y), FOLLOW_HEIGHT), width: FOLLOW_WIDTH }, follow: true, dispose: () => {} };
 attachControls(
   canvas,
   controls,
   {
-    max: () => houseView().width,
+    max: () => mapView().width,
     aspect: () => stage.aspect(),
     clamp: (v) => {
       v.x = Math.min(Math.max(v.x, hull[0]), hull[2]);
@@ -282,6 +295,15 @@ attachControls(
 function focusView(f: Focus): { target: THREE.Vector3; width: number } | null {
   const aspect = stage.aspect();
   if (f.kind === "room" && house.rooms[f.id]) return fitBox(roomBox(f.id), aspect, 2.2, 1.06);
+  if (f.kind === "venue") {
+    const v = station.venues.find((x) => x.id === f.id);
+    return v ? fitBox(v.box, aspect, STATION.view.venueTop, 1.04) : null;
+  }
+  if (f.kind === "station") {
+    if (f.id === "map") return mapView();
+    const b = station.bands.find((x) => x.id === f.id);
+    return b ? fitBox(b.box, aspect, STATION.view.top, 1.04) : null;
+  }
   if (f.kind === "corridor") {
     const m = /^([12])([we]?)$/.exec(f.id);
     const b = m ? corridorBoxes()[Number(m[1]) - 1] : undefined;
@@ -324,7 +346,7 @@ listenInset(document, inset);
 const followFrame = (dt: number) => {
   const right = stepInset(inset, dt, opts.reducedMotion);
   const width = controls.view.width;
-  stage.frameWidth(insetTarget(blendToHouse(controls.view, houseView()), width, canvas.clientWidth || window.innerWidth, right), width);
+  stage.frameWidth(insetTarget(blendToZone(controls.view, zoneView(), mapView()), width, canvas.clientWidth || window.innerWidth, right), width);
 };
 const deltas: number[] = [];
 const audio = worldAudio();
@@ -401,7 +423,9 @@ function render(): void {
     const lead = frames.get(FEED.agent) ?? null;
     const animTime = opts.reducedMotion ? 0 : time;
     building.update(animTime, dt, [...frames.values()].map((f) => ({ x: f.x, y: f.y })));
+    stationScene.update(animTime, dt, [...frames.values()].map((f) => ({ x: f.x, y: f.y })));
     items.update(animTime);
+    leadAt = lead ? { x: lead.x, y: lead.y } : null;
     if (lead) updateGhosts(lead.x, lead.y, time, lead);
     if (focused) stage.frameWidth(focused.target, focused.width);
     else {
@@ -417,7 +441,7 @@ function render(): void {
     screen.set(director.show(lead?.items ?? null, time, tvLang, null) ?? tvStill);
     stepScreen(time);
     const ghostKey = [...ghosts.keys()].join(",");
-    const moved = stillness.step(stage.camera, [...world.watched(), ...boardWatch], [building, items, screen]) || ghostKey !== seenGhosts || !warmed || (warm?.primer.loaded ?? false) || lit || daylight.busy;
+    const moved = stillness.step(stage.camera, [...world.watched(), ...boardWatch], [building, stationScene, items, screen]) || ghostKey !== seenGhosts || !warmed || (warm?.primer.loaded ?? false) || lit || daylight.busy;
     seenGhosts = ghostKey;
     if (!moved && loop.idling) {
       frameCount(lead?.phase ?? "idle", frames, false);
@@ -450,6 +474,7 @@ function render(): void {
     lamps.follow([...world.lives.values()].map((l) => anchorOf(l.root)));
     const lead = frames.get(demo.cast[0].name);
     building.update(opts.reducedMotion ? 0 : time, opts.frozenAt === null ? dt : 1, [...frames.values()].map((f) => ({ x: f.x, y: f.y })));
+    stationScene.update(opts.reducedMotion ? 0 : time, opts.frozenAt === null ? dt : 1, [...frames.values()].map((f) => ({ x: f.x, y: f.y })));
     items.update(opts.reducedMotion ? 0 : time);
     if (lead) updateGhosts(lead.x, lead.y, time, lead);
     const v = opts.view === "house" ? houseView() : opts.view === "portrait" && lead ? fitBox([lead.x - PORTRAIT, lead.y - PORTRAIT, lead.x + PORTRAIT, lead.y + PORTRAIT], stage.aspect(), PORTRAIT_TOP, 1.02) : focused ?? fitBox(demo.focus, stage.aspect(), demo.top, 1.04);
@@ -473,6 +498,8 @@ function render(): void {
   lamps.follow([anchorOf(active.group)]);
   const animTime = opts.reducedMotion ? 0 : time;
   building.update(animTime, opts.frozenAt === null ? dt : 1, [{ x: state.x, y: state.y }]);
+  stationScene.update(animTime, opts.frozenAt === null ? dt : 1, [{ x: state.x, y: state.y }]);
+  leadAt = { x: state.x, y: state.y };
   items.update(animTime);
   updateGhosts(state.x, state.y, time);
 

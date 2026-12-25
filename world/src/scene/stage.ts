@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { room } from "../layout";
-import { ISO } from "./camera";
+import { CAMERA_DISTANCE, ISO } from "./camera";
 import { useSmoothShadows } from "./shadows";
 import { spaceBackground } from "./stars";
 import type { LightState } from "./daylight";
@@ -127,7 +127,7 @@ export function buildStage(canvas: HTMLCanvasElement, quality: Quality = QUALITY
       sc.updateProjectionMatrix();
     }
   };
-  const frame = (target: THREE.Vector3, viewHeight: number, direction: THREE.Vector3 = ISO_DIRECTION, distance = 60) => {
+  const frame = (target: THREE.Vector3, viewHeight: number, direction: THREE.Vector3 = ISO_DIRECTION, distance = CAMERA_DISTANCE) => {
     if (viewHeight !== viewH) {
       viewH = viewHeight;
       resize();

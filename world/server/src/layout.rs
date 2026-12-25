@@ -8,6 +8,7 @@ use crate::protocol::Point;
 use crate::rules::RULES;
 
 pub const SOURCE: &str = include_str!("../../layout/ev-yerlesimi.json");
+pub const STATION_SOURCE: &str = include_str!("../../layout/istasyon.json");
 
 pub type Rect = [f64; 4];
 
@@ -83,12 +84,57 @@ pub struct Raw {
     pub grid: f64,
 }
 
+#[derive(Clone, Debug, Deserialize)]
+pub struct StationWall {
+    #[serde(rename = "box")]
+    pub rect: Rect,
+    pub kind: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Venue {
+    pub id: String,
+    pub kind: String,
+    #[serde(rename = "box")]
+    pub rect: Rect,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Band {
+    pub id: String,
+    #[serde(rename = "box")]
+    pub rect: Rect,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Airlock {
+    pub door: Rect,
+    pub bridge: Rect,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Station {
+    pub path_w: f64,
+    pub deck: Vec<Rect>,
+    pub airlock: Airlock,
+    pub venues: Vec<Venue>,
+    pub bands: Vec<Band>,
+    pub walls: Vec<StationWall>,
+    pub obstacles: Vec<Obstacle>,
+    pub items: Vec<Item>,
+}
+
 pub struct House {
     pub raw: Raw,
+    pub station: Station,
     pub grid: Grid,
     pub doors: Vec<(Point, Point)>,
     pub windows: Vec<(Point, Point)>,
     pub stands: Vec<Point>,
+}
+
+fn inside(p: Point, r: Rect) -> bool {
+    p.x >= r[0] && p.x <= r[2] && p.y >= r[1] && p.y <= r[3]
 }
 
 pub fn point(p: [f64; 2]) -> Point {
@@ -96,6 +142,10 @@ pub fn point(p: [f64; 2]) -> Point {
 }
 
 pub fn parse(text: &str) -> Result<Raw, String> {
+    serde_json::from_str(text).map_err(|e| e.to_string())
+}
+
+pub fn parse_station(text: &str) -> Result<Station, String> {
     serde_json::from_str(text).map_err(|e| e.to_string())
 }
 
@@ -128,10 +178,13 @@ fn window_segment(b: Rect, w: &Window) -> Option<(Point, Point)> {
     })
 }
 
-pub fn build(raw: Raw) -> House {
+pub fn build(raw: Raw, station: Station) -> House {
     let mut blockers: Vec<Rect> = raw.walls.iter().map(|w| w.rect).collect();
     blockers.extend(raw.items.iter().map(|i| i.rect));
     blockers.extend(raw.obstacles.iter().map(|o| o.rect));
+    blockers.extend(station.walls.iter().map(|w| w.rect));
+    blockers.extend(station.items.iter().map(|i| i.rect));
+    blockers.extend(station.obstacles.iter().map(|o| o.rect));
     let grid = Grid::new(&blockers, RULES.actor_radius_mm as f64 / 1000.0, RULES.grid_mm as f64 / 1000.0);
     let doors = raw.doors.iter().filter_map(|d| door_segment(&raw.rooms, d)).collect();
     let outer = bounds(&raw.walls);
@@ -140,6 +193,7 @@ pub fn build(raw: Raw) -> House {
     stands.extend(raw.items.iter().filter_map(|i| i.alt.as_ref().map(|a| point(a.stand))));
     House {
         raw,
+        station,
         grid,
         doors,
         windows,
@@ -149,7 +203,12 @@ pub fn build(raw: Raw) -> House {
 
 pub fn house() -> &'static House {
     static HOUSE: OnceLock<House> = OnceLock::new();
-    HOUSE.get_or_init(|| build(parse(SOURCE).unwrap_or_else(|e| panic!("ev-yerlesimi.json: {e}"))))
+    HOUSE.get_or_init(|| {
+        build(
+            parse(SOURCE).unwrap_or_else(|e| panic!("ev-yerlesimi.json: {e}")),
+            parse_station(STATION_SOURCE).unwrap_or_else(|e| panic!("istasyon.json: {e}")),
+        )
+    })
 }
 
 impl House {
@@ -159,5 +218,13 @@ impl House {
 
     pub fn item(&self, id: &str) -> Option<&Item> {
         self.raw.items.iter().find(|i| i.id == id)
+    }
+
+    pub fn venue_at(&self, p: Point) -> Option<&Venue> {
+        self.station.venues.iter().find(|v| inside(p, v.rect))
+    }
+
+    pub fn on_station(&self, p: Point) -> bool {
+        self.station.deck.iter().chain(std::iter::once(&self.station.airlock.bridge)).any(|r| inside(p, *r))
     }
 }

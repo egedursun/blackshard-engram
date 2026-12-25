@@ -3,7 +3,7 @@ use crate::life::{NoteLines, EXERCISE, EXERCISES, LEISURE, LIFE, NAP};
 use crate::path::distance;
 use crate::protocol::{CalendarView, Point};
 use crate::rules::{Rules, NAP_SEATS};
-use crate::text::here::{doing, drunk_words, here_words, item_name, room, HereWords, CORRIDOR};
+use crate::text::here::{doing, drunk_words, here_words, item_name, room, HereWords, CORRIDOR, STATION};
 use crate::text::{fill, Lang};
 use crate::wardrobe::{describe, Look};
 
@@ -54,7 +54,8 @@ pub fn region(p: Point) -> &'static str {
             p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h
         })
         .map(|n| n.as_str())
-        .unwrap_or(CORRIDOR)
+        .or_else(|| house().venue_at(p).map(|v| v.id.as_str()))
+        .unwrap_or(if house().on_station(p) { STATION } else { CORRIDOR })
 }
 
 pub fn to_rect(p: Point, r: Rect) -> f64 {

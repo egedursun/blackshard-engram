@@ -814,7 +814,7 @@ fn a_found_path_is_smoothed_to_points_in_sight_of_each_other_with_no_corner_left
 #[tokio::test(flavor = "multi_thread")]
 async fn the_path_grid_is_built_once_and_every_world_walks_on_the_same_one() {
     let built = Instant::now();
-    let fresh = crate::layout::build(crate::layout::parse(crate::layout::SOURCE).unwrap());
+    let fresh = crate::layout::build(crate::layout::parse(crate::layout::SOURCE).unwrap(), crate::layout::parse_station(crate::layout::STATION_SOURCE).unwrap());
     let build = built.elapsed();
     let one = start().await;
     let two = start().await;

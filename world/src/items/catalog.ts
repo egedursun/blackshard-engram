@@ -11,11 +11,14 @@ import * as priv from "./private";
 import * as robots from "./robots";
 import * as salon from "./salon";
 import type { Extra, ModelSpec, Placement } from "./spec";
+import type { HouseObstacle } from "../house";
 import * as terrace from "./terrace";
 import * as tv from "./tv";
 import * as workshop from "./workshop";
+import * as stationItems from "../station/items";
+import { station, venueWalls } from "../station/layout";
 
-const groups = [workshop, library, command, salon, priv, robots, muster, corridor, tv, terrace, bar];
+const groups = [workshop, library, command, salon, priv, robots, muster, corridor, tv, terrace, bar, stationItems];
 
 export const ITEM_MODELS: Record<string, ModelSpec> = Object.assign({}, ...groups.map((g) => g.ITEMS));
 export const DECOR_MODELS: Record<string, ModelSpec> = Object.assign({}, ...groups.map((g) => g.DECOR));
@@ -61,8 +64,25 @@ export function decorPlacements(): Placement[] {
   return out;
 }
 
+export const STATION_HEDGE = "istasyon citi";
+
+export function stationObstacles(): HouseObstacle[] {
+  const hedges = venueWalls().map((w): HouseObstacle => ({ name: STATION_HEDGE, box: w.box, face: w.box[2] - w.box[0] >= w.box[3] - w.box[1] ? "south" : "east" }));
+  return [...station.obstacles, ...hedges];
+}
+
+export function stationPlacements(): Placement[] {
+  const seen = new Map<string, number>();
+  const base = house.obstacles.length;
+  return stationObstacles().map((o, k) => {
+    const n = seen.get(o.name) ?? 0;
+    seen.set(o.name, n + 1);
+    return placeObstacle(o, decorSpec(o.name), base + k, n);
+  });
+}
+
 export function placements(): Placement[] {
-  return [...itemPlacements(), ...decorPlacements()];
+  return [...itemPlacements(), ...decorPlacements(), ...stationPlacements()];
 }
 
 export function specOf(p: Placement): ModelSpec {

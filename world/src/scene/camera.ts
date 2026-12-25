@@ -15,6 +15,7 @@ export const WALL_TOP = 3.0;
 export const KEY_PAN = 0.12;
 export const KEY_ZOOM = 1.25;
 export const KEY_FOLLOW = ["f", "F"];
+export const CAMERA_DISTANCE = 180;
 
 export type View = { target: THREE.Vector3; width: number };
 
@@ -64,6 +65,13 @@ export function zoomAt(view: View, ndcX: number, ndcY: number, aspect: number, n
   const dx = (ndcX * view.width) / 2;
   const dy = (ndcY * view.width) / aspect / 2;
   return { target: view.target.clone().add(screenToGround(dx * (1 - k), dy * (1 - k))), width: nextWidth };
+}
+
+export function blendToZone(view: View, zone: View, map: View): THREE.Vector3 {
+  const near = blendToHouse(view, zone);
+  const span = map.width - zone.width;
+  const f = span <= 0 ? 0 : Math.min(Math.max((view.width - zone.width) / span, 0), 1);
+  return near.lerp(map.target, f * f * (3 - 2 * f));
 }
 
 export function blendToHouse(view: View, house: View): THREE.Vector3 {
