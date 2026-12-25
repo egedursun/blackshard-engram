@@ -5,6 +5,7 @@ import { buildLive } from "../../src/fx/live";
 import { BEARD_STYLES, HAIR_STYLES, OUTFITS, armBulk, bellyOf, lookFor, proportionsFor, type BodyType, type Build, type Look } from "../../src/character/outfit";
 import { bend, fitFor, holdFace, holdSeed, legSeed, type Bend, type Hold } from "../../src/anim/fit";
 import { fk } from "../../src/anim/ik";
+import { FOLD } from "../../src/character/rig";
 import { clonePose } from "../../src/anim/frame";
 import type { Channels, Table } from "../../src/anim/bake";
 import type { Pose } from "../../src/character/pose";
@@ -467,6 +468,71 @@ function swingFor(ctx: Ctx, i: number, p: Params, v: Variant, steps: number[], p
 }
 
 function bakeDrapes(m: MoveDef, ctx: Ctx, P: Params[], log: (s: string) => void): void {
+  swingDrapes(m, ctx, P, log);
+  limitDrapes(m, ctx, P, log);
+}
+
+function limitDrapes(m: MoveDef, ctx: Ctx, P: Params[], log: (s: string) => void): void {
+  const n = P.length;
+  const step = (m.loop / n) * FOLD.rate + 1e-9;
+  const looks = drapeLooks(ctx.body, ctx.build);
+  if (!looks.some((v) => P.some((p) => p.drape[v.key]))) return;
+  const base = Array.from({ length: n }, (_, i) => wasFor(ctx, i, P[i]));
+  const was = ctx.copies.map((_, k) => base.map((b) => b[k]));
+  const values = grid(SOLVE.swing, SOLVE.swingStep);
+  for (const v of looks) {
+    const now = P.map((p) => p.drape[v.key] ?? 0);
+    if (!now.some((x) => x)) continue;
+    let fast = false;
+    for (let i = 0; i < n; i++) if (Math.abs(now[i] - now[(i + n - 1) % n]) > step) fast = true;
+    if (!fast) continue;
+    const variant: Variant = { look: v.look, key: `bake:${ctx.body}:${v.key}:${ctx.build}`, was, name: v.key };
+    const reach = Math.ceil(SOLVE.swing / step) + 1;
+    const active = new Array(n).fill(false);
+    for (let i = 0; i < n; i++) if (now[i]) for (let d = -reach; d <= reach; d++) active[(((i + d) % n) + n) % n] = true;
+    const cost = (i: number, t: number) => evalAt(ctx, i, { ...P[i], drape: { ...P[i].drape, [v.key]: t } }, null, true, variant) + SOLVE.mag * Math.abs(t);
+    const C = Array.from({ length: n }, (_, i) => (active[i] ? values.map((t) => cost(i, t)) : values.map((t) => (t ? Infinity : 0))));
+    const start = active.findIndex((a) => !a);
+    const order = start < 0 ? Array.from({ length: n }, (_, i) => i) : Array.from({ length: n }, (_, i) => (start + i) % n);
+    const D: number[][] = [];
+    const B: number[][] = [];
+    order.forEach((i, k) => {
+      D.push(values.map((t, g) => {
+        if (!k) return C[i][g];
+        let best = Infinity;
+        let arg = -1;
+        values.forEach((u, h) => {
+          if (Math.abs(t - u) > step) return;
+          const c = D[k - 1][h] + SOLVE.mag * Math.abs(t - u);
+          if (c < best) {
+            best = c;
+            arg = h;
+          }
+        });
+        B[k] ??= [];
+        B[k][g] = arg;
+        return best + C[i][g];
+      }));
+    });
+    const kept = P.map((p) => p.drape[v.key]);
+    let g = D[n - 1].indexOf(Math.min(...D[n - 1]));
+    for (let k = n - 1; k >= 0; k--) {
+      const i = order[k];
+      if (values[g]) P[i].drape[v.key] = values[g];
+      else delete P[i].drape[v.key];
+      if (k) g = B[k][g];
+    }
+    const left = order.filter((i) => C[i][values.indexOf(P[i].drape[v.key] ?? 0)] > SOLVE.mag * Math.abs(P[i].drape[v.key] ?? 0) + 1e-9);
+    if (!left.length) continue;
+    P.forEach((p, i) => {
+      if (kept[i] === undefined) delete p.drape[v.key];
+      else p.drape[v.key] = kept[i]!;
+    });
+    log(`${m.id} ${ctx.body}:${ctx.build} ${v.key} kept unlimited, ${left.length} samples need it`);
+  }
+}
+
+function swingDrapes(m: MoveDef, ctx: Ctx, P: Params[], log: (s: string) => void): void {
   const n = P.length;
   const looks = drapeLooks(ctx.body, ctx.build);
   if (!looks.length) return;

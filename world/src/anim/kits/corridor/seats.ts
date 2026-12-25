@@ -32,6 +32,8 @@ export const WINDOW_MOVE = {
   probe: 3,
   inset: 0.04,
   point: 0.46,
+  reachX: -0.2,
+  elbow: [-1, 0.35, -0.1] as [number, number, number],
   inSteps: { out: 0.22, sit: 0.72 },
   outSteps: { turn: 0.3, rise: 0.75 },
   cut: 0.5,
@@ -203,7 +205,13 @@ function windowLoop(s: Spot, f: Frame, t: number): Frame {
   const head = body(f, [0, 1.25, 0.1]);
   const dir = new THREE.Vector3(light[0] - head[0], light[1] - head[1], light[2] - head[2]).normalize().multiplyScalar(W.point);
   const sh = body(f, [-0.18, 1.07, 0.05]);
-  reachTo(f, "R", [sh[0] + dir.x, sh[1] + dir.y, sh[2] + dir.z], follow, { elbow: [-1, -1, -0.3], wrist: [-0.2, 0, 0] });
+  const o = body(f, [0, 0, 0]);
+  const ex = body(f, [1, 0, 0]);
+  const side = new THREE.Vector3(ex[0] - o[0], ex[1] - o[1], ex[2] - o[2]);
+  const aim = new THREE.Vector3(sh[0] + dir.x, sh[1] + dir.y, sh[2] + dir.z);
+  const across = aim.clone().sub(new THREE.Vector3(...o)).dot(side) - W.reachX;
+  if (across > 0) aim.addScaledVector(side, -across);
+  reachTo(f, "R", [aim.x, aim.y, aim.z], follow, { elbow: W.elbow, wrist: [-0.2, 0, 0] });
   const far = s.model(0.4 * Math.sin(t * 0.6), W.lightY, windowDepth(s));
   f.look = follow > 0.05 ? { p: light, w: W.lookW } : { p: far, w: W.farW };
   return f;

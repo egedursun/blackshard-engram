@@ -166,7 +166,7 @@ export const BELLY = { least: 0.02, bevel: 0.028, tiers: [[1, 0, 0.62], [0.78, 0
 
 export const ARM_BULK = { len: 0.5, at: 0.56, bevel: 0.026 };
 
-export const FOLD = { blend: 0.03, least: 0.12, margin: 0.004, round: 1.2, steps: 4 };
+export const FOLD = { blend: 0.03, least: 0.12, margin: 0.004, round: 1.2, steps: 4, rate: 4.5 };
 
 const boxes = new Map<string, THREE.BufferGeometry>();
 
