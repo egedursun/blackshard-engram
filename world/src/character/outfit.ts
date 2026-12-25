@@ -39,9 +39,9 @@ export type Proportions = {
   fit?: { back: number; narrow: number };
 };
 
-export type Ahead = "chest" | "waist" | "hips";
+export type Ahead = "chest" | "waist" | "hips" | "thigh";
 
-export const BUILD_AHEAD: Record<Ahead, number> = { chest: 0, waist: -1, hips: 0 };
+export const BUILD_AHEAD: Record<Ahead, number> = { chest: 0, waist: -1, hips: 0, thigh: -1 };
 
 export type Outward = "shoulder" | "upperArm" | "elbow" | "forearm" | "thigh" | "knee" | "shin";
 

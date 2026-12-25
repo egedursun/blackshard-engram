@@ -601,7 +601,7 @@ export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean 
     block(hand, B.hand.w, B.hand.h, B.hand.d, skin, 0, -B.hand.y, 0.004, "body.hand", 0.016);
     block(hand, 0.028, 0.045, 0.03, skin, -sx * 0.034, -0.035, 0.024, "body.thumb", 0.009);
     const th = j[`thigh.${side}`];
-    block(th, B.thigh.w, DIM.thigh - 0.02, B.thigh.d, suitDeep, out("thigh"), -DIM.thigh / 2 + 0.01, 0, "body.thigh");
+    block(th, B.thigh.w, DIM.thigh - 0.02, B.thigh.d, suitDeep, out("thigh"), -DIM.thigh / 2 + 0.01, az("thigh"), "body.thigh");
     const sh = j[`shin.${side}`];
     block(sh, B.knee.s, B.knee.s * 0.8, B.knee.s, suitDeep, out("knee"), 0, 0.004, "body.knee", 0.024);
     block(sh, B.shin.w, B.shin.len, B.shin.d, suitDeep, out("shin"), -B.shin.len / 2 - 0.035, 0, "body.shin");

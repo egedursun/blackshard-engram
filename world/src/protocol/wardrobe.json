@@ -113,24 +113,24 @@
     {
       "deltas": [
         {
-          "depth": 1.1,
+          "depth": 1.12,
           "part": "neck",
-          "width": 1.1
+          "width": 1.12
         },
         {
-          "depth": 1.08,
+          "depth": 1.16,
           "part": "chest",
-          "width": 1.04
+          "width": 1.12
         },
         {
-          "depth": 1.06,
+          "depth": 1.24,
           "part": "waist",
-          "width": 1.03
+          "width": 1.2
         },
         {
-          "depth": 1.08,
+          "depth": 1.14,
           "part": "hips",
-          "width": 1.04
+          "width": 1.12
         },
         {
           "depth": 1.1,
@@ -138,24 +138,24 @@
           "width": 1.1
         },
         {
-          "depth": 1.06,
+          "depth": 1.16,
           "part": "upperArm",
-          "width": 1.1
+          "width": 1.16
         },
         {
-          "depth": 1.0,
+          "depth": 1.12,
           "part": "forearm",
-          "width": 1.06
+          "width": 1.12
         },
         {
-          "depth": 1.04,
+          "depth": 1.16,
           "part": "thigh",
-          "width": 1.08
+          "width": 1.16
         },
         {
-          "depth": 1.04,
+          "depth": 1.1,
           "part": "shin",
-          "width": 1.06
+          "width": 1.1
         }
       ],
       "en": "large",

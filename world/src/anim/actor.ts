@@ -1,7 +1,8 @@
 import type { Point } from "../layout";
-import type { BodyType } from "../character/outfit";
+import type { BodyType, Build } from "../character/outfit";
 import type { Vec3 } from "../character/pose";
 import { blend, solve, toRoot, toWorld, type Frame, type Solved } from "./frame";
+import { fitFor, type Fit } from "./fit";
 import { angleLerp, slice } from "./path";
 import { IN_PLACE } from "./ekb";
 import { handoff as handoffOf, move } from "./moves";
@@ -246,18 +247,24 @@ function turnFeet(from: Frame, out: Frame, target: Frame, dt: number, lead: 0 | 
   return { ...out, feet };
 }
 
-export type ActorOptions = { robot?: boolean; start?: Origin; body?: BodyType };
+export type ActorOptions = { robot?: boolean; start?: Origin; body?: BodyType; build?: Build };
 
 export class Actor {
   readonly robot: boolean;
   readonly body: BodyType;
   private events: ActorEvent[] = [];
   private origin: Origin;
+  private fit: Fit | null = null;
 
   constructor(opts: ActorOptions = {}) {
     this.robot = !!opts.robot;
     this.body = opts.body ?? "male";
     this.origin = opts.start ?? { x: 0, y: 0, heading: 0 };
+    this.fitTo(this.body, opts.build);
+  }
+
+  fitTo(body: BodyType, build?: Build): void {
+    this.fit = this.robot ? null : fitFor(body, build);
   }
 
   push(e: ActorEvent): void {
@@ -541,7 +548,7 @@ export class Actor {
     const { segs } = this.segments(t);
     const cur = segs[segs.length - 1];
     const f = this.frameOf(cur, t);
-    const s = solve(f);
+    const s = solve(f, this.fit);
     if (this.robot && f.eyes === undefined) s.eyes = segs.length > 1 ? 1 : 0;
     const items: ItemFx[] = [];
     let phase: ActorFrame["phase"] = "idle";
