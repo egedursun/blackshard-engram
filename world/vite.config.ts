@@ -110,6 +110,9 @@ export const ROOM_DRAWS: Record<string, number> = {
   lab: 112,
   muzik: 112,
   teras: 100,
+  oyun: 112,
+  sinema: 112,
+  hobi: 112,
 };
 
 const SERVER = process.env.ENGRAM_WORLD_SERVER;

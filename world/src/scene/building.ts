@@ -31,6 +31,7 @@ export const WALKABLE = new Set(["robot_bay", "jump_rope"]);
 export const HULL_MARK = { height: 0.62, y: -0.62, plate: 0.62, clear: 0.9 };
 export const TERRACE = { room: "teras", head: 2.6, curb: 0.12, bay: 1.9, post: 0.036, rail: 0.04, rise: 1.2, ribs: 2, rib: 0.011, grid: 18, glass: 0.1, dome: 0.07, strip: 0.02 };
 export const GLASS_DOORS = new Set([TERRACE.room]);
+export const COURT = "avlu";
 
 const OUTER = houseBounds();
 export const INNER: Box = [OUTER[0] + WALL_T, OUTER[1] + WALL_T, OUTER[2] - WALL_T, OUTER[3] - WALL_T];
@@ -53,6 +54,9 @@ export const ROOM_NAMES: Record<string, { tr: string; en: string }> = {
   lab: { tr: "Laboratuvar", en: "Laboratory" },
   muzik: { tr: "Müzik odası", en: "Music room" },
   teras: { tr: "Teras", en: "Terrace" },
+  oyun: { tr: "Oyun odası", en: "Game room" },
+  sinema: { tr: "Sinema odası", en: "Cinema room" },
+  hobi: { tr: "Hobi odası", en: "Hobby room" },
 };
 
 export type Rug = { box: Box; color: string; inner: string; radius: number; kind: "rug" | "platform" | "runner" };
@@ -68,10 +72,16 @@ export const RUGS: Rug[] = [
   { box: [30.88, 28.2, 32.78, 30.3], color: RUG_TONES.meeting.color, inner: RUG_TONES.meeting.inner, radius: 0.12, kind: "rug" },
   { box: [2.8, 10.2, 43.0, 10.95], color: RUG_TONES.runner.color, inner: RUG_TONES.runner.inner, radius: 0.18, kind: "runner" },
   { box: [3.6, 22.4, 41.2, 23.1], color: RUG_TONES.runner.color, inner: RUG_TONES.runner.inner, radius: 0.18, kind: "runner" },
+  { box: [3.6, 32.55, 41.2, 33.25], color: RUG_TONES.runner.color, inner: RUG_TONES.runner.inner, radius: 0.18, kind: "runner" },
+  { box: [3.6, 47.71, 41.2, 48.41], color: RUG_TONES.runner.color, inner: RUG_TONES.runner.inner, radius: 0.18, kind: "runner" },
+  { box: [43.97, 25.2, 44.67, 30.6], color: RUG_TONES.runner.color, inner: RUG_TONES.runner.inner, radius: 0.18, kind: "runner" },
+  { box: [41.62, 36.48, 45.8, 39.68], color: RUG_TONES.arcade.color, inner: RUG_TONES.arcade.inner, radius: 0.2, kind: "rug" },
+  { box: [48.8, 35.58, 52.0, 39.43], color: RUG_TONES.felt.color, inner: RUG_TONES.felt.inner, radius: 0.2, kind: "rug" },
+  { box: [47.0, 42.5, 52.6, 45.7], color: RUG_TONES.mat.color, inner: RUG_TONES.mat.inner, radius: 0.12, kind: "rug" },
   { box: [49.2, 14.7, 52.3, 19.4], color: RUG_TONES.music.color, inner: RUG_TONES.music.inner, radius: 0.22, kind: "rug" },
   { box: [46.2, 29.25, 48.75, 31.0], color: RUG_TONES.terrace.color, inner: RUG_TONES.terrace.inner, radius: 0.2, kind: "rug" },
   { box: [49.95, 25.75, 52.35, 27.75], color: RUG_TONES.terrace.color, inner: RUG_TONES.terrace.inner, radius: 0.2, kind: "rug" },
-  { box: [37.15, 26.55, 44.25, 28.05], color: COLORS.platform, inner: COLORS.platformGlow, radius: 0.3, kind: "platform" },
+  { box: [35.35, 26.55, 42.45, 28.05], color: COLORS.platform, inner: COLORS.platformGlow, radius: 0.3, kind: "platform" },
 ];
 
 export type WallPiece = { box: Box; y0: number; y1: number; glass: boolean; kind: "wall" | "partition" | "glass-partition"; outer: Side | null; height: "full" | "cut" };
@@ -215,6 +225,13 @@ export function roomOf(x: number, y: number): string {
   return "koridor";
 }
 
+export function courtRects(): Box[] {
+  const rooms = Object.values(house.rooms);
+  const south = Math.max(...rooms.map((r) => r.y));
+  const bottom = Math.max(...rooms.filter((r) => r.y === south).map((r) => r.y + r.h)) + WALL_T;
+  return corridorRects().filter((b) => b[0] <= INNER[0] + 1e-6 && b[1] >= south - WALL_T - 1e-6 && b[3] <= bottom + 1e-6);
+}
+
 export function corridorRects(): Box[] {
   const inner = INNER;
   const rooms = Object.values(house.rooms).map((r): Box => [r.x - WALL_T, r.y - WALL_T, r.x + r.w + WALL_T, r.y + r.h + WALL_T]);
@@ -300,8 +317,12 @@ const BASE_TILE: FloorPattern = { kind: "tile", size: TILE };
 
 export function floorRects(): FloorRect[] {
   const rooms = Object.entries(house.rooms).map(([id, r]): FloorRect => ({ box: [r.x, r.y, r.x + r.w, r.y + r.h], color: ROOM_TINTS[id], origin: [r.x, r.y], pattern: FLOOR_PATTERNS[id] ?? BASE_TILE }));
-  const corridors = corridorRects().map((b): FloorRect => ({ box: b, color: ROOM_TINTS.koridor, origin: [0, 0], pattern: BASE_TILE }));
-  return [...rooms, ...corridors];
+  const court = courtRects();
+  const corridors = corridorRects()
+    .filter((b) => !court.some((c) => sameBox(c, b)))
+    .map((b): FloorRect => ({ box: b, color: ROOM_TINTS.koridor, origin: [0, 0], pattern: BASE_TILE }));
+  const paving = court.map((b): FloorRect => ({ box: b, color: ROOM_TINTS[COURT], origin: [b[0], b[1]], pattern: FLOOR_PATTERNS[COURT] ?? BASE_TILE }));
+  return [...rooms, ...corridors, ...paving];
 }
 
 export type Building = {

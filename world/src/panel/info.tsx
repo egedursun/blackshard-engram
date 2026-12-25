@@ -257,7 +257,11 @@ export const ROOMS: { key: RoomKey; items: string[] }[] = [
   { key: "robots", items: ["robot_station", "robot_bay"] },
   { key: "music", items: [] },
   { key: "terrace", items: ["ashtray_stand", "cigar_chair", "samovar", "sand_stove", "ice_cream_counter"] },
+  { key: "game", items: [] },
+  { key: "cinema", items: [] },
+  { key: "hobby", items: [] },
 ];
+export const PLACES: { key: RoomKey; items: string[] }[] = [{ key: "garden", items: ["garden_bench"] }];
 const TIPS: { key: TipKey; icon: LucideIcon }[] = [
   { key: "around", icon: Mouse },
   { key: "teleport", icon: Zap },
@@ -379,7 +383,7 @@ function Guide({ onNavigate }: { onNavigate?: (target: GuideTarget) => void }) {
       <section className="space-y-7">
         <SectionTitle kicker={g.roomsSection.kicker} title={g.roomsSection.title} body={g.roomsSection.body} />
         <div data-rooms className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {ROOMS.map((room) => (
+          {[...ROOMS, ...PLACES].map((room) => (
             <div key={room.key} data-room={room.key} className={cn("rounded-2xl bg-card/40 p-4 ring-1 ring-inset ring-border/70", room.key === "salon" && "lg:col-span-2")}>
               <p className="text-[14px] font-semibold text-foreground">{g.rooms[room.key].name}</p>
               <p className="mt-0.5 text-[12.5px] leading-5 text-muted-foreground">{g.rooms[room.key].body}</p>
