@@ -14,7 +14,8 @@ export const RITUAL = {
   pace: { reach: 0.5, swap: 0.2, back: 0.3, appear: 0.35, settle: 0.25, lift: 0.8, step: 0.6 },
   clear: 0.03,
   tilt: { bottle: 1.95, can: 1.9, carton: 2.05, pitcher: 1.7, jar: 1.7, jug: 1.6, teapot: 0.95, icecup: 1.9, bowl: 1.4, whisk: 0 },
-  ready: 0.06,
+  ready: 0.12,
+  aside: 0.14,
   fill: { tap: 1.3, pour: 1.2, shot: 1.4, long: 1.1, drip: 2.4, water: 1.5, milk: 1.2 },
   shot: 0.32,
   base: 0.5,
@@ -164,7 +165,8 @@ function pourWith(k: K, side: Side, kind: string, t: Tool, at: Vec3, from: numbe
   const P = RITUAL.pace;
   const tilt = RITUAL.tilt[t];
   const hand = pourHand(k, rimOf(k, at), t, tilt, (root ?? k.plan.root)?.heading);
-  const ready = pourHand(k, up(rimOf(k, at), RITUAL.ready), t, 0, (root ?? k.plan.root)?.heading);
+  const heading = (root ?? k.plan.root)?.heading;
+  const ready = pourHand(k, up(sideways(k, rimOf(k, at), RITUAL.aside, heading), RITUAL.ready), t, 0, heading);
   k.plan.beat({ dur: P.reach, ...(root ? { root } : {}), ...H(side, ready), look: at });
   k.plan.beat({ dur: 0.4, ...H(side, hand), ...IN(side, toolIn(kind, t, tilt)) });
   void colour;
@@ -248,7 +250,7 @@ function coldPour(k: K): void {
   }
   k.plan.beat({ dur: P.reach, root: st.work, R: body, L: cupHand(k, st.glass), look: st.src });
   k.plan.beat({ dur: P.swap, inR: toolIn(held, c.t) }, (s) => s.delete("box"));
-  pourWith(k, "R", held, c.t, st.glass, 0, 1, k.b.colour, RITUAL.fill.pour);
+  pourWith(k, "R", held, c.t, st.glass, 0, 1, k.b.colour, RITUAL.fill.pour, st.workR);
   place(k, "R", "box", held, st.src, toolHand(k, st.src, c.t));
   if (c.open && c.t !== "can") recap(k, "box", c.kind, st.src, c.t);
   fade(k, "box");
@@ -294,7 +296,7 @@ function coldBlend(k: K): void {
     s.set("jar", { ...j, jitter: 0 });
   });
   k.plan.beat({ dur: P.swap, inR: toolIn(`bev.jar.${k.b.id}`, "jar") }, (s) => s.delete("jar"));
-  pourWith(k, "R", `bev.jar.${k.b.id}`, "jar", st.glass, 0, 1, k.b.colour, RITUAL.fill.pour);
+  pourWith(k, "R", `bev.jar.${k.b.id}`, "jar", st.glass, 0, 1, k.b.colour, RITUAL.fill.pour, st.workR);
   place(k, "R", "jar", "bev.jar", jarAt, toolHand(k, jarAt, "jar"));
   fade(k, "jar");
   fade(k, "base");
