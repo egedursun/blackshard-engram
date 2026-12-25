@@ -787,6 +787,7 @@ function plantWall(s: { w: number; d: number; glass: boolean }): THREE.Group {
   meshes.forEach((m, k) => {
     m.count = counts[k];
     m.name = "plantwall.leaves";
+    m.userData.season = k < 3 ? "leaf" : "bloom";
     m.castShadow = true;
     m.receiveShadow = true;
     g.add(m);

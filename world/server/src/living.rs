@@ -433,7 +433,7 @@ impl App {
         if !loaded {
             seen.drunk = self.stored_drunk(world, now + self.clock_skew.load(Ordering::SeqCst));
         }
-        crate::here::lines(&seen, &self.look_of(world), &self.rules)
+        crate::here::lines(&seen, &self.look_of(world), &self.calendar_of(world), &self.rules)
     }
 
     fn stored_drunk(&self, world: i64, now: i64) -> u64 {

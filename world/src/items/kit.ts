@@ -260,6 +260,7 @@ export type PlantOpts = { name?: string; tints?: string[][]; tones?: THREE.Mater
 function leafMesh(parent: THREE.Object3D, geo: THREE.BufferGeometry, k: number, at: V3, o: PlantOpts, rot?: V3): THREE.Mesh {
   const tones = o.tones ?? LEAF_TONES();
   const m = put(parent, geo, tones[k % tones.length], at, { name: o.name ?? "plant", rot });
+  m.userData.season = "leaf";
   if (o.tints) m.userData.tints = o.tints[k % o.tints.length];
   return m;
 }
@@ -315,7 +316,7 @@ export function blooms(parent: THREE.Object3D, at: V3, spread: number, n: number
     const x = at[0] + Math.cos(a) * r;
     const z = at[2] + Math.sin(a) * r;
     put(parent, G.box(0.006, h, 0.006), stem, [x, at[1] + h / 2, z], { name: "plant.stem" });
-    put(parent, G.bev(0.034, 0.022, 0.034, 0.005), colors[(i + seed) % colors.length], [x, at[1] + h + 0.008, z], { name: "plant.flower", rot: [0, a, 0] });
+    put(parent, G.bev(0.034, 0.022, 0.034, 0.005), colors[(i + seed) % colors.length], [x, at[1] + h + 0.008, z], { name: "plant.flower", rot: [0, a, 0] }).userData.season = "bloom";
   }
 }
 

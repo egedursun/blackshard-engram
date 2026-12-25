@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import { houseBounds, type Side } from "../house";
 import { SKY_PERIOD } from "../layout";
-import { BRAND, GEM } from "./theme";
+import { BRAND, GEM, PLANET_SEASONS } from "./theme";
+import type { SeasonMix } from "../protocol";
+import { SEASONS } from "./daylight";
 
 export const SKY_RADIUS = 60;
 export const PLANET_RADIUS = 2.2;
@@ -31,6 +33,7 @@ export const SKY_COLORS = {
   night: new THREE.Color(0.008, 0.012, 0.035),
   air: tone(BRAND.cyan, 0.85).lerp(tone(BRAND.violet, 0.9), 0.3),
   moon: new THREE.Color(0.55, 0.56, 0.62),
+  city: new THREE.Color(1.0, 0.72, 0.38).multiplyScalar(0.9),
 };
 
 export type Opening = { side: Side; a: number; b: number; y0: number; y1: number };
@@ -175,6 +178,10 @@ uniform vec3 uShallow;
 uniform vec3 uCloud;
 uniform vec3 uNight;
 uniform vec3 uAir;
+uniform vec3 uLand;
+uniform vec3 uLandHigh;
+uniform vec3 uCity;
+uniform float uSnow;
 varying vec3 vLocal;
 varying vec3 vWorld;
 varying vec3 vView;
@@ -188,9 +195,20 @@ void main() {
   float warp = fbm3(n * 3.0 + 4.0);
   float bands = fbm3(vec3(n.x * 1.6, n.y * 7.0 + warp * 1.4, n.z * 1.6) * 1.3);
   vec3 surf = mix(uOcean, uShallow, smoothstep(0.3, 0.75, bands));
+  float rise = fbm3(n * 1.7 + vec3(11.0, 3.0, 5.0)) + 0.18 * warp;
+  float land = smoothstep(0.6, 0.63, rise);
+  float relief = fbm3(n * 6.0 + 2.0);
+  vec3 ground = mix(uLand, uLandHigh, smoothstep(0.35, 0.7, relief));
+  surf = mix(surf, ground, land);
+  float lat = abs(n.y) + 0.12 * (relief - 0.5);
+  float line = 1.0 - uSnow;
+  float snow = smoothstep(line - 0.04, line + 0.03, lat) * (0.55 + 0.45 * land);
+  surf = mix(surf, vec3(0.93, 0.96, 1.0), snow);
   float clouds = smoothstep(0.55, 0.78, fbm3(n * 4.5 + vec3(2.0, 0.0, 5.0)));
   surf = mix(surf, uCloud, clouds * 0.6);
   vec3 col = mix(uNight, surf * (0.06 + 0.82 * pow(clamp(lam, 0.0, 1.0), 0.85)), day);
+  float lights = smoothstep(0.55, 0.85, noise3(n * 70.0)) * smoothstep(0.45, 0.7, fbm3(n * 9.0 + 1.0));
+  col += uCity * lights * land * (1.0 - snow) * (1.0 - clouds * 0.7) * (1.0 - day);
   float facing = clamp(normalize(vView).z, 0.0, 1.0);
   float rim = pow(1.0 - facing, 2.6);
   col += uAir * rim * (0.12 + 0.8 * day);
@@ -284,11 +302,36 @@ export function maskGeometry(openings: Opening[], wallT: number): THREE.BufferGe
   return g;
 }
 
+export type SkyLook = { land: THREE.Color; landHigh: THREE.Color; snow: number; sunTurn: number };
+
+const LANDS = SEASONS.map((s) => ({ land: new THREE.Color(PLANET_SEASONS[s].land), high: new THREE.Color(PLANET_SEASONS[s].high), snow: PLANET_SEASONS[s].snow }));
+
+export function planetLook(mix: SeasonMix, turn: number, out: SkyLook = { land: new THREE.Color(), landHigh: new THREE.Color(), snow: 0, sunTurn: 0 }): SkyLook {
+  out.land.setRGB(0, 0, 0);
+  out.landHigh.setRGB(0, 0, 0);
+  out.snow = 0;
+  SEASONS.forEach((s, i) => {
+    const w = mix[s];
+    out.land.r += LANDS[i].land.r * w;
+    out.land.g += LANDS[i].land.g * w;
+    out.land.b += LANDS[i].land.b * w;
+    out.landHigh.r += LANDS[i].high.r * w;
+    out.landHigh.g += LANDS[i].high.g * w;
+    out.landHigh.b += LANDS[i].high.b * w;
+    out.snow += LANDS[i].snow * w;
+  });
+  out.sunTurn = turn;
+  return out;
+}
+
+export const SUN_AXIS = new THREE.Vector3().crossVectors(SUN, new THREE.Vector3(0, 1, 0)).normalize();
+
 export type Space = {
   group: THREE.Group;
   sky: THREE.Group;
   planet: THREE.Mesh;
   update(time: number): void;
+  setSky(look: SkyLook): void;
   windows(): THREE.Box3[];
 };
 
@@ -315,6 +358,10 @@ export function buildSpace(openings: Opening[], wallT: number, reducedMotion: bo
   const C = SKY_COLORS;
   const time = { value: 0 };
   const sun = { value: SUN.clone() };
+  const resting = planetLook({ winter: 0, spring: 0, summer: 1, autumn: 0 }, 0);
+  const land = { value: resting.land.clone() };
+  const landHigh = { value: resting.landHigh.clone() };
+  const snow = { value: resting.snow };
   const starMat = shader(skyFragment, { uTime: time, uDeep: { value: C.deep }, uHigh: { value: C.high }, uNebA: { value: C.nebulaA }, uNebB: { value: C.nebulaB } }, { side: THREE.BackSide, depthWrite: false });
   const stars = new THREE.Mesh(new THREE.SphereGeometry(SKY_RADIUS, 64, 32), starMat);
   stars.name = "space.stars";
@@ -325,7 +372,7 @@ export function buildSpace(openings: Opening[], wallT: number, reducedMotion: bo
   const local = (p: THREE.Vector3) => p.clone().sub(SKY_CENTRE);
   const planet = new THREE.Mesh(
     new THREE.SphereGeometry(PLANET_RADIUS, 64, 48),
-    shader(planetFragment, { uSun: sun, uOcean: { value: C.ocean }, uShallow: { value: C.shallow }, uCloud: { value: C.cloud }, uNight: { value: C.night }, uAir: { value: C.air } }),
+    shader(planetFragment, { uSun: sun, uOcean: { value: C.ocean }, uShallow: { value: C.shallow }, uCloud: { value: C.cloud }, uNight: { value: C.night }, uAir: { value: C.air }, uLand: land, uLandHigh: landHigh, uCity: { value: C.city }, uSnow: snow }),
   );
   planet.name = "space.planet";
   planet.position.copy(local(PLANET_AT));
@@ -341,7 +388,7 @@ export function buildSpace(openings: Opening[], wallT: number, reducedMotion: bo
   air.renderOrder = MASK_ORDER + 4;
   sky.add(air);
 
-  const moon = new THREE.Mesh(new THREE.SphereGeometry(MOON_RADIUS, 32, 20), shader(moonFragment, { uSun: sun, uMoon: { value: C.moon }, uNight: { value: C.night } }));
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(MOON_RADIUS, 32, 20), shader(moonFragment, { uSun: { value: SUN.clone() }, uMoon: { value: C.moon }, uNight: { value: C.night } }));
   moon.name = "space.moon";
   moon.position.copy(local(MOON_AT));
   moon.renderOrder = MASK_ORDER + 3;
@@ -354,6 +401,12 @@ export function buildSpace(openings: Opening[], wallT: number, reducedMotion: bo
     update(t) {
       time.value = reducedMotion ? 0 : t;
       sky.rotation.y = skyAngle(t, reducedMotion);
+    },
+    setSky(look) {
+      land.value.copy(look.land);
+      landHigh.value.copy(look.landHigh);
+      snow.value = look.snow;
+      sun.value.copy(SUN).applyAxisAngle(SUN_AXIS, look.sunTurn);
     },
     windows() {
       const pos = mask.geometry.getAttribute("position");

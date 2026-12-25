@@ -59,7 +59,7 @@ describe("the look comes from the server", () => {
     expect(SERVED.male.outer?.tone?.main).toBe("#3d5a94");
     expect(SERVED.female.build).toBe("medium");
     expect(wardrobe.colours.map((c) => c.tr)).toEqual(["siyah", "beyaz", "gri", "lacivert", "mavi", "yeşil", "kırmızı", "turuncu", "sarı", "pembe", "mor", "kahverengi"]);
-    expect(wardrobe.builds.map((b) => [b.tr, b.modelled])).toEqual([["ince", false], ["orta", true], ["iri", false]]);
+    expect(wardrobe.builds.map((b) => [b.tr, b.modelled])).toEqual([["ince", true], ["orta", true], ["iri", true]]);
   });
 
   it("draws a look the server sends, with catalog tones for a newly chosen colour", () => {
