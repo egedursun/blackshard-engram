@@ -1,3 +1,4 @@
+pub mod tv;
 pub mod wardrobe;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -813,3 +814,11 @@ pub fn stride_ms(metres: f64, speed_mms: u64) -> i64 {
     };
     ((seconds * 1000.0 - 1e-6).ceil() as i64).max(WALK_MIN_MS as i64)
 }
+
+pub const ALCOHOL_KINDS: [&str; 1] = ["wine"];
+pub const DRUNK_STEP_MS: u64 = 15 * 60 * 1000;
+pub const DRUNK_TOP: u64 = 3;
+pub const DRUNK_SLOW_STEP_PERMILLE: u64 = 50;
+pub const DRUNK_RECALL_MS: u64 = 24 * 60 * 60 * 1000;
+
+const _: () = assert!(DRUNK_TOP * DRUNK_SLOW_STEP_PERMILLE < 1000 && DRUNK_TOP * DRUNK_STEP_MS < DRUNK_RECALL_MS);
