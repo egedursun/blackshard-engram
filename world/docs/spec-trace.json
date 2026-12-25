@@ -3061,7 +3061,7 @@
      "has": "<div role=\"alert\" aria-labelledby=\"approval-heading\" data-approval"
     },
     {
-     "at": "src/panel/strings.ts:700",
+     "at": "src/panel/strings.ts:701",
      "has": "approvalWaitOne:"
     }
    ],
@@ -13370,7 +13370,7 @@
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:184",
+     "at": "vite.config.ts:186",
      "has": "plugins:"
     },
     {
@@ -13462,7 +13462,7 @@
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:184",
+     "at": "vite.config.ts:186",
      "has": "plugins:"
     },
     {
@@ -14273,7 +14273,7 @@
    "text": "Doors open when a character comes near.",
    "impl": [
     {
-     "at": "src/scene/building.ts:743",
+     "at": "src/scene/building.ts:890",
      "has": "update("
     },
     {
