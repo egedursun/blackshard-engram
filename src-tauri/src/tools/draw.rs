@@ -14,7 +14,7 @@ pub const DRAW: &str = "draw";
 pub const SEARCH: &str = "drawing_search";
 pub const VIEW: &str = "drawing_view";
 pub const LIST: &str = "drawing_list";
-const NOTICE: &str = "A drawing you made by hand after you were cloned. It shows how you saw something, never a record that it happened.";
+const NOTICE: &str = "A drawing you made by hand. It shows how you saw something, never a record that it happened.";
 
 fn schema(value: Value) -> Arc<JsonObject> {
     Arc::new(value.as_object().cloned().unwrap_or_default())
@@ -31,7 +31,7 @@ fn annotations(read_only: bool) -> ToolAnnotations {
 pub fn draw_tool() -> Tool {
     Tool::new(
         DRAW,
-        "Draws a picture by hand: a drawing or painting you make, never a photograph. Use it when someone asks you for a picture, or when a drawing says something better than words. Write the prompt in English as a description of a hand-made artwork: name the medium and the surface (for example charcoal on textured paper, graphite pencil, pen and ink with hatching, watercolor on cold-press paper, soft pastel on toned paper, oil on canvas, a realistic oil painting, realistic colored pencil, a hand-drafted technical perspective drawing; these are examples, choose any hand medium that suits the subject and the mood, or the one the person asks for), describe the visible marks of the hand and the texture of the paper or canvas, and let the artwork fill the whole frame. If someone asks for a photo, draw it in a realistic medium instead. Describe every person's age, skin tone, hair, clothing and setting explicitly, and name culture-specific objects precisely (for example small tulip-shaped Turkish tea glasses), because the drawing model knows nothing about the people in your life. The drawing model reads at most about 400 English words. Takes about half a minute to a few minutes.",
+        "Draws a picture by hand: a drawing or painting you make, never a photograph. The prompt is an English description of a hand-made artwork: its medium and surface (for example charcoal on textured paper, graphite pencil, pen and ink with hatching, watercolor on cold-press paper, soft pastel on toned paper, oil on canvas, a realistic oil painting, realistic colored pencil, a hand-drafted technical perspective drawing; any hand medium works), the visible marks of the hand and the texture of the paper or canvas, with the artwork filling the whole frame. A photo-like picture comes from a realistic medium. The drawing model knows nothing about the people in your life: it draws only what the prompt says about each person's age, skin tone, hair, clothing and setting, and about culture-specific objects (for example small tulip-shaped Turkish tea glasses). The drawing model reads at most about 400 English words. Takes about half a minute to a few minutes.",
         schema(json!({ "type": "object", "properties": {
             "prompt": { "type": "string", "description": "The artwork described in English, as above." },
             "title": { "type": "string", "description": "A short title for the drawing in the language you are speaking, such as you would write under it." },
@@ -72,7 +72,7 @@ pub fn tools() -> Vec<Tool> {
         .with_annotations(annotations(true)),
         Tool::new(
             VIEW,
-            "Shows you your own earlier drawings by drawing_id, with the prompt you drew them from, so you can look at them again or draw a variation.",
+            "Shows you your own earlier drawings by drawing_id, with the prompt you drew them from.",
             schema(json!({ "type": "object", "properties": { "drawing_ids": { "type": "array", "items": { "type": "string" }, "description": "drawing_id values." } }, "required": ["drawing_ids"] })),
         )
         .with_title(crate::t!("core.drawings.view_title"))
@@ -123,7 +123,7 @@ async fn draw<R: tauri::Runtime>(ctx: &Ctx<'_, R>, args: &Value) -> CallToolResu
     let Some(title) = text(args, "title") else { return fail("title is required: a short title in the language you are speaking.") };
     let orientation = text(args, "orientation").unwrap_or("landscape");
     if !["landscape", "portrait", "square"].contains(&orientation) {
-        return fail("orientation must be landscape, portrait or square.");
+        return fail("orientation is landscape, portrait or square.");
     }
     let state = app.state::<AppState>();
     if !crate::commands::generation::image_on(app, &state, ctx.data) {
@@ -205,9 +205,9 @@ async fn draw<R: tauri::Runtime>(ctx: &Ctx<'_, R>, args: &Value) -> CallToolResu
     crate::alerts::emit_shown(app, &ctx.data.profile_id, drawings::CHANGED_EVENT, json!({ "id": drawing.id, "sessionId": drawing.session_id, "messageId": drawing.message_id }));
     crate::alerts::emit_shown(app, &ctx.data.profile_id, crate::agent::CHANGED_EVENT, ());
     let shown_as = match ctx.caller {
-        Caller::Api(_) => "A link to the drawing is added under your reply automatically; do not write a link or an image tag yourself.".to_string(),
+        Caller::Api(_) => "A link to the drawing is added under your reply automatically.".to_string(),
         Caller::Mcp(_) => format!("The drawing is the image in this result; it is also kept as the resource blackshard://drawing/{}.", drawing.id),
-        _ => "The person sees the drawing under your message; do not describe where it is.".to_string(),
+        _ => "The person sees the drawing under your message.".to_string(),
     };
     let mut content = vec![Content::text(serde_json::to_string(&json!({ "drawing_id": drawing.id, "title": drawing.title, "width": drawing.width, "height": drawing.height, "seed": drawing.seed, "shown": shown_as })).unwrap_or_default())];
     if let Some(image) = tauri::async_runtime::spawn_blocking(move || shown(&output)).await.ok().flatten() {
@@ -217,13 +217,13 @@ async fn draw<R: tauri::Runtime>(ctx: &Ctx<'_, R>, args: &Value) -> CallToolResu
 }
 
 async fn search<R: tauri::Runtime>(ctx: &Ctx<'_, R>, args: &Value) -> CallToolResult {
-    let Some(query) = text(args, "query") else { return fail("query must describe what the drawing shows.") };
+    let Some(query) = text(args, "query") else { return fail("query describes what the drawing shows.") };
     let viewer = match ctx.data.conn().map_err(|e| e.to_string()).and_then(|c| ctx.caller.viewer(&c).map_err(|e| e.to_string())) {
         Ok(v) => v,
         Err(e) => return fail(e),
     };
     let Some(search) = ctx.search else { return fail("Drawing search is not available.") };
-    let Some(client) = search.client() else { return fail("Drawing search is starting; try again in a few seconds.") };
+    let Some(client) = search.client() else { return fail("Drawing search is starting and is not ready yet.") };
     if let Err(e) = drawings::sync(&client, ctx.data).await {
         return fail(e.to_string());
     }
@@ -256,7 +256,7 @@ async fn view<R: tauri::Runtime>(ctx: &Ctx<'_, R>, args: &Value) -> CallToolResu
         }
     }
     if ids.is_empty() {
-        return fail("drawing_ids must contain 32-character drawing ids.");
+        return fail("drawing_ids are 32-character drawing ids.");
     }
     let mut content = vec![Content::text(NOTICE)];
     let mut missing = Vec::new();

@@ -77,7 +77,7 @@ fn object<'a>(slot: &'a mut Value, what: &str) -> Result<&'a mut Map<String, Val
     if slot.is_null() {
         *slot = json!({});
     }
-    slot.as_object_mut().ok_or_else(|| format!("{what} must be a JSON object."))
+    slot.as_object_mut().ok_or_else(|| format!("{what} is not a JSON object; it takes one."))
 }
 
 pub fn enforce(name: &str, arguments: Value, filter: &Value) -> Result<Value, String> {
@@ -87,7 +87,7 @@ pub fn enforce(name: &str, arguments: Value, filter: &Value) -> Result<Value, St
     if !WRAPPED.contains(&name) {
         return Err(format!("{name} is not available."));
     }
-    let Value::Object(mut args) = arguments else { return Err("The arguments must be a JSON object.".into()) };
+    let Value::Object(mut args) = arguments else { return Err("The arguments are not a JSON object; the tool takes one.".into()) };
     for (key, value) in &args {
         if key == "q" && value.as_str().is_some_and(|q| !q.trim().is_empty()) {
             return Err(refused("A q query string"));
@@ -106,7 +106,7 @@ pub fn enforce(name: &str, arguments: Value, filter: &Value) -> Result<Value, St
             wrap(object(slot, "body")?, filter);
         }
         _ => {
-            let Some(Value::Array(items)) = args.get_mut("body") else { return Err("body must be a list of header and search pairs.".into()) };
+            let Some(Value::Array(items)) = args.get_mut("body") else { return Err("body is not a list of header and search pairs; MsearchTool takes one.".into()) };
             for (i, item) in items.iter_mut().enumerate() {
                 check(item, Place::Query)?;
                 if i % 2 == 1 {

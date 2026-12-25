@@ -514,8 +514,8 @@
       "C01-098"
      ],
      "label": {
-      "tr": "Hatırlamak ve unutmak istenenler",
-      "en": "What you want to remember and forget"
+      "tr": "Akılda tutmak ve silmek istenenler",
+      "en": "What you want to hold on to and to forget"
      },
      "note": {
       "tr": "Hatırlamak ve unutmak istenenler",
@@ -3839,7 +3839,7 @@
       "C08-046"
      ],
      "label": {
-      "tr": "Pratikler ve deneyimler",
+      "tr": "Pratikler ve yaşantılar",
       "en": "Practices and experiences"
      },
      "note": {
@@ -4101,7 +4101,7 @@
   {
    "part": "C09",
    "title": {
-    "tr": "Düşünme biçimi",
+    "tr": "Zihin yapısı",
     "en": "Way of thinking"
    },
    "subgroups": [
@@ -4605,7 +4605,7 @@
       "C09-180"
      ],
      "label": {
-      "tr": "Sezgi ve istemsiz düşünceler",
+      "tr": "Sezgi ve istemsiz fikirler",
       "en": "Intuition and intrusive thoughts"
      },
      "note": {

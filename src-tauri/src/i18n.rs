@@ -183,6 +183,91 @@ pub fn tf(key: &str, args: &[(&str, &dyn Display)]) -> String {
     tf_in(current(), key, args)
 }
 
+const CLONE: &str = "core.clone.";
+
+fn clone_pairs() -> &'static Vec<(String, String)> {
+    static PAIRS: OnceLock<Vec<(String, String)>> = OnceLock::new();
+    PAIRS.get_or_init(|| {
+        let mut pairs: Vec<(String, String)> = catalogs()
+            .iter()
+            .flat_map(|cat| cat.iter().filter_map(|(key, told)| key.strip_prefix(CLONE).and_then(|rest| cat.get(&format!("core.{rest}"))).filter(|shown| *shown != told).map(|shown| (shown.clone(), told.clone()))))
+            .collect();
+        pairs.sort_by(|a, b| b.0.len().cmp(&a.0.len()).then_with(|| a.0.cmp(&b.0)));
+        pairs
+    })
+}
+
+fn pieces(template: &str) -> (Vec<&str>, Vec<&str>) {
+    let (mut literals, mut names) = (Vec::new(), Vec::new());
+    let (mut from, mut at) = (0, 0);
+    while let Some(open) = template[at..].find('{').map(|i| at + i) {
+        match template[open + 1..].find('}').map(|i| open + 1 + i) {
+            Some(close) if close > open + 1 && template[open + 1..close].chars().all(|c| c.is_ascii_alphanumeric() || c == '_') => {
+                literals.push(&template[from..open]);
+                names.push(&template[open + 1..close]);
+                from = close + 1;
+                at = from;
+            }
+            _ => at = open + 1,
+        }
+    }
+    literals.push(&template[from..]);
+    (literals, names)
+}
+
+fn swap(text: &str, shown: &str, told: &str) -> String {
+    let (literals, names) = pieces(shown);
+    let mut out = String::new();
+    let mut rest = text;
+    loop {
+        let start = match literals[0].is_empty() {
+            true => 0,
+            false => match rest.find(literals[0]) {
+                Some(i) => i,
+                None => break,
+            },
+        };
+        let mut at = start + literals[0].len();
+        let mut values: Vec<(&str, &str)> = Vec::new();
+        let mut whole = true;
+        for (i, name) in names.iter().enumerate() {
+            let literal = literals[i + 1];
+            let end = match (literal.is_empty(), i + 1 == names.len()) {
+                (true, true) => rest.len(),
+                (true, false) => at,
+                (false, _) => match rest[at..].find(literal) {
+                    Some(found) => at + found,
+                    None => {
+                        whole = false;
+                        break;
+                    }
+                },
+            };
+            values.push((name, &rest[at..end]));
+            at = end + literal.len();
+        }
+        if !whole || at == start {
+            break;
+        }
+        let mut filled = told.to_string();
+        for (name, value) in values {
+            filled = filled.replace(&format!("{{{name}}}"), value);
+        }
+        out.push_str(&rest[..start]);
+        out.push_str(&filled);
+        rest = &rest[at..];
+        if literals[0].is_empty() {
+            break;
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+pub fn for_clone(text: &str) -> String {
+    clone_pairs().iter().fold(text.to_string(), |text, (shown, told)| swap(&text, shown, told))
+}
+
 #[macro_export]
 macro_rules! t {
     ($key:literal) => {
@@ -205,6 +290,9 @@ macro_rules! tf_in {
         }
     };
 }
+
+#[cfg(test)]
+mod steering;
 
 #[cfg(test)]
 mod tests {
@@ -253,6 +341,38 @@ mod tests {
                 assert_eq!(placeholders(v), placeholders(&cat[k]), "{} {k}", lang.code());
             }
         }
+    }
+
+    #[test]
+    fn every_clone_key_stands_for_an_interface_key_and_needs_nothing_it_lacks() {
+        for lang in Lang::ALL {
+            let cat = &catalogs()[lang.index()];
+            for (key, told) in cat.iter().filter(|(k, _)| k.starts_with(CLONE)) {
+                let shown = cat.get(&format!("core.{}", &key[CLONE.len()..]));
+                assert!(shown.is_some(), "{} {key} has no interface key", lang.code());
+                assert!(placeholders(told).is_subset(&placeholders(shown.unwrap())), "{} {key} needs a value the interface text doesn't carry", lang.code());
+            }
+        }
+    }
+
+    #[test]
+    fn a_text_meant_for_the_person_reaches_the_clone_as_its_fact() {
+        for lang in Lang::ALL {
+            let space = tf_in(lang, "core.fetch.no_space", &[("needed", &"5 GB"), ("free", &"1 GB")]);
+            let wrapped = tf_in(lang, "core.error.network", &[("detail", &space)]);
+            let fact = tf_in(lang, "core.clone.fetch.no_space", &[("needed", &"5 GB"), ("free", &"1 GB")]);
+            assert_eq!(for_clone(&wrapped), tf_in(lang, "core.error.network", &[("detail", &fact)]), "{}", lang.code());
+            let cut = tf_in(lang, "core.chat.api.rate_limit", &[("detail", &"429")]);
+            let retried = tf_in(lang, "core.chat.api.retried", &[("detail", &cut), ("count", &3)]);
+            let told = tf_in(lang, "core.clone.chat.api.retried", &[("detail", &tf_in(lang, "core.clone.chat.api.rate_limit", &[("detail", &"429")])), ("count", &3)]);
+            assert_eq!(for_clone(&retried), told, "{}", lang.code());
+            let full = t_in(lang, "core.collective.talk.queue_full");
+            let fact = t_in(lang, "core.clone.collective.talk.queue_full");
+            assert_eq!(for_clone(&format!("{full}; {full}")), format!("{fact}; {fact}"), "{}", lang.code());
+            let plain = t_in(lang, "core.collective.rooms.unknown_room");
+            assert_eq!(for_clone(&plain), plain, "a text that is already a fact stays as it is");
+        }
+        assert_eq!(for_clone("{detail} {x"), "{detail} {x");
     }
 
     #[test]

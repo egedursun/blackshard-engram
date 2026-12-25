@@ -29,6 +29,8 @@ import { Approvals } from "./approvals";
 import { editing } from "./controls-api";
 import { Questions } from "./questions";
 import { LibraryButton, LibraryHost, TasksButton, TasksHost } from "./made-buttons";
+import { useVoice } from "./voice";
+import { AutoSpeakMenuItem, AutoSpeakToggle } from "../ui/chat/auto-speak-toggle";
 import { LiveWork } from "./live-work";
 import { keysOf } from "./shortcuts";
 import { relative, say, type Key, type Lang } from "./strings";
@@ -115,6 +117,7 @@ function Header({ docked, listOpen, onToggleList }: { docked: boolean; listOpen:
   const shown = title || tr("fresh");
   const [made, setMade] = useState<"tasks" | "library" | null>(null);
   const [measure, narrow] = useNarrow();
+  const { voice, ready: voiceReady, autoSpeak } = useVoice(c);
   const menu = useMemo(
     () =>
       selected === null
@@ -151,9 +154,10 @@ function Header({ docked, listOpen, onToggleList }: { docked: boolean; listOpen:
             <Subline count={selected === null ? 0 : count} />
           </div>
           {narrow ? (
-            <RowMenu label={tr("options")} items={narrowMenu} className="size-8" />
+            <RowMenu label={tr("options")} items={narrowMenu} className="size-8" lead={voiceReady ? <AutoSpeakMenuItem on={autoSpeak} onToggle={() => void voice.setAutoSpeak(!autoSpeak)} /> : undefined} />
           ) : (
             <>
+              {voiceReady && <AutoSpeakToggle on={autoSpeak} onToggle={() => void voice.setAutoSpeak(!autoSpeak)} />}
               <TasksButton />
               <LibraryButton />
               {selected !== null && <RowMenu label={tr("options")} items={menu} className="size-8" />}

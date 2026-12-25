@@ -26,7 +26,7 @@ const MAX_RESULTS: usize = 24;
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 
 pub struct SearchArgs {
-    #[schemars(description = "What the photo should show, written in English as a short visual description, e.g. \"two people hugging on a beach at sunset\" or \"a birthday cake with candles\".")]
+    #[schemars(description = "What the photo shows, as a short visual description in English, e.g. \"two people hugging on a beach at sunset\" or \"a birthday cake with candles\".")]
     pub query: String,
     #[schemars(description = "How many photos to return, 1 to 24. Default 8.")]
     pub limit: Option<usize>,
@@ -265,12 +265,12 @@ impl PhotoTools {
 
     #[tool(
         name = "search_photos",
-        description = "Semantic photo search over the person's own photos. Write the query in English as a visual description; it is matched against the images themselves, not only captions. Returns candidates with photo_id, similarity score, date, the person's own caption (in their own language), an objective AI caption and the text record the photo belongs to. Scores are relative: compare them within one result list. Call view_photos on the candidates you want to look at before talking about them."
+        description = "Semantic photo search over the person's own photos. The query is an English visual description; it is matched against the images themselves, not only captions. Returns candidates with photo_id, similarity score, date, the person's own caption (in their own language), an objective AI caption and the text record the photo belongs to. Scores are relative within one result list. view_photos shows the images themselves."
     )]
     async fn search_photos(&self, Parameters(args): Parameters<SearchArgs>) -> Result<CallToolResult, ErrorData> {
         let query = args.query.trim();
         if query.is_empty() {
-            return fail("query must describe what the photo should show.");
+            return fail("query is empty; it takes a description of what the photo shows.");
         }
         for day in [args.taken_from.as_deref(), args.taken_to.as_deref()].into_iter().flatten() {
             if !valid_day(day) {
@@ -314,7 +314,7 @@ impl PhotoTools {
 
     #[tool(
         name = "list_photos",
-        description = "Lists the person's own photos in the order they were taken, newest first (photos without a date come last): photo_id, date, the person's own caption (in their own language), an objective AI caption and the text record each belongs to. Use it to go through the photos of a period, or all of them page by page; use search_photos to find photos by what they show. Call view_photos on the ones you want to look at before talking about them."
+        description = "Lists the person's own photos in the order they were taken, newest first (photos without a date come last): photo_id, date, the person's own caption (in their own language), an objective AI caption and the text record each belongs to. It goes through the photos of a period, or all of them page by page; search_photos finds photos by what they show. view_photos shows the images themselves."
     )]
     async fn list_photos(&self, Parameters(args): Parameters<ListPhotosArgs>) -> Result<CallToolResult, ErrorData> {
         for day in [args.taken_from.as_deref(), args.taken_to.as_deref()].into_iter().flatten() {
@@ -375,7 +375,7 @@ impl PhotoTools {
 
     #[tool(
         name = "view_photos",
-        description = "Shows you the actual images for the photo_ids you give so you can see them yourself, together with each photo's date, the person's own caption and the record it belongs to. Use it before describing or reminiscing about a photo."
+        description = "Shows you the actual images for the photo_ids you give, together with each photo's date, the person's own caption and the record it belongs to."
     )]
     async fn view_photos(&self, Parameters(args): Parameters<ViewArgs>) -> Result<CallToolResult, ErrorData> {
         let mut ids: Vec<String> = Vec::new();
@@ -386,7 +386,7 @@ impl PhotoTools {
             }
         }
         if ids.is_empty() {
-            return fail("photo_ids must contain 32-character photo ids.");
+            return fail("photo_ids takes 32-character photo ids.");
         }
         let Some(data) = self.service.active_data() else { return fail("No profile is signed in.") };
         let mut content = Vec::new();
@@ -438,7 +438,7 @@ impl PhotoTools {
     async fn find_people(&self, Parameters(args): Parameters<FindPeopleArgs>) -> Result<CallToolResult, ErrorData> {
         let query = args.query.trim().to_string();
         if query.is_empty() {
-            return fail("query must name the person, their nickname, relationship, workplace, phone number or e-mail.");
+            return fail("query is empty; it takes the person's name, nickname, relationship, workplace, phone number or e-mail.");
         }
         let limit = args.limit.unwrap_or(10).clamp(1, 25);
         let skip = args.offset.unwrap_or(0);
@@ -522,7 +522,7 @@ impl PhotoTools {
         }
         let id = args.person_id.trim().to_ascii_lowercase();
         if id.len() != 32 || !id.chars().all(|c| c.is_ascii_hexdigit()) {
-            return fail("person_id must be a 32-character id from find_people.");
+            return fail("person_id is a 32-character id from find_people.");
         }
         let Some(data) = self.service.active_data() else { return fail("No profile is signed in.") };
         let profile = data.profile_id.clone();
@@ -589,7 +589,7 @@ impl PhotoTools {
 
     #[tool(
         name = "see_own_face",
-        description = "Shows the face of the person you embody: the real photo their face was made from and their profile photo. Use it when someone asks what they look like or when their appearance has to be described; how they see themselves is in their own words in memory."
+        description = "Shows the face of the person you embody: the real photo their face was made from and their profile photo. How they see themselves is in their own words in memory."
     )]
     async fn see_own_face(&self) -> Result<CallToolResult, ErrorData> {
         let Some(data) = self.service.active_data() else { return fail("No profile is signed in.") };
@@ -598,7 +598,7 @@ impl PhotoTools {
             Err(e) => return fail(e.to_string()),
         };
         if found.is_empty() {
-            return Ok(CallToolResult::success(vec![Content::text("There is no photo of your face yet: neither a face nor a profile photo has been added. Describe your appearance from what you have told about yourself.")]));
+            return Ok(CallToolResult::success(vec![Content::text("There is no photo of your face yet: neither a face nor a profile photo has been added. What you said about your appearance is in your memory.")]));
         }
         let mut content = Vec::new();
         let mut unreadable = Vec::new();
@@ -623,7 +623,7 @@ impl PhotoTools {
 
     #[tool(
         name = "see_own_body",
-        description = "Shows the whole body of the person you embody in one of the eight photos their body clone was built from, each taken from a different side while standing in an A-pose. Pick the side you need with view (default front) and call again for another side. Use it when someone asks about their build, height, posture or how they look from head to toe; their face up close is in see_own_face, and how they see themselves is in their own words in memory."
+        description = "Shows the whole body of the person you embody in one of the eight photos their body clone was built from, each taken from a different side while standing in an A-pose. view picks the side (default front); each call shows one side. It shows their build, height, posture and how they look from head to toe; their face up close is in see_own_face, and how they see themselves is in their own words in memory."
     )]
     async fn see_own_body(&self, Parameters(args): Parameters<BodyArgs>) -> Result<CallToolResult, ErrorData> {
         let Some(data) = self.service.active_data() else { return fail("No profile is signed in.") };
@@ -635,7 +635,7 @@ impl PhotoTools {
         let Some(path) = path else {
             let available = meta["available_views"].as_array().map(|a| a.iter().filter_map(|v| v.as_str()).collect::<Vec<_>>().join(", ")).unwrap_or_default();
             let text = if available.is_empty() {
-                "There are no photos of your body yet. Describe your build and appearance from what you have told about yourself.".to_string()
+                "There are no photos of your body yet. What you said about your build and appearance is in your memory.".to_string()
             } else {
                 format!("There is no photo of your body from this side. Photos exist for: {available}.")
             };
@@ -1149,7 +1149,7 @@ impl PhotoTools {
             },
             _ => {
                 let Some(bridge) = self.service.bridge() else {
-                    return CallToolResult::error(vec![Content::text("Memory search is starting; try again in a few seconds.")]);
+                    return CallToolResult::error(vec![Content::text("Memory search is starting and is not ready yet.")]);
                 };
                 if !bridge.has(name) {
                     return CallToolResult::error(vec![Content::text(format!("Unknown tool: {name}"))]);
@@ -1168,7 +1168,7 @@ impl PhotoTools {
                 let mut result = bridge.call(params).await.unwrap_or_else(|e| CallToolResult::error(vec![Content::text(e)]));
                 let timeout = crate::t!("core.search.bridge_call_timeout");
                 if result.is_error == Some(true) && result.content.iter().any(|c| c.as_text().is_some_and(|t| t.text.contains("Response size exceeded") || t.text == timeout)) {
-                    result.content.push(Content::text("The answer was larger than one search may return (64 MB). Ask for fewer hits with size and read on with from (for example size 200, then from 200, from 400 and so on), or leave out fields you don't need with _source."));
+                    result.content.push(Content::text("The answer was larger than one search may return (64 MB). size limits the hits and from pages through the rest (for example size 200, then from 200, from 400 and so on); _source leaves out fields."));
                 }
                 result
             }
@@ -1211,7 +1211,7 @@ impl PhotoTools {
         let name = request.name.to_string();
         if name != crate::tools::pages::RESULT_PAGE && !self.router.has_route(&name) && !self.service.bridge().is_some_and(|b| b.has(&name)) {
             if self.service.bridge().is_none() {
-                return Ok(CallToolResult::error(vec![Content::text("Memory search is starting; try again in a few seconds.")]).into());
+                return Ok(CallToolResult::error(vec![Content::text("Memory search is starting and is not ready yet.")]).into());
             }
             return Err(ErrorData::invalid_params(format!("Unknown tool: {name}"), None));
         }

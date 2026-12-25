@@ -2474,7 +2474,7 @@ mod integration {
         let _turn = t.state().chat.begin(&session, &t.profile).unwrap();
         let (_, job) = crate::tools::hook::begin(&data, chat_job(&session)).await;
         let job_id = universe.called(JOB_START).pop().unwrap()["job"]["id"].clone();
-        for (ending, wanted) in [("once", "allowed"), ("deny", "denied"), ("cancel", "cancelled")] {
+        for (ending, wanted) in [("once", "allowed"), ("cancel", "cancelled"), ("deny", "denied")] {
             let cancel = tokio_util::sync::CancellationToken::new();
             let asking = {
                 let (hub, handle, session, cancel) = (hub.clone(), t.handle().clone(), session.clone(), cancel.clone());
