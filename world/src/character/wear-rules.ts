@@ -33,7 +33,7 @@ export const CUT = {
   stand: { h: 0.026, grow: 0.008 },
   chestPocket: { w: 0.062, h: 0.07, d: 0.004, x: 0.5, y: 0.04 },
   pouch: { w: 0.62, h: 0.62, d: 0.006, lip: 0.012 },
-  hood: { w: 0.5, h: 0.046, d: 0.05, gap: 0.006, sink: 0.014, rim: 0.012, roll: 0.03, inner: 0.004 },
+  hood: { w: 0.5, h: 0.04, d: 0.05, gap: 0.006, sink: 0.014, rim: 0.012, roll: 0.016, inner: 0.004 },
   string: { w: 0.007, h: 0.075, d: 0.005, x: 0.028, tip: 0.012 },
   strap: { w: 0.04, h: 0.008, x: 0.62 },
   scoop: { steps: [{ w: 0.58, h: 0.045 }, { w: 0.38, h: 0.085 }], back: 0.05, d: 0.002, top: 0.003 },

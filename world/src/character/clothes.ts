@@ -42,6 +42,10 @@ function put(parent: THREE.Object3D, w: number, h: number, d: number, mat: THREE
   return m;
 }
 
+function face(front: number, d: number, out: number): number {
+  return front + out - d / 2;
+}
+
 function bevelOf(b: Box): number {
   const g = b.m.geometry as THREE.BufferGeometry & { parameters?: { radius?: number } };
   return g.parameters?.radius ?? Math.min(b.w, b.h, b.d) * 0.18;
@@ -143,9 +147,8 @@ function collar(t: Tailor, cut: TopCut, c: Cloth, under: boolean): void {
       N.m.removeFromParent();
       put(chest, N.w + S.grow, N.h, N.d + S.grow, c.main, N.x, N.y, N.z, "body.collar", 0.01);
     }
-    const lift = under ? CUT.placket.d + 0.002 : 0;
     for (const sx of [-1, 1]) {
-      const m = put(chest, P.w, P.h, P.d, c.pop, sx * P.x, top - P.drop, front + P.d / 2 - 0.002 + lift, "body.collar.point", 0.003);
+      const m = put(chest, P.w, P.h, P.d, c.pop, sx * P.x, top - P.drop, face(front, P.d, under ? 0.004 : 0.003), "body.collar.point", 0.003);
       m.rotation.z = sx * P.tilt;
     }
   } else if (cut.collar === "hood") {
@@ -162,8 +165,8 @@ function collar(t: Tailor, cut: TopCut, c: Cloth, under: boolean): void {
     const { shade, skin } = skinOf(t);
     N.m.material = shade;
     const K = CUT.scoop;
-    for (const s of K.steps) put(chest, C.w * s.w, s.h, K.d, skin, 0, top - s.h / 2, front + K.d / 2 - 0.001, "body.top.inner", 0.001, false);
-    put(chest, C.w * K.steps[0].w, K.back, K.d, skin, 0, top - K.back / 2, back - K.d / 2 + 0.001, "body.top.inner", 0.001, false);
+    for (const s of K.steps) put(chest, C.w * s.w, s.h, K.d, skin, 0, top - s.h / 2, face(front, K.d, 0.001), "body.top.inner", 0.001, false);
+    put(chest, C.w * K.steps[0].w, K.back, K.d, skin, 0, top - K.back / 2, back + K.d / 2 - 0.001, "body.top.inner", 0.001, false);
     put(chest, C.w - 0.01, K.top, C.d - 0.004, skin, 0, top + K.top / 2 - 0.001, C.z, "body.top.inner", 0.001, false);
     const T = CUT.strap;
     for (const sx of [-1, 1]) put(chest, T.w, T.h, C.d + 0.004, c.main, sx * (C.w / 2) * T.x, top + T.h / 2 - 0.002, C.z, "body.top.strap", 0.003);
@@ -179,34 +182,33 @@ function front(t: Tailor, cut: TopCut, c: Cloth, under: boolean): void {
   const top = C.y + C.h / 2;
   const cf = C.z + C.d / 2;
   const wf = W.z + W.d / 2;
-  const lift = under ? 0.003 : 0;
   if (cut.placket) {
     const P = CUT.placket;
     const B = CUT.button;
     const start = top - CUT.point.drop - CUT.point.h / 2;
     const ch = start - (C.y - C.h / 2);
     if (!under) {
-      put(chest, P.w, ch, P.d, c.pop, 0, start - ch / 2, cf + P.d / 2 - 0.001, "body.top.inner", 0.001, false);
-      put(spine, P.w, W.h, P.d, c.pop, 0, W.y, wf + P.d / 2 - 0.001, "body.top.inner", 0.001, false);
+      put(chest, P.w, ch, P.d, c.pop, 0, start - ch / 2, face(cf, P.d, 0.001), "body.top.inner", 0.001, false);
+      put(spine, P.w, W.h, P.d, c.pop, 0, W.y, face(wf, P.d, 0.001), "body.top.inner", 0.001, false);
     }
-    for (let y = start - B.gap / 2; y > C.y - C.h / 2 + B.s; y -= B.gap) put(chest, B.s, B.s, B.d, c.deep, 0, y, cf + P.d + B.d / 2 - 0.001 + lift, "body.top.button", 0.002, false);
-    for (let y = W.y + W.h / 2 - B.gap / 2; y > W.y - W.h / 2 + B.s; y -= B.gap) put(spine, B.s, B.s, B.d, c.deep, 0, y, wf + P.d + B.d / 2 - 0.001 + lift, "body.top.button", 0.002, false);
+    for (let y = start - B.gap / 2; y > C.y - C.h / 2 + B.s; y -= B.gap) put(chest, B.s, B.s, B.d, c.deep, 0, y, face(cf, B.d, 0.0025), "body.top.button", 0.002, false);
+    for (let y = W.y + W.h / 2 - B.gap / 2; y > W.y - W.h / 2 + B.s; y -= B.gap) put(spine, B.s, B.s, B.d, c.deep, 0, y, face(wf, B.d, 0.0025), "body.top.button", 0.002, false);
   }
   if (cut.pocket === "chest" && !under) {
     const K = CUT.chestPocket;
-    put(chest, K.w, K.h, K.d, c.pop, (C.w / 2) * K.x, C.y + K.y, cf + K.d / 2 - 0.001, "body.top.pocket", 0.003, false);
+    put(chest, K.w, K.h, K.d, c.pop, (C.w / 2) * K.x, C.y + K.y, face(cf, K.d, 0.0015), "body.top.pocket", 0.003, false);
   }
   if (cut.pocket === "pouch" && !under) {
     const K = CUT.pouch;
     const h = W.h * K.h;
     const y = W.y - W.h / 2 + h / 2;
-    put(spine, W.w * K.w, h, K.d, c.main, 0, y, wf + K.d / 2 - 0.001, "body.top.pocket", 0.004);
-    put(spine, W.w * K.w - 0.004, K.lip, K.d + 0.002, c.deep, 0, y + h / 2 - K.lip / 2, wf + K.d / 2, "body.top.pocket", 0.002, false);
+    put(spine, W.w * K.w, h, K.d, c.main, 0, y, face(wf, K.d, 0.003), "body.top.pocket", 0.004);
+    put(spine, W.w * K.w - 0.004, K.lip, K.d + 0.002, c.deep, 0, y + h / 2 - K.lip / 2, face(wf, K.d + 0.002, 0.0035), "body.top.pocket", 0.002, false);
   }
   if (cut.strings) {
     const S = CUT.string;
     for (const sx of [-1, 1]) {
-      const z = cf + S.d / 2 + (under ? CUT.placket.d + 0.002 : 0.001);
+      const z = face(cf, S.d, under ? 0.003 : 0.002);
       put(chest, S.w, S.h, S.d, c.pop, sx * S.x, top - S.h / 2 - 0.004, z, "body.top.string", 0.002, false);
       put(chest, S.w + 0.003, S.tip, S.d + 0.003, c.deep, sx * S.x, top - S.h - 0.004, z, "body.top.string", 0.002, false);
     }
@@ -238,10 +240,30 @@ function wearTop(t: Tailor, g: Garment): void {
   front(t, cut, c, false);
 }
 
+function flushStrips(t: Tailor): void {
+  const fronts: [THREE.Object3D, Box | null][] = [
+    [t.joints.chest, one(t.joints.chest, "body.chest")],
+    [t.joints.spine, one(t.joints.spine, "body.waist")],
+    [t.joints.hips, one(t.joints.hips, "body.jacket.hem")],
+  ];
+  const P = CUT.placket;
+  for (const [joint, part] of fronts) {
+    if (!part) continue;
+    for (const strip of meshes(joint, "body.top.inner")) {
+      const b = boxOf(strip);
+      strip.removeFromParent();
+      const y0 = Math.max(b.y - b.h / 2, part.y - part.h / 2);
+      const y1 = Math.min(b.y + b.h / 2, part.y + part.h / 2);
+      put(joint, b.w, y1 - y0, P.d, strip.material as THREE.Material, b.x, (y0 + y1) / 2, face(part.z + part.d / 2, P.d, 0.0005), "body.top.inner", 0.001, false);
+    }
+  }
+}
+
 function layerUnder(t: Tailor, g: Garment): void {
   const cut = TOPS[g.piece];
   if (!cut) return;
   const c = clothOf(t, g, cut.rough);
+  flushStrips(t);
   collar(t, cut, c, true);
   front(t, cut, c, true);
 }

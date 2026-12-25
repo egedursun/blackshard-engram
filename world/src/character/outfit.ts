@@ -199,7 +199,7 @@ export function outfitOf(look: Dressed, body: BodyType): Outfit {
   const style = HAIR_STYLES.find((h) => h === look.hair.style) ?? HAIR_STYLES[0];
   const beard = BEARD_STYLES.find((b) => b === look.beard?.style);
   const whiskers = look.beard?.tone?.main ?? swatch(wardrobe.hair_colours, look.beard?.colour);
-  const dressed = dressOf(look);
+  const dressed = dressOf(look, body);
   return {
     hair: { style, color: look.hair.tone?.main ?? swatch(wardrobe.hair_colours, look.hair.colour) },
     ...(beard ? { beard: { style: beard, color: whiskers, stubble: blend(skin, whiskers, RULES.stubble_permille) } } : {}),
@@ -225,13 +225,13 @@ function cloth(w: Worn): Garment {
   return { piece: w.piece, color: main, light: shade(w.tone, 0, mix(main, 255, RULES.lighter_permille)), deep: shade(w.tone, 1, mix(main, 0, RULES.deeper_permille)), pattern: w.pattern };
 }
 
-function legacyWear(look: Dressed): boolean {
+function legacyWear(look: Dressed, body: BodyType): boolean {
   const is = (w: Worn | null | undefined, ids: string[]) => !!w && w.pattern === "plain" && ids.includes(w.piece);
   const L = LEGACY_WEAR;
   return (
     !look.one_piece &&
     is(look.outer, L.outer) &&
-    (!look.top || is(look.top, L.top)) &&
+    (!look.top || (body === "female" && is(look.top, L.top))) &&
     is(look.bottom, L.bottom) &&
     is(look.shoes, L.shoes) &&
     is(look.socks, L.socks) &&
@@ -241,8 +241,8 @@ function legacyWear(look: Dressed): boolean {
   );
 }
 
-export function dressOf(look: Dressed): Dress | undefined {
-  if (legacyWear(look)) return undefined;
+export function dressOf(look: Dressed, body: BodyType): Dress | undefined {
+  if (legacyWear(look, body)) return undefined;
   const of = (w: Worn | null | undefined) => (w ? cloth(w) : null);
   return {
     one: of(look.one_piece),
