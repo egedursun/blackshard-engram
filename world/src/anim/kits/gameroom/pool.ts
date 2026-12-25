@@ -64,7 +64,7 @@ export const POOL = {
   toe: 0.16,
   clear: -0.03,
   open: -0.55,
-  lean: { hips: 0.8, spine: 0.08, chest: 0.05, head: -0.36, drop: -0.11, back: -0.13 },
+  lean: { hips: 0.9, spine: 0.08, chest: 0.05, head: -0.36, drop: -0.025, back: -0.15 },
   feet: { L: [0.22, -0.06] as [number, number], R: [-0.1, -0.3] as [number, number], yawL: 0.35, yawR: -0.35 },
   elbowR: [-0.25, 0.55, -1] as Vec3,
   elbowL: [0.9, -0.2, 0.25] as Vec3,
@@ -77,6 +77,8 @@ export const POOL = {
   over: 0.08,
   overAt: 0.7,
   leanBy: 0.75,
+  footSteps: { L: [0.05, 0.4], R: [0.35, 0.7] } as Record<"L" | "R", [number, number]>,
+  footLift: 0.09,
   enterMarks: [0, 0.9, 1.6, 2.5, 3.1, 3.8, 4.5, 5.2, 6.2],
   exitMarks: [0, 0.8, 1.7, 2.2, 3.0],
   shooters: { alone: ["E", "E", "E", "E"] as Side[], duel: ["E", "R", "E", "R"] as Side[] },
@@ -360,8 +362,11 @@ function downFrame(st: Stance, t: number, k: number, lookAt: Vec3): Frame {
   for (const side of ["L", "R"] as const) {
     const a = fu[side]!;
     const b = fd[side]!;
-    const lift = Math.sin(Math.PI * clamp01((k - (side === "L" ? 0 : 0.35)) / 0.65)) * 0.05;
-    f.feet[side] = { p: [a.p[0] + (b.p[0] - a.p[0]) * q, a.p[1] + (b.p[1] - a.p[1]) * q + lift, a.p[2] + (b.p[2] - a.p[2]) * q], knee: b.knee, yaw: (a.yaw ?? 0) + ((b.yaw ?? 0) - (a.yaw ?? 0)) * q };
+    const w = C.footSteps[side];
+    const s = clamp01((k - w[0]) / (w[1] - w[0]));
+    const e = smooth(s);
+    const lift = Math.sin(Math.PI * s) * C.footLift;
+    f.feet[side] = { p: [a.p[0] + (b.p[0] - a.p[0]) * e, a.p[1] + (b.p[1] - a.p[1]) * e + lift, a.p[2] + (b.p[2] - a.p[2]) * e], knee: b.knee, yaw: (a.yaw ?? 0) + ((b.yaw ?? 0) - (a.yaw ?? 0)) * e };
   }
   const cu = uprightCue(up);
   const cd: Cue = { tip: st.address, dir: st.dir3 };
