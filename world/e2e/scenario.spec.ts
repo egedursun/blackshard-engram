@@ -378,6 +378,24 @@ test("the 3D robot leaves its dock through the wide door and returns to the same
   expect(Object.values(last.docks).some((d) => d.robots.includes(robot) && d.light === "docked")).toBe(true);
 });
 
+test("watching tv through live: the agent takes the remote, the screen plays the chosen channel and links no new shader program", async () => {
+  const since = await lastSeq(page);
+  await control.turn({ answer: "Televizyon açıyorum.", tools: [{ name: "live", input: { activities: [{ type: "tv", channel: "belgesel" }] } }] });
+  await send(page, "Biraz televizyon izle");
+  await answered(page, "Televizyon açıyorum.");
+  const live = (await control.calls()).world_tools.filter((w) => w.tool === "live").pop()!;
+  expect((live.result.activities as { affects: string }[])[0].affects).toBe("none");
+  await expect.poll(async () => of(await feed(page), "animation_start", since).find((a) => a.event.actor === "agent" && a.event.animation === "tv")?.event.tv?.channel, { timeout: 90_000 }).toBe("belgesel");
+  await expect.poll(() => page.evaluate(() => (window.__world?.tv?.on ?? false) && (window.__world?.tv?.paints ?? 0) > 0), { timeout: 90_000 }).toBe(true);
+  expect(await page.evaluate(() => window.__world?.tv?.channel)).toBe("belgesel");
+  const now = await gpuOf(page);
+  expect({ programs: now!.programs, cold: now!.cold }).toEqual({ programs: loaded!.programs, cold: 0 });
+  await expect
+    .poll(async () => (await control.sql<{ status: string }>(`SELECT status FROM life_activities WHERE type = 'tv' AND world_id = ${worldId}`)).map((r) => r.status), { timeout: 240_000 })
+    .toEqual(["done"]);
+  await expect.poll(() => page.evaluate(() => window.__world?.tv?.on ?? true), { timeout: 30_000 }).toBe(false);
+});
+
 test("no shader program is compiled or first drawn after load while the agent works, drinks and phones and the robots fly", async () => {
   const now = await gpuOf(page);
   expect(now!.primed).toBe(true);

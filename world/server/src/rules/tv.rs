@@ -8,3 +8,4 @@ pub const TITLE_CHARS: usize = 40;
 pub const DAY_MS: i64 = 24 * 60 * 60 * 1000;
 pub const EPOCH_WEEKDAY: i64 = 3;
 pub const WEEK_DAYS: usize = 7;
+pub const NEWS_REFRESH_MS: i64 = 60 * 1000;

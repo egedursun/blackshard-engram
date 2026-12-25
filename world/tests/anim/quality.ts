@@ -42,7 +42,14 @@ export function quality(m: MoveDef, item: string | null, body: BodyType): Qualit
   if (live) scene.add(live.root);
   const held = heldLayer();
   scene.add(held.group);
-  const area = run.spot ? run.spot.box : null;
+  const area = run.spot ? ([...run.spot.box] as [number, number, number, number]) : null;
+  if (area && run.spot)
+    for (const p of [run.spot.stand, run.spot.pose]) {
+      area[0] = Math.min(area[0], p.x);
+      area[1] = Math.min(area[1], p.y);
+      area[2] = Math.max(area[2], p.x);
+      area[3] = Math.max(area[3], p.y);
+    }
   const statics = area ? staticSolids([area[0] - 1, area[1] - 1, area[2] + 1, area[3] + 1], new Set(live ? live.owners : [])) : [];
   const out: Quality = { limits: [], squats: [], facing: 0, occluded: 0, frames: 0, seam: 0 };
   const ray = new THREE.Raycaster();

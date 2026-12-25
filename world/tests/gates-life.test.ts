@@ -36,6 +36,12 @@ const PASTIMES: [string, string, string][] = [
   ["bench", "bench", "Koridor bankı"],
   ["console", "console", "Konsol"],
   ["planter", "planter", "Saksılık"],
+  ["nap.sofa", "sofa", "Köşe koltuk"],
+  ["nap.armchair", "armchair", "Tekli koltuk"],
+  ["nap.swivel_chair", "swivel_chair", "Döner koltuk"],
+  ["nap.hanging_chair", "hanging_chair", "Asılı koltuk"],
+  ["nap.window_seat", "window_seat", "Seyir koltuğu"],
+  ["tv", "tv", "Televizyon"],
 ];
 
 const STEP = 1 / 30;
