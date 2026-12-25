@@ -82,7 +82,7 @@
     {"id": "trash", "group": "chore", "item": "trash_bin", "enter": 32.033, "loop": 3, "exit": 1.8, "held": "trash_bag_tied", "stops": ["trash_bin", "trash_chute", "trash_bin"]},
     {"id": "sweep", "group": "chore", "item": "cleaning_closet", "enter": 22.952, "loop": 3.2, "exit": 22.952, "held": "chore_broom", "stops": ["cleaning_closet", "dining_table", "cleaning_closet"]},
     {"id": "dust", "group": "chore", "item": "cleaning_closet", "enter": 21.798, "loop": 7.8, "exit": 21.798, "held": "chore_cloth", "stops": ["cleaning_closet", "bookshelf", "cleaning_closet"]},
-    {"id": "mop", "group": "chore", "item": "cleaning_closet", "enter": 27.287, "loop": 6.8, "exit": 27.287, "held": "chore_mop", "stops": ["cleaning_closet", "kitchen_island", "cleaning_closet"]},
+    {"id": "mop", "group": "chore", "item": "cleaning_closet", "enter": 27.193, "loop": 6.8, "exit": 27.193, "held": "chore_mop", "stops": ["cleaning_closet", "kitchen_island", "cleaning_closet"]},
     {"id": "clean_bathroom", "group": "chore", "item": "laundry_basket", "enter": 7.931, "loop": 6.4, "exit": 5.555, "held": "spray_bottle", "stops": ["laundry_basket", "shower", "laundry_basket"]},
     {"id": "windows", "group": "chore", "item": "cleaning_closet", "enter": 24.736, "loop": 3.2, "exit": 24.736, "held": "chore_squeegee", "stops": ["cleaning_closet", "glass_wall", "cleaning_closet"]},
     {"id": "ListIndexTool", "group": "tool", "item": "orb_cabinet", "turn": 3.6, "enter": 1, "exit": 0.9, "held": null},
