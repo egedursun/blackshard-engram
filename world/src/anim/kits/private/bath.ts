@@ -5,7 +5,7 @@ import { fxMat, haloMaterial } from "../../../fx/glow";
 import { BRAND, TONES } from "../../../scene/theme";
 import { ISO } from "../../../scene/camera";
 import { text } from "../../../fx/glyph";
-import { blend, type Frame, type Held } from "../../frame";
+import { blend, restHands, type Frame, type Held } from "../../frame";
 import { ANKLE } from "../../ik";
 import { headingOf } from "../../path";
 import { crouchBody, nudge } from "../../stance";
@@ -224,6 +224,7 @@ export const SHOWER = {
   enterMarks: [0, 0.2, 0.38, 0.6, 1],
   exitMarks: [0, 0.2, 0.5, 0.7, 1],
   cutMarks: [0, 0.52, 0.76, 1],
+  cutArms: 0.3,
   release: 0.3,
   frost: { enter: [0.62, 0.8] as [number, number], exit: [0.56, 0.74] as [number, number], cut: [0.42, 0.62] as [number, number] },
   forward: 0,
@@ -301,7 +302,11 @@ function showerFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
     const k = t / SHOWER.exit;
     const m = SHOWER.cutMarks;
     const walk = k < m[2] ? through([center, out, outFront], even(k / m[2])) : step(outFront, rest, (k - m[2]) / (1 - m[2]));
-    return k < m[1] ? blend(info.from ?? center, walk, smooth(k / m[1])) : walk;
+    if (k >= m[1]) return walk;
+    const from = info.from ?? center;
+    const r = restHands(center);
+    const low: Frame = { ...from, hands: { L: { ...r.L, w: 1 }, R: { ...r.R, w: 1 } } };
+    return blend(blend(from, low, smooth(k / SHOWER.cutArms)), walk, smooth(k / m[1]));
   }
   const q = seg(t / SHOWER.exit, SHOWER.exitMarks);
   if (q.i === 0) return blend(info.from ?? showering(g, 0), center, smooth(q.k));

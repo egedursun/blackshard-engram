@@ -16,7 +16,7 @@ import { pending } from "./pending";
 import { actorProblems } from "./snap";
 
 const pick = process.env.MOVES ? new Set(process.env.MOVES.split(",")) : null;
-const ENTER_STOPS = Array.from({ length: 9 }, (_, i) => (i + 1) / 10);
+const ENTER_STOPS = [...Array.from({ length: 9 }, (_, i) => (i + 1) / 10), 0.95];
 
 function snapProblems(m: MoveDef, item: string | null, body: "male" | "female", opts: { stop?: number; cut?: boolean; robot?: boolean }): string[] {
   const run = runFor(m, item, { body, loops: 2, ...opts });
