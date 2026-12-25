@@ -71,6 +71,11 @@ const leisure: [string, string][] = [
   ["piano", "piano"],
   ["harp", "harp"],
   ["flute", "flute"],
+  ["cigarette", "ashtray_stand"],
+  ["cigar", "cigar_chair"],
+  ["tea", "samovar"],
+  ["turkish_coffee", "sand_stove"],
+  ["ice_cream", "ice_cream_counter"],
 ];
 
 const tools: [string, string][] = [
@@ -164,4 +169,7 @@ export const MULTI_STOP: Record<string, string[]> = {
   read: ["bookshelf", "armchair", "bookshelf"],
   wine: ["wine_corner", "wine_corner.alt"],
   chess: ["chess_table", "chess_table.alt"],
+  tea: ["samovar", "samovar.alt", "samovar"],
+  turkish_coffee: ["sand_stove", "sand_stove.alt", "sand_stove"],
+  ice_cream: ["ice_cream_counter", "ice_cream_counter.alt"],
 };

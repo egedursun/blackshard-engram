@@ -256,7 +256,7 @@ export const ROOMS: { key: RoomKey; items: string[] }[] = [
   { key: "gym", items: ["pull_up_bar", "weight_bench", "jump_rope", "punch_bag", "treadmill"] },
   { key: "robots", items: ["robot_station", "robot_bay"] },
   { key: "music", items: ["piano", "harp", "guitar", "violin", "flute"] },
-  { key: "terrace", items: [] },
+  { key: "terrace", items: ["ashtray_stand", "cigar_chair", "samovar", "sand_stove", "ice_cream_counter"] },
 ];
 const TIPS: { key: TipKey; icon: LucideIcon }[] = [
   { key: "around", icon: Mouse },

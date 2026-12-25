@@ -14,6 +14,11 @@ import { move } from "../../src/anim/moves";
 import { SCORES, loopSeconds } from "../../src/anim/kits/music/score";
 import { obbOf, type OBB } from "../obb";
 import { FPS, bodiesFor, itemsFor, runFor } from "./harness";
+
+import { CIGAR } from "../../src/anim/kits/terrace/cigar";
+import { CIGARETTE } from "../../src/anim/kits/terrace/cigarette";
+import { drinkSip } from "../../src/anim/kits/terrace/drink";
+import { iceSip } from "../../src/anim/kits/terrace/icecream";
 import { CONTACT, contactSuite, faceOf, full, within, type Case } from "./contact";
 
 const pick = process.env.MOVES ? new Set(process.env.MOVES.split(",")) : null;
@@ -30,6 +35,12 @@ const CASES: Case[] = [
   { id: "search_audio", prop: "headphones", shape: "pad", anchor: ["ear.R"], hand: null, window: [0, DESK_MOVES.scrub.loop] },
   { id: "violin", prop: "violin", shape: "rest", anchor: ["chin"], hand: null, window: [0, loopSeconds(SCORES.violin)] },
   { id: "flute", prop: "flute", shape: "lip", anchor: ["mouth"], hand: null, window: [0, loopSeconds(SCORES.flute)] },
+  { id: "cigarette", prop: "cigarette", shape: "stick", anchor: ["mouth"], hand: "R", window: [CIGARETTE.loopMarks[1], CIGARETTE.loopMarks[2]] },
+  { id: "cigar", prop: "cigar", shape: "stick", anchor: ["mouth"], hand: "R", window: [CIGAR.loopMarks[1], CIGAR.loopMarks[2]] },
+  { id: "cigar", prop: "whisky_glass", shape: "vessel", anchor: ["mouth"], hand: "R", window: within(CIGAR.sipMarks, 3, [0.25, 0.8]) },
+  { id: "tea", prop: "tea_glass", shape: "vessel", anchor: ["mouth"], hand: "R", window: full(drinkSip()) },
+  { id: "turkish_coffee", prop: "coffee_cup", shape: "vessel", anchor: ["mouth"], hand: "R", window: full(drinkSip()) },
+  { id: "ice_cream", prop: "ice_cream_cone", shape: "ball", anchor: ["mouth"], hand: "L", window: full(iceSip()) },
 ];
 
 contactSuite(CASES);

@@ -22,7 +22,7 @@ use crate::testkit::{eventually, of_type, quick, start_with, Fake, FakeTool, Tes
 const SIM: i64 = 9_000_001;
 const DAY: i64 = 24 * 60 * 60 * 1000;
 
-const PASTIMES: [(&str, &str, u64); 35] = [
+const PASTIMES: [(&str, &str, u64); 40] = [
     ("coffee", "coffee_machine", 45),
     ("snack", "fridge", 30),
     ("fruit", "kitchen_island", 30),
@@ -58,6 +58,11 @@ const PASTIMES: [(&str, &str, u64); 35] = [
     ("piano", "piano", 90),
     ("harp", "harp", 75),
     ("flute", "flute", 45),
+    ("cigarette", "ashtray_stand", 240),
+    ("cigar", "cigar_chair", 900),
+    ("tea", "samovar", 120),
+    ("turkish_coffee", "sand_stove", 120),
+    ("ice_cream", "ice_cream_counter", 60),
 ];
 
 const MANY: [&str; 6] = ["showcase", "gallery", "window_seat", "bench", "console", "planter"];
@@ -293,7 +298,7 @@ fn every_brief_sit_kind_has_a_reachable_copy_from_every_rooms_stand_points() {
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect();
-    assert_eq!(bare, ["teras"], "only the rooms still waiting for their items have no stand point");
+    assert!(bare.is_empty(), "every room has a stand point, these have none: {bare:?}");
     for kind in kinds {
         let seats: Vec<Point> = h.copies_of(kind).map(|c| point(c.stand)).collect();
         assert!(!seats.is_empty(), "{kind} has no copy");
@@ -348,7 +353,14 @@ async fn every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival(
         assert_eq!(act.copy.unwrap().item, item, "{kind}");
         let (now, start, end) = sim.until_running(t, id, Some("j"), true);
         assert_eq!(start, arrive, "{kind}: the time starts on arrival");
-        assert_eq!(end - start, secs as i64 * 1000, "{kind}: the walk is not counted");
+        match life::span_ms(kind) {
+            Some((from, to)) => assert!(
+                (from as i64..=to as i64).contains(&(end - start)),
+                "{kind}: {} ms is outside its span",
+                end - start
+            ),
+            None => assert_eq!(end - start, secs as i64 * 1000, "{kind}: the walk is not counted"),
+        }
         if act.stops.len() > 1 {
             let apart = act.stops.windows(2).map(|w| crate::path::distance(w[0], w[1])).fold(0.0, f64::max);
             assert!(apart > 0.05, "{kind}: the stops are apart");
