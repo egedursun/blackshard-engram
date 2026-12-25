@@ -1,5 +1,15 @@
+import { SNACKS } from "./items/snacks";
+
 export type Name = { tr: string; en: string };
 export type NameLang = "tr" | "en";
+
+function upper(text: string, lang: NameLang): string {
+  return text.charAt(0).toLocaleUpperCase(lang === "tr" ? "tr-TR" : "en-GB") + text.slice(1);
+}
+
+export function variantNames(kind: string, head: Name, list: readonly { id: string; tr: string; en: string }[]): Record<string, Name> {
+  return Object.fromEntries(list.map((v) => [`${kind}.${v.id}`, { tr: `${head.tr} · ${upper(v.tr, "tr")}`, en: `${head.en} · ${upper(v.en, "en")}` }]));
+}
 
 export const ITEMS: Record<string, Name> = {
   aquarium: { tr: "Akvaryum", en: "Aquarium" },
@@ -153,6 +163,8 @@ export const ACTIVITIES: Record<string, Name> = {
   robot_lift_up: { tr: "Asansörle çıkış", en: "Up the lift" },
   robot_dock_in: { tr: "Yuvaya dönüş", en: "Back to the bay" },
   robot_lift_down: { tr: "Depoya iniş", en: "Down to storage" },
+  ...variantNames("snack", { tr: "Atıştırma", en: "Snack" }, SNACKS.filter((s) => s.menu === "snack")),
+  ...variantNames("fruit", { tr: "Meyve", en: "Fruit" }, SNACKS.filter((s) => s.menu === "fruit")),
 };
 
 export const TOOLS: Record<string, Name> = {

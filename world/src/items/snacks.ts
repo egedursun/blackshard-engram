@@ -8,7 +8,7 @@ export type Pack = "pouch" | "box" | "bowl" | "wrapper" | "cup" | "treat" | "who
 
 export type Eat = "pick" | "bite" | "spoon";
 
-export type Snack = { id: string; tr: string; en: string; menu: Menu; source: SourceId; item: string; pack: Pack; eat: Eat; shape: string; colour: string; accent: string };
+export type Snack = { id: string; tr: string; en: string; en_a: string; menu: Menu; source: SourceId; item: string; pack: Pack; eat: Eat; shape: string; colour: string; accent: string };
 
 export const SNACKS = catalog.snacks as Snack[];
 
