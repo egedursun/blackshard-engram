@@ -41,6 +41,7 @@ export const KAFE = {
   fountain: { rim: 0.48, tier: 0.6, spout: 0.5, wall: 0.32 },
   kiosk: { h: 2.3 },
   building: { full: 3.2, cut: 0.35, trim: 0.06 },
+  fade: { ghost: 0.16, rate: 8, margin: 0.25 },
   awning: { back: 2.9, front: 2.55, steps: 3, slab: 0.05, drop: 0.28, beam: 0.12, post: 0.09, stripe: 0.5 },
   front: { sill: 0.45, bay: 1.45, mullion: 0.06, low: 0.6, cap: 0.05, sign: 0.12 },
   pole: { h: 3.6, post: 0.1, arm: 0.62, banner: 0.5, drop: 1.35 },
@@ -51,6 +52,21 @@ export const KAFE = {
   topiary: { pot: 0.55, low: 0.5, high: 0.34 },
   trough: { h: 0.48, hedge: 0.42 },
   rack: { h: 0.82, loop: 0.7 },
+};
+
+export const SERVICE = {
+  speed: 0.85,
+  ease: 0.7,
+  turn: 7,
+  near: 0.6,
+  sit: 1.2,
+  load: 0.7,
+  place: 1.6,
+  steps: { face: 0.22, reach: 0.5, let: 0.62, back: 0.8 },
+  bow: 0.18,
+  tray: { y: 0.9, x: -0.2, z: 0.08, arm: 0.32, lift: 0.04, drop: 0.12 },
+  body: { base: 0.5, hover: 0.06, skirt: 0.36, trunk: 0.42, neck: 0.97 },
+  finish: { rough: 0.32, metal: 0.35, glow: 1.5 },
 };
 
 export const STATION_LIMITS = { open: 3.0, scan: 0.25, squareness: 1.3 };

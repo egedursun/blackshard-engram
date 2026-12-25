@@ -8,6 +8,7 @@ import type { Box } from "../src/house";
 import { decorSpec, itemSpec, stationObstacles } from "../src/items/catalog";
 import { station } from "../src/station/layout";
 import { STATION_LIMITS } from "../src/station/rules";
+import { buildService } from "../src/station/service";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const json = (p: string) => JSON.parse(readFileSync(join(root, p), "utf8"));
@@ -16,6 +17,7 @@ const PENDING = new Set(["park", "kamp", "plaj", "galeri"]);
 const ROUND = new Set(["CylinderGeometry", "SphereGeometry", "CircleGeometry", "RingGeometry", "TorusGeometry", "ConeGeometry", "LatheGeometry", "CapsuleGeometry", "TubeGeometry", "TorusKnotGeometry"]);
 const inBox = (x: number, y: number, b: Box) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-3;
+const SERVICE_PAD = -0.1;
 
 describe("the station plan", () => {
   it("is generated from the house, the plan and the station plan", () => {
@@ -84,5 +86,46 @@ describe("the station plan", () => {
       }
     const scene = readFileSync(join(root, "src/station/scene.ts"), "utf8");
     for (const kind of [...ROUND, "CatmullRomCurve3", "absarc", "Math.cos"]) expect(scene.includes(kind), kind).toBe(false);
+  });
+});
+
+describe("the café service robots", () => {
+  it("glide on routes that cross no wall, decor or other seat", () => {
+    const blocks = [...stationObstacles().map((o) => ({ id: o.name, box: o.box })), ...station.walls.map((w) => ({ id: w.kind, box: w.box })), ...station.items.map((i) => ({ id: i.id, box: i.box }))];
+    const pad = SERVICE_PAD;
+    for (const s of station.service)
+      for (const seat of s.seats)
+        for (let k = 1; k < seat.route.length; k++) {
+          const [a, b] = [seat.route[k - 1], seat.route[k]];
+          const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.1);
+          for (let i = 0; i <= n; i++) {
+            const x = a[0] + ((b[0] - a[0]) * i) / n;
+            const y = a[1] + ((b[1] - a[1]) * i) / n;
+            const hit = blocks.find((o) => o.id !== seat.item && x > o.box[0] + pad && x < o.box[2] - pad && y > o.box[1] + pad && y < o.box[3] - pad);
+            expect(hit?.id, `${s.id} → ${seat.item} at ${x.toFixed(2)}, ${y.toFixed(2)}`).toBeUndefined();
+          }
+        }
+  });
+
+  it("brings the order to a seated guest the same way every time and clears it after", () => {
+    const run = () => {
+      const svc = buildService();
+      const seat = station.service[1].seats[1];
+      const stand = station.items.find((i) => i.id === seat.item)!.stand;
+      const guest = [{ x: stand[0], y: stand[1] }];
+      const trace: string[] = [];
+      for (let t = 0; t < 60; t += 0.1) {
+        svc.update(0.1, guest);
+        trace.push(svc.probe()[1].phase);
+      }
+      expect(svc.probe()[1]).toEqual({ id: station.service[1].id, phase: "home", placed: seat.item });
+      for (let t = 0; t < 60; t += 0.1) svc.update(0.1, []);
+      expect(svc.probe()[1]).toEqual({ id: station.service[1].id, phase: "home", placed: null });
+      expect(svc.busy()).toBe(false);
+      return trace.join(",");
+    };
+    const first = run();
+    expect(first).toContain("place");
+    expect(run()).toBe(first);
   });
 });

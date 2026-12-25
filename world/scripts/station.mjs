@@ -244,6 +244,7 @@ export function buildStation(layout, plan, station) {
 
   const items = [];
   const features = [];
+  const service = [];
   const details = inlays.map((b) => ({ name: station.inlay.name, box: b }));
   for (const v of venues) {
     const recipe = RECIPES[v.id];
@@ -255,6 +256,7 @@ export function buildStation(layout, plan, station) {
     items.push(...got.items);
     details.push(...got.details);
     features.push(...got.features);
+    service.push(...(got.service ?? []));
   }
 
   return {
@@ -272,6 +274,7 @@ export function buildStation(layout, plan, station) {
     plazas,
     details,
     features,
+    service,
     walls,
     obstacles,
     items,

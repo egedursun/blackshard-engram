@@ -1,10 +1,12 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { Kit } from "./kit";
 import type { Box } from "../house";
-import { G } from "../items/kit";
-import { materialClass } from "../scene/instancer";
+import { ISO } from "../scene/camera";
+import { BODY_HEIGHTS } from "../scene/occlusion";
 import { STRUCTURE } from "../scene/theme";
 import { station, type StationWall, type Venue } from "./layout";
+import { buildService } from "./service";
 import { KAFE, STATION } from "./rules";
 import { STATION_TONES as T } from "./theme";
 
@@ -13,50 +15,12 @@ type P = { x: number; y: number };
 const std = (color: string, roughness = 0.6, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness: 0, ...extra });
 const glowing = (color: string, intensity: number) => std(color, 0.4, { emissive: new THREE.Color(color), emissiveIntensity: intensity });
 
-class Kit {
-  private lists = new Map<THREE.Material, THREE.BufferGeometry[]>();
-  add(material: THREE.Material, geo: THREE.BufferGeometry, x = 0, y = 0, z = 0, rotY = 0): void {
-    const g = (geo.index ? geo.toNonIndexed() : geo.clone()) as THREE.BufferGeometry;
-    for (const name of Object.keys(g.attributes)) if (name !== "position" && name !== "normal") g.deleteAttribute(name);
-    if (!g.attributes.normal) g.computeVertexNormals();
-    if (rotY) g.rotateY(rotY);
-    g.translate(x, y, z);
-    const cls = materialClass(material);
-    if (cls) {
-      const c = (material as THREE.MeshStandardMaterial).color;
-      const n = g.attributes.position.count;
-      const col = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
-      g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    }
-    const key = cls ?? material;
-    const list = this.lists.get(key) ?? [];
-    list.push(g);
-    this.lists.set(key, list);
-  }
-  box(material: THREE.Material, b: Box, y0: number, y1: number): void {
-    this.add(material, new THREE.BoxGeometry(b[2] - b[0], y1 - y0, b[3] - b[1]), (b[0] + b[2]) / 2, (y0 + y1) / 2, (b[1] + b[3]) / 2);
-  }
-  bevel(material: THREE.Material, b: Box, y0: number, y1: number, r?: number): void {
-    this.add(material, G.bev(b[2] - b[0], y1 - y0, b[3] - b[1], r), (b[0] + b[2]) / 2, (y0 + y1) / 2, (b[1] + b[3]) / 2);
-  }
-  meshes(name: string, shadow = true): THREE.Mesh[] {
-    return [...this.lists.entries()].map(([m, list]) => {
-      const mesh = new THREE.Mesh(mergeGeometries(list, false)!, m);
-      mesh.name = name;
-      const glow = (m as THREE.MeshStandardMaterial).emissiveIntensity > 0;
-      mesh.castShadow = shadow && !m.transparent && !glow;
-      mesh.receiveShadow = !m.transparent;
-      return mesh;
-    });
-  }
-}
-
 export type StationScene = {
   group: THREE.Group;
   update(time: number, dt: number, actors: P[]): void;
   doorOpen(): number[];
   moving(seen: (s: THREE.Sphere) => boolean): boolean;
+  service(): { id: string; phase: string; placed: string | null }[];
 };
 
 function hashed(i: number, j: number): number {
@@ -363,8 +327,8 @@ export function buildStation(options: { reducedMotion?: boolean } = {}): Station
   const bridgeGlass = farMats.glass;
   const facade = std(T.kafe.facade, 0.8);
   const facadeTrim = std(T.kafe.facadeTrim, 0.6);
-  const glazing = new THREE.MeshPhysicalMaterial({ color: T.glass, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide });
-  const signGlow = glowing(T.kafe.backlight, 1.3);
+  const glazing = farMats.glass;
+  const signGlow = glowing(T.kafe.backlight, 1.4);
   for (const w of station.walls) {
     if (w.kind === "far") far(kit, w, farMats);
     else if (w.kind === "near") near(kit, w, nearMats);
@@ -377,10 +341,14 @@ export function buildStation(options: { reducedMotion?: boolean } = {}): Station
     }
   }
   lintels(kit, station.walls, { facade, trim: facadeTrim });
-  const pale = std(T.kafe.linen, 0.85);
+  const canopyPale = std(T.kafe.linen, 0.85);
+  const canopyKit = new Kit();
+  const canopyBoxes: Box[] = [];
   for (const f of station.features) {
-    if (f.kind === "awning") awning(kit, f.box, std((T.kafe as unknown as Record<string, string>)[f.name] ?? T.kafe.awningA, 0.85), pale, facadeTrim);
-    else if (f.kind === "lights") strand(kit, f.box, { cord: std(T.kafe.metal, 0.5), bulb: glowing(T.kafe.candle, 1.8) });
+    if (f.kind === "awning") {
+      awning(canopyKit, f.box, std((T.kafe as unknown as Record<string, string>)[f.name] ?? T.kafe.awningA, 0.85), canopyPale, std(T.kafe.facadeTrim, 0.85));
+      canopyBoxes.push(f.box);
+    } else if (f.kind === "lights") strand(kit, f.box, { cord: std(T.kafe.metal, 0.5), bulb: glowing(T.kafe.candle, 1.4) });
   }
 
   const br = station.airlock.bridge;
@@ -520,6 +488,43 @@ export function buildStation(options: { reducedMotion?: boolean } = {}): Station
     panes.computeBoundingSphere();
   };
   settle();
+  const canopy = new THREE.Group();
+  canopy.name = "station.awning";
+  for (const m of canopyKit.meshes(canopy.name)) {
+    m.material = (m.material as THREE.Material).clone();
+    canopy.add(m);
+  }
+  group.add(canopy);
+  const canopyMeshMats = canopy.children.map((c) => (c as THREE.Mesh).material as THREE.MeshStandardMaterial);
+  let canopyFade = 1;
+  const hides = (c: Box, actors: P[]) =>
+    actors.some((p) =>
+      BODY_HEIGHTS.some((h) => {
+        const lift = KAFE.awning.front - h;
+        const x = p.x + lift * ISO.x / ISO.y;
+        const z = p.y + lift * ISO.z / ISO.y;
+        return x > c[0] - KAFE.fade.margin && x < c[2] + KAFE.fade.margin && z > c[1] - KAFE.fade.margin && z < c[3] + KAFE.fade.margin + (KAFE.awning.back - KAFE.awning.front);
+      }),
+    );
+  const fadeCanopies = (dt: number, actors: P[]) => {
+    const want = canopyBoxes.some((c) => hides(c, actors)) ? KAFE.fade.ghost : 1;
+    const k = still ? 1 : 1 - Math.exp(-KAFE.fade.rate * Math.max(0, dt));
+    canopyFade = Math.abs(want - canopyFade) < 1e-3 ? want : canopyFade + (want - canopyFade) * k;
+    const ghost = canopyFade < 0.999;
+    for (const m of canopyMeshMats) {
+      if (m.transparent !== ghost) {
+        m.transparent = ghost;
+        m.depthWrite = !ghost;
+        m.needsUpdate = true;
+      }
+      m.opacity = canopyFade;
+    }
+    for (const o of canopy.children) o.castShadow = !ghost;
+    return canopyFade !== want;
+  };
+  let fading = false;
+  const service = buildService({ reducedMotion: still });
+  group.add(service.group);
   const doors = [
     { center: { x: (door[0] + door[2]) / 2, y: door[3] }, leaves: [0, 1] },
     { center: { x: (br[0] + br[2]) / 2, y: gateY }, leaves: [2, 3] },
@@ -543,8 +548,11 @@ export function buildStation(options: { reducedMotion?: boolean } = {}): Station
         }
       });
       settle();
+      service.update(dt, actors);
+      fading = fadeCanopies(dt, actors);
     },
     doorOpen: () => [...open],
-    moving: (seen) => doors.some((d, k) => moving[k] && seen(new THREE.Sphere(new THREE.Vector3(d.center.x, 1.2, d.center.y), 1.6))),
+    moving: (seen) => fading || service.busy() || doors.some((d, k) => moving[k] && seen(new THREE.Sphere(new THREE.Vector3(d.center.x, 1.2, d.center.y), 1.6))),
+    service: () => service.probe(),
   };
 }

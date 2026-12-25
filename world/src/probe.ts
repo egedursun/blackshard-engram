@@ -27,6 +27,7 @@ export type WorldProbe = {
   sky?: { mix: Record<string, number>; daylight: number; dusk: number; turn: number; pools: number; glow: number };
   gpu?: Gpu;
   tv?: ScreenStats;
+  service?: { id: string; phase: string; placed: string | null }[];
 };
 
 declare global {

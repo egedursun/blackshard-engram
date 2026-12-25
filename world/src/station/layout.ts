@@ -20,6 +20,7 @@ export type Station = {
   plazas: Box[];
   details: { name: string; box: Box }[];
   features: { kind: "floor" | "awning" | "lights" | "frame"; name: string; box: Box }[];
+  service: { id: string; home: [number, number]; seats: { item: string; route: [number, number][]; top: [number, number]; h: number }[] }[];
   house_block: Box;
   walls: StationWall[];
   obstacles: StationObstacle[];

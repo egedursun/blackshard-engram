@@ -1,5 +1,5 @@
 export function kafe(v, at) {
-  const out = { walls: [], obstacles: [], items: [], details: [], features: [] };
+  const out = { walls: [], obstacles: [], items: [], details: [], features: [], service: [] };
   const feature = (kind, name, b) => out.features.push({ kind, name, box: at(b) });
   const wall = (b, height, side) => out.walls.push({ box: at(b), kind: "building", height, side, venue: v.id });
   const deco = (name, b, face) => out.obstacles.push({ name, box: at(b), face });
@@ -49,23 +49,23 @@ export function kafe(v, at) {
   deco("wc lavabosu", [30.8, 0.55, 31.7, 1.05], "south");
   item("wc", "tuvalet", [32.7, 0.55, 33.5, 1.35], "south");
   item("kafe tezgahi", "kafe tezgâhı", [0.8, 3.5, 8.6, 4.3], "south");
-  for (const x of [2.2, 5.6, 9.0]) for (const y of [6.6, 10.0]) item("kafe masasi", "kafe masası", [x - 0.8, y - 0.8, x + 0.8, y + 0.8], "south", 0.15);
+  for (const x of [2.2, 5.6, 9.0]) for (const y of [6.6, 10.0]) item("kafe masasi", "kafe masası", [x - 0.45, y - 0.8, x + 0.45, y + 0.8], "south", 0.15);
   deco("restoran pasi", [13.4, 3.4, 21.2, 4.0], "south");
   for (const x of [14.3, 20.3]) for (const y of [6.6, 10.2]) item("restoran masasi", "restoran masası", [x - 1.1, y - 1.1, x + 1.1, y + 1.1], "south", 0.15);
   deco("restoran bolmesi", [16.8, 7.0, 17.8, 9.8], "east");
   item("bar tezgahi", "bar tezgâhı", [24.0, 3.5, 31.0, 4.3], "south");
   for (let k = 0; k < 5; k++) item("bar taburesi", "bar taburesi", [24.5 + k * 1.3, 4.75, 25.0 + k * 1.3, 5.25], "south", 0.2);
-  for (const x of [26.2, 29.8]) item("yuksek masa", "yüksek masa", [x - 0.8, 8.2, x + 0.8, 9.8], "south", 0.15);
+  for (const x of [26.2, 29.8]) item("yuksek masa", "yüksek masa", [x - 0.45, 8.2, x + 0.45, 9.8], "south", 0.15);
   item("bar koltugu", "bar koltuğu", [32.4, 6.4, 34.0, 11.2], "west");
   deco("bar bitkisi", [23.6, 10.8, 24.6, 11.9], "south");
   deco("bar bitkisi", [23.6, 8.8, 24.4, 9.6], "south");
-  deco("kafe bitkisi", [10.0, 4.6, 11.0, 5.6], "south");
+  deco("kafe bitkisi", [10.1, 10.6, 10.9, 11.4], "south");
   deco("kafe duvar rafi", [0.45, 4.9, 0.75, 9.7], "east");
   detail("kafe halisi", [1.0, 5.4, 10.4, 11.2]);
 
-  for (const x of [2.4, 8.4]) item("teras masasi", "teras masası", [x - 0.8, 12.9, x + 0.8, 14.5], "south", 0.15);
-  for (const x of [13.6, 21.0]) item("teras masasi", "teras masası", [x - 0.8, 12.9, x + 0.8, 14.5], "south", 0.15);
-  for (const x of [25.6, 32.4]) item("teras masasi", "teras masası", [x - 0.8, 12.9, x + 0.8, 14.5], "south", 0.15);
+  for (const x of [2.4, 8.4]) item("teras masasi", "teras masası", [x - 0.45, 12.9, x + 0.45, 14.5], "south", 0.15);
+  for (const x of [13.6, 21.0]) item("teras masasi", "teras masası", [x - 0.45, 12.9, x + 0.45, 14.5], "south", 0.15);
+  for (const x of [25.6, 32.4]) item("teras masasi", "teras masası", [x - 0.45, 12.9, x + 0.45, 14.5], "south", 0.15);
   for (const [a, b] of [
     [10.3, 12.3],
     [22.6, 24.4],
@@ -185,6 +185,7 @@ export function kafe(v, at) {
     [30.6, 31.0],
   ])
     deco("meydan saksisi", [x - 0.6, y - 0.6, x + 0.6, y + 0.6], "south");
+  serve(out, v);
   feature("floor", "kafe", [0.45, 3.3, 11.3, 12.15]);
   feature("floor", "restoran", [11.45, 3.3, 23.15, 12.15]);
   feature("floor", "bar", [23.3, 3.3, 34.19, 12.15]);
@@ -194,4 +195,49 @@ export function kafe(v, at) {
   feature("awning", "awningB", [11.45, 12.3, 23.15, 14.7]);
   feature("awning", "awningC", [23.3, 12.3, 34.19, 14.7]);
   return out;
+}
+
+const r3 = (x) => Math.round(x * 1000) / 1000;
+
+const SECTIONS = [
+  { id: "kafe", to: 11.3, home: [10.45, 3.75], aisle: 4.95, lane: 7.3, door: 5.6 },
+  { id: "restoran", to: 23.15, home: [12.3, 3.85], aisle: 4.65, lane: 16.2, door: 17.3 },
+  { id: "bar", to: 34.4, home: [31.4, 3.9], aisle: 6.1, lane: 28.0, door: 28.8 },
+];
+
+const TERRACE = { pass: 11.85, row: 13.7, side: 0.75, reach: 0.2, h: 0.75 };
+
+const SEATS = {
+  "kafe masasi": { side: [0.75, 0], top: [0.2, 0], h: 0.75 },
+  "restoran masasi": { side: [1.25, -0.85], top: [0.35, -0.35], h: 0.75 },
+  "yuksek masa": { side: [0.75, 0], top: [0.2, 0], h: 1.05 },
+  "bar koltugu": { side: [-1.1, 0], top: [-0.3, 0], h: 0.36 },
+};
+
+function serve(out, v) {
+  const o = [v.box[0], v.box[1]];
+  const local = (b) => [(b[0] + b[2]) / 2 - o[0], (b[1] + b[3]) / 2 - o[1]];
+  const world = ([x, y]) => [r3(x + o[0]), r3(y + o[1])];
+  for (const s of SECTIONS) {
+    const seats = [];
+    const from = SECTIONS[SECTIONS.indexOf(s) - 1]?.to ?? 0;
+    for (const it of out.items) {
+      const [cx, cy] = local(it.box);
+      if (cx < from || cx >= s.to) continue;
+      const head = [s.home, [s.home[0], s.aisle]];
+      if (it.item === "teras masasi") {
+        const dir = Math.sign(s.door - cx) || 1;
+        const sx = cx + dir * TERRACE.side;
+        const route = [...head, [s.lane, s.aisle], [s.lane, TERRACE.pass], [s.door, TERRACE.pass], [s.door, TERRACE.row], [sx, TERRACE.row]];
+        seats.push({ item: it.id, route: route.map(world), top: world([cx + dir * TERRACE.reach, TERRACE.row]), h: TERRACE.h });
+        continue;
+      }
+      const k = SEATS[it.item];
+      if (!k) continue;
+      const sx = cx + k.side[0];
+      const sy = cy + k.side[1];
+      seats.push({ item: it.id, route: [...head, [sx, s.aisle], [sx, sy]].map(world), top: world([cx + k.top[0], cy + k.top[1]]), h: k.h });
+    }
+    out.service.push({ id: s.id, home: world(s.home), seats });
+  }
 }

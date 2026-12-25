@@ -90,5 +90,6 @@ export const STATION_TONES = {
     },
     details: { "sokak oluğu": "#8f877a", "sokak bordürü": "#a99e8d", "kapi paspasi": "#5a4a3a", "bar halisi": "#7a2f3a", "kafe halisi": "#b98d62", "sokak deseni": "#9c8e78", "meydan girisi": "#b9ad98", "meydan ekseni": "#9f927e" },
   },
+  service: { body: "#1f2d4a", deep: "#141d31", trim: "#c9a15a", apron: "#f3ede4", visor: "#121822", eye: "#ffcf8a", glow: "#ffcf8a", cloche: "#c4cbd3", plate: "#f7f8fa" },
   venues: { kafe: "#f0a24a", park: "#5fc46f", kamp: "#ef7a3a", plaj: "#3fc3e0" } as Record<string, string>,
 };
