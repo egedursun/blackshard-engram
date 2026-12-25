@@ -196,6 +196,15 @@ function bits(c: Ctx, col: string, at: V3, n: number, spread: number, s: number,
   }
 }
 
+function domeBits(c: Ctx, col: string, at: V3, r: number, h: number, n: number, spread: number, s: number, seed: number): void {
+  for (let i = 0; i < n; i++) {
+    const a = hash(seed + i) * Math.PI * 2;
+    const d = Math.sqrt(hash(seed + i + 50)) * spread;
+    const y = at[1] + h * Math.sqrt(Math.max(0, 1 - (d / r) ** 2));
+    put(c.o, G.rbox(s, s * 0.6, s, s * 0.25), food(col), [at[0] + Math.cos(a) * d, c.y + y, at[2] + Math.sin(a) * d], { rot: [0, a, 0] });
+  }
+}
+
 function sticks(c: Ctx, col: string, at: V3, n: number, spread: number, len: number, w: number, seed: number): void {
   for (let i = 0; i < n; i++) {
     const a = hash(seed + i) * Math.PI;
@@ -376,8 +385,20 @@ function piece(build: Build, at: V3, rot = 0, grip: V3 = [-0.05, 0.02, 0], left:
   return { build, at, rot, grip, left };
 }
 
+const shells = new Map<string, THREE.BufferGeometry>();
+
+function shell(): THREE.BufferGeometry {
+  let geo = shells.get("taco");
+  if (!geo) {
+    geo = new THREE.CylinderGeometry(0.04, 0.04, 0.09, 20, 1, true, Math.PI / 2, Math.PI);
+    geo.name = "meal.taco.shell";
+    shells.set("taco", geo);
+  }
+  return geo;
+}
+
 function taco(c: Ctx): void {
-  put(c.o, G.cyl(0.04, 0.04, 0.09, 20, true, ), mat(F.tortilla, { rough: 0.7, side: THREE.DoubleSide }), [0, c.y + 0.04, 0], { rot: [Math.PI / 2, 0, 0], scale: [1, 1, 0.75] });
+  put(c.o, shell(), mat(F.tortilla, { rough: 0.7, side: THREE.DoubleSide }), [0, c.y + 0.04, 0], { rot: [Math.PI / 2, 0, 0], scale: [0.72, 1, 1] });
   log(c, F.beef, [0, 0.012, 0], 0.016, 0.08, Math.PI / 2);
   bits(c, F.lettuce, [0, 0.03, 0], 6, 0.025, 0.012, 3);
   bits(c, F.tomato, [0, 0.034, 0], 3, 0.02, 0.01, 8);
@@ -385,9 +406,10 @@ function taco(c: Ctx): void {
   tipAt(c, F.beef, [0, 0.02, -0.046], 0.012, 0.012);
 }
 
-function rolled(col: string, inner: string, len = 0.12, r = 0.026): Build {
+function rolled(col: string, inner: string, len = 0.12, r = 0.026, foil = false): Build {
   return (c) => {
     put(c.o, G.cyl(r, r, len, 20), food(col), [0, c.y + r, 0], { rot: [Math.PI / 2, 0, 0], name: "prop.food.roll" });
+    if (foil) put(c.o, G.cyl(r + 0.0015, r + 0.0015, len * 0.5, 20), mat(F.steel, { rough: 0.3, metal: 0.6 }), [0, c.y + r, len * 0.25 + 0.001], { rot: [Math.PI / 2, 0, 0] });
     put(c.o, G.cyl(r * 0.8, r * 0.8, 0.002, 20), food(inner), [0, c.y + r, -len / 2 - 0.001], { rot: [Math.PI / 2, 0, 0] });
     tipAt(c, inner, [0, r * 0.5, -len / 2 - 0.004], r * 0.45, r);
   };
@@ -418,7 +440,7 @@ const LOOKS: Record<string, Look> = {
     vessel: "board",
     food: (c) => {
       for (let i = 0; i < 6; i++) {
-        if (i === 3) continue;
+        if (i === 5) continue;
         const a = -Math.PI / 2 + (i * Math.PI) / 3;
         const s = new THREE.Group();
         s.position.set(0, 0, 0);
@@ -433,7 +455,7 @@ const LOOKS: Record<string, Look> = {
       }
     },
     bite: F.mozz,
-    piece: piece(pizzaSlice, [0, 0, 0.055], 0, [0, 0.01, 0.05]),
+    piece: piece(pizzaSlice, [-0.0476, 0, -0.0275], (-2 * Math.PI) / 3, [0, 0.01, 0.05]),
   },
   sandwich: {
     vessel: "board",
@@ -481,7 +503,7 @@ const LOOKS: Record<string, Look> = {
       mound(c, F.avocado, [0.06, 0, -0.03], 0.02, 0.01);
     },
     bite: F.tortilla,
-    piece: piece(rolled(F.tortilla, F.beans, 0.13, 0.028), [-0.03, 0, 0], 0, [-0.03, 0.025, 0.04], [0.03, 0.025, 0.04]),
+    piece: piece(rolled(F.tortilla, F.beans, 0.13, 0.028, true), [-0.03, 0, 0], 0, [-0.03, 0.025, 0.04], [0.03, 0.025, 0.04]),
   },
   quesadilla: {
     vessel: "board",
@@ -589,7 +611,7 @@ const LOOKS: Record<string, Look> = {
   fried_chicken: {
     vessel: "basket",
     food: (c) => {
-      for (const [x, z, r] of [[0.03, 0.02, 0.026], [0.06, -0.03, 0.022], [-0.01, -0.03, 0.024]] as V3[]) ball(c, F.fried, [x, 0, z], r, 0.7);
+      for (const [x, z, r] of [[0.035, 0.02, 0.026], [0.06, -0.03, 0.022], [-0.005, 0.04, 0.022]] as V3[]) ball(c, F.fried, [x, 0, z], r, 0.7);
       disc(c, F.yogurt, [0.07, 0, 0.04], 0.014, 0.01);
     },
     bite: F.fried,
@@ -597,7 +619,7 @@ const LOOKS: Record<string, Look> = {
       ball(c, F.fried, [0, 0, 0.008], 0.024, 0.7);
       put(c.o, G.cyl(0.005, 0.005, 0.04, 8), food(F.seed), [0, c.y + 0.014, 0.04], { rot: [Math.PI / 2, 0, 0] });
       tipAt(c, F.fried, [0, 0.006, -0.018], 0.01, 0.014);
-    }, [-0.05, 0, 0.01], 0, [0, 0.014, 0.062]),
+    }, [-0.05, 0, -0.035], 0, [0, 0.014, 0.062]),
   },
   chicken_wings: {
     vessel: "basket",
@@ -659,10 +681,21 @@ const LOOKS: Record<string, Look> = {
   lobster: {
     vessel: "plate",
     food: (c) => {
-      put(c.o, G.rbox(0.05, 0.026, 0.12, 0.012), food(F.lobster), [-0.01, c.y + 0.013, 0], { rot: [0, 0.4, 0] });
-      put(c.o, G.rbox(0.04, 0.008, 0.1, 0.004), food(F.cream), [-0.01, c.y + 0.027, 0], { rot: [0, 0.4, 0] });
-      for (const s of [-1, 1]) put(c.o, G.rbox(0.03, 0.02, 0.05, 0.009), food(F.lobster), [-0.01 + s * 0.04 - 0.04, c.y + 0.01, -0.055 + s * 0.01], { rot: [0, 0.4 + s * 0.5, 0] });
-      disc(c, F.yolk, [0.08, 0, 0.03], 0.016, 0.012);
+      const s2 = new THREE.Group();
+      s2.rotation.y = 0.5;
+      s2.position.set(-0.015, 0, 0);
+      c.o.add(s2);
+      const l: Ctx = { o: s2, y: c.y };
+      put(s2, G.capsule(0.02, 0.04), food(F.lobster), [0, c.y + 0.018, -0.03], { rot: [Math.PI / 2, 0, 0], name: "prop.food.ball" });
+      for (let i = 0; i < 4; i++) slab(l, F.lobster, [0, 0, 0.012 + i * 0.016], 0.036 - i * 0.004, 0.02 - i * 0.002, 0.015, 0);
+      wedge(l, F.lobster, [0, 0, 0.074], 0.022, 0.006, 1.6, Math.PI / 2);
+      slab(l, F.cream, [0, 0.018, 0.03], 0.022, 0.006, 0.05, 0);
+      for (const sx of [-1, 1]) {
+        put(s2, G.cyl(0.004, 0.004, 0.04, 8), food(F.lobster), [sx * 0.022, c.y + 0.012, -0.06], { rot: [Math.PI / 2, sx * 0.5, 0] });
+        put(s2, G.capsule(0.012, 0.022), food(F.lobster), [sx * 0.036, c.y + 0.012, -0.085], { rot: [Math.PI / 2, sx * 0.4, 0], name: "prop.food.ball" });
+        put(s2, G.cyl(0.0012, 0.0012, 0.06, 6), food(F.lobster), [sx * 0.008, c.y + 0.03, -0.075], { rot: [Math.PI / 2 - 0.3, sx * 0.35, 0] });
+      }
+      disc(c, F.yolk, [0.075, 0, 0.04], 0.016, 0.012);
       put(c.o, G.box(0.03, 0.006, 0.012), food(F.lemon), [0.07, c.y + 0.003, -0.04], { rot: [0, 0.4, 0] });
     },
     bite: F.cream,
@@ -740,8 +773,9 @@ const LOOKS: Record<string, Look> = {
     vessel: "plate",
     food: (c) => {
       mound(c, F.rice, [0, 0, 0], 0.07, 0.035);
-      bits(c, F.rice, [0, 0.03, 0], 10, 0.04, 0.005, 5);
-      bits(c, F.wood, [0, 0.032, 0], 4, 0.03, 0.006, 9);
+      domeBits(c, F.rice, [0, 0, 0], 0.07, 0.035, 16, 0.055, 0.006, 5);
+      domeBits(c, F.peanut, [0, 0, 0], 0.07, 0.035, 6, 0.045, 0.006, 9);
+      domeBits(c, F.herb, [0, 0, 0], 0.07, 0.035, 5, 0.03, 0.005, 19);
     },
     bite: F.rice,
   },
@@ -773,10 +807,12 @@ const LOOKS: Record<string, Look> = {
     vessel: "bowl",
     tone: F.blueRim,
     food: (c) => {
-      put(c.o, G.hemi(bowlRadius(0.05)), food(F.saffron), [0, 0.035, 0], { scale: [1, 0.45, 1], name: "prop.food.mound" });
-      bits(c, F.green, [0, 0.042, 0], 8, 0.05, 0.006, 3);
-      bits(c, F.pepper, [0, 0.042, 0], 6, 0.05, 0.006, 7);
-      bits(c, F.yolk, [0, 0.044, 0], 5, 0.04, 0.008, 11);
+      const r = bowlRadius(0.05);
+      put(c.o, G.hemi(r), food(F.saffron), [0, 0.035, 0], { scale: [1, 0.45, 1], name: "prop.food.mound" });
+      domeBits(c, F.green, [0, 0.021, 0], r, r * 0.45, 10, 0.055, 0.007, 3);
+      domeBits(c, F.pepper, [0, 0.021, 0], r, r * 0.45, 8, 0.055, 0.007, 7);
+      domeBits(c, F.yolk, [0, 0.021, 0], r, r * 0.45, 7, 0.05, 0.009, 11);
+      domeBits(c, F.shrimp, [0, 0.021, 0], r, r * 0.45, 4, 0.04, 0.012, 15);
     },
     bite: F.saffron,
   },
@@ -1139,13 +1175,13 @@ const LOOKS: Record<string, Look> = {
       wedge(c, F.mozz, [0.05, 0, 0.03], 0.045, 0.02, 0.7, 4);
       for (let i = 0; i < 6; i++) ball(c, F.grape, [0.08 + (i % 2) * 0.012, 0, -0.05 + Math.floor(i / 2) * 0.012], 0.008);
       for (let i = 0; i < 4; i++) slab(c, F.toast, [-0.1 + i * 0.012, 0, -0.04], 0.03, 0.004, 0.03, 0.1 * i);
-      bits(c, F.peanut, [0.03, 0, -0.05], 5, 0.012, 0.008, 4);
+      bits(c, F.peanut, [-0.02, 0, 0.055], 5, 0.012, 0.008, 4);
     },
     bite: F.cheese,
     piece: piece((c) => {
       slab(c, F.cheese, [0, 0, 0.004], 0.024, 0.016, 0.03);
       tipAt(c, F.cheese, [0, 0.002, -0.0145], 0.006, 0.012);
-    }, [0.0, 0.004, 0.04], 0, [0, 0.008, 0.024]),
+    }, [0.02, 0, -0.06], 0, [0, 0.008, 0.024]),
   },
   hummus_pita: {
     vessel: "plate",
@@ -1567,7 +1603,7 @@ const LOOKS: Record<string, Look> = {
   ceviche: {
     vessel: "glass",
     food: (c) => {
-      const h = soup(c, F.lime, 0.034);
+      const h = soup(c, "#e9e4c4", 0.034);
       bits(c, F.feta, [0, h, 0], 8, 0.04, 0.012, 3);
       bits(c, F.onion, [0, h + 0.002, 0], 5, 0.04, 0.008, 8);
       bits(c, F.herb, [0, h + 0.003, 0], 5, 0.04, 0.005, 11);
@@ -1643,10 +1679,12 @@ const LOOKS: Record<string, Look> = {
     vessel: "bowl",
     tone: F.white,
     food: (c) => {
-      put(c.o, G.hemi(bowlRadius(0.045)), food(F.herb), [0, 0.03, 0], { scale: [1, 0.45, 1], name: "prop.food.mound" });
-      bits(c, F.tomato, [0, 0.04, 0], 8, 0.045, 0.008, 3);
-      bits(c, F.oat, [0, 0.04, 0], 10, 0.045, 0.004, 9);
-      bits(c, F.onion, [0, 0.04, 0], 4, 0.04, 0.006, 14);
+      const r = bowlRadius(0.045);
+      put(c.o, G.hemi(r), food(F.herb), [0, 0.03, 0], { scale: [1, 0.45, 1], name: "prop.food.mound" });
+      domeBits(c, F.tomato, [0, 0.016, 0], r, r * 0.45, 10, 0.055, 0.009, 3);
+      domeBits(c, F.oat, [0, 0.016, 0], r, r * 0.45, 14, 0.055, 0.005, 9);
+      domeBits(c, F.onion, [0, 0.016, 0], r, r * 0.45, 5, 0.05, 0.007, 14);
+      put(c.o, G.box(0.03, 0.006, 0.012), food(F.lemon), [0.03, c.y + 0.05, 0.02], { rot: [0.3, 0.4, 0] });
     },
     bite: F.herb,
   },
@@ -1654,10 +1692,11 @@ const LOOKS: Record<string, Look> = {
     vessel: "bowl",
     tone: F.clay,
     food: (c) => {
-      put(c.o, G.hemi(bowlRadius(0.05)), food(F.oat), [0, 0.032, 0], { scale: [1, 0.5, 1], name: "prop.food.mound" });
-      bits(c, F.melon, [0, 0.045, 0], 6, 0.04, 0.012, 3);
-      bits(c, F.zucchini, [0, 0.045, 0], 5, 0.04, 0.012, 9);
-      bits(c, F.chickpea, [0, 0.045, 0], 6, 0.04, 0.008, 14);
+      const r = bowlRadius(0.05);
+      put(c.o, G.hemi(r), food(F.oat), [0, 0.032, 0], { scale: [1, 0.5, 1], name: "prop.food.mound" });
+      domeBits(c, F.melon, [0, 0.018, 0], r, r * 0.5, 7, 0.05, 0.013, 3);
+      domeBits(c, F.zucchini, [0, 0.018, 0], r, r * 0.5, 6, 0.05, 0.013, 9);
+      domeBits(c, F.chickpea, [0, 0.018, 0], r, r * 0.5, 7, 0.05, 0.009, 14);
     },
     bite: F.oat,
   },
@@ -1756,8 +1795,9 @@ const LOOKS: Record<string, Look> = {
   pierogi: {
     vessel: "plate",
     food: (c) => {
-      for (let i = 0; i < 5; i++) wedge(c, F.dumpling, [-0.05 + i * 0.024, 0, -0.01 + (i % 2) * 0.03], 0.03, 0.012, Math.PI, 0.4 + i * 0.3);
-      bits(c, F.onion, [0, 0.012, 0], 8, 0.05, 0.007, 3);
+      for (let i = 0; i < 5; i++) wedge(c, F.potato, [-0.05 + i * 0.024, 0, -0.01 + (i % 2) * 0.03], 0.03, 0.012, Math.PI, 0.4 + i * 0.3);
+      bits(c, F.crust, [0, 0.012, 0], 8, 0.05, 0.007, 3);
+      bits(c, F.herb, [0, 0.013, 0], 5, 0.05, 0.004, 13);
       mound(c, F.yogurt, [0.07, 0, 0.05], 0.016, 0.01);
     },
     bite: F.dumpling,

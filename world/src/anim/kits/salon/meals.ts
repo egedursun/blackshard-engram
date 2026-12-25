@@ -17,17 +17,16 @@ export const MEAL = {
   spoon: { tip: [0, 0.004, MEAL_PROP.spoon.bowl.z + 0.012], axis: [0, 0, 1], up: [0, 1, 0], grip: [0, -0.02, -0.01] } as Grip,
   sticks: { tip: [0, 0.002, MEAL_PROP.sticks.bite.z + 0.006], axis: [0, 0, 1], up: [0, 1, 0], grip: [0, -0.016, -0.03] } as Grip,
   knife: { tip: [0, 0, MEAL_PROP.knife.len / 2], axis: [0, 0, 1], up: [0, 1, 0], grip: [0, -0.012, -0.05] } as Grip,
-  rest: [-0.4, -0.6, 0] as Vec3,
-  over: { plate: 0.07, bowl: 0.078, board: 0.072, basket: 0.08, pot: 0.085, pan: 0.07, clay: 0.085, steamer: 0.075, glass: 0.08 },
-  dip: 0.03,
-  side: -0.1,
-  back: -0.05,
+  rest: [0.45, 0.5, 0] as Vec3,
+  surface: { plate: 0.032, bowl: 0.048, board: 0.04, basket: 0.042, pot: 0.056, pan: 0.026, clay: 0.056, steamer: 0.03, glass: 0.05 },
+  aim: [-0.03, 0.012, -0.015] as Vec3,
+  dip: 0.022,
   knifeAt: [0.085, 0.05, -0.05] as Vec3,
   knifeRot: [0.55, -0.75, 0] as Vec3,
   saw: { at: [1.95, 3.05] as [number, number], amp: 0.012, rate: 3 },
   steady: [0.1, 0.05, -0.02] as Vec3,
   restL: [0.2, 0.07, -0.12] as Vec3,
-  lift: { up: 0.05, near: 0.06, span: [0.05, 2.15, 0.9] as [number, number, number] },
+  lift: { up: 0.1, near: 0.09, span: [0.0, 2.3, 1.0] as [number, number, number] },
   hand: { point: "mouth", axis: [0, 0, -1], up: [0, 1, 0], shift: [0, -0.004, 0] } as Aim,
   handRest: [0, 0, 0] as Vec3,
   chew: { rate: 12, amp: 0.04, at: [1.9, 3.0] as [number, number] },
@@ -71,20 +70,31 @@ function chew(f: Frame, t: number, bite: number): void {
   f.body.joints.head[0] += 0.12 * (1 - bite) - MEAL.chew.amp * Math.sin(t * MEAL.chew.rate) * bump(t, ...MEAL.chew.at);
 }
 
+function toolRest(m: Meal) {
+  const g = toolGrip(m);
+  const surface = MEAL.surface[lookOf(m.id).vessel];
+  const reach = new THREE.Vector3(g.tip[0] - g.grip[0], g.tip[1] - g.grip[1], g.tip[2] - g.grip[2]);
+  return (f: Pick<Frame, "heading">, plate: Vec3, scoop: number): Hold => {
+    const aim = add3(plate, add3(dirToWorld(f.heading, MEAL.aim), [0, surface - MEAL.dip * scoop, 0]));
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(MEAL.rest[0], f.heading + MEAL.rest[1], MEAL.rest[2], "YXZ"));
+    const r = reach.clone().applyQuaternion(q);
+    return inHand(g, [aim[0] - r.x, aim[1] - r.y, aim[2] - r.z], f.heading, MEAL.rest);
+  };
+}
+
 function utensilWork(m: Meal) {
   const g = toolGrip(m);
   const tool = mealKind(m, "tool");
   const dish = mealKind(m, "dish");
-  const over = MEAL.over[lookOf(m.id).vessel];
+  const resting = toolRest(m);
   return (f: Frame, t: number, plan: ChairPlan): Frame => {
     const plate = lifted(m, plan, f, t);
     const bite = bump(t, ...EAT.bite);
     const scoop = bump(t, 0.05, 0.5, 0.1);
     const mo = mouth(f, 0.04);
-    const near = add3(plate, [0, over - MEAL.dip * scoop, 0]);
     chew(f, t, bite);
     f.look = { p: bite > 0.5 ? mo : plate, w: 0.6 };
-    const rest = inHand(g, add3(near, dirToWorld(f.heading, [MEAL.side, 0, MEAL.back])), f.heading, MEAL.rest);
+    const rest = resting(f, plate, scoop);
     const h = bite > 0 ? mixHold(rest, toFace(f, g, EAT.mouth), bite) : rest;
     f.hands.R = { p: h.grip, w: 1, elbow: [-0.8, -1, -0.2], wrist: [-0.3, 0, 0.3] };
     const out: Held[] = [held(dish, null, 1, { at: plate }), held(tool, null, 1, { at: h.at, rot: bodyRot(h, f.heading) })];
@@ -143,6 +153,7 @@ function handsWork(m: Meal) {
 }
 
 function laid(m: Meal) {
+  const resting = toolRest(m);
   return (f: Frame, plan: ChairPlan, q: number): Held[] => {
     const plate = tablePlate(plan);
     const k = sm(q, 0.85, 1);
@@ -150,14 +161,31 @@ function laid(m: Meal) {
       const h = pieceHold(m, f, plate);
       return [held(mealKind(m, "rest"), null, 1, { at: plate }), held(mealKind(m, "piece"), null, 1, { at: h.at, rot: bodyRot(h, f.heading) })];
     }
-    const out = [held(mealKind(m, "dish"), null, 1, { at: plate }), held(mealKind(m, "tool"), null, k, { at: add3(f.hands.R?.p ?? plate, [0, 0.02, 0]), rot: [MEAL.rest[0], MEAL.rest[1], 0] })];
-    if (m.utensil === "knife_fork") out.push(held(KNIFE, null, k, { at: add3(f.hands.L?.p ?? plate, [0, 0.012, 0]), rot: [MEAL.knifeRot[0], MEAL.knifeRot[1], 0] }));
+    const r = resting(f, plate, 0);
+    const out = [held(mealKind(m, "dish"), null, 1, { at: plate }), held(mealKind(m, "tool"), null, k, { at: r.at, rot: bodyRot(r, f.heading) })];
+    if (m.utensil === "knife_fork") {
+      const kh = knifeHold(f, plate, 0);
+      out.push(held(KNIFE, null, k, { at: kh.at, rot: bodyRot(kh, f.heading) }));
+    }
     return out;
   };
 }
 
 function leaving(m: Meal) {
-  return (plan: ChairPlan, gone: number): Held[] => (gone < 1 ? [held(mealKind(m, "dish"), null, 1 - gone, { at: tablePlate(plan) })] : []);
+  const resting = toolRest(m);
+  return (f: Frame, plan: ChairPlan, gone: number): Held[] => {
+    if (gone >= 1) return [];
+    const plate = tablePlate(plan);
+    const out = [held(mealKind(m, "dish"), null, 1 - gone, { at: plate })];
+    if (m.utensil === "hands") return out;
+    const r = resting(f, plate, 0);
+    out.push(held(mealKind(m, "tool"), null, 1 - gone, { at: r.at, rot: bodyRot(r, f.heading) }));
+    if (m.utensil === "knife_fork") {
+      const kh = knifeHold(f, plate, 0);
+      out.push(held(KNIFE, null, 1 - gone, { at: kh.at, rot: bodyRot(kh, f.heading) }));
+    }
+    return out;
+  };
 }
 
 export function mealStyle(m: Meal): EatStyle {

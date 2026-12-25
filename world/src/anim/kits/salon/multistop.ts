@@ -182,7 +182,7 @@ export type EatStyle = {
   forms: boolean;
   work: (f: Frame, t: number, plan: ChairPlan) => Frame;
   laid: (f: Frame, plan: ChairPlan, q: number) => Held[];
-  leaving: (plan: ChairPlan, gone: number) => Held[];
+  leaving: (f: Frame, plan: ChairPlan, gone: number) => Held[];
 };
 
 const EAT_STYLE: EatStyle = {
@@ -190,7 +190,7 @@ const EAT_STYLE: EatStyle = {
   forms: false,
   work: eatWork,
   laid: (f, plan, q) => [held("meal", null, 1, { at: tablePlate(plan) }), held("fork", null, sm(q, 0.85, 1), { at: add3(f.hands.R?.p ?? tablePlate(plan), [0, 0.02, 0]) })],
-  leaving: (plan, gone) => (gone < 1 ? [held("meal", null, 1 - gone, { at: tablePlate(plan) })] : []),
+  leaving: (_f, plan, gone) => (gone < 1 ? [held("meal", null, 1 - gone, { at: tablePlate(plan) })] : []),
 };
 
 export function mapStop(st: Stopped | null, offset: number): Stopped | null {
@@ -243,7 +243,7 @@ export const eatFrameOf = (style: EatStyle) => (ctx: Ctx, phase: Phase, t: numbe
   if (!info.cut) {
     const f = deskFrame(table, plan, "enter", EAT.dine * (1 - k), EAT.dine, EAT.leave, { ...info, cut: false, stopped: null }, dine);
     const gone = sm(k, 0, 0.45);
-    f.held = style.leaving(plan, gone);
+    f.held = style.leaving(f, plan, gone);
     return f;
   }
   return deskFrame(table, plan, "exit", t, EAT.dine, EAT.leave, { ...info, stopped: mapStop(st, off) }, dine);
