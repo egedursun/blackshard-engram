@@ -35,11 +35,9 @@ export function leftText(ms: number, lang: Lang): string {
     const n = Math.ceil(ms / MINUTE);
     return n === 1 ? t(lang, "choreLeftMinute") : t(lang, "choreLeftMinutes", { n });
   }
-  if (ms < DAYS_FROM) {
-    const n = Math.ceil(ms / HOUR);
-    return n === 1 ? t(lang, "choreLeftHour") : t(lang, "choreLeftHours", { n });
-  }
-  return t(lang, "choreLeftDays", { n: Math.ceil(ms / DAY) });
+  const hours = Math.ceil(ms / HOUR);
+  if (hours * HOUR < DAYS_FROM) return hours === 1 ? t(lang, "choreLeftHour") : t(lang, "choreLeftHours", { n: hours });
+  return t(lang, "choreLeftDays", { n: Math.max(2, Math.round(ms / DAY)) });
 }
 
 export function choreRows(chores: ChoreView[], now: number, lang: Lang): ChoreRow[] {
