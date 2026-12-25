@@ -6,7 +6,7 @@ import { blend, type Frame, type Held } from "../../frame";
 import { ANKLE } from "../../ik";
 import { leanBody, nudge, seatBody } from "../../stance";
 import { sitPhase, spotOf } from "../kit";
-import type { Ctx, FxState, Info, Kit, Live, Phase } from "../types";
+import type { Ctx, FxState, Info, Kit, Live, MoveDef, Phase } from "../types";
 import { fadeHeld, plantTurn, clamp01, local, lookTo, near, partsNamed, pt, reachTo, seg, smooth, stand, step, through, toCam } from "./util";
 
 const mix3 = (a: Vec3, b: Vec3, k: number, lift = 0): Vec3 => {
@@ -455,7 +455,7 @@ export function swingAngle(t: number): number {
   return SWING.amp * Math.sin((t / SWING.loop) * Math.PI * 2);
 }
 
-function curled(ctx: Ctx, t: number, a: number): Frame {
+export function curled(ctx: Ctx, t: number, a: number): Frame {
   const g = swingGeo(ctx);
   const drop = EGG.hook - EGG.seat;
   const shift = Math.sin(a) * drop;
@@ -513,11 +513,13 @@ function swingFx(live: Live) {
 
 const shell = { body: /.*/, part: /^swing\.(egg|cap|weave|cushion|backcushion|arc|chain)$/ };
 
+export const swing: MoveDef = { id: "swing", group: "idle_time", item: "hanging_chair", held: null, enter: SWING.enter, loop: SWING.loop, exit: SWING.exit, facing: "pose", face: 1, exitBlend: 0.05, allow: [shell, { body: /^foot\./, part: /^swing\.(base|basetop)$/ }], frame: swingFrame };
+
 export const ROOM_KITS: Kit[] = [
   { kind: "wardrobe", moves: [{ id: "wardrobe", group: "idle_time", item: "wardrobe", held: "jacket", enter: WARDROBE.enter, loop: WARDROBE.loop, exit: WARDROBE.exit, facing: "item", face: 1, allow: [{ body: /^(hand|forearm)\.[LR]$/, part: /^wardrobe\.(door|handle|rod)$/ }], frame: fadeHeld(wardrobeFrame) }], fx: wardrobeFx },
   { kind: "mirror", moves: [{ id: "mirror", group: "idle_time", item: "mirror", held: null, enter: MIRROR.enter, loop: MIRROR.loop, exit: MIRROR.exit, facing: "free", frame: mirrorFrame }] },
   { kind: "aquarium", moves: [{ id: "aquarium", group: "idle_time", item: "aquarium", held: "fish_food", enter: AQUA.enter, loop: AQUA.loop, exit: AQUA.exit, facing: "item", face: 1, allow: [{ body: /^hand\./, part: /^aquarium\.(lid|tin|glass|water)$/ }], frame: fadeHeld(aquaFrame) }], fx: aquaFx },
   { kind: "telescope", moves: [{ id: "telescope", group: "idle_time", item: "telescope", held: null, enter: SCOPE.enter, loop: SCOPE.loop, exit: SCOPE.exit, facing: "item", face: 1, allow: [{ body: /^hand\.R$/, part: /^telescope\.(knob|tube|focuser|ring)$/ }], frame: scopeFrame }] },
-  { kind: "hanging_chair", moves: [{ id: "swing", group: "idle_time", item: "hanging_chair", held: null, enter: SWING.enter, loop: SWING.loop, exit: SWING.exit, facing: "pose", face: 1, exitBlend: 0.05, allow: [shell, { body: /^foot\./, part: /^swing\.(base|basetop)$/ }], frame: swingFrame }], fx: swingFx },
+  { kind: "hanging_chair", moves: [swing], fx: swingFx },
 ];
 

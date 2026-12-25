@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+pub mod books;
 pub mod calendar;
 pub mod here;
 pub mod tv;
@@ -273,8 +274,8 @@ fn words(code: Code) -> (&'static str, &'static str) {
             "Robots can't use live. Life activities belong to the agent alone.",
         ),
         Code::LiveBadInput => (
-            "live girdisi geçersiz. activities 1 ile 7 öğedir, type listedeki adlardan biridir, minutes yalnızca uykuda (1-60) ve sporda (1-5) geçerlidir, exercise yalnızca sporda pull_up, weights, jump_rope, punch_bag ya da treadmill olur. Yalnızca stop da verilebilir.",
-            "The live input is not valid. activities has 1 to 7 items, type is one of the listed names, minutes only applies to sleep (1-60) and exercise (1-5), exercise only applies to exercise and is pull_up, weights, jump_rope, punch_bag or treadmill. stop may also be given alone.",
+            "live girdisi geçersiz. activities 1 ile 7 öğedir, type listedeki adlardan biridir, minutes yalnızca uykuda (1-60), sporda (1-5) ve kestirmede (5-30) geçerlidir, exercise yalnızca sporda pull_up, weights, jump_rope, punch_bag ya da treadmill olur, channel yalnızca tv'de geçerlidir ve listedeki kanallardan biridir, book yalnızca read'de geçerlidir: title en fazla 120, author en fazla 80 karakterdir, genre listedeki türlerden biridir. Yalnızca stop da verilebilir.",
+            "The live input is not valid. activities has 1 to 7 items, type is one of the listed names, minutes only applies to sleep (1-60), exercise (1-5) and nap (5-30), exercise only applies to exercise and is pull_up, weights, jump_rope, punch_bag or treadmill, channel only applies to tv and is one of the listed channels, book only applies to read: title has at most 120 characters, author at most 80, and genre is one of the listed genres. stop may also be given alone.",
         ),
         Code::ActivityBadInput => (
             "activity girdisi geçersiz. Zamanlar ISO 8601'dir, kind tool, life ya da leisure, actor agent ya da robot, sort newest, oldest, longest, shortest ya da (query ile) relevance olur, limit en fazla 100'dür.",
@@ -282,8 +283,8 @@ fn words(code: Code) -> (&'static str, &'static str) {
         ),
         Code::ActivityNotFound => ("Bu kayıt yok.", "There is no such record."),
         Code::LiveDescription => (
-            "Evrendeki bedeninle bir yaşam etkinliği ya da oyalanma başlatır, sürmekte olan varsa sıraya ekler. stop: true süren etkinliği keser ve sırayı boşaltır. İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter. Bunlar hiçbir ihtiyacı değiştirmez. Kahve ve şarap susuzluğu, atıştırma ve meyve açlığı gidermez, dans hareket ihtiyacını karşılamaz. eat açlığı giderir, drink susuzluğu giderir. minutes yalnızca uykuda (1-60) ve sporda (1-5) geçerlidir. Uyku bu iş bitince başlar.",
-            "Starts a life activity or a pastime with your body in the world, or queues it if one is already going. stop: true cuts the running activity and empties the queue. The ones that meet a need: eat hunger, drink thirst, sleep sleep, shower hygiene, brush oral hygiene, toilet toilet, exercise movement. The ones just for pleasure: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter. These change no need. Coffee and wine don't quench thirst, a snack and fruit don't end hunger, dancing doesn't meet the need to move. eat ends hunger, drink ends thirst. minutes only applies to sleep (1-60) and exercise (1-5). Sleep starts when this job ends.",
+            "Evrendeki bedeninle bir yaşam etkinliği ya da oyalanma başlatır, sürmekte olan varsa sıraya ekler. stop: true süren etkinliği keser ve sırayı boşaltır. İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter, tv. Bunlar hiçbir ihtiyacı değiştirmez. Kahve ve şarap susuzluğu, atıştırma ve meyve açlığı gidermez, dans hareket ihtiyacını karşılamaz. eat açlığı giderir, drink susuzluğu giderir. nap en yakın kanepede ya da rahat koltukta kestirmektir, masa sandalyesi ve tabure buna dahil değildir. Kestirme hiçbir ihtiyacı değiştirmez, uyku ihtiyacını da. minutes yalnızca uykuda (1-60), sporda (1-5) ve kestirmede (5-30, verilmezse 15) geçerlidir. tv salondaki televizyonu açar; channel ile kanal verilebilir (haber, film, dizi, belgesel, spor, cizgi_film, muzik, yemek, gezi, doga, bilim, tarih, yarisma, talk_show, komedi, reality, hava_durumu), verilmezse kanalı World seçer. read kitap okumaktır; book ile kitap verilebilir: title kitabın adı, author yazarı, genre türüdür (roman, polisiye, gerilim, korku, bilim_kurgu, fantastik, romantik, macera, tarihi_roman, klasikler, siir, cizgi_roman, manga, biyografi, tarih, felsefe, psikoloji, bilim, kisisel_gelisim, is_dunyasi, sanat, gezi, yemek_kitabi). Kitap verilmezse World yarım kalan son kitabı sürdürür, yoksa tanınmış bir kitap seçer. Her kitabın yeri ayrı tutulur: tamamlanan her okuma onu bir sonraki noktaya taşır (%0, %20, %40, %60, %80, %100), yarıda kalan okuma taşımaz. Uyku bu iş bitince başlar.",
+            "Starts a life activity or a pastime with your body in the world, or queues it if one is already going. stop: true cuts the running activity and empties the queue. The ones that meet a need: eat hunger, drink thirst, sleep sleep, shower hygiene, brush oral hygiene, toilet toilet, exercise movement. The ones just for pleasure: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter, tv. These change no need. Coffee and wine don't quench thirst, a snack and fruit don't end hunger, dancing doesn't meet the need to move. eat ends hunger, drink ends thirst. nap is a nap on the nearest sofa or comfortable armchair, not on a desk chair or a stool. A nap changes no need, the sleep need included. minutes only applies to sleep (1-60), exercise (1-5) and nap (5-30, 15 when not given). tv turns on the television in the living room; channel names the channel (haber, film, dizi, belgesel, spor, cizgi_film, muzik, yemek, gezi, doga, bilim, tarih, yarisma, talk_show, komedi, reality, hava_durumu), and without it the World picks the channel. read is reading a book; book names it: title is the book's name, author its author, genre its genre (roman, polisiye, gerilim, korku, bilim_kurgu, fantastik, romantik, macera, tarihi_roman, klasikler, siir, cizgi_roman, manga, biyografi, tarih, felsefe, psikoloji, bilim, kisisel_gelisim, is_dunyasi, sanat, gezi, yemek_kitabi). Without a book the World picks up the last book in progress, or else a well-known book. Each book keeps its own place: every finished reading moves it to the next point (0, 20, 40, 60, 80, 100%), a reading cut short does not. Sleep starts when this job ends.",
         ),
         Code::ActivityDescription => (
             "Evrendeki etkinlik kaydını okur: araçlar, robotlar, ihtiyaç etkinlikleri ve oyalanmalar. id verilirse tek kaydın tamamı döner. Listede girdi ve sonucun ilk 300 karakteri gelir. kind ve source verilmezse motorun kendi seçtiği oyalanmalar gizlenir, kaçının gizlendiği hidden_idle alanında yazar. Zamanlar ISO 8601'dir. Salt okunurdur.",
@@ -407,7 +408,7 @@ const fn phrase(kind: &'static str, past: (&'static str, &'static str), noun: (&
     Phrase { kind, past, noun }
 }
 
-pub const PHRASES: [Phrase; 36] = [
+pub const PHRASES: [Phrase; 38] = [
     phrase("eat", ("yemek yedim", "ate a meal"), ("yemek", "my meal")),
     phrase("drink", ("su içtim", "drank some water"), ("su içmek", "my drink of water")),
     phrase("sleep", ("uyudum", "slept"), ("uyku", "my sleep")),
@@ -520,7 +521,21 @@ pub const PHRASES: [Phrase; 36] = [
         ("konsol", "the console"),
     ),
     phrase("planter", ("saksıları suladım", "watered the planters"), ("saksılar", "the planters")),
+    phrase("nap", ("kestirdim", "napped"), ("kestirme", "my nap")),
+    phrase("tv", ("televizyon izledim", "watched TV"), ("televizyon izlemek", "watching TV")),
 ];
+
+pub const NAP_PLACES: [(&str, (&str, &str)); 5] = [
+    ("sofa", ("kanepede", "on the sofa")),
+    ("armchair", ("tekli koltukta", "in the armchair")),
+    ("swivel_chair", ("döner koltukta", "in the swivel chair")),
+    ("hanging_chair", ("asılı koltukta", "in the hanging chair")),
+    ("window_seat", ("seyir koltuğunda", "in the window seat")),
+];
+
+pub fn nap_place(seat: Option<&str>) -> (&'static str, &'static str) {
+    NAP_PLACES.iter().find(|(k, _)| Some(*k) == seat).map_or(NAP_PLACES[0].1, |(_, words)| *words)
+}
 
 pub fn phrase_of(kind: &str) -> Option<&'static Phrase> {
     PHRASES.iter().find(|p| p.kind == kind)
@@ -537,6 +552,8 @@ pub enum LifeWords {
     Interrupted,
     Awaited,
     Leftover,
+    Napped,
+    Woke,
     ReasonCut,
     ReasonCancelled,
     ReasonClosed,
@@ -559,6 +576,8 @@ pub fn life_words(words: LifeWords) -> (&'static str, &'static str) {
             "When this job came {noun} was under way, so I finished it first.",
         ),
         LifeWords::Leftover => ("Yarım kalan: {noun} ({reason}).", "Left unfinished: {noun} ({reason})."),
+        LifeWords::Napped => ("{place} {minutes} dakika {past}.", "I {past} {place} for {minutes} minutes."),
+        LifeWords::Woke => ("Kestirirken uyandım.", "I woke up from my nap."),
         LifeWords::ReasonCut => ("bir iş geldi", "a job came in"),
         LifeWords::ReasonCancelled => ("sırası gelmeden iptal oldu", "cancelled before its turn"),
         LifeWords::ReasonClosed => ("evren kapandı", "the world closed"),
@@ -890,6 +909,8 @@ mod tests {
             LifeWords::Interrupted,
             LifeWords::Awaited,
             LifeWords::Leftover,
+            LifeWords::Napped,
+            LifeWords::Woke,
             LifeWords::ReasonCut,
             LifeWords::ReasonCancelled,
             LifeWords::ReasonClosed,
@@ -901,7 +922,7 @@ mod tests {
 
     #[test]
     fn the_live_description_tells_the_two_groups_apart_word_for_word() {
-        assert!(text(Code::LiveDescription).tr.contains("İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter. Bunlar hiçbir ihtiyacı değiştirmez. Kahve ve şarap susuzluğu, atıştırma ve meyve açlığı gidermez, dans hareket ihtiyacını karşılamaz. eat açlığı giderir, drink susuzluğu giderir."));
+        assert!(text(Code::LiveDescription).tr.contains("İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter, tv. Bunlar hiçbir ihtiyacı değiştirmez. Kahve ve şarap susuzluğu, atıştırma ve meyve açlığı gidermez, dans hareket ihtiyacını karşılamaz. eat açlığı giderir, drink susuzluğu giderir."));
     }
 
     #[test]
@@ -1077,12 +1098,17 @@ mod tests {
             LifeWords::Interrupted,
             LifeWords::Awaited,
             LifeWords::Leftover,
+            LifeWords::Napped,
+            LifeWords::Woke,
             LifeWords::ReasonCut,
             LifeWords::ReasonCancelled,
             LifeWords::ReasonClosed,
         ] {
             let (tr, en) = life_words(w);
             all.push((format!("LifeWords::{w:?}"), tr, en));
+        }
+        for (seat, (tr, en)) in NAP_PLACES {
+            all.push((format!("NAP_PLACES {seat}"), tr, en));
         }
         for w in [
             MemoryWords::System,
@@ -1127,6 +1153,51 @@ mod tests {
         }
         let (tr, en) = file_missing();
         all.push(("file_missing".into(), tr, en));
+        for w in [
+            crate::text::tv::TvWords::RobotDone,
+            crate::text::tv::TvWords::RoomTalk,
+            crate::text::tv::TvWords::HouseLatest,
+            crate::text::tv::TvWords::Quiet,
+            crate::text::tv::TvWords::Watched,
+            crate::text::tv::TvWords::News,
+        ] {
+            let (tr, en) = crate::text::tv::tv_words(w);
+            all.push((format!("TvWords::{w:?}"), tr, en));
+        }
+        let leak = |s: &str| -> &'static str { Box::leak(s.to_string().into_boxed_str()) };
+        let cat = crate::tv::catalog();
+        for c in &cat.channels {
+            all.push((format!("tv {} name", c.id), leak(&c.name.tr), leak(&c.name.en)));
+            all.push((format!("tv {} on", c.id), leak(&c.on.tr), leak(&c.on.en)));
+            for p in &c.programs {
+                all.push((format!("tv {} name", p.id), leak(&p.name.tr), leak(&p.name.en)));
+                all.push((format!("tv {} acc", p.id), leak(&p.name.acc), leak(&p.name.en)));
+            }
+        }
+        for r in &cat.weather.regions {
+            all.push((format!("tv region {}", r.en), leak(&r.tr), leak(&r.en)));
+        }
+        for w in crate::text::books::ALL {
+            let (tr, en) = crate::text::books::book_words(w);
+            all.push((format!("BookWords::{w:?}"), tr, en));
+        }
+        let leak = |s: String| -> &'static str { Box::leak(s.into_boxed_str()) };
+        for g in &crate::books::catalog().genres {
+            all.push((format!("books {} genre", g.id), leak(g.name.tr.clone()), leak(g.name.en.clone())));
+            for b in &g.books {
+                let book = crate::books::Book {
+                    title: b.title.tr.clone(),
+                    title_en: Some(b.title.en.clone()),
+                    author: Some(b.author.clone()),
+                    genre: Some(g.id.clone()),
+                };
+                all.push((format!("books {} author", b.title.en), leak(b.author.clone()), leak(b.author.clone())));
+                for p in crate::rules::books::POINTS {
+                    let (tr, en) = crate::books::fact(&book, p);
+                    all.push((format!("books {} {p}", b.title.en), leak(tr), leak(en)));
+                }
+            }
+        }
         all
     }
 

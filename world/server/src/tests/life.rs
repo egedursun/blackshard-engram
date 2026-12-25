@@ -140,6 +140,40 @@ async fn acceptance_7_a_message_during_sleep_cuts_it_at_once_and_twenty_minutes_
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_nap_is_woken_by_a_message_and_the_clone_hears_that_it_woke_and_how_long_a_whole_nap_lasted() {
+    let mut sc = scene(lively(10, 10)).await;
+    quiet(&sc).await;
+    let (_, answer) = trigger_asks(&sc, json!({ "activities": [{ "type": "nap", "minutes": 30 }] })).await;
+    assert_eq!(answer["activities"][0]["affects"], "none");
+    sc.s.until("the nap", state("nap", "running")).await;
+    let chat = Fake::job("trigger", owner());
+    let sent = now_ms();
+    let note = sc.fake.job_start(&chat).await.unwrap()["note"].as_str().unwrap().to_string();
+    let cut = sc.s.until("the woken nap", state("nap", "cut")).await;
+    assert!(cut["event"]["at"].as_i64().unwrap() - sent < 400, "the nap is cut at once");
+    assert!(note.contains("Kestirirken uyandım."), "{note}");
+    assert!(!note.contains("dakika kestirdim"), "{note}");
+    let row = sc.w.activity(sc.world).into_iter().find(|a| a.name == "nap").unwrap();
+    let seat = row.item.clone().expect("the nap names its seat");
+    assert!(crate::rules::NAP_SEATS.contains(&seat.as_str()), "{seat}");
+    sc.fake.job_end(&chat, "done", "").await.unwrap();
+    let (_, _) = trigger_asks(&sc, json!({ "activities": [{ "type": "nap", "minutes": 5 }] })).await;
+    sc.s.until("a whole nap", state("nap", "done")).await;
+    let lines: Vec<String> =
+        sc.w.activity(sc.world)
+            .into_iter()
+            .filter(|a| a.name == "nap" && a.status == "done")
+            .map(|a| crate::life::capital_tr(crate::text::nap_place(a.item.as_deref()).0))
+            .collect();
+    assert_eq!(lines.len(), 1);
+    let next = Fake::job("trigger", owner());
+    let note = sc.fake.job_start(&next).await.unwrap()["note"].as_str().unwrap().to_string();
+    let told = note.lines().find(|l| l.ends_with(" dakika kestirdim.")).unwrap_or_else(|| panic!("{note}"));
+    assert!(told.starts_with(&format!("{} ", lines[0])), "{note}");
+    sc.fake.job_end(&next, "done", "").await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn acceptance_8_a_message_during_a_shower_waits_for_the_shower_then_runs_its_first_tool_and_the_queue_is_dropped() {
     let mut sc = scene(lively(10, 10)).await;
     quiet(&sc).await;
@@ -602,6 +636,8 @@ fn seed(sc: &Scene, name: &'static str, source: &'static str, forced: bool, engi
         cut_by: None,
         input: json!({ "type": name }).to_string(),
         result: Some(json!({ "status": "done", "affects": crate::life::affects(name) }).to_string()),
+        shown: None,
+        book: None,
     };
     activity::save_life(&sc.w.app.db(), &row).unwrap();
     id
@@ -758,7 +794,7 @@ async fn the_world_tools_need_a_known_caller_and_an_open_world() {
     }
     let job = Fake::job("trigger", owner());
     sc.fake.job_start(&job).await.unwrap();
-    let (failed, answer) = sc.fake.world_tool("live", json!({ "activities": [{ "type": "nap" }] }), &job).await;
+    let (failed, answer) = sc.fake.world_tool("live", json!({ "activities": [{ "type": "siesta" }] }), &job).await;
     assert!(failed && answer.as_str().unwrap().contains("live"));
     let Scene { w, fake, world, s, .. } = sc;
     drop(s);
@@ -1286,4 +1322,62 @@ async fn a_reloaded_world_counts_only_the_wine_the_clone_chose_and_not_the_engin
     let tipsy = note(&sc.fake.job_start(&second).await.unwrap());
     assert!(tipsy.contains("\nÇakırkeyfim.\n"), "{tipsy}");
     sc.fake.job_end(&second, "done", "").await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_book_keeps_its_place_through_a_reloaded_world_the_note_tells_where_the_clone_is_and_the_log_shows_the_book_and_point() {
+    let sc = scene(lively(10, 10)).await;
+    quiet(&sc).await;
+    let note = |n: &Value| n["note"].as_str().unwrap().to_string();
+    let first = Fake::job("trigger", owner());
+    sc.fake.job_start(&first).await.unwrap();
+    let answer = ask(&sc, &first, json!({ "activities": [{ "type": "read", "book": { "title": "Suç ve Ceza" } }] })).await;
+    assert_eq!(answer["activities"][0]["book"]["title"], "Suç ve Ceza");
+    assert_eq!(answer["activities"][0]["book"]["author"], "Fyodor Dostoyevski");
+    assert!(answer["activities"][0]["book"].get("point").is_none(), "a new book has no place yet: {answer}");
+    let reads = |sc: &Scene| sc.w.activity(sc.world).into_iter().filter(|a| a.name == "read" && a.status == "done").count();
+    eventually("the first reading ends", || reads(&sc) == 1).await;
+    sc.fake.job_end(&first, "done", "").await.unwrap();
+    let row = sc.w.activity(sc.world).into_iter().find(|a| a.name == "read" && a.status == "done").unwrap();
+    let input: Value = serde_json::from_str(&row.input).unwrap();
+    assert_eq!(input["book"]["title"], "Suç ve Ceza");
+    let result: Value = serde_json::from_str(row.result.as_deref().unwrap()).unwrap();
+    assert_eq!(
+        (result["book"]["title"].clone(), result["book"]["point"].clone()),
+        (json!("Suç ve Ceza"), json!(20))
+    );
+    let second = Fake::job("trigger", owner());
+    let told = note(&sc.fake.job_start(&second).await.unwrap());
+    assert!(
+        told.contains("Suç ve Ceza'yı okumaya başladım.\nSuç ve Ceza'nın başlarındayım (yaklaşık %20)."),
+        "{told}"
+    );
+    assert!(
+        told.contains("\nOkumakta olduğum kitaplar: “Suç ve Ceza” (Fyodor Dostoyevski, %20).\n"),
+        "{told}"
+    );
+    sc.fake.job_end(&second, "done", "").await.unwrap();
+    sc.w.app.body.guard().remove(&sc.world);
+    let third = Fake::job("trigger", owner());
+    let remembered = note(&sc.fake.job_start(&third).await.unwrap());
+    assert!(
+        remembered.contains("Okumakta olduğum kitaplar: “Suç ve Ceza” (Fyodor Dostoyevski, %20)."),
+        "{remembered}"
+    );
+    let again = ask(&sc, &third, json!({ "activities": [{ "type": "read" }] })).await;
+    assert_eq!(again["activities"][0]["book"]["title"], "Suç ve Ceza");
+    assert_eq!(again["activities"][0]["book"]["point"], 20);
+    eventually("the second reading ends", || reads(&sc) == 2).await;
+    sc.fake.job_end(&third, "done", "").await.unwrap();
+    let stored: (i64, String) =
+        sc.w.app
+            .db()
+            .query_row("SELECT point, title FROM books WHERE world_id = ?1", [sc.world], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap();
+    assert_eq!(stored, (40, "Suç ve Ceza".to_string()));
+    let fourth = Fake::job("trigger", owner());
+    let later = note(&sc.fake.job_start(&fourth).await.unwrap());
+    assert!(later.contains("Suç ve Ceza'nın ortalarına yaklaştım (yaklaşık %40)."), "{later}");
+    assert!(!later.contains("okumaya başladım"), "{later}");
+    sc.fake.job_end(&fourth, "done", "").await.unwrap();
 }

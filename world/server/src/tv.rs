@@ -74,10 +74,88 @@ pub struct Catalog {
     pub weather: Weather,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, Deserialize)]
 pub struct Lines {
     pub tr: Vec<String>,
     pub en: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Show {
+    pub channel: &'static str,
+    pub program: &'static str,
+    pub lines: Lines,
+}
+
+#[derive(serde::Serialize, Deserialize)]
+struct Stored {
+    channel: String,
+    program: String,
+    lines: Lines,
+}
+
+impl Show {
+    pub fn stored(&self) -> String {
+        serde_json::to_string(&Stored {
+            channel: self.channel.to_string(),
+            program: self.program.to_string(),
+            lines: self.lines.clone(),
+        })
+        .unwrap_or_default()
+    }
+}
+
+pub fn channel_of(program: &str) -> Option<&'static Channel> {
+    catalog().channels.iter().find(|c| c.programs.iter().any(|p| p.id == program))
+}
+
+pub fn program_ids(channel: Option<&str>) -> Vec<&'static str> {
+    catalog()
+        .channels
+        .iter()
+        .filter(|c| channel.is_none_or(|id| c.id == id))
+        .flat_map(|c| c.programs.iter().map(|p| p.id.as_str()))
+        .collect()
+}
+
+pub fn channel_id(id: &str) -> Option<&'static str> {
+    channel(id).map(|c| c.id.as_str())
+}
+
+pub fn show_of(program: &'static str, news: &Lines, now_ms: i64) -> Option<Show> {
+    let c = channel_of(program)?;
+    let lines = match (c.id.as_str(), program) {
+        (NEWS, _) => news.clone(),
+        (WEATHER, WEATHER_WEEK) => weather_week(day_of(now_ms)),
+        (WEATHER, _) => weather_map(day_of(now_ms)),
+        _ => Lines::default(),
+    };
+    Some(Show {
+        channel: c.id.as_str(),
+        program,
+        lines,
+    })
+}
+
+pub fn watched(program: &str, stored: Option<&str>) -> Option<Vec<(String, String)>> {
+    let c = channel_of(program)?;
+    let p = self::program(c, program)?;
+    let (wt, we) = tv_words(TvWords::Watched);
+    let mut out = vec![(
+        wt.replace("{on}", &c.on.tr).replace("{program}", &p.name.acc),
+        we.replace("{on}", &c.on.en).replace("{program}", &p.name.en),
+    )];
+    let shown = stored.and_then(|s| serde_json::from_str::<Stored>(s).ok());
+    if c.id == NEWS {
+        if let Some(shown) = shown.filter(|s| !s.lines.is_empty()) {
+            let (nt, ne) = tv_words(TvWords::News);
+            out.push((
+                nt.replace("{lines}", &shown.lines.tr.join("; ")),
+                ne.replace("{lines}", &shown.lines.en.join("; ")),
+            ));
+        }
+    }
+    Some(out)
 }
 
 impl Lines {
@@ -379,6 +457,45 @@ mod tests {
         assert_eq!(lines_for(&conn, w, NEWS, "ana_haber", now).expect("news"), lines);
         assert!(lines_for(&conn, w, "belgesel", "okyanus_derinlikleri", now).expect("doc").is_empty());
         assert_eq!(lines_for(&conn, w, WEATHER, WEATHER_WEEK, now).expect("week").len(), rules::WEEK_DAYS);
+    }
+
+    #[test]
+    fn what_was_watched_is_told_with_the_channel_and_the_program_and_the_news_that_was_shown() {
+        let doc = watched("okyanus_derinlikleri", None).expect("doc");
+        assert_eq!(
+            doc,
+            vec![(
+                "belgesel kanalında Okyanus Derinlikleri'ni izledim".to_string(),
+                "watched Ocean Depths on the documentary channel".to_string()
+            )]
+        );
+        let news = Lines {
+            tr: vec!["Robot «Atlas» işini bitirdi".into(), "Evde sakin bir gün".into()],
+            en: vec!["A robot finished “Atlas”".into(), "A quiet day at home".into()],
+        };
+        let show = show_of("ana_haber", &news, 0).expect("show");
+        assert_eq!(show.channel, NEWS);
+        assert_eq!(show.lines, news);
+        let told = watched("ana_haber", Some(&show.stored())).expect("news");
+        assert_eq!(told[0].0, "haber kanalında Ana Haber'i izledim");
+        assert_eq!(told[1].0, "Haberlerde: Robot «Atlas» işini bitirdi; Evde sakin bir gün.");
+        assert_eq!(told[1].1, "On the news: A robot finished “Atlas”; A quiet day at home.");
+        let weather = show_of(WEATHER_WEEK, &news, 0).expect("weather");
+        assert_eq!(weather.lines, weather_week(0));
+        assert_eq!(
+            watched("gezegen_havasi", Some(&show_of(WEATHER_MAP, &news, 0).expect("map").stored()))
+                .expect("map")
+                .len(),
+            1
+        );
+        assert!(watched("nothing", None).is_none());
+        assert_eq!(
+            program_ids(Some("belgesel")),
+            vec!["okyanus_derinlikleri", "daglarin_sessizligi", "kuslarin_gocu"]
+        );
+        assert_eq!(program_ids(None).len(), catalog().channels.iter().map(|c| c.programs.len()).sum::<usize>());
+        assert_eq!(channel_id("spor"), Some("spor"));
+        assert_eq!(channel_id("kanal"), None);
     }
 
     #[test]

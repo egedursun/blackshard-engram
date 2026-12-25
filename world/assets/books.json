@@ -1,0 +1,853 @@
+{
+ "genres": [
+  {
+   "id": "roman",
+   "name": {
+    "tr": "Roman",
+    "en": "Novel"
+   },
+   "books": [
+    {
+     "title": {
+      "tr": "Tutunamayanlar",
+      "en": "The Disconnected"
+     },
+     "author": "Oğuz Atay"
+    },
+    {
+     "title": {
+      "tr": "Kürk Mantolu Madonna",
+      "en": "Madonna in a Fur Coat"
+     },
+     "author": "Sabahattin Ali"
+    },
+    {
+     "title": {
+      "tr": "Saatleri Ayarlama Enstitüsü",
+      "en": "The Time Regulation Institute"
+     },
+     "author": "Ahmet Hamdi Tanpınar"
+    },
+    {
+     "title": {
+      "tr": "Yüzyıllık Yalnızlık",
+      "en": "One Hundred Years of Solitude"
+     },
+     "author": "Gabriel García Márquez"
+    }
+   ]
+  },
+  {
+   "id": "polisiye",
+   "name": {
+    "tr": "Polisiye",
+    "en": "Crime"
+   },
+   "books": [
+    {
+     "title": {
+      "tr": "Doğu Ekspresinde Cinayet",
+      "en": "Murder on the Orient Express"
+     },
+     "author": "Agatha Christie"
+    },
+    {
+     "title": {
+      "tr": "Baskervillelerin Köpeği",
+      "en": "The Hound of the Baskervilles"
+     },
+     "author": "Arthur Conan Doyle"
+    },
+    {
+     "title": {
+      "tr": "Gülün Adı",
+      "en": "The Name of the Rose"
+     },
+     "author": "Umberto Eco"
+    },
+    {
+     "title": {
+      "tr": "Patasana",
+      "en": "Patasana"
+     },
+     "author": "Ahmet Ümit"
+    }
+   ]
+  },
+  {
+   "id": "gerilim",
+   "name": {
+    "tr": "Gerilim",
+    "en": "Thriller"
+   },
+   "books": [
+    {
+     "title": {
+      "tr": "Kuzuların Sessizliği",
+      "en": "The Silence of the Lambs"
+     },
+     "author": "Thomas Harris"
+    },
+    {
+     "title": {
+      "tr": "Kayıp Kız",
+      "en": "Gone Girl"
+     },
+     "author": "Gillian Flynn"
+    },
+    {
+     "title": {
+      "tr": "Da Vinci Şifresi",
+      "en": "The Da Vinci Code"
+     },
+     "author": "Dan Brown"
+    },
+    {
+     "title": {
+      "tr": "Bourne Kimliği",
+      "en": "The Bourne Identity"
+     },
+     "author": "Robert Ludlum"
+    }
+   ]
+  },
+  {
+   "id": "korku",
+   "name": {
+    "tr": "Korku",
+    "en": "Horror"
+   },
+   "books": [
+    {
+     "title": {
+      "tr": "Drakula",
+      "en": "Dracula"
+     },
+     "author": "Bram Stoker"
+    },
+    {
+     "title": {
+      "tr": "Frankenstein",
+      "en": "Frankenstein"
+     },
+     "author": "Mary Shelley"
+    },
+    {
+     "title": {
+      "tr": "Cinnet",
+      "en": "The Shining"
+     },
+     "author": "Stephen King"
+    },
+    {
+     "title": {
+      "tr": "O",
+      "en": "It"
+     },
+     "author": "Stephen King"
+    }
+   ]
+  },
+  {
+   "id": "bilim_kurgu",
+   "name": {
+    "tr": "Bilim kurgu",
+    "en": "Science fiction"
+   },
+   "books": [
+    {
+     "title": {
+      "tr": "Dune",
+      "en": "Dune"
+     },
+     "author": "Frank Herbert"
+    },
+    {
+     "title": {
+      "tr": "Vakıf",
+      "en": "Foundation"
+     },
+     "author": "Isaac Asimov"
+    },
+    {
+     "title": {
+      "tr": "1984",
+      "en": "Nineteen Eighty-Four"
+     },
+     "author": "George Orwell"
+    },
+    {
+     "title": {
+      "tr": "Otomatik Portakal",
+      "en": "A Clockwork Orange"
+     },
+     "author": "Anthony Burgess"
+    }
+   ]
+  },
+  {
+   "id": "fantastik",
+   "name": {
+    "tr": "Fantastik",
+    "en": "Fantasy"
+   },
+   "books": [
+    {
+     "title": {
+      "tr": "Yüzüklerin Efendisi",
+      "en": "The Lord of the Rings"
+     },
+     "author": "J. R. R. Tolkien"
+    },
+    {
+     "title": {
+      "tr": "Hobbit",
+      "en": "The Hobbit"
+     },
+     "author": "J. R. R. Tolkien"
+    },
+    {
+     "title": {
+      "tr": "Harry Potter ve Felsefe Taşı",
+      "en": "Harry Potter and the Philosopher's Stone"
+     },
+     "author": "J. K. Rowling"
+    },
+    {
+     "title": {
+      "tr": "Taht Oyunları",
+      "en": "A Game of Thrones"
+     },
+     "author": "George R. R. Martin"
+    }
+   ]
+  },
+  {
+   "id": "romantik",
+   "name": {
+    "tr": "Romantik",
+    "en": "Romance"
+   },
+   "books": [
+    {
+     "title": {
+      "tr": "Aşk ve Gurur",
+      "en": "Pride and Prejudice"
+     },
+     "author": "Jane Austen"
+    },
+    {
+     "title": {
+      "tr": "Çalıkuşu",
+      "en": "The Wren"
+     },
+     "author": "Reşat Nuri Güntekin",
+     "acc": "Çalıkuşu'nu"
+    },
+    {
+     "title": {
+      "tr": "Aşk-ı Memnu",
+      "en": "Forbidden Love"
+     },
+     "author": "Halit Ziya Uşaklıgil",
+     "acc": "Aşk-ı Memnu'yu"
+    },
+    {
+     "title": {
+      "tr": "Uğultulu Tepeler",
+      "en": "Wuthering Heights"
+     },
+     "author": "Emily Brontë"
+    }
+   ]
+  },
+  {
+   "id": "macera",
+   "name": {
+    "tr": "Macera",
+    "en": "Adventure"
+   },
+   "books": [
+    {
+     "title": {
+      "tr": "Define Adası",
+      "en": "Treasure Island"
+     },
+     "author": "Robert Louis Stevenson"
+    },
+    {
+     "title": {
+      "tr": "Pal Sokağı Çocukları",
+      "en": "The Paul Street Boys"
+     },
+     "author": "Ferenc Molnár"
+    },
+    {
+     "title": {
+      "tr": "Seksen Günde Devrialem",
+      "en": "Around the World in Eighty Days"
+     },
+     "author": "Jules Verne"
+    },
+    {
+     "title": {
+      "tr": "Moby Dick",
+      "en": "Moby-Dick"
+     },
+     "author": "Herman Melville"
+    }
+   ]
+  },
+  {
+   "id": "tarihi_roman",
+   "name": {
+    "tr": "Tarihi roman",
+    "en": "Historical novel"
+   },
+   "books": [
+    {
+     "title": {
+      "tr": "Benim Adım Kırmızı",
+      "en": "My Name Is Red"
+     },
+     "author": "Orhan Pamuk",
+     "acc": "Benim Adım Kırmızı'yı"
+    },
+    {
+     "title": {
+      "tr": "Savaş ve Barış",
+      "en": "War and Peace"
+     },
+     "author": "Lev Tolstoy"
+    },
+    {
+     "title": {
+      "tr": "İki Şehrin Hikâyesi",
+      "en": "A Tale of Two Cities"
+     },
+     "author": "Charles Dickens"
+    },
+    {
+     "title": {
+      "tr": "Semerkant",
+      "en": "Samarkand"
+     },
+     "author": "Amin Maalouf"
+    }
+   ]
+  },
+  {
+   "id": "klasikler",
+   "name": {
+    "tr": "Klasikler",
+    "en": "Classics"
+   },
+   "books": [
+    {
+     "title": {
+      "tr": "Suç ve Ceza",
+      "en": "Crime and Punishment"
+     },
+     "author": "Fyodor Dostoyevski"
+    },
+    {
+     "title": {
+      "tr": "Sefiller",
+      "en": "Les Misérables"
+     },
+     "author": "Victor Hugo"
+    },
+    {
+     "title": {
+      "tr": "Anna Karenina",
+      "en": "Anna Karenina"
+     },
+     "author": "Lev Tolstoy"
+    },
+    {
+     "title": {
+      "tr": "İnce Memed",
+      "en": "Memed, My Hawk"
+     },
+     "author": "Yaşar Kemal"
+    }
+   ]
+  },
+  {
+   "id": "siir",
+   "name": {
+    "tr": "Şiir",
+    "en": "Poetry"
+   },
+   "books": [
+    {
+     "title": {
+      "tr": "Memleketimden İnsan Manzaraları",
+      "en": "Human Landscapes from My Country"
+     },
+     "author": "Nâzım Hikmet"
+    },
+    {
+     "title": {
+      "tr": "Garip",
+      "en": "Garip"
+     },
+     "author": "Orhan Veli Kanık"
+    },
+    {
+     "title": {
+      "tr": "Çimen Yaprakları",
+      "en": "Leaves of Grass"
+     },
+     "author": "Walt Whitman"
+    },
+    {
+     "title": {
+      "tr": "Kötülük Çiçekleri",
+      "en": "The Flowers of Evil"
+     },
+     "author": "Charles Baudelaire"
+    }
+   ]
+  },
+  {
+   "id": "cizgi_roman",
+   "name": {
+    "tr": "Çizgi roman",
+    "en": "Comics"
+   },
+   "books": [
+    {
+     "title": {
+      "tr": "Watchmen",
+      "en": "Watchmen"
+     },
+     "author": "Alan Moore"
+    },
+    {
+     "title": {
+      "tr": "Maus",
+      "en": "Maus"
+     },
+     "author": "Art Spiegelman"
+    },
+    {
+     "title": {
+      "tr": "Galyalı Asteriks",
+      "en": "Asterix the Gaul"
+     },
+     "author": "René Goscinny"
+    },
+    {
+     "title": {
+      "tr": "Karaoğlan",
+      "en": "Karaoğlan"
+     },
+     "author": "Suat Yalaz"
+    }
+   ]
+  },
+  {
+   "id": "manga",
+   "name": {
+    "tr": "Manga",
+    "en": "Manga"
+   },
+   "books": [
+    {
+     "title": {
+      "tr": "Akira",
+      "en": "Akira"
+     },
+     "author": "Katsuhiro Otomo"
+    },
+    {
+     "title": {
+      "tr": "One Piece",
+      "en": "One Piece"
+     },
+     "author": "Eiichiro Oda"
+    },
+    {
+     "title": {
+      "tr": "Ölüm Defteri",
+      "en": "Death Note"
+     },
+     "author": "Tsugumi Ohba"
+    },
+    {
+     "title": {
+      "tr": "Titan'a Saldırı",
+      "en": "Attack on Titan"
+     },
+     "author": "Hajime Isayama",
+     "acc": "Titan'a Saldırı'yı"
+    }
+   ]
+  },
+  {
+   "id": "biyografi",
+   "name": {
+    "tr": "Biyografi",
+    "en": "Biography"
+   },
+   "books": [
+    {
+     "title": {
+      "tr": "Steve Jobs",
+      "en": "Steve Jobs"
+     },
+     "author": "Walter Isaacson"
+    },
+    {
+     "title": {
+      "tr": "Anne Frank'in Hatıra Defteri",
+      "en": "The Diary of a Young Girl"
+     },
+     "author": "Anne Frank"
+    },
+    {
+     "title": {
+      "tr": "Atatürk",
+      "en": "Atatürk"
+     },
+     "author": "Andrew Mango"
+    },
+    {
+     "title": {
+      "tr": "Özgürlüğe Giden Uzun Yol",
+      "en": "Long Walk to Freedom"
+     },
+     "author": "Nelson Mandela"
+    }
+   ]
+  },
+  {
+   "id": "tarih",
+   "name": {
+    "tr": "Tarih",
+    "en": "History"
+   },
+   "books": [
+    {
+     "title": {
+      "tr": "Nutuk",
+      "en": "The Great Speech"
+     },
+     "author": "Mustafa Kemal Atatürk"
+    },
+    {
+     "title": {
+      "tr": "Sapiens",
+      "en": "Sapiens"
+     },
+     "author": "Yuval Noah Harari"
+    },
+    {
+     "title": {
+      "tr": "Tüfek, Mikrop ve Çelik",
+      "en": "Guns, Germs, and Steel"
+     },
+     "author": "Jared Diamond"
+    },
+    {
+     "title": {
+      "tr": "Osmanlı İmparatorluğu Klasik Çağ",
+      "en": "The Ottoman Empire: The Classical Age"
+     },
+     "author": "Halil İnalcık"
+    }
+   ]
+  },
+  {
+   "id": "felsefe",
+   "name": {
+    "tr": "Felsefe",
+    "en": "Philosophy"
+   },
+   "books": [
+    {
+     "title": {
+      "tr": "Devlet",
+      "en": "The Republic"
+     },
+     "author": "Platon"
+    },
+    {
+     "title": {
+      "tr": "Böyle Buyurdu Zerdüşt",
+      "en": "Thus Spoke Zarathustra"
+     },
+     "author": "Friedrich Nietzsche"
+    },
+    {
+     "title": {
+      "tr": "Sofie'nin Dünyası",
+      "en": "Sophie's World"
+     },
+     "author": "Jostein Gaarder"
+    },
+    {
+     "title": {
+      "tr": "Varlık ve Zaman",
+      "en": "Being and Time"
+     },
+     "author": "Martin Heidegger"
+    }
+   ]
+  },
+  {
+   "id": "psikoloji",
+   "name": {
+    "tr": "Psikoloji",
+    "en": "Psychology"
+   },
+   "books": [
+    {
+     "title": {
+      "tr": "İnsanın Anlam Arayışı",
+      "en": "Man's Search for Meaning"
+     },
+     "author": "Viktor Frankl"
+    },
+    {
+     "title": {
+      "tr": "Rüyaların Yorumu",
+      "en": "The Interpretation of Dreams"
+     },
+     "author": "Sigmund Freud"
+    },
+    {
+     "title": {
+      "tr": "Akış",
+      "en": "Flow"
+     },
+     "author": "Mihaly Csikszentmihalyi"
+    },
+    {
+     "title": {
+      "tr": "Duygusal Zekâ",
+      "en": "Emotional Intelligence"
+     },
+     "author": "Daniel Goleman"
+    }
+   ]
+  },
+  {
+   "id": "bilim",
+   "name": {
+    "tr": "Bilim",
+    "en": "Science"
+   },
+   "books": [
+    {
+     "title": {
+      "tr": "Zamanın Kısa Tarihi",
+      "en": "A Brief History of Time"
+     },
+     "author": "Stephen Hawking"
+    },
+    {
+     "title": {
+      "tr": "Kozmos",
+      "en": "Cosmos"
+     },
+     "author": "Carl Sagan"
+    },
+    {
+     "title": {
+      "tr": "Gen Bencildir",
+      "en": "The Selfish Gene"
+     },
+     "author": "Richard Dawkins"
+    },
+    {
+     "title": {
+      "tr": "Türlerin Kökeni",
+      "en": "On the Origin of Species"
+     },
+     "author": "Charles Darwin"
+    }
+   ]
+  },
+  {
+   "id": "kisisel_gelisim",
+   "name": {
+    "tr": "Kişisel gelişim",
+    "en": "Self-help"
+   },
+   "books": [
+    {
+     "title": {
+      "tr": "Atomik Alışkanlıklar",
+      "en": "Atomic Habits"
+     },
+     "author": "James Clear"
+    },
+    {
+     "title": {
+      "tr": "Etkili İnsanların 7 Alışkanlığı",
+      "en": "The 7 Habits of Highly Effective People"
+     },
+     "author": "Stephen R. Covey"
+    },
+    {
+     "title": {
+      "tr": "Şimdinin Gücü",
+      "en": "The Power of Now"
+     },
+     "author": "Eckhart Tolle"
+    },
+    {
+     "title": {
+      "tr": "Dost Kazanma ve İnsanları Etkileme Sanatı",
+      "en": "How to Win Friends and Influence People"
+     },
+     "author": "Dale Carnegie"
+    }
+   ]
+  },
+  {
+   "id": "is_dunyasi",
+   "name": {
+    "tr": "İş dünyası",
+    "en": "Business"
+   },
+   "books": [
+    {
+     "title": {
+      "tr": "İyiden Mükemmele",
+      "en": "Good to Great"
+     },
+     "author": "Jim Collins"
+    },
+    {
+     "title": {
+      "tr": "Sıfırdan Bire",
+      "en": "Zero to One"
+     },
+     "author": "Peter Thiel"
+    },
+    {
+     "title": {
+      "tr": "Yalın Girişim",
+      "en": "The Lean Startup"
+     },
+     "author": "Eric Ries"
+    },
+    {
+     "title": {
+      "tr": "Zengin Baba Yoksul Baba",
+      "en": "Rich Dad Poor Dad"
+     },
+     "author": "Robert Kiyosaki"
+    }
+   ]
+  },
+  {
+   "id": "sanat",
+   "name": {
+    "tr": "Sanat",
+    "en": "Art"
+   },
+   "books": [
+    {
+     "title": {
+      "tr": "Sanatın Öyküsü",
+      "en": "The Story of Art"
+     },
+     "author": "E. H. Gombrich"
+    },
+    {
+     "title": {
+      "tr": "Görme Biçimleri",
+      "en": "Ways of Seeing"
+     },
+     "author": "John Berger"
+    },
+    {
+     "title": {
+      "tr": "Sanatçının Yolu",
+      "en": "The Artist's Way"
+     },
+     "author": "Julia Cameron"
+    }
+   ]
+  },
+  {
+   "id": "gezi",
+   "name": {
+    "tr": "Gezi",
+    "en": "Travel"
+   },
+   "books": [
+    {
+     "title": {
+      "tr": "Seyahatname",
+      "en": "The Book of Travels"
+     },
+     "author": "Evliya Çelebi"
+    },
+    {
+     "title": {
+      "tr": "Marco Polo'nun Seyahatleri",
+      "en": "The Travels of Marco Polo"
+     },
+     "author": "Marco Polo"
+    },
+    {
+     "title": {
+      "tr": "İtalya Seyahati",
+      "en": "Italian Journey"
+     },
+     "author": "Johann Wolfgang von Goethe"
+    },
+    {
+     "title": {
+      "tr": "Yolda",
+      "en": "On the Road"
+     },
+     "author": "Jack Kerouac"
+    }
+   ]
+  },
+  {
+   "id": "yemek_kitabi",
+   "name": {
+    "tr": "Yemek kitabı",
+    "en": "Cookbook"
+   },
+   "books": [
+    {
+     "title": {
+      "tr": "Türk Mutfağı",
+      "en": "The Turkish Cookbook"
+     },
+     "author": "Musa Dağdeviren"
+    },
+    {
+     "title": {
+      "tr": "Tuz Yağ Asit Isı",
+      "en": "Salt, Fat, Acid, Heat"
+     },
+     "author": "Samin Nosrat",
+     "acc": "Tuz Yağ Asit Isı'yı"
+    },
+    {
+     "title": {
+      "tr": "Fransız Mutfağı Sanatında Ustalaşmak",
+      "en": "Mastering the Art of French Cooking"
+     },
+     "author": "Julia Child"
+    },
+    {
+     "title": {
+      "tr": "Kudüs",
+      "en": "Jerusalem"
+     },
+     "author": "Yotam Ottolenghi"
+    }
+   ]
+  }
+ ]
+}

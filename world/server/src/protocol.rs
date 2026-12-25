@@ -279,6 +279,35 @@ pub struct AnimationStart {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub lit: Option<Vec<u32>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub tv: Option<TvView>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct TvLines {
+    pub tr: Vec<String>,
+    pub en: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct TvView {
+    pub channel: String,
+    pub program: String,
+    pub lines: TvLines,
+}
+
+impl From<&crate::tv::Show> for TvView {
+    fn from(s: &crate::tv::Show) -> TvView {
+        TvView {
+            channel: s.channel.to_string(),
+            program: s.program.to_string(),
+            lines: TvLines {
+                tr: s.lines.tr.clone(),
+                en: s.lines.en.clone(),
+            },
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -1209,6 +1238,7 @@ pub fn export(dir: &std::path::Path) -> Result<(), String> {
     crate::crew::export(&config)?;
     crate::speech::export(&config)?;
     crate::wardrobe::export(&config, dir)?;
+    crate::rules::bar::export(dir)?;
     let mut names: Vec<String> = std::fs::read_dir(dir)
         .map_err(|e| e.to_string())?
         .filter_map(|e| e.ok())

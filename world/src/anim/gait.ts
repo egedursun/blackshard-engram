@@ -2,6 +2,7 @@ import type { Foot } from "./frame";
 import { ANKLE } from "./ik";
 import { smooth } from "./sequence";
 import { DIM } from "../character/rig";
+import { GAIT, type Pose } from "../character/pose";
 
 export const GAIT_IK = {
   stride: 1.5,
@@ -47,14 +48,31 @@ export const GAIT_IK = {
   crouch: 0.05,
   round: 0.12,
   startFast: 0.15,
-  glideRun: 0.05,
-  startHold: 0.1,
+  glideRun: 0.12,
+  startHold: 0.05,
   startSpan: 1,
+  runStep: 1.55,
+  growSpeed: 3,
+  growFrom: 0.9,
+  growIn: 1.5,
+  footSpeed: 5.7,
+  dutyLeast: 0.1,
+  fitSamples: 16,
+  fitSteps: 10,
+  fitFloor: 0.05,
+  strikeRun: 0.4,
+  toeRun: 0.6,
+  rollRun: 0.3,
+  armRun: 0.45,
+  elbowRun: 1.0,
+  armBack: 0.1,
+  catchRun: 0.3,
+  runBlend: 0.5,
 };
 
 export type TrackPoint = { x: number; y: number; heading: number };
-export type Carried = { strike: number; plant: Plant; next: Plant | null; turn: number; stance: number };
-export type Carry = { phase: number; start: number; speed: number; reach: number; pivot: number; feet: Partial<Record<"L" | "R", Carried>> };
+export type Carried = { strike: number; plant: Plant; next: Plant | null; turn: number; stance: number; swing?: number };
+export type Carry = { phase: number; start: number; speed: number; reach: number; pivot: number; run?: number; feet: Partial<Record<"L" | "R", Carried>> };
 export type Track = { length: number; start?: number; feet?: Partial<Record<"L" | "R", TrackPoint>>; carry?: Carry; at(d: number): TrackPoint };
 
 const SOLE_Y = -0.061;
@@ -96,10 +114,16 @@ export function stepScale(d: number, length: number): number {
   return G.minStep + (1 - G.minStep) * smooth(clamp01(a));
 }
 
-export type PhaseMap = { phi(d: number): number; dist(phi: number): number; scale(d: number): number; duty(phi: number): number; stepDuty(strike: number): number; start: number; end: number | null; length: number; prior?: PhaseMap; settled?: number };
+export type PhaseMap = { phi(d: number): number; dist(phi: number): number; scale(d: number): number; duty(phi: number): number; stepDuty(strike: number): number; speed?: Speed; start: number; end: number | null; length: number; prior?: PhaseMap; settled?: number };
 
 function runOf(stance: number): number {
   return clamp01((GAIT_IK.stance - stance) / (GAIT_IK.stance - GAIT_IK.dutyMin));
+}
+
+function footRoll(stance: number): { strike: number; toeOff: number; rollFrom: number; catch: number } {
+  const G = GAIT_IK;
+  const r = runOf(stance);
+  return { strike: G.strike * (1 - (1 - G.strikeRun) * r), toeOff: G.toeOff * (1 - (1 - G.toeRun) * r), rollFrom: G.rollFrom + (G.rollRun - G.rollFrom) * r, catch: G.catch + (G.catchRun - G.catch) * r };
 }
 
 export function dutyOf(v: number): number {
@@ -136,6 +160,14 @@ export function speedScale(v: number): number {
   return Math.min(G.maxStep, Math.max(G.minStep, Math.sqrt(Math.max(0, v) / G.speed)));
 }
 
+function timedScale(speed: Speed, step: number, d: number): number {
+  const G = GAIT_IK;
+  const v = speed.at(d);
+  const base = Math.min(speedScale(v), step);
+  if (!speed.timed) return base;
+  return base * (1 + (G.runStep - 1) * smooth(clamp01((v - G.growSpeed) / (G.dutyTo - G.growSpeed))) * smooth(clamp01((step - G.growFrom) / (1 - G.growFrom))) * smooth(clamp01(d / G.growIn)));
+}
+
 function carryScale(d: number, length: number, pivot: number): number {
   const G = GAIT_IK;
   const turn = 1 - pivot * (1 - G.pivot) * (1 - smooth(clamp01(d / G.pivotSpan)));
@@ -152,7 +184,7 @@ export function phaseMap(length: number, from = 0, speed?: Speed, carried?: numb
   const timed = !!speed?.timed && finite && !exit;
   const decel = (d: number) => (d <= from || !finite ? 1 : G.minStep + (1 - G.minStep) * smooth(clamp01((length - d) / Math.max(1e-6, length - from))));
   const step = carried === undefined ? stepScale : (d: number, l: number) => carryScale(d, l, pivot);
-  const scale = exit ? (d: number) => Math.min(stepScale(d, Infinity), decel(d)) : speed && finite ? (d: number) => Math.min(speedScale(speed.at(d)), step(d, length)) : (d: number) => step(d, length);
+  const scale = exit ? (d: number) => Math.min(stepScale(d, Infinity), decel(d)) : speed && finite ? (d: number) => timedScale(speed, step(d, length), d) : (d: number) => step(d, length);
   const lead = carried ?? (timed && !speed!.brisk ? G.startPhase - G.startFast * smooth(clamp01(1 - length / G.stride)) * smooth(clamp01((speed!.at(length / 2) - G.dutyFrom) / G.startSpan)) : G.startPhase);
   let base: (d: number) => number;
   if (!finite) base = (d) => lead + infinite.at(d);
@@ -186,6 +218,7 @@ export function phaseMap(length: number, from = 0, speed?: Speed, carried?: numb
     scale,
     duty: timed ? (p) => dutyOf(speed!.at(dist(p))) : () => G.stance,
     stepDuty: timed ? stepDuties((s) => speed!.at(dist(s))) : () => G.stance,
+    speed: timed ? speed : undefined,
     start: lead,
     end,
     length,
@@ -245,7 +278,54 @@ function stanceFor(track: Track, map: PhaseMap, strike: number, side: 1 | -1): n
   if (kept && strike <= kept.strike + 1e-6) return kept.stance;
   if (strike <= map.start + 1e-6) return Math.min(G.stance, Math.max(map.stepDuty(strike), map.start - strike + G.startHold));
   if (map.end !== null && strike >= map.end - G.stance - 1e-6) return G.stance;
-  return map.stepDuty(strike);
+  return swingFit(track, map, strike, side, map.stepDuty(strike));
+}
+
+function travel(speed: Speed, from: number, to: number): number {
+  const G = GAIT_IK;
+  const step = (to - from) / G.fitSamples;
+  let t = 0;
+  for (let i = 0; i < G.fitSamples; i++) t += step / Math.max(G.fitFloor, speed.at(from + (i + 0.5) * step));
+  return t;
+}
+
+function swingAt(map: PhaseMap, lift: number, land: number, phi: number, run: number): number {
+  const k = clamp01((phi - lift) / Math.max(1e-6, land - lift));
+  if (!map.speed || run <= 0 || k <= 0 || k >= 1) return k;
+  const from = map.dist(lift);
+  const whole = travel(map.speed, from, map.dist(land));
+  return whole > 1e-9 ? k + (clamp01(travel(map.speed, from, map.dist(phi)) / whole) - k) * run : k;
+}
+
+function swingK(track: Track, map: PhaseMap, phi: number, strike: number, stance: number, side: 1 | -1, late: boolean): number {
+  const kept = track.carry?.feet[side > 0 ? "L" : "R"];
+  if (kept?.swing !== undefined && strike <= kept.strike + 1e-6) {
+    const c = track.carry!.phase;
+    return kept.swing + (1 - kept.swing) * clamp01((phi - c) / Math.max(1e-6, strike + 1 - c));
+  }
+  const s0 = track.carry?.start ?? map.start;
+  return late ? clamp01((phi - s0) / Math.max(1e-6, strike + 1 - s0)) : swingAt(map, strike + stance, strike + 1, phi, runOf(stance));
+}
+
+function swingFit(track: Track, map: PhaseMap, strike: number, side: 1 | -1, duty: number): number {
+  const G = GAIT_IK;
+  const speed = map.speed;
+  if (!speed) return duty;
+  const a = plantAt(track, map, strike, side);
+  const b = plantAt(track, map, strike + 1, side);
+  const far = Math.hypot(b.x - a.x, b.y - a.y);
+  const land = map.dist(strike + 1);
+  const time = (k: number) => travel(speed, map.dist(strike + k), land);
+  if (far <= G.footSpeed * time(duty)) return duty;
+  let lo = Math.min(duty, G.dutyLeast);
+  if (far > G.footSpeed * time(lo)) return lo;
+  let hi = duty;
+  for (let i = 0; i < G.fitSteps; i++) {
+    const m = (lo + hi) / 2;
+    if (far <= G.footSpeed * time(m)) lo = m;
+    else hi = m;
+  }
+  return lo;
 }
 
 function freshPlant(track: Track, map: PhaseMap, strike: number, side: 1 | -1): Plant {
@@ -264,7 +344,7 @@ function freshPlant(track: Track, map: PhaseMap, strike: number, side: 1 | -1): 
   }
   const use = map.prior && map.settled !== undefined && strike < map.settled ? map.prior : map;
   const d = use.dist(strike);
-  const ahead = d + G.front * use.scale(d) * (use.stepDuty(strike) / G.stance);
+  const ahead = d + G.front * Math.min(1, use.scale(d) * (use.stepDuty(strike) / G.stance));
   const p = track.at(Number.isFinite(track.length) ? Math.min(ahead, track.length) : ahead);
   return { ...lateral(p), heading: p.heading, kind: "step" };
 }
@@ -277,19 +357,20 @@ function footWorld(track: Track, map: PhaseMap, phi: number, offset: number, sid
   const u = (((phi + offset) % 1) + 1) % 1;
   const strike = phi - u;
   const stance = stanceFor(track, map, strike, side);
+  const roll = footRoll(stance);
   if (u < stance) {
     const plant = plantAt(track, map, strike, side);
     const k = u / stance;
     let theta = 0;
     let off = { z: 0, y: -SOLE_Y };
     if (plant.kind === "step" && k < G.strikeSpan) {
-      theta = -G.strike * (1 - smooth(k / G.strikeSpan));
+      theta = -roll.strike * (1 - smooth(k / G.strikeSpan));
       off = strikeOffset(theta);
-    } else if (plant.kind !== "end" && k > G.rollFrom) {
-      const rollStart = strike + G.rollFrom * stance;
+    } else if (plant.kind !== "end" && k > roll.rollFrom) {
+      const rollStart = strike + roll.rollFrom * stance;
       const lift = strike + stance;
       const from = plant.kind === "start" ? Math.max(rollStart, s0) : rollStart;
-      theta = G.toeOff * smooth(clamp01((phi - from) / Math.max(1e-6, lift - from)));
+      theta = roll.toeOff * smooth(clamp01((phi - from) / Math.max(1e-6, lift - from)));
       off = rollOffset(theta);
     }
     const fx = Math.sin(plant.heading);
@@ -300,9 +381,9 @@ function footWorld(track: Track, map: PhaseMap, phi: number, offset: number, sid
   const next = footNext(track, map, phi, strike, side);
   const began = strike + G.stance;
   const late = prev.kind === "start" && began < s0;
-  const k = late ? clamp01((phi - s0) / Math.max(1e-6, strike + 1 - s0)) : (u - stance) / (1 - stance);
-  const liftTheta = prev.kind === "end" || late ? 0 : G.toeOff;
-  const landTheta = next.kind === "step" ? -G.strike : 0;
+  const k = swingK(track, map, phi, strike, stance, side, late);
+  const liftTheta = prev.kind === "end" || late ? 0 : roll.toeOff;
+  const landTheta = next.kind === "step" ? -footRoll(stanceFor(track, map, strike + 1, side)).strike : 0;
   const a = rollOffset(liftTheta);
   const b = strikeOffset(landTheta);
   const az = a.z;
@@ -319,7 +400,7 @@ function footWorld(track: Track, map: PhaseMap, phi: number, offset: number, sid
     y: a.y + (b.y - a.y) * smooth(k) + G.lift * Math.sin(Math.PI * Math.min(1, k / G.land)),
     heading: prev.heading + dh * e,
     toe: liftTheta + (landTheta - liftTheta) * smooth(k * 1.2),
-    weight: smooth((k - G.catch) / (1 - G.catch)),
+    weight: smooth((k - roll.catch) / (1 - roll.catch)),
     air: Math.sin(Math.PI * clamp01(k)),
   };
 }
@@ -332,14 +413,15 @@ function toLocal(root: TrackPoint, x: number, z: number): [number, number] {
   return [dx * c - dz * s, dx * s + dz * c];
 }
 
-export type Gait = { feet: Partial<Record<"L" | "R", Foot>>; hips: number; phase: number };
+export type Gait = { feet: Partial<Record<"L" | "R", Foot>>; hips: number; phase: number; run: number };
 
 const LEG = DIM.thigh + DIM.shin;
 
 export function trackGait(track: Track, map: PhaseMap, d: number, root: TrackPoint = track.at(d)): Gait {
   const phi = map.phi(d);
   const feet: Partial<Record<"L" | "R", Foot>> = {};
-  let hip = -GAIT_IK.crouch * runOf(map.duty(phi));
+  const run = gaitRun(track, map, phi);
+  let hip = -GAIT_IK.crouch * run;
   const legs = (["L", "R"] as const).map((side) => {
     const sx = side === "L" ? 1 : -1;
     const w = footWorld(track, map, phi, side === "L" ? 0 : 0.5, sx);
@@ -368,7 +450,25 @@ export function trackGait(track: Track, map: PhaseMap, d: number, root: TrackPoi
     }
     feet[side] = { p, knee: [sx * 0.08, 0, 1], toe: w.toe, yaw };
   }
-  return { feet, hips: hip, phase: phi };
+  return { feet, hips: hip, phase: phi, run };
+}
+
+function gaitRun(track: Track, map: PhaseMap, phi: number): number {
+  const own = runOf(map.duty(phi));
+  const c = track.carry;
+  if (c?.run === undefined) return own;
+  return c.run + (own - c.run) * smooth(clamp01((phi - c.phase) / GAIT_IK.runBlend));
+}
+
+export function runArms(p: Pose, phase: number, run: number): void {
+  const G = GAIT_IK;
+  if (run <= 0) return;
+  const s = Math.sin((phase + 0.25) * Math.PI * 2);
+  const swing = (1 - G.armRun) * GAIT.arm * s;
+  p.joints["upperArm.L"][0] += (G.armBack - swing) * run;
+  p.joints["upperArm.R"][0] += (G.armBack + swing) * run;
+  p.joints["forearm.L"][0] -= G.elbowRun * run;
+  p.joints["forearm.R"][0] -= G.elbowRun * run;
 }
 
 export function carryAt(track: Track, map: PhaseMap, d: number, speed: number, reach: number, pivot: number): Carry {
@@ -379,9 +479,11 @@ export function carryAt(track: Track, map: PhaseMap, d: number, speed: number, r
     const u = (((phi + offset) % 1) + 1) % 1;
     const strike = phi - u;
     const stance = stanceFor(track, map, strike, sx);
-    feet[side] = { strike, plant: plantAt(track, map, strike, sx), next: u < stance ? null : footNext(track, map, phi, strike, sx), turn: clamp01(((1 - u) / (1 - stance) - G.landed) / (G.redirect - G.landed)), stance };
+    const plant = plantAt(track, map, strike, sx);
+    const swing = u < stance ? undefined : swingK(track, map, phi, strike, stance, sx, plant.kind === "start" && strike + G.stance < (track.carry?.start ?? map.start));
+    feet[side] = { strike, plant, next: u < stance ? null : footNext(track, map, phi, strike, sx), turn: clamp01(((1 - u) / (1 - stance) - G.landed) / (G.redirect - G.landed)), stance, swing };
   }
-  return { phase: phi, start: track.carry?.start ?? map.start, speed, reach, pivot, feet };
+  return { phase: phi, start: track.carry?.start ?? map.start, speed, reach, pivot, run: gaitRun(track, map, phi), feet };
 }
 
 function footNext(track: Track, map: PhaseMap, phi: number, strike: number, side: 1 | -1): Plant {

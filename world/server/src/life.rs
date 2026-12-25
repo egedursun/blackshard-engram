@@ -1,13 +1,16 @@
 use crate::layout::{house, point, Item};
 use crate::needs::{self, COUNT};
 use crate::protocol::Point;
-use crate::rules::{Rules, LEISURE_MS, LIFE_MS, NONE_AFFECTED};
-use crate::text::{life_words, phrase_of, LifeWords};
+use crate::rules::{Rules, LEISURE_MS, LIFE_MS, NAP_SEATS, NONE_AFFECTED, RULES};
+use crate::text::{life_words, nap_place, phrase_of, LifeWords};
 
 pub const CRYO_IN: &str = "cryo_in";
 pub const CRYO_OUT: &str = "cryo_out";
 pub const EXERCISE: &str = "exercise";
+pub const NAP: &str = "nap";
+pub const READ: &str = "read";
 pub const SLEEP: &str = "sleep";
+pub const TV: &str = "tv";
 
 pub const LIFE: [(&str, &str, &str, bool); 7] = [
     ("eat", "hunger", "synthesizer_food", false),
@@ -27,7 +30,7 @@ pub const EXERCISES: [(&str, &str); 5] = [
     ("treadmill", "treadmill"),
 ];
 
-pub const LEISURE: [(&str, &str); 29] = [
+pub const LEISURE: [(&str, &str); 30] = [
     ("coffee", "coffee_machine"),
     ("snack", "fridge"),
     ("fruit", "kitchen_island"),
@@ -57,7 +60,10 @@ pub const LEISURE: [(&str, &str); 29] = [
     ("bench", "bench"),
     ("console", "console"),
     ("planter", "planter"),
+    ("tv", "tv"),
 ];
+
+pub const ASKED: [(&str, &str); 1] = [(NAP, NAP_SEATS[0])];
 
 pub const STOPS: [(&str, &[(&str, bool)]); 4] = [
     ("eat", &[("synthesizer_food", false), ("dining_table", false)]),
@@ -93,7 +99,13 @@ pub fn kinds() -> impl Iterator<Item = Kind> {
         item,
         short: false,
     });
-    life.chain(leisure)
+    let asked = ASKED.iter().map(|(name, item)| Kind {
+        name,
+        class: Class::Leisure,
+        item,
+        short: false,
+    });
+    life.chain(leisure).chain(asked)
 }
 
 pub fn kind(name: &str) -> Option<Kind> {
@@ -120,17 +132,23 @@ pub fn item_of(name: &str, variant: Option<&str>) -> Option<&'static str> {
         let v = variant?;
         return EXERCISES.iter().find(|(e, _)| *e == v).map(|(_, item)| *item);
     }
+    if name == NAP {
+        return variant.and_then(|v| NAP_SEATS.iter().copied().find(|s| *s == v)).or(Some(NAP_SEATS[0]));
+    }
     kind(name).map(|k| k.item)
 }
 
 pub fn anim_of(name: &str, variant: Option<&str>) -> String {
     match variant {
-        Some(v) if name == EXERCISE => format!("{name}.{v}"),
+        Some(v) if name == EXERCISE || name == NAP => format!("{name}.{v}"),
         _ => name.to_string(),
     }
 }
 
 pub fn base_ms(name: &str) -> u64 {
+    if name == NAP {
+        return RULES.nap_minutes * 60 * 1000;
+    }
     LIFE_MS
         .iter()
         .chain(LEISURE_MS.iter())
@@ -151,6 +169,7 @@ pub fn minutes_range(name: &str, rules: &Rules) -> Option<(u64, u64)> {
     match name {
         SLEEP => Some((rules.minutes_min, rules.sleep_minutes_max)),
         EXERCISE => Some((rules.minutes_min, rules.exercise_minutes_max)),
+        NAP => Some((rules.nap_minutes_min, rules.nap_minutes_max)),
         _ => None,
     }
 }
@@ -307,6 +326,13 @@ pub fn pick_leisure(last: Option<&str>, roll: usize) -> &'static str {
     choices[roll % choices.len()]
 }
 
+pub fn spots_of(name: &str, variant: Option<&str>) -> Vec<&'static Item> {
+    if name == NAP && variant.is_none() {
+        return NAP_SEATS.iter().flat_map(|kind| copies(kind)).collect();
+    }
+    item_of(name, variant).map(copies).unwrap_or_default()
+}
+
 pub fn copies(item: &str) -> Vec<&'static Item> {
     house().raw.items.iter().filter(|i| i.item == item).collect()
 }
@@ -405,6 +431,9 @@ pub struct Told {
     pub engine: bool,
     pub ran_ms: i64,
     pub reason: Option<String>,
+    pub variant: Option<String>,
+    pub shown: Option<String>,
+    pub book: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -439,8 +468,9 @@ fn capital(text: &str) -> String {
     }
 }
 
-fn fill(template: &str, past: &str, noun: &str, minutes: i64, reason: &str) -> String {
+fn fill(template: &str, past: &str, noun: &str, minutes: i64, reason: &str, place: &str) -> String {
     template
+        .replace("{place}", place)
         .replace("{past}", past)
         .replace("{noun}", noun)
         .replace("{minutes}", &minutes.to_string())
@@ -455,9 +485,36 @@ fn reason_words(reason: Option<&str>) -> (&'static str, &'static str) {
     }
 }
 
+fn watched_lines(t: &Told, words: Option<LifeWords>) -> Option<Vec<(String, String)>> {
+    if t.kind != TV || t.status != "done" || words.is_some() {
+        return None;
+    }
+    let lines = crate::tv::watched(t.variant.as_deref()?, t.shown.as_deref())?;
+    let (tt, te) = life_words(if t.forced { LifeWords::Forced } else { LifeWords::Done });
+    Some(
+        lines
+            .into_iter()
+            .enumerate()
+            .map(|(k, (tr, en))| {
+                if k == 0 {
+                    (capital_tr(&fill(tt, &tr, "", 0, "", "")), capital(&fill(te, &en, "", 0, "", "")))
+                } else {
+                    (tr, en)
+                }
+            })
+            .collect(),
+    )
+}
+
+fn told_lines(t: &Told, words: Option<LifeWords>) -> Vec<(String, String)> {
+    watched_lines(t, words)
+        .or_else(|| read_lines(t, words))
+        .unwrap_or_else(|| told_line(t, words).into_iter().collect())
+}
+
 fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
     let p = phrase_of(&t.kind)?;
-    let timed = gain_ms(&t.kind, &crate::rules::RULES).is_some();
+    let timed = gain_ms(&t.kind, &crate::rules::RULES).is_some() || t.kind == NAP;
     let minutes = ((t.ran_ms as f64) / 60_000.0).round().max(1.0) as i64;
     let words = words.unwrap_or(match (t.status.as_str(), t.forced, timed) {
         ("done", true, true) => LifeWords::ForcedMinutes,
@@ -467,11 +524,30 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
         ("cancelled", _, _) => LifeWords::Cancelled,
         _ => LifeWords::Cut,
     });
+    let words = match (t.kind == NAP, words) {
+        (true, LifeWords::Minutes) => LifeWords::Napped,
+        (true, LifeWords::Cut | LifeWords::Interrupted) => LifeWords::Woke,
+        (_, w) => w,
+    };
     let (rt, re) = reason_words(t.reason.as_deref());
     let (tt, te) = life_words(words);
-    let tr = fill(tt, p.past.0, p.noun.0, minutes, rt);
-    let en = fill(te, p.past.1, p.noun.1, minutes, re);
+    let (pt, pe) = nap_place(t.variant.as_deref());
+    let tr = fill(tt, p.past.0, p.noun.0, minutes, rt, pt);
+    let en = fill(te, p.past.1, p.noun.1, minutes, re, pe);
     Some((capital_tr(&tr), capital(&en)))
+}
+
+fn read_lines(t: &Told, words: Option<LifeWords>) -> Option<Vec<(String, String)>> {
+    if t.kind != READ {
+        return None;
+    }
+    let r = t.book.as_deref().and_then(crate::books::Reading::parse)?;
+    let done = t.status == "done" && words.is_none();
+    let facts = crate::books::told_lines(&r, done);
+    if done && !facts.is_empty() {
+        return Some(facts);
+    }
+    Some(told_line(t, words).into_iter().chain(facts).collect())
 }
 
 pub fn told_since(all: &[Told]) -> Vec<Told> {
@@ -498,7 +574,9 @@ pub fn note_lines(facts: &NoteFacts, rules: &Rules) -> NoteLines {
         }
     }
     for t in told_since(&facts.since) {
-        push(told_line(&t, None));
+        for pair in told_lines(&t, None) {
+            push(Some(pair));
+        }
     }
     if let Some(t) = &facts.interrupted {
         let words = if t.status == "cut" || t.status == "cancelled" {
@@ -506,10 +584,14 @@ pub fn note_lines(facts: &NoteFacts, rules: &Rules) -> NoteLines {
         } else {
             LifeWords::Awaited
         };
-        push(told_line(t, Some(words)));
+        for pair in told_lines(t, Some(words)) {
+            push(Some(pair));
+        }
     }
     for t in &facts.leftovers {
-        push(told_line(t, Some(LifeWords::Leftover)));
+        for pair in told_lines(t, Some(LifeWords::Leftover)) {
+            push(Some(pair));
+        }
     }
     lines
 }
@@ -519,6 +601,144 @@ mod tests {
     use super::*;
     use crate::rules::RULES;
 
+    fn tv(status: &str, program: &str, shown: Option<String>) -> Told {
+        Told {
+            kind: TV.to_string(),
+            status: status.to_string(),
+            forced: false,
+            engine: false,
+            ran_ms: 120_000,
+            reason: None,
+            variant: Some(program.to_string()),
+            shown,
+            book: None,
+        }
+    }
+
+    #[test]
+    fn watching_tv_is_told_with_the_channel_and_the_program_and_the_news_that_was_on() {
+        let since = |t: Told| NoteFacts {
+            needs: None,
+            since: vec![t],
+            interrupted: None,
+            leftovers: vec![],
+        };
+        let doc = note_lines(&since(tv("done", "okyanus_derinlikleri", None)), &RULES);
+        assert_eq!(doc.tr, vec!["Belgesel kanalında Okyanus Derinlikleri'ni izledim.".to_string()]);
+        assert_eq!(doc.en, vec!["I watched Ocean Depths on the documentary channel.".to_string()]);
+        let news = crate::tv::Lines {
+            tr: vec!["Robot «Atlas» işini bitirdi".into(), "Kolektif'te Ayşe ile bir odada yeni mesajlar var".into()],
+            en: vec!["A robot finished “Atlas”".into(), "New messages in a Collective room with Ayşe".into()],
+        };
+        let shown = crate::tv::show_of("ana_haber", &news, 0).map(|s| s.stored());
+        let told = note_lines(&since(tv("done", "ana_haber", shown)), &RULES);
+        assert_eq!(
+            told.tr,
+            vec![
+                "Haber kanalında Ana Haber'i izledim.".to_string(),
+                "Haberlerde: Robot «Atlas» işini bitirdi; Kolektif'te Ayşe ile bir odada yeni mesajlar var.".to_string(),
+            ]
+        );
+        assert_eq!(
+            told.en[1],
+            "On the news: A robot finished “Atlas”; New messages in a Collective room with Ayşe."
+        );
+        let cartoon = note_lines(&since(tv("done", "kup_kedi", None)), &RULES);
+        assert_eq!(cartoon.tr, vec!["Çizgi film kanalında Küp Kedi'yi izledim.".to_string()]);
+    }
+
+    #[test]
+    fn a_cut_tv_follows_the_same_interruption_words_as_every_pastime_and_changes_no_need() {
+        let cut = note_lines(
+            &NoteFacts {
+                needs: None,
+                since: vec![],
+                interrupted: Some(tv("cut", "mac_gunu", None)),
+                leftovers: vec![],
+            },
+            &RULES,
+        );
+        assert_eq!(cut.tr, vec!["Bu iş gelince televizyon izlemek yarıda kaldı.".to_string()]);
+        assert_eq!(cut.en, vec!["This job cut watching TV short.".to_string()]);
+        let early = note_lines(
+            &NoteFacts {
+                needs: None,
+                since: vec![tv("cut", "mac_gunu", None)],
+                interrupted: None,
+                leftovers: vec![],
+            },
+            &RULES,
+        );
+        assert_eq!(early.tr, vec!["Televizyon izlemek yarıda kaldı.".to_string()]);
+        assert_eq!(affects(TV), NONE_AFFECTED);
+        assert!(is_leisure(TV));
+        assert_eq!(item_of(TV, Some("okyanus_derinlikleri")), Some("tv"));
+        assert_eq!(anim_of(TV, Some("okyanus_derinlikleri")), "tv");
+    }
+
+    fn read(status: &str, from: Option<u8>, to: Option<u8>) -> Told {
+        let book = crate::books::known("Suç ve Ceza").unwrap();
+        Told {
+            book: Some(crate::books::Reading { book, from, to }.stored()),
+            ..told(READ, status, false, false, 120_000)
+        }
+    }
+
+    #[test]
+    fn a_reading_is_told_as_where_the_clone_is_in_the_book_and_a_cut_one_keeps_its_place() {
+        let since = |list: Vec<Told>| NoteFacts {
+            since: list,
+            ..NoteFacts::default()
+        };
+        let lines = note_lines(&since(vec![read("done", Some(0), Some(20)), read("done", Some(80), Some(100))]), &RULES);
+        assert_eq!(
+            lines.tr,
+            [
+                "Suç ve Ceza'yı okumaya başladım.",
+                "Suç ve Ceza'nın başlarındayım (yaklaşık %20).",
+                "Suç ve Ceza'yı bitirdim.",
+            ]
+        );
+        assert_eq!(
+            lines.en,
+            [
+                "I started reading Crime and Punishment.",
+                "I am near the beginning of Crime and Punishment (about 20%).",
+                "I finished Crime and Punishment.",
+            ]
+        );
+        let cut = note_lines(&since(vec![read("cut", Some(40), None)]), &RULES);
+        assert_eq!(cut.tr, ["Kitap okumak yarıda kaldı.", "Suç ve Ceza'nın ortalarına yaklaştım (yaklaşık %40)."]);
+        assert_eq!(
+            cut.en,
+            ["My reading was cut short.", "I am getting near the middle of Crime and Punishment (about 40%)."]
+        );
+        let job = note_lines(
+            &NoteFacts {
+                interrupted: Some(read("cut", Some(60), None)),
+                leftovers: vec![Told {
+                    reason: Some("closed".into()),
+                    ..read("cut", Some(0), None)
+                }],
+                ..NoteFacts::default()
+            },
+            &RULES,
+        );
+        assert_eq!(
+            job.tr,
+            [
+                "Bu iş gelince kitap okumak yarıda kaldı.",
+                "Suç ve Ceza'nın ortasını geçtim (yaklaşık %60).",
+                "Yarım kalan: kitap okumak (evren kapandı).",
+                "Suç ve Ceza'yı okumaya başladım.",
+            ]
+        );
+        let cancelled = note_lines(&since(vec![read("cancelled", None, None)]), &RULES);
+        assert_eq!(cancelled.tr, ["Sıradaki kitap okumak iptal oldu."]);
+        let plain = note_lines(&since(vec![told(READ, "done", false, false, 120_000)]), &RULES);
+        assert_eq!(plain.tr, ["Kitap okudum."]);
+    }
+
     fn told(kind: &str, status: &str, forced: bool, engine: bool, ran_ms: i64) -> Told {
         Told {
             kind: kind.into(),
@@ -527,13 +747,16 @@ mod tests {
             engine,
             ran_ms,
             reason: None,
+            variant: None,
+            shown: None,
+            book: None,
         }
     }
 
     #[test]
     fn every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase() {
         let all: Vec<Kind> = kinds().collect();
-        assert_eq!(all.len(), 36);
+        assert_eq!(all.len(), 38);
         for k in &all {
             assert!(base_ms(k.name) > 0, "{}", k.name);
             assert!(phrase_of(k.name).is_some(), "{}", k.name);
@@ -700,5 +923,55 @@ mod tests {
         assert_eq!(capital_tr("iç bahçede oturdum."), "İç bahçede oturdum.");
         assert_eq!(capital_tr("ılık"), "Ilık");
         assert_eq!(capital_tr("şarap"), "Şarap");
+    }
+
+    #[test]
+    fn a_nap_is_told_in_the_first_person_with_its_seat_and_minutes_and_a_cut_one_as_waking() {
+        let nap = |status: &str, ran: i64, seat: &str| Told {
+            variant: Some(seat.into()),
+            ..told(NAP, status, false, false, ran)
+        };
+        let lines = note_lines(
+            &NoteFacts {
+                since: vec![
+                    nap("done", 15 * 60_000, "sofa"),
+                    nap("done", 10 * 60_000, "armchair"),
+                    nap("cut", 3 * 60_000, "window_seat"),
+                ],
+                ..NoteFacts::default()
+            },
+            &RULES,
+        );
+        assert_eq!(
+            lines.tr,
+            ["Kanepede 15 dakika kestirdim.", "Tekli koltukta 10 dakika kestirdim.", "Kestirirken uyandım."]
+        );
+        assert_eq!(
+            lines.en,
+            [
+                "I napped on the sofa for 15 minutes.",
+                "I napped in the armchair for 10 minutes.",
+                "I woke up from my nap."
+            ]
+        );
+        let woke = note_lines(
+            &NoteFacts {
+                interrupted: Some(nap("cut", 60_000, "hanging_chair")),
+                ..NoteFacts::default()
+            },
+            &RULES,
+        );
+        assert_eq!(
+            (woke.tr.as_slice(), woke.en.as_slice()),
+            (
+                ["Kestirirken uyandım.".to_string()].as_slice(),
+                ["I woke up from my nap.".to_string()].as_slice()
+            )
+        );
+        assert_eq!(affects(NAP), "none");
+        assert!(is_leisure(NAP));
+        assert_eq!(planned_ms(NAP, None, &RULES), RULES.nap_minutes * 60_000);
+        assert_eq!(minutes_range(NAP, &RULES), Some((5, 30)));
+        assert!(!LEISURE.iter().any(|(k, _)| *k == NAP), "the engine never naps on its own");
     }
 }

@@ -30,7 +30,7 @@ export type Held = {
   pose?: number;
 };
 
-export type MarkKind = "think" | "talk" | "queue" | "lock" | "zzz" | "question" | "idea" | "orb_red" | "wave";
+export type MarkKind = "think" | "talk" | "queue" | "lock" | "zzz" | "doze" | "question" | "idea" | "orb_red" | "wave";
 
 export type Mark = { kind: MarkKind; k: number; n?: number };
 
