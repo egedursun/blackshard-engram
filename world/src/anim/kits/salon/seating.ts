@@ -90,7 +90,7 @@ export const HANDHELD = {
   off: 0.35,
 };
 
-function seatAt(s: Spot, forward: number, height: number, feet?: number): Seat {
+export function seatAt(s: Spot, forward: number, height: number, feet?: number): Seat {
   const f = forwardOf(s.poseLook);
   return { x: s.pose.x + f.x * forward, y: s.pose.y + f.y * forward, heading: s.poseLook, height, feet };
 }
@@ -107,7 +107,7 @@ function lieSeat(s: Spot): Seat {
   return { x: s.pose.x - f.x * LOUNGE.up + w.x * LOUNGE.side, y: s.pose.y - f.y * LOUNGE.up + w.y * LOUNGE.side, heading: h, height: SOFA_SEAT };
 }
 
-function loungePose(s: Spot, t: number): Frame {
+export function loungePose(s: Spot, t: number): Frame {
   const L = LOUNGE;
   const R = L.recline;
   const f = seatedOn(lieSeat(s), t);

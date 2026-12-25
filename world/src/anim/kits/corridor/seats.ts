@@ -11,6 +11,7 @@ import { DIM } from "../../../character/rig";
 import { body, bump, CAMERA_HEADING, clamp01, num, seated, smooth, spotOf, vec, type Seat } from "../kit";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot, Stopped } from "../types";
 import { local, MOVE, origin, plantStep, posed, reachTo, sitDown, stand } from "./common";
+import { baseExitTime, baseStop } from "../naptime";
 
 export const SEATS = {
   bench: { height: BENCH_SEAT - 0.012 + 0.03, z: 0.06, front: 0.32, feet: 0.44 },
@@ -323,12 +324,28 @@ function windowFx(live: Live) {
   const sp = spot(live.id);
   const depth = windowDepth(sp);
   return (st: FxState) => {
-    live.model.rotation.y = st.move === "window_seat" || st.move === "sit_brief.window_seat" ? windowAngle(sp, st.phase, st.t, st.cut, st.stopped, st.after) : 0;
+    live.model.rotation.y =
+      st.move === "window_seat" || st.move === "sit_brief.window_seat" ? windowAngle(sp, st.phase, st.t, st.cut, st.stopped, st.after) : st.move === NAP_WINDOW ? napWindowAngle(sp, st) : 0;
     const on = st.move === "window_seat" && st.phase === "loop";
     const u = on ? lightAt(st.t) : -1;
     star.position.set(u * W.lightSpan * 0.5, W.lightY, depth);
     fade(star, on ? bump(st.t, 1.9, 5.9, 3.2) : 0);
   };
+}
+
+export const NAP_WINDOW = "nap.window_seat";
+
+const WINDOW_SPANS = { enter: WINDOW_MOVE.enter, exit: WINDOW_MOVE.exit };
+
+export function napWindowAngle(s: Spot, st: Pick<FxState, "phase" | "t" | "cut" | "stopped" | "after">): number {
+  const stop = baseStop(WINDOW_SPANS, st.stopped);
+  if (st.phase === "enter") return st.t < WINDOW_MOVE.enter ? windowAngle(s, "enter", st.t, false, null) : windowAngle(s, "loop", 0, false, null);
+  if (st.phase === "exit") {
+    const bt = baseExitTime(WINDOW_SPANS, st.t, st.stopped, st.cut);
+    return bt === null ? windowAngle(s, "loop", 0, false, null) : windowAngle(s, "exit", bt, st.cut, stop);
+  }
+  if (st.phase === "idle") return windowAngle(s, "idle", 0, st.cut, stop, st.after);
+  return windowAngle(s, "loop", 0, false, null);
 }
 
 function trees(s: Spot): Vec3[] {
