@@ -14,6 +14,7 @@ export const REVIEW_PROPS = {
   cupW: 0.04,
   cupH: 0.11,
   cupD: 0.1,
+  pad: { w: 0.55, shift: 0.2 },
   bandTop: 0.322,
   bandW: 0.02,
 };
@@ -66,7 +67,7 @@ export const PROPS: Record<string, PropBuild> = {
     put(o, G.rbox(P.cupX * 1.2, 0.012, 0.03, 0.005), mat(C.violet, { rough: 0.4, glow: 0.6 }), [0, top - P.bandW / 2 - 0.004, 0]);
     for (const sx of [-1, 1]) {
       put(o, G.rbox(P.bandW, top - low, 0.03, 0.006), shell, [sx * P.cupX, (top + low) / 2, 0]);
-      put(o, G.rbox(P.cupW * 0.55, P.cupH, P.cupD, 0.012), pad, [sx * (P.cupX - P.cupW * 0.2), P.cupY, 0]);
+      put(o, G.rbox(P.cupW * P.pad.w, P.cupH, P.cupD, 0.012), pad, [sx * (P.cupX - P.cupW * P.pad.shift), P.cupY, 0], { name: "prop.pad" });
       put(o, G.rbox(P.cupW * 0.6, P.cupH * 0.96, P.cupD * 0.96, 0.014), shell, [sx * (P.cupX + P.cupW * 0.2), P.cupY, 0]);
       put(o, G.box(0.004, P.cupH * 0.5, P.cupD * 0.5), mat(C.violet, { rough: 0.4, glow: 1.4 }), [sx * (P.cupX + P.cupW * 0.5 + 0.002), P.cupY, 0]);
     }

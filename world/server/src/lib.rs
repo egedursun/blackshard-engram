@@ -16,6 +16,7 @@ pub mod dictation;
 #[cfg(all(feature = "e2e", not(test)))]
 #[path = "testkit/fake.rs"]
 pub mod fake;
+pub mod here;
 pub mod history;
 pub mod hooks;
 pub mod http;
@@ -57,4 +58,5 @@ pub mod tools;
 pub mod vault;
 pub mod waiting;
 pub mod wake;
+pub mod wardrobe;
 pub mod worlds;

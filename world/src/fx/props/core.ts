@@ -13,6 +13,8 @@ function g(name: string): THREE.Group {
   return out;
 }
 
+export const CORE_PROPS = { fruit: { r: 0.04 }, wineGlass: { stem: 0.08, bowl: 0.09, rim: 0.032 } };
+
 export const CORE: Record<string, PropBuild> = {
   engram_holo: () => {
     const o = g("engram_holo");
@@ -45,7 +47,8 @@ export const CORE: Record<string, PropBuild> = {
     const glass = mat(C.glass, { rough: 0.05, opacity: 0.45, side: THREE.DoubleSide });
     put(o, G.cyl(0.03, 0.03, 0.004, 18), glass, [0, 0.002, 0]);
     put(o, G.cyl(0.004, 0.004, 0.08, 8), glass, [0, 0.042, 0]);
-    put(o, G.lathe("wineglass", [[0.004, 0], [0.03, 0.02], [0.036, 0.06], [0.032, 0.09]], 20), glass, [0, 0.08, 0]);
+    const W = CORE_PROPS.wineGlass;
+    put(o, G.lathe("wineglass", [[0.004, 0], [0.03, 0.02], [0.036, 0.06], [W.rim, W.bowl]], 20), glass, [0, W.stem, 0], { name: "prop.vessel" });
     put(o, G.sphere(0.028, 16, 10), mat("#8c2440", { rough: 0.2, opacity: 0.85 }), [0, 0.105, 0], { scale: [1, 0.55, 1], name: "prop.fill" });
     return o;
   },
@@ -90,7 +93,8 @@ export const CORE: Record<string, PropBuild> = {
   },
   fruit: () => {
     const o = g("fruit");
-    put(o, G.sphere(0.04, 16, 12), mat(C.red, { rough: 0.35 }), [0, 0.04, 0]);
+    const r = CORE_PROPS.fruit.r;
+    put(o, G.sphere(r, 16, 12), mat(C.red, { rough: 0.35 }), [0, r, 0], { name: "prop.tip" });
     put(o, G.cyl(0.003, 0.003, 0.02, 6), mat(C.woodDeep), [0, 0.085, 0]);
     put(o, G.sphere(0.012, 8, 6), M.leaf(), [0.01, 0.087, 0], { scale: [1.6, 0.4, 0.8] });
     return o;

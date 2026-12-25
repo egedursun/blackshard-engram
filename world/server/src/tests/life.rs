@@ -1159,3 +1159,34 @@ async fn every_list_pages_twenty_by_default_and_a_hundred_at_most_with_total_and
     let (_, widest) = get(&sc, "/api/conversations?limit=500").await;
     assert_eq!((count(&widest, "conversations"), widest["next_offset"].as_i64()), (100, Some(100)));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn each_job_start_note_opens_with_where_the_agent_is_what_it_does_and_what_it_wears() {
+    let mut sc = scene(lively(10, 10)).await;
+    patch(&sc, json!({ "leisure": false })).await;
+    let first = Fake::job("trigger", owner());
+    let note = sc.fake.job_start(&first).await.unwrap()["note"].as_str().unwrap().to_string();
+    let header = crate::text::say(crate::text::Code::NoteHeader, crate::text::Lang::Tr);
+    assert!(note.starts_with(&format!("{header}\n\n")), "{note}");
+    assert!(
+        note.contains("Üstümde: beyaz tişört, yeşil ceket, lacivert kumaş pantolon, kahverengi spor ayakkabı."),
+        "{note}"
+    );
+    assert!(note.contains("robot yok."), "{note}");
+    sc.fake.job_end(&first, "done", "").await.unwrap();
+    patch(&sc, json!({ "body": "male" })).await;
+    let chosen = Fake::job("trigger", owner());
+    let note = sc.fake.job_start(&chosen).await.unwrap()["note"].as_str().unwrap().to_string();
+    assert!(
+        note.contains("Üstümde: mavi ceket, lacivert kumaş pantolon, lacivert spor ayakkabı."),
+        "the body chosen in settings dresses the agent: {note}"
+    );
+    sc.fake.job_end(&chosen, "done", "").await.unwrap();
+    sc.w.app.set_need(sc.world, "hygiene", 5.0);
+    sc.s.until("the forced shower", state("shower", "running")).await;
+    let second = Fake::job("trigger", owner());
+    let note = sc.fake.job_start(&second).await.unwrap()["note"].as_str().unwrap().to_string();
+    let here = note.split("\n\n").nth(1).unwrap_or_default();
+    assert!(here.starts_with("Banyodayım. Yanımda: ışık ve buhar kabini.\nŞu an duş alıyorum.\n"), "{note}");
+    sc.fake.job_end(&second, "done", "").await.unwrap();
+}
