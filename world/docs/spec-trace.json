@@ -2403,7 +2403,7 @@
      "has": "self.scaled(crate::rules::stride_ms(length(path), self.settings.speed_mms))"
     },
     {
-     "at": "server/src/rules.rs:816",
+     "at": "server/src/rules.rs:826",
      "has": "pub fn stride_ms(metres: f64, speed_mms: u64) -> i64"
     }
    ],
@@ -4436,11 +4436,11 @@
    "text": "Hunger: falls 100->0 in 2 h; met by eat, which takes 2 min and sets hunger to 100 when done.",
    "impl": [
     {
-     "at": "server/src/rules.rs:509",
+     "at": "server/src/rules.rs:514",
      "has": "(\"hunger\", 2 * 60 * 60 * 1000),"
     },
     {
-     "at": "server/src/rules.rs:519",
+     "at": "server/src/rules.rs:524",
      "has": "(\"eat\", 2 * 60 * 1000),"
     },
     {
@@ -4468,11 +4468,11 @@
    "text": "Thirst: falls in 1 h; met by drink, 15 s, sets thirst to 100 when done.",
    "impl": [
     {
-     "at": "server/src/rules.rs:510",
+     "at": "server/src/rules.rs:515",
      "has": "(\"thirst\", 60 * 60 * 1000),"
     },
     {
-     "at": "server/src/rules.rs:520",
+     "at": "server/src/rules.rs:525",
      "has": "(\"drink\", 15 * 1000),"
     },
     {
@@ -4501,7 +4501,7 @@
    "text": "Sleep: falls in 8 h; sleep lasts at most 1 h and raises the value by 100/60 per minute.",
    "impl": [
     {
-     "at": "server/src/rules.rs:511",
+     "at": "server/src/rules.rs:516",
      "has": "(\"sleep\", 8 * 60 * 60 * 1000),"
     },
     {
@@ -4533,11 +4533,11 @@
    "text": "Hygiene: falls in 6 h; met by shower, 1 min, sets hygiene to 100 when done.",
    "impl": [
     {
-     "at": "server/src/rules.rs:512",
+     "at": "server/src/rules.rs:517",
      "has": "(\"hygiene\", 6 * 60 * 60 * 1000),"
     },
     {
-     "at": "server/src/rules.rs:522",
+     "at": "server/src/rules.rs:527",
      "has": "(\"shower\", 60 * 1000),"
     },
     {
@@ -4564,11 +4564,11 @@
    "text": "Oral hygiene: falls in 3 h; met by brush, 30 s, sets it to 100 when done.",
    "impl": [
     {
-     "at": "server/src/rules.rs:513",
+     "at": "server/src/rules.rs:518",
      "has": "(\"oral\", 3 * 60 * 60 * 1000),"
     },
     {
-     "at": "server/src/rules.rs:523",
+     "at": "server/src/rules.rs:528",
      "has": "(\"brush\", 30 * 1000),"
     },
     {
@@ -4596,11 +4596,11 @@
    "text": "Toilet: falls in 1 h; met by toilet, 30 s, sets it to 100 when done.",
    "impl": [
     {
-     "at": "server/src/rules.rs:514",
+     "at": "server/src/rules.rs:519",
      "has": "(\"toilet\", 60 * 60 * 1000),"
     },
     {
-     "at": "server/src/rules.rs:524",
+     "at": "server/src/rules.rs:529",
      "has": "(\"toilet\", 30 * 1000),"
     },
     {
@@ -4628,7 +4628,7 @@
    "text": "Movement: falls in 4 h; exercise lasts at most 5 min and raises it by 100/5 per minute.",
    "impl": [
     {
-     "at": "server/src/rules.rs:515",
+     "at": "server/src/rules.rs:520",
      "has": "(\"movement\", 4 * 60 * 60 * 1000),"
     },
     {
@@ -5730,7 +5730,7 @@
      "has": "pub fn affects"
     },
     {
-     "at": "server/src/rules.rs:705",
+     "at": "server/src/rules.rs:715",
      "has": "pub const NONE_AFFECTED"
     }
    ],
@@ -5769,7 +5769,7 @@
      "has": "(\"coffee\", \"coffee_machine\"),"
     },
     {
-     "at": "server/src/rules.rs:529",
+     "at": "server/src/rules.rs:534",
      "has": "(\"coffee\", 45 * 1000),"
     },
     {
@@ -5803,7 +5803,7 @@
      "has": "(\"snack\", \"fridge\"),"
     },
     {
-     "at": "server/src/rules.rs:530",
+     "at": "server/src/rules.rs:535",
      "has": "(\"snack\", 30 * 1000),"
     },
     {
@@ -5837,7 +5837,7 @@
      "has": "(\"fruit\", \"kitchen_island\"),"
     },
     {
-     "at": "server/src/rules.rs:531",
+     "at": "server/src/rules.rs:536",
      "has": "(\"fruit\", 30 * 1000),"
     },
     {
@@ -5871,7 +5871,7 @@
      "has": "(\"lounge\", \"sofa\"),"
     },
     {
-     "at": "server/src/rules.rs:532",
+     "at": "server/src/rules.rs:537",
      "has": "(\"lounge\", 60 * 1000),"
     },
     {
@@ -5905,7 +5905,7 @@
      "has": "(\"spin\", \"swivel_chair\"),"
     },
     {
-     "at": "server/src/rules.rs:533",
+     "at": "server/src/rules.rs:538",
      "has": "(\"spin\", 20 * 1000),"
     },
     {
@@ -5939,7 +5939,7 @@
      "has": "(\"puzzle\", \"coffee_table\"),"
     },
     {
-     "at": "server/src/rules.rs:534",
+     "at": "server/src/rules.rs:539",
      "has": "(\"puzzle\", 60 * 1000),"
     },
     {
@@ -5973,7 +5973,7 @@
      "has": "(\"music\", \"music_player\"),"
     },
     {
-     "at": "server/src/rules.rs:535",
+     "at": "server/src/rules.rs:540",
      "has": "(\"music\", 45 * 1000),"
     },
     {
@@ -6007,7 +6007,7 @@
      "has": "(\"stargaze\", \"glass_wall\"),"
     },
     {
-     "at": "server/src/rules.rs:536",
+     "at": "server/src/rules.rs:541",
      "has": "(\"stargaze\", 45 * 1000),"
     },
     {
@@ -6041,7 +6041,7 @@
      "has": "(\"plants\", \"plant_wall\"),"
     },
     {
-     "at": "server/src/rules.rs:537",
+     "at": "server/src/rules.rs:542",
      "has": "(\"plants\", 30 * 1000),"
     },
     {
@@ -6075,7 +6075,7 @@
      "has": "(\"handheld\", \"armchair\"),"
     },
     {
-     "at": "server/src/rules.rs:538",
+     "at": "server/src/rules.rs:543",
      "has": "(\"handheld\", 60 * 1000),"
     },
     {
@@ -6109,7 +6109,7 @@
      "has": "(\"read\", \"bookshelf\"),"
     },
     {
-     "at": "server/src/rules.rs:539",
+     "at": "server/src/rules.rs:544",
      "has": "(\"read\", 2 * 60 * 1000),"
     },
     {
@@ -6144,7 +6144,7 @@
      "has": "(\"wine\", \"wine_corner\"),"
     },
     {
-     "at": "server/src/rules.rs:540",
+     "at": "server/src/rules.rs:545",
      "has": "(\"wine\", 2 * 60 * 1000),"
     },
     {
@@ -6178,7 +6178,7 @@
      "has": "(\"wardrobe\", \"wardrobe\"),"
     },
     {
-     "at": "server/src/rules.rs:541",
+     "at": "server/src/rules.rs:546",
      "has": "(\"wardrobe\", 30 * 1000),"
     },
     {
@@ -6212,7 +6212,7 @@
      "has": "(\"mirror\", \"mirror\"),"
     },
     {
-     "at": "server/src/rules.rs:542",
+     "at": "server/src/rules.rs:547",
      "has": "(\"mirror\", 20 * 1000),"
     },
     {
@@ -6246,7 +6246,7 @@
      "has": "(\"aquarium\", \"aquarium\"),"
     },
     {
-     "at": "server/src/rules.rs:543",
+     "at": "server/src/rules.rs:548",
      "has": "(\"aquarium\", 45 * 1000),"
     },
     {
@@ -6280,7 +6280,7 @@
      "has": "(\"swing\", \"hanging_chair\"),"
     },
     {
-     "at": "server/src/rules.rs:544",
+     "at": "server/src/rules.rs:549",
      "has": "(\"swing\", 60 * 1000),"
     },
     {
@@ -6314,7 +6314,7 @@
      "has": "(\"telescope\", \"telescope\"),"
     },
     {
-     "at": "server/src/rules.rs:545",
+     "at": "server/src/rules.rs:550",
      "has": "(\"telescope\", 45 * 1000),"
     },
     {
@@ -6348,7 +6348,7 @@
      "has": "(\"laundry\", \"washing_machine\"),"
     },
     {
-     "at": "server/src/rules.rs:546",
+     "at": "server/src/rules.rs:551",
      "has": "(\"laundry\", 30 * 1000),"
     },
     {
@@ -6382,7 +6382,7 @@
      "has": "(\"chess\", \"chess_table\"),"
     },
     {
-     "at": "server/src/rules.rs:547",
+     "at": "server/src/rules.rs:552",
      "has": "(\"chess\", 90 * 1000),"
     },
     {
@@ -6417,7 +6417,7 @@
      "has": "(\"planet\", \"planet_model\"),"
     },
     {
-     "at": "server/src/rules.rs:548",
+     "at": "server/src/rules.rs:553",
      "has": "(\"planet\", 30 * 1000),"
     },
     {
@@ -6451,7 +6451,7 @@
      "has": "(\"gallery\", \"gallery\"),"
     },
     {
-     "at": "server/src/rules.rs:549",
+     "at": "server/src/rules.rs:554",
      "has": "(\"gallery\", 45 * 1000),"
     },
     {
@@ -6485,7 +6485,7 @@
      "has": "(\"garden\", \"garden_bench\"),"
     },
     {
-     "at": "server/src/rules.rs:550",
+     "at": "server/src/rules.rs:555",
      "has": "(\"garden\", 60 * 1000),"
     },
     {
@@ -6519,7 +6519,7 @@
      "has": "(\"water_wall\", \"water_wall\"),"
     },
     {
-     "at": "server/src/rules.rs:551",
+     "at": "server/src/rules.rs:556",
      "has": "(\"water_wall\", 30 * 1000),"
     },
     {
@@ -6553,7 +6553,7 @@
      "has": "(\"showcase\", \"showcase\"),"
     },
     {
-     "at": "server/src/rules.rs:552",
+     "at": "server/src/rules.rs:557",
      "has": "(\"showcase\", 30 * 1000),"
     },
     {
@@ -6587,7 +6587,7 @@
      "has": "(\"sculpture\", \"sculpture\"),"
     },
     {
-     "at": "server/src/rules.rs:553",
+     "at": "server/src/rules.rs:558",
      "has": "(\"sculpture\", 20 * 1000),"
     },
     {
@@ -6621,7 +6621,7 @@
      "has": "(\"window_seat\", \"window_seat\"),"
     },
     {
-     "at": "server/src/rules.rs:554",
+     "at": "server/src/rules.rs:559",
      "has": "(\"window_seat\", 60 * 1000),"
     },
     {
@@ -6655,7 +6655,7 @@
      "has": "(\"bench\", \"bench\"),"
     },
     {
-     "at": "server/src/rules.rs:555",
+     "at": "server/src/rules.rs:560",
      "has": "(\"bench\", 30 * 1000),"
     },
     {
@@ -6689,7 +6689,7 @@
      "has": "(\"console\", \"console\"),"
     },
     {
-     "at": "server/src/rules.rs:556",
+     "at": "server/src/rules.rs:561",
      "has": "(\"console\", 20 * 1000),"
     },
     {
@@ -6723,7 +6723,7 @@
      "has": "(\"planter\", \"planter\"),"
     },
     {
-     "at": "server/src/rules.rs:557",
+     "at": "server/src/rules.rs:562",
      "has": "(\"planter\", 30 * 1000),"
     },
     {
@@ -6960,7 +6960,7 @@
      "has": "fn new_act"
     },
     {
-     "at": "server/src/rules.rs:704",
+     "at": "server/src/rules.rs:714",
      "has": "pub const SELF_SOURCE"
     }
    ],
@@ -7657,7 +7657,7 @@
      "has": "actors.insert("
     },
     {
-     "at": "server/src/rules.rs:662",
+     "at": "server/src/rules.rs:672",
      "has": "pub const AGENT_HOME"
     }
    ],
@@ -9120,7 +9120,7 @@
      "has": "pub fn after"
     },
     {
-     "at": "server/src/rules.rs:726",
+     "at": "server/src/rules.rs:736",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -10031,7 +10031,7 @@
      "has": "pub(crate) async fn caller"
     },
     {
-     "at": "server/src/rules.rs:656",
+     "at": "server/src/rules.rs:666",
      "has": "pub const META_JOB"
     }
    ],
@@ -10817,7 +10817,7 @@
      "has": "pub fn set_wake"
     },
     {
-     "at": "server/src/rules.rs:726",
+     "at": "server/src/rules.rs:736",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -11299,7 +11299,7 @@
      "has": "prune_backups(path, KEPT_BACKUPS);"
     },
     {
-     "at": "server/src/rules.rs:649",
+     "at": "server/src/rules.rs:659",
      "has": "pub const KEPT_BACKUPS"
     }
    ],
@@ -15057,7 +15057,7 @@
      "has": "walk_speed_max_mms: ROOT_FRAME_MM * FRAME_HZ * 1000 / WALK_PEAK_PERMILLE,"
     },
     {
-     "at": "server/src/rules.rs:816",
+     "at": "server/src/rules.rs:826",
      "has": "pub fn stride_ms(metres: f64, speed_mms: u64) -> i64"
     }
    ],
@@ -15107,7 +15107,7 @@
    "text": "Need fall times default to the 6.1 table, bounded 10 minutes to 7 days, set by the person.",
    "impl": [
     {
-     "at": "server/src/rules.rs:508",
+     "at": "server/src/rules.rs:513",
      "has": "pub const NEED_DECAY_MS"
     },
     {
@@ -16814,7 +16814,7 @@
      "has": "async fn live"
     },
     {
-     "at": "server/src/rules.rs:705",
+     "at": "server/src/rules.rs:715",
      "has": "pub const NONE_AFFECTED"
     }
    ],
@@ -17207,7 +17207,7 @@
      "has": "let external"
     },
     {
-     "at": "server/src/rules.rs:664",
+     "at": "server/src/rules.rs:674",
      "has": "pub const PLASMA_CORE"
     }
    ],
@@ -17594,7 +17594,7 @@
    "text": "Pastime durations follow 7.3 and engine pastimes are 1-3 minutes apart.",
    "impl": [
     {
-     "at": "server/src/rules.rs:528",
+     "at": "server/src/rules.rs:533",
      "has": "pub const LEISURE_MS"
     },
     {
@@ -17846,7 +17846,7 @@
      "has": "priority_app_chat:"
     },
     {
-     "at": "server/src/rules.rs:741",
+     "at": "server/src/rules.rs:751",
      "has": "assert!(RULES.priority_chat <"
     },
     {
@@ -18130,7 +18130,7 @@
    "text": "Corridor pastime durations follow 7.3.",
    "impl": [
     {
-     "at": "server/src/rules.rs:528",
+     "at": "server/src/rules.rs:533",
      "has": "pub const LEISURE_MS"
     }
    ],
@@ -18282,7 +18282,7 @@
      "has": ".route(\"/api/activity\","
     },
     {
-     "at": "server/src/rules.rs:641",
+     "at": "server/src/rules.rs:651",
      "has": "pub const COOKIE"
     },
     {
@@ -18887,7 +18887,7 @@
      "has": "id: \"sit_brief.window_seat\","
     },
     {
-     "at": "server/src/rules.rs:472",
+     "at": "server/src/rules.rs:477",
      "has": "pub const BEAT_WEIGHTS: [(&str, u32); 9] = ["
     },
     {
@@ -18907,7 +18907,7 @@
      "has": "item: p.copy.map(|c| self.copies[c].id).or(p.seat).map(str::to_string),"
     },
     {
-     "at": "server/src/rules.rs:487",
+     "at": "server/src/rules.rs:492",
      "has": "pub const BEAT_REST_MS: [(&str, u64); 9] = ["
     },
     {
@@ -24761,7 +24761,7 @@
      "has": "room: { max: 9"
     },
     {
-     "at": "server/src/rules.rs:682",
+     "at": "server/src/rules.rs:692",
      "has": "pub const ROOM_PEOPLE_MAX: usize = 9;"
     }
    ],
