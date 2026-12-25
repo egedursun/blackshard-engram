@@ -13524,7 +13524,7 @@
      "has": "const media"
     },
     {
-     "at": "src/view.ts:76",
+     "at": "src/view.ts:77",
      "has": "reducedMotion:"
     },
     {

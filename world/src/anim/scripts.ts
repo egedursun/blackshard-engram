@@ -4,7 +4,7 @@ import type { Flight } from "../fx/capsule";
 import { Actor } from "./actor";
 import type { Seats } from "./kits/types";
 import { IN_PLACE } from "./ekb";
-import { move } from "./moves";
+import { hasMove, move } from "./moves";
 import type { MoveDef, Spot } from "./kits/types";
 import { copyId, spot } from "./spots";
 
@@ -33,7 +33,7 @@ export function focusOf(points: { x: number; y: number }[], box: Box | null, pad
   return [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad];
 }
 
-export type AnimDemo = { id: string; copy?: number; item?: string | null; stop?: number | null; cut?: boolean; at?: string | null; robot?: boolean; body?: BodyType; seats?: Seats | null };
+export type AnimDemo = { id: string; copy?: number; item?: string | null; stop?: number | null; cut?: boolean; at?: string | null; robot?: boolean; partner?: boolean; body?: BodyType; seats?: Seats | null };
 
 export function animScript(d: AnimDemo): Script {
   const m = move(d.id);
@@ -48,5 +48,19 @@ export function animScript(d: AnimDemo): Script {
   const points = anchor ? [anchor.stand, anchor.pose, ...(anchor.alt ? [anchor.alt.stand, anchor.alt.pose] : []), ...extra.flatMap((e) => [e.stand, e.pose])] : [start];
   const focus = anchor ? focusOf(points, anchor.box) : focusOf([start], null, IN_PLACE_FRAME);
   const length = d.stop != null ? d.stop + m.exit + 0.5 : m.enter + m.loop * DEMO.loops + m.exit;
-  return { cast: [{ name: "agent", actor }], flights: [], focus, top: DEMO.top, length, label: m.id };
+  const cast: Cast[] = [{ name: "agent", actor }];
+  const other = partnerOf(m.id);
+  if (d.partner && other && s) {
+    const pm = move(other);
+    const robot = new Actor({ start: pm.startAt ? pm.startAt(s) : { x: s.stand.x, y: s.stand.y, heading: s.look }, robot: true });
+    robot.push({ type: "animation_start", start: 0, animation: pm.id, item: itemId });
+    if (d.stop !== undefined && d.stop !== null) robot.push({ type: "animation_stop", at: d.stop, animation: pm.id, cut: !!d.cut });
+    cast.push({ name: "robot", actor: robot });
+  }
+  return { cast, flights: [], focus, top: DEMO.top, length, label: m.id };
+}
+
+export function partnerOf(id: string): string | null {
+  const m = /^(.+)\.duel$/.exec(id);
+  return m && hasMove(`${m[1]}.robot`) ? `${m[1]}.robot` : null;
 }
