@@ -16,13 +16,16 @@ export type Scene = {
 
 export const PASSED_STEP = 0.05;
 export const PASSED_SPAN = 10;
+export const PASSED_STEPS = 12;
 
 export function passedBetween(actors: Iterable<[string, Actor]>, from: number, to: number): Record<string, string[]> {
   const out: Record<string, string[]> = {};
   for (const [name, actor] of actors) {
     if (name.startsWith(FEED.residentPrefix)) continue;
     const seen = new Set<string>();
-    for (let t = Math.max(from, to - PASSED_SPAN) + PASSED_STEP; t < to; t += PASSED_STEP) {
+    const start = Math.max(from, to - PASSED_SPAN);
+    const step = Math.max(PASSED_STEP, (to - start) / PASSED_STEPS);
+    for (let t = start + step; t < to; t += step) {
       const move = animationOf(actor.at(t));
       if (move) seen.add(move);
     }
