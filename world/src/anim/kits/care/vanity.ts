@@ -9,7 +9,7 @@ import { nudge, seatFeet } from "../../stance";
 import { seated, spotOf } from "../kit";
 import type { Ctx, FxState, Info, Kit, Live, MoveDef, Phase, Spot } from "../types";
 import { along, fadeHeld, lookTo, near, reachTo, seg, stand, step } from "../private/util";
-import { ANCHOR, carry, headAt, held, mid3, named, onFace, setOn, span, toward, window, type Aim } from "./common";
+import { ANCHOR, carry, headAt, held, lerp3, mid3, named, onFace, raised, setOn, span, toward, window, type Aim } from "./common";
 
 const Q = CARE_PROPS;
 
@@ -276,8 +276,8 @@ function makeupLoop(g: Geo, t: number): Frame {
     h = q.k < 0.3 ? a : q.k < 0.65 ? toward(onFace(f, GRIPS.brush, BRUSH_B), onFace(f, GRIPS.brush, BRUSH_B2), span(q.k, 0.3, 0.65)) : toward(onFace(f, GRIPS.brush, BRUSH_B2), onFace(f, GRIPS.brush, BRUSH_N), span(q.k, 0.65, 1));
   } else if (q.i === 6) h = toward(onFace(f, GRIPS.brush, BRUSH_N), brushReady(f), span(q.k, 0, 0.3), 0.03);
   else h = toward(brushReady(f), brushIn(f, 0), q.k, 0.03);
-  const onFaceNow = q.i === 1 || q.i === 3 || q.i === 5 || (q.i === 2 && q.k < 0.3) || (q.i === 4 && q.k < 0.3);
-  arm(f, "R", h.grip, 1, [0.5, 0, 0.3], onFaceNow ? SEAT.face.R : SEAT.elbowR);
+  const up = raised(h.grip, ch.grip[1] + 0.05, ch.grip[1] + 0.25);
+  arm(f, "R", h.grip, 1, [0.5, 0, 0.3], lerp3(SEAT.elbowR, SEAT.face.R, up));
   arm(f, "L", ch.grip, 1, [0.3, 0, -0.2]);
   f.held = [held("makeup_brush", "R", f, h), held("compact", "L", f, ch)];
   return f;
@@ -615,7 +615,7 @@ function perfumeLoop(g: Geo, t: number): Frame {
   const rubK = rub * Math.sin(((t - M[7]) / (M[8] - M[7])) * Math.PI * 4) * 0.025;
   const lp = lw > 0 ? mid3(front(f, -0.18, 0.12, 0.85), rub ? [h.grip[0] + rubK, h.grip[1] - 0.05, h.grip[2]] : wristL(f), lw, 0.02) : front(f, -0.18, 0.12, 0.85);
   mirror(g, f, 0.7 * (1 - lw * 0.6), 0, (q.i === 1 ? -0.1 : q.i === 3 ? 0.1 : 0));
-  arm(f, "R", h.grip, 1, [0.2, 0, 0.1], q.i <= 3 ? SEAT.face.R : SEAT.elbowR);
+  arm(f, "R", h.grip, 1, [0.2, 0, 0.1], lerp3(SEAT.elbowR, SEAT.face.R, raised(h.grip, 1.05, 1.2)));
   arm(f, "L", lp, lw, [0.2, 0, -0.9 * lw]);
   const m = mist(f, h, puff);
   f.held = m ? [held("perfume_bottle", "R", f, h), m] : [held("perfume_bottle", "R", f, h)];

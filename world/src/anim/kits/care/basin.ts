@@ -10,7 +10,7 @@ import { nudge } from "../../stance";
 import { spotOf } from "../kit";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot } from "../types";
 import { along, fadeHeld, lookTo, near, reachTo, seg, stand, step } from "../private/util";
-import { ANCHOR, carry, headAt, held, mid3, named, onFace, path1, setOn, span, toward, window, type Aim, type Key } from "./common";
+import { ANCHOR, carry, headAt, held, lerp3, mid3, named, onFace, path1, raised, setOn, span, toward, window, type Aim, type Key } from "./common";
 
 const Q = CARE_PROPS;
 const TOP = VANITY_TOP + COUNTER_T;
@@ -27,6 +27,7 @@ export const BASIN = {
   elbowR: [-1, -0.8, -0.25] as Vec3,
   elbowL: [1, -0.8, -0.25] as Vec3,
   high: { R: [-1, -0.35, -0.45] as Vec3, L: [1, -0.35, -0.45] as Vec3 },
+  cheek: { R: [-0.75, -0.85, 0.2] as Vec3, L: [0.75, -0.85, 0.2] as Vec3 },
   counter: { side: 0.2, ahead: 0.32, up: 0.012 },
   fade: 0.12,
 };
@@ -393,6 +394,7 @@ const RZ = GRIPS.razor;
 
 const SHAVE_TOOL: Tool = {
   id: "shave",
+  elbow: [-0.75, -0.85, 0.2],
   prop: "razor",
   grip: RZ,
   side: "R",
@@ -448,6 +450,7 @@ function buzz(base: Beat["tool"], amount = 0.0012, rate = 90): Beat["tool"] {
 
 const TRIM_TOOL: Tool = {
   id: "beard_trim",
+  elbow: [-0.75, -0.85, 0.2],
   prop: "trimmer",
   grip: TR,
   side: "R",
@@ -646,8 +649,8 @@ function jarLoop(m: JarMove, g: Geo, t: number): Frame {
   const travel = d.at ? span(k, 0, 0.3) : span(k, 0, 0.6);
   const dip = d.at ? 0 : Math.sin(span(k, 0.5, 1) * Math.PI) * 0.03;
   const p = travel < 1 ? mid3(from, to, travel, 0.03) : to;
-  const onFaceNow = !!d.at;
-  arm(f, "R", [p[0], p[1] - dip, p[2]], 1, onFaceNow ? [1.0, 0, 0.5] : [0.7, 0, 0], onFaceNow ? BASIN.high.R : BASIN.elbowR);
+  const up = raised(p, top[1] + 0.05, top[1] + 0.25);
+  arm(f, "R", [p[0], p[1] - dip, p[2]], 1, lerp3([0.7, 0, 0], [1.0, 0, 0.5], up), lerp3(BASIN.elbowR, BASIN.cheek.R, up));
   const jh = jarHold(f);
   arm(f, "L", jh.grip, 1, [0, 0, 0.3], [1, -0.9, -0.1]);
   f.held = [held(`${m.prop}_jar`, "L", f, jh), setOn(`${m.prop}_lid`, f, lidAt(g), g.yaw)];

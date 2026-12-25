@@ -31,17 +31,19 @@ pub const ROOMS: [Room; 14] = [
     ),
     place("lab", ("Laboratuvardayım.", "I am in the lab."), ("laboratuvar", "lab")),
     place("muzik", ("Müzik odasındayım.", "I am in the music room."), ("müzik odası", "music room")),
-    place("teras", ("Terastayım.", "I am on the terrace."), ("teras", "terrace")),
+    place("teras", ("Terastayım.", "I am in the glass-domed terrace."), ("teras", "terrace")),
     place(CORRIDOR, ("Koridordayım.", "I am in the corridor."), ("koridor", "corridor")),
 ];
 
-pub const ITEMS: [(&str, &str, &str); 64] = [
+pub const ITEMS: [(&str, &str, &str); 69] = [
     ("aquarium", "akvaryum", "aquarium"),
     ("armchair", "tekli koltuk", "armchair"),
+    ("ashtray_stand", "ayaklı kül tablası", "standing ashtray"),
     ("bed", "yatak", "bed"),
     ("bench", "koridor bankı", "corridor bench"),
     ("bookshelf", "kitaplık", "bookshelf"),
     ("chess_table", "satranç masası", "chess table"),
+    ("cigar_chair", "puro koltuğu", "cigar armchair"),
     ("coffee_machine", "kahve makinesi", "coffee machine"),
     ("coffee_table", "sehpa", "coffee table"),
     ("console", "konsol", "console table"),
@@ -57,6 +59,7 @@ pub const ITEMS: [(&str, &str, &str); 64] = [
     ("hacker_station", "hacker istasyonu", "hacker station"),
     ("hanging_chair", "asılı koltuk", "hanging chair"),
     ("hologram", "hologram kaidesi", "hologram pedestal"),
+    ("ice_cream_counter", "dondurma tezgahı", "gelato counter"),
     ("jump_rope", "ip atlama alanı", "jump rope area"),
     ("kanban", "kanban panosu", "kanban board"),
     ("kitchen_island", "mutfak adası", "kitchen island"),
@@ -77,6 +80,8 @@ pub const ITEMS: [(&str, &str, &str); 64] = [
     ("punch_bag", "kum torbası", "punching bag"),
     ("robot_bay", "robot yuvası", "robot bay"),
     ("robot_station", "robot istasyonu", "robot station"),
+    ("samovar", "semaver", "samovar"),
+    ("sand_stove", "kum ocağı", "hot-sand stove"),
     ("scan_cabin", "tarama kabini", "scan cabin"),
     ("sculpture", "heykel", "sculpture"),
     ("showcase", "vitrin", "showcase"),
@@ -102,7 +107,7 @@ pub const ITEMS: [(&str, &str, &str); 64] = [
     ("wine_corner", "şarap köşesi", "wine corner"),
 ];
 
-pub const DOING: [(&str, &str, &str); 48] = [
+pub const DOING: [(&str, &str, &str); 53] = [
     ("eat", "yemek yiyorum", "I am eating a meal"),
     ("drink", "su içiyorum", "I am drinking water"),
     ("sleep", "uyuyorum", "I am sleeping"),
@@ -144,6 +149,15 @@ pub const DOING: [(&str, &str, &str); 48] = [
     ("console", "konsoldaki çiçekleri düzeltiyorum", "I am tidying the flowers on the console"),
     ("planter", "saksıları suluyorum", "I am watering the planters"),
     ("tv", "salonda televizyon izliyorum", "I am watching TV in the living room"),
+    ("cigarette", "terasta sigara içiyorum", "I am smoking a cigarette on the terrace"),
+    ("cigar", "terasta puro içiyorum", "I am smoking a cigar on the terrace"),
+    ("tea", "semaverden çay içiyorum", "I am having tea from the samovar"),
+    (
+        "turkish_coffee",
+        "kumda Türk kahvesi pişirip içiyorum",
+        "I am making Turkish coffee on hot sand and drinking it",
+    ),
+    ("ice_cream", "terasta dondurma yiyorum", "I am having ice cream on the terrace"),
     ("face_wash", "lavaboda yüzümü yıkıyorum", "I am washing my face at the washbasin"),
     ("shave", "lavaboda tıraş oluyorum", "I am shaving at the washbasin"),
     ("beard_trim", "lavaboda sakalımı düzeltiyorum", "I am trimming my beard at the washbasin"),

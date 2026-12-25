@@ -138,3 +138,12 @@ export function named(live: Live, name: string): THREE.Object3D[] {
   });
   return out;
 }
+
+export function lerp3(a: Vec3, b: Vec3, k: number): Vec3 {
+  const q = clamp01(k);
+  return [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q, a[2] + (b[2] - a[2]) * q];
+}
+
+export function raised(p: Vec3, low: number, high: number): number {
+  return smooth(clamp01((p[1] - low) / Math.max(1e-6, high - low)));
+}
