@@ -19,6 +19,7 @@ import {
   Fish,
   GlassWater,
   Globe,
+  Guitar,
   Hexagon,
   History,
   Hourglass,
@@ -29,7 +30,11 @@ import {
   MapPin,
   Moon,
   Music,
+  Music2,
+  Music3,
+  Music4,
   PenTool,
+  Piano,
   Presentation,
   RotateCcw,
   ScanFace,
@@ -137,6 +142,11 @@ const NAME_ICON: Record<string, LucideIcon> = {
   aquarium: Fish,
   plants: Sprout,
   planter: Sprout,
+  piano: Piano,
+  guitar: Guitar,
+  violin: Music2,
+  harp: Music3,
+  flute: Music4,
 };
 
 type Look = { badge: "success" | "cyan" | "destructive" | "warning" | "default"; icon: LucideIcon };

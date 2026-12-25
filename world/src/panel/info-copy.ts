@@ -128,7 +128,7 @@ const tr: InfoCopy = {
       rooms: { value: "13", label: "oda, kütüphaneden terasa" },
       needs: { value: "7", label: "zamanla azalan ihtiyaç" },
       bays: { value: "10", label: "robot yuvası; fazlası alttaki depodan çıkar" },
-      pastimes: { value: "29", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
+      pastimes: { value: "34", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
     },
     flowSection: { kicker: "Nasıl çalışır", title: "Mesajından evin içinde bir yürüyüşe" },
     flow: {
@@ -249,7 +249,7 @@ const tr: InfoCopy = {
       },
       leisure: {
         title: "Oyalanmalar",
-        body: "Kahve, kitap, satranç, teleskop: hiçbir ihtiyacı değiştirmeyen 29 küçük an.",
+        body: "Kahve, kitap, satranç, teleskop, piyano: hiçbir ihtiyacı değiştirmeyen 34 küçük an.",
         points: ["İş yokken 1-3 dakikada bir, model çağırmadan birini seçer", "Kahve susuzluğu, atıştırma açlığı gidermez", "Gelen her iş oyalanmayı hemen keser", "Etkinlik kaydı, istemezsen bunları gizler"],
       },
       wake: {
@@ -280,7 +280,7 @@ const tr: InfoCopy = {
       bath: { name: "Banyo", body: "Duş, diş ve tuvalet" },
       gym: { name: "Spor odası", body: "Hareket ihtiyacı; burada oyalanma yoktur" },
       robots: { name: "Robotlar", body: "Yardımcıların yuvaları ve robot istasyonu" },
-      music: { name: "Müzik odası", body: "Doğu kanadında, dinleme köşesiyle müziğe ayrılmış oda" },
+      music: { name: "Müzik odası", body: "Piyano, arp, gitar, keman ve flüt; bir de dinleme köşesi" },
       terrace: { name: "Teras", body: "Yıldızlara ve gezegene bakan, cam kubbeli gözlem terası" },
     },
     tipsSection: { kicker: "Bilmekte yarar var", title: "Küçük ama işe yarar" },
@@ -412,7 +412,7 @@ const en: InfoCopy = {
       rooms: { value: "13", label: "rooms, from the library to the terrace" },
       needs: { value: "7", label: "needs that run down over time" },
       bays: { value: "10", label: "robot bays; more come up from the store below" },
-      pastimes: { value: "29", label: "pastimes that touch no need" },
+      pastimes: { value: "34", label: "pastimes that touch no need" },
     },
     flowSection: { kicker: "How it works", title: "From your message to a walk across the house" },
     flow: {
@@ -533,7 +533,7 @@ const en: InfoCopy = {
       },
       leisure: {
         title: "Pastimes",
-        body: "Coffee, a book, chess, the telescope: 29 small moments that change no need.",
+        body: "Coffee, a book, chess, the telescope, the piano: 34 small moments that change no need.",
         points: ["With no job, it picks one every 1 to 3 minutes without a model", "Coffee doesn't quench thirst and a snack doesn't ease hunger", "Any job cuts a pastime at once", "The activity log hides these unless you ask for them"],
       },
       wake: {
@@ -564,7 +564,7 @@ const en: InfoCopy = {
       bath: { name: "Bathroom", body: "Shower, teeth and toilet" },
       gym: { name: "Gym", body: "The movement need; there are no pastimes here" },
       robots: { name: "Robots", body: "The helpers' bays and the robot station" },
-      music: { name: "Music room", body: "A room for music in the east wing, with a listening corner" },
+      music: { name: "Music room", body: "Piano, harp, guitar, violin and flute, and a listening corner" },
       terrace: { name: "Terrace", body: "A glass-domed observation terrace looking out on the stars and the planet" },
     },
     tipsSection: { kicker: "Worth knowing", title: "Small things that help" },

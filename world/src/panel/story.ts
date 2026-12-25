@@ -192,6 +192,11 @@ const LIFE_LINES: Record<string, Name> = {
   bench: { tr: "Koridordaki bankta mola verdi", en: "Took a break on a bench" },
   console: { tr: "Konsoldaki çiçekleri düzeltti", en: "Tidied the console table" },
   planter: { tr: "Saksıları suladı", en: "Watered the planter" },
+  guitar: { tr: "Gitar çaldı", en: "Played the guitar" },
+  violin: { tr: "Keman çaldı", en: "Played the violin" },
+  piano: { tr: "Piyano çaldı", en: "Played the piano" },
+  harp: { tr: "Arp çaldı", en: "Played the harp" },
+  flute: { tr: "Flüt çaldı", en: "Played the flute" },
   robot_dock_out: { tr: "Yuvasından çıktı", en: "Left its bay" },
   robot_lift_up: { tr: "Asansörle yukarı çıktı", en: "Came up the lift" },
   robot_dock_in: { tr: "Yuvasına döndü", en: "Went back to its bay" },
@@ -240,6 +245,11 @@ const LIFE_NOW: Record<string, Name> = {
   bench: { tr: "Koridordaki bankta mola veriyor", en: "Taking a break on a bench" },
   console: { tr: "Konsoldaki çiçekleri düzeltiyor", en: "Tidying the console table" },
   planter: { tr: "Saksıları suluyor", en: "Watering the planter" },
+  guitar: { tr: "Gitar çalıyor", en: "Playing the guitar" },
+  violin: { tr: "Keman çalıyor", en: "Playing the violin" },
+  piano: { tr: "Piyano çalıyor", en: "Playing the piano" },
+  harp: { tr: "Arp çalıyor", en: "Playing the harp" },
+  flute: { tr: "Flüt çalıyor", en: "Playing the flute" },
 };
 
 const OTHER: Line = { tr: ["Bir araç kullandı: {x}", "Bir araç kullandı"], en: ["Used a tool: {x}", "Used a tool"] };

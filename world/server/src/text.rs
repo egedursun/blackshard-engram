@@ -261,8 +261,8 @@ fn words(code: Code) -> (&'static str, &'static str) {
         ),
         Code::ActivityNotFound => ("Bu kayıt yok.", "There is no such record."),
         Code::LiveDescription => (
-            "Evrendeki bedeninle bir yaşam etkinliği ya da oyalanma başlatır, sürmekte olan varsa sıraya ekler. stop: true süren etkinliği keser ve sırayı boşaltır. İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter. Bunlar hiçbir ihtiyacı değiştirmez. Kahve ve şarap susuzluğu, atıştırma ve meyve açlığı gidermez, dans hareket ihtiyacını karşılamaz. eat açlığı giderir, drink susuzluğu giderir. minutes yalnızca uykuda (1-60) ve sporda (1-5) geçerlidir. Uyku bu iş bitince başlar.",
-            "Starts a life activity or a pastime with your body in the world, or queues it if one is already going. stop: true cuts the running activity and empties the queue. The ones that meet a need: eat hunger, drink thirst, sleep sleep, shower hygiene, brush oral hygiene, toilet toilet, exercise movement. The ones just for pleasure: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter. These change no need. Coffee and wine don't quench thirst, a snack and fruit don't end hunger, dancing doesn't meet the need to move. eat ends hunger, drink ends thirst. minutes only applies to sleep (1-60) and exercise (1-5). Sleep starts when this job ends.",
+            "Evrendeki bedeninle bir yaşam etkinliği ya da oyalanma başlatır, sürmekte olan varsa sıraya ekler. stop: true süren etkinliği keser ve sırayı boşaltır. İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter. Bunlar hiçbir ihtiyacı değiştirmez. Kahve ve şarap susuzluğu, atıştırma ve meyve açlığı gidermez, dans hareket ihtiyacını karşılamaz. eat açlığı giderir, drink susuzluğu giderir. minutes yalnızca uykuda (1-60) ve sporda (1-5) geçerlidir. Uyku bu iş bitince başlar. guitar, violin, piano, harp ve flute müzik odasında o çalgıyı çalar ve hiçbir ihtiyacı değiştirmez.",
+            "Starts a life activity or a pastime with your body in the world, or queues it if one is already going. stop: true cuts the running activity and empties the queue. The ones that meet a need: eat hunger, drink thirst, sleep sleep, shower hygiene, brush oral hygiene, toilet toilet, exercise movement. The ones just for pleasure: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter. These change no need. Coffee and wine don't quench thirst, a snack and fruit don't end hunger, dancing doesn't meet the need to move. eat ends hunger, drink ends thirst. minutes only applies to sleep (1-60) and exercise (1-5). Sleep starts when this job ends. guitar, violin, piano, harp and flute play that instrument in the music room and change no need.",
         ),
         Code::ActivityDescription => (
             "Evrendeki etkinlik kaydını okur: araçlar, robotlar, ihtiyaç etkinlikleri ve oyalanmalar. id verilirse tek kaydın tamamı döner. Listede girdi ve sonucun ilk 300 karakteri gelir. kind ve source verilmezse motorun kendi seçtiği oyalanmalar gizlenir, kaçının gizlendiği hidden_idle alanında yazar. Zamanlar ISO 8601'dir. Salt okunurdur.",
@@ -386,7 +386,7 @@ const fn phrase(kind: &'static str, past: (&'static str, &'static str), noun: (&
     Phrase { kind, past, noun }
 }
 
-pub const PHRASES: [Phrase; 36] = [
+pub const PHRASES: [Phrase; 41] = [
     phrase("eat", ("yemek yedim", "ate a meal"), ("yemek", "my meal")),
     phrase("drink", ("su içtim", "drank some water"), ("su içmek", "my drink of water")),
     phrase("sleep", ("uyudum", "slept"), ("uyku", "my sleep")),
@@ -499,6 +499,11 @@ pub const PHRASES: [Phrase; 36] = [
         ("konsol", "the console"),
     ),
     phrase("planter", ("saksıları suladım", "watered the planters"), ("saksılar", "the planters")),
+    phrase("guitar", ("gitar çaldım", "played the guitar"), ("gitar çalmam", "my guitar playing")),
+    phrase("violin", ("keman çaldım", "played the violin"), ("keman çalmam", "my violin playing")),
+    phrase("piano", ("piyano çaldım", "played the piano"), ("piyano çalmam", "my piano playing")),
+    phrase("harp", ("arp çaldım", "played the harp"), ("arp çalmam", "my harp playing")),
+    phrase("flute", ("flüt çaldım", "played the flute"), ("flüt çalmam", "my flute playing")),
 ];
 
 pub fn phrase_of(kind: &str) -> Option<&'static Phrase> {

@@ -22,7 +22,7 @@ use crate::testkit::{eventually, of_type, quick, start_with, Fake, FakeTool, Tes
 const SIM: i64 = 9_000_001;
 const DAY: i64 = 24 * 60 * 60 * 1000;
 
-const PASTIMES: [(&str, &str, u64); 29] = [
+const PASTIMES: [(&str, &str, u64); 34] = [
     ("coffee", "coffee_machine", 45),
     ("snack", "fridge", 30),
     ("fruit", "kitchen_island", 30),
@@ -52,6 +52,11 @@ const PASTIMES: [(&str, &str, u64); 29] = [
     ("bench", "bench", 30),
     ("console", "console", 20),
     ("planter", "planter", 30),
+    ("guitar", "guitar", 60),
+    ("violin", "violin", 60),
+    ("piano", "piano", 90),
+    ("harp", "harp", 75),
+    ("flute", "flute", 45),
 ];
 
 const MANY: [&str; 6] = ["showcase", "gallery", "window_seat", "bench", "console", "planter"];
@@ -286,7 +291,7 @@ fn every_brief_sit_kind_has_a_reachable_copy_from_every_rooms_stand_points() {
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect();
-    assert_eq!(bare, ["muzik", "teras"], "only the rooms still waiting for their items have no stand point");
+    assert_eq!(bare, ["teras"], "only the rooms still waiting for their items have no stand point");
     for kind in kinds {
         let seats: Vec<Point> = h.copies_of(kind).map(|c| point(c.stand)).collect();
         assert!(!seats.is_empty(), "{kind} has no copy");

@@ -421,7 +421,7 @@ pub const TITLE_MORE: &str = "…";
 
 pub const DAY_PARTS: [(u32, u32); 4] = [(0, 6), (6, 12), (12, 18), (18, 24)];
 
-pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 29] = [
+pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 34] = [
     ("coffee", [1, 9, 5, 2]),
     ("snack", [2, 3, 5, 4]),
     ("fruit", [1, 6, 5, 3]),
@@ -451,6 +451,11 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 29] = [
     ("bench", [2, 4, 5, 4]),
     ("console", [2, 4, 5, 4]),
     ("planter", [1, 6, 5, 3]),
+    ("guitar", [2, 3, 6, 7]),
+    ("violin", [1, 4, 5, 6]),
+    ("piano", [2, 4, 5, 7]),
+    ("harp", [2, 3, 5, 6]),
+    ("flute", [1, 5, 5, 4]),
 ];
 
 pub const BEAT_WEIGHTS: [(&str, u32); 9] = [
@@ -506,7 +511,7 @@ pub const LIFE_MS: [(&str, u64); 7] = [
     ("exercise", 5 * 60 * 1000),
 ];
 
-pub const LEISURE_MS: [(&str, u64); 29] = [
+pub const LEISURE_MS: [(&str, u64); 34] = [
     ("coffee", 45 * 1000),
     ("snack", 30 * 1000),
     ("fruit", 30 * 1000),
@@ -536,6 +541,11 @@ pub const LEISURE_MS: [(&str, u64); 29] = [
     ("bench", 30 * 1000),
     ("console", 20 * 1000),
     ("planter", 30 * 1000),
+    ("guitar", 60 * 1000),
+    ("violin", 60 * 1000),
+    ("piano", 90 * 1000),
+    ("harp", 75 * 1000),
+    ("flute", 45 * 1000),
 ];
 
 #[derive(Clone, Copy, Debug)]

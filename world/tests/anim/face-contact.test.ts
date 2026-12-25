@@ -13,17 +13,23 @@ import { buildRig } from "../../src/character/rig";
 import { lookFor, type BodyType } from "../../src/character/outfit";
 import { buildProp } from "../../src/fx/props";
 import { heldMatrix, palmWorld } from "../../src/fx/held";
+import { buildLive } from "../../src/fx/live";
+import { spot } from "../../src/anim/spots";
+import { obbOf, type OBB } from "../obb";
 import { HELD_REACH } from "./beat";
+import { SCORES, loopSeconds } from "../../src/anim/kits/music/score";
+import { VIOLIN_MOVE } from "../../src/anim/kits/music/violin";
+import { BLOCK } from "../../src/character/rig";
 import { FPS, bodiesFor, itemsFor, move, runFor } from "./harness";
 
 const CONTACT = 0.025;
-const AIM = { stick: 45, vessel: 60, pad: 30, ball: 180 };
+const AIM = { stick: 45, vessel: 60, pad: 30, ball: 180, rest: 45, lip: 30 };
 const D = 180 / Math.PI;
 const OUTSIDE = 0.3;
 const pick = process.env.MOVES ? new Set(process.env.MOVES.split(",")) : null;
 
 type Shape = keyof typeof AIM;
-type Anchor = "mouth" | "ear.L" | "ear.R";
+type Anchor = "mouth" | "ear.L" | "ear.R" | "chin";
 type Window = [number, number];
 type Case = { id: string; prop: string; shape: Shape; anchor: Anchor[]; hand: "L" | "R" | null; window: Window };
 
@@ -46,6 +52,8 @@ const CASES: Case[] = [
   { id: "eat", prop: "fork", shape: "stick", anchor: ["mouth"], hand: "R", window: full(EAT.bite) },
   { id: "listen_audio", prop: "headphones", shape: "pad", anchor: ["ear.L", "ear.R"], hand: null, window: [0, DESK_MOVES.listen.loop] },
   { id: "search_audio", prop: "headphones", shape: "pad", anchor: ["ear.R"], hand: null, window: [0, DESK_MOVES.scrub.loop] },
+  { id: "violin", prop: "violin", shape: "rest", anchor: ["chin"], hand: null, window: [0, loopSeconds(SCORES.violin)] },
+  { id: "flute", prop: "flute", shape: "lip", anchor: ["mouth"], hand: null, window: [0, loopSeconds(SCORES.flute)] },
 ];
 
 type Part = { box: THREE.Box3; m: THREE.Matrix4; points: THREE.Vector3[] };
@@ -94,6 +102,13 @@ function endOf(c: Case, anchor: Anchor, local: THREE.Vector3): End {
     const center = centerOf(tip);
     const end = center.clone().addScaledVector(axis, along.clone().sub(center).dot(axis));
     return { tip: end, axis };
+  }
+  if (c.shape === "rest" || c.shape === "lip") {
+    const part = onlyOne(c.prop, c.shape === "rest" ? "prop.chinrest" : "prop.lip");
+    const b = part.box;
+    const top = c.shape === "rest" ? new THREE.Vector3((b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2, b.max.z) : new THREE.Vector3((b.min.x + b.max.x) / 2, b.max.y, (b.min.z + b.max.z) / 2);
+    const axis = c.shape === "rest" ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0);
+    return { tip: top.applyMatrix4(part.m), axis: axis.transformDirection(part.m) };
   }
   if (c.shape === "ball") {
     const ball = onlyOne(c.prop, "prop.tip");
@@ -149,6 +164,14 @@ function probe(face: Face, af: ActorFrame, at: Anchor): Probe {
   applyPose(rig, af.pose);
   rig.root.updateMatrixWorld(true);
   const head = rig.joints.head.matrixWorld;
+  if (at === "chin") {
+    const H = BLOCK.head;
+    const into = new THREE.Vector3(0, 1, 0).transformDirection(head);
+    const start = new THREE.Vector3(VIOLIN_MOVE.chin[0], H.y - H.h / 2 - OUTSIDE, VIOLIN_MOVE.chin[2]).applyMatrix4(head);
+    const hit = new THREE.Raycaster(start, into, 0, OUTSIDE * 2).intersectObject(rig.joints.head, true)[0];
+    if (!hit) throw new Error("no surface under the chin");
+    return { anchor: hit.point.clone(), into };
+  }
   if (at === "mouth") {
     const anchor = new THREE.Vector3().setFromMatrixPosition(face.mouth.matrixWorld);
     return { anchor, into: new THREE.Vector3(0, 0, -1).transformDirection(head) };
@@ -185,7 +208,8 @@ function measure(c: Case, item: string | null, body: BodyType): Sample[] {
       const p = probe(face, af, at);
       const end = endOf(c, at, p.anchor.clone().applyMatrix4(inv));
       const tip = end.tip.clone().applyMatrix4(mx);
-      const aim = end.axis ? end.axis.clone().transformDirection(mx).angleTo(p.into) * D : 0;
+      const angle = end.axis ? end.axis.clone().transformDirection(mx).angleTo(p.into) * D : 0;
+      const aim = c.shape === "lip" ? Math.abs(90 - angle) : angle;
       const held = c.hand ? palmWorld(af, c.hand).distanceTo(new THREE.Vector3().setFromMatrixPosition(mx)) : 0;
       out.push({ t: lt, d: tip.distanceTo(p.anchor), aim, held, missing: false });
     }
@@ -214,4 +238,70 @@ describe("a prop brought to the face touches the rig's mouth or ear with its wor
       expect(problems).toEqual([]);
     });
   }
+});
+
+const SHOULDER = { contact: CONTACT, sink: 0.02 };
+
+function pointToObb(p: THREE.Vector3, o: OBB): { out: number; depth: number } {
+  const d = p.clone().sub(o.center);
+  let out = 0;
+  let depth = Infinity;
+  for (let i = 0; i < 3; i++) {
+    const v = d.dot(o.axes[i]);
+    const over = Math.abs(v) - o.half[i];
+    if (over > 0) out += over * over;
+    depth = Math.min(depth, -over);
+  }
+  return { out: Math.sqrt(out), depth: out > 0 ? 0 : depth };
+}
+
+describe("the harp leans on the player's right shoulder", () => {
+  it.skipIf(pick && !pick.has("harp"))("harp rests its soundbox top on the rig's right shoulder through the loop without sinking into it", () => {
+    const m = move("harp");
+    const problems: string[] = [];
+    for (const body of bodiesFor(m))
+      for (const item of itemsFor(m)) {
+        const run = runFor(m, item, { body });
+        const rig = faceOf(body).rig;
+        const live = buildLive(spot(item!).place);
+        let shoulder: THREE.Mesh | null = null;
+        rig.root.traverse((o) => {
+          if (o.name === "body.shoulder" && o.parent?.name === "upperArm.R") shoulder = o as THREE.Mesh;
+        });
+        if (!shoulder) throw new Error("no right shoulder");
+        const sh = shoulder as THREE.Mesh;
+        const n = Math.round(m.loop * FPS);
+        let far = 0;
+        let sink = 0;
+        for (let i = 0; i <= n; i += 3) {
+          const af = run.actor.at(m.enter + Math.min((i / FPS), m.loop - 1e-3));
+          rig.root.position.set(af.x, af.rootY, af.y);
+          rig.root.rotation.y = af.heading;
+          applyPose(rig, af.pose);
+          rig.root.updateMatrixWorld(true);
+          const state = af.items.find((x) => x.id === live.id);
+          if (state) live.update(state);
+          live.root.updateMatrixWorld(true);
+          const boxes: OBB[] = [];
+          live.root.traverse((o) => {
+            if (o.name === "harp.soundbox" && (o as THREE.Mesh).isMesh) boxes.push(obbOf(o as THREE.Mesh));
+          });
+          const top = boxes.reduce((a, b) => (b.center.y > a.center.y ? b : a));
+          const pos = sh.geometry.getAttribute("position");
+          let best = Infinity;
+          let deep = 0;
+          for (let k = 0; k < pos.count; k++) {
+            const p = new THREE.Vector3().fromBufferAttribute(pos, k).applyMatrix4(sh.matrixWorld);
+            const r = pointToObb(p, top);
+            best = Math.min(best, r.out);
+            deep = Math.max(deep, r.depth);
+          }
+          far = Math.max(far, best);
+          sink = Math.max(sink, deep);
+        }
+        if (far > SHOULDER.contact) problems.push(`${body} ${item}: soundbox top ${far.toFixed(3)} m from the right shoulder`);
+        if (sink > SHOULDER.sink) problems.push(`${body} ${item}: shoulder sinks ${sink.toFixed(3)} m into the soundbox`);
+      }
+    expect(problems).toEqual([]);
+  });
 });
