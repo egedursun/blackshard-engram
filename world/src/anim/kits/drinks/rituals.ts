@@ -17,7 +17,7 @@ export const RITUAL = {
   ready: 0.12,
   aside: 0.14,
   steady: 0.045,
-  cap: { side: -0.075, toward: 0.03, carry: 0.32, pinch: 0.028 },
+  cap: { side: -0.075, toward: 0.03, carry: 0.32, pinch: 0.06, lift: 0.04 },
   fill: { tap: 1.3, pour: 1.2, shot: 1.4, long: 1.1, drip: 2.4, water: 1.5, milk: 1.2 },
   shot: 0.32,
   base: 0.5,
@@ -297,7 +297,7 @@ function uncap(k: K, key: string, open: string, at: Vec3, t: Capped, root?: Root
   k.plan.beat({ dur: 0.15, R: top });
   k.plan.beat({ dur: RITUAL.twist.dur, tag: "twist", osc: osc("twist") });
   const drop = ice && k.b.ice ? ice : null;
-  k.plan.beat({ dur: P.swap, inR: capIn(k, t), R: up(top, 0.01) }, (s) => {
+  k.plan.beat({ dur: P.swap, inR: capIn(k, t), R: up(top, RITUAL.cap.lift) }, (s) => {
     s.set(key, { kind: open, at, o: 1, s: 1, yaw: h });
     if (drop) s.set("ice", { kind: "bev.ice", at: [drop[0], k.st.ceiling, drop[2]], o: 1, s: 1 });
   });
