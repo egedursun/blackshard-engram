@@ -574,7 +574,7 @@
     "login_remote_only": "Sign-in is only available for remote servers.",
     "login_interrupted": "Sign-in didn't finish.",
     "hook": {
-      "refused": "{server}, the app connected to this clone, did not let {tool} run.",
+      "refused": "{server}, the app connected to this clone, did not let {tool} run. Tell the person or try another way.",
       "protocol_other": "This server speaks hook protocol {found}; BlackShard speaks {wanted}, so job and tool steps are not reported to it.",
       "protocol_missing": "This server doesn't say which hook protocol it speaks (BlackShard speaks {wanted}), so job and tool steps are not reported to it.",
       "link_down": "The connection for job and tool steps to this server is down, so steps are not reported and tools run without waiting. BlackShard keeps trying to connect again in the background.",

@@ -574,7 +574,7 @@
     "login_remote_only": "Yalnızca uzak sunucular için giriş yapılabilir.",
     "login_interrupted": "Giriş yarıda kaldı.",
     "hook": {
-      "refused": "Bu klona bağlı uygulama {server}, {tool} aracının çalışmasına izin vermedi.",
+      "refused": "Bu klona bağlı uygulama {server}, {tool} aracının çalışmasına izin vermedi. Kişiye söyle ya da başka bir yol dene.",
       "protocol_other": "Bu sunucu {found} sürümlü kanca protokolünü konuşuyor; BlackShard {wanted} sürümünü konuşuyor, bu yüzden iş ve araç adımları ona bildirilmiyor.",
       "protocol_missing": "Bu sunucu hangi kanca protokolünü konuştuğunu bildirmiyor (BlackShard {wanted} sürümünü konuşuyor), bu yüzden iş ve araç adımları ona bildirilmiyor.",
       "link_down": "Bu sunucuya iş ve araç adımlarını bildiren bağlantı kurulamadı; adımlar bildirilmiyor ve araçlar beklemeden çalışıyor. BlackShard arka planda yeniden bağlanmayı deniyor.",
