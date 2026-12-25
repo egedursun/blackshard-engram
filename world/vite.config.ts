@@ -30,9 +30,11 @@ export async function shippedProblems(): Promise<string[]> {
 
 export const CHUNK_MAX = 480 * 1024;
 
-export const STARTUP_JS_MAX = 3 * 1024 * 1024;
+export const STARTUP_JS_MAX = 2.75 * 1024 * 1024;
 
 export const STARTUP_ROOTS = [/[\\/]src[\\/]main\.ts$/, /[\\/]src[\\/]panel[\\/]index\.tsx$/];
+
+export const LAZY = [/[\\/]src[\\/]anim[\\/]kits[\\/](?!kit\.ts$|types\.ts$)/];
 
 export type BuiltChunk = { type: "chunk"; fileName: string; code: string; imports: string[]; isEntry: boolean; moduleIds: string[] };
 
@@ -59,6 +61,7 @@ export function startupProblems(bundle: Record<string, { type: string }>, max = 
   const size = (c: BuiltChunk) => Buffer.byteLength(c.code);
   const total = files.reduce((a, c) => a + size(c), 0);
   const problems = files.filter((c) => size(c) > chunkMax).map((c) => `${c.fileName} is ${size(c)} bytes, above ${chunkMax}`);
+  for (const c of files) for (const id of c.moduleIds) if (LAZY.some((r) => r.test(id))) problems.push(`${c.fileName} loads ${id} at startup, which must load later`);
   if (total > max) problems.push(`the screen loads ${total} bytes of JavaScript at startup, above ${max}`);
   return problems;
 }
@@ -134,6 +137,7 @@ export default defineConfig({
             { name: "react", test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 20 },
             { name: "markdown", test: /node_modules[\\/](react-markdown|remark-[\w-]+|micromark[\w-]*|mdast-[\w-]+|hast-[\w-]+|unist-[\w-]+|unified|vfile[\w-]*|bail|trough|devlop|is-plain-obj|property-information|space-separated-tokens|comma-separated-tokens|decode-named-character-reference|character-entities[\w-]*|ccount|escape-string-regexp|markdown-table|longest-streak|zwitch|html-url-attributes|estree-util-is-identifier-name|trim-lines|inline-style-parser|style-to-[\w-]+)[\\/]/, priority: 20 },
             { name: "ui", test: /node_modules[\\/](@radix-ui|@floating-ui|lucide-react|class-variance-authority|clsx|tailwind-merge)[\\/]/, priority: 15, maxSize: CHUNK_MAX },
+            { name: "moves", test: LAZY[0], priority: 12, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
             { name: "scene", test: /[\\/]src[\\/](anim|items|scene|character|fx|live|life|house|layout|nav|names|world|view|probe|boot|hud|presence|settings)[\\/.]/, priority: 10, maxSize: CHUNK_MAX },
           ],
         },
@@ -143,7 +147,7 @@ export default defineConfig({
   test: {
     testTimeout: 180000,
     projects: [
-      { extends: true, test: { name: "world", include: ["tests/**/*.test.ts"], environment: "node" } },
+      { extends: true, test: { name: "world", include: ["tests/**/*.test.ts"], environment: "node", setupFiles: ["tests/moves.ts"] } },
       { extends: true, test: { name: "ui", include: ["tests/ui/**/*.test.tsx"], environment: "happy-dom", setupFiles: ["tests/ui/react-hook.ts", "tests/ui/setup.ts"], alias: { "@/i18n": fileURLToPath(new URL("./tests/ui/blackshard-i18n.ts", import.meta.url)) } } },
     ],
   },

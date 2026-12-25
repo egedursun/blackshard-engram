@@ -4,7 +4,7 @@ import type { Vec3 } from "../character/pose";
 import { blend, solve, toRoot, toWorld, type Frame, type Solved } from "./frame";
 import { angleLerp, slice } from "./path";
 import { IN_PLACE } from "./ekb";
-import { move } from "./kits";
+import { handoff as handoffOf, move } from "./moves";
 import { footPlants, pathOf, pathTrack, standing, walkAlong } from "./kits/kit";
 import type { Ctx, FxState, MoveDef, Origin, Phase, Seats, Spot } from "./kits/types";
 import { playAt, playEnd, type Play } from "./play";
@@ -12,9 +12,6 @@ import { smooth } from "./sequence";
 import { carried, carryAt, GAIT_IK, phaseMap, trapezoid, trapezoidSpeed, type Carry, type Speed } from "./gait";
 import { floorAt, nearestOf, spot } from "./spots";
 import { standBody } from "./stance";
-import { CRYO } from "./kits/private/cryo";
-
-export const HANDOFF: Record<string, { from: string; at: number }> = { cryo_out: { from: "cryo_in", at: "startAt" in move("cryo_out") ? 0 : CRYO.outEnter * CRYO.outEnterMarks[2] } };
 
 export const SEGMENT_BLEND = 0.3;
 export const TURN_PER_RAD = 0.18;
@@ -356,7 +353,7 @@ export class Actor {
         const prev = segs[segs.length - 1].seg;
         const m = move(e.animation);
         const same = prev.kind === "play" && (prev.play.stop === null || prev.play.stop >= e.start - COALESCE) && prev.play.move.group === "tool" && m.group === "tool" && prev.spot !== null && e.item !== null && prev.spot.id === e.item && prev.play.move.item === m.item && m.item !== IN_PLACE && m.item !== null && samePosture(prev.play.move, m, prev.play.ctx);
-        const hand = HANDOFF[m.id];
+        const hand = handoffOf(m.id);
         const handoff = !!hand && prev.kind === "play" && prev.play.move.id === hand.from && (prev.play.stop === null || prev.play.stop >= e.start - 1e-6);
         let t0 = e.start;
         if (handoff && prev.kind === "play") {

@@ -5,7 +5,7 @@ import type { ActorMove, ActorTeleport, AnimationStart, AnimationStop, Capsule, 
 import { Actor, SEGMENT_BLEND, type ActorEvent } from "./actor";
 import { dockedAt } from "./bays";
 import { IN_PLACE } from "./ekb";
-import { hasMove, move } from "./kits";
+import { hasMove, move } from "./moves";
 import { pathOf, WALK } from "./kits/kit";
 import { nearestOf, spot } from "./spots";
 

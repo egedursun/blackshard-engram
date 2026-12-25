@@ -39,6 +39,7 @@ import { titleLayer } from "./fx/title";
 import { followStep } from "./live/follow";
 import { insetTarget, listenInset, makeInset, stepInset } from "./scene/inset";
 import { FrameLoop } from "./scene/loop";
+import { loadMoves, whenMoves } from "./anim/moves";
 
 import { probeOf, probing, type WorldProbe } from "./probe";
 import { passedBetween, sceneOf } from "./live/scene";
@@ -59,6 +60,7 @@ const ITEM_VIEW_MIN_WIDTH = 2.6;
 const WARM_FRAMES = 2;
 const WARM = { under: -40, ghosts: 24 };
 
+const moves = loadMoves();
 const panelled = wantsPanel(window.location.search);
 layoutFor(document, panelled);
 const boot = startBoot(document, { wait: panelled ? ["scene", "panel"] : ["scene"] });
@@ -72,11 +74,11 @@ stage.scene.add(building.group);
 
 const placed = placements();
 const bodyNow = () => opts.body ?? character.get();
-const demo = opts.demo ? demoScript(opts.demo, bodyNow()) : null;
+let demo: ReturnType<typeof demoScript> | null = null;
 const bus = new Bus({ dial: webSocketDial(socketUrl(window.location)) });
 const live = liveMode(window.location.search) ? new LiveState(bus.clock, bodyNow()) : null;
 const probe = probing(window.location.search);
-const scripted = !demo && !live;
+const scripted = !opts.demo && !live;
 const itemPieces = pieces(placed, scripted ? new Set([typewriter.id]) : new Set());
 const items = buildBatches(itemPieces);
 stage.scene.add(items.group);
@@ -102,7 +104,7 @@ character.subscribe(() => {
   if (opts.frozenAt !== null) render();
 });
 
-const world = demo || live ? buildWorld(items) : null;
+const world = opts.demo || live ? buildWorld(items) : null;
 if (world) stage.scene.add(world.group);
 let cool: (() => void) | null = null;
 let warmed = false;
@@ -130,16 +132,25 @@ function warmUp(robots: () => void): () => void {
 }
 const board = live ? boardLayer() : null;
 if (board) stage.scene.add(board.group);
-if (demo && world) {
-  for (const c of demo.cast) world.add(c.name, c.actor);
-  world.flights.push(...demo.flights);
-}
+if (opts.demo && world)
+  void moves.then(() => {
+    const d = demoScript(opts.demo!, bodyNow());
+    demo = d;
+    for (const c of d.cast) world.add(c.name, c.actor);
+    world.flights.push(...d.flights);
+    controls.view.target.copy(groundTarget(new THREE.Vector3((d.focus[0] + d.focus[2]) / 2, 0, (d.focus[1] + d.focus[3]) / 2), FOLLOW_HEIGHT));
+    if (opts.frozenAt !== null) render();
+  });
 const view = new WorldViewModel(() => bus.clock.now());
 bus.on((batch) => view.apply(batch));
 bus.onState((s) => view.connection(s));
 if (live) {
-  bus.on((batch) => live.apply(batch));
-  bus.onState((s) => live.connection(s));
+  bus.on((batch) => whenMoves(() => {
+    live.apply(batch);
+  }));
+  bus.onState((s) => whenMoves(() => {
+    live.connection(s);
+  }));
 }
 share({ bus, view });
 window.__engram = { bus, view, live };
@@ -172,7 +183,7 @@ const charPos = new THREE.Vector3();
 
 const hull = siteBox();
 const houseView = () => fitBox(hull, stage.aspect(), undefined, undefined, SITE_FLOOR);
-const first = demo ? { x: (demo.focus[0] + demo.focus[2]) / 2, y: (demo.focus[1] + demo.focus[3]) / 2 } : opts.actor ?? evaluate(opts.frozenAt ?? 0, { reducedMotion: opts.reducedMotion });
+const first = opts.actor ?? evaluate(opts.frozenAt ?? 0, { reducedMotion: opts.reducedMotion });
 const controls: Controls = { view: { target: groundTarget(new THREE.Vector3(first.x, 0, first.y), FOLLOW_HEIGHT), width: FOLLOW_WIDTH }, follow: true, dispose: () => {} };
 attachControls(
   canvas,
@@ -310,6 +321,11 @@ function render(): void {
     }
     frameCount(lead?.phase ?? "idle", frames);
     loop.next();
+    return;
+  }
+  if (opts.demo && world && !demo) {
+    stage.renderer.render(stage.scene, stage.camera);
+    if (opts.frozenAt === null) loop.next();
     return;
   }
   if (demo && world) {

@@ -6,7 +6,7 @@ import { FEED } from "../../src/anim/feed";
 import { CRYO } from "../../src/anim/kits/private/cryo";
 import { spot } from "../../src/anim/spots";
 import { CRYO_H, CRYO_R } from "../../src/items/private/bedroom";
-import { HANDOFF } from "../../src/anim/actor";
+import { HANDOFF } from "../../src/anim/kits";
 import { ServerClock } from "../../src/live/clock";
 import { LiveState, restingDocks } from "../../src/live/state";
 import type {

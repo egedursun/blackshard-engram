@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { kitOf } from "../anim/kits";
+import { kitOf } from "../anim/moves";
 import type { FxState, FxUpdate, Live } from "../anim/kits/types";
 import { buildModel, extrasOf, placedExtra } from "../items/catalog";
 import type { Placement } from "../items/spec";
