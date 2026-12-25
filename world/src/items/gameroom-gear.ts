@@ -422,7 +422,7 @@ export const PINBALL_FIELD = {
   guide: { rise: 0.17, gap: 0.015, lift: 0.012 },
   bumpers: [[-0.12, -0.38], [0.12, -0.36], [0, -0.22]] as [number, number][],
   bumper: 0.045,
-  plunger: { side: 0.08, rod: 0.08, pull: 0.04, rest: 0.03, height: 0.78 },
+  plunger: { side: 0.08, rod: 0.08, pull: 0.04, rest: 0.03, height: 0.78, inset: 0.04, knob: 0.05 },
   button: { y: 0.215, back: 0.07, push: 0.004 },
 };
 
@@ -501,10 +501,10 @@ function pinball(s: Size): THREE.Group {
   put(body, G.bev(s.w - 0.06, 0.03, 0.06, 0.008), chrome(), [0, p.body + 0.015, s.d / 2 - 0.05], { name: "pin.lockdown" });
   const shooter = new THREE.Group();
   shooter.name = "pin.shooter";
-  shooter.position.set(L.plunger[0], p.body * F.plunger.height, L.plunger[1] - 0.02);
+  shooter.position.set(L.plunger[0], p.body * F.plunger.height, L.plunger[1] - F.plunger.inset);
   put(shooter, G.cyl(0.008, 0.008, F.plunger.rod, 8), chrome(), [0, 0, 0], { name: "pin.plunger", rot: [Math.PI / 2, 0, 0] });
   put(shooter, G.cyl(0.02, 0.02, 0.01, 14), chrome(), [0, 0, 0.012], { name: "pin.plunger" });
-  put(shooter, G.sphere(0.016, 10, 8), mat(T.knob, { rough: 0.2 }), [0, 0, 0.05], { name: "pin.knob", scale: [1, 1, 1.3] });
+  put(shooter, G.sphere(0.016, 10, 8), mat(T.knob, { rough: 0.2 }), [0, 0, F.plunger.knob], { name: "pin.knob", scale: [1, 1, 1.3] });
   body.add(shooter);
   g.add(body);
   for (const sx of [-1, 1]) put(g, G.cyl(0.014, 0.014, 0.02, 10), glow(T.buttons[0], 1.2), [sx * (s.w / 2 + 0.006), p.legs + F.button.y, s.d / 2 - F.button.back], { name: "glow.flipperbutton", rot: [0, 0, Math.PI / 2] });
@@ -600,7 +600,7 @@ export const GAME_PAD = {
   face: [-0.033, 0.012] as [number, number],
   key: 0.0042,
   shoulder: [0.03, 0.008, 0.01] as [number, number, number],
-  seat: { right: 0.27, ahead: 0.1, turn: 0.55, lift: 0.024, tilt: -0.12 },
+  seat: { right: 0.27, ahead: 0.1, turn: 0.55, lift: 0.05, tilt: -0.12 },
   shelf: 0.034,
 };
 

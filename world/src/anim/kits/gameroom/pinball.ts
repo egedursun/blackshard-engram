@@ -312,7 +312,7 @@ export function buttonAt(s: Spot, side: number, push = 0): Vec3 {
 
 export function knobAt(s: Spot, pull: number): Vec3 {
   const L = pinballLayout(s.place.w, s.place.d);
-  return fieldWorld(s, L.plunger[0], P.body * F.plunger.height, L.plunger[1] - 0.02 + 0.05 + pull + K.grab);
+  return fieldWorld(s, L.plunger[0], P.body * F.plunger.height, L.plunger[1] - F.plunger.inset + F.plunger.knob + pull + K.grab);
 }
 
 export function pressed(b: Ball, side: number, t: number): number {
