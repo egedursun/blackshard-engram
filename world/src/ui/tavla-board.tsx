@@ -100,7 +100,7 @@ export function TavlaBoard({
   );
   return (
     <div role="group" aria-label={label} data-tavla className="relative grid aspect-[13/10] w-full grid-cols-[1fr_7%_1fr_9%] gap-[1.5%] rounded-xl bg-board-frame p-[2.5%] shadow-[0_24px_60px_-28px_var(--brand-violet),inset_0_0_0_1px_var(--board-edge)] ring-1 ring-board-edge/60">
-      <div className="grid grid-rows-[1fr_8%_1fr] rounded-lg bg-felt p-[3%] shadow-[inset_0_0_24px_var(--board-frame)] ring-1 ring-felt-edge">
+      <div className="grid grid-rows-[1fr_8%_1fr] rounded-lg bg-felt p-[3%] shadow-[inset_0_0_10px_color-mix(in_oklab,var(--board-frame)_60%,transparent)] ring-1 ring-felt-edge">
         {half(13, true)}
         <span />
         {half(12, false)}
@@ -116,7 +116,7 @@ export function TavlaBoard({
         <span className="w-[80%] space-y-[-40%]">{Array.from({ length: Math.min(engram[BAR] ?? 0, 3) }, (_, i) => <span key={i} className="block aspect-square"><Checker shade={engramShade} /></span>)}</span>
         <span className="w-[80%] space-y-[-40%]">{Array.from({ length: Math.min(owner[BAR] ?? 0, 3) }, (_, i) => <span key={i} className="block aspect-square"><Checker shade={ownerShade} /></span>)}</span>
       </button>
-      <div className="grid grid-rows-[1fr_8%_1fr] rounded-lg bg-felt p-[3%] shadow-[inset_0_0_24px_var(--board-frame)] ring-1 ring-felt-edge">
+      <div className="grid grid-rows-[1fr_8%_1fr] rounded-lg bg-felt p-[3%] shadow-[inset_0_0_10px_color-mix(in_oklab,var(--board-frame)_60%,transparent)] ring-1 ring-felt-edge">
         {half(19, true)}
         <span />
         {half(6, false)}
