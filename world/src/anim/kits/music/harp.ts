@@ -26,7 +26,7 @@ export const HARP_MOVE = {
   step: { reach: 0.48, lift: 0.26, from: -0.36, to: 0.64, edge: 0.22 },
   push: { angle: 0.32, end: 0.85 },
   lean: 0.03,
-  look: [0.1, 1.2, 0.2] as Vec3,
+  look: [0.35, 1.2, 0.2] as Vec3,
   seatDrop: 0.35,
   sway: 0.05,
   elbow: { L: [0.9, -0.4, -0.2] as Vec3, R: [-0.95, -0.35, -0.25] as Vec3 },
