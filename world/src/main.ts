@@ -12,7 +12,11 @@ import { forwardOf, rightOf, room, typewriter, typewriters } from "./layout";
 import { buildBuilding, corridorBoxes } from "./scene/building";
 import { SITE_FLOOR, siteBox } from "./scene/exterior";
 import { FOLLOW_HEIGHT, FOLLOW_EASE, FOLLOW_WIDTH, attachControls, blendToHouse, fitBox, groundTarget, type Controls } from "./scene/camera";
-import { DETAIL, buildBatches } from "./scene/instancer";
+import { DETAIL, buildBatches, setGlow } from "./scene/instancer";
+import { Daylight, lightOf } from "./scene/daylight";
+import { buildPools, lampSpots } from "./scene/pools";
+import { RESTING, calendarIn, calendarParam } from "./live/calendar";
+import { POOLS } from "./scene/theme";
 import { eyesOf, faceSeen, faceShown } from "./scene/face";
 import { Ghosting, bodyPoints, framePoints, keepOf, ownerBounds, ownerParts } from "./scene/occlusion";
 import { CLOSE_VIEW_HEIGHT, DESK_VIEW_HEIGHT, ROOM_VIEW_HEIGHT, buildStage } from "./scene/stage";
@@ -87,6 +91,19 @@ const scripted = !opts.demo && !live;
 const itemPieces = pieces(placed, scripted ? new Set([typewriter.id]) : new Set());
 const items = buildBatches(itemPieces);
 stage.scene.add(items.group);
+const pools = buildPools([...lampSpots(itemPieces, items.prototype), ...building.lamps.map((l) => ({ ...l, r: POOLS.sconce }))]);
+stage.scene.add(pools.mesh);
+const daylight = new Daylight(calendarParam(window.location.search) ?? RESTING);
+let calendarSeen = false;
+function sky(dt: number): boolean {
+  if (!daylight.step(dt)) return false;
+  const l = lightOf(daylight.input);
+  stage.setLight(l);
+  setGlow(l.glow, { material: building.fill, scale: l.wallFill });
+  pools.set(l.pools);
+  probeOf(window).sky = { ...daylight.input, pools: l.pools, glow: l.glow };
+  return true;
+}
 const bounds = ownerBounds(itemPieces, items.prototype);
 const ghosting = new Ghosting(ownerParts(itemPieces, items.prototype));
 const screen = new ScreenLayer();
@@ -174,6 +191,15 @@ if (opts.demo && world)
   });
 const view = new WorldViewModel(() => bus.clock.now());
 bus.on((batch) => view.apply(batch));
+bus.on((batch) => {
+  for (const env of batch) {
+    const c = live ? calendarIn(env) : null;
+    if (!c) continue;
+    daylight.set(c, !calendarSeen);
+    calendarSeen = true;
+    loop.wake();
+  }
+});
 bus.onState((s) => view.connection(s));
 if (live) {
   bus.on((batch) => whenMoves(() => {
@@ -338,6 +364,7 @@ function render(): void {
     if (deltas.length > 240) deltas.shift();
   }
   last = nowMs;
+  const lit = sky(dt);
   const time = opts.frozenAt ?? (nowMs - startedAt) / 1000;
   if (live && world) {
     const frames = live.frame(world);
@@ -360,7 +387,7 @@ function render(): void {
     items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
     stepScreen(time);
     const ghostKey = [...ghosts.keys()].join(",");
-    const moved = stillness.step(stage.camera, [...world.watched(), ...boardWatch], [building, items, screen]) || ghostKey !== seenGhosts || !warmed || (warm?.primer.loaded ?? false);
+    const moved = stillness.step(stage.camera, [...world.watched(), ...boardWatch], [building, items, screen]) || ghostKey !== seenGhosts || !warmed || (warm?.primer.loaded ?? false) || lit || daylight.busy;
     seenGhosts = ghostKey;
     if (!moved && loop.idling) {
       frameCount(lead?.phase ?? "idle", frames, false);
