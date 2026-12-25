@@ -4,7 +4,7 @@ import type { Frame } from "../../frame";
 import type { Aim, Grip } from "../../face";
 import { fillKind, strawTip, TOOL, VESSEL, vesselTop } from "../../../fx/props/beverages";
 import type { Vessel } from "../../../items/beverages";
-import { prepFrame, sampleAt, type Beat, type PropIn } from "../bar/common";
+import { prepFrame, sampleAt, type Beat, type PropIn, type Root } from "../bar/common";
 import { clamp01, smooth } from "../private/util";
 
 export type Standing = { kind: string; at: Vec3; o: number; s: number; fill?: number; yaw?: number; jitter?: number };
@@ -17,9 +17,11 @@ export class Plan {
   beats: DBeat[] = [];
   scene: Scene = new Map();
   pulse = 0;
+  root: Root | null = null;
 
   beat(b: Beat, edit?: (s: Scene) => void): this {
     edit?.(this.scene);
+    if (b.root) this.root = b.root;
     this.beats.push({ ...b, props: [...this.scene.values()].map((x) => ({ ...x })), pulse: this.pulse });
     return this;
   }
@@ -44,7 +46,7 @@ export function vesselGrip(v: Vessel): Grip {
 
 export const LIPS = {
   glass: { point: "mouth", axis: [0.3, 0.66, -0.69], up: [0.5, 0, -1] } as Aim,
-  straw: { point: "mouth", axis: [0.18, 0.74, -0.65], up: [0.5, 0, -1] } as Aim,
+  straw: { point: "mouth", axis: [0.12, 0.82, -0.57], up: [0.5, 0, -1] } as Aim,
   spout: { point: "mouth", axis: [0.3, 0.6, -0.74], up: [0.5, 0, -1] } as Aim,
   cup: { point: "mouth", axis: [0, 0.7, -0.7], up: [-1, 0, 0] } as Aim,
 };

@@ -18,6 +18,7 @@ export const SIP = {
   marks: [0, 0.9, 1.7, 2.3, 3.3, 4.0, 4.8],
   raised: { right: 0.05, fwd: 0.3, up: 1.34 },
   tilt: 0.1,
+  elbow: [-0.45, -1, 0.35] as Vec3,
   cut: 0.9,
   exit: { turn: 0.7, down: 0.25, swap: 0.2, off: 0.55 },
   steam: { rise: 0.16, n: 3 },
@@ -83,7 +84,10 @@ function sipping(st: Station, b: Poured, t: number): Frame {
   else if (q.i === 3) h = lips;
   else if (q.i === 4) h = mixHold(lips, raised, smooth(q.k));
   else if (q.i === 5) h = mixHold(raised, rest, smooth(q.k));
-  reachTo(f, "R", h.grip, 1, { elbow: elbowOf("R") });
+  const lift = q.i === 1 ? smooth(q.k) : q.i >= 2 && q.i <= 4 ? 1 : q.i === 5 ? 1 - smooth(q.k) : 0;
+  const e0 = elbowOf("R");
+  const e: Vec3 = [e0[0] + (SIP.elbow[0] - e0[0]) * lift, e0[1] + (SIP.elbow[1] - e0[1]) * lift, e0[2] + (SIP.elbow[2] - e0[2]) * lift];
+  reachTo(f, "R", h.grip, 1, { elbow: e });
   f.held = [{ kind: heldKind(b), hand: "R", opacity: 1, at: h.at, rot: bodyRot(h, f.heading) }];
   return f;
 }

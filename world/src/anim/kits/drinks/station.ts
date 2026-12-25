@@ -1,6 +1,7 @@
 import type { Vec3 } from "../../../character/pose";
 import { COUNTER_H } from "../../../items/salon";
-import { forwardOf, rightOf, type Point } from "../../../layout";
+import { toLocal } from "../../../items/place";
+import type { Point } from "../../../layout";
 import type { Root } from "../bar/common";
 import { synthStation } from "../salon/synth";
 import type { Spot } from "../types";
@@ -15,8 +16,8 @@ export const STATION = {
     spout: 1.19,
     button: { x: -0.05, y: 1.065, z: 0.122 },
     wand: { x: 0.165, y: 1.03, z: 0.14 },
-    mid: 0.26,
-    far: 0.5,
+    mid: -0.06,
+    far: 0.2,
     lean: 0.3,
   },
 };
@@ -42,11 +43,12 @@ export type Station = {
   away: Vec3;
 };
 
-function shifted(s: Spot, right: number, fwd = 0, lean = 0): Root {
-  const r = rightOf(s.look);
-  const f = forwardOf(s.look);
-  const p: Point = { x: s.stand.x + r.x * right + f.x * fwd, y: s.stand.y + r.y * right + f.y * fwd };
-  return { p, heading: s.look, lean };
+function along(s: Spot, x: number, lean = 0): Root {
+  const local = toLocal(s.place, s.stand.x, s.stand.y);
+  const at = s.model(x, 0, local[1]);
+  const ahead = s.model(x, 0, 0);
+  const p: Point = { x: at[0], y: at[2] };
+  return { p, heading: Math.atan2(ahead[0] - at[0], ahead[2] - at[2]), lean };
 }
 
 export function stationOf(s: Spot): Station {
@@ -59,9 +61,9 @@ export function stationOf(s: Spot): Station {
       look: s.look,
       home: { p: s.stand, heading: s.look },
       turn: { p: s.stand, heading: s.poseLook },
-      work: shifted(s, C.mid, 0, C.lean),
-      mid: shifted(s, C.mid),
-      far: shifted(s, C.far),
+      work: along(s, C.mid, C.lean),
+      mid: along(s, C.mid),
+      far: along(s, C.far),
       glass: grate,
       tapGlass: grate,
       src: at(C.rest.x, C.rest.z),

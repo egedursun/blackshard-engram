@@ -36,8 +36,8 @@ type K = { st: Station; b: Poured; plan: Plan; full: string; heading: number };
 
 const up = (p: Vec3, dy: number): Vec3 => [p[0], p[1] + dy, p[2]];
 
-function sideways(k: K, p: Vec3, d: number): Vec3 {
-  const r = rightOf(k.heading);
+function sideways(k: K, p: Vec3, d: number, heading = k.plan.root?.heading ?? k.heading): Vec3 {
+  const r = rightOf(heading);
   return [p[0] + r.x * d, p[1], p[2] + r.y * d];
 }
 
@@ -56,11 +56,11 @@ function toolHand(at: Vec3, t: Tool): Vec3 {
   return up(at, TOOL[t].grip);
 }
 
-function pourHand(k: K, target: Vec3, t: Tool, side: Side, tilt: number): Vec3 {
+function pourHand(k: K, target: Vec3, t: Tool, side: Side, tilt: number, heading?: number): Vec3 {
   const L = toolTop(t) - TOOL[t].grip;
   const toward = side === "L" ? 1 : -1;
   const lip = up(target, RITUAL.clear);
-  return up(sideways(k, lip, -toward * L * Math.sin(tilt)), -L * Math.cos(tilt));
+  return up(sideways(k, lip, -toward * L * Math.sin(tilt), heading), -L * Math.cos(tilt));
 }
 
 function rimOf(k: K, at: Vec3): Vec3 {
@@ -146,7 +146,7 @@ function fillFrom(k: K, at: Vec3, from: number, to: number, top: Vec3, colour: s
 function pourWith(k: K, side: Side, kind: string, t: Tool, at: Vec3, from: number, to: number, colour: string, dur: number, root?: Root): void {
   const P = RITUAL.pace;
   const tilt = RITUAL.tilt[t];
-  const hand = pourHand(k, rimOf(k, at), t, side, tilt);
+  const hand = pourHand(k, rimOf(k, at), t, side, tilt, (root ?? k.plan.root)?.heading);
   k.plan.beat({ dur: P.reach, ...(root ? { root } : {}), ...H(side, up(hand, 0.04)), look: at });
   k.plan.beat({ dur: 0.35, ...H(side, hand), ...IN(side, toolIn(kind, t, tilt)) });
   fillFrom(k, at, from, to, up(rimOf(k, at), RITUAL.clear), colour, dur, "pour");
@@ -234,7 +234,8 @@ function coldBlend(k: K): void {
   const press: Vec3 = [front.x, button[1], front.y];
   k.plan.beat({ dur: RITUAL.pace.reach, root: st.work, L: press, look: jarAt });
   k.plan.beat({ dur: 0.2, L: up(press, -0.006), tag: "press" });
-  k.plan.beat({ dur: RITUAL.blend, tag: "blend", L: null }, (s) => {
+  k.plan.beat({ dur: 0.35, L: up(jarAt, TOOL.jar.h + 0.035) });
+  k.plan.beat({ dur: RITUAL.blend, tag: "blend" }, (s) => {
     const j = s.get("jar")!;
     s.set("jar", { ...j, jitter: 0.0025 });
   });
