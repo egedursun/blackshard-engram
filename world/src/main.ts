@@ -38,6 +38,8 @@ import { warmMarks } from "./fx/marks";
 import { titleLayer } from "./fx/title";
 import { followStep } from "./live/follow";
 import { insetTarget, listenInset, makeInset, stepInset } from "./scene/inset";
+import { SCENE_INSET_EVENT } from "./ui/scene-inset";
+import { Motion, type Watched } from "./scene/motion";
 import { FrameLoop } from "./scene/loop";
 import { loadMoves, whenMoves } from "./anim/moves";
 
@@ -59,6 +61,7 @@ const PORTRAIT_TOP = 1.95;
 const ITEM_VIEW_MIN_WIDTH = 2.6;
 const WARM_FRAMES = 2;
 const WARM = { under: -40, ghosts: 24 };
+const REST_LATE = 16;
 
 const moves = loadMoves();
 const panelled = wantsPanel(window.location.search);
@@ -102,6 +105,7 @@ character.subscribe(() => {
     stage.scene.add(rig.root);
   }
   if (opts.frozenAt !== null) render();
+  loop.wake();
 });
 
 const world = opts.demo || live ? buildWorld(items) : null;
@@ -147,9 +151,11 @@ bus.onState((s) => view.connection(s));
 if (live) {
   bus.on((batch) => whenMoves(() => {
     live.apply(batch);
+    loop.wake();
   }));
   bus.onState((s) => whenMoves(() => {
     live.connection(s);
+    loop.wake();
   }));
 }
 share({ bus, view });
@@ -251,6 +257,16 @@ const loop = new FrameLoop((f) => requestAnimationFrame(f), render, () => {
   last = performance.now();
 });
 const ghosts = new Map<string, THREE.Object3D>();
+const stillness = new Motion();
+let seenGhosts = "";
+let boardBox: THREE.Box3 | null = null;
+const boardWatch: Watched[] = board ? [{ key: board, root: [board.group], bounds: () => (boardBox ??= new THREE.Box3().setFromObject(board.group)) }] : [];
+const wake = () => loop.wake();
+for (const type of ["pointerdown", "pointermove", "wheel", "dblclick"]) canvas.addEventListener(type, wake, { passive: true });
+window.addEventListener("keydown", wake);
+window.addEventListener("resize", wake);
+document.addEventListener(SCENE_INSET_EVENT, wake);
+media.addEventListener?.("change", wake);
 
 const focusOwner = opts.focus?.kind === "item" ? opts.focus.id : null;
 const focusBox = focusOwner ? bounds.get(focusOwner) ?? null : null;
@@ -310,6 +326,14 @@ function render(): void {
     world.frameMarks({ quaternion: stage.camera.quaternion, perPx: (stage.camera.right - stage.camera.left) / stage.camera.zoom / (canvas.clientWidth || window.innerWidth) });
     show(hud, `${demoLabel(lead?.move ?? "idle", lead?.phase ?? "idle")}\n${hint()}`);
     items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
+    const ghostKey = [...ghosts.keys()].join(",");
+    const moved = stillness.step(stage.camera, [...world.watched(), ...boardWatch], [building, items]) || ghostKey !== seenGhosts || cool !== null || !warmed;
+    seenGhosts = ghostKey;
+    if (!moved && loop.idling) {
+      frameCount(lead?.phase ?? "idle", frames, false);
+      loop.next(true, world.due(live.time()) * 1000 + REST_LATE);
+      return;
+    }
     stage.renderer.render(stage.scene, stage.camera);
     if (!warmed) {
       warmed = true;
@@ -320,7 +344,7 @@ function render(): void {
       cool = null;
     }
     frameCount(lead?.phase ?? "idle", frames);
-    loop.next();
+    loop.next(!moved, world.due(live.time()) * 1000 + REST_LATE);
     return;
   }
   if (opts.demo && world && !demo) {
@@ -402,9 +426,9 @@ function frameCountSoFar(): number {
   return frames;
 }
 
-function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null): void {
-  frames++;
-  if (frames === 1) boot.ready("scene");
+function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null, drawn = true): void {
+  if (drawn) frames++;
+  if (frames === 1 && drawn) boot.ready("scene");
   const time = (performance.now() - startedAt) / 1000;
   const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
   const info = stage.renderer.info.render;

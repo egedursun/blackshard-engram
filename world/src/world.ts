@@ -13,7 +13,10 @@ import { markLayer, type MarkLayer, type MarkView } from "./fx/marks";
 import { titleLayer, type TitleLayer } from "./fx/title";
 import { itemPlacements } from "./items/catalog";
 import type { Placement } from "./items/spec";
+import { bodyBounds, type Watched } from "./scene/motion";
 import { GEM } from "./scene/theme";
+
+export const LIVE_REACH = { pad: 1, top: 3.2 };
 
 export const LIVE_LINGER = 1.5;
 export const ROBOT_POOL = { keep: 30, warm: 2, under: -4 };
@@ -54,6 +57,8 @@ export type World = {
   setBody(body: BodyType): void;
   frameMarks(view: MarkView): void;
   warm(at: { x: number; y: number }): () => void;
+  watched(): Watched[];
+  due(t: number): number;
 };
 
 export function buildWorld(hider: Hider | null): World {
@@ -135,6 +140,24 @@ export function buildWorld(hider: Hider | null): World {
           if (spare.length < ROBOT_POOL.keep) spare.push(r);
         }
       };
+    },
+    due(t) {
+      let soon = Infinity;
+      for (const b of bodies.values()) {
+        const n = b.actor.nextAfter(t);
+        if (n !== null && n < soon) soon = n;
+      }
+      return soon - t;
+    },
+    watched() {
+      const out: Watched[] = [];
+      for (const b of bodies.values()) out.push({ key: b, root: [b.rig.root, b.held.group, b.marks.group, b.title.group], bounds: () => bodyBounds(b.last) });
+      for (const l of lives.values()) {
+        const [x0, z0, x1, z1] = l.place.box;
+        out.push({ key: l, root: [l.root], bounds: () => new THREE.Box3(new THREE.Vector3(x0 - LIVE_REACH.pad, 0, z0 - LIVE_REACH.pad), new THREE.Vector3(x1 + LIVE_REACH.pad, LIVE_REACH.top, z1 + LIVE_REACH.pad)) });
+      }
+      out.push({ key: capsules, root: [capsules.group], bounds: () => new THREE.Sphere(new THREE.Vector3(), flights.length ? Infinity : 0) });
+      return out;
     },
     frameMarks(view) {
       for (const b of bodies.values()) b.marks.frame(view);

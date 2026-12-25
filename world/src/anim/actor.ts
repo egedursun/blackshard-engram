@@ -306,6 +306,17 @@ export class Actor {
     return this.fold?.count ?? 0;
   }
 
+  nextAfter(t: number): number | null {
+    let lo = 0;
+    let hi = this.events.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (eventTime(this.events[mid]) <= t) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo < this.events.length ? eventTime(this.events[lo]) : null;
+  }
+
   private segments(upTo: number): { segs: Entry[]; lastSpot: Spot | null } {
     const base = this.fold && upTo >= this.fold.time ? this.fold : null;
     const segs: Entry[] = base ? base.segs.map((x) => ({ ...x })) : [{ seg: { kind: "idle", t0: -Infinity, origin: this.origin }, from: null }];
