@@ -278,15 +278,22 @@ fn record_json(r: &ActivityRecord) -> Value {
 impl App {
     pub fn life_apply(&self, world: i64, writes: Vec<LifeWrite>) {
         let db = self.db();
+        let Ok(tx) = db.unchecked_transaction() else {
+            self.note("life_write_failed", &[("world", Field::Num(world))]);
+            return;
+        };
         for write in writes {
             let done = match &write {
-                LifeWrite::Row(row) => activity::save_life(&db, row),
-                LifeWrite::Needs { values, at } => activity::save_needs(&db, world, &KEYS, values, *at),
-                LifeWrite::Leftover { id, reason } => activity::add_leftover(&db, world, *id, reason),
+                LifeWrite::Row(row) => activity::save_life(&tx, row),
+                LifeWrite::Needs { values, at } => activity::save_needs(&tx, world, &KEYS, values, *at),
+                LifeWrite::Leftover { id, reason } => activity::add_leftover(&tx, world, *id, reason),
             };
             if done.is_err() {
                 self.note("life_write_failed", &[("world", Field::Num(world))]);
             }
+        }
+        if tx.commit().is_err() {
+            self.note("life_write_failed", &[("world", Field::Num(world))]);
         }
     }
 
