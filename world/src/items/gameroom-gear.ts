@@ -500,17 +500,28 @@ function trophyShelf(s: Size): THREE.Group {
   return g;
 }
 
-export const ITEMS: Record<string, ModelSpec> = {};
+function turned(build: (s: Size) => THREE.Group): (s: Size) => THREE.Group {
+  return (s) => {
+    const g = new THREE.Group();
+    const inner = build({ ...s, w: s.d, d: s.w });
+    inner.rotation.y = Math.PI / 2;
+    g.add(inner);
+    return g;
+  };
+}
+
+export const ITEMS: Record<string, ModelSpec> = {
+  game_console: { build: mediaWall, access: hinged(3) },
+  pool_table: { build: turned(poolTable) },
+  ping_pong_table: { build: turned(tennisTable) },
+  foosball_table: { build: turned(foosball) },
+  dartboard: { build: dartboard },
+  arcade_cabinet: { build: arcade, variants: 2, access: OPEN_FRONT },
+  pinball_machine: { build: pinball, access: OPEN_FRONT },
+};
 
 export const DECOR: Record<string, ModelSpec> = {
-  "bilardo masasi": { build: poolTable, front: "none" },
   "istaka rafi": { build: cueRack, front: "wall", access: OPEN_FRONT },
-  "masa tenisi": { build: tennisTable, front: "none" },
-  "langirt": { build: foosball, front: "none" },
-  "arcade makinesi": { build: arcade, front: "wall", variants: 2, access: OPEN_FRONT },
-  "pinball makinesi": { build: pinball, front: "wall", access: OPEN_FRONT },
-  "dart tahtasi": { build: dartboard, front: "wall" },
-  "konsol dolabi": { build: mediaWall, front: "wall", access: hinged(3) },
   "oyun kanepesi": { build: gamingSofa, front: "west" },
   "seyirci kanepesi": { build: gamingSofa, front: "south" },
   "pelus makinesi": { build: clawMachine, front: "wall", access: OPEN_FRONT },
