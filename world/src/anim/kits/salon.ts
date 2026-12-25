@@ -1,3 +1,4 @@
+import { brewFx, BREW_MOVES, DRINK_MOVES } from "./drinks/moves";
 import { fridgeFx, snack } from "./salon/fridge";
 import { coffee, coffeeFx, drink, synthFx } from "./salon/kitchen";
 import { music, musicFx, plants, plantsFx, puzzle, puzzleFx, stargaze, stargazeFx } from "./salon/living";
@@ -18,9 +19,18 @@ function synthAll(live: Live) {
   };
 }
 
+function coffeeAll(live: Live) {
+  const a = coffeeFx(live);
+  const b = brewFx(live);
+  return (st: FxState) => {
+    a(st);
+    b(st);
+  };
+}
+
 export const KITS: Kit[] = [
-  { kind: "synthesizer_food", moves: [eat, drink], fx: synthAll, build: eatBuild },
-  { kind: "coffee_machine", moves: [coffee], fx: coffeeFx },
+  { kind: "synthesizer_food", moves: [eat, drink, ...DRINK_MOVES], fx: synthAll, build: eatBuild },
+  { kind: "coffee_machine", moves: [coffee, ...BREW_MOVES], fx: coffeeAll },
   { kind: "fridge", moves: [snack], fx: fridgeFx },
   { kind: "kitchen_island", moves: [fruit], fx: islandFx },
   { kind: "sofa", moves: [lounge] },

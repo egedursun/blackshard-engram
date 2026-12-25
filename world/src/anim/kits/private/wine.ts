@@ -8,7 +8,9 @@ import { bodyRot, inHand, mixHold, toFace, type Aim, type Grip, type Hold } from
 import { CORE_PROPS } from "../../../fx/props/core";
 import { nudge } from "../../stance";
 import { sitPhase, spotOf } from "../kit";
-import type { Ctx, FxState, Info, Kit, Live, Phase } from "../types";
+import type { Ctx, FxState, Info, Kit, Live, MoveDef, Phase } from "../types";
+import { CORNER_WINES } from "../../../items/beverages";
+import { drink as barDrink } from "../../../items/drinks";
 import { fadeHeld, clamp01, hideInstance, lookTo, near, pt, reachTo, seg, smooth, stand, step, through } from "./util";
 
 export const WINE = {
@@ -230,11 +232,19 @@ function wineFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   return f;
 }
 
+export function isWine(move: string | null): boolean {
+  return move === "wine" || (!!move && move.startsWith("wine.") && CORNER_WINES.includes(move.slice(5)));
+}
+
+export function wineColour(move: string | null): string | null {
+  return move?.startsWith("wine.") ? (barDrink(move.slice(5))?.colour ?? null) : null;
+}
+
 type Shown = { bottleIn: boolean; bottleDown: boolean; glassDown: boolean; fill: number };
 
 export function wineShown(st: FxState): Shown {
   const idle: Shown = { bottleIn: true, bottleDown: false, glassDown: true, fill: 0 };
-  if (st.move !== "wine" || st.phase === "idle") return idle;
+  if (!isWine(st.move) || st.phase === "idle") return idle;
   if (st.phase === "loop") return { bottleIn: false, bottleDown: true, glassDown: false, fill: 0.7 };
   if (st.phase === "enter") {
     const q = seg(st.t / WINE.enter, WINE.enterMarks);
@@ -282,6 +292,7 @@ function wineFx(live: Live) {
   const fill = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.02, 0.05, 16), fxMat("#7a1f35", 0.15, 0.85));
   fill.name = "fx.wine.fill";
   fill.position.set(WINE_GLASS.x, WINE_COUNTER + 0.03 + 0.125, WINE_GLASS.z);
+  const tint = (fill.material as THREE.MeshStandardMaterial).color.clone();
   live.overlay.add(fill);
   const stores = new Map<THREE.InstancedMesh, Map<number, THREE.Matrix4>>();
   return (st: FxState) => {
@@ -296,34 +307,50 @@ function wineFx(live: Live) {
     }
     down.visible = v.bottleDown;
     if (glass) glass.visible = v.glassDown;
+    const c = wineColour(st.move);
+    (fill.material as THREE.MeshStandardMaterial).color.set(c ?? tint);
     fade(fill, 0.85);
     fill.visible = v.glassDown && v.fill > 0.02;
     fill.scale.set(1, Math.max(0.05, v.fill), 1);
   };
 }
 
+function wineOf(base: MoveDef, id: string): MoveDef {
+  const kind = `wine_glass.${id}`;
+  return {
+    ...base,
+    id: `wine.${id}`,
+    held: kind,
+    frame: (ctx, phase, t, info) => {
+      const f = base.frame(ctx, phase, t, info);
+      f.held = f.held.map((h) => (h.kind === "wine_glass" ? { ...h, kind } : h));
+      return f;
+    },
+  };
+}
+
+const WINE_MOVE: MoveDef = {
+  id: "wine",
+  group: "idle_time",
+  item: "wine_corner",
+  held: "wine_glass",
+  enter: WINE.enter,
+  loop: WINE.loop,
+  exit: WINE.exit,
+  stops: ["wine_corner", "wine_corner.alt"],
+  facing: "free",
+  exitBlend: 0.1,
+  allow: [
+    { body: /^hand\.[LR]$/, part: /^(wine\.(bottle|neck|myglass|counter|shelf|divider)|fx\.wine\.bottle)$/ },
+    { body: /^(hips|thigh\.[LR])$/, part: /^wine_chair\.(cushion|base)$/ },
+  ],
+  frame: fadeHeld(wineFrame),
+};
+
 export const WINE_KITS: Kit[] = [
   {
     kind: "wine_corner",
-    moves: [
-      {
-        id: "wine",
-        group: "idle_time",
-        item: "wine_corner",
-        held: "wine_glass",
-        enter: WINE.enter,
-        loop: WINE.loop,
-        exit: WINE.exit,
-        stops: ["wine_corner", "wine_corner.alt"],
-        facing: "free",
-        exitBlend: 0.1,
-        allow: [
-          { body: /^hand\.[LR]$/, part: /^(wine\.(bottle|neck|myglass|counter|shelf|divider)|fx\.wine\.bottle)$/ },
-          { body: /^(hips|thigh\.[LR])$/, part: /^wine_chair\.(cushion|base)$/ },
-        ],
-        frame: fadeHeld(wineFrame),
-      },
-    ],
+    moves: [WINE_MOVE, ...CORNER_WINES.map((id) => wineOf(WINE_MOVE, id))],
     fx: wineFx,
     build: wineBuild,
   },

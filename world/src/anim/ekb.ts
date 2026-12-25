@@ -1,3 +1,4 @@
+import { BEVERAGES, CORNER_WINES, moveOf } from "../items/beverages";
 import type { Group } from "./kits/types";
 
 export type EkbLine = { id: string; group: Group; item: string | null; section: "B.0" | "B.1" | "B.2" };
@@ -145,7 +146,11 @@ export function shipped(l: EkbLine): boolean {
   return SHIPPED.includes(l.group);
 }
 
-export const EXTRA_IDS: EkbLine[] = [{ id: "codex", group: "tool", item: "hacker_station", section: "B.2" }];
+export const EXTRA_IDS: EkbLine[] = [
+  { id: "codex", group: "tool", item: "hacker_station", section: "B.2" },
+  ...BEVERAGES.map((b): EkbLine => ({ id: moveOf(b), group: b.served === "cold" ? "activity" : "idle_time", item: b.served === "cold" ? "synthesizer_food" : "coffee_machine", section: "B.1" })),
+  ...CORNER_WINES.map((id): EkbLine => ({ id: `wine.${id}`, group: "idle_time", item: "wine_corner", section: "B.1" })),
+];
 
 export const CONTINUES = ["result_page"];
 

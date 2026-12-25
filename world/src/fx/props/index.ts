@@ -1,4 +1,5 @@
 import * as bar from "./bar";
+import * as beverages from "./beverages";
 import * as command from "./command";
 import { CORE, type PropBuild } from "./core";
 import * as corridor from "./corridor";
@@ -11,7 +12,7 @@ import * as salon from "./salon";
 import * as terrace from "./terrace";
 import * as workshop from "./workshop";
 
-export const PROP_BUILDS: Record<string, PropBuild> = Object.assign({}, CORE, ...[library, review, command, workshop, meeting, salon, priv, corridor, robots, terrace, bar].map((g) => g.PROPS));
+export const PROP_BUILDS: Record<string, PropBuild> = Object.assign({}, CORE, ...[library, review, command, workshop, meeting, salon, priv, corridor, robots, terrace, bar, beverages].map((g) => g.PROPS));
 
 export function hasProp(kind: string): boolean {
   return kind in PROP_BUILDS;

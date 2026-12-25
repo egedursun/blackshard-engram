@@ -1,0 +1,101 @@
+import type { Vec3 } from "../../../character/pose";
+import { COUNTER_H } from "../../../items/salon";
+import { forwardOf, rightOf, type Point } from "../../../layout";
+import type { Root } from "../bar/common";
+import { synthStation } from "../salon/synth";
+import type { Spot } from "../types";
+
+export const STATION = {
+  synth: { glass: { x: -0.035, z: 0.13 }, src: { x: -0.235, z: 0.13 }, lean: 0.22, ceiling: 1.44 },
+  coffee: {
+    grate: { x: 0, y: 0.92, z: 0.13 },
+    rest: { x: -0.27, z: 0.25 },
+    left: { x: -0.45, z: 0.22 },
+    right: { x: 0.33, z: 0.24 },
+    spout: 1.19,
+    button: { x: -0.05, y: 1.065, z: 0.122 },
+    wand: { x: 0.165, y: 1.03, z: 0.14 },
+    mid: 0.26,
+    far: 0.5,
+    lean: 0.3,
+  },
+};
+
+export type Station = {
+  hot: boolean;
+  look: number;
+  home: Root;
+  turn: Root;
+  work: Root;
+  mid: Root;
+  far: Root;
+  glass: Vec3;
+  tapGlass: Vec3;
+  src: Vec3;
+  left: Vec3;
+  right: Vec3;
+  spout: Vec3;
+  tap: Vec3;
+  button: Vec3;
+  wand: Vec3;
+  ceiling: number;
+  away: Vec3;
+};
+
+function shifted(s: Spot, right: number, fwd = 0, lean = 0): Root {
+  const r = rightOf(s.look);
+  const f = forwardOf(s.look);
+  const p: Point = { x: s.stand.x + r.x * right + f.x * fwd, y: s.stand.y + r.y * right + f.y * fwd };
+  return { p, heading: s.look, lean };
+}
+
+export function stationOf(s: Spot): Station {
+  if (s.kind === "coffee_machine") {
+    const C = STATION.coffee;
+    const at = (x: number, z: number, y = COUNTER_H): Vec3 => s.model(x, y, z);
+    const grate = at(C.grate.x, C.grate.z, C.grate.y);
+    return {
+      hot: true,
+      look: s.look,
+      home: { p: s.stand, heading: s.look },
+      turn: { p: s.stand, heading: s.poseLook },
+      work: shifted(s, C.mid, 0, C.lean),
+      mid: shifted(s, C.mid),
+      far: shifted(s, C.far),
+      glass: grate,
+      tapGlass: grate,
+      src: at(C.rest.x, C.rest.z),
+      left: at(C.left.x, C.left.z),
+      right: at(C.right.x, C.right.z),
+      spout: at(C.grate.x, C.grate.z, C.spout),
+      tap: at(C.grate.x, C.grate.z, C.spout),
+      button: at(C.button.x, C.button.z, C.button.y),
+      wand: at(C.wand.x, C.wand.z, C.wand.y),
+      ceiling: C.spout,
+      away: at(C.rest.x, C.rest.z),
+    };
+  }
+  const y = synthStation(s);
+  const S = STATION.synth;
+  const at = (x: number, z: number): Vec3 => s.model(x, y.floor, z);
+  return {
+    hot: false,
+    look: s.look,
+    home: y.home,
+    turn: y.turn,
+    work: { ...y.home, lean: S.lean },
+    mid: y.home,
+    far: y.home,
+    glass: at(S.glass.x, S.glass.z),
+    tapGlass: y.coaster,
+    src: at(S.src.x, S.src.z),
+    left: at(S.src.x, S.src.z),
+    right: at(S.glass.x, S.glass.z),
+    spout: y.tap,
+    tap: y.tap,
+    button: at(S.src.x, S.src.z),
+    wand: y.tap,
+    ceiling: S.ceiling,
+    away: y.coaster,
+  };
+}
