@@ -42,10 +42,10 @@ export const SNACK = {
   chest: { up: 1.16, out: 0.28, side: -0.06 },
 };
 
-export function doorSlide(phase: Phase | "idle", t: number): number {
+export function doorSlide(phase: Phase | "idle", t: number, travel = SNACK.slide): number {
   const T = SNACK.t;
   if (phase !== "enter") return 0;
-  return -SNACK.slide * (sm(t, T.open[0], T.open[1]) - sm(t, T.close[0], T.close[1]));
+  return -travel * (sm(t, T.open[0], T.open[1]) - sm(t, T.close[0], T.close[1]));
 }
 
 function handlePoint(s: Spot, slide: number): Vec3 {
@@ -83,18 +83,23 @@ export type Taken = (p: Vec3, opacity: number, rot: Vec3, f: Frame) => Frame["he
 
 const SNACK_BAR: Taken = (p, opacity, rot) => [held("snack_bar", null, opacity, { at: add3(p, [0, 0.015, 0]), rot })];
 
-export function cabinetEnter(s: Spot, t: number, take: Vec3 = snackPoint(s), taken: Taken = SNACK_BAR): Frame {
+export type Fit = { travel: number; step: number; lean: number; shift: number };
+
+export const FRIDGE_FIT: Fit = { travel: SNACK.slide, step: SNACK.step, lean: SNACK.lean, shift: SNACK.shift };
+
+export function cabinetEnter(s: Spot, t: number, take: Vec3 = snackPoint(s), taken: Taken = SNACK_BAR, fit: Fit = FRIDGE_FIT): Frame {
   const T = SNACK.t;
-  const d = SNACK.step * (sm(t, T.stepIn[0], T.stepIn[1]) - sm(t, T.stepOut[0], T.stepOut[1]));
-  const side = SNACK.shift * (sm(t, T.open[0], T.open[1]) - sm(t, T.stepIn[0], T.stepIn[1]) + sm(t, T.stepOut[0], T.stepOut[1]) - sm(t, T.close[0], T.close[1]));
+  const travel = fit.travel;
+  const d = fit.step * (sm(t, T.stepIn[0], T.stepIn[1]) - sm(t, T.stepOut[0], T.stepOut[1]));
+  const side = fit.shift * (sm(t, T.open[0], T.open[1]) - sm(t, T.stepIn[0], T.stepIn[1]) + sm(t, T.stepOut[0], T.stepOut[1]) - sm(t, T.close[0], T.close[1]));
   const f = pivot(workAt(s, d, side, s.look, t), s.look, s.poseLook, sm(t, T.turn[0], T.turn[1]));
-  bow(f, SNACK.lean * bump(t, T.take[0], T.lift[1], 0.6));
-  const slide = doorSlide("enter", t);
+  bow(f, fit.lean * bump(t, T.take[0], T.lift[1], 0.6));
+  const slide = doorSlide("enter", t, travel);
   const restL = body(f, [0.17, 0.92 + f.body.hips[1], 0.0]);
   const restR = body(f, [-0.2, 0.9 + f.body.hips[1], 0.05]);
   const h = handlePoint(s, slide);
-  const openHold = handlePoint(s, doorSlide("enter", Math.min(t, T.letgo[0])));
-  const closeHold = edgePoint(s, doorSlide("enter", Math.min(Math.max(t, T.regrab[0]), T.release[0])));
+  const openHold = handlePoint(s, doorSlide("enter", Math.min(t, T.letgo[0]), travel));
+  const closeHold = edgePoint(s, doorSlide("enter", Math.min(Math.max(t, T.regrab[0]), T.release[0]), travel));
   const onR = sm(t, T.reach[0], T.reach[1]) * (1 - sm(t, T.letgo[0], T.letgo[1]));
   const onL = sm(t, T.regrab[0], T.regrab[1]) * (1 - sm(t, T.release[0], T.release[1]));
   f.hands.L = grip(lerp3(restL, closeHold, onL), { w: 1, elbow: [0.8, -0.8, -0.2], wrist: [0, 0, -0.4 * onL] });

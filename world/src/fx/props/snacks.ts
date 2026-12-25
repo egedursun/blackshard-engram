@@ -12,6 +12,7 @@ export const SNACK_SIZE = {
   cup: { top: 0.036, bottom: 0.028, h: 0.068, foil: 0.003 },
   spoon: { len: 0.1, bowl: 0.013 },
   hold: 0.045,
+  held: 1.3,
 };
 
 export type SnackProp = { grip: V3; open: V3; span: number };
@@ -823,12 +824,24 @@ function pieceProp(s: Snack): THREE.Group {
   return o;
 }
 
+function inHand(o: THREE.Group): THREE.Group {
+  const k = SNACK_SIZE.held;
+  const inner = new THREE.Group();
+  inner.scale.setScalar(k);
+  inner.add(...o.children);
+  o.add(inner);
+  const d = snackProp(o);
+  const by = (v: V3): V3 => [v[0] * k, v[1] * k, v[2] * k];
+  o.userData.snack = { grip: by(d.grip), open: by(d.open), span: d.span * k };
+  return o;
+}
+
 export const PROPS: Record<string, PropBuild> = Object.fromEntries(
   SNACKS.flatMap((s) => {
-    const out: [string, PropBuild][] = [[kindOf(s), () => mainOf(s)]];
-    if (s.eat === "pick") out.push([kindOf(s, "piece"), () => pieceProp(s)]);
-    if (s.eat === "spoon") out.push([kindOf(s, "spoon"), () => spoon(s)]);
-    if (coverOf(s)) out.push([kindOf(s, "cover"), () => coverFor(s)!]);
+    const out: [string, PropBuild][] = [[kindOf(s), () => inHand(mainOf(s))]];
+    if (s.eat === "pick") out.push([kindOf(s, "piece"), () => inHand(pieceProp(s))]);
+    if (s.eat === "spoon") out.push([kindOf(s, "spoon"), () => inHand(spoon(s))]);
+    if (coverOf(s)) out.push([kindOf(s, "cover"), () => inHand(coverFor(s)!)]);
     return out;
   }),
 );
