@@ -15,6 +15,7 @@
     {
       "course": "main",
       "en": "hamburger",
+      "en_a": "a hamburger",
       "family": "board",
       "id": "hamburger",
       "routed": null,
@@ -24,6 +25,7 @@
     {
       "course": "main",
       "en": "cheeseburger",
+      "en_a": "a cheeseburger",
       "family": "board",
       "id": "cheeseburger",
       "routed": null,
@@ -33,6 +35,7 @@
     {
       "course": "main",
       "en": "pizza",
+      "en_a": "pizza",
       "family": "board",
       "id": "pizza",
       "routed": null,
@@ -42,6 +45,7 @@
     {
       "course": "main",
       "en": "sandwich",
+      "en_a": "a sandwich",
       "family": "board",
       "id": "sandwich",
       "routed": null,
@@ -51,6 +55,7 @@
     {
       "course": "main",
       "en": "club sandwich",
+      "en_a": "a club sandwich",
       "family": "board",
       "id": "club_sandwich",
       "routed": null,
@@ -60,6 +65,7 @@
     {
       "course": "main",
       "en": "tacos",
+      "en_a": "tacos",
       "family": "plate",
       "id": "taco",
       "routed": null,
@@ -69,6 +75,7 @@
     {
       "course": "main",
       "en": "burrito",
+      "en_a": "a burrito",
       "family": "plate",
       "id": "burrito",
       "routed": null,
@@ -78,6 +85,7 @@
     {
       "course": "main",
       "en": "quesadilla",
+      "en_a": "a quesadilla",
       "family": "board",
       "id": "quesadilla",
       "routed": null,
@@ -87,6 +95,7 @@
     {
       "course": "main",
       "en": "hot dog",
+      "en_a": "a hot dog",
       "family": "basket",
       "id": "hot_dog",
       "routed": null,
@@ -96,6 +105,7 @@
     {
       "course": "main",
       "en": "wrap",
+      "en_a": "a wrap",
       "family": "plate",
       "id": "wrap",
       "routed": null,
@@ -105,6 +115,7 @@
     {
       "course": "main",
       "en": "falafel",
+      "en_a": "falafel",
       "family": "plate",
       "id": "falafel",
       "routed": null,
@@ -114,6 +125,7 @@
     {
       "course": "main",
       "en": "kebab",
+      "en_a": "a kebab",
       "family": "plate",
       "id": "kebab",
       "routed": null,
@@ -123,6 +135,7 @@
     {
       "course": "main",
       "en": "steak",
+      "en_a": "a steak",
       "family": "plate",
       "id": "steak",
       "routed": null,
@@ -132,6 +145,7 @@
     {
       "course": "main",
       "en": "ribs",
+      "en_a": "ribs",
       "family": "board",
       "id": "ribs",
       "routed": null,
@@ -141,6 +155,7 @@
     {
       "course": "main",
       "en": "grilled chicken",
+      "en_a": "grilled chicken",
       "family": "plate",
       "id": "grilled_chicken",
       "routed": null,
@@ -150,6 +165,7 @@
     {
       "course": "main",
       "en": "fried chicken",
+      "en_a": "fried chicken",
       "family": "basket",
       "id": "fried_chicken",
       "routed": null,
@@ -159,6 +175,7 @@
     {
       "course": "main",
       "en": "chicken wings",
+      "en_a": "chicken wings",
       "family": "basket",
       "id": "chicken_wings",
       "routed": null,
@@ -168,6 +185,7 @@
     {
       "course": "main",
       "en": "köfte",
+      "en_a": "köfte",
       "family": "plate",
       "id": "kofte",
       "routed": null,
@@ -177,6 +195,7 @@
     {
       "course": "main",
       "en": "grilled salmon",
+      "en_a": "grilled salmon",
       "family": "plate",
       "id": "grilled_salmon",
       "routed": null,
@@ -186,6 +205,7 @@
     {
       "course": "main",
       "en": "fish and chips",
+      "en_a": "fish and chips",
       "family": "basket",
       "id": "fish_and_chips",
       "routed": null,
@@ -195,6 +215,7 @@
     {
       "course": "main",
       "en": "shrimp",
+      "en_a": "shrimp",
       "family": "plate",
       "id": "shrimp",
       "routed": null,
@@ -204,6 +225,7 @@
     {
       "course": "main",
       "en": "lobster",
+      "en_a": "lobster",
       "family": "plate",
       "id": "lobster",
       "routed": null,
@@ -213,6 +235,7 @@
     {
       "course": "main",
       "en": "spaghetti",
+      "en_a": "spaghetti",
       "family": "plate",
       "id": "spaghetti",
       "routed": null,
@@ -222,6 +245,7 @@
     {
       "course": "main",
       "en": "lasagne",
+      "en_a": "lasagne",
       "family": "plate",
       "id": "lasagne",
       "routed": null,
@@ -231,6 +255,7 @@
     {
       "course": "main",
       "en": "mac and cheese",
+      "en_a": "mac and cheese",
       "family": "bowl",
       "id": "mac_and_cheese",
       "routed": null,
@@ -240,6 +265,7 @@
     {
       "course": "main",
       "en": "ravioli",
+      "en_a": "ravioli",
       "family": "plate",
       "id": "ravioli",
       "routed": null,
@@ -249,6 +275,7 @@
     {
       "course": "main",
       "en": "risotto",
+      "en_a": "risotto",
       "family": "bowl",
       "id": "risotto",
       "routed": null,
@@ -258,6 +285,7 @@
     {
       "course": "main",
       "en": "gnocchi",
+      "en_a": "gnocchi",
       "family": "plate",
       "id": "gnocchi",
       "routed": null,
@@ -267,6 +295,7 @@
     {
       "course": "main",
       "en": "rice pilaf",
+      "en_a": "rice pilaf",
       "family": "plate",
       "id": "pilaf",
       "routed": null,
@@ -276,6 +305,7 @@
     {
       "course": "main",
       "en": "paella",
+      "en_a": "paella",
       "family": "pot",
       "id": "paella",
       "routed": null,
@@ -285,6 +315,7 @@
     {
       "course": "main",
       "en": "curry",
+      "en_a": "a curry",
       "family": "bowl",
       "id": "curry",
       "routed": null,
@@ -294,6 +325,7 @@
     {
       "course": "main",
       "en": "fried rice",
+      "en_a": "fried rice",
       "family": "bowl",
       "id": "fried_rice",
       "routed": null,
@@ -303,6 +335,7 @@
     {
       "course": "main",
       "en": "noodles",
+      "en_a": "noodles",
       "family": "bowl",
       "id": "noodles",
       "routed": null,
@@ -312,6 +345,7 @@
     {
       "course": "main",
       "en": "pad thai",
+      "en_a": "pad thai",
       "family": "plate",
       "id": "pad_thai",
       "routed": null,
@@ -321,6 +355,7 @@
     {
       "course": "main",
       "en": "ramen",
+      "en_a": "ramen",
       "family": "bowl",
       "id": "ramen",
       "routed": null,
@@ -330,6 +365,7 @@
     {
       "course": "main",
       "en": "sushi",
+      "en_a": "sushi",
       "family": "board",
       "id": "sushi",
       "routed": null,
@@ -339,6 +375,7 @@
     {
       "course": "main",
       "en": "dumplings",
+      "en_a": "dumplings",
       "family": "basket",
       "id": "dumplings",
       "routed": null,
@@ -348,6 +385,7 @@
     {
       "course": "main",
       "en": "spring rolls",
+      "en_a": "spring rolls",
       "family": "plate",
       "id": "spring_rolls",
       "routed": null,
@@ -357,6 +395,7 @@
     {
       "course": "main",
       "en": "poke bowl",
+      "en_a": "a poke bowl",
       "family": "bowl",
       "id": "poke_bowl",
       "routed": null,
@@ -366,6 +405,7 @@
     {
       "course": "main",
       "en": "Caesar salad",
+      "en_a": "a Caesar salad",
       "family": "bowl",
       "id": "caesar_salad",
       "routed": null,
@@ -375,6 +415,7 @@
     {
       "course": "main",
       "en": "Greek salad",
+      "en_a": "a Greek salad",
       "family": "bowl",
       "id": "greek_salad",
       "routed": null,
@@ -384,6 +425,7 @@
     {
       "course": "main",
       "en": "tomato soup",
+      "en_a": "tomato soup",
       "family": "bowl",
       "id": "tomato_soup",
       "routed": null,
@@ -393,6 +435,7 @@
     {
       "course": "main",
       "en": "mushroom soup",
+      "en_a": "mushroom soup",
       "family": "bowl",
       "id": "mushroom_soup",
       "routed": null,
@@ -402,6 +445,7 @@
     {
       "course": "main",
       "en": "chicken soup",
+      "en_a": "chicken soup",
       "family": "bowl",
       "id": "chicken_soup",
       "routed": null,
@@ -411,6 +455,7 @@
     {
       "course": "main",
       "en": "güveç stew",
+      "en_a": "a güveç stew",
       "family": "pot",
       "id": "guvec",
       "routed": null,
@@ -420,6 +465,7 @@
     {
       "course": "main",
       "en": "mashed potatoes",
+      "en_a": "mashed potatoes",
       "family": "plate",
       "id": "mashed_potatoes",
       "routed": null,
@@ -429,6 +475,7 @@
     {
       "course": "main",
       "en": "baked potato",
+      "en_a": "a baked potato",
       "family": "plate",
       "id": "baked_potato",
       "routed": null,
@@ -438,6 +485,7 @@
     {
       "course": "main",
       "en": "fries",
+      "en_a": "fries",
       "family": "basket",
       "id": "fries",
       "routed": null,
@@ -447,6 +495,7 @@
     {
       "course": "main",
       "en": "grilled vegetables",
+      "en_a": "grilled vegetables",
       "family": "plate",
       "id": "grilled_vegetables",
       "routed": null,
@@ -456,6 +505,7 @@
     {
       "course": "breakfast",
       "en": "omelette",
+      "en_a": "an omelette",
       "family": "plate",
       "id": "omelette",
       "routed": null,
@@ -465,6 +515,7 @@
     {
       "course": "breakfast",
       "en": "fried eggs",
+      "en_a": "fried eggs",
       "family": "pot",
       "id": "fried_eggs",
       "routed": null,
@@ -474,6 +525,7 @@
     {
       "course": "breakfast",
       "en": "eggs Benedict",
+      "en_a": "eggs Benedict",
       "family": "plate",
       "id": "eggs_benedict",
       "routed": null,
@@ -483,6 +535,7 @@
     {
       "course": "breakfast",
       "en": "avocado toast",
+      "en_a": "avocado toast",
       "family": "board",
       "id": "avocado_toast",
       "routed": null,
@@ -492,6 +545,7 @@
     {
       "course": "breakfast",
       "en": "French toast",
+      "en_a": "French toast",
       "family": "plate",
       "id": "french_toast",
       "routed": null,
@@ -501,6 +555,7 @@
     {
       "course": "breakfast",
       "en": "pancakes",
+      "en_a": "pancakes",
       "family": "plate",
       "id": "pancakes",
       "routed": null,
@@ -510,6 +565,7 @@
     {
       "course": "breakfast",
       "en": "waffle",
+      "en_a": "a waffle",
       "family": "plate",
       "id": "waffle",
       "routed": null,
@@ -519,6 +575,7 @@
     {
       "course": "breakfast",
       "en": "croissant",
+      "en_a": "a croissant",
       "family": "plate",
       "id": "croissant",
       "routed": null,
@@ -528,6 +585,7 @@
     {
       "course": "breakfast",
       "en": "bagel",
+      "en_a": "a bagel",
       "family": "board",
       "id": "bagel",
       "routed": null,
@@ -537,6 +595,7 @@
     {
       "course": "breakfast",
       "en": "oatmeal",
+      "en_a": "oatmeal",
       "family": "bowl",
       "id": "oatmeal",
       "routed": null,
@@ -546,6 +605,7 @@
     {
       "course": "breakfast",
       "en": "granola and yogurt",
+      "en_a": "granola and yogurt",
       "family": "bowl",
       "id": "granola_yogurt",
       "routed": null,
@@ -555,6 +615,7 @@
     {
       "course": "breakfast",
       "en": "fruit plate",
+      "en_a": "a fruit plate",
       "family": "plate",
       "id": "fruit_plate",
       "routed": null,
@@ -564,6 +625,7 @@
     {
       "course": "breakfast",
       "en": "cheese plate",
+      "en_a": "a cheese plate",
       "family": "board",
       "id": "cheese_plate",
       "routed": null,
@@ -573,6 +635,7 @@
     {
       "course": "main",
       "en": "hummus and pita",
+      "en_a": "hummus and pita",
       "family": "plate",
       "id": "hummus_pita",
       "routed": null,
@@ -582,6 +645,7 @@
     {
       "course": "dessert",
       "en": "cheesecake",
+      "en_a": "cheesecake",
       "family": "plate",
       "id": "cheesecake",
       "routed": null,
@@ -591,6 +655,7 @@
     {
       "course": "dessert",
       "en": "chocolate cake",
+      "en_a": "chocolate cake",
       "family": "plate",
       "id": "chocolate_cake",
       "routed": null,
@@ -600,6 +665,7 @@
     {
       "course": "dessert",
       "en": "apple pie",
+      "en_a": "apple pie",
       "family": "plate",
       "id": "apple_pie",
       "routed": null,
@@ -609,6 +675,7 @@
     {
       "course": "dessert",
       "en": "tiramisu",
+      "en_a": "tiramisu",
       "family": "bowl",
       "id": "tiramisu",
       "routed": null,
@@ -618,6 +685,7 @@
     {
       "course": "dessert",
       "en": "brownie",
+      "en_a": "a brownie",
       "family": "plate",
       "id": "brownie",
       "routed": null,
@@ -627,6 +695,7 @@
     {
       "course": "dessert",
       "en": "donut",
+      "en_a": "a donut",
       "family": "plate",
       "id": "donut",
       "routed": null,
@@ -636,6 +705,7 @@
     {
       "course": "dessert",
       "en": "ice cream",
+      "en_a": "ice cream",
       "family": "bowl",
       "id": "ice_cream",
       "routed": "ice_cream",
@@ -645,6 +715,7 @@
     {
       "course": "main",
       "en": "biryani",
+      "en_a": "biryani",
       "family": "pot",
       "id": "biryani",
       "routed": null,
@@ -654,6 +725,7 @@
     {
       "course": "main",
       "en": "dal",
+      "en_a": "dal",
       "family": "bowl",
       "id": "dal",
       "routed": null,
@@ -663,6 +735,7 @@
     {
       "course": "main",
       "en": "tandoori chicken",
+      "en_a": "tandoori chicken",
       "family": "plate",
       "id": "tandoori_chicken",
       "routed": null,
@@ -672,6 +745,7 @@
     {
       "course": "main",
       "en": "samosas",
+      "en_a": "samosas",
       "family": "plate",
       "id": "samosa",
       "routed": null,
@@ -681,6 +755,7 @@
     {
       "course": "main",
       "en": "dosa",
+      "en_a": "a dosa",
       "family": "plate",
       "id": "dosa",
       "routed": null,
@@ -690,6 +765,7 @@
     {
       "course": "main",
       "en": "naan",
+      "en_a": "naan",
       "family": "basket",
       "id": "naan",
       "routed": null,
@@ -699,6 +775,7 @@
     {
       "course": "main",
       "en": "Peking duck",
+      "en_a": "Peking duck",
       "family": "plate",
       "id": "peking_duck",
       "routed": null,
@@ -708,6 +785,7 @@
     {
       "course": "main",
       "en": "mapo tofu",
+      "en_a": "mapo tofu",
       "family": "bowl",
       "id": "mapo_tofu",
       "routed": null,
@@ -717,6 +795,7 @@
     {
       "course": "main",
       "en": "sweet and sour chicken",
+      "en_a": "sweet and sour chicken",
       "family": "plate",
       "id": "sweet_sour_chicken",
       "routed": null,
@@ -726,6 +805,7 @@
     {
       "course": "main",
       "en": "hot pot",
+      "en_a": "hot pot",
       "family": "pot",
       "id": "hot_pot",
       "routed": null,
@@ -735,6 +815,7 @@
     {
       "course": "main",
       "en": "bao buns",
+      "en_a": "bao buns",
       "family": "basket",
       "id": "bao",
       "routed": null,
@@ -744,6 +825,7 @@
     {
       "course": "breakfast",
       "en": "congee",
+      "en_a": "congee",
       "family": "bowl",
       "id": "congee",
       "routed": null,
@@ -753,6 +835,7 @@
     {
       "course": "main",
       "en": "bibimbap",
+      "en_a": "bibimbap",
       "family": "bowl",
       "id": "bibimbap",
       "routed": null,
@@ -762,6 +845,7 @@
     {
       "course": "main",
       "en": "kimbap",
+      "en_a": "kimbap",
       "family": "board",
       "id": "kimbap",
       "routed": null,
@@ -771,6 +855,7 @@
     {
       "course": "main",
       "en": "Korean barbecue",
+      "en_a": "Korean barbecue",
       "family": "plate",
       "id": "korean_bbq",
       "routed": null,
@@ -780,6 +865,7 @@
     {
       "course": "main",
       "en": "kimchi stew",
+      "en_a": "kimchi stew",
       "family": "pot",
       "id": "kimchi_stew",
       "routed": null,
@@ -789,6 +875,7 @@
     {
       "course": "main",
       "en": "pho",
+      "en_a": "pho",
       "family": "bowl",
       "id": "pho",
       "routed": null,
@@ -798,6 +885,7 @@
     {
       "course": "main",
       "en": "banh mi",
+      "en_a": "a banh mi",
       "family": "board",
       "id": "banh_mi",
       "routed": null,
@@ -807,6 +895,7 @@
     {
       "course": "main",
       "en": "tom yum",
+      "en_a": "tom yum",
       "family": "bowl",
       "id": "tom_yum",
       "routed": null,
@@ -816,6 +905,7 @@
     {
       "course": "main",
       "en": "satay",
+      "en_a": "satay",
       "family": "plate",
       "id": "satay",
       "routed": null,
@@ -825,6 +915,7 @@
     {
       "course": "main",
       "en": "nasi goreng",
+      "en_a": "nasi goreng",
       "family": "plate",
       "id": "nasi_goreng",
       "routed": null,
@@ -834,6 +925,7 @@
     {
       "course": "main",
       "en": "enchiladas",
+      "en_a": "enchiladas",
       "family": "plate",
       "id": "enchiladas",
       "routed": null,
@@ -843,6 +935,7 @@
     {
       "course": "main",
       "en": "tamales",
+      "en_a": "tamales",
       "family": "plate",
       "id": "tamales",
       "routed": null,
@@ -852,6 +945,7 @@
     {
       "course": "main",
       "en": "empanadas",
+      "en_a": "empanadas",
       "family": "basket",
       "id": "empanadas",
       "routed": null,
@@ -861,6 +955,7 @@
     {
       "course": "main",
       "en": "arepa",
+      "en_a": "an arepa",
       "family": "plate",
       "id": "arepa",
       "routed": null,
@@ -870,6 +965,7 @@
     {
       "course": "main",
       "en": "ceviche",
+      "en_a": "ceviche",
       "family": "bowl",
       "id": "ceviche",
       "routed": null,
@@ -879,6 +975,7 @@
     {
       "course": "main",
       "en": "feijoada",
+      "en_a": "feijoada",
       "family": "pot",
       "id": "feijoada",
       "routed": null,
@@ -888,6 +985,7 @@
     {
       "course": "main",
       "en": "nachos",
+      "en_a": "nachos",
       "family": "plate",
       "id": "nachos",
       "routed": null,
@@ -897,6 +995,7 @@
     {
       "course": "main",
       "en": "chili",
+      "en_a": "chili",
       "family": "bowl",
       "id": "chili",
       "routed": null,
@@ -906,6 +1005,7 @@
     {
       "course": "breakfast",
       "en": "shakshuka",
+      "en_a": "shakshuka",
       "family": "pot",
       "id": "shakshuka",
       "routed": null,
@@ -915,6 +1015,7 @@
     {
       "course": "main",
       "en": "dolma",
+      "en_a": "dolma",
       "family": "plate",
       "id": "dolma",
       "routed": null,
@@ -924,6 +1025,7 @@
     {
       "course": "main",
       "en": "tabbouleh",
+      "en_a": "tabbouleh",
       "family": "bowl",
       "id": "tabbouleh",
       "routed": null,
@@ -933,6 +1035,7 @@
     {
       "course": "main",
       "en": "couscous",
+      "en_a": "couscous",
       "family": "bowl",
       "id": "couscous",
       "routed": null,
@@ -942,6 +1045,7 @@
     {
       "course": "main",
       "en": "tagine",
+      "en_a": "a tagine",
       "family": "pot",
       "id": "tagine",
       "routed": null,
@@ -951,6 +1055,7 @@
     {
       "course": "main",
       "en": "moussaka",
+      "en_a": "moussaka",
       "family": "plate",
       "id": "moussaka",
       "routed": null,
@@ -960,6 +1065,7 @@
     {
       "course": "main",
       "en": "jollof rice",
+      "en_a": "jollof rice",
       "family": "plate",
       "id": "jollof_rice",
       "routed": null,
@@ -969,6 +1075,7 @@
     {
       "course": "main",
       "en": "injera",
+      "en_a": "injera",
       "family": "plate",
       "id": "injera",
       "routed": null,
@@ -978,6 +1085,7 @@
     {
       "course": "main",
       "en": "fufu",
+      "en_a": "fufu",
       "family": "bowl",
       "id": "fufu",
       "routed": null,
@@ -987,6 +1095,7 @@
     {
       "course": "main",
       "en": "schnitzel",
+      "en_a": "a schnitzel",
       "family": "plate",
       "id": "schnitzel",
       "routed": null,
@@ -996,6 +1105,7 @@
     {
       "course": "main",
       "en": "goulash",
+      "en_a": "goulash",
       "family": "pot",
       "id": "goulash",
       "routed": null,
@@ -1005,6 +1115,7 @@
     {
       "course": "main",
       "en": "borscht",
+      "en_a": "borscht",
       "family": "bowl",
       "id": "borscht",
       "routed": null,
@@ -1014,6 +1125,7 @@
     {
       "course": "main",
       "en": "pierogi",
+      "en_a": "pierogi",
       "family": "plate",
       "id": "pierogi",
       "routed": null,
@@ -1023,6 +1135,7 @@
     {
       "course": "main",
       "en": "ratatouille",
+      "en_a": "ratatouille",
       "family": "plate",
       "id": "ratatouille",
       "routed": null,
@@ -1032,6 +1145,7 @@
     {
       "course": "main",
       "en": "quiche",
+      "en_a": "quiche",
       "family": "plate",
       "id": "quiche",
       "routed": null,
@@ -1041,6 +1155,7 @@
     {
       "course": "main",
       "en": "tapas",
+      "en_a": "tapas",
       "family": "board",
       "id": "tapas",
       "routed": null,
@@ -1050,6 +1165,7 @@
     {
       "course": "main",
       "en": "fondue",
+      "en_a": "fondue",
       "family": "pot",
       "id": "fondue",
       "routed": null,
@@ -1059,6 +1175,7 @@
     {
       "course": "main",
       "en": "roast",
+      "en_a": "a roast",
       "family": "plate",
       "id": "roast",
       "routed": null,
@@ -1068,6 +1185,7 @@
     {
       "course": "main",
       "en": "sausages and potatoes",
+      "en_a": "sausages and potatoes",
       "family": "plate",
       "id": "sausage_potatoes",
       "routed": null,
@@ -1077,6 +1195,7 @@
     {
       "course": "breakfast",
       "en": "full English breakfast",
+      "en_a": "a full English breakfast",
       "family": "plate",
       "id": "english_breakfast",
       "routed": null,
@@ -1086,6 +1205,7 @@
     {
       "course": "main",
       "en": "lentil stew",
+      "en_a": "lentil stew",
       "family": "bowl",
       "id": "lentil_stew",
       "routed": null,
@@ -1095,6 +1215,7 @@
     {
       "course": "main",
       "en": "bean stew",
+      "en_a": "bean stew",
       "family": "bowl",
       "id": "bean_stew",
       "routed": null,
@@ -1104,6 +1225,7 @@
     {
       "course": "main",
       "en": "stuffed peppers",
+      "en_a": "stuffed peppers",
       "family": "plate",
       "id": "stuffed_peppers",
       "routed": null,
@@ -1113,6 +1235,7 @@
     {
       "course": "main",
       "en": "tofu with vegetables",
+      "en_a": "tofu with vegetables",
       "family": "bowl",
       "id": "vegetable_tofu",
       "routed": null,
@@ -1122,6 +1245,7 @@
     {
       "course": "main",
       "en": "tuna salad",
+      "en_a": "a tuna salad",
       "family": "bowl",
       "id": "tuna_salad",
       "routed": null,

@@ -6,7 +6,7 @@ export type Family = "plate" | "bowl" | "board" | "basket" | "pot";
 
 export type Utensil = "knife_fork" | "spoon" | "chopsticks" | "hands";
 
-export type Meal = { id: string; tr: string; en: string; course: Course; family: Family; utensil: Utensil; routed: string | null };
+export type Meal = { id: string; tr: string; en: string; en_a: string; course: Course; family: Family; utensil: Utensil; routed: string | null };
 
 export const FAMILIES = catalog.families as Family[];
 
@@ -24,6 +24,16 @@ export function mealMove(m: Pick<Meal, "id">): string {
 
 export function mealOf(id: string): Meal | undefined {
   return MEALS.find((m) => m.id === id);
+}
+
+export function mealOfInput(input: string | null | undefined): Meal | undefined {
+  try {
+    const v = JSON.parse(input ?? "") as unknown;
+    const id = v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>).meal : null;
+    return typeof id === "string" ? SERVED.find((m) => m.id === id) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export function mealOfMove(move: string | null | undefined): Meal | undefined {

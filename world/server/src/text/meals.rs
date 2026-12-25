@@ -25,7 +25,7 @@ pub fn said(words: MealWords, m: &Meal) -> (String, String) {
 #[cfg(test)]
 mod tests {
     use crate::life::{note_lines, NoteFacts, Told};
-    use crate::rules::meals::MEALS;
+    use crate::rules::meals::served;
     use crate::rules::RULES;
 
     fn told(status: &str, forced: bool, meal: &str) -> Told {
@@ -81,7 +81,7 @@ mod tests {
 
     #[test]
     fn every_dish_reads_as_a_whole_turkish_sentence_with_no_case_ending_to_get_wrong() {
-        for m in MEALS {
+        for m in served() {
             let lines = note_lines(&since(vec![told("done", false, m.id), told("cut", false, m.id)]), &RULES);
             assert_eq!(lines.tr[0], format!("Yemek masasında {} yedim.", m.tr), "{}", m.id);
             let mut first = m.tr.chars();

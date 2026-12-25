@@ -280,6 +280,7 @@ pub fn catalog() -> Value {
             "id": m.id,
             "tr": m.tr,
             "en": m.en,
+            "en_a": m.en_a,
             "course": m.course.as_str(),
             "family": m.family.as_str(),
             "utensil": m.utensil.as_str(),

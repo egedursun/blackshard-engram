@@ -358,17 +358,17 @@ function sandwichHalf(fill2: string[], tall = false): Build {
       put(c.o, G.cyl(0.0015, 0.0015, 0.05, 6), mat(F.wood, { rough: 0.6 }), [0, c.y + y + 0.01, -0.005]);
       ball(c, F.olive, [0, y + 0.03, -0.005], 0.006);
     }
-    tipAt(c, fill2[0], [0, y * 0.4, -0.024], 0.009, 0.012);
+    tipAt(c, fill2[0], [0, y * 0.4, -0.044], 0.009, 0.012);
   };
 }
 
 function pizzaSlice(c: Ctx): void {
-  wedge(c, F.crust, [0, 0, 0.055], 0.11, 0.008, Math.PI / 3, -Math.PI / 2);
-  wedge(c, F.sauce, [0, 0.008, 0.052], 0.1, 0.002, Math.PI / 3 - 0.08, -Math.PI / 2);
-  wedge(c, F.mozz, [0, 0.009, 0.05], 0.094, 0.003, Math.PI / 3 - 0.14, -Math.PI / 2);
-  disc(c, F.pepperoni, [0.01, 0.011, 0.015], 0.011, 0.002);
-  disc(c, F.pepperoni, [-0.012, 0.011, 0.035], 0.01, 0.002);
-  put(c.o, G.box(0.012, 0.002, 0.008), food(F.basil), [0.003, c.y + 0.013, 0.03], { rot: [0, 0.6, 0] });
+  wedge(c, F.crust, [0, 0, -0.055], 0.11, 0.008, Math.PI / 3, Math.PI / 2);
+  wedge(c, F.sauce, [0, 0.008, -0.052], 0.1, 0.002, Math.PI / 3 - 0.08, Math.PI / 2);
+  wedge(c, F.mozz, [0, 0.009, -0.05], 0.094, 0.003, Math.PI / 3 - 0.14, Math.PI / 2);
+  disc(c, F.pepperoni, [0.01, 0.011, -0.015], 0.011, 0.002);
+  disc(c, F.pepperoni, [-0.012, 0.011, 0.02], 0.01, 0.002);
+  put(c.o, G.box(0.012, 0.002, 0.008), food(F.basil), [0.003, c.y + 0.013, 0.0], { rot: [0, 0.6, 0] });
   tipAt(c, F.mozz, [0, 0.008, -0.055], 0.006, 0.004);
 }
 
@@ -417,7 +417,8 @@ const LOOKS: Record<string, Look> = {
   pizza: {
     vessel: "board",
     food: (c) => {
-      for (let i = 1; i < 6; i++) {
+      for (let i = 0; i < 6; i++) {
+        if (i === 3) continue;
         const a = -Math.PI / 2 + (i * Math.PI) / 3;
         const s = new THREE.Group();
         s.position.set(0, 0, 0);
@@ -432,7 +433,7 @@ const LOOKS: Record<string, Look> = {
       }
     },
     bite: F.mozz,
-    piece: piece(pizzaSlice, [-0.055, 0, 0], -Math.PI / 2, [0, 0.01, 0.1]),
+    piece: piece(pizzaSlice, [0, 0, 0.055], 0, [0, 0.01, 0.05]),
   },
   sandwich: {
     vessel: "board",
@@ -445,7 +446,7 @@ const LOOKS: Record<string, Look> = {
       bits(c, F.pickle, [0.09, 0, -0.05], 2, 0.01, 0.012, 2);
     },
     bite: F.bread,
-    piece: piece(sandwichHalf([F.lettuce, F.cheese, F.tomato]), [-0.05, 0, -0.01], 0, [-0.035, 0.015, 0.03], [0.035, 0.015, 0.03]),
+    piece: piece(sandwichHalf([F.lettuce, F.cheese, F.tomato]), [-0.05, 0, -0.01], 0, [-0.034, 0.015, -0.005], [0.034, 0.015, -0.005]),
   },
   club_sandwich: {
     vessel: "board",
@@ -458,7 +459,7 @@ const LOOKS: Record<string, Look> = {
       friesSide([0.08, 0, -0.04], 6)(c);
     },
     bite: F.toast,
-    piece: piece(sandwichHalf([F.lettuce, F.bacon, F.tomato], true), [-0.05, 0, -0.01], 0, [-0.035, 0.02, 0.03], [0.035, 0.02, 0.03]),
+    piece: piece(sandwichHalf([F.lettuce, F.bacon, F.tomato], true), [-0.05, 0, -0.01], 0, [-0.034, 0.02, -0.005], [0.034, 0.02, -0.005]),
   },
   taco: {
     vessel: "plate",
@@ -1810,8 +1811,8 @@ const LOOKS: Record<string, Look> = {
     tone: F.pepper,
     food: (c) => {
       potFill(c, F.cheese, 0.054);
-      for (let i = 0; i < 3; i++) put(c.o, G.cyl(0.0015, 0.0015, 0.14, 6), M.chrome(), [Math.cos(i * 2.1) * 0.03, c.y + 0.09, Math.sin(i * 2.1) * 0.03], { rot: [Math.cos(i * 2.1) * 0.4, 0, -Math.sin(i * 2.1) * 0.4] });
-      for (let i = 0; i < 3; i++) put(c.o, G.rbox(0.014, 0.014, 0.014, 0.004), food(F.toast), [Math.cos(i * 2.1) * 0.058, c.y + 0.15, Math.sin(i * 2.1) * 0.058]);
+      for (let i = 0; i < 3; i++) put(c.o, G.cyl(0.0015, 0.0015, 0.11, 6), M.chrome(), [Math.cos(i * 2.1) * 0.03, c.y + 0.08, Math.sin(i * 2.1) * 0.03], { rot: [Math.sin(i * 2.1) * 0.4, 0, -Math.cos(i * 2.1) * 0.4] });
+      for (let i = 0; i < 3; i++) put(c.o, G.rbox(0.014, 0.014, 0.014, 0.004), food(F.toast), [Math.cos(i * 2.1) * 0.052, c.y + 0.128, Math.sin(i * 2.1) * 0.052]);
     },
     bite: F.cheese,
   },

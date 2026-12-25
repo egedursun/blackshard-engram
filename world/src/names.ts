@@ -1,3 +1,4 @@
+import { SERVED } from "./items/meals";
 export type Name = { tr: string; en: string };
 export type NameLang = "tr" | "en";
 
@@ -164,6 +165,10 @@ export const ACTIVITIES: Record<string, Name> = {
   robot_dock_in: { tr: "Yuvaya dönüş", en: "Back to the bay" },
   robot_lift_down: { tr: "Depoya iniş", en: "Down to storage" },
 };
+
+const upper = (text: string, lang: "tr" | "en") => text.charAt(0).toLocaleUpperCase(lang === "tr" ? "tr-TR" : "en-GB") + text.slice(1);
+
+for (const m of SERVED) ACTIVITIES[`eat.${m.id}`] = { tr: `Yemek · ${upper(m.tr, "tr")}`, en: `Meal · ${upper(m.en, "en")}` };
 
 export const TOOLS: Record<string, Name> = {
   ListIndexTool: { tr: "Dizinleri listeleme", en: "List indexes" },

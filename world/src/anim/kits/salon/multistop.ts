@@ -4,10 +4,11 @@ import { fxMat } from "../../../fx/glow";
 import { SALON_PROPS } from "../../../fx/props/salon";
 import { buildModel, extrasOf, itemPlacements, placed, placedExtra } from "../../../items/catalog";
 import { SEAT_HEIGHT } from "../../../items/furniture";
+import { mealOfMove } from "../../../items/meals";
 import { COUNTER_H, SHELF_LOW, TABLE_H } from "../../../items/salon";
 import type { Placement } from "../../../items/spec";
 import { forwardOf, type Point } from "../../../layout";
-import { blend, dirToWorld, type Frame } from "../../frame";
+import { blend, dirToWorld, type Frame, type Held } from "../../frame";
 import { bodyRot, inHand, mixHold, toFace, type Aim, type Grip } from "../../face";
 import { fk, jointPoint } from "../../ik";
 import { copiesOf, walkRoute } from "../../spots";
@@ -16,6 +17,7 @@ import { chairAt, chairPlan, deskFrame, type ChairPlan } from "../seat";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot, Stopped } from "../types";
 import { bow, FADE, fadeIn, facingTo, own, show, grip, inStep, mouth, pivot, seatedOn, sitDown, sm, standAt, standUp, stepped } from "./common";
 import { HANDHELD } from "./seating";
+import { dispensed } from "./synth";
 
 const synthSpot = () => copiesOf("synthesizer_food")[0];
 const tableSpot = () => copiesOf("dining_table")[0];
@@ -85,7 +87,7 @@ function lerpPt(a: Point, b: Point, k: number): Point {
   return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
 }
 
-function eatPlan(): ChairPlan {
+export function eatPlan(): ChairPlan {
   const p = chairPlan(tableSpot(), 0, SEAT_HEIGHT);
   const st = tableSpot().stand;
   return { ...p, side: { ...p.side, y: st.y + (p.side.y - st.y) * EAT.sideBack }, cutSide: 1, cutWide: 0.5 };
@@ -96,20 +98,20 @@ function platePoint(s: Spot, slide: number): Vec3 {
   return s.model(P.x, COUNTER_H + 0.085, -0.015 + 0.02 + (P.z - 0.005) * slide);
 }
 
-function tablePlate(plan: ChairPlan): Vec3 {
+export function tablePlate(plan: ChairPlan): Vec3 {
   const f = forwardOf(plan.work.heading);
   return [plan.work.x + f.x * EAT.table.ahead, TABLE_H + EAT.table.lift, plan.work.y + f.y * EAT.table.ahead];
 }
 
-function carryPoint(f: Frame): Vec3 {
+export function carryPoint(f: Frame): Vec3 {
   return body(f, [EAT.carry.side, EAT.carry.up, EAT.carry.out]);
 }
 
-function sub3(a: Vec3, b: Vec3): Vec3 {
+export function sub3(a: Vec3, b: Vec3): Vec3 {
   return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 }
 
-function rim(f: Pick<Frame, "heading">): Vec3 {
+export function rim(f: Pick<Frame, "heading">): Vec3 {
   return add3(dirToWorld(f.heading, [EAT.rim, 0, 0]), [0, EAT.pinch, 0]);
 }
 
@@ -119,7 +121,7 @@ function eatHeading(s: Spot): number {
   return facingTo(s.pose, [(b[0] + p[0]) / 2, 0, (b[2] + p[2]) / 2]);
 }
 
-function synthStage(s: Spot, t: number): Frame {
+function synthStage(s: Spot, t: number, style: EatStyle): Frame {
   const T = EAT.t;
   const h = eatHeading(s);
   const d = EAT.step * (sm(t, 0.6, 1.4) - sm(t, T.out[0], T.out[1])) + EAT.press * (sm(t, 0, 0.4) - sm(t, 0.6, 1.4));
@@ -136,7 +138,8 @@ function synthStage(s: Spot, t: number): Frame {
   const p = lift > 0 ? lerp3(under, carry, lift) : under;
   f.hands.L = grip(p, { w: Math.max(take, lift > 0 ? 1 : 0), elbow: [0.8, -1, -0.2], wrist: [-0.2, 0, -0.6] });
   f.look = { p: plate, w: 0.4 * (1 - lift) };
-  if (t >= T.take[1]) f.held = [held("meal", null, fadeIn(t, T.take[1]), { at: sub3(p, rim(f)) })];
+  if (style.forms && t >= EAT.plate.form[0] && t < T.take[1]) f.held = [dispensed(style.dish, plate, 0, sm(t, EAT.plate.form[0], EAT.plate.form[1]))];
+  if (t >= T.take[1]) f.held = [held(style.dish, null, style.forms ? 1 : fadeIn(t, T.take[1]), { at: sub3(p, rim(f)) })];
   if (t >= T.turn[0]) {
     const turn = sm(t, T.turn[0], T.turn[1]);
     const path = eatPath();
@@ -144,17 +147,17 @@ function synthStage(s: Spot, t: number): Frame {
     const h0 = Math.atan2(a.points[1].x - a.points[0].x, a.points[1].y - a.points[0].y);
     f.heading = f.heading + ((((h0 - f.heading + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI) * turn;
     f.hands.L = grip(carryPoint(f), { elbow: [0.8, -1, -0.2], wrist: [-0.2, 0, -0.6] });
-    f.held = [held("meal", null, 1, { at: sub3(carryPoint(f), rim(f)) })];
+    f.held = [held(style.dish, null, 1, { at: sub3(carryPoint(f), rim(f)) })];
   }
   return f;
 }
 
-function walkStage(t: number): Frame {
+function walkStage(t: number, style: EatStyle): Frame {
   const path = eatPath();
   const f = easedWalk(pathOf(path), t / EAT.walk, EAT.walk, t + EAT.synth, tableSpot().look);
   const p = carryPoint(f);
   f.hands.L = grip(p, { elbow: [0.8, -1, -0.2], wrist: [-0.2, 0, -0.6] });
-  f.held = [held("meal", null, 1, { at: sub3(p, rim(f)) })];
+  f.held = [held(style.dish, null, 1, { at: sub3(p, rim(f)) })];
   return f;
 }
 
@@ -174,22 +177,38 @@ function eatWork(f: Frame, t: number, plan: ChairPlan): Frame {
   return f;
 }
 
-function mapStop(st: Stopped | null, offset: number): Stopped | null {
+export type EatStyle = {
+  dish: string;
+  forms: boolean;
+  work: (f: Frame, t: number, plan: ChairPlan) => Frame;
+  laid: (f: Frame, plan: ChairPlan, q: number) => Held[];
+  leaving: (plan: ChairPlan, gone: number) => Held[];
+};
+
+const EAT_STYLE: EatStyle = {
+  dish: "meal",
+  forms: false,
+  work: eatWork,
+  laid: (f, plan, q) => [held("meal", null, 1, { at: tablePlate(plan) }), held("fork", null, sm(q, 0.85, 1), { at: add3(f.hands.R?.p ?? tablePlate(plan), [0, 0.02, 0]) })],
+  leaving: (plan, gone) => (gone < 1 ? [held("meal", null, 1 - gone, { at: tablePlate(plan) })] : []),
+};
+
+export function mapStop(st: Stopped | null, offset: number): Stopped | null {
   if (!st) return null;
   if (st.phase !== "enter") return st;
   return { phase: "enter", t: st.t - offset };
 }
 
-function eatFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
+export const eatFrameOf = (style: EatStyle) => (ctx: Ctx, phase: Phase, t: number, info: Info): Frame => {
   const synth = ctx.stops[0] ?? synthSpot();
   const table = ctx.stops[1] ?? tableSpot();
   const plan = eatPlan();
   const off = EAT.synth + EAT.walk;
-  const dine = (g: Frame, lt: number) => eatWork(g, lt, plan);
+  const dine = (g: Frame, lt: number) => style.work(g, lt, plan);
   if (phase === "loop") return deskFrame(table, plan, "loop", t, EAT.dine, EAT.leave, info, dine);
   if (phase === "enter") {
-    if (t < EAT.synth) return synthStage(synth, t);
-    if (t < off) return walkStage(t - EAT.synth);
+    if (t < EAT.synth) return synthStage(synth, t, style);
+    if (t < off) return walkStage(t - EAT.synth, style);
     const lt = t - off;
     const f = deskFrame(table, plan, "enter", lt, EAT.dine, EAT.leave, info, dine);
     const k = lt / EAT.dine;
@@ -197,7 +216,7 @@ function eatFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
     if (k < sit) {
       const p = carryPoint(f);
       f.hands.L = grip(p, { elbow: [0.8, -1, -0.2], wrist: [-0.2, 0, -0.6] });
-      f.held = [held("meal", null, 1, { at: sub3(p, rim(f)) })];
+      f.held = [held(style.dish, null, 1, { at: sub3(p, rim(f)) })];
     } else {
       const q = (k - sit) / (1 - sit);
       const place = sm(q, 0.55, 0.85);
@@ -206,11 +225,11 @@ function eatFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
       const p = place < 0.5 ? lerp3(carryPoint(f), over, place * 2) : lerp3(over, down, place * 2 - 1);
       if (place < 1) {
         f.hands.L = grip(p, { elbow: [0.8, -1, -0.2], wrist: [-0.2, 0, -0.6] });
-        f.held = [held("meal", null, 1, { at: sub3(p, rim(f)) })];
+        f.held = [held(style.dish, null, 1, { at: sub3(p, rim(f)) })];
       } else {
         const lw = f.hands.L;
         if (lw) f.hands.L = { ...lw, p: lerp3(down, lw.p, sm(q, 0.85, 1)) };
-        f.held = [held("meal", null, 1, { at: tablePlate(plan) }), held("fork", null, sm(q, 0.85, 1), { at: add3(f.hands.R?.p ?? tablePlate(plan), [0, 0.02, 0]) })];
+        f.held = style.laid(f, plan, q);
       }
     }
     return f;
@@ -224,11 +243,13 @@ function eatFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   if (!info.cut) {
     const f = deskFrame(table, plan, "enter", EAT.dine * (1 - k), EAT.dine, EAT.leave, { ...info, cut: false, stopped: null }, dine);
     const gone = sm(k, 0, 0.45);
-    f.held = gone < 1 ? [held("meal", null, 1 - gone, { at: tablePlate(plan) })] : [];
+    f.held = style.leaving(plan, gone);
     return f;
   }
   return deskFrame(table, plan, "exit", t, EAT.dine, EAT.leave, { ...info, stopped: mapStop(st, off) }, dine);
-}
+};
+
+const eatFrame = eatFrameOf(EAT_STYLE);
 
 export const eat: MoveDef = {
   id: "eat",
@@ -258,10 +279,14 @@ export function eatBuild(place: Placement): { model: THREE.Group; extras: THREE.
   return { model: buildModel(place), extras: [tableGroup, ...chairs], owners: [table.id] };
 }
 
-function eatChair(st: FxState): { x: number; y: number; heading: number } {
+export function eating(move: string | null): boolean {
+  return move === "eat" || !!mealOfMove(move);
+}
+
+export function eatChair(st: FxState): { x: number; y: number; heading: number } {
   const plan = eatPlan();
   const off = EAT.synth + EAT.walk;
-  if (st.move !== "eat" || st.phase === "idle") return plan.tucked;
+  if (!eating(st.move) || st.phase === "idle") return plan.tucked;
   if (st.phase === "enter") return st.t < off ? plan.tucked : chairAt(plan, "enter", st.t - off, EAT.dine, EAT.leave, { cut: false, stopped: null });
   if (st.phase === "loop") return plan.work;
   if (st.cut && st.stopped?.phase === "enter" && st.stopped.t < off) return plan.tucked;
@@ -316,7 +341,7 @@ export function eatFx(live: Live) {
       chair.position.set(c.x, 0, c.y);
       chair.rotation.y = c.heading;
     }
-    const active = st.move === "eat" && st.phase !== "idle";
+    const active = eating(st.move) && st.phase !== "idle";
     const onTable = active && (st.phase === "loop" || st.phase === "exit" || (st.phase === "enter" && st.t > EAT.synth + EAT.walk));
     if (hidden) hidden.visible = !onTable;
     const forming = active && st.phase === "enter" && st.t < EAT.t.take[1] + FADE;
@@ -327,7 +352,7 @@ export function eatFx(live: Live) {
     const pz = -0.015 + 0.02 + (EAT.plate.z - 0.005) * slide;
     food.position.set(EAT.plate.x, COUNTER_H + 0.085, pz);
     food.scale.setScalar(0.3 + 0.7 * form);
-    show(food, forming, form * handed);
+    show(food, forming && st.move === "eat", form * handed);
     glowPlate.position.set(EAT.plate.x, COUNTER_H + 0.09, pz);
     show(glowPlate, forming && form < 0.999, Math.sin(form * Math.PI));
     for (const r of ring) ((r as THREE.Mesh).material as THREE.MeshStandardMaterial).emissiveIntensity = 1.2 + 2.5 * (forming ? bump(st.t, EAT.plate.form[0] - 0.2, EAT.plate.form[1] + 0.2) : 0);
