@@ -24,6 +24,7 @@ import { AnsweringTab } from "./answering";
 import { Connections } from "./setup";
 import { modKey } from "./keys";
 import { sounds } from "./sound";
+import { MixField } from "./mix";
 import { say, type Key } from "./strings";
 import type { Autostart } from "./desktop";
 
@@ -381,6 +382,7 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
               </Row>
             </Group>
           </Field>
+          <MixField />
           <Field title={tr("tabNotifications")} description={tr("alertsHint")}>
             <Group data-alerts>
               <ToggleRow checked={alerts.waiting} onChange={(v) => setA({ waiting: v })} label={tr("alertWaiting")} description={tr("alertWaitingHint")} />

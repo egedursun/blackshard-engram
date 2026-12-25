@@ -2890,7 +2890,7 @@
      "has": "export class Feed"
     },
     {
-     "at": "src/main.ts:409",
+     "at": "src/main.ts:408",
      "has": "const state"
     },
     {
@@ -3061,7 +3061,7 @@
      "has": "<div role=\"alert\" aria-labelledby=\"approval-heading\" data-approval"
     },
     {
-     "at": "src/panel/strings.ts:668",
+     "at": "src/panel/strings.ts:680",
      "has": "approvalWaitOne:"
     }
    ],
@@ -9904,7 +9904,7 @@
      "has": "context_tokens:"
     },
     {
-     "at": "src/panel/settings.tsx:83",
+     "at": "src/panel/settings.tsx:84",
      "has": "context_tokens: 1_000_000"
     }
    ],
@@ -11384,7 +11384,7 @@
      "has": "let database_bytes = crate::db::size"
     },
     {
-     "at": "src/panel/settings.tsx:351",
+     "at": "src/panel/settings.tsx:352",
      "has": "data-database-bytes"
     }
    ],
@@ -13090,7 +13090,7 @@
      "has": "async fn settings"
     },
     {
-     "at": "src/panel/settings.tsx:151",
+     "at": "src/panel/settings.tsx:152",
      "has": "function NeedRow("
     }
    ],
@@ -13155,7 +13155,7 @@
    "text": "The camera follows the character.",
    "impl": [
     {
-     "at": "src/main.ts:435",
+     "at": "src/main.ts:434",
      "has": "if (controls.follow) {"
     },
     {
@@ -13228,7 +13228,7 @@
      "has": "export const FOLLOW_WIDTH"
     },
     {
-     "at": "src/main.ts:218",
+     "at": "src/main.ts:215",
      "has": "const houseView"
     }
    ],
@@ -13486,7 +13486,7 @@
    "text": "Target is 60 fps on a mid-range laptop.",
    "impl": [
     {
-     "at": "src/main.ts:475",
+     "at": "src/main.ts:473",
      "has": "const hook"
     }
    ],
@@ -13524,7 +13524,7 @@
      "has": "const media"
     },
     {
-     "at": "src/view.ts:76",
+     "at": "src/view.ts:75",
      "has": "reducedMotion:"
     },
     {
@@ -13536,7 +13536,7 @@
      "has": "export async function honourMotion"
     },
     {
-     "at": "src/main.ts:191",
+     "at": "src/main.ts:188",
      "has": "const motion"
     }
    ],
@@ -13554,7 +13554,7 @@
    "text": "Sound can be turned off.",
    "impl": [
     {
-     "at": "src/panel/settings.tsx:376",
+     "at": "src/panel/settings.tsx:377",
      "has": "<ToggleRow checked={p.sound}"
     },
     {
@@ -14476,7 +14476,7 @@
    "text": "Items between the camera and the character turn translucent.",
    "impl": [
     {
-     "at": "src/main.ts:312",
+     "at": "src/main.ts:316",
      "has": "const live"
     },
     {
@@ -15242,7 +15242,7 @@
      "has": "let Some"
     },
     {
-     "at": "src/panel/settings.tsx:83",
+     "at": "src/panel/settings.tsx:84",
      "has": "context_tokens: 1_000_000"
     }
    ],
@@ -15313,7 +15313,7 @@
      "has": "pub const DEFAULTS"
     },
     {
-     "at": "src/panel/settings.tsx:376",
+     "at": "src/panel/settings.tsx:377",
      "has": "<ToggleRow checked={p.sound}"
     },
     {
