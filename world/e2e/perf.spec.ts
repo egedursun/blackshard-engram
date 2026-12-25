@@ -23,6 +23,26 @@ test("every room draws within its draw-call budget", async ({ page }) => {
   expect(over, JSON.stringify(seen)).toEqual([]);
 });
 
+test("the television screen costs nothing while it is off and holds still when the camera is far", async ({ page }) => {
+  const probe = () => page.evaluate(() => window.__world?.tv ?? null);
+  const draws = () => page.evaluate(() => window.__world?.drawCalls ?? 0);
+  const frames = () => page.evaluate(() => window.__world?.frames ?? 0);
+  await page.goto(`${world.world}/?view=room:salon&t=0&panel=0&quality=low&probe=1`);
+  await expect.poll(frames).toBeGreaterThan(0);
+  expect(await probe()).toMatchObject({ on: false, shown: false, paints: 0 });
+  const off = await draws();
+  await page.goto(`${world.world}/?view=room:salon&t=0&panel=0&quality=low&probe=1&tv=test`);
+  await expect.poll(async () => (await probe())?.paints ?? 0).toBeGreaterThan(0);
+  expect(await draws()).toBeLessThanOrEqual(off + 1);
+  expect(await draws()).toBeLessThanOrEqual(ROOM_DRAWS.salon);
+  await page.goto(`${world.world}/?view=house&panel=0&quality=low&probe=1&tv=test`);
+  await expect.poll(frames).toBeGreaterThan(40);
+  expect(await probe()).toMatchObject({ on: true, near: false, paints: 1 });
+  await page.goto(`${world.world}/?view=room:salon&panel=0&quality=low&probe=1&tv=test`);
+  await expect.poll(frames).toBeGreaterThan(40);
+  expect((await probe())?.paints ?? 0).toBeGreaterThan(1);
+});
+
 test("the scene draws no frames while the desktop window is minimized", async ({ browser }) => {
   const context = await browser.newContext();
   await context.addInitScript(NOTIFY_SHIM);
