@@ -36,7 +36,7 @@ fn body(lang: Lang, alias_name: Option<&str>) -> Value {
         },
         "mappings": {
             "dynamic": "strict",
-            "_meta": { "schema_version": VERSION, "language": lang.code(), "purpose": "Images people sent the digital clone in its conversations." },
+            "_meta": { "schema_version": VERSION, "language": lang.code(), "purpose": "Images people sent in the person's conversations in BlackShard." },
             "properties": {
                 "image_id": { "type": "keyword" },
                 "name": schema::language_text(),
