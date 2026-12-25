@@ -1,3 +1,4 @@
+import { SERVED } from "../items/meals";
 import { ACTIVITIES, TOOLS, baseId, worldTool } from "../names";
 
 export type Lang = "tr" | "en";
@@ -64,6 +65,10 @@ export function toolGroup(id: string): ToolGroup | null {
   for (const [re, group] of GROUP_OF) if (re.test(base)) return group;
   return null;
 }
+
+const firstUpper = (text: string, lang: Lang) => text.charAt(0).toLocaleUpperCase(lang === "tr" ? "tr-TR" : "en-GB") + text.slice(1);
+
+export const MEAL_PHRASES: Record<string, Phrase> = Object.fromEntries(SERVED.map((m) => [`eat.${m.id}`, { tr: `${firstUpper(m.tr, "tr")} yiyor`, en: `Eating ${m.en_a}` }]));
 
 export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   idle: { tr: "Dinleniyor", en: "Taking it easy" },
@@ -143,6 +148,7 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   robot_lift_up: { tr: "Asansörle yukarı çıkıyor", en: "Riding the lift up" },
   robot_dock_in: { tr: "Yuvasına dönüyor", en: "Going back to its bay" },
   robot_lift_down: { tr: "Depoya iniyor", en: "Going down to storage" },
+  ...MEAL_PHRASES,
 };
 
 export const STATES = {
