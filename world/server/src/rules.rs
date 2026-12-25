@@ -1,6 +1,7 @@
 pub mod bar;
 pub mod books;
 pub mod calendar;
+pub mod music;
 pub mod tv;
 pub mod wardrobe;
 
@@ -850,3 +851,6 @@ pub const DRUNK_SLOW_STEP_PERMILLE: u64 = 50;
 pub const DRUNK_RECALL_MS: u64 = 24 * 60 * 60 * 1000;
 
 const _: () = assert!(DRUNK_TOP * DRUNK_SLOW_STEP_PERMILLE < 1000 && DRUNK_TOP * DRUNK_STEP_MS < DRUNK_RECALL_MS);
+
+pub const DOOR_PROBE_MM: u64 = 300;
+pub const HOUSE_MAP_TOKENS: (usize, usize) = (400, 1_000);
