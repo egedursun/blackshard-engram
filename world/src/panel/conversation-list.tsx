@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { KeyRound, LogOut, MessagesSquare, Pencil, Trash2 } from "lucide-react";
+import { KeyRound, LogOut, MessagesSquare, PanelLeftClose, Pencil, Trash2 } from "lucide-react";
 
 import type { ConversationView, Sort } from "../protocol";
 import { InlineError } from "../ui/inline-error";
@@ -10,6 +10,7 @@ import { RowMenu } from "../ui/row-menu";
 import { SearchField } from "../ui/search-field";
 import { Select } from "../ui/select";
 import { ListSkeleton } from "../ui/skeleton";
+import { IconButton } from "../ui/chat/controls";
 import { LoadMore, NewChatButton, SessionGroup, SessionItem } from "../ui/chat/session-list";
 import { cn } from "../ui/utils";
 import { useController, usePanel, useTr } from "./hooks";
@@ -120,7 +121,7 @@ function Account() {
   );
 }
 
-export function ConversationList({ onPicked }: { onPicked?: () => void }) {
+export function ConversationList({ onPicked, onClose }: { onPicked?: () => void; onClose?: () => void }) {
   const c = useController();
   const tr = useTr();
   const lang = usePanel((p) => p.ui.lang);
@@ -166,6 +167,11 @@ export function ConversationList({ onPicked }: { onPicked?: () => void }) {
   return (
     <div data-list className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-2 px-4 pt-4 pb-3">
+        {onClose && (
+          <IconButton label={tr("backToChat")} onClick={onClose} active className="-ml-1 size-8">
+            <PanelLeftClose className="size-4" />
+          </IconButton>
+        )}
         <h2 id="panel-list-title" className="min-w-0 flex-1 truncate text-[14px] font-semibold text-foreground">
           {tr("conversations")}
           {total > 0 && <span className="ml-1.5 text-[12px] font-normal text-muted-foreground tabular-nums">{total}</span>}
