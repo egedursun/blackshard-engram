@@ -13,7 +13,7 @@ import { bodiesFor, itemsFor, runFor } from "./harness";
 import { pending } from "./pending";
 import { actorProblems, SNAP } from "./snap";
 import { rule } from "../rules";
-import { trapezoidSpeed } from "../../src/anim/gait";
+import { GAIT_IK, trapezoidSpeed } from "../../src/anim/gait";
 import { cutSeconds } from "../../src/anim/play";
 
 const pick = process.env.MOVES ? new Set(process.env.MOVES.split(",")) : null;
@@ -50,30 +50,96 @@ describe("walks on the human and the robot rig: straight, corners, turning back,
     }
 });
 
-export const FASTEST = { lengths: [0.6, 1, 1.2, 2, 3, 6], probe: 0.05, upTo: 12 };
+export const TIMED = { speeds: [2, 2.5, 3], steps: [0.5, 0.6, 0.75, 0.9, 1], lengths: [0.6, 1, 1.2, 2, 3, 6], probe: 0.05, upTo: 12, step: 0.1, samples: 200 };
 
-function serverSeconds(path: { x: number; y: number }[], heading: number, speed: number): number {
+export function strideSeconds(metres: number, speed: number): number {
+  if (metres <= 1e-6) return 0;
+  const ramp = rule("WALK_RAMP_MS") / 1000;
+  const seconds = metres < speed * ramp ? 2 * Math.sqrt((metres * ramp) / speed) : metres / speed + ramp;
+  return Math.max(Math.ceil(seconds * 1000 - 1e-6), rule("WALK_MIN_MS")) / 1000;
+}
+
+export function serverSeconds(path: { x: number; y: number }[], heading: number, speed: number): number {
   const first = Math.atan2(path[1].x - path[0].x, path[1].y - path[0].y);
   const turn = Math.abs(Math.atan2(Math.sin(first - heading), Math.cos(first - heading)));
-  return pathOf(path).length / speed + (turn > (rule("turn_allow_deg") * Math.PI) / 180 ? rule("turn_allow_ms") / 1000 : 0);
+  return strideSeconds(pathOf(path).length, speed) + (turn > (rule("turn_allow_deg") * Math.PI) / 180 ? rule("turn_allow_ms") / 1000 : 0);
 }
+
+const steps = TIMED.steps.flatMap((m) => [
+  { name: `step ${m} m ahead`, path: [{ x: 22, y: 16 }, { x: 22, y: 16 + m }], heading: 0 },
+  { name: `step ${m} m aside`, path: [{ x: 22, y: 16 }, { x: 22 + m * 0.928, y: 16 + m * 0.371 }], heading: 0 },
+]);
+
+function walksOn(robot: boolean, w: { path: { x: number; y: number }[]; heading: number }, seconds: number): string[] {
+  const actor = new Actor({ robot, start: { x: w.path[0].x, y: w.path[0].y, heading: w.heading } });
+  actor.push({ type: "actor_move", start: 0.3, duration: seconds, path: w.path });
+  const halted = new Actor({ robot, start: { x: w.path[0].x, y: w.path[0].y, heading: w.heading } });
+  halted.push({ type: "actor_move", start: 0.3, duration: seconds, path: w.path });
+  const at = 0.3 + seconds * 0.6;
+  halted.push({ type: "animation_start", start: at, animation: "stopped", item: null });
+  return [...actorProblems(actor, 0.3 + seconds + 1), ...actorProblems(halted, at + 2, at - 0.3).map((p) => `stopped: ${p}`)];
+}
+
+describe("the walk profile the server times every walk with is the client's trapezoid", () => {
+  it("shares its ramps, top speed and shortest walk with the server's rules", () => {
+    expect(GAIT_IK.ramp).toBe(rule("WALK_RAMP_MS") / 1000);
+    expect(GAIT_IK.rampMin).toBe(rule("WALK_RAMP_MIN_MS") / 1000);
+    expect(GAIT_IK.rampBrisk).toBe(rule("WALK_RAMP_BRISK_MS") / 1000);
+    expect(GAIT_IK.topSpeed).toBe(rule("WALK_TOP_MMS") / 1000);
+    expect(MIN_WALK).toBe(rule("WALK_MIN_MS") / 1000);
+  });
+  it("peaks at or under the speed setting on every walk of 0.05 to 12 m at every setting from min to max, and reaches it below the top speed", () => {
+    const peak = rule("WALK_PEAK_PERMILLE") / 1000;
+    const failed: string[] = [];
+    for (let mms = rule("walk_speed_min_mms"); mms <= rule("walk_speed_max_mms"); mms += TIMED.step * 1000) {
+      const speed = mms / 1000;
+      for (let n = 1; n * TIMED.probe <= TIMED.upTo + 1e-9; n++) {
+        const metres = n * TIMED.probe;
+        const seconds = Math.max(strideSeconds(metres, speed), MIN_WALK);
+        for (const least of [undefined, GAIT_IK.rampBrisk]) {
+          const profile = trapezoidSpeed(seconds, metres, least);
+          let top = 0;
+          for (let k = 0; k <= TIMED.samples; k++) top = Math.max(top, profile.at((metres * k) / TIMED.samples));
+          if (top > speed * peak + 1e-9) failed.push(`${metres.toFixed(2)} m at ${speed} m/s peaks at ${top.toFixed(4)}`);
+          const reaches = least === undefined && speed < GAIT_IK.topSpeed && metres >= speed * GAIT_IK.ramp;
+          if (reaches && top < speed * (1 - 3e-3)) failed.push(`${metres.toFixed(2)} m at ${speed} m/s only peaks at ${top.toFixed(4)}`);
+        }
+      }
+    }
+    expect(failed).toEqual([]);
+    expect((rule("walk_speed_max_mms") / 1000) * peak).toBeLessThanOrEqual(SNAP.root * SNAP.fps + 1e-9);
+  });
+});
+
+describe("walks timed as the server times them, on the human and the robot rig", () => {
+  for (const v of TIMED.speeds)
+    for (const robot of [false, true])
+      for (const w of [...WALKS, ...steps]) {
+        it(`${robot ? "robot" : "agent"} walk ${w.name} at ${v} m/s has no snaps or sliding feet, walking on or stopped into a pose`, () => {
+          expect(walksOn(robot, w, serverSeconds(w.path, w.heading, v))).toEqual([]);
+        });
+      }
+  for (const v of TIMED.speeds)
+    for (const robot of [false, true])
+      for (const w of WALKS)
+        it(`${robot ? "robot" : "agent"} walk ${w.name} squeezed behind a cut think at ${v} m/s has no snaps or sliding feet`, () => {
+          const cut = cutSeconds(move("think"));
+          const seconds = cut + serverSeconds(w.path, w.heading, v);
+          const actor = new Actor({ robot, start: { x: w.path[0].x, y: w.path[0].y, heading: w.heading } });
+          actor.push({ type: "animation_start", start: 0.3, animation: "think", item: null });
+          actor.push({ type: "actor_move", start: 0.6, duration: seconds, path: w.path });
+          expect(actorProblems(actor, 0.6 + seconds + 1)).toEqual([]);
+        });
+});
 
 describe("walks at the fastest walk setting, timed as the server times them, on the human and the robot rig", () => {
   const speed = rule("walk_speed_max_mms") / 1000;
-  it("peak no faster than the server's peak allowance over every walk length, which keeps the setting's max inside the per-frame root limit", () => {
-    let worst = 0;
-    for (let metres = FASTEST.probe; metres <= FASTEST.upTo; metres += FASTEST.probe) {
-      const seconds = Math.max(metres / speed, MIN_WALK);
-      const profile = trapezoidSpeed(seconds, metres);
-      for (let k = 0; k <= 200; k++) worst = Math.max(worst, profile.at((metres * k) / 200) / speed);
-    }
-    expect(worst).toBeLessThanOrEqual(rule("WALK_PEAK_PERMILLE") / 1000 + 1e-9);
-    expect((speed * rule("WALK_PEAK_PERMILLE")) / 1000 / SNAP.fps).toBeLessThanOrEqual(SNAP.root + 1e-9);
-  });
-  const walks = [
-    ...WALKS.map((w) => ({ name: w.name, path: w.path, heading: w.heading })),
-    ...FASTEST.lengths.map((m) => ({ name: `straight ${m} m`, path: [{ x: 22, y: 16 }, { x: 22, y: 16 + m }], heading: 0 })),
-  ];
+  for (const robot of [false, true])
+    for (const w of steps)
+      it(`${robot ? "robot" : "agent"} walk ${w.name} at ${speed} m/s has no snaps or sliding feet, walking on or stopped into a pose`, () => {
+        expect(walksOn(robot, w, serverSeconds(w.path, w.heading, speed))).toEqual([]);
+      });
+  const walks = [...WALKS, ...TIMED.lengths.map((m) => ({ name: `straight ${m} m`, path: [{ x: 22, y: 16 }, { x: 22, y: 16 + m }], heading: 0 }))];
   for (const robot of [false, true])
     for (const w of walks)
       it(`${robot ? "robot" : "agent"} walk ${w.name} at ${speed} m/s keeps the per-frame root limit`, () => {
@@ -82,38 +148,6 @@ describe("walks at the fastest walk setting, timed as the server times them, on 
         actor.push({ type: "actor_move", start: 0.3, duration: seconds, path: w.path });
         expect(actorProblems(actor, 0.3 + seconds + 1).filter((p) => p.startsWith("root"))).toEqual([]);
       });
-});
-
-export const FAST = { speeds: [2.5, 3] };
-
-function timed(w: (typeof WALKS)[number], v: number): number {
-  const length = pathOf(w.path).length;
-  return length / v + Math.max(0, w.seconds - length / WALK);
-}
-
-describe("walks the server times at faster walking speeds, on the human and the robot rig", () => {
-  for (const v of FAST.speeds)
-    for (const robot of [false, true])
-      for (const w of WALKS) {
-        it(`${robot ? "robot" : "agent"} walk ${w.name} at ${v} m/s has no snaps or sliding feet, walking on or stopped into a pose`, () => {
-          const seconds = timed(w, v);
-          const actor = new Actor({ robot, start: { x: w.path[0].x, y: w.path[0].y, heading: w.heading } });
-          actor.push({ type: "actor_move", start: 0.3, duration: seconds, path: w.path });
-          expect(actorProblems(actor, 0.3 + seconds + 1)).toEqual([]);
-          const halted = new Actor({ robot, start: { x: w.path[0].x, y: w.path[0].y, heading: w.heading } });
-          halted.push({ type: "actor_move", start: 0.3, duration: seconds, path: w.path });
-          const at = 0.3 + seconds * 0.6;
-          halted.push({ type: "animation_start", start: at, animation: "stopped", item: null });
-          expect(actorProblems(halted, at + 2, at - 0.3)).toEqual([]);
-        });
-        it(`${robot ? "robot" : "agent"} walk ${w.name} squeezed behind a cut think down to ${v} m/s has no snaps or sliding feet`, () => {
-          const cut = cutSeconds(move("think"));
-          const actor = new Actor({ robot, start: { x: w.path[0].x, y: w.path[0].y, heading: w.heading } });
-          actor.push({ type: "animation_start", start: 0.3, animation: "think", item: null });
-          actor.push({ type: "actor_move", start: 0.6, duration: cut + timed(w, v), path: w.path });
-          expect(actorProblems(actor, 0.6 + cut + timed(w, v) + 1)).toEqual([]);
-        });
-      }
 });
 
 export const REPLAN = {

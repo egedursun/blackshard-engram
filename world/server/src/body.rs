@@ -554,7 +554,7 @@ impl Stage {
     }
 
     pub(crate) fn stride_ms(&self, path: &[Point]) -> i64 {
-        self.scaled((length(path) * 1_000_000.0 / self.settings.speed_mms as f64).round() as i64)
+        self.scaled(crate::rules::stride_ms(length(path), self.settings.speed_mms))
     }
 
     pub(crate) fn waking(&self, aid: &str, now: i64) -> bool {

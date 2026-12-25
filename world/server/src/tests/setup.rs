@@ -219,14 +219,14 @@ async fn a_person_keeps_preferences_next_to_the_body_settings() {
     );
     let (status, refused) = call(reqwest::Method::PATCH, "/api/settings", Some(json!({ "context_tokens": 5 }))).await;
     assert_eq!((status, refused["error"]["code"].clone()), (400, json!("bad_request")));
-    let (status, _) = call(reqwest::Method::PATCH, "/api/settings", Some(json!({ "walk_speed": 2.3 }))).await;
+    let (status, _) = call(reqwest::Method::PATCH, "/api/settings", Some(json!({ "walk_speed": 3.5 }))).await;
     assert_eq!(status, 200);
     let (_, kept) = call(reqwest::Method::GET, "/api/preferences", None).await;
     assert_eq!((kept["sound"].clone(), kept["language"].clone()), (json!(false), json!("en")));
     let (_, body) = call(reqwest::Method::GET, "/api/settings", None).await;
     assert_eq!(
         (body["walk_speed"].clone(), body["body"].clone(), body["wake"]["quiet_to"].clone()),
-        (json!(2.3), json!("female"), json!(7))
+        (json!(3.5), json!("female"), json!(7))
     );
 }
 

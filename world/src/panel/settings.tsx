@@ -66,7 +66,7 @@ const EVERY: Record<WakeUnit, [Key, Key]> = {
 
 export const HOUSE_SPAN_SECONDS_AT = { seconds: 30, speed: 2 };
 export const COPIES_MAX = 4;
-export const WALK_SPEED = { min: 0.5, max: 2.4 };
+export const WALK_SPEED = { min: 0.5, max: 4.8 };
 
 export const NEED_DEFAULT_MINUTES: Record<string, number> = { hunger: 120, thirst: 60, sleep: 480, hygiene: 360, oral: 180, toilet: 60, movement: 240 };
 

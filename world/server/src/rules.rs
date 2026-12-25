@@ -779,4 +779,25 @@ const _: () = {
 
 pub const ROOT_FRAME_MM: u64 = 80;
 pub const FRAME_HZ: u64 = 60;
-pub const WALK_PEAK_PERMILLE: u64 = 2000;
+pub const WALK_PEAK_PERMILLE: u64 = 1000;
+pub const WALK_RAMP_MS: u64 = 500;
+pub const WALK_RAMP_MIN_MS: u64 = 250;
+pub const WALK_RAMP_BRISK_MS: u64 = 100;
+pub const WALK_TOP_MMS: u64 = 2150;
+pub const WALK_MIN_MS: u64 = 200;
+
+const _: () = assert!(WALK_RAMP_BRISK_MS < WALK_RAMP_MIN_MS && WALK_RAMP_MIN_MS < WALK_RAMP_MS && 2 * WALK_RAMP_MS > WALK_MIN_MS);
+
+pub fn stride_ms(metres: f64, speed_mms: u64) -> i64 {
+    if metres <= 1e-6 {
+        return 0;
+    }
+    let speed = speed_mms as f64 / 1000.0;
+    let ramp = WALK_RAMP_MS as f64 / 1000.0;
+    let seconds = if metres < speed * ramp {
+        2.0 * (metres * ramp / speed).sqrt()
+    } else {
+        metres / speed + ramp
+    };
+    ((seconds * 1000.0 - 1e-6).ceil() as i64).max(WALK_MIN_MS as i64)
+}

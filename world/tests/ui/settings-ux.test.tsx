@@ -50,7 +50,7 @@ describe("settings that guide and protect", () => {
   it("groups the sections, shows every limit and restores a section to its defaults", async () => {
     const { r, dialog } = await openSettings("movement");
     expect(dialog.textContent).toContain("Yaşam");
-    expect(dialog.querySelector("[data-range]")!.textContent).toContain("0,5–2,4 m/sn");
+    expect(dialog.querySelector("[data-range]")!.textContent).toContain("0,5–4,8 m/sn");
     fireEvent.click(within(dialog).getByRole("button", { name: "Yürüme hızı artır" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Yürüme hızı artır" }));
     expect(dialog.querySelector("[data-save-state]")!.textContent).toBe("Kaydedilmemiş değişiklikler var");
@@ -68,7 +68,7 @@ describe("settings that guide and protect", () => {
     const { dialog } = await openSettings("movement", { ...LIFE, walk_speed: WALK_SPEED.max });
     const stepper = within(dialog).getByRole("button", { name: "Yürüme hızı artır" }).closest("[data-stepper]") as HTMLElement;
     expect(stepper.querySelector('[role="spinbutton"]')!.getAttribute("aria-valuemax")).toBe(String(WALK_SPEED.max));
-    expect(stepper.querySelector("[data-range]")!.textContent).toBe("0,5–2,4 m/sn");
+    expect(stepper.querySelector("[data-range]")!.textContent).toBe("0,5–4,8 m/sn");
     expect((within(stepper).getByRole("button", { name: "Yürüme hızı artır" }) as HTMLButtonElement).disabled).toBe(true);
   });
 

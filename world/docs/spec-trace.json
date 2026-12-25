@@ -15030,7 +15030,7 @@
    "id": "R17-04",
    "section": "17",
    "quote": "Yürüme hızı: 2 m/sn, 0,5-5, Kişi",
-   "text": "Walk speed defaults to 2 m/s, bounded 0.5 to the fastest setting the per-frame root limit allows (2.4), set by the person.",
+   "text": "Walk speed defaults to 2 m/s, bounded 0.5 to the fastest setting the per-frame root limit allows (4.8), set by the person.",
    "impl": [
     {
      "at": "server/src/rules.rs:258",
@@ -15047,6 +15047,10 @@
     {
      "at": "server/src/rules.rs:260",
      "has": "walk_speed_max_mms: ROOT_FRAME_MM * FRAME_HZ * 1000 / WALK_PEAK_PERMILLE,"
+    },
+    {
+     "at": "server/src/rules.rs:791",
+     "has": "pub fn stride_ms(metres: f64, speed_mms: u64) -> i64"
     }
    ],
    "rust": [
@@ -15054,15 +15058,16 @@
     "server/src/tests/body.rs::walk_mode_speed_and_copy_count_come_from_the_persons_settings",
     "server/src/tests/setup.rs::a_person_keeps_preferences_next_to_the_body_settings",
     "server/src/tests/gates_chat.rs::walk_speed_is_two_by_default_and_held_between_half_and_the_root_limit_max",
-    "server/src/tests/layout.rs::the_fastest_walk_setting_keeps_the_peak_of_every_timed_walk_within_the_per_frame_root_limit",
+    "server/src/tests/layout.rs::every_timed_walk_peaks_at_or_under_its_speed_setting_whose_max_is_the_per_frame_root_limit",
     "server/src/store.rs::a_stored_walk_speed_above_the_max_reads_back_as_the_max"
    ],
    "vitest": [
     "tests/ui/settings-ux.test.tsx::bounds the walk speed by the server's rule, whose max the per-frame root limit allows",
-    "tests/anim/snaps.test.ts::peak no faster than the server's peak allowance over every walk length, which keeps the setting's max inside the per-frame root limit"
+    "tests/anim/snaps.test.ts::shares its ramps, top speed and shortest walk with the server's rules",
+    "tests/anim/snaps.test.ts::peaks at or under the speed setting on every walk of 0.05 to 12 m at every setting from min to max, and reaches it below the top speed"
    ],
    "status": "OK",
-   "decision": "Reviewer decision (2026-12-25): the 0.08 m per-frame root limit at 60 fps stays, so the top of the range is derived from it in rules.rs: a timed walk can peak at twice its nominal speed, which gives 2.4 m/s instead of the spec's 5. A stored faster speed reads back as 2.4."
+   "decision": "Reviewer decision (2026-12-25): the 0.08 m per-frame root limit at 60 fps stays, and the top of the range is derived from it in rules.rs. The server times every walk with the client's accel/decel profile (WALK_RAMP_MS and the rules beside it), so a walk never peaks above its setting and the peak ratio is 1.0: 4.8 m/s, close to the spec's 5. A stored faster speed reads back as 4.8."
   },
   {
    "id": "R17-05",

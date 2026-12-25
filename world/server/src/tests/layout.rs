@@ -2,7 +2,9 @@ use crate::body::{path_clearance, wait_spot, walk_ms, walk_time, Settings};
 use crate::layout::{house, point, Rect};
 use crate::path::{distance, length, to_rect, to_segment};
 use crate::protocol::{Point, WalkMode};
-use crate::rules::{FRAME_HZ, RESTING_ON, ROOT_FRAME_MM, RULES, WALK_PEAK_PERMILLE};
+use crate::rules::{
+    FRAME_HZ, RESTING_ON, ROOT_FRAME_MM, RULES, WALK_MIN_MS, WALK_PEAK_PERMILLE, WALK_RAMP_BRISK_MS, WALK_RAMP_MIN_MS, WALK_RAMP_MS, WALK_TOP_MMS,
+};
 use crate::tools;
 
 const TOLERANCE: f64 = 0.10;
@@ -238,29 +240,54 @@ fn walking_takes_length_over_speed_and_teleporting_takes_one_second_per_change()
     assert_eq!(at(WalkMode::Teleport, RULES.walk_speed_mms), 2 * RULES.teleport_ms as i64);
 }
 
+fn client_peak(seconds: f64, metres: f64, least_ms: u64) -> f64 {
+    let total = seconds.max(WALK_MIN_MS as f64 / 1000.0);
+    let share = (WALK_RAMP_MS as f64 / 1000.0 / total).min(0.5);
+    let least = (least_ms as f64 / 1000.0 / total).min(0.5);
+    let share = share.min(least.max(1.0 - metres / total / (WALK_TOP_MMS as f64 / 1000.0)));
+    metres / total / (1.0 - share)
+}
+
 #[test]
-fn the_fastest_walk_setting_keeps_the_peak_of_every_timed_walk_within_the_per_frame_root_limit() {
-    let fits = |speed_mms: u64| {
+fn every_timed_walk_peaks_at_or_under_its_speed_setting_whose_max_is_the_per_frame_root_limit() {
+    let peaks = |speed_mms: u64| {
         let settings = Settings {
             walk_mode: WalkMode::Walk,
             speed_mms,
             copies: RULES.copies,
         };
-        (5..=240u64).all(|n| {
-            [0.0, std::f64::consts::PI].into_iter().all(|facing| {
+        (1..=240u64).flat_map(move |n| {
+            [0.0, std::f64::consts::PI].into_iter().map(move |facing| {
                 let mm = n * 50;
                 let to = Point {
                     x: 22.0,
                     y: 16.0 + mm as f64 / 1000.0,
                 };
-                let ms = walk_time(vec![Point { x: 22.0, y: 16.0 }, to], facing, settings) as u64;
-                mm * WALK_PEAK_PERMILLE * 2 <= ROOT_FRAME_MM * FRAME_HZ * (2 * ms + 1)
+                let ms = walk_time(vec![Point { x: 22.0, y: 16.0 }, to], facing, settings);
+                let metres = mm as f64 / 1000.0;
+                let seconds = ms as f64 / 1000.0;
+                (
+                    metres,
+                    facing,
+                    client_peak(seconds, metres, WALK_RAMP_MIN_MS).max(client_peak(seconds, metres, WALK_RAMP_BRISK_MS)),
+                )
             })
         })
     };
     assert_eq!(RULES.walk_speed_max_mms, ROOT_FRAME_MM * FRAME_HZ * 1000 / WALK_PEAK_PERMILLE);
-    assert!(fits(RULES.walk_speed_max_mms) && fits(RULES.walk_speed_mms));
-    assert!(!fits(RULES.walk_speed_max_mms + 100), "the max is the fastest 0.1 m/s step the limit allows");
+    assert_eq!(WALK_PEAK_PERMILLE, 1000);
+    for speed_mms in (RULES.walk_speed_min_mms..=RULES.walk_speed_max_mms).step_by(100) {
+        let speed = speed_mms as f64 / 1000.0;
+        for (metres, facing, peak) in peaks(speed_mms) {
+            assert!(
+                peak <= speed * WALK_PEAK_PERMILLE as f64 / 1000.0 + 1e-9,
+                "{metres} m at {speed} m/s peaks at {peak}"
+            );
+            assert!(peak * 1000.0 <= (ROOT_FRAME_MM * FRAME_HZ) as f64 + 1e-6, "{metres} m at {speed} m/s");
+            let reaches = facing == 0.0 && speed_mms < WALK_TOP_MMS && metres >= speed * WALK_RAMP_MS as f64 / 1000.0;
+            assert!(!reaches || peak >= speed * (1.0 - 3e-3), "{metres} m at {speed} m/s only peaks at {peak}");
+        }
+    }
 }
 
 #[test]
