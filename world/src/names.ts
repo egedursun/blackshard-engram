@@ -158,6 +158,7 @@ export const ACTIVITIES: Record<string, Name> = {
   console: { tr: "Konsol", en: "Console table" },
   planter: { tr: "Saksılık sulama", en: "Watering the planter" },
   nap: { tr: "Kestirme", en: "Nap" },
+  "read.bed": { tr: "Kitap okuma · Yatak", en: "Reading · Bed" },
   "nap.sofa": { tr: "Kestirme · Köşe koltuk", en: "Nap · Sofa" },
   "nap.armchair": { tr: "Kestirme · Tekli koltuk", en: "Nap · Armchair" },
   "nap.swivel_chair": { tr: "Kestirme · Döner koltuk", en: "Nap · Swivel chair" },

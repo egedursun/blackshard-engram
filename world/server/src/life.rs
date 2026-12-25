@@ -71,9 +71,10 @@ pub const LEISURE: [(&str, &str); 35] = [
 
 pub const ASKED: [(&str, &str); 1] = [(NAP, NAP_SEATS[0])];
 
-pub const STOPS: [(&str, &[(&str, bool)]); 7] = [
+pub const STOPS: [(&str, &[(&str, bool)]); 8] = [
     ("eat", &[("synthesizer_food", false), ("dining_table", false)]),
     ("read", &[("bookshelf", false), ("armchair", false), ("bookshelf", false)]),
+    ("read.bed", &[("bed", true)]),
     ("wine", &[("wine_corner", false), ("wine_corner", true)]),
     ("chess", &[("chess_table", false), ("chess_table", true)]),
     ("tea", &[("samovar", false), ("samovar", true), ("samovar", false)]),
@@ -142,12 +143,22 @@ pub fn item_of(name: &str, variant: Option<&str>) -> Option<&'static str> {
     if name == NAP {
         return variant.and_then(|v| NAP_SEATS.iter().copied().find(|s| *s == v)).or(Some(NAP_SEATS[0]));
     }
+    if name == READ {
+        if let Some(spot) = read_spot(variant) {
+            return Some(spot);
+        }
+    }
     kind(name).map(|k| k.item)
+}
+
+pub fn read_spot(variant: Option<&str>) -> Option<&'static str> {
+    variant.and_then(|v| crate::rules::books::SPOTS.iter().copied().find(|s| *s == v))
 }
 
 pub fn anim_of(name: &str, variant: Option<&str>) -> String {
     match variant {
         Some(v) if name == NAP || choices::moves(name, v) => format!("{name}.{v}"),
+        Some(v) if name == READ && read_spot(Some(v)).is_some_and(|s| s != crate::rules::books::SHELF) => format!("{name}.{v}"),
         _ => name.to_string(),
     }
 }
@@ -345,6 +356,9 @@ pub fn spots_of(name: &str, variant: Option<&str>) -> Vec<&'static Item> {
     if name == NAP && variant.is_none() {
         return NAP_SEATS.iter().flat_map(|kind| copies(kind)).collect();
     }
+    if name == READ && read_spot(variant).is_none() {
+        return crate::rules::books::SPOTS.iter().flat_map(|kind| copies(kind)).collect();
+    }
     item_of(name, variant).map(copies).unwrap_or_default()
 }
 
@@ -353,7 +367,8 @@ pub fn copies(item: &str) -> Vec<&'static Item> {
 }
 
 pub fn stops(name: &str, copy: &Item) -> Vec<Point> {
-    let Some((_, list)) = STOPS.iter().find(|(k, _)| *k == name) else {
+    let key = if name == READ { anim_of(READ, Some(&copy.item)) } else { name.to_string() };
+    let Some((_, list)) = STOPS.iter().find(|(k, _)| *k == key) else {
         return vec![point(copy.stand)];
     };
     list.iter()
@@ -919,6 +934,14 @@ mod tests {
         let shelf = house().copies_of("bookshelf").next().unwrap();
         let chair = house().copies_of("armchair").next().unwrap();
         assert_eq!(stops("read", shelf), vec![point(shelf.stand), point(chair.stand), point(shelf.stand)]);
+        let bed = house().copies_of("bed").next().unwrap();
+        assert_eq!(stops("read", bed), vec![point(bed.alt.as_ref().unwrap().stand)]);
+        assert_eq!(anim_of(READ, Some("bookshelf")), "read");
+        assert_eq!(anim_of(READ, Some("bed")), "read.bed");
+        assert_eq!(item_of(READ, Some("bed")), Some("bed"));
+        assert_eq!(item_of(READ, None), Some("bookshelf"));
+        let spots: Vec<&str> = spots_of(READ, None).iter().map(|i| i.item.as_str()).collect();
+        assert_eq!(spots, vec!["bookshelf", "bed"]);
         let wine = house().copies_of("wine_corner").next().unwrap();
         assert_eq!(stops("wine", wine), vec![point(wine.stand), point(wine.alt.as_ref().unwrap().stand)]);
         let ashtray = house().copies_of("ashtray_stand").next().unwrap();
