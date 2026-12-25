@@ -7,7 +7,7 @@ use crate::activity::LifeRow;
 use crate::anims::{self, IDLE, POCKETS, THINK};
 use crate::books::{self, Asked, Reading, Shelved};
 use crate::layout::{house, point, Item, Rect};
-use crate::life::{self, Class, Kind, LifeSettings, CRYO_IN, CRYO_OUT, EXERCISES, SLEEP};
+use crate::life::{self, Class, Kind, LifeSettings, CRYO_IN, CRYO_OUT, SLEEP};
 use crate::needs::{self, Needs, COUNT, KEYS};
 use crate::path::{along, distance, length, segment_to_rect, to_segment};
 use crate::protocol::{ActivityView, AnimationStart, LifeStatus, NeedView, NeedsView, Point, ServerEvent};
@@ -1409,8 +1409,8 @@ impl Stage {
             }
             self.tv_program(variant)
         } else {
-            if let Some(v) = variant {
-                input["exercise"] = serde_json::json!(v);
+            if let (Some(v), Some(key)) = (variant, crate::choices::key(kind.name)) {
+                input[key] = serde_json::json!(v);
             }
             variant
         };
@@ -1459,15 +1459,25 @@ impl Stage {
             .map(|s| if s.point >= crate::rules::books::DONE { 0 } else { s.point })
     }
 
-    fn random_variant(&mut self, kind: Kind) -> Option<&'static str> {
-        (kind.name == life::EXERCISE).then(|| EXERCISES[self.life.rng.below(EXERCISES.len())].0)
+    fn variant_at(&self, kind: Kind, spot: &Item, now: i64) -> Option<&'static str> {
+        let hour = self.hour_at(now);
+        let here: Vec<(&'static str, u64)> = crate::choices::weighted_at(kind.name, hour)
+            .into_iter()
+            .filter(|(id, _)| crate::choices::item_of(kind.name, id) == Some(spot.item.as_str()))
+            .collect();
+        life::Seeded::slot(self.rules.life_seed, self.life.world, now).weighted(&here)
+    }
+
+    fn random_variant(&mut self, kind: Kind, now: i64) -> Option<&'static str> {
+        let hour = self.hour_at(now);
+        self.life.rng.weighted(&crate::choices::weighted_at(kind.name, hour))
     }
 
     fn start_forced(&mut self, need: usize, now: i64, hold: bool, out: &mut Out) {
         let Some(kind) = life::kinds().find(|k| k.class == Class::Need(need)) else {
             return;
         };
-        let variant = self.random_variant(kind);
+        let variant = self.random_variant(kind, now);
         let full = life::gain_ms(kind.name, &self.rules);
         let mut act = self.new_act(kind, variant, None, now);
         if let Some(full) = full {
@@ -1495,7 +1505,8 @@ impl Stage {
             None => (life::pick_leisure(self.life.last_leisure, self.life.rng.below(life::LEISURE.len())), None),
         };
         let Some(kind) = life::kind(name) else { return };
-        let mut act = self.new_act(kind, None, None, now);
+        let variant = spot.and_then(|s| self.variant_at(kind, s, now));
+        let mut act = self.new_act(kind, variant, None, now);
         act.engine = true;
         act.copy = spot;
         self.choose_book(&mut act, None, now);
@@ -1629,15 +1640,10 @@ impl Stage {
         for r in asked {
             let variant = match r.variant {
                 Some(v) => Some(v),
-                None => self.random_variant(r.kind),
+                None => self.random_variant(r.kind, now),
             };
             let mut act = self.new_act(r.kind, variant, r.minutes, now);
             self.choose_book(&mut act, r.book.as_ref(), now);
-            if r.variant.is_none() && act.variant.is_some() && r.kind.name == life::EXERCISE {
-                let mut input: serde_json::Value = serde_json::from_str(&act.input).unwrap_or_default();
-                input["exercise"] = serde_json::json!(act.variant);
-                act.input = input.to_string();
-            }
             deferred = deferred || r.kind.name == SLEEP;
             act.after = if deferred {
                 After::JobEnds
@@ -2600,7 +2606,7 @@ mod tests {
         (st, beats, starts, longest, picks)
     }
 
-    const SEEDED_DAY: u64 = 0xbdf7_18c8_6a7f_4c08;
+    const SEEDED_DAY: u64 = 0x4d6f_0d37_8573_e6d2;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;
@@ -2615,6 +2621,22 @@ mod tests {
             }
         }
         h
+    }
+
+    #[test]
+    fn the_engine_picks_a_snack_or_fruit_kept_where_it_went_without_drawing_from_the_day() {
+        let (_, _, starts, _, _) = lived(11, RULES, 12);
+        let eaten: Vec<&AnimationStart> = starts
+            .iter()
+            .map(|(a, _)| a)
+            .filter(|a| a.animation.starts_with("snack") || a.animation.starts_with("fruit"))
+            .collect();
+        assert!(!eaten.is_empty(), "no snack or fruit in twelve hours");
+        for a in eaten {
+            let (kind, id) = a.animation.split_once('.').unwrap_or_else(|| panic!("{} has no item", a.animation));
+            let copy = house().item(a.item.as_deref().unwrap()).unwrap();
+            assert_eq!(Some(copy.item.as_str()), life::item_of(kind, Some(id)), "{}", a.animation);
+        }
     }
 
     #[test]
@@ -3608,6 +3630,58 @@ mod tests {
         let mut act = st.new_act(coffee, None, None, 0);
         st.choose_book(&mut act, None, 0);
         assert!(act.book.is_none());
+    }
+
+    fn meal_run(hour: i64, meal: Option<&'static str>) -> (Option<&'static str>, Vec<ServerEvent>, f64) {
+        let mut st = stage(quiet());
+        st.life.offset_ms = hour * 3_600_000;
+        let mut out = Out::default();
+        st.life_set_need(0, 40.0, 0, &mut out);
+        let kind = life::kind("eat").unwrap();
+        let r = Request {
+            kind,
+            variant: meal,
+            minutes: None,
+            book: None,
+        };
+        let o = request(&mut st, "j1", r, 0, &mut out).remove(0);
+        assert!(o.started);
+        assert_eq!(o.expected_end, Some(120_000));
+        let picked = st.life.running.as_ref().and_then(|a| a.variant);
+        let events = run(&mut st, 0, 121_000, 1_000, Some("j1"));
+        (picked, events, st.life_values(120_000)[0])
+    }
+
+    #[test]
+    fn an_eat_without_a_meal_gets_a_dish_for_the_local_hour_and_every_dish_fills_hunger_like_a_plain_meal() {
+        use crate::rules::meals::{meal_of, Course};
+        for (hour, want) in [
+            (6, Course::Breakfast),
+            (10, Course::Breakfast),
+            (12, Course::Main),
+            (19, Course::Main),
+            (23, Course::Main),
+            (3, Course::Main),
+        ] {
+            for _ in 0..4 {
+                let (picked, events, hunger) = meal_run(hour, None);
+                let m = meal_of(picked.expect("a dish")).unwrap();
+                assert_eq!(m.course, want, "{hour}: {}", m.id);
+                assert_eq!(hunger.round(), 100.0, "{}", m.id);
+                let anim = events.iter().find_map(|e| match e {
+                    ServerEvent::ActivityState(a) => Some(a.animation.clone()),
+                    _ => None,
+                });
+                assert_eq!(anim, Some(format!("eat.{}", m.id)));
+                assert_eq!(anims::timing(&format!("eat.{}", m.id)), anims::timing("eat"), "{}", m.id);
+            }
+        }
+        for id in ["ramen", "cheesecake", "omelette", "hamburger"] {
+            let (picked, events, hunger) = meal_run(3, Some(id));
+            assert_eq!(picked, Some(id));
+            assert_eq!(hunger.round(), 100.0, "{id}");
+            assert_eq!(states(&events), [("eat".to_string(), LifeStatus::Done)]);
+        }
     }
 
     fn read_start(at: &str, genre: Option<&'static str>) -> AnimationStart {

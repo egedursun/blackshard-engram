@@ -35,7 +35,7 @@ pub const ROOMS: [Room; 14] = [
     place(CORRIDOR, ("Koridordayım.", "I am in the corridor."), ("koridor", "corridor")),
 ];
 
-pub const ITEMS: [(&str, &str, &str); 68] = [
+pub const ITEMS: [(&str, &str, &str); 69] = [
     ("aquarium", "akvaryum", "aquarium"),
     ("armchair", "tekli koltuk", "armchair"),
     ("ashtray_stand", "ayaklı kül tablası", "standing ashtray"),
@@ -72,6 +72,7 @@ pub const ITEMS: [(&str, &str, &str); 68] = [
     ("obsidian_table", "obsidyen sekizgen masa", "obsidian octagonal table"),
     ("orb_bench", "anı küresi tezgâhı", "memory orb bench"),
     ("orb_cabinet", "anı küresi dolabı", "memory orb cabinet"),
+    ("pantry", "kiler dolabı", "pantry"),
     ("planet_model", "gezegen maketi", "planet model"),
     ("plant_wall", "bitki duvarı", "plant wall"),
     ("planter", "saksılık", "planter"),
@@ -239,6 +240,22 @@ pub fn room(id: &str) -> &'static Room {
 
 pub fn item_name(kind: &str) -> Option<(&'static str, &'static str)> {
     ITEMS.iter().find(|(k, _, _)| *k == kind).map(|(_, tr, en)| (*tr, *en))
+}
+
+pub const DOING_NAMED: [(&str, &str, &str); 3] = [
+    ("drink", "mutfakta {drink} içiyorum", "I am drinking {a_drink} in the kitchen"),
+    (
+        "coffee",
+        "kahve makinesinde {drink} hazırlayıp içiyorum",
+        "I am making {a_drink} at the coffee machine and drinking it",
+    ),
+    ("wine", "şarap köşesinde {drink} içiyorum", "I am having a glass of {drink} at the wine corner"),
+];
+
+pub fn doing_named(kind: &str, id: &str) -> Option<(String, String)> {
+    let (_, tr, en) = DOING_NAMED.iter().find(|(k, _, _)| *k == kind)?;
+    let (dt, de, da) = crate::life::beverage_words(id)?;
+    Some((tr.replace("{drink}", dt), en.replace("{a_drink}", &da).replace("{drink}", de)))
 }
 
 pub fn doing(kind: &str) -> Option<(&'static str, &'static str)> {

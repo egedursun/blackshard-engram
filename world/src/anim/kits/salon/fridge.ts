@@ -6,6 +6,7 @@ import { SALON_PROPS } from "../../../fx/props/salon";
 import { forwardOf } from "../../../layout";
 import { add3, body, bump, held, lerp3, spotOf, standing } from "../kit";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot } from "../types";
+import { snackOfMove } from "../../../items/snacks";
 import { bow, fadeIn, grip, own, pivot, posed, show, showFace, sm } from "./common";
 
 export const SNACK = {
@@ -41,10 +42,10 @@ export const SNACK = {
   chest: { up: 1.16, out: 0.28, side: -0.06 },
 };
 
-export function doorSlide(phase: Phase | "idle", t: number): number {
+export function doorSlide(phase: Phase | "idle", t: number, travel = SNACK.slide): number {
   const T = SNACK.t;
   if (phase !== "enter") return 0;
-  return -SNACK.slide * (sm(t, T.open[0], T.open[1]) - sm(t, T.close[0], T.close[1]));
+  return -travel * (sm(t, T.open[0], T.open[1]) - sm(t, T.close[0], T.close[1]));
 }
 
 function handlePoint(s: Spot, slide: number): Vec3 {
@@ -57,7 +58,7 @@ function edgePoint(s: Spot, slide: number): Vec3 {
   return s.model(F.w / 2 - SNACK.edge + slide, SNACK.edgeUp, F.front + 0.06);
 }
 
-function snackPoint(s: Spot): Vec3 {
+export function snackPoint(s: Spot): Vec3 {
   return s.model(FRIDGE.snack.x, FRIDGE.split + FRIDGE.snack.y + 0.05, FRIDGE.snack.z);
 }
 
@@ -67,7 +68,7 @@ function dirOut(s: Spot, k = 1): Vec3 {
   return [(b[0] - a[0]) * SNACK.approach.out * k, SNACK.approach.up * (k === 1 ? 1 : 0), (b[2] - a[2]) * SNACK.approach.out * k];
 }
 
-function chestHold(f: Frame): Vec3 {
+export function chestHold(f: Frame): Vec3 {
   return body(f, [SNACK.chest.side, SNACK.chest.up, SNACK.chest.out]);
 }
 
@@ -78,31 +79,40 @@ function workAt(s: Spot, d: number, side: number, heading: number, t: number): F
   return standing(s.pose.x + f.x * d + (b[0] - a[0]) * side, s.pose.y + f.y * d + (b[2] - a[2]) * side, heading, t);
 }
 
-function enterFrame(s: Spot, t: number): Frame {
+export type Taken = (p: Vec3, opacity: number, rot: Vec3, f: Frame) => Frame["held"];
+
+const SNACK_BAR: Taken = (p, opacity, rot) => [held("snack_bar", null, opacity, { at: add3(p, [0, 0.015, 0]), rot })];
+
+export type Fit = { travel: number; step: number; lean: number; shift: number };
+
+export const FRIDGE_FIT: Fit = { travel: SNACK.slide, step: SNACK.step, lean: SNACK.lean, shift: SNACK.shift };
+
+export function cabinetEnter(s: Spot, t: number, take: Vec3 = snackPoint(s), taken: Taken = SNACK_BAR, fit: Fit = FRIDGE_FIT): Frame {
   const T = SNACK.t;
-  const d = SNACK.step * (sm(t, T.stepIn[0], T.stepIn[1]) - sm(t, T.stepOut[0], T.stepOut[1]));
-  const side = SNACK.shift * (sm(t, T.open[0], T.open[1]) - sm(t, T.stepIn[0], T.stepIn[1]) + sm(t, T.stepOut[0], T.stepOut[1]) - sm(t, T.close[0], T.close[1]));
+  const travel = fit.travel;
+  const d = fit.step * (sm(t, T.stepIn[0], T.stepIn[1]) - sm(t, T.stepOut[0], T.stepOut[1]));
+  const side = fit.shift * (sm(t, T.open[0], T.open[1]) - sm(t, T.stepIn[0], T.stepIn[1]) + sm(t, T.stepOut[0], T.stepOut[1]) - sm(t, T.close[0], T.close[1]));
   const f = pivot(workAt(s, d, side, s.look, t), s.look, s.poseLook, sm(t, T.turn[0], T.turn[1]));
-  bow(f, SNACK.lean * bump(t, T.take[0], T.lift[1], 0.6));
-  const slide = doorSlide("enter", t);
+  bow(f, fit.lean * bump(t, T.take[0], T.lift[1], 0.6));
+  const slide = doorSlide("enter", t, travel);
   const restL = body(f, [0.17, 0.92 + f.body.hips[1], 0.0]);
   const restR = body(f, [-0.2, 0.9 + f.body.hips[1], 0.05]);
   const h = handlePoint(s, slide);
-  const openHold = handlePoint(s, doorSlide("enter", Math.min(t, T.letgo[0])));
-  const closeHold = edgePoint(s, doorSlide("enter", Math.min(Math.max(t, T.regrab[0]), T.release[0])));
+  const openHold = handlePoint(s, doorSlide("enter", Math.min(t, T.letgo[0]), travel));
+  const closeHold = edgePoint(s, doorSlide("enter", Math.min(Math.max(t, T.regrab[0]), T.release[0]), travel));
   const onR = sm(t, T.reach[0], T.reach[1]) * (1 - sm(t, T.letgo[0], T.letgo[1]));
   const onL = sm(t, T.regrab[0], T.regrab[1]) * (1 - sm(t, T.release[0], T.release[1]));
   f.hands.L = grip(lerp3(restL, closeHold, onL), { w: 1, elbow: [0.8, -0.8, -0.2], wrist: [0, 0, -0.4 * onL] });
   if (t < T.take[0]) f.hands.R = grip(lerp3(restR, openHold, onR), { w: 1, elbow: [-0.9, -0.6, -0.2], wrist: [0, 0, 0.4 * onR] });
-  const snack = snackPoint(s);
-  const take = sm(t, T.take[0], T.take[1]);
+  const snack = take;
+  const took = sm(t, T.take[0], T.take[1]);
   const lift = sm(t, T.lift[0], T.lift[1]);
   if (t >= T.take[0]) {
     const end = chestHold(f);
     const out = add3(snack, dirOut(s));
-    const p = lift > 0 ? (lift < 0.5 ? lerp3(snack, out, lift * 2) : lerp3(out, end, lift * 2 - 1)) : take < 0.5 ? lerp3(restR, out, take * 2) : lerp3(out, snack, take * 2 - 1);
-    f.hands.R = grip(p, { w: 1, elbow: [-1, -0.3, -0.2], wrist: [-0.3 * take * (1 - lift), 0, 0] });
-    if (t >= T.take[1]) f.held = [held("snack_bar", null, fadeIn(t, T.take[1]), { at: add3(p, [0, 0.015, 0]), rot: [0, 0.2 * (1 - lift), 0] })];
+    const p = lift > 0 ? (lift < 0.5 ? lerp3(snack, out, lift * 2) : lerp3(out, end, lift * 2 - 1)) : took < 0.5 ? lerp3(restR, out, took * 2) : lerp3(out, snack, took * 2 - 1);
+    f.hands.R = grip(p, { w: 1, elbow: [-1, -0.3, -0.2], wrist: [-0.3 * took * (1 - lift), 0, 0] });
+    if (t >= T.take[1]) f.held = taken(p, fadeIn(t, T.take[1]), [0, 0.2 * (1 - lift), 0], f);
   }
   f.look = { p: t < T.lift[1] ? snack : h, w: 0.6 * (1 - sm(t, T.close[1], T.rest[1])) };
   return f;
@@ -123,7 +133,7 @@ function loopFrame(s: Spot, t: number): Frame {
 
 function snackFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const s = spotOf(ctx);
-  if (phase === "enter") return enterFrame(s, t);
+  if (phase === "enter") return cabinetEnter(s, t);
   if (phase === "loop") return loopFrame(s, t);
   const f = posed(s, s.poseLook, t);
   if (!info.cut) {
@@ -159,12 +169,17 @@ export function fridgeFx(live: Live) {
   if (snackMesh) own([snackMesh]);
   const light = live.parts("glow.fridge");
   return (st: FxState) => {
-    const active = st.move === "snack";
+    const variant = fromFridge(st.move);
+    const active = st.move === "snack" || variant;
     let slide = active ? doorSlide(st.phase, st.t) : 0;
     if (active && st.phase === "exit" && st.stopped?.phase === "enter") slide = doorSlide("enter", st.stopped.t) * (1 - sm(st.k, 0, 0.8));
     if (door) door.position.x = base + slide;
-    const o = !active ? 1 : st.phase === "enter" ? 1 - fadeIn(st.t, SNACK.t.take[1]) : 0;
+    const o = !active ? 1 : variant ? 0 : st.phase === "enter" ? 1 - fadeIn(st.t, SNACK.t.take[1]) : 0;
     if (snackMesh) show(snackMesh, o > 0.01, o);
     for (const l of light) l.visible = slide < -0.05;
   };
+}
+
+export function fromFridge(move: string | null): boolean {
+  return snackOfMove(move)?.item === "fridge";
 }
