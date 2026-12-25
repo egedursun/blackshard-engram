@@ -349,7 +349,7 @@ impl Service {
         if !crate::vision::supported() {
             return Err("Photo analysis is not supported on this computer, so photos can only be found by their captions.".into());
         }
-        let layout = self.0.vision.get().cloned().ok_or("Photo analysis is still starting; try again in a few seconds.")?;
+        let layout = self.0.vision.get().cloned().ok_or("Photo analysis is still starting and is not ready yet.")?;
         if !crate::vision::installed(&layout) {
             let (done, total) = (crate::vision::downloaded_bytes(&layout), crate::vision::total_bytes().max(1));
             if self.vision_paused() {

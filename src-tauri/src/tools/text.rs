@@ -93,7 +93,7 @@ impl View {
     }
 
     pub fn continue_note(&self) -> Option<String> {
-        (self.stop < self.end).then(|| format!("Shown up to line {}; continue with view_range [{}, {}].", self.stop, self.stop + 1, if self.end == self.total { -1 } else { self.end as i64 }))
+        (self.stop < self.end).then(|| format!("Shown up to line {}; view_range [{}, {}] shows the next lines.", self.stop, self.stop + 1, if self.end == self.total { -1 } else { self.end as i64 }))
     }
 }
 
