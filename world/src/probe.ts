@@ -24,6 +24,7 @@ export type WorldProbe = {
   scene?: Scene;
   fx?: Record<string, number>;
   face?: { angle: number; hidden: boolean; shown: boolean; at: number };
+  sky?: { mix: Record<string, number>; daylight: number; dusk: number; turn: number; pools: number; glow: number };
   gpu?: Gpu;
   tv?: ScreenStats;
 };
