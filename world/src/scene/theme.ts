@@ -205,6 +205,80 @@ export const LIGHTS = {
 
 export const RIM_OFFSET: [number, number, number] = [-20, 16, -18];
 
+export type LightStop = {
+  hemiSky: string;
+  hemiGround: string;
+  hemi: number;
+  key: string;
+  keyIntensity: number;
+  fill: string;
+  fillIntensity: number;
+  rim: string;
+  rimIntensity: number;
+  environment: number;
+  exposure: number;
+  glow: number;
+  pools: number;
+  wallFill: number;
+};
+
+export const DAY_LIGHT: LightStop = { ...LIGHTS, exposure: 1, glow: 1, pools: 0, wallFill: 1 };
+
+export const DUSK_LIGHT: LightStop = {
+  hemiSky: "#ffdcb4",
+  hemiGround: "#4a3826",
+  hemi: 0.4,
+  key: "#ffad5e",
+  keyIntensity: 3.6,
+  fill: "#b9b2d6",
+  fillIntensity: 0.3,
+  rim: "#ffc47a",
+  rimIntensity: 1.0,
+  environment: 0.18,
+  exposure: 1.0,
+  glow: 1.25,
+  pools: 0.45,
+  wallFill: 0.8,
+};
+
+export const NIGHT_LIGHT: LightStop = {
+  hemiSky: "#5a72c4",
+  hemiGround: "#161a2c",
+  hemi: 0.8,
+  key: "#a6baff",
+  keyIntensity: 1.15,
+  fill: "#5f76c0",
+  fillIntensity: 0.35,
+  rim: "#8ea2ff",
+  rimIntensity: 0.6,
+  environment: 0.12,
+  exposure: 1.05,
+  glow: 2.0,
+  pools: 1,
+  wallFill: 0.45,
+};
+
+export const SEASON_TONE: Record<"winter" | "spring" | "summer" | "autumn", { tint: string; key: number }> = {
+  winter: { tint: "#e6eeff", key: 0.96 },
+  spring: { tint: "#f8fff4", key: 1.0 },
+  summer: { tint: "#fff8ec", key: 1.03 },
+  autumn: { tint: "#ffeed8", key: 1.0 },
+};
+
+export const KEY_SWEEP = { swing: 0.35, lean: 0.2, low: 0.4 };
+
+export const DAYLIGHT_EASE = { rate: 2.5, settle: 1e-4 };
+
+export const POOLS = {
+  names: ["lamp.shade", "glow.bulb", "glow.lamp.diffuser"],
+  color: "#ffbd6e",
+  y: 0.018,
+  radius: { min: 0.9, max: 1.8, perHeight: 1.1 },
+  sconce: 1.1,
+  texture: 64,
+  falloff: 1.5,
+};
+
 export const RENDER = {
   toneMapping: THREE.NeutralToneMapping as THREE.ToneMapping,
   exposure: 1.0,
@@ -558,5 +632,56 @@ export const TONES = {
     note: "#3a4256",
     hair: "#efe9dc",
     mat: "#94788a",
+  },
+  terrace: {
+    paper: "#f4f1ea",
+    filter: "#d9a066",
+    ember: "#ff7a2e",
+    ash: "#b9b4ad",
+    leaf: "#7a4a2b",
+    leafDark: "#5a3420",
+    band: "#c9a23d",
+    brass: "#c8a35a",
+    brassDeep: "#9c7a3c",
+    silver: "#cfd4da",
+    flame: "#ffb547",
+    matchHead: "#b8382f",
+    matchWood: "#e2c79a",
+    tea: "#9a3f1c",
+    brew: "#5a1f0c",
+    whisky: "#b9875a",
+    coffee: "#3b2416",
+    foam: "#a7774f",
+    copper: "#b8683a",
+    copperDeep: "#8a4a26",
+    porcelain: "#fbf8f2",
+    gilt: "#d8b45a",
+    cobalt: "#2f4f9a",
+    wafer: "#d9a15b",
+    waferDeep: "#b97f3f",
+    pistachio: "#b5cf8a",
+    cocoa: "#6b4630",
+    berry: "#e58aa0",
+    vanilla: "#f6ebc8",
+    walnut: "#6b4a33",
+    walnutDeep: "#4e3524",
+    teak: "#b9875a",
+    leather: "#8a4f2c",
+    leatherDeep: "#6a3a1f",
+    cream: "#efe6d4",
+    mint: "#bfe0cf",
+    kilim: "#b8493a",
+    kilimDeep: "#7c2f2a",
+    kilimGold: "#d9a441",
+    sand: "#d8b27a",
+    sandDeep: "#b88a4e",
+    heat: "#ff8a3d",
+    candle: "#ffcf86",
+    bulb: "#ffd99a",
+    terracotta: "#c2734b",
+    olive: "#8fa77a",
+    oliveLight: "#a9bd93",
+    oliveDeep: "#74905f",
+    smoke: "#dfe2e6",
   },
 };

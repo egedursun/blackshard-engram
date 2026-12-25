@@ -797,7 +797,20 @@ async fn live_answers_at_once_with_started_queued_an_iso_end_and_seven_sentences
     let next = Fake::job("trigger", owner());
     let note = sc.fake.job_start(&next).await.unwrap()["note"].as_str().unwrap().to_string();
     assert!(note.contains("Duş aldım."), "{note}");
-    assert!(!note.chars().any(|c| c.is_ascii_digit()), "the note carries no number: {note}");
+    let opening = crate::text::Lang::Tr
+        .pick(crate::text::calendar::calendar_words(crate::text::calendar::CalendarWords::Fact))
+        .split('{')
+        .next()
+        .unwrap();
+    let told: String = note.lines().filter(|l| !l.starts_with(opening)).collect::<Vec<_>>().join("\n");
+    assert!(
+        note.lines().any(|l| l.starts_with(opening)),
+        "the note's here block carries today's date: {note}"
+    );
+    assert!(
+        !told.chars().any(|c| c.is_ascii_digit()),
+        "apart from today's date and time the note carries no number: {note}"
+    );
     let (failed, page) = sc.fake.world_tool("activity", json!({ "names": ["shower"] }), &next).await;
     assert!(!failed, "{page}");
     let shower = page["activities"].as_array().unwrap().iter().find(|a| a["status"] == "done").unwrap().clone();

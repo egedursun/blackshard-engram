@@ -217,6 +217,17 @@ pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
     }
 }
 
+pub const DRUNK: [(&str, &str); 3] = [
+    ("Çakırkeyfim.", "I am tipsy."),
+    ("Sarhoşum.", "I am drunk."),
+    ("Zil zurna sarhoşum.", "I am blind drunk."),
+];
+
+pub fn drunk_words(level: u64) -> Option<(&'static str, &'static str)> {
+    let at = usize::try_from(level).ok()?.checked_sub(1)?;
+    DRUNK.get(at.min(DRUNK.len() - 1)).copied()
+}
+
 pub fn room(id: &str) -> &'static Room {
     ROOMS.iter().find(|r| r.id == id).unwrap_or(&ROOMS[ROOMS.len() - 1])
 }

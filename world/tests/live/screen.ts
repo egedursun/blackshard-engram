@@ -4,6 +4,7 @@ import { ServerClock } from "../../src/live/clock";
 import { LiveState, restingDocks } from "../../src/live/state";
 import type { ActorView, Point, ServerEnvelope, ServerEvent } from "../../src/protocol";
 import { SNAP, snapSampler } from "../anim/snap";
+import { NOON } from "./calendar";
 
 export type Arrival = { now: number; batch: ServerEnvelope[] };
 
@@ -63,6 +64,7 @@ export function snapshotOf(actors: ActorView[]): ServerEvent {
     activity: null,
     chat: { answering: null, queued: [] },
     limits: { attachments_max: 3, attachments_total_bytes: 1000 },
+    calendar: NOON,
   } as ServerEvent;
 }
 

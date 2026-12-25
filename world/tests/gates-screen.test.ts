@@ -352,16 +352,27 @@ describe("scope (spec 1, 3, 3.3, Ek A)", () => {
     expect(read("server/Cargo.toml")).toMatch(/^license = "Apache-2\.0"$/m);
   });
 
-  it("has no day and night: nothing in the world scene reads the clock, and the lights are fixed", () => {
+  it("has its day and night only from the server calendar: nothing in the world scene reads the clock, and the lights stay the theme's four", () => {
     const scene = [...files("src", /\.(ts|tsx)$/, /^src\/(panel|ui|life|protocol)(\/|$)/)];
     expect(scene.length).toBeGreaterThan(50);
     expect(grep(scene, /\bDate\b|getHours|getUTCHours|toLocaleTimeString|DateTimeFormat/)).toEqual([]);
-    expect(grep(scene, /time_?of_?day|day_?night|day_?cycle|is_?night|sunset|sunrise|daylight/i)).toEqual([]);
+    expect(grep(scene, /time_?of_?day|day_?night|day_?cycle|is_?night|sunset|sunrise/i)).toEqual([]);
+    const reading = new Set(grep(scene, /\.(daylight|dusk)\b|day_fraction|\bDaylight\b|\bdaylight\./).map((l) => l.split(":")[0]));
+    expect([...reading].sort()).toEqual(["src/live/calendar.ts", "src/main.ts", "src/scene/daylight.ts"]);
+    expect(grep(["src/main.ts"], /\bdaylight\.set\(/).length).toBe(1);
+    expect(read("src/main.ts")).toMatch(/const c = live \? calendarIn\(env\) : null;/);
     const stage = read("src/scene/stage.ts");
     const lights = [...stage.matchAll(/new THREE\.(\w*Light)\(([^)]*)\)/g)];
     expect(lights.map((m) => m[1]).sort()).toEqual(["DirectionalLight", "DirectionalLight", "DirectionalLight", "HemisphereLight"]);
     for (const m of lights) for (const arg of m[2].split(",")) expect(arg.trim()).toMatch(/^LIGHTS\.\w+$/);
-    expect(grep(["src/scene/stage.ts", "src/main.ts"], /\.(intensity|color)\s*=(?!=)/)).toEqual([]);
+    const apply = stage.slice(stage.indexOf("export function applyLight"), stage.indexOf("\n}\n", stage.indexOf("export function applyLight")));
+    const set = [...stage.matchAll(/^.*\.(intensity|color)\s*=(?!=).*$/gm)].map((m) => m[0].trim());
+    expect(set.length).toBeGreaterThan(0);
+    for (const line of set) {
+      expect(apply.includes(line), line).toBe(true);
+      expect(line, line).toMatch(/= s\.\w+;$/);
+    }
+    expect(grep(["src/main.ts"], /\.(intensity|color)\s*=(?!=)/)).toEqual([]);
     for (const [k, v] of Object.entries(LIGHTS)) expect(typeof v === "number" || typeof v === "string", k).toBe(true);
   });
 });

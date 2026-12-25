@@ -36,3 +36,7 @@ export const FOCUS = {
   out: 0.35,
   in: 0.8,
 };
+
+export const RECEIVED = {
+  freshMs: 30_000,
+};
