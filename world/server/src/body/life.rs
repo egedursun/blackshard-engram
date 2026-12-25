@@ -114,6 +114,7 @@ pub struct Life {
     pub ids: Option<Arc<AtomicI64>>,
     pub tv_news: crate::tv::Lines,
     pub tv_news_at: Option<i64>,
+    pub drunk: crate::drunk::Drunk,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -278,6 +279,22 @@ impl Stage {
 
     fn lnow(&self, now: i64) -> i64 {
         now + self.life.skew
+    }
+
+    pub(crate) fn drunk_level(&self, now: i64) -> u64 {
+        self.life.drunk.level_at(self.lnow(now), &self.rules)
+    }
+
+    pub(crate) fn life_drinks(&mut self, times: &[i64]) {
+        let rules = self.rules;
+        self.life.drunk = crate::drunk::Drunk::of_drinks(times, &rules);
+    }
+
+    fn drank(&mut self, act: &Act, at: i64) {
+        if crate::drunk::counts(act.kind.name, act.engine) {
+            let (at, rules) = (self.lnow(at), self.rules);
+            self.life.drunk.drink(at, &rules);
+        }
     }
 
     fn life_rates(&self) -> [f64; COUNT] {
@@ -1028,6 +1045,7 @@ impl Stage {
         self.rebase(end);
         let mut values = self.life_values(end);
         let Some(act) = self.life.running.take() else { return };
+        self.drank(&act, end);
         let gained = match act.kind.class {
             Class::Need(n) if life::gain_ms(act.kind.name, &self.rules).is_none() => {
                 let before = values[n];
@@ -1090,6 +1108,7 @@ impl Stage {
         self.life.drain_after = false;
         match act.phase {
             Phase::Running { .. } => {
+                self.drank(&act, now);
                 let gained = self.gained_now(&act, &values);
                 self.life.free_at = if act.engine { now } else { now + self.exit_of(&act, true) };
                 if let Some(a) = self.actors.get_mut(AGENT) {
@@ -1460,7 +1479,7 @@ impl Stage {
                 return 0;
             }
             let path = house().grid.route(from, to).unwrap_or_else(|| vec![from, to]);
-            self.stride_ms(&path)
+            self.stride_of(AGENT, &path, now)
         };
         let mut found = Vec::new();
         let mut pos = self.actors.get(AGENT).map(|a| a.position(now)).unwrap_or(Point { x: 0.0, y: 0.0 });
@@ -1666,6 +1685,10 @@ impl Stage {
         self.life.running.is_some()
     }
 }
+
+#[cfg(test)]
+#[path = "life_drunk.rs"]
+mod drunk;
 
 #[cfg(test)]
 mod tests {

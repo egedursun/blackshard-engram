@@ -461,6 +461,7 @@ impl App {
         for path in paths {
             let _ = std::fs::remove_file(path);
         }
+        crate::speech::prune(self, target.conversation);
         self.emit(
             world,
             ServerEvent::MessagesRemoved(crate::protocol::MessagesRemoved {
