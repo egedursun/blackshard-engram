@@ -173,7 +173,7 @@ mod tests {
         assert_eq!(label(0, 24.9, &RULES).0, "Çok açım");
         assert_eq!(label(1, 60.0, &RULES), ("Biraz su içebilirim", "I could drink some water"));
         assert_eq!(label(2, 10.0, &RULES).0, "Ayakta zor duruyorum");
-        assert_eq!(label(3, 30.0, &RULES).0, "Duş almam gerek");
+        assert_eq!(label(3, 30.0, &RULES).0, "Kirlendim");
         assert_eq!(label(4, 90.0, &RULES).0, "Ağzım tertemiz");
         assert_eq!(label(5, 55.0, &RULES).0, "Az tuvaletim var");
         assert_eq!(label(6, 0.0, &RULES).0, "Hareketsizlikten uyuştum");
@@ -187,7 +187,7 @@ mod tests {
                 "Çok kirlendim.",
                 "Ağzım tertemiz.",
                 "Az tuvaletim var.",
-                "Hareket etmem gerek."
+                "Uzun süredir hareketsizim."
             ]
         );
         assert_eq!(en[0], "I'm full.");

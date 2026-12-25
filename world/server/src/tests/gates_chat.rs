@@ -93,12 +93,12 @@ const TR_MEMORY: [&str; 8] = [
     "Konuşma {started} tarihinde başladı. {name}, {with} ile konuşuyordu.\n\nBu konuşmanın önceki kısmına dair hafızan:\n\n{previous}\n\nArdından gelen kısmın dökümü ({name} satırları senin sözlerin):\n\n{transcript}\n\nHafızanı bu kısımla güncelleyip aynı bölümlerle yeniden yaz. Yeni bilgi eskisinin yerine geçer; değişmeyenleri koru.",
     "(gösterdi: {names})",
     "Karşıdaki",
-    "kim olduğunu söylemeyen biri",
+    "kim olduğunu belirtmeyen biri",
     "(sessiz kaldı, cevap vermedi)",
 ];
 const TR_WAKE: [&str; 9] = [
-    " Bu konuşmada düşündüğün kişi: {name}.",
-    " Bu konuşmada düşündüğün kişi, sana adını söylemeden yazan.",
+    " Bu konuşmadaki kişi: {name}.",
+    " Bu konuşmadaki kişi sana adını vermeden yazıyor.",
     "En son {when} konuştunuz; son yazan oydu.",
     "En son {when} konuştunuz; son yazan sendin.",
     "Henüz hiç konuşmadınız.",

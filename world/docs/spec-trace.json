@@ -119,11 +119,11 @@
    "text": "The world keeps an activity record.",
    "impl": [
     {
-     "at": "server/src/living.rs:575",
+     "at": "server/src/living.rs:566",
      "has": "pub fn activity_page"
     },
     {
-     "at": "server/src/http.rs:422",
+     "at": "server/src/http.rs:424",
      "has": "async fn activity_list"
     }
    ],
@@ -222,11 +222,11 @@
    "text": "No message is edited in place and no answer is rewritten; 'Yeniden düzenle / Edit again' only copies a message's text into the composer as a new message.",
    "impl": [
     {
-     "at": "server/src/http.rs:495",
+     "at": "server/src/http.rs:497",
      "has": "pub fn router"
     },
     {
-     "at": "server/src/http.rs:519",
+     "at": "server/src/http.rs:521",
      "has": ".route(\"/api/messages/{id}/retry\","
     },
     {
@@ -412,7 +412,7 @@
    "text": "The screen talks to the world server over WebSocket/HTTP; the server talks to BlackShard's HTTP API with the person's key.",
    "impl": [
     {
-     "at": "server/src/http.rs:495",
+     "at": "server/src/http.rs:497",
      "has": "pub fn router"
     },
     {
@@ -434,7 +434,7 @@
    "text": "BlackShard reaches the world over MCP for both world tools and hooks.",
    "impl": [
     {
-     "at": "server/src/http.rs:495",
+     "at": "server/src/http.rs:497",
      "has": "pub fn router"
     },
     {
@@ -481,7 +481,7 @@
      "has": "fn envelope"
     },
     {
-     "at": "server/src/body.rs:1730",
+     "at": "server/src/body.rs:1731",
      "has": "pub fn actor_position"
     }
    ],
@@ -601,7 +601,7 @@
    "text": "The world is added once to a profile as an ordinary external MCP server; one /mcp endpoint serves hooks and world tools.",
    "impl": [
     {
-     "at": "server/src/http.rs:495",
+     "at": "server/src/http.rs:497",
      "has": "pub fn router"
     },
     {
@@ -1495,7 +1495,7 @@
    "text": "Protocol types are generated from Rust (ts-rs), never written twice by hand.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1141",
+     "at": "server/src/protocol.rs:1144",
      "has": "pub fn export"
     }
    ],
@@ -1606,7 +1606,7 @@
      "has": "export const STRINGS"
     },
     {
-     "at": "server/src/text.rs:551",
+     "at": "server/src/text.rs:549",
      "has": "pub enum Lang"
     }
    ],
@@ -2512,7 +2512,7 @@
    "text": "If the screen hides mid-walk, the held call is released at once.",
    "impl": [
     {
-     "at": "server/src/body.rs:1683",
+     "at": "server/src/body.rs:1684",
      "has": "pub fn body_visibility"
     },
     {
@@ -2935,7 +2935,7 @@
    "text": "While holding, the server streams the response and sends a keep-alive line every 15 s so long holds don't drop.",
    "impl": [
     {
-     "at": "server/src/http.rs:498",
+     "at": "server/src/http.rs:500",
      "has": ".with_sse_keep_alive(Some(Duration::from"
     },
     {
@@ -3232,7 +3232,7 @@
    "text": "The answer text appears only after the last tool move's first turn ends.",
    "impl": [
     {
-     "at": "server/src/body.rs:1708",
+     "at": "server/src/body.rs:1709",
      "has": "pub async fn settle"
     },
     {
@@ -3278,7 +3278,7 @@
    "text": "On a denied tool the character shrugs and steps back from the item.",
    "impl": [
     {
-     "at": "server/src/body.rs:1615",
+     "at": "server/src/body.rs:1616",
      "has": "pub fn body_shrug"
     },
     {
@@ -3426,7 +3426,7 @@
    "text": "A helper job's job-start event brings a robot out of its dock.",
    "impl": [
     {
-     "at": "server/src/robots.rs:312",
+     "at": "server/src/robots.rs:329",
      "has": "pub fn robot_started"
     },
     {
@@ -3508,11 +3508,11 @@
    "text": "Robot calls to live and wake_settings are refused.",
    "impl": [
     {
-     "at": "server/src/robots.rs:439",
+     "at": "server/src/robots.rs:456",
      "has": "pub fn robot_refusal"
     },
     {
-     "at": "server/src/living.rs:522",
+     "at": "server/src/living.rs:513",
      "has": "return Err(Code::LiveRobot);"
     }
    ],
@@ -3884,7 +3884,7 @@
    "text": "When BlackShard is back, running robots come out again with their first event.",
    "impl": [
     {
-     "at": "server/src/robots.rs:333",
+     "at": "server/src/robots.rs:350",
      "has": "pub fn robot_revive"
     },
     {
@@ -3905,11 +3905,11 @@
    "text": "Capsules fly directly between the agent and a robot.",
    "impl": [
     {
-     "at": "server/src/robots.rs:364",
+     "at": "server/src/robots.rs:381",
      "has": "pub fn capsule"
     },
     {
-     "at": "server/src/robots.rs:389",
+     "at": "server/src/robots.rs:406",
      "has": "pub fn robot_tool_start"
     }
    ],
@@ -3926,7 +3926,7 @@
    "text": "With the agent at the station, the blue capsule leaves from the tube and the green one lands in it.",
    "impl": [
     {
-     "at": "server/src/robots.rs:371",
+     "at": "server/src/robots.rs:388",
      "has": "Some(st) => (st.has(from) &&"
     },
     {
@@ -4022,7 +4022,7 @@
    "text": "When a robot finishes, a green capsule flies to the agent and opens above its head.",
    "impl": [
     {
-     "at": "server/src/robots.rs:359",
+     "at": "server/src/robots.rs:376",
      "has": "self.capsule("
     },
     {
@@ -4052,11 +4052,11 @@
    "text": "When no robot of a run_id is still running and an unread report exists, the server sends a robot_report request.",
    "impl": [
     {
-     "at": "server/src/robots.rs:448",
+     "at": "server/src/robots.rs:465",
      "has": "pub fn robots_due"
     },
     {
-     "at": "server/src/robots.rs:475",
+     "at": "server/src/robots.rs:492",
      "has": "let idle"
     }
    ],
@@ -4074,11 +4074,11 @@
    "text": "Reports are sent only when the starting job came from the world (chat, wake, robot_report).",
    "impl": [
     {
-     "at": "server/src/robots.rs:296",
+     "at": "server/src/robots.rs:313",
      "has": "fn world_parent"
     },
     {
-     "at": "server/src/robots.rs:465",
+     "at": "server/src/robots.rs:482",
      "has": "let parents"
     }
    ],
@@ -4095,11 +4095,11 @@
    "text": "A report counts as read after a successful agent_wait or agent_status for its run_id once it ended; with index only that robot.",
    "impl": [
     {
-     "at": "server/src/robots.rs:403",
+     "at": "server/src/robots.rs:420",
      "has": "pub fn robot_tool_end"
     },
     {
-     "at": "server/src/robots.rs:202",
+     "at": "server/src/robots.rs:219",
      "has": "pub fn mark_read"
     }
    ],
@@ -4117,11 +4117,11 @@
    "text": "A report also counts as read when its agent_run was called with background: false.",
    "impl": [
     {
-     "at": "server/src/robots.rs:117",
+     "at": "server/src/robots.rs:134",
      "has": "pub fn blocking"
     },
     {
-     "at": "server/src/robots.rs:326",
+     "at": "server/src/robots.rs:343",
      "has": "let waited"
     }
    ],
@@ -4139,11 +4139,11 @@
    "text": "The read decision uses the tool input, never the (possibly cut) result text.",
    "impl": [
     {
-     "at": "server/src/robots.rs:258",
+     "at": "server/src/robots.rs:275",
      "has": "pub fn runs_asked"
     },
     {
-     "at": "server/src/robots.rs:268",
+     "at": "server/src/robots.rs:285",
      "has": "pub fn call_input"
     }
    ],
@@ -4164,7 +4164,7 @@
      "has": "pub fn reports_text"
     },
     {
-     "at": "server/src/robots.rs:495",
+     "at": "server/src/robots.rs:512",
      "has": "let person"
     }
    ],
@@ -4199,11 +4199,11 @@
    "text": "Each robot job's report is delivered at most once.",
    "impl": [
     {
-     "at": "server/src/robots.rs:250",
+     "at": "server/src/robots.rs:267",
      "has": "pub fn mark_delivered"
     },
     {
-     "at": "server/src/robots.rs:131",
+     "at": "server/src/robots.rs:148",
      "has": "pub fn add_report"
     }
    ],
@@ -4220,7 +4220,7 @@
    "text": "Messaging a finished robot continues it as a new job whose new report is delivered separately.",
    "impl": [
     {
-     "at": "server/src/robots.rs:333",
+     "at": "server/src/robots.rs:350",
      "has": "pub fn robot_revive"
     }
    ],
@@ -4237,7 +4237,7 @@
    "text": "If a wake started the robots, the report turn follows the current writing rule.",
    "impl": [
     {
-     "at": "server/src/robots.rs:488",
+     "at": "server/src/robots.rs:505",
      "has": "let woke"
     }
    ],
@@ -4254,7 +4254,7 @@
    "text": "The report message stays in the history; the panel shows only a 'the robots reported' line.",
    "impl": [
     {
-     "at": "server/src/robots.rs:495",
+     "at": "server/src/robots.rs:512",
      "has": "let person"
     },
     {
@@ -4279,7 +4279,7 @@
    "text": "A robot can write to the agent with parent_message mid-work; a green capsule flies and the robot keeps working.",
    "impl": [
     {
-     "at": "server/src/robots.rs:398",
+     "at": "server/src/robots.rs:415",
      "has": "if name == PARENT_MESSAGE && job.kind"
     },
     {
@@ -4300,11 +4300,11 @@
    "text": "With no answer in progress in the starting chat and an unread interim message, the server sends a robot_report.",
    "impl": [
     {
-     "at": "server/src/robots.rs:410",
+     "at": "server/src/robots.rs:427",
      "has": "if name == PARENT_MESSAGE {"
     },
     {
-     "at": "server/src/robots.rs:476",
+     "at": "server/src/robots.rs:493",
      "has": "let messages"
     }
    ],
@@ -4321,11 +4321,11 @@
    "text": "The interim text is BlackShard's ai.agent.helper_messages template and is delivered at most once.",
    "impl": [
     {
-     "at": "server/src/robots.rs:112",
+     "at": "server/src/robots.rs:129",
      "has": "pub fn messages_text"
     },
     {
-     "at": "server/src/robots.rs:494",
+     "at": "server/src/robots.rs:511",
      "has": "mark_delivered("
     }
    ],
@@ -4343,7 +4343,7 @@
    "text": "If all robots have finished by then, the message and the report go in one request.",
    "impl": [
     {
-     "at": "server/src/robots.rs:454",
+     "at": "server/src/robots.rs:471",
      "has": "let mut"
     }
    ],
@@ -4798,7 +4798,7 @@
    "text": "The agent never sees the number, only the sentence.",
    "impl": [
     {
-     "at": "server/src/living.rs:549",
+     "at": "server/src/living.rs:540",
      "has": "let (tr, en) ="
     },
     {
@@ -4930,8 +4930,8 @@
   {
    "id": "R6.2-07",
    "section": "6.2",
-   "quote": "Temizlik: Tertemizim | Hâlâ temizim | Duş almam gerek | Çok kirlendim",
-   "text": "Labels for hygiene per band (tr, with en kept alongside): Tertemizim | Hâlâ temizim | Duş almam gerek | Çok kirlendim.",
+   "quote": "Temizlik: Tertemizim | Hâlâ temizim | Kirlendim | Çok kirlendim",
+   "text": "Labels for hygiene per band (tr, with en kept alongside): Tertemizim | Hâlâ temizim | Kirlendim | Çok kirlendim.",
    "impl": [
     {
      "at": "server/src/text.rs:344",
@@ -4954,8 +4954,8 @@
   {
    "id": "R6.2-08",
    "section": "6.2",
-   "quote": "Ağız temizliği: Ağzım tertemiz | Ağzım fena değil | Dişlerimi fırçalamalıyım | Ağzım çok kirli",
-   "text": "Labels for oral per band (tr, with en kept alongside): Ağzım tertemiz | Ağzım fena değil | Dişlerimi fırçalamalıyım | Ağzım çok kirli.",
+   "quote": "Ağız temizliği: Ağzım tertemiz | Ağzım fena değil | Ağzım kirlendi | Ağzım çok kirli",
+   "text": "Labels for oral per band (tr, with en kept alongside): Ağzım tertemiz | Ağzım fena değil | Ağzım kirlendi | Ağzım çok kirli.",
    "impl": [
     {
      "at": "server/src/text.rs:350",
@@ -4977,8 +4977,8 @@
   {
    "id": "R6.2-09",
    "section": "6.2",
-   "quote": "Tuvalet: Tuvaletim yok | Az tuvaletim var | Tuvalete gitmeliyim | Çok sıkıştım",
-   "text": "Labels for toilet per band (tr, with en kept alongside): Tuvaletim yok | Az tuvaletim var | Tuvalete gitmeliyim | Çok sıkıştım.",
+   "quote": "Tuvalet: Tuvaletim yok | Az tuvaletim var | Tuvaletim geldi | Çok sıkıştım",
+   "text": "Labels for toilet per band (tr, with en kept alongside): Tuvaletim yok | Az tuvaletim var | Tuvaletim geldi | Çok sıkıştım.",
    "impl": [
     {
      "at": "server/src/text.rs:356",
@@ -5000,8 +5000,8 @@
   {
    "id": "R6.2-10",
    "section": "6.2",
-   "quote": "Hareket: Zindeyim | Biraz hareketsiz kaldım | Hareket etmem gerek | Hareketsizlikten uyuştum",
-   "text": "Labels for movement per band (tr, with en kept alongside): Zindeyim | Biraz hareketsiz kaldım | Hareket etmem gerek | Hareketsizlikten uyuştum.",
+   "quote": "Hareket: Zindeyim | Biraz hareketsiz kaldım | Uzun süredir hareketsizim | Hareketsizlikten uyuştum",
+   "text": "Labels for movement per band (tr, with en kept alongside): Zindeyim | Biraz hareketsiz kaldım | Uzun süredir hareketsizim | Hareketsizlikten uyuştum.",
    "impl": [
     {
      "at": "server/src/text.rs:362",
@@ -5178,7 +5178,7 @@
      "has": "fn told_line"
     },
     {
-     "at": "server/src/living.rs:436",
+     "at": "server/src/living.rs:427",
      "has": "pub fn life_note"
     }
    ],
@@ -5652,7 +5652,7 @@
      "has": "pub fn add_leftover"
     },
     {
-     "at": "server/src/living.rs:462",
+     "at": "server/src/living.rs:453",
      "has": "let (leftovers, left_ids) = if kind =="
     }
    ],
@@ -5667,11 +5667,11 @@
    "id": "R7.2-19",
    "section": "7.2",
    "quote": "Devam edip etmeyeceğine ajan karar verir.",
-   "text": "The agent decides whether to resume leftovers (note ends with 'Devam edip etmemek sana kalmış.').",
+   "text": "The agent decides whether to resume leftovers: the note lists them as facts and says nothing more.",
    "impl": [
     {
      "at": "server/src/life.rs:511",
-     "has": "if !facts.leftovers.is_empty() {"
+     "has": "for t in &facts.leftovers {"
     }
    ],
    "rust": [
@@ -7016,7 +7016,7 @@
      "has": "act.source ="
     },
     {
-     "at": "server/src/living.rs:533",
+     "at": "server/src/living.rs:524",
      "has": "let source"
     }
    ],
@@ -8072,11 +8072,11 @@
      "has": "function Activity"
     },
     {
-     "at": "server/src/http.rs:422",
+     "at": "server/src/http.rs:424",
      "has": "async fn activity_list"
     },
     {
-     "at": "server/src/living.rs:575",
+     "at": "server/src/living.rs:566",
      "has": "pub fn activity_page"
     }
    ],
@@ -8123,7 +8123,7 @@
      "has": "function Detail"
     },
     {
-     "at": "server/src/living.rs:580",
+     "at": "server/src/living.rs:571",
      "has": "pub fn activity_record"
     }
    ],
@@ -8179,7 +8179,7 @@
      "has": "pub fn delete_conversation"
     },
     {
-     "at": "server/src/living.rs:586",
+     "at": "server/src/living.rs:577",
      "has": "pub fn activity_delete"
     },
     {
@@ -8293,7 +8293,7 @@
      "has": "pub fn stop"
     },
     {
-     "at": "src/panel/controller.ts:1013",
+     "at": "src/panel/controller.ts:1014",
      "has": "send(now: boolean): boolean {"
     }
    ],
@@ -8320,7 +8320,7 @@
      "has": "Streamed:"
     },
     {
-     "at": "src/panel/controller.ts:1080",
+     "at": "src/panel/controller.ts:1081",
      "has": "stop(): void {"
     }
    ],
@@ -8658,7 +8658,7 @@
      "has": "export function fileProblem"
     },
     {
-     "at": "src/panel/controller.ts:934",
+     "at": "src/panel/controller.ts:935",
      "has": "async attach(files: File[]):"
     },
     {
@@ -8940,7 +8940,7 @@
      "has": "pub fn wants_note"
     },
     {
-     "at": "server/src/living.rs:436",
+     "at": "server/src/living.rs:427",
      "has": "pub fn life_note"
     }
    ],
@@ -8962,7 +8962,7 @@
      "has": "pub fn note_lines"
     },
     {
-     "at": "server/src/living.rs:444",
+     "at": "server/src/living.rs:435",
      "has": "st.life.open.then("
     }
    ],
@@ -8984,7 +8984,7 @@
      "has": "for t in told_since(&facts.since) {"
     },
     {
-     "at": "server/src/living.rs:459",
+     "at": "server/src/living.rs:450",
      "has": "let interrupted"
     }
    ],
@@ -9025,7 +9025,7 @@
     },
     {
      "at": "server/src/life.rs:511",
-     "has": "if !facts.leftovers.is_empty() {"
+     "has": "for t in &facts.leftovers {"
     }
    ],
    "rust": [
@@ -9097,7 +9097,7 @@
      "has": "pub fn wake_prompt"
     },
     {
-     "at": "server/src/text.rs:645",
+     "at": "server/src/text.rs:643",
      "has": "pub fn wake_words"
     }
    ],
@@ -9310,7 +9310,7 @@
    "id": "R10-12",
    "section": "10",
    "quote": "şimdiki zaman, en son ne zaman ve kimin yazdığı, son sohbetin özeti ve özetlenmemiş kısmı, başka kaç sohbet olduğu, daha önce kendiliğinden yazdıkları...",
-   "text": "The wake message tells the time, last writer and when, latest conversation's summary and unsummarised tail, other-conversation count, earlier self-started texts, the question and the rule.",
+   "text": "The wake message tells the time, last writer and when, latest conversation's summary and unsummarised tail, other-conversation count, earlier self-started texts, that it is at home, and the rule.",
    "impl": [
     {
      "at": "server/src/wake.rs:241",
@@ -9345,8 +9345,8 @@
   {
    "id": "R10-14",
    "section": "10",
-   "quote": "Yazma kuralı Normal: \"Yazmak istersen cevabın olduğu gibi ona gider, istemezsen stay_silent\"",
-   "text": "In normal hours the rule says the answer goes to the person as is, or call stay_silent.",
+   "quote": "Yazma kuralı Normal: \"Yazdığın her şey olduğu gibi ona gider; stay_silent çağırıp hiçbir şey yazmazsan ona hiçbir şey gitmez\"",
+   "text": "In normal hours the rule says everything written reaches the person as is, and stay_silent with no text sends nothing.",
    "impl": [
     {
      "at": "server/src/wake.rs:297",
@@ -9362,8 +9362,8 @@
   {
    "id": "R10-15",
    "section": "10",
-   "quote": "Yazma kuralı Sessiz saat: \"Şimdi yazamazsın, işin bitince stay_silent\"",
-   "text": "In quiet hours the rule says you cannot write now, call stay_silent when done.",
+   "quote": "Yazma kuralı Sessiz saat: \"Yazdığın hiçbir şey ona gitmez; stay_silent çağrısı hiçbir şey göndermez\"",
+   "text": "In quiet hours the rule says nothing written reaches the person and stay_silent sends nothing.",
    "impl": [
     {
      "at": "server/src/wake.rs:297",
@@ -9391,7 +9391,7 @@
      "has": "else if (m.role === \"agent\" && (self || m.origin === \"wake\" || m.origin === \"reach_out\"))"
     },
     {
-     "at": "src/panel/controller.ts:574",
+     "at": "src/panel/controller.ts:575",
      "has": "if (fx.notify) this.announce(fx.notify);"
     }
    ],
@@ -9414,7 +9414,7 @@
      "has": "let Some"
     },
     {
-     "at": "server/src/body.rs:1629",
+     "at": "server/src/body.rs:1630",
      "has": "pub fn body_reach"
     },
     {
@@ -9607,7 +9607,7 @@
      "has": "pub async fn summarize"
     },
     {
-     "at": "server/src/text.rs:602",
+     "at": "server/src/text.rs:600",
      "has": "pub fn memory_words"
     }
    ],
@@ -10027,7 +10027,7 @@
      "has": "pub fn caller_job"
     },
     {
-     "at": "server/src/living.rs:501",
+     "at": "server/src/living.rs:492",
      "has": "pub(crate) async fn caller"
     },
     {
@@ -10305,7 +10305,7 @@
    "text": "Each result activity has affects: the need key it meets or none.",
    "impl": [
     {
-     "at": "server/src/living.rs:567",
+     "at": "server/src/living.rs:558",
      "has": "\"affects\": life::affects(o.kind.name),"
     },
     {
@@ -10327,11 +10327,11 @@
    "text": "live returns at once with started, queued, expected_end, starts_after_this_job, stopped and seven need sentences.",
    "impl": [
     {
-     "at": "server/src/living.rs:555",
+     "at": "server/src/living.rs:546",
      "has": "Ok(CallToolResult::structured(json!({"
     },
     {
-     "at": "server/src/living.rs:562",
+     "at": "server/src/living.rs:553",
      "has": "fn outcome_json"
     },
     {
@@ -10356,7 +10356,7 @@
    "text": "live works only in the agent's own jobs (embodied or bodiless); a robot is refused.",
    "impl": [
     {
-     "at": "server/src/living.rs:521",
+     "at": "server/src/living.rs:512",
      "has": "if job.kind == JobKind::Helper {"
     },
     {
@@ -10424,7 +10424,7 @@
    "text": "With id the whole single record comes back and other inputs are ignored.",
    "impl": [
     {
-     "at": "server/src/living.rs:596",
+     "at": "server/src/living.rs:587",
      "has": "let Some"
     },
     {
@@ -10710,7 +10710,7 @@
    "text": "The activity tool is read-only.",
    "impl": [
     {
-     "at": "server/src/living.rs:590",
+     "at": "server/src/living.rs:581",
      "has": "async fn activity_call"
     }
    ],
@@ -10859,7 +10859,7 @@
      "has": "if !matches!(job.kind, JobKind::Chat |"
     },
     {
-     "at": "server/src/robots.rs:439",
+     "at": "server/src/robots.rs:456",
      "has": "pub fn robot_refusal"
     }
    ],
@@ -10939,7 +10939,7 @@
    "text": "Stored times are UTC epoch milliseconds.",
    "impl": [
     {
-     "at": "server/src/db.rs:420",
+     "at": "server/src/db.rs:432",
      "has": "pub fn now_ms"
     }
    ],
@@ -10956,11 +10956,11 @@
    "text": "Long texts are zstd-compressed.",
    "impl": [
     {
-     "at": "server/src/db.rs:631",
+     "at": "server/src/db.rs:643",
      "has": "pub fn stored_text"
     },
     {
-     "at": "server/src/db.rs:647",
+     "at": "server/src/db.rs:659",
      "has": "pub fn pack_messages"
     },
     {
@@ -11287,15 +11287,15 @@
    "text": "The schema version is kept; migrations run at open, in order, after a backup; a failed one leaves the version.",
    "impl": [
     {
-     "at": "server/src/db.rs:526",
+     "at": "server/src/db.rs:538",
      "has": "pub fn migrate"
     },
     {
-     "at": "server/src/db.rs:338",
+     "at": "server/src/db.rs:346",
      "has": "pub const MIGRATIONS"
     },
     {
-     "at": "server/src/db.rs:541",
+     "at": "server/src/db.rs:553",
      "has": "prune_backups(path, KEPT_BACKUPS);"
     },
     {
@@ -11372,15 +11372,15 @@
    "text": "The data size is shown in the settings.",
    "impl": [
     {
-     "at": "server/src/db.rs:617",
+     "at": "server/src/db.rs:629",
      "has": "pub fn size(conn: &Connection, data_dir: &Path)"
     },
     {
-     "at": "server/src/db.rs:628",
+     "at": "server/src/db.rs:640",
      "has": "pages * page + wal + kept + bytes_in(&data_dir.join(FILES_DIR))"
     },
     {
-     "at": "server/src/http.rs:286",
+     "at": "server/src/http.rs:287",
      "has": "let database_bytes = crate::db::size"
     },
     {
@@ -11864,7 +11864,7 @@
      "has": "pub fn may_listen"
     },
     {
-     "at": "server/src/http.rs:580",
+     "at": "server/src/http.rs:582",
      "has": "pub fn tls_acceptor"
     }
    ],
@@ -11931,7 +11931,7 @@
      "has": "pub async fn list"
     },
     {
-     "at": "server/src/living.rs:575",
+     "at": "server/src/living.rs:566",
      "has": "pub fn activity_page"
     }
    ],
@@ -11950,11 +11950,11 @@
    "text": "The database file (and folder) is created with user-only permissions.",
    "impl": [
     {
-     "at": "server/src/db.rs:424",
+     "at": "server/src/db.rs:436",
      "has": "pub fn private_dir"
     },
     {
-     "at": "server/src/db.rs:434",
+     "at": "server/src/db.rs:446",
      "has": "pub fn private_file"
     }
    ],
@@ -12013,7 +12013,7 @@
    "text": "The screen protocol is JSON over WebSocket.",
    "impl": [
     {
-     "at": "server/src/http.rs:456",
+     "at": "server/src/http.rs:458",
      "has": "async fn screen"
     },
     {
@@ -12076,7 +12076,7 @@
      "has": "if (e.type !== \"snapshot\" && env.seq >"
     },
     {
-     "at": "src/panel/controller.ts:570",
+     "at": "src/panel/controller.ts:571",
      "has": "if (fx.snapshot) this.say({ type:"
     },
     {
@@ -12354,7 +12354,7 @@
      "has": "pub enum CapsuleColor"
     },
     {
-     "at": "server/src/robots.rs:378",
+     "at": "server/src/robots.rs:395",
      "has": "ServerEvent:"
     },
     {
@@ -12575,7 +12575,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:1023",
+     "at": "src/panel/controller.ts:1024",
      "has": "type: now && s.chat.answering ?"
     }
    ],
@@ -12602,7 +12602,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:1023",
+     "at": "src/panel/controller.ts:1024",
      "has": "type: now && s.chat.answering ?"
     }
    ],
@@ -12629,7 +12629,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:1083",
+     "at": "src/panel/controller.ts:1084",
      "has": "this.say("
     }
    ],
@@ -12656,7 +12656,7 @@
      "has": "pub fn conversation_open"
     },
     {
-     "at": "src/panel/controller.ts:754",
+     "at": "src/panel/controller.ts:755",
      "has": "this.say("
     }
    ],
@@ -12951,23 +12951,23 @@
    "text": "GET/DELETE /api/activity and GET /api/activity/{id} serve the activity record with the same filters as the activity tool.",
    "impl": [
     {
-     "at": "server/src/http.rs:393",
+     "at": "server/src/http.rs:395",
      "has": "fn query_of"
     },
     {
-     "at": "server/src/http.rs:422",
+     "at": "server/src/http.rs:424",
      "has": "async fn activity_list"
     },
     {
-     "at": "server/src/http.rs:434",
+     "at": "server/src/http.rs:436",
      "has": "async fn activity_one"
     },
     {
-     "at": "server/src/http.rs:445",
+     "at": "server/src/http.rs:447",
      "has": "async fn activity_clear"
     },
     {
-     "at": "server/src/living.rs:575",
+     "at": "server/src/living.rs:566",
      "has": "pub fn activity_page"
     }
    ],
@@ -12991,7 +12991,7 @@
      "has": "async fn settings"
     },
     {
-     "at": "server/src/http.rs:317",
+     "at": "server/src/http.rs:319",
      "has": "async fn change_settings"
     }
    ],
@@ -13053,19 +13053,19 @@
    "text": "GET /health reports database, hook protocol and per-connection state for monitoring.",
    "impl": [
     {
-     "at": "server/src/http.rs:474",
+     "at": "server/src/http.rs:476",
      "has": "async fn health"
     },
     {
-     "at": "server/src/http.rs:457",
+     "at": "server/src/http.rs:459",
      "has": "let (token, _) = match signed_in(&app,"
     },
     {
-     "at": "server/src/http.rs:476",
+     "at": "server/src/http.rs:478",
      "has": "let database = tokio::time::timeout(Duration::from_millis(app.rules.health_db_ms), check)"
     },
     {
-     "at": "server/src/http.rs:569",
+     "at": "server/src/http.rs:571",
      "has": ".layer(axum::middleware::from_fn(off_worker))"
     }
    ],
@@ -14528,7 +14528,7 @@
    "text": "Search memory, look at a person, search again walks about 4 s at length / speed, 5.0 s with the acceleration ramps.",
    "impl": [
     {
-     "at": "server/src/body.rs:1812",
+     "at": "server/src/body.rs:1813",
      "has": "pub fn walk_ms"
     }
    ],
@@ -14546,7 +14546,7 @@
    "text": "Open a received document, read it, search memory, write on the board walks about 37 s at length / speed, 38.5 s with the acceleration ramps.",
    "impl": [
     {
-     "at": "server/src/body.rs:1812",
+     "at": "server/src/body.rs:1813",
      "has": "pub fn walk_ms"
     }
    ],
@@ -14564,7 +14564,7 @@
    "text": "Going between memory and the web, then writing walks about 25 s at length / speed, 26.5 s with the acceleration ramps.",
    "impl": [
     {
-     "at": "server/src/body.rs:1812",
+     "at": "server/src/body.rs:1813",
      "has": "pub fn walk_ms"
     }
    ],
@@ -14800,7 +14800,7 @@
      "has": "else if (m.role === \"agent\" && (self || m.origin === \"wake\" || m.origin === \"reach_out\"))"
     },
     {
-     "at": "src/panel/controller.ts:574",
+     "at": "src/panel/controller.ts:575",
      "has": "if (fx.notify) this.announce(fx.notify);"
     },
     {
@@ -14859,7 +14859,7 @@
      "has": "if (hidden) fx.notify = { kind:"
     },
     {
-     "at": "src/panel/controller.ts:613",
+     "at": "src/panel/controller.ts:614",
      "has": "if (n.kind === \"approval\") notify("
     },
     {
@@ -14898,7 +14898,7 @@
      "has": "function systemPermission"
     },
     {
-     "at": "src/panel/controller.ts:1018",
+     "at": "src/panel/controller.ts:1019",
      "has": "(this.deps.askPermission ??"
     }
    ],
@@ -15023,7 +15023,7 @@
      "has": "pub fn defaults"
     },
     {
-     "at": "server/src/http.rs:328",
+     "at": "server/src/http.rs:330",
      "has": "let Some"
     }
    ],
@@ -15045,7 +15045,7 @@
      "has": "walk_speed_mms:"
     },
     {
-     "at": "server/src/http.rs:328",
+     "at": "server/src/http.rs:330",
      "has": "let Some"
     },
     {
@@ -15088,7 +15088,7 @@
      "has": "copies:"
     },
     {
-     "at": "server/src/http.rs:328",
+     "at": "server/src/http.rs:330",
      "has": "let Some"
     }
    ],
@@ -15269,7 +15269,7 @@
      "has": "show_app_chats INTEGER NOT NULL DEFAULT"
     },
     {
-     "at": "server/src/http.rs:328",
+     "at": "server/src/http.rs:330",
      "has": "let Some"
     }
    ],
@@ -15417,7 +15417,7 @@
    "text": "Without a known caller, live, activity, chat_history and wake_settings return errors.",
    "impl": [
     {
-     "at": "server/src/living.rs:502",
+     "at": "server/src/living.rs:493",
      "has": "let wire"
     },
     {
@@ -15715,7 +15715,7 @@
    "text": "A once-a-minute sweep frees copies owned by no living job.",
    "impl": [
     {
-     "at": "server/src/body.rs:1752",
+     "at": "server/src/body.rs:1753",
      "has": "pub fn body_sweep"
     },
     {
@@ -15795,11 +15795,11 @@
    "text": "/health reports database health.",
    "impl": [
     {
-     "at": "server/src/http.rs:474",
+     "at": "server/src/http.rs:476",
      "has": "async fn health"
     },
     {
-     "at": "server/src/http.rs:457",
+     "at": "server/src/http.rs:459",
      "has": "let (token, _) = match signed_in(&app,"
     }
    ],
@@ -15819,11 +15819,11 @@
    "text": "/health reports whether each connection's BlackShard API answers.",
    "impl": [
     {
-     "at": "server/src/http.rs:483",
+     "at": "server/src/http.rs:485",
      "has": "let links"
     },
     {
-     "at": "server/src/http.rs:457",
+     "at": "server/src/http.rs:459",
      "has": "let (token, _) = match signed_in(&app,"
     }
    ],
@@ -15842,7 +15842,7 @@
    "text": "/health reports each connection's MCP/hook link state.",
    "impl": [
     {
-     "at": "server/src/http.rs:486",
+     "at": "server/src/http.rs:488",
      "has": ".map(|l| json!({ \"connection_id\": l.id,"
     },
     {
@@ -15850,7 +15850,7 @@
      "has": "pub fn hook_state"
     },
     {
-     "at": "server/src/http.rs:457",
+     "at": "server/src/http.rs:459",
      "has": "let (token, _) = match signed_in(&app,"
     }
    ],
@@ -15868,11 +15868,11 @@
    "text": "/health reports the hook version.",
    "impl": [
     {
-     "at": "server/src/http.rs:486",
+     "at": "server/src/http.rs:488",
      "has": ".map(|l| json!({ \"connection_id\": l.id,"
     },
     {
-     "at": "server/src/http.rs:457",
+     "at": "server/src/http.rs:459",
      "has": "let (token, _) = match signed_in(&app,"
     }
    ],
@@ -16319,11 +16319,11 @@
    "text": "Hidden screen: 20 tools held under 1 s total; the three 16.2 example jobs within 10%; all stand points connected; no box overlaps; no path closer than 0.3 m.",
    "impl": [
     {
-     "at": "server/src/body.rs:1683",
+     "at": "server/src/body.rs:1684",
      "has": "pub fn body_visibility"
     },
     {
-     "at": "server/src/body.rs:1812",
+     "at": "server/src/body.rs:1813",
      "has": "pub fn walk_ms"
     },
     {
@@ -16574,7 +16574,7 @@
    "text": "An 11-minute hold does not error (keep-alive lines keep the hook stream open).",
    "impl": [
     {
-     "at": "server/src/http.rs:498",
+     "at": "server/src/http.rs:500",
      "has": ".with_sse_keep_alive(Some(Duration::from"
     },
     {
@@ -16600,7 +16600,7 @@
      "has": "pub async fn chat_history_call"
     },
     {
-     "at": "server/src/living.rs:576",
+     "at": "server/src/living.rs:578",
      "has": "activity:"
     }
    ],
@@ -16662,15 +16662,15 @@
    "text": "A report read via agent_wait is not resent; an unread one is sent once; a resumed robot's new report is sent too.",
    "impl": [
     {
-     "at": "server/src/robots.rs:202",
+     "at": "server/src/robots.rs:219",
      "has": "pub fn mark_read"
     },
     {
-     "at": "server/src/robots.rs:219",
+     "at": "server/src/robots.rs:236",
      "has": "pub fn waiting"
     },
     {
-     "at": "server/src/robots.rs:333",
+     "at": "server/src/robots.rs:350",
      "has": "pub fn robot_revive"
     }
    ],
@@ -16687,7 +16687,7 @@
    "text": "A robot calling live is refused.",
    "impl": [
     {
-     "at": "server/src/living.rs:521",
+     "at": "server/src/living.rs:512",
      "has": "if job.kind == JobKind::Helper {"
     }
    ],
@@ -16810,7 +16810,7 @@
    "text": "'Make a coffee' starts coffee, returns affects: none, is logged, and changes none of the seven needs; same for every 7.3 pastime.",
    "impl": [
     {
-     "at": "server/src/living.rs:519",
+     "at": "server/src/living.rs:510",
      "has": "async fn live"
     },
     {
@@ -17053,7 +17053,7 @@
      "has": "pub server_time: i64,"
     },
     {
-     "at": "server/src/body.rs:1730",
+     "at": "server/src/body.rs:1731",
      "has": "pub fn actor_position"
     },
     {
@@ -17125,11 +17125,11 @@
    "text": "A robot's parent_message reaches an idle chat once, and not at all if agent_wait read it.",
    "impl": [
     {
-     "at": "server/src/robots.rs:181",
+     "at": "server/src/robots.rs:198",
      "has": "pub fn add_message"
     },
     {
-     "at": "server/src/robots.rs:202",
+     "at": "server/src/robots.rs:219",
      "has": "pub fn mark_read"
     }
    ],
@@ -17146,7 +17146,7 @@
    "text": "A robot started with background: false is not reported again, even with a report over 20k tokens.",
    "impl": [
     {
-     "at": "server/src/robots.rs:117",
+     "at": "server/src/robots.rs:134",
      "has": "pub fn blocking"
     }
    ],
@@ -17767,7 +17767,7 @@
      "has": "async fn mcp_gate"
     },
     {
-     "at": "server/src/http.rs:602",
+     "at": "server/src/http.rs:604",
      "has": "pub struct TlsListener"
     },
     {
@@ -17793,7 +17793,7 @@
      "has": "preview_chars:"
     },
     {
-     "at": "server/src/living.rs:576",
+     "at": "server/src/living.rs:578",
      "has": "activity:"
     }
    ],
@@ -17937,7 +17937,7 @@
    "text": "Out of scope: phone app, voice chat, message editing, regenerating an answer.",
    "impl": [
     {
-     "at": "server/src/http.rs:495",
+     "at": "server/src/http.rs:497",
      "has": "pub fn router"
     },
     {
@@ -18278,7 +18278,7 @@
    "text": "Activity window, HTTP endpoints, cookie and server time follow 9.1 and 15.",
    "impl": [
     {
-     "at": "server/src/http.rs:512",
+     "at": "server/src/http.rs:514",
      "has": ".route(\"/api/activity\","
     },
     {
@@ -18369,11 +18369,11 @@
    "text": "Conversations and the activity log can be deleted.",
    "impl": [
     {
-     "at": "server/src/http.rs:512",
+     "at": "server/src/http.rs:514",
      "has": ".route(\"/api/activity\","
     },
     {
-     "at": "server/src/http.rs:516",
+     "at": "server/src/http.rs:518",
      "has": ".route(\"/api/conversations/{id}\","
     }
    ],
@@ -23038,7 +23038,7 @@
      "has": "const agentWait"
     },
     {
-     "at": "server/src/robots.rs:359",
+     "at": "server/src/robots.rs:376",
      "has": "self.capsule("
     },
     {
@@ -23120,7 +23120,7 @@
      "has": "const parentMessage"
     },
     {
-     "at": "server/src/robots.rs:359",
+     "at": "server/src/robots.rs:376",
      "has": "self.capsule("
     },
     {
@@ -23163,7 +23163,7 @@
      "has": "const agentMessage"
     },
     {
-     "at": "server/src/robots.rs:359",
+     "at": "server/src/robots.rs:376",
      "has": "self.capsule("
     },
     {
@@ -24409,7 +24409,7 @@
    "text": "The chat turns unread; only worlds bound to a person show the system notification.",
    "impl": [
     {
-     "at": "src/panel/controller.ts:602",
+     "at": "src/panel/controller.ts:603",
      "has": "if (n.kind === \"engram\" && !this.ui.keyPerson) return;"
     }
    ],
