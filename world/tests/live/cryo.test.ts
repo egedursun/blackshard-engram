@@ -17,6 +17,7 @@ import type {
   ServerEvent,
 } from "../../src/protocol";
 import { buildWorld } from "../../src/world";
+import { NOON } from "./calendar";
 
 const S0 = 1_900_000_000_000;
 const POD = spot("cryo_pod_1");
@@ -38,6 +39,7 @@ function snapshot(agent: ActorView, open: boolean): ServerEvent {
     activity: null,
     chat: { answering: null, queued: [] },
     limits: { attachments_max: 1, attachments_total_bytes: 1 },
+    calendar: NOON,
   } as ServerEvent;
 }
 

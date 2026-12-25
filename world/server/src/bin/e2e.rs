@@ -463,6 +463,20 @@ async fn silence(State(c): State<Control>, Query(q): Query<HashMap<String, Strin
     Json(json!({ "silent": on })).into_response()
 }
 
+async fn clock(State(c): State<Control>, Query(q): Query<HashMap<String, String>>) -> Response {
+    if let Some(at) = q.get("at").and_then(|v| v.parse::<i64>().ok()) {
+        c.app.advance_clock(at - c.app.calendar_now());
+        c.app.emit_calendars();
+    }
+    Json(json!({ "now": c.app.calendar_now() })).into_response()
+}
+
+async fn calendar(Query(q): Query<HashMap<String, String>>) -> Response {
+    let at = q.get("at").and_then(|v| v.parse::<i64>().ok()).unwrap_or_else(engram_world_server::db::now_ms);
+    let zone = q.get("zone").and_then(|z| engram_world_server::continuity::parse_zone(z));
+    Json(engram_world_server::calendar::calendar_at(at, zone)).into_response()
+}
+
 async fn approvals_old(State(c): State<Control>, Query(q): Query<HashMap<String, String>>) -> Response {
     let on = q.get("on").is_some_and(|v| v == "1" || v == "true");
     c.fake.set_approvals_old(on);
@@ -567,6 +581,8 @@ async fn main() {
         .route("/calls", get(calls))
         .route("/logs", get(logs))
         .route("/silence", post(silence))
+        .route("/clock", post(clock))
+        .route("/calendar", get(calendar))
         .route("/approvals-old", post(approvals_old))
         .route("/seed", post(seed))
         .route("/engram", post(engram))

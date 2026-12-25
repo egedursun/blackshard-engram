@@ -199,6 +199,111 @@ export const LIGHTS = {
 
 export const RIM_OFFSET: [number, number, number] = [-20, 16, -18];
 
+export type LightStop = {
+  hemiSky: string;
+  hemiGround: string;
+  hemi: number;
+  key: string;
+  keyIntensity: number;
+  fill: string;
+  fillIntensity: number;
+  rim: string;
+  rimIntensity: number;
+  environment: number;
+  exposure: number;
+  glow: number;
+  pools: number;
+  wallFill: number;
+};
+
+export const DAY_LIGHT: LightStop = { ...LIGHTS, exposure: 1, glow: 1, pools: 0, wallFill: 1 };
+
+export const DUSK_LIGHT: LightStop = {
+  hemiSky: "#ffdcb4",
+  hemiGround: "#4a3826",
+  hemi: 0.4,
+  key: "#ffad5e",
+  keyIntensity: 3.6,
+  fill: "#b9b2d6",
+  fillIntensity: 0.3,
+  rim: "#ffc47a",
+  rimIntensity: 1.0,
+  environment: 0.18,
+  exposure: 1.0,
+  glow: 1.25,
+  pools: 0.45,
+  wallFill: 0.8,
+};
+
+export const NIGHT_LIGHT: LightStop = {
+  hemiSky: "#5a72c4",
+  hemiGround: "#161a2c",
+  hemi: 0.8,
+  key: "#a6baff",
+  keyIntensity: 1.15,
+  fill: "#5f76c0",
+  fillIntensity: 0.35,
+  rim: "#8ea2ff",
+  rimIntensity: 0.6,
+  environment: 0.12,
+  exposure: 1.05,
+  glow: 2.0,
+  pools: 1,
+  wallFill: 0.45,
+};
+
+export const SEASON_TONE: Record<"winter" | "spring" | "summer" | "autumn", { tint: string; key: number }> = {
+  winter: { tint: "#e6eeff", key: 0.96 },
+  spring: { tint: "#f8fff4", key: 1.0 },
+  summer: { tint: "#fff8ec", key: 1.03 },
+  autumn: { tint: "#ffeed8", key: 1.0 },
+};
+
+export const SEASON_PLANTS = {
+  autumn: ["#c8702f", "#d9a03c", "#a8432f", "#bf8a35", "#9a5a2c", "#d48a3a"],
+  twig: "#8b8178",
+  bud: "#4f8f70",
+  dried: "#b07a52",
+  frost: "#cfe0f0",
+  shift: {
+    spring: { h: -0.05, s: 0.14, l: 0.09 },
+    summer: { h: 0.01, s: 0.04, l: -0.05 },
+    winter: { h: 0.07, s: -0.14, l: -0.07 },
+    autumnGreen: { h: -0.06, s: -0.12, l: -0.06 },
+    springBloom: { h: 0, s: 0.1, l: 0.04 },
+  },
+  autumnGreen: 0.28,
+  winterBare: 0.25,
+  winterFrost: 0.14,
+  summerBloom: 0.35,
+  autumnDried: 0.75,
+  winterBudFrost: 0.15,
+  groundDried: 0.55,
+  groundFrost: 0.55,
+  settle: 1e-4,
+};
+
+export const PLANET_SEASONS: Record<"winter" | "spring" | "summer" | "autumn", { land: string; high: string; snow: number }> = {
+  winter: { land: "#77867a", high: "#a3a9a6", snow: 0.62 },
+  spring: { land: "#4f9f48", high: "#a6cf63", snow: 0.22 },
+  summer: { land: "#2f7f36", high: "#b49c5e", snow: 0.1 },
+  autumn: { land: "#b46a2a", high: "#d2a43a", snow: 0.28 },
+};
+
+export const KEY_SWEEP = { swing: 0.35, lean: 0.2, low: 0.4 };
+
+export const DAYLIGHT_EASE = { rate: 2.5, settle: 1e-4 };
+
+export const POOLS = {
+  names: ["lamp.shade", "glow.bulb", "glow.lamp.diffuser"],
+  color: "#ffbd6e",
+  y: 0.018,
+  radius: { min: 0.9, max: 1.8, perHeight: 1.1 },
+  sconce: 1.1,
+  texture: 64,
+  falloff: 1.5,
+};
+
 export const RENDER = {
   toneMapping: THREE.NeutralToneMapping as THREE.ToneMapping,
   exposure: 1.0,
