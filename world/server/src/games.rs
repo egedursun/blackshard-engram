@@ -148,6 +148,8 @@ pub struct Game {
     pub updated_at: i64,
     pub ended_at: Option<i64>,
     pub told: bool,
+    #[serde(default)]
+    pub moved_at: Option<i64>,
 }
 
 impl Game {
@@ -175,6 +177,7 @@ impl Game {
             updated_at: now,
             ended_at: None,
             told: false,
+            moved_at: None,
         }
     }
 
@@ -437,6 +440,7 @@ pub struct Games {
     pub thinking: Mutex<HashMap<i64, String>>,
     pub locks: Mutex<HashMap<i64, std::sync::Arc<Mutex<()>>>>,
     pub waking: Mutex<HashSet<i64>>,
+    pub staged: Mutex<HashSet<i64>>,
 }
 
 pub fn export(config: &ts_rs::Config) -> Result<(), String> {

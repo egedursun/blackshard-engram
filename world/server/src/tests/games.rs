@@ -295,3 +295,55 @@ async fn the_engram_offers_a_game_the_owner_answers_and_the_result_goes_to_the_l
     assert!(told.iter().any(|l| l.contains("tavla teklifini geri çevirdi.")), "{told:?}");
     hold.notify_one();
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_board_game_seats_the_engram_at_the_chess_table_shows_each_of_its_moves_and_lets_it_go_when_the_game_ends() {
+    let mut sc = open().await;
+    sc.fake.game_turn(Turn {
+        answer: String::new(),
+        tools: vec![mover("e5")],
+        ..Turn::default()
+    });
+    let from = sc.s.seen.len();
+    post(&sc, "/api/game", json!({ "kind": "chess", "color": "white" })).await;
+    let sat =
+        sc.s.until("the engram sits at the chess table", |v| {
+            v["event"]["type"] == "animation_start" && v["event"]["animation"] == crate::life::BOARD_GAME
+        })
+        .await;
+    assert_eq!(sat["event"]["actor"], crate::rules::AGENT);
+    assert!(sat["event"]["item"].as_str().unwrap().starts_with("chess_table"), "{sat}");
+    assert_eq!(sat["event"]["board"]["game"], "chess");
+    assert_eq!(sat["event"]["board"]["color"], "black");
+    assert_eq!(sat["event"]["board"]["cells"].as_array().unwrap().len(), 64);
+    assert!(sat["event"]["board"]["moved"].is_null());
+    let start = sat["event"]["start"].clone();
+    post(&sc, "/api/game/move", json!({ "from": 12, "to": 28 })).await;
+    let moved =
+        sc.s.until("its own move shows on the table", |v| {
+            v["event"]["type"] == "animation_start" && v["event"]["animation"] == crate::life::BOARD_GAME && !v["event"]["board"]["moved"].is_null()
+        })
+        .await;
+    assert_eq!(moved["event"]["start"], start, "the same sitting goes on; only the board changes");
+    assert_eq!(moved["event"]["board"]["moved"]["from"], json!(52));
+    assert_eq!(moved["event"]["board"]["moved"]["to"], json!(36));
+    assert_eq!(moved["event"]["board"]["cells"][36], "bp");
+    assert!(
+        sc.s.seen[from..]
+            .iter()
+            .all(|v| !(v["event"]["type"] == "animation_start" && v["event"]["actor"] == crate::rules::AGENT && v["event"]["animation"] == "talk")),
+        "the turn job takes no body, so the engram stays seated"
+    );
+    post(&sc, "/api/game/resign", json!({})).await;
+    sc.s.until("the engram gets up when the game ends", |v| {
+        v["event"]["type"] == "animation_stop" && v["event"]["animation"] == crate::life::BOARD_GAME
+    })
+    .await;
+    assert!(
+        crate::living::parse_requests(&json!({ "activities": [{ "type": crate::life::BOARD_GAME }] }), &crate::rules::RULES).is_err(),
+        "the staged sitting is not a pastime the engram can ask for"
+    );
+    let listed = crate::living::tools(&crate::rules::RULES, crate::text::Lang::Tr);
+    let live = listed.iter().find(|t| t.name == crate::living::LIVE).unwrap();
+    assert!(!serde_json::Value::Object((*live.input_schema).clone()).to_string().contains(crate::life::BOARD_GAME));
+}

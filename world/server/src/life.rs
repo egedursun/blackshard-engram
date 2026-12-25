@@ -70,6 +70,14 @@ pub const LEISURE: [(&str, &str); 35] = [
 
 pub const ASKED: [(&str, &str); 1] = [(NAP, NAP_SEATS[0])];
 
+pub const BOARD_GAME: &str = "board_game";
+
+pub const STAGED: [(&str, &str); 1] = [(BOARD_GAME, "chess_table")];
+
+pub fn is_staged(name: &str) -> bool {
+    STAGED.iter().any(|(k, _)| *k == name)
+}
+
 pub const STOPS: [(&str, &[(&str, bool)]); 8] = [
     ("eat", &[("synthesizer_food", false), ("dining_table", false)]),
     ("read", &[("bookshelf", false), ("armchair", false), ("bookshelf", false)]),
@@ -114,7 +122,13 @@ pub fn kinds() -> impl Iterator<Item = Kind> {
         item,
         short: false,
     });
-    life.chain(leisure).chain(asked)
+    let staged = STAGED.iter().map(|(name, item)| Kind {
+        name,
+        class: Class::Leisure,
+        item,
+        short: false,
+    });
+    life.chain(leisure).chain(asked).chain(staged)
 }
 
 pub fn kind(name: &str) -> Option<Kind> {
@@ -167,6 +181,9 @@ pub fn anim_of(name: &str, variant: Option<&str>) -> String {
 pub fn base_ms(name: &str) -> u64 {
     if name == NAP {
         return RULES.nap_minutes * 60 * 1000;
+    }
+    if is_staged(name) {
+        return crate::rules::games::STAGE_MS;
     }
     LIFE_MS
         .iter()

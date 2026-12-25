@@ -366,6 +366,55 @@ fn hop_view(h: &tavla::Hop) -> HopView {
     }
 }
 
+pub fn board_view(game: &Game) -> crate::protocol::BoardView {
+    let engram = game.color_of(Player::Engram);
+    let mut out = crate::protocol::BoardView {
+        game: game.kind.as_str().to_string(),
+        color: if engram == Color::White { "white" } else { "black" }.to_string(),
+        cells: Vec::new(),
+        mine: Vec::new(),
+        theirs: Vec::new(),
+        moved: None,
+        ply: game.ply() as u32,
+    };
+    let at = game.moved_at.unwrap_or(0);
+    let mv = |from: u8, to: u8| Some(crate::protocol::BoardMove { at, from, to });
+    match &game.board {
+        Board::Chess(c) => {
+            out.cells = c.position().board.iter().map(|x| chess_cell(*x)).collect();
+            out.moved = c.moves.iter().rev().find(|m| m.by == engram).and_then(|m| {
+                let from = chess::parse_square(m.uci.get(0..2)?)?;
+                let to = chess::parse_square(m.uci.get(2..4)?)?;
+                mv(from, to)
+            });
+        }
+        Board::Dama(d) => {
+            out.cells = d.grid().iter().map(|x| dama_cell(*x)).collect();
+            out.moved = d
+                .moves
+                .iter()
+                .rev()
+                .find(|m| m.by == engram)
+                .and_then(|m| mv(*m.path.first()?, *m.path.last()?));
+        }
+        Board::Tavla(t) => {
+            out.mine = t.board.side(engram).to_vec();
+            out.theirs = t.board.side(engram.other()).to_vec();
+            out.moved = t
+                .moves
+                .iter()
+                .rev()
+                .find(|m| m.by == engram)
+                .and_then(|m| m.hops.first())
+                .and_then(|h| mv(h.from, h.to));
+        }
+    }
+    if game.moved_at.is_none() {
+        out.moved = None;
+    }
+    out
+}
+
 pub fn view(game: &Game, score: Score, thinking: bool, stalled: bool) -> GameView {
     let owner_turn = game.turn() == Some(Player::Owner);
     let mut out = GameView {

@@ -108,6 +108,7 @@ pub struct Life {
     pub beats: u64,
     pub used: Vec<(&'static str, i64)>,
     pub visits: VecDeque<Visit>,
+    pub board: Option<crate::protocol::BoardView>,
     pub left: Option<Point>,
     pub wide: bool,
     pub widened: u64,
@@ -1148,6 +1149,7 @@ impl Stage {
         }
         let anim = life::anim_of(act.kind.name, act.variant);
         let timing = anims::timing(&anim);
+        let board = (act.kind.name == life::BOARD_GAME).then(|| self.life.board.clone()).flatten();
         let item = act.copy.map(|c| c.id.clone());
         let facing = act.copy.and_then(|c| super::heading_of(point(c.stand), point(c.look)));
         if let Some(a) = self.actors.get_mut(AGENT) {
@@ -1171,6 +1173,7 @@ impl Stage {
                 told: false,
                 tv: act.show.clone(),
                 book: act.book.as_ref().map(|b| crate::protocol::BookView::from(&b.book)),
+                board: board.clone(),
             });
             if let Some(old) = old {
                 out.events.push(ServerEvent::AnimationStop(crate::protocol::AnimationStop {
@@ -1191,6 +1194,7 @@ impl Stage {
             lit: None,
             tv: act.show.as_ref().map(crate::protocol::TvView::from),
             book: act.book.as_ref().map(|b| crate::protocol::BookView::from(&b.book)),
+            board,
         }));
         self.tell(&act, LifeStatus::Running, at, None, None, out);
         self.life.running = Some(act);
@@ -1885,6 +1889,9 @@ impl Stage {
         self.life.running.is_some()
     }
 }
+
+#[path = "life_board.rs"]
+mod board;
 
 #[cfg(test)]
 #[path = "life_drunk.rs"]
