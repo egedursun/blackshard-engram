@@ -522,7 +522,7 @@ export const STRINGS = {
   appChatsTitleHint: { tr: "Evrendeki sohbetlerin yanında, uygulamadaki sohbetlerin de bu evrende görünmesi.", en: "Whether chats from the app also show in this world, next to the world's own conversations." },
   soundTitle: { tr: "Ses", en: "Sound" },
   soundTitleHint: { tr: "Ekran görünürken çalan kısa sesler; ekran görünmüyorsa işletim sistemi bildirimi gösterilir.", en: "Short sounds while the screen is visible; when it isn't, the system shows a notification instead." },
-  voiceTitle: { tr: "Konuşması", en: "Its voice" },
+  voiceTitle: { tr: "Sesli yanıtlar", en: "Voice replies" },
   voiceTitleHint: { tr: "Cevaplar BlackShard'daki ses klonuyla, bedeninin olduğu yerden duyulur. Kamera uzaktayken de anlaşılır kalır.", en: "Answers are heard in the voice clone from BlackShard, from where its body is. They stay clear even when the camera is far away." },
   voiceFailed: { tr: "Sesli okunamadı", en: "Couldn't read it aloud" },
   mixTitle: { tr: "Evrenin sesleri", en: "World sounds" },

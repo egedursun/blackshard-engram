@@ -68,6 +68,9 @@ const en = {
     listen: "Listen in its voice",
     stopSpeech: "Stop reading aloud",
     preparing: "Preparing",
+    autoSpeakButton: "Read answers aloud",
+    autoSpeakShort: "Voice replies",
+    autoSpeakState: (on: boolean): string => (on ? "On: every answer is read aloud in its own voice when it's done. Click to turn off." : "Off: answers come as text only. Click to have every answer read aloud in its own voice."),
   },
   media: {
     viewer: "Image viewer",
@@ -287,6 +290,9 @@ const tr: typeof en = {
     listen: "Kendi sesiyle dinle",
     stopSpeech: "Seslendirmeyi durdur",
     preparing: "Hazırlanıyor",
+    autoSpeakButton: "Otomatik seslendir",
+    autoSpeakShort: "Sesli yanıt",
+    autoSpeakState: (on: boolean): string => (on ? "Açık: her cevap bitince kendi sesiyle otomatik okunur. Kapatmak için tıkla." : "Kapalı: cevaplar yalnızca yazılı gelir. Her cevabı kendi sesiyle otomatik okutmak için tıkla."),
   },
   media: {
     viewer: "Görsel görüntüleyici",

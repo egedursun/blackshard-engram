@@ -5,8 +5,8 @@ import { LangContext } from "../../src/ui/i18n";
 import { ListenButton } from "../../src/ui/chat/listen-button";
 import { ReadAloud } from "../../src/ui/chat/read-aloud";
 
-const BLACKSHARD = import.meta.glob<string>(["../../../src/components/chat/settings/read-aloud.tsx", "../../../src/pages/chat/listen-button.tsx", "../../../src/components/chat/settings/media-tab.tsx", "../../../src/pages/chat/message-row.tsx"], { query: "?raw", import: "default", eager: true });
-const WORLD = import.meta.glob<string>(["../../src/ui/chat/read-aloud.tsx", "../../src/ui/chat/listen-button.tsx"], { query: "?raw", import: "default", eager: true });
+const BLACKSHARD = import.meta.glob<string>(["../../../src/components/chat/settings/read-aloud.tsx", "../../../src/pages/chat/listen-button.tsx", "../../../src/pages/chat/auto-speak-toggle.tsx", "../../../src/pages/chat-page.tsx", "../../../src/components/chat/settings/media-tab.tsx", "../../../src/pages/chat/message-row.tsx"], { query: "?raw", import: "default", eager: true });
+const WORLD = import.meta.glob<string>(["../../src/ui/chat/read-aloud.tsx", "../../src/ui/chat/listen-button.tsx", "../../src/ui/chat/auto-speak-toggle.tsx"], { query: "?raw", import: "default", eager: true });
 
 const original = (name: string) => Object.entries(BLACKSHARD).find(([k]) => k.endsWith(name))![1];
 const copy = (name: string) => Object.entries(WORLD).find(([k]) => k.endsWith(name))![1];
@@ -14,7 +14,7 @@ const copy = (name: string) => Object.entries(WORLD).find(([k]) => k.endsWith(na
 function shape(source: string): { classes: string[]; icons: string[]; tags: string[] } {
   return {
     classes: [...source.matchAll(/className="([^"]+)"/g)].map((m) => m[1]),
-    icons: [...source.matchAll(/<(Volume2|Loader2|Pause|Toggle|IconButton)\b[^>]*>/g)].map((m) => m[0].replace(/\{[^}]*\}/g, "{}")),
+    icons: [...source.matchAll(/<(Volume2|VolumeOff|Loader2|Pause|Toggle|IconButton|Menu\.CheckboxItem)\b[^>]*>/g)].map((m) => m[0].replace(/\{[^}]*\}/g, "{}")),
     tags: [...source.matchAll(/<(section|div|span|h3|p)\b/g)].map((m) => m[1]),
   };
 }
@@ -28,6 +28,13 @@ describe("World's voice controls are BlackShard's", () => {
     expect(original("media-tab.tsx")).not.toContain("function ReadAloud");
     expect(original("message-row.tsx")).toContain('import { ListenButton } from "./listen-button";');
     expect(original("message-row.tsx")).toContain("<ListenButton speech={speech} onClick={() => onSpeak(message)} />");
+    expect(original("chat-page.tsx")).toContain('import { AutoSpeakMenuItem, AutoSpeakToggle } from "./chat/auto-speak-toggle";');
+    expect(original("chat-page.tsx")).toContain("voiceClone && settings && <AutoSpeakToggle on={settings.autoSpeak}");
+    expect(original("chat-page.tsx")).toContain("voiceClone && settings && <AutoSpeakMenuItem on={settings.autoSpeak}");
+  });
+
+  it("the voice replies quick toggle and its narrow menu item have BlackShard's markup and icons", () => {
+    expect(shape(copy("auto-speak-toggle.tsx"))).toEqual(shape(original("auto-speak-toggle.tsx")));
   });
 
   it("the read aloud card has BlackShard's markup, icon and switch", () => {
