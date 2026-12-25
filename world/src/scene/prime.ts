@@ -8,7 +8,7 @@ import { HELD_NO_SHADOW } from "../fx/held";
 import { buildLive, emptyFx } from "../fx/live";
 import { PROP_BUILDS, buildProp } from "../fx/props";
 
-export const PRIME = { samples: [0.25, 0.75], budget: 6, frame: 50, long: 3, calm: 10, calmGap: 20, steady: 1.5, steps: 60, most: 256 };
+export const PRIME = { samples: [0.25, 0.75], budget: 6, frame: 50, long: 3, calm: 10, calmGap: 20, steady: 1.5, patience: 8_000, steps: 30, most: 256 };
 
 export type Gpu = { primed: boolean; programs: number; cold: number };
 
@@ -178,7 +178,8 @@ export class Primer {
   private calm = 0;
   private started = false;
   private fastest = Infinity;
-  private least = 1;
+  private total = 0;
+  private since: number | null = null;
   size = 1;
   loaded = false;
 
@@ -191,8 +192,7 @@ export class Primer {
 
   load(targets: readonly THREE.Object3D[]): void {
     this.queue = [...targets];
-    this.least = Math.max(1, Math.ceil(targets.length / PRIME.steps));
-    this.size = this.least;
+    this.total = targets.length;
     this.loaded = true;
   }
 
@@ -200,17 +200,23 @@ export class Primer {
     return this.loaded && this.queue.length === 0 && this.compiling === null;
   }
 
+  private get least(): number {
+    return this.fastest > PRIME.frame ? Math.max(1, Math.ceil(this.total / PRIME.steps)) : 1;
+  }
+
   step(): void {
     if (!this.loaded) return;
     const began = this.now();
+    this.since ??= began;
     const gap = this.last === null ? 0 : began - this.last;
     if (this.last !== null && gap > 0) this.fastest = Math.min(this.fastest, gap);
     const long = gap > Math.max(PRIME.frame, this.fastest * PRIME.long);
     if (!this.started) {
       this.calm = this.last !== null && gap <= Math.max(PRIME.calmGap, this.fastest * PRIME.steady) ? this.calm + 1 : 0;
       this.last = began;
-      if (this.calm < PRIME.calm) return;
+      if (this.calm < PRIME.calm && began - this.since < PRIME.patience) return;
       this.started = true;
+      this.size = Math.max(this.size, this.least);
     }
     if (long) this.size = Math.max(this.least, Math.floor(this.size / 2));
     const ready = this.compiling?.done ? this.compiling : null;
