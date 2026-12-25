@@ -868,6 +868,20 @@ async fn a_closed_world_never_wakes_and_opening_starts_the_count_again() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_wake_whose_world_closes_while_its_prompt_is_built_is_never_sent() {
+    let sc = open(waking(), None).await;
+    no_quiet(&sc).await;
+    let sent = wakes(&sc.fake).len();
+    drop(sc.s);
+    eventually("the world closes", || !sc.w.app.is_open(sc.world)).await;
+    let before = wakes(&sc.fake).len();
+    sc.w.app.run_wake(sc.world).await;
+    assert_eq!(wakes(&sc.fake).len(), before, "a closed world is not woken, {sent} wakes before the close");
+    assert!(!sc.w.app.wakes.of(sc.world).running, "the wake is released");
+    assert!(sc.w.logs.all().contains("wake_skipped"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn three_wake_errors_in_a_row_stretch_the_interval_to_thirty_minutes_until_a_success_and_nothing_is_retried() {
     let sc = open(waking(), None).await;
     for _ in 0..3 {
