@@ -107,6 +107,7 @@ export const STRINGS = {
   infoButton: { tr: "Tanıtım, rehber ve SSS", en: "Introduction, guide and FAQ" },
   showList: { tr: "Sohbetleri göster", en: "Show conversations" },
   hideList: { tr: "Sohbetleri gizle", en: "Hide conversations" },
+  backToChat: { tr: "Açık sohbete dön", en: "Back to the open chat" },
   options: { tr: "Sohbet seçenekleri", en: "Conversation options" },
   today: { tr: "Bugün", en: "Today" },
   yesterday: { tr: "Dün", en: "Yesterday" },
