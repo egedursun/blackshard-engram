@@ -242,7 +242,106 @@ function hairMesh(key: string, slabs: HairSlab[], mat: THREE.Material, name: str
   return m;
 }
 
-export function buildRig(look: Look = lookFor("male")): Rig {
+export const RIG_BOUNDS = { y: 0.9, r: 1.4 };
+
+const skins = new Map<string, THREE.BufferGeometry>();
+
+function skinKey(look: Look): string {
+  return JSON.stringify([look.body, look.outfit]);
+}
+
+function fitBounds(skin: THREE.SkinnedMesh, blocks: { bone: THREE.Object3D; geometry: THREE.BufferGeometry; matrix: THREE.Matrix4 }[]): void {
+  const bones = [...new Set(blocks.map((b) => b.bone))];
+  let reach = 0;
+  for (const b of blocks) {
+    if (!b.geometry.boundingBox) b.geometry.computeBoundingBox();
+    const box = b.geometry.boundingBox!.clone().applyMatrix4(b.matrix);
+    for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) reach = Math.max(reach, Math.hypot(x, y, z));
+  }
+  const inv = new THREE.Matrix4();
+  const at = new THREE.Vector3();
+  const span = new THREE.Box3();
+  const sphere = skin.boundingSphere!;
+  skin.updateMatrixWorld = function (this: THREE.SkinnedMesh, force?: boolean) {
+    THREE.SkinnedMesh.prototype.updateMatrixWorld.call(this, force);
+    inv.copy(this.matrixWorld).invert();
+    span.makeEmpty();
+    for (const b of bones) span.expandByPoint(at.setFromMatrixPosition(b.matrixWorld).applyMatrix4(inv));
+    span.getBoundingSphere(sphere);
+    sphere.radius += reach;
+  };
+}
+
+function mergeIntoSkin(root: THREE.Group, joints: Record<JointName, THREE.Group>, keep: Set<THREE.Object3D>, look: Look): void {
+  root.updateMatrixWorld(true);
+  const bones = JOINTS.map((n) => joints[n]);
+  const index = new Map<THREE.Object3D, number>(bones.map((b, i) => [b, i]));
+  const skeleton = new THREE.Skeleton(bones as unknown as THREE.Bone[]);
+  const groups = new Map<string, { material: THREE.Material; shadow: boolean; name: string; meshes: THREE.Mesh[]; blocks: { bone: THREE.Object3D; geometry: THREE.BufferGeometry; matrix: THREE.Matrix4 }[] }>();
+  const meshes: THREE.Mesh[] = [];
+  root.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh && index.has(o.parent!) && !keep.has(o)) meshes.push(o as THREE.Mesh);
+  });
+  const lookKey = skinKey(look);
+  for (const mesh of meshes) {
+    const material = mesh.material as THREE.Material;
+    const key = `${material.uuid}:${mesh.castShadow}`;
+    let g = groups.get(key);
+    if (!g) {
+      g = { material, shadow: mesh.castShadow, name: mesh.name, meshes: [], blocks: [] };
+      groups.set(key, g);
+    }
+    g.meshes.push(mesh);
+    g.blocks.push({ bone: mesh.parent!, geometry: mesh.geometry, matrix: mesh.matrix.clone() });
+  }
+  let k = 0;
+  for (const g of groups.values()) {
+    const cacheKey = `${lookKey}:${k++}:${g.name}:${g.shadow}`;
+    let geometry = skins.get(cacheKey);
+    if (!geometry) {
+      const parts = g.meshes.map((mesh) => {
+        const part = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
+        const n = part.getAttribute("position").count;
+        const bone = index.get(mesh.parent!)!;
+        const skinIndex = new Uint16Array(n * 4);
+        const skinWeight = new Float32Array(n * 4);
+        for (let i = 0; i < n; i++) {
+          skinIndex[i * 4] = bone;
+          skinWeight[i * 4] = 1;
+        }
+        part.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(skinIndex, 4));
+        part.setAttribute("skinWeight", new THREE.Float32BufferAttribute(skinWeight, 4));
+        return part;
+      });
+      geometry = mergeGeometries(parts, false)!;
+      geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, RIG_BOUNDS.y, 0), RIG_BOUNDS.r);
+      skins.set(cacheKey, geometry);
+      for (const p of parts) p.dispose();
+    }
+    for (const mesh of g.meshes) mesh.removeFromParent();
+    const skin = new THREE.SkinnedMesh(geometry, g.material);
+    skin.name = g.name;
+    skin.castShadow = g.shadow;
+    skin.receiveShadow = true;
+    skin.boundingSphere = geometry.boundingSphere!.clone();
+    root.add(skin);
+    skin.bind(skeleton, new THREE.Matrix4());
+    fitBounds(skin, g.blocks);
+    const probe = new THREE.Mesh(undefined, g.material);
+    const blocks = g.blocks;
+    skin.raycast = (ray, hits) => {
+      for (const b of blocks) {
+        probe.geometry = b.geometry;
+        probe.matrixWorld.multiplyMatrices(b.bone.matrixWorld, b.matrix);
+        const found: THREE.Intersection[] = [];
+        THREE.Mesh.prototype.raycast.call(probe, ray, found);
+        for (const h of found) hits.push({ ...h, object: skin });
+      }
+    };
+  }
+}
+
+export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean } = {}): Rig {
   const O = look.outfit;
   const mat = (color: string, roughness: number, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) =>
     new THREE.MeshStandardMaterial({ color, roughness, metalness: 0, ...extra });
@@ -371,6 +470,8 @@ export function buildRig(look: Look = lookFor("male")): Rig {
       o.receiveShadow = true;
     }
   });
+
+  if (opts.merged) mergeIntoSkin(root, joints, new Set([...pupils, ...brows]), look);
 
   let current = 1;
   const pupilBase = pupils.map((m) => m.position.clone());

@@ -89,7 +89,7 @@ const active = buildTypewriter(typewriter, true);
 if (scripted) stage.scene.add(active.group, active.chair);
 if (opts.view === "side") for (const t of typewriters) if (t.id !== typewriter.id) items.setHidden(t.id, true);
 
-let rig = buildRig(lookFor(bodyNow()));
+let rig = buildRig(lookFor(bodyNow()), { merged: scripted });
 if (scripted) stage.scene.add(rig.root);
 character.subscribe(() => {
   if (opts.body) return;
@@ -98,7 +98,7 @@ character.subscribe(() => {
   if (!scripted) world?.setBody(body);
   else {
     stage.scene.remove(rig.root);
-    rig = buildRig(lookFor(body));
+    rig = buildRig(lookFor(body), { merged: scripted });
     stage.scene.add(rig.root);
   }
   if (opts.frozenAt !== null) render();

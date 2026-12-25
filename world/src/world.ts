@@ -7,6 +7,7 @@ import { buildRig, type Rig } from "./character/rig";
 import { buildRobotRig, type RobotRig } from "./character/robot";
 import { capsuleLayer, type Flight } from "./fx/capsule";
 import { heldLayer, type HeldLayer } from "./fx/held";
+import { compactLive } from "./fx/compact";
 import { buildLive, emptyFx } from "./fx/live";
 import { markLayer, type MarkLayer, type MarkView } from "./fx/marks";
 import { titleLayer, type TitleLayer } from "./fx/title";
@@ -87,6 +88,7 @@ export function buildWorld(hider: Hider | null): World {
       const p = placements.get(id);
       if (!p) throw new Error(`no placement ${id}`);
       l = buildLive(p);
+      compactLive(l);
       lives.set(id, l);
       group.add(l.root);
       for (const o of l.owners) hider?.setHidden(o, true);
@@ -102,7 +104,7 @@ export function buildWorld(hider: Hider | null): World {
     flights,
     add(name, actor) {
       world.remove(name);
-      const rig = actor.robot ? robotRig() : buildRig(lookFor(look ?? actor.body));
+      const rig = actor.robot ? robotRig() : buildRig(lookFor(look ?? actor.body), { merged: true });
       const held = heldLayer();
       const marks = markLayer();
       const title = titleLayer();
@@ -120,7 +122,7 @@ export function buildWorld(hider: Hider | null): World {
         group.add(r.root);
       });
       const people = [1, 0.5].map((o, i) => {
-        const r = buildRig(lookFor(look ?? "male"));
+        const r = buildRig(lookFor(look ?? "male"), { merged: true });
         r.root.position.set(at.x - 1 - i, ROBOT_POOL.under, at.y);
         r.setOpacity(o);
         group.add(r.root);
@@ -165,7 +167,7 @@ export function buildWorld(hider: Hider | null): World {
         if (b.actor.robot) continue;
         b.look = body;
         group.remove(b.rig.root);
-        b.rig = buildRig(lookFor(body));
+        b.rig = buildRig(lookFor(body), { merged: true });
         group.add(b.rig.root);
       }
     },
