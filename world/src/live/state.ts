@@ -9,7 +9,9 @@ import type { Cues, World } from "../world";
 import type { BusState } from "./bus";
 import type { ServerClock } from "./clock";
 
-export const LIVE = { squeeze: 0.6, grace: 5_000, cryo: "cryo_in", pod: "cryo_pod", asleep: 3_600_000, flightKeep: 10, kept: KEPT, flush: 50 };
+export const LIVE = { squeeze: 0.6, grace: 5_000, cryo: "cryo_in", pod: "cryo_pod", asleep: 3_600_000, flightKeep: 10, kept: KEPT, flush: 50, trail: 256 };
+
+export type ItemTrail = { id: string; lit: boolean; lock: boolean };
 
 type Timed = Extract<ServerEvent, { type: "animation_stop" | "animation_start" | "actor_move" | "actor_teleport" }>;
 
@@ -46,6 +48,7 @@ export class LiveState {
   private readonly items = new Map<string, { lit: boolean; lock: boolean }>();
   private readonly queues = new Map<string, string[]>();
   readonly copies = new Map<string, { kind: string; lit: boolean; lock: boolean }>();
+  private trail: ItemTrail[] = [];
   readonly docks = new Map<string, { robots: string[]; light: string }>();
   private lost: number | null = null;
   private dialing = false;
@@ -157,9 +160,15 @@ export class LiveState {
     return { items: this.items, queue, titles: this.feed.titles };
   }
 
+  takeTrail(): ItemTrail[] {
+    return this.trail.splice(0);
+  }
+
   private item(s: ItemState): void {
     for (const c of s.copies) {
       this.copies.set(c.item_id, { kind: s.kind, lit: c.lit, lock: c.lock });
+      this.trail.push({ id: c.item_id, lit: c.lit, lock: c.lock });
+      if (this.trail.length > LIVE.trail) this.trail.shift();
       if (c.lit || c.lock) this.items.set(c.item_id, { lit: c.lit, lock: c.lock });
       else this.items.delete(c.item_id);
     }
