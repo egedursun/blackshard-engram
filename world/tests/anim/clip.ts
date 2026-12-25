@@ -14,9 +14,26 @@ import { pending } from "./pending";
 
 export const CLIP = { step: 0.1, walk: 24, idle: 12, idleSpan: 8.4, slack: 2 * BODY_SHRINK };
 
-export type Variant = { name: string; look: Look };
+export type Variant = { name: string; look: Look; only?: RegExp };
 
-type Part = { bone: string; mesh: string; obb: OBB; aabb: THREE.Box3; raw: OBB; box: THREE.Box3 };
+const ARMS = /^body\.(hand|thumb|cuff|forearm|elbow|upperArm)$/;
+
+export const PIECES: { mesh: RegExp; attach: string; soft: RegExp }[] = [
+  { mesh: /^body\.hair/, attach: "head", soft: ARMS },
+  { mesh: /^body\.(beard|stubble)/, attach: "head", soft: ARMS },
+];
+
+function apart(a: Part, b: Part): boolean {
+  for (const p of PIECES) {
+    const x = p.mesh.test(a.mesh);
+    const y = p.mesh.test(b.mesh);
+    if (x && y) return false;
+    if ((x && (b.bone === p.attach || p.soft.test(b.mesh))) || (y && (a.bone === p.attach || p.soft.test(a.mesh)))) return false;
+  }
+  return true;
+}
+
+type Part = { bone: string; mesh: string; obb: OBB; aabb: THREE.Box3; raw: OBB; box: THREE.Box3; mine: boolean };
 
 type Place = { pose: Pose; x: number; y: number; rootY: number; heading: number; props: Solid[]; allow: MoveDef["allow"]; t: number };
 
@@ -46,7 +63,7 @@ export function depth(a: OBB, b: OBB): number {
   return least;
 }
 
-function pose(rig: Rig, at: Place): Part[] {
+function pose(rig: Rig, at: Place, only?: RegExp, skip = false): Part[] {
   rig.root.position.set(at.x, at.rootY, at.y);
   rig.root.rotation.y = at.heading;
   applyPose(rig, at.pose);
@@ -56,11 +73,13 @@ function pose(rig: Rig, at: Place): Part[] {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
     for (let q: THREE.Object3D | null = mesh; q; q = q.parent) if (!q.visible) return;
+    const mine = !only || only.test(mesh.name);
+    if (skip && !mine) return;
     let bone: THREE.Object3D | null = mesh.parent;
     while (bone && !(bone.name in PARENT)) bone = bone.parent;
     for (const obb of partsOf(mesh)) {
       const s = shrink(obb, BODY_SHRINK);
-      out.push({ bone: bone?.name ?? "root", mesh: mesh.name, obb: s, aabb: aabbOf(s), raw: obb, box: aabbOf(obb) });
+      out.push({ bone: bone?.name ?? "root", mesh: mesh.name, obb: s, aabb: aabbOf(s), raw: obb, box: aabbOf(obb), mine });
     }
   });
   return out;
@@ -70,7 +89,7 @@ type Seen = { hits: Set<string>; self: Map<string, { d: number; what: string }> 
 
 function seen(parts: Part[], at: Place): Seen {
   const hits = new Set<string>();
-  for (const p of parts)
+  for (const p of parts.filter((x) => x.mine))
     for (const s of at.props) {
       if (!p.aabb.intersectsBox(s.aabb)) continue;
       if ((at.allow ?? []).some((a) => a.body.test(p.bone) && a.part.test(s.name))) continue;
@@ -81,7 +100,7 @@ function seen(parts: Part[], at: Place): Seen {
     for (let j = i + 1; j < parts.length; j++) {
       const a = parts[i];
       const b = parts[j];
-      if (a.bone === b.bone || near.has(`${a.bone}|${b.bone}`) || !a.box.intersectsBox(b.box)) continue;
+      if ((!a.mine && !b.mine) || !apart(a, b) || a.bone === b.bone || near.has(`${a.bone}|${b.bone}`) || !a.box.intersectsBox(b.box)) continue;
       const d = depth(a.raw, b.raw);
       if (d <= 0) continue;
       const key = [a.bone, b.bone].sort().join("|");
@@ -105,16 +124,25 @@ function rigOf(key: string, look: Look): Rig {
 export type Finding = { body: BodyType; variant: string; where: string; t: number; what: string; pair: string; d: number; was: number; world: boolean };
 
 export function findings(body: BodyType, variants: Variant[], places: Place[], where: string): Finding[] {
-  const base = rigOf(`base:${body}`, lookFor(body));
   const out: Finding[] = [];
   for (const at of places) {
-    const before = seen(pose(base, at), at);
+    const before = new Map<string, Seen & { parts: Part[] }>();
     for (const v of variants) {
-      const now = seen(pose(rigOf(`${body}:${v.name}`, v.look), at), at);
-      for (const h of now.hits) if (!before.hits.has(h)) out.push({ body, variant: v.name, where, t: at.t, what: h.replace("/", " into "), pair: h, d: 0, was: 0, world: true });
+      const build = v.only ? (v.look.build ?? "medium") : "medium";
+      const key = `base:${body}:${build}`;
+      let was = before.get(key);
+      if (!was) {
+        const parts = pose(rigOf(key, lookFor(body, undefined, build)), at);
+        was = { ...seen(parts, at), parts };
+        before.set(key, was);
+      }
+      const only = v.only;
+      const parts = only ? [...was.parts.filter((p) => !only.test(p.mesh)).map((p) => ({ ...p, mine: false })), ...pose(rigOf(`${body}:${v.name}`, v.look), at, only, true)] : pose(rigOf(`${body}:${v.name}`, v.look), at);
+      const now = seen(parts, at);
+      for (const h of now.hits) if (!was.hits.has(h)) out.push({ body, variant: v.name, where, t: at.t, what: h.replace("/", " into "), pair: h, d: 0, was: 0, world: true });
       for (const [pair, s] of now.self) {
-        const was = before.self.get(pair)?.d ?? 0;
-        if (s.d > was + CLIP.slack) out.push({ body, variant: v.name, where, t: at.t, what: s.what, pair, d: s.d, was, world: false });
+        const today = was.self.get(pair)?.d ?? 0;
+        if (s.d > today + CLIP.slack) out.push({ body, variant: v.name, where, t: at.t, what: s.what, pair, d: s.d, was: today, world: false });
       }
     }
   }

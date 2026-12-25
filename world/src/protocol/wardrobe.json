@@ -9,43 +9,43 @@
     {
       "en": "stubble",
       "id": "stubble",
-      "modelled": false,
+      "modelled": true,
       "tr": "kirli sakal"
     },
     {
       "en": "moustache",
       "id": "moustache",
-      "modelled": false,
+      "modelled": true,
       "tr": "bıyık"
     },
     {
       "en": "thick moustache",
       "id": "thick_moustache",
-      "modelled": false,
+      "modelled": true,
       "tr": "kalın bıyık"
     },
     {
       "en": "goatee",
       "id": "goatee",
-      "modelled": false,
+      "modelled": true,
       "tr": "keçi sakalı"
     },
     {
       "en": "sideburns",
       "id": "sideburns",
-      "modelled": false,
+      "modelled": true,
       "tr": "favori"
     },
     {
       "en": "short beard",
       "id": "short_beard",
-      "modelled": false,
+      "modelled": true,
       "tr": "kısa sakal"
     },
     {
       "en": "long beard",
       "id": "long_beard",
-      "modelled": false,
+      "modelled": true,
       "tr": "uzun sakal"
     }
   ],
@@ -318,7 +318,7 @@
     {
       "en": "bald",
       "id": "bald",
-      "modelled": false,
+      "modelled": true,
       "tr": "kel"
     },
     {
@@ -348,13 +348,13 @@
     {
       "en": "bun",
       "id": "bun",
-      "modelled": false,
+      "modelled": true,
       "tr": "topuz"
     },
     {
       "en": "afro",
       "id": "afro",
-      "modelled": false,
+      "modelled": true,
       "tr": "afro"
     }
   ],
@@ -917,6 +917,7 @@
     },
     "jacket_trim": "#ff8a5c",
     "lighter_permille": 120,
+    "stubble_permille": 300,
     "trainer_sole": "#eef1f5"
   },
   "shortcuts": [

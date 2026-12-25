@@ -3,9 +3,13 @@ import wardrobe from "../protocol/wardrobe.json";
 
 export type BodyType = "male" | "female";
 export type Gender = "male" | "female" | "other";
-export type HairStyle = "short" | "bob" | "long" | "ponytail";
+export type HairStyle = "short" | "bob" | "long" | "ponytail" | "bald" | "bun" | "afro";
 
-export const HAIR_STYLES: HairStyle[] = ["short", "bob", "long", "ponytail"];
+export const HAIR_STYLES: HairStyle[] = ["short", "bob", "long", "ponytail", "bald", "bun", "afro"];
+
+export type BeardStyle = "stubble" | "moustache" | "thick_moustache" | "goatee" | "sideburns" | "short_beard" | "long_beard";
+
+export const BEARD_STYLES: BeardStyle[] = ["stubble", "moustache", "thick_moustache", "goatee", "sideburns", "short_beard", "long_beard"];
 
 export type Proportions = {
   bevel: number;
@@ -32,6 +36,7 @@ export type Proportions = {
   sole: { h: number; y: number };
   out?: Partial<Record<Outward, number>>;
   ahead?: Partial<Record<Ahead, number>>;
+  fit?: { back: number; narrow: number };
 };
 
 export type Ahead = "chest" | "waist" | "hips";
@@ -44,6 +49,7 @@ export const OUTWARD: Outward[] = ["shoulder", "upperArm", "elbow", "forearm", "
 
 export type Outfit = {
   hair: { style: HairStyle; color: string };
+  beard?: { style: BeardStyle; color: string; stubble: string };
   top: { color: string; light: string; joint: string; panel: boolean; inner: string | null; cropped: boolean };
   bottom: { color: string };
   shoes: { color: string; sole: string };
@@ -123,7 +129,7 @@ export function proportionsFor(body: BodyType, build: Build = "medium"): Proport
   if (hit) return hit;
   const base = PROPORTIONS[body];
   const deltas = wardrobe.builds.find((b) => b.id === build)?.deltas ?? [];
-  if (!deltas.length) return base;
+  if (!deltas.length && body === "female") return base;
   const out: Record<string, unknown> = { ...base };
   const by = new Map(deltas.map((d) => [d.part, d]));
   for (const [part, d] of by) if (part in out) out[part] = scaled(out[part], d.width, d.depth);
@@ -137,6 +143,8 @@ export function proportionsFor(body: BodyType, build: Build = "medium"): Proport
     return v.s ?? v.w ?? 0;
   };
   p.out = Object.fromEntries(OUTWARD.map((part) => [part, (width(p, part) - width(base, part)) / 2]));
+  const ref = PROPORTIONS.female;
+  p.fit = { back: Math.max(0, (p.chest.d - ref.chest.d) / 2), narrow: Math.max(0, (p.shoulder.s - ref.shoulder.s) / 2) };
   p.ahead = Object.fromEntries(Object.entries(BUILD_AHEAD).map(([part, share]) => [part, (share * (p[part as Ahead].d - base[part as Ahead].d)) / 2]));
   built.set(key, p);
   return p;
@@ -158,6 +166,13 @@ function mix(hex: string, to: number, permille: number): string {
   return `#${parts.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
 }
 
+function blend(from: string, to: string, permille: number): string {
+  const a = parseInt(from.slice(1), 16);
+  const b = parseInt(to.slice(1), 16);
+  const parts = [16, 8, 0].map((k) => Math.round(((a >> k) & 255) + ((((b >> k) & 255) - ((a >> k) & 255)) * permille) / 1000));
+  return `#${parts.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
+
 function swatch(all: Swatch[], id: string | null | undefined): string {
   return all.find((s) => s.id === id)?.tone ?? all[0].tone;
 }
@@ -176,8 +191,11 @@ export function outfitOf(look: Dressed, body: BodyType): Outfit {
   const main = garment(shell);
   const skin = look.skin.tone?.main ?? swatch(wardrobe.skins, look.skin.name);
   const style = HAIR_STYLES.find((h) => h === look.hair.style) ?? HAIR_STYLES[0];
+  const beard = BEARD_STYLES.find((b) => b === look.beard?.style);
+  const whiskers = look.beard?.tone?.main ?? swatch(wardrobe.hair_colours, look.beard?.colour);
   return {
     hair: { style, color: look.hair.tone?.main ?? swatch(wardrobe.hair_colours, look.hair.colour) },
+    ...(beard ? { beard: { style: beard, color: whiskers, stubble: blend(skin, whiskers, RULES.stubble_permille) } } : {}),
     top: {
       color: main,
       light: shade(shell?.tone, 0, mix(main, 255, RULES.lighter_permille)),

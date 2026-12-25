@@ -355,7 +355,7 @@ pub const HAIR_STYLES: [Style; 7] = [
         id: BALD,
         tr: "kel",
         en: "bald",
-        modelled: false,
+        modelled: true,
     },
     Style {
         id: "short",
@@ -385,13 +385,13 @@ pub const HAIR_STYLES: [Style; 7] = [
         id: "bun",
         tr: "topuz",
         en: "bun",
-        modelled: false,
+        modelled: true,
     },
     Style {
         id: "afro",
         tr: "afro",
         en: "afro",
-        modelled: false,
+        modelled: true,
     },
 ];
 
@@ -406,43 +406,43 @@ pub const BEARDS: [Style; 8] = [
         id: "stubble",
         tr: "kirli sakal",
         en: "stubble",
-        modelled: false,
+        modelled: true,
     },
     Style {
         id: "moustache",
         tr: "bıyık",
         en: "moustache",
-        modelled: false,
+        modelled: true,
     },
     Style {
         id: "thick_moustache",
         tr: "kalın bıyık",
         en: "thick moustache",
-        modelled: false,
+        modelled: true,
     },
     Style {
         id: "goatee",
         tr: "keçi sakalı",
         en: "goatee",
-        modelled: false,
+        modelled: true,
     },
     Style {
         id: "sideburns",
         tr: "favori",
         en: "sideburns",
-        modelled: false,
+        modelled: true,
     },
     Style {
         id: "short_beard",
         tr: "kısa sakal",
         en: "short beard",
-        modelled: false,
+        modelled: true,
     },
     Style {
         id: "long_beard",
         tr: "uzun sakal",
         en: "long beard",
-        modelled: false,
+        modelled: true,
     },
 ];
 
@@ -670,3 +670,4 @@ pub const JACKET_TRIM: &str = "#ff8a5c";
 pub const TRAINER_SOLE: &str = "#eef1f5";
 pub const LIGHTER_PERMILLE: u32 = 120;
 pub const DEEPER_PERMILLE: u32 = 160;
+pub const STUBBLE_PERMILLE: u32 = 300;

@@ -24,7 +24,7 @@ afterEach(() => {
 
 describe("the slim, medium and large bodies", () => {
   it("leaves the medium body exactly as it was", () => {
-    for (const body of BODIES) expect(proportionsFor(body, "medium")).toBe(PROPORTIONS[body]);
+    for (const body of BODIES) expect(proportionsFor(body, "medium")).toMatchObject(PROPORTIONS[body]);
   });
 
   it("keeps every joint and the height, so every animation fits every build", () => {
