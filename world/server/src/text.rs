@@ -4,6 +4,7 @@ use ts_rs::TS;
 pub mod books;
 pub mod calendar;
 pub mod here;
+pub mod meals;
 pub mod tv;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
