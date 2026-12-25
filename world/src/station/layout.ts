@@ -5,7 +5,7 @@ export type VenueKind = "street" | "pavilion" | "beach" | "garden";
 export type Gate = { side: "north" | "south" | "east" | "west"; box: Box };
 export type Venue = { id: string; kind: VenueKind; box: Box; gates: Gate[] };
 export type Band = { id: string; axis: "x" | "y"; box: Box };
-export type StationWall = { box: Box; kind: "far" | "near" | "bridge" | "venue"; side: Side | "north" | "south" | "east" | "west"; venue?: string };
+export type StationWall = { box: Box; kind: "far" | "near" | "bridge" | "venue" | "building"; height?: "full" | "cut"; side: Side | "north" | "south" | "east" | "west"; venue?: string };
 export type StationObstacle = HouseObstacle & { face: "north" | "south" | "east" | "west" };
 
 export type Station = {
@@ -19,6 +19,7 @@ export type Station = {
   paving: Box[];
   plazas: Box[];
   details: { name: string; box: Box }[];
+  features: { kind: "floor" | "awning"; name: string; box: Box }[];
   house_block: Box;
   walls: StationWall[];
   obstacles: StationObstacle[];

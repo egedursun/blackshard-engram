@@ -30,4 +30,18 @@ export const BED = {
   potTree: { height: 2.75, canopy: 1.7, crown: 1.75 },
 };
 
+export const KAFE = {
+  chair: { w: 0.42, d: 0.42, seat: 0.46, back: 0.42 },
+  table: { h: 0.75 },
+  high: 1.05,
+  stool: 0.76,
+  counter: { h: 1.05 },
+  shelf: { h: 2.4 },
+  parasol: { h: 2.3, w: 2.0 },
+  fountain: { rim: 0.48, tier: 0.6, spout: 0.5, wall: 0.32 },
+  kiosk: { h: 2.3 },
+  building: { full: 3.2, cut: 0.35, trim: 0.06 },
+  awning: { depth: 1.3, drop: 0.35, head: 2.6 },
+};
+
 export const STATION_LIMITS = { open: 3.0, scan: 0.25, squareness: 1.3 };

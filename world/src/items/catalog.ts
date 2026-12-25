@@ -20,9 +20,10 @@ import * as terrace from "./terrace";
 import * as tv from "./tv";
 import * as workshop from "./workshop";
 import * as stationItems from "../station/items";
+import * as stationKafe from "../station/kafe";
 import { station, venueWalls } from "../station/layout";
 
-const groups = [workshop, library, command, salon, priv, robots, muster, corridor, tv, terrace, bar, court, gameroom, gameroomGear, corridorDecor, stationItems];
+const groups = [workshop, library, command, salon, priv, robots, muster, corridor, tv, terrace, bar, court, gameroom, gameroomGear, corridorDecor, stationItems, stationKafe];
 
 export const ITEM_MODELS: Record<string, ModelSpec> = Object.assign({}, ...groups.map((g) => g.ITEMS));
 export const DECOR_MODELS: Record<string, ModelSpec> = Object.assign({}, ...groups.map((g) => g.DECOR));
@@ -85,8 +86,17 @@ export function stationPlacements(): Placement[] {
   });
 }
 
+export function stationItemPlacements(): Placement[] {
+  const seen = new Map<string, number>();
+  return station.items.map((h) => {
+    const n = seen.get(h.item) ?? 0;
+    seen.set(h.item, n + 1);
+    return placeItem(h, itemSpec(h.item), n);
+  });
+}
+
 export function placements(): Placement[] {
-  return [...itemPlacements(), ...decorPlacements(), ...stationPlacements()];
+  return [...itemPlacements(), ...decorPlacements(), ...stationPlacements(), ...stationItemPlacements()];
 }
 
 export function specOf(p: Placement): ModelSpec {

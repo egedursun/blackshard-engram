@@ -5,7 +5,7 @@ import { G } from "../items/kit";
 import { materialClass } from "../scene/instancer";
 import { STRUCTURE } from "../scene/theme";
 import { station, type StationWall, type Venue } from "./layout";
-import { STATION } from "./rules";
+import { KAFE, STATION } from "./rules";
 import { STATION_TONES as T } from "./theme";
 
 type P = { x: number; y: number };
@@ -254,9 +254,30 @@ export function buildStation(options: { reducedMotion?: boolean } = {}): Station
   const farMats = { post: std(T.rib, 0.35, { metalness: 0.2 }), base: std(T.deckSide, 0.5), rail: std(T.rib, 0.35, { metalness: 0.2 }), glow: glowing(T.hullLight, 1.2), glass: new THREE.MeshPhysicalMaterial({ color: T.glass, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide }) };
   const nearMats = { cut: std(STRUCTURE.cut, 0.9), strip: glowing(STRUCTURE.strip, 1.1) };
   const bridgeGlass = farMats.glass;
+  const facade = std(T.kafe.facade, 0.8);
+  const facadeTrim = std(T.kafe.facadeTrim, 0.6);
   for (const w of station.walls) {
     if (w.kind === "far") far(kit, w, farMats);
-    else if (w.kind === "near") near(kit, w, nearMats);
+    else if (w.kind === "near" || (w.kind === "building" && w.height === "cut")) near(kit, w, nearMats);
+    else if (w.kind === "building") {
+      kit.box(facade, w.box, 0, KAFE.building.full);
+      kit.box(facadeTrim, [w.box[0] - 0.02, w.box[1] - 0.02, w.box[2] + 0.02, w.box[3] + 0.02], KAFE.building.full - KAFE.building.trim, KAFE.building.full);
+    }
+  }
+  const Aw = KAFE.awning;
+  for (const f of station.features) {
+    if (f.kind !== "awning") continue;
+    const c = (T.kafe as unknown as Record<string, string>)[f.name] ?? T.kafe.awningA;
+    const stripe = std(c, 0.85);
+    const pale = std(T.kafe.linen, 0.85);
+    const n = Math.max(2, Math.round((f.box[2] - f.box[0]) / 0.5));
+    for (let i = 0; i < n; i++) {
+      const x0 = f.box[0] + ((f.box[2] - f.box[0]) * i) / n;
+      const x1 = f.box[0] + ((f.box[2] - f.box[0]) * (i + 1)) / n;
+      kit.box(i % 2 ? pale : stripe, [x0, f.box[1], x1, f.box[3]], Aw.head, Aw.head + 0.05);
+      kit.box(i % 2 ? pale : stripe, [x0, f.box[3] - 0.03, x1, f.box[3]], Aw.head - Aw.drop, Aw.head);
+    }
+    for (const x of [f.box[0] + 0.1, f.box[2] - 0.1]) kit.box(facadeTrim, [x - 0.03, f.box[1], x + 0.03, f.box[3]], Aw.head - 0.06, Aw.head);
   }
 
   const br = station.airlock.bridge;
@@ -317,7 +338,26 @@ export function buildStation(options: { reducedMotion?: boolean } = {}): Station
         inlay.push({ box: b, color: new THREE.Color(ring === 0 ? T.inlayRim : ring === 1 ? venue : ring === 2 ? T.inlayRim : T.plaza) });
       }
   }
-  group.add(tileMesh("station.paving", [...paved, ...inlay.map((t) => ({ ...t, lift: S.plaza.inlay }))], P.top, P.gap, 0.62));
+  const patterned: { box: Box; color: THREE.Color; lift: number }[] = [];
+  for (const d of station.details) {
+    const c = T.kafe.details[d.name as keyof typeof T.kafe.details];
+    if (!c) continue;
+    const along = d.box[2] - d.box[0] >= d.box[3] - d.box[1];
+    const len = along ? d.box[2] - d.box[0] : d.box[3] - d.box[1];
+    const n = Math.max(1, Math.round(len / 0.45));
+    for (let i = 0; i < n; i++) {
+      const a0 = (len * i) / n;
+      const a1 = (len * (i + 1)) / n;
+      const b: Box = along ? [d.box[0] + a0, d.box[1], d.box[0] + a1, d.box[3]] : [d.box[0], d.box[1] + a0, d.box[2], d.box[1] + a1];
+      patterned.push({ box: b, color: shade(c, i % 2 ? 0.04 : -0.03), lift: S.plaza.inlay * 2 });
+    }
+  }
+  for (const f of station.features) {
+    if (f.kind !== "floor") continue;
+    const c = T.kafe.floor[f.name as keyof typeof T.kafe.floor] ?? T.kafe.floor.kafe;
+    for (const t of tiles([f.box], 0.6)) patterned.push({ box: t.box, color: shade(c, (t.i + t.j) % 2 ? 0.03 : -0.02), lift: S.plaza.inlay });
+  }
+  group.add(tileMesh("station.paving", [...paved, ...inlay.map((t) => ({ ...t, lift: S.plaza.inlay })), ...patterned], P.top, P.gap, 0.62));
 
   const grounds: { box: Box; color: THREE.Color }[] = [];
   const groundTile: Record<string, { tile: number; a: string; b: string; vary: number }> = {
