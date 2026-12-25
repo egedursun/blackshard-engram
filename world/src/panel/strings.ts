@@ -23,6 +23,7 @@ export const STRINGS = {
   cancel: { tr: "Vazgeç", en: "Cancel" },
   remove: { tr: "Sil", en: "Delete" },
   placeholder: { tr: "Bir şey sor ya da anlat…", en: "Ask or tell me anything…" },
+  placeholderNarrow: { tr: "Sor ya da anlat", en: "Ask or tell me" },
   attach: { tr: "Dosya ekle", en: "Attach files" },
   attachWait: { tr: "Evrene bağlanınca dosya eklenebilir", en: "Files can be attached once the world is connected" },
   removeFile: { tr: "Dosyayı çıkar", en: "Remove file" },
