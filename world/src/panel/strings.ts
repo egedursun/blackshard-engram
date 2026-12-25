@@ -549,7 +549,7 @@ export const STRINGS = {
   musicTitle: { tr: "Müzik", en: "Music" },
   musicHint: { tr: "Salondaki müzik çalar gerçekten çalar; evrenin her yerinde de hafif bir ortam müziği duyarsın. Düzeyleri yukarıdaki karışımda, kredileri Hakkında'da.", en: "The music player in the salon really plays, and a soft ambient score runs through the whole world. Their levels are in the mix above; the credits are in About." },
   musicAmbient: { tr: "Ortam müziği", en: "Ambient music" },
-  musicAmbientHint: { tr: "Günün saatine ve mevsime göre sakin, sözsüz parçalar çalar; müzik çalar çalarken ya da klon konuşurken kendiliğinden kısılır.", en: "Calm tracks without words that follow the time of day and the season; it drops by itself while the music player plays or the clone speaks." },
+  musicAmbientHint: { tr: "Günün saatine ve mevsime göre sakin, sözsüz parçalar çalar; müzik çalar çalarken ya da engram konuşurken kendiliğinden kısılır.", en: "Calm tracks without words that follow the time of day and the season; it drops by itself while the music player plays or the engram speaks." },
   musicBackground: { tr: "Arka planda müzik çalsın", en: "Keep music playing in the background" },
   musicBackgroundHint: { tr: "Pencere arkadayken ortam müziği ve müzik çalar çalmaya devam eder; adım, su ve makine sesleri eskisi gibi susar.", en: "While the window is in the back, the ambient music and the music player keep playing; steps, water and machines still go quiet." },
   mixPercent: { tr: "%{n}", en: "{n}%" },
