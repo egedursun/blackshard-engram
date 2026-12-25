@@ -26,14 +26,18 @@ export const DARTS = {
   walk: 1.5,
   pivot: 0.6,
   settle: 0.45,
-  pull: 1.1,
+  pull: 1.5,
+  closer: 0.06,
+  reachable: 0.75,
+  top: 0.14,
+  elbowPull: [-0.9, -0.8, -0.25] as Vec3,
   throw: 2.1,
   after: 0.55,
   speed: 7.2,
   gravity: 9.81,
   feet: { front: [-0.1, 0.17] as [number, number], back: [0.13, -0.1] as [number, number], frontYaw: -0.38, backYaw: 0.25 },
   marks: [0, 0.45, 1.0, 1.24, 1.38, 1.85, 2.1],
-  pullMarks: [0, 0.42, 0.62, 0.92, 1.1],
+  pullMarks: [0, 0.65, 0.85, 1.32, 1.5],
   aim: { ahead: 0.3, up: 0.2 },
   draw: { ahead: 0.1, up: 0.22 },
   release: { ahead: 0.42, up: 0.2 },
@@ -93,9 +97,10 @@ function raw(cycle: number, k: number): [number, number] {
   const wide = hash(n + 0.25) > 0.8 ? 1.9 : 1;
   const x = C.aimT20[0] + Math.cos(a) * r * wide;
   const y = C.aimT20[1] + Math.sin(a) * r * wide;
-  const lim = D.board * 0.93;
+  const lim = D.board * C.reachable;
   const m = Math.hypot(x, y);
-  return m > lim ? [(x / m) * lim, (y / m) * lim] : [x, y];
+  const p: [number, number] = m > lim ? [(x / m) * lim, (y / m) * lim] : [x, y];
+  return [p[0], Math.min(p[1], C.top)];
 }
 
 export function stuckPose(s: Spot, p: [number, number]): { at: Vec3; quat: THREE.Quaternion } {
@@ -123,10 +128,15 @@ function aimQuat(dir: THREE.Vector3): THREE.Quaternion {
 
 type Geo = { s: Spot; line: { x: number; y: number }; board: { x: number; y: number }; look: number; throwH: number };
 
+function geoOf(s: Spot): Geo {
+  const alt = s.alt!;
+  const f = { x: Math.sin(s.poseLook), y: Math.cos(s.poseLook) };
+  return { s, line: s.pose, board: { x: alt.pose.x + f.x * C.closer, y: alt.pose.y + f.y * C.closer }, look: s.poseLook, throwH: s.poseLook + C.turn };
+}
+
 function geo(ctx: Ctx): Geo {
   const s = spotOf(ctx);
-  const alt = s.alt!;
-  return { s, line: s.pose, board: alt.pose, look: s.poseLook, throwH: s.poseLook + C.turn };
+  return geoOf(s);
 }
 
 function stanceFeet(): Partial<Record<"L" | "R", Foot>> {
@@ -308,7 +318,7 @@ function flying(g: Geo, t: number, cycle: number): Held[] {
 }
 
 export function throwTimes(s: Spot, cycle: number, k: number): { load: number; release: number; land: number } {
-  const g: Geo = { s, line: s.pose, board: s.alt!.pose, look: s.poseLook, throwH: s.poseLook + C.turn };
+  const g = geoOf(s);
   const start = SET_END + C.throw * k;
   return { load: start + C.marks[0] + (C.marks[1] - C.marks[0]) * 0.35, release: start + C.marks[4], land: landedAt(g, k, cycle) };
 }
@@ -336,24 +346,28 @@ function pullFrame(g: Geo, t: number, u: number, cycle: number): Frame {
   let held = false;
   let quat = pose.quat;
   let inLeft = n;
+  let up = 1;
   if (q.i === 0) {
     palm = n === 0 ? grip : lerpV(spare, grip, smooth(q.k));
     w = n === 0 ? smooth(q.k) : 1;
+    up = smooth(q.k);
   } else if (q.i === 1) {
     palm = lerpV(grip, pulled, smooth(q.k));
     held = true;
   } else if (q.i === 2) {
     palm = lerpV(pulled, spare, smooth(q.k));
+    up = 1 - smooth(q.k);
     held = true;
     quat = pose.quat.clone().slerp(aimQuat(spareDir(f, 0)), smooth(q.k));
   } else {
     inLeft = n + 1;
+    up = 0;
     if (n === 2) {
       palm = lerpV(spare, restR, smooth(q.k));
       w = 1 - smooth(q.k);
     }
   }
-  reachTo(f, "R", palm, w, { elbow: C.elbowRest, wrist: C.wrist });
+  reachTo(f, "R", palm, w, { elbow: lerpV(C.elbowRest, C.elbowPull, up), wrist: C.wrist });
   pinPalm(f, "R");
   holdKinds(f, pullOrder(cycle - 1).slice(0, inLeft), n === 0 && q.i === 0 ? smooth(q.k) : 1);
   if (held) f.held.push(dartHeld(k, f, palm, quat));
@@ -424,9 +438,10 @@ function exitFrame(g: Geo, t: number, info: Info): Frame {
   void span;
   if (!from || where === "line") return step(from ?? rest(g, 0), rest(g, t), k);
   if (where === "board") return step(from, standing(g.board.x, g.board.y, g.look, t), k);
+  const alt = g.s.alt!.pose;
   const dl = Math.hypot(from.x - g.line.x, from.y - g.line.y);
-  const db = Math.hypot(from.x - g.board.x, from.y - g.board.y);
-  const goal = dl <= db ? g.line : g.board;
+  const db = Math.hypot(from.x - alt.x, from.y - alt.y);
+  const goal = dl <= db ? g.line : alt;
   return step(from, standing(goal.x, goal.y, from.heading, t), k);
 }
 
@@ -440,7 +455,7 @@ function dartsFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
 export type BoardDart = { k: number; spot: [number, number]; shown: boolean };
 
 export function boardDarts(s: Spot, st: Pick<FxState, "move" | "phase" | "t" | "cycle" | "cut" | "stopped">): BoardDart[] {
-  const g: Geo = { s, line: s.pose, board: s.alt!.pose, look: s.poseLook, throwH: s.poseLook + C.turn };
+  const g = geoOf(s);
   const state = (phase: Phase | "idle", t: number, cycle: number): BoardDart[] =>
     [0, 1, 2].map((k) => {
       if (phase !== "loop") return { k, spot: landing(phase === "exit" ? cycle : -1, k), shown: true };

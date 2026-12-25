@@ -76,7 +76,7 @@
     {"id": "video_game", "group": "idle_time", "item": "game_console", "enter": 3.2, "loop": 8, "exit": 2.4, "held": "game_pad"},
     {"id": "arcade", "group": "idle_time", "item": "arcade_cabinet", "enter": 1.6, "loop": 8, "exit": 1.2, "held": null},
     {"id": "pinball", "group": "idle_time", "item": "pinball_machine", "enter": 1.6, "loop": 8, "exit": 1.2, "held": null},
-    {"id": "darts", "group": "idle_time", "item": "dartboard", "enter": 1, "loop": 15.7, "exit": 1.4, "held": "dart", "stops": ["dartboard", "dartboard.alt"]},
+    {"id": "darts", "group": "idle_time", "item": "dartboard", "enter": 1, "loop": 16.9, "exit": 1.4, "held": "dart", "stops": ["dartboard", "dartboard.alt"]},
     {"id": "pool", "group": "idle_time", "item": "pool_table", "enter": 6.2, "loop": 25, "exit": 3, "held": "pool_cue"},
     {"id": "pool.duel", "group": "idle_time", "item": "pool_table", "enter": 6.2, "loop": 25, "exit": 3, "held": "pool_cue"},
     {"id": "table_tennis", "group": "idle_time", "item": "ping_pong_table", "enter": 2.4, "loop": 6, "exit": 1.6, "held": "paddle"},
