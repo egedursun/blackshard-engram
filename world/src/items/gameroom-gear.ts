@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { TONES } from "../scene/theme";
 import { G, mat, put, shared } from "./kit";
-import type { ModelSpec, Size } from "./spec";
+import type { Extra, ModelSpec, Placement, Size } from "./spec";
+import { forwardOf, rightOf } from "../layout";
 import { OPEN_FRONT, hinged } from "./access-rules";
 
 export const GEAR_TONES = TONES.gear;
@@ -216,6 +217,22 @@ function foosball(s: Size): THREE.Group {
   return g;
 }
 
+export const ARCADE_CONTROLS = {
+  inset: 0.12,
+  panelTilt: 0.22,
+  screenTilt: -0.18,
+  stick: [-0.16, 0.02] as [number, number],
+  shaft: 0.085,
+  knob: 0.024,
+  washer: 0.03,
+  tilt: 0.3,
+  button: 0.017,
+  cap: 0.024,
+  press: 0.008,
+  buttons: [[0.0, -0.035], [0.065, -0.045], [0.13, -0.04], [0.0, 0.035], [0.065, 0.025], [0.13, 0.03]] as [number, number][],
+  field: [0.22, 0.17] as [number, number],
+};
+
 function arcade(s: Size): THREE.Group {
   const g = new THREE.Group();
   const a = P.arcade;
@@ -245,17 +262,29 @@ function arcade(s: Size): THREE.Group {
   put(g, G.bev(0.2, 0.26, 0.012, 0.004), ink(), [0, 0.45, back + s.d + 0.004], { name: "arcade.coindoor" });
   for (const x of [-0.04, 0.04]) put(g, G.box(0.025, 0.04, 0.006), glow(T.coin, 1.8), [x, 0.5, back + s.d + 0.012], { name: "glow.coin" });
   const panel = new THREE.Group();
-  panel.position.set(0, a.panel, back + s.d - 0.12);
-  panel.rotation.x = 0.22;
+  panel.name = "arcade.controls";
+  panel.position.set(0, a.panel, back + s.d - ARCADE_CONTROLS.inset);
+  panel.rotation.x = ARCADE_CONTROLS.panelTilt;
   put(panel, G.bev(s.w - 0.06, 0.04, 0.24, 0.01), ink(), [0, 0, 0], { name: "arcade.panel" });
-  put(panel, G.cyl(0.008, 0.01, 0.08, 10), black(), [-0.16, 0.06, 0.02], { name: "arcade.stick" });
-  put(panel, G.sphere(0.026, 14, 10), mat(T.knob, { rough: 0.2 }), [-0.16, 0.11, 0.02], { name: "arcade.knob" });
+  const C = ARCADE_CONTROLS;
+  put(panel, G.cyl(C.washer, C.washer, 0.004, 16), black(), [C.stick[0], 0.022, C.stick[1]], { name: "arcade.washer" });
+  const stick = new THREE.Group();
+  stick.name = "arcade.stickpivot";
+  stick.position.set(C.stick[0], 0.02, C.stick[1]);
+  put(stick, G.cyl(0.008, 0.01, C.shaft, 10), black(), [0, C.shaft / 2, 0], { name: "arcade.stick" });
+  put(stick, G.sphere(C.knob, 14, 10), mat(T.knob, { rough: 0.2 }), [0, C.shaft + C.knob * 0.6, 0], { name: "arcade.knob" });
+  panel.add(stick);
   const cols = T.buttons;
-  for (let k = 0; k < a.buttons; k++) put(panel, G.cyl(0.018, 0.018, 0.02, 14), glow(cols[k % cols.length], 1.2), [0.0 + (k % 3) * 0.07, 0.028, (k < 3 ? -0.03 : 0.04)], { name: "glow.button" });
+  for (let k = 0; k < a.buttons; k++) {
+    const [bx, bz] = C.buttons[k];
+    put(panel, G.cyl(0.024, 0.024, 0.004, 16), black(), [bx, 0.022, bz], { name: "arcade.ring" });
+    put(panel, G.cyl(C.button, C.button, C.cap, 14), glow(cols[k % cols.length], 1.2), [bx, 0.02 + C.cap / 2, bz], { name: "glow.button" });
+  }
   g.add(panel);
   const screen = new THREE.Group();
   screen.position.set(0, (a.panel + 0.08 + a.height - a.marquee) / 2 + 0.02, back + bodyD - 0.02);
-  screen.rotation.x = -0.18;
+  screen.name = "arcade.display";
+  screen.rotation.x = ARCADE_CONTROLS.screenTilt;
   put(screen, G.bev(s.w - 0.07, a.screen + 0.06, 0.03, 0.008), black(), [0, 0, 0], { name: "arcade.bezel" });
   put(screen, G.box(s.w - 0.16, a.screen - 0.04, 0.004), glow(T.screen, 0.9), [0, 0, 0.017], { name: "glow.screen" });
   const px = (x: number, y: number, w: number, h: number, c: string) => put(screen, G.box(w, h, 0.003), glow(c, 1.3), [x, y, 0.02], { name: "glow.pixel" });
@@ -264,6 +293,7 @@ function arcade(s: Size): THREE.Group {
   px(0.06, 0.02, 0.04, 0.04, T.pixel[2]);
   px(0.14, 0.1, 0.04, 0.04, T.pixel[2]);
   px(-0.02, 0.16, 0.12, 0.02, T.pixel[3]);
+  px(-0.12, -0.04, 0.012, 0.03, T.pixel[0]);
   g.add(screen);
   put(g, G.bev(s.w - 0.04, a.marquee, 0.1, 0.01), ink(), [0, a.height - a.marquee / 2, back + bodyD], { name: "arcade.marqueebox" });
   put(g, G.box(s.w - 0.1, a.marquee - 0.05, 0.004), glow(T.marquee, 1.8), [0, a.height - a.marquee / 2, back + bodyD + 0.051], { name: "glow.marquee" });
@@ -272,9 +302,50 @@ function arcade(s: Size): THREE.Group {
   return g;
 }
 
+export const PINBALL_FIELD = {
+  ball: 0.014,
+  inset: 0.04,
+  lane: 0.08,
+  laneTop: 0.45,
+  gate: 0.42,
+  apron: 0.1,
+  chamfer: [0.15, 0.13] as [number, number],
+  flipper: { len: 0.1, x: 0.115, back: 0.245, rest: 0.5, up: 0.45, w: 0.02, r: 0.011 },
+  guide: { rise: 0.17, gap: 0.015, lift: 0.012 },
+  bumpers: [[-0.12, -0.38], [0.12, -0.36], [0, -0.22]] as [number, number][],
+  bumper: 0.045,
+  plunger: { side: 0.08, rod: 0.08, pull: 0.05, rest: 0.03 },
+  button: { y: 0.215, back: 0.07, push: 0.004 },
+};
+
+export type PinballLayout = { hx: number; hz: number; laneX: number; fieldY: number; pivots: [number, number][]; plunger: [number, number]; rest: [number, number] };
+
+export function pinballLayout(w: number, d: number): PinballLayout {
+  const F = PINBALL_FIELD;
+  const hx = (w - F.inset * 2) / 2;
+  const hz = (d - 0.14) / 2;
+  const pz = d / 2 - F.flipper.back;
+  return {
+    hx,
+    hz,
+    laneX: hx - F.lane,
+    fieldY: P.pinball.body + 0.002,
+    pivots: [[-F.flipper.x, pz], [F.flipper.x, pz]],
+    plunger: [w / 2 - F.plunger.side, d / 2],
+    rest: [hx - F.lane / 2, hz - F.plunger.rest],
+  };
+}
+
+function segment(g: THREE.Object3D, a: [number, number], b: [number, number], y: number, h: number, w: number, m: THREE.Material, name: string): void {
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  put(g, G.bev(w, h, len, 0.004), m, [(a[0] + b[0]) / 2, y + h / 2, (a[1] + b[1]) / 2], { name, rot: [0, Math.atan2(b[0] - a[0], b[1] - a[1]), 0] });
+}
+
 function pinball(s: Size): THREE.Group {
   const g = new THREE.Group();
   const p = P.pinball;
+  const F = PINBALL_FIELD;
+  const L = pinballLayout(s.w, s.d);
   for (const sx of [-1, 1])
     for (const sz of [-1, 1]) {
       const h = p.legs + (sz < 0 ? 0.12 : 0);
@@ -282,29 +353,53 @@ function pinball(s: Size): THREE.Group {
       put(g, G.cyl(0.03, 0.03, 0.015, 12), black(), [sx * (s.w / 2 - 0.04), 0.008, sz * (s.d / 2 - 0.05)], { name: "pin.foot" });
     }
   const body = new THREE.Group();
+  body.name = "pin.cabinet";
   body.position.set(0, p.legs + 0.06, 0);
-  body.rotation.x = -p.slope;
+  body.rotation.x = p.slope;
   const cab = mat(T.cabinet, { rough: 0.4 });
   put(body, G.bev(s.w, p.body, s.d - 0.04, 0.015), cab, [0, p.body / 2, 0], { name: "pin.body" });
   for (const sx of [-1, 1]) put(body, G.box(0.004, 0.06, s.d - 0.2), glow(T.stripe, 1.3), [sx * (s.w / 2 + 0.002), p.body * 0.55, 0], { name: "glow.pin" });
-  const fieldY = p.body + 0.002;
+  const fieldY = L.fieldY;
   put(body, G.box(s.w - 0.08, 0.004, s.d - 0.14), mat(T.playfield, { rough: 0.4, glow: 0.4 }), [0, fieldY, 0], { name: "pin.field" });
-  const bumpers: [number, number, string][] = [[-0.12, -0.38, T.pixel[1]], [0.12, -0.36, T.pixel[2]], [0, -0.22, T.pixel[3]]];
-  for (const [x, z, c] of bumpers) {
-    put(body, G.cyl(0.04, 0.045, 0.05, 16), white(), [x, fieldY + 0.025, z], { name: "pin.bumper" });
-    put(body, G.cyl(0.042, 0.042, 0.012, 16), glow(c, 1.6), [x, fieldY + 0.056, z], { name: "glow.bumper" });
+  const rail = chrome();
+  for (const sx of [-1, 1]) put(body, G.box(0.012, 0.03, L.hz * 2), rail, [sx * (L.hx + 0.006), fieldY + 0.015, 0], { name: "pin.rail" });
+  put(body, G.box(L.hx * 2 + 0.024, 0.03, 0.012), rail, [0, fieldY + 0.015, -L.hz - 0.006], { name: "pin.rail" });
+  segment(body, [L.laneX, -L.hz + F.laneTop], [L.laneX, L.hz], fieldY, 0.03, 0.01, rail, "pin.rail");
+  segment(body, [L.hx, -L.hz + F.chamfer[0]], [L.hx - F.chamfer[0], -L.hz], fieldY, 0.03, 0.012, rail, "pin.rail");
+  segment(body, [-L.hx, -L.hz + F.chamfer[1]], [-L.hx + F.chamfer[1], -L.hz], fieldY, 0.03, 0.012, rail, "pin.rail");
+  for (const sx of [-1, 1]) {
+    const [px, pz] = L.pivots[sx < 0 ? 0 : 1];
+    const wallX = sx < 0 ? -L.hx : L.laneX;
+    segment(body, [wallX, pz - F.guide.rise], [px + sx * F.guide.gap, pz - F.guide.lift], fieldY, 0.03, 0.016, glow(T.pixel[0], 0.8), "glow.lane");
+  }
+  for (const [x, z] of F.bumpers) {
+    const c = T.pixel[1 + (F.bumpers.findIndex((b) => b[0] === x && b[1] === z) % 3)];
+    put(body, G.cyl(F.bumper - 0.005, F.bumper, 0.05, 16), white(), [x, fieldY + 0.025, z], { name: "pin.bumper" });
+    put(body, G.cyl(F.bumper - 0.003, F.bumper - 0.003, 0.012, 16), glow(c, 1.6), [x, fieldY + 0.056, z], { name: "glow.bumper" });
   }
   for (const sx of [-1, 1]) {
-    put(body, G.bev(0.1, 0.02, 0.022, 0.006), white(), [sx * 0.07, fieldY + 0.012, s.d / 2 - 0.22], { name: "pin.flipper", rot: [0, sx * 0.5, 0] });
-    put(body, G.bev(0.02, 0.03, 0.3, 0.006), glow(T.pixel[0], 0.8), [sx * (s.w / 2 - 0.12), fieldY + 0.015, s.d / 2 - 0.42], { name: "glow.lane", rot: [0, -sx * 0.35, 0] });
+    const [px, pz] = L.pivots[sx < 0 ? 0 : 1];
+    const pivot = new THREE.Group();
+    pivot.name = "pin.flipperpivot";
+    pivot.position.set(px, fieldY + 0.002, pz);
+    pivot.rotation.y = sx * F.flipper.rest;
+    put(pivot, G.bev(F.flipper.len, F.flipper.w, 0.022, 0.006), white(), [-sx * F.flipper.len / 2, F.flipper.w / 2, 0], { name: "pin.flipper" });
+    put(pivot, G.cyl(F.flipper.r, F.flipper.r, F.flipper.w + 0.004, 12), mat(T.knob, { rough: 0.3 }), [0, F.flipper.w / 2 + 0.002, 0], { name: "pin.flipper" });
+    body.add(pivot);
   }
+  put(body, G.bev(L.laneX + L.hx, 0.022, F.apron, 0.006), mat(T.ink, { rough: 0.4 }), [(L.laneX - L.hx) / 2, fieldY + 0.011, L.hz - F.apron / 2], { name: "pin.apron" });
   put(body, G.torus(0.14, 0.012, 24, Math.PI), chrome(), [0, fieldY + 0.06, -0.05], { name: "pin.ramp", rot: [Math.PI / 2, 0, 0] });
-  put(body, G.sphere(0.014, 10, 8), chrome(), [0.05, fieldY + 0.014, 0.1], { name: "pin.ball" });
-  put(body, G.bev(s.w, 0.03, 0.06, 0.008), chrome(), [0, p.body + 0.08, s.d / 2 - 0.05], { name: "pin.lockdown" });
-  put(body, G.cyl(0.008, 0.008, 0.08, 8), chrome(), [s.w / 2 - 0.08, p.body * 0.55, s.d / 2 - 0.02], { name: "pin.plunger", rot: [Math.PI / 2, 0, 0] });
-  put(body, G.sphere(0.016, 10, 8), mat(T.knob, { rough: 0.2 }), [s.w / 2 - 0.08, p.body * 0.55, s.d / 2 + 0.03], { name: "pin.knob" });
+  put(body, G.sphere(F.ball, 12, 10), chrome(), [L.rest[0], fieldY + F.ball, L.rest[1]], { name: "pin.ball" });
+  put(body, G.bev(s.w, 0.03, 0.06, 0.008), chrome(), [0, p.body + 0.015, s.d / 2 - 0.05], { name: "pin.lockdown" });
+  const shooter = new THREE.Group();
+  shooter.name = "pin.shooter";
+  shooter.position.set(L.plunger[0], p.body * 0.55, L.plunger[1] - 0.02);
+  put(shooter, G.cyl(0.008, 0.008, F.plunger.rod, 8), chrome(), [0, 0, 0], { name: "pin.plunger", rot: [Math.PI / 2, 0, 0] });
+  put(shooter, G.cyl(0.02, 0.02, 0.01, 14), chrome(), [0, 0, 0.012], { name: "pin.plunger" });
+  put(shooter, G.sphere(0.016, 10, 8), mat(T.knob, { rough: 0.2 }), [0, 0, 0.05], { name: "pin.knob", scale: [1, 1, 1.3] });
+  body.add(shooter);
   g.add(body);
-  for (const sx of [-1, 1]) put(g, G.cyl(0.014, 0.014, 0.02, 10), glow(T.buttons[0], 1.2), [sx * (s.w / 2 + 0.006), p.legs + 0.2, s.d / 2 - 0.12], { name: "glow.flipperbutton", rot: [0, 0, Math.PI / 2] });
+  for (const sx of [-1, 1]) put(g, G.cyl(0.014, 0.014, 0.02, 10), glow(T.buttons[0], 1.2), [sx * (s.w / 2 + 0.006), p.legs + F.button.y, s.d / 2 - F.button.back], { name: "glow.flipperbutton", rot: [0, 0, Math.PI / 2] });
   const boxY = p.legs + 0.06 + p.body + 0.12;
   const backZ = -s.d / 2 + p.boxDepth / 2 + 0.01;
   put(g, G.bev(s.w * 0.92, 0.22, 0.12, 0.01), cab, [0, boxY - 0.11, backZ], { name: "pin.neck" });
@@ -359,6 +454,69 @@ function dartboard(s: Size): THREE.Group {
   return g;
 }
 
+export const GAME_PAD = {
+  scale: 1.35,
+  body: [0.11, 0.026, 0.056] as [number, number, number],
+  grip: { r: 0.016, len: 0.04, x: 0.05, y: -0.008, z: -0.026, tilt: 1.05, splay: 0.22 },
+  stick: { r: 0.0075, h: 0.006, stem: 0.0042 },
+  sticks: [[0.032, 0.012], [-0.017, -0.01]] as [number, number][],
+  dpad: [0.017, -0.01] as [number, number],
+  face: [-0.033, 0.012] as [number, number],
+  key: 0.0042,
+  shoulder: [0.03, 0.008, 0.01] as [number, number, number],
+  seat: { right: 0.27, ahead: 0.1, turn: 0.55, lift: 0.024, tilt: -0.12 },
+  shelf: 0.034,
+};
+
+export function gamePad(tone: string): THREE.Group {
+  const g = new THREE.Group();
+  g.name = "pad";
+  const D = GAME_PAD;
+  g.scale.setScalar(D.scale);
+  const shell = mat(tone, { rough: 0.4 });
+  const dark = black();
+  const [bw, bh, bd] = D.body;
+  put(g, G.rbox(bw, bh, bd, 0.012), shell, [0, 0, 0], { name: "pad.body" });
+  for (const sx of [-1, 1]) put(g, G.capsule(D.grip.r, D.grip.len), shell, [sx * D.grip.x, D.grip.y, D.grip.z], { name: "pad.grip", rot: [D.grip.tilt, 0, -sx * D.grip.splay] });
+  for (const [x, z] of D.sticks) {
+    put(g, G.cyl(D.stick.stem, D.stick.stem, D.stick.h, 10), dark, [x, bh / 2 + D.stick.h / 2, z], { name: "pad.stick" });
+    put(g, G.cyl(D.stick.r, D.stick.r * 0.9, 0.004, 14), dark, [x, bh / 2 + D.stick.h + 0.002, z], { name: "pad.stick" });
+  }
+  put(g, G.box(0.016, 0.003, 0.005), dark, [D.dpad[0], bh / 2 + 0.0015, D.dpad[1]], { name: "pad.dpad" });
+  put(g, G.box(0.005, 0.003, 0.016), dark, [D.dpad[0], bh / 2 + 0.0015, D.dpad[1]], { name: "pad.dpad" });
+  const keys: [number, number][] = [[0, 0.009], [0.009, 0], [-0.009, 0], [0, -0.009]];
+  keys.forEach(([x, z], k) => put(g, G.cyl(D.key, D.key, 0.003, 10), glow(T.buttons[k % T.buttons.length], 0.9), [D.face[0] + x, bh / 2 + 0.0015, D.face[1] + z], { name: "glow.padkey" }));
+  for (const sx of [-1, 1]) put(g, G.rbox(D.shoulder[0], D.shoulder[1], D.shoulder[2], 0.003), dark, [sx * 0.034, bh / 2 - 0.002, bd / 2 + 0.002], { name: "pad.shoulder" });
+  put(g, G.box(0.014, 0.002, 0.005), glow(T.stripe, 1.6), [0, bh / 2 + 0.001, 0.016], { name: "glow.pad" });
+  return g;
+}
+
+export function padRest(p: Placement): Extra[] {
+  const it = p.item;
+  if (!it) return [];
+  const S = GAME_PAD.seat;
+  const heading = Math.atan2(it.pose_look[0] - it.pose[0], it.pose_look[1] - it.pose[1]);
+  const r = rightOf(heading);
+  const f = forwardOf(heading);
+  return [
+    {
+      key: "game_pad",
+      x: it.pose[0] + r.x * S.right + f.x * S.ahead,
+      z: it.pose[1] + r.y * S.right + f.y * S.ahead,
+      yaw: heading + S.turn,
+      build: () => {
+        const holder = new THREE.Group();
+        holder.name = "pad.rest";
+        const pad = gamePad(T.padB);
+        pad.position.y = P.sofa.seat + S.lift * GAME_PAD.scale;
+        pad.rotation.x = S.tilt;
+        holder.add(pad);
+        return holder;
+      },
+    },
+  ];
+}
+
 function mediaWall(s: Size): THREE.Group {
   const g = new THREE.Group();
   const m = P.media;
@@ -370,11 +528,10 @@ function mediaWall(s: Size): THREE.Group {
   put(g, G.bev(0.32, 0.07, 0.24, 0.01), white(), [s.w / 2 - 0.26, m.height + 0.035, 0.02], { name: "media.console" });
   put(g, G.box(0.26, 0.004, 0.004), glow(T.coin, 1.6), [s.w / 2 - 0.26, m.height + 0.04, 0.142], { name: "glow.console" });
   for (let k = 0; k < m.pads; k++) {
-    const pad = new THREE.Group();
-    pad.position.set(-s.w / 2 + 0.22 + k * 0.2, m.height + 0.02, 0.08);
-    pad.rotation.y = 0.2 - k * 0.4;
-    put(pad, G.bev(0.14, 0.03, 0.07, 0.012), mat(k ? T.padB : T.padA, { rough: 0.4 }), [0, 0, 0], { name: "media.pad" });
-    for (const sx of [-1, 1]) put(pad, G.cyl(0.018, 0.022, 0.035, 12), mat(k ? T.padB : T.padA, { rough: 0.4 }), [sx * 0.055, -0.005, 0.03], { name: "media.grip" });
+    const pad = gamePad(k ? T.padB : T.padA);
+    pad.position.set(-s.w / 2 + 0.22 + k * 0.22, m.height + GAME_PAD.shelf * GAME_PAD.scale, 0.08);
+    pad.rotation.set(GAME_PAD.seat.tilt, 0.2 - k * 0.4, 0);
+    pad.name = "media.pad";
     g.add(pad);
   }
   const [tw, th] = m.tv;
@@ -511,7 +668,7 @@ function turned(build: (s: Size) => THREE.Group): (s: Size) => THREE.Group {
 }
 
 export const ITEMS: Record<string, ModelSpec> = {
-  game_console: { build: mediaWall, access: hinged(3) },
+  game_console: { build: mediaWall, access: hinged(3), extras: padRest },
   pool_table: { build: turned(poolTable) },
   ping_pong_table: { build: turned(tennisTable) },
   foosball_table: { build: turned(foosball) },
