@@ -13396,11 +13396,11 @@
    "text": "There is a model for every item kind and every decor name in the layout file.",
    "impl": [
     {
-     "at": "src/items/catalog.ts:19",
+     "at": "src/items/catalog.ts:20",
      "has": "export const ITEM_MODELS"
     },
     {
-     "at": "src/items/catalog.ts:20",
+     "at": "src/items/catalog.ts:21",
      "has": "export const DECOR_MODELS"
     }
    ],
@@ -13417,7 +13417,7 @@
    "text": "Item and decor models are built in code under src/items; there is no assets/models/ folder of model files.",
    "impl": [
     {
-     "at": "src/items/catalog.ts:19",
+     "at": "src/items/catalog.ts:20",
      "has": "export const ITEM_MODELS"
     }
    ],
@@ -13437,7 +13437,7 @@
    "text": "Each model's footprint is within 5 cm of its layout box.",
    "impl": [
     {
-     "at": "src/items/catalog.ts:42",
+     "at": "src/items/catalog.ts:43",
      "has": "export function itemPlacements"
     }
    ],
@@ -13454,7 +13454,7 @@
    "text": "A missing model fails the build.",
    "impl": [
     {
-     "at": "src/items/catalog.ts:30",
+     "at": "src/items/catalog.ts:31",
      "has": "export function itemSpec"
     },
     {
@@ -14509,7 +14509,7 @@
      "has": "fn active"
     },
     {
-     "at": "src/items/catalog.ts:42",
+     "at": "src/items/catalog.ts:43",
      "has": "export function itemPlacements"
     }
    ],
@@ -15554,7 +15554,7 @@
      "has": "pub async fn note_until"
     },
     {
-     "at": "server/src/rules.rs:74",
+     "at": "server/src/rules.rs:75",
      "has": "note_ms:"
     },
     {
