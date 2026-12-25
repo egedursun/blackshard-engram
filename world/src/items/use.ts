@@ -11,8 +11,8 @@ const ON = 0;
 const SIDE = -Math.PI / 2;
 
 export const USE_FACING = {
-  turn: (120 * Math.PI) / 180,
-  aim: (120 * Math.PI) / 180,
+  turn: (95 * Math.PI) / 180,
+  aim: (95 * Math.PI) / 180,
 };
 
 export const USE: Record<string, UseSide | null> = {

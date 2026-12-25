@@ -8,12 +8,19 @@ import { COFFEE, DRINK } from "../../src/anim/kits/salon/kitchen";
 import { SNACK } from "../../src/anim/kits/salon/fridge";
 import { FRUIT } from "../../src/anim/kits/salon/seating";
 import { EAT, READ } from "../../src/anim/kits/salon/multistop";
-import { PLANTS, PUZZLE, STARGAZE } from "../../src/anim/kits/salon/living";
+import { MUSIC, PLANTS, PUZZLE, STARGAZE } from "../../src/anim/kits/salon/living";
+import { TURNTABLE } from "../../src/items/salon";
 import { DESK_SIT } from "../../src/anim/kits/seat";
 import { palmWorld } from "../../src/fx/held";
 import { angleGap } from "../../src/items/place";
 import { copiesOf } from "../../src/anim/spots";
 import { holding, loopAt, part, parts, snap, visible, type Snap } from "./beat";
+
+const MUSIC_AIM = (50 * Math.PI) / 180;
+const MUSIC_PALM = 0.08;
+const MUSIC_TURN = (20 * Math.PI) / 180;
+const MUSIC_BACK = (135 * Math.PI) / 180;
+const MUSIC_STEP = 0.2;
 
 function joint(s: Snap, name: string): THREE.Vector3 {
   const m = (s.af.skeleton as unknown as Record<string, THREE.Matrix4>)[name];
@@ -165,16 +172,24 @@ describe("salon beats (Ek B.1)", () => {
     expect(Math.abs(top(loopAt("puzzle", 0.95)) - top(loopAt("puzzle", 0.02)))).toBeGreaterThan(2);
   });
 
-  it("music switches the player on and dances small in place", () => {
+  it("music switches the player on, then dances small at the turntable with a hand on the record, turned three-quarters to the camera", () => {
     const s = snap("music", loopAt("music", 0.5));
     expect(fxAll(s, "fx.eq").some((b) => visible(b))).toBe(true);
     expect(fxAll(s, "fx.note").some((b) => visible(b, 0.05))).toBe(true);
     const a = snap("music", loopAt("music", 0.1));
     const b = snap("music", loopAt("music", 0.6));
     expect(Math.hypot(a.af.x - b.af.x, a.af.y - b.af.y)).toBeLessThan(0.01);
-    expect(faces(s)).toBe(true);
+    const record = part(s, "turntable.record")!.getWorldPosition(new THREE.Vector3());
+    expect(angleGap(s.af.heading, Math.atan2(record.x - s.af.x, record.z - s.af.y))).toBeLessThan(MUSIC_AIM);
+    const palm = palmWorld(s.af, "L");
+    expect(Math.hypot(palm.x - record.x, palm.z - record.z)).toBeLessThan(TURNTABLE.r + MUSIC_PALM);
+    expect(palm.y - record.y).toBeLessThan(MUSIC.deck.hover + MUSIC_PALM);
+    const head = new THREE.Vector3(0, 0, 1).transformDirection(rootMatrix(s.af.x, s.af.y, s.af.heading, s.af.rootY).multiply(s.af.skeleton.head));
+    const away = angleGap(s.af.heading, CAMERA_HEADING);
+    expect(away).toBeLessThan(MUSIC_BACK);
+    expect(angleGap(Math.atan2(head.x, head.z), CAMERA_HEADING)).toBeLessThan(away - MUSIC_TURN);
     const point = snap("music", 0.8);
-    expect(angleGap(point.af.heading, s.af.heading)).toBeGreaterThan(1);
+    expect(Math.hypot(point.af.x - s.af.x, point.af.y - s.af.y)).toBeGreaterThan(MUSIC_STEP);
   });
 
   it("stargaze puts a hand on the glass, fogs it and draws on it with a finger", () => {

@@ -13701,7 +13701,7 @@
      "has": "\"room\": \"salon\","
     },
     {
-     "at": "src/items/salon.ts:140",
+     "at": "src/items/salon.ts:141",
      "has": "export const KITCHEN_FIXTURES"
     }
    ],
@@ -19122,7 +19122,7 @@
      "has": "\"id\": \"fruit\""
     },
     {
-     "at": "src/anim/kits/salon/seating.ts:400",
+     "at": "src/anim/kits/salon/seating.ts:427",
      "has": "id: \"fruit\","
     }
    ],
@@ -19154,7 +19154,7 @@
      "has": "\"id\": \"lounge\""
     },
     {
-     "at": "src/anim/kits/salon/seating.ts:194",
+     "at": "src/anim/kits/salon/seating.ts:198",
      "has": "id: \"lounge\","
     }
    ],
@@ -19186,7 +19186,7 @@
      "has": "\"id\": \"spin\""
     },
     {
-     "at": "src/anim/kits/salon/seating.ts:259",
+     "at": "src/anim/kits/salon/seating.ts:263",
      "has": "id: \"spin\","
     }
    ],
@@ -19218,7 +19218,7 @@
      "has": "\"id\": \"puzzle\""
     },
     {
-     "at": "src/anim/kits/salon/living.ts:470",
+     "at": "src/anim/kits/salon/living.ts:508",
      "has": "id: \"puzzle\","
     }
    ],
@@ -19250,7 +19250,7 @@
      "has": "\"id\": \"music\""
     },
     {
-     "at": "src/anim/kits/salon/living.ts:129",
+     "at": "src/anim/kits/salon/living.ts:166",
      "has": "id: \"music\","
     }
    ],
@@ -19282,7 +19282,7 @@
      "has": "\"id\": \"stargaze\""
     },
     {
-     "at": "src/anim/kits/salon/living.ts:252",
+     "at": "src/anim/kits/salon/living.ts:290",
      "has": "id: \"stargaze\","
     }
    ],
@@ -19315,7 +19315,7 @@
      "has": "\"id\": \"plants\""
     },
     {
-     "at": "src/anim/kits/salon/living.ts:353",
+     "at": "src/anim/kits/salon/living.ts:391",
      "has": "id: \"plants\","
     }
    ],
@@ -19347,7 +19347,7 @@
      "has": "\"id\": \"handheld\""
     },
     {
-     "at": "src/anim/kits/salon/seating.ts:493",
+     "at": "src/anim/kits/salon/seating.ts:522",
      "has": "id: \"handheld\","
     }
    ],
