@@ -266,6 +266,11 @@ async fn invoke_tool(tools: &crate::tools::Toolbox, name: &str, arguments: &str)
     (texts.join("\n"), is_error, images)
 }
 
+fn turn_client() -> Result<reqwest::Client, String> {
+    static CLIENT: std::sync::LazyLock<Result<reqwest::Client, String>> = std::sync::LazyLock::new(|| reqwest::Client::builder().no_proxy().connect_timeout(Duration::from_secs(crate::rules::LOCAL.api_connect_seconds as u64)).build().map_err(|e| e.to_string()));
+    CLIENT.clone()
+}
+
 pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: impl FnMut(TurnEvent)) -> TurnOutcome {
     let mut outcome = TurnOutcome::default();
     let started = Instant::now();
@@ -305,10 +310,10 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
     let pages_dir = spec.tools.pages_dir();
     let window = spec.model_info.as_ref().and_then(|m| m.context_length).map(|c| (c as usize).saturating_sub(MAX_OUTPUT_TOKENS as usize + 2_000)).unwrap_or(usize::MAX);
     let budget = ((spec.context_tokens as usize).saturating_mul(9) / 10).min(window).max(8_000);
-    let client = match reqwest::Client::builder().no_proxy().connect_timeout(Duration::from_secs(crate::rules::LOCAL.api_connect_seconds as u64)).build() {
+    let client = match turn_client() {
         Ok(c) => c,
         Err(e) => {
-            outcome.error = Some(e.to_string());
+            outcome.error = Some(e);
             return outcome;
         }
     };
