@@ -13,10 +13,11 @@ import type { MoveDef } from "../../src/anim/kits/types";
 import { IN_PLACE } from "../../src/anim/ekb";
 import { bodiesFor, itemsFor, runFor } from "./harness";
 import { pending } from "./pending";
+import { cutSeconds } from "../../src/anim/play";
 import { actorProblems } from "./snap";
 
 const pick = process.env.MOVES ? new Set(process.env.MOVES.split(",")) : null;
-const ENTER_STOPS = Array.from({ length: 9 }, (_, i) => (i + 1) / 10);
+const ENTER_STOPS = [...Array.from({ length: 9 }, (_, i) => (i + 1) / 10), 0.95];
 
 function snapProblems(m: MoveDef, item: string | null, body: "male" | "female", opts: { stop?: number; cut?: boolean; robot?: boolean }): string[] {
   const run = runFor(m, item, { body, loops: 2, ...opts });
@@ -47,6 +48,38 @@ describe("walks on the human and the robot rig: straight, corners, turning back,
         expect(actorProblems(actor, at + 2, at - 0.3)).toEqual([]);
       });
     }
+});
+
+export const FAST = { speeds: [2.5, 3] };
+
+function timed(w: (typeof WALKS)[number], v: number): number {
+  const length = pathOf(w.path).length;
+  return length / v + Math.max(0, w.seconds - length / WALK);
+}
+
+describe("walks the server times at faster walking speeds, on the human and the robot rig", () => {
+  for (const v of FAST.speeds)
+    for (const robot of [false, true])
+      for (const w of WALKS) {
+        it(`${robot ? "robot" : "agent"} walk ${w.name} at ${v} m/s has no snaps or sliding feet, walking on or stopped into a pose`, () => {
+          const seconds = timed(w, v);
+          const actor = new Actor({ robot, start: { x: w.path[0].x, y: w.path[0].y, heading: w.heading } });
+          actor.push({ type: "actor_move", start: 0.3, duration: seconds, path: w.path });
+          expect(actorProblems(actor, 0.3 + seconds + 1)).toEqual([]);
+          const halted = new Actor({ robot, start: { x: w.path[0].x, y: w.path[0].y, heading: w.heading } });
+          halted.push({ type: "actor_move", start: 0.3, duration: seconds, path: w.path });
+          const at = 0.3 + seconds * 0.6;
+          halted.push({ type: "animation_start", start: at, animation: "stopped", item: null });
+          expect(actorProblems(halted, at + 2, at - 0.3)).toEqual([]);
+        });
+        it(`${robot ? "robot" : "agent"} walk ${w.name} squeezed behind a cut think down to ${v} m/s has no snaps or sliding feet`, () => {
+          const cut = cutSeconds(move("think"));
+          const actor = new Actor({ robot, start: { x: w.path[0].x, y: w.path[0].y, heading: w.heading } });
+          actor.push({ type: "animation_start", start: 0.3, animation: "think", item: null });
+          actor.push({ type: "actor_move", start: 0.6, duration: cut + timed(w, v), path: w.path });
+          expect(actorProblems(actor, 0.6 + cut + timed(w, v) + 1)).toEqual([]);
+        });
+      }
 });
 
 export const REPLAN = {

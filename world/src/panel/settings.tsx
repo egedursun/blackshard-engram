@@ -548,6 +548,7 @@ export function SettingsDialog() {
       const prefs = Object.keys(prefsPatch).length ? await c.api.changePreferences(prefsPatch as PreferencesPatch) : person.loaded.prefs;
       const answering = Object.keys(answeringPatch).length ? await c.api.changeAnswering(answeringPatch) : person.loaded.answering;
       if ("body" in settingsPatch) character.apply({ body: settings.body ?? null }, { gender: settings.gender ?? null });
+      if (settings.looks) character.serve(settings.looks);
       sounds.enabled = prefs.sound;
       if (prefs.alerts) c.alerts = { ...prefs.alerts };
       person.setLoaded({ settings, prefs, answering });

@@ -30,6 +30,7 @@ export const LOUNGE = {
   swing: 0.18,
   cutHands: [0.3, 0.6, 0.88] as [number, number, number],
   cutBack: 0.38,
+  cutRaised: 0.7,
 };
 
 export const SPIN = {
@@ -158,10 +159,12 @@ function loungeFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   }
   const k = t / L.exit;
   const back = info.cut ? L.cutBack : 1 - L.sit;
-  const f = k < back ? settleIn(s, seat, 1 - k / back, t) : info.cut ? standUp(stand, seat, (k - back) / (1 - back), t, L.front) : sitDown(stand, seat, 1 - (k - back) / (1 - back), t, L.front);
-  if (!info.cut || info.stopped?.phase === "enter") return f;
+  const early = info.stopped?.phase === "enter";
+  const q0 = early ? Math.min(1, Math.max(0, (info.stopped!.t / L.enter - L.sit) / (1 - L.sit))) : 1;
+  const f = k < back ? settleIn(s, seat, q0 * (1 - k / back), t) : info.cut ? standUp(stand, seat, (k - back) / (1 - back), t, L.front) : sitDown(stand, seat, 1 - (k - back) / (1 - back), t, L.front);
+  if (!info.cut || q0 < L.cutRaised) return f;
   const rest = restHands(f);
-  const lie = loungePose(s, 0);
+  const lie = early ? settleIn(s, seat, q0, 0) : loungePose(s, 0);
   const [h0, h1, h2] = L.cutHands;
   for (const side of ["L", "R"] as const) {
     if (k >= h2) continue;
