@@ -425,7 +425,7 @@ fn the_association_note_says_its_crumbs_are_for_content_not_style() {
 
 #[test]
 fn engrave_chooses_rol_and_yakinlik_from_the_relationship_not_the_style() {
-    assert!(t_in(Lang::Tr, "ai.engrave.sort.task").contains("Rolü ve yakınlığı ilişki bilgisinden seç (İlişki alanı, kart, anlatılanlar), mesajların üslubundan değil."));
+    assert!(t_in(Lang::Tr, "ai.engrave.sort.task").contains("Rolü ve yakınlığı ilişki bilgisinden seç (İlişki alanı, kart, aktarılanlar), mesajların üslubundan değil."));
     assert!(t_in(Lang::En, "ai.engrave.sort.task").contains("Choose the role and closeness from what is known about the relationship (the Relation field, the card, what has been told), not from the style of the messages."));
 }
 

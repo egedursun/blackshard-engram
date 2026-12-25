@@ -22,7 +22,7 @@ pub fn spec(args: &Value) -> Result<Value, String> {
     match (command, url) {
         (Some(command), None) => Ok(json!({ "command": command })),
         (None, Some(url)) if url.starts_with("ws://") || url.starts_with("wss://") => Ok(json!({ "url": url })),
-        (None, Some(_)) => Err("url must be a WebSocket address starting with ws:// or wss://.".into()),
+        (None, Some(_)) => Err("url is a WebSocket address starting with ws:// or wss://.".into()),
         _ => Err("A watch needs exactly one of command (a shell command or script whose every output line is an event) or url (a WebSocket address whose every message is an event).".into()),
     }
 }
