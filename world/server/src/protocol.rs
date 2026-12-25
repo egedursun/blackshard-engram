@@ -540,6 +540,48 @@ pub struct Snapshot {
     pub activity: Option<Box<ActivityView>>,
     pub chat: ChatState,
     pub limits: Limits,
+    pub calendar: CalendarView,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum Season {
+    Winter,
+    Spring,
+    Summer,
+    Autumn,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum DayPart {
+    Morning,
+    Noon,
+    Evening,
+    Night,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, TS)]
+pub struct SeasonMix {
+    pub winter: f64,
+    pub spring: f64,
+    pub summer: f64,
+    pub autumn: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct CalendarView {
+    pub date: String,
+    pub time: String,
+    pub weekday: u8,
+    pub zone: String,
+    pub offset_minutes: i32,
+    pub season: Season,
+    pub part: DayPart,
+    pub mix: SeasonMix,
+    pub daylight: f64,
+    pub dusk: f64,
+    pub day_fraction: f64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, TS)]
@@ -726,6 +768,7 @@ pub enum ServerEvent {
     Step(ActivityRecord),
     Progress(crate::progress::ProgressView),
     Collective(CollectiveChanged),
+    Calendar(CalendarView),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
