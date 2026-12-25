@@ -481,7 +481,7 @@
      "has": "fn envelope"
     },
     {
-     "at": "server/src/body.rs:1727",
+     "at": "server/src/body.rs:1729",
      "has": "pub fn actor_position"
     }
    ],
@@ -2507,7 +2507,7 @@
    "text": "If the screen hides mid-walk, the held call is released at once.",
    "impl": [
     {
-     "at": "server/src/body.rs:1680",
+     "at": "server/src/body.rs:1682",
      "has": "pub fn body_visibility"
     },
     {
@@ -3227,7 +3227,7 @@
    "text": "The answer text appears only after the last tool move's first turn ends.",
    "impl": [
     {
-     "at": "server/src/body.rs:1705",
+     "at": "server/src/body.rs:1707",
      "has": "pub async fn settle"
     },
     {
@@ -3273,7 +3273,7 @@
    "text": "On a denied tool the character shrugs and steps back from the item.",
    "impl": [
     {
-     "at": "server/src/body.rs:1612",
+     "at": "server/src/body.rs:1614",
      "has": "pub fn body_shrug"
     },
     {
@@ -9409,7 +9409,7 @@
      "has": "let Some"
     },
     {
-     "at": "server/src/body.rs:1626",
+     "at": "server/src/body.rs:1628",
      "has": "pub fn body_reach"
     },
     {
@@ -14523,7 +14523,7 @@
    "text": "Search memory, look at a person, search again walks about 4 s in total.",
    "impl": [
     {
-     "at": "server/src/body.rs:1809",
+     "at": "server/src/body.rs:1811",
      "has": "pub fn walk_ms"
     }
    ],
@@ -14540,7 +14540,7 @@
    "text": "Open a received document, read it, search memory, write on the board walks about 37 s.",
    "impl": [
     {
-     "at": "server/src/body.rs:1809",
+     "at": "server/src/body.rs:1811",
      "has": "pub fn walk_ms"
     }
    ],
@@ -14557,7 +14557,7 @@
    "text": "Going between memory and the web, then writing walks about 25 s.",
    "impl": [
     {
-     "at": "server/src/body.rs:1809",
+     "at": "server/src/body.rs:1811",
      "has": "pub fn walk_ms"
     }
    ],
@@ -15692,7 +15692,7 @@
    "text": "A once-a-minute sweep frees copies owned by no living job.",
    "impl": [
     {
-     "at": "server/src/body.rs:1749",
+     "at": "server/src/body.rs:1751",
      "has": "pub fn body_sweep"
     },
     {
@@ -16296,11 +16296,11 @@
    "text": "Hidden screen: 20 tools held under 1 s total; the three 16.2 example jobs within 10%; all stand points connected; no box overlaps; no path closer than 0.3 m.",
    "impl": [
     {
-     "at": "server/src/body.rs:1680",
+     "at": "server/src/body.rs:1682",
      "has": "pub fn body_visibility"
     },
     {
-     "at": "server/src/body.rs:1809",
+     "at": "server/src/body.rs:1811",
      "has": "pub fn walk_ms"
     },
     {
@@ -17029,7 +17029,7 @@
      "has": "pub server_time: i64,"
     },
     {
-     "at": "server/src/body.rs:1727",
+     "at": "server/src/body.rs:1729",
      "has": "pub fn actor_position"
     },
     {
