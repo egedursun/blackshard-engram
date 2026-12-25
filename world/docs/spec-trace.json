@@ -18,7 +18,7 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "src/main.ts:376",
+     "at": "src/main.ts:379",
      "has": "if (live && world) {"
     },
     {
@@ -575,7 +575,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:376",
+     "at": "src/main.ts:379",
      "has": "if (live && world) {"
     },
     {
@@ -1849,7 +1849,7 @@
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
-     "at": "src/main.ts:376",
+     "at": "src/main.ts:379",
      "has": "if (live && world) {"
     }
    ],
@@ -2890,7 +2890,7 @@
      "has": "export class Feed"
     },
     {
-     "at": "src/main.ts:443",
+     "at": "src/main.ts:446",
      "has": "const state"
     },
     {
@@ -2898,7 +2898,7 @@
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
-     "at": "src/main.ts:376",
+     "at": "src/main.ts:379",
      "has": "if (live && world) {"
     }
    ],
@@ -3845,7 +3845,7 @@
      "has": "lights("
     },
     {
-     "at": "src/main.ts:378",
+     "at": "src/main.ts:381",
      "has": "board?.update(live.lights());"
     }
    ],
@@ -13155,7 +13155,7 @@
    "text": "The camera follows the character.",
    "impl": [
     {
-     "at": "src/main.ts:469",
+     "at": "src/main.ts:472",
      "has": "if (controls.follow) {"
     },
     {
@@ -13163,7 +13163,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:389",
+     "at": "src/main.ts:392",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -13228,7 +13228,7 @@
      "has": "export const FOLLOW_WIDTH"
     },
     {
-     "at": "src/main.ts:251",
+     "at": "src/main.ts:254",
      "has": "const houseView"
     }
    ],
@@ -13486,7 +13486,7 @@
    "text": "Target is 60 fps on a mid-range laptop.",
    "impl": [
     {
-     "at": "src/main.ts:509",
+     "at": "src/main.ts:512",
      "has": "const hook"
     }
    ],
@@ -13520,7 +13520,7 @@
    "text": "With the OS 'reduce motion' setting on, teleport mode is used.",
    "impl": [
     {
-     "at": "src/main.ts:79",
+     "at": "src/main.ts:80",
      "has": "const media"
     },
     {
@@ -13536,7 +13536,7 @@
      "has": "export async function honourMotion"
     },
     {
-     "at": "src/main.ts:224",
+     "at": "src/main.ts:227",
      "has": "const motion"
     }
    ],
@@ -14277,7 +14277,7 @@
      "has": "update("
     },
     {
-     "at": "src/main.ts:382",
+     "at": "src/main.ts:385",
      "has": "building.update("
     }
    ],
@@ -14476,7 +14476,7 @@
    "text": "Items between the camera and the character turn translucent.",
    "impl": [
     {
-     "at": "src/main.ts:345",
+     "at": "src/main.ts:348",
      "has": "const live"
     },
     {
@@ -14484,7 +14484,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:384",
+     "at": "src/main.ts:387",
      "has": "if (lead) updateGhosts(lead.x, lead.y,"
     }
    ],
@@ -14778,7 +14778,7 @@
    "text": "Space is seen through the windows. The day/night part is superseded by MEVSIM.md (25 Dec 2026): the light follows the server calendar.",
    "impl": [
     {
-     "at": "src/scene/space.ts:38",
+     "at": "src/scene/space.ts:41",
      "has": "export function skyAngle"
     }
    ],
@@ -17427,7 +17427,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:389",
+     "at": "src/main.ts:392",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -17818,7 +17818,7 @@
      "has": "pub fn quick"
     },
     {
-     "at": "src/main.ts:376",
+     "at": "src/main.ts:379",
      "has": "if (live && world) {"
     }
    ],
