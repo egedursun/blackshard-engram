@@ -20,3 +20,13 @@ export const AMBIENT = {
   duck: 0.25,
   releaseMs: 250,
 };
+
+export const PLAYER = {
+  item: "music_player",
+  activity: "music",
+  fadeInSeconds: 1.5,
+  fadeOutSeconds: 2.5,
+  releaseMs: 250,
+  busy: ["thinking", "talking", "approval"] as const,
+  busyGroup: "tool",
+};
