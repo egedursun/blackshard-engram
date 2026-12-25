@@ -1,0 +1,628 @@
+{
+ "channels": [
+  {
+   "id": "haber",
+   "number": 1,
+   "name": {
+    "tr": "Haber",
+    "en": "News"
+   },
+   "programs": [
+    {
+     "id": "ana_haber",
+     "name": {
+      "tr": "Ana Haber",
+      "en": "Evening News",
+      "acc": "Ana Haber'i"
+     }
+    },
+    {
+     "id": "gun_ortasi",
+     "name": {
+      "tr": "Gün Ortası Bülteni",
+      "en": "Midday Bulletin",
+      "acc": "Gün Ortası Bülteni'ni"
+     }
+    }
+   ],
+   "on": {
+    "tr": "haber kanalında",
+    "en": "the news channel"
+   }
+  },
+  {
+   "id": "film",
+   "number": 2,
+   "name": {
+    "tr": "Film",
+    "en": "Movies"
+   },
+   "programs": [
+    {
+     "id": "yildiz_kacagi",
+     "name": {
+      "tr": "Yıldız Kaçağı",
+      "en": "Star Runaway",
+      "acc": "Yıldız Kaçağı'nı"
+     }
+    },
+    {
+     "id": "kayip_robot",
+     "name": {
+      "tr": "Kayıp Robot",
+      "en": "The Lost Robot",
+      "acc": "Kayıp Robot'u"
+     }
+    },
+    {
+     "id": "gece_treni",
+     "name": {
+      "tr": "Gece Treni",
+      "en": "Night Train",
+      "acc": "Gece Treni'ni"
+     }
+    }
+   ],
+   "on": {
+    "tr": "film kanalında",
+    "en": "the movie channel"
+   }
+  },
+  {
+   "id": "dizi",
+   "number": 3,
+   "name": {
+    "tr": "Dizi",
+    "en": "Series"
+   },
+   "programs": [
+    {
+     "id": "ada_evi",
+     "name": {
+      "tr": "Ada Evi",
+      "en": "Island House",
+      "acc": "Ada Evi'ni"
+     }
+    },
+    {
+     "id": "komsular",
+     "name": {
+      "tr": "Komşular",
+      "en": "The Neighbours",
+      "acc": "Komşular'ı"
+     }
+    }
+   ],
+   "on": {
+    "tr": "dizi kanalında",
+    "en": "the series channel"
+   }
+  },
+  {
+   "id": "belgesel",
+   "number": 4,
+   "name": {
+    "tr": "Belgesel",
+    "en": "Documentary"
+   },
+   "programs": [
+    {
+     "id": "okyanus_derinlikleri",
+     "name": {
+      "tr": "Okyanus Derinlikleri",
+      "en": "Ocean Depths",
+      "acc": "Okyanus Derinlikleri'ni"
+     }
+    },
+    {
+     "id": "daglarin_sessizligi",
+     "name": {
+      "tr": "Dağların Sessizliği",
+      "en": "Silent Mountains",
+      "acc": "Dağların Sessizliği'ni"
+     }
+    },
+    {
+     "id": "kuslarin_gocu",
+     "name": {
+      "tr": "Kuşların Göçü",
+      "en": "Bird Migration",
+      "acc": "Kuşların Göçü'nü"
+     }
+    }
+   ],
+   "on": {
+    "tr": "belgesel kanalında",
+    "en": "the documentary channel"
+   }
+  },
+  {
+   "id": "spor",
+   "number": 5,
+   "name": {
+    "tr": "Spor",
+    "en": "Sports"
+   },
+   "programs": [
+    {
+     "id": "mac_gunu",
+     "name": {
+      "tr": "Maç Günü",
+      "en": "Match Day",
+      "acc": "Maç Günü'nü"
+     }
+    },
+    {
+     "id": "basket_gecesi",
+     "name": {
+      "tr": "Basket Gecesi",
+      "en": "Basketball Night",
+      "acc": "Basket Gecesi'ni"
+     }
+    },
+    {
+     "id": "bisiklet_turu",
+     "name": {
+      "tr": "Bisiklet Turu",
+      "en": "Cycling Tour",
+      "acc": "Bisiklet Turu'nu"
+     }
+    }
+   ],
+   "on": {
+    "tr": "spor kanalında",
+    "en": "the sports channel"
+   }
+  },
+  {
+   "id": "cizgi_film",
+   "number": 6,
+   "name": {
+    "tr": "Çizgi Film",
+    "en": "Cartoons"
+   },
+   "programs": [
+    {
+     "id": "kup_kedi",
+     "name": {
+      "tr": "Küp Kedi",
+      "en": "Cube Cat",
+      "acc": "Küp Kedi'yi"
+     }
+    },
+    {
+     "id": "zipzip_tavsan",
+     "name": {
+      "tr": "Zıp Zıp Tavşan",
+      "en": "Hoppy Rabbit",
+      "acc": "Zıp Zıp Tavşan'ı"
+     }
+    }
+   ],
+   "on": {
+    "tr": "çizgi film kanalında",
+    "en": "the cartoon channel"
+   }
+  },
+  {
+   "id": "muzik",
+   "number": 7,
+   "name": {
+    "tr": "Müzik",
+    "en": "Music"
+   },
+   "programs": [
+    {
+     "id": "canli_sahne",
+     "name": {
+      "tr": "Canlı Sahne",
+      "en": "Live Stage",
+      "acc": "Canlı Sahne'yi"
+     }
+    },
+    {
+     "id": "ritim_listesi",
+     "name": {
+      "tr": "Ritim Listesi",
+      "en": "Rhythm Chart",
+      "acc": "Ritim Listesi'ni"
+     }
+    }
+   ],
+   "on": {
+    "tr": "müzik kanalında",
+    "en": "the music channel"
+   }
+  },
+  {
+   "id": "yemek",
+   "number": 8,
+   "name": {
+    "tr": "Yemek",
+    "en": "Cooking"
+   },
+   "programs": [
+    {
+     "id": "mutfakta_bir_gun",
+     "name": {
+      "tr": "Mutfakta Bir Gün",
+      "en": "A Day in the Kitchen",
+      "acc": "Mutfakta Bir Gün'ü"
+     }
+    },
+    {
+     "id": "pasta_atolyesi",
+     "name": {
+      "tr": "Pasta Atölyesi",
+      "en": "Cake Workshop",
+      "acc": "Pasta Atölyesi'ni"
+     }
+    }
+   ],
+   "on": {
+    "tr": "yemek kanalında",
+    "en": "the cooking channel"
+   }
+  },
+  {
+   "id": "gezi",
+   "number": 9,
+   "name": {
+    "tr": "Gezi",
+    "en": "Travel"
+   },
+   "programs": [
+    {
+     "id": "yol_hikayeleri",
+     "name": {
+      "tr": "Yol Hikâyeleri",
+      "en": "Road Stories",
+      "acc": "Yol Hikâyeleri'ni"
+     }
+    },
+    {
+     "id": "liman_kentleri",
+     "name": {
+      "tr": "Liman Kentleri",
+      "en": "Harbour Towns",
+      "acc": "Liman Kentleri'ni"
+     }
+    }
+   ],
+   "on": {
+    "tr": "gezi kanalında",
+    "en": "the travel channel"
+   }
+  },
+  {
+   "id": "doga",
+   "number": 10,
+   "name": {
+    "tr": "Doğa",
+    "en": "Nature"
+   },
+   "programs": [
+    {
+     "id": "orman_sabahi",
+     "name": {
+      "tr": "Orman Sabahı",
+      "en": "Forest Morning",
+      "acc": "Orman Sabahı'nı"
+     }
+    },
+    {
+     "id": "savan",
+     "name": {
+      "tr": "Savan",
+      "en": "The Savanna",
+      "acc": "Savan'ı"
+     }
+    }
+   ],
+   "on": {
+    "tr": "doğa kanalında",
+    "en": "the nature channel"
+   }
+  },
+  {
+   "id": "bilim",
+   "number": 11,
+   "name": {
+    "tr": "Bilim",
+    "en": "Science"
+   },
+   "programs": [
+    {
+     "id": "gezegenler",
+     "name": {
+      "tr": "Gezegenler",
+      "en": "The Planets",
+      "acc": "Gezegenler'i"
+     }
+    },
+    {
+     "id": "atomun_icinde",
+     "name": {
+      "tr": "Atomun İçinde",
+      "en": "Inside the Atom",
+      "acc": "Atomun İçinde'yi"
+     }
+    }
+   ],
+   "on": {
+    "tr": "bilim kanalında",
+    "en": "the science channel"
+   }
+  },
+  {
+   "id": "tarih",
+   "number": 12,
+   "name": {
+    "tr": "Tarih",
+    "en": "History"
+   },
+   "programs": [
+    {
+     "id": "antik_kentler",
+     "name": {
+      "tr": "Antik Kentler",
+      "en": "Ancient Cities",
+      "acc": "Antik Kentler'i"
+     }
+    },
+    {
+     "id": "piramitlerin_sirri",
+     "name": {
+      "tr": "Piramitlerin Sırrı",
+      "en": "Secret of the Pyramids",
+      "acc": "Piramitlerin Sırrı'nı"
+     }
+    }
+   ],
+   "on": {
+    "tr": "tarih kanalında",
+    "en": "the history channel"
+   }
+  },
+  {
+   "id": "yarisma",
+   "number": 13,
+   "name": {
+    "tr": "Yarışma",
+    "en": "Quiz Show"
+   },
+   "programs": [
+    {
+     "id": "bil_bakalim",
+     "name": {
+      "tr": "Bil Bakalım",
+      "en": "Guess What",
+      "acc": "Bil Bakalım'ı"
+     }
+    },
+    {
+     "id": "buyuk_cark",
+     "name": {
+      "tr": "Büyük Çark",
+      "en": "The Big Wheel",
+      "acc": "Büyük Çark'ı"
+     }
+    }
+   ],
+   "on": {
+    "tr": "yarışma kanalında",
+    "en": "the quiz channel"
+   }
+  },
+  {
+   "id": "talk_show",
+   "number": 14,
+   "name": {
+    "tr": "Talk Show",
+    "en": "Talk Show"
+   },
+   "programs": [
+    {
+     "id": "gece_sohbeti",
+     "name": {
+      "tr": "Gece Sohbeti",
+      "en": "Late Night Talk",
+      "acc": "Gece Sohbeti'ni"
+     }
+    },
+    {
+     "id": "sabah_kahvesi",
+     "name": {
+      "tr": "Sabah Kahvesi",
+      "en": "Morning Coffee",
+      "acc": "Sabah Kahvesi'ni"
+     }
+    }
+   ],
+   "on": {
+    "tr": "talk show kanalında",
+    "en": "the talk show channel"
+   }
+  },
+  {
+   "id": "komedi",
+   "number": 15,
+   "name": {
+    "tr": "Komedi",
+    "en": "Comedy"
+   },
+   "programs": [
+    {
+     "id": "kahkaha_sahnesi",
+     "name": {
+      "tr": "Kahkaha Sahnesi",
+      "en": "Laugh Stage",
+      "acc": "Kahkaha Sahnesi'ni"
+     }
+    },
+    {
+     "id": "saskin_asci",
+     "name": {
+      "tr": "Şaşkın Aşçı",
+      "en": "The Clumsy Chef",
+      "acc": "Şaşkın Aşçı'yı"
+     }
+    }
+   ],
+   "on": {
+    "tr": "komedi kanalında",
+    "en": "the comedy channel"
+   }
+  },
+  {
+   "id": "reality",
+   "number": 16,
+   "name": {
+    "tr": "Reality",
+    "en": "Reality"
+   },
+   "programs": [
+    {
+     "id": "ada_yasami",
+     "name": {
+      "tr": "Ada Yaşamı",
+      "en": "Island Life",
+      "acc": "Ada Yaşamı'nı"
+     }
+    },
+    {
+     "id": "ev_yenileme",
+     "name": {
+      "tr": "Ev Yenileme",
+      "en": "Home Makeover",
+      "acc": "Ev Yenileme'yi"
+     }
+    }
+   ],
+   "on": {
+    "tr": "reality kanalında",
+    "en": "the reality channel"
+   }
+  },
+  {
+   "id": "hava_durumu",
+   "number": 17,
+   "name": {
+    "tr": "Hava Durumu",
+    "en": "Weather"
+   },
+   "programs": [
+    {
+     "id": "gezegen_havasi",
+     "name": {
+      "tr": "Gezegen Havası",
+      "en": "Planet Weather",
+      "acc": "Gezegen Havası'nı"
+     }
+    },
+    {
+     "id": "haftalik_tahmin",
+     "name": {
+      "tr": "Haftalık Tahmin",
+      "en": "Weekly Forecast",
+      "acc": "Haftalık Tahmin'i"
+     }
+    }
+   ],
+   "on": {
+    "tr": "hava durumu kanalında",
+    "en": "the weather channel"
+   }
+  }
+ ],
+ "weather": {
+  "regions": [
+   {
+    "tr": "Kuzey Kıta",
+    "en": "North Land",
+    "base": -2,
+    "spread": 8,
+    "kinds": [
+     "snow",
+     "snow",
+     "cloud",
+     "wind",
+     "sun"
+    ]
+   },
+   {
+    "tr": "Batı Denizi",
+    "en": "West Sea",
+    "base": 12,
+    "spread": 6,
+    "kinds": [
+     "rain",
+     "rain",
+     "cloud",
+     "storm",
+     "sun"
+    ]
+   },
+   {
+    "tr": "Ekvator",
+    "en": "Equator",
+    "base": 29,
+    "spread": 4,
+    "kinds": [
+     "sun",
+     "sun",
+     "sun",
+     "cloud",
+     "storm"
+    ]
+   },
+   {
+    "tr": "Doğu Kıta",
+    "en": "East Land",
+    "base": 18,
+    "spread": 7,
+    "kinds": [
+     "sun",
+     "cloud",
+     "cloud",
+     "wind",
+     "rain"
+    ]
+   },
+   {
+    "tr": "Güney Adaları",
+    "en": "South Isles",
+    "base": 23,
+    "spread": 5,
+    "kinds": [
+     "sun",
+     "rain",
+     "storm",
+     "cloud",
+     "sun"
+    ]
+   }
+  ],
+  "days": {
+   "tr": [
+    "Pzt",
+    "Sal",
+    "Çar",
+    "Per",
+    "Cum",
+    "Cmt",
+    "Paz"
+   ],
+   "en": [
+    "Mon",
+    "Tue",
+    "Wed",
+    "Thu",
+    "Fri",
+    "Sat",
+    "Sun"
+   ]
+  },
+  "week": 2
+ }
+}
