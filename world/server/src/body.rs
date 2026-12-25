@@ -1275,6 +1275,9 @@ pub struct Asked {
     pub robot: Option<String>,
     pub approval_id: Option<String>,
     pub suggestion: Option<String>,
+    pub scope: Option<crate::protocol::ApprovalScope>,
+    pub cwd: Option<String>,
+    pub lang: crate::text::Lang,
 }
 
 impl App {
@@ -1459,6 +1462,9 @@ impl App {
                 robot: asked.robot.clone(),
                 approval_id: asked.approval_id.clone(),
                 suggestion: asked.suggestion.clone(),
+                scope: asked.scope,
+                cwd: asked.cwd.clone(),
+                lang: asked.lang,
             };
             if state == ApprovalState::Waiting {
                 st.approvals.insert(key, view.clone());
