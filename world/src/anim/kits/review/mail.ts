@@ -17,7 +17,7 @@ export const MAIL_MOVES = {
   near: { inward: 0.119, side: 0.061 },
   tube: { inward: 0.407, side: -0.311 },
   search: { loop: 3.4, bow: 0.3, strokes: 3, run: [0.2, 1.9] as const, rise: [2.15, 2.7] as const, back: [2.62, 3.2] as const, hold: 3.0, twist: 0.75 },
-  list: { loop: 3.8, per: 0.8, lean: 1.5, order: [1, 3, 0, 2], sink: [3.2, 3.7] as const, lift: 0.12 },
+  list: { loop: 3.8, per: 0.8, lean: 1.5, order: [1, 3, 0, 2], sink: [3.2, 3.7] as const, lift: 0.12, elbow: [0.8, -0.7, -0.2] as [number, number, number] },
   read: { loop: 3.9, lean: 0.7 },
   send: { loop: 3.4, lean: 0.8, fall: [0.1, 1.1] as const },
   ages: ["#22d3ee", "#34d399", "#c4b5fd", "#8b6cff"],
@@ -198,7 +198,7 @@ function listWork(ctx: Ctx, f: Frame, t: number): Frame {
   const s = spotOf(ctx);
   lean(f, MAIL_MOVES.list.lean);
   const P = listPlan(s, t);
-  f.hands.L = { p: P.hand, w: 1, elbow: [0.8, -0.7, -0.2], wrist: [0.5, 0, 0] };
+  f.hands.L = { p: P.hand, w: 1, elbow: MAIL_MOVES.list.elbow, wrist: [0.5, 0, 0] };
   f.hands.R = { p: body(f, [-0.18, 0.9, 0.12]), w: 1, elbow: [-0.6, -1, -0.3] };
   f.look = { p: P.carry ? P.carry.at : lerp3(slotWorld(s, 1, HOLE_Y), slotWorld(s, 6, HOLE_Y), 0.5), w: 0.8 };
   return f;

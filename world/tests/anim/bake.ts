@@ -469,10 +469,10 @@ function swingFor(ctx: Ctx, i: number, p: Params, v: Variant, steps: number[], p
 
 function bakeDrapes(m: MoveDef, ctx: Ctx, P: Params[], log: (s: string) => void): void {
   swingDrapes(m, ctx, P, log);
-  limitDrapes(m, ctx, P, log);
+  limitDrapes(m, ctx, P);
 }
 
-function limitDrapes(m: MoveDef, ctx: Ctx, P: Params[], log: (s: string) => void): void {
+function limitDrapes(m: MoveDef, ctx: Ctx, P: Params[]): void {
   const n = P.length;
   const step = (m.loop / n) * FOLD.rate + 1e-9;
   const looks = drapeLooks(ctx.body, ctx.build);
@@ -514,7 +514,6 @@ function limitDrapes(m: MoveDef, ctx: Ctx, P: Params[], log: (s: string) => void
         return best + C[i][g];
       }));
     });
-    const kept = P.map((p) => p.drape[v.key]);
     let g = D[n - 1].indexOf(Math.min(...D[n - 1]));
     for (let k = n - 1; k >= 0; k--) {
       const i = order[k];
@@ -523,12 +522,7 @@ function limitDrapes(m: MoveDef, ctx: Ctx, P: Params[], log: (s: string) => void
       if (k) g = B[k][g];
     }
     const left = order.filter((i) => C[i][values.indexOf(P[i].drape[v.key] ?? 0)] > SOLVE.mag * Math.abs(P[i].drape[v.key] ?? 0) + 1e-9);
-    if (!left.length) continue;
-    P.forEach((p, i) => {
-      if (kept[i] === undefined) delete p.drape[v.key];
-      else p.drape[v.key] = kept[i]!;
-    });
-    log(`${m.id} ${ctx.body}:${ctx.build} ${v.key} kept unlimited, ${left.length} samples need it`);
+    if (left.length) throw new Error(`${m.id} ${ctx.body}:${ctx.build} ${v.key}: ${left.length} samples cannot meet FOLD.rate`);
   }
 }
 
