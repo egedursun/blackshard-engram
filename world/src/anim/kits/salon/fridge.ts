@@ -19,6 +19,7 @@ export const SNACK = {
   exit: 0.9,
   step: 0.13,
   slide: 0.6,
+  shut: [0.45, 1] as [number, number],
   shift: 0.1,
   approach: { out: 0.2, up: 0.1 },
   edge: 0.01,
@@ -172,7 +173,7 @@ export function fridgeFx(live: Live) {
     const variant = fromFridge(st.move);
     const active = st.move === "snack" || variant;
     let slide = active ? doorSlide(st.phase, st.t) : 0;
-    if (active && st.phase === "exit" && st.stopped?.phase === "enter") slide = doorSlide("enter", st.stopped.t) * (1 - sm(st.k, 0, 0.8));
+    if (active && st.phase === "exit" && st.stopped?.phase === "enter") slide = doorSlide("enter", st.stopped.t) * (1 - sm(st.k, SNACK.shut[0], SNACK.shut[1]));
     if (door) door.position.x = base + slide;
     const o = !active ? 1 : variant ? 0 : st.phase === "enter" ? 1 - fadeIn(st.t, SNACK.t.take[1]) : 0;
     if (snackMesh) show(snackMesh, o > 0.01, o);
