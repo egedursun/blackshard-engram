@@ -1,4 +1,4 @@
-import type { ActorFrame } from "../anim/actor";
+import type { Actor, ActorFrame } from "../anim/actor";
 import { FEED } from "../anim/feed";
 import { CAPSULE } from "../fx/capsule";
 import type { LiveState } from "./state";
@@ -11,7 +11,30 @@ export type Scene = {
   docks: Record<string, { robots: string[]; light: string }>;
   capsules: { color: "blue" | "green"; from: string; to: string }[];
   closed: boolean;
+  passed: Record<string, PassedActor[]>;
 };
+
+export type PassedActor = { x: number; y: number; animation: string | null };
+
+export const PASSED_STEP = 0.05;
+export const PASSED_SPAN = 10;
+export const PASSED_STEPS = 12;
+
+export function passedBetween(actors: Iterable<[string, Actor]>, from: number, to: number): Record<string, PassedActor[]> {
+  const out: Record<string, PassedActor[]> = {};
+  for (const [name, actor] of actors) {
+    if (name.startsWith(FEED.residentPrefix)) continue;
+    const seen: PassedActor[] = [];
+    const start = Math.max(from, to - PASSED_SPAN);
+    const step = Math.max(PASSED_STEP, (to - start) / PASSED_STEPS);
+    for (let t = start + step; t < to; t += step) {
+      const f = actor.at(t);
+      seen.push({ x: f.x, y: f.y, animation: animationOf(f) });
+    }
+    if (seen.length) out[name] = seen;
+  }
+  return out;
+}
 
 export function animationOf(f: ActorFrame): string | null {
   if (f.phase === "walking") return "walk";
@@ -19,7 +42,7 @@ export function animationOf(f: ActorFrame): string | null {
   return f.move;
 }
 
-export function sceneOf(live: LiveState, frames: Map<string, ActorFrame>, t: number): Scene {
+export function sceneOf(live: LiveState, frames: Map<string, ActorFrame>, t: number, passed: Record<string, PassedActor[]> = {}, since = t): Scene {
   const actors: Scene["actors"] = {};
   for (const [name, f] of frames) {
     if (name.startsWith(FEED.residentPrefix)) continue;
@@ -40,6 +63,6 @@ export function sceneOf(live: LiveState, frames: Map<string, ActorFrame>, t: num
     const home = live.feed.residentOf(id);
     docks[id] = { robots: home && !home.startsWith(FEED.residentPrefix) && !d.robots.includes(home) ? [...d.robots, home] : [...d.robots], light: d.light };
   }
-  const capsules = live.feed.flights.filter((f) => t >= f.start && t <= f.start + f.duration + CAPSULE.open).map((f) => ({ color: f.color, from: f.from, to: f.to }));
-  return { actors, items, docks, capsules, closed: live.world?.open === false };
+  const capsules = live.feed.flights.filter((f) => t >= f.start && Math.min(since, t) <= f.start + f.duration + CAPSULE.open).map((f) => ({ color: f.color, from: f.from, to: f.to }));
+  return { actors, items, docks, capsules, closed: live.world?.open === false, passed };
 }

@@ -131,8 +131,14 @@ export type Scene = {
   docks: Record<string, { robots: string[]; light: string }>;
   capsules: { color: "blue" | "green"; from: string; to: string }[];
   closed: boolean;
+  passed?: Record<string, SceneActor[]>;
 };
 export type Sample = { at: number; scene: Scene | null };
+
+export function played(s: Sample, actor: string): SceneActor[] {
+  const drawn = s.scene?.actors[actor];
+  return [...(s.scene?.passed?.[actor] ?? []), ...(drawn ? [drawn] : [])];
+}
 
 export class Recorder {
   samples: Sample[] = [];

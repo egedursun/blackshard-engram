@@ -1,7 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 import { DETAIL_MIN } from "../src/ui/master-detail";
-import { Control, NOTIFY_SHIM, Recorder, clipped, copies, feed, info, lastSeq, near, of, setHidden, stands, type Info, type Log } from "./world";
+import { Control, NOTIFY_SHIM, Recorder, clipped, copies, feed, info, lastSeq, near, of, played, setHidden, stands, type Info, type Log } from "./world";
 
 
 test.describe.configure({ mode: "serial" });
@@ -193,10 +193,11 @@ test("the agent turns to the camera and talks while the answer is written, even 
 
 test("the 3D agent walks to the orb cabinet copy, then to the hacker station, playing the tool animations", () => {
   const samples = recorder.between(marks.chat, marks.chatEnd);
-  const at = (kind: string) => samples.findIndex((s) => near(s.scene?.actors.agent, stands(kind), 0.3));
+  const seen = samples.flatMap((s) => played(s, "agent"));
+  const at = (kind: string) => seen.findIndex((a) => near(a, stands(kind), 0.3));
   expect(at("orb_cabinet")).toBeGreaterThanOrEqual(0);
   expect(at("hacker_station")).toBeGreaterThan(at("orb_cabinet"));
-  const anims = samples.map((s) => s.scene?.actors.agent.animation);
+  const anims = seen.map((a) => a.animation);
   expect(anims).toContain("walk");
   expect(anims).toContain("SearchIndexTool");
   expect(anims).toContain("approval");
@@ -463,7 +464,7 @@ test("BlackShard going silent closes the world on the open screen and the agent 
 
 test("the 3D scene shows the closed world and the agent in the cryo pod while BlackShard is away", () => {
   const samples = recorder.between(marks.drop, marks.dropEnd);
-  expect(samples.some((s) => s.scene?.closed === true && near(s.scene.actors.agent, stands("cryo_pod"), 0.6) && s.scene.actors.agent.animation === "cryo_in")).toBe(true);
+  expect(samples.some((s) => s.scene?.closed === true && played(s, "agent").some((a) => near(a, stands("cryo_pod"), 0.6) && a.animation === "cryo_in"))).toBe(true);
   expect(samples[samples.length - 1].scene?.closed).toBe(false);
 });
 
@@ -505,6 +506,6 @@ test("the reopened 3D world starts with the agent stepping out of the cryo pod",
   const samples = recorder.between(marks.reopen);
   const first = samples.find((s) => s.scene?.actors.agent);
   expect(near(first?.scene?.actors.agent, stands("cryo_pod"), 0.6)).toBe(true);
-  expect(samples.some((s) => s.scene?.actors.agent?.animation === "cryo_out")).toBe(true);
+  expect(samples.some((s) => played(s, "agent").some((a) => a.animation === "cryo_out"))).toBe(true);
   expect(samples.every((s) => s.scene?.closed === false)).toBe(true);
 });
