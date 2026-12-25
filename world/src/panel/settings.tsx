@@ -24,7 +24,7 @@ import { AnsweringTab } from "./answering";
 import { Connections } from "./setup";
 import { modKey } from "./keys";
 import { sounds } from "./sound";
-import { MixField } from "./mix";
+import { MixField, MusicField } from "./mix";
 import { voiceOf } from "./voice";
 import { ReadAloud } from "../ui/chat/read-aloud";
 import { say, type Key } from "./strings";
@@ -389,6 +389,7 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
             <ReadAloud checked={p.auto_speak ?? false} onChange={(v) => setP({ auto_speak: v })} />
           </Field>
           <MixField />
+          <MusicField />
           <Field title={tr("tabNotifications")} description={tr("alertsHint")}>
             <Group data-alerts>
               <ToggleRow checked={alerts.waiting} onChange={(v) => setA({ waiting: v })} label={tr("alertWaiting")} description={tr("alertWaitingHint")} />
