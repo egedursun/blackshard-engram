@@ -186,7 +186,7 @@ fn a_glass_cut_while_drinking_counts_one_cut_on_the_way_does_not_and_nothing_els
 }
 
 #[test]
-fn the_engines_own_wine_pastime_counts_like_one_asked_for() {
+fn wine_the_engine_picks_on_its_own_leaves_the_level_at_zero_and_wine_the_clone_asks_for_raises_it() {
     let mut st = stage();
     let mut act = st.new_act(life::kind("wine").unwrap(), None, None, 0);
     act.engine = true;
@@ -196,9 +196,13 @@ fn the_engines_own_wine_pastime_counts_like_one_asked_for() {
         panic!("the wine runs")
     };
     run(&mut st, 0, end + 1_000);
-    assert_eq!(st.drunk_level(end), 1);
+    assert!(st.life.running.is_none());
+    assert_eq!(st.drunk_level(end), 0);
+    assert_eq!(st.life.drunk, Drunk::default());
+    let asked = drink(&mut st, "wine", end + 10_000);
+    assert_eq!(st.drunk_level(asked), 1);
     for kind in ALCOHOL_KINDS {
-        assert!(crate::drunk::is_alcohol(kind));
+        assert!(crate::drunk::counts(kind, false) && !crate::drunk::counts(kind, true));
     }
 }
 

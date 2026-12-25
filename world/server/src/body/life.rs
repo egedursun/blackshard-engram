@@ -288,7 +288,7 @@ impl Stage {
     }
 
     fn drank(&mut self, act: &Act, at: i64) {
-        if crate::drunk::is_alcohol(act.kind.name) {
+        if crate::drunk::counts(act.kind.name, act.engine) {
             let (at, rules) = (self.lnow(at), self.rules);
             self.life.drunk.drink(at, &rules);
         }
@@ -2513,7 +2513,7 @@ mod tests {
                             m.start
                         );
                         walked = m.start + m.duration_ms;
-                        let need = st.stride_of(AGENT, &m.path, m.start) + st.scaled(st.rules.turn_allow_ms as i64);
+                        let need = st.stride_ms(&m.path) + st.scaled(st.rules.turn_allow_ms as i64);
                         assert!(
                             m.duration_ms - m.hold_ms <= need + 1,
                             "world {world}: a walk of {:.1} m takes {} ms after its hold, more than the {need} ms its length needs",
