@@ -372,8 +372,12 @@ export function describeStep(step: TraceStepLike, lang: Lang): StepLook {
       if (own === "live") {
         const stop = input.stop === true;
         const doing = (Array.isArray(input.activities) ? input.activities : [])
-          .map((a) => (a && typeof a === "object" ? text((a as Record<string, unknown>).type) : null))
-          .map((type) => (type ? (activityName(type)?.[lang] ?? null) : null))
+          .map((a) => (a && typeof a === "object" ? (a as Record<string, unknown>) : null))
+          .map((a) => {
+            const type = a ? text(a.type) : null;
+            const name = type ? (activityName(type)?.[lang] ?? null) : null;
+            return name && a?.robot === true ? L.livingRobot(name) : name;
+          })
           .filter((n): n is string => Boolean(n))
           .join(", ");
         if (stop) return look(Activity, running ? L.livingStopping : done(L.livingStopped));

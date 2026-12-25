@@ -31,7 +31,7 @@ export const CHUTE = {
 
 export const BIN = { h: 0.72, lidH: 0.06, pedal: 0.1, rim: 0.02 };
 
-export const SINK = { rack: { x: 0.24, w: 0.26, d: 0.34 }, sponge: { x: -0.3, z: -0.18 }, soap: { x: -0.3, z: -0.05 }, stack: { x: -0.24, z: 0.12 } };
+export const SINK = { rack: { x: 0.24, w: 0.26, d: 0.34 }, sponge: { x: -0.3, z: -0.18 }, soap: { x: -0.3, z: -0.05 }, stack: { x: -0.6, z: 0.04 } };
 
 export const BOARD = { top: 0.88, t: 0.025, nose: 0.28, rest: 0.18, iron: { x: 0.5, len: 0.26, w: 0.12, h: 0.13 } };
 

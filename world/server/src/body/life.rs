@@ -81,10 +81,13 @@ pub enum LifeWrite {
     Needs { values: [f64; COUNT], at: i64 },
     Leftover { id: i64, reason: &'static str },
     Book(Box<Shelved>),
+    Chore(&'static str),
 }
 
 #[derive(Default)]
 pub struct Life {
+    pub chore_robots: u64,
+    pub errands: Vec<super::chores::RobotChore>,
     pub loaded: bool,
     pub world: i64,
     pub open: bool,
@@ -1825,6 +1828,7 @@ impl Stage {
         }
         self.life.skew = t.skew;
         self.life.offset_ms = t.offset_ms;
+        self.errands_tick(t.now, t.visible, out);
         let lnow = t.now + t.skew;
         if let Some(last) = self.life.last_tick {
             if lnow - last > self.rules.clock_gap_ms && self.life.open {

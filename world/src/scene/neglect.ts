@@ -1,0 +1,400 @@
+import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { house, roomBox, type Box } from "../house";
+import { itemPlacements } from "../items/catalog";
+import { BASKET, BIN, BOARD, SINK } from "../items/chores";
+import { SHOWER_TRAY } from "../items/private/bath";
+import { MATTRESS_TOP, WARDROBE_H } from "../items/private/bedroom";
+import { COUNTER_H, LOUNGE_TABLE_H, SHELF_H, TABLE_H } from "../items/salon";
+import type { Placement } from "../items/spec";
+import type { ChoreView } from "../protocol";
+import { TONES } from "./theme";
+
+export const NEGLECT = {
+  tick: 30_000,
+  plates: [3, 6, 10],
+  plateR: 0.12,
+  plateH: 0.018,
+  crumbs: [10, 24, 40],
+  rings: [1, 3, 5],
+  dirt: [16, 34, 60],
+  marks: [3, 6, 10],
+  steps: [4, 8, 14],
+  stains: [4, 9, 15],
+  bunnies: [0, 3, 7],
+  dust: [0.18, 0.34, 0.52],
+  mist: [0.3, 0.5, 0.72],
+  specks: [0.4, 0.7, 1],
+  smudge: [0.05, 0.08, 0.11],
+  drips: [0, 6, 14],
+  pile: [4, 9, 14],
+  spill: [0, 0, 3],
+  folded: [2, 4, 7],
+  lumps: [3, 6, 9],
+  lift: 0.004,
+  glassH: 2.5,
+};
+
+export type Stages = Record<string, number>;
+
+export function stageOf(c: ChoreView, now: number): number {
+  return c.stages.filter((at) => at <= now).length;
+}
+
+export function stagesAt(chores: ChoreView[], now: number): Stages {
+  const out: Stages = {};
+  for (const c of chores) {
+    const s = stageOf(c, now);
+    if (s > 0) out[c.chore] = Math.min(3, s);
+  }
+  return out;
+}
+
+export function sameStages(a: Stages, b: Stages): boolean {
+  const ka = Object.keys(a).sort();
+  const kb = Object.keys(b).sort();
+  return ka.length === kb.length && ka.every((k, i) => k === kb[i] && a[k] === b[k]);
+}
+
+function rng(seed: number): () => number {
+  let s = seed >>> 0 || 1;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+type Piece = { geo: THREE.BufferGeometry; color: THREE.Color; m: THREE.Matrix4 };
+
+class Pieces {
+  list: Piece[] = [];
+  add(geo: THREE.BufferGeometry, color: string, at: THREE.Vector3, rot: THREE.Euler = new THREE.Euler(), scale = new THREE.Vector3(1, 1, 1)): void {
+    this.list.push({ geo, color: new THREE.Color(color), m: new THREE.Matrix4().compose(at, new THREE.Quaternion().setFromEuler(rot), scale) });
+  }
+  addLocal(p: Placement, geo: THREE.BufferGeometry, color: string, local: [number, number, number], rot: THREE.Euler = new THREE.Euler(), scale = new THREE.Vector3(1, 1, 1)): void {
+    const base = new THREE.Matrix4().compose(new THREE.Vector3(p.x, 0, p.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.yaw), new THREE.Vector3(1, 1, 1));
+    const own = new THREE.Matrix4().compose(new THREE.Vector3(...local), new THREE.Quaternion().setFromEuler(rot), scale);
+    this.list.push({ geo, color: new THREE.Color(color), m: base.multiply(own) });
+  }
+  build(): THREE.BufferGeometry | null {
+    if (!this.list.length) return null;
+    const parts = this.list.map(({ geo, color, m }) => {
+      const g = (geo.index ? geo.toNonIndexed() : geo.clone()).applyMatrix4(m);
+      g.deleteAttribute("uv");
+      const n = g.getAttribute("position").count;
+      const c = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) c.set([color.r, color.g, color.b], i * 3);
+      g.setAttribute("color", new THREE.BufferAttribute(c, 3));
+      return g;
+    });
+    const out = mergeGeometries(parts, false);
+    for (const g of parts) g.dispose();
+    return out;
+  }
+}
+
+const GEO = {
+  plate: new THREE.CylinderGeometry(NEGLECT.plateR, NEGLECT.plateR * 0.8, NEGLECT.plateH, 18),
+  bowl: new THREE.CylinderGeometry(0.08, 0.05, 0.06, 14, 1, true),
+  mug: new THREE.CylinderGeometry(0.04, 0.04, 0.09, 12),
+  blob: new THREE.CircleGeometry(1, 7).rotateX(-Math.PI / 2),
+  blobs: [3, 7, 13, 21].map((seed) => {
+    const r = rng(seed);
+    const shape = new THREE.Shape();
+    const n = 11;
+    for (let k = 0; k <= n; k++) {
+      const a = (k / n) * Math.PI * 2;
+      const q = 0.65 + r() * 0.35;
+      if (k === 0) shape.moveTo(Math.cos(a) * q, Math.sin(a) * q);
+      else if (k === n) shape.closePath();
+      else shape.lineTo(Math.cos(a) * q, Math.sin(a) * q);
+    }
+    return new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2);
+  }),
+  crumb: new THREE.BoxGeometry(1, 1, 1),
+  lump: new THREE.SphereGeometry(1, 8, 6),
+  slab: new THREE.BoxGeometry(1, 1, 1),
+  quad: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+  bag: new THREE.SphereGeometry(1, 12, 8),
+};
+
+const T = TONES.chores;
+const BEDROOM = TONES.bedroom;
+
+function placementOf(kind: string): Placement | null {
+  return itemPlacements().find((p) => p.kind === kind) ?? null;
+}
+
+function boxOf(kind: string): Box | null {
+  return house.items.find((i) => i.item === kind)?.box ?? null;
+}
+
+function blobOf(r: () => number): THREE.BufferGeometry {
+  return GEO.blobs[Math.floor(r() * GEO.blobs.length) % GEO.blobs.length];
+}
+
+function scatter(r: () => number, area: Box, n: number, draw: (x: number, z: number) => void): void {
+  for (let k = 0; k < n; k++) draw(area[0] + r() * (area[2] - area[0]), area[1] + r() * (area[3] - area[1]));
+}
+
+function inset(b: Box, m: number): Box {
+  return [b[0] + m, b[1] + m, b[2] - m, b[3] - m];
+}
+
+function dishes(out: Pieces, stage: number): void {
+  const p = placementOf("kitchen_sink");
+  if (!p) return;
+  const r = rng(11);
+  const top = COUNTER_H + 0.006;
+  const n = NEGLECT.plates[stage - 1];
+  for (let k = 0; k < n; k++) {
+    const j = (r() - 0.5) * 0.02;
+    out.addLocal(p, GEO.plate, k % 3 === 2 ? T.plateRim : T.plate, [SINK.stack.x + j, top + NEGLECT.plateH * (k + 0.5), SINK.stack.z + j], new THREE.Euler(0, 0, (r() - 0.5) * 0.06));
+  }
+  const crest = top + NEGLECT.plateH * n;
+  for (let k = 0; k < 2 + stage; k++) out.addLocal(p, GEO.lump, k % 2 ? T.grime : T.stain, [SINK.stack.x + (r() - 0.5) * 0.12, crest + 0.006, SINK.stack.z + (r() - 0.5) * 0.12], new THREE.Euler(), new THREE.Vector3(0.018, 0.008, 0.014));
+  out.addLocal(p, GEO.mug, T.plateRim, [SINK.stack.x + 0.05, top + 0.045, SINK.stack.z - 0.17]);
+  if (stage >= 2) out.addLocal(p, GEO.bowl, T.plate, [SINK.stack.x - 0.02, crest + 0.03, SINK.stack.z + 0.02], new THREE.Euler(0.25, 0, 0.1));
+  if (stage >= 3) {
+    out.addLocal(p, GEO.mug, T.plate, [SINK.stack.x - 0.1, top + 0.045, SINK.stack.z - 0.2]);
+    out.addLocal(p, GEO.bowl, T.plateRim, [0, top + 0.03, 0], new THREE.Euler(0.4, 0, 0));
+    out.addLocal(p, GEO.plate, T.plate, [0.05, top + 0.05, 0.04], new THREE.Euler(0.9, 0, 0.2));
+  }
+}
+
+function table(out: Pieces, stage: number): void {
+  const b = boxOf("dining_table");
+  if (!b) return;
+  const r = rng(23);
+  const top = TABLE_H + NEGLECT.lift;
+  scatter(r, inset(b, 0.12), NEGLECT.crumbs[stage - 1], (x, z) => out.add(GEO.crumb, r() > 0.5 ? T.bristle : T.grime, new THREE.Vector3(x, top + 0.004, z), new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(0.012, 0.006, 0.009)));
+  scatter(r, inset(b, 0.2), NEGLECT.rings[stage - 1], (x, z) => out.add(blobOf(r), T.stain, new THREE.Vector3(x, top, z), new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(0.05 + r() * 0.03, 1, 0.04 + r() * 0.03)));
+}
+
+function bed(out: Pieces, stage: number): void {
+  const p = placementOf("bed");
+  if (!p) return;
+  const r = rng(31);
+  const top = MATTRESS_TOP + 0.05;
+  const z0 = -p.d / 2 + 0.8;
+  const z1 = p.d / 2 - 0.1;
+  const folds = 2 + stage * 2;
+  for (let k = 0; k < folds; k++) {
+    const z = z0 + (k / Math.max(1, folds - 1)) * (z1 - z0);
+    out.addLocal(p, GEO.lump, k % 3 === 1 ? BEDROOM.duvetCuff : BEDROOM.duvet, [(r() - 0.5) * (p.w * 0.3), top, z], new THREE.Euler(0, (r() - 0.5) * 0.9, (r() - 0.5) * 0.2), new THREE.Vector3(p.w * (0.34 + r() * 0.1), 0.035 + 0.01 * stage, 0.16 + r() * 0.08));
+  }
+  out.addLocal(p, GEO.slab, BEDROOM.pillow, [p.w * 0.12, top + 0.06, -p.d / 2 + 0.5], new THREE.Euler(0.3, 0.7, 0.25), new THREE.Vector3(0.55, 0.12, 0.34));
+  if (stage >= 2) out.addLocal(p, GEO.slab, BEDROOM.duvet, [p.w / 2 - 0.02, top - 0.12, 0.2], new THREE.Euler(0, 0, -1.1), new THREE.Vector3(0.36, 0.04, 0.9));
+  if (stage >= 3) {
+    out.addLocal(p, GEO.slab, BEDROOM.duvet, [p.w / 2 + 0.22, 0.03, 0.25], new THREE.Euler(0, 0.2, 0), new THREE.Vector3(0.45, 0.05, 0.95));
+    out.addLocal(p, GEO.slab, BEDROOM.pillow, [p.w / 2 + 0.3, 0.07, -0.55], new THREE.Euler(0.1, 0.5, 0.15), new THREE.Vector3(0.5, 0.12, 0.32));
+  }
+}
+
+function binOverflow(out: Pieces, stage: number): void {
+  const p = placementOf("trash_bin");
+  if (!p) return;
+  const r = Math.min(p.w, p.d) / 2 - 0.02;
+  const top = BIN.h + 0.01;
+  const bulge = 0.03 + 0.025 * stage;
+  out.addLocal(p, GEO.bag, T.bagFresh, [0, top, 0], new THREE.Euler(), new THREE.Vector3(r + 0.014, bulge, r + 0.014));
+  out.addLocal(p, GEO.slab, T.binLid, [0, top + bulge * 0.9, -0.03], new THREE.Euler(-0.35 - 0.12 * stage, 0, 0), new THREE.Vector3(r * 2, 0.02, r * 2));
+  out.addLocal(p, GEO.lump, T.mist, [0.07, top + bulge * 0.7, r * 0.6], new THREE.Euler(0.4, 1, 0.2), new THREE.Vector3(0.035, 0.03, 0.03));
+  if (stage >= 2) out.addLocal(p, GEO.slab, T.plateRim, [-0.08, top + bulge, r * 0.55], new THREE.Euler(0.5, 0.6, 0.3), new THREE.Vector3(0.1, 0.13, 0.06));
+  if (stage >= 3) {
+    out.addLocal(p, GEO.bag, T.bagFresh, [r + 0.22, 0.17, 0.06], new THREE.Euler(0, 0, 0.15), new THREE.Vector3(0.17, 0.17, 0.15));
+    out.addLocal(p, GEO.lump, T.bagFresh, [r + 0.22, 0.36, 0.06], new THREE.Euler(), new THREE.Vector3(0.04, 0.035, 0.035));
+    for (const [x, z] of [
+      [-0.3, 0.25],
+      [0.15, 0.32],
+      [-0.12, 0.38],
+    ])
+      out.addLocal(p, GEO.lump, T.mist, [x, 0.03, z], new THREE.Euler(0.5, x * 4, 0.2), new THREE.Vector3(0.035, 0.03, 0.03));
+  }
+}
+
+function laundry(out: Pieces, stage: number): void {
+  const p = placementOf("laundry_basket");
+  if (!p) return;
+  const r = rng(41);
+  const w = p.w - 0.06;
+  const d = Math.min(p.d - 0.02, 0.42) - 0.04;
+  const z = -p.d / 2 + d / 2 + 0.03;
+  const height = [0.22, 0.4, 0.52][stage - 1];
+  const n = NEGLECT.pile[stage - 1];
+  for (let k = 0; k < n; k++) {
+    const y = 0.06 + (k / n) * (height - 0.06);
+    const spread = y > BASKET.h ? 0.7 : 1;
+    out.addLocal(p, GEO.lump, T.laundry[k % T.laundry.length], [(r() - 0.5) * w * spread, y, z + (r() - 0.5) * d * spread], new THREE.Euler(r(), r() * 3, r()), new THREE.Vector3(0.09 + r() * 0.04, 0.05, 0.07 + r() * 0.03));
+  }
+  for (let k = 0; k < NEGLECT.spill[stage - 1]; k++) out.addLocal(p, GEO.slab, T.laundry[(k + 2) % T.laundry.length], [-0.18 + k * 0.2, 0.012, z + d / 2 + 0.18 + r() * 0.1], new THREE.Euler(0, r() * 2, 0), new THREE.Vector3(0.24, 0.02, 0.16));
+  if (stage >= 2) out.addLocal(p, GEO.slab, T.laundry[1], [w / 2 + 0.02, BASKET.h - 0.12, z], new THREE.Euler(0, 0, 1.2), new THREE.Vector3(0.24, 0.02, 0.14));
+}
+
+function board(out: Pieces, fold: number, iron: number): void {
+  const p = placementOf("ironing_board");
+  if (!p) return;
+  const r = rng(53);
+  const top = BOARD.top + 0.01;
+  if (fold) {
+    const n = NEGLECT.lumps[fold - 1];
+    for (let k = 0; k < n; k++) out.addLocal(p, GEO.lump, T.laundry[(k + 1) % T.laundry.length], [-0.12 + (r() - 0.5) * 0.36, top + 0.03 + (k / n) * 0.06 * fold, (r() - 0.5) * 0.18], new THREE.Euler(r(), r() * 3, r()), new THREE.Vector3(0.1 + r() * 0.04, 0.04, 0.08));
+  }
+  if (iron) {
+    const n = NEGLECT.folded[iron - 1];
+    for (let k = 0; k < n; k++) out.addLocal(p, GEO.slab, T.laundry[k % T.laundry.length], [0.3, top + 0.012 + k * 0.026, (r() - 0.5) * 0.01], new THREE.Euler(0, (r() - 0.5) * 0.25, 0), new THREE.Vector3(0.26, 0.024, 0.2));
+  }
+}
+
+function floorDirt(out: Pieces, stage: number): void {
+  const r = rng(61);
+  for (const [room, share] of [
+    ["salon", 1],
+    ["yatak", 0.6],
+  ] as [string, number][]) {
+    const b = inset(roomBox(room), 0.4);
+    scatter(r, b, Math.round(NEGLECT.dirt[stage - 1] * share), (x, z) => {
+      const big = r() < 0.22;
+      const s = big ? NEGLECT.smudge[stage - 1] * (0.7 + r() * 0.6) : 0.008 + r() * 0.016 * NEGLECT.specks[stage - 1];
+      out.add(blobOf(r), big ? T.dust : r() > 0.5 ? T.grime : T.bristleTip, new THREE.Vector3(x, NEGLECT.lift + (big ? 0 : 0.0005), z), new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(s, 1, s * (0.6 + r() * 0.5)));
+    });
+  }
+}
+
+function floorMarks(out: Pieces, stage: number): void {
+  const r = rng(71);
+  const kitchen: Box = [5.6, 13.3, 9.2, 17.4];
+  scatter(r, kitchen, NEGLECT.marks[stage - 1], (x, z) => out.add(blobOf(r), T.stain, new THREE.Vector3(x, NEGLECT.lift + 0.001, z), new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(0.08 + r() * 0.08, 1, 0.06 + r() * 0.06)));
+  const from = new THREE.Vector2(8.9, 13.9);
+  const to = new THREE.Vector2(8.4, 17.2);
+  const n = NEGLECT.steps[stage - 1];
+  for (let k = 0; k < n; k++) {
+    const q = from.clone().lerp(to, (k + 0.5) / n);
+    const side = k % 2 ? 0.08 : -0.08;
+    out.add(GEO.blob, T.grime, new THREE.Vector3(q.x + side, NEGLECT.lift + 0.002, q.y), new THREE.Euler(0, -0.15, 0), new THREE.Vector3(0.045, 1, 0.1));
+  }
+}
+
+function bathStains(out: Pieces, stage: number): void {
+  const r = rng(81);
+  const shower = boxOf("shower");
+  if (shower) scatter(r, inset(shower, 0.2), NEGLECT.stains[stage - 1], (x, z) => out.add(blobOf(r), r() > 0.5 ? T.stain : T.grime, new THREE.Vector3(x, SHOWER_TRAY + NEGLECT.lift, z), new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(0.03 + r() * 0.04, 1, 0.02 + r() * 0.04)));
+  const floor: Box = [9.5, 26.2, 12.9, 29.2];
+  scatter(r, floor, NEGLECT.stains[stage - 1], (x, z) => out.add(blobOf(r), T.stain, new THREE.Vector3(x, NEGLECT.lift, z), new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(0.04 + r() * 0.05, 1, 0.03 + r() * 0.04)));
+}
+
+function dustBunnies(out: Pieces, stage: number): void {
+  const r = rng(91);
+  for (const room of ["salon", "yatak"]) {
+    const b = roomBox(room);
+    for (let k = 0; k < NEGLECT.bunnies[stage - 1]; k++) {
+      const edge = k % 4;
+      const x = edge === 0 ? b[0] + 0.12 : edge === 1 ? b[2] - 0.12 : b[0] + 0.5 + r() * (b[2] - b[0] - 1);
+      const z = edge === 2 ? b[1] + 0.12 : edge === 3 ? b[3] - 0.12 : b[1] + 0.5 + r() * (b[3] - b[1] - 1);
+      out.add(GEO.lump, T.dust, new THREE.Vector3(x, 0.025, z), new THREE.Euler(r(), r(), r()), new THREE.Vector3(0.04 + r() * 0.03, 0.025, 0.04 + r() * 0.03));
+    }
+  }
+}
+
+function dustFilm(out: Pieces): void {
+  for (const [kind, h, m] of [
+    ["bookshelf", SHELF_H, 0.02],
+    ["coffee_table", LOUNGE_TABLE_H, 0.06],
+    ["wardrobe", WARDROBE_H, 0.02],
+  ] as [string, number, number][]) {
+    for (const i of house.items.filter((x) => x.item === kind)) {
+      const b = inset(i.box, m);
+      out.add(GEO.quad, T.dust, new THREE.Vector3((b[0] + b[2]) / 2, h + NEGLECT.lift, (b[1] + b[3]) / 2), new THREE.Euler(), new THREE.Vector3(b[2] - b[0], 1, b[3] - b[1]));
+    }
+  }
+}
+
+function mist(out: Pieces, stage: number): void {
+  const b = boxOf("glass_wall");
+  if (!b) return;
+  const x = b[2] + 0.012;
+  const len = b[3] - b[1];
+  out.add(new THREE.PlaneGeometry(1, 1), T.mist, new THREE.Vector3(x, NEGLECT.glassH / 2 + 0.05, (b[1] + b[3]) / 2), new THREE.Euler(0, Math.PI / 2, 0), new THREE.Vector3(len, NEGLECT.glassH, 1));
+  const r = rng(101);
+  for (let k = 0; k < NEGLECT.drips[stage - 1]; k++) {
+    const h = 0.3 + r() * 0.9;
+    out.add(new THREE.PlaneGeometry(1, 1), T.mist, new THREE.Vector3(x + 0.002, 0.2 + r() * 1.2 + h / 2, b[1] + 0.2 + r() * (len - 0.4)), new THREE.Euler(0, Math.PI / 2, 0), new THREE.Vector3(0.02, h, 1));
+  }
+}
+
+export type NeglectBuild = { solid: THREE.BufferGeometry | null; film: THREE.BufferGeometry | null; glass: THREE.BufferGeometry | null; dust: number; mist: number };
+
+export function neglectGeometry(s: Stages): NeglectBuild {
+  const solid = new Pieces();
+  const film = new Pieces();
+  const glass = new Pieces();
+  if (s.dishes) dishes(solid, s.dishes);
+  if (s.wipe_table) table(solid, s.wipe_table);
+  if (s.make_bed) bed(solid, s.make_bed);
+  if (s.trash) binOverflow(solid, s.trash);
+  if (s.laundry) laundry(solid, s.laundry);
+  if (s.fold || s.iron) board(solid, s.fold ?? 0, s.iron ?? 0);
+  if (s.sweep) floorDirt(solid, s.sweep);
+  if (s.mop) floorMarks(solid, s.mop);
+  if (s.clean_bathroom) bathStains(solid, s.clean_bathroom);
+  if (s.dust) {
+    dustBunnies(solid, s.dust);
+    dustFilm(film);
+  }
+  if (s.windows) mist(glass, s.windows);
+  return { solid: solid.build(), film: film.build(), glass: glass.build(), dust: s.dust ? NEGLECT.dust[s.dust - 1] : 0, mist: s.windows ? NEGLECT.mist[s.windows - 1] : 0 };
+}
+
+export class NeglectLayer {
+  group = new THREE.Group();
+  private chores: ChoreView[] = [];
+  private shown: Stages = {};
+  private solid = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }));
+  private film = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, transparent: true, depthWrite: false }));
+  private glass = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+
+  constructor() {
+    this.group.name = "neglect";
+    for (const [m, name] of [
+      [this.solid, "neglect.solid"],
+      [this.film, "neglect.film"],
+      [this.glass, "neglect.glass"],
+    ] as [THREE.Mesh, string][]) {
+      m.name = name;
+      m.visible = false;
+      m.receiveShadow = true;
+      this.group.add(m);
+    }
+  }
+
+  set(chores: ChoreView[], now: number): boolean {
+    this.chores = chores;
+    return this.tick(now);
+  }
+
+  tick(now: number): boolean {
+    const next = stagesAt(this.chores, now);
+    if (sameStages(next, this.shown)) return false;
+    this.shown = next;
+    const b = neglectGeometry(next);
+    for (const [mesh, geo] of [
+      [this.solid, b.solid],
+      [this.film, b.film],
+      [this.glass, b.glass],
+    ] as [THREE.Mesh, THREE.BufferGeometry | null][]) {
+      mesh.geometry.dispose();
+      mesh.geometry = geo ?? new THREE.BufferGeometry();
+      mesh.visible = !!geo;
+    }
+    (this.film.material as THREE.MeshStandardMaterial).opacity = b.dust;
+    (this.glass.material as THREE.MeshStandardMaterial).opacity = b.mist;
+    return true;
+  }
+
+  stages(): Stages {
+    return { ...this.shown };
+  }
+}

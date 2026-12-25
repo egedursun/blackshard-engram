@@ -126,3 +126,49 @@ async fn a_meal_and_showers_bring_chores_the_screen_and_the_note_learn_them_and_
     );
     assert!(told.contains("bulaşık (2 gündür)"), "{told}");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_engram_hands_a_chore_to_an_idle_robot_which_does_it_and_the_chore_clears() {
+    let mut sc = scene(lively()).await;
+    quiet(&sc).await;
+    did(&mut sc, "eat").await;
+    sc.s.until("the dishes", |v| v["event"]["type"] == "chores" && ids(v).contains(&"dishes".to_string()))
+        .await;
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let (failed, bad) = sc
+        .fake
+        .world_tool("live", json!({ "activities": [{ "type": "coffee", "robot": true }] }), &job)
+        .await;
+    assert!(failed, "only a chore goes to a robot: {bad}");
+    let (failed, answer) = sc
+        .fake
+        .world_tool("live", json!({ "activities": [{ "type": "dishes", "robot": true }] }), &job)
+        .await;
+    assert!(!failed, "{answer}");
+    let row = &answer["activities"][0];
+    assert_eq!((row["type"].as_str(), row["robot"].as_bool()), (Some("dishes"), Some(true)), "{answer}");
+    let moved =
+        sc.s.until("the robot at the sink", |v| {
+            v["event"]["type"] == "animation_start"
+                && v["event"]["animation"] == "dishes"
+                && v["event"]["actor"].as_str().is_some_and(|a| a.starts_with("robot"))
+        })
+        .await;
+    assert_eq!(moved["event"]["item"], "kitchen_sink_1");
+    sc.s.until("the dishes done", |v| {
+        v["event"]["type"] == "chores" && !ids(v).contains(&"dishes".to_string()) && ids(v).contains(&"wipe_table".to_string())
+    })
+    .await;
+    let agent_rows: i64 =
+        sc.w.app
+            .db()
+            .query_row(
+                "SELECT count(*) FROM life_activities WHERE world_id = ?1 AND type = 'dishes'",
+                [sc.world],
+                |r| r.get(0),
+            )
+            .unwrap();
+    assert_eq!(agent_rows, 0, "the engram's body never did the dishes");
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+}

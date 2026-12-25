@@ -47,6 +47,7 @@ pub fn tools(rules: &Rules, lang: Lang) -> Vec<Tool> {
                     "type": "object",
                     "properties": {
                         "type": { "type": "string", "enum": types },
+                        "robot": { "type": "boolean" },
                         "minutes": { "type": "integer", "minimum": rules.minutes_min, "maximum": rules.sleep_minutes_max },
                         "exercise": { "type": "string", "enum": exercises },
                         "channel": { "type": "string", "enum": crate::tv::ids() },
@@ -152,6 +153,12 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
     for item in &list {
         let name = item.get("type").and_then(Value::as_str).ok_or(Code::LiveBadInput)?;
         let kind = life::kind(name).ok_or(Code::LiveBadInput)?;
+        if robot_of(item)? {
+            if !life::is_chore(name) {
+                return Err(Code::LiveBadInput);
+            }
+            continue;
+        }
         let minutes = match (item.get("minutes"), life::minutes_range(name, rules)) {
             (None | Some(Value::Null), _) => None,
             (Some(m), Some((lo, hi))) => {
@@ -172,6 +179,27 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
         asked.push(Request { kind, variant, minutes, book });
     }
     Ok((asked, stop))
+}
+
+fn robot_of(item: &Value) -> Result<bool, Code> {
+    match item.get("robot") {
+        None | Some(Value::Null) => Ok(false),
+        Some(Value::Bool(b)) => Ok(*b),
+        Some(_) => Err(Code::LiveBadInput),
+    }
+}
+
+pub fn robot_chores(args: &Value) -> Vec<life::Kind> {
+    args.get("activities")
+        .and_then(Value::as_array)
+        .map(|list| {
+            list.iter()
+                .filter(|item| robot_of(item) == Ok(true))
+                .filter_map(|item| item.get("type").and_then(Value::as_str).and_then(life::kind))
+                .filter(|k| life::is_chore(k.name))
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 fn asked_book(v: &Value) -> Result<crate::books::Asked, Code> {
@@ -343,6 +371,14 @@ impl App {
                 LifeWrite::Needs { values, at } => activity::save_needs(&tx, world, &KEYS, values, *at),
                 LifeWrite::Leftover { id, reason } => activity::add_leftover(&tx, world, *id, reason),
                 LifeWrite::Book(shelved) => crate::books::save(&tx, world, shelved),
+                LifeWrite::Chore(kind) => {
+                    chores.push(crate::chores::Event {
+                        activity: kind,
+                        happened: true,
+                        done: true,
+                    });
+                    Ok(())
+                }
             };
             if done.is_err() {
                 self.note("life_write_failed", &[("world", Field::Num(world))]);
@@ -627,14 +663,18 @@ impl App {
             return Err(Code::WorldNotOpen);
         }
         let (asked, stop) = parse_requests(args, &self.rules)?;
+        let robots = robot_chores(args);
         let world = job.world_id;
         self.life_ensure(world);
         let hold = self.holding(world);
         let (holder, _) = self.holder_of(world);
         let embodied = job.embodied == Body::Agent;
         let source = job.kind.as_str();
-        let (outcomes, stopped, values) = self.with_stage(world, |st, out| {
+        let (outcomes, stopped, values, sent) = self.with_stage(world, |st, out| {
             let now = now_ms();
+            if st.idle_robots(now) < robots.len() {
+                return Err(Code::LiveNoRobot);
+            }
             let ask = Ask {
                 job: &job.id,
                 source,
@@ -645,9 +685,14 @@ impl App {
                 hold,
             };
             let (o, s) = st.life_request(&ask, now, out);
-            (o, s, st.life_values(now))
-        });
-        let rows: Vec<Value> = outcomes.iter().map(|o| self.outcome_json(o, &asked)).collect();
+            let sent: Vec<&'static str> = robots.iter().filter_map(|k| st.robot_chore(*k, now, hold, out).map(|_| k.name)).collect();
+            Ok((o, s, st.life_values(now), sent))
+        })?;
+        let mut rows: Vec<Value> = outcomes.iter().map(|o| self.outcome_json(o, &asked)).collect();
+        rows.extend(
+            sent.iter()
+                .map(|k| json!({ "type": k, "affects": life::affects(k), "robot": true, "started": true })),
+        );
         let (tr, en) = needs::sentences(&values, &self.rules);
         let told = match self.lang(connection_id) {
             Lang::Tr => tr,
