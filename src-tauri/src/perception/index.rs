@@ -61,7 +61,7 @@ pub fn guide(scope: Scope) -> Value {
                 "path": "The file on this computer. Pass it to describe_video, describe_audio, search_video or search_audio to look closer.",
                 "event_date / event_end": "Day the file was recorded, if known (YYYY-MM-DD).",
                 "model / model_revision": "Model that wrote the caption and its pinned revision.",
-                "tags": "Ids of the life-story fields this file is about: from the person's own description of the file and from the record it belongs to, never from the model captions. Used to decide what each Specter may see."
+                "tags": "Ids of the life-story fields this file is about: from the person's own description of the file and from the record it belongs to, never from the model captions. What each Specter may see is set from these ids."
             },
             "recipes": {
                 "search": { "query": { "multi_match": { "query": "<English words>", "fields": ["content^2", "content.exact"], "type": "most_fields" } }, "size": 10 },
@@ -69,7 +69,7 @@ pub fn guide(scope: Scope) -> Value {
                 "files_of_a_record": { "query": { "term": { "record_key": "<kind:record_id>" } }, "collapse": { "field": "media_id" } }
             }
         }),
-        Scope::Agent => json!({ "purpose": "What can be seen and heard in videos and recordings people sent the digital clone after the person was cloned, written by local perception models. Searched through received_search." }),
+        Scope::Agent => json!({ "purpose": "What can be seen and heard in videos and recordings people sent in conversations after the person's memory was put together, written by local perception models. Searched through received_search." }),
     }
 }
 
