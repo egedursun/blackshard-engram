@@ -281,6 +281,18 @@ pub fn recover(conn: &Connection) -> Sql<usize> {
     Ok(open.len())
 }
 
+pub fn drinks(conn: &Connection, world_id: i64, kinds: &[&str], since: i64) -> Sql<Vec<i64>> {
+    let marks = vec!["?"; kinds.len()].join(", ");
+    let sql = format!(
+        "SELECT ended_at FROM life_activities WHERE world_id = ? AND engine = 0 AND started_at IS NOT NULL AND ended_at IS NOT NULL AND ended_at >= ? AND type IN ({marks}) ORDER BY ended_at"
+    );
+    let mut args: Vec<SqlValue> = vec![SqlValue::Integer(world_id), SqlValue::Integer(since)];
+    args.extend(kinds.iter().map(|k| SqlValue::Text(k.to_string())));
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map(params_from_iter(args), |r| r.get(0))?;
+    rows.collect()
+}
+
 pub fn load_needs(conn: &Connection, world_id: i64) -> Sql<Vec<(String, f64, i64)>> {
     let mut stmt = conn.prepare("SELECT need, value, updated_at FROM needs WHERE world_id = ?1")?;
     let rows = stmt.query_map([world_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;

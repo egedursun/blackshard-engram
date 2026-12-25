@@ -1255,3 +1255,69 @@ async fn the_screen_reads_the_look_from_the_world_and_a_chosen_look_dresses_the_
     sc.fake.job_end(&job, "done", "").await.unwrap();
     let _ = &mut sc;
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn every_glass_of_wine_raises_the_level_in_the_note_a_reloaded_world_remembers_it_and_time_alone_steps_it_down() {
+    let sc = scene(lively(10, 10)).await;
+    quiet(&sc).await;
+    let note = |n: &Value| n["note"].as_str().unwrap().to_string();
+    let first = Fake::job("trigger", owner());
+    let sober = note(&sc.fake.job_start(&first).await.unwrap());
+    assert!(!sober.contains("Çakırkeyfim.") && !sober.contains("arhoşum."), "{sober}");
+    for n in 1..=2 {
+        ask(&sc, &first, json!({ "activities": [{ "type": "wine" }] })).await;
+        eventually("the glass is finished", || {
+            sc.w.activity(sc.world).into_iter().filter(|a| a.name == "wine" && a.status == "done").count() == n
+        })
+        .await;
+    }
+    sc.fake.job_end(&first, "done", "").await.unwrap();
+    let level = |sc: &Scene| sc.w.app.body.guard().get(&sc.world).map(|st| st.drunk_level(now_ms()));
+    assert_eq!(level(&sc), Some(2));
+    let second = Fake::job("trigger", owner());
+    let drunk = note(&sc.fake.job_start(&second).await.unwrap());
+    let lines: Vec<&str> = drunk.split("\n\n").nth(1).unwrap_or_default().lines().collect();
+    let at = lines.iter().position(|l| *l == "Sarhoşum.").unwrap_or_else(|| panic!("{drunk}"));
+    assert!(lines[at - 1].starts_with("Saçım:") || lines[at - 1].starts_with("Üstümde:"), "{drunk}");
+    sc.fake.job_end(&second, "done", "").await.unwrap();
+    sc.w.app.body.guard().remove(&sc.world);
+    let third = Fake::job("trigger", owner());
+    let remembered = note(&sc.fake.job_start(&third).await.unwrap());
+    assert!(remembered.contains("\nSarhoşum.\n"), "{remembered}");
+    sc.fake.job_end(&third, "done", "").await.unwrap();
+    eventually("the world is back with its life", || level(&sc).is_some_and(|l| l == 2)).await;
+    sc.w.app.advance_clock(crate::drunk::step_ms(&sc.w.app.rules));
+    eventually("a step down", || level(&sc).is_some_and(|l| l <= 1)).await;
+    let fourth = Fake::job("trigger", owner());
+    let tipsy = note(&sc.fake.job_start(&fourth).await.unwrap());
+    assert!(tipsy.contains("\nÇakırkeyfim.\n") && !tipsy.contains("Sarhoşum."), "{tipsy}");
+    sc.fake.job_end(&fourth, "done", "").await.unwrap();
+    sc.w.app.advance_clock(crate::drunk::step_ms(&sc.w.app.rules));
+    eventually("sober", || level(&sc).is_some_and(|l| l == 0)).await;
+    let fifth = Fake::job("trigger", owner());
+    let sober = note(&sc.fake.job_start(&fifth).await.unwrap());
+    assert!(!sober.contains("Çakırkeyfim.") && !sober.contains("arhoşum."), "{sober}");
+    sc.fake.job_end(&fifth, "done", "").await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_reloaded_world_counts_only_the_wine_the_clone_chose_and_not_the_engines_own() {
+    let sc = scene(lively(1000, 10)).await;
+    quiet(&sc).await;
+    let now = now_ms();
+    for k in 0..3 {
+        seed(&sc, "wine", crate::rules::SELF_SOURCE, false, true, now - 200_000 + k * 40_000);
+    }
+    sc.w.app.body.guard().remove(&sc.world);
+    let note = |n: &Value| n["note"].as_str().unwrap().to_string();
+    let first = Fake::job("trigger", owner());
+    let sober = note(&sc.fake.job_start(&first).await.unwrap());
+    assert!(!sober.contains("Çakırkeyfim.") && !sober.contains("arhoşum."), "{sober}");
+    sc.fake.job_end(&first, "done", "").await.unwrap();
+    seed(&sc, "wine", "trigger", false, false, now - 60_000);
+    sc.w.app.body.guard().remove(&sc.world);
+    let second = Fake::job("trigger", owner());
+    let tipsy = note(&sc.fake.job_start(&second).await.unwrap());
+    assert!(tipsy.contains("\nÇakırkeyfim.\n"), "{tipsy}");
+    sc.fake.job_end(&second, "done", "").await.unwrap();
+}

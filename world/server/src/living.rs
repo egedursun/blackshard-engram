@@ -307,8 +307,10 @@ impl App {
         if loaded {
             return;
         }
-        let (settings, stored) = {
+        let (settings, stored, drinks) = {
             let db = self.db();
+            let since = now_ms() - crate::rules::DRUNK_RECALL_MS as i64;
+            let drinks = activity::drinks(&db, world, &crate::rules::ALCOHOL_KINDS, since).unwrap_or_default();
             let settings = life_settings(&db, world, &self.rules).unwrap_or_else(|_| LifeSettings::defaults(&self.rules));
             let rows = activity::load_needs(&db, world).unwrap_or_default();
             let stored = (rows.len() == COUNT).then(|| {
@@ -322,12 +324,13 @@ impl App {
                 }
                 Needs { values, at }
             });
-            (settings, stored)
+            (settings, stored, drinks)
         };
         let ids = Arc::clone(&self.life_ids);
         self.with_stage(world, |st, _| {
             if !st.life.loaded {
                 st.life_load(world, ids, settings, stored, now_ms());
+                st.life_drinks(&drinks);
             }
         });
     }
@@ -421,8 +424,22 @@ impl App {
     }
 
     pub fn here_note(&self, world: i64) -> NoteLines {
-        let seen = crate::body::here::seen_in(&self.body.guard(), world, now_ms());
+        let now = now_ms();
+        let (mut seen, loaded) = {
+            let stages = self.body.guard();
+            let loaded = stages.get(&world).is_some_and(|st| st.life.loaded);
+            (crate::body::here::seen_in(&stages, world, now), loaded)
+        };
+        if !loaded {
+            seen.drunk = self.stored_drunk(world, now + self.clock_skew.load(Ordering::SeqCst));
+        }
         crate::here::lines(&seen, &self.look_of(world), &self.rules)
+    }
+
+    fn stored_drunk(&self, world: i64, now: i64) -> u64 {
+        let since = now - crate::rules::DRUNK_RECALL_MS as i64;
+        let drinks = activity::drinks(&self.db(), world, &crate::rules::ALCOHOL_KINDS, since).unwrap_or_default();
+        crate::drunk::Drunk::of_drinks(&drinks, &self.rules).level_at(now, &self.rules)
     }
 
     pub fn life_note(&self, world: i64, job_id: &str, kind: JobKind) -> (NoteLines, crate::note::Told) {
