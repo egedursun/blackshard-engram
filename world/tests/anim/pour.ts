@@ -19,6 +19,7 @@ export const POUR = {
   reach: 0.03,
   join: 0.03,
   samples: 3,
+  level: Math.PI / 2 + 0.1,
 };
 
 export type Opening = { at: THREE.Vector3; r: number; box?: { hw: number; hd: number } };
@@ -31,6 +32,7 @@ export type PourSpec = {
   into: (s: Spot, af: ActorFrame, mouth: THREE.Vector3) => Opening;
   stream?: string;
   item?: string;
+  sealed?: RegExp;
 };
 
 export type Pouring = { t: number; af: ActorFrame; held: Held; m: THREE.Matrix4 };
@@ -104,6 +106,16 @@ export function pourProblems(spec: PourSpec, item = spec.item ?? (itemsFor(move(
   const once = (key: string, msg: string) => {
     if (!out.some((x) => x.startsWith(key))) out.push(`${key} ${msg}`);
   };
+  if (spec.sealed) {
+    const run = runFor(move(spec.move), item, { loops: 1 });
+    for (let t = 0; t <= run.end; t += POUR.step) {
+      const w = heldWorld(run.actor.at(t), spec.sealed);
+      if (w && tiltOf(w.m) > POUR.level) {
+        once(`${spec.move} sealed`, `${w.held.kind} tips mouth down still closed at ${t.toFixed(2)}`);
+        break;
+      }
+    }
+  }
   for (const p of frames) {
     const mouth = mouthOf(spec, p.held.kind, p.m);
     const low = Math.min(...propVertices(p.held.kind).map((v) => v.clone().applyMatrix4(p.m).y));

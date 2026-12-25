@@ -13,7 +13,7 @@ function g(name: string): THREE.Group {
   return out;
 }
 
-export const CORE_PROPS = { fruit: { r: 0.04 }, wineGlass: { stem: 0.08, bowl: 0.09, rim: 0.032 }, bottle: { mouth: 0.295, cork: 0.04 } };
+export const CORE_PROPS = { fruit: { r: 0.04 }, wineGlass: { stem: 0.08, bowl: 0.09, rim: 0.032 }, bottle: { mouth: 0.26, cork: { h: 0.04, r: 0.0125, out: 0.035 } } };
 
 export const CORE: Record<string, PropBuild> = {
   engram_holo: () => {
@@ -52,12 +52,12 @@ export const CORE: Record<string, PropBuild> = {
     put(o, G.sphere(0.028, 16, 10), mat("#8c2440", { rough: 0.2, opacity: 0.85 }), [0, 0.105, 0], { scale: [1, 0.55, 1], name: "prop.fill" });
     return o;
   },
-  bottle: () => {
-    const o = g("bottle");
-    put(o, G.cyl(0.036, 0.036, 0.2, 20), mat("#3d1f2a", { rough: 0.25 }), [0, 0.1, 0]);
-    put(o, G.cyl(0.013, 0.033, 0.06, 16), mat("#3d1f2a", { rough: 0.25 }), [0, 0.23, 0]);
-    put(o, G.cyl(0.0125, 0.0125, CORE_PROPS.bottle.cork, 12), mat(C.wood, { rough: 0.7 }), [0, CORE_PROPS.bottle.mouth - CORE_PROPS.bottle.cork / 2, 0]);
-    put(o, G.cyl(0.037, 0.037, 0.07, 20), mat(C.paper, { rough: 0.7 }), [0, 0.1, 0]);
+  bottle: () => wineBottle("bottle", true),
+  bottle_open: () => wineBottle("bottle_open", false),
+  cork: () => {
+    const o = g("cork");
+    const K = CORE_PROPS.bottle.cork;
+    put(o, G.cyl(K.r, K.r, K.h, 12), mat(C.wood, { rough: 0.7 }), [0, K.h / 2, 0]);
     return o;
   },
   book: () => {
@@ -136,3 +136,13 @@ export const CORE: Record<string, PropBuild> = {
     return o;
   },
 };
+
+function wineBottle(name: string, corked: boolean): THREE.Group {
+  const o = g(name);
+  const B = CORE_PROPS.bottle;
+  put(o, G.cyl(0.036, 0.036, 0.2, 20), mat("#3d1f2a", { rough: 0.25 }), [0, 0.1, 0]);
+  put(o, G.cyl(0.013, 0.033, 0.06, 16), mat("#3d1f2a", { rough: 0.25 }), [0, 0.23, 0]);
+  if (corked) put(o, G.cyl(B.cork.r, B.cork.r, B.cork.h, 12), mat(C.wood, { rough: 0.7 }), [0, B.mouth + B.cork.out - B.cork.h / 2, 0]);
+  put(o, G.cyl(0.037, 0.037, 0.07, 20), mat(C.paper, { rough: 0.7 }), [0, 0.1, 0]);
+  return o;
+}
