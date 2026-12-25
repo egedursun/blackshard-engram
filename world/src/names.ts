@@ -55,6 +55,7 @@ export const ITEMS: Record<string, Name> = {
   telescope: { tr: "Teleskop", en: "Telescope" },
   toilet: { tr: "Tuvalet kabini", en: "Toilet cabin" },
   treadmill: { tr: "Koşu bandı", en: "Treadmill" },
+  tv: { tr: "Televizyon", en: "Television" },
   typewriter: { tr: "Daktilo", en: "Typewriter" },
   wardrobe: { tr: "Gardırop", en: "Wardrobe" },
   washbasin: { tr: "Aynalı lavabo", en: "Mirrored washbasin" },
