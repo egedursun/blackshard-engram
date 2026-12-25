@@ -260,7 +260,7 @@ pub const RULES: Rules = Rules {
     at_copy_mm: 150,
     walk_speed_mms: 2000,
     walk_speed_min_mms: 500,
-    walk_speed_max_mms: 5000,
+    walk_speed_max_mms: ROOT_FRAME_MM * FRAME_HZ * 1000 / WALK_PEAK_PERMILLE,
     teleport_ms: 1000,
     copies: 4,
     copies_min: 1,
@@ -732,6 +732,7 @@ const _: () = {
     assert!(RULES.liveness_dead_ms > RULES.liveness_every_ms * 2);
     assert!(RULES.screen_grace_ms > 0 && RULES.login_failures > 0);
     assert!(RULES.walk_speed_min_mms <= RULES.walk_speed_mms && RULES.walk_speed_mms <= RULES.walk_speed_max_mms);
+    assert!(RULES.walk_speed_max_mms * WALK_PEAK_PERMILLE <= ROOT_FRAME_MM * FRAME_HZ * 1000 && WALK_PEAK_PERMILLE >= 1000);
     assert!(RULES.copies_min <= RULES.copies && RULES.copies <= RULES.copies_max);
     assert!(RULES.tool_turn_min_ms < RULES.tool_turn_max_ms);
     assert!(RULES.grid_mm > 0 && RULES.actor_radius_mm > RULES.grid_mm);
@@ -784,3 +785,28 @@ const _: () = {
     );
     assert!(RULES.wake_errors > 0 && RULES.wake_pace_permille > 0 && RULES.summary_sweep_ms > 0 && RULES.profile_every_ms > 0);
 };
+
+pub const ROOT_FRAME_MM: u64 = 80;
+pub const FRAME_HZ: u64 = 60;
+pub const WALK_PEAK_PERMILLE: u64 = 1000;
+pub const WALK_RAMP_MS: u64 = 500;
+pub const WALK_RAMP_MIN_MS: u64 = 250;
+pub const WALK_RAMP_BRISK_MS: u64 = 100;
+pub const WALK_TOP_MMS: u64 = 2150;
+pub const WALK_MIN_MS: u64 = 200;
+
+const _: () = assert!(WALK_RAMP_BRISK_MS < WALK_RAMP_MIN_MS && WALK_RAMP_MIN_MS < WALK_RAMP_MS && 2 * WALK_RAMP_MS > WALK_MIN_MS);
+
+pub fn stride_ms(metres: f64, speed_mms: u64) -> i64 {
+    if metres <= 1e-6 {
+        return 0;
+    }
+    let speed = speed_mms as f64 / 1000.0;
+    let ramp = WALK_RAMP_MS as f64 / 1000.0;
+    let seconds = if metres < speed * ramp {
+        2.0 * (metres * ramp / speed).sqrt()
+    } else {
+        metres / speed + ramp
+    };
+    ((seconds * 1000.0 - 1e-6).ceil() as i64).max(WALK_MIN_MS as i64)
+}
