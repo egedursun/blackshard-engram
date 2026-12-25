@@ -87,3 +87,6 @@ codegen-units = 1
 lto = true
 opt-level = 3
 strip = true
+
+[target.'cfg(windows)'.dev-dependencies]
+windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
