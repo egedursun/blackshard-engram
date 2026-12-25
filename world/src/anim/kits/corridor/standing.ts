@@ -25,7 +25,7 @@ export const SHOWCASE = { keep: (55 * Math.PI) / 180, enter: 0.7, loop: 6.6, exi
 export const WATER = { enter: 1.5, loop: 5.4, exit: 1.8, y: 1.3, right: 0.12, ahead: 0.5, edge: 0.34, face: 0.028, back: 0.006, tips: 0.055, lean: 0.2, droplets: 8, spray: 6, split: { depth: 0.5, width: 0.16 } };
 export const PLANET_MOVE = { keep: (65 * Math.PI) / 180, enter: 0.9, loop: 6.4, exit: 0.9, reach: 0.83, swipeY: 0.18, swipeX: 0.1, gap: 0.025, ringGap: 0.006, lean: 0.45, idleSpin: 0.25, pushSpin: 3.6, coastSpin: 2.4, table: 0.005 };
 export const CONSOLE_MOVE = { enter: 0.6, loop: 8.0, exit: 0.8, gap: 0.33, lampGap: 0.28, lean: 1.0, bloom: 0.06, lampSide: 0.2 };
-export const PLANTER_MOVE = { enter: 0.9, loop: 12.0, exit: 1.0, gap: 0.45, end: 0.4, span: 0.9, pourY: 0.95, pourAhead: 0.33, tilt: 0.75, lean: 0.5, drops: 12, drift: 0.05, leafLean: 1.15, leafY: 0.92 };
+export const PLANTER_MOVE = { enter: 0.9, loop: 12.0, exit: 1.0, gap: 0.34, end: 0.4, span: 0.9, pourY: 0.95, pourAhead: 0.4, tilt: 1.0, lean: 0.5, drops: 12, drift: 0.05, leafLean: 1.15, leafY: 0.92 };
 export const SCULPTURE_MOVE = { enter: 0.6, loop: 12.0, exit: 1.0, radius: 1.0, quarter: Math.PI / 2, arcPoints: 24 };
 
 function moveDef(id: string, item: string, spans: { enter: number; loop: number; exit: number }, frame: MoveDef["frame"], extra: Partial<MoveDef> = {}): MoveDef {
