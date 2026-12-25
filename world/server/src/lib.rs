@@ -48,6 +48,7 @@ pub mod rules;
 pub mod screen;
 pub mod search;
 pub mod setup;
+pub mod speech;
 pub mod store;
 #[cfg(test)]
 mod testkit;

@@ -46,6 +46,8 @@ export type Options = {
   manualFrames?: boolean;
   settings?: Record<string, unknown>;
   deps?: Partial<Deps>;
+  voice?: boolean;
+  autoSpeak?: boolean;
 };
 
 const NATIVE_FETCH = globalThis.fetch;
@@ -123,8 +125,13 @@ export async function rig(opts: Options = {}): Promise<Rig> {
       language: null,
       alerts: { waiting: true, triggers: true, proactive: true, robots: true },
       effort: null,
+      auto_speak: opts.autoSpeak ?? false,
     })),
-    changePreferences: vi.fn(async (p: object) => ({ sound: true, language: null, ...p })),
+    changePreferences: vi.fn(async (p: object) => ({ sound: true, language: null, auto_speak: opts.autoSpeak ?? false, ...p })),
+    voice: vi.fn(async () => (opts.voice ? { ready: true, code: null } : { ready: false, code: "no_voice_clone" })),
+    speech: vi.fn(async (id: number) => ({ message_id: id, duration_ms: 4_000 })),
+    speechPlay: vi.fn(async () => ({ talking: true, start: Date.now(), until: Date.now() + 4_000 })),
+    voiceStop: vi.fn(async () => ({ talking: false, start: null, until: null })),
     answering: vi.fn(async () => ({
       chat: null,
       specter: null,

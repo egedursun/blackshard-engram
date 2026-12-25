@@ -239,7 +239,7 @@ describe("build gate (spec 16)", () => {
     expect(buildProblems(input)).toEqual([]);
     expect(await shippedProblems()).toEqual([]);
     expect(input.lines).toBe(EK_B);
-    expect(input.items.length).toBe(162);
+    expect(input.items.length).toBe(163);
   });
 
   it("rejects an Ek B line with no animation or no timing entry, and an item or decor with no model", () => {
@@ -290,6 +290,8 @@ describe("scope (spec 1, 3, 3.3, Ek A)", () => {
       ["/api/conversations/{id}/messages", ["get"]],
       ["/api/helpers/{run}/{index}/message", ["post"]],
       ["/api/messages/{id}/retry", ["post"]],
+      ["/api/messages/{id}/speech", ["get", "post"]],
+      ["/api/messages/{id}/speech/play", ["post"]],
     ]);
     expect(
       routes.filter((r) => /rewind|truncat|cut|drop/i.test(r.path)).map((r) => [r.path, r.methods]),
@@ -305,7 +307,19 @@ describe("scope (spec 1, 3, 3.3, Ek A)", () => {
     expect(grep(code, /SpeechRecognition|webkitSpeech|speechSynthesis|mobile_entry_point/)).toEqual([]);
     expect([...new Set(grep(code, /getUserMedia|MediaRecorder/).map((hit) => hit.split(":")[0]))]).toEqual(["src/ui/chat/recorder.ts"]);
     expect(grep(code, /from "\.\.\/ui\/chat\/recorder"|from "\.\/recorder"/).map((hit) => hit.split(":")[0])).toEqual(["src/panel/composer.tsx"]);
-    expect(serverRoutes().filter((r) => /voice|audio|speech|phone|mobile/i.test(r.path))).toEqual([]);
+    expect(
+      serverRoutes()
+        .filter((r) => /voice|audio|speech|phone|mobile/i.test(r.path))
+        .map((r) => [r.path, r.methods, r.at])
+        .sort(),
+      "A34: an answer is only read aloud in the clone's voice; nothing takes the person's voice as a message",
+    ).toEqual([
+      ["/api/messages/{id}/speech", ["get", "post"], "server/src/speech.rs"],
+      ["/api/messages/{id}/speech/play", ["post"], "server/src/speech.rs"],
+      ["/api/voice", ["get"], "server/src/speech.rs"],
+      ["/api/voice/stop", ["post"], "server/src/speech.rs"],
+    ]);
+    expect(grep(["server/src/speech.rs"], /Bytes|Multipart|transcri/)).toEqual([]);
     expect(tracked(root, "desktop/gen")).toEqual([]);
     expect(["android", "apple"].filter((p) => existsSync(join(root, "desktop", "gen", p)))).toEqual([]);
     const tauri = JSON.parse(read("desktop/tauri.conf.json"));

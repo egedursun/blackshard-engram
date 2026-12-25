@@ -1164,6 +1164,7 @@ pub fn export(dir: &std::path::Path) -> Result<(), String> {
     crate::setup::export(&config)?;
     crate::prefs::export(&config)?;
     crate::crew::export(&config)?;
+    crate::speech::export(&config)?;
     crate::wardrobe::export(&config, dir)?;
     let mut names: Vec<String> = std::fs::read_dir(dir)
         .map_err(|e| e.to_string())?

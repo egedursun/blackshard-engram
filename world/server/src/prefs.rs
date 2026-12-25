@@ -145,6 +145,8 @@ pub struct Stored {
     pub chat: Option<ChatTuning>,
     #[serde(default)]
     pub specter: Option<String>,
+    #[serde(default)]
+    pub auto_speak: bool,
 }
 
 pub const DEFAULTS: Stored = Stored {
@@ -154,6 +156,7 @@ pub const DEFAULTS: Stored = Stored {
     effort: None,
     chat: None,
     specter: None,
+    auto_speak: false,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -162,6 +165,7 @@ pub struct Preferences {
     pub language: Option<Language>,
     pub alerts: Alerts,
     pub effort: Option<Effort>,
+    pub auto_speak: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -202,6 +206,9 @@ pub struct PreferencesPatch {
     #[serde(default, with = "maybe")]
     #[ts(as = "Option<Effort>", optional = nullable)]
     pub effort: Option<Option<Effort>>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub auto_speak: Option<bool>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, TS)]
@@ -232,6 +239,7 @@ fn view(stored: &Stored) -> Preferences {
         language: stored.language,
         alerts: stored.alerts,
         effort: stored.effort,
+        auto_speak: stored.auto_speak,
     }
 }
 
@@ -291,6 +299,9 @@ pub fn apply(mut stored: Stored, patch: &PreferencesPatch) -> Result<Stored, Cod
     }
     if let Some(e) = patch.effort {
         stored.effort = e;
+    }
+    if let Some(v) = patch.auto_speak {
+        stored.auto_speak = v;
     }
     if let Some(a) = &patch.alerts {
         let mut next = stored.alerts;
@@ -442,7 +453,8 @@ mod tests {
                 alerts: ALL_ALERTS,
                 effort: None,
                 chat: None,
-                specter: None
+                specter: None,
+                auto_speak: false
             }
         );
         let quiet: PreferencesPatch = serde_json::from_str(r#"{"alerts": {"robots": false}}"#).unwrap();
@@ -455,5 +467,11 @@ mod tests {
         assert_eq!(next.effort, Some(Effort::High));
         let reset: PreferencesPatch = serde_json::from_str(r#"{"effort": null}"#).unwrap();
         assert_eq!(apply(next, &reset).unwrap().effort, None);
+        const { assert!(!DEFAULTS.auto_speak, "answers are read aloud only once the person asks, as in BlackShard") };
+        let speak: PreferencesPatch = serde_json::from_str(r#"{"auto_speak": true}"#).unwrap();
+        let spoken = apply(DEFAULTS, &speak).unwrap();
+        assert!(spoken.auto_speak);
+        assert!(view(&spoken).auto_speak);
+        assert_eq!(apply(spoken.clone(), &untouched).unwrap(), spoken);
     }
 }

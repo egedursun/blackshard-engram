@@ -58,7 +58,7 @@ fn status_of(raw: &str) -> AppResult<String> {
     if STATUSES.contains(&status.as_str()) {
         Ok(status)
     } else {
-        Err(AppError::Validation(format!("status must be one of {}.", STATUSES.join(", "))))
+        Err(AppError::Validation(format!("status is one of {}.", STATUSES.join(", "))))
     }
 }
 
@@ -72,7 +72,7 @@ fn due_of(raw: &str) -> AppResult<Option<String>> {
     if day || moment {
         Ok(Some(due.replace('T', " ")))
     } else {
-        Err(AppError::Validation("due must be a day (YYYY-MM-DD) or a time (YYYY-MM-DD HH:MM).".into()))
+        Err(AppError::Validation("due is a day (YYYY-MM-DD) or a time (YYYY-MM-DD HH:MM).".into()))
     }
 }
 
@@ -85,7 +85,7 @@ pub fn get_any(conn: &Connection, id: &str) -> AppResult<Option<Task>> {
 }
 
 fn visible(conn: &Connection, viewer: &Viewer, id: &str) -> AppResult<Task> {
-    get_any(conn, id)?.filter(|t| visible_to(viewer, t)).ok_or_else(|| AppError::Validation(format!("No task with id {} exists for you. Find yours with task_list.", id.trim())))
+    get_any(conn, id)?.filter(|t| visible_to(viewer, t)).ok_or_else(|| AppError::Validation(format!("No task with id {} exists for you. task_list lists yours.", id.trim())))
 }
 
 pub fn notes(conn: &Connection, id: &str) -> AppResult<Vec<Note>> {
@@ -241,7 +241,7 @@ pub fn tools() -> Vec<Tool> {
     vec![
         Tool::new(
             CREATE,
-            "Keeps track of something you will do over time, across conversations: a promise you made, a goal you work toward, a step of a longer plan. Open tasks are listed in your instructions in every conversation until you finish them. Don't use it for things you do right now in this reply.",
+            "Keeps track of something you will do over time, across conversations: a promise you made, a goal you work toward, a step of a longer plan. Open tasks are listed in your instructions in every conversation until you finish them.",
             schema(json!({ "type": "object", "properties": {
                 "title": { "type": "string", "description": "A short name for the task." },
                 "details": { "type": "string", "description": "What it involves and what done looks like." },
@@ -253,7 +253,7 @@ pub fn tools() -> Vec<Tool> {
         .with_annotations(annotations(false)),
         Tool::new(
             UPDATE,
-            "Updates one of your tasks: mark it in_progress, done or cancelled, change its title, details or due date, or add a note about progress so you remember where you left off.",
+            "Updates one of your tasks: marks it in_progress, done or cancelled, changes its title, details or due date, or adds a note about progress to the task's history.",
             schema(json!({ "type": "object", "properties": {
                 "id": { "type": "string", "description": "id of the task." },
                 "status": { "type": "string", "enum": STATUSES },
