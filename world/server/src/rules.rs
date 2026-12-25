@@ -4,6 +4,7 @@ pub mod books;
 pub mod calendar;
 pub mod meals;
 pub mod snacks;
+pub mod music;
 pub mod tv;
 pub mod wardrobe;
 

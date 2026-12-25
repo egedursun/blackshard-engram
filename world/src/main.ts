@@ -337,6 +337,7 @@ if (live && opts.frozenAt === null) {
     music = startMusic(audio, musicAt);
   });
   bus.on((batch) => music?.take(batch));
+  view.subscribe((m) => music?.agent(m.agent));
 }
 const hearFrom = (lead: { x: number; y: number } | null) => {
   const ground = groundTarget(controls.view.target, 0);
