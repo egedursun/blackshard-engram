@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use rmcp::model::{CallToolRequestParams, CallToolResult, ContentBlock as Content, Tool};
-use rmcp::service::{RoleClient, RunningService};
+use rmcp::service::{NotificationContext, RoleClient, RunningService};
 use rmcp::transport::auth::{AuthClient, AuthError, AuthorizationManager, AuthorizationRequest, CredentialStore, OAuthState, StoredCredentials};
 use rmcp::transport::streamable_http_client::{StreamableHttpClient, StreamableHttpClientTransportConfig, StreamableHttpClientWorker, StreamableHttpError, StreamableHttpPostResponse, StreamableHttpResponseLimits};
 use rmcp::transport::{TokioChildProcess, WorkerTransport};
@@ -41,10 +41,56 @@ pub fn crypto() {
     });
 }
 
+#[derive(Default)]
+pub struct Relist {
+    inits: std::sync::atomic::AtomicU64,
+    stale: std::sync::atomic::AtomicBool,
+    gone: std::sync::atomic::AtomicBool,
+    wake: tokio::sync::Notify,
+    running: tokio::sync::Mutex<()>,
+}
+
+impl Relist {
+    fn initialized(&self) {
+        if self.inits.fetch_add(1, std::sync::atomic::Ordering::SeqCst) > 0 {
+            self.mark();
+        }
+    }
+
+    fn mark(&self) {
+        self.stale.store(true, std::sync::atomic::Ordering::SeqCst);
+        self.wake.notify_one();
+    }
+
+    fn end(&self) {
+        self.gone.store(true, std::sync::atomic::Ordering::SeqCst);
+        self.wake.notify_one();
+    }
+
+    pub async fn woken(&self) -> bool {
+        self.wake.notified().await;
+        !self.gone.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+#[derive(Clone, Default)]
+pub struct Ear(Arc<Relist>);
+
+impl rmcp::ClientHandler for Ear {
+    async fn on_tool_list_changed(&self, _context: NotificationContext<RoleClient>) {
+        self.0.mark();
+    }
+}
+
+fn opens_session(message: &rmcp::model::ClientJsonRpcMessage) -> bool {
+    matches!(message, rmcp::model::ClientJsonRpcMessage::Request(r) if matches!(r.request, rmcp::model::ClientRequest::InitializeRequest(_)))
+}
+
 #[derive(Clone)]
 struct Stoppable<C> {
     inner: C,
     stop: CancellationToken,
+    relist: Arc<Relist>,
 }
 
 impl<C: StreamableHttpClient + Sync> Stoppable<C> {
@@ -60,8 +106,12 @@ impl<C: StreamableHttpClient + Sync> Stoppable<C> {
         stream.take_until(self.stop.clone().cancelled_owned()).boxed()
     }
 
-    async fn posted(&self, work: impl std::future::Future<Output = Result<StreamableHttpPostResponse, StreamableHttpError<C::Error>>>) -> Result<StreamableHttpPostResponse, StreamableHttpError<C::Error>> {
-        match self.unless_stopped(work).await? {
+    async fn posted(&self, opens: bool, work: impl std::future::Future<Output = Result<StreamableHttpPostResponse, StreamableHttpError<C::Error>>>) -> Result<StreamableHttpPostResponse, StreamableHttpError<C::Error>> {
+        let answer = self.unless_stopped(work).await?;
+        if opens {
+            self.relist.initialized();
+        }
+        match answer {
             StreamableHttpPostResponse::Sse(stream, session) => Ok(StreamableHttpPostResponse::Sse(self.bounded(stream), session)),
             other => Ok(other),
         }
@@ -72,15 +122,15 @@ impl<C: StreamableHttpClient + Sync> StreamableHttpClient for Stoppable<C> {
     type Error = C::Error;
 
     fn post_message(&self, uri: Arc<str>, message: rmcp::model::ClientJsonRpcMessage, session_id: Option<Arc<str>>, auth_header: Option<String>, custom_headers: HashMap<http::HeaderName, http::HeaderValue>) -> impl std::future::Future<Output = Result<StreamableHttpPostResponse, StreamableHttpError<Self::Error>>> + Send + '_ {
-        self.posted(self.inner.post_message(uri, message, session_id, auth_header, custom_headers))
+        self.posted(opens_session(&message), self.inner.post_message(uri, message, session_id, auth_header, custom_headers))
     }
 
     fn post_message_with_max_sse_event_size(&self, uri: Arc<str>, message: rmcp::model::ClientJsonRpcMessage, session_id: Option<Arc<str>>, auth_header: Option<String>, custom_headers: HashMap<http::HeaderName, http::HeaderValue>, max_sse_event_size: usize) -> impl std::future::Future<Output = Result<StreamableHttpPostResponse, StreamableHttpError<Self::Error>>> + Send + '_ {
-        self.posted(self.inner.post_message_with_max_sse_event_size(uri, message, session_id, auth_header, custom_headers, max_sse_event_size))
+        self.posted(opens_session(&message), self.inner.post_message_with_max_sse_event_size(uri, message, session_id, auth_header, custom_headers, max_sse_event_size))
     }
 
     fn post_message_with_response_limits(&self, uri: Arc<str>, message: rmcp::model::ClientJsonRpcMessage, session_id: Option<Arc<str>>, auth_header: Option<String>, custom_headers: HashMap<http::HeaderName, http::HeaderValue>, limits: StreamableHttpResponseLimits) -> impl std::future::Future<Output = Result<StreamableHttpPostResponse, StreamableHttpError<Self::Error>>> + Send + '_ {
-        self.posted(self.inner.post_message_with_response_limits(uri, message, session_id, auth_header, custom_headers, limits))
+        self.posted(opens_session(&message), self.inner.post_message_with_response_limits(uri, message, session_id, auth_header, custom_headers, limits))
     }
 
     fn delete_session(&self, uri: Arc<str>, session_id: Arc<str>, auth_header: Option<String>, custom_headers: HashMap<http::HeaderName, http::HeaderValue>) -> impl std::future::Future<Output = Result<(), StreamableHttpError<Self::Error>>> + Send + '_ {
@@ -96,9 +146,9 @@ impl<C: StreamableHttpClient + Sync> StreamableHttpClient for Stoppable<C> {
     }
 }
 
-fn http_transport<C: StreamableHttpClient + Sync>(client: C, config: StreamableHttpClientTransportConfig) -> WorkerTransport<StreamableHttpClientWorker<Stoppable<C>>> {
+fn http_transport<C: StreamableHttpClient + Sync>(client: C, config: StreamableHttpClientTransportConfig, relist: &Arc<Relist>) -> WorkerTransport<StreamableHttpClientWorker<Stoppable<C>>> {
     let stop = CancellationToken::new();
-    WorkerTransport::spawn_with_ct(StreamableHttpClientWorker::new(Stoppable { inner: client, stop: stop.clone() }, config), stop)
+    WorkerTransport::spawn_with_ct(StreamableHttpClientWorker::new(Stoppable { inner: client, stop: stop.clone(), relist: Arc::clone(relist) }, config), stop)
 }
 
 pub async fn refused(url: &str) -> bool {
@@ -141,18 +191,19 @@ pub type SharedAuth = AuthClient<reqwest13::Client>;
 pub type AuthSlot = Arc<tokio::sync::Mutex<Option<SharedAuth>>>;
 
 pub struct Remote {
-    client: RunningService<RoleClient, ()>,
+    client: RunningService<RoleClient, Ear>,
     closed: std::sync::atomic::AtomicBool,
     #[cfg_attr(not(test), allow(dead_code))]
     auth: Option<SharedAuth>,
-    pub tools: Vec<Tool>,
+    tools: std::sync::Mutex<Arc<Vec<Tool>>>,
+    relist: Arc<Relist>,
     protocol: std::sync::Mutex<Option<u64>>,
     pid: Option<u32>,
     #[cfg_attr(not(test), allow(dead_code))]
     resumes: bool,
 }
 
-async fn protocol_of(client: &RunningService<RoleClient, ()>, tools: &[Tool]) -> Result<Option<u64>, ()> {
+async fn protocol_of(client: &RunningService<RoleClient, Ear>, tools: &[Tool]) -> Result<Option<u64>, ()> {
     if !tools.iter().any(|t| t.name == super::hook::INFO) {
         return Ok(None);
     }
@@ -194,7 +245,7 @@ impl Remote {
     }
 
     pub async fn check_protocol(&self) -> bool {
-        let Ok(found) = protocol_of(&self.client, &self.tools).await else { return false };
+        let Ok(found) = protocol_of(&self.client, &self.tools()).await else { return false };
         *self.protocol.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = found;
         true
     }
@@ -207,6 +258,36 @@ impl Remote {
     #[cfg(test)]
     pub fn resumes(&self) -> bool {
         self.resumes
+    }
+
+    fn made(client: RunningService<RoleClient, Ear>, tools: Vec<Tool>, auth: Option<SharedAuth>, pid: Option<u32>, resumes: bool) -> Remote {
+        let relist = Arc::clone(&client.service().0);
+        Remote { client, closed: Default::default(), auth, tools: std::sync::Mutex::new(Arc::new(tools)), relist, protocol: Default::default(), pid, resumes }
+    }
+
+    pub fn tools(&self) -> Arc<Vec<Tool>> {
+        Arc::clone(&self.tools.lock().unwrap_or_else(std::sync::PoisonError::into_inner))
+    }
+
+    pub fn relisting(&self) -> Arc<Relist> {
+        Arc::clone(&self.relist)
+    }
+
+    pub async fn relist(&self) -> bool {
+        let _running = self.relist.running.lock().await;
+        if !self.relist.stale.swap(false, std::sync::atomic::Ordering::SeqCst) {
+            return false;
+        }
+        match tokio::time::timeout(HTTP_START, self.client.list_all_tools()).await {
+            Ok(Ok(tools)) => {
+                *self.tools.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Arc::new(tools);
+                true
+            }
+            _ => {
+                self.relist.stale.store(true, std::sync::atomic::Ordering::SeqCst);
+                false
+            }
+        }
     }
 
     pub fn alive(&self) -> bool {
@@ -262,6 +343,7 @@ impl Remote {
 
 impl Drop for Remote {
     fn drop(&mut self) {
+        self.relist.end();
         if let Some(pid) = self.pid {
             crate::procs::unregister(pid);
         }
@@ -429,13 +511,13 @@ async fn connect_stdio(command: &str, args: &[String], cwd: Option<&str>, secret
         crate::procs::register(pid);
     }
     let started = tokio::time::timeout(STDIO_START, async {
-        let client = ().serve(transport).await.map_err(|e| e.to_string())?;
+        let client = Ear::default().serve(transport).await.map_err(|e| e.to_string())?;
         let tools = client.list_all_tools().await.map_err(|e| e.to_string())?;
         Ok::<_, String>((client, tools))
     })
     .await;
     match started {
-        Ok(Ok((client, tools))) => Ok(Remote { client, closed: Default::default(), auth: None, tools, protocol: Default::default(), pid, resumes: true }),
+        Ok(Ok((client, tools))) => Ok(Remote::made(client, tools, None, pid, true)),
         Ok(Err(e)) => {
             if let Some(pid) = pid {
                 crate::procs::unregister(pid);
@@ -491,18 +573,18 @@ fn http_failure(url: &str, error: &str, headers: bool) -> Failure {
     Failure::Failed(crate::t!("core.remote.connect_failed", error = error.chars().take(300).collect::<String>()))
 }
 
-async fn finish_http<T>(transport: T, url: &str, resumes: bool, auth: Option<SharedAuth>, headers: bool) -> Result<Remote, Failure>
+async fn finish_http<T>(transport: T, ear: Ear, url: &str, resumes: bool, auth: Option<SharedAuth>, headers: bool) -> Result<Remote, Failure>
 where
     T: rmcp::transport::Transport<RoleClient> + Send + 'static,
 {
     let started = tokio::time::timeout(HTTP_START, async {
-        let client = ().serve(transport).await.map_err(|e| format!("{e:?} {e}"))?;
+        let client = ear.serve(transport).await.map_err(|e| format!("{e:?} {e}"))?;
         let tools = client.list_all_tools().await.map_err(|e| format!("{e:?} {e}"))?;
         Ok::<_, String>((client, tools))
     })
     .await;
     match started {
-        Ok(Ok((client, tools))) => Ok(Remote { client, closed: Default::default(), auth, tools, protocol: Default::default(), pid: None, resumes }),
+        Ok(Ok((client, tools))) => Ok(Remote::made(client, tools, auth, None, resumes)),
         Ok(Err(e)) => Err(http_failure(url, &e, headers)),
         Err(_) => Err(Failure::Failed(crate::t!("core.remote.handshake_timeout"))),
     }
@@ -561,9 +643,11 @@ async fn connect_as(entry: &ServerEntry, secrets: &Secrets, data: Option<Arc<Use
                         None => return Err(Failure::NeedsAuth),
                     },
                 };
-                return finish_http(http_transport(client.clone(), config), url, resumes, Some(client), false).await;
+                let ear = Ear::default();
+                return finish_http(http_transport(client.clone(), config, &ear.0), ear, url, resumes, Some(client), false).await;
             }
-            finish_http(http_transport(reqwest13::Client::new(), config), url, resumes, None, !secrets.headers.is_empty()).await
+            let ear = Ear::default();
+            finish_http(http_transport(reqwest13::Client::new(), config, &ear.0), ear, url, resumes, None, !secrets.headers.is_empty()).await
         }
     }
 }
