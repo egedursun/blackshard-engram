@@ -1,5 +1,6 @@
 import type { ActivityRecord } from "../protocol";
 import { house } from "../house";
+import { mealOfInput } from "../items/meals";
 import { baseId, ITEMS, NEEDS, type Name } from "../names";
 import { UI } from "../ui/i18n";
 import { say, type Lang } from "../life/words";
@@ -402,10 +403,23 @@ export function pouredLine(r: Pick<ActivityRecord, "name" | "input"> & { status?
   return (r.status === "running" ? p.now : p.done)[lang].replace("{x}", name);
 }
 
+const MEAL_LINE: Record<"done" | "now", Name> = {
+  done: { tr: "Yemek masasında {tr} yedi", en: "Had {en_a} at the dining table" },
+  now: { tr: "Yemek masasında {tr} yiyor", en: "Having {en_a} at the dining table" },
+};
+
+function mealLine(r: Pick<ActivityRecord, "name" | "input"> & { status?: string }, lang: Lang): string | null {
+  const m = r.name === "eat" ? mealOfInput(r.input) : undefined;
+  if (!m) return null;
+  return MEAL_LINE[r.status === "running" ? "now" : "done"][lang].replace("{tr}", m.tr).replace("{en_a}", m.en_a);
+}
+
 function lifeLine(r: Pick<ActivityRecord, "name" | "input"> & { status?: string }, lang: Lang): string {
   const poured = pouredLine(r, lang);
   if (poured) return poured;
   const [head, tail] = r.name.split(".");
+  const meal = mealLine(r, lang);
+  if (meal) return meal;
   const variant = tail ?? variantOf(r.input);
   const table = r.status === "running" ? LIFE_NOW : LIFE_LINES;
   const found = (variant && (table[variant] ?? LIFE_LINES[variant])) || table[head] || LIFE_LINES[head];

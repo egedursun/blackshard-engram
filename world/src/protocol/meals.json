@@ -1,0 +1,1262 @@
+{
+  "courses": [
+    "breakfast",
+    "main",
+    "dessert"
+  ],
+  "families": [
+    "plate",
+    "bowl",
+    "board",
+    "basket",
+    "pot"
+  ],
+  "meals": [
+    {
+      "course": "main",
+      "en": "hamburger",
+      "en_a": "a hamburger",
+      "family": "board",
+      "id": "hamburger",
+      "routed": null,
+      "tr": "hamburger",
+      "utensil": "hands"
+    },
+    {
+      "course": "main",
+      "en": "cheeseburger",
+      "en_a": "a cheeseburger",
+      "family": "board",
+      "id": "cheeseburger",
+      "routed": null,
+      "tr": "cheeseburger",
+      "utensil": "hands"
+    },
+    {
+      "course": "main",
+      "en": "pizza",
+      "en_a": "pizza",
+      "family": "board",
+      "id": "pizza",
+      "routed": null,
+      "tr": "pizza",
+      "utensil": "hands"
+    },
+    {
+      "course": "main",
+      "en": "sandwich",
+      "en_a": "a sandwich",
+      "family": "board",
+      "id": "sandwich",
+      "routed": null,
+      "tr": "sandviç",
+      "utensil": "hands"
+    },
+    {
+      "course": "main",
+      "en": "club sandwich",
+      "en_a": "a club sandwich",
+      "family": "board",
+      "id": "club_sandwich",
+      "routed": null,
+      "tr": "club sandviç",
+      "utensil": "hands"
+    },
+    {
+      "course": "main",
+      "en": "tacos",
+      "en_a": "tacos",
+      "family": "plate",
+      "id": "taco",
+      "routed": null,
+      "tr": "taco",
+      "utensil": "hands"
+    },
+    {
+      "course": "main",
+      "en": "burrito",
+      "en_a": "a burrito",
+      "family": "plate",
+      "id": "burrito",
+      "routed": null,
+      "tr": "burrito",
+      "utensil": "hands"
+    },
+    {
+      "course": "main",
+      "en": "quesadilla",
+      "en_a": "a quesadilla",
+      "family": "board",
+      "id": "quesadilla",
+      "routed": null,
+      "tr": "quesadilla",
+      "utensil": "hands"
+    },
+    {
+      "course": "main",
+      "en": "hot dog",
+      "en_a": "a hot dog",
+      "family": "basket",
+      "id": "hot_dog",
+      "routed": null,
+      "tr": "hot dog",
+      "utensil": "hands"
+    },
+    {
+      "course": "main",
+      "en": "wrap",
+      "en_a": "a wrap",
+      "family": "plate",
+      "id": "wrap",
+      "routed": null,
+      "tr": "wrap",
+      "utensil": "hands"
+    },
+    {
+      "course": "main",
+      "en": "falafel",
+      "en_a": "falafel",
+      "family": "plate",
+      "id": "falafel",
+      "routed": null,
+      "tr": "falafel",
+      "utensil": "hands"
+    },
+    {
+      "course": "main",
+      "en": "kebab",
+      "en_a": "a kebab",
+      "family": "plate",
+      "id": "kebab",
+      "routed": null,
+      "tr": "kebap",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "main",
+      "en": "steak",
+      "en_a": "a steak",
+      "family": "plate",
+      "id": "steak",
+      "routed": null,
+      "tr": "biftek",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "main",
+      "en": "ribs",
+      "en_a": "ribs",
+      "family": "board",
+      "id": "ribs",
+      "routed": null,
+      "tr": "kaburga",
+      "utensil": "hands"
+    },
+    {
+      "course": "main",
+      "en": "grilled chicken",
+      "en_a": "grilled chicken",
+      "family": "plate",
+      "id": "grilled_chicken",
+      "routed": null,
+      "tr": "ızgara tavuk",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "main",
+      "en": "fried chicken",
+      "en_a": "fried chicken",
+      "family": "basket",
+      "id": "fried_chicken",
+      "routed": null,
+      "tr": "kızarmış tavuk",
+      "utensil": "hands"
+    },
+    {
+      "course": "main",
+      "en": "chicken wings",
+      "en_a": "chicken wings",
+      "family": "basket",
+      "id": "chicken_wings",
+      "routed": null,
+      "tr": "tavuk kanat",
+      "utensil": "hands"
+    },
+    {
+      "course": "main",
+      "en": "köfte",
+      "en_a": "köfte",
+      "family": "plate",
+      "id": "kofte",
+      "routed": null,
+      "tr": "köfte",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "main",
+      "en": "grilled salmon",
+      "en_a": "grilled salmon",
+      "family": "plate",
+      "id": "grilled_salmon",
+      "routed": null,
+      "tr": "ızgara somon",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "main",
+      "en": "fish and chips",
+      "en_a": "fish and chips",
+      "family": "basket",
+      "id": "fish_and_chips",
+      "routed": null,
+      "tr": "fish and chips",
+      "utensil": "hands"
+    },
+    {
+      "course": "main",
+      "en": "shrimp",
+      "en_a": "shrimp",
+      "family": "plate",
+      "id": "shrimp",
+      "routed": null,
+      "tr": "karides",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "main",
+      "en": "lobster",
+      "en_a": "lobster",
+      "family": "plate",
+      "id": "lobster",
+      "routed": null,
+      "tr": "ıstakoz",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "main",
+      "en": "spaghetti",
+      "en_a": "spaghetti",
+      "family": "plate",
+      "id": "spaghetti",
+      "routed": null,
+      "tr": "spagetti",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "main",
+      "en": "lasagne",
+      "en_a": "lasagne",
+      "family": "plate",
+      "id": "lasagne",
+      "routed": null,
+      "tr": "lazanya",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "main",
+      "en": "mac and cheese",
+      "en_a": "mac and cheese",
+      "family": "bowl",
+      "id": "mac_and_cheese",
+      "routed": null,
+      "tr": "makarna ve peynir",
+      "utensil": "spoon"
+    },
+    {
+      "course": "main",
+      "en": "ravioli",
+      "en_a": "ravioli",
+      "family": "plate",
+      "id": "ravioli",
+      "routed": null,
+      "tr": "ravioli",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "main",
+      "en": "risotto",
+      "en_a": "risotto",
+      "family": "bowl",
+      "id": "risotto",
+      "routed": null,
+      "tr": "risotto",
+      "utensil": "spoon"
+    },
+    {
+      "course": "main",
+      "en": "gnocchi",
+      "en_a": "gnocchi",
+      "family": "plate",
+      "id": "gnocchi",
+      "routed": null,
+      "tr": "gnocchi",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "main",
+      "en": "rice pilaf",
+      "en_a": "rice pilaf",
+      "family": "plate",
+      "id": "pilaf",
+      "routed": null,
+      "tr": "pilav",
+      "utensil": "spoon"
+    },
+    {
+      "course": "main",
+      "en": "paella",
+      "en_a": "paella",
+      "family": "pot",
+      "id": "paella",
+      "routed": null,
+      "tr": "paella",
+      "utensil": "spoon"
+    },
+    {
+      "course": "main",
+      "en": "curry",
+      "en_a": "a curry",
+      "family": "bowl",
+      "id": "curry",
+      "routed": null,
+      "tr": "köri",
+      "utensil": "spoon"
+    },
+    {
+      "course": "main",
+      "en": "fried rice",
+      "en_a": "fried rice",
+      "family": "bowl",
+      "id": "fried_rice",
+      "routed": null,
+      "tr": "kızarmış pilav",
+      "utensil": "chopsticks"
+    },
+    {
+      "course": "main",
+      "en": "noodles",
+      "en_a": "noodles",
+      "family": "bowl",
+      "id": "noodles",
+      "routed": null,
+      "tr": "noodle",
+      "utensil": "chopsticks"
+    },
+    {
+      "course": "main",
+      "en": "pad thai",
+      "en_a": "pad thai",
+      "family": "plate",
+      "id": "pad_thai",
+      "routed": null,
+      "tr": "pad thai",
+      "utensil": "chopsticks"
+    },
+    {
+      "course": "main",
+      "en": "ramen",
+      "en_a": "ramen",
+      "family": "bowl",
+      "id": "ramen",
+      "routed": null,
+      "tr": "ramen",
+      "utensil": "chopsticks"
+    },
+    {
+      "course": "main",
+      "en": "sushi",
+      "en_a": "sushi",
+      "family": "board",
+      "id": "sushi",
+      "routed": null,
+      "tr": "sushi",
+      "utensil": "chopsticks"
+    },
+    {
+      "course": "main",
+      "en": "dumplings",
+      "en_a": "dumplings",
+      "family": "basket",
+      "id": "dumplings",
+      "routed": null,
+      "tr": "dumpling",
+      "utensil": "chopsticks"
+    },
+    {
+      "course": "main",
+      "en": "spring rolls",
+      "en_a": "spring rolls",
+      "family": "plate",
+      "id": "spring_rolls",
+      "routed": null,
+      "tr": "bahar böreği",
+      "utensil": "chopsticks"
+    },
+    {
+      "course": "main",
+      "en": "poke bowl",
+      "en_a": "a poke bowl",
+      "family": "bowl",
+      "id": "poke_bowl",
+      "routed": null,
+      "tr": "poke kâsesi",
+      "utensil": "chopsticks"
+    },
+    {
+      "course": "main",
+      "en": "Caesar salad",
+      "en_a": "a Caesar salad",
+      "family": "bowl",
+      "id": "caesar_salad",
+      "routed": null,
+      "tr": "Sezar salata",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "main",
+      "en": "Greek salad",
+      "en_a": "a Greek salad",
+      "family": "bowl",
+      "id": "greek_salad",
+      "routed": null,
+      "tr": "Yunan salatası",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "main",
+      "en": "tomato soup",
+      "en_a": "tomato soup",
+      "family": "bowl",
+      "id": "tomato_soup",
+      "routed": null,
+      "tr": "domates çorbası",
+      "utensil": "spoon"
+    },
+    {
+      "course": "main",
+      "en": "mushroom soup",
+      "en_a": "mushroom soup",
+      "family": "bowl",
+      "id": "mushroom_soup",
+      "routed": null,
+      "tr": "mantar çorbası",
+      "utensil": "spoon"
+    },
+    {
+      "course": "main",
+      "en": "chicken soup",
+      "en_a": "chicken soup",
+      "family": "bowl",
+      "id": "chicken_soup",
+      "routed": null,
+      "tr": "tavuk çorbası",
+      "utensil": "spoon"
+    },
+    {
+      "course": "main",
+      "en": "güveç stew",
+      "en_a": "a güveç stew",
+      "family": "pot",
+      "id": "guvec",
+      "routed": null,
+      "tr": "güveç",
+      "utensil": "spoon"
+    },
+    {
+      "course": "main",
+      "en": "mashed potatoes",
+      "en_a": "mashed potatoes",
+      "family": "plate",
+      "id": "mashed_potatoes",
+      "routed": null,
+      "tr": "patates püresi",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "main",
+      "en": "baked potato",
+      "en_a": "a baked potato",
+      "family": "plate",
+      "id": "baked_potato",
+      "routed": null,
+      "tr": "fırın patates",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "main",
+      "en": "fries",
+      "en_a": "fries",
+      "family": "basket",
+      "id": "fries",
+      "routed": null,
+      "tr": "patates kızartması",
+      "utensil": "hands"
+    },
+    {
+      "course": "main",
+      "en": "grilled vegetables",
+      "en_a": "grilled vegetables",
+      "family": "plate",
+      "id": "grilled_vegetables",
+      "routed": null,
+      "tr": "ızgara sebze",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "breakfast",
+      "en": "omelette",
+      "en_a": "an omelette",
+      "family": "plate",
+      "id": "omelette",
+      "routed": null,
+      "tr": "omlet",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "breakfast",
+      "en": "fried eggs",
+      "en_a": "fried eggs",
+      "family": "pot",
+      "id": "fried_eggs",
+      "routed": null,
+      "tr": "sahanda yumurta",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "breakfast",
+      "en": "eggs Benedict",
+      "en_a": "eggs Benedict",
+      "family": "plate",
+      "id": "eggs_benedict",
+      "routed": null,
+      "tr": "eggs benedict",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "breakfast",
+      "en": "avocado toast",
+      "en_a": "avocado toast",
+      "family": "board",
+      "id": "avocado_toast",
+      "routed": null,
+      "tr": "avokadolu tost",
+      "utensil": "hands"
+    },
+    {
+      "course": "breakfast",
+      "en": "French toast",
+      "en_a": "French toast",
+      "family": "plate",
+      "id": "french_toast",
+      "routed": null,
+      "tr": "french toast",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "breakfast",
+      "en": "pancakes",
+      "en_a": "pancakes",
+      "family": "plate",
+      "id": "pancakes",
+      "routed": null,
+      "tr": "pankek",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "breakfast",
+      "en": "waffle",
+      "en_a": "a waffle",
+      "family": "plate",
+      "id": "waffle",
+      "routed": null,
+      "tr": "waffle",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "breakfast",
+      "en": "croissant",
+      "en_a": "a croissant",
+      "family": "plate",
+      "id": "croissant",
+      "routed": null,
+      "tr": "kruvasan",
+      "utensil": "hands"
+    },
+    {
+      "course": "breakfast",
+      "en": "bagel",
+      "en_a": "a bagel",
+      "family": "board",
+      "id": "bagel",
+      "routed": null,
+      "tr": "bagel",
+      "utensil": "hands"
+    },
+    {
+      "course": "breakfast",
+      "en": "oatmeal",
+      "en_a": "oatmeal",
+      "family": "bowl",
+      "id": "oatmeal",
+      "routed": null,
+      "tr": "yulaf",
+      "utensil": "spoon"
+    },
+    {
+      "course": "breakfast",
+      "en": "granola and yogurt",
+      "en_a": "granola and yogurt",
+      "family": "bowl",
+      "id": "granola_yogurt",
+      "routed": null,
+      "tr": "granola ve yoğurt",
+      "utensil": "spoon"
+    },
+    {
+      "course": "breakfast",
+      "en": "fruit plate",
+      "en_a": "a fruit plate",
+      "family": "plate",
+      "id": "fruit_plate",
+      "routed": null,
+      "tr": "meyve tabağı",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "breakfast",
+      "en": "cheese plate",
+      "en_a": "a cheese plate",
+      "family": "board",
+      "id": "cheese_plate",
+      "routed": null,
+      "tr": "peynir tabağı",
+      "utensil": "hands"
+    },
+    {
+      "course": "main",
+      "en": "hummus and pita",
+      "en_a": "hummus and pita",
+      "family": "plate",
+      "id": "hummus_pita",
+      "routed": null,
+      "tr": "humus ve pide",
+      "utensil": "hands"
+    },
+    {
+      "course": "dessert",
+      "en": "cheesecake",
+      "en_a": "cheesecake",
+      "family": "plate",
+      "id": "cheesecake",
+      "routed": null,
+      "tr": "cheesecake",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "dessert",
+      "en": "chocolate cake",
+      "en_a": "chocolate cake",
+      "family": "plate",
+      "id": "chocolate_cake",
+      "routed": null,
+      "tr": "çikolatalı kek",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "dessert",
+      "en": "apple pie",
+      "en_a": "apple pie",
+      "family": "plate",
+      "id": "apple_pie",
+      "routed": null,
+      "tr": "elmalı turta",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "dessert",
+      "en": "tiramisu",
+      "en_a": "tiramisu",
+      "family": "bowl",
+      "id": "tiramisu",
+      "routed": null,
+      "tr": "tiramisu",
+      "utensil": "spoon"
+    },
+    {
+      "course": "dessert",
+      "en": "brownie",
+      "en_a": "a brownie",
+      "family": "plate",
+      "id": "brownie",
+      "routed": null,
+      "tr": "brownie",
+      "utensil": "hands"
+    },
+    {
+      "course": "dessert",
+      "en": "donut",
+      "en_a": "a donut",
+      "family": "plate",
+      "id": "donut",
+      "routed": null,
+      "tr": "donut",
+      "utensil": "hands"
+    },
+    {
+      "course": "dessert",
+      "en": "ice cream",
+      "en_a": "ice cream",
+      "family": "bowl",
+      "id": "ice_cream",
+      "routed": "ice_cream",
+      "tr": "dondurma",
+      "utensil": "spoon"
+    },
+    {
+      "course": "main",
+      "en": "biryani",
+      "en_a": "biryani",
+      "family": "pot",
+      "id": "biryani",
+      "routed": null,
+      "tr": "biryani",
+      "utensil": "spoon"
+    },
+    {
+      "course": "main",
+      "en": "dal",
+      "en_a": "dal",
+      "family": "bowl",
+      "id": "dal",
+      "routed": null,
+      "tr": "dal",
+      "utensil": "spoon"
+    },
+    {
+      "course": "main",
+      "en": "tandoori chicken",
+      "en_a": "tandoori chicken",
+      "family": "plate",
+      "id": "tandoori_chicken",
+      "routed": null,
+      "tr": "tandır tavuk",
+      "utensil": "hands"
+    },
+    {
+      "course": "main",
+      "en": "samosas",
+      "en_a": "samosas",
+      "family": "plate",
+      "id": "samosa",
+      "routed": null,
+      "tr": "samosa",
+      "utensil": "hands"
+    },
+    {
+      "course": "main",
+      "en": "dosa",
+      "en_a": "a dosa",
+      "family": "plate",
+      "id": "dosa",
+      "routed": null,
+      "tr": "dosa",
+      "utensil": "hands"
+    },
+    {
+      "course": "main",
+      "en": "naan",
+      "en_a": "naan",
+      "family": "basket",
+      "id": "naan",
+      "routed": null,
+      "tr": "naan",
+      "utensil": "hands"
+    },
+    {
+      "course": "main",
+      "en": "Peking duck",
+      "en_a": "Peking duck",
+      "family": "plate",
+      "id": "peking_duck",
+      "routed": null,
+      "tr": "Pekin ördeği",
+      "utensil": "chopsticks"
+    },
+    {
+      "course": "main",
+      "en": "mapo tofu",
+      "en_a": "mapo tofu",
+      "family": "bowl",
+      "id": "mapo_tofu",
+      "routed": null,
+      "tr": "mapo tofu",
+      "utensil": "spoon"
+    },
+    {
+      "course": "main",
+      "en": "sweet and sour chicken",
+      "en_a": "sweet and sour chicken",
+      "family": "plate",
+      "id": "sweet_sour_chicken",
+      "routed": null,
+      "tr": "tatlı ekşi tavuk",
+      "utensil": "chopsticks"
+    },
+    {
+      "course": "main",
+      "en": "hot pot",
+      "en_a": "hot pot",
+      "family": "pot",
+      "id": "hot_pot",
+      "routed": null,
+      "tr": "hot pot",
+      "utensil": "chopsticks"
+    },
+    {
+      "course": "main",
+      "en": "bao buns",
+      "en_a": "bao buns",
+      "family": "basket",
+      "id": "bao",
+      "routed": null,
+      "tr": "bao",
+      "utensil": "hands"
+    },
+    {
+      "course": "breakfast",
+      "en": "congee",
+      "en_a": "congee",
+      "family": "bowl",
+      "id": "congee",
+      "routed": null,
+      "tr": "pirinç lapası",
+      "utensil": "spoon"
+    },
+    {
+      "course": "main",
+      "en": "bibimbap",
+      "en_a": "bibimbap",
+      "family": "bowl",
+      "id": "bibimbap",
+      "routed": null,
+      "tr": "bibimbap",
+      "utensil": "spoon"
+    },
+    {
+      "course": "main",
+      "en": "kimbap",
+      "en_a": "kimbap",
+      "family": "board",
+      "id": "kimbap",
+      "routed": null,
+      "tr": "kimbap",
+      "utensil": "chopsticks"
+    },
+    {
+      "course": "main",
+      "en": "Korean barbecue",
+      "en_a": "Korean barbecue",
+      "family": "plate",
+      "id": "korean_bbq",
+      "routed": null,
+      "tr": "Kore barbeküsü",
+      "utensil": "chopsticks"
+    },
+    {
+      "course": "main",
+      "en": "kimchi stew",
+      "en_a": "kimchi stew",
+      "family": "pot",
+      "id": "kimchi_stew",
+      "routed": null,
+      "tr": "kimchi güveci",
+      "utensil": "spoon"
+    },
+    {
+      "course": "main",
+      "en": "pho",
+      "en_a": "pho",
+      "family": "bowl",
+      "id": "pho",
+      "routed": null,
+      "tr": "pho",
+      "utensil": "chopsticks"
+    },
+    {
+      "course": "main",
+      "en": "banh mi",
+      "en_a": "a banh mi",
+      "family": "board",
+      "id": "banh_mi",
+      "routed": null,
+      "tr": "banh mi",
+      "utensil": "hands"
+    },
+    {
+      "course": "main",
+      "en": "tom yum",
+      "en_a": "tom yum",
+      "family": "bowl",
+      "id": "tom_yum",
+      "routed": null,
+      "tr": "tom yum",
+      "utensil": "spoon"
+    },
+    {
+      "course": "main",
+      "en": "satay",
+      "en_a": "satay",
+      "family": "plate",
+      "id": "satay",
+      "routed": null,
+      "tr": "satay",
+      "utensil": "hands"
+    },
+    {
+      "course": "main",
+      "en": "nasi goreng",
+      "en_a": "nasi goreng",
+      "family": "plate",
+      "id": "nasi_goreng",
+      "routed": null,
+      "tr": "nasi goreng",
+      "utensil": "spoon"
+    },
+    {
+      "course": "main",
+      "en": "enchiladas",
+      "en_a": "enchiladas",
+      "family": "plate",
+      "id": "enchiladas",
+      "routed": null,
+      "tr": "enchilada",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "main",
+      "en": "tamales",
+      "en_a": "tamales",
+      "family": "plate",
+      "id": "tamales",
+      "routed": null,
+      "tr": "tamale",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "main",
+      "en": "empanadas",
+      "en_a": "empanadas",
+      "family": "basket",
+      "id": "empanadas",
+      "routed": null,
+      "tr": "empanada",
+      "utensil": "hands"
+    },
+    {
+      "course": "main",
+      "en": "arepa",
+      "en_a": "an arepa",
+      "family": "plate",
+      "id": "arepa",
+      "routed": null,
+      "tr": "arepa",
+      "utensil": "hands"
+    },
+    {
+      "course": "main",
+      "en": "ceviche",
+      "en_a": "ceviche",
+      "family": "bowl",
+      "id": "ceviche",
+      "routed": null,
+      "tr": "ceviche",
+      "utensil": "spoon"
+    },
+    {
+      "course": "main",
+      "en": "feijoada",
+      "en_a": "feijoada",
+      "family": "pot",
+      "id": "feijoada",
+      "routed": null,
+      "tr": "feijoada",
+      "utensil": "spoon"
+    },
+    {
+      "course": "main",
+      "en": "nachos",
+      "en_a": "nachos",
+      "family": "plate",
+      "id": "nachos",
+      "routed": null,
+      "tr": "nachos",
+      "utensil": "hands"
+    },
+    {
+      "course": "main",
+      "en": "chili",
+      "en_a": "chili",
+      "family": "bowl",
+      "id": "chili",
+      "routed": null,
+      "tr": "chili",
+      "utensil": "spoon"
+    },
+    {
+      "course": "breakfast",
+      "en": "shakshuka",
+      "en_a": "shakshuka",
+      "family": "pot",
+      "id": "shakshuka",
+      "routed": null,
+      "tr": "şakşuka",
+      "utensil": "spoon"
+    },
+    {
+      "course": "main",
+      "en": "dolma",
+      "en_a": "dolma",
+      "family": "plate",
+      "id": "dolma",
+      "routed": null,
+      "tr": "dolma",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "main",
+      "en": "tabbouleh",
+      "en_a": "tabbouleh",
+      "family": "bowl",
+      "id": "tabbouleh",
+      "routed": null,
+      "tr": "tabule",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "main",
+      "en": "couscous",
+      "en_a": "couscous",
+      "family": "bowl",
+      "id": "couscous",
+      "routed": null,
+      "tr": "kuskus",
+      "utensil": "spoon"
+    },
+    {
+      "course": "main",
+      "en": "tagine",
+      "en_a": "a tagine",
+      "family": "pot",
+      "id": "tagine",
+      "routed": null,
+      "tr": "tajin",
+      "utensil": "spoon"
+    },
+    {
+      "course": "main",
+      "en": "moussaka",
+      "en_a": "moussaka",
+      "family": "plate",
+      "id": "moussaka",
+      "routed": null,
+      "tr": "musakka",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "main",
+      "en": "jollof rice",
+      "en_a": "jollof rice",
+      "family": "plate",
+      "id": "jollof_rice",
+      "routed": null,
+      "tr": "jollof pilavı",
+      "utensil": "spoon"
+    },
+    {
+      "course": "main",
+      "en": "injera",
+      "en_a": "injera",
+      "family": "plate",
+      "id": "injera",
+      "routed": null,
+      "tr": "injera",
+      "utensil": "hands"
+    },
+    {
+      "course": "main",
+      "en": "fufu",
+      "en_a": "fufu",
+      "family": "bowl",
+      "id": "fufu",
+      "routed": null,
+      "tr": "fufu",
+      "utensil": "hands"
+    },
+    {
+      "course": "main",
+      "en": "schnitzel",
+      "en_a": "a schnitzel",
+      "family": "plate",
+      "id": "schnitzel",
+      "routed": null,
+      "tr": "şnitzel",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "main",
+      "en": "goulash",
+      "en_a": "goulash",
+      "family": "pot",
+      "id": "goulash",
+      "routed": null,
+      "tr": "gulaş",
+      "utensil": "spoon"
+    },
+    {
+      "course": "main",
+      "en": "borscht",
+      "en_a": "borscht",
+      "family": "bowl",
+      "id": "borscht",
+      "routed": null,
+      "tr": "borş",
+      "utensil": "spoon"
+    },
+    {
+      "course": "main",
+      "en": "pierogi",
+      "en_a": "pierogi",
+      "family": "plate",
+      "id": "pierogi",
+      "routed": null,
+      "tr": "pierogi",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "main",
+      "en": "ratatouille",
+      "en_a": "ratatouille",
+      "family": "plate",
+      "id": "ratatouille",
+      "routed": null,
+      "tr": "ratatouille",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "main",
+      "en": "quiche",
+      "en_a": "quiche",
+      "family": "plate",
+      "id": "quiche",
+      "routed": null,
+      "tr": "kiş",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "main",
+      "en": "tapas",
+      "en_a": "tapas",
+      "family": "board",
+      "id": "tapas",
+      "routed": null,
+      "tr": "tapas",
+      "utensil": "hands"
+    },
+    {
+      "course": "main",
+      "en": "fondue",
+      "en_a": "fondue",
+      "family": "pot",
+      "id": "fondue",
+      "routed": null,
+      "tr": "fondü",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "main",
+      "en": "roast",
+      "en_a": "a roast",
+      "family": "plate",
+      "id": "roast",
+      "routed": null,
+      "tr": "fırın rosto",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "main",
+      "en": "sausages and potatoes",
+      "en_a": "sausages and potatoes",
+      "family": "plate",
+      "id": "sausage_potatoes",
+      "routed": null,
+      "tr": "sosis ve patates",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "breakfast",
+      "en": "full English breakfast",
+      "en_a": "a full English breakfast",
+      "family": "plate",
+      "id": "english_breakfast",
+      "routed": null,
+      "tr": "İngiliz kahvaltısı",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "main",
+      "en": "lentil stew",
+      "en_a": "lentil stew",
+      "family": "bowl",
+      "id": "lentil_stew",
+      "routed": null,
+      "tr": "mercimek yemeği",
+      "utensil": "spoon"
+    },
+    {
+      "course": "main",
+      "en": "bean stew",
+      "en_a": "bean stew",
+      "family": "bowl",
+      "id": "bean_stew",
+      "routed": null,
+      "tr": "fasulye yemeği",
+      "utensil": "spoon"
+    },
+    {
+      "course": "main",
+      "en": "stuffed peppers",
+      "en_a": "stuffed peppers",
+      "family": "plate",
+      "id": "stuffed_peppers",
+      "routed": null,
+      "tr": "biber dolması",
+      "utensil": "knife_fork"
+    },
+    {
+      "course": "main",
+      "en": "tofu with vegetables",
+      "en_a": "tofu with vegetables",
+      "family": "bowl",
+      "id": "vegetable_tofu",
+      "routed": null,
+      "tr": "sebzeli tofu",
+      "utensil": "chopsticks"
+    },
+    {
+      "course": "main",
+      "en": "tuna salad",
+      "en_a": "a tuna salad",
+      "family": "bowl",
+      "id": "tuna_salad",
+      "routed": null,
+      "tr": "ton balıklı salata",
+      "utensil": "knife_fork"
+    }
+  ],
+  "utensils": [
+    "knife_fork",
+    "spoon",
+    "chopsticks",
+    "hands"
+  ]
+}

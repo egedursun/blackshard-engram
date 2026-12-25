@@ -565,6 +565,9 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
     if let Some(s) = eaten(t) {
         return Some(snack_line(s, words, (rt, re)));
     }
+    if let Some(m) = served(t) {
+        return Some(meal_line(m, words, (rt, re)));
+    }
     let half = left_half(&t.kind).filter(|_| t.status == "cut");
     let (words, past) = match (words, half) {
         (LifeWords::Cut, Some(h)) => (LifeWords::HalfCut, h),
@@ -585,6 +588,19 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
 pub fn eaten(t: &Told) -> Option<&'static crate::rules::snacks::Snack> {
     let id = choices::named(&t.kind, t.variant.as_deref()?)?;
     crate::rules::snacks::snack_of(id)
+}
+
+pub fn served(t: &Told) -> Option<&'static crate::rules::meals::Meal> {
+    let id = choices::named(&t.kind, t.variant.as_deref()?)?;
+    crate::rules::meals::meal_of(id).filter(|_| t.kind == choices::EAT)
+}
+
+fn meal_line(m: &crate::rules::meals::Meal, words: LifeWords, reason: (&str, &str)) -> (String, String) {
+    use crate::text::meals::{said, MealWords};
+    let (pt, pe) = said(MealWords::Ate, m);
+    let (nt, ne) = said(MealWords::Noun, m);
+    let (tt, te) = life_words(words);
+    (capital_tr(&fill(tt, &pt, &nt, 0, reason.0, "")), capital(&fill(te, &pe, &ne, 0, reason.1, "")))
 }
 
 fn snack_line(s: &crate::rules::snacks::Snack, words: LifeWords, reason: (&str, &str)) -> (String, String) {
