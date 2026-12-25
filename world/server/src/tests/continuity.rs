@@ -720,7 +720,7 @@ async fn a_wake_comes_one_interval_after_opening_with_the_proactive_message_and_
         "Onunla en son konuşman",
         "Konuşmanın henüz anı olmamış kısmı",
         ": tanış",
-        "Şimdi ne yapmak istersin?",
+        "Evdesin.",
         "`stay_silent`",
         "Daha önce ona kendiliğinden gönderdiklerin:\n(henüz yok)",
     ] {
@@ -952,8 +952,8 @@ async fn acceptance_17_a_wake_in_quiet_hours_runs_its_tools_and_live_but_its_tex
     patch(&sc, json!({ "wake": { "every": 5, "quiet_from": hour, "quiet_to": (hour + 2) % 24 } })).await;
     eventually("the quiet wake", || !wakes(&sc.fake).is_empty()).await;
     let prompt = wake_prompt(&wakes(&sc.fake)[0]);
-    assert!(prompt.contains("Şu an sessiz saatler; ona şimdi yazamazsın"), "{prompt}");
-    assert!(prompt.contains("işin bitince `stay_silent` çağır"), "{prompt}");
+    assert!(prompt.contains("Şu an sessiz saatler: yazdığın hiçbir şey ona gitmez."), "{prompt}");
+    assert!(prompt.contains("`stay_silent` çağrısı hiçbir şey göndermez."), "{prompt}");
     eventually("the quiet wake is logged", || sc.w.logs.all().contains("wake_quiet_text")).await;
     assert!(!sc.w.logs.all().contains("Bu gece seni düşündüm."), "the log holds events, never the text");
     let kept = crate::store::quiet_texts(&sc.w.app.db(), sc.world).unwrap();
