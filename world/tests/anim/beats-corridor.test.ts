@@ -5,10 +5,11 @@ import { angleGap } from "../../src/items/place";
 import { CAMERA_HEADING } from "../../src/anim/kits/kit";
 import { DOCK, bayState } from "../../src/anim/kits/robots";
 import { planetAngle } from "../../src/anim/kits/corridor/standing";
-import { CHESS, HALF } from "../../src/anim/kits/corridor/chess";
+import { BLACK, CHESS, STUDY } from "../../src/anim/kits/corridor/chess";
 import { move } from "../../src/anim/kits";
 import { spot } from "../../src/anim/spots";
 import { glow, holding, loopAt, marked, snap, visible, type Snap } from "./beat";
+import { runFor } from "./harness";
 
 function named(s: Snap, name: string): THREE.Object3D | null {
   return s.live?.root.getObjectByName(name) ?? null;
@@ -135,17 +136,39 @@ describe("corridor, general and robot beats", () => {
     expect(angleGap(look.af.heading, CAMERA_HEADING)).toBeLessThan((100 * Math.PI) / 180);
   });
 
-  it("chess plays a white move seated, walks round, thinks and plays black on the other side", () => {
+  it("chess plays white seated at the camera-facing seat, gets up to study the board from the camera-side corner and plays black from the same seat", () => {
     const m = move("chess");
+    const s = spot("chess_table_1");
     const white = snap("chess", CHESS.enterStep + CHESS.beckon + CHESS.sit + CHESS.think + CHESS.move * 0.5);
     expect(holding(white, "chess_white", "R")).toBe(true);
     expect(white.af.pose.hips[1]).toBeLessThan(-0.3);
-    const s = spot("chess_table_1");
-    const think = snap("chess", m.enter + HALF - CHESS.move - CHESS.think * 0.5);
-    expect(flat(think.af, s.alt!.stand)).toBeLessThan(0.3);
-    expect(palm(think, "R").y).toBeGreaterThan(1.05);
-    const black = snap("chess", m.enter + HALF - CHESS.move * 0.5);
+    expect(angleGap(white.af.heading, CAMERA_HEADING)).toBeLessThan(Math.PI / 3);
+    const ponder = snap("chess", m.enter + STUDY + CHESS.turn + CHESS.ponder * 0.5);
+    expect(flat(ponder.af, s.alt!.stand)).toBeLessThan(0.15);
+    expect(ponder.af.pose.hips[1]).toBeGreaterThan(-0.1);
+    expect(palm(ponder, "R").y).toBeGreaterThan(1.05);
+    expect(angleGap(ponder.af.heading, CAMERA_HEADING)).toBeLessThan(Math.PI / 6);
+    const black = snap("chess", m.enter + BLACK + CHESS.move * 0.5);
     expect(holding(black, "chess_black", "R")).toBe(true);
+    expect(black.af.pose.hips[1]).toBeLessThan(-0.3);
+    expect(flat(black.af, white.af)).toBeLessThan(0.05);
+  });
+
+  it("chess holds the seat for long stretches and stands only for the brief study at the corner", () => {
+    const m = move("chess");
+    const run = runFor(m, "chess_table_1");
+    const n = Math.round(m.loop * 10);
+    let sat = 0;
+    let up = 0;
+    let longest = 0;
+    for (let i = 0; i < n; i++) {
+      if (run.actor.at(m.enter + i / 10).pose.hips[1] < -0.3) {
+        sat++;
+        up = 0;
+      } else longest = Math.max(longest, ++up);
+    }
+    expect(sat / n).toBeGreaterThan(0.6);
+    expect(longest / 10).toBeLessThan(9);
   });
 
   it("chess lifts each piece off the board into the hand and sets it down again without a pop", () => {

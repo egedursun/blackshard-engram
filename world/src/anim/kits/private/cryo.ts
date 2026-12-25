@@ -174,10 +174,10 @@ function cryoInFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
     const k = t / CRYO.inExit;
     const m = CRYO.inMarks;
     const sk = st && st.phase === "enter" ? st.t / CRYO.inEnter : 1;
-    if (sk < m[2]) return walkOut(g, t, k, CRYO.inExit);
+    if (sk < m[2]) return step(stand({ x: from.x, y: from.y }, from.heading, t), stand(g.s.stand, g.s.look, t), k);
     if (sk < m[3]) {
       const q = seg(k, [0, 0.45, 1]);
-      if (q.i === 0) return climbStep(blend(from, center, smooth(q.k)), edgeT, q.k, false);
+      if (q.i === 0) return climbStep(blend(from, center, smooth(q.k)), tuck(stand(g.edge, g.out, t)), q.k, false);
       return walkOut(g, t, q.k, CRYO.inExit * 0.55, true);
     }
     return leave(g, t, k, CRYO.cutMarks, CRYO.inExit, from);

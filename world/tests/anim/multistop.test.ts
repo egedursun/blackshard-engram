@@ -33,7 +33,7 @@ describe("multi-stop moves visit their stops (spec 7.4)", () => {
     });
   }
 
-  it("chess switches sides on every move", () => {
+  it("chess goes from its seat to the camera-side corner and back every loop", () => {
     if (!hasMove("chess")) return;
     const m = move("chess");
     const s = copiesOf("chess_table")[0];

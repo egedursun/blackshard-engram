@@ -18,6 +18,7 @@ export const SNAP = { fps: 60, root: 0.08, rootSpeed: 3, joint: 0.12, jointSpeed
 
 const pick = process.env.MOVES ? new Set(process.env.MOVES.split(",")) : null;
 const POINTS = [-0.06, 0.045, 0.15];
+const ENTER_STOPS = [0.2, 0.5, 0.8];
 
 function place(f: ActorFrame): THREE.Matrix4 {
   return new THREE.Matrix4().compose(new THREE.Vector3(f.x, f.rootY, f.y), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), f.heading), new THREE.Vector3(1, 1, 1));
@@ -116,7 +117,9 @@ describe("no snaps, pops or foot slips at 60 fps through enter, loop, exit and c
       for (const body of bodiesFor(m)) {
         problems.push(...snapProblems(m, item, body, {}).map((p) => `${body}: ${p}`));
         problems.push(...snapProblems(m, item, body, { stop: m.enter + m.loop * 0.5, cut: true }).map((p) => `${body} cut: ${p}`));
-        if (m.enter > 0.3) problems.push(...snapProblems(m, item, body, { stop: m.enter * 0.6, cut: true }).map((p) => `${body} cut in enter: ${p}`));
+        if (m.enter > 0.3)
+          for (const k of ENTER_STOPS)
+            for (const cut of [true, false]) problems.push(...snapProblems(m, item, body, { stop: m.enter * k, cut }).map((p) => `${body} ${cut ? "cut" : "stopped"} at ${k} of the enter: ${p}`));
       }
       if (m.group === "general") {
         problems.push(...snapProblems(m, item, "male", { robot: true }).map((p) => `robot: ${p}`));
@@ -130,6 +133,33 @@ describe("no snaps, pops or foot slips at 60 fps through enter, loop, exit and c
 const EPOCH = 1_000_000;
 const LIFT_MS = 3000;
 const EXIT_MS = 2000;
+
+const LIVE_STOPS: { id: string; item: string; ms: number }[] = [
+  { id: "window_seat", item: "window_seat_3", ms: 2966 },
+  { id: "window_seat", item: "window_seat_1", ms: 2969 },
+  { id: "eat", item: "synthesizer_food_1", ms: 5951 },
+];
+
+describe("pastimes stopped in their enter through the live feed, as the server sends it after a walk in", () => {
+  const live = LIVE_STOPS.filter((x) => !pick || pick.has(x.id));
+  if (!live.length) it.skip("has no picked moves", () => {});
+  for (const c of live)
+    for (const cut of [false, true]) {
+      it(`${c.id} at ${c.item} ${cut ? "cut" : "stopped"} ${c.ms} ms into its enter leaves without snaps`, () => {
+        const s = spot(c.item);
+        const f = new Feed(EPOCH);
+        const back = { x: s.stand.x - Math.sin(s.look) * 1.5, y: s.stand.y - Math.cos(s.look) * 1.5 };
+        f.snapshot({ docks: [], actors: [{ actor: FEED.agent, robot: false, job_id: null, at: back, walking: null, animation: null, title: null }] });
+        const walk = Math.round((1.5 / WALK) * 1000);
+        const start = EPOCH + 500 + walk;
+        f.event({ type: "actor_move", actor: FEED.agent, path: [back, s.stand], start: EPOCH + 500, duration_ms: walk, hold_ms: 0, teleport: false });
+        f.event({ type: "animation_start", actor: FEED.agent, animation: c.id, item: c.item, start, first_cycle_ms: 0 });
+        f.event({ type: "animation_stop", actor: FEED.agent, animation: c.id, at: start + c.ms, cut });
+        const a = f.cast.get(FEED.agent)!;
+        expect(actorProblems(a.actor, f.sec(start + c.ms) + move(c.id).exit + 1, f.sec(start) - 0.2)).toEqual([]);
+      });
+    }
+});
 
 function play(a: Actor, id: string, bay: string, at: number): number {
   const m = move(id);

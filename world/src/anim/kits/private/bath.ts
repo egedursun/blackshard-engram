@@ -10,7 +10,7 @@ import { ANKLE } from "../../ik";
 import { headingOf } from "../../path";
 import { crouchBody, nudge } from "../../stance";
 import { CAMERA_HEADING, SIT, easedWalk, pathOf, seated, sitPhase, spotOf } from "../kit";
-import type { Ctx, FxState, Info, Kit, Live, Phase } from "../types";
+import type { Ctx, FxState, Info, Kit, Live, Phase, Stopped } from "../types";
 import { fadeHeld, clamp01, even, lookTo, near, partsNamed, pt, reachTo, seg, smooth, stand, step, through, toCam, cruise } from "./util";
 
 export const LAUNDRY = { enter: 1.4, loop: 3.0, exit: 1.2, depth: 1.0, turns: 2, roll: 0.16, nod: 0.12, drum: 0.38, stage: 1.25, side: -0.14, back: -0.14 };
@@ -530,6 +530,7 @@ export const TOILET = {
   enterMarks: [0, 0.14, 0.32, 0.55, 1],
   exitMarks: [0, 0.3, 0.42, 0.72, 1],
   cutMarks: [0, 0.3, 0.31, 0.95, 1],
+  shut: [0.6, 0.95] as [number, number],
 };
 
 function toiletGeo(ctx: Ctx) {
@@ -571,6 +572,8 @@ function toiletFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
     sit.rootY = TOILET.floor;
     return sit;
   }
+  const from = info.from;
+  if (from && early(info.stopped)) return step(stand(pt(from.x, from.y), from.heading, t, from.rootY), rest, t / TOILET.exit);
   const outIn = stand(g.inside, g.outward, t, TOILET.floor);
   const outFront = stand(g.front, g.outward, t);
   const marks = info.cut ? TOILET.cutMarks : TOILET.exitMarks;
@@ -591,6 +594,10 @@ function toiletFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   return step(outFront, rest, q.k);
 }
 
+function early(st: Stopped | null): boolean {
+  return !!st && st.phase === "enter" && st.t / TOILET.enter < TOILET.enterMarks[3];
+}
+
 export function toiletDoor(st: FxState): number {
   if (st.move !== "toilet" || st.phase === "idle" || st.phase === "loop") return 0;
   if (st.phase === "enter") {
@@ -599,6 +606,7 @@ export function toiletDoor(st: FxState): number {
     return smooth((k - m[1]) / (m[2] - m[1])) * (1 - smooth((k - (m[3] + 0.02)) / 0.1));
   }
   const k = st.t / TOILET.exit;
+  if (early(st.stopped)) return toiletDoor({ ...st, phase: "enter", t: st.stopped!.t }) * (1 - smooth((k - TOILET.shut[0]) / (TOILET.shut[1] - TOILET.shut[0])));
   const m = st.cut ? TOILET.cutMarks : TOILET.exitMarks;
   return smooth((k - (m[1] - 0.12)) / 0.12) * (1 - smooth((k - (m[3] + 0.02)) / 0.1));
 }
@@ -607,6 +615,7 @@ function insideToilet(st: FxState): number {
   if (st.move !== "toilet" || st.phase === "idle") return 0;
   if (st.phase === "loop") return 1;
   if (st.phase === "enter") return st.t / TOILET.enter >= TOILET.enterMarks[3] ? 1 : 0;
+  if (early(st.stopped)) return 0;
   return st.t / TOILET.exit < (st.cut ? TOILET.cutMarks : TOILET.exitMarks)[2] ? 1 : 0;
 }
 

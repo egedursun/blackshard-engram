@@ -18,7 +18,7 @@ export const DESK_SIT = {
   workGap: 0.19,
   steps: { side: 0.15, pull: 0.38, sit: 0.72 },
   leave: { rise: 0.36, side: 0.6, push: 0.8 },
-  cut: { up: 0.3, late: 0.5, lateSide: 0.56, side: 0.5, back: 0.72, clear: 0.25, home: [0.5, 0.72] as [number, number], step: 0.06, wide: 0.58 },
+  cut: { up: 0.3, late: 0.5, lateSide: 0.56, side: 0.5, slow: 0.68, back: 0.72, clear: 0.25, home: [0.5, 0.72] as [number, number], step: 0.06, wide: 0.58 },
   blend: 0.25,
 };
 
@@ -47,6 +47,15 @@ export function seatedAt(st: Stopped | null, enter: number, exit: number): boole
   return exit <= 0 || st.t / exit < exitSpans().up;
 }
 
+function riseOf(st: Stopped | null, enter: number): number {
+  const S = DESK_SIT.steps;
+  const C = DESK_SIT.cut;
+  if (!st || st.phase !== "enter" || enter <= 0) return C.side;
+  const k = st.t / enter;
+  if (k < S.pull || k >= S.sit) return C.side;
+  return Math.max(C.side, ((k - S.pull) / (S.sit - S.pull)) * C.slow);
+}
+
 export function chairAt(plan: ChairPlan, phase: Phase, t: number, enter: number, exit: number, info: Pick<Info, "cut" | "stopped">): Origin {
   const S = DESK_SIT.steps;
   if (phase === "loop") return plan.work;
@@ -62,8 +71,10 @@ export function chairAt(plan: ChairPlan, phase: Phase, t: number, enter: number,
     const C = DESK_SIT.cut;
     const at = info.stopped ? chairAt(plan, info.stopped.phase, info.stopped.t, enter, exit, { cut: false, stopped: null }) : plan.work;
     if (!seatedAt(info.stopped, enter, exit)) return info.stopped && info.stopped.phase === "enter" && info.stopped.t / enter < DESK_SIT.steps.side ? plan.tucked : lerpOrigin(at, plan.tucked, smooth((k - 0.2) / 0.8));
-    if (k < C.home[0]) return lerpOrigin(at, plan.out, smooth(k / C.clear));
-    return lerpOrigin(plan.out, plan.tucked, smooth((k - C.home[0]) / (C.home[1] - C.home[0])));
+    const up = riseOf(info.stopped, enter);
+    const home = C.home[0] + up - C.side;
+    if (k < home) return lerpOrigin(at, plan.out, smooth(k / (C.clear * (up / C.side))));
+    return lerpOrigin(plan.out, plan.tucked, smooth((k - home) / (C.home[1] - C.home[0])));
   }
   const L = DESK_SIT.leave;
   if (k < L.rise) return lerpOrigin(plan.work, plan.out, smooth(k / (L.rise * 0.9)));
@@ -115,7 +126,8 @@ export function deskFrame(s: Spot, plan: ChairPlan, phase: Phase, t: number, ent
     const st = info.stopped;
     if (st && st.phase === "enter" && enter > 0 && st.t / enter < DESK_SIT.steps.sit) {
       const s0 = (st.t / enter - S.pull) / (S.sit - S.pull);
-      if (k < C.side) return sitPhase(side, seatOf(plan, plan.out), s0 * (1 - k / C.side), t);
+      const up = riseOf(st, enter);
+      if (k < up) return sitPhase(side, seatOf(plan, plan.out), s0 * (1 - k / up), t);
       if (k < C.back) return side;
       return stepBetween(side, stand, (k - C.back) / (1 - C.back));
     }

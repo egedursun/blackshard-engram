@@ -259,6 +259,7 @@ export const AQUA = {
   look: 0.45,
   at: { x: 0.22, z: 0.64 },
   twist: 0.45,
+  done: Math.PI / 2,
 };
 
 function aquaGeo(ctx: Ctx) {
@@ -311,13 +312,14 @@ function aquaFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
     return f;
   }
   const k = t / AQUA.exit;
-  if (info.cut) return blend(info.from ?? aquaLoop(ctx, 0), rest, smooth(k));
+  const done = stand(s.stand, toCam(s.look, AQUA.done), t);
+  if (info.cut) return blend(info.from ?? aquaLoop(ctx, 0), done, smooth(k));
   if (k < 0.5) {
     const f = blend(info.from ?? aquaLoop(ctx, 0), at(0.5), smooth(k / 0.5));
     f.held = [{ kind: "fish_food", hand: "R", opacity: 1 }];
     return f;
   }
-  return blend(at(0.5), rest, smooth((k - 0.5) / 0.5));
+  return blend(at(0.5), done, smooth((k - 0.5) / 0.5));
 }
 
 function aquaFx(live: Live) {
@@ -438,6 +440,7 @@ export const SWING = {
   enterMarks: [0, 0.55, 1],
   exitMarks: [0, 0.4, 1],
   cutMarks: [0, 0.26, 1],
+  enterCut: [0, 0.14, 1],
   seatIn: 0.02,
 };
 
@@ -482,7 +485,10 @@ function swingFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
     if (q.i === 0) return sitPhase(rest, g.seat, q.k, t);
     return blend(sitPhase(rest, g.seat, 1, t), curled(ctx, t, 0), smooth(q.k));
   }
-  const q = seg(t / SWING.exit, info.cut ? SWING.cutMarks : SWING.exitMarks);
+  const st = info.stopped;
+  const e = st && st.phase === "enter" ? seg(st.t / SWING.enter, SWING.enterMarks) : null;
+  if (e && e.i === 0) return sitPhase(rest, g.seat, e.k * (1 - t / SWING.exit), t);
+  const q = seg(t / SWING.exit, e ? SWING.enterCut : info.cut ? SWING.cutMarks : SWING.exitMarks);
   if (q.i === 0) return blend(info.from ?? curled(ctx, t, 0), sitPhase(rest, g.seat, 1, t), smooth(q.k));
   return sitPhase(rest, g.seat, 1 - q.k, t);
 }

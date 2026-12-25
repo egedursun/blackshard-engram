@@ -10,6 +10,7 @@ import { buildLive } from "../../src/fx/live";
 import { spot } from "../../src/anim/spots";
 import { CRYO_R, scopeEye, scopeKnob } from "../../src/items/private/bedroom";
 import { runFor } from "./harness";
+import { CAMERA_HEADING } from "../../src/anim/kits/kit";
 import { colorOf, glow, holding, loopAt, marked, near as nearColor, part, parts, snap, visible } from "./beat";
 import { SHOWER, TOILET, BRUSH, showerFrost } from "../../src/anim/kits/private/bath";
 import { BAG, PULL, WEIGHTS } from "../../src/anim/kits/private/gym";
@@ -211,6 +212,15 @@ describe("private room beats", () => {
     const follow = snap("aquarium", loopAt("aquarium", 3.0 / AQUA.loop));
     const fish = new THREE.Vector3().setFromMatrixPosition(part(follow, "fx.aquarium.fish")!.matrixWorld);
     expect(palmWorld(follow.af, "L").distanceTo(fish)).toBeLessThan(0.3);
+  });
+
+  it("aquarium steps back from the tank turned to the room at 3/4, never with its back to the camera", () => {
+    const m = move("aquarium");
+    for (const cut of [false, true]) {
+      const stop = m.enter + m.loop * 0.5;
+      const end = snap("aquarium", stop + m.exit + 0.2, { stop, cut });
+      expect(Math.abs(Math.atan2(Math.sin(end.af.heading - CAMERA_HEADING), Math.cos(end.af.heading - CAMERA_HEADING))), `cut ${cut}`).toBeLessThan(Math.PI / 3);
+    }
   });
 
   it("swing curls up inside the hanging chair and sways gently", () => {
