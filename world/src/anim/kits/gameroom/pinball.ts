@@ -49,6 +49,7 @@ export const PINBALL = {
   knobAim: { down: 0.5 },
   plungerElbow: [-0.6, -1, -0.3] as Vec3,
   grab: 0.03,
+  corner: { out: 0.05, y: 0.92, ahead: 0.12 },
   follow: 0.22,
   look: 0.85,
   roll: 0.035,
@@ -365,10 +366,9 @@ function playing(s: Spot, t: number, cycle: number): Frame {
   if (onKnob > 0) {
     const knob = knobAt(s, pullAt(t));
     const btn = buttonAt(s, 1);
-    const k = onKnob;
-    const arc = Math.sin(Math.PI * k) * 0.03;
-    const p: Vec3 = [btn[0] + (knob[0] - btn[0]) * k, btn[1] + (knob[1] - btn[1]) * k + arc, btn[2] + (knob[2] - btn[2]) * k];
-    reachTo(f, "R", p, 1, { elbow: lerpV(K.elbowR, K.plungerElbow, k) });
+    const via = cornerAt(s, 1);
+    const p = onKnob < 0.5 ? mix(btn, via, onKnob / 0.5) : mix(via, knob, (onKnob - 0.5) / 0.5);
+    reachTo(f, "R", p, 1, { elbow: lerpV(K.elbowR, K.plungerElbow, onKnob) });
   } else holdButton(f, s, 1, pr);
   const fw = dirToWorld(f.heading, [0, 0, 1]);
   const R = buttonAim(f, 1);
@@ -377,6 +377,32 @@ function playing(s: Spot, t: number, cycle: number): Frame {
   const seenAt = seen(b, t);
   const eye = fieldWorld(s, seenAt.x, pinballLayout(s.place.w, s.place.d).fieldY, seenAt.z);
   lookTo(f, eye, K.look);
+  return f;
+}
+
+export function cornerAt(s: Spot, side: number): Vec3 {
+  const sx = side === 0 ? -1 : 1;
+  return s.model(sx * (s.place.w / 2 + K.corner.out), K.corner.y, s.place.d / 2 + K.corner.ahead);
+}
+
+function mix(a: Vec3, b: Vec3, k: number): Vec3 {
+  return lerpV(a, b, smooth(clamp01(k)));
+}
+
+function approach(f: Frame, s: Spot, u: number): Frame {
+  for (const side of [0, 1]) {
+    const hand = side === 0 ? "L" : "R";
+    const elbow = side === 0 ? K.elbowL : K.elbowR;
+    const via = cornerAt(s, side);
+    if (u < 0.5) reachTo(f, hand, via, smooth(clamp01(u / 0.5)), { elbow });
+    else reachTo(f, hand, mix(via, buttonAt(s, side), (u - 0.5) / 0.5), 1, { elbow });
+  }
+  const q = smooth(clamp01((u - 0.3) / 0.7));
+  orient(f, { L: buttonAim(f, 0), R: buttonAim(f, 1) });
+  for (const side of ["L", "R"] as const) {
+    const h = f.hands[side]!;
+    f.hands[side] = { ...h, twist: (h.twist ?? 0) * q, wrist: lerpV([0, 0, 0], h.wrist ?? [0, 0, 0], q) };
+  }
   return f;
 }
 
@@ -391,8 +417,10 @@ function home(s: Spot, t: number): Frame {
 function pinballFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const s = spotOf(ctx);
   if (phase === "loop") return playing(s, t, info.cycle);
-  if (phase === "enter") return step(home(s, t), playing(s, 0, 0), t / K.enter);
-  return step(playing(s, 0, info.cycle + 1), home(s, t), t / K.exit);
+  if (phase === "enter") return approach(step(home(s, t), playing(s, 0, 0), t / K.enter), s, t / K.enter);
+  const from = info.stopped?.phase === "enter" ? info.stopped.t / K.enter : 1;
+  const k = t / K.exit;
+  return approach(step(playing(s, 0, info.cycle + 1), home(s, t), 1 - from * (1 - k)), s, from * (1 - k));
 }
 
 export type PinShown = { ball: { x: number; z: number; scale: number }; flip: [number, number]; buttons: [number, number]; pull: number; shake: number; pops: number[] };

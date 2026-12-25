@@ -390,7 +390,7 @@ function pinball(s: Size): THREE.Group {
   put(body, G.bev(L.laneX + L.hx, 0.022, F.apron, 0.006), mat(T.ink, { rough: 0.4 }), [(L.laneX - L.hx) / 2, fieldY + 0.011, L.hz - F.apron / 2], { name: "pin.apron" });
   put(body, G.torus(0.14, 0.012, 24, Math.PI), chrome(), [0, fieldY + 0.06, -0.05], { name: "pin.ramp", rot: [Math.PI / 2, 0, 0] });
   put(body, G.sphere(F.ball, 12, 10), chrome(), [L.rest[0], fieldY + F.ball, L.rest[1]], { name: "pin.ball" });
-  put(body, G.bev(s.w, 0.03, 0.06, 0.008), chrome(), [0, p.body + 0.015, s.d / 2 - 0.05], { name: "pin.lockdown" });
+  put(body, G.bev(s.w - 0.06, 0.03, 0.06, 0.008), chrome(), [0, p.body + 0.015, s.d / 2 - 0.05], { name: "pin.lockdown" });
   const shooter = new THREE.Group();
   shooter.name = "pin.shooter";
   shooter.position.set(L.plunger[0], p.body * 0.55, L.plunger[1] - 0.02);

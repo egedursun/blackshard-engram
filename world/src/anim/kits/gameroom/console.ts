@@ -26,7 +26,7 @@ export const CONSOLE = {
   join: [3.0, 3.5] as [number, number],
   settle: [3.4, 4.2] as [number, number],
   put: { free: [0, 0.45] as [number, number], down: [0.45, 1.05] as [number, number], release: 1.05, back: [1.05, 1.45] as [number, number], rise: [1.45, 3.0] as [number, number], step: [3.0, 3.6] as [number, number] },
-  cut: { drop: [0, 0.35] as [number, number], rise: [0.3, 1.0] as [number, number] },
+  cut: { drop: [0, 0.3] as [number, number], rise: [0.15, 1.0] as [number, number], hand: 0.35 },
   fade: 0.12,
   hold: { up: 0.3, ahead: 0.3, pitch: -0.5 },
   carry: { side: -0.1, up: 0.34, ahead: 0.26, pitch: -0.2, yaw: 0.2 },
@@ -275,19 +275,34 @@ function cutFrame(s: Spot, t: number, info: Info): Frame {
   }
   const holding = !(st?.phase === "enter" && st.t < C.reach[1]);
   const rise = sm(k, C.cut.rise);
-  const f = rise > 0 ? standUp(stand, seat, rise, t, C.front) : sitting(s, t);
-  if (!holding) return f;
+  const up = standUp(stand, seat, rise, t, C.front);
+  if (!holding) return rise > 0 ? up : sitting(s, t);
   const rest = padRestPose(s);
   const drop = sm(k, C.cut.drop);
   const start = info.from?.held.find((h) => h.kind === "game_pad");
-  const from: PadPose = start?.at && start.rot ? { at: start.at, quat: new THREE.Quaternion().setFromEuler(new THREE.Euler(start.rot[0], (info.from?.heading ?? f.heading) + start.rot[1], start.rot[2], "YXZ")) } : rest;
+  const from: PadPose = start?.at && start.rot ? { at: start.at, quat: new THREE.Quaternion().setFromEuler(new THREE.Euler(start.rot[0], (info.from?.heading ?? seat.heading) + start.rot[1], start.rot[2], "YXZ")) } : rest;
   const p = mixPad(from, rest, drop);
-  if (drop < 1 && rise < 0.15) {
-    reachTo(f, "R", gripOf(p, "R"), 1, { elbow: [-0.6, -1, -0.1] });
+  const grip = gripOf(p, "R");
+  if (rise <= 0) {
+    const f = sitting(s, t);
+    leanRight(f, drop);
+    reachTo(f, "R", grip, 1, { elbow: [-0.6, -1, -0.1] });
     orient(f, { R: gripAim(p, "R") });
+    f.held = [padHeld(f, p)];
+    return f;
   }
-  f.held = [padHeld(f, p)];
-  return f;
+  const w = clamp01(rise / C.cut.hand);
+  leanRight(up, drop * (1 - smooth(w)));
+  const own = up.hands.R;
+  if (own) reachTo(up, "R", lerp3(grip, [own.p[0], own.p[1], own.p[2]], w), 1, { elbow: own.elbow ?? [-0.6, -1, -0.1] });
+  else reachTo(up, "R", grip, 1 - smooth(w), { elbow: [-0.6, -1, -0.1] });
+  orient(up, { R: gripAim(p, "R") });
+  const h = up.hands.R!;
+  const q = smooth(w);
+  const keep = own?.wrist ?? [0, 0, 0];
+  up.hands.R = { ...h, twist: (h.twist ?? 0) * (1 - q) + (own?.twist ?? 0) * q, wrist: lerp3(h.wrist ?? [0, 0, 0], keep, q) };
+  up.held = [padHeld(up, p)];
+  return up;
 }
 
 function exitFrame(s: Spot, t: number, info: Info): Frame {
