@@ -3,15 +3,18 @@ import { coffee, coffeeFx, drink, synthFx } from "./salon/kitchen";
 import { music, musicFx, plants, plantsFx, puzzle, puzzleFx, stargaze, stargazeFx } from "./salon/living";
 import { eat, eatBuild, eatFx, read, readFx } from "./salon/multistop";
 import { fruit, handheld, islandFx, lounge, spin, spinFx } from "./salon/seating";
+import { synthDispenseFx } from "./salon/synth";
 import { tv, tvFx } from "./salon/tv";
 import type { FxState, Kit, Live } from "./types";
 
 function synthAll(live: Live) {
   const a = synthFx(live);
   const b = eatFx(live);
+  const c = synthDispenseFx(live);
   return (st: FxState) => {
     a(st);
     b(st);
+    c(st);
   };
 }
 
