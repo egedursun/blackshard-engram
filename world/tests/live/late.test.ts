@@ -15,26 +15,26 @@ const desk = spot("hacker_station_4");
 const HOLD = 800;
 const TOOL = 6200;
 
-const ms = (path: Point[]) => Math.round((pathOf(path).length / WALK) * 1000);
+const ms = (path: Point[], v = WALK) => Math.round((pathOf(path).length / v) * 1000);
 const near = (f: ActorFrame, p: Point, d: number) => Math.hypot(f.x - p.x, f.y - p.y) < d;
 
-function chat(think: number, follow: number) {
+function chat(think: number, follow: number, v = WALK) {
   const idle = walkRoute(A, B);
   const W0 = S0 + 1000;
   const C = W0 + 1500;
   const there = new Actor({ start: { x: A.x, y: A.y, heading: 0 } });
-  there.push({ type: "actor_move", start: (W0 - S0) / 1000, duration: ms(idle) / 1000, path: idle });
+  there.push({ type: "actor_move", start: (W0 - S0) / 1000, duration: ms(idle, v) / 1000, path: idle });
   const at = there.frameAt((C - S0) / 1000);
   const path = walkRoute({ x: at.x, y: at.y }, desk.stand);
   const M = C + 5;
-  const E = M + HOLD + ms(path);
+  const E = M + HOLD + ms(path, v);
   const a = FEED.agent;
   const start = (animation: string, s: number, item: string | null = null, first = 0): ServerEvent => ({ type: "animation_start", actor: a, animation, item, start: s, first_cycle_ms: first });
   const stop = (animation: string, s: number): ServerEvent => ({ type: "animation_stop", actor: a, animation, at: s, cut: false });
-  const move: ServerEvent = { type: "actor_move", actor: a, path, start: M, duration_ms: HOLD + ms(path), hold_ms: HOLD, teleport: false };
+  const move: ServerEvent = { type: "actor_move", actor: a, path, start: M, duration_ms: HOLD + ms(path, v), hold_ms: HOLD, teleport: false };
   const stream: Arrival[] = [
     told(S0, [snapshotOf([standingAgent(A)])]),
-    told(W0, [{ type: "actor_move", actor: a, path: idle, start: W0, duration_ms: ms(idle), hold_ms: 0, teleport: false }]),
+    told(W0, [{ type: "actor_move", actor: a, path: idle, start: W0, duration_ms: ms(idle, v), hold_ms: 0, teleport: false }]),
     ...(think === follow ? [told(C + think, [start("think", C, null, 4200), move])] : [told(C + think, [start("think", C, null, 4200)]), told(M + follow, [move])]),
     told(E, [stop("think", E), start("web_search", E, desk.id, TOOL)]),
     told(E + 2, [stop("web_search", E + TOOL), start("idle", E + TOOL)]),
@@ -52,10 +52,13 @@ const CASES: [number, number][] = [
   [1000, 1000],
 ];
 
+export const FASTER = [2.5];
+
 describe("a chat told late during an idle walk blends from the pose on screen", () => {
+  for (const v of [WALK, ...FASTER])
   for (const [think, follow] of CASES)
-    it(`think told ${think} ms and its walk ${follow} ms late: no snaps, the hold, then the desk on time`, () => {
-      const c = chat(think, follow);
+    it(`${v === WALK ? "" : `at ${v} m/s, `}think told ${think} ms and its walk ${follow} ms late: no snaps, the hold, then the desk on time`, () => {
+      const c = chat(think, follow, v);
       const seen: { at: number; f: ActorFrame }[] = [];
       const problems = watch(c.stream, S0 + 500, c.end, FEED.agent, (f, at) => seen.push({ at, f }));
       expect(problems).toEqual([]);

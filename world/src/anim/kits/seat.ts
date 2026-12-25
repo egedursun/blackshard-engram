@@ -5,7 +5,7 @@ import { blend, type Frame } from "../frame";
 import { nudge } from "../stance";
 import { angleLerp } from "../path";
 import { smooth } from "../sequence";
-import { SIT, atStand, body, clamp01, ramp, seated, sitPhase, standing, stepBetween, type Seat } from "./kit";
+import { atStand, body, clamp01, ramp, seated, sitPhase, standing, stepBetween, type Seat } from "./kit";
 import type { FxState, Info, Live, Origin, Phase, Spot, Stopped } from "./types";
 
 export const DESK_SIT = {
@@ -18,7 +18,7 @@ export const DESK_SIT = {
   workGap: 0.19,
   steps: { side: 0.15, pull: 0.38, sit: 0.72 },
   leave: { rise: 0.36, side: 0.6, push: 0.8 },
-  cut: { up: 0.3, late: 0.5, lateSide: 0.56, lateBack: 0.64, side: 0.5, slow: 0.68, back: 0.72, clear: 0.25, home: [0.5, 0.72] as [number, number], step: 0.06, wide: 0.58 },
+  cut: { up: 0.3, late: 0.5, lateUp: 0.36, lateSide: 0.64, lateBack: 0.64, side: 0.5, slow: 0.68, back: 0.72, clear: 0.25, home: [0.5, 0.72] as [number, number], step: 0.06, wide: 0.58, pulled: 0.6 },
   blend: 0.25,
 };
 
@@ -132,21 +132,16 @@ export function deskFrame(s: Spot, plan: ChairPlan, phase: Phase, t: number, ent
       return stepBetween(side, stand, (k - C.back) / (1 - C.back));
     }
     const from = info.stopped ? chairAt(plan, info.stopped.phase, info.stopped.t, enter, exit, { cut: false, stopped: null }) : plan.work;
-    if (st && st.phase === "enter") {
-      const fr = forwardOf(from.heading);
-      const pre = standing(from.x + fr.x * SIT.front, from.y + fr.y * SIT.front, from.heading, t);
-      const rr = rightOf(plan.work.heading);
-      const ww = (plan.cutSide ?? -1) * C.late;
-      const out = standing(pre.x + rr.x * ww, pre.y + rr.y * ww, plan.work.heading, t);
-      if (k < C.up) return sitPhase(pre, seatOf(plan, from), 1 - (k / C.up) * (1 - SIT.turnEnd), t);
-      if (k < C.lateSide) return stepBetween(pre, out, (k - C.up) / (C.lateSide - C.up));
-      if (k < C.lateBack) return out;
-      return stepBetween(out, stand, (k - C.lateBack) / (1 - C.lateBack));
-    }
     const f = forwardOf(plan.work.heading);
     const r = rightOf(plan.work.heading);
     const w = (plan.cutSide ?? -1) * (plan.cutWide ?? C.wide);
     const aside = standing(s.pose.x + r.x * w - f.x * C.step, s.pose.y + r.y * w - f.y * C.step, plan.work.heading, t);
+    if (st && st.phase === "enter" && enter > 0 && smooth((st.t / enter - S.sit) / (1 - S.sit)) < C.pulled) {
+      if (k < C.lateUp) return rise(seated(seatOf(plan, from), t), front, k / C.lateUp);
+      if (k < C.lateSide) return stepBetween(front, aside, (k - C.lateUp) / (C.lateSide - C.lateUp));
+      if (k < C.lateBack) return aside;
+      return stepBetween(aside, stand, (k - C.lateBack) / (1 - C.lateBack));
+    }
     if (k < C.side) return rise(seated(seatOf(plan, from), t), aside, k / C.side);
     if (k < C.back) return aside;
     return stepBetween(aside, stand, (k - C.back) / (1 - C.back));

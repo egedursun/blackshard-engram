@@ -1960,7 +1960,7 @@
      "has": "if grouped {"
     },
     {
-     "at": "src/anim/actor.ts:411",
+     "at": "src/anim/actor.ts:412",
      "has": "const same"
     }
    ],
@@ -2018,7 +2018,7 @@
      "has": "self.finish("
     },
     {
-     "at": "src/anim/actor.ts:411",
+     "at": "src/anim/actor.ts:412",
      "has": "const same"
     }
    ],
@@ -16276,7 +16276,7 @@
      "has": "fn play"
     },
     {
-     "at": "src/anim/actor.ts:411",
+     "at": "src/anim/actor.ts:412",
      "has": "const same"
     }
    ],
@@ -18403,11 +18403,11 @@
    "text": "The general moves are the same for the agent and the robots.",
    "impl": [
     {
-     "at": "src/anim/actor.ts:248",
+     "at": "src/anim/actor.ts:249",
      "has": "export type ActorOptions"
     },
     {
-     "at": "src/anim/actor.ts:544",
+     "at": "src/anim/actor.ts:545",
      "has": "if (this.robot && f.eyes === undefined)"
     },
     {
@@ -18697,7 +18697,7 @@
      "has": "function lock"
     },
     {
-     "at": "src/anim/actor.ts:558",
+     "at": "src/anim/actor.ts:559",
      "has": "const lock"
     },
     {
@@ -18738,7 +18738,7 @@
      "has": "id: \"error\","
     },
     {
-     "at": "src/anim/actor.ts:557",
+     "at": "src/anim/actor.ts:558",
      "has": "const flash"
     }
    ],
@@ -19093,7 +19093,7 @@
      "has": "\"id\": \"fruit\""
     },
     {
-     "at": "src/anim/kits/salon/seating.ts:397",
+     "at": "src/anim/kits/salon/seating.ts:400",
      "has": "id: \"fruit\","
     }
    ],
@@ -19125,7 +19125,7 @@
      "has": "\"id\": \"lounge\""
     },
     {
-     "at": "src/anim/kits/salon/seating.ts:191",
+     "at": "src/anim/kits/salon/seating.ts:194",
      "has": "id: \"lounge\","
     }
    ],
@@ -19157,7 +19157,7 @@
      "has": "\"id\": \"spin\""
     },
     {
-     "at": "src/anim/kits/salon/seating.ts:256",
+     "at": "src/anim/kits/salon/seating.ts:259",
      "has": "id: \"spin\","
     }
    ],
@@ -19318,7 +19318,7 @@
      "has": "\"id\": \"handheld\""
     },
     {
-     "at": "src/anim/kits/salon/seating.ts:490",
+     "at": "src/anim/kits/salon/seating.ts:493",
      "has": "id: \"handheld\","
     }
    ],
@@ -19418,7 +19418,7 @@
      "has": "\"id\": \"wardrobe\""
     },
     {
-     "at": "src/anim/kits/private/room.ts:516",
+     "at": "src/anim/kits/private/room.ts:517",
      "has": "{ kind: \"wardrobe\", moves: [{ id:"
     }
    ],
@@ -19449,7 +19449,7 @@
      "has": "\"id\": \"mirror\""
     },
     {
-     "at": "src/anim/kits/private/room.ts:517",
+     "at": "src/anim/kits/private/room.ts:518",
      "has": "{ kind: \"mirror\", moves: [{ id:"
     }
    ],
@@ -19480,7 +19480,7 @@
      "has": "\"id\": \"aquarium\""
     },
     {
-     "at": "src/anim/kits/private/room.ts:518",
+     "at": "src/anim/kits/private/room.ts:519",
      "has": "{ kind: \"aquarium\", moves: [{ id:"
     }
    ],
@@ -19511,7 +19511,7 @@
      "has": "\"id\": \"swing\""
     },
     {
-     "at": "src/anim/kits/private/room.ts:520",
+     "at": "src/anim/kits/private/room.ts:521",
      "has": "{ kind: \"hanging_chair\", moves: [{ id:"
     }
    ],
@@ -19542,7 +19542,7 @@
      "has": "\"id\": \"telescope\""
     },
     {
-     "at": "src/anim/kits/private/room.ts:519",
+     "at": "src/anim/kits/private/room.ts:520",
      "has": "{ kind: \"telescope\", moves: [{ id:"
     }
    ],
@@ -19573,7 +19573,7 @@
      "has": "\"id\": \"laundry\""
     },
     {
-     "at": "src/anim/kits/private/bath.ts:725",
+     "at": "src/anim/kits/private/bath.ts:730",
      "has": "{ kind: \"washing_machine\", moves: [{"
     }
    ],
@@ -20005,7 +20005,7 @@
      "has": "\"id\": \"shower\""
     },
     {
-     "at": "src/anim/kits/private/bath.ts:725",
+     "at": "src/anim/kits/private/bath.ts:730",
      "has": "moves:"
     },
     {
@@ -20043,7 +20043,7 @@
      "has": "\"id\": \"brush\""
     },
     {
-     "at": "src/anim/kits/private/bath.ts:725",
+     "at": "src/anim/kits/private/bath.ts:730",
      "has": "moves:"
     }
    ],
@@ -20265,11 +20265,11 @@
      "has": "\"id\": \"toilet\""
     },
     {
-     "at": "src/anim/kits/private/bath.ts:740",
+     "at": "src/anim/kits/private/bath.ts:745",
      "has": "id: \"toilet\","
     },
     {
-     "at": "src/anim/kits/private/bath.ts:665",
+     "at": "src/anim/kits/private/bath.ts:670",
      "has": "const door"
     },
     {
@@ -20371,11 +20371,11 @@
    "text": "Robots use the same tool animations as the agent.",
    "impl": [
     {
-     "at": "src/anim/actor.ts:248",
+     "at": "src/anim/actor.ts:249",
      "has": "export type ActorOptions"
     },
     {
-     "at": "src/anim/actor.ts:427",
+     "at": "src/anim/actor.ts:428",
      "has": "const ctx"
     },
     {
