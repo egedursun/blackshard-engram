@@ -16,6 +16,8 @@ export const ROOMS: Record<string, Name> = {
   inceleme: { tr: "İnceleme", en: "Review room" },
   gorusme: { tr: "Görüşme", en: "Meeting room" },
   lab: { tr: "Laboratuvar", en: "Lab" },
+  muzik: { tr: "Müzik odası", en: "Music room" },
+  teras: { tr: "Teras", en: "Terrace" },
   koridor: { tr: "Koridor", en: "Corridor" },
 };
 
