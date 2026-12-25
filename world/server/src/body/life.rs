@@ -5,12 +5,12 @@ use std::sync::Arc;
 use super::{Next, Out, Stage};
 use crate::activity::LifeRow;
 use crate::anims::{self, IDLE, POCKETS, THINK};
-use crate::layout::{house, point, Item};
+use crate::layout::{house, point, Item, Rect};
 use crate::life::{self, Class, Kind, LifeSettings, CRYO_IN, CRYO_OUT, EXERCISES, SLEEP};
 use crate::needs::{self, Needs, COUNT, KEYS};
-use crate::path::{along, distance, length, to_segment};
+use crate::path::{along, distance, length, segment_to_rect, to_segment};
 use crate::protocol::{ActivityView, AnimationStart, LifeStatus, NeedView, NeedsView, Point, ServerEvent};
-use crate::rules::{Rules, AGENT, BEAT_REST_MS, BEAT_WEIGHTS, CAMERA_HEADING, SELF_SOURCE};
+use crate::rules::{Rules, AGENT, BEAT_REST_MS, BEAT_WEIGHTS, CAMERA_HEADING, GLAZING, RULES, SELF_SOURCE, WINDOW_IN_MM};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum After {
@@ -134,7 +134,6 @@ const WINDOW_TRIES: usize = 10;
 const IDLE_WALK_M: f64 = 25.0;
 const FAR_POOL: usize = 8;
 const HOOK_M: f64 = 0.9;
-const WINDOW_IN_M: f64 = 0.9;
 const WINDOW_GAP_M: f64 = 1.0;
 
 #[derive(Clone, Copy)]
@@ -220,19 +219,96 @@ fn window_points() -> &'static [Point] {
                     x: a.x + (b.x - a.x) * f,
                     y: a.y + (b.y - a.y) * f,
                 };
-                all.extend(
-                    [1.0, -1.0]
-                        .iter()
-                        .map(|side| Point {
-                            x: m.x - uy * side * WINDOW_IN_M,
-                            y: m.y + ux * side * WINDOW_IN_M,
-                        })
-                        .filter(|p| grid.is_free(*p)),
-                );
+                for side in [1.0, -1.0] {
+                    let inside = WINDOW_IN_MM.iter().map(|mm| {
+                        let d = *mm as f64 / 1000.0;
+                        Point {
+                            x: m.x - uy * side * d,
+                            y: m.y + ux * side * d,
+                        }
+                    });
+                    all.extend(
+                        inside
+                            .into_iter()
+                            .find(|p| grid.is_free(*p) && sees_glass(*p, m) && window_stand(*p, *a, *b).is_some()),
+                    );
+                }
             }
         }
         all
     })
+}
+
+fn stand_toward(to: Point, g: f64, a: f64, rules: &Rules) -> Option<(Point, Point)> {
+    let grid = &house().grid;
+    let q = shift(to, g, a);
+    let p = shift(q, g, -(rules.face_step_mm as f64 / 1000.0));
+    let open = grid.is_free(q) && grid.segment_clear(to, q) && faces_room(q, g, rules);
+    (open && grid.is_free(p) && grid.segment_clear(p, q)).then_some((p, q))
+}
+
+fn clear_view<'a>(p: Point, glass: Point, mut boxes: impl Iterator<Item = &'a Rect>) -> bool {
+    boxes.all(|r| segment_to_rect(p, glass, *r) > 0.0)
+}
+
+fn sees_glass(p: Point, glass: Point) -> bool {
+    clear_view(
+        p,
+        glass,
+        house().raw.items.iter().filter(|i| !GLAZING.contains(&i.item.as_str())).map(|i| &i.rect),
+    )
+}
+
+fn glass_foot(p: Point, a: Point, b: Point) -> Point {
+    let (vx, vy) = (b.x - a.x, b.y - a.y);
+    let t = (((p.x - a.x) * vx + (p.y - a.y) * vy) / (vx * vx + vy * vy).max(1e-12)).clamp(0.0, 1.0);
+    Point {
+        x: a.x + vx * t,
+        y: a.y + vy * t,
+    }
+}
+
+fn window_stand(to: Point, a: Point, b: Point) -> Option<Point> {
+    let spread = (RULES.face_spread_deg as f64).to_radians();
+    let (least, most) = (RULES.wander_min_mm as f64 / 1000.0, RULES.wander_near_mm as f64 / 1000.0);
+    let grid = &house().grid;
+    let from: Vec<Point> = house()
+        .stands
+        .iter()
+        .copied()
+        .filter(|s| (least..=most).contains(&distance(*s, to)) && grid.is_free(*s))
+        .collect();
+    (-4..=4)
+        .map(|k| CAMERA_HEADING + f64::from(k) * spread / 4.0)
+        .flat_map(|g| SHIFTS_M.iter().filter_map(move |s| stand_toward(to, g, *s, &RULES).map(|pq| (g, pq))))
+        .filter(|(_, (_, q))| near_window(*q, &RULES) && sees_glass(*q, glass_foot(*q, a, b)))
+        .find(|(g, (p, q))| from.iter().any(|here| approach(*here, *p, *q, *g).is_some()))
+        .map(|(_, (_, q))| q)
+}
+
+fn approach(here: Point, p: Point, q: Point, g: f64) -> Option<Vec<Point>> {
+    let grid = &house().grid;
+    let mut path = grid.route(here, p)?;
+    let a = last_leg(&path);
+    if a.is_none_or(|a| wrap(g - a).abs() <= TURN_MAX) {
+        path.push(q);
+        return Some(path);
+    }
+    let a = a?;
+    let half = wrap(g - a) / 2.0;
+    for m in [a + half, a + half + std::f64::consts::PI] {
+        let w = shift(p, m, -HOOK_M);
+        if wrap(g - m).abs() > TURN_MAX || !grid.is_free(w) || !grid.segment_clear(w, p) {
+            continue;
+        }
+        let Some(mut path) = grid.route(here, w) else { continue };
+        if last_leg(&path).is_some_and(|b| wrap(m - b).abs() > TURN_MAX) {
+            continue;
+        }
+        path.extend([p, q]);
+        return Some(path);
+    }
+    None
 }
 
 fn heading_at(path: &[Point], run: f64) -> Option<f64> {
@@ -362,7 +438,9 @@ impl Stage {
 
     fn rested(&self, beat: &str, now: i64) -> bool {
         let rest = BEAT_REST_MS.iter().find(|(k, _)| *k == beat).map_or(0, |(_, ms)| *ms);
-        self.life
+        let seat = anims::seat_of(beat).is_none_or(|kind| life::copies(kind).into_iter().any(|c| self.may_visit(point(c.stand), Some(c), now)));
+        seat && self
+            .life
             .used
             .iter()
             .find(|(k, _)| *k == beat)
@@ -403,32 +481,7 @@ impl Stage {
         all
     }
 
-    fn approach(&self, here: Point, p: Point, q: Point, g: f64) -> Option<Vec<Point>> {
-        let grid = &house().grid;
-        let mut path = grid.route(here, p)?;
-        let a = last_leg(&path);
-        if a.is_none_or(|a| wrap(g - a).abs() <= TURN_MAX) {
-            path.push(q);
-            return Some(path);
-        }
-        let a = a?;
-        let half = wrap(g - a) / 2.0;
-        for m in [a + half, a + half + std::f64::consts::PI] {
-            let w = shift(p, m, -HOOK_M);
-            if wrap(g - m).abs() > TURN_MAX || !grid.is_free(w) || !grid.segment_clear(w, p) {
-                continue;
-            }
-            let Some(mut path) = grid.route(here, w) else { continue };
-            if last_leg(&path).is_some_and(|b| wrap(m - b).abs() > TURN_MAX) {
-                continue;
-            }
-            path.extend([p, q]);
-            return Some(path);
-        }
-        None
-    }
-
-    fn face_path(&mut self, here: Point, to: Point, reach: f64) -> Option<(Vec<Point>, Point)> {
+    fn face_path(&mut self, here: Point, to: Point, reach: f64, window: bool) -> Option<(Vec<Point>, Point)> {
         if distance(here, to) > reach + SHIFTS_M[SHIFTS_M.len() - 1] {
             return None;
         }
@@ -438,16 +491,13 @@ impl Stage {
         if arrive.is_some_and(|h| faces_room(to, h, &self.rules)) {
             return Some((natural, to));
         }
-        let step = self.rules.face_step_mm as f64 / 1000.0;
         let toward = arrive.or_else(|| super::heading_of(here, to));
         for g in self.headings(toward) {
-            for q in SHIFTS_M.iter().map(|a| shift(to, g, *a)) {
-                let p = shift(q, g, -step);
-                let open = grid.is_free(q) && grid.segment_clear(to, q) && faces_room(q, g, &self.rules);
-                if !open || !grid.is_free(p) || !grid.segment_clear(p, q) {
+            for a in SHIFTS_M {
+                let Some((p, q)) = stand_toward(to, g, a, &self.rules).filter(|(_, q)| !window || near_window(*q, &self.rules)) else {
                     continue;
-                }
-                if let Some(path) = self.approach(here, p, q, g) {
+                };
+                if let Some(path) = approach(here, p, q, g) {
                     return Some((path, q));
                 }
             }
@@ -497,7 +547,7 @@ impl Stage {
                     break;
                 }
                 let item = pool.swap_remove(self.life.rng.below(pool.len()));
-                let Some((path, q)) = self.face_path(here, point(item.stand), reach) else {
+                let Some((path, q)) = self.face_path(here, point(item.stand), reach, false) else {
                     continue;
                 };
                 if distance(q, here) > least && length(&path) <= reach && self.may_visit(q, Some(item), now) {
@@ -520,7 +570,7 @@ impl Stage {
                 break;
             }
             let to = spots.swap_remove(self.life.rng.below(spots.len()));
-            if let Some((path, q)) = self.face_path(here, to, reach) {
+            if let Some((path, q)) = self.face_path(here, to, reach, true) {
                 if near_window(q, &self.rules) && length(&path) <= reach && self.may_visit(q, None, now) {
                     return Some(path);
                 }
@@ -2843,5 +2893,136 @@ mod tests {
                 .any(|e| matches!(e, ServerEvent::ActorMove(m) if m.actor == AGENT && m.start == t)),
             "a tired agent stays put at {spot:?}"
         );
+    }
+
+    const SEATS: [&str; 7] = ["bench", "sofa", "window_seat", "armchair", "swivel_chair", "hanging_chair", "garden_bench"];
+
+    fn corridor() -> Point {
+        house()
+            .raw
+            .items
+            .iter()
+            .find(|i| i.room == "koridor" && i.item == "bench")
+            .map(|i| point(i.stand))
+            .expect("a corridor bench")
+    }
+
+    fn glass_of(p: Point) -> Point {
+        let (a, b) = house()
+            .windows
+            .iter()
+            .min_by(|x, y| to_segment(p, x.0, x.1).total_cmp(&to_segment(p, y.0, y.1)))
+            .expect("a window");
+        glass_foot(p, *a, *b)
+    }
+
+    #[test]
+    fn every_seat_and_window_spot_of_a_beat_or_a_pastime_is_reached_from_the_corridor() {
+        let grid = &house().grid;
+        let from = corridor();
+        let used: Vec<&str> = BEAT_WEIGHTS
+            .iter()
+            .filter_map(|(k, _)| anims::seat_of(k))
+            .chain(life::LEISURE.iter().map(|(_, item)| *item))
+            .collect();
+        for kind in SEATS {
+            assert!(used.contains(&kind), "{kind} is used by a beat or a pastime");
+            let copies = life::copies(kind);
+            assert!(!copies.is_empty(), "{kind} is in the house");
+            for c in copies {
+                let stand = point(c.stand);
+                assert!(grid.is_free(stand), "{} stands on a free cell", c.id);
+                let path = grid.route(from, stand).unwrap_or_else(|| panic!("{} has no walk from the corridor", c.id));
+                assert!(
+                    path.windows(2).all(|w| grid.segment_clear(w[0], w[1])),
+                    "{} is walked to through geometry",
+                    c.id
+                );
+            }
+        }
+        for i in &house().raw.items {
+            assert!(grid.route(from, point(i.stand)).is_some(), "{} has no walk from the corridor", i.id);
+        }
+        for kind in BEAT_WEIGHTS.iter().filter_map(|(k, _)| anims::seat_of(k)) {
+            let st = stage(RULES);
+            assert!(st.seat_for(kind, from, f64::INFINITY, 0).is_some(), "{kind} is planned from the corridor");
+        }
+        let spots = window_points();
+        assert!(
+            spots.len() >= house().windows.len(),
+            "{} window spots for {} windows",
+            spots.len(),
+            house().windows.len()
+        );
+        let mut st = stage(RULES);
+        for w in spots {
+            assert!(
+                grid.is_free(*w) && grid.route(from, *w).is_some(),
+                "the window spot {w:?} is walked to from the corridor"
+            );
+            let (least, most) = (st.rules.wander_min_mm as f64 / 1000.0, st.rules.wander_near_mm as f64 / 1000.0);
+            let (path, q) = house()
+                .stands
+                .iter()
+                .filter(|s| (least..=most).contains(&distance(**s, *w)) && grid.is_free(**s))
+                .find_map(|s| st.face_path(*s, *w, f64::INFINITY, true))
+                .unwrap_or_else(|| panic!("no stand facing the room at the window spot {w:?} from within its ring"));
+            assert!(near_window(q, &st.rules), "the stand {q:?} for {w:?} is by the window");
+            assert!(
+                path.windows(2).all(|s| grid.segment_clear(s[0], s[1])),
+                "the walk to {w:?} passes through geometry"
+            );
+            assert!(
+                sees_glass(*w, glass_of(*w)) && sees_glass(q, glass_of(q)),
+                "{w:?} looks at its glass through an item"
+            );
+        }
+    }
+
+    #[test]
+    fn a_window_spot_never_looks_at_the_glass_through_an_item_and_the_glazing_itself_does_not_count() {
+        let seat = house().item("window_seat_1").expect("window_seat_1").rect;
+        let row = (seat[1] + seat[3]) / 2.0;
+        let behind = Point { x: seat[2] + 0.6, y: row };
+        assert!(!sees_glass(behind, glass_of(behind)), "a spot behind the window seat looks into it");
+        for y in [15.5, 16.2, 17.1] {
+            let p = Point { x: 0.9, y };
+            assert!(sees_glass(p, glass_of(p)), "the salon glass wall alone never blocks the view at {p:?}");
+        }
+        let tv: Rect = [0.06, 14.37, 0.48, 16.33];
+        for y in [14.5, 15.5] {
+            let p = Point { x: 0.9, y };
+            assert!(
+                !clear_view(p, glass_of(p), std::iter::once(&tv)),
+                "a box against the glass blocks the view at {p:?}"
+            );
+        }
+        for w in window_points() {
+            let g = glass_of(*w);
+            assert!(
+                house()
+                    .raw
+                    .items
+                    .iter()
+                    .filter(|i| !GLAZING.contains(&i.item.as_str()))
+                    .all(|i| segment_to_rect(*w, g, i.rect) > 0.0),
+                "{w:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_seat_move_is_offered_only_while_one_of_its_seats_is_rested() {
+        let mut st = stage(RULES);
+        let sofa = life::copies("sofa")[0];
+        let t = 60_000;
+        assert!(st.rested("sit_brief.sofa", t));
+        st.visit(point(sofa.stand), Some(sofa), t);
+        let rest = st.rest_ms(st.rules.visit_rest_ms);
+        let beat = st.rest_ms(BEAT_REST_MS.iter().find(|(k, _)| *k == "sit_brief.sofa").map(|(_, ms)| *ms).unwrap());
+        assert!(beat < rest, "the move rests less than its only seat");
+        st.life.used.push(("sit_brief.sofa", t));
+        assert!(!st.rested("sit_brief.sofa", t + beat), "the move is not offered while its only seat rests");
+        assert!(st.rested("sit_brief.sofa", t + rest), "the move comes back with its seat");
     }
 }
