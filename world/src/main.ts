@@ -58,6 +58,9 @@ import { passedBetween, sceneOf } from "./live/scene";
 import { spot } from "./anim/spots";
 import { layoutFor, startBoot } from "./boot";
 import { wantsPanel } from "./panel/wants";
+import { worldAudio } from "./audio/engine";
+import { roomOf } from "./audio/rooms";
+import { VOICE } from "./audio/rules";
 
 declare global {
   interface Window {
@@ -316,6 +319,13 @@ const followFrame = (dt: number) => {
   stage.frameWidth(insetTarget(blendToHouse(controls.view, houseView()), width, canvas.clientWidth || window.innerWidth, right), width);
 };
 const deltas: number[] = [];
+const audio = worldAudio();
+audio.useRooms(roomOf);
+const hearFrom = (lead: { x: number; y: number } | null) => {
+  const ground = groundTarget(controls.view.target, 0);
+  audio.listen(ground.x, ground.z, controls.view.width);
+  if (lead) audio.place(VOICE.anchor, lead.x, lead.y);
+};
 const loop = new FrameLoop((f) => requestAnimationFrame(f), render, () => {
   last = performance.now();
 });
@@ -392,6 +402,7 @@ function render(): void {
       if (controls.follow && lead) followStep(controls.view.target, lead, dt, frameCountSoFar() === 0 || fresh);
       followFrame(dt);
     }
+    hearFrom(lead);
     world.frameMarks({ quaternion: stage.camera.quaternion, perPx: (stage.camera.right - stage.camera.left) / stage.camera.zoom / (canvas.clientWidth || window.innerWidth) });
     show(hud, `${demoLabel(lead?.move ?? "idle", lead?.phase ?? "idle")}\n${hint()}`);
     items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
