@@ -25,13 +25,13 @@ export const TUB_H = 0.58;
 export const TUB_PLINTH = 0.06;
 export const CUP = { x: 0.34, z: 0.22, paste: -0.3, pasteZ: 0.245 };
 export const GROOM = {
-  tray: { x: 0.56, z: -0.04, w: 0.26, d: 0.13 },
-  razor: { x: 0.5, z: -0.075, yaw: -1.35 },
-  trimmer: { x: 0.56, z: -0.03, yaw: -1.45 },
-  comb: { x: 0.63, z: -0.005, yaw: -1.6 },
-  cream: { x: 0.55, z: 0.17 },
-  mask: { x: 0.67, z: 0.12 },
-  dryer: { x: -0.66, z: 0.06, yaw: 2.6 },
+  tray: { x: 0.57, z: 0.19, w: 0.26, d: 0.13 },
+  razor: { x: 0.51, z: 0.155, yaw: -1.35 },
+  trimmer: { x: 0.57, z: 0.195, yaw: -1.45 },
+  comb: { x: 0.64, z: 0.23, yaw: -1.6 },
+  cream: { x: -0.44, z: 0.2 },
+  mask: { x: -0.56, z: 0.2 },
+  dryer: { x: -0.74, z: 0.15, yaw: 2.6 },
 };
 
 const T = {

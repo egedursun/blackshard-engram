@@ -18,13 +18,13 @@ export const VANITY = {
   stool: { r: 0.17, h: 0.47, back: 0.175, legs: 0.36 },
   mirror: { w: 0.6, h: 0.66, rise: 0.1, back: 0.06, frame: 0.022, t: 0.022, bulbs: 11, bulb: 0.018 },
   spots: {
-    cup: [-0.4, 0.24] as [number, number],
-    perfume: [-0.31, 0.11] as [number, number],
-    polish: [-0.18, 0.09] as [number, number],
-    clipper: [-0.07, 0.07] as [number, number],
-    compact: [0.18, 0.1] as [number, number],
-    vase: [0.4, 0.31] as [number, number],
-    dish: [0.34, 0.08] as [number, number],
+    cup: [0.0, 0.09] as [number, number],
+    perfume: [-0.282, 0.24] as [number, number],
+    polish: [-0.141, 0.22] as [number, number],
+    clipper: [-0.424, 0.08] as [number, number],
+    compact: [0.184, 0.1] as [number, number],
+    vase: [0.41, 0.32] as [number, number],
+    dish: [0.38, 0.22] as [number, number],
   },
 };
 

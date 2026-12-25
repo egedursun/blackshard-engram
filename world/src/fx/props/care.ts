@@ -24,18 +24,26 @@ export const CARE_GRIP = {
   trimmer: [0, 0, -0.02] as [number, number, number],
   comb: [0, 0, -0.04] as [number, number, number],
   dryer: [0, -0.075, -0.01] as [number, number, number],
-  jar: [0, 0.017, 0] as [number, number, number],
+  jar: [0, 0.06, 0] as [number, number, number],
+  palm: [0, 0.017, 0] as [number, number, number],
   brush: [0, 0, -0.05] as [number, number, number],
-  compact: [0, 0.006, 0] as [number, number, number],
-  clipper: [0, 0, -0.01] as [number, number, number],
-  polish: [0, 0, -0.012] as [number, number, number],
-  perfume: [0, 0.03, 0] as [number, number, number],
+  compact: [0, 0.05, 0] as [number, number, number],
+  clipper: [0, 0.045, -0.01] as [number, number, number],
+  polish: [0, 0.075, 0] as [number, number, number],
+  perfume: [0, 0.09, 0] as [number, number, number],
 };
 
 function g(name: string): THREE.Group {
   const out = new THREE.Group();
   out.name = `prop.${name}`;
   return out;
+}
+
+function finish(o: THREE.Group): THREE.Group {
+  o.traverse((c) => {
+    if ((c as THREE.Mesh).isMesh && !c.name) c.name = "prop.part";
+  });
+  return o;
 }
 
 const along: [number, number, number] = [Math.PI / 2, 0, 0];
@@ -54,7 +62,7 @@ export function razor(name = "razor"): THREE.Group {
   o.add(head);
   put(head, G.rbox(q.head.w, q.head.h, q.head.d, 0.003), M.chrome(), [0, 0, 0], { name: "prop.tip" });
   put(head, G.box(q.head.w - 0.006, 0.0015, q.head.d * 0.55), mat(T.blade, { rough: 0.15, metal: 0.9 }), [0, q.head.h / 2 + 0.0008, 0]);
-  return o;
+  return finish(o);
 }
 
 export function trimmer(name = "trimmer"): THREE.Group {
@@ -65,7 +73,7 @@ export function trimmer(name = "trimmer"): THREE.Group {
   put(o, G.circle(0.003, 12), M.glow(T.bulb, 1.4), [0, q.r + 0.0006, -0.035], { rot: [-Math.PI / 2, 0, 0], name: "glow.trimmer" });
   put(o, G.rbox(q.head.w, q.head.h, q.head.d, 0.003), M.chrome(), [0, 0.002, q.len / 2 + q.head.d / 2 - 0.004], { name: "prop.tip" });
   for (let k = 0; k < 7; k++) put(o, G.box(0.0022, q.head.h * 0.7, 0.006), mat(T.blade, { rough: 0.2, metal: 0.8 }), [-q.head.w / 2 + 0.004 + k * ((q.head.w - 0.008) / 6), 0.002, q.len / 2 + q.head.d - 0.002]);
-  return o;
+  return finish(o);
 }
 
 export function comb(name = "comb"): THREE.Group {
@@ -80,7 +88,7 @@ export function comb(name = "comb"): THREE.Group {
   for (let k = 0; k < n; k++) put(o, tooth, tone, [0, q.h * 0.22 - q.h * 0.275 - q.teeth / 2, -q.len / 2 + q.handle + q.gap * (k + 0.5)]);
   put(o, G.box(q.t * 0.8, q.teeth * 0.2, teethLen), tone, [0, q.h * 0.22 - q.h * 0.275 - q.teeth * 0.9, -q.len / 2 + q.handle + teethLen / 2], { name: "prop.tip" });
   put(o, G.box(q.t + 0.0004, 0.002, 0.012), brass(), [0, 0, -q.len / 2 + q.handle - 0.006]);
-  return o;
+  return finish(o);
 }
 
 export function hairDryer(name = "hair_dryer"): THREE.Group {
@@ -97,10 +105,10 @@ export function hairDryer(name = "hair_dryer"): THREE.Group {
   handle.position.set(0, -q.r * 0.6, -0.01);
   handle.rotation.x = q.tilt;
   o.add(handle);
-  put(handle, G.capsule(q.hr, q.handle - 2 * q.hr), shell, [0, -q.handle / 2, 0]);
-  put(handle, G.box(0.012, 0.022, 0.006), trim, [0, -0.03, q.hr]);
-  put(handle, G.cyl(q.hr * 0.9, q.hr * 0.9, 0.006, 12), brass(), [0, -q.handle + 0.006, 0]);
-  return o;
+  put(handle, G.capsule(q.hr, q.handle - 2 * q.hr), shell, [0, -q.handle / 2, 0], { name: "prop.grip" });
+  put(handle, G.box(0.012, 0.022, 0.006), trim, [0, -0.03, q.hr], { name: "prop.grip" });
+  put(handle, G.cyl(q.hr * 0.9, q.hr * 0.9, 0.006, 12), brass(), [0, -q.handle + 0.006, 0], { name: "prop.grip" });
+  return finish(o);
 }
 
 function jarBody(o: THREE.Object3D, q: { r: number; h: number }, key: string, tone: string, fill: string): void {
@@ -112,19 +120,19 @@ export function lid(key: string, q: { r: number; lid: number }, tone: string): T
   const o = g(key);
   put(o, G.cyl(q.r * 1.02, q.r * 1.02, q.lid, 24), mat(tone, { rough: 0.25, metal: 0.55 }), [0, q.lid / 2, 0]);
   put(o, G.cyl(q.r * 0.7, q.r * 0.7, 0.0012, 22), mat(T.jar, { rough: 0.3 }), [0, q.lid + 0.0006, 0]);
-  return o;
+  return finish(o);
 }
 
 export function creamJar(name = "cream_jar"): THREE.Group {
   const o = g(name);
   jarBody(o, CARE_PROPS.jar, "jar", T.jar, T.cream);
-  return o;
+  return finish(o);
 }
 
 export function maskJar(name = "mask_jar"): THREE.Group {
   const o = g(name);
   jarBody(o, CARE_PROPS.mask, "mask", T.lacquer, T.clay);
-  return o;
+  return finish(o);
 }
 
 export function makeupBrush(name = "makeup_brush", dusted = false): THREE.Group {
@@ -136,7 +144,7 @@ export function makeupBrush(name = "makeup_brush", dusted = false): THREE.Group 
   const tuftZ = q.len / 2 - q.tuft / 2;
   put(o, G.cyl(q.puff, q.r * 1.3, q.tuft * 0.7, 14), mat(T.bristle, { rough: 0.95 }), [0, 0, tuftZ - q.tuft * 0.12], { rot: along });
   put(o, G.sphere(q.puff, 14, 10), mat(dusted ? T.blush : T.bristle, { rough: 0.95 }), [0, 0, tuftZ + q.tuft * 0.22], { scale: [1, 1, 1.15], name: "prop.tip" });
-  return o;
+  return finish(o);
 }
 
 export function compact(name = "compact"): THREE.Group {
@@ -148,9 +156,9 @@ export function compact(name = "compact"): THREE.Group {
   hinge.position.set(0, q.h, -q.r);
   hinge.rotation.x = -1.95;
   o.add(hinge);
-  put(hinge, G.cyl(q.r, q.r, 0.006, 28), brass(), [0, 0.003, q.r]);
-  put(hinge, G.circle(q.r * 0.84, 26), mat(T.mirror, { rough: 0.05, metal: 0.6 }), [0, -0.0004, q.r], { rot: [Math.PI / 2, 0, 0] });
-  return o;
+  put(hinge, G.cyl(q.r, q.r, 0.006, 28), brass(), [0, 0.003, q.r], { name: "prop.lid" });
+  put(hinge, G.circle(q.r * 0.84, 26), mat(T.mirror, { rough: 0.05, metal: 0.6 }), [0, -0.0004, q.r], { rot: [Math.PI / 2, 0, 0], name: "prop.lid" });
+  return finish(o);
 }
 
 export function clipper(name = "nail_clipper"): THREE.Group {
@@ -162,7 +170,7 @@ export function clipper(name = "nail_clipper"): THREE.Group {
   put(o, G.box(q.w * 0.9, q.t * 1.4, 0.004), steel, [0, 0, q.len / 2 - 0.002], { name: "prop.tip" });
   put(o, G.rbox(q.w * 0.85, 0.0025, q.lever, 0.001), brass(), [0, q.t * 0.95, -q.len * 0.08], { rot: [0.16, 0, 0] });
   put(o, G.cyl(0.0024, 0.0024, q.t * 1.6, 10), brass(), [0, 0.0015, q.len * 0.32]);
-  return o;
+  return finish(o);
 }
 
 export function polishBottle(name = "polish_bottle", open = false): THREE.Group {
@@ -172,7 +180,7 @@ export function polishBottle(name = "polish_bottle", open = false): THREE.Group 
   put(o, G.rbox(q.w - 0.006, q.h * 0.72, q.d - 0.006, 0.004), mat(T.polish, { rough: 0.2 }), [0, q.h * 0.4, 0], { name: "prop.fill" });
   put(o, G.cyl(0.0065, 0.0075, 0.006, 14), glass(T.glassPink), [0, q.h + 0.003, 0]);
   if (!open) put(o, G.cyl(q.capR, q.capR * 0.92, q.cap, 16), mat(T.cap, { rough: 0.2, metal: 0.2 }), [0, q.h + 0.006 + q.cap / 2, 0], { name: "prop.cap" });
-  return o;
+  return finish(o);
 }
 
 export function polishBrush(name = "polish_brush"): THREE.Group {
@@ -181,7 +189,7 @@ export function polishBrush(name = "polish_brush"): THREE.Group {
   put(o, G.cyl(q.capR, q.capR * 0.92, q.cap, 16), mat(T.cap, { rough: 0.2, metal: 0.2 }), [0, 0, -q.cap / 2 + 0.004], { rot: along, name: "prop.handle" });
   put(o, G.cyl(0.0012, 0.0014, q.stem, 8), mat(T.cap, { rough: 0.4 }), [0, 0, 0.004 + q.stem / 2], { rot: along });
   put(o, G.box(0.005, 0.0022, 0.008), mat(T.polish, { rough: 0.2 }), [0, 0, 0.004 + q.stem + 0.003], { name: "prop.tip" });
-  return o;
+  return finish(o);
 }
 
 export function perfumeBottle(name = "perfume_bottle"): THREE.Group {
@@ -192,7 +200,7 @@ export function perfumeBottle(name = "perfume_bottle"): THREE.Group {
   put(o, G.cyl(0.006, 0.006, q.neck, 12), brass(), [0, q.h + q.neck / 2, 0]);
   put(o, G.rbox(q.cap * 1.05, q.cap * 0.85, q.capR * 1.6, 0.005), brass(), [0, q.h + q.neck + q.cap * 0.42, 0], { name: "prop.tip" });
   put(o, G.circle(0.0018, 8), M.dark(), [0, q.h + q.neck + q.cap * 0.5, q.capR * 0.8 + 0.0002]);
-  return o;
+  return finish(o);
 }
 
 export const PROPS: Record<string, PropBuild> = {
@@ -206,7 +214,7 @@ export const PROPS: Record<string, PropBuild> = {
     const l = lid("cream_lid", CARE_PROPS.jar, T.lid);
     l.position.y = CARE_PROPS.jar.h;
     o.add(l);
-    return o;
+    return finish(o);
   },
   cream_lid: () => lid("cream_lid", CARE_PROPS.jar, T.lid),
   mask_jar: () => maskJar(),
@@ -215,7 +223,7 @@ export const PROPS: Record<string, PropBuild> = {
     const l = lid("mask_lid", CARE_PROPS.mask, T.brass);
     l.position.y = CARE_PROPS.mask.h;
     o.add(l);
-    return o;
+    return finish(o);
   },
   mask_lid: () => lid("mask_lid", CARE_PROPS.mask, T.brass),
   makeup_brush: () => makeupBrush(),
@@ -236,6 +244,6 @@ export const PROPS: Record<string, PropBuild> = {
       [0.004, 0.01, 0.095, 0.036],
     ] as [number, number, number, number][])
       put(o, G.sphere(r, 12, 8), m, [x, y, z], { name: "fx.mist", shadow: false });
-    return o;
+    return finish(o);
   },
 };

@@ -19,18 +19,23 @@ export const SEAT = {
   feet: 0.4,
   approach: 0.42,
   lean: 0.12,
-  reach: 0.3,
+  reach: 0.4,
   above: 0.1,
+  grasp: 0.55,
+  release: 0.45,
   crouch: { spine: 0.32, chest: 0.12, head: -0.18 },
   marks: [0, 0.28, 0.62, 1],
   rise: [0, 0.38, 0.72, 1],
-  cut: [0.45, 0.8],
-  exitBlend: 0.3,
+  cut: [0.12, 0.32, 0.62, 0.84],
+  over: { R: [-0.3, 0.0, -0.4] as Vec3, L: [0.3, 0.0, -0.4] as Vec3 },
+  edge: 0.12,
+  exitBlend: 0.35,
   sit: 3.2,
   stand: 2.6,
   elbowR: [-1, -0.45, -0.3] as Vec3,
   elbowL: [1, -0.45, -0.3] as Vec3,
-  face: { R: [-0.75, -0.9, 0.25] as Vec3, L: [0.75, -0.9, 0.25] as Vec3 },
+  face: { R: [-0.9, -0.6, 0.2] as Vec3, L: [0.9, -0.6, 0.2] as Vec3 },
+  drop: { R: [-1, -0.3, 0.1] as Vec3, L: [1, -0.3, 0.1] as Vec3 },
   fade: 0.12,
 };
 
@@ -124,9 +129,15 @@ function standUp(g: Geo, t: number, k: number): Frame {
 
 function cutUp(g: Geo, t: number, k: number): Frame {
   const C = SEAT.cut;
-  if (k < C[0]) return lowering(g, t, 1 - k / C[0]);
-  if (k < C[1]) return sidestep(standAt(g, g.pre, g.heading, t), standAt(g, g.mouth, g.heading, t), (k - C[0]) / (C[1] - C[0]));
-  return step(standAt(g, g.mouth, g.heading, t), standAt(g, g.s.stand, g.s.look, t), (k - C[1]) / (1 - C[1]));
+  if (k < C[2]) {
+    const f = lowering(g, t, 1 - span(k, C[0], C[2]));
+    const up = span(k, C[0], C[2]);
+    const w = 1 - span(k, C[1], C[2]);
+    for (const side of ["L", "R"] as const) arm(f, side, front(f, side === "R" ? 0.24 : -0.24, 0.26 - 0.12 * up, 0.72 + 0.2 * up), w, [0, 0, 0], SEAT.drop[side]);
+    return f;
+  }
+  if (k < C[3]) return sidestep(standAt(g, g.pre, g.heading, t), standAt(g, g.mouth, g.heading, t), (k - C[2]) / (C[3] - C[2]));
+  return step(standAt(g, g.mouth, g.heading, t), standAt(g, g.s.stand, g.s.look, t), (k - C[3]) / (1 - C[3]));
 }
 
 function sidestep(a: Frame, b: Frame, k: number): Frame {
@@ -195,35 +206,35 @@ function reachLean(f: Frame, k: number): void {
 
 function picking(_g: Geo, f: Frame, side: "L" | "R", from: Hold, to: Hold, k: number, wrist: Vec3 = [0.4, 0, 0]): Hold {
   reachLean(f, k);
-  if (k < 0.5) {
+  if (k < 0.55) {
     const rest = front(f, side === "R" ? 0.14 : -0.14, 0.2, TOP + 0.06);
     const above: Vec3 = [from.grip[0], from.grip[1] + SEAT.above, from.grip[2]];
-    const p = k < 0.3 ? mid3(rest, above, k / 0.3, 0.03) : mid3(above, from.grip, (k - 0.3) / 0.2);
-    arm(f, side, p, span(k, 0, 0.25), wrist);
+    const p = k < 0.35 ? mid3(rest, above, k / 0.35, 0.03) : mid3(above, from.grip, (k - 0.35) / 0.2);
+    arm(f, side, p, span(k, 0, 0.35), wrist, SEAT.over[side]);
     return from;
   }
   const lifted: Hold = { ...from, at: [from.at[0], from.at[1] + SEAT.above, from.at[2]], grip: [from.grip[0], from.grip[1] + SEAT.above, from.grip[2]] };
-  const h = k < 0.7 ? toward(from, lifted, (k - 0.5) / 0.2) : toward(lifted, to, (k - 0.7) / 0.3, 0.03);
-  arm(f, side, h.grip, 1, wrist);
+  const h = k < 0.72 ? toward(from, lifted, (k - 0.55) / 0.17) : toward(lifted, to, (k - 0.72) / 0.28, 0.03);
+  arm(f, side, h.grip, 1, wrist, lerp3(SEAT.over[side], side === "R" ? SEAT.elbowR : SEAT.elbowL, span(k, 0.72, 1)));
   return h;
 }
 
 function placing(_g: Geo, f: Frame, side: "L" | "R", from: Hold, to: Hold, k: number, wrist: Vec3 = [0.4, 0, 0]): Hold | null {
   reachLean(f, k);
   const lifted: Hold = { ...to, at: [to.at[0], to.at[1] + SEAT.above, to.at[2]], grip: [to.grip[0], to.grip[1] + SEAT.above, to.grip[2]] };
-  if (k < 0.5) {
-    const h = k < 0.3 ? toward(from, lifted, k / 0.3, 0.03) : toward(lifted, to, (k - 0.3) / 0.2);
-    arm(f, side, h.grip, 1, wrist);
+  if (k < 0.45) {
+    const h = k < 0.28 ? toward(from, lifted, k / 0.28, 0.03) : toward(lifted, to, (k - 0.28) / 0.17);
+    arm(f, side, h.grip, 1, wrist, lerp3(side === "R" ? SEAT.elbowR : SEAT.elbowL, SEAT.over[side], span(k, 0, 0.28)));
     return h;
   }
   const rest = front(f, side === "R" ? 0.14 : -0.14, 0.2, TOP + 0.06);
   const above: Vec3 = [to.grip[0], to.grip[1] + SEAT.above, to.grip[2]];
-  const p = k < 0.7 ? mid3(to.grip, above, (k - 0.5) / 0.2) : mid3(above, rest, (k - 0.7) / 0.3, 0.02);
-  arm(f, side, p, 1 - span(k, 0.75, 1), wrist);
+  const p = k < 0.62 ? mid3(to.grip, above, (k - 0.45) / 0.17) : mid3(above, rest, (k - 0.62) / 0.38, 0.02);
+  arm(f, side, p, 1 - span(k, 0.62, 1), wrist, SEAT.over[side]);
   return null;
 }
 
-export const MAKEUP = { enter: 5.8, loop: 8, exit: 4.8, enterMarks: [0, 0.55, 0.75, 0.93, 1], exitMarks: [0, 0.16, 0.34, 0.5, 1], loopMarks: [0, 0.8, 1.8, 2.5, 3.5, 3.9, 5.0, 6.6, 8.0] };
+export const MAKEUP = { enter: 6.4, loop: 8, exit: 5.6, enterMarks: [0, 0.5, 0.71, 0.92, 1], exitMarks: [0, 0.14, 0.36, 0.58, 1], loopMarks: [0, 0.8, 1.8, 2.5, 3.5, 3.9, 5.0, 6.6, 8.0] };
 
 function compactHold(f: Frame): Hold {
   return carry(GRIPS.compact, front(f, -0.06, 0.32, 0.98), f.heading, [0.5, 0, 0]);
@@ -294,14 +305,14 @@ function makeupFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
     const f = mirror(g, sitting(g, t, SEAT.lean * span(t / C.enter, C.enterMarks[1], 1)), 0.5);
     if (q.i === 1) {
       const h = picking(g, f, "L", H.compact, compactHold(f), q.k, [0.3, 0, -0.2]);
-      f.held = q.k >= 0.5 ? [held("compact", "L", f, h)] : [];
+      f.held = q.k >= SEAT.grasp ? [held("compact", "L", f, h)] : [];
       return f;
     }
     const ch = compactHold(f);
     arm(f, "L", ch.grip, 1, [0.3, 0, -0.2]);
     if (q.i === 2) {
       const h = picking(g, f, "R", H.brush, brushReady(f), q.k, [0.5, 0, 0.3]);
-      f.held = q.k >= 0.5 ? [held("makeup_brush", "R", f, h), held("compact", "L", f, ch)] : [held("compact", "L", f, ch)];
+      f.held = q.k >= SEAT.grasp ? [held("makeup_brush", "R", f, h), held("compact", "L", f, ch)] : [held("compact", "L", f, ch)];
       return f;
     }
     const h = toward(brushReady(f), brushIn(f, 0), q.k, 0.03);
@@ -311,8 +322,7 @@ function makeupFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   }
   if (info.cut) return cutUp(g, t, t / C.exit);
   const q = seg(t / C.exit, C.exitMarks);
-  if (q.i === 3) return standUp(g, t, q.k * SEAT.rise[1]);
-  if (q.i === 4) return standUp(g, t, SEAT.rise[1] + q.k * (1 - SEAT.rise[1]));
+  if (q.i === 3) return standUp(g, t, q.k);
   const f = mirror(g, sitting(g, t, SEAT.lean), 0.5 * (1 - q.k));
   const ch = compactHold(f);
   if (q.i === 0) {
@@ -333,7 +343,7 @@ function makeupFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   return f;
 }
 
-export const CLIP = { enter: 5, loop: 6, exit: 4.4, enterMarks: [0, 0.64, 0.86, 1], exitMarks: [0, 0.26, 0.4, 1] };
+export const CLIP = { enter: 5.4, loop: 6, exit: 4.8, enterMarks: [0, 0.6, 0.85, 1], exitMarks: [0, 0.2, 0.46, 1] };
 
 function leftHand(f: Frame, turn = 0): Vec3 {
   return front(f, -0.05 - 0.02 * turn, 0.33, 0.96 + 0.03 * turn);
@@ -400,7 +410,7 @@ function clipFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
     lookTo(f, q.i === 1 ? H.clipper.at : leftHand(f), 0.8);
     if (q.i === 1) {
       const h = picking(g, f, "R", H.clipper, clipperReady(f), q.k, [0.4, 0, 0.4]);
-      f.held = q.k >= 0.5 ? [held("nail_clipper", "R", f, h)] : [];
+      f.held = q.k >= SEAT.grasp ? [held("nail_clipper", "R", f, h)] : [];
       return f;
     }
     const h = clipperReady(f);
@@ -425,14 +435,14 @@ function clipFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   return f;
 }
 
-export const POLISH = { enter: 6, loop: 8, exit: 4.8, enterMarks: [0, 0.53, 0.68, 0.8, 0.9, 1], exitMarks: [0, 0.12, 0.24, 0.42, 1], loopMarks: [0, 0.6, 1.3, 2.0, 2.6, 3.3, 4.0, 4.6, 5.4, 6.8, 7.4, 8.0] };
+export const POLISH = { enter: 6.8, loop: 8, exit: 5.2, enterMarks: [0, 0.47, 0.66, 0.82, 1], exitMarks: [0, 0.12, 0.24, 0.46, 1], loopMarks: [0, 0.6, 1.3, 2.0, 2.6, 3.3, 4.0, 4.6, 5.4, 6.8, 7.4, 8.0] };
 
 function bottleSpot(f: Frame): Vec3 {
-  return front(f, 0.06, 0.4, TOP);
+  return front(f, 0.06, 0.47, TOP);
 }
 
 function flatHand(f: Frame, lift = 0): Vec3 {
-  return front(f, -0.08, 0.36, TOP + 0.035 + lift);
+  return front(f, -0.08, 0.43, TOP + 0.035 + lift);
 }
 
 function nails(f: Frame, i: number, lift = 0): Vec3 {
@@ -466,7 +476,7 @@ function polishLoop(g: Geo, t: number): Frame {
   const M = POLISH.loopMarks;
   const q = seg(t, M);
   const blowing = window(t, M[8], M[10], 0.4);
-  const f = sitting(g, t, SEAT.lean + 0.14 - 0.1 * blowing);
+  const f = sitting(g, t, SEAT.lean + 0.25 - 0.15 * blowing);
   const paint = (i: number, k: number) => {
     const n = nails(f, i);
     const w = Math.sin(k * Math.PI * 3) * 0.004;
@@ -504,11 +514,11 @@ function polishFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   if (phase === "enter") {
     const q = seg(t / C.enter, C.enterMarks);
     if (q.i === 0) return sitDown(g, t, q.k);
-    const f = sitting(g, t, (SEAT.lean + 0.14) * span(t / C.enter, C.enterMarks[1], 1));
+    const f = sitting(g, t, (SEAT.lean + 0.25) * span(t / C.enter, C.enterMarks[1], 1));
     lookTo(f, bottleSpot(f), 0.7);
     if (q.i === 1) {
       const h = picking(g, f, "R", H.polish, setDown(f), q.k, [0.3, 0, 0.3]);
-      f.held = q.k >= 0.5 ? [held("polish_bottle", "R", f, h)] : [];
+      f.held = q.k >= SEAT.grasp ? [held("polish_bottle", "R", f, h)] : [];
       return f;
     }
     if (q.i === 2) {
@@ -520,19 +530,20 @@ function polishFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
     }
     const h = dipAt(f, 0);
     arm(f, "R", h.grip, 1, [0.4, 0, 0.3]);
-    arm(f, "L", flatHand(f, 0.05 * (1 - q.k)), span(q.k, 0, 1), [0.5, 0, -0.2], [0.7, -0.9, -0.1]);
+    const edge = front(f, -0.08, 0.3, TOP + SEAT.edge);
+    arm(f, "L", q.k < 0.5 ? edge : mid3(edge, flatHand(f), (q.k - 0.5) / 0.5), span(q.k, 0, 0.5), [0.5, 0, -0.2], [0.7, -0.9, -0.1]);
     f.held = [held("polish_brush", "R", f, h), setOn("polish_bottle_open", f, bottleSpot(f), f.heading)];
     return f;
   }
   if (info.cut) return cutUp(g, t, t / C.exit);
   const q = seg(t / C.exit, C.exitMarks);
   if (q.i === 3) return standUp(g, t, q.k);
-  const f = sitting(g, t, (SEAT.lean + 0.14) * (q.i === 2 ? 1 - q.k : 1));
+  const f = sitting(g, t, (SEAT.lean + 0.25) * (q.i === 2 ? 1 - q.k : 1));
   lookTo(f, bottleSpot(f), 0.7 * (q.i === 2 ? 1 - q.k : 1));
   if (q.i === 0) {
     const h = toward(dipAt(f, 0), capOn(f), q.k, 0.03);
     arm(f, "R", h.grip, 1, [0.4, 0, 0.3 - Math.sin(span(q.k, 0.6, 1) * Math.PI * 3) * 0.6]);
-    arm(f, "L", flatHand(f, 0.05 * q.k), 1 - span(q.k, 0.3, 1), [0.5, 0, -0.2], [0.7, -0.9, -0.1]);
+    arm(f, "L", q.k < 0.5 ? mid3(flatHand(f), front(f, -0.08, 0.3, TOP + SEAT.edge), q.k / 0.5) : front(f, -0.08, 0.3, TOP + SEAT.edge), 1 - span(q.k, 0.5, 1), [0.5, 0, -0.2], [0.7, -0.9, -0.1]);
     if (!info.cut) f.held = [held("polish_brush", "R", f, h), setOn("polish_bottle_open", f, bottleSpot(f), f.heading)];
     return f;
   }
@@ -547,7 +558,7 @@ function polishFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   return f;
 }
 
-export const PERFUME = { enter: 5, loop: 6, exit: 4.4, enterMarks: [0, 0.64, 0.86, 1], exitMarks: [0, 0.2, 0.4, 1], loopMarks: [0, 0.6, 1.2, 1.8, 2.4, 3.0, 3.4, 4.6, 5.4, 6.0] };
+export const PERFUME = { enter: 5.4, loop: 6, exit: 4.8, enterMarks: [0, 0.6, 0.85, 1], exitMarks: [0, 0.18, 0.46, 1], loopMarks: [0, 0.6, 1.2, 1.8, 2.4, 3.0, 3.4, 4.6, 5.4, 6.0] };
 
 function perfumeReady(f: Frame): Hold {
   return carry(GRIPS.perfume, front(f, 0.1, 0.3, 1.0), f.heading, [0, 0, 0]);
@@ -576,8 +587,8 @@ function perfumeLoop(g: Geo, t: number): Frame {
   const M = PERFUME.loopMarks;
   const q = seg(t, M);
   const f = sitting(g, t, SEAT.lean);
-  const neckR = sprayAt(f, ANCHOR.neckR, 0.14, [-0.7, 0.1, 0.7]);
-  const neckL = sprayAt(f, ANCHOR.neckL, 0.14, [0.6, 0.1, 0.8]);
+  const neckR = sprayAt(f, ANCHOR.neckR, 0.2, [-0.6, 0.1, 0.8]);
+  const neckL = sprayAt(f, ANCHOR.neckL, 0.2, [0.5, 0.1, 0.85]);
   const wrist = (lift = 0) => {
     const w = wristL(f, lift);
     return carry(GRIPS.perfume, [w[0] + 0.02, w[1] + 0.02, w[2]], f.heading, [-0.3, -0.9, 0]);
@@ -585,7 +596,6 @@ function perfumeLoop(g: Geo, t: number): Frame {
   let h: Hold;
   let puff = 0;
   let lw = 0;
-  let rub = 0;
   if (q.i === 0) h = toward(perfumeReady(f), neckR, q.k, 0.03);
   else if (q.i === 1) {
     h = neckR;
@@ -607,13 +617,15 @@ function perfumeLoop(g: Geo, t: number): Frame {
   } else if (q.i === 7) {
     h = perfumeReady(f);
     lw = 1;
-    rub = 1;
   } else if (q.i === 8) {
     h = perfumeReady(f);
     lw = 1 - span(q.k, 0, 1);
   } else h = perfumeReady(f);
-  const rubK = rub * Math.sin(((t - M[7]) / (M[8] - M[7])) * Math.PI * 4) * 0.025;
-  const lp = lw > 0 ? mid3(front(f, -0.18, 0.12, 0.85), rub ? [h.grip[0] + rubK, h.grip[1] - 0.05, h.grip[2]] : wristL(f), lw, 0.02) : front(f, -0.18, 0.12, 0.85);
+  const low = front(f, -0.18, 0.12, 0.85);
+  const ready = perfumeReady(f);
+  const rubAt: Vec3 = [ready.grip[0], ready.grip[1] - 0.06, ready.grip[2]];
+  const wob = Math.sin(((t - M[7]) / (M[8] - M[7])) * Math.PI * 4) * 0.025 * window(t, M[7], M[8], 0.25);
+  const lp = q.i <= 4 ? mid3(low, wristL(f), lw, 0.02) : q.i <= 6 ? wristL(f) : q.i === 7 ? mid3(wristL(f), [rubAt[0] + wob, rubAt[1], rubAt[2]], span(q.k, 0, 0.3)) : q.i === 8 ? mid3(rubAt, low, q.k, 0.02) : low;
   mirror(g, f, 0.7 * (1 - lw * 0.6), 0, (q.i === 1 ? -0.1 : q.i === 3 ? 0.1 : 0));
   arm(f, "R", h.grip, 1, [0.2, 0, 0.1], lerp3(SEAT.elbowR, SEAT.face.R, raised(h.grip, 1.05, 1.2)));
   arm(f, "L", lp, lw, [0.2, 0, -0.9 * lw]);
@@ -633,7 +645,7 @@ function perfumeFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
     const f = mirror(g, sitting(g, t, SEAT.lean * span(t / C.enter, C.enterMarks[1], 1)), 0.6);
     if (q.i === 1) {
       const h = picking(g, f, "R", H.perfume, perfumeReady(f), q.k, [0.2, 0, 0.1]);
-      f.held = q.k >= 0.5 ? [held("perfume_bottle", "R", f, h)] : [];
+      f.held = q.k >= SEAT.grasp ? [held("perfume_bottle", "R", f, h)] : [];
       return f;
     }
     const h = perfumeReady(f);
@@ -662,8 +674,12 @@ function between(st: FxState, enter: number, enterAt: number, exit: number, exit
   return st.phase === "loop";
 }
 
-function pickAt(marks: number[], i: number): number {
-  return marks[i] + (marks[i + 1] - marks[i]) * 0.5;
+function graspAt(marks: number[], i: number): number {
+  return marks[i] + (marks[i + 1] - marks[i]) * SEAT.grasp;
+}
+
+function releaseAt(marks: number[], i: number): number {
+  return marks[i] + (marks[i + 1] - marks[i]) * SEAT.release;
 }
 
 export const VANITY_MOVES: VanityMove[] = [
@@ -673,16 +689,17 @@ export const VANITY_MOVES: VanityMove[] = [
     ...MAKEUP,
     frame: makeupFrame,
     away: (st) => [
-      ...(between(st, MAKEUP.enter, pickAt(MAKEUP.enterMarks, 2), MAKEUP.exit, pickAt(MAKEUP.exitMarks, 1)) ? ["dresser.brush.mine"] : []),
-      ...(between(st, MAKEUP.enter, pickAt(MAKEUP.enterMarks, 1), MAKEUP.exit, pickAt(MAKEUP.exitMarks, 2)) ? ["dresser.compact"] : []),
+      ...(between(st, MAKEUP.enter, graspAt(MAKEUP.enterMarks, 2), MAKEUP.exit, releaseAt(MAKEUP.exitMarks, 1)) ? ["dresser.brush.mine"] : []),
+      ...(between(st, MAKEUP.enter, graspAt(MAKEUP.enterMarks, 1), MAKEUP.exit, releaseAt(MAKEUP.exitMarks, 2)) ? ["dresser.compact"] : []),
     ],
   },
-  { id: "nail_clip", prop: "nail_clipper", ...CLIP, frame: clipFrame, away: (st) => (between(st, CLIP.enter, pickAt(CLIP.enterMarks, 1), CLIP.exit, pickAt(CLIP.exitMarks, 1)) ? ["dresser.clipper"] : []) },
-  { id: "nail_polish", prop: "polish_brush", ...POLISH, frame: polishFrame, away: (st) => (between(st, POLISH.enter, pickAt(POLISH.enterMarks, 1), POLISH.exit, pickAt(POLISH.exitMarks, 2)) ? ["dresser.polish"] : []) },
-  { id: "perfume", prop: "perfume_bottle", ...PERFUME, frame: perfumeFrame, away: (st) => (between(st, PERFUME.enter, pickAt(PERFUME.enterMarks, 1), PERFUME.exit, pickAt(PERFUME.exitMarks, 1)) ? ["dresser.perfume"] : []) },
+  { id: "nail_clip", prop: "nail_clipper", ...CLIP, frame: clipFrame, away: (st) => (between(st, CLIP.enter, graspAt(CLIP.enterMarks, 1), CLIP.exit, releaseAt(CLIP.exitMarks, 1)) ? ["dresser.clipper"] : []) },
+  { id: "nail_polish", prop: "polish_brush", ...POLISH, frame: polishFrame, away: (st) => (between(st, POLISH.enter, graspAt(POLISH.enterMarks, 1), POLISH.exit, releaseAt(POLISH.exitMarks, 2)) ? ["dresser.polish"] : []) },
+  { id: "perfume", prop: "perfume_bottle", ...PERFUME, frame: perfumeFrame, away: (st) => (between(st, PERFUME.enter, graspAt(PERFUME.enterMarks, 1), PERFUME.exit, releaseAt(PERFUME.exitMarks, 1)) ? ["dresser.perfume"] : []) },
 ];
 
 const allow = [
+  { body: /^forearm\.[LR]$/, part: /^dresser\.(top|edge)$/ },
   { body: /^(hips|thigh\.[LR])$/, part: /^dresser\.stool\.(seat|cushion|base)$/ },
   { body: /^hand\./, part: /^(dresser\.(top|edge|cup|tray|vein|clipper|perfume|polish|compact|brush)|prop\.)/ },
 ];
