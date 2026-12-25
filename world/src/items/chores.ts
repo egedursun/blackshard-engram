@@ -10,14 +10,16 @@ export const CLOSET = {
   h: 2.1,
   wall: 0.03,
   base: 0.08,
-  shelf: 1.62,
   hookY: 1.86,
-  broom: { x: -0.34, len: 1.3, head: 0.3, bristle: 0.09 },
-  mop: { x: -0.12, len: 1.3, head: 0.22 },
-  squeegee: { x: 0.1, len: 0.42, blade: 0.34 },
-  bucket: { x: 0.28, r: 0.13, h: 0.26 },
-  cloth: { x: 0.26, w: 0.22, d: 0.16, h: 0.03 },
-  spray: { x: 0.08, r: 0.035, h: 0.2 },
+  rail: 0.2,
+  hang: 0.04,
+  broom: { x: -0.3, len: 1.3, head: 0.3, bristle: 0.09 },
+  mop: { x: -0.02, len: 1.3, head: 0.22 },
+  squeegee: { x: 0.3, len: 0.42, blade: 0.34, hook: 1.98, back: 0.12 },
+  bucket: { x: 0.28, r: 0.12, h: 0.26, z: 0.04, y: 0.62 },
+  low: { y: 1.36, x0: 0.12 },
+  cloth: { x: 0.36, w: 0.16, d: 0.14, h: 0.03 },
+  spray: { x: 0.2, r: 0.035, h: 0.2, z: -0.08 },
 };
 
 export const CHUTE = {
@@ -128,17 +130,26 @@ function closet(s: Size): THREE.Group {
   for (const sx of [-1, 1]) block(g, L.wall, L.h, s.d, shell, [sx * (s.w / 2 - L.wall / 2), 0, 0], { name: "closet.side" });
   block(g, s.w, L.wall * 2, s.d, shell, [0, L.h - L.wall * 2, 0], { name: "closet.top" });
   block(g, s.w - 2 * L.wall, 0.02, s.d - L.wall, inner, [0, L.base, L.wall / 2], { name: "closet.floor", sharp: true });
-  block(g, s.w / 2 - L.wall, 0.02, s.d - L.wall - 0.04, shell, [s.w / 4 - L.wall / 2, L.shelf, L.wall / 2 - 0.02], { name: "closet.shelf" });
   block(g, s.w - 2 * L.wall - 0.04, 0.012, 0.01, M.glow(C.glowSoft, 0.9), [0, L.h - L.wall * 2 - 0.03, s.d / 2 - 0.03], { name: "glow.closet" });
-  block(g, s.w - 2 * L.wall, 0.02, 0.02, M.chrome(), [0, L.hookY, back + 0.04], { name: "closet.rail", sharp: true });
-  for (const x of [L.broom.x, L.mop.x, L.squeegee.x]) put(g, G.cyl(0.008, 0.008, 0.06, 8), M.chrome(), [x, L.hookY - 0.02, back + 0.07], { rot: [Math.PI / 2, 0, 0], name: "closet.hook" });
-  const hang = back + 0.08;
+  const rail = back + L.rail;
+  block(g, s.w - 2 * L.wall, 0.02, 0.02, M.chrome(), [0, L.hookY, rail], { name: "closet.rail", sharp: true });
+  for (const sx of [-1, 1]) block(g, 0.02, 0.02, L.rail, M.chrome(), [sx * (s.w / 2 - L.wall - 0.01), L.hookY, back + L.rail / 2], { name: "closet.rail", sharp: true });
+  for (const [x, y, z] of [
+    [L.broom.x, L.hookY, rail + 0.03],
+    [L.mop.x, L.hookY, rail + 0.03],
+    [L.squeegee.x, L.squeegee.hook, back + 0.03],
+  ])
+    put(g, G.cyl(0.008, 0.008, 0.06, 8), M.chrome(), [x, y - 0.02, z], { rot: [Math.PI / 2, 0, 0], name: "closet.hook" });
+  const lowW = s.w / 2 - L.wall - L.low.x0;
+  block(g, lowW, 0.02, s.d - L.wall - 0.04, shell, [L.low.x0 + lowW / 2, L.low.y, L.wall / 2 - 0.02], { name: "closet.shelf" });
+  const hang = rail + L.hang;
   broomModel(g, [L.broom.x, L.hookY - L.broom.len - L.broom.bristle + 0.02, hang], "closet.broom");
   mopModel(g, [L.mop.x, L.hookY - L.mop.len - 0.04, hang], "closet.mop");
-  squeegeeModel(g, [L.squeegee.x, L.hookY - L.squeegee.len - 0.02, hang], "closet.squeegee");
-  bucketModel(g, [L.bucket.x, L.base + 0.02, 0.02], "closet.bucket");
-  block(g, L.cloth.w, L.cloth.h, L.cloth.d, P.cloth(), [L.cloth.x, L.shelf + 0.02, 0.0], { name: "closet.cloth", r: 0.01 });
-  sprayModel(g, [L.spray.x, L.shelf + 0.02, 0.02], "closet.spray");
+  squeegeeModel(g, [L.squeegee.x, L.squeegee.hook - L.squeegee.len - 0.02, back + L.squeegee.back], "closet.squeegee");
+  block(g, lowW, 0.02, s.d - L.wall - 0.04, shell, [L.low.x0 + lowW / 2, L.bucket.y - 0.02, L.wall / 2 - 0.02], { name: "closet.shelf" });
+  bucketModel(g, [L.bucket.x, L.bucket.y, L.bucket.z], "closet.bucket");
+  block(g, L.cloth.w, L.cloth.h, L.cloth.d, P.cloth(), [L.cloth.x, L.low.y + 0.02, 0.0], { name: "closet.cloth", r: 0.01 });
+  sprayModel(g, [L.spray.x, L.low.y + 0.02, L.spray.z], "closet.spray");
   return g;
 }
 
