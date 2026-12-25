@@ -7,6 +7,7 @@ import { inLanguages, installBackend } from "@/test/backend";
 import { commandCalls, onCommand } from "@/test/ipc";
 import { ChatOverviewCard } from "./chat-overview-card";
 import { ArcGauge, CoverageMosaic, RingProgress, ShardAvatar, ShardMark } from "./icons";
+import { AudioPlayer } from "./media-player";
 import { RecordingPlayer } from "./recording-player";
 import { SpecterVisibility } from "./specter-visibility";
 import { TitleTips } from "./ui/title-tips";
@@ -61,6 +62,26 @@ describe("recording player", () => {
     view.unmount();
     render(<RecordingPlayer adapter={{ recordingFile: async () => Promise.reject({ code: "io", message: "Ses okunamadı." }), peaks: async () => [] }} version={1} />);
     expect(await screen.findByText("Ses okunamadı.")).toBeInTheDocument();
+  });
+
+  test("a recording and the chat's other media take turns: each pauses the other when it starts", async () => {
+    const pause = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => undefined);
+    render(<RecordingPlayer adapter={{ recordingFile: async () => "/data/talk/received.wav", peaks: async () => [0.3] }} version={1} />);
+    const other = render(<AudioPlayer item={{ path: "/media/song.mp3" }} />);
+    await waitFor(() => expect(document.querySelector('audio[src*="received.wav"]')).not.toBeNull());
+    const recording = document.querySelector<HTMLAudioElement>('audio[src*="received.wav"]')!;
+    const song = other.container.querySelector("audio")!;
+    Object.defineProperty(recording, "paused", { configurable: true, value: false });
+    Object.defineProperty(song, "paused", { configurable: true, value: false });
+    act(() => {
+      song.dispatchEvent(new Event("play"));
+    });
+    expect(pause.mock.contexts).toContain(recording);
+    pause.mockClear();
+    act(() => {
+      recording.dispatchEvent(new Event("play"));
+    });
+    expect(pause.mock.contexts).toContain(song);
   });
 
   test("a play that the webview refuses is reported", async () => {

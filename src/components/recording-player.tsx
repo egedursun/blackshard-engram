@@ -8,6 +8,7 @@ import { isPreview } from "@/lib/preview-flag";
 import { cn, prefs } from "@/lib/utils";
 import { locale, t } from "@/i18n";
 import { PeakWave } from "@/components/peak-wave";
+import { useExclusive } from "@/components/media-player";
 import { Text } from "@/components/ui/typography";
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2] as const;
@@ -23,6 +24,7 @@ interface Props {
 
 export function RecordingPlayer({ adapter, version, autoPlay = false }: Props) {
   const audioRef = useRef<HTMLAudioElement>(null);
+  const announce = useExclusive(audioRef);
   const [src, setSrc] = useState<string | null>(null);
   const [peaks, setPeaks] = useState<number[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -171,7 +173,10 @@ export function RecordingPlayer({ adapter, version, autoPlay = false }: Props) {
             e.currentTarget.playbackRate = SPEEDS[speedIndex];
           }}
           onTimeUpdate={(e) => setCurrent(e.currentTarget.currentTime)}
-          onPlay={() => setPlaying(true)}
+          onPlay={(e) => {
+            setPlaying(true);
+            announce(e.currentTarget);
+          }}
           onPause={() => setPlaying(false)}
           onEnded={() => {
             setPlaying(false);

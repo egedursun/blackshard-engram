@@ -1,3 +1,6 @@
+import type { BodyLooks, Look as Dressed, Tone, Worn } from "../protocol";
+import wardrobe from "../protocol/wardrobe.json";
+
 export type BodyType = "male" | "female";
 export type Gender = "male" | "female" | "other";
 export type HairStyle = "short" | "bob" | "long" | "ponytail";
@@ -88,26 +91,68 @@ const FEMALE: Proportions = {
 
 export const PROPORTIONS: Record<BodyType, Proportions> = { male: MALE, female: FEMALE };
 
-export const OUTFITS: Record<BodyType, Outfit> = {
-  male: {
-    hair: { style: "short", color: "#3b2a24" },
-    top: { color: "#3d5a94", light: "#4a6aa8", joint: "#33497c", panel: true, inner: null, cropped: false },
-    bottom: { color: "#28324f" },
-    shoes: { color: "#2b2f37", sole: "#eef1f5" },
-    accents: { color: "#ff8a5c" },
-    skin: { color: "#f1c6a4", shade: "#e2b08e" },
-    face: { eye: "#1d2029", white: "#ffffff", mouth: "#b8574a", lashes: false, brows: "straight" },
-  },
-  female: {
-    hair: { style: "long", color: "#5b3626" },
-    top: { color: "#1f6168", light: "#2a737b", joint: "#1a535a", panel: false, inner: "#efe6d8", cropped: false },
-    bottom: { color: "#3b3350" },
-    shoes: { color: "#6a4a3e", sole: "#eef1f5" },
-    accents: { color: "#ff8a5c" },
-    skin: { color: "#eec09a", shade: "#ddaa84" },
-    face: { eye: "#1d2029", white: "#ffffff", mouth: "#c4645c", lashes: true, brows: "soft" },
-  },
-};
+type Swatch = { id: string; tone: string };
+
+const RULES = wardrobe.render;
+
+export const SERVED: BodyLooks = wardrobe.legacy as BodyLooks;
+
+function mix(hex: string, to: number, permille: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  const parts = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(v + ((to - v) * permille) / 1000));
+  return `#${parts.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
+
+function swatch(all: Swatch[], id: string | null | undefined): string {
+  return all.find((s) => s.id === id)?.tone ?? all[0].tone;
+}
+
+function garment(w: Worn | null | undefined): string {
+  return w?.tone?.main ?? swatch(wardrobe.colours, w?.colour);
+}
+
+function shade(tone: Tone | null | undefined, n: number, fallback: string): string {
+  return tone?.shades[n] ?? fallback;
+}
+
+export function outfitOf(look: Dressed, body: BodyType): Outfit {
+  const face = RULES.faces[body];
+  const shell = look.outer ?? look.top ?? look.one_piece;
+  const main = garment(shell);
+  const skin = look.skin.tone?.main ?? swatch(wardrobe.skins, look.skin.name);
+  const style = HAIR_STYLES.find((h) => h === look.hair.style) ?? HAIR_STYLES[0];
+  return {
+    hair: { style, color: look.hair.tone?.main ?? swatch(wardrobe.hair_colours, look.hair.colour) },
+    top: {
+      color: main,
+      light: shade(shell?.tone, 0, mix(main, 255, RULES.lighter_permille)),
+      joint: shade(shell?.tone, 1, mix(main, 0, RULES.deeper_permille)),
+      panel: !!look.outer && !look.top,
+      inner: look.outer && look.top ? garment(look.top) : null,
+      cropped: false,
+    },
+    bottom: { color: garment(look.bottom ?? look.one_piece) },
+    shoes: { color: garment(look.shoes), sole: shade(look.shoes.tone, 0, RULES.trainer_sole) },
+    accents: { color: RULES.jacket_trim },
+    skin: { color: skin, shade: shade(look.skin.tone, 0, mix(skin, 0, RULES.deeper_permille)) },
+    face: { eye: look.eyes.tone?.main ?? swatch(wardrobe.eyes, look.eyes.name), white: face.white, mouth: face.mouth, lashes: face.lashes, brows: face.brows === "soft" ? "soft" : "straight" },
+  };
+}
+
+export const OUTFITS: Record<BodyType, Outfit> = { male: outfitOf(SERVED.male, "male"), female: outfitOf(SERVED.female, "female") };
+
+let served: BodyLooks = SERVED;
+
+export function serveLooks(looks: BodyLooks | null | undefined): boolean {
+  const next = looks ?? SERVED;
+  if (JSON.stringify(next) === JSON.stringify(served)) return false;
+  served = next;
+  return true;
+}
+
+export function servedLook(body: BodyType): Dressed {
+  return served[body];
+}
 
 export const BODIES: BodyType[] = ["male", "female"];
 
@@ -115,6 +160,6 @@ export function bodyFor(gender: Gender | string | null | undefined): BodyType {
   return gender === "female" ? "female" : "male";
 }
 
-export function lookFor(body: BodyType, outfit: Outfit = OUTFITS[body]): Look {
+export function lookFor(body: BodyType, outfit: Outfit = outfitOf(served[body], body)): Look {
   return { body, outfit };
 }

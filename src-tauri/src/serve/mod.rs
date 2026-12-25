@@ -17,6 +17,7 @@ pub mod mcp;
 pub mod openai;
 pub mod stdio;
 pub mod store;
+mod speech;
 mod transcriptions;
 
 pub use files::keep_tool_image;
@@ -327,7 +328,7 @@ impl Server {
 fn routes<R: tauri::Runtime>(base: Router<Ctx<R>>, config: Config, ctx: Ctx<R>) -> Router {
     let mut router = base;
     if config.openai {
-        router = rest::routes(router.route("/v1/models", get(models::<R>)).route("/v1/chat/completions", post(completions::<R>)).route("/v1/audio/transcriptions", post(transcriptions::transcriptions::<R>)).route("/v1/files/{name}", get(files::file::<R>)));
+        router = rest::routes(router.route("/v1/models", get(models::<R>)).route("/v1/chat/completions", post(completions::<R>)).route("/v1/audio/transcriptions", post(transcriptions::transcriptions::<R>)).route("/v1/audio/speech", post(speech::speech::<R>)).route("/v1/audio/voice", get(speech::voice::<R>)).route("/v1/files/{name}", get(files::file::<R>)));
     }
     if config.mcp {
         let persona = mcp::PersonaServer::new(ctx.app.clone(), ctx.owner.clone(), Arc::clone(&ctx.stats), ctx.cancel.child_token(), Arc::clone(&ctx.slots));
@@ -1761,6 +1762,80 @@ S(('127.0.0.1', port), H).serve_forever()
             let short = wav(&crate::media_harness::tone(100, 0.3));
             let (status, body) = transcribe(&server, Some(&secret), form(Some(("clip.wav", "audio/wav", &short)), &[])).await;
             assert_eq!((status, body), (200, json!({ "text": "" })), "a clip too short to hold a word is an empty transcript");
+        }
+
+        async fn speak(server: &Served, bearer: Option<&str>, body: Value) -> reqwest::Response {
+            let mut request = server.http.post(format!("{}/v1/audio/speech", server.base)).json(&body);
+            if let Some(b) = bearer {
+                request = request.bearer_auth(b);
+            }
+            request.send().await.unwrap()
+        }
+
+        async fn voice(server: &Served, bearer: &str) -> Value {
+            server.http.get(format!("{}/v1/audio/voice", server.base)).bearer_auth(bearer).send().await.unwrap().json().await.unwrap()
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn speech_wants_a_key_and_says_when_the_voice_model_or_the_clone_is_missing() {
+            let p = testkit::profile("serve-speech-refuse");
+            let secret = key(&p, KeyLimits { rate_limit: None, expires_at: None });
+            let limited = key(&p, KeyLimits { rate_limit: Some(1), expires_at: None });
+            let models = p.state.models_dir.clone();
+            let data = Arc::clone(&p.data);
+            let server = serve(p, Config { enabled: true, ..Config::default() }).await;
+
+            assert_eq!(speak(&server, None, json!({ "input": "Merhaba" })).await.status(), 401);
+            assert_eq!(server.http.get(format!("{}/v1/audio/voice", server.base)).send().await.unwrap().status(), 401);
+            assert_eq!(voice(&server, &secret).await, json!({ "ready": false, "code": "voice_model_missing" }));
+            let response = speak(&server, Some(&secret), json!({ "input": "Merhaba" })).await;
+            assert_eq!(response.status(), 503);
+            let body: Value = response.json().await.unwrap();
+            assert_eq!(body["error"]["code"], "voice_model_missing");
+            assert_eq!(body["error"]["message"], crate::t!("core.serve.voice_model_missing"));
+            for (case, sent, code) in [("empty", json!({ "input": " ** " }), "invalid_input"), ("no input", json!({ "text": "x" }), "invalid_input"), ("mp3", json!({ "input": "x", "response_format": "mp3" }), "invalid_parameter")] {
+                let response = speak(&server, Some(&secret), sent).await;
+                assert_eq!(response.status(), 400, "{case}");
+                let body: Value = response.json().await.unwrap();
+                assert_eq!(body["error"]["code"], code, "{case}");
+            }
+            assert_eq!(speak(&server, Some(&limited), json!({})).await.status(), 400);
+            assert_eq!(speak(&server, Some(&limited), json!({ "input": "Merhaba" })).await.status(), 429, "speech counts against the key's request limit");
+            assert_eq!(voice(&server, &limited).await, json!({ "ready": false, "code": "voice_model_missing" }), "asking whether there is a voice is free");
+
+            let resources = crate::testdir::TempDir::new("serve-speech-res");
+            let _seams = crate::seams::test::install(crate::seams::test::Seams { resources: Some(resources.path().to_path_buf()), ..Default::default() });
+            crate::commands::voice::voice_for_test(&models, resources.path(), &data);
+            data.conn().unwrap().execute("DELETE FROM voice_clone", []).unwrap();
+            assert_eq!(voice(&server, &secret).await, json!({ "ready": false, "code": "no_voice_clone" }));
+            let response = speak(&server, Some(&secret), json!({ "input": "Merhaba" })).await;
+            assert_eq!(response.status(), 409);
+            let body: Value = response.json().await.unwrap();
+            assert_eq!(body["error"]["code"], "no_voice_clone");
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn speech_reads_the_text_in_the_clones_own_voice_as_wav() {
+            let p = testkit::profile("serve-speech-voice");
+            let secret = key(&p, KeyLimits { rate_limit: None, expires_at: None });
+            let resources = crate::testdir::TempDir::new("serve-speech-res");
+            let _seams = crate::seams::test::install(crate::seams::test::Seams { resources: Some(resources.path().to_path_buf()), ..Default::default() });
+            crate::commands::voice::voice_for_test(&p.state.models_dir, resources.path(), &p.data);
+            let serve_dir = p.data.voice_dir.join("serve");
+            let server = serve(p, Config { enabled: true, ..Config::default() }).await;
+            assert_eq!(voice(&server, &secret).await, json!({ "ready": true, "code": null }));
+            let response = speak(&server, Some(&secret), json!({ "model": "tts-1", "voice": "alloy", "input": "## Merhaba\n\nBugün **denize** gittik, `kod` yok.", "response_format": "wav" })).await;
+            assert_eq!(response.status(), 200);
+            assert_eq!(response.headers().get("content-type").unwrap(), "audio/wav");
+            let told: i64 = response.headers().get("x-audio-duration-ms").unwrap().to_str().unwrap().parse().unwrap();
+            let wav = response.bytes().await.unwrap();
+            assert_eq!(&wav[..4], b"RIFF");
+            let dir = crate::testdir::TempDir::new("serve-speech-out");
+            std::fs::write(dir.join("said.wav"), &wav).unwrap();
+            let (samples, rate) = crate::audio::read_wav_any(&dir.join("said.wav")).unwrap();
+            assert!(told > 0 && (samples.len() as i64 * 1000 / rate as i64 - told).abs() <= 1, "{told} ms told for {} samples", samples.len());
+            assert!(std::fs::read_dir(&serve_dir).map(|d| d.count()).unwrap_or(0) == 0, "nothing is kept");
+            server._profile.state.voice_engine.shutdown();
         }
     }
 }

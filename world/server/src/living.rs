@@ -419,6 +419,11 @@ impl App {
         let _ = activity::tell_leftovers(&db, world, &told.leftovers);
     }
 
+    pub fn here_note(&self, world: i64) -> NoteLines {
+        let seen = crate::body::here::seen_in(&self.body.guard(), world, now_ms());
+        crate::here::lines(&seen, &self.look_of(world), &self.rules)
+    }
+
     pub fn life_note(&self, world: i64, job_id: &str, kind: JobKind) -> (NoteLines, crate::note::Told) {
         if matches!(kind, JobKind::Summary | JobKind::Helper) {
             return (NoteLines::default(), crate::note::Told::default());

@@ -488,7 +488,8 @@ function swingFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const st = info.stopped;
   const e = st && st.phase === "enter" ? seg(st.t / SWING.enter, SWING.enterMarks) : null;
   if (e && e.i === 0) return sitPhase(rest, g.seat, e.k * (1 - t / SWING.exit), t);
-  const q = seg(t / SWING.exit, e ? SWING.enterCut : info.cut ? SWING.cutMarks : SWING.exitMarks);
+  const curl = e ? [0, SWING.enterCut[1] + (SWING.cutMarks[1] - SWING.enterCut[1]) * e.k, 1] : null;
+  const q = seg(t / SWING.exit, curl ?? (info.cut ? SWING.cutMarks : SWING.exitMarks));
   if (q.i === 0) return blend(info.from ?? curled(ctx, t, 0), sitPhase(rest, g.seat, 1, t), smooth(q.k));
   return sitPhase(rest, g.seat, 1 - q.k, t);
 }

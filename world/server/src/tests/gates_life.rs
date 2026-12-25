@@ -70,10 +70,10 @@ const LABELS: [[&str; 4]; 7] = [
     ["Tokum", "Pek aç değilim", "Karnım acıktı", "Çok açım"],
     ["Susamadım", "Biraz su içebilirim", "Susadım", "Çok susadım"],
     ["Dinlenmişim", "Biraz yoruldum", "Uykum var", "Ayakta zor duruyorum"],
-    ["Tertemizim", "Hâlâ temizim", "Duş almam gerek", "Çok kirlendim"],
-    ["Ağzım tertemiz", "Ağzım fena değil", "Dişlerimi fırçalamalıyım", "Ağzım çok kirli"],
-    ["Tuvaletim yok", "Az tuvaletim var", "Tuvalete gitmeliyim", "Çok sıkıştım"],
-    ["Zindeyim", "Biraz hareketsiz kaldım", "Hareket etmem gerek", "Hareketsizlikten uyuştum"],
+    ["Tertemizim", "Hâlâ temizim", "Kirlendim", "Çok kirlendim"],
+    ["Ağzım tertemiz", "Ağzım fena değil", "Ağzım kirlendi", "Ağzım çok kirli"],
+    ["Tuvaletim yok", "Az tuvaletim var", "Tuvaletim geldi", "Çok sıkıştım"],
+    ["Zindeyim", "Biraz hareketsiz kaldım", "Uzun süredir hareketsizim", "Hareketsizlikten uyuştum"],
 ];
 
 struct Sim {

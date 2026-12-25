@@ -1419,7 +1419,7 @@ impl Stage {
                 return 0;
             }
             let path = house().grid.route(from, to).unwrap_or_else(|| vec![from, to]);
-            self.scaled((length(&path) * 1_000_000.0 / self.settings.speed_mms as f64).round() as i64)
+            self.stride_ms(&path)
         };
         let mut found = Vec::new();
         let mut pos = self.actors.get(AGENT).map(|a| a.position(now)).unwrap_or(Point { x: 0.0, y: 0.0 });
