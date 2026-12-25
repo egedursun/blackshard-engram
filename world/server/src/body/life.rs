@@ -1393,8 +1393,8 @@ impl Stage {
             }
             self.tv_program(variant)
         } else {
-            if let (Some(v), Some(c)) = (variant, crate::choices::of(kind.name)) {
-                input[c.key] = serde_json::json!(v);
+            if let (Some(v), Some(key)) = (variant, crate::choices::key(kind.name)) {
+                input[key] = serde_json::json!(v);
             }
             variant
         };
@@ -1444,8 +1444,7 @@ impl Stage {
     }
 
     fn random_variant(&mut self, kind: Kind) -> Option<&'static str> {
-        let choices = crate::choices::weighted(kind.name);
-        self.life.rng.weighted(&choices)
+        self.life.rng.weighted(&crate::choices::weighted(kind.name))
     }
 
     fn start_forced(&mut self, need: usize, now: i64, hold: bool, out: &mut Out) {
@@ -1483,7 +1482,7 @@ impl Stage {
         let variant = self.random_variant(kind);
         let mut act = self.new_act(kind, variant, None, now);
         act.engine = true;
-        act.copy = spot;
+        act.copy = spot.filter(|s| life::item_of(kind.name, variant) == Some(s.item.as_str()));
         self.choose_book(&mut act, None, now);
         out.life.push(LifeWrite::Row(Box::new(self.row(&act, LifeStatus::Planned, None, None, None))));
         self.life_start(act, now, hold, out);

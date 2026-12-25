@@ -63,8 +63,8 @@ pub fn tools(rules: &Rules, lang: Lang) -> Vec<Tool> {
             "stop": { "type": "boolean", "default": false }
         }
     });
-    for key in crate::choices::keys() {
-        live["properties"]["activities"]["items"]["properties"][key] = json!({ "type": "string", "enum": crate::choices::accepted_under(key) });
+    if let Some(props) = live["properties"]["activities"]["items"]["properties"].as_object_mut() {
+        props.extend(crate::choices::schema());
     }
     let list = |kinds: &[&str]| json!({ "type": "array", "items": { "type": "string" } , "description": kinds.join(", ") });
     let activity = json!({
@@ -161,17 +161,15 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
             }
             (Some(_), None) => None,
         };
-        let variant = match (crate::choices::of(name), item.get("channel")) {
-            (Some(c), _) => match item.get(c.key) {
-                None | Some(Value::Null) => None,
-                Some(v) => {
-                    let (to, variant) = v.as_str().and_then(|n| crate::choices::routed(name, n)).ok_or(Code::LiveBadInput)?;
+        let variant = match item.get("channel") {
+            Some(v) if name == life::TV && !v.is_null() => Some(v.as_str().and_then(crate::tv::channel_id).ok_or(Code::LiveBadInput)?),
+            _ => match crate::choices::routed_ask(name, item)? {
+                Some((to, variant)) => {
                     kind = to;
                     variant
                 }
+                None => None,
             },
-            (None, Some(v)) if name == life::TV && !v.is_null() => Some(v.as_str().and_then(crate::tv::channel_id).ok_or(Code::LiveBadInput)?),
-            _ => None,
         };
         let book = match item.get("book") {
             Some(v) if name == life::READ && !v.is_null() => Some(asked_book(v)?),

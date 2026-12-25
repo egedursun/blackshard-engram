@@ -11,7 +11,9 @@ use crate::wardrobe::{describe, Look};
 pub enum Doing {
     Standing,
     Walking { to: Option<Point> },
-    Life(&'static str, Option<&'static str>),
+    Life(&'static str),
+    Eating(&'static str),
+    Drinking(&'static str, &'static str),
     Sitting,
     Using,
     Cryo,
@@ -91,6 +93,11 @@ pub fn live_names(kind: &str) -> Vec<String> {
     let mut out: Vec<String> = LIFE.iter().filter(|(_, _, item, _)| *item == kind).map(|(n, _, _, _)| n.to_string()).collect();
     out.extend(EXERCISES.iter().filter(|(_, item)| *item == kind).map(|(v, _)| format!("{EXERCISE} {v}")));
     out.extend(LEISURE.iter().filter(|(_, item)| *item == kind).map(|(n, _)| n.to_string()));
+    for c in crate::choices::CHOICES.iter().filter(|c| c.kind != EXERCISE) {
+        if !out.iter().any(|n| n == c.kind) && (c.ids)().into_iter().any(|id| (c.item)(id) == Some(kind)) {
+            out.push(c.kind.to_string());
+        }
+    }
     if NAP_SEATS.contains(&kind) {
         out.push(NAP.to_string());
     }
@@ -164,10 +171,20 @@ fn doing_line(seen: &Seen, lang: Lang) -> String {
         Doing::Cryo => w(lang, HereWords::Cryo).to_string(),
         Doing::Sitting => fill(w(lang, HereWords::Sitting), &[("item", &item())]),
         Doing::Using => fill(w(lang, HereWords::Using), &[("item", &item())]),
-        Doing::Life(kind, sip) => match (sip.and_then(|v| crate::text::here::doing_named(kind, v)), doing(kind)) {
-            (Some(d), _) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick((d.0.as_str(), d.1.as_str())))]),
-            (None, Some(d)) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick(d))]),
-            (None, None) => w(lang, HereWords::Standing).to_string(),
+        Doing::Eating(id) => match crate::rules::snacks::snack_of(id) {
+            Some(s) => {
+                let (tr, en) = crate::text::snacks::said(crate::text::snacks::SnackWords::Eating, s);
+                fill(w(lang, HereWords::Doing), &[("doing", lang.pick((&tr, &en)))])
+            }
+            None => w(lang, HereWords::Standing).to_string(),
+        },
+        Doing::Drinking(kind, id) => match crate::text::here::doing_named(kind, id) {
+            Some(d) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick((d.0.as_str(), d.1.as_str())))]),
+            None => w(lang, HereWords::Standing).to_string(),
+        },
+        Doing::Life(kind) => match doing(kind) {
+            Some(d) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick(d))]),
+            None => w(lang, HereWords::Standing).to_string(),
         },
         Doing::Walking { to } => {
             let mut out = w(lang, HereWords::Walking).to_string();
@@ -296,7 +313,7 @@ mod tests {
     fn shower() -> Seen {
         Seen {
             at: stand("shower_1"),
-            doing: Doing::Life("shower", None),
+            doing: Doing::Life("shower"),
             item: Some("shower_1"),
             robots: vec![Robot {
                 title: Some("Raporları derle".into()),
@@ -667,18 +684,18 @@ mod tests {
         for (kind, _, _) in crate::text::here::DOING {
             all.push(Seen {
                 at: Point { x: 6.0, y: 22.7 },
-                doing: Doing::Life(kind, None),
+                doing: Doing::Life(kind),
                 item: None,
                 robots: Vec::new(),
                 drunk: 0,
                 books: Vec::new(),
             });
         }
-        for c in &crate::choices::CHOICES {
+        for c in crate::choices::CHOICES.iter().filter(|c| crate::text::here::DOING_NAMED.iter().any(|(k, _, _)| *k == c.kind)) {
             for v in crate::choices::ids(c.kind) {
                 all.push(Seen {
                     at: Point { x: 6.0, y: 22.7 },
-                    doing: Doing::Life(c.kind, Some(v)),
+                    doing: Doing::Drinking(c.kind, v),
                     item: None,
                     robots: Vec::new(),
                     drunk: 0,

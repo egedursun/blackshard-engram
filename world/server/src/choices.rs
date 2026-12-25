@@ -1,28 +1,44 @@
-use crate::life::{self, Kind};
+use crate::life::{self, Kind, EXERCISE, EXERCISES};
 use crate::rules::beverages;
+use crate::rules::snacks::{self, Menu};
+use crate::text::Code;
+use serde_json::{json, Map, Value};
 
+pub const SNACK: &str = "snack";
+pub const FRUIT: &str = "fruit";
+
+#[derive(Clone, Copy, Debug)]
 pub struct Choice {
     pub kind: &'static str,
     pub key: &'static str,
     pub ids: fn() -> Vec<&'static str>,
     pub item: fn(&str) -> Option<&'static str>,
-    pub moves: bool,
     pub weight: fn(&str) -> u64,
+    pub moves: bool,
 }
 
-pub struct Route {
-    pub kind: &'static str,
-    pub keys: &'static [&'static str],
-    pub ids: fn() -> Vec<&'static str>,
-    pub keep: bool,
-}
-
-fn exercises() -> Vec<&'static str> {
-    life::EXERCISES.iter().map(|(v, _)| *v).collect()
+fn exercise_ids() -> Vec<&'static str> {
+    EXERCISES.iter().map(|(v, _)| *v).collect()
 }
 
 fn exercise_item(id: &str) -> Option<&'static str> {
-    life::EXERCISES.iter().find(|(e, _)| *e == id).map(|(_, item)| *item)
+    EXERCISES.iter().find(|(v, _)| *v == id).map(|(_, item)| *item)
+}
+
+fn snack_ids() -> Vec<&'static str> {
+    snacks::ids(Menu::Snack)
+}
+
+fn fruit_ids() -> Vec<&'static str> {
+    snacks::ids(Menu::Fruit)
+}
+
+fn snack_item(id: &str) -> Option<&'static str> {
+    snacks::on_menu(Menu::Snack, id).map(|s| s.source.item())
+}
+
+fn fruit_item(id: &str) -> Option<&'static str> {
+    snacks::on_menu(Menu::Fruit, id).map(|s| s.source.item())
 }
 
 fn even(_: &str) -> u64 {
@@ -62,40 +78,12 @@ pub const BREW: &str = "brew";
 pub const DRINK: &str = "drink";
 pub const WINE: &str = "wine";
 
-pub const CHOICES: [Choice; 4] = [
-    Choice {
-        kind: life::EXERCISE,
-        key: "exercise",
-        ids: exercises,
-        item: exercise_item,
-        moves: true,
-        weight: even,
-    },
-    Choice {
-        kind: "drink",
-        key: BEVERAGE,
-        ids: beverages::cold_ids,
-        item: synthesizer,
-        moves: true,
-        weight: beverages::weight,
-    },
-    Choice {
-        kind: "coffee",
-        key: BREW,
-        ids: beverages::hot_ids,
-        item: coffee_machine,
-        moves: true,
-        weight: even,
-    },
-    Choice {
-        kind: "wine",
-        key: WINE,
-        ids: corner_wines,
-        item: wine_corner,
-        moves: true,
-        weight: even,
-    },
-];
+pub struct Route {
+    pub kind: &'static str,
+    pub keys: &'static [&'static str],
+    pub ids: fn() -> Vec<&'static str>,
+    pub keep: bool,
+}
 
 pub const ROUTES: [Route; 5] = [
     Route {
@@ -130,8 +118,63 @@ pub const ROUTES: [Route; 5] = [
     },
 ];
 
+pub const CHOICES: [Choice; 6] = [
+    Choice {
+        kind: EXERCISE,
+        key: "exercise",
+        ids: exercise_ids,
+        item: exercise_item,
+        weight: even,
+        moves: true,
+    },
+    Choice {
+        kind: SNACK,
+        key: "snack",
+        ids: snack_ids,
+        item: snack_item,
+        weight: even,
+        moves: true,
+    },
+    Choice {
+        kind: FRUIT,
+        key: "fruit",
+        ids: fruit_ids,
+        item: fruit_item,
+        weight: even,
+        moves: true,
+    },
+    Choice {
+        kind: "drink",
+        key: BEVERAGE,
+        ids: beverages::cold_ids,
+        item: synthesizer,
+        weight: beverages::weight,
+        moves: true,
+    },
+    Choice {
+        kind: "coffee",
+        key: BREW,
+        ids: beverages::hot_ids,
+        item: coffee_machine,
+        weight: even,
+        moves: true,
+    },
+    Choice {
+        kind: "wine",
+        key: WINE,
+        ids: corner_wines,
+        item: wine_corner,
+        weight: even,
+        moves: true,
+    },
+];
+
 pub fn of(kind: &str) -> Option<&'static Choice> {
     CHOICES.iter().find(|c| c.kind == kind)
+}
+
+pub fn key(kind: &str) -> Option<&'static str> {
+    of(kind).map(|c| c.key)
 }
 
 pub fn ids(kind: &str) -> Vec<&'static str> {
@@ -143,12 +186,24 @@ pub fn named(kind: &str, name: &str) -> Option<&'static str> {
 }
 
 pub fn item_of(kind: &str, id: &str) -> Option<&'static str> {
-    let c = of(kind)?;
-    named(kind, id).and_then(c.item)
+    of(kind).and_then(|c| (c.item)(id))
+}
+
+pub fn moves(kind: &str, id: &str) -> bool {
+    of(kind).is_some_and(|c| c.moves) && named(kind, id).is_some()
 }
 
 pub fn weighted(kind: &str) -> Vec<(&'static str, u64)> {
-    of(kind).map(|c| (c.ids)().into_iter().map(|id| (id, (c.weight)(id))).collect()).unwrap_or_default()
+    of(kind)
+        .map(|c| (c.ids)().into_iter().map(|id| (id, (c.weight)(id))).collect())
+        .unwrap_or_default()
+}
+
+pub fn schema() -> Map<String, Value> {
+    CHOICES
+        .iter()
+        .map(|c| (c.key.to_string(), json!({ "type": "string", "enum": accepted(c.kind) })))
+        .collect()
 }
 
 fn routes(key: &str) -> impl Iterator<Item = &'static Route> + '_ {
@@ -162,9 +217,16 @@ pub fn routed(kind: &str, name: &str) -> Option<(Kind, Option<&'static str>)> {
     }
     let r = routes(c.key).find(|r| (r.ids)().contains(&name))?;
     let id = (r.ids)().into_iter().find(|id| *id == name)?;
-    let to = life::kind(r.kind)?;
     let variant = if r.keep { named(r.kind, id).or(Some(id)) } else { None };
-    Some((to, variant))
+    Some((life::kind(r.kind)?, variant))
+}
+
+pub fn routed_ask(kind: &str, request: &Value) -> Result<Option<(Kind, Option<&'static str>)>, Code> {
+    let Some(c) = of(kind) else { return Ok(None) };
+    match request.get(c.key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => v.as_str().and_then(|name| routed(kind, name)).map(Some).ok_or(Code::LiveBadInput),
+    }
 }
 
 pub fn accepted(kind: &str) -> Vec<&'static str> {
@@ -180,31 +242,60 @@ pub fn accepted(kind: &str) -> Vec<&'static str> {
     out
 }
 
-pub fn keys() -> Vec<&'static str> {
-    let mut out: Vec<&'static str> = Vec::new();
-    for c in &CHOICES {
-        if !out.contains(&c.key) {
-            out.push(c.key);
-        }
+pub fn asked(kind: &str, request: &Value) -> Result<Option<&'static str>, Code> {
+    let Some(c) = of(kind) else { return Ok(None) };
+    match request.get(c.key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => v.as_str().and_then(|name| named(kind, name)).map(Some).ok_or(Code::LiveBadInput),
     }
-    out
-}
-
-pub fn accepted_under(key: &str) -> Vec<&'static str> {
-    let mut out: Vec<&'static str> = Vec::new();
-    for c in CHOICES.iter().filter(|c| c.key == key) {
-        for id in accepted(c.kind) {
-            if !out.contains(&id) {
-                out.push(id);
-            }
-        }
-    }
-    out
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_kind_with_choices_has_its_own_key_and_every_choice_has_an_item_and_a_weight() {
+        for (i, c) in CHOICES.iter().enumerate() {
+            assert!(CHOICES[..i].iter().all(|o| o.kind != c.kind && o.key != c.key), "{}", c.kind);
+            assert!(crate::life::kind(c.kind).is_some(), "{}", c.kind);
+            let ids = (c.ids)();
+            assert!(!ids.is_empty(), "{}", c.kind);
+            for id in ids {
+                assert!((c.item)(id).is_some(), "{} {id}", c.kind);
+                assert!((c.weight)(id) > 0, "{} {id}", c.kind);
+                assert_eq!(named(c.kind, id), Some(id));
+            }
+        }
+        assert_eq!(ids(EXERCISE), exercise_ids());
+        assert_eq!(item_of(EXERCISE, "treadmill"), Some("treadmill"));
+        assert_eq!(item_of(SNACK, "yogurt"), Some("fridge"));
+        assert_eq!(item_of(SNACK, "turkish_delight"), Some(snacks::PANTRY));
+        assert_eq!(item_of(FRUIT, "banana"), Some("kitchen_island"));
+        assert_eq!(item_of(SNACK, "banana"), None);
+        assert_eq!(named("coffee", "banana"), None);
+        assert!(weighted("read").is_empty());
+    }
+
+    #[test]
+    fn a_request_names_its_choice_under_its_key_and_a_wrong_name_is_bad_input() {
+        assert_eq!(
+            asked(SNACK, &json!({ "type": "snack", "snack": "turkish_delight" })),
+            Ok(Some("turkish_delight"))
+        );
+        assert_eq!(asked(FRUIT, &json!({ "type": "fruit", "fruit": "banana" })), Ok(Some("banana")));
+        assert_eq!(asked(SNACK, &json!({ "type": "snack" })), Ok(None));
+        assert_eq!(asked(SNACK, &json!({ "type": "snack", "snack": null })), Ok(None));
+        assert_eq!(asked("coffee", &json!({ "type": "coffee", "snack": "turkish_delight" })), Ok(None));
+        for bad in [json!({ "snack": "banana" }), json!({ "snack": 3 }), json!({ "snack": "" })] {
+            assert_eq!(asked(SNACK, &bad), Err(Code::LiveBadInput), "{bad}");
+        }
+        assert_eq!(asked(FRUIT, &json!({ "fruit": "potato_chips" })), Err(Code::LiveBadInput));
+        let s = schema();
+        assert_eq!(s["snack"]["enum"].as_array().unwrap().len(), snacks::ids(Menu::Snack).len());
+        assert_eq!(s["fruit"]["enum"].as_array().unwrap().len(), snacks::ids(Menu::Fruit).len());
+        assert_eq!(s["exercise"]["enum"], json!(exercise_ids()));
+    }
 
     #[test]
     fn every_row_names_a_kind_and_every_id_has_its_item() {
@@ -246,7 +337,7 @@ mod tests {
             assert!(routed("coffee", id).is_some(), "{id}");
         }
         assert_eq!(accepted("drink").len(), accepted("coffee").len());
-        assert!(accepted_under(WINE).iter().all(|id| crate::rules::bar::drink_of(id).is_some()));
+        assert!(accepted("wine").iter().all(|id| crate::rules::bar::drink_of(id).is_some()));
     }
 
     #[test]

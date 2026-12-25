@@ -1,3 +1,4 @@
+use crate::choices;
 use crate::layout::{house, point, Item};
 use crate::needs::{self, COUNT};
 use crate::protocol::Point;
@@ -123,16 +124,12 @@ pub fn is_leisure(name: &str) -> bool {
     kind(name).is_some_and(|k| k.class == Class::Leisure)
 }
 
-pub fn variant(name: &str) -> Option<&'static str> {
-    crate::choices::named(EXERCISE, name)
-}
-
 pub fn item_of(name: &str, variant: Option<&str>) -> Option<&'static str> {
-    if crate::choices::of(name).is_some() {
-        return match variant {
-            Some(v) => crate::choices::item_of(name, v),
-            None => kind(name).map(|k| k.item).filter(|i| !i.is_empty()),
-        };
+    if let Some(item) = variant.and_then(|v| choices::item_of(name, v)) {
+        return Some(item);
+    }
+    if name == EXERCISE {
+        return None;
     }
     if name == NAP {
         return variant.and_then(|v| NAP_SEATS.iter().copied().find(|s| *s == v)).or(Some(NAP_SEATS[0]));
@@ -142,7 +139,7 @@ pub fn item_of(name: &str, variant: Option<&str>) -> Option<&'static str> {
 
 pub fn anim_of(name: &str, variant: Option<&str>) -> String {
     match variant {
-        Some(v) if name == NAP || crate::choices::of(name).is_some_and(|c| c.moves) => format!("{name}.{v}"),
+        Some(v) if name == NAP || choices::moves(name, v) => format!("{name}.{v}"),
         _ => name.to_string(),
     }
 }
@@ -549,6 +546,9 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
         (_, w) => w,
     };
     let (rt, re) = reason_words(t.reason.as_deref());
+    if let Some(s) = eaten(t) {
+        return Some(snack_line(s, words, (rt, re)));
+    }
     let (tt, te) = life_words(words);
     let (pt, pe) = nap_place(t.variant.as_deref());
     let mut tr = fill(tt, p.past.0, p.noun.0, minutes, rt, pt);
@@ -558,6 +558,27 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
         en = en.replace("{a_drink}", da).replace("{drink}", de);
     }
     Some((capital_tr(&tr), capital(&en)))
+}
+
+pub fn eaten(t: &Told) -> Option<&'static crate::rules::snacks::Snack> {
+    let id = choices::named(&t.kind, t.variant.as_deref()?)?;
+    crate::rules::snacks::snack_of(id)
+}
+
+fn snack_line(s: &crate::rules::snacks::Snack, words: LifeWords, reason: (&str, &str)) -> (String, String) {
+    use crate::text::snacks::{said, SnackWords};
+    match words {
+        LifeWords::Cut => said(SnackWords::Left, s),
+        LifeWords::Interrupted => said(SnackWords::LeftForJob, s),
+        _ => {
+            let (pt, pe) = said(SnackWords::Ate, s);
+            let (nt, ne) = said(SnackWords::Noun, s);
+            let (tt, te) = life_words(words);
+            let tr = fill(tt, &pt, &nt, 0, reason.0, "");
+            let en = fill(te, &pe, &ne, 0, reason.1, "");
+            (capital_tr(&tr), capital(&en))
+        }
+    }
 }
 
 fn read_lines(t: &Told, words: Option<LifeWords>) -> Option<Vec<(String, String)>> {
