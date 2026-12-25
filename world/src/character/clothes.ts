@@ -459,7 +459,7 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box): void
   for (const side of SIDES) {
     const sx = side === "L" ? 1 : -1;
     const leg = t.joints[`thigh.${side}`];
-    const inner = -sx * (T.w / 2 - T.x * sx + K.seam);
+    const inner = -sx * (T.w / 2 - T.x * sx - K.inset);
     const outer = sx * (half - hipX + widen(len));
     const w = Math.abs(outer - inner);
     const cx = (outer + inner) / 2;
@@ -472,7 +472,8 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box): void
       put(leg, P.w, lowLen - K.band, P.d, c.deep, x, y0 - (lowLen + K.band) / 2, face(front, P.d, 0.0008), "body.skirt", 0.001, false);
     }
   }
-  const gap = hipX - T.w / 2 - K.seam;
+  const gap = hipX - T.w / 2 + K.inset;
+  const rest = 2 * hipX - T.w - 2 * K.seam;
   const fill: THREE.Mesh[] = [];
   const middle = new THREE.Group();
   middle.name = "body.skirt";
@@ -480,8 +481,9 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box): void
   hipsJ.add(middle);
   if (gap > 0.002) {
     const d = T.d;
-    fill.push(put(middle, 2 * gap + 0.004, lowLen, d, c.main, 0, -split - lowLen / 2, front - d / 2, "body.skirt", 0.004));
-    fill.push(put(middle, 2 * gap + 0.006, K.band, d + 0.002, c.deep, 0, -len + K.band / 2, front + 0.001 - (d + 0.002) / 2, "body.skirt", 0.002, false));
+    const fl = lowLen - K.notch;
+    fill.push(put(middle, 2 * gap + 0.004, fl, d, c.main, 0, -split - fl / 2, front - d / 2, "body.skirt", 0.004));
+    fill.push(put(middle, 2 * gap + 0.006, K.band, d + 0.002, c.deep, 0, -split - fl + K.band / 2, front + 0.001 - (d + 0.002) / 2, "body.skirt", 0.002, false));
   }
   const knee = (j: THREE.Object3D) => new THREE.Vector3(0, -(T.y - T.h / 2) * -1, 0).applyEuler(j.rotation).add(j.position);
   const W = K.waist;
@@ -500,7 +502,7 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box): void
     middle.rotation.x = (L.rotation.x + R.rotation.x) / 2;
     const room = Math.abs(knee(L).x - knee(R).x) - T.w - 2 * K.seam;
     const spread = 1 - Math.abs(L.rotation.x - R.rotation.x) / K.part;
-    const k = Math.max(0, Math.min(1, room / (2 * gap), spread));
+    const k = Math.max(0, Math.min(1, room / rest, spread));
     for (const m of fill) {
       m.scale.x = Math.max(k, 1e-3);
       m.visible = k > 0.05;

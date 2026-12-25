@@ -63,7 +63,7 @@ export const CUT = {
     cuff: { h: 0.03, narrow: 0.004, drop: 0.006 },
   },
   shorts: 0.5,
-  skirt: { len: 0.92, split: 0.5, seam: 0.004, tiers: 3, flare: 0.024, back: 0.006, recess: 0.012, part: 0.6, band: 0.014, pleat: { w: 0.006, d: 0.002, n: 5 }, waist: { h: 0.026, grow: 0.006 } },
+  skirt: { len: 1.0, split: 0.5, seam: 0.004, inset: 0.006, notch: 0.035, tiers: 3, flare: 0.024, back: 0.006, recess: 0.012, part: 0.6, band: 0.014, pleat: { w: 0.006, d: 0.002, n: 5 }, waist: { h: 0.026, grow: 0.006 } },
   roll: { h: 0.036, grow: 0.012, light: 320 },
   ribHem: { h: 0.034, grow: -0.008, puff: { h: 0.03, grow: 0.006 } },
   stripe: { w: 0.022, d: 0.002 },
@@ -75,6 +75,6 @@ export const CUT = {
   crease: { w: 0.004, d: 0.0015 },
   cord: { w: 0.008, h: 0.07, d: 0.005, x: 0.03, tip: 0.014 },
   ankle: 0.06,
-  tight: 0.032,
+  tight: 0.046,
   waistband: { h: 0.034, grow: 0.004 },
 };
