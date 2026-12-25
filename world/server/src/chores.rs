@@ -477,7 +477,7 @@ mod tests {
     #[test]
     fn the_state_is_kept_per_world_and_an_existing_home_starts_its_countdowns_at_the_upgrade() {
         let conn = Connection::open_in_memory().unwrap();
-        let before = crate::db::MIGRATIONS.iter().position(|m| m.version == 19).unwrap();
+        let before = crate::db::MIGRATIONS.iter().position(|m| m.version == 21).unwrap();
         crate::db::migrate(&conn, None, &crate::db::MIGRATIONS[..before]).unwrap();
         let c = crate::store::add_connection(&conn, "a", "http://a", "h").unwrap();
         let old = crate::store::add_world(&conn, c, None).unwrap();
