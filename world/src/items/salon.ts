@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { house, overlaps, type Box, type HouseObstacle } from "../house";
+import { house, inside, overlaps, type Box, type HouseObstacle } from "../house";
 import { BAR_SEAT_HEIGHT, DINING_BACK, STAND_CLEAR, diningChair, stool } from "./furniture";
 import { C, G, M, blooms, block, foliage, group, mat, planterPot, put, type V3 } from "./kit";
 import { localSize, obstacleYaw, toLocal } from "./place";
@@ -141,7 +141,7 @@ export const KITCHEN_FIXTURES: { kind: "sink" | "hob"; at: [number, number] }[] 
   { kind: "hob", at: [9.66, 14.8] },
 ];
 
-function sink(g: THREE.Object3D, x: number, d: number): void {
+export function sink(g: THREE.Object3D, x: number, d: number): void {
   const steel = M.chrome();
   const basin = M.steel();
   block(g, 0.56, 0.006, 0.44, steel, [x, COUNTER_H, 0.01], { name: "sink.rim", r: 0.04 });
@@ -180,7 +180,7 @@ function counter(s: { w: number; d: number }): THREE.Group {
   if (found) {
     for (const i of house.items) if (overlaps(i.box, found.o.box)) gaps.push(localSpan(found.p, i.box));
     for (const f of KITCHEN_FIXTURES)
-      if (f.at[0] >= found.o.box[0] && f.at[0] <= found.o.box[2] && f.at[1] >= found.o.box[1] && f.at[1] <= found.o.box[3]) fixtures.push({ kind: f.kind, x: toLocal(found.p, f.at[0], f.at[1])[0] });
+      if (f.at[0] >= found.o.box[0] && f.at[0] <= found.o.box[2] && f.at[1] >= found.o.box[1] && f.at[1] <= found.o.box[3] && !house.items.some((i) => inside(f.at[0], f.at[1], i.box))) fixtures.push({ kind: f.kind, x: toLocal(found.p, f.at[0], f.at[1])[0] });
   }
   gaps.sort((a, b) => a[0] - b[0]);
   let cursor = -s.w / 2;
@@ -197,7 +197,7 @@ function counter(s: { w: number; d: number }): THREE.Group {
   return g;
 }
 
-function baseCabinet(g: THREE.Object3D, w: number, d: number): void {
+export function baseCabinet(g: THREE.Object3D, w: number, d: number): void {
   cabinetRun(g, -w / 2, w / 2, d, 1);
 }
 

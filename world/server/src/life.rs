@@ -1,7 +1,7 @@
 use crate::layout::{house, point, Item};
 use crate::needs::{self, COUNT};
 use crate::protocol::Point;
-use crate::rules::chores::{CHORE_ITEMS, CHORE_MS};
+use crate::rules::chores::{CHORE_ITEMS, CHORE_MS, CHORE_STOPS};
 use crate::rules::{Rules, LEISURE_MS, LEISURE_SPAN_MS, LIFE_MS, NAP_SEATS, NONE_AFFECTED, RULES};
 use crate::text::{left_half, life_words, nap_place, phrase_of, LifeWords};
 
@@ -381,7 +381,7 @@ pub fn copies(item: &str) -> Vec<&'static Item> {
 
 pub fn stops(name: &str, copy: &Item) -> Vec<Point> {
     let key = if name == READ { anim_of(READ, Some(&copy.item)) } else { name.to_string() };
-    let Some((_, list)) = STOPS.iter().find(|(k, _)| *k == key) else {
+    let Some((_, list)) = STOPS.iter().chain(CHORE_STOPS.iter()).find(|(k, _)| *k == key) else {
         return vec![point(copy.stand)];
     };
     list.iter()
@@ -805,7 +805,7 @@ mod tests {
     #[test]
     fn every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase() {
         let all: Vec<Kind> = kinds().collect();
-        assert_eq!(all.len(), 43);
+        assert_eq!(all.len(), 54);
         for k in &all {
             assert!(base_ms(k.name) > 0, "{}", k.name);
             assert!(phrase_of(k.name).is_some(), "{}", k.name);

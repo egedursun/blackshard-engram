@@ -74,9 +74,53 @@ pub const CHORES: [Chore; 12] = [
     every("windows", 7 * DAY_MS, [2 * DAY_MS, 5 * DAY_MS], &["salon"]),
 ];
 
-pub const CHORE_MS: [(&str, u64); 1] = [("laundry", 30 * 1000)];
+pub const CHORE_MS: [(&str, u64); 12] = [
+    ("dishes", 60 * 1000),
+    ("wipe_table", 30 * 1000),
+    ("make_bed", 30 * 1000),
+    ("laundry", 30 * 1000),
+    ("fold", 40 * 1000),
+    ("iron", 60 * 1000),
+    ("trash", 45 * 1000),
+    ("sweep", 60 * 1000),
+    ("dust", 45 * 1000),
+    ("mop", 60 * 1000),
+    ("clean_bathroom", 60 * 1000),
+    ("windows", 45 * 1000),
+];
 
-pub const CHORE_ITEMS: [(&str, &str); 1] = [("laundry", "washing_machine")];
+pub const CLOSET: &str = "cleaning_closet";
+pub const SINK: &str = "kitchen_sink";
+pub const BIN: &str = "trash_bin";
+pub const CHUTE: &str = "trash_chute";
+pub const BOARD: &str = "ironing_board";
+pub const BASKET: &str = "laundry_basket";
+
+pub const CHORE_ITEMS: [(&str, &str); 12] = [
+    ("dishes", SINK),
+    ("wipe_table", SINK),
+    ("make_bed", "bed"),
+    ("laundry", "washing_machine"),
+    ("fold", BOARD),
+    ("iron", BOARD),
+    ("trash", BIN),
+    ("sweep", CLOSET),
+    ("dust", CLOSET),
+    ("mop", CLOSET),
+    ("clean_bathroom", BASKET),
+    ("windows", CLOSET),
+];
+
+pub const CHORE_STOPS: [(&str, &[(&str, bool)]); 8] = [
+    ("wipe_table", &[(SINK, false), ("dining_table", false), (SINK, false)]),
+    ("laundry", &[(BASKET, false), ("washing_machine", false)]),
+    ("trash", &[(BIN, false), (CHUTE, false), (BIN, false)]),
+    ("sweep", &[(CLOSET, false), ("dining_table", false), (CLOSET, false)]),
+    ("dust", &[(CLOSET, false), ("bookshelf", false), (CLOSET, false)]),
+    ("mop", &[(CLOSET, false), ("kitchen_island", false), (CLOSET, false)]),
+    ("clean_bathroom", &[(BASKET, false), ("shower", false), (BASKET, false)]),
+    ("windows", &[(CLOSET, false), ("glass_wall", false), (CLOSET, false)]),
+];
 
 pub fn chore(id: &str) -> Option<&'static Chore> {
     CHORES.iter().find(|c| c.id == id)

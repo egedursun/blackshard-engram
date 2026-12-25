@@ -1,0 +1,258 @@
+import * as THREE from "three";
+import { C, G, M, block, group, mat, put } from "./kit";
+import { COUNTER_H, baseCabinet, sink } from "./salon";
+import type { ModelSpec, Size } from "./spec";
+import { TONES } from "../scene/theme";
+
+const T = TONES.chores;
+
+export const CLOSET = {
+  h: 2.1,
+  wall: 0.03,
+  base: 0.08,
+  shelf: 1.62,
+  hookY: 1.86,
+  broom: { x: -0.34, len: 1.3, head: 0.3, bristle: 0.09 },
+  mop: { x: -0.12, len: 1.3, head: 0.22 },
+  squeegee: { x: 0.1, len: 0.42, blade: 0.34 },
+  bucket: { x: 0.28, r: 0.13, h: 0.26 },
+  cloth: { x: 0.26, w: 0.22, d: 0.16, h: 0.03 },
+  spray: { x: 0.08, r: 0.035, h: 0.2 },
+};
+
+export const CHUTE = {
+  h: 1.7,
+  panelY: 0.55,
+  flapY: 0.98,
+  flapH: 0.32,
+  flapW: 0.3,
+  gap: 0.06,
+};
+
+export const BIN = { h: 0.72, lidH: 0.06, pedal: 0.1, rim: 0.02 };
+
+export const SINK = { rack: { x: 0.24, w: 0.26, d: 0.34 }, sponge: { x: -0.3, z: -0.18 }, soap: { x: -0.3, z: -0.05 }, stack: { x: -0.24, z: 0.12 } };
+
+export const BOARD = { top: 0.88, t: 0.025, nose: 0.28, rest: 0.18, iron: { x: 0.5, len: 0.26, w: 0.12, h: 0.13 } };
+
+export const BASKET = { h: 0.5, rim: 0.03, shelfY: 1.22, shelfD: 0.18, spray: { x: -0.1 }, brush: { x: 0.1 } };
+
+const P = {
+  handle: () => mat(T.broomHandle, { rough: 0.55 }),
+  bristle: () => mat(T.bristle, { rough: 0.9 }),
+  tip: () => mat(T.bristleTip, { rough: 0.9 }),
+  mop: () => mat(T.mopHead, { rough: 0.95 }),
+  strand: () => mat(T.mopStrand, { rough: 0.95 }),
+  bucket: () => mat(T.bucket, { rough: 0.4 }),
+  bucketDeep: () => mat(T.bucketDeep, { rough: 0.45 }),
+  squeegee: () => mat(T.squeegee, { rough: 0.4 }),
+  blade: () => mat(T.blade, { rough: 0.7 }),
+  cloth: () => mat(T.cloth, { rough: 0.95 }),
+  sponge: () => mat(T.sponge, { rough: 0.95 }),
+  scrub: () => mat(T.scrub, { rough: 0.6 }),
+  spray: () => mat(T.spray, { rough: 0.3 }),
+  cap: () => mat(T.sprayCap, { rough: 0.35 }),
+  hatch: () => mat(T.hatch, { rough: 0.3, metal: 0.4 }),
+  recycle: () => M.glow(T.recycle, 0.9),
+  rubbish: () => mat(T.rubbish, { rough: 0.4 }),
+  binBody: () => mat(T.binBody, { rough: 0.3, metal: 0.2 }),
+  binLid: () => mat(T.binLid, { rough: 0.3, metal: 0.5 }),
+  bag: () => mat(T.bag, { rough: 0.55 }),
+  wicker: () => mat(T.wicker, { rough: 0.85 }),
+  wickerDeep: () => mat(T.wickerDeep, { rough: 0.85 }),
+  cover: () => mat(T.boardCover, { rough: 0.85 }),
+  pattern: () => mat(T.boardPattern, { rough: 0.85 }),
+  iron: () => mat(T.iron, { rough: 0.3 }),
+  plate: () => mat(T.ironPlate, { rough: 0.2, metal: 0.7 }),
+  accent: () => mat(T.ironAccent, { rough: 0.35 }),
+  rack: () => mat(T.rack, { rough: 0.25, metal: 0.7 }),
+  soap: () => mat(T.soap, { rough: 0.25, opacity: 0.85 }),
+};
+
+export function broomModel(parent: THREE.Object3D, at: [number, number, number], name: string): THREE.Group {
+  const B = CLOSET.broom;
+  const g = group(parent, at, 0, name);
+  put(g, G.cyl(0.013, 0.013, B.len, 12), P.handle(), [0, B.len / 2 + B.bristle, 0], { name: `${name}.handle` });
+  block(g, B.head, 0.035, 0.05, P.tip(), [0, B.bristle, 0], { name: `${name}.head` });
+  block(g, B.head - 0.02, B.bristle, 0.06, P.bristle(), [0, 0, 0], { name: `${name}.bristle`, r: 0.01 });
+  return g;
+}
+
+export function mopModel(parent: THREE.Object3D, at: [number, number, number], name: string): THREE.Group {
+  const Mo = CLOSET.mop;
+  const g = group(parent, at, 0, name);
+  put(g, G.cyl(0.012, 0.012, Mo.len, 12), P.handle(), [0, Mo.len / 2 + 0.06, 0], { name: `${name}.handle` });
+  block(g, Mo.head, 0.02, 0.07, P.squeegee(), [0, 0.05, 0], { name: `${name}.frame` });
+  block(g, Mo.head + 0.02, 0.05, 0.1, P.mop(), [0, 0, 0], { name: `${name}.pad`, r: 0.02 });
+  for (let k = 0; k < 5; k++) block(g, 0.012, 0.03, 0.1, P.strand(), [-Mo.head / 2 + 0.02 + k * (Mo.head / 4.6), 0.008, 0.002], { name: `${name}.strand` });
+  return g;
+}
+
+export function bucketModel(parent: THREE.Object3D, at: [number, number, number], name: string): THREE.Group {
+  const Bu = CLOSET.bucket;
+  const g = group(parent, at, 0, name);
+  put(g, G.cyl(Bu.r, Bu.r * 0.82, Bu.h, 24, true), P.bucket(), [0, Bu.h / 2, 0], { name: `${name}.body` });
+  put(g, G.circle(Bu.r * 0.82, 24), P.bucketDeep(), [0, 0.004, 0], { rot: [-Math.PI / 2, 0, 0], name: `${name}.floor` });
+  put(g, G.torus(Bu.r, 0.008, 28), P.bucketDeep(), [0, Bu.h, 0], { rot: [Math.PI / 2, 0, 0], name: `${name}.rim` });
+  put(g, G.torus(Bu.r * 0.95, 0.005, 24, Math.PI), M.steel(), [0, Bu.h, 0], { name: `${name}.handle` });
+  put(g, G.circle(Bu.r * 0.9, 24), mat(C.water, { rough: 0.05, opacity: 0.65 }), [0, Bu.h * 0.62, 0], { rot: [-Math.PI / 2, 0, 0], name: `${name}.water` });
+  return g;
+}
+
+export function squeegeeModel(parent: THREE.Object3D, at: [number, number, number], name: string): THREE.Group {
+  const S = CLOSET.squeegee;
+  const g = group(parent, at, 0, name);
+  put(g, G.cyl(0.014, 0.014, S.len, 12), P.squeegee(), [0, S.len / 2 + 0.03, 0], { name: `${name}.handle` });
+  block(g, S.blade, 0.03, 0.03, P.squeegee(), [0, 0.01, 0], { name: `${name}.head` });
+  block(g, S.blade + 0.01, 0.014, 0.008, P.blade(), [0, 0, 0.012], { name: `${name}.blade`, sharp: true });
+  return g;
+}
+
+export function sprayModel(parent: THREE.Object3D, at: [number, number, number], name: string): THREE.Group {
+  const S = CLOSET.spray;
+  const g = group(parent, at, 0, name);
+  put(g, G.cyl(S.r, S.r * 1.05, S.h * 0.7, 18), P.spray(), [0, S.h * 0.35, 0], { name: `${name}.body` });
+  put(g, G.cyl(S.r * 0.5, S.r * 0.7, S.h * 0.12, 14), P.cap(), [0, S.h * 0.76, 0], { name: `${name}.neck` });
+  block(g, 0.03, 0.06, 0.07, P.cap(), [0, S.h * 0.8, 0.01], { name: `${name}.trigger` });
+  return g;
+}
+
+function closet(s: Size): THREE.Group {
+  const g = new THREE.Group();
+  const L = CLOSET;
+  const shell = M.shell();
+  const inner = M.panel();
+  const back = -s.d / 2 + L.wall / 2;
+  block(g, s.w, L.base, s.d - 0.02, M.dark(), [0, 0, -0.01], { name: "closet.plinth" });
+  block(g, s.w - 2 * L.wall, L.h - L.base - L.wall, L.wall, inner, [0, L.base, back], { name: "closet.back", sharp: true });
+  for (const sx of [-1, 1]) block(g, L.wall, L.h, s.d, shell, [sx * (s.w / 2 - L.wall / 2), 0, 0], { name: "closet.side" });
+  block(g, s.w, L.wall * 2, s.d, shell, [0, L.h - L.wall * 2, 0], { name: "closet.top" });
+  block(g, s.w - 2 * L.wall, 0.02, s.d - L.wall, inner, [0, L.base, L.wall / 2], { name: "closet.floor", sharp: true });
+  block(g, s.w / 2 - L.wall, 0.02, s.d - L.wall - 0.04, shell, [s.w / 4 - L.wall / 2, L.shelf, L.wall / 2 - 0.02], { name: "closet.shelf" });
+  block(g, s.w - 2 * L.wall - 0.04, 0.012, 0.01, M.glow(C.glowSoft, 0.9), [0, L.h - L.wall * 2 - 0.03, s.d / 2 - 0.03], { name: "glow.closet" });
+  block(g, s.w - 2 * L.wall, 0.02, 0.02, M.chrome(), [0, L.hookY, back + 0.04], { name: "closet.rail", sharp: true });
+  for (const x of [L.broom.x, L.mop.x, L.squeegee.x]) put(g, G.cyl(0.008, 0.008, 0.06, 8), M.chrome(), [x, L.hookY - 0.02, back + 0.07], { rot: [Math.PI / 2, 0, 0], name: "closet.hook" });
+  const hang = back + 0.08;
+  broomModel(g, [L.broom.x, L.hookY - L.broom.len - L.broom.bristle + 0.02, hang], "closet.broom");
+  mopModel(g, [L.mop.x, L.hookY - L.mop.len - 0.04, hang], "closet.mop");
+  squeegeeModel(g, [L.squeegee.x, L.hookY - L.squeegee.len - 0.02, hang], "closet.squeegee");
+  bucketModel(g, [L.bucket.x, L.base + 0.02, 0.02], "closet.bucket");
+  block(g, L.cloth.w, L.cloth.h, L.cloth.d, P.cloth(), [L.cloth.x, L.shelf + 0.02, 0.0], { name: "closet.cloth", r: 0.01 });
+  sprayModel(g, [L.spray.x, L.shelf + 0.02, 0.02], "closet.spray");
+  return g;
+}
+
+function chute(s: Size): THREE.Group {
+  const g = new THREE.Group();
+  const H = CHUTE;
+  const steel = P.hatch();
+  block(g, s.w, H.h, s.d, M.shell(), [0, 0, 0], { name: "chute.body" });
+  block(g, s.w - 0.06, H.h - H.panelY - 0.1, 0.012, M.panel(), [0, H.panelY, s.d / 2], { name: "chute.panel", sharp: true });
+  for (const [k, sx] of [-1, 1].entries()) {
+    const x = sx * (H.flapW / 2 + H.gap / 2);
+    block(g, H.flapW + 0.04, H.flapH + 0.04, 0.012, M.dark(), [x, H.flapY - 0.02, s.d / 2 + 0.006], { name: "chute.frame", sharp: true });
+    const flap = group(g, [x, H.flapY + H.flapH, s.d / 2 + 0.014], 0, k === 0 ? "chute.flap.recycle" : "chute.flap.rubbish");
+    block(flap, H.flapW, H.flapH, 0.016, steel, [0, -H.flapH, 0], { name: "chute.flap" });
+    block(flap, H.flapW * 0.6, 0.03, 0.03, M.chrome(), [0, -H.flapH + 0.03, 0.02], { name: "chute.pull", r: 0.01 });
+    block(g, H.flapW, 0.02, 0.01, k === 0 ? P.recycle() : P.rubbish(), [x, H.flapY + H.flapH + 0.05, s.d / 2 + 0.008], { name: k === 0 ? "glow.chute" : "chute.band", sharp: true });
+  }
+  block(g, s.w - 0.04, 0.012, 0.01, M.glow(C.glowSoft, 0.9), [0, H.h - 0.06, s.d / 2 + 0.004], { name: "glow.chute.top", sharp: true });
+  return g;
+}
+
+function bin(s: Size): THREE.Group {
+  const g = new THREE.Group();
+  const B = BIN;
+  const r = Math.min(s.w, s.d) / 2 - 0.02;
+  put(g, G.cyl(r, r * 0.92, B.h - B.lidH, 28), P.binBody(), [0, (B.h - B.lidH) / 2, 0], { name: "bin.body" });
+  put(g, G.torus(r - 0.005, B.rim / 2, 28), P.bag(), [0, B.h - B.lidH, 0], { rot: [Math.PI / 2, 0, 0], name: "bin.bag" });
+  const lid = group(g, [0, B.h - B.lidH, -r], 0, "bin.lid");
+  put(lid, G.cyl(r + 0.008, r + 0.008, B.lidH * 0.6, 28), P.binLid(), [0, B.lidH * 0.3, r], { name: "bin.lid.top" });
+  put(lid, G.hemi(r * 0.95), P.binLid(), [0, B.lidH * 0.6, r], { scale: [1, 0.25, 1], name: "bin.lid.dome" });
+  block(g, 0.12, 0.02, B.pedal, M.dark(), [0, 0.02, r * 0.92 + B.pedal / 2 - 0.02], { name: "bin.pedal", r: 0.008 });
+  return g;
+}
+
+function kitchenSink(s: Size): THREE.Group {
+  const g = new THREE.Group();
+  baseCabinet(g, s.w, s.d);
+  sink(g, 0, s.d);
+  const top = COUNTER_H + 0.006;
+  const R = SINK.rack;
+  block(g, R.w, 0.01, R.d, P.rack(), [R.x, top, 0.02], { name: "sink.rack.tray", r: 0.01 });
+  for (let k = 0; k < 6; k++) put(g, G.cyl(0.004, 0.004, 0.12, 6), P.rack(), [R.x - R.w / 2 + 0.03 + k * ((R.w - 0.06) / 5), top + 0.07, 0.02], { name: "sink.rack.wire" });
+  block(g, 0.09, 0.035, 0.06, P.sponge(), [SINK.sponge.x, top, SINK.sponge.z], { name: "sink.sponge", r: 0.01 });
+  put(g, G.cyl(0.028, 0.03, 0.13, 16), P.soap(), [SINK.soap.x, top + 0.065, SINK.soap.z], { name: "sink.soap" });
+  return g;
+}
+
+function ironingBoard(s: Size): THREE.Group {
+  const g = new THREE.Group();
+  const B = BOARD;
+  const len = s.w;
+  const w = s.d - 0.04;
+  const shape = () => {
+    const sh = new THREE.Shape();
+    sh.moveTo(-len / 2, -w / 2);
+    sh.lineTo(len / 2 - B.nose, -w / 2);
+    sh.quadraticCurveTo(len / 2, -w * 0.15, len / 2, 0);
+    sh.quadraticCurveTo(len / 2, w * 0.15, len / 2 - B.nose, w / 2);
+    sh.lineTo(-len / 2, w / 2);
+    sh.lineTo(-len / 2, -w / 2);
+    return sh;
+  };
+  put(g, G.extrude(`board:${len.toFixed(2)}:${w.toFixed(2)}`, shape, B.t), P.cover(), [0, B.top - B.t / 2, 0], { rot: [Math.PI / 2, 0, 0], name: "board.top" });
+  for (let k = 0; k < 4; k++) block(g, 0.04, 0.002, w * 0.7, P.pattern(), [-len / 2 + 0.2 + k * 0.22, B.top, 0], { name: "board.pattern", sharp: true });
+  const restX = -len / 2 + B.iron.len / 2 + 0.03;
+  block(g, B.rest, 0.012, w * 0.8, M.steel(), [restX, B.top - 0.012, 0], { name: "board.rest" });
+  const legH = B.top - B.t;
+  const spread = len * 0.28;
+  for (const sx of [-1, 1]) {
+    const lean = Math.atan2(spread * 2, legH);
+    for (const sz of [-1, 1]) put(g, G.cyl(0.011, 0.011, Math.hypot(legH, spread * 2), 10), M.steel(), [0, legH / 2, sz * (w / 2 - 0.05)], { rot: [0, 0, sx * lean], name: "board.leg" });
+    block(g, 0.05, 0.02, w - 0.06, M.dark(), [sx * spread, 0, 0], { name: "board.foot", r: 0.008 });
+  }
+  const I = B.iron;
+  const ironG = group(g, [restX, B.top, 0], 0, "board.iron");
+  block(ironG, I.len, 0.012, I.w, P.plate(), [0, 0, 0], { name: "board.iron.plate", sharp: true });
+  block(ironG, I.len * 0.92, I.h * 0.4, I.w * 0.92, P.iron(), [0.01, 0.012, 0], { name: "board.iron.body", r: 0.02 });
+  block(ironG, I.len * 0.55, 0.025, 0.028, P.accent(), [0.02, I.h * 0.85, 0], { name: "board.iron.handle", r: 0.01 });
+  for (const sx of [-1, 1]) block(ironG, 0.02, I.h * 0.45, 0.024, P.accent(), [sx * I.len * 0.25 + 0.02, I.h * 0.4, 0], { name: "board.iron.post", r: 0.008 });
+  return g;
+}
+
+function laundryBasket(s: Size): THREE.Group {
+  const g = new THREE.Group();
+  const B = BASKET;
+  const w = s.w - 0.02;
+  const d = Math.min(s.d - 0.02, 0.42);
+  const z = -s.d / 2 + d / 2 + 0.01;
+  block(g, w, 0.03, d, P.wickerDeep(), [0, 0, z], { name: "basket.floor", r: 0.01 });
+  const slats = 6;
+  for (let k = 0; k <= slats; k++) {
+    const y = 0.04 + (k * (B.h - 0.06)) / slats;
+    const m = k % 2 === 0 ? P.wicker() : P.wickerDeep();
+    block(g, w, (B.h - 0.06) / slats - 0.006, 0.014, m, [0, y, z + d / 2 - 0.007], { name: "basket.side", sharp: true });
+    block(g, w, (B.h - 0.06) / slats - 0.006, 0.014, m, [0, y, z - d / 2 + 0.007], { name: "basket.side", sharp: true });
+    for (const sx of [-1, 1]) block(g, 0.014, (B.h - 0.06) / slats - 0.006, d, m, [sx * (w / 2 - 0.007), y, z], { name: "basket.side", sharp: true });
+  }
+  block(g, w + 0.02, B.rim, d + 0.02, P.wickerDeep(), [0, B.h - B.rim, z], { name: "basket.rim", r: 0.01 });
+  const shelfZ = -s.d / 2 + B.shelfD / 2;
+  block(g, w * 0.9, 0.025, B.shelfD, M.shell(), [0, B.shelfY, shelfZ], { name: "basket.shelf" });
+  sprayModel(g, [B.spray.x, B.shelfY + 0.025, shelfZ + 0.01], "basket.spray");
+  const brush = group(g, [B.brush.x, B.shelfY + 0.025, shelfZ + 0.01], 0, "basket.brush");
+  block(brush, 0.06, 0.03, 0.13, P.scrub(), [0, 0, 0], { name: "basket.brush.back", r: 0.01 });
+  block(brush, 0.05, 0.018, 0.11, mat(TONES.chores.bristle, { rough: 0.9 }), [0, -0.0, 0], { name: "basket.brush.bristle", sharp: true });
+  return g;
+}
+
+export const ITEMS: Record<string, ModelSpec> = {
+  cleaning_closet: { build: closet },
+  trash_chute: { build: chute },
+  trash_bin: { build: bin },
+  kitchen_sink: { build: kitchenSink },
+  ironing_board: { build: ironingBoard },
+  laundry_basket: { build: laundryBasket },
+};
+
+export const DECOR: Record<string, ModelSpec> = {};
