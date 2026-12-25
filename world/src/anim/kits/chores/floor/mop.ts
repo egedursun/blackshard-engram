@@ -47,8 +47,9 @@ export const MOP = {
   top: { up: 1.16, out: 0.18, sway: 0.08 },
   gripL: 1.24,
   gripR: 1.05,
-  carryGrip: 0.84,
-  lean: [-0.06, 1, 0.12] as [number, number, number],
+  carryGrip: 0.62,
+  lean: [-0.16, 1, 0.1] as [number, number, number],
+  carryUp: 1.12,
   bucket: { right: -0.25, ahead: 0.26, handle: 0.38, step: 0.16, bend: 0.3, carry: { side: -0.25, up: 0.92, out: 0.04 } },
   set: 1.8,
   setMarks: [0.35, 0.5, 0.7, 0.75],
@@ -81,7 +82,7 @@ function bucketHome(closet: Spot): Tool {
 }
 
 function mopCarry(f: Frame): Tool {
-  return carryTool(f, MOP.carryGrip, MOP.lean, "L");
+  return carryTool(f, MOP.carryGrip, MOP.lean, "L", MOP.carryUp);
 }
 
 function bucketCarry(f: Frame): Tool {

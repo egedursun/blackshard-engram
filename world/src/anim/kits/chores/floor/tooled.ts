@@ -16,6 +16,7 @@ export type Work = {
   carryGrip: number;
   hand: "L" | "R";
   lean: [number, number, number];
+  carryUp?: number;
   root: (spot: Spot) => Root;
   body: (spot: Spot, root: Root, t: number) => Frame;
   tool: (spot: Spot, f: Frame, t: number) => Tool;
@@ -34,7 +35,7 @@ export function timing(spot: Spot): Timing {
 }
 
 function carry(w: Work) {
-  return (f: Frame) => carryTool(f, w.carryGrip, w.lean, w.hand);
+  return (f: Frame) => carryTool(f, w.carryGrip, w.lean, w.hand, w.carryUp);
 }
 
 function other(h: "L" | "R"): "L" | "R" {

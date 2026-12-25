@@ -107,10 +107,10 @@ export function homeTool(closet: Spot, x: number, y: number, z: number): Tool {
   return { base: closet.model(x, y, z), dir: [0, 1, 0], side: norm(sub3(sx, o)) };
 }
 
-export function carryTool(f: Frame, gripAt: number, lean: Vec3, side: "L" | "R" = "R"): Tool {
+export function carryTool(f: Frame, gripAt: number, lean: Vec3, side: "L" | "R" = "R", up: number = FLOOR.carry.up): Tool {
   const C = FLOOR.carry;
   const sx = side === "L" ? 1 : -1;
-  const hand = body(f, [sx * C.side, C.up + f.body.hips[1], C.out]);
+  const hand = body(f, [sx * C.side, up + f.body.hips[1], C.out]);
   const dir = norm(local(f, [sx * Math.abs(lean[0]), lean[1], lean[2]]));
   return { base: sub3(hand, scale3(dir, gripAt)), dir, side: local(f, [0, 0, 1]) };
 }

@@ -19,8 +19,9 @@ export const SWEEP = {
   hips: 0.025,
   gripL: 1.26,
   gripR: 1.0,
-  carryGrip: 0.86,
-  lean: [-0.06, 1, 0.12] as [number, number, number],
+  carryGrip: 0.62,
+  lean: [-0.16, 1, 0.1] as [number, number, number],
+  carryUp: 1.12,
 };
 
 const B = CLOSET.broom;
@@ -49,6 +50,7 @@ export const sweepWork: Work = {
   carryGrip: SWEEP.carryGrip,
   hand: "L",
   lean: SWEEP.lean,
+  carryUp: SWEEP.carryUp,
   root: (spot): Root => ({ x: spot.stand.x, y: spot.stand.y, heading: toCam(spot.look + Math.PI, SWEEP.toCam) }),
   body: (_spot, root, t) => {
     const f = standAt(root, root.heading, t);
