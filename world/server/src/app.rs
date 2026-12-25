@@ -134,6 +134,7 @@ struct Live {
 pub struct App {
     pub rules: Rules,
     db: Mutex<Connection>,
+    db_path: Option<std::path::PathBuf>,
     pub sealer: Sealer,
     pub http: reqwest::Client,
     pub log: Arc<dyn Sink>,
@@ -172,6 +173,7 @@ impl App {
         let now = Instant::now();
         let _ = crate::layout::house();
         let _ = crate::anims::all();
+        let db_path = conn.path().filter(|p| !p.is_empty()).map(std::path::PathBuf::from);
         let data_dir = conn
             .path()
             .filter(|p| !p.is_empty())
@@ -214,6 +216,7 @@ impl App {
         Ok(Arc::new(App {
             rules,
             db: Mutex::new(conn),
+            db_path,
             sealer,
             http: crate::blackshard::client(&rules),
             log,
@@ -1256,7 +1259,8 @@ impl App {
     }
 
     pub fn backup_daily(&self) -> bool {
-        match crate::db::backup_if_due(&self.db(), self.rules.backup_every_ms) {
+        let Some(path) = self.db_path.as_deref() else { return false };
+        match crate::db::reader(path).and_then(|conn| crate::db::backup_if_due(&conn, self.rules.backup_every_ms)) {
             Ok(Some(_)) => {
                 self.note("database_backed_up", &[]);
                 true
