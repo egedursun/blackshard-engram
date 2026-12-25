@@ -35,6 +35,7 @@ export const ITEMS: Record<string, Name> = {
   obsidian_table: { tr: "Obsidyen sekizgen masa", en: "Obsidian octagonal table" },
   orb_bench: { tr: "Anı küresi tezgâhı", en: "Memory orb bench" },
   orb_cabinet: { tr: "Anı küresi dolabı", en: "Memory orb cabinet" },
+  pantry: { tr: "Kiler dolabı", en: "Pantry" },
   planet_model: { tr: "Gezegen maketi", en: "Planet model" },
   plant_wall: { tr: "Bitki duvarı", en: "Plant wall" },
   planter: { tr: "Saksılık", en: "Planter" },

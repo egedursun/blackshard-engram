@@ -7,7 +7,7 @@ use crate::activity::LifeRow;
 use crate::anims::{self, IDLE, POCKETS, THINK};
 use crate::books::{self, Asked, Reading, Shelved};
 use crate::layout::{house, point, Item, Rect};
-use crate::life::{self, Class, Kind, LifeSettings, CRYO_IN, CRYO_OUT, EXERCISES, SLEEP};
+use crate::life::{self, Class, Kind, LifeSettings, CRYO_IN, CRYO_OUT, SLEEP};
 use crate::needs::{self, Needs, COUNT, KEYS};
 use crate::path::{along, distance, length, segment_to_rect, to_segment};
 use crate::protocol::{ActivityView, AnimationStart, LifeStatus, NeedView, NeedsView, Point, ServerEvent};
@@ -1394,8 +1394,8 @@ impl Stage {
             }
             self.tv_program(variant)
         } else {
-            if let Some(v) = variant {
-                input["exercise"] = serde_json::json!(v);
+            if let (Some(v), Some(key)) = (variant, crate::choices::key(kind.name)) {
+                input[key] = serde_json::json!(v);
             }
             variant
         };
@@ -1445,7 +1445,7 @@ impl Stage {
     }
 
     fn random_variant(&mut self, kind: Kind) -> Option<&'static str> {
-        (kind.name == life::EXERCISE).then(|| EXERCISES[self.life.rng.below(EXERCISES.len())].0)
+        self.life.rng.weighted(&crate::choices::weighted(kind.name))
     }
 
     fn start_forced(&mut self, need: usize, now: i64, hold: bool, out: &mut Out) {
@@ -1480,9 +1480,10 @@ impl Stage {
             None => (life::pick_leisure(self.life.last_leisure, self.life.rng.below(life::LEISURE.len())), None),
         };
         let Some(kind) = life::kind(name) else { return };
-        let mut act = self.new_act(kind, None, None, now);
+        let variant = self.random_variant(kind);
+        let mut act = self.new_act(kind, variant, None, now);
         act.engine = true;
-        act.copy = spot;
+        act.copy = spot.filter(|s| life::item_of(kind.name, variant) == Some(s.item.as_str()));
         self.choose_book(&mut act, None, now);
         out.life.push(LifeWrite::Row(Box::new(self.row(&act, LifeStatus::Planned, None, None, None))));
         self.life_start(act, now, hold, out);
@@ -1618,11 +1619,6 @@ impl Stage {
             };
             let mut act = self.new_act(r.kind, variant, r.minutes, now);
             self.choose_book(&mut act, r.book.as_ref(), now);
-            if r.variant.is_none() && act.variant.is_some() && r.kind.name == life::EXERCISE {
-                let mut input: serde_json::Value = serde_json::from_str(&act.input).unwrap_or_default();
-                input["exercise"] = serde_json::json!(act.variant);
-                act.input = input.to_string();
-            }
             deferred = deferred || r.kind.name == SLEEP;
             act.after = if deferred {
                 After::JobEnds

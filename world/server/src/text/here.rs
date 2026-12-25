@@ -72,6 +72,7 @@ pub const ITEMS: [(&str, &str, &str); 68] = [
     ("obsidian_table", "obsidyen sekizgen masa", "obsidian octagonal table"),
     ("orb_bench", "anı küresi tezgâhı", "memory orb bench"),
     ("orb_cabinet", "anı küresi dolabı", "memory orb cabinet"),
+    ("pantry", "kiler dolabı", "pantry"),
     ("planet_model", "gezegen maketi", "planet model"),
     ("plant_wall", "bitki duvarı", "plant wall"),
     ("planter", "saksılık", "planter"),
