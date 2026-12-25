@@ -498,16 +498,8 @@ export const TONES = {
     melonRind: "#f3f6e8",
   },
   pantry: {
-    walnut: "#5a3a26",
-    walnutDeep: "#3b2518",
-    oak: "#b98a5c",
-    brass: "#c9a15a",
-    glass: "#d9e6ec",
-    shelf: "#efe6d8",
-    back: "#2e2420",
-    rail: "#3a3532",
+    glass: "#e6eef2",
     jar: ["#e8b04a", "#b5562d", "#6f8a3a", "#d9c6a0", "#8c3b2e", "#f0d9a8"],
-    packs: ["#d64933", "#2f7d4f", "#1f4e79", "#e85d04", "#7d3c98", "#c8102e", "#3d6fb6", "#264653"],
   },
   books: {
     teal: "#1f6f78",

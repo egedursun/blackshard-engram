@@ -77,7 +77,7 @@ function cabinet(item: string, take: (s: Spot) => Vec3, allow: Allow[], fit: Fit
     level: SNACKING.standing,
     enterFrame: (s, t, _info, place) => cabinetEnter(door(s), t, take(door(s)), place, fit),
     base: (s, t, _info, work) => work(posed(s, s.poseLook, t), t),
-    exitFrame: (s, t, _info, work) => work(posed(s, s.poseLook, t), t),
+    exitFrame: (s, t, info, work) => work(posed(s, info.stopped?.phase === "enter" && info.stopped.t < SNACK.t.turn[0] ? s.look : s.poseLook, t), t),
     restL: standRestL,
     allow,
   };
@@ -497,7 +497,7 @@ export function pantryFx(live: Live) {
   return (st: FxState) => {
     const active = snackOfMove(st.move)?.item === "pantry";
     let slide = active ? doorSlide(st.phase, st.t, PANTRY.fit.travel) : 0;
-    if (active && st.phase === "exit" && st.stopped?.phase === "enter") slide = doorSlide("enter", st.stopped.t, PANTRY.fit.travel) * (1 - sm(st.k, 0, 0.8));
+    if (active && st.phase === "exit" && st.stopped?.phase === "enter") slide = doorSlide("enter", st.stopped.t, PANTRY.fit.travel) * (1 - sm(st.k, SNACK.shut[0], SNACK.shut[1]));
     if (door) door.position.x = base + slide;
   };
 }
