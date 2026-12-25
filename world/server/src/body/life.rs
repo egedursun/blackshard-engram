@@ -1064,7 +1064,17 @@ impl Stage {
     fn life_start(&mut self, mut act: Act, now: i64, hold: bool, out: &mut Out) {
         let copies = life::spots_of(act.kind.name, act.variant);
         let here = self.actors.get(AGENT).map(|a| a.position(now)).unwrap_or(Point { x: 0.0, y: 0.0 });
-        let copy = if act.copy.is_some() {
+        let reading = act.kind.name == life::READ && life::read_spot(act.variant).is_none();
+        let copy = if reading {
+            let last = act.engine.then(|| self.life.recent.rooms.back()).flatten();
+            let away: Vec<&'static Item> = copies.iter().copied().filter(|c| Some(&c.room) != last).collect();
+            let pool = if away.is_empty() { copies.clone() } else { away };
+            let firsts: Vec<Point> = pool.iter().map(|c| life::stops(life::READ, c)[0]).collect();
+            match house().grid.nearest(here, &firsts) {
+                Some((k, _)) => pool.get(k).copied(),
+                None => pool.first().copied(),
+            }
+        } else if act.copy.is_some() {
             act.copy
         } else if copies.len() <= 1 {
             copies.first().copied()
@@ -1081,6 +1091,9 @@ impl Stage {
         act.copy = Some(copy);
         if act.kind.name == life::NAP {
             act.variant = life::item_of(life::NAP, Some(copy.item.as_str()));
+        }
+        if act.kind.name == life::READ {
+            act.variant = life::read_spot(Some(copy.item.as_str()));
         }
         act.stops = life::stops(act.kind.name, copy);
         self.leave_queue(AGENT, out);
@@ -1157,6 +1170,7 @@ impl Stage {
                 tool: false,
                 told: false,
                 tv: act.show.clone(),
+                book: act.book.as_ref().map(|b| crate::protocol::BookView::from(&b.book)),
             });
             if let Some(old) = old {
                 out.events.push(ServerEvent::AnimationStop(crate::protocol::AnimationStop {
@@ -1176,6 +1190,7 @@ impl Stage {
             people: None,
             lit: None,
             tv: act.show.as_ref().map(crate::protocol::TvView::from),
+            book: act.book.as_ref().map(|b| crate::protocol::BookView::from(&b.book)),
         }));
         self.tell(&act, LifeStatus::Running, at, None, None, out);
         self.life.running = Some(act);
@@ -1384,6 +1399,12 @@ impl Stage {
 
     fn new_act(&mut self, kind: Kind, variant: Option<&'static str>, minutes: Option<u64>, now: i64) -> Act {
         let spanned = life::span_ms(kind.name).and_then(|_| life::spanned_ms(kind.name, self.life.rng.below(usize::MAX)));
+        let id = self.life_id();
+        let variant = if kind.name == life::MUSIC {
+            life::music_pick(variant, id.wrapping_add(now))
+        } else {
+            variant
+        };
         let mut input = serde_json::json!({ "type": kind.name });
         if let Some(m) = minutes {
             input["minutes"] = serde_json::json!(m);
@@ -1395,12 +1416,12 @@ impl Stage {
             self.tv_program(variant)
         } else {
             if let Some(v) = variant {
-                input["exercise"] = serde_json::json!(v);
+                input[life::variant_key(kind.name)] = serde_json::json!(v);
             }
             variant
         };
         Act {
-            id: self.life_id(),
+            id,
             kind,
             variant,
             planned_ms: needs::paced(spanned.unwrap_or_else(|| life::planned_ms(kind.name, minutes, &self.rules)), &self.rules).round() as i64,
@@ -1620,7 +1641,7 @@ impl Stage {
             self.choose_book(&mut act, r.book.as_ref(), now);
             if r.variant.is_none() && act.variant.is_some() && r.kind.name == life::EXERCISE {
                 let mut input: serde_json::Value = serde_json::from_str(&act.input).unwrap_or_default();
-                input["exercise"] = serde_json::json!(act.variant);
+                input[life::variant_key(r.kind.name)] = serde_json::json!(act.variant);
                 act.input = input.to_string();
             }
             deferred = deferred || r.kind.name == SLEEP;
@@ -2223,6 +2244,73 @@ mod tests {
             ["drink", "toilet", "shower"],
             "the needs go lowest first, whatever pastime the engine slips in between"
         );
+    }
+
+    fn music_act(st: &Stage) -> Act {
+        st.life
+            .running
+            .iter()
+            .chain(st.life.queue.iter())
+            .find(|a| a.kind.name == life::MUSIC)
+            .cloned()
+            .unwrap()
+    }
+
+    #[test]
+    fn music_plays_the_track_named_one_from_the_genre_asked_or_one_the_world_picks_and_a_job_cuts_it_like_any_pastime() {
+        let kind = life::kind(life::MUSIC).unwrap();
+        let named = crate::music::of_genre("soul")[0];
+        for (asked, genre) in [(Some("jazz"), Some("jazz")), (Some(named.id.as_str()), Some("soul")), (None, None)] {
+            let mut st = stage(quiet());
+            st.life.settings.forced_below = 0;
+            let mut out = Out::default();
+            request(
+                &mut st,
+                "job-1",
+                Request {
+                    kind,
+                    variant: asked,
+                    minutes: None,
+                    book: None,
+                },
+                0,
+                &mut out,
+            );
+            let act = music_act(&st);
+            let track = crate::music::track(act.variant.unwrap()).unwrap();
+            if let Some(g) = genre {
+                assert_eq!(track.genre.as_deref(), Some(g));
+            }
+            if asked == Some(named.id.as_str()) {
+                assert_eq!(track.id, named.id);
+            }
+            let input: serde_json::Value = serde_json::from_str(&act.input).unwrap();
+            assert_eq!(input["track"], track.id.as_str());
+            assert_eq!(life::item_of(act.kind.name, act.variant), Some("music_player"));
+            let mut seen = states(&out.events);
+            seen.extend(states(&run(&mut st, 0, 40_000, 500, None)));
+            assert!(seen.iter().any(|(a, s)| a == life::MUSIC && *s == LifeStatus::Running), "{asked:?} {seen:?}");
+            assert!(!seen.iter().any(|(a, s)| a == life::MUSIC && *s == LifeStatus::Done), "{asked:?} {seen:?}");
+            let mut out = Out::default();
+            st.life_cut(40_000, None, Reason::Cut, &mut out);
+            let cut = out.events.iter().find_map(|e| match e {
+                ServerEvent::ActivityState(a) if a.activity == life::MUSIC => Some(a.clone()),
+                _ => None,
+            });
+            let cut = cut.unwrap();
+            assert_eq!(cut.status, LifeStatus::Cut);
+            assert_eq!(cut.variant.as_deref(), Some(track.id.as_str()));
+        }
+    }
+
+    #[test]
+    fn music_the_engine_starts_by_itself_still_plays_a_catalogue_track() {
+        let mut st = stage(quiet());
+        let kind = life::kind(life::MUSIC).unwrap();
+        for t in [1_000, 2_000, 3_000] {
+            let act = st.new_act(kind, None, None, t);
+            assert!(crate::music::track(act.variant.unwrap()).is_some());
+        }
     }
 
     #[test]
@@ -3593,5 +3681,71 @@ mod tests {
         let mut act = st.new_act(coffee, None, None, 0);
         st.choose_book(&mut act, None, 0);
         assert!(act.book.is_none());
+    }
+
+    fn read_start(at: &str, genre: Option<&'static str>) -> AnimationStart {
+        let mut st = still();
+        if let Some(a) = st.actors.get_mut(AGENT) {
+            a.at = point(house().item(at).unwrap().stand);
+        }
+        let mut out = Out::default();
+        let kind = life::kind(life::READ).unwrap();
+        let book = genre.map(|g| Asked {
+            genre: Some(g),
+            ..Asked::default()
+        });
+        request(
+            &mut st,
+            "j",
+            Request {
+                kind,
+                variant: None,
+                minutes: None,
+                book,
+            },
+            0,
+            &mut out,
+        );
+        let mut events = out.events;
+        events.extend(run(&mut st, 0, 60_000, 250, Some("j")));
+        events
+            .iter()
+            .find_map(|e| match e {
+                ServerEvent::AnimationStart(a) if a.animation.starts_with(life::READ) => Some(a.clone()),
+                _ => None,
+            })
+            .expect("a reading starts")
+    }
+
+    #[test]
+    fn reading_takes_the_nearest_spot_and_the_screen_gets_the_book_to_draw() {
+        let bed = read_start("wardrobe_1", Some("manga"));
+        assert_eq!(bed.animation, "read.bed");
+        assert_eq!(bed.item.as_deref(), Some("bed_1"));
+        let shown = bed.book.expect("the book travels with the move");
+        assert_eq!(shown.genre.as_deref(), Some("manga"));
+        assert!(crate::books::known(&shown.title).is_some());
+        let shelf = read_start("sofa_1", None);
+        assert_eq!(shelf.animation, "read");
+        assert_eq!(shelf.item.as_deref(), Some("bookshelf_1"));
+        assert!(shelf.book.is_some());
+        let mut st = still();
+        let mut out = Out::default();
+        let coffee = life::kind("coffee").unwrap();
+        request(
+            &mut st,
+            "c",
+            Request {
+                kind: coffee,
+                variant: None,
+                minutes: None,
+                book: None,
+            },
+            0,
+            &mut out,
+        );
+        let mut events = out.events;
+        events.extend(run(&mut st, 0, 30_000, 250, Some("c")));
+        assert!(events.iter().all(|e| !matches!(e, ServerEvent::AnimationStart(a) if a.book.is_some())));
     }
 }

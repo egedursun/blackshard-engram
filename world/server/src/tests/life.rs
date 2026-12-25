@@ -552,9 +552,9 @@ async fn acceptance_32_reading_cut_by_a_message_drops_the_book_stands_up_and_wal
         start - at
     );
     let seen = &sc.s.seen[before..];
-    assert!(seen
-        .iter()
-        .any(|v| v["event"]["type"] == "animation_stop" && v["event"]["animation"] == "read" && v["event"]["actor"] == AGENT));
+    assert!(seen.iter().any(|v| v["event"]["type"] == "animation_stop"
+        && v["event"]["animation"].as_str().is_some_and(|a| a == "read" || a == "read.bed")
+        && v["event"]["actor"] == AGENT));
     let end = walk["event"]["path"].as_array().unwrap().last().unwrap().clone();
     assert!(crate::layout::house()
         .copies_of("hacker_station")
@@ -566,7 +566,8 @@ async fn acceptance_32_reading_cut_by_a_message_drops_the_book_stands_up_and_wal
         x: started["x"].as_f64().unwrap(),
         y: started["y"].as_f64().unwrap(),
     };
-    let near = [shelf.stand, chair.stand]
+    let bed = crate::layout::house().copies_of("bed").next().unwrap();
+    let near = [shelf.stand, chair.stand, bed.alt.as_ref().unwrap().stand]
         .iter()
         .map(|p| crate::path::distance(from, crate::layout::point(*p)))
         .fold(f64::INFINITY, f64::min);
@@ -1380,4 +1381,40 @@ async fn a_book_keeps_its_place_through_a_reloaded_world_the_note_tells_where_th
     assert!(later.contains("Suç ve Ceza'nın ortalarına yaklaştım (yaklaşık %40)."), "{later}");
     assert!(!later.contains("okumaya başladım"), "{later}");
     sc.fake.job_end(&fourth, "done", "").await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn asked_in_a_chat_the_pastimes_that_take_a_choice_start_with_that_choice() {
+    let mut sc = scene(lively(10, 10)).await;
+    quiet(&sc).await;
+    let asked = [
+        ("televizyon izle", json!({ "type": "tv", "channel": "belgesel" }), "tv", Some("belgesel")),
+        ("biraz kestir", json!({ "type": "nap", "minutes": 10 }), "nap", None),
+        ("müzik dinle", json!({ "type": "music" }), "music", None),
+        ("kitap oku", json!({ "type": "read", "book": { "title": "Suç ve Ceza" } }), "read", None),
+    ];
+    for (text, activity, kind, variant) in asked {
+        sc.fake.turn(Turn {
+            answer: "Tamam".into(),
+            tools: vec![life("live", json!({ "activities": [activity] }))],
+            ..Turn::default()
+        });
+        answered(&mut sc.s, text).await;
+        let live = sc.fake.world_results().into_iter().rfind(|r| r.0 == "live").unwrap();
+        assert!(live.2["activities"][0]["affects"] == "none", "{text}: {}", live.2);
+        sc.s.until(kind, state(kind, "running")).await;
+        let db = sc.w.app.db();
+        let (source, chosen): (String, Option<String>) = db
+            .query_row(
+                "SELECT source, variant FROM life_activities WHERE world_id = ?1 AND type = ?2 ORDER BY id DESC LIMIT 1",
+                rusqlite::params![sc.world, kind],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(source, "chat", "{text}");
+        if let Some(channel) = variant {
+            let program = chosen.unwrap_or_else(|| panic!("{text}: no program"));
+            assert_eq!(crate::tv::channel_of(&program).map(|c| c.id.as_str()), Some(channel), "{text}: {program}");
+        }
+    }
 }

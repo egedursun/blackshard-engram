@@ -1,13 +1,23 @@
-export const CATEGORIES = ["voice", "footsteps", "water", "machines", "robots", "ambience", "life"] as const;
+export const CATEGORIES = ["voice", "footsteps", "water", "machines", "robots", "ambience", "life", "music", "ambient_music"] as const;
 
 export type Category = (typeof CATEGORIES)[number];
 
+export const MUSIC_CATEGORIES: readonly Category[] = ["music", "ambient_music"];
+
 export const MIX_KEY = "engram-world-audio";
+
+export const MUSIC_KEY = "engram-world-music";
 
 export const MIX = {
   master: 0.6,
   category: 0.8,
   step: 0.05,
+  start: { ambient_music: 0.3 } as Partial<Record<Category, number>>,
+};
+
+export const MUSIC_PREFS = {
+  ambient: true,
+  background: true,
 };
 
 export const HEARING = {
