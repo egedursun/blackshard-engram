@@ -5,6 +5,8 @@ import { BAR_SEAT_HEIGHT } from "../../../items/furniture";
 import { COUNTER_H, FRUIT_BOWL, SOFA_SEAT } from "../../../items/salon";
 import { forwardOf } from "../../../layout";
 import { blend, dirToWorld, restHands, toRoot, type Frame } from "../../frame";
+import { bodyRot, inHand, mixHold, toFace, type Aim, type Grip } from "../../face";
+import { CORE_PROPS } from "../../../fx/props/core";
 import { fk, jointPoint } from "../../ik";
 import { nudge, seatFeet } from "../../stance";
 import { add3, body, bump, held, lerp3, spotOf, vec, type Seat } from "../kit";
@@ -61,13 +63,17 @@ export const FRUIT = {
     [0.3, 1.2],
     [1.5, 2.4],
   ] as [number, number][],
-  bite: [2.7, 3.4] as [number, number],
+  bite: [2.7, 3.4, 0.2] as [number, number, number],
   height: 0.36,
   hold: { up: 0.38, out: 0.3, side: -0.08 },
   feet: { fwd: 0.24, spread: 0.12, floor: 0.27 },
   reachLean: 0.6,
   over: 0.06,
   swivel: 0.8,
+  face: 1,
+  grip: { tip: [0, CORE_PROPS.fruit.r, -CORE_PROPS.fruit.r], axis: [0, 0, -1], up: [0, 1, 0], grip: [0, CORE_PROPS.fruit.r, 0] } as Grip,
+  mouth: { point: "mouth", axis: [0, 0, -1], up: [0, 1, 0] } as Aim,
+  approach: { at: [0, 0.062, 0.2] as Vec3, down: 0.02 },
 };
 
 export const HANDHELD = {
@@ -317,15 +323,14 @@ function fruitWork(f: Frame, t: number): Frame {
       hand = add3(hold, [0, -0.04 * Math.max(0, -dip) + 0.05 * bump(k, 0, 0.25) + 0.05 * bump(k, 0.75, 1), 0]);
     }
   }
-  const bite = bump(t, F.bite[0], F.bite[1], 0.2);
-  const m = add3(headPoint(f, [0, 0.062, 0.2]), [0, -0.02, 0]);
-  hand = lerp3(hand, m, bite);
-  if (bite > 0) fruit = hand;
-  f.hands.R = grip(hand, { elbow: [-0.8, -1, -0.2], wrist: [-0.5, 0, 0.2] });
+  const bite = bump(t, ...F.bite);
+  const m = add3(headPoint(f, F.approach.at), [0, -F.approach.down, 0]);
   f.hands.L = grip(fruitRestL(f), { elbow: [0.7, -1, -0.3], wrist: [-0.3, 0, -0.3] });
   f.feet = seatFeet(FRUIT.feet.fwd, FRUIT.feet.spread, FRUIT.feet.floor);
-  f.look = { p: fruit, w: 0.8 };
-  f.held = [held("fruit", null, 1, { at: add3(fruit, [0, -0.04, 0]) })];
+  f.look = { p: bite > 0 ? lerp3(hand, m, bite) : fruit, w: 0.8 };
+  const h = bite > 0 ? mixHold(inHand(F.grip, hand, f.heading, [0, 0, 0]), toFace(f, F.grip, F.mouth, { face: F.face }), bite) : inHand(F.grip, fruit, f.heading, [0, 0, 0]);
+  f.hands.R = grip(bite > 0 ? h.grip : hand, { elbow: [-0.8, -1, -0.2], wrist: [-0.5, 0, 0.2] });
+  f.held = [held("fruit", null, 1, { at: h.at, rot: bodyRot(h, f.heading) })];
   return f;
 }
 
@@ -401,7 +406,7 @@ export const fruit: MoveDef = {
   exit: FRUIT.exit,
   exitBlend: 0.25,
   facing: "pose",
-  face: 1,
+  face: FRUIT.face,
   allow: [
     { body: /^(hips|thigh\.[LR])$/, part: /^stool\.(cushion|seat)$/ },
     { body: /^(hand|forearm)\.[LR]$/, part: /^island\.(fruit|bowl)$/ },

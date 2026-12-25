@@ -5,7 +5,7 @@ import { palmWorld } from "../../src/fx/held";
 import { angleGap } from "../../src/items/place";
 import { CAMERA_HEADING } from "../../src/anim/kits/kit";
 import { SOLE, windowSide } from "../../src/anim/kits/general";
-import { MOUTH } from "../../src/anim/kits/salon/common";
+import { BLOCK, facePoint } from "../../src/character/rig";
 import { IN_PLACE_SPOT } from "../../src/anim/scripts";
 import { move } from "../../src/anim/kits";
 import { copiesOf } from "../../src/anim/spots";
@@ -61,7 +61,7 @@ describe("natural idle moves between tools (owner decision 2026-12-24) and the g
     const rest = snap("yawn", loopAt("yawn", 0.02));
     const peak = snap("yawn", loopAt("yawn", 1.7 / 4.2));
     const after = snap("yawn", loopAt("yawn", 3.95 / 4.2));
-    const lips = joint(peak.af, "head", [0, MOUTH.y, MOUTH.z]);
+    const lips = joint(peak.af, "head", facePoint(BLOCK, "mouth"));
     expect(palmWorld(peak.af, "R").distanceTo(lips)).toBeLessThan(0.12);
     expect(peak.af.lids).toBeGreaterThan(0.9);
     expect(joint(peak.af, "forearm.L").y - joint(rest.af, "forearm.L").y).toBeGreaterThan(0.02);
