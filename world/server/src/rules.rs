@@ -252,7 +252,7 @@ pub const RULES: Rules = Rules {
     at_copy_mm: 150,
     walk_speed_mms: 2000,
     walk_speed_min_mms: 500,
-    walk_speed_max_mms: 5000,
+    walk_speed_max_mms: ROOT_FRAME_MM * FRAME_HZ * 1000 / WALK_PEAK_PERMILLE,
     teleport_ms: 1000,
     copies: 4,
     copies_min: 1,
@@ -715,6 +715,7 @@ const _: () = {
     assert!(RULES.liveness_dead_ms > RULES.liveness_every_ms * 2);
     assert!(RULES.screen_grace_ms > 0 && RULES.login_failures > 0);
     assert!(RULES.walk_speed_min_mms <= RULES.walk_speed_mms && RULES.walk_speed_mms <= RULES.walk_speed_max_mms);
+    assert!(RULES.walk_speed_max_mms * WALK_PEAK_PERMILLE <= ROOT_FRAME_MM * FRAME_HZ * 1000 && WALK_PEAK_PERMILLE >= 1000);
     assert!(RULES.copies_min <= RULES.copies && RULES.copies <= RULES.copies_max);
     assert!(RULES.tool_turn_min_ms < RULES.tool_turn_max_ms);
     assert!(RULES.grid_mm > 0 && RULES.actor_radius_mm > RULES.grid_mm);
@@ -767,3 +768,7 @@ const _: () = {
     );
     assert!(RULES.wake_errors > 0 && RULES.wake_pace_permille > 0 && RULES.summary_sweep_ms > 0 && RULES.profile_every_ms > 0);
 };
+
+pub const ROOT_FRAME_MM: u64 = 80;
+pub const FRAME_HZ: u64 = 60;
+pub const WALK_PEAK_PERMILLE: u64 = 2000;

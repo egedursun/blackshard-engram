@@ -1,7 +1,9 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { WALK_SPEED } from "../../src/panel/settings";
 import { sounds } from "../../src/panel/sound";
+import { rule } from "../rules";
 import { seriousViolations } from "./axe";
 import { ApiError, rig, SETUP, settle, snapshot, text } from "./rig";
 
@@ -48,7 +50,7 @@ describe("settings that guide and protect", () => {
   it("groups the sections, shows every limit and restores a section to its defaults", async () => {
     const { r, dialog } = await openSettings("movement");
     expect(dialog.textContent).toContain("Yaşam");
-    expect(dialog.querySelector("[data-range]")!.textContent).toContain("0,5–5,0 m/sn");
+    expect(dialog.querySelector("[data-range]")!.textContent).toContain("0,5–2,4 m/sn");
     fireEvent.click(within(dialog).getByRole("button", { name: "Yürüme hızı artır" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Yürüme hızı artır" }));
     expect(dialog.querySelector("[data-save-state]")!.textContent).toBe("Kaydedilmemiş değişiklikler var");
@@ -59,6 +61,15 @@ describe("settings that guide and protect", () => {
     expect(within(dialog).getByRole("radio", { name: /Yürüme/ }).getAttribute("aria-checked")).toBe("true");
     expect((within(dialog).getByRole("button", { name: "Kaydet" }) as HTMLButtonElement).disabled).toBe(true);
     expect(r.api.changeSettings).not.toHaveBeenCalled();
+  });
+
+  it("bounds the walk speed by the server's rule, whose max the per-frame root limit allows", async () => {
+    expect(WALK_SPEED).toEqual({ min: rule("walk_speed_min_mms") / 1000, max: rule("walk_speed_max_mms") / 1000 });
+    const { dialog } = await openSettings("movement", { ...LIFE, walk_speed: WALK_SPEED.max });
+    const stepper = within(dialog).getByRole("button", { name: "Yürüme hızı artır" }).closest("[data-stepper]") as HTMLElement;
+    expect(stepper.querySelector('[role="spinbutton"]')!.getAttribute("aria-valuemax")).toBe(String(WALK_SPEED.max));
+    expect(stepper.querySelector("[data-range]")!.textContent).toBe("0,5–2,4 m/sn");
+    expect((within(stepper).getByRole("button", { name: "Yürüme hızı artır" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("refuses a shortest gap longer than the longest gap and says why", async () => {

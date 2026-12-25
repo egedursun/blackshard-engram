@@ -1,7 +1,5 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { Actor } from "../../src/anim/actor";
+import { Actor, MIN_WALK } from "../../src/anim/actor";
 import { BAYS, dockedAt } from "../../src/anim/bays";
 import { Feed, FEED } from "../../src/anim/feed";
 import { MOVES, move } from "../../src/anim/kits";
@@ -13,7 +11,9 @@ import type { MoveDef } from "../../src/anim/kits/types";
 import { IN_PLACE } from "../../src/anim/ekb";
 import { bodiesFor, itemsFor, runFor } from "./harness";
 import { pending } from "./pending";
-import { actorProblems } from "./snap";
+import { actorProblems, SNAP } from "./snap";
+import { rule } from "../rules";
+import { trapezoidSpeed } from "../../src/anim/gait";
 
 const pick = process.env.MOVES ? new Set(process.env.MOVES.split(",")) : null;
 const ENTER_STOPS = Array.from({ length: 9 }, (_, i) => (i + 1) / 10);
@@ -47,6 +47,40 @@ describe("walks on the human and the robot rig: straight, corners, turning back,
         expect(actorProblems(actor, at + 2, at - 0.3)).toEqual([]);
       });
     }
+});
+
+export const FASTEST = { lengths: [0.6, 1, 1.2, 2, 3, 6], probe: 0.05, upTo: 12 };
+
+function serverSeconds(path: { x: number; y: number }[], heading: number, speed: number): number {
+  const first = Math.atan2(path[1].x - path[0].x, path[1].y - path[0].y);
+  const turn = Math.abs(Math.atan2(Math.sin(first - heading), Math.cos(first - heading)));
+  return pathOf(path).length / speed + (turn > (rule("turn_allow_deg") * Math.PI) / 180 ? rule("turn_allow_ms") / 1000 : 0);
+}
+
+describe("walks at the fastest walk setting, timed as the server times them, on the human and the robot rig", () => {
+  const speed = rule("walk_speed_max_mms") / 1000;
+  it("peak no faster than the server's peak allowance over every walk length, which keeps the setting's max inside the per-frame root limit", () => {
+    let worst = 0;
+    for (let metres = FASTEST.probe; metres <= FASTEST.upTo; metres += FASTEST.probe) {
+      const seconds = Math.max(metres / speed, MIN_WALK);
+      const profile = trapezoidSpeed(seconds, metres);
+      for (let k = 0; k <= 200; k++) worst = Math.max(worst, profile.at((metres * k) / 200) / speed);
+    }
+    expect(worst).toBeLessThanOrEqual(rule("WALK_PEAK_PERMILLE") / 1000 + 1e-9);
+    expect((speed * rule("WALK_PEAK_PERMILLE")) / 1000 / SNAP.fps).toBeLessThanOrEqual(SNAP.root + 1e-9);
+  });
+  const walks = [
+    ...WALKS.map((w) => ({ name: w.name, path: w.path, heading: w.heading })),
+    ...FASTEST.lengths.map((m) => ({ name: `straight ${m} m`, path: [{ x: 22, y: 16 }, { x: 22, y: 16 + m }], heading: 0 })),
+  ];
+  for (const robot of [false, true])
+    for (const w of walks)
+      it(`${robot ? "robot" : "agent"} walk ${w.name} at ${speed} m/s keeps the per-frame root limit`, () => {
+        const seconds = serverSeconds(w.path, w.heading, speed);
+        const actor = new Actor({ robot, start: { x: w.path[0].x, y: w.path[0].y, heading: w.heading } });
+        actor.push({ type: "actor_move", start: 0.3, duration: seconds, path: w.path });
+        expect(actorProblems(actor, 0.3 + seconds + 1).filter((p) => p.startsWith("root"))).toEqual([]);
+      });
 });
 
 export const REPLAN = {
@@ -92,11 +126,9 @@ export const BRISK = { at: { x: 22, y: 6.8 }, hold: 0.8, around: { deg: 90, seco
 
 describe("the server's turn allowances", () => {
   it("are the ones these gates play: a turn from standing and a reversal in stride", () => {
-    const rules = readFileSync(join(__dirname, "../../server/src/rules.rs"), "utf8");
-    const value = (key: string) => Number(rules.match(new RegExp(`\\b${key}: ([\\d_]+),`))![1].replace(/_/g, ""));
-    expect(BRISK.around.seconds * 1000).toBe(value("turn_allow_ms"));
-    expect(REPLAN.around.seconds * 1000).toBe(value("turn_back_ms"));
-    expect([BRISK.around.deg, REPLAN.around.deg]).toEqual([value("turn_allow_deg"), value("turn_allow_deg")]);
+    expect(BRISK.around.seconds * 1000).toBe(rule("turn_allow_ms"));
+    expect(REPLAN.around.seconds * 1000).toBe(rule("turn_back_ms"));
+    expect([BRISK.around.deg, REPLAN.around.deg]).toEqual([rule("turn_allow_deg"), rule("turn_allow_deg")]);
   });
 });
 

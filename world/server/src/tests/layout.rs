@@ -1,8 +1,8 @@
-use crate::body::{path_clearance, wait_spot, walk_ms, Settings};
+use crate::body::{path_clearance, wait_spot, walk_ms, walk_time, Settings};
 use crate::layout::{house, point, Rect};
 use crate::path::{distance, length, to_rect, to_segment};
 use crate::protocol::{Point, WalkMode};
-use crate::rules::{RESTING_ON, RULES};
+use crate::rules::{FRAME_HZ, RESTING_ON, ROOT_FRAME_MM, RULES, WALK_PEAK_PERMILLE};
 use crate::tools;
 
 const TOLERANCE: f64 = 0.10;
@@ -236,6 +236,31 @@ fn walking_takes_length_over_speed_and_teleporting_takes_one_second_per_change()
     let expected = RULES.walk_speed_max_mms as f64 / RULES.walk_speed_mms as f64;
     assert!((ratio - expected).abs() < 0.01, "{ratio}");
     assert_eq!(at(WalkMode::Teleport, RULES.walk_speed_mms), 2 * RULES.teleport_ms as i64);
+}
+
+#[test]
+fn the_fastest_walk_setting_keeps_the_peak_of_every_timed_walk_within_the_per_frame_root_limit() {
+    let fits = |speed_mms: u64| {
+        let settings = Settings {
+            walk_mode: WalkMode::Walk,
+            speed_mms,
+            copies: RULES.copies,
+        };
+        (5..=240u64).all(|n| {
+            [0.0, std::f64::consts::PI].into_iter().all(|facing| {
+                let mm = n * 50;
+                let to = Point {
+                    x: 22.0,
+                    y: 16.0 + mm as f64 / 1000.0,
+                };
+                let ms = walk_time(vec![Point { x: 22.0, y: 16.0 }, to], facing, settings) as u64;
+                mm * WALK_PEAK_PERMILLE * 2 <= ROOT_FRAME_MM * FRAME_HZ * (2 * ms + 1)
+            })
+        })
+    };
+    assert_eq!(RULES.walk_speed_max_mms, ROOT_FRAME_MM * FRAME_HZ * 1000 / WALK_PEAK_PERMILLE);
+    assert!(fits(RULES.walk_speed_max_mms) && fits(RULES.walk_speed_mms));
+    assert!(!fits(RULES.walk_speed_max_mms + 100), "the max is the fastest 0.1 m/s step the limit allows");
 }
 
 #[test]

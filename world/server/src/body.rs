@@ -1848,6 +1848,24 @@ pub fn wait_spot(kind: &'static str, others: usize) -> (Point, Vec<Point>) {
 }
 
 #[cfg(test)]
+pub fn walk_time(path: Vec<Point>, facing: f64, settings: Settings) -> i64 {
+    let mut st = Stage::new(crate::rules::RULES, settings);
+    let mut out = Out::default();
+    if let Some(a) = st.actors.get_mut(AGENT) {
+        a.at = path[0];
+        a.facing = Some(facing);
+    }
+    st.walk(AGENT, path, 0, &mut out);
+    out.events
+        .iter()
+        .find_map(|e| match e {
+            ServerEvent::ActorMove(m) => Some(m.duration_ms - m.hold_ms),
+            _ => None,
+        })
+        .unwrap_or(0)
+}
+
+#[cfg(test)]
 pub fn choice(kind: &'static str, at: Point) -> Option<(&'static str, Vec<Point>)> {
     let mut st = Stage::new(crate::rules::RULES, Settings::defaults(&crate::rules::RULES));
     st.actors.get_mut(AGENT)?.at = at;
