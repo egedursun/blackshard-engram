@@ -380,7 +380,7 @@ function mediaWall(s: Size): THREE.Group {
   const [tw, th] = m.tv;
   const tvY = m.height + m.stand + th / 2;
   put(g, G.bev(0.36, 0.015, 0.2, 0.004), black(), [0, m.height + 0.008, -0.04], { name: "tv.foot" });
-  put(g, G.bev(0.06, m.stand + 0.05, 0.03, 0.004), black(), [0, m.height + (m.stand + 0.05) / 2, -0.1], { name: "tv.neck" });
+  put(g, G.bev(0.06, m.stand + 0.01, 0.03, 0.004), black(), [0, m.height + (m.stand + 0.01) / 2, -0.1], { name: "tv.neck" });
   put(g, G.bev(tw, th, 0.04, 0.006), black(), [0, tvY, -0.12], { name: "tv.panel" });
   put(g, G.box(tw - m.bezel * 2, th - m.bezel * 2, 0.004), mat(T.screenOff, { rough: 0.2, metal: 0.75 }), [0, tvY, -0.098], { name: "tv.screen" });
   put(g, G.bev(tw * 0.7, 0.06, 0.08, 0.012), black(), [0, m.height + 0.03, 0.12], { name: "media.soundbar" });
