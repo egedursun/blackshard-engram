@@ -2,14 +2,15 @@ use crate::layout::{house, point, Item};
 use crate::needs::{self, COUNT};
 use crate::protocol::Point;
 use crate::rules::music::TRACK_KEY;
-use crate::rules::{Rules, LEISURE_MS, LIFE_MS, NAP_SEATS, NONE_AFFECTED, RULES};
-use crate::text::{life_words, music_words, nap_place, phrase_of, LifeWords};
+use crate::rules::{Rules, LEISURE_MS, LEISURE_SPAN_MS, LIFE_MS, NAP_SEATS, NONE_AFFECTED, RULES};
+use crate::text::{left_half, life_words, music_words, nap_place, phrase_of, LifeWords};
 
 pub const CRYO_IN: &str = "cryo_in";
 pub const CRYO_OUT: &str = "cryo_out";
 pub const EXERCISE: &str = "exercise";
 pub const MUSIC: &str = "music";
 pub const NAP: &str = "nap";
+pub const READ: &str = "read";
 pub const SLEEP: &str = "sleep";
 pub const TV: &str = "tv";
 
@@ -31,7 +32,7 @@ pub const EXERCISES: [(&str, &str); 5] = [
     ("treadmill", "treadmill"),
 ];
 
-pub const LEISURE: [(&str, &str); 30] = [
+pub const LEISURE: [(&str, &str); 35] = [
     ("coffee", "coffee_machine"),
     ("snack", "fridge"),
     ("fruit", "kitchen_island"),
@@ -62,15 +63,23 @@ pub const LEISURE: [(&str, &str); 30] = [
     ("console", "console"),
     ("planter", "planter"),
     ("tv", "tv"),
+    ("cigarette", "ashtray_stand"),
+    ("cigar", "cigar_chair"),
+    ("tea", "samovar"),
+    ("turkish_coffee", "sand_stove"),
+    ("ice_cream", "ice_cream_counter"),
 ];
 
 pub const ASKED: [(&str, &str); 1] = [(NAP, NAP_SEATS[0])];
 
-pub const STOPS: [(&str, &[(&str, bool)]); 4] = [
+pub const STOPS: [(&str, &[(&str, bool)]); 7] = [
     ("eat", &[("synthesizer_food", false), ("dining_table", false)]),
     ("read", &[("bookshelf", false), ("armchair", false), ("bookshelf", false)]),
     ("wine", &[("wine_corner", false), ("wine_corner", true)]),
     ("chess", &[("chess_table", false), ("chess_table", true)]),
+    ("tea", &[("samovar", false), ("samovar", true), ("samovar", false)]),
+    ("turkish_coffee", &[("sand_stove", false), ("sand_stove", true), ("sand_stove", false)]),
+    ("ice_cream", &[("ice_cream_counter", false), ("ice_cream_counter", true)]),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -193,6 +202,14 @@ pub fn minutes_range(name: &str, rules: &Rules) -> Option<(u64, u64)> {
         NAP => Some((rules.nap_minutes_min, rules.nap_minutes_max)),
         _ => None,
     }
+}
+
+pub fn span_ms(name: &str) -> Option<(u64, u64)> {
+    LEISURE_SPAN_MS.iter().find(|(k, _, _)| *k == name).map(|(_, from, to)| (*from, *to))
+}
+
+pub fn spanned_ms(name: &str, roll: usize) -> Option<u64> {
+    span_ms(name).map(|(from, to)| from + (roll as u64 % ((to - from) / 1000 + 1)) * 1000)
 }
 
 pub fn planned_ms(name: &str, minutes: Option<u64>, rules: &Rules) -> u64 {
@@ -454,6 +471,7 @@ pub struct Told {
     pub reason: Option<String>,
     pub variant: Option<String>,
     pub shown: Option<String>,
+    pub book: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -527,7 +545,9 @@ fn watched_lines(t: &Told, words: Option<LifeWords>) -> Option<Vec<(String, Stri
 }
 
 fn told_lines(t: &Told, words: Option<LifeWords>) -> Vec<(String, String)> {
-    watched_lines(t, words).unwrap_or_else(|| told_line(t, words).into_iter().collect())
+    watched_lines(t, words)
+        .or_else(|| read_lines(t, words))
+        .unwrap_or_else(|| told_line(t, words).into_iter().collect())
 }
 
 fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
@@ -548,6 +568,12 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
         (_, w) => w,
     };
     let (rt, re) = reason_words(t.reason.as_deref());
+    let half = left_half(&t.kind).filter(|_| t.status == "cut");
+    let (words, past) = match (words, half) {
+        (LifeWords::Cut, Some(h)) => (LifeWords::HalfCut, h),
+        (LifeWords::Interrupted, Some(h)) => (LifeWords::HalfInterrupted, h),
+        _ => (words, p.past),
+    };
     let (tt, te) = life_words(words);
     let (pt, pe) = nap_place(t.variant.as_deref());
     let track = (t.kind == MUSIC && t.status != "cancelled")
@@ -556,11 +582,24 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
     let heard = track.map(|m| music_words(m.genre.as_deref().unwrap_or(""), &m.title, &m.artist));
     let (past, noun) = match &heard {
         Some(((ptr, pen), (ntr, nen))) => ((ptr.as_str(), pen.as_str()), (ntr.as_str(), nen.as_str())),
-        None => (p.past, p.noun),
+        None => (past, p.noun),
     };
     let tr = fill(tt, past.0, noun.0, minutes, rt, pt);
     let en = fill(te, past.1, noun.1, minutes, re, pe);
     Some((capital_tr(&tr), capital(&en)))
+}
+
+fn read_lines(t: &Told, words: Option<LifeWords>) -> Option<Vec<(String, String)>> {
+    if t.kind != READ {
+        return None;
+    }
+    let r = t.book.as_deref().and_then(crate::books::Reading::parse)?;
+    let done = t.status == "done" && words.is_none();
+    let facts = crate::books::told_lines(&r, done);
+    if done && !facts.is_empty() {
+        return Some(facts);
+    }
+    Some(told_line(t, words).into_iter().chain(facts).collect())
 }
 
 pub fn told_since(all: &[Told]) -> Vec<Told> {
@@ -597,10 +636,14 @@ pub fn note_lines(facts: &NoteFacts, rules: &Rules) -> NoteLines {
         } else {
             LifeWords::Awaited
         };
-        push(told_line(t, Some(words)));
+        for pair in told_lines(t, Some(words)) {
+            push(Some(pair));
+        }
     }
     for t in &facts.leftovers {
-        push(told_line(t, Some(LifeWords::Leftover)));
+        for pair in told_lines(t, Some(LifeWords::Leftover)) {
+            push(Some(pair));
+        }
     }
     lines
 }
@@ -694,6 +737,7 @@ mod tests {
             reason: None,
             variant: Some(program.to_string()),
             shown,
+            book: None,
         }
     }
 
@@ -758,6 +802,69 @@ mod tests {
         assert_eq!(anim_of(TV, Some("okyanus_derinlikleri")), "tv");
     }
 
+    fn read(status: &str, from: Option<u8>, to: Option<u8>) -> Told {
+        let book = crate::books::known("Suç ve Ceza").unwrap();
+        Told {
+            book: Some(crate::books::Reading { book, from, to }.stored()),
+            ..told(READ, status, false, false, 120_000)
+        }
+    }
+
+    #[test]
+    fn a_reading_is_told_as_where_the_clone_is_in_the_book_and_a_cut_one_keeps_its_place() {
+        let since = |list: Vec<Told>| NoteFacts {
+            since: list,
+            ..NoteFacts::default()
+        };
+        let lines = note_lines(&since(vec![read("done", Some(0), Some(20)), read("done", Some(80), Some(100))]), &RULES);
+        assert_eq!(
+            lines.tr,
+            [
+                "Suç ve Ceza'yı okumaya başladım.",
+                "Suç ve Ceza'nın başlarındayım (yaklaşık %20).",
+                "Suç ve Ceza'yı bitirdim.",
+            ]
+        );
+        assert_eq!(
+            lines.en,
+            [
+                "I started reading Crime and Punishment.",
+                "I am near the beginning of Crime and Punishment (about 20%).",
+                "I finished Crime and Punishment.",
+            ]
+        );
+        let cut = note_lines(&since(vec![read("cut", Some(40), None)]), &RULES);
+        assert_eq!(cut.tr, ["Kitap okumak yarıda kaldı.", "Suç ve Ceza'nın ortalarına yaklaştım (yaklaşık %40)."]);
+        assert_eq!(
+            cut.en,
+            ["My reading was cut short.", "I am getting near the middle of Crime and Punishment (about 40%)."]
+        );
+        let job = note_lines(
+            &NoteFacts {
+                interrupted: Some(read("cut", Some(60), None)),
+                leftovers: vec![Told {
+                    reason: Some("closed".into()),
+                    ..read("cut", Some(0), None)
+                }],
+                ..NoteFacts::default()
+            },
+            &RULES,
+        );
+        assert_eq!(
+            job.tr,
+            [
+                "Bu iş gelince kitap okumak yarıda kaldı.",
+                "Suç ve Ceza'nın ortasını geçtim (yaklaşık %60).",
+                "Yarım kalan: kitap okumak (evren kapandı).",
+                "Suç ve Ceza'yı okumaya başladım.",
+            ]
+        );
+        let cancelled = note_lines(&since(vec![read("cancelled", None, None)]), &RULES);
+        assert_eq!(cancelled.tr, ["Sıradaki kitap okumak iptal oldu."]);
+        let plain = note_lines(&since(vec![told(READ, "done", false, false, 120_000)]), &RULES);
+        assert_eq!(plain.tr, ["Kitap okudum."]);
+    }
+
     fn told(kind: &str, status: &str, forced: bool, engine: bool, ran_ms: i64) -> Told {
         Told {
             kind: kind.into(),
@@ -768,13 +875,14 @@ mod tests {
             reason: None,
             variant: None,
             shown: None,
+            book: None,
         }
     }
 
     #[test]
     fn every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase() {
         let all: Vec<Kind> = kinds().collect();
-        assert_eq!(all.len(), 38);
+        assert_eq!(all.len(), 43);
         for k in &all {
             assert!(base_ms(k.name) > 0, "{}", k.name);
             assert!(phrase_of(k.name).is_some(), "{}", k.name);
@@ -838,8 +946,81 @@ mod tests {
         assert_eq!(stops("read", shelf), vec![point(shelf.stand), point(chair.stand), point(shelf.stand)]);
         let wine = house().copies_of("wine_corner").next().unwrap();
         assert_eq!(stops("wine", wine), vec![point(wine.stand), point(wine.alt.as_ref().unwrap().stand)]);
+        let ashtray = house().copies_of("ashtray_stand").next().unwrap();
+        assert_eq!(stops("cigarette", ashtray), vec![point(ashtray.stand)]);
+        let samovar = house().copies_of("samovar").next().unwrap();
+        let seat = point(samovar.alt.as_ref().unwrap().stand);
+        assert_eq!(stops("tea", samovar), vec![point(samovar.stand), seat, point(samovar.stand)]);
+        let stove = house().copies_of("sand_stove").next().unwrap();
+        assert_eq!(
+            stops("turkish_coffee", stove),
+            vec![point(stove.stand), point(stove.alt.as_ref().unwrap().stand), point(stove.stand)]
+        );
+        let ice = house().copies_of("ice_cream_counter").next().unwrap();
+        assert_eq!(stops("ice_cream", ice), vec![point(ice.stand), point(ice.alt.as_ref().unwrap().stand)]);
         let bench = house().copies_of("bench").nth(3).unwrap();
         assert_eq!(stops("bench", bench), vec![point(bench.stand)]);
+    }
+
+    #[test]
+    fn a_cigarette_takes_three_to_five_minutes_and_a_cigar_ten_to_twenty() {
+        assert_eq!(span_ms("cigarette"), Some((180_000, 300_000)));
+        assert_eq!(span_ms("cigar"), Some((600_000, 1_200_000)));
+        assert_eq!(span_ms("tea"), None);
+        for roll in [0, 1, 59, 60, 61, 120, 121, 99_999] {
+            let c = spanned_ms("cigarette", roll).unwrap();
+            assert!((180_000..=300_000).contains(&c) && c.is_multiple_of(1000), "{c}");
+            let g = spanned_ms("cigar", roll).unwrap();
+            assert!((600_000..=1_200_000).contains(&g) && g.is_multiple_of(1000), "{g}");
+        }
+        assert_eq!(spanned_ms("cigarette", 120), Some(300_000));
+        assert_eq!(spanned_ms("tea", 5), None);
+    }
+
+    #[test]
+    fn terrace_facts_are_told_in_the_first_person() {
+        let done = |kind: &str| {
+            note_lines(
+                &NoteFacts {
+                    since: vec![told(kind, "done", false, false, 60_000)],
+                    ..NoteFacts::default()
+                },
+                &RULES,
+            )
+        };
+        assert_eq!(done("cigarette").tr, ["Terasta sigara içtim."]);
+        assert_eq!(done("cigarette").en, ["I smoked a cigarette on the terrace."]);
+        assert_eq!(done("tea").tr, ["Semaverden çay içtim."]);
+        assert_eq!(done("turkish_coffee").tr, ["Kumda Türk kahvesi pişirip içtim."]);
+        assert_eq!(done("turkish_coffee").en, ["I made Turkish coffee on hot sand and drank it."]);
+        assert_eq!(done("ice_cream").tr, ["Terasta dondurma yedim."]);
+        assert_eq!(done("cigar").tr, ["Terasta puro içtim."]);
+        let cut = note_lines(
+            &NoteFacts {
+                since: vec![told("cigar", "cut", false, false, 300_000)],
+                ..NoteFacts::default()
+            },
+            &RULES,
+        );
+        assert_eq!(cut.tr, ["Puroyu yarıda bıraktım."]);
+        assert_eq!(cut.en, ["I left the cigar half smoked."]);
+        let job = note_lines(
+            &NoteFacts {
+                interrupted: Some(told("cigar", "cut", false, false, 300_000)),
+                ..NoteFacts::default()
+            },
+            &RULES,
+        );
+        assert_eq!(job.tr, ["Bu iş gelince puroyu yarıda bıraktım."]);
+        assert_eq!(job.en, ["This job came in, so I left the cigar half smoked."]);
+        let tea = note_lines(
+            &NoteFacts {
+                since: vec![told("tea", "cut", false, false, 30_000)],
+                ..NoteFacts::default()
+            },
+            &RULES,
+        );
+        assert_eq!(tea.tr, ["Çay yarıda kaldı."]);
     }
 
     #[test]

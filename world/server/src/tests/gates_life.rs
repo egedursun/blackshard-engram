@@ -22,7 +22,7 @@ use crate::testkit::{eventually, of_type, quick, start_with, Fake, FakeTool, Tes
 const SIM: i64 = 9_000_001;
 const DAY: i64 = 24 * 60 * 60 * 1000;
 
-const PASTIMES: [(&str, &str, u64); 30] = [
+const PASTIMES: [(&str, &str, u64); 35] = [
     ("coffee", "coffee_machine", 45),
     ("snack", "fridge", 30),
     ("fruit", "kitchen_island", 30),
@@ -53,6 +53,11 @@ const PASTIMES: [(&str, &str, u64); 30] = [
     ("console", "console", 20),
     ("planter", "planter", 30),
     ("tv", "tv", 120),
+    ("cigarette", "ashtray_stand", 240),
+    ("cigar", "cigar_chair", 900),
+    ("tea", "samovar", 120),
+    ("turkish_coffee", "sand_stove", 120),
+    ("ice_cream", "ice_cream_counter", 60),
 ];
 
 const MANY: [&str; 6] = ["showcase", "gallery", "window_seat", "bench", "console", "planter"];
@@ -184,6 +189,7 @@ fn req(name: &str) -> Request {
         kind: life::kind(name).unwrap(),
         variant: None,
         minutes: None,
+        book: None,
     }
 }
 
@@ -278,9 +284,16 @@ fn every_brief_sit_kind_has_a_reachable_copy_from_every_rooms_stand_points() {
     for item in &h.raw.items {
         rooms.entry(item.room.as_str()).or_default().push(point(item.stand));
     }
-    for room in h.raw.rooms.keys() {
-        assert!(rooms.contains_key(room.as_str()), "{room} has no stand point");
-    }
+    let bare: Vec<&str> = h
+        .raw
+        .rooms
+        .keys()
+        .map(|r| r.as_str())
+        .filter(|r| !rooms.contains_key(r))
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    assert_eq!(bare, ["muzik"], "only the rooms still waiting for their items have no stand point");
     for kind in kinds {
         let seats: Vec<Point> = h.copies_of(kind).map(|c| point(c.stand)).collect();
         assert!(!seats.is_empty(), "{kind} has no copy");
@@ -335,7 +348,14 @@ async fn every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival(
         assert_eq!(act.copy.unwrap().item, item, "{kind}");
         let (now, start, end) = sim.until_running(t, id, Some("j"), true);
         assert_eq!(start, arrive, "{kind}: the time starts on arrival");
-        assert_eq!(end - start, secs as i64 * 1000, "{kind}: the walk is not counted");
+        match life::span_ms(kind) {
+            Some((from, to)) => assert!(
+                (from as i64..=to as i64).contains(&(end - start)),
+                "{kind}: {} ms is outside its span",
+                end - start
+            ),
+            None => assert_eq!(end - start, secs as i64 * 1000, "{kind}: the walk is not counted"),
+        }
         if act.stops.len() > 1 {
             let apart = act.stops.windows(2).map(|w| crate::path::distance(w[0], w[1])).fold(0.0, f64::max);
             assert!(apart > 0.05, "{kind}: the stops are apart");
@@ -1177,6 +1197,7 @@ fn seed(sc: &Scene, name: &'static str, at: i64, ran: i64) -> i64 {
         input: json!({ "type": name }).to_string(),
         result: Some(json!({ "status": "done", "affects": life::affects(name) }).to_string()),
         shown: None,
+        book: None,
     };
     activity::save_life(&sc.w.app.db(), &row).unwrap();
     id
