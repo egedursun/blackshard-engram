@@ -18,7 +18,7 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "src/main.ts:352",
+     "at": "src/main.ts:379",
      "has": "if (live && world) {"
     },
     {
@@ -575,7 +575,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:352",
+     "at": "src/main.ts:379",
      "has": "if (live && world) {"
     },
     {
@@ -1849,7 +1849,7 @@
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
-     "at": "src/main.ts:352",
+     "at": "src/main.ts:379",
      "has": "if (live && world) {"
     }
    ],
@@ -2890,7 +2890,7 @@
      "has": "export class Feed"
     },
     {
-     "at": "src/main.ts:420",
+     "at": "src/main.ts:447",
      "has": "const state"
     },
     {
@@ -2898,7 +2898,7 @@
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
-     "at": "src/main.ts:352",
+     "at": "src/main.ts:379",
      "has": "if (live && world) {"
     }
    ],
@@ -3845,7 +3845,7 @@
      "has": "lights("
     },
     {
-     "at": "src/main.ts:354",
+     "at": "src/main.ts:381",
      "has": "board?.update(live.lights());"
     }
    ],
@@ -13155,7 +13155,7 @@
    "text": "The camera follows the character.",
    "impl": [
     {
-     "at": "src/main.ts:446",
+     "at": "src/main.ts:473",
      "has": "if (controls.follow) {"
     },
     {
@@ -13163,7 +13163,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:365",
+     "at": "src/main.ts:392",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -13228,7 +13228,7 @@
      "has": "export const FOLLOW_WIDTH"
     },
     {
-     "at": "src/main.ts:221",
+     "at": "src/main.ts:247",
      "has": "const houseView"
     }
    ],
@@ -13486,7 +13486,7 @@
    "text": "Target is 60 fps on a mid-range laptop.",
    "impl": [
     {
-     "at": "src/main.ts:486",
+     "at": "src/main.ts:513",
      "has": "const hook"
     }
    ],
@@ -13502,7 +13502,7 @@
    "text": "Copies of the same item are drawn from one geometry (instancing).",
    "impl": [
     {
-     "at": "src/scene/instancer.ts:179",
+     "at": "src/scene/instancer.ts:185",
      "has": "export function buildBatches"
     }
    ],
@@ -13520,7 +13520,7 @@
    "text": "With the OS 'reduce motion' setting on, teleport mode is used.",
    "impl": [
     {
-     "at": "src/main.ts:76",
+     "at": "src/main.ts:80",
      "has": "const media"
     },
     {
@@ -13536,7 +13536,7 @@
      "has": "export async function honourMotion"
     },
     {
-     "at": "src/main.ts:194",
+     "at": "src/main.ts:220",
      "has": "const motion"
     }
    ],
@@ -14273,11 +14273,11 @@
    "text": "Doors open when a character comes near.",
    "impl": [
     {
-     "at": "src/scene/building.ts:737",
+     "at": "src/scene/building.ts:743",
      "has": "update("
     },
     {
-     "at": "src/main.ts:358",
+     "at": "src/main.ts:385",
      "has": "building.update("
     }
    ],
@@ -14386,7 +14386,7 @@
    "text": "The character's position never changes the cut; walls never rise or fall.",
    "impl": [
     {
-     "at": "src/scene/building.ts:737",
+     "at": "src/scene/building.ts:743",
      "has": "update("
     }
    ],
@@ -14459,7 +14459,7 @@
    "text": "Boards and screens facing away from the camera are drawn see-through so their content shows from behind.",
    "impl": [
     {
-     "at": "src/scene/instancer.ts:179",
+     "at": "src/scene/instancer.ts:185",
      "has": "export function buildBatches"
     }
    ],
@@ -14476,7 +14476,7 @@
    "text": "Items between the camera and the character turn translucent.",
    "impl": [
     {
-     "at": "src/main.ts:322",
+     "at": "src/main.ts:348",
      "has": "const live"
     },
     {
@@ -14484,7 +14484,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:360",
+     "at": "src/main.ts:387",
      "has": "if (lead) updateGhosts(lead.x, lead.y,"
     }
    ],
@@ -14775,7 +14775,7 @@
    "id": "R16.3-05",
    "section": "16.3",
    "quote": "İstasyonda gece ve gündüz yoktur, pencereden uzay görünür",
-   "text": "There is no day or night; space is seen through the windows.",
+   "text": "Space is seen through the windows. The day/night part is superseded by MEVSIM.md (25 Dec 2026): the light follows the server calendar.",
    "impl": [
     {
      "at": "src/scene/space.ts:38",
@@ -17427,7 +17427,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:365",
+     "at": "src/main.ts:392",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -17818,7 +17818,7 @@
      "has": "pub fn quick"
     },
     {
-     "at": "src/main.ts:352",
+     "at": "src/main.ts:379",
      "has": "if (live && world) {"
     }
    ],
@@ -18305,11 +18305,15 @@
    "id": "A49",
    "section": "EkA",
    "quote": "Gece ve gündüz yok: Uzay istasyonu",
-   "text": "There is no day/night cycle on the space station.",
+   "text": "Superseded by the seasons and day/night spec (MEVSIM.md, 25 Dec 2026): day and night come only from the server calendar; the scene never reads the clock and keeps the theme's four lights.",
    "impl": [
     {
-     "at": "src/scene/stage.ts:51",
-     "has": "const hemi"
+     "at": "src/scene/daylight.ts:45",
+     "has": "export function lightOf"
+    },
+    {
+     "at": "src/scene/stage.ts:167",
+     "has": "export function applyLight"
     },
     {
      "at": "src/scene/theme.ts:187",
@@ -18318,7 +18322,8 @@
    ],
    "rust": [],
    "vitest": [
-    "tests/gates-screen.test.ts::has no day and night: nothing in the world scene reads the clock, and the lights are fixed"
+    "tests/gates-screen.test.ts::has its day and night only from the server calendar: nothing in the world scene reads the clock, and the lights stay the theme's four",
+    "tests/daylight.test.ts::only moves light values and uniforms: no light, program define or material version changes over a day and a year"
    ],
    "status": "OK"
   },
