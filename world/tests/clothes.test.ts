@@ -236,7 +236,7 @@ describe("one-pieces and sets", () => {
     expect(named(robe.root, "body.skirt").length).toBeGreaterThan(5);
     const cuffs = named(robe.root, "body.cuff", "forearm.L");
     expect(cuffs.length).toBe(1);
-    expect(size(cuffs[0]).y).toBeGreaterThan(0.05);
+    expect(hex(cuffs[0])).not.toBe(hex(named(robe.root, "body.forearm", "forearm.L")[0]));
   });
 
   it("trims the pyjamas with piping in a second tone", () => {

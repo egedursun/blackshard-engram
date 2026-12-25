@@ -63,7 +63,7 @@ export const CUT = {
   crew: { h: 0.03, grow: 0.006, drop: 0.004 },
   rib: { h: 0.05, grow: 0.012, drop: 0.004 },
   band: { hem: 0.01, rib: 0.03, grow: 0.004 },
-  cuff: { slim: { h: 0.02, grow: 0.004 }, shirt: { h: 0.034, grow: 0.006 }, rib: { h: 0.036, grow: 0.006 }, robe: { h: 0.06, grow: 0.018 } },
+  cuff: { slim: { h: 0.02, grow: 0.004 }, shirt: { h: 0.034, grow: 0.006 }, rib: { h: 0.036, grow: 0.006 }, robe: { h: 0.036, grow: 0.006 } },
   button: { s: 0.011, d: 0.004, gap: 0.052 },
   placket: { w: 0.026, d: 0.003 },
   point: { w: 0.056, h: 0.05, d: 0.008, x: 0.032, tilt: 0.55, drop: 0.022 },
