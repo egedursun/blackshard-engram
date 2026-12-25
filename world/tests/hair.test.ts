@@ -119,9 +119,11 @@ export function veiled(rig: Rig): string[] {
   return problems;
 }
 
+const GROWN = HAIR_STYLES.filter((s) => s !== "bald");
+
 describe("every hair style covers the scalp on every head", () => {
   for (const body of BODIES)
-    for (const style of HAIR_STYLES)
+    for (const style of GROWN)
       it(`${style} hair on the ${body} head covers the top, the back down to the nape and the sides above the ears`, () => {
         const problems: string[] = [];
         for (const hang of COVER.hangs) for (const p of bare(rigFor(body, style, hang), body)) problems.push(`hang ${hang.toFixed(2)}: ${p}`);
@@ -139,7 +141,17 @@ describe("no hair style covers the eyes or brows", () => {
 
 describe("hair is one solid shape and the collar belongs to the jacket", () => {
   for (const body of BODIES)
-    for (const style of HAIR_STYLES)
+    it(`a bald ${body} head draws no hair and shows the scalp`, () => {
+      const rig = rigFor(body, "bald", 0);
+      const names: string[] = [];
+      rig.joints.head.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh && HAIR.test(o.name)) names.push(o.name);
+      });
+      expect(names).toEqual([]);
+      expect(bare(rig, body).length).toBe(scalp(body).length);
+    });
+  for (const body of BODIES)
+    for (const style of GROWN)
       it(`${style} hair on the ${body} head draws as one shell mesh and at most one hanging mesh`, () => {
         const names: string[] = [];
         rigFor(body, style, 0).joints.head.traverse((o) => {
