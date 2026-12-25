@@ -282,6 +282,7 @@ async fn settings(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
     let (needs, needs_open, life, life_limits) = app.person_life(session.world_id);
     let continuity = crate::continuity::load(&app.db(), session.world_id, &app.rules).unwrap_or_else(|_| crate::continuity::Continuity::defaults(&app.rules));
     let gender = app.profile_of_world(session.world_id).map(|p| p.gender).unwrap_or_default();
+    let looks = app.looks_of(session.world_id);
     let time_zone = crate::continuity::time_zone(&app.db(), session.world_id)
         .ok()
         .flatten()
@@ -311,6 +312,7 @@ async fn settings(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
             database_bytes: Some(database_bytes),
             speaker: store::speaker(&app.db(), session.world_id).ok().flatten(),
             key_person: Some(world.person_id.is_some()),
+            looks: Some(looks),
         })
         .into_response(),
         _ => failure(Code::Storage),

@@ -509,6 +509,7 @@ export class PanelController {
     void this.deps.api.settings().then(
       (s) => {
         if (s?.body !== undefined) character.apply({ body: s.body }, { gender: s.gender ?? null });
+        if (s?.looks) character.serve(s.looks);
         const connection = lastConnection(this.doc.defaultView);
         if (s?.shown_body && connection !== null) rememberBody(this.doc.defaultView, connection, s.shown_body);
         this.patch({ speaker: s?.speaker ?? null, keyPerson: s?.key_person === true });

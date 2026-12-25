@@ -938,6 +938,9 @@ pub struct PersonSettings {
     pub speaker: Option<String>,
     #[ts(optional)]
     pub key_person: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub looks: Option<crate::wardrobe::BodyLooks>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, TS)]
@@ -1162,6 +1165,7 @@ pub fn export(dir: &std::path::Path) -> Result<(), String> {
     crate::prefs::export(&config)?;
     crate::crew::export(&config)?;
     crate::speech::export(&config)?;
+    crate::wardrobe::export(&config, dir)?;
     let mut names: Vec<String> = std::fs::read_dir(dir)
         .map_err(|e| e.to_string())?
         .filter_map(|e| e.ok())

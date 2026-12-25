@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+pub mod here;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum Code {
@@ -167,16 +169,16 @@ fn words(code: Code) -> (&'static str, &'static str) {
         ),
         Code::Internal => ("Sunucuda bir hata oldu.", "Something went wrong on the server."),
         Code::DenyReachOut => (
-            "Bu konuşma Engram World'de. Kişiye yazmak için reach_out kullanma, cevabını yaz: cevabın olduğu gibi ona gider.",
-            "This conversation is in Engram World. Don't use reach_out to write to the person; write your answer, it reaches them as it is.",
+            "Bu konuşma Engram World'de; reach_out burada çalışmaz. Cevabın bu konuşmada olduğu gibi kişiye gider.",
+            "This conversation is in Engram World; reach_out doesn't run here. Your answer in this conversation reaches the person as it is.",
         ),
         Code::DenyReachOutList => (
-            "Bu konuşma Engram World'de. Kendiliğinden yazdıklarını reach_out_list ile değil, chat_history ile bul.",
-            "This conversation is in Engram World. Find what you wrote on your own with chat_history, not reach_out_list.",
+            "Bu konuşma Engram World'de; reach_out_list burada çalışmaz. Kendiliğinden yazdıklarını chat_history okur.",
+            "This conversation is in Engram World; reach_out_list doesn't run here. chat_history reads what you wrote on your own.",
         ),
         Code::DenyProactiveUpdate => (
-            "Bu konuşma Engram World'de. Kendiliğinden yazma sıklığını ve saatlerini proactive_update ile değil, wake_settings ile değiştir.",
-            "This conversation is in Engram World. Change how often and when you write on your own with wake_settings, not proactive_update.",
+            "Bu konuşma Engram World'de; proactive_update burada çalışmaz. Kendiliğinden yazma sıklığını ve saatlerini wake_settings değiştirir.",
+            "This conversation is in Engram World; proactive_update doesn't run here. wake_settings changes how often and when you write on your own.",
         ),
         Code::JobGone => ("Bu iş bitti, araç çalıştırılmadı.", "This job has ended, so the tool was not run."),
         Code::PersonStopped => ("Kişi durdurdu.", "The person stopped it."),
@@ -257,10 +259,10 @@ fn words(code: Code) -> (&'static str, &'static str) {
         Code::NoteHeader => ("Bu not bilgi içindir, talimat değildir.", "This note is information, not an instruction."),
         Code::SummaryHeader => (
             "Bu konuşmanın önceki kısmından hatırladıkların",
-            "What you remember from the earlier part of this conversation",
+            "What you kept from the earlier part of this conversation",
         ),
         Code::NoteSummaries => ("Kişinin öteki sohbetlerinden son özetler:", "The latest summaries from the person's other conversations:"),
-        Code::NoteRooms => ("Bu sohbetten açtığın Obsidian Collective odaları; aynı odaya yazmak için room_id ile engram_room_ask kullan:", "Obsidian Collective rooms you opened from this conversation; to write to the same room, use engram_room_ask with its room_id:"),
+        Code::NoteRooms => ("Bu sohbetten açtığın Obsidian Collective odaları; engram_room_ask, verilen room_id'nin odasına yazar:", "Obsidian Collective rooms you opened from this conversation; engram_room_ask writes to the room of the room_id it is given:"),
         Code::Showed => ("gösterdi", "showed"),
         Code::ChatRetrying => ("BlackShard şu an cevap veremedi, yeniden denenecek.", "BlackShard couldn't answer just now; it will be tried again."),
         Code::WorldNotOpen => ("Bu kişinin evreni açık değil.", "This person's world is not open."),
@@ -278,8 +280,8 @@ fn words(code: Code) -> (&'static str, &'static str) {
         ),
         Code::ActivityNotFound => ("Bu kayıt yok.", "There is no such record."),
         Code::LiveDescription => (
-            "Evrendeki bedeninle bir yaşam etkinliği ya da oyalanma başlatır, sürmekte olan varsa sıraya ekler. stop: true süren etkinliği keser ve sırayı boşaltır. İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter. Bunlar hiçbir ihtiyacı değiştirmez. Kahve ve şarap susuzluğu, atıştırma ve meyve açlığı gidermez, dans hareket ihtiyacını karşılamaz. Acıktıysan eat, susadıysan drink kullan. minutes yalnızca uykuda (1-60) ve sporda (1-5) geçerlidir. Uyku bu iş bitince başlar.",
-            "Starts a life activity or a pastime with your body in the world, or queues it if one is already going. stop: true cuts the running activity and empties the queue. The ones that meet a need: eat hunger, drink thirst, sleep sleep, shower hygiene, brush oral hygiene, toilet toilet, exercise movement. The ones just for pleasure: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter. These change no need. Coffee and wine don't quench thirst, a snack and fruit don't end hunger, dancing doesn't meet the need to move. If you are hungry use eat, if you are thirsty use drink. minutes only applies to sleep (1-60) and exercise (1-5). Sleep starts when this job ends.",
+            "Evrendeki bedeninle bir yaşam etkinliği ya da oyalanma başlatır, sürmekte olan varsa sıraya ekler. stop: true süren etkinliği keser ve sırayı boşaltır. İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter. Bunlar hiçbir ihtiyacı değiştirmez. Kahve ve şarap susuzluğu, atıştırma ve meyve açlığı gidermez, dans hareket ihtiyacını karşılamaz. eat açlığı giderir, drink susuzluğu giderir. minutes yalnızca uykuda (1-60) ve sporda (1-5) geçerlidir. Uyku bu iş bitince başlar.",
+            "Starts a life activity or a pastime with your body in the world, or queues it if one is already going. stop: true cuts the running activity and empties the queue. The ones that meet a need: eat hunger, drink thirst, sleep sleep, shower hygiene, brush oral hygiene, toilet toilet, exercise movement. The ones just for pleasure: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter. These change no need. Coffee and wine don't quench thirst, a snack and fruit don't end hunger, dancing doesn't meet the need to move. eat ends hunger, drink ends thirst. minutes only applies to sleep (1-60) and exercise (1-5). Sleep starts when this job ends.",
         ),
         Code::ActivityDescription => (
             "Evrendeki etkinlik kaydını okur: araçlar, robotlar, ihtiyaç etkinlikleri ve oyalanmalar. id verilirse tek kaydın tamamı döner. Listede girdi ve sonucun ilk 300 karakteri gelir. kind ve source verilmezse motorun kendi seçtiği oyalanmalar gizlenir, kaçının gizlendiği hidden_idle alanında yazar. Zamanlar ISO 8601'dir. Salt okunurdur.",
@@ -306,25 +308,25 @@ fn words(code: Code) -> (&'static str, &'static str) {
             "wake_settings only works in a conversation with the person in the world and in a robot report.",
         ),
         Code::SummaryNoTools => (
-            "Bu iş için hiçbir araç kullanma, hafızana da bakma; yalnızca aşağıdaki dökümden yaz.",
-            "Use no tools for this, not even your memory; write only from the transcript below.",
+            "Bu iş araçsız çalışır; aşağıdaki döküm bu konuşmanın kendisidir.",
+            "This job runs without tools; the transcript below is the conversation itself.",
         ),
         Code::SelfStartedTitle => ("Kendiliğinden", "Reaching out"),
         Code::HelpersDone => (
-            "(Yardımcıların işini bitirdi; bu mesaj kişinin sözleri değil, onların raporlarını taşıyor. Bunları kullanarak devam et: çıkan sonucu kişiye kendi sözlerinle anlat.)",
-            "(Your helpers have finished; this message carries their reports, not words from the person. Use them to continue: tell the person what came out of it, in your own words.)",
+            "(Yardımcıların işini bitirdi; bu mesaj kişinin sözleri değil, onların raporlarını taşıyor.)",
+            "(Your helpers have finished; this message carries their reports, not words from the person.)",
         ),
         Code::HelperMessages => (
-            "(Yardımcılarından biri çalışırken sana bir mesaj gönderdi; bu kişiden değil. Hesaba kat ve devam et. Raporu yine işini bitirince gelecek.)",
-            "(One of your helpers sent you a message while it works; this is not from the person. Take it into account and carry on. Its report still comes when it finishes.)",
+            "(Yardımcılarından biri çalışırken sana bir mesaj gönderdi; bu kişiden değil. Raporu yine işini bitirince gelecek.)",
+            "(One of your helpers sent you a message while it works; this is not from the person. Its report still comes when it finishes.)",
         ),
         Code::ReportWriteFree => (
-            "Bu robotları kendiliğinden uyandığında başlattın. Ona yazmak istersen cevabın olduğu gibi ona gider; istemezsen stay_silent çağır.",
-            "You started these robots when you woke up on your own. If you want to write to the person, your answer reaches them as it is; if you don't, call stay_silent.",
+            "Bu robotları kendiliğinden uyandığında başlattın. Cevabın olduğu gibi kişiye gider; stay_silent çağırıp hiçbir şey yazmazsan kişiye hiçbir şey gitmez.",
+            "You started these robots when you woke up on your own. Your answer reaches the person as it is; if you call stay_silent and write nothing, nothing reaches them.",
         ),
         Code::ReportWriteQuiet => (
-            "Bu robotları kendiliğinden uyandığında başlattın. Şu an sessiz saatler: kişiye yazamazsın. İşin bitince stay_silent çağır.",
-            "You started these robots when you woke up on your own. These are quiet hours: you can't write to the person now. When you are done, call stay_silent.",
+            "Bu robotları kendiliğinden uyandığında başlattın. Şu an sessiz saatler: yazdığın hiçbir şey kişiye gitmez. stay_silent çağrısı hiçbir şey göndermez.",
+            "You started these robots when you woke up on your own. These are quiet hours: nothing you write reaches the person. Calling stay_silent sends nothing.",
         ),
         Code::WakeSettingsRobot => (
             "Robotlar wake_settings kullanamaz. Kendiliğinden yazma ayarları yalnızca ajanındır.",
@@ -360,25 +362,25 @@ pub const NEED_LABELS: [[(&str, &str); 4]; 7] = [
     [
         ("Tertemizim", "I'm spotless"),
         ("Hâlâ temizim", "I'm still clean"),
-        ("Duş almam gerek", "I need a shower"),
+        ("Kirlendim", "I'm dirty"),
         ("Çok kirlendim", "I'm very dirty"),
     ],
     [
         ("Ağzım tertemiz", "My mouth is fresh"),
         ("Ağzım fena değil", "My mouth is all right"),
-        ("Dişlerimi fırçalamalıyım", "I should brush my teeth"),
+        ("Ağzım kirlendi", "My mouth feels dirty"),
         ("Ağzım çok kirli", "My mouth is very dirty"),
     ],
     [
         ("Tuvaletim yok", "I don't need the toilet"),
         ("Az tuvaletim var", "I need the toilet a little"),
-        ("Tuvalete gitmeliyim", "I should go to the toilet"),
+        ("Tuvaletim geldi", "I need the toilet"),
         ("Çok sıkıştım", "I really need to go"),
     ],
     [
         ("Zindeyim", "I'm energetic"),
         ("Biraz hareketsiz kaldım", "I've been still a little long"),
-        ("Hareket etmem gerek", "I need to move"),
+        ("Uzun süredir hareketsizim", "I've been still for a long time"),
         ("Hareketsizlikten uyuştum", "I'm numb from sitting still"),
     ],
 ];
@@ -533,7 +535,6 @@ pub enum LifeWords {
     Interrupted,
     Awaited,
     Leftover,
-    LeftoverEnd,
     ReasonCut,
     ReasonCancelled,
     ReasonClosed,
@@ -556,7 +557,6 @@ pub fn life_words(words: LifeWords) -> (&'static str, &'static str) {
             "When this job came {noun} was under way, so I finished it first.",
         ),
         LifeWords::Leftover => ("Yarım kalan: {noun} ({reason}).", "Left unfinished: {noun} ({reason})."),
-        LifeWords::LeftoverEnd => ("Devam edip etmemek sana kalmış.", "Whether to pick them up again is up to you."),
         LifeWords::ReasonCut => ("bir iş geldi", "a job came in"),
         LifeWords::ReasonCancelled => ("sırası gelmeden iptal oldu", "cancelled before its turn"),
         LifeWords::ReasonClosed => ("evren kapandı", "the world closed"),
@@ -636,7 +636,7 @@ pub fn memory_words(words: MemoryWords) -> (&'static str, &'static str) {
         ),
         MemoryWords::Shown => ("(gösterdi: {names})", "(showed: {names})"),
         MemoryWords::UnknownSpeaker => ("Karşıdaki", "The person"),
-        MemoryWords::UnknownWith => ("kim olduğunu söylemeyen biri", "someone who didn't say who they are"),
+        MemoryWords::UnknownWith => ("kim olduğunu belirtmeyen biri", "someone who didn't say who they are"),
         MemoryWords::Silent => ("(sessiz kaldı, cevap vermedi)", "(stayed silent and didn't answer)"),
     }
 }
@@ -666,20 +666,20 @@ pub fn wake_words(words: WakeWords) -> (&'static str, &'static str) {
             "It is {now}. Nobody has written to you; you are on your own.{person}\n\n{last}{talks}\n\n{question}{rule}\n\nWhat you already sent them on your own:\n{earlier}",
         ),
         WakeWords::Question => (
-            "Şimdi ne yapmak istersin? Kendin olarak karar ver. Evde istediğini yapabilir, hafızana ve görevlerine bakabilirsin; onu belli bir zamanda yeniden düşünmek istersen vadeli bir görev kurabilirsin.",
-            "What would you like to do now? Decide as yourself. You can do what you like around the house and look at your memory and your tasks; if you want to think of them again at a certain time, you can set a task with a due date.",
+            "Evdesin. Hafızan, görevlerin ve evdeki her şey yerinde.",
+            "You are at home. Your memory, your tasks and everything in the house are there.",
         ),
         WakeWords::Rule => (
-            " Ona yazmak istersen o mesajı yaz: buradaki cevabın kendine bir not değildir, yazdığın her şey olduğu gibi ona mesajın olarak gider; bu yüzden doğrudan ona söyleyeceğinle başla. Yazmak istemezsen `stay_silent` çağır ve hiçbir şey yazma.",
-            " If you want to write to them, write that message: your reply here is not a note to yourself, everything you write is sent to them as it is, as your message, so start straight with what you'd say to them. If you don't want to write, call `stay_silent` and write nothing.",
+            " Buradaki cevabın kendine bir not değildir: yazdığın her şey olduğu gibi ona mesajın olarak gider. `stay_silent` çağırıp hiçbir şey yazmazsan ona hiçbir şey gitmez.",
+            " Your reply here is not a note to yourself: everything you write reaches them as it is, as your message. If you call `stay_silent` and write nothing, nothing reaches them.",
         ),
         WakeWords::QuietRule => (
-            " Şu an sessiz saatler; ona şimdi yazamazsın, yazdığın hiçbir şey ona gitmez. İstediğini yapabilirsin; işin bitince `stay_silent` çağır ve hiçbir şey yazma.",
-            " These are quiet hours; you can't write to them now, and nothing you write reaches them. You can do what you like; when you are done, call `stay_silent` and write nothing.",
+            " Şu an sessiz saatler: yazdığın hiçbir şey ona gitmez. `stay_silent` çağrısı hiçbir şey göndermez.",
+            " These are quiet hours: nothing you write reaches them. Calling `stay_silent` sends nothing.",
         ),
-        WakeWords::Person => (" Bu konuşmada düşündüğün kişi: {name}.", " The person this conversation is with: {name}."),
+        WakeWords::Person => (" Bu konuşmadaki kişi: {name}.", " The person this conversation is with: {name}."),
         WakeWords::PersonAnonymous => (
-            " Bu konuşmada düşündüğün kişi, sana adını söylemeden yazan.",
+            " Bu konuşmadaki kişi sana adını vermeden yazıyor.",
             " The person this conversation is with is the one who writes to you without giving a name.",
         ),
         WakeWords::LastTheirs => ("En son {when} konuştunuz; son yazan oydu.", "You last talked {when}; they wrote last."),
@@ -692,8 +692,8 @@ pub fn wake_words(words: WakeWords) -> (&'static str, &'static str) {
             "\nThe part that is not a memory yet, as it was said:\n{tail}",
         ),
         WakeWords::TalksMore => (
-            "\nOnunla {count} sohbetin daha var; chat_history ile okuyabilirsin.",
-            "\nYou have {count} more conversations with them; you can read them with chat_history.",
+            "\nOnunla {count} sohbetin daha var; chat_history onları okur.",
+            "\nYou have {count} more conversations with them; chat_history reads them.",
         ),
         WakeWords::NothingYet => ("(henüz yok)", "(nothing yet)"),
     }
@@ -888,7 +888,6 @@ mod tests {
             LifeWords::Interrupted,
             LifeWords::Awaited,
             LifeWords::Leftover,
-            LifeWords::LeftoverEnd,
             LifeWords::ReasonCut,
             LifeWords::ReasonCancelled,
             LifeWords::ReasonClosed,
@@ -900,7 +899,7 @@ mod tests {
 
     #[test]
     fn the_live_description_tells_the_two_groups_apart_word_for_word() {
-        assert!(text(Code::LiveDescription).tr.contains("İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter. Bunlar hiçbir ihtiyacı değiştirmez. Kahve ve şarap susuzluğu, atıştırma ve meyve açlığı gidermez, dans hareket ihtiyacını karşılamaz. Acıktıysan eat, susadıysan drink kullan."));
+        assert!(text(Code::LiveDescription).tr.contains("İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter. Bunlar hiçbir ihtiyacı değiştirmez. Kahve ve şarap susuzluğu, atıştırma ve meyve açlığı gidermez, dans hareket ihtiyacını karşılamaz. eat açlığı giderir, drink susuzluğu giderir."));
     }
 
     #[test]
@@ -948,6 +947,254 @@ mod tests {
         assert_eq!(fill("{a} ve {b}", &[("a", "bir"), ("b", "iki")]), "bir ve iki");
         assert_eq!(Lang::parse("EN"), Some(Lang::En));
         assert_eq!(Lang::parse("de"), None);
+    }
+
+    const CLONE_CODES: [Code; 32] = [
+        Code::BadRequest,
+        Code::Storage,
+        Code::Internal,
+        Code::UnknownTool,
+        Code::DenyReachOut,
+        Code::DenyReachOutList,
+        Code::DenyProactiveUpdate,
+        Code::JobGone,
+        Code::PersonStopped,
+        Code::NoteHeader,
+        Code::SummaryHeader,
+        Code::NoteSummaries,
+        Code::NoteRooms,
+        Code::Showed,
+        Code::WorldNotOpen,
+        Code::LiveRobot,
+        Code::LiveBadInput,
+        Code::ActivityBadInput,
+        Code::ActivityNotFound,
+        Code::LiveDescription,
+        Code::ActivityDescription,
+        Code::ChatHistoryDescription,
+        Code::ChatHistoryBadInput,
+        Code::WakeSettingsDescription,
+        Code::WakeSettingsBadInput,
+        Code::WakeSettingsNotHere,
+        Code::SummaryNoTools,
+        Code::SelfStartedTitle,
+        Code::HelpersDone,
+        Code::HelperMessages,
+        Code::ReportWriteFree,
+        Code::ReportWriteQuiet,
+    ];
+
+    const BANNED_TR: [&str; 12] = [
+        "istersen",
+        "unutma",
+        "düşün",
+        "lütfen",
+        "söyle",
+        "anlat",
+        "dene",
+        "gerek",
+        "öner",
+        "karar ver",
+        "devam et",
+        "hesaba kat",
+    ];
+
+    const BANNED_EN: [&str; 15] = [
+        "should ",
+        "must ",
+        "consider",
+        "remember",
+        "try ",
+        "tries ",
+        "tried ",
+        "trying ",
+        "please ",
+        "tell",
+        "decide",
+        "continu",
+        "keep in mind",
+        "you can ",
+        "feel free",
+    ];
+
+    const ALLOWED: [(&str, &str); 4] = [
+        ("MemoryWords::System tr", "söyle"),
+        ("MemoryWords::System tr", "gerek"),
+        ("MemoryWords::System tr", "devam et"),
+        ("MemoryWords::System en", "remember"),
+    ];
+
+    fn spaced(text: &str, lang: Lang) -> String {
+        let lower: String = match lang {
+            Lang::Tr => text.replace('İ', "i").replace('I', "ı").to_lowercase(),
+            Lang::En => text.to_lowercase(),
+        };
+        let words: Vec<&str> = lower
+            .split(|c: char| !(c.is_alphanumeric() || c == '\'' || c == '’'))
+            .filter(|w| !w.is_empty())
+            .collect();
+        format!(" {} ", words.join(" "))
+    }
+
+    fn banned_in(text: &str, lang: Lang) -> Vec<String> {
+        let line = spaced(text, lang);
+        match lang {
+            Lang::Tr => {
+                let mut found: Vec<String> = BANNED_TR.iter().filter(|w| line.contains(&format!(" {w}"))).map(|w| w.to_string()).collect();
+                if line.split(' ').any(|w| w.chars().count() > 5 && (w.contains("meli") || w.contains("malı"))) {
+                    found.push("-meli/-malı".into());
+                }
+                found
+            }
+            Lang::En => BANNED_EN
+                .iter()
+                .filter(|w| line.contains(&format!(" {w}")))
+                .map(|w| w.trim().to_string())
+                .collect(),
+        }
+    }
+
+    fn clone_texts() -> Vec<(String, &'static str, &'static str)> {
+        let mut all: Vec<(String, &'static str, &'static str)> = CLONE_CODES.iter().map(|c| (format!("{c:?}"), words(*c).0, words(*c).1)).collect();
+        for (n, bands) in NEED_LABELS.iter().enumerate() {
+            for (b, (tr, en)) in bands.iter().enumerate() {
+                all.push((format!("NEED_LABELS[{n}][{b}]"), tr, en));
+            }
+        }
+        for p in &PHRASES {
+            all.push((format!("{} past", p.kind), p.past.0, p.past.1));
+            all.push((format!("{} noun", p.kind), p.noun.0, p.noun.1));
+        }
+        for w in [
+            LifeWords::Done,
+            LifeWords::Forced,
+            LifeWords::Minutes,
+            LifeWords::ForcedMinutes,
+            LifeWords::Cut,
+            LifeWords::Cancelled,
+            LifeWords::Interrupted,
+            LifeWords::Awaited,
+            LifeWords::Leftover,
+            LifeWords::ReasonCut,
+            LifeWords::ReasonCancelled,
+            LifeWords::ReasonClosed,
+        ] {
+            let (tr, en) = life_words(w);
+            all.push((format!("LifeWords::{w:?}"), tr, en));
+        }
+        for w in [
+            MemoryWords::System,
+            MemoryWords::Input,
+            MemoryWords::PartInput,
+            MemoryWords::CompactInput,
+            MemoryWords::Shown,
+            MemoryWords::UnknownSpeaker,
+            MemoryWords::UnknownWith,
+            MemoryWords::Silent,
+        ] {
+            let (tr, en) = memory_words(w);
+            all.push((format!("MemoryWords::{w:?}"), tr, en));
+        }
+        for w in [
+            WakeWords::Prompt,
+            WakeWords::Question,
+            WakeWords::Rule,
+            WakeWords::QuietRule,
+            WakeWords::Person,
+            WakeWords::PersonAnonymous,
+            WakeWords::LastTheirs,
+            WakeWords::LastYours,
+            WakeWords::LastNever,
+            WakeWords::TalksLatest,
+            WakeWords::TalksMemory,
+            WakeWords::TalksTail,
+            WakeWords::TalksMore,
+            WakeWords::NothingYet,
+        ] {
+            let (tr, en) = wake_words(w);
+            all.push((format!("WakeWords::{w:?}"), tr, en));
+        }
+        for w in [
+            crate::mirror::Words::ReplyFrom,
+            crate::mirror::Words::OfferLine,
+            crate::mirror::Words::Accepted,
+            crate::mirror::Words::Declined,
+        ] {
+            let (tr, en) = crate::mirror::words(w);
+            all.push((format!("mirror::Words::{w:?}"), tr, en));
+        }
+        let (tr, en) = file_missing();
+        all.push(("file_missing".into(), tr, en));
+        all
+    }
+
+    #[test]
+    fn what_the_clone_reads_carries_facts_and_no_steering_words() {
+        let mut used = Vec::new();
+        let mut found = Vec::new();
+        for (name, tr, en) in clone_texts() {
+            for (lang, text) in [(Lang::Tr, tr), (Lang::En, en)] {
+                let label = format!("{name} {}", lang.code());
+                for word in banned_in(text, lang) {
+                    match ALLOWED.iter().find(|(l, w)| *l == label && *w == word) {
+                        Some(allowed) => used.push(*allowed),
+                        None => found.push(format!("{label}: {word}")),
+                    }
+                }
+            }
+        }
+        assert!(found.is_empty(), "{found:#?}");
+        for allowed in ALLOWED {
+            assert!(used.contains(&allowed), "the allowlist entry {allowed:?} no longer matches anything");
+        }
+    }
+
+    #[test]
+    fn the_steering_scan_catches_each_banned_word_and_lets_facts_through() {
+        for (text, word) in [
+            ("Şimdi ne yapmak istersen yap.", "istersen"),
+            ("Bunu unutma.", "unutma"),
+            ("Yeniden düşünebilirsin.", "düşün"),
+            ("Lütfen yaz.", "lütfen"),
+            ("Kişiye söyle.", "söyle"),
+            ("Ona anlat.", "anlat"),
+            ("Başka bir yol dene.", "dene"),
+            ("Duş almam gerek.", "gerek"),
+            ("Bir yol öner.", "öner"),
+            ("Kendin karar ver.", "karar ver"),
+            ("Devam et.", "devam et"),
+            ("Hesaba kat.", "hesaba kat"),
+            ("Dişlerimi fırçalamalıyım.", "-meli/-malı"),
+            ("Tuvalete gitmeliyim.", "-meli/-malı"),
+        ] {
+            assert!(banned_in(text, Lang::Tr).contains(&word.to_string()), "{text}");
+        }
+        for (text, word) in [
+            ("You should write.", "should"),
+            ("You must write.", "must"),
+            ("Consider it.", "consider"),
+            ("Remember this.", "remember"),
+            ("Try again.", "try"),
+            ("Please write.", "please"),
+            ("Tell the person.", "tell"),
+            ("Decide as yourself.", "decide"),
+            ("Continue your answer.", "continu"),
+            ("Keep in mind that.", "keep in mind"),
+            ("You can look.", "you can"),
+            ("Feel free to look.", "feel free"),
+        ] {
+            assert!(banned_in(text, Lang::En).contains(&word.to_string()), "{text}");
+        }
+        for text in ["Son mesajı döner.", "Ona hiçbir şey gitmez.", "İstekleri ve kuralları:"] {
+            assert!(banned_in(text, Lang::Tr).is_empty(), "{text}");
+        }
+        for text in [
+            "These are quiet hours: you can't write to them.",
+            "chat_history reads them.",
+            "Calling stay_silent sends nothing.",
+        ] {
+            assert!(banned_in(text, Lang::En).is_empty(), "{text}");
+        }
     }
 
     #[test]

@@ -508,12 +508,8 @@ pub fn note_lines(facts: &NoteFacts, rules: &Rules) -> NoteLines {
         };
         push(told_line(t, Some(words)));
     }
-    if !facts.leftovers.is_empty() {
-        for t in &facts.leftovers {
-            push(told_line(t, Some(LifeWords::Leftover)));
-        }
-        let (tr, en) = life_words(LifeWords::LeftoverEnd);
-        push(Some((tr.to_string(), en.to_string())));
+    for t in &facts.leftovers {
+        push(told_line(t, Some(LifeWords::Leftover)));
     }
     lines
 }
@@ -665,14 +661,13 @@ mod tests {
                 "Çok kirlendim.",
                 "Ağzım tertemiz.",
                 "Az tuvaletim var.",
-                "Hareket etmem gerek.",
+                "Uzun süredir hareketsizim.",
                 "Yemek yedim.",
                 "Kitap okumak yarıda kaldı.",
                 "Koridor bankında oturdum.",
                 "Sıradaki su içmek iptal oldu.",
                 "Bu iş gelince uyku yarıda kaldı.",
-                "Yarım kalan: spor (evren kapandı).",
-                "Devam edip etmemek sana kalmış."
+                "Yarım kalan: spor (evren kapandı)."
             ]
         );
         assert_eq!(lines.en[7], "I ate a meal.");

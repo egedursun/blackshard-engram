@@ -1,0 +1,637 @@
+use crate::layout::{house, point, Item, Rect};
+use crate::life::{NoteLines, EXERCISE, EXERCISES, LEISURE, LIFE};
+use crate::path::distance;
+use crate::protocol::Point;
+use crate::rules::Rules;
+use crate::text::here::{doing, here_words, item_name, room, HereWords, CORRIDOR};
+use crate::text::{fill, Lang};
+use crate::wardrobe::{describe, Look};
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Doing {
+    Standing,
+    Walking { to: Option<Point> },
+    Life(&'static str),
+    Sitting,
+    Using,
+    Cryo,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum RobotDoing {
+    Walking,
+    Working(&'static str),
+    Waiting,
+    Approval,
+    Standing,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Robot {
+    pub title: Option<String>,
+    pub at: Point,
+    pub doing: RobotDoing,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Seen {
+    pub at: Point,
+    pub doing: Doing,
+    pub item: Option<&'static str>,
+    pub robots: Vec<Robot>,
+}
+
+pub fn region(p: Point) -> &'static str {
+    let rooms = &house().raw.rooms;
+    let mut names: Vec<&'static String> = rooms.keys().collect();
+    names.sort();
+    names
+        .into_iter()
+        .find(|n| {
+            let r = &rooms[*n];
+            p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h
+        })
+        .map(|n| n.as_str())
+        .unwrap_or(CORRIDOR)
+}
+
+pub fn to_rect(p: Point, r: Rect) -> f64 {
+    let dx = (r[0] - p.x).max(0.0).max(p.x - r[2]);
+    let dy = (r[1] - p.y).max(0.0).max(p.y - r[3]);
+    dx.hypot(dy)
+}
+
+pub fn item_at(p: Point) -> Option<&'static Item> {
+    let close = |s: [f64; 2]| distance(p, point(s)) < 0.05;
+    house()
+        .raw
+        .items
+        .iter()
+        .find(|i| close(i.stand) || i.alt.as_ref().is_some_and(|a| close(a.stand)))
+}
+
+pub fn around(at: Point, rules: &Rules) -> Vec<(&'static Item, f64)> {
+    let here = region(at);
+    let reach = rules.here_near_mm as f64 / 1000.0;
+    let mut found: Vec<(&'static Item, f64)> = house()
+        .raw
+        .items
+        .iter()
+        .filter(|i| i.room == here)
+        .map(|i| (i, to_rect(at, i.rect)))
+        .filter(|(_, d)| here != CORRIDOR || *d <= reach)
+        .collect();
+    found.sort_by(|a, b| a.1.total_cmp(&b.1).then_with(|| a.0.id.cmp(&b.0.id)));
+    found
+}
+
+pub fn live_names(kind: &str) -> Vec<String> {
+    let mut out: Vec<String> = LIFE.iter().filter(|(_, _, item, _)| *item == kind).map(|(n, _, _, _)| n.to_string()).collect();
+    out.extend(EXERCISES.iter().filter(|(_, item)| *item == kind).map(|(v, _)| format!("{EXERCISE} {v}")));
+    out.extend(LEISURE.iter().filter(|(_, item)| *item == kind).map(|(n, _)| n.to_string()));
+    out
+}
+
+fn w(lang: Lang, words: HereWords) -> &'static str {
+    lang.pick(here_words(words))
+}
+
+fn name_of(kind: &str, lang: Lang) -> String {
+    item_name(kind).map(|n| lang.pick(n).to_string()).unwrap_or_else(|| kind.to_string())
+}
+
+fn item_kind(id: &str) -> Option<&'static str> {
+    house().item(id).map(|i| i.item.as_str())
+}
+
+fn listed(found: &[(&'static Item, f64)], lang: Lang, most: usize) -> String {
+    let mut kinds: Vec<(&'static str, usize)> = Vec::new();
+    for (item, _) in found {
+        match kinds.iter_mut().find(|(k, _)| *k == item.item.as_str()) {
+            Some((_, n)) => *n += 1,
+            None => kinds.push((item.item.as_str(), 1)),
+        }
+    }
+    kinds
+        .into_iter()
+        .take(most)
+        .map(|(kind, count)| {
+            let name = name_of(kind, lang);
+            let name = if count > 1 {
+                fill(w(lang, HereWords::Many), &[("item", &name), ("count", &count.to_string())])
+            } else {
+                name
+            };
+            let live = live_names(kind);
+            if live.is_empty() {
+                name
+            } else {
+                fill(w(lang, HereWords::Live), &[("item", &name), ("names", &live.join(", "))])
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn place_line(seen: &Seen, found: &[(&'static Item, f64)], lang: Lang, rules: &Rules) -> String {
+    let here = region(seen.at);
+    let mut out = lang.pick(room(here).here).to_string();
+    let held = match seen.doing {
+        Doing::Walking { .. } | Doing::Standing => None,
+        _ => seen.item.and_then(item_kind),
+    };
+    let next = match held {
+        Some(kind) => Some((kind, true)),
+        None => found.first().map(|(i, d)| (i.item.as_str(), *d <= rules.here_beside_mm as f64 / 1000.0)),
+    };
+    if let Some((kind, beside)) = next {
+        let words = if beside { HereWords::NextTo } else { HereWords::Nearest };
+        out.push(' ');
+        out.push_str(&fill(w(lang, words), &[("item", &name_of(kind, lang))]));
+    }
+    out
+}
+
+fn doing_line(seen: &Seen, lang: Lang) -> String {
+    let item = || seen.item.and_then(item_kind).map(|k| name_of(k, lang)).unwrap_or_default();
+    match &seen.doing {
+        Doing::Standing => w(lang, HereWords::Standing).to_string(),
+        Doing::Cryo => w(lang, HereWords::Cryo).to_string(),
+        Doing::Sitting => fill(w(lang, HereWords::Sitting), &[("item", &item())]),
+        Doing::Using => fill(w(lang, HereWords::Using), &[("item", &item())]),
+        Doing::Life(kind) => match doing(kind) {
+            Some(d) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick(d))]),
+            None => w(lang, HereWords::Standing).to_string(),
+        },
+        Doing::Walking { to } => {
+            let mut out = w(lang, HereWords::Walking).to_string();
+            let goal = seen.item.and_then(|id| house().item(id)).map(|i| (i.room.as_str(), Some(i.item.as_str())));
+            let goal = goal.or_else(|| to.map(|p| (region(p), item_at(p).map(|i| i.item.as_str()))));
+            if let Some((place, kind)) = goal {
+                let mut words = vec![lang.pick(room(place).name).to_string()];
+                words.extend(kind.map(|k| name_of(k, lang)));
+                out.push(' ');
+                out.push_str(&fill(w(lang, HereWords::Going), &[("place", &words.join(", "))]));
+            }
+            out
+        }
+    }
+}
+
+fn look_line(look: &Look, lang: Lang) -> String {
+    let d = describe(look, lang);
+    let mut parts = Vec::new();
+    if let Some(hair) = d.hair {
+        parts.push(fill(w(lang, HereWords::Hair), &[("hair", &hair)]));
+    }
+    if let Some(beard) = d.beard {
+        parts.push(fill(w(lang, HereWords::Beard), &[("beard", &beard)]));
+    }
+    if !d.worn.is_empty() {
+        parts.push(fill(w(lang, HereWords::Wearing), &[("worn", &d.worn.join(", "))]));
+    }
+    parts.join(" ")
+}
+
+fn robot_words(r: &Robot, lang: Lang) -> String {
+    let doing = match &r.doing {
+        RobotDoing::Walking => w(lang, HereWords::RobotWalking).to_string(),
+        RobotDoing::Working(id) => fill(
+            w(lang, HereWords::RobotWorking),
+            &[("item", &item_kind(id).map(|k| name_of(k, lang)).unwrap_or_default())],
+        ),
+        RobotDoing::Waiting => w(lang, HereWords::RobotWaiting).to_string(),
+        RobotDoing::Approval => w(lang, HereWords::RobotApproval).to_string(),
+        RobotDoing::Standing => w(lang, HereWords::RobotStanding).to_string(),
+    };
+    let title = r
+        .title
+        .as_deref()
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| w(lang, HereWords::RobotUnnamed).to_string());
+    fill(w(lang, HereWords::Robot), &[("title", &title), ("doing", &doing)])
+}
+
+fn robots_line(seen: &Seen, lang: Lang) -> String {
+    let here = region(seen.at);
+    let corridor = here == CORRIDOR;
+    let near: Vec<String> = seen.robots.iter().filter(|r| region(r.at) == here).map(|r| robot_words(r, lang)).collect();
+    match (near.is_empty(), corridor) {
+        (true, false) => w(lang, HereWords::NoRobotsRoom).to_string(),
+        (true, true) => w(lang, HereWords::NoRobotsCorridor).to_string(),
+        (false, false) => fill(w(lang, HereWords::RobotsRoom), &[("robots", &near.join("; "))]),
+        (false, true) => fill(w(lang, HereWords::RobotsCorridor), &[("robots", &near.join("; "))]),
+    }
+}
+
+pub fn lines_in(seen: &Seen, look: &Look, lang: Lang, rules: &Rules) -> Vec<String> {
+    let found = around(seen.at, rules);
+    let mut out = vec![place_line(seen, &found, lang, rules), doing_line(seen, lang)];
+    if !found.is_empty() {
+        let words = if region(seen.at) == CORRIDOR {
+            HereWords::NearItems
+        } else {
+            HereWords::RoomItems
+        };
+        out.push(fill(w(lang, words), &[("items", &listed(&found, lang, rules.here_items_max))]));
+    }
+    let look = look_line(look, lang);
+    if !look.is_empty() {
+        out.push(look);
+    }
+    out.push(robots_line(seen, lang));
+    out
+}
+
+pub fn lines(seen: &Seen, look: &Look, rules: &Rules) -> NoteLines {
+    NoteLines {
+        tr: lines_in(seen, look, Lang::Tr, rules),
+        en: lines_in(seen, look, Lang::En, rules),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::protocol::Physique;
+    use crate::rules::RULES;
+
+    fn stand(id: &str) -> Point {
+        point(house().item(id).unwrap().stand)
+    }
+
+    fn bedroom() -> Seen {
+        Seen {
+            at: stand("wardrobe_1"),
+            doing: Doing::Standing,
+            item: None,
+            robots: Vec::new(),
+        }
+    }
+
+    fn shower() -> Seen {
+        Seen {
+            at: stand("shower_1"),
+            doing: Doing::Life("shower"),
+            item: Some("shower_1"),
+            robots: vec![Robot {
+                title: Some("Raporları derle".into()),
+                at: stand("washbasin_1"),
+                doing: RobotDoing::Walking,
+            }],
+        }
+    }
+
+    fn corridor() -> Seen {
+        Seen {
+            at: Point { x: 6.0, y: 22.7 },
+            doing: Doing::Walking { to: Some(stand("wardrobe_1")) },
+            item: Some("wardrobe_1"),
+            robots: Vec::new(),
+        }
+    }
+
+    fn male() -> Look {
+        crate::wardrobe::legacy(Physique::Male)
+    }
+
+    #[test]
+    fn in_the_bedroom_next_to_the_wardrobe() {
+        let l = lines(&bedroom(), &male(), &RULES);
+        assert_eq!(
+            l.tr,
+            [
+                "Yatak odasındayım. Yanımda: gardırop.",
+                "Şu an ayakta duruyorum.",
+                "Odadaki eşyalar: gardırop (live: wardrobe), boy aynası (live: mirror), akvaryum (live: aquarium), kriyo kapsülü, yatak (live: sleep), şarap köşesi (live: wine), teleskop (live: telescope), asılı koltuk (live: swing).",
+                "Saçım: kısa, kahverengi. Üstümde: mavi ceket, lacivert kumaş pantolon, lacivert spor ayakkabı.",
+                "Odada robot yok.",
+            ]
+        );
+        assert_eq!(
+            l.en,
+            [
+                "I am in the bedroom. Next to me: wardrobe.",
+                "Right now I am standing.",
+                "Items in the room: wardrobe (live: wardrobe), full-length mirror (live: mirror), aquarium (live: aquarium), cryo pod, bed (live: sleep), wine corner (live: wine), telescope (live: telescope), hanging chair (live: swing).",
+                "My hair: short, brown. I am wearing: blue jacket, navy trousers, navy trainers.",
+                "There are no robots in the room.",
+            ]
+        );
+    }
+
+    #[test]
+    fn in_the_shower_with_a_robot_in_the_room() {
+        let l = lines(&shower(), &male(), &RULES);
+        assert_eq!(
+            l.tr,
+            [
+                "Banyodayım. Yanımda: ışık ve buhar kabini.",
+                "Şu an duş alıyorum.",
+                "Odadaki eşyalar: ışık ve buhar kabini (live: shower), aynalı lavabo (live: brush), tuvalet kabini (live: toilet), çamaşır makinesi (live: laundry).",
+                "Saçım: kısa, kahverengi. Üstümde: mavi ceket, lacivert kumaş pantolon, lacivert spor ayakkabı.",
+                "Odadaki robotlar: “Raporları derle”: yürüyor.",
+            ]
+        );
+        assert_eq!(
+            l.en,
+            [
+                "I am in the bathroom. Next to me: light and steam cabin.",
+                "Right now I am taking a shower.",
+                "Items in the room: light and steam cabin (live: shower), mirrored washbasin (live: brush), toilet cabin (live: toilet), washing machine (live: laundry).",
+                "My hair: short, brown. I am wearing: blue jacket, navy trousers, navy trainers.",
+                "Robots in the room: “Raporları derle”: walking.",
+            ]
+        );
+    }
+
+    #[test]
+    fn walking_in_the_corridor() {
+        let l = lines(&corridor(), &male(), &RULES);
+        assert_eq!(
+            l.tr,
+            [
+                "Koridordayım. Yanımda: konsol.",
+                "Şu an yürüyorum. Gittiğim yer: yatak odası, gardırop.",
+                "Yakındaki eşyalar: konsol ×2 (live: console), koridor bankı ×2 (live: bench).",
+                "Saçım: kısa, kahverengi. Üstümde: mavi ceket, lacivert kumaş pantolon, lacivert spor ayakkabı.",
+                "Koridorda robot yok.",
+            ]
+        );
+        assert_eq!(
+            l.en,
+            [
+                "I am in the corridor. Next to me: console table.",
+                "Right now I am walking. Where I am going: bedroom, wardrobe.",
+                "Items nearby: console table ×2 (live: console), corridor bench ×2 (live: bench).",
+                "My hair: short, brown. I am wearing: blue jacket, navy trousers, navy trainers.",
+                "There are no robots in the corridor.",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_robot_elsewhere_is_not_in_the_room_and_a_working_robot_names_its_item() {
+        let mut s = bedroom();
+        s.robots.push(Robot {
+            title: None,
+            at: stand("hacker_station_1"),
+            doing: RobotDoing::Working("hacker_station_1"),
+        });
+        assert_eq!(lines(&s, &male(), &RULES).tr.last().unwrap(), "Odada robot yok.");
+        s.at = stand("hacker_station_2");
+        s.robots.push(Robot {
+            title: Some("Kodu yaz".into()),
+            at: stand("kanban_1"),
+            doing: RobotDoing::Approval,
+        });
+        let l = lines(&s, &male(), &RULES);
+        assert_eq!(
+            l.tr.last().unwrap(),
+            "Odadaki robotlar: “adsız robot”: hacker istasyonu başında çalışıyor; “Kodu yaz”: onay bekliyor."
+        );
+        assert_eq!(
+            l.en.last().unwrap(),
+            "Robots in the room: “unnamed robot”: working at the hacker station; “Kodu yaz”: waiting for approval."
+        );
+    }
+
+    #[test]
+    fn the_female_look_names_the_tshirt_under_the_jacket() {
+        let l = lines(&bedroom(), &crate::wardrobe::legacy(Physique::Female), &RULES);
+        assert_eq!(
+            l.tr[3],
+            "Saçım: uzun, kahverengi. Üstümde: beyaz tişört, yeşil ceket, lacivert kumaş pantolon, kahverengi spor ayakkabı."
+        );
+        assert_eq!(
+            l.en[3],
+            "My hair: long, brown. I am wearing: white T-shirt, green jacket, navy trousers, brown trainers."
+        );
+    }
+
+    const TR_BANNED_STEMS: [&str; 13] = [
+        "istersen",
+        "isteyebilir",
+        "unutma",
+        "lütfen",
+        "söyle",
+        "dene",
+        "gerek",
+        "öner",
+        "düşün",
+        "sakın",
+        "zorunda",
+        "bence",
+        "hatırla",
+    ];
+    const TR_MUST_ENDINGS: [&str; 6] = ["meli", "malı", "malısın", "melisin", "malıyım", "meliyim"];
+    const TR_NOUNS: [&str; 1] = ["sarmalı"];
+    const TR_MAY_PARTS: [&str; 2] = ["abilir", "ebilir"];
+    const TR_BANNED_WORDS: [&str; 8] = ["sen", "seni", "sana", "senin", "siz", "kullan", "yap", "git"];
+    const EN_BANNED: [&str; 24] = [
+        "should", "must", "consider", "remember", "try", "please", "tell", "need", "needs", "you", "your", "might", "could", "ought", "better", "suggest",
+        "advice", "don't", "can", "let's", "may", "want", "go", "use",
+    ];
+    const TR_OPENERS: [&str; 13] = [
+        "Yanımda:",
+        "En yakın eşya:",
+        "Şu an",
+        "Gittiğim yer:",
+        "Odadaki eşyalar:",
+        "Yakındaki eşyalar:",
+        "Saçım:",
+        "Sakalım:",
+        "Üstümde:",
+        "Odada robot yok",
+        "Koridorda robot yok",
+        "Odadaki robotlar:",
+        "Koridordaki robotlar:",
+    ];
+    const EN_OPENERS: [&str; 13] = [
+        "I am in the",
+        "Next to me:",
+        "The nearest item:",
+        "Right now I am",
+        "Where I am going:",
+        "Items in the room:",
+        "Items nearby:",
+        "My hair:",
+        "My beard:",
+        "I am wearing:",
+        "There are no robots in the",
+        "Robots in the room:",
+        "Robots in the corridor:",
+    ];
+
+    fn unquoted(text: &str) -> String {
+        let mut out = String::new();
+        let mut inside = false;
+        for c in text.chars() {
+            match c {
+                '“' => inside = true,
+                '”' => inside = false,
+                _ if !inside => out.push(c),
+                _ => {}
+            }
+        }
+        out
+    }
+
+    fn words(text: &str) -> Vec<String> {
+        text.split(|c: char| !c.is_alphabetic() && c != '\'')
+            .filter(|w| !w.is_empty())
+            .map(|w| w.to_lowercase())
+            .collect()
+    }
+
+    fn sentences(line: &str) -> Vec<String> {
+        unquoted(line)
+            .split(". ")
+            .map(|s| s.trim_end_matches('.').trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect()
+    }
+
+    fn situations() -> Vec<Seen> {
+        let mut all = Vec::new();
+        let robots = [
+            Robot {
+                title: Some("Tell them to rest".into()),
+                at: Point { x: 0.0, y: 0.0 },
+                doing: RobotDoing::Walking,
+            },
+            Robot {
+                title: None,
+                at: Point { x: 0.0, y: 0.0 },
+                doing: RobotDoing::Waiting,
+            },
+            Robot {
+                title: Some("x".into()),
+                at: Point { x: 0.0, y: 0.0 },
+                doing: RobotDoing::Standing,
+            },
+        ];
+        for item in &house().raw.items {
+            let at = point(item.stand);
+            let near: Vec<Robot> = robots
+                .iter()
+                .cloned()
+                .map(|r| Robot { at, ..r })
+                .chain([
+                    Robot {
+                        title: None,
+                        at,
+                        doing: RobotDoing::Working(item.id.as_str()),
+                    },
+                    Robot {
+                        title: None,
+                        at,
+                        doing: RobotDoing::Approval,
+                    },
+                ])
+                .collect();
+            for doing in [
+                Doing::Standing,
+                Doing::Sitting,
+                Doing::Using,
+                Doing::Cryo,
+                Doing::Walking { to: Some(stand("bed_1")) },
+                Doing::Walking { to: None },
+            ] {
+                all.push(Seen {
+                    at,
+                    doing,
+                    item: Some(item.id.as_str()),
+                    robots: near.clone(),
+                });
+            }
+        }
+        for (kind, _, _) in crate::text::here::DOING {
+            all.push(Seen {
+                at: Point { x: 6.0, y: 22.7 },
+                doing: Doing::Life(kind),
+                item: None,
+                robots: Vec::new(),
+            });
+        }
+        all
+    }
+
+    #[test]
+    fn the_block_carries_facts_in_the_first_person_and_no_advice_or_imperative() {
+        let mut looks = vec![male(), crate::wardrobe::legacy(Physique::Female)];
+        let mut bearded = male();
+        bearded.beard.style = "goatee".into();
+        bearded.extras.push(crate::wardrobe::Worn {
+            piece: "tie".into(),
+            colour: Some("red".into()),
+            pattern: "striped".into(),
+            tone: None,
+        });
+        looks.push(bearded);
+        let mut checked = 0;
+        for seen in situations() {
+            for look in &looks {
+                let l = lines(&seen, look, &RULES);
+                for line in &l.tr {
+                    let ws = words(&unquoted(line));
+                    for w in &ws {
+                        assert!(!TR_BANNED_WORDS.contains(&w.as_str()), "{w}: {line}");
+                        assert!(!TR_BANNED_STEMS.iter().any(|b| w.starts_with(b)), "{w}: {line}");
+                        assert!(
+                            !TR_MUST_ENDINGS.iter().any(|b| w.ends_with(b) && !TR_NOUNS.contains(&w.as_str())),
+                            "{w}: {line}"
+                        );
+                        assert!(!TR_MAY_PARTS.iter().any(|b| w.contains(b)), "{w}: {line}");
+                    }
+                    for (n, s) in sentences(line).iter().enumerate() {
+                        let room = n == 0 && crate::text::here::ROOMS.iter().any(|r| r.here.0.trim_end_matches('.') == s);
+                        assert!(room || TR_OPENERS.iter().any(|o| s.starts_with(o)), "{s}");
+                    }
+                    checked += 1;
+                }
+                for line in &l.en {
+                    for w in words(&unquoted(line)) {
+                        assert!(!EN_BANNED.contains(&w.as_str()), "{w}: {line}");
+                    }
+                    for s in sentences(line) {
+                        assert!(EN_OPENERS.iter().any(|o| s.starts_with(o)), "{s}");
+                    }
+                    assert!(!line.contains('!') && !line.contains('?'), "{line}");
+                }
+            }
+        }
+        assert!(checked > 1000, "{checked}");
+    }
+
+    #[test]
+    fn every_item_and_room_of_the_house_has_a_name_in_both_languages_and_matches_the_screen() {
+        for item in &house().raw.items {
+            assert!(item_name(&item.item).is_some(), "{}", item.item);
+        }
+        let names = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../src/names.ts")).unwrap();
+        for (kind, tr, en) in crate::text::here::ITEMS {
+            let line = names
+                .lines()
+                .find(|l| l.trim_start().starts_with(&format!("{kind}: {{")))
+                .unwrap_or_else(|| panic!("{kind}"));
+            let lower = |t: &str| {
+                let mut c = t.chars();
+                match c.next() {
+                    Some('İ') => format!("i{}", c.as_str()),
+                    Some('I') => format!("ı{}", c.as_str()),
+                    Some(f) if !t.starts_with("DNA") => format!("{}{}", f.to_lowercase(), c.as_str()),
+                    _ => t.to_string(),
+                }
+            };
+            let shown_tr = line.split("tr: \"").nth(1).and_then(|r| r.split('"').next()).unwrap();
+            let shown_en = line.split("en: \"").nth(1).and_then(|r| r.split('"').next()).unwrap();
+            assert_eq!((lower(shown_tr), lower(shown_en)), (tr.to_string(), en.to_string()), "{kind}");
+        }
+        for name in house().raw.rooms.keys() {
+            assert_ne!(room(name).id, CORRIDOR, "{name}");
+        }
+    }
+}

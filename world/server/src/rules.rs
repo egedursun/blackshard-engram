@@ -1,3 +1,5 @@
+pub mod wardrobe;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
     pub hook_protocol: u64,
@@ -205,6 +207,9 @@ pub struct Rules {
     pub chat_association_size_max: u32,
     pub specter_id_chars: usize,
     pub helper_note_chars: usize,
+    pub here_beside_mm: u64,
+    pub here_near_mm: u64,
+    pub here_items_max: usize,
 }
 
 pub const RULES: Rules = Rules {
@@ -413,6 +418,9 @@ pub const RULES: Rules = Rules {
     chat_association_size_max: 10,
     specter_id_chars: 64,
     helper_note_chars: 4_000,
+    here_beside_mm: 1_500,
+    here_near_mm: 4_000,
+    here_items_max: 10,
 };
 
 pub const TITLE_MORE: &str = "…";
