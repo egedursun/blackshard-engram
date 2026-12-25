@@ -18,7 +18,7 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "src/main.ts:311",
+     "at": "src/main.ts:320",
      "has": "if (live && world) {"
     },
     {
@@ -575,7 +575,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:311",
+     "at": "src/main.ts:320",
      "has": "if (live && world) {"
     },
     {
@@ -1849,7 +1849,7 @@
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
-     "at": "src/main.ts:311",
+     "at": "src/main.ts:320",
      "has": "if (live && world) {"
     }
    ],
@@ -2885,7 +2885,7 @@
      "has": "export class Feed"
     },
     {
-     "at": "src/main.ts:371",
+     "at": "src/main.ts:381",
      "has": "const state"
     },
     {
@@ -2893,7 +2893,7 @@
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
-     "at": "src/main.ts:311",
+     "at": "src/main.ts:320",
      "has": "if (live && world) {"
     }
    ],
@@ -3056,7 +3056,7 @@
      "has": "<div role=\"alert\" aria-labelledby=\"approval-heading\" data-approval"
     },
     {
-     "at": "src/panel/strings.ts:668",
+     "at": "src/panel/strings.ts:680",
      "has": "approvalWaitOne:"
     }
    ],
@@ -3840,7 +3840,7 @@
      "has": "lights("
     },
     {
-     "at": "src/main.ts:313",
+     "at": "src/main.ts:322",
      "has": "board?.update(live.lights());"
     }
    ],
@@ -9899,7 +9899,7 @@
      "has": "context_tokens:"
     },
     {
-     "at": "src/panel/settings.tsx:82",
+     "at": "src/panel/settings.tsx:83",
      "has": "context_tokens: 1_000_000"
     }
    ],
@@ -11379,7 +11379,7 @@
      "has": "let database_bytes = crate::db::size"
     },
     {
-     "at": "src/panel/settings.tsx:350",
+     "at": "src/panel/settings.tsx:351",
      "has": "data-database-bytes"
     }
    ],
@@ -13085,7 +13085,7 @@
      "has": "async fn settings"
     },
     {
-     "at": "src/panel/settings.tsx:150",
+     "at": "src/panel/settings.tsx:151",
      "has": "function NeedRow("
     }
    ],
@@ -13150,7 +13150,7 @@
    "text": "The camera follows the character.",
    "impl": [
     {
-     "at": "src/main.ts:396",
+     "at": "src/main.ts:406",
      "has": "if (controls.follow) {"
     },
     {
@@ -13158,7 +13158,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:323",
+     "at": "src/main.ts:332",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -13223,7 +13223,7 @@
      "has": "export const FOLLOW_WIDTH"
     },
     {
-     "at": "src/main.ts:191",
+     "at": "src/main.ts:193",
      "has": "const houseView"
     }
    ],
@@ -13481,7 +13481,7 @@
    "text": "Target is 60 fps on a mid-range laptop.",
    "impl": [
     {
-     "at": "src/main.ts:435",
+     "at": "src/main.ts:445",
      "has": "const hook"
     }
    ],
@@ -13515,7 +13515,7 @@
    "text": "With the OS 'reduce motion' setting on, teleport mode is used.",
    "impl": [
     {
-     "at": "src/main.ts:71",
+     "at": "src/main.ts:73",
      "has": "const media"
     },
     {
@@ -13531,7 +13531,7 @@
      "has": "export async function honourMotion"
     },
     {
-     "at": "src/main.ts:164",
+     "at": "src/main.ts:166",
      "has": "const motion"
     }
    ],
@@ -13549,7 +13549,7 @@
    "text": "Sound can be turned off.",
    "impl": [
     {
-     "at": "src/panel/settings.tsx:375",
+     "at": "src/panel/settings.tsx:376",
      "has": "<ToggleRow checked={p.sound}"
     },
     {
@@ -14272,7 +14272,7 @@
      "has": "update("
     },
     {
-     "at": "src/main.ts:316",
+     "at": "src/main.ts:325",
      "has": "building.update("
     }
    ],
@@ -14471,7 +14471,7 @@
    "text": "Items between the camera and the character turn translucent.",
    "impl": [
     {
-     "at": "src/main.ts:285",
+     "at": "src/main.ts:294",
      "has": "const live"
     },
     {
@@ -14479,7 +14479,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:318",
+     "at": "src/main.ts:327",
      "has": "if (lead) updateGhosts(lead.x, lead.y,"
     }
    ],
@@ -15219,7 +15219,7 @@
      "has": "let Some"
     },
     {
-     "at": "src/panel/settings.tsx:82",
+     "at": "src/panel/settings.tsx:83",
      "has": "context_tokens: 1_000_000"
     }
    ],
@@ -15290,7 +15290,7 @@
      "has": "pub const DEFAULTS"
     },
     {
-     "at": "src/panel/settings.tsx:375",
+     "at": "src/panel/settings.tsx:376",
      "has": "<ToggleRow checked={p.sound}"
     },
     {
@@ -17403,7 +17403,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:323",
+     "at": "src/main.ts:332",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -17794,7 +17794,7 @@
      "has": "pub fn quick"
     },
     {
-     "at": "src/main.ts:311",
+     "at": "src/main.ts:320",
      "has": "if (live && world) {"
     }
    ],
