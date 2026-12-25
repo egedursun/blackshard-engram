@@ -1,0 +1,11 @@
+export const MUSIC_RULES = {
+  genres: ["pop", "rock", "metal", "punk", "jazz", "blues", "soul", "funk", "disco", "rnb", "hiphop", "electronic", "house", "lofi", "ambient", "classical", "country", "folk", "reggae", "latin"],
+  perGenre: [6, 10] as const,
+  ambient: [10, 15] as const,
+  totalBytes: [300_000_000, 500_000_000] as const,
+  lufs: -18,
+  lufsSlack: 1.5,
+  shortest: 90,
+  licence: /^(CC0 1\.0|PDM 1\.0|CC BY [234]\.0( [A-Z]{2})?)$/,
+  hosts: ["freemusicarchive.org", "incompetech.com", "commons.wikimedia.org", "audionautix.com", "opengameart.org"],
+};
