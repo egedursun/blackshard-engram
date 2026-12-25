@@ -138,4 +138,5 @@ jobs:
         with:
           name: world-e2e-results
           path: world/node_modules/.e2e-results
+          include-hidden-files: true
           retention-days: 7
