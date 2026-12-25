@@ -13,7 +13,7 @@ pub const COMPOSE: &str = "compose";
 pub const SEARCH: &str = "song_search";
 pub const OPEN: &str = "song_open";
 pub const LIST: &str = "song_list";
-const NOTICE: &str = "A song you composed after you were cloned. It shows what you made of something, never a recording of what happened.";
+const NOTICE: &str = "A song you composed. It shows what you made of something, never a recording of what happened.";
 
 fn schema(value: Value) -> Arc<JsonObject> {
     Arc::new(value.as_object().cloned().unwrap_or_default())
@@ -29,14 +29,14 @@ fn annotations(read_only: bool) -> ToolAnnotations {
 
 pub fn compose_tool(own_voice: bool) -> Tool {
     let voice = if own_voice {
-        "When you sing it yourself, set own_voice to true: your recorded voice then gives the singer its timbre, and the style should still describe your voice (gender, age, character) so the two agree."
+        "With own_voice true you sing it yourself: your recorded voice gives the singer its timbre, alongside the voice the style describes (gender, age, character)."
     } else {
         "You have no voice recording, so when you sing it yourself set own_voice to true and describe your own voice in the style from your gender and age."
     };
     Tool::new(
         COMPOSE,
         format!(
-            "Composes and records a song: music and, unless it is instrumental, sung lyrics. Use it when someone asks you for a song, or when a song says something better than words. Write the style in English as a short description of the music: genre, mood, instruments, tempo feel, production, and the singer's voice (gender, age, timbre); the model reads about 70 English words of it. Write the lyrics in the language they are sung in, with section tags on their own lines such as [Verse 1], [Pre-Chorus], [Chorus], [Bridge] and [Outro]; the length of the lyrics decides the length of the song unless you give a duration. {voice} Set own_voice to false when someone else sings it, for a choir, or when the song is written for another voice. Takes about two to five minutes."
+            "Composes and records a song: music and, unless it is instrumental, sung lyrics. style is a short English description of the music: genre, mood, instruments, tempo feel, production, and the singer's voice (gender, age, timbre); the model reads about 70 English words of it. lyrics are in the language they are sung in, with section tags on their own lines such as [Verse 1], [Pre-Chorus], [Chorus], [Bridge] and [Outro]; the length of the lyrics sets the length of the song unless duration is given. {voice} own_voice false is for someone else singing, a choir, or a song written for another voice. Takes about two to five minutes."
         ),
         schema(json!({ "type": "object", "properties": {
             "title": { "type": "string", "description": "The song's title in the language you are speaking." },
@@ -85,7 +85,7 @@ pub fn tools() -> Vec<Tool> {
         .with_annotations(annotations(true)),
         Tool::new(
             OPEN,
-            "Opens your own earlier songs by song_id: the full lyrics, the style you wrote, who sang them, tempo, key, time signature and length, so you can talk about them or write a new version.",
+            "Opens your own earlier songs by song_id: the full lyrics, the style you wrote, who sang them, tempo, key, time signature and length.",
             schema(json!({ "type": "object", "properties": { "song_ids": { "type": "array", "items": { "type": "string" }, "description": "song_id values." } }, "required": ["song_ids"] })),
         )
         .with_title(crate::t!("core.songs.open_title"))
@@ -148,15 +148,15 @@ async fn compose<R: tauri::Runtime>(ctx: &Ctx<'_, R>, args: &Value) -> CallToolR
     }
     let duration = number(args, "duration");
     if duration.is_some_and(|d| !(10.0..=600.0).contains(&d)) {
-        return fail("duration must be between 10 and 600 seconds.");
+        return fail("duration is between 10 and 600 seconds.");
     }
     let bpm = number(args, "bpm").map(|b| b.round() as i64);
     if bpm.is_some_and(|b| !(30..=300).contains(&b)) {
-        return fail("bpm must be between 30 and 300.");
+        return fail("bpm is between 30 and 300.");
     }
     let time_signature = text(args, "time_signature");
     if time_signature.is_some_and(|t| !["2", "3", "4", "6"].contains(&t)) {
-        return fail("time_signature must be 2, 3, 4 or 6.");
+        return fail("time_signature is 2, 3, 4 or 6.");
     }
     let language = text(args, "language").map(|l| l.to_ascii_lowercase());
     let state = app.state::<AppState>();
@@ -261,9 +261,9 @@ async fn compose<R: tauri::Runtime>(ctx: &Ctx<'_, R>, args: &Value) -> CallToolR
     crate::alerts::emit_shown(app, &ctx.data.profile_id, songs::CHANGED_EVENT, json!({ "id": song.id, "sessionId": song.session_id, "messageId": song.message_id }));
     crate::alerts::emit_shown(app, &ctx.data.profile_id, crate::agent::CHANGED_EVENT, ());
     let shown_as = match ctx.caller {
-        Caller::Api(_) => "A link to the song is added under your reply automatically; do not write a link yourself.".to_string(),
+        Caller::Api(_) => "A link to the song is added under your reply automatically.".to_string(),
         Caller::Mcp(_) => format!("The song is kept as the resource blackshard://song/{}.", song.id),
-        _ => "The person hears the song under your message; do not describe where it is.".to_string(),
+        _ => "The person hears the song under your message.".to_string(),
     };
     let sung_with = match voice {
         "own" if recorded => "your recorded voice",
@@ -287,13 +287,13 @@ async fn compose<R: tauri::Runtime>(ctx: &Ctx<'_, R>, args: &Value) -> CallToolR
 }
 
 async fn search<R: tauri::Runtime>(ctx: &Ctx<'_, R>, args: &Value) -> CallToolResult {
-    let Some(query) = text(args, "query") else { return fail("query must describe the song.") };
+    let Some(query) = text(args, "query") else { return fail("query describes the song.") };
     let viewer = match ctx.data.conn().map_err(|e| e.to_string()).and_then(|c| ctx.caller.viewer(&c).map_err(|e| e.to_string())) {
         Ok(v) => v,
         Err(e) => return fail(e),
     };
     let Some(search) = ctx.search else { return fail("Song search is not available.") };
-    let Some(client) = search.client() else { return fail("Song search is starting; try again in a few seconds.") };
+    let Some(client) = search.client() else { return fail("Song search is starting and is not ready yet.") };
     if let Err(e) = songs::sync(&client, ctx.data).await {
         return fail(e.to_string());
     }
@@ -353,7 +353,7 @@ async fn open<R: tauri::Runtime>(ctx: &Ctx<'_, R>, args: &Value) -> CallToolResu
         }
     }
     if ids.is_empty() {
-        return fail("song_ids must contain 32-character song ids.");
+        return fail("song_ids are 32-character song ids.");
     }
     let mut content = vec![Content::text(NOTICE)];
     let mut missing = Vec::new();

@@ -517,7 +517,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, settings: &Settings, args
         return fail("The person stopped the conversation; the command was stopped.");
     }
     if sandbox && ran.exit.unwrap_or(0) != 0 && (ran.output.contains("Operation not permitted") || ran.output.contains("Read-only file system")) {
-        result["note"] = json!("The shell may only change files inside the workspace folder and the temporary folder. Work there, or ask the person to give you full access in the settings.");
+        result["note"] = json!("The shell changes files only inside the workspace folder and the temporary folder. Full access, which the person sets in the settings, lifts this limit.");
     }
     if settings.room.is_some() && !cfg!(target_os = "linux") && ran.exit.unwrap_or(0) != 0 && local_refused(&ran.output) {
         result["note"] = json!(LOCAL_NOTE);

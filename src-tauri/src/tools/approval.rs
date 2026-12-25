@@ -50,6 +50,7 @@ pub struct Request {
 pub enum Outcome {
     Allowed,
     Denied,
+    Held,
     Cancelled,
 }
 
@@ -107,7 +108,11 @@ impl Approvals {
         if self.granted_for(session, scope, &subject) {
             return Outcome::Allowed;
         }
+        if job.as_deref().is_some_and(super::running::is_held) {
+            return Outcome::Held;
+        }
         let Some(app) = app else { return Outcome::Denied };
+        let turn = job.clone();
         let (tx, rx) = oneshot::channel();
         let request = Request { id: crate::chat::store::new_id(), session_id: session.to_string(), scope, tool: tool.to_string(), detail: detail.to_string(), cwd, agent, suggestion, created_at: crate::commands::now_ms(), status: "pending", job };
         let id = request.id.clone();
@@ -137,10 +142,15 @@ impl Approvals {
                 lock(&self.grants).insert((session.to_string(), scope, subject.to_lowercase()));
                 Outcome::Allowed
             }
-            Some(Choice::Deny) => Outcome::Denied,
+            Some(Choice::Deny) => {
+                if let Some(turn) = turn.as_deref() {
+                    super::running::hold(turn);
+                }
+                Outcome::Denied
+            }
             None => Outcome::Cancelled,
         };
-        let settled = Request { status: match outcome { Outcome::Allowed => "allowed", Outcome::Denied => "denied", Outcome::Cancelled => "cancelled" }, ..request };
+        let settled = Request { status: match outcome { Outcome::Allowed => "allowed", Outcome::Denied | Outcome::Held => "denied", Outcome::Cancelled => "cancelled" }, ..request };
         if owner.is_empty() {
             crate::alerts::emit_desktop(app, EVENT, settled);
         } else {
@@ -260,6 +270,46 @@ mod tests {
         assert!(!approvals.granted(&session, Scope::Shell));
         assert_eq!(approvals.ask::<tauri::test::MockRuntime>(None, Asking { session: &session, scope: Scope::Shell, tool: "shell_run", detail: "ls", cwd: None, agent: None, suggestion: None, remote: false, job: None }, None).await, Outcome::Denied, "without a window nobody can allow it");
         assert!(seen.lock().unwrap().iter().filter(|s| *s == "pending").count() >= 3);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_denial_ends_every_later_call_of_its_turn_that_would_ask_without_asking_again() {
+        use crate::tools::running::{agent_scope, chat_scope, Run};
+        use tauri::Listener;
+        let app = tauri::test::mock_builder().plugin(tauri_plugin_notification::init()).build(tauri::test::mock_context(tauri::test::noop_assets())).unwrap();
+        let approvals = std::sync::Arc::new(Approvals::default());
+        let asked = std::sync::Arc::new(Mutex::new(Vec::<String>::new()));
+        {
+            let approvals = std::sync::Arc::clone(&approvals);
+            let asked = std::sync::Arc::clone(&asked);
+            app.listen_any(EVENT, move |event| {
+                let request: serde_json::Value = serde_json::from_str(event.payload()).unwrap();
+                if request["status"] == "pending" {
+                    asked.lock().unwrap().push(request["detail"].as_str().unwrap_or("").to_string());
+                    let choice = if request["detail"] == "git status" { Choice::Session } else { Choice::Deny };
+                    approvals.decide(request["id"].as_str().unwrap(), choice);
+                }
+            });
+        }
+        let session = "h".repeat(32);
+        let handle = app.handle();
+        let turn = chat_scope(&session);
+        let helper = agent_scope(&session, "yardimci");
+        let asking = |scope: Scope, detail: &'static str, job: &str| Asking { session: &session, scope, tool: "shell_run", detail, cwd: None, agent: None, suggestion: None, remote: false, job: Some(job.to_string()) };
+        let first = Run::new("profil-held", turn.clone(), CancellationToken::new());
+        let side = Run::new("profil-held", helper.clone(), CancellationToken::new());
+        assert_eq!(approvals.ask(Some(handle), asking(Scope::Shell, "git status", &turn), None).await, Outcome::Allowed);
+        assert_eq!(approvals.ask(Some(handle), asking(Scope::Write, "/etc/hosts", &turn), None).await, Outcome::Denied);
+        assert_eq!(approvals.ask(Some(handle), asking(Scope::Write, "/etc/hosts.new", &turn), None).await, Outcome::Held, "another way to the same end is not asked about again in this turn");
+        assert_eq!(approvals.ask(Some(handle), asking(Scope::Pay, "deniz", &turn), None).await, Outcome::Held, "nor is anything else that would wait for the person");
+        assert_eq!(approvals.ask(Some(handle), asking(Scope::Shell, "rm x", &turn), None).await, Outcome::Allowed, "what the person already allowed in this chat still runs");
+        assert_eq!(approvals.ask(Some(handle), asking(Scope::Write, "/etc/hosts", &helper), None).await, Outcome::Denied, "another run of the same chat still asks");
+        drop((first, side));
+        let next = Run::new("profil-held", turn.clone(), CancellationToken::new());
+        assert_eq!(approvals.ask(Some(handle), asking(Scope::Write, "/etc/hosts", &turn), None).await, Outcome::Denied, "the next turn asks again");
+        assert_eq!(*asked.lock().unwrap(), ["git status", "/etc/hosts", "/etc/hosts", "/etc/hosts"]);
+        assert!(approvals.pending().is_empty());
+        drop(next);
     }
 
     #[test]

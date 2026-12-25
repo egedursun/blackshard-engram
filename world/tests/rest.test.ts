@@ -280,9 +280,9 @@ describe("the scene renders nothing per second when idle and nothing visible mov
 
   it("routes every live frame through the motion check and wakes on input, events and settings", () => {
     const main = readFileSync(join(ROOT, "src/main.ts"), "utf8");
-    expect(main).toMatch(/const moved = stillness\.step\(stage\.camera, \[\.\.\.world\.watched\(\), \.\.\.boardWatch\], \[building, items\]\)/);
-    expect(main).toMatch(/if \(!moved && loop\.idling\) \{\n\s+frameCount\(lead\?\.phase \?\? "idle", frames, false\);\n\s+loop\.next\(true, world\.due\(live\.time\(\)\) \* 1000 \+ REST_LATE\);\n\s+return;/);
-    expect(main).toMatch(/loop\.next\(!moved, world\.due\(live\.time\(\)\) \* 1000 \+ REST_LATE\)/);
+    expect(main).toMatch(/const moved = stillness\.step\(stage\.camera, \[\.\.\.world\.watched\(\), \.\.\.boardWatch\], \[building, items, screen\]\)/);
+    expect(main).toMatch(/if \(!moved && loop\.idling\) \{\n\s+frameCount\(lead\?\.phase \?\? "idle", frames, false\);\n\s+loop\.next\(true, Math\.min\(world\.due\(live\.time\(\)\) \* 1000 \+ REST_LATE, screen\.dueMs\(time\)\)\);\n\s+return;/);
+    expect(main).toMatch(/loop\.next\(!moved, Math\.min\(world\.due\(live\.time\(\)\) \* 1000 \+ REST_LATE, screen\.dueMs\(time\)\)\)/);
     for (const e of ["pointerdown", "pointermove", "wheel", "dblclick"]) expect(main).toContain(`"${e}"`);
     expect(main).toMatch(/window\.addEventListener\("keydown", wake\)/);
     expect(main).toMatch(/document\.addEventListener\(SCENE_INSET_EVENT, wake\)/);

@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 pub mod here;
+pub mod tv;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -92,6 +93,11 @@ pub enum Code {
     QuestionGone,
     AnswerRefused,
     ApprovalsUnsupported,
+    VoiceModelMissing,
+    NoVoiceClone,
+    SpeechUnsupported,
+    SpeechFailed,
+    NoSpokenText,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -227,6 +233,20 @@ fn words(code: Code) -> (&'static str, &'static str) {
             "Bu BlackShard sürümü onaya buradan cevap almayı bilmiyor. BlackShard'ı güncelle ya da onayı BlackShard'da ver.",
             "This version of BlackShard can't take an answer to an approval from here. Update BlackShard, or answer it in BlackShard.",
         ),
+        Code::VoiceModelMissing => (
+            "Cevabı sesli okumak için ses modelini BlackShard'da Ses sayfasından kur.",
+            "To hear answers read aloud, install the voice model in BlackShard on the Voice page.",
+        ),
+        Code::NoVoiceClone => (
+            "Cevabı onun sesiyle okumak için BlackShard'da Ses sayfasından bir ses klonu oluştur.",
+            "To hear answers in its own voice, create a voice clone in BlackShard on the Voice page.",
+        ),
+        Code::SpeechUnsupported => (
+            "Bu BlackShard sürümü cevabı sesli okuyamıyor. Sesli dinlemek için BlackShard'ı güncelle.",
+            "This version of BlackShard can't read answers aloud. Update BlackShard to listen.",
+        ),
+        Code::SpeechFailed => ("Cevap sesli okunamadı. Bir daha dene.", "The answer couldn't be read aloud. Try again."),
+        Code::NoSpokenText => ("Bu cevapta sesli okunacak bir metin yok.", "This answer has no text to read aloud."),
         Code::ControlRefused => (
             "BlackShard bunu şu an yapmadı. Biraz sonra yeniden dene ya da BlackShard'da bak.",
             "BlackShard didn't do this right now. Try again in a moment, or look in BlackShard.",
@@ -728,7 +748,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 86] = [
+    const ALL: [Code; 91] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -815,6 +835,11 @@ mod tests {
         Code::QuestionGone,
         Code::AnswerRefused,
         Code::ApprovalsUnsupported,
+        Code::VoiceModelMissing,
+        Code::NoVoiceClone,
+        Code::SpeechUnsupported,
+        Code::SpeechFailed,
+        Code::NoSpokenText,
     ];
 
     #[test]

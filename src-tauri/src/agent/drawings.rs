@@ -231,7 +231,7 @@ fn body(lang: Lang, alias_name: Option<&str>) -> Value {
         },
         "mappings": {
             "dynamic": "strict",
-            "_meta": { "schema_version": VERSION, "language": lang.code(), "purpose": "Drawings the digital clone made by hand after the person was cloned. Never photographs of real events." },
+            "_meta": { "schema_version": VERSION, "language": lang.code(), "purpose": "Drawings made by hand in conversations after the person's memory was put together. Never photographs of real events." },
             "properties": {
                 "drawing_id": { "type": "keyword" },
                 "title": schema::language_text(),
