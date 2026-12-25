@@ -3,6 +3,7 @@ use ts_rs::TS;
 
 pub mod books;
 pub mod calendar;
+pub mod games;
 pub mod here;
 pub mod tv;
 
