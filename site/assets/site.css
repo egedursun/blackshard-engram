@@ -427,11 +427,12 @@ button {
 
 .topbar-in {
   position: relative;
+  --nav-room: 32px;
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: var(--nav-room);
   height: 62px;
-  padding: 0 10px 0 14px;
+  padding: 0 12px;
   border-radius: 20px;
   border: 1px solid transparent;
   transition: background 0.35s var(--ease), box-shadow 0.35s var(--ease);
@@ -494,8 +495,17 @@ button {
 
 .nav {
   display: flex;
-  gap: 2px;
+  gap: 4px;
   margin: 0 auto;
+}
+
+.topbar.compact .nav {
+  position: absolute;
+  width: 0;
+  height: 0;
+  margin: 0;
+  overflow: hidden;
+  visibility: hidden;
 }
 
 .nav a {
@@ -547,6 +557,10 @@ button {
   margin-left: 0;
 }
 
+.topbar.compact .topbar-end {
+  margin-left: auto;
+}
+
 .menu-btn {
   display: none;
   place-items: center;
@@ -557,6 +571,10 @@ button {
   background: linear-gradient(rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.06)) padding-box, linear-gradient(#0e0e16, #0e0e16) padding-box, linear-gradient(155deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.1) 50%, rgba(139, 108, 255, 0.5)) border-box;
   cursor: pointer;
   transition: background 0.25s;
+}
+
+.topbar.compact .menu-btn {
+  display: grid;
 }
 
 .menu-btn[aria-expanded="true"] {
@@ -2495,16 +2513,26 @@ button {
   transition: opacity 1s var(--ease) var(--d, 0ms), filter 1s var(--ease) var(--d, 0ms), transform 0.45s var(--ease), box-shadow 0.45s var(--ease);
 }
 
+html:not(.js) .nav {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+html:not(.js) .nav::-webkit-scrollbar {
+  display: none;
+}
+
 @media (max-width: 1200px) {
-  .nav {
+  html:not(.js) .nav {
     display: none;
   }
 
-  .menu-btn {
+  html:not(.js) .menu-btn {
     display: grid;
   }
 
-  .nav + .topbar-end {
+  html:not(.js) .nav + .topbar-end {
     margin-left: auto;
   }
 }
@@ -2534,10 +2562,8 @@ button {
   }
 }
 
-@media (min-width: 1201px) {
-  .sheet {
-    display: none !important;
-  }
+.topbar:not(.compact) .sheet {
+  display: none !important;
 }
 
 @media (max-width: 900px) {
