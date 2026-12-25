@@ -101,7 +101,7 @@ export function StatusLayer() {
   const name = engram?.name?.trim() || tr("agent");
   return createPortal(
     <>
-      <div className="pointer-events-none fixed top-4 left-4 z-[5] flex flex-col items-start gap-2">
+      <div data-status-slot className="pointer-events-none fixed top-4 left-4 z-[5] flex flex-col items-start gap-2">
         <StatusCard
           name={name}
           photo={engram?.photo}
@@ -113,8 +113,12 @@ export function StatusLayer() {
           robotTitles={presence.robots.map((r) => r.title).filter((t): t is string => !!t)}
           needs={meters.length ? <Needs meters={meters} title={tr("needsTitle")} showLabel={tr("needsShow")} hideLabel={tr("needsHide")} /> : null}
         />
-        {presence.calendar && <Calendar calendar={presence.calendar} lang={lang} />}
       </div>
+      {presence.calendar && (
+        <div data-season-slot className={SEASON_SLOT}>
+          <Calendar calendar={presence.calendar} lang={lang} />
+        </div>
+      )}
       {coach.show && (
         <div className="pointer-events-none fixed bottom-4 left-4 z-[5]">
           <Coachmark
@@ -134,6 +138,8 @@ export function StatusLayer() {
   );
 }
 
+export const SEASON_SLOT = "pointer-events-none fixed top-4 right-[calc(var(--panel-w)+16px)] z-[5] flex max-w-[calc(100%-var(--panel-w)-376px)] justify-end max-[1039px]:top-auto max-[1039px]:bottom-4 max-[1039px]:max-w-[calc(100%-var(--panel-w)-32px)]";
+
 export const SEASON_KEY = { winter: "seasonWinter", spring: "seasonSpring", summer: "seasonSummer", autumn: "seasonAutumn" } as const;
 export const PART_KEY = { morning: "partMorning", noon: "partNoon", evening: "partEvening", night: "partNight" } as const;
 
@@ -142,5 +148,5 @@ export function Calendar({ calendar, lang }: { calendar: CalendarView; lang: Lan
   const seasonName = tr(SEASON_KEY[calendar.season]);
   const partName = tr(PART_KEY[calendar.part]);
   const full = tr("calendarTip", { day: dayOf(calendar.date, lang, true), time: calendar.time, season: seasonName, part: partName.toLocaleLowerCase(lang === "tr" ? "tr-TR" : "en-GB") });
-  return <SeasonChip date={calendar.date} time={calendar.time} season={calendar.season} part={calendar.part} lang={lang} seasonName={seasonName} partName={partName} full={full} />;
+  return <SeasonChip date={calendar.date} time={calendar.time} season={calendar.season} part={calendar.part} lang={lang} seasonName={seasonName} partName={partName} full={full} className="max-w-full min-w-0" />;
 }

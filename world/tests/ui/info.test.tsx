@@ -61,7 +61,8 @@ describe("info window", () => {
     expect(ROOMS).toHaveLength(rooms);
     expect(String(rooms)).toBe(INFO.en.intro.facts.rooms.value);
     expect(String(Object.keys(NEEDS).length)).toBe(INFO.en.intro.facts.needs.value);
-    expect(life).toContain(`LEISURE: [(&str, &str); ${INFO.en.intro.facts.pastimes.value}]`);
+    const count = (name: string) => Number(new RegExp(`pub const ${name}: \\[\\(&str, &str\\); (\\d+)\\]`).exec(life)?.[1] ?? NaN);
+    expect(String(count("LEISURE") + count("ASKED"))).toBe(INFO.en.intro.facts.pastimes.value);
     for (const room of ROOMS) for (const id of room.items) expect(ITEMS[id], id).toBeDefined();
   });
 

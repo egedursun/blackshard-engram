@@ -343,6 +343,10 @@ const SCHEMA_PICTURES: &str = "
 ALTER TABLE activity_log ADD COLUMN images TEXT;
 ";
 
+const SCHEMA_TV: &str = "
+ALTER TABLE life_activities ADD COLUMN shown TEXT;
+";
+
 pub const MIGRATIONS: &[Migration] = &[
     Migration { version: 1, sql: SCHEMA_V1 },
     Migration { version: 2, sql: SCHEMA_CHAT },
@@ -393,6 +397,7 @@ pub const MIGRATIONS: &[Migration] = &[
         version: 16,
         sql: SCHEMA_LOOKS,
     },
+    Migration { version: 17, sql: SCHEMA_TV },
 ];
 
 #[derive(Debug)]
