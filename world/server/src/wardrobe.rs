@@ -1053,7 +1053,12 @@ mod tests {
                 "hoodie",
                 "tank_top",
                 JACKET,
+                "jeans",
                 TROUSERS,
+                "joggers",
+                "shorts",
+                "skirt",
+                "leggings",
                 TRAINERS,
                 NO_SOCKS
             ]
@@ -1174,8 +1179,52 @@ mod tests {
                 ..Wear::default()
             },
             &mut |_| 0,
+        )
+        .unwrap();
+        assert_eq!(
+            (casual.top.unwrap().piece.as_str(), casual.bottom.unwrap().piece.as_str(), casual.outer),
+            (TSHIRT, "jeans", None)
         );
-        assert_eq!(casual, Err(Fault::NotModelled), "jeans are not drawn yet");
+        let suit = wear(
+            &male,
+            &Wear {
+                shortcut: Some("suit".into()),
+                ..Wear::default()
+            },
+            &mut |_| 0,
+        );
+        assert_eq!(suit, Err(Fault::NotModelled), "the tie is not drawn yet");
+    }
+
+    #[test]
+    fn every_bottom_goes_under_every_top_and_a_skirt_keeps_the_jacket() {
+        for body in [Physique::Male, Physique::Female] {
+            for bottom in ["jeans", TROUSERS, "joggers", "shorts", "skirt", "leggings"] {
+                let look = wear(
+                    &legacy(body),
+                    &Wear {
+                        pieces: vec![asked(bottom, Some("black"))],
+                        ..Wear::default()
+                    },
+                    &mut |_| 0,
+                )
+                .unwrap();
+                assert_eq!(look.bottom.as_ref().map(|w| w.piece.as_str()), Some(bottom));
+                assert!(look.outer.is_some() && drawable(&look), "{bottom}");
+                for top in [TSHIRT, "hoodie", "tank_top"] {
+                    let both = wear(
+                        &look,
+                        &Wear {
+                            pieces: vec![asked(top, Some("white"))],
+                            remove: vec!["outer".into()],
+                            ..Wear::default()
+                        },
+                        &mut |_| 0,
+                    );
+                    assert!(both.is_ok_and(|l| drawable(&l)), "{top} over {bottom}");
+                }
+            }
+        }
     }
 
     #[test]
@@ -1256,6 +1305,8 @@ mod tests {
             }
             let tops: std::collections::HashSet<&str> = all.iter().filter_map(|l| l.top.as_ref().map(|w| w.piece.as_str())).collect();
             assert_eq!(tops.len(), 6, "{tops:?}");
+            let bottoms: std::collections::HashSet<&str> = all.iter().filter_map(|l| l.bottom.as_ref().map(|w| w.piece.as_str())).collect();
+            assert_eq!(bottoms.len(), 6, "{bottoms:?}");
             for n in [0, 7, 99] {
                 let mut k = n;
                 let chosen = choose_for(&today, &mut |len| {
@@ -1279,7 +1330,7 @@ mod tests {
         assert!(pieces.contains(&"hoodie") && pieces.contains(&JACKET) && !pieces.contains(&"dress"));
         assert_eq!(
             schema["properties"]["shortcut"]["enum"],
-            json!(["shirt_trousers"]),
+            json!(["tshirt_jeans", "hoodie_joggers", "shirt_trousers", "pyjamas", "tank_shorts"]),
             "only a shortcut whose pieces are all drawn"
         );
         let ok = asked_wear(&json!({ "pieces": [{ "piece": "shirt", "colour": "white" }], "remove": ["outer"] })).unwrap();

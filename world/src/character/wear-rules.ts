@@ -19,6 +19,19 @@ export const TOPS: Record<string, TopCut> = {
   tank_top: { sleeve: "none", collar: "scoop", band: "hem", cuff: "none", placket: false, pocket: "none", strings: false, rough: 0.9 },
 };
 
+export type Leg = "full" | "tight" | "short" | "skirt";
+
+export type BottomCut = { leg: Leg; hem: "none" | "roll" | "rib"; stripe: boolean; seam: boolean; pockets: boolean; belt: boolean; crease: boolean; cord: boolean; ankle: boolean; rough: number };
+
+export const BOTTOMS: Record<string, BottomCut> = {
+  trousers: { leg: "full", hem: "none", stripe: false, seam: false, pockets: false, belt: true, crease: true, cord: false, ankle: false, rough: 0.86 },
+  jeans: { leg: "full", hem: "roll", stripe: false, seam: true, pockets: true, belt: true, crease: false, cord: false, ankle: false, rough: 0.93 },
+  joggers: { leg: "full", hem: "rib", stripe: true, seam: false, pockets: false, belt: false, crease: false, cord: true, ankle: false, rough: 0.96 },
+  shorts: { leg: "short", hem: "roll", stripe: false, seam: true, pockets: true, belt: true, crease: false, cord: false, ankle: false, rough: 0.9 },
+  skirt: { leg: "skirt", hem: "none", stripe: false, seam: false, pockets: false, belt: false, crease: false, cord: false, ankle: false, rough: 0.86 },
+  leggings: { leg: "tight", hem: "none", stripe: false, seam: false, pockets: false, belt: false, crease: false, cord: false, ankle: true, rough: 0.55 },
+};
+
 export const CUT = {
   bare: 0.008,
   short: 0.46,
@@ -49,4 +62,19 @@ export const CUT = {
     hem: { low: 0.04, band: 0.014 },
     cuff: { h: 0.03, narrow: 0.004, drop: 0.006 },
   },
+  shorts: 0.5,
+  skirt: { len: 0.66, out: 0.004, ahead: 0.004, band: 0.014, fill: { h: 0.12, top: 0.02, lap: 0.01 } },
+  roll: { h: 0.036, grow: 0.012, light: 320 },
+  ribHem: { h: 0.046, grow: 0.002 },
+  stripe: { w: 0.022, d: 0.002 },
+  seam: { w: 0.006, d: 0.0015 },
+  stitch: "#c9974b",
+  backPocket: { w: 0.066, h: 0.046, d: 0.003, x: 0.5, y: 0.027, edge: 0.005 },
+  frontPocket: { w: 0.006, h: 0.075, d: 0.002, x: 0.3, tilt: 0.6 },
+  belt: { h: 0.018, grow: 0.004, below: 0.002, buckle: { w: 0.03, h: 0.024, d: 0.006 }, loop: { w: 0.01, h: 0.026, d: 0.006, xs: [0.32, 0.8] }, leather: "#3b2a20", metal: "#c8c2b4" },
+  crease: { w: 0.004, d: 0.0015 },
+  cord: { w: 0.008, h: 0.07, d: 0.005, x: 0.03, tip: 0.014 },
+  ankle: 0.06,
+  flare: { h: 0.05, out: 0.012, back: 0.016 },
+  tight: 0.008,
 };

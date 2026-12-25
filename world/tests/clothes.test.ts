@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { BODIES, BUILDS, OUTFITS, SERVED, lookFor, outfitOf, type BodyType, type Build } from "../src/character/outfit";
 import { JOINTS, buildRig } from "../src/character/rig";
-import { TOPS } from "../src/character/wear-rules";
+import { BOTTOMS, TOPS } from "../src/character/wear-rules";
 import type { Look, Worn } from "../src/protocol";
 
 const worn = (piece: string, colour: string): Worn => ({ piece, colour, pattern: "plain", tone: null });
@@ -101,5 +101,52 @@ describe("tops", () => {
       const skins = merged.root.children.filter((o) => (o as THREE.SkinnedMesh).isSkinnedMesh);
       expect(skins.length).toBeLessThan(24);
     }
+  });
+});
+
+describe("bottoms", () => {
+  const legs = (bottom: string, body: BodyType = "female", build: Build = "medium") => rigOf(body, { top: worn("tshirt", "white"), outer: null, bottom: worn(bottom, "blue") }, build);
+
+  it("covers the legs as each bottom is cut: full, tight, short or a skirt with bare legs below", () => {
+    for (const body of BODIES) {
+      const skin = OUTFITS[body].skin.color;
+      for (const [piece, cut] of Object.entries(BOTTOMS)) {
+        const r = legs(piece, body);
+        const shins = named(r.root, "body.shin", "shin.L").map(hex);
+        expect(shins.includes(skin), `${body} ${piece}`).toBe(cut.leg === "short" || cut.leg === "skirt" || cut.ankle);
+        expect(shins.includes("#3a63b8"), `${body} ${piece}`).toBe(cut.leg === "full" || cut.leg === "tight");
+        expect(hex(named(r.root, "body.hips")[0])).toBe("#3a63b8");
+      }
+    }
+  });
+
+  it("gives each bottom its own details", () => {
+    const count = (piece: string, name: string) => named(legs(piece).root, name).length;
+    expect(count("jeans", "body.bottom.seam")).toBe(4);
+    expect(count("jeans", "body.bottom.pocket")).toBe(6);
+    expect(count("trousers", "body.bottom.crease")).toBe(4);
+    expect(count("trousers", "body.bottom.belt")).toBeGreaterThan(5);
+    expect(count("joggers", "body.bottom.stripe")).toBe(4);
+    expect(count("joggers", "body.bottom.cord")).toBe(4);
+    expect(count("skirt", "body.bottom.fill")).toBe(1);
+    expect(count("leggings", "body.bottom.belt")).toBe(0);
+  });
+
+  it("keeps the skirt's front flush with the thigh, so hands in the lap stay where they were", () => {
+    for (const body of BODIES) {
+      const plain = buildRig(lookFor(body));
+      const thigh = named(plain.root, "body.thigh", "thigh.R")[0];
+      const front = thigh.position.z + size(thigh).z / 2;
+      for (const m of named(legs("skirt", body).root, "body.thigh", "thigh.R")) expect(m.position.z + size(m).z / 2).toBeLessThanOrEqual(front + 0.0011);
+    }
+  });
+
+  it("fits every bottom to every build", () => {
+    for (const body of BODIES)
+      for (const build of BUILDS)
+        for (const piece of Object.keys(BOTTOMS)) {
+          const r = legs(piece, body, build);
+          expect(named(r.root, "body.thigh", "thigh.L").length, `${body} ${build} ${piece}`).toBeGreaterThan(0);
+        }
   });
 });

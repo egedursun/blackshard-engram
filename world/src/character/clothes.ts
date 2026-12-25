@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Dress, Garment } from "./outfit";
 import { softBox } from "./rig";
-import { CUT, TOPS, type TopCut } from "./wear-rules";
+import { BOTTOMS, CUT, TOPS, type BottomCut, type TopCut } from "./wear-rules";
 
 type Box = { m: THREE.Mesh; x: number; y: number; z: number; w: number; h: number; d: number };
 
@@ -12,7 +12,7 @@ export type Tailor = {
   materials: THREE.MeshStandardMaterial[];
 };
 
-type Cloth = { main: THREE.Material; light: THREE.Material; deep: THREE.Material; pop: THREE.Material; stripe: THREE.Material };
+type Cloth = { main: THREE.Material; light: THREE.Material; deep: THREE.Material; pop: THREE.Material; stripe: THREE.Material; stitch: THREE.Material; roll: THREE.Material };
 
 const SIDES = ["L", "R"] as const;
 
@@ -64,8 +64,10 @@ function clothOf(t: Tailor, g: Garment, rough: number): Cloth {
   t.materials.push(main, light, deep);
   const bright = new THREE.Color(g.color).getHSL({ h: 0, s: 0, l: 0 }).l > CUT.contrast;
   const white = t.mat(`#${new THREE.Color(g.color).lerp(new THREE.Color(1, 1, 1), CUT.white / 1000).getHexString()}`, rough);
-  t.materials.push(white);
-  return { main, light, deep, pop: bright ? deep : light, stripe: bright ? deep : white };
+  const stitch = t.mat(CUT.stitch, rough);
+  const roll = t.mat(`#${new THREE.Color(g.color).lerp(new THREE.Color(1, 1, 1), CUT.roll.light / 1000).getHexString()}`, rough);
+  t.materials.push(white, stitch, roll);
+  return { main, light, deep, pop: bright ? deep : light, stripe: bright ? deep : white, stitch, roll: bright ? deep : roll };
 }
 
 function skinOf(t: Tailor): { skin: THREE.Material; shade: THREE.Material } {
@@ -361,9 +363,164 @@ function layerUnder(t: Tailor, g: Garment, jacket: Garment): void {
   blazer(t, cut, g, jacket);
 }
 
+function bareLeg(t: Tailor, side: "L" | "R", from: number | null): void {
+  const { skin } = skinOf(t);
+  const th = t.joints[`thigh.${side}`];
+  const sh = t.joints[`shin.${side}`];
+  const T = one(th, "body.thigh");
+  const K = one(sh, "body.knee");
+  const S = one(sh, "body.shin");
+  if (K) shrunk(K, CUT.bare, skin);
+  if (S) shrunk(S, CUT.bare, skin);
+  if (!T || from === null) return;
+  const top = T.y + T.h / 2;
+  const r = bevelOf(T);
+  const rest = T.h - from + r;
+  T.m.geometry = softBox(T.w - CUT.bare, rest, T.d - CUT.bare, Math.min(r, (T.w - CUT.bare) / 2 - 1e-3));
+  T.m.position.y = top - T.h + rest / 2;
+  T.m.material = skin;
+}
+
+function hemBand(parent: THREE.Object3D, b: Box, at: number, h: number, grow: number, mat: THREE.Material, name: string): void {
+  put(parent, b.w + grow, h, b.d + grow, mat, b.x, at + h / 2, b.z, name, 0.005);
+}
+
+function sideLine(parent: THREE.Object3D, b: Box, sx: number, w: number, d: number, mat: THREE.Material, name: string, y0: number, y1: number): void {
+  put(parent, d, y1 - y0, w, mat, b.x + sx * (b.w / 2 + d / 2 - 0.0005), (y0 + y1) / 2, b.z, name, Math.min(d, w) / 2 - 1e-4, false);
+}
+
+function waistband(t: Tailor, cut: BottomCut, c: Cloth, hips: Box): void {
+  const hipsJ = t.joints.hips;
+  const band = one(hipsJ, "body.jacket.band");
+  const hemBox = one(hipsJ, "body.jacket.hem");
+  const below = band ? band.y - band.h / 2 : hemBox ? hemBox.y - hemBox.h / 2 : hips.y + hips.h / 2;
+  const front = hips.z + hips.d / 2;
+  if (cut.belt) {
+    const B = CUT.belt;
+    const y = below - B.below - B.h / 2;
+    const leather = t.mat(B.leather, 0.5);
+    const metal = t.mat(B.metal, 0.35);
+    t.materials.push(leather, metal);
+    put(hipsJ, hips.w + B.grow, B.h, hips.d + B.grow, leather, 0, y, hips.z, "body.bottom.belt", 0.004);
+    put(hipsJ, B.buckle.w, B.buckle.h, B.buckle.d, metal, 0, y, front + B.grow / 2 + B.buckle.d / 2 - 0.002, "body.bottom.belt", 0.003);
+    for (const fx of B.loop.xs) for (const sx of [-1, 1]) {
+      put(hipsJ, B.loop.w, B.loop.h, B.loop.d, c.main, sx * fx * (hips.w / 2), y, front + B.grow / 2 + B.loop.d / 2 - 0.003, "body.bottom.belt", 0.002, false);
+      put(hipsJ, B.loop.w, B.loop.h, B.loop.d, c.main, sx * fx * (hips.w / 2), y, hips.z - hips.d / 2 - B.grow / 2 - B.loop.d / 2 + 0.003, "body.bottom.belt", 0.002, false);
+    }
+  }
+  if (cut.cord) {
+    const K = CUT.cord;
+    for (const sx of [-1, 1]) {
+      put(hipsJ, K.w, K.h, K.d, c.stripe, sx * K.x, below - K.h / 2 + 0.006, face(front, K.d, 0.002), "body.bottom.cord", 0.002, false);
+      put(hipsJ, K.w + 0.003, K.tip, K.d + 0.003, c.deep, sx * K.x, below - K.h + 0.006, face(front, K.d + 0.003, 0.0035), "body.bottom.cord", 0.002, false);
+    }
+  }
+  if (cut.pockets) {
+    const F = CUT.frontPocket;
+    for (const sx of [-1, 1]) {
+      const m = put(hipsJ, F.w, F.h, F.d, cut.seam ? c.stitch : c.deep, sx * (hips.w / 2) * (1 - F.x), below - F.h / 2, face(front, F.d, 0.0008), "body.bottom.pocket", 0.001, false);
+      m.rotation.z = -sx * F.tilt;
+    }
+  }
+}
+
+function wearBottom(t: Tailor, g: Garment): void {
+  const cut: BottomCut | undefined = BOTTOMS[g.piece];
+  if (!cut) return;
+  const c = clothOf(t, g, cut.rough);
+  const hips = one(t.joints.hips, "body.hips");
+  if (hips) hips.m.material = c.main;
+  const back = hips ? hips.z - hips.d / 2 : 0;
+  if (hips && cut.pockets) {
+    const P = CUT.backPocket;
+    for (const sx of [-1, 1]) {
+      const x = sx * (hips.w / 2) * P.x;
+      const y = hips.y - hips.h / 2 + P.y;
+      put(t.joints.hips, P.w + P.edge, P.h + P.edge, P.d, cut.seam ? c.stitch : c.deep, x, y, back - 0.0005 + P.d / 2, "body.bottom.pocket", 0.002, false);
+      put(t.joints.hips, P.w, P.h, P.d, c.deep, x, y, back - 0.001 + P.d / 2, "body.bottom.pocket", 0.002, false);
+    }
+  }
+  if (hips) waistband(t, cut, c, hips);
+  for (const side of SIDES) {
+    const sx = side === "L" ? 1 : -1;
+    const th = t.joints[`thigh.${side}`];
+    const sh = t.joints[`shin.${side}`];
+    const T = one(th, "body.thigh");
+    const K = one(sh, "body.knee");
+    const S = one(sh, "body.shin");
+    if (!T || !S) continue;
+    const top = T.y + T.h / 2;
+    if (cut.leg === "short") {
+      const len = T.h * CUT.shorts;
+      bareLeg(t, side, len - bevelOf(T));
+      put(th, T.w, len, T.d, c.main, T.x, top - len / 2, T.z, "body.thigh", bevelOf(T));
+      hemBand(th, T, top - len, CUT.roll.h, CUT.roll.grow / 2, c.roll, "body.thigh");
+      if (cut.seam) sideLine(th, T, sx, CUT.seam.w, CUT.seam.d, c.stitch, "body.bottom.seam", top - len + CUT.roll.h, top - 0.01);
+      continue;
+    }
+    if (cut.leg === "skirt") {
+      const K2 = CUT.skirt;
+      const len = T.h * K2.len;
+      bareLeg(t, side, len - bevelOf(T));
+      const w = T.w + K2.out;
+      const d = T.d + K2.ahead;
+      const x = T.x + (sx * K2.out) / 2;
+      const front = T.z + T.d / 2;
+      put(th, w, len, d, c.main, x, top - len / 2, front - d / 2, "body.thigh", 0.012);
+      const Fl = CUT.flare;
+      const fd = d + Fl.back;
+      put(th, w + Fl.out, Fl.h, fd, c.main, x + (sx * Fl.out) / 2, top - len + Fl.h / 2, front - fd / 2, "body.thigh", 0.01);
+      put(th, w + Fl.out + 0.002, K2.band, fd + 0.002, c.deep, x + (sx * Fl.out) / 2, top - len + K2.band / 2, front + 0.001 - (fd + 0.002) / 2, "body.thigh", 0.004, false);
+      if (side === "L" && hips) {
+        const F = K2.fill;
+        const gap = 2 * Math.abs(T.x + th.position.x) - T.w + 2 * F.lap;
+        put(t.joints.hips, Math.max(gap, 0.01), F.h, d, c.main, 0, th.position.y + F.top - F.h / 2, T.z + T.d / 2 - d / 2, "body.bottom.fill", 0.006);
+      }
+      continue;
+    }
+    if (cut.leg === "tight") {
+      shrunk(T, CUT.tight, c.main);
+      if (K) shrunk(K, CUT.tight, c.main);
+      shrunk(S, CUT.tight, c.main);
+      if (cut.ankle) {
+        const { skin } = skinOf(t);
+        const sTop = S.y + S.h / 2;
+        const len = S.h - CUT.ankle;
+        S.m.geometry = softBox(S.w - CUT.tight, len, S.d - CUT.tight, Math.min(bevelOf(S), (S.w - CUT.tight) / 2 - 1e-3));
+        S.m.position.y = sTop - len / 2;
+        const a = CUT.ankle + 0.01;
+        put(sh, S.w - CUT.bare - CUT.tight, a, S.d - CUT.bare - CUT.tight, skin, S.x, sTop - S.h + a / 2, S.z, "body.shin", 0.01);
+      }
+      continue;
+    }
+    T.m.material = c.main;
+    if (K) K.m.material = c.main;
+    S.m.material = c.main;
+    const low = S.y - S.h / 2;
+    if (cut.hem === "roll") hemBand(sh, S, low, CUT.roll.h, CUT.roll.grow, c.roll, "body.shin");
+    if (cut.hem === "rib") hemBand(sh, S, low, CUT.ribHem.h, CUT.ribHem.grow, c.deep, "body.shin");
+    if (cut.stripe) {
+      const L = CUT.stripe;
+      sideLine(th, T, sx, L.w, L.d, c.stripe, "body.bottom.stripe", T.y - T.h / 2 + 0.01, top - 0.01);
+      sideLine(sh, S, sx, L.w, L.d, c.stripe, "body.bottom.stripe", low + (cut.hem === "rib" ? CUT.ribHem.h : 0.01), S.y + S.h / 2 - 0.01);
+    }
+    if (cut.crease) {
+      const L = CUT.crease;
+      put(th, L.w, T.h - 0.03, L.d, c.light, T.x, T.y, face(T.z + T.d / 2, L.d, 0.0006), "body.bottom.crease", 0.0005, false);
+      put(sh, L.w, S.h - 0.02, L.d, c.light, S.x, S.y, face(S.z + S.d / 2, L.d, 0.0006), "body.bottom.crease", 0.0005, false);
+    }
+    if (cut.seam) {
+      const L = CUT.seam;
+      sideLine(th, T, sx, L.w, L.d, c.stitch, "body.bottom.seam", T.y - T.h / 2 + 0.01, top - 0.01);
+      sideLine(sh, S, sx, L.w, L.d, c.stitch, "body.bottom.seam", low + CUT.roll.h, S.y + S.h / 2 - 0.01);
+    }
+  }
+}
+
 export function clothe(t: Tailor): void {
   const D = t.dress;
   if (D.one) return;
   if (D.top && !D.outer) wearTop(t, D.top);
   else if (D.top && D.outer) layerUnder(t, D.top, D.outer);
+  if (D.bottom) wearBottom(t, D.bottom);
 }
