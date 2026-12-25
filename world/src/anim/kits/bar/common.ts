@@ -23,7 +23,7 @@ export const BAR_MOVE = {
   back: 1.4,
   clear: 0.55,
   aside: 0.46,
-  rest: { z: -0.27, lift: 0.004 },
+  rest: { z: -0.285, lift: 0.004, hand: 0.075 },
   loopMarks: [0, 1.4, 2.4, 3.7, 4.7, 6.4],
   shelfGap: 0.34,
   slots: 3,
@@ -31,10 +31,13 @@ export const BAR_MOVE = {
   elbowL: [1, -0.6, 0.1] as Vec3,
   feet: { fwd: 0.18, spread: 0.11, floor: 0.3 },
   carry: { side: 0.2, up: 1.04, out: 0.3 },
-  lean: 0.3,
+  lean: 0.34,
   cutSettle: 0.3,
-  swivel: Math.PI / 6,
+  swivel: Math.PI / 4,
   swivelAt: 0.7,
+  shoulder: { side: 0.16, ahead: 0.06 },
+  settle: 0.66,
+  reachLean: 0.14,
 };
 
 export const BAR_LIPS: Record<GlassKind, Aim> = {
@@ -157,13 +160,14 @@ export function geoOf(s: Spot): BarGeo {
   const front = alt.look;
   const seat: Seat = { x: alt.pose.x, y: alt.pose.y, heading: toCam(front, BAR_MOVE.swivel), height: BAR.stool.seat, feet: BAR_MOVE.feet.fwd };
   const sl = localOf(s, pt(seat.x, seat.y));
-  const ahead = localOf(s, pt(seat.x + Math.sin(seat.heading), seat.y + Math.cos(seat.heading)));
-  const dz = ahead.z - sl.z;
-  const reach = Math.abs(dz) > 1e-3 ? (BAR_MOVE.rest.z - sl.z) / dz : 0;
+  const right = rightOf(seat.heading);
+  const fwd = forwardOf(seat.heading);
+  const R = BAR_MOVE.shoulder;
+  const shoulder = localOf(s, pt(seat.x + right.x * R.side + fwd.x * R.ahead, seat.y + right.y * R.side + fwd.y * R.ahead));
   const half = s.place.w / 2;
   const endX = sl.x > 0 ? half + BAR_MOVE.clear : -half - BAR_MOVE.clear;
   const aside = worldOf(s, sl.x + Math.sign(endX - sl.x) * BAR_MOVE.aside, sl.z);
-  const guest = s.model(sl.x + (ahead.x - sl.x) * reach, H + BAR_MOVE.rest.lift, BAR_MOVE.rest.z);
+  const guest = s.model(shoulder.x, H + BAR_MOVE.rest.lift, BAR_MOVE.rest.z);
   const path = [s.stand, worldOf(s, endX, st.z), worldOf(s, endX, sl.z), aside];
   const g: BarGeo = { s, H, station, under, counter, slot, seat, front, aside, guest, path, shelf };
   geoCache.set(s.id, g);

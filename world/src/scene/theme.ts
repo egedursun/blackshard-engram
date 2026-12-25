@@ -322,7 +322,7 @@ export const TONES = {
     base: "#2b2420",
     leather: "#6e3b25",
     leatherDeep: "#4c2617",
-    marble: "#ccb594",
+    marble: "#c7aa84",
     mirror: "#2a3640",
     sheen: ["#4a5b68", "#5d7180", "#7890a0", "#a9bccb"],
     ghost: "#d9a86a",

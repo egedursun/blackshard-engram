@@ -9,6 +9,10 @@ import { GLASS } from "../../src/fx/props/bar";
 import { barCounter, barShelf, barStool, shelfSlots, BAR } from "../../src/items/bar";
 import { DRINKS, GLASSES, RITUALS, type Drink } from "../../src/items/drinks";
 import type { FxState } from "../../src/anim/kits/types";
+import { CAMERA_HEADING } from "../../src/anim/kits/kit";
+import { BAR_MOVE } from "../../src/anim/kits/bar/common";
+import { SIP_WINDOW } from "../../src/anim/kits/bar/moves";
+import { spot } from "../../src/anim/spots";
 
 function meshes(o: THREE.Object3D, name: string): THREE.Mesh[] {
   const out: THREE.Mesh[] = [];
@@ -136,5 +140,21 @@ describe("the bar's items", () => {
     const stool = barStool({ w: 0.44, d: 0.44, glass: false, variant: 0 });
     const seat = new THREE.Box3().setFromObject(stool);
     expect(seat.max.y).toBeCloseTo(BAR.stool.seat + 0.006, 2);
+  });
+});
+
+describe("the seated engram swivels toward the camera to drink", () => {
+  const gap = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+  it("turns its stool by the swivel from facing the counter on every drink, so the glass at the lips reads in profile from the default camera (the face-contact suite holds the sip on both bodies in this pose)", () => {
+    const s = spot("bar_counter_1");
+    const ctx = { move: "", copy: 0, spot: s, stops: [], origin: { x: 0, y: 0, heading: 0 }, robot: false };
+    const counter = s.alt!.look;
+    expect(gap(counter, CAMERA_HEADING)).toBeGreaterThan(Math.PI / 2);
+    for (const m of BAR_KITS[0].moves)
+      for (const t of [SIP_WINDOW[0], (SIP_WINDOW[0] + SIP_WINDOW[1]) / 2, SIP_WINDOW[1], 0.2, m.loop - 0.2]) {
+        const f = m.frame({ ...ctx, move: m.id }, "loop", t, { cycle: 0, cut: false, from: null, stopped: null });
+        expect(gap(f.heading, counter), `${m.id} at ${t}`).toBeCloseTo(BAR_MOVE.swivel, 6);
+        expect(gap(f.heading, CAMERA_HEADING), `${m.id} at ${t}`).toBeLessThanOrEqual(Math.PI / 2 + 1e-6);
+      }
   });
 });

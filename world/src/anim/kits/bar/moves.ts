@@ -81,8 +81,12 @@ function carryPoint(f: Frame): Vec3 {
   return near(f, C.side, C.out, C.up);
 }
 
-function restAt(g: BarGeo, d: Drink): Vec3 {
+function putAt(g: BarGeo, d: Drink): Vec3 {
   return [g.guest[0], g.guest[1] + glassGrip(d.glass).grip[1], g.guest[2]];
+}
+
+function restAt(g: BarGeo, d: Drink): Vec3 {
+  return [g.guest[0], g.guest[1] + Math.max(glassGrip(d.glass).grip[1], BAR_MOVE.rest.hand), g.guest[2]];
 }
 
 export function onStool(g: BarGeo, t: number, turn = 1): Frame {
@@ -156,7 +160,7 @@ function serveFrame(g: BarGeo, d: Drink, prep: number, beats: Beat[], t: number)
   }
   const k = clamp01((lt - M.pick - M.walk) / M.mount);
   const f = mounted(g, t, Math.min(1, k / 0.7));
-  const p = mix(carryPoint(f), restAt(g, d), (k - 0.55) / 0.45);
+  const p = mix(carryPoint(f), restAt(g, d), (k - M.settle) / (1 - M.settle));
   reachTo(f, "R", p, 1, { elbow: M.elbowR });
   f.held = [inHandHeld(f, d, glassHold(f, d, p))];
   return k >= 1 ? blend(f, sipping(g, d, 0), 1) : f;
@@ -174,12 +178,11 @@ function exitFrame(g: BarGeo, d: Drink, prep: number, beats: Beat[], t: number, 
     if (!sitting) return settle(from, stand({ x: from.x, y: from.y }, from.heading, t), k);
     const base = dismounted(g, t, k);
     const f = k < M.cutSettle ? blend(from, base, smooth(k / M.cutSettle)) : base;
+    nudge(f.body, "spine", M.reachLean * Math.sin(Math.PI * clamp01(k / 0.8)));
     const h = from.hands.R;
     if (h && h.w > 1e-3) {
       const a: Vec3 = [h.p[0], h.p[1] + (from.rootY ?? 0), h.p[2]];
-      const bh = base.hands.R;
-      const b: Vec3 = bh ? [bh.p[0], bh.p[1] + (base.rootY ?? 0), bh.p[2]] : restHand(base, "R");
-      reachTo(f, "R", mix(a, b, k), 1 - smooth(clamp01((k - 0.8) / 0.2)), { elbow: mix(h.elbow ?? M.elbowR, bh?.elbow ?? M.elbowR, k) });
+      reachTo(f, "R", mix(a, putAt(g, d), k / 0.7), 1 - smooth(clamp01((k - 0.7) / 0.3)), { elbow: h.elbow ?? M.elbowR });
     }
     f.held = from.held.map((x) => ({ ...x, opacity: x.opacity * (1 - smooth(k)) }));
     return f;
@@ -188,9 +191,10 @@ function exitFrame(g: BarGeo, d: Drink, prep: number, beats: Beat[], t: number, 
   if (t < M.place) {
     const k = t / M.place;
     const base = blend(info.from ?? sipping(g, d, 0), onStool(g, t), smooth(Math.min(1, k * 2)));
+    nudge(base.body, "spine", M.reachLean * Math.sin(Math.PI * clamp01(k / 0.9)));
     const from = info.from?.hands.R ? ([info.from.hands.R.p[0], info.from.hands.R.p[1] + (info.from.rootY ?? 0), info.from.hands.R.p[2]] as Vec3) : restAt(g, d);
     const lapHand = onStool(g, t).hands.R!;
-    const p = k < 0.7 ? mix(from, restAt(g, d), k / 0.6) : mix(restAt(g, d), lapHand.p, (k - 0.7) / 0.3);
+    const p = k < 0.7 ? mix(from, putAt(g, d), k / 0.6) : mix(putAt(g, d), lapHand.p, (k - 0.7) / 0.3);
     const e = clamp01((k - 0.7) / 0.3);
     reachTo(base, "R", p, 1, { elbow: mix(M.elbowR, lapHand.elbow ?? M.elbowR, e), wrist: mix([0, 0, 0], lapHand.wrist ?? [0, 0, 0], e) });
     base.held = [k < 0.7 ? inHandHeld(base, d, glassHold(base, d, p)) : glassDown];
