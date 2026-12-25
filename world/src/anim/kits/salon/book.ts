@@ -9,7 +9,7 @@ export const BOOK = {
   half: 0.1,
   shut: 0.02,
   arc: 0.08,
-  tilt: 0.75,
+  tilt: -0.9,
   open: 0.12,
   grow: { up: 0.35, out: 0.55 },
   page: { lift: 0.006, from: 0.12, start: 0.12, back: 0.08, settle: 0.05, home: 0.15, share: 0.6 },
@@ -28,7 +28,7 @@ export function lookIn(ctx: Ctx): BookLook {
 
 export function kindsIn(ctx: Ctx): Kinds {
   const g = ctx.book?.genre;
-  return { book: bookKind("book", g), half: bookKind("book_half", g), page: bookKind("page", g) };
+  return { book: bookKind("book", g), half: bookKind("book_half", g), page: bookKind("book_page", g) };
 }
 
 export function scaleOf(look: BookLook): number {
