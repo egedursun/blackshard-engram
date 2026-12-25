@@ -198,6 +198,13 @@ pub(crate) struct Out {
     life: Vec<life::LifeWrite>,
 }
 
+pub(crate) fn woke_at(due: Option<i64>, now: i64, slack: i64) -> i64 {
+    match due {
+        Some(at) if at <= now && now - at <= slack => at,
+        _ => now,
+    }
+}
+
 enum Next {
     Done,
     Wait(Arc<Notify>),
@@ -1293,16 +1300,18 @@ impl App {
     }
 
     async fn drive(self: Arc<Self>, world: i64, aid: String) {
+        let mut due: Option<i64> = None;
         loop {
             let hold = self.holding(world);
-            let next = self.with_stage(world, |st, out| st.advance(&aid, now_ms(), hold, out));
+            let now = woke_at(due.take(), now_ms(), self.rules.body_wake_slack_ms);
+            let next = self.with_stage(world, |st, out| st.advance(&aid, now, hold, out));
             match next {
                 Next::Done => break,
                 Next::Wait(wake) => wake.notified().await,
                 Next::Sleep(at, wake) => {
                     let left = (at - now_ms()).max(0) as u64;
                     tokio::select! {
-                        _ = tokio::time::sleep(Duration::from_millis(left)) => {}
+                        _ = tokio::time::sleep(Duration::from_millis(left)) => due = Some(at),
                         _ = wake.notified() => {}
                     }
                 }
