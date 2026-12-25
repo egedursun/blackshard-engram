@@ -8,6 +8,7 @@ import { COUNTER_H, SHELF_LOW, TABLE_H } from "../../../items/salon";
 import type { Placement } from "../../../items/spec";
 import { forwardOf, type Point } from "../../../layout";
 import { blend, dirToWorld, type Frame } from "../../frame";
+import { bodyRot, inHand, mixHold, toFace, type Aim, type Grip } from "../../face";
 import { fk, jointPoint } from "../../ik";
 import { copiesOf, walkRoute } from "../../spots";
 import { add3, body, bump, easedWalk, held, lerp3, pathOf, walkSeconds, type Seat } from "../kit";
@@ -51,6 +52,10 @@ export const EAT = {
   sideBack: 0,
   rim: 0.13,
   pinch: 0.03,
+  bite: [0.2, 1.9, 0.4] as [number, number, number],
+  hold: { tip: [0, SALON_PROPS.fork.bite.y, SALON_PROPS.fork.bite.z], axis: [0, 0, 1], up: [0, 1, 0], grip: [0, -0.02, 0] } as Grip,
+  rest: [-0.4, -0.6, 0] as Vec3,
+  mouth: { point: "mouth", axis: [0.3, 0.15, -1], up: [0, 1, 0], shift: [0, 0, -0.005] } as Aim,
 };
 
 export const READ_BLEND = 0.25;
@@ -155,16 +160,17 @@ function walkStage(t: number): Frame {
 
 function eatWork(f: Frame, t: number, plan: ChairPlan): Frame {
   const plate = tablePlate(plan);
-  const bite = bump(t, 0.2, 1.9, 0.4);
+  const bite = bump(t, ...EAT.bite);
   const scoop = bump(t, 0.05, 0.5, 0.1);
   const m = mouth(f, 0.04);
   const near = add3(plate, [0, 0.07 - 0.03 * scoop, 0]);
-  const p = lerp3(add3(near, dirToWorld(f.heading, [EAT.fork.side, 0, -0.05])), add3(m, [0, -0.03, 0]), bite);
-  f.hands.R = grip(p, { elbow: [-0.8, -1, -0.2], wrist: [-0.3, 0, 0.3] });
   f.hands.L = grip(add3(plate, dirToWorld(f.heading, [0.2, 0.07, -0.12])), { w: 0.8, elbow: [0.8, -1, -0.3], wrist: [-0.5, 0, -0.3] });
   f.body.joints.head[0] += 0.12 * (1 - bite) - 0.04 * Math.sin(t * 12) * bump(t, 1.9, 3.0);
-  f.held = [held("meal", null, 1, { at: plate }), held("fork", null, 1, { at: add3(p, [0, 0.02, 0]), rot: [-0.4 - 0.6 * bite, -0.6, 0] })];
   f.look = { p: bite > 0.5 ? m : plate, w: 0.6 };
+  const rest = inHand(EAT.hold, add3(near, dirToWorld(f.heading, [EAT.fork.side, 0, -0.05])), f.heading, EAT.rest);
+  const h = bite > 0 ? mixHold(rest, toFace(f, EAT.hold, EAT.mouth), bite) : rest;
+  f.hands.R = grip(h.grip, { elbow: [-0.8, -1, -0.2], wrist: [-0.3, 0, 0.3] });
+  f.held = [held("meal", null, 1, { at: plate }), held("fork", null, 1, { at: h.at, rot: bodyRot(h, f.heading) })];
   return f;
 }
 

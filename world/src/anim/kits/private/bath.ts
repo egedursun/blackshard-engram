@@ -6,6 +6,8 @@ import { BRAND, TONES } from "../../../scene/theme";
 import { ISO } from "../../../scene/camera";
 import { text } from "../../../fx/glyph";
 import { blend, type Frame, type Held } from "../../frame";
+import { bodyRot, inHand, mixHold, toFace, type Aim, type Grip, type Hold, type Lean } from "../../face";
+import { TOOTHBRUSH } from "../../../fx/props/private";
 import { ANKLE } from "../../ik";
 import { headingOf } from "../../path";
 import { crouchBody, nudge } from "../../stance";
@@ -60,13 +62,20 @@ export const BRUSH = {
   close: 0.18,
   lean: 0.32,
   rinse: 1.1,
+  face: 1,
   enterMarks: [0, 0.14, 0.32, 0.46, 0.62, 0.74, 1],
   loopMarks: [0, 2.3, 2.8, 3.4, 3.9, 4.4],
   exitMarks: [0, 0.3, 0.5, 1],
-  mouth: { up: 1.5, ahead: 0.11, side: -0.08 },
   rest: { side: 0.21, ahead: 0.1, up: 0.9 },
   ready: { side: 0.05, ahead: 0.34, up: 1.1 },
+  basin: { side: 0.2, ahead: 0.28, up: 1.02 },
+  mirror: { ahead: 1.0, up: 1.65, w: 0.6 },
   lift: 0.18,
+  hold: { tip: [0, TOOTHBRUSH.head.y, TOOTHBRUSH.head.z + TOOTHBRUSH.head.d / 2], axis: [0, 0, 1], up: [0, 1, 0], grip: [0, 0, 0] } as Grip,
+  aim: { point: "mouth", axis: [0.3, 0.12, -1], up: [0, 1, 0] } as Aim,
+  inset: 0.006,
+  carry: [0.4, 0, 0] as Vec3,
+  scrub: { side: 0.015, up: 0.004, rate: 34, ramp: 0.3 },
 };
 
 function brushGeo(ctx: Ctx) {
@@ -90,17 +99,24 @@ function atBasin(g: ReturnType<typeof brushGeo>, t: number, lean = 0): Frame {
   return f;
 }
 
-function brushHeld(side: "L" | "R", opacity = 1): Held {
-  return { kind: "toothbrush", hand: side, rot: [0.4, 0, 0], opacity };
-}
-
 function mix3(a: Vec3, b: Vec3, k: number, lift = BRUSH.lift): Vec3 {
   const q = smooth(clamp01(k));
   return [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q + lift * Math.sin(Math.PI * clamp01(k)), a[2] + (b[2] - a[2]) * q];
 }
 
-function mouthAt(f: Frame, scrub: number, lean: number): Vec3 {
-  return near(f, BRUSH.mouth.side + scrub, BRUSH.mouth.ahead + 0.05 * lean, BRUSH.mouth.up - 0.25 * lean);
+function brushHold(f: Frame, hand: Vec3, k: number, lean: Lean, scrub: Vec3 = [0, 0, -BRUSH.inset]): Hold {
+  const rest = inHand(BRUSH.hold, hand, f.heading, BRUSH.carry);
+  if (k <= 0) return rest;
+  const mouth = toFace(f, BRUSH.hold, { ...BRUSH.aim, shift: scrub }, lean);
+  return k >= 1 ? mouth : mixHold(rest, mouth, smooth(k), mix3(hand, mouth.grip, k));
+}
+
+function brushHeld(f: Frame, h: Hold, opacity = 1): Held {
+  return { kind: "toothbrush", hand: "R", at: h.at, rot: bodyRot(h, f.heading), opacity };
+}
+
+function carried(f: Frame, hand: Vec3, opacity = 1): Held {
+  return brushHeld(f, inHand(BRUSH.hold, hand, f.heading, BRUSH.carry), opacity);
 }
 
 function leftRest(f: Frame, _g: ReturnType<typeof brushGeo>): Vec3 {
@@ -111,23 +127,33 @@ function rightReady(f: Frame): Vec3 {
   return near(f, BRUSH.ready.side, BRUSH.ready.ahead, BRUSH.ready.up);
 }
 
+function mirror(f: Frame): Vec3 {
+  return near(f, 0, BRUSH.mirror.ahead, BRUSH.mirror.up);
+}
+
 function leanOf(t: number): number {
   const q = seg(t, BRUSH.loopMarks);
   return q.i === 1 ? smooth(q.k) : q.i === 2 || q.i === 3 ? 1 : q.i === 4 ? 1 - smooth(q.k) : 0;
+}
+
+function scrubOf(t: number): Vec3 {
+  const S = BRUSH.scrub;
+  const q = seg(t, BRUSH.loopMarks);
+  const on = q.i === 0 ? smooth(t / S.ramp) * (1 - smooth((t - (BRUSH.loopMarks[1] - S.ramp)) / S.ramp)) : 0;
+  return [Math.sin(t * S.rate) * S.side * on, Math.cos(t * S.rate * 2) * S.up * on, -BRUSH.inset];
 }
 
 function brushing(g: ReturnType<typeof brushGeo>, t: number): Frame {
   const q = seg(t, BRUSH.loopMarks);
   const lean = leanOf(t);
   const f = atBasin(g, t, lean * BRUSH.lean * BRUSH.rinse);
-  const scrub = Math.sin(t * 34) * 0.025 * (q.i === 0 ? smooth(t / 0.3) * (1 - smooth((t - 2.0) / 0.3)) : 0);
-  const mouth = mouthAt(f, scrub, 0);
-  const side = near(f, 0.2, 0.28, 1.02);
-  const r = q.i === 0 ? mouth : q.i === 1 ? mix3(mouth, side, q.k) : q.i === 2 || q.i === 3 ? side : mix3(side, mouthAt(f, 0, 0), q.k);
-  reachTo(f, "R", r, 1, { elbow: [-1, -0.7, -0.3], wrist: [0.2, 0, 0.6] });
+  lookTo(f, lean < 0.5 ? mirror(f) : [g.basin[0], g.basin[1], g.basin[2]], BRUSH.mirror.w);
+  const side = near(f, BRUSH.basin.side, BRUSH.basin.ahead, BRUSH.basin.up);
+  const k = q.i === 0 ? 1 : q.i === 1 ? 1 - q.k : q.i === 2 || q.i === 3 ? 0 : q.k;
+  const h = brushHold(f, side, k, { face: BRUSH.face }, scrubOf(t));
+  reachTo(f, "R", h.grip, 1, { elbow: [-1, -0.7, -0.3], wrist: [0.2, 0, 0.6] });
   reachTo(f, "L", leftRest(f, g), 1, { elbow: [1, -0.8, -0.2] });
-  lookTo(f, lean < 0.5 ? near(f, 0, 1.0, 1.65) : [g.basin[0], g.basin[1], g.basin[2]], 0.6);
-  f.held = [brushHeld("R")];
+  f.held = [brushHeld(f, h)];
   return f;
 }
 
@@ -149,38 +175,40 @@ function brushFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
     if (q.i === 1) {
       const r = q.k < 0.5 ? g.cup : mix3(g.cup, rightReady(f), (q.k - 0.5) / 0.5);
       both(f, r, leftRest(f, g), q.k < 0.5 ? smooth(q.k * 2) : 1, 0);
-      if (q.k > 0.5) f.held = [brushHeld("R")];
+      if (q.k > 0.5) f.held = [carried(f, r)];
       return f;
     }
     if (q.i === 2) {
       both(f, rightReady(f), leftRest(f, g), 1, 0);
-      f.held = [brushHeld("R")];
+      f.held = [carried(f, rightReady(f))];
       return f;
     }
     if (q.i === 3) {
       const l = q.k < 0.5 ? g.paste : mix3(g.paste, near(f, -0.02, 0.36, 1.18), (q.k - 0.5) / 0.5);
       both(f, rightReady(f), l, 1, q.k < 0.5 ? smooth(q.k * 2) : 1);
-      f.held = q.k > 0.5 ? [brushHeld("R"), { kind: "toothpaste", hand: "L", opacity: 1 }] : [brushHeld("R")];
+      f.held = q.k > 0.5 ? [carried(f, rightReady(f)), { kind: "toothpaste", hand: "L", opacity: 1 }] : [carried(f, rightReady(f))];
       return f;
     }
     if (q.i === 4) {
       const squeeze = Math.sin(q.k * Math.PI * 3) * 0.01;
       both(f, rightReady(f), near(f, -0.02, 0.36, 1.18 + squeeze), 1, 1);
-      f.held = [brushHeld("R"), { kind: "toothpaste", hand: "L", opacity: 1 }];
+      f.held = [carried(f, rightReady(f)), { kind: "toothpaste", hand: "L", opacity: 1 }];
       return f;
     }
     const back = atBasin(g, t, Math.sin(Math.PI * Math.min(1, q.k / 0.85)) * BRUSH.lean * 1.9);
+    lookTo(back, mirror(back), BRUSH.mirror.w * smooth(q.k));
     const l = q.k < 0.6 ? mix3(near(back, -0.02, 0.36, 1.18), g.paste, q.k / 0.6) : mix3(g.paste, leftRest(back, g), (q.k - 0.6) / 0.4);
-    const r = mix3(rightReady(back), mouthAt(back, 0, 0), q.k);
-    both(back, r, l, 1, 1);
-    back.held = q.k < 0.6 ? [brushHeld("R"), { kind: "toothpaste", hand: "L", opacity: 1 }] : [brushHeld("R")];
+    const h = brushHold(back, rightReady(back), q.k, { face: BRUSH.face * smooth(t / BRUSH.enter) });
+    both(back, h.grip, l, 1, 1);
+    back.held = q.k < 0.6 ? [brushHeld(back, h), { kind: "toothpaste", hand: "L", opacity: 1 }] : [brushHeld(back, h)];
     return back;
   }
   const q = seg(t / BRUSH.exit, BRUSH.exitMarks);
   if (q.i === 0) {
     const f = atBasin(g, t, Math.sin(Math.PI * q.k * 0.5) * BRUSH.lean * 1.6);
-    both(f, mix3(mouthAt(f, 0, 0), g.cup, q.k), leftRest(f, g), 1, 1 - smooth(q.k));
-    if (!info.cut) f.held = [brushHeld("R")];
+    const h = brushHold(f, g.cup, 1 - q.k, {});
+    both(f, h.grip, leftRest(f, g), 1, 1 - smooth(q.k));
+    if (!info.cut) f.held = [brushHeld(f, h)];
     return f;
   }
   if (q.i === 1) {
@@ -697,7 +725,7 @@ export const BATH_KITS: Kit[] = [
   { kind: "washing_machine", moves: [{ id: "laundry", group: "idle_time", item: "washing_machine", held: null, enter: LAUNDRY.enter, loop: LAUNDRY.loop, exit: LAUNDRY.exit, facing: "item", face: 1, frame: laundryFrame }], fx: laundryFx },
   {
     kind: "washbasin",
-    moves: [{ id: "brush", group: "activity", item: "washbasin", held: "toothbrush", enter: BRUSH.enter, loop: BRUSH.loop, exit: BRUSH.exit, facing: "pose", face: 1, allow: [{ body: /^hand\./, part: /^vanity\.(cup|brush|paste|counter)/ }], frame: fadeHeld(brushFrame) }],
+    moves: [{ id: "brush", group: "activity", item: "washbasin", held: "toothbrush", enter: BRUSH.enter, loop: BRUSH.loop, exit: BRUSH.exit, facing: "pose", face: BRUSH.face, allow: [{ body: /^hand\./, part: /^vanity\.(cup|brush|paste|counter)/ }], frame: fadeHeld(brushFrame) }],
     fx: brushFx,
   },
   {
