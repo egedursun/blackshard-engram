@@ -962,6 +962,7 @@ impl Stage {
                 first_end: at + self.rules.pace_permille as i64 * timing.first_ms / 1000,
                 exit_ms: self.rules.pace_permille as i64 * timing.exit_ms / 1000,
                 ended: false,
+                ended_at: None,
                 failed: false,
                 tool: false,
                 told: false,
