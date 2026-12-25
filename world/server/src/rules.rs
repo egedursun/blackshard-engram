@@ -467,6 +467,11 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 35] = [
     ("console", [2, 4, 5, 4]),
     ("planter", [1, 6, 5, 3]),
     ("tv", [2, 3, 5, 9]),
+    ("guitar", [2, 3, 6, 7]),
+    ("violin", [1, 4, 5, 6]),
+    ("piano", [2, 4, 5, 7]),
+    ("harp", [2, 3, 5, 6]),
+    ("flute", [1, 5, 5, 4]),
 ];
 
 pub const BEAT_WEIGHTS: [(&str, u32); 9] = [
@@ -556,6 +561,11 @@ pub const LEISURE_MS: [(&str, u64); 35] = [
     ("console", 20 * 1000),
     ("planter", 30 * 1000),
     ("tv", 2 * 60 * 1000),
+    ("guitar", 60 * 1000),
+    ("violin", 60 * 1000),
+    ("piano", 90 * 1000),
+    ("harp", 75 * 1000),
+    ("flute", 45 * 1000),
 ];
 
 #[derive(Clone, Copy, Debug)]

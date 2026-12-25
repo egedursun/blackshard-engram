@@ -53,6 +53,11 @@ const PASTIMES: [(&str, &str, u64); 35] = [
     ("console", "console", 20),
     ("planter", "planter", 30),
     ("tv", "tv", 120),
+    ("guitar", "guitar", 60),
+    ("violin", "violin", 60),
+    ("piano", "piano", 90),
+    ("harp", "harp", 75),
+    ("flute", "flute", 45),
 ];
 
 const MANY: [&str; 6] = ["showcase", "gallery", "window_seat", "bench", "console", "planter"];
