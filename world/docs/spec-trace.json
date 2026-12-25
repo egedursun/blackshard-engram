@@ -4258,7 +4258,7 @@
      "has": "let person"
     },
     {
-     "at": "src/panel/message-row.tsx:238",
+     "at": "src/panel/message-row.tsx:239",
      "has": "robotsReported"
     }
    ],
@@ -7984,7 +7984,7 @@
      "has": "<img data-file=\"image\" src={url}"
     },
     {
-     "at": "src/ui/chat/media.tsx:526",
+     "at": "src/ui/chat/media.tsx:529",
      "has": "<span data-song data-attachment-card"
     },
     {
@@ -8746,7 +8746,7 @@
      "has": "pub fn retry"
     },
     {
-     "at": "src/panel/message-row.tsx:67",
+     "at": "src/panel/message-row.tsx:68",
      "has": "function ErrorNote"
     }
    ],
@@ -13245,7 +13245,7 @@
    "text": "Simple human and humanoid silhouettes, equally simple items, a clean white space-station look.",
    "impl": [
     {
-     "at": "src/character/rig.ts:355",
+     "at": "src/character/rig.ts:461",
      "has": "export function buildRig"
     },
     {
