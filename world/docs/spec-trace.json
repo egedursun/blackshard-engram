@@ -22,7 +22,7 @@
      "has": "if (live && world) {"
     },
     {
-     "at": "src/live/state.ts:85",
+     "at": "src/live/state.ts:133",
      "has": "event("
     }
    ],
@@ -51,7 +51,7 @@
      "has": "fn start_forced"
     },
     {
-     "at": "src/live/state.ts:85",
+     "at": "src/live/state.ts:133",
      "has": "event("
     },
     {
@@ -579,7 +579,7 @@
      "has": "if (live && world) {"
     },
     {
-     "at": "src/live/state.ts:169",
+     "at": "src/live/state.ts:217",
      "has": "private rebuild(s: Snapshot): void {"
     }
    ],
@@ -1882,7 +1882,7 @@
      "has": "fn tell_turn_end"
     },
     {
-     "at": "src/live/state.ts:85",
+     "at": "src/live/state.ts:133",
      "has": "event("
     }
    ],
@@ -3033,7 +3033,7 @@
      "has": "out.events.push("
     },
     {
-     "at": "src/live/state.ts:85",
+     "at": "src/live/state.ts:133",
      "has": "event("
     }
    ],
@@ -3150,7 +3150,7 @@
      "has": "pub(crate) fn life_job_came"
     },
     {
-     "at": "src/live/state.ts:85",
+     "at": "src/live/state.ts:133",
      "has": "event("
     }
    ],
@@ -3179,7 +3179,7 @@
      "has": "fn yield_copy"
     },
     {
-     "at": "src/live/state.ts:85",
+     "at": "src/live/state.ts:133",
      "has": "event("
     }
    ],
@@ -3207,7 +3207,7 @@
      "has": "app.body_talk("
     },
     {
-     "at": "src/live/state.ts:85",
+     "at": "src/live/state.ts:133",
      "has": "event("
     }
    ],
@@ -3256,7 +3256,7 @@
      "has": "if next == ERROR && hold {"
     },
     {
-     "at": "src/live/state.ts:85",
+     "at": "src/live/state.ts:133",
      "has": "event("
     }
    ],
@@ -3309,7 +3309,7 @@
      "has": "let anim"
     },
     {
-     "at": "src/live/state.ts:85",
+     "at": "src/live/state.ts:133",
      "has": "event("
     }
    ],
@@ -3836,7 +3836,7 @@
      "has": "export function boardLayer"
     },
     {
-     "at": "src/live/state.ts:136",
+     "at": "src/live/state.ts:184",
      "has": "lights("
     },
     {
@@ -9413,7 +9413,7 @@
      "has": "pub fn body_reach"
     },
     {
-     "at": "src/live/state.ts:85",
+     "at": "src/live/state.ts:133",
      "has": "event("
     }
    ],
@@ -12238,7 +12238,7 @@
      "has": "out.events.push("
     },
     {
-     "at": "src/live/state.ts:160",
+     "at": "src/live/state.ts:208",
      "has": "private item(s: ItemState): void {"
     },
     {
@@ -12323,7 +12323,7 @@
      "has": "private dockMove(dock: string, m:"
     },
     {
-     "at": "src/live/state.ts:136",
+     "at": "src/live/state.ts:184",
      "has": "lights("
     }
    ],
@@ -16937,7 +16937,7 @@
      "has": "pub fn body_talk"
     },
     {
-     "at": "src/live/state.ts:85",
+     "at": "src/live/state.ts:133",
      "has": "event("
     }
    ],
@@ -16970,7 +16970,7 @@
      "has": "id: \"read\","
     },
     {
-     "at": "src/live/state.ts:85",
+     "at": "src/live/state.ts:133",
      "has": "event("
     }
    ],
