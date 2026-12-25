@@ -83,13 +83,23 @@ pub async fn start_on(rules: Rules, path: std::path::PathBuf, runtime: &tokio::r
 }
 
 pub async fn start_on_with(rules: Rules, path: std::path::PathBuf, runtime: &tokio::runtime::Runtime, keys: Box<dyn vault::Vault>) -> TestWorld {
+    start_at(rules, path, runtime, keys, "127.0.0.1:0".parse().unwrap()).await
+}
+
+pub async fn start_at(
+    rules: Rules,
+    path: std::path::PathBuf,
+    runtime: &tokio::runtime::Runtime,
+    keys: Box<dyn vault::Vault>,
+    at: std::net::SocketAddr,
+) -> TestWorld {
     let (tx, rx) = tokio::sync::oneshot::channel();
     runtime.spawn(async move {
         let conn = db::open(&path).unwrap();
         let logs = Arc::new(Memory::default());
         let sink: Arc<dyn Sink> = logs.clone();
         let app = App::new(conn, keys.as_ref(), rules, sink).unwrap();
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let listener = tokio::net::TcpListener::bind(at).await.unwrap();
         let addr = http::serve(Arc::clone(&app), listener).await.unwrap();
         let _ = tx.send((app, addr, logs));
     });

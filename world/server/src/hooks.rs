@@ -5,7 +5,7 @@ use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock as Content, Implementation, ListToolsResult, PaginatedRequestParams,
     ServerCapabilities, ServerConfig, Tool,
 };
-use rmcp::service::{RequestContext, RoleServer};
+use rmcp::service::{NotificationContext, Peer, RequestContext, RoleServer};
 use rmcp::{ErrorData, ServerHandler};
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
@@ -30,6 +30,31 @@ pub const EVENTS: [&str; 5] = [JOB_START, TOOL_START, APPROVAL, TOOL_END, JOB_EN
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ConnectionId(pub i64);
+
+#[derive(Default)]
+pub struct Listeners(std::sync::Mutex<Vec<(i64, Peer<RoleServer>)>>);
+
+impl Listeners {
+    fn open(&self, connection_id: Option<i64>) -> Vec<Peer<RoleServer>> {
+        let mut all = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        all.retain(|(_, peer)| !peer.is_transport_closed());
+        all.iter()
+            .filter(|(c, _)| connection_id.is_none_or(|id| id == *c))
+            .map(|(_, peer)| peer.clone())
+            .collect()
+    }
+
+    fn add(&self, connection_id: i64, peer: Peer<RoleServer>) {
+        self.open(None);
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).push((connection_id, peer));
+    }
+
+    pub async fn tell(&self, connection_id: i64) {
+        for peer in self.open(Some(connection_id)) {
+            let _ = peer.notify_tool_list_changed().await;
+        }
+    }
+}
 
 #[derive(Default)]
 pub struct Nowhere(std::sync::Mutex<std::collections::VecDeque<(i64, String)>>);
@@ -661,7 +686,21 @@ pub struct Mcp {
 
 impl ServerHandler for Mcp {
     fn get_info(&self) -> ServerConfig {
-        ServerConfig::new(ServerCapabilities::builder().enable_tools().build()).with_server_info(Implementation::new("engram-world", env!("CARGO_PKG_VERSION")))
+        ServerConfig::new(ServerCapabilities::builder().enable_tools().enable_tool_list_changed().build())
+            .with_server_info(Implementation::new("engram-world", env!("CARGO_PKG_VERSION")))
+    }
+
+    async fn on_initialized(&self, context: NotificationContext<RoleServer>) {
+        let Some(connection) = context
+            .extensions
+            .get::<axum::http::request::Parts>()
+            .and_then(|p| p.extensions.get::<ConnectionId>())
+            .copied()
+        else {
+            return;
+        };
+        self.app.listeners.add(connection.0, context.peer.clone());
+        let _ = context.peer.notify_tool_list_changed().await;
     }
 
     async fn list_tools(&self, _request: Option<PaginatedRequestParams>, context: RequestContext<RoleServer>) -> Result<ListToolsResult, ErrorData> {
