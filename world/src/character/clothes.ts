@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Dress, Garment } from "./outfit";
-import { softBox } from "./rig";
+import { DIM, softBox } from "./rig";
 import { BOTTOMS, CUT, ONES, TOPS, type BottomCut, type OneCut, type TopCut, type Waist } from "./wear-rules";
 
 type Box = { m: THREE.Mesh; x: number; y: number; z: number; w: number; h: number; d: number };
@@ -673,6 +673,147 @@ function tie(t: Tailor, g: Garment): void {
   tip.rotation.z = Math.PI / 4;
 }
 
+function footOf(t: Tailor, side: "L" | "R"): { ft: THREE.Object3D; shoe: Box; ground: number } | null {
+  const ft = t.joints[`foot.${side}`];
+  const shoe = one(ft, "body.shoe");
+  const sole = one(ft, "body.sole");
+  if (!shoe || !sole) return null;
+  shoe.m.removeFromParent();
+  sole.m.removeFromParent();
+  return { ft, shoe, ground: sole.y - sole.h / 2 };
+}
+
+function skinFoot(t: Tailor, ft: THREE.Object3D, shoe: Box, ground: number, narrow: number, h: number, short: number, lift = 0): THREE.Mesh {
+  const { skin } = skinOf(t);
+  return put(ft, shoe.w - narrow, h, shoe.d - short, skin, 0, ground + lift + h / 2, shoe.z - short / 2, "body.foot", 0.014);
+}
+
+function shoes(t: Tailor, g: Garment, legs: BottomCut | undefined): void {
+  const K = CUT.shoes;
+  const piece = g.piece;
+  if (piece === "trainers") return;
+  const rough = piece === "dress_shoes" ? K.dress.rough : piece === "boots" ? K.boots.rough : piece === "heels" ? K.heels.rough : piece === "sandals" ? K.sandals.rough : K.slippers.rough;
+  const c = clothOf(t, g, rough);
+  const { shade } = skinOf(t);
+  for (const side of SIDES) {
+    const f = footOf(t, side);
+    if (!f) continue;
+    const { ft, shoe, ground } = f;
+    const back = shoe.z - shoe.d / 2;
+    const toe = shoe.z + shoe.d / 2;
+    if (piece === "barefoot") {
+      const B = K.bare;
+      const foot = skinFoot(t, ft, shoe, ground, B.narrow, B.h, B.short);
+      const fb = boxOf(foot);
+      put(ft, fb.w - 0.006, B.toe.h, B.toe.d, shade, 0, ground + B.h + B.toe.h / 2 - 0.004, fb.z + fb.d / 2 - B.toe.d / 2 - 0.004, "body.foot", 0.002, false);
+      continue;
+    }
+    if (piece === "dress_shoes") {
+      const D = K.dress;
+      const soleM = t.mat(D.sole.color, 0.5);
+      t.materials.push(soleM);
+      put(ft, shoe.w + D.sole.grow, D.sole.h, shoe.d + D.sole.grow, soleM, 0, ground + D.sole.h / 2, shoe.z, "body.sole", 0.005);
+      put(ft, shoe.w + D.sole.grow, D.heel.h, D.heel.d, soleM, 0, ground + D.heel.h / 2, back + D.heel.d / 2 - D.sole.grow / 2, "body.sole", 0.004);
+      const y0 = ground + D.sole.h;
+      put(ft, shoe.w - D.narrow, D.h, shoe.d, c.main, 0, y0 + D.h / 2, shoe.z, "body.shoe", 0.02);
+      put(ft, shoe.w - D.narrow + 0.001, D.cap.d, D.cap.d, c.deep, 0, y0 + D.h - D.cap.d / 2, toe - D.cap.at, "body.shoe", 0.001, false);
+      for (let i = 0; i < D.lace.n; i++) put(ft, D.lace.w, D.lace.h, D.lace.d, c.deep, 0, y0 + D.h + D.lace.h / 2 - 0.001, back + shoe.d * D.lace.from + i * D.lace.gap, "body.shoe", 0.001, false);
+      continue;
+    }
+    if (piece === "boots") {
+      const B = K.boots;
+      const soleM = t.mat(B.sole.color, 0.8);
+      t.materials.push(soleM);
+      put(ft, shoe.w + B.sole.grow, B.sole.h, shoe.d + B.sole.grow, soleM, 0, ground + B.sole.h / 2, shoe.z, "body.sole", 0.006);
+      const y0 = ground + B.sole.h;
+      const h = B.top - y0;
+      put(ft, shoe.w, h, shoe.d, c.main, 0, y0 + h / 2, shoe.z, "body.shoe", 0.022);
+      put(ft, B.tab.w, B.tab.h, B.tab.d, c.deep, 0, B.top - B.tab.h / 2, back - B.tab.d / 2 + 0.002, "body.shoe", 0.002, false);
+      if (legs?.leg === "full") continue;
+      const sh = t.joints[`shin.${side}`];
+      const parts = meshes(sh, "body.shin").map(boxOf);
+      if (!parts.length) continue;
+      const low = Math.min(...parts.map((b) => b.y - b.h / 2));
+      const w = Math.max(...parts.map((b) => b.w)) + B.shaft.grow;
+      const d = Math.max(...parts.map((b) => b.d)) + B.shaft.grow;
+      const S = parts[0];
+      put(sh, w, B.shaft.h, d, c.main, S.x, low + B.shaft.h / 2, S.z, "body.shin", 0.012);
+      put(sh, w + B.collar.grow, B.collar.h, d + B.collar.grow, c.deep, S.x, low + B.shaft.h - B.collar.h / 2, S.z, "body.shin", 0.006);
+      for (let i = 0; i < B.lace.n; i++) put(sh, B.lace.s, B.lace.s, B.lace.d, c.pop, S.x, low + B.lace.from + i * B.lace.gap, face(S.z + d / 2, B.lace.d, 0.0015), "body.shin", 0.002, false);
+      continue;
+    }
+    if (piece === "heels") {
+      const H = K.heels;
+      skinFoot(t, ft, shoe, ground, H.foot.narrow, H.foot.h, H.foot.short, H.foot.lift);
+      put(ft, shoe.w - H.vamp.narrow, H.vamp.h, H.vamp.d, c.main, 0, ground + H.vamp.lift + H.vamp.h / 2, toe - H.vamp.d / 2, "body.shoe", 0.014);
+      put(ft, shoe.w - H.vamp.narrow + 0.002, H.vamp.lift, H.vamp.d, c.deep, 0, ground + H.vamp.lift / 2, toe - H.vamp.d / 2, "body.sole", 0.003);
+      put(ft, shoe.w - H.cup.narrow, H.cup.h, H.cup.d, c.main, 0, ground + H.cup.lift + H.cup.h / 2, back + H.cup.d / 2, "body.shoe", 0.012);
+      put(ft, H.post.w, H.cup.lift, H.post.d, c.deep, 0, ground + H.cup.lift / 2, back + H.post.at, "body.sole", 0.004);
+      continue;
+    }
+    if (piece === "sandals") {
+      const S = K.sandals;
+      const soleM = t.mat(S.sole.color, 0.7);
+      t.materials.push(soleM);
+      put(ft, shoe.w + 0.006, S.sole.h, shoe.d + 0.006, soleM, 0, ground + S.sole.h / 2, shoe.z, "body.sole", 0.006);
+      const foot = boxOf(skinFoot(t, ft, shoe, ground, S.foot.narrow, S.foot.h, S.foot.short, S.sole.h));
+      for (const st of S.straps) put(ft, foot.w + S.grow, foot.h + S.grow / 2, st.d, c.main, 0, foot.y + S.grow / 4, back + shoe.d * st.at + st.d / 2, "body.shoe", 0.004);
+      continue;
+    }
+    const P = K.slippers;
+    put(ft, shoe.w + 0.006, P.sole.h, shoe.d + 0.006, c.light, 0, ground + P.sole.h / 2, shoe.z, "body.sole", 0.008);
+    skinFoot(t, ft, shoe, ground, P.foot.narrow, P.foot.h, P.foot.short, P.sole.h);
+    const td = shoe.d * P.toe.share;
+    put(ft, shoe.w + P.toe.grow - 0.006, P.toe.h, td, c.main, 0, ground + P.sole.h + P.toe.h / 2 - 0.002, toe - td / 2, "body.shoe", 0.02);
+  }
+}
+
+function split(parent: THREE.Object3D, b: Box, y: number, low: THREE.Material): void {
+  const top = b.y + b.h / 2;
+  const bottom = b.y - b.h / 2;
+  if (y <= bottom + 1e-3) return;
+  if (y >= top - 1e-3) {
+    b.m.material = low;
+    return;
+  }
+  const r = Math.min(bevelOf(b), (top - y) / 2 - 1e-4, (y - bottom) / 2 - 1e-4);
+  b.m.geometry = softBox(b.w, top - y, b.d, r);
+  b.m.position.y = (top + y) / 2;
+  put(parent, b.w, y - bottom, b.d, low, b.x, (y + bottom) / 2, b.z, b.m.name, r);
+}
+
+function socks(t: Tailor, g: Garment): void {
+  const { skin } = skinOf(t);
+  const c = clothOf(t, g, CUT.socks.rough);
+  const K = CUT.socks;
+  const bare = (o: THREE.Object3D, name: string) => meshes(o, name).filter((m) => m.material === skin).map(boxOf);
+  for (const side of SIDES) {
+    const ft = t.joints[`foot.${side}`];
+    for (const f of bare(ft, "body.foot")) f.m.material = c.main;
+    const sh = t.joints[`shin.${side}`];
+    const th = t.joints[`thigh.${side}`];
+    const all = meshes(sh, "body.shin").map(boxOf);
+    if (!all.length) continue;
+    const low = Math.min(...all.map((b) => b.y - b.h / 2));
+    const over = g.piece === "over_knee_socks";
+    const up = over ? Infinity : low + (g.piece === "long_socks" ? K.long_socks : K.short_socks);
+    const shins = bare(sh, "body.shin");
+    for (const b of shins) split(sh, b, up, c.main);
+    const ribAt = (parent: THREE.Object3D, b: Box, y: number) => put(parent, b.w + K.rib.grow, K.rib.h, b.d + K.rib.grow, c.deep, b.x, y - K.rib.h / 2, b.z, "body.sock", 0.004);
+    if (!over) {
+      const at = shins.find((b) => b.y - b.h / 2 <= up && b.y + b.h / 2 >= up);
+      if (at) ribAt(sh, at, up);
+      continue;
+    }
+    for (const k of bare(sh, "body.knee")) k.m.material = c.main;
+    const T = bare(th, "body.thigh").find((b) => b.y - b.h / 2 < -DIM.thigh + 0.05);
+    if (!T) continue;
+    const y = T.y - T.h / 2 + K.over_knee_socks;
+    split(th, T, y, c.main);
+    ribAt(th, T, y);
+  }
+}
+
 export function clothe(t: Tailor): void {
   const D = t.dress;
   const O = D.one ? ONES[D.one.piece] : undefined;
@@ -685,4 +826,6 @@ export function clothe(t: Tailor): void {
   else if (D.top && D.outer) layerUnder(t, D.top, D.outer);
   if (D.bottom) wearBottom(t, D.bottom);
   for (const x of D.extras) if (x.piece === "tie") tie(t, x);
+  shoes(t, D.shoes, O ? O.bottom : D.bottom ? BOTTOMS[D.bottom.piece] : undefined);
+  if (D.socks) socks(t, D.socks);
 }

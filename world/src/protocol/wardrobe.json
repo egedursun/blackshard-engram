@@ -722,7 +722,7 @@
       "coloured": true,
       "en": "dress shoes",
       "id": "dress_shoes",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": false,
       "slot": "shoes",
       "tr": "klasik ayakkabı"
@@ -731,7 +731,7 @@
       "coloured": true,
       "en": "boots",
       "id": "boots",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": false,
       "slot": "shoes",
       "tr": "bot"
@@ -740,7 +740,7 @@
       "coloured": true,
       "en": "heels",
       "id": "heels",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": false,
       "slot": "shoes",
       "tr": "topuklu"
@@ -749,7 +749,7 @@
       "coloured": true,
       "en": "sandals",
       "id": "sandals",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": false,
       "slot": "shoes",
       "tr": "sandalet"
@@ -758,7 +758,7 @@
       "coloured": true,
       "en": "slippers",
       "id": "slippers",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": false,
       "slot": "shoes",
       "tr": "terlik"
@@ -767,7 +767,7 @@
       "coloured": false,
       "en": "bare feet",
       "id": "barefoot",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": false,
       "slot": "shoes",
       "tr": "çıplak ayak"
@@ -785,7 +785,7 @@
       "coloured": true,
       "en": "short socks",
       "id": "short_socks",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": false,
       "slot": "socks",
       "tr": "kısa çorap"
@@ -794,7 +794,7 @@
       "coloured": true,
       "en": "long socks",
       "id": "long_socks",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": false,
       "slot": "socks",
       "tr": "uzun çorap"
@@ -803,7 +803,7 @@
       "coloured": true,
       "en": "over-the-knee socks",
       "id": "over_knee_socks",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": false,
       "slot": "socks",
       "tr": "diz üstü çorap"

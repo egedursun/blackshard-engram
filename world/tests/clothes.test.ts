@@ -244,3 +244,59 @@ describe("one-pieces and sets", () => {
     }
   });
 });
+
+describe("shoes and socks", () => {
+  const feet = (shoes: string, extra: Partial<Look> = {}, body: BodyType = "female") =>
+    rigOf(body, { top: worn("tshirt", "white"), outer: null, bottom: worn("shorts", "navy"), shoes: { piece: shoes, colour: shoes === "barefoot" ? null : "red", pattern: "plain", tone: null }, ...extra });
+  const box = (r: ReturnType<typeof feet>, joint: string) => {
+    r.root.updateMatrixWorld(true);
+    const b = new THREE.Box3();
+    for (const m of r.joints[joint as "foot.L"].children) if ((m as THREE.Mesh).isMesh) b.expandByObject(m);
+    return b;
+  };
+
+  it("keeps every shoe on the same ground and inside today's trainer, except the boot that rises up the leg", () => {
+    for (const body of BODIES) {
+      const today = box(feet("trainers", {}, body), "foot.L");
+      for (const piece of ["dress_shoes", "boots", "heels", "sandals", "slippers", "barefoot"]) {
+        const b = box(feet(piece, {}, body), "foot.L");
+        expect(Math.abs(b.min.y - today.min.y), `${body} ${piece}`).toBeLessThan(0.0015);
+        expect(b.max.x - b.min.x, `${body} ${piece}`).toBeLessThanOrEqual(today.max.x - today.min.x + 1e-4);
+        expect(b.max.z - b.min.z, `${body} ${piece}`).toBeLessThanOrEqual(today.max.z - today.min.z + 1e-4);
+      }
+    }
+  });
+
+  it("gives each shoe what tells it apart", () => {
+    const skin = OUTFITS.female.skin.color;
+    const skinFeet = (piece: string) => named(feet(piece).root, "body.foot", "foot.L").filter((m) => hex(m) === skin).length;
+    expect(skinFeet("barefoot")).toBe(1);
+    expect(skinFeet("sandals")).toBe(1);
+    expect(skinFeet("heels")).toBe(1);
+    expect(skinFeet("slippers")).toBe(1);
+    expect(skinFeet("dress_shoes")).toBe(0);
+    expect(named(feet("trainers").root, "body.shoe", "foot.L").length).toBe(1);
+    expect(named(feet("boots").root, "body.shin", "shin.L").map(hex)).toContain("#c23b3b");
+    expect(named(feet("boots", { bottom: worn("jeans", "blue") }).root, "body.shin", "shin.L").map(hex)).not.toContain("#c23b3b");
+  });
+
+  it("shows socks only where the leg or foot is bare, at their own height", () => {
+    const sock = (piece: string, shoes = "trainers", bottom = "shorts") => feet(shoes, { socks: worn(piece, "green"), bottom: worn(bottom, "navy") });
+    const top = (r: ReturnType<typeof feet>) => {
+      r.root.updateMatrixWorld(true);
+      const b = new THREE.Box3();
+      r.root.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh && hex(o as THREE.Mesh) === "#2f7d4f") b.expandByObject(o);
+      });
+      return b.max.y;
+    };
+    const short = top(sock("short_socks"));
+    const long = top(sock("long_socks"));
+    const over = top(sock("over_knee_socks"));
+    expect(short).toBeGreaterThan(0.1);
+    expect(long).toBeGreaterThan(short + 0.1);
+    expect(over).toBeGreaterThan(0.55);
+    expect(top(sock("long_socks", "trainers", "jeans"))).toBe(-Infinity);
+    expect(named(sock("short_socks", "barefoot").root, "body.foot", "foot.L").map(hex)).toContain("#2f7d4f");
+  });
+});
