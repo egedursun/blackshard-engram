@@ -273,7 +273,14 @@ impl App {
         let waited = t.elapsed();
         let mut holder = lock(&self.dbg_holder);
         if waited > Duration::from_millis(250) {
-            eprintln!("DBGLOCK app {:p} waited {:?} at {} after {} (held since {:?} ago)", self, waited, at, holder.0, holder.1.elapsed());
+            eprintln!(
+                "DBGLOCK app {:p} waited {:?} at {} after {} (held since {:?} ago)",
+                self,
+                waited,
+                at,
+                holder.0,
+                holder.1.elapsed()
+            );
         }
         *holder = (at, Instant::now());
         g
