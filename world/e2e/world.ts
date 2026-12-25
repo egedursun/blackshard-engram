@@ -145,8 +145,25 @@ export class Recorder {
       if (this.busy || page.isClosed()) return;
       this.busy = true;
       page
-        .evaluate(() => ({ at: Date.now(), scene: ((window.__world as unknown as { scene?: unknown } | undefined)?.scene ?? null) as Scene | null }))
-        .then((s) => this.samples.push(JSON.parse(JSON.stringify(s)) as Sample))
+        .evaluate(() => {
+          const w = window as unknown as { __recorded?: { at: number; scene: unknown }[]; __world?: { scene?: unknown } };
+          if (!w.__recorded) {
+            const recorded: { at: number; scene: unknown }[] = [];
+            w.__recorded = recorded;
+            let last: unknown;
+            const frame = () => {
+              const scene = w.__world?.scene ?? null;
+              if (scene !== last) {
+                last = scene;
+                recorded.push({ at: Date.now(), scene: scene === null ? null : JSON.parse(JSON.stringify(scene)) });
+              }
+              requestAnimationFrame(frame);
+            };
+            requestAnimationFrame(frame);
+          }
+          return w.__recorded.splice(0) as Sample[];
+        })
+        .then((drained) => this.samples.push(...drained))
         .catch(() => {})
         .finally(() => (this.busy = false));
     }, every);
