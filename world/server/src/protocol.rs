@@ -282,6 +282,24 @@ pub struct AnimationStart {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub tv: Option<TvView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub book: Option<BookView>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct BookView {
+    pub title: String,
+    pub genre: Option<String>,
+}
+
+impl From<&crate::books::Book> for BookView {
+    fn from(b: &crate::books::Book) -> BookView {
+        BookView {
+            title: b.title.clone(),
+            genre: b.genre.clone(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]

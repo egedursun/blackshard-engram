@@ -440,7 +440,7 @@ fn hooked(data: &UserData) -> bool {
 }
 
 fn offers(remote: &Remote, tool: &str) -> bool {
-    remote.tools.iter().any(|t| t.name == tool)
+    remote.tools().iter().any(|t| t.name == tool)
 }
 
 fn job_targets(job: &Job, hooks: &Hooks, tool: &'static str, live: bool) -> Vec<Target> {
