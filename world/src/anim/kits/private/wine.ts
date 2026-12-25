@@ -4,6 +4,8 @@ import { WINE_COUNTER, WINE_GLASS, WINE_H } from "../../../items/private/bedroom
 import { buildModel, decorPlacements, placed } from "../../../items/catalog";
 import { fade, fxMat } from "../../../fx/glow";
 import { blend, type Frame, type Held } from "../../frame";
+import { bodyRot, inHand, mixHold, toFace, type Aim, type Grip, type Hold } from "../../face";
+import { CORE_PROPS } from "../../../fx/props/core";
 import { nudge } from "../../stance";
 import { sitPhase, spotOf } from "../kit";
 import type { Ctx, FxState, Info, Kit, Live, Phase } from "../types";
@@ -28,6 +30,11 @@ export const WINE = {
   twist: 0.35,
   lean: 0.2,
   gaze: 1.0,
+  sip: [0.3, 0.75] as [number, number],
+  elbow: [-1, -0.4, 0.2] as Vec3,
+  grip: { tip: [0, CORE_PROPS.wineGlass.stem + CORE_PROPS.wineGlass.bowl, -CORE_PROPS.wineGlass.rim], axis: [0, 1, 0], up: [0, 0, -1], grip: [0, 0.055, 0] } as Grip,
+  nose: { point: "mouth", axis: [0.05, 1, -0.1], up: [0.5, 0, -1], shift: [-0.01, 0.03, 0.025] } as Aim,
+  lips: { point: "mouth", axis: [0.35, 0.7, -0.6], up: [0.5, 0, -1] } as Aim,
 };
 
 function bottleLocal(): Vec3 {
@@ -59,7 +66,12 @@ function wineGeo(ctx: Ctx) {
 }
 
 const bottle = (side: "L" | "R" | null, rot: Vec3 = [0, 0, 0], at?: Vec3): Held => ({ kind: "bottle", hand: side, rot, opacity: 1, ...(at ? { at } : {}) });
-const glassHeld = (side: "L" | "R" | null, at?: Vec3): Held => ({ kind: "wine_glass", hand: side, opacity: 1, ...(at ? { at } : {}) });
+const glassOf = (f: Frame, h: Hold): Held => ({ kind: "wine_glass", hand: "R", opacity: 1, at: h.at, rot: bodyRot(h, f.heading) });
+const glassIn = (f: Frame, hand: Vec3): Held => glassOf(f, inHand(WINE.grip, hand, f.heading, [0, 0, 0]));
+const handOf = (f: Frame): Vec3 => {
+  const h = f.hands.R!;
+  return [h.p[0], h.p[1] + (f.rootY ?? 0), h.p[2]];
+};
 
 function mix3(a: Vec3, b: Vec3, k: number, lift = 0): Vec3 {
   const q = smooth(clamp01(k));
@@ -78,18 +90,22 @@ function sipping(g: ReturnType<typeof wineGeo>, t: number): Frame {
   nudge(f.body, "chest", 0, WINE.twist * gaze, 0);
   const swirl = q.i === 0 ? Math.sin(q.k * Math.PI * 6) : 0;
   const swirlZ = q.i === 0 ? Math.cos(q.k * Math.PI * 6) : 0;
-  const rest = near(f, 0.16, 0.3, 0.86);
-  const swirlP = near(f, 0.16 + 0.03 * swirl, 0.3 + 0.03 * swirlZ, 0.9);
-  const nose = near(f, 0.03, 0.17, 1.05);
-  const lips = near(f, 0.02, 0.16, 1.0);
-  let r = rest;
-  if (q.i === 0) r = mix3(rest, swirlP, Math.min(1, q.k * 4));
-  else if (q.i === 1) r = mix3(swirlP, nose, q.k);
-  else if (q.i === 2) r = q.k < 0.3 ? mix3(nose, lips, q.k / 0.3) : q.k > 0.75 ? mix3(lips, near(f, 0.16, 0.3, 0.9), (q.k - 0.75) / 0.25) : lips;
-  else r = mix3(near(f, 0.16, 0.3, 0.9), rest, q.k);
-  reachTo(f, "R", r, 1, { elbow: [-1, -0.8, -0.1] });
-  f.held = [glassHeld("R")];
-  lookTo(f, gaze > 0 ? [g.window[0], 1.4, g.window[2]] : near(f, 0.1, 0.4, 0.9), 0.9);
+  const down = near(f, 0.1, 0.4, 0.9);
+  lookTo(f, [down[0] + (g.window[0] - down[0]) * gaze, down[1] + (1.4 - down[1]) * gaze, down[2] + (g.window[2] - down[2]) * gaze], 0.9);
+  const held = (p: Vec3) => inHand(WINE.grip, p, f.heading, [0, 0, 0]);
+  const mixH = (a: Hold, b: Hold, k: number) => mixHold(a, b, smooth(clamp01(k)));
+  const rest = held(near(f, 0.16, 0.3, 0.86));
+  const swirlP = held(near(f, 0.16 + 0.03 * swirl, 0.3 + 0.03 * swirlZ, 0.9));
+  const low = held(near(f, 0.16, 0.3, 0.9));
+  const nose = q.i === 1 || q.i === 2 ? toFace(f, WINE.grip, WINE.nose) : rest;
+  const lips = q.i === 2 ? toFace(f, WINE.grip, WINE.lips) : rest;
+  let h = rest;
+  if (q.i === 0) h = mixH(rest, swirlP, Math.min(1, q.k * 4));
+  else if (q.i === 1) h = mixH(swirlP, nose, q.k);
+  else if (q.i === 2) h = q.k < WINE.sip[0] ? mixH(nose, lips, q.k / WINE.sip[0]) : q.k > WINE.sip[1] ? mixH(lips, low, (q.k - WINE.sip[1]) / (1 - WINE.sip[1])) : lips;
+  else h = mixH(low, rest, q.k);
+  reachTo(f, "R", h.grip, 1, { elbow: WINE.elbow });
+  f.held = [glassOf(f, h)];
   return f;
 }
 
@@ -138,24 +154,24 @@ function wineFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
       return pour;
     }
     if (q.i === 5) {
-      reachTo(pour, "R", mix3([g.bottleDown[0], g.bottleDown[1] + 0.12, g.bottleDown[2]], [g.glass[0], g.glass[1] + 0.07, g.glass[2]], q.k, 0.08), 1, { elbow: el });
+      reachTo(pour, "R", mix3([g.bottleDown[0], g.bottleDown[1] + 0.12, g.bottleDown[2]], [g.glass[0], g.glass[1] + WINE.grip.grip[1], g.glass[2]], q.k, 0.08), 1, { elbow: el });
       return pour;
     }
     if (q.i === 6) {
-      reachTo(pour, "R", mix3([g.glass[0], g.glass[1] + 0.07, g.glass[2]], near(pour, 0.18, 0.3, 0.95), q.k, 0.04), 1, { elbow: el });
-      pour.held = [glassHeld("R")];
+      reachTo(pour, "R", mix3([g.glass[0], g.glass[1] + WINE.grip.grip[1], g.glass[2]], near(pour, 0.18, 0.3, 0.95), q.k, 0.04), 1, { elbow: el });
+      pour.held = [glassIn(pour, handOf(pour))];
       return pour;
     }
     if (q.i === 7) {
       const f = through([q.k < 0.2 ? blend(pour, walkPour, smooth(q.k / 0.2)) : walkPour, altStand, front], q.k);
       reachTo(f, "R", near(f, 0.18, 0.3, 0.95), 1, { elbow: el });
-      f.held = [glassHeld("R")];
+      f.held = [glassIn(f, handOf(f))];
       return f;
     }
     const f = sitPhase(front, g.chair, Math.max(q.k, 0.35), t);
     reachTo(f, "R", near(f, 0.18, 0.3, 0.95), 1, { elbow: el });
     const hold = blend(f, sipping(g, 0), smooth(q.k));
-    hold.held = [glassHeld("R")];
+    hold.held = [glassIn(hold, handOf(hold))];
     return hold;
   }
   if (info.cut) {
@@ -163,37 +179,38 @@ function wineFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
     const seatedNow = !st || st.phase === "loop" || (st.phase === "enter" && st.t / WINE.enter > WINE.enterMarks[8] + 0.3 * (1 - WINE.enterMarks[8]));
     if (!seatedNow) return blend(info.from ?? rack, stand(pt(info.from?.x ?? rack.x, info.from?.y ?? rack.y), info.from?.heading ?? rack.heading, t), smooth(t / WINE.exit));
     const q = seg(t / WINE.exit, WINE.cutMarks);
-    if (q.i === 0) return blend(info.from ?? sipping(g, 0), sitPhase(front, g.chair, 1, t), smooth(q.k));
-    if (q.i === 1) return sitPhase(front, g.chair, 1 - q.k * 0.65, t);
+    const lowered = (f: Frame, w: number) => reachTo(f, "R", near(f, 0.16, 0.3, 0.9), w, { elbow: WINE.elbow });
+    if (q.i === 0) return blend(info.from ?? sipping(g, 0), lowered(sitPhase(front, g.chair, 1, t), 1), smooth(q.k));
+    if (q.i === 1) return lowered(sitPhase(front, g.chair, 1 - q.k * 0.65, t), 1 - smooth(q.k));
     return step(front, altStand, q.k);
   }
   const q = seg(t / WINE.exit, WINE.exitMarks);
   if (q.i === 0) {
     const f = blend(info.from ?? sipping(g, 0), sitPhase(front, g.chair, 1, t), smooth(q.k));
     reachTo(f, "R", near(f, 0.18, 0.3, 0.86), 1, { elbow: el });
-    f.held = [glassHeld("R")];
+    f.held = [glassIn(f, handOf(f))];
     return f;
   }
   if (q.i === 1) {
     const f = sitPhase(front, g.chair, 1 - q.k * 0.65, t);
     reachTo(f, "R", near(f, 0.18, 0.3, 0.95), 1, { elbow: el });
-    f.held = [glassHeld("R")];
+    f.held = [glassIn(f, handOf(f))];
     return f;
   }
   if (q.i === 2) {
     const f = through([front, altStand, walkPour], q.k);
     if (q.k > 0.8) f.body = blend(f, pour, smooth((q.k - 0.8) / 0.2)).body;
     reachTo(f, "R", near(f, 0.18, 0.3, 0.95), 1, { elbow: el });
-    f.held = [glassHeld("R")];
+    f.held = [glassIn(f, handOf(f))];
     return f;
   }
   if (q.i === 3) {
-    reachTo(pour, "R", mix3(near(pour, 0.18, 0.3, 0.95), [g.glass[0], g.glass[1] + 0.07, g.glass[2]], q.k, 0.04), 1, { elbow: el });
-    pour.held = [glassHeld("R")];
+    reachTo(pour, "R", mix3(near(pour, 0.18, 0.3, 0.95), [g.glass[0], g.glass[1] + WINE.grip.grip[1], g.glass[2]], q.k, 0.04), 1, { elbow: el });
+    pour.held = [glassIn(pour, handOf(pour))];
     return pour;
   }
   if (q.i === 4) {
-    reachTo(pour, "R", mix3([g.glass[0], g.glass[1] + 0.07, g.glass[2]], [g.bottleDown[0], g.bottleDown[1] + 0.12, g.bottleDown[2]], q.k, 0.08), 1, { elbow: el });
+    reachTo(pour, "R", mix3([g.glass[0], g.glass[1] + WINE.grip.grip[1], g.glass[2]], [g.bottleDown[0], g.bottleDown[1] + 0.12, g.bottleDown[2]], q.k, 0.08), 1, { elbow: el });
     return pour;
   }
   if (q.i === 5) {

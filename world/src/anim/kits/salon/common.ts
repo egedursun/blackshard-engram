@@ -3,6 +3,7 @@ import type { Vec3 } from "../../../character/pose";
 import { DIM } from "../../../character/rig";
 import { forwardOf, rightOf, type Point } from "../../../layout";
 import { blend, clonePose, frame, type Frame, type Hand } from "../../frame";
+import { faceAt, type Lean } from "../../face";
 import { ANKLE, fk, jointPoint } from "../../ik";
 import { angleLerp } from "../../path";
 import { smooth } from "../../sequence";
@@ -12,8 +13,6 @@ import type { Origin, Spot } from "../types";
 import { fade as fadeObj } from "../../../fx/glow";
 
 export const SHORT_BLEND = 0.15;
-
-export const MOUTH = { y: 0.062, z: 0.145 };
 
 export const COMMON = {
   turnEnd: 0.35,
@@ -132,10 +131,8 @@ export function stationary(a: Frame, b: Frame, k: number): Frame {
   return blend(a, b, smooth(clamp01(k)));
 }
 
-export function mouth(f: Frame, out = 0.07, down = 0): Vec3 {
-  const sk = fk(f.body);
-  const p = jointPoint(sk, "head", [0, MOUTH.y - down, MOUTH.z + out]);
-  return body(f, [p.x, p.y, p.z]);
+export function mouth(f: Frame, out = 0.07, down = 0, lean: Lean = {}): Vec3 {
+  return faceAt(f, "mouth", lean, [0, -down, out]);
 }
 
 export function chest(f: Frame, up: number, out: number, side = 0): Vec3 {

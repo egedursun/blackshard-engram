@@ -574,6 +574,7 @@ function yawnPose(ctx: Ctx, lt: number): Frame {
   const cover = ramp(lt, Y.cover[0], Y.cover[1]) * (1 - ramp(lt, Y.uncover[0], Y.uncover[1]));
   const lift = Y.shrug * up;
   f.hands.L = { p: body(f, [Y.rest.L[0] + 0.012 * up, Y.rest.L[1] + lift, Y.rest.L[2]]), w: 1, elbow: [1, -1, -0.3] };
+  f.look = { p: camera(ctx), w: 0.5 * (1 - up) };
   const rest = body(f, [Y.rest.R[0] - 0.012 * up, Y.rest.R[1] + lift, Y.rest.R[2]]);
   const lips = mouth(f, 0.045, 0.004);
   const arc = Math.sin(Math.PI * cover) * 0.1;
@@ -581,7 +582,6 @@ function yawnPose(ctx: Ctx, lt: number): Frame {
   const along = lerp3(rest, lips, cover);
   f.hands.R = { p: [along[0] + fw.x * arc, along[1], along[2] + fw.y * arc], w: 1, elbow: lerp3([-1, -1, -0.3], [-0.2, -1, 0.25], cover), wrist: [0.6 * cover, 0, 0.3 * cover], twist: 0.5 * cover };
   f.lids = ramp(lt, Y.lids[0], Y.lids[1]) * (1 - ramp(lt, Y.lids[2], Y.lids[3]));
-  f.look = { p: camera(ctx), w: 0.5 * (1 - up) };
   return f;
 }
 

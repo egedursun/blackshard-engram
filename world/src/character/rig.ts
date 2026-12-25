@@ -120,6 +120,17 @@ export const HAIR = {
 
 export const EAR = { w: 0.022, h: 0.05, d: 0.04, out: 0.008, y: -0.005, z: -0.01 };
 
+export const MOUTH = { w: 0.06, h: 0.014, d: 0.01, down: 0.068, out: 0.002 };
+
+export type FacePoint = "mouth" | "ear.L" | "ear.R";
+
+export function facePoint(B: Proportions, at: FacePoint): [number, number, number] {
+  const H = B.head;
+  if (at === "mouth") return [0, H.y - MOUTH.down, H.z + H.d / 2 + MOUTH.out];
+  const sx = at === "ear.L" ? 1 : -1;
+  return [sx * (H.w / 2 + EAR.out + EAR.w / 2), H.y + EAR.y, H.z + EAR.z];
+}
+
 export const FLUSH = /^body\.(eye|brow|lash|nose|mouth|ear|top\.inner|jacket\.band|chest\.panel|cuff)/;
 
 export const EYE = { w: 0.036, h: 0.05, x: 0.058, y: 0.006, pw: 0.02, ph: 0.028, brow: 0.05, shiftX: 0.006, shiftY: 0.009, browLift: 0.007 };
@@ -440,7 +451,7 @@ export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean 
     block(j.head, EAR.w, EAR.h, EAR.d, skinShade, sx * (H.w / 2 + EAR.out), H.y + EAR.y, H.z + EAR.z, "body.ear", 0.008);
   }
   block(j.head, 0.026, 0.026, 0.02, skinShade, 0, H.y - 0.025, front + 0.006, "body.nose", 0.008);
-  block(j.head, 0.06, 0.014, 0.01, mouth, 0, H.y - 0.068, front + 0.002, "body.mouth", 0.005);
+  block(j.head, MOUTH.w, MOUTH.h, MOUTH.d, mouth, ...facePoint(B, "mouth"), "body.mouth", 0.005);
 
   for (const side of ["L", "R"] as const) {
     const sx = side === "L" ? 1 : -1;
