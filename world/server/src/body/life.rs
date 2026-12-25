@@ -1383,6 +1383,7 @@ impl Stage {
     }
 
     fn new_act(&mut self, kind: Kind, variant: Option<&'static str>, minutes: Option<u64>, now: i64) -> Act {
+        let spanned = life::span_ms(kind.name).and_then(|_| life::spanned_ms(kind.name, self.life.rng.below(usize::MAX)));
         let mut input = serde_json::json!({ "type": kind.name });
         if let Some(m) = minutes {
             input["minutes"] = serde_json::json!(m);
@@ -1402,7 +1403,7 @@ impl Stage {
             id: self.life_id(),
             kind,
             variant,
-            planned_ms: needs::paced(life::planned_ms(kind.name, minutes, &self.rules), &self.rules).round() as i64,
+            planned_ms: needs::paced(spanned.unwrap_or_else(|| life::planned_ms(kind.name, minutes, &self.rules)), &self.rules).round() as i64,
             by_job: None,
             source: SELF_SOURCE,
             forced: false,
@@ -2584,7 +2585,7 @@ mod tests {
         (st, beats, starts, longest, picks)
     }
 
-    const SEEDED_DAY: u64 = 0x44f6_32a2_c205_95ad;
+    const SEEDED_DAY: u64 = 0xbdf7_18c8_6a7f_4c08;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;

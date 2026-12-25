@@ -6,7 +6,9 @@ import { bodyRot, type Hold } from "../../face";
 import { smooth } from "../../sequence";
 import type { Live } from "../types";
 import { clamp01 } from "../private/util";
-import { CAMERA_HEADING } from "../kit";
+import { CAMERA_HEADING, easedSpeed, pathOf, standing, walkAlong } from "../kit";
+import type { Point } from "../../../layout";
+import { pivot } from "../salon/common";
 
 export function holdAt(kind: string, f: Pick<Frame, "heading">, h: Hold, hand: "L" | "R" | null = "R", opacity = 1): Held {
   return { kind, hand, opacity, at: h.at, rot: bodyRot(h, f.heading) };
@@ -50,4 +52,24 @@ export function toView(f: Pick<Frame, "x" | "y" | "heading">, y: number): Vec3 {
 export function towardCamera(heading: number, amount: number): number {
   const gap = Math.atan2(Math.sin(CAMERA_HEADING - heading), Math.cos(CAMERA_HEADING - heading));
   return heading + Math.sign(gap) * Math.min(Math.abs(gap), amount);
+}
+
+export const STEP_IN = { lift: 0.025 };
+
+export function liftFoot(f: Frame, k: number): Frame {
+  if (k <= 0 || k >= 1) return f;
+  const foot = f.feet[k < 0.5 ? "L" : "R"];
+  if (foot) foot.p = [foot.p[0], foot.p[1] + STEP_IN.lift * Math.sin(k * 2 * Math.PI) ** 2, foot.p[2]];
+  return f;
+}
+
+export const TURN_FIRST = { seconds: 0.7 };
+
+export function turnThenWalk(pts: Point[], u: number, seconds: number, t: number, from: number, to: number): Frame {
+  const first = Math.atan2(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+  if (u < TURN_FIRST.seconds) return pivot(standing(pts[0].x, pts[0].y, from, t), from, first, u / TURN_FIRST.seconds);
+  const path = pathOf(pts);
+  const walk = seconds - TURN_FIRST.seconds;
+  const q = Math.min(1, Math.max(0, (u - TURN_FIRST.seconds) / walk));
+  return walkAlong(path, path.length * smooth(q), t, to, first, undefined, undefined, easedSpeed(path.length, walk));
 }

@@ -5,11 +5,11 @@ import { TERRACE_ITEMS } from "../../../items/terrace";
 import type { Point } from "../../../layout";
 import { blend, type Frame, type Held } from "../../frame";
 import { mixHold, toFace, type Aim, type Grip, type Hold } from "../../face";
-import { easedSpeed, pathOf, sitPhase, spotOf, walkAlong, type Seat } from "../kit";
+import { sitPhase, spotOf, type Seat } from "../kit";
 import type { Ctx, Info, Phase, Spot } from "../types";
 import { lookTo, near, pt, reachTo, seg, smooth, stand, step } from "../private/util";
 import { bow } from "../salon/common";
-import { holdAt, mix3, palmOf, toView } from "./common";
+import { holdAt, liftFoot, mix3, palmOf, toView, turnThenWalk } from "./common";
 
 export const DRINKING = {
   sit: 2.4,
@@ -106,10 +106,7 @@ export function restPalms(f: Frame): { L: Vec3; R: Vec3 } {
 
 function walking(g: DrinkGeo, q: number, t: number, back = false): Frame {
   const pts = back ? [...g.path].reverse() : g.path;
-  const start = back ? g.seat.heading : g.s.poseLook;
-  const end = back ? g.s.poseLook : g.seat.heading;
-  const path = pathOf(pts);
-  return walkAlong(path, path.length * smooth(Math.min(1, Math.max(0, q))), t, end, start, undefined, undefined, easedSpeed(path.length, g.spec.walk));
+  return turnThenWalk(pts, q * g.spec.walk, g.spec.walk, t, back ? g.seat.heading : g.s.poseLook, back ? g.s.poseLook : g.seat.heading);
 }
 
 function seatedAt(g: DrinkGeo, t: number, k = 1): Frame {
@@ -204,7 +201,7 @@ export function drinkFrame(spec: DrinkSpec) {
       return carrying(spec, f, carrySaucer(f));
     }
     const lean = st.stage === "put" ? Math.sin(Math.PI * Math.min(1, st.k)) : 0;
-    const f = bow(g.counter(t, D.closer * lean), D.bow * lean);
+    const f = bow(liftFoot(g.counter(t, D.closer * lean), st.stage === "put" ? (st.k < 0.5 ? st.k * 2 : (st.k - 0.5) * 2) : 1), D.bow * lean);
     const set = g.set;
     const pinch: Vec3 = [set[0], set[1] + D.pinch, set[2]];
     const rest = restPalms(f);
