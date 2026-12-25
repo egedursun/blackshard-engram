@@ -8,6 +8,8 @@ import { pending } from "./pending";
 
 const pick = process.env.MOVES ? new Set(process.env.MOVES.split(",")) : null;
 
+export const LATE_DESK = { moves: ["web_search", "engram_search", "describe_video", "listen_audio", "search_audio", "fruit"], at: [0.85, 0.9, 0.95] };
+
 function fmt(r: ReturnType<typeof sweep>): string[] {
   return [
     ...r.hits.slice(0, 8).map((h) => `hit ${h.body}/${h.part} at ${h.t.toFixed(2)}`),
@@ -69,6 +71,18 @@ export function sweepSuite(name: string, kits: Kit[]): void {
         }
         expect(problems).toEqual([]);
       });
+      if (LATE_DESK.moves.includes(m.id))
+        it(`${m.id} stopped or cut late in its enter rises and steps clear of the desk at every copy`, () => {
+          const problems: string[] = [];
+          for (const body of bodiesFor(m))
+            for (const item of itemsFor(m))
+              for (const k of LATE_DESK.at)
+                for (const cut of [true, false]) {
+                  const r = sweep(m, runFor(m, item, { stop: m.enter * k, cut, body }));
+                  problems.push(...r.hits.slice(0, 4).map((h) => `${body} ${item} ${cut ? "cut" : "stopped"} at ${k} of the enter: hit ${h.body}/${h.part} at ${h.t.toFixed(2)}`));
+                }
+          expect(problems).toEqual([]);
+        });
       it.skipIf(pending(m.id, "cut-sweep"))(`${m.id} cuts in at most one second with held objects fading`, () => {
         const item = itemsFor(m)[0];
         const problems: string[] = [];
