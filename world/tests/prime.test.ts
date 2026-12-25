@@ -205,7 +205,7 @@ describe("the primer does not wait forever for a calm screen", () => {
     p.load(drawn(scene));
     let frames = 0;
     while (compiled === 0 && frames < 1000) {
-      clock.t += frames % 2 ? 16 : 200;
+      clock.t += frames % 3 === 2 ? 200 : 16;
       p.step();
       frames++;
     }

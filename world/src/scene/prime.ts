@@ -8,7 +8,7 @@ import { HELD_NO_SHADOW } from "../fx/held";
 import { buildLive, emptyFx } from "../fx/live";
 import { PROP_BUILDS, buildProp } from "../fx/props";
 
-export const PRIME = { samples: [0.25, 0.75], budget: 6, frame: 50, long: 3, calm: 10, calmGap: 20, steady: 1.5, patience: 8_000, steps: 30, most: 256 };
+export const PRIME = { samples: [0.25, 0.75], budget: 6, frame: 50, long: 3, calm: 10, calmGap: 20, steady: 1.5, patience: 8_000, steps: 30, most: 256, window: 31 };
 
 export type Gpu = { primed: boolean; programs: number; cold: number };
 
@@ -177,7 +177,7 @@ export class Primer {
   private last: number | null = null;
   private calm = 0;
   private started = false;
-  private fastest = Infinity;
+  private gaps: number[] = [];
   private total = 0;
   private since: number | null = null;
   size = 1;
@@ -200,8 +200,14 @@ export class Primer {
     return this.loaded && this.queue.length === 0 && this.compiling === null;
   }
 
+  private get typical(): number {
+    if (!this.gaps.length) return 0;
+    const sorted = [...this.gaps].sort((a, b) => a - b);
+    return sorted[Math.floor(sorted.length / 2)];
+  }
+
   private get least(): number {
-    return this.fastest > PRIME.frame ? Math.max(1, Math.ceil(this.total / PRIME.steps)) : 1;
+    return this.typical > PRIME.frame ? Math.max(1, Math.ceil(this.total / PRIME.steps)) : 1;
   }
 
   step(): void {
@@ -209,10 +215,13 @@ export class Primer {
     const began = this.now();
     this.since ??= began;
     const gap = this.last === null ? 0 : began - this.last;
-    if (this.last !== null && gap > 0) this.fastest = Math.min(this.fastest, gap);
-    const long = gap > Math.max(PRIME.frame, this.fastest * PRIME.long);
+    if (this.last !== null && gap > 0) {
+      this.gaps.push(gap);
+      if (this.gaps.length > PRIME.window) this.gaps.shift();
+    }
+    const long = gap > Math.max(PRIME.frame, this.typical * PRIME.long);
     if (!this.started) {
-      this.calm = this.last !== null && gap <= Math.max(PRIME.calmGap, this.fastest * PRIME.steady) ? this.calm + 1 : 0;
+      this.calm = this.last !== null && gap <= Math.max(PRIME.calmGap, this.typical * PRIME.steady) ? this.calm + 1 : 0;
       this.last = began;
       if (this.calm < PRIME.calm && began - this.since < PRIME.patience) return;
       this.started = true;
