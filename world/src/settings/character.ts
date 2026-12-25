@@ -1,4 +1,5 @@
-import { bodyFor, type BodyType, type Gender } from "../character/outfit";
+import { bodyFor, serveLooks, type BodyType, type Gender } from "../character/outfit";
+import type { BodyLooks } from "../protocol";
 
 export type BodySetting = BodyType | null;
 
@@ -34,6 +35,7 @@ export type CharacterStore = {
   setting(): BodySetting;
   apply(s: Partial<CharacterSettings>, profile?: Profile | null): void;
   choose(body: BodyType): CharacterPatch;
+  serve(looks: BodyLooks | null | undefined): void;
   subscribe(f: (body: BodyType) => void): () => void;
 };
 
@@ -60,6 +62,10 @@ export function characterStore(initial: CharacterSettings = { body: null }, prof
       setting = body;
       emit();
       return { body };
+    },
+    serve(looks) {
+      if (!serveLooks(looks)) return;
+      for (const f of subs) f(current);
     },
     subscribe(f) {
       subs.add(f);

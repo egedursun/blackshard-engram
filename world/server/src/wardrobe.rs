@@ -1,27 +1,33 @@
+use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use ts_rs::TS;
 
+use crate::app::App;
 use crate::protocol::Physique;
 use crate::rules::wardrobe::{
-    Legacy, LegacyTone, Piece, Slot, Style, Swatch, BEARDS, COLOURS, EYES, HAIR_COLOURS, HAIR_STYLES, JACKET, LEGACY_FEMALE, LEGACY_MALE, MEDIUM, NO_BEARD,
-    NO_SOCKS, PATTERNS, PIECES, PLAIN, SKINS, TRAINERS, TROUSERS, TSHIRT,
+    Legacy, LegacyTone, Modelled, Piece, Slot, Style, Swatch, BALD, BEARDS, BUILDS, COLOURS, DEEPER_PERMILLE, EYES, FACE_FEMALE, FACE_MALE, HAIR_COLOURS,
+    HAIR_STYLES, JACKET, JACKET_TRIM, LEGACY_FEMALE, LEGACY_MALE, LIGHTER_PERMILLE, MAX_EXTRAS, MEDIUM, NO_BEARD, NO_SOCKS, PATTERNS, PIECES, PLAIN, SHORTCUTS,
+    SKINS, TONE_SHADES_MAX, TRAINERS, TRAINER_SOLE, TROUSERS, TSHIRT,
 };
+use crate::store::Sql;
 use crate::text::Lang;
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Tone {
     pub main: String,
     #[serde(default)]
     pub shades: Vec<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Shade {
     pub name: String,
     #[serde(default)]
     pub tone: Option<Tone>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Hair {
     pub style: String,
     pub colour: String,
@@ -29,7 +35,7 @@ pub struct Hair {
     pub tone: Option<Tone>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Worn {
     pub piece: String,
     #[serde(default)]
@@ -39,7 +45,7 @@ pub struct Worn {
     pub tone: Option<Tone>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Look {
     pub build: String,
     pub skin: Shade,
@@ -168,6 +174,282 @@ pub fn legacy(body: Physique) -> Look {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct BodyLooks {
+    pub male: Look,
+    pub female: Look,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fault {
+    Build,
+    Skin,
+    Eyes,
+    HairStyle,
+    HairColour,
+    Beard,
+    Piece(Slot),
+    OnePieceAndParts,
+    NoTop,
+    NoBottom,
+    Colour,
+    NoColour,
+    Uncoloured,
+    Pattern,
+    Unpatterned,
+    Extras,
+    Twice,
+    Tone,
+    Shortcut,
+    NotModelled,
+    Storage,
+}
+
+fn hex_ok(t: &str) -> bool {
+    rgb(t).is_some()
+}
+
+fn tone_ok(t: &Option<Tone>) -> bool {
+    t.as_ref()
+        .is_none_or(|t| hex_ok(&t.main) && t.shades.len() <= TONE_SHADES_MAX && t.shades.iter().all(|s| hex_ok(s)))
+}
+
+fn worn_ok(w: &Worn, slot: Slot) -> Result<&'static Piece, Fault> {
+    let p = piece(&w.piece).filter(|p| p.slot == slot).ok_or(Fault::Piece(slot))?;
+    match (&w.colour, p.coloured) {
+        (Some(c), true) if swatch(c, &COLOURS).is_none() => return Err(Fault::Colour),
+        (None, true) => return Err(Fault::NoColour),
+        (Some(_), false) => return Err(Fault::Uncoloured),
+        _ => {}
+    }
+    if !PATTERNS.iter().any(|n| n.id == w.pattern) {
+        return Err(Fault::Pattern);
+    }
+    if w.pattern != PLAIN && !p.patterned {
+        return Err(Fault::Unpatterned);
+    }
+    if !tone_ok(&w.tone) {
+        return Err(Fault::Tone);
+    }
+    Ok(p)
+}
+
+fn hair_ok(h: &Hair, styles: &'static [Style], fault: Fault) -> Result<&'static Style, Fault> {
+    let s = style(&h.style, styles).ok_or(fault)?;
+    if swatch(&h.colour, &HAIR_COLOURS).is_none() {
+        return Err(Fault::HairColour);
+    }
+    if !tone_ok(&h.tone) {
+        return Err(Fault::Tone);
+    }
+    Ok(s)
+}
+
+pub fn validate(look: &Look) -> Result<(), Fault> {
+    BUILDS.iter().find(|b| b.id == look.build).ok_or(Fault::Build)?;
+    swatch(&look.skin.name, &SKINS).ok_or(Fault::Skin)?;
+    swatch(&look.eyes.name, &EYES).ok_or(Fault::Eyes)?;
+    if !tone_ok(&look.skin.tone) || !tone_ok(&look.eyes.tone) {
+        return Err(Fault::Tone);
+    }
+    hair_ok(&look.hair, &HAIR_STYLES, Fault::HairStyle)?;
+    hair_ok(&look.beard, &BEARDS, Fault::Beard)?;
+    match &look.one_piece {
+        Some(one) => {
+            worn_ok(one, Slot::OnePiece)?;
+            if look.top.is_some() || look.outer.is_some() || look.bottom.is_some() {
+                return Err(Fault::OnePieceAndParts);
+            }
+        }
+        None => {
+            if look.top.is_none() && look.outer.is_none() {
+                return Err(Fault::NoTop);
+            }
+            if look.bottom.is_none() {
+                return Err(Fault::NoBottom);
+            }
+        }
+    }
+    for (slot, w) in [
+        (Slot::Top, &look.top),
+        (Slot::Outer, &look.outer),
+        (Slot::Bottom, &look.bottom),
+        (Slot::Head, &look.head),
+        (Slot::Eyewear, &look.eyewear),
+    ] {
+        if let Some(w) = w {
+            worn_ok(w, slot)?;
+        }
+    }
+    worn_ok(&look.socks, Slot::Socks)?;
+    worn_ok(&look.shoes, Slot::Shoes)?;
+    if look.extras.len() > MAX_EXTRAS {
+        return Err(Fault::Extras);
+    }
+    for (n, e) in look.extras.iter().enumerate() {
+        worn_ok(e, Slot::Extra)?;
+        if look.extras[..n].iter().any(|o| o.piece == e.piece) {
+            return Err(Fault::Twice);
+        }
+    }
+    Ok(())
+}
+
+pub fn drawable(look: &Look) -> bool {
+    let styled = |h: &Hair, all: &'static [Style]| style(&h.style, all).is_some_and(|s| s.modelled);
+    let drawn = |w: &Worn| {
+        w.pattern == PLAIN
+            && piece(&w.piece).is_some_and(|p| match p.modelled {
+                Modelled::Yes => true,
+                Modelled::UnderOuter => look.outer.is_some(),
+                Modelled::No => false,
+            })
+    };
+    validate(look).is_ok()
+        && BUILDS.iter().any(|b| b.id == look.build && b.modelled)
+        && styled(&look.hair, &HAIR_STYLES)
+        && styled(&look.beard, &BEARDS)
+        && order(look).into_iter().all(|(_, w)| drawn(w))
+        && drawn(&look.socks)
+}
+
+pub fn dressed(look: &Look, shortcut: &str, colour: &str) -> Result<Look, Fault> {
+    let s = SHORTCUTS.iter().find(|s| s.id == shortcut).ok_or(Fault::Shortcut)?;
+    swatch(colour, &COLOURS).ok_or(Fault::Colour)?;
+    let mut out = look.clone();
+    out.one_piece = None;
+    out.top = None;
+    out.outer = None;
+    out.bottom = None;
+    out.extras.retain(|e| !s.pieces.contains(&e.piece.as_str()));
+    for id in s.pieces {
+        let p = piece(id).ok_or(Fault::Shortcut)?;
+        let w = Worn {
+            piece: id.to_string(),
+            colour: p.coloured.then(|| colour.to_string()),
+            pattern: PLAIN.to_string(),
+            tone: None,
+        };
+        match p.slot {
+            Slot::Top => out.top = Some(w),
+            Slot::Outer => out.outer = Some(w),
+            Slot::Bottom => out.bottom = Some(w),
+            Slot::Extra => out.extras.push(w),
+            _ => return Err(Fault::Shortcut),
+        }
+    }
+    validate(&out)?;
+    Ok(out)
+}
+
+pub fn chosen(conn: &Connection, world: i64) -> Sql<Option<Look>> {
+    let text: Option<String> = conn
+        .query_row("SELECT look FROM world_looks WHERE world_id = ?1", [world], |r| r.get(0))
+        .optional()?;
+    Ok(text.and_then(|t| serde_json::from_str::<Look>(&t).ok()).filter(|l| validate(l).is_ok()))
+}
+
+pub fn choose(conn: &Connection, world: i64, look: &Look, at: i64) -> Result<(), Fault> {
+    validate(look)?;
+    if !drawable(look) {
+        return Err(Fault::NotModelled);
+    }
+    let text = serde_json::to_string(look).map_err(|_| Fault::Storage)?;
+    conn.execute(
+        "INSERT INTO world_looks (world_id, look, updated_at) VALUES (?1, ?2, ?3) ON CONFLICT(world_id) DO UPDATE SET look = excluded.look, updated_at = excluded.updated_at",
+        params![world, text, at],
+    )
+    .map_err(|_| Fault::Storage)?;
+    Ok(())
+}
+
+pub fn looks(stored: Option<Look>) -> BodyLooks {
+    match stored {
+        Some(l) => BodyLooks { male: l.clone(), female: l },
+        None => BodyLooks {
+            male: legacy(Physique::Male),
+            female: legacy(Physique::Female),
+        },
+    }
+}
+
+impl App {
+    pub fn shown_body(&self, world: i64) -> Physique {
+        let chosen = crate::continuity::load(&self.db(), world, &self.rules).ok().and_then(|c| c.body);
+        chosen.unwrap_or_else(|| self.profile_of_world(world).map(|p| p.gender).unwrap_or_default().physique())
+    }
+
+    pub fn looks_of(&self, world: i64) -> BodyLooks {
+        looks(chosen(&self.db(), world).ok().flatten())
+    }
+
+    pub fn look_of(&self, world: i64) -> Look {
+        let all = self.looks_of(world);
+        match self.shown_body(world) {
+            Physique::Male => all.male,
+            Physique::Female => all.female,
+        }
+    }
+}
+
+fn swatches(all: &[Swatch]) -> Value {
+    Value::Array(all.iter().map(|s| json!({ "id": s.id, "tr": s.tr, "en": s.en, "tone": s.tone })).collect())
+}
+
+fn styles(all: &[Style]) -> Value {
+    Value::Array(
+        all.iter()
+            .map(|s| json!({ "id": s.id, "tr": s.tr, "en": s.en, "modelled": s.modelled }))
+            .collect(),
+    )
+}
+
+fn modelled_word(m: Modelled) -> &'static str {
+    match m {
+        Modelled::No => "no",
+        Modelled::Yes => "yes",
+        Modelled::UnderOuter => "under_outer",
+    }
+}
+
+pub fn catalog() -> Value {
+    let face = |f: &crate::rules::wardrobe::Face| json!({ "white": f.white, "mouth": f.mouth, "lashes": f.lashes, "brows": f.brows });
+    json!({
+        "slots": Slot::ALL.iter().map(|s| s.as_str()).collect::<Vec<_>>(),
+        "colours": swatches(&COLOURS),
+        "hair_colours": swatches(&HAIR_COLOURS),
+        "skins": swatches(&SKINS),
+        "eyes": swatches(&EYES),
+        "patterns": PATTERNS.iter().map(|p| json!({ "id": p.id, "tr": p.tr, "en": p.en })).collect::<Vec<_>>(),
+        "hair_styles": styles(&HAIR_STYLES),
+        "beards": styles(&BEARDS),
+        "pieces": PIECES.iter().map(|p| json!({
+            "id": p.id, "tr": p.tr, "en": p.en, "slot": p.slot.as_str(),
+            "coloured": p.coloured, "patterned": p.patterned, "modelled": modelled_word(p.modelled),
+        })).collect::<Vec<_>>(),
+        "shortcuts": SHORTCUTS.iter().map(|s| json!({ "id": s.id, "tr": s.tr, "en": s.en, "pieces": s.pieces })).collect::<Vec<_>>(),
+        "builds": BUILDS.iter().map(|b| json!({
+            "id": b.id, "tr": b.tr, "en": b.en, "modelled": b.modelled,
+            "deltas": b.deltas.iter().map(|d| json!({ "part": d.part, "width": d.width, "depth": d.depth })).collect::<Vec<_>>(),
+        })).collect::<Vec<_>>(),
+        "legacy": looks(None),
+        "render": {
+            "faces": { "male": face(&FACE_MALE), "female": face(&FACE_FEMALE) },
+            "jacket_trim": JACKET_TRIM,
+            "trainer_sole": TRAINER_SOLE,
+            "lighter_permille": LIGHTER_PERMILLE,
+            "deeper_permille": DEEPER_PERMILLE,
+        },
+        "max_extras": MAX_EXTRAS,
+    })
+}
+
+pub fn export(config: &ts_rs::Config, dir: &std::path::Path) -> Result<(), String> {
+    BodyLooks::export_all(config).map_err(|e| e.to_string())?;
+    let text = serde_json::to_string_pretty(&catalog()).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join("wardrobe.json"), format!("{text}\n")).map_err(|e| e.to_string())
+}
+
 pub fn piece(id: &str) -> Option<&'static Piece> {
     PIECES.iter().find(|p| p.id == id)
 }
@@ -199,7 +481,7 @@ pub fn worn_words(w: &Worn, lang: Lang) -> String {
 
 fn hair_words(h: &Hair, styles: &'static [Style], lang: Lang) -> Option<String> {
     let s = style(&h.style, styles)?;
-    let colour = swatch(&h.colour, &HAIR_COLOURS).filter(|_| s.id != crate::rules::wardrobe::BALD && s.id != NO_BEARD);
+    let colour = swatch(&h.colour, &HAIR_COLOURS).filter(|_| s.id != BALD && s.id != NO_BEARD);
     Some(match colour {
         Some(c) => format!("{}, {}", pick(lang, s.tr, s.en), pick(lang, c.tr, c.en)),
         None => pick(lang, s.tr, s.en),
@@ -305,5 +587,344 @@ mod tests {
             ["beyaz tişört", "yeşil ceket", "lacivert kumaş pantolon", "kahverengi spor ayakkabı"]
         );
         assert_eq!(female.hair.as_deref(), Some("uzun, kahverengi"));
+    }
+
+    fn worn(piece: &str, colour: Option<&str>) -> Worn {
+        Worn {
+            piece: piece.into(),
+            colour: colour.map(str::to_string),
+            pattern: PLAIN.into(),
+            tone: None,
+        }
+    }
+
+    #[test]
+    fn a_one_piece_takes_the_place_of_the_top_the_jacket_and_the_bottom() {
+        let mut look = legacy(Physique::Male);
+        assert_eq!(validate(&look), Ok(()));
+        look.one_piece = Some(worn("dress", Some("red")));
+        assert_eq!(validate(&look), Err(Fault::OnePieceAndParts));
+        look.top = None;
+        look.outer = None;
+        look.bottom = None;
+        assert_eq!(validate(&look), Ok(()));
+        look.one_piece = Some(worn(TSHIRT, Some("red")));
+        assert_eq!(validate(&look), Err(Fault::Piece(Slot::OnePiece)));
+        let mut parts = legacy(Physique::Male);
+        parts.bottom = None;
+        assert_eq!(validate(&parts), Err(Fault::NoBottom));
+        let mut bare = legacy(Physique::Male);
+        bare.outer = None;
+        assert_eq!(validate(&bare), Err(Fault::NoTop));
+    }
+
+    #[test]
+    fn only_the_jacket_is_an_outer_layer_and_each_piece_stays_in_its_own_slot() {
+        let mut look = legacy(Physique::Female);
+        look.outer = Some(worn("hoodie", Some("grey")));
+        assert_eq!(validate(&look), Err(Fault::Piece(Slot::Outer)));
+        look.outer = Some(worn(JACKET, Some("grey")));
+        look.top = Some(worn(JACKET, Some("grey")));
+        assert_eq!(validate(&look), Err(Fault::Piece(Slot::Top)));
+        look.top = Some(worn("shirt", Some("white")));
+        look.head = Some(worn("glasses", Some("black")));
+        assert_eq!(validate(&look), Err(Fault::Piece(Slot::Head)), "one head piece, and glasses are not one");
+        look.head = Some(worn("beanie", Some("black")));
+        look.eyewear = Some(worn("hat", Some("black")));
+        assert_eq!(validate(&look), Err(Fault::Piece(Slot::Eyewear)));
+        look.eyewear = Some(worn("sunglasses", Some("black")));
+        assert_eq!(validate(&look), Ok(()));
+        look.shoes = worn("scarf", Some("red"));
+        assert_eq!(validate(&look), Err(Fault::Piece(Slot::Shoes)));
+    }
+
+    #[test]
+    fn the_other_accessories_stack_once_each() {
+        let mut look = legacy(Physique::Male);
+        let all = ["scarf", "tie", "necklace", "earrings", "watch", "backpack", "headphones"];
+        look.extras = all.iter().map(|p| worn(p, Some("black"))).collect();
+        assert_eq!(validate(&look), Ok(()));
+        look.extras.push(worn("tie", Some("red")));
+        assert_eq!(validate(&look), Err(Fault::Extras));
+        look.extras = vec![worn("watch", Some("black")), worn("watch", Some("white"))];
+        assert_eq!(validate(&look), Err(Fault::Twice));
+        look.extras = vec![worn("hat", Some("black"))];
+        assert_eq!(validate(&look), Err(Fault::Piece(Slot::Extra)));
+    }
+
+    #[test]
+    fn patterns_go_only_on_pieces_that_take_them_and_never_on_shoes_or_socks() {
+        let mut look = legacy(Physique::Male);
+        for pattern in ["striped", "checked", "dotted", "camo"] {
+            look.outer = Some(Worn {
+                pattern: pattern.into(),
+                ..worn(JACKET, Some("navy"))
+            });
+            assert_eq!(validate(&look), Ok(()), "{pattern}");
+        }
+        look.shoes = Worn {
+            pattern: "striped".into(),
+            ..worn(TRAINERS, Some("black"))
+        };
+        assert_eq!(validate(&look), Err(Fault::Unpatterned));
+        look.shoes = worn(TRAINERS, Some("black"));
+        look.socks = Worn {
+            pattern: "dotted".into(),
+            ..worn("short_socks", Some("white"))
+        };
+        assert_eq!(validate(&look), Err(Fault::Unpatterned));
+        look.socks = worn("short_socks", Some("white"));
+        look.eyewear = Some(Worn {
+            pattern: "camo".into(),
+            ..worn("glasses", Some("black"))
+        });
+        assert_eq!(validate(&look), Err(Fault::Unpatterned));
+        look.eyewear = None;
+        look.outer = Some(Worn {
+            pattern: "paisley".into(),
+            ..worn(JACKET, Some("navy"))
+        });
+        assert_eq!(validate(&look), Err(Fault::Pattern));
+        for p in PIECES.iter().filter(|p| matches!(p.slot, Slot::Shoes | Slot::Socks)) {
+            assert!(!p.patterned, "{}", p.id);
+        }
+    }
+
+    #[test]
+    fn colours_come_from_the_catalog_and_bare_feet_and_no_socks_have_none() {
+        let mut look = legacy(Physique::Male);
+        look.bottom = Some(worn(TROUSERS, Some("teal")));
+        assert_eq!(validate(&look), Err(Fault::Colour));
+        look.bottom = Some(worn(TROUSERS, None));
+        assert_eq!(validate(&look), Err(Fault::NoColour));
+        look.bottom = Some(worn(TROUSERS, Some("black")));
+        look.shoes = worn("barefoot", Some("black"));
+        assert_eq!(validate(&look), Err(Fault::Uncoloured));
+        look.shoes = worn("barefoot", None);
+        assert_eq!(validate(&look), Ok(()));
+        look.hair.colour = "blue".into();
+        assert_eq!(validate(&look), Err(Fault::HairColour));
+        look.hair.colour = "red".into();
+        look.skin.name = "olive".into();
+        assert_eq!(validate(&look), Err(Fault::Skin));
+        look.skin.name = "very_dark".into();
+        look.build = "huge".into();
+        assert_eq!(validate(&look), Err(Fault::Build));
+        look.build = "large".into();
+        look.outer = Some(Worn {
+            tone: Some(Tone {
+                main: "blue".into(),
+                shades: Vec::new(),
+            }),
+            ..worn(JACKET, Some("blue"))
+        });
+        assert_eq!(validate(&look), Err(Fault::Tone));
+    }
+
+    #[test]
+    fn only_what_is_modelled_can_be_chosen_and_todays_looks_are() {
+        let male = legacy(Physique::Male);
+        let female = legacy(Physique::Female);
+        assert!(drawable(&male) && drawable(&female));
+        let mut alone = female.clone();
+        alone.outer = None;
+        assert_eq!(validate(&alone), Ok(()));
+        assert!(!drawable(&alone), "a T-shirt without the jacket is not drawn yet");
+        let mut striped = male.clone();
+        striped.outer = Some(Worn {
+            pattern: "striped".into(),
+            ..worn(JACKET, Some("navy"))
+        });
+        assert!(!drawable(&striped), "patterns are not drawn yet");
+        let mut slim = male.clone();
+        slim.build = "slim".into();
+        assert!(validate(&slim).is_ok() && !drawable(&slim), "the slim and large bodies come later");
+        let mut recoloured = male.clone();
+        recoloured.outer = Some(worn(JACKET, Some("red")));
+        assert!(drawable(&recoloured));
+        let mut bun = male.clone();
+        bun.hair.style = "bun".into();
+        assert!(!drawable(&bun));
+        let modelled: Vec<&str> = PIECES.iter().filter(|p| p.modelled != Modelled::No).map(|p| p.id).collect();
+        assert_eq!(modelled, [TSHIRT, JACKET, TROUSERS, TRAINERS, NO_SOCKS]);
+        assert_eq!(
+            BUILDS.iter().map(|b| (b.id, b.modelled)).collect::<Vec<_>>(),
+            [("slim", false), (MEDIUM, true), ("large", false)]
+        );
+        assert!(BUILDS
+            .iter()
+            .all(|b| b.deltas.iter().all(|d| d.width > 0.5 && d.width < 1.5 && d.depth > 0.5 && d.depth < 1.5)));
+    }
+
+    #[test]
+    fn a_shortcut_fills_the_top_and_the_bottom_and_the_suit_brings_its_jacket_and_tie() {
+        let mut look = legacy(Physique::Male);
+        look.one_piece = Some(worn("bathrobe", Some("white")));
+        look.top = None;
+        look.outer = None;
+        look.bottom = None;
+        let suit = dressed(&look, "suit", "navy").unwrap();
+        assert_eq!(suit.one_piece, None);
+        assert_eq!(suit.top.as_ref().map(|w| w.piece.as_str()), Some("shirt"));
+        assert_eq!(suit.outer.as_ref().map(|w| w.piece.as_str()), Some(JACKET));
+        assert_eq!(suit.bottom.as_ref().map(|w| w.piece.as_str()), Some(TROUSERS));
+        assert_eq!(suit.extras.iter().map(|w| w.piece.as_str()).collect::<Vec<_>>(), ["tie"]);
+        let again = dressed(&suit, "suit", "black").unwrap();
+        assert_eq!(again.extras.len(), 1, "the tie is not doubled");
+        let casual = dressed(&suit, "tshirt_jeans", "blue").unwrap();
+        assert_eq!(
+            (
+                casual.outer.is_none(),
+                casual.top.unwrap().piece.as_str(),
+                casual.bottom.unwrap().piece.as_str()
+            ),
+            (true, TSHIRT, "jeans")
+        );
+        for s in SHORTCUTS {
+            assert!(dressed(&look, s.id, "grey").is_ok(), "{}", s.id);
+        }
+        assert_eq!(dressed(&look, "toga", "grey"), Err(Fault::Shortcut));
+        assert_eq!(dressed(&look, "suit", "teal"), Err(Fault::Colour));
+    }
+
+    fn worlds_at_fifteen() -> (tempfile::TempDir, Connection) {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("w.db");
+        crate::db::private_file(&path).unwrap();
+        let conn = Connection::open(&path).unwrap();
+        let looks_at = crate::db::MIGRATIONS.iter().position(|m| m.sql.contains("world_looks")).unwrap();
+        crate::db::migrate(&conn, Some(&path), &crate::db::MIGRATIONS[..looks_at]).unwrap();
+        conn.execute_batch(
+            "INSERT INTO connections (id, name, base_url, mcp_token_hash, created_at) VALUES (1, 'c', 'http://x', 'h', 1);
+             INSERT INTO worlds (id, connection_id, person_id, settings, created_at) VALUES (1, 1, 'venera', '{\"body\":\"female\"}', 1);
+             INSERT INTO worlds (id, connection_id, person_id, settings, created_at) VALUES (2, 1, 'deniz', '{}', 1);
+             INSERT INTO worlds (id, connection_id, person_id, settings, created_at) VALUES (3, 1, 'ege', '{\"body\":\"male\"}', 1);",
+        )
+        .unwrap();
+        (dir, conn)
+    }
+
+    #[test]
+    fn the_migration_keeps_every_world_in_todays_look() {
+        let (dir, conn) = worlds_at_fifteen();
+        let looked_before: Vec<BodyLooks> = (1..=3).map(|_| looks(None)).collect();
+        crate::db::migrate(&conn, Some(&dir.path().join("w.db")), crate::db::MIGRATIONS).unwrap();
+        for world in 1..=3 {
+            assert_eq!(chosen(&conn, world).unwrap(), None, "nothing is chosen by the migration");
+            assert_eq!(looks(chosen(&conn, world).unwrap()), looked_before[world as usize - 1]);
+        }
+        let today = looks(None);
+        assert_eq!(today.female, legacy(Physique::Female));
+        assert_eq!(today.male, legacy(Physique::Male));
+        assert_eq!(
+            today.female.outer.as_ref().and_then(|w| w.tone.as_ref()).map(|t| t.shades.clone()),
+            Some(vec!["#2a737b".to_string(), "#1a535a".to_string()])
+        );
+        assert_eq!(today.male.shoes.tone.as_ref().map(|t| t.shades.clone()), Some(vec![TRAINER_SOLE.to_string()]));
+    }
+
+    #[test]
+    fn a_chosen_look_is_kept_per_world_and_a_broken_or_unmodelled_one_is_refused() {
+        let (dir, conn) = worlds_at_fifteen();
+        crate::db::migrate(&conn, Some(&dir.path().join("w.db")), crate::db::MIGRATIONS).unwrap();
+        let mut red = legacy(Physique::Female);
+        red.outer = Some(worn(JACKET, Some("red")));
+        choose(&conn, 1, &red, 10).unwrap();
+        assert_eq!(chosen(&conn, 1).unwrap(), Some(red.clone()));
+        assert_eq!(looks(chosen(&conn, 1).unwrap()).male, red, "a chosen look fits either body");
+        assert_eq!(chosen(&conn, 2).unwrap(), None);
+        let mut dress = red.clone();
+        dress.one_piece = Some(worn("dress", Some("red")));
+        dress.top = None;
+        dress.outer = None;
+        dress.bottom = None;
+        assert_eq!(choose(&conn, 2, &dress, 11), Err(Fault::NotModelled));
+        assert_eq!(choose(&conn, 2, &legacy(Physique::Male), 12), Ok(()));
+        conn.execute("UPDATE world_looks SET look = '{\"build\":\"medium\"}' WHERE world_id = 2", [])
+            .unwrap();
+        assert_eq!(chosen(&conn, 2).unwrap(), None, "a row that no longer reads falls back to today's look");
+        conn.execute("DELETE FROM worlds WHERE id = 3", []).unwrap();
+        choose(&conn, 1, &legacy(Physique::Male), 13).unwrap();
+        let rows: i64 = conn.query_row("SELECT count(*) FROM world_looks", [], |r| r.get(0)).unwrap();
+        assert_eq!(rows, 2);
+    }
+
+    #[test]
+    fn the_catalog_holds_every_slot_style_colour_and_pattern_of_the_spec_in_both_languages() {
+        assert_eq!(
+            COLOURS.map(|c| c.tr),
+            [
+                "siyah",
+                "beyaz",
+                "gri",
+                "lacivert",
+                "mavi",
+                "yeşil",
+                "kırmızı",
+                "turuncu",
+                "sarı",
+                "pembe",
+                "mor",
+                "kahverengi"
+            ]
+        );
+        assert_eq!(HAIR_COLOURS.map(|c| c.tr), ["siyah", "kahverengi", "sarı", "kızıl", "gri", "beyaz"]);
+        assert_eq!(SKINS.map(|c| c.tr), ["çok açık", "açık", "buğday", "esmer", "koyu", "çok koyu"]);
+        assert_eq!(EYES.map(|c| c.tr), ["kahverengi", "ela", "yeşil", "mavi", "gri", "siyah"]);
+        assert_eq!(PATTERNS.map(|c| c.tr), ["düz", "çizgili", "kareli", "puantiyeli", "kamuflaj"]);
+        assert_eq!(HAIR_STYLES.map(|c| c.tr), ["kel", "kısa", "küt", "uzun", "atkuyruğu", "topuz", "afro"]);
+        assert_eq!(
+            BEARDS.map(|c| c.tr),
+            [
+                "yok",
+                "kirli sakal",
+                "bıyık",
+                "kalın bıyık",
+                "keçi sakalı",
+                "favori",
+                "kısa sakal",
+                "uzun sakal"
+            ]
+        );
+        assert_eq!(BUILDS.map(|c| c.tr), ["ince", "orta", "iri"]);
+        let of = |slot: Slot| PIECES.iter().filter(|p| p.slot == slot).map(|p| p.tr).collect::<Vec<_>>();
+        assert_eq!(of(Slot::OnePiece), ["elbise", "tulum", "bornoz"]);
+        assert_eq!(of(Slot::Top), ["tişört", "uzun kollu", "gömlek", "kazak", "kapüşonlu", "atlet"]);
+        assert_eq!(of(Slot::Outer), ["ceket"]);
+        assert_eq!(of(Slot::Bottom), ["kot", "kumaş pantolon", "eşofman altı", "şort", "etek", "tayt"]);
+        assert_eq!(
+            of(Slot::Shoes),
+            ["spor ayakkabı", "klasik ayakkabı", "bot", "topuklu", "sandalet", "terlik", "çıplak ayak"]
+        );
+        assert_eq!(of(Slot::Socks), ["çorapsız", "kısa çorap", "uzun çorap", "diz üstü çorap"]);
+        assert_eq!(of(Slot::Head), ["şapka", "bere", "kasket"]);
+        assert_eq!(of(Slot::Eyewear), ["gözlük", "güneş gözlüğü"]);
+        assert_eq!(of(Slot::Extra), ["atkı", "kravat", "kolye", "küpe", "saat", "sırt çantası", "kulaklık"]);
+        assert_eq!(
+            SHORTCUTS.map(|s| s.tr),
+            [
+                "tişört ve kot",
+                "kapüşonlu ve eşofman",
+                "gömlek ve pantolon",
+                "takım elbise",
+                "pijama",
+                "atlet ve şort"
+            ]
+        );
+        for s in COLOURS.iter().chain(&HAIR_COLOURS).chain(&SKINS).chain(&EYES) {
+            assert!(hex_ok(s.tone) && !s.en.is_empty(), "{}", s.id);
+        }
+        for p in &PIECES {
+            assert!(!p.tr.is_empty() && !p.en.is_empty(), "{}", p.id);
+        }
+        let ids: std::collections::HashSet<&str> = PIECES.iter().map(|p| p.id).collect();
+        assert_eq!(ids.len(), PIECES.len());
+    }
+
+    #[test]
+    fn todays_two_skins_take_the_nearest_of_the_six_tones() {
+        assert_eq!(nearest(LEGACY_MALE.skin.main, &SKINS).map(|s| s.id), Some("light"));
+        assert_eq!(nearest(LEGACY_FEMALE.skin.main, &SKINS).map(|s| s.id), Some("light"));
+        assert_eq!(nearest(LEGACY_MALE.eyes.main, &EYES).map(|s| s.id), Some("black"));
     }
 }

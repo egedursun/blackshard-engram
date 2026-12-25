@@ -119,11 +119,11 @@
    "text": "The world keeps an activity record.",
    "impl": [
     {
-     "at": "server/src/living.rs:575",
+     "at": "server/src/living.rs:566",
      "has": "pub fn activity_page"
     },
     {
-     "at": "server/src/http.rs:422",
+     "at": "server/src/http.rs:424",
      "has": "async fn activity_list"
     }
    ],
@@ -222,11 +222,11 @@
    "text": "No message is edited in place and no answer is rewritten; 'Yeniden düzenle / Edit again' only copies a message's text into the composer as a new message.",
    "impl": [
     {
-     "at": "server/src/http.rs:495",
+     "at": "server/src/http.rs:497",
      "has": "pub fn router"
     },
     {
-     "at": "server/src/http.rs:519",
+     "at": "server/src/http.rs:521",
      "has": ".route(\"/api/messages/{id}/retry\","
     },
     {
@@ -412,7 +412,7 @@
    "text": "The screen talks to the world server over WebSocket/HTTP; the server talks to BlackShard's HTTP API with the person's key.",
    "impl": [
     {
-     "at": "server/src/http.rs:495",
+     "at": "server/src/http.rs:497",
      "has": "pub fn router"
     },
     {
@@ -434,7 +434,7 @@
    "text": "BlackShard reaches the world over MCP for both world tools and hooks.",
    "impl": [
     {
-     "at": "server/src/http.rs:495",
+     "at": "server/src/http.rs:497",
      "has": "pub fn router"
     },
     {
@@ -601,7 +601,7 @@
    "text": "The world is added once to a profile as an ordinary external MCP server; one /mcp endpoint serves hooks and world tools.",
    "impl": [
     {
-     "at": "server/src/http.rs:495",
+     "at": "server/src/http.rs:497",
      "has": "pub fn router"
     },
     {
@@ -1495,7 +1495,7 @@
    "text": "Protocol types are generated from Rust (ts-rs), never written twice by hand.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1141",
+     "at": "server/src/protocol.rs:1144",
      "has": "pub fn export"
     }
    ],
@@ -2930,7 +2930,7 @@
    "text": "While holding, the server streams the response and sends a keep-alive line every 15 s so long holds don't drop.",
    "impl": [
     {
-     "at": "server/src/http.rs:498",
+     "at": "server/src/http.rs:500",
      "has": ".with_sse_keep_alive(Some(Duration::from"
     },
     {
@@ -3507,7 +3507,7 @@
      "has": "pub fn robot_refusal"
     },
     {
-     "at": "server/src/living.rs:522",
+     "at": "server/src/living.rs:513",
      "has": "return Err(Code::LiveRobot);"
     }
    ],
@@ -4793,7 +4793,7 @@
    "text": "The agent never sees the number, only the sentence.",
    "impl": [
     {
-     "at": "server/src/living.rs:549",
+     "at": "server/src/living.rs:540",
      "has": "let (tr, en) ="
     },
     {
@@ -5173,7 +5173,7 @@
      "has": "fn told_line"
     },
     {
-     "at": "server/src/living.rs:436",
+     "at": "server/src/living.rs:427",
      "has": "pub fn life_note"
     }
    ],
@@ -5647,7 +5647,7 @@
      "has": "pub fn add_leftover"
     },
     {
-     "at": "server/src/living.rs:462",
+     "at": "server/src/living.rs:453",
      "has": "let (leftovers, left_ids) = if kind =="
     }
    ],
@@ -7011,7 +7011,7 @@
      "has": "act.source ="
     },
     {
-     "at": "server/src/living.rs:533",
+     "at": "server/src/living.rs:524",
      "has": "let source"
     }
    ],
@@ -8067,11 +8067,11 @@
      "has": "function Activity"
     },
     {
-     "at": "server/src/http.rs:422",
+     "at": "server/src/http.rs:424",
      "has": "async fn activity_list"
     },
     {
-     "at": "server/src/living.rs:575",
+     "at": "server/src/living.rs:566",
      "has": "pub fn activity_page"
     }
    ],
@@ -8118,7 +8118,7 @@
      "has": "function Detail"
     },
     {
-     "at": "server/src/living.rs:580",
+     "at": "server/src/living.rs:571",
      "has": "pub fn activity_record"
     }
    ],
@@ -8174,7 +8174,7 @@
      "has": "pub fn delete_conversation"
     },
     {
-     "at": "server/src/living.rs:586",
+     "at": "server/src/living.rs:577",
      "has": "pub fn activity_delete"
     },
     {
@@ -8288,7 +8288,7 @@
      "has": "pub fn stop"
     },
     {
-     "at": "src/panel/controller.ts:1013",
+     "at": "src/panel/controller.ts:1014",
      "has": "send(now: boolean): boolean {"
     }
    ],
@@ -8315,7 +8315,7 @@
      "has": "Streamed:"
     },
     {
-     "at": "src/panel/controller.ts:1080",
+     "at": "src/panel/controller.ts:1081",
      "has": "stop(): void {"
     }
    ],
@@ -8653,7 +8653,7 @@
      "has": "export function fileProblem"
     },
     {
-     "at": "src/panel/controller.ts:934",
+     "at": "src/panel/controller.ts:935",
      "has": "async attach(files: File[]):"
     },
     {
@@ -8935,7 +8935,7 @@
      "has": "pub fn wants_note"
     },
     {
-     "at": "server/src/living.rs:436",
+     "at": "server/src/living.rs:427",
      "has": "pub fn life_note"
     }
    ],
@@ -8957,7 +8957,7 @@
      "has": "pub fn note_lines"
     },
     {
-     "at": "server/src/living.rs:444",
+     "at": "server/src/living.rs:435",
      "has": "st.life.open.then("
     }
    ],
@@ -8979,7 +8979,7 @@
      "has": "for t in told_since(&facts.since) {"
     },
     {
-     "at": "server/src/living.rs:459",
+     "at": "server/src/living.rs:450",
      "has": "let interrupted"
     }
    ],
@@ -9386,7 +9386,7 @@
      "has": "else if (m.role === \"agent\" && (self || m.origin === \"wake\" || m.origin === \"reach_out\"))"
     },
     {
-     "at": "src/panel/controller.ts:574",
+     "at": "src/panel/controller.ts:575",
      "has": "if (fx.notify) this.announce(fx.notify);"
     }
    ],
@@ -10022,7 +10022,7 @@
      "has": "pub fn caller_job"
     },
     {
-     "at": "server/src/living.rs:501",
+     "at": "server/src/living.rs:492",
      "has": "pub(crate) async fn caller"
     },
     {
@@ -10300,7 +10300,7 @@
    "text": "Each result activity has affects: the need key it meets or none.",
    "impl": [
     {
-     "at": "server/src/living.rs:567",
+     "at": "server/src/living.rs:558",
      "has": "\"affects\": life::affects(o.kind.name),"
     },
     {
@@ -10322,11 +10322,11 @@
    "text": "live returns at once with started, queued, expected_end, starts_after_this_job, stopped and seven need sentences.",
    "impl": [
     {
-     "at": "server/src/living.rs:555",
+     "at": "server/src/living.rs:546",
      "has": "Ok(CallToolResult::structured(json!({"
     },
     {
-     "at": "server/src/living.rs:562",
+     "at": "server/src/living.rs:553",
      "has": "fn outcome_json"
     },
     {
@@ -10351,7 +10351,7 @@
    "text": "live works only in the agent's own jobs (embodied or bodiless); a robot is refused.",
    "impl": [
     {
-     "at": "server/src/living.rs:521",
+     "at": "server/src/living.rs:512",
      "has": "if job.kind == JobKind::Helper {"
     },
     {
@@ -10419,7 +10419,7 @@
    "text": "With id the whole single record comes back and other inputs are ignored.",
    "impl": [
     {
-     "at": "server/src/living.rs:596",
+     "at": "server/src/living.rs:587",
      "has": "let Some"
     },
     {
@@ -10705,7 +10705,7 @@
    "text": "The activity tool is read-only.",
    "impl": [
     {
-     "at": "server/src/living.rs:590",
+     "at": "server/src/living.rs:581",
      "has": "async fn activity_call"
     }
    ],
@@ -10934,7 +10934,7 @@
    "text": "Stored times are UTC epoch milliseconds.",
    "impl": [
     {
-     "at": "server/src/db.rs:420",
+     "at": "server/src/db.rs:432",
      "has": "pub fn now_ms"
     }
    ],
@@ -10951,11 +10951,11 @@
    "text": "Long texts are zstd-compressed.",
    "impl": [
     {
-     "at": "server/src/db.rs:631",
+     "at": "server/src/db.rs:643",
      "has": "pub fn stored_text"
     },
     {
-     "at": "server/src/db.rs:647",
+     "at": "server/src/db.rs:659",
      "has": "pub fn pack_messages"
     },
     {
@@ -11282,15 +11282,15 @@
    "text": "The schema version is kept; migrations run at open, in order, after a backup; a failed one leaves the version.",
    "impl": [
     {
-     "at": "server/src/db.rs:526",
+     "at": "server/src/db.rs:538",
      "has": "pub fn migrate"
     },
     {
-     "at": "server/src/db.rs:338",
+     "at": "server/src/db.rs:346",
      "has": "pub const MIGRATIONS"
     },
     {
-     "at": "server/src/db.rs:541",
+     "at": "server/src/db.rs:553",
      "has": "prune_backups(path, KEPT_BACKUPS);"
     },
     {
@@ -11367,15 +11367,15 @@
    "text": "The data size is shown in the settings.",
    "impl": [
     {
-     "at": "server/src/db.rs:617",
+     "at": "server/src/db.rs:629",
      "has": "pub fn size(conn: &Connection, data_dir: &Path)"
     },
     {
-     "at": "server/src/db.rs:628",
+     "at": "server/src/db.rs:640",
      "has": "pages * page + wal + kept + bytes_in(&data_dir.join(FILES_DIR))"
     },
     {
-     "at": "server/src/http.rs:286",
+     "at": "server/src/http.rs:287",
      "has": "let database_bytes = crate::db::size"
     },
     {
@@ -11859,7 +11859,7 @@
      "has": "pub fn may_listen"
     },
     {
-     "at": "server/src/http.rs:580",
+     "at": "server/src/http.rs:582",
      "has": "pub fn tls_acceptor"
     }
    ],
@@ -11926,7 +11926,7 @@
      "has": "pub async fn list"
     },
     {
-     "at": "server/src/living.rs:575",
+     "at": "server/src/living.rs:566",
      "has": "pub fn activity_page"
     }
    ],
@@ -11945,11 +11945,11 @@
    "text": "The database file (and folder) is created with user-only permissions.",
    "impl": [
     {
-     "at": "server/src/db.rs:424",
+     "at": "server/src/db.rs:436",
      "has": "pub fn private_dir"
     },
     {
-     "at": "server/src/db.rs:434",
+     "at": "server/src/db.rs:446",
      "has": "pub fn private_file"
     }
    ],
@@ -12008,7 +12008,7 @@
    "text": "The screen protocol is JSON over WebSocket.",
    "impl": [
     {
-     "at": "server/src/http.rs:456",
+     "at": "server/src/http.rs:458",
      "has": "async fn screen"
     },
     {
@@ -12071,7 +12071,7 @@
      "has": "if (e.type !== \"snapshot\" && env.seq >"
     },
     {
-     "at": "src/panel/controller.ts:570",
+     "at": "src/panel/controller.ts:571",
      "has": "if (fx.snapshot) this.say({ type:"
     },
     {
@@ -12570,7 +12570,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:1023",
+     "at": "src/panel/controller.ts:1024",
      "has": "type: now && s.chat.answering ?"
     }
    ],
@@ -12597,7 +12597,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:1023",
+     "at": "src/panel/controller.ts:1024",
      "has": "type: now && s.chat.answering ?"
     }
    ],
@@ -12624,7 +12624,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:1083",
+     "at": "src/panel/controller.ts:1084",
      "has": "this.say("
     }
    ],
@@ -12651,7 +12651,7 @@
      "has": "pub fn conversation_open"
     },
     {
-     "at": "src/panel/controller.ts:754",
+     "at": "src/panel/controller.ts:755",
      "has": "this.say("
     }
    ],
@@ -12946,23 +12946,23 @@
    "text": "GET/DELETE /api/activity and GET /api/activity/{id} serve the activity record with the same filters as the activity tool.",
    "impl": [
     {
-     "at": "server/src/http.rs:393",
+     "at": "server/src/http.rs:395",
      "has": "fn query_of"
     },
     {
-     "at": "server/src/http.rs:422",
+     "at": "server/src/http.rs:424",
      "has": "async fn activity_list"
     },
     {
-     "at": "server/src/http.rs:434",
+     "at": "server/src/http.rs:436",
      "has": "async fn activity_one"
     },
     {
-     "at": "server/src/http.rs:445",
+     "at": "server/src/http.rs:447",
      "has": "async fn activity_clear"
     },
     {
-     "at": "server/src/living.rs:575",
+     "at": "server/src/living.rs:566",
      "has": "pub fn activity_page"
     }
    ],
@@ -12986,7 +12986,7 @@
      "has": "async fn settings"
     },
     {
-     "at": "server/src/http.rs:317",
+     "at": "server/src/http.rs:319",
      "has": "async fn change_settings"
     }
    ],
@@ -13048,19 +13048,19 @@
    "text": "GET /health reports database, hook protocol and per-connection state for monitoring.",
    "impl": [
     {
-     "at": "server/src/http.rs:474",
+     "at": "server/src/http.rs:476",
      "has": "async fn health"
     },
     {
-     "at": "server/src/http.rs:457",
+     "at": "server/src/http.rs:459",
      "has": "let (token, _) = match signed_in(&app,"
     },
     {
-     "at": "server/src/http.rs:476",
+     "at": "server/src/http.rs:478",
      "has": "let database = tokio::time::timeout(Duration::from_millis(app.rules.health_db_ms), check)"
     },
     {
-     "at": "server/src/http.rs:569",
+     "at": "server/src/http.rs:571",
      "has": ".layer(axum::middleware::from_fn(off_worker))"
     }
    ],
@@ -14792,7 +14792,7 @@
      "has": "else if (m.role === \"agent\" && (self || m.origin === \"wake\" || m.origin === \"reach_out\"))"
     },
     {
-     "at": "src/panel/controller.ts:574",
+     "at": "src/panel/controller.ts:575",
      "has": "if (fx.notify) this.announce(fx.notify);"
     },
     {
@@ -14851,7 +14851,7 @@
      "has": "if (hidden) fx.notify = { kind:"
     },
     {
-     "at": "src/panel/controller.ts:613",
+     "at": "src/panel/controller.ts:614",
      "has": "if (n.kind === \"approval\") notify("
     },
     {
@@ -14890,7 +14890,7 @@
      "has": "function systemPermission"
     },
     {
-     "at": "src/panel/controller.ts:1018",
+     "at": "src/panel/controller.ts:1019",
      "has": "(this.deps.askPermission ??"
     }
    ],
@@ -15015,7 +15015,7 @@
      "has": "pub fn defaults"
     },
     {
-     "at": "server/src/http.rs:328",
+     "at": "server/src/http.rs:330",
      "has": "let Some"
     }
    ],
@@ -15037,7 +15037,7 @@
      "has": "walk_speed_mms:"
     },
     {
-     "at": "server/src/http.rs:328",
+     "at": "server/src/http.rs:330",
      "has": "let Some"
     },
     {
@@ -15065,7 +15065,7 @@
      "has": "copies:"
     },
     {
-     "at": "server/src/http.rs:328",
+     "at": "server/src/http.rs:330",
      "has": "let Some"
     }
    ],
@@ -15246,7 +15246,7 @@
      "has": "show_app_chats INTEGER NOT NULL DEFAULT"
     },
     {
-     "at": "server/src/http.rs:328",
+     "at": "server/src/http.rs:330",
      "has": "let Some"
     }
    ],
@@ -15394,7 +15394,7 @@
    "text": "Without a known caller, live, activity, chat_history and wake_settings return errors.",
    "impl": [
     {
-     "at": "server/src/living.rs:502",
+     "at": "server/src/living.rs:493",
      "has": "let wire"
     },
     {
@@ -15772,11 +15772,11 @@
    "text": "/health reports database health.",
    "impl": [
     {
-     "at": "server/src/http.rs:474",
+     "at": "server/src/http.rs:476",
      "has": "async fn health"
     },
     {
-     "at": "server/src/http.rs:457",
+     "at": "server/src/http.rs:459",
      "has": "let (token, _) = match signed_in(&app,"
     }
    ],
@@ -15796,11 +15796,11 @@
    "text": "/health reports whether each connection's BlackShard API answers.",
    "impl": [
     {
-     "at": "server/src/http.rs:483",
+     "at": "server/src/http.rs:485",
      "has": "let links"
     },
     {
-     "at": "server/src/http.rs:457",
+     "at": "server/src/http.rs:459",
      "has": "let (token, _) = match signed_in(&app,"
     }
    ],
@@ -15819,7 +15819,7 @@
    "text": "/health reports each connection's MCP/hook link state.",
    "impl": [
     {
-     "at": "server/src/http.rs:486",
+     "at": "server/src/http.rs:488",
      "has": ".map(|l| json!({ \"connection_id\": l.id,"
     },
     {
@@ -15827,7 +15827,7 @@
      "has": "pub fn hook_state"
     },
     {
-     "at": "server/src/http.rs:457",
+     "at": "server/src/http.rs:459",
      "has": "let (token, _) = match signed_in(&app,"
     }
    ],
@@ -15845,11 +15845,11 @@
    "text": "/health reports the hook version.",
    "impl": [
     {
-     "at": "server/src/http.rs:486",
+     "at": "server/src/http.rs:488",
      "has": ".map(|l| json!({ \"connection_id\": l.id,"
     },
     {
-     "at": "server/src/http.rs:457",
+     "at": "server/src/http.rs:459",
      "has": "let (token, _) = match signed_in(&app,"
     }
    ],
@@ -16550,7 +16550,7 @@
    "text": "An 11-minute hold does not error (keep-alive lines keep the hook stream open).",
    "impl": [
     {
-     "at": "server/src/http.rs:498",
+     "at": "server/src/http.rs:500",
      "has": ".with_sse_keep_alive(Some(Duration::from"
     },
     {
@@ -16576,7 +16576,7 @@
      "has": "pub async fn chat_history_call"
     },
     {
-     "at": "server/src/living.rs:576",
+     "at": "server/src/living.rs:578",
      "has": "activity:"
     }
    ],
@@ -16663,7 +16663,7 @@
    "text": "A robot calling live is refused.",
    "impl": [
     {
-     "at": "server/src/living.rs:521",
+     "at": "server/src/living.rs:512",
      "has": "if job.kind == JobKind::Helper {"
     }
    ],
@@ -16786,7 +16786,7 @@
    "text": "'Make a coffee' starts coffee, returns affects: none, is logged, and changes none of the seven needs; same for every 7.3 pastime.",
    "impl": [
     {
-     "at": "server/src/living.rs:519",
+     "at": "server/src/living.rs:510",
      "has": "async fn live"
     },
     {
@@ -17743,7 +17743,7 @@
      "has": "async fn mcp_gate"
     },
     {
-     "at": "server/src/http.rs:602",
+     "at": "server/src/http.rs:604",
      "has": "pub struct TlsListener"
     },
     {
@@ -17769,7 +17769,7 @@
      "has": "preview_chars:"
     },
     {
-     "at": "server/src/living.rs:576",
+     "at": "server/src/living.rs:578",
      "has": "activity:"
     }
    ],
@@ -17913,7 +17913,7 @@
    "text": "Out of scope: phone app, voice chat, message editing, regenerating an answer.",
    "impl": [
     {
-     "at": "server/src/http.rs:495",
+     "at": "server/src/http.rs:497",
      "has": "pub fn router"
     },
     {
@@ -18254,7 +18254,7 @@
    "text": "Activity window, HTTP endpoints, cookie and server time follow 9.1 and 15.",
    "impl": [
     {
-     "at": "server/src/http.rs:512",
+     "at": "server/src/http.rs:514",
      "has": ".route(\"/api/activity\","
     },
     {
@@ -18345,11 +18345,11 @@
    "text": "Conversations and the activity log can be deleted.",
    "impl": [
     {
-     "at": "server/src/http.rs:512",
+     "at": "server/src/http.rs:514",
      "has": ".route(\"/api/activity\","
     },
     {
-     "at": "server/src/http.rs:516",
+     "at": "server/src/http.rs:518",
      "has": ".route(\"/api/conversations/{id}\","
     }
    ],
@@ -24385,7 +24385,7 @@
    "text": "The chat turns unread; only worlds bound to a person show the system notification.",
    "impl": [
     {
-     "at": "src/panel/controller.ts:602",
+     "at": "src/panel/controller.ts:603",
      "has": "if (n.kind === \"engram\" && !this.ui.keyPerson) return;"
     }
    ],
