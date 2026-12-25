@@ -3061,7 +3061,7 @@
      "has": "<div role=\"alert\" aria-labelledby=\"approval-heading\" data-approval"
     },
     {
-     "at": "src/panel/strings.ts:692",
+     "at": "src/panel/strings.ts:693",
      "has": "approvalWaitOne:"
     }
    ],
@@ -7843,7 +7843,7 @@
    "text": "The chat panel is always open on the right side and cannot be closed; the rest of the screen is the world.",
    "impl": [
     {
-     "at": "src/panel/app.tsx:247",
+     "at": "src/panel/app.tsx:249",
      "has": "export function PanelApp"
     },
     {
@@ -7869,7 +7869,7 @@
    "text": "The panel holds the conversation list, selected conversation, composer, stop button, queued message, approval warning and connection state.",
    "impl": [
     {
-     "at": "src/panel/conversation-list.tsx:123",
+     "at": "src/panel/conversation-list.tsx:124",
      "has": "export function ConversationList"
     },
     {
@@ -8150,7 +8150,7 @@
      "has": "pub async fn list"
     },
     {
-     "at": "src/panel/conversation-list.tsx:134",
+     "at": "src/panel/conversation-list.tsx:135",
      "has": "const search"
     }
    ],
@@ -8204,7 +8204,7 @@
    "text": "The delete confirmations say deletion is permanent and does not affect BlackShard's memory.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:138",
+     "at": "src/panel/strings.ts:139",
      "has": "deleteBody:"
     },
     {
@@ -8212,7 +8212,7 @@
      "has": "tr(\"deleteBody\""
     },
     {
-     "at": "src/panel/activity.tsx:937",
+     "at": "src/panel/activity.tsx:935",
      "has": "body: say(\"removeAsk\""
     },
     {
@@ -16163,7 +16163,7 @@
    "text": "The key's 'keep chats' setting stays off, otherwise world chats are stored twice in BlackShard.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:401",
+     "at": "src/panel/strings.ts:402",
      "has": "stepPersonMore:"
     }
    ],
@@ -24578,7 +24578,7 @@
      "has": "DELETE FROM engram_chats WHERE conversation_id = ?1"
     },
     {
-     "at": "src/panel/strings.ts:139",
+     "at": "src/panel/strings.ts:140",
      "has": "deleteEngram:"
     }
    ],

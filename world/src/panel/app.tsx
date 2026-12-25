@@ -134,17 +134,20 @@ function Chat() {
     return () => c.doc.removeEventListener(SHOW_LIST_EVENT, open);
   }, [c]);
   const overlay = !docked && listOpen;
+  const close = useCallback(() => {
+    setListOpen(false);
+    requestAnimationFrame(() => c.focusComposer());
+  }, [c]);
   useEffect(() => {
     if (!overlay) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || c.modalOpen()) return;
       e.preventDefault();
-      setListOpen(false);
-      requestAnimationFrame(() => c.focusComposer());
+      close();
     };
     c.doc.addEventListener("keydown", onKey);
     return () => c.doc.removeEventListener("keydown", onKey);
-  }, [c, overlay]);
+  }, [c, overlay, close]);
   return (
     <div className="relative flex min-h-0 flex-1">
       {docked && (
@@ -154,11 +157,10 @@ function Chat() {
       )}
       <Conversation docked={docked} listOpen={show} onToggleList={() => (listOpen ? setListOpen(false) : c.doc.dispatchEvent(new Event(SHOW_LIST_EVENT)))} inert={overlay} />
       {!docked && (
-        <div data-list-overlay data-open={listOpen || undefined} className={cn("absolute inset-y-0 left-0 z-20 flex w-[min(340px,88%)] flex-col border-r border-border/70 bg-popover shadow-2xl transition-[transform,opacity] duration-200 motion-reduce:transition-none", listOpen ? "translate-x-0 opacity-100" : "pointer-events-none -translate-x-4 opacity-0")} aria-hidden={!listOpen} inert={!listOpen}>
-          <ConversationList onPicked={() => setListOpen(false)} />
+        <div data-list-overlay data-open={listOpen || undefined} className={cn("absolute inset-0 z-20 flex flex-col bg-popover", listOpen ? "animate-overlay-in motion-reduce:animate-none" : "hidden")} aria-hidden={!listOpen} inert={!listOpen}>
+          <ConversationList onPicked={() => setListOpen(false)} onClose={close} />
         </div>
       )}
-      {!docked && listOpen && <div aria-hidden="true" className="absolute inset-0 z-10 bg-black/40" onClick={() => setListOpen(false)} />}
       <DeleteChat />
     </div>
   );
