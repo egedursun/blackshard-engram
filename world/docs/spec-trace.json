@@ -13481,7 +13481,7 @@
    "text": "Target is 60 fps on a mid-range laptop.",
    "impl": [
     {
-     "at": "src/main.ts:394",
+     "at": "src/main.ts:395",
      "has": "const hook"
     }
    ],
