@@ -1251,3 +1251,34 @@ async fn a_job_that_ends_while_the_agent_talks_lets_the_talk_finish_its_first_tu
     let at = stop["event"]["at"].as_i64().unwrap();
     assert!(at >= turn_end, "the talk plays its first turn: stopped {} ms early", turn_end - at);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_answer_that_starts_the_moment_the_agent_shrugs_waits_for_the_shrug() {
+    let mut sc = scene(paced(1000)).await;
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    eventually("the world knows the job", || sc.w.jobs(sc.world).iter().any(|j| j.status == "running")).await;
+    let world_job = sc.w.jobs(sc.world).into_iter().rfind(|j| j.status == "running").unwrap().id;
+    let before = sc.s.seen.len();
+    sc.w.app.body_shrug(sc.world, &world_job);
+    sc.w.app.body_talk(sc.world, &world_job);
+    drain(&mut sc.s, 4_000).await;
+    let starts: Vec<(String, i64)> = sc.s.seen[before..]
+        .iter()
+        .filter(|v| v["event"]["type"] == "animation_start" && v["event"]["actor"] == AGENT)
+        .map(|v| {
+            (
+                v["event"]["animation"].as_str().unwrap_or("").to_string(),
+                v["event"]["start"].as_i64().unwrap_or(0),
+            )
+        })
+        .collect();
+    let shrug = starts.iter().find(|(a, _)| a == "denied").expect("the agent shrugs").1;
+    let talk = starts.iter().find(|(a, _)| a == "talk").expect("the agent talks").1;
+    let held = crate::anims::SHRUG_MS * sc.w.app.rules.pace_permille as i64 / 1000;
+    assert!(
+        talk >= shrug + held,
+        "the talk waits for the shrug: {} ms after it, {held} ms held ({starts:?})",
+        talk - shrug
+    );
+}
