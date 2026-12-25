@@ -7,7 +7,7 @@ import { synthStation } from "../salon/synth";
 import type { Spot } from "../types";
 
 export const STATION = {
-  synth: { glass: { x: -0.035, z: 0.13 }, src: { x: -0.235, z: 0.13 }, lean: 0.22, ceiling: 1.44 },
+  synth: { glass: { x: -0.035, z: 0.17 }, src: { x: -0.235, z: 0.17 }, lean: 0.1, work: { x: 0.02, ahead: 0 }, ceiling: 1.44 },
   coffee: {
     grate: { x: 0, y: 0.92, z: 0.13 },
     rest: { x: -0.27, z: 0.25 },
@@ -18,7 +18,7 @@ export const STATION = {
     wand: { x: 0.165, y: 1.03, z: 0.14 },
     mid: -0.06,
     far: 0.2,
-    lean: 0.3,
+    lean: 0.25,
   },
 };
 
@@ -28,6 +28,7 @@ export type Station = {
   home: Root;
   turn: Root;
   work: Root;
+  low: Root;
   mid: Root;
   far: Root;
   glass: Vec3;
@@ -43,12 +44,12 @@ export type Station = {
   away: Vec3;
 };
 
-function along(s: Spot, x: number, lean = 0): Root {
+function along(s: Spot, x: number, lean = 0, ahead = 0): Root {
   const local = toLocal(s.place, s.stand.x, s.stand.y);
-  const at = s.model(x, 0, local[1]);
-  const ahead = s.model(x, 0, 0);
+  const at = s.model(x, 0, local[1] - ahead);
+  const front = s.model(x, 0, 0);
   const p: Point = { x: at[0], y: at[2] };
-  return { p, heading: Math.atan2(ahead[0] - at[0], ahead[2] - at[2]), lean };
+  return { p, heading: Math.atan2(front[0] - at[0], front[2] - at[2]), lean };
 }
 
 export function stationOf(s: Spot): Station {
@@ -62,8 +63,9 @@ export function stationOf(s: Spot): Station {
       home: { p: s.stand, heading: s.look },
       turn: { p: s.stand, heading: s.poseLook },
       work: along(s, C.mid, C.lean),
-      mid: along(s, C.mid),
-      far: along(s, C.far),
+      low: { p: s.stand, heading: s.look, lean: C.lean },
+      mid: along(s, C.mid, C.lean),
+      far: along(s, C.far, C.lean),
       glass: grate,
       tapGlass: grate,
       src: at(C.rest.x, C.rest.z),
@@ -85,7 +87,8 @@ export function stationOf(s: Spot): Station {
     look: s.look,
     home: y.home,
     turn: y.turn,
-    work: { ...y.home, lean: S.lean },
+    work: along(s, S.work.x, S.lean, S.work.ahead),
+    low: along(s, S.work.x, S.lean, S.work.ahead),
     mid: y.home,
     far: y.home,
     glass: at(S.glass.x, S.glass.z),

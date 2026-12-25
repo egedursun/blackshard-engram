@@ -29,7 +29,7 @@ export const SIP_WINDOW: [number, number] = [SIP.marks[3] + 0.05, SIP.marks[4] -
 const ZERO: Station = (() => {
   const z = (): Vec3 => [0, 0, 0];
   const root = { p: { x: 0, y: 0 }, heading: 0 };
-  return { hot: false, look: 0, home: root, turn: root, work: root, mid: root, far: root, glass: z(), tapGlass: z(), src: z(), left: z(), right: z(), spout: z(), tap: z(), button: z(), wand: z(), ceiling: 1, away: z() };
+  return { hot: false, look: 0, home: root, turn: root, work: root, low: root, mid: root, far: root, glass: z(), tapGlass: z(), src: z(), left: z(), right: z(), spout: z(), tap: z(), button: z(), wand: z(), ceiling: 1, away: z() };
 })();
 
 const shapes = new Map<string, DBeat[]>();

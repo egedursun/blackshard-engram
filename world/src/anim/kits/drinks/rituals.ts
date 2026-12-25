@@ -289,9 +289,9 @@ function coldOwn(k: K): void {
   k.plan.beat({ dur: P.lift, root: k.st.turn, R: chestAt(k.st.turn), L: null, look: null });
 }
 
-function hotTo(k: K, key: string, kind: string, from: Vec3, to: Vec3, held: PropIn, hand: (p: Vec3) => Vec3, fill?: number): void {
-  grab(k, "R", key, hand(from), held, k.st.mid);
-  k.plan.beat({ dur: RITUAL.pace.reach, R: up(hand(to), 0.03), look: to });
+function hotTo(k: K, key: string, kind: string, from: Vec3, to: Vec3, held: PropIn, hand: (p: Vec3) => Vec3, fill?: number, at: Root = k.st.mid): void {
+  grab(k, "R", key, hand(from), held, at);
+  k.plan.beat({ dur: RITUAL.pace.reach, root: k.st.mid, R: up(hand(to), 0.03), look: to });
   k.plan.beat({ dur: 0.25, R: hand(to) });
   k.plan.beat({ dur: RITUAL.pace.swap, inR: null }, (s) => s.set(key, { kind, at: to, o: 1, s: 1, fill, yaw: k.heading }));
   k.plan.beat({ dur: RITUAL.pace.back, R: null });
@@ -306,7 +306,7 @@ function press(k: K): void {
 
 function cupToGrate(k: K): void {
   const v = k.b.vessel;
-  hotTo(k, "glass", k.full, k.st.src, k.st.glass, vesselIn(k.full, v), (p) => handOn(p, v), 0);
+  hotTo(k, "glass", k.full, k.st.src, k.st.glass, vesselIn(k.full, v), (p) => handOn(p, v), 0, k.st.low);
   k.plan.scene.set("glass", { ...k.plan.scene.get("glass")!, fill: 0 });
 }
 
@@ -367,7 +367,7 @@ function hotMilk(k: K): void {
 function hotIced(k: K): void {
   const st = k.st;
   hotStart(k, [["cup", "bev.icecup", st.left]]);
-  grab(k, "R", "cup", toolHand(st.left, "icecup"), toolIn("bev.icecup", "icecup"));
+  grab(k, "R", "cup", toolHand(st.left, "icecup"), toolIn("bev.icecup", "icecup"), st.low);
   const tilt = RITUAL.tilt.icecup;
   const hand = pourHand(k, rimOf(k, st.src), "icecup", "R", tilt);
   k.plan.beat({ dur: RITUAL.pace.reach, R: up(hand, 0.04), look: st.src });
@@ -402,24 +402,24 @@ function hotIced(k: K): void {
 function hotTea(k: K): void {
   const st = k.st;
   hotStart(k, [["pot", "bev.teapot", st.right]]);
-  hotTo(k, "pot", "bev.teapot", st.right, st.glass, toolIn("bev.teapot", "teapot"), (p) => toolHand(p, "teapot"));
+  hotTo(k, "pot", "bev.teapot", st.right, st.glass, toolIn("bev.teapot", "teapot"), (p) => toolHand(p, "teapot"), undefined, st.far);
   press(k);
   k.plan.beat({ dur: 0.05, tag: "water" }, (s) => s.set("stream", stream(DRINK_TONES.hotWater, up(st.spout, -0.01), st.glass[1] + TOOL.teapot.h)));
   k.plan.beat({ dur: RITUAL.fill.water, tag: "water" });
   k.plan.beat({ dur: 0.05 }, (s) => s.delete("stream"));
   k.plan.beat({ dur: RITUAL.steep, tag: "steep", look: st.glass });
   grab(k, "R", "pot", toolHand(st.glass, "teapot"), toolIn("bev.teapot", "teapot"), st.mid);
-  pourWith(k, "R", "bev.teapot", "teapot", st.src, 0, k.b.prep === "chai" ? 0.7 : 1, k.b.colour, RITUAL.fill.pour, st.home);
+  pourWith(k, "R", "bev.teapot", "teapot", st.src, 0, k.b.prep === "chai" ? 0.7 : 1, k.b.colour, RITUAL.fill.pour, st.low);
   place(k, "R", "pot", "bev.teapot", st.glass, toolHand(st.glass, "teapot"), undefined, st.mid);
   fade(k, "pot");
   if (k.b.prep === "chai") {
     appearBy(k, "jug", "bev.jug", st.left);
-    grab(k, "L", "jug", toolHand(st.left, "jug"), toolIn("bev.jug", "jug"), st.home);
+    grab(k, "L", "jug", toolHand(st.left, "jug"), toolIn("bev.jug", "jug"), st.low);
     pourWith(k, "L", "bev.jug", "jug", st.src, 0.7, 1, DRINK_TONES.milk, RITUAL.fill.milk);
     place(k, "L", "jug", "bev.jug", st.left, toolHand(st.left, "jug"));
     fade(k, "jug");
   }
-  takeGlass(k, st.src, st.home);
+  takeGlass(k, st.src, st.low);
   for (const key of [...k.plan.scene.keys()]) drop(k, key);
 }
 
@@ -431,7 +431,7 @@ function hotMatcha(k: K): void {
   ]);
   cupToGrate(k);
   const whiskAt = up(sideways(k, st.left, -0.09), 0);
-  grab(k, "R", "whisk", toolHand(whiskAt, "whisk"), toolIn("bev.whisk", "whisk"), st.home);
+  grab(k, "R", "whisk", toolHand(whiskAt, "whisk"), toolIn("bev.whisk", "whisk"), st.low);
   const inBowl = up(st.left, TOOL.bowl.h * 0.4 + TOOL.whisk.grip);
   k.plan.beat({ dur: RITUAL.pace.reach, R: up(inBowl, 0.05), L: toolHand(st.left, "bowl"), look: st.left });
   k.plan.beat({ dur: 0.3, R: inBowl });
@@ -440,7 +440,7 @@ function hotMatcha(k: K): void {
   fade(k, "whisk");
   k.plan.beat({ dur: RITUAL.pace.swap, inL: toolIn("bev.matcha.bowl", "bowl") }, (s) => s.delete("bowl"));
   pourWith(k, "L", "bev.matcha.bowl", "bowl", st.glass, 0, 0.4, k.b.colour, RITUAL.fill.pour, st.mid);
-  place(k, "L", "bowl", "bev.matcha.bowl", st.left, toolHand(st.left, "bowl"), undefined, st.home);
+  place(k, "L", "bowl", "bev.matcha.bowl", st.left, toolHand(st.left, "bowl"), undefined, st.low);
   fade(k, "bowl");
   frothAndPour(k, "bev.jug", 0.4);
   hotFinish(k);
