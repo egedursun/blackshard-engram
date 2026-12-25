@@ -51,7 +51,7 @@
     {"id": "swing", "group": "idle_time", "item": "hanging_chair", "enter": 2.6, "loop": 3.6, "exit": 2.4, "held": null},
     {"id": "telescope", "group": "idle_time", "item": "telescope", "enter": 1.4, "loop": 4.6, "exit": 1.2, "held": null},
     {"id": "laundry", "group": "idle_time", "item": "washing_machine", "enter": 1.4, "loop": 3, "exit": 1.2, "held": null},
-    {"id": "chess", "group": "idle_time", "item": "chess_table", "enter": 6, "loop": 20.8, "exit": 2.6, "held": "chess_white", "stops": ["chess_table", "chess_table.alt"]},
+    {"id": "chess", "group": "idle_time", "item": "chess_table", "enter": 6, "loop": 21.8, "exit": 2.6, "held": "chess_white", "stops": ["chess_table", "chess_table.alt"]},
     {"id": "planet", "group": "idle_time", "item": "planet_model", "enter": 0.9, "loop": 6.4, "exit": 0.9, "held": null},
     {"id": "gallery", "group": "idle_time", "item": "gallery", "enter": 0.7, "loop": 6.4, "exit": 0.7, "held": null},
     {"id": "garden", "group": "idle_time", "item": "garden_bench", "enter": 2.2, "loop": 8, "exit": 2.2, "held": null},

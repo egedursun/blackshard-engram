@@ -7135,7 +7135,7 @@
      "has": "export function atStand"
     },
     {
-     "at": "src/anim/kits/private/gym.ts:297",
+     "at": "src/anim/kits/private/gym.ts:298",
      "has": "return benchWalk(g, t, q.k, true"
     }
    ],
@@ -7309,14 +7309,14 @@
      "has": "chess:"
     },
     {
-     "at": "src/anim/kits/corridor/chess.ts:289",
+     "at": "src/anim/kits/corridor/chess.ts:273",
      "has": "stops:"
     }
    ],
    "rust": [],
    "vitest": [
     "tests/anim/multistop.test.ts::${id} visits ${stops.join(\" → \")} in order",
-    "tests/anim/multistop.test.ts::chess switches sides on every move"
+    "tests/anim/multistop.test.ts::chess goes from its seat to the camera-side corner and back every loop"
    ],
    "status": "OK",
    "note": "Per-move switching lives in the client kit; the server only splits the run into two halves for the cut position."
@@ -16312,7 +16312,7 @@
      "has": "\"actor_radius\": 0.3,"
     },
     {
-     "at": "layout/ev-yerlesimi.json:4200",
+     "at": "layout/ev-yerlesimi.json:4182",
      "has": "22.08"
     },
     {
@@ -16320,8 +16320,8 @@
      "has": "25.5"
     },
     {
-     "at": "src/anim/kits/corridor/chess.ts:68",
-     "has": "const posePt"
+     "at": "src/anim/kits/corridor/chess.ts:86",
+     "has": "const p = s.alt ? s.alt.pose : s.pose;"
     }
    ],
    "rust": [
@@ -19418,7 +19418,7 @@
      "has": "\"id\": \"wardrobe\""
     },
     {
-     "at": "src/anim/kits/private/room.ts:510",
+     "at": "src/anim/kits/private/room.ts:516",
      "has": "{ kind: \"wardrobe\", moves: [{ id:"
     }
    ],
@@ -19449,7 +19449,7 @@
      "has": "\"id\": \"mirror\""
     },
     {
-     "at": "src/anim/kits/private/room.ts:511",
+     "at": "src/anim/kits/private/room.ts:517",
      "has": "{ kind: \"mirror\", moves: [{ id:"
     }
    ],
@@ -19480,7 +19480,7 @@
      "has": "\"id\": \"aquarium\""
     },
     {
-     "at": "src/anim/kits/private/room.ts:512",
+     "at": "src/anim/kits/private/room.ts:518",
      "has": "{ kind: \"aquarium\", moves: [{ id:"
     }
    ],
@@ -19511,7 +19511,7 @@
      "has": "\"id\": \"swing\""
     },
     {
-     "at": "src/anim/kits/private/room.ts:514",
+     "at": "src/anim/kits/private/room.ts:520",
      "has": "{ kind: \"hanging_chair\", moves: [{ id:"
     }
    ],
@@ -19542,7 +19542,7 @@
      "has": "\"id\": \"telescope\""
     },
     {
-     "at": "src/anim/kits/private/room.ts:513",
+     "at": "src/anim/kits/private/room.ts:519",
      "has": "{ kind: \"telescope\", moves: [{ id:"
     }
    ],
@@ -19573,7 +19573,7 @@
      "has": "\"id\": \"laundry\""
     },
     {
-     "at": "src/anim/kits/private/bath.ts:683",
+     "at": "src/anim/kits/private/bath.ts:692",
      "has": "{ kind: \"washing_machine\", moves: [{"
     }
    ],
@@ -19604,7 +19604,7 @@
      "has": "\"id\": \"chess\""
     },
     {
-     "at": "src/anim/kits/corridor/chess.ts:282",
+     "at": "src/anim/kits/corridor/chess.ts:266",
      "has": "id: \"chess\","
     }
    ],
@@ -19619,8 +19619,9 @@
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
     "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
     "tests/anim/multistop.test.ts::${id} visits ${stops.join(\" → \")} in order",
-    "tests/anim/multistop.test.ts::chess switches sides on every move",
-    "tests/anim/beats-corridor.test.ts::chess plays a white move seated, walks round, thinks and plays black on the other side",
+    "tests/anim/multistop.test.ts::chess goes from its seat to the camera-side corner and back every loop",
+    "tests/anim/beats-corridor.test.ts::chess plays white seated at the camera-facing seat, gets up to study the board from the camera-side corner and plays black from the same seat",
+    "tests/anim/beats-corridor.test.ts::chess holds the seat for long stretches and stands only for the brief study at the corner",
     "tests/anim/beats-corridor.test.ts::chess lifts each piece off the board into the hand and sets it down again without a pop"
    ],
    "status": "OK"
@@ -19704,7 +19705,7 @@
      "has": "\"id\": \"garden\""
     },
     {
-     "at": "src/anim/kits/corridor/seats.ts:378",
+     "at": "src/anim/kits/corridor/seats.ts:384",
      "has": "export const garden"
     }
    ],
@@ -19833,7 +19834,7 @@
      "has": "\"id\": \"window_seat\""
     },
     {
-     "at": "src/anim/kits/corridor/seats.ts:292",
+     "at": "src/anim/kits/corridor/seats.ts:298",
      "has": "id: \"window_seat\","
     }
    ],
@@ -19866,7 +19867,7 @@
      "has": "\"id\": \"bench\""
     },
     {
-     "at": "src/anim/kits/corridor/seats.ts:173",
+     "at": "src/anim/kits/corridor/seats.ts:174",
      "has": "export const bench"
     }
    ],
@@ -19963,11 +19964,11 @@
      "has": "\"id\": \"sleep\""
     },
     {
-     "at": "src/anim/kits/private/bed.ts:131",
+     "at": "src/anim/kits/private/bed.ts:134",
      "has": "id: \"sleep\","
     },
     {
-     "at": "src/anim/kits/private/bed.ts:150",
+     "at": "src/anim/kits/private/bed.ts:153",
      "has": "export function zzzStrength"
     },
     {
@@ -20004,7 +20005,7 @@
      "has": "\"id\": \"shower\""
     },
     {
-     "at": "src/anim/kits/private/bath.ts:683",
+     "at": "src/anim/kits/private/bath.ts:692",
      "has": "moves:"
     },
     {
@@ -20042,7 +20043,7 @@
      "has": "\"id\": \"brush\""
     },
     {
-     "at": "src/anim/kits/private/bath.ts:683",
+     "at": "src/anim/kits/private/bath.ts:692",
      "has": "moves:"
     }
    ],
@@ -20109,7 +20110,7 @@
      "has": "\"id\": \"exercise.pull_up\""
     },
     {
-     "at": "src/anim/kits/private/gym.ts:707",
+     "at": "src/anim/kits/private/gym.ts:711",
      "has": "moves:"
     }
    ],
@@ -20140,7 +20141,7 @@
      "has": "\"id\": \"exercise.weights\""
     },
     {
-     "at": "src/anim/kits/private/gym.ts:713",
+     "at": "src/anim/kits/private/gym.ts:717",
      "has": "id: \"exercise.weights\","
     }
    ],
@@ -20171,7 +20172,7 @@
      "has": "\"id\": \"exercise.jump_rope\""
     },
     {
-     "at": "src/anim/kits/private/gym.ts:707",
+     "at": "src/anim/kits/private/gym.ts:711",
      "has": "moves:"
     }
    ],
@@ -20202,7 +20203,7 @@
      "has": "\"id\": \"exercise.punch_bag\""
     },
     {
-     "at": "src/anim/kits/private/gym.ts:707",
+     "at": "src/anim/kits/private/gym.ts:711",
      "has": "moves:"
     }
    ],
@@ -20233,7 +20234,7 @@
      "has": "\"id\": \"exercise.treadmill\""
     },
     {
-     "at": "src/anim/kits/private/gym.ts:707",
+     "at": "src/anim/kits/private/gym.ts:711",
      "has": "moves:"
     }
    ],
@@ -20264,11 +20265,11 @@
      "has": "\"id\": \"toilet\""
     },
     {
-     "at": "src/anim/kits/private/bath.ts:698",
+     "at": "src/anim/kits/private/bath.ts:707",
      "has": "id: \"toilet\","
     },
     {
-     "at": "src/anim/kits/private/bath.ts:623",
+     "at": "src/anim/kits/private/bath.ts:632",
      "has": "const door"
     },
     {
@@ -20803,7 +20804,7 @@
      "has": "\"id\": \"see_own_face\""
     },
     {
-     "at": "src/anim/kits/library/scan.ts:181",
+     "at": "src/anim/kits/library/scan.ts:185",
      "has": "const seeOwnFace"
     }
    ],
@@ -20836,7 +20837,7 @@
      "has": "\"id\": \"see_own_body\""
     },
     {
-     "at": "src/anim/kits/library/scan.ts:182",
+     "at": "src/anim/kits/library/scan.ts:186",
      "has": "const seeOwnBody"
     }
    ],

@@ -130,13 +130,11 @@ function buildChess(s: Size): THREE.Group {
 
 function chessExtras(p: Placement): Extra[] {
   const h = p.item!;
-  const out: Extra[] = [];
-  const spots = [h.stand, ...(h.alt ? [h.alt.stand] : [])];
-  for (const q of spots) {
-    const [lx, lz] = toLocal(p, q[0], q[1]);
-    out.push(seatExtra(p, "chess.stool", lx + (lz > 0 ? ASIDE : -ASIDE), lz + (lz > 0 ? CHESS_STOOL_BACK : 0), lz > 0 ? Math.PI : 0, () => stool(SEAT_HEIGHT, C.cushionDeep)));
-  }
-  return out;
+  const [x, z] = toLocal(p, h.stand[0], h.stand[1]);
+  return [
+    [x, z],
+    [-x, -z],
+  ].map(([lx, lz]) => seatExtra(p, "chess.stool", lx + (lz > 0 ? ASIDE : -ASIDE), lz + (lz > 0 ? CHESS_STOOL_BACK : 0), lz > 0 ? Math.PI : 0, () => stool(SEAT_HEIGHT, C.cushionDeep)));
 }
 
 function buildPlanet(s: Size): THREE.Group {

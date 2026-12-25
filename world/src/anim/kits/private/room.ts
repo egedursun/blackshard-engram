@@ -259,6 +259,7 @@ export const AQUA = {
   look: 0.45,
   at: { x: 0.22, z: 0.64 },
   twist: 0.45,
+  done: Math.PI / 2,
 };
 
 function aquaGeo(ctx: Ctx) {
@@ -311,13 +312,14 @@ function aquaFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
     return f;
   }
   const k = t / AQUA.exit;
-  if (info.cut) return blend(info.from ?? aquaLoop(ctx, 0), rest, smooth(k));
+  const done = stand(s.stand, toCam(s.look, AQUA.done), t);
+  if (info.cut) return blend(info.from ?? aquaLoop(ctx, 0), done, smooth(k));
   if (k < 0.5) {
     const f = blend(info.from ?? aquaLoop(ctx, 0), at(0.5), smooth(k / 0.5));
     f.held = [{ kind: "fish_food", hand: "R", opacity: 1 }];
     return f;
   }
-  return blend(at(0.5), rest, smooth((k - 0.5) / 0.5));
+  return blend(at(0.5), done, smooth((k - 0.5) / 0.5));
 }
 
 function aquaFx(live: Live) {
