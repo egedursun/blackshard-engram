@@ -6,7 +6,7 @@ import { OPEN_FRONT, hinged } from "./access-rules";
 
 export const GEAR_TONES = TONES.gear;
 
-export const GLOW = 1.6;
+export const GLOW = 1.4;
 
 export const GAMEROOM_GEAR = {
   pool: { height: 0.8, rail: 0.11, cushion: 0.035, bed: 0.03, apron: 0.2, leg: 0.075, pocket: 0.055, ball: 0.028, cue: 1.45, diamonds: 3 },
@@ -288,7 +288,7 @@ function pinball(s: Size): THREE.Group {
   put(body, G.bev(s.w, p.body, s.d - 0.04, 0.015), cab, [0, p.body / 2, 0], { name: "pin.body" });
   for (const sx of [-1, 1]) put(body, G.box(0.004, 0.06, s.d - 0.2), glow(T.stripe, 1.3), [sx * (s.w / 2 + 0.002), p.body * 0.55, 0], { name: "glow.pin" });
   const fieldY = p.body + 0.002;
-  put(body, G.box(s.w - 0.08, 0.004, s.d - 0.14), mat(T.playfield, { rough: 0.4, glow: 0.25 }), [0, fieldY, 0], { name: "pin.field" });
+  put(body, G.box(s.w - 0.08, 0.004, s.d - 0.14), mat(T.playfield, { rough: 0.4, glow: 0.4 }), [0, fieldY, 0], { name: "pin.field" });
   const bumpers: [number, number, string][] = [[-0.12, -0.38, T.pixel[1]], [0.12, -0.36, T.pixel[2]], [0, -0.22, T.pixel[3]]];
   for (const [x, z, c] of bumpers) {
     put(body, G.cyl(0.04, 0.045, 0.05, 16), white(), [x, fieldY + 0.025, z], { name: "pin.bumper" });

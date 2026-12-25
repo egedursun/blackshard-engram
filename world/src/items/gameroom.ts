@@ -7,7 +7,7 @@ import { OPEN_FRONT, hinged } from "./access-rules";
 export const ARCADE_TONES = TONES.arcade;
 
 export const GAMEROOM_DECOR = {
-  panel: { h: 2.2, slats: 0.1, slat: 0.016, cap: 0.05, glow: 1.6, tube: 0.032, sconce: 0.12, sconceEvery: 1.8, inset: 0.045, slatDepth: 0.01 },
+  panel: { h: 2.2, slats: 0.1, slat: 0.016, cap: 0.05, glow: 1.4, tube: 0.032, sconce: 0.12, sconceEvery: 1.8, inset: 0.045, slatDepth: 0.01 },
   wall: {
     spans: [[5.05, 11.9], [0.1, 11.5], [0.75, 3.35]] as [number, number][],
     sign: [1, -1, 1],
