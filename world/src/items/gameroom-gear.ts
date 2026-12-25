@@ -12,8 +12,8 @@ export const GLOW = 1.4;
 export const GAMEROOM_GEAR = {
   pool: { height: 0.8, rail: 0.11, cushion: 0.035, bed: 0.03, apron: 0.2, leg: 0.075, pocket: 0.055, ball: 0.028, cue: 1.45, diamonds: 3 },
   rack: { from: 0.28, board: 1.28, cues: 4, cue: 1.45, tip: 0.006, butt: 0.016, tray: 0.08 },
-  table: { height: 0.76, top: 0.025, line: 0.02, net: 0.1525, post: 0.02, paddle: 0.075, handle: 0.1, ball: 0.02, wheel: 0.05 },
-  foos: { field: 0.7, body: 0.3, top: 0.9, legs: 0.6, rods: [1, 2, 5, 3, 3, 5, 2, 1], rod: 0.008, grip: 0.12, player: 0.07 },
+  table: { height: 0.76, top: 0.025, line: 0.02, net: 0.1525, post: 0.02, paddle: 0.075, handle: 0.1, ball: 0.02, wheel: 0.05, inset: 0.4, side: 0.25, turn: [0.4 + Math.PI / 2, -2.6 + Math.PI / 2] as [number, number], rest: [-0.4, 1.0] as [number, number] },
+  foos: { field: 0.7, body: 0.3, top: 0.9, legs: 0.6, rods: [1, 2, 3, 5, 5, 3, 2, 1], teams: [0, 0, 1, 0, 1, 0, 1, 1], rod: 0.008, grip: 0.12, player: 0.07, rise: 0.12, axle: 0.1, bumper: 0.55, ball: 0.017, cup: 0.022, beads: { step: 0.03, from: 0.1, slide: 0.04 } },
   arcade: { height: 1.8, base: 0.9, panel: 0.95, screen: 0.52, marquee: 0.2, molding: 0.012, buttons: 6 },
   pinball: { legs: 0.73, body: 0.24, slope: 0.1, glass: 0.008, box: 0.75, boxDepth: 0.2, marquee: 0.16 },
   dart: { center: 1.73, board: 0.225, surround: 0.3, sectors: 20, darts: 3 },
@@ -134,86 +134,105 @@ function tennisTable(s: Size): THREE.Group {
   const t = P.table;
   const topY = t.height - t.top;
   const steel = mat(T.steel, { rough: 0.4, metal: 0.75 });
-  for (const sx of [-1, 1]) {
-    const x = sx * (s.w / 2 - 0.35);
-    for (const sz of [-1, 1]) {
-      put(g, G.bev(0.04, topY - 0.08, 0.04, 0.006), steel, [x, (topY - 0.08) / 2 + 0.06, sz * (s.d / 2 - 0.25)], { name: "tt.leg" });
-      put(g, G.cyl(t.wheel, t.wheel, 0.03, 16), black(), [x, t.wheel, sz * (s.d / 2 - 0.25)], { name: "tt.wheel", rot: [Math.PI / 2, 0, 0] });
+  for (const sz of [-1, 1]) {
+    const z = -sz * (s.d / 2 - 0.35);
+    for (const sx of [-1, 1]) {
+      put(g, G.bev(0.04, topY - 0.08, 0.04, 0.006), steel, [sx * (s.w / 2 - 0.25), (topY - 0.08) / 2 + 0.06, z], { name: "tt.leg" });
+      put(g, G.cyl(t.wheel, t.wheel, 0.03, 16), black(), [sx * (s.w / 2 - 0.25), t.wheel, z], { name: "tt.wheel", rot: [0, 0, Math.PI / 2] });
     }
-    put(g, G.bev(0.04, 0.04, s.d - 0.5, 0.006), steel, [x, 0.2, 0], { name: "tt.brace" });
-    put(g, G.bev(0.05, 0.05, s.d - 0.2, 0.006), steel, [x, topY - 0.05, 0], { name: "tt.frame" });
+    put(g, G.bev(s.w - 0.5, 0.04, 0.04, 0.006), steel, [0, 0.2, z], { name: "tt.brace" });
+    put(g, G.bev(s.w - 0.2, 0.05, 0.05, 0.006), steel, [0, topY - 0.05, z], { name: "tt.frame" });
   }
-  put(g, G.bev(s.w - 0.6, 0.04, 0.05, 0.006), steel, [0, topY - 0.05, 0], { name: "tt.frame" });
+  put(g, G.bev(0.05, 0.04, s.d - 0.6, 0.006), steel, [0, topY - 0.05, 0], { name: "tt.frame" });
   put(g, G.bev(s.w, t.top, s.d, 0.004), mat(T.tableBlue, { rough: 0.4 }), [0, topY + t.top / 2, 0], { name: "tt.top" });
   const line = white();
   const y = topY + t.top + 0.001;
-  for (const sz of [-1, 1]) put(g, G.box(s.w, 0.002, t.line), line, [0, y, sz * (s.d / 2 - t.line / 2)], { name: "tt.line", shadow: false });
   for (const sx of [-1, 1]) put(g, G.box(t.line, 0.002, s.d), line, [sx * (s.w / 2 - t.line / 2), y, 0], { name: "tt.line", shadow: false });
-  put(g, G.box(s.w, 0.002, 0.003), line, [0, y, 0], { name: "tt.line", shadow: false });
-  for (const sz of [-1, 1]) {
-    put(g, G.bev(t.post, t.net + 0.03, t.post, 0.004), black(), [0, y + (t.net + 0.03) / 2, sz * (s.d / 2 + 0.0)], { name: "tt.post" });
-    put(g, G.bev(0.05, 0.03, 0.06, 0.006), black(), [0, y - 0.02, sz * (s.d / 2 - 0.02)], { name: "tt.clamp" });
+  for (const sz of [-1, 1]) put(g, G.box(s.w, 0.002, t.line), line, [0, y, sz * (s.d / 2 - t.line / 2)], { name: "tt.line", shadow: false });
+  put(g, G.box(0.003, 0.002, s.d), line, [0, y, 0], { name: "tt.line", shadow: false });
+  for (const sx of [-1, 1]) {
+    put(g, G.bev(t.post, t.net + 0.03, t.post, 0.004), black(), [sx * (s.w / 2), y + (t.net + 0.03) / 2, 0], { name: "tt.post" });
+    put(g, G.bev(0.06, 0.03, 0.05, 0.006), black(), [sx * (s.w / 2 - 0.02), y - 0.02, 0], { name: "tt.clamp" });
   }
-  put(g, G.box(0.004, t.net - 0.015, s.d), mat(T.net, { rough: 0.8 }), [0, y + (t.net - 0.015) / 2, 0], { name: "tt.net", shadow: false });
-  put(g, G.box(0.008, 0.015, s.d), white(), [0, y + t.net - 0.0075, 0], { name: "tt.tape" });
-  for (const [sx, rubber, rot] of [[-1, T.rubberRed, 0.4], [1, T.rubberBlack, -2.6]] as [number, string, number][]) {
+  put(g, G.box(s.w, t.net - 0.015, 0.004), mat(T.net, { rough: 0.8 }), [0, y + (t.net - 0.015) / 2, 0], { name: "tt.net", shadow: false });
+  put(g, G.box(s.w, 0.015, 0.008), white(), [0, y + t.net - 0.0075, 0], { name: "tt.tape" });
+  for (const [sz, rubber, rot, name] of [[1, T.rubberRed, t.turn[0], "tt.pad.red"], [-1, T.rubberBlack, t.turn[1], "tt.pad.black"]] as [number, string, number, string][]) {
     const pad = new THREE.Group();
-    pad.position.set(sx * (s.w / 2 - 0.4), y + 0.006, sx * 0.25);
+    pad.name = name;
+    pad.position.set(-sz * t.side, y + 0.006, sz * (s.d / 2 - t.inset));
     pad.rotation.y = rot;
     put(pad, G.cyl(t.paddle, t.paddle, 0.008, 22), mat(rubber, { rough: 0.8 }), [0, 0.004, 0], { name: "tt.paddle" });
     put(pad, G.bev(0.03, 0.018, t.handle, 0.006), mat(T.maple, { rough: 0.4 }), [0, 0.01, t.paddle + t.handle / 2 - 0.01], { name: "tt.handle" });
     g.add(pad);
   }
-  put(g, G.sphere(t.ball, 12, 8), mat(T.ball, { rough: 0.2 }), [0.35, y + t.ball, -0.3], { name: "tt.ball" });
+  put(g, G.sphere(t.ball, 12, 8), mat(T.ball, { rough: 0.2 }), [t.rest[0], y + t.ball, t.rest[1]], { name: "tt.ball" });
   return g;
+}
+
+export type FoosRod = { k: number; x: number; team: number; count: number; players: number[] };
+
+export type FoosLayout = { bw: number; bodyY: number; fieldY: number; rodY: number; grip: number; bumper: number; rods: FoosRod[]; field: [number, number]; goal: number; cup: number; bead: (end: number, k: number, scored: boolean) => [number, number, number] };
+
+export function foosLayout(s: Pick<Size, "w" | "d">): FoosLayout {
+  const f = P.foos;
+  const bw = f.field + 0.1;
+  const bodyY = f.top - f.body;
+  const fieldY = bodyY + f.rise;
+  const span = s.w - 0.2;
+  const rods = f.rods.map((count, k) => {
+    const step = (f.field - 0.14) / Math.max(1, count);
+    const players = Array.from({ length: count }, (_, i) => (count === 1 ? 0 : -f.field / 2 + 0.07 + step * (i + 0.5)));
+    return { k, x: -span / 2 + (span * (k + 0.5)) / f.rods.length, team: f.teams[k], count, players };
+  });
+  const B = f.beads;
+  const bead = (end: number, k: number, scored: boolean): [number, number, number] => [end * (s.w / 2 - 0.04), f.top + 0.01, bw / 2 - B.from - k * B.step + (scored ? B.slide : 0)];
+  return { bw, bodyY, fieldY, rodY: fieldY + f.axle, grip: s.d / 2 - f.grip / 2, bumper: f.bumper, rods, field: [s.w / 2 - 0.06, bw / 2 - 0.05], goal: 0.09, cup: bw / 2 - 0.025, bead };
 }
 
 function foosball(s: Size): THREE.Group {
   const g = new THREE.Group();
   const f = P.foos;
-  const bw = f.field + 0.1;
-  const bodyY = f.top - f.body;
-  for (const sx of [-1, 1])
-    for (const sz of [-1, 1]) {
-      put(g, G.bev(0.09, bodyY, 0.09, 0.01), black(), [sx * (bw / 2 - 0.06), bodyY / 2, sz * (s.d / 2 - 0.06)], { name: "foos.leg" });
-      put(g, G.cyl(0.05, 0.06, 0.03, 14), chrome(), [sx * (bw / 2 - 0.06), 0.015, sz * (s.d / 2 - 0.06)], { name: "foos.foot" });
-    }
-  for (const sz of [-1, 1]) put(g, G.bev(bw - 0.12, 0.06, 0.04, 0.006), black(), [0, 0.22, sz * (s.d / 2 - 0.06)], { name: "foos.brace" });
-  put(g, G.bev(bw, 0.06, s.d, 0.01), wood(), [0, bodyY + 0.03, 0], { name: "foos.floor" });
-  for (const sx of [-1, 1]) put(g, G.bev(0.05, f.body, s.d, 0.012), wood(), [sx * (bw / 2 - 0.025), bodyY + f.body / 2, 0], { name: "foos.side" });
-  for (const sz of [-1, 1]) put(g, G.bev(bw - 0.1, f.body, 0.06, 0.012), wood(), [0, bodyY + f.body / 2, sz * (s.d / 2 - 0.03)], { name: "foos.end" });
-  for (const sx of [-1, 1]) put(g, G.box(0.012, 0.05, s.d - 0.1), glow(T.stripe, 1.2), [sx * (bw / 2 + 0.003), bodyY + f.body * 0.6, 0], { name: "glow.foos" });
-  const fieldY = bodyY + 0.12;
-  put(g, G.box(f.field - 0.02, 0.012, s.d - 0.1), mat(T.pitch, { rough: 0.8 }), [0, fieldY, 0], { name: "foos.field" });
-  const line = white();
-  put(g, G.box(f.field - 0.06, 0.002, 0.006), line, [0, fieldY + 0.007, 0], { name: "foos.line", shadow: false });
-  put(g, G.torus(0.08, 0.003, 24), line, [0, fieldY + 0.007, 0], { name: "foos.circle", rot: [Math.PI / 2, 0, 0] });
-  for (const sz of [-1, 1]) {
-    put(g, G.box(0.24, 0.002, 0.006), line, [0, fieldY + 0.007, sz * (s.d / 2 - 0.2)], { name: "foos.line", shadow: false });
-    put(g, G.box(0.18, 0.08, 0.02), black(), [0, fieldY + 0.04, sz * (s.d / 2 - 0.06)], { name: "foos.goal" });
-  }
-  const rods = f.rods.length;
-  const span = s.d - 0.2;
-  f.rods.forEach((count, k) => {
-    const z = -span / 2 + (span * (k + 0.5)) / rods;
-    const team = k % 2 === 0 ? T.teamA : T.teamB;
-    const side = k % 2 === 0 ? -1 : 1;
-    const rodY = fieldY + 0.1;
-    put(g, G.cyl(f.rod, f.rod, s.w - f.grip, 8), chrome(), [0, rodY, z], { name: "foos.rod", rot: [0, 0, Math.PI / 2] });
-    put(g, G.cyl(0.018, 0.016, f.grip, 12), black(), [side * (s.w / 2 - f.grip / 2), rodY, z], { name: "foos.grip", rot: [0, 0, Math.PI / 2] });
-    put(g, G.cyl(f.rod * 1.6, f.rod * 1.6, 0.02, 8), chrome(), [-side * (bw / 2 + 0.03), rodY, z], { name: "foos.bumper", rot: [0, 0, Math.PI / 2] });
-    const step = (f.field - 0.14) / Math.max(1, count);
-    for (let i = 0; i < count; i++) {
-      const x = count === 1 ? 0 : -f.field / 2 + 0.07 + step * (i + 0.5);
-      const m = mat(team, { rough: 0.4 });
-      put(g, G.bev(0.028, f.player, 0.018, 0.005), m, [x, rodY - f.player * 0.35, z], { name: "foos.player" });
-      put(g, G.bev(0.022, 0.022, 0.022, 0.006), mat(T.skin, { rough: 0.4 }), [x, rodY + f.player * 0.25, z], { name: "foos.head" });
-      put(g, G.bev(0.02, 0.03, 0.03, 0.004), m, [x, fieldY + 0.022, z], { name: "foos.foot" });
-    }
-  });
+  const L = foosLayout(s);
+  const { bw, bodyY, fieldY } = L;
   for (const sz of [-1, 1])
-    for (let k = 0; k < 5; k++) put(g, G.sphere(0.011, 8, 6), mat(k < 3 ? T.teamA : T.teamB, { rough: 0.4 }), [-bw / 2 + 0.1 + k * 0.03, f.top + 0.01, sz * (s.d / 2 - 0.04)], { name: "foos.score" });
-  put(g, G.sphere(0.017, 12, 8), white(), [0.05, fieldY + 0.023, 0.04], { name: "foos.ball" });
+    for (const sx of [-1, 1]) {
+      put(g, G.bev(0.09, bodyY, 0.09, 0.01), black(), [sx * (s.w / 2 - 0.06), bodyY / 2, sz * (bw / 2 - 0.06)], { name: "foos.leg" });
+      put(g, G.cyl(0.05, 0.06, 0.03, 14), chrome(), [sx * (s.w / 2 - 0.06), 0.015, sz * (bw / 2 - 0.06)], { name: "foos.foot" });
+    }
+  for (const sx of [-1, 1]) put(g, G.bev(0.04, 0.06, bw - 0.12, 0.006), black(), [sx * (s.w / 2 - 0.06), 0.22, 0], { name: "foos.brace" });
+  put(g, G.bev(s.w, 0.06, bw, 0.01), wood(), [0, bodyY + 0.03, 0], { name: "foos.floor" });
+  for (const sz of [-1, 1]) put(g, G.bev(s.w, f.body, 0.05, 0.012), wood(), [0, bodyY + f.body / 2, sz * (bw / 2 - 0.025)], { name: "foos.side" });
+  for (const sx of [-1, 1]) put(g, G.bev(0.06, f.body, bw - 0.1, 0.012), wood(), [sx * (s.w / 2 - 0.03), bodyY + f.body / 2, 0], { name: "foos.end" });
+  for (const sz of [-1, 1]) put(g, G.box(s.w - 0.1, 0.05, 0.012), glow(T.stripe, 1.2), [0, bodyY + f.body * 0.6, sz * (bw / 2 + 0.003)], { name: "glow.foos" });
+  put(g, G.box(s.w - 0.1, 0.012, f.field - 0.02), mat(T.pitch, { rough: 0.8 }), [0, fieldY, 0], { name: "foos.field" });
+  const line = white();
+  put(g, G.box(0.006, 0.002, f.field - 0.06), line, [0, fieldY + 0.007, 0], { name: "foos.line", shadow: false });
+  put(g, G.torus(0.08, 0.003, 24), line, [0, fieldY + 0.007, 0], { name: "foos.circle", rot: [Math.PI / 2, 0, 0] });
+  for (const sx of [-1, 1]) {
+    put(g, G.box(0.006, 0.002, 0.24), line, [sx * (s.w / 2 - 0.2), fieldY + 0.007, 0], { name: "foos.line", shadow: false });
+    put(g, G.box(0.02, 0.08, 0.18), black(), [sx * (s.w / 2 - 0.06), fieldY + 0.04, 0], { name: "foos.goal" });
+  }
+  for (const r of L.rods) {
+    const side = r.team === 0 ? 1 : -1;
+    const team = r.team === 0 ? T.teamA : T.teamB;
+    const rod = new THREE.Group();
+    rod.name = `foos.rod.${r.k}`;
+    rod.position.set(r.x, L.rodY, 0);
+    put(rod, G.cyl(f.rod, f.rod, s.d - f.grip, 8), chrome(), [0, 0, 0], { name: "foos.rod", rot: [Math.PI / 2, 0, 0] });
+    put(rod, G.cyl(0.018, 0.016, f.grip, 12), black(), [0, 0, side * L.grip], { name: "foos.grip", rot: [Math.PI / 2, 0, 0] });
+    put(rod, G.cyl(f.rod * 1.6, f.rod * 1.6, 0.02, 8), chrome(), [0, 0, -side * L.bumper], { name: "foos.bumper", rot: [Math.PI / 2, 0, 0] });
+    const m = mat(team, { rough: 0.4 });
+    for (const z of r.players) {
+      put(rod, G.bev(0.018, f.player, 0.028, 0.005), m, [0, -f.player * 0.35, z], { name: "foos.player" });
+      put(rod, G.bev(0.022, 0.022, 0.022, 0.006), mat(T.skin, { rough: 0.4 }), [0, f.player * 0.25, z], { name: "foos.head" });
+      put(rod, G.bev(0.03, 0.03, 0.02, 0.004), m, [0, fieldY + 0.022 - L.rodY, z], { name: "foos.foot" });
+    }
+    g.add(rod);
+  }
+  for (const sx of [-1, 1])
+    for (let k = 0; k < 5; k++) put(g, G.sphere(0.011, 8, 6), mat(k < 3 ? T.teamA : T.teamB, { rough: 0.4 }), L.bead(sx, k, false), { name: `foos.score.${sx > 0 ? "east" : "west"}.${k}` });
+  for (const sz of [-1, 1]) put(g, G.torus(f.cup, 0.005, 16), chrome(), [0, f.top + 0.004, sz * L.cup], { name: "foos.cup", rot: [Math.PI / 2, 0, 0] });
+  put(g, G.sphere(f.ball, 12, 8), white(), [0, f.top + 0.012, L.cup], { name: "foos.ball" });
   return g;
 }
 
@@ -670,8 +689,8 @@ function turned(build: (s: Size) => THREE.Group): (s: Size) => THREE.Group {
 export const ITEMS: Record<string, ModelSpec> = {
   game_console: { build: mediaWall, access: hinged(3), extras: padRest },
   pool_table: { build: turned(poolTable) },
-  ping_pong_table: { build: turned(tennisTable) },
-  foosball_table: { build: turned(foosball) },
+  ping_pong_table: { build: tennisTable },
+  foosball_table: { build: foosball },
   dartboard: { build: dartboard },
   arcade_cabinet: { build: arcade, variants: 2, access: OPEN_FRONT },
   pinball_machine: { build: pinball, access: OPEN_FRONT },

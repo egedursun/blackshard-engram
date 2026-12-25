@@ -21,7 +21,7 @@ export type ViewOptions = {
   game: string | null;
 };
 
-export type Demo = { anim: string | null; scene: string | null; copy: number; item: string | null; stop: number | null; cut: boolean; at: string | null; bay: number; robot: boolean; seats: Seats | null; book: string | null };
+export type Demo = { anim: string | null; scene: string | null; copy: number; item: string | null; stop: number | null; cut: boolean; at: string | null; bay: number; robot: boolean; partner: boolean; seats: Seats | null; book: string | null };
 
 export function parseDemo(q: URLSearchParams): Demo | null {
   const anim = q.get("anim");
@@ -42,6 +42,7 @@ export function parseDemo(q: URLSearchParams): Demo | null {
     at: q.get("at"),
     bay: Math.max(1, Math.round(n("bay") ?? 1)),
     robot: q.get("robot") === "1",
+    partner: q.get("partner") === "1",
     seats: seatsOf(n("people"), q.get("lit")),
     book: q.get("book")?.trim() || null,
   };
