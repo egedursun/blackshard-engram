@@ -322,6 +322,35 @@ describe("minors. the list drawer and its toasts", () => {
     expect(r.$("[data-list-overlay]")!.hasAttribute("data-open")).toBe(false);
     expect(r.$("[data-toasts]")!.getAttribute("data-place")).toBe("top");
   });
+
+  for (const lang of ["tr", "en"] as const) {
+    it(`covers the whole chat in ${lang} and leaves nothing under it visible or hittable`, async () => {
+      const r = await rig({ conversations: [C1, C2], deps: { lang } });
+      r.push(snapshot());
+      await settle();
+      const chat = r.$('section[aria-label]')!;
+      const overlay = r.$("[data-list-overlay]")!;
+      expect(overlay.parentElement).toBe(chat.parentElement);
+      expect(overlay.className.split(" ")).toEqual(expect.arrayContaining(["absolute", "inset-0", "bg-popover", "hidden"]));
+      expect(chat.className).not.toContain("invisible");
+      act(() => void r.c.doc.dispatchEvent(new Event("engram-world:show-list")));
+      await settle();
+      const classes = overlay.className.split(" ");
+      expect(classes).toEqual(expect.arrayContaining(["absolute", "inset-0", "bg-popover"]));
+      expect(classes.some((c) => /^(w|max-w|right|left|inset-y|inset-x)-/.test(c))).toBe(false);
+      expect(classes).not.toContain("hidden");
+      expect(chat.className.split(" ")).toContain("invisible");
+      expect(chat.hasAttribute("inert")).toBe(true);
+      expect([...chat.parentElement!.children].filter((el) => el !== chat && el !== overlay && el.getAttribute("aria-hidden") === "true")).toEqual([]);
+      const close = within(overlay).getByRole("button", { name: t(lang, "hideList") });
+      act(() => fireEvent.click(close));
+      await settle();
+      expect(overlay.hasAttribute("data-open")).toBe(false);
+      expect(overlay.className.split(" ")).toContain("hidden");
+      expect(chat.className).not.toContain("invisible");
+      expect(chat.hasAttribute("inert")).toBe(false);
+    });
+  }
 });
 
 describe("minors. another chat's answer", () => {

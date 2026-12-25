@@ -7843,7 +7843,7 @@
    "text": "The chat panel is always open on the right side and cannot be closed; the rest of the screen is the world.",
    "impl": [
     {
-     "at": "src/panel/app.tsx:247",
+     "at": "src/panel/app.tsx:249",
      "has": "export function PanelApp"
     },
     {
@@ -7869,7 +7869,7 @@
    "text": "The panel holds the conversation list, selected conversation, composer, stop button, queued message, approval warning and connection state.",
    "impl": [
     {
-     "at": "src/panel/conversation-list.tsx:123",
+     "at": "src/panel/conversation-list.tsx:124",
      "has": "export function ConversationList"
     },
     {
@@ -8150,7 +8150,7 @@
      "has": "pub async fn list"
     },
     {
-     "at": "src/panel/conversation-list.tsx:134",
+     "at": "src/panel/conversation-list.tsx:135",
      "has": "const search"
     }
    ],
