@@ -254,6 +254,7 @@ fn told_of(d: &LifeDone) -> Told {
         engine: d.engine,
         ran_ms: d.ran_ms,
         reason: d.reason.clone(),
+        variant: d.variant.clone(),
     }
 }
 
@@ -440,6 +441,7 @@ impl App {
                         engine: a.engine,
                         ran_ms: 0,
                         reason: None,
+                        variant: a.variant.map(str::to_string),
                     }),
                 ),
                 None => (None, None),
@@ -605,6 +607,38 @@ mod tests {
     use crate::rules::RULES;
 
     #[test]
+    fn a_nap_takes_five_to_thirty_minutes_and_none_given_means_the_default() {
+        let ok = parse_requests(
+            &json!({ "activities": [{ "type": "nap" }, { "type": "nap", "minutes": 5 }, { "type": "nap", "minutes": 30 }] }),
+            &RULES,
+        )
+        .unwrap();
+        assert_eq!(ok.0.iter().map(|r| r.minutes).collect::<Vec<_>>(), [None, Some(5), Some(30)]);
+        assert!(ok.0.iter().all(|r| r.kind.name == crate::life::NAP));
+        for minutes in [0, 4, 31, 60] {
+            let bad = json!({ "activities": [{ "type": "nap", "minutes": minutes }] });
+            assert_eq!(parse_requests(&bad, &RULES).err(), Some(Code::LiveBadInput), "{bad}");
+        }
+        assert_eq!(crate::life::planned_ms(crate::life::NAP, None, &RULES), 15 * 60_000);
+        let (tr, en) = (say(Code::LiveDescription, Lang::Tr), say(Code::LiveDescription, Lang::En));
+        let (lo, hi, def) = (RULES.nap_minutes_min, RULES.nap_minutes_max, RULES.nap_minutes);
+        assert!(
+            tr.contains(&format!("kestirmede ({lo}-{hi}, verilmezse {def})")) && tr.contains("Kestirme hiçbir ihtiyacı değiştirmez, uyku ihtiyacını da."),
+            "{tr}"
+        );
+        assert!(
+            en.contains(&format!("nap ({lo}-{hi}, {def} when not given)")) && en.contains("A nap changes no need, the sleep need included."),
+            "{en}"
+        );
+        let tools = tools(&RULES, Lang::En);
+        let live = tools.iter().find(|t| t.name == LIVE).unwrap();
+        let types = live.input_schema["properties"]["activities"]["items"]["properties"]["type"]["enum"]
+            .as_array()
+            .unwrap();
+        assert!(types.iter().any(|t| t == "nap"));
+    }
+
+    #[test]
     fn live_takes_one_to_seven_known_activities_with_minutes_only_for_sleep_and_exercise() {
         let ok = parse_requests(&json!({ "activities": [{ "type": "sleep", "minutes": 20 }, { "type": "exercise", "minutes": 5, "exercise": "treadmill" }, { "type": "coffee", "minutes": 9 }] }), &RULES).unwrap();
         assert_eq!(ok.0.len(), 3);
@@ -615,7 +649,7 @@ mod tests {
         for bad in [
             json!({}),
             json!({ "activities": [] }),
-            json!({ "activities": [{ "type": "nap" }] }),
+            json!({ "activities": [{ "type": "siesta" }] }),
             json!({ "activities": [{ "type": "sleep", "minutes": 61 }] }),
             json!({ "activities": [{ "type": "sleep", "minutes": 0 }] }),
             json!({ "activities": [{ "type": "exercise", "minutes": 6 }] }),
@@ -653,7 +687,7 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .len(),
-            36
+            37
         );
         let activity = all.iter().find(|t| t.name == ACTIVITY).unwrap();
         assert_eq!(activity.input_schema["properties"]["limit"]["maximum"], 100);

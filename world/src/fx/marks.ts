@@ -21,6 +21,7 @@ export const MARK_COLORS = {
   queue: CUES.queue,
   lock: CUES.lock,
   zzz: CUES.zzz,
+  doze: CUES.zzz,
   question: CUES.question,
   idea: CUES.idea,
   orb: CUES.alert,
@@ -255,6 +256,37 @@ function zzz(): Built {
   };
 }
 
+export const DOZE = { count: 3, period: 3.4, rise: 1.9, drift: 0.9, sway: 0.08, size: [0.3, 0.58] as [number, number], alpha: 0.72, grow: 0.15, fade: 0.7 };
+
+function doze(): Built {
+  const group = new THREE.Group();
+  group.name = "fx.mark.doze";
+  const ink = new THREE.InstancedMesh(zGeometry(), paint(MARK_COLORS.doze, DOZE.alpha), DOZE.count);
+  ink.name = "fx.mark.glyph";
+  ink.castShadow = false;
+  ink.receiveShadow = false;
+  ink.frustumCulled = false;
+  group.add(ink);
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const p = new THREE.Vector3();
+  const v = new THREE.Vector3();
+  return {
+    group,
+    width: 1,
+    update(_m, time) {
+      for (let i = 0; i < DOZE.count; i++) {
+        const k = (time / DOZE.period + i / DOZE.count) % 1;
+        const life = Math.min(1, k / DOZE.grow) * (1 - Math.max(0, (k - DOZE.fade) / (1 - DOZE.fade)));
+        const size = (DOZE.size[0] + (DOZE.size[1] - DOZE.size[0]) * k) * life;
+        p.set(-0.3 + k * DOZE.drift + DOZE.sway * Math.sin(k * Math.PI * 2), -0.5 + k * DOZE.rise, 0);
+        ink.setMatrixAt(i, m.compose(p, q, v.setScalar(Math.max(1e-4, size))));
+      }
+      ink.instanceMatrix.needsUpdate = true;
+    },
+  };
+}
+
 function question(): Built {
   const { group, body } = badge("question", MARK_COLORS.question);
   const ink = paint(MARK_COLORS.question);
@@ -336,6 +368,7 @@ const BUILD: Record<Mark["kind"], (() => Built) | null> = {
   queue,
   lock,
   zzz,
+  doze,
   question,
   idea,
   orb_red: orbRed,
