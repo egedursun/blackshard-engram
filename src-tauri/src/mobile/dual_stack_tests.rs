@@ -74,10 +74,20 @@ mod integration {
                 swarm.select_next_some().await;
             }
         });
-        assert_eq!(reach("127.0.0.1".parse().unwrap(), port, &hash, desktop).await, Ok(desktop));
-        if v6 {
-            assert_eq!(reach("::1".parse().unwrap(), port, &hash, desktop).await, Ok(desktop));
+        eprintln!("DBGDS ifaces {:?}", webrtc::util::ifaces::ifaces().map(|all| all.iter().map(|i| format!("{}={:?}", i.name, i.addr)).collect::<Vec<_>>()));
+        let mut results = Vec::new();
+        for round in 0..6 {
+            for ip in ["127.0.0.1", "::1"] {
+                if ip == "::1" && !v6 {
+                    continue;
+                }
+                let t = std::time::Instant::now();
+                let r = reach(ip.parse().unwrap(), port, &hash, desktop).await;
+                eprintln!("DBGDS round {round} {ip} {:?} {:?}", t.elapsed(), r.as_ref().map(|_| ()));
+                results.push(r);
+            }
         }
+        assert!(results.iter().all(|r| *r == Ok(desktop)), "{results:?}");
         driving.abort();
     }
 }
