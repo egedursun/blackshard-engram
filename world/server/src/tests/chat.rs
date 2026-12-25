@@ -543,6 +543,50 @@ async fn an_image_with_a_missing_or_wrong_type_is_still_shown_live_in_history_an
     assert_eq!(kept["attachments"][0]["mime"], "image/png");
 }
 
+fn photo(seed: u32, len: usize) -> Vec<u8> {
+    let mut state = seed;
+    let mut out = vec![0xff, 0xd8, 0xff, 0xe0];
+    out.extend((4..len).map(|_| {
+        state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (state >> 24) as u8
+    }));
+    out
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn four_large_photos_reach_blackshard_as_images_under_its_body_limit_and_get_an_answer() {
+    let mut sc = scene(rules(20)).await;
+    let mut ids = Vec::new();
+    let mut photos = Vec::new();
+    for i in 0..4u32 {
+        let bytes = photo(i + 1, 1_900_000);
+        let (status, view) = upload(&sc.w, &sc.cookie, &format!("IMG_{i}.jpg"), "image/jpeg", bytes.clone()).await;
+        assert_eq!(status, 201, "{view}");
+        assert_eq!((view["mime"].as_str(), view["size"].as_u64()), (Some("image/jpeg"), Some(bytes.len() as u64)));
+        ids.push(view["attachment_id"].clone());
+        photos.push(bytes);
+    }
+    let from = sc.s.seen.len();
+    sc.s.say(json!({ "type": "send", "text": "bu fotoğraflara bak", "attachments": ids })).await;
+    let done = later(&mut sc.s, from, "the answer", settled).await;
+    assert_eq!(done["event"]["status"], "done", "{done}");
+    assert!(done["event"]["error"].is_null(), "{done}");
+    let body = last_request(&sc.fake);
+    assert!(body.to_string().len() < sc.w.app.rules.request_body_bytes);
+    let last = body["messages"].as_array().unwrap().last().cloned().unwrap();
+    let parts = last["content"].as_array().unwrap();
+    let images: Vec<&Value> = parts.iter().filter(|p| p["type"] == "image_url").collect();
+    assert_eq!(images.len(), 4);
+    for (part, bytes) in images.iter().zip(&photos) {
+        assert_eq!(part["image_url"]["url"], format!("data:image/jpeg;base64,{}", crate::request::base64(bytes)));
+    }
+    let c = done["event"]["conversation_id"].as_i64().unwrap();
+    ask(&mut sc, "ve şimdi?", Some(c)).await;
+    let follow = last_request(&sc.fake).to_string();
+    assert!(!follow.contains("base64"), "earlier photos are not sent again");
+    assert!(follow.len() < 100_000);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn new_files_go_as_base64_parts_and_old_ones_as_showed_lines() {
     let mut sc = scene(rules(20)).await;
