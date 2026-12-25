@@ -279,6 +279,35 @@ pub struct AnimationStart {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub lit: Option<Vec<u32>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub tv: Option<TvView>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct TvLines {
+    pub tr: Vec<String>,
+    pub en: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct TvView {
+    pub channel: String,
+    pub program: String,
+    pub lines: TvLines,
+}
+
+impl From<&crate::tv::Show> for TvView {
+    fn from(s: &crate::tv::Show) -> TvView {
+        TvView {
+            channel: s.channel.to_string(),
+            program: s.program.to_string(),
+            lines: TvLines {
+                tr: s.lines.tr.clone(),
+                en: s.lines.en.clone(),
+            },
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
