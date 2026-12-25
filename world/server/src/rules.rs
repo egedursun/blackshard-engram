@@ -1,3 +1,7 @@
+pub mod calendar;
+pub mod tv;
+pub mod wardrobe;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
     pub hook_protocol: u64,
@@ -89,6 +93,9 @@ pub struct Rules {
     pub hook_job_silent_ms: i64,
     pub transcribe_bytes: usize,
     pub transcribe_ms: u64,
+    pub speech_bytes: usize,
+    pub speech_ms: u64,
+    pub voice_check_ms: u64,
     pub need_full: u64,
     pub forced_below: u64,
     pub forced_below_max: u64,
@@ -202,6 +209,9 @@ pub struct Rules {
     pub chat_association_size_max: u32,
     pub specter_id_chars: usize,
     pub helper_note_chars: usize,
+    pub here_beside_mm: u64,
+    pub here_near_mm: u64,
+    pub here_items_max: usize,
 }
 
 pub const RULES: Rules = Rules {
@@ -252,7 +262,7 @@ pub const RULES: Rules = Rules {
     at_copy_mm: 150,
     walk_speed_mms: 2000,
     walk_speed_min_mms: 500,
-    walk_speed_max_mms: 5000,
+    walk_speed_max_mms: ROOT_FRAME_MM * FRAME_HZ * 1000 / WALK_PEAK_PERMILLE,
     teleport_ms: 1000,
     copies: 4,
     copies_min: 1,
@@ -294,6 +304,9 @@ pub const RULES: Rules = Rules {
     hook_job_silent_ms: 6 * 60 * 60 * 1000,
     transcribe_bytes: 25 * 1024 * 1024,
     transcribe_ms: 120_000,
+    speech_bytes: 256 * 1024 * 1024,
+    speech_ms: 30 * 60 * 1000,
+    voice_check_ms: 5_000,
     need_full: 100,
     forced_below: 10,
     forced_below_max: 24,
@@ -407,6 +420,9 @@ pub const RULES: Rules = Rules {
     chat_association_size_max: 10,
     specter_id_chars: 64,
     helper_note_chars: 4_000,
+    here_beside_mm: 1_500,
+    here_near_mm: 4_000,
+    here_items_max: 10,
 };
 
 pub const TITLE_MORE: &str = "…";
@@ -457,6 +473,8 @@ pub const BEAT_WEIGHTS: [(&str, u32); 9] = [
     ("sit_brief.window_seat", 1),
 ];
 pub const CAMERA_HEADING: f64 = std::f64::consts::FRAC_PI_4;
+pub const WINDOW_IN_MM: [u64; 3] = [900, 1_200, 1_500];
+pub const GLAZING: [&str; 1] = ["glass_wall"];
 pub const BEAT_REST_MS: [(&str, u64); 9] = [
     ("stay", 40_000),
     ("wander", 20_000),
@@ -658,6 +676,9 @@ pub const MICRO_PER_CREDIT: f64 = 1_000_000.0;
 pub const RATING_MIN: i64 = 1;
 pub const RATING_MAX: i64 = 5;
 pub const BLACKSHARD_TRANSCRIBE: &str = "/v1/audio/transcriptions";
+pub const BLACKSHARD_SPEECH: &str = "/v1/audio/speech";
+pub const BLACKSHARD_VOICE: &str = "/v1/audio/voice";
+pub const VOICE_DIR: &str = "voice";
 pub const BACKGROUND_KINDS: &str = "shell,helper,resource.changed";
 pub const BLACKSHARD_STATE: &str = "/v1/state/";
 pub const BLACKSHARD_MADE: &str = "/v1/made";
@@ -715,6 +736,7 @@ const _: () = {
     assert!(RULES.liveness_dead_ms > RULES.liveness_every_ms * 2);
     assert!(RULES.screen_grace_ms > 0 && RULES.login_failures > 0);
     assert!(RULES.walk_speed_min_mms <= RULES.walk_speed_mms && RULES.walk_speed_mms <= RULES.walk_speed_max_mms);
+    assert!(RULES.walk_speed_max_mms * WALK_PEAK_PERMILLE <= ROOT_FRAME_MM * FRAME_HZ * 1000 && WALK_PEAK_PERMILLE >= 1000);
     assert!(RULES.copies_min <= RULES.copies && RULES.copies <= RULES.copies_max);
     assert!(RULES.tool_turn_min_ms < RULES.tool_turn_max_ms);
     assert!(RULES.grid_mm > 0 && RULES.actor_radius_mm > RULES.grid_mm);
@@ -749,6 +771,7 @@ const _: () = {
     assert!(RULES.idle_static_max_ms < RULES.leisure_gap_min_ms && RULES.wander_min_mm < RULES.wander_near_mm);
     assert!(RULES.beat_slot_ms > 0 && RULES.beat_slot_ms <= RULES.beat_gap_min_ms && RULES.idle_static_max_ms < RULES.idle_spot_max_ms);
     assert!(RULES.window_near_mm > 0 && RULES.window_near_mm < RULES.wander_near_mm);
+    assert!(WINDOW_IN_MM[0] < WINDOW_IN_MM[1] && WINDOW_IN_MM[1] < WINDOW_IN_MM[2] && WINDOW_IN_MM[2] + RULES.actor_radius_mm < RULES.window_near_mm);
     assert!(RULES.spot_rest_ms < RULES.visit_rest_ms && RULES.face_spread_deg < 90 && RULES.face_step_mm >= 350);
     assert!(RULES.face_clear_mm > 0 && RULES.face_wait_ms < RULES.beat_gap_min_ms);
     assert!(RULES.leisure_same_room_permille < RULES.leisure_recent_room_permille && RULES.leisure_recent_room_permille < 1000);
@@ -767,3 +790,36 @@ const _: () = {
     );
     assert!(RULES.wake_errors > 0 && RULES.wake_pace_permille > 0 && RULES.summary_sweep_ms > 0 && RULES.profile_every_ms > 0);
 };
+
+pub const ROOT_FRAME_MM: u64 = 80;
+pub const FRAME_HZ: u64 = 60;
+pub const WALK_PEAK_PERMILLE: u64 = 1000;
+pub const WALK_RAMP_MS: u64 = 500;
+pub const WALK_RAMP_MIN_MS: u64 = 250;
+pub const WALK_RAMP_BRISK_MS: u64 = 100;
+pub const WALK_TOP_MMS: u64 = 2150;
+pub const WALK_MIN_MS: u64 = 200;
+
+const _: () = assert!(WALK_RAMP_BRISK_MS < WALK_RAMP_MIN_MS && WALK_RAMP_MIN_MS < WALK_RAMP_MS && 2 * WALK_RAMP_MS > WALK_MIN_MS);
+
+pub fn stride_ms(metres: f64, speed_mms: u64) -> i64 {
+    if metres <= 1e-6 {
+        return 0;
+    }
+    let speed = speed_mms as f64 / 1000.0;
+    let ramp = WALK_RAMP_MS as f64 / 1000.0;
+    let seconds = if metres < speed * ramp {
+        2.0 * (metres * ramp / speed).sqrt()
+    } else {
+        metres / speed + ramp
+    };
+    ((seconds * 1000.0 - 1e-6).ceil() as i64).max(WALK_MIN_MS as i64)
+}
+
+pub const ALCOHOL_KINDS: [&str; 1] = ["wine"];
+pub const DRUNK_STEP_MS: u64 = 15 * 60 * 1000;
+pub const DRUNK_TOP: u64 = 3;
+pub const DRUNK_SLOW_STEP_PERMILLE: u64 = 50;
+pub const DRUNK_RECALL_MS: u64 = 24 * 60 * 60 * 1000;
+
+const _: () = assert!(DRUNK_TOP * DRUNK_SLOW_STEP_PERMILLE < 1000 && DRUNK_TOP * DRUNK_STEP_MS < DRUNK_RECALL_MS);

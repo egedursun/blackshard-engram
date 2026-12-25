@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
+import type { Gpu } from "../src/scene/prime";
 import { DETAIL_MIN } from "../src/ui/master-detail";
 import { Control, NOTIFY_SHIM, Recorder, clipped, copies, feed, info, lastSeq, near, of, played, setHidden, stands, type Info, type Log } from "./world";
 
@@ -13,6 +14,11 @@ let page: Page;
 let worldId = 0;
 const recorder = new Recorder();
 const marks: Record<string, number> = {};
+let loaded: Gpu | null = null;
+
+function gpuOf(p: Page): Promise<Gpu | null> {
+  return p.evaluate(() => window.__world?.gpu ?? null);
+}
 
 function agentRows(p: Page) {
   return p.locator('li[data-role="agent"]');
@@ -81,6 +87,13 @@ test("logs in with a BlackShard key and opens the world", async () => {
   expect(now.visible).toBe(1);
   const keys = await control.sql<{ n: number }>(`SELECT count(*) AS n FROM world_keys WHERE world_id = ${worldId}`);
   expect(keys[0].n).toBe(1);
+});
+
+test("the screen links and draws every shader program while it loads, before anything plays", async () => {
+  await expect.poll(async () => (await gpuOf(page))?.primed ?? false, { timeout: 180_000 }).toBe(true);
+  loaded = await gpuOf(page);
+  expect(loaded!.programs).toBeGreaterThan(0);
+  expect(loaded!.cold).toBe(0);
 });
 
 test("the obsidian table raises the room silhouettes in the live view, even for a room the server reports empty", async () => {
@@ -363,6 +376,12 @@ test("the 3D robot leaves its dock through the wide door and returns to the same
   expect(samples.some((s) => s.scene?.capsules.some((c) => c.color === "green" && c.from === robot && c.to === "agent"))).toBe(true);
   const last = samples[samples.length - 1].scene!;
   expect(Object.values(last.docks).some((d) => d.robots.includes(robot) && d.light === "docked")).toBe(true);
+});
+
+test("no shader program is compiled or first drawn after load while the agent works, drinks and phones and the robots fly", async () => {
+  const now = await gpuOf(page);
+  expect(now!.primed).toBe(true);
+  expect({ programs: now!.programs, cold: now!.cold }).toEqual({ programs: loaded!.programs, cold: 0 });
 });
 
 test("stop keeps the text so far as a partial answer", async () => {

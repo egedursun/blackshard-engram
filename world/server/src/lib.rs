@@ -4,6 +4,7 @@ pub mod app;
 pub mod asking;
 pub mod blackshard;
 pub mod body;
+pub mod calendar;
 pub mod chat;
 pub mod cli;
 pub mod collective;
@@ -13,9 +14,11 @@ pub mod conversations;
 pub mod crew;
 pub mod db;
 pub mod dictation;
+pub mod drunk;
 #[cfg(all(feature = "e2e", not(test)))]
 #[path = "testkit/fake.rs"]
 pub mod fake;
+pub mod here;
 pub mod history;
 pub mod hooks;
 pub mod http;
@@ -47,6 +50,7 @@ pub mod rules;
 pub mod screen;
 pub mod search;
 pub mod setup;
+pub mod speech;
 pub mod store;
 #[cfg(test)]
 mod testkit;
@@ -54,7 +58,9 @@ mod testkit;
 mod tests;
 pub mod text;
 pub mod tools;
+pub mod tv;
 pub mod vault;
 pub mod waiting;
 pub mod wake;
+pub mod wardrobe;
 pub mod worlds;

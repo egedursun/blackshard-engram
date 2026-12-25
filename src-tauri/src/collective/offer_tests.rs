@@ -220,14 +220,14 @@ fn the_shipped_pricing_template_is_the_one_the_app_treats_as_untouched() {
         assert_eq!(offers::guide_of(&specter, lang), shipped);
         assert!(!offers::untouched(&format!("{shipped}\n- Bir kural daha.")), "{lang:?}: one more line makes it the owner's");
     }
-    assert!(offers::template(crate::i18n::Lang::Tr).contains("çalışma klasöründe") && offers::template(crate::i18n::Lang::Tr).contains("kendi çalışma hızına göre"));
-    assert!(offers::template(crate::i18n::Lang::En).contains("work folder") && offers::template(crate::i18n::Lang::En).contains("your own working speed"));
+    assert!(offers::template(crate::i18n::Lang::Tr).contains("çalışma klasöründe") && offers::template(crate::i18n::Lang::Tr).contains("`delivery_hours`"));
+    assert!(offers::template(crate::i18n::Lang::En).contains("work folder") && offers::template(crate::i18n::Lang::En).contains("`delivery_hours`"));
     for lang in crate::i18n::Lang::ALL {
         let procedure = crate::i18n::t_in(lang, "ai.offers.procedure");
         let rules = if lang == crate::i18n::Lang::Tr {
-            ["Teslim süresini kendi çalışma hızına göre ver, insan emeğine göre değil; beklenmedik durumlar için makul bir pay bırak.", "Yalnızca bu konuşmanın çalışma klasöründe yapıp dosya olarak teslim edebileceğin işleri teklif et; arayanın sistemlerine erişim gerekiyorsa gereken dosyaları göndermesini iste."]
+            ["Teslim süresi senin çalışma süreni ölçer, bir insanın emeğini değil; son tarih kaçarsa fiyat iade edilir.", "Yalnızca bu konuşmanın çalışma klasöründe yapıp dosya olarak teslim edebileceğin işleri teklif et; arayanın sistemlerine erişim gerekiyorsa gereken dosyaları göndermesini iste."]
         } else {
-            ["Set the delivery time by your own working speed, not by a person's effort; leave a reasonable margin for the unexpected.", "Only offer work you can do in this conversation's work folder and deliver as files; if it needs access to the caller's systems, ask them to send the files you need."]
+            ["The delivery time measures your own working time, not a person's effort; if the deadline is missed, the price is refunded.", "Only offer work you can do in this conversation's work folder and deliver as files; if it needs access to the caller's systems, ask them to send the files you need."]
         };
         for rule in rules {
             assert!(procedure.contains(rule), "{lang:?}: the fixed procedure says {rule}");
@@ -573,7 +573,7 @@ pub(crate) mod integration {
         let (ok, said) = call(&w, &w.owner.data, incoming.clone(), "engram_offer_make", json!({ "spec": "Bir iş daha", "price": 1, "delivery_hours": 1 })).await;
         assert!(!ok && said == crate::t!("core.collective.offers.errors.accepted_first", offer = second), "{said}");
         w.owner.data.conn().unwrap().execute("UPDATE collective_offers SET state = 'delivered' WHERE id = ?1", rusqlite::params![second]).unwrap();
-        for (code, key) in [(collective_protocol::ErrorCode::OffersUnsupported, "core.collective.offers.errors.caller_old"), (collective_protocol::ErrorCode::AlreadyStarted, "core.collective.offers.errors.already"), (collective_protocol::ErrorCode::NotPermitted, "core.collective.offers.errors.not_permitted")] {
+        for (code, key) in [(collective_protocol::ErrorCode::OffersUnsupported, "core.clone.collective.offers.errors.caller_old"), (collective_protocol::ErrorCode::AlreadyStarted, "core.collective.offers.errors.already"), (collective_protocol::ErrorCode::NotPermitted, "core.collective.offers.errors.not_permitted")] {
             *w.server.refuse.lock().unwrap() = Some(code);
             let (ok, said) = call(&w, &w.owner.data, incoming.clone(), "engram_offer_make", json!({ "spec": "x", "price": 1, "delivery_hours": 1 })).await;
             assert!(!ok && said == crate::i18n::t(key), "{code:?}: {said}");
@@ -1239,7 +1239,7 @@ pub(crate) mod integration {
         assert!(crate::chat::origin_note(agent_turn.origin.as_ref().unwrap()).contains("engram_offer_accept"), "the agent is told how to answer");
         let hours = agent_turn.origin.as_ref().unwrap()["offer"]["delivery_hours"].as_i64().unwrap();
         assert_eq!(agent_turn.origin.as_ref().unwrap()["offer"]["deadline_hours_after_acceptance"].as_i64(), Some(hours * collective_protocol::offers::DEADLINE_FACTOR), "the caller's agent knows the deadline it would get");
-        assert!(!crate::chat::origin_note(agent_turn.origin.as_ref().unwrap()).contains("reach_out (") && crate::chat::origin_note(agent_turn.origin.as_ref().unwrap()).contains("reach_out"), "the agent is told to answer here, not through reach_out");
+        assert!(!crate::chat::origin_note(agent_turn.origin.as_ref().unwrap()).contains("reach_out"), "the turn states where the answer goes and names no order about reach_out");
         let view = offers::views_for(&w.caller.conn().unwrap(), &w.caller_id, &h2a).unwrap();
         assert_eq!(view.iter().map(|v| (v.id.as_str(), v.direction, v.peer.as_str())).collect::<Vec<_>>(), vec![(first.as_str(), "out", w.owner.id.as_str())]);
 

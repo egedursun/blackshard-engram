@@ -1,0 +1,156 @@
+use super::life::Phase;
+use super::{asleep_agent, Actor, Stage};
+use crate::here::{Doing, Robot, RobotDoing, Seen};
+use crate::layout::house;
+use crate::protocol::Point;
+use crate::rules::AGENT;
+
+fn walking(a: &Actor, now: i64) -> Option<Point> {
+    a.walk.as_ref().filter(|w| now < w.start + w.duration).and_then(|w| w.path.last().copied())
+}
+
+fn copy_id(st: &Stage, a: &Actor) -> Option<&'static str> {
+    a.playing.as_ref().and_then(|p| p.copy).map(|c| st.copies[c].id)
+}
+
+impl Stage {
+    fn robot_seen(&self, a: &Actor, now: i64) -> Robot {
+        let doing = if walking(a, now).is_some() {
+            RobotDoing::Walking
+        } else if a.approval.is_some() {
+            RobotDoing::Approval
+        } else if let Some(id) = copy_id(self, a) {
+            RobotDoing::Working(id)
+        } else if a.queued.is_some() {
+            RobotDoing::Waiting
+        } else {
+            RobotDoing::Standing
+        };
+        Robot {
+            title: a.title.clone(),
+            at: a.position(now),
+            doing,
+        }
+    }
+
+    pub(crate) fn seen(&self, now: i64) -> Seen {
+        let mut robots: Vec<(&String, Robot)> = self
+            .actors
+            .iter()
+            .filter(|(_, a)| a.robot)
+            .map(|(id, a)| (id, self.robot_seen(a, now)))
+            .collect();
+        robots.sort_by(|a, b| a.0.cmp(b.0));
+        let robots: Vec<Robot> = robots.into_iter().map(|(_, r)| r).collect();
+        let Some(agent) = self.actors.get(AGENT) else {
+            return Seen { robots, ..asleep(now) };
+        };
+        let at = agent.position(now);
+        let act = self.life.running.as_ref();
+        let act_item = act.and_then(|a| a.copy).map(|i| i.id.as_str());
+        let playing = agent.playing.as_ref();
+        let (doing, item) = if let Some(to) = walking(agent, now) {
+            let goal = act.filter(|a| matches!(a.phase, Phase::Walking { .. })).and(act_item);
+            (Doing::Walking { to: Some(to) }, goal)
+        } else if let Some(a) = act.filter(|a| matches!(a.phase, Phase::Running { .. })) {
+            (Doing::Life(a.kind.name), act_item)
+        } else if playing.is_some_and(|p| p.id == crate::life::CRYO_IN) {
+            (Doing::Cryo, house().copies_of(crate::rules::AGENT_HOME).next().map(|i| i.id.as_str()))
+        } else if let Some(seat) = playing.and_then(|p| p.seat) {
+            (Doing::Sitting, Some(seat))
+        } else if let Some(id) = copy_id(self, agent) {
+            (Doing::Using, Some(id))
+        } else {
+            (Doing::Standing, None)
+        };
+        Seen {
+            at,
+            doing,
+            item,
+            robots,
+            drunk: self.drunk_level(now),
+        }
+    }
+}
+
+pub fn asleep(now: i64) -> Seen {
+    let view = asleep_agent(now);
+    Seen {
+        at: view.at,
+        doing: Doing::Cryo,
+        item: view.animation.and_then(|a| a.item).and_then(|id| house().item(&id)).map(|i| i.id.as_str()),
+        robots: Vec::new(),
+        drunk: 0,
+    }
+}
+
+pub fn seen_in(stages: &std::collections::HashMap<i64, Stage>, world: i64, now: i64) -> Seen {
+    match stages.get(&world) {
+        Some(st) => st.seen(now),
+        None => asleep(now),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{Settings, Walk};
+    use super::*;
+    use crate::layout::point;
+    use crate::rules::RULES;
+
+    fn stand(id: &str) -> Point {
+        point(house().item(id).unwrap().stand)
+    }
+
+    #[test]
+    fn the_stage_tells_where_the_agent_is_and_which_robots_share_its_room() {
+        let mut st = Stage::new(RULES, Settings::defaults(&RULES));
+        let seen = st.seen(1_000);
+        assert_eq!(crate::here::region(seen.at), "yatak");
+        assert_eq!(seen.doing, Doing::Standing);
+        let mut walker = Actor::new(true, stand("washbasin_1"));
+        walker.title = Some("Raporları derle".into());
+        walker.walk = Some(Walk {
+            path: vec![stand("washbasin_1"), stand("toilet_1")],
+            start: 0,
+            duration: 10_000,
+            hold: 0,
+            jump: false,
+        });
+        st.actors.insert("robot:b".into(), walker);
+        let mut idle = Actor::new(true, stand("hacker_station_1"));
+        idle.queued = Some("hacker_station");
+        st.actors.insert("robot:a".into(), idle);
+        if let Some(agent) = st.actors.get_mut(AGENT) {
+            agent.at = stand("shower_1");
+        }
+        let seen = st.seen(1_000);
+        assert_eq!(crate::here::region(seen.at), "banyo");
+        assert_eq!(seen.robots.len(), 2);
+        assert_eq!(seen.robots[0].doing, RobotDoing::Waiting);
+        assert_eq!(seen.robots[1].doing, RobotDoing::Walking);
+        let lines = crate::here::lines(
+            &seen,
+            &crate::wardrobe::legacy(crate::protocol::Physique::Female),
+            &crate::calendar::calendar_at(1_000, None),
+            &RULES,
+        );
+        assert_eq!(lines.tr.iter().rev().nth(1).unwrap(), "Odadaki robotlar: “Raporları derle”: yürüyor.");
+        assert_eq!(st.seen(20_000).robots[1].doing, RobotDoing::Standing);
+    }
+
+    #[test]
+    fn a_world_without_a_stage_sleeps_in_the_cryo_pod() {
+        let seen = seen_in(&std::collections::HashMap::new(), 1, 1_000);
+        assert_eq!(seen.doing, Doing::Cryo);
+        assert_eq!(crate::here::region(seen.at), "yatak");
+        let lines = crate::here::lines(
+            &seen,
+            &crate::wardrobe::legacy(crate::protocol::Physique::Male),
+            &crate::calendar::calendar_at(1_000, None),
+            &RULES,
+        );
+        assert_eq!(lines.tr[1], "Şu an kriyo kapsülündeyim.");
+        assert_eq!(lines.en[0], "I am in the bedroom. Next to me: cryo pod.");
+    }
+}

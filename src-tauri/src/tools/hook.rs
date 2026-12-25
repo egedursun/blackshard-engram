@@ -1033,4 +1033,17 @@ mod tests {
         assert!(shown.len() < long.len() && shown.starts_with("kelime0 "), "a paged result sends only its first page");
         assert_eq!(shown, super::super::pages::first_text(&long));
     }
+
+    #[test]
+    fn a_refusal_without_a_reason_tells_the_clone_only_who_refused_which_tool() {
+        let args: [(&str, &dyn std::fmt::Display); 2] = [("server", &"Engram World"), ("tool", &"reach_out")];
+        assert_eq!(
+            crate::i18n::tf_in(crate::i18n::Lang::Tr, "core.tools.hook.refused", &args),
+            "Bu klona bağlı uygulama Engram World, reach_out aracının çalışmasına izin vermedi."
+        );
+        assert_eq!(
+            crate::i18n::tf_in(crate::i18n::Lang::En, "core.tools.hook.refused", &args),
+            "Engram World, the app connected to this clone, did not let reach_out run."
+        );
+    }
 }

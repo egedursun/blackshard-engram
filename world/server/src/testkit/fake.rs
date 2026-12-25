@@ -159,6 +159,37 @@ struct Hooked {
     tools: Client,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Voicing {
+    Ready,
+    NoModel,
+    NoClone,
+    Absent,
+}
+
+pub const SPOKEN_MS_PER_CHAR: i64 = 40;
+
+pub fn spoken_wav(ms: i64) -> Vec<u8> {
+    let rate: u32 = 16_000;
+    let samples = (ms.max(0) as u64 * rate as u64 / 1000) as u32;
+    let data = samples * 2;
+    let mut out = Vec::with_capacity(44 + data as usize);
+    out.extend_from_slice(b"RIFF");
+    out.extend_from_slice(&(36 + data).to_le_bytes());
+    out.extend_from_slice(b"WAVEfmt ");
+    out.extend_from_slice(&16u32.to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes());
+    out.extend_from_slice(&rate.to_le_bytes());
+    out.extend_from_slice(&(rate * 2).to_le_bytes());
+    out.extend_from_slice(&2u16.to_le_bytes());
+    out.extend_from_slice(&16u16.to_le_bytes());
+    out.extend_from_slice(b"data");
+    out.extend_from_slice(&data.to_le_bytes());
+    out.resize(44 + data as usize, 0);
+    out
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Hearing {
     Spoken,
@@ -171,6 +202,8 @@ struct Inner {
     keys: Mutex<Vec<FakeKey>>,
     hearing: Mutex<Hearing>,
     heard: Mutex<Vec<String>>,
+    voicing: Mutex<Voicing>,
+    said: Mutex<Vec<Value>>,
     turns: Mutex<VecDeque<Turn>>,
     hooked: Mutex<Option<Arc<Hooked>>>,
     silent_models: AtomicBool,
@@ -721,6 +754,54 @@ async fn transcriptions(State(inner): State<Arc<Inner>>, headers: HeaderMap, bod
     }
 }
 
+fn voice_refusal(voicing: Voicing) -> Option<Response> {
+    match voicing {
+        Voicing::Ready => None,
+        Voicing::Absent => Some((axum::http::StatusCode::NOT_FOUND, "").into_response()),
+        Voicing::NoModel => Some(
+            (
+                axum::http::StatusCode::SERVICE_UNAVAILABLE,
+                Json(json!({ "error": { "type": "server_error", "code": "voice_model_missing", "message": "The voice model is not installed." } })),
+            )
+                .into_response(),
+        ),
+        Voicing::NoClone => Some(
+            (
+                axum::http::StatusCode::CONFLICT,
+                Json(json!({ "error": { "type": "invalid_request_error", "code": "no_voice_clone", "message": "There is no voice clone." } })),
+            )
+                .into_response(),
+        ),
+    }
+}
+
+async fn voice_state(State(inner): State<Arc<Inner>>, headers: HeaderMap) -> Response {
+    if inner.key_of(&headers).is_none() {
+        return unauthorized();
+    }
+    let voicing = *inner.voicing.lock().unwrap();
+    match voicing {
+        Voicing::Absent => (axum::http::StatusCode::NOT_FOUND, "").into_response(),
+        Voicing::Ready => Json(json!({ "ready": true, "code": null })).into_response(),
+        Voicing::NoModel => Json(json!({ "ready": false, "code": "voice_model_missing" })).into_response(),
+        Voicing::NoClone => Json(json!({ "ready": false, "code": "no_voice_clone" })).into_response(),
+    }
+}
+
+async fn speech(State(inner): State<Arc<Inner>>, headers: HeaderMap, body: axum::body::Bytes) -> Response {
+    if inner.key_of(&headers).is_none() {
+        return unauthorized();
+    }
+    let voicing = *inner.voicing.lock().unwrap();
+    if let Some(refused) = voice_refusal(voicing) {
+        return refused;
+    }
+    let asked: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+    inner.said.lock().unwrap().push(asked.clone());
+    let chars = asked["input"].as_str().unwrap_or("").chars().count() as i64;
+    ([(axum::http::header::CONTENT_TYPE, "audio/wav")], spoken_wav(chars * SPOKEN_MS_PER_CHAR)).into_response()
+}
+
 async fn models(State(inner): State<Arc<Inner>>, headers: HeaderMap) -> Response {
     if inner.silent_models.load(Ordering::SeqCst) {
         tokio::time::sleep(Duration::from_secs(3600)).await;
@@ -878,6 +959,8 @@ impl Fake {
             keys: Mutex::new(Vec::new()),
             hearing: Mutex::new(Hearing::Spoken),
             heard: Mutex::new(Vec::new()),
+            voicing: Mutex::new(Voicing::Ready),
+            said: Mutex::new(Vec::new()),
             turns: Mutex::new(VecDeque::new()),
             hooked: Mutex::new(None),
             silent_models: AtomicBool::new(false),
@@ -952,6 +1035,8 @@ impl Fake {
             .route("/v1/collective/people/{peer}/block", post(collective_block))
             .route("/v1/collective/settings", get(collective_settings))
             .route("/v1/audio/transcriptions", axum::routing::post(transcriptions))
+            .route("/v1/audio/speech", axum::routing::post(speech))
+            .route("/v1/audio/voice", get(voice_state))
             .merge(control_routes())
             .route("/v1/questions", get(questions))
             .route("/v1/questions/{id}/answer", post(answer_question))
@@ -1115,6 +1200,14 @@ impl Fake {
 
     pub fn heard(&self) -> Vec<String> {
         self.inner.heard.lock().unwrap().clone()
+    }
+
+    pub fn voice(&self, voicing: Voicing) {
+        *self.inner.voicing.lock().unwrap() = voicing;
+    }
+
+    pub fn said(&self) -> Vec<Value> {
+        self.inner.said.lock().unwrap().clone()
     }
 
     pub fn switch_services(&self, openai: bool, mcp: bool) {

@@ -1024,6 +1024,7 @@ impl App {
         for path in paths {
             let _ = std::fs::remove_file(path);
         }
+        crate::speech::forget_conversation(self, id);
         self.note("conversation_deleted", &[("world", Field::Num(world))]);
         self.emit(world, ServerEvent::ConversationGone(ConversationGone { conversation_id: id }));
         self.emit_chat(world);

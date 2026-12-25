@@ -18,6 +18,9 @@ import { CollectiveTicks } from "./collective";
 import { EngramBadge, EngramExtra, EngramFooter, EngramLead, hasFooter, NoticeLine, useEngramReply } from "../ui/chat/collective/engram-message";
 import { Clock, fullTime } from "../ui/chat/clock";
 import { RewindButton } from "./rewind";
+import { ListenButton } from "../ui/chat/listen-button";
+import { spokenText, useVoice } from "./voice";
+import { RECEIVED } from "../audio/rules";
 
 function Countdown({ at }: { at: number }) {
   const c = useController();
@@ -307,10 +310,15 @@ function AgentMessage({ m, streaming, name: own, photo: ownPhoto, head, tail, au
   ) : live && !waiting ? (
     <Thinking />
   ) : null;
+  const c = useController();
+  const { voice, ready, speech } = useVoice(c);
+  const speaking = speech?.messageId === m.message_id ? speech.phase : null;
+  const listen = ready && !author && spokenText(m);
   const actions =
     !live && m.text ? (
-      <Actions shown={(tail && !silent) || Boolean(footer)} className={footer ? undefined : tail ? "-mt-1 -ml-1.5" : "absolute -top-3 right-0 z-10 rounded-lg bg-popover/95 p-0.5 shadow-[0_8px_20px_-10px_color-mix(in_oklab,var(--background)_95%,transparent)] ring-1 ring-inset ring-border/80 backdrop-blur-xl"}>
+      <Actions shown={(tail && !silent) || Boolean(footer) || speaking !== null} className={footer ? undefined : tail ? "-mt-1 -ml-1.5" : "absolute -top-3 right-0 z-10 rounded-lg bg-popover/95 p-0.5 shadow-[0_8px_20px_-10px_color-mix(in_oklab,var(--background)_95%,transparent)] ring-1 ring-inset ring-border/80 backdrop-blur-xl"}>
         <CopyButton text={m.text} />
+        {listen && <ListenButton speech={speaking} onClick={() => void voice.speak(m)} />}
         <Usage m={m} />
       </Actions>
     ) : null;
@@ -367,6 +375,10 @@ function AgentMessage({ m, streaming, name: own, photo: ownPhoto, head, tail, au
 
 function EngramReply({ m, name, photo, head, tail }: { m: MessageView; name: string; photo: string | null; head: boolean; tail: boolean }) {
   const reply = useEngramReply(m);
+  const c = useController();
+  const { autoSpeak } = useVoice(c);
+  const last = usePanel((p) => p.state.messages[p.state.messages.length - 1]?.message_id === m.message_id);
+  const autoPlay = autoSpeak && last && c.now() - m.created_at < RECEIVED.freshMs;
   return (
     <AgentMessage
       m={m}
@@ -378,7 +390,7 @@ function EngramReply({ m, name, photo, head, tail }: { m: MessageView; name: str
       author={{ name: reply.name, photo: reply.photo, seed: reply.seed }}
       badge={<EngramBadge reply={reply} />}
       lead={<EngramLead reply={reply} />}
-      extra={<EngramExtra reply={reply} />}
+      extra={<EngramExtra reply={reply} autoPlay={autoPlay} />}
       footer={hasFooter(reply) ? <EngramFooter reply={reply} /> : undefined}
     />
   );

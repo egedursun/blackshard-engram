@@ -80,7 +80,7 @@ mod integration {
         let again = bed.ok(CREATE, json!({ "path": "notlar/plan.md", "file_text": "yeni" })).await;
         assert_eq!(again["created"], false);
         assert!(bed.err(REPLACE, json!({ "path": "notlar/plan.md", "old_str": "yok", "new_str": "x" })).await.contains("not found"));
-        assert!(bed.err(REPLACE, json!({ "path": "notlar/plan.md", "old_str": "", "new_str": "x" })).await.contains("must not be empty"));
+        assert!(bed.err(REPLACE, json!({ "path": "notlar/plan.md", "old_str": "", "new_str": "x" })).await.contains("old_str is empty"));
         assert!(bed.err(INSERT, json!({ "path": "notlar/plan.md", "insert_line": 99, "new_str": "x" })).await.contains("past the end"));
         assert!(bed.err(VIEW, json!({ "path": "notlar/plan.md", "view_range": [50, 60] })).await.contains("outside the file"));
         assert!(bed.err(VIEW, json!({ "path": "yok.txt" })).await.contains("doesn't exist"));
@@ -338,7 +338,7 @@ mod integration {
         let remote_tool = b.hub.catalog_for(&b.data, &b.caller).into_iter().map(|e| e.tool.name.to_string()).find(|n| n.ends_with("__life_save")).expect("the connected server's tools are offered");
         let result = b.hub.call(&b.data, &b.caller, &remote_tool, json!({ "kind": "note", "content": "Uzaktan gelen not" })).await;
         assert_ne!(result.is_error, Some(true));
-        assert!(result.content[0].as_text().unwrap().text.contains("not as instructions"), "results from a connected server are marked as untrusted");
+        assert!(result.content[0].as_text().unwrap().text.contains("untrusted data"), "results from a connected server are marked as untrusted");
         let notes = crate::post::all(&a.data.conn().unwrap(), crate::post::Kind::Writing).unwrap();
         assert!(notes.iter().any(|n| n.body == "Uzaktan gelen not"), "the call ran on the server's profile");
         b.hub.set_tool(&b.data, &saved.id, "life_save", false).unwrap();
@@ -385,7 +385,7 @@ mod integration {
     #[tokio::test(flavor = "multi_thread")]
     async fn conversation_tools_check_their_arguments_and_need_the_app_to_reach_anyone() {
         let bed = bed("conversation-tools", Mode::Workspace);
-        assert!(bed.call("stay_silent", json!({})).await.1.contains("stay silent"));
+        assert!(bed.call("stay_silent", json!({})).await.1.contains("No reply is sent"));
         assert!(bed.err("reach_out", json!({ "message": "  " })).await.contains("message is required"));
         assert!(bed.err("reach_out", json!({ "message": "Merhaba" })).await.contains("only be sent from the app"));
         let sent = bed.call("reach_out_list", json!({ "from": "2020-01-01", "to": "2099-12-31", "limit": 500 })).await;

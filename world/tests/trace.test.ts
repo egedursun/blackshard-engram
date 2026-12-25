@@ -47,6 +47,7 @@ describe("spec traceability", () => {
 
   it("moves a citation whose snippet only moved within its file, and leaves a vanished one to fail", () => {
     const copy = structuredClone(trace) as Trace;
+    refit(copy, root);
     const r = copy.requirements.find((x) => x.status === "OK" && x.impl.length > 0 && x.impl[0].has.length > 12)!;
     const [path, line] = [r.impl[0].at.replace(/:\d+$/, ""), Number(r.impl[0].at.split(":").pop())];
     const lines = readFileSync(join(root, path), "utf8").split("\n");

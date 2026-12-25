@@ -5,11 +5,11 @@ import { EDIT, READER } from "../../../items/library";
 import { fxMat } from "../../../fx/glow";
 import { buildProp } from "../../../fx/props";
 import { REVIEW_PROPS } from "../../../fx/props/review";
-import { rootMatrix, type Frame } from "../../frame";
+import { dirToWorld, type Frame } from "../../frame";
+import { headWorld } from "../../face";
 import { hunch, nudge } from "../../stance";
-import { fk } from "../../ik";
 import { smooth } from "../../sequence";
-import { body, bump, clamp01, held, lerp3, ramp, spotOf } from "../kit";
+import { add3, body, bump, clamp01, held, lerp3, ramp, spotOf } from "../kit";
 import { spot } from "../../spots";
 import type { Ctx, FxState, Kit, Live, Spot } from "../types";
 import { DESK_SIT } from "../seat";
@@ -34,7 +34,10 @@ export const DESK_MOVES = {
   jogAt: { x: 0.08, z: 0.3, y: 0.036, drop: 0.05, r: 0.045, hand: 0.065 },
   button: { x: 0.23, z: 0.34, y: 0.028, press: 0.008 },
   grab: [0.16, 0.32] as const,
-  oneEar: 0.75,
+  oneEar: 0.15,
+  away: [0.08, 0, 0.08] as Vec3,
+  press: { out: 0.02, down: 0.045, ahead: 0.035 },
+  face: 1,
   stand: { x: 0.58, z: 0.2, yaw: 0 },
   spinIn: 0.12,
 };
@@ -146,8 +149,8 @@ function readWork(ctx: Ctx, f: Frame, t: number): Frame {
   return f;
 }
 
-function headMatrix(f: Frame): THREE.Matrix4 {
-  return rootMatrix(f.x, f.y, f.heading, f.rootY ?? 0).multiply(fk(f.body).head);
+function headMatrix(f: Frame, face: number = DESK_MOVES.face): THREE.Matrix4 {
+  return headWorld(f, { face });
 }
 
 function heldOf(f: Frame, m: THREE.Matrix4, opacity = 1) {
@@ -185,16 +188,21 @@ export function standMatrix(s: Spot): THREE.Matrix4 {
   return new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), itemYaw(s) + Math.PI + DESK_MOVES.stand.yaw), new THREE.Vector3(1, 1, 1));
 }
 
-function oneEar(f: Frame): THREE.Matrix4 {
-  const c = new THREE.Vector3(-PH.cupX, PH.cupY, 0);
+function oneEar(f: Frame, face: number = DESK_MOVES.face): THREE.Matrix4 {
+  const c = new THREE.Vector3(-(PH.cupX - PH.cupW * PH.pad.shift - (PH.cupW * PH.pad.w) / 2), PH.cupY, 0);
   const t = new THREE.Matrix4().makeTranslation(c.x, c.y, c.z).multiply(new THREE.Matrix4().makeRotationZ(DESK_MOVES.oneEar)).multiply(new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z));
-  return headMatrix(f).multiply(t);
+  return headMatrix(f, face).multiply(t);
 }
 
 const GRIP: Vec3 = [0, PH.bandTop + PH.bandW / 2 + 0.03, 0];
 
 function cupGrip(side: 1 | -1): Vec3 {
   return [side * (PH.cupX + PH.cupW / 2 + 0.035), PH.cupY, 0];
+}
+
+function pressGrip(): Vec3 {
+  const P = DESK_MOVES.press;
+  return [-(PH.cupX + PH.cupW / 2 + P.out), PH.cupY - P.down, P.ahead];
 }
 
 function listenWork(f: Frame, t: number): Frame {
@@ -204,8 +212,8 @@ function listenWork(f: Frame, t: number): Frame {
   nudge(f.body, "chest", 0, 0.05 * Math.sin((t / (L.beat * 4)) * Math.PI * 2), 0);
   f.hands.L = { p: lap(f, 1), w: 1, elbow: [0.6, -1, -0.4], wrist: [0.25, 0, -0.15] };
   f.hands.R = { p: lap(f, -1), w: 1, elbow: [-0.6, -1, -0.4], wrist: [0.25, 0, 0.15] };
-  f.held = [heldOf(f, headMatrix(f))];
   f.look = null;
+  f.held = [heldOf(f, headMatrix(f))];
   f.lids = 1;
   return f;
 }
@@ -221,22 +229,23 @@ function scrubWork(ctx: Ctx, f: Frame, t: number): Frame {
   const raise = bump(t, S.stop, S.loop - 0.1, 0.45);
   nudge(f.body, "spine", 0.08, 0, 0);
   nudge(f.body, "head", 0.06, -0.1, -0.14);
+  f.look = null;
   const ear = oneEar(f);
-  f.hands.R = { p: onProp(ear, cupGrip(-1)), w: 1, elbow: [-0.9, -0.7, -0.2], wrist: [0, 0, 0.9] };
+  f.hands.R = { p: onProp(ear, pressGrip()), w: 1, elbow: [-0.9, -0.7, -0.2], wrist: [0, 0, 0.9] };
   const jog = jogPoint(s, scrubAngle(t), DESK_MOVES.jogAt.r);
   const up = body(f, [0.2, 1.17, 0.36]);
   f.hands.L = { p: lerp3(jog, up, raise), w: 1, elbow: [0.9, -0.8, -0.2], wrist: [-1.1 * raise + 0.5 * (1 - raise), 0, -0.15 * raise] };
   f.held = [heldOf(f, ear)];
-  f.look = null;
   return f;
 }
 
-function phonesIn(lead: "R" | "both"): Edge {
+function phonesIn(lead: "R" | "both", faceAt: (k: number) => number = enterFace): Edge {
   return (ctx, f, k) => {
     const s = spotOf(ctx);
     const both = lead === "both";
     const stand = standMatrix(s);
-    const done = both ? headMatrix(f) : oneEar(f);
+    f.look = k < 0.45 ? { p: onProp(stand, [0, PH.cupY, 0]), w: 0.7 * (1 - ramp(k, 0.25, 0.45)) } : null;
+    const done = both ? headMatrix(f, faceAt(k)) : oneEar(f, faceAt(k));
     const q = smooth(ramp(k, 0.24, 0.6));
     const prop = new THREE.Matrix4().makeTranslation(0, 0.08 * Math.sin(Math.PI * q), 0).multiply(mixMatrix(stand, done, q));
     const restL = lap(f, 1);
@@ -249,8 +258,8 @@ function phonesIn(lead: "R" | "both"): Edge {
     if (k < 0.16) R = lerp3(restR, over, smooth(k / 0.16));
     else if (k < 0.23) R = lerp3(over, grip, smooth(ramp(k, 0.16, 0.23)));
     else if (k < 0.55) R = onProp(prop, GRIP);
-    else if (both && k >= 0.77) R = lerp3(onProp(prop, cupGrip(-1)), endR, smooth(ramp(k, 0.77, 1)));
-    else R = lerp3(onProp(prop, GRIP), onProp(prop, cupGrip(-1)), smooth(ramp(k, 0.55, both ? 0.75 : 0.82)));
+    else if (both && k >= 0.77) R = add3(lerp3(onProp(prop, cupGrip(-1)), endR, smooth(ramp(k, 0.77, 1))), away(f, -1, ramp(k, 0.77, 1)));
+    else R = lerp3(onProp(prop, GRIP), onProp(prop, both ? cupGrip(-1) : pressGrip()), smooth(ramp(k, 0.55, both ? 0.75 : 0.82)));
     const cupped = ramp(k, 0.55, both ? 0.75 : 0.82) * (both ? 1 - ramp(k, 0.77, 1) : 1);
     f.hands.R = { p: R, w: 1, elbow: [-0.9, -0.6, -0.2], wrist: [0.4 * (1 - cupped) * ramp(k, 0.1, 0.23), 0, 0.9 * cupped] };
     if (both) {
@@ -267,13 +276,22 @@ function phonesIn(lead: "R" | "both"): Edge {
     }
     const o = inHand(k);
     f.held = o > 0.001 ? [heldOf(f, prop, o)] : [];
-    f.look = k < 0.45 ? { p: onProp(stand, [0, PH.cupY, 0]), w: 0.7 * (1 - ramp(k, 0.25, 0.45)) } : null;
     return f;
   };
 }
 
+function away(f: Frame, side: 1 | -1, k: number): Vec3 {
+  const A = DESK_MOVES.away;
+  return dirToWorld(f.heading, [side * A[0] * Math.sin(Math.PI * k), A[1], A[2] * Math.sin(Math.PI * k)]);
+}
+
+function enterFace(k: number): number {
+  const P = DESK_MOVES.phones;
+  return DESK_MOVES.face * smooth((DESK_SIT.enter + k * P.extraIn) / (DESK_SIT.enter + P.extraIn));
+}
+
 function phonesOut(lead: "R" | "both"): Edge {
-  const into = phonesIn(lead);
+  const into = phonesIn(lead, () => 0);
   return (ctx, f, k) => into(ctx, f, 1 - k);
 }
 
@@ -826,5 +844,5 @@ function editFx(live: Live) {
   };
 }
 
-export const READER_KIT: Kit = { kind: "microfilm", face: 1, moves: [doc_outline, doc_search, doc_read], fx: readerFx };
-export const EDIT_KIT: Kit = { kind: "editing_desk", face: 1, moves: [listen_audio, describe_video, describe_audio, search_video, search_audio], fx: editFx };
+export const READER_KIT: Kit = { kind: "microfilm", face: DESK_MOVES.face, moves: [doc_outline, doc_search, doc_read], fx: readerFx };
+export const EDIT_KIT: Kit = { kind: "editing_desk", face: DESK_MOVES.face, moves: [listen_audio, describe_video, describe_audio, search_video, search_audio], fx: editFx };

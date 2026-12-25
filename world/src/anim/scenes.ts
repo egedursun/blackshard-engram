@@ -3,7 +3,7 @@ import type { BodyType } from "../character/outfit";
 import { flightSeconds, type Flight } from "../fx/capsule";
 import type { Point } from "../layout";
 import { Actor, SEGMENT_BLEND } from "./actor";
-import { hasMove, move } from "./kits";
+import { hasMove, move } from "./moves";
 import { pathOf, WALK } from "./kits/kit";
 import { BAYS, dockedAt } from "./bays";
 import type { Origin } from "./kits/types";

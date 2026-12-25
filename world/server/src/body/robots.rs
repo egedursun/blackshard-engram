@@ -388,7 +388,7 @@ mod tests {
         assert_eq!(st.lift_cost(true), whole(LIFT_UP), "robot_lift_up: its loop and its exit off the platform");
         assert_eq!(st.store_cost(), whole(LIFT_DOWN), "robot_lift_down: its loop and its exit");
         for (n, d) in st.docks.iter().enumerate() {
-            let walk = ((d.out.y - d.stand.y).abs() * 1_000_000.0 / RULES.walk_speed_mms as f64).round() as i64;
+            let walk = crate::rules::stride_ms((d.out.y - d.stand.y).abs(), RULES.walk_speed_mms);
             assert_eq!(
                 st.exit_cost(n, false, true),
                 whole(DOCK_OUT) + walk,

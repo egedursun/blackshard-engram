@@ -239,7 +239,7 @@ describe("build gate (spec 16)", () => {
     expect(buildProblems(input)).toEqual([]);
     expect(await shippedProblems()).toEqual([]);
     expect(input.lines).toBe(EK_B);
-    expect(input.items.length).toBe(157);
+    expect(input.items.length).toBe(158);
   });
 
   it("rejects an Ek B line with no animation or no timing entry, and an item or decor with no model", () => {
@@ -290,6 +290,8 @@ describe("scope (spec 1, 3, 3.3, Ek A)", () => {
       ["/api/conversations/{id}/messages", ["get"]],
       ["/api/helpers/{run}/{index}/message", ["post"]],
       ["/api/messages/{id}/retry", ["post"]],
+      ["/api/messages/{id}/speech", ["get", "post"]],
+      ["/api/messages/{id}/speech/play", ["post"]],
     ]);
     expect(
       routes.filter((r) => /rewind|truncat|cut|drop/i.test(r.path)).map((r) => [r.path, r.methods]),
@@ -305,7 +307,19 @@ describe("scope (spec 1, 3, 3.3, Ek A)", () => {
     expect(grep(code, /SpeechRecognition|webkitSpeech|speechSynthesis|mobile_entry_point/)).toEqual([]);
     expect([...new Set(grep(code, /getUserMedia|MediaRecorder/).map((hit) => hit.split(":")[0]))]).toEqual(["src/ui/chat/recorder.ts"]);
     expect(grep(code, /from "\.\.\/ui\/chat\/recorder"|from "\.\/recorder"/).map((hit) => hit.split(":")[0])).toEqual(["src/panel/composer.tsx"]);
-    expect(serverRoutes().filter((r) => /voice|audio|speech|phone|mobile/i.test(r.path))).toEqual([]);
+    expect(
+      serverRoutes()
+        .filter((r) => /voice|audio|speech|phone|mobile/i.test(r.path))
+        .map((r) => [r.path, r.methods, r.at])
+        .sort(),
+      "A34: an answer is only read aloud in the clone's voice; nothing takes the person's voice as a message",
+    ).toEqual([
+      ["/api/messages/{id}/speech", ["get", "post"], "server/src/speech.rs"],
+      ["/api/messages/{id}/speech/play", ["post"], "server/src/speech.rs"],
+      ["/api/voice", ["get"], "server/src/speech.rs"],
+      ["/api/voice/stop", ["post"], "server/src/speech.rs"],
+    ]);
+    expect(grep(["server/src/speech.rs"], /Bytes|Multipart|transcri/)).toEqual([]);
     expect(tracked(root, "desktop/gen")).toEqual([]);
     expect(["android", "apple"].filter((p) => existsSync(join(root, "desktop", "gen", p)))).toEqual([]);
     const tauri = JSON.parse(read("desktop/tauri.conf.json"));
@@ -338,16 +352,27 @@ describe("scope (spec 1, 3, 3.3, Ek A)", () => {
     expect(read("server/Cargo.toml")).toMatch(/^license = "Apache-2\.0"$/m);
   });
 
-  it("has no day and night: nothing in the world scene reads the clock, and the lights are fixed", () => {
+  it("has its day and night only from the server calendar: nothing in the world scene reads the clock, and the lights stay the theme's four", () => {
     const scene = [...files("src", /\.(ts|tsx)$/, /^src\/(panel|ui|life|protocol)(\/|$)/)];
     expect(scene.length).toBeGreaterThan(50);
     expect(grep(scene, /\bDate\b|getHours|getUTCHours|toLocaleTimeString|DateTimeFormat/)).toEqual([]);
-    expect(grep(scene, /time_?of_?day|day_?night|day_?cycle|is_?night|sunset|sunrise|daylight/i)).toEqual([]);
+    expect(grep(scene, /time_?of_?day|day_?night|day_?cycle|is_?night|sunset|sunrise/i)).toEqual([]);
+    const reading = new Set(grep(scene, /\.(daylight|dusk)\b|day_fraction|\bDaylight\b|\bdaylight\./).map((l) => l.split(":")[0]));
+    expect([...reading].sort()).toEqual(["src/live/calendar.ts", "src/main.ts", "src/scene/daylight.ts"]);
+    expect(grep(["src/main.ts"], /\bdaylight\.set\(/).length).toBe(1);
+    expect(read("src/main.ts")).toMatch(/const c = live \? calendarIn\(env\) : null;/);
     const stage = read("src/scene/stage.ts");
     const lights = [...stage.matchAll(/new THREE\.(\w*Light)\(([^)]*)\)/g)];
     expect(lights.map((m) => m[1]).sort()).toEqual(["DirectionalLight", "DirectionalLight", "DirectionalLight", "HemisphereLight"]);
     for (const m of lights) for (const arg of m[2].split(",")) expect(arg.trim()).toMatch(/^LIGHTS\.\w+$/);
-    expect(grep(["src/scene/stage.ts", "src/main.ts"], /\.(intensity|color)\s*=(?!=)/)).toEqual([]);
+    const apply = stage.slice(stage.indexOf("export function applyLight"), stage.indexOf("\n}\n", stage.indexOf("export function applyLight")));
+    const set = [...stage.matchAll(/^.*\.(intensity|color)\s*=(?!=).*$/gm)].map((m) => m[0].trim());
+    expect(set.length).toBeGreaterThan(0);
+    for (const line of set) {
+      expect(apply.includes(line), line).toBe(true);
+      expect(line, line).toMatch(/= s\.\w+;$/);
+    }
+    expect(grep(["src/main.ts"], /\.(intensity|color)\s*=(?!=)/)).toEqual([]);
     for (const [k, v] of Object.entries(LIGHTS)) expect(typeof v === "number" || typeof v === "string", k).toBe(true);
   });
 });

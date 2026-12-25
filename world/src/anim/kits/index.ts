@@ -4,6 +4,7 @@ import * as general from "./general";
 import * as library from "./library";
 import * as meeting from "./meeting";
 import * as priv from "./private";
+import { CRYO } from "./private/cryo";
 import * as review from "./review";
 import * as robots from "./robots";
 import * as salon from "./salon";
@@ -15,6 +16,8 @@ export const KITS: Kit[] = [general, robots, library, review, command, workshop,
 export const MOVES: MoveDef[] = KITS.flatMap((k) => (k.face ? k.moves.map((m) => Object.assign(m, { face: k.face, open: k.open, upright: k.upright })) : k.moves));
 
 const byId = new Map(MOVES.map((m) => [m.id, m]));
+
+export const HANDOFF: Record<string, { from: string; at: number }> = { cryo_out: { from: "cryo_in", at: "startAt" in byId.get("cryo_out")! ? 0 : CRYO.outEnter * CRYO.outEnterMarks[2] } };
 const byKind = new Map(KITS.map((k) => [k.kind, k]));
 
 export function move(id: string): MoveDef {

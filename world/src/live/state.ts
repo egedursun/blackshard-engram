@@ -1,5 +1,5 @@
 import { COALESCE, KEPT, type ActorFrame } from "../anim/actor";
-import { hasMove, move } from "../anim/kits";
+import { groupOf } from "../anim/moves";
 import { BAYS } from "../anim/bays";
 import { Feed, FEED } from "../anim/feed";
 import { copiesOf } from "../anim/spots";
@@ -9,7 +9,7 @@ import type { Cues, World } from "../world";
 import type { BusState } from "./bus";
 import type { ServerClock } from "./clock";
 
-export const LIVE = { squeeze: 0.6, grace: 5_000, cryo: "cryo_in", pod: "cryo_pod", asleep: 3_600_000, flightKeep: 10, kept: KEPT };
+export const LIVE = { squeeze: 0.6, grace: 5_000, cryo: "cryo_in", pod: "cryo_pod", asleep: 3_600_000, flightKeep: 10, kept: KEPT, flush: 50 };
 
 type Timed = Extract<ServerEvent, { type: "animation_stop" | "animation_start" | "actor_move" | "actor_teleport" }>;
 
@@ -75,7 +75,7 @@ export class LiveState {
     const blips = new Set<ServerEvent>();
     batch.forEach((env, i) => {
       const e = env.event;
-      if (e.type !== "animation_start" || !hasMove(e.animation) || move(e.animation).group !== "general" || LIVE.kept.includes(e.animation)) return;
+      if (e.type !== "animation_start" || groupOf(e.animation) !== "general" || LIVE.kept.includes(e.animation)) return;
       const next = batch.slice(i + 1).find((x) => x.event.type === "animation_start" && x.event.actor === e.actor);
       if (next && next.event.type === "animation_start" && next.event.start - e.start < COALESCE * 1000) {
         blips.add(e);

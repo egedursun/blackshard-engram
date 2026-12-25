@@ -527,11 +527,8 @@ fn splice_identity(prompt: &str, heading: &str, replacement: &str) -> Option<Str
 }
 
 fn mcp_persona_prompt(data: &UserData, persona: &Persona, settings: &ChatSettings) -> AppResult<String> {
-    let lang = crate::i18n::current();
     let values = prompt_values(data, persona, settings, false, Some(&Viewer { works: true, ..Viewer::anonymous() }), true)?;
-    let identity = fill(&crate::i18n::t_in(lang, "ai.mcp.who"), values.clone());
-    let template = splice_identity(crate::i18n::system_prompt(lang), &crate::i18n::t_in(lang, "ai.mcp.who_heading"), &identity).unwrap_or_else(|| format!("{identity}{}", crate::i18n::system_prompt(lang)));
-    Ok(fill(&template, values))
+    Ok(fill(crate::i18n::system_prompt(crate::i18n::current()), values))
 }
 
 pub fn render_mcp_instructions(data: &UserData, persona: &Persona, settings: &ChatSettings, narrator: bool) -> AppResult<String> {
@@ -618,21 +615,6 @@ mod tests {
         assert!(crate::chat::turn_reminder().contains(&now[..now.find(',').unwrap_or(now.len())]));
     }
 
-    #[test]
-    fn mcp_replaces_only_the_identity_section_in_every_language() {
-        for lang in [Lang::Tr, Lang::En] {
-            let original = system_prompt(lang);
-            let who = t_in(lang, "ai.mcp.who");
-            let spliced = super::splice_identity(original, &t_in(lang, "ai.mcp.who_heading"), &who).expect("the identity heading must exist in the chat prompt");
-            assert!(spliced.starts_with(&original[..original.find(&t_in(lang, "ai.mcp.who_heading")).unwrap()]));
-            assert!(spliced.contains(&who), "{lang:?}");
-            assert_eq!(spliced.matches("\n---").count(), original.matches("\n---").count(), "{lang:?}: every other section stays");
-            let tail = &original[original.find("\n---").unwrap()..];
-            assert!(spliced.ends_with(tail), "{lang:?}: everything after the identity section is unchanged");
-            assert!(who.contains("{{name}}") && !who.replace("{{name}}", "").contains('{'), "{lang:?}");
-        }
-    }
-
     mod integration {
         use super::*;
 
@@ -678,6 +660,29 @@ mod tests {
             set_enabled(&data, PHOTOS, false).unwrap();
             let none = values(&data);
             assert!(none.values().all(String::is_empty), "nothing about photos is said while the group is off");
+        }
+
+        #[test]
+        fn mcp_persona_mode_carries_the_chat_prompt_identity_and_never_calls_it_a_digital_clone() {
+            let root = crate::testing::TempDir::new("mcp-persona");
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+            let persona = super::super::Persona { name: "Elif".into(), birth_date: None, gender: Default::default() };
+            let settings = crate::chat::ChatSettings::default();
+            let template = system_prompt(crate::i18n::current());
+            let identity = template[..template.find("\n---").expect("the chat prompt opens with its identity block")].replace("{{name}}", "Elif");
+            let become_text = super::super::render_mcp_persona(&data, &persona, &settings).unwrap();
+            let instructions = super::super::render_mcp_instructions(&data, &persona, &settings, false).unwrap();
+            for (mode, text) in [("become_persona", &become_text), ("instructions", &instructions)] {
+                assert!(text.contains(&identity), "{mode}: the identity block is the chat prompt's own");
+                assert!(!text.contains("{{"), "{mode}: every placeholder is filled");
+            }
+            for lang in Lang::ALL {
+                for key in ["ai.mcp.persona_intro", "ai.mcp.become_header", "ai.mcp.tool_become"] {
+                    let text = t_in(lang, key).to_lowercase();
+                    assert!(!text.contains("digital clone") && !text.contains("dijital klon"), "{lang:?} {key}");
+                }
+            }
         }
 
         #[test]
