@@ -79,6 +79,7 @@ export const rpg: Paint = (f) => {
   }
   burst(r, mx + 16, my + 14, span(k, 0.33, 0.6), cyc * 7, T.cursor, T.fire, 12, 16);
   if (k > 0.8 && k < 0.95) for (let q = 0; q < 8; q++) star(r, 84 + q * 4, G + 4 - span(k, 0.8, 0.95) * 18 - (q % 3) * 3, 1, T.heal, 1 - span(k, 0.8, 0.95));
+  r.rect(0, 54, r.w, r.h - 54, BLACK);
   panel(r, 1, 54, 126, 17, T.window, T.edge, 0.95);
   const icons: Rgb[] = [T.steel, T.fire, T.heal];
   icons.forEach((c, i) => {
