@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Dial, SocketState } from "../../src/panel/client";
 import type { ScreenMessage, ServerEnvelope, ServerEvent } from "../../src/protocol";
-import { Bus, type Batch } from "../../src/live/bus";
+import { Bus, frameOf, type Batch } from "../../src/live/bus";
 import { ServerClock } from "../../src/live/clock";
+import { LIVE } from "../../src/live/state";
 import { WINDOW_EVENT, watchVisibility } from "../../src/live/visibility";
 
 type Wired = { bus: Bus; sent: ScreenMessage[]; push(seq: number, event: ServerEvent, serverTime?: number): void; state(s: SocketState): void; frames: (() => void)[]; dials: number };
@@ -159,5 +160,78 @@ describe("visibility comes from the page and the desktop window", () => {
       { type: "visibility", visible: false },
       { type: "visibility", visible: true },
     ]);
+  });
+});
+
+describe("a batch reaches the world on the next frame, or soon when frames stall", () => {
+  afterEach(() => vi.useRealTimers());
+
+  function page(opts: { hidden?: boolean; frames: "never" | "manual" }) {
+    const pending = new Map<number, FrameRequestCallback>();
+    let id = 0;
+    const win = {
+      requestAnimationFrame: (cb: FrameRequestCallback) => {
+        id++;
+        if (opts.frames === "manual") pending.set(id, cb);
+        return id;
+      },
+      cancelAnimationFrame: (n: number) => pending.delete(n),
+    };
+    const doc = { hidden: !!opts.hidden, defaultView: win } as unknown as Document;
+    const frame = () => {
+      const due = [...pending.values()];
+      pending.clear();
+      for (const cb of due) cb(0);
+    };
+    return { doc, frame, pending };
+  }
+
+  function busOn(doc: Document) {
+    let onEnvelope: (e: ServerEnvelope) => void = () => {};
+    const batches: Batch[] = [];
+    const bus = new Bus({ dial: (env) => ((onEnvelope = env), { send: () => {}, close: () => {} }), frame: frameOf(doc), clock: new ServerClock(() => 1_000) });
+    bus.on((b) => batches.push(b));
+    bus.open();
+    return { batches, push: (seq: number) => onEnvelope({ seq, server_time: 5_000, event: move }) };
+  }
+
+  it("delivers within the flush bound when the page never paints a frame", () => {
+    vi.useFakeTimers();
+    const w = busOn(page({ frames: "never" }).doc);
+    w.push(1);
+    w.push(2);
+    vi.advanceTimersByTime(LIVE.flush - 1);
+    expect(w.batches).toHaveLength(0);
+    vi.advanceTimersByTime(1);
+    expect(w.batches.map((b) => b.map((e) => e.seq))).toEqual([[1, 2]]);
+  });
+
+  it("still hands over exactly one batch per frame when frames run, and the bound never flushes twice", () => {
+    vi.useFakeTimers();
+    const p = page({ frames: "manual" });
+    const w = busOn(p.doc);
+    w.push(1);
+    w.push(2);
+    expect(w.batches).toHaveLength(0);
+    p.frame();
+    expect(w.batches.map((b) => b.map((e) => e.seq))).toEqual([[1, 2]]);
+    vi.advanceTimersByTime(LIVE.flush * 4);
+    expect(w.batches).toHaveLength(1);
+    expect(p.pending.size).toBe(0);
+    w.push(3);
+    p.frame();
+    vi.advanceTimersByTime(LIVE.flush * 4);
+    expect(w.batches.map((b) => b.map((e) => e.seq))).toEqual([[1, 2], [3]]);
+  });
+
+  it("keeps a hidden tab's state current although the hidden page paints nothing", () => {
+    vi.useFakeTimers();
+    const w = busOn(page({ hidden: true, frames: "never" }).doc);
+    w.push(1);
+    vi.advanceTimersByTime(0);
+    expect(w.batches.map((b) => b.map((e) => e.seq))).toEqual([[1]]);
+    w.push(2);
+    vi.advanceTimersByTime(0);
+    expect(w.batches.map((b) => b.map((e) => e.seq))).toEqual([[1], [2]]);
   });
 });

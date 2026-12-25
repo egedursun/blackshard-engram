@@ -56,6 +56,7 @@ describe("rooms and their items (spec 16.1)", () => {
       "sofa",
       "swivel_chair",
       "synthesizer_food",
+      "tv",
     ]);
     expect(decorIn("salon")).toEqual(expect.arrayContaining(["lamba", "saksi", "tezgah"]));
     expect(KITCHEN_FIXTURES.map((f) => f.kind).sort()).toEqual(["hob", "sink"]);

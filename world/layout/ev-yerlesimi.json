@@ -1169,6 +1169,34 @@
    "id": "coffee_table_1"
   },
   {
+   "item": "tv",
+   "room": "salon",
+   "box": [
+    0.06,
+    14.37,
+    0.48,
+    16.33
+   ],
+   "stand": [
+    3.5,
+    14.94
+   ],
+   "look": [
+    2.98,
+    15.06
+   ],
+   "name": "televizyon",
+   "pose": [
+    4.2,
+    14.94
+   ],
+   "pose_look": [
+    0.27,
+    15.35
+   ],
+   "id": "tv_1"
+  },
+  {
    "item": "swivel_chair",
    "room": "salon",
    "box": [
@@ -1235,20 +1263,20 @@
    ],
    "stand": [
     0.6,
-    16.6
+    16.75
    ],
    "look": [
     0.21,
-    17.06
+    17.2
    ],
    "name": "cam duvar",
    "pose": [
     0.6,
-    16.6
+    16.75
    ],
    "pose_look": [
     0.21,
-    17.06
+    17.2
    ],
    "id": "glass_wall_1"
   },

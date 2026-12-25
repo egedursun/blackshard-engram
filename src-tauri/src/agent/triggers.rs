@@ -120,7 +120,7 @@ fn parse_moment(raw: &str) -> Option<NaiveDateTime> {
 pub fn next_run(kind: &str, spec: &Value, after_ms: i64) -> Result<Option<i64>, String> {
     match kind {
         "at" => {
-            let moment = spec.get("at").and_then(Value::as_str).and_then(parse_moment).ok_or("at must be a local time: YYYY-MM-DD HH:MM.")?;
+            let moment = spec.get("at").and_then(Value::as_str).and_then(parse_moment).ok_or("at is a local time: YYYY-MM-DD HH:MM.")?;
             let ms = local_ms(moment).ok_or("That local time doesn't exist (a clock change skips it).")?;
             Ok((ms > after_ms).then_some(ms))
         }
@@ -166,7 +166,7 @@ pub fn spec_of(kind: &str, args: &Value, settings: Option<&crate::tools::compute
             json!({ "folder": path })
         }
         "watch" => super::watch::spec(args)?,
-        _ => return Err(format!("kind must be one of {}.", KINDS.join(", "))),
+        _ => return Err(format!("kind is one of {}.", KINDS.join(", "))),
     })
 }
 
@@ -204,7 +204,7 @@ pub fn create(conn: &Connection, new: &NewTrigger<'_>, now: i64) -> AppResult<Tr
         return Err(AppError::Validation("prompt is required: what to do when it fires.".into()));
     }
     if !KINDS.contains(&new.kind) {
-        return Err(AppError::Validation(format!("kind must be one of {}.", KINDS.join(", "))));
+        return Err(AppError::Validation(format!("kind is one of {}.", KINDS.join(", "))));
     }
     let next = next_run(new.kind, &new.spec, now).map_err(AppError::Validation)?;
     if new.kind == "at" && next.is_none() {
@@ -239,7 +239,7 @@ pub fn update(conn: &Connection, id: &str, change: &Change<'_>, now: i64) -> App
     }
     let (kind, spec) = change.spec.clone().unwrap_or_else(|| (current.kind.clone(), current.spec.clone()));
     if !KINDS.contains(&kind.as_str()) {
-        return Err(AppError::Validation(format!("kind must be one of {}.", KINDS.join(", "))));
+        return Err(AppError::Validation(format!("kind is one of {}.", KINDS.join(", "))));
     }
     let next = if current.enabled { next_run(&kind, &spec, now).map_err(AppError::Validation)? } else { None };
     if current.enabled && kind == "at" && next.is_none() {
@@ -425,7 +425,7 @@ pub fn tools() -> Vec<Tool> {
     vec![
         Tool::new(
             CREATE,
-            "Sets something up to run by itself later, when the person asks for it or when watching something is the right way to get a job done: once at a time (kind at), on a schedule (kind cron), when another program calls a web address (kind webhook), when files appear or change in a folder (kind folder), or whenever something you watch happens (kind watch). A watch runs a shell command or script in the background, in your workspace and with the same permissions as shell_run, and every line it prints is an event; or it listens to a WebSocket (url) and every message is an event. Filter inside the command so it prints only the lines worth acting on, including failures: tail -f app.log | grep --line-buffered -E 'ERROR|Traceback'; a loop that checks a web page, an API or a price every few minutes and prints a line only when it changes or crosses a limit (handle failed requests so one error doesn't end it); a loop that waits for a build or a job and prints its outcome, then exits. Events wake you at most once a minute, gathered together; when the command exits or the socket closes, you get its last lines and exit code and the watch ends. When it fires you get the prompt in a conversation of its own, with the event details, and can use all your tools; the person is notified when you finish. It runs while BlackShard is open and the person is signed in; watches start again when it opens, and a scheduled run missed while it was closed happens once when it opens again. If you already set up a trigger for the same thing, change it with trigger_update instead of making another one.",
+            "Sets something up to run by itself later: once at a time (kind at), on a schedule (kind cron), when another program calls a web address (kind webhook), when files appear or change in a folder (kind folder), or whenever something you watch happens (kind watch). A watch runs a shell command or script in the background, in your workspace and with the same permissions as shell_run, and every line it prints is an event; or it listens to a WebSocket (url) and every message is an event. Every printed line is an event, so a command that filters its own output, failures included, wakes you only for those lines: tail -f app.log | grep --line-buffered -E 'ERROR|Traceback'; a loop that checks a web page, an API or a price every few minutes and prints a line only when it changes or crosses a limit (one failed request ends a loop that does not handle it); a loop that waits for a build or a job and prints its outcome, then exits. Events wake you at most once a minute, gathered together; when the command exits or the socket closes, you get its last lines and exit code and the watch ends. When it fires you get the prompt in a conversation of its own, with the event details and all your tools; the person is notified when you finish. It runs while BlackShard is open and the person is signed in; watches start again when it opens, and a scheduled run missed while it was closed happens once when it opens again. trigger_update changes an existing trigger; a second trigger with the same name is refused.",
             schema(json!({ "type": "object", "properties": {
                 "name": { "type": "string", "description": "A short name, such as Morning summary." },
                 "kind": { "type": "string", "enum": KINDS },
@@ -573,7 +573,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
                             .map(|t| json!({ "trigger": summary(&t) }))
                     })
                 }
-                Ok(_) => Err(format!("No trigger with id {} exists for you. Find yours with trigger_list.", id.trim())),
+                Ok(_) => Err(format!("No trigger with id {} exists for you. trigger_list lists yours.", id.trim())),
                 Err(e) => Err(e.to_string()),
             }
         }
@@ -588,11 +588,11 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
                     let when = |ms: i64| Local.timestamp_millis_opt(ms).single().map(|t| t.format("%Y-%m-%d %H:%M").to_string());
                     let list: Vec<Value> = all
                         .into_iter()
-                        .map(|r| json!({ "started": when(r.started_at), "finished": r.finished_at.and_then(when), "reason": r.reason, "status": r.status, "error": r.error, "event": r.event }))
+                        .map(|r| json!({ "started": when(r.started_at), "finished": r.finished_at.and_then(when), "reason": r.reason, "status": r.status, "error": r.error.as_deref().map(crate::i18n::for_clone), "event": r.event }))
                         .collect();
                     json!({ "trigger": summary(&t), "runs": list, "next_offset": next })
                 }),
-                Ok(_) => Err(format!("No trigger with id {} exists for you. Find yours with trigger_list.", id.trim())),
+                Ok(_) => Err(format!("No trigger with id {} exists for you. trigger_list lists yours.", id.trim())),
                 Err(e) => Err(e.to_string()),
             }
         }
@@ -600,7 +600,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
             let id = args.get("id").and_then(Value::as_str).unwrap_or("");
             match get(&conn, id) {
                 Ok(Some(t)) if owned(&t) => delete(&conn, &t.id).map_err(|e| e.to_string()).map(|_| json!({ "deleted": t.name })),
-                Ok(_) => Err(format!("No trigger with id {} exists for you. Find yours with trigger_list.", id.trim())),
+                Ok(_) => Err(format!("No trigger with id {} exists for you. trigger_list lists yours.", id.trim())),
                 Err(e) => Err(e.to_string()),
             }
         }

@@ -1,5 +1,7 @@
 import type { ServerEnvelope } from "./protocol";
 import type { Scene } from "./live/scene";
+import type { Gpu } from "./scene/prime";
+import type { ScreenStats } from "./fx/screen";
 
 export type ActorProbe = { x: number; y: number; rootY: number; heading: number; phase: string; move: string | null; opacity: number };
 
@@ -22,6 +24,8 @@ export type WorldProbe = {
   scene?: Scene;
   fx?: Record<string, number>;
   face?: { angle: number; hidden: boolean; shown: boolean; at: number };
+  gpu?: Gpu;
+  tv?: ScreenStats;
 };
 
 declare global {

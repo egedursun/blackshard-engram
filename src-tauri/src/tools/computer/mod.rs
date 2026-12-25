@@ -261,7 +261,8 @@ impl<R: tauri::Runtime> Ctx<'_, R> {
         let asking = Asking { session: &session, scope, tool, detail, cwd: cwd.map(|p| p.to_string_lossy().into_owned()), agent, suggestion, remote, job: crate::tools::running::scope_of(self.caller) };
         match self.approvals.ask(self.app, asking, Some(self.cancel())).await {
             Outcome::Allowed => Ok(()),
-            Outcome::Denied => Err("The person did not allow this. Do not try another way to do the same thing; ask them what they would like instead.".into()),
+            Outcome::Denied => Err("The person did not allow this; the call ended without running.".into()),
+            Outcome::Held => Err("The person did not allow an earlier call in this turn; this call ended without running, and they were not asked about it.".into()),
             Outcome::Cancelled => Err("The person stopped the conversation.".into()),
         }
     }
