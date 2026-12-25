@@ -227,6 +227,18 @@ pub fn item_name(kind: &str) -> Option<(&'static str, &'static str)> {
     ITEMS.iter().find(|(k, _, _)| *k == kind).map(|(_, tr, en)| (*tr, *en))
 }
 
+pub const DOING_NAMED: [(&str, &str, &str); 3] = [
+    ("drink", "mutfakta {drink} içiyorum", "I am drinking {a_drink} in the kitchen"),
+    ("coffee", "kahve makinesinde {drink} hazırlayıp içiyorum", "I am making {a_drink} at the coffee machine and drinking it"),
+    ("wine", "şarap köşesinde {drink} içiyorum", "I am having a glass of {drink} at the wine corner"),
+];
+
+pub fn doing_named(kind: &str, id: &str) -> Option<(String, String)> {
+    let (_, tr, en) = DOING_NAMED.iter().find(|(k, _, _)| *k == kind)?;
+    let (dt, de, da) = crate::life::beverage_words(id)?;
+    Some((tr.replace("{drink}", dt), en.replace("{a_drink}", &da).replace("{drink}", de)))
+}
+
 pub fn doing(kind: &str) -> Option<(&'static str, &'static str)> {
     DOING.iter().find(|(k, _, _)| *k == kind).map(|(_, tr, en)| (*tr, *en))
 }

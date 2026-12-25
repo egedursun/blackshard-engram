@@ -6,6 +6,7 @@ pub mod blackshard;
 pub mod body;
 pub mod books;
 pub mod calendar;
+pub mod choices;
 pub mod chat;
 pub mod cli;
 pub mod collective;

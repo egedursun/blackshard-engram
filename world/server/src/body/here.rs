@@ -53,7 +53,7 @@ impl Stage {
             let goal = act.filter(|a| matches!(a.phase, Phase::Walking { .. })).and(act_item);
             (Doing::Walking { to: Some(to) }, goal)
         } else if let Some(a) = act.filter(|a| matches!(a.phase, Phase::Running { .. })) {
-            (Doing::Life(a.kind.name), act_item)
+            (Doing::Life(a.kind.name, a.variant), act_item)
         } else if playing.is_some_and(|p| p.id == crate::life::CRYO_IN) {
             (Doing::Cryo, house().copies_of(crate::rules::AGENT_HOME).next().map(|i| i.id.as_str()))
         } else if let Some(seat) = playing.and_then(|p| p.seat) {

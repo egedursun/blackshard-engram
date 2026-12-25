@@ -11,7 +11,7 @@ use crate::wardrobe::{describe, Look};
 pub enum Doing {
     Standing,
     Walking { to: Option<Point> },
-    Life(&'static str),
+    Life(&'static str, Option<&'static str>),
     Sitting,
     Using,
     Cryo,
@@ -164,9 +164,10 @@ fn doing_line(seen: &Seen, lang: Lang) -> String {
         Doing::Cryo => w(lang, HereWords::Cryo).to_string(),
         Doing::Sitting => fill(w(lang, HereWords::Sitting), &[("item", &item())]),
         Doing::Using => fill(w(lang, HereWords::Using), &[("item", &item())]),
-        Doing::Life(kind) => match doing(kind) {
-            Some(d) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick(d))]),
-            None => w(lang, HereWords::Standing).to_string(),
+        Doing::Life(kind, sip) => match (sip.and_then(|v| crate::text::here::doing_named(kind, v)), doing(kind)) {
+            (Some(d), _) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick((d.0.as_str(), d.1.as_str())))]),
+            (None, Some(d)) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick(d))]),
+            (None, None) => w(lang, HereWords::Standing).to_string(),
         },
         Doing::Walking { to } => {
             let mut out = w(lang, HereWords::Walking).to_string();
@@ -295,7 +296,7 @@ mod tests {
     fn shower() -> Seen {
         Seen {
             at: stand("shower_1"),
-            doing: Doing::Life("shower"),
+            doing: Doing::Life("shower", None),
             item: Some("shower_1"),
             robots: vec![Robot {
                 title: Some("Raporları derle".into()),
@@ -666,12 +667,24 @@ mod tests {
         for (kind, _, _) in crate::text::here::DOING {
             all.push(Seen {
                 at: Point { x: 6.0, y: 22.7 },
-                doing: Doing::Life(kind),
+                doing: Doing::Life(kind, None),
                 item: None,
                 robots: Vec::new(),
                 drunk: 0,
                 books: Vec::new(),
             });
+        }
+        for c in &crate::choices::CHOICES {
+            for v in crate::choices::ids(c.kind) {
+                all.push(Seen {
+                    at: Point { x: 6.0, y: 22.7 },
+                    doing: Doing::Life(c.kind, Some(v)),
+                    item: None,
+                    robots: Vec::new(),
+                    drunk: 0,
+                    books: Vec::new(),
+                });
+            }
         }
         all.push(Seen { books: shelf(), ..bedroom() });
         let sober = all.len();
