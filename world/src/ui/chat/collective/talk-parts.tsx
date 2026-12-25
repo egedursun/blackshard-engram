@@ -40,9 +40,9 @@ export function DeliveryNote({ message, onCancel }: { message: TalkMessage; onCa
   );
 }
 
-export function ReceivedFiles({ message, files }: { message: number; files: CollectiveFile[] }) {
+export function ReceivedFiles({ message, files, autoPlay = false }: { message: number; files: CollectiveFile[]; autoPlay?: boolean }) {
   const w = useWords();
-  return <FileStack side="received" label={w.world.files} files={files.map((f, i) => ({ key: `e${message}-${i}`, url: engramFileUrl(message, i), name: f.name, size: f.size, mime: f.mime, note: w.world.fileNote }))} />;
+  return <FileStack side="received" label={w.world.files} autoPlay={autoPlay} files={files.map((f, i) => ({ key: `e${message}-${i}`, url: engramFileUrl(message, i), name: f.name, size: f.size, mime: f.mime, note: w.world.fileNote }))} />;
 }
 
 export function CollectiveNote({ kind, state, cause, text, name }: { kind: string; state: string; cause: string | null; text: string; name: string }) {
