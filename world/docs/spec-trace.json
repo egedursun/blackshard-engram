@@ -3056,7 +3056,7 @@
      "has": "<div role=\"alert\" aria-labelledby=\"approval-heading\" data-approval"
     },
     {
-     "at": "src/panel/strings.ts:667",
+     "at": "src/panel/strings.ts:668",
      "has": "approvalWaitOne:"
     }
    ],
@@ -3101,7 +3101,7 @@
    "text": "The approval itself is decided only by BlackShard: the world's card offers BlackShard's own answers (Deny, Allow, Always allow in this chat, Always allow with its rule) and passes the person's choice to BlackShard's approval route with the world's key, then follows BlackShard's verdict from the hooks; a BlackShard that can't take the answer says so in Turkish and English. The screen's socket can never carry an approval.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:45",
+     "at": "src/panel/strings.ts:46",
      "has": "approvalHint:"
     },
     {
@@ -7872,7 +7872,7 @@
      "has": "export function Conversation"
     },
     {
-     "at": "src/ui/chat/composer.tsx:266",
+     "at": "src/ui/chat/composer.tsx:293",
      "has": "data-action=\"stop\""
     },
     {
@@ -8199,7 +8199,7 @@
    "text": "The delete confirmations say deletion is permanent and does not affect BlackShard's memory.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:137",
+     "at": "src/panel/strings.ts:138",
      "has": "deleteBody:"
     },
     {
@@ -16140,7 +16140,7 @@
    "text": "The key's 'keep chats' setting stays off, otherwise world chats are stored twice in BlackShard.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:391",
+     "at": "src/panel/strings.ts:392",
      "has": "stepPersonMore:"
     }
    ],
@@ -24548,7 +24548,7 @@
      "has": "DELETE FROM engram_chats WHERE conversation_id = ?1"
     },
     {
-     "at": "src/panel/strings.ts:138",
+     "at": "src/panel/strings.ts:139",
      "has": "deleteEngram:"
     }
    ],
