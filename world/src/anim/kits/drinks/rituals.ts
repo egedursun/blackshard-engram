@@ -16,6 +16,7 @@ export const RITUAL = {
   tilt: { bottle: 1.95, can: 1.9, carton: 2.05, pitcher: 1.7, jar: 1.7, jug: 1.6, teapot: 0.95, icecup: 1.9, bowl: 1.4, whisk: 0 },
   ready: 0.12,
   aside: 0.14,
+  steady: 0.05,
   fill: { tap: 1.3, pour: 1.2, shot: 1.4, long: 1.1, drip: 2.4, water: 1.5, milk: 1.2 },
   shot: 0.32,
   base: 0.5,
@@ -62,6 +63,11 @@ function hd(k: K, root?: Root): number {
 
 function toolHand(k: K, at: Vec3, t: Tool, root?: Root): Vec3 {
   return offsetBy(at, toolGrip(t).grip, hd(k, root));
+}
+
+function steadyOn(k: K, at: Vec3): Vec3 {
+  const h = cupHand(k, at);
+  return up(h, Math.max(0, RITUAL.steady - VESSEL[k.b.vessel].grip));
 }
 
 function cupHand(k: K, at: Vec3, root?: Root): Vec3 {
@@ -221,11 +227,11 @@ function coldTap(k: K): void {
 function handOff(k: K, from: Vec3, to: Vec3): void {
   const P = RITUAL.pace;
   const v = k.b.vessel;
+  if (RITUAL.steady > VESSEL[v].grip) k.plan.beat({ dur: P.swap, L: cupHand(k, from) });
   k.plan.beat({ dur: P.swap, inL: vesselIn(k.full, v) }, (s) => s.delete("glass"));
   k.plan.beat({ dur: P.reach, root: k.st.workL, L: up(cupHand(k, to, k.st.workL), 0.04), look: to });
   k.plan.beat({ dur: 0.25, L: cupHand(k, to, k.st.workL) });
   k.plan.beat({ dur: P.swap, inL: null }, (s) => s.set("glass", { kind: k.full, at: to, o: 1, s: 1, yaw: hd(k) }));
-  void from;
 }
 
 function coldPour(k: K): void {
@@ -248,7 +254,7 @@ function coldPour(k: K): void {
     });
     held = c.open;
   }
-  k.plan.beat({ dur: P.reach, root: st.work, R: body, L: cupHand(k, st.glass), look: st.src });
+  k.plan.beat({ dur: P.reach, root: st.work, R: body, L: steadyOn(k, st.glass), look: st.src });
   k.plan.beat({ dur: P.swap, inR: toolIn(held, c.t) }, (s) => s.delete("box"));
   pourWith(k, "R", held, c.t, st.glass, 0, 1, k.b.colour, RITUAL.fill.pour, st.workR);
   place(k, "R", "box", held, st.src, toolHand(k, st.src, c.t));
@@ -291,7 +297,7 @@ function coldBlend(k: K): void {
     const j = s.get("jar")!;
     s.set("jar", { ...j, jitter: 0.0025 });
   });
-  k.plan.beat({ dur: P.reach, R: toolHand(k, jarAt, "jar"), L: cupHand(k, st.glass), look: jarAt }, (s) => {
+  k.plan.beat({ dur: P.reach, R: toolHand(k, jarAt, "jar"), L: steadyOn(k, st.glass), look: jarAt }, (s) => {
     const j = s.get("jar")!;
     s.set("jar", { ...j, jitter: 0 });
   });
