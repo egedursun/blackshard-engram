@@ -9,7 +9,7 @@ import type { Cues, World } from "../world";
 import type { BusState } from "./bus";
 import type { ServerClock } from "./clock";
 
-export const LIVE = { squeeze: 0.6, grace: 5_000, cryo: "cryo_in", pod: "cryo_pod", asleep: 3_600_000, flightKeep: 10, kept: KEPT, flush: 50, trail: 256 };
+export const LIVE = { squeeze: 0.6, grace: 5_000, cryo: "cryo_in", pod: "cryo_pod", asleep: 3_600_000, flightKeep: 10, kept: KEPT, flush: 50, trail: 256, lagCap: 3_000 };
 
 export type ItemTrail = { id: string; lit: boolean; lock: boolean };
 
@@ -39,6 +39,53 @@ export function cryoAgent(at: number): ActorView {
   };
 }
 
+function timeOf(e: Timed): number {
+  return e.type === "animation_stop" ? e.at : e.start;
+}
+
+function shiftedBy(e: Timed, lag: number): Timed {
+  if (lag <= 0) return e;
+  if (e.type === "animation_stop") return { ...e, at: e.at + lag };
+  return { ...e, start: e.start + lag };
+}
+
+export class Lags {
+  private readonly lag = new Map<string, number>();
+
+  of(actor: string): number {
+    return this.lag.get(actor) ?? 0;
+  }
+
+  clear(): void {
+    this.lag.clear();
+  }
+
+  paced(e: Timed, now: number): Timed {
+    const t = timeOf(e);
+    const late = Math.max(this.of(e.actor), now - t);
+    if (late <= 0) return e;
+    if (late > LIVE.lagCap) {
+      this.lag.delete(e.actor);
+      return retimed(e, now);
+    }
+    if (e.type === "actor_move" || e.type === "actor_teleport") {
+      const end = e.start + e.duration_ms;
+      const start = e.start + late;
+      const duration = Math.max(end - start, e.duration_ms * LIVE.squeeze);
+      const left = start + duration - end;
+      if (left > 0) this.lag.set(e.actor, left);
+      else this.lag.delete(e.actor);
+      return { ...e, start, duration_ms: duration, hold_ms: Math.max(0, (e.hold_ms ?? 0) - late) };
+    }
+    if (e.type === "animation_start" && e.animation === FEED.idle) {
+      this.lag.delete(e.actor);
+      return shiftedBy(e, late);
+    }
+    this.lag.set(e.actor, late);
+    return shiftedBy(e, late);
+  }
+}
+
 export class LiveState {
   feed: Feed;
   world: WorldView | null = null;
@@ -51,6 +98,7 @@ export class LiveState {
   private trail: ItemTrail[] = [];
   readonly docks = new Map<string, { robots: string[]; light: string }>();
   private lost: number | null = null;
+  readonly lags = new Lags();
   private dialing = false;
   private live = false;
 
@@ -104,7 +152,7 @@ export class LiveState {
       case "animation_start":
       case "actor_move":
       case "actor_teleport":
-        if (this.live) this.feed.event(retimed(e, this.clock.now()));
+        if (this.live) this.feed.event(this.lags.paced(e, this.clock.now()));
         break;
       case "capsule":
         if (this.live) this.feed.event(e);
@@ -177,6 +225,7 @@ export class LiveState {
 
   private rebuild(s: Snapshot): void {
     const f = new Feed(this.epoch, this.body);
+    this.lags.clear();
     this.items.clear();
     this.queues.clear();
     this.copies.clear();
