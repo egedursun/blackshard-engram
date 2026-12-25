@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { house, roomBox, type Box } from "../house";
 import { itemPlacements } from "../items/catalog";
-import { BASKET, BIN, BOARD, SINK } from "../items/chores";
+import { BASKET, BIN, BOARD, SINK, basketBody } from "../items/chores";
 import { SHOWER_TRAY } from "../items/private/bath";
 import { MATTRESS_TOP, WARDROBE_H } from "../items/private/bedroom";
 import { COUNTER_H, LOUNGE_TABLE_H, SHELF_H, TABLE_H } from "../items/salon";
@@ -223,7 +223,9 @@ function laundry(out: Pieces, stage: number): void {
   const p = placementOf("laundry_basket");
   if (!p) return;
   const r = rng(41);
-  const w = p.w - 0.06;
+  const body = basketBody(p.w);
+  const w = body.w - 0.04;
+  const x0 = body.x;
   const d = Math.min(p.d - 0.02, 0.42) - 0.04;
   const z = -p.d / 2 + d / 2 + 0.03;
   const height = [0.22, 0.4, 0.52][stage - 1];
@@ -231,10 +233,10 @@ function laundry(out: Pieces, stage: number): void {
   for (let k = 0; k < n; k++) {
     const y = 0.06 + (k / n) * (height - 0.06);
     const spread = y > BASKET.h ? 0.7 : 1;
-    out.addLocal(p, GEO.lump, T.laundry[k % T.laundry.length], [(r() - 0.5) * w * spread, y, z + (r() - 0.5) * d * spread], new THREE.Euler(r(), r() * 3, r()), new THREE.Vector3(0.09 + r() * 0.04, 0.05, 0.07 + r() * 0.03));
+    out.addLocal(p, GEO.lump, T.laundry[k % T.laundry.length], [x0 + (r() - 0.5) * w * spread, y, z + (r() - 0.5) * d * spread], new THREE.Euler(r(), r() * 3, r()), new THREE.Vector3(0.07 + r() * 0.03, 0.05, 0.07 + r() * 0.03));
   }
-  for (let k = 0; k < NEGLECT.spill[stage - 1]; k++) out.addLocal(p, GEO.slab, T.laundry[(k + 2) % T.laundry.length], [-0.18 + k * 0.2, 0.012, z + d / 2 + 0.18 + r() * 0.1], new THREE.Euler(0, r() * 2, 0), new THREE.Vector3(0.24, 0.02, 0.16));
-  if (stage >= 2) out.addLocal(p, GEO.slab, T.laundry[1], [w / 2 + 0.02, BASKET.h - 0.12, z], new THREE.Euler(0, 0, 1.2), new THREE.Vector3(0.24, 0.02, 0.14));
+  for (let k = 0; k < NEGLECT.spill[stage - 1]; k++) out.addLocal(p, GEO.slab, T.laundry[(k + 2) % T.laundry.length], [x0 - 0.12 + k * 0.16, 0.012, z + d / 2 + 0.18 + r() * 0.1], new THREE.Euler(0, r() * 2, 0), new THREE.Vector3(0.24, 0.02, 0.16));
+  if (stage >= 2) out.addLocal(p, GEO.slab, T.laundry[1], [x0 - w / 2 - 0.02, BASKET.h - 0.12, z], new THREE.Euler(0, 0, -1.2), new THREE.Vector3(0.24, 0.02, 0.14));
 }
 
 function board(out: Pieces, fold: number, iron: number): void {
