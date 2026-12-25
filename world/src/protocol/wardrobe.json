@@ -917,6 +917,7 @@
     },
     "jacket_trim": "#ff8a5c",
     "lighter_permille": 120,
+    "stand_back_permille": 1000,
     "stubble_permille": 300,
     "trainer_sole": "#eef1f5"
   },

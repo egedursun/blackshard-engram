@@ -156,6 +156,12 @@ export function proportionsFor(body: BodyType, build: Build = "medium"): Proport
   return p;
 }
 
+export function standBack(body: BodyType, build: Build = "medium"): number {
+  const M = proportionsFor(body, "medium");
+  const B = proportionsFor(body, build);
+  return Math.max(0, (wardrobe.render.stand_back_permille / 1000) * ((B.waist.w - M.waist.w) / 2 - (B.out?.shoulder ?? 0)));
+}
+
 export function buildOf(look: Dressed | null | undefined): Build {
   return BUILDS.find((b) => b === look?.build) ?? "medium";
 }

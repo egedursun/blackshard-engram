@@ -8,7 +8,7 @@ use crate::protocol::Physique;
 use crate::rules::wardrobe::{
     Legacy, LegacyTone, Modelled, Piece, Slot, Style, Swatch, BALD, BEARDS, BUILDS, COLOURS, DEEPER_PERMILLE, EYES, FACE_FEMALE, FACE_MALE, HAIR_COLOURS,
     HAIR_STYLES, JACKET, JACKET_TRIM, LEGACY_FEMALE, LEGACY_MALE, LIGHTER_PERMILLE, MAX_EXTRAS, MEDIUM, NO_BEARD, NO_SOCKS, PATTERNS, PIECES, PLAIN, SHORTCUTS,
-    SKINS, STUBBLE_PERMILLE, TONE_SHADES_MAX, TRAINERS, TRAINER_SOLE, TROUSERS, TSHIRT,
+    SKINS, STAND_BACK_PERMILLE, STUBBLE_PERMILLE, TONE_SHADES_MAX, TRAINERS, TRAINER_SOLE, TROUSERS, TSHIRT,
 };
 use crate::store::Sql;
 use crate::text::Lang;
@@ -440,6 +440,7 @@ pub fn catalog() -> Value {
             "lighter_permille": LIGHTER_PERMILLE,
             "deeper_permille": DEEPER_PERMILLE,
             "stubble_permille": STUBBLE_PERMILLE,
+            "stand_back_permille": STAND_BACK_PERMILLE,
         },
         "max_extras": MAX_EXTRAS,
     })

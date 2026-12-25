@@ -1,6 +1,6 @@
 import type { Point } from "../layout";
 import type { TvView } from "../protocol/TvView";
-import type { BodyType, Build } from "../character/outfit";
+import { standBack, type BodyType, type Build } from "../character/outfit";
 import type { Vec3 } from "../character/pose";
 import { blend, solve, toRoot, toWorld, type Frame, type Solved } from "./frame";
 import { fitFor, type Fit } from "./fit";
@@ -63,11 +63,11 @@ function eventTime(e: ActorEvent): number {
   return e.type === "place" ? e.at : e.type === "animation_stop" ? e.at : e.start;
 }
 
-export function buildCtx(m: MoveDef, item: string | null, origin: Origin, last: Spot | null, robot: boolean): Ctx {
+export function buildCtx(m: MoveDef, item: string | null, origin: Origin, last: Spot | null, robot: boolean, back = 0): Ctx {
   const own = item && item !== IN_PLACE ? spot(item) : null;
   const s = m.item === null || m.item === IN_PLACE ? own ?? last : own;
   const stops = s ? (m.stops?.length ? m.stops.map((k) => (k.replace(/\.alt$/, "") === s.kind ? s : nearestOf(k.replace(/\.alt$/, ""), s.stand))) : [s]) : [];
-  return { move: m.id, copy: 0, spot: s, stops, origin, robot };
+  return { move: m.id, copy: 0, spot: s, stops, origin, robot, back };
 }
 
 export const POSTURE_GAP = 0.15;
@@ -256,6 +256,7 @@ export class Actor {
   private events: ActorEvent[] = [];
   private origin: Origin;
   private fit: Fit | null = null;
+  private back = 0;
 
   constructor(opts: ActorOptions = {}) {
     this.robot = !!opts.robot;
@@ -266,6 +267,7 @@ export class Actor {
 
   fitTo(body: BodyType, build?: Build): void {
     this.fit = this.robot ? null : fitFor(body, build);
+    this.back = this.robot ? 0 : standBack(body, build);
   }
 
   push(e: ActorEvent): void {
@@ -433,7 +435,7 @@ export class Actor {
           from = this.rawFrame(segs[segs.length - 1], t0);
           this.memo.set(i, from);
         }
-        const ctx = buildCtx(m, e.item, same && prev.kind === "play" ? prev.play.ctx.origin : { x: from.x, y: from.y, heading: from.heading }, lastSpot, this.robot);
+        const ctx = buildCtx(m, e.item, same && prev.kind === "play" ? prev.play.ctx.origin : { x: from.x, y: from.y, heading: from.heading }, lastSpot, this.robot, this.back);
         if (ctx.spot && m.item !== null && m.item !== IN_PLACE) lastSpot = ctx.spot;
         const fresh = segs.length === 1 && segs[0].seg.kind === "idle" && segs[0].seg.t0 === -Infinity;
         const play: Play = { move: m, ctx, start: t0, stop: null, cut: false, skip: same, offset: handoff ? hand.at : 0, seats: e.seats ?? null, tv: e.tv ?? null };

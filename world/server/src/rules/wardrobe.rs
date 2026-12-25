@@ -671,3 +671,4 @@ pub const TRAINER_SOLE: &str = "#eef1f5";
 pub const LIGHTER_PERMILLE: u32 = 120;
 pub const DEEPER_PERMILLE: u32 = 160;
 pub const STUBBLE_PERMILLE: u32 = 300;
+pub const STAND_BACK_PERMILLE: u32 = 1000;

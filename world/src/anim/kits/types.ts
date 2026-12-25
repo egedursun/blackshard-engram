@@ -35,6 +35,7 @@ export type Ctx = {
   stops: Spot[];
   origin: Origin;
   robot: boolean;
+  back?: number;
 };
 
 export type Stopped = { phase: Phase; t: number };
