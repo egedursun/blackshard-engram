@@ -17,6 +17,7 @@ const TOP = VANITY_TOP + COUNTER_T;
 
 export const BASIN = {
   close: 0.18,
+  face: 1,
   side: 0.27,
   back: 0.02,
   bend: 0.9,
@@ -33,6 +34,7 @@ export const BASIN = {
   lid: [0.25, 0, 0.22] as Vec3,
   lidBend: 0.85,
   pour: -0.45,
+  arc: 0.025,
   lidElbow: [-1, -0.2, -0.3] as Vec3,
   elbowR: [-1, -0.8, -0.25] as Vec3,
   elbowL: [1, -0.8, -0.25] as Vec3,
@@ -60,6 +62,7 @@ function geoOf(ctx: Ctx): Geo {
 
 function at(g: Geo, p: Point, t: number, lean = 0): Frame {
   const f = stand(p, g.s.poseLook, t);
+  if (p !== g.s.stand) f.face = BASIN.face;
   if (lean) {
     nudge(f.body, "hips", 0.2 * lean);
     nudge(f.body, "spine", 0.16 * lean);
@@ -150,8 +153,8 @@ function cupped(g: Geo, f: Frame, k: number): { R: Vec3; L: Vec3 } {
 
 function palms(f: Frame, lift: number, rub: number): { R: Vec3; L: Vec3 } {
   return {
-    R: headAt(f, [ANCHOR.cheekR[0] - 0.02, ANCHOR.cheekR[1] + lift + rub, ANCHOR.cheekR[2] + 0.015]),
-    L: headAt(f, [ANCHOR.cheekL[0] + 0.02, ANCHOR.cheekL[1] + lift - rub, ANCHOR.cheekL[2] + 0.015]),
+    R: headAt(f, [ANCHOR.cheekR[0] - 0.008, ANCHOR.cheekR[1] + lift + rub, ANCHOR.cheekR[2] + 0.015]),
+    L: headAt(f, [ANCHOR.cheekL[0] + 0.008, ANCHOR.cheekL[1] + lift - rub, ANCHOR.cheekL[2] + 0.015]),
   };
 }
 
@@ -166,8 +169,8 @@ function washing(g: Geo, t: number): Frame {
   const lift = window(local, M[1] - 0.1, M[3] + 0.35, 0.55);
   const rub = Math.sin(((local - M[2]) / (M[3] - M[2])) * Math.PI * (second ? 3 : 2)) * 0.035 * window(local, M[2], M[3], 0.15);
   const p = palms(f, second ? 0.01 : 0, rub);
-  arm(f, "R", lift > 0 ? mid3(c.R, p.R, lift) : c.R, 1, [0.9 * lift, 0, -0.9 * lift], [-1, -0.6, -0.5]);
-  arm(f, "L", lift > 0 ? mid3(c.L, p.L, lift) : c.L, 1, [0.9 * lift, 0, 0.9 * lift], [1, -0.6, -0.5]);
+  arm(f, "R", lift > 0 ? mid3(c.R, p.R, lift) : c.R, 1, [0.3 * lift, 0, -0.3 * lift], [-1, -0.6, -0.5]);
+  arm(f, "L", lift > 0 ? mid3(c.L, p.L, lift) : c.L, 1, [0.3 * lift, 0, 0.3 * lift], [1, -0.6, -0.5]);
   f.eyes = 1 - lift;
   return f;
 }
@@ -230,7 +233,7 @@ export type Tool = {
   prep?: { dur: number; frame(f: Frame, k: number, g: Geo, tool: Hold): void };
 };
 
-export const TOOL_MARKS = { enter: [0, 0.2, 0.34, 0.56, 1], exit: [0, 0.3, 0.55, 0.7, 1] };
+export const TOOL_MARKS = { enter: [0, 0.2, 0.34, 0.56, 1], exit: [0, 0.25, 0.45, 0.6, 0.76, 1] };
 
 export function beatSpans(beats: { dur: number }[]): [number, number][] {
   let at = 0;
@@ -445,7 +448,7 @@ const SHAVE_TOOL: Tool = {
   spot: "right",
   home: HOMES.razor,
   enter: 5.4,
-  exit: 3.2,
+  exit: 3.7,
   rinse: true,
   first: R_TOP,
   look: {
@@ -504,7 +507,7 @@ const TRIM_TOOL: Tool = {
   spot: "right",
   home: HOMES.trimmer,
   enter: 3.6,
-  exit: 3,
+  exit: 3.5,
   first: JAW_R,
   look: {
     lean: [[0, 0.08], [6, 0.08]],
@@ -545,7 +548,7 @@ const COMB_TOOL: Tool = {
   spot: "right",
   home: HOMES.comb,
   enter: 3,
-  exit: 2.6,
+  exit: 3.1,
   first: FRONT,
   look: {
     lean: [[0, 0], [5, 0]],
@@ -571,17 +574,30 @@ function blow(local: Vec3, out: Vec3, dist = 0.17): Aim {
   return { at: [local[0] + u[0] * dist, local[1] + u[1] * dist, local[2] + u[2] * dist], axis: [-u[0], -u[1], -u[2]], up: [0, 1, 0] };
 }
 
-const D_TOP = blow([0.03, ANCHOR.crown[1], ANCHOR.crown[2] + 0.04], [0.8, 0.5, 0.3], 0.14);
+const D_TOP = blow([0.03, ANCHOR.crown[1], ANCHOR.crown[2] + 0.04], [0.85, 0.4, 0.3], 0.15);
 const D_SIDE = blow([ANCHOR.temple[0] * -1, ANCHOR.temple[1], ANCHOR.temple[2]], [1, 0.25, 0.25]);
-const D_FRONT = blow([0.04, ANCHOR.crown[1] - 0.02, ANCHOR.brow[2] - 0.03], [0.7, 0.4, 0.6], 0.12);
+const D_FRONT = blow([0.04, ANCHOR.crown[1] - 0.03, ANCHOR.brow[2] - 0.03], [0.75, 0.25, 0.6], 0.14);
 const D_BACK = blow([0.06, ANCHOR.crown[1] - 0.03, ANCHOR.crown[2] - 0.1], [0.8, 0.45, -0.25]);
 
 function sweep(from: Aim, to: Aim): Beat["tool"] {
+  const outward = blendDir([-from.axis[0], -from.axis[1], -from.axis[2]], [-to.axis[0], -to.axis[1], -to.axis[2]]);
+  const mid: Aim = {
+    at: [(from.at[0] + to.at[0]) / 2 + outward[0] * BASIN.arc, (from.at[1] + to.at[1]) / 2 + outward[1] * BASIN.arc, (from.at[2] + to.at[2]) / 2 + outward[2] * BASIN.arc],
+    axis: blendDir(from.axis, to.axis),
+    up: [0, 1, 0],
+  };
   return (f, k) => {
-    const wob = Math.sin(k * Math.PI * 6) * 0.015;
-    const a = onFace(f, DR, { ...from, at: [from.at[0], from.at[1] + wob, from.at[2]] });
-    const b = onFace(f, DR, { ...to, at: [to.at[0], to.at[1] + wob, to.at[2]] });
-    return toward(a, b, k);
+    const wob = Math.sin(k * Math.PI * 6) * 0.012;
+    const shift = (x: Aim): Aim => ({ ...x, at: [x.at[0], x.at[1] + wob, x.at[2]] });
+    const a = onFace(f, DR, shift(from));
+    const b = onFace(f, DR, shift(to));
+    const c = onFace(f, DR, shift(mid));
+    const pos = path3(k, [
+      [0, a.grip],
+      [0.5, c.grip],
+      [1, b.grip],
+    ]);
+    return k < 0.5 ? mixHold(a, c, span(k, 0, 0.5), pos) : mixHold(c, b, span(k, 0.5, 1), pos);
   };
 }
 
@@ -594,9 +610,9 @@ function ruffle(spot: Vec3, amp: number): Beat["free"] {
 }
 
 const RUFFLE: Vec3[] = [
-  [-0.13, ANCHOR.temple[1] + 0.03, ANCHOR.temple[2]],
-  [-0.12, ANCHOR.temple[1] + 0.05, ANCHOR.temple[2] + 0.05],
-  [-0.13, ANCHOR.temple[1] + 0.02, ANCHOR.temple[2] - 0.05],
+  [-0.16, ANCHOR.temple[1] + 0.03, ANCHOR.temple[2]],
+  [-0.15, ANCHOR.temple[1] + 0.05, ANCHOR.temple[2] + 0.05],
+  [-0.16, ANCHOR.temple[1] + 0.02, ANCHOR.temple[2] - 0.05],
 ];
 
 const DRY_TOOL: Tool = {
@@ -608,7 +624,7 @@ const DRY_TOOL: Tool = {
   reach: 0.55,
   home: HOMES.dryer,
   enter: 3.6,
-  exit: 3,
+  exit: 3.5,
   first: D_SIDE,
   elbow: [1, -0.5, -0.35],
   wrist: [0, 0, 0],
@@ -698,7 +714,7 @@ function jarLoop(m: JarMove, g: Geo, t: number): Frame {
   const dip = d.at ? 0 : Math.sin(span(k, 0.5, 1) * Math.PI) * 0.03;
   const p = travel < 1 ? mid3(from, to, travel, 0.03) : to;
   const up = raised(p, top[1] + 0.05, top[1] + 0.25);
-  arm(f, "R", [p[0], p[1] - dip, p[2]], 1, lerp3([0.7, 0, 0], [1.0, 0, 0.5], up), BASIN.cheek.R);
+  arm(f, "R", [p[0], p[1] - dip, p[2]], 1, lerp3([0.5, 0, 0], [0.3, 0, 0.2], up), BASIN.cheek.R);
   const jh = jarHold(f);
   arm(f, "L", jh.grip, 1, [0, 0, 0.3], [1, -0.9, -0.1]);
   f.held = [held(`${m.prop}_jar`, "L", f, jh), setOn(`${m.prop}_lid`, f, lidAt(g), g.yaw)];
@@ -827,7 +843,7 @@ const MASK_MOVE: JarMove = {
     { dur: 0.5, at: null },
     { dur: 1.0, at: [ANCHOR.cheekL[0] - 0.01, ANCHOR.cheekL[1], ANCHOR.cheekL[2] + 0.02], rub: 1.5 },
     { dur: 0.5, at: null },
-    { dur: 1.0, at: [0, ANCHOR.brow[1], ANCHOR.brow[2] + 0.01], rub: 1.5 },
+    { dur: 1.0, at: [0.05, ANCHOR.chin[1] + 0.045, ANCHOR.chin[2] - 0.01], rub: 1.5 },
     { dur: 0.8, at: [0, ANCHOR.chin[1] + 0.02, ANCHOR.chin[2] + 0.01], rub: 1 },
     { dur: 1.0, at: null },
     { dur: 0.6, at: null },
@@ -841,7 +857,7 @@ const CREAM_MOVE: JarMove = {
   ...JAR.cream,
   dabs: [
     { dur: 0.5, at: null },
-    { dur: 0.7, at: [0, ANCHOR.brow[1], ANCHOR.brow[2] + 0.01] },
+    { dur: 0.7, at: [0.05, ANCHOR.chin[1] + 0.045, ANCHOR.chin[2] - 0.01] },
     { dur: 0.7, at: [ANCHOR.cheekR[0] + 0.01, ANCHOR.cheekR[1], ANCHOR.cheekR[2] + 0.02] },
     { dur: 0.7, at: [ANCHOR.cheekL[0] - 0.01, ANCHOR.cheekL[1], ANCHOR.cheekL[2] + 0.02] },
     { dur: 0.6, at: [0, ANCHOR.chin[1] + 0.02, ANCHOR.chin[2] + 0.01] },

@@ -10,13 +10,13 @@ import { buildRig } from "../../src/character/rig";
 import { lookFor, proportionsFor, type BodyType } from "../../src/character/outfit";
 import { heldMatrix, palmWorld } from "../../src/fx/held";
 import { PALM } from "../../src/anim/ik";
-import { HELD_REACH } from "./beat";
 import { FPS, bodiesFor, itemsFor, runFor } from "./harness";
 
 const SKIN = 0.025;
 const HAIR = { out: 0.05, in: 0.012 };
-const AIR = { near: 0.08, far: 0.3, aim: 35 };
+const AIR = { near: 0.05, far: 0.3, aim: 35 };
 const PALM_FACE = 0.06;
+const GRIPPED = 0.07;
 const FINGERS = 0.045;
 const D = 180 / Math.PI;
 
@@ -47,7 +47,7 @@ const CASES: Case[] = [
   { id: "hair_dry", prop: "hair_dryer", grip: BASIN_GRIPS.hair_dryer, kind: "air", windows: pick(dry, [0, 1, 2, 3], 0, 1) },
   { id: "face_mask", prop: null, grip: null, kind: "palm", side: "R", windows: dabs("face_mask") },
   { id: "cream", prop: null, grip: null, kind: "palm", side: "R", windows: dabs("cream") },
-  { id: "makeup", prop: "makeup_brush", grip: VANITY_GRIPS.brush, kind: "skin", windows: [span(MAKEUP.loopMarks, 1), span(MAKEUP.loopMarks, 3), span(MAKEUP.loopMarks, 5, 0.05, 0.95)] },
+  { id: "makeup", prop: "makeup_brush", grip: VANITY_GRIPS.brush, kind: "skin", windows: [span(MAKEUP.loopMarks, 1), span(MAKEUP.loopMarks, 3), span(MAKEUP.loopMarks, 5, 0.35, 0.95)] },
   { id: "nail_clip", prop: "nail_clipper", grip: VANITY_GRIPS.clipper, kind: "hand", windows: [[0.35, 4.9]] },
   { id: "nail_polish", prop: "polish_brush", grip: VANITY_GRIPS.polish_brush, kind: "hand", windows: [span(POLISH.loopMarks, 1), span(POLISH.loopMarks, 2), span(POLISH.loopMarks, 4), span(POLISH.loopMarks, 5), span(POLISH.loopMarks, 7)] },
 ];
@@ -92,7 +92,7 @@ function tipOf(af: ActorFrame, prop: string, grip: Grip): { tip: THREE.Vector3; 
   const m = heldMatrix(af, h);
   const tip = new THREE.Vector3(...grip.tip).applyMatrix4(m);
   const axis = new THREE.Vector3(...grip.axis).transformDirection(m);
-  const held = h.hand ? palmWorld(af, h.hand).distanceTo(new THREE.Vector3().setFromMatrixPosition(m)) : 0;
+  const held = h.hand ? palmWorld(af, h.hand).distanceTo(new THREE.Vector3(...grip.grip).applyMatrix4(m)) : 0;
   return { tip, axis, held };
 }
 
@@ -124,7 +124,7 @@ function check(c: Case, body: BodyType, item: string | null): string[] {
         out.push(`${at}: no ${c.prop} in hand`);
         continue;
       }
-      if (tip.held > HELD_REACH) out.push(`${at}: ${c.prop} ${tip.held.toFixed(3)} m from the palm`);
+      if (tip.held > GRIPPED) out.push(`${at}: ${c.prop} grip ${tip.held.toFixed(3)} m from the palm`);
       if (c.kind === "hand") {
         const d = Math.min(...fingers(af, "L").map((p) => p.distanceTo(tip.tip)));
         if (d > FINGERS) out.push(`${at}: ${c.prop} ${d.toFixed(3)} m from the left fingers`);

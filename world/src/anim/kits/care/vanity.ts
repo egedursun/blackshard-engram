@@ -15,6 +15,7 @@ const Q = CARE_PROPS;
 
 export const SEAT = {
   pre: 0.24,
+  faceCam: 1,
   back: 0.04,
   feet: 0.4,
   approach: 0.42,
@@ -64,6 +65,7 @@ function geoOf(ctx: Ctx): Geo {
 
 function sitting(g: Geo, t: number, lean = 0): Frame {
   const f = seated(g.seat, t);
+  f.face = SEAT.faceCam;
   f.hands = {};
   f.feet = seatFeet(SEAT.feet);
   if (lean) {
@@ -357,8 +359,8 @@ function fingertips(f: Frame, i: number): Vec3 {
   const r = near(f, 1, 0, 0);
   const rx = r[0] - f.x;
   const rz = r[2] - f.y;
-  const s = (i - 2) * 0.014;
-  return [p[0] + dx * 0.06 + rx * s, p[1] - 0.01, p[2] + dz * 0.06 + rz * s];
+  const s = (i - 2) * 0.008;
+  return [p[0] + dx * 0.005 + rx * s, p[1] - 0.025, p[2] + dz * 0.005 + rz * s];
 }
 
 function clipperAt(f: Frame, i: number, squeeze: number): Hold {
@@ -449,9 +451,9 @@ function nails(f: Frame, i: number, lift = 0): Vec3 {
   const p = flatHand(f, lift);
   const fwd = near(f, 0, 1, 0);
   const r = near(f, 1, 0, 0);
-  const s = i === 4 ? 0.04 : (i - 1.5) * 0.013;
-  const ahead = i === 4 ? 0.0 : 0.065 - Math.abs(i - 1.5) * 0.006;
-  return [p[0] + (fwd[0] - f.x) * ahead + (r[0] - f.x) * s, p[1] + 0.012, p[2] + (fwd[2] - f.y) * ahead + (r[2] - f.y) * s];
+  const s = i === 4 ? 0.025 : (i - 1.5) * 0.008;
+  const ahead = i === 4 ? -0.01 : 0.01 - Math.abs(i - 1.5) * 0.004;
+  return [p[0] + (fwd[0] - f.x) * ahead + (r[0] - f.x) * s, p[1] - 0.012, p[2] + (fwd[2] - f.y) * ahead + (r[2] - f.y) * s];
 }
 
 function brushAt(f: Frame, tip: Vec3, tilt = 0.9): Hold {

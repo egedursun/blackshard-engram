@@ -15,6 +15,7 @@ export const VANITY = {
   apron: 0.082,
   leg: 0.016,
   inset: 0.065,
+  rug: 0.32,
   stool: { r: 0.17, h: 0.47, back: 0.175, legs: 0.36 },
   mirror: { w: 0.6, h: 0.66, rise: 0.1, back: 0.06, frame: 0.022, t: 0.022, bulbs: 11, bulb: 0.018 },
   spots: {
@@ -113,7 +114,7 @@ function mirror(g: THREE.Group, geo: VanityGeo): void {
   put(pivot, G.extrude(`care.arch.back.${Mi.w}`, () => archShape(Mi.w + 0.004, Mi.h + 0.002), Mi.t * 0.6), mat(T.lacquer, { rough: 0.3 }), [0, 0, Mi.t * 0.15], { name: "dresser.mirror.back" });
   const face = G.extrude(`care.arch.face.${Mi.w}`, () => archShape(Mi.w, Mi.h - Mi.frame * 0.2), 0.004);
   put(pivot, face, mat(T.mirror, { rough: 0.05, metal: 0.55 }), [0, 0, -Mi.t / 2 - 0.002], { name: "dresser.mirror.glass" });
-  const glint = mat("#ffffff", { rough: 0.1, glow: 0.25, opacity: 0.3 });
+  const glint = mat(T.glint, { rough: 0.1, glow: 0.25, opacity: 0.3 });
   put(pivot, G.plane(0.05, Mi.h * 0.6), glint, [-Mi.w * 0.22, Mi.h * 0.42, -Mi.t / 2 - 0.0045], { rot: [0, Math.PI, 0.45], name: "dresser.mirror.glint", shadow: false });
   put(pivot, G.plane(0.022, Mi.h * 0.45), glint, [-Mi.w * 0.08, Mi.h * 0.4, -Mi.t / 2 - 0.0045], { rot: [0, Math.PI, 0.45], name: "dresser.mirror.glint", shadow: false });
   const bulb = M.glow(T.bulb, 1.5);
@@ -220,8 +221,8 @@ function props(g: THREE.Group, geo: VanityGeo): void {
   }
   const [dx, dz] = geo.spot("dish");
   put(g, G.lathe("care.dish", [[0, 0], [0.04, 0], [0.055, 0.014], [0.05, 0.016], [0.036, 0.004], [0, 0.004]], 24), brassM, [dx, top, dz], { name: "dresser.dish" });
-  put(g, G.torus(0.014, 0.003, 14), mat("#f6f1e6", { rough: 0.2, metal: 0.4 }), [dx - 0.01, top + 0.007, dz], { rot: [Math.PI / 2, 0, 0], name: "dresser.dish" });
-  put(g, G.sphere(0.006, 10, 8), mat("#f6f1e6", { rough: 0.15, metal: 0.3 }), [dx + 0.018, top + 0.009, dz + 0.01], { name: "dresser.dish" });
+  put(g, G.torus(0.014, 0.003, 14), mat(T.pearl, { rough: 0.2, metal: 0.4 }), [dx - 0.01, top + 0.007, dz], { rot: [Math.PI / 2, 0, 0], name: "dresser.dish" });
+  put(g, G.sphere(0.006, 10, 8), mat(T.pearl, { rough: 0.15, metal: 0.3 }), [dx + 0.018, top + 0.009, dz + 0.01], { name: "dresser.dish" });
 }
 
 function vanity(s: Size): THREE.Group {
@@ -231,7 +232,7 @@ function vanity(s: Size): THREE.Group {
   mirror(g, geo);
   stool(g, geo);
   props(g, geo);
-  put(g, G.ring(0.0, 0.46, 48), mat(T.velvetDeep, { rough: 0.95, opacity: 0.35 }), [0, 0.003, geo.stool + 0.18], { rot: [-Math.PI / 2, 0, 0], scale: [1, 1.1, 1], name: "dresser.rug", shadow: false });
+  put(g, G.circle(VANITY.rug, 48), mat(T.velvetDeep, { rough: 0.95, opacity: 0.35 }), [0, 0.003, geo.stool + 0.16], { rot: [-Math.PI / 2, 0, 0], name: "dresser.rug", shadow: false });
   return g;
 }
 

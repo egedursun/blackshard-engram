@@ -599,6 +599,8 @@ export const TONES = {
     foam: "#fbfdff",
     flower: "#f4b6c8",
     stem: "#7fae8a",
+    glint: "#ffffff",
+    pearl: "#f6f1e6",
   },
   gym: {
     pad: "#3d4656",
