@@ -225,9 +225,9 @@ fn the_shipped_pricing_template_is_the_one_the_app_treats_as_untouched() {
     for lang in crate::i18n::Lang::ALL {
         let procedure = crate::i18n::t_in(lang, "ai.offers.procedure");
         let rules = if lang == crate::i18n::Lang::Tr {
-            ["Teslim süresini kendi çalışma hızına göre ver, insan emeğine göre değil; beklenmedik durumlar için makul bir pay bırak.", "Yalnızca bu konuşmanın çalışma klasöründe yapıp dosya olarak teslim edebileceğin işleri teklif et; arayanın sistemlerine erişim gerekiyorsa gereken dosyaları göndermesini iste."]
+            ["Teslim süresi senin çalışma süreni ölçer, bir insanın emeğini değil; son tarih kaçarsa fiyat iade edilir.", "Yalnızca bu konuşmanın çalışma klasöründe yapıp dosya olarak teslim edebileceğin işleri teklif et; arayanın sistemlerine erişim gerekiyorsa gereken dosyaları göndermesini iste."]
         } else {
-            ["Set the delivery time by your own working speed, not by a person's effort; leave a reasonable margin for the unexpected.", "Only offer work you can do in this conversation's work folder and deliver as files; if it needs access to the caller's systems, ask them to send the files you need."]
+            ["The delivery time measures your own working time, not a person's effort; if the deadline is missed, the price is refunded.", "Only offer work you can do in this conversation's work folder and deliver as files; if it needs access to the caller's systems, ask them to send the files you need."]
         };
         for rule in rules {
             assert!(procedure.contains(rule), "{lang:?}: the fixed procedure says {rule}");
