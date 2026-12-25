@@ -1089,7 +1089,8 @@ mod tests {
         "feel free",
     ];
 
-    const ALLOWED: [(&str, &str); 4] = [
+    const ALLOWED: [(&str, &str); 5] = [
+        ("here item dna_helix tr", "-meli/-malı"),
         ("MemoryWords::System tr", "söyle"),
         ("MemoryWords::System tr", "gerek"),
         ("MemoryWords::System tr", "devam et"),
@@ -1248,6 +1249,37 @@ mod tests {
                     all.push((format!("books {} {p}", b.title.en), leak(tr), leak(en)));
                 }
             }
+        }
+        for (kind, form, (tr, en)) in crate::text::games::PASTIMES {
+            all.push((format!("games {kind} {form:?}"), tr, en));
+        }
+        for (genre, form, (tr, en)) in crate::text::games::RESULTS {
+            all.push((format!("games {genre} {form:?}"), tr, en));
+        }
+        for (genre, (tr, en)) in crate::text::games::GENRES {
+            all.push((format!("games {genre} name"), tr, en));
+        }
+        all.push(("games played".into(), crate::text::games::PLAYED.0, crate::text::games::PLAYED.1));
+        all.push(("games titled".into(), crate::text::games::TITLED.0, crate::text::games::TITLED.1));
+        for g in &crate::games::catalog().genres {
+            all.push((format!("games {} genre", g.id), leak(g.name.tr.clone()), leak(g.name.en.clone())));
+        }
+        for (kind, tr, en) in crate::text::here::DOING {
+            all.push((format!("here doing {kind}"), tr, en));
+        }
+        for (kind, tr, en) in crate::text::here::ITEMS {
+            all.push((format!("here item {kind}"), tr, en));
+        }
+        for r in &crate::text::here::ROOMS {
+            all.push((format!("here room {}", r.id), r.here.0, r.here.1));
+            all.push((format!("here room name {}", r.id), r.name.0, r.name.1));
+        }
+        for w in crate::text::here::ALL {
+            let (tr, en) = crate::text::here::here_words(w);
+            all.push((format!("HereWords::{w:?}"), tr, en));
+        }
+        for (n, (tr, en)) in crate::text::here::DRUNK.iter().enumerate() {
+            all.push((format!("here drunk {n}"), tr, en));
         }
         all
     }

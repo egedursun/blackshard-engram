@@ -208,6 +208,37 @@ pub enum HereWords {
     RobotUnnamed,
 }
 
+pub const ALL: [HereWords; 28] = [
+    HereWords::NextTo,
+    HereWords::Nearest,
+    HereWords::Standing,
+    HereWords::Walking,
+    HereWords::Going,
+    HereWords::Sitting,
+    HereWords::Using,
+    HereWords::Cryo,
+    HereWords::Doing,
+    HereWords::RoomItems,
+    HereWords::NearItems,
+    HereWords::Live,
+    HereWords::Many,
+    HereWords::Hair,
+    HereWords::Beard,
+    HereWords::Wearing,
+    HereWords::NoRobotsRoom,
+    HereWords::NoRobotsCorridor,
+    HereWords::RobotsRoom,
+    HereWords::RobotsCorridor,
+    HereWords::Robot,
+    HereWords::RobotWalking,
+    HereWords::RobotWorking,
+    HereWords::RobotWaiting,
+    HereWords::RobotApproval,
+    HereWords::RobotStanding,
+    HereWords::RobotPlaying,
+    HereWords::RobotUnnamed,
+];
+
 pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
     match words {
         HereWords::NextTo => ("Yanımda: {item}.", "Next to me: {item}."),
