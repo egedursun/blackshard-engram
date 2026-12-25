@@ -832,6 +832,38 @@ pub fn messages(conn: &Connection, conversation_id: i64) -> Sql<Vec<MessageView>
     Ok(all)
 }
 
+pub const QUIET_WAKE: &str = "wake";
+pub const QUIET_ANSWER: &str = "answer";
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct QuietText {
+    pub job_id: Option<String>,
+    pub kind: String,
+    pub text: String,
+    pub created_at: i64,
+}
+
+pub fn keep_quiet(conn: &Connection, world_id: i64, job_id: Option<&str>, kind: &str, text: &str) -> Sql<()> {
+    conn.execute(
+        "INSERT INTO quiet_texts (world_id, job_id, kind, text, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+        params![world_id, job_id, kind, crate::db::pack(text), crate::db::now_ms()],
+    )?;
+    Ok(())
+}
+
+pub fn quiet_texts(conn: &Connection, world_id: i64) -> Sql<Vec<QuietText>> {
+    let mut stmt = conn.prepare("SELECT job_id, kind, text, created_at FROM quiet_texts WHERE world_id = ?1 ORDER BY created_at, id")?;
+    let rows = stmt.query_map([world_id], |r| {
+        Ok(QuietText {
+            job_id: r.get(0)?,
+            kind: r.get(1)?,
+            text: crate::db::unpack(&r.get::<_, Vec<u8>>(2)?),
+            created_at: r.get(3)?,
+        })
+    })?;
+    rows.collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -902,36 +934,4 @@ mod tests {
         let raw: Vec<u8> = conn.query_row("SELECT result FROM activity_log", [], |r| r.get(0)).unwrap();
         assert_ne!(raw, "sonuç".as_bytes(), "results are packed with zstd");
     }
-}
-
-pub const QUIET_WAKE: &str = "wake";
-pub const QUIET_ANSWER: &str = "answer";
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct QuietText {
-    pub job_id: Option<String>,
-    pub kind: String,
-    pub text: String,
-    pub created_at: i64,
-}
-
-pub fn keep_quiet(conn: &Connection, world_id: i64, job_id: Option<&str>, kind: &str, text: &str) -> Sql<()> {
-    conn.execute(
-        "INSERT INTO quiet_texts (world_id, job_id, kind, text, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
-        params![world_id, job_id, kind, crate::db::pack(text), crate::db::now_ms()],
-    )?;
-    Ok(())
-}
-
-pub fn quiet_texts(conn: &Connection, world_id: i64) -> Sql<Vec<QuietText>> {
-    let mut stmt = conn.prepare("SELECT job_id, kind, text, created_at FROM quiet_texts WHERE world_id = ?1 ORDER BY created_at, id")?;
-    let rows = stmt.query_map([world_id], |r| {
-        Ok(QuietText {
-            job_id: r.get(0)?,
-            kind: r.get(1)?,
-            text: crate::db::unpack(&r.get::<_, Vec<u8>>(2)?),
-            created_at: r.get(3)?,
-        })
-    })?;
-    rows.collect()
 }

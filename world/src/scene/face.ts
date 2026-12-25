@@ -27,13 +27,23 @@ function solid(h: THREE.Intersection): boolean {
   return (mat as THREE.Material & { opacity?: number }).opacity === undefined || mat.opacity > FACE_VIEW.opaque;
 }
 
+function occluders(targets: THREE.Object3D[]): THREE.Object3D[] {
+  const out: THREE.Object3D[] = [];
+  for (const t of targets)
+    t.traverse((o) => {
+      if (!(o as THREE.Sprite).isSprite) out.push(o);
+    });
+  return out;
+}
+
 export function eyesHidden(head: THREE.Object3D, eyes: THREE.Object3D[], targets: THREE.Object3D[], ray = new THREE.Raycaster()): boolean {
   const ahead = new THREE.Vector3(0, 0, 1).transformDirection(head.matrixWorld);
+  const solids = occluders(targets);
   ray.far = FACE_VIEW.far;
   for (const e of eyes) {
     const p = new THREE.Vector3().setFromMatrixPosition(e.matrixWorld).addScaledVector(ahead, FACE_VIEW.ahead);
     ray.set(p, ISO);
-    if (ray.intersectObjects(targets, true).some(solid)) return true;
+    if (ray.intersectObjects(solids, false).some(solid)) return true;
   }
   return false;
 }

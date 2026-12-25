@@ -172,6 +172,7 @@ export function Composer() {
   const labels: ComposerLabels = useMemo(
     () => ({
       placeholder: block ? tr(SHORT_BLOCK[block] ?? block) : tr("placeholder"),
+      placeholderNarrow: block ? undefined : tr("placeholderNarrow"),
       label: tr("placeholder"),
       attach: tr("attach"),
       send: tr("send"),

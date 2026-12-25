@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use engram_world_server::app::App;
@@ -125,7 +125,8 @@ pub trait Notifier: Send + Sync {
 pub struct System<R: Runtime>(pub AppHandle<R>);
 
 pub const MAX_WAITING: usize = 8;
-static WAITING: AtomicUsize = AtomicUsize::new(0);
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+static WAITING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 pub fn waits_for_click(waiting: usize) -> bool {
     waiting < MAX_WAITING

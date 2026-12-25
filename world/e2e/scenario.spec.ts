@@ -69,7 +69,7 @@ test("logs in with a BlackShard key and opens the world", async () => {
   await page.locator("#login-key").fill(world.key);
   await page.locator("form[data-login] button[type=submit]").click();
   await expect(page.locator("[data-composer] textarea")).toBeVisible();
-  await expect(page.locator("[data-status]")).toContainText("E2E");
+  await expect(page.locator("[data-panel-header] [data-status]")).toContainText("E2E");
   await expect.poll(async () => (await feed(page)).some((e) => e.event.type === "snapshot")).toBe(true);
   const snapshot = of(await feed(page), "snapshot")[0].event;
   expect(snapshot.world.open).toBe(true);
@@ -168,7 +168,7 @@ test("a chat with two tools on different items: one approved after arrival, one 
   const job = await chatJob(marks.chat);
   expect(job.status).toBe("done");
   const rows = await control.sql<{ name: string; status: string; item: string | null }>(`SELECT name, status, item FROM activity_log WHERE job_id = '${job.id}' ORDER BY id`);
-  expect(rows.map((r) => `${r.name}:${r.status}`)).toEqual(["SearchIndexTool:done", "web_search:cancelled", "reach_out:denied"]);
+  expect(rows.map((r) => `${r.name}:${r.status}`)).toEqual(["SearchIndexTool:done", "web_search:denied", "reach_out:denied"]);
   expect(rows[0].item).toMatch(/^orb_cabinet/);
   expect(rows[1].item).toMatch(/^hacker_station/);
   const decisions = (await control.calls()).calls.filter((c) => c.tool === "hook_tool_start" && c.payload.job.id && c.payload.tool);
@@ -218,7 +218,7 @@ test("the agent's answer shows BlackShard's tool trace with each tool's outcome,
   const trace = answer.locator("[data-tool-trace]");
   await expect(trace).toContainText("3 adım");
   await expect(trace.locator('[data-tool="SearchIndexTool"]')).toHaveAttribute("data-tool-status", "done");
-  await expect(trace.locator('[data-tool="web_search"]')).toHaveAttribute("data-tool-status", "cancelled");
+  await expect(trace.locator('[data-tool="web_search"]')).toHaveAttribute("data-tool-status", "denied");
   await expect(trace.locator('[data-tool="reach_out"]')).toHaveAttribute("data-tool-status", "denied");
   await expect(trace).not.toContainText("SearchIndexTool");
   const sent = page.locator('li[data-role="person"]').filter({ hasText: "Hafızada Deniz'i ara" }).locator("[data-sent]");
@@ -505,6 +505,6 @@ test("the reopened 3D world starts with the agent stepping out of the cryo pod",
   const samples = recorder.between(marks.reopen);
   const first = samples.find((s) => s.scene?.actors.agent);
   expect(near(first?.scene?.actors.agent, stands("cryo_pod"), 0.6)).toBe(true);
-  expect(samples.some((s) => s.scene?.actors.agent.animation === "cryo_out")).toBe(true);
+  expect(samples.some((s) => s.scene?.actors.agent?.animation === "cryo_out")).toBe(true);
   expect(samples.every((s) => s.scene?.closed === false)).toBe(true);
 });

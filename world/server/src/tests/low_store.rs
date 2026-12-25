@@ -52,6 +52,11 @@ fn the_master_key_file_is_made_whole_or_not_at_all_and_kept_private() {
         .map(|e| e.file_name().to_string_lossy().to_string())
         .collect();
     assert_eq!(names, vec![crate::rules::MASTER_FILE.to_string()], "no half-written file is left beside it");
+    assert_eq!(
+        crate::vault::master_from_file(&entries, dir.path(), None).unwrap(),
+        made,
+        "the key read back is the one made"
+    );
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -179,4 +184,21 @@ fn an_event_time_from_the_future_counts_as_now() {
     let past = crate::hooks::event_ms(Some("2020-01-01T00:00:00Z"));
     assert_eq!(past, 1_577_836_800_000);
     assert!(crate::hooks::event_ms(Some("yarın")) >= now);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_daily_backup_reads_through_its_own_connection_and_never_holds_the_world_database() {
+    let w = start_with(rules()).await;
+    let backup = crate::db::daily_backup(&w.app.data_dir.join(crate::rules::DB_FILE));
+    let _ = std::fs::remove_file(&backup);
+    let held = w.app.db();
+    let app = std::sync::Arc::clone(&w.app);
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(app.backup_daily());
+    });
+    let made = rx.recv_timeout(std::time::Duration::from_secs(10));
+    drop(held);
+    assert_eq!(made, Ok(true), "the backup is written while the world's own connection is busy");
+    assert!(backup.exists());
 }
