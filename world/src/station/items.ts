@@ -201,7 +201,7 @@ function hedge(s: Size): THREE.Group {
   return g;
 }
 
-function soft(build: (s: Size) => THREE.Group): (s: Size) => THREE.Group {
+export function soft(build: (s: Size) => THREE.Group): (s: Size) => THREE.Group {
   return (s) => {
     const g = build(s);
     g.traverse((o) => {

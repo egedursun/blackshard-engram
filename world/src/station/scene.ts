@@ -225,6 +225,113 @@ function pavilion(kit: Kit, v: Venue, mats: { rib: THREE.Material; ribDeep: THRE
   kit.box(mats.ribDeep, [x0, z0, x0 + 0.04, z1], 0, Pv.sill);
 }
 
+const PATTERNS: Record<string, string> = { ...T.kafe.details };
+const FRAMES: Record<string, { cell: number; tones: string[]; solid: boolean }> = { ...T.kafe.frames };
+
+function frameTiles(b: Box, spec: { cell: number; tones: string[]; solid: boolean } | undefined, out: { box: Box; color: THREE.Color; lift: number }[], lift: number): void {
+  if (!spec) return;
+  const n = Math.max(2, Math.round((b[2] - b[0]) / spec.cell));
+  const m = Math.max(2, Math.round((b[3] - b[1]) / spec.cell));
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < m; j++) {
+      const ring = Math.min(i, j, n - 1 - i, m - 1 - j);
+      if (!spec.solid && ring >= spec.tones.length) continue;
+      const tone = spec.tones[ring % spec.tones.length];
+      const c: Box = [b[0] + ((b[2] - b[0]) * i) / n, b[1] + ((b[3] - b[1]) * j) / m, b[0] + ((b[2] - b[0]) * (i + 1)) / n, b[1] + ((b[3] - b[1]) * (j + 1)) / m];
+      out.push({ box: c, color: shade(tone, (i + j) % 2 ? 0.03 : -0.02), lift });
+    }
+}
+
+function storefront(kit: Kit, w: StationWall, mats: { facade: THREE.Material; trim: THREE.Material; glass: THREE.Material; sign: THREE.Material }): void {
+  const F = KAFE.front;
+  const full = KAFE.building.full;
+  const top = KAFE.awning.back;
+  const b = w.box;
+  const horizontal = b[2] - b[0] >= b[3] - b[1];
+  const a0 = horizontal ? b[0] : b[1];
+  const a1 = horizontal ? b[2] : b[3];
+  const s0 = horizontal ? b[1] : b[0];
+  const s1 = horizontal ? b[3] : b[2];
+  const span = (p: number, q: number, u0: number, u1: number): Box => (horizontal ? [p, u0, q, u1] : [u0, p, u1, q]);
+  kit.bevel(mats.facade, b, 0, F.sill, 0.015);
+  kit.box(mats.trim, span(a0, a1, s0 - 0.02, s1 + 0.02), F.sill, F.sill + F.cap);
+  const mid = (s0 + s1) / 2;
+  kit.box(mats.glass, span(a0, a1, mid - 0.01, mid + 0.01), F.sill + F.cap, top);
+  const n = Math.max(1, Math.round((a1 - a0) / F.bay));
+  for (let k = 0; k <= n; k++) {
+    const a = Math.min(a1 - F.mullion / 2, Math.max(a0 + F.mullion / 2, a0 + ((a1 - a0) * k) / n));
+    kit.box(mats.trim, span(a - F.mullion / 2, a + F.mullion / 2, s0, s1), F.sill, top);
+  }
+  kit.box(mats.facade, b, top, full);
+  kit.box(mats.trim, span(a0, a1, s0 - 0.02, s1 + 0.02), full - KAFE.building.trim, full);
+  kit.box(mats.trim, span(a0, a1, s0 - 0.02, s1 + 0.02), top - 0.04, top);
+  if (a1 - a0 > 2) kit.box(mats.sign, span(a0 + 0.3, a1 - 0.3, s1, s1 + 0.012), top + 0.08, top + 0.08 + F.sign);
+}
+
+function partition(kit: Kit, w: StationWall, mats: { facade: THREE.Material; trim: THREE.Material }): void {
+  const F = KAFE.front;
+  const b = w.box;
+  kit.bevel(mats.facade, b, 0, F.low, 0.012);
+  kit.bevel(mats.trim, [b[0] - 0.02, b[1] - 0.02, b[2] + 0.02, b[3] + 0.02], F.low, F.low + F.cap, 0.01);
+}
+
+function lintels(kit: Kit, walls: StationWall[], mats: { facade: THREE.Material; trim: THREE.Material }): void {
+  const full = KAFE.building.full;
+  const head = KAFE.awning.back;
+  const fronts = walls.filter((w) => w.kind === "building" && w.height === "cut" && w.side === "bottom").sort((p, q) => p.box[0] - q.box[0]);
+  for (let i = 0; i + 1 < fronts.length; i++) {
+    const p = fronts[i].box;
+    const q = fronts[i + 1].box;
+    if (Math.abs(p[1] - q[1]) > 1e-6 || q[0] - p[2] > KAFE.front.bay * 2) continue;
+    kit.box(mats.facade, [p[2], p[1], q[0], p[3]], head, full);
+    kit.box(mats.trim, [p[2], p[1] - 0.02, q[0], p[3] + 0.02], full - KAFE.building.trim, full);
+    kit.box(mats.trim, [p[2], p[1] - 0.03, q[0], p[3] + 0.03], head - 0.08, head);
+    for (const x of [p[2], q[0]]) kit.box(mats.trim, [x - 0.05, p[1] - 0.03, x + 0.05, p[3] + 0.03], 0, head);
+  }
+}
+
+function awning(kit: Kit, b: Box, stripe: THREE.Material, pale: THREE.Material, trim: THREE.Material): void {
+  const A = KAFE.awning;
+  const n = Math.max(2, Math.round((b[2] - b[0]) / A.stripe));
+  const height = (k: number) => A.back - ((A.back - A.front) * k) / (A.steps - 1);
+  const depth = (b[3] - b[1]) / A.steps;
+  for (let i = 0; i < n; i++) {
+    const x0 = b[0] + ((b[2] - b[0]) * i) / n;
+    const x1 = b[0] + ((b[2] - b[0]) * (i + 1)) / n;
+    const m = i % 2 ? pale : stripe;
+    for (let k = 0; k < A.steps; k++) {
+      const y0 = b[1] + depth * k;
+      kit.box(m, [x0, y0, x1, y0 + depth], height(k), height(k) + A.slab);
+      if (k > 0) kit.box(m, [x0, y0 - 0.02, x1, y0 + 0.02], height(k), height(k - 1) + A.slab);
+    }
+    kit.box(m, [x0, b[3] - 0.03, x1, b[3]], A.front - A.drop, A.front + A.slab);
+  }
+  kit.box(trim, [b[0], b[3] - 0.13, b[2], b[3] - 0.03], A.front - A.beam, A.front);
+  for (const x of [b[0] + 0.03, b[2] - 0.03])
+    for (let k = 0; k < A.steps; k++) kit.box(trim, [x - 0.03, b[1] + depth * k, x + 0.03, b[1] + depth * (k + 1)], height(k) - 0.06, height(k) + A.slab);
+}
+
+function strand(kit: Kit, b: Box, mats: { cord: THREE.Material; bulb: THREE.Material }): void {
+  const L = KAFE.lights;
+  const x = (b[0] + b[2]) / 2;
+  const h0 = KAFE.awning.front - L.low;
+  const h1 = KAFE.pole.h - L.high;
+  const dz = b[3] - b[1];
+  const dh = h1 - h0;
+  const len = Math.hypot(dz, dh);
+  const cord = new THREE.BoxGeometry(L.cord, L.cord, len);
+  cord.rotateX(-Math.atan2(dh, dz));
+  kit.add(mats.cord, cord, x, (h0 + h1) / 2, (b[1] + b[3]) / 2);
+  const n = Math.max(2, Math.floor(len / L.step));
+  for (let i = 1; i < n; i++) {
+    const t = i / n;
+    const z = b[1] + dz * t;
+    const y = h0 + dh * t;
+    kit.box(mats.cord, [x - 0.006, z - 0.006, x + 0.006, z + 0.006], y - L.hang, y);
+    kit.box(mats.bulb, [x - L.bulb / 2, z - L.bulb / 2, x + L.bulb / 2, z + L.bulb / 2], y - L.hang - L.bulb, y - L.hang);
+  }
+}
+
 export function buildStation(options: { reducedMotion?: boolean } = {}): StationScene {
   const still = options.reducedMotion ?? false;
   const group = new THREE.Group();
@@ -256,28 +363,24 @@ export function buildStation(options: { reducedMotion?: boolean } = {}): Station
   const bridgeGlass = farMats.glass;
   const facade = std(T.kafe.facade, 0.8);
   const facadeTrim = std(T.kafe.facadeTrim, 0.6);
+  const glazing = new THREE.MeshPhysicalMaterial({ color: T.glass, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide });
+  const signGlow = glowing(T.kafe.backlight, 1.3);
   for (const w of station.walls) {
     if (w.kind === "far") far(kit, w, farMats);
-    else if (w.kind === "near" || (w.kind === "building" && w.height === "cut")) near(kit, w, nearMats);
-    else if (w.kind === "building") {
+    else if (w.kind === "near") near(kit, w, nearMats);
+    else if (w.kind === "building" && w.height === "cut") {
+      if (w.side === "partition") partition(kit, w, { facade, trim: facadeTrim });
+      else storefront(kit, w, { facade, trim: facadeTrim, glass: glazing, sign: signGlow });
+    } else if (w.kind === "building") {
       kit.box(facade, w.box, 0, KAFE.building.full);
       kit.box(facadeTrim, [w.box[0] - 0.02, w.box[1] - 0.02, w.box[2] + 0.02, w.box[3] + 0.02], KAFE.building.full - KAFE.building.trim, KAFE.building.full);
     }
   }
-  const Aw = KAFE.awning;
+  lintels(kit, station.walls, { facade, trim: facadeTrim });
+  const pale = std(T.kafe.linen, 0.85);
   for (const f of station.features) {
-    if (f.kind !== "awning") continue;
-    const c = (T.kafe as unknown as Record<string, string>)[f.name] ?? T.kafe.awningA;
-    const stripe = std(c, 0.85);
-    const pale = std(T.kafe.linen, 0.85);
-    const n = Math.max(2, Math.round((f.box[2] - f.box[0]) / 0.5));
-    for (let i = 0; i < n; i++) {
-      const x0 = f.box[0] + ((f.box[2] - f.box[0]) * i) / n;
-      const x1 = f.box[0] + ((f.box[2] - f.box[0]) * (i + 1)) / n;
-      kit.box(i % 2 ? pale : stripe, [x0, f.box[1], x1, f.box[3]], Aw.head, Aw.head + 0.05);
-      kit.box(i % 2 ? pale : stripe, [x0, f.box[3] - 0.03, x1, f.box[3]], Aw.head - Aw.drop, Aw.head);
-    }
-    for (const x of [f.box[0] + 0.1, f.box[2] - 0.1]) kit.box(facadeTrim, [x - 0.03, f.box[1], x + 0.03, f.box[3]], Aw.head - 0.06, Aw.head);
+    if (f.kind === "awning") awning(kit, f.box, std((T.kafe as unknown as Record<string, string>)[f.name] ?? T.kafe.awningA, 0.85), pale, facadeTrim);
+    else if (f.kind === "lights") strand(kit, f.box, { cord: std(T.kafe.metal, 0.5), bulb: glowing(T.kafe.candle, 1.8) });
   }
 
   const br = station.airlock.bridge;
@@ -328,6 +431,7 @@ export function buildStation(options: { reducedMotion?: boolean } = {}): Station
   for (const m of kit.meshes("station")) group.add(m);
   const inlay: { box: Box; color: THREE.Color }[] = [];
   for (const d of station.details) {
+    if (d.name in PATTERNS) continue;
     const n = Math.max(2, Math.round((d.box[2] - d.box[0]) / S.plaza.cell));
     const m = Math.max(2, Math.round((d.box[3] - d.box[1]) / S.plaza.cell));
     for (let i = 0; i < n; i++)
@@ -340,7 +444,7 @@ export function buildStation(options: { reducedMotion?: boolean } = {}): Station
   }
   const patterned: { box: Box; color: THREE.Color; lift: number }[] = [];
   for (const d of station.details) {
-    const c = T.kafe.details[d.name as keyof typeof T.kafe.details];
+    const c = PATTERNS[d.name];
     if (!c) continue;
     const along = d.box[2] - d.box[0] >= d.box[3] - d.box[1];
     const len = along ? d.box[2] - d.box[0] : d.box[3] - d.box[1];
@@ -353,6 +457,7 @@ export function buildStation(options: { reducedMotion?: boolean } = {}): Station
     }
   }
   for (const f of station.features) {
+    if (f.kind === "frame") frameTiles(f.box, FRAMES[f.name], patterned, S.plaza.inlay * 3);
     if (f.kind !== "floor") continue;
     const c = T.kafe.floor[f.name as keyof typeof T.kafe.floor] ?? T.kafe.floor.kafe;
     for (const t of tiles([f.box], 0.6)) patterned.push({ box: t.box, color: shade(c, (t.i + t.j) % 2 ? 0.03 : -0.02), lift: S.plaza.inlay });

@@ -423,6 +423,15 @@
    ]
   },
   {
+   "name": "kafe halisi",
+   "box": [
+    -2.65,
+    -37.453,
+    6.75,
+    -31.653
+   ]
+  },
+  {
    "name": "sokak oluğu",
    "box": [
     -3.35,
@@ -432,12 +441,183 @@
    ]
   },
   {
-   "name": "havuz bordürü",
+   "name": "sokak deseni",
    "box": [
+    0.15,
+    -27.703,
+    0.75,
+    -25.653
+   ]
+  },
+  {
+   "name": "sokak deseni",
+   "box": [
+    0.15,
+    -25.353,
+    0.75,
+    -23.303
+   ]
+  },
+  {
+   "name": "sokak deseni",
+   "box": [
+    3.15,
+    -27.703,
+    3.75,
+    -25.653
+   ]
+  },
+  {
+   "name": "sokak deseni",
+   "box": [
+    3.15,
+    -25.353,
+    3.75,
+    -23.303
+   ]
+  },
+  {
+   "name": "sokak deseni",
+   "box": [
+    7.42,
+    -27.703,
+    8.02,
+    -25.653
+   ]
+  },
+  {
+   "name": "sokak deseni",
+   "box": [
+    7.42,
+    -25.353,
+    8.02,
+    -23.303
+   ]
+  },
+  {
+   "name": "sokak deseni",
+   "box": [
+    11.85,
+    -27.703,
+    12.45,
+    -25.653
+   ]
+  },
+  {
+   "name": "sokak deseni",
+   "box": [
+    11.85,
+    -25.353,
+    12.45,
+    -23.303
+   ]
+  },
+  {
+   "name": "sokak deseni",
+   "box": [
+    14.85,
+    -27.703,
+    15.45,
+    -25.653
+   ]
+  },
+  {
+   "name": "sokak deseni",
+   "box": [
+    14.85,
+    -25.353,
+    15.45,
+    -23.303
+   ]
+  },
+  {
+   "name": "sokak deseni",
+   "box": [
+    19.27,
+    -27.703,
+    19.87,
+    -25.653
+   ]
+  },
+  {
+   "name": "sokak deseni",
+   "box": [
+    19.27,
+    -25.353,
+    19.87,
+    -23.303
+   ]
+  },
+  {
+   "name": "sokak deseni",
+   "box": [
+    23.35,
+    -27.703,
+    23.95,
+    -25.653
+   ]
+  },
+  {
+   "name": "sokak deseni",
+   "box": [
+    23.35,
+    -25.353,
+    23.95,
+    -23.303
+   ]
+  },
+  {
+   "name": "sokak deseni",
+   "box": [
+    26.35,
+    -27.703,
+    26.95,
+    -25.653
+   ]
+  },
+  {
+   "name": "sokak deseni",
+   "box": [
+    26.35,
+    -25.353,
+    26.95,
+    -23.303
+   ]
+  },
+  {
+   "name": "meydan ekseni",
+   "box": [
+    1.95,
+    -16.303,
     8.75,
-    -19.753,
+    -15.403
+   ]
+  },
+  {
+   "name": "meydan ekseni",
+   "box": [
     18.55,
-    -11.953
+    -16.303,
+    25.35,
+    -15.403
+   ]
+  },
+  {
+   "name": "meydan ekseni",
+   "box": [
+    12.97,
+    -11.953,
+    13.87,
+    -8.453
+   ]
+  },
+  {
+   "name": "meydan ekseni",
+   "box": [
+    12.97,
+    -22.353,
+    13.87,
+    -19.753
    ]
   },
   {
@@ -447,15 +627,6 @@
     -23.153,
     19.95,
     -22.353
-   ]
-  },
-  {
-   "name": "giris deseni",
-   "box": [
-    8.75,
-    -11.653,
-    18.35,
-    -11.053
    ]
   },
   {
@@ -524,6 +695,126 @@
  ],
  "features": [
   {
+   "kind": "lights",
+   "name": "isik zinciri",
+   "box": [
+    0.43,
+    -28.263,
+    0.47,
+    -22.853
+   ]
+  },
+  {
+   "kind": "lights",
+   "name": "isik zinciri",
+   "box": [
+    3.43,
+    -28.263,
+    3.47,
+    -22.853
+   ]
+  },
+  {
+   "kind": "lights",
+   "name": "isik zinciri",
+   "box": [
+    7.7,
+    -28.263,
+    7.74,
+    -22.853
+   ]
+  },
+  {
+   "kind": "lights",
+   "name": "isik zinciri",
+   "box": [
+    19.55,
+    -28.263,
+    19.59,
+    -22.853
+   ]
+  },
+  {
+   "kind": "lights",
+   "name": "isik zinciri",
+   "box": [
+    23.63,
+    -28.263,
+    23.67,
+    -22.853
+   ]
+  },
+  {
+   "kind": "lights",
+   "name": "isik zinciri",
+   "box": [
+    26.63,
+    -28.263,
+    26.67,
+    -22.853
+   ]
+  },
+  {
+   "kind": "frame",
+   "name": "havuz halkasi",
+   "box": [
+    8.75,
+    -19.753,
+    18.55,
+    -11.953
+   ]
+  },
+  {
+   "kind": "frame",
+   "name": "meydan çerçevesi",
+   "box": [
+    -3.2,
+    -22.353,
+    30.54,
+    -8.453
+   ]
+  },
+  {
+   "kind": "frame",
+   "name": "meydan rozeti",
+   "box": [
+    7.85,
+    -20.653,
+    9.65,
+    -18.853
+   ]
+  },
+  {
+   "kind": "frame",
+   "name": "meydan rozeti",
+   "box": [
+    17.65,
+    -20.653,
+    19.45,
+    -18.853
+   ]
+  },
+  {
+   "kind": "frame",
+   "name": "meydan rozeti",
+   "box": [
+    7.85,
+    -12.853,
+    9.65,
+    -11.053
+   ]
+  },
+  {
+   "kind": "frame",
+   "name": "meydan rozeti",
+   "box": [
+    17.65,
+    -12.853,
+    19.45,
+    -11.053
+   ]
+  },
+  {
    "kind": "floor",
    "name": "kafe",
    "box": [
@@ -580,7 +871,7 @@
     -3.2,
     -30.553,
     7.65,
-    -29.253
+    -28.153
    ]
   },
   {
@@ -590,7 +881,7 @@
     7.8,
     -30.553,
     19.5,
-    -29.253
+    -28.153
    ]
   },
   {
@@ -600,7 +891,7 @@
     19.65,
     -30.553,
     30.54,
-    -29.253
+    -28.153
    ]
   }
  ],
@@ -4496,12 +4787,22 @@
    "face": "south"
   },
   {
+   "name": "kafe duvar rafi",
+   "box": [
+    -3.2,
+    -37.953,
+    -2.9,
+    -33.153
+   ],
+   "face": "east"
+  },
+  {
    "name": "teras saksisi",
    "box": [
     6.65,
     -30.253,
     8.65,
-    -28.053
+    -28.553
    ],
    "face": "south"
   },
@@ -4511,7 +4812,7 @@
     18.95,
     -30.253,
     20.75,
-    -28.053
+    -28.553
    ],
    "face": "south"
   },
@@ -4546,202 +4847,442 @@
    "face": "south"
   },
   {
-   "name": "sokak babasi",
+   "name": "tente diregi",
    "box": [
-    -2.28,
-    -27.703,
-    -2.02,
-    -27.443
+    -3.17,
+    -28.333,
+    -3.03,
+    -28.193
    ],
    "face": "south"
   },
   {
-   "name": "sokak babasi",
+   "name": "tente diregi",
    "box": [
-    -2.28,
-    -23.563,
-    -2.02,
-    -23.303
+    0.38,
+    -28.333,
+    0.52,
+    -28.193
+   ],
+   "face": "south"
+  },
+  {
+   "name": "tente diregi",
+   "box": [
+    3.38,
+    -28.333,
+    3.52,
+    -28.193
+   ],
+   "face": "south"
+  },
+  {
+   "name": "tente diregi",
+   "box": [
+    7.65,
+    -28.333,
+    7.79,
+    -28.193
+   ],
+   "face": "south"
+  },
+  {
+   "name": "tente diregi",
+   "box": [
+    12.08,
+    -28.333,
+    12.22,
+    -28.193
+   ],
+   "face": "south"
+  },
+  {
+   "name": "tente diregi",
+   "box": [
+    15.08,
+    -28.333,
+    15.22,
+    -28.193
+   ],
+   "face": "south"
+  },
+  {
+   "name": "tente diregi",
+   "box": [
+    19.5,
+    -28.333,
+    19.64,
+    -28.193
+   ],
+   "face": "south"
+  },
+  {
+   "name": "tente diregi",
+   "box": [
+    23.58,
+    -28.333,
+    23.72,
+    -28.193
+   ],
+   "face": "south"
+  },
+  {
+   "name": "tente diregi",
+   "box": [
+    26.58,
+    -28.333,
+    26.72,
+    -28.193
+   ],
+   "face": "south"
+  },
+  {
+   "name": "tente diregi",
+   "box": [
+    30.38,
+    -28.333,
+    30.52,
+    -28.193
+   ],
+   "face": "south"
+  },
+  {
+   "name": "teras isiticisi",
+   "box": [
+    3.65,
+    -16.453,
+    4.05,
+    -16.053
+   ],
+   "face": "south"
+  },
+  {
+   "name": "teras isiticisi",
+   "box": [
+    23.35,
+    -16.453,
+    23.75,
+    -16.053
+   ],
+   "face": "south"
+  },
+  {
+   "name": "teras isiticisi",
+   "box": [
+    9.3,
+    -17.253,
+    9.7,
+    -16.853
+   ],
+   "face": "south"
+  },
+  {
+   "name": "teras isiticisi",
+   "box": [
+    17.1,
+    -17.253,
+    17.5,
+    -16.853
+   ],
+   "face": "south"
+  },
+  {
+   "name": "bayrak diregi",
+   "box": [
+    0.3,
+    -23.003,
+    0.6,
+    -22.703
    ],
    "face": "north"
   },
   {
-   "name": "sokak babasi",
+   "name": "bayrak diregi",
    "box": [
-    0.72,
-    -27.703,
-    0.98,
-    -27.443
-   ],
-   "face": "south"
-  },
-  {
-   "name": "sokak babasi",
-   "box": [
-    0.72,
-    -23.563,
-    0.98,
-    -23.303
+    3.3,
+    -23.003,
+    3.6,
+    -22.703
    ],
    "face": "north"
   },
   {
-   "name": "sokak babasi",
+   "name": "bayrak diregi",
    "box": [
-    3.72,
-    -27.703,
-    3.98,
-    -27.443
-   ],
-   "face": "south"
-  },
-  {
-   "name": "sokak babasi",
-   "box": [
-    3.72,
-    -23.563,
-    3.98,
-    -23.303
+    7.57,
+    -23.003,
+    7.87,
+    -22.703
    ],
    "face": "north"
   },
   {
-   "name": "sokak babasi",
+   "name": "bayrak diregi",
    "box": [
-    6.72,
-    -27.703,
-    6.98,
-    -27.443
-   ],
-   "face": "south"
-  },
-  {
-   "name": "sokak babasi",
-   "box": [
-    6.72,
-    -23.563,
-    6.98,
-    -23.303
+    19.42,
+    -23.003,
+    19.72,
+    -22.703
    ],
    "face": "north"
   },
   {
-   "name": "sokak babasi",
+   "name": "bayrak diregi",
    "box": [
-    9.72,
-    -27.703,
-    9.98,
-    -27.443
-   ],
-   "face": "south"
-  },
-  {
-   "name": "sokak babasi",
-   "box": [
-    9.72,
-    -23.563,
-    9.98,
-    -23.303
+    23.5,
+    -23.003,
+    23.8,
+    -22.703
    ],
    "face": "north"
   },
   {
-   "name": "sokak babasi",
+   "name": "bayrak diregi",
    "box": [
-    15.72,
-    -27.703,
-    15.98,
-    -27.443
-   ],
-   "face": "south"
-  },
-  {
-   "name": "sokak babasi",
-   "box": [
-    15.72,
-    -23.563,
-    15.98,
-    -23.303
+    26.5,
+    -23.003,
+    26.8,
+    -22.703
    ],
    "face": "north"
   },
   {
-   "name": "sokak babasi",
+   "name": "sokak saksisi",
    "box": [
-    18.72,
-    -27.703,
-    18.98,
-    -27.443
-   ],
-   "face": "south"
-  },
-  {
-   "name": "sokak babasi",
-   "box": [
-    18.72,
-    -23.563,
-    18.98,
-    -23.303
+    -3.05,
+    -23.003,
+    0.1,
+    -22.503
    ],
    "face": "north"
   },
   {
-   "name": "sokak babasi",
+   "name": "sokak saksisi",
    "box": [
-    21.72,
-    -27.703,
-    21.98,
-    -27.443
-   ],
-   "face": "south"
-  },
-  {
-   "name": "sokak babasi",
-   "box": [
-    21.72,
-    -23.563,
-    21.98,
-    -23.303
+    3.8,
+    -23.003,
+    7.3,
+    -22.503
    ],
    "face": "north"
   },
   {
-   "name": "sokak babasi",
+   "name": "sokak saksisi",
    "box": [
-    24.72,
-    -27.703,
-    24.98,
-    -27.443
-   ],
-   "face": "south"
-  },
-  {
-   "name": "sokak babasi",
-   "box": [
-    24.72,
-    -23.563,
-    24.98,
-    -23.303
+    20,
+    -23.003,
+    23.3,
+    -22.503
    ],
    "face": "north"
   },
   {
-   "name": "sokak babasi",
+   "name": "sokak saksisi",
    "box": [
-    27.72,
-    -27.703,
-    27.98,
-    -27.443
+    27,
+    -23.003,
+    30.35,
+    -22.503
+   ],
+   "face": "north"
+  },
+  {
+   "name": "sokak banki",
+   "box": [
+    0.8,
+    -23.003,
+    3.1,
+    -22.453
+   ],
+   "face": "north"
+  },
+  {
+   "name": "sokak banki",
+   "box": [
+    24,
+    -23.003,
+    26.3,
+    -22.453
+   ],
+   "face": "north"
+  },
+  {
+   "name": "bisiklet parki",
+   "box": [
+    -1.15,
+    -22.153,
+    1.65,
+    -21.453
+   ],
+   "face": "north"
+  },
+  {
+   "name": "bisiklet parki",
+   "box": [
+    25.65,
+    -22.153,
+    28.45,
+    -21.453
+   ],
+   "face": "north"
+  },
+  {
+   "name": "cicek arabasi",
+   "box": [
+    10.25,
+    -21.653,
+    11.95,
+    -20.753
    ],
    "face": "south"
   },
   {
-   "name": "sokak babasi",
+   "name": "cicek arabasi",
    "box": [
-    27.72,
-    -23.563,
-    27.98,
-    -23.303
+    15.35,
+    -21.653,
+    17.05,
+    -20.753
+   ],
+   "face": "south"
+  },
+  {
+   "name": "ayakli menu",
+   "box": [
+    12.05,
+    -21.453,
+    12.45,
+    -21.053
+   ],
+   "face": "south"
+  },
+  {
+   "name": "ayakli menu",
+   "box": [
+    14.85,
+    -21.453,
+    15.25,
+    -21.053
+   ],
+   "face": "south"
+  },
+  {
+   "name": "kup heykeli",
+   "box": [
+    6.35,
+    -16.553,
+    7.95,
+    -14.953
+   ],
+   "face": "east"
+  },
+  {
+   "name": "kup heykeli",
+   "box": [
+    19.35,
+    -16.553,
+    20.95,
+    -14.953
+   ],
+   "face": "west"
+  },
+  {
+   "name": "kup saksi",
+   "box": [
+    9.25,
+    -19.253,
+    10.25,
+    -18.253
+   ],
+   "face": "south"
+  },
+  {
+   "name": "kup saksi",
+   "box": [
+    17.05,
+    -19.253,
+    18.05,
+    -18.253
+   ],
+   "face": "south"
+  },
+  {
+   "name": "kup saksi",
+   "box": [
+    9.25,
+    -13.453,
+    10.25,
+    -12.453
+   ],
+   "face": "south"
+  },
+  {
+   "name": "kup saksi",
+   "box": [
+    17.05,
+    -13.453,
+    18.05,
+    -12.453
+   ],
+   "face": "south"
+  },
+  {
+   "name": "meydan saksi sirasi",
+   "box": [
+    -3.05,
+    -9.003,
+    1.55,
+    -8.503
+   ],
+   "face": "north"
+  },
+  {
+   "name": "meydan saksi sirasi",
+   "box": [
+    1.75,
+    -9.003,
+    6.35,
+    -8.503
+   ],
+   "face": "north"
+  },
+  {
+   "name": "meydan saksi sirasi",
+   "box": [
+    6.55,
+    -9.003,
+    11.55,
+    -8.503
+   ],
+   "face": "north"
+  },
+  {
+   "name": "meydan saksi sirasi",
+   "box": [
+    15.25,
+    -9.003,
+    20.25,
+    -8.503
+   ],
+   "face": "north"
+  },
+  {
+   "name": "meydan saksi sirasi",
+   "box": [
+    20.45,
+    -9.003,
+    25.05,
+    -8.503
+   ],
+   "face": "north"
+  },
+  {
+   "name": "meydan saksi sirasi",
+   "box": [
+    25.25,
+    -9.003,
+    30.35,
+    -8.503
    ],
    "face": "north"
   },
@@ -4832,6 +5373,26 @@
     -16.353,
     23.15,
     -15.853
+   ],
+   "face": "north"
+  },
+  {
+   "name": "meydan banki",
+   "box": [
+    10.35,
+    -11.253,
+    11.95,
+    -10.753
+   ],
+   "face": "north"
+  },
+  {
+   "name": "meydan banki",
+   "box": [
+    15.35,
+    -11.253,
+    16.95,
+    -10.753
    ],
    "face": "north"
   },
@@ -4979,9 +5540,9 @@
    "name": "istasyon lambasi",
    "box": [
     0.45,
-    -22.353,
+    -9.953,
     1.05,
-    -21.753
+    -9.353
    ],
    "face": "south"
   },
@@ -4989,41 +5550,21 @@
    "name": "istasyon lambasi",
    "box": [
     25.85,
-    -22.353,
+    -9.953,
     26.45,
-    -21.753
-   ],
-   "face": "south"
-  },
-  {
-   "name": "istasyon lambasi",
-   "box": [
-    0.45,
-    -9.753,
-    1.05,
-    -9.153
-   ],
-   "face": "south"
-  },
-  {
-   "name": "istasyon lambasi",
-   "box": [
-    25.85,
-    -9.753,
-    26.45,
-    -9.153
+    -9.353
    ],
    "face": "south"
   },
   {
    "name": "sarap dolabi",
    "box": [
-    18.25,
-    -38.653,
-    19.25,
-    -37.253
+    17.85,
+    -39.503,
+    19.3,
+    -38.703
    ],
-   "face": "west"
+   "face": "south"
   },
   {
    "name": "havlu dolabi",

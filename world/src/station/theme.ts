@@ -83,7 +83,12 @@ export const STATION_TONES = {
     facade: "#f3ede4",
     facadeTrim: "#6e4630",
     floor: { kafe: "#d9c3a5", restoran: "#c9b08e", bar: "#5a4032", mutfak: "#cfd5dc", wc: "#e7ebef" },
-    details: { "sokak oluğu": "#8f877a", "sokak bordürü": "#a99e8d", "kapi paspasi": "#5a4a3a", "bar halisi": "#7a2f3a", "havuz bordürü": "#cfc4b0", "meydan girisi": "#b9ad98", "giris deseni": "#b9ad98" },
+    frames: {
+      "havuz halkasi": { cell: 0.45, tones: ["#7c7468", "#f2ebdd", "#b9ab92", "#f2ebdd", "#c9bca5", "#f2ebdd"], solid: true },
+      "meydan çerçevesi": { cell: 0.45, tones: ["#a99e8d"], solid: false },
+      "meydan rozeti": { cell: 0.3, tones: ["#7c7468", "#f0a24a", "#efe8da", "#2f6f8f"], solid: true },
+    },
+    details: { "sokak oluğu": "#8f877a", "sokak bordürü": "#a99e8d", "kapi paspasi": "#5a4a3a", "bar halisi": "#7a2f3a", "kafe halisi": "#b98d62", "sokak deseni": "#9c8e78", "meydan girisi": "#b9ad98", "meydan ekseni": "#9f927e" },
   },
   venues: { kafe: "#f0a24a", park: "#5fc46f", kamp: "#ef7a3a", plaj: "#3fc3e0" } as Record<string, string>,
 };

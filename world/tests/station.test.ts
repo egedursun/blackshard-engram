@@ -5,9 +5,8 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { buildStation } from "../scripts/station.mjs";
 import type { Box } from "../src/house";
-import { stationObstacles } from "../src/items/catalog";
+import { decorSpec, itemSpec, stationObstacles } from "../src/items/catalog";
 import { station } from "../src/station/layout";
-import { DECOR } from "../src/station/items";
 import { STATION_LIMITS } from "../src/station/rules";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -74,13 +73,15 @@ describe("the station plan", () => {
   });
 
   it("builds every station model from boxes, with nothing round", () => {
-    for (const [name, spec] of Object.entries(DECOR)) {
-      const g = spec.build({ w: 2.4, d: 1.2, glass: false, variant: 1 });
-      g.traverse((o) => {
-        const m = o as THREE.Mesh;
-        if (m.isMesh) expect(ROUND.has(m.geometry.type), `${name}: ${m.name} is a ${m.geometry.type}`).toBe(false);
-      });
-    }
+    const specs = [...new Set(stationObstacles().map((o) => o.name))].map((n) => [n, decorSpec(n)] as const).concat([...new Set(station.items.map((i) => i.item))].map((n) => [n, itemSpec(n)] as const));
+    for (const [name, spec] of specs)
+      for (let variant = 0; variant < Math.max(1, spec.variants ?? 1); variant++) {
+        const g = spec.build({ w: 2.4, d: 1.2, glass: false, variant });
+        g.traverse((o) => {
+          const m = o as THREE.Mesh;
+          if (m.isMesh) expect(ROUND.has(m.geometry.type), `${name}: ${m.name} is a ${m.geometry.type}`).toBe(false);
+        });
+      }
     const scene = readFileSync(join(root, "src/station/scene.ts"), "utf8");
     for (const kind of [...ROUND, "CatmullRomCurve3", "absarc", "Math.cos"]) expect(scene.includes(kind), kind).toBe(false);
   });

@@ -15,6 +15,7 @@ export function kafe(v, at) {
     out.items.push({ id: `${kind}_${n[kind]}`, item: kind, room: v.id, name, box: bb, stand: stand.map((x) => Math.round(x * 1000) / 1000), look: [cx, cy].map((x) => Math.round(x * 1000) / 1000), pose: stand.map((x) => Math.round(x * 1000) / 1000), pose_look: [cx, cy].map((x) => Math.round(x * 1000) / 1000) });
   };
   const detail = (name, b) => out.details.push({ name, box: at(b) });
+  const frame = (name, b) => out.features.push({ kind: "frame", name, box: at(b) });
 
   wall([0.3, 0.3, 34.34, 0.45], "full", "top");
   wall([0.3, 0.45, 0.45, 12.3], "full", "left");
@@ -59,6 +60,8 @@ export function kafe(v, at) {
   deco("bar bitkisi", [23.6, 10.8, 24.6, 11.9], "south");
   deco("bar bitkisi", [23.6, 8.8, 24.4, 9.6], "south");
   deco("kafe bitkisi", [10.0, 4.6, 11.0, 5.6], "south");
+  deco("kafe duvar rafi", [0.45, 4.9, 0.75, 9.7], "east");
+  detail("kafe halisi", [1.0, 5.4, 10.4, 11.2]);
 
   for (const x of [2.4, 8.4]) item("teras masasi", "teras masası", [x - 0.8, 12.9, x + 0.8, 14.5], "south", 0.15);
   for (const x of [13.6, 21.0]) item("teras masasi", "teras masası", [x - 0.8, 12.9, x + 0.8, 14.5], "south", 0.15);
@@ -67,20 +70,78 @@ export function kafe(v, at) {
     [10.3, 12.3],
     [22.6, 24.4],
   ])
-    deco("teras saksisi", [a, 12.6, b, 14.8], "south");
+    deco("teras saksisi", [a, 12.6, b, 14.3], "south");
   deco("menu panosu", [6.9, 12.5, 7.5, 12.9], "south");
   deco("menu panosu", [18.6, 12.5, 19.2, 12.9], "south");
   deco("menu panosu", [30.1, 12.5, 30.7, 12.9], "south");
+  const posts = [0.55, 4.1, 7.1, 11.37, 15.8, 18.8, 23.22, 27.3, 30.3, 34.1];
+  for (const x of posts) deco("tente diregi", [x - 0.07, 14.52, x + 0.07, 14.66], "south");
+  for (const [x, y] of [
+    [7.5, 26.6],
+    [27.2, 26.6],
+    [13.15, 25.8],
+    [20.95, 25.8],
+  ])
+    deco("teras isiticisi", [x - 0.2, y - 0.2, x + 0.2, y + 0.2], "south");
 
   detail("sokak oluğu", [0.3, 17.2, 34.34, 17.5]);
-  for (let x = 1.5; x < 34; x += 3.0) {
-    if (Math.abs(x - 17.07) < 1.8) continue;
-    deco("sokak babasi", [x - 0.13, 15.15, x + 0.13, 15.41], "south");
-    deco("sokak babasi", [x - 0.13, 19.29, x + 0.13, 19.55], "north");
+  for (const x of posts.filter((p) => p > 1 && p < 34)) {
+    detail("sokak deseni", [x - 0.3, 15.15, x + 0.3, 17.2]);
+    detail("sokak deseni", [x - 0.3, 17.5, x + 0.3, 19.55]);
   }
+  const poles = [4.1, 7.1, 11.37, 23.22, 27.3, 30.3];
+  for (const x of poles) {
+    deco("bayrak diregi", [x - 0.15, 19.85, x + 0.15, 20.15], "north");
+    feature("lights", "isik zinciri", [x - 0.02, 14.59, x + 0.02, 20.0]);
+  }
+  for (const [a, b] of [
+    [0.6, 3.75],
+    [7.45, 10.95],
+    [23.65, 26.95],
+    [30.65, 34.0],
+  ])
+    deco("sokak saksisi", [a, 19.85, b, 20.35], "north");
+  deco("sokak banki", [4.45, 19.85, 6.75, 20.4], "north");
+  deco("sokak banki", [27.65, 19.85, 29.95, 20.4], "north");
+  deco("bisiklet parki", [2.5, 20.7, 5.3, 21.4], "north");
+  deco("bisiklet parki", [29.3, 20.7, 32.1, 21.4], "north");
+  deco("cicek arabasi", [13.9, 21.2, 15.6, 22.1], "south");
+  deco("cicek arabasi", [19.0, 21.2, 20.7, 22.1], "south");
+  deco("ayakli menu", [15.7, 21.4, 16.1, 21.8], "south");
+  deco("ayakli menu", [18.5, 21.4, 18.9, 21.8], "south");
+  deco("kup heykeli", [10.0, 26.3, 11.6, 27.9], "east");
+  deco("kup heykeli", [23.0, 26.3, 24.6, 27.9], "west");
+  for (const [x, y] of [
+    [13.4, 24.1],
+    [21.2, 24.1],
+    [13.4, 29.9],
+    [21.2, 29.9],
+  ])
+    deco("kup saksi", [x - 0.5, y - 0.5, x + 0.5, y + 0.5], "south");
+  for (const [a, b] of [
+    [0.6, 5.2],
+    [5.4, 10.0],
+    [10.2, 15.2],
+    [18.9, 23.9],
+    [24.1, 28.7],
+    [28.9, 34.0],
+  ])
+    deco("meydan saksi sirasi", [a, 33.85, b, 34.35], "north");
 
   deco("kare havuz", [15.0, 24.7, 19.6, 29.3], "south");
-  detail("havuz bordürü", [12.4, 23.1, 22.2, 30.9]);
+  frame("havuz halkasi", [12.4, 23.1, 22.2, 30.9]);
+  detail("meydan ekseni", [5.6, 26.55, 12.4, 27.45]);
+  detail("meydan ekseni", [22.2, 26.55, 29.0, 27.45]);
+  detail("meydan ekseni", [16.62, 30.9, 17.52, 34.4]);
+  detail("meydan ekseni", [16.62, 20.5, 17.52, 23.1]);
+  frame("meydan çerçevesi", [0.45, 20.5, 34.19, 34.4]);
+  for (const [x, y] of [
+    [12.4, 23.1],
+    [22.2, 23.1],
+    [12.4, 30.9],
+    [22.2, 30.9],
+  ])
+    frame("meydan rozeti", [x - 0.9, y - 0.9, x + 0.9, y + 0.9]);
   for (const [x, y] of [
     [8.6, 23.4],
     [26.0, 23.4],
@@ -92,19 +153,18 @@ export function kafe(v, at) {
   deco("meydan banki", [20.7, 26.2, 21.2, 27.8], "west");
   deco("meydan banki", [7.8, 26.5, 9.4, 27.0], "north");
   deco("meydan banki", [25.2, 26.5, 26.8, 27.0], "north");
+  deco("meydan banki", [14.0, 31.6, 15.6, 32.1], "north");
+  deco("meydan banki", [19.0, 31.6, 20.6, 32.1], "north");
   for (const x of [1.6, 33.0]) for (const y of [21.2, 25.0, 28.8, 32.6]) deco("istasyon agac saksisi", [x - 0.55, y - 0.55, x + 0.55, y + 0.55], "south");
   for (const x of [13.0, 21.2]) for (const y of [21.0, 33.2]) deco("istasyon agac saksisi", [x - 0.55, y - 0.55, x + 0.55, y + 0.55], "south");
   deco("cicek kulubesi", [3.0, 26.0, 5.6, 28.0], "east");
   deco("gazete kulubesi", [29.0, 26.0, 31.6, 28.0], "west");
   for (const [x, y] of [
-    [4.4, 20.8],
-    [29.8, 20.8],
-    [4.4, 33.4],
-    [29.8, 33.4],
+    [4.4, 33.2],
+    [29.8, 33.2],
   ])
     deco("istasyon lambasi", [x - 0.3, y - 0.3, x + 0.3, y + 0.3], "south");
   detail("meydan girisi", [10.8, 19.7, 23.6, 20.5]);
-  detail("giris deseni", [12.4, 31.2, 22.0, 31.8]);
   detail("sokak bordürü", [0.3, 14.95, 34.34, 15.15]);
   detail("sokak bordürü", [0.3, 19.55, 34.34, 19.75]);
   for (const [a, b] of [
@@ -115,7 +175,7 @@ export function kafe(v, at) {
     detail("kapi paspasi", [a, 11.6, b, 13.0]);
   detail("bar halisi", [24.6, 6.0, 31.4, 7.4]);
   detail("bar halisi", [24.8, 10.2, 27.6, 11.4]);
-  deco("sarap dolabi", [21.9, 4.2, 22.9, 5.6], "west");
+  deco("sarap dolabi", [21.5, 3.35, 22.95, 4.15], "south");
   deco("havlu dolabi", [33.6, 1.6, 34.1, 2.8], "west");
   deco("bar bitkisi", [32.6, 3.5, 33.6, 4.5], "south");
   for (const [x, y] of [
@@ -130,8 +190,8 @@ export function kafe(v, at) {
   feature("floor", "bar", [23.3, 3.3, 34.19, 12.15]);
   feature("floor", "mutfak", [0.45, 0.45, 30.4, 3.15]);
   feature("floor", "wc", [30.55, 0.45, 34.19, 3.15]);
-  feature("awning", "awningA", [0.45, 12.3, 11.3, 13.6]);
-  feature("awning", "awningB", [11.45, 12.3, 23.15, 13.6]);
-  feature("awning", "awningC", [23.3, 12.3, 34.19, 13.6]);
+  feature("awning", "awningA", [0.45, 12.3, 11.3, 14.7]);
+  feature("awning", "awningB", [11.45, 12.3, 23.15, 14.7]);
+  feature("awning", "awningC", [23.3, 12.3, 34.19, 14.7]);
   return out;
 }
