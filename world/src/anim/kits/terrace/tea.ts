@@ -7,7 +7,7 @@ import type { Aim, Grip, Hold } from "../../face";
 import { bow } from "../salon/common";
 import type { FxState, Kit, Live } from "../types";
 import { fadeHeld, lookTo, reachTo, seg, smooth, stand } from "../private/util";
-import { holdAt, hump, mix3 } from "./common";
+import { holdAt, hump, liftFoot, mix3 } from "./common";
 import { DRINKING, baseOn, carrySaucer, carrying, drinkEnter, drinkExit, drinkFrame, drinkPhases, restPalms, vesselHold, type DrinkGeo, type DrinkSpec } from "./drink";
 
 const S = TERRACE_ITEMS.samovar;
@@ -69,13 +69,7 @@ function potHold(tip: Vec3 | null, origin: Vec3 | null, tilt: number): Hold {
 }
 
 function stepIn(g: DrinkGeo, t: number, d: number, k: number): Frame {
-  const f = stand({ x: g.s.pose.x + Math.sin(g.s.poseLook) * d, y: g.s.pose.y + Math.cos(g.s.poseLook) * d }, g.s.poseLook, t);
-  if (k > 0 && k < 1) {
-    const lift = Math.sin(k * Math.PI);
-    const foot = f.feet[k < 0.5 ? "L" : "R"];
-    if (foot) foot.p = [foot.p[0], foot.p[1] + 0.05 * lift, foot.p[2]];
-  }
-  return f;
+  return liftFoot(stand({ x: g.s.pose.x + Math.sin(g.s.poseLook) * d, y: g.s.pose.y + Math.cos(g.s.poseLook) * d }, g.s.poseLook, t), k);
 }
 
 function prep(g: DrinkGeo, t: number): Frame {

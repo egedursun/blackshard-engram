@@ -42,6 +42,7 @@ const leisure: [string, string][] = [
   ["plants", "plant_wall"],
   ["handheld", "armchair"],
   ["read", "bookshelf"],
+  ["read.bed", "bed"],
   ["wine", "wine_corner"],
   ["wardrobe", "wardrobe"],
   ["mirror", "mirror"],
@@ -66,6 +67,11 @@ const leisure: [string, string][] = [
   ["nap.hanging_chair", "hanging_chair"],
   ["nap.window_seat", "window_seat"],
   ["tv", "tv"],
+  ["cigarette", "ashtray_stand"],
+  ["cigar", "cigar_chair"],
+  ["tea", "samovar"],
+  ["turkish_coffee", "sand_stove"],
+  ["ice_cream", "ice_cream_counter"],
 ];
 
 const tools: [string, string][] = [
@@ -157,6 +163,10 @@ export const ALIASES: Record<string, string> = {
 export const MULTI_STOP: Record<string, string[]> = {
   eat: ["synthesizer_food", "dining_table"],
   read: ["bookshelf", "armchair", "bookshelf"],
+  "read.bed": ["bed.alt"],
   wine: ["wine_corner", "wine_corner.alt"],
   chess: ["chess_table", "chess_table.alt"],
+  tea: ["samovar", "samovar.alt", "samovar"],
+  turkish_coffee: ["sand_stove", "sand_stove.alt", "sand_stove"],
+  ice_cream: ["ice_cream_counter", "ice_cream_counter.alt"],
 };
