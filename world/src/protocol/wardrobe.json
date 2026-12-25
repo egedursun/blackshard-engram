@@ -812,7 +812,7 @@
       "coloured": true,
       "en": "hat",
       "id": "hat",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "head",
       "tr": "şapka"
@@ -821,7 +821,7 @@
       "coloured": true,
       "en": "beanie",
       "id": "beanie",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "head",
       "tr": "bere"
@@ -830,7 +830,7 @@
       "coloured": true,
       "en": "flat cap",
       "id": "cap",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "head",
       "tr": "kasket"
@@ -839,7 +839,7 @@
       "coloured": true,
       "en": "glasses",
       "id": "glasses",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": false,
       "slot": "eyewear",
       "tr": "gözlük"
@@ -848,7 +848,7 @@
       "coloured": true,
       "en": "sunglasses",
       "id": "sunglasses",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": false,
       "slot": "eyewear",
       "tr": "güneş gözlüğü"
@@ -857,7 +857,7 @@
       "coloured": true,
       "en": "scarf",
       "id": "scarf",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "extra",
       "tr": "atkı"
@@ -875,7 +875,7 @@
       "coloured": true,
       "en": "necklace",
       "id": "necklace",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": false,
       "slot": "extra",
       "tr": "kolye"
@@ -884,7 +884,7 @@
       "coloured": true,
       "en": "earrings",
       "id": "earrings",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": false,
       "slot": "extra",
       "tr": "küpe"
@@ -893,7 +893,7 @@
       "coloured": true,
       "en": "watch",
       "id": "watch",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": false,
       "slot": "extra",
       "tr": "saat"
@@ -902,7 +902,7 @@
       "coloured": true,
       "en": "backpack",
       "id": "backpack",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "extra",
       "tr": "sırt çantası"
@@ -911,7 +911,7 @@
       "coloured": true,
       "en": "headphones",
       "id": "headphones",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": false,
       "slot": "extra",
       "tr": "kulaklık"

@@ -319,3 +319,60 @@ describe("shoes and socks", () => {
     expect(named(sock("short_socks", "barefoot").root, "body.foot", "foot.L").map(hex)).toContain("#2f7d4f");
   });
 });
+
+describe("accessories", () => {
+  const hair = (style: string) => ({ style, colour: "brown", tone: null });
+  const dressed = (extra: Partial<Look>, body: BodyType = "female") => rigOf(body, { top: worn("tshirt", "white"), outer: null, ...extra });
+  const slabsOf = (r: ReturnType<typeof dressed>) => (named(r.root, "body.hair", "head")[0]?.userData.boxes ?? []) as number[][];
+
+  it("presses the hair under every hat so none of it shows through the crown", () => {
+    for (const body of BODIES)
+      for (const style of ["short", "bob", "long", "ponytail"])
+        for (const piece of ["hat", "beanie", "cap"]) {
+          const r = dressed({ hair: hair(style), head: worn(piece, "red") }, body);
+          const crowns = named(r.root, "body.hat", "head").filter((m) => m.rotation.x === 0 && size(m).y > 0.014);
+          const x = Math.max(...crowns.map((m) => Math.abs(m.position.x) + size(m).x / 2));
+          const base = Math.min(...crowns.map((m) => m.position.y - size(m).y / 2));
+          const crownTop = Math.max(...crowns.map((m) => m.position.y + size(m).y / 2));
+          for (const b of slabsOf(r)) {
+            expect(b[4], `${body} ${style} ${piece}`).toBeLessThan(crownTop);
+            if (Math.max(Math.abs(b[0]), Math.abs(b[3])) > x) expect(b[4], `${body} ${style} ${piece}`).toBeLessThanOrEqual(base + 1e-6);
+          }
+          const raised = slabsOf(dressed({ hair: hair(style) }, body)).map((b) => b[4]);
+          expect(Math.max(...slabsOf(r).map((b) => b[4])), `${body} ${style} ${piece}`).toBeLessThanOrEqual(Math.max(...raised));
+        }
+  });
+
+  it("lets a bun rise through the hat and sits a hat on top of an afro", () => {
+    for (const piece of ["hat", "beanie", "cap"]) {
+      const bun = dressed({ hair: hair("bun"), head: worn(piece, "red") });
+      const plain = slabsOf(dressed({ hair: hair("bun") }));
+      expect(Math.max(...slabsOf(bun).map((b) => b[4]))).toBeCloseTo(Math.max(...plain.map((b) => b[4])), 6);
+      const top = Math.max(...plain.map((b) => b[4]));
+      const knot = plain.filter((b) => b[4] === top)[0];
+      for (const m of named(bun.root, "body.hat", "head")) {
+        const b = new THREE.Box3().setFromBufferAttribute(m.geometry.getAttribute("position") as THREE.BufferAttribute).translate(m.position);
+        if (m.rotation.x !== 0) continue;
+        const apart = b.max.x <= knot[0] + 1e-6 || b.min.x >= knot[3] - 1e-6 || b.max.z <= knot[2] + 1e-6 || b.min.z >= knot[5] - 1e-6 || b.min.y >= knot[4] || b.max.y <= knot[1] + 1e-6;
+        expect(apart, piece).toBe(true);
+      }
+      const afro = dressed({ hair: hair("afro"), head: worn(piece, "red") });
+      expect(slabsOf(afro)).toEqual(slabsOf(dressed({ hair: hair("afro") })));
+    }
+  });
+
+  it("draws every accessory on both bodies, the watch on the left wrist", () => {
+    for (const body of BODIES) {
+      const count = (extra: Partial<Look>, name: string, joint?: string) => named(dressed(extra, body).root, name, joint).length;
+      expect(count({ eyewear: worn("glasses", "black") }, "body.glasses")).toBeGreaterThan(8);
+      expect(count({ eyewear: worn("sunglasses", "black") }, "body.glasses")).toBeGreaterThan(8);
+      expect(count({ extras: [worn("scarf", "red")] }, "body.scarf")).toBe(5);
+      expect(count({ extras: [{ piece: "necklace", colour: null, pattern: "plain", tone: null }] }, "body.necklace")).toBe(3);
+      expect(count({ extras: [{ piece: "earrings", colour: null, pattern: "plain", tone: null }] }, "body.earring")).toBe(4);
+      expect(count({ extras: [{ piece: "watch", colour: null, pattern: "plain", tone: null }] }, "body.watch", "forearm.L")).toBe(3);
+      expect(count({ extras: [{ piece: "watch", colour: null, pattern: "plain", tone: null }] }, "body.watch", "forearm.R")).toBe(0);
+      expect(count({ extras: [worn("backpack", "green")] }, "body.backpack")).toBe(6);
+      expect(count({ extras: [worn("headphones", "black")] }, "body.headphones")).toBe(7);
+    }
+  });
+});

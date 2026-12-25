@@ -1,9 +1,10 @@
 import * as THREE from "three";
 import type { Dress, Garment } from "./outfit";
+import { wearExtras } from "./accessories";
 import { DIM, softBox } from "./rig";
 import { BOTTOMS, CUT, ONES, TOPS, type BottomCut, type OneCut, type TopCut, type Waist } from "./wear-rules";
 
-type Box = { m: THREE.Mesh; x: number; y: number; z: number; w: number; h: number; d: number };
+export type Box = { m: THREE.Mesh; x: number; y: number; z: number; w: number; h: number; d: number };
 
 export type Tailor = {
   joints: Record<string, THREE.Group>;
@@ -12,27 +13,27 @@ export type Tailor = {
   materials: THREE.MeshStandardMaterial[];
 };
 
-type Cloth = { main: THREE.Material; light: THREE.Material; deep: THREE.Material; pop: THREE.Material; trim: THREE.Material; stripe: THREE.Material; stitch: THREE.Material; roll: THREE.Material };
+export type Cloth = { main: THREE.Material; light: THREE.Material; deep: THREE.Material; pop: THREE.Material; trim: THREE.Material; stripe: THREE.Material; stitch: THREE.Material; roll: THREE.Material };
 
 const SIDES = ["L", "R"] as const;
 
-function boxOf(m: THREE.Mesh): Box {
+export function boxOf(m: THREE.Mesh): Box {
   const g = m.geometry;
   if (!g.boundingBox) g.computeBoundingBox();
   const s = g.boundingBox!.getSize(new THREE.Vector3());
   return { m, x: m.position.x, y: m.position.y, z: m.position.z, w: s.x, h: s.y, d: s.z };
 }
 
-function meshes(parent: THREE.Object3D, name: string): THREE.Mesh[] {
+export function meshes(parent: THREE.Object3D, name: string): THREE.Mesh[] {
   return parent.children.filter((o): o is THREE.Mesh => (o as THREE.Mesh).isMesh && o.name === name);
 }
 
-function one(parent: THREE.Object3D, name: string): Box | null {
+export function one(parent: THREE.Object3D, name: string): Box | null {
   const m = meshes(parent, name)[0];
   return m ? boxOf(m) : null;
 }
 
-function put(parent: THREE.Object3D, w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number, name: string, bevel: number, shadow = true): THREE.Mesh {
+export function put(parent: THREE.Object3D, w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number, name: string, bevel: number, shadow = true): THREE.Mesh {
   const m = new THREE.Mesh(softBox(w, h, d, bevel), mat);
   m.position.set(x, y, z);
   m.name = name;
@@ -42,7 +43,7 @@ function put(parent: THREE.Object3D, w: number, h: number, d: number, mat: THREE
   return m;
 }
 
-function face(front: number, d: number, out: number): number {
+export function face(front: number, d: number, out: number): number {
   return front + out - d / 2;
 }
 
@@ -57,7 +58,7 @@ function shrunk(b: Box, by: number, mat: THREE.Material): void {
   b.m.material = mat;
 }
 
-function clothOf(t: Tailor, g: Garment, rough: number): Cloth {
+export function clothOf(t: Tailor, g: Garment, rough: number): Cloth {
   const main = t.mat(g.color, rough);
   const light = t.mat(g.light, rough);
   const deep = t.mat(g.deep, rough);
@@ -879,6 +880,7 @@ export function clothe(t: Tailor): void {
   else if (D.top && D.outer) layerUnder(t, D.top, D.outer);
   if (D.bottom) wearBottom(t, D.bottom);
   for (const x of D.extras) if (x.piece === "tie") tie(t, x);
+  wearExtras(t, D);
   shoes(t, D.shoes, O ? O.bottom : D.bottom ? BOTTOMS[D.bottom.piece] : undefined);
   if (D.socks) socks(t, D.socks);
 }

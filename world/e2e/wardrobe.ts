@@ -18,6 +18,8 @@ export const SHEET = {
   body: 2.05,
   torso: 0.95,
   lift: 0.07,
+  head: 0.62,
+  crown: 0.1,
   legs: 1.3,
   drop: -0.32,
   yaws: [0, 45, 90, 135, 180, 225, 270, 315],
@@ -48,6 +50,16 @@ export const SHEET = {
     { name: "back", yaw: 180, frame: "legs" },
     { name: "desk 45°", yaw: 45, frame: "legs", pose: "desk" },
     { name: "body 45°", yaw: 45, frame: "body" },
+    { name: "house 45°", yaw: 45, frame: "house" },
+    { name: "house 225°", yaw: 225, frame: "house" },
+  ] as { name: string; yaw: number; frame: string; pose?: string }[],
+  headLineup: [
+    { name: "front", yaw: 0, frame: "head" },
+    { name: "45°", yaw: 45, frame: "head" },
+    { name: "side", yaw: 90, frame: "head" },
+    { name: "back", yaw: 180, frame: "head" },
+    { name: "torso 45°", yaw: 45, frame: "torso" },
+    { name: "desk 45°", yaw: 45, frame: "body", pose: "desk" },
     { name: "house 45°", yaw: 45, frame: "house" },
     { name: "house 225°", yaw: 225, frame: "house" },
   ] as { name: string; yaw: number; frame: string; pose?: string }[],
@@ -114,7 +126,7 @@ function lineup(q: URLSearchParams, rows: { title: string; body: "male" | "femal
   stage.renderer.setPixelRatio(1);
   stage.resize();
   const gutter = 190;
-  const cols = q.get("frames") === "legs" ? SHEET.legsLineup : q.get("frames") === "body" ? SHEET.bodyLineup : SHEET.lineup;
+  const cols = q.get("frames") === "legs" ? SHEET.legsLineup : q.get("frames") === "body" ? SHEET.bodyLineup : q.get("frames") === "head" ? SHEET.headLineup : SHEET.lineup;
   const sheet = document.getElementById("sheet") as HTMLCanvasElement;
   sheet.width = gutter + cols.length * cell;
   sheet.height = SHEET.title + SHEET.label + rows.length * cell;
@@ -145,6 +157,9 @@ function lineup(q: URLSearchParams, rows: { title: string; body: "male" | "femal
       } else if (v.frame === "torso") {
         at.set(0, SHEET.lift, 0).applyMatrix4(rig.joints.chest.matrixWorld);
         stage.frame(at, SHEET.torso, ISO_DIRECTION, 5);
+      } else if (v.frame === "head") {
+        at.set(0, SHEET.crown, 0).applyMatrix4(rig.joints.head.matrixWorld);
+        stage.frame(at, SHEET.head, ISO_DIRECTION, 5);
       } else {
         span.setFromObject(rig.root).getCenter(at);
         stage.frame(at, v.frame === "house" ? SHEET.house : SHEET.body, ISO_DIRECTION, 6);

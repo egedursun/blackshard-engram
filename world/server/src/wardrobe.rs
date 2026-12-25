@@ -1075,7 +1075,18 @@ mod tests {
                 "short_socks",
                 "long_socks",
                 "over_knee_socks",
-                "tie"
+                "hat",
+                "beanie",
+                "cap",
+                "glasses",
+                "sunglasses",
+                "scarf",
+                "tie",
+                "necklace",
+                "earrings",
+                "watch",
+                "backpack",
+                "headphones"
             ]
         );
         assert_eq!(
@@ -1284,15 +1295,18 @@ mod tests {
     #[test]
     fn what_cannot_be_worn_together_or_is_not_drawn_is_refused() {
         let male = legacy(Physique::Male);
-        let hat = wear(
+        let striped = wear(
             &male,
             &Wear {
-                pieces: vec![asked("hat", Some("red"))],
+                pieces: vec![Asked {
+                    pattern: Some("striped".into()),
+                    ..asked("shirt", Some("red"))
+                }],
                 ..Wear::default()
             },
             &mut |_| 0,
         );
-        assert_eq!(hat, Err(Fault::NotModelled));
+        assert_eq!(striped, Err(Fault::NotModelled));
         let bare = wear(
             &male,
             &Wear {
@@ -1363,7 +1377,12 @@ mod tests {
             .iter()
             .filter_map(Value::as_str)
             .collect();
-        assert!(pieces.contains(&"hoodie") && pieces.contains(&JACKET) && pieces.contains(&"dress") && !pieces.contains(&"hat"));
+        assert!(pieces.contains(&"hoodie") && pieces.contains(&JACKET) && pieces.contains(&"dress") && pieces.contains(&"hat"));
+        assert_eq!(
+            schema["properties"]["pieces"]["items"]["properties"]["pattern"]["enum"],
+            json!([PLAIN]),
+            "only the drawn patterns"
+        );
         assert_eq!(
             schema["properties"]["shortcut"]["enum"],
             json!(["tshirt_jeans", "hoodie_joggers", "shirt_trousers", "suit", "pyjamas", "tank_shorts"]),
@@ -1373,7 +1392,7 @@ mod tests {
         assert_eq!(ok.pieces, vec![asked("shirt", Some("white"))]);
         assert_eq!(ok.remove, vec!["outer".to_string()]);
         for bad in [
-            json!({ "pieces": [{ "piece": "hat" }] }),
+            json!({ "pieces": [{ "piece": "shirt", "pattern": "striped" }] }),
             json!({ "pieces": [{ "piece": "shirt", "colour": "teal" }] }),
             json!({ "pieces": [{ "colour": "red" }] }),
             json!({ "remove": ["hair"] }),
@@ -1430,9 +1449,12 @@ mod tests {
         assert_eq!(chosen(&conn, 1).unwrap(), Some(red.clone()));
         assert_eq!(looks(chosen(&conn, 1).unwrap()).male, red, "a chosen look fits either body");
         assert_eq!(chosen(&conn, 2).unwrap(), None);
-        let mut hat = red.clone();
-        hat.head = Some(worn("hat", Some("red")));
-        assert_eq!(choose(&conn, 2, &hat, 11), Err(Fault::NotModelled));
+        let mut striped = red.clone();
+        striped.outer = Some(Worn {
+            pattern: "striped".into(),
+            ..worn(JACKET, Some("red"))
+        });
+        assert_eq!(choose(&conn, 2, &striped, 11), Err(Fault::NotModelled));
         assert_eq!(choose(&conn, 2, &legacy(Physique::Male), 12), Ok(()));
         conn.execute("UPDATE world_looks SET look = '{\"build\":\"medium\"}' WHERE world_id = 2", [])
             .unwrap();

@@ -714,6 +714,20 @@ mod tests {
             dressed.bottom = None;
             looks.push(dressed);
         }
+        let mut decked = male();
+        let item = |piece: &str, colour: Option<&str>| crate::wardrobe::Worn {
+            piece: piece.into(),
+            colour: colour.map(str::to_string),
+            pattern: "plain".into(),
+            tone: None,
+        };
+        decked.head = Some(item("cap", Some("grey")));
+        decked.eyewear = Some(item("sunglasses", Some("black")));
+        decked.extras = ["scarf", "necklace", "earrings", "watch", "backpack", "headphones"]
+            .into_iter()
+            .map(|p| item(p, Some("black")))
+            .collect();
+        looks.push(decked);
         let mut checked = 0;
         for seen in situations() {
             for look in &looks {
