@@ -2,34 +2,58 @@ export const LEGACY_WEAR = { top: ["tshirt"], outer: ["jacket"], bottom: ["trous
 
 export type Sleeve = "none" | "short" | "long";
 
-export type Collar = "crew" | "rib" | "shirt" | "hood" | "scoop";
+export type Collar = "crew" | "rib" | "shirt" | "hood" | "scoop" | "shawl";
 
 export type Band = "none" | "hem" | "rib";
 
-export type Cuff = "none" | "slim" | "shirt" | "rib";
+export type Cuff = "none" | "slim" | "shirt" | "rib" | "robe";
 
-export type TopCut = { sleeve: Sleeve; collar: Collar; band: Band; cuff: Cuff; placket: boolean; pocket: "none" | "chest" | "pouch"; strings: boolean; rough: number };
+export type TopCut = { sleeve: Sleeve; collar: Collar; band: Band; cuff: Cuff; placket: boolean; pocket: "none" | "chest" | "pouch"; strings: boolean; piping: boolean; rough: number };
 
 export const TOPS: Record<string, TopCut> = {
-  tshirt: { sleeve: "short", collar: "crew", band: "hem", cuff: "none", placket: false, pocket: "none", strings: false, rough: 0.9 },
-  long_sleeve: { sleeve: "long", collar: "crew", band: "hem", cuff: "slim", placket: false, pocket: "none", strings: false, rough: 0.9 },
-  shirt: { sleeve: "long", collar: "shirt", band: "none", cuff: "shirt", placket: true, pocket: "chest", strings: false, rough: 0.82 },
-  sweater: { sleeve: "long", collar: "rib", band: "rib", cuff: "rib", placket: false, pocket: "none", strings: false, rough: 0.97 },
-  hoodie: { sleeve: "long", collar: "hood", band: "rib", cuff: "rib", placket: false, pocket: "pouch", strings: true, rough: 0.95 },
-  tank_top: { sleeve: "none", collar: "scoop", band: "hem", cuff: "none", placket: false, pocket: "none", strings: false, rough: 0.9 },
+  tshirt: { sleeve: "short", collar: "crew", band: "hem", cuff: "none", placket: false, pocket: "none", strings: false, piping: false, rough: 0.9 },
+  long_sleeve: { sleeve: "long", collar: "crew", band: "hem", cuff: "slim", placket: false, pocket: "none", strings: false, piping: false, rough: 0.9 },
+  shirt: { sleeve: "long", collar: "shirt", band: "none", cuff: "shirt", placket: true, pocket: "chest", strings: false, piping: false, rough: 0.82 },
+  sweater: { sleeve: "long", collar: "rib", band: "rib", cuff: "rib", placket: false, pocket: "none", strings: false, piping: false, rough: 0.97 },
+  hoodie: { sleeve: "long", collar: "hood", band: "rib", cuff: "rib", placket: false, pocket: "pouch", strings: true, piping: false, rough: 0.95 },
+  tank_top: { sleeve: "none", collar: "scoop", band: "hem", cuff: "none", placket: false, pocket: "none", strings: false, piping: false, rough: 0.9 },
+  pyjama_top: { sleeve: "long", collar: "shirt", band: "hem", cuff: "slim", placket: true, pocket: "chest", strings: false, piping: true, rough: 0.78 },
 };
 
 export type Leg = "full" | "tight" | "short" | "skirt";
 
-export type BottomCut = { leg: Leg; hem: "none" | "roll" | "rib"; stripe: boolean; seam: boolean; pockets: boolean; belt: boolean; crease: boolean; cord: boolean; ankle: boolean; rough: number };
+export type BottomCut = { leg: Leg; hem: "none" | "roll" | "rib" | "pipe"; stripe: boolean; seam: boolean; pockets: boolean; belt: boolean; crease: boolean; cord: boolean; ankle: boolean; elastic: boolean; rough: number };
 
 export const BOTTOMS: Record<string, BottomCut> = {
-  trousers: { leg: "full", hem: "none", stripe: false, seam: false, pockets: false, belt: true, crease: true, cord: false, ankle: false, rough: 0.86 },
-  jeans: { leg: "full", hem: "roll", stripe: false, seam: true, pockets: true, belt: true, crease: false, cord: false, ankle: false, rough: 0.93 },
-  joggers: { leg: "full", hem: "rib", stripe: true, seam: false, pockets: false, belt: false, crease: false, cord: true, ankle: false, rough: 0.96 },
-  shorts: { leg: "short", hem: "roll", stripe: false, seam: true, pockets: true, belt: true, crease: false, cord: false, ankle: false, rough: 0.9 },
-  skirt: { leg: "skirt", hem: "none", stripe: false, seam: false, pockets: false, belt: false, crease: false, cord: false, ankle: false, rough: 0.86 },
-  leggings: { leg: "tight", hem: "none", stripe: false, seam: false, pockets: false, belt: false, crease: false, cord: false, ankle: true, rough: 0.55 },
+  trousers: { leg: "full", hem: "none", stripe: false, seam: false, pockets: false, belt: true, crease: true, cord: false, ankle: false, elastic: false, rough: 0.86 },
+  jeans: { leg: "full", hem: "roll", stripe: false, seam: true, pockets: true, belt: true, crease: false, cord: false, ankle: false, elastic: false, rough: 0.93 },
+  joggers: { leg: "full", hem: "rib", stripe: true, seam: false, pockets: false, belt: false, crease: false, cord: true, ankle: false, elastic: false, rough: 0.96 },
+  shorts: { leg: "short", hem: "roll", stripe: false, seam: true, pockets: true, belt: true, crease: false, cord: false, ankle: false, elastic: false, rough: 0.9 },
+  skirt: { leg: "skirt", hem: "none", stripe: false, seam: false, pockets: false, belt: false, crease: false, cord: false, ankle: false, elastic: false, rough: 0.86 },
+  pyjama_bottoms: { leg: "full", hem: "pipe", stripe: false, seam: false, pockets: false, belt: false, crease: false, cord: true, ankle: false, elastic: true, rough: 0.78 },
+  leggings: { leg: "tight", hem: "none", stripe: false, seam: false, pockets: false, belt: false, crease: false, cord: false, ankle: true, elastic: true, rough: 0.55 },
+};
+
+export type Waist = "seam" | "belt" | "sash";
+
+export type OneCut = { top: TopCut; bottom: BottomCut; waist: Waist };
+
+export const ONES: Record<string, OneCut> = {
+  dress: {
+    top: { sleeve: "short", collar: "scoop", band: "none", cuff: "none", placket: false, pocket: "none", strings: false, piping: false, rough: 0.8 },
+    bottom: { ...BOTTOMS.skirt, rough: 0.8 },
+    waist: "seam",
+  },
+  jumpsuit: {
+    top: { sleeve: "short", collar: "shirt", band: "none", cuff: "none", placket: true, pocket: "chest", strings: false, piping: false, rough: 0.9 },
+    bottom: { leg: "full", hem: "roll", stripe: false, seam: true, pockets: true, belt: false, crease: false, cord: false, ankle: false, elastic: false, rough: 0.9 },
+    waist: "belt",
+  },
+  bathrobe: {
+    top: { sleeve: "long", collar: "shawl", band: "none", cuff: "robe", placket: false, pocket: "none", strings: false, piping: false, rough: 0.99 },
+    bottom: { ...BOTTOMS.skirt, rough: 0.99 },
+    waist: "sash",
+  },
 };
 
 export const CUT = {
@@ -39,7 +63,7 @@ export const CUT = {
   crew: { h: 0.03, grow: 0.006, drop: 0.004 },
   rib: { h: 0.05, grow: 0.012, drop: 0.004 },
   band: { hem: 0.01, rib: 0.03, grow: 0.004 },
-  cuff: { slim: { h: 0.02, grow: 0.004 }, shirt: { h: 0.034, grow: 0.006 }, rib: { h: 0.036, grow: 0.006 } },
+  cuff: { slim: { h: 0.02, grow: 0.004 }, shirt: { h: 0.034, grow: 0.006 }, rib: { h: 0.036, grow: 0.006 }, robe: { h: 0.06, grow: 0.018 } },
   button: { s: 0.011, d: 0.004, gap: 0.052 },
   placket: { w: 0.026, d: 0.003 },
   point: { w: 0.056, h: 0.05, d: 0.008, x: 0.032, tilt: 0.55, drop: 0.022 },
@@ -51,6 +75,7 @@ export const CUT = {
   strap: { w: 0.04, h: 0.008, x: 0.62 },
   scoop: { steps: [{ w: 0.58, h: 0.045 }, { w: 0.38, h: 0.085 }], back: 0.05, d: 0.002, top: 0.003 },
   contrast: 0.62,
+  trim: 520,
   white: 700,
   wing: { w: 0.05, h: 0.03, sink: 0.004, d: 0.6, out: 0.012 },
   drape: { w: 0.8, h: 0.13, d: 0.03, out: 0.006, lining: { w: 0.5, h: 0.065, out: 0.0075 }, tip: { w: 0.36, h: 0.05 } },
@@ -77,4 +102,8 @@ export const CUT = {
   ankle: 0.06,
   tight: { thigh: 0.05, knee: 0.054, shin: 0.054 },
   waistband: { h: 0.034, grow: 0.004 },
+  pipe: { h: 0.012, grow: 0.004 },
+  shawl: { v: [{ w: 0.34, h: 0.05 }, { w: 0.22, h: 0.1 }, { w: 0.1, h: 0.15 }], d: 0.002, roll: { h: 0.034, grow: 0.022 }, lapel: { w: 0.04, h: 0.17, d: 0.006, tilt: 0.27, drop: 0.004 }, edge: { w: 0.03, d: 0.003, x: 0.04 } },
+  oneWaist: { seam: { h: 0.012, grow: 0.004 }, belt: { h: 0.03, grow: 0.006, buckle: { w: 0.034, h: 0.026, d: 0.005 } }, sash: { h: 0.034, grow: 0.01, knot: { w: 0.04, h: 0.032, d: 0.006, x: 0.05 }, tail: { w: 0.024, h: 0.075, d: 0.003, gap: 0.006, tilt: 0.12 } } },
+  tie: { knot: { w: 0.03, h: 0.028, d: 0.007, drop: 0.006 }, blade: { w: 0.034, d: 0.004, wide: 0.046 }, tip: 0.032 },
 };
