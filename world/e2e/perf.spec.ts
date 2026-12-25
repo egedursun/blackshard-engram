@@ -53,6 +53,7 @@ test("the scene draws no frames while the desktop window is minimized", async ({
   await page.locator("form[data-login] button[type=submit]").click();
   await expect(page.locator("[data-composer] textarea")).toBeVisible();
   const frames = () => page.evaluate(() => window.__world?.frames ?? 0);
+  await expect.poll(() => page.evaluate(() => window.__world?.gpu?.primed ?? false), { timeout: 180_000 }).toBe(true);
   await expect.poll(frames).toBeGreaterThan(10);
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("engram-window", { detail: { visible: false } })));
   const parked = (await frames()) + 1;
