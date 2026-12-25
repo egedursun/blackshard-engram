@@ -5,8 +5,8 @@ import { music, musicFx, plants, plantsFx, puzzle, puzzleFx, stargaze, stargazeF
 import { mealMoves } from "./salon/meals";
 import { eat, eatBuild, eatFx, read, readFx } from "./salon/multistop";
 import { fruit, handheld, islandFx, lounge, spin, spinFx } from "./salon/seating";
-import { synthDispenseFx } from "./salon/synth";
 import { pantryFx, snackMoves } from "./salon/snacks";
+import { synthDispenseFx } from "./salon/synth";
 import { tv, tvFx } from "./salon/tv";
 import type { FxState, Kit, Live } from "./types";
 

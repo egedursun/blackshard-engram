@@ -181,10 +181,8 @@ export const ACTIVITIES: Record<string, Name> = {
   ...variantNames("drink", { tr: "İçecek", en: "Drink" }, COLD),
   ...variantNames("coffee", { tr: "Kahve", en: "Coffee" }, HOT),
   ...variantNames("wine", { tr: "Şarap", en: "Wine" }, CORNER_WINES.map((id) => barDrink(id)!)),
+  ...variantNames("eat", { tr: "Yemek", en: "Meal" }, SERVED),
 };
-
-
-for (const m of SERVED) ACTIVITIES[`eat.${m.id}`] = { tr: `Yemek · ${upper(m.tr, "tr")}`, en: `Meal · ${upper(m.en, "en")}` };
 
 export const TOOLS: Record<string, Name> = {
   ListIndexTool: { tr: "Dizinleri listeleme", en: "List indexes" },
