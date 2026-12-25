@@ -14,7 +14,7 @@
      "has": "async fn tool_start"
     },
     {
-     "at": "server/src/body.rs:1330",
+     "at": "server/src/body.rs:1331",
      "has": "pub fn body_tool"
     },
     {
@@ -76,7 +76,7 @@
    "text": "The world owns the body, the items and the queue for item copies.",
    "impl": [
     {
-     "at": "server/src/body.rs:1330",
+     "at": "server/src/body.rs:1331",
      "has": "pub fn body_tool"
     },
     {
@@ -481,7 +481,7 @@
      "has": "fn envelope"
     },
     {
-     "at": "server/src/body.rs:1726",
+     "at": "server/src/body.rs:1727",
      "has": "pub fn actor_position"
     }
    ],
@@ -1268,7 +1268,7 @@
    "text": "The held call of a job that loses the body is answered run at once.",
    "impl": [
     {
-     "at": "server/src/body.rs:1518",
+     "at": "server/src/body.rs:1519",
      "has": "pub fn body_took"
     }
    ],
@@ -1285,7 +1285,7 @@
    "text": "The displaced job's item copy is released.",
    "impl": [
     {
-     "at": "server/src/body.rs:1518",
+     "at": "server/src/body.rs:1519",
      "has": "pub fn body_took"
     },
     {
@@ -1646,7 +1646,7 @@
      "has": "(Target::InPlace { anim }, _) => {"
     },
     {
-     "at": "server/src/body.rs:1339",
+     "at": "server/src/body.rs:1340",
      "has": "let (target, waits) = match rule {"
     }
    ],
@@ -1689,7 +1689,7 @@
      "has": "fn drop_job"
     },
     {
-     "at": "server/src/body.rs:1562",
+     "at": "server/src/body.rs:1563",
      "has": "pub fn body_job_ended"
     }
    ],
@@ -1870,7 +1870,7 @@
    "text": "Done: on hook_tool_end the animation stops only after at least one full turn.",
    "impl": [
     {
-     "at": "server/src/body.rs:1383",
+     "at": "server/src/body.rs:1384",
      "has": "pub fn body_tool_end"
     },
     {
@@ -2037,7 +2037,7 @@
    "text": "Several tools at once from one job are served in arrival order; each gets run when its turn comes.",
    "impl": [
     {
-     "at": "server/src/body.rs:1277",
+     "at": "server/src/body.rs:1278",
      "has": "let Some"
     },
     {
@@ -2126,7 +2126,7 @@
      "has": "let Some"
     },
     {
-     "at": "server/src/body.rs:1340",
+     "at": "server/src/body.rs:1341",
      "has": "Rule::Item { kind, anim } =>"
     }
    ],
@@ -2152,7 +2152,7 @@
      "has": "if PHONE_TOOLS.contains(&name) ||"
     },
     {
-     "at": "server/src/body.rs:1342",
+     "at": "server/src/body.rs:1343",
      "has": "Rule::InPlace { anim } =>"
     },
     {
@@ -2179,7 +2179,7 @@
      "has": "if name == RESULT_PAGE {"
     },
     {
-     "at": "server/src/body.rs:1343",
+     "at": "server/src/body.rs:1344",
      "has": "Rule::Continue | Rule::Deny(_) =>"
     }
    ],
@@ -2239,7 +2239,7 @@
    "text": "A codex_ tool is answered at once and its answer holds nothing.",
    "impl": [
     {
-     "at": "server/src/body.rs:1341",
+     "at": "server/src/body.rs:1342",
      "has": "Rule::Codex { kind, anim } =>"
     }
    ],
@@ -2355,7 +2355,7 @@
      "has": "pub fn learn_artifacts"
     },
     {
-     "at": "server/src/body.rs:1388",
+     "at": "server/src/body.rs:1389",
      "has": "if tools::ARTIFACT_TOOLS.contains(&name)"
     }
    ],
@@ -2438,7 +2438,7 @@
    "text": "With screens open but none visible there is no hold; run at once and the character is placed at the item.",
    "impl": [
     {
-     "at": "server/src/body.rs:1298",
+     "at": "server/src/body.rs:1299",
      "has": "pub fn holding"
     },
     {
@@ -2463,7 +2463,7 @@
      "has": "let Some"
     },
     {
-     "at": "server/src/body.rs:1298",
+     "at": "server/src/body.rs:1299",
      "has": "pub fn holding"
     }
    ],
@@ -2507,7 +2507,7 @@
    "text": "If the screen hides mid-walk, the held call is released at once.",
    "impl": [
     {
-     "at": "server/src/body.rs:1679",
+     "at": "server/src/body.rs:1680",
      "has": "pub fn body_visibility"
     },
     {
@@ -2619,7 +2619,7 @@
      "has": "self.release("
     },
     {
-     "at": "server/src/body.rs:1355",
+     "at": "server/src/body.rs:1356",
      "has": "let Some"
     }
    ],
@@ -2770,7 +2770,7 @@
      "has": "fn busy"
     },
     {
-     "at": "server/src/body.rs:1429",
+     "at": "server/src/body.rs:1430",
      "has": "ApprovalState:"
     }
    ],
@@ -2976,7 +2976,7 @@
    "text": "On approval waiting the character stays at the item and the next tool waits.",
    "impl": [
     {
-     "at": "server/src/body.rs:1429",
+     "at": "server/src/body.rs:1430",
      "has": "ApprovalState:"
     },
     {
@@ -2997,7 +2997,7 @@
    "text": "A lock lights above the item while waiting for approval.",
    "impl": [
     {
-     "at": "server/src/body.rs:1437",
+     "at": "server/src/body.rs:1438",
      "has": "st.copies[c].lock = state =="
     },
     {
@@ -3029,7 +3029,7 @@
    "text": "The character turns to the camera and waves.",
    "impl": [
     {
-     "at": "server/src/body.rs:1434",
+     "at": "server/src/body.rs:1435",
      "has": "out.events.push("
     },
     {
@@ -3077,11 +3077,11 @@
    "text": "allowed, denied or cancelled turn the lock off.",
    "impl": [
     {
-     "at": "server/src/body.rs:1437",
+     "at": "server/src/body.rs:1438",
      "has": "st.copies[c].lock = state =="
     },
     {
-     "at": "server/src/body.rs:1432",
+     "at": "server/src/body.rs:1433",
      "has": "st.approvals.remove("
     }
    ],
@@ -3142,7 +3142,7 @@
    "text": "When a job starts the character drops its pastime, stands up where it is and thinks.",
    "impl": [
     {
-     "at": "server/src/body.rs:1205",
+     "at": "server/src/body.rs:1206",
      "has": "fn agent_job"
     },
     {
@@ -3199,7 +3199,7 @@
    "text": "While the answer is written the character faces the camera and talks.",
    "impl": [
     {
-     "at": "server/src/body.rs:1582",
+     "at": "server/src/body.rs:1583",
      "has": "pub fn body_talk"
     },
     {
@@ -3227,7 +3227,7 @@
    "text": "The answer text appears only after the last tool move's first turn ends.",
    "impl": [
     {
-     "at": "server/src/body.rs:1704",
+     "at": "server/src/body.rs:1705",
      "has": "pub async fn settle"
     },
     {
@@ -3273,11 +3273,11 @@
    "text": "On a denied tool the character shrugs and steps back from the item.",
    "impl": [
     {
-     "at": "server/src/body.rs:1611",
+     "at": "server/src/body.rs:1612",
      "has": "pub fn body_shrug"
     },
     {
-     "at": "server/src/body.rs:1462",
+     "at": "server/src/body.rs:1463",
      "has": "st.play("
     },
     {
@@ -3305,7 +3305,7 @@
      "has": "let walking"
     },
     {
-     "at": "server/src/body.rs:1563",
+     "at": "server/src/body.rs:1564",
      "has": "let anim"
     },
     {
@@ -3443,7 +3443,7 @@
    "text": "The job-end event sends the robot back to its dock.",
    "impl": [
     {
-     "at": "server/src/body.rs:1555",
+     "at": "server/src/body.rs:1556",
      "has": "if aid != AGENT {"
     },
     {
@@ -3464,7 +3464,7 @@
    "text": "Robots use the same items, copies, queue, speed and animations as the agent.",
    "impl": [
     {
-     "at": "server/src/body.rs:1330",
+     "at": "server/src/body.rs:1331",
      "has": "pub fn body_tool"
     },
     {
@@ -3692,7 +3692,7 @@
    "text": "A robot that uses no tool ends its job there and goes home.",
    "impl": [
     {
-     "at": "server/src/body.rs:1555",
+     "at": "server/src/body.rs:1556",
      "has": "if aid != AGENT {"
     }
    ],
@@ -3862,7 +3862,7 @@
      "has": "pub fn watch"
     },
     {
-     "at": "server/src/body.rs:1543",
+     "at": "server/src/body.rs:1544",
      "has": "pub fn body_lost"
     }
    ],
@@ -3979,7 +3979,7 @@
    "text": "Background robots keep running when the job that started them is stopped.",
    "impl": [
     {
-     "at": "server/src/body.rs:1543",
+     "at": "server/src/body.rs:1544",
      "has": "pub fn body_lost"
     }
    ],
@@ -5389,7 +5389,7 @@
    "text": "Long activities: a bodiless job leaves them alone.",
    "impl": [
     {
-     "at": "server/src/body.rs:1518",
+     "at": "server/src/body.rs:1519",
      "has": "pub fn body_took"
     }
    ],
@@ -5406,7 +5406,7 @@
    "text": "Short activities: a bodiless job leaves them alone.",
    "impl": [
     {
-     "at": "server/src/body.rs:1518",
+     "at": "server/src/body.rs:1519",
      "has": "pub fn body_took"
     }
    ],
@@ -7388,7 +7388,7 @@
    "text": "No holds happen during that grace period.",
    "impl": [
     {
-     "at": "server/src/body.rs:1298",
+     "at": "server/src/body.rs:1299",
      "has": "pub fn holding"
     }
    ],
@@ -9409,7 +9409,7 @@
      "has": "let Some"
     },
     {
-     "at": "server/src/body.rs:1625",
+     "at": "server/src/body.rs:1626",
      "has": "pub fn body_reach"
     },
     {
@@ -12234,7 +12234,7 @@
      "has": "pub struct ItemState"
     },
     {
-     "at": "server/src/body.rs:1268",
+     "at": "server/src/body.rs:1269",
      "has": "out.events.push("
     },
     {
@@ -12377,7 +12377,7 @@
      "has": "pub struct ApprovalView"
     },
     {
-     "at": "server/src/body.rs:1434",
+     "at": "server/src/body.rs:1435",
      "has": "out.events.push("
     },
     {
@@ -14523,7 +14523,7 @@
    "text": "Search memory, look at a person, search again walks about 4 s in total.",
    "impl": [
     {
-     "at": "server/src/body.rs:1808",
+     "at": "server/src/body.rs:1809",
      "has": "pub fn walk_ms"
     }
    ],
@@ -14540,7 +14540,7 @@
    "text": "Open a received document, read it, search memory, write on the board walks about 37 s.",
    "impl": [
     {
-     "at": "server/src/body.rs:1808",
+     "at": "server/src/body.rs:1809",
      "has": "pub fn walk_ms"
     }
    ],
@@ -14557,7 +14557,7 @@
    "text": "Going between memory and the web, then writing walks about 25 s.",
    "impl": [
     {
-     "at": "server/src/body.rs:1808",
+     "at": "server/src/body.rs:1809",
      "has": "pub fn walk_ms"
     }
    ],
@@ -14706,7 +14706,7 @@
    "text": "A lock mark shows on the item waiting for approval.",
    "impl": [
     {
-     "at": "server/src/body.rs:1437",
+     "at": "server/src/body.rs:1438",
      "has": "st.copies[c].lock = state =="
     },
     {
@@ -15692,7 +15692,7 @@
    "text": "A once-a-minute sweep frees copies owned by no living job.",
    "impl": [
     {
-     "at": "server/src/body.rs:1748",
+     "at": "server/src/body.rs:1749",
      "has": "pub fn body_sweep"
     },
     {
@@ -16224,7 +16224,7 @@
    "text": "web_search is held until the character arrives, runs on arrival, and the answer streams only after the tool animation's first turn.",
    "impl": [
     {
-     "at": "server/src/body.rs:1330",
+     "at": "server/src/body.rs:1331",
      "has": "pub fn body_tool"
     },
     {
@@ -16246,7 +16246,7 @@
    "text": "The same hold/run-on-arrival/answer-after-animation behaviour holds for SearchIndexTool.",
    "impl": [
     {
-     "at": "server/src/body.rs:1330",
+     "at": "server/src/body.rs:1331",
      "has": "pub fn body_tool"
     },
     {
@@ -16296,11 +16296,11 @@
    "text": "Hidden screen: 20 tools held under 1 s total; the three 16.2 example jobs within 10%; all stand points connected; no box overlaps; no path closer than 0.3 m.",
    "impl": [
     {
-     "at": "server/src/body.rs:1679",
+     "at": "server/src/body.rs:1680",
      "has": "pub fn body_visibility"
     },
     {
-     "at": "server/src/body.rs:1808",
+     "at": "server/src/body.rs:1809",
      "has": "pub fn walk_ms"
     },
     {
@@ -16929,11 +16929,11 @@
    "text": "On a message without tools the character stands up, thinks, then talks; it rises from sitting within 1 second.",
    "impl": [
     {
-     "at": "server/src/body.rs:1205",
+     "at": "server/src/body.rs:1206",
      "has": "fn agent_job"
     },
     {
-     "at": "server/src/body.rs:1582",
+     "at": "server/src/body.rs:1583",
      "has": "pub fn body_talk"
     },
     {
@@ -17029,7 +17029,7 @@
      "has": "pub server_time: i64,"
     },
     {
-     "at": "server/src/body.rs:1726",
+     "at": "server/src/body.rs:1727",
      "has": "pub fn actor_position"
     },
     {
@@ -17083,7 +17083,7 @@
      "has": "fn advance"
     },
     {
-     "at": "server/src/body.rs:1330",
+     "at": "server/src/body.rs:1331",
      "has": "pub fn body_tool"
     }
    ],
@@ -18125,11 +18125,11 @@
    "text": "Moments outside tools use the B.0 general moves (think, talk, queue, approval, error, denied, stopped...).",
    "impl": [
     {
-     "at": "server/src/body.rs:1205",
+     "at": "server/src/body.rs:1206",
      "has": "fn agent_job"
     },
     {
-     "at": "server/src/body.rs:1582",
+     "at": "server/src/body.rs:1583",
      "has": "pub fn body_talk"
     },
     {
@@ -22368,7 +22368,7 @@
      "has": "pub fn watch_question"
     },
     {
-     "at": "server/src/body.rs:1480",
+     "at": "server/src/body.rs:1481",
      "has": "pub fn body_asking"
     },
     {
@@ -24209,7 +24209,7 @@
      "has": "return known(Rule::Continue);"
     },
     {
-     "at": "server/src/body.rs:1343",
+     "at": "server/src/body.rs:1344",
      "has": "Rule::Continue | Rule::Deny(_) =>"
     }
    ],

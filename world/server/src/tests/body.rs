@@ -1224,3 +1224,30 @@ fn a_timer_that_fires_a_tick_late_wakes_the_body_at_its_scheduled_moment() {
     assert_eq!(woke_at(None, 1_016, slack), 1_016, "a notified wake uses real time");
     assert_eq!(woke_at(Some(1_050), 1_016, slack), 1_016, "never ahead of real time");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_job_that_ends_while_the_agent_talks_lets_the_talk_finish_its_first_turn() {
+    let mut sc = scene(paced(1000)).await;
+    sc.fake.turn(Turn {
+        answer: "Buradayım, dinliyorum.".into(),
+        ..Turn::default()
+    });
+    let before = sc.s.seen.len();
+    answered(&mut sc.s, "orada mısın").await;
+    drain(&mut sc.s, 2_500).await;
+    let agent: Vec<&Value> = sc.s.seen[before..]
+        .iter()
+        .filter(|v| v["event"]["actor"] == AGENT && (v["event"]["type"] == "animation_start" || v["event"]["type"] == "animation_stop"))
+        .collect();
+    let talk = agent
+        .iter()
+        .find(|v| v["event"]["type"] == "animation_start" && v["event"]["animation"] == "talk")
+        .expect("the agent talks");
+    let turn_end = talk["event"]["start"].as_i64().unwrap() + talk["event"]["first_cycle_ms"].as_i64().unwrap();
+    let stop = agent
+        .iter()
+        .find(|v| v["event"]["type"] == "animation_stop" && v["event"]["animation"] == "talk")
+        .expect("the talk ends");
+    let at = stop["event"]["at"].as_i64().unwrap();
+    assert!(at >= turn_end, "the talk plays its first turn: stopped {} ms early", turn_end - at);
+}
