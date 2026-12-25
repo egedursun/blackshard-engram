@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { KITS } from "../src/anim/kits";
 import { copiesOf } from "../src/anim/spots";
 import { applyPose, walkPose } from "../src/character/pose";
-import { BODIES, lookFor } from "../src/character/outfit";
+import { BODIES, BUILDS, lookFor } from "../src/character/outfit";
 import { buildRig } from "../src/character/rig";
 import { compactLive } from "../src/fx/compact";
 import { buildLive, emptyFx } from "../src/fx/live";
@@ -87,50 +87,51 @@ function draws(root: THREE.Object3D): number {
 
 describe("the agent drawn as a few skinned meshes looks exactly like the separate blocks", () => {
   for (const body of BODIES)
-    it(`puts every corner of the ${body} body where the blocks put it, gazing, blinking and fading`, () => {
-      const merged = buildRig(lookFor(body), { merged: true });
-      const plain = buildRig(lookFor(body));
-      expect(draws(merged.root)).toBeLessThan(draws(plain.root) / 2);
-      for (const [pose, gaze, lids, hang, opacity, k] of [
-        [walkPose(0.3, 1), [0, 0], 0, 0, 1, 0],
-        [walkPose(0.8, 1), [0.6, -0.4], 0.6, 0.5, 0.5, 0.4],
-      ] as const) {
-        for (const r of [merged, plain]) {
-          r.root.position.set(12.5, 0.1, 7.25);
-          r.root.rotation.y = 1.1;
-          applyPose(r, pose);
-          r.setGaze!([gaze[0], gaze[1]]);
-          r.setLids!(lids);
-          r.setHang!(hang);
-          r.setOpacity(opacity);
-          veil(r, k);
-        }
-        expect(differ(looks(merged.root), looks(plain.root))).toEqual([]);
-        merged.root.updateMatrixWorld(true);
-        merged.root.traverse((o) => {
-          const skin = o as THREE.SkinnedMesh;
-          if (!skin.isSkinnedMesh) return;
-          const ball = skin.boundingSphere!.clone().applyMatrix4(skin.matrixWorld);
-          const pos = skin.geometry.getAttribute("position");
-          const v = new THREE.Vector3();
-          let out = 0;
-          for (let i = 0; i < pos.count; i++) {
-            skin.applyBoneTransform(i, v.fromBufferAttribute(pos, i));
-            if (ball.distanceToPoint(v.applyMatrix4(skin.matrixWorld)) > 1e-6) out++;
+    for (const build of BUILDS)
+      it(`puts every corner of the ${build} ${body} body where the blocks put it, gazing, blinking and fading`, () => {
+        const merged = buildRig(lookFor(body, undefined, build), { merged: true });
+        const plain = buildRig(lookFor(body, undefined, build));
+        expect(draws(merged.root)).toBeLessThan(draws(plain.root) / 2);
+        for (const [pose, gaze, lids, hang, opacity, k] of [
+          [walkPose(0.3, 1), [0, 0], 0, 0, 1, 0],
+          [walkPose(0.8, 1), [0.6, -0.4], 0.6, 0.5, 0.5, 0.4],
+        ] as const) {
+          for (const r of [merged, plain]) {
+            r.root.position.set(12.5, 0.1, 7.25);
+            r.root.rotation.y = 1.1;
+            applyPose(r, pose);
+            r.setGaze!([gaze[0], gaze[1]]);
+            r.setLids!(lids);
+            r.setHang!(hang);
+            r.setOpacity(opacity);
+            veil(r, k);
           }
-          expect(out, `${skin.name} outside its bounds`).toBe(0);
-          expect(ball.radius, skin.name).toBeLessThan(1.2);
-        });
-      }
-      const names = (r: typeof merged) => {
-        const out: string[] = [];
-        r.root.traverse((o) => {
-          if (o.name === "body.eye" || o.name === "body.brow") out.push(`${o.name}<${o.parent?.name}`);
-        });
-        return out.sort();
-      };
-      expect(names(merged)).toEqual(names(plain));
-    });
+          expect(differ(looks(merged.root), looks(plain.root))).toEqual([]);
+          merged.root.updateMatrixWorld(true);
+          merged.root.traverse((o) => {
+            const skin = o as THREE.SkinnedMesh;
+            if (!skin.isSkinnedMesh) return;
+            const ball = skin.boundingSphere!.clone().applyMatrix4(skin.matrixWorld);
+            const pos = skin.geometry.getAttribute("position");
+            const v = new THREE.Vector3();
+            let out = 0;
+            for (let i = 0; i < pos.count; i++) {
+              skin.applyBoneTransform(i, v.fromBufferAttribute(pos, i));
+              if (ball.distanceToPoint(v.applyMatrix4(skin.matrixWorld)) > 1e-6) out++;
+            }
+            expect(out, `${skin.name} outside its bounds`).toBe(0);
+            expect(ball.radius, skin.name).toBeLessThan(1.2);
+          });
+        }
+        const names = (r: typeof merged) => {
+          const out: string[] = [];
+          r.root.traverse((o) => {
+            if (o.name === "body.eye" || o.name === "body.brow") out.push(`${o.name}<${o.parent?.name}`);
+          });
+          return out.sort();
+        };
+        expect(names(merged)).toEqual(names(plain));
+      });
 });
 
 describe("rays meet the merged agent where they meet the blocks", () => {

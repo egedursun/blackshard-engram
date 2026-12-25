@@ -8,7 +8,7 @@ use crate::protocol::Physique;
 use crate::rules::wardrobe::{
     Legacy, LegacyTone, Modelled, Piece, Slot, Style, Swatch, BALD, BEARDS, BUILDS, COLOURS, DEEPER_PERMILLE, EYES, FACE_FEMALE, FACE_MALE, HAIR_COLOURS,
     HAIR_STYLES, JACKET, JACKET_TRIM, LEGACY_FEMALE, LEGACY_MALE, LIGHTER_PERMILLE, MAX_EXTRAS, MEDIUM, NO_BEARD, NO_SOCKS, PATTERNS, PIECES, PLAIN, SHORTCUTS,
-    SKINS, TONE_SHADES_MAX, TRAINERS, TRAINER_SOLE, TROUSERS, TSHIRT,
+    SKINS, STUBBLE_PERMILLE, TONE_SHADES_MAX, TRAINERS, TRAINER_SOLE, TROUSERS, TSHIRT,
 };
 use crate::store::Sql;
 use crate::text::Lang;
@@ -439,6 +439,7 @@ pub fn catalog() -> Value {
             "trainer_sole": TRAINER_SOLE,
             "lighter_permille": LIGHTER_PERMILLE,
             "deeper_permille": DEEPER_PERMILLE,
+            "stubble_permille": STUBBLE_PERMILLE,
         },
         "max_extras": MAX_EXTRAS,
     })
@@ -736,20 +737,30 @@ mod tests {
             ..worn(JACKET, Some("navy"))
         });
         assert!(!drawable(&striped), "patterns are not drawn yet");
-        let mut slim = male.clone();
-        slim.build = "slim".into();
-        assert!(validate(&slim).is_ok() && !drawable(&slim), "the slim and large bodies come later");
+        for build in ["slim", "large"] {
+            let mut built = female.clone();
+            built.build = build.into();
+            assert!(validate(&built).is_ok() && drawable(&built), "the {build} body is drawn");
+        }
         let mut recoloured = male.clone();
         recoloured.outer = Some(worn(JACKET, Some("red")));
         assert!(drawable(&recoloured));
-        let mut bun = male.clone();
-        bun.hair.style = "bun".into();
-        assert!(!drawable(&bun));
+        for style in HAIR_STYLES.iter().chain(BEARDS.iter()) {
+            assert!(style.modelled, "{} is drawn", style.id);
+        }
+        let mut bearded = female.clone();
+        bearded.hair.style = "afro".into();
+        bearded.beard = Hair {
+            style: "long_beard".into(),
+            colour: "grey".into(),
+            tone: None,
+        };
+        assert!(drawable(&bearded));
         let modelled: Vec<&str> = PIECES.iter().filter(|p| p.modelled != Modelled::No).map(|p| p.id).collect();
         assert_eq!(modelled, [TSHIRT, JACKET, TROUSERS, TRAINERS, NO_SOCKS]);
         assert_eq!(
             BUILDS.iter().map(|b| (b.id, b.modelled)).collect::<Vec<_>>(),
-            [("slim", false), (MEDIUM, true), ("large", false)]
+            [("slim", true), (MEDIUM, true), ("large", true)]
         );
         assert!(BUILDS
             .iter()
