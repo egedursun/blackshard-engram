@@ -136,7 +136,8 @@ test("a chat with two tools on different items: one approved after arrival, one 
   await expect(person).toBeVisible();
   await expect(person.locator("[data-sent]")).toContainText("not.txt");
 
-  await expect(page.locator("[data-approval] [data-approval-tool]")).toHaveText("Hafızada arama");
+  await expect(page.locator("[data-approval] [data-approval-title]")).toContainText("şu aracı kullanmak istiyor: Hafızada arama");
+  await expect(page.locator("[data-approval] [data-approval-detail]")).toHaveText("deniz");
   await expect(page.locator("[data-status-card] [data-doing]")).toHaveText("1 işlem iznini bekliyor");
   let all = await feed(page);
   const orb = stands("orb_cabinet");
@@ -157,7 +158,8 @@ test("a chat with two tools on different items: one approved after arrival, one 
   expect(of(all, "animation_start", since).some((a) => a.event.actor === "agent" && a.event.animation === "approval")).toBe(true);
 
   await control.release("allow-search");
-  await expect(page.locator("[data-approval] [data-approval-tool]")).toHaveText("Web araması");
+  await expect(page.locator("[data-approval] [data-approval-title]")).toContainText("bir web adresine erişmek istiyor");
+  await expect(page.locator("[data-approval] [data-approval-detail]")).toHaveText("istasyon");
   all = await feed(page);
   const station = stands("hacker_station");
   expect(of(all, "actor_move", since).some((m) => m.event.actor === "agent" && near(m.event.path[m.event.path.length - 1], station))).toBe(true);

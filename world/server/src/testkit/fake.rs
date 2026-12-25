@@ -1834,7 +1834,7 @@ impl Fake {
                 None => run,
                 Some(ask) => {
                     let approval_id = format!("ap{}", call_id.chars().filter(char::is_ascii_alphanumeric).collect::<String>());
-                    let approval = json!({ "id": approval_id, "scope": "shell", "suggestion": ask.suggestion });
+                    let approval = json!({ "id": approval_id, "scope": tool.name.starts_with("shell_").then_some("shell"), "suggestion": ask.suggestion, "cwd": tool.input.get("cwd") });
                     let (answer, decision) = oneshot::channel::<String>();
                     self.inner.deciding.lock().unwrap().insert(approval_id.clone(), answer);
                     let _ = self.approval_asked(&job, &call_id, &tool.name, &tool.input, "waiting", &approval).await;
