@@ -5,10 +5,10 @@ import { TERRACE_ITEMS } from "../../../items/terrace";
 import { blend, restHands, type Frame } from "../../frame";
 import { inHand, mixHold, toFace, type Aim, type Grip, type Hold } from "../../face";
 import { bow } from "../salon/common";
-import { easedSpeed, pathOf, spotOf, walkAlong } from "../kit";
+import { spotOf } from "../kit";
 import type { Ctx, FxState, Info, Kit, Live, Phase, Spot } from "../types";
 import { fadeHeld, lookTo, near, reachTo, seg, smooth, stand } from "../private/util";
-import { holdAt, hump, mix3, palmOf, toView } from "./common";
+import { holdAt, hump, liftFoot, mix3, toView, turnThenWalk } from "./common";
 import { DRINKING, restPalms } from "./drink";
 
 const Q = TERRACE_ITEMS.ice;
@@ -16,7 +16,7 @@ const P = TERRACE_PROPS.cone;
 
 export const ICE = {
   prepMarks: [0, 0.7, 1.3, 2.1, 2.7, 3.9, 4.6, 5.3, 5.9],
-  walk: 2.6,
+  walk: 1.9,
   loopMarks: [0, 1.2, 2.6, 3.4, 6.0],
   exit: 2.6,
   bow: 0.3,
@@ -64,7 +64,7 @@ function scoopHold(f: Frame, bowl: Vec3, pitch: number): Hold {
 function prep(g: Geo, t: number): Frame {
   const q = seg(t, C.prepMarks);
   const lean = q.i === 0 ? smooth(q.k) : q.i === 7 ? 1 - smooth((q.k - 0.6) / 0.4) : 1;
-  const f = bow(g.counter(t, C.closer * lean), C.bow * lean);
+  const f = bow(liftFoot(g.counter(t, C.closer * lean), lean), C.bow * lean);
   const rest = restPalms(f);
   const cone = g.at(Q.cones[0], Q.h + 0.1 + C.pick * 0.4, Q.cones[1] + 0.04);
   const hold = near(f, C.coneHold.right, C.coneHold.ahead, C.coneHold.y);
@@ -132,8 +132,7 @@ function prep(g: Geo, t: number): Frame {
 
 function walking(g: Geo, q: number, t: number): Frame {
   const alt = g.s.alt!;
-  const path = pathOf([g.s.pose, alt.stand]);
-  return walkAlong(path, path.length * smooth(Math.min(1, Math.max(0, q))), t, alt.look, g.s.poseLook, undefined, undefined, easedSpeed(path.length, C.walk));
+  return turnThenWalk([g.s.pose, alt.stand], q * C.walk, C.walk, t, g.s.poseLook, alt.look);
 }
 
 function eating(g: Geo, t: number): Frame {
@@ -187,10 +186,9 @@ function iceFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const ch = coneIn(f, near(f, C.coneHold.right, C.coneHold.ahead, C.coneHold.y));
   const lips = toFace(f, C.grip, C.lips);
   const h = mixHold(ch, lips, hump(k, 0, 0.75));
-  if (k < 0.75) {
-    reachTo(f, "L", h.grip, 1, { elbow: C.elbowL, wrist: [0.2, 0, -0.3] });
-    f.held = [{ ...holdAt("ice_cream_cone", f, h, "L"), scale: 1 - 0.6 * eat, opacity: 1 - eat }];
-  } else reachTo(f, "L", mix3(palmOf(f, "L"), rest.L, (k - 0.75) / 0.25), 1 - smooth((k - 0.75) / 0.25), { elbow: DRINKING.restElbowL });
+  if (k < 0.75) reachTo(f, "L", h.grip, 1, { elbow: C.elbowL, wrist: [0.2, 0, -0.3] });
+  else reachTo(f, "L", mix3(h.grip, rest.L, (k - 0.75) / 0.25), 1 - smooth((k - 0.75) / 0.25), { elbow: DRINKING.restElbowL });
+  f.held = [{ ...holdAt("ice_cream_cone", f, h, "L"), scale: 1 - 0.6 * eat, opacity: Math.max(0, 1 - eat) }];
   return f;
 }
 
@@ -232,6 +230,7 @@ export const ICE_KITS: Kit[] = [
         exit: C.exit,
         stops: ["ice_cream_counter", "ice_cream_counter.alt"],
         facing: "free",
+        exitBlend: 0.1,
         allow: [{ body: /^hand\.[LR]$/, part: /^ice_counter\.(lid|cone|holder|scoop|handle|bowl|cup|tub|top|pane|post)$/ }],
         frame: fadeHeld(iceFrame),
       },

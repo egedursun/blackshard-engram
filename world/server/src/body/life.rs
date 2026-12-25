@@ -1066,10 +1066,13 @@ impl Stage {
         let here = self.actors.get(AGENT).map(|a| a.position(now)).unwrap_or(Point { x: 0.0, y: 0.0 });
         let reading = act.kind.name == life::READ && life::read_spot(act.variant).is_none();
         let copy = if reading {
-            let firsts: Vec<Point> = copies.iter().map(|c| life::stops(life::READ, c)[0]).collect();
+            let last = act.engine.then(|| self.life.recent.rooms.back()).flatten();
+            let away: Vec<&'static Item> = copies.iter().copied().filter(|c| Some(&c.room) != last).collect();
+            let pool = if away.is_empty() { copies.clone() } else { away };
+            let firsts: Vec<Point> = pool.iter().map(|c| life::stops(life::READ, c)[0]).collect();
             match house().grid.nearest(here, &firsts) {
-                Some((k, _)) => copies.get(k).copied(),
-                None => copies.first().copied(),
+                Some((k, _)) => pool.get(k).copied(),
+                None => pool.first().copied(),
             }
         } else if act.copy.is_some() {
             act.copy
@@ -1395,6 +1398,7 @@ impl Stage {
     }
 
     fn new_act(&mut self, kind: Kind, variant: Option<&'static str>, minutes: Option<u64>, now: i64) -> Act {
+        let spanned = life::span_ms(kind.name).and_then(|_| life::spanned_ms(kind.name, self.life.rng.below(usize::MAX)));
         let mut input = serde_json::json!({ "type": kind.name });
         if let Some(m) = minutes {
             input["minutes"] = serde_json::json!(m);
@@ -1414,7 +1418,7 @@ impl Stage {
             id: self.life_id(),
             kind,
             variant,
-            planned_ms: needs::paced(life::planned_ms(kind.name, minutes, &self.rules), &self.rules).round() as i64,
+            planned_ms: needs::paced(spanned.unwrap_or_else(|| life::planned_ms(kind.name, minutes, &self.rules)), &self.rules).round() as i64,
             by_job: None,
             source: SELF_SOURCE,
             forced: false,
@@ -2596,7 +2600,7 @@ mod tests {
         (st, beats, starts, longest, picks)
     }
 
-    const SEEDED_DAY: u64 = 0x44f6_32a2_c205_95ad;
+    const SEEDED_DAY: u64 = 0xbdf7_18c8_6a7f_4c08;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;

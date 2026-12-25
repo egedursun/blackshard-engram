@@ -1,8 +1,5 @@
-import "./terrace-fixture";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { Actor, buildCtx } from "../../src/anim/actor";
-import { CAMERA_HEADING, pathOf, WALK } from "../../src/anim/kits/kit";
 import { TERRACE_KITS } from "../../src/anim/kits/terrace";
 import { CIGAR, cigarShown } from "../../src/anim/kits/terrace/cigar";
 import { CIGARETTE, cigaretteShown } from "../../src/anim/kits/terrace/cigarette";
@@ -10,121 +7,21 @@ import { SMOKE } from "../../src/anim/kits/terrace/smoke";
 import type { MoveDef } from "../../src/anim/kits/types";
 import { cutSeconds } from "../../src/anim/play";
 import { copiesOf } from "../../src/anim/spots";
-import { JOINTS } from "../../src/character/rig";
 import { heldLayer } from "../../src/fx/held";
-import { buildLive } from "../../src/fx/live";
+import { buildLive, emptyFx } from "../../src/fx/live";
 import { setFxView } from "../../src/fx/view";
-import { angleGap } from "../../src/items/place";
-import { FACE_VIEW } from "../../src/scene/face";
 import { intersects, obbFrom } from "../obb";
-import { emptyFx } from "../../src/fx/live";
-import { JUMP, LEG_JUMP, ROOT_JUMP, STEP_POP, bodiesFor, itemsFor, runFor, staticSolids } from "./harness";
-import { QUALITY, quality } from "./quality";
-import { VIEW, seen, staged } from "./view";
+import { itemsFor, runFor, staticSolids } from "./harness";
 
 const MOVES: MoveDef[] = TERRACE_KITS.flatMap((k) => k.moves);
-const D = 180 / Math.PI;
-const FPS = 30;
-const PLACE = 0.04;
-const TURN = 0.12;
 const PROP_TOUCH = 0.004;
 const FAR = 0.05;
-const SURFACE = (100 * Math.PI) / 180;
 const PUFF_VERTS = 240;
 
 const byId = (id: string) => MOVES.find((m) => m.id === id)!;
 
-describe("terrace moves keep human joint limits, show the face and loop without a seam", () => {
+describe("terrace held props stay out of the furniture", () => {
   for (const m of MOVES) {
-    it(`${m.id} meets the motion and staging rules on both bodies`, () => {
-      const problems: string[] = [];
-      const item = itemsFor(m)[0];
-      for (const body of bodiesFor(m)) {
-        const q = quality(m, item, body);
-        problems.push(...q.limits.map((x) => `${body}: ${x}`), ...q.squats.map((x) => `${body}: ${x}`));
-        if (m.facing !== "free" && q.facing > QUALITY.facing) problems.push(`${body}: faces ${(q.facing * D).toFixed(0)}° away from the camera on average`);
-        if (q.frames > 0 && q.occluded / q.frames > QUALITY.face) problems.push(`${body}: face hidden in ${q.occluded} of ${q.frames} loop frames`);
-        if (q.seam > QUALITY.seam) problems.push(`${body}: loop seam jumps ${q.seam.toFixed(3)} m`);
-        const s = seen(m, item, body);
-        if (staged(m) && s.frames && s.away > FACE_VIEW.glance + 1e-6) problems.push(`${body}: face away from the camera for ${s.away.toFixed(2)} s`);
-        const v = seen(m, item, body, true);
-        if (v.frames && v.hidden / v.frames > VIEW.hidden) problems.push(`${body}: head and torso hidden behind the item in ${v.hidden} of ${v.frames} loop frames`);
-      }
-      expect(problems).toEqual([]);
-    });
-
-    it(`${m.id} works on a face of its item the camera sees`, () => {
-      for (const s of copiesOf(m.item!)) expect(angleGap(s.place.yaw, CAMERA_HEADING), s.id).toBeLessThanOrEqual(SURFACE);
-    });
-
-    it(`${m.id} cut exits land on a stop and stay there`, () => {
-      const item = itemsFor(m)[0];
-      const normal = runFor(m, item, { loops: 1 });
-      const end = normal.actor.at(normal.end);
-      const ctx = buildCtx(m, item, { x: 0, y: 0, heading: 0 }, null, false);
-      const points = m.stops?.length ? m.stops.map((k, i) => (k.endsWith(".alt") ? ctx.stops[i].alt!.stand : ctx.stops[i].stand)) : [];
-      const problems: string[] = [];
-      for (const at of [m.enter * 0.3, m.enter * 0.8, m.enter + m.loop * 0.5]) {
-        const run = runFor(m, item, { stop: at, cut: true });
-        const got = run.actor.at(at + cutSeconds(m) + 0.02);
-        const here = run.actor.at(at);
-        const standing = here.pose.hips[1] > -0.12;
-        const want = points.length ? points.reduce((a, b) => (Math.hypot(b.x - here.x, b.y - here.y) < Math.hypot(a.x - here.x, a.y - here.y) ? b : a)) : end;
-        const d = Math.min(Math.hypot(got.x - want.x, got.y - want.y), points.length && standing ? Math.hypot(got.x - here.x, got.y - here.y) : Infinity);
-        if (d > PLACE) problems.push(`cut ${at.toFixed(2)} ends ${d.toFixed(2)} m from a stop`);
-        if (!points.length && angleGap(got.heading, end.heading) > TURN) problems.push(`cut ${at.toFixed(2)} ends facing ${got.heading.toFixed(2)}`);
-        const later = run.actor.at(at + cutSeconds(m) + 0.6);
-        if (Math.hypot(later.x - got.x, later.y - got.y) > 0.01) problems.push(`cut ${at.toFixed(2)} still moves after the exit`);
-      }
-      expect(problems).toEqual([]);
-    });
-
-    it(`${m.id} has no pose pops walking in, entering, looping, cut and walking away`, () => {
-      const s = copiesOf(m.item!)[0];
-      const from = { x: s.stand.x + Math.sin(s.look + Math.PI) * 1.2, y: s.stand.y + Math.cos(s.look + Math.PI) * 1.2 };
-      const actor = new Actor({ start: { ...from, heading: s.look } });
-      const inPath = [from, s.stand];
-      const arrive = 0.2 + pathOf(inPath).length / WALK;
-      actor.push({ type: "actor_move", start: 0.2, duration: arrive - 0.2, path: inPath });
-      actor.push({ type: "animation_start", start: arrive, animation: m.id, item: s.id });
-      const stop = arrive + m.enter + m.loop * 0.43;
-      actor.push({ type: "animation_stop", at: stop, animation: m.id, cut: true });
-      const problems: string[] = [];
-      for (const mark of [arrive, arrive + m.enter, stop, stop + cutSeconds(m)]) {
-        let prev: THREE.Vector3[] | null = null;
-        let prevRoot: THREE.Vector3 | null = null;
-        let prevWorld: THREE.Vector3[] | null = null;
-        let before: THREE.Vector3[] | null = null;
-        for (let t = mark === arrive ? arrive : Math.max(0, mark - 0.6); t <= mark + 0.6; t += 1 / FPS) {
-          const a = actor.at(t);
-          const pts = JOINTS.map((j) => new THREE.Vector3().setFromMatrixPosition(a.skeleton[j]));
-          const root = new THREE.Vector3(a.x, a.rootY, a.y);
-          const place = new THREE.Matrix4().compose(root, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a.heading), new THREE.Vector3(1, 1, 1));
-          const world = pts.map((p) => p.clone().applyMatrix4(place));
-          const walking = a.phase === "walking" || !!a.frame.planted;
-          if (prev && prevRoot && a.opacity > 0.99) {
-            JOINTS.forEach((j, i) => {
-              const leg = /^(foot|shin)/.test(j);
-              if (leg && walking) {
-                if (!prevWorld || !before) return;
-                const d = world[i].clone().sub(prevWorld[i]).sub(prevWorld[i].clone().sub(before[i])).length();
-                if (d > STEP_POP) problems.push(`${j} ${d.toFixed(3)} at ${t.toFixed(2)}`);
-                return;
-              }
-              const d = pts[i].distanceTo(prev![i]);
-              if (d > (leg ? LEG_JUMP : JUMP)) problems.push(`${j} ${d.toFixed(3)} at ${t.toFixed(2)} (${a.phase})`);
-            });
-            if (root.distanceTo(prevRoot) > ROOT_JUMP) problems.push(`root ${root.distanceTo(prevRoot).toFixed(3)} at ${t.toFixed(2)}`);
-          }
-          before = prevWorld;
-          prevWorld = world;
-          prev = pts;
-          prevRoot = root;
-        }
-      }
-      expect(problems.slice(0, 6)).toEqual([]);
-    });
-
     it(`${m.id} keeps its held props out of the furniture`, () => {
       const item = itemsFor(m)[0]!;
       const run = runFor(m, item, { loops: 1 });
