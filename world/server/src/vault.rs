@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{LazyLock, Mutex};
 
-use crate::rules::{KEYCHAIN_SERVICE, KEYCHAIN_USER, MASTER_FILE, PRIVATE_FILE_MODE, RULES, SEAL_CONTEXT};
+use crate::rules::{KEYCHAIN_SERVICE, KEYCHAIN_USER, MASTER_FILE, RULES, SEAL_CONTEXT};
 
 static KEYCHAIN_CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
@@ -156,7 +156,7 @@ fn write_master(path: &Path, master: &[u8]) -> Result<(), String> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
-        options.mode(PRIVATE_FILE_MODE);
+        options.mode(crate::rules::PRIVATE_FILE_MODE);
     }
     use std::io::Write;
     let fresh = path.with_extension(format!("new-{}", uuid::Uuid::new_v4().simple()));
@@ -175,7 +175,7 @@ pub fn master_from_file(entries: &dyn Entries, place: &Path, sealed: Option<&[u8
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(PRIVATE_FILE_MODE)).map_err(|e| e.to_string())?;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(crate::rules::PRIVATE_FILE_MODE)).map_err(|e| e.to_string())?;
         }
         return decoded(&stored);
     }

@@ -11545,7 +11545,7 @@
      "has": "let entry"
     },
     {
-     "at": "desktop/src/bridge.rs:433",
+     "at": "desktop/src/bridge.rs:434",
      "has": "fn screen_key_store"
     },
     {

@@ -52,6 +52,11 @@ fn the_master_key_file_is_made_whole_or_not_at_all_and_kept_private() {
         .map(|e| e.file_name().to_string_lossy().to_string())
         .collect();
     assert_eq!(names, vec![crate::rules::MASTER_FILE.to_string()], "no half-written file is left beside it");
+    assert_eq!(
+        crate::vault::master_from_file(&entries, dir.path(), None).unwrap(),
+        made,
+        "the key read back is the one made"
+    );
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
