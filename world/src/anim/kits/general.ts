@@ -36,6 +36,7 @@ export const GENERAL = {
   stopScale: 0.7,
   stopMin: 0.34,
   stopMax: 1.0,
+  stopLate: 0.25,
 };
 
 function origin(ctx: Ctx, t: number, heading = ctx.origin.heading): Frame {
@@ -125,8 +126,11 @@ const walk: MoveDef = {
       const v = st && st.phase === "enter" ? (WALK * st.t) / GENERAL.walkEnter : WALK;
       const T = GENERAL.walkStop;
       if (d0 <= 0) return origin(ctx, t);
-      const p0 = phaseMap(Infinity).phi(d0);
-      const want = (Math.ceil(2 * p0 - 1e-9) / 2 + GAIT_IK.stance - p0) * GAIT_IK.stride * GENERAL.stopScale;
+      const prior = phaseMap(Infinity);
+      const p0 = prior.phi(d0);
+      const least = Math.ceil(2 * p0 - 1e-9) / 2;
+      const lands = prior.dist(least);
+      const want = least - p0 < GENERAL.stopLate ? lands + GAIT_IK.front * prior.scale(lands) - d0 : (least + GAIT_IK.stance - p0) * GAIT_IK.stride * GENERAL.stopScale;
       const D = Math.min(v * T * GENERAL.stopMax, Math.max(v * T * GENERAL.stopMin, want));
       const length = d0 + D;
       const q = Math.min(t, T);

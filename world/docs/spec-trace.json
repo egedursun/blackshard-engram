@@ -3281,7 +3281,7 @@
      "has": "st.play("
     },
     {
-     "at": "src/anim/kits/general.ts:403",
+     "at": "src/anim/kits/general.ts:407",
      "has": "id: \"denied\","
     }
    ],
@@ -7135,7 +7135,7 @@
      "has": "export function atStand"
     },
     {
-     "at": "src/anim/kits/private/gym.ts:298",
+     "at": "src/anim/kits/private/gym.ts:300",
      "has": "return benchWalk(g, t, q.k, true"
     }
    ],
@@ -18445,7 +18445,7 @@
      "has": "\"id\": \"idle\""
     },
     {
-     "at": "src/anim/kits/general.ts:78",
+     "at": "src/anim/kits/general.ts:79",
      "has": "id: \"idle\","
     }
    ],
@@ -18476,7 +18476,7 @@
      "has": "\"id\": \"walk\""
     },
     {
-     "at": "src/anim/kits/general.ts:111",
+     "at": "src/anim/kits/general.ts:112",
      "has": "id: \"walk\","
     },
     {
@@ -18519,7 +18519,7 @@
      "has": "\"id\": \"stretch\""
     },
     {
-     "at": "src/anim/kits/general.ts:220",
+     "at": "src/anim/kits/general.ts:224",
      "has": "id: \"stretch\","
     },
     {
@@ -18565,7 +18565,7 @@
      "has": "\"id\": \"think\""
     },
     {
-     "at": "src/anim/kits/general.ts:239",
+     "at": "src/anim/kits/general.ts:243",
      "has": "id: \"think\","
     },
     {
@@ -18606,7 +18606,7 @@
      "has": "\"id\": \"talk\""
     },
     {
-     "at": "src/anim/kits/general.ts:269",
+     "at": "src/anim/kits/general.ts:273",
      "has": "id: \"talk\","
     },
     {
@@ -18648,7 +18648,7 @@
      "has": "\"id\": \"queue\""
     },
     {
-     "at": "src/anim/kits/general.ts:298",
+     "at": "src/anim/kits/general.ts:302",
      "has": "id: \"queue\","
     },
     {
@@ -18689,7 +18689,7 @@
      "has": "\"id\": \"approval\""
     },
     {
-     "at": "src/anim/kits/general.ts:330",
+     "at": "src/anim/kits/general.ts:334",
      "has": "id: \"approval\","
     },
     {
@@ -18734,7 +18734,7 @@
      "has": "\"id\": \"error\""
     },
     {
-     "at": "src/anim/kits/general.ts:378",
+     "at": "src/anim/kits/general.ts:382",
      "has": "id: \"error\","
     },
     {
@@ -18769,7 +18769,7 @@
      "has": "\"id\": \"denied\""
     },
     {
-     "at": "src/anim/kits/general.ts:403",
+     "at": "src/anim/kits/general.ts:407",
      "has": "id: \"denied\","
     }
    ],
@@ -18800,7 +18800,7 @@
      "has": "\"id\": \"stopped\""
     },
     {
-     "at": "src/anim/kits/general.ts:439",
+     "at": "src/anim/kits/general.ts:443",
      "has": "id: \"stopped\","
     }
    ],
@@ -18834,27 +18834,27 @@
      "has": "\"id\": \"yawn\""
     },
     {
-     "at": "src/anim/kits/general.ts:585",
+     "at": "src/anim/kits/general.ts:589",
      "has": "id: \"yawn\","
     },
     {
-     "at": "src/anim/kits/general.ts:636",
+     "at": "src/anim/kits/general.ts:640",
      "has": "id: \"look_around\","
     },
     {
-     "at": "src/anim/kits/general.ts:713",
+     "at": "src/anim/kits/general.ts:717",
      "has": "id: \"hands_in_pockets\","
     },
     {
-     "at": "src/anim/kits/general.ts:758",
+     "at": "src/anim/kits/general.ts:762",
      "has": "id: \"sit_brief.bench\","
     },
     {
-     "at": "src/anim/kits/general.ts:797",
+     "at": "src/anim/kits/general.ts:801",
      "has": "id: \"sit_brief.sofa\","
     },
     {
-     "at": "src/anim/kits/general.ts:775",
+     "at": "src/anim/kits/general.ts:779",
      "has": "id: \"sit_brief.window_seat\","
     },
     {
@@ -19573,7 +19573,7 @@
      "has": "\"id\": \"laundry\""
     },
     {
-     "at": "src/anim/kits/private/bath.ts:692",
+     "at": "src/anim/kits/private/bath.ts:697",
      "has": "{ kind: \"washing_machine\", moves: [{"
     }
    ],
@@ -20005,7 +20005,7 @@
      "has": "\"id\": \"shower\""
     },
     {
-     "at": "src/anim/kits/private/bath.ts:692",
+     "at": "src/anim/kits/private/bath.ts:697",
      "has": "moves:"
     },
     {
@@ -20043,7 +20043,7 @@
      "has": "\"id\": \"brush\""
     },
     {
-     "at": "src/anim/kits/private/bath.ts:692",
+     "at": "src/anim/kits/private/bath.ts:697",
      "has": "moves:"
     }
    ],
@@ -20110,7 +20110,7 @@
      "has": "\"id\": \"exercise.pull_up\""
     },
     {
-     "at": "src/anim/kits/private/gym.ts:711",
+     "at": "src/anim/kits/private/gym.ts:713",
      "has": "moves:"
     }
    ],
@@ -20141,7 +20141,7 @@
      "has": "\"id\": \"exercise.weights\""
     },
     {
-     "at": "src/anim/kits/private/gym.ts:717",
+     "at": "src/anim/kits/private/gym.ts:719",
      "has": "id: \"exercise.weights\","
     }
    ],
@@ -20172,7 +20172,7 @@
      "has": "\"id\": \"exercise.jump_rope\""
     },
     {
-     "at": "src/anim/kits/private/gym.ts:711",
+     "at": "src/anim/kits/private/gym.ts:713",
      "has": "moves:"
     }
    ],
@@ -20203,7 +20203,7 @@
      "has": "\"id\": \"exercise.punch_bag\""
     },
     {
-     "at": "src/anim/kits/private/gym.ts:711",
+     "at": "src/anim/kits/private/gym.ts:713",
      "has": "moves:"
     }
    ],
@@ -20234,7 +20234,7 @@
      "has": "\"id\": \"exercise.treadmill\""
     },
     {
-     "at": "src/anim/kits/private/gym.ts:711",
+     "at": "src/anim/kits/private/gym.ts:713",
      "has": "moves:"
     }
    ],
@@ -20265,11 +20265,11 @@
      "has": "\"id\": \"toilet\""
     },
     {
-     "at": "src/anim/kits/private/bath.ts:707",
+     "at": "src/anim/kits/private/bath.ts:712",
      "has": "id: \"toilet\","
     },
     {
-     "at": "src/anim/kits/private/bath.ts:632",
+     "at": "src/anim/kits/private/bath.ts:637",
      "has": "const door"
     },
     {
@@ -24505,7 +24505,7 @@
    "text": "The character doesn't walk: engram_reply plays once in place (stone in the palm, figure rising, a nod, the stone fading), then thinking.",
    "impl": [
     {
-     "at": "src/anim/kits/general.ts:476",
+     "at": "src/anim/kits/general.ts:480",
      "has": "const engramReply: MoveDef = {"
     },
     {

@@ -71,11 +71,11 @@ function cryoGeo(ctx: Ctx): Geo {
   return { s, edge: at(CRYO.edge), inner: pt(cx, cz), climb: at(CRYO.climbTo), out, inward: out + Math.PI, face: CAMERA_HEADING + CRYO.turn };
 }
 
-function climbStep(a: Frame, b: Frame, k: number, up: boolean): Frame {
+function climbStep(a: Frame, b: Frame, k: number, up: boolean, top = CRYO.floor): Frame {
   const f = step(a, { ...b, rootY: a.rootY }, k);
   const [r0, r1] = CRYO.ramp;
   const q = up ? smooth((k - r0) / (r1 - r0)) : 1 - smooth((k - (1 - r1)) / (r1 - r0));
-  f.rootY = CRYO.floor * q;
+  f.rootY = top * q;
   f.planted = true;
   return f;
 }
@@ -177,7 +177,7 @@ function cryoInFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
     if (sk < m[2]) return step(stand({ x: from.x, y: from.y }, from.heading, t), stand(g.s.stand, g.s.look, t), k);
     if (sk < m[3]) {
       const q = seg(k, [0, 0.45, 1]);
-      if (q.i === 0) return climbStep(blend(from, center, smooth(q.k)), tuck(stand(g.edge, g.out, t)), q.k, false);
+      if (q.i === 0) return climbStep(from, tuck(stand(g.edge, g.out, t)), q.k, false, from.rootY ?? 0);
       return walkOut(g, t, q.k, CRYO.inExit * 0.55, true);
     }
     return leave(g, t, k, CRYO.cutMarks, CRYO.inExit, from);
