@@ -28,7 +28,12 @@ export function naturalWidth(el: HTMLElement | null): number {
   if (!el) return 0;
   const view = el.ownerDocument.defaultView;
   const style = view?.getComputedStyle(el);
-  if (!style || !style.display.includes("flex")) return el.scrollWidth;
+  if (!style || !style.display.includes("flex")) {
+    const range = el.ownerDocument.createRange();
+    range.selectNodeContents(el);
+    const content = range.getBoundingClientRect().width;
+    return content > 0 ? Math.ceil(content) : el.scrollWidth;
+  }
   const kids = Array.from(el.children).filter((k): k is HTMLElement => view!.getComputedStyle(k).position !== "absolute");
   const gap = Number.parseFloat(style.columnGap) || 0;
   return kids.reduce((sum, k) => sum + Math.max(k.scrollWidth, k.getBoundingClientRect().width), 0) + gap * Math.max(0, kids.length - 1);

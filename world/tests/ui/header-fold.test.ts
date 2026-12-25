@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buttonsWidth, foldFor, FOLD_FRAME_PX } from "../../src/ui/header-fold";
+import { buttonsWidth, foldFor, FOLD_FRAME_PX, naturalWidth } from "../../src/ui/header-fold";
 
 describe("the world header folds its buttons before it cuts the brand or the connection", () => {
   it("keeps every button while the title fits, then folds the small ones, then settings and activity", () => {
@@ -28,5 +28,17 @@ describe("the world header folds its buttons before it cuts the brand or the con
     const fits = FOLD_FRAME_PX + buttonsWidth(0, true, true) + text;
     expect(foldFor(fits, text, true, true)).toBe(0);
     expect(foldFor(fits, text, true, true, 1)).toBe(1);
+  });
+
+  it("measures a title by its text, not by the room it was given, so a wide header unfolds again", () => {
+    let content = 154.4;
+    const doc = {
+      defaultView: { getComputedStyle: () => ({ display: "block" }) },
+      createRange: () => ({ selectNodeContents: () => {}, getBoundingClientRect: () => ({ width: content }) }),
+    };
+    const title = { ownerDocument: doc, scrollWidth: 361 } as unknown as HTMLElement;
+    expect(naturalWidth(title)).toBe(155);
+    content = 0;
+    expect(naturalWidth(title)).toBe(361);
   });
 });
