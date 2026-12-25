@@ -175,7 +175,13 @@ fn doing_line(seen: &Seen, lang: Lang) -> String {
                 let (tr, en) = crate::text::snacks::said(crate::text::snacks::SnackWords::Eating, s);
                 fill(w(lang, HereWords::Doing), &[("doing", lang.pick((&tr, &en)))])
             }
-            None => w(lang, HereWords::Standing).to_string(),
+            None => match crate::rules::meals::meal_of(id) {
+                Some(m) => {
+                    let (tr, en) = crate::text::meals::said(crate::text::meals::MealWords::Eating, m);
+                    fill(w(lang, HereWords::Doing), &[("doing", lang.pick((&tr, &en)))])
+                }
+                None => w(lang, HereWords::Standing).to_string(),
+            },
         },
         Doing::Life(kind) => match doing(kind) {
             Some(d) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick(d))]),

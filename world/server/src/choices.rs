@@ -1,10 +1,12 @@
 use crate::life::{EXERCISE, EXERCISES};
+use crate::rules::meals;
 use crate::rules::snacks::{self, Menu};
 use crate::text::Code;
 use serde_json::{json, Map, Value};
 
 pub const SNACK: &str = "snack";
 pub const FRUIT: &str = "fruit";
+pub const EAT: &str = "eat";
 
 #[derive(Clone, Copy, Debug)]
 pub struct Choice {
@@ -14,6 +16,7 @@ pub struct Choice {
     pub item: fn(&str) -> Option<&'static str>,
     pub weight: fn(&str) -> u64,
     pub moves: bool,
+    pub fits: fn(&str, u32) -> bool,
 }
 
 fn exercise_ids() -> Vec<&'static str> {
@@ -44,7 +47,11 @@ fn even(_: &str) -> u64 {
     1
 }
 
-pub const CHOICES: [Choice; 3] = [
+fn always(_: &str, _: u32) -> bool {
+    true
+}
+
+pub const CHOICES: [Choice; 4] = [
     Choice {
         kind: EXERCISE,
         key: "exercise",
@@ -52,6 +59,7 @@ pub const CHOICES: [Choice; 3] = [
         item: exercise_item,
         weight: even,
         moves: true,
+        fits: always,
     },
     Choice {
         kind: SNACK,
@@ -60,6 +68,7 @@ pub const CHOICES: [Choice; 3] = [
         item: snack_item,
         weight: even,
         moves: true,
+        fits: always,
     },
     Choice {
         kind: FRUIT,
@@ -68,6 +77,16 @@ pub const CHOICES: [Choice; 3] = [
         item: fruit_item,
         weight: even,
         moves: true,
+        fits: always,
+    },
+    Choice {
+        kind: EAT,
+        key: "meal",
+        ids: meals::ids,
+        item: meals::item,
+        weight: meals::weight,
+        moves: true,
+        fits: meals::fits,
     },
 ];
 
@@ -99,6 +118,11 @@ pub fn weighted(kind: &str) -> Vec<(&'static str, u64)> {
     of(kind)
         .map(|c| (c.ids)().into_iter().map(|id| (id, (c.weight)(id))).collect())
         .unwrap_or_default()
+}
+
+pub fn weighted_at(kind: &str, hour: u32) -> Vec<(&'static str, u64)> {
+    let Some(c) = of(kind) else { return Vec::new() };
+    weighted(kind).into_iter().filter(|(id, _)| (c.fits)(id, hour)).collect()
 }
 
 pub fn schema() -> Map<String, Value> {

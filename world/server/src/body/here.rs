@@ -55,7 +55,7 @@ impl Stage {
         } else if let Some(a) = act.filter(|a| matches!(a.phase, Phase::Running { .. })) {
             let food = a
                 .variant
-                .filter(|v| crate::choices::moves(a.kind.name, v) && crate::rules::snacks::snack_of(v).is_some());
+                .filter(|v| crate::choices::moves(a.kind.name, v) && (crate::rules::snacks::snack_of(v).is_some() || crate::rules::meals::meal_of(v).is_some()));
             (food.map_or(Doing::Life(a.kind.name), Doing::Eating), act_item)
         } else if playing.is_some_and(|p| p.id == crate::life::CRYO_IN) {
             (Doing::Cryo, house().copies_of(crate::rules::AGENT_HOME).next().map(|i| i.id.as_str()))
