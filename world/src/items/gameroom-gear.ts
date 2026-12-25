@@ -10,13 +10,51 @@ export const GEAR_TONES = TONES.gear;
 export const GLOW = 1.4;
 
 export const GAMEROOM_GEAR = {
-  pool: { height: 0.8, rail: 0.11, cushion: 0.035, bed: 0.03, apron: 0.2, leg: 0.075, pocket: 0.055, ball: 0.028, cue: 1.45, diamonds: 3 },
+  pool: {
+    height: 0.8,
+    rail: 0.11,
+    cushion: 0.035,
+    bed: 0.03,
+    apron: 0.2,
+    leg: 0.075,
+    pocket: 0.055,
+    gap: 1.1,
+    mouth: 0.05,
+    aim: 0.02,
+    ball: 0.028,
+    cue: 1.45,
+    cueTip: 0.006,
+    cueMid: 0.009,
+    cueButt: 0.014,
+    diamonds: 3,
+    foot: 0.56,
+    cueBall: [-0.56, 0] as [number, number],
+    play: [[-0.603, 0.209], [-0.661, -0.157], [-0.049, -0.279], [-0.346, -0.037]] as [number, number][],
+    chalk: [[-0.86, 1], [0.86, -1]] as [number, number][],
+    chalkSize: 0.022,
+  },
   rack: { from: 0.28, board: 1.28, cues: 4, cue: 1.45, tip: 0.006, butt: 0.016, tray: 0.08 },
   table: { height: 0.76, top: 0.025, line: 0.02, net: 0.1525, post: 0.02, paddle: 0.075, handle: 0.1, ball: 0.02, wheel: 0.05, inset: 0.4, side: 0.25, turn: [0.4 + Math.PI / 2, -2.6 + Math.PI / 2] as [number, number], rest: [-0.4, 1.0] as [number, number] },
   foos: { field: 0.7, body: 0.3, top: 0.9, legs: 0.6, rods: [1, 2, 3, 5, 5, 3, 2, 1], teams: [0, 0, 1, 0, 1, 0, 1, 1], rod: 0.008, grip: 0.12, player: 0.07, rise: 0.12, axle: 0.1, bumper: 0.55, ball: 0.017, cup: 0.022, beads: { step: 0.03, from: 0.1, slide: 0.04 } },
   arcade: { height: 1.8, base: 0.9, panel: 0.95, screen: 0.52, marquee: 0.2, molding: 0.012, buttons: 6 },
   pinball: { legs: 0.73, body: 0.24, slope: 0.1, glass: 0.008, box: 0.75, boxDepth: 0.2, marquee: 0.16 },
-  dart: { center: 1.73, board: 0.225, surround: 0.3, sectors: 20, darts: 3 },
+  dart: {
+    center: 1.73,
+    board: 0.225,
+    surround: 0.3,
+    sectors: 20,
+    darts: 3,
+    rest: [[0.03, 0.04], [-0.05, -0.02], [0.07, -0.09]] as [number, number][],
+    point: 0.032,
+    barrel: 0.046,
+    shaft: 0.034,
+    flight: 0.036,
+    barrelR: 0.0036,
+    shaftR: 0.0022,
+    wing: 0.016,
+    depth: 0.012,
+    tilt: 0.18,
+  },
   media: { height: 0.46, tv: [1.88, 1.06] as [number, number], stand: 0.09, bezel: 0.015, pads: 2 },
   sofa: { seat: 0.44, back: 0.86, arm: 0.62, armW: 0.16, cushion: 0.12 },
   claw: { height: 1.85, base: 0.85, glass: 0.75, prizes: 9 },
@@ -51,63 +89,114 @@ function turnedLeg(h: number, r: number): THREE.BufferGeometry {
   return G.lathe(`gear.leg:${h.toFixed(3)}:${r.toFixed(3)}`, [[0, 0], [r * 0.8, 0], [r * 0.9, h * 0.06], [r * 0.6, h * 0.12], [r * 0.55, h * 0.5], [r * 0.75, h * 0.62], [r * 0.6, h * 0.72], [r, h * 0.9], [r, h], [0, h]], 16);
 }
 
+export type PoolLayout = { w: number; d: number; top: number; bedTop: number; ballY: number; xc: number; zc: number; longSpan: number; endSpan: number; gap: number; pockets: [number, number][]; aims: [number, number][]; railZ: number };
+
+export function poolLayout(w: number, d: number): PoolLayout {
+  const p = P.pool;
+  const cx = w / 2 - p.rail * 0.85;
+  const cz = d / 2 - p.rail * 0.85;
+  const bedTop = p.height - p.rail * 0.55 + p.bed / 2;
+  const xc = w / 2 - p.rail - p.cushion + 0.01;
+  const zc = d / 2 - p.rail - p.cushion + 0.01;
+  const pockets: [number, number][] = [[-cx, -cz], [0, -cz], [cx, -cz], [-cx, cz], [0, cz], [cx, cz]];
+  return {
+    w,
+    d,
+    top: p.height,
+    bedTop,
+    ballY: bedTop + p.ball,
+    xc,
+    zc,
+    longSpan: (w - p.rail * 2 - p.pocket * 2) / 2 - p.mouth,
+    endSpan: (d - p.rail * 2 - p.pocket * 2) / 2 - p.mouth,
+    gap: p.pocket * p.gap,
+    pockets,
+    aims: pockets.map(([x, z]) => [x === 0 ? 0 : Math.sign(x) * (xc - p.aim), Math.sign(z) * (zc - (x === 0 ? 0 : p.aim))] as [number, number]),
+    railZ: d / 2 - p.rail / 2,
+  };
+}
+
+export function rackSpots(): [number, number][] {
+  const p = P.pool;
+  const out: [number, number][] = [];
+  for (let row = 0; row < 5; row++) for (let k = 0; k <= row; k++) out.push([p.foot + row * p.ball * 1.75, -(k - row / 2) * p.ball * 2.02]);
+  return out;
+}
+
+export function poolCue(name: string): THREE.Group {
+  const p = P.pool;
+  const cue = new THREE.Group();
+  cue.name = name;
+  put(cue, G.cyl(p.cueTip, p.cueMid, p.cue * 0.6, 10), mat(T.maple, { rough: 0.4 }), [0, p.cue * 0.2, 0], { name: "pool.cue" });
+  put(cue, G.cyl(p.cueMid, p.cueButt, p.cue * 0.4, 10), mat(T.ebony, { rough: 0.2 }), [0, -p.cue * 0.3, 0], { name: "pool.cue" });
+  put(cue, G.cyl(p.cueTip, p.cueTip, 0.012, 10), mat(T.tip, { rough: 0.8 }), [0, p.cue * 0.5 + 0.006, 0], { name: "pool.tip" });
+  return cue;
+}
+
+export function layCue(cue: THREE.Object3D, butt: [number, number, number], tip: [number, number, number]): void {
+  const a = new THREE.Vector3(...butt);
+  const b = new THREE.Vector3(...tip);
+  const dir = b.clone().sub(a).normalize();
+  cue.position.copy(a.clone().add(b).multiplyScalar(0.5));
+  cue.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+}
+
+export function cueRest(L: PoolLayout, which: 0 | 1): { butt: [number, number, number]; tip: [number, number, number] } {
+  const p = P.pool;
+  const z = (which === 0 ? 1 : -1) * L.railZ;
+  return { butt: [-p.cue / 2, L.top + p.cueButt, z], tip: [p.cue / 2, L.top + p.cueTip, z] };
+}
+
 function poolTable(s: Size): THREE.Group {
   const g = new THREE.Group();
   const p = P.pool;
+  const L = poolLayout(s.w, s.d);
   const top = p.height;
   const legH = top - p.apron - p.rail * 0.55;
-  for (const sx of [-1, 1]) for (const sz of [-1, 0, 1]) put(g, turnedLeg(legH, p.leg), woodDeep(), [sx * (s.w / 2 - 0.16), 0, sz * (s.d / 2 - 0.2)], { name: "pool.leg" });
+  for (const sz of [-1, 1]) for (const sx of [-1, 0, 1]) put(g, turnedLeg(legH, p.leg), woodDeep(), [sx * (s.w / 2 - 0.2), 0, sz * (s.d / 2 - 0.16)], { name: "pool.leg" });
   put(g, G.bev(s.w - 0.16, p.apron, s.d - 0.16, 0.02), wood(), [0, legH + p.apron / 2, 0], { name: "pool.apron" });
   put(g, G.bev(s.w - 0.2, 0.02, s.d - 0.2, 0.006), mat(T.brass, { rough: 0.2, metal: 0.75 }), [0, legH + 0.02, 0], { name: "pool.trim" });
   const bedY = top - p.rail * 0.55;
   put(g, G.box(s.w - p.rail * 1.6, p.bed, s.d - p.rail * 1.6), felt(), [0, bedY, 0], { name: "pool.bed" });
-  for (const sx of [-1, 1]) {
-    put(g, G.bev(p.rail, p.rail * 0.6, s.d, 0.012), wood(), [sx * (s.w / 2 - p.rail / 2), top - p.rail * 0.3, 0], { name: "pool.rail" });
-    put(g, G.box(p.cushion, p.rail * 0.3, s.d - p.rail * 2 - p.pocket * 2), feltDeep(), [sx * (s.w / 2 - p.rail - p.cushion / 2 + 0.01), top - p.rail * 0.3, 0], { name: "pool.cushion" });
-  }
+  const railY = top - p.rail * 0.3;
   for (const sz of [-1, 1]) {
-    put(g, G.bev(s.w - p.rail * 2, p.rail * 0.6, p.rail, 0.012), wood(), [0, top - p.rail * 0.3, sz * (s.d / 2 - p.rail / 2)], { name: "pool.rail" });
-    put(g, G.box(s.w - p.rail * 2 - p.pocket * 2, p.rail * 0.3, p.cushion), feltDeep(), [0, top - p.rail * 0.3, sz * (s.d / 2 - p.rail - p.cushion / 2 + 0.01)], { name: "pool.cushion" });
+    put(g, G.bev(s.w, p.rail * 0.6, p.rail, 0.012), wood(), [0, railY, sz * L.railZ], { name: "pool.rail" });
+    const span = L.longSpan - L.gap;
+    for (const sx of [-1, 1]) put(g, G.box(span, p.rail * 0.3, p.cushion), feltDeep(), [sx * (L.gap + span / 2), railY, sz * (L.zc + p.cushion / 2)], { name: "pool.cushion" });
+  }
+  for (const sx of [-1, 1]) {
+    put(g, G.bev(p.rail, p.rail * 0.6, s.d - p.rail * 2, 0.012), wood(), [sx * (s.w / 2 - p.rail / 2), railY, 0], { name: "pool.rail" });
+    put(g, G.box(p.cushion, p.rail * 0.3, L.endSpan * 2), feltDeep(), [sx * (L.xc + p.cushion / 2), railY, 0], { name: "pool.cushion" });
   }
   const pearl = mat(T.pearl, { rough: 0.2 });
-  for (const sx of [-1, 1])
+  for (const sz of [-1, 1])
     for (let k = 1; k <= p.diamonds * 2 + 1; k++) {
       if (k === p.diamonds + 1) continue;
-      put(g, G.cyl(0.008, 0.008, 0.004, 8), pearl, [sx * (s.w / 2 - p.rail / 2), top + 0.001, -s.d / 2 + (s.d * k) / (p.diamonds * 2 + 2)], { name: "pool.diamond" });
+      put(g, G.cyl(0.008, 0.008, 0.004, 8), pearl, [-s.w / 2 + (s.w * k) / (p.diamonds * 2 + 2), top + 0.001, sz * L.railZ], { name: "pool.diamond" });
     }
-  for (const sx of [-1, 1])
-    for (const sz of [-1, 0, 1]) {
-      const at: [number, number, number] = [sx * (s.w / 2 - p.rail * 0.85), top - 0.01, sz * (s.d / 2 - p.rail * 0.85)];
-      put(g, G.cyl(p.pocket, p.pocket * 0.8, 0.05, 18), black(), [at[0], at[1] - 0.02, at[2]], { name: "pool.pocket" });
-      put(g, G.torus(p.pocket, 0.008, 18), chrome(), at, { name: "pool.pocketrim", rot: [Math.PI / 2, 0, 0] });
-    }
-  const ballY = bedY + p.bed / 2 + p.ball;
+  for (const [x, z] of L.pockets) {
+    put(g, G.cyl(p.pocket, p.pocket * 0.8, 0.05, 18), black(), [x, top - 0.03, z], { name: "pool.pocket" });
+    put(g, G.torus(p.pocket, 0.008, 18), chrome(), [x, top - 0.01, z], { name: "pool.pocketrim", rot: [Math.PI / 2, 0, 0] });
+  }
   const colors = T.balls;
-  let n = 0;
-  const foot = s.d / 4;
-  for (let row = 0; row < 5; row++)
-    for (let k = 0; k <= row; k++) {
-      const x = (k - row / 2) * p.ball * 2.02;
-      const z = foot + row * p.ball * 1.75;
-      put(g, G.sphere(p.ball, 14, 10), mat(colors[n % colors.length], { rough: 0.2 }), [x, ballY, z], { name: "pool.ball" });
-      n++;
-    }
+  rackSpots().forEach(([x, z], n) => put(g, G.sphere(p.ball, 14, 10), mat(colors[n % colors.length], { rough: 0.2 }), [x, L.ballY, z], { name: "pool.ball" }));
+  p.play.forEach(([x, z], n) => put(g, G.sphere(p.ball, 14, 10), mat(colors[n % colors.length], { rough: 0.2 }), [x, L.ballY, z], { name: `pool.play.${n}` }));
   const rackMat = woodDeep();
-  const tri: [number, number][] = [[0, foot - p.ball * 1.4], [-p.ball * 5.6, foot + p.ball * 8.3], [p.ball * 5.6, foot + p.ball * 8.3]];
+  const f = p.foot;
+  const tri: [number, number][] = [[f - p.ball * 1.4, 0], [f + p.ball * 8.3, p.ball * 5.6], [f + p.ball * 8.3, -p.ball * 5.6]];
   tri.forEach((a, i) => {
     const b = tri[(i + 1) % 3];
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     put(g, G.box(len, 0.02, 0.012), rackMat, [(a[0] + b[0]) / 2, bedY + p.bed / 2 + 0.01, (a[1] + b[1]) / 2], { name: "pool.rack", rot: [0, -Math.atan2(b[1] - a[1], b[0] - a[0]), 0] });
   });
-  put(g, G.sphere(p.ball, 14, 10), white(), [0, ballY, -s.d / 4], { name: "pool.cueball" });
-  const cue = new THREE.Group();
-  cue.position.set(-0.12, bedY + p.bed / 2 + 0.014, -0.15);
-  cue.rotation.set(Math.PI / 2, 0, 0.35);
-  put(cue, G.cyl(0.006, 0.009, p.cue * 0.6, 10), mat(T.maple, { rough: 0.4 }), [0, p.cue * 0.2, 0], { name: "pool.cue" });
-  put(cue, G.cyl(0.009, 0.014, p.cue * 0.4, 10), mat(T.ebony, { rough: 0.2 }), [0, -p.cue * 0.3, 0], { name: "pool.cue" });
-  put(cue, G.cyl(0.006, 0.006, 0.012, 10), mat(T.tip, { rough: 0.8 }), [0, p.cue * 0.5 + 0.006, 0], { name: "pool.tip" });
-  g.add(cue);
-  put(g, G.box(0.022, 0.022, 0.022), mat(T.chalk, { rough: 0.8 }), [s.w / 2 - p.rail / 2, top + 0.011, s.d / 2 - 0.3], { name: "pool.chalk" });
+  put(g, G.sphere(p.ball, 14, 10), white(), [p.cueBall[0], L.ballY, p.cueBall[1]], { name: "pool.cueball" });
+  for (const which of [0, 1] as const) {
+    const cue = poolCue(`pool.rest.${which}`);
+    const r = cueRest(L, which);
+    layCue(cue, r.butt, r.tip);
+    g.add(cue);
+  }
+  p.chalk.forEach(([x, side], k) => put(g, G.box(p.chalkSize, p.chalkSize, p.chalkSize), mat(T.chalk, { rough: 0.8 }), [x, top + p.chalkSize / 2, side * L.railZ], { name: `pool.chalk.${k}` }));
   return g;
 }
 
@@ -429,6 +518,38 @@ function pinball(s: Size): THREE.Group {
   return g;
 }
 
+export function dartModel(k: number, prefix: string): THREE.Group {
+  const d = P.dart;
+  const g = new THREE.Group();
+  const along: [number, number, number] = [Math.PI / 2, 0, 0];
+  const steel = mat(T.steel, { rough: 0.2, metal: 0.75 });
+  put(g, G.cyl(0.0006, 0.0016, d.point, 6), chrome(), [0, 0, d.barrel / 2 + d.point / 2], { name: `${prefix}.tip`, rot: along });
+  put(g, G.cyl(d.barrelR * 0.75, d.barrelR, d.barrel, 10), steel, [0, 0, 0], { name: `${prefix}.barrel`, rot: along });
+  put(g, G.cyl(d.shaftR, d.shaftR, d.shaft, 8), mat(T.ink, { rough: 0.4 }), [0, 0, -d.barrel / 2 - d.shaft / 2], { name: `${prefix}.shaft`, rot: along });
+  const tone = mat(T.flight[k % T.flight.length], { rough: 0.4 });
+  const back = -d.barrel / 2 - d.shaft - d.flight / 2 + 0.006;
+  put(g, G.box(d.wing * 2, 0.0012, d.flight), tone, [0, 0, back], { name: `${prefix}.flight` });
+  put(g, G.box(0.0012, d.wing * 2, d.flight), tone, [0, 0, back], { name: `${prefix}.flight` });
+  return g;
+}
+
+export function dartLength(): number {
+  const d = P.dart;
+  return d.point + d.barrel + d.shaft + d.flight - 0.006;
+}
+
+export function stick(dart: THREE.Object3D, at: [number, number, number]): void {
+  const d = P.dart;
+  const into = new THREE.Vector3(0, -Math.sin(d.tilt), -Math.cos(d.tilt));
+  const reach = d.barrel / 2 + d.point - d.depth;
+  dart.position.set(at[0] - into.x * reach, at[1] - into.y * reach, at[2] - into.z * reach);
+  dart.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), into);
+}
+
+export function dartFace(s: Pick<Size, "d">): number {
+  return -s.d / 2 + 0.046;
+}
+
 function dartboard(s: Size): THREE.Group {
   const g = new THREE.Group();
   const d = P.dart;
@@ -436,7 +557,7 @@ function dartboard(s: Size): THREE.Group {
   const disc = new THREE.Group();
   disc.position.set(0, d.center, back + 0.03);
   put(disc, G.cyl(d.surround, d.surround, 0.03, 40), mat(T.black, { rough: 0.8 }), [0, 0, 0], { name: "dart.surround", rot: [Math.PI / 2, 0, 0] });
-  const face = back + 0.046;
+  const face = dartFace(s);
   const span = (Math.PI * 2) / d.sectors;
   const rings: [number, number, boolean][] = [
     [d.board * 0.95, d.board, true],
@@ -459,16 +580,12 @@ function dartboard(s: Size): THREE.Group {
   put(g, G.circle(d.board * 0.03, 16), red, [0, d.center, face + 0.002], { name: "dart.bull", shadow: false });
   put(g, G.torus(d.board, 0.003, 40), chrome(), [0, d.center, face + 0.002], { name: "dart.wire" });
   g.add(disc);
-  const darts: [number, number, string][] = [[0.03, 0.04, T.flight[0]], [-0.05, -0.02, T.flight[1]], [0.07, -0.09, T.flight[2]]];
-  for (const [x, y, c] of darts.slice(0, d.darts)) {
-    const dart = new THREE.Group();
-    dart.position.set(x, d.center + y, face);
-    put(dart, G.cyl(0.002, 0.002, 0.012, 6), chrome(), [0, 0, 0.006], { name: "dart.tip", rot: [Math.PI / 2, 0, 0] });
-    put(dart, G.cyl(0.004, 0.005, 0.03, 10), mat(T.steel, { rough: 0.2, metal: 0.75 }), [0, 0, 0.026], { name: "dart.barrel", rot: [Math.PI / 2, 0, 0] });
-    put(dart, G.box(0.022, 0.003, 0.016), mat(c, { rough: 0.4 }), [0, 0, 0.04], { name: "dart.flight" });
-    put(dart, G.box(0.003, 0.022, 0.016), mat(c, { rough: 0.4 }), [0, 0, 0.04], { name: "dart.flight" });
+  d.rest.forEach(([x, y], k) => {
+    const dart = dartModel(k, "dart");
+    dart.name = `dart.stuck.${k}`;
+    stick(dart, [x, d.center + y, face]);
     g.add(dart);
-  }
+  });
   put(g, G.bev(s.w, 0.02, s.d, 0.004), mat(T.black, { rough: 0.4 }), [0, d.center - d.surround - 0.02, 0], { name: "dart.cabinet" });
   return g;
 }
@@ -676,19 +793,9 @@ function trophyShelf(s: Size): THREE.Group {
   return g;
 }
 
-function turned(build: (s: Size) => THREE.Group): (s: Size) => THREE.Group {
-  return (s) => {
-    const g = new THREE.Group();
-    const inner = build({ ...s, w: s.d, d: s.w });
-    inner.rotation.y = Math.PI / 2;
-    g.add(inner);
-    return g;
-  };
-}
-
 export const ITEMS: Record<string, ModelSpec> = {
   game_console: { build: mediaWall, access: hinged(3), extras: padRest },
-  pool_table: { build: turned(poolTable) },
+  pool_table: { build: poolTable },
   ping_pong_table: { build: tennisTable },
   foosball_table: { build: foosball },
   dartboard: { build: dartboard },
