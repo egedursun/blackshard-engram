@@ -128,16 +128,36 @@ describe("bottoms", () => {
     expect(count("trousers", "body.bottom.belt")).toBeGreaterThan(5);
     expect(count("joggers", "body.bottom.stripe")).toBe(4);
     expect(count("joggers", "body.bottom.cord")).toBe(4);
-    expect(count("skirt", "body.bottom.fill")).toBe(1);
+    expect(count("skirt", "body.skirt")).toBeGreaterThan(10);
+    expect(count("skirt", "body.bottom.waist")).toBe(1);
     expect(count("leggings", "body.bottom.belt")).toBe(0);
+    expect(count("leggings", "body.bottom.waist")).toBe(1);
   });
 
-  it("keeps the skirt's front flush with the thigh, so hands in the lap stay where they were", () => {
+  it("hangs the skirt as one A-line panel whose front stays flush with the thighs and which follows the thighs forward", () => {
     for (const body of BODIES) {
       const plain = buildRig(lookFor(body));
       const thigh = named(plain.root, "body.thigh", "thigh.R")[0];
       const front = thigh.position.z + size(thigh).z / 2;
-      for (const m of named(legs("skirt", body).root, "body.thigh", "thigh.R")) expect(m.position.z + size(m).z / 2).toBeLessThanOrEqual(front + 0.0011);
+      const r = legs("skirt", body);
+      const panels = named(r.root, "body.skirt");
+      for (const m of panels) expect(m.position.z + size(m).z / 2).toBeLessThanOrEqual(front + 0.0011);
+      const waist = Math.max(...panels.filter((m) => m.parent?.name === "body.skirt" && size(m).y > 0.05).map((m) => size(m).x));
+      r.root.updateMatrixWorld(true);
+      const hem = new THREE.Box3();
+      for (const m of panels.filter((p) => p.parent?.name.startsWith("thigh"))) hem.expandByObject(m);
+      expect(hem.max.x - hem.min.x).toBeGreaterThan(waist + 0.04);
+      r.joints["thigh.L"].rotation.x = -1.4;
+      r.joints["thigh.R"].rotation.x = -1.4;
+      r.root.updateMatrixWorld(true);
+      expect(panels.find((m) => m.parent?.name === "body.skirt")!.parent!.rotation.x).toBeCloseTo(-1.4, 6);
+    }
+  });
+
+  it("makes the leggings clearly slimmer than trousers", () => {
+    for (const body of BODIES) {
+      const w = (piece: string) => size(named(legs(piece, body).root, "body.shin", "shin.L")[0]).x;
+      expect(w("trousers") - w("leggings")).toBeGreaterThan(0.025);
     }
   });
 
