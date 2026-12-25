@@ -1,6 +1,6 @@
 import { act } from "react";
 import { cleanup } from "@testing-library/react";
-import { afterEach } from "vitest";
+import { afterEach, beforeAll } from "vitest";
 
 import { forgetAutoOpened } from "../../src/ui/chat/artifact";
 
@@ -21,6 +21,10 @@ window.HTMLElement.prototype.scrollIntoView ??= function scrollIntoView() {};
 window.Element.prototype.scrollTo ??= function scrollTo() {};
 
 export const mounted: { unmount: () => void }[] = [];
+
+beforeAll(async () => {
+  await Promise.all([import("../../src/panel/settings"), import("../../src/panel/activity"), import("../../src/panel/info"), import("../../src/panel/library"), import("../../src/panel/tasks")]);
+});
 
 afterEach(() => {
   for (const m of mounted.splice(0)) act(() => m.unmount());
