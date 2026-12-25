@@ -13,6 +13,7 @@ import { add3, body, bump, held, lerp3, spotOf, vec, type Seat } from "../kit";
 import { chairNow, deskFrame, DESK_SIT, placeChair, type ChairPlan } from "../seat";
 import { spot } from "../../spots";
 import type { Ctx, FxState, Info, Live, MoveDef, Origin, Phase, Spot } from "../types";
+import { snackOfMove } from "../../../items/snacks";
 import { fadeIn, grip, own, seatedOn, show, sitDown, sm, standAt, standUp } from "./common";
 
 export const LOUNGE = {
@@ -296,7 +297,7 @@ function fruitPlan(s: Spot): ChairPlan {
   return { tucked: { x: e.x, y: e.z, heading: e.yaw }, out: seat, work: seat, side, height: BAR_SEAT_HEIGHT, cutSide: 1, cutWide: FRUIT.cutWide };
 }
 
-function bowlPoint(s: Spot): Vec3 {
+export function bowlPoint(s: Spot): Vec3 {
   return s.model(FRUIT_BOWL.x - 0.04, COUNTER_H + 0.12 + 0.05, FRUIT_BOWL.z - 0.02);
 }
 
@@ -306,7 +307,7 @@ function hunchInto(f: Frame, k: number): void {
   nudge(f.body, "head", -0.1 * k);
 }
 
-function fruitHold(f: Frame): Vec3 {
+export function fruitHold(f: Frame): Vec3 {
   return body(f, [FRUIT.hold.side, BAR_SEAT_HEIGHT + 0.124 + FRUIT.hold.up, FRUIT.hold.out]);
 }
 
@@ -334,44 +335,26 @@ function fruitWork(f: Frame, t: number): Frame {
   return f;
 }
 
+export type Picked = (p: Vec3, opacity: number, f: Frame) => Frame["held"];
+
+const PICKED_FRUIT: Picked = (p, opacity) => [held("fruit", null, opacity, { at: add3(p, [0, -0.04, 0]) })];
+
+export function fruitSeatFrame(s: Spot, phase: Phase, t: number, info: Info, work: (f: Frame, t: number) => Frame): Frame {
+  const f = deskFrame(fruitSpot(s), fruitPlan(s), phase, t, FRUIT.enter, FRUIT.exit, info, work);
+  if (phase === "loop") f.feet = seatFeet(FRUIT.feet.fwd, FRUIT.feet.spread, FRUIT.feet.floor);
+  return f;
+}
+
+export function fruitEnter(s: Spot, t: number, info: Info, picked: Picked): Frame {
+  const f = deskFrame(fruitSpot(s), fruitPlan(s), "enter", t, FRUIT.enter, FRUIT.exit, info, (g, lt) => fruitWork(g, lt));
+  pickFromBowl(s, f, t, picked);
+  return f;
+}
+
 function fruitFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const s = spotOf(ctx);
-  const plan = fruitPlan(s);
-  const f = deskFrame(fruitSpot(s), plan, phase, t, FRUIT.enter, FRUIT.exit, info, (g, lt) => fruitWork(g, lt));
-  if (phase === "enter") {
-    const k = t / FRUIT.enter;
-    const sit = DESK_SIT.steps.sit;
-    if (k >= sit) {
-      const q = (k - sit) / (1 - sit);
-      const P = FRUIT.pick;
-      f.heading += fruitSwivel(t);
-      const up = seatFeet(FRUIT.feet.fwd, FRUIT.feet.spread, FRUIT.feet.floor);
-      const kf = sm(q, 0, 0.2);
-      for (const side of ["L", "R"] as const) {
-        const a = f.feet[side];
-        const b = up[side];
-        if (a && b) f.feet[side] = { ...b, p: lerp3(a.p, b.p, kf) };
-      }
-      const bowl = bowlPoint(s);
-      const hold = fruitHold(f);
-      const lapL = body(f, [0.12, BAR_SEAT_HEIGHT + 0.124 + 0.1, 0.24]);
-      const lapR = body(f, [-0.12, BAR_SEAT_HEIGHT + 0.124 + 0.1, 0.24]);
-      const pass = add3(hold, dirToWorld(f.heading, [0.08, 0.0, 0.08]));
-      const restL = fruitRestL(f);
-      hunchInto(f, FRUIT.reachLean * bump(q, P.take[0] - 0.1, P.back[1], 0.2));
-      nudge(f.body, "spine", 0, 0.18 * bump(q, P.take[0] - 0.1, P.back[1], 0.2), 0);
-      const take = sm(q, P.take[0], P.take[1]);
-      const back = sm(q, P.back[0], P.back[1]);
-      let pl = q < P.take[1] ? add3(lerp3(lapL, bowl, take), [0, FRUIT.over * Math.sin(Math.PI * take), 0]) : add3(lerp3(bowl, pass, back), [0, FRUIT.over * Math.sin(Math.PI * back), 0]);
-      if (q >= P.give[1]) pl = lerp3(pass, restL, sm(q, P.give[1], 1));
-      f.hands.L = grip(pl, { w: 1, elbow: [0.7, -1, -0.3], wrist: [-0.3, 0, -0.3] });
-      const pr = lerp3(lapR, hold, sm(q, P.back[0], P.give[0]));
-      f.hands.R = grip(pr, { elbow: [-0.8, -1, -0.2], wrist: [-0.5 * sm(q, P.give[0], 1), 0, 0.2] });
-      f.look = { p: q < P.take[1] ? bowl : hold, w: 0.8 };
-      if (q >= P.take[1]) f.held = [held("fruit", null, fadeIn(t, fruitTake()), { at: add3(q < P.give[1] ? pl : pr, [0, -0.04, 0]) })];
-      else f.held = [];
-    }
-  }
+  const f = deskFrame(fruitSpot(s), fruitPlan(s), phase, t, FRUIT.enter, FRUIT.exit, info, (g, lt) => fruitWork(g, lt));
+  if (phase === "enter") pickFromBowl(s, f, t, PICKED_FRUIT);
   if (phase === "exit" && !info.cut) {
     const k = t / FRUIT.exit;
     f.held = (f.held ?? []).filter((h) => h.kind === "fruit").map((h) => ({ ...h, opacity: 1 - sm(k, 0, 0.3) }));
@@ -380,7 +363,42 @@ function fruitFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   return f;
 }
 
-function fruitTake(): number {
+function pickFromBowl(s: Spot, f: Frame, t: number, picked: Picked): void {
+  const k = t / FRUIT.enter;
+  const sit = DESK_SIT.steps.sit;
+  if (k >= sit) {
+    const q = (k - sit) / (1 - sit);
+    const P = FRUIT.pick;
+    f.heading += fruitSwivel(t);
+    const up = seatFeet(FRUIT.feet.fwd, FRUIT.feet.spread, FRUIT.feet.floor);
+    const kf = sm(q, 0, 0.2);
+    for (const side of ["L", "R"] as const) {
+      const a = f.feet[side];
+      const b = up[side];
+      if (a && b) f.feet[side] = { ...b, p: lerp3(a.p, b.p, kf) };
+    }
+    const bowl = bowlPoint(s);
+    const hold = fruitHold(f);
+    const lapL = body(f, [0.12, BAR_SEAT_HEIGHT + 0.124 + 0.1, 0.24]);
+    const lapR = body(f, [-0.12, BAR_SEAT_HEIGHT + 0.124 + 0.1, 0.24]);
+    const pass = add3(hold, dirToWorld(f.heading, [0.08, 0.0, 0.08]));
+    const restL = fruitRestL(f);
+    hunchInto(f, FRUIT.reachLean * bump(q, P.take[0] - 0.1, P.back[1], 0.2));
+    nudge(f.body, "spine", 0, 0.18 * bump(q, P.take[0] - 0.1, P.back[1], 0.2), 0);
+    const take = sm(q, P.take[0], P.take[1]);
+    const back = sm(q, P.back[0], P.back[1]);
+    let pl = q < P.take[1] ? add3(lerp3(lapL, bowl, take), [0, FRUIT.over * Math.sin(Math.PI * take), 0]) : add3(lerp3(bowl, pass, back), [0, FRUIT.over * Math.sin(Math.PI * back), 0]);
+    if (q >= P.give[1]) pl = lerp3(pass, restL, sm(q, P.give[1], 1));
+    f.hands.L = grip(pl, { w: 1, elbow: [0.7, -1, -0.3], wrist: [-0.3, 0, -0.3] });
+    const pr = lerp3(lapR, hold, sm(q, P.back[0], P.give[0]));
+    f.hands.R = grip(pr, { elbow: [-0.8, -1, -0.2], wrist: [-0.5 * sm(q, P.give[0], 1), 0, 0.2] });
+    f.look = { p: q < P.take[1] ? bowl : hold, w: 0.8 };
+    if (q >= P.take[1]) f.held = picked(q < P.give[1] ? pl : pr, fadeIn(t, fruitTake()), f);
+    else f.held = [];
+  }
+}
+
+export function fruitTake(): number {
   const sit = DESK_SIT.steps.sit;
   return FRUIT.enter * (sit + (1 - sit) * FRUIT.pick.take[1]);
 }
@@ -392,7 +410,7 @@ export function fruitSwivel(t: number): number {
   return FRUIT.swivel * sm(q, 0.12, 0.32) * (1 - sm(q, 0.52, 0.9));
 }
 
-function fruitRestL(f: Frame): Vec3 {
+export function fruitRestL(f: Frame): Vec3 {
   return body(f, [FRUIT.restL.side, COUNTER_H + 0.06, FRUIT.restL.fwd]);
 }
 
@@ -420,10 +438,12 @@ export function islandFx(live: Live) {
   const taken = fruits[4] ?? null;
   if (taken) own([taken]);
   return (st: FxState) => {
-    const c = chairNow(plan, st, FRUIT.enter, FRUIT.exit);
-    placeChair(live, FRUIT.extra, st.move === "fruit" && st.phase === "enter" ? { ...c, heading: c.heading + fruitSwivel(st.t) } : c);
+    const variant = snackOfMove(st.move)?.item === "kitchen_island";
+    const seatedNow = variant && st.phase === "enter" && st.t >= FRUIT.enter ? { ...st, phase: "loop" as const, t: 0 } : st;
+    const c = chairNow(plan, seatedNow, FRUIT.enter, FRUIT.exit);
+    const active = st.move === "fruit" || variant;
+    placeChair(live, FRUIT.extra, active && st.phase === "enter" ? { ...c, heading: c.heading + fruitSwivel(st.t) } : c);
     if (!taken) return;
-    const active = st.move === "fruit";
     const o = !active || st.phase === "idle" ? 1 : st.phase === "enter" ? 1 - fadeIn(st.t, fruitTake()) : st.phase === "exit" && st.cut ? (st.stopped?.phase === "enter" && st.stopped.t < fruitTake() ? 1 : sm(st.k, 0.7, 1)) : 0;
     show(taken, o > 0.01, o);
   };
