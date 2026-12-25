@@ -833,6 +833,46 @@ mod tests {
     }
 
     #[test]
+    fn snack_and_fruit_take_an_optional_item_by_name_from_their_own_list_and_refuse_any_other() {
+        let (asked, _) = parse_requests(
+            &json!({ "activities": [
+                { "type": "snack", "snack": "turkish_delight" },
+                { "type": "fruit", "fruit": "banana" },
+                { "type": "snack" },
+                { "type": "coffee", "snack": "turkish_delight" }
+            ] }),
+            &RULES,
+        )
+        .unwrap();
+        let variants: Vec<Option<&str>> = asked.iter().map(|r| r.variant).collect();
+        assert_eq!(variants, [Some("turkish_delight"), Some("banana"), None, None]);
+        for bad in [
+            json!({ "activities": [{ "type": "snack", "snack": "banana" }] }),
+            json!({ "activities": [{ "type": "fruit", "fruit": "potato_chips" }] }),
+            json!({ "activities": [{ "type": "snack", "snack": "cake" }] }),
+            json!({ "activities": [{ "type": "fruit", "fruit": 7 }] }),
+        ] {
+            assert_eq!(parse_requests(&bad, &RULES).err(), Some(Code::LiveBadInput), "{bad}");
+        }
+        for lang in Lang::ALL {
+            let live = tools(&RULES, lang).into_iter().find(|t| t.name == LIVE).unwrap();
+            let props = &live.input_schema["properties"]["activities"]["items"]["properties"];
+            let names = |key: &str| {
+                props[key]["enum"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|v| v.as_str().unwrap().to_string())
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(names("snack"), crate::rules::snacks::ids(crate::rules::snacks::Menu::Snack));
+            assert_eq!(names("fruit"), crate::rules::snacks::ids(crate::rules::snacks::Menu::Fruit));
+            assert_eq!(names("exercise"), life::EXERCISES.iter().map(|(v, _)| v.to_string()).collect::<Vec<_>>());
+            assert!(props["snack"].get("description").is_none() && props["fruit"].get("description").is_none());
+        }
+    }
+
+    #[test]
     fn the_live_tool_is_described_in_both_groups_and_carries_its_schema() {
         let all = tools(&RULES, Lang::Tr);
         let live = all.iter().find(|t| t.name == LIVE).unwrap();

@@ -1041,11 +1041,14 @@ mod tests {
         "feel free",
     ];
 
-    const ALLOWED: [(&str, &str); 4] = [
+    const ALLOWED: [(&str, &str); 7] = [
         ("MemoryWords::System tr", "söyle"),
         ("MemoryWords::System tr", "gerek"),
         ("MemoryWords::System tr", "devam et"),
         ("MemoryWords::System en", "remember"),
+        ("snack caramels acc tr", "-meli/-malı"),
+        ("snack caramels Left tr", "-meli/-malı"),
+        ("snack caramels LeftForJob tr", "-meli/-malı"),
     ];
 
     fn spaced(text: &str, lang: Lang) -> String {
@@ -1197,6 +1200,18 @@ mod tests {
                     let (tr, en) = crate::books::fact(&book, p);
                     all.push((format!("books {} {p}", b.title.en), leak(tr), leak(en)));
                 }
+            }
+        }
+        for w in crate::text::snacks::ALL {
+            let (tr, en) = crate::text::snacks::snack_words(w);
+            all.push((format!("SnackWords::{w:?}"), tr, en));
+        }
+        for s in crate::rules::snacks::SNACKS {
+            all.push((format!("snack {} name", s.id), s.tr, s.en));
+            all.push((format!("snack {} acc", s.id), s.acc, s.en_a));
+            for w in crate::text::snacks::ALL {
+                let (tr, en) = crate::text::snacks::said(w, &s);
+                all.push((format!("snack {} {w:?}", s.id), leak(tr), leak(en)));
             }
         }
         all

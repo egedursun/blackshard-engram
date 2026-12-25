@@ -777,6 +777,62 @@ mod tests {
     }
 
     #[test]
+    fn a_snack_or_fruit_is_told_by_name_with_its_source_its_move_and_the_accusative_when_left_half_eaten() {
+        let told_as = |kind: &str, status: &str, variant: Option<&str>, words: Option<LifeWords>| {
+            let mut t = told(kind, status, false, false, 30_000);
+            t.variant = variant.map(str::to_string);
+            told_line(&t, words).unwrap()
+        };
+        assert_eq!(
+            told_as("snack", "done", Some("turkish_delight"), None),
+            ("Mutfakta lokum yedim.".to_string(), "I ate Turkish delight in the kitchen.".to_string())
+        );
+        assert_eq!(told_as("fruit", "done", Some("banana"), None).1, "I ate a banana in the kitchen.");
+        assert_eq!(told_as("fruit", "done", Some("apple"), None).1, "I ate an apple in the kitchen.");
+        assert_eq!(
+            told_as("snack", "cut", Some("turkish_delight"), None),
+            (
+                "Mutfakta lokumu yarıda bıraktım.".to_string(),
+                "I left my Turkish delight in the kitchen half-eaten.".to_string()
+            )
+        );
+        assert_eq!(told_as("snack", "cut", Some("yogurt"), None).0, "Mutfakta yoğurdu yarıda bıraktım.");
+        assert_eq!(
+            told_as("fruit", "cut", Some("cherries"), Some(LifeWords::Interrupted)).0,
+            "Bu iş gelince mutfakta kirazı yarıda bıraktım."
+        );
+        assert_eq!(
+            told_as("snack", "cancelled", Some("popcorn"), None).0,
+            "Sıradaki mutfaktaki patlamış mısır iptal oldu."
+        );
+        assert_eq!(
+            told_as("snack", "done", None, None),
+            ("Buzdolabından bir şey atıştırdım.".to_string(), "I had a snack from the fridge.".to_string())
+        );
+        assert_eq!(told_as("snack", "done", Some("banana"), None).0, "Buzdolabından bir şey atıştırdım.");
+        assert_eq!(item_of("snack", Some("potato_chips")), Some(crate::rules::snacks::PANTRY));
+        assert_eq!(item_of("snack", Some("yogurt")), Some("fridge"));
+        assert_eq!(item_of("fruit", Some("banana")), Some("kitchen_island"));
+        assert_eq!(item_of("snack", None), Some("fridge"));
+        assert_eq!(anim_of("snack", Some("yogurt")), "snack.yogurt");
+        assert_eq!(anim_of("snack", Some("banana")), "snack");
+        assert_eq!(anim_of("coffee", Some("yogurt")), "coffee");
+        assert_eq!(base_ms("snack"), 30_000);
+        assert_eq!(base_ms("fruit"), 30_000);
+        assert_eq!(affects("snack"), crate::rules::NONE_AFFECTED);
+        for s in crate::rules::snacks::SNACKS {
+            let kind = s.menu.as_str();
+            let id = anim_of(kind, Some(s.id));
+            let a = crate::anims::get(&id).unwrap_or_else(|| panic!("{id}"));
+            assert_eq!(a.item.as_deref(), item_of(kind, Some(s.id)), "{id}");
+            for status in ["done", "cut", "cancelled"] {
+                let (tr, en) = told_as(kind, status, Some(s.id), None);
+                assert!(tr.contains(if status == "cut" { s.acc } else { s.tr }) && en.contains(s.en), "{tr} / {en}");
+            }
+        }
+    }
+
+    #[test]
     fn every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase() {
         let all: Vec<Kind> = kinds().collect();
         assert_eq!(all.len(), 38);

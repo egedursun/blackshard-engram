@@ -1443,6 +1443,14 @@ impl Stage {
             .map(|s| if s.point >= crate::rules::books::DONE { 0 } else { s.point })
     }
 
+    fn variant_at(&self, kind: Kind, spot: &Item, now: i64) -> Option<&'static str> {
+        let here: Vec<(&'static str, u64)> = crate::choices::weighted(kind.name)
+            .into_iter()
+            .filter(|(id, _)| crate::choices::item_of(kind.name, id) == Some(spot.item.as_str()))
+            .collect();
+        life::Seeded::slot(self.rules.life_seed, self.life.world, now).weighted(&here)
+    }
+
     fn random_variant(&mut self, kind: Kind) -> Option<&'static str> {
         self.life.rng.weighted(&crate::choices::weighted(kind.name))
     }
@@ -1479,10 +1487,10 @@ impl Stage {
             None => (life::pick_leisure(self.life.last_leisure, self.life.rng.below(life::LEISURE.len())), None),
         };
         let Some(kind) = life::kind(name) else { return };
-        let variant = self.random_variant(kind);
+        let variant = spot.and_then(|s| self.variant_at(kind, s, now));
         let mut act = self.new_act(kind, variant, None, now);
         act.engine = true;
-        act.copy = spot.filter(|s| life::item_of(kind.name, variant) == Some(s.item.as_str()));
+        act.copy = spot;
         self.choose_book(&mut act, None, now);
         out.life.push(LifeWrite::Row(Box::new(self.row(&act, LifeStatus::Planned, None, None, None))));
         self.life_start(act, now, hold, out);
@@ -2580,7 +2588,7 @@ mod tests {
         (st, beats, starts, longest, picks)
     }
 
-    const SEEDED_DAY: u64 = 0x44f6_32a2_c205_95ad;
+    const SEEDED_DAY: u64 = 0x4704_e2fc_1dcb_33ba;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;
@@ -2595,6 +2603,22 @@ mod tests {
             }
         }
         h
+    }
+
+    #[test]
+    fn the_engine_picks_a_snack_or_fruit_kept_where_it_went_without_drawing_from_the_day() {
+        let (_, _, starts, _, _) = lived(11, RULES, 12);
+        let eaten: Vec<&AnimationStart> = starts
+            .iter()
+            .map(|(a, _)| a)
+            .filter(|a| a.animation.starts_with("snack") || a.animation.starts_with("fruit"))
+            .collect();
+        assert!(!eaten.is_empty(), "no snack or fruit in twelve hours");
+        for a in eaten {
+            let (kind, id) = a.animation.split_once('.').unwrap_or_else(|| panic!("{} has no item", a.animation));
+            let copy = house().item(a.item.as_deref().unwrap()).unwrap();
+            assert_eq!(Some(copy.item.as_str()), life::item_of(kind, Some(id)), "{}", a.animation);
+        }
     }
 
     #[test]
