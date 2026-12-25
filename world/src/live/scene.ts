@@ -11,25 +11,27 @@ export type Scene = {
   docks: Record<string, { robots: string[]; light: string }>;
   capsules: { color: "blue" | "green"; from: string; to: string }[];
   closed: boolean;
-  passed: Record<string, string[]>;
+  passed: Record<string, PassedActor[]>;
 };
+
+export type PassedActor = { x: number; y: number; animation: string | null };
 
 export const PASSED_STEP = 0.05;
 export const PASSED_SPAN = 10;
 export const PASSED_STEPS = 12;
 
-export function passedBetween(actors: Iterable<[string, Actor]>, from: number, to: number): Record<string, string[]> {
-  const out: Record<string, string[]> = {};
+export function passedBetween(actors: Iterable<[string, Actor]>, from: number, to: number): Record<string, PassedActor[]> {
+  const out: Record<string, PassedActor[]> = {};
   for (const [name, actor] of actors) {
     if (name.startsWith(FEED.residentPrefix)) continue;
-    const seen = new Set<string>();
+    const seen: PassedActor[] = [];
     const start = Math.max(from, to - PASSED_SPAN);
     const step = Math.max(PASSED_STEP, (to - start) / PASSED_STEPS);
     for (let t = start + step; t < to; t += step) {
-      const move = animationOf(actor.at(t));
-      if (move) seen.add(move);
+      const f = actor.at(t);
+      seen.push({ x: f.x, y: f.y, animation: animationOf(f) });
     }
-    if (seen.size) out[name] = [...seen];
+    if (seen.length) out[name] = seen;
   }
   return out;
 }
@@ -40,7 +42,7 @@ export function animationOf(f: ActorFrame): string | null {
   return f.move;
 }
 
-export function sceneOf(live: LiveState, frames: Map<string, ActorFrame>, t: number, passed: Record<string, string[]> = {}, since = t): Scene {
+export function sceneOf(live: LiveState, frames: Map<string, ActorFrame>, t: number, passed: Record<string, PassedActor[]> = {}, since = t): Scene {
   const actors: Scene["actors"] = {};
   for (const [name, f] of frames) {
     if (name.startsWith(FEED.residentPrefix)) continue;
