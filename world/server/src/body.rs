@@ -1607,7 +1607,8 @@ impl App {
                     own && a.steps.is_empty() && !a.busy(now) && !shrugging && a.playing.as_ref().is_none_or(|p| p.id != TALK)
                 });
             if talking {
-                st.play(AGENT, TALK, None, None, now, out);
+                let at = st.actors.get(AGENT).and_then(|a| a.playing.as_ref()).map_or(now, |p| p.start.max(now));
+                st.play(AGENT, TALK, None, None, at, out);
             } else if !living {
                 if let Some(a) = st
                     .actors
