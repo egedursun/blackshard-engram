@@ -48,7 +48,8 @@ pub fn tools(rules: &Rules, lang: Lang) -> Vec<Tool> {
                     "properties": {
                         "type": { "type": "string", "enum": types },
                         "minutes": { "type": "integer", "minimum": rules.minutes_min, "maximum": rules.sleep_minutes_max },
-                        "exercise": { "type": "string", "enum": exercises }
+                        "exercise": { "type": "string", "enum": exercises },
+                        "channel": { "type": "string", "enum": crate::tv::ids() }
                     },
                     "required": ["type"]
                 }
@@ -151,10 +152,10 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
             }
             (Some(_), None) => None,
         };
-        let variant = match item.get("exercise") {
-            None | Some(Value::Null) => None,
-            Some(v) if name == life::EXERCISE => Some(v.as_str().and_then(life::variant).ok_or(Code::LiveBadInput)?),
-            Some(_) => None,
+        let variant = match (item.get("exercise"), item.get("channel")) {
+            (Some(v), _) if name == life::EXERCISE && !v.is_null() => Some(v.as_str().and_then(life::variant).ok_or(Code::LiveBadInput)?),
+            (_, Some(v)) if name == life::TV && !v.is_null() => Some(v.as_str().and_then(crate::tv::channel_id).ok_or(Code::LiveBadInput)?),
+            _ => None,
         };
         asked.push(Request { kind, variant, minutes });
     }
@@ -255,6 +256,7 @@ fn told_of(d: &LifeDone) -> Told {
         ran_ms: d.ran_ms,
         reason: d.reason.clone(),
         variant: d.variant.clone(),
+        shown: d.shown.clone(),
     }
 }
 
@@ -356,6 +358,15 @@ impl App {
         let (holder, running) = self.holder_of(world);
         let skew = self.clock_skew.load(Ordering::SeqCst);
         let offset_ms = crate::continuity::offset_ms(crate::continuity::time_zone(&self.db(), world).ok().flatten(), chrono::Utc::now());
+        let now = now_ms();
+        let stale = self.body.guard().get(&world).is_none_or(|st| st.tv_news_stale(now));
+        if stale {
+            if let Ok(news) = crate::tv::headlines(&self.db(), world, now) {
+                if let Some(st) = self.body.guard().get_mut(&world) {
+                    st.set_tv_news(news, now);
+                }
+            }
+        }
         self.with_stage(world, |st, out| {
             st.life_tick(
                 &Tick {
@@ -459,6 +470,7 @@ impl App {
                         ran_ms: 0,
                         reason: None,
                         variant: a.variant.map(str::to_string),
+                        shown: None,
                     }),
                 ),
                 None => (None, None),
@@ -624,6 +636,32 @@ mod tests {
     use crate::rules::RULES;
 
     #[test]
+    fn tv_takes_a_known_channel_and_the_channel_means_nothing_elsewhere() {
+        let ok = parse_requests(
+            &json!({ "activities": [{ "type": "tv", "channel": "belgesel" }, { "type": "tv" }, { "type": "coffee", "channel": "spor" }] }),
+            &RULES,
+        )
+        .unwrap();
+        assert_eq!(ok.0[0].variant, Some("belgesel"));
+        assert_eq!(ok.0[1].variant, None);
+        assert_eq!(ok.0[2].variant, None);
+        assert_eq!(
+            parse_requests(&json!({ "activities": [{ "type": "tv", "channel": "kanal_yok" }] }), &RULES).err(),
+            Some(Code::LiveBadInput)
+        );
+        assert_eq!(
+            parse_requests(&json!({ "activities": [{ "type": "tv", "channel": 4 }] }), &RULES).err(),
+            Some(Code::LiveBadInput)
+        );
+        let live = &tools(&RULES, Lang::Tr)[0];
+        let channels = live.input_schema["properties"]["activities"]["items"]["properties"]["channel"]["enum"]
+            .as_array()
+            .unwrap()
+            .len();
+        assert_eq!(channels, crate::tv::ids().len());
+    }
+
+    #[test]
     fn a_nap_takes_five_to_thirty_minutes_and_none_given_means_the_default() {
         let ok = parse_requests(
             &json!({ "activities": [{ "type": "nap" }, { "type": "nap", "minutes": 5 }, { "type": "nap", "minutes": 30 }] }),
@@ -704,7 +742,7 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .len(),
-            37
+            38
         );
         let activity = all.iter().find(|t| t.name == ACTIVITY).unwrap();
         assert_eq!(activity.input_schema["properties"]["limit"]["maximum"], 100);

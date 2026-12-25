@@ -65,6 +65,7 @@ const leisure: [string, string][] = [
   ["nap.swivel_chair", "swivel_chair"],
   ["nap.hanging_chair", "hanging_chair"],
   ["nap.window_seat", "window_seat"],
+  ["tv", "tv"],
 ];
 
 const tools: [string, string][] = [

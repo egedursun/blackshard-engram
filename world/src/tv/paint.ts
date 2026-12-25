@@ -1,5 +1,5 @@
 import { text, textWidth } from "./font";
-import { channel, program } from "./channels";
+import { CHANNELS, channel, program } from "./channels";
 import { KIT, INK, bug, hash, lower, type Frame } from "./kit";
 import { LOOKS, PROGRAMS } from "./programs";
 import type { Raster, Rgb } from "./raster";
@@ -19,6 +19,7 @@ export const CARD = {
   sweep: 3.2,
   block: 6,
   snow: 0.22,
+  zap: 7,
 };
 
 export function testCard(r: Raster, t: number): void {
@@ -49,8 +50,10 @@ function osd(f: Frame, number: number, look: { accent: Rgb }): void {
 }
 
 export function paint(r: Raster, show: Show, t: number): void {
-  const c = channel(show.channel);
-  const p = program(c, show.program);
+  const base = channel(show.channel);
+  const c = show.zap && base ? CHANNELS[(base.number - 1 + CARD.zap) % CHANNELS.length] : base;
+  const p = (show.zap ? undefined : program(c, show.program)) ?? c?.programs[0];
+  const lines = show.zap ? [] : show.lines;
   const draw = p ? PROGRAMS[p.id] : undefined;
   if (!c || !p || !draw) {
     testCard(r, t);
@@ -61,7 +64,7 @@ export function paint(r: Raster, show: Show, t: number): void {
     return;
   }
   const look = LOOKS[c.id];
-  const f: Frame = { r, t, lang: show.lang, lines: show.lines, seed: c.number * 101 + p.id.length };
+  const f: Frame = { r, t, lang: show.lang, lines, seed: c.number * 101 + p.id.length };
   draw(f);
   bug(f, c.name[show.lang], look, c.id === "haber" || (c.id === "spor" && p.id === "mac_gunu"));
   lower(f, p.name[show.lang], look, t, c.id === "haber");
