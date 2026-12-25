@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { pieces } from "../src/items/catalog";
 import { DECOR } from "../src/items/corridor";
+import { DECOR as TERRACE } from "../src/items/terrace";
 import { blades, blooms, foliage, mat } from "../src/items/kit";
 import type { SeasonMix } from "../src/protocol";
 import { buildBatches, roleOf, type Batches } from "../src/scene/instancer";
@@ -29,7 +30,7 @@ function roles(o: THREE.Object3D): Record<string, number> {
 }
 
 describe("plants follow the season", () => {
-  it("tags every leaf, flower and moss the plant kit and the garden make", () => {
+  it("tags every leaf, flower and moss the plant kit, the garden and the terrace plants make", () => {
     const g = new THREE.Group();
     foliage(g, [0, 0, 0], 0.4, 1);
     blades(g, [0, 0, 0], 0.4, 0.1, 2);
@@ -41,6 +42,11 @@ describe("plants follow the season", () => {
     expect(garden.ground).toBe(1);
     expect(garden.leaf).toBeGreaterThan(20);
     expect(garden.bloom).toBeGreaterThan(5);
+    const olive = roles(TERRACE["zeytin agaci"].build({ w: 0.8, d: 0.8, h: 2, variant: 0 } as never));
+    expect(olive.leaf).toBe(9);
+    const box = roles(TERRACE["cicek kasasi"].build({ w: 1.8, d: 0.4, h: 0.4, variant: 0 } as never));
+    expect(box.leaf).toBeGreaterThanOrEqual(9 * 2);
+    expect(box.bloom).toBeGreaterThanOrEqual(4);
   });
 
   it("gives every tagged part of the house its own colour from the start, so a season change rewrites colours and nothing else", () => {

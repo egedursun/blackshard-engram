@@ -3,7 +3,7 @@ use crate::life::{NoteLines, EXERCISE, EXERCISES, LEISURE, LIFE};
 use crate::path::distance;
 use crate::protocol::{CalendarView, Point};
 use crate::rules::Rules;
-use crate::text::here::{doing, here_words, item_name, room, HereWords, CORRIDOR};
+use crate::text::here::{doing, drunk_words, here_words, item_name, room, HereWords, CORRIDOR};
 use crate::text::{fill, Lang};
 use crate::wardrobe::{describe, Look};
 
@@ -39,6 +39,7 @@ pub struct Seen {
     pub doing: Doing,
     pub item: Option<&'static str>,
     pub robots: Vec<Robot>,
+    pub drunk: u64,
 }
 
 pub fn region(p: Point) -> &'static str {
@@ -241,6 +242,9 @@ pub fn lines_in(seen: &Seen, look: &Look, when: &CalendarView, lang: Lang, rules
     if !look.is_empty() {
         out.push(look);
     }
+    if let Some(drunk) = drunk_words(seen.drunk) {
+        out.push(lang.pick(drunk).to_string());
+    }
     out.push(robots_line(seen, lang));
     out.push(crate::calendar::fact_line(when, lang));
     out
@@ -273,6 +277,7 @@ mod tests {
             doing: Doing::Standing,
             item: None,
             robots: Vec::new(),
+            drunk: 0,
         }
     }
 
@@ -286,6 +291,7 @@ mod tests {
                 at: stand("washbasin_1"),
                 doing: RobotDoing::Walking,
             }],
+            drunk: 0,
         }
     }
 
@@ -295,6 +301,7 @@ mod tests {
             doing: Doing::Walking { to: Some(stand("wardrobe_1")) },
             item: Some("wardrobe_1"),
             robots: Vec::new(),
+            drunk: 0,
         }
     }
 
@@ -410,6 +417,34 @@ mod tests {
     }
 
     #[test]
+    fn the_drunk_level_follows_the_look_and_a_sober_block_says_nothing_of_it() {
+        let sober = lines(&bedroom(), &male(), &today(), &RULES);
+        assert!(sober
+            .tr
+            .iter()
+            .chain(&sober.en)
+            .all(|l| !l.contains("arhoş") && !l.contains("keyf") && !l.contains("drunk") && !l.contains("tipsy")));
+        let want = [
+            ("Çakırkeyfim.", "I am tipsy."),
+            ("Sarhoşum.", "I am drunk."),
+            ("Zil zurna sarhoşum.", "I am blind drunk."),
+            ("Zil zurna sarhoşum.", "I am blind drunk."),
+        ];
+        for (level, (tr, en)) in (1..).zip(want) {
+            let l = lines(&Seen { drunk: level, ..bedroom() }, &male(), &today(), &RULES);
+            assert_eq!(l.tr.len(), sober.tr.len() + 1);
+            assert_eq!(
+                (l.tr[3].as_str(), l.tr[4].as_str(), l.tr[5].as_str()),
+                (sober.tr[3].as_str(), tr, sober.tr[4].as_str())
+            );
+            assert_eq!(
+                (l.en[3].as_str(), l.en[4].as_str(), l.en[5].as_str()),
+                (sober.en[3].as_str(), en, sober.en[4].as_str())
+            );
+        }
+    }
+
+    #[test]
     fn the_female_look_names_the_tshirt_under_the_jacket() {
         let l = lines(&bedroom(), &crate::wardrobe::legacy(Physique::Female), &today(), &RULES);
         assert_eq!(
@@ -445,7 +480,7 @@ mod tests {
         "should", "must", "consider", "remember", "try", "please", "tell", "need", "needs", "you", "your", "might", "could", "ought", "better", "suggest",
         "advice", "don't", "can", "let's", "may", "want", "go", "use",
     ];
-    const TR_OPENERS: [&str; 17] = [
+    const TR_OPENERS: [&str; 20] = [
         "Yanımda:",
         "En yakın eşya:",
         "Şu an",
@@ -459,12 +494,15 @@ mod tests {
         "Koridorda robot yok",
         "Odadaki robotlar:",
         "Koridordaki robotlar:",
+        "Çakırkeyfim",
+        "Sarhoşum",
+        "Zil zurna sarhoşum",
         "Bugün",
         "Saat",
         "Mevsim:",
         "Günün vakti:",
     ];
-    const EN_OPENERS: [&str; 17] = [
+    const EN_OPENERS: [&str; 20] = [
         "I am in the",
         "Next to me:",
         "The nearest item:",
@@ -478,6 +516,9 @@ mod tests {
         "There are no robots in the",
         "Robots in the room:",
         "Robots in the corridor:",
+        "I am tipsy",
+        "I am drunk",
+        "I am blind drunk",
         "Today is",
         "The time is",
         "The season:",
@@ -564,6 +605,7 @@ mod tests {
                     doing,
                     item: Some(item.id.as_str()),
                     robots: near.clone(),
+                    drunk: 0,
                 });
             }
         }
@@ -573,7 +615,14 @@ mod tests {
                 doing: Doing::Life(kind),
                 item: None,
                 robots: Vec::new(),
+                drunk: 0,
             });
+        }
+        let sober = all.len();
+        for level in 1..=crate::rules::DRUNK_TOP + 1 {
+            for seen in all[..sober].iter().step_by(5).cloned().collect::<Vec<_>>() {
+                all.push(Seen { drunk: level, ..seen });
+            }
         }
         all
     }
