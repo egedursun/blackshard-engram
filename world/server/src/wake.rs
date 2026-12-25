@@ -371,6 +371,11 @@ impl App {
         }
         let prompt = self.wake_prompt(world, quiet_now, lang, now);
         let messages = self.wake_messages(conversation, &prompt, lang);
+        if !self.is_open(world) {
+            self.note("wake_skipped", &[("world", Field::Num(world)), ("reason", Field::Word("closed"))]);
+            self.wakes.with(world, |st| st.running = false);
+            return;
+        }
         self.note("wake", &[("world", Field::Num(world)), ("quiet", Field::Num(i64::from(quiet_now)))]);
         let asked = self.ask_blackshard(world, JobKind::Wake, conversation, messages, false).await;
         let ok = match &asked {
