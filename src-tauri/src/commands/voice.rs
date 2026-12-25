@@ -123,7 +123,7 @@ fn duration_ms(samples: usize, rate: u32) -> i64 {
     (samples as i64 * 1000) / rate.max(1) as i64
 }
 
-pub(super) fn synthesize<R: tauri::Runtime>(app: &AppHandle<R>, inner: &Inner, tenant: &UserData, text: &str, output: &Path, no_clone: impl FnOnce() -> String, mut on_part: impl FnMut(&tts_engine::Segment)) -> AppResult<i64> {
+pub(crate) fn synthesize<R: tauri::Runtime>(app: &AppHandle<R>, inner: &Inner, tenant: &UserData, text: &str, output: &Path, no_clone: impl FnOnce() -> String, mut on_part: impl FnMut(&tts_engine::Segment)) -> AppResult<i64> {
     if !voice::ready(app, &inner.models_dir) {
         return Err(AppError::Model(crate::t!("core.commands.voice.download_model_first")));
     }
@@ -377,6 +377,21 @@ pub async fn voice_audio_peaks(state: State<'_, AppState>, target: String, bins:
         Ok(audio::peaks(&samples, bins))
     })
     .await
+}
+
+#[cfg(test)]
+pub(crate) fn voice_for_test(models_dir: &Path, resources: &Path, tenant: &UserData) {
+    use crate::media_harness::{engine_files, place, ready_runtime, tone, VOICE_WORKER};
+    let engine = engine_files(resources, "voice-engine", VOICE_WORKER, &["voxcpm/model/voxcpm2.py"]);
+    let l = voice::layout(models_dir);
+    for asset in voice::test_assets() {
+        place(&l.root.join("models").join(asset.0), asset.1);
+    }
+    ready_runtime(&l, ".runtime.done", &engine.join("requirements.txt"));
+    fs::create_dir_all(&tenant.voice_dir).unwrap();
+    crate::audio::write_wav(&reference_path(tenant), &tone(4_000, 0.3)).unwrap();
+    let row = voice::CloneRow { reference_text: "Merhaba, bu benim sesim".into(), duration_ms: 4_000, source_kind: "recording".into(), source_key: None, clip_start_ms: 0, source_duration_ms: 4_000, created_at: 1 };
+    voice::set_clone(&tenant.conn().unwrap(), &row).unwrap();
 }
 
 #[cfg(test)]
