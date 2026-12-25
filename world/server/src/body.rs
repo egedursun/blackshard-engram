@@ -1174,6 +1174,7 @@ impl Stage {
         let turn = match self.actors.get(aid).and_then(|a| a.playing.as_ref()) {
             Some(p) if p.tool && anim == Some(IDLE) => p.first_end.max(now),
             Some(p) if p.id == DENIED => (p.start + shrug).max(now),
+            Some(p) if p.id == TALK && anim == Some(IDLE) => p.first_end.max(now),
             _ => now,
         };
         match anim {
