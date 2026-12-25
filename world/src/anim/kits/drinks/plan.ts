@@ -2,7 +2,7 @@ import type { Vec3 } from "../../../character/pose";
 import type { Held } from "../../frame";
 import type { Frame } from "../../frame";
 import type { Aim, Grip } from "../../face";
-import { fillKind, strawTip, TOOL, VESSEL, vesselTop } from "../../../fx/props/beverages";
+import { fillKind, strawTip, TOOL, VESSEL, vesselTop, type VesselDims } from "../../../fx/props/beverages";
 import type { Vessel } from "../../../items/beverages";
 import { prepFrame, sampleAt, type Beat, type PropIn, type Root } from "../bar/common";
 import { clamp01, smooth } from "../private/util";
@@ -31,17 +31,23 @@ export function handled(v: Vessel): boolean {
   return VESSEL[v].handle !== undefined;
 }
 
+export const PALM_GAP = 0.012;
+
+function nearSide(d: VesselDims): number {
+  return -((d.rim + d.base) / 2 + PALM_GAP);
+}
+
 export function vesselGrip(v: Vessel): Grip {
   const d = VESSEL[v];
   if (d.straw) {
     const tip = strawTip(d);
-    return { tip: [tip[0], tip[1], 0], axis: [0, 1, 0], up: [0, 0, -1], grip: [0, d.grip, 0] };
+    return { tip: [tip[0], tip[1], 0], axis: [0, 1, 0], up: [0, 0, -1], grip: [0, d.grip, nearSide({ ...d, rim: d.base })] };
   }
   if (d.handle) {
     const reach = (d.rim + d.base) / 2 + d.handle * 1.6 + 0.022;
     return { tip: [0, d.h, -d.rim], axis: [0, 1, 0], up: [-1, 0, 0], grip: [-reach, d.h * 0.55, 0] };
   }
-  return { tip: [0, vesselTop(v), -d.rim], axis: [0, 1, 0], up: [0, 0, -1], grip: [0, d.grip, 0] };
+  return { tip: [0, vesselTop(v), -d.rim], axis: [0, 1, 0], up: [0, 0, -1], grip: [0, d.grip, nearSide(d)] };
 }
 
 export const LIPS = {
@@ -63,17 +69,23 @@ export function gripY(v: Vessel): number {
   return vesselGrip(v).grip[1];
 }
 
-export function handOn(at: Vec3, v: Vessel): Vec3 {
-  const g = vesselGrip(v).grip;
-  return [at[0], at[1] + g[1], at[2]];
+export function handOn(at: Vec3, v: Vessel, heading: number): Vec3 {
+  return offsetBy(at, vesselGrip(v).grip, heading);
+}
+
+export function offsetBy(at: Vec3, g: Vec3, heading: number): Vec3 {
+  const r: Vec3 = [-Math.cos(heading), 0, Math.sin(heading)];
+  const f: Vec3 = [Math.sin(heading), 0, Math.cos(heading)];
+  return [at[0] - r[0] * g[0] + f[0] * g[2], at[1] + g[1], at[2] - r[2] * g[0] + f[2] * g[2]];
 }
 
 export type Tool = Exclude<keyof typeof TOOL, "base">;
 
 export function toolGrip(t: Tool): Grip {
-  const T = TOOL[t] as { grip: number; lip?: number; h?: number; len?: number };
+  const T = TOOL[t] as { grip: number; lip?: number; h?: number; len?: number; r?: number; w?: number };
   const top = T.lip ?? T.h ?? T.len ?? 0.1;
-  return { tip: [0, top, 0], axis: [0, 1, 0], up: [0, 0, -1], grip: [0, T.grip, 0] };
+  const r = T.r ?? (T.w !== undefined ? T.w / 2 : 0);
+  return { tip: [0, top, 0], axis: [0, 1, 0], up: [0, 0, -1], grip: [0, T.grip, r > 0 ? -(r + PALM_GAP) : 0] };
 }
 
 export function toolIn(kind: string, t: Tool, tilt = 0): PropIn {

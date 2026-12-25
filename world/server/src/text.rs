@@ -548,7 +548,10 @@ pub const NAMED: [Phrase; 3] = [
     phrase("drink", ("mutfakta {drink} içtim", "drank {a_drink} in the kitchen"), ("{drink}", "my {drink}")),
     phrase(
         "coffee",
-        ("kahve makinesinde {drink} hazırlayıp içtim", "made {a_drink} at the coffee machine and drank it"),
+        (
+            "kahve makinesinde {drink} hazırlayıp içtim",
+            "made {a_drink} at the coffee machine and drank it",
+        ),
         ("{drink}", "my {drink}"),
     ),
     phrase(
@@ -1145,7 +1148,10 @@ mod tests {
         for p in &NAMED {
             for id in crate::choices::accepted(p.kind) {
                 let Some((tr, en, a)) = crate::life::beverage_words(id) else { continue };
-                let said = |t: &str| t.replace("{a_drink}", &a).replace("{drink}", if t == p.past.0 || t == p.noun.0 { tr } else { en });
+                let said = |t: &str| {
+                    t.replace("{a_drink}", &a)
+                        .replace("{drink}", if t == p.past.0 || t == p.noun.0 { tr } else { en })
+                };
                 all.push((format!("{} {id} past", p.kind), own(said(p.past.0)), own(said(p.past.1))));
                 all.push((format!("{} {id} noun", p.kind), own(said(p.noun.0)), own(said(p.noun.1))));
                 all.push((format!("{} {id} name", p.kind), tr, own(a.clone())));

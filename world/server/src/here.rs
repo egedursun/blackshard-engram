@@ -697,7 +697,10 @@ mod tests {
                 books: Vec::new(),
             });
         }
-        for c in crate::choices::CHOICES.iter().filter(|c| crate::text::here::DOING_NAMED.iter().any(|(k, _, _)| *k == c.kind)) {
+        for c in crate::choices::CHOICES
+            .iter()
+            .filter(|c| crate::text::here::DOING_NAMED.iter().any(|(k, _, _)| *k == c.kind))
+        {
             for v in crate::choices::ids(c.kind) {
                 all.push(Seen {
                     at: Point { x: 6.0, y: 22.7 },

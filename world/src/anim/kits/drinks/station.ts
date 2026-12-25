@@ -7,7 +7,7 @@ import { synthStation } from "../salon/synth";
 import type { Spot } from "../types";
 
 export const STATION = {
-  synth: { glass: { x: -0.035, z: 0.17 }, src: { x: -0.235, z: 0.17 }, lean: 0.1, work: { x: 0.02, ahead: 0 }, ceiling: 1.44 },
+  synth: { glass: { x: -0.19, z: 0.19 }, src: { x: 0, z: 0.19 }, pick: { x: -0.05, z: 0.2 }, lean: 0, reach: 0.05, work: { x: -0.06, ahead: 0, left: 0.03, right: -0.13 }, ceiling: 1.44 },
   coffee: {
     grate: { x: 0, y: 0.92, z: 0.13 },
     rest: { x: -0.27, z: 0.25 },
@@ -18,7 +18,8 @@ export const STATION = {
     wand: { x: 0.165, y: 1.03, z: 0.14 },
     mid: -0.06,
     far: 0.2,
-    lean: 0.25,
+    lean: 0.36,
+    side: { x: -0.13, z: 0.262 },
   },
 };
 
@@ -29,12 +30,16 @@ export type Station = {
   turn: Root;
   work: Root;
   low: Root;
+  workL: Root;
+  workR: Root;
   mid: Root;
   far: Root;
   glass: Vec3;
+  pick: Vec3;
   tapGlass: Vec3;
   src: Vec3;
   left: Vec3;
+  side: Vec3;
   right: Vec3;
   spout: Vec3;
   tap: Vec3;
@@ -64,12 +69,16 @@ export function stationOf(s: Spot): Station {
       turn: { p: s.stand, heading: s.poseLook },
       work: along(s, C.mid, C.lean),
       low: { p: s.stand, heading: s.look, lean: C.lean },
+      workL: { p: s.stand, heading: s.look, lean: C.lean },
+      workR: along(s, C.mid, C.lean),
       mid: along(s, C.mid, C.lean),
       far: along(s, C.far, C.lean),
       glass: grate,
+      pick: grate,
       tapGlass: grate,
       src: at(C.rest.x, C.rest.z),
       left: at(C.left.x, C.left.z),
+      side: at(C.side.x, C.side.z),
       right: at(C.right.x, C.right.z),
       spout: at(C.grate.x, C.grate.z, C.spout),
       tap: at(C.grate.x, C.grate.z, C.spout),
@@ -88,19 +97,23 @@ export function stationOf(s: Spot): Station {
     home: y.home,
     turn: y.turn,
     work: along(s, S.work.x, S.lean, S.work.ahead),
-    low: along(s, S.work.x, S.lean, S.work.ahead),
+    low: along(s, S.work.x, S.reach, S.work.ahead),
+    workL: along(s, S.work.left, S.lean, S.work.ahead),
+    workR: along(s, S.work.right, S.lean, S.work.ahead),
     mid: y.home,
     far: y.home,
     glass: at(S.glass.x, S.glass.z),
+    pick: at(S.pick.x, S.pick.z),
     tapGlass: y.coaster,
     src: at(S.src.x, S.src.z),
     left: at(S.src.x, S.src.z),
+    side: at(S.src.x, S.src.z),
     right: at(S.glass.x, S.glass.z),
     spout: y.tap,
     tap: y.tap,
     button: at(S.src.x, S.src.z),
     wand: y.tap,
     ceiling: S.ceiling,
-    away: y.coaster,
+    away: at(S.pick.x, S.pick.z),
   };
 }

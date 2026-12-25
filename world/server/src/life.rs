@@ -863,8 +863,14 @@ mod tests {
                 "I made a latte at the coffee machine and drank it.".to_string()
             )
         );
-        assert_eq!(told_as("coffee", "espresso", "done", false).1, "I made an espresso at the coffee machine and drank it.");
-        assert_eq!(told_as("coffee", "chamomile_tea", "done", false).0, "Kahve makinesinde papatya çayı hazırlayıp içtim.");
+        assert_eq!(
+            told_as("coffee", "espresso", "done", false).1,
+            "I made an espresso at the coffee machine and drank it."
+        );
+        assert_eq!(
+            told_as("coffee", "chamomile_tea", "done", false).0,
+            "Kahve makinesinde papatya çayı hazırlayıp içtim."
+        );
         assert_eq!(
             told_as("wine", "rose_wine", "done", false),
             (
@@ -890,10 +896,18 @@ mod tests {
             assert_eq!(en, format!("I drank {} in the kitchen.", b.a), "{}", b.id);
             let mut t = told("drink", "cut", false, false, 5_000);
             t.variant = Some(b.id.into());
-            assert_eq!(told_line(&t, Some(LifeWords::Interrupted)).unwrap().0, format!("Bu iş gelince {} yarıda kaldı.", b.tr));
+            assert_eq!(
+                told_line(&t, Some(LifeWords::Interrupted)).unwrap().0,
+                format!("Bu iş gelince {} yarıda kaldı.", b.tr)
+            );
         }
         for b in crate::rules::beverages::HOT {
-            assert_eq!(told_as("coffee", b.id, "done", false).0, format!("Kahve makinesinde {} hazırlayıp içtim.", b.tr), "{}", b.id);
+            assert_eq!(
+                told_as("coffee", b.id, "done", false).0,
+                format!("Kahve makinesinde {} hazırlayıp içtim.", b.tr),
+                "{}",
+                b.id
+            );
         }
         for d in ["drink", "coffee", "wine"] {
             for id in crate::choices::ids(d) {

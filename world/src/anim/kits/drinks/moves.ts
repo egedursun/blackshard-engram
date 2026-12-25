@@ -29,7 +29,7 @@ export const SIP_WINDOW: [number, number] = [SIP.marks[3] + 0.05, SIP.marks[4] -
 const ZERO: Station = (() => {
   const z = (): Vec3 => [0, 0, 0];
   const root = { p: { x: 0, y: 0 }, heading: 0 };
-  return { hot: false, look: 0, home: root, turn: root, work: root, low: root, mid: root, far: root, glass: z(), tapGlass: z(), src: z(), left: z(), right: z(), spout: z(), tap: z(), button: z(), wand: z(), ceiling: 1, away: z() };
+  return { hot: false, look: 0, home: root, turn: root, work: root, low: root, workL: root, workR: root, mid: root, far: root, glass: z(), pick: z(), tapGlass: z(), src: z(), left: z(), side: z(), right: z(), spout: z(), tap: z(), button: z(), wand: z(), ceiling: 1, away: z() };
 })();
 
 const shapes = new Map<string, DBeat[]>();
@@ -103,10 +103,11 @@ function exitPlan(s: Spot | null, st: Station, b: Poured): DBeat[] {
   const v = b.vessel;
   const at = st.away;
   p.beat({ dur: 0.001, root: st.turn, R: chestAt(st.turn), L: null, look: null, inR: vesselIn(heldKind(b), v), inL: null, glass: null, bottle: null });
-  p.beat({ dur: E.turn, root: st.home, R: [handOn(at, v)[0], handOn(at, v)[1] + 0.05, handOn(at, v)[2]], look: at });
-  p.beat({ dur: E.down, R: handOn(at, v) });
-  p.beat({ dur: E.swap, inR: null }, (sc) => sc.set("glass", { kind: heldKind(b), at, o: 1, s: 1, yaw: st.look }));
-  p.beat({ dur: E.off, R: null, look: null }, (sc) => sc.set("glass", { kind: heldKind(b), at, o: 0, s: st.hot ? 1 : 0.3, yaw: st.look }));
+  const hand = handOn(at, v, st.low.heading);
+  p.beat({ dur: E.turn, root: st.low, R: [hand[0], hand[1] + 0.05, hand[2]], look: at });
+  p.beat({ dur: E.down, R: hand });
+  p.beat({ dur: E.swap, inR: null }, (sc) => sc.set("glass", { kind: heldKind(b), at, o: 1, s: 1, yaw: st.low.heading }));
+  p.beat({ dur: E.off, root: st.home, R: null, look: null }, (sc) => sc.set("glass", { kind: heldKind(b), at, o: 0, s: st.hot ? 1 : 0.3, yaw: st.low.heading }));
   exits.set(key, p.beats);
   return p.beats;
 }

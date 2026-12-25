@@ -5,24 +5,25 @@ import type { Poured } from "../../../items/beverages";
 import { rightOf } from "../../../layout";
 import type { Beat, PropIn, Root } from "../bar/common";
 import { along } from "../private/util";
-import { handOn, Plan, toolIn, vesselIn, type Tool } from "./plan";
+import { handOn, offsetBy, Plan, toolGrip, toolIn, vesselGrip, vesselIn, type Tool } from "./plan";
 import type { Station } from "./station";
 
 export const RITUAL = {
   chest: { right: 0.07, fwd: 0.27, up: 1.16 },
-  pace: { reach: 0.55, swap: 0.2, back: 0.3, appear: 0.45, settle: 0.25, lift: 0.8, step: 0.6 },
+  pace: { reach: 0.55, swap: 0.2, back: 0.3, appear: 0.35, settle: 0.25, lift: 0.8, step: 0.6 },
   clear: 0.03,
   tilt: { bottle: 1.95, can: 1.95, carton: 1.7, pitcher: 1.45, jar: 1.6, jug: 1.35, teapot: 1.05, icecup: 2.2, bowl: 1.7, whisk: 0 },
   fill: { tap: 1.3, pour: 1.2, shot: 1.4, long: 1.1, drip: 2.4, water: 1.5, milk: 1.2 },
   shot: 0.32,
   base: 0.5,
   ice: { fall: 0.35, hold: 0.1 },
-  shake: { amp: 0.05, hz: 4.4 },
+  shake: { amp: 0.05, hz: 4.4, at: 1.12 },
   whisk: { r: 0.02, hz: 4 },
   froth: { r: 0.01, hz: 1.2, dur: 1.5 },
   twist: { r: 0.01, hz: 2.5, dur: 0.6 },
   steep: 1.2,
-  blend: 1.6,
+  matcha: { whisk: 0.1 },
+  blend: 1.2,
   form: 0.3,
 };
 
@@ -52,15 +53,26 @@ function toolTop(t: Tool): number {
   return T.lip ?? T.h ?? 0.1;
 }
 
-function toolHand(at: Vec3, t: Tool): Vec3 {
-  return up(at, TOOL[t].grip);
+function hd(k: K, root?: Root): number {
+  return (root ?? k.plan.root)?.heading ?? k.heading;
+}
+
+function toolHand(k: K, at: Vec3, t: Tool, root?: Root): Vec3 {
+  return offsetBy(at, toolGrip(t).grip, hd(k, root));
+}
+
+function cupHand(k: K, at: Vec3, root?: Root): Vec3 {
+  return handOn(at, k.b.vessel, hd(k, root));
 }
 
 function pourHand(k: K, target: Vec3, t: Tool, side: Side, tilt: number, heading?: number): Vec3 {
   const L = toolTop(t) - TOOL[t].grip;
   const toward = side === "L" ? 1 : -1;
   const lip = up(target, RITUAL.clear);
-  return up(sideways(k, lip, -toward * L * Math.sin(tilt), heading), -L * Math.cos(tilt));
+  const h = heading ?? hd(k);
+  const back = toolGrip(t).grip[2];
+  const p = up(sideways(k, lip, -toward * L * Math.sin(tilt), h), -L * Math.cos(tilt));
+  return [p[0] + Math.sin(h) * back, p[1], p[2] + Math.cos(h) * back];
 }
 
 function rimOf(k: K, at: Vec3): Vec3 {
@@ -107,7 +119,7 @@ function grab(k: K, side: Side, key: string, hand: Vec3, held: PropIn, root?: Ro
 function place(k: K, side: Side, key: string, kind: string, at: Vec3, hand: Vec3, fill?: number, root?: Root): void {
   const P = RITUAL.pace;
   k.plan.beat({ dur: P.reach, ...(root ? { root } : {}), ...H(side, hand), look: at });
-  k.plan.beat({ dur: P.swap, ...IN(side, null) }, (s) => s.set(key, { kind, at, o: 1, s: 1, fill, yaw: k.heading }));
+  k.plan.beat({ dur: P.swap, ...IN(side, null) }, (s) => s.set(key, { kind, at, o: 1, s: 1, fill, yaw: hd(k) }));
   k.plan.beat({ dur: P.back, ...H(side, null) });
 }
 
@@ -156,7 +168,7 @@ function pourWith(k: K, side: Side, kind: string, t: Tool, at: Vec3, from: numbe
 function takeGlass(k: K, at: Vec3, root?: Root): void {
   const P = RITUAL.pace;
   const v = k.b.vessel;
-  k.plan.beat({ dur: P.reach, ...(root ? { root } : {}), R: handOn(at, v), look: at });
+  k.plan.beat({ dur: P.reach, ...(root ? { root } : {}), R: cupHand(k, at, root), L: null, look: at });
   k.plan.beat({ dur: P.swap, inR: vesselIn(k.full, v) }, (s) => s.delete("glass"));
   k.plan.beat({ dur: P.lift, root: k.st.turn, R: chestAt(k.st.turn), L: null, look: null });
 }
@@ -197,103 +209,126 @@ function coldTap(k: K): void {
   takeGlass(k, st.tapGlass);
 }
 
+function steady(k: K, at: Vec3, grip: Vec3): Vec3 {
+  return offsetBy(at, grip, hd(k));
+}
+
+function handOff(k: K, from: Vec3, to: Vec3): void {
+  const P = RITUAL.pace;
+  const v = k.b.vessel;
+  k.plan.beat({ dur: P.swap, inL: vesselIn(k.full, v) }, (s) => s.delete("glass"));
+  k.plan.beat({ dur: P.reach, root: k.st.workL, L: up(cupHand(k, to, k.st.workL), 0.04), look: to });
+  k.plan.beat({ dur: 0.25, L: cupHand(k, to, k.st.workL) });
+  k.plan.beat({ dur: P.swap, inL: null }, (s) => s.set("glass", { kind: k.full, at: to, o: 1, s: 1, yaw: hd(k) }));
+  void from;
+}
+
 function coldPour(k: K): void {
   const st = k.st;
   const c = containerOf(k.b);
+  const P = RITUAL.pace;
   begin(k, [
     ["glass", k.full, st.glass, 0],
     ["box", c.kind, st.src],
   ]);
-  grab(k, "L", "box", toolHand(st.src, c.t), toolIn(c.kind, c.t), st.work);
+  const body = toolHand(k, st.src, c.t, st.work);
   iceInto(k, st.glass, null);
   let held = c.kind;
   if (c.open) {
-    const lifted = up(toolHand(st.src, c.t), 0.12);
-    k.plan.beat({ dur: 0.4, L: lifted, R: up(lifted, toolTop(c.t) - TOOL[c.t].grip + 0.01), look: lifted });
-    k.plan.beat({ dur: c.t === "can" ? 0.3 : RITUAL.twist.dur, tag: c.t === "can" ? "open" : "twist", osc: c.t === "can" ? undefined : osc("twist"), inL: toolIn(c.open, c.t), R: up(lifted, toolTop(c.t) - TOOL[c.t].grip + 0.04) });
-    k.plan.beat({ dur: RITUAL.pace.back, R: null });
+    const cap = up(st.src, toolTop(c.t) + 0.01);
+    k.plan.beat({ dur: P.reach, root: st.work, R: up(cap, 0.03), look: cap });
+    k.plan.beat({ dur: 0.2, R: cap });
+    k.plan.beat({ dur: c.t === "can" ? 0.3 : RITUAL.twist.dur, tag: c.t === "can" ? "open" : "twist", osc: c.t === "can" ? undefined : osc("twist"), R: up(cap, c.t === "can" ? 0.03 : 0) }, (s) => {
+      s.set("box", { kind: c.open!, at: st.src, o: 1, s: 1, yaw: hd(k) });
+    });
     held = c.open;
   }
-  pourWith(k, "L", held, c.t, st.glass, 0, 1, k.b.colour, RITUAL.fill.pour);
-  place(k, "L", "box", held, st.src, toolHand(st.src, c.t));
+  k.plan.beat({ dur: P.reach, root: st.work, R: body, L: steady(k, st.glass, vesselGrip(k.b.vessel).grip), look: st.src });
+  k.plan.beat({ dur: P.swap, inR: toolIn(held, c.t) }, (s) => s.delete("box"));
+  pourWith(k, "R", held, c.t, st.glass, 0, 1, k.b.colour, RITUAL.fill.pour);
+  place(k, "R", "box", held, st.src, toolHand(k, st.src, c.t));
   fade(k, "box");
-  takeGlass(k, st.glass);
+  handOff(k, st.glass, st.pick);
   drop(k, "box");
+  takeGlass(k, st.pick, st.workR);
 }
 
 function coldBlend(k: K): void {
   const st = k.st;
+  const P = RITUAL.pace;
   const jarAt = up(st.src, TOOL.base.h);
   begin(k, [
     ["glass", k.full, st.glass, 0],
     ["base", "bev.blender.base", st.src],
     ["jar", `bev.jar.${k.b.id}.on`, jarAt],
   ]);
-  const button = sideways(k, up(st.src, TOOL.base.h * 0.55), 0);
-  const front = along({ x: button[0], y: button[2] }, k.heading + Math.PI, TOOL.base.w / 2 + 0.03, 0);
+  const button = up(st.src, TOOL.base.h * 0.55);
+  const front = along({ x: button[0], y: button[2] }, hd(k, st.work) + Math.PI, TOOL.base.w / 2 + 0.03, 0);
   const press: Vec3 = [front.x, button[1], front.y];
-  k.plan.beat({ dur: RITUAL.pace.reach, root: st.work, L: press, look: jarAt });
-  k.plan.beat({ dur: 0.2, L: up(press, -0.006), tag: "press" });
-  k.plan.beat({ dur: 0.35, L: up(jarAt, TOOL.jar.h + 0.035) });
-  k.plan.beat({ dur: RITUAL.blend, tag: "blend" }, (s) => {
+  k.plan.beat({ dur: P.reach, root: st.work, R: press, L: up(jarAt, TOOL.jar.h + 0.035), look: jarAt });
+  k.plan.beat({ dur: 0.2, R: up(press, -0.006), tag: "press" });
+  k.plan.beat({ dur: RITUAL.blend, tag: "blend", R: up(press, 0.02) }, (s) => {
     const j = s.get("jar")!;
     s.set("jar", { ...j, jitter: 0.0025 });
   });
-  k.plan.beat({ dur: 0.05 }, (s) => {
+  k.plan.beat({ dur: P.reach, R: toolHand(k, jarAt, "jar"), L: steady(k, st.glass, vesselGrip(k.b.vessel).grip), look: jarAt }, (s) => {
     const j = s.get("jar")!;
     s.set("jar", { ...j, jitter: 0 });
   });
-  grab(k, "L", "jar", toolHand(jarAt, "jar"), toolIn(`bev.jar.${k.b.id}`, "jar"));
-  pourWith(k, "L", `bev.jar.${k.b.id}`, "jar", st.glass, 0, 1, k.b.colour, RITUAL.fill.pour);
-  place(k, "L", "jar", "bev.jar", jarAt, toolHand(jarAt, "jar"));
+  k.plan.beat({ dur: P.swap, inR: toolIn(`bev.jar.${k.b.id}`, "jar") }, (s) => s.delete("jar"));
+  pourWith(k, "R", `bev.jar.${k.b.id}`, "jar", st.glass, 0, 1, k.b.colour, RITUAL.fill.pour);
+  place(k, "R", "jar", "bev.jar", jarAt, toolHand(k, jarAt, "jar"));
   fade(k, "jar");
   fade(k, "base");
-  takeGlass(k, st.glass);
+  handOff(k, st.glass, st.pick);
   drop(k, "jar");
   drop(k, "base");
+  takeGlass(k, st.pick, st.workR);
 }
 
 function coldOwn(k: K): void {
   const st = k.st;
   const v = k.b.vessel;
-  const bare = k.b.prep === "straw" || k.b.prep === "pearls";
-  const at = k.b.prep === "pearls" ? st.tapGlass : st.glass;
-  begin(k, [["glass", k.full, at, bare ? (k.b.prep === "pearls" ? 0 : 0.9) : 1]]);
-  if (k.b.prep === "pearls") {
-    k.plan.beat({ dur: 0.25, root: st.work, look: st.tap });
-    fillFrom(k, at, 0, 0.9, up(st.tap, -0.02), k.b.colour, RITUAL.fill.tap, "tap");
-  }
-  if (bare) {
-    const top = up(at, VESSEL[v].h + 0.12);
-    k.plan.beat({ dur: RITUAL.pace.reach, root: st.work, L: top, look: at });
-    k.plan.beat({ dur: 0.35, L: up(at, VESSEL[v].h + 0.05), tag: "straw" }, (s) => {
-      const g = s.get("glass")!;
-      s.set("glass", { ...g, fill: 1 });
-    });
-    k.plan.beat({ dur: RITUAL.pace.back, L: null });
-  }
   const P = RITUAL.pace;
-  k.plan.beat({ dur: P.reach, root: st.work, R: handOn(at, v), look: at });
+  const pearls = k.b.prep === "pearls";
+  const bare = k.b.prep === "straw" || pearls;
+  const at = pearls ? st.tapGlass : st.pick;
+  begin(k, [["glass", k.full, at, bare ? (pearls ? 0 : 0.9) : 1]]);
+  k.plan.beat({ dur: 0.25, root: st.work, look: pearls ? st.tap : at });
+  if (pearls) fillFrom(k, at, 0, 0.9, up(st.tap, -0.02), k.b.colour, RITUAL.fill.tap, "tap");
+  const top = up(at, VESSEL[v].h + 0.012);
+  const hold = offsetBy(at, vesselGrip(v).grip, st.workL.heading);
+  if (k.b.prep !== "shaker") {
+    k.plan.beat({ dur: P.reach, ...(pearls ? {} : { root: st.workL, L: hold }), R: up(top, 0.08), look: at });
+    if (bare) {
+      k.plan.beat({ dur: 0.35, R: up(top, 0.03), tag: "straw" }, (s) => {
+        const g = s.get("glass")!;
+        s.set("glass", { ...g, fill: 1 });
+      });
+    } else {
+      k.plan.beat({ dur: 0.25, R: top });
+      k.plan.beat({ dur: 0.3, R: up(top, 0.03), tag: "open" });
+    }
+  }
+  k.plan.beat({ dur: P.reach, ...(pearls ? {} : { root: st.workR }), R: cupHand(k, at, pearls ? undefined : st.workR), L: null, look: at });
   k.plan.beat({ dur: P.swap, inR: vesselIn(k.full, v) }, (s) => s.delete("glass"));
-  const held = up(handOn(at, v), 0.14);
-  k.plan.beat({ dur: 0.5, R: held, root: st.home });
   if (k.b.prep === "shaker") {
+    const c = chestAt(st.home);
+    const held: Vec3 = [c[0], RITUAL.shake.at, c[2]];
+    k.plan.beat({ dur: 0.5, R: held, root: st.home });
     k.plan.beat({ dur: 0.4, L: up(held, VESSEL[v].h - VESSEL[v].grip + 0.01) });
     k.plan.beat({ dur: RITUAL.blend, tag: "shake", osc: (q, t) => ({ R: osc("shake")(q, t).R, L: osc("shake")(q, t).R }) });
-    k.plan.beat({ dur: P.back, L: null });
-  } else if (!bare) {
-    k.plan.beat({ dur: 0.4, L: up(held, VESSEL[v].h - VESSEL[v].grip + 0.012) });
-    k.plan.beat({ dur: 0.3, L: up(held, VESSEL[v].h - VESSEL[v].grip + 0.04), tag: "open" });
     k.plan.beat({ dur: P.back, L: null });
   }
   k.plan.beat({ dur: P.lift, root: k.st.turn, R: chestAt(k.st.turn), L: null, look: null });
 }
 
-function hotTo(k: K, key: string, kind: string, from: Vec3, to: Vec3, held: PropIn, hand: (p: Vec3) => Vec3, fill?: number, at: Root = k.st.mid): void {
-  grab(k, "R", key, hand(from), held, at);
-  k.plan.beat({ dur: RITUAL.pace.reach, root: k.st.mid, R: up(hand(to), 0.03), look: to });
-  k.plan.beat({ dur: 0.25, R: hand(to) });
-  k.plan.beat({ dur: RITUAL.pace.swap, inR: null }, (s) => s.set(key, { kind, at: to, o: 1, s: 1, fill, yaw: k.heading }));
+function hotTo(k: K, key: string, kind: string, from: Vec3, to: Vec3, held: PropIn, hand: (p: Vec3, root: Root) => Vec3, fill?: number, at: Root = k.st.mid): void {
+  grab(k, "R", key, hand(from, at), held, at);
+  const there = hand(to, k.st.mid);
+  k.plan.beat({ dur: RITUAL.pace.reach, root: k.st.mid, R: up(there, 0.03), look: to });
+  k.plan.beat({ dur: 0.25, R: there });
+  k.plan.beat({ dur: RITUAL.pace.swap, inR: null }, (s) => s.set(key, { kind, at: to, o: 1, s: 1, fill, yaw: hd(k) }));
   k.plan.beat({ dur: RITUAL.pace.back, R: null });
 }
 
@@ -306,7 +341,7 @@ function press(k: K): void {
 
 function cupToGrate(k: K): void {
   const v = k.b.vessel;
-  hotTo(k, "glass", k.full, k.st.src, k.st.glass, vesselIn(k.full, v), (p) => handOn(p, v), 0, k.st.low);
+  hotTo(k, "glass", k.full, k.st.src, k.st.glass, vesselIn(k.full, v), (p, r) => cupHand(k, p, r), 0, k.st.low);
   k.plan.scene.set("glass", { ...k.plan.scene.get("glass")!, fill: 0 });
 }
 
@@ -319,12 +354,12 @@ function frothAndPour(k: K, jug: string, from: number): void {
   const st = k.st;
   const J = TOOL.jug;
   appearBy(k, "jug", jug, st.right);
-  grab(k, "R", "jug", toolHand(st.right, "jug"), toolIn(jug, "jug"), st.far);
+  grab(k, "R", "jug", toolHand(k, st.right, "jug", st.far), toolIn(jug, "jug"), st.far);
   const under: Vec3 = up(st.wand, -J.h * 0.7 + J.grip);
   k.plan.beat({ dur: RITUAL.pace.reach, R: under, look: st.wand });
   k.plan.beat({ dur: RITUAL.froth.dur, tag: "froth", osc: osc("froth") });
   pourWith(k, "R", jug, "jug", st.glass, from, 1, DRINK_TONES.milk, RITUAL.fill.milk, st.mid);
-  place(k, "R", "jug", jug, st.right, toolHand(st.right, "jug"), undefined, st.far);
+  place(k, "R", "jug", jug, st.right, toolHand(k, st.right, "jug", st.far), undefined, st.far);
   fade(k, "jug");
 }
 
@@ -366,34 +401,34 @@ function hotMilk(k: K): void {
 
 function hotIced(k: K): void {
   const st = k.st;
-  hotStart(k, [["cup", "bev.icecup", st.left]]);
-  grab(k, "R", "cup", toolHand(st.left, "icecup"), toolIn("bev.icecup", "icecup"), st.low);
+  hotStart(k, [["cup", "bev.icecup", st.side]]);
+  grab(k, "R", "cup", toolHand(k, st.side, "icecup", st.low), toolIn("bev.icecup", "icecup"), st.low);
   const tilt = RITUAL.tilt.icecup;
   const hand = pourHand(k, rimOf(k, st.src), "icecup", "R", tilt);
   k.plan.beat({ dur: RITUAL.pace.reach, R: up(hand, 0.04), look: st.src });
   k.plan.beat({ dur: 0.3, R: hand, inR: toolIn("bev.icecup", "icecup", tilt) });
   iceInto(k, st.src, up(rimOf(k, st.src), 0.04));
   k.plan.beat({ dur: 0.3, inR: toolIn("bev.icecup", "icecup", 0), R: up(hand, 0.05) });
-  place(k, "R", "cup", "bev.icecup", st.left, toolHand(st.left, "icecup"));
+  place(k, "R", "cup", "bev.icecup", st.side, toolHand(k, st.side, "icecup"));
   fade(k, "cup");
   cupToGrate(k);
   if (k.b.prep === "cold_brew") {
     appearBy(k, "brew", "bev.coldbrew", st.right);
-    grab(k, "R", "brew", toolHand(st.right, "bottle"), toolIn("bev.coldbrew", "bottle"), st.far);
+    grab(k, "R", "brew", toolHand(k, st.right, "bottle", st.far), toolIn("bev.coldbrew", "bottle"), st.far);
     pourWith(k, "R", "bev.coldbrew", "bottle", st.glass, 0, 1, k.b.colour, RITUAL.fill.pour, st.mid);
-    place(k, "R", "brew", "bev.coldbrew", st.right, toolHand(st.right, "bottle"), undefined, st.far);
+    place(k, "R", "brew", "bev.coldbrew", st.right, toolHand(k, st.right, "bottle", st.far), undefined, st.far);
     fade(k, "brew");
   } else {
     machineFill(k, 0, RITUAL.shot, DRINK_TONES.shot, RITUAL.fill.shot);
     if (k.b.prep === "frappe") {
-      k.plan.beat({ dur: RITUAL.pace.reach, root: st.mid, R: handOn(st.glass, k.b.vessel), look: st.glass });
+      k.plan.beat({ dur: RITUAL.pace.reach, root: st.mid, R: cupHand(k, st.glass, st.mid), look: st.glass });
       k.plan.beat({ dur: RITUAL.froth.dur, tag: "stir", osc: osc("whisk") });
       k.plan.beat({ dur: RITUAL.pace.back, R: null });
     }
     appearBy(k, "jug", "bev.jug", st.right);
-    grab(k, "R", "jug", toolHand(st.right, "jug"), toolIn("bev.jug", "jug"), st.far);
+    grab(k, "R", "jug", toolHand(k, st.right, "jug", st.far), toolIn("bev.jug", "jug"), st.far);
     pourWith(k, "R", "bev.jug", "jug", st.glass, RITUAL.shot, 1, DRINK_TONES.milk, RITUAL.fill.milk, st.mid);
-    place(k, "R", "jug", "bev.jug", st.right, toolHand(st.right, "jug"), undefined, st.far);
+    place(k, "R", "jug", "bev.jug", st.right, toolHand(k, st.right, "jug", st.far), undefined, st.far);
     fade(k, "jug");
   }
   hotFinish(k);
@@ -402,21 +437,21 @@ function hotIced(k: K): void {
 function hotTea(k: K): void {
   const st = k.st;
   hotStart(k, [["pot", "bev.teapot", st.right]]);
-  hotTo(k, "pot", "bev.teapot", st.right, st.glass, toolIn("bev.teapot", "teapot"), (p) => toolHand(p, "teapot"), undefined, st.far);
+  hotTo(k, "pot", "bev.teapot", st.right, st.glass, toolIn("bev.teapot", "teapot"), (p, r) => toolHand(k, p, "teapot", r), undefined, st.far);
   press(k);
   k.plan.beat({ dur: 0.05, tag: "water" }, (s) => s.set("stream", stream(DRINK_TONES.hotWater, up(st.spout, -0.01), st.glass[1] + TOOL.teapot.h)));
   k.plan.beat({ dur: RITUAL.fill.water, tag: "water" });
   k.plan.beat({ dur: 0.05 }, (s) => s.delete("stream"));
   k.plan.beat({ dur: RITUAL.steep, tag: "steep", look: st.glass });
-  grab(k, "R", "pot", toolHand(st.glass, "teapot"), toolIn("bev.teapot", "teapot"), st.mid);
+  grab(k, "R", "pot", toolHand(k, st.glass, "teapot", st.mid), toolIn("bev.teapot", "teapot"), st.mid);
   pourWith(k, "R", "bev.teapot", "teapot", st.src, 0, k.b.prep === "chai" ? 0.7 : 1, k.b.colour, RITUAL.fill.pour, st.low);
-  place(k, "R", "pot", "bev.teapot", st.glass, toolHand(st.glass, "teapot"), undefined, st.mid);
+  place(k, "R", "pot", "bev.teapot", st.glass, toolHand(k, st.glass, "teapot", st.mid), undefined, st.mid);
   fade(k, "pot");
   if (k.b.prep === "chai") {
-    appearBy(k, "jug", "bev.jug", st.left);
-    grab(k, "L", "jug", toolHand(st.left, "jug"), toolIn("bev.jug", "jug"), st.low);
-    pourWith(k, "L", "bev.jug", "jug", st.src, 0.7, 1, DRINK_TONES.milk, RITUAL.fill.milk);
-    place(k, "L", "jug", "bev.jug", st.left, toolHand(st.left, "jug"));
+    appearBy(k, "jug", "bev.jug", st.right);
+    grab(k, "R", "jug", toolHand(k, st.right, "jug", st.far), toolIn("bev.jug", "jug"), st.far);
+    pourWith(k, "R", "bev.jug", "jug", st.src, 0.7, 1, DRINK_TONES.milk, RITUAL.fill.milk, st.low);
+    place(k, "R", "jug", "bev.jug", st.right, toolHand(k, st.right, "jug", st.far), undefined, st.far);
     fade(k, "jug");
   }
   takeGlass(k, st.src, st.low);
@@ -425,22 +460,23 @@ function hotTea(k: K): void {
 
 function hotMatcha(k: K): void {
   const st = k.st;
-  hotStart(k, [
-    ["bowl", "bev.matcha.bowl", st.left],
-    ["whisk", "bev.whisk", up(sideways(k, st.left, -0.09), 0)],
-  ]);
+  hotStart(k);
   cupToGrate(k);
-  const whiskAt = up(sideways(k, st.left, -0.09), 0);
-  grab(k, "R", "whisk", toolHand(whiskAt, "whisk"), toolIn("bev.whisk", "whisk"), st.low);
-  const inBowl = up(st.left, TOOL.bowl.h * 0.4 + TOOL.whisk.grip);
-  k.plan.beat({ dur: RITUAL.pace.reach, R: up(inBowl, 0.05), L: toolHand(st.left, "bowl"), look: st.left });
+  const whiskAt = sideways(k, st.src, RITUAL.matcha.whisk, st.low.heading);
+  appearBy(k, "bowl", "bev.matcha.bowl", st.src);
+  appearBy(k, "whisk", "bev.whisk", whiskAt);
+  grab(k, "R", "whisk", toolHand(k, whiskAt, "whisk", st.low), toolIn("bev.whisk", "whisk"), st.low);
+  const inBowl = up(st.src, TOOL.bowl.h * 0.4 + TOOL.whisk.grip);
+  k.plan.beat({ dur: RITUAL.pace.reach, R: up(inBowl, 0.05), L: toolHand(k, st.src, "bowl"), look: st.src });
   k.plan.beat({ dur: 0.3, R: inBowl });
   k.plan.beat({ dur: RITUAL.blend, tag: "whisk", osc: osc("whisk") });
-  place(k, "R", "whisk", "bev.whisk", whiskAt, toolHand(whiskAt, "whisk"));
+  place(k, "R", "whisk", "bev.whisk", whiskAt, toolHand(k, whiskAt, "whisk"));
   fade(k, "whisk");
-  k.plan.beat({ dur: RITUAL.pace.swap, inL: toolIn("bev.matcha.bowl", "bowl") }, (s) => s.delete("bowl"));
-  pourWith(k, "L", "bev.matcha.bowl", "bowl", st.glass, 0, 0.4, k.b.colour, RITUAL.fill.pour, st.mid);
-  place(k, "L", "bowl", "bev.matcha.bowl", st.left, toolHand(st.left, "bowl"), undefined, st.low);
+  k.plan.beat({ dur: RITUAL.pace.back, L: null });
+  grab(k, "R", "bowl", toolHand(k, st.src, "bowl", st.low), toolIn("bev.matcha.bowl", "bowl"), st.low);
+  drop(k, "whisk");
+  pourWith(k, "R", "bev.matcha.bowl", "bowl", st.glass, 0, 0.4, k.b.colour, RITUAL.fill.pour, st.mid);
+  place(k, "R", "bowl", "bev.matcha.bowl", st.src, toolHand(k, st.src, "bowl", st.low), undefined, st.low);
   fade(k, "bowl");
   frothAndPour(k, "bev.jug", 0.4);
   hotFinish(k);
