@@ -14,11 +14,11 @@
      "has": "async fn tool_start"
     },
     {
-     "at": "server/src/body.rs:1345",
+     "at": "server/src/body.rs:1343",
      "has": "pub fn body_tool"
     },
     {
-     "at": "src/main.ts:342",
+     "at": "src/main.ts:352",
      "has": "if (live && world) {"
     },
     {
@@ -575,7 +575,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:343",
+     "at": "src/main.ts:352",
      "has": "if (live && world) {"
     },
     {
@@ -1849,7 +1849,7 @@
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
-     "at": "src/main.ts:343",
+     "at": "src/main.ts:352",
      "has": "if (live && world) {"
     }
    ],
@@ -2890,7 +2890,7 @@
      "has": "export class Feed"
     },
     {
-     "at": "src/main.ts:409",
+     "at": "src/main.ts:420",
      "has": "const state"
     },
     {
@@ -2898,7 +2898,7 @@
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
-     "at": "src/main.ts:343",
+     "at": "src/main.ts:352",
      "has": "if (live && world) {"
     }
    ],
@@ -3002,7 +3002,7 @@
    "text": "A lock lights above the item while waiting for approval.",
    "impl": [
     {
-     "at": "server/src/body.rs:1452",
+     "at": "server/src/body.rs:1450",
      "has": "st.copies[c].lock = state =="
     },
     {
@@ -3010,7 +3010,7 @@
      "has": "function lock"
     },
     {
-     "at": "src/world.ts:226",
+     "at": "src/world.ts:228",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
@@ -3845,7 +3845,7 @@
      "has": "lights("
     },
     {
-     "at": "src/main.ts:345",
+     "at": "src/main.ts:354",
      "has": "board?.update(live.lights());"
     }
    ],
@@ -12239,7 +12239,7 @@
      "has": "pub struct ItemState"
     },
     {
-     "at": "server/src/body.rs:1283",
+     "at": "server/src/body.rs:1281",
      "has": "out.events.push("
     },
     {
@@ -12247,7 +12247,7 @@
      "has": "private item(s: ItemState): void {"
     },
     {
-     "at": "src/world.ts:226",
+     "at": "src/world.ts:228",
      "has": "for (const [id, c] of cues.items) {"
     }
    ],
@@ -13155,7 +13155,7 @@
    "text": "The camera follows the character.",
    "impl": [
     {
-     "at": "src/main.ts:435",
+     "at": "src/main.ts:446",
      "has": "if (controls.follow) {"
     },
     {
@@ -13163,7 +13163,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:356",
+     "at": "src/main.ts:365",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -13228,7 +13228,7 @@
      "has": "export const FOLLOW_WIDTH"
     },
     {
-     "at": "src/main.ts:216",
+     "at": "src/main.ts:221",
      "has": "const houseView"
     }
    ],
@@ -13396,11 +13396,11 @@
    "text": "There is a model for every item kind and every decor name in the layout file.",
    "impl": [
     {
-     "at": "src/items/catalog.ts:18",
+     "at": "src/items/catalog.ts:19",
      "has": "export const ITEM_MODELS"
     },
     {
-     "at": "src/items/catalog.ts:19",
+     "at": "src/items/catalog.ts:20",
      "has": "export const DECOR_MODELS"
     }
    ],
@@ -13417,7 +13417,7 @@
    "text": "Item and decor models are built in code under src/items; there is no assets/models/ folder of model files.",
    "impl": [
     {
-     "at": "src/items/catalog.ts:18",
+     "at": "src/items/catalog.ts:19",
      "has": "export const ITEM_MODELS"
     }
    ],
@@ -13437,7 +13437,7 @@
    "text": "Each model's footprint is within 5 cm of its layout box.",
    "impl": [
     {
-     "at": "src/items/catalog.ts:41",
+     "at": "src/items/catalog.ts:42",
      "has": "export function itemPlacements"
     }
    ],
@@ -13454,7 +13454,7 @@
    "text": "A missing model fails the build.",
    "impl": [
     {
-     "at": "src/items/catalog.ts:29",
+     "at": "src/items/catalog.ts:30",
      "has": "export function itemSpec"
     },
     {
@@ -13486,7 +13486,7 @@
    "text": "Target is 60 fps on a mid-range laptop.",
    "impl": [
     {
-     "at": "src/main.ts:474",
+     "at": "src/main.ts:486",
      "has": "const hook"
     }
    ],
@@ -13520,11 +13520,11 @@
    "text": "With the OS 'reduce motion' setting on, teleport mode is used.",
    "impl": [
     {
-     "at": "src/main.ts:74",
+     "at": "src/main.ts:76",
      "has": "const media"
     },
     {
-     "at": "src/view.ts:75",
+     "at": "src/view.ts:76",
      "has": "reducedMotion:"
     },
     {
@@ -13536,7 +13536,7 @@
      "has": "export async function honourMotion"
     },
     {
-     "at": "src/main.ts:189",
+     "at": "src/main.ts:194",
      "has": "const motion"
     }
    ],
@@ -14277,7 +14277,7 @@
      "has": "update("
     },
     {
-     "at": "src/main.ts:349",
+     "at": "src/main.ts:358",
      "has": "building.update("
     }
    ],
@@ -14476,7 +14476,7 @@
    "text": "Items between the camera and the character turn translucent.",
    "impl": [
     {
-     "at": "src/main.ts:317",
+     "at": "src/main.ts:322",
      "has": "const live"
     },
     {
@@ -14484,7 +14484,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:351",
+     "at": "src/main.ts:360",
      "has": "if (lead) updateGhosts(lead.x, lead.y,"
     }
    ],
@@ -14509,7 +14509,7 @@
      "has": "fn active"
     },
     {
-     "at": "src/items/catalog.ts:41",
+     "at": "src/items/catalog.ts:42",
      "has": "export function itemPlacements"
     }
    ],
@@ -14664,7 +14664,7 @@
      "has": "export function titleLayer"
     },
     {
-     "at": "src/world.ts:170",
+     "at": "src/world.ts:172",
      "has": "b.title.set("
     }
    ],
@@ -14691,7 +14691,7 @@
      "has": "const lit"
     },
     {
-     "at": "src/world.ts:226",
+     "at": "src/world.ts:228",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
@@ -14714,7 +14714,7 @@
    "text": "A lock mark shows on the item waiting for approval.",
    "impl": [
     {
-     "at": "server/src/body.rs:1452",
+     "at": "server/src/body.rs:1450",
      "has": "st.copies[c].lock = state =="
     },
     {
@@ -14722,7 +14722,7 @@
      "has": "function lock"
     },
     {
-     "at": "src/world.ts:226",
+     "at": "src/world.ts:228",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
@@ -14754,7 +14754,7 @@
      "has": "function queue"
     },
     {
-     "at": "src/world.ts:203",
+     "at": "src/world.ts:205",
      "has": "const n"
     },
     {
@@ -17427,7 +17427,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:356",
+     "at": "src/main.ts:365",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -17818,7 +17818,7 @@
      "has": "pub fn quick"
     },
     {
-     "at": "src/main.ts:343",
+     "at": "src/main.ts:352",
      "has": "if (live && world) {"
     }
    ],
@@ -18341,11 +18341,11 @@
      "has": "export function titleLayer"
     },
     {
-     "at": "src/world.ts:226",
+     "at": "src/world.ts:228",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
-     "at": "src/world.ts:203",
+     "at": "src/world.ts:205",
      "has": "const n"
     }
    ],
