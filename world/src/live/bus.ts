@@ -1,6 +1,7 @@
 import type { ScreenMessage, ServerEnvelope } from "../protocol";
 import type { Dial, SocketState, Wire } from "../panel/client";
 import { ServerClock } from "./clock";
+import { LIVE } from "./state";
 
 export type BusState = SocketState | "idle";
 
@@ -12,11 +13,23 @@ export type BusDeps = { dial: Dial; frame?: Frame; clock?: ServerClock };
 
 type Panel = { onEnvelope: (e: ServerEnvelope) => void; onState: (s: SocketState) => void };
 
-export function frameOf(doc: Document | null): Frame {
+export function frameOf(doc: Document | null, wait: number = LIVE.flush): Frame {
   return (run) => {
     const w = doc?.defaultView;
-    if (!doc || !w || doc.hidden || typeof w.requestAnimationFrame !== "function") setTimeout(run, 0);
-    else w.requestAnimationFrame(() => run());
+    if (!doc || !w || doc.hidden || typeof w.requestAnimationFrame !== "function") {
+      setTimeout(run, 0);
+      return;
+    }
+    let done = false;
+    const once = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(late);
+      w.cancelAnimationFrame?.(frame);
+      run();
+    };
+    const frame = w.requestAnimationFrame(once);
+    const late = setTimeout(once, wait);
   };
 }
 
