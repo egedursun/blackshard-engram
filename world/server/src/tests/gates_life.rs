@@ -345,7 +345,7 @@ async fn every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival(
             panic!("{kind} is not walking")
         };
         assert!(arrive > t, "{kind}: the walk takes time");
-        assert_eq!(act.copy.unwrap().item, item, "{kind}");
+        assert_eq!(act.copy.unwrap().item, life::item_of(kind, act.variant).unwrap_or(item), "{kind}");
         let (now, start, end) = sim.until_running(t, id, Some("j"), true);
         assert_eq!(start, arrive, "{kind}: the time starts on arrival");
         match life::span_ms(kind) {
