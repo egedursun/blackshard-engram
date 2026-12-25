@@ -736,9 +736,11 @@ mod tests {
             ..worn(JACKET, Some("navy"))
         });
         assert!(!drawable(&striped), "patterns are not drawn yet");
-        let mut slim = male.clone();
-        slim.build = "slim".into();
-        assert!(validate(&slim).is_ok() && !drawable(&slim), "the slim and large bodies come later");
+        for build in ["slim", "large"] {
+            let mut built = female.clone();
+            built.build = build.into();
+            assert!(validate(&built).is_ok() && drawable(&built), "the {build} body is drawn");
+        }
         let mut recoloured = male.clone();
         recoloured.outer = Some(worn(JACKET, Some("red")));
         assert!(drawable(&recoloured));
@@ -749,7 +751,7 @@ mod tests {
         assert_eq!(modelled, [TSHIRT, JACKET, TROUSERS, TRAINERS, NO_SOCKS]);
         assert_eq!(
             BUILDS.iter().map(|b| (b.id, b.modelled)).collect::<Vec<_>>(),
-            [("slim", false), (MEDIUM, true), ("large", false)]
+            [("slim", true), (MEDIUM, true), ("large", true)]
         );
         assert!(BUILDS
             .iter()

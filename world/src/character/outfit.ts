@@ -30,7 +30,17 @@ export type Proportions = {
   shin: { w: number; d: number; len: number };
   shoe: { w: number; h: number; d: number; y: number; z: number };
   sole: { h: number; y: number };
+  out?: Partial<Record<Outward, number>>;
+  ahead?: Partial<Record<Ahead, number>>;
 };
+
+export type Ahead = "chest" | "waist" | "hips";
+
+export const BUILD_AHEAD: Record<Ahead, number> = { chest: 0, waist: -1, hips: 0 };
+
+export type Outward = "shoulder" | "upperArm" | "elbow" | "forearm" | "thigh" | "knee" | "shin";
+
+export const OUTWARD: Outward[] = ["shoulder", "upperArm", "elbow", "forearm", "thigh", "knee", "shin"];
 
 export type Outfit = {
   hair: { style: HairStyle; color: string };
@@ -42,7 +52,11 @@ export type Outfit = {
   face: { eye: string; white: string; mouth: string; lashes: boolean; brows: "straight" | "soft" };
 };
 
-export type Look = { body: BodyType; outfit: Outfit };
+export type Build = "slim" | "medium" | "large";
+
+export const BUILDS: Build[] = ["slim", "medium", "large"];
+
+export type Look = { body: BodyType; outfit: Outfit; build?: Build };
 
 const MALE: Proportions = {
   bevel: 0.018,
@@ -90,6 +104,47 @@ const FEMALE: Proportions = {
 };
 
 export const PROPORTIONS: Record<BodyType, Proportions> = { male: MALE, female: FEMALE };
+
+type Sized = { w: number; d: number };
+
+export const BUILD_FOLLOW: Partial<Record<keyof Proportions, keyof Proportions>> = { knee: "shin", collar: "neck" };
+
+const built = new Map<string, Proportions>();
+
+function scaled(part: unknown, width: number, depth: number): unknown {
+  const p = part as Partial<Sized & { s: number }>;
+  if (p.s !== undefined) return { ...p, s: p.s * width };
+  return { ...p, ...(p.w !== undefined ? { w: p.w * width } : {}), ...(p.d !== undefined ? { d: p.d * depth } : {}) };
+}
+
+export function proportionsFor(body: BodyType, build: Build = "medium"): Proportions {
+  const key = `${body}:${build}`;
+  const hit = built.get(key);
+  if (hit) return hit;
+  const base = PROPORTIONS[body];
+  const deltas = wardrobe.builds.find((b) => b.id === build)?.deltas ?? [];
+  if (!deltas.length) return base;
+  const out: Record<string, unknown> = { ...base };
+  const by = new Map(deltas.map((d) => [d.part, d]));
+  for (const [part, d] of by) if (part in out) out[part] = scaled(out[part], d.width, d.depth);
+  for (const [part, from] of Object.entries(BUILD_FOLLOW)) {
+    const d = by.get(from);
+    if (d) out[part] = scaled(out[part], d.width, d.depth);
+  }
+  const p = out as Proportions;
+  const width = (q: Proportions, part: Outward) => {
+    const v = q[part] as Partial<Sized & { s: number }>;
+    return v.s ?? v.w ?? 0;
+  };
+  p.out = Object.fromEntries(OUTWARD.map((part) => [part, (width(p, part) - width(base, part)) / 2]));
+  p.ahead = Object.fromEntries(Object.entries(BUILD_AHEAD).map(([part, share]) => [part, (share * (p[part as Ahead].d - base[part as Ahead].d)) / 2]));
+  built.set(key, p);
+  return p;
+}
+
+export function buildOf(look: Dressed | null | undefined): Build {
+  return BUILDS.find((b) => b === look?.build) ?? "medium";
+}
 
 type Swatch = { id: string; tone: string };
 
@@ -160,6 +215,6 @@ export function bodyFor(gender: Gender | string | null | undefined): BodyType {
   return gender === "female" ? "female" : "male";
 }
 
-export function lookFor(body: BodyType, outfit: Outfit = outfitOf(served[body], body)): Look {
-  return { body, outfit };
+export function lookFor(body: BodyType, outfit: Outfit = outfitOf(served[body], body), build: Build = buildOf(served[body])): Look {
+  return build === "medium" ? { body, outfit } : { body, outfit, build };
 }

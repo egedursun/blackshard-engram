@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { OUTFITS, PROPORTIONS, lookFor, type HairStyle, type Look, type Proportions } from "./outfit";
+import { OUTFITS, PROPORTIONS, lookFor, proportionsFor, type Ahead, type HairStyle, type Look, type Outward, type Proportions } from "./outfit";
 
 export const JOINTS = [
   "hips",
@@ -258,7 +258,7 @@ export const RIG_BOUNDS = { y: 0.9, r: 1.4 };
 const skins = new Map<string, THREE.BufferGeometry>();
 
 function skinKey(look: Look): string {
-  return JSON.stringify([look.body, look.outfit]);
+  return JSON.stringify([look.body, look.outfit, look.build ?? "medium"]);
 }
 
 function fitBounds(skin: THREE.SkinnedMesh, blocks: { bone: THREE.Object3D; geometry: THREE.BufferGeometry; matrix: THREE.Matrix4 }[]): void {
@@ -388,33 +388,36 @@ export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean 
   }
 
   const j = joints;
-  const B = PROPORTIONS[look.body];
-  block(j.hips, B.hips.w, B.hips.h, B.hips.d, suitDeep, 0, B.hips.y, 0, "body.hips");
+  const B = proportionsFor(look.body, look.build);
+  const az = (part: Ahead) => B.ahead?.[part] ?? 0;
+  block(j.hips, B.hips.w, B.hips.h, B.hips.d, suitDeep, 0, B.hips.y, az("hips"), "body.hips");
   const inner = O.top.inner ? mat(O.top.inner, 0.8) : null;
   const facing = O.top.inner ? mat(O.top.inner, 0.9, { emissive: new THREE.Color(O.top.inner), emissiveIntensity: 0.3 }) : null;
   if (inner && facing) materials.push(inner, facing);
   const J = B.jacket;
-  block(j.spine, B.waist.w, B.waist.h, B.waist.d, O.top.cropped && inner ? inner : suit, 0, B.waist.y, 0, "body.waist");
-  block(j.hips, B.hips.w + J.flare, J.hem, B.hips.d + J.flare, suit, 0, J.hemY, 0, "body.jacket.hem", 0.012);
-  block(j.hips, B.hips.w + J.flare + 0.004, J.band, B.hips.d + J.flare + 0.004, suitJoint, 0, J.hemY - J.hem / 2 + J.band / 2, 0, "body.jacket.band", 0.006);
+  block(j.spine, B.waist.w, B.waist.h, B.waist.d, O.top.cropped && inner ? inner : suit, 0, B.waist.y, az("waist"), "body.waist");
+  block(j.hips, B.hips.w + J.flare, J.hem, B.hips.d + J.flare, suit, 0, J.hemY, az("hips"), "body.jacket.hem", 0.012);
+  block(j.hips, B.hips.w + J.flare + 0.004, J.band, B.hips.d + J.flare + 0.004, suitJoint, 0, J.hemY - J.hem / 2 + J.band / 2, az("hips"), "body.jacket.band", 0.006);
   const placket = facing ?? suitJoint;
   const pw = inner ? HAIR.open.w : J.zip;
   if (inner) {
-    const zf = Math.max(B.chest.d, B.waist.d, B.hips.d + J.flare) / 2 + HAIR.open.inset;
-    const strip = (parent: THREE.Object3D, y0: number, y1: number, depth: number, ahead: number) => {
-      const t = zf + ahead - depth / 2 + 0.003;
-      block(parent, pw, y1 - y0, t, placket, 0, (y0 + y1) / 2, zf + ahead - t / 2, "body.top.inner", 0.0008);
+    const M = PROPORTIONS[look.body];
+    const zf = Math.max(M.chest.d, M.waist.d, M.hips.d + M.jacket.flare) / 2 + HAIR.open.inset;
+    const strip = (parent: THREE.Object3D, y0: number, y1: number, depth: number, ahead: number, part: Ahead) => {
+      const grow = (B[part].d - M[part].d) / 2 + az(part);
+      const t = zf + ahead - depth / 2 + 0.003 + (B[part].d - M[part].d) / 2;
+      block(parent, pw, y1 - y0, t, placket, 0, (y0 + y1) / 2, zf + grow + ahead - t / 2, "body.top.inner", 0.0008);
     };
-    strip(j.chest, B.chest.y - B.chest.h / 2 - HAIR.open.lap, B.chest.y + B.chest.h / 2 - 0.035, B.chest.d, 0.0012);
-    strip(j.spine, B.waist.y - B.waist.h / 2, B.waist.y + B.waist.h / 2 + HAIR.open.lap, B.waist.d, 0.0006);
-    strip(j.hips, J.hemY - J.hem / 2 + J.band, J.hemY + J.hem / 2 + HAIR.open.lap, B.hips.d + J.flare, 0);
+    strip(j.chest, B.chest.y - B.chest.h / 2 - HAIR.open.lap, B.chest.y + B.chest.h / 2 - 0.035, B.chest.d, 0.0012, "chest");
+    strip(j.spine, B.waist.y - B.waist.h / 2, B.waist.y + B.waist.h / 2 + HAIR.open.lap, B.waist.d, 0.0006, "waist");
+    strip(j.hips, J.hemY - J.hem / 2 + J.band, J.hemY + J.hem / 2 + HAIR.open.lap, B.hips.d + J.flare, 0, "hips");
   } else {
-    block(j.chest, pw, B.chest.h * 0.9, 0.01, placket, 0, B.chest.y - B.chest.h * 0.05, B.chest.d / 2 + HAIR.open.inset, "body.top.inner", 0.004);
-    block(j.spine, pw, B.waist.h - 0.01, 0.01, placket, 0, B.waist.y, B.waist.d / 2 + HAIR.open.inset, "body.top.inner", 0.004);
-    block(j.hips, pw, J.hem - J.band, 0.01, placket, 0, J.hemY + J.band / 2, (B.hips.d + J.flare) / 2 + HAIR.open.inset, "body.top.inner", 0.004);
+    block(j.chest, pw, B.chest.h * 0.9, 0.01, placket, 0, B.chest.y - B.chest.h * 0.05, B.chest.d / 2 + az("chest") + HAIR.open.inset, "body.top.inner", 0.004);
+    block(j.spine, pw, B.waist.h - 0.01, 0.01, placket, 0, B.waist.y, B.waist.d / 2 + az("waist") + HAIR.open.inset, "body.top.inner", 0.004);
+    block(j.hips, pw, J.hem - J.band, 0.01, placket, 0, J.hemY + J.band / 2, (B.hips.d + J.flare) / 2 + az("hips") + HAIR.open.inset, "body.top.inner", 0.004);
   }
-  block(j.chest, B.chest.w, B.chest.h, B.chest.d, suit, 0, B.chest.y, 0, "body.chest");
-  if (O.top.panel) block(j.chest, B.chest.w * 0.5, B.chest.h * 0.55, 0.01, suitLight, 0, B.chest.y + 0.02, B.chest.d / 2 + 0.001, "body.chest.panel", 0.004);
+  block(j.chest, B.chest.w, B.chest.h, B.chest.d, suit, 0, B.chest.y, az("chest"), "body.chest");
+  if (O.top.panel) block(j.chest, B.chest.w * 0.5, B.chest.h * 0.55, 0.01, suitLight, 0, B.chest.y + 0.02, B.chest.d / 2 + az("chest") + 0.001, "body.chest.panel", 0.004);
   block(j.chest, B.collar.w, B.collar.h, B.collar.d, suitJoint, 0, B.collar.y, 0, "body.collar", 0.01);
   block(j.neck, B.neck.w, B.neck.h, B.neck.w, skinShade, 0, B.neck.y, 0, "body.neck", 0.012);
 
@@ -455,21 +458,22 @@ export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean 
 
   for (const side of ["L", "R"] as const) {
     const sx = side === "L" ? 1 : -1;
+    const out = (part: Outward) => sx * (B.out?.[part] ?? 0);
     const ua = j[`upperArm.${side}`];
-    block(ua, B.shoulder.s, B.shoulder.s, B.shoulder.s, suit, 0, -0.02, 0, "body.shoulder");
-    block(ua, B.upperArm.w, DIM.upperArm - 0.03, B.upperArm.d, suit, 0, -DIM.upperArm / 2, 0, "body.upperArm");
+    block(ua, B.shoulder.s, B.shoulder.s, B.shoulder.s, suit, out("shoulder"), -0.02, 0, "body.shoulder");
+    block(ua, B.upperArm.w, DIM.upperArm - 0.03, B.upperArm.d, suit, out("upperArm"), -DIM.upperArm / 2, 0, "body.upperArm");
     const fa = j[`forearm.${side}`];
-    block(fa, B.elbow.s, B.elbow.s, B.elbow.s, suitJoint, 0, 0, 0, "body.elbow", 0.022);
-    block(fa, B.forearm.w, B.forearm.len - 0.04, B.forearm.d, suit, 0, -B.forearm.len / 2 - 0.01, 0, "body.forearm");
-    block(fa, B.forearm.w + 0.01, B.cuff.h, B.forearm.d + 0.01, accent, 0, -B.cuff.y, 0, "body.cuff", 0.008);
+    block(fa, B.elbow.s, B.elbow.s, B.elbow.s, suitJoint, out("elbow"), 0, 0, "body.elbow", 0.022);
+    block(fa, B.forearm.w, B.forearm.len - 0.04, B.forearm.d, suit, out("forearm"), -B.forearm.len / 2 - 0.01, 0, "body.forearm");
+    block(fa, B.forearm.w + 0.01, B.cuff.h, B.forearm.d + 0.01, accent, out("forearm"), -B.cuff.y, 0, "body.cuff", 0.008);
     const hand = j[`hand.${side}`];
     block(hand, B.hand.w, B.hand.h, B.hand.d, skin, 0, -B.hand.y, 0.004, "body.hand", 0.016);
     block(hand, 0.028, 0.045, 0.03, skin, -sx * 0.034, -0.035, 0.024, "body.thumb", 0.009);
     const th = j[`thigh.${side}`];
-    block(th, B.thigh.w, DIM.thigh - 0.02, B.thigh.d, suitDeep, 0, -DIM.thigh / 2 + 0.01, 0, "body.thigh");
+    block(th, B.thigh.w, DIM.thigh - 0.02, B.thigh.d, suitDeep, out("thigh"), -DIM.thigh / 2 + 0.01, 0, "body.thigh");
     const sh = j[`shin.${side}`];
-    block(sh, B.knee.s, B.knee.s * 0.8, B.knee.s, suitDeep, 0, 0, 0.004, "body.knee", 0.024);
-    block(sh, B.shin.w, B.shin.len, B.shin.d, suitDeep, 0, -B.shin.len / 2 - 0.035, 0, "body.shin");
+    block(sh, B.knee.s, B.knee.s * 0.8, B.knee.s, suitDeep, out("knee"), 0, 0.004, "body.knee", 0.024);
+    block(sh, B.shin.w, B.shin.len, B.shin.d, suitDeep, out("shin"), -B.shin.len / 2 - 0.035, 0, "body.shin");
     const ft = j[`foot.${side}`];
     block(ft, B.shoe.w, B.shoe.h, B.shoe.d, shoe, 0, B.shoe.y, B.shoe.z, "body.shoe", 0.022);
     block(ft, B.shoe.w + 0.006, B.sole.h, B.shoe.d + 0.006, sole, 0, B.sole.y, B.shoe.z, "body.sole", 0.007);

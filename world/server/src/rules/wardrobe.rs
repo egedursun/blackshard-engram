@@ -548,15 +548,15 @@ pub const SLIM: [Delta; 9] = [
 ];
 
 pub const LARGE: [Delta; 9] = [
-    delta("neck", 1.12, 1.12),
-    delta("chest", 1.12, 1.16),
-    delta("waist", 1.2, 1.24),
-    delta("hips", 1.12, 1.14),
+    delta("neck", 1.1, 1.1),
+    delta("chest", 1.04, 1.08),
+    delta("waist", 1.03, 1.06),
+    delta("hips", 1.04, 1.08),
     delta("shoulder", 1.1, 1.1),
-    delta("upperArm", 1.16, 1.16),
-    delta("forearm", 1.12, 1.12),
-    delta("thigh", 1.16, 1.16),
-    delta("shin", 1.1, 1.1),
+    delta("upperArm", 1.1, 1.06),
+    delta("forearm", 1.06, 1.0),
+    delta("thigh", 1.08, 1.04),
+    delta("shin", 1.06, 1.04),
 ];
 
 pub const BUILDS: [Build; 3] = [
@@ -564,7 +564,7 @@ pub const BUILDS: [Build; 3] = [
         id: "slim",
         tr: "ince",
         en: "slim",
-        modelled: false,
+        modelled: true,
         deltas: &SLIM,
     },
     Build {
@@ -578,7 +578,7 @@ pub const BUILDS: [Build; 3] = [
         id: "large",
         tr: "iri",
         en: "large",
-        modelled: false,
+        modelled: true,
         deltas: &LARGE,
     },
 ];

@@ -100,7 +100,7 @@
       ],
       "en": "slim",
       "id": "slim",
-      "modelled": false,
+      "modelled": true,
       "tr": "ince"
     },
     {
@@ -113,24 +113,24 @@
     {
       "deltas": [
         {
-          "depth": 1.12,
+          "depth": 1.1,
           "part": "neck",
-          "width": 1.12
+          "width": 1.1
         },
         {
-          "depth": 1.16,
+          "depth": 1.08,
           "part": "chest",
-          "width": 1.12
+          "width": 1.04
         },
         {
-          "depth": 1.24,
+          "depth": 1.06,
           "part": "waist",
-          "width": 1.2
+          "width": 1.03
         },
         {
-          "depth": 1.14,
+          "depth": 1.08,
           "part": "hips",
-          "width": 1.12
+          "width": 1.04
         },
         {
           "depth": 1.1,
@@ -138,29 +138,29 @@
           "width": 1.1
         },
         {
-          "depth": 1.16,
+          "depth": 1.06,
           "part": "upperArm",
-          "width": 1.16
-        },
-        {
-          "depth": 1.12,
-          "part": "forearm",
-          "width": 1.12
-        },
-        {
-          "depth": 1.16,
-          "part": "thigh",
-          "width": 1.16
-        },
-        {
-          "depth": 1.1,
-          "part": "shin",
           "width": 1.1
+        },
+        {
+          "depth": 1.0,
+          "part": "forearm",
+          "width": 1.06
+        },
+        {
+          "depth": 1.04,
+          "part": "thigh",
+          "width": 1.08
+        },
+        {
+          "depth": 1.04,
+          "part": "shin",
+          "width": 1.06
         }
       ],
       "en": "large",
       "id": "large",
-      "modelled": false,
+      "modelled": true,
       "tr": "iri"
     }
   ],
