@@ -292,6 +292,9 @@ macro_rules! tf_in {
 }
 
 #[cfg(test)]
+mod steering;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::collections::BTreeSet;
