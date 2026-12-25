@@ -1,12 +1,15 @@
 use crate::layout::{house, point, Item};
 use crate::needs::{self, COUNT};
 use crate::protocol::Point;
+use crate::rules::bar::DRINK_KEY;
+use crate::rules::music::TRACK_KEY;
 use crate::rules::{Rules, LEISURE_MS, LEISURE_SPAN_MS, LIFE_MS, NAP_SEATS, NONE_AFFECTED, RULES};
-use crate::text::{left_half, life_words, nap_place, phrase_of, LifeWords};
+use crate::text::{left_half, life_words, music_words, nap_place, phrase_of, LifeWords};
 
 pub const CRYO_IN: &str = "cryo_in";
 pub const CRYO_OUT: &str = "cryo_out";
 pub const EXERCISE: &str = "exercise";
+pub const MUSIC: &str = "music";
 pub const NAP: &str = "nap";
 pub const READ: &str = "read";
 pub const SLEEP: &str = "sleep";
@@ -151,6 +154,26 @@ pub fn drink(name: &str) -> Option<&'static str> {
 
 pub fn variant(name: &str) -> Option<&'static str> {
     EXERCISES.iter().map(|(v, _)| *v).find(|v| *v == name)
+}
+
+pub fn variant_key(name: &str) -> &'static str {
+    match name {
+        MUSIC => TRACK_KEY,
+        BAR => DRINK_KEY,
+        _ => EXERCISE,
+    }
+}
+
+pub fn music_pick(asked: Option<&str>, seed: i64) -> Option<&'static str> {
+    if let Some(t) = asked.and_then(crate::music::track) {
+        return Some(t.id.as_str());
+    }
+    let pool: Vec<&'static crate::music::Track> = match asked.and_then(crate::music::genre) {
+        Some(g) => crate::music::of_genre(g),
+        None => crate::music::player().collect(),
+    };
+    let n = pool.len();
+    (n > 0).then(|| pool[(seed.unsigned_abs() as usize).wrapping_mul(2_654_435_761) % n].id.as_str())
 }
 
 pub fn item_of(name: &str, variant: Option<&str>) -> Option<&'static str> {
@@ -601,9 +624,17 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
     };
     let (tt, te) = life_words(words);
     let (pt, pe) = nap_place(t.variant.as_deref());
+    let track = (t.kind == MUSIC && t.status != "cancelled")
+        .then(|| t.variant.as_deref().and_then(crate::music::track))
+        .flatten();
+    let heard = track.map(|m| music_words(m.genre.as_deref().unwrap_or(""), &m.title, &m.artist));
+    let (past, noun) = match &heard {
+        Some(((ptr, pen), (ntr, nen))) => ((ptr.as_str(), pen.as_str()), (ntr.as_str(), nen.as_str())),
+        None => (past, p.noun),
+    };
     let (dtr, den) = drink_words(t.variant.as_deref());
-    let tr = fill(tt, past.0, p.noun.0, minutes, rt, pt).replace("{drink}", &dtr);
-    let en = fill(te, past.1, p.noun.1, minutes, re, pe)
+    let tr = fill(tt, past.0, noun.0, minutes, rt, pt).replace("{drink}", &dtr);
+    let en = fill(te, past.1, noun.1, minutes, re, pe)
         .replace("{a_drink}", &article(&den))
         .replace("{drink}", &den);
     Some((capital_tr(&tr), capital(&en)))
@@ -672,6 +703,80 @@ pub fn note_lines(facts: &NoteFacts, rules: &Rules) -> NoteLines {
 mod tests {
     use super::*;
     use crate::rules::RULES;
+
+    #[test]
+    fn music_tells_the_genre_track_and_artist_it_played_in_turkish_and_english() {
+        let t = crate::music::of_genre("jazz")[0];
+        let mut done = told(MUSIC, "done", false, false, 45_000);
+        done.variant = Some(t.id.clone());
+        let lines = note_lines(
+            &NoteFacts {
+                since: vec![done.clone()],
+                ..NoteFacts::default()
+            },
+            &RULES,
+        );
+        assert_eq!(lines.tr, vec![format!("Salonda caz dinledim: {}, {}.", t.title, t.artist)]);
+        assert_eq!(lines.en, vec![format!("I listened to jazz in the salon: {}, {}.", t.title, t.artist)]);
+        let c = crate::music::of_genre("classical")[0];
+        let mut classical = done.clone();
+        classical.variant = Some(c.id.clone());
+        let lines = note_lines(
+            &NoteFacts {
+                since: vec![classical],
+                ..NoteFacts::default()
+            },
+            &RULES,
+        );
+        assert_eq!(lines.tr, vec![format!("Salonda klasik müzik dinledim: {}, {}.", c.title, c.artist)]);
+        let mut cut = done.clone();
+        cut.status = "cut".into();
+        let lines = note_lines(
+            &NoteFacts {
+                interrupted: Some(cut),
+                ..NoteFacts::default()
+            },
+            &RULES,
+        );
+        assert_eq!(lines.tr, vec![format!("Bu iş gelince salonda çalan {} yarıda kaldı.", t.title)]);
+        assert_eq!(lines.en, vec![format!("This job cut the {} playing in the salon short.", t.title)]);
+        let mut queued = done.clone();
+        queued.status = "cancelled".into();
+        let lines = note_lines(
+            &NoteFacts {
+                since: vec![queued],
+                ..NoteFacts::default()
+            },
+            &RULES,
+        );
+        assert_eq!(lines.tr, vec!["Sıradaki müzik ve dans iptal oldu.".to_string()]);
+        let plain = told(MUSIC, "done", false, false, 45_000);
+        let lines = note_lines(
+            &NoteFacts {
+                since: vec![plain],
+                ..NoteFacts::default()
+            },
+            &RULES,
+        );
+        assert_eq!(lines.tr, vec!["Müzik açıp dans ettim.".to_string()]);
+    }
+
+    #[test]
+    fn music_keeps_a_named_track_draws_from_an_asked_genre_and_otherwise_picks_any_track() {
+        let t = crate::music::of_genre("folk")[1];
+        assert_eq!(music_pick(Some(&t.id), 7), Some(t.id.as_str()));
+        for seed in 0..40 {
+            let jazz = crate::music::track(music_pick(Some("jazz"), seed).unwrap()).unwrap();
+            assert_eq!(jazz.genre.as_deref(), Some("jazz"));
+            assert!(crate::music::track(music_pick(None, seed).unwrap()).is_some());
+        }
+        let spread: std::collections::HashSet<&str> = (0..200).filter_map(|s| music_pick(None, s)).collect();
+        assert!(spread.len() > 20, "{}", spread.len());
+        assert_eq!(variant_key(MUSIC), "track");
+        assert_eq!(variant_key(EXERCISE), "exercise");
+        assert_eq!(item_of(MUSIC, Some(&t.id)), Some("music_player"));
+        assert_eq!(anim_of(MUSIC, Some(&t.id)), "music");
+    }
 
     fn tv(status: &str, program: &str, shown: Option<String>) -> Told {
         Told {

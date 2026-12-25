@@ -9,3 +9,24 @@ export const MUSIC_RULES = {
   licence: /^(CC0 1\.0|PDM 1\.0|CC BY [234]\.0( [A-Z]{2})?)$/,
   hosts: ["freemusicarchive.org", "incompetech.com", "commons.wikimedia.org", "audionautix.com", "opengameart.org"],
 };
+
+export const AMBIENT = {
+  tickMs: 500,
+  firstMs: 4_000,
+  gapMs: [20_000, 60_000] as const,
+  fadeInSeconds: 4,
+  fadeOutSeconds: 3,
+  duckSeconds: 1.2,
+  duck: 0.25,
+  releaseMs: 250,
+};
+
+export const PLAYER = {
+  item: "music_player",
+  activity: "music",
+  fadeInSeconds: 1.5,
+  fadeOutSeconds: 2.5,
+  releaseMs: 250,
+  busy: ["thinking", "talking", "approval"] as const,
+  busyGroup: "tool",
+};
