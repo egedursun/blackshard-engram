@@ -51,42 +51,39 @@ export function buildStation(layout, plan, station) {
   const mx = (hb[2] - hb[0]) * station.site_fraction;
   const my = (hb[3] - hb[1]) * station.site_fraction;
   const site = [hb[0] - mx, hb[1] - my, hb[2] + mx, hb[3] + my];
-  const yN = site[1] - station.slot;
-  const xW = site[0] - station.slot;
-  const rowD = Math.max(...station.north.map((v) => v.d), station.corner.d);
-  const rowY0 = yN - pathW - rowD;
+  const H = station.house_block === "deck" ? site : [hb[0] + plan.wall, hb[1] + plan.wall, hb[2] - plan.wall, hb[3] - plan.wall];
+  const ww = station.west_w;
+  const hn = station.north_h ?? ww + (H[2] - H[0]) - (H[3] - H[1]);
+  const yN = H[1];
+  const xW = H[0];
+  const yB = yN - pathW;
+  const xB = xW - pathW;
+  const nN = station.north.length;
+  const cw = (H[2] - H[0] - pathW * (nN - 1)) / nN;
+  const nW = station.west.length;
+  const wh = (H[3] - H[1] - pathW * (nW - 1)) / nW;
   const venues = [];
-  let x = xW;
-  for (const v of station.north) {
-    venues.push({ id: v.id, kind: v.kind, box: box(x, yN - pathW - v.d, x + v.w, yN - pathW), row: "north" });
-    x += v.w + pathW;
-  }
+  station.north.forEach((v, i) => venues.push({ id: v.id, kind: v.kind, box: box(xW + i * (cw + pathW), yB - hn, xW + i * (cw + pathW) + cw, yB), row: "north" }));
   const c = station.corner;
-  venues.push({ id: c.id, kind: c.kind, box: box(xW - pathW - c.w, yN - pathW - c.d, xW - pathW, yN - pathW), row: "corner" });
-  let y = yN;
-  for (const v of station.west) {
-    venues.push({ id: v.id, kind: v.kind, box: box(xW - pathW - v.w, y, xW - pathW, y + v.d), row: "west" });
-    y += v.d + pathW;
-  }
+  venues.push({ id: c.id, kind: c.kind, box: box(xB - ww, yB - hn, xB, yB), row: "corner" });
+  station.west.forEach((v, i) => venues.push({ id: v.id, kind: v.kind, box: box(xB - ww, yN + i * (wh + pathW), xB, yN + i * (wh + pathW) + wh), row: "west" }));
   const north = venues.filter((v) => v.row === "north");
   const west = venues.filter((v) => v.row === "west");
-  const corner = venues.find((v) => v.row === "corner");
-  const m = station.margin;
-  const N = Math.min(...venues.map((v) => v.box[1])) - m;
-  const W = Math.min(...venues.map((v) => v.box[0])) - m;
-  const E = Math.max(...north.map((v) => v.box[2])) + m;
-  const S = Math.max(...west.map((v) => v.box[3])) + m;
-  const X0 = corner.box[0];
-  const Y0 = Math.min(...venues.map((v) => v.box[1]));
-  const X1 = Math.max(...north.map((v) => v.box[2]));
-  const Y1 = Math.max(...west.map((v) => v.box[3]));
+  const N = yB - hn;
+  const W = xB - ww;
+  const E = H[2];
+  const S = H[3];
+  const X0 = W;
+  const Y0 = N;
+  const X1 = E;
+  const Y1 = S;
 
   const half = station.paving / 2;
   const bands = [];
-  bands.push({ id: "kuzey", axis: "x", box: box(X0, yN - pathW, X1, yN) });
-  bands.push({ id: "bati", axis: "y", box: box(xW - pathW, Y0, xW, Y1) });
-  for (let i = 0; i + 1 < north.length; i++) bands.push({ id: `kuzey-${i + 1}`, axis: "y", box: box(north[i].box[2], Y0, north[i + 1].box[0], yN - pathW) });
-  for (let i = 0; i + 1 < west.length; i++) bands.push({ id: `bati-${i + 1}`, axis: "x", box: box(xW - pathW, west[i].box[3], xW, west[i + 1].box[1]) });
+  bands.push({ id: "kuzey", axis: "x", box: box(X0, yB, X1, yN) });
+  bands.push({ id: "bati", axis: "y", box: box(xB, Y0, xW, Y1) });
+  for (let i = 0; i + 1 < north.length; i++) bands.push({ id: `kuzey-${i + 1}`, axis: "y", box: box(north[i].box[2], Y0, north[i + 1].box[0], yB) });
+  for (let i = 0; i + 1 < west.length; i++) bands.push({ id: `bati-${i + 1}`, axis: "x", box: box(X0, west[i].box[3], xB, west[i + 1].box[1]) });
 
   const br = station.bridge;
   const rooms = layout.rooms;
@@ -213,33 +210,19 @@ export function buildStation(layout, plan, station) {
   }
 
   const t = station.hull.wall;
-  const edgeRuns = [
-    { b: box(W + t, N + t, E - t, Y0), axis: "x", face: "south" },
-    { b: box(W + t, Y0, X0, S - t), axis: "y", face: "east" },
-    { b: box(X1, Y0, E - t, yN), axis: "y", face: "west" },
-    { b: box(X0, Y1, xW, S - t), axis: "x", face: "north" },
-  ];
-  for (const e of edgeRuns) {
-    const span = along(e.b, e.axis);
-    const n = Math.max(1, Math.round((span[1] - span[0]) / 8));
-    const step = (span[1] - span[0]) / n;
-    for (let i = 0; i < n; i++) {
-      const a0 = span[0] + i * step;
-      const a1 = i === n - 1 ? span[1] : a0 + step;
-      obstacles.push({ name: station.edge.name, box: e.axis === "x" ? box(a0, e.b[1], a1, e.b[3]) : box(e.b[0], a0, e.b[2], a1), face: e.face });
-    }
-  }
+  const inlays = plazas.map((p) => box(p[0] + station.inlay.inset, p[1] + station.inlay.inset, p[2] - station.inlay.inset, p[3] - station.inlay.inset));
 
   const walls = [];
   walls.push({ box: box(W, N, E, N + t), kind: "far", side: "top" });
   walls.push({ box: box(W, N + t, W + t, S), kind: "far", side: "left" });
   walls.push({ box: box(E - t, N + t, E, yN), kind: "near", side: "right" });
   walls.push({ box: box(W + t, S - t, xW, S), kind: "near", side: "bottom" });
-  walls.push({ box: box(xW, yN, xW + t, S - t), kind: "near", side: "right" });
-  walls.push({ box: box(xW, yN, bridgeBox[0], yN + t), kind: "near", side: "bottom" });
-  walls.push({ box: box(bridgeBox[2], yN, E - t, yN + t), kind: "near", side: "bottom" });
+  walls.push({ box: box(xW - t, yN, xW, S - t), kind: "near", side: "right" });
+  walls.push({ box: box(xW, yN - t, bridgeBox[0], yN), kind: "near", side: "bottom" });
+  walls.push({ box: box(bridgeBox[2], yN - t, E - t, yN), kind: "near", side: "bottom" });
   walls.push({ box: box(bridgeBox[0] - br.rail, yN, bridgeBox[0], -wallT), kind: "bridge", side: "left" });
   walls.push({ box: box(bridgeBox[2], yN, bridgeBox[2] + br.rail, -wallT), kind: "bridge", side: "right" });
+  const hullLine = (side, b) => (side === "north" && Math.abs(b[1] - N) < 1e-6) || (side === "west" && Math.abs(b[0] - W) < 1e-6) || (side === "east" && Math.abs(b[2] - E) < 1e-6) || (side === "south" && Math.abs(b[3] - S) < 1e-6);
   const e = station.venue_edge;
   for (const v of venues) {
     const b = v.box;
@@ -250,6 +233,7 @@ export function buildStation(layout, plan, station) {
       ["east", box(b[2] - e, b[1] + e, b[2], b[3] - e), "y"],
     ];
     for (const [side, sb, axis] of sides) {
+      if (hullLine(side, b)) continue;
       const mine = gates.filter((q) => q.venue === v.id && q.side === side).map((q) => (axis === "x" ? [q.box[0], q.box[2]] : [q.box[1], q.box[3]]));
       for (const [a0, a1] of subtract(axis === "x" ? [sb[0], sb[2]] : [sb[1], sb[3]], mine)) walls.push({ box: axis === "x" ? box(a0, sb[1], a1, sb[3]) : box(sb[0], a0, sb[2], a1), kind: "venue", side, venue: v.id });
     }
@@ -261,12 +245,14 @@ export function buildStation(layout, plan, station) {
     path_w: pathW,
     site: site.map(r3),
     hull: box(W, N, E, S),
+    house_block: H.map(r3),
     deck: [box(W, N, E, yN), box(W, yN, xW, S)],
     airlock: { door: doorBox, bridge: bridgeBox, x: bx },
     venues: venues.map(({ id, kind, box: b }) => ({ id, kind, box: b, gates: gates.filter((q) => q.venue === id).map((q) => ({ side: q.side, box: q.box })) })),
     bands: bands.map(({ id, axis, box: b }) => ({ id, axis, box: b })),
     paving,
     plazas,
+    details: inlays.map((b) => ({ name: station.inlay.name, box: b })),
     walls,
     obstacles,
     items: [],

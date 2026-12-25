@@ -86,7 +86,37 @@ function tiles(rects: Box[], tile: number): { box: Box; i: number; j: number }[]
   return [...cells.values()];
 }
 
-function tileMesh(name: string, list: { box: Box; color: THREE.Color }[], top: number, gap: number, roughness: number): THREE.InstancedMesh {
+function paving(plazas: Box[], strips: Box[]): { box: Box; color: THREE.Color }[] {
+  const P = STATION.paving;
+  const done: Box[] = [];
+  const out: { box: Box; color: THREE.Color }[] = [];
+  const taken = (x: number, z: number) => done.some((b) => x > b[0] + 1e-6 && x < b[2] - 1e-6 && z > b[1] + 1e-6 && z < b[3] - 1e-6);
+  const lay = (r: Box, plaza: boolean) => {
+    const along = plaza || r[2] - r[0] >= r[3] - r[1];
+    const len = along ? r[2] - r[0] : r[3] - r[1];
+    const wid = along ? r[3] - r[1] : r[2] - r[0];
+    const rows = Math.max(1, Math.round(wid / P.row));
+    const cols = Math.max(1, Math.round(len / (plaza ? P.row : P.tile)));
+    for (let i = 0; i < cols; i++)
+      for (let j = 0; j < rows; j++) {
+        const a0 = (len * i) / cols;
+        const a1 = (len * (i + 1)) / cols;
+        const c0 = (wid * j) / rows;
+        const c1 = (wid * (j + 1)) / rows;
+        const b: Box = along ? [r[0] + a0, r[1] + c0, r[0] + a1, r[1] + c1] : [r[0] + c0, r[1] + a0, r[0] + c1, r[1] + a1];
+        if (taken((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)) continue;
+        const edge = !plaza && (j === 0 || j === rows - 1);
+        const base = plaza ? ((i + j) % 2 ? T.plaza : T.pavingAlt) : edge ? T.pavingDeep : (i + j) % 2 ? T.paving : T.pavingAlt;
+        out.push({ box: b, color: shade(base, (hashed(Math.round(b[0] * 7), Math.round(b[1] * 7)) - 0.5) * P.vary) });
+      }
+    done.push(r);
+  };
+  for (const r of plazas) lay(r, true);
+  for (const r of strips) lay(r, false);
+  return out;
+}
+
+function tileMesh(name: string, list: { box: Box; color: THREE.Color; lift?: number }[], top: number, gap: number, roughness: number): THREE.InstancedMesh {
   const geo = new THREE.BoxGeometry(1, top, 1);
   geo.translate(0, top / 2, 0);
   const mesh = new THREE.InstancedMesh(geo, std("#ffffff", roughness), Math.max(1, list.length));
@@ -94,7 +124,7 @@ function tileMesh(name: string, list: { box: Box; color: THREE.Color }[], top: n
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   list.forEach((t, k) => {
-    m4.compose(new THREE.Vector3((t.box[0] + t.box[2]) / 2, 0, (t.box[1] + t.box[3]) / 2), q, new THREE.Vector3(Math.max(t.box[2] - t.box[0] - gap, 0.005), 1, Math.max(t.box[3] - t.box[1] - gap, 0.005)));
+    m4.compose(new THREE.Vector3((t.box[0] + t.box[2]) / 2, t.lift ?? 0, (t.box[1] + t.box[3]) / 2), q, new THREE.Vector3(Math.max(t.box[2] - t.box[0] - gap, 0.005), 1, Math.max(t.box[3] - t.box[1] - gap, 0.005)));
     mesh.setMatrixAt(k, m4);
     mesh.setColorAt(k, t.color);
   });
@@ -139,50 +169,60 @@ function near(kit: Kit, w: StationWall, mats: { cut: THREE.Material; strip: THRE
   kit.box(mats.strip, strip, N.height, N.height + 0.006);
 }
 
-function domeShell(kit: Kit, v: Venue, mats: { rib: THREE.Material; ribDeep: THREE.Material; glass: THREE.Material }): void {
-  const D = STATION.dome;
-  const cx = (v.box[0] + v.box[2]) / 2;
-  const cz = (v.box[1] + v.box[3]) / 2;
-  const rx = (v.box[2] - v.box[0]) / 2 - 0.6;
-  const rz = (v.box[3] - v.box[1]) / 2 - 0.6;
-  const h = Math.min(rx, rz) * 2 * D.rise;
-  const a0 = (3 * Math.PI) / 4;
-  const a1 = (7 * Math.PI) / 4;
-  const at = (az: number, el: number): THREE.Vector3 => new THREE.Vector3(cx + rx * Math.cos(el) * Math.cos(az), D.base + h * Math.sin(el), cz + rz * Math.cos(el) * Math.sin(az));
-  const seg = D.seg;
-  const pos: number[] = [];
-  for (let i = 0; i < seg; i++)
-    for (let j = 0; j < seg / 2; j++) {
-      const u0 = a0 + ((a1 - a0) * i) / seg;
-      const u1 = a0 + ((a1 - a0) * (i + 1)) / seg;
-      const e0 = ((Math.PI / 2) * j) / (seg / 2);
-      const e1 = ((Math.PI / 2) * (j + 1)) / (seg / 2);
-      const p = [at(u0, e0), at(u1, e0), at(u1, e1), at(u0, e1)];
-      for (const k of [0, 1, 2, 0, 2, 3]) pos.push(p[k].x, p[k].y, p[k].z);
-    }
-  const glass = new THREE.BufferGeometry();
-  glass.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  glass.computeVertexNormals();
-  kit.add(mats.glass, glass);
-  const tube = (pts: THREE.Vector3[], r: number, m: THREE.Material) => kit.add(m, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), Math.max(8, pts.length * 2), r, 6, false));
-  for (let k = 0; k <= D.ribs; k++) {
-    const az = a0 + ((a1 - a0) * k) / D.ribs;
-    const pts: THREE.Vector3[] = [];
-    for (let j = 0; j <= 16; j++) pts.push(at(az, ((Math.PI / 2) * j) / 16));
-    tube(pts, D.rib, mats.rib);
+function pavilion(kit: Kit, v: Venue, mats: { rib: THREE.Material; ribDeep: THREE.Material; glass: THREE.Material; roof: THREE.Material }): void {
+  const Pv = STATION.pavilion;
+  const [x0, z0, x1, z1] = [v.box[0] + Pv.inset, v.box[1] + Pv.inset, v.box[2] - Pv.inset, v.box[3] - Pv.inset];
+  const H = Pv.height;
+  const post = (x: number, z: number, h: number) => kit.bevel(mats.rib, [x - Pv.post / 2, z - Pv.post / 2, x + Pv.post / 2, z + Pv.post / 2], 0, h, 0.01);
+  const beamX = (a: number, b: number, z: number, y: number, t = Pv.beam) => kit.bevel(mats.rib, [a, z - t / 2, b, z + t / 2], y - t, y, 0.01);
+  const beamZ = (a: number, b: number, x: number, y: number, t = Pv.beam) => kit.bevel(mats.rib, [x - t / 2, a, x + t / 2, b], y - t, y, 0.01);
+  const nx = Math.max(2, Math.round((x1 - x0) / Pv.bay));
+  const nz = Math.max(2, Math.round((z1 - z0) / Pv.bay));
+  for (let i = 0; i <= nx; i++) post(x0 + ((x1 - x0) * i) / nx, z0, H);
+  for (let j = 1; j <= nz; j++) post(x0, z0 + ((z1 - z0) * j) / nz, H);
+  for (const [x, z] of [
+    [x1, z1],
+    [x1, z0],
+    [x0, z1],
+  ] as const)
+    post(x, z, H);
+  kit.box(mats.glass, [x0, z0 - 0.01, x1, z0 + 0.01], Pv.sill, H);
+  kit.box(mats.glass, [x0 - 0.01, z0, x0 + 0.01, z1], Pv.sill, H);
+  for (const y of [Pv.sill, Pv.transom]) {
+    beamX(x0, x1, z0, y, Pv.mullion);
+    beamZ(z0, z1, x0, y, Pv.mullion);
   }
-  for (let r = 1; r <= D.rings; r++) {
-    const el = ((Math.PI / 2) * r) / (D.rings + 1);
-    const pts: THREE.Vector3[] = [];
-    for (let i = 0; i <= 32; i++) pts.push(at(a0 + ((a1 - a0) * i) / 32, el));
-    tube(pts, D.rib * 0.7, mats.rib);
-  }
-  const base: THREE.Vector3[] = [];
-  for (let i = 0; i <= 64; i++) {
-    const az = (Math.PI * 2 * i) / 64;
-    base.push(new THREE.Vector3(cx + rx * Math.cos(az), D.base * 0.5, cz + rz * Math.sin(az)));
-  }
-  kit.add(mats.ribDeep, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(base, true), 128, D.base * 0.5, 6, true));
+  beamX(x0, x1, z0, H);
+  beamX(x0, x1, z1, H);
+  beamZ(z0, z1, x0, H);
+  beamZ(z0, z1, x1, H);
+  kit.box(mats.glass, [x0, z1 - 0.01, x1, z1 + 0.01], Pv.sill, Pv.rail);
+  kit.box(mats.glass, [x1 - 0.01, z0, x1 + 0.01, z1], Pv.sill, Pv.rail);
+  beamX(x0, x1, z1, Pv.rail, Pv.mullion);
+  beamZ(z0, z1, x1, Pv.rail, Pv.mullion);
+  for (let i = 1; i < nx; i++) beamZ(z0, z1, x0 + ((x1 - x0) * i) / nx, H, Pv.mullion);
+  for (let j = 1; j < nz; j++) beamX(x0, x1, z0 + ((z1 - z0) * j) / nz, H, Pv.mullion);
+  kit.box(mats.roof, [x0, z0, x1, z1], H - 0.02, H);
+  const ix = (x1 - x0) * Pv.step;
+  const iz = (z1 - z0) * Pv.step;
+  const [u0, w0, u1, w1] = [x0 + ix, z0 + iz, x1 - ix, z1 - iz];
+  const top = H + Pv.rise;
+  for (const [x, z] of [
+    [u0, w0],
+    [u1, w0],
+    [u0, w1],
+    [u1, w1],
+  ] as const)
+    kit.bevel(mats.rib, [x - Pv.mullion, z - Pv.mullion, x + Pv.mullion, z + Pv.mullion], H, top, 0.008);
+  kit.box(mats.glass, [u0, w0 - 0.01, u1, w0 + 0.01], H, top);
+  kit.box(mats.glass, [u0 - 0.01, w0, u0 + 0.01, w1], H, top);
+  beamX(u0, u1, w0, top);
+  beamX(u0, u1, w1, top);
+  beamZ(w0, w1, u0, top);
+  beamZ(w0, w1, u1, top);
+  kit.box(mats.roof, [u0, w0, u1, w1], top - 0.02, top);
+  kit.box(mats.ribDeep, [x0, z0, x1, z0 + 0.04], 0, Pv.sill);
+  kit.box(mats.ribDeep, [x0, z0, x0 + 0.04, z1], 0, Pv.sill);
 }
 
 export function buildStation(options: { reducedMotion?: boolean } = {}): StationScene {
@@ -213,7 +253,7 @@ export function buildStation(options: { reducedMotion?: boolean } = {}): Station
 
   const farMats = { post: std(T.rib, 0.35, { metalness: 0.2 }), base: std(T.deckSide, 0.5), rail: std(T.rib, 0.35, { metalness: 0.2 }), glow: glowing(T.hullLight, 1.2), glass: new THREE.MeshPhysicalMaterial({ color: T.glass, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide }) };
   const nearMats = { cut: std(STRUCTURE.cut, 0.9), strip: glowing(STRUCTURE.strip, 1.1) };
-  const bridgeGlass = new THREE.MeshPhysicalMaterial({ color: T.glass, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide });
+  const bridgeGlass = farMats.glass;
   for (const w of station.walls) {
     if (w.kind === "far") far(kit, w, farMats);
     else if (w.kind === "near") near(kit, w, nearMats);
@@ -255,23 +295,36 @@ export function buildStation(options: { reducedMotion?: boolean } = {}): Station
 
   const ribMat = std(T.rib, 0.3, { metalness: 0.25 });
   const ribDeep = std(T.ribDeep, 0.45, { metalness: 0.2 });
-  const domeGlass = new THREE.MeshPhysicalMaterial({ color: T.glass, roughness: 0.08, metalness: 0, transparent: true, opacity: STATION.dome.glass, depthWrite: false, side: THREE.DoubleSide });
-  for (const v of station.venues) if (v.kind === "dome") domeShell(kit, v, { rib: ribMat, ribDeep, glass: domeGlass });
+  const paneGlass = farMats.glass;
+  const roofGlass = new THREE.MeshPhysicalMaterial({ color: T.glass, roughness: 0.08, metalness: 0, transparent: true, opacity: STATION.pavilion.roofGlass, depthWrite: false, side: THREE.DoubleSide });
+  for (const v of station.venues) if (v.kind === "pavilion") pavilion(kit, v, { rib: ribMat, ribDeep, glass: paneGlass, roof: roofGlass });
 
-  for (const m of kit.meshes("station")) group.add(m);
 
   const P = S.paving;
-  const paved = tiles([...station.paving, ...station.plazas], P.tile).map((t) => ({ box: t.box, color: shade(station.plazas.some((p) => t.box[0] >= p[0] - 1e-6 && t.box[2] <= p[2] + 1e-6 && t.box[1] >= p[1] - 1e-6 && t.box[3] <= p[3] + 1e-6) ? T.plaza : (t.i + t.j) % 2 ? T.paving : T.pavingAlt, (hashed(t.i, t.j) - 0.5) * P.vary) }));
-  const under = new Kit();
-  for (const p of [...station.paving, ...station.plazas]) under.box(std(T.joint, 0.9), p, S.deck.top, P.top * 0.4);
-  for (const m of under.meshes("station.joints", false)) group.add(m);
-  group.add(tileMesh("station.paving", paved, P.top, P.gap, 0.62));
+  const paved = paving([...station.plazas], [...station.paving].sort((p, q) => Math.max(q[2] - q[0], q[3] - q[1]) - Math.max(p[2] - p[0], p[3] - p[1])));
+  const jointMat = std(T.joint, 0.9);
+  for (const p of [...station.paving, ...station.plazas]) kit.box(jointMat, p, S.deck.top, P.top * 0.4);
+  for (const m of kit.meshes("station")) group.add(m);
+  const inlay: { box: Box; color: THREE.Color }[] = [];
+  for (const d of station.details) {
+    const n = Math.max(2, Math.round((d.box[2] - d.box[0]) / S.plaza.cell));
+    const m = Math.max(2, Math.round((d.box[3] - d.box[1]) / S.plaza.cell));
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < m; j++) {
+        const b: Box = [d.box[0] + ((d.box[2] - d.box[0]) * i) / n, d.box[1] + ((d.box[3] - d.box[1]) * j) / m, d.box[0] + ((d.box[2] - d.box[0]) * (i + 1)) / n, d.box[1] + ((d.box[3] - d.box[1]) * (j + 1)) / m];
+        const ring = Math.min(i, j, n - 1 - i, m - 1 - j);
+        const venue = Object.values(T.venues)[Math.floor((Math.atan2(j - (m - 1) / 2, i - (n - 1) / 2) / (Math.PI * 2) + 0.625) * 4) % 4];
+        inlay.push({ box: b, color: new THREE.Color(ring === 0 ? T.inlayRim : ring === 1 ? venue : ring === 2 ? T.inlayRim : T.plaza) });
+      }
+  }
+  group.add(tileMesh("station.paving", [...paved, ...inlay.map((t) => ({ ...t, lift: S.plaza.inlay }))], P.top, P.gap, 0.62));
 
   const grounds: { box: Box; color: THREE.Color }[] = [];
   const groundTile: Record<string, { tile: number; a: string; b: string; vary: number }> = {
     street: { tile: 0.45, a: T.cobble, b: T.cobbleDeep, vary: 0.05 },
-    dome: { tile: 1.2, a: T.turf, b: T.turfDeep, vary: 0.03 },
+    pavilion: { tile: 1.2, a: T.turf, b: T.turfDeep, vary: 0.03 },
     beach: { tile: 1.5, a: T.sand, b: T.sandDeep, vary: 0.025 },
+    garden: { tile: 0.6, a: T.gravel, b: T.gravelDeep, vary: 0.04 },
   };
   for (const v of station.venues) {
     const g = groundTile[v.kind];
@@ -280,38 +333,48 @@ export function buildStation(options: { reducedMotion?: boolean } = {}): Station
   }
   group.add(tileMesh("station.ground", grounds, S.ground.top, 0.004, 0.92));
 
-  const leaves: { mesh: THREE.Mesh; closed: Box; dir: 1 | -1; travel: number; axis: "x" }[] = [];
   const leafMat = new THREE.MeshPhysicalMaterial({ color: T.glass, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.38, depthWrite: false });
   const leafFrame = std(STRUCTURE.frame, 0.35, { metalness: 0.25 });
-  const addLeaves = (x0: number, x1: number, y: number, head: number) => {
+  const specs: { a: number; b: number; y: number; head: number; dir: 1 | -1 }[] = [];
+  for (const [x0, x1, y, head] of [
+    [door[0], door[2], door[1] - 0.06, A.head - 0.08],
+    [br[0], br[2], gateY, A.head - 0.1],
+  ] as const) {
     const mid = (x0 + x1) / 2;
-    for (const [a, b, dir] of [
-      [x0, mid, -1],
-      [mid, x1, 1],
-    ] as const) {
-      const g = new THREE.Group();
-      const w = b - a;
-      const pane = new THREE.Mesh(new THREE.BoxGeometry(w - 0.04, head - 0.06, A.leaf * 0.5), leafMat);
-      pane.position.set(0, head / 2, 0);
-      g.add(pane);
-      for (const [fw, fh, fx, fy] of [
-        [w, 0.05, 0, head - 0.025],
-        [w, 0.05, 0, 0.025],
-        [0.04, head, -w / 2 + 0.02, head / 2],
-        [0.04, head, w / 2 - 0.02, head / 2],
-      ]) {
-        const f = new THREE.Mesh(new THREE.BoxGeometry(fw, fh, A.leaf), leafFrame);
-        f.position.set(fx, fy, 0);
-        f.castShadow = true;
-        g.add(f);
-      }
-      g.position.set((a + b) / 2, 0, y);
-      group.add(g);
-      leaves.push({ mesh: g as unknown as THREE.Mesh, closed: [a, y, b, y], dir, travel: w * 0.92, axis: "x" });
-    }
+    specs.push({ a: x0, b: mid, y, head, dir: -1 }, { a: mid, b: x1, y, head, dir: 1 });
+  }
+  const unitFrame = mergeGeometries(
+    [
+      [1, 0.05, 0, 0.975],
+      [1, 0.05, 0, 0.025],
+      [0.04, 1, -0.48, 0.5],
+      [0.04, 1, 0.48, 0.5],
+    ].map(([fw, fh, fx, fy]) => new THREE.BoxGeometry(fw, fh, A.leaf).translate(fx, fy, 0)),
+    false,
+  )!;
+  const panes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, A.leaf * 0.5).translate(0, 0.5, 0), leafMat, specs.length);
+  const frames = new THREE.InstancedMesh(unitFrame, leafFrame, specs.length);
+  panes.name = "station.door.glass";
+  frames.name = "station.door.frame";
+  frames.castShadow = true;
+  frames.receiveShadow = true;
+  group.add(panes, frames);
+  const m4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const place = (k: number, x: number) => {
+    const sp = specs[k];
+    const w = sp.b - sp.a;
+    frames.setMatrixAt(k, m4.compose(new THREE.Vector3(x, 0, sp.y), q, new THREE.Vector3(w, sp.head, 1)));
+    panes.setMatrixAt(k, m4.compose(new THREE.Vector3(x, 0.03, sp.y), q, new THREE.Vector3(w - 0.04, sp.head - 0.06, 1)));
   };
-  addLeaves(door[0], door[2], door[1] - 0.06, A.head - 0.08);
-  addLeaves(br[0], br[2], gateY, A.head - 0.1);
+  specs.forEach((sp, k) => place(k, (sp.a + sp.b) / 2));
+  const settle = () => {
+    frames.instanceMatrix.needsUpdate = true;
+    panes.instanceMatrix.needsUpdate = true;
+    frames.computeBoundingSphere();
+    panes.computeBoundingSphere();
+  };
+  settle();
   const doors = [
     { center: { x: (door[0] + door[2]) / 2, y: door[3] }, leaves: [0, 1] },
     { center: { x: (br[0] + br[2]) / 2, y: gateY }, leaves: [2, 3] },
@@ -330,10 +393,11 @@ export function buildStation(options: { reducedMotion?: boolean } = {}): Station
         if (Math.abs(want - open[k]) < 1e-3) open[k] = want;
         const e = open[k] * open[k] * (3 - 2 * open[k]);
         for (const i of d.leaves) {
-          const l = leaves[i];
-          l.mesh.position.x = (l.closed[0] + l.closed[2]) / 2 + l.dir * l.travel * e;
+          const sp = specs[i];
+          place(i, (sp.a + sp.b) / 2 + sp.dir * (sp.b - sp.a) * 0.92 * e);
         }
       });
+      settle();
     },
     doorOpen: () => [...open],
     moving: (seen) => doors.some((d, k) => moving[k] && seen(new THREE.Sphere(new THREE.Vector3(d.center.x, 1.2, d.center.y), 1.6))),

@@ -57,4 +57,5 @@ mod life;
 mod questions;
 mod robots;
 mod speech;
+mod station;
 mod trace;

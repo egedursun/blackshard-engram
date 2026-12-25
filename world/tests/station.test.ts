@@ -1,0 +1,87 @@
+import { readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import * as THREE from "three";
+import { describe, expect, it } from "vitest";
+import { buildStation } from "../scripts/station.mjs";
+import type { Box } from "../src/house";
+import { stationObstacles } from "../src/items/catalog";
+import { station } from "../src/station/layout";
+import { DECOR } from "../src/station/items";
+import { STATION_LIMITS } from "../src/station/rules";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const json = (p: string) => JSON.parse(readFileSync(join(root, p), "utf8"));
+const plan = json("layout/plan.json");
+const PENDING = new Set(["kafe", "park", "kamp", "plaj", "galeri"]);
+const ROUND = new Set(["CylinderGeometry", "SphereGeometry", "CircleGeometry", "RingGeometry", "TorusGeometry", "ConeGeometry", "LatheGeometry", "CapsuleGeometry", "TubeGeometry", "TorusKnotGeometry"]);
+const inBox = (x: number, y: number, b: Box) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
+const near = (a: number, b: number) => Math.abs(a - b) < 1e-3;
+
+describe("the station plan", () => {
+  it("is generated from the house, the plan and the station plan", () => {
+    expect(buildStation(json("layout/ev-yerlesimi.json"), plan, json("layout/station-plan.json"))).toEqual(station);
+  });
+
+  it("makes house and station one flush square, the house deck untouched", () => {
+    const [x0, y0, x1, y1] = station.hull;
+    const h = station.house_block;
+    expect(near(x1 - x0, y1 - y0)).toBe(true);
+    expect(near(x1, h[2]) && near(y1, h[3])).toBe(true);
+    expect(near(station.deck[0][3], h[1]) && near(station.deck[1][2], h[0])).toBe(true);
+    expect(near(station.deck[0][0], x0) && near(station.deck[0][1], y0) && near(station.deck[1][3], y1)).toBe(true);
+  });
+
+  it("separates every venue from the house and from its neighbours by one path of 1.7 corridors", () => {
+    const w = Math.round(1.7 * plan.corridor * 1000) / 1000;
+    expect(station.path_w).toBe(w);
+    for (const b of station.bands) expect(near(Math.min(b.box[2] - b.box[0], b.box[3] - b.box[1]), w), b.id).toBe(true);
+    for (const v of station.venues) {
+      const r = (v.box[2] - v.box[0]) / (v.box[3] - v.box[1]);
+      expect(Math.max(r, 1 / r), v.id).toBeLessThanOrEqual(STATION_LIMITS.squareness);
+    }
+  });
+
+  it("leaves no undressed floor patch larger than the limit outside the venues still to come", () => {
+    const step = STATION_LIMITS.scan;
+    const [x0, y0, x1, y1] = station.hull;
+    const cols = Math.ceil((x1 - x0) / step);
+    const rows = Math.ceil((y1 - y0) / step);
+    const covers: Box[] = [...stationObstacles().map((o) => o.box), ...station.walls.map((w) => w.box), ...station.items.map((i) => i.box), ...station.details.map((d) => d.box)];
+    const skip = station.venues.filter((v) => PENDING.has(v.id)).map((v) => v.box);
+    const open = new Uint8Array(cols * rows);
+    for (let j = 0; j < rows; j++)
+      for (let i = 0; i < cols; i++) {
+        const x = x0 + (i + 0.5) * step;
+        const y = y0 + (j + 0.5) * step;
+        const floor = station.deck.some((b) => inBox(x, y, b)) && !skip.some((b) => inBox(x, y, b));
+        open[j * cols + i] = floor && !covers.some((b) => inBox(x, y, b)) ? 1 : 0;
+      }
+    const size = new Uint16Array(cols * rows);
+    let best = 0;
+    let at = [0, 0];
+    for (let j = 0; j < rows; j++)
+      for (let i = 0; i < cols; i++) {
+        if (!open[j * cols + i]) continue;
+        const s = i && j ? 1 + Math.min(size[(j - 1) * cols + i], size[j * cols + i - 1], size[(j - 1) * cols + i - 1]) : 1;
+        size[j * cols + i] = s;
+        if (s > best) {
+          best = s;
+          at = [x0 + (i + 1) * step, y0 + (j + 1) * step];
+        }
+      }
+    expect(best * step, `an open ${(best * step).toFixed(2)} m square ends at ${at.map((v) => v.toFixed(2))}`).toBeLessThanOrEqual(STATION_LIMITS.open);
+  });
+
+  it("builds every station model from boxes, with nothing round", () => {
+    for (const [name, spec] of Object.entries(DECOR)) {
+      const g = spec.build({ w: 2.4, d: 1.2, glass: false, variant: 1 });
+      g.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) expect(ROUND.has(m.geometry.type), `${name}: ${m.name} is a ${m.geometry.type}`).toBe(false);
+      });
+    }
+    const scene = readFileSync(join(root, "src/station/scene.ts"), "utf8");
+    for (const kind of [...ROUND, "CatmullRomCurve3", "absarc", "Math.cos"]) expect(scene.includes(kind), kind).toBe(false);
+  });
+});

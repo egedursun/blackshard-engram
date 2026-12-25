@@ -1,32 +1,38 @@
 {
- "path_corridors": 2.5,
+ "path_corridors": 1.7,
  "site_fraction": 0.052,
- "slot": 1.2,
- "margin": 2.4,
- "paving": 3.6,
+ "house_block": "deck",
+ "west_w": 27.6,
+ "north_h": null,
+ "paving": 2.6,
  "gate": 2.4,
+ "venue_edge": 0.3,
  "bridge": { "between": ["kutuphane", "komuta"], "door": 1.4, "width": 2.4, "rail": 0.1 },
  "hull": { "wall": 0.2 },
- "venue_edge": 0.3,
  "north": [
-  { "id": "kafe", "kind": "street", "w": 32, "d": 34 },
-  { "id": "park", "kind": "dome", "w": 36, "d": 34 }
+  { "id": "kafe", "kind": "street" },
+  { "id": "park", "kind": "pavilion" }
  ],
- "corner": { "id": "kamp", "kind": "dome", "w": 32, "d": 34 },
- "west": [{ "id": "plaj", "kind": "beach", "w": 32, "d": 34 }],
+ "corner": { "id": "kamp", "kind": "pavilion" },
+ "west": [
+  { "id": "plaj", "kind": "beach" },
+  { "id": "galeri", "kind": "garden" }
+ ],
  "verge": {
   "pattern": [
-   { "name": "istasyon agac tarhi", "len": 5.2 },
-   { "name": "istasyon banki", "len": 2.2 },
-   { "name": "istasyon cicek tarhi", "len": 3.4 },
-   { "name": "istasyon lambasi", "len": 0.9 },
-   { "name": "istasyon agac tarhi", "len": 4.6 },
-   { "name": "istasyon cicek tarhi", "len": 2.8 },
-   { "name": "istasyon lambasi", "len": 0.9 }
+   { "name": "istasyon agac saksisi", "len": 1.1 },
+   { "name": "istasyon cicek tarhi", "len": 2.6 },
+   { "name": "istasyon lambasi", "len": 0.6 },
+   { "name": "istasyon cicek tarhi", "len": 1.8 },
+   { "name": "istasyon banki", "len": 1.9 },
+   { "name": "istasyon cicek tarhi", "len": 2.2 },
+   { "name": "istasyon agac saksisi", "len": 1.1 },
+   { "name": "istasyon cicek tarhi", "len": 3.0 },
+   { "name": "istasyon lambasi", "len": 0.6 }
   ],
   "fill": "istasyon cicek tarhi",
-  "min": 0.9
+  "min": 0.6
  },
- "edge": { "name": "istasyon kenar tarhi" },
- "sign": { "name": "istasyon tabelasi", "size": 0.7 }
+ "sign": { "name": "istasyon tabelasi", "size": 0.6 },
+ "inlay": { "name": "istasyon mozaigi", "inset": 0.6 }
 }

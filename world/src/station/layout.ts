@@ -1,7 +1,7 @@
 import raw from "../../layout/istasyon.json";
 import type { Box, HouseItem, HouseObstacle, Side } from "../house";
 
-export type VenueKind = "street" | "dome" | "beach";
+export type VenueKind = "street" | "pavilion" | "beach" | "garden";
 export type Gate = { side: "north" | "south" | "east" | "west"; box: Box };
 export type Venue = { id: string; kind: VenueKind; box: Box; gates: Gate[] };
 export type Band = { id: string; axis: "x" | "y"; box: Box };
@@ -18,6 +18,8 @@ export type Station = {
   bands: Band[];
   paving: Box[];
   plazas: Box[];
+  details: { name: string; box: Box }[];
+  house_block: Box;
   walls: StationWall[];
   obstacles: StationObstacle[];
   items: HouseItem[];
