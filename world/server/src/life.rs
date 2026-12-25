@@ -1,8 +1,8 @@
 use crate::layout::{house, point, Item};
 use crate::needs::{self, COUNT};
 use crate::protocol::Point;
-use crate::rules::{Rules, LEISURE_MS, LIFE_MS, NAP_SEATS, NONE_AFFECTED, RULES};
-use crate::text::{life_words, nap_place, phrase_of, LifeWords};
+use crate::rules::{Rules, LEISURE_MS, LEISURE_SPAN_MS, LIFE_MS, NAP_SEATS, NONE_AFFECTED, RULES};
+use crate::text::{left_half, life_words, nap_place, phrase_of, LifeWords};
 
 pub const CRYO_IN: &str = "cryo_in";
 pub const CRYO_OUT: &str = "cryo_out";
@@ -31,7 +31,7 @@ pub const EXERCISES: [(&str, &str); 5] = [
     ("treadmill", "treadmill"),
 ];
 
-pub const LEISURE: [(&str, &str); 30] = [
+pub const LEISURE: [(&str, &str); 35] = [
     ("coffee", "coffee_machine"),
     ("snack", "fridge"),
     ("fruit", "kitchen_island"),
@@ -62,15 +62,24 @@ pub const LEISURE: [(&str, &str); 30] = [
     ("console", "console"),
     ("planter", "planter"),
     ("tv", "tv"),
+    ("cigarette", "ashtray_stand"),
+    ("cigar", "cigar_chair"),
+    ("tea", "samovar"),
+    ("turkish_coffee", "sand_stove"),
+    ("ice_cream", "ice_cream_counter"),
 ];
 
 pub const ASKED: [(&str, &str); 1] = [(NAP, NAP_SEATS[0])];
 
-pub const STOPS: [(&str, &[(&str, bool)]); 4] = [
+pub const STOPS: [(&str, &[(&str, bool)]); 8] = [
     ("eat", &[("synthesizer_food", false), ("dining_table", false)]),
     ("read", &[("bookshelf", false), ("armchair", false), ("bookshelf", false)]),
+    ("read.bed", &[("bed", true)]),
     ("wine", &[("wine_corner", false), ("wine_corner", true)]),
     ("chess", &[("chess_table", false), ("chess_table", true)]),
+    ("tea", &[("samovar", false), ("samovar", true), ("samovar", false)]),
+    ("turkish_coffee", &[("sand_stove", false), ("sand_stove", true), ("sand_stove", false)]),
+    ("ice_cream", &[("ice_cream_counter", false), ("ice_cream_counter", true)]),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -136,12 +145,22 @@ pub fn item_of(name: &str, variant: Option<&str>) -> Option<&'static str> {
     if name == NAP {
         return variant.and_then(|v| NAP_SEATS.iter().copied().find(|s| *s == v)).or(Some(NAP_SEATS[0]));
     }
+    if name == READ {
+        if let Some(spot) = read_spot(variant) {
+            return Some(spot);
+        }
+    }
     kind(name).map(|k| k.item)
+}
+
+pub fn read_spot(variant: Option<&str>) -> Option<&'static str> {
+    variant.and_then(|v| crate::rules::books::SPOTS.iter().copied().find(|s| *s == v))
 }
 
 pub fn anim_of(name: &str, variant: Option<&str>) -> String {
     match variant {
         Some(v) if name == EXERCISE || name == NAP => format!("{name}.{v}"),
+        Some(v) if name == READ && read_spot(Some(v)).is_some_and(|s| s != crate::rules::books::SHELF) => format!("{name}.{v}"),
         _ => name.to_string(),
     }
 }
@@ -173,6 +192,14 @@ pub fn minutes_range(name: &str, rules: &Rules) -> Option<(u64, u64)> {
         NAP => Some((rules.nap_minutes_min, rules.nap_minutes_max)),
         _ => None,
     }
+}
+
+pub fn span_ms(name: &str) -> Option<(u64, u64)> {
+    LEISURE_SPAN_MS.iter().find(|(k, _, _)| *k == name).map(|(_, from, to)| (*from, *to))
+}
+
+pub fn spanned_ms(name: &str, roll: usize) -> Option<u64> {
+    span_ms(name).map(|(from, to)| from + (roll as u64 % ((to - from) / 1000 + 1)) * 1000)
 }
 
 pub fn planned_ms(name: &str, minutes: Option<u64>, rules: &Rules) -> u64 {
@@ -331,6 +358,9 @@ pub fn spots_of(name: &str, variant: Option<&str>) -> Vec<&'static Item> {
     if name == NAP && variant.is_none() {
         return NAP_SEATS.iter().flat_map(|kind| copies(kind)).collect();
     }
+    if name == READ && read_spot(variant).is_none() {
+        return crate::rules::books::SPOTS.iter().flat_map(|kind| copies(kind)).collect();
+    }
     item_of(name, variant).map(copies).unwrap_or_default()
 }
 
@@ -339,7 +369,8 @@ pub fn copies(item: &str) -> Vec<&'static Item> {
 }
 
 pub fn stops(name: &str, copy: &Item) -> Vec<Point> {
-    let Some((_, list)) = STOPS.iter().find(|(k, _)| *k == name) else {
+    let key = if name == READ { anim_of(READ, Some(&copy.item)) } else { name.to_string() };
+    let Some((_, list)) = STOPS.iter().find(|(k, _)| *k == key) else {
         return vec![point(copy.stand)];
     };
     list.iter()
@@ -531,10 +562,16 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
         (_, w) => w,
     };
     let (rt, re) = reason_words(t.reason.as_deref());
+    let half = left_half(&t.kind).filter(|_| t.status == "cut");
+    let (words, past) = match (words, half) {
+        (LifeWords::Cut, Some(h)) => (LifeWords::HalfCut, h),
+        (LifeWords::Interrupted, Some(h)) => (LifeWords::HalfInterrupted, h),
+        _ => (words, p.past),
+    };
     let (tt, te) = life_words(words);
     let (pt, pe) = nap_place(t.variant.as_deref());
-    let tr = fill(tt, p.past.0, p.noun.0, minutes, rt, pt);
-    let en = fill(te, p.past.1, p.noun.1, minutes, re, pe);
+    let tr = fill(tt, past.0, p.noun.0, minutes, rt, pt);
+    let en = fill(te, past.1, p.noun.1, minutes, re, pe);
     Some((capital_tr(&tr), capital(&en)))
 }
 
@@ -757,7 +794,7 @@ mod tests {
     #[test]
     fn every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase() {
         let all: Vec<Kind> = kinds().collect();
-        assert_eq!(all.len(), 38);
+        assert_eq!(all.len(), 43);
         for k in &all {
             assert!(base_ms(k.name) > 0, "{}", k.name);
             assert!(phrase_of(k.name).is_some(), "{}", k.name);
@@ -819,10 +856,91 @@ mod tests {
         let shelf = house().copies_of("bookshelf").next().unwrap();
         let chair = house().copies_of("armchair").next().unwrap();
         assert_eq!(stops("read", shelf), vec![point(shelf.stand), point(chair.stand), point(shelf.stand)]);
+        let bed = house().copies_of("bed").next().unwrap();
+        assert_eq!(stops("read", bed), vec![point(bed.alt.as_ref().unwrap().stand)]);
+        assert_eq!(anim_of(READ, Some("bookshelf")), "read");
+        assert_eq!(anim_of(READ, Some("bed")), "read.bed");
+        assert_eq!(item_of(READ, Some("bed")), Some("bed"));
+        assert_eq!(item_of(READ, None), Some("bookshelf"));
+        let spots: Vec<&str> = spots_of(READ, None).iter().map(|i| i.item.as_str()).collect();
+        assert_eq!(spots, vec!["bookshelf", "bed"]);
         let wine = house().copies_of("wine_corner").next().unwrap();
         assert_eq!(stops("wine", wine), vec![point(wine.stand), point(wine.alt.as_ref().unwrap().stand)]);
+        let ashtray = house().copies_of("ashtray_stand").next().unwrap();
+        assert_eq!(stops("cigarette", ashtray), vec![point(ashtray.stand)]);
+        let samovar = house().copies_of("samovar").next().unwrap();
+        let seat = point(samovar.alt.as_ref().unwrap().stand);
+        assert_eq!(stops("tea", samovar), vec![point(samovar.stand), seat, point(samovar.stand)]);
+        let stove = house().copies_of("sand_stove").next().unwrap();
+        assert_eq!(
+            stops("turkish_coffee", stove),
+            vec![point(stove.stand), point(stove.alt.as_ref().unwrap().stand), point(stove.stand)]
+        );
+        let ice = house().copies_of("ice_cream_counter").next().unwrap();
+        assert_eq!(stops("ice_cream", ice), vec![point(ice.stand), point(ice.alt.as_ref().unwrap().stand)]);
         let bench = house().copies_of("bench").nth(3).unwrap();
         assert_eq!(stops("bench", bench), vec![point(bench.stand)]);
+    }
+
+    #[test]
+    fn a_cigarette_takes_three_to_five_minutes_and_a_cigar_ten_to_twenty() {
+        assert_eq!(span_ms("cigarette"), Some((180_000, 300_000)));
+        assert_eq!(span_ms("cigar"), Some((600_000, 1_200_000)));
+        assert_eq!(span_ms("tea"), None);
+        for roll in [0, 1, 59, 60, 61, 120, 121, 99_999] {
+            let c = spanned_ms("cigarette", roll).unwrap();
+            assert!((180_000..=300_000).contains(&c) && c.is_multiple_of(1000), "{c}");
+            let g = spanned_ms("cigar", roll).unwrap();
+            assert!((600_000..=1_200_000).contains(&g) && g.is_multiple_of(1000), "{g}");
+        }
+        assert_eq!(spanned_ms("cigarette", 120), Some(300_000));
+        assert_eq!(spanned_ms("tea", 5), None);
+    }
+
+    #[test]
+    fn terrace_facts_are_told_in_the_first_person() {
+        let done = |kind: &str| {
+            note_lines(
+                &NoteFacts {
+                    since: vec![told(kind, "done", false, false, 60_000)],
+                    ..NoteFacts::default()
+                },
+                &RULES,
+            )
+        };
+        assert_eq!(done("cigarette").tr, ["Terasta sigara içtim."]);
+        assert_eq!(done("cigarette").en, ["I smoked a cigarette on the terrace."]);
+        assert_eq!(done("tea").tr, ["Semaverden çay içtim."]);
+        assert_eq!(done("turkish_coffee").tr, ["Kumda Türk kahvesi pişirip içtim."]);
+        assert_eq!(done("turkish_coffee").en, ["I made Turkish coffee on hot sand and drank it."]);
+        assert_eq!(done("ice_cream").tr, ["Terasta dondurma yedim."]);
+        assert_eq!(done("cigar").tr, ["Terasta puro içtim."]);
+        let cut = note_lines(
+            &NoteFacts {
+                since: vec![told("cigar", "cut", false, false, 300_000)],
+                ..NoteFacts::default()
+            },
+            &RULES,
+        );
+        assert_eq!(cut.tr, ["Puroyu yarıda bıraktım."]);
+        assert_eq!(cut.en, ["I left the cigar half smoked."]);
+        let job = note_lines(
+            &NoteFacts {
+                interrupted: Some(told("cigar", "cut", false, false, 300_000)),
+                ..NoteFacts::default()
+            },
+            &RULES,
+        );
+        assert_eq!(job.tr, ["Bu iş gelince puroyu yarıda bıraktım."]);
+        assert_eq!(job.en, ["This job came in, so I left the cigar half smoked."]);
+        let tea = note_lines(
+            &NoteFacts {
+                since: vec![told("tea", "cut", false, false, 30_000)],
+                ..NoteFacts::default()
+            },
+            &RULES,
+        );
+        assert_eq!(tea.tr, ["Çay yarıda kaldı."]);
     }
 
     #[test]

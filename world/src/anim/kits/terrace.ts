@@ -6,3 +6,5 @@ import { TEA_KITS } from "./terrace/tea";
 import type { Kit } from "./types";
 
 export const TERRACE_KITS: Kit[] = [...CIGARETTE_KITS, ...CIGAR_KITS, ...TEA_KITS, ...COFFEE_KITS, ...ICE_KITS];
+
+export const KITS: Kit[] = TERRACE_KITS;
