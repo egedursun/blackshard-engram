@@ -1,4 +1,4 @@
-import { beverage } from "../items/beverages";
+import { BEVERAGES, CORNER_WINES, moveOf } from "../items/beverages";
 import { drink as barDrink } from "../items/drinks";
 import { ACTIVITIES, TOOLS, baseId, worldTool } from "../names";
 
@@ -66,6 +66,22 @@ export function toolGroup(id: string): ToolGroup | null {
   for (const [re, group] of GROUP_OF) if (re.test(base)) return group;
   return null;
 }
+
+const POURING: Record<string, Phrase> = {
+  drink: { tr: "{x} içiyor", en: "Drinking {x}" },
+  coffee: { tr: "{x} hazırlıyor", en: "Making {x}" },
+  wine: { tr: "{x} içiyor", en: "Having a glass of {x}" },
+};
+
+function pouring(kind: string, tr: string, en: string): Phrase {
+  const up = (text: string, lang: Lang) => text.charAt(0).toLocaleUpperCase(lang === "tr" ? "tr-TR" : "en-GB") + text.slice(1);
+  return { tr: up(POURING[kind].tr.replace("{x}", tr), "tr"), en: up(POURING[kind].en.replace("{x}", en), "en") };
+}
+
+const POURED: Record<string, Phrase> = Object.fromEntries([
+  ...BEVERAGES.map((b) => [moveOf(b), pouring(b.served === "cold" ? "drink" : "coffee", b.tr, b.a)]),
+  ...CORNER_WINES.map((id) => [`wine.${id}`, pouring("wine", barDrink(id)!.tr, barDrink(id)!.en)]),
+]);
 
 export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   idle: { tr: "Dinleniyor", en: "Taking it easy" },
@@ -145,6 +161,7 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   robot_lift_up: { tr: "Asansörle yukarı çıkıyor", en: "Riding the lift up" },
   robot_dock_in: { tr: "Yuvasına dönüyor", en: "Going back to its bay" },
   robot_lift_down: { tr: "Depoya iniyor", en: "Going down to storage" },
+  ...POURED,
 };
 
 export const STATES = {
@@ -160,29 +177,10 @@ export const STATES = {
   working: { tr: "Çalışıyor", en: "Working" },
 } satisfies Record<string, Phrase>;
 
-const POURING: Record<string, Phrase> = {
-  drink: { tr: "{x} içiyor", en: "Drinking {x}" },
-  coffee: { tr: "{x} hazırlıyor", en: "Making {x}" },
-  wine: { tr: "{x} içiyor", en: "Having a glass of {x}" },
-};
-
-function pouring(animation: string, lang: Lang): string | null {
-  const [head, id] = animation.split(".");
-  const line = POURING[head];
-  if (!line || !id) return null;
-  const b = beverage(id);
-  const name = b ? (lang === "tr" ? b.tr : b.a) : (barDrink(id)?.[lang] ?? null);
-  if (!name) return ACTIVITY_PHRASES[head]?.[lang] ?? null;
-  const text = line[lang].replace("{x}", name);
-  return text.charAt(0).toLocaleUpperCase(lang === "tr" ? "tr-TR" : "en-GB") + text.slice(1);
-}
-
 export function phraseOf(animation: string | null, lang: Lang): string | null {
   if (!animation) return null;
   const exact = ACTIVITY_PHRASES[animation];
   if (exact) return exact[lang];
-  const poured = pouring(animation, lang);
-  if (poured) return poured;
   const base = baseId(animation);
   const activity = ACTIVITY_PHRASES[base];
   if (activity) return activity[lang];

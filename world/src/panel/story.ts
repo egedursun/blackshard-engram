@@ -2,6 +2,7 @@ import type { ActivityRecord } from "../protocol";
 import { house } from "../house";
 import { mealOfInput } from "../items/meals";
 import { baseId, ITEMS, NEEDS, type Name } from "../names";
+import { snackOf, type Snack } from "../items/snacks";
 import { UI } from "../ui/i18n";
 import { say, type Lang } from "../life/words";
 import { beverage } from "../items/beverages";
@@ -414,9 +415,25 @@ function mealLine(r: Pick<ActivityRecord, "name" | "input"> & { status?: string 
   return MEAL_LINE[r.status === "running" ? "now" : "done"][lang].replace("{tr}", m.tr).replace("{en_a}", m.en_a);
 }
 
+const ATE: Record<Lang, { done: string; now: string }> = {
+  tr: { done: "Mutfakta {item} yedi", now: "Mutfakta {item} yiyor" },
+  en: { done: "Ate {item} in the kitchen", now: "Eating {item} in the kitchen" },
+};
+
+function eatenOf(r: Pick<ActivityRecord, "name" | "input">): Snack | null {
+  const [head, tail] = r.name.split(".");
+  if (head !== "snack" && head !== "fruit") return null;
+  const v = parse(r.input);
+  const named = tail ?? (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>)[head] : null);
+  const s = typeof named === "string" ? snackOf(named) : undefined;
+  return s && s.menu === head ? s : null;
+}
+
 function lifeLine(r: Pick<ActivityRecord, "name" | "input"> & { status?: string }, lang: Lang): string {
   const poured = pouredLine(r, lang);
   if (poured) return poured;
+  const eaten = eatenOf(r);
+  if (eaten) return ATE[lang][r.status === "running" ? "now" : "done"].replace("{item}", lang === "tr" ? eaten.tr : eaten.en_a);
   const [head, tail] = r.name.split(".");
   const meal = mealLine(r, lang);
   if (meal) return meal;

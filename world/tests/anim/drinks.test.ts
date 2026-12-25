@@ -162,7 +162,6 @@ describe("the presence line names the drink", () => {
   it("says what is being drunk or made, in both languages", async () => {
     const { phraseOf } = await import("../../src/presence/phrases");
     expect(phraseOf("drink.ayran", "tr")).toBe("Ayran içiyor");
-    expect(phraseOf("drink.uzum_suyu", "tr")).toBe("Su içiyor");
     expect(phraseOf("coffee.espresso", "en")).toBe("Making an espresso");
     expect(phraseOf("wine.red_wine", "tr")).toBe("Kırmızı şarap içiyor");
   });

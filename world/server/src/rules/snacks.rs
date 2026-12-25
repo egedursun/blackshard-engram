@@ -1064,6 +1064,7 @@ pub fn catalog() -> Value {
             "id": s.id,
             "tr": s.tr,
             "en": s.en,
+            "en_a": s.en_a,
             "menu": s.menu.as_str(),
             "source": s.source.as_str(),
             "item": s.source.item(),
