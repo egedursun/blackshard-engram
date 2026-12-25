@@ -17,7 +17,7 @@ import { Daylight, lightOf } from "./scene/daylight";
 import { buildPools, lampSpots } from "./scene/pools";
 import { mixMoved } from "./scene/seasonal";
 import { planetLook } from "./scene/space";
-import type { SeasonMix } from "./protocol";
+import type { CalendarView, SeasonMix } from "./protocol";
 import { RESTING, calendarIn, calendarParam } from "./live/calendar";
 import { POOLS } from "./scene/theme";
 import { eyesOf, faceSeen, faceShown } from "./scene/face";
@@ -219,10 +219,12 @@ if (opts.demo && world)
   });
 const view = new WorldViewModel(() => bus.clock.now());
 bus.on((batch) => view.apply(batch));
+let musicAt: Pick<CalendarView, "part" | "season"> = RESTING;
 bus.on((batch) => {
   for (const env of batch) {
     const c = live ? calendarIn(env) : null;
     if (!c) continue;
+    musicAt = c;
     daylight.set(c, !calendarSeen);
     calendarSeen = true;
     loop.wake();
@@ -336,6 +338,14 @@ const followFrame = (dt: number) => {
 const deltas: number[] = [];
 const audio = worldAudio();
 audio.useRooms(roomOf);
+let music: import("./music/start").Music | null = null;
+if (live && opts.frozenAt === null) {
+  void import("./music/start").then(({ startMusic }) => {
+    music = startMusic(audio, musicAt);
+  });
+  bus.on((batch) => music?.take(batch));
+  view.subscribe((m) => music?.agent(m.agent));
+}
 const hearFrom = (lead: { x: number; y: number } | null) => {
   const ground = groundTarget(controls.view.target, 0);
   audio.listen(ground.x, ground.z, controls.view.width);

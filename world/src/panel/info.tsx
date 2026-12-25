@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   AlarmClock,
   ArrowRight,
@@ -24,6 +24,7 @@ import {
   MessageSquareText,
   Mouse,
   Move,
+  Music,
   Radio,
   Scale,
   ScrollText,
@@ -46,6 +47,7 @@ import serverNotice from "../../server/NOTICE?raw";
 import uiNotice from "../ui/NOTICE?raw";
 import { ITEMS } from "../names";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
+import { Disclosure } from "../ui/disclosure";
 import { ShardMark, WorldMark } from "../ui/icons";
 import { AccordionItem, ArrowLink, CategoryButton, SubTabs, TextReveal } from "../ui/guide";
 import { IconTile, type IconTone } from "../ui/icon-tile";
@@ -586,6 +588,75 @@ function Shortcuts() {
   );
 }
 
+type CreditsModule = { groups: import("../music/catalogue").CreditGroup[]; names: typeof import("../music/genres").GENRE_NAMES };
+
+function loadCredits(): Promise<CreditsModule> {
+  return Promise.all([import("../music/catalogue"), import("../music/genres")]).then(([c, g]) => ({ groups: c.credits(), names: g.GENRE_NAMES }));
+}
+
+function CreditsList({ c, lang }: { c: InfoCopy["about"]["music"]; lang: Lang }) {
+  const [list, setList] = useState<CreditsModule | null>(null);
+  useEffect(() => {
+    let live = true;
+    void loadCredits().then((l) => {
+      if (live) setList(l);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (!list) return <p className="mt-2 text-[12.5px] text-muted-foreground">{c.loading}</p>;
+  return (
+    <div data-selectable className="mt-2 max-h-[420px] space-y-4 overflow-auto pr-1 scrollbar-thin">
+      {list.groups.map((g) => (
+        <div key={g.key} data-credit-group={g.key}>
+          <p className="mb-1.5 flex items-baseline justify-between gap-3 text-[12px] font-medium text-brand-lavender">
+            <span>{g.key === "ambient" ? c.ambient : list.names[g.key][lang]}</span>
+            <span className="text-muted-foreground tabular-nums">{fill(c.count, { n: g.tracks.length })}</span>
+          </p>
+          <ul className="divide-y divide-border/50 rounded-xl bg-background/40 ring-1 ring-inset ring-border/60">
+            {g.tracks.map((t) => (
+              <li key={t.id} data-credit={t.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-3.5 py-2.5">
+                <span className="min-w-0 text-[13px] text-foreground [overflow-wrap:anywhere]">
+                  <span className="font-medium">{t.title}</span>
+                  <span className="text-muted-foreground"> · {t.artist}</span>
+                </span>
+                <span className="flex shrink-0 items-center gap-3 text-[12px]">
+                  <a href={t.licence_url} target="_blank" rel="noopener noreferrer" className="text-foreground/80 underline-offset-2 hover:underline">
+                    {t.licence}
+                  </a>
+                  <a href={t.source} target="_blank" rel="noopener noreferrer" className="text-brand-lavender underline-offset-2 hover:underline">
+                    {c.source}
+                  </a>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function MusicCredits() {
+  const { m, lang } = useCopy();
+  const c = m.about.music;
+  return (
+    <section data-info-music className="rounded-[22px] bg-card/50 p-6 ring-1 ring-inset ring-border/70">
+      <div className="flex min-w-0 items-start gap-3.5">
+        <Tile icon={Music} tone="cyan" size="sm" />
+        <div className="min-w-0 flex-1">
+          <p className="text-[16px] font-semibold text-foreground">{c.title}</p>
+          <p className="mt-0.5 text-[13px] leading-6 text-muted-foreground">{c.body}</p>
+          <Disclosure label={c.show} openLabel={c.hide} className="mt-2">
+            <CreditsList c={c} lang={lang} />
+          </Disclosure>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function About() {
   const { m } = useCopy();
   const a = m.about;
@@ -702,6 +773,8 @@ function About() {
           ))}
         </div>
       </section>
+
+      <MusicCredits />
 
       <div className="grid gap-4 md:grid-cols-2">
         <section className="min-w-0 rounded-[22px] bg-card/50 p-6 ring-1 ring-inset ring-border/70">

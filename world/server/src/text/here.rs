@@ -206,6 +206,9 @@ pub enum HereWords {
     RobotStanding,
     RobotPlaying,
     RobotUnnamed,
+    HouseMap,
+    MapRoom,
+    Neighbours,
 }
 
 pub const ALL: [HereWords; 28] = [
@@ -269,6 +272,9 @@ pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
         HereWords::RobotStanding => ("duruyor", "standing"),
         HereWords::RobotPlaying => ("{item} başında benimle oynuyor", "playing with me at the {item}"),
         HereWords::RobotUnnamed => ("adsız robot", "unnamed robot"),
+        HereWords::HouseMap => ("Evdeki odalar: {rooms}.", "The rooms of the house: {rooms}."),
+        HereWords::MapRoom => ("{room} — {items}", "{room} — {items}"),
+        HereWords::Neighbours => ("Bulunduğum yerin komşuları: {rooms}.", "The places next to where I am: {rooms}."),
     }
 }
 
