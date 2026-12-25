@@ -500,16 +500,18 @@ fn chunk(delta: Value, finish: Value) -> String {
     format!("data: {body}\n\n")
 }
 
-async fn send_text(tx: &mpsc::UnboundedSender<String>, text: &str, stream: Option<(usize, u64)>) {
+async fn send_text(tx: &mpsc::UnboundedSender<String>, text: &str, stream: Option<(usize, u64)>) -> bool {
     let Some((size, gap)) = stream.filter(|(size, _)| *size > 0) else {
-        let _ = tx.send(chunk(json!({ "content": text }), Value::Null));
-        return;
+        return tx.send(chunk(json!({ "content": text }), Value::Null)).is_ok();
     };
     let chars: Vec<char> = text.chars().collect();
     for piece in chars.chunks(size) {
-        let _ = tx.send(chunk(json!({ "content": piece.iter().collect::<String>() }), Value::Null));
+        if tx.send(chunk(json!({ "content": piece.iter().collect::<String>() }), Value::Null)).is_err() {
+            return false;
+        }
         tokio::time::sleep(Duration::from_millis(gap)).await;
     }
+    !tx.is_closed()
 }
 
 impl Inner {
@@ -1935,8 +1937,8 @@ impl Fake {
         let _ = tx.send(chunk(json!({ "role": "assistant", "content": "" }), Value::Null));
         let middle = turn.answer.char_indices().nth(turn.answer.chars().count() / 2).map(|(i, _)| i).unwrap_or(0);
         let (first, second) = (&turn.answer[..middle], &turn.answer[middle..]);
-        if !first.is_empty() {
-            send_text(&tx, first, turn.stream).await;
+        if !first.is_empty() && !send_text(&tx, first, turn.stream).await {
+            return self.left(&job, &turn, hooked).await;
         }
         if let Some(pause) = &turn.pause {
             tokio::select! {
@@ -1972,8 +1974,8 @@ impl Fake {
             }
             _ => {}
         }
-        if !second.is_empty() {
-            send_text(&tx, second, turn.stream).await;
+        if !second.is_empty() && !send_text(&tx, second, turn.stream).await {
+            return self.left(&job, &turn, hooked).await;
         }
         if !turn.files.is_empty() {
             let base = self.inner.base.lock().unwrap().clone();
