@@ -1,6 +1,8 @@
-import { CATEGORIES, HEARING, MIX, MIX_KEY, OCCLUSION, type Category } from "./rules";
+import { CATEGORIES, HEARING, MIX, MIX_KEY, MUSIC_KEY, MUSIC_PREFS, OCCLUSION, type Category } from "./rules";
 
 export type Mix = { master: number; levels: Record<Category, number> };
+
+export type MusicPrefs = { ambient: boolean; background: boolean };
 
 export type Point = { x: number; z: number };
 
@@ -19,8 +21,40 @@ function level(v: unknown, fallback: number): number {
   return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : fallback;
 }
 
+export function startLevel(category: Category): number {
+  return MIX.start[category] ?? MIX.category;
+}
+
 export function defaultMix(): Mix {
-  return { master: MIX.master, levels: Object.fromEntries(CATEGORIES.map((c) => [c, MIX.category])) as Record<Category, number> };
+  return { master: MIX.master, levels: Object.fromEntries(CATEGORIES.map((c) => [c, startLevel(c)])) as Record<Category, number> };
+}
+
+export function defaultMusic(): MusicPrefs {
+  return { ...MUSIC_PREFS };
+}
+
+export function readMusic(store: Store | null): MusicPrefs {
+  const base = defaultMusic();
+  let raw: unknown = null;
+  try {
+    raw = JSON.parse(store?.getItem(MUSIC_KEY) ?? "null");
+  } catch {
+    raw = null;
+  }
+  if (!raw || typeof raw !== "object") return base;
+  const given = raw as Record<string, unknown>;
+  return {
+    ambient: typeof given.ambient === "boolean" ? given.ambient : base.ambient,
+    background: typeof given.background === "boolean" ? given.background : base.background,
+  };
+}
+
+export function writeMusic(store: Store | null, prefs: MusicPrefs): void {
+  try {
+    store?.setItem(MUSIC_KEY, JSON.stringify(prefs));
+  } catch {
+    return;
+  }
 }
 
 export function readMix(store: Store | null): Mix {
