@@ -122,6 +122,7 @@ struct Actor {
     title: Option<String>,
     stopped_until: i64,
     talk_due: Option<String>,
+    voice_until: i64,
     facing: Option<f64>,
 }
 
@@ -272,6 +273,7 @@ impl Actor {
             title: None,
             stopped_until: 0,
             talk_due: None,
+            voice_until: 0,
             facing: None,
         }
     }
@@ -1038,7 +1040,16 @@ impl Stage {
             .is_some_and(|j| actor.job.as_deref() == Some(j) || actor.last_job.as_deref() == Some(j));
         let working = actor.job.is_some() || !actor.steps.is_empty();
         if p.id == TALK && actor.job.is_none() && actor.steps.is_empty() {
-            if hold && now < p.first_end {
+            if now < actor.voice_until {
+                return Next::Sleep(actor.voice_until, wake);
+            }
+            let spoke = actor.voice_until > 0;
+            if spoke {
+                if let Some(a) = self.actors.get_mut(aid) {
+                    a.voice_until = 0;
+                }
+            }
+            if !spoke && hold && now < p.first_end {
                 return Next::Sleep(p.first_end, wake);
             }
             self.play(aid, IDLE, None, None, now, out);
@@ -1669,15 +1680,56 @@ impl App {
             return;
         }
         self.with_stage(world, |st, out| {
-            let done = st
-                .actors
-                .get(AGENT)
-                .is_some_and(|a| a.job.is_none() && a.last_job.as_deref() == Some(job) && a.playing.as_ref().is_some_and(|p| p.id == TALK));
+            let now = now_ms();
+            let done = st.actors.get(AGENT).is_some_and(|a| {
+                a.job.is_none() && a.last_job.as_deref() == Some(job) && a.playing.as_ref().is_some_and(|p| p.id == TALK) && now >= a.voice_until
+            });
             if done {
-                let now = now_ms();
                 let at = st.actors.get(AGENT).and_then(|a| a.playing.as_ref()).map_or(now, |p| p.first_end.max(now));
                 st.play(AGENT, IDLE, None, None, at, out);
             }
+        });
+    }
+
+    pub fn body_voice(self: &Arc<Self>, world: i64, ms: i64) -> Option<i64> {
+        if !self.has_stage(world) || !self.is_open(world) {
+            return None;
+        }
+        self.with_stage(world, |st, out| {
+            let now = now_ms();
+            if st.life_living() {
+                return None;
+            }
+            let free = st.actors.get(AGENT).is_some_and(|a| a.job.is_none() && a.steps.is_empty() && !a.busy(now));
+            if !free {
+                return None;
+            }
+            let talking = st.actors.get(AGENT).and_then(|a| a.playing.as_ref()).is_some_and(|p| p.id == TALK);
+            if let Some(a) = st.actors.get_mut(AGENT) {
+                a.voice_until = now + ms.max(0);
+            }
+            if !talking {
+                st.play(AGENT, TALK, None, None, now, out);
+            }
+            out.kicks.push(AGENT.to_string());
+            Some(now)
+        })
+    }
+
+    pub fn body_voice_stop(self: &Arc<Self>, world: i64) {
+        if !self.has_stage(world) {
+            return;
+        }
+        self.with_stage(world, |st, out| {
+            let now = now_ms();
+            let Some(a) = st.actors.get_mut(AGENT) else { return };
+            let held = a.voice_until > now;
+            a.voice_until = 0;
+            let talking = a.job.is_none() && a.steps.is_empty() && a.playing.as_ref().is_some_and(|p| p.id == TALK);
+            if held && talking {
+                st.play(AGENT, IDLE, None, None, now, out);
+            }
+            out.kicks.push(AGENT.to_string());
         });
     }
 

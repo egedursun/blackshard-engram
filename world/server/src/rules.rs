@@ -91,6 +91,9 @@ pub struct Rules {
     pub hook_job_silent_ms: i64,
     pub transcribe_bytes: usize,
     pub transcribe_ms: u64,
+    pub speech_bytes: usize,
+    pub speech_ms: u64,
+    pub voice_check_ms: u64,
     pub need_full: u64,
     pub forced_below: u64,
     pub forced_below_max: u64,
@@ -299,6 +302,9 @@ pub const RULES: Rules = Rules {
     hook_job_silent_ms: 6 * 60 * 60 * 1000,
     transcribe_bytes: 25 * 1024 * 1024,
     transcribe_ms: 120_000,
+    speech_bytes: 256 * 1024 * 1024,
+    speech_ms: 30 * 60 * 1000,
+    voice_check_ms: 5_000,
     need_full: 100,
     forced_below: 10,
     forced_below_max: 24,
@@ -666,6 +672,9 @@ pub const MICRO_PER_CREDIT: f64 = 1_000_000.0;
 pub const RATING_MIN: i64 = 1;
 pub const RATING_MAX: i64 = 5;
 pub const BLACKSHARD_TRANSCRIBE: &str = "/v1/audio/transcriptions";
+pub const BLACKSHARD_SPEECH: &str = "/v1/audio/speech";
+pub const BLACKSHARD_VOICE: &str = "/v1/audio/voice";
+pub const VOICE_DIR: &str = "voice";
 pub const BACKGROUND_KINDS: &str = "shell,helper,resource.changed";
 pub const BLACKSHARD_STATE: &str = "/v1/state/";
 pub const BLACKSHARD_MADE: &str = "/v1/made";
