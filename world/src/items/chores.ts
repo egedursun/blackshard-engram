@@ -33,9 +33,28 @@ export const BIN = { h: 0.72, lidH: 0.06, pedal: 0.1, rim: 0.02 };
 
 export const SINK = { rack: { x: 0.24, w: 0.26, d: 0.34 }, sponge: { x: -0.3, z: -0.18 }, soap: { x: -0.3, z: -0.05 }, stack: { x: -0.24, z: 0.12 } };
 
-export const BOARD = { top: 0.88, t: 0.025, nose: 0.28, rest: 0.18, iron: { x: 0.5, len: 0.26, w: 0.12, h: 0.13 } };
+export const BOARD = { top: 0.88, t: 0.025, nose: 0.28, rest: 0.18, inset: 0.03, iron: { x: 0.5, len: 0.26, w: 0.12, h: 0.13 } };
 
-export const BASKET = { h: 0.5, rim: 0.03, shelfY: 1.22, shelfD: 0.18, spray: { x: -0.1 }, brush: { x: 0.1 } };
+export function boardRestX(len: number): number {
+  return len / 2 - BOARD.iron.len / 2 - BOARD.inset;
+}
+
+export const BASKET = { h: 0.5, rim: 0.03, shelfY: 0.44, caddy: { w: 0.13, h: 0.12, d: 0.3, t: 0.008, gap: 0.01, z: 0.04 }, spray: { z: -0.04 }, brush: { z: 0.09 } };
+
+export function basketBody(w: number): { w: number; x: number } {
+  const K = BASKET.caddy;
+  const bw = w - 0.02 - K.w - K.gap;
+  return { w: bw, x: -(K.w + K.gap) / 2 };
+}
+
+export function basketCaddyX(w: number): number {
+  return w / 2 - BASKET.caddy.w / 2 - 0.005;
+}
+
+export function basketToolZ(d: number): number {
+  void d;
+  return BASKET.caddy.z;
+}
 
 const P = {
   handle: () => mat(T.broomHandle, { rough: 0.55 }),
@@ -117,6 +136,25 @@ export function sprayModel(parent: THREE.Object3D, at: [number, number, number],
   return g;
 }
 
+export function ironModel(parent: THREE.Object3D): THREE.Object3D {
+  const I = BOARD.iron;
+  block(parent, I.len, 0.012, I.w, P.plate(), [0, 0, 0], { name: "board.iron.plate", sharp: true });
+  block(parent, I.len * 0.92, I.h * 0.4, I.w * 0.92, P.iron(), [0.01, 0.012, 0], { name: "board.iron.body", r: 0.02 });
+  block(parent, I.len * 0.55, 0.025, 0.028, P.accent(), [0.02, I.h * 0.85, 0], { name: "board.iron.handle", r: 0.01 });
+  for (const sx of [-1, 1]) block(parent, 0.02, I.h * 0.45, 0.024, P.accent(), [sx * I.len * 0.25 + 0.02, I.h * 0.4, 0], { name: "board.iron.post", r: 0.008 });
+  return parent;
+}
+
+export const SCRUB = { w: 0.06, h: 0.03, len: 0.13, bristle: 0.018 };
+
+export function brushModel(parent: THREE.Object3D, at: [number, number, number], name: string): THREE.Group {
+  const g = group(parent, at, 0, name);
+  block(g, SCRUB.w * 0.83, SCRUB.bristle, SCRUB.len * 0.85, mat(TONES.chores.bristle, { rough: 0.9 }), [0, 0, 0], { name: `${name}.bristle`, sharp: true });
+  block(g, SCRUB.w, SCRUB.h, SCRUB.len, P.scrub(), [0, SCRUB.bristle, 0], { name: `${name}.back`, r: 0.01 });
+  block(g, SCRUB.w * 0.5, 0.02, SCRUB.len * 0.6, P.scrub(), [0, SCRUB.bristle + SCRUB.h, 0], { name: `${name}.knob`, r: 0.008 });
+  return g;
+}
+
 function closet(s: Size): THREE.Group {
   const g = new THREE.Group();
   const L = CLOSET;
@@ -193,56 +231,57 @@ function ironingBoard(s: Size): THREE.Group {
   const w = s.d - 0.04;
   const shape = () => {
     const sh = new THREE.Shape();
-    sh.moveTo(-len / 2, -w / 2);
-    sh.lineTo(len / 2 - B.nose, -w / 2);
-    sh.quadraticCurveTo(len / 2, -w * 0.15, len / 2, 0);
-    sh.quadraticCurveTo(len / 2, w * 0.15, len / 2 - B.nose, w / 2);
-    sh.lineTo(-len / 2, w / 2);
-    sh.lineTo(-len / 2, -w / 2);
+    sh.moveTo(len / 2, -w / 2);
+    sh.lineTo(-len / 2 + B.nose, -w / 2);
+    sh.quadraticCurveTo(-len / 2, -w * 0.15, -len / 2, 0);
+    sh.quadraticCurveTo(-len / 2, w * 0.15, -len / 2 + B.nose, w / 2);
+    sh.lineTo(len / 2, w / 2);
+    sh.lineTo(len / 2, -w / 2);
     return sh;
   };
   put(g, G.extrude(`board:${len.toFixed(2)}:${w.toFixed(2)}`, shape, B.t), P.cover(), [0, B.top - B.t / 2, 0], { rot: [Math.PI / 2, 0, 0], name: "board.top" });
-  for (let k = 0; k < 4; k++) block(g, 0.04, 0.002, w * 0.7, P.pattern(), [-len / 2 + 0.2 + k * 0.22, B.top, 0], { name: "board.pattern", sharp: true });
-  const restX = -len / 2 + B.iron.len / 2 + 0.03;
+  for (let k = 0; k < 4; k++) block(g, 0.04, 0.002, w * 0.7, P.pattern(), [len / 2 - 0.2 - k * 0.22, B.top, 0], { name: "board.pattern", sharp: true });
+  const restX = boardRestX(len);
   block(g, B.rest, 0.012, w * 0.8, M.steel(), [restX, B.top - 0.012, 0], { name: "board.rest" });
   const legH = B.top - B.t;
   const spread = len * 0.28;
   for (const sx of [-1, 1]) {
     const lean = Math.atan2(spread * 2, legH);
-    for (const sz of [-1, 1]) put(g, G.cyl(0.011, 0.011, Math.hypot(legH, spread * 2), 10), M.steel(), [0, legH / 2, sz * (w / 2 - 0.05)], { rot: [0, 0, sx * lean], name: "board.leg" });
+    for (const sz of [-1, 1]) put(g, G.cyl(0.011, 0.011, Math.hypot(legH, spread * 2), 10), M.steel(), [0, legH / 2, sz * (w / 2 - 0.1)], { rot: [0, 0, sx * lean], name: "board.leg" });
     block(g, 0.05, 0.02, w - 0.06, M.dark(), [sx * spread, 0, 0], { name: "board.foot", r: 0.008 });
   }
-  const I = B.iron;
   const ironG = group(g, [restX, B.top, 0], 0, "board.iron");
-  block(ironG, I.len, 0.012, I.w, P.plate(), [0, 0, 0], { name: "board.iron.plate", sharp: true });
-  block(ironG, I.len * 0.92, I.h * 0.4, I.w * 0.92, P.iron(), [0.01, 0.012, 0], { name: "board.iron.body", r: 0.02 });
-  block(ironG, I.len * 0.55, 0.025, 0.028, P.accent(), [0.02, I.h * 0.85, 0], { name: "board.iron.handle", r: 0.01 });
-  for (const sx of [-1, 1]) block(ironG, 0.02, I.h * 0.45, 0.024, P.accent(), [sx * I.len * 0.25 + 0.02, I.h * 0.4, 0], { name: "board.iron.post", r: 0.008 });
+  ironModel(ironG);
   return g;
 }
 
 function laundryBasket(s: Size): THREE.Group {
   const g = new THREE.Group();
   const B = BASKET;
-  const w = s.w - 0.02;
+  const body = basketBody(s.w);
+  const w = body.w;
+  const x0 = body.x;
   const d = Math.min(s.d - 0.02, 0.42);
   const z = -s.d / 2 + d / 2 + 0.01;
-  block(g, w, 0.03, d, P.wickerDeep(), [0, 0, z], { name: "basket.floor", r: 0.01 });
+  block(g, w, 0.03, d, P.wickerDeep(), [x0, 0, z], { name: "basket.floor", r: 0.01 });
   const slats = 6;
   for (let k = 0; k <= slats; k++) {
     const y = 0.04 + (k * (B.h - 0.06)) / slats;
     const m = k % 2 === 0 ? P.wicker() : P.wickerDeep();
-    block(g, w, (B.h - 0.06) / slats - 0.006, 0.014, m, [0, y, z + d / 2 - 0.007], { name: "basket.side", sharp: true });
-    block(g, w, (B.h - 0.06) / slats - 0.006, 0.014, m, [0, y, z - d / 2 + 0.007], { name: "basket.side", sharp: true });
-    for (const sx of [-1, 1]) block(g, 0.014, (B.h - 0.06) / slats - 0.006, d, m, [sx * (w / 2 - 0.007), y, z], { name: "basket.side", sharp: true });
+    block(g, w, (B.h - 0.06) / slats - 0.006, 0.014, m, [x0, y, z + d / 2 - 0.007], { name: "basket.side", sharp: true });
+    block(g, w, (B.h - 0.06) / slats - 0.006, 0.014, m, [x0, y, z - d / 2 + 0.007], { name: "basket.side", sharp: true });
+    for (const sx of [-1, 1]) block(g, 0.014, (B.h - 0.06) / slats - 0.006, d, m, [x0 + sx * (w / 2 - 0.007), y, z], { name: "basket.side", sharp: true });
   }
-  block(g, w + 0.02, B.rim, d + 0.02, P.wickerDeep(), [0, B.h - B.rim, z], { name: "basket.rim", r: 0.01 });
-  const shelfZ = -s.d / 2 + B.shelfD / 2;
-  block(g, w * 0.9, 0.025, B.shelfD, M.shell(), [0, B.shelfY, shelfZ], { name: "basket.shelf" });
-  sprayModel(g, [B.spray.x, B.shelfY + 0.025, shelfZ + 0.01], "basket.spray");
-  const brush = group(g, [B.brush.x, B.shelfY + 0.025, shelfZ + 0.01], 0, "basket.brush");
-  block(brush, 0.06, 0.03, 0.13, P.scrub(), [0, 0, 0], { name: "basket.brush.back", r: 0.01 });
-  block(brush, 0.05, 0.018, 0.11, mat(TONES.chores.bristle, { rough: 0.9 }), [0, -0.0, 0], { name: "basket.brush.bristle", sharp: true });
+  block(g, w + 0.02, B.rim, d + 0.02, P.wickerDeep(), [x0, B.h - B.rim, z], { name: "basket.rim", r: 0.01 });
+  const K = B.caddy;
+  const cx = basketCaddyX(s.w);
+  const floor = B.shelfY;
+  block(g, K.w, floor - K.t, K.d, M.shell(), [cx, 0, K.z], { name: "basket.stand" });
+  block(g, K.w, K.t, K.d, M.steel(), [cx, floor - K.t, K.z], { name: "basket.shelf", sharp: true });
+  for (const sz of [-1, 1]) block(g, K.w, K.h, K.t, M.steel(), [cx, floor - K.t, K.z + sz * (K.d / 2 - K.t / 2)], { name: "basket.caddy", sharp: true });
+  for (const sx of [-1, 1]) block(g, K.t, K.h, K.d, M.steel(), [cx + sx * (K.w / 2 - K.t / 2), floor - K.t, K.z], { name: "basket.caddy", sharp: true });
+  sprayModel(g, [cx, floor, K.z + B.spray.z], "basket.spray");
+  brushModel(g, [cx, floor, K.z + B.brush.z], "basket.brush");
   return g;
 }
 

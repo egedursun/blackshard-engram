@@ -8,52 +8,11 @@ import { text } from "../../../fx/glyph";
 import { blend, restHands, type Frame, type Held } from "../../frame";
 import { bodyRot, inHand, mixHold, toFace, type Aim, type Grip, type Hold, type Lean } from "../../face";
 import { TOOTHBRUSH } from "../../../fx/props/private";
-import { ANKLE } from "../../ik";
 import { headingOf } from "../../path";
-import { crouchBody, nudge } from "../../stance";
+import { nudge } from "../../stance";
 import { CAMERA_HEADING, SIT, easedWalk, pathOf, seated, sitPhase, spotOf } from "../kit";
 import type { Ctx, FxState, Info, Kit, Live, Phase, Stopped } from "../types";
-import { fadeHeld, clamp01, even, lookTo, near, partsNamed, pt, reachTo, seg, smooth, stand, step, through, toCam, cruise } from "./util";
-
-export const LAUNDRY = { enter: 1.4, loop: 3.0, exit: 1.2, depth: 1.0, turns: 2, roll: 0.16, nod: 0.12, drum: 0.38, stage: 1.25, side: -0.14, back: -0.14 };
-
-function laundryWork(ctx: Ctx, t: number): Frame {
-  const s = spotOf(ctx);
-  const at = s.front(LAUNDRY.side, 0, LAUNDRY.back);
-  const f = stand(pt(at[0], at[2]), toCam(s.poseLook, LAUNDRY.stage), t, 0, crouchBody(LAUNDRY.depth, 0.5));
-  f.feet = { L: { p: [0.15, ANKLE, 0.0], knee: [0.35, 0.3, 1] }, R: { p: [-0.15, ANKLE, 0.0], knee: [-0.35, 0.3, 1] } };
-  const a = (t / LAUNDRY.loop) * LAUNDRY.turns * Math.PI * 2;
-  nudge(f.body, "head", LAUNDRY.nod * Math.cos(a), 0, LAUNDRY.roll * Math.sin(a));
-  nudge(f.body, "neck", 0, 0.06 * Math.sin(a), 0.05 * Math.sin(a));
-  reachTo(f, "L", near(f, -0.15, 0.32, 0.56), 1, { elbow: [1, -0.6, -0.2], wrist: [0.8, 0, 0] });
-  reachTo(f, "R", near(f, 0.15, 0.32, 0.56), 1, { elbow: [-1, -0.6, -0.2], wrist: [0.8, 0, 0] });
-  return f;
-}
-
-function laundryFrame(ctx: Ctx, phase: Phase, t: number): Frame {
-  const s = spotOf(ctx);
-  if (phase === "loop") return laundryWork(ctx, t);
-  const up = stand(s.stand, s.look, t);
-  if (phase === "enter") return blend(up, laundryWork(ctx, 0), smooth(t / LAUNDRY.enter));
-  return blend(laundryWork(ctx, 0), up, smooth(t / LAUNDRY.exit));
-}
-
-function laundryFx(live: Live) {
-  const clothes = partsNamed(live, "washer.laundry");
-  const fz = live.place.d / 2;
-  const pivot = new THREE.Group();
-  pivot.name = "washer.spin";
-  pivot.position.set(0, LAUNDRY.drum, fz - 0.026);
-  live.overlay.add(pivot);
-  for (const c of clothes) {
-    c.position.sub(pivot.position);
-    pivot.add(c);
-  }
-  return (st: FxState) => {
-    const on = st.move === "laundry" && st.phase !== "idle";
-    pivot.rotation.z = on ? -((st.phase === "loop" ? st.t / LAUNDRY.loop : 0) * LAUNDRY.turns * Math.PI * 2) - st.time * 0.3 : 0;
-  };
-}
+import { fadeHeld, clamp01, even, lookTo, near, partsNamed, pt, reachTo, seg, smooth, stand, step, through, cruise } from "./util";
 
 export const BRUSH = {
   enter: 3.4,
@@ -727,7 +686,6 @@ function toiletFx(live: Live) {
 const standOn = (part: RegExp) => ({ body: /^foot\./, part });
 
 export const BATH_KITS: Kit[] = [
-  { kind: "washing_machine", moves: [{ id: "laundry", group: "chore", item: "washing_machine", held: null, enter: LAUNDRY.enter, loop: LAUNDRY.loop, exit: LAUNDRY.exit, facing: "item", face: 1, frame: laundryFrame }], fx: laundryFx },
   {
     kind: "washbasin",
     moves: [{ id: "brush", group: "activity", item: "washbasin", held: "toothbrush", enter: BRUSH.enter, loop: BRUSH.loop, exit: BRUSH.exit, facing: "pose", face: BRUSH.face, allow: [{ body: /^hand\./, part: /^vanity\.(cup|brush|paste|counter)/ }], frame: fadeHeld(brushFrame) }],
