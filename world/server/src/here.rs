@@ -405,7 +405,7 @@ mod tests {
             [
                 "Banyodayım. Yanımda: ışık ve buhar kabini.",
                 "Şu an duş alıyorum.",
-                "Odadaki eşyalar: ışık ve buhar kabini (live: shower), aynalı lavabo (live: brush), tuvalet kabini (live: toilet), çamaşır sepeti (live: clean_bathroom), çamaşır makinesi (live: laundry).",
+                "Odadaki eşyalar: ışık ve buhar kabini (live: shower), aynalı lavabo (live: brush), çamaşır sepeti (live: clean_bathroom), tuvalet kabini (live: toilet), çamaşır makinesi (live: laundry).",
                 "Saçım: kısa, kahverengi. Üstümde: mavi ceket, lacivert kumaş pantolon, lacivert spor ayakkabı.",
                 "Odadaki robotlar: “Raporları derle”: yürüyor.",
                 "Bugün 25 Aralık 2026, Cuma. Saat 12:06. Mevsim: kış. Günün vakti: öğle.",
@@ -416,7 +416,7 @@ mod tests {
             [
                 "I am in the bathroom. Next to me: light and steam cabin.",
                 "Right now I am taking a shower.",
-                "Items in the room: light and steam cabin (live: shower), mirrored washbasin (live: brush), toilet cabin (live: toilet), laundry basket (live: clean_bathroom), washing machine (live: laundry).",
+                "Items in the room: light and steam cabin (live: shower), mirrored washbasin (live: brush), laundry basket (live: clean_bathroom), toilet cabin (live: toilet), washing machine (live: laundry).",
                 "My hair: short, brown. I am wearing: blue jacket, navy trousers, navy trainers.",
                 "Robots in the room: “Raporları derle”: walking.",
                 "Today is Friday, 25 December 2026. The time is 12:06. The season: winter. The time of day: midday.",
