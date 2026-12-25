@@ -57,6 +57,8 @@ export const ROOM_NAMES: Record<string, { tr: string; en: string }> = {
   oyun: { tr: "Oyun odası", en: "Game room" },
   sinema: { tr: "Sinema odası", en: "Cinema room" },
   hobi: { tr: "Hobi odası", en: "Hobby room" },
+  sera: { tr: "Sera", en: "Greenhouse" },
+  spa: { tr: "Spa merkezi", en: "Spa center" },
 };
 
 export type Rug = { box: Box; color: string; inner: string; radius: number; kind: "rug" | "platform" | "runner" };
@@ -227,9 +229,8 @@ export function roomOf(x: number, y: number): string {
 
 export function courtRects(): Box[] {
   const rooms = Object.values(house.rooms);
-  const south = Math.max(...rooms.map((r) => r.y));
-  const bottom = Math.max(...rooms.filter((r) => r.y === south).map((r) => r.y + r.h)) + WALL_T;
-  return corridorRects().filter((b) => b[0] <= INNER[0] + 1e-6 && b[1] >= south - WALL_T - 1e-6 && b[3] <= bottom + 1e-6);
+  const bands = [...new Set(rooms.map((r) => r.y))].map((y) => [y - WALL_T, Math.max(...rooms.filter((r) => r.y === y).map((r) => r.y + r.h)) + WALL_T]);
+  return corridorRects().filter((b) => b[0] <= INNER[0] + 1e-6 && bands.some(([top, bottom]) => b[1] >= top - 1e-6 && b[3] <= bottom + 1e-6));
 }
 
 export function corridorRects(): Box[] {

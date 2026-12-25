@@ -163,6 +163,8 @@ export const FLOORS: Record<string, string> = {
   oyun: "#b6b2d6",
   sinema: "#b3abc2",
   hobi: "#c8bc9f",
+  sera: "#c9c1ad",
+  spa: "#a9c4c6",
   avlu: "#c2b8a6",
   koridor: "#a9b0bc",
 };
@@ -184,6 +186,8 @@ export const ROOM_ACCENT: Record<string, string> = {
   oyun: BRAND.violet,
   sinema: BRAND.destructive,
   hobi: BRAND.warning,
+  sera: BRAND.success,
+  spa: GEM.ice,
   koridor: BRAND.cyan,
 };
 
@@ -377,6 +381,8 @@ export const FLOOR_PATTERNS: Record<string, FloorPattern> = {
   oyun: { kind: "weave", size: 0.8, vary: 0.03 },
   sinema: { kind: "weave", size: 0.6, vary: 0.02 },
   hobi: { kind: "plank", size: 0.22, length: 1.32, vary: 0.022 },
+  sera: { kind: "tile", size: 0.6 },
+  spa: { kind: "tile", size: 0.6 },
   avlu: { kind: "plank", size: 0.5, length: 1.0, vary: 0.035 },
 };
 

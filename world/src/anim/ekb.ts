@@ -72,6 +72,12 @@ const leisure: [string, string][] = [
   ["tea", "samovar"],
   ["turkish_coffee", "sand_stove"],
   ["ice_cream", "ice_cream_counter"],
+  ["water_plants", "plant_bed"],
+  ["prune", "plant_bed"],
+  ["sow", "plant_bed"],
+  ["repot", "plant_bed"],
+  ["harvest", "plant_bed"],
+  ["pick_flowers", "plant_bed"],
 ];
 
 const tools: [string, string][] = [
