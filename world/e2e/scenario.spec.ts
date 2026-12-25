@@ -510,13 +510,14 @@ test("closing every screen closes the world into cryo with needs frozen, and reo
   await expect(page.locator("form[data-login]")).toHaveCount(0);
   await expect.poll(async () => of(await feed(page), "snapshot").length).toBeGreaterThan(0);
   await expect.poll(async () => (await control.world(worldId)).open).toBe(true);
+  const reopened = await control.world(worldId);
+  reopened.needs.forEach((v, i) => expect(Math.abs(v - closed.needs[i])).toBeLessThan(0.2));
   const all = await feed(page);
   const snap = of(all, "snapshot")[0].event;
   const agent = snap.actors.find((a) => a.actor === "agent")!;
   expect(near(agent.at, stands("cryo_pod"), 0.6)).toBe(true);
   await expect.poll(async () => of(await feed(page), "animation_start").some((a) => a.event.actor === "agent" && a.event.animation === "cryo_out")).toBe(true);
-  const reopened = await control.world(worldId);
-  reopened.needs.forEach((v, i) => expect(Math.abs(v - closed.needs[i])).toBeLessThan(0.2));
+  await expect.poll(async () => (await gpuOf(page))?.primed ?? false, { timeout: 180_000 }).toBe(true);
   await expect(page.locator('li[data-role="agent"]').first()).toBeVisible();
   marks.reopenEnd = Date.now();
 });
