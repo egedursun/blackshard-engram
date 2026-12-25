@@ -18,6 +18,7 @@ export type ViewOptions = {
   demo: Demo | null;
   body: BodyType | null;
   tv: string | null;
+  game: string | null;
 };
 
 export type Demo = { anim: string | null; scene: string | null; copy: number; item: string | null; stop: number | null; cut: boolean; at: string | null; bay: number; robot: boolean; seats: Seats | null; book: string | null };
@@ -81,5 +82,6 @@ export function parseView(search: string, prefersReduced: boolean): ViewOptions 
     demo: parseDemo(q),
     body: q.get("body") ? bodyFor(q.get("body")) : null,
     tv: q.get("tv")?.trim() || null,
+    game: q.get("game")?.trim() || null,
   };
 }
