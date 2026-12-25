@@ -54,6 +54,23 @@ pub struct Chats {
     shown: Mutex<HashMap<i64, String>>,
     ended: Mutex<HashMap<String, Arc<Notify>>>,
     pumping: Mutex<()>,
+    answering: Mutex<HashMap<String, Option<String>>>,
+}
+
+struct AnswerGuard {
+    app: Arc<App>,
+    world: i64,
+    job: String,
+}
+
+impl Drop for AnswerGuard {
+    fn drop(&mut self) {
+        let ended = lock(&self.app.chats.answering).remove(&self.job).flatten();
+        if let Some(status) = ended {
+            let world = self.app.world_of_job(&self.job).unwrap_or(self.world);
+            self.app.body_job_ended(world, &self.job, &status);
+        }
+    }
 }
 
 impl Chats {
@@ -82,6 +99,16 @@ impl Chats {
 
     fn waiter(&self, job: &str) -> Arc<Notify> {
         Arc::clone(lock(&self.ended).entry(job.to_string()).or_default())
+    }
+
+    pub fn ended_while_answering(&self, job: &str, status: &str) -> bool {
+        match lock(&self.answering).get_mut(job) {
+            Some(slot) => {
+                *slot = Some(status.to_string());
+                true
+            }
+            None => false,
+        }
     }
 
     pub fn closed(&self, job: &str) {
@@ -680,6 +707,12 @@ impl App {
         hidden: bool,
         mut stop: watch::Receiver<bool>,
     ) {
+        lock(&self.chats.answering).insert(world_job.clone(), None);
+        let _answering = AnswerGuard {
+            app: Arc::clone(&self),
+            world,
+            job: world_job.clone(),
+        };
         let (gate, gated) = self.gate(&world_job, hidden);
         let began = now_ms();
         let mut paused = 0_i64;

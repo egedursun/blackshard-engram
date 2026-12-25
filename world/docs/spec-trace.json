@@ -142,7 +142,7 @@
    "text": "The world holds its own conversations and their summaries.",
    "impl": [
     {
-     "at": "server/src/chat.rs:130",
+     "at": "server/src/chat.rs:157",
      "has": "pub fn send"
     },
     {
@@ -622,7 +622,7 @@
    "text": "Chat and wake requests go through BlackShard's OpenAI-compatible API with the person's key.",
    "impl": [
     {
-     "at": "server/src/chat.rs:491",
+     "at": "server/src/chat.rs:518",
      "has": "fn chat_body"
     },
     {
@@ -659,11 +659,11 @@
    "text": "Every API request the server sends carries metadata.world_job as a UUID.",
    "impl": [
     {
-     "at": "server/src/chat.rs:403",
+     "at": "server/src/chat.rs:430",
      "has": "let world_job"
     },
     {
-     "at": "server/src/chat.rs:491",
+     "at": "server/src/chat.rs:518",
      "has": "fn chat_body"
     },
     {
@@ -685,7 +685,7 @@
    "text": "Every API request carries metadata.world_kind: chat, wake, summary or robot_report.",
    "impl": [
     {
-     "at": "server/src/chat.rs:491",
+     "at": "server/src/chat.rs:518",
      "has": "fn chat_body"
     },
     {
@@ -1382,11 +1382,11 @@
    "text": "Only one answer is produced at a time from a person's world conversations; no second chat job is created.",
    "impl": [
     {
-     "at": "server/src/chat.rs:130",
+     "at": "server/src/chat.rs:157",
      "has": "pub fn send"
     },
     {
-     "at": "server/src/chat.rs:353",
+     "at": "server/src/chat.rs:380",
      "has": "pub fn pump"
     }
    ],
@@ -3203,7 +3203,7 @@
      "has": "pub fn body_talk"
     },
     {
-     "at": "server/src/chat.rs:639",
+     "at": "server/src/chat.rs:666",
      "has": "app.body_talk("
     },
     {
@@ -3231,7 +3231,7 @@
      "has": "pub async fn settle"
     },
     {
-     "at": "server/src/chat.rs:631",
+     "at": "server/src/chat.rs:658",
      "has": "app.settle("
     }
    ],
@@ -4177,7 +4177,7 @@
    "text": "If an answer is being made, the report waits.",
    "impl": [
     {
-     "at": "server/src/chat.rs:353",
+     "at": "server/src/chat.rs:380",
      "has": "pub fn pump"
     }
    ],
@@ -7904,7 +7904,7 @@
    "text": "A person can have more than one conversation.",
    "impl": [
     {
-     "at": "server/src/chat.rs:130",
+     "at": "server/src/chat.rs:157",
      "has": "pub fn send"
     },
     {
@@ -7950,11 +7950,11 @@
    "text": "The answer streams in pieces but no text is revealed before the last tool animation's turn has finished.",
    "impl": [
     {
-     "at": "server/src/chat.rs:615",
+     "at": "server/src/chat.rs:642",
      "has": "fn gate"
     },
     {
-     "at": "server/src/chat.rs:685",
+     "at": "server/src/chat.rs:718",
      "has": "let mut"
     }
    ],
@@ -8008,7 +8008,7 @@
    "text": "The server downloads BlackShard's file links, serves them itself and rewrites the links in the text; raw links are never streamed.",
    "impl": [
     {
-     "at": "server/src/chat.rs:943",
+     "at": "server/src/chat.rs:976",
      "has": "async fn keep_files"
     },
     {
@@ -8166,7 +8166,7 @@
    "text": "The person can delete a conversation and the activity log; deletion is permanent (rows, index entries and files removed).",
    "impl": [
     {
-     "at": "server/src/chat.rs:998",
+     "at": "server/src/chat.rs:1031",
      "has": "pub fn delete_conversation"
     },
     {
@@ -8230,11 +8230,11 @@
    "text": "When no answer is being produced, the message is saved and the request is sent at once.",
    "impl": [
     {
-     "at": "server/src/chat.rs:130",
+     "at": "server/src/chat.rs:157",
      "has": "pub fn send"
     },
     {
-     "at": "server/src/chat.rs:353",
+     "at": "server/src/chat.rs:380",
      "has": "pub fn pump"
     }
    ],
@@ -8253,15 +8253,15 @@
    "text": "While an answer is produced, new messages queue and are sent one by one after each answer finishes.",
    "impl": [
     {
-     "at": "server/src/chat.rs:190",
+     "at": "server/src/chat.rs:217",
      "has": "let queued"
     },
     {
-     "at": "server/src/chat.rs:353",
+     "at": "server/src/chat.rs:380",
      "has": "pub fn pump"
     },
     {
-     "at": "server/src/chat.rs:842",
+     "at": "server/src/chat.rs:875",
      "has": "let worlds"
     }
    ],
@@ -8280,11 +8280,11 @@
    "text": "Send now stops the running job and sends the message immediately (put at the front of the queue).",
    "impl": [
     {
-     "at": "server/src/chat.rs:197",
+     "at": "server/src/chat.rs:224",
      "has": "if now {"
     },
     {
-     "at": "server/src/chat.rs:279",
+     "at": "server/src/chat.rs:306",
      "has": "pub fn stop"
     },
     {
@@ -8307,11 +8307,11 @@
    "text": "Stop halts the running job and keeps the text so far as a partial answer (which goes back next time).",
    "impl": [
     {
-     "at": "server/src/chat.rs:279",
+     "at": "server/src/chat.rs:306",
      "has": "pub fn stop"
     },
     {
-     "at": "server/src/chat.rs:885",
+     "at": "server/src/chat.rs:918",
      "has": "Streamed:"
     },
     {
@@ -8334,7 +8334,7 @@
    "text": "Stopping closes the HTTP connection to BlackShard.",
    "impl": [
     {
-     "at": "server/src/chat.rs:282",
+     "at": "server/src/chat.rs:281",
      "has": "let Some"
     },
     {
@@ -8355,7 +8355,7 @@
    "text": "A held tool call is answered deny with the reason 'the person stopped it'.",
    "impl": [
     {
-     "at": "server/src/chat.rs:304",
+     "at": "server/src/chat.rs:331",
      "has": "fn halt"
     }
    ],
@@ -8372,7 +8372,7 @@
    "text": "After stopping, the server waits 5 s for hook_job_end and otherwise closes the job on its side.",
    "impl": [
     {
-     "at": "server/src/chat.rs:314",
+     "at": "server/src/chat.rs:341",
      "has": "tokio:"
     },
     {
@@ -8395,7 +8395,7 @@
    "text": "Tool calls that arrive later from a stopped job are denied.",
    "impl": [
     {
-     "at": "server/src/chat.rs:60",
+     "at": "server/src/chat.rs:77",
      "has": "pub fn is_halted"
     },
     {
@@ -8416,7 +8416,7 @@
    "text": "Chat requests are POST /v1/chat/completions with stream true, include_usage true and metadata world_job/world_kind.",
    "impl": [
     {
-     "at": "server/src/chat.rs:491",
+     "at": "server/src/chat.rs:518",
      "has": "fn chat_body"
     },
     {
@@ -8440,11 +8440,11 @@
    "text": "No user field is sent and the person is known from the key, except by the owner's decision: a key that belongs to no one sends the name typed under “Who are you?” as BlackShard's user field, which BlackShard binds to the key. A key that belongs to a person never sends a name.",
    "impl": [
     {
-     "at": "server/src/chat.rs:514",
+     "at": "server/src/chat.rs:541",
      "has": "\"stream\": true,"
     },
     {
-     "at": "server/src/chat.rs:534",
+     "at": "server/src/chat.rs:561",
      "has": "pub fn speak_as"
     }
    ],
@@ -8599,7 +8599,7 @@
    "text": "A message carries at most 10 files; more are refused (too_many_files).",
    "impl": [
     {
-     "at": "server/src/chat.rs:135",
+     "at": "server/src/chat.rs:162",
      "has": "if attachments.len() >"
     },
     {
@@ -8627,7 +8627,7 @@
    "text": "A chat request body over 64 MB is not sent and ends as request_too_large.",
    "impl": [
     {
-     "at": "server/src/chat.rs:686",
+     "at": "server/src/chat.rs:719",
      "has": "let streamed"
     },
     {
@@ -8657,7 +8657,7 @@
      "has": "async attach(files: File[]):"
     },
     {
-     "at": "server/src/chat.rs:145",
+     "at": "server/src/chat.rs:172",
      "has": "if files.iter().map(|f| f.size.max(0)"
     },
     {
@@ -8685,11 +8685,11 @@
    "text": "On 401 the key is dropped, requests stop (queued messages wait) and the person is asked for a new key.",
    "impl": [
     {
-     "at": "server/src/chat.rs:927",
+     "at": "server/src/chat.rs:960",
      "has": "reqwest:"
     },
     {
-     "at": "server/src/chat.rs:835",
+     "at": "server/src/chat.rs:868",
      "has": "if let (true, Some(row), Some((code, _, _))) ="
     }
    ],
@@ -8711,11 +8711,11 @@
    "text": "On 429 the server waits Retry-After (bounded) and retries exactly once.",
    "impl": [
     {
-     "at": "server/src/chat.rs:739",
+     "at": "server/src/chat.rs:720",
      "has": "Streamed:"
     },
     {
-     "at": "server/src/chat.rs:122",
+     "at": "server/src/chat.rs:149",
      "has": "fn retry_wait"
     }
    ],
@@ -8733,11 +8733,11 @@
    "text": "A 502/model_error is shown in the panel with a retry button that answers into the same message.",
    "impl": [
     {
-     "at": "server/src/chat.rs:885",
+     "at": "server/src/chat.rs:918",
      "has": "Streamed:"
     },
     {
-     "at": "server/src/chat.rs:224",
+     "at": "server/src/chat.rs:251",
      "has": "pub fn retry"
     },
     {
@@ -8760,7 +8760,7 @@
    "text": "The world does not retry a 502 itself.",
    "impl": [
     {
-     "at": "server/src/chat.rs:738",
+     "at": "server/src/chat.rs:771",
      "has": "let wait"
     }
    ],
@@ -8777,11 +8777,11 @@
    "text": "On 503 or no connection the request is retried on a 3-step ladder, then BlackShard's error text is shown (e.g. engine not installed).",
    "impl": [
     {
-     "at": "server/src/chat.rs:739",
+     "at": "server/src/chat.rs:720",
      "has": "Streamed:"
     },
     {
-     "at": "server/src/chat.rs:739",
+     "at": "server/src/chat.rs:720",
      "has": "Streamed:"
     }
    ],
@@ -8818,7 +8818,7 @@
    "text": "A stream broken midway keeps the received text with partial status.",
    "impl": [
     {
-     "at": "server/src/chat.rs:885",
+     "at": "server/src/chat.rs:918",
      "has": "Streamed:"
     }
    ],
@@ -8835,11 +8835,11 @@
    "text": "A step limit arrives as model_error and is told apart by step_limit in hook_job_end; its text is shown without retry.",
    "impl": [
     {
-     "at": "server/src/chat.rs:863",
+     "at": "server/src/chat.rs:896",
      "has": "async fn job_end"
     },
     {
-     "at": "server/src/chat.rs:885",
+     "at": "server/src/chat.rs:918",
      "has": "Streamed:"
     }
    ],
@@ -9832,7 +9832,7 @@
      "has": "pub async fn wait"
     },
     {
-     "at": "server/src/chat.rs:481",
+     "at": "server/src/chat.rs:508",
      "has": "if app.memory.wait(next.conversation_id)"
     }
    ],
@@ -12404,7 +12404,7 @@
      "has": "pub struct ChatDelta"
     },
     {
-     "at": "server/src/chat.rs:635",
+     "at": "server/src/chat.rs:639",
      "has": "ServerEvent:"
     },
     {
@@ -12647,7 +12647,7 @@
      "has": "ConversationOpen {"
     },
     {
-     "at": "server/src/chat.rs:595",
+     "at": "server/src/chat.rs:622",
      "has": "pub fn conversation_open"
     },
     {
@@ -14909,7 +14909,7 @@
    "text": "A new conversation's title is the first 60 characters of its first message.",
    "impl": [
     {
-     "at": "server/src/chat.rs:108",
+     "at": "server/src/chat.rs:135",
      "has": "pub fn title_of"
     },
     {
@@ -15338,7 +15338,7 @@
    "text": "Without hooks chat still works and its job closes bodiless.",
    "impl": [
     {
-     "at": "server/src/chat.rs:577",
+     "at": "server/src/chat.rs:604",
      "has": "pub(crate) fn check_hooks"
     }
    ],
@@ -15450,7 +15450,7 @@
    "text": "If our API job streams or ends without hook_job_start, hooks count as off for it, it runs bodiless and the reconnect warning shows.",
    "impl": [
     {
-     "at": "server/src/chat.rs:577",
+     "at": "server/src/chat.rs:604",
      "has": "pub(crate) fn check_hooks"
     },
     {
@@ -15471,7 +15471,7 @@
    "text": "If the request ends in an error, no reconnect warning is raised.",
    "impl": [
     {
-     "at": "server/src/chat.rs:885",
+     "at": "server/src/chat.rs:918",
      "has": "Streamed:"
     }
    ],
@@ -15625,7 +15625,7 @@
    "text": "Without hook_job_end, our API job closes when its HTTP request ends.",
    "impl": [
     {
-     "at": "server/src/chat.rs:792",
+     "at": "server/src/chat.rs:825",
      "has": "let _"
     },
     {
@@ -15717,7 +15717,7 @@
    "text": "If the disk is full or unwritable, new messages are refused, no holds happen and the panel shows an error.",
    "impl": [
     {
-     "at": "server/src/chat.rs:141",
+     "at": "server/src/chat.rs:168",
      "has": "let files"
     },
     {
@@ -15889,7 +15889,7 @@
    "text": "A metric for queue length.",
    "impl": [
     {
-     "at": "server/src/chat.rs:204",
+     "at": "server/src/chat.rs:231",
      "has": "self.metrics.queue("
     },
     {
@@ -15911,7 +15911,7 @@
    "text": "A metric for API errors.",
    "impl": [
     {
-     "at": "server/src/chat.rs:775",
+     "at": "server/src/chat.rs:808",
      "has": "self.metrics.api_error("
     },
     {
@@ -15953,7 +15953,7 @@
    "text": "A metric for tokens per person.",
    "impl": [
     {
-     "at": "server/src/chat.rs:549",
+     "at": "server/src/chat.rs:576",
      "has": ".tokens(&person,"
     },
     {
@@ -16505,11 +16505,11 @@
    "text": "'Send now' while walking closes the old job within 5 s, sends the new message, and the old tool never runs.",
    "impl": [
     {
-     "at": "server/src/chat.rs:130",
+     "at": "server/src/chat.rs:157",
      "has": "pub fn send"
     },
     {
-     "at": "server/src/chat.rs:279",
+     "at": "server/src/chat.rs:306",
      "has": "pub fn stop"
     }
    ],
@@ -17273,7 +17273,7 @@
      "has": "stop_wait_ms:"
     },
     {
-     "at": "server/src/chat.rs:317",
+     "at": "server/src/chat.rs:344",
      "has": "if running(&app) &&"
     }
    ],
@@ -17424,7 +17424,7 @@
    "text": "Only one chat answer at a time: while one of the person's conversations is answered, the others wait in line.",
    "impl": [
     {
-     "at": "server/src/chat.rs:353",
+     "at": "server/src/chat.rs:380",
      "has": "pub fn pump"
     }
    ],
@@ -17660,7 +17660,7 @@
      "has": "unavailable_retry_ms:"
     },
     {
-     "at": "server/src/chat.rs:741",
+     "at": "server/src/chat.rs:774",
      "has": "if *status =="
     }
    ],
@@ -17971,7 +17971,7 @@
      "has": "attachments_total_bytes:"
     },
     {
-     "at": "server/src/chat.rs:145",
+     "at": "server/src/chat.rs:172",
      "has": "if files.iter().map(|f| f.size.max(0)"
     }
    ],
@@ -18309,7 +18309,7 @@
      "has": "fn item_state"
     },
     {
-     "at": "server/src/chat.rs:108",
+     "at": "server/src/chat.rs:135",
      "has": "pub fn title_of"
     },
     {

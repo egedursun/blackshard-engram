@@ -1203,7 +1203,7 @@ impl App {
             (closed, self.pass_body(&db, world_id)?)
         };
         self.chats.closed(job_id);
-        if closed {
+        if closed && !self.chats.ended_while_answering(job_id, status) {
             self.body_job_ended(world_id, job_id, status);
         }
         if let Some(next) = next {
