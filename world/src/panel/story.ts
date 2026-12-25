@@ -196,6 +196,11 @@ const LIFE_LINES: Record<string, Name> = {
   planter: { tr: "Saksıları suladı", en: "Watered the planter" },
   nap: { tr: "Kestirdi", en: "Took a nap" },
   tv: { tr: "Televizyon izledi", en: "Watched TV" },
+  cigarette: { tr: "Terasta sigara içti", en: "Smoked a cigarette on the terrace" },
+  cigar: { tr: "Terasta puro içti", en: "Smoked a cigar on the terrace" },
+  tea: { tr: "Semaverden çay içti", en: "Had tea from the samovar" },
+  turkish_coffee: { tr: "Kumda Türk kahvesi pişirip içti", en: "Made Turkish coffee on hot sand" },
+  ice_cream: { tr: "Terasta dondurma yedi", en: "Had ice cream on the terrace" },
   robot_dock_out: { tr: "Yuvasından çıktı", en: "Left its bay" },
   robot_lift_up: { tr: "Asansörle yukarı çıktı", en: "Came up the lift" },
   robot_dock_in: { tr: "Yuvasına döndü", en: "Went back to its bay" },
@@ -247,6 +252,11 @@ const LIFE_NOW: Record<string, Name> = {
   planter: { tr: "Saksıları suluyor", en: "Watering the planter" },
   nap: { tr: "Kestiriyor", en: "Napping" },
   tv: { tr: "Televizyon izliyor", en: "Watching TV" },
+  cigarette: { tr: "Terasta sigara içiyor", en: "Smoking a cigarette on the terrace" },
+  cigar: { tr: "Terasta puro içiyor", en: "Smoking a cigar on the terrace" },
+  tea: { tr: "Semaverden çay içiyor", en: "Having tea from the samovar" },
+  turkish_coffee: { tr: "Kumda Türk kahvesi pişiriyor", en: "Making Turkish coffee on hot sand" },
+  ice_cream: { tr: "Terasta dondurma yiyor", en: "Having ice cream on the terrace" },
 };
 
 const OTHER: Line = { tr: ["Bir araç kullandı: {x}", "Bir araç kullandı"], en: ["Used a tool: {x}", "Used a tool"] };

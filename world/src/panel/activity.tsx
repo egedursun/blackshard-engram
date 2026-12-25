@@ -6,6 +6,7 @@ import {
   BookOpen,
   Bot,
   Brain,
+  Cigarette,
   CircleAlert,
   CircleCheck,
   Clock,
@@ -17,11 +18,13 @@ import {
   FileText,
   Film,
   Fish,
+  Flame,
   GlassWater,
   Globe,
   Hexagon,
   History,
   Hourglass,
+  IceCreamCone,
   Image,
   Images,
   Inbox,
@@ -141,6 +144,11 @@ const NAME_ICON: Record<string, LucideIcon> = {
   plants: Sprout,
   planter: Sprout,
   tv: Tv,
+  cigarette: Cigarette,
+  cigar: Flame,
+  tea: GlassWater,
+  turkish_coffee: Coffee,
+  ice_cream: IceCreamCone,
 };
 
 type Look = { badge: "success" | "cyan" | "destructive" | "warning" | "default"; icon: LucideIcon };
