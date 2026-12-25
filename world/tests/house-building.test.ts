@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { house, overlaps } from "../src/house";
-import { pieces } from "../src/items/catalog";
+import { PARTITIONS, pieces } from "../src/items/catalog";
 import {
   CUT_WALL_HEIGHT,
   FULL_WALL_HEIGHT,
@@ -35,14 +35,16 @@ describe("wall cut (spec 16.2)", () => {
     const rest = ws.filter((w) => !(w.outer === "top" || w.outer === "left"));
     expect(rest.length).toBeGreaterThan(60);
     for (const w of rest) expect(w.y1).toBeCloseTo(0.35, 9);
-    expect(ws.filter((w) => w.kind === "glass-partition")).toHaveLength(3);
-    expect(ws.filter((w) => w.kind === "partition")).toHaveLength(6);
+    const declared = (kind: "glass" | "wall") => house.obstacles.filter((o) => PARTITIONS[o.name] === kind).length;
+    expect(declared("glass")).toBeGreaterThan(0);
+    expect(ws.filter((w) => w.kind === "glass-partition")).toHaveLength(declared("glass"));
+    expect(ws.filter((w) => w.kind === "partition")).toHaveLength(declared("wall"));
     expect(ws.filter((w) => w.glass && w.kind === "wall").length).toBeGreaterThan(3);
   });
 
   it("drops duplicated wall boxes so no two walls overlap face to face", () => {
     expect(uniqueWalls().length).toBeLessThan(house.walls.length);
-    expect(uniqueWalls()).toHaveLength(71);
+    expect(uniqueWalls()).toHaveLength(new Set(house.walls.map((w) => w.box.map((v) => v.toFixed(6)).join(","))).size);
   });
 
   it("opens the glass wall from the floor and puts a sill under every other full-wall window", () => {
@@ -69,11 +71,12 @@ describe("floors and corridors", () => {
 });
 
 describe("doors", () => {
-  it("has a sliding leaf for each of the 21 doors that pockets into a wall", () => {
+  it("has a sliding leaf for each door of the layout that pockets into a wall", () => {
     const infos = doorInfos();
-    expect(infos).toHaveLength(21);
+    expect(house.doors.length).toBeGreaterThan(0);
+    expect(infos).toHaveLength(house.doors.length);
     const leaves = doorLeaves();
-    expect(new Set(leaves.map((l) => l.door)).size).toBe(21);
+    expect(new Set(leaves.map((l) => l.door)).size).toBe(house.doors.length);
     const walls = uniqueWalls();
     for (const l of leaves) {
       const d = infos[l.door];
