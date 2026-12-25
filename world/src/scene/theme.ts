@@ -259,6 +259,30 @@ export const SEASON_TONE: Record<"winter" | "spring" | "summer" | "autumn", { ti
   autumn: { tint: "#ffeed8", key: 1.0 },
 };
 
+export const SEASON_PLANTS = {
+  autumn: ["#c8702f", "#d9a03c", "#a8432f", "#bf8a35", "#9a5a2c", "#d48a3a"],
+  twig: "#8b8178",
+  bud: "#4f8f70",
+  dried: "#b07a52",
+  frost: "#cfe0f0",
+  shift: {
+    spring: { h: -0.05, s: 0.14, l: 0.09 },
+    summer: { h: 0.01, s: 0.04, l: -0.05 },
+    winter: { h: 0.07, s: -0.14, l: -0.07 },
+    autumnGreen: { h: -0.06, s: -0.12, l: -0.06 },
+    springBloom: { h: 0, s: 0.1, l: 0.04 },
+  },
+  autumnGreen: 0.28,
+  winterBare: 0.25,
+  winterFrost: 0.14,
+  summerBloom: 0.35,
+  autumnDried: 0.75,
+  winterBudFrost: 0.15,
+  groundDried: 0.55,
+  groundFrost: 0.55,
+  settle: 1e-4,
+};
+
 export const KEY_SWEEP = { swing: 0.35, lean: 0.2, low: 0.4 };
 
 export const DAYLIGHT_EASE = { rate: 2.5, settle: 1e-4 };

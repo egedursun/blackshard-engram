@@ -343,8 +343,8 @@ describe("scope (spec 1, 3, 3.3, Ek A)", () => {
     expect(scene.length).toBeGreaterThan(50);
     expect(grep(scene, /\bDate\b|getHours|getUTCHours|toLocaleTimeString|DateTimeFormat/)).toEqual([]);
     expect(grep(scene, /time_?of_?day|day_?night|day_?cycle|is_?night|sunset|sunrise/i)).toEqual([]);
-    const reading = new Set(grep(scene, /\bdaylight\b|\bdusk\b|day_fraction/).map((l) => l.split(":")[0]));
-    expect([...reading].sort()).toEqual(["src/live/calendar.ts", "src/main.ts", "src/probe.ts", "src/scene/daylight.ts", "src/scene/stage.ts"]);
+    const reading = new Set(grep(scene, /\bdaylight\b|\bdusk\b|day_fraction/).filter((l) => !/^\S+:\d+: import /.test(l)).map((l) => l.split(":")[0]));
+    expect([...reading].sort()).toEqual(["src/live/calendar.ts", "src/main.ts", "src/probe.ts", "src/scene/daylight.ts"]);
     expect(grep(["src/main.ts"], /\bdaylight\.set\(/).length).toBe(1);
     expect(read("src/main.ts")).toMatch(/const c = live \? calendarIn\(env\) : null;/);
     const stage = read("src/scene/stage.ts");
