@@ -75,15 +75,32 @@ pub fn robots_of(messages: &[&Waiting], reports: &[&Waiting], quiet: bool) -> Ro
 
 const STATUSES: [&str; 3] = ["done", "stopped", "error"];
 
+const OLD_FREE: [&str; 2] = [
+    "Bu robotları kendiliğinden uyandığında başlattın. Ona yazmak istersen cevabın olduğu gibi ona gider; istemezsen stay_silent çağır.",
+    "You started these robots when you woke up on your own. If you want to write to the person, your answer reaches them as it is; if you don't, call stay_silent.",
+];
+
+const OLD_QUIET: [&str; 2] = [
+    "Bu robotları kendiliğinden uyandığında başlattın. Şu an sessiz saatler: kişiye yazamazsın. İşin bitince stay_silent çağır.",
+    "You started these robots when you woke up on your own. These are quiet hours: you can't write to the person now. When you are done, call stay_silent.",
+];
+
 pub fn view_of(stored: Option<&str>, text: &str) -> RobotsView {
     if let Some(view) = stored.and_then(|s| serde_json::from_str::<RobotsView>(s).ok()) {
         return view;
     }
-    let notes: Vec<String> = [Code::ReportWriteFree, Code::ReportWriteQuiet]
+    let quiets: Vec<String> = [Lang::Tr, Lang::En]
         .into_iter()
-        .flat_map(|c| [say(c, Lang::Tr), say(c, Lang::En)])
+        .map(|l| say(Code::ReportWriteQuiet, l))
+        .chain(OLD_QUIET.map(String::from))
         .collect();
-    let quiet = [Lang::Tr, Lang::En].into_iter().any(|l| text.contains(&say(Code::ReportWriteQuiet, l)));
+    let notes: Vec<String> = [Lang::Tr, Lang::En]
+        .into_iter()
+        .map(|l| say(Code::ReportWriteFree, l))
+        .chain(OLD_FREE.map(String::from))
+        .chain(quiets.iter().cloned())
+        .collect();
+    let quiet = quiets.iter().any(|q| text.contains(q.as_str()));
     let mut items: Vec<RobotItemView> = Vec::new();
     for line in text.lines() {
         if let Some(head) = line.strip_prefix("### ") {
@@ -563,6 +580,11 @@ mod tests {
                 vec![("Deniz", Some("done"), "Deniz mavidir."), ("Dağ", Some("error"), "Bulamadım.")]
             );
         }
+        for (old, quiet) in OLD_FREE.iter().map(|o| (o, false)).chain(OLD_QUIET.iter().map(|o| (o, true))) {
+            let text = format!("### Deniz (done)\nDeniz mavidir.\n\n{old}");
+            let view = view_of(None, &text);
+            assert_eq!((view.quiet, view.items[0].text.as_str()), (quiet, "Deniz mavidir."), "{old}");
+        }
         let stored = serde_json::to_string(&robots_of(&[], &[&a], false)).unwrap();
         assert_eq!(view_of(Some(&stored), "ignored").items[0].text, "Deniz mavidir.");
     }
@@ -572,15 +594,12 @@ mod tests {
         let a = row("Deniz", "done", "Deniz mavidir.");
         let b = row("Dağ", "error", "Bulamadım.");
         let text = reports_text(&[&a, &b], Lang::En);
-        assert!(text.starts_with(
-            "(Your helpers have finished; this message carries their reports, not words from the person. Use them to continue: tell the person what came out of it, in your own words.)"
-        ));
+        assert!(text.starts_with("(Your helpers have finished; this message carries their reports, not words from the person.)\n\n### Deniz (done)"));
         assert!(text.ends_with("\n\n### Deniz (done)\nDeniz mavidir.\n\n### Dağ (error)\nBulamadım."));
-        assert!(reports_text(&[&a], Lang::Tr).starts_with(
-            "(Yardımcıların işini bitirdi; bu mesaj kişinin sözleri değil, onların raporlarını taşıyor. Bunları kullanarak devam et: çıkan sonucu kişiye kendi sözlerinle anlat.)\n\n### Deniz (done)"
-        ));
+        assert!(reports_text(&[&a], Lang::Tr)
+            .starts_with("(Yardımcıların işini bitirdi; bu mesaj kişinin sözleri değil, onların raporlarını taşıyor.)\n\n### Deniz (done)"));
         let told = messages_text(&[&row("Deniz", "running", "Yarısını buldum.")], Lang::En);
-        assert!(told.contains("(One of your helpers sent you a message while it works; this is not from the person. Take it into account and carry on. Its report still comes when it finishes.)"));
+        assert!(told.contains("(One of your helpers sent you a message while it works; this is not from the person. Its report still comes when it finishes.)"));
         assert!(told.ends_with("\n\n### Deniz\nYarısını buldum."));
     }
 

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { Actor } from "../src/anim/actor";
 import { IN_PLACE } from "../src/anim/ekb";
 import { move } from "../src/anim/kits";
+import { loadMoves } from "../src/anim/moves";
 import { copiesOf } from "../src/anim/spots";
 import { applyPose, idlePose, type Pose } from "../src/character/pose";
 import { buildRig } from "../src/character/rig";
@@ -108,4 +109,4 @@ function main(): void {
   document.title = "ready";
 }
 
-main();
+void loadMoves().then(main);
