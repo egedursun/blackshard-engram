@@ -18,7 +18,7 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "src/main.ts:326",
+     "at": "src/main.ts:342",
      "has": "if (live && world) {"
     },
     {
@@ -575,7 +575,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:326",
+     "at": "src/main.ts:342",
      "has": "if (live && world) {"
     },
     {
@@ -1849,7 +1849,7 @@
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
-     "at": "src/main.ts:326",
+     "at": "src/main.ts:342",
      "has": "if (live && world) {"
     }
    ],
@@ -2572,7 +2572,7 @@
    "text": "The number of corridor pastime items comes from the layout file.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:4173",
+     "at": "layout/ev-yerlesimi.json:4201",
      "has": "\"room\": \"koridor\","
     },
     {
@@ -2584,7 +2584,7 @@
     "server/src/tests/gates_body.rs::corridor_pastimes_take_every_copy_the_layout_file_has"
    ],
    "vitest": [
-    "tests/house-models.test.ts::places all 157 items and every obstacle that is not a wall partition"
+    "tests/house-models.test.ts::places all 158 items and every obstacle that is not a wall partition"
    ],
    "status": "OK"
   },
@@ -2890,7 +2890,7 @@
      "has": "export class Feed"
     },
     {
-     "at": "src/main.ts:389",
+     "at": "src/main.ts:409",
      "has": "const state"
     },
     {
@@ -2898,7 +2898,7 @@
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
-     "at": "src/main.ts:326",
+     "at": "src/main.ts:342",
      "has": "if (live && world) {"
     }
    ],
@@ -3534,7 +3534,7 @@
      "has": "pub fn docks"
     },
     {
-     "at": "layout/ev-yerlesimi.json:3081",
+     "at": "layout/ev-yerlesimi.json:3109",
      "has": "\"room\": \"robot\","
     }
    ],
@@ -3845,7 +3845,7 @@
      "has": "lights("
     },
     {
-     "at": "src/main.ts:328",
+     "at": "src/main.ts:344",
      "has": "board?.update(live.lights());"
     }
    ],
@@ -13155,7 +13155,7 @@
    "text": "The camera follows the character.",
    "impl": [
     {
-     "at": "src/main.ts:414",
+     "at": "src/main.ts:435",
      "has": "if (controls.follow) {"
     },
     {
@@ -13163,7 +13163,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:338",
+     "at": "src/main.ts:355",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -13228,7 +13228,7 @@
      "has": "export const FOLLOW_WIDTH"
     },
     {
-     "at": "src/main.ts:206",
+     "at": "src/main.ts:218",
      "has": "const houseView"
     }
    ],
@@ -13396,11 +13396,11 @@
    "text": "There is a model for every item kind and every decor name in the layout file.",
    "impl": [
     {
-     "at": "src/items/catalog.ts:17",
+     "at": "src/items/catalog.ts:18",
      "has": "export const ITEM_MODELS"
     },
     {
-     "at": "src/items/catalog.ts:18",
+     "at": "src/items/catalog.ts:19",
      "has": "export const DECOR_MODELS"
     }
    ],
@@ -13417,7 +13417,7 @@
    "text": "Item and decor models are built in code under src/items; there is no assets/models/ folder of model files.",
    "impl": [
     {
-     "at": "src/items/catalog.ts:17",
+     "at": "src/items/catalog.ts:18",
      "has": "export const ITEM_MODELS"
     }
    ],
@@ -13437,7 +13437,7 @@
    "text": "Each model's footprint is within 5 cm of its layout box.",
    "impl": [
     {
-     "at": "src/items/catalog.ts:40",
+     "at": "src/items/catalog.ts:41",
      "has": "export function itemPlacements"
     }
    ],
@@ -13454,7 +13454,7 @@
    "text": "A missing model fails the build.",
    "impl": [
     {
-     "at": "src/items/catalog.ts:28",
+     "at": "src/items/catalog.ts:29",
      "has": "export function itemSpec"
     },
     {
@@ -13486,7 +13486,7 @@
    "text": "Target is 60 fps on a mid-range laptop.",
    "impl": [
     {
-     "at": "src/main.ts:453",
+     "at": "src/main.ts:475",
      "has": "const hook"
     }
    ],
@@ -13520,11 +13520,11 @@
    "text": "With the OS 'reduce motion' setting on, teleport mode is used.",
    "impl": [
     {
-     "at": "src/main.ts:71",
+     "at": "src/main.ts:73",
      "has": "const media"
     },
     {
-     "at": "src/view.ts:75",
+     "at": "src/view.ts:76",
      "has": "reducedMotion:"
     },
     {
@@ -13536,7 +13536,7 @@
      "has": "export async function honourMotion"
     },
     {
-     "at": "src/main.ts:179",
+     "at": "src/main.ts:191",
      "has": "const motion"
     }
    ],
@@ -13576,7 +13576,7 @@
    "text": "Library holds the orb cabinet, orb bench, hologram pedestal and light table.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:1737",
+     "at": "layout/ev-yerlesimi.json:1765",
      "has": "\"room\": \"kutuphane\","
     }
    ],
@@ -13596,7 +13596,7 @@
    "text": "Review room holds the mail tube, microfilm reader, magnet board and editing desk.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:3389",
+     "at": "layout/ev-yerlesimi.json:3417",
      "has": "\"room\": \"inceleme\","
     }
    ],
@@ -13616,7 +13616,7 @@
    "text": "Command room holds the hacker station, plasma core, kanban board and timer switch panel.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:2185",
+     "at": "layout/ev-yerlesimi.json:2213",
      "has": "\"room\": \"komuta\","
     }
    ],
@@ -13636,7 +13636,7 @@
    "text": "Workshop holds the typewriter, whiteboard, drafting table, synthesizer and microphone.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:2633",
+     "at": "layout/ev-yerlesimi.json:2661",
      "has": "\"room\": \"atolye\","
     }
    ],
@@ -13657,7 +13657,7 @@
    "text": "Lab holds the scan cabin and the DNA helix.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:3949",
+     "at": "layout/ev-yerlesimi.json:3977",
      "has": "\"room\": \"lab\","
     }
    ],
@@ -13677,7 +13677,7 @@
    "text": "Meeting room holds the obsidian round table.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:3837",
+     "at": "layout/ev-yerlesimi.json:3865",
      "has": "\"room\": \"gorusme\","
     }
    ],
@@ -13721,7 +13721,7 @@
    "text": "Bedroom holds the bed, cryo pod, wine corner, wardrobe, mirror, aquarium, hanging chair, telescope, plus decor.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:1247",
+     "at": "layout/ev-yerlesimi.json:1275",
      "has": "\"room\": \"yatak\","
     }
    ],
@@ -13741,7 +13741,7 @@
    "text": "Bathroom holds the washbasin, shower, toilet, washing machine, plus decor.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:1485",
+     "at": "layout/ev-yerlesimi.json:1513",
      "has": "\"room\": \"banyo\","
     }
    ],
@@ -13761,7 +13761,7 @@
    "text": "Gym holds pull-up bar, weight bench with dumbbells, jump rope area, punch bag, treadmill; all fill movement and no pastime happens there.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:1597",
+     "at": "layout/ev-yerlesimi.json:1625",
      "has": "\"room\": \"spor\","
     },
     {
@@ -13786,11 +13786,11 @@
    "text": "Robot room holds the robot station, 10 docks, status board, capsule tubes and a maintenance bench.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:3081",
+     "at": "layout/ev-yerlesimi.json:3109",
      "has": "\"room\": \"robot\","
     },
     {
-     "at": "layout/ev-yerlesimi.json:5605",
+     "at": "layout/ev-yerlesimi.json:5633",
      "has": "\"name\": \"kapsul borulari\","
     }
    ],
@@ -13811,7 +13811,7 @@
    "text": "Corridors hold chess table, planet model, gallery, garden, water wall, showcases, sculpture, window seats, benches, consoles, planters.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:4173",
+     "at": "layout/ev-yerlesimi.json:4201",
      "has": "\"room\": \"koridor\","
     }
    ],
@@ -14277,7 +14277,7 @@
      "has": "update("
     },
     {
-     "at": "src/main.ts:331",
+     "at": "src/main.ts:348",
      "has": "building.update("
     }
    ],
@@ -14476,7 +14476,7 @@
    "text": "Items between the camera and the character turn translucent.",
    "impl": [
     {
-     "at": "src/main.ts:300",
+     "at": "src/main.ts:312",
      "has": "const live"
     },
     {
@@ -14484,7 +14484,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:333",
+     "at": "src/main.ts:350",
      "has": "if (lead) updateGhosts(lead.x, lead.y,"
     }
    ],
@@ -14509,7 +14509,7 @@
      "has": "fn active"
     },
     {
-     "at": "src/items/catalog.ts:40",
+     "at": "src/items/catalog.ts:41",
      "has": "export function itemPlacements"
     }
    ],
@@ -14517,7 +14517,7 @@
     "server/src/tests/body.rs::walk_mode_speed_and_copy_count_come_from_the_persons_settings"
    ],
    "vitest": [
-    "tests/house-models.test.ts::places all 157 items and every obstacle that is not a wall partition"
+    "tests/house-models.test.ts::places all 158 items and every obstacle that is not a wall partition"
    ],
    "status": "OK"
   },
@@ -16331,15 +16331,15 @@
      "has": "pub fn nearest"
     },
     {
-     "at": "layout/ev-yerlesimi.json:6524",
+     "at": "layout/ev-yerlesimi.json:6552",
      "has": "\"actor_radius\": 0.3,"
     },
     {
-     "at": "layout/ev-yerlesimi.json:4182",
+     "at": "layout/ev-yerlesimi.json:4210",
      "has": "22.08"
     },
     {
-     "at": "layout/ev-yerlesimi.json:1470",
+     "at": "layout/ev-yerlesimi.json:1498",
      "has": "25.5"
     },
     {
@@ -16867,7 +16867,7 @@
      "has": "export const CUT_WALL_HEIGHT"
     },
     {
-     "at": "layout/ev-yerlesimi.json:6526",
+     "at": "layout/ev-yerlesimi.json:6554",
      "has": "\"wall_cut_height\": 0.35,"
     }
    ],
@@ -17427,7 +17427,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:338",
+     "at": "src/main.ts:355",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -17818,7 +17818,7 @@
      "has": "pub fn quick"
     },
     {
-     "at": "src/main.ts:326",
+     "at": "src/main.ts:342",
      "has": "if (live && world) {"
     }
    ],
