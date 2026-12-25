@@ -373,9 +373,33 @@ function lowerFirst(text: string, lang: Lang): string {
   return text.charAt(0).toLocaleLowerCase(lang === "tr" ? "tr-TR" : "en-GB") + text.slice(1);
 }
 
-export function storyOf(r: Pick<ActivityRecord, "kind" | "name" | "input" | "actor"> & { status?: string }, lang: Lang): string {
+const BOOK_LINE: Record<Lang, { title: string; point: string }> = {
+  tr: { title: "{line}: “{t}”", point: "{line}: “{t}” · %{p}" },
+  en: { title: "{line}: “{t}”", point: "{line}: “{t}” · {p}%" },
+};
+
+export type BookShown = { title: string; point: number | null };
+
+function bookIn(text: string | null | undefined, lang: Lang): BookShown | null {
+  const v = parse(text ?? null);
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const b = (v as Record<string, unknown>).book;
+  if (!b || typeof b !== "object" || Array.isArray(b)) return null;
+  const o = b as Record<string, unknown>;
+  const title = lang === "en" && typeof o.title_en === "string" ? o.title_en : o.title;
+  if (typeof title !== "string" || !title.trim()) return null;
+  return { title: shorten(title), point: typeof o.point === "number" ? o.point : null };
+}
+
+export function bookOf(r: { input: string | null; result?: string | null }, lang: Lang): BookShown | null {
+  return bookIn(r.result, lang) ?? bookIn(r.input, lang);
+}
+
+export function storyOf(r: Pick<ActivityRecord, "kind" | "name" | "input" | "actor"> & { status?: string; result?: string | null }, lang: Lang): string {
   const isTool = r.kind === "tool" && !LIFE_LINES[r.name];
-  const line = isTool ? toolLine(r, lang) : lifeLine(r, lang);
+  const base = isTool ? toolLine(r, lang) : lifeLine(r, lang);
+  const book = isTool ? null : bookOf(r, lang);
+  const line = book ? (book.point === null ? BOOK_LINE[lang].title : BOOK_LINE[lang].point).replace("{line}", base).replace("{t}", book.title).replace("{p}", String(book.point)) : base;
   return r.actor === "robot" ? `${ROBOT[lang]} ${lowerFirst(line, lang)}` : line;
 }
 

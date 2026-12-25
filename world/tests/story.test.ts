@@ -32,6 +32,17 @@ describe("an activity record told as a sentence", () => {
     }
   });
 
+  it("names the book of a reading with the point it reached, in its own language", () => {
+    const book = { title: "Suç ve Ceza", title_en: "Crime and Punishment", author: "Fyodor Dostoyevski", genre: "klasikler" };
+    const done = { ...life("leisure", "read", { type: "read", book }), status: "done", result: JSON.stringify({ status: "done", affects: "none", book: { ...book, from: 20, point: 40 } }) };
+    expect(storyOf(done, "tr")).toBe("Kitap okudu: “Suç ve Ceza” · %40");
+    expect(storyOf(done, "en")).toBe("Read a book: “Crime and Punishment” · 40%");
+    const running = { ...life("leisure", "read", { type: "read", book: { title: "Benim Romanım" } }), status: "running", result: null };
+    expect(storyOf(running, "tr")).toBe("Kitap okuyor: “Benim Romanım”");
+    expect(storyOf(running, "en")).toBe("Reading a book: “Benim Romanım”");
+    expect(storyOf(life("leisure", "read"), "tr")).toBe("Kitap okudu");
+  });
+
   it("puts a robot as the subject", () => {
     expect(storyOf(tool("web_search", { query: "balon" }, "robot"), "en")).toBe("A robot searched the web for “balon”");
     expect(storyOf(tool("web_search", { query: "balon" }, "robot"), "tr")).toBe("Bir robot web'de aradı: “balon”");

@@ -8,6 +8,7 @@ pub const CRYO_IN: &str = "cryo_in";
 pub const CRYO_OUT: &str = "cryo_out";
 pub const EXERCISE: &str = "exercise";
 pub const NAP: &str = "nap";
+pub const READ: &str = "read";
 pub const SLEEP: &str = "sleep";
 pub const TV: &str = "tv";
 
@@ -432,6 +433,7 @@ pub struct Told {
     pub reason: Option<String>,
     pub variant: Option<String>,
     pub shown: Option<String>,
+    pub book: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -505,7 +507,9 @@ fn watched_lines(t: &Told, words: Option<LifeWords>) -> Option<Vec<(String, Stri
 }
 
 fn told_lines(t: &Told, words: Option<LifeWords>) -> Vec<(String, String)> {
-    watched_lines(t, words).unwrap_or_else(|| told_line(t, words).into_iter().collect())
+    watched_lines(t, words)
+        .or_else(|| read_lines(t, words))
+        .unwrap_or_else(|| told_line(t, words).into_iter().collect())
 }
 
 fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
@@ -531,6 +535,19 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
     let tr = fill(tt, p.past.0, p.noun.0, minutes, rt, pt);
     let en = fill(te, p.past.1, p.noun.1, minutes, re, pe);
     Some((capital_tr(&tr), capital(&en)))
+}
+
+fn read_lines(t: &Told, words: Option<LifeWords>) -> Option<Vec<(String, String)>> {
+    if t.kind != READ {
+        return None;
+    }
+    let r = t.book.as_deref().and_then(crate::books::Reading::parse)?;
+    let done = t.status == "done" && words.is_none();
+    let facts = crate::books::told_lines(&r, done);
+    if done && !facts.is_empty() {
+        return Some(facts);
+    }
+    Some(told_line(t, words).into_iter().chain(facts).collect())
 }
 
 pub fn told_since(all: &[Told]) -> Vec<Told> {
@@ -567,10 +584,14 @@ pub fn note_lines(facts: &NoteFacts, rules: &Rules) -> NoteLines {
         } else {
             LifeWords::Awaited
         };
-        push(told_line(t, Some(words)));
+        for pair in told_lines(t, Some(words)) {
+            push(Some(pair));
+        }
     }
     for t in &facts.leftovers {
-        push(told_line(t, Some(LifeWords::Leftover)));
+        for pair in told_lines(t, Some(LifeWords::Leftover)) {
+            push(Some(pair));
+        }
     }
     lines
 }
@@ -590,6 +611,7 @@ mod tests {
             reason: None,
             variant: Some(program.to_string()),
             shown,
+            book: None,
         }
     }
 
@@ -654,6 +676,69 @@ mod tests {
         assert_eq!(anim_of(TV, Some("okyanus_derinlikleri")), "tv");
     }
 
+    fn read(status: &str, from: Option<u8>, to: Option<u8>) -> Told {
+        let book = crate::books::known("Suç ve Ceza").unwrap();
+        Told {
+            book: Some(crate::books::Reading { book, from, to }.stored()),
+            ..told(READ, status, false, false, 120_000)
+        }
+    }
+
+    #[test]
+    fn a_reading_is_told_as_where_the_clone_is_in_the_book_and_a_cut_one_keeps_its_place() {
+        let since = |list: Vec<Told>| NoteFacts {
+            since: list,
+            ..NoteFacts::default()
+        };
+        let lines = note_lines(&since(vec![read("done", Some(0), Some(20)), read("done", Some(80), Some(100))]), &RULES);
+        assert_eq!(
+            lines.tr,
+            [
+                "Suç ve Ceza'yı okumaya başladım.",
+                "Suç ve Ceza'nın başlarındayım (yaklaşık %20).",
+                "Suç ve Ceza'yı bitirdim.",
+            ]
+        );
+        assert_eq!(
+            lines.en,
+            [
+                "I started reading Crime and Punishment.",
+                "I am near the beginning of Crime and Punishment (about 20%).",
+                "I finished Crime and Punishment.",
+            ]
+        );
+        let cut = note_lines(&since(vec![read("cut", Some(40), None)]), &RULES);
+        assert_eq!(cut.tr, ["Kitap okumak yarıda kaldı.", "Suç ve Ceza'nın ortalarına yaklaştım (yaklaşık %40)."]);
+        assert_eq!(
+            cut.en,
+            ["My reading was cut short.", "I am getting near the middle of Crime and Punishment (about 40%)."]
+        );
+        let job = note_lines(
+            &NoteFacts {
+                interrupted: Some(read("cut", Some(60), None)),
+                leftovers: vec![Told {
+                    reason: Some("closed".into()),
+                    ..read("cut", Some(0), None)
+                }],
+                ..NoteFacts::default()
+            },
+            &RULES,
+        );
+        assert_eq!(
+            job.tr,
+            [
+                "Bu iş gelince kitap okumak yarıda kaldı.",
+                "Suç ve Ceza'nın ortasını geçtim (yaklaşık %60).",
+                "Yarım kalan: kitap okumak (evren kapandı).",
+                "Suç ve Ceza'yı okumaya başladım.",
+            ]
+        );
+        let cancelled = note_lines(&since(vec![read("cancelled", None, None)]), &RULES);
+        assert_eq!(cancelled.tr, ["Sıradaki kitap okumak iptal oldu."]);
+        let plain = note_lines(&since(vec![told(READ, "done", false, false, 120_000)]), &RULES);
+        assert_eq!(plain.tr, ["Kitap okudum."]);
+    }
+
     fn told(kind: &str, status: &str, forced: bool, engine: bool, ran_ms: i64) -> Told {
         Told {
             kind: kind.into(),
@@ -664,6 +749,7 @@ mod tests {
             reason: None,
             variant: None,
             shown: None,
+            book: None,
         }
     }
 
