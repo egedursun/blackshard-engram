@@ -18,11 +18,11 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "src/main.ts:343",
+     "at": "src/main.ts:352",
      "has": "if (live && world) {"
     },
     {
-     "at": "src/live/state.ts:85",
+     "at": "src/live/state.ts:88",
      "has": "event("
     }
    ],
@@ -51,7 +51,7 @@
      "has": "fn start_forced"
     },
     {
-     "at": "src/live/state.ts:85",
+     "at": "src/live/state.ts:88",
      "has": "event("
     },
     {
@@ -575,11 +575,11 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:343",
+     "at": "src/main.ts:352",
      "has": "if (live && world) {"
     },
     {
-     "at": "src/live/state.ts:169",
+     "at": "src/live/state.ts:178",
      "has": "private rebuild(s: Snapshot): void {"
     }
    ],
@@ -1849,7 +1849,7 @@
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
-     "at": "src/main.ts:343",
+     "at": "src/main.ts:352",
      "has": "if (live && world) {"
     }
    ],
@@ -1882,7 +1882,7 @@
      "has": "fn tell_turn_end"
     },
     {
-     "at": "src/live/state.ts:85",
+     "at": "src/live/state.ts:88",
      "has": "event("
     }
    ],
@@ -2890,7 +2890,7 @@
      "has": "export class Feed"
     },
     {
-     "at": "src/main.ts:409",
+     "at": "src/main.ts:420",
      "has": "const state"
     },
     {
@@ -2898,7 +2898,7 @@
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
-     "at": "src/main.ts:343",
+     "at": "src/main.ts:352",
      "has": "if (live && world) {"
     }
    ],
@@ -3038,7 +3038,7 @@
      "has": "out.events.push("
     },
     {
-     "at": "src/live/state.ts:85",
+     "at": "src/live/state.ts:88",
      "has": "event("
     }
    ],
@@ -3155,7 +3155,7 @@
      "has": "pub(crate) fn life_job_came"
     },
     {
-     "at": "src/live/state.ts:85",
+     "at": "src/live/state.ts:88",
      "has": "event("
     }
    ],
@@ -3184,7 +3184,7 @@
      "has": "fn yield_copy"
     },
     {
-     "at": "src/live/state.ts:85",
+     "at": "src/live/state.ts:88",
      "has": "event("
     }
    ],
@@ -3212,7 +3212,7 @@
      "has": "app.body_talk("
     },
     {
-     "at": "src/live/state.ts:85",
+     "at": "src/live/state.ts:88",
      "has": "event("
     }
    ],
@@ -3261,7 +3261,7 @@
      "has": "if next == ERROR && hold {"
     },
     {
-     "at": "src/live/state.ts:85",
+     "at": "src/live/state.ts:88",
      "has": "event("
     }
    ],
@@ -3314,7 +3314,7 @@
      "has": "let anim"
     },
     {
-     "at": "src/live/state.ts:85",
+     "at": "src/live/state.ts:88",
      "has": "event("
     }
    ],
@@ -3841,11 +3841,11 @@
      "has": "export function boardLayer"
     },
     {
-     "at": "src/live/state.ts:136",
+     "at": "src/live/state.ts:139",
      "has": "lights("
     },
     {
-     "at": "src/main.ts:345",
+     "at": "src/main.ts:354",
      "has": "board?.update(live.lights());"
     }
    ],
@@ -9418,7 +9418,7 @@
      "has": "pub fn body_reach"
     },
     {
-     "at": "src/live/state.ts:85",
+     "at": "src/live/state.ts:88",
      "has": "event("
     }
    ],
@@ -12243,7 +12243,7 @@
      "has": "out.events.push("
     },
     {
-     "at": "src/live/state.ts:160",
+     "at": "src/live/state.ts:167",
      "has": "private item(s: ItemState): void {"
     },
     {
@@ -12328,7 +12328,7 @@
      "has": "private dockMove(dock: string, m:"
     },
     {
-     "at": "src/live/state.ts:136",
+     "at": "src/live/state.ts:139",
      "has": "lights("
     }
    ],
@@ -13155,7 +13155,7 @@
    "text": "The camera follows the character.",
    "impl": [
     {
-     "at": "src/main.ts:435",
+     "at": "src/main.ts:446",
      "has": "if (controls.follow) {"
     },
     {
@@ -13163,7 +13163,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:356",
+     "at": "src/main.ts:365",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -13228,7 +13228,7 @@
      "has": "export const FOLLOW_WIDTH"
     },
     {
-     "at": "src/main.ts:216",
+     "at": "src/main.ts:221",
      "has": "const houseView"
     }
    ],
@@ -13486,7 +13486,7 @@
    "text": "Target is 60 fps on a mid-range laptop.",
    "impl": [
     {
-     "at": "src/main.ts:474",
+     "at": "src/main.ts:486",
      "has": "const hook"
     }
    ],
@@ -13520,11 +13520,11 @@
    "text": "With the OS 'reduce motion' setting on, teleport mode is used.",
    "impl": [
     {
-     "at": "src/main.ts:74",
+     "at": "src/main.ts:76",
      "has": "const media"
     },
     {
-     "at": "src/view.ts:75",
+     "at": "src/view.ts:76",
      "has": "reducedMotion:"
     },
     {
@@ -13536,7 +13536,7 @@
      "has": "export async function honourMotion"
     },
     {
-     "at": "src/main.ts:189",
+     "at": "src/main.ts:194",
      "has": "const motion"
     }
    ],
@@ -14277,7 +14277,7 @@
      "has": "update("
     },
     {
-     "at": "src/main.ts:349",
+     "at": "src/main.ts:358",
      "has": "building.update("
     }
    ],
@@ -14476,7 +14476,7 @@
    "text": "Items between the camera and the character turn translucent.",
    "impl": [
     {
-     "at": "src/main.ts:317",
+     "at": "src/main.ts:322",
      "has": "const live"
     },
     {
@@ -14484,7 +14484,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:351",
+     "at": "src/main.ts:360",
      "has": "if (lead) updateGhosts(lead.x, lead.y,"
     }
    ],
@@ -16961,7 +16961,7 @@
      "has": "pub fn body_talk"
     },
     {
-     "at": "src/live/state.ts:85",
+     "at": "src/live/state.ts:88",
      "has": "event("
     }
    ],
@@ -16994,7 +16994,7 @@
      "has": "id: \"read\","
     },
     {
-     "at": "src/live/state.ts:85",
+     "at": "src/live/state.ts:88",
      "has": "event("
     }
    ],
@@ -17427,7 +17427,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:356",
+     "at": "src/main.ts:365",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -17818,7 +17818,7 @@
      "has": "pub fn quick"
     },
     {
-     "at": "src/main.ts:343",
+     "at": "src/main.ts:352",
      "has": "if (live && world) {"
     }
    ],
@@ -18431,7 +18431,7 @@
      "has": "export type ActorOptions"
     },
     {
-     "at": "src/anim/actor.ts:545",
+     "at": "src/anim/actor.ts:562",
      "has": "if (this.robot && f.eyes === undefined)"
     },
     {
@@ -18721,7 +18721,7 @@
      "has": "function lock"
     },
     {
-     "at": "src/anim/actor.ts:559",
+     "at": "src/anim/actor.ts:576",
      "has": "const lock"
     },
     {
@@ -18762,7 +18762,7 @@
      "has": "id: \"error\","
     },
     {
-     "at": "src/anim/actor.ts:558",
+     "at": "src/anim/actor.ts:575",
      "has": "const flash"
     }
    ],

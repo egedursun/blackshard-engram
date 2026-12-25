@@ -47,7 +47,7 @@ import { loadMoves, whenMoves } from "./anim/moves";
 import { Primer, assemble, drawnSoon, gpuWatch, heldProp, litCopies, propKinds, sliced } from "./scene/prime";
 
 import { probeOf, probing, type WorldProbe } from "./probe";
-import { passedBetween, sceneOf } from "./live/scene";
+import { itemsBetween, passedBetween, sceneOf } from "./live/scene";
 import { spot } from "./anim/spots";
 import { layoutFor, startBoot } from "./boot";
 import { wantsPanel } from "./panel/wants";
@@ -495,7 +495,8 @@ function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null,
       const passed = probedAt === null ? {} : passedBetween([...world.bodies].map(([name, b]) => [name, b.actor] as [string, typeof b.actor]), probedAt, now);
       const since = probedAt ?? now;
       probedAt = now;
-      hook.scene = sceneOf(live, cast, now, passed, since);
+      const between = probedAt === null ? {} : itemsBetween([...world.bodies].map(([name, b]) => [name, b.actor] as [string, typeof b.actor]), probedAt, now, live.takeTrail());
+      hook.scene = sceneOf(live, cast, now, passed, since, between);
       hook.fx = fxShown(world.lives.values());
       const rig = world.bodies.get(FEED.agent)?.rig;
       if (rig && "joints" in rig && rig.joints.head) {

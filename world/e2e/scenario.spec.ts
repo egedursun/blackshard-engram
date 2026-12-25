@@ -2,7 +2,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 import type { Gpu } from "../src/scene/prime";
 import { DETAIL_MIN } from "../src/ui/master-detail";
-import { Control, NOTIFY_SHIM, Recorder, clipped, copies, feed, info, lastSeq, near, of, played, setHidden, stands, type Info, type Log } from "./world";
+import { Control, NOTIFY_SHIM, Recorder, clipped, copies, feed, info, lastSeq, near, of, played, setHidden, shown, stands, type Info, type Log } from "./world";
 
 
 test.describe.configure({ mode: "serial" });
@@ -221,8 +221,8 @@ test("the 3D agent walks to the orb cabinet copy, then to the hacker station, pl
 test("the 3D item copies light up, show the lock while approval waits, and go dark after", () => {
   const samples = recorder.between(marks.chat, marks.chatEnd);
   const orb = copies("orb_cabinet");
-  expect(samples.some((s) => orb.some((id) => s.scene?.items[id]?.lit && s.scene.items[id].lock))).toBe(true);
-  expect(samples.some((s) => copies("hacker_station").some((id) => s.scene?.items[id]?.lock))).toBe(true);
+  expect(samples.some((s) => orb.some((id) => shown(s, id).some((x) => x.lit && x.lock)))).toBe(true);
+  expect(samples.some((s) => copies("hacker_station").some((id) => shown(s, id).some((x) => x.lock)))).toBe(true);
   const last = samples[samples.length - 1].scene!;
   expect(orb.every((id) => !last.items[id]?.lock)).toBe(true);
 });

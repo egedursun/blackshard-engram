@@ -537,6 +537,23 @@ export class Actor {
     return this.frameOf(segs[segs.length - 1], t);
   }
 
+  playedBetween(from: number, to: number): { move: string; t: number }[] {
+    const { segs } = this.segments(to);
+    const out: { move: string; t: number }[] = [];
+    for (let i = 1; i < segs.length; i++) {
+      const seg = segs[i].seg;
+      const next = i + 1 < segs.length ? segs[i + 1].seg.t0 : to;
+      if (seg.kind === "play") {
+        const end = Math.min(next, playEnd(seg.play) ?? Infinity, to);
+        if (end > from && seg.t0 < to && end > seg.t0) out.push({ move: seg.play.move.id, t: (Math.max(seg.t0, from) + end) / 2 });
+      } else if (seg.kind === "walk" || seg.kind === "turn") {
+        const end = Math.min(next, seg.t1, to);
+        if (end > from && seg.t0 < to && end > seg.t0) out.push({ move: "walk", t: (Math.max(seg.t0, from) + end) / 2 });
+      }
+    }
+    return out;
+  }
+
   at(t: number): ActorFrame {
     const { segs } = this.segments(t);
     const cur = segs[segs.length - 1];

@@ -132,8 +132,14 @@ export type Scene = {
   capsules: { color: "blue" | "green"; from: string; to: string }[];
   closed: boolean;
   passed?: Record<string, SceneActor[]>;
+  passedItems?: Record<string, { lit: boolean; lock: boolean }[]>;
 };
 export type Sample = { at: number; scene: Scene | null };
+
+export function shown(s: Sample, item: string): { lit: boolean; lock: boolean }[] {
+  const drawn = s.scene?.items[item];
+  return [...(s.scene?.passedItems?.[item] ?? []), ...(drawn ? [drawn] : [])];
+}
 
 export function played(s: Sample, actor: string): SceneActor[] {
   const drawn = s.scene?.actors[actor];
