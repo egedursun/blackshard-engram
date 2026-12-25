@@ -239,6 +239,28 @@ describe("one-pieces and sets", () => {
     expect(hex(cuffs[0])).not.toBe(hex(named(robe.root, "body.forearm", "forearm.L")[0]));
   });
 
+  it("hangs the bathrobe and the dress as one wrapped piece to below the knee, solid front and back", () => {
+    for (const body of BODIES)
+      for (const piece of ["bathrobe", "dress"]) {
+        const r = one(piece, body);
+        r.root.updateMatrixWorld(true);
+        const knee = new THREE.Box3().setFromObject(named(r.root, "body.knee", "shin.L")[0]);
+        const parts = named(r.root, "body.skirt").map((m) => new THREE.Box3().setFromObject(m));
+        const hem = parts.reduce((a, b) => a.union(b), new THREE.Box3());
+        expect(hem.min.y, `${body} ${piece}`).toBeLessThan(knee.min.y - 0.01);
+        for (const y of [hem.min.y + 0.004, (hem.min.y + knee.max.y) / 2, knee.max.y + 0.05])
+          for (const x of [-0.004, 0.004])
+            for (const z of [hem.min.z + 0.004, hem.max.z - 0.004]) {
+              const p = new THREE.Vector3(x, y, z);
+              expect(parts.some((b) => b.containsPoint(p)), `${body} ${piece} ${x} ${y.toFixed(3)} ${z.toFixed(3)}`).toBe(true);
+            }
+      }
+    const robe = one("bathrobe", "male");
+    const edges = named(robe.root, "body.skirt").filter((m) => size(m).x < 0.03 && size(m).z < 0.005);
+    expect(edges.length).toBeGreaterThanOrEqual(2);
+    expect(named(robe.root, "body.top.inner", "spine").length).toBeGreaterThan(0);
+  });
+
   it("trims the pyjamas with piping in a second tone", () => {
     const r = rigOf("male", { top: worn("pyjama_top", "navy"), outer: null, bottom: worn("pyjama_bottoms", "navy") });
     const navy = hex(named(r.root, "body.chest")[0]);
