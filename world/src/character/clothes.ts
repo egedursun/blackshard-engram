@@ -526,7 +526,13 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
       rim.position.set(inner, 0, 0);
       g.hem.add(rim);
       put(rim, span, K.band, d + 0.002, edge, -sx * (span / 2), K.band / 2, front + 0.001 - (d + 0.002) / 2, "body.skirt", 0.002, false);
-      g.inside.push(body, rim);
+      const B = K.backing;
+      const cover = new THREE.Group();
+      cover.position.set(inner, 0, 0);
+      leg.add(cover);
+      const bw = span + B.w / 2;
+      put(cover, bw, lowLen, B.d, c.main, -sx * (span - B.w / 2) / 2, y0 - lowLen / 2, back - B.d / 2 + B.sink, "body.skirt", 0.001);
+      g.inside.push(body, rim, cover);
     }
     drops.push(g);
   }
@@ -540,9 +546,6 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
     const fl = lowLen - K.notch;
     const y0 = T.y + T.h / 2 - split;
     fill.push(put(middle, 2 * gap + 0.004, fl, d, c.main, 0, y0 - fl / 2, front - d / 2, "body.skirt", 0.004));
-    const B = K.backing;
-    const bh = T.h - split;
-    fill.push(put(middle, 2 * gap + B.w, bh, B.d, c.main, 0, y0 - bh / 2, back - B.d / 2 + B.sink, "body.skirt", 0.002));
   }
   const knee = (j: THREE.Object3D) => new THREE.Vector3(0, T.y - T.h / 2, 0).applyEuler(j.rotation).add(j.position);
   const W = K.waist;
