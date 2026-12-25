@@ -59,7 +59,7 @@ export const MOP = {
   span: [0.28, 0.74],
   press: 0.05,
   bow: 0.22,
-  away: 0.45,
+  away: 0.16,
   crouch: 1.0,
   stoop: 0.85,
   shift: 0.3,
