@@ -2985,7 +2985,7 @@ mod tests {
         let row = (seat[1] + seat[3]) / 2.0;
         let behind = Point { x: seat[2] + 0.6, y: row };
         assert!(!sees_glass(behind, glass_of(behind)), "a spot behind the window seat looks into it");
-        for y in [15.5, 16.2, 17.1] {
+        for y in [16.8, 17.4, 18.2] {
             let p = Point { x: 0.9, y };
             assert!(sees_glass(p, glass_of(p)), "the salon glass wall alone never blocks the view at {p:?}");
         }
@@ -2996,6 +2996,13 @@ mod tests {
                 !clear_view(p, glass_of(p), std::iter::once(&tv)),
                 "a box against the glass blocks the view at {p:?}"
             );
+            if house().item("tv_1").is_some() {
+                assert!(!sees_glass(p, glass_of(p)), "the television blocks the view at {p:?}");
+                assert!(
+                    window_points().iter().all(|w| distance(*w, p) > 0.5),
+                    "no window spot looks into the television near {p:?}"
+                );
+            }
         }
         for w in window_points() {
             let g = glass_of(*w);
