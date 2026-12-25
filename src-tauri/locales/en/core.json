@@ -954,7 +954,8 @@
     "finished": "Your helpers finished ({count}).",
     "empty_message": "The message can't be empty.",
     "not_found": "No such helper was found.",
-    "still_running": "This helper is still working."
+    "still_running": "This helper is still working.",
+    "failed": "The helper stopped with an error: {error}"
   },
   "approvals": {
     "waiting": "Your digital clone is waiting for your permission to continue.",
@@ -1078,7 +1079,7 @@
     "memory": "There isn't enough memory to draw. Close other apps and try again.",
     "bad_request": "The drawing request isn't valid: {detail}",
     "not_installed": "Image generation isn't installed. You can turn it on in the Generation tab of the chat settings.",
-    "disabled": "Image generation is off. You can turn it on in the Generation tab of the chat settings."
+    "disabled": "Image generation is off. It is turned on in the Generation tab of the chat settings."
   },
   "music": {
     "app_dir_missing": "The app folder couldn't be found.",
@@ -1101,7 +1102,7 @@
     "memory": "There isn't enough memory to compose. Close other apps and try again.",
     "bad_request": "The song request isn't valid: {detail}",
     "not_installed": "Music generation isn't installed. You can turn it on in the Generation tab of the chat settings.",
-    "disabled": "Music generation is off. You can turn it on in the Generation tab of the chat settings."
+    "disabled": "Music generation is off. It is turned on in the Generation tab of the chat settings."
   },
   "drawings": {
     "draw_title": "Draw",
@@ -1187,8 +1188,8 @@
       "clinvar": "DNA ClinVar findings",
       "drugs": "DNA drug response",
       "lookup": "DNA variant lookup",
-      "no_results": "There is no analysed DNA file yet. Upload one on the DNA page and wait for its analysis to finish.",
-      "no_files": "No DNA file has been added yet. Upload one on the DNA page.",
+      "no_results": "There is no analysed DNA file yet. DNA files are added on the DNA page and can be read once their analysis finishes.",
+      "no_files": "No DNA file has been added yet. DNA files are added on the DNA page of the app.",
       "variant_required": "Give a variant: an rsID such as rs429358 or a GRCh37 position such as 19:45411941.",
       "variant_invalid": "That is not an rsID or a GRCh37 position (chromosome:position, chromosomes 1-22, X, Y or MT).",
       "unknown": "Unknown DNA tool.",
@@ -1309,11 +1310,11 @@
       "contact_incomplete": "Say who to write to, which Specters, what to write and the price you saw when inspecting.",
       "contact_ask": "Write to {name}'s Specters: {price} credits per reply",
       "contact_denied": "Your owner didn't allow this paid message; it wasn't sent.",
-      "contact_too_large": "These files don't fit in the message: {names}. A message with its files can be at most {rules.max_message_mb} MB; send larger things as links.",
+      "contact_too_large": "These files don't fit in the message: {names}. A message with its files can be at most {rules.max_message_mb} MB.",
       "contact_missing_files": "Some ids in files weren't found in this chat; call engram_contact only with ids of files, drawings, songs and artifacts from this chat.",
       "card_unknown": "This person has no such Specter, or it is no longer open to you; look again with engram_inspect.",
-      "contact_free": "You can't hand work on from this Specter because it is free: handing work on is paid from what the caller paid for this job. Do the work in your own workspace and tell the caller if needed.",
-      "contact_budget": "This send ({cost} credits: the price, traffic and what is held for the reply) goes over what is left for this job ({left} credits); it wasn't sent and nothing was charged. The budget is the owner's share of what the caller paid for this job. Do the work yourself or tell the caller.",
+      "contact_free": "You can't hand work on from this Specter because it is free: handing work on is paid from what the caller paid for this job.",
+      "contact_budget": "This send ({cost} credits: the price, traffic and what is held for the reply) goes over what is left for this job ({left} credits); it wasn't sent and nothing was charged. The budget is the owner's share of what the caller paid for this job.",
       "remote_chat": "{name} · {via}",
       "contact_conversation_missing": "This conversation wasn't found or doesn't belong to this key; nothing was sent and nothing was charged. You can write again without conversation or with new: true.",
       "contact_file_name": "Each file needs a name: the file name with its extension, such as report.pdf.",
@@ -1391,8 +1392,8 @@
         "nothing_to_deliver": "There is no accepted offer to deliver in this conversation.",
         "too_late": "This work's delivery deadline has passed; it can't be delivered, and the price goes back to the caller.",
         "not_delivered": "The delivery message reached the caller but the delivery couldn't be recorded: {reason}",
-        "not_here": "This offer didn't come in this conversation; you can answer only offers that came to this chat.",
-        "budget": "Accepting this offer ({cost} credits: the price and what is held for the reply's traffic) goes over what is left for this job ({left} credits); it wasn't accepted. The budget is the owner's share of what the caller paid for this job. Do the work yourself or tell the caller.",
+        "not_here": "This offer didn't come in this conversation; only offers that came to this chat can be answered here.",
+        "budget": "Accepting this offer ({cost} credits: the price and what is held for the reply's traffic) goes over what is left for this job ({left} credits); it wasn't accepted. The budget is the owner's share of what the caller paid for this job.",
         "denied": "Your owner didn't allow accepting this offer; it stays open.",
         "workspace_off": "The server didn't take the offer: none of the Specters in this conversation has its workspace on. Keep working per reply."
       }
@@ -1506,17 +1507,143 @@
       "person": "The note",
       "text": "The text"
     },
-    "anecdote_needs_teller": "An anecdote needs its teller, and the person you're talking with hasn't said who they are.",
+    "anecdote_needs_teller": "An anecdote is saved with its teller, and the person you're talking with hasn't said who they are.",
     "no_person": "No one has this person_id.",
     "person_needs_name": "Give person_id or name.",
-    "owner_edited": "The person corrected this record themselves; leave it as it is.",
+    "owner_edited": "The person corrected this record themselves, so it can't be changed here.",
     "no_piece": "No such piece exists.",
     "not_saved": "The record couldn't be saved.",
     "not_found": "There is no record {key} that you can see.",
-    "not_yours": "You lived this with someone else; you can only change what you lived with the person you're talking with.",
+    "not_yours": "You lived this with someone else; only what you lived with the person you're talking with can be changed here.",
     "experience_fixed": "Experiences are written from your conversations by themselves and can't be changed.",
     "piece_by_artifact": "Change this piece with the artifact tools.",
     "anonymous_specter": "You can't keep anything before you know who you're talking with.",
     "teller_required": "Choose who told it."
+  },
+  "clone": {
+    "commands": {
+      "chat": {
+        "too_many_attachments": "A message holds at most 10 files.",
+        "api_model_first": "No API model is chosen in the chat settings.",
+        "claude_missing_hint": "Claude Code isn't installed. It is installed under Connections in the chat settings.",
+        "codex_missing_hint": "Codex isn't installed. It is installed under Connections in the chat settings.",
+        "grok_missing_hint": "Grok Build isn't installed. It is installed under Connections in the chat settings.",
+        "memory_not_ready": "Memory isn't ready yet; it is ready once the infrastructure has been set up and started.",
+        "model_no_tools": "{model} doesn't support tool use, so memory can't be searched with it."
+      }
+    },
+    "fetch": {
+      "disk_full": "The disk is full.",
+      "no_space": "Not enough disk space: {needed} needed, {free} free."
+    },
+    "collective": {
+      "search": {
+        "needs_sync": "Searching Collective needs this profile's Cloud Sync to be started.",
+        "rate_limited": "The Collective search limit is reached ({rules.search_per_minute} searches and inspections a minute); it opens again in {seconds} seconds."
+      },
+      "certificate": "This computer doesn't trust the server's certificate.",
+      "unreachable": "Couldn't reach Collective.",
+      "insecure_url": "The Collective address doesn't start with https://, and unencrypted connections aren't allowed.",
+      "no_identity": "This profile's identity key is missing.",
+      "errors": {
+        "locked_minutes": "Too many wrong attempts; it opens again in {minutes} minutes.",
+        "locked_seconds": "Too many wrong attempts; it opens again in {seconds} seconds.",
+        "update_app": "This version of BlackShard is too old for Collective.",
+        "server_old": "The server is older than this version of BlackShard.",
+        "clock": "This computer's clock looks wrong.",
+        "token_expired": "The session ran out.",
+        "unknown_package": "This package isn't sold anymore.",
+        "withdrawal_not_waived": "Buying needs a confirmation that the right of withdrawal is waived.",
+        "credit_key_rotated": "This credit key was renewed; this profile still has the old key.",
+        "maintenance": "Collective is under maintenance.",
+        "license_expired": "The organization's Collective license has expired.",
+        "engram_limit_reached": "The organization's Collective license has reached its engram limit."
+      },
+      "talk": {
+        "price_changed": "The price changed.",
+        "queue_full": "This person's queue is full.",
+        "rate_limited": "Too many requests in a short time."
+      },
+      "rooms": {
+        "refused": {
+          "balance": "Not enough balance: {total} credits needed"
+        },
+        "empty": "Nobody is in the room yet."
+      },
+      "offers": {
+        "errors": {
+          "changed": "The offer's price or delivery time changed.",
+          "caller_old": "The caller's app doesn't support offers yet; no offer was made.",
+          "workspace_off": "The server didn't take the offer: none of the Specters in this conversation has its workspace on."
+        }
+      }
+    },
+    "agent": {
+      "search_starting": "Memory search is starting."
+    },
+    "post": {
+      "not_found": "There is no record {key} visible to you."
+    },
+    "memory": {
+      "birth_date_required": "A memory can't be saved until the date of birth is entered on the Account page."
+    },
+    "image": {
+      "not_installed": "Image generation isn't installed. It is turned on in the Generation tab of the chat settings.",
+      "memory": "There isn't enough memory to draw.",
+      "busy": "Another drawing is being made right now."
+    },
+    "music": {
+      "not_installed": "Music generation isn't installed. It is turned on in the Generation tab of the chat settings.",
+      "memory": "There isn't enough memory to compose.",
+      "busy": "Another song is being composed right now."
+    },
+    "perception": {
+      "not_installed": "Video and sound perception isn't installed. It is installed in the Media tab of the chat settings.",
+      "memory": "There isn't enough memory to look at this file."
+    },
+    "state": {
+      "model_missing": "The speech recognition model hasn't been downloaded yet. It is downloaded from the Overview page."
+    },
+    "model": {
+      "download_unverified": "The downloaded model file couldn't be verified."
+    },
+    "extract": {
+      "unreadable": "Couldn't read the file. It may be damaged, password-protected or saved in an unsupported version.",
+      "no_extension": "The kind of this file couldn't be recognised because it has no extension.",
+      "unsupported": ".{ext} files aren't supported. Supported files are documents, spreadsheets, presentations, emails, text and code."
+    },
+    "chat": {
+      "busy": "A reply is still coming in this chat.",
+      "turn_limit": "The search hit its limit of {limit} turns; the limit is set in the chat settings.",
+      "claude": {
+        "not_logged_in": "The Claude account isn't connected; sign-in with Claude Code is in the chat settings.",
+        "context_full": "The conversation filled its context window: a tool output or image was too large to fit. The context size is set under Chat settings → Research.",
+        "model_unavailable": "This model isn't available. ({detail})"
+      },
+      "codex": {
+        "not_logged_in": "The Codex account isn't connected, or its session has expired; sign-in with a ChatGPT account is in the chat settings.",
+        "model_unavailable": "The selected Codex model isn't available. ({detail})"
+      },
+      "grok": {
+        "not_logged_in": "The Grok Build account isn't connected, or its session has expired; sign-in is in the chat settings.",
+        "model_unavailable": "The selected Grok Build model isn't available. ({detail})",
+        "context_full": "The conversation filled its context window: a tool output or image was too large to fit."
+      },
+      "api": {
+        "key_rejected": "The API key was rejected. ({detail})",
+        "rate_limit": "The provider's rate limit was hit. ({detail})",
+        "model_not_found": "The selected model wasn't found. ({detail})",
+        "no_tools": "The selected model doesn't support tools, so memory can't be searched with it.",
+        "unreachable": "Couldn't reach the model server. ({detail})",
+        "runaway": "The model got stuck writing without stopping, so the reply was cut off.",
+        "response_cut": "The model's reply was cut off.",
+        "empty_reply": "The model returned an empty reply ({reason}).",
+        "retried": "{detail}\n\n(Retried {count} times.)",
+        "no_connection": "There's no API connection yet; connections are added under Connections in the chat settings."
+      }
+    },
+    "engrave": {
+      "search_unavailable": "The search engine isn't ready, so the tags couldn't be recalculated."
+    }
   }
 }

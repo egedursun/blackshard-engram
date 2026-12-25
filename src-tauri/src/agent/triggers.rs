@@ -588,7 +588,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
                     let when = |ms: i64| Local.timestamp_millis_opt(ms).single().map(|t| t.format("%Y-%m-%d %H:%M").to_string());
                     let list: Vec<Value> = all
                         .into_iter()
-                        .map(|r| json!({ "started": when(r.started_at), "finished": r.finished_at.and_then(when), "reason": r.reason, "status": r.status, "error": r.error, "event": r.event }))
+                        .map(|r| json!({ "started": when(r.started_at), "finished": r.finished_at.and_then(when), "reason": r.reason, "status": r.status, "error": r.error.as_deref().map(crate::i18n::for_clone), "event": r.event }))
                         .collect();
                     json!({ "trigger": summary(&t), "runs": list, "next_offset": next })
                 }),

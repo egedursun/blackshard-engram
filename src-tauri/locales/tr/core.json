@@ -954,7 +954,8 @@
     "finished": "Yardımcıların işini bitirdi ({count}).",
     "empty_message": "Mesaj boş olamaz.",
     "not_found": "Böyle bir yardımcı bulunamadı.",
-    "still_running": "Bu yardımcı hâlâ çalışıyor."
+    "still_running": "Bu yardımcı hâlâ çalışıyor.",
+    "failed": "Yardımcı bir hatayla durdu: {error}"
   },
   "approvals": {
     "waiting": "Dijital ikizin devam etmek için iznini bekliyor.",
@@ -1078,7 +1079,7 @@
     "memory": "Çizim için yeterli bellek yok. Diğer uygulamaları kapatıp yeniden dene.",
     "bad_request": "Çizim isteği geçersiz: {detail}",
     "not_installed": "Görsel üretimi kurulu değil. Sohbet ayarlarındaki Üretim sekmesinden açabilirsin.",
-    "disabled": "Görsel üretimi kapalı. Sohbet ayarlarındaki Üretim sekmesinden açabilirsin."
+    "disabled": "Görsel üretimi kapalı. Sohbet ayarlarındaki Üretim sekmesinden açılır."
   },
   "music": {
     "app_dir_missing": "Uygulama klasörü bulunamadı.",
@@ -1101,7 +1102,7 @@
     "memory": "Beste için yeterli bellek yok. Diğer uygulamaları kapatıp yeniden dene.",
     "bad_request": "Beste isteği geçersiz: {detail}",
     "not_installed": "Müzik üretimi kurulu değil. Sohbet ayarlarındaki Üretim sekmesinden açabilirsin.",
-    "disabled": "Müzik üretimi kapalı. Sohbet ayarlarındaki Üretim sekmesinden açabilirsin."
+    "disabled": "Müzik üretimi kapalı. Sohbet ayarlarındaki Üretim sekmesinden açılır."
   },
   "drawings": {
     "draw_title": "Çiz",
@@ -1187,8 +1188,8 @@
       "clinvar": "DNA ClinVar bulguları",
       "drugs": "DNA ilaç yanıtı",
       "lookup": "DNA varyant sorgusu",
-      "no_results": "Henüz incelenmiş bir DNA dosyası yok. DNA sayfasından bir dosya yükle ve incelemenin bitmesini bekle.",
-      "no_files": "Henüz DNA dosyası eklenmedi. DNA sayfasından bir dosya yükle.",
+      "no_results": "Henüz incelenmiş bir DNA dosyası yok. DNA dosyaları DNA sayfasından eklenir; incelemeleri bitince okunabilir.",
+      "no_files": "Henüz DNA dosyası eklenmedi. DNA dosyaları uygulamanın DNA sayfasından eklenir.",
       "variant_required": "Bir varyant ver: rs429358 gibi bir rsID ya da 19:45411941 gibi bir GRCh37 konumu.",
       "variant_invalid": "Bu bir rsID ya da GRCh37 konumu değil (kromozom:konum; 1-22, X, Y ya da MT).",
       "unknown": "Bilinmeyen DNA aracı.",
@@ -1309,11 +1310,11 @@
       "contact_incomplete": "Kime, hangi Specter'lara, ne yazacağını ve inceleme sonucunda gördüğün fiyatı belirt.",
       "contact_ask": "{name} adlı kişinin Specter'larına yazmak: cevap başına {price} kredi",
       "contact_denied": "Sahibin bu ücretli mesaja izin vermedi; gönderilmedi.",
-      "contact_too_large": "Bu dosyalar mesaja sığmadı: {names}. Mesaj ekleriyle en fazla {rules.max_message_mb} MB olabilir; büyük şeyleri bağlantı olarak gönder.",
+      "contact_too_large": "Bu dosyalar mesaja sığmadı: {names}. Mesaj ekleriyle en fazla {rules.max_message_mb} MB olabilir.",
       "contact_missing_files": "files içindeki kimliklerin bazıları bu sohbette bulunamadı; engram_contact'ı yalnızca bu sohbetteki dosya, çizim, şarkı ve artifact kimlikleriyle çağır.",
       "card_unknown": "Bu kişide bu Specter yok ya da artık sana açık değil; engram_inspect ile yeniden bak.",
-      "contact_free": "Bu Specter ücretsiz olduğu için iş devredemezsin: devretmenin bedeli, arayanın bu iş için ödediği tutardan karşılanır. İşi kendi çalışma alanında yap ve gerekiyorsa arayana bunu söyle.",
-      "contact_budget": "Bu gönderim ({cost} kredi: fiyat, trafik ve cevap için ayrılan tutar) bu iş için kalan bütçeyi ({left} kredi) aşıyor; gönderilmedi, ücret alınmadı. Bütçe, arayanın bu iş için ödediğinin sahibine kalan kısmıdır. İşi kendin yap ya da arayana söyle.",
+      "contact_free": "Bu Specter ücretsiz olduğu için iş devredemezsin: devretmenin bedeli, arayanın bu iş için ödediği tutardan karşılanır.",
+      "contact_budget": "Bu gönderim ({cost} kredi: fiyat, trafik ve cevap için ayrılan tutar) bu iş için kalan bütçeyi ({left} kredi) aşıyor; gönderilmedi, ücret alınmadı. Bütçe, arayanın bu iş için ödediğinin sahibine kalan kısmıdır.",
       "remote_chat": "{name} · {via}",
       "contact_conversation_missing": "Bu konuşma bulunamadı ya da bu anahtara ait değil; hiçbir şey gönderilmedi, ücret alınmadı. conversation vermeden ya da new: true ile yeniden yazabilirsin.",
       "contact_file_name": "Her dosyanın name alanı olmalı: uzantısıyla dosya adı, örneğin rapor.pdf.",
@@ -1391,8 +1392,8 @@
         "nothing_to_deliver": "Bu konuşmada teslim edilecek, kabul edilmiş bir teklif yok.",
         "too_late": "Bu işin teslim son tarihi geçti; teslim edilemez, fiyat arayana iade edilir.",
         "not_delivered": "Teslim mesajı arayana gitti ama teslim kaydedilemedi: {reason}",
-        "not_here": "Bu teklif bu konuşmada gelmedi; yalnızca bu sohbete gelen teklifleri yanıtlayabilirsin.",
-        "budget": "Bu teklifin kabulü ({cost} kredi: fiyat ve cevabın trafiği için ayrılan tutar) bu iş için kalan bütçeyi ({left} kredi) aşıyor; kabul edilmedi. Bütçe, arayanın bu iş için ödediğinin sahibine kalan kısmıdır. İşi kendin yap ya da arayana söyle.",
+        "not_here": "Bu teklif bu konuşmada gelmedi; burada yalnızca bu sohbete gelen teklifler yanıtlanabilir.",
+        "budget": "Bu teklifin kabulü ({cost} kredi: fiyat ve cevabın trafiği için ayrılan tutar) bu iş için kalan bütçeyi ({left} kredi) aşıyor; kabul edilmedi. Bütçe, arayanın bu iş için ödediğinin sahibine kalan kısmıdır.",
         "denied": "Sahibin bu teklifin kabulüne izin vermedi; teklif açık kaldı.",
         "workspace_off": "Sunucu teklifi almadı: bu konuşmadaki Specter'ların hiçbirinin çalışma alanı açık değil. Cevap başına çalışmaya devam et."
       }
@@ -1465,7 +1466,7 @@
       "legacy": "Aile, sonraki kuşaklar ve hatırasını yaşatmak isteyenler için. Hayatının ve kişiliğinin tamamını bilir: anılar, ilişkiler, sağlık, inanç ve DNA dahil hiçbir alanı kapalı değildir.",
       "bond": "Tanışmak, arkadaş ya da partner olmak isteyenler için. İş dışında neredeyse her şeyi bilir: aile, anılar, zevkler, değerler ve hassas konular; işten yalnızca bugünkü işini, eğitimini, başarılarını ve projelerini.",
       "expert": "İşveren, müşteri ve meslektaşlar için. İşini, kariyerini, çalışma biçimini, kişiliğini ve konuşma biçimini; teknoloji, yaratıcılık, zevkler ve yaşadığı yerleri bilir. Ailesi, sağlığı ve özel hayatı kapalıdır.",
-      "probe": "Araştırmacı ve anketörler için. Kimlik temeli, konuşma biçimi, meslek ve eğitim, gündelik hayat ve zevkler ile temel değerleri ve risk eşiklerini bilir. Hassas konular kapalıdır; yalnızca harcama alışkanlıkları açıktır."
+      "probe": "Araştırmacı ve anketörler için. Kim olduğunun ana hatlarını, konuşma biçimini, meslek ve eğitimini, gündelik hayatını ve zevklerini, temel değerlerini ve risk eşiklerini bilir. Hassas konular kapalıdır; yalnızca harcama alışkanlıkları açıktır."
     }
   },
   "mobile": {
@@ -1506,17 +1507,143 @@
       "person": "Not",
       "text": "Metin"
     },
-    "anecdote_needs_teller": "Bir anekdotun anlatanı bilinmeli; karşındaki kim olduğunu henüz söylemedi.",
+    "anecdote_needs_teller": "Anekdot, onu aktaran kişiyle kaydedilir; karşındaki kişi kim olduğunu henüz belirtmedi.",
     "no_person": "Bu person_id kimseye ait değil.",
     "person_needs_name": "person_id ya da name ver.",
-    "owner_edited": "Bu kaydı kişi kendisi düzeltti; olduğu gibi bırak.",
+    "owner_edited": "Bu kaydı kişi kendisi düzeltti; burada değiştirilemez.",
     "no_piece": "Böyle bir yazı yok.",
     "not_saved": "Kayıt yazılamadı.",
     "not_found": "Görebildiğin {key} diye bir kayıt yok.",
-    "not_yours": "Bunu başka biriyle yaşadın; yalnızca karşındakiyle yaşadıklarını değiştirebilirsin.",
+    "not_yours": "Bunu başka biriyle yaşadın; burada yalnızca karşındakiyle yaşadıkların değiştirilebilir.",
     "experience_fixed": "Yaşantılar konuşmalarından kendiliğinden yazılır ve değiştirilemez.",
     "piece_by_artifact": "Bu yazıyı artifact araçlarıyla değiştir.",
     "anonymous_specter": "Kiminle konuştuğunu bilmeden bir şey tutamazsın.",
     "teller_required": "Kimin anlattığını seç."
+  },
+  "clone": {
+    "commands": {
+      "chat": {
+        "too_many_attachments": "Bir mesaja en fazla 10 ek eklenebilir.",
+        "api_model_first": "Sohbet ayarlarında bir API modeli seçilmemiş.",
+        "claude_missing_hint": "Claude Code kurulu değil. Sohbet ayarlarındaki Bağlantılar bölümünden kurulur.",
+        "codex_missing_hint": "Codex kurulu değil. Sohbet ayarlarındaki Bağlantılar bölümünden kurulur.",
+        "grok_missing_hint": "Grok Build kurulu değil. Sohbet ayarlarındaki Bağlantılar bölümünden kurulur.",
+        "memory_not_ready": "Hafıza henüz hazır değil; altyapı kurulup başladığında hazır olur.",
+        "model_no_tools": "{model} araç kullanmayı desteklemiyor; bu modelle hafızada arama yapılamaz."
+      }
+    },
+    "fetch": {
+      "disk_full": "Disk doldu.",
+      "no_space": "Yeterli disk alanı yok: {needed} lazım, {free} boş."
+    },
+    "collective": {
+      "search": {
+        "needs_sync": "Collective'de arama, bu profilin Cloud Sync'i başlatıldığında açılır.",
+        "rate_limited": "Collective'de arama sınırına ulaşıldı (dakikada {rules.search_per_minute} arama ve inceleme); {seconds} saniye sonra yeniden açılır."
+      },
+      "certificate": "Bu bilgisayar sunucunun sertifikasına güvenmiyor.",
+      "unreachable": "Collective'e ulaşılamadı.",
+      "insecure_url": "Collective adresi https:// ile başlamıyor; şifresiz bağlantıya izin verilmez.",
+      "no_identity": "Bu profilin kimlik anahtarı bulunamadı.",
+      "errors": {
+        "locked_minutes": "Çok fazla yanlış giriş; {minutes} dakika sonra yeniden açılır.",
+        "locked_seconds": "Çok fazla yanlış giriş; {seconds} saniye sonra yeniden açılır.",
+        "update_app": "BlackShard'ın bu sürümü Collective için eski.",
+        "server_old": "Sunucu bu BlackShard sürümünden eski.",
+        "clock": "Bu bilgisayarın saati yanlış görünüyor.",
+        "token_expired": "Oturumun süresi doldu.",
+        "unknown_package": "Bu paket artık satılmıyor.",
+        "withdrawal_not_waived": "Satın alma, cayma hakkından vazgeçildiği onaylanınca yapılır.",
+        "credit_key_rotated": "Bu kredi anahtarı yenilendi; bu profilde hâlâ eski anahtar var.",
+        "maintenance": "Collective şu an bakımda.",
+        "license_expired": "Kurumun Collective lisansının süresi doldu.",
+        "engram_limit_reached": "Kurumun Collective lisansındaki engram sınırı doldu."
+      },
+      "talk": {
+        "price_changed": "Fiyat değişti.",
+        "queue_full": "Bu kişinin kuyruğu dolu.",
+        "rate_limited": "Kısa sürede çok fazla istek gönderildi."
+      },
+      "rooms": {
+        "refused": {
+          "balance": "Bakiye yetmiyor: {total} kredi lazım"
+        },
+        "empty": "Odada henüz kimse yok."
+      },
+      "offers": {
+        "errors": {
+          "changed": "Teklifin fiyatı ya da teslim süresi değişmiş.",
+          "caller_old": "Arayanın uygulaması henüz teklifleri desteklemiyor; teklif verilmedi.",
+          "workspace_off": "Sunucu teklifi almadı: bu konuşmadaki Specter'ların hiçbirinin çalışma alanı açık değil."
+        }
+      }
+    },
+    "agent": {
+      "search_starting": "Hafıza araması başlıyor."
+    },
+    "post": {
+      "not_found": "Görebildiğin {key} diye bir kayıt yok."
+    },
+    "memory": {
+      "birth_date_required": "Doğum tarihi Hesap sayfasına girilmeden anı kaydedilemez."
+    },
+    "image": {
+      "not_installed": "Görsel üretimi kurulu değil. Sohbet ayarlarındaki Üretim sekmesinden açılır.",
+      "memory": "Çizim için yeterli bellek yok.",
+      "busy": "Şu an başka bir çizim yapılıyor."
+    },
+    "music": {
+      "not_installed": "Müzik üretimi kurulu değil. Sohbet ayarlarındaki Üretim sekmesinden açılır.",
+      "memory": "Beste için yeterli bellek yok.",
+      "busy": "Şu an başka bir şarkı besteleniyor."
+    },
+    "perception": {
+      "not_installed": "Görüntü ve ses algısı kurulu değil. Sohbet ayarlarının Medya sekmesinden kurulur.",
+      "memory": "Bu dosyaya bakmak için yeterli bellek yok."
+    },
+    "state": {
+      "model_missing": "Ses tanıma modeli henüz indirilmedi. Genel sayfasından indirilir."
+    },
+    "model": {
+      "download_unverified": "İndirilen model dosyası doğrulanamadı."
+    },
+    "extract": {
+      "unreadable": "Dosya okunamadı. Bozuk, parolayla korunan ya da desteklenmeyen bir sürümde kaydedilmiş olabilir.",
+      "no_extension": "Dosyanın uzantısı olmadığı için türü anlaşılamadı.",
+      "unsupported": ".{ext} dosyaları desteklenmiyor. Desteklenenler belge, tablo, sunum, e-posta, metin ve kod dosyalarıdır."
+    },
+    "chat": {
+      "busy": "Bu sohbette yanıt sürüyor.",
+      "turn_limit": "Araştırma {limit} tur sınırına ulaştı; sınır sohbet ayarlarından belirlenir.",
+      "claude": {
+        "not_logged_in": "Claude hesabı bağlı değil; Claude Code ile giriş sohbet ayarlarından yapılır.",
+        "context_full": "Konuşma bağlam penceresini doldurdu: bir araç çıktısı ya da görsel sığmayacak kadar büyüktü. Bağlam boyutu Sohbet ayarları → Araştırma'dan belirlenir.",
+        "model_unavailable": "Model kullanılamıyor. ({detail})"
+      },
+      "codex": {
+        "not_logged_in": "Codex hesabı bağlı değil ya da oturumun süresi doldu; ChatGPT hesabıyla giriş sohbet ayarlarından yapılır.",
+        "model_unavailable": "Seçili Codex modeli kullanılamıyor. ({detail})"
+      },
+      "grok": {
+        "not_logged_in": "Grok Build hesabı bağlı değil ya da oturumun süresi doldu; giriş sohbet ayarlarından yapılır.",
+        "model_unavailable": "Seçili Grok Build modeli kullanılamıyor. ({detail})",
+        "context_full": "Konuşma bağlam penceresini doldurdu: bir araç çıktısı ya da görsel sığmayacak kadar büyüktü."
+      },
+      "api": {
+        "key_rejected": "API anahtarı reddedildi. ({detail})",
+        "rate_limit": "Sağlayıcının istek sınırına ulaşıldı. ({detail})",
+        "model_not_found": "Seçili model bulunamadı. ({detail})",
+        "no_tools": "Seçili model araç kullanmayı desteklemiyor; bu modelle hafızada arama yapılamaz.",
+        "unreachable": "Model sunucusuna ulaşılamadı. ({detail})",
+        "runaway": "Model kontrolden çıkıp durmadan yazmaya başladı; yanıt kesildi.",
+        "response_cut": "Model yanıtı yarıda kesildi.",
+        "empty_reply": "Model boş bir cevap döndürdü ({reason}).",
+        "retried": "{detail}\n\n({count} kez yeniden gönderildi.)",
+        "no_connection": "Henüz bir API bağlantısı yok; bağlantılar sohbet ayarlarındaki Bağlantılar bölümünden eklenir."
+      }
+    },
+    "engrave": {
+      "search_unavailable": "Arama motoru hazır olmadığı için etiketler yeniden hesaplanamadı."
+    }
   }
 }
