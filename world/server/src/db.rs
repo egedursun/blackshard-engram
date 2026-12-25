@@ -465,6 +465,8 @@ pub fn data_dir() -> PathBuf {
     }
 }
 
+pub const WAL_SYNCHRONOUS: &str = "NORMAL";
+
 pub fn open(path: &Path) -> Result<Connection, DbError> {
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
         private_dir(dir)?;
@@ -472,7 +474,9 @@ pub fn open(path: &Path) -> Result<Connection, DbError> {
     private_file(path)?;
     let conn = Connection::open(path)?;
     conn.busy_timeout(Duration::from_millis(RULES.db_busy_ms))?;
-    conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;")?;
+    conn.execute_batch(&format!(
+        "PRAGMA journal_mode = WAL; PRAGMA synchronous = {WAL_SYNCHRONOUS}; PRAGMA foreign_keys = ON;"
+    ))?;
     migrate(&conn, Some(path), MIGRATIONS)?;
     pack_messages(&conn)?;
     Ok(conn)

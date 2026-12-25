@@ -360,7 +360,12 @@ impl App {
                         let status = part.status.as_deref().unwrap_or("done");
                         let result = part.result.as_deref().unwrap_or("");
                         let since = self.engram_since(job, call_id);
-                        store::end_activity(&self.db(), &job.id, call_id, status, result)?;
+                        {
+                            let db = self.db();
+                            let db = db.unchecked_transaction()?;
+                            store::end_activity(&db, &job.id, call_id, status, result)?;
+                            db.commit()?;
+                        }
                         self.contact_ended(job, &part.name, status, result, since);
                         let images = crate::pictures::read(part.images.as_ref().or(args.get("images")));
                         crate::pictures::keep(&self.db(), &job.id, call_id, &images)?;
