@@ -177,6 +177,7 @@ async fn a_nap_is_woken_by_a_message_and_the_clone_hears_that_it_woke_and_how_lo
 async fn acceptance_8_a_message_during_a_shower_waits_for_the_shower_then_runs_its_first_tool_and_the_queue_is_dropped() {
     let mut sc = scene(lively(10, 10)).await;
     quiet(&sc).await;
+    sc.w.app.hold_life_clock();
     sc.w.app.set_need(sc.world, "hygiene", 20.0);
     trigger_asks(&sc, json!({ "activities": [{ "type": "shower" }, { "type": "coffee" }] })).await;
     sc.s.until("the shower", state("shower", "running")).await;
@@ -371,6 +372,7 @@ async fn acceptance_20_a_robot_calling_live_is_refused() {
 async fn acceptance_26_make_a_coffee_and_every_other_pastime_affects_nothing_and_is_logged() {
     let mut sc = scene(lively(1000, 1)).await;
     quiet(&sc).await;
+    sc.w.app.hold_life_clock();
     for need in ["hunger", "thirst", "sleep", "hygiene", "oral", "toilet", "movement"] {
         sc.w.app.set_need(sc.world, need, 60.0);
     }
@@ -1410,4 +1412,21 @@ async fn a_book_keeps_its_place_through_a_reloaded_world_the_note_tells_where_th
     assert!(later.contains("Suç ve Ceza'nın ortalarına yaklaştım (yaklaşık %40)."), "{later}");
     assert!(!later.contains("okumaya başladım"), "{later}");
     sc.fake.job_end(&fourth, "done", "").await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_held_life_clock_keeps_the_needs_still_however_long_the_test_runs_and_moves_them_only_by_the_time_it_is_advanced() {
+    let sc = scene(lively(1000, 1)).await;
+    quiet(&sc).await;
+    sc.w.app.hold_life_clock();
+    sc.w.app.set_need(sc.world, "thirst", 60.0);
+    let before = values(&sc);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(values(&sc), before, "real time does not move a held life clock");
+    let step = sc.w.app.rules.clock_gap_ms / 2;
+    let fall = step as f64 * 100.0 / (crate::rules::NEED_DECAY_MS[1].1 * sc.w.app.rules.life_pace_permille / 1000) as f64;
+    sc.w.app.advance_clock(step);
+    eventually("the advanced clock reaches life", || (before[1] - values(&sc)[1] - fall).abs() < 1e-9).await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!((before[1] - values(&sc)[1] - fall).abs() < 1e-9, "only the advanced time moves the needs");
 }

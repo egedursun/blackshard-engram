@@ -382,7 +382,9 @@ impl App {
             (settings, stored, drinks, shelf)
         };
         let ids = Arc::clone(&self.life_ids);
+        let held = self.held_life_clock();
         self.with_stage(world, |st, _| {
+            st.life.held = held;
             if !st.life.loaded {
                 st.life_load(world, ids, settings, stored, now_ms());
                 st.life_drinks(&drinks);
@@ -421,7 +423,9 @@ impl App {
                 }
             }
         }
+        let held = self.held_life_clock();
         self.with_stage(world, |st, out| {
+            st.life.held = held;
             st.life_tick(
                 &Tick {
                     now: now_ms(),
@@ -496,7 +500,7 @@ impl App {
             (crate::body::here::seen_in(&stages, world, now), loaded)
         };
         if !loaded {
-            seen.drunk = self.stored_drunk(world, now + self.clock_skew.load(Ordering::SeqCst));
+            seen.drunk = self.stored_drunk(world, self.held_life_clock().unwrap_or(now) + self.clock_skew.load(Ordering::SeqCst));
             seen.books = crate::books::load(&self.db(), world).unwrap_or_default();
         }
         crate::here::lines(&seen, &self.look_of(world), &self.calendar_of(world), &self.rules)
@@ -574,6 +578,18 @@ impl App {
 
     pub fn advance_clock(&self, ms: i64) {
         self.clock_skew.fetch_add(ms, Ordering::SeqCst);
+    }
+
+    pub fn hold_life_clock(&self) {
+        let at = now_ms();
+        *crate::app::lock(&self.life_clock_held) = Some(at);
+        for st in self.body.guard().values_mut() {
+            st.life.held = Some(at);
+        }
+    }
+
+    fn held_life_clock(&self) -> Option<i64> {
+        *crate::app::lock(&self.life_clock_held)
     }
 
     pub(crate) async fn caller(self: &Arc<Self>, connection_id: i64, meta: Option<&Value>) -> Result<JobRow, Code> {

@@ -505,6 +505,7 @@ async fn a_denied_or_cancelled_approval_turns_the_lock_off_and_clears_the_warnin
 async fn robots_working_never_touch_the_needs() {
     let sc = scene(paced(20)).await;
     patch(&sc, json!({ "leisure": false, "forced_below": 0 })).await;
+    sc.w.app.hold_life_clock();
     let (before, _) = sc.w.app.need_values(sc.world);
     let started = Instant::now();
     let from = sc.s.seen.len();
