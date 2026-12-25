@@ -1399,6 +1399,12 @@ impl Stage {
 
     fn new_act(&mut self, kind: Kind, variant: Option<&'static str>, minutes: Option<u64>, now: i64) -> Act {
         let spanned = life::span_ms(kind.name).and_then(|_| life::spanned_ms(kind.name, self.life.rng.below(usize::MAX)));
+        let id = self.life_id();
+        let variant = if kind.name == life::MUSIC {
+            life::music_pick(variant, id.wrapping_add(now))
+        } else {
+            variant
+        };
         let mut input = serde_json::json!({ "type": kind.name });
         if let Some(m) = minutes {
             input["minutes"] = serde_json::json!(m);
@@ -1409,13 +1415,13 @@ impl Stage {
             }
             self.tv_program(variant)
         } else {
-            if let (Some(v), Some(key)) = (variant, crate::choices::key(kind.name)) {
-                input[key] = serde_json::json!(v);
+            if let Some(v) = variant {
+                input[life::variant_key(kind.name)] = serde_json::json!(v);
             }
             variant
         };
         Act {
-            id: self.life_id(),
+            id,
             kind,
             variant,
             planned_ms: needs::paced(spanned.unwrap_or_else(|| life::planned_ms(kind.name, minutes, &self.rules)), &self.rules).round() as i64,
@@ -2242,6 +2248,73 @@ mod tests {
             ["drink", "toilet", "shower"],
             "the needs go lowest first, whatever pastime the engine slips in between"
         );
+    }
+
+    fn music_act(st: &Stage) -> Act {
+        st.life
+            .running
+            .iter()
+            .chain(st.life.queue.iter())
+            .find(|a| a.kind.name == life::MUSIC)
+            .cloned()
+            .unwrap()
+    }
+
+    #[test]
+    fn music_plays_the_track_named_one_from_the_genre_asked_or_one_the_world_picks_and_a_job_cuts_it_like_any_pastime() {
+        let kind = life::kind(life::MUSIC).unwrap();
+        let named = crate::music::of_genre("soul")[0];
+        for (asked, genre) in [(Some("jazz"), Some("jazz")), (Some(named.id.as_str()), Some("soul")), (None, None)] {
+            let mut st = stage(quiet());
+            st.life.settings.forced_below = 0;
+            let mut out = Out::default();
+            request(
+                &mut st,
+                "job-1",
+                Request {
+                    kind,
+                    variant: asked,
+                    minutes: None,
+                    book: None,
+                },
+                0,
+                &mut out,
+            );
+            let act = music_act(&st);
+            let track = crate::music::track(act.variant.unwrap()).unwrap();
+            if let Some(g) = genre {
+                assert_eq!(track.genre.as_deref(), Some(g));
+            }
+            if asked == Some(named.id.as_str()) {
+                assert_eq!(track.id, named.id);
+            }
+            let input: serde_json::Value = serde_json::from_str(&act.input).unwrap();
+            assert_eq!(input["track"], track.id.as_str());
+            assert_eq!(life::item_of(act.kind.name, act.variant), Some("music_player"));
+            let mut seen = states(&out.events);
+            seen.extend(states(&run(&mut st, 0, 40_000, 500, None)));
+            assert!(seen.iter().any(|(a, s)| a == life::MUSIC && *s == LifeStatus::Running), "{asked:?} {seen:?}");
+            assert!(!seen.iter().any(|(a, s)| a == life::MUSIC && *s == LifeStatus::Done), "{asked:?} {seen:?}");
+            let mut out = Out::default();
+            st.life_cut(40_000, None, Reason::Cut, &mut out);
+            let cut = out.events.iter().find_map(|e| match e {
+                ServerEvent::ActivityState(a) if a.activity == life::MUSIC => Some(a.clone()),
+                _ => None,
+            });
+            let cut = cut.unwrap();
+            assert_eq!(cut.status, LifeStatus::Cut);
+            assert_eq!(cut.variant.as_deref(), Some(track.id.as_str()));
+        }
+    }
+
+    #[test]
+    fn music_the_engine_starts_by_itself_still_plays_a_catalogue_track() {
+        let mut st = stage(quiet());
+        let kind = life::kind(life::MUSIC).unwrap();
+        for t in [1_000, 2_000, 3_000] {
+            let act = st.new_act(kind, None, None, t);
+            assert!(crate::music::track(act.variant.unwrap()).is_some());
+        }
     }
 
     #[test]

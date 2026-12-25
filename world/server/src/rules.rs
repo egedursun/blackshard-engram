@@ -1,6 +1,7 @@
 pub mod bar;
 pub mod books;
 pub mod calendar;
+pub mod music;
 pub mod snacks;
 pub mod tv;
 pub mod wardrobe;
