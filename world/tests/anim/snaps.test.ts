@@ -1,3 +1,4 @@
+import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { Actor, MIN_WALK } from "../../src/anim/actor";
 import { BAYS, dockedAt } from "../../src/anim/bays";
@@ -13,7 +14,7 @@ import { bodiesFor, itemsFor, runFor } from "./harness";
 import { pending } from "./pending";
 import { actorProblems, SNAP } from "./snap";
 import { rule } from "../rules";
-import { GAIT_IK, trapezoidSpeed } from "../../src/anim/gait";
+import { GAIT_IK, phaseMap, trapezoidSpeed } from "../../src/anim/gait";
 import { cutSeconds } from "../../src/anim/play";
 
 const pick = process.env.MOVES ? new Set(process.env.MOVES.split(",")) : null;
@@ -50,7 +51,7 @@ describe("walks on the human and the robot rig: straight, corners, turning back,
     }
 });
 
-export const TIMED = { speeds: [2, 2.5, 3], steps: [0.5, 0.6, 0.75, 0.9, 1], lengths: [0.6, 1, 1.2, 2, 3, 6], probe: 0.05, upTo: 12, step: 0.1, samples: 200 };
+export const TIMED = { speeds: [2, 2.4, 2.5, 3, 4], steps: [0.5, 0.6, 0.75, 0.9, 1], lengths: [0.6, 1, 1.2, 2, 3, 6], probe: 0.05, upTo: 12, step: 0.1, samples: 200 };
 
 export function strideSeconds(metres: number, speed: number): number {
   if (metres <= 1e-6) return 0;
@@ -69,6 +70,8 @@ const steps = TIMED.steps.flatMap((m) => [
   { name: `step ${m} m ahead`, path: [{ x: 22, y: 16 }, { x: 22, y: 16 + m }], heading: 0 },
   { name: `step ${m} m aside`, path: [{ x: 22, y: 16 }, { x: 22 + m * 0.928, y: 16 + m * 0.371 }], heading: 0 },
 ]);
+
+const lengths = TIMED.lengths.map((m) => ({ name: `straight ${m} m`, path: [{ x: 22, y: 16 }, { x: 22, y: 16 + m }], heading: 0 }));
 
 function walksOn(robot: boolean, w: { path: { x: number; y: number }[]; heading: number }, seconds: number): string[] {
   const actor = new Actor({ robot, start: { x: w.path[0].x, y: w.path[0].y, heading: w.heading } });
@@ -111,10 +114,19 @@ describe("the walk profile the server times every walk with is the client's trap
   });
 });
 
+function squeezed(robot: boolean, w: (typeof WALKS)[number], v: number): string[] {
+  const cut = cutSeconds(move("think"));
+  const seconds = cut + serverSeconds(w.path, w.heading, v);
+  const actor = new Actor({ robot, start: { x: w.path[0].x, y: w.path[0].y, heading: w.heading } });
+  actor.push({ type: "animation_start", start: 0.3, animation: "think", item: null });
+  actor.push({ type: "actor_move", start: 0.6, duration: seconds, path: w.path });
+  return actorProblems(actor, 0.6 + seconds + 1);
+}
+
 describe("walks timed as the server times them, on the human and the robot rig", () => {
   for (const v of TIMED.speeds)
     for (const robot of [false, true])
-      for (const w of [...WALKS, ...steps]) {
+      for (const w of [...WALKS, ...steps, ...lengths]) {
         it(`${robot ? "robot" : "agent"} walk ${w.name} at ${v} m/s has no snaps or sliding feet, walking on or stopped into a pose`, () => {
           expect(walksOn(robot, w, serverSeconds(w.path, w.heading, v))).toEqual([]);
         });
@@ -123,31 +135,56 @@ describe("walks timed as the server times them, on the human and the robot rig",
     for (const robot of [false, true])
       for (const w of WALKS)
         it(`${robot ? "robot" : "agent"} walk ${w.name} squeezed behind a cut think at ${v} m/s has no snaps or sliding feet`, () => {
-          const cut = cutSeconds(move("think"));
-          const seconds = cut + serverSeconds(w.path, w.heading, v);
-          const actor = new Actor({ robot, start: { x: w.path[0].x, y: w.path[0].y, heading: w.heading } });
-          actor.push({ type: "animation_start", start: 0.3, animation: "think", item: null });
-          actor.push({ type: "actor_move", start: 0.6, duration: seconds, path: w.path });
-          expect(actorProblems(actor, 0.6 + seconds + 1)).toEqual([]);
+          expect(squeezed(robot, w, v)).toEqual([]);
         });
 });
 
 describe("walks at the fastest walk setting, timed as the server times them, on the human and the robot rig", () => {
   const speed = rule("walk_speed_max_mms") / 1000;
   for (const robot of [false, true])
-    for (const w of steps)
+    for (const w of [...WALKS, ...steps, ...lengths])
       it(`${robot ? "robot" : "agent"} walk ${w.name} at ${speed} m/s has no snaps or sliding feet, walking on or stopped into a pose`, () => {
         expect(walksOn(robot, w, serverSeconds(w.path, w.heading, speed))).toEqual([]);
       });
-  const walks = [...WALKS, ...TIMED.lengths.map((m) => ({ name: `straight ${m} m`, path: [{ x: 22, y: 16 }, { x: 22, y: 16 + m }], heading: 0 }))];
   for (const robot of [false, true])
-    for (const w of walks)
-      it(`${robot ? "robot" : "agent"} walk ${w.name} at ${speed} m/s keeps the per-frame root limit`, () => {
-        const seconds = serverSeconds(w.path, w.heading, speed);
-        const actor = new Actor({ robot, start: { x: w.path[0].x, y: w.path[0].y, heading: w.heading } });
-        actor.push({ type: "actor_move", start: 0.3, duration: seconds, path: w.path });
-        expect(actorProblems(actor, 0.3 + seconds + 1).filter((p) => p.startsWith("root"))).toEqual([]);
+    for (const w of WALKS)
+      it(`${robot ? "robot" : "agent"} walk ${w.name} squeezed behind a cut think at ${speed} m/s has no snaps or sliding feet`, () => {
+        expect(squeezed(robot, w, speed)).toEqual([]);
       });
+});
+
+export const RUN = { length: 10, samples: 60, flex: 0.6, swing: 0.7, stride: 1.3 };
+
+function cruise(speed: number): { flex: number; swing: number; stride: number } {
+  const seconds = strideSeconds(RUN.length, speed);
+  const path = [{ x: 22, y: 6 }, { x: 22, y: 6 + RUN.length }];
+  const actor = new Actor({ start: { x: path[0].x, y: path[0].y, heading: 0 } });
+  actor.push({ type: "actor_move", start: 0, duration: seconds, path });
+  const profile = trapezoidSpeed(seconds, RUN.length);
+  const map = phaseMap(RUN.length, 0, profile);
+  const mid = RUN.length / 2;
+  const cadence = ((map.phi(mid + 0.05) - map.phi(mid - 0.05)) / 0.1) * profile.at(mid);
+  let flex = 0;
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (let i = 0; i < RUN.samples; i++) {
+    const f = actor.at(seconds / 2 + i / (RUN.samples * cadence));
+    flex += -f.pose.joints["forearm.L"][0] / RUN.samples;
+    const z = new THREE.Vector3().setFromMatrixPosition(f.skeleton["hand.L"]).z;
+    lo = Math.min(lo, z);
+    hi = Math.max(hi, z);
+  }
+  return { flex, swing: hi - lo, stride: profile.at(mid) / cadence };
+}
+
+describe("the gait at walking and at running speed", () => {
+  it("carries the arms bent with a shorter hand swing and takes longer strides at the fastest walk setting than at the default walk", () => {
+    const walk = cruise(WALK);
+    const run = cruise(rule("walk_speed_max_mms") / 1000);
+    expect(run.flex - walk.flex).toBeGreaterThan(RUN.flex);
+    expect(run.swing).toBeLessThan(walk.swing * RUN.swing);
+    expect(run.stride).toBeGreaterThan(walk.stride * RUN.stride);
+  });
 });
 
 export const REPLAN = {

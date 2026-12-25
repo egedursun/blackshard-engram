@@ -3,7 +3,7 @@ import { forwardOf, rightOf, type Point } from "../../layout";
 import { blend, clonePose, frame, toWorld, type Foot, type Frame, type Hand, type Held, type Mark } from "../frame";
 import { angleLerp, makePath, sample, type Path } from "../path";
 import { smooth } from "../sequence";
-import { phaseMap, trackGait, type Carry, type PhaseMap, type Speed, type Track } from "../gait";
+import { phaseMap, runArms, trackGait, type Carry, type PhaseMap, type Speed, type Track } from "../gait";
 import { calmBody, leanBody, nudge, plantedFeet, seatBody, seatFeet, seatHips, walkBody } from "../stance";
 import { DIM } from "../../character/rig";
 import { VIEW_HEADING } from "../../scene/camera";
@@ -223,6 +223,7 @@ export function walkTrack(track: Track, distance: number, t: number, map: PhaseM
   const r = d + (track.carry?.reach ?? 0);
   const amount = Number.isFinite(track.length) ? Math.min(1, r / 0.35, (track.length - d) / 0.35 + 0.15) : Math.min(1, r / 0.35);
   const f = frame(root.x, root.y, root.heading, walkBody((g.phase + 0.25) * STRIDE, Math.max(0, amount), t));
+  runArms(f.body, g.phase, g.run * Math.max(0, amount));
   f.feet = g.feet;
   f.planted = true;
   f.body.hips = [f.body.hips[0], g.hips, f.body.hips[2]];
