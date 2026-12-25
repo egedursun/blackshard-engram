@@ -23,7 +23,7 @@ export const FIT = {
   face: 0.16,
   rounds: 3,
   mouth: [0, 0.07, 0.12] as [number, number, number],
-  hold: { turn: 0.9, steps: 12, refine: 5, lean: 0.004, short: 0.004, slide: 0.03, tries: 4, cost: 0.15 },
+  hold: { allow: 0.004, turn: 0.9, steps: 12, refine: 5, lean: 0.004, short: 0.004, slide: 0.03, tries: 4, cost: 0.15 },
   leg: { rounds: 2, turn: 0.4, steps: 8, refine: 4, lean: 0.004, slack: 0.004 },
 };
 
@@ -105,6 +105,7 @@ function torso(P: Proportions): Record<string, Shape> {
 
 function arm(P: Proportions, side: Side): Record<string, Shape> {
   const sx = side === "L" ? 1 : -1;
+  const az = (part: Ahead) => P.ahead?.[part] ?? 0;
   const out = (part: Outward) => sx * (P.out?.[part] ?? 0);
   return {
     shoulder: {
@@ -114,7 +115,7 @@ function arm(P: Proportions, side: Side): Record<string, Shape> {
     },
     upperArm: {
       bone: `upperArm.${side}`,
-      c: [out("upperArm"), -DIM.upperArm / 2, 0],
+      c: [out("upperArm"), -DIM.upperArm / 2, az("upperArm")],
       h: [P.upperArm.w / 2, (DIM.upperArm - 0.03) / 2, P.upperArm.d / 2],
     },
     elbow: {
@@ -124,12 +125,12 @@ function arm(P: Proportions, side: Side): Record<string, Shape> {
     },
     forearm: {
       bone: `forearm.${side}`,
-      c: [out("forearm"), -P.forearm.len / 2 - 0.01, 0],
+      c: [out("forearm"), -P.forearm.len / 2 - 0.01, az("forearm")],
       h: [P.forearm.w / 2, (P.forearm.len - 0.04) / 2, P.forearm.d / 2],
     },
     cuff: {
       bone: `forearm.${side}`,
-      c: [out("forearm"), -P.cuff.y, 0],
+      c: [out("forearm"), -P.cuff.y, az("forearm")],
       h: [(P.forearm.w + 0.01) / 2, P.cuff.h / 2, (P.forearm.d + 0.01) / 2],
     },
     hand: {
@@ -166,6 +167,8 @@ const LEG_AGAINST: Record<string, string[]> = {
 const OTHER: Record<Side, Side> = { L: "R", R: "L" };
 
 const MATES = new Set(["hand", "thumb"]);
+
+const OLD = new Set(["upperArm", "elbow", "forearm", "cuff", "hand", "thumb"]);
 
 const fits = new Map<string, Fit | null>();
 
@@ -293,10 +296,12 @@ function needs(
 ): Need[] {
   const out: Need[] = [];
   for (const part of fit.parts[side]) {
+    if (!OLD.has(part.name)) continue;
     const mine = boxOf(sk, part.now);
     const then = boxOf(base, part.was);
     let best: Need | null = null;
     for (const s of part.against) {
+      if (s.bone === "head" || s.bone === "neck") continue;
       const was = apart(then, boxOf(base, s.was));
       const w =
         held && part.bone === `hand.${side}` && was.sep > FIT.touch
@@ -305,10 +310,9 @@ function needs(
       if (w <= 0) continue;
       const now = apart(mine, boxOf(sk, s.now));
       const want =
-        Math.max(
-          was.sep - now.sep,
-          part.name === "hand" && was.sep <= FIT.touch ? -Infinity : 0,
-        ) * w;
+        part.name === "hand" && was.sep <= FIT.touch
+          ? (was.sep - now.sep) * w
+          : Math.max(0, Math.max(0, -now.sep) - Math.max(0, -was.sep) - FIT.hold.allow);
       if (Math.abs(want) <= FIT.still) continue;
       if (!best || Math.abs(want) > best.v.length())
         best = {
@@ -368,13 +372,11 @@ function armExcess(sk: Skeleton, base: Skeleton, fit: Fit, side: Side): { sum: n
     const then = boxOf(base, part.was);
     for (const s of [...part.against, ...part.mates]) {
       const was = apart(then, boxOf(base, s.was)).sep;
-      const w = fade(was);
-      if (w <= 0) continue;
+      if (was > FIT.reach) continue;
       const now = apart(mine, boxOf(sk, s.now));
-      const rest = MATES.has(part.name) && was <= FIT.touch;
-      const e = (rest ? was - now.sep : Math.max(0, was - now.sep)) * w;
+      const e = Math.max(0, Math.max(0, -now.sep) - Math.max(0, -was) - FIT.hold.allow);
       if (!e) continue;
-      sum += Math.abs(e);
+      sum += e;
       push.addScaledVector(now.n, e);
     }
   }

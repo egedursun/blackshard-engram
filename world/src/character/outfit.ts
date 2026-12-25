@@ -39,13 +39,15 @@ export type Proportions = {
   fit?: { back: number; narrow: number };
 };
 
-export type Ahead = "chest" | "waist" | "hips" | "thigh" | "knee" | "shin";
+export type Ahead = "chest" | "waist" | "hips" | "upperArm" | "forearm" | "thigh" | "knee" | "shin";
 
-export const BUILD_AHEAD: Record<Ahead, number> = { chest: 0, waist: -1, hips: 0, thigh: -1, knee: 1, shin: 1 };
+export const BUILD_AHEAD: Record<Ahead, number> = { chest: 0, waist: -1, hips: 0, upperArm: 1, forearm: 1, thigh: -1, knee: 1, shin: 1 };
 
 export type Outward = "shoulder" | "upperArm" | "elbow" | "forearm" | "thigh" | "knee" | "shin";
 
 export const OUTWARD: Outward[] = ["shoulder", "upperArm", "elbow", "forearm", "thigh", "knee", "shin"];
+
+export const BUILD_OUT: Partial<Record<Outward, number>> = { upperArm: 0.5, forearm: 0 };
 
 export type Outfit = {
   hair: { style: HairStyle; color: string };
@@ -142,7 +144,7 @@ export function proportionsFor(body: BodyType, build: Build = "medium"): Proport
     const v = q[part] as Partial<Sized & { s: number }>;
     return v.s ?? v.w ?? 0;
   };
-  p.out = Object.fromEntries(OUTWARD.map((part) => [part, (width(p, part) - width(base, part)) / 2]));
+  p.out = Object.fromEntries(OUTWARD.map((part) => [part, ((BUILD_OUT[part] ?? 1) * (width(p, part) - width(base, part))) / 2]));
   const ref = PROPORTIONS.female;
   p.fit = { back: Math.max(0, (p.chest.d - ref.chest.d) / 2), narrow: Math.max(0, (p.shoulder.s - ref.shoulder.s) / 2) };
   const deep = (q: Proportions, part: Ahead) => {

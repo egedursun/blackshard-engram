@@ -111,7 +111,7 @@ export const BLOCK: Proportions = PROPORTIONS.male;
 export const HAIR = {
   short: { over: 0.016, crown: 0.06, lift: 0.026, round: 0.034, shell: 0.009, inset: 0.03, nape: 0.47, ear: 0.004, temple: 0.012, burn: { out: 0.008, low: -0.03, front: 0.07, back: 0.04 }, fringe: { w: 0.7, x: -0.03, top: 0.025, low: 0.075, back: 0.03, ahead: 0.01 } },
   bob: { over: 0.024, crown: 0.06, lift: 0.022, rise: 3, round: 0.03, back: 0.03, side: 0.03, inset: 0.03, below: 0.012, temple: 0.016, tip: { low: 0.012, high: 0.05, front: 0.075, ahead: 0.014 }, fringe: [{ w: 0.56, x: -0.05, top: 0.02, low: 0.07, back: 0.026, ahead: 0.01 }, { w: 0.3, x: 0.083, top: 0.0175, low: 0.0525, back: 0.026, ahead: 0.006 }] },
-  long: { over: 0.02, crown: 0.064, lift: 0.014, seat: 0.002, rise: 4, flat: 0.024, nape: 0.4, round: 0.026, part: 0.016, sweep: 0.6, back: 0.05, side: 0.03, inset: 0.03, below: 0.012, jaw: 0.012, temple: 0.05, lock: { low: 0.04, top: 0.04, front: 0.064, ahead: 0.016 }, pivot: 0.02, hang: 0.012, taper: 0.01, depth: 0.045, down: 0.13, end: 0.05, strands: [0.014, 0.03, 0.006, 0.026], fringe: [{ w: 1.07, x: 0, top: 0.01, low: 0.062, back: 0.024, ahead: 0.016 }, { w: 0.46, x: -0.062, top: 0.012, low: 0.07, back: 0.022, ahead: 0.018 }] },
+  long: { over: 0.02, crown: 0.064, lift: 0.014, rise: 4, flat: 0.024, nape: 0.4, round: 0.026, part: 0.016, sweep: 0.6, back: 0.05, side: 0.03, inset: 0.03, below: 0.012, jaw: 0.012, temple: 0.05, lock: { low: 0.04, top: 0.04, front: 0.064, ahead: 0.016 }, pivot: 0.02, hang: 0.012, taper: 0.01, depth: 0.045, down: 0.13, end: 0.05, strands: [0.014, 0.03, 0.006, 0.026], fringe: [{ w: 1.07, x: 0, top: 0.01, low: 0.062, back: 0.024, ahead: 0.016 }, { w: 0.46, x: -0.062, top: 0.012, low: 0.07, back: 0.022, ahead: 0.018 }] },
   tail: { w: 0.07, h: 0.16, d: 0.07, tie: 0.03, y: 0.06, taper: 0.85 },
   bun: { over: 0.012, crown: 0.06, lift: 0.018, round: 0.03, shell: 0.008, inset: 0.03, nape: 0.45, ear: 0.004, temple: 0.012, knot: { w: 0.13, h: 0.098, d: 0.12, sink: 0.014, back: 0.084, round: 0.046 }, band: { w: 0.1, h: 0.01, d: 0.092 } },
   afro: { side: 0.036, low: -0.03, back: 0.04, lift: 0.052, temple: 0.024, round: 0.058, line: 0.05, ahead: 0.006, nape: 0.4, inset: 0.03, hem: 0.02 },
@@ -209,7 +209,7 @@ export function hairShape(style: HairStyle, B: Proportions): HairShape {
     shell.push([-(hw + L.over), top + L.lift - L.crown, back - L.over, hw + L.over, top + L.lift, front + L.over - L.fringe[0].ahead, L.round]);
     const sweep = (H.w + L.over * 2) * L.sweep;
     const sx = -(hw + L.over) + 0.006;
-    shell.push([sx, top - L.seat, H.z + 0.006 - H.d * 0.45, sx + sweep, top + L.lift + L.part - 0.004, H.z + 0.006 + H.d * 0.45, 0.008]);
+    shell.push([sx, top + L.lift - 0.004, H.z + 0.006 - H.d * 0.45, sx + sweep, top + L.lift + L.part - 0.004, H.z + 0.006 + H.d * 0.45, 0.008]);
     const up = (B.fit?.narrow ?? 0) * L.rise;
     shell.push([-(hw + L.side), Math.min(bot - L.below + up, H.y - H.h * L.nape), back - L.back, hw + L.side, top - L.inset, back + L.inset, L.round]);
     both(hw - L.inset, hw + L.side, bot + L.jaw + up, top - L.inset, back - L.back, front - L.temple, 0.016);
@@ -642,11 +642,11 @@ export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean 
     const out = (part: Outward) => sx * (B.out?.[part] ?? 0);
     const ua = j[`upperArm.${side}`];
     block(ua, B.shoulder.s, B.shoulder.s, B.shoulder.s, suit, out("shoulder"), -0.02, 0, "body.shoulder");
-    block(ua, B.upperArm.w, DIM.upperArm - 0.03, B.upperArm.d, suit, out("upperArm"), -DIM.upperArm / 2, 0, "body.upperArm");
+    block(ua, B.upperArm.w, DIM.upperArm - 0.03, B.upperArm.d, suit, out("upperArm"), -DIM.upperArm / 2, az("upperArm"), "body.upperArm");
     const fa = j[`forearm.${side}`];
     block(fa, B.elbow.s, B.elbow.s, B.elbow.s, suitJoint, out("elbow"), 0, 0, "body.elbow", 0.022);
-    block(fa, B.forearm.w, B.forearm.len - 0.04, B.forearm.d, suit, out("forearm"), -B.forearm.len / 2 - 0.01, 0, "body.forearm");
-    block(fa, B.forearm.w + 0.01, B.cuff.h, B.forearm.d + 0.01, accent, out("forearm"), -B.cuff.y, 0, "body.cuff", 0.008);
+    block(fa, B.forearm.w, B.forearm.len - 0.04, B.forearm.d, suit, out("forearm"), -B.forearm.len / 2 - 0.01, az("forearm"), "body.forearm");
+    block(fa, B.forearm.w + 0.01, B.cuff.h, B.forearm.d + 0.01, accent, out("forearm"), -B.cuff.y, az("forearm"), "body.cuff", 0.008);
     const hand = j[`hand.${side}`];
     block(hand, B.hand.w, B.hand.h, B.hand.d, skin, 0, -B.hand.y, 0.004, "body.hand", 0.016);
     block(hand, 0.028, 0.045, 0.03, skin, -sx * 0.034, -0.035, 0.024, "body.thumb", 0.009);

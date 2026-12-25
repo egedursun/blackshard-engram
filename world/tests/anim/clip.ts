@@ -64,14 +64,17 @@ function softPair(a: Part, b: Part): { piece: Part; arm: Part } | null {
 
 const CORE = /^body\.(head|ear|nose|mouth|eye|brow|lash|lid)/;
 
+const HANGING = /\.drape$/;
+
 export function pressed(
   piece: OBB,
   arm: OBB,
   core: OBB[],
+  hanging = true,
 ): { d: number; t: number; head: boolean } | null {
   const c = contact(piece, arm);
   if (!c) return null;
-  const under = core.filter((k) => depth(k, piece) > 0);
+  const under = hanging ? core.filter((k) => depth(k, piece) > 0) : core;
   if (under.length)
     return {
       d: Math.max(...under.map((k) => depth(k, arm))),
@@ -229,7 +232,7 @@ function seen(parts: Part[], at: Place): Seen {
       const b = parts[j];
       const soft = softPair(a, b);
       if (soft && soft.piece.mine && a.box.intersectsBox(b.box)) {
-        const p = pressed(soft.piece.raw, soft.arm.raw, core);
+        const p = pressed(soft.piece.raw, soft.arm.raw, core, HANGING.test(soft.piece.mesh));
         if (p && p.d > p.t) {
           const key = `${soft.piece.mesh}|${soft.arm.bone}`;
           const was = deep.get(key);
