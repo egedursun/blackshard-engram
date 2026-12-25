@@ -31,7 +31,7 @@ describe("music credits", () => {
     expect(section.textContent).toContain(INFO.tr.about.music.title);
     expect(section.querySelector("[data-credit]")).toBeNull();
     await act(async () => {
-      fireEvent.click(section.querySelector("[data-music-credits-toggle]")!);
+      fireEvent.click(section.querySelector("[data-disclosure] > button")!);
     });
     await waitFor(() => expect(section.querySelector("[data-credit]")).not.toBeNull());
     const shown = new Map([...section.querySelectorAll<HTMLElement>("[data-credit]")].map((li) => [li.dataset.credit!, li]));
