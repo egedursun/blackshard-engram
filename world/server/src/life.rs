@@ -1,7 +1,7 @@
 use crate::layout::{house, point, Item};
 use crate::needs::{self, COUNT};
 use crate::protocol::Point;
-use crate::rules::{Rules, LEISURE_MS, LEISURE_SPAN_MS, LIFE_MS, NAP_SEATS, NONE_AFFECTED, RULES};
+use crate::rules::{games, Rules, LEISURE_MS, LEISURE_SPAN_MS, LIFE_MS, NAP_SEATS, NONE_AFFECTED, RULES};
 use crate::text::{left_half, life_words, nap_place, phrase_of, LifeWords};
 
 pub const CRYO_IN: &str = "cryo_in";
@@ -30,7 +30,7 @@ pub const EXERCISES: [(&str, &str); 5] = [
     ("treadmill", "treadmill"),
 ];
 
-pub const LEISURE: [(&str, &str); 35] = [
+pub const LEISURE: [(&str, &str); 42] = [
     ("coffee", "coffee_machine"),
     ("snack", "fridge"),
     ("fruit", "kitchen_island"),
@@ -66,6 +66,13 @@ pub const LEISURE: [(&str, &str); 35] = [
     ("tea", "samovar"),
     ("turkish_coffee", "sand_stove"),
     ("ice_cream", "ice_cream_counter"),
+    ("video_game", "game_console"),
+    ("pool", "pool_table"),
+    ("darts", "dartboard"),
+    ("foosball", "foosball_table"),
+    ("table_tennis", "ping_pong_table"),
+    ("arcade", "arcade_cabinet"),
+    ("pinball", "pinball_machine"),
 ];
 
 pub const ASKED: [(&str, &str); 1] = [(NAP, NAP_SEATS[0])];
@@ -160,8 +167,13 @@ pub fn anim_of(name: &str, variant: Option<&str>) -> String {
     match variant {
         Some(v) if name == EXERCISE || name == NAP => format!("{name}.{v}"),
         Some(v) if name == READ && read_spot(Some(v)).is_some_and(|s| s != crate::rules::books::SHELF) => format!("{name}.{v}"),
+        Some(games::DUEL) if crate::games::is_duel(name) => format!("{name}.{}", games::DUEL),
         _ => name.to_string(),
     }
+}
+
+pub fn robot_anim(name: &str) -> String {
+    format!("{name}.{}", games::ROBOT_SIDE)
 }
 
 pub fn base_ms(name: &str) -> u64 {
@@ -189,6 +201,7 @@ pub fn minutes_range(name: &str, rules: &Rules) -> Option<(u64, u64)> {
         SLEEP => Some((rules.minutes_min, rules.sleep_minutes_max)),
         EXERCISE => Some((rules.minutes_min, rules.exercise_minutes_max)),
         NAP => Some((rules.nap_minutes_min, rules.nap_minutes_max)),
+        _ if crate::games::is_game(name) => Some((games::MINUTES_MIN, games::MINUTES_MAX)),
         _ => None,
     }
 }
@@ -537,8 +550,17 @@ fn watched_lines(t: &Told, words: Option<LifeWords>) -> Option<Vec<(String, Stri
     )
 }
 
+fn played_lines(t: &Told, words: Option<LifeWords>) -> Option<Vec<(String, String)>> {
+    if !crate::games::is_game(&t.kind) || t.status != "done" || words.is_some() {
+        return None;
+    }
+    let played = crate::games::Played::parse(t.shown.as_deref()?)?;
+    crate::games::told(&played).map(|line| vec![line])
+}
+
 fn told_lines(t: &Told, words: Option<LifeWords>) -> Vec<(String, String)> {
     watched_lines(t, words)
+        .or_else(|| played_lines(t, words))
         .or_else(|| read_lines(t, words))
         .unwrap_or_else(|| told_line(t, words).into_iter().collect())
 }
@@ -793,7 +815,7 @@ mod tests {
     #[test]
     fn every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase() {
         let all: Vec<Kind> = kinds().collect();
-        assert_eq!(all.len(), 43);
+        assert_eq!(all.len(), 50);
         for k in &all {
             assert!(base_ms(k.name) > 0, "{}", k.name);
             assert!(phrase_of(k.name).is_some(), "{}", k.name);
