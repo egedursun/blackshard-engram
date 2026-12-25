@@ -44,7 +44,10 @@ fn status_of(code: Code) -> StatusCode {
         Code::ActivityBadInput | Code::ChatHistoryBadInput | Code::WakeSettingsBadInput => StatusCode::BAD_REQUEST,
         Code::Unreachable | Code::SpeechModelMissing | Code::TranscribeUnsupported => StatusCode::SERVICE_UNAVAILABLE,
         Code::AudioTooLong => StatusCode::PAYLOAD_TOO_LARGE,
-        Code::TranscribeFailed => StatusCode::BAD_GATEWAY,
+        Code::TranscribeFailed | Code::SpeechFailed => StatusCode::BAD_GATEWAY,
+        Code::VoiceModelMissing | Code::SpeechUnsupported => StatusCode::SERVICE_UNAVAILABLE,
+        Code::NoVoiceClone => StatusCode::CONFLICT,
+        Code::NoSpokenText => StatusCode::BAD_REQUEST,
         Code::OriginRefused => StatusCode::FORBIDDEN,
         Code::AppChatsTaken | Code::CollectiveRefused | Code::CollectiveBusy | Code::ControlRefused | Code::RewindAnswering | Code::ApprovalsUnsupported => {
             StatusCode::CONFLICT
@@ -560,6 +563,11 @@ pub fn router(app: Arc<App>) -> Router {
         .merge(local)
         .merge(
             crate::crew::router(Arc::clone(&app))
+                .route_layer(from_fn_with_state(Arc::clone(&app), origin_gate))
+                .layer(DefaultBodyLimit::max(app.rules.api_body_bytes)),
+        )
+        .merge(
+            crate::speech::router(Arc::clone(&app))
                 .route_layer(from_fn_with_state(Arc::clone(&app), origin_gate))
                 .layer(DefaultBodyLimit::max(app.rules.api_body_bytes)),
         )
