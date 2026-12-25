@@ -799,18 +799,37 @@ export function relayoutRugs(source, result, plan) {
   return { source: out, notes };
 }
 
-const EXTERIOR_CALL = /\b(bed|hatch|solar)\((left|right|topBand|bottom), ([-\d.]+)/g;
-const EXTERIOR_LOOP = /for \(const x of \[([-\d., ]+)\]\) solar\((left|right|topBand|bottom), x/g;
-const PAD_AT = /right\.at\(([-\d.]+), /;
+const EXTERIOR_LINE = /^(\s*)(bed|hatch|solar)\((left|right|topBand|bottom), ([-\d.]+)((?:, [-\d.]+)*)\);$/;
+const EXTERIOR_LOOP = /^(\s*)for \(const x of \[([-\d., ]+)\]\) solar\((left|right|topBand|bottom), x(.*)$/;
 
 export function relayoutExterior(source, result) {
   const { old, next } = result;
-  const scale = { left: next.D / old.D, right: next.D / old.D, topBand: next.W / old.W, bottom: next.W / old.W };
-  const map = (side, v) => r2(Number(v) * scale[side]);
-  let out = source.replace(EXTERIOR_CALL, (_, fn, side, v) => `${fn}(${side}, ${map(side, v)}`);
-  out = out.replace(EXTERIOR_LOOP, (_, list, side) => `for (const x of [${list.split(",").map((v) => map(side, v.trim())).join(", ")}]) solar(${side}, x`);
-  out = out.replace(PAD_AT, (_, v) => `right.at(${map("right", v)}, `);
-  return { source: out, notes: [] };
+  const length = { left: [old.D, next.D], right: [old.D, next.D], topBand: [old.W, next.W], bottom: [old.W, next.W] };
+  const lines = source.split("\n");
+  const calls = lines.map((l, k) => ({ k, m: l.match(EXTERIOR_LINE) })).filter((c) => c.m);
+  if (!calls.length) return { source, notes: ["dış süs çağrısı yok"] };
+  let seed = Math.max(0, ...calls.filter((c) => c.m[2] === "bed").map((c) => Number(c.m[5].split(", ").pop())));
+  const added = [];
+  for (const c of calls) {
+    const [, ind, fn, side, at, rest] = c.m;
+    const [was, now] = length[side];
+    const a = Number(at);
+    if (now - was < EPS || a >= now - was) continue;
+    let tail = rest;
+    if (fn === "bed") tail = rest.replace(/, ([-\d.]+)$/, () => `, ${++seed}`);
+    added.push(`${ind}${fn}(${side}, ${r2(a + was)}${tail});`);
+  }
+  const out = lines.map((l) => {
+    const m = l.match(EXTERIOR_LOOP);
+    if (!m) return l;
+    const [was, now] = length[m[3]];
+    const xs = m[2].split(",").map((v) => Number(v.trim()));
+    const more = xs.filter((x) => now - was > EPS && x < now - was).map((x) => r2(x + was));
+    return more.length ? `${m[1]}for (const x of [${[...xs, ...more].map((v) => (Number.isInteger(v) ? v.toFixed(1) : String(v))).join(", ")}]) solar(${m[3]}, x${m[4]}` : l;
+  });
+  const last = calls[calls.length - 1].k;
+  out.splice(last + 1, 0, ...added);
+  return { source: out.join("\n"), notes: added.map((l) => l.trim()) };
 }
 
 const CODE_POINT = /\{ x: ([-\d.]+), y: ([-\d.]+)/g;
