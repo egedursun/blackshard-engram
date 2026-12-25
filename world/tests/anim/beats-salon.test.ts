@@ -227,12 +227,12 @@ describe("salon beats (Ek B.1)", () => {
     expect(faces(s)).toBe(true);
   });
 
-  it("read picks a book from the shelf, reads it in the armchair and a cut book returns to the shelf by itself", () => {
+  it("read picks a book from the shelf, reads it in the armchair, and a cut book is closed and put down before the shelf copy comes back", () => {
     const taken = snap("read", READ.t.lift[1]);
     expect(holding(taken, "book", "R", 0.2)).toBe(true);
     expect(visible(parts(taken, "shelf.stack").at(-1))).toBe(false);
     const reading = snap("read", loopAt("read", 0.3));
-    expect(shown(reading, "open_book")).toBeTruthy();
+    expect(shown(reading, "book_half")).toBeTruthy();
     expect(reading.af.pose.hips[1]).toBeLessThan(-0.12);
     const chair = copiesOf("armchair")[0];
     expect(reading.af.x).toBeGreaterThan(chair.box[0]);
@@ -242,6 +242,6 @@ describe("salon beats (Ek B.1)", () => {
     const back = snap("read", stop + cutSeconds(m) + 0.05, { stop, cut: true });
     expect(visible(parts(back, "shelf.stack").at(-1))).toBe(true);
     expect(shown(back, "book")).toBeFalsy();
-    expect(shown(back, "open_book")).toBeFalsy();
+    expect(shown(back, "book_half")).toBeFalsy();
   });
 });

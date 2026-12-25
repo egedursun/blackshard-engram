@@ -1,7 +1,8 @@
 import { fridgeFx, snack } from "./salon/fridge";
 import { coffee, coffeeFx, drink, synthFx } from "./salon/kitchen";
 import { music, musicFx, plants, plantsFx, puzzle, puzzleFx, stargaze, stargazeFx } from "./salon/living";
-import { eat, eatBuild, eatFx, read, readFx } from "./salon/multistop";
+import { eat, eatBuild, eatFx, read } from "./salon/multistop";
+import { READING_MOVES, readFx } from "./salon/reading";
 import { fruit, handheld, islandFx, lounge, spin, spinFx } from "./salon/seating";
 import { tv, tvFx } from "./salon/tv";
 import type { FxState, Kit, Live } from "./types";
@@ -29,4 +30,5 @@ export const KITS: Kit[] = [
   { kind: "armchair", moves: [handheld] },
   { kind: "bookshelf", moves: [read], fx: readFx },
   { kind: "tv", moves: [tv], fx: tvFx },
+  { kind: "reading", moves: READING_MOVES },
 ];

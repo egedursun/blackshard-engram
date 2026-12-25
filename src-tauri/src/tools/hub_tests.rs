@@ -439,4 +439,119 @@ mod integration {
         bed.hub.delete(&bed.data, &saved.id).unwrap();
         assert!(!bed.hub.catalog_for(&bed.data, &bed.caller).iter().any(|e| e.tool.name.ends_with("__echo")));
     }
+
+    #[derive(Clone)]
+    struct World {
+        pastimes: Arc<std::sync::Mutex<Vec<&'static str>>>,
+        peers: Arc<std::sync::Mutex<Vec<rmcp::service::Peer<rmcp::service::RoleServer>>>>,
+        tells: bool,
+    }
+
+    impl rmcp::ServerHandler for World {
+        fn get_info(&self) -> rmcp::model::ServerConfig {
+            rmcp::model::ServerConfig::new(rmcp::model::ServerCapabilities::builder().enable_tools().enable_tool_list_changed().build())
+        }
+
+        async fn on_initialized(&self, context: rmcp::service::NotificationContext<rmcp::service::RoleServer>) {
+            self.peers.lock().unwrap().push(context.peer.clone());
+            if self.tells {
+                let _ = context.peer.notify_tool_list_changed().await;
+            }
+        }
+
+        async fn list_tools(&self, _request: Option<rmcp::model::PaginatedRequestParams>, _context: rmcp::service::RequestContext<rmcp::service::RoleServer>) -> Result<rmcp::model::ListToolsResult, rmcp::ErrorData> {
+            let kinds = self.pastimes.lock().unwrap().clone();
+            let schema = json!({ "type": "object", "properties": { "activities": { "type": "array", "items": { "type": "object", "properties": { "type": { "type": "string", "enum": kinds } } } } } });
+            let tool = rmcp::model::Tool::new("live", format!("Pastimes: {}", kinds.join(", ")), Arc::new(schema.as_object().cloned().unwrap()));
+            Ok(rmcp::model::ListToolsResult::with_all_items(vec![tool]))
+        }
+
+        async fn call_tool(&self, _request: rmcp::model::CallToolRequestParams, _context: rmcp::service::RequestContext<rmcp::service::RoleServer>) -> Result<rmcp::model::CallToolResponse, rmcp::ErrorData> {
+            Ok(CallToolResult::success(vec![Content::text("ok")]).into())
+        }
+    }
+
+    impl World {
+        fn new(pastimes: &[&'static str], tells: bool) -> World {
+            World { pastimes: Arc::new(std::sync::Mutex::new(pastimes.to_vec())), peers: Default::default(), tells }
+        }
+
+        async fn serve(&self, at: std::net::SocketAddr) -> (std::net::SocketAddr, CancellationToken, tokio::task::JoinHandle<()>) {
+            let socket = tokio::net::TcpSocket::new_v4().unwrap();
+            socket.set_reuseaddr(true).unwrap();
+            socket.bind(at).unwrap();
+            let listener = socket.listen(64).unwrap();
+            let addr = listener.local_addr().unwrap();
+            let stop = CancellationToken::new();
+            let config = rmcp::transport::streamable_http_server::StreamableHttpServerConfig::default().with_cancellation_token(stop.child_token());
+            let world = self.clone();
+            let service = rmcp::transport::streamable_http_server::StreamableHttpService::new(move || Ok(world.clone()), Arc::new(rmcp::transport::streamable_http_server::session::local::LocalSessionManager::default()), config);
+            let router = axum::Router::new().route_service("/mcp", service);
+            let ended = stop.clone();
+            let running = tokio::spawn(async move {
+                let _ = axum::serve(listener, router).with_graceful_shutdown(ended.cancelled_owned()).await;
+            });
+            (addr, stop, running)
+        }
+    }
+
+    fn pastimes_seen(bed: &Bed) -> Vec<String> {
+        let live = bed.hub.catalog_for(&bed.data, &bed.caller).into_iter().find(|e| e.original == "live").expect("the server's live tool is offered");
+        let kinds = &live.tool.input_schema["properties"]["activities"]["items"]["properties"]["type"]["enum"];
+        kinds.as_array().unwrap().iter().filter_map(|k| k.as_str().map(str::to_string)).collect()
+    }
+
+    async fn until_seen(bed: &Bed, what: &str) {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while !pastimes_seen(bed).iter().any(|k| k == what) {
+            assert!(std::time::Instant::now() < deadline, "the clone never saw {what}: {:?}", pastimes_seen(bed));
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn after_a_server_restart_with_new_tools_the_clone_sees_the_new_schema_even_when_the_server_never_says_so() {
+        let bed = bed("relist-restart", Mode::Workspace);
+        let old = World::new(&["sleep", "console"], false);
+        let (at, stop, running) = old.serve("127.0.0.1:0".parse().unwrap()).await;
+        let input = registry::ServerInput { id: None, name: "World".into(), transport: registry::Transport::Http { url: format!("http://{at}/mcp") }, env: Vec::new(), headers: Vec::new() };
+        let saved = bed.hub.save(&bed.data, &input, 1).unwrap();
+        bed.hub.prepare(&bed.data).await;
+        assert_eq!(pastimes_seen(&bed), ["sleep", "console"]);
+        let kept = bed.hub.remote_for_test(&saved.id).expect("the server is connected");
+        stop.cancel();
+        tokio::time::timeout(std::time::Duration::from_secs(10), running).await.expect("the old build stops").unwrap();
+        let new = World::new(&["sleep", "console", "tv", "nap"], false);
+        let (again, _stop, _running) = new.serve(at).await;
+        assert_eq!(again, at);
+        let live = bed.hub.catalog_for(&bed.data, &bed.caller).into_iter().find(|e| e.original == "live").unwrap().tool.name.to_string();
+        let (ok, said) = bed.call(&live, json!({ "activities": [{ "type": "sleep" }] })).await;
+        assert!(ok, "the kept session is re-initialized and the call goes through: {said}");
+        bed.hub.prepare(&bed.data).await;
+        until_seen(&bed, "tv").await;
+        assert_eq!(pastimes_seen(&bed), ["sleep", "console", "tv", "nap"]);
+        let live = bed.hub.catalog_for(&bed.data, &bed.caller).into_iter().find(|e| e.original == "live").unwrap();
+        assert!(live.tool.description.as_deref().unwrap_or_default().contains("tv, nap"), "the new description comes with the new schema");
+        assert!(Arc::ptr_eq(&kept, &bed.hub.remote_for_test(&saved.id).unwrap()), "the same connection lists again, it is not made anew");
+        assert!(bed.hub.live(&saved.id).tools.iter().any(|t| serde_json::to_string(&t.input_schema).unwrap_or_default().contains("\"tv\"")), "the tools screen shows the new list too");
+        bed.hub.delete(&bed.data, &saved.id).unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_server_that_says_its_tools_changed_is_listed_again_without_a_restart() {
+        let bed = bed("relist-told", Mode::Workspace);
+        let world = World::new(&["sleep"], false);
+        let (at, _stop, _running) = world.serve("127.0.0.1:0".parse().unwrap()).await;
+        let input = registry::ServerInput { id: None, name: "World".into(), transport: registry::Transport::Http { url: format!("http://{at}/mcp") }, env: Vec::new(), headers: Vec::new() };
+        let saved = bed.hub.save(&bed.data, &input, 1).unwrap();
+        bed.hub.prepare(&bed.data).await;
+        assert_eq!(pastimes_seen(&bed), ["sleep"]);
+        world.pastimes.lock().unwrap().push("tv");
+        let peers = world.peers.lock().unwrap().clone();
+        for peer in peers {
+            let _ = peer.notify_tool_list_changed().await;
+        }
+        until_seen(&bed, "tv").await;
+        bed.hub.delete(&bed.data, &saved.id).unwrap();
+    }
 }
