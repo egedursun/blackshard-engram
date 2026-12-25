@@ -13245,7 +13245,7 @@
    "text": "Simple human and humanoid silhouettes, equally simple items, a clean white space-station look.",
    "impl": [
     {
-     "at": "src/character/rig.ts:355",
+     "at": "src/character/rig.ts:461",
      "has": "export function buildRig"
     },
     {
