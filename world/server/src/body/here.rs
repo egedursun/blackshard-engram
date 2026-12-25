@@ -63,7 +63,13 @@ impl Stage {
         } else {
             (Doing::Standing, None)
         };
-        Seen { at, doing, item, robots }
+        Seen {
+            at,
+            doing,
+            item,
+            robots,
+            drunk: self.drunk_level(now),
+        }
     }
 }
 
@@ -74,6 +80,7 @@ pub fn asleep(now: i64) -> Seen {
         doing: Doing::Cryo,
         item: view.animation.and_then(|a| a.item).and_then(|id| house().item(&id)).map(|i| i.id.as_str()),
         robots: Vec::new(),
+        drunk: 0,
     }
 }
 

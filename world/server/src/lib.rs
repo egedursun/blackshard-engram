@@ -14,6 +14,7 @@ pub mod conversations;
 pub mod crew;
 pub mod db;
 pub mod dictation;
+pub mod drunk;
 #[cfg(all(feature = "e2e", not(test)))]
 #[path = "testkit/fake.rs"]
 pub mod fake;
@@ -57,6 +58,7 @@ mod testkit;
 mod tests;
 pub mod text;
 pub mod tools;
+pub mod tv;
 pub mod vault;
 pub mod waiting;
 pub mod wake;
