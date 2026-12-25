@@ -496,3 +496,42 @@ async fn a_held_database_stalls_no_worker_so_health_screen_pings_and_hook_acks_s
     assert_eq!(w.http.get(w.url("/health")).send().await.unwrap().status(), 200);
     assert!(screen.pong_within(Duration::from_millis(500)).await);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn health_answers_within_its_budget_while_life_is_saved_on_a_slow_disk() {
+    let w = start().await;
+    let (fake, c) = w.profile("ev").await;
+    let key = fake.key("k1", Some("p1"));
+    let (_cookie, world) = w.signed_in(c, &key).await;
+    let commit_ms = w.app.rules.health_db_ms / 4;
+    w.app.db().commit_hook(Some(move || {
+        std::thread::sleep(Duration::from_millis(commit_ms));
+        false
+    }));
+    let writes: Vec<crate::body::life::LifeWrite> = (0..4)
+        .map(|i| crate::body::life::LifeWrite::Needs {
+            values: [0.5; crate::needs::COUNT],
+            at: i,
+        })
+        .collect();
+    let app = Arc::clone(&w.app);
+    let saving = std::thread::spawn(move || app.life_apply(world, writes));
+    tokio::time::sleep(Duration::from_millis(commit_ms / 2)).await;
+    let started = std::time::Instant::now();
+    let health = w.http.get(w.url("/health")).send().await.unwrap();
+    let took = started.elapsed();
+    tokio::task::spawn_blocking(move || saving.join().unwrap()).await.unwrap();
+    w.app.db().commit_hook(None::<fn() -> bool>);
+    assert_eq!(
+        health.status(),
+        200,
+        "the life writes are one commit, so the database is free in time ({took:?})"
+    );
+    assert!(took < Duration::from_millis(w.app.rules.health_db_ms), "{took:?}");
+    let stored: i64 = w
+        .app
+        .db()
+        .query_row("SELECT count(*) FROM needs WHERE world_id = ?1 AND updated_at = 3", [world], |r| r.get(0))
+        .unwrap();
+    assert_eq!(stored as usize, crate::needs::COUNT, "every need is saved");
+}
