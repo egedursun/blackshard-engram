@@ -184,3 +184,54 @@ describe("World's auto speak setting", () => {
     expect(voiceOf(r.c).autoSpeak).toBe(true);
   });
 });
+
+describe("the voice replies quick toggle in the conversation header", () => {
+  it("is hidden until BlackShard has a voice to speak with", async () => {
+    const none = await rig({ voice: false, messages: [answer({ message_id: 1, seq: 1 })] });
+    none.push(snapshot());
+    await settle();
+    expect(document.querySelector('[data-conversation-header] button[aria-label="Otomatik seslendir"]')).toBeNull();
+  });
+
+  it("toggles auto speak from the header with BlackShard's pressed state", async () => {
+    const r = await rig({ voice: true, messages: [answer({ message_id: 1, seq: 1 })] });
+    r.push(snapshot());
+    await settle();
+    const button = () => document.querySelector<HTMLButtonElement>('[data-conversation-header] button[aria-label="Otomatik seslendir"]')!;
+    expect(button().getAttribute("aria-pressed")).toBe("false");
+    await act(async () => fireEvent.click(button()));
+    await settle();
+    expect(r.api.changePreferences).toHaveBeenCalledWith({ auto_speak: true });
+    expect(button().getAttribute("aria-pressed")).toBe("true");
+    expect(voiceOf(r.c).autoSpeak).toBe(true);
+  });
+
+  it("folds into BlackShard's checkbox item in the options menu when the header is narrow", async () => {
+    class Narrow {
+      constructor(private readonly seen: ResizeObserverCallback) {}
+      observe(): void {
+        this.seen([{ contentRect: { width: 400 }, borderBoxSize: [{ inlineSize: 400 }] } as unknown as ResizeObserverEntry], this as unknown as ResizeObserver);
+      }
+      unobserve(): void {}
+      disconnect(): void {}
+    }
+    vi.stubGlobal("ResizeObserver", Narrow);
+    const r = await rig({ voice: true, autoSpeak: true, messages: [answer({ message_id: 1, seq: 1 })] });
+    r.push(snapshot());
+    await settle();
+    const head = r.$("[data-conversation-header]")!;
+    expect(head.hasAttribute("data-narrow")).toBe(true);
+    expect(head.querySelector('button[aria-label="Otomatik seslendir"]')).toBeNull();
+    act(() => {
+      fireEvent.pointerDown(head.querySelector('button[aria-label="Sohbet seçenekleri"]')!, { button: 0, pointerType: "mouse" });
+    });
+    await settle();
+    const item = document.querySelector<HTMLElement>('[role="menuitemcheckbox"]')!;
+    expect(item.getAttribute("aria-checked")).toBe("true");
+    expect(item.textContent).toContain("Sesli yanıt");
+    await act(async () => fireEvent.click(item));
+    await settle();
+    expect(r.api.changePreferences).toHaveBeenCalledWith({ auto_speak: false });
+    vi.unstubAllGlobals();
+  });
+});
