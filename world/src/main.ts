@@ -41,7 +41,7 @@ import { insetTarget, listenInset, makeInset, stepInset } from "./scene/inset";
 import { FrameLoop } from "./scene/loop";
 
 import { probeOf, probing, type WorldProbe } from "./probe";
-import { sceneOf } from "./live/scene";
+import { passedBetween, sceneOf } from "./live/scene";
 import { spot } from "./anim/spots";
 import { layoutFor, startBoot } from "./boot";
 import { wantsPanel } from "./panel/wants";
@@ -368,6 +368,7 @@ function render(): void {
 }
 
 let seenSnapshots = 0;
+let probedAt: number | null = null;
 const faceRay = new THREE.Raycaster();
 
 function fxShown(lives: Iterable<{ root: THREE.Object3D }>): Record<string, number> {
@@ -398,7 +399,10 @@ function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null)
     hook.lit = [...world.lives.keys()];
     hook.flights = world.flights.length;
     if (probe) {
-      hook.scene = sceneOf(live, cast, live.time());
+      const now = live.time();
+      const passed = probedAt === null ? {} : passedBetween([...world.bodies].map(([name, b]) => [name, b.actor] as [string, typeof b.actor]), probedAt, now);
+      probedAt = now;
+      hook.scene = sceneOf(live, cast, now, passed);
       hook.fx = fxShown(world.lives.values());
       const rig = world.bodies.get(FEED.agent)?.rig;
       if (rig && "joints" in rig && rig.joints.head) {

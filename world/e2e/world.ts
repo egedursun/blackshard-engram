@@ -131,6 +131,7 @@ export type Scene = {
   docks: Record<string, { robots: string[]; light: string }>;
   capsules: { color: "blue" | "green"; from: string; to: string }[];
   closed: boolean;
+  passed?: Record<string, string[]>;
 };
 export type Sample = { at: number; scene: Scene | null };
 

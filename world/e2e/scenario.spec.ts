@@ -196,7 +196,7 @@ test("the 3D agent walks to the orb cabinet copy, then to the hacker station, pl
   const at = (kind: string) => samples.findIndex((s) => near(s.scene?.actors.agent, stands(kind), 0.3));
   expect(at("orb_cabinet")).toBeGreaterThanOrEqual(0);
   expect(at("hacker_station")).toBeGreaterThan(at("orb_cabinet"));
-  const anims = samples.map((s) => s.scene?.actors.agent.animation);
+  const anims = samples.flatMap((s) => [s.scene?.actors.agent?.animation, ...(s.scene?.passed?.agent ?? [])]);
   expect(anims).toContain("walk");
   expect(anims).toContain("SearchIndexTool");
   expect(anims).toContain("approval");
