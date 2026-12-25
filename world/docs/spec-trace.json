@@ -18,7 +18,7 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "src/main.ts:397",
+     "at": "src/main.ts:406",
      "has": "if (live && world) {"
     },
     {
@@ -575,7 +575,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:397",
+     "at": "src/main.ts:406",
      "has": "if (live && world) {"
     },
     {
@@ -1520,7 +1520,7 @@
      "has": "pub fn launch"
     },
     {
-     "at": "desktop/src/screen.rs:69",
+     "at": "desktop/src/screen.rs:75",
      "has": "pub fn router"
     }
    ],
@@ -1542,11 +1542,11 @@
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:870",
+     "at": "desktop/src/shell.rs:880",
      "has": "pub fn on_event"
     },
     {
-     "at": "desktop/src/shell.rs:640",
+     "at": "desktop/src/shell.rs:646",
      "has": "fn install_tray"
     }
    ],
@@ -1564,11 +1564,11 @@
    "text": "Quitting the app stops the server.",
    "impl": [
     {
-     "at": "desktop/src/shell.rs:870",
+     "at": "desktop/src/shell.rs:880",
      "has": "pub fn on_event"
     },
     {
-     "at": "desktop/src/shell.rs:914",
+     "at": "desktop/src/shell.rs:924",
      "has": "pub fn stop"
     }
    ],
@@ -1585,7 +1585,7 @@
    "text": "Other people open the same screen from a browser, served by the server next to its API.",
    "impl": [
     {
-     "at": "desktop/src/screen.rs:69",
+     "at": "desktop/src/screen.rs:75",
      "has": "pub fn router"
     }
    ],
@@ -1849,7 +1849,7 @@
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
-     "at": "src/main.ts:397",
+     "at": "src/main.ts:406",
      "has": "if (live && world) {"
     }
    ],
@@ -2890,7 +2890,7 @@
      "has": "export class Feed"
     },
     {
-     "at": "src/main.ts:467",
+     "at": "src/main.ts:476",
      "has": "const state"
     },
     {
@@ -2898,7 +2898,7 @@
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
-     "at": "src/main.ts:397",
+     "at": "src/main.ts:406",
      "has": "if (live && world) {"
     }
    ],
@@ -3061,7 +3061,7 @@
      "has": "<div role=\"alert\" aria-labelledby=\"approval-heading\" data-approval"
     },
     {
-     "at": "src/panel/strings.ts:693",
+     "at": "src/panel/strings.ts:703",
      "has": "approvalWaitOne:"
     }
    ],
@@ -3845,7 +3845,7 @@
      "has": "lights("
     },
     {
-     "at": "src/main.ts:399",
+     "at": "src/main.ts:408",
      "has": "board?.update(live.lights());"
     }
    ],
@@ -7843,7 +7843,7 @@
    "text": "The chat panel is always open on the right side and cannot be closed; the rest of the screen is the world.",
    "impl": [
     {
-     "at": "src/panel/app.tsx:251",
+     "at": "src/panel/app.tsx:261",
      "has": "export function PanelApp"
     },
     {
@@ -7889,7 +7889,7 @@
      "has": "export function Approvals"
     },
     {
-     "at": "src/panel/header.tsx:26",
+     "at": "src/panel/header.tsx:25",
      "has": "function Status"
     }
    ],
@@ -13155,7 +13155,7 @@
    "text": "The camera follows the character.",
    "impl": [
     {
-     "at": "src/main.ts:493",
+     "at": "src/main.ts:502",
      "has": "if (controls.follow) {"
     },
     {
@@ -13163,7 +13163,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:410",
+     "at": "src/main.ts:419",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -13228,7 +13228,7 @@
      "has": "export const FOLLOW_WIDTH"
     },
     {
-     "at": "src/main.ts:265",
+     "at": "src/main.ts:267",
      "has": "const houseView"
     }
    ],
@@ -13366,11 +13366,11 @@
      "has": "pub fn problems"
     },
     {
-     "at": "vite.config.ts:10",
+     "at": "vite.config.ts:13",
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:119",
+     "at": "vite.config.ts:186",
      "has": "plugins:"
     },
     {
@@ -13458,11 +13458,11 @@
      "has": "export function itemSpec"
     },
     {
-     "at": "vite.config.ts:10",
+     "at": "vite.config.ts:13",
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:119",
+     "at": "vite.config.ts:186",
      "has": "plugins:"
     },
     {
@@ -13486,7 +13486,7 @@
    "text": "Target is 60 fps on a mid-range laptop.",
    "impl": [
     {
-     "at": "src/main.ts:533",
+     "at": "src/main.ts:542",
      "has": "const hook"
     }
    ],
@@ -13536,7 +13536,7 @@
      "has": "export async function honourMotion"
     },
     {
-     "at": "src/main.ts:238",
+     "at": "src/main.ts:240",
      "has": "const motion"
     }
    ],
@@ -14277,7 +14277,7 @@
      "has": "update("
     },
     {
-     "at": "src/main.ts:403",
+     "at": "src/main.ts:412",
      "has": "building.update("
     }
    ],
@@ -14476,7 +14476,7 @@
    "text": "Items between the camera and the character turn translucent.",
    "impl": [
     {
-     "at": "src/main.ts:366",
+     "at": "src/main.ts:375",
      "has": "const live"
     },
     {
@@ -14484,7 +14484,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:405",
+     "at": "src/main.ts:414",
      "has": "if (lead) updateGhosts(lead.x, lead.y,"
     }
    ],
@@ -16163,7 +16163,7 @@
    "text": "The key's 'keep chats' setting stays off, otherwise world chats are stored twice in BlackShard.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:402",
+     "at": "src/panel/strings.ts:404",
      "has": "stepPersonMore:"
     }
    ],
@@ -17427,7 +17427,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:410",
+     "at": "src/main.ts:419",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -17818,7 +17818,7 @@
      "has": "pub fn quick"
     },
     {
-     "at": "src/main.ts:397",
+     "at": "src/main.ts:406",
      "has": "if (live && world) {"
     }
    ],
@@ -17871,7 +17871,7 @@
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:870",
+     "at": "desktop/src/shell.rs:880",
      "has": "pub fn on_event"
     }
    ],

@@ -26,14 +26,14 @@ afterEach(() => {
 });
 
 describe("World sound mix in settings", () => {
-  it("shows an overall level and one per sound category, all at a medium level by default", async () => {
+  it("shows an overall level and one per sound category, all at a medium level by default and ambient music low", async () => {
     engine();
     await openLook();
     const sliders = [...document.querySelectorAll<HTMLInputElement>('[data-mix] input[type="range"]')];
     expect(sliders).toHaveLength(1 + CATEGORIES.length);
     expect(Number(sliders[0].value)).toBe(MIX.master);
-    for (const s of sliders.slice(1)) expect(Number(s.value)).toBe(MIX.category);
-    expect(sliders.map((s) => s.getAttribute("aria-label"))).toEqual(["Genel ses", "Konuşma", "Ayak sesleri", "Su", "Makineler", "Robotlar", "Ortam", "Ev yaşamı"]);
+    for (const s of sliders.slice(1)) expect(Number(s.value)).toBe(s.getAttribute("aria-label") === "Ortam müziği" ? MIX.start.ambient_music : MIX.category);
+    expect(sliders.map((s) => s.getAttribute("aria-label"))).toEqual(["Genel ses", "Konuşma", "Ayak sesleri", "Su", "Makineler", "Robotlar", "Ortam", "Ev yaşamı", "Müzik", "Ortam müziği"]);
   });
 
   it("applies a level at once, keeps it in this browser and restores the defaults on request", async () => {

@@ -1,6 +1,9 @@
 import tailwindcss from "@tailwindcss/vite";
+import { createReadStream, statSync } from "node:fs";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { runnerImport, type Plugin } from "vite";
+import { runnerImport, type Connect, type Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 
 const ROOT = fileURLToPath(new URL(".", import.meta.url));
@@ -34,7 +37,7 @@ export const STARTUP_JS_MAX = 2.75 * 1024 * 1024;
 
 export const STARTUP_ROOTS = [/[\\/]src[\\/]main\.ts$/, /[\\/]src[\\/]panel[\\/]index\.tsx$/];
 
-export const LAZY = [/[\\/]src[\\/]anim[\\/]kits[\\/](?!kit\.ts$|types\.ts$)/];
+export const LAZY = [/[\\/]src[\\/]anim[\\/]kits[\\/](?!kit\.ts$|types\.ts$)/, /[\\/]src[\\/]music[\\/]/];
 
 export type BuiltChunk = { type: "chunk"; fileName: string; code: string; imports: string[]; isEntry: boolean; moduleIds: string[] };
 
@@ -112,11 +115,75 @@ export const ROOM_DRAWS: Record<string, number> = {
   teras: 100,
 };
 
+export const MUSIC_ROUTE = "/music/";
+
+export const MUSIC_DIR = fileURLToPath(new URL("./assets/music/", import.meta.url));
+
+export function musicPath(url: string | undefined, dir = MUSIC_DIR): string | null {
+  const path = (url ?? "").split("?")[0];
+  if (!path.startsWith(MUSIC_ROUTE)) return null;
+  const name = path.slice(MUSIC_ROUTE.length);
+  if (!/^[a-z0-9][a-z0-9-]{0,90}\.opus$/.test(name)) return null;
+  const file = join(dir, name);
+  try {
+    return statSync(file).isFile() ? file : null;
+  } catch {
+    return null;
+  }
+}
+
+export function byteRange(header: string | undefined, size: number): [number, number] | null | "bad" {
+  const spec = header?.trim().match(/^bytes=(\d*)-(\d*)$/);
+  if (!header) return null;
+  if (!spec || size === 0 || (spec[1] === "" && spec[2] === "")) return "bad";
+  const [start, end] = spec[1] === "" ? [Math.max(0, size - Number(spec[2])), size - 1] : [Number(spec[1]), spec[2] === "" ? size - 1 : Math.min(Number(spec[2]), size - 1)];
+  if (spec[1] === "" && Number(spec[2]) === 0) return "bad";
+  return start > end || start >= size ? "bad" : [start, end];
+}
+
+export function musicMiddleware(dir = MUSIC_DIR): Connect.NextHandleFunction {
+  return (req: IncomingMessage, res: ServerResponse, next: Connect.NextFunction) => {
+    if (!(req.url ?? "").startsWith(MUSIC_ROUTE)) return next();
+    const file = musicPath(req.url, dir);
+    if (!file || (req.method !== "GET" && req.method !== "HEAD")) {
+      res.statusCode = 404;
+      return res.end();
+    }
+    const size = statSync(file).size;
+    const range = byteRange(req.headers.range, size);
+    res.setHeader("Content-Type", "audio/ogg");
+    res.setHeader("Accept-Ranges", "bytes");
+    if (range === "bad") {
+      res.statusCode = 416;
+      res.setHeader("Content-Range", `bytes */${size}`);
+      return res.end();
+    }
+    const [start, end] = range ?? [0, size - 1];
+    res.statusCode = range ? 206 : 200;
+    if (range) res.setHeader("Content-Range", `bytes ${start}-${end}/${size}`);
+    res.setHeader("Content-Length", String(end - start + 1));
+    if (req.method === "HEAD") return res.end();
+    createReadStream(file, { start, end }).pipe(res);
+  };
+}
+
+export function musicFiles(dir = MUSIC_DIR): Plugin {
+  return {
+    name: "engram-world-music",
+    configureServer(server) {
+      server.middlewares.use(musicMiddleware(dir));
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(musicMiddleware(dir));
+    },
+  };
+}
+
 const SERVER = process.env.ENGRAM_WORLD_SERVER;
 
 export default defineConfig({
   base: "./",
-  plugins: [tailwindcss(), buildGate(shippedProblems), serverNote(SERVER), startupBudget()],
+  plugins: [tailwindcss(), buildGate(shippedProblems), serverNote(SERVER), startupBudget(), musicFiles()],
   server: {
     port: 5390,
     strictPort: true,
