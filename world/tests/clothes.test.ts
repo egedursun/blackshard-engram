@@ -162,13 +162,12 @@ describe("bottoms", () => {
       const hem = new THREE.Box3();
       for (const m of named(r.root, "body.skirt").filter((p) => p.parent?.name.startsWith("thigh") || p.parent?.parent?.name.startsWith("thigh"))) hem.expandByObject(m);
       expect(hem.min.y, body).toBeLessThan(knee.min.y - 0.01);
-      const middle = new THREE.Box3();
-      for (const m of named(r.root, "body.skirt")) {
-        const b = new THREE.Box3().setFromObject(m);
-        if (Math.abs(b.getCenter(new THREE.Vector3()).x) < 1e-3 && b.max.x - b.min.x < 0.07) middle.expandByObject(m);
-      }
-      expect(middle.min.y - hem.min.y, body).toBeLessThan(0.02);
-      expect(middle.min.z - hem.min.z, body).toBeLessThan(0.001);
+      const all = named(r.root, "body.skirt").map((m) => new THREE.Box3().setFromObject(m));
+      for (const x of [-0.004, 0.004])
+        for (const z of [hem.min.z + 0.004, hem.max.z - 0.004]) {
+          const p = new THREE.Vector3(x, hem.min.y + 0.004, z);
+          expect(all.some((b) => b.containsPoint(p)), `${body} ${x} ${z}`).toBe(true);
+        }
     }
   });
 
