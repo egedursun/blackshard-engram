@@ -3,9 +3,13 @@ import wardrobe from "../protocol/wardrobe.json";
 
 export type BodyType = "male" | "female";
 export type Gender = "male" | "female" | "other";
-export type HairStyle = "short" | "bob" | "long" | "ponytail";
+export type HairStyle = "short" | "bob" | "long" | "ponytail" | "bald" | "bun" | "afro";
 
-export const HAIR_STYLES: HairStyle[] = ["short", "bob", "long", "ponytail"];
+export const HAIR_STYLES: HairStyle[] = ["short", "bob", "long", "ponytail", "bald", "bun", "afro"];
+
+export type BeardStyle = "stubble" | "moustache" | "thick_moustache" | "goatee" | "sideburns" | "short_beard" | "long_beard";
+
+export const BEARD_STYLES: BeardStyle[] = ["stubble", "moustache", "thick_moustache", "goatee", "sideburns", "short_beard", "long_beard"];
 
 export type Proportions = {
   bevel: number;
@@ -30,10 +34,22 @@ export type Proportions = {
   shin: { w: number; d: number; len: number };
   shoe: { w: number; h: number; d: number; y: number; z: number };
   sole: { h: number; y: number };
+  out?: Partial<Record<Outward, number>>;
+  ahead?: Partial<Record<Ahead, number>>;
+  fit?: { back: number; narrow: number };
 };
+
+export type Ahead = "chest" | "waist" | "hips";
+
+export const BUILD_AHEAD: Record<Ahead, number> = { chest: 0, waist: -1, hips: 0 };
+
+export type Outward = "shoulder" | "upperArm" | "elbow" | "forearm" | "thigh" | "knee" | "shin";
+
+export const OUTWARD: Outward[] = ["shoulder", "upperArm", "elbow", "forearm", "thigh", "knee", "shin"];
 
 export type Outfit = {
   hair: { style: HairStyle; color: string };
+  beard?: { style: BeardStyle; color: string; stubble: string };
   top: { color: string; light: string; joint: string; panel: boolean; inner: string | null; cropped: boolean };
   bottom: { color: string };
   shoes: { color: string; sole: string };
@@ -42,7 +58,11 @@ export type Outfit = {
   face: { eye: string; white: string; mouth: string; lashes: boolean; brows: "straight" | "soft" };
 };
 
-export type Look = { body: BodyType; outfit: Outfit };
+export type Build = "slim" | "medium" | "large";
+
+export const BUILDS: Build[] = ["slim", "medium", "large"];
+
+export type Look = { body: BodyType; outfit: Outfit; build?: Build };
 
 const MALE: Proportions = {
   bevel: 0.018,
@@ -91,6 +111,49 @@ const FEMALE: Proportions = {
 
 export const PROPORTIONS: Record<BodyType, Proportions> = { male: MALE, female: FEMALE };
 
+type Sized = { w: number; d: number };
+
+export const BUILD_FOLLOW: Partial<Record<keyof Proportions, keyof Proportions>> = { knee: "shin", collar: "neck" };
+
+const built = new Map<string, Proportions>();
+
+function scaled(part: unknown, width: number, depth: number): unknown {
+  const p = part as Partial<Sized & { s: number }>;
+  if (p.s !== undefined) return { ...p, s: p.s * width };
+  return { ...p, ...(p.w !== undefined ? { w: p.w * width } : {}), ...(p.d !== undefined ? { d: p.d * depth } : {}) };
+}
+
+export function proportionsFor(body: BodyType, build: Build = "medium"): Proportions {
+  const key = `${body}:${build}`;
+  const hit = built.get(key);
+  if (hit) return hit;
+  const base = PROPORTIONS[body];
+  const deltas = wardrobe.builds.find((b) => b.id === build)?.deltas ?? [];
+  if (!deltas.length && body === "female") return base;
+  const out: Record<string, unknown> = { ...base };
+  const by = new Map(deltas.map((d) => [d.part, d]));
+  for (const [part, d] of by) if (part in out) out[part] = scaled(out[part], d.width, d.depth);
+  for (const [part, from] of Object.entries(BUILD_FOLLOW)) {
+    const d = by.get(from);
+    if (d) out[part] = scaled(out[part], d.width, d.depth);
+  }
+  const p = out as Proportions;
+  const width = (q: Proportions, part: Outward) => {
+    const v = q[part] as Partial<Sized & { s: number }>;
+    return v.s ?? v.w ?? 0;
+  };
+  p.out = Object.fromEntries(OUTWARD.map((part) => [part, (width(p, part) - width(base, part)) / 2]));
+  const ref = PROPORTIONS.female;
+  p.fit = { back: Math.max(0, (p.chest.d - ref.chest.d) / 2), narrow: Math.max(0, (p.shoulder.s - ref.shoulder.s) / 2) };
+  p.ahead = Object.fromEntries(Object.entries(BUILD_AHEAD).map(([part, share]) => [part, (share * (p[part as Ahead].d - base[part as Ahead].d)) / 2]));
+  built.set(key, p);
+  return p;
+}
+
+export function buildOf(look: Dressed | null | undefined): Build {
+  return BUILDS.find((b) => b === look?.build) ?? "medium";
+}
+
 type Swatch = { id: string; tone: string };
 
 const RULES = wardrobe.render;
@@ -100,6 +163,13 @@ export const SERVED: BodyLooks = wardrobe.legacy as BodyLooks;
 function mix(hex: string, to: number, permille: number): string {
   const n = parseInt(hex.slice(1), 16);
   const parts = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(v + ((to - v) * permille) / 1000));
+  return `#${parts.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
+
+function blend(from: string, to: string, permille: number): string {
+  const a = parseInt(from.slice(1), 16);
+  const b = parseInt(to.slice(1), 16);
+  const parts = [16, 8, 0].map((k) => Math.round(((a >> k) & 255) + ((((b >> k) & 255) - ((a >> k) & 255)) * permille) / 1000));
   return `#${parts.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
 }
 
@@ -121,8 +191,11 @@ export function outfitOf(look: Dressed, body: BodyType): Outfit {
   const main = garment(shell);
   const skin = look.skin.tone?.main ?? swatch(wardrobe.skins, look.skin.name);
   const style = HAIR_STYLES.find((h) => h === look.hair.style) ?? HAIR_STYLES[0];
+  const beard = BEARD_STYLES.find((b) => b === look.beard?.style);
+  const whiskers = look.beard?.tone?.main ?? swatch(wardrobe.hair_colours, look.beard?.colour);
   return {
     hair: { style, color: look.hair.tone?.main ?? swatch(wardrobe.hair_colours, look.hair.colour) },
+    ...(beard ? { beard: { style: beard, color: whiskers, stubble: blend(skin, whiskers, RULES.stubble_permille) } } : {}),
     top: {
       color: main,
       light: shade(shell?.tone, 0, mix(main, 255, RULES.lighter_permille)),
@@ -160,6 +233,6 @@ export function bodyFor(gender: Gender | string | null | undefined): BodyType {
   return gender === "female" ? "female" : "male";
 }
 
-export function lookFor(body: BodyType, outfit: Outfit = outfitOf(served[body], body)): Look {
-  return { body, outfit };
+export function lookFor(body: BodyType, outfit: Outfit = outfitOf(served[body], body), build: Build = buildOf(served[body])): Look {
+  return build === "medium" ? { body, outfit } : { body, outfit, build };
 }

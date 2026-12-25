@@ -11,6 +11,7 @@ import { compactLive } from "./fx/compact";
 import { buildLive, emptyFx } from "./fx/live";
 import { markLayer, type MarkLayer, type MarkView } from "./fx/marks";
 import { titleLayer, type TitleLayer } from "./fx/title";
+import { setFxView } from "./fx/view";
 import { itemPlacements } from "./items/catalog";
 import type { Placement } from "./items/spec";
 import { bodyBounds, type Watched } from "./scene/motion";
@@ -160,6 +161,7 @@ export function buildWorld(hider: Hider | null): World {
       return out;
     },
     frameMarks(view) {
+      setFxView(view);
       for (const b of bodies.values()) b.marks.frame(view);
       capsules.frame(view);
     },

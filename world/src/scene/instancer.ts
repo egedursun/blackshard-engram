@@ -52,6 +52,11 @@ function visibleChain(o: THREE.Object3D, root: THREE.Object3D): boolean {
 }
 
 const classes = new Map<string, THREE.MeshStandardMaterial>();
+const glowing = new Set<THREE.MeshStandardMaterial>();
+
+export function setGlow(scale: number, fill?: { material: THREE.Material; scale: number }): void {
+  for (const c of glowing) c.emissive.setScalar(c === fill?.material ? fill.scale : scale);
+}
 
 export function materialClass(m: THREE.Material): THREE.MeshStandardMaterial | null {
   const std = m as THREE.MeshStandardMaterial;
@@ -68,6 +73,7 @@ export function materialClass(m: THREE.Material): THREE.MeshStandardMaterial | n
     if (glow > 0) {
       c.emissive.set(NEUTRAL.white);
       c.emissiveIntensity = glow;
+      glowing.add(c);
       c.onBeforeCompile = (shader) => {
         shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance = vColor.rgb * emissive.r;");
       };

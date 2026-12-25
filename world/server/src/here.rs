@@ -1,9 +1,9 @@
 use crate::layout::{house, point, Item, Rect};
 use crate::life::{NoteLines, EXERCISE, EXERCISES, LEISURE, LIFE};
 use crate::path::distance;
-use crate::protocol::Point;
+use crate::protocol::{CalendarView, Point};
 use crate::rules::Rules;
-use crate::text::here::{doing, here_words, item_name, room, HereWords, CORRIDOR};
+use crate::text::here::{doing, drunk_words, here_words, item_name, room, HereWords, CORRIDOR};
 use crate::text::{fill, Lang};
 use crate::wardrobe::{describe, Look};
 
@@ -39,6 +39,7 @@ pub struct Seen {
     pub doing: Doing,
     pub item: Option<&'static str>,
     pub robots: Vec<Robot>,
+    pub drunk: u64,
 }
 
 pub fn region(p: Point) -> &'static str {
@@ -226,7 +227,7 @@ fn robots_line(seen: &Seen, lang: Lang) -> String {
     }
 }
 
-pub fn lines_in(seen: &Seen, look: &Look, lang: Lang, rules: &Rules) -> Vec<String> {
+pub fn lines_in(seen: &Seen, look: &Look, when: &CalendarView, lang: Lang, rules: &Rules) -> Vec<String> {
     let found = around(seen.at, rules);
     let mut out = vec![place_line(seen, &found, lang, rules), doing_line(seen, lang)];
     if !found.is_empty() {
@@ -241,14 +242,18 @@ pub fn lines_in(seen: &Seen, look: &Look, lang: Lang, rules: &Rules) -> Vec<Stri
     if !look.is_empty() {
         out.push(look);
     }
+    if let Some(drunk) = drunk_words(seen.drunk) {
+        out.push(lang.pick(drunk).to_string());
+    }
     out.push(robots_line(seen, lang));
+    out.push(crate::calendar::fact_line(when, lang));
     out
 }
 
-pub fn lines(seen: &Seen, look: &Look, rules: &Rules) -> NoteLines {
+pub fn lines(seen: &Seen, look: &Look, when: &CalendarView, rules: &Rules) -> NoteLines {
     NoteLines {
-        tr: lines_in(seen, look, Lang::Tr, rules),
-        en: lines_in(seen, look, Lang::En, rules),
+        tr: lines_in(seen, look, when, Lang::Tr, rules),
+        en: lines_in(seen, look, when, Lang::En, rules),
     }
 }
 
@@ -257,6 +262,10 @@ mod tests {
     use super::*;
     use crate::protocol::Physique;
     use crate::rules::RULES;
+
+    fn today() -> CalendarView {
+        crate::calendar::calendar_at(1_798_189_560_000, Some("Europe/Istanbul".parse().unwrap()))
+    }
 
     fn stand(id: &str) -> Point {
         point(house().item(id).unwrap().stand)
@@ -268,6 +277,7 @@ mod tests {
             doing: Doing::Standing,
             item: None,
             robots: Vec::new(),
+            drunk: 0,
         }
     }
 
@@ -281,6 +291,7 @@ mod tests {
                 at: stand("washbasin_1"),
                 doing: RobotDoing::Walking,
             }],
+            drunk: 0,
         }
     }
 
@@ -290,6 +301,7 @@ mod tests {
             doing: Doing::Walking { to: Some(stand("wardrobe_1")) },
             item: Some("wardrobe_1"),
             robots: Vec::new(),
+            drunk: 0,
         }
     }
 
@@ -299,7 +311,7 @@ mod tests {
 
     #[test]
     fn in_the_bedroom_next_to_the_wardrobe() {
-        let l = lines(&bedroom(), &male(), &RULES);
+        let l = lines(&bedroom(), &male(), &today(), &RULES);
         assert_eq!(
             l.tr,
             [
@@ -308,6 +320,7 @@ mod tests {
                 "Odadaki eşyalar: gardırop (live: wardrobe), boy aynası (live: mirror), akvaryum (live: aquarium), kriyo kapsülü, yatak (live: sleep), şarap köşesi (live: wine), teleskop (live: telescope), asılı koltuk (live: swing).",
                 "Saçım: kısa, kahverengi. Üstümde: mavi ceket, lacivert kumaş pantolon, lacivert spor ayakkabı.",
                 "Odada robot yok.",
+                "Bugün 25 Aralık 2026, Cuma. Saat 12:06. Mevsim: kış. Günün vakti: öğle.",
             ]
         );
         assert_eq!(
@@ -318,13 +331,14 @@ mod tests {
                 "Items in the room: wardrobe (live: wardrobe), full-length mirror (live: mirror), aquarium (live: aquarium), cryo pod, bed (live: sleep), wine corner (live: wine), telescope (live: telescope), hanging chair (live: swing).",
                 "My hair: short, brown. I am wearing: blue jacket, navy trousers, navy trainers.",
                 "There are no robots in the room.",
+                "Today is Friday, 25 December 2026. The time is 12:06. The season: winter. The time of day: midday.",
             ]
         );
     }
 
     #[test]
     fn in_the_shower_with_a_robot_in_the_room() {
-        let l = lines(&shower(), &male(), &RULES);
+        let l = lines(&shower(), &male(), &today(), &RULES);
         assert_eq!(
             l.tr,
             [
@@ -333,6 +347,7 @@ mod tests {
                 "Odadaki eşyalar: ışık ve buhar kabini (live: shower), aynalı lavabo (live: brush), tuvalet kabini (live: toilet), çamaşır makinesi (live: laundry).",
                 "Saçım: kısa, kahverengi. Üstümde: mavi ceket, lacivert kumaş pantolon, lacivert spor ayakkabı.",
                 "Odadaki robotlar: “Raporları derle”: yürüyor.",
+                "Bugün 25 Aralık 2026, Cuma. Saat 12:06. Mevsim: kış. Günün vakti: öğle.",
             ]
         );
         assert_eq!(
@@ -343,13 +358,14 @@ mod tests {
                 "Items in the room: light and steam cabin (live: shower), mirrored washbasin (live: brush), toilet cabin (live: toilet), washing machine (live: laundry).",
                 "My hair: short, brown. I am wearing: blue jacket, navy trousers, navy trainers.",
                 "Robots in the room: “Raporları derle”: walking.",
+                "Today is Friday, 25 December 2026. The time is 12:06. The season: winter. The time of day: midday.",
             ]
         );
     }
 
     #[test]
     fn walking_in_the_corridor() {
-        let l = lines(&corridor(), &male(), &RULES);
+        let l = lines(&corridor(), &male(), &today(), &RULES);
         assert_eq!(
             l.tr,
             [
@@ -358,6 +374,7 @@ mod tests {
                 "Yakındaki eşyalar: konsol ×2 (live: console), koridor bankı ×2 (live: bench).",
                 "Saçım: kısa, kahverengi. Üstümde: mavi ceket, lacivert kumaş pantolon, lacivert spor ayakkabı.",
                 "Koridorda robot yok.",
+                "Bugün 25 Aralık 2026, Cuma. Saat 12:06. Mevsim: kış. Günün vakti: öğle.",
             ]
         );
         assert_eq!(
@@ -368,6 +385,7 @@ mod tests {
                 "Items nearby: console table ×2 (live: console), corridor bench ×2 (live: bench).",
                 "My hair: short, brown. I am wearing: blue jacket, navy trousers, navy trainers.",
                 "There are no robots in the corridor.",
+                "Today is Friday, 25 December 2026. The time is 12:06. The season: winter. The time of day: midday.",
             ]
         );
     }
@@ -380,27 +398,55 @@ mod tests {
             at: stand("hacker_station_1"),
             doing: RobotDoing::Working("hacker_station_1"),
         });
-        assert_eq!(lines(&s, &male(), &RULES).tr.last().unwrap(), "Odada robot yok.");
+        assert_eq!(lines(&s, &male(), &today(), &RULES).tr.iter().rev().nth(1).unwrap(), "Odada robot yok.");
         s.at = stand("hacker_station_2");
         s.robots.push(Robot {
             title: Some("Kodu yaz".into()),
             at: stand("kanban_1"),
             doing: RobotDoing::Approval,
         });
-        let l = lines(&s, &male(), &RULES);
+        let l = lines(&s, &male(), &today(), &RULES);
         assert_eq!(
-            l.tr.last().unwrap(),
+            l.tr.iter().rev().nth(1).unwrap(),
             "Odadaki robotlar: “adsız robot”: hacker istasyonu başında çalışıyor; “Kodu yaz”: onay bekliyor."
         );
         assert_eq!(
-            l.en.last().unwrap(),
+            l.en.iter().rev().nth(1).unwrap(),
             "Robots in the room: “unnamed robot”: working at the hacker station; “Kodu yaz”: waiting for approval."
         );
     }
 
     #[test]
+    fn the_drunk_level_follows_the_look_and_a_sober_block_says_nothing_of_it() {
+        let sober = lines(&bedroom(), &male(), &today(), &RULES);
+        assert!(sober
+            .tr
+            .iter()
+            .chain(&sober.en)
+            .all(|l| !l.contains("arhoş") && !l.contains("keyf") && !l.contains("drunk") && !l.contains("tipsy")));
+        let want = [
+            ("Çakırkeyfim.", "I am tipsy."),
+            ("Sarhoşum.", "I am drunk."),
+            ("Zil zurna sarhoşum.", "I am blind drunk."),
+            ("Zil zurna sarhoşum.", "I am blind drunk."),
+        ];
+        for (level, (tr, en)) in (1..).zip(want) {
+            let l = lines(&Seen { drunk: level, ..bedroom() }, &male(), &today(), &RULES);
+            assert_eq!(l.tr.len(), sober.tr.len() + 1);
+            assert_eq!(
+                (l.tr[3].as_str(), l.tr[4].as_str(), l.tr[5].as_str()),
+                (sober.tr[3].as_str(), tr, sober.tr[4].as_str())
+            );
+            assert_eq!(
+                (l.en[3].as_str(), l.en[4].as_str(), l.en[5].as_str()),
+                (sober.en[3].as_str(), en, sober.en[4].as_str())
+            );
+        }
+    }
+
+    #[test]
     fn the_female_look_names_the_tshirt_under_the_jacket() {
-        let l = lines(&bedroom(), &crate::wardrobe::legacy(Physique::Female), &RULES);
+        let l = lines(&bedroom(), &crate::wardrobe::legacy(Physique::Female), &today(), &RULES);
         assert_eq!(
             l.tr[3],
             "Saçım: uzun, kahverengi. Üstümde: beyaz tişört, yeşil ceket, lacivert kumaş pantolon, kahverengi spor ayakkabı."
@@ -434,7 +480,7 @@ mod tests {
         "should", "must", "consider", "remember", "try", "please", "tell", "need", "needs", "you", "your", "might", "could", "ought", "better", "suggest",
         "advice", "don't", "can", "let's", "may", "want", "go", "use",
     ];
-    const TR_OPENERS: [&str; 13] = [
+    const TR_OPENERS: [&str; 20] = [
         "Yanımda:",
         "En yakın eşya:",
         "Şu an",
@@ -448,8 +494,15 @@ mod tests {
         "Koridorda robot yok",
         "Odadaki robotlar:",
         "Koridordaki robotlar:",
+        "Çakırkeyfim",
+        "Sarhoşum",
+        "Zil zurna sarhoşum",
+        "Bugün",
+        "Saat",
+        "Mevsim:",
+        "Günün vakti:",
     ];
-    const EN_OPENERS: [&str; 13] = [
+    const EN_OPENERS: [&str; 20] = [
         "I am in the",
         "Next to me:",
         "The nearest item:",
@@ -463,6 +516,13 @@ mod tests {
         "There are no robots in the",
         "Robots in the room:",
         "Robots in the corridor:",
+        "I am tipsy",
+        "I am drunk",
+        "I am blind drunk",
+        "Today is",
+        "The time is",
+        "The season:",
+        "The time of day:",
     ];
 
     fn unquoted(text: &str) -> String {
@@ -545,6 +605,7 @@ mod tests {
                     doing,
                     item: Some(item.id.as_str()),
                     robots: near.clone(),
+                    drunk: 0,
                 });
             }
         }
@@ -554,7 +615,14 @@ mod tests {
                 doing: Doing::Life(kind),
                 item: None,
                 robots: Vec::new(),
+                drunk: 0,
             });
+        }
+        let sober = all.len();
+        for level in 1..=crate::rules::DRUNK_TOP + 1 {
+            for seen in all[..sober].iter().step_by(5).cloned().collect::<Vec<_>>() {
+                all.push(Seen { drunk: level, ..seen });
+            }
         }
         all
     }
@@ -574,7 +642,7 @@ mod tests {
         let mut checked = 0;
         for seen in situations() {
             for look in &looks {
-                let l = lines(&seen, look, &RULES);
+                let l = lines(&seen, look, &today(), &RULES);
                 for line in &l.tr {
                     let ws = words(&unquoted(line));
                     for w in &ws {
