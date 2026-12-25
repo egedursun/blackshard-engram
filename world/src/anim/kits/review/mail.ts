@@ -4,7 +4,7 @@ import { MAIL, TUBE_CABINET, TUBE_TOP } from "../../../items/library";
 import { C } from "../../../items/kit";
 import { fade, fxMat } from "../../../fx/glow";
 import { HELD_FADE } from "../../play";
-import type { Frame } from "../../frame";
+import { toRoot, type Frame } from "../../frame";
 import { nudge } from "../../stance";
 import { smooth } from "../../sequence";
 import { body, bump, clamp01, held, lerp3, ramp, spotOf, vec } from "../kit";
@@ -17,7 +17,7 @@ export const MAIL_MOVES = {
   near: { inward: 0.119, side: 0.061 },
   tube: { inward: 0.407, side: -0.311 },
   search: { loop: 3.4, bow: 0.3, strokes: 3, run: [0.2, 1.9] as const, rise: [2.15, 2.7] as const, back: [2.62, 3.2] as const, hold: 3.0, twist: 0.75 },
-  list: { loop: 3.8, per: 0.8, lean: 1.5, order: [1, 3, 0, 2], sink: [3.2, 3.7] as const, lift: 0.12, elbow: [0.8, -0.7, -0.2] as [number, number, number] },
+  list: { loop: 3.8, per: 0.8, lean: 1.5, order: [1, 3, 0, 2], sink: [3.2, 3.7] as const, lift: 0.12, elbow: [0.8, -0.7, -0.2] as [number, number, number], turn: -0.55, cross: [0, -0.15] as const, lead: 0.4, taps: 8, split: [0.45, 0.55] as const },
   read: { loop: 3.9, lean: 0.7 },
   send: { loop: 3.4, lean: 0.8, fall: [0.1, 1.1] as const },
   ages: ["#22d3ee", "#34d399", "#c4b5fd", "#8b6cff"],
@@ -194,12 +194,26 @@ function lean(f: Frame, a: number): void {
   f.body.hips = [f.body.hips[0], f.body.hips[1] - 0.006 * a, f.body.hips[2] - 0.05 * a];
 }
 
+function listTurn(s: Spot, f: Frame, t: number): number {
+  const L = MAIL_MOVES.list;
+  let across = 0;
+  for (let i = -L.taps; i <= L.taps; i++) {
+    const at = (((t + (L.lead * i) / L.taps) % L.loop) + L.loop) % L.loop;
+    across += (toRoot(f, listPlan(s, at).hand)[0] * (L.taps + 1 - Math.abs(i))) / (L.taps + 1) ** 2;
+  }
+  return L.turn * smooth(clamp01((L.cross[0] - across) / (L.cross[0] - L.cross[1])));
+}
+
 function listWork(ctx: Ctx, f: Frame, t: number): Frame {
   const s = spotOf(ctx);
-  lean(f, MAIL_MOVES.list.lean);
+  const L = MAIL_MOVES.list;
+  lean(f, L.lean);
+  const tw = listTurn(s, f, t);
+  nudge(f.body, "spine", 0, tw * L.split[0]);
+  nudge(f.body, "chest", 0, tw * L.split[1]);
   const P = listPlan(s, t);
-  f.hands.L = { p: P.hand, w: 1, elbow: MAIL_MOVES.list.elbow, wrist: [0.5, 0, 0] };
-  f.hands.R = { p: body(f, [-0.18, 0.9, 0.12]), w: 1, elbow: [-0.6, -1, -0.3] };
+  f.hands.L = { p: P.hand, w: 1, elbow: L.elbow, wrist: [0.5, 0, 0] };
+  f.hands.R = { p: body(twisted(f, tw), [-0.18, 0.9, 0.12]), w: 1, elbow: [-0.6, -1, -0.3] };
   f.look = { p: P.carry ? P.carry.at : lerp3(slotWorld(s, 1, HOLE_Y), slotWorld(s, 6, HOLE_Y), 0.5), w: 0.8 };
   return f;
 }
