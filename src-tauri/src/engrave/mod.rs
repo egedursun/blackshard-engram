@@ -1017,7 +1017,7 @@ mod tests {
             let engraved = crate::chat::render_prompt(&data, &persona(), &settings, &crate::agent::Viewer::anonymous()).unwrap();
             assert!(!engraved.contains("{{"));
             let at = engraved.find(&heading).expect("the card section is in the prompt");
-            assert!(engraved[..at].contains(&t_in(lang, "ai.mcp.who_heading")) && engraved[at..].contains("Deniz Leyla Aksu; gündelikte Deniz."));
+            assert!(engraved[..at].contains(&t_in(lang, "ai.specter.who_heading")) && engraved[at..].contains("Deniz Leyla Aksu; gündelikte Deniz."));
             assert!(engraved.contains(&t_in(lang, "ai.engrave.prompt.recall_card")) && !engraved.contains(&t_in(lang, "ai.engrave.prompt.recall_plain")));
             assert_eq!(engraved.matches(&heading).count(), 1);
 

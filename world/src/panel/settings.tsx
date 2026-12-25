@@ -24,6 +24,9 @@ import { AnsweringTab } from "./answering";
 import { Connections } from "./setup";
 import { modKey } from "./keys";
 import { sounds } from "./sound";
+import { MixField } from "./mix";
+import { voiceOf } from "./voice";
+import { ReadAloud } from "../ui/chat/read-aloud";
 import { say, type Key } from "./strings";
 import type { Autostart } from "./desktop";
 
@@ -66,6 +69,7 @@ const EVERY: Record<WakeUnit, [Key, Key]> = {
 
 export const HOUSE_SPAN_SECONDS_AT = { seconds: 30, speed: 2 };
 export const COPIES_MAX = 4;
+export const WALK_SPEED = { min: 0.5, max: 4.8 };
 
 export const NEED_DEFAULT_MINUTES: Record<string, number> = { hunger: 120, thirst: 60, sleep: 480, hygiene: 360, oral: 180, toilet: 60, movement: 240 };
 
@@ -83,6 +87,7 @@ export const DEFAULTS = {
   show_app_chats: false,
   body: null,
   sound: true,
+  auto_speak: false,
   alerts: { waiting: true, triggers: true, proactive: true, robots: true },
   effort: null as Effort | null,
 };
@@ -118,7 +123,7 @@ export function restored(tab: Tab, e: Edits): Edits {
     case "answer":
       return { ...e, answering: { ...e.answering, chat: null, specter: null } };
     case "look":
-      return { ...e, settings: { ...s, body: D.body }, prefs: { ...e.prefs, sound: D.sound, alerts: { ...D.alerts } } };
+      return { ...e, settings: { ...s, body: D.body }, prefs: { ...e.prefs, sound: D.sound, auto_speak: D.auto_speak, alerts: { ...D.alerts } } };
     default:
       return e;
   }
@@ -203,7 +208,7 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
           </Field>
           <Field title={tr("speedItems")} description={tr("speedItemsHint")}>
             <Group>
-              <Stepper label={tr("walkSpeed")} hint={tr("walkSpeedHint")} unit={tr("walkSpeedUnit")} effect={tr("walkSpeedEffect", { s: span })} value={s.walk_speed} min={0.5} max={5} step={0.1} decimals={1} onChange={(v) => setS({ walk_speed: v })} />
+              <Stepper label={tr("walkSpeed")} hint={tr("walkSpeedHint")} unit={tr("walkSpeedUnit")} effect={tr("walkSpeedEffect", { s: span })} value={s.walk_speed} min={WALK_SPEED.min} max={WALK_SPEED.max} step={0.1} decimals={1} onChange={(v) => setS({ walk_speed: v })} />
               <Stepper label={tr("copies")} hint={tr("copiesHint")} unit={tr("copiesUnit")} effect={rest === 0 ? tr("copiesAll") : s.copies === 1 ? tr("copiesOne") : tr("copiesEffect", { n: s.copies, rest })} value={s.copies} min={1} max={COPIES_MAX} onChange={(v) => setS({ copies: v })} />
             </Group>
           </Field>
@@ -380,6 +385,10 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
               </Row>
             </Group>
           </Field>
+          <Field title={tr("voiceTitle")} description={tr("voiceTitleHint")}>
+            <ReadAloud checked={p.auto_speak ?? false} onChange={(v) => setP({ auto_speak: v })} />
+          </Field>
+          <MixField />
           <Field title={tr("tabNotifications")} description={tr("alertsHint")}>
             <Group data-alerts>
               <ToggleRow checked={alerts.waiting} onChange={(v) => setA({ waiting: v })} label={tr("alertWaiting")} description={tr("alertWaitingHint")} />
@@ -546,7 +555,9 @@ export function SettingsDialog() {
       const prefs = Object.keys(prefsPatch).length ? await c.api.changePreferences(prefsPatch as PreferencesPatch) : person.loaded.prefs;
       const answering = Object.keys(answeringPatch).length ? await c.api.changeAnswering(answeringPatch) : person.loaded.answering;
       if ("body" in settingsPatch) character.apply({ body: settings.body ?? null }, { gender: settings.gender ?? null });
+      if (settings.looks) character.serve(settings.looks);
       sounds.enabled = prefs.sound;
+      voiceOf(c).took(prefs);
       if (prefs.alerts) c.alerts = { ...prefs.alerts };
       person.setLoaded({ settings, prefs, answering });
       setJustSaved(true);

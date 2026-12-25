@@ -3,4 +3,4 @@ import type { Alerts } from "./Alerts";
 import type { Effort } from "./Effort";
 import type { Language } from "./Language";
 
-export type Preferences = { sound: boolean, language: Language | null, alerts: Alerts, effort: Effort | null, };
+export type Preferences = { sound: boolean, language: Language | null, alerts: Alerts, effort: Effort | null, auto_speak: boolean, };

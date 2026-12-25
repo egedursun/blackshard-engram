@@ -9,16 +9,31 @@ import { t } from "@/i18n";
 
 const PLAYING = "blackshard:media-playing";
 
+export function announcePlaying(el: HTMLMediaElement) {
+  window.dispatchEvent(new CustomEvent(PLAYING, { detail: el }));
+}
+
+export function onOtherPlaying(own: (el: HTMLMediaElement) => boolean, run: () => void): () => void {
+  const onOther = (e: Event) => {
+    if (!own((e as CustomEvent<HTMLMediaElement>).detail)) run();
+  };
+  window.addEventListener(PLAYING, onOther);
+  return () => window.removeEventListener(PLAYING, onOther);
+}
+
 export function useExclusive(ref: React.RefObject<HTMLMediaElement | null>) {
-  useEffect(() => {
-    const onOther = (e: Event) => {
-      const el = ref.current;
-      if (el && (e as CustomEvent<HTMLMediaElement>).detail !== el && !el.paused) el.pause();
-    };
-    window.addEventListener(PLAYING, onOther);
-    return () => window.removeEventListener(PLAYING, onOther);
-  }, [ref]);
-  return (el: HTMLMediaElement) => window.dispatchEvent(new CustomEvent(PLAYING, { detail: el }));
+  useEffect(
+    () =>
+      onOtherPlaying(
+        (el) => el === ref.current,
+        () => {
+          const el = ref.current;
+          if (el && !el.paused) el.pause();
+        },
+      ),
+    [ref],
+  );
+  return announcePlaying;
 }
 
 export function AudioPlayer({ item, className, mediaRef, onTime, onFailed }: { item: Pick<MediaItem, "path">; className?: string; mediaRef?: React.MutableRefObject<HTMLMediaElement | null>; onTime?: (seconds: number) => void; onFailed?: () => void }) {

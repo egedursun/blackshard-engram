@@ -12,6 +12,7 @@ struct Entry {
     token: CancellationToken,
     lease: Option<std::sync::Arc<crate::serve::slots::Lease>>,
     quiet: bool,
+    held: bool,
 }
 
 fn all() -> &'static Mutex<HashMap<String, Entry>> {
@@ -45,7 +46,7 @@ pub struct Run {
 impl Run {
     pub fn new(profile: &str, scope: String, token: CancellationToken) -> Run {
         let id = next();
-        crate::state::lock(all()).insert(scope.clone(), Entry { id, profile: profile.to_string(), token: token.clone(), lease: None, quiet: false });
+        crate::state::lock(all()).insert(scope.clone(), Entry { id, profile: profile.to_string(), token: token.clone(), lease: None, quiet: false, held: false });
         Run { scope, id, token }
     }
 
@@ -86,6 +87,16 @@ pub fn set_quiet(scope: &str) {
 
 pub fn is_quiet(scope: &str) -> bool {
     crate::state::lock(all()).get(scope).is_some_and(|e| e.quiet)
+}
+
+pub fn hold(scope: &str) {
+    if let Some(entry) = crate::state::lock(all()).get_mut(scope) {
+        entry.held = true;
+    }
+}
+
+pub fn is_held(scope: &str) -> bool {
+    crate::state::lock(all()).get(scope).is_some_and(|e| e.held)
 }
 
 pub fn quiet_caller(caller: &Caller) -> bool {

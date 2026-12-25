@@ -42,6 +42,42 @@ const COLORS = {
   dark: TONES.typewriter.dark,
 };
 
+export const LAMP = { anchor: "typewriter.lamp", pool: 2, park: -40, power: 2.6, distance: 2.2, angle: 0.75, penumbra: 0.6, decay: 1.4 };
+
+export type LampPool = { group: THREE.Group; lights: THREE.SpotLight[]; follow(anchors: Iterable<THREE.Object3D | null | undefined>): void };
+
+export function lampPool(n = LAMP.pool): LampPool {
+  const group = new THREE.Group();
+  group.name = "lamps";
+  const park = (l: THREE.SpotLight) => {
+    l.intensity = 0;
+    l.position.set(0, LAMP.park, 0);
+    l.target.position.set(0, LAMP.park - 1, 0);
+  };
+  const lights = Array.from({ length: n }, (_, i) => {
+    const l = new THREE.SpotLight(COLORS.lamp, 0, LAMP.distance, LAMP.angle, LAMP.penumbra, LAMP.decay);
+    l.name = `lamp.${i}`;
+    l.castShadow = false;
+    park(l);
+    group.add(l, l.target);
+    return l;
+  });
+  return {
+    group,
+    lights,
+    follow(anchors) {
+      const lit = [...anchors].filter((a): a is THREE.Object3D => !!a && (a.userData.power ?? 0) > 0).sort((a, b) => b.userData.power - a.userData.power);
+      lights.forEach((l, i) => {
+        const a = lit[i];
+        if (!a) return park(l);
+        l.intensity = a.userData.power;
+        a.getWorldPosition(l.position);
+        (a.userData.aim as THREE.Object3D).getWorldPosition(l.target.position);
+      });
+    },
+  };
+}
+
 export type Typewriter = {
   group: THREE.Group;
   chair: THREE.Group;
@@ -493,12 +529,14 @@ export function buildTypewriter(item: Item, active = true): Typewriter {
   floorHalo.name = "glow.floor";
   group.add(floorHalo);
 
-  const spot = active ? new THREE.SpotLight(COLORS.lamp, 0, 2.2, 0.75, 0.6, 1.4) : null;
+  const spot = active ? new THREE.Object3D() : null;
   if (spot) {
+    spot.name = LAMP.anchor;
     spot.position.copy(lampAt);
-    spot.target.position.set(-0.04, DESK_HEIGHT, machineZ);
-    spot.castShadow = false;
-    group.add(spot, spot.target);
+    const aim = new THREE.Object3D();
+    aim.position.set(-0.04, DESK_HEIGHT, machineZ);
+    spot.userData = { power: 0, aim };
+    group.add(spot, aim);
   }
 
   const chair = buildChair();
@@ -520,7 +558,7 @@ export function buildTypewriter(item: Item, active = true): Typewriter {
       const lit = (state?.lit ?? 0) * (0.88 + 0.12 * busy);
       accent.emissiveIntensity = 0.15 + lit * 2.4;
       lampGlow.emissiveIntensity = 0.05 + lit * 2.2;
-      if (spot) spot.intensity = lit * 2.6;
+      if (spot) spot.userData.power = lit * LAMP.power;
       (halo.material as THREE.ShaderMaterial).uniforms.uStrength.value = lit * 0.5;
       (underGlow.material as THREE.ShaderMaterial).uniforms.uStrength.value = lit * 0.55;
       (floorHalo.material as THREE.ShaderMaterial).uniforms.uStrength.value = lit * 0.22;

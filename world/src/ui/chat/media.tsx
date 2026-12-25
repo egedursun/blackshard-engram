@@ -323,12 +323,12 @@ export function DrawingCard({ id, url, name, size }: { id: string; url: string; 
 
 let playing: HTMLMediaElement | null = null;
 
-function exclusive(el: HTMLMediaElement): void {
+export function exclusive(el: HTMLMediaElement): void {
   if (playing && playing !== el) playing.pause();
   playing = el;
 }
 
-export function AudioPlayer({ url, name, size, className }: { url: string; name: string; size?: number; className?: string }) {
+export function AudioPlayer({ url, name, size, className, autoPlay = false }: { url: string; name: string; size?: number; className?: string; autoPlay?: boolean }) {
   const t = useUi();
   const lang = useLang();
   const ref = useRef<HTMLAudioElement>(null);
@@ -336,6 +336,9 @@ export function AudioPlayer({ url, name, size, className }: { url: string; name:
   const [failed, setFailed] = useState(false);
   const [current, setCurrent] = useState(0);
   const [duration, setDuration] = useState(0);
+  useEffect(() => {
+    if (autoPlay && url) void ref.current?.play().catch(() => undefined);
+  }, [autoPlay, url]);
   const toggle = () => {
     const el = ref.current;
     if (!el) return;
@@ -725,8 +728,9 @@ export function fileKind(mime: string): "image" | "video" | "audio" | "file" {
 
 export type StackedFile = { key: string; url: string; preview?: string | null; name: string; size: number; mime: string; note?: string };
 
-export function FileStack({ files, side, label }: { files: readonly StackedFile[]; side: "sent" | "received"; label?: string }) {
+export function FileStack({ files, side, label, autoPlay = false }: { files: readonly StackedFile[]; side: "sent" | "received"; label?: string; autoPlay?: boolean }) {
   if (!files.length) return null;
+  const firstAudio = files.find((f) => fileKind(f.mime) === "audio");
   const sent = side === "sent";
   const align = sent ? "ml-auto" : undefined;
   return (
@@ -740,7 +744,7 @@ export function FileStack({ files, side, label }: { files: readonly StackedFile[
             ) : kind === "video" ? (
               <VideoCard url={f.url} name={f.name} size={f.size} className={align} />
             ) : kind === "audio" ? (
-              <AudioPlayer url={f.url} name={f.name} size={f.size} className={align} />
+              <AudioPlayer url={f.url} name={f.name} size={f.size} className={align} autoPlay={autoPlay && f === firstAudio} />
             ) : (
               <FileCard url={f.url} name={f.name} size={f.size} mime={f.mime} note={f.note} className="my-0" />
             )}

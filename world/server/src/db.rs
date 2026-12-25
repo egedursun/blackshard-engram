@@ -331,6 +331,14 @@ CREATE INDEX messages_streaming ON messages(conversation_id) WHERE status = 'str
 CREATE INDEX messages_queued ON messages(conversation_id) WHERE status = 'queued';
 ";
 
+const SCHEMA_LOOKS: &str = "
+CREATE TABLE world_looks (
+    world_id INTEGER PRIMARY KEY REFERENCES worlds(id) ON DELETE CASCADE,
+    look TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+";
+
 const SCHEMA_PICTURES: &str = "
 ALTER TABLE activity_log ADD COLUMN images TEXT;
 ";
@@ -380,6 +388,10 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration {
         version: 15,
         sql: SCHEMA_LOOKUPS,
+    },
+    Migration {
+        version: 16,
+        sql: SCHEMA_LOOKS,
     },
 ];
 
@@ -696,6 +708,7 @@ mod tests {
             "engram_chats",
             "engram_messages",
             "engram_rooms",
+            "world_looks",
         ] {
             let found: i64 = conn
                 .query_row("SELECT count(*) FROM sqlite_master WHERE name = ?1", [table], |r| r.get(0))

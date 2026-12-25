@@ -106,7 +106,9 @@ export function parts(s: Snap, prefix: string): THREE.Object3D[] {
   return s.live?.parts(prefix) ?? [];
 }
 
-export function holding(s: Snap, kind: string, side?: "L" | "R", reach = 0.09): boolean {
+export const HELD_REACH = 0.09;
+
+export function holding(s: Snap, kind: string, side?: "L" | "R", reach = HELD_REACH): boolean {
   const h = s.held.shown().find((x) => x.kind === kind && x.opacity > 0.5);
   if (!h) return false;
   if (!side) return true;

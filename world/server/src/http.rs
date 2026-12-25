@@ -44,7 +44,10 @@ fn status_of(code: Code) -> StatusCode {
         Code::ActivityBadInput | Code::ChatHistoryBadInput | Code::WakeSettingsBadInput => StatusCode::BAD_REQUEST,
         Code::Unreachable | Code::SpeechModelMissing | Code::TranscribeUnsupported => StatusCode::SERVICE_UNAVAILABLE,
         Code::AudioTooLong => StatusCode::PAYLOAD_TOO_LARGE,
-        Code::TranscribeFailed => StatusCode::BAD_GATEWAY,
+        Code::TranscribeFailed | Code::SpeechFailed => StatusCode::BAD_GATEWAY,
+        Code::VoiceModelMissing | Code::SpeechUnsupported => StatusCode::SERVICE_UNAVAILABLE,
+        Code::NoVoiceClone => StatusCode::CONFLICT,
+        Code::NoSpokenText => StatusCode::BAD_REQUEST,
         Code::OriginRefused => StatusCode::FORBIDDEN,
         Code::AppChatsTaken | Code::CollectiveRefused | Code::CollectiveBusy | Code::ControlRefused | Code::RewindAnswering | Code::ApprovalsUnsupported => {
             StatusCode::CONFLICT
@@ -161,6 +164,7 @@ async fn login(
     };
     if let Some(zone) = asked.time_zone.as_deref().and_then(crate::continuity::parse_zone) {
         let _ = crate::continuity::save_time_zone(&app.db(), session.world_id, zone);
+        app.emit_calendar(session.world_id);
     }
     let answer = LoginAnswer {
         world_id: session.world_id,
@@ -279,6 +283,7 @@ async fn settings(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
     let (needs, needs_open, life, life_limits) = app.person_life(session.world_id);
     let continuity = crate::continuity::load(&app.db(), session.world_id, &app.rules).unwrap_or_else(|_| crate::continuity::Continuity::defaults(&app.rules));
     let gender = app.profile_of_world(session.world_id).map(|p| p.gender).unwrap_or_default();
+    let looks = app.looks_of(session.world_id);
     let time_zone = crate::continuity::time_zone(&app.db(), session.world_id)
         .ok()
         .flatten()
@@ -308,6 +313,7 @@ async fn settings(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
             database_bytes: Some(database_bytes),
             speaker: store::speaker(&app.db(), session.world_id).ok().flatten(),
             key_person: Some(world.person_id.is_some()),
+            looks: Some(looks),
         })
         .into_response(),
         _ => failure(Code::Storage),
@@ -361,6 +367,7 @@ async fn change_settings(
         if crate::continuity::save_time_zone(&app.db(), session.world_id, zone).is_err() {
             return failure(Code::Storage);
         }
+        app.emit_calendar(session.world_id);
     }
     if let Some(raw) = patch.speaker.as_deref() {
         if store::set_speaker(&app.db(), session.world_id, store::speaker_of(raw).as_deref()).is_err() {
@@ -562,6 +569,11 @@ pub fn router(app: Arc<App>) -> Router {
                 .layer(DefaultBodyLimit::max(app.rules.api_body_bytes)),
         )
         .merge(
+            crate::speech::router(Arc::clone(&app))
+                .route_layer(from_fn_with_state(Arc::clone(&app), origin_gate))
+                .layer(DefaultBodyLimit::max(app.rules.api_body_bytes)),
+        )
+        .merge(
             crate::controls::router(Arc::clone(&app))
                 .route_layer(from_fn_with_state(Arc::clone(&app), origin_gate))
                 .layer(DefaultBodyLimit::max(app.rules.api_body_bytes)),
@@ -725,6 +737,7 @@ fn start(app: Arc<App>, addr: SocketAddr, tls: bool) -> Router {
     crate::living::clock(Arc::clone(&app));
     crate::memory::sweep(Arc::clone(&app));
     crate::wake::clock(Arc::clone(&app));
+    crate::calendar::clock(Arc::clone(&app));
     crate::profile::watch(Arc::clone(&app));
     router(app)
 }

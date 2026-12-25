@@ -289,6 +289,7 @@ export type Space = {
   sky: THREE.Group;
   planet: THREE.Mesh;
   update(time: number): void;
+  windows(): THREE.Box3[];
 };
 
 export function buildSpace(openings: Opening[], wallT: number, reducedMotion: boolean): Space {
@@ -353,6 +354,16 @@ export function buildSpace(openings: Opening[], wallT: number, reducedMotion: bo
     update(t) {
       time.value = reducedMotion ? 0 : t;
       sky.rotation.y = skyAngle(t, reducedMotion);
+    },
+    windows() {
+      const pos = mask.geometry.getAttribute("position");
+      const out: THREE.Box3[] = [];
+      for (let i = 0; i + 5 < pos.count; i += 6) {
+        const b = new THREE.Box3();
+        for (let k = 0; k < 6; k++) b.expandByPoint(new THREE.Vector3().fromBufferAttribute(pos, i + k));
+        out.push(b.applyMatrix4(mask.matrix));
+      }
+      return out;
     },
   };
 }

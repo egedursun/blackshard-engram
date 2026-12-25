@@ -1,4 +1,5 @@
 import * as Menu from "@radix-ui/react-dropdown-menu";
+import type { ReactNode } from "react";
 import { Ellipsis, type LucideIcon } from "lucide-react";
 
 import { cn } from "./utils";
@@ -12,7 +13,7 @@ export interface RowMenuItem {
   onSelect: () => void;
 }
 
-export function RowMenu({ label, items, className }: { label: string; items: RowMenuItem[]; className?: string }) {
+export function RowMenu({ label, items, className, lead }: { label: string; items: RowMenuItem[]; className?: string; lead?: ReactNode }) {
   const container = useFloatingContainer();
   const safe = items.filter((item) => !item.danger);
   const danger = items.filter((item) => item.danger);
@@ -47,6 +48,7 @@ export function RowMenu({ label, items, className }: { label: string; items: Row
       </Menu.Trigger>
       <Menu.Portal container={container}>
         <MenuContent align="end" sideOffset={4} className="min-w-[12rem] max-w-[18rem] p-1">
+          {lead}
           {safe.map(row)}
           {safe.length > 0 && danger.length > 0 && <Menu.Separator className="mx-1.5 my-1 h-px bg-border/70" />}
           {danger.map(row)}

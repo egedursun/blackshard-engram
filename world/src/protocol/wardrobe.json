@@ -1,0 +1,1030 @@
+{
+  "beards": [
+    {
+      "en": "none",
+      "id": "none",
+      "modelled": true,
+      "tr": "yok"
+    },
+    {
+      "en": "stubble",
+      "id": "stubble",
+      "modelled": true,
+      "tr": "kirli sakal"
+    },
+    {
+      "en": "moustache",
+      "id": "moustache",
+      "modelled": true,
+      "tr": "bıyık"
+    },
+    {
+      "en": "thick moustache",
+      "id": "thick_moustache",
+      "modelled": true,
+      "tr": "kalın bıyık"
+    },
+    {
+      "en": "goatee",
+      "id": "goatee",
+      "modelled": true,
+      "tr": "keçi sakalı"
+    },
+    {
+      "en": "sideburns",
+      "id": "sideburns",
+      "modelled": true,
+      "tr": "favori"
+    },
+    {
+      "en": "short beard",
+      "id": "short_beard",
+      "modelled": true,
+      "tr": "kısa sakal"
+    },
+    {
+      "en": "long beard",
+      "id": "long_beard",
+      "modelled": true,
+      "tr": "uzun sakal"
+    }
+  ],
+  "builds": [
+    {
+      "deltas": [
+        {
+          "depth": 0.92,
+          "part": "neck",
+          "width": 0.92
+        },
+        {
+          "depth": 0.9,
+          "part": "chest",
+          "width": 0.9
+        },
+        {
+          "depth": 0.88,
+          "part": "waist",
+          "width": 0.86
+        },
+        {
+          "depth": 0.9,
+          "part": "hips",
+          "width": 0.9
+        },
+        {
+          "depth": 0.9,
+          "part": "shoulder",
+          "width": 0.9
+        },
+        {
+          "depth": 0.86,
+          "part": "upperArm",
+          "width": 0.86
+        },
+        {
+          "depth": 0.88,
+          "part": "forearm",
+          "width": 0.88
+        },
+        {
+          "depth": 0.86,
+          "part": "thigh",
+          "width": 0.86
+        },
+        {
+          "depth": 0.9,
+          "part": "shin",
+          "width": 0.9
+        }
+      ],
+      "en": "slim",
+      "id": "slim",
+      "modelled": true,
+      "tr": "ince"
+    },
+    {
+      "deltas": [],
+      "en": "medium",
+      "id": "medium",
+      "modelled": true,
+      "tr": "orta"
+    },
+    {
+      "deltas": [
+        {
+          "depth": 1.1,
+          "part": "neck",
+          "width": 1.1
+        },
+        {
+          "depth": 1.08,
+          "part": "chest",
+          "width": 1.04
+        },
+        {
+          "depth": 1.06,
+          "part": "waist",
+          "width": 1.03
+        },
+        {
+          "depth": 1.08,
+          "part": "hips",
+          "width": 1.04
+        },
+        {
+          "depth": 1.1,
+          "part": "shoulder",
+          "width": 1.1
+        },
+        {
+          "depth": 1.06,
+          "part": "upperArm",
+          "width": 1.1
+        },
+        {
+          "depth": 1.0,
+          "part": "forearm",
+          "width": 1.06
+        },
+        {
+          "depth": 1.04,
+          "part": "thigh",
+          "width": 1.08
+        },
+        {
+          "depth": 1.04,
+          "part": "shin",
+          "width": 1.06
+        }
+      ],
+      "en": "large",
+      "id": "large",
+      "modelled": true,
+      "tr": "iri"
+    }
+  ],
+  "colours": [
+    {
+      "en": "black",
+      "id": "black",
+      "tone": "#1f2125",
+      "tr": "siyah"
+    },
+    {
+      "en": "white",
+      "id": "white",
+      "tone": "#f2f2ef",
+      "tr": "beyaz"
+    },
+    {
+      "en": "grey",
+      "id": "grey",
+      "tone": "#8a8f98",
+      "tr": "gri"
+    },
+    {
+      "en": "navy",
+      "id": "navy",
+      "tone": "#26304f",
+      "tr": "lacivert"
+    },
+    {
+      "en": "blue",
+      "id": "blue",
+      "tone": "#3a63b8",
+      "tr": "mavi"
+    },
+    {
+      "en": "green",
+      "id": "green",
+      "tone": "#2f7d4f",
+      "tr": "yeşil"
+    },
+    {
+      "en": "red",
+      "id": "red",
+      "tone": "#c23b3b",
+      "tr": "kırmızı"
+    },
+    {
+      "en": "orange",
+      "id": "orange",
+      "tone": "#e07b2e",
+      "tr": "turuncu"
+    },
+    {
+      "en": "yellow",
+      "id": "yellow",
+      "tone": "#e8c63a",
+      "tr": "sarı"
+    },
+    {
+      "en": "pink",
+      "id": "pink",
+      "tone": "#e58fb1",
+      "tr": "pembe"
+    },
+    {
+      "en": "purple",
+      "id": "purple",
+      "tone": "#6a4c93",
+      "tr": "mor"
+    },
+    {
+      "en": "brown",
+      "id": "brown",
+      "tone": "#6b4a35",
+      "tr": "kahverengi"
+    }
+  ],
+  "eyes": [
+    {
+      "en": "brown",
+      "id": "brown",
+      "tone": "#5a3a22",
+      "tr": "kahverengi"
+    },
+    {
+      "en": "hazel",
+      "id": "hazel",
+      "tone": "#8a6a3a",
+      "tr": "ela"
+    },
+    {
+      "en": "green",
+      "id": "green",
+      "tone": "#4f7a4a",
+      "tr": "yeşil"
+    },
+    {
+      "en": "blue",
+      "id": "blue",
+      "tone": "#4a6fa5",
+      "tr": "mavi"
+    },
+    {
+      "en": "grey",
+      "id": "grey",
+      "tone": "#7d8590",
+      "tr": "gri"
+    },
+    {
+      "en": "black",
+      "id": "black",
+      "tone": "#1d2029",
+      "tr": "siyah"
+    }
+  ],
+  "hair_colours": [
+    {
+      "en": "black",
+      "id": "black",
+      "tone": "#1c1a1a",
+      "tr": "siyah"
+    },
+    {
+      "en": "brown",
+      "id": "brown",
+      "tone": "#4a3022",
+      "tr": "kahverengi"
+    },
+    {
+      "en": "blond",
+      "id": "blond",
+      "tone": "#d9b86a",
+      "tr": "sarı"
+    },
+    {
+      "en": "red",
+      "id": "red",
+      "tone": "#a4472a",
+      "tr": "kızıl"
+    },
+    {
+      "en": "grey",
+      "id": "grey",
+      "tone": "#8d8d8d",
+      "tr": "gri"
+    },
+    {
+      "en": "white",
+      "id": "white",
+      "tone": "#e8e6e1",
+      "tr": "beyaz"
+    }
+  ],
+  "hair_styles": [
+    {
+      "en": "bald",
+      "id": "bald",
+      "modelled": true,
+      "tr": "kel"
+    },
+    {
+      "en": "short",
+      "id": "short",
+      "modelled": true,
+      "tr": "kısa"
+    },
+    {
+      "en": "bob",
+      "id": "bob",
+      "modelled": true,
+      "tr": "küt"
+    },
+    {
+      "en": "long",
+      "id": "long",
+      "modelled": true,
+      "tr": "uzun"
+    },
+    {
+      "en": "ponytail",
+      "id": "ponytail",
+      "modelled": true,
+      "tr": "atkuyruğu"
+    },
+    {
+      "en": "bun",
+      "id": "bun",
+      "modelled": true,
+      "tr": "topuz"
+    },
+    {
+      "en": "afro",
+      "id": "afro",
+      "modelled": true,
+      "tr": "afro"
+    }
+  ],
+  "legacy": {
+    "female": {
+      "beard": {
+        "colour": "brown",
+        "style": "none",
+        "tone": null
+      },
+      "bottom": {
+        "colour": "navy",
+        "pattern": "plain",
+        "piece": "trousers",
+        "tone": {
+          "main": "#3b3350",
+          "shades": []
+        }
+      },
+      "build": "medium",
+      "extras": [],
+      "eyes": {
+        "name": "black",
+        "tone": {
+          "main": "#1d2029",
+          "shades": []
+        }
+      },
+      "eyewear": null,
+      "hair": {
+        "colour": "brown",
+        "style": "long",
+        "tone": {
+          "main": "#5b3626",
+          "shades": []
+        }
+      },
+      "head": null,
+      "one_piece": null,
+      "outer": {
+        "colour": "green",
+        "pattern": "plain",
+        "piece": "jacket",
+        "tone": {
+          "main": "#1f6168",
+          "shades": [
+            "#2a737b",
+            "#1a535a"
+          ]
+        }
+      },
+      "shoes": {
+        "colour": "brown",
+        "pattern": "plain",
+        "piece": "trainers",
+        "tone": {
+          "main": "#6a4a3e",
+          "shades": [
+            "#eef1f5"
+          ]
+        }
+      },
+      "skin": {
+        "name": "light",
+        "tone": {
+          "main": "#eec09a",
+          "shades": [
+            "#ddaa84"
+          ]
+        }
+      },
+      "socks": {
+        "colour": null,
+        "pattern": "plain",
+        "piece": "no_socks",
+        "tone": null
+      },
+      "top": {
+        "colour": "white",
+        "pattern": "plain",
+        "piece": "tshirt",
+        "tone": {
+          "main": "#efe6d8",
+          "shades": []
+        }
+      }
+    },
+    "male": {
+      "beard": {
+        "colour": "brown",
+        "style": "none",
+        "tone": null
+      },
+      "bottom": {
+        "colour": "navy",
+        "pattern": "plain",
+        "piece": "trousers",
+        "tone": {
+          "main": "#28324f",
+          "shades": []
+        }
+      },
+      "build": "medium",
+      "extras": [],
+      "eyes": {
+        "name": "black",
+        "tone": {
+          "main": "#1d2029",
+          "shades": []
+        }
+      },
+      "eyewear": null,
+      "hair": {
+        "colour": "brown",
+        "style": "short",
+        "tone": {
+          "main": "#3b2a24",
+          "shades": []
+        }
+      },
+      "head": null,
+      "one_piece": null,
+      "outer": {
+        "colour": "blue",
+        "pattern": "plain",
+        "piece": "jacket",
+        "tone": {
+          "main": "#3d5a94",
+          "shades": [
+            "#4a6aa8",
+            "#33497c"
+          ]
+        }
+      },
+      "shoes": {
+        "colour": "navy",
+        "pattern": "plain",
+        "piece": "trainers",
+        "tone": {
+          "main": "#2b2f37",
+          "shades": [
+            "#eef1f5"
+          ]
+        }
+      },
+      "skin": {
+        "name": "light",
+        "tone": {
+          "main": "#f1c6a4",
+          "shades": [
+            "#e2b08e"
+          ]
+        }
+      },
+      "socks": {
+        "colour": null,
+        "pattern": "plain",
+        "piece": "no_socks",
+        "tone": null
+      },
+      "top": null
+    }
+  },
+  "max_extras": 7,
+  "patterns": [
+    {
+      "en": "plain",
+      "id": "plain",
+      "tr": "düz"
+    },
+    {
+      "en": "striped",
+      "id": "striped",
+      "tr": "çizgili"
+    },
+    {
+      "en": "checked",
+      "id": "checked",
+      "tr": "kareli"
+    },
+    {
+      "en": "polka-dot",
+      "id": "dotted",
+      "tr": "puantiyeli"
+    },
+    {
+      "en": "camouflage",
+      "id": "camo",
+      "tr": "kamuflaj"
+    }
+  ],
+  "pieces": [
+    {
+      "coloured": true,
+      "en": "dress",
+      "id": "dress",
+      "modelled": "no",
+      "patterned": true,
+      "slot": "one_piece",
+      "tr": "elbise"
+    },
+    {
+      "coloured": true,
+      "en": "jumpsuit",
+      "id": "jumpsuit",
+      "modelled": "no",
+      "patterned": true,
+      "slot": "one_piece",
+      "tr": "tulum"
+    },
+    {
+      "coloured": true,
+      "en": "bathrobe",
+      "id": "bathrobe",
+      "modelled": "no",
+      "patterned": true,
+      "slot": "one_piece",
+      "tr": "bornoz"
+    },
+    {
+      "coloured": true,
+      "en": "T-shirt",
+      "id": "tshirt",
+      "modelled": "under_outer",
+      "patterned": true,
+      "slot": "top",
+      "tr": "tişört"
+    },
+    {
+      "coloured": true,
+      "en": "long-sleeved top",
+      "id": "long_sleeve",
+      "modelled": "no",
+      "patterned": true,
+      "slot": "top",
+      "tr": "uzun kollu"
+    },
+    {
+      "coloured": true,
+      "en": "shirt",
+      "id": "shirt",
+      "modelled": "no",
+      "patterned": true,
+      "slot": "top",
+      "tr": "gömlek"
+    },
+    {
+      "coloured": true,
+      "en": "sweater",
+      "id": "sweater",
+      "modelled": "no",
+      "patterned": true,
+      "slot": "top",
+      "tr": "kazak"
+    },
+    {
+      "coloured": true,
+      "en": "hoodie",
+      "id": "hoodie",
+      "modelled": "no",
+      "patterned": true,
+      "slot": "top",
+      "tr": "kapüşonlu"
+    },
+    {
+      "coloured": true,
+      "en": "tank top",
+      "id": "tank_top",
+      "modelled": "no",
+      "patterned": true,
+      "slot": "top",
+      "tr": "atlet"
+    },
+    {
+      "coloured": true,
+      "en": "jacket",
+      "id": "jacket",
+      "modelled": "yes",
+      "patterned": true,
+      "slot": "outer",
+      "tr": "ceket"
+    },
+    {
+      "coloured": true,
+      "en": "jeans",
+      "id": "jeans",
+      "modelled": "no",
+      "patterned": true,
+      "slot": "bottom",
+      "tr": "kot"
+    },
+    {
+      "coloured": true,
+      "en": "trousers",
+      "id": "trousers",
+      "modelled": "yes",
+      "patterned": true,
+      "slot": "bottom",
+      "tr": "kumaş pantolon"
+    },
+    {
+      "coloured": true,
+      "en": "joggers",
+      "id": "joggers",
+      "modelled": "no",
+      "patterned": true,
+      "slot": "bottom",
+      "tr": "eşofman altı"
+    },
+    {
+      "coloured": true,
+      "en": "shorts",
+      "id": "shorts",
+      "modelled": "no",
+      "patterned": true,
+      "slot": "bottom",
+      "tr": "şort"
+    },
+    {
+      "coloured": true,
+      "en": "skirt",
+      "id": "skirt",
+      "modelled": "no",
+      "patterned": true,
+      "slot": "bottom",
+      "tr": "etek"
+    },
+    {
+      "coloured": true,
+      "en": "leggings",
+      "id": "leggings",
+      "modelled": "no",
+      "patterned": true,
+      "slot": "bottom",
+      "tr": "tayt"
+    },
+    {
+      "coloured": true,
+      "en": "trainers",
+      "id": "trainers",
+      "modelled": "yes",
+      "patterned": false,
+      "slot": "shoes",
+      "tr": "spor ayakkabı"
+    },
+    {
+      "coloured": true,
+      "en": "dress shoes",
+      "id": "dress_shoes",
+      "modelled": "no",
+      "patterned": false,
+      "slot": "shoes",
+      "tr": "klasik ayakkabı"
+    },
+    {
+      "coloured": true,
+      "en": "boots",
+      "id": "boots",
+      "modelled": "no",
+      "patterned": false,
+      "slot": "shoes",
+      "tr": "bot"
+    },
+    {
+      "coloured": true,
+      "en": "heels",
+      "id": "heels",
+      "modelled": "no",
+      "patterned": false,
+      "slot": "shoes",
+      "tr": "topuklu"
+    },
+    {
+      "coloured": true,
+      "en": "sandals",
+      "id": "sandals",
+      "modelled": "no",
+      "patterned": false,
+      "slot": "shoes",
+      "tr": "sandalet"
+    },
+    {
+      "coloured": true,
+      "en": "slippers",
+      "id": "slippers",
+      "modelled": "no",
+      "patterned": false,
+      "slot": "shoes",
+      "tr": "terlik"
+    },
+    {
+      "coloured": false,
+      "en": "bare feet",
+      "id": "barefoot",
+      "modelled": "no",
+      "patterned": false,
+      "slot": "shoes",
+      "tr": "çıplak ayak"
+    },
+    {
+      "coloured": false,
+      "en": "no socks",
+      "id": "no_socks",
+      "modelled": "yes",
+      "patterned": false,
+      "slot": "socks",
+      "tr": "çorapsız"
+    },
+    {
+      "coloured": true,
+      "en": "short socks",
+      "id": "short_socks",
+      "modelled": "no",
+      "patterned": false,
+      "slot": "socks",
+      "tr": "kısa çorap"
+    },
+    {
+      "coloured": true,
+      "en": "long socks",
+      "id": "long_socks",
+      "modelled": "no",
+      "patterned": false,
+      "slot": "socks",
+      "tr": "uzun çorap"
+    },
+    {
+      "coloured": true,
+      "en": "over-the-knee socks",
+      "id": "over_knee_socks",
+      "modelled": "no",
+      "patterned": false,
+      "slot": "socks",
+      "tr": "diz üstü çorap"
+    },
+    {
+      "coloured": true,
+      "en": "hat",
+      "id": "hat",
+      "modelled": "no",
+      "patterned": true,
+      "slot": "head",
+      "tr": "şapka"
+    },
+    {
+      "coloured": true,
+      "en": "beanie",
+      "id": "beanie",
+      "modelled": "no",
+      "patterned": true,
+      "slot": "head",
+      "tr": "bere"
+    },
+    {
+      "coloured": true,
+      "en": "flat cap",
+      "id": "cap",
+      "modelled": "no",
+      "patterned": true,
+      "slot": "head",
+      "tr": "kasket"
+    },
+    {
+      "coloured": true,
+      "en": "glasses",
+      "id": "glasses",
+      "modelled": "no",
+      "patterned": false,
+      "slot": "eyewear",
+      "tr": "gözlük"
+    },
+    {
+      "coloured": true,
+      "en": "sunglasses",
+      "id": "sunglasses",
+      "modelled": "no",
+      "patterned": false,
+      "slot": "eyewear",
+      "tr": "güneş gözlüğü"
+    },
+    {
+      "coloured": true,
+      "en": "scarf",
+      "id": "scarf",
+      "modelled": "no",
+      "patterned": true,
+      "slot": "extra",
+      "tr": "atkı"
+    },
+    {
+      "coloured": true,
+      "en": "tie",
+      "id": "tie",
+      "modelled": "no",
+      "patterned": true,
+      "slot": "extra",
+      "tr": "kravat"
+    },
+    {
+      "coloured": true,
+      "en": "necklace",
+      "id": "necklace",
+      "modelled": "no",
+      "patterned": false,
+      "slot": "extra",
+      "tr": "kolye"
+    },
+    {
+      "coloured": true,
+      "en": "earrings",
+      "id": "earrings",
+      "modelled": "no",
+      "patterned": false,
+      "slot": "extra",
+      "tr": "küpe"
+    },
+    {
+      "coloured": true,
+      "en": "watch",
+      "id": "watch",
+      "modelled": "no",
+      "patterned": false,
+      "slot": "extra",
+      "tr": "saat"
+    },
+    {
+      "coloured": true,
+      "en": "backpack",
+      "id": "backpack",
+      "modelled": "no",
+      "patterned": true,
+      "slot": "extra",
+      "tr": "sırt çantası"
+    },
+    {
+      "coloured": true,
+      "en": "headphones",
+      "id": "headphones",
+      "modelled": "no",
+      "patterned": false,
+      "slot": "extra",
+      "tr": "kulaklık"
+    }
+  ],
+  "render": {
+    "deeper_permille": 160,
+    "faces": {
+      "female": {
+        "brows": "soft",
+        "lashes": true,
+        "mouth": "#c4645c",
+        "white": "#ffffff"
+      },
+      "male": {
+        "brows": "straight",
+        "lashes": false,
+        "mouth": "#b8574a",
+        "white": "#ffffff"
+      }
+    },
+    "jacket_trim": "#ff8a5c",
+    "lighter_permille": 120,
+    "stubble_permille": 300,
+    "trainer_sole": "#eef1f5"
+  },
+  "shortcuts": [
+    {
+      "en": "T-shirt and jeans",
+      "id": "tshirt_jeans",
+      "pieces": [
+        "tshirt",
+        "jeans"
+      ],
+      "tr": "tişört ve kot"
+    },
+    {
+      "en": "hoodie and joggers",
+      "id": "hoodie_joggers",
+      "pieces": [
+        "hoodie",
+        "joggers"
+      ],
+      "tr": "kapüşonlu ve eşofman"
+    },
+    {
+      "en": "shirt and trousers",
+      "id": "shirt_trousers",
+      "pieces": [
+        "shirt",
+        "trousers"
+      ],
+      "tr": "gömlek ve pantolon"
+    },
+    {
+      "en": "suit",
+      "id": "suit",
+      "pieces": [
+        "shirt",
+        "jacket",
+        "trousers",
+        "tie"
+      ],
+      "tr": "takım elbise"
+    },
+    {
+      "en": "pyjamas",
+      "id": "pyjamas",
+      "pieces": [
+        "long_sleeve",
+        "joggers"
+      ],
+      "tr": "pijama"
+    },
+    {
+      "en": "tank top and shorts",
+      "id": "tank_shorts",
+      "pieces": [
+        "tank_top",
+        "shorts"
+      ],
+      "tr": "atlet ve şort"
+    }
+  ],
+  "skins": [
+    {
+      "en": "very light",
+      "id": "very_light",
+      "tone": "#f7dfcc",
+      "tr": "çok açık"
+    },
+    {
+      "en": "light",
+      "id": "light",
+      "tone": "#eec3a0",
+      "tr": "açık"
+    },
+    {
+      "en": "wheat",
+      "id": "wheat",
+      "tone": "#d6a47c",
+      "tr": "buğday"
+    },
+    {
+      "en": "tan",
+      "id": "tan",
+      "tone": "#b07a55",
+      "tr": "esmer"
+    },
+    {
+      "en": "dark",
+      "id": "dark",
+      "tone": "#7e5238",
+      "tr": "koyu"
+    },
+    {
+      "en": "very dark",
+      "id": "very_dark",
+      "tone": "#4f3224",
+      "tr": "çok koyu"
+    }
+  ],
+  "slots": [
+    "one_piece",
+    "top",
+    "outer",
+    "bottom",
+    "shoes",
+    "socks",
+    "head",
+    "eyewear",
+    "extra"
+  ]
+}

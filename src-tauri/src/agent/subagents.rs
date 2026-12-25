@@ -44,7 +44,7 @@ pub fn tools() -> Vec<Tool> {
     vec![
         Tool::new(
             RUN,
-            "Works on several independent parts of a bigger job at the same time. Each part is done by a helper that is you, with your memory and tools, starting fresh without this conversation, and that reports back what it found or did. Use it when the parts don't depend on each other and each needs real work, such as searching many memories, documents or web pages, or preparing several pieces at once; do small or connected steps yourself. By default the helpers work in the background: you can keep talking, and their reports arrive in this conversation when they finish. Call agent_wait if you need the reports before you answer, or set background to false to wait for them right away.",
+            "Works on several independent parts of a bigger job at the same time. Each part is done by a helper that is you, with your memory and tools, starting fresh without this conversation, and that reports back what it found or did. By default the helpers work in the background: the conversation goes on, and their reports arrive in this conversation when they finish. agent_wait returns the reports in the current turn; with background false this call itself waits for them.",
             schema(json!({ "type": "object", "properties": {
                 "tasks": { "type": "array", "minItems": 1, "maxItems": MAX_HELPERS, "items": { "type": "object", "properties": {
                     "title": { "type": "string", "description": "A short name for this part." },
@@ -81,7 +81,7 @@ pub fn tools() -> Vec<Tool> {
             schema(json!({ "type": "object", "properties": {
                 "run_id": { "type": "string" },
                 "index": { "type": "integer", "description": "Which helper, from 0." },
-                "message": { "type": "string", "description": "What you want to tell it, with everything it needs to act on it." }
+                "message": { "type": "string", "description": "The message for it, with everything it needs to act on it." }
             }, "required": ["run_id", "index", "message"] })),
         )
         .with_title(crate::t!("core.subagents.tools.message"))
@@ -109,9 +109,9 @@ pub fn tools() -> Vec<Tool> {
         .with_annotations(annotations(true)),
         Tool::new(
             PARENT,
-            "Sends a short message to the agent that started you, while you keep working: a finding it needs now, a question you can settle without it, or how far you are. It reads it in its turn, or in its next one if it is busy. Your report still comes at the end as usual; don't use this for the report itself.",
+            "Sends a short message to the agent that started you while you keep working: a finding it needs now, a question that does not block you, or how far you are. It reads it in its turn, or in its next one if it is busy. Your report at the end is separate from these messages.",
             schema(json!({ "type": "object", "properties": {
-                "message": { "type": "string", "description": "What it should know, complete on its own." }
+                "message": { "type": "string", "description": "The message, complete on its own." }
             }, "required": ["message"] })),
         )
         .with_title(crate::t!("core.subagents.tools.parent"))
@@ -266,7 +266,7 @@ async fn to_parent<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, args: &Val
             tauri::async_runtime::spawn(async move { deliver_messages(app, data, session).await });
         }
     }
-    CallToolResult::success(vec![Content::text(json!({ "sent": true, "note": "The agent that started you gets this in its turn. Keep working on your part; your report still comes at the end." }).to_string())])
+    CallToolResult::success(vec![Content::text(json!({ "sent": true, "note": "The agent that started you gets this in its turn. Your report at the end is separate." }).to_string())])
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -283,6 +283,15 @@ pub struct HelperView {
     pub report: Option<String>,
     pub started_at: i64,
     pub finished_at: Option<i64>,
+}
+
+impl HelperView {
+    pub fn told(&self) -> Option<String> {
+        match self.report.as_deref() {
+            Some(report) if self.status == "error" => Some(crate::t!("core.subagents.failed", error = crate::i18n::for_clone(report))),
+            other => other.map(str::to_string),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -719,7 +728,7 @@ async fn run_inner<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, he
 }
 
 fn reports_json(views: &[HelperView]) -> Value {
-    json!(views.iter().map(|h| json!({ "index": h.index, "title": h.title, "status": h.status, "ok": h.status == "done", "report": h.report, "steps": h.steps })).collect::<Vec<_>>())
+    json!(views.iter().map(|h| json!({ "index": h.index, "title": h.title, "status": h.status, "ok": h.status == "done", "report": h.told(), "steps": h.steps })).collect::<Vec<_>>())
 }
 
 async fn deliver<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, session: String, run_id: String) {
@@ -750,7 +759,7 @@ async fn deliver<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, sess
         let titles: Vec<String> = views.iter().map(|h| h.title.clone()).collect();
         let body = views
             .iter()
-            .map(|h| format!("### {} ({})\n{}", h.title, h.status, h.report.clone().unwrap_or_default()))
+            .map(|h| format!("### {} ({})\n{}", h.title, h.status, h.told().unwrap_or_default()))
             .collect::<Vec<_>>()
             .join("\n\n");
         let text = crate::t!("ai.agent.helpers_done", reports = body);
@@ -848,7 +857,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
             let run_id = args.get("run_id").and_then(Value::as_str).unwrap_or("").trim().to_string();
             let Some(views) = owned(&run_id) else { return fail(format!("No helpers with run_id {run_id} in this conversation.")) };
             let Some(index) = args.get("index").and_then(Value::as_u64).map(|i| i as usize).filter(|i| views.iter().any(|h| h.index == *i)) else {
-                return fail(format!("index must be one of the helpers of this run, from 0 to {}.", views.len().saturating_sub(1)));
+                return fail(format!("index is one of the helpers of this run, from 0 to {}.", views.len().saturating_sub(1)));
             };
             let text = args.get("message").and_then(Value::as_str).unwrap_or("");
             let made = crate::tools::hook::origin(ctx.data, ctx.caller);
@@ -875,7 +884,8 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
             let helpers: Vec<Value> = page
                 .into_iter()
                 .map(|h| {
-                    let full = h.report.as_deref().unwrap_or("").trim();
+                    let told = h.told().unwrap_or_default();
+                    let full = told.trim();
                     let mut preview: String = full.chars().take(300).collect();
                     if preview.len() < full.len() {
                         preview.push('…');
@@ -905,12 +915,12 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
                         "seconds": (h.finished_at.unwrap_or(now) - h.started_at) / 1000,
                         "actions": actions,
                         "latest_text": if finished { None } else { latest },
-                        "report": if finished { h.report.clone() } else { None },
+                        "report": if finished { h.told() } else { None },
                     })
                 })
                 .collect();
             if details.is_empty() {
-                return fail(format!("index must be one of the helpers of this run, from 0 to {}.", views.len().saturating_sub(1)));
+                return fail(format!("index is one of the helpers of this run, from 0 to {}.", views.len().saturating_sub(1)));
             }
             let told = ctx.data.conn().ok().and_then(|c| messages_of_run(&c, &run_id, true).ok()).unwrap_or_default();
             let messages: Vec<Value> = told.iter().map(|m| json!({ "index": m.index, "title": m.title, "message": m.text, "at": crate::chat::iso_time(m.created_at) })).collect();
@@ -974,7 +984,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
                 });
                 let helpers: Vec<Value> = titles.iter().enumerate().map(|(i, t)| json!({ "index": i, "title": t })).collect();
                 return CallToolResult::success(vec![Content::text(
-                    json!({ "run_id": run_id, "background": true, "helpers": helpers, "note": "The helpers are working in the background. Tell the person, in your own words, that they've started; their reports will arrive in this conversation when they finish. If you need the reports before you answer, call agent_wait." }).to_string(),
+                    json!({ "run_id": run_id, "background": true, "helpers": helpers, "note": "The helpers are working in the background; their reports arrive in this conversation when they finish. agent_wait returns them in the current turn." }).to_string(),
                 )]);
             }
             let outcomes = tokio::select! {
@@ -1040,6 +1050,20 @@ mod tests {
         assert_eq!(steps.blocks[0]["status"], "done");
         assert_eq!((steps.blocks[2]["type"].as_str(), steps.blocks[2]["from"].as_str()), (Some("steer"), Some("clone")), "a note from the clone is told apart from one by the person");
         assert_eq!(steps.last_text, "Buldum.");
+    }
+
+    #[test]
+    fn a_failed_helper_reaches_its_clone_as_a_fixed_fact_while_its_own_report_stays() {
+        for lang in crate::i18n::Lang::ALL {
+            crate::i18n::within(lang, || {
+                let shown = crate::t!("core.chat.api.key_rejected", detail = "401");
+                let view = |status: &str| super::HelperView { run_id: "r".into(), index: 0, session_id: "s".into(), title: "t".into(), prompt: "p".into(), status: status.into(), steps: 0, tool: None, report: Some(shown.clone()), started_at: 0, finished_at: Some(1) };
+                let failed = view("error");
+                assert_eq!(failed.told(), Some(crate::t!("core.subagents.failed", error = crate::t!("core.clone.chat.api.key_rejected", detail = "401"))));
+                assert_eq!(failed.report.as_deref(), Some(shown.as_str()), "the person still sees the engine's own words");
+                assert_eq!(view("done").told(), Some(shown.clone()), "a finished helper's report goes as it was written");
+            });
+        }
     }
 
     mod integration {

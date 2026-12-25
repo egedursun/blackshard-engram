@@ -4,6 +4,7 @@ import { DOOR_SIDE, house, houseBounds, overlaps, type Box, type HouseWall, type
 import { PARTITIONS } from "../items/catalog";
 import { WINDOW_HEAD, WINDOW_SILL, typewriters, type Point } from "../layout";
 import { LEDGE, buildExterior, type Exterior } from "./exterior";
+import type { Seen } from "./motion";
 import { buildSpace, type Opening, type Space } from "./space";
 import { materialClass } from "./instancer";
 import { contactShadows, wallOcclusion } from "./shading";
@@ -300,6 +301,9 @@ export type Building = {
   exterior: Exterior;
   update(time: number, dt: number, actors: Point[]): void;
   doorOpen(): number[];
+  moving(seen: Seen): boolean;
+  lamps: { x: number; z: number }[];
+  fill: THREE.Material;
 };
 
 export function roomLines(): { room: string; box: Box }[] {
@@ -396,6 +400,7 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
   const tops = new Collector();
   const flat = new Collector();
   const glow = new Collector();
+  const lamps: { x: number; z: number }[] = [];
   const clear = new Collector();
 
   const hw = hull[2] - hull[0];
@@ -595,6 +600,7 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
       solid.bevel(frameMat, housing, SCONCE.y, SCONCE.y + SCONCE.h, 0.008);
       const lens: Box = along ? [a - SCONCE.w * 0.45, face + d + SCONCE.depth, a + SCONCE.w * 0.45, face + d + SCONCE.depth + 0.004] : [face + d + SCONCE.depth, a - SCONCE.w * 0.45, face + d + SCONCE.depth + 0.004, a + SCONCE.w * 0.45];
       glow.box(sconceMat(room), lens, SCONCE.y + 0.03, SCONCE.y + SCONCE.h - 0.03);
+      lamps.push({ x: at.x, z: at.y });
     }
     const mid3 = along ? (wall.box[1] + wall.box[3]) / 2 : (wall.box[0] + wall.box[2]) / 2;
     for (const o of open) {
@@ -680,6 +686,11 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
   const infos = doorInfos();
   const leaves = doorLeaves();
   const open = infos.map(() => 0);
+  const swung = new Set<number>();
+  const reach = leaves.map((l) => new THREE.Box3(new THREE.Vector3(l.closed[0] - l.travel, 0, l.closed[1] - l.travel), new THREE.Vector3(l.closed[2] + l.travel, CUT_WALL_HEIGHT, l.closed[3] + l.travel)));
+  let ticked = false;
+  let clock = NaN;
+  let lit: { windows: THREE.Box3[]; outside: THREE.Box3[] } | null = null;
   const unit = new THREE.BoxGeometry(1, 1, 1);
   const white = new Float32Array(unit.attributes.position.count * 3).fill(1);
   const tinted = unit.clone();
@@ -727,17 +738,36 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
     group,
     space,
     exterior,
+    lamps,
+    fill: materialClass(sideWallMat) ?? sideWallMat,
     update(time, dt, actors) {
+      ticked = time !== clock;
+      clock = time;
       space.update(time);
       exterior.update(time);
+      swung.clear();
       infos.forEach((d, k) => {
         const target = doorOpenTarget(d, actors);
+        const was = open[k];
         open[k] += (target - open[k]) * Math.min(1, dt * DOOR_RATE);
         if (Math.abs(target - open[k]) < 1e-3) open[k] = target;
+        if (open[k] !== was) swung.add(k);
       });
       place();
     },
     doorOpen: () => [...open],
+    moving(seen) {
+      if (leaves.some((l, k) => swung.has(l.door) && seen(reach[k]))) return true;
+      if (!ticked) return false;
+      if (!lit) group.updateMatrixWorld();
+      lit ??= { windows: space.windows().map((b) => b.clone().applyMatrix4(space.group.matrixWorld)), outside: [new THREE.Box3().setFromObject(exterior.dish), ...exterior.parts.filter((p) => p.name === "beacon").map((p) => p.box.clone().applyMatrix4(exterior.group.matrixWorld))] };
+      const shown = (o: THREE.Object3D) => {
+        for (let q: THREE.Object3D | null = o; q; q = q.parent) if (!q.visible) return false;
+        return true;
+      };
+      if (shown(space.sky) && lit.windows.some(seen)) return true;
+      return shown(exterior.group) && lit.outside.some(seen);
+    },
   };
 }
 

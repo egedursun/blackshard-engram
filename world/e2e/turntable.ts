@@ -2,10 +2,12 @@ import * as THREE from "three";
 import { Actor } from "../src/anim/actor";
 import { IN_PLACE } from "../src/anim/ekb";
 import { move } from "../src/anim/kits";
+import { loadMoves } from "../src/anim/moves";
 import { copiesOf } from "../src/anim/spots";
 import { applyPose, idlePose, type Pose } from "../src/character/pose";
 import { buildRig } from "../src/character/rig";
-import { OUTFITS, PROPORTIONS, bodyFor, type HairStyle } from "../src/character/outfit";
+import { BUILDS, OUTFITS, PROPORTIONS, SERVED, bodyFor, outfitOf, type Build, type HairStyle } from "../src/character/outfit";
+import type { Look } from "../src/protocol";
 import { ISO_DIRECTION, buildStage } from "../src/scene/stage";
 import { RENDER } from "../src/scene/theme";
 
@@ -15,6 +17,7 @@ export const TURNTABLE = {
   gutter: 96,
   title: 34,
   frame: 0.6,
+  body: 2.1,
   fps: 30,
   yaws: [0, 45, 90, 135, 180, 225, 270, 315],
   top: new THREE.Vector3(0.06, 1, 0.06).normalize(),
@@ -61,8 +64,13 @@ function sample(id: string, pick: "down" | "up", body: "male" | "female"): Pose 
 function main(): void {
   const q = new URLSearchParams(location.search);
   const body = bodyFor(q.get("body") ?? "female");
-  const style = (q.get("style") ?? OUTFITS[body].hair.style) as HairStyle;
+  const dressed = q.get("look") ? ({ ...SERVED[body], ...(JSON.parse(q.get("look")!) as Partial<Look>) } as Look) : null;
+  const base = dressed ? outfitOf(dressed, body) : OUTFITS[body];
+  const style = (q.get("style") ?? base.hair.style) as HairStyle;
+  const build = BUILDS.find((b) => b === (q.get("build") ?? dressed?.build)) ?? ("medium" as Build);
+  const whole = q.get("frame") === "body";
   const tag = q.get("tag") ?? "";
+  const title = q.get("title") ?? `${style} hair on the ${body} head`;
   const only = q.get("poses")?.split(",") ?? null;
   const T = { ...TURNTABLE, cell: Number(q.get("cell") ?? TURNTABLE.cell), poses: TURNTABLE.poses.filter((p) => !only || only.includes(p.name)) };
   const cellCanvas = document.getElementById("cell") as HTMLCanvasElement;
@@ -71,8 +79,8 @@ function main(): void {
   const stage = buildStage(cellCanvas, "high");
   stage.renderer.setPixelRatio(1);
   stage.resize();
-  const outfit = { ...OUTFITS[body], hair: { ...OUTFITS[body].hair, style } };
-  const rig = buildRig({ body, outfit });
+  const outfit = { ...base, hair: { ...base.hair, style } };
+  const rig = buildRig({ body, outfit, build });
   stage.scene.add(rig.root);
   const views = [...T.yaws.map((y) => ({ name: `${y}°`, yaw: y, dir: ISO_DIRECTION })), { name: "top", yaw: 0, dir: T.top }, { name: "low", yaw: T.lowYaw, dir: T.low }];
   const sheet = document.getElementById("sheet") as HTMLCanvasElement;
@@ -83,11 +91,12 @@ function main(): void {
   g.fillRect(0, 0, sheet.width, sheet.height);
   g.fillStyle = "#e6e8f0";
   g.font = "bold 18px system-ui, sans-serif";
-  g.fillText(`${style} hair on the ${body} head${tag ? ` · ${tag}` : ""}`, 10, 24);
+  g.fillText(`${title}${tag ? ` · ${tag}` : ""}`, 10, 24);
   g.font = "13px system-ui, sans-serif";
   views.forEach((v, i) => g.fillText(v.name === "top" || v.name === "low" ? v.name : `yaw ${v.name}`, T.gutter + i * T.cell + 8, T.title + 13));
   const H = PROPORTIONS[body].head;
   const head = new THREE.Vector3();
+  const span = new THREE.Box3();
   T.poses.forEach((p, r) => {
     const pose = p.move ? sample(p.move, p.pick as "down" | "up", body) : idlePose(0);
     g.fillStyle = "#e6e8f0";
@@ -98,7 +107,10 @@ function main(): void {
       applyPose(rig, pose);
       rig.root.updateMatrixWorld(true);
       head.set(0, H.y, H.z).applyMatrix4(rig.joints.head.matrixWorld);
-      stage.frame(head, T.frame, v.dir, 4);
+      if (whole) {
+        span.setFromObject(rig.root).getCenter(head);
+        stage.frame(head, Number(q.get("size") ?? T.body), v.dir, 6);
+      } else stage.frame(head, T.frame, v.dir, 4);
       stage.renderer.render(stage.scene, stage.camera);
       g.fillStyle = r % 2 ? "#1b1f33" : "#20253b";
       g.fillRect(T.gutter + c * T.cell, T.title + T.label + r * T.cell, T.cell, T.cell);
@@ -108,4 +120,4 @@ function main(): void {
   document.title = "ready";
 }
 
-main();
+void loadMoves().then(main);

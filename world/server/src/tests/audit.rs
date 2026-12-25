@@ -258,6 +258,41 @@ async fn the_first_snapshot_of_a_new_world_has_the_agent_in_its_pod_and_the_need
     assert_eq!(needs["needs"].as_array().map(Vec::len), Some(7), "{needs}");
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn each_screen_gets_the_calendar_of_its_worlds_zone_in_the_snapshot_and_again_when_the_zone_or_the_minute_changes() {
+    let w = start().await;
+    let fake = Fake::start().await;
+    let (c, _) = w.app.add_connection("ev", &fake.base_url).unwrap();
+    let (cookie, world) = w.signed_in(c, &fake.key("k1", Some("p1"))).await;
+    let mut s = w.screen(&cookie).await;
+    let first = s.until("snapshot", |v| v["event"]["type"] == "snapshot").await;
+    let shown = &first["event"]["calendar"];
+    let expected = serde_json::to_value(w.app.calendar_of(world)).unwrap();
+    assert_eq!(
+        (shown["zone"].clone(), shown["date"].clone(), shown["season"].clone()),
+        (expected["zone"].clone(), expected["date"].clone(), expected["season"].clone())
+    );
+    let (status, _, _) = call(
+        &w,
+        &cookie,
+        reqwest::Method::PATCH,
+        "/api/settings",
+        Some(json!({ "time_zone": "Pacific/Auckland" })),
+    )
+    .await;
+    assert_eq!(status, 200);
+    let moved = s.until("calendar", |v| v["event"]["type"] == "calendar").await;
+    assert_eq!(moved["event"]["zone"], "Pacific/Auckland");
+    let there = crate::calendar::calendar_at(w.app.calendar_now(), crate::continuity::parse_zone("Pacific/Auckland"));
+    assert_eq!(moved["event"]["date"], json!(there.date));
+    w.app.advance_clock(120 * 24 * 60 * 60 * 1000);
+    w.app.emit_calendars();
+    let later = s
+        .until("calendar", |v| v["event"]["type"] == "calendar" && v["event"]["date"] != moved["event"]["date"])
+        .await;
+    assert_ne!(later["event"]["season"], moved["event"]["season"]);
+}
+
 struct Lost;
 
 impl crate::vault::Vault for Lost {

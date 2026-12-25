@@ -9,6 +9,8 @@ function g(name: string): THREE.Group {
   return out;
 }
 
+export const TOOTHBRUSH = { handle: { w: 0.012, len: 0.17, z: 0.04 }, head: { w: 0.014, h: 0.018, d: 0.03, y: 0.012, z: 0.115 } };
+
 export const PROPS: Record<string, PropBuild> = {
   barbell: () => {
     const o = g("barbell");
@@ -24,8 +26,9 @@ export const PROPS: Record<string, PropBuild> = {
   },
   toothbrush: () => {
     const o = g("toothbrush");
-    put(o, G.box(0.012, 0.012, 0.17), mat(C.coral, { rough: 0.5 }), [0, 0, 0.04]);
-    put(o, G.box(0.014, 0.018, 0.03), M.white(), [0, 0.012, 0.115]);
+    const T = TOOTHBRUSH;
+    put(o, G.box(T.handle.w, T.handle.w, T.handle.len), mat(C.coral, { rough: 0.5 }), [0, 0, T.handle.z], { name: "prop.handle" });
+    put(o, G.box(T.head.w, T.head.h, T.head.d), M.white(), [0, T.head.y, T.head.z], { name: "prop.tip" });
     return o;
   },
   toothpaste: () => {

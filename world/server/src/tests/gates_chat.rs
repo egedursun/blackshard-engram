@@ -3,7 +3,6 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use chrono::{Local, TimeZone};
 use rmcp::model::CallToolResult;
 use serde_json::{json, Value};
 use tokio::sync::Notify;
@@ -93,12 +92,12 @@ const TR_MEMORY: [&str; 8] = [
     "Konuşma {started} tarihinde başladı. {name}, {with} ile konuşuyordu.\n\nBu konuşmanın önceki kısmına dair hafızan:\n\n{previous}\n\nArdından gelen kısmın dökümü ({name} satırları senin sözlerin):\n\n{transcript}\n\nHafızanı bu kısımla güncelleyip aynı bölümlerle yeniden yaz. Yeni bilgi eskisinin yerine geçer; değişmeyenleri koru.",
     "(gösterdi: {names})",
     "Karşıdaki",
-    "kim olduğunu söylemeyen biri",
+    "kim olduğunu belirtmeyen biri",
     "(sessiz kaldı, cevap vermedi)",
 ];
 const TR_WAKE: [&str; 9] = [
-    " Bu konuşmada düşündüğün kişi: {name}.",
-    " Bu konuşmada düşündüğün kişi, sana adını söylemeden yazan.",
+    " Bu konuşmadaki kişi: {name}.",
+    " Bu konuşmadaki kişi sana adını vermeden yazıyor.",
     "En son {when} konuştunuz; son yazan oydu.",
     "En son {when} konuştunuz; son yazan sendin.",
     "Henüz hiç konuşmadınız.",
@@ -363,8 +362,9 @@ async fn the_wake_message_tells_the_time_the_latest_summary_and_how_many_other_c
     crate::memory::add_part(&sc.w.app.db(), latest, crate::memory::PART, 1, 2, "Kişi deniz kenarında yaşamak istiyor.").unwrap();
     ask(&mut sc, "devam edelim", Some(latest)).await;
     let now = now_ms() + 3 * 60 * 60 * 1000;
-    let clock = Local.timestamp_millis_opt(now).single().unwrap().format("%A %Y-%m-%d %H:%M").to_string();
+    let today = crate::calendar::calendar_at(now, sc.w.app.zone_of(sc.world));
     for (lang, opening) in [(Lang::Tr, "Şu an "), (Lang::En, "It is ")] {
+        let clock = crate::calendar::now_words(&today, lang);
         let prompt = sc.w.app.wake_prompt(sc.world, false, lang, now);
         let w = |k| lang.pick(wake_words(k));
         assert!(prompt.starts_with(&format!("{opening}{clock}.")), "{prompt}");
@@ -441,6 +441,8 @@ fn blackshards_own_wakes_and_triggers_have_no_road_from_the_world() {
             "/v1/collective/".to_string(),
             "/v1/events".to_string(),
             "/v1/audio/transcriptions".to_string(),
+            "/v1/audio/speech".to_string(),
+            "/v1/audio/voice".to_string(),
             "/v1/state/".to_string(),
             "/v1/made".to_string(),
             "/v1/shells/".to_string(),
@@ -713,14 +715,14 @@ async fn a_key_given_to_another_person_opens_that_persons_world_and_the_old_worl
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn walk_speed_is_two_by_default_and_held_between_half_and_five() {
-    assert_eq!((RULES.walk_speed_mms, RULES.walk_speed_min_mms, RULES.walk_speed_max_mms), (2_000, 500, 5_000));
+async fn walk_speed_is_two_by_default_and_held_between_half_and_the_root_limit_max() {
+    assert_eq!((RULES.walk_speed_mms, RULES.walk_speed_min_mms, RULES.walk_speed_max_mms), (2_000, 500, 4_800));
     let w = start().await;
     let (fake, c) = w.profile("ev").await;
     let (cookie, world) = w.signed_in(c, &fake.key("k1", Some("p1"))).await;
     let (_, settings) = patch(&w, &cookie, json!({})).await;
     assert_eq!(settings["walk_speed"], json!(2.0));
-    for (speed, status) in [(0.49, 400), (0.5, 200), (5.0, 200), (5.01, 400), (-1.0, 400)] {
+    for (speed, status) in [(0.49, 400), (0.5, 200), (5.0, 400), (4.8, 200), (4.81, 400), (-1.0, 400)] {
         let (got, body) = patch(&w, &cookie, json!({ "walk_speed": speed })).await;
         assert_eq!(got, status, "{speed}: {body}");
         if status == 200 {
@@ -728,7 +730,7 @@ async fn walk_speed_is_two_by_default_and_held_between_half_and_five() {
             assert_eq!(w.app.settings_of(world).speed_mms, (speed * 1000.0) as u64);
         }
     }
-    assert_eq!(w.app.settings_of(world).speed_mms, 5_000, "a refused speed changes nothing");
+    assert_eq!(w.app.settings_of(world).speed_mms, 4_800, "a refused speed changes nothing");
 }
 
 #[tokio::test(flavor = "multi_thread")]

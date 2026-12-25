@@ -1,4 +1,4 @@
-import type { ServerEnvelope } from "../protocol";
+import type { CalendarView, ServerEnvelope } from "../protocol";
 
 export const AGENT = "agent";
 const LEAVING = new Set(["robot_dock_in", "robot_lift_down"]);
@@ -16,9 +16,10 @@ export type Presence = {
   waiting: string[];
   needs: NeedState[] | null;
   robots: Robot[];
+  calendar: CalendarView | null;
 };
 
-export const EMPTY: Presence = { ready: false, open: false, name: "", animation: null, answering: false, approval: false, waiting: [], needs: null, robots: [] };
+export const EMPTY: Presence = { ready: false, open: false, name: "", animation: null, answering: false, approval: false, waiting: [], needs: null, robots: [], calendar: null };
 
 function same(a: Presence, b: Presence): boolean {
   return (
@@ -31,7 +32,8 @@ function same(a: Presence, b: Presence): boolean {
     a.waiting.join() === b.waiting.join() &&
     JSON.stringify(a.needs) === JSON.stringify(b.needs) &&
     a.robots.length === b.robots.length &&
-    a.robots.every((r, i) => r.id === b.robots[i].id && r.title === b.robots[i].title)
+    a.robots.every((r, i) => r.id === b.robots[i].id && r.title === b.robots[i].title) &&
+    JSON.stringify(a.calendar) === JSON.stringify(b.calendar)
   );
 }
 
@@ -51,7 +53,13 @@ export function reduce(p: Presence, env: ServerEnvelope): Presence {
         waiting: e.approvals.filter((a) => a.state === "waiting").map((a) => `${a.job_id}/${a.call_id ?? a.tool}`),
         needs: e.needs?.needs.map((n) => ({ need: n.need, value: n.value, tr: n.tr, en: n.en })) ?? null,
         robots: e.actors.filter((a) => a.robot).map((a) => ({ id: a.actor, title: a.title ?? (a.job_id ? (titles.get(a.job_id) ?? null) : null) })),
+        calendar: e.calendar ?? null,
       };
+    }
+    case "calendar": {
+      const { type, ...calendar } = e;
+      void type;
+      return { ...p, calendar };
     }
     case "world_state":
       return { ...p, open: e.open, name: e.name || p.name };

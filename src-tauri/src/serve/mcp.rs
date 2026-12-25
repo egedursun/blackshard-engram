@@ -325,7 +325,7 @@ impl<R: tauri::Runtime> PersonaServer<R> {
                 let payload = data.split_once("base64,").map(|(_, p)| p).unwrap_or(&data);
                 match base64::engine::general_purpose::STANDARD.decode(payload.trim()) {
                     Ok(bytes) => (name, bytes),
-                    Err(_) => return fail("data must be the file's bytes as base64.".into()),
+                    Err(_) => return fail("data is not valid base64; it carries the file's bytes as base64.".into()),
                 }
             }
             (None, None) => return fail("Give path (a file on this computer) or data (base64) with name.".into()),
