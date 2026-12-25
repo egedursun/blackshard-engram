@@ -144,13 +144,14 @@ describe("focus fade", () => {
 });
 
 describe("mix settings", () => {
-  it("starts on at a medium level for every category", () => {
+  it("starts on at a medium level for every category, ambient music low as the music spec asks", () => {
     const mix = defaultMix();
     expect(mix.master).toBe(MIX.master);
     expect(mix.master).toBeGreaterThan(0.3);
     expect(mix.master).toBeLessThan(0.9);
     expect(Object.keys(mix.levels).sort()).toEqual([...CATEGORIES].sort());
-    for (const c of CATEGORIES) expect(mix.levels[c]).toBe(MIX.category);
+    for (const c of CATEGORIES) expect(mix.levels[c]).toBe(c === "ambient_music" ? MIX.start.ambient_music : MIX.category);
+    expect(mix.levels.ambient_music).toBeLessThan(MIX.category);
   });
 
   it("persists per viewer and reads back, ignoring broken or out of range values", () => {
