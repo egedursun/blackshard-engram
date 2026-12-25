@@ -78,6 +78,8 @@ export const RUGS: Rug[] = [
   { box: [48.8, 35.58, 52.0, 39.43], color: RUG_TONES.felt.color, inner: RUG_TONES.felt.inner, radius: 0.2, kind: "rug" },
   { box: [47.0, 42.5, 52.6, 45.7], color: RUG_TONES.mat.color, inner: RUG_TONES.mat.inner, radius: 0.12, kind: "rug" },
   { box: [49.2, 14.7, 52.3, 19.4], color: RUG_TONES.music.color, inner: RUG_TONES.music.inner, radius: 0.22, kind: "rug" },
+  { box: [46.2, 29.25, 48.75, 31.0], color: RUG_TONES.terrace.color, inner: RUG_TONES.terrace.inner, radius: 0.2, kind: "rug" },
+  { box: [49.95, 25.75, 52.35, 27.75], color: RUG_TONES.terrace.color, inner: RUG_TONES.terrace.inner, radius: 0.2, kind: "rug" },
   { box: [35.35, 26.55, 42.45, 28.05], color: COLORS.platform, inner: COLORS.platformGlow, radius: 0.3, kind: "platform" },
 ];
 

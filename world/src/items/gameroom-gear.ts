@@ -153,7 +153,7 @@ function tennisTable(s: Size): THREE.Group {
     put(g, G.bev(t.post, t.net + 0.03, t.post, 0.004), black(), [0, y + (t.net + 0.03) / 2, sz * (s.d / 2 + 0.0)], { name: "tt.post" });
     put(g, G.bev(0.05, 0.03, 0.06, 0.006), black(), [0, y - 0.02, sz * (s.d / 2 - 0.02)], { name: "tt.clamp" });
   }
-  put(g, G.box(0.004, t.net - 0.015, s.d), mat(T.net, { rough: 0.8, opacity: 0.55 }), [0, y + (t.net - 0.015) / 2, 0], { name: "tt.net", shadow: false });
+  put(g, G.box(0.004, t.net - 0.015, s.d), mat(T.net, { rough: 0.8 }), [0, y + (t.net - 0.015) / 2, 0], { name: "tt.net", shadow: false });
   put(g, G.box(0.008, 0.015, s.d), white(), [0, y + t.net - 0.0075, 0], { name: "tt.tape" });
   for (const [sx, rubber, rot] of [[-1, T.rubberRed, 0.4], [1, T.rubberBlack, -2.6]] as [number, string, number][]) {
     const pad = new THREE.Group();
@@ -300,7 +300,6 @@ function pinball(s: Size): THREE.Group {
   }
   put(body, G.torus(0.14, 0.012, 24, Math.PI), chrome(), [0, fieldY + 0.06, -0.05], { name: "pin.ramp", rot: [Math.PI / 2, 0, 0] });
   put(body, G.sphere(0.014, 10, 8), chrome(), [0.05, fieldY + 0.014, 0.1], { name: "pin.ball" });
-  put(body, G.box(s.w - 0.06, p.glass, s.d - 0.12), mat(T.glass, { rough: 0.2, opacity: 0.25 }), [0, p.body + 0.07, 0], { name: "pin.glass", shadow: false });
   put(body, G.bev(s.w, 0.03, 0.06, 0.008), chrome(), [0, p.body + 0.08, s.d / 2 - 0.05], { name: "pin.lockdown" });
   put(body, G.cyl(0.008, 0.008, 0.08, 8), chrome(), [s.w / 2 - 0.08, p.body * 0.55, s.d / 2 - 0.02], { name: "pin.plunger", rot: [Math.PI / 2, 0, 0] });
   put(body, G.sphere(0.016, 10, 8), mat(T.knob, { rough: 0.2 }), [s.w / 2 - 0.08, p.body * 0.55, s.d / 2 + 0.03], { name: "pin.knob" });
@@ -419,9 +418,8 @@ function clawMachine(s: Size): THREE.Group {
   put(g, G.cyl(0.008, 0.01, 0.07, 10), black(), [-0.12, c.base + 0.07, s.d / 2 - 0.08], { name: "claw.stick" });
   put(g, G.sphere(0.022, 12, 8), mat(T.knob, { rough: 0.2 }), [-0.12, c.base + 0.11, s.d / 2 - 0.08], { name: "claw.knob" });
   put(g, G.cyl(0.024, 0.024, 0.02, 14), glow(T.buttons[1], 1.4), [0.1, c.base + 0.05, s.d / 2 - 0.08], { name: "glow.clawbutton" });
-  const glassMat = mat(T.glass, { rough: 0.2, opacity: 0.22 });
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(g, G.bev(0.04, c.glass, 0.04, 0.006), chrome(), [sx * (s.w / 2 - 0.02), c.base + c.glass / 2, sz * (s.d / 2 - 0.02)], { name: "claw.post" });
-  put(g, G.box(s.w - 0.06, c.glass, s.d - 0.06), glassMat, [0, c.base + c.glass / 2, 0], { name: "claw.glass", shadow: false });
+  put(g, G.box(s.w - 0.06, c.glass, s.d - 0.06), mat(T.glass, { rough: 0.2, opacity: 0.22 }), [0, c.base + c.glass / 2, 0], { name: "claw.glass", shadow: false });
   const colors = T.prizes;
   for (let k = 0; k < c.prizes; k++) {
     const x = -s.w / 2 + 0.14 + (k % 3) * ((s.w - 0.28) / 2);

@@ -1,9 +1,15 @@
 import * as THREE from "three";
 import { mixHex } from "../scene/theme";
 import { C, M, block, mat, put, G, type V3 } from "./kit";
-import type { ModelSpec } from "./spec";
+import { house } from "../house";
+import { LOUNGE_TABLE_H } from "./salon";
+import type { Extra, ModelSpec, Placement } from "./spec";
 
 export const TV_KIND = "tv";
+
+export const TV_DEMO = "belgesel";
+
+export const TV_TIMES = { enter: 6.4, loop: 6.0, exit: 3.6, on: 4.45, zap: 5.6, off: 0.35 };
 
 export const TV = {
   inch: 85,
@@ -20,6 +26,7 @@ export const TV = {
   glass: 0.0015,
   led: { w: 0.014, h: 0.003 },
   glow: { strip: 0.7 },
+  remote: { w: 0.044, h: 0.016, l: 0.17, key: 0.008, lift: 0.001, turn: Math.PI / 2 },
 };
 
 export function panelSize(): { w: number; h: number } {
@@ -90,8 +97,44 @@ function tvModel(s: { w: number; d: number }): THREE.Group {
   return g;
 }
 
+export function remoteModel(): THREE.Group {
+  const g = new THREE.Group();
+  g.name = "tv.remote";
+  const R = TV.remote;
+  block(g, R.w, R.h, R.l, P.frame(), [0, 0, 0], { name: "tv.remote.body", r: 0.006 });
+  block(g, R.w - 0.012, 0.002, R.l * 0.55, P.back(), [0, R.h, -R.l * 0.08], { name: "tv.remote.pad", sharp: true });
+  block(g, R.key, 0.003, R.key, M.glow(C.red, 0.9), [0, R.h, R.l / 2 - 0.022], { name: "glow.tv.remote", sharp: true });
+  for (let k = 0; k < 3; k++) block(g, R.key, 0.003, R.key, M.steel(), [0, R.h, R.l / 2 - 0.05 - k * 0.018], { name: "tv.remote.key", sharp: true });
+  return g;
+}
+
+export function remoteSpot(): { x: number; z: number; y: number; yaw: number } {
+  const t = house.items.find((i) => i.item === TV_KIND)!;
+  return { x: t.look[0], z: t.look[1], y: LOUNGE_TABLE_H + TV.remote.lift, yaw: Math.atan2(t.stand[0] - t.look[0], t.stand[1] - t.look[1]) + TV.remote.turn };
+}
+
+function remoteExtra(p: Placement): Extra[] {
+  if (p.kind !== TV_KIND) return [];
+  const r = remoteSpot();
+  return [
+    {
+      key: "tv.remote",
+      x: r.x,
+      z: r.z,
+      yaw: r.yaw,
+      build: () => {
+        const g = remoteModel();
+        g.position.y = r.y;
+        const holder = new THREE.Group();
+        holder.add(g);
+        return holder;
+      },
+    },
+  ];
+}
+
 export const ITEMS: Record<string, ModelSpec> = {
-  [TV_KIND]: { build: (s) => tvModel(s) },
+  [TV_KIND]: { build: (s) => tvModel(s), extras: remoteExtra },
 };
 
 export const DECOR: Record<string, ModelSpec> = {};

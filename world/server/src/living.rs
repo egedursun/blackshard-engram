@@ -48,7 +48,16 @@ pub fn tools(rules: &Rules, lang: Lang) -> Vec<Tool> {
                     "properties": {
                         "type": { "type": "string", "enum": types },
                         "minutes": { "type": "integer", "minimum": rules.minutes_min, "maximum": rules.sleep_minutes_max },
-                        "exercise": { "type": "string", "enum": exercises }
+                        "exercise": { "type": "string", "enum": exercises },
+                        "channel": { "type": "string", "enum": crate::tv::ids() },
+                        "book": {
+                            "type": "object",
+                            "properties": {
+                                "title": { "type": "string", "maxLength": crate::rules::books::TITLE_CHARS },
+                                "author": { "type": "string", "maxLength": crate::rules::books::AUTHOR_CHARS },
+                                "genre": { "type": "string", "enum": crate::books::genre_ids() }
+                            }
+                        }
                     },
                     "required": ["type"]
                 }
@@ -151,14 +160,36 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
             }
             (Some(_), None) => None,
         };
-        let variant = match item.get("exercise") {
-            None | Some(Value::Null) => None,
-            Some(v) if name == life::EXERCISE => Some(v.as_str().and_then(life::variant).ok_or(Code::LiveBadInput)?),
-            Some(_) => None,
+        let variant = match (item.get("exercise"), item.get("channel")) {
+            (Some(v), _) if name == life::EXERCISE && !v.is_null() => Some(v.as_str().and_then(life::variant).ok_or(Code::LiveBadInput)?),
+            (_, Some(v)) if name == life::TV && !v.is_null() => Some(v.as_str().and_then(crate::tv::channel_id).ok_or(Code::LiveBadInput)?),
+            _ => None,
         };
-        asked.push(Request { kind, variant, minutes });
+        let book = match item.get("book") {
+            Some(v) if name == life::READ && !v.is_null() => Some(asked_book(v)?),
+            _ => None,
+        };
+        asked.push(Request { kind, variant, minutes, book });
     }
     Ok((asked, stop))
+}
+
+fn asked_book(v: &Value) -> Result<crate::books::Asked, Code> {
+    let o = v.as_object().ok_or(Code::LiveBadInput)?;
+    let text = |key: &str, most: usize| -> Result<Option<String>, Code> {
+        match o.get(key) {
+            None | Some(Value::Null) => Ok(None),
+            Some(Value::String(t)) => crate::books::clean(t, most).map(Some).ok_or(Code::LiveBadInput),
+            Some(_) => Err(Code::LiveBadInput),
+        }
+    };
+    let title = text("title", crate::rules::books::TITLE_CHARS)?;
+    let author = text("author", crate::rules::books::AUTHOR_CHARS)?;
+    let genre = match o.get("genre") {
+        None | Some(Value::Null) => None,
+        Some(g) => Some(g.as_str().and_then(crate::books::genre_id).ok_or(Code::LiveBadInput)?),
+    };
+    Ok(crate::books::Asked { title, author, genre })
 }
 
 fn settings_json(conn: &Connection, world: i64) -> rusqlite::Result<Value> {
@@ -255,7 +286,26 @@ fn told_of(d: &LifeDone) -> Told {
         ran_ms: d.ran_ms,
         reason: d.reason.clone(),
         variant: d.variant.clone(),
+        shown: d.shown.clone(),
+        book: d.book.clone(),
     }
+}
+
+pub fn book_json(b: &crate::books::Book, point: Option<u8>) -> Value {
+    let mut out = json!({ "title": b.title });
+    if let Some(en) = &b.title_en {
+        out["title_en"] = json!(en);
+    }
+    if let Some(a) = &b.author {
+        out["author"] = json!(a);
+    }
+    if let Some(g) = &b.genre {
+        out["genre"] = json!(g);
+    }
+    if let Some(p) = point {
+        out["point"] = json!(p);
+    }
+    out
 }
 
 fn record_json(r: &ActivityRecord) -> Value {
@@ -288,6 +338,7 @@ impl App {
                 LifeWrite::Row(row) => activity::save_life(&tx, row),
                 LifeWrite::Needs { values, at } => activity::save_needs(&tx, world, &KEYS, values, *at),
                 LifeWrite::Leftover { id, reason } => activity::add_leftover(&tx, world, *id, reason),
+                LifeWrite::Book(shelved) => crate::books::save(&tx, world, shelved),
             };
             if done.is_err() {
                 self.note("life_write_failed", &[("world", Field::Num(world))]);
@@ -307,8 +358,9 @@ impl App {
         if loaded {
             return;
         }
-        let (settings, stored, drinks) = {
+        let (settings, stored, drinks, shelf) = {
             let db = self.db();
+            let shelf = crate::books::load(&db, world).unwrap_or_default();
             let since = now_ms() - crate::rules::DRUNK_RECALL_MS as i64;
             let drinks = activity::drinks(&db, world, &crate::rules::ALCOHOL_KINDS, since).unwrap_or_default();
             let settings = life_settings(&db, world, &self.rules).unwrap_or_else(|_| LifeSettings::defaults(&self.rules));
@@ -324,13 +376,14 @@ impl App {
                 }
                 Needs { values, at }
             });
-            (settings, stored, drinks)
+            (settings, stored, drinks, shelf)
         };
         let ids = Arc::clone(&self.life_ids);
         self.with_stage(world, |st, _| {
             if !st.life.loaded {
                 st.life_load(world, ids, settings, stored, now_ms());
                 st.life_drinks(&drinks);
+                st.life_books(shelf);
             }
         });
     }
@@ -356,6 +409,15 @@ impl App {
         let (holder, running) = self.holder_of(world);
         let skew = self.clock_skew.load(Ordering::SeqCst);
         let offset_ms = crate::continuity::offset_ms(crate::continuity::time_zone(&self.db(), world).ok().flatten(), chrono::Utc::now());
+        let now = now_ms();
+        let stale = self.body.guard().get(&world).is_none_or(|st| st.tv_news_stale(now));
+        if stale {
+            if let Ok(news) = crate::tv::headlines(&self.db(), world, now) {
+                if let Some(st) = self.body.guard().get_mut(&world) {
+                    st.set_tv_news(news, now);
+                }
+            }
+        }
         self.with_stage(world, |st, out| {
             st.life_tick(
                 &Tick {
@@ -432,6 +494,7 @@ impl App {
         };
         if !loaded {
             seen.drunk = self.stored_drunk(world, now + self.clock_skew.load(Ordering::SeqCst));
+            seen.books = crate::books::load(&self.db(), world).unwrap_or_default();
         }
         crate::here::lines(&seen, &self.look_of(world), &self.calendar_of(world), &self.rules)
     }
@@ -459,6 +522,8 @@ impl App {
                         ran_ms: 0,
                         reason: None,
                         variant: a.variant.map(str::to_string),
+                        shown: None,
+                        book: a.book.as_ref().map(crate::books::Reading::stored),
                     }),
                 ),
                 None => (None, None),
@@ -571,7 +636,7 @@ impl App {
 
     fn outcome_json(&self, o: &Outcome, asked: &[Request]) -> Value {
         let _ = asked;
-        json!({
+        let mut row = json!({
             "id": o.id,
             "type": o.kind.name,
             "affects": life::affects(o.kind.name),
@@ -579,7 +644,11 @@ impl App {
             "queued": !o.started,
             "expected_end": o.expected_end.map(iso),
             "starts_after_this_job": o.after == After::JobEnds,
-        })
+        });
+        if let Some(b) = &o.book {
+            row["book"] = book_json(&b.book, b.point());
+        }
+        row
     }
 
     pub fn activity_page(&self, world: i64, q: &ActivityQuery) -> Result<ActivityPage, Code> {
@@ -622,6 +691,83 @@ impl App {
 mod tests {
     use super::*;
     use crate::rules::RULES;
+
+    #[test]
+    fn read_takes_an_optional_book_with_a_title_an_author_and_a_listed_genre_and_the_book_means_nothing_elsewhere() {
+        let ok = parse_requests(
+            &json!({ "activities": [
+                { "type": "read", "book": { "title": " «Suç ve Ceza» ", "author": "Fyodor Dostoyevski", "genre": "klasikler" } },
+                { "type": "read" },
+                { "type": "read", "book": { "genre": "manga" } },
+                { "type": "coffee", "book": { "title": "x" } }
+            ] }),
+            &RULES,
+        )
+        .unwrap();
+        assert_eq!(
+            ok.0[0].book,
+            Some(crate::books::Asked {
+                title: Some("Suç ve Ceza".into()),
+                author: Some("Fyodor Dostoyevski".into()),
+                genre: Some("klasikler"),
+            })
+        );
+        assert_eq!(ok.0[1].book, None);
+        assert_eq!(ok.0[2].book.as_ref().and_then(|b| b.genre), Some("manga"));
+        assert_eq!(ok.0[3].book, None);
+        for bad in [
+            json!({ "title": "x", "genre": "opera" }),
+            json!({ "title": 4 }),
+            json!({ "title": "   " }),
+            json!({ "title": "a".repeat(crate::rules::books::TITLE_CHARS + 1) }),
+            json!({ "author": "b".repeat(crate::rules::books::AUTHOR_CHARS + 1) }),
+            json!("Suç ve Ceza"),
+        ] {
+            assert_eq!(
+                parse_requests(&json!({ "activities": [{ "type": "read", "book": bad }] }), &RULES).err(),
+                Some(Code::LiveBadInput),
+                "{bad}"
+            );
+        }
+        let live = &tools(&RULES, Lang::Tr)[0];
+        let genres = live.input_schema["properties"]["activities"]["items"]["properties"]["book"]["properties"]["genre"]["enum"]
+            .as_array()
+            .unwrap()
+            .len();
+        assert_eq!(genres, 23);
+        for lang in [Lang::Tr, Lang::En] {
+            let said = say(Code::LiveDescription, lang);
+            for g in crate::books::genre_ids() {
+                assert!(said.contains(g), "{g}");
+            }
+        }
+    }
+
+    #[test]
+    fn tv_takes_a_known_channel_and_the_channel_means_nothing_elsewhere() {
+        let ok = parse_requests(
+            &json!({ "activities": [{ "type": "tv", "channel": "belgesel" }, { "type": "tv" }, { "type": "coffee", "channel": "spor" }] }),
+            &RULES,
+        )
+        .unwrap();
+        assert_eq!(ok.0[0].variant, Some("belgesel"));
+        assert_eq!(ok.0[1].variant, None);
+        assert_eq!(ok.0[2].variant, None);
+        assert_eq!(
+            parse_requests(&json!({ "activities": [{ "type": "tv", "channel": "kanal_yok" }] }), &RULES).err(),
+            Some(Code::LiveBadInput)
+        );
+        assert_eq!(
+            parse_requests(&json!({ "activities": [{ "type": "tv", "channel": 4 }] }), &RULES).err(),
+            Some(Code::LiveBadInput)
+        );
+        let live = &tools(&RULES, Lang::Tr)[0];
+        let channels = live.input_schema["properties"]["activities"]["items"]["properties"]["channel"]["enum"]
+            .as_array()
+            .unwrap()
+            .len();
+        assert_eq!(channels, crate::tv::ids().len());
+    }
 
     #[test]
     fn a_nap_takes_five_to_thirty_minutes_and_none_given_means_the_default() {
@@ -704,7 +850,7 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .len(),
-            37
+            43
         );
         let activity = all.iter().find(|t| t.name == ACTIVITY).unwrap();
         assert_eq!(activity.input_schema["properties"]["limit"]["maximum"], 100);

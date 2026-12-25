@@ -221,7 +221,7 @@ pub fn world_is_empty(conn: &Connection, world_id: i64) -> Sql<bool> {
 
 pub fn delete_world(conn: &Connection, world_id: i64) -> Sql<()> {
     crate::activity::delete_all(conn, world_id)?;
-    for table in ["needs", "leftovers", "life_activities", "engram_chats", "engram_rooms"] {
+    for table in ["needs", "leftovers", "life_activities", "engram_chats", "engram_rooms", "books"] {
         conn.execute(&format!("DELETE FROM {table} WHERE world_id = ?1"), [world_id])?;
     }
     conn.execute("DELETE FROM worlds WHERE id = ?1", [world_id]).map(|_| ())

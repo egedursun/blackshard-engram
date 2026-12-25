@@ -198,6 +198,7 @@ export const RUG_TONES = {
   arcade: { color: "#9b91d8", inner: "#b1a8e2" },
   felt: { color: "#a493b8", inner: "#b8aac8" },
   mat: { color: "#8fa6c9", inner: "#a5b9d6" },
+  terrace: { color: "#d9a184", inner: "#e6b89c" },
 };
 
 export const LIGHTS = {

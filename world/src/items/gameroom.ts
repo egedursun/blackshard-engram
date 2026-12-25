@@ -195,7 +195,7 @@ function snackShelf(s: Size): THREE.Group {
     for (let k = 0; k < n; k++) {
       const x = -s.w / 2 + 0.08 + k * ((s.w - 0.16) / (n - 1));
       const c = colors[(l * 2 + k) % colors.length];
-      if ((l + k) % 2) put(g, G.cyl(0.05, 0.05, 0.16, 14), mat(A.paper, { rough: 0.2, opacity: 0.55 }), [x, y + 0.09, 0.02], { name: "shelf.jar" });
+      if ((l + k) % 2) put(g, G.cyl(0.05, 0.05, 0.16, 14), mat(A.paper, { rough: 0.2 }), [x, y + 0.09, 0.02], { name: "shelf.jar" });
       put(g, G.bev(0.1, 0.13 + 0.04 * ((l + k) % 3), 0.07, 0.006), c, [x, y + S.board / 2 + (0.13 + 0.04 * ((l + k) % 3)) / 2, (l + k) % 2 ? -0.08 : 0.02], { name: "shelf.box" });
     }
   }
