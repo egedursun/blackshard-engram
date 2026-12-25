@@ -8,7 +8,7 @@ import type { Aim, Grip, Hold } from "../../face";
 import { bow } from "../salon/common";
 import type { FxState, Kit, Live } from "../types";
 import { fadeHeld, lookTo, reachTo, seg, smooth, stand } from "../private/util";
-import { holdAt, hump, mix3 } from "./common";
+import { holdAt, hump, liftFoot, mix3 } from "./common";
 import { DRINKING, carrySaucer, carrying, drinkEnter, drinkExit, drinkFrame, drinkPhases, restPalms, vesselHold, type DrinkGeo, type DrinkSpec } from "./drink";
 
 const Q = TERRACE_ITEMS.stove;
@@ -72,7 +72,7 @@ function pourHold(target: Vec3 | null, origin: Vec3 | null, tilt: number, yaw: n
 function prep(g: DrinkGeo, t: number): Frame {
   const q = seg(t, C.prepMarks);
   const lean = q.i === 0 ? smooth(q.k) : q.i === 7 ? 1 - smooth(q.k) : 1;
-  const f = bow(stepIn(g, t, C.closer * lean), C.bow * lean);
+  const f = bow(liftFoot(stepIn(g, t, C.closer * lean), lean), C.bow * lean);
   const rest = restPalms(f);
   const yawSand = g.s.place.yaw;
   const yawPour = g.s.place.yaw + Math.PI / 2;
