@@ -1960,7 +1960,7 @@
      "has": "if grouped {"
     },
     {
-     "at": "src/anim/actor.ts:414",
+     "at": "src/anim/actor.ts:422",
      "has": "const same"
     }
    ],
@@ -2018,7 +2018,7 @@
      "has": "self.finish("
     },
     {
-     "at": "src/anim/actor.ts:414",
+     "at": "src/anim/actor.ts:422",
      "has": "const same"
     }
    ],
@@ -3010,7 +3010,7 @@
      "has": "function lock"
     },
     {
-     "at": "src/world.ts:228",
+     "at": "src/world.ts:236",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
@@ -12247,7 +12247,7 @@
      "has": "private item(s: ItemState): void {"
     },
     {
-     "at": "src/world.ts:228",
+     "at": "src/world.ts:236",
      "has": "for (const [id, c] of cues.items) {"
     }
    ],
@@ -14664,7 +14664,7 @@
      "has": "export function titleLayer"
     },
     {
-     "at": "src/world.ts:172",
+     "at": "src/world.ts:180",
      "has": "b.title.set("
     }
    ],
@@ -14691,11 +14691,11 @@
      "has": "const lit"
     },
     {
-     "at": "src/world.ts:228",
+     "at": "src/world.ts:236",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
-     "at": "src/fx/live.ts:186",
+     "at": "src/fx/live.ts:199",
      "has": "live.update ="
     }
    ],
@@ -14722,7 +14722,7 @@
      "has": "function lock"
     },
     {
-     "at": "src/world.ts:228",
+     "at": "src/world.ts:236",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
@@ -14754,7 +14754,7 @@
      "has": "function queue"
     },
     {
-     "at": "src/world.ts:205",
+     "at": "src/world.ts:213",
      "has": "const n"
     },
     {
@@ -16299,7 +16299,7 @@
      "has": "fn play"
     },
     {
-     "at": "src/anim/actor.ts:414",
+     "at": "src/anim/actor.ts:422",
      "has": "const same"
     }
    ],
@@ -18346,11 +18346,11 @@
      "has": "export function titleLayer"
     },
     {
-     "at": "src/world.ts:228",
+     "at": "src/world.ts:236",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
-     "at": "src/world.ts:205",
+     "at": "src/world.ts:213",
      "has": "const n"
     }
    ],
@@ -18432,11 +18432,11 @@
    "text": "The general moves are the same for the agent and the robots.",
    "impl": [
     {
-     "at": "src/anim/actor.ts:251",
+     "at": "src/anim/actor.ts:259",
      "has": "export type ActorOptions"
     },
     {
-     "at": "src/anim/actor.ts:547",
+     "at": "src/anim/actor.ts:555",
      "has": "if (this.robot && f.eyes === undefined)"
     },
     {
@@ -18726,7 +18726,7 @@
      "has": "function lock"
     },
     {
-     "at": "src/anim/actor.ts:561",
+     "at": "src/anim/actor.ts:570",
      "has": "const lock"
     },
     {
@@ -18767,7 +18767,7 @@
      "has": "id: \"error\","
     },
     {
-     "at": "src/anim/actor.ts:560",
+     "at": "src/anim/actor.ts:569",
      "has": "const flash"
     }
    ],
@@ -20400,11 +20400,11 @@
    "text": "Robots use the same tool animations as the agent.",
    "impl": [
     {
-     "at": "src/anim/actor.ts:251",
+     "at": "src/anim/actor.ts:259",
      "has": "export type ActorOptions"
     },
     {
-     "at": "src/anim/actor.ts:430",
+     "at": "src/anim/actor.ts:438",
      "has": "const ctx"
     },
     {
