@@ -69,7 +69,7 @@ test("logs in with a BlackShard key and opens the world", async () => {
   await page.locator("#login-key").fill(world.key);
   await page.locator("form[data-login] button[type=submit]").click();
   await expect(page.locator("[data-composer] textarea")).toBeVisible();
-  await expect(page.locator("[data-status]")).toContainText("E2E");
+  await expect(page.locator("[data-panel-header] [data-status]")).toContainText("E2E");
   await expect.poll(async () => (await feed(page)).some((e) => e.event.type === "snapshot")).toBe(true);
   const snapshot = of(await feed(page), "snapshot")[0].event;
   expect(snapshot.world.open).toBe(true);
