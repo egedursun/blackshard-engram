@@ -76,7 +76,7 @@ mod integration {
         });
         eprintln!("DBGDS ifaces {:?}", webrtc::util::ifaces::ifaces().map(|all| all.iter().map(|i| format!("{}={:?}", i.name, i.addr)).collect::<Vec<_>>()));
         let mut results = Vec::new();
-        for round in 0..6 {
+        for round in 0..60 {
             for ip in ["127.0.0.1", "::1"] {
                 if ip == "::1" && !v6 {
                     continue;
