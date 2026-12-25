@@ -19,6 +19,9 @@ import { mixMoved } from "./scene/seasonal";
 import { planetLook } from "./scene/space";
 import type { SeasonMix } from "./protocol";
 import { RESTING, calendarIn, calendarParam } from "./live/calendar";
+import { gardenParam, restingGarden } from "./garden/catalog";
+import { GARDEN_REFRESH_MS, gardenLayer, gardenNow, greenhouseIn } from "./garden/layer";
+import type { GreenhouseView } from "./protocol/GreenhouseView";
 import { POOLS } from "./scene/theme";
 import { eyesOf, faceSeen, faceShown } from "./scene/face";
 import { Ghosting, bodyPoints, framePoints, keepOf, ownerBounds, ownerParts } from "./scene/occlusion";
@@ -101,6 +104,8 @@ const scripted = !opts.demo && !live;
 const itemPieces = pieces(placed, scripted ? new Set([typewriter.id]) : new Set());
 const items = buildBatches(itemPieces);
 stage.scene.add(items.group);
+const garden = gardenLayer();
+stage.scene.add(garden.group);
 const pools = buildPools([...lampSpots(itemPieces, items.prototype), ...building.lamps.map((l) => ({ ...l, r: POOLS.sconce }))]);
 stage.scene.add(pools.mesh);
 const daylight = new Daylight(calendarParam(window.location.search) ?? RESTING);
@@ -212,6 +217,23 @@ if (opts.demo && world)
   });
 const view = new WorldViewModel(() => bus.clock.now());
 bus.on((batch) => view.apply(batch));
+let gardenView: GreenhouseView | null = null;
+const gardenStill = gardenParam(window.location.search);
+const gardenShow = () => garden.set(live ? gardenNow(gardenView, bus.clock.now()) : (gardenStill ?? restingGarden()));
+gardenShow();
+bus.on((batch) => {
+  for (const env of batch) {
+    const g = live ? greenhouseIn(env) : null;
+    if (!g) continue;
+    gardenView = g;
+    gardenShow();
+    loop.wake();
+  }
+});
+if (live) setInterval(() => {
+  gardenShow();
+  loop.wake();
+}, GARDEN_REFRESH_MS);
 bus.on((batch) => {
   for (const env of batch) {
     const c = live ? calendarIn(env) : null;
