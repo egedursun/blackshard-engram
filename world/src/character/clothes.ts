@@ -455,7 +455,7 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
   const front = T.z + T.d / 2;
   const back = T.z - T.d / 2 - K.back;
   const len = T.h * K.len;
-  const split = len * K.split;
+  const split = T.h * K.split;
   const drape = new THREE.Group();
   drape.name = "body.skirt";
   drape.position.set(0, pivotY, 0);
@@ -469,7 +469,26 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
     put(drape, w, tier + 0.01, d, c.main, 0, -tier * i - tier / 2, front - d / 2, "body.skirt", 0.012);
   }
   const P = K.pleat;
-  const lowLen = len - split;
+  const lowLen = T.h - split;
+  const ext = len - T.h;
+  const hemY = T.y - T.h / 2;
+  const d = front - back;
+  const drops: { side: "L" | "R"; drop: THREE.Group; hem: THREE.Group }[] = [];
+  const hang = (parent: THREE.Object3D, w: number, x: number, pleats: number[], top = hemY) => {
+    const drop = new THREE.Group();
+    drop.name = "body.skirt.drop";
+    drop.position.set(0, top + 0.003, 0);
+    parent.add(drop);
+    const h = top - hemY + ext + 0.003;
+    put(drop, w, h, d, c.main, x, -h / 2, front - d / 2, "body.skirt", 0.008);
+    for (const px of pleats) put(drop, P.w, h, P.d, c.deep, px, -h / 2, face(front, P.d, 0.0008), "body.skirt", 0.001, false);
+    const hem = new THREE.Group();
+    hem.name = "body.skirt.drop";
+    hem.position.set(0, hemY - ext, 0);
+    parent.add(hem);
+    put(hem, w + 0.002, K.band, d + 0.002, c.deep, x, K.band / 2, front + 0.001 - (d + 0.002) / 2, "body.skirt", 0.004, false);
+    return { drop, hem };
+  };
   for (const side of SIDES) {
     const sx = side === "L" ? 1 : -1;
     const leg = t.joints[`thigh.${side}`];
@@ -477,21 +496,15 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
     const outer = sx * (half - hipX + widen(len));
     const w = Math.abs(outer - inner);
     const cx = (outer + inner) / 2;
-    const d = front - back;
     const y0 = T.y + T.h / 2 - split + 0.005;
     put(leg, w, lowLen + 0.005, d, c.main, cx, y0 - (lowLen + 0.005) / 2, front - d / 2, "body.skirt", 0.01);
-    put(leg, w + 0.002, K.band, d + 0.002, c.deep, cx, y0 - lowLen + K.band / 2, front + 0.001 - (d + 0.002) / 2, "body.skirt", 0.004, false);
-    if (joined === "sash") {
-      if (side === "L") {
-        const E = CUT.shawl.edge;
-        put(leg, E.w, lowLen + 0.005, E.d, c.trim, inner + sx * E.x, y0 - (lowLen + 0.005) / 2, face(front, E.d, 0.0008), "body.skirt", 0.001, false);
-      }
-      continue;
+    const xs = joined === "sash" ? [] : Array.from({ length: P.n }, (_, i) => inner + ((outer - inner) * (i + 0.5)) / P.n);
+    for (const x of xs) put(leg, P.w, lowLen, P.d, c.deep, x, y0 - lowLen / 2, face(front, P.d, 0.0008), "body.skirt", 0.001, false);
+    if (joined === "sash" && side === "L") {
+      const E = CUT.shawl.edge;
+      put(leg, E.w, lowLen + 0.005, E.d, c.trim, inner + sx * E.x, y0 - (lowLen + 0.005) / 2, face(front, E.d, 0.0008), "body.skirt", 0.001, false);
     }
-    for (let i = 0; i < P.n; i++) {
-      const x = inner + ((outer - inner) * (i + 0.5)) / P.n;
-      put(leg, P.w, lowLen - K.band, P.d, c.deep, x, y0 - (lowLen + K.band) / 2, face(front, P.d, 0.0008), "body.skirt", 0.001, false);
-    }
+    drops.push({ side, ...hang(leg, w, cx, xs) });
   }
   const gap = hipX - T.w / 2 + K.inset;
   const rest = 2 * hipX - T.w - 2 * K.seam;
@@ -500,14 +513,15 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
   middle.name = "body.skirt";
   middle.position.copy(drape.position);
   hipsJ.add(middle);
+  let tip: { drop: THREE.Group; hem: THREE.Group } | null = null;
   if (gap > 0.002) {
-    const d = front - back;
     const fl = lowLen - K.notch;
     const y0 = T.y + T.h / 2 - split;
     fill.push(put(middle, 2 * gap + 0.004, fl, d, c.main, 0, y0 - fl / 2, front - d / 2, "body.skirt", 0.004));
-    fill.push(put(middle, 2 * gap + 0.006, K.band, d + 0.002, c.deep, 0, y0 - fl + K.band / 2, front + 0.001 - (d + 0.002) / 2, "body.skirt", 0.002, false));
+    tip = hang(middle, 2 * gap + 0.004, 0, [], hemY + K.notch);
+    for (const g of [tip.drop, tip.hem]) for (const m of g.children) fill.push(m as THREE.Mesh);
   }
-  const knee = (j: THREE.Object3D) => new THREE.Vector3(0, -(T.y - T.h / 2) * -1, 0).applyEuler(j.rotation).add(j.position);
+  const knee = (j: THREE.Object3D) => new THREE.Vector3(0, T.y - T.h / 2, 0).applyEuler(j.rotation).add(j.position);
   const W = K.waist;
   const band = one(hipsJ, "body.jacket.band");
   const below = band ? band.y - band.h / 2 : hips.y + hips.h / 2;
@@ -519,18 +533,57 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
     drape.rotation.x = Math.min(L.rotation.x, R.rotation.x);
     base(force);
   };
+  const D = K.drop;
+  const at = (j: string) => inHips(hipsJ, t.joints[j]);
+  const room = (side: "L" | "R") => {
+    const o = side === "L" ? "R" : "L";
+    const mine = at(`shin.${side}`);
+    const near = Math.min(
+      gapTo(mine, at(`thigh.${o}`), at(`shin.${o}`)),
+      gapTo(mine, at(`shin.${o}`), at(`foot.${o}`)),
+      gapTo(mine, at("forearm.L"), at("hand.L")) - D.arm,
+      gapTo(mine, at("forearm.R"), at("hand.R")) - D.arm,
+    );
+    return Math.max(0, Math.min(1, (near - D.near) / (D.far - D.near)));
+  };
+  const fall = (g: { drop: THREE.Group; hem: THREE.Group }, k: number, top: number) => {
+    g.drop.scale.y = Math.max(k, 1e-3);
+    g.drop.visible = k > 0.05;
+    g.hem.position.y = top - (top - (hemY - ext)) * k;
+  };
+  for (const g of drops) {
+    const first = g.drop.updateMatrixWorld.bind(g.drop);
+    g.drop.updateMatrixWorld = (force?: boolean) => {
+      fall(g, room(g.side), hemY);
+      first(force);
+    };
+  }
   const mid = middle.updateMatrixWorld.bind(middle);
   middle.updateMatrixWorld = (force?: boolean) => {
     middle.rotation.x = (L.rotation.x + R.rotation.x) / 2;
-    const room = Math.abs(knee(L).x - knee(R).x) - T.w - 2 * K.seam;
+    const space = Math.abs(knee(L).x - knee(R).x) - T.w - 2 * K.seam;
     const spread = 1 - Math.abs(L.rotation.x - R.rotation.x) / K.part;
-    const k = Math.max(0, Math.min(1, room / rest, spread));
+    const k = Math.max(0, Math.min(1, space / rest, spread));
     for (const m of fill) {
       m.scale.x = Math.max(k, 1e-3);
       m.visible = k > 0.05;
     }
+    if (tip) fall(tip, Math.min(room("L"), room("R")), hemY + K.notch);
     mid(force);
   };
+}
+
+function inHips(top: THREE.Object3D, j: THREE.Object3D): THREE.Vector3 {
+  const p = new THREE.Vector3();
+  const q = new THREE.Quaternion();
+  for (let o: THREE.Object3D | null = j; o && o !== top; o = o.parent) p.applyQuaternion(q.setFromEuler(o.rotation)).add(o.position);
+  return p;
+}
+
+function gapTo(p: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3): number {
+  const ab = b.clone().sub(a);
+  const t = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / Math.max(ab.lengthSq(), 1e-9)));
+  return a.clone().addScaledVector(ab, t).distanceTo(p);
 }
 
 function wearBottom(t: Tailor, g: Garment, cut: BottomCut | undefined = BOTTOMS[g.piece], joined?: Waist): void {
@@ -567,7 +620,7 @@ function wearBottom(t: Tailor, g: Garment, cut: BottomCut | undefined = BOTTOMS[
       continue;
     }
     if (cut.leg === "skirt") {
-      const under = T.h * CUT.skirt.len * CUT.skirt.split;
+      const under = T.h * CUT.skirt.split;
       bareLeg(t, side, under - bevelOf(T));
       put(th, T.w, under, T.d, c.main, T.x, top - under / 2, T.z, "body.thigh", bevelOf(T));
       if (side === "L" && hips) skirt(t, c, T, th, hips, joined);

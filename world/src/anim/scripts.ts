@@ -33,7 +33,7 @@ export function focusOf(points: { x: number; y: number }[], box: Box | null, pad
   return [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad];
 }
 
-export type AnimDemo = { id: string; copy?: number; item?: string | null; stop?: number | null; cut?: boolean; at?: string | null; robot?: boolean; body?: BodyType; seats?: Seats | null };
+export type AnimDemo = { id: string; copy?: number; item?: string | null; stop?: number | null; cut?: boolean; at?: string | null; robot?: boolean; body?: BodyType; seats?: Seats | null; book?: string | null };
 
 export function animScript(d: AnimDemo): Script {
   const m = move(d.id);
@@ -42,7 +42,7 @@ export function animScript(d: AnimDemo): Script {
   const anchor = s ?? (d.at ? spot(d.at) : null);
   const start = s && m.startAt ? m.startAt(s) : s ? { x: s.stand.x, y: s.stand.y, heading: s.look } : anchor ? { x: anchor.stand.x, y: anchor.stand.y, heading: anchor.look } : IN_PLACE_SPOT;
   const actor = new Actor({ start, robot: m.group === "robot" || !!d.robot, body: d.body });
-  actor.push({ type: "animation_start", start: 0, animation: m.id, item: itemId ?? anchor?.id ?? null, seats: d.seats ?? null });
+  actor.push({ type: "animation_start", start: 0, animation: m.id, item: itemId ?? anchor?.id ?? null, seats: d.seats ?? null, book: d.book ? { title: d.book, genre: d.book } : null });
   if (d.stop !== undefined && d.stop !== null) actor.push({ type: "animation_stop", at: d.stop, animation: m.id, cut: !!d.cut });
   const extra = (m.stops ?? []).map((k) => spot(copyId(k.replace(/\.alt$/, ""), 0)));
   const points = anchor ? [anchor.stand, anchor.pose, ...(anchor.alt ? [anchor.alt.stand, anchor.alt.pose] : []), ...extra.flatMap((e) => [e.stand, e.pose])] : [start];

@@ -160,13 +160,32 @@ describe("bottoms", () => {
       r.root.updateMatrixWorld(true);
       const knee = new THREE.Box3().setFromObject(named(r.root, "body.knee", "shin.L")[0]);
       const hem = new THREE.Box3();
-      for (const m of named(r.root, "body.skirt").filter((p) => p.parent?.name.startsWith("thigh"))) hem.expandByObject(m);
+      for (const m of named(r.root, "body.skirt").filter((p) => p.parent?.name.startsWith("thigh") || p.parent?.parent?.name.startsWith("thigh"))) hem.expandByObject(m);
       expect(hem.min.y, body).toBeLessThan(knee.min.y - 0.01);
       const middle = new THREE.Box3();
-      for (const m of named(r.root, "body.skirt").filter((p) => p.parent?.name === "body.skirt" && p.position.x === 0 && p.position.y < -0.3)) middle.expandByObject(m);
+      for (const m of named(r.root, "body.skirt")) {
+        const b = new THREE.Box3().setFromObject(m);
+        if (Math.abs(b.getCenter(new THREE.Vector3()).x) < 1e-3 && b.max.x - b.min.x < 0.07) middle.expandByObject(m);
+      }
       expect(middle.min.y - hem.min.y, body).toBeLessThan(0.02);
       expect(middle.min.z - hem.min.z, body).toBeLessThan(0.001);
     }
+  });
+
+  it("lifts the skirt's knee drop off a leg or an arm that comes across it, and lets it fall back", () => {
+    const r = legs("skirt", "male");
+    const hemOf = () => {
+      r.root.updateMatrixWorld(true);
+      const b = new THREE.Box3();
+      for (const m of named(r.root, "body.skirt").filter((p) => p.visible && p.parent?.visible && p.parent?.parent?.name === "thigh.L")) b.expandByObject(m);
+      return b.min.y;
+    };
+    const down = hemOf();
+    r.joints["thigh.R"].rotation.set(-0.3, 0, 0.45);
+    const crossed = hemOf();
+    expect(crossed).toBeGreaterThan(down + 0.05);
+    r.joints["thigh.R"].rotation.set(0, 0, 0);
+    expect(hemOf()).toBeCloseTo(down, 6);
   });
 
   it("makes the leggings clearly slimmer than trousers", () => {

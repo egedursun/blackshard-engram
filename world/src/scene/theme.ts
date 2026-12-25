@@ -188,6 +188,7 @@ export const RUG_TONES = {
   runner: { color: "#8994a5", inner: "#9da7b6" },
   typing: { color: "#d8ccb7", inner: "#e4dbcb" },
   music: { color: "#a88a9a", inner: "#bea2b0" },
+  terrace: { color: "#d9a184", inner: "#e6b89c" },
 };
 
 export const LIGHTS = {
@@ -426,6 +427,38 @@ export const ITEM = {
 };
 
 export const TONES = {
+  books: {
+    teal: "#1f6f78",
+    cream: "#efe3c8",
+    charcoal: "#23262d",
+    blood: "#b3242c",
+    black: "#111114",
+    yellow: "#f2c230",
+    night: "#18265a",
+    cyan: "#4fd6e8",
+    violet: "#5b2e8c",
+    gold: "#d4a83c",
+    pink: "#f29bb8",
+    rose: "#d6406e",
+    khaki: "#6b7a3a",
+    orange: "#e8812a",
+    burgundy: "#6e1e2c",
+    leather: "#6a4226",
+    lilac: "#d9cdea",
+    plum: "#6c4f8c",
+    red: "#e23b3b",
+    blue: "#2f6fd6",
+    white: "#f6f4ee",
+    grey: "#8a8f98",
+    sepia: "#a3743e",
+    brown: "#4a3220",
+    seafoam: "#3fa79a",
+    sky: "#7fc4ea",
+    sun: "#f6a93b",
+    navy: "#1c2b4a",
+    green: "#3e9b52",
+    paper: "#fbf7ea",
+  },
   bar: {
     walnut: "#5a3a26",
     walnutDeep: "#3b2518",

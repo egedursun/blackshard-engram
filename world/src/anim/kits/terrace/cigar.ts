@@ -5,8 +5,9 @@ import { TERRACE_PROPS } from "../../../fx/props/terrace";
 import { TERRACE_ITEMS } from "../../../items/terrace";
 import { blend, type Frame } from "../../frame";
 import { inHand, mixHold, toFace, type Aim, type Grip, type Hold } from "../../face";
-import { nudge } from "../../stance";
-import { sitPhase, spotOf, type Seat } from "../kit";
+import { DIM } from "../../../character/rig";
+import { nudge, seatHips } from "../../stance";
+import { LAP, body, sitPhase, spotOf, type Seat } from "../kit";
 import type { Ctx, FxState, Info, Kit, Live, Phase, Spot } from "../types";
 import { fadeHeld, lookTo, near, pivotAt, reachTo, seg, smooth, stand, step } from "../private/util";
 import { holdAt, hump, mix3, palmOf, toView, ventOf } from "./common";
@@ -80,7 +81,9 @@ function seatedFrame(g: Geo, t: number, k = 1): Frame {
 }
 
 const armPalm = (f: Frame): Vec3 => near(f, C.arm.right, C.arm.ahead, Q.arm + C.arm.up);
-const lapL = (f: Frame): Vec3 => near(f, -0.14, 0.26, Q.seat + 0.16);
+const lapAt = (f: Frame, side: 1 | -1): Vec3 => body(f, [side * LAP.side, seatHips(Q.seat) + DIM.hipHeight + LAP.up, LAP.ahead]);
+const lapL = (f: Frame): Vec3 => lapAt(f, 1);
+const lapR = (f: Frame): Vec3 => lapAt(f, -1);
 const chestPalm = (f: Frame, right = C.chest.right): Vec3 => near(f, right, C.chest.ahead, Q.seat + C.chest.up);
 const restHold = (f: Frame): Hold => inHand(C.grip, armPalm(f), f.heading, C.restRot);
 const lipsHold = (f: Frame, aim = C.lips): Hold => toFace(f, aim === C.lipsL ? C.gripL : C.grip, aim);
@@ -306,10 +309,10 @@ function exitFrame(g: Geo, t: number, info: Info): Frame {
       const f = relaxL(seatedFrame(g, t));
       const side = from.held.find((h) => /^cigar/.test(h.kind))?.hand === "L" ? "L" : "R";
       if (side === "L") {
-        const lap = palmOf(seatedFrame(g, t), "R");
+        const lap = lapR(f);
         const sr: Vec3 = from.hands.R ? [from.hands.R.p[0], from.hands.R.p[1] + (from.rootY ?? 0), from.hands.R.p[2]] : lap;
         const sl: Vec3 = from.hands.L ? [from.hands.L.p[0], from.hands.L.p[1] + (from.rootY ?? 0), from.hands.L.p[2]] : lapL(f);
-        reachTo(f, "R", mix3(sr, lap, q.k), 1, { elbow: C.elbowR });
+        reachTo(f, "R", mix3(sr, lap, q.k), 1, { elbow: LAP_ELBOW, wrist: [0.6, 0, 0.2] });
         reachTo(f, "L", mix3(sl, lapL(f), q.k), 1, { elbow: [0.6, -1, -0.4], wrist: [0.6, 0, -0.2] });
         f.held = from.held.map((h) => ({ ...h, opacity: h.opacity * (1 - smooth(q.k)) }));
         return f;
@@ -323,7 +326,8 @@ function exitFrame(g: Geo, t: number, info: Info): Frame {
     }
     if (q.i === 1) {
       const f = relaxL(seatedFrame(g, t));
-      const lap = palmOf(seatedFrame(g, t), "R");
+      if (from.held.find((h) => /^cigar/.test(h.kind))?.hand === "L") return f;
+      const lap = lapR(f);
       lean(f, 1 - smooth(q.k));
       reachTo(f, "R", mix3([g.rest[0], g.rest[1] + 0.03, g.rest[2]], lap, q.k, 0.04), 1, { elbow: LAP_ELBOW, wrist: [0.6, 0, 0.2] });
       return f;
@@ -342,7 +346,7 @@ function exitFrame(g: Geo, t: number, info: Info): Frame {
   if (q.i === 1) {
     lean(f, 1);
     lookTo(f, g.rest, 0.6);
-    reachTo(f, "R", mix3([g.rest[0], g.rest[1] + 0.03, g.rest[2]], palmOf(seatedFrame(g, t), "R"), q.k, 0.05), 1, { elbow: LAP_ELBOW, wrist: [0.6, 0, 0.2] });
+    reachTo(f, "R", mix3([g.rest[0], g.rest[1] + 0.03, g.rest[2]], lapR(f), q.k, 0.05), 1, { elbow: LAP_ELBOW, wrist: [0.6, 0, 0.2] });
     return f;
   }
   if (q.i === 2) {

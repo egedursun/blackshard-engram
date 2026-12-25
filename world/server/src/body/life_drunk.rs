@@ -211,6 +211,27 @@ fn wine_the_engine_picks_on_its_own_leaves_the_level_at_zero_and_wine_the_clone_
 }
 
 #[test]
+fn a_cigar_the_engine_picks_leaves_the_level_at_zero_and_a_cigar_the_clone_asks_for_counts_its_glass() {
+    assert!(crate::drunk::is_alcohol("cigar"));
+    assert!(crate::drunk::counts("cigar", false) && !crate::drunk::counts("cigar", true));
+    assert!(!crate::drunk::is_alcohol("cigarette") && !crate::drunk::is_alcohol("tea") && !crate::drunk::is_alcohol("turkish_coffee"));
+    let mut st = stage();
+    let mut act = st.new_act(life::kind("cigar").unwrap(), None, None, 0);
+    act.engine = true;
+    let mut out = Out::default();
+    st.life_start(act, 0, false, &mut out);
+    let Some(Phase::Running { end, .. }) = st.life.running.as_ref().map(|a| a.phase) else {
+        panic!("the cigar runs")
+    };
+    run(&mut st, 0, end + 1_000);
+    assert!(st.life.running.is_none());
+    assert_eq!(st.drunk_level(end), 0);
+    assert_eq!(st.life.drunk, Drunk::default());
+    let asked = drink(&mut st, "cigar", end + 10_000);
+    assert_eq!(st.drunk_level(asked), 1);
+}
+
+#[test]
 fn the_agents_walk_slows_five_ten_and_fifteen_percent_through_the_shared_walk_timing_and_robots_keep_their_pace() {
     let from = Point { x: 22.0, y: 16.0 };
     let speed = Settings::defaults(&RULES).speed_mms;
