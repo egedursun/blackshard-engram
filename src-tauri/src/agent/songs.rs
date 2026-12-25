@@ -264,7 +264,7 @@ fn body(lang: Lang, alias_name: Option<&str>) -> Value {
         },
         "mappings": {
             "dynamic": "strict",
-            "_meta": { "schema_version": VERSION, "language": lang.code(), "purpose": "Songs the digital clone composed after the person was cloned. Never recordings of real events." },
+            "_meta": { "schema_version": VERSION, "language": lang.code(), "purpose": "Songs composed in conversations after the person's memory was put together. Never recordings of real events." },
             "properties": {
                 "song_id": { "type": "keyword" },
                 "title": schema::language_text(),

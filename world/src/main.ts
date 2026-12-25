@@ -42,6 +42,7 @@ import { SCENE_INSET_EVENT } from "./ui/scene-inset";
 import { Motion, type Watched } from "./scene/motion";
 import { FrameLoop } from "./scene/loop";
 import { loadMoves, whenMoves } from "./anim/moves";
+import { Primer, assemble, drawnSoon, gpuWatch, heldProp, litCopies, propKinds, sliced } from "./scene/prime";
 
 import { probeOf, probing, type WorldProbe } from "./probe";
 import { passedBetween, sceneOf } from "./live/scene";
@@ -62,8 +63,7 @@ const ITEM_VIEW_MIN_TOP = 1.0;
 const PORTRAIT = 0.45;
 const PORTRAIT_TOP = 1.95;
 const ITEM_VIEW_MIN_WIDTH = 2.6;
-const WARM_FRAMES = 2;
-const WARM = { under: -40, ghosts: 24 };
+const WARM = { under: -40 };
 const REST_LATE = 16;
 
 const moves = loadMoves();
@@ -120,28 +120,43 @@ character.subscribe(() => {
 
 const world = opts.demo || live ? buildWorld(items) : null;
 if (world) stage.scene.add(world.group);
-let cool: (() => void) | null = null;
+type Warm = { primer: Primer; finish: () => void };
+let warm: Warm | null = null;
 let warmed = false;
+let primed = false;
+const gpu = probe ? gpuWatch(stage.renderer) : null;
 
-function warmUp(robots: () => void): () => void {
+function warmUp(robots: () => void): Warm {
   const under = new THREE.Group();
   under.name = "warm";
   under.position.y = WARM.under;
-  const owners = items.owners();
-  const step = Math.max(1, Math.floor(owners.length / WARM.ghosts));
-  const lent = owners.filter((_, i) => i % step === 0).map((id) => items.ghost(id));
-  for (const g of lent) under.add(g);
-  under.add(warmMarks(), warmCapsule(BRAND.cyan));
-  const title = titleLayer();
-  title.set("Engram");
-  title.group.visible = true;
-  under.add(title.group);
+  under.visible = false;
   stage.scene.add(under);
-  stage.renderer.compile(stage.scene, stage.camera);
-  return () => {
-    for (const g of lent) under.remove(g);
-    stage.scene.remove(under);
-    robots();
+  const primer = new Primer(stage.renderer, stage.scene, stage.camera);
+  const pause = sliced(() => new Promise<void>((r) => setTimeout(r, 0)));
+  const title = () => {
+    const t = titleLayer();
+    t.set("Engram");
+    t.group.visible = true;
+    return t.group;
+  };
+  const makers = [warmMarks, () => warmCapsule(BRAND.cyan), title, ...propKinds().map((k) => () => heldProp(k)), ...items.owners().map((id) => () => items.ghost(id).clone())];
+  const add = (o: THREE.Object3D) => under.add(o);
+  void assemble(makers, add, pause)
+    .then(() => moves)
+    .then((t) => litCopies(t.MOVES, add, pause))
+    .catch(() => {})
+    .then(() => drawnSoon(stage.scene, pause))
+    .then((targets) => {
+      primer.load(targets);
+      loop.wake();
+    });
+  return {
+    primer,
+    finish: () => {
+      stage.scene.remove(under);
+      robots();
+    },
   };
 }
 const board = live ? boardLayer() : null;
@@ -346,21 +361,24 @@ function render(): void {
     show(hud, `${demoLabel(lead?.move ?? "idle", lead?.phase ?? "idle")}\n${hint()}`);
     items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
     const ghostKey = [...ghosts.keys()].join(",");
-    const moved = stillness.step(stage.camera, [...world.watched(), ...boardWatch], [building, items]) || ghostKey !== seenGhosts || cool !== null || !warmed;
+    const moved = stillness.step(stage.camera, [...world.watched(), ...boardWatch], [building, items]) || ghostKey !== seenGhosts || !warmed || (warm?.primer.loaded ?? false);
     seenGhosts = ghostKey;
     if (!moved && loop.idling) {
       frameCount(lead?.phase ?? "idle", frames, false);
       loop.next(true, world.due(live.time()) * 1000 + REST_LATE);
       return;
     }
+    warm?.primer.step();
     stage.renderer.render(stage.scene, stage.camera);
     if (!warmed) {
       warmed = true;
-      cool = warmUp(world.warm(spot("robot_station_1").stand));
+      warm = warmUp(world.warm(spot("robot_station_1").stand));
     }
-    if (cool && frameCountSoFar() >= WARM_FRAMES) {
-      cool();
-      cool = null;
+    if (warm?.primer.finished) {
+      warm.finish();
+      warm = null;
+      primed = true;
+      gpu?.arm();
     }
     frameCount(lead?.phase ?? "idle", frames);
     loop.next(!moved, world.due(live.time()) * 1000 + REST_LATE);
@@ -455,6 +473,7 @@ function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null,
   const info = stage.renderer.info.render;
   const hook: WorldProbe = Object.assign(probeOf(window), { ready: true, time, phase, frames, frameMs: mean(deltas), drawCalls: info.calls, triangles: info.triangles, ghosts: [...ghosts.keys()] });
   if (live && cast && world) {
+    if (gpu) hook.gpu = gpu.gpu(primed);
     hook.live = { serverTime: bus.clock.now(), t: live.time(), offset: bus.clock.offset, seq: bus.seq, gaps: bus.gaps, snapshots: live.snapshots, events: live.events, open: live.world?.open ?? null, serving: live.serving, socket: bus.state };
     hook.actors = Object.fromEntries([...cast].map(([name, f]) => [name, { x: f.x, y: f.y, rootY: f.rootY, heading: f.heading, phase: f.phase, move: f.move, opacity: f.opacity }]));
     hook.lit = [...world.lives.keys()];
