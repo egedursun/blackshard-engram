@@ -557,6 +557,18 @@ impl Stage {
         self.scaled(crate::rules::stride_ms(length(path), self.settings.speed_mms))
     }
 
+    pub(crate) fn speed_of(&self, aid: &str, now: i64) -> u64 {
+        if aid == AGENT {
+            crate::drunk::slowed(self.settings.speed_mms, self.drunk_level(now))
+        } else {
+            self.settings.speed_mms
+        }
+    }
+
+    pub(crate) fn stride_of(&self, aid: &str, path: &[Point], now: i64) -> i64 {
+        self.scaled(crate::rules::stride_ms(length(path), self.speed_of(aid, now)))
+    }
+
     pub(crate) fn waking(&self, aid: &str, now: i64) -> bool {
         self.actors
             .get(aid)
@@ -606,7 +618,8 @@ impl Stage {
         } else if teleport {
             self.scaled(self.rules.teleport_ms as i64)
         } else {
-            self.stride_ms(&path)
+            let start = self.actors.get(aid).map_or(now, |a| now.max(a.leave_at));
+            self.stride_of(aid, &path, start)
         };
         let Some(a) = self.actors.get(aid) else { return now };
         let now = now.max(a.leave_at);
