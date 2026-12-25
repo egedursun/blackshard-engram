@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ReportButton } from "@/pages/chat/talk/report-dialog";
-import { ArrowDown, History, Info, Library, Link2, MessageSquarePlus, MoreHorizontal, Settings2, UserPlus, Users } from "lucide-react";
+import { ArrowDown, History, Info, Library, Link2, MessageSquarePlus, MoreHorizontal, Settings2, UserPlus, Users, Volume2, VolumeOff } from "lucide-react";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 
 import { t } from "@/i18n";
@@ -51,7 +51,6 @@ import { TwinCard, type TwinTone } from "./chat/twin-card";
 import { useChat } from "./chat/use-chat";
 import { useChatSettings } from "./chat/use-chat-settings";
 import { useSpeech } from "./chat/use-speech";
-import { AutoSpeakMenuItem, AutoSpeakToggle } from "./chat/auto-speak-toggle";
 import { useTalkStatus } from "@/lib/use-talk-status";
 import { useProfilePhoto } from "@/lib/profile-photo";
 import { useStickToBottom } from "./chat/use-stick-to-bottom";
@@ -516,7 +515,22 @@ export function ChatPage({
               </button>
               </Tip>
               )}
-              {!threadKind && !roomOut && voiceClone && settings && <AutoSpeakToggle on={settings.autoSpeak} onToggle={() => void update({ autoSpeak: !settings.autoSpeak })} />}
+              {!threadKind && !roomOut && voiceClone && settings && (
+                <Tip content={<><span className="block font-medium">{P.autoSpeakShort}</span><span className="mt-0.5 block text-muted-foreground">{P.autoSpeakState(settings.autoSpeak)}</span></>}>
+                  <button
+                    type="button"
+                    onClick={() => void update({ autoSpeak: !settings.autoSpeak })}
+                    aria-pressed={settings.autoSpeak}
+                    aria-label={P.autoSpeak}
+                    className={cn(
+                      "grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:hidden",
+                      settings.autoSpeak ? "bg-brand-violet/[0.14] text-[color-mix(in_oklab,var(--brand-violet),white_35%)] ring-brand-violet/40 hover:bg-brand-violet/[0.22]" : "text-muted-foreground ring-border/80 hover:bg-accent/60 hover:text-foreground",
+                    )}
+                  >
+                    {settings.autoSpeak ? <Volume2 className="size-4" /> : <VolumeOff className="size-4" />}
+                  </button>
+                </Tip>
+              )}
               {!threadKind && !roomOut && (
                 <Menu.Root modal={false}>
                   <Menu.Trigger asChild>
@@ -529,7 +543,15 @@ export function ChatPage({
                       <Menu.Item onSelect={() => (artifacts.view ? artifacts.close() : artifacts.library())} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-[14px] text-foreground outline-none data-[highlighted]:bg-accent/70">
                         <Library className="size-4 text-muted-foreground" /> {t.chat.artifacts.open}
                       </Menu.Item>
-                      {voiceClone && settings && <AutoSpeakMenuItem on={settings.autoSpeak} onToggle={() => void update({ autoSpeak: !settings.autoSpeak })} />}
+                      {voiceClone && settings && (
+                        <Menu.CheckboxItem checked={settings.autoSpeak} onSelect={() => void update({ autoSpeak: !settings.autoSpeak })} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-[14px] text-foreground outline-none data-[highlighted]:bg-accent/70">
+                          {settings.autoSpeak ? <Volume2 className="size-4 text-brand-lavender" /> : <VolumeOff className="size-4 text-muted-foreground" />}
+                          <span className="min-w-0 flex-1">
+                            <span className="block">{P.autoSpeakShort}</span>
+                            <span className="block text-[12px] text-muted-foreground">{P.autoSpeakState(settings.autoSpeak)}</span>
+                          </span>
+                        </Menu.CheckboxItem>
+                      )}
                     </MenuContent>
                   </Menu.Portal>
                 </Menu.Root>

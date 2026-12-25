@@ -1,5 +1,5 @@
 import { memo, useMemo, useState, type ReactNode } from "react";
-import { AlarmClock, AlertCircle, ChevronDown, Ghost, Globe, Link2, MessageSquareOff, PenLine, CircleSlash, RotateCcw, Send, Settings2, Undo2, Users } from "lucide-react";
+import { AlarmClock, AlertCircle, ChevronDown, Ghost, Globe, Link2, Loader2, MessageSquareOff, Pause, PenLine, CircleSlash, RotateCcw, Send, Settings2, Undo2, Users, Volume2 } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import { type ChatMessage, type TalkPerson, type ChatNoteBlock, type ChatToolBlock, type HelperView, type Photo } from "@/lib/api";
@@ -28,7 +28,6 @@ import { ProfileAvatar } from "@/components/profile-avatar";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tip";
 import { CopyButton, IconButton } from "./controls";
-import { ListenButton } from "./listen-button";
 import { artifactsIn, clock, messageText, segment, type MessageArtifact } from "./helpers";
 import type { SpeechPhase } from "./use-speech";
 import { Avatar, photoSrc } from "@/components/ui/avatar";
@@ -453,7 +452,11 @@ export const AssistantMessage = memo(function AssistantMessage({
                 <RotateCcw className="size-3.5" />
               </IconButton>
             )}
-            {canSpeak && text && <ListenButton speech={speech} onClick={() => onSpeak(message)} />}
+            {canSpeak && text && (
+              <IconButton label={speaking ? (speech === "play" ? P.stopSpeech : P.preparing) : P.listen} onClick={() => onSpeak(message)} active={speaking}>
+                {speech === "play" ? <Pause className="size-3.5" /> : speaking ? <Loader2 className="size-3.5 animate-spin" /> : <Volume2 className="size-3.5" />}
+              </IconButton>
+            )}
             </span>
             {(message.usage || specterName) && (
               <span className={cn("flex min-w-0 items-center gap-x-1.5 text-[11px] text-muted-foreground/80 tabular-nums", mine && "order-1")}>

@@ -24,7 +24,7 @@ OpenAI uyumlu API, **Sohbet ayarları → Model** bölümünde seçili motorla c
 |---|---|---|
 | Bağlantı noktası | `7731` | 1024 ile 65535 arasında herhangi bir bağlantı noktası. Ayarlarını hiç kaydetmemiş bir profile, açık başka hiçbir profilin kullanmadığı ilk bağlantı noktası önerilir (7731, 7732 ve sonrası). |
 | Yerel ağdan erişime izin ver | Kapalı | Açıkken sunucu, sekmede gösterilen ağ adresinden de dinler. Her istek yine bir anahtar ister. Yalnızca güvendiğin ağlarda kullan. |
-| OpenAI uyumlu API | Açık | `/v1/models`, `/v1/chat/completions`, `/v1/audio/transcriptions`, `/v1/audio/speech`, `/v1/audio/voice`, `/v1/files/{id}.png`, `/v1/files/{id}.{biçim}` ve `/v1/files/tool-{id}.{uzantı}` uç noktalarını sunar. |
+| OpenAI uyumlu API | Açık | `/v1/models`, `/v1/chat/completions`, `/v1/audio/transcriptions`, `/v1/files/{id}.png`, `/v1/files/{id}.{biçim}` ve `/v1/files/tool-{id}.{uzantı}` uç noktalarını sunar. |
 | MCP sunucusu | Açık | `/mcp` uç noktasını sunar. |
 | Bağlanan yapay zekâ | Kişinin kendisi olur | MCP için: bağlanan yapay zekânın kişinin kendisi mi olacağı, yoksa onu mu anlatacağı. Bkz. [Modlar](#modlar). |
 
@@ -41,7 +41,7 @@ Anahtarlar giriş yapmış kullanıcıya aittir ve hem API'de hem MCP'de geçer.
 Her anahtarın ayrıca şunları olabilir:
 
 - **Geçerlilik süresi:** 7, 30, 60 ya da 90 gün, 1 yıl ya da süresiz. Süre dolunca istekler `401 expired_api_key` alır. Bir anahtarın süresini **Düzenle** ile istediğin an uzatabilirsin; süresi dolmuş bir anahtara da aynı yolla yeni bir süre verebilirsin.
-- **İstek sınırı:** dakikada en fazla istek sayısı; 1 ile 10.000 arası ya da sınırsız. Sınır aşılınca istekler `Retry-After` başlığıyla birlikte `429 rate_limit_exceeded` alır. Pencere son 60 saniye üzerinde kayar ve her anahtarın kendi penceresi vardır. API'de her sohbet cevabı, her yazıya dökme ve her sesli okuma sayılır, `/v1/models` ve `/v1/audio/voice` sayılmaz. MCP'de yalnızca `tools/call`, `prompts/get` ve `resources/read` sayılır; bağlanma, listeleme ve ping asla sayılmaz.
+- **İstek sınırı:** dakikada en fazla istek sayısı; 1 ile 10.000 arası ya da sınırsız. Sınır aşılınca istekler `Retry-After` başlığıyla birlikte `429 rate_limit_exceeded` alır. Pencere son 60 saniye üzerinde kayar ve her anahtarın kendi penceresi vardır. API'de her sohbet cevabı ve her yazıya dökme sayılır, `/v1/models` sayılmaz. MCP'de yalnızca `tools/call`, `prompts/get` ve `resources/read` sayılır; bağlanma, listeleme ve ping asla sayılmaz.
 - **Kime ait:** Kişiler'den bu anahtarı kullanan kişi; **Düzenle** ile seçilir ya da kimseye bağlanmaz. Uygulama `user` alanında ya da `speaker_set` ile hangi adı verirse versin, ikiz anahtarı kullananı bu kişi sayar; bir ad anahtarı asla birine bağlamaz. Seçilene kadar anahtar kimseye ait değildir.
 
 ## Uç noktalar
@@ -216,28 +216,6 @@ Metnin başındaki ve sonundaki boşluklar atılır; yinelenen satırlar ve Whis
 - Eksik ya da boş bir `file` parçası ya da çözülemeyen bir ses `400 invalid_audio` döndürür.
 - Ses tanıma, ses tanıma modelini ister. Model BlackShard'ın **Genel** sayfasından indirilene kadar istekler, bunu söyleyen bir mesajla `503 speech_model_missing` döndürür.
 - Kayıtlar, uygulamanın kendi kayıtlarıyla birlikte sırayla tek tek yazıya dökülür; bir istek sırasını bekler. Her istek anahtarın istek sınırına sayılır.
-
-### `POST /v1/audio/speech`
-
-Metni ikizin kendi sesiyle okur: BlackShard'ın **Ses** sayfasında yapılan ses klonuyla, aynı ses modeliyle, bu bilgisayarda ve uygulamanın sohbetinde bir cevabın altındaki **Dinle** ile aynı yoldan. Metin, bir sohbet cevabı gibi temizlenip okunur (başlıklar, liste ve alıntı işaretleri, `*` ve `` ` `` atılır). İkize hiçbir şey gönderilmez ve hiçbir şey saklanmaz.
-
-```bash
-curl http://127.0.0.1:7731/v1/audio/speech \
-  -H "Authorization: Bearer ANAHTARIN" \
-  -H "Content-Type: application/json" \
-  -d '{"input": "Yarın annemle denize gidiyorum."}' \
-  -o cevap.wav
-```
-
-Gövde, OpenAI'ın konuşma API'sindeki gibi JSON'dur. `input` zorunludur. `response_format` boş bırakılabilir ya da `wav` olabilir; başka bir biçim `400 invalid_parameter` döndürür. `model`, `voice` ya da `speed` gibi öteki OpenAI alanları kabul edilir ve yok sayılır: ses her zaman ikizin sesidir. Cevap `audio/wav` olur; uzunluğu milisaniye olarak `X-Audio-Duration-Ms` başlığındadır.
-
-- Eksik ya da boş bir `input` `400 invalid_input` döndürür.
-- Ses modeli BlackShard'ın **Ses** sayfasından kurulana kadar istekler `503 voice_model_missing`, ses klonu yoksa `409 no_voice_clone` döndürür. İkisi de bunu söyleyen bir mesajla gelir.
-- Metinler, uygulamanın kendi sesli okumasıyla birlikte sırayla tek tek okunur; bir istek sırasını bekler. Her istek anahtarın istek sınırına sayılır.
-
-### `GET /v1/audio/voice`
-
-`POST /v1/audio/speech` şu an okuyabilir mi, onu söyler; böylece bir uygulama dinleme tuşunu yalnızca çalışırken gösterir: `{"ready": true, "code": null}` ya da `{"ready": false, "code": "voice_model_missing" | "no_voice_clone"}`. Anahtarın istek sınırına sayılmaz.
 
 ### Tetikleyici web adresleri
 
