@@ -9,7 +9,16 @@ import type { Cues, World } from "../world";
 import type { BusState } from "./bus";
 import type { ServerClock } from "./clock";
 
-export const LIVE = { late: 120, squeeze: 0.6, grace: 5_000, cryo: "cryo_in", pod: "cryo_pod", asleep: 3_600_000, flightKeep: 10, kept: KEPT };
+export const LIVE = { squeeze: 0.6, grace: 5_000, cryo: "cryo_in", pod: "cryo_pod", asleep: 3_600_000, flightKeep: 10, kept: KEPT };
+
+type Timed = Extract<ServerEvent, { type: "animation_stop" | "animation_start" | "actor_move" | "actor_teleport" }>;
+
+export function retimed(e: Timed, now: number): Timed {
+  if (e.type === "animation_stop") return e.at < now ? { ...e, at: now } : e;
+  if (e.type === "animation_start") return e.start < now ? { ...e, start: now } : e;
+  if (e.start >= now) return e;
+  return { ...e, start: now, duration_ms: Math.max(e.start + e.duration_ms - now, e.duration_ms * LIVE.squeeze), hold_ms: Math.max(0, e.start + (e.hold_ms ?? 0) - now) };
+}
 
 export function restingDocks(): RobotState[] {
   return BAYS.map((dock, index) => ({ dock, index, light: "docked", occupied: true, robots: [], moves: [] }));
@@ -88,20 +97,12 @@ export class LiveState {
       case "world_state":
         this.world = e;
         break;
-      case "animation_stop": {
-        const now = this.clock.now();
-        if (this.live) this.feed.event(e.at < now - LIVE.late ? { ...e, at: now } : e);
-        break;
-      }
-      case "actor_move": {
-        const now = this.clock.now();
-        const end = e.start + e.duration_ms;
-        const late = e.start < now - LIVE.late && end > now;
-        if (this.live) this.feed.event(late ? { ...e, start: now, duration_ms: Math.max(end - now, e.duration_ms * LIVE.squeeze), hold_ms: Math.max(0, e.start + (e.hold_ms ?? 0) - now) } : e);
-        break;
-      }
-      case "actor_teleport":
+      case "animation_stop":
       case "animation_start":
+      case "actor_move":
+      case "actor_teleport":
+        if (this.live) this.feed.event(retimed(e, this.clock.now()));
+        break;
       case "capsule":
         if (this.live) this.feed.event(e);
         break;

@@ -547,8 +547,12 @@ impl Stage {
         self.life.moved_at = at;
     }
 
+    fn spot_due(&self) -> i64 {
+        self.life.spot_at + self.spot_max() - self.scaled(self.rules.turn_allow_ms as i64)
+    }
+
     fn fits(&self, id: &str, now: i64) -> bool {
-        now + self.scaled(anims::whole_ms(id)) <= self.life.spot_at + self.spot_max()
+        now + self.scaled(anims::whole_ms(id)) <= self.spot_due()
     }
 
     fn reach(&self, here: Point) -> f64 {
@@ -638,7 +642,7 @@ impl Stage {
             return;
         }
         let due = if faced {
-            (self.life.moved_at + self.static_max()).min(self.life.spot_at + self.spot_max())
+            (self.life.moved_at + self.static_max()).min(self.spot_due())
         } else {
             now
         };
@@ -2341,7 +2345,7 @@ mod tests {
             "hands in pockets by a window {windowed} of {} times",
             pockets.len()
         );
-        let slack = BEAT_WEIGHTS.iter().map(|(k, _)| anims::whole_ms(k)).max().unwrap_or(0) + 2_000;
+        let slack = 1_000;
         assert!(
             longest <= st.rules.idle_spot_max_ms as i64 + slack,
             "the agent stood in one spot for {longest} ms"
@@ -2700,5 +2704,106 @@ mod tests {
                 "{id} never starts after the job"
             );
         }
+    }
+
+    #[test]
+    fn after_every_pastime_the_agent_moves_on_within_the_idle_limits_and_walks_off_when_left_facing_away() {
+        for (name, item) in life::LEISURE {
+            for copy in life::copies(item) {
+                let mut st = stage(quiet());
+                st.life.settings.forced_below = 0;
+                st.life.leisure_at = Some(i64::MAX / 4);
+                let mut t = 30_000;
+                let mut act = st.new_act(life::kind(name).unwrap(), None, None, t);
+                act.engine = true;
+                act.copy = Some(copy);
+                st.life_start(act, t, true, &mut Out::default());
+                while st.life.running.is_some() {
+                    t += 500;
+                    st.life_tick(&held(t, None), &mut Out::default());
+                }
+                st.life.leisure_at = Some(i64::MAX / 4);
+                let a = &st.actors[AGENT];
+                let left = a.facing.is_none_or(|f| !faces_room(a.position(t), f, &st.rules));
+                let free = st.life.free_at.max(a.stopped_until);
+                let (end, mut last) = (t, a.position(t));
+                let (mut stood, mut root, mut wrong, mut walk) = ((0, 0), (0, 0), (0, 0), None);
+                while t < end + 150_000 {
+                    t += 500;
+                    let mut out = Out::default();
+                    st.life_tick(&held(t, None), &mut out);
+                    walk = walk.or(out.events.iter().find_map(|e| match e {
+                        ServerEvent::ActorMove(m) if m.actor == AGENT => Some(m.start),
+                        _ => None,
+                    }));
+                    let a = &st.actors[AGENT];
+                    let here = a.position(t);
+                    let walking = a.walk.as_ref().is_some_and(|w| t < w.start + w.duration);
+                    let idle = a.playing.as_ref().is_none_or(|p| p.id == IDLE);
+                    let stands = !walking && idle && st.life.settle_at.is_none() && t >= st.life.free_at && t >= a.stopped_until;
+                    let room = a.facing.is_some_and(|f| faces_room(here, f, &st.rules));
+                    for (span, on) in [
+                        (&mut stood, stands),
+                        (&mut root, idle && distance(here, last) < 1e-6),
+                        (&mut wrong, stands && !room),
+                    ] {
+                        span.0 = if on { span.0 + 500 } else { 0 };
+                        span.1 = span.1.max(span.0);
+                    }
+                    last = here;
+                }
+                let at = format!("after {name} at {}", copy.id);
+                assert!(
+                    stood.1 <= st.rest_ms(st.rules.idle_static_max_ms) + 1_000,
+                    "{at} the agent stood for {} ms",
+                    stood.1
+                );
+                assert!(
+                    root.1 <= st.rest_ms(st.rules.idle_spot_max_ms),
+                    "{at} the agent held one spot for {} ms",
+                    root.1
+                );
+                assert!(
+                    wrong.1 <= st.rest_ms(st.rules.face_wait_ms) + 1_000,
+                    "{at} the agent stood {} ms facing away",
+                    wrong.1
+                );
+                if left {
+                    let due = free + st.rest_ms(st.rules.face_wait_ms) + 500;
+                    assert!(
+                        walk.is_some_and(|w| w <= due),
+                        "{at} the agent was left facing away and walked off at {walk:?}, not by {due}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_tired_agent_facing_the_room_with_no_move_left_but_staying_walks_off_instead_of_standing_on() {
+        let mut st = stage(quiet());
+        st.life.settings.forced_below = 0;
+        st.life.leisure_at = Some(i64::MAX / 4);
+        let t = 120_000;
+        let spot = window_points()
+            .iter()
+            .copied()
+            .find(|p| faces_room(*p, CAMERA_HEADING, &st.rules))
+            .expect("a window spot faces the room");
+        let a = st.actors.get_mut(AGENT).unwrap();
+        a.at = spot;
+        a.facing = Some(CAMERA_HEADING);
+        st.life.used = BEAT_WEIGHTS.iter().filter(|(k, _)| *k != "stay").map(|(k, _)| (*k, t)).collect();
+        st.life.moved_at = t - st.static_max();
+        st.life.spot_at = t - st.spot_max();
+        st.life.last_tick = Some(t - 1_000);
+        let mut out = Out::default();
+        st.life_tick(&held(t, None), &mut out);
+        assert!(
+            out.events
+                .iter()
+                .any(|e| matches!(e, ServerEvent::ActorMove(m) if m.actor == AGENT && m.start == t)),
+            "a tired agent stays put at {spot:?}"
+        );
     }
 }

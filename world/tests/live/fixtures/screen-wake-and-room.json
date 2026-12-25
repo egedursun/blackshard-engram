@@ -1,0 +1,756 @@
+[
+ {
+  "now": 1798128686732.5,
+  "batch": [
+   {
+    "seq": 2,
+    "server_time": 1798128686718,
+    "event": {
+     "type": "snapshot",
+     "world": {
+      "world_id": 1,
+      "name": "",
+      "open": true,
+      "reason": null
+     },
+     "connection": {
+      "connection_id": 1,
+      "name": "E2E",
+      "alive": true,
+      "hooks": "linked",
+      "warning": null,
+      "engram": {
+       "name": "Deniz",
+       "age": 36,
+       "photo": "/api/engram/1/photo?v=1"
+      }
+     },
+     "jobs": [],
+     "actors": [
+      {
+       "actor": "agent",
+       "robot": false,
+       "job_id": null,
+       "at": {
+        "x": 8.5,
+        "y": 30.38
+       },
+       "walking": null,
+       "animation": null,
+       "title": null
+      }
+     ],
+     "items": [],
+     "approvals": [],
+     "questions": [],
+     "docks": [
+      {
+       "dock": "robot_bay_1",
+       "index": 0,
+       "light": "docked",
+       "occupied": true,
+       "robots": [],
+       "moves": []
+      },
+      {
+       "dock": "robot_bay_2",
+       "index": 1,
+       "light": "docked",
+       "occupied": true,
+       "robots": [],
+       "moves": []
+      },
+      {
+       "dock": "robot_bay_3",
+       "index": 2,
+       "light": "docked",
+       "occupied": true,
+       "robots": [],
+       "moves": []
+      },
+      {
+       "dock": "robot_bay_4",
+       "index": 3,
+       "light": "docked",
+       "occupied": true,
+       "robots": [],
+       "moves": []
+      },
+      {
+       "dock": "robot_bay_5",
+       "index": 4,
+       "light": "docked",
+       "occupied": true,
+       "robots": [],
+       "moves": []
+      },
+      {
+       "dock": "robot_bay_6",
+       "index": 5,
+       "light": "docked",
+       "occupied": true,
+       "robots": [],
+       "moves": []
+      },
+      {
+       "dock": "robot_bay_7",
+       "index": 6,
+       "light": "docked",
+       "occupied": true,
+       "robots": [],
+       "moves": []
+      },
+      {
+       "dock": "robot_bay_8",
+       "index": 7,
+       "light": "docked",
+       "occupied": true,
+       "robots": [],
+       "moves": []
+      },
+      {
+       "dock": "robot_bay_9",
+       "index": 8,
+       "light": "docked",
+       "occupied": true,
+       "robots": [],
+       "moves": []
+      },
+      {
+       "dock": "robot_bay_10",
+       "index": 9,
+       "light": "docked",
+       "occupied": true,
+       "robots": [],
+       "moves": []
+      }
+     ],
+     "needs": {
+      "open": false,
+      "at": 1798128686718,
+      "needs": [
+       {
+        "need": "hunger",
+        "value": 100,
+        "tr": "Tokum",
+        "en": "I'm full"
+       },
+       {
+        "need": "thirst",
+        "value": 100,
+        "tr": "Susamad\u0131m",
+        "en": "I'm not thirsty"
+       },
+       {
+        "need": "sleep",
+        "value": 100,
+        "tr": "Dinlenmi\u015fim",
+        "en": "I'm rested"
+       },
+       {
+        "need": "hygiene",
+        "value": 100,
+        "tr": "Tertemizim",
+        "en": "I'm spotless"
+       },
+       {
+        "need": "oral",
+        "value": 100,
+        "tr": "A\u011fz\u0131m tertemiz",
+        "en": "My mouth is fresh"
+       },
+       {
+        "need": "toilet",
+        "value": 100,
+        "tr": "Tuvaletim yok",
+        "en": "I don't need the toilet"
+       },
+       {
+        "need": "movement",
+        "value": 100,
+        "tr": "Zindeyim",
+        "en": "I'm energetic"
+       }
+      ]
+     },
+     "activity": null,
+     "chat": {
+      "answering": null,
+      "queued": []
+     },
+     "limits": {
+      "attachments_max": 10,
+      "attachments_total_bytes": 47185920
+     }
+    }
+   },
+   {
+    "seq": 3,
+    "server_time": 1798128686719,
+    "event": {
+     "type": "animation_start",
+     "actor": "agent",
+     "animation": "cryo_out",
+     "item": null,
+     "start": 1798128686718,
+     "first_cycle_ms": 6200
+    }
+   },
+   {
+    "seq": 4,
+    "server_time": 1798128686719,
+    "event": {
+     "type": "animation_stop",
+     "actor": "agent",
+     "animation": "cryo_out",
+     "at": 1798128692918,
+     "cut": false
+    }
+   }
+  ]
+ },
+ {
+  "now": 1798128687620.6,
+  "batch": [
+   {
+    "seq": 12,
+    "server_time": 1798128687472,
+    "event": {
+     "type": "animation_stop",
+     "actor": "agent",
+     "animation": "cryo_out",
+     "at": 1798128687472,
+     "cut": true
+    }
+   },
+   {
+    "seq": 13,
+    "server_time": 1798128687472,
+    "event": {
+     "type": "animation_start",
+     "actor": "agent",
+     "animation": "think",
+     "item": null,
+     "start": 1798128687472,
+     "first_cycle_ms": 4200
+    }
+   },
+   {
+    "seq": 15,
+    "server_time": 1798128687611,
+    "event": {
+     "type": "actor_move",
+     "actor": "agent",
+     "path": [
+      {
+       "x": 8.5,
+       "y": 30.38
+      },
+      {
+       "x": 8.100000000000001,
+       "y": 27.000000000000004
+      },
+      {
+       "x": 6.2,
+       "y": 25.1
+      },
+      {
+       "x": 5.8,
+       "y": 24.400000000000002
+      },
+      {
+       "x": 5.8,
+       "y": 24.000000000000004
+      },
+      {
+       "x": 8.600000000000001,
+       "y": 22.1
+      },
+      {
+       "x": 10.100000000000001,
+       "y": 22.1
+      },
+      {
+       "x": 12.700000000000001,
+       "y": 20.500000000000004
+      },
+      {
+       "x": 12.8,
+       "y": 19.6
+      },
+      {
+       "x": 13.200000000000001,
+       "y": 11.900000000000002
+      },
+      {
+       "x": 13.700000000000001,
+       "y": 11.3
+      },
+      {
+       "x": 15.200000000000001,
+       "y": 10.000000000000002
+      },
+      {
+       "x": 20.900000000000002,
+       "y": 10.000000000000002
+      },
+      {
+       "x": 21.400000000000002,
+       "y": 9.3
+      },
+      {
+       "x": 21.1,
+       "y": 5.8
+      },
+      {
+       "x": 20.700000000000003,
+       "y": 5.3
+      },
+      {
+       "x": 20.700000000000003,
+       "y": 4.3
+      },
+      {
+       "x": 21.000000000000004,
+       "y": 3.9000000000000004
+      },
+      {
+       "x": 22.32,
+       "y": 3.9
+      }
+     ],
+     "start": 1798128687474,
+     "duration_ms": 19222,
+     "hold_ms": 998,
+     "teleport": false
+    }
+   }
+  ]
+ },
+ {
+  "now": 1798128706713.1,
+  "batch": [
+   {
+    "seq": 20,
+    "server_time": 1798128706698,
+    "event": {
+     "type": "animation_stop",
+     "actor": "agent",
+     "animation": "think",
+     "at": 1798128706698,
+     "cut": false
+    }
+   },
+   {
+    "seq": 21,
+    "server_time": 1798128706698,
+    "event": {
+     "type": "animation_start",
+     "actor": "agent",
+     "animation": "web_search",
+     "item": "hacker_station_4",
+     "start": 1798128706698,
+     "first_cycle_ms": 6200
+    }
+   }
+  ]
+ },
+ {
+  "now": 1798128714228.7,
+  "batch": [
+   {
+    "seq": 26,
+    "server_time": 1798128714214,
+    "event": {
+     "type": "animation_stop",
+     "actor": "agent",
+     "animation": "web_search",
+     "at": 1798128714214,
+     "cut": false
+    }
+   },
+   {
+    "seq": 27,
+    "server_time": 1798128714214,
+    "event": {
+     "type": "animation_start",
+     "actor": "agent",
+     "animation": "think",
+     "item": null,
+     "start": 1798128714214,
+     "first_cycle_ms": 4200
+    }
+   },
+   {
+    "seq": 29,
+    "server_time": 1798128714215,
+    "event": {
+     "type": "animation_stop",
+     "actor": "agent",
+     "animation": "think",
+     "at": 1798128714215,
+     "cut": false
+    }
+   },
+   {
+    "seq": 30,
+    "server_time": 1798128714215,
+    "event": {
+     "type": "animation_start",
+     "actor": "agent",
+     "animation": "talk",
+     "item": null,
+     "start": 1798128714215,
+     "first_cycle_ms": 3400
+    }
+   },
+   {
+    "seq": 33,
+    "server_time": 1798128714217,
+    "event": {
+     "type": "animation_stop",
+     "actor": "agent",
+     "animation": "talk",
+     "at": 1798128714217,
+     "cut": false
+    }
+   },
+   {
+    "seq": 34,
+    "server_time": 1798128714217,
+    "event": {
+     "type": "animation_start",
+     "actor": "agent",
+     "animation": "idle",
+     "item": null,
+     "start": 1798128714217,
+     "first_cycle_ms": 4800
+    }
+   }
+  ]
+ },
+ {
+  "now": 1798128715812.9,
+  "batch": [
+   {
+    "seq": 45,
+    "server_time": 1798128715789,
+    "event": {
+     "type": "animation_stop",
+     "actor": "agent",
+     "animation": "idle",
+     "at": 1798128715789,
+     "cut": false
+    }
+   },
+   {
+    "seq": 46,
+    "server_time": 1798128715789,
+    "event": {
+     "type": "animation_start",
+     "actor": "agent",
+     "animation": "think",
+     "item": null,
+     "start": 1798128715789,
+     "first_cycle_ms": 4200
+    }
+   }
+  ]
+ },
+ {
+  "now": 1798128715878.7,
+  "batch": [
+   {
+    "seq": 48,
+    "server_time": 1798128715859,
+    "event": {
+     "type": "actor_move",
+     "actor": "agent",
+     "path": [
+      {
+       "x": 22.02,
+       "y": 5.7
+      },
+      {
+       "x": 22.1,
+       "y": 9.400000000000002
+      },
+      {
+       "x": 22.700000000000003,
+       "y": 10.000000000000002
+      },
+      {
+       "x": 28.700000000000003,
+       "y": 11.700000000000001
+      },
+      {
+       "x": 29.400000000000002,
+       "y": 12.700000000000001
+      },
+      {
+       "x": 29.400000000000002,
+       "y": 21.6
+      },
+      {
+       "x": 26.900000000000002,
+       "y": 24.1
+      },
+      {
+       "x": 28.000000000000004,
+       "y": 27.8
+      },
+      {
+       "x": 28.33,
+       "y": 28.12
+      }
+     ],
+     "start": 1798128715792,
+     "duration_ms": 15703,
+     "hold_ms": 1022,
+     "teleport": false
+    }
+   }
+  ]
+ },
+ {
+  "now": 1798128731511.6,
+  "batch": [
+   {
+    "seq": 53,
+    "server_time": 1798128731496,
+    "event": {
+     "type": "animation_stop",
+     "actor": "agent",
+     "animation": "think",
+     "at": 1798128731496,
+     "cut": false
+    }
+   },
+   {
+    "seq": 54,
+    "server_time": 1798128731496,
+    "event": {
+     "type": "animation_start",
+     "actor": "agent",
+     "animation": "engram_room_open",
+     "item": "obsidian_table_3",
+     "start": 1798128731496,
+     "first_cycle_ms": 5800,
+     "people": 0,
+     "lit": []
+    }
+   }
+  ]
+ },
+ {
+  "now": 1798128738994.5,
+  "batch": [
+   {
+    "seq": 59,
+    "server_time": 1798128738991,
+    "event": {
+     "type": "animation_stop",
+     "actor": "agent",
+     "animation": "engram_room_open",
+     "at": 1798128738991,
+     "cut": false
+    }
+   },
+   {
+    "seq": 60,
+    "server_time": 1798128738992,
+    "event": {
+     "type": "animation_start",
+     "actor": "agent",
+     "animation": "think",
+     "item": null,
+     "start": 1798128738991,
+     "first_cycle_ms": 4200
+    }
+   },
+   {
+    "seq": 62,
+    "server_time": 1798128738992,
+    "event": {
+     "type": "animation_stop",
+     "actor": "agent",
+     "animation": "think",
+     "at": 1798128738992,
+     "cut": false
+    }
+   },
+   {
+    "seq": 63,
+    "server_time": 1798128738992,
+    "event": {
+     "type": "animation_start",
+     "actor": "agent",
+     "animation": "talk",
+     "item": null,
+     "start": 1798128738992,
+     "first_cycle_ms": 3400
+    }
+   }
+  ]
+ },
+ {
+  "now": 1798128739011.7,
+  "batch": [
+   {
+    "seq": 66,
+    "server_time": 1798128738993,
+    "event": {
+     "type": "animation_stop",
+     "actor": "agent",
+     "animation": "talk",
+     "at": 1798128738993,
+     "cut": false
+    }
+   },
+   {
+    "seq": 67,
+    "server_time": 1798128738993,
+    "event": {
+     "type": "animation_start",
+     "actor": "agent",
+     "animation": "idle",
+     "item": null,
+     "start": 1798128738993,
+     "first_cycle_ms": 4800
+    }
+   }
+  ]
+ },
+ {
+  "now": 1798128740577.9,
+  "batch": [
+   {
+    "seq": 78,
+    "server_time": 1798128740551,
+    "event": {
+     "type": "animation_stop",
+     "actor": "agent",
+     "animation": "idle",
+     "at": 1798128740551,
+     "cut": false
+    }
+   },
+   {
+    "seq": 79,
+    "server_time": 1798128740551,
+    "event": {
+     "type": "animation_start",
+     "actor": "agent",
+     "animation": "think",
+     "item": null,
+     "start": 1798128740551,
+     "first_cycle_ms": 4200
+    }
+   },
+   {
+    "seq": 81,
+    "server_time": 1798128740553,
+    "event": {
+     "type": "animation_stop",
+     "actor": "agent",
+     "animation": "think",
+     "at": 1798128740553,
+     "cut": false
+    }
+   },
+   {
+    "seq": 82,
+    "server_time": 1798128740553,
+    "event": {
+     "type": "animation_start",
+     "actor": "agent",
+     "animation": "engram_room_ask",
+     "item": "obsidian_table_3",
+     "start": 1798128740553,
+     "first_cycle_ms": 6000,
+     "people": 0,
+     "lit": []
+    }
+   }
+  ]
+ },
+ {
+  "now": 1798128745528.6,
+  "batch": [
+   {
+    "seq": 86,
+    "server_time": 1798128745522,
+    "event": {
+     "type": "animation_stop",
+     "actor": "agent",
+     "animation": "engram_room_ask",
+     "at": 1798128746553,
+     "cut": false
+    }
+   },
+   {
+    "seq": 87,
+    "server_time": 1798128745522,
+    "event": {
+     "type": "animation_start",
+     "actor": "agent",
+     "animation": "idle",
+     "item": null,
+     "start": 1798128746553,
+     "first_cycle_ms": 4800
+    }
+   }
+  ]
+ },
+ {
+  "now": 1798128746562.3,
+  "batch": [
+   {
+    "seq": 89,
+    "server_time": 1798128746555,
+    "event": {
+     "type": "animation_stop",
+     "actor": "agent",
+     "animation": "idle",
+     "at": 1798128746555,
+     "cut": false
+    }
+   },
+   {
+    "seq": 90,
+    "server_time": 1798128746555,
+    "event": {
+     "type": "animation_start",
+     "actor": "agent",
+     "animation": "talk",
+     "item": null,
+     "start": 1798128746555,
+     "first_cycle_ms": 3400
+    }
+   },
+   {
+    "seq": 94,
+    "server_time": 1798128746558,
+    "event": {
+     "type": "animation_stop",
+     "actor": "agent",
+     "animation": "talk",
+     "at": 1798128749955,
+     "cut": false
+    }
+   },
+   {
+    "seq": 95,
+    "server_time": 1798128746558,
+    "event": {
+     "type": "animation_start",
+     "actor": "agent",
+     "animation": "idle",
+     "item": null,
+     "start": 1798128749955,
+     "first_cycle_ms": 4800
+    }
+   }
+  ]
+ }
+]

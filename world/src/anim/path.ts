@@ -37,6 +37,11 @@ export function pointAt(path: Path, distance: number): Point {
   return path.points[path.points.length - 1];
 }
 
+export function slice(path: Path, from: number, to: number): Point[] {
+  const inner = path.points.filter((_, i) => path.cumulative[i] > from && path.cumulative[i] < to);
+  return [pointAt(path, from), ...inner, pointAt(path, to)];
+}
+
 export function sample(path: Path, distance: number, smoothing = 0.35): PathSample {
   const p = pointAt(path, distance);
   const ahead = pointAt(path, Math.min(distance + smoothing, path.length));
