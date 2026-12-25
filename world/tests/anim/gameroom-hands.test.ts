@@ -129,7 +129,7 @@ describe("game room hands stay on the controls they play", () => {
     expect(problems).toEqual([]);
   });
 
-  run("pinball")("pinball keeps both hands on the flipper buttons and the right hand on the plunger while it pulls, facing the machine", () => {
+  run("pinball")("pinball keeps both hands on the flipper buttons in play and the right hand on the plunger while it pulls, facing the machine", () => {
     const problems: string[] = [];
     const m = move("pinball");
     const Q = PINBALL.plunge;
@@ -138,9 +138,11 @@ describe("game room hands stay on the controls they play", () => {
         const s = spot(item);
         const gaps: Record<string, number[]> = { L: [], R: [], knob: [] };
         for (const { af, lt } of loopFrames("pinball", item, body)) {
-          gaps.L.push(handGap(af, body, "L", v(buttonAt(s, 0))));
           if (lt >= Q.reach[1] && lt <= Q.back[0]) gaps.knob.push(handGap(af, body, "R", v(knobAt(s, pullAt(lt)))));
-          else if (lt >= Q.back[1] || lt <= Q.reach[0] + 0.01) gaps.R.push(handGap(af, body, "R", v(buttonAt(s, 1))));
+          else if (lt >= Q.back[1] || lt <= Q.reach[0] + 0.01) {
+            gaps.R.push(handGap(af, body, "R", v(buttonAt(s, 1))));
+            gaps.L.push(handGap(af, body, "L", v(buttonAt(s, 0))));
+          }
         }
         for (const [k, list] of Object.entries(gaps)) if (list.some((g) => g > TOUCH)) problems.push(`${body} ${item}: ${k} hand ${worst(list)} m off`);
         problems.push(...facingProblems("pinball", item, body));

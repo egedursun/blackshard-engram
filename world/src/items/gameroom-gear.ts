@@ -15,7 +15,7 @@ export const GAMEROOM_GEAR = {
   table: { height: 0.76, top: 0.025, line: 0.02, net: 0.1525, post: 0.02, paddle: 0.075, handle: 0.1, ball: 0.02, wheel: 0.05 },
   foos: { field: 0.7, body: 0.3, top: 0.9, legs: 0.6, rods: [1, 2, 5, 3, 3, 5, 2, 1], rod: 0.008, grip: 0.12, player: 0.07 },
   arcade: { height: 1.8, base: 0.9, panel: 0.95, screen: 0.52, marquee: 0.2, molding: 0.012, buttons: 6 },
-  pinball: { legs: 0.68, body: 0.24, slope: 0.1, glass: 0.008, box: 0.75, boxDepth: 0.2, marquee: 0.16 },
+  pinball: { legs: 0.73, body: 0.24, slope: 0.1, glass: 0.008, box: 0.75, boxDepth: 0.2, marquee: 0.16 },
   dart: { center: 1.73, board: 0.225, surround: 0.3, sectors: 20, darts: 3 },
   media: { height: 0.46, tv: [1.88, 1.06] as [number, number], stand: 0.09, bezel: 0.015, pads: 2 },
   sofa: { seat: 0.44, back: 0.86, arm: 0.62, armW: 0.16, cushion: 0.12 },
@@ -314,7 +314,7 @@ export const PINBALL_FIELD = {
   guide: { rise: 0.17, gap: 0.015, lift: 0.012 },
   bumpers: [[-0.12, -0.38], [0.12, -0.36], [0, -0.22]] as [number, number][],
   bumper: 0.045,
-  plunger: { side: 0.08, rod: 0.08, pull: 0.05, rest: 0.03 },
+  plunger: { side: 0.08, rod: 0.08, pull: 0.04, rest: 0.03, height: 0.78 },
   button: { y: 0.215, back: 0.07, push: 0.004 },
 };
 
@@ -393,7 +393,7 @@ function pinball(s: Size): THREE.Group {
   put(body, G.bev(s.w - 0.06, 0.03, 0.06, 0.008), chrome(), [0, p.body + 0.015, s.d / 2 - 0.05], { name: "pin.lockdown" });
   const shooter = new THREE.Group();
   shooter.name = "pin.shooter";
-  shooter.position.set(L.plunger[0], p.body * 0.55, L.plunger[1] - 0.02);
+  shooter.position.set(L.plunger[0], p.body * F.plunger.height, L.plunger[1] - 0.02);
   put(shooter, G.cyl(0.008, 0.008, F.plunger.rod, 8), chrome(), [0, 0, 0], { name: "pin.plunger", rot: [Math.PI / 2, 0, 0] });
   put(shooter, G.cyl(0.02, 0.02, 0.01, 14), chrome(), [0, 0, 0.012], { name: "pin.plunger" });
   put(shooter, G.sphere(0.016, 10, 8), mat(T.knob, { rough: 0.2 }), [0, 0, 0.05], { name: "pin.knob", scale: [1, 1, 1.3] });

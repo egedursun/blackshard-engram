@@ -297,9 +297,10 @@ function cutFrame(s: Spot, t: number, info: Info): Frame {
   const own = up.hands.R;
   if (own) reachTo(up, "R", lerp3(grip, [own.p[0], own.p[1], own.p[2]], w), 1, { elbow: own.elbow ?? [-0.6, -1, -0.1] });
   else reachTo(up, "R", grip, 1 - smooth(w), { elbow: [-0.6, -1, -0.1] });
+  const aimed = up.hands.R!.p;
   orient(up, { R: gripAim(p, "R") });
-  const h = up.hands.R!;
   const q = smooth(w);
+  const h = { ...up.hands.R!, p: q > 0 ? aimed : up.hands.R!.p };
   const keep = own?.wrist ?? [0, 0, 0];
   up.hands.R = { ...h, twist: (h.twist ?? 0) * (1 - q) + (own?.twist ?? 0) * q, wrist: lerp3(h.wrist ?? [0, 0, 0], keep, q) };
   up.held = [padHeld(up, p)];

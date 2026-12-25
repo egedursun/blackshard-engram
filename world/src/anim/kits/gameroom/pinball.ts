@@ -4,7 +4,7 @@ import { forwardOf } from "../../../layout";
 import { dirToWorld, type Frame } from "../../frame";
 import { orient, type Aim } from "./orient";
 import { nudge, plantedFeet } from "../../stance";
-import { at, bump, clamp01, lean, spotOf, standing } from "../kit";
+import { at, bump, clamp01, spotOf, standing } from "../kit";
 import type { Ctx, FxState, Info, Kit, Live, Phase, Spot } from "../types";
 import { lookTo, reachTo, step } from "../private/util";
 import { smooth } from "../../sequence";
@@ -16,11 +16,10 @@ export const PINBALL = {
   enter: 1.6,
   loop: 14,
   exit: 1.3,
-  step: 0.25,
-  lean: 0.5,
-  crouch: 0.035,
-  plungeLean: 0.12,
-  plungeCrouch: 0.04,
+  step: 0.23,
+  hinge: { hips: 0.3, spine: 0.14, chest: 0.08, head: -0.28 },
+  plungeLean: 0.55,
+  plungeCrouch: 0.01,
   feet: { spread: 0.15, forward: 0.0 },
   gravity: 9.81,
   sub: 1 / 960,
@@ -39,7 +38,7 @@ export const PINBALL = {
   ],
   nudgeKick: 0.16,
   nudgeSpan: 0.32,
-  hipsNudge: 0.035,
+  hipsNudge: 0.015,
   shake: 0.004,
   gap: 0.012,
   push: 0.006,
@@ -48,8 +47,10 @@ export const PINBALL = {
   fingers: { down: 0.35, out: 0.1 },
   knobAim: { shoulder: [0.19, 1.3, 0.05] as Vec3, ahead: 0.2 },
   plungerElbow: [-0.6, -1, -0.3] as Vec3,
-  grab: 0.03,
+  grab: 0.005,
   corner: { out: 0.05, y: 0.92, ahead: 0.12 },
+  via: { out: 0.07, y: 0.93, ahead: 0.04 },
+  rest: { side: 0.06, up: 0.08, back: 0.05, down: 0.4, over: 0.03 },
   follow: 0.22,
   look: 0.85,
   roll: 0.035,
@@ -311,7 +312,7 @@ export function buttonAt(s: Spot, side: number, push = 0): Vec3 {
 
 export function knobAt(s: Spot, pull: number): Vec3 {
   const L = pinballLayout(s.place.w, s.place.d);
-  return fieldWorld(s, L.plunger[0], P.body * 0.55, L.plunger[1] - 0.02 + 0.05 + pull + K.grab);
+  return fieldWorld(s, L.plunger[0], P.body * F.plunger.height, L.plunger[1] - 0.02 + 0.05 + pull + K.grab);
 }
 
 export function pressed(b: Ball, side: number, t: number): number {
@@ -331,8 +332,16 @@ function posed(s: Spot, t: number): Frame {
   const f = forwardOf(s.look);
   const f0 = standing(s.stand.x + f.x * K.step, s.stand.y + f.y * K.step, s.look, t);
   f0.feet = plantedFeet(K.feet.spread, K.feet.forward);
-  f0.body.hips = [f0.body.hips[0], f0.body.hips[1] - K.crouch, f0.body.hips[2]];
-  return lean(f0, K.lean);
+  return hinge(f0, 1);
+}
+
+function hinge(f: Frame, k: number): Frame {
+  const H = K.hinge;
+  nudge(f.body, "hips", H.hips * k);
+  nudge(f.body, "spine", H.spine * k);
+  nudge(f.body, "chest", H.chest * k);
+  nudge(f.body, "head", H.head * k);
+  return f;
 }
 
 function holdButton(f: Frame, s: Spot, side: number, push: number): void {
@@ -359,14 +368,20 @@ function playing(s: Spot, t: number, cycle: number): Frame {
   const Q = K.plunge;
   const onKnob = Math.min(smooth(clamp01((t - Q.reach[0]) / (Q.reach[1] - Q.reach[0]))), 1 - smooth(clamp01((t - Q.back[0]) / (Q.back[1] - Q.back[0]))));
   if (onKnob > 0) {
-    lean(f, K.plungeLean * onKnob);
+    hinge(f, -K.plungeLean * onKnob);
     f.body.hips = [f.body.hips[0], f.body.hips[1] - K.plungeCrouch * onKnob, f.body.hips[2]];
   }
   holdButton(f, s, 0, pl);
   if (onKnob > 0) {
+    const b = buttonAt(s, 0, pl * K.push);
+    const r = cornerRest(s);
+    const lift: Vec3 = [b[0], r[1] + K.rest.over, b[2]];
+    reachTo(f, "L", onKnob < 0.5 ? mix(b, lift, onKnob / 0.5) : mix(lift, r, (onKnob - 0.5) / 0.5), 1, { elbow: K.elbowL });
+  }
+  if (onKnob > 0) {
     const knob = knobAt(s, pullAt(t));
     const btn = buttonAt(s, 1);
-    const via = cornerAt(s, 1);
+    const via = plungeVia(s);
     const p = onKnob < 0.5 ? mix(btn, via, onKnob / 0.5) : mix(via, knob, (onKnob - 0.5) / 0.5);
     reachTo(f, "R", p, 1, { elbow: lerpV(K.elbowR, K.plungerElbow, onKnob) });
   } else holdButton(f, s, 1, pr);
@@ -376,7 +391,9 @@ function playing(s: Spot, t: number, cycle: number): Frame {
   const knobAt3 = f.hands.R!.p;
   const left = dirToWorld(f.heading, [1, 0, 0]);
   const knobAim: Aim = { fingers: [knobAt3[0] - shoulder[0] + fw[0] * K.knobAim.ahead, knobAt3[1] - shoulder[1], knobAt3[2] - shoulder[2] + fw[2] * K.knobAim.ahead], palm: left };
-  orient(f, { L: buttonAim(f, 0), R: onKnob > 0 ? { fingers: lerpV(R.fingers, knobAim.fingers, onKnob), palm: lerpV(R.palm, knobAim.palm, onKnob) } : R });
+  const L0 = buttonAim(f, 0);
+  const rest: Aim = { fingers: [fw[0], -K.rest.down, fw[2]], palm: [0, -1, 0] };
+  orient(f, { L: onKnob > 0 ? { fingers: lerpV(L0.fingers, rest.fingers, onKnob), palm: lerpV(L0.palm, rest.palm, onKnob) } : L0, R: onKnob > 0 ? { fingers: lerpV(R.fingers, knobAim.fingers, onKnob), palm: lerpV(R.palm, knobAim.palm, onKnob) } : R });
   const seenAt = seen(b, t);
   const eye = fieldWorld(s, seenAt.x, pinballLayout(s.place.w, s.place.d).fieldY, seenAt.z);
   lookTo(f, eye, K.look);
@@ -386,6 +403,14 @@ function playing(s: Spot, t: number, cycle: number): Frame {
 export function cornerAt(s: Spot, side: number): Vec3 {
   const sx = side === 0 ? -1 : 1;
   return s.model(sx * (s.place.w / 2 + K.corner.out), K.corner.y, s.place.d / 2 + K.corner.ahead);
+}
+
+function cornerRest(s: Spot): Vec3 {
+  return fieldWorld(s, -s.place.w / 2 + K.rest.side, P.body + K.rest.up, s.place.d / 2 - K.rest.back);
+}
+
+function plungeVia(s: Spot): Vec3 {
+  return s.model(s.place.w / 2 + K.via.out, K.via.y, s.place.d / 2 + K.via.ahead);
 }
 
 function mix(a: Vec3, b: Vec3, k: number): Vec3 {
