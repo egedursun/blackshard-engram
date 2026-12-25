@@ -401,8 +401,9 @@ function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null)
     if (probe) {
       const now = live.time();
       const passed = probedAt === null ? {} : passedBetween([...world.bodies].map(([name, b]) => [name, b.actor] as [string, typeof b.actor]), probedAt, now);
+      const since = probedAt ?? now;
       probedAt = now;
-      hook.scene = sceneOf(live, cast, now, passed);
+      hook.scene = sceneOf(live, cast, now, passed, since);
       hook.fx = fxShown(world.lives.values());
       const rig = world.bodies.get(FEED.agent)?.rig;
       if (rig && "joints" in rig && rig.joints.head) {

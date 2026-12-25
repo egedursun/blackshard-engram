@@ -127,6 +127,18 @@ describe("the live screen plays what the server sends", () => {
     ]);
   });
 
+  it("under the probe a capsule that flew between two drawn frames is still in the later frame's scene", () => {
+    const r = rig();
+    const station = spot("robot_station_1");
+    r.feed([snapshot([agentAt(station.stand), { actor: "robot:j1", robot: true, job_id: "j1", at: { x: 22, y: 5.7 }, walking: null, animation: null, title: "Fener" }])], S0);
+    r.feed([{ type: "capsule", color: "green", from: "robot:j1", to: FEED.agent, start: S0 + 200, tube: false }], S0 + 200);
+    const frames = r.frame(S0 + 400);
+    const flight = r.world.flights[0];
+    const after = flight.start + flight.duration + 5;
+    expect(sceneOf(r.live, frames, after).capsules).toEqual([]);
+    expect(sceneOf(r.live, frames, after, {}, flight.start - 1).capsules).toEqual([{ color: "green", from: "robot:j1", to: FEED.agent }]);
+  });
+
   it("the status board lamps follow each dock's light from robot_state", () => {
     const r = rig();
     r.feed([snapshot([agentAt(hacker.stand)])], S0);

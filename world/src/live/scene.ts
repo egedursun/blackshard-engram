@@ -40,7 +40,7 @@ export function animationOf(f: ActorFrame): string | null {
   return f.move;
 }
 
-export function sceneOf(live: LiveState, frames: Map<string, ActorFrame>, t: number, passed: Record<string, string[]> = {}): Scene {
+export function sceneOf(live: LiveState, frames: Map<string, ActorFrame>, t: number, passed: Record<string, string[]> = {}, since = t): Scene {
   const actors: Scene["actors"] = {};
   for (const [name, f] of frames) {
     if (name.startsWith(FEED.residentPrefix)) continue;
@@ -61,6 +61,6 @@ export function sceneOf(live: LiveState, frames: Map<string, ActorFrame>, t: num
     const home = live.feed.residentOf(id);
     docks[id] = { robots: home && !home.startsWith(FEED.residentPrefix) && !d.robots.includes(home) ? [...d.robots, home] : [...d.robots], light: d.light };
   }
-  const capsules = live.feed.flights.filter((f) => t >= f.start && t <= f.start + f.duration + CAPSULE.open).map((f) => ({ color: f.color, from: f.from, to: f.to }));
+  const capsules = live.feed.flights.filter((f) => t >= f.start && Math.min(since, t) <= f.start + f.duration + CAPSULE.open).map((f) => ({ color: f.color, from: f.from, to: f.to }));
   return { actors, items, docks, capsules, closed: live.world?.open === false, passed };
 }
