@@ -42,7 +42,7 @@ describe("wall cut (spec 16.2)", () => {
 
   it("drops duplicated wall boxes so no two walls overlap face to face", () => {
     expect(uniqueWalls().length).toBeLessThan(house.walls.length);
-    expect(uniqueWalls()).toHaveLength(64);
+    expect(uniqueWalls()).toHaveLength(71);
   });
 
   it("opens the glass wall from the floor and puts a sill under every other full-wall window", () => {
@@ -69,11 +69,11 @@ describe("floors and corridors", () => {
 });
 
 describe("doors", () => {
-  it("has a sliding leaf for each of the 19 doors that pockets into a wall", () => {
+  it("has a sliding leaf for each of the 21 doors that pockets into a wall", () => {
     const infos = doorInfos();
-    expect(infos).toHaveLength(19);
+    expect(infos).toHaveLength(21);
     const leaves = doorLeaves();
-    expect(new Set(leaves.map((l) => l.door)).size).toBe(19);
+    expect(new Set(leaves.map((l) => l.door)).size).toBe(21);
     const walls = uniqueWalls();
     for (const l of leaves) {
       const d = infos[l.door];

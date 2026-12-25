@@ -5,6 +5,7 @@ use std::sync::Arc;
 use super::{Next, Out, Stage};
 use crate::activity::LifeRow;
 use crate::anims::{self, IDLE, POCKETS, THINK};
+use crate::books::{self, Asked, Reading, Shelved};
 use crate::layout::{house, point, Item, Rect};
 use crate::life::{self, Class, Kind, LifeSettings, CRYO_IN, CRYO_OUT, EXERCISES, SLEEP};
 use crate::needs::{self, Needs, COUNT, KEYS};
@@ -52,14 +53,16 @@ pub struct Act {
     pub begun_at: Option<i64>,
     pub input: String,
     pub begin_value: f64,
+    pub book: Option<Reading>,
     pub show: Option<crate::tv::Show>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Request {
     pub kind: Kind,
     pub variant: Option<&'static str>,
     pub minutes: Option<u64>,
+    pub book: Option<Asked>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -69,6 +72,7 @@ pub struct Outcome {
     pub started: bool,
     pub after: After,
     pub expected_end: Option<i64>,
+    pub book: Option<Reading>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -76,6 +80,7 @@ pub enum LifeWrite {
     Row(Box<LifeRow>),
     Needs { values: [f64; COUNT], at: i64 },
     Leftover { id: i64, reason: &'static str },
+    Book(Box<Shelved>),
 }
 
 #[derive(Default)]
@@ -99,6 +104,7 @@ pub struct Life {
     pub then: Option<&'static str>,
     pub seat: Option<&'static Item>,
     pub last_beat: Option<&'static str>,
+    pub last_pick: Option<Pick>,
     pub beats: u64,
     pub used: Vec<(&'static str, i64)>,
     pub visits: VecDeque<Visit>,
@@ -115,6 +121,28 @@ pub struct Life {
     pub tv_news: crate::tv::Lines,
     pub tv_news_at: Option<i64>,
     pub drunk: crate::drunk::Drunk,
+    pub books: Vec<Shelved>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Miss {
+    Tired,
+    Unfit,
+    Far,
+    NoRoute,
+    Visited,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Pick {
+    pub open: Vec<&'static str>,
+    pub missed: Vec<(&'static str, Miss)>,
+}
+
+impl Pick {
+    pub fn weighted(&self) -> bool {
+        self.missed.is_empty()
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -364,6 +392,10 @@ impl Stage {
     pub(crate) fn life_drinks(&mut self, times: &[i64]) {
         let rules = self.rules;
         self.life.drunk = crate::drunk::Drunk::of_drinks(times, &rules);
+    }
+
+    pub(crate) fn life_books(&mut self, shelf: Vec<Shelved>) {
+        self.life.books = shelf;
     }
 
     fn drank(&mut self, act: &Act, at: i64) {
@@ -643,30 +675,74 @@ impl Stage {
         }
     }
 
-    fn plan_beat(&mut self, beat: &'static str, here: Point, tired: bool, now: i64) -> Option<Plan> {
+    fn plan_beat(&mut self, beat: &'static str, here: Point, tired: bool, now: i64) -> Result<Plan, Miss> {
         let reach = self.reach(here);
         match beat {
-            "stay" => return (!tired).then_some(Plan::Stay),
+            "stay" => return if tired { Err(Miss::Tired) } else { Ok(Plan::Stay) },
             "wander" => {
                 let pleasant = tired && self.faced(here);
-                let (path, item) = self.wander_path(here, pleasant, reach, now)?;
-                return Some(Plan::Walk(path, None, None, Some(item)));
+                let (path, item) = self.wander_path(here, pleasant, reach, now).ok_or(Miss::NoRoute)?;
+                return Ok(Plan::Walk(path, None, None, Some(item)));
             }
             _ => {}
         }
         if let Some(kind) = anims::seat_of(beat) {
-            let (seat, path) = self.seat_for(kind, here, reach, now)?;
+            let (seat, path) = self.seat_for(kind, here, reach, now).ok_or_else(|| self.seat_miss(kind, here, reach, now))?;
             let there = distance(here, point(seat.stand)) <= self.rules.at_copy_mm as f64 / 1000.0;
-            return (!there || (!tired && self.fits(beat, now))).then_some(Plan::Walk(path, Some(beat), Some(seat), Some(seat)));
+            if !there || (!tired && self.fits(beat, now)) {
+                return Ok(Plan::Walk(path, Some(beat), Some(seat), Some(seat)));
+            }
+            return Err(if tired { Miss::Tired } else { Miss::Unfit });
         }
         if beat == POCKETS && !near_window(here, &self.rules) {
-            let path = self.window_spot(here, reach, now)?;
-            return Some(Plan::Walk(path, Some(beat), None, None));
+            let path = self.window_spot(here, reach, now).ok_or_else(|| self.window_miss(here, now))?;
+            return Ok(Plan::Walk(path, Some(beat), None, None));
         }
-        (!tired && anims::get(beat).is_some() && self.fits(beat, now)).then_some(Plan::Play(beat))
+        if tired {
+            return Err(Miss::Tired);
+        }
+        if anims::get(beat).is_some() && self.fits(beat, now) {
+            Ok(Plan::Play(beat))
+        } else {
+            Err(Miss::Unfit)
+        }
     }
 
-    fn pick_beat(&mut self, now: i64, here: Point, tired: bool) -> Option<(&'static str, Plan)> {
+    fn seat_miss(&self, kind: &str, here: Point, reach: f64, now: i64) -> Miss {
+        let open: Vec<Point> = life::copies(kind)
+            .into_iter()
+            .filter(|c| self.may_visit(point(c.stand), Some(c), now))
+            .map(|c| point(c.stand))
+            .collect();
+        if open.is_empty() {
+            return Miss::Visited;
+        }
+        if open.iter().all(|p| distance(*p, here) > reach) {
+            return Miss::Far;
+        }
+        match house().grid.nearest(here, &open) {
+            Some(_) => Miss::Far,
+            None => Miss::NoRoute,
+        }
+    }
+
+    fn window_miss(&self, here: Point, now: i64) -> Miss {
+        let (least, most) = (self.rules.wander_min_mm as f64 / 1000.0, self.rules.wander_near_mm as f64 / 1000.0);
+        let ranged: Vec<Point> = window_points()
+            .iter()
+            .copied()
+            .filter(|p| (least..=most).contains(&distance(*p, here)))
+            .collect();
+        if ranged.is_empty() {
+            return Miss::Far;
+        }
+        if ranged.iter().all(|p| !self.may_visit(*p, None, now)) {
+            return Miss::Visited;
+        }
+        Miss::NoRoute
+    }
+
+    fn pick_beat(&mut self, now: i64, here: Point, tired: bool) -> Option<(&'static str, Plan, Pick)> {
         let mut rng = life::Seeded::slot(self.rules.life_seed, self.life.world, self.beat_slot(now));
         let last = self.life.last_beat;
         let mut choices: Vec<(&'static str, u64)> = BEAT_WEIGHTS
@@ -674,10 +750,15 @@ impl Stage {
             .filter(|(k, _)| Some(*k) != last && self.rested(k, now))
             .map(|(k, w)| (*k, u64::from(*w)))
             .collect();
+        let mut pick = Pick {
+            open: choices.iter().map(|(k, _)| *k).collect(),
+            missed: Vec::new(),
+        };
         while let Some(beat) = rng.weighted(&choices) {
             choices.retain(|(k, _)| *k != beat);
-            if let Some(plan) = self.plan_beat(beat, here, tired, now) {
-                return Some((beat, plan));
+            match self.plan_beat(beat, here, tired, now) {
+                Ok(plan) => return Some((beat, plan, pick)),
+                Err(miss) => pick.missed.push((beat, miss)),
             }
         }
         None
@@ -746,7 +827,7 @@ impl Stage {
         };
         let moves = |p: &Plan| matches!(p, Plan::Walk(..)) || (faced && !(tired && matches!(p, Plan::Stay)));
         match picked {
-            Some((beat, plan)) if moves(&plan) => self.beat_start(beat, plan, now, out),
+            Some((beat, plan, pick)) if moves(&plan) => self.beat_start(beat, plan, pick, now, out),
             _ if !faced || tired => self.walk_off(here, faced, now, out),
             _ => {}
         }
@@ -768,9 +849,9 @@ impl Stage {
             self.life.wide = true;
             let wide = self.pick_beat(now, here, true);
             self.life.wide = false;
-            if let Some((beat, plan)) = wide {
+            if let Some((beat, plan, pick)) = wide {
                 self.life.widened += 1;
-                self.beat_start(beat, plan, now, out);
+                self.beat_start(beat, plan, pick, now, out);
                 return;
             }
         }
@@ -796,8 +877,9 @@ impl Stage {
         self.visit(to, item, now);
     }
 
-    fn beat_start(&mut self, beat: &'static str, plan: Plan, now: i64, out: &mut Out) {
+    fn beat_start(&mut self, beat: &'static str, plan: Plan, pick: Pick, now: i64, out: &mut Out) {
         self.life.last_beat = Some(beat);
+        self.life.last_pick = Some(pick);
         self.life.beats += 1;
         self.life.used.retain(|(k, _)| *k != beat);
         self.life.used.push((beat, now));
@@ -834,6 +916,12 @@ impl Stage {
             if act.forced {
                 r["forced"] = serde_json::json!(true);
             }
+            if let Some(b) = &act.book {
+                r["book"] = crate::living::book_json(&b.book, b.point());
+                if let Some(from) = b.from {
+                    r["book"]["from"] = serde_json::json!(from);
+                }
+            }
             if let Some(s) = &act.show {
                 r["channel"] = serde_json::json!(s.channel);
                 r["program"] = serde_json::json!(s.program);
@@ -862,6 +950,7 @@ impl Stage {
             cut_by,
             input: act.input.clone(),
             result,
+            book: act.book.as_ref().map(Reading::stored),
             shown: act.show.as_ref().map(crate::tv::Show::stored),
         }
     }
@@ -1034,6 +1123,13 @@ impl Stage {
         let end = at + self.duration_from(act.kind, act.planned_ms, value);
         act.phase = Phase::Running { start: at, end };
         act.begin_value = value;
+        let read_at = self.lnow(at);
+        if let Some(r) = act.book.as_mut() {
+            let s = books::begin(&mut self.life.books, &r.book, read_at);
+            r.book = s.book.clone();
+            r.from = Some(s.point);
+            out.life.push(LifeWrite::Book(Box::new(s)));
+        }
         if act.kind.name == life::TV {
             act.show = act.variant.and_then(|p| crate::tv::show_of(p, &self.life.tv_news, at));
         }
@@ -1096,8 +1192,15 @@ impl Stage {
     fn life_finish(&mut self, end: i64, out: &mut Out) {
         self.rebase(end);
         let mut values = self.life_values(end);
-        let Some(act) = self.life.running.take() else { return };
+        let Some(mut act) = self.life.running.take() else { return };
         self.drank(&act, end);
+        let read_at = self.lnow(end);
+        if let Some(r) = act.book.as_mut() {
+            if let Some(s) = books::advance(&mut self.life.books, &r.book, read_at) {
+                r.to = Some(s.point);
+                out.life.push(LifeWrite::Book(Box::new(s)));
+            }
+        }
         let gained = match act.kind.class {
             Class::Need(n) if life::gain_ms(act.kind.name, &self.rules).is_none() => {
                 let before = values[n];
@@ -1280,6 +1383,7 @@ impl Stage {
     }
 
     fn new_act(&mut self, kind: Kind, variant: Option<&'static str>, minutes: Option<u64>, now: i64) -> Act {
+        let spanned = life::span_ms(kind.name).and_then(|_| life::spanned_ms(kind.name, self.life.rng.below(usize::MAX)));
         let mut input = serde_json::json!({ "type": kind.name });
         if let Some(m) = minutes {
             input["minutes"] = serde_json::json!(m);
@@ -1299,7 +1403,7 @@ impl Stage {
             id: self.life_id(),
             kind,
             variant,
-            planned_ms: needs::paced(life::planned_ms(kind.name, minutes, &self.rules), &self.rules).round() as i64,
+            planned_ms: needs::paced(spanned.unwrap_or_else(|| life::planned_ms(kind.name, minutes, &self.rules)), &self.rules).round() as i64,
             by_job: None,
             source: SELF_SOURCE,
             forced: false,
@@ -1313,8 +1417,31 @@ impl Stage {
             begun_at: None,
             input: input.to_string(),
             begin_value: 0.0,
+            book: None,
             show: None,
         }
+    }
+
+    fn choose_book(&self, act: &mut Act, asked: Option<&Asked>, now: i64) {
+        if act.kind.name != life::READ {
+            return;
+        }
+        let mut rng = life::Seeded::slot(self.rules.life_seed ^ act.id as u64, self.life.world, now);
+        let Some(book) = books::resolve(asked, &self.life.books, &mut rng) else {
+            return;
+        };
+        let mut input: serde_json::Value = serde_json::from_str(&act.input).unwrap_or_default();
+        input["book"] = crate::living::book_json(&book, None);
+        act.input = input.to_string();
+        act.book = Some(Reading::of(book));
+    }
+
+    fn shelf_point(&self, r: &Reading) -> Option<u8> {
+        self.life
+            .books
+            .iter()
+            .find(|s| s.book.key() == r.book.key())
+            .map(|s| if s.point >= crate::rules::books::DONE { 0 } else { s.point })
     }
 
     fn random_variant(&mut self, kind: Kind) -> Option<&'static str> {
@@ -1356,6 +1483,7 @@ impl Stage {
         let mut act = self.new_act(kind, None, None, now);
         act.engine = true;
         act.copy = spot;
+        self.choose_book(&mut act, None, now);
         out.life.push(LifeWrite::Row(Box::new(self.row(&act, LifeStatus::Planned, None, None, None))));
         self.life_start(act, now, hold, out);
     }
@@ -1489,6 +1617,7 @@ impl Stage {
                 None => self.random_variant(r.kind),
             };
             let mut act = self.new_act(r.kind, variant, r.minutes, now);
+            self.choose_book(&mut act, r.book.as_ref(), now);
             if r.variant.is_none() && act.variant.is_some() && r.kind.name == life::EXERCISE {
                 let mut input: serde_json::Value = serde_json::from_str(&act.input).unwrap_or_default();
                 input["exercise"] = serde_json::json!(act.variant);
@@ -1506,19 +1635,24 @@ impl Stage {
             act.source = source;
             out.life.push(LifeWrite::Row(Box::new(self.row(&act, LifeStatus::Planned, None, None, None))));
             out.events.push(ServerEvent::ActivityState(self.act_view(&act, LifeStatus::Planned, now, None)));
-            ids.push((act.id, act.kind, act.after));
+            let told = act.book.clone().map(|b| Reading {
+                from: self.shelf_point(&b),
+                ..b
+            });
+            ids.push((act.id, act.kind, act.after, told));
             self.life.queue.push_back(act);
         }
         self.life_begin(now, holder, hold, out);
         let ends = self.estimate(now, holder, hold);
         let outcomes = ids
             .into_iter()
-            .map(|(id, kind, after)| Outcome {
+            .map(|(id, kind, after, book)| Outcome {
                 id,
                 kind,
                 started: self.life.running.as_ref().is_some_and(|a| a.id == id),
                 after,
                 expected_end: ends.iter().find(|(i, _)| *i == id).and_then(|(_, e)| *e),
+                book,
             })
             .collect();
         (outcomes, stopped)
@@ -1747,6 +1881,7 @@ mod tests {
     use crate::anims::{LOOK_AROUND, STRETCH, YAWN};
     use crate::body::Settings;
     use crate::rules::{Rules, RULES};
+    use std::collections::HashMap;
 
     fn stage(rules: Rules) -> Stage {
         let mut st = Stage::new(rules, Settings::defaults(&rules));
@@ -1774,7 +1909,19 @@ mod tests {
         let mut out = Out::default();
         let kind = life::kind(name).unwrap();
         let variant = (name == "exercise").then_some("treadmill");
-        request(st, job, Request { kind, variant, minutes }, now, &mut out).remove(0)
+        request(
+            st,
+            job,
+            Request {
+                kind,
+                variant,
+                minutes,
+                book: None,
+            },
+            now,
+            &mut out,
+        )
+        .remove(0)
     }
 
     fn request(st: &mut Stage, job: &str, r: Request, now: i64, out: &mut Out) -> Vec<Outcome> {
@@ -1906,6 +2053,7 @@ mod tests {
                 kind,
                 variant: None,
                 minutes: Some(60),
+                book: None,
             },
             40_000,
             &mut out,
@@ -1938,6 +2086,7 @@ mod tests {
                         kind,
                         variant,
                         minutes: Some(1),
+                        book: None,
                     },
                     0,
                     &mut asked,
@@ -1984,6 +2133,7 @@ mod tests {
                 kind,
                 variant: None,
                 minutes: Some(60),
+                book: None,
             },
             0,
             &mut out,
@@ -2391,12 +2541,12 @@ mod tests {
         }
     }
 
-    type Lived = (Stage, Vec<(i64, &'static str)>, Vec<(AnimationStart, Point)>, i64);
+    type Lived = (Stage, Vec<(i64, &'static str)>, Vec<(AnimationStart, Point)>, i64, Vec<Pick>);
 
     fn lived(world: i64, rules: Rules, hours: i64) -> Lived {
         let mut st = Stage::new(rules, Settings::defaults(&rules));
         st.life_load(world, Arc::new(AtomicI64::new(0)), LifeSettings::defaults(&rules), None, 0);
-        let (mut beats, mut starts) = (Vec::new(), Vec::new());
+        let (mut beats, mut starts, mut picks) = (Vec::new(), Vec::new(), Vec::new());
         let (mut still, mut longest, mut last) = (0, 0, None::<Point>);
         let mut t = 0;
         while t <= hours * 3_600_000 {
@@ -2412,6 +2562,7 @@ mod tests {
             let here = st.actors[AGENT].position(t);
             if st.life.beats > beats.len() as u64 {
                 beats.push((t, st.life.last_beat.expect("a counted move has a name")));
+                picks.push(st.life.last_pick.clone().expect("a counted move says why it was picked"));
             }
             assert_eq!(st.life.beats, beats.len() as u64, "one move a tick at most");
             for e in out.events {
@@ -2431,21 +2582,66 @@ mod tests {
             last = idle.then_some(here);
             t += 1_000;
         }
-        (st, beats, starts, longest)
+        (st, beats, starts, longest, picks)
+    }
+
+    const SEEDED_DAY: u64 = 0xbdf7_18c8_6a7f_4c08;
+
+    fn fingerprint(l: &Lived) -> u64 {
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        let moves = l.1.iter().map(|(t, b)| format!("{t} {b}"));
+        let starts =
+            l.2.iter()
+                .map(|(a, p)| format!("{} {} {:?} {:.3} {:.3}", a.start, a.animation, a.item, p.x, p.y));
+        for line in moves.chain(starts) {
+            for byte in line.bytes().chain(*b"\n") {
+                h ^= u64::from(byte);
+                h = h.wrapping_mul(0x0100_0000_01b3);
+            }
+        }
+        h
+    }
+
+    #[test]
+    fn recording_why_a_beat_was_picked_leaves_a_seeded_day_unchanged() {
+        let l = lived(11, RULES, 6);
+        assert_eq!(fingerprint(&l), SEEDED_DAY, "the moves and their starts of world 11's first six hours");
     }
 
     #[test]
     fn a_day_of_idle_life_plays_every_new_move_by_its_weight_and_never_one_twice_in_a_row() {
-        let (st, beats, starts, longest) = lived(11, RULES, 24);
+        let (st, beats, starts, longest, picks) = lived(11, RULES, 24);
         let total = beats.len();
         assert!(total >= 1_000, "{total} moves in a day");
+        let weighted: Vec<&'static str> = beats.iter().zip(&picks).filter(|(_, p)| p.weighted()).map(|(b, _)| b.1).collect();
+        assert!(!weighted.is_empty(), "no move came from its first draw");
         let weight: u32 = BEAT_WEIGHTS.iter().map(|(_, w)| *w).sum();
         for (k, w) in BEAT_WEIGHTS {
-            let n = beats.iter().filter(|b| b.1 == k).count();
-            let share = n as f64 / total as f64;
+            assert!(beats.iter().any(|b| b.1 == k), "{k} never came up");
+            let share = weighted.iter().filter(|b| **b == k).count() as f64 / weighted.len() as f64;
             let fair = f64::from(w) / f64::from(weight);
-            assert!(n > 0, "{k} never came up");
-            assert!(share <= fair * 2.0, "{k} took {share:.3} of the moves against a weight of {fair:.3}");
+            assert!(share <= fair * 2.0, "{k} took {share:.3} of the weighted picks against a weight of {fair:.3}");
+        }
+        let mut started: HashMap<&'static str, i64> = HashMap::new();
+        let mut previous: Option<&'static str> = None;
+        for ((t, beat), pick) in beats.iter().zip(&picks) {
+            assert!(pick.open.contains(beat), "{beat} at {t} came from outside its choice set");
+            assert!(previous.is_none_or(|p| !pick.open.contains(&p)), "the last move was offered again at {t}");
+            if !pick.weighted() {
+                for (missed, why) in &pick.missed {
+                    assert!(
+                        pick.open.contains(missed) && missed != beat,
+                        "{missed} ({why:?}) at {t} was not a draw of this pick"
+                    );
+                    let rest = BEAT_REST_MS.iter().find(|(k, _)| k == missed).map_or(0, |(_, ms)| *ms);
+                    assert!(
+                        started.get(missed).is_none_or(|at| t - at >= st.rest_ms(rest)),
+                        "{missed} was still resting when it failed at {t}"
+                    );
+                }
+            }
+            started.insert(beat, *t);
+            previous = Some(beat);
         }
         assert!(beats.windows(2).all(|w| w[0].1 != w[1].1), "a move repeats back to back");
         for id in [YAWN, LOOK_AROUND, POCKETS, "sit_brief.bench", "sit_brief.sofa", "sit_brief.window_seat"] {
@@ -2770,8 +2966,8 @@ mod tests {
             }
             st.life.spot_at = t;
             let here = st.actors[AGENT].position(t);
-            let plan = st.plan_beat(id, here, false, t).unwrap_or_else(|| panic!("{id} has no plan"));
-            st.beat_start(id, plan, t, &mut Out::default());
+            let plan = st.plan_beat(id, here, false, t).unwrap_or_else(|m| panic!("{id} has no plan: {m:?}"));
+            st.beat_start(id, plan, Pick::default(), t, &mut Out::default());
             let start = loop {
                 if let Some(p) = st.actors[AGENT].playing.as_ref().filter(|p| p.id == id) {
                     break p.start;
@@ -2834,8 +3030,8 @@ mod tests {
             st.life.leisure_at = Some(i64::MAX / 4);
             let t = 30_000;
             let here = st.actors[AGENT].position(t);
-            let plan = st.plan_beat(id, here, false, t).unwrap_or_else(|| panic!("{id} has no plan"));
-            st.beat_start(id, plan, t, &mut Out::default());
+            let plan = st.plan_beat(id, here, false, t).unwrap_or_else(|m| panic!("{id} has no plan: {m:?}"));
+            st.beat_start(id, plan, Pick::default(), t, &mut Out::default());
             let arrive = st.life.settle_at.expect("it walks to the seat");
             assert!(arrive > t + 1_000, "{id}: the seat is a walk away");
             assert!(
@@ -2986,6 +3182,7 @@ mod tests {
                 kind,
                 variant: Some("haber"),
                 minutes: None,
+                book: None,
             },
             1_000,
             &mut out,
@@ -3021,6 +3218,7 @@ mod tests {
                 kind,
                 variant: None,
                 minutes: None,
+                book: None,
             },
             1_000,
             &mut out,
@@ -3259,5 +3457,141 @@ mod tests {
             "an asked nap cut by a job is left unfinished, like any asked activity"
         );
         assert!(st.scaled(anims::cut_ms(&id, st.rules.exit_cut_ms as i64)) <= st.scaled(st.rules.exit_cut_ms as i64));
+    }
+
+    fn books_of(writes: &[LifeWrite]) -> Vec<(String, u8)> {
+        writes
+            .iter()
+            .filter_map(|w| match w {
+                LifeWrite::Book(s) => Some((s.book.title.clone(), s.point)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn read_rows(writes: &[LifeWrite], status: LifeStatus) -> Vec<LifeRow> {
+        writes
+            .iter()
+            .filter_map(|w| match w {
+                LifeWrite::Row(r) if r.activity == life::READ && r.status == status => Some((**r).clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn reading(st: &mut Stage, job: &str, book: Option<Asked>, from: i64, to: i64) -> Vec<LifeWrite> {
+        let mut out = Out::default();
+        let kind = life::kind(life::READ).unwrap();
+        request(
+            st,
+            job,
+            Request {
+                kind,
+                variant: None,
+                minutes: None,
+                book,
+            },
+            from,
+            &mut out,
+        );
+        let mut writes = out.life;
+        let mut t = from;
+        while t <= to {
+            let mut out = Out::default();
+            st.life_tick(&tick(t, Some(job)), &mut out);
+            writes.extend(out.life);
+            t += 500;
+        }
+        writes
+    }
+
+    fn still() -> Stage {
+        let mut st = stage(quiet());
+        st.life.settings.leisure = false;
+        st.life.settings.forced_below = 0;
+        st
+    }
+
+    #[test]
+    fn a_whole_reading_moves_its_book_one_point_five_finish_it_and_a_cut_one_keeps_the_point() {
+        let mut st = still();
+        let crime = Asked {
+            title: Some("Suç ve Ceza".into()),
+            ..Asked::default()
+        };
+        let mut t = 1_000;
+        let mut points = Vec::new();
+        for k in 0..5 {
+            let writes = reading(&mut st, &format!("j{k}"), Some(crime.clone()), t, t + 400_000);
+            let done = read_rows(&writes, LifeStatus::Done);
+            assert_eq!(done.len(), 1, "session {k}");
+            let r = Reading::parse(done[0].book.as_deref().unwrap()).unwrap();
+            assert_eq!(r.from, Some(k * 20));
+            points.push(r.to.unwrap());
+            let result: serde_json::Value = serde_json::from_str(done[0].result.as_deref().unwrap()).unwrap();
+            assert_eq!(result["book"]["title"], "Suç ve Ceza");
+            assert_eq!(result["book"]["point"], (k + 1) * 20);
+            let input: serde_json::Value = serde_json::from_str(&done[0].input).unwrap();
+            assert_eq!(input["book"]["author"], "Fyodor Dostoyevski");
+            assert_eq!(books_of(&writes).last(), Some(&("Suç ve Ceza".to_string(), (k + 1) * 20)));
+            t += 400_500;
+        }
+        assert_eq!(points, vec![20, 40, 60, 80, 100]);
+
+        let mut st = still();
+        reading(&mut st, "a", Some(crime.clone()), 0, 400_000);
+        assert_eq!(st.life.books[0].point, 20);
+        let mut out = Out::default();
+        let kind = life::kind(life::READ).unwrap();
+        request(
+            &mut st,
+            "b",
+            Request {
+                kind,
+                variant: None,
+                minutes: None,
+                book: None,
+            },
+            400_500,
+            &mut out,
+        );
+        run(&mut st, 400_500, 460_000, 500, Some("b"));
+        assert!(matches!(st.life.running.as_ref().map(|a| a.phase), Some(Phase::Running { .. })));
+        assert_eq!(
+            st.life.running.as_ref().and_then(|a| a.book.as_ref()).map(|b| b.book.title.as_str()),
+            Some("Suç ve Ceza")
+        );
+        let mut out = Out::default();
+        st.life_job_came("c", 460_000, &mut out);
+        let cut = read_rows(&out.life, LifeStatus::Cut);
+        assert_eq!(cut.len(), 1);
+        let r = Reading::parse(cut[0].book.as_deref().unwrap()).unwrap();
+        assert_eq!((r.from, r.to), (Some(20), None));
+        assert!(books_of(&out.life).is_empty(), "a cut reading writes no new point");
+        assert_eq!(st.life.books[0].point, 20);
+    }
+
+    #[test]
+    fn the_engine_reads_on_with_the_book_in_progress_and_otherwise_picks_one_from_the_list() {
+        let mut st = still();
+        let kind = life::kind(life::READ).unwrap();
+        let mut act = st.new_act(kind, None, None, 0);
+        st.choose_book(&mut act, None, 0);
+        let picked = act.book.clone().expect("a book").book;
+        assert!(crate::books::known(&picked.title).is_some());
+        let own = Asked {
+            title: Some("Benim Romanım".into()),
+            author: Some("Bir Yazar".into()),
+            genre: Some("roman"),
+        };
+        reading(&mut st, "a", Some(own), 0, 400_000);
+        let mut act = st.new_act(kind, None, None, 400_500);
+        act.engine = true;
+        st.choose_book(&mut act, None, 400_500);
+        assert_eq!(act.book.map(|b| b.book.title), Some("Benim Romanım".to_string()));
+        let coffee = life::kind("coffee").unwrap();
+        let mut act = st.new_act(coffee, None, None, 0);
+        st.choose_book(&mut act, None, 0);
+        assert!(act.book.is_none());
     }
 }

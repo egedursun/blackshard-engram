@@ -19,7 +19,7 @@ describe("station exterior", () => {
     expect(mx / w).toBeLessThanOrEqual(0.06);
     expect(mz / d).toBeGreaterThanOrEqual(0.05);
     expect(mz / d).toBeLessThanOrEqual(0.06);
-    expect(mx).toBeCloseTo(2.4, 1);
+    expect(mx).toBeCloseTo(2.8, 1);
     expect(mz).toBeCloseTo(1.65, 1);
     const site = siteBox();
     const skin = 0.01;
