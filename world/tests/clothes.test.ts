@@ -340,3 +340,30 @@ describe("shoes and socks", () => {
     expect(named(sock("short_socks", "barefoot").root, "body.foot", "foot.L").map(hex)).toContain("#2f7d4f");
   });
 });
+
+describe("patterns", () => {
+  const kindOf = (m: THREE.Mesh) => (m.material as THREE.MeshStandardMaterial).userData.pattern as string | undefined;
+
+  it("prints each pattern on the garment that carries it and nowhere else", () => {
+    for (const body of BODIES)
+      for (const pattern of ["striped", "checked", "dotted", "camo"]) {
+        const r = rigOf(body, { top: { piece: "shirt", colour: "navy", pattern, tone: null }, outer: null, bottom: worn("jeans", "blue") });
+        expect(kindOf(named(r.root, "body.chest")[0]), `${body} ${pattern}`).toBe(pattern);
+        expect(kindOf(named(r.root, "body.thigh", "thigh.L")[0])).toBeUndefined();
+        const one = rigOf(body, { one_piece: { piece: "dress", colour: "red", pattern, tone: null }, top: null, outer: null, bottom: null });
+        expect(kindOf(named(one.root, "body.hips")[0])).toBe(pattern);
+        const jacket = rigOf(body, { top: worn("shirt", "white"), outer: { piece: "jacket", colour: "brown", pattern, tone: null } });
+        expect(kindOf(named(jacket.root, "body.chest")[0])).toBe(pattern);
+        expect(kindOf(named(jacket.root, "body.upperArm", "upperArm.L")[0])).toBe(pattern);
+      }
+  });
+
+  it("leaves today's looks and plain garments unprinted", () => {
+    for (const body of BODIES) {
+      const r = buildRig(lookFor(body));
+      r.root.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh) expect(kindOf(o as THREE.Mesh)).toBeUndefined();
+      });
+    }
+  });
+});

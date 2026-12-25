@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import type { Dress, Garment } from "./outfit";
+import { patterned } from "./pattern";
 import { DIM, softBox } from "./rig";
-import { BOTTOMS, CUT, ONES, TOPS, type BottomCut, type OneCut, type TopCut, type Waist } from "./wear-rules";
+import { BOTTOMS, CUT, ONES, PATTERN, TOPS, type BottomCut, type OneCut, type TopCut, type Waist } from "./wear-rules";
 
 type Box = { m: THREE.Mesh; x: number; y: number; z: number; w: number; h: number; d: number };
 
@@ -68,6 +69,13 @@ function clothOf(t: Tailor, g: Garment, rough: number): Cloth {
   const roll = t.mat(`#${new THREE.Color(g.color).lerp(new THREE.Color(1, 1, 1), CUT.roll.light / 1000).getHexString()}`, rough);
   const trim = t.mat(`#${new THREE.Color(g.color).lerp(new THREE.Color(bright ? 0 : 0xffffff), CUT.trim / 1000).getHexString()}`, rough);
   t.materials.push(white, stitch, roll, trim);
+  if (g.pattern !== "plain") {
+    const P = PATTERN;
+    const light = `#${new THREE.Color(g.color).lerp(new THREE.Color(bright ? 0 : 0xffffff), P.second / 1000).getHexString()}`;
+    const mixed = (to: THREE.ColorRepresentation, permille: number) => `#${new THREE.Color(g.color).lerp(new THREE.Color(to), permille / 1000).getHexString()}`;
+    if (g.pattern === "camo") patterned(main, "camo", mixed(0, P.shade), mixed(P.khaki, P.tint));
+    else patterned(main, g.pattern, g.pattern === "checked" ? g.deep : light, light);
+  }
   return { main, light, deep, pop: bright ? deep : light, trim, stripe: bright ? deep : white, stitch, roll: bright ? deep : roll };
 }
 
@@ -372,6 +380,14 @@ function flushStrips(t: Tailor): void {
       put(joint, b.w, y1 - y0, P.d, strip.material as THREE.Material, b.x, (y0 + y1) / 2, face(part.z + part.d / 2, P.d, 0.0005), "body.top.inner", 0.001, false);
     }
   }
+}
+
+function patternJacket(t: Tailor, jacket: Garment): void {
+  if (jacket.pattern === "plain") return;
+  const j = clothOf(t, jacket, 0.84);
+  const parts: [string, string][] = [["chest", "body.chest"], ["spine", "body.waist"], ["hips", "body.jacket.hem"]];
+  for (const side of SIDES) parts.push([`upperArm.${side}`, "body.shoulder"], [`upperArm.${side}`, "body.upperArm"], [`forearm.${side}`, "body.forearm"]);
+  for (const [joint, name] of parts) for (const m of meshes(t.joints[joint], name)) m.material = j.main;
 }
 
 function layerUnder(t: Tailor, g: Garment, jacket: Garment): void {
@@ -909,6 +925,7 @@ export function clothe(t: Tailor): void {
   }
   if (D.top && !D.outer) wearTop(t, D.top);
   else if (D.top && D.outer) layerUnder(t, D.top, D.outer);
+  if (D.outer) patternJacket(t, D.outer);
   if (D.bottom) wearBottom(t, D.bottom);
   for (const x of D.extras) if (x.piece === "tie") tie(t, x);
   shoes(t, D.shoes, O ? O.bottom : D.bottom ? BOTTOMS[D.bottom.piece] : undefined);

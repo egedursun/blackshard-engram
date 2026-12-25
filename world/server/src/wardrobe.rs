@@ -298,12 +298,11 @@ pub fn validate(look: &Look) -> Result<(), Fault> {
 pub fn drawable(look: &Look) -> bool {
     let styled = |h: &Hair, all: &'static [Style]| style(&h.style, all).is_some_and(|s| s.modelled);
     let drawn = |w: &Worn| {
-        w.pattern == PLAIN
-            && piece(&w.piece).is_some_and(|p| match p.modelled {
-                Modelled::Yes => true,
-                Modelled::UnderOuter => look.outer.is_some(),
-                Modelled::No => false,
-            })
+        piece(&w.piece).is_some_and(|p| match p.modelled {
+            Modelled::Yes => true,
+            Modelled::UnderOuter => look.outer.is_some(),
+            Modelled::No => false,
+        })
     };
     validate(look).is_ok()
         && BUILDS.iter().any(|b| b.id == look.build && b.modelled)
@@ -542,7 +541,7 @@ fn ready_shortcuts() -> Vec<&'static str> {
 }
 
 fn drawn_patterns() -> Vec<&'static str> {
-    vec![PLAIN]
+    PATTERNS.iter().map(|p| p.id).collect()
 }
 
 fn removable() -> Vec<&'static str> {
@@ -1022,7 +1021,7 @@ mod tests {
             pattern: "striped".into(),
             ..worn(JACKET, Some("navy"))
         });
-        assert!(!drawable(&striped), "patterns are not drawn yet");
+        assert!(drawable(&striped), "every pattern is drawn");
         for build in ["slim", "large"] {
             let mut built = female.clone();
             built.build = build.into();
@@ -1293,6 +1292,18 @@ mod tests {
             &mut |_| 0,
         );
         assert_eq!(hat, Err(Fault::NotModelled));
+        let striped = wear(
+            &male,
+            &Wear {
+                pieces: vec![Asked {
+                    pattern: Some("striped".into()),
+                    ..asked("shirt", Some("red"))
+                }],
+                ..Wear::default()
+            },
+            &mut |_| 0,
+        );
+        assert!(striped.is_ok_and(|l| drawable(&l) && l.top.is_some_and(|t| t.pattern == "striped")));
         let bare = wear(
             &male,
             &Wear {
@@ -1302,18 +1313,18 @@ mod tests {
             &mut |_| 0,
         );
         assert_eq!(bare, Err(Fault::NoTop), "today's male look has nothing under the jacket");
-        let striped = wear(
+        let shoes = wear(
             &male,
             &Wear {
                 pieces: vec![Asked {
                     pattern: Some("striped".into()),
-                    ..asked("shirt", Some("navy"))
+                    ..asked("boots", None)
                 }],
                 ..Wear::default()
             },
             &mut |_| 0,
         );
-        assert_eq!(striped, Err(Fault::NotModelled), "patterns are not drawn yet");
+        assert!(shoes.is_err(), "shoes take no pattern");
         assert_eq!(
             wear(
                 &male,
@@ -1365,6 +1376,11 @@ mod tests {
             .collect();
         assert!(pieces.contains(&"hoodie") && pieces.contains(&JACKET) && pieces.contains(&"dress") && !pieces.contains(&"hat"));
         assert_eq!(
+            schema["properties"]["pieces"]["items"]["properties"]["pattern"]["enum"],
+            json!(["plain", "striped", "checked", "dotted", "camo"]),
+            "every drawn pattern"
+        );
+        assert_eq!(
             schema["properties"]["shortcut"]["enum"],
             json!(["tshirt_jeans", "hoodie_joggers", "shirt_trousers", "suit", "pyjamas", "tank_shorts"]),
             "only a shortcut whose pieces are all drawn"
@@ -1374,6 +1390,7 @@ mod tests {
         assert_eq!(ok.remove, vec!["outer".to_string()]);
         for bad in [
             json!({ "pieces": [{ "piece": "hat" }] }),
+            json!({ "pieces": [{ "piece": "shirt", "pattern": "paisley" }] }),
             json!({ "pieces": [{ "piece": "shirt", "colour": "teal" }] }),
             json!({ "pieces": [{ "colour": "red" }] }),
             json!({ "remove": ["hair"] }),
@@ -1433,6 +1450,12 @@ mod tests {
         let mut hat = red.clone();
         hat.head = Some(worn("hat", Some("red")));
         assert_eq!(choose(&conn, 2, &hat, 11), Err(Fault::NotModelled));
+        let mut striped = red.clone();
+        striped.outer = Some(Worn {
+            pattern: "striped".into(),
+            ..worn(JACKET, Some("red"))
+        });
+        assert_eq!(choose(&conn, 2, &striped, 11), Ok(()));
         assert_eq!(choose(&conn, 2, &legacy(Physique::Male), 12), Ok(()));
         conn.execute("UPDATE world_looks SET look = '{\"build\":\"medium\"}' WHERE world_id = 2", [])
             .unwrap();

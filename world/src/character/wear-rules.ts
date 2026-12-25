@@ -34,6 +34,8 @@ export const BOTTOMS: Record<string, BottomCut> = {
   leggings: { leg: "tight", hem: "none", stripe: false, seam: false, pockets: false, belt: false, crease: false, cord: false, ankle: true, elastic: true, rough: 0.55 },
 };
 
+export const PATTERN = { scale: { striped: 0.036, checked: 0.06, dotted: 0.034, camo: 0.07 }, dot: 0.22, camo: [0.44, 0.6], second: 640, shade: 450, khaki: "#b3a46e", tint: 550 };
+
 export type Waist = "seam" | "belt" | "sash";
 
 export type OneCut = { top: TopCut; bottom: BottomCut; waist: Waist };
