@@ -9,7 +9,7 @@ import { bodyRot, inHand, mixHold, placed, toFace, type Aim, type Grip, type Hol
 import { fadeHeld } from "../private/util";
 import { add3, body, bump, held, lerp3, spotOf } from "../kit";
 import type { Allow, Ctx, FxState, Info, Live, MoveDef, Phase, Spot } from "../types";
-import { SNACK, cabinetEnter, chestHold, doorSlide } from "./fridge";
+import { FRIDGE_FIT, SNACK, cabinetEnter, chestHold, doorSlide, type Fit } from "./fridge";
 import { FRUIT, fruitEnter, fruitHold, fruitRestL, fruitSeatFrame } from "./seating";
 import { grip, posed, sm } from "./common";
 
@@ -24,7 +24,7 @@ export const SNACKING = {
   chew: { from: 0.2, to: 1.3, nod: 0.03, rate: 14 },
   hold: {
     R: [-0.06, 0, 0.28] as Vec3,
-    L: [0.07, -0.05, 0.27] as Vec3,
+    L: [0.08, -0.01, 0.28] as Vec3,
     rest: [-0.12, -0.1, 0.24] as Vec3,
     up: 0.06,
   },
@@ -67,16 +67,16 @@ function pantryTake(s: Spot): Vec3 {
 function door(s: Spot): Spot {
   if (s.kind !== "pantry") return s;
   const shift = bayOf(s.place.w);
-  return { ...s, model: (x, y, z) => s.model(x + shift, y, z), place: { ...s.place, w: s.place.w / PANTRY.bays } };
+  return { ...s, model: (x, y, z) => s.model(x + shift, y, z), place: { ...s.place, w: PANTRY.bay } };
 }
 
-function cabinet(item: string, take: (s: Spot) => Vec3, allow: Allow[]): Src {
+function cabinet(item: string, take: (s: Spot) => Vec3, allow: Allow[], fit: Fit): Src {
   return {
     item,
     enter: SNACK.enter,
     exit: SNACK.exit,
     level: SNACKING.standing,
-    enterFrame: (s, t, _info, place) => cabinetEnter(door(s), t, take(door(s)), place),
+    enterFrame: (s, t, _info, place) => cabinetEnter(door(s), t, take(door(s)), place, fit),
     base: (s, t, _info, work) => work(posed(s, s.poseLook, t), t),
     exitFrame: (s, t, _info, work) => work(posed(s, s.poseLook, t), t),
     restL: standRestL,
@@ -89,11 +89,11 @@ const SOURCES: Record<string, Src> = {
   fridge: cabinet("fridge", (s) => s.model(0.12, 1.24 + 0.018 + 0.05, 0.18), [
     { body: /^hand\.[LR]$/, part: /^fridge\.(handle|mount)$/ },
     { body: /^hand\.R$/, part: /^fridge\.(snack|floor)$/ },
-  ]),
+  ], FRIDGE_FIT),
   pantry: cabinet("pantry", pantryTake, [
     { body: /^hand\.[LR]$/, part: /^pantry\.(handle|mount)$/ },
     { body: /^hand\.R$/, part: /^pantry\.(floor|stock)$/ },
-  ]),
+  ], PANTRY.fit),
   kitchen_island: {
     item: "kitchen_island",
     enter: FRUIT.enter,
@@ -274,7 +274,6 @@ function pickLoop(src: Src, f: Frame, s: Snack, t: number): Frame {
   if (o > 0.001) out.push(heldAt(kindOf(s, "piece"), h ?? dip, f, o));
   f.held = out;
   chew(f, t, eaten);
-  f.look = { p: bite > 0.2 ? face.at : worldOf(c, shapeOf(kindOf(s)).open), w: 0.6 };
   return f;
 }
 
@@ -289,7 +288,6 @@ function biteLoop(src: Src, f: Frame, s: Snack, t: number): Frame {
   f.hands.L = hand(src.restL(f), "L");
   f.held = [heldAt(kindOf(s), h, f, 1)];
   chew(f, t, B[1] - (B[1] - B[0] - B[2]) / 2);
-  f.look = { p: bite > 0.2 ? face.at : worldOf(rest, sh.grip.tip), w: 0.5 };
   return f;
 }
 
@@ -321,7 +319,6 @@ function spoonLoop(src: Src, f: Frame, s: Snack, t: number): Frame {
   f.hands.R = hand(h.grip, "R");
   f.held = [heldAt(kindOf(s), c, f, 1), heldAt(kindOf(s, "spoon"), h, f, 1)];
   chew(f, t, B[1] - (B[1] - B[0] - B[2]) / 2);
-  f.look = { p: bite > 0.2 ? face.at : worldOf(c, shapeOf(kindOf(s)).open), w: 0.6 };
   return f;
 }
 
@@ -364,7 +361,7 @@ function prepWork(src: Src, s: Snack, f: Frame, t: number): Frame {
       const stroke = (q * n) % 1;
       const tipW = worldOf(h, sh.grip.tip);
       const down = lerp3(tipW, worldOf(h, sh.grip.grip), 0.7);
-      lp = lerp3(src.restL(f), lerp3(tipW, down, Math.sin(stroke * Math.PI)), bump(t, 0.15, P - 0.05, P - 0.5));
+      lp = lerp3(src.restL(f), lerp3(tipW, down, Math.sin(stroke * Math.PI)), bump(t, 0.05, P, P - 0.85));
       main = q;
       out.push(held(kindOf(s, "cover"), null, 1 - q, { at: h.at, rot: bodyRot(h, f.heading) }));
     }
@@ -432,11 +429,12 @@ function snackFrame(src: Src, s: Snack, P: number) {
     if (phase === "enter" && t < src.enter) return src.enterFrame(spot, t, info, takenAt(s));
     if (phase === "enter") return src.base(spot, t - src.enter, info, (f, lt) => prepWork(src, s, f, Math.min(lt, P)));
     if (phase === "loop") return src.base(spot, t, info, (f, lt) => loopWork(src, s, f, lt));
+    if (info.cut) return src.exitFrame(spot, t, info, (f) => f);
     return src.exitFrame(spot, t, info, (f) => {
       const g = loopWork(src, s, f, 0);
       const k = t / src.exit;
       const fade = src.item === "kitchen_island" ? 1 - sm(k, 0, 0.3) : 1 - sm(k, 0, 0.8);
-      g.held = info.cut ? [] : g.held.map((h) => ({ ...h, opacity: h.opacity * fade }));
+      g.held = g.held.map((h) => ({ ...h, opacity: h.opacity * fade }));
       if (src.item !== "kitchen_island") {
         const r = sm(k, 0, 1);
         if (g.hands.R) g.hands.R = hand(lerp3(g.hands.R.p, standRestR(g), r), "R");
@@ -487,8 +485,8 @@ export function pantryFx(live: Live) {
   const base = door ? door.position.x : 0;
   return (st: FxState) => {
     const active = snackOfMove(st.move)?.item === "pantry";
-    let slide = active ? doorSlide(st.phase, st.t) : 0;
-    if (active && st.phase === "exit" && st.stopped?.phase === "enter") slide = doorSlide("enter", st.stopped.t) * (1 - sm(st.k, 0, 0.8));
+    let slide = active ? doorSlide(st.phase, st.t, PANTRY.fit.travel) : 0;
+    if (active && st.phase === "exit" && st.stopped?.phase === "enter") slide = doorSlide("enter", st.stopped.t, PANTRY.fit.travel) * (1 - sm(st.k, 0, 0.8));
     if (door) door.position.x = base + slide;
   };
 }
