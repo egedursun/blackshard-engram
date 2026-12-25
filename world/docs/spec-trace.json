@@ -5777,7 +5777,7 @@
      "has": "[\"coffee\", \"coffee_machine\"],"
     },
     {
-     "at": "src/names.ts:4",
+     "at": "src/names.ts:6",
      "has": "export const ITEMS"
     }
    ],
@@ -5811,7 +5811,7 @@
      "has": "[\"snack\", \"fridge\"],"
     },
     {
-     "at": "src/names.ts:4",
+     "at": "src/names.ts:6",
      "has": "export const ITEMS"
     }
    ],
@@ -5845,7 +5845,7 @@
      "has": "[\"fruit\", \"kitchen_island\"],"
     },
     {
-     "at": "src/names.ts:4",
+     "at": "src/names.ts:6",
      "has": "export const ITEMS"
     }
    ],
@@ -5879,7 +5879,7 @@
      "has": "[\"lounge\", \"sofa\"],"
     },
     {
-     "at": "src/names.ts:4",
+     "at": "src/names.ts:6",
      "has": "export const ITEMS"
     }
    ],
@@ -5913,7 +5913,7 @@
      "has": "[\"spin\", \"swivel_chair\"],"
     },
     {
-     "at": "src/names.ts:4",
+     "at": "src/names.ts:6",
      "has": "export const ITEMS"
     }
    ],
@@ -5947,7 +5947,7 @@
      "has": "[\"puzzle\", \"coffee_table\"],"
     },
     {
-     "at": "src/names.ts:4",
+     "at": "src/names.ts:6",
      "has": "export const ITEMS"
     }
    ],
@@ -5981,7 +5981,7 @@
      "has": "[\"music\", \"music_player\"],"
     },
     {
-     "at": "src/names.ts:4",
+     "at": "src/names.ts:6",
      "has": "export const ITEMS"
     }
    ],
@@ -6015,7 +6015,7 @@
      "has": "[\"stargaze\", \"glass_wall\"],"
     },
     {
-     "at": "src/names.ts:4",
+     "at": "src/names.ts:6",
      "has": "export const ITEMS"
     }
    ],
@@ -6049,7 +6049,7 @@
      "has": "[\"plants\", \"plant_wall\"],"
     },
     {
-     "at": "src/names.ts:4",
+     "at": "src/names.ts:6",
      "has": "export const ITEMS"
     }
    ],
@@ -6083,7 +6083,7 @@
      "has": "[\"handheld\", \"armchair\"],"
     },
     {
-     "at": "src/names.ts:4",
+     "at": "src/names.ts:6",
      "has": "export const ITEMS"
     }
    ],
@@ -6117,7 +6117,7 @@
      "has": "[\"read\", \"bookshelf\"],"
     },
     {
-     "at": "src/names.ts:4",
+     "at": "src/names.ts:6",
      "has": "export const ITEMS"
     }
    ],
@@ -6152,7 +6152,7 @@
      "has": "[\"wine\", \"wine_corner\"],"
     },
     {
-     "at": "src/names.ts:4",
+     "at": "src/names.ts:6",
      "has": "export const ITEMS"
     }
    ],
@@ -6186,7 +6186,7 @@
      "has": "[\"wardrobe\", \"wardrobe\"],"
     },
     {
-     "at": "src/names.ts:4",
+     "at": "src/names.ts:6",
      "has": "export const ITEMS"
     }
    ],
@@ -6220,7 +6220,7 @@
      "has": "[\"mirror\", \"mirror\"],"
     },
     {
-     "at": "src/names.ts:4",
+     "at": "src/names.ts:6",
      "has": "export const ITEMS"
     }
    ],
@@ -6254,7 +6254,7 @@
      "has": "[\"aquarium\", \"aquarium\"],"
     },
     {
-     "at": "src/names.ts:4",
+     "at": "src/names.ts:6",
      "has": "export const ITEMS"
     }
    ],
@@ -6288,7 +6288,7 @@
      "has": "[\"swing\", \"hanging_chair\"],"
     },
     {
-     "at": "src/names.ts:4",
+     "at": "src/names.ts:6",
      "has": "export const ITEMS"
     }
    ],
@@ -6322,7 +6322,7 @@
      "has": "[\"telescope\", \"telescope\"],"
     },
     {
-     "at": "src/names.ts:4",
+     "at": "src/names.ts:6",
      "has": "export const ITEMS"
     }
    ],
@@ -6356,7 +6356,7 @@
      "has": "[\"laundry\", \"washing_machine\"],"
     },
     {
-     "at": "src/names.ts:4",
+     "at": "src/names.ts:6",
      "has": "export const ITEMS"
     }
    ],
@@ -6390,7 +6390,7 @@
      "has": "[\"chess\", \"chess_table\"],"
     },
     {
-     "at": "src/names.ts:4",
+     "at": "src/names.ts:6",
      "has": "export const ITEMS"
     }
    ],
@@ -6425,7 +6425,7 @@
      "has": "[\"planet\", \"planet_model\"],"
     },
     {
-     "at": "src/names.ts:4",
+     "at": "src/names.ts:6",
      "has": "export const ITEMS"
     }
    ],
@@ -6459,7 +6459,7 @@
      "has": "[\"gallery\", \"gallery\"],"
     },
     {
-     "at": "src/names.ts:4",
+     "at": "src/names.ts:6",
      "has": "export const ITEMS"
     }
    ],
@@ -6493,7 +6493,7 @@
      "has": "[\"garden\", \"garden_bench\"],"
     },
     {
-     "at": "src/names.ts:4",
+     "at": "src/names.ts:6",
      "has": "export const ITEMS"
     }
    ],
@@ -6527,7 +6527,7 @@
      "has": "[\"water_wall\", \"water_wall\"],"
     },
     {
-     "at": "src/names.ts:4",
+     "at": "src/names.ts:6",
      "has": "export const ITEMS"
     }
    ],
@@ -6561,7 +6561,7 @@
      "has": "[\"showcase\", \"showcase\"],"
     },
     {
-     "at": "src/names.ts:4",
+     "at": "src/names.ts:6",
      "has": "export const ITEMS"
     }
    ],
@@ -6595,7 +6595,7 @@
      "has": "[\"sculpture\", \"sculpture\"],"
     },
     {
-     "at": "src/names.ts:4",
+     "at": "src/names.ts:6",
      "has": "export const ITEMS"
     }
    ],
@@ -6629,7 +6629,7 @@
      "has": "[\"window_seat\", \"window_seat\"],"
     },
     {
-     "at": "src/names.ts:4",
+     "at": "src/names.ts:6",
      "has": "export const ITEMS"
     }
    ],
@@ -6663,7 +6663,7 @@
      "has": "[\"bench\", \"bench\"],"
     },
     {
-     "at": "src/names.ts:4",
+     "at": "src/names.ts:6",
      "has": "export const ITEMS"
     }
    ],
@@ -6697,7 +6697,7 @@
      "has": "[\"console\", \"console\"],"
     },
     {
-     "at": "src/names.ts:4",
+     "at": "src/names.ts:6",
      "has": "export const ITEMS"
     }
    ],
@@ -6731,7 +6731,7 @@
      "has": "[\"planter\", \"planter\"],"
     },
     {
-     "at": "src/names.ts:4",
+     "at": "src/names.ts:6",
      "has": "export const ITEMS"
     }
    ],

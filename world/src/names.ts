@@ -1,3 +1,5 @@
+import { DRINKS } from "./items/drinks";
+
 export type Name = { tr: string; en: string };
 export type NameLang = "tr" | "en";
 
@@ -85,6 +87,10 @@ export const NEEDS: Record<string, Name> = {
   movement: { tr: "Hareket", en: "Movement" },
 };
 
+function upper(text: string, lang: NameLang): string {
+  return text.charAt(0).toLocaleUpperCase(lang) + text.slice(1);
+}
+
 export const ACTIVITIES: Record<string, Name> = {
   idle: { tr: "Durma", en: "Idle" },
   walk: { tr: "Yürüme", en: "Walking" },
@@ -164,6 +170,7 @@ export const ACTIVITIES: Record<string, Name> = {
   robot_lift_up: { tr: "Asansörle çıkış", en: "Up the lift" },
   robot_dock_in: { tr: "Yuvaya dönüş", en: "Back to the bay" },
   robot_lift_down: { tr: "Depoya iniş", en: "Down to storage" },
+  ...Object.fromEntries(DRINKS.map((d) => [`bar.${d.id}`, { tr: `Bar · ${upper(d.tr, "tr")}`, en: `Bar · ${upper(d.en, "en")}` }])),
 };
 
 export const TOOLS: Record<string, Name> = {
