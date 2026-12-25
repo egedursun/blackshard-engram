@@ -4,7 +4,7 @@ import { RotateCcw } from "lucide-react";
 import { worldAudio, type AudioEngine } from "../audio/engine";
 import { CATEGORIES, MIX, type Category } from "../audio/rules";
 import { Button } from "../ui/button";
-import { Field, Group, Row } from "../ui/fields";
+import { Field, Group, Row, ToggleRow } from "../ui/fields";
 import { Level } from "../ui/level";
 import { useTr } from "./hooks";
 import type { Key } from "./strings";
@@ -17,6 +17,8 @@ const LABEL: Record<Category, Key> = {
   robots: "mixRobots",
   ambience: "mixAmbience",
   life: "mixLife",
+  music: "mixMusic",
+  ambient_music: "mixAmbientMusic",
 };
 
 function MixRow({ label, value, onChange }: { label: string; value: number; onChange: (next: number) => void }) {
@@ -25,6 +27,22 @@ function MixRow({ label, value, onChange }: { label: string; value: number; onCh
     <Row label={label}>
       <Level label={label} value={value} step={MIX.step} shown={tr("mixPercent", { n: Math.round(value * 100) })} onChange={onChange} />
     </Row>
+  );
+}
+
+export function MusicField({ engine = worldAudio() }: { engine?: AudioEngine }) {
+  const tr = useTr();
+  const prefs = useSyncExternalStore(
+    (fn) => engine.subscribeMusic(fn),
+    () => engine.musicPrefs(),
+  );
+  return (
+    <Field title={tr("musicTitle")} description={tr("musicHint")}>
+      <Group data-music>
+        <ToggleRow checked={prefs.ambient} onChange={(v) => engine.setMusicPrefs({ ambient: v })} label={tr("musicAmbient")} description={tr("musicAmbientHint")} />
+        <ToggleRow checked={prefs.background} onChange={(v) => engine.setMusicPrefs({ background: v })} label={tr("musicBackground")} description={tr("musicBackgroundHint")} />
+      </Group>
+    </Field>
   );
 }
 
