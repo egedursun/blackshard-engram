@@ -9,7 +9,7 @@ import type { Spot } from "./kits/types";
 let placements: Map<string, Placement> | null = null;
 
 function placementOf(id: string): Placement {
-  if (!placements) placements = new Map(itemPlacements().map((p) => [p.id, p]));
+  if (!placements?.has(id)) placements = new Map(itemPlacements().map((p) => [p.id, p]));
   const p = placements.get(id);
   if (!p) throw new Error(`unknown item copy: ${id}`);
   return p;

@@ -3010,7 +3010,7 @@
      "has": "function lock"
     },
     {
-     "at": "src/world.ts:226",
+     "at": "src/world.ts:228",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
@@ -12247,7 +12247,7 @@
      "has": "private item(s: ItemState): void {"
     },
     {
-     "at": "src/world.ts:226",
+     "at": "src/world.ts:228",
      "has": "for (const [id, c] of cues.items) {"
     }
    ],
@@ -13396,11 +13396,11 @@
    "text": "There is a model for every item kind and every decor name in the layout file.",
    "impl": [
     {
-     "at": "src/items/catalog.ts:18",
+     "at": "src/items/catalog.ts:19",
      "has": "export const ITEM_MODELS"
     },
     {
-     "at": "src/items/catalog.ts:19",
+     "at": "src/items/catalog.ts:20",
      "has": "export const DECOR_MODELS"
     }
    ],
@@ -13417,7 +13417,7 @@
    "text": "Item and decor models are built in code under src/items; there is no assets/models/ folder of model files.",
    "impl": [
     {
-     "at": "src/items/catalog.ts:18",
+     "at": "src/items/catalog.ts:19",
      "has": "export const ITEM_MODELS"
     }
    ],
@@ -13437,7 +13437,7 @@
    "text": "Each model's footprint is within 5 cm of its layout box.",
    "impl": [
     {
-     "at": "src/items/catalog.ts:41",
+     "at": "src/items/catalog.ts:42",
      "has": "export function itemPlacements"
     }
    ],
@@ -13454,7 +13454,7 @@
    "text": "A missing model fails the build.",
    "impl": [
     {
-     "at": "src/items/catalog.ts:29",
+     "at": "src/items/catalog.ts:30",
      "has": "export function itemSpec"
     },
     {
@@ -14509,7 +14509,7 @@
      "has": "fn active"
     },
     {
-     "at": "src/items/catalog.ts:41",
+     "at": "src/items/catalog.ts:42",
      "has": "export function itemPlacements"
     }
    ],
@@ -14664,7 +14664,7 @@
      "has": "export function titleLayer"
     },
     {
-     "at": "src/world.ts:170",
+     "at": "src/world.ts:172",
      "has": "b.title.set("
     }
    ],
@@ -14691,7 +14691,7 @@
      "has": "const lit"
     },
     {
-     "at": "src/world.ts:226",
+     "at": "src/world.ts:228",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
@@ -14722,7 +14722,7 @@
      "has": "function lock"
     },
     {
-     "at": "src/world.ts:226",
+     "at": "src/world.ts:228",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
@@ -14754,7 +14754,7 @@
      "has": "function queue"
     },
     {
-     "at": "src/world.ts:203",
+     "at": "src/world.ts:205",
      "has": "const n"
     },
     {
@@ -18341,11 +18341,11 @@
      "has": "export function titleLayer"
     },
     {
-     "at": "src/world.ts:226",
+     "at": "src/world.ts:228",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
-     "at": "src/world.ts:203",
+     "at": "src/world.ts:205",
      "has": "const n"
     }
    ],
