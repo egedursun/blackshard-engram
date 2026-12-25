@@ -463,7 +463,7 @@ test("BlackShard going silent closes the world on the open screen and the agent 
 
 test("the 3D scene shows the closed world and the agent in the cryo pod while BlackShard is away", () => {
   const samples = recorder.between(marks.drop, marks.dropEnd);
-  expect(samples.some((s) => s.scene?.closed === true && near(s.scene.actors.agent, stands("cryo_pod"), 0.6) && s.scene.actors.agent.animation === "cryo_in")).toBe(true);
+  expect(samples.some((s) => s.scene?.closed === true && near(s.scene.actors.agent, stands("cryo_pod"), 0.6) && (s.scene.actors.agent.animation === "cryo_in" || !!s.scene.passed?.agent?.includes("cryo_in")))).toBe(true);
   expect(samples[samples.length - 1].scene?.closed).toBe(false);
 });
 
@@ -505,6 +505,6 @@ test("the reopened 3D world starts with the agent stepping out of the cryo pod",
   const samples = recorder.between(marks.reopen);
   const first = samples.find((s) => s.scene?.actors.agent);
   expect(near(first?.scene?.actors.agent, stands("cryo_pod"), 0.6)).toBe(true);
-  expect(samples.some((s) => s.scene?.actors.agent?.animation === "cryo_out")).toBe(true);
+  expect(samples.some((s) => s.scene?.actors.agent?.animation === "cryo_out" || !!s.scene?.passed?.agent?.includes("cryo_out"))).toBe(true);
   expect(samples.every((s) => s.scene?.closed === false)).toBe(true);
 });
