@@ -1,3 +1,5 @@
+import { beverage } from "../items/beverages";
+import { drink as barDrink } from "../items/drinks";
 import { ACTIVITIES, TOOLS, baseId, worldTool } from "../names";
 
 export type Lang = "tr" | "en";
@@ -158,10 +160,29 @@ export const STATES = {
   working: { tr: "Çalışıyor", en: "Working" },
 } satisfies Record<string, Phrase>;
 
+const POURING: Record<string, Phrase> = {
+  drink: { tr: "{x} içiyor", en: "Drinking {x}" },
+  coffee: { tr: "{x} hazırlıyor", en: "Making {x}" },
+  wine: { tr: "{x} içiyor", en: "Having a glass of {x}" },
+};
+
+function pouring(animation: string, lang: Lang): string | null {
+  const [head, id] = animation.split(".");
+  const line = POURING[head];
+  if (!line || !id) return null;
+  const b = beverage(id);
+  const name = b ? (lang === "tr" ? b.tr : b.a) : (barDrink(id)?.[lang] ?? null);
+  if (!name) return ACTIVITY_PHRASES[head]?.[lang] ?? null;
+  const text = line[lang].replace("{x}", name);
+  return text.charAt(0).toLocaleUpperCase(lang === "tr" ? "tr-TR" : "en-GB") + text.slice(1);
+}
+
 export function phraseOf(animation: string | null, lang: Lang): string | null {
   if (!animation) return null;
   const exact = ACTIVITY_PHRASES[animation];
   if (exact) return exact[lang];
+  const poured = pouring(animation, lang);
+  if (poured) return poured;
   const base = baseId(animation);
   const activity = ACTIVITY_PHRASES[base];
   if (activity) return activity[lang];
