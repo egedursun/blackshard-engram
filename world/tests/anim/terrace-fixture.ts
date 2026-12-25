@@ -6,10 +6,12 @@ import { house } from "../../src/house";
 import { TERRACE_DECOR, TERRACE_ITEMS, TERRACE_ROOM, TERRACE_WALLS } from "./terrace-layout";
 
 export function withTerrace(): void {
-  if (house.rooms.teras) return;
-  house.rooms.teras = TERRACE_ROOM;
-  house.doors.push({ room: "teras", side: "üst", a: 48.9, b: 50.4 });
-  house.walls.push(...TERRACE_WALLS);
+  if (!house.rooms.teras) {
+    house.rooms.teras = TERRACE_ROOM;
+    house.doors.push({ room: "teras", side: "üst", a: 48.9, b: 50.4 });
+    house.walls.push(...TERRACE_WALLS);
+  }
+  if (house.items.some((i) => i.room === "teras")) return;
   house.items.push(...TERRACE_ITEMS);
   house.obstacles.push(...TERRACE_DECOR);
   const moves: MoveDef[] = [...kits.MOVES, ...TERRACE_KITS.flatMap((k) => k.moves)];

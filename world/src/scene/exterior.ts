@@ -359,6 +359,7 @@ export function buildExterior(reducedMotion: boolean): Exterior {
   hatch(left, 22.8);
   bed(topBand, 6.0, 1.8, 4);
   bed(topBand, 36.4, 1.8, 5);
+  bed(topBand, 49.6, 1.8, 11);
   hatch(topBand, 26.4);
   bed(right, 4.4, 1.6, 6);
   bed(right, 27.4, 1.6, 7);
@@ -369,6 +370,7 @@ export function buildExterior(reducedMotion: boolean): Exterior {
   bed(bottom, 5.0, 1.8, 8);
   bed(bottom, 11.2, 1.8, 9);
   bed(bottom, 40.6, 1.8, 10);
+  bed(bottom, 49.6, 1.8, 12);
   hatch(bottom, 18.2);
   hatch(bottom, 44.2);
 
