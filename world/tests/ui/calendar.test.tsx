@@ -1,7 +1,7 @@
 import { act } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { COACH_KEY } from "../../src/panel/status";
+import { COACH_KEY, SEASON_SLOT } from "../../src/panel/status";
 import { EMPTY, reduce } from "../../src/presence/store";
 import type { CalendarView, ServerEnvelope } from "../../src/protocol";
 import { seriousViolations } from "./axe";
@@ -59,5 +59,22 @@ describe("the date, time and season chip", () => {
     expect(chip()!.textContent).toContain("Morning");
     expect(chip()!.textContent).not.toMatch(/İlkbahar|Sabah|Pazartesi/);
     expect(await seriousViolations(document.body)).toEqual([]);
+  });
+
+  it("sits on its own at the top right of the scene, left of the panel, apart from the status card, and drops to the bottom right below the app's minimum width", async () => {
+    localStorage.setItem(COACH_KEY, "1");
+    const r = await rig();
+    r.push(snapshot({ actors: [], calendar: winterNoon }));
+    const slot = chip()!.closest("[data-season-slot]") as HTMLElement;
+    expect(slot).not.toBeNull();
+    expect(slot.parentElement).toBe(document.body);
+    expect(document.querySelector("[data-status-slot]")!.contains(chip())).toBe(false);
+    expect(document.querySelector("[data-status-slot] [data-status-card]")).not.toBeNull();
+    for (const c of ["fixed", "top-4", "right-[calc(var(--panel-w)+16px)]", "justify-end", "pointer-events-none"]) expect(SEASON_SLOT.split(" ")).toContain(c);
+    expect(slot.className).toBe(SEASON_SLOT);
+    expect(SEASON_SLOT).toContain("max-w-[calc(100%-var(--panel-w)-376px)]");
+    for (const c of ["max-[1039px]:top-auto", "max-[1039px]:bottom-4", "max-[1039px]:max-w-[calc(100%-var(--panel-w)-32px)]"]) expect(SEASON_SLOT.split(" ")).toContain(c);
+    expect(chip()!.className).toContain("min-w-0");
+    expect(chip()!.querySelector("time + span")!.className).toContain("truncate");
   });
 });
