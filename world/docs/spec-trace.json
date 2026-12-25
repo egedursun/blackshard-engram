@@ -1520,7 +1520,7 @@
      "has": "pub fn launch"
     },
     {
-     "at": "desktop/src/screen.rs:69",
+     "at": "desktop/src/screen.rs:75",
      "has": "pub fn router"
     }
    ],
@@ -1542,11 +1542,11 @@
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:870",
+     "at": "desktop/src/shell.rs:875",
      "has": "pub fn on_event"
     },
     {
-     "at": "desktop/src/shell.rs:640",
+     "at": "desktop/src/shell.rs:641",
      "has": "fn install_tray"
     }
    ],
@@ -1564,11 +1564,11 @@
    "text": "Quitting the app stops the server.",
    "impl": [
     {
-     "at": "desktop/src/shell.rs:870",
+     "at": "desktop/src/shell.rs:875",
      "has": "pub fn on_event"
     },
     {
-     "at": "desktop/src/shell.rs:914",
+     "at": "desktop/src/shell.rs:919",
      "has": "pub fn stop"
     }
    ],
@@ -1585,7 +1585,7 @@
    "text": "Other people open the same screen from a browser, served by the server next to its API.",
    "impl": [
     {
-     "at": "desktop/src/screen.rs:69",
+     "at": "desktop/src/screen.rs:75",
      "has": "pub fn router"
     }
    ],
@@ -13366,11 +13366,11 @@
      "has": "pub fn problems"
     },
     {
-     "at": "vite.config.ts:10",
+     "at": "vite.config.ts:13",
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:117",
+     "at": "vite.config.ts:184",
      "has": "plugins:"
     },
     {
@@ -13458,11 +13458,11 @@
      "has": "export function itemSpec"
     },
     {
-     "at": "vite.config.ts:10",
+     "at": "vite.config.ts:13",
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:117",
+     "at": "vite.config.ts:184",
      "has": "plugins:"
     },
     {
@@ -17871,7 +17871,7 @@
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:870",
+     "at": "desktop/src/shell.rs:875",
      "has": "pub fn on_event"
     }
    ],
