@@ -1,4 +1,5 @@
 import { ACTIVITIES, TOOLS, baseId, worldTool } from "../names";
+import { DRINKS } from "../items/drinks";
 
 export type Lang = "tr" | "en";
 export type Phrase = { tr: string; en: string };
@@ -111,6 +112,7 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   read: { tr: "Kitap okuyor", en: "Reading a book" },
   wine: { tr: "Bir kadeh şarap içiyor", en: "Having a glass of wine" },
   bar: { tr: "Barda bir içki hazırlayıp içiyor", en: "Making a drink at the bar" },
+  ...Object.fromEntries(DRINKS.map((d) => [`bar.${d.id}`, { tr: `Barda ${d.tr} hazırlayıp içiyor`, en: `Making ${/^[aeiou]/i.test(d.en) ? "an" : "a"} ${d.en} at the bar` }])),
   wardrobe: { tr: "Gardırobunu karıştırıyor", en: "Picking something to wear" },
   mirror: { tr: "Aynaya bakıyor", en: "Looking in the mirror" },
   aquarium: { tr: "Akvaryumu izliyor", en: "Watching the aquarium" },
