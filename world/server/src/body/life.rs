@@ -1072,7 +1072,17 @@ impl Stage {
     fn life_start(&mut self, mut act: Act, now: i64, hold: bool, out: &mut Out) {
         let copies = life::spots_of(act.kind.name, act.variant);
         let here = self.actors.get(AGENT).map(|a| a.position(now)).unwrap_or(Point { x: 0.0, y: 0.0 });
-        let copy = if act.copy.is_some() {
+        let reading = act.kind.name == life::READ && life::read_spot(act.variant).is_none();
+        let copy = if reading {
+            let last = act.engine.then(|| self.life.recent.rooms.back()).flatten();
+            let away: Vec<&'static Item> = copies.iter().copied().filter(|c| Some(&c.room) != last).collect();
+            let pool = if away.is_empty() { copies.clone() } else { away };
+            let firsts: Vec<Point> = pool.iter().map(|c| life::stops(life::READ, c)[0]).collect();
+            match house().grid.nearest(here, &firsts) {
+                Some((k, _)) => pool.get(k).copied(),
+                None => pool.first().copied(),
+            }
+        } else if act.copy.is_some() {
             act.copy
         } else if copies.len() <= 1 {
             copies.first().copied()
@@ -1089,6 +1099,9 @@ impl Stage {
         act.copy = Some(copy);
         if act.kind.name == life::NAP {
             act.variant = life::item_of(life::NAP, Some(copy.item.as_str()));
+        }
+        if act.kind.name == life::READ {
+            act.variant = life::read_spot(Some(copy.item.as_str()));
         }
         act.stops = life::stops(act.kind.name, copy);
         self.leave_queue(AGENT, out);
@@ -1165,6 +1178,7 @@ impl Stage {
                 tool: false,
                 told: false,
                 tv: act.show.clone(),
+                book: act.book.as_ref().map(|b| crate::protocol::BookView::from(&b.book)),
             });
             if let Some(old) = old {
                 out.events.push(ServerEvent::AnimationStop(crate::protocol::AnimationStop {
@@ -1184,6 +1198,7 @@ impl Stage {
             people: None,
             lit: None,
             tv: act.show.as_ref().map(crate::protocol::TvView::from),
+            book: act.book.as_ref().map(|b| crate::protocol::BookView::from(&b.book)),
         }));
         self.tell(&act, LifeStatus::Running, at, None, None, out);
         self.life.running = Some(act);
@@ -3607,5 +3622,71 @@ mod tests {
         let mut act = st.new_act(coffee, None, None, 0);
         st.choose_book(&mut act, None, 0);
         assert!(act.book.is_none());
+    }
+
+    fn read_start(at: &str, genre: Option<&'static str>) -> AnimationStart {
+        let mut st = still();
+        if let Some(a) = st.actors.get_mut(AGENT) {
+            a.at = point(house().item(at).unwrap().stand);
+        }
+        let mut out = Out::default();
+        let kind = life::kind(life::READ).unwrap();
+        let book = genre.map(|g| Asked {
+            genre: Some(g),
+            ..Asked::default()
+        });
+        request(
+            &mut st,
+            "j",
+            Request {
+                kind,
+                variant: None,
+                minutes: None,
+                book,
+            },
+            0,
+            &mut out,
+        );
+        let mut events = out.events;
+        events.extend(run(&mut st, 0, 60_000, 250, Some("j")));
+        events
+            .iter()
+            .find_map(|e| match e {
+                ServerEvent::AnimationStart(a) if a.animation.starts_with(life::READ) => Some(a.clone()),
+                _ => None,
+            })
+            .expect("a reading starts")
+    }
+
+    #[test]
+    fn reading_takes_the_nearest_spot_and_the_screen_gets_the_book_to_draw() {
+        let bed = read_start("wardrobe_1", Some("manga"));
+        assert_eq!(bed.animation, "read.bed");
+        assert_eq!(bed.item.as_deref(), Some("bed_1"));
+        let shown = bed.book.expect("the book travels with the move");
+        assert_eq!(shown.genre.as_deref(), Some("manga"));
+        assert!(crate::books::known(&shown.title).is_some());
+        let shelf = read_start("sofa_1", None);
+        assert_eq!(shelf.animation, "read");
+        assert_eq!(shelf.item.as_deref(), Some("bookshelf_1"));
+        assert!(shelf.book.is_some());
+        let mut st = still();
+        let mut out = Out::default();
+        let coffee = life::kind("coffee").unwrap();
+        request(
+            &mut st,
+            "c",
+            Request {
+                kind: coffee,
+                variant: None,
+                minutes: None,
+                book: None,
+            },
+            0,
+            &mut out,
+        );
+        let mut events = out.events;
+        events.extend(run(&mut st, 0, 30_000, 250, Some("c")));
+        assert!(events.iter().all(|e| !matches!(e, ServerEvent::AnimationStart(a) if a.book.is_some())));
     }
 }
