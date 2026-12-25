@@ -181,6 +181,7 @@ test("a chat with two tools on different items: one approved after arrival, one 
   expect(messages.map((m) => `${m.role}:${m.status}`).sort()).toEqual(["agent:done", "person:done"]);
   const sent = (await control.calls()).chats.filter((c) => c.body.metadata?.world_kind === "chat");
   expect(JSON.stringify(sent[sent.length - 1].body)).toContain("not.txt");
+  await expect.poll(() => recorder.between(marks.chat).some((s) => s.scene?.actors.agent?.animation === "talk" || !!s.scene?.passed?.agent?.includes("talk"))).toBe(true);
   marks.chatEnd = Date.now();
   marks.chatSeq = since;
   marks.chatLast = await lastSeq(page);
@@ -347,6 +348,7 @@ test("a robot started with agent_run leaves its dock, works, returns and reports
   expect((await control.sql<{ status: string }>(`SELECT status FROM jobs WHERE kind = 'helper' AND world_id = ${worldId}`))[0].status).toBe("done");
   const asked = (await control.calls()).chats.filter((c) => c.body.metadata?.world_kind === "robot_report");
   expect(asked).toHaveLength(1);
+  await expect.poll(() => recorder.between(marks.robot).some((s) => s.scene?.capsules.some((c) => c.color === "green" && c.from === robot && c.to === "agent"))).toBe(true);
   marks.robotEnd = Date.now();
   marks.dock = Number(dock.replace(/\D/g, "")) || 0;
 });
@@ -458,6 +460,7 @@ test("BlackShard going silent closes the world on the open screen and the agent 
   await expect.poll(async () => of(await feed(page), "world_state", since).some((w) => w.event.open), { timeout: 30_000 }).toBe(true);
   await expect(page.locator("[data-warning]")).toHaveCount(0);
   await expect.poll(async () => of(await feed(page), "animation_start", since).some((a) => a.event.actor === "agent" && a.event.animation === "cryo_out")).toBe(true);
+  await expect.poll(() => recorder.between(marks.drop).at(-1)?.scene?.closed).toBe(false);
   marks.dropEnd = Date.now();
 });
 
@@ -498,6 +501,7 @@ test("closing every screen closes the world into cryo with needs frozen, and reo
   const reopened = await control.world(worldId);
   reopened.needs.forEach((v, i) => expect(Math.abs(v - closed.needs[i])).toBeLessThan(0.2));
   await expect(page.locator('li[data-role="agent"]').first()).toBeVisible();
+  await expect.poll(() => recorder.between(marks.reopen).some((s) => s.scene?.actors.agent?.animation === "cryo_out" || !!s.scene?.passed?.agent?.includes("cryo_out"))).toBe(true);
   marks.reopenEnd = Date.now();
 });
 
