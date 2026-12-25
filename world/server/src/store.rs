@@ -513,11 +513,11 @@ pub fn unbody_running(conn: &Connection) -> Sql<usize> {
     conn.execute("UPDATE jobs SET embodied = 'none' WHERE status = 'running' AND embodied = 'agent'", [])
 }
 
-pub const WORLD_KINDS: [JobKind; 4] = [JobKind::Chat, JobKind::Wake, JobKind::Summary, JobKind::RobotReport];
+pub const WORLD_KINDS: [JobKind; 5] = [JobKind::Chat, JobKind::Wake, JobKind::Summary, JobKind::RobotReport, JobKind::Game];
 
 pub fn close_world_jobs(conn: &Connection) -> Sql<Vec<String>> {
     let kinds: Vec<&str> = WORLD_KINDS.iter().map(|k| k.as_str()).collect();
-    let mut stmt = conn.prepare("SELECT id FROM jobs WHERE status = 'running' AND kind IN (?1, ?2, ?3, ?4) ORDER BY started_at, rowid")?;
+    let mut stmt = conn.prepare("SELECT id FROM jobs WHERE status = 'running' AND kind IN (?1, ?2, ?3, ?4, ?5) ORDER BY started_at, rowid")?;
     let ids = stmt
         .query_map(rusqlite::params_from_iter(kinds.iter()), |r| r.get::<_, String>(0))?
         .collect::<Sql<Vec<String>>>()?;

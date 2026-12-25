@@ -27,12 +27,14 @@ import { PresenceContext, StatusLayer } from "./status";
 import type { PresenceStore } from "../presence/store";
 import { FirstRun } from "./setup";
 import { StageLabel } from "./stage";
+import { GameContext, GameStore, useGame } from "./games/store";
 
 export const DOCK_QUERY = "(min-width: 2560px)";
 
 const loadSettings = () => import("./settings");
 const loadActivity = () => import("./activity");
 const loadInfo = () => import("./info");
+const GamePaneView = lazy(() => import("./games/pane").then((m) => ({ default: m.GamePane })));
 const SettingsDialog = lazy(() => loadSettings().then((m) => ({ default: m.SettingsDialog })));
 const ActivityWindow = lazy(() => loadActivity().then((m) => ({ default: m.ActivityWindow })));
 const InfoWindow = lazy(() => loadInfo().then((m) => ({ default: m.InfoWindow })));
@@ -166,6 +168,16 @@ function Chat() {
   );
 }
 
+function Games() {
+  const open = useGame((s) => s.open);
+  if (!open) return null;
+  return (
+    <Suspense fallback={null}>
+      <GamePaneView />
+    </Suspense>
+  );
+}
+
 function Booting() {
   const tr = useTr();
   return (
@@ -246,7 +258,8 @@ function Title() {
   return null;
 }
 
-export function PanelApp({ controller, presence }: { controller: PanelController; presence?: PresenceStore }) {
+export function PanelApp({ controller, presence, games }: { controller: PanelController; presence?: PresenceStore; games?: GameStore }) {
+  const [gameStore] = useState(() => games ?? new GameStore());
   useSounds(controller);
   useAutoSpeak(controller);
   const [help, setHelp] = useState(false);
@@ -259,6 +272,7 @@ export function PanelApp({ controller, presence }: { controller: PanelController
   return (
     <ControllerContext.Provider value={controller}>
       <PresenceContext.Provider value={presence ?? null}>
+      <GameContext.Provider value={gameStore}>
       <Lang>
         <PanelHeader />
         <Title />
@@ -269,7 +283,9 @@ export function PanelApp({ controller, presence }: { controller: PanelController
         <ShortcutSheet open={help} onOpenChange={setHelp} />
         <Info />
         <StageLabel />
+        <Games />
       </Lang>
+      </GameContext.Provider>
       </PresenceContext.Provider>
     </ControllerContext.Provider>
   );

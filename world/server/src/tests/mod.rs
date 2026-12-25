@@ -6,6 +6,7 @@ mod cli;
 mod continuity;
 mod controls;
 mod engram;
+mod games;
 mod gates_chat;
 mod gates_life;
 mod jobs;

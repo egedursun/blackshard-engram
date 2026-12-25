@@ -15,6 +15,7 @@ pub enum JobKind {
     Summary,
     BlackshardWake,
     EngramReply,
+    Game,
 }
 
 impl JobKind {
@@ -29,6 +30,7 @@ impl JobKind {
             JobKind::Summary => "summary",
             JobKind::BlackshardWake => "blackshard_wake",
             JobKind::EngramReply => "engram_reply",
+            JobKind::Game => "game",
         }
     }
 
@@ -43,13 +45,14 @@ impl JobKind {
             JobKind::Summary,
             JobKind::BlackshardWake,
             JobKind::EngramReply,
+            JobKind::Game,
         ]
         .into_iter()
         .find(|k| k.as_str() == text)
     }
 
     pub fn world_kind(text: &str) -> Option<JobKind> {
-        JobKind::parse(text).filter(|k| matches!(k, JobKind::Chat | JobKind::Wake | JobKind::Summary | JobKind::RobotReport))
+        JobKind::parse(text).filter(|k| matches!(k, JobKind::Chat | JobKind::Wake | JobKind::Summary | JobKind::RobotReport | JobKind::Game))
     }
 }
 
@@ -787,6 +790,7 @@ pub enum ServerEvent {
     Progress(crate::progress::ProgressView),
     Collective(CollectiveChanged),
     Calendar(CalendarView),
+    Game(Box<crate::games::GamePane>),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -1257,6 +1261,7 @@ pub fn export(dir: &std::path::Path) -> Result<(), String> {
     crate::speech::export(&config)?;
     crate::wardrobe::export(&config, dir)?;
     crate::rules::bar::export(dir)?;
+    crate::games::export(&config)?;
     let mut names: Vec<String> = std::fs::read_dir(dir)
         .map_err(|e| e.to_string())?
         .filter_map(|e| e.ok())

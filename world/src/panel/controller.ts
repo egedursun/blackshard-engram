@@ -1,3 +1,4 @@
+import type { GameApi } from "./games/api";
 import type { Alerts, AttachmentView, ConnectionChoice, EngramView, MessageView, ScreenMessage, ServerEnvelope, SetupView, Sort, Text } from "../protocol";
 import { humanTool } from "../presence/human";
 import type { ToastItem, ToastTone } from "../ui/toast";
@@ -39,6 +40,7 @@ export type Deps = {
   autostart?: (retry?: boolean) => Promise<Autostart | null>;
   onEvent?: (e: ServerEnvelope) => void;
   frame?: Frame;
+  games?: GameApi;
 };
 
 export type Pending = { key: number; name: string; size: number; mime: string; view: AttachmentView | null; preview: string | null; error: Text | null };

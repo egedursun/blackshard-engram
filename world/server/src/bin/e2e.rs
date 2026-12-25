@@ -136,6 +136,8 @@ struct TurnSpec {
     stream_chars: Option<usize>,
     #[serde(default)]
     stream_ms: u64,
+    #[serde(default)]
+    game: bool,
 }
 
 #[derive(Deserialize)]
@@ -246,7 +248,7 @@ async fn turn(State(c): State<Control>, Json(spec): Json<TurnSpec>) -> Response 
             c.fake.keep_file(&made.name, &made.mime, bytes);
         }
     }
-    c.fake.turn(Turn {
+    let made = Turn {
         answer: spec.answer,
         tools: tools_of(spec.tools),
         approvals: spec
@@ -270,7 +272,12 @@ async fn turn(State(c): State<Control>, Json(spec): Json<TurnSpec>) -> Response 
         holds: spec.holds.into_iter().map(|h| (h.tool, c.gate(&h.gate))).collect(),
         stream: spec.stream_chars.map(|n| (n, spec.stream_ms)),
         ..Turn::default()
-    });
+    };
+    if spec.game {
+        c.fake.game_turn(made);
+    } else {
+        c.fake.turn(made);
+    }
     Json(json!({ "queued": true })).into_response()
 }
 

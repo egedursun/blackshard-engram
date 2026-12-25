@@ -31,7 +31,7 @@ impl Said {
 
 pub type Part = fn(&App, &JobRow) -> Option<Said>;
 
-pub const PARTS: &[Part] = &[here, life, summaries, rooms];
+pub const PARTS: &[Part] = &[here, life, crate::games::play::note, summaries, rooms];
 
 pub fn here(app: &App, job: &JobRow) -> Option<Said> {
     let lines = app.here_note(job.world_id);

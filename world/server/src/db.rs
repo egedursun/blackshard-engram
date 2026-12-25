@@ -418,6 +418,10 @@ pub const MIGRATIONS: &[Migration] = &[
         version: 18,
         sql: SCHEMA_BOOKS,
     },
+    Migration {
+        version: 19,
+        sql: crate::games::store::SCHEMA,
+    },
 ];
 
 #[derive(Debug)]
