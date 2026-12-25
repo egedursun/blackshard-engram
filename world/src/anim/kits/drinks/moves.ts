@@ -138,13 +138,13 @@ function drinkFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const st = stationOf(s);
   const beats = planOf(s, b);
   const prep = timeline(beats).total;
-  if (phase === "enter") return planFrame(beats, Math.min(t, prep), b.id, t);
+  if (phase === "enter") return planFrame(beats, Math.min(t, prep), b.id, t, b.vessel);
   if (phase === "loop") return sipping(st, b, t);
   if (info.cut) {
     const from = info.from ?? sipping(st, b, 0);
     return settled(from, stand(st.home.p, st.home.heading, t), t / exitSeconds());
   }
-  const f = planFrame(exitPlan(s, st, b), t, b.id, t);
+  const f = planFrame(exitPlan(s, st, b), t, b.id, t, b.vessel);
   const at = info.stopped?.phase === "loop" ? info.stopped.t : null;
   if (at === null || t >= SIP.exit.turn) return f;
   return blend(sipping(st, b, at), f, smooth(t / SIP.exit.turn));

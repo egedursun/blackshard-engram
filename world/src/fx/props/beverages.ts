@@ -239,8 +239,21 @@ function garnish(o: THREE.Group, v: Vessel, b: Poured): void {
   }
 }
 
+export const PALM_GAP = 0.012;
+
+export function vesselOrigin(v: Vessel): [number, number, number] {
+  const d = VESSEL[v];
+  if (d.handle) return [-((d.rim + d.base) / 2 + d.handle * 1.6 + 0.022), d.h * 0.55, 0];
+  const r = d.straw ? d.base : (d.rim + d.base) / 2;
+  return [0, d.grip, -(r + PALM_GAP)];
+}
+
 export function vesselProp(v: Vessel, b: Poured | null, level: number, name: string): THREE.Group {
-  const o = g(name);
+  const outer = g(name);
+  const o = new THREE.Group();
+  const at = vesselOrigin(v);
+  o.position.set(-at[0], -at[1], -at[2]);
+  outer.add(o);
   const d = VESSEL[v];
   body(o, v, b, !d.straw);
   if (b && level > 0.01) {
@@ -250,7 +263,7 @@ export function vesselProp(v: Vessel, b: Poured | null, level: number, name: str
   }
   if (b && level >= 0.999) garnish(o, v, b);
   if (d.straw && (level >= 0.999 || !b)) straw(o, d, true);
-  return o;
+  return outer;
 }
 
 export function levelKind(id: string, step: number): string {
