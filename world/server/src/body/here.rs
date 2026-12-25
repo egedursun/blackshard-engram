@@ -122,8 +122,13 @@ mod tests {
         assert_eq!(seen.robots.len(), 2);
         assert_eq!(seen.robots[0].doing, RobotDoing::Waiting);
         assert_eq!(seen.robots[1].doing, RobotDoing::Walking);
-        let lines = crate::here::lines(&seen, &crate::wardrobe::legacy(crate::protocol::Physique::Female), &RULES);
-        assert_eq!(lines.tr.last().unwrap(), "Odadaki robotlar: “Raporları derle”: yürüyor.");
+        let lines = crate::here::lines(
+            &seen,
+            &crate::wardrobe::legacy(crate::protocol::Physique::Female),
+            &crate::calendar::calendar_at(1_000, None),
+            &RULES,
+        );
+        assert_eq!(lines.tr.iter().rev().nth(1).unwrap(), "Odadaki robotlar: “Raporları derle”: yürüyor.");
         assert_eq!(st.seen(20_000).robots[1].doing, RobotDoing::Standing);
     }
 
@@ -132,7 +137,12 @@ mod tests {
         let seen = seen_in(&std::collections::HashMap::new(), 1, 1_000);
         assert_eq!(seen.doing, Doing::Cryo);
         assert_eq!(crate::here::region(seen.at), "yatak");
-        let lines = crate::here::lines(&seen, &crate::wardrobe::legacy(crate::protocol::Physique::Male), &RULES);
+        let lines = crate::here::lines(
+            &seen,
+            &crate::wardrobe::legacy(crate::protocol::Physique::Male),
+            &crate::calendar::calendar_at(1_000, None),
+            &RULES,
+        );
         assert_eq!(lines.tr[1], "Şu an kriyo kapsülündeyim.");
         assert_eq!(lines.en[0], "I am in the bedroom. Next to me: cryo pod.");
     }

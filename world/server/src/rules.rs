@@ -1,3 +1,4 @@
+pub mod calendar;
 pub mod wardrobe;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

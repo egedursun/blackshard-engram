@@ -421,7 +421,7 @@ impl App {
 
     pub fn here_note(&self, world: i64) -> NoteLines {
         let seen = crate::body::here::seen_in(&self.body.guard(), world, now_ms());
-        crate::here::lines(&seen, &self.look_of(world), &self.rules)
+        crate::here::lines(&seen, &self.look_of(world), &self.calendar_of(world), &self.rules)
     }
 
     pub fn life_note(&self, world: i64, job_id: &str, kind: JobKind) -> (NoteLines, crate::note::Told) {

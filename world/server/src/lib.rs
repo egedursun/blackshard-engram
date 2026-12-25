@@ -4,6 +4,7 @@ pub mod app;
 pub mod asking;
 pub mod blackshard;
 pub mod body;
+pub mod calendar;
 pub mod chat;
 pub mod cli;
 pub mod collective;

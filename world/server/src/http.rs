@@ -161,6 +161,7 @@ async fn login(
     };
     if let Some(zone) = asked.time_zone.as_deref().and_then(crate::continuity::parse_zone) {
         let _ = crate::continuity::save_time_zone(&app.db(), session.world_id, zone);
+        app.emit_calendar(session.world_id);
     }
     let answer = LoginAnswer {
         world_id: session.world_id,
@@ -363,6 +364,7 @@ async fn change_settings(
         if crate::continuity::save_time_zone(&app.db(), session.world_id, zone).is_err() {
             return failure(Code::Storage);
         }
+        app.emit_calendar(session.world_id);
     }
     if let Some(raw) = patch.speaker.as_deref() {
         if store::set_speaker(&app.db(), session.world_id, store::speaker_of(raw).as_deref()).is_err() {
@@ -727,6 +729,7 @@ fn start(app: Arc<App>, addr: SocketAddr, tls: bool) -> Router {
     crate::living::clock(Arc::clone(&app));
     crate::memory::sweep(Arc::clone(&app));
     crate::wake::clock(Arc::clone(&app));
+    crate::calendar::clock(Arc::clone(&app));
     crate::profile::watch(Arc::clone(&app));
     router(app)
 }

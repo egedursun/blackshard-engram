@@ -3,7 +3,6 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use chrono::{Local, TimeZone};
 use rmcp::model::CallToolResult;
 use serde_json::{json, Value};
 use tokio::sync::Notify;
@@ -363,8 +362,9 @@ async fn the_wake_message_tells_the_time_the_latest_summary_and_how_many_other_c
     crate::memory::add_part(&sc.w.app.db(), latest, crate::memory::PART, 1, 2, "Kişi deniz kenarında yaşamak istiyor.").unwrap();
     ask(&mut sc, "devam edelim", Some(latest)).await;
     let now = now_ms() + 3 * 60 * 60 * 1000;
-    let clock = Local.timestamp_millis_opt(now).single().unwrap().format("%A %Y-%m-%d %H:%M").to_string();
+    let today = crate::calendar::calendar_at(now, sc.w.app.zone_of(sc.world));
     for (lang, opening) in [(Lang::Tr, "Şu an "), (Lang::En, "It is ")] {
+        let clock = crate::calendar::now_words(&today, lang);
         let prompt = sc.w.app.wake_prompt(sc.world, false, lang, now);
         let w = |k| lang.pick(wake_words(k));
         assert!(prompt.starts_with(&format!("{opening}{clock}.")), "{prompt}");
