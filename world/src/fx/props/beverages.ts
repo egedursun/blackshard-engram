@@ -293,18 +293,20 @@ function streamProp(colour: string, len: number): PropBuild {
 }
 
 export const TOOL = {
-  can: { r: 0.033, h: 0.122, grip: 0.06, lip: 0.122 },
-  bottle: { r: 0.03, body: 0.15, neck: 0.06, lip: 0.24, grip: 0.08 },
-  carton: { w: 0.07, h: 0.19, grip: 0.1, lip: 0.21 },
-  pitcher: { r: 0.055, h: 0.2, grip: 0.11, lip: 0.2 },
-  jar: { r: 0.055, h: 0.18, grip: 0.1, lip: 0.18 },
+  can: { r: 0.033, h: 0.122, grip: 0.06, lip: 0.122, mouth: [0.018, 0.122, 0] as V3 },
+  bottle: { r: 0.03, body: 0.15, neck: 0.06, lip: 0.24, grip: 0.08, mouth: [0.012, 0.24, 0] as V3 },
+  carton: { w: 0.07, h: 0.19, grip: 0.1, lip: 0.195, mouth: [0.01, 0.195, 0] as V3 },
+  pitcher: { r: 0.055, h: 0.2, grip: 0.11, lip: 0.2, mouth: [0.072, 0.204, 0] as V3 },
+  jar: { r: 0.055, h: 0.18, grip: 0.1, lip: 0.18, mouth: [0.062, 0.182, 0] as V3 },
   base: { w: 0.13, h: 0.09 },
-  jug: { r: 0.036, h: 0.11, grip: 0.06, lip: 0.11 },
-  teapot: { r: 0.06, h: 0.1, grip: 0.06, lip: 0.12 },
-  icecup: { r: 0.038, h: 0.05, grip: 0.03, lip: 0.05 },
-  bowl: { r: 0.05, h: 0.045, grip: 0.025, lip: 0.045 },
+  jug: { r: 0.036, h: 0.11, grip: 0.06, lip: 0.11, mouth: [0.05, 0.11, 0] as V3 },
+  teapot: { r: 0.06, h: 0.1, grip: 0.06, lip: 0.083, mouth: [0.109, 0.083, 0] as V3 },
+  icecup: { r: 0.038, h: 0.05, grip: 0.03, lip: 0.05, mouth: [0.038, 0.05, 0] as V3 },
+  bowl: { r: 0.05, h: 0.045, grip: 0.025, lip: 0.045, mouth: [0.05, 0.045, 0] as V3 },
   whisk: { len: 0.14, grip: 0.1 },
 };
+
+type V3 = [number, number, number];
 
 function bottleOf(b: Poured, open: boolean): THREE.Group {
   const o = g(`bev.bottle.${b.id}${open ? ".open" : ""}`);
@@ -327,18 +329,19 @@ function canOf(b: Poured, open: boolean): THREE.Group {
   put(o, G.cyl(K.r, K.r, K.h - 0.02, 20), mat(b.colour, { rough: 0.35, metal: 0.45 }), [0, K.h / 2, 0]);
   put(o, G.cyl(K.r + 0.0004, K.r + 0.0004, K.h * 0.2, 20, true), mat(T.label, { rough: 0.5 }), [0, K.h * 0.45, 0]);
   put(o, G.cyl(K.r * 0.84, K.r, 0.01, 20), rim, [0, K.h - 0.005, 0]);
-  put(o, G.box(0.012, 0.002, 0.02), rim, [0, K.h + 0.001, open ? 0.004 : -0.006], { rot: [open ? -1.1 : 0, 0, 0], name: "prop.tab" });
-  if (open) put(o, G.box(0.01, 0.0015, 0.014), mat(T.pearl, { rough: 0.4 }), [0, K.h + 0.0002, -0.012]);
+  put(o, G.box(0.02, 0.002, 0.012), rim, [open ? -0.004 : 0.006, K.h + 0.001, 0], { rot: [0, 0, open ? 1.1 : 0], name: "prop.tab" });
+  if (open) put(o, G.box(0.014, 0.0015, 0.01), mat(T.pearl, { rough: 0.4 }), [TOOL.can.mouth[0], K.h + 0.0002, 0]);
   return o;
 }
 
-function cartonOf(b: Poured): THREE.Group {
-  const o = g(`bev.carton.${b.id}`);
+function cartonOf(b: Poured, open: boolean): THREE.Group {
+  const o = g(`bev.carton.${b.id}${open ? ".open" : ""}`);
   const K = TOOL.carton;
   put(o, G.box(K.w, K.h * 0.82, K.w), mat(T.carton, { rough: 0.7 }), [0, K.h * 0.41, 0]);
   put(o, G.box(K.w + 0.001, K.h * 0.34, K.w + 0.001), mat(b.colour, { rough: 0.6 }), [0, K.h * 0.38, 0]);
-  put(o, G.cone(K.w * 0.7, K.h * 0.16, 4), mat(T.carton, { rough: 0.7 }), [0, K.h * 0.9, 0], { rot: [0, Math.PI / 4, 0] });
-  put(o, G.cyl(0.01, 0.01, 0.018, 12), mat(T.cap[2], { rough: 0.4 }), [0, K.h * 0.95, K.w * 0.2]);
+  put(o, G.cone(K.w * 0.7, K.h * 0.14, 4), mat(T.carton, { rough: 0.7 }), [0, K.h * 0.89, 0], { rot: [0, Math.PI / 4, 0] });
+  put(o, G.cyl(0.011, 0.011, 0.008, 12), mat(T.carton, { rough: 0.6 }), [TOOL.carton.mouth[0], K.lip - 0.004, 0]);
+  if (!open) put(o, G.cyl(0.012, 0.012, 0.012, 12), mat(T.cap[2], { rough: 0.4 }), [TOOL.carton.mouth[0], K.lip + 0.006, 0], { name: "prop.cap" });
   return o;
 }
 
@@ -350,17 +353,19 @@ function pitcherOf(b: Poured): THREE.Group {
   put(o, G.cyl(K.r, K.r, 0.006, 22), glass, [0, 0.003, 0]);
   put(o, G.cyl(K.r * 0.86, K.r * 0.94, K.h * 0.66, 22), mat(b.colour, { rough: 0.2, opacity: 0.88 }), [0, K.h * 0.34, 0], { name: "prop.fill" });
   put(o, G.torus(0.035, 0.007, 12, Math.PI), glass, [-K.r - 0.012, K.h * 0.55, 0], { rot: [0, 0, Math.PI / 2] });
+  put(o, G.cone(0.016, 0.03, 10), glass, [K.r + 0.006, K.h - 0.002, 0], { rot: [0, 0, -Math.PI / 2 + 0.35] });
   if (b.ice) ice(o, "milk", 0.6);
   return o;
 }
 
 function jarOf(b: Poured | null, on: boolean): THREE.Group {
-  const o = g(b ? `bev.jar.${b.id}` : "bev.jar");
+  const o = g(b ? `bev.jar.${b.id}${on ? ".on" : ""}` : "bev.jar");
   const K = TOOL.jar;
   const glass = mat(T.jar, { rough: 0.1, opacity: 0.5, side: THREE.DoubleSide });
   put(o, G.cyl(K.r, K.r * 0.7, K.h, 20, true), glass, [0, K.h / 2, 0]);
-  put(o, G.cyl(K.r * 1.02, K.r * 1.02, 0.02, 20), mat(T.blender, { rough: 0.4 }), [0, K.h + 0.01, 0]);
-  put(o, G.rbox(0.022, 0.1, 0.03, 0.006), mat(T.blender, { rough: 0.4 }), [K.r + 0.012, K.h * 0.55, 0]);
+  if (on || !b) put(o, G.cyl(K.r * 1.02, K.r * 1.02, 0.02, 20), mat(T.blender, { rough: 0.4 }), [0, K.h + 0.01, 0], { name: "prop.cap" });
+  put(o, G.rbox(0.022, 0.1, 0.03, 0.006), mat(T.blender, { rough: 0.4 }), [-K.r - 0.012, K.h * 0.55, 0]);
+  put(o, G.cone(0.012, 0.022, 10), glass, [K.r + 0.004, K.h - 0.002, 0], { rot: [0, 0, -Math.PI / 2 + 0.35] });
   if (b) put(o, G.cyl(K.r * 0.92, K.r * 0.68, K.h * 0.55, 20), mat(b.colour, { rough: 0.5, opacity: 0.95 }), [0, K.h * 0.28, 0], { name: "prop.fill" });
   if (on) put(o, G.cyl(K.r * 0.72, K.r * 0.66, 0.012, 16), mat(T.blender, { rough: 0.4 }), [0, -0.006, 0]);
   return o;
@@ -435,13 +440,6 @@ function whisk(): THREE.Group {
   return o;
 }
 
-function coldBrew(): THREE.Group {
-  const b = BEVERAGES.find((x) => x.id === "cold_brew")!;
-  const o = bottleOf(b, true);
-  o.name = "prop.bev.coldbrew";
-  return o;
-}
-
 const STREAM_TONES = [...new Set([...BEVERAGES.map((b) => b.colour), T.milk, T.shot, T.hotWater, T.tea].map((c) => c.replace("#", "")))];
 
 function wineGlass(id: string): THREE.Group {
@@ -464,7 +462,8 @@ export const PROPS: Record<string, PropBuild> = {
     [`bev.bottle.${b.id}.open`, () => bottleOf(b, true)],
     [`bev.can.${b.id}`, () => canOf(b, false)],
     [`bev.can.${b.id}.open`, () => canOf(b, true)],
-    [`bev.carton.${b.id}`, () => cartonOf(b)],
+    [`bev.carton.${b.id}`, () => cartonOf(b, false)],
+    [`bev.carton.${b.id}.open`, () => cartonOf(b, true)],
     [`bev.pitcher.${b.id}`, () => pitcherOf(b)],
     [`bev.jar.${b.id}`, () => jarOf(b, false)],
     [`bev.jar.${b.id}.on`, () => jarOf(b, true)],
@@ -479,5 +478,4 @@ export const PROPS: Record<string, PropBuild> = {
   "bev.ice": iceDrop,
   "bev.matcha.bowl": bowl,
   "bev.whisk": whisk,
-  "bev.coldbrew": coldBrew,
 };

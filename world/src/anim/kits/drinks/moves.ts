@@ -9,13 +9,17 @@ import { spotOf, wave } from "../kit";
 import { clamp01, fadeHeld, reachTo, seg, smooth, stand } from "../private/util";
 import { show } from "../salon/common";
 import { SYNTH_MOVES } from "../salon/synth";
+import { spot } from "../../spots";
+import { flowOf, heldSpout, pourStream } from "../../../fx/pour";
+import { DRINK_TONES, surfaceY, TOOL, VESSEL } from "../../../fx/props/beverages";
+import type { Tool } from "./plan";
 import type { Allow, Ctx, FxState, Info, Live, MoveDef, Phase, Spot } from "../types";
 import { handOn, lipsOf, Plan, planFrame, propsAt, vesselGrip, vesselIn, type DBeat } from "./plan";
-import { chestAt, ritualOf } from "./rituals";
+import { chestAt, RITUAL, ritualOf } from "./rituals";
 import { stationOf, type Station } from "./station";
 
 export const SIP = {
-  marks: [0, 0.9, 1.7, 2.3, 3.3, 4.0, 4.8],
+  marks: [0, 0.7, 1.3, 1.8, 2.8, 3.4, 4.0],
   raised: { right: 0.05, fwd: 0.3, up: 1.34 },
   tilt: 0.1,
   elbow: [-0.45, -1, 0.35] as Vec3,
@@ -48,7 +52,7 @@ export function prepSeconds(b: Poured): number {
 
 const plans = new Map<string, DBeat[]>();
 
-function planOf(s: Spot, b: Poured): DBeat[] {
+export function planOf(s: Spot, b: Poured): DBeat[] {
   const key = `${s.id}:${b.id}`;
   const hit = plans.get(key);
   if (hit) return hit;
@@ -226,5 +230,48 @@ export function brewFx(live: Live) {
       m.scale.setScalar(0.6 + k * 1.4);
       fadeObj(m, (1 - k) * 0.7);
     });
+  };
+}
+
+const POURING: [RegExp, Tool][] = [
+  [/^bev\.bottle\./, "bottle"],
+  [/^bev\.can\./, "can"],
+  [/^bev\.carton\./, "carton"],
+  [/^bev\.pitcher\./, "pitcher"],
+  [/^bev\.jar\./, "jar"],
+  [/^bev\.jug/, "jug"],
+  [/^bev\.teapot$/, "teapot"],
+  [/^bev\.matcha\.bowl$/, "bowl"],
+];
+
+export const POUR_FLOW = [0.75, 0.95];
+
+function liquidOf(kind: string, b: Poured): string {
+  if (kind === "bev.jug") return DRINK_TONES.milk;
+  if (kind === "bev.matcha.bowl") return DRINK_TONES.matcha;
+  return b.colour;
+}
+
+export function pourFx(live: Live) {
+  const stream = pourStream(live, "fx.drink.pour", DRINK_TONES.milk);
+  const tint = (stream.mesh.material as THREE.MeshStandardMaterial).color;
+  return (st: FxState) => {
+    const b = beverageOfMove(st.move);
+    const h = b && st.phase === "enter" ? st.actor?.held.find((x) => x.hand === "R" && x.opacity > 0.5 && POURING.some(([r]) => r.test(x.kind))) : undefined;
+    const tool = h ? POURING.find(([r]) => r.test(h.kind))![1] : null;
+    if (!b || !h || !tool) {
+      stream.set(null, 0, 0);
+      return;
+    }
+    const sp = heldSpout(st.actor, h.kind, (TOOL[tool] as { mouth: Vec3 }).mouth);
+    if (!sp) {
+      stream.set(null, 0, 0);
+      return;
+    }
+    const full = RITUAL.tilt[tool];
+    const glass = propsAt(planOf(spot(live.id), b), st.t).list.find((p) => p.kind === `bev.${b.id}`);
+    const toY = glass ? glass.at[1] + surfaceY(b.vessel, (glass.fill ?? 1) * VESSEL[b.vessel].fill) : sp.at.y;
+    tint.set(liquidOf(h.kind, b));
+    stream.set(sp.at, toY, flowOf(sp.tilt, full * POUR_FLOW[0], full * POUR_FLOW[1]));
   };
 }

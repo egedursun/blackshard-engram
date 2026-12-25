@@ -1,4 +1,4 @@
-import { brewFx, BREW_MOVES, DRINK_MOVES } from "./drinks/moves";
+import { brewFx, BREW_MOVES, DRINK_MOVES, pourFx } from "./drinks/moves";
 import { fridgeFx, snack } from "./salon/fridge";
 import { coffee, coffeeFx, drink, synthFx } from "./salon/kitchen";
 import { music, musicFx, plants, plantsFx, puzzle, puzzleFx, stargaze, stargazeFx } from "./salon/living";
@@ -15,19 +15,23 @@ function synthAll(live: Live) {
   const a = synthFx(live);
   const b = eatFx(live);
   const c = synthDispenseFx(live);
+  const d = pourFx(live);
   return (st: FxState) => {
     a(st);
     b(st);
     c(st);
+    d(st);
   };
 }
 
 function coffeeAll(live: Live) {
   const a = coffeeFx(live);
   const b = brewFx(live);
+  const c = pourFx(live);
   return (st: FxState) => {
     a(st);
     b(st);
+    c(st);
   };
 }
 

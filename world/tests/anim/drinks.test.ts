@@ -72,7 +72,8 @@ describe("each beverage is made by its own motion and ends in its vessel in the 
   it("opens a can, twists a bottle, pours, runs the blender, shakes, pushes a straw, drops the ice and fills under the tap", () => {
     expect(tags(by("water")).has("tap")).toBe(true);
     for (const id of ["cola", "tonic", "orange_soda"]) expect(tags(by(id)).has("open") && tags(by(id)).has("pour"), id).toBe(true);
-    for (const id of ["orange_juice", "ayran", "mineral_water"]) expect(tags(by(id)).has("twist") && tags(by(id)).has("pour"), id).toBe(true);
+    for (const id of ["orange_juice", "ayran", "mineral_water", "milk", "tomato_juice"]) expect(tags(by(id)).has("twist") && tags(by(id)).has("recap") && tags(by(id)).has("pour"), id).toBe(true);
+    expect(tags(by("cola")).has("recap")).toBe(false);
     for (const id of ["smoothie", "milkshake", "lassi", "green_juice"]) expect(tags(by(id)).has("blend") && kinds(by(id)).has("bev.blender.base"), id).toBe(true);
     expect(tags(by("protein_shake")).has("shake")).toBe(true);
     expect(tags(by("coconut_water")).has("straw")).toBe(true);
@@ -115,11 +116,11 @@ describe("each beverage is made by its own motion and ends in its vessel in the 
     expect(BREW_MOVES).toHaveLength(HOT.length);
   });
 
-  it("fills the glass gradually while the stream runs and keeps the stream on the glass", () => {
-    const b = by("orange_juice");
+  it("fills the glass gradually while the tap stream runs and stops the stream after", () => {
+    const b = by("water");
     const beats = shapeBeats(b);
     const { at } = timeline(beats);
-    const i = beats.findIndex((x) => x.tag === "pour" && x.dur > 0.5);
+    const i = beats.findIndex((x) => x.tag === "tap" && x.dur > 0.5);
     const early = propsAt(beats, at[i] + beats[i].dur * 0.2).list.find((p) => p.kind === `bev.${b.id}`)!;
     const late = propsAt(beats, at[i] + beats[i].dur * 0.8).list.find((p) => p.kind === `bev.${b.id}`)!;
     expect(early.fill!).toBeLessThan(late.fill!);
