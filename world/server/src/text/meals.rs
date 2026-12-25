@@ -52,10 +52,16 @@ mod tests {
     #[test]
     fn a_meal_is_told_in_the_first_person_with_the_dish_and_the_dining_table() {
         let done = note_lines(&since(vec![told("done", false, "ramen"), told("done", true, "english_breakfast")]), &RULES);
-        assert_eq!(done.tr, ["Yemek masasında ramen yedim.", "Dayanamadım, gidip yemek masasında İngiliz kahvaltısı yedim."]);
+        assert_eq!(
+            done.tr,
+            ["Yemek masasında ramen yedim.", "Dayanamadım, gidip yemek masasında İngiliz kahvaltısı yedim."]
+        );
         assert_eq!(
             done.en,
-            ["I had ramen at the dining table.", "I couldn't hold out, so I had a full English breakfast at the dining table."]
+            [
+                "I had ramen at the dining table.",
+                "I couldn't hold out, so I had a full English breakfast at the dining table."
+            ]
         );
         let cut = note_lines(&since(vec![told("cut", false, "hamburger"), told("cancelled", false, "pizza")]), &RULES);
         assert_eq!(cut.tr, ["Hamburger yemek yarıda kaldı.", "Sıradaki pizza yemek iptal oldu."]);
@@ -72,10 +78,22 @@ mod tests {
             &RULES,
         );
         assert_eq!(job.tr, ["Bu iş gelince yemek yarıda kaldı.", "Yarım kalan: sushi yemek (evren kapandı)."]);
-        let mash = note_lines(&NoteFacts { interrupted: Some(told("cut", false, "mashed_potatoes")), ..NoteFacts::default() }, &RULES);
+        let mash = note_lines(
+            &NoteFacts {
+                interrupted: Some(told("cut", false, "mashed_potatoes")),
+                ..NoteFacts::default()
+            },
+            &RULES,
+        );
         assert_eq!(mash.tr, ["Bu iş gelince patates püresi yemek yarıda kaldı."]);
         assert_eq!(mash.en, ["This job cut my mashed potatoes short."]);
-        let plain = note_lines(&since(vec![Told { variant: None, ..told("done", false, "ramen") }]), &RULES);
+        let plain = note_lines(
+            &since(vec![Told {
+                variant: None,
+                ..told("done", false, "ramen")
+            }]),
+            &RULES,
+        );
         assert_eq!(plain.tr, ["Yemek yedim."]);
     }
 

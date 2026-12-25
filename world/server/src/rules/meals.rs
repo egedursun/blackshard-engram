@@ -139,7 +139,13 @@ pub const MEALS: [Meal; 124] = [
     meal("mashed_potatoes", ("patates püresi", "mashed potatoes", "mashed potatoes"), M, Plate, KnifeFork),
     meal("baked_potato", ("fırın patates", "baked potato", "a baked potato"), M, Plate, KnifeFork),
     meal("fries", ("patates kızartması", "fries", "fries"), M, Basket, Hands),
-    meal("grilled_vegetables", ("ızgara sebze", "grilled vegetables", "grilled vegetables"), M, Plate, KnifeFork),
+    meal(
+        "grilled_vegetables",
+        ("ızgara sebze", "grilled vegetables", "grilled vegetables"),
+        M,
+        Plate,
+        KnifeFork,
+    ),
     meal("omelette", ("omlet", "omelette", "an omelette"), B, Plate, KnifeFork),
     meal("fried_eggs", ("sahanda yumurta", "fried eggs", "fried eggs"), B, Pot, KnifeFork),
     meal("eggs_benedict", ("eggs benedict", "eggs Benedict", "eggs Benedict"), B, Plate, KnifeFork),
@@ -150,7 +156,13 @@ pub const MEALS: [Meal; 124] = [
     meal("croissant", ("kruvasan", "croissant", "a croissant"), B, Plate, Hands),
     meal("bagel", ("bagel", "bagel", "a bagel"), B, Board, Hands),
     meal("oatmeal", ("yulaf", "oatmeal", "oatmeal"), B, Bowl, Spoon),
-    meal("granola_yogurt", ("granola ve yoğurt", "granola and yogurt", "granola and yogurt"), B, Bowl, Spoon),
+    meal(
+        "granola_yogurt",
+        ("granola ve yoğurt", "granola and yogurt", "granola and yogurt"),
+        B,
+        Bowl,
+        Spoon,
+    ),
     meal("fruit_plate", ("meyve tabağı", "fruit plate", "a fruit plate"), B, Plate, KnifeFork),
     meal("cheese_plate", ("peynir tabağı", "cheese plate", "a cheese plate"), B, Board, Hands),
     meal("hummus_pita", ("humus ve pide", "hummus and pita", "hummus and pita"), M, Plate, Hands),
@@ -169,7 +181,13 @@ pub const MEALS: [Meal; 124] = [
     meal("naan", ("naan", "naan", "naan"), M, Basket, Hands),
     meal("peking_duck", ("Pekin ördeği", "Peking duck", "Peking duck"), M, Plate, Chopsticks),
     meal("mapo_tofu", ("mapo tofu", "mapo tofu", "mapo tofu"), M, Bowl, Spoon),
-    meal("sweet_sour_chicken", ("tatlı ekşi tavuk", "sweet and sour chicken", "sweet and sour chicken"), M, Plate, Chopsticks),
+    meal(
+        "sweet_sour_chicken",
+        ("tatlı ekşi tavuk", "sweet and sour chicken", "sweet and sour chicken"),
+        M,
+        Plate,
+        Chopsticks,
+    ),
     meal("hot_pot", ("hot pot", "hot pot", "hot pot"), M, Pot, Chopsticks),
     meal("bao", ("bao", "bao buns", "bao buns"), M, Basket, Hands),
     meal("congee", ("pirinç lapası", "congee", "congee"), B, Bowl, Spoon),
@@ -208,12 +226,30 @@ pub const MEALS: [Meal; 124] = [
     meal("tapas", ("tapas", "tapas", "tapas"), M, Board, Hands),
     meal("fondue", ("fondü", "fondue", "fondue"), M, Pot, KnifeFork),
     meal("roast", ("fırın rosto", "roast", "a roast"), M, Plate, KnifeFork),
-    meal("sausage_potatoes", ("sosis ve patates", "sausages and potatoes", "sausages and potatoes"), M, Plate, KnifeFork),
-    meal("english_breakfast", ("İngiliz kahvaltısı", "full English breakfast", "a full English breakfast"), B, Plate, KnifeFork),
+    meal(
+        "sausage_potatoes",
+        ("sosis ve patates", "sausages and potatoes", "sausages and potatoes"),
+        M,
+        Plate,
+        KnifeFork,
+    ),
+    meal(
+        "english_breakfast",
+        ("İngiliz kahvaltısı", "full English breakfast", "a full English breakfast"),
+        B,
+        Plate,
+        KnifeFork,
+    ),
     meal("lentil_stew", ("mercimek yemeği", "lentil stew", "lentil stew"), M, Bowl, Spoon),
     meal("bean_stew", ("fasulye yemeği", "bean stew", "bean stew"), M, Bowl, Spoon),
     meal("stuffed_peppers", ("biber dolması", "stuffed peppers", "stuffed peppers"), M, Plate, KnifeFork),
-    meal("vegetable_tofu", ("sebzeli tofu", "tofu with vegetables", "tofu with vegetables"), M, Bowl, Chopsticks),
+    meal(
+        "vegetable_tofu",
+        ("sebzeli tofu", "tofu with vegetables", "tofu with vegetables"),
+        M,
+        Bowl,
+        Chopsticks,
+    ),
     meal("tuna_salad", ("ton balıklı salata", "tuna salad", "a tuna salad"), M, Bowl, KnifeFork),
 ];
 
@@ -264,7 +300,10 @@ fn inside(hour: u32, (from, to): (u32, u32)) -> bool {
 }
 
 pub fn course_at(hour: u32) -> Course {
-    WINDOWS.iter().find(|(from, to, _)| inside(hour, (*from, *to))).map_or(Course::Main, |(_, _, c)| *c)
+    WINDOWS
+        .iter()
+        .find(|(from, to, _)| inside(hour, (*from, *to)))
+        .map_or(Course::Main, |(_, _, c)| *c)
 }
 
 pub fn fits(id: &str, hour: u32) -> bool {
@@ -393,7 +432,10 @@ mod tests {
         assert_eq!((kind.name, variant), ("eat", Some("ramen")));
         assert!(crate::choices::accepted("eat").contains(&"ice_cream"));
         assert_eq!(crate::choices::accepted("eat").len(), MEALS.len());
-        assert_eq!(crate::choices::routed_ask("eat", &json!({ "type": "eat", "meal": "dondurma" })).err(), Some(crate::text::Code::LiveBadInput));
+        assert_eq!(
+            crate::choices::routed_ask("eat", &json!({ "type": "eat", "meal": "dondurma" })).err(),
+            Some(crate::text::Code::LiveBadInput)
+        );
     }
 
     #[test]

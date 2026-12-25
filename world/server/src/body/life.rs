@@ -3615,7 +3615,14 @@ mod tests {
     #[test]
     fn an_eat_without_a_meal_gets_a_dish_for_the_local_hour_and_every_dish_fills_hunger_like_a_plain_meal() {
         use crate::rules::meals::{meal_of, Course};
-        for (hour, want) in [(6, Course::Breakfast), (10, Course::Breakfast), (12, Course::Main), (19, Course::Main), (23, Course::Main), (3, Course::Main)] {
+        for (hour, want) in [
+            (6, Course::Breakfast),
+            (10, Course::Breakfast),
+            (12, Course::Main),
+            (19, Course::Main),
+            (23, Course::Main),
+            (3, Course::Main),
+        ] {
             for _ in 0..4 {
                 let (picked, events, hunger) = meal_run(hour, None);
                 let m = meal_of(picked.expect("a dish")).unwrap();

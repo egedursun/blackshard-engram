@@ -53,9 +53,9 @@ impl Stage {
             let goal = act.filter(|a| matches!(a.phase, Phase::Walking { .. })).and(act_item);
             (Doing::Walking { to: Some(to) }, goal)
         } else if let Some(a) = act.filter(|a| matches!(a.phase, Phase::Running { .. })) {
-            let food = a
-                .variant
-                .filter(|v| crate::choices::moves(a.kind.name, v) && (crate::rules::snacks::snack_of(v).is_some() || crate::rules::meals::meal_of(v).is_some()));
+            let food = a.variant.filter(|v| {
+                crate::choices::moves(a.kind.name, v) && (crate::rules::snacks::snack_of(v).is_some() || crate::rules::meals::meal_of(v).is_some())
+            });
             let sip = a.variant.filter(|v| crate::text::here::doing_named(a.kind.name, v).is_some());
             let doing = match (food, sip) {
                 (Some(f), _) => Doing::Eating(f),
