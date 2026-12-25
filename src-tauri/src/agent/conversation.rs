@@ -33,7 +33,7 @@ pub fn tools() -> Vec<Tool> {
     vec![
         Tool::new(
             ASK,
-            "Asks the person you are talking with one to five questions, each with two to five fixed choices, and waits for their answers. Use it only when an answer is one of a few clear options, such as choosing between alternatives you can name, picking a day or time, or telling you which one they meant; not in ordinary conversation or for open questions. The person can always write their own answer instead: an \"other\" choice is added for them, so don't add one. For a single-choice question you can give an option a preview (Markdown) to show next to it, such as a draft or a layout to compare.",
+            "Asks the person you are talking with one to five questions, each with two to five fixed choices, and waits for their answers. An \"other\" choice is added to every question automatically, so the person can always write their own answer instead. On a single-choice question an option can carry a preview (Markdown) that is shown next to it, such as a draft or a layout to compare.",
             schema(json!({ "type": "object", "properties": {
                 "questions": { "type": "array", "minItems": 1, "maxItems": MAX_QUESTIONS, "items": { "type": "object", "properties": {
                     "question": { "type": "string", "description": "The question, as you would ask it." },
@@ -51,7 +51,7 @@ pub fn tools() -> Vec<Tool> {
         .with_annotations(annotations()),
         Tool::new(
             SILENT,
-            "Doesn't answer the last message at all: no reply is sent, as when a person chooses to say nothing. Whether and when to do this is yours to decide as yourself, the way you would really respond to this person and this message. It also ends a moment you set aside to reach out when there is nothing you want to say. After calling it, write nothing more this turn.",
+            "Sends no reply to the last message, as when someone says nothing. In a wake you set aside to reach out, it ends the wake without sending anything. In a conversation in the app and in a wake, nothing you write in this turn reaches them.",
             schema(json!({ "type": "object", "properties": {
                 "reason": { "type": "string", "description": "In one sentence, why you say nothing. A private note for the person who set you up; nobody you are talking to receives it." }
             }, "required": ["reason"] })),
@@ -60,7 +60,7 @@ pub fn tools() -> Vec<Tool> {
         .with_annotations(annotations()),
         Tool::new(
             REACH,
-            "Sends a message to the person on your own: in a moment you set aside to think of them, or whenever something you are doing (a task, a trigger, a watch, a helper's work) is worth telling them about right away. The text is delivered exactly as you write it, as your message, in your conversation with that person, and they get a notification. In a conversation you are already having with them, just answer instead.",
+            "Sends a message to the person on your own, in a wake you set aside to think of them or while you work on a task, a trigger, a watch or a helper's job. The text is delivered exactly as you write it, as your message, in your conversation with that person, and they get a notification. In a conversation you are already having with them, your reply there reaches them too.",
             schema(json!({ "type": "object", "properties": {
                 "message": { "type": "string", "description": "The message, exactly as they will read it." }
             }, "required": ["message"] })),
@@ -85,7 +85,7 @@ pub fn tools() -> Vec<Tool> {
         .with_annotations(annotations()),
         Tool::new(
             PROACTIVE,
-            "Changes whether and how often you write to the person on your own, when they ask for it: more or less often, not at certain hours, or only when they write first. Fields you leave out stay as they are.",
+            "Changes whether and how often you write to the person on your own: more or less often, not at certain hours, or only when they write first. Fields you leave out stay as they are.",
             schema(json!({ "type": "object", "properties": {
                 "enabled": { "type": "boolean", "description": "false: write only when they write to you." },
                 "every": { "type": "integer", "minimum": 1, "maximum": crate::agent::proactive::MAX_EVERY, "description": "How many units pass between the times you think it over; with unit, for example 3 and hour for every 3 hours." },
@@ -143,7 +143,7 @@ fn item_of(raw: &Value) -> Result<Item, String> {
         options.push(Choice { label, description, preview });
     }
     if options.len() < 2 || options.len() > MAX_OPTIONS {
-        return Err(format!("Each question needs 2 to {MAX_OPTIONS} distinct choices; for an open question, ask in your own words instead."));
+        return Err(format!("Each question needs 2 to {MAX_OPTIONS} distinct choices."));
     }
     let header = Some(flat(raw.get("header"))).filter(|h| !h.is_empty());
     Ok(Item { question, header, options, multi_select })
@@ -164,14 +164,14 @@ fn question_of(session: &str, args: &Value) -> Result<Question, String> {
 
 pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str, args: &Value) -> CallToolResult {
     match name {
-        SILENT => CallToolResult::success(vec![Content::text("You stay silent: no reply is sent. End your turn now without writing anything.")]),
+        SILENT => CallToolResult::success(vec![Content::text("No reply is sent. In a conversation in the app and in a wake, nothing you write in this turn reaches them.")]),
         REACH => {
             let message = args.get("message").and_then(Value::as_str).unwrap_or("").trim();
             if message.is_empty() {
                 return fail("message is required.");
             }
             if matches!(ctx.caller, Caller::Agent(_, lane) if lane == REACH_LANE) {
-                return CallToolResult::success(vec![Content::text("Sent. End your turn now without writing anything else.")]);
+                return CallToolResult::success(vec![Content::text("It goes to them as your message. A wake sends only its last reach_out message; nothing else you write in it reaches them.")]);
             }
             let Some(app) = ctx.app else { return fail("Messages can only be sent from the app.") };
             if let Some(session) = ctx.caller.session() {
@@ -187,9 +187,9 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
             match crate::agent::proactive::reach(app, ctx.data, person.as_deref(), bound.as_deref(), message).await {
                 Ok(conversation) => {
                     let note = if matches!(ctx.caller, Caller::Api(_) | Caller::Mcp(_)) {
-                        "Delivered to them in BlackShard as your message, with a notification. Your reply here is still read: answer what was asked and say in a few words that you sent it."
+                        "Delivered to them in BlackShard as your message, with a notification. Your reply here goes back to whoever called you, separately from that message."
                     } else {
-                        "Delivered to them as your message, with a notification. Don't repeat it in your reply."
+                        "Delivered to them as your message, with a notification. Your reply here is a separate message."
                     };
                     CallToolResult::success(vec![Content::text(json!({ "sent": true, "conversation": conversation, "note": note }).to_string())])
                 }
@@ -225,7 +225,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
             if let Some(raw) = args.get("unit").and_then(Value::as_str) {
                 match crate::agent::proactive::Unit::parse(raw) {
                     Some(unit) => settings.unit = unit,
-                    None => return fail("unit must be one of minute, hour, day, week, month."),
+                    None => return fail("unit is one of minute, hour, day, week, month."),
                 }
             }
             if let Some(h) = args.get("quiet_from").and_then(Value::as_u64) {
@@ -241,7 +241,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
                     }
                     CallToolResult::success(vec![Content::text(json!({ "enabled": saved.settings.enabled, "every": saved.settings.every, "unit": saved.settings.unit.key(), "quiet_hours": format!("{:02}:00-{:02}:00", saved.settings.quiet_from, saved.settings.quiet_to) }).to_string())])
                 }
-                Err(e) => fail(format!("{e} every must be 1-{}; hours 0-23.", crate::agent::proactive::MAX_EVERY)),
+                Err(e) => fail(format!("{e} every is 1-{}; hours are 0-23.", crate::agent::proactive::MAX_EVERY)),
             }
         }
         ASK => {
@@ -250,7 +250,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
                 Caller::Api(cell) if cell.asks() => cell.work(),
                 _ => None,
             };
-            let (Some(app), Some(session)) = (ctx.app, session) else { return fail("You can only ask with choices in a conversation in the app; ask in your own words.") };
+            let (Some(app), Some(session)) = (ctx.app, session) else { return fail("Questions with choices work only in a conversation in the app.") };
             let question = match question_of(&session, args) {
                 Ok(q) => q,
                 Err(e) => return fail(e),
