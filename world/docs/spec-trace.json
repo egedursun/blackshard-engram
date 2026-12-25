@@ -14615,7 +14615,7 @@
    "id": "R16.2-43",
    "section": "16.2",
    "quote": "Evin en uzak iki noktası arası 30 saniyedir",
-   "text": "The walk between the two farthest points of the house is 30 s.",
+   "text": "The walk between the two farthest points of the house is 30 s. The owner approved the east wing on 2026-12-25, which grows the house from 46.06 m to 53.72 m wide, so the expected walk is 30 s plus the stride time of the added width (about 34.3 s), with the same 10% tolerance. The farthest points are the item stands and the centre of every room that has no item yet.",
    "impl": [
     {
      "at": "layout/ev-yerlesimi.json:974",
@@ -14623,7 +14623,7 @@
     }
    ],
    "rust": [
-    "server/src/tests/gates_body.rs::the_farthest_two_points_of_the_house_are_about_thirty_seconds_apart"
+    "server/src/tests/gates_body.rs::the_farthest_two_points_of_the_house_are_thirty_seconds_plus_the_walk_across_the_east_wing"
    ],
    "vitest": [],
    "status": "OK"
