@@ -12712,7 +12712,7 @@
      "has": "sample("
     },
     {
-     "at": "src/live/bus.ts:96",
+     "at": "src/live/bus.ts:109",
      "has": "receive("
     }
    ],
@@ -17061,7 +17061,7 @@
      "has": "sample("
     },
     {
-     "at": "src/live/bus.ts:96",
+     "at": "src/live/bus.ts:109",
      "has": "receive("
     }
    ],
