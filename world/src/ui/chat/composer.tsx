@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { AlertTriangle, ArrowUp, Check, ListPlus, Loader2, Mic, Paperclip, Square, X, Zap } from "lucide-react";
 
 import { cn } from "../utils";
@@ -11,11 +11,34 @@ const iconButton =
   "grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl text-muted-foreground outline-none transition-[color,background-color,scale] duration-150 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
 
 export const MAX_HEIGHT = 240;
+export const NARROW_REM = 26;
+
+export function placeholderOf(labels: Pick<ComposerLabels, "placeholder" | "placeholderNarrow">, running: boolean, narrow: boolean): string {
+  return running && narrow && labels.placeholderNarrow ? labels.placeholderNarrow : labels.placeholder;
+}
+
+function useNarrow(box: RefObject<HTMLElement | null>): boolean {
+  const [narrow, setNarrow] = useState(false);
+  useLayoutEffect(() => {
+    const el = box.current;
+    const Observer = el?.ownerDocument.defaultView?.ResizeObserver;
+    if (!el || !Observer) return;
+    const rem = () => parseFloat(getComputedStyle(el.ownerDocument.documentElement).fontSize) || 16;
+    const observer = new Observer((entries) => {
+      const width = entries[entries.length - 1]?.contentRect.width ?? 0;
+      setNarrow(width > 0 && width < NARROW_REM * rem());
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [box]);
+  return narrow;
+}
 
 export type ComposerFile = { key: number | string; name: string; note: string; ready: boolean; preview?: string | null; mime?: string; failed?: boolean };
 
 export type ComposerLabels = {
   placeholder: string;
+  placeholderNarrow?: string;
   label?: string;
   attach: string;
   send: string;
@@ -154,6 +177,8 @@ export function Composer({
   const hintId = useId();
   const area = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLFormElement>(null);
+  const narrow = useNarrow(box);
 
   useLayoutEffect(() => {
     const el = area.current;
@@ -173,7 +198,9 @@ export function Composer({
   return (
     <div className="space-y-2">
       <form
+        ref={box}
         data-composer
+        data-narrow={narrow || undefined}
         onSubmit={(e) => {
           e.preventDefault();
           send(false);
@@ -233,7 +260,7 @@ export function Composer({
                 if (onEscape ? onEscape() : (onStop(), true)) e.preventDefault();
               }
             }}
-            placeholder={labels.placeholder}
+            placeholder={placeholderOf(labels, running !== null, narrow)}
             aria-label={labels.label ?? labels.placeholder}
             aria-describedby={hintId}
             className="max-h-60 min-h-9 flex-1 resize-none bg-transparent px-1.5 py-2 text-[14.5px] leading-6 text-foreground outline-none scrollbar-thin placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted-foreground/80"
