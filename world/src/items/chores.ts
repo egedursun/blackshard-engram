@@ -29,9 +29,9 @@ export const CHUTE = {
   gap: 0.06,
 };
 
-export const BIN = { h: 0.72, lidH: 0.06, pedal: 0.1, rim: 0.02 };
+export const BIN = { h: 0.72, lidH: 0.06, pedal: 0.1, rim: 0.02, pocket: { y: 0.58, w: 0.13, h: 0.11, d: 0.022 } };
 
-export const SINK = { rack: { x: 0.24, w: 0.26, d: 0.34 }, sponge: { x: -0.3, z: -0.18 }, soap: { x: -0.3, z: -0.05 }, stack: { x: -0.24, z: 0.12 } };
+export const SINK = { rack: { x: -0.34, w: 0.1, d: 0.28, z: 0.15, slots: 4, gap: 0.06, first: 0.25, wire: 0.14 }, sponge: { x: 0.33, z: 0.22 }, soap: { x: 0.34, z: -0.12 }, stack: { x: -0.6, z: 0.04 } };
 
 export const BOARD = { top: 0.88, t: 0.025, nose: 0.28, rest: 0.18, iron: { x: 0.5, len: 0.26, w: 0.12, h: 0.13 } };
 
@@ -151,9 +151,9 @@ function chute(s: Size): THREE.Group {
   for (const [k, sx] of [-1, 1].entries()) {
     const x = sx * (H.flapW / 2 + H.gap / 2);
     block(g, H.flapW + 0.04, H.flapH + 0.04, 0.012, M.dark(), [x, H.flapY - 0.02, s.d / 2 + 0.006], { name: "chute.frame", sharp: true });
-    const flap = group(g, [x, H.flapY + H.flapH, s.d / 2 + 0.014], 0, k === 0 ? "chute.flap.recycle" : "chute.flap.rubbish");
-    block(flap, H.flapW, H.flapH, 0.016, steel, [0, -H.flapH, 0], { name: "chute.flap" });
-    block(flap, H.flapW * 0.6, 0.03, 0.03, M.chrome(), [0, -H.flapH + 0.03, 0.02], { name: "chute.pull", r: 0.01 });
+    const flap = group(g, [x, H.flapY, s.d / 2 + 0.014], 0, k === 0 ? "chute.flap.recycle" : "chute.flap.rubbish");
+    block(flap, H.flapW, H.flapH, 0.016, steel, [0, 0, 0], { name: "chute.flap" });
+    block(flap, H.flapW * 0.6, 0.03, 0.03, M.chrome(), [0, H.flapH - 0.06, 0.02], { name: "chute.pull", r: 0.01 });
     block(g, H.flapW, 0.02, 0.01, k === 0 ? P.recycle() : P.rubbish(), [x, H.flapY + H.flapH + 0.05, s.d / 2 + 0.008], { name: k === 0 ? "glow.chute" : "chute.band", sharp: true });
   }
   block(g, s.w - 0.04, 0.012, 0.01, M.glow(C.glowSoft, 0.9), [0, H.h - 0.06, s.d / 2 + 0.004], { name: "glow.chute.top", sharp: true });
@@ -170,6 +170,10 @@ function bin(s: Size): THREE.Group {
   put(lid, G.cyl(r + 0.008, r + 0.008, B.lidH * 0.6, 28), P.binLid(), [0, B.lidH * 0.3, r], { name: "bin.lid.top" });
   put(lid, G.hemi(r * 0.95), P.binLid(), [0, B.lidH * 0.6, r], { scale: [1, 0.25, 1], name: "bin.lid.dome" });
   block(g, 0.12, 0.02, B.pedal, M.dark(), [0, 0.02, r * 0.92 + B.pedal / 2 - 0.02], { name: "bin.pedal", r: 0.008 });
+  const Pk = B.pocket;
+  const front = r * (1 - (0.08 * Pk.y) / (B.h - B.lidH));
+  block(g, Pk.w, Pk.h, Pk.d, P.binLid(), [0, Pk.y - Pk.h / 2, front + Pk.d / 2 - 0.004], { name: "bin.pocket", r: 0.006 });
+  block(g, Pk.w - 0.03, 0.02, 0.012, mat(TONES.chores.bagFresh, { rough: 0.6 }), [0, Pk.y - 0.012, front + Pk.d / 2 + 0.002], { name: "bin.spare", sharp: true });
   return g;
 }
 
@@ -179,8 +183,14 @@ function kitchenSink(s: Size): THREE.Group {
   sink(g, 0, s.d);
   const top = COUNTER_H + 0.006;
   const R = SINK.rack;
-  block(g, R.w, 0.01, R.d, P.rack(), [R.x, top, 0.02], { name: "sink.rack.tray", r: 0.01 });
-  for (let k = 0; k < 6; k++) put(g, G.cyl(0.004, 0.004, 0.12, 6), P.rack(), [R.x - R.w / 2 + 0.03 + k * ((R.w - 0.06) / 5), top + 0.07, 0.02], { name: "sink.rack.wire" });
+  block(g, R.w, 0.01, R.d, P.rack(), [R.x, top, R.z], { name: "sink.rack.tray", r: 0.01 });
+  for (let k = 0; k <= R.slots; k++)
+    for (const sx of [-1, 1]) put(g, G.cyl(0.003, 0.003, R.wire, 6), P.rack(), [R.x + sx * (R.w / 2 - 0.01), top + R.wire / 2, R.first + R.gap / 2 - k * R.gap], { name: "sink.rack.wire" });
+  for (let k = 0; k < R.slots; k++) {
+    const dish = group(g, [R.x, top + 0.012, R.first - (R.slots - 1 - k) * R.gap], 0, `sink.rack.dish${k}`);
+    put(dish, G.cyl(0.11, 0.09, 0.012, 24), mat(TONES.chores.plate, { rough: 0.3 }), [0, 0.11, 0], { rot: [0, 0, Math.PI / 2], name: "sink.rack.plate" });
+    dish.visible = false;
+  }
   block(g, 0.09, 0.035, 0.06, P.sponge(), [SINK.sponge.x, top, SINK.sponge.z], { name: "sink.sponge", r: 0.01 });
   put(g, G.cyl(0.028, 0.03, 0.13, 16), P.soap(), [SINK.soap.x, top + 0.065, SINK.soap.z], { name: "sink.soap" });
   return g;
