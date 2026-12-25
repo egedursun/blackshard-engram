@@ -116,7 +116,7 @@ pub const ITEMS: [(&str, &str, &str); 75] = [
     ("wine_corner", "şarap köşesi", "wine corner"),
 ];
 
-pub const DOING: [(&str, &str, &str); 42] = [
+pub const DOING: [(&str, &str, &str); 49] = [
     ("eat", "yemek yiyorum", "I am eating a meal"),
     ("drink", "su içiyorum", "I am drinking water"),
     ("sleep", "uyuyorum", "I am sleeping"),
@@ -167,6 +167,13 @@ pub const DOING: [(&str, &str, &str); 42] = [
         "I am making Turkish coffee on hot sand and drinking it",
     ),
     ("ice_cream", "terasta dondurma yiyorum", "I am having ice cream on the terrace"),
+    ("video_game", "konsolda oyun oynuyorum", "I am playing a game on the console"),
+    ("pool", "bilardo oynuyorum", "I am playing pool"),
+    ("darts", "dart atıyorum", "I am playing darts"),
+    ("foosball", "langırt oynuyorum", "I am playing foosball"),
+    ("table_tennis", "masa tenisi oynuyorum", "I am playing table tennis"),
+    ("arcade", "arcade makinesinde oynuyorum", "I am playing on the arcade cabinet"),
+    ("pinball", "pinball oynuyorum", "I am playing pinball"),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -197,6 +204,7 @@ pub enum HereWords {
     RobotWaiting,
     RobotApproval,
     RobotStanding,
+    RobotPlaying,
     RobotUnnamed,
 }
 
@@ -228,6 +236,7 @@ pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
         HereWords::RobotWaiting => ("sırada bekliyor", "waiting in line"),
         HereWords::RobotApproval => ("onay bekliyor", "waiting for approval"),
         HereWords::RobotStanding => ("duruyor", "standing"),
+        HereWords::RobotPlaying => ("{item} başında benimle oynuyor", "playing with me at the {item}"),
         HereWords::RobotUnnamed => ("adsız robot", "unnamed robot"),
     }
 }

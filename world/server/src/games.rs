@@ -382,7 +382,10 @@ mod tests {
             for s in scores(&played(kind, None, false)) {
                 assert_eq!(s.form, Form::Practice, "{kind}");
                 match kind {
-                    rules::TABLE_TENNIS => assert!((30..=60).contains(&s.b) && s.a <= s.b && s.a * 10 >= s.b * 6, "{s:?}"),
+                    rules::TABLE_TENNIS => assert!(
+                        (30..=60).contains(&s.b) && s.a <= s.b && s.a >= s.b * rules::SERVES_LANDED_PERMILLE / 1000,
+                        "{s:?}"
+                    ),
                     rules::FOOSBALL => assert!((5..=30).contains(&s.a), "{s:?}"),
                     _ => assert!((10..=40).contains(&s.a), "{s:?}"),
                 }

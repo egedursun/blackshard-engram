@@ -24,6 +24,7 @@ pub enum RobotDoing {
     Waiting,
     Approval,
     Standing,
+    Playing(&'static str),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -208,6 +209,10 @@ fn robot_words(r: &Robot, lang: Lang) -> String {
         RobotDoing::Waiting => w(lang, HereWords::RobotWaiting).to_string(),
         RobotDoing::Approval => w(lang, HereWords::RobotApproval).to_string(),
         RobotDoing::Standing => w(lang, HereWords::RobotStanding).to_string(),
+        RobotDoing::Playing(id) => fill(
+            w(lang, HereWords::RobotPlaying),
+            &[("item", &item_kind(id).map(|k| name_of(k, lang)).unwrap_or_default())],
+        ),
     };
     let title = r
         .title

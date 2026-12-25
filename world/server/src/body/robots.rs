@@ -2,9 +2,11 @@ use std::sync::Arc;
 
 use super::{Actor, Next, Out, Reply, Stage, Walk};
 use crate::anims::{self, DOCK_OUT, LIFT_DOWN, LIFT_UP, THINK};
-use crate::layout::{house, point};
-use crate::protocol::{ActorMove, DockLight, DockMove, DockMoveKind, Point, RobotState, ServerEvent, WalkMode};
-use crate::rules::ROBOT_HOME;
+use crate::games;
+use crate::layout::{house, point, Item};
+use crate::protocol::{ActorMove, AnimationStart, AnimationStop, DockLight, DockMove, DockMoveKind, Point, RobotState, ServerEvent, WalkMode};
+use crate::rules::games::OPPONENT;
+use crate::rules::{ROBOT_HOME, ROBOT_PREFIX};
 
 #[derive(Clone, Debug)]
 pub struct Dock {
@@ -147,8 +149,19 @@ impl Stage {
         if self.actors.contains_key(aid) {
             return None;
         }
+        if self.life.opponent.is_some() {
+            self.life_cut(now, Some(job), super::life::Reason::Cut, out);
+            self.opponent_home(now, out);
+        }
         let (d, fetched) = self.pick_dock(now)?;
         let start = now.max(self.docks[d].free_at).max(self.lever_at(hold));
+        let leave = self.dock_exit(aid, d, fetched, start, Some(job), title, hold, out);
+        self.tell_dock(d, now, out);
+        Some(leave)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn dock_exit(&mut self, aid: &str, d: usize, fetched: bool, start: i64, job: Option<&str>, title: Option<&str>, hold: bool, out: &mut Out) -> Leave {
         let lift = if fetched { self.lift_cost(hold) } else { 0 };
         let exit = self.exit_cost(d, fetched, hold);
         let leave = start + lift + exit;
@@ -165,7 +178,7 @@ impl Stage {
         }
         self.dock_move(d, DockMoveKind::Exit, Some(aid), start + lift, exit, title);
         let mut actor = Actor::new(true, stand);
-        actor.job = Some(job.to_string());
+        actor.job = job.map(str::to_string);
         actor.dock = Some(d);
         actor.title = title.map(str::to_string);
         actor.leave_at = leave;
@@ -187,16 +200,111 @@ impl Stage {
             teleport: false,
         }));
         self.play(aid, THINK, None, None, leave, out);
-        self.tell_dock(d, now, out);
-        Some(Leave {
+        Leave {
             dock: d,
             fetched,
             start,
             leave,
-        })
+        }
+    }
+
+    pub(crate) fn idle_dock(&self, now: i64) -> Option<usize> {
+        self.docks.iter().position(|d| d.occupied && d.ready_at <= now)
+    }
+
+    pub(crate) fn opponent_out(&mut self, act: &super::life::Act, copy: &'static Item, now: i64, hold: bool, out: &mut Out) -> Option<i64> {
+        if !games::is_duel(act.kind.name) || self.life.opponent.is_some() {
+            return None;
+        }
+        let to = point(copy.alt.as_ref()?.stand);
+        let d = self.idle_dock(now)?;
+        let aid = format!("{ROBOT_PREFIX}{OPPONENT}{}", act.id);
+        if self.actors.contains_key(&aid) {
+            return None;
+        }
+        let start = now.max(self.docks[d].free_at);
+        let leave = self.dock_exit(&aid, d, false, start, None, None, hold, out);
+        let ready = if hold {
+            let path = self.route(self.docks[d].out, to);
+            self.walk(&aid, path, leave.leave, out)
+        } else {
+            self.place(&aid, to, now, out);
+            now
+        };
+        self.tell_dock(d, now, out);
+        self.life.opponent = Some(aid);
+        Some(ready)
+    }
+
+    pub(crate) fn opponent_ready(&self) -> bool {
+        self.life
+            .opponent
+            .as_ref()
+            .is_some_and(|aid| self.actors.get(aid).is_some_and(|a| a.back.is_none()))
+    }
+
+    pub(crate) fn opponent_play(&mut self, anim: &str, copy: &'static Item, at: i64, end: i64, out: &mut Out) {
+        let Some(aid) = self.life.opponent.clone() else { return };
+        let Some(alt) = copy.alt.as_ref() else { return };
+        let timing = anims::timing(anim);
+        let first_end = at + self.scaled(timing.first_ms);
+        let exit_ms = self.scaled(timing.exit_ms);
+        let Some(a) = self.actors.get_mut(&aid) else { return };
+        a.walk = None;
+        a.at = point(alt.stand);
+        a.facing = super::heading_of(point(alt.stand), point(alt.look)).or(a.facing);
+        let old = a.playing.replace(super::Playing {
+            id: anim.to_string(),
+            call_id: None,
+            job: None,
+            copy: None,
+            seat: Some(copy.id.as_str()),
+            start: at,
+            first_end,
+            exit_ms,
+            ended: false,
+            ended_at: None,
+            failed: false,
+            tool: false,
+            told: false,
+            tv: None,
+        });
+        if let Some(old) = old {
+            out.events.push(ServerEvent::AnimationStop(AnimationStop {
+                actor: aid.clone(),
+                animation: old.id,
+                at,
+                cut: false,
+            }));
+        }
+        out.events.push(ServerEvent::AnimationStart(AnimationStart {
+            actor: aid,
+            animation: anim.to_string(),
+            item: Some(copy.id.clone()),
+            start: at,
+            first_cycle_ms: end - at,
+            people: None,
+            lit: None,
+            tv: None,
+        }));
+    }
+
+    pub(crate) fn opponent_home(&mut self, now: i64, out: &mut Out) {
+        let Some(aid) = self.life.opponent.take() else { return };
+        let middle = self.actors.get(&aid).and_then(|a| a.dock).map(|d| self.docks[d].out);
+        if let (Some(a), Some(middle)) = (self.actors.get_mut(&aid), middle) {
+            if now < a.leave_at {
+                a.at = middle;
+            }
+        }
+        let visible = self.life.seen;
+        self.robot_home(&aid, false, visible, now, out);
     }
 
     pub(crate) fn robot_home(&mut self, aid: &str, stopped: bool, visible: bool, now: i64, out: &mut Out) {
+        if self.life.opponent.as_deref() == Some(aid) {
+            self.life.opponent = None;
+        }
         let Some(actor) = self.actors.get(aid) else { return };
         if !actor.robot || actor.back.is_some() {
             return;
