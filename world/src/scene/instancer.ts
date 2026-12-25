@@ -21,9 +21,9 @@ export const DETAIL = { size: 0.05, width: 26 };
 
 export const SPIN_REACH = 0.8;
 
-type Part = { material: THREE.Material; geometry: THREE.BufferGeometry; shadow: boolean; tints: string[] | null; spin: number; pivot: THREE.Matrix4 | null; detail: boolean; season: Role | null; base: THREE.Color | null };
+type Part = { material: THREE.Material; geometry: THREE.BufferGeometry; shadow: boolean; tints: string[] | null; spin: number; pivot: THREE.Matrix4 | null; detail: boolean; season: Role | null; base: THREE.Color | null; soft?: number };
 
-type Slot = { batch: number; geometry: number; tints: string[] | null; spin: number; pivot: THREE.Matrix4 | null; detail: boolean; season: Role | null; base: THREE.Color | null };
+type Slot = { batch: number; geometry: number; tints: string[] | null; spin: number; pivot: THREE.Matrix4 | null; detail: boolean; season: Role | null; base: THREE.Color | null; soft: number };
 
 export type Batches = {
   group: THREE.Group;
@@ -137,20 +137,21 @@ export function partsOf(proto: THREE.Object3D): Part[] {
     const tints = Array.isArray(mesh.userData.tints) ? (mesh.userData.tints as string[]) : null;
     const spin = typeof mesh.userData.spin === "number" ? (mesh.userData.spin as number) : 0;
     const season = roleOf(mesh);
+    const soft = typeof mesh.userData.soft === "number" ? (mesh.userData.soft as number) : 1;
     const inst = mesh as THREE.InstancedMesh;
     if (inst.isInstancedMesh) {
       const mi = new THREE.Matrix4();
       for (let i = 0; i < inst.count; i++) {
         inst.getMatrixAt(i, mi);
         const geometry = clean(inst.geometry, rel.clone().multiply(mi));
-        parts.push({ material, geometry, shadow: mesh.castShadow, tints, spin: 0, pivot: null, detail: isDetail(geometry, material), season, base: null });
+        parts.push({ material, geometry, shadow: mesh.castShadow, tints, spin: 0, pivot: null, detail: isDetail(geometry, material), season, base: null, soft });
       }
       return;
     }
-    if (spin) parts.push({ material, geometry: clean(mesh.geometry, null), shadow: mesh.castShadow, tints, spin, pivot: rel, detail: false, season, base: null });
+    if (spin) parts.push({ material, geometry: clean(mesh.geometry, null), shadow: mesh.castShadow, tints, spin, pivot: rel, detail: false, season, base: null, soft });
     else {
       const geometry = clean(mesh.geometry, rel);
-      parts.push({ material, geometry, shadow: mesh.castShadow, tints, spin: 0, pivot: null, detail: isDetail(geometry, material), season, base: null });
+      parts.push({ material, geometry, shadow: mesh.castShadow, tints, spin: 0, pivot: null, detail: isDetail(geometry, material), season, base: null, soft });
     }
   });
   return parts;
@@ -160,7 +161,7 @@ function merge(parts: Part[]): Part[] {
   const buckets = new Map<string, Part[]>();
   let n = 0;
   for (const p of parts) {
-    const key = p.spin ? `spin:${n++}` : `${p.material.uuid}|${p.tints ? p.tints.join(",") : ""}|${p.detail ? 1 : 0}|${p.season ?? ""}|${p.base ? p.base.getHexString() : ""}`;
+    const key = p.spin ? `spin:${n++}` : `${p.material.uuid}|${p.tints ? p.tints.join(",") : ""}|${p.detail ? 1 : 0}|${p.season ?? ""}|${p.base ? p.base.getHexString() : ""}|${p.soft ?? 1}`;
     const list = buckets.get(key) ?? [];
     list.push(p);
     buckets.set(key, list);
@@ -175,6 +176,7 @@ function merge(parts: Part[]): Part[] {
     detail: list[0].detail,
     season: list[0].season,
     base: list[0].base,
+    soft: list[0].soft,
   }));
 }
 
@@ -229,7 +231,7 @@ export function buildBatches(pieces: Piece[]): Batches {
       pb.vertices += m.geometry.attributes.position.count;
       pb.instances += list.length;
       pb.shadow ||= m.shadow;
-      slots.push({ batch: b, geometry: pb.geometries.length - 1, tints: m.tints, spin: m.spin, pivot: m.pivot, detail: m.detail, season: m.season, base: m.base });
+      slots.push({ batch: b, geometry: pb.geometries.length - 1, tints: m.tints, spin: m.spin, pivot: m.pivot, detail: m.detail, season: m.season, base: m.base, soft: m.soft ?? 1 });
     }
     variantSlots.set(key, slots);
     stats.copiesByKey[key] = list.length;
@@ -255,7 +257,7 @@ export function buildBatches(pieces: Piece[]): Batches {
   let spunAt = NaN;
   let spun: THREE.Sphere[] | null = null;
   const color = new THREE.Color();
-  const seasonal: { batch: number; instance: number; role: Role; base: THREE.Color; k: number }[] = [];
+  const seasonal: { batch: number; instance: number; role: Role; base: THREE.Color; k: number; soft: number }[] = [];
   for (const [key, list] of byKey) {
     const slots = variantSlots.get(key)!;
     for (const piece of list) {
@@ -270,7 +272,7 @@ export function buildBatches(pieces: Piece[]): Batches {
         if (s.tints) b.mesh.setColorAt(instance, color.set(s.tints[piece.index % s.tints.length]));
         if (s.season) {
           const base = s.tints ? new THREE.Color(s.tints[piece.index % s.tints.length]) : (s.base ?? WHITE).clone();
-          seasonal.push({ batch: s.batch, instance, role: s.season, base, k: seasonal.length });
+          seasonal.push({ batch: s.batch, instance, role: s.season, base, k: seasonal.length, soft: s.soft });
           b.mesh.setColorAt(instance, base);
         }
         mine.push({ batch: s.batch, instance, detail: s.detail });
@@ -352,7 +354,7 @@ export function buildBatches(pieces: Piece[]): Batches {
       return g;
     },
     setSeason(mix) {
-      for (const p of seasonal) batches[p.batch].mesh.setColorAt(p.instance, seasonColor(p.role, p.base, p.k, mix, color));
+      for (const p of seasonal) batches[p.batch].mesh.setColorAt(p.instance, p.soft < 1 ? seasonColor(p.role, p.base, p.k, mix, color).lerp(p.base, 1 - p.soft) : seasonColor(p.role, p.base, p.k, mix, color));
     },
     seasonal: () => seasonal.length,
     moving(seen) {

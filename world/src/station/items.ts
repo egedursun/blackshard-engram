@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { G, blades, blooms, foliage, hash, mat, put, tree } from "../items/kit";
 import type { ModelSpec, Size } from "../items/spec";
-import { BED } from "./rules";
+import { BED, STATION } from "./rules";
 import { STATION_TONES as T } from "./theme";
 
 const curb = () => mat(T.curb, { rough: 0.7 });
@@ -201,7 +201,17 @@ function hedge(s: Size): THREE.Group {
   return g;
 }
 
-export const DECOR: Record<string, ModelSpec> = {
+function soft(build: (s: Size) => THREE.Group): (s: Size) => THREE.Group {
+  return (s) => {
+    const g = build(s);
+    g.traverse((o) => {
+      if (o.userData.season) o.userData.soft = STATION.season;
+    });
+    return g;
+  };
+}
+
+const RAW: Record<string, ModelSpec> = {
   "istasyon agac tarhi": { build: treeBed, front: "south", variants: 3 },
   "istasyon agac saksisi": { build: treePlanter, front: "south", variants: 3 },
   "istasyon cicek tarhi": { build: flowerBed, front: "south", variants: 3 },
@@ -211,5 +221,7 @@ export const DECOR: Record<string, ModelSpec> = {
   "istasyon tabelasi": { build: signBed, front: "south" },
   "istasyon citi": { build: hedge, front: "south", variants: 2 },
 };
+
+export const DECOR: Record<string, ModelSpec> = Object.fromEntries(Object.entries(RAW).map(([k, v]) => [k, { ...v, build: soft(v.build) }]));
 
 export const ITEMS: Record<string, ModelSpec> = {};

@@ -226,7 +226,7 @@ function pavilion(kit: Kit, v: Venue, mats: { rib: THREE.Material; ribDeep: THRE
 }
 
 export function buildStation(options: { reducedMotion?: boolean } = {}): StationScene {
-  void options;
+  const still = options.reducedMotion ?? false;
   const group = new THREE.Group();
   group.name = "station";
   const kit = new Kit();
@@ -389,7 +389,7 @@ export function buildStation(options: { reducedMotion?: boolean } = {}): Station
         const want = actors.some((p) => Math.hypot(p.x - d.center.x, p.y - d.center.y) < A.trigger) ? 1 : 0;
         moving[k] = want !== open[k];
         const step = 1 - Math.exp(-A.rate * Math.max(0, dt));
-        open[k] += (want - open[k]) * step;
+        open[k] = still ? want : open[k] + (want - open[k]) * step;
         if (Math.abs(want - open[k]) < 1e-3) open[k] = want;
         const e = open[k] * open[k] * (3 - 2 * open[k]);
         for (const i of d.leaves) {
