@@ -18,7 +18,7 @@ export const DESK_SIT = {
   workGap: 0.19,
   steps: { side: 0.15, pull: 0.38, sit: 0.72 },
   leave: { rise: 0.36, side: 0.6, push: 0.8 },
-  cut: { up: 0.3, late: 0.5, lateSide: 0.56, lateBack: 0.62, side: 0.5, slow: 0.68, back: 0.72, clear: 0.25, home: [0.5, 0.72] as [number, number], step: 0.06, wide: 0.58 },
+  cut: { up: 0.3, late: 0.5, lateSide: 0.56, lateBack: 0.64, side: 0.5, slow: 0.68, back: 0.72, clear: 0.25, home: [0.5, 0.72] as [number, number], step: 0.06, wide: 0.58 },
   blend: 0.25,
 };
 
