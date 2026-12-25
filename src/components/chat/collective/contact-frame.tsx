@@ -47,17 +47,8 @@ function entriesOf(messages: ChatMessage[], conversation: string, tracked: TalkM
   return out;
 }
 
-export function ContactFrame({ block, sessionId }: { block: ChatToolBlock; sessionId: string }) {
-  const C = t.chat.talk.contact;
-  const input = (block.input ?? {}) as Input;
-  const to = typeof input.to === "string" ? input.to : "";
-  const text = typeof input.message === "string" ? input.message : "";
-  const fileCount = Array.isArray(input.files) ? input.files.length : 0;
-  const specters = Array.isArray(input.specters) ? input.specters.filter((s): s is string => typeof s === "string") : [];
-  const result = useMemo(() => (parseJson(block.result) ?? {}) as Result, [block.result]);
+function useAgentConversations(sessionId: string): AgentConversation[] {
   const [conversations, setConversations] = useState<AgentConversation[]>([]);
-  const [open, setOpen] = useState(false);
-  const [names, setNames] = useState<Map<string, string>>(new Map());
   useEffect(() => {
     let live = true;
     const load = () =>
@@ -72,6 +63,11 @@ export function ContactFrame({ block, sessionId }: { block: ChatToolBlock; sessi
       void off.then((f) => f());
     };
   }, [sessionId]);
+  return conversations;
+}
+
+function useSpecterText(to: string, specters: string[]): string {
+  const [names, setNames] = useState<Map<string, string>>(new Map());
   const custom = specters.some((s) => !PRESETS.has(s));
   useEffect(() => {
     if (!custom || !to) return;
@@ -84,6 +80,29 @@ export function ContactFrame({ block, sessionId }: { block: ChatToolBlock; sessi
       live = false;
     };
   }, [custom, to]);
+  return specters.map((s) => names.get(s) ?? (PRESETS.has(s) ? specterTitle(s) : "…")).join(", ");
+}
+
+export function ContactPane({ open, onClose, sessionId, peer, conversation }: { open: boolean; onClose: () => void; sessionId: string; peer: string; conversation: string }) {
+  const conversations = useAgentConversations(sessionId);
+  const talk = conversations.find((c) => c.thread.conversation === conversation && c.thread.peer === peer);
+  const person = talk?.person ?? null;
+  const name = person?.name || shortId(peer);
+  const spent = (talk?.messages ?? []).reduce((sum, m) => sum + (m.chargedMicro ?? 0), 0);
+  const specterText = useSpecterText(peer, talk?.thread.specters ?? []);
+  return <ContactDialog open={open} onClose={onClose} sessionId={sessionId} peer={peer} photo={person?.photo ?? null} conversation={conversation} name={name} specters={specterText} spent={spent} tracked={talk?.messages ?? []} avatar={<Avatar seed={peer || "?"} name={name} src={photoSrc(person?.photo)} className="size-8 rounded-lg text-[11.5px]" />} />;
+}
+
+export function ContactFrame({ block, sessionId }: { block: ChatToolBlock; sessionId: string }) {
+  const C = t.chat.talk.contact;
+  const input = (block.input ?? {}) as Input;
+  const to = typeof input.to === "string" ? input.to : "";
+  const text = typeof input.message === "string" ? input.message : "";
+  const fileCount = Array.isArray(input.files) ? input.files.length : 0;
+  const specters = Array.isArray(input.specters) ? input.specters.filter((s): s is string => typeof s === "string") : [];
+  const result = useMemo(() => (parseJson(block.result) ?? {}) as Result, [block.result]);
+  const conversations = useAgentConversations(sessionId);
+  const [open, setOpen] = useState(false);
   const conversation = conversations.find((c) => c.thread.conversation === result.conversation && c.thread.peer === to);
   const tracked = conversation?.messages.find((m) => m.id === result.message_id) ?? null;
   const person = conversation?.person ?? null;
@@ -97,7 +116,7 @@ export function ContactFrame({ block, sessionId }: { block: ChatToolBlock; sessi
     return before?.id === result.message_id ? mine : null;
   }, [offers, result.conversation, result.message_id, to, conversation?.messages]);
   useFramed(block.status === "error" ? null : (framed?.id ?? null));
-  const specterText = specters.map((s) => names.get(s) ?? (PRESETS.has(s) ? specterTitle(s) : "…")).join(", ");
+  const specterText = useSpecterText(to, specters);
   if (block.status === "error") return null;
   const avatar = (size: string) => <Avatar seed={to || "?"} name={name} src={photoSrc(person?.photo)} className={`${size} rounded-lg text-[11.5px]`} />;
   return (
