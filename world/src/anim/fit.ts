@@ -119,7 +119,7 @@ function arm(P: Proportions, side: Side, bulk: { w: number; d: number } | null =
   const az = (part: Ahead) => P.ahead?.[part] ?? 0;
   const out = (part: Outward) => sx * (P.out?.[part] ?? 0);
   const fat: Shape = bulk
-    ? { bone: `upperArm.${side}`, c: [out("upperArm"), -DIM.upperArm * ARM_BULK.at, az("upperArm")], h: [bulk.w / 2, (DIM.upperArm * ARM_BULK.len) / 2, bulk.d / 2] }
+    ? { bone: `upperArm.${side}`, c: [out("upperArm") + (sx * (bulk.w - P.upperArm.w)) / 2, -DIM.upperArm * ARM_BULK.at, az("upperArm")], h: [bulk.w / 2, (DIM.upperArm * ARM_BULK.len) / 2, bulk.d / 2] }
     : { bone: `upperArm.${side}`, c: [out("upperArm"), -DIM.upperArm * ARM_BULK.at, az("upperArm")], h: [P.upperArm.w / 2, (DIM.upperArm * ARM_BULK.len) / 2, P.upperArm.d / 2] };
   return {
     bulk: fat,
@@ -421,10 +421,18 @@ function slid(pose: Pose, sk: Skeleton, side: Side, by: THREE.Vector3): Pose {
   const S = point(sk, `upperArm.${side}`);
   const E = point(sk, `forearm.${side}`);
   const W = point(sk, `hand.${side}`);
-  const target = W.clone().sub(E).setLength(ARM_LOWER).add(E).add(by);
-  const out: Pose = { ...pose, joints: { ...pose.joints } };
   const f = pose.joints[`forearm.${side}`];
-  solveArm(out, sk, side, { target, elbow: E.clone().sub(S), twist: f[1], wrist: [...pose.joints[`hand.${side}`]] });
+  const solved = (shift: THREE.Vector3): Pose => {
+    const out: Pose = { ...pose, joints: { ...pose.joints } };
+    const target = W.clone().sub(E).setLength(ARM_LOWER).add(E).add(shift);
+    solveArm(out, sk, side, { target, elbow: E.clone().sub(S), twist: f[1], wrist: [...pose.joints[`hand.${side}`]] });
+    return out;
+  };
+  const a = solved(new THREE.Vector3());
+  const b = solved(by);
+  const out: Pose = { ...pose, joints: { ...pose.joints } };
+  for (const j of [`upperArm.${side}`, `forearm.${side}`, `hand.${side}`] as JointName[])
+    setQuat(out, j, quatOf(b, j).multiply(quatOf(a, j).invert()).multiply(quatOf(pose, j)));
   return out;
 }
 

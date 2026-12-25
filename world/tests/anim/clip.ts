@@ -48,7 +48,7 @@ export const CLIP = {
 
 export type Variant = { name: string; look: Look; only?: RegExp };
 
-export const ARMS = /^body\.(hand|thumb|cuff|forearm|elbow|upperArm)$/;
+export const ARMS = /^body\.(hand|thumb|cuff|forearm|elbow|upperArm|upperArm\.bulk)$/;
 
 export const PIECES: { mesh: RegExp; attach: string; soft: RegExp }[] = [
   { mesh: /^body\.hair/, attach: "head", soft: ARMS },

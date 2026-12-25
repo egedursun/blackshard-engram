@@ -164,7 +164,7 @@ export const HANG = { max: 1.1, back: 0, follow: 0.85, twist: 0.85 };
 
 export const BELLY = { least: 0.02, bevel: 0.028, tiers: [[1, 0, 0.62], [0.78, 0.4, 0.95]] as [number, number, number][] };
 
-export const ARM_BULK = { len: 0.55, at: 0.5, bevel: 0.026 };
+export const ARM_BULK = { len: 0.5, at: 0.56, bevel: 0.026 };
 
 export const FOLD = { blend: 0.03, least: 0.12, margin: 0.004, round: 1.2, steps: 4 };
 
@@ -589,6 +589,10 @@ export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean 
     block(j.spine, pw, B.waist.h - 0.01, 0.01, placket, 0, B.waist.y, B.waist.d / 2 + az("waist") + HAIR.open.inset, "body.top.inner", 0.004);
     block(j.hips, pw, J.hem - J.band, 0.01, placket, 0, J.hemY + J.band / 2, (B.hips.d + J.flare) / 2 + az("hips") + HAIR.open.inset, "body.top.inner", 0.004);
   }
+  const girth = j.spine.children.find((c) => c.name === "body.waist") ?? null;
+  const slack = 1 - PROPORTIONS[look.body].waist.w / B.waist.w;
+  const shallow = 1 - PROPORTIONS[look.body].waist.d / B.waist.d;
+  const girthFront = az("waist") + B.waist.d / 2;
   const belly = bellyOf(look.body, look.build);
   let tuck: THREE.Group | null = null;
   if (belly) {
@@ -673,13 +677,14 @@ export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean 
   block(j.head, MOUTH.w, MOUTH.h, MOUTH.d, mouth, ...facePoint(B, "mouth"), "body.mouth", 0.005);
 
   const bulk = armBulk(look.body, look.build);
+  const bulks: THREE.Mesh[] = [];
   for (const side of ["L", "R"] as const) {
     const sx = side === "L" ? 1 : -1;
     const out = (part: Outward) => sx * (B.out?.[part] ?? 0);
     const ua = j[`upperArm.${side}`];
     block(ua, B.shoulder.s, B.shoulder.s, B.shoulder.s, suit, out("shoulder"), -0.02, 0, "body.shoulder");
     block(ua, B.upperArm.w, DIM.upperArm - 0.03, B.upperArm.d, suit, out("upperArm"), -DIM.upperArm / 2, az("upperArm"), "body.upperArm");
-    if (bulk) block(ua, bulk.w, DIM.upperArm * ARM_BULK.len, bulk.d, suit, out("upperArm"), -DIM.upperArm * ARM_BULK.at, az("upperArm"), "body.upperArm.bulk", ARM_BULK.bevel);
+    if (bulk) bulks.push(block(ua, bulk.w, DIM.upperArm * ARM_BULK.len, bulk.d, suit, out("upperArm") + (sx * (bulk.w - B.upperArm.w)) / 2, -DIM.upperArm * ARM_BULK.at, az("upperArm"), "body.upperArm.bulk", ARM_BULK.bevel));
     const fa = j[`forearm.${side}`];
     block(fa, B.elbow.s, B.elbow.s, B.elbow.s, suitJoint, out("elbow"), 0, 0, "body.elbow", 0.022);
     block(fa, B.forearm.w, B.forearm.len - 0.04, B.forearm.d, suit, out("forearm"), -B.forearm.len / 2 - 0.01, az("forearm"), "body.forearm");
@@ -731,6 +736,19 @@ export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean 
     },
     setReach(drape?: Record<string, number>) {
       if (tuck) tuck.scale.z = Math.max(BELLY.least, 1 - (drape?.belly ?? 0));
+      if (bulk) {
+        const y = drape?.bulk ?? 0;
+        for (const m of bulks) {
+          m.scale.x = 1 - y * (1 - B.upperArm.w / bulk.w);
+          m.scale.z = 1 - y * (1 - B.upperArm.d / bulk.d);
+        }
+      }
+      if (girth && slack > 0) {
+        const y = drape?.waist ?? 0;
+        girth.scale.x = 1 - slack * y;
+        girth.scale.z = 1 - Math.max(0, shallow) * y;
+        girth.position.z = girthFront - (B.waist.d / 2) * girth.scale.z;
+      }
       if (!folds.length) return;
       const reach: Reach[] = [];
       for (const side of ["L", "R"] as const) {

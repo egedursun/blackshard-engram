@@ -2,7 +2,7 @@ import { KITS } from "../../src/anim/kits";
 import type { MoveDef } from "../../src/anim/kits/types";
 import { spot } from "../../src/anim/spots";
 import { buildLive } from "../../src/fx/live";
-import { BEARD_STYLES, HAIR_STYLES, OUTFITS, bellyOf, lookFor, type BodyType, type Build, type Look } from "../../src/character/outfit";
+import { BEARD_STYLES, HAIR_STYLES, OUTFITS, armBulk, bellyOf, lookFor, proportionsFor, type BodyType, type Build, type Look } from "../../src/character/outfit";
 import { bend, fitFor, holdFace, holdSeed, legSeed, type Bend, type Hold } from "../../src/anim/fit";
 import { fk } from "../../src/anim/ik";
 import { clonePose } from "../../src/anim/frame";
@@ -243,6 +243,10 @@ function searchLeg(ctx: Ctx, i: number, p: Params, side: "L" | "R", seed: number
 
 const SPINE = new Set(["spine"]);
 
+function widerWaist(body: BodyType, build: Build): boolean {
+  return proportionsFor(body, build).waist.w > proportionsFor(body, "medium").waist.w;
+}
+
 function searchTuck(ctx: Ctx, i: number, p: Params, all: boolean): number {
   const score = (t: number) => evalAt(ctx, i, { ...p, drape: { ...p.drape, belly: t } }, SPINE, all) + SOLVE.mag * t;
   let best = 0;
@@ -341,6 +345,56 @@ function bakeBuild(m: MoveDef, body: BodyType, build: Build, log: (s: string) =>
         if (evalAt(ctx, i, tryP, null, false) <= before) P[i] = tryP;
       }
     }
+    if (armBulk(body, build))
+      for (let i = 0; i < n; i++) {
+        if (evalAt(ctx, i, P[i], null, true) <= 0) continue;
+        const score = (t: number) => evalAt(ctx, i, { ...P[i], drape: { ...P[i].drape, bulk: t } }, null, true) + SOLVE.mag * t;
+        let low = score(0);
+        let best = 0;
+        for (const t of SOLVE.tuck) {
+          const c = score(t);
+          if (c < low - 1e-9) {
+            low = c;
+            best = t;
+          }
+        }
+        if (best) P[i].drape.bulk = best;
+      }
+    if (armBulk(body, build)) {
+      const was = P.map((p) => p.drape.bulk ?? 0);
+      const r = ramped(was, Math.abs, (v, f) => v * f, 0);
+      for (let i = 0; i < n; i++) {
+        if (r[i] === was[i]) continue;
+        const before = evalAt(ctx, i, P[i], null, false);
+        const tryP = { ...P[i], drape: { ...P[i].drape, bulk: r[i] } };
+        if (evalAt(ctx, i, tryP, null, false) <= before) P[i] = tryP;
+      }
+    }
+    if (widerWaist(body, build))
+      for (let i = 0; i < n; i++) {
+        if (evalAt(ctx, i, P[i], SPINE, true) <= 0) continue;
+        const score = (t: number) => evalAt(ctx, i, { ...P[i], drape: { ...P[i].drape, waist: t } }, null, true) + SOLVE.mag * t;
+        let low = score(0);
+        let best = 0;
+        for (const t of SOLVE.tuck) {
+          const c = score(t);
+          if (c < low - 1e-9) {
+            low = c;
+            best = t;
+          }
+        }
+        if (best) P[i].drape.waist = best;
+      }
+    if (widerWaist(body, build)) {
+      const was = P.map((p) => p.drape.waist ?? 0);
+      const r = ramped(was, Math.abs, (v, f) => v * f, 0);
+      for (let i = 0; i < n; i++) {
+        if (r[i] === was[i]) continue;
+        const before = evalAt(ctx, i, P[i], null, false);
+        const tryP = { ...P[i], drape: { ...P[i].drape, waist: r[i] } };
+        if (evalAt(ctx, i, tryP, null, false) <= before) P[i] = tryP;
+      }
+    }
     if (belly) {
       const was = P.map((p) => p.drape.belly ?? 0);
       const r = ramped(was, Math.abs, (v, f) => v * f, 0);
@@ -396,8 +450,8 @@ function wasFor(ctx: Ctx, i: number, p: Params): Seen[] {
   });
 }
 
-function swingFor(ctx: Ctx, i: number, p: Params, v: Variant, steps: number[]): { t: number; c: number } {
-  const score = (t: number) => evalAt(ctx, i, { ...p, drape: { ...p.drape, [v.name]: t } }, null, true, v) + SOLVE.mag * Math.abs(t);
+function swingFor(ctx: Ctx, i: number, p: Params, v: Variant, steps: number[], prev = 0): { t: number; c: number } {
+  const score = (t: number) => evalAt(ctx, i, { ...p, drape: { ...p.drape, [v.name]: t } }, null, true, v) + SOLVE.mag * (Math.abs(t) + Math.abs(t - prev));
   let best = 0;
   let low = score(0);
   if (low <= 0) return { t: 0, c: 0 };
@@ -409,7 +463,7 @@ function swingFor(ctx: Ctx, i: number, p: Params, v: Variant, steps: number[]): 
       best = t;
     }
   }
-  return { t: best, c: Math.max(0, low - SOLVE.mag * Math.abs(best)) };
+  return { t: best, c: Math.max(0, low - SOLVE.mag * (Math.abs(best) + Math.abs(best - prev))) };
 }
 
 function bakeDrapes(m: MoveDef, ctx: Ctx, P: Params[], log: (s: string) => void): void {
@@ -424,7 +478,7 @@ function bakeDrapes(m: MoveDef, ctx: Ctx, P: Params[], log: (s: string) => void)
   for (const v of variants) {
     const vals: number[] = new Array(n).fill(0);
     for (let i = 0; i < n; i++) {
-      const got = swingFor(ctx, i, P[i], v, fine);
+      const got = swingFor(ctx, i, P[i], v, fine, i > 0 ? vals[i - 1] : 0);
       vals[i] = got.t;
       if (got.c > 0) left.add(i);
     }
@@ -436,6 +490,7 @@ function bakeDrapes(m: MoveDef, ctx: Ctx, P: Params[], log: (s: string) => void)
     }
     for (let i = 0; i < n; i++) if (vals[i]) P[i].drape[v.name] = vals[i];
   }
+  if (ctx.build !== "medium") for (let i = 0; i < n; i++) if (evalAt(ctx, i, P[i], null, true) > 0) left.add(i);
   if (ctx.build === "medium" || !left.size) {
     for (const i of left) log(`${m.id} ${ctx.body}:${ctx.build} sample ${i} drape left`);
     return;
@@ -474,10 +529,16 @@ function bakeDrapes(m: MoveDef, ctx: Ctx, P: Params[], log: (s: string) => void)
   }
   const hv = P.map((p) => p.head);
   const hr = ramped(hv, (h) => (h ? Math.abs(h[0]) + Math.abs(h[1]) : 0), (h, f) => (h && f > 0 ? ([h[0] * f, h[1] * f] as [number, number]) : null), null);
+  const full = (i: number, p: Params): number => {
+    const fresh = wasFor(ctx, i, p);
+    let c = evalAt(ctx, i, p, null, true);
+    for (const v of variants) c += evalAt(ctx, i, p, null, true, { ...v, was: v.was.map((w, k) => w.map((x, j) => (j === i ? fresh[k] : x))) });
+    return c;
+  };
   for (let i = 0; i < n; i++) {
     if (heads[i] || !hr[i]) continue;
     const tryP = { ...P[i], head: hr[i] };
-    if (evalAt(ctx, i, tryP, null, true) <= evalAt(ctx, i, P[i], null, true)) P[i] = tryP;
+    if (full(i, tryP) <= full(i, P[i])) P[i] = tryP;
   }
 }
 
