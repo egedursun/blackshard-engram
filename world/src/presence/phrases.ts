@@ -133,6 +133,7 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   "nap.swivel_chair": { tr: "Döner koltukta kestiriyor", en: "Napping in the swivel chair" },
   "nap.hanging_chair": { tr: "Asılı koltukta kestiriyor", en: "Napping in the hanging chair" },
   "nap.window_seat": { tr: "Seyir koltuğunda kestiriyor", en: "Napping in the window seat" },
+  tv: { tr: "Televizyon izliyor", en: "Watching TV" },
   robot_dock_out: { tr: "Yuvasından çıkıyor", en: "Leaving its bay" },
   robot_lift_up: { tr: "Asansörle yukarı çıkıyor", en: "Riding the lift up" },
   robot_dock_in: { tr: "Yuvasına dönüyor", en: "Going back to its bay" },

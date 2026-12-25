@@ -44,6 +44,7 @@ import {
   Terminal,
   Timer,
   Trash2,
+  Tv,
   Users,
   Utensils,
   Wine,
@@ -137,6 +138,7 @@ const NAME_ICON: Record<string, LucideIcon> = {
   aquarium: Fish,
   plants: Sprout,
   planter: Sprout,
+  tv: Tv,
 };
 
 type Look = { badge: "success" | "cyan" | "destructive" | "warning" | "default"; icon: LucideIcon };

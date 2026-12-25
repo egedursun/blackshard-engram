@@ -147,6 +147,7 @@ export const ACTIVITIES: Record<string, Name> = {
   "nap.swivel_chair": { tr: "Kestirme · Döner koltuk", en: "Nap · Swivel chair" },
   "nap.hanging_chair": { tr: "Kestirme · Asılı koltuk", en: "Nap · Hanging chair" },
   "nap.window_seat": { tr: "Kestirme · Seyir koltuğu", en: "Nap · Window seat" },
+  tv: { tr: "Televizyon izleme", en: "Watching TV" },
   robot_dock_out: { tr: "Yuvadan çıkış", en: "Out of the bay" },
   robot_lift_up: { tr: "Asansörle çıkış", en: "Up the lift" },
   robot_dock_in: { tr: "Yuvaya dönüş", en: "Back to the bay" },

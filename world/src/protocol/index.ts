@@ -120,6 +120,8 @@ export type { StepSummary } from "./StepSummary";
 export type { Text } from "./Text";
 export type { Tone } from "./Tone";
 export type { ToolImage } from "./ToolImage";
+export type { TvLines } from "./TvLines";
+export type { TvView } from "./TvView";
 export type { UsageView } from "./UsageView";
 export type { VoiceView } from "./VoiceView";
 export type { WakePatch } from "./WakePatch";

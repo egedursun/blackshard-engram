@@ -92,6 +92,7 @@ export class ScreenLayer {
   private loading: Promise<void> | null = null;
   private next = 0;
   private dirty = false;
+  private loaded: (() => void) | null = null;
   private fresh = false;
   private content = false;
 
@@ -138,6 +139,7 @@ export class ScreenLayer {
         this.painter = p;
         this.next = 0;
         this.dirty = true;
+        this.loaded?.();
       });
   }
 
@@ -190,6 +192,10 @@ export class ScreenLayer {
     const d = this.dirty;
     this.dirty = false;
     return d && seen(this.bounds);
+  }
+
+  onLoad(cb: () => void): void {
+    this.loaded = cb;
   }
 
   ready(): Promise<void> {

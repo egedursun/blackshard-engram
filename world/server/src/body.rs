@@ -78,6 +78,7 @@ struct Playing {
     failed: bool,
     tool: bool,
     told: bool,
+    tv: Option<crate::tv::Show>,
 }
 
 enum Target {
@@ -186,6 +187,7 @@ pub fn asleep_agent(now: i64) -> ActorView {
             first_cycle_ms: 0,
             people: None,
             lit: None,
+            tv: None,
         }),
         title: None,
     }
@@ -423,6 +425,7 @@ impl Stage {
             first_cycle_ms: p.first_end - p.start,
             people: seats.map(|s| s.people),
             lit: seats.map(|s| s.lit.clone()),
+            tv: p.tv.as_ref().map(crate::protocol::TvView::from),
         }
     }
 
@@ -484,6 +487,7 @@ impl Stage {
             failed: false,
             tool,
             told: false,
+            tv: None,
         };
         actor.playing = Some(playing.clone());
         if let Some(old) = old {
@@ -1477,6 +1481,7 @@ impl App {
                         first_cycle_ms: st.scaled(anims::timing(anims::APPROVAL).first_ms),
                         people: None,
                         lit: None,
+                        tv: None,
                     }));
                 }
                 ApprovalState::Allowed => {
@@ -1523,6 +1528,7 @@ impl App {
                     first_cycle_ms: st.scaled(anims::timing(anims::ANSWER_WAIT).first_ms),
                     people: None,
                     lit: None,
+                    tv: None,
                 }));
             } else {
                 let held = st.actors.get(&aid).is_some_and(|a| a.approval.is_some() && a.approval.as_deref() == call_id);
