@@ -11,7 +11,7 @@ const fn place(id: &'static str, here: (&'static str, &'static str), name: (&'st
 pub const CORRIDOR: &str = "koridor";
 pub const STATION: &str = "istasyon";
 
-pub const ROOMS: [Room; 19] = [
+pub const ROOMS: [Room; 22] = [
     place("salon", ("Salondayım.", "I am in the living room."), ("salon", "living room")),
     place("yatak", ("Yatak odasındayım.", "I am in the bedroom."), ("yatak odası", "bedroom")),
     place("banyo", ("Banyodayım.", "I am in the bathroom."), ("banyo", "bathroom")),
@@ -33,6 +33,9 @@ pub const ROOMS: [Room; 19] = [
     place("lab", ("Laboratuvardayım.", "I am in the lab."), ("laboratuvar", "lab")),
     place("muzik", ("Müzik odasındayım.", "I am in the music room."), ("müzik odası", "music room")),
     place("teras", ("Terastayım.", "I am in the glass-domed terrace."), ("teras", "terrace")),
+    place("oyun", ("Oyun odasındayım.", "I am in the game room."), ("oyun odası", "game room")),
+    place("sinema", ("Sinema odasındayım.", "I am in the cinema room."), ("sinema odası", "cinema room")),
+    place("hobi", ("Hobi odasındayım.", "I am in the hobby room."), ("hobi odası", "hobby room")),
     place("kafe", ("İstasyonda, kafe sokaktayım.", "I am in the station, on the café street."), ("kafe sokak", "café street")),
     place("park", ("İstasyonda, kubbe parktayım.", "I am in the station, in the dome park."), ("kubbe park", "dome park")),
     place("kamp", ("İstasyonda, kamp kubbesindeyim.", "I am in the station, in the camp dome."), ("kamp kubbesi", "camp dome")),
