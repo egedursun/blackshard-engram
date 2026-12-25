@@ -639,6 +639,7 @@ fn seed(sc: &Scene, name: &'static str, source: &'static str, forced: bool, engi
         result: Some(json!({ "status": "done", "affects": crate::life::affects(name) }).to_string()),
         shown: None,
         book: None,
+        tended: None,
     };
     activity::save_life(&sc.w.app.db(), &row).unwrap();
     id

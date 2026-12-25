@@ -9,6 +9,10 @@ pub const REPOT: &str = "repot";
 pub const HARVEST: &str = "harvest";
 pub const PICK_FLOWERS: &str = "pick_flowers";
 
+pub const PLANT_KEY: &str = "plant";
+pub const ROOM: &str = "sera";
+pub const SAME_STAND_M: f64 = 0.3;
+
 pub const KINDS: [&str; 6] = [WATER_PLANTS, PRUNE, SOW, REPOT, HARVEST, PICK_FLOWERS];
 
 pub const SPAN_MS: [(&str, u64, u64); 6] = [

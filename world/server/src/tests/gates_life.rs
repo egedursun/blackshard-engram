@@ -22,7 +22,7 @@ use crate::testkit::{eventually, of_type, quick, start_with, Fake, FakeTool, Tes
 const SIM: i64 = 9_000_001;
 const DAY: i64 = 24 * 60 * 60 * 1000;
 
-const PASTIMES: [(&str, &str, u64); 35] = [
+const PASTIMES: [(&str, &str, u64); 41] = [
     ("coffee", "coffee_machine", 45),
     ("snack", "fridge", 30),
     ("fruit", "kitchen_island", 30),
@@ -58,9 +58,29 @@ const PASTIMES: [(&str, &str, u64); 35] = [
     ("tea", "samovar", 120),
     ("turkish_coffee", "sand_stove", 120),
     ("ice_cream", "ice_cream_counter", 60),
+    ("water_plants", "plant_bed", 600),
+    ("prune", "plant_bed", 600),
+    ("sow", "plant_bed", 600),
+    ("repot", "plant_bed", 600),
+    ("harvest", "plant_bed", 600),
+    ("pick_flowers", "plant_bed", 600),
 ];
 
-const MANY: [&str; 7] = ["showcase", "gallery", "window_seat", "bench", "console", "planter", "garden"];
+const MANY: [&str; 13] = [
+    "showcase",
+    "gallery",
+    "window_seat",
+    "bench",
+    "console",
+    "planter",
+    "garden",
+    "water_plants",
+    "prune",
+    "sow",
+    "repot",
+    "harvest",
+    "pick_flowers",
+];
 
 const NEEDS: [(&str, u64, &str, u64, &str); 7] = [
     ("hunger", 2 * 60, "eat", 2 * 60, "synthesizer_food"),
@@ -295,7 +315,7 @@ fn every_brief_sit_kind_has_a_reachable_copy_from_every_rooms_stand_points() {
         .collect();
     assert_eq!(
         bare,
-        ["hobi", "muzik", "oyun", "sinema"],
+        ["hobi", "muzik", "oyun", "sinema", "spa"],
         "only the rooms still waiting for their items have no stand point"
     );
     for kind in kinds {
@@ -837,9 +857,15 @@ async fn a_walking_activity_is_cancelled_never_cut_and_a_cut_long_activity_cance
     let mut sc = scene(lively(100, 1000)).await;
     quiet(&sc).await;
     let here = sc.w.app.actor_position(sc.world, AGENT).unwrap();
+    let mut reach: BTreeMap<&str, f64> = BTreeMap::new();
+    for (_, item, _) in PASTIMES {
+        reach
+            .entry(item)
+            .or_insert_with(|| house().copies_of(item).map(|c| route_len(here, point(c.stand))).fold(f64::INFINITY, f64::min));
+    }
     let far = PASTIMES
         .iter()
-        .map(|(k, i, _)| (*k, house().copies_of(i).map(|c| route_len(here, point(c.stand))).fold(f64::INFINITY, f64::min)))
+        .map(|(k, i, _)| (*k, reach[i]))
         .filter(|(_, d)| d.is_finite())
         .max_by(|a, b| a.1.total_cmp(&b.1))
         .unwrap()
@@ -1202,6 +1228,7 @@ fn seed(sc: &Scene, name: &'static str, at: i64, ran: i64) -> i64 {
         result: Some(json!({ "status": "done", "affects": life::affects(name) }).to_string()),
         shown: None,
         book: None,
+        tended: None,
     };
     activity::save_life(&sc.w.app.db(), &row).unwrap();
     id

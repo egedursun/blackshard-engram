@@ -438,7 +438,7 @@ pub const TITLE_MORE: &str = "…";
 
 pub const DAY_PARTS: [(u32, u32); 4] = [(0, 6), (6, 12), (12, 18), (18, 24)];
 
-pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 35] = [
+pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 41] = [
     ("coffee", [1, 9, 5, 2]),
     ("snack", [2, 3, 5, 4]),
     ("fruit", [1, 6, 5, 3]),
@@ -474,6 +474,12 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 35] = [
     ("tea", [2, 6, 6, 5]),
     ("turkish_coffee", [1, 7, 4, 2]),
     ("ice_cream", [0, 2, 6, 3]),
+    ("water_plants", [0, 7, 5, 2]),
+    ("prune", [0, 5, 5, 1]),
+    ("sow", [0, 6, 4, 1]),
+    ("repot", [0, 4, 5, 1]),
+    ("harvest", [0, 5, 6, 2]),
+    ("pick_flowers", [0, 5, 5, 2]),
 ];
 
 pub const BEAT_WEIGHTS: [(&str, u32); 9] = [
@@ -532,7 +538,7 @@ pub const LIFE_MS: [(&str, u64); 7] = [
     ("exercise", 5 * 60 * 1000),
 ];
 
-pub const LEISURE_MS: [(&str, u64); 35] = [
+pub const LEISURE_MS: [(&str, u64); 41] = [
     ("coffee", 45 * 1000),
     ("snack", 30 * 1000),
     ("fruit", 30 * 1000),
@@ -568,6 +574,12 @@ pub const LEISURE_MS: [(&str, u64); 35] = [
     ("tea", 2 * 60 * 1000),
     ("turkish_coffee", 2 * 60 * 1000),
     ("ice_cream", 60 * 1000),
+    ("water_plants", 10 * 60 * 1000),
+    ("prune", 10 * 60 * 1000),
+    ("sow", 10 * 60 * 1000),
+    ("repot", 10 * 60 * 1000),
+    ("harvest", 10 * 60 * 1000),
+    ("pick_flowers", 10 * 60 * 1000),
 ];
 
 pub const LEISURE_SPAN_MS: [(&str, u64, u64); 2] = [("cigarette", 3 * 60 * 1000, 5 * 60 * 1000), ("cigar", 10 * 60 * 1000, 20 * 60 * 1000)];

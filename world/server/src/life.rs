@@ -2,11 +2,12 @@ use crate::layout::{house, point, Item};
 use crate::needs::{self, COUNT};
 use crate::protocol::Point;
 use crate::rules::{Rules, LEISURE_MS, LEISURE_SPAN_MS, LIFE_MS, NAP_SEATS, NONE_AFFECTED, RULES};
-use crate::text::{left_half, life_words, nap_place, phrase_of, LifeWords};
+use crate::text::{left_half, life_words, nap_place, phrase_of, place_phrase, LifeWords};
 
 pub const CRYO_IN: &str = "cryo_in";
 pub const CRYO_OUT: &str = "cryo_out";
 pub const EXERCISE: &str = "exercise";
+pub const BENCH: &str = "bench";
 pub const NAP: &str = "nap";
 pub const READ: &str = "read";
 pub const SLEEP: &str = "sleep";
@@ -30,7 +31,7 @@ pub const EXERCISES: [(&str, &str); 5] = [
     ("treadmill", "treadmill"),
 ];
 
-pub const LEISURE: [(&str, &str); 35] = [
+pub const LEISURE: [(&str, &str); 41] = [
     ("coffee", "coffee_machine"),
     ("snack", "fridge"),
     ("fruit", "kitchen_island"),
@@ -66,6 +67,12 @@ pub const LEISURE: [(&str, &str); 35] = [
     ("tea", "samovar"),
     ("turkish_coffee", "sand_stove"),
     ("ice_cream", "ice_cream_counter"),
+    ("water_plants", "plant_bed"),
+    ("prune", "plant_bed"),
+    ("sow", "plant_bed"),
+    ("repot", "plant_bed"),
+    ("harvest", "plant_bed"),
+    ("pick_flowers", "plant_bed"),
 ];
 
 pub const ASKED: [(&str, &str); 1] = [(NAP, NAP_SEATS[0])];
@@ -194,7 +201,11 @@ pub fn minutes_range(name: &str, rules: &Rules) -> Option<(u64, u64)> {
 }
 
 pub fn span_ms(name: &str) -> Option<(u64, u64)> {
-    LEISURE_SPAN_MS.iter().find(|(k, _, _)| *k == name).map(|(_, from, to)| (*from, *to))
+    LEISURE_SPAN_MS
+        .iter()
+        .chain(crate::rules::greenhouse::SPAN_MS.iter())
+        .find(|(k, _, _)| *k == name)
+        .map(|(_, from, to)| (*from, *to))
 }
 
 pub fn spanned_ms(name: &str, roll: usize) -> Option<u64> {
@@ -327,7 +338,11 @@ pub fn pick_pastime(rng: &mut Seeded, recent: &Recent, hour: u32, rules: &Rules)
             continue;
         }
         let base = leisure_weight(name, hour);
-        let spots: Vec<&'static Item> = copies(item).into_iter().filter(|c| !recent.spots.contains(&c.id)).collect();
+        let spots: Vec<&'static Item> = copies(item)
+            .into_iter()
+            .filter(|c| !recent.spots.contains(&c.id))
+            .filter(|c| !is_garden(name) || crate::greenhouse::plant_at(&c.id).is_some_and(|p| crate::greenhouse::accepts(name, p)))
+            .collect();
         if spots.is_empty() || base == 0 {
             continue;
         }
@@ -353,7 +368,25 @@ pub fn pick_leisure(last: Option<&str>, roll: usize) -> &'static str {
     choices[roll % choices.len()]
 }
 
+pub fn bench_room(copy: &Item) -> Option<&'static str> {
+    (copy.room == crate::rules::greenhouse::ROOM).then_some(crate::rules::greenhouse::ROOM)
+}
+
+pub fn is_garden(name: &str) -> bool {
+    crate::rules::greenhouse::KINDS.contains(&name)
+}
+
+pub fn plant(name: &str, variant: Option<&str>) -> Option<&'static str> {
+    variant
+        .filter(|_| is_garden(name))
+        .and_then(|v| crate::rules::greenhouse::plant(v))
+        .map(|p| p.id)
+}
+
 pub fn spots_of(name: &str, variant: Option<&str>) -> Vec<&'static Item> {
+    if let Some(id) = plant(name, variant) {
+        return crate::greenhouse::item_of(id).and_then(|item| house().item(item)).into_iter().collect();
+    }
     if name == NAP && variant.is_none() {
         return NAP_SEATS.iter().flat_map(|kind| copies(kind)).collect();
     }
@@ -465,6 +498,7 @@ pub struct Told {
     pub variant: Option<String>,
     pub shown: Option<String>,
     pub book: Option<String>,
+    pub tended: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -537,14 +571,24 @@ fn watched_lines(t: &Told, words: Option<LifeWords>) -> Option<Vec<(String, Stri
     )
 }
 
+fn tended_lines(t: &Told, words: Option<LifeWords>) -> Option<Vec<(String, String)>> {
+    if !is_garden(&t.kind) || t.status != "done" || words.is_some() {
+        return None;
+    }
+    let tended = crate::greenhouse::Tended::parse(t.tended.as_deref()?)?;
+    let lines = crate::greenhouse::told_lines(&t.kind, &tended);
+    (!lines.is_empty()).then_some(lines)
+}
+
 fn told_lines(t: &Told, words: Option<LifeWords>) -> Vec<(String, String)> {
     watched_lines(t, words)
         .or_else(|| read_lines(t, words))
+        .or_else(|| tended_lines(t, words))
         .unwrap_or_else(|| told_line(t, words).into_iter().collect())
 }
 
 fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
-    let p = phrase_of(&t.kind)?;
+    let p = place_phrase(&t.kind, t.variant.as_deref()).or_else(|| phrase_of(&t.kind))?;
     let timed = gain_ms(&t.kind, &crate::rules::RULES).is_some() || t.kind == NAP;
     let minutes = ((t.ran_ms as f64) / 60_000.0).round().max(1.0) as i64;
     let words = words.unwrap_or(match (t.status.as_str(), t.forced, timed) {
@@ -649,6 +693,7 @@ mod tests {
             variant: Some(program.to_string()),
             shown,
             book: None,
+            tended: None,
         }
     }
 
@@ -787,13 +832,14 @@ mod tests {
             variant: None,
             shown: None,
             book: None,
+            tended: None,
         }
     }
 
     #[test]
     fn every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase() {
         let all: Vec<Kind> = kinds().collect();
-        assert_eq!(all.len(), 43);
+        assert_eq!(all.len(), 49);
         for k in &all {
             assert!(base_ms(k.name) > 0, "{}", k.name);
             assert!(phrase_of(k.name).is_some(), "{}", k.name);
@@ -940,6 +986,64 @@ mod tests {
             &RULES,
         );
         assert_eq!(tea.tr, ["Çay yarıda kaldı."]);
+    }
+
+    #[test]
+    fn a_gardening_session_is_told_with_what_it_did_to_the_plant_and_a_cut_one_with_the_usual_words() {
+        let tended = crate::greenhouse::Tended {
+            plant: "domates".into(),
+            from: 2,
+            to: 3,
+            outcome: crate::greenhouse::Outcome::Grew,
+        };
+        let done = Told {
+            variant: Some("domates".into()),
+            tended: Some(tended.stored()),
+            ..told("water_plants", "done", false, false, 600_000)
+        };
+        let lines = note_lines(
+            &NoteFacts {
+                since: vec![done],
+                ..NoteFacts::default()
+            },
+            &RULES,
+        );
+        assert_eq!(lines.tr, ["Seradaki domatesleri suladım.", "Domatesler meyve verdi."]);
+        assert_eq!(lines.en.len(), 2);
+        let cut = note_lines(
+            &NoteFacts {
+                since: vec![told("prune", "cut", false, false, 120_000)],
+                ..NoteFacts::default()
+            },
+            &RULES,
+        );
+        assert_eq!(cut.tr, ["Budama yarıda kaldı."]);
+        for k in crate::rules::greenhouse::KINDS {
+            assert!(is_leisure(k) && affects(k) == NONE_AFFECTED, "{k}");
+            assert_eq!(item_of(k, Some("gul")), Some("plant_bed"));
+            assert_eq!(span_ms(k), Some((300_000, 900_000)));
+        }
+        assert_eq!(spots_of("sow", Some("lale")).iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), ["plant_bed_7"]);
+    }
+
+    #[test]
+    fn the_greenhouse_bench_has_its_own_words_and_the_corridor_benches_keep_theirs() {
+        let sat = |variant: Option<&str>, status: &str| {
+            note_lines(
+                &NoteFacts {
+                    since: vec![Told {
+                        variant: variant.map(str::to_string),
+                        ..told("bench", status, false, false, 30_000)
+                    }],
+                    ..NoteFacts::default()
+                },
+                &RULES,
+            )
+        };
+        assert_eq!(sat(Some("sera"), "done").tr, ["Seradaki bankta oturdum."]);
+        assert_eq!(sat(Some("sera"), "done").en, ["I sat on the bench in the greenhouse."]);
+        assert_eq!(sat(Some("sera"), "cut").tr, ["Seradaki bank yarıda kaldı."]);
+        assert_eq!(sat(None, "done").tr, ["Koridor bankında oturdum."]);
     }
 
     #[test]

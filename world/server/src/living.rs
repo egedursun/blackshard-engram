@@ -36,6 +36,7 @@ fn described(code: Code, lang: Lang) -> String {
 pub fn tools(rules: &Rules, lang: Lang) -> Vec<Tool> {
     let types: Vec<&str> = life::kinds().map(|k| k.name).collect();
     let exercises: Vec<&str> = life::EXERCISES.iter().map(|(v, _)| *v).collect();
+    let plants: Vec<&str> = crate::rules::greenhouse::PLANTS.iter().map(|p| p.id).collect();
     let live = json!({
         "type": "object",
         "properties": {
@@ -50,6 +51,7 @@ pub fn tools(rules: &Rules, lang: Lang) -> Vec<Tool> {
                         "minutes": { "type": "integer", "minimum": rules.minutes_min, "maximum": rules.sleep_minutes_max },
                         "exercise": { "type": "string", "enum": exercises },
                         "channel": { "type": "string", "enum": crate::tv::ids() },
+                        "plant": { "type": "string", "enum": plants },
                         "book": {
                             "type": "object",
                             "properties": {
@@ -160,9 +162,15 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
             }
             (Some(_), None) => None,
         };
-        let variant = match (item.get("exercise"), item.get("channel")) {
-            (Some(v), _) if name == life::EXERCISE && !v.is_null() => Some(v.as_str().and_then(life::variant).ok_or(Code::LiveBadInput)?),
-            (_, Some(v)) if name == life::TV && !v.is_null() => Some(v.as_str().and_then(crate::tv::channel_id).ok_or(Code::LiveBadInput)?),
+        let variant = match (item.get("exercise"), item.get("channel"), item.get(crate::rules::greenhouse::PLANT_KEY)) {
+            (Some(v), _, _) if name == life::EXERCISE && !v.is_null() => Some(v.as_str().and_then(life::variant).ok_or(Code::LiveBadInput)?),
+            (_, Some(v), _) if name == life::TV && !v.is_null() => Some(v.as_str().and_then(crate::tv::channel_id).ok_or(Code::LiveBadInput)?),
+            (_, _, Some(v)) if life::is_garden(name) && !v.is_null() => Some(
+                v.as_str()
+                    .and_then(crate::greenhouse::named)
+                    .filter(|p| crate::greenhouse::accepts(name, p))
+                    .ok_or(Code::LiveBadInput)?,
+            ),
             _ => None,
         };
         let book = match item.get("book") {
@@ -190,6 +198,13 @@ fn asked_book(v: &Value) -> Result<crate::books::Asked, Code> {
         Some(g) => Some(g.as_str().and_then(crate::books::genre_id).ok_or(Code::LiveBadInput)?),
     };
     Ok(crate::books::Asked { title, author, genre })
+}
+
+fn save_garden(conn: &Connection, world: i64, garden: &crate::greenhouse::Garden) -> rusqlite::Result<()> {
+    for p in &garden.plants {
+        crate::greenhouse::save_plant(conn, world, p)?;
+    }
+    crate::greenhouse::save_picks(conn, world, garden, now_ms())
 }
 
 fn settings_json(conn: &Connection, world: i64) -> rusqlite::Result<Value> {
@@ -288,6 +303,7 @@ fn told_of(d: &LifeDone) -> Told {
         variant: d.variant.clone(),
         shown: d.shown.clone(),
         book: d.book.clone(),
+        tended: d.tended.clone(),
     }
 }
 
@@ -339,6 +355,7 @@ impl App {
                 LifeWrite::Needs { values, at } => activity::save_needs(&tx, world, &KEYS, values, *at),
                 LifeWrite::Leftover { id, reason } => activity::add_leftover(&tx, world, *id, reason),
                 LifeWrite::Book(shelved) => crate::books::save(&tx, world, shelved),
+                LifeWrite::Garden(garden) => save_garden(&tx, world, garden),
             };
             if done.is_err() {
                 self.note("life_write_failed", &[("world", Field::Num(world))]);
@@ -358,9 +375,10 @@ impl App {
         if loaded {
             return;
         }
-        let (settings, stored, drinks, shelf) = {
+        let (settings, stored, drinks, shelf, garden) = {
             let db = self.db();
             let shelf = crate::books::load(&db, world).unwrap_or_default();
+            let garden = crate::greenhouse::load(&db, world, now_ms() + self.clock_skew.load(Ordering::SeqCst)).unwrap_or_default();
             let since = now_ms() - crate::rules::DRUNK_RECALL_MS as i64;
             let drinks = activity::drinks(&db, world, &crate::rules::ALCOHOL_KINDS, since).unwrap_or_default();
             let settings = life_settings(&db, world, &self.rules).unwrap_or_else(|_| LifeSettings::defaults(&self.rules));
@@ -376,7 +394,7 @@ impl App {
                 }
                 Needs { values, at }
             });
-            (settings, stored, drinks, shelf)
+            (settings, stored, drinks, shelf, garden)
         };
         let ids = Arc::clone(&self.life_ids);
         self.with_stage(world, |st, _| {
@@ -384,6 +402,7 @@ impl App {
                 st.life_load(world, ids, settings, stored, now_ms());
                 st.life_drinks(&drinks);
                 st.life_books(shelf);
+                st.life_garden(garden);
             }
         });
     }
@@ -485,6 +504,15 @@ impl App {
         let _ = activity::tell_leftovers(&db, world, &told.leftovers);
     }
 
+    pub fn garden_view(&self, world: i64) -> crate::protocol::GreenhouseView {
+        if let Some(view) = self.body.guard().get(&world).filter(|st| st.life.loaded).map(|st| st.life.garden.view()) {
+            return view;
+        }
+        crate::greenhouse::load(&self.db(), world, now_ms() + self.clock_skew.load(Ordering::SeqCst))
+            .unwrap_or_default()
+            .view()
+    }
+
     pub fn here_note(&self, world: i64) -> NoteLines {
         let now = now_ms();
         let (mut seen, loaded) = {
@@ -495,6 +523,8 @@ impl App {
         if !loaded {
             seen.drunk = self.stored_drunk(world, now + self.clock_skew.load(Ordering::SeqCst));
             seen.books = crate::books::load(&self.db(), world).unwrap_or_default();
+            seen.clock = now + self.clock_skew.load(Ordering::SeqCst);
+            seen.garden = crate::greenhouse::load(&self.db(), world, seen.clock).unwrap_or_default();
         }
         crate::here::lines(&seen, &self.look_of(world), &self.calendar_of(world), &self.rules)
     }
@@ -524,6 +554,7 @@ impl App {
                         variant: a.variant.map(str::to_string),
                         shown: None,
                         book: a.book.as_ref().map(crate::books::Reading::stored),
+                        tended: a.tended.as_ref().map(crate::greenhouse::Tended::stored),
                     }),
                 ),
                 None => (None, None),
@@ -693,6 +724,40 @@ mod tests {
     use crate::rules::RULES;
 
     #[test]
+    fn gardening_takes_an_optional_plant_by_name_and_refuses_one_the_pastime_does_not_take() {
+        let (asked, _) = parse_requests(
+            &json!({ "activities": [
+                { "type": "water_plants", "plant": "domates" },
+                { "type": "sow", "plant": "Lale" },
+                { "type": "harvest" },
+                { "type": "coffee", "plant": "gul" }
+            ] }),
+            &RULES,
+        )
+        .unwrap();
+        assert_eq!(asked.iter().map(|r| r.variant).collect::<Vec<_>>(), [Some("domates"), Some("lale"), None, None]);
+        for bad in [
+            json!({ "type": "sow", "plant": "gul" }),
+            json!({ "type": "repot", "plant": "domates" }),
+            json!({ "type": "pick_flowers", "plant": "kaktus" }),
+            json!({ "type": "water_plants", "plant": "palmiye" }),
+            json!({ "type": "prune", "plant": 3 }),
+        ] {
+            assert_eq!(
+                parse_requests(&json!({ "activities": [bad.clone()] }), &RULES).err(),
+                Some(Code::LiveBadInput),
+                "{bad}"
+            );
+        }
+        let live = &tools(&RULES, Lang::En)[0];
+        let plants = live.input_schema["properties"]["activities"]["items"]["properties"]["plant"]["enum"]
+            .as_array()
+            .unwrap()
+            .len();
+        assert_eq!(plants, crate::rules::greenhouse::PLANTS.len());
+    }
+
+    #[test]
     fn read_takes_an_optional_book_with_a_title_an_author_and_a_listed_genre_and_the_book_means_nothing_elsewhere() {
         let ok = parse_requests(
             &json!({ "activities": [
@@ -850,7 +915,7 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .len(),
-            43
+            49
         );
         let activity = all.iter().find(|t| t.name == ACTIVITY).unwrap();
         assert_eq!(activity.input_schema["properties"]["limit"]["maximum"], 100);

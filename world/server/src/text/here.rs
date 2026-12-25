@@ -10,7 +10,7 @@ const fn place(id: &'static str, here: (&'static str, &'static str), name: (&'st
 
 pub const CORRIDOR: &str = "koridor";
 
-pub const ROOMS: [Room; 17] = [
+pub const ROOMS: [Room; 19] = [
     place("salon", ("Salondayım.", "I am in the living room."), ("salon", "living room")),
     place("yatak", ("Yatak odasındayım.", "I am in the bedroom."), ("yatak odası", "bedroom")),
     place("banyo", ("Banyodayım.", "I am in the bathroom."), ("banyo", "bathroom")),
@@ -35,10 +35,12 @@ pub const ROOMS: [Room; 17] = [
     place("oyun", ("Oyun odasındayım.", "I am in the game room."), ("oyun odası", "game room")),
     place("sinema", ("Sinema odasındayım.", "I am in the cinema room."), ("sinema odası", "cinema room")),
     place("hobi", ("Hobi odasındayım.", "I am in the hobby room."), ("hobi odası", "hobby room")),
+    place("sera", ("Seradayım.", "I am in the greenhouse."), ("sera", "greenhouse")),
+    place("spa", ("Spa merkezindeyim.", "I am in the spa center."), ("spa merkezi", "spa center")),
     place(CORRIDOR, ("Koridordayım.", "I am in the corridor."), ("koridor", "corridor")),
 ];
 
-pub const ITEMS: [(&str, &str, &str); 68] = [
+pub const ITEMS: [(&str, &str, &str); 69] = [
     ("aquarium", "akvaryum", "aquarium"),
     ("armchair", "tekli koltuk", "armchair"),
     ("ashtray_stand", "ayaklı kül tablası", "standing ashtray"),
@@ -76,6 +78,7 @@ pub const ITEMS: [(&str, &str, &str); 68] = [
     ("orb_bench", "anı küresi tezgâhı", "memory orb bench"),
     ("orb_cabinet", "anı küresi dolabı", "memory orb cabinet"),
     ("planet_model", "gezegen maketi", "planet model"),
+    ("plant_bed", "sera yatağı", "greenhouse bed"),
     ("plant_wall", "bitki duvarı", "plant wall"),
     ("planter", "saksılık", "planter"),
     ("plasma_core", "plazma çekirdeği", "plasma core"),
@@ -109,7 +112,7 @@ pub const ITEMS: [(&str, &str, &str); 68] = [
     ("wine_corner", "şarap köşesi", "wine corner"),
 ];
 
-pub const DOING: [(&str, &str, &str); 42] = [
+pub const DOING: [(&str, &str, &str); 48] = [
     ("eat", "yemek yiyorum", "I am eating a meal"),
     ("drink", "su içiyorum", "I am drinking water"),
     ("sleep", "uyuyorum", "I am sleeping"),
@@ -160,6 +163,12 @@ pub const DOING: [(&str, &str, &str); 42] = [
         "I am making Turkish coffee on hot sand and drinking it",
     ),
     ("ice_cream", "terasta dondurma yiyorum", "I am having ice cream on the terrace"),
+    ("water_plants", "serada bitkileri suluyorum", "I am watering the plants in the greenhouse"),
+    ("prune", "serada bitkileri buduyorum", "I am pruning the plants in the greenhouse"),
+    ("sow", "seraya tohum ekiyorum", "I am sowing seeds in the greenhouse"),
+    ("repot", "serada saksı değiştiriyorum", "I am repotting a plant in the greenhouse"),
+    ("harvest", "seradan ürün topluyorum", "I am harvesting in the greenhouse"),
+    ("pick_flowers", "seradan çiçek topluyorum", "I am picking flowers in the greenhouse"),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

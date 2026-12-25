@@ -445,7 +445,7 @@ mod tests {
     use super::*;
     use crate::db;
     use crate::here::tests as steer;
-    use crate::text::greenhouse::{EN_OPENERS, PHRASES, TR_OPENERS};
+    use crate::text::greenhouse::{EN_OPENERS, PHRASES, ROOM_PHRASES, TR_OPENERS};
 
     const H: i64 = 60 * 60 * 1000;
 
@@ -704,6 +704,19 @@ mod tests {
             }
         }
         assert_eq!(PHRASES.map(|p| p.kind), rules::KINDS);
+        for (_, room, p) in ROOM_PHRASES {
+            assert_eq!(room, rules::ROOM);
+            for w in steer::words(p.past.0).into_iter().chain(steer::words(p.noun.0)) {
+                assert!(
+                    !steer::TR_BANNED_WORDS.contains(&w.as_str()) && !steer::TR_BANNED_STEMS.iter().any(|b| w.starts_with(b)),
+                    "{w}"
+                );
+                assert!(!steer::TR_MAY_PARTS.iter().any(|b| w.contains(b)), "{w}");
+            }
+            for w in steer::words(p.past.1).into_iter().chain(steer::words(p.noun.1)) {
+                assert!(!steer::EN_BANNED.contains(&w.as_str()), "{w}");
+            }
+        }
     }
 
     #[test]

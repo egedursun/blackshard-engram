@@ -13,6 +13,14 @@ use crate::path::{along, distance, length, segment_to_rect, to_segment};
 use crate::protocol::{ActivityView, AnimationStart, LifeStatus, NeedView, NeedsView, Point, ServerEvent};
 use crate::rules::{Rules, AGENT, BEAT_REST_MS, BEAT_WEIGHTS, CAMERA_HEADING, GLAZING, RULES, SELF_SOURCE, WINDOW_IN_MM};
 
+fn variant_key(kind: &str) -> &'static str {
+    if life::is_garden(kind) {
+        crate::rules::greenhouse::PLANT_KEY
+    } else {
+        "exercise"
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum After {
     Now,
@@ -55,6 +63,7 @@ pub struct Act {
     pub begin_value: f64,
     pub book: Option<Reading>,
     pub show: Option<crate::tv::Show>,
+    pub tended: Option<crate::greenhouse::Tended>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -81,6 +90,7 @@ pub enum LifeWrite {
     Needs { values: [f64; COUNT], at: i64 },
     Leftover { id: i64, reason: &'static str },
     Book(Box<Shelved>),
+    Garden(Box<crate::greenhouse::Garden>),
 }
 
 #[derive(Default)]
@@ -122,6 +132,7 @@ pub struct Life {
     pub tv_news_at: Option<i64>,
     pub drunk: crate::drunk::Drunk,
     pub books: Vec<Shelved>,
+    pub garden: crate::greenhouse::Garden,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -376,12 +387,13 @@ impl Stage {
         self.life.ids = Some(ids);
         self.life.settings = settings;
         self.life.needs = stored.unwrap_or_else(|| Needs::full(now + self.life.skew, &self.rules));
+        self.life.garden = crate::greenhouse::Garden::seeded(now + self.life.skew);
         self.life.loaded = true;
         self.life.open = false;
         self.life.last_write = if fresh { i64::MIN / 2 } else { now + self.life.skew };
     }
 
-    fn lnow(&self, now: i64) -> i64 {
+    pub(crate) fn lnow(&self, now: i64) -> i64 {
         now + self.life.skew
     }
 
@@ -396,6 +408,10 @@ impl Stage {
 
     pub(crate) fn life_books(&mut self, shelf: Vec<Shelved>) {
         self.life.books = shelf;
+    }
+
+    pub(crate) fn life_garden(&mut self, garden: crate::greenhouse::Garden) {
+        self.life.garden = garden;
     }
 
     fn drank(&mut self, act: &Act, at: i64) {
@@ -926,6 +942,10 @@ impl Stage {
                 r["channel"] = serde_json::json!(s.channel);
                 r["program"] = serde_json::json!(s.program);
             }
+            if let Some(t) = &act.tended {
+                r["plant"] = serde_json::json!(t.plant);
+                r["stage"] = serde_json::json!(crate::rules::greenhouse::STAGES[usize::from(t.to.min(crate::rules::greenhouse::TOP))]);
+            }
             r.to_string()
         });
         LifeRow {
@@ -952,6 +972,7 @@ impl Stage {
             result,
             book: act.book.as_ref().map(Reading::stored),
             shown: act.show.as_ref().map(crate::tv::Show::stored),
+            tended: act.tended.as_ref().map(crate::greenhouse::Tended::stored),
         }
     }
 
@@ -1095,6 +1116,9 @@ impl Stage {
         if act.kind.name == life::READ {
             act.variant = life::read_spot(Some(copy.item.as_str()));
         }
+        if act.kind.name == life::BENCH {
+            act.variant = life::bench_room(copy);
+        }
         act.stops = life::stops(act.kind.name, copy);
         self.leave_queue(AGENT, out);
         self.release(AGENT, out);
@@ -1210,6 +1234,13 @@ impl Stage {
         let Some(mut act) = self.life.running.take() else { return };
         self.drank(&act, end);
         let read_at = self.lnow(end);
+        if let Some(plant) = life::plant(act.kind.name, act.variant) {
+            if let Some(t) = crate::greenhouse::apply(act.kind.name, plant, &mut self.life.garden, read_at) {
+                act.tended = Some(t);
+                out.life.push(LifeWrite::Garden(Box::new(self.life.garden.clone())));
+                out.events.push(ServerEvent::Greenhouse(self.life.garden.view()));
+            }
+        }
         if let Some(r) = act.book.as_mut() {
             if let Some(s) = books::advance(&mut self.life.books, &r.book, read_at) {
                 r.to = Some(s.point);
@@ -1410,7 +1441,7 @@ impl Stage {
             self.tv_program(variant)
         } else {
             if let Some(v) = variant {
-                input["exercise"] = serde_json::json!(v);
+                input[variant_key(kind.name)] = serde_json::json!(v);
             }
             variant
         };
@@ -1434,7 +1465,43 @@ impl Stage {
             begin_value: 0.0,
             book: None,
             show: None,
+            tended: None,
         }
+    }
+
+    fn choose_plant(&mut self, act: &mut Act, now: i64) {
+        if !life::is_garden(act.kind.name) {
+            return;
+        }
+        let mut rng = life::Seeded::slot(self.rules.life_seed ^ act.id as u64, self.life.world, now);
+        let at = self.lnow(now);
+        let here = self.actors.get(AGENT).map(|a| a.position(now));
+        let stood = |item: &str| {
+            let stand = house().item(item).map(|i| point(i.stand));
+            here.zip(stand).is_some_and(|(h, s)| distance(h, s) < crate::rules::greenhouse::SAME_STAND_M)
+        };
+        let mut fresh = self.life.garden.clone();
+        fresh
+            .plants
+            .retain(|p| crate::greenhouse::item_of(p.id).is_none_or(|item| !stood(item) && !self.life.recent.spots.iter().any(|s| s == item)));
+        let spotted = act
+            .copy
+            .and_then(|c| crate::greenhouse::plant_at(&c.id))
+            .filter(|p| crate::greenhouse::accepts(act.kind.name, p));
+        let mut away = self.life.garden.clone();
+        away.plants.retain(|p| crate::greenhouse::item_of(p.id).is_none_or(|item| !stood(item)));
+        let chosen = life::plant(act.kind.name, act.variant)
+            .or_else(|| crate::greenhouse::choose(act.kind.name, &fresh, at, &mut rng))
+            .or(spotted)
+            .or_else(|| crate::greenhouse::choose(act.kind.name, &away, at, &mut rng))
+            .or_else(|| crate::greenhouse::choose(act.kind.name, &self.life.garden, at, &mut rng))
+            .or_else(|| crate::greenhouse::ids(act.kind.name).first().copied());
+        let Some(plant) = chosen else { return };
+        act.variant = Some(plant);
+        act.copy = life::spots_of(act.kind.name, Some(plant)).first().copied();
+        let mut input: serde_json::Value = serde_json::from_str(&act.input).unwrap_or_default();
+        input[variant_key(act.kind.name)] = serde_json::json!(plant);
+        act.input = input.to_string();
     }
 
     fn choose_book(&self, act: &mut Act, asked: Option<&Asked>, now: i64) {
@@ -1499,6 +1566,7 @@ impl Stage {
         act.engine = true;
         act.copy = spot;
         self.choose_book(&mut act, None, now);
+        self.choose_plant(&mut act, now);
         out.life.push(LifeWrite::Row(Box::new(self.row(&act, LifeStatus::Planned, None, None, None))));
         self.life_start(act, now, hold, out);
     }
@@ -1633,6 +1701,7 @@ impl Stage {
             };
             let mut act = self.new_act(r.kind, variant, r.minutes, now);
             self.choose_book(&mut act, r.book.as_ref(), now);
+            self.choose_plant(&mut act, now);
             if r.variant.is_none() && act.variant.is_some() && r.kind.name == life::EXERCISE {
                 let mut input: serde_json::Value = serde_json::from_str(&act.input).unwrap_or_default();
                 input["exercise"] = serde_json::json!(act.variant);
@@ -3674,5 +3743,136 @@ mod tests {
         let mut events = out.events;
         events.extend(run(&mut st, 0, 30_000, 250, Some("c")));
         assert!(events.iter().all(|e| !matches!(e, ServerEvent::AnimationStart(a) if a.book.is_some())));
+    }
+
+    fn gardening(st: &mut Stage, job: &str, name: &str, plant: Option<&'static str>, from: i64, to: i64) -> (Vec<LifeWrite>, Vec<ServerEvent>) {
+        let mut out = Out::default();
+        let kind = life::kind(name).unwrap();
+        request(
+            st,
+            job,
+            Request {
+                kind,
+                variant: plant,
+                minutes: None,
+                book: None,
+            },
+            from,
+            &mut out,
+        );
+        let mut writes = out.life;
+        let mut events = out.events;
+        let mut t = from;
+        while t <= to
+            && !writes
+                .iter()
+                .any(|w| matches!(w, LifeWrite::Row(r) if r.activity == name && r.status == LifeStatus::Done))
+        {
+            let mut out = Out::default();
+            st.life_tick(&tick(t, Some(job)), &mut out);
+            writes.extend(out.life);
+            events.extend(out.events);
+            t += 500;
+        }
+        (writes, events)
+    }
+
+    fn garden_rows(writes: &[LifeWrite], name: &str, status: LifeStatus) -> Vec<LifeRow> {
+        writes
+            .iter()
+            .filter_map(|w| match w {
+                LifeWrite::Row(r) if r.activity == name && r.status == status => Some((**r).clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn watering_a_named_plant_walks_to_its_station_grows_it_one_stage_and_stores_what_changed() {
+        let mut st = still();
+        st.life_garden(crate::greenhouse::Garden::seeded(0));
+        let (writes, events) = gardening(&mut st, "j1", "water_plants", Some("marul"), 1_000, 1_500_000);
+        let done = garden_rows(&writes, "water_plants", LifeStatus::Done);
+        assert_eq!(done.len(), 1);
+        assert_eq!(done[0].copy, Some("plant_bed_4"));
+        assert_eq!(done[0].variant, Some("marul"));
+        let input: serde_json::Value = serde_json::from_str(&done[0].input).unwrap();
+        assert_eq!(input["plant"], "marul");
+        let t = crate::greenhouse::Tended::parse(done[0].tended.as_deref().unwrap()).unwrap();
+        assert_eq!((t.plant.as_str(), t.from, t.to, t.outcome), ("marul", 2, 3, crate::greenhouse::Outcome::Grew));
+        let saved = writes.iter().find_map(|w| match w {
+            LifeWrite::Garden(g) => g.plant("marul").map(|p| p.stage),
+            _ => None,
+        });
+        assert_eq!(saved, Some(3));
+        assert!(events
+            .iter()
+            .any(|e| matches!(e, ServerEvent::Greenhouse(v) if v.plants.iter().any(|p| p.id == "marul" && p.stage == 3))));
+        assert_eq!(st.life.garden.plant("marul").map(|p| p.stage), Some(3));
+    }
+
+    #[test]
+    fn without_a_plant_the_world_picks_one_the_pastime_takes_and_works_at_its_station() {
+        for name in crate::rules::greenhouse::KINDS {
+            let mut st = still();
+            st.life_garden(crate::greenhouse::Garden::seeded(0));
+            let mut out = Out::default();
+            let kind = life::kind(name).unwrap();
+            request(
+                &mut st,
+                "j1",
+                Request {
+                    kind,
+                    variant: None,
+                    minutes: None,
+                    book: None,
+                },
+                1_000,
+                &mut out,
+            );
+            let act = st.life.running.as_ref().or(st.life.queue.front()).expect("an act");
+            let plant = act.variant.expect("a plant");
+            assert!(crate::greenhouse::accepts(name, plant), "{name}: {plant}");
+            assert_eq!(act.copy.map(|c| c.id.as_str()), crate::greenhouse::item_of(plant), "{name}");
+            assert_eq!(life::anim_of(name, act.variant), name);
+        }
+    }
+
+    #[test]
+    fn a_gardening_session_cut_short_changes_no_plant() {
+        let mut st = still();
+        st.life_garden(crate::greenhouse::Garden::seeded(0));
+        let before = st.life.garden.clone();
+        let mut out = Out::default();
+        let kind = life::kind("harvest").unwrap();
+        request(
+            &mut st,
+            "a",
+            Request {
+                kind,
+                variant: Some("domates"),
+                minutes: None,
+                book: None,
+            },
+            1_000,
+            &mut out,
+        );
+        run(&mut st, 1_000, 200_000, 500, Some("a"));
+        assert!(matches!(st.life.running.as_ref().map(|a| a.phase), Some(Phase::Running { .. })));
+        let mut out = Out::default();
+        st.life_job_came("b", 200_000, &mut out);
+        assert_eq!(garden_rows(&out.life, "harvest", LifeStatus::Cut).len(), 1);
+        assert!(!out.life.iter().any(|w| matches!(w, LifeWrite::Garden(_))));
+        assert_eq!(st.life.garden, before);
+    }
+
+    #[test]
+    fn the_greenhouse_bench_is_told_apart_from_the_corridor_benches() {
+        let h = house();
+        let sera = h.item("bench_12").expect("the greenhouse bench");
+        assert_eq!(life::bench_room(sera), Some("sera"));
+        for b in h.copies_of(life::BENCH).filter(|b| b.id != "bench_12") {
+            assert_eq!(life::bench_room(b), None, "{}", b.id);
+        }
     }
 }

@@ -94,6 +94,7 @@ pub struct LifeRow {
     pub result: Option<String>,
     pub shown: Option<String>,
     pub book: Option<String>,
+    pub tended: Option<String>,
 }
 
 pub fn log_status(status: LifeStatus) -> &'static str {
@@ -107,9 +108,9 @@ pub fn log_status(status: LifeStatus) -> &'static str {
 
 pub fn save_life(conn: &Connection, row: &LifeRow) -> Sql<()> {
     conn.execute(
-        "INSERT INTO life_activities (id, world_id, type, variant, planned_ms, status, forced, by_job, started_at, ended_at, gained, kind, item, copy, source, engine, cut_by, requested_at, input, shown, book)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21)
-         ON CONFLICT(id) DO UPDATE SET status = excluded.status, started_at = excluded.started_at, ended_at = excluded.ended_at, gained = excluded.gained, copy = excluded.copy, cut_by = excluded.cut_by, variant = excluded.variant, item = excluded.item, shown = coalesce(excluded.shown, shown), book = coalesce(excluded.book, book)",
+        "INSERT INTO life_activities (id, world_id, type, variant, planned_ms, status, forced, by_job, started_at, ended_at, gained, kind, item, copy, source, engine, cut_by, requested_at, input, shown, book, tended)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22)
+         ON CONFLICT(id) DO UPDATE SET status = excluded.status, started_at = excluded.started_at, ended_at = excluded.ended_at, gained = excluded.gained, copy = excluded.copy, cut_by = excluded.cut_by, variant = excluded.variant, item = excluded.item, shown = coalesce(excluded.shown, shown), book = coalesce(excluded.book, book), tended = coalesce(excluded.tended, tended)",
         params![
             row.id,
             row.world_id,
@@ -132,6 +133,7 @@ pub fn save_life(conn: &Connection, row: &LifeRow) -> Sql<()> {
             row.input,
             row.shown,
             row.book,
+            row.tended,
         ],
     )?;
     if row.status == LifeStatus::Planned {
@@ -201,6 +203,7 @@ pub struct LifeDone {
     pub variant: Option<String>,
     pub shown: Option<String>,
     pub book: Option<String>,
+    pub tended: Option<String>,
 }
 
 fn done_of(r: &Row) -> Sql<LifeDone> {
@@ -222,6 +225,7 @@ fn done_of(r: &Row) -> Sql<LifeDone> {
         variant: r.get(10)?,
         shown: r.get(11)?,
         book: r.get(12)?,
+        tended: r.get(13)?,
     })
 }
 
@@ -229,7 +233,7 @@ const DONE_COLUMNS: &str = "l.id, l.type, l.status, l.forced, l.engine, l.starte
 
 pub fn untold(conn: &Connection, world_id: i64) -> Sql<Vec<LifeDone>> {
     let mut stmt = conn.prepare(&format!(
-        "SELECT {DONE_COLUMNS}, NULL, l.variant, l.shown, l.book FROM life_activities l WHERE l.world_id = ?1 AND l.noted_at IS NULL AND l.status IN ('done', 'cut', 'cancelled') ORDER BY coalesce(l.ended_at, l.requested_at), l.id"
+        "SELECT {DONE_COLUMNS}, NULL, l.variant, l.shown, l.book, l.tended FROM life_activities l WHERE l.world_id = ?1 AND l.noted_at IS NULL AND l.status IN ('done', 'cut', 'cancelled') ORDER BY coalesce(l.ended_at, l.requested_at), l.id"
     ))?;
     let rows = stmt.query_map([world_id], done_of)?;
     rows.collect()
@@ -245,7 +249,7 @@ pub fn mark_noted(conn: &Connection, ids: &[i64]) -> Sql<()> {
 
 pub fn leftovers(conn: &Connection, world_id: i64) -> Sql<Vec<LifeDone>> {
     let mut stmt = conn.prepare(&format!(
-        "SELECT {DONE_COLUMNS}, o.reason, l.variant, l.shown, l.book FROM leftovers o JOIN life_activities l ON l.id = o.activity_id WHERE o.world_id = ?1 AND o.told_at IS NULL ORDER BY o.rowid"
+        "SELECT {DONE_COLUMNS}, o.reason, l.variant, l.shown, l.book, l.tended FROM leftovers o JOIN life_activities l ON l.id = o.activity_id WHERE o.world_id = ?1 AND o.told_at IS NULL ORDER BY o.rowid"
     ))?;
     let rows = stmt.query_map([world_id], done_of)?;
     rows.collect()

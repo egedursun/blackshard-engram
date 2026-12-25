@@ -133,3 +133,13 @@ pub const PHRASES: [Phrase; 6] = [
         ("çiçek toplamak", "picking flowers"),
     ),
 ];
+
+pub const ROOM_PHRASES: [(&str, &str, Phrase); 1] = [(
+    "bench",
+    "sera",
+    phrase(
+        "bench",
+        ("seradaki bankta oturdum", "sat on the bench in the greenhouse"),
+        ("seradaki bank", "the greenhouse bench"),
+    ),
+)];

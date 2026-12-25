@@ -70,6 +70,8 @@ impl Stage {
             robots,
             drunk: self.drunk_level(now),
             books: self.life.books.clone(),
+            garden: self.life.garden.clone(),
+            clock: self.lnow(now),
         }
     }
 }
@@ -83,6 +85,8 @@ pub fn asleep(now: i64) -> Seen {
         robots: Vec::new(),
         drunk: 0,
         books: Vec::new(),
+        garden: Default::default(),
+        clock: now,
     }
 }
 

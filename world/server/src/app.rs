@@ -34,6 +34,7 @@ struct Parts {
     connection: ConnectionView,
     jobs: Vec<store::JobRow>,
     chat: crate::protocol::ChatState,
+    greenhouse: crate::protocol::GreenhouseView,
 }
 
 fn recover(conn: &Connection) -> rusqlite::Result<Vec<String>> {
@@ -726,6 +727,7 @@ impl App {
             chat: self.chat_state(world_id),
             facts,
             jobs,
+            greenhouse: self.garden_view(world_id),
         }
     }
 
@@ -738,6 +740,7 @@ impl App {
             connection,
             jobs,
             chat,
+            greenhouse,
         } = parts;
         ServerEvent::Snapshot(Box::new(Snapshot {
             world: self.world_view(world_id, facts, live),
@@ -765,7 +768,7 @@ impl App {
             needs,
             activity: activity.map(Box::new),
             calendar,
-            greenhouse: None,
+            greenhouse: Some(greenhouse),
         }))
     }
 

@@ -41,6 +41,8 @@ pub struct Seen {
     pub robots: Vec<Robot>,
     pub drunk: u64,
     pub books: Vec<crate::books::Shelved>,
+    pub garden: crate::greenhouse::Garden,
+    pub clock: i64,
 }
 
 pub fn region(p: Point) -> &'static str {
@@ -258,6 +260,12 @@ pub fn lines_in(seen: &Seen, look: &Look, when: &CalendarView, lang: Lang, rules
             Lang::En => en,
         });
     }
+    for (tr, en) in crate::greenhouse::here_lines(&seen.garden, seen.clock) {
+        out.push(match lang {
+            Lang::Tr => tr,
+            Lang::En => en,
+        });
+    }
     out.push(robots_line(seen, lang));
     out.push(crate::calendar::fact_line(when, lang));
     out
@@ -292,6 +300,8 @@ pub(crate) mod tests {
             robots: Vec::new(),
             drunk: 0,
             books: Vec::new(),
+            garden: Default::default(),
+            clock: 0,
         }
     }
 
@@ -307,6 +317,8 @@ pub(crate) mod tests {
             }],
             drunk: 0,
             books: Vec::new(),
+            garden: Default::default(),
+            clock: 0,
         }
     }
 
@@ -318,6 +330,8 @@ pub(crate) mod tests {
             robots: Vec::new(),
             drunk: 0,
             books: Vec::new(),
+            garden: Default::default(),
+            clock: 0,
         }
     }
 
@@ -663,6 +677,8 @@ pub(crate) mod tests {
                     robots: near.clone(),
                     drunk: 0,
                     books: Vec::new(),
+                    garden: Default::default(),
+                    clock: 0,
                 });
             }
         }
@@ -674,9 +690,21 @@ pub(crate) mod tests {
                 robots: Vec::new(),
                 drunk: 0,
                 books: Vec::new(),
+                garden: Default::default(),
+                clock: 0,
             });
         }
         all.push(Seen { books: shelf(), ..bedroom() });
+        let mut garden = crate::greenhouse::Garden::seeded(0);
+        garden.plants[1].watered_at = -crate::rules::greenhouse::DRAIN_MS / 2;
+        garden.plants[2].watered_at = -crate::rules::greenhouse::DRAIN_MS;
+        garden.vase.extend(["gul", "lale", "gul"]);
+        garden.basket.extend(["domates", "cilek", "nane"]);
+        all.push(Seen {
+            garden,
+            clock: crate::rules::greenhouse::DRAIN_MS / 10,
+            ..bedroom()
+        });
         let sober = all.len();
         for level in 1..=crate::rules::DRUNK_TOP + 1 {
             for seen in all[..sober].iter().step_by(5).cloned().collect::<Vec<_>>() {
@@ -715,7 +743,10 @@ pub(crate) mod tests {
                     }
                     for (n, s) in sentences(line).iter().enumerate() {
                         let room = n == 0 && crate::text::here::ROOMS.iter().any(|r| r.here.0.trim_end_matches('.') == s);
-                        assert!(room || TR_OPENERS.iter().any(|o| s.starts_with(o)), "{s}");
+                        assert!(
+                            room || TR_OPENERS.iter().chain(crate::text::greenhouse::TR_OPENERS.iter()).any(|o| s.starts_with(o)),
+                            "{s}"
+                        );
                     }
                     checked += 1;
                 }
@@ -724,7 +755,10 @@ pub(crate) mod tests {
                         assert!(!EN_BANNED.contains(&w.as_str()), "{w}: {line}");
                     }
                     for s in sentences(line) {
-                        assert!(EN_OPENERS.iter().any(|o| s.starts_with(o)), "{s}");
+                        assert!(
+                            EN_OPENERS.iter().chain(crate::text::greenhouse::EN_OPENERS.iter()).any(|o| s.starts_with(o)),
+                            "{s}"
+                        );
                     }
                     assert!(!line.contains('!') && !line.contains('?'), "{line}");
                 }
