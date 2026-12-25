@@ -183,6 +183,7 @@ fn req(name: &str) -> Request {
         kind: life::kind(name).unwrap(),
         variant: None,
         minutes: None,
+        book: None,
     }
 }
 
@@ -1175,6 +1176,7 @@ fn seed(sc: &Scene, name: &'static str, at: i64, ran: i64) -> i64 {
         cut_by: None,
         input: json!({ "type": name }).to_string(),
         result: Some(json!({ "status": "done", "affects": life::affects(name) }).to_string()),
+        book: None,
     };
     activity::save_life(&sc.w.app.db(), &row).unwrap();
     id

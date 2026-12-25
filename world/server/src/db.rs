@@ -343,6 +343,22 @@ const SCHEMA_PICTURES: &str = "
 ALTER TABLE activity_log ADD COLUMN images TEXT;
 ";
 
+const SCHEMA_BOOKS: &str = "
+ALTER TABLE life_activities ADD COLUMN book TEXT;
+CREATE TABLE books (
+    world_id INTEGER NOT NULL REFERENCES worlds(id) ON DELETE CASCADE,
+    book_key TEXT NOT NULL,
+    title TEXT NOT NULL,
+    title_en TEXT,
+    author TEXT,
+    genre TEXT,
+    point INTEGER NOT NULL,
+    started_at INTEGER NOT NULL,
+    read_at INTEGER NOT NULL,
+    PRIMARY KEY (world_id, book_key)
+);
+";
+
 pub const MIGRATIONS: &[Migration] = &[
     Migration { version: 1, sql: SCHEMA_V1 },
     Migration { version: 2, sql: SCHEMA_CHAT },
@@ -392,6 +408,10 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration {
         version: 16,
         sql: SCHEMA_LOOKS,
+    },
+    Migration {
+        version: 17,
+        sql: SCHEMA_BOOKS,
     },
 ];
 
@@ -709,6 +729,7 @@ mod tests {
             "engram_messages",
             "engram_rooms",
             "world_looks",
+            "books",
         ] {
             let found: i64 = conn
                 .query_row("SELECT count(*) FROM sqlite_master WHERE name = ?1", [table], |r| r.get(0))

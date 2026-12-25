@@ -36,6 +36,7 @@ fn ask(st: &mut Stage, name: &str, minutes: Option<u64>, now: i64) -> Outcome {
         kind: life::kind(name).unwrap(),
         variant: None,
         minutes,
+        book: None,
     }];
     let ask = Ask {
         job: "j1",
@@ -163,6 +164,7 @@ fn a_glass_cut_while_drinking_counts_one_cut_on_the_way_does_not_and_nothing_els
         kind: life::kind("wine").unwrap(),
         variant: None,
         minutes: None,
+        book: None,
     }];
     let walking = Ask {
         job: "j1",
@@ -263,6 +265,7 @@ fn a_drunk_agent_walks_to_its_pastime_in_the_slowed_time_and_the_estimate_ends_w
             kind: coffee,
             variant: None,
             minutes: None,
+            book: None,
         }];
         let walking = Ask {
             job: "j1",
