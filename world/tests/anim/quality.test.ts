@@ -17,7 +17,7 @@ describe("every animation keeps human joint limits, faces the camera, shows the 
         const q = quality(m, item, body);
         if (!pending.has("limits")) problems.push(...q.limits.map((x) => `${body}: ${x}`));
         if (!pending.has("squat") && !CROUCH.has(m.id)) problems.push(...q.squats.map((x) => `${body}: ${x}`));
-        const staged = m.group === "tool" || m.group === "activity" || m.group === "idle_time";
+        const staged = m.group === "tool" || m.group === "activity" || m.group === "idle_time" || m.group === "chore";
         if (staged && m.facing !== "free" && !pending.has("facing") && q.facing > QUALITY.facing) problems.push(`${body}: faces ${(q.facing * D).toFixed(0)}° away from the camera on average`);
         if (!pending.has("face") && !ENCLOSED.has(m.id) && q.frames > 0 && q.occluded / q.frames > QUALITY.face) problems.push(`${body}: face hidden by its own item or props in ${q.occluded} of ${q.frames} loop frames`);
         if (!pending.has("seam") && q.seam > QUALITY.seam) problems.push(`${body}: loop seam jumps ${q.seam.toFixed(3)} m`);

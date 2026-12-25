@@ -1,4 +1,4 @@
-import { act, fireEvent } from "@testing-library/react";
+import { act, fireEvent, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { TOOLS, ACTIVITIES } from "../../src/names";
@@ -70,6 +70,47 @@ describe("the status card above the world", () => {
     r.push({ type: "needs", open: true, at: 1, needs: needs.map((n) => (n.need === "sleep" ? { ...n, value: 90, tr: "Dinlenmişim" } : n)) });
     expect(card()!.querySelector('[data-need-row="sleep"]')!.textContent).toContain("Dinlenmişim");
     expect(await seriousViolations(card()!)).toEqual([]);
+  });
+
+  it("counts only the chores that wait and opens on hover or focus with how long each waited and what comes up next", async () => {
+    localStorage.setItem(COACH_KEY, "1");
+    const r = await rig();
+    const H = 3_600_000;
+    const now = Date.now();
+    const chores = [
+      { chore: "dishes", since: now - 3 * H - 60_000, stages: [now - 3 * H - 60_000, now - 3 * H - 60_000, now + 9 * H] },
+      { chore: "make_bed", since: now - 20 * 60_000, stages: [now - 20 * 60_000, now + 6 * H, now + 18 * H] },
+      { chore: "dust", since: now + 5 * H - 60_000, stages: [now + 5 * H - 60_000, now + 29 * H, now + 53 * H] },
+    ];
+    r.push(snapshot({ actors: [agent(null)], needs: { open: true, at: 0, needs }, chores: { chores } }));
+    const box = () => card()!.querySelector("[data-chores]") as HTMLElement;
+    await waitFor(() => expect(box()).not.toBeNull());
+    expect(box().getAttribute("data-count")).toBe("2");
+    expect(box().querySelector("[data-nav-badge]")!.textContent).toBe("2");
+    const button = box().querySelector("button")!;
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(button.getAttribute("aria-label")).toBe("Ev işleri: 2 iş bekliyor");
+    expect(card()!.textContent).not.toContain("Bulaşık");
+    fireEvent.mouseEnter(box());
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    const due = [...box().querySelectorAll("[data-chores-due] [data-chore-row]")].map((n) => n.textContent);
+    expect(due).toEqual(["Bulaşık·3 saattir", "Yatak toplama·20 dakikadır"]);
+    expect(box().querySelector('[data-chore-row="dishes"] [data-chore-stage]')!.getAttribute("data-chore-stage")).toBe("2");
+    expect([...box().querySelectorAll("[data-chores-upcoming] [data-chore-row]")].map((n) => n.textContent)).toEqual(["Toz alma·5 saat sonra"]);
+    expect(box().querySelector("[data-chores-upcoming]")!.className).toContain("opacity-60");
+    expect(await seriousViolations(card()!)).toEqual([]);
+    fireEvent.keyDown(button, { key: "Escape" });
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    act(() => r.c.setLang("en"));
+    act(() => button.focus());
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect([...box().querySelectorAll("[data-chore-row]")].map((n) => n.textContent)).toEqual(["Dishes·3 hours", "Making the bed·20 minutes", "Dusting·in 5 hours"]);
+    act(() => button.blur());
+    r.push({ type: "chores", chores: [] });
+    expect(box().getAttribute("data-count")).toBe("0");
+    expect(box().querySelector("[data-nav-badge]")).toBeNull();
+    fireEvent.click(button);
+    expect(box().querySelector("[data-chores-none]")!.textContent).toBe("No chores waiting");
   });
 
   it("shows the controls coachmark once and never again after it is dismissed", async () => {

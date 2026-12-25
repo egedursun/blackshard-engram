@@ -1,0 +1,77 @@
+import { useEffect, useState } from "react";
+
+import type { ChoreView } from "../protocol";
+import { Chores, type ChoreRow } from "../ui/chores";
+import { choreLabel, word as t } from "./chores-words";
+import { useController } from "./hooks";
+import type { Lang } from "./strings";
+
+export const CHORES_TICK_MS = 30_000;
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAYS_FROM = 48 * HOUR;
+const DAY = 24 * HOUR;
+
+export function stageOf(c: ChoreView, now: number): number {
+  return c.stages.filter((at) => at <= now).length;
+}
+
+export function waitedText(ms: number, lang: Lang): string {
+  if (ms < MINUTE) return t(lang, "choreWaitedNow");
+  if (ms < HOUR) {
+    const n = Math.floor(ms / MINUTE);
+    return n === 1 ? t(lang, "choreWaitedMinute") : t(lang, "choreWaitedMinutes", { n });
+  }
+  if (ms < DAYS_FROM) {
+    const n = Math.floor(ms / HOUR);
+    return n === 1 ? t(lang, "choreWaitedHour") : t(lang, "choreWaitedHours", { n });
+  }
+  return t(lang, "choreWaitedDays", { n: Math.floor(ms / DAY) });
+}
+
+export function leftText(ms: number, lang: Lang): string {
+  if (ms < MINUTE) return t(lang, "choreLeftNow");
+  if (ms < HOUR) {
+    const n = Math.ceil(ms / MINUTE);
+    return n === 1 ? t(lang, "choreLeftMinute") : t(lang, "choreLeftMinutes", { n });
+  }
+  if (ms < DAYS_FROM) {
+    const n = Math.ceil(ms / HOUR);
+    return n === 1 ? t(lang, "choreLeftHour") : t(lang, "choreLeftHours", { n });
+  }
+  return t(lang, "choreLeftDays", { n: Math.ceil(ms / DAY) });
+}
+
+export function choreRows(chores: ChoreView[], now: number, lang: Lang): ChoreRow[] {
+  const rows = chores.map((c): ChoreRow => {
+    const stage = stageOf(c, now);
+    const due = stage > 0;
+    return { chore: c.chore, label: choreLabel(c.chore, lang), when: due ? waitedText(now - c.since, lang) : leftText(c.since - now, lang), due, stage };
+  });
+  const since = new Map(chores.map((c) => [c.chore, c.since] as const));
+  return rows.sort((a, b) => (a.due === b.due ? (since.get(a.chore) ?? 0) - (since.get(b.chore) ?? 0) : a.due ? -1 : 1));
+}
+
+export function ChoresSlot({ chores, lang }: { chores: ChoreView[]; lang: Lang }) {
+  const c = useController();
+  const [now, setNow] = useState(() => c.now());
+  useEffect(() => {
+    setNow(c.now());
+    const id = setInterval(() => setNow(c.now()), CHORES_TICK_MS);
+    return () => clearInterval(id);
+  }, [c, chores]);
+  const rows = choreRows(chores, now, lang);
+  const due = rows.filter((r) => r.due).length;
+  return (
+    <Chores
+      rows={rows}
+      words={{
+        title: t(lang, "choresTitle"),
+        summary: due ? t(lang, "choresSome", { n: due }) : t(lang, "choresNone"),
+        none: t(lang, "choresNone"),
+        upcoming: t(lang, "choresUpcoming"),
+        stage: (n) => t(lang, "choreStage", { n }),
+      }}
+    />
+  );
+}

@@ -25,7 +25,7 @@ export const VIEW = {
 export type Seen = { frames: number; away: number; turned: number; covered: number; worst: number; mean: number; hidden: number; at: number };
 
 export function staged(m: MoveDef): boolean {
-  return (m.group === "tool" || m.group === "activity" || m.group === "idle_time") && m.facing !== "free";
+  return (m.group === "tool" || m.group === "activity" || m.group === "idle_time" || m.group === "chore") && m.facing !== "free";
 }
 
 export function seen(m: MoveDef, item: string | null, body: BodyType, occlusion = false): Seen {

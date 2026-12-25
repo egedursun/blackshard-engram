@@ -8,7 +8,7 @@ use crate::rules::{Rules, SELF_SOURCE};
 use crate::store::Sql;
 use crate::text::Code;
 
-pub const KINDS: [&str; 3] = ["tool", "life", "leisure"];
+pub const KINDS: [&str; 4] = ["tool", "life", "leisure", "chore"];
 pub const ACTORS: [&str; 2] = ["agent", "robot"];
 pub const SOURCES: [&str; 8] = ["chat", "robot_report", "engram_reply", "app_chat", "trigger", "wake", "helper", SELF_SOURCE];
 pub const STATUSES: [&str; 6] = ["running", "done", "cut", "error", "denied", "cancelled"];

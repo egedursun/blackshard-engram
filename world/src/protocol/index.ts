@@ -27,6 +27,8 @@ export type { ChatLimits } from "./ChatLimits";
 export type { ChatState } from "./ChatState";
 export type { ChatTuning } from "./ChatTuning";
 export type { CheckState } from "./CheckState";
+export type { ChoreView } from "./ChoreView";
+export type { ChoresView } from "./ChoresView";
 export type { Code } from "./Code";
 export type { CollectiveChanged } from "./CollectiveChanged";
 export type { CollectiveFile } from "./CollectiveFile";

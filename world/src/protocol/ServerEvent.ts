@@ -10,6 +10,7 @@ import type { CalendarView } from "./CalendarView";
 import type { Capsule } from "./Capsule";
 import type { ChatDelta } from "./ChatDelta";
 import type { ChatState } from "./ChatState";
+import type { ChoresView } from "./ChoresView";
 import type { CollectiveChanged } from "./CollectiveChanged";
 import type { ConnectionView } from "./ConnectionView";
 import type { ConversationGone } from "./ConversationGone";
@@ -25,4 +26,4 @@ import type { RobotState } from "./RobotState";
 import type { Snapshot } from "./Snapshot";
 import type { WorldView } from "./WorldView";
 
-export type ServerEvent = { "type": "snapshot" } & Snapshot | { "type": "connection" } & ConnectionView | { "type": "world_state" } & WorldView | { "type": "conversation" } & ConversationView | { "type": "message" } & MessageView | { "type": "chat_delta" } & ChatDelta | { "type": "actor_move" } & ActorMove | { "type": "actor_teleport" } & ActorTeleport | { "type": "animation_start" } & AnimationStart | { "type": "animation_stop" } & AnimationStop | { "type": "item_state" } & ItemState | { "type": "approval" } & ApprovalView | { "type": "question" } & QuestionView | { "type": "chat_state" } & ChatState | { "type": "conversation_gone" } & ConversationGone | { "type": "messages_removed" } & MessagesRemoved | { "type": "refused" } & Refusal | { "type": "needs" } & NeedsView | { "type": "activity_state" } & ActivityView | { "type": "robot_state" } & RobotState | { "type": "capsule" } & Capsule | { "type": "step" } & ActivityRecord | { "type": "progress" } & ProgressView | { "type": "collective" } & CollectiveChanged | { "type": "calendar" } & CalendarView;
+export type ServerEvent = { "type": "snapshot" } & Snapshot | { "type": "connection" } & ConnectionView | { "type": "world_state" } & WorldView | { "type": "conversation" } & ConversationView | { "type": "message" } & MessageView | { "type": "chat_delta" } & ChatDelta | { "type": "actor_move" } & ActorMove | { "type": "actor_teleport" } & ActorTeleport | { "type": "animation_start" } & AnimationStart | { "type": "animation_stop" } & AnimationStop | { "type": "item_state" } & ItemState | { "type": "approval" } & ApprovalView | { "type": "question" } & QuestionView | { "type": "chat_state" } & ChatState | { "type": "conversation_gone" } & ConversationGone | { "type": "messages_removed" } & MessagesRemoved | { "type": "refused" } & Refusal | { "type": "needs" } & NeedsView | { "type": "activity_state" } & ActivityView | { "type": "robot_state" } & RobotState | { "type": "capsule" } & Capsule | { "type": "step" } & ActivityRecord | { "type": "progress" } & ProgressView | { "type": "collective" } & CollectiveChanged | { "type": "calendar" } & CalendarView | { "type": "chores" } & ChoresView;

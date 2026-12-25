@@ -457,6 +457,36 @@ async fn engram(State(c): State<Control>, Json(spec): Json<Value>) -> Response {
     Json(json!({ "chat": chat, "message": id })).into_response()
 }
 
+async fn chores(State(c): State<Control>, Json(spec): Json<Value>) -> Response {
+    let world = spec["world"].as_i64().unwrap_or(1);
+    let now = c.app.chores_now();
+    let view = {
+        let db = c.app.db();
+        let mut states = match engram_world_server::chores::load(&db, world) {
+            Ok(s) => s,
+            Err(e) => return (StatusCode::BAD_REQUEST, Json(json!({ "error": e.to_string() }))).into_response(),
+        };
+        let mut which = Vec::new();
+        for row in spec["chores"].as_array().cloned().unwrap_or_default() {
+            let Some(n) = row["chore"].as_str().and_then(engram_world_server::chores::index) else {
+                continue;
+            };
+            states[n] = engram_world_server::chores::State {
+                tally: row["tally"].as_u64().unwrap_or(0) as u32,
+                since: row["since_ago_ms"].as_i64().map(|ago| now - ago),
+                done_at: now - row["done_ago_ms"].as_i64().unwrap_or(0),
+            };
+            which.push(n);
+        }
+        if let Err(e) = engram_world_server::chores::save(&db, world, &states, &which) {
+            return (StatusCode::BAD_REQUEST, Json(json!({ "error": e.to_string() }))).into_response();
+        }
+        engram_world_server::chores::view(&states)
+    };
+    c.app.emit(world, engram_world_server::protocol::ServerEvent::Chores(view.clone()));
+    Json(json!(view)).into_response()
+}
+
 async fn silence(State(c): State<Control>, Query(q): Query<HashMap<String, String>>) -> Response {
     let on = q.get("on").is_some_and(|v| v == "1" || v == "true");
     c.fake.silence_models(on);
@@ -586,6 +616,7 @@ async fn main() {
         .route("/approvals-old", post(approvals_old))
         .route("/seed", post(seed))
         .route("/engram", post(engram))
+        .route("/chores", post(chores))
         .with_state(control);
     tokio::spawn(async move {
         let _ = axum::serve(control_listener, router).await;

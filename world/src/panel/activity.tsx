@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import {
   Armchair,
   Ban,
+  BrushCleaning,
   BookOpen,
   Bot,
   Brain,
@@ -93,6 +94,7 @@ const TONE: Record<string, string> = {
   tool: "bg-brand-violet/12 text-brand-lavender ring-brand-violet/25",
   life: "bg-brand-cyan/10 text-brand-cyan ring-brand-cyan/25",
   leisure: "bg-brand-pink/10 text-brand-pink ring-brand-pink/25",
+  chore: "bg-warning/10 text-warning ring-warning/25",
 };
 
 const ITEM_ICON: Record<string, LucideIcon> = {
@@ -169,6 +171,7 @@ function iconOf(r: Pick<ActivityRecord, "kind" | "name" | "item">): LucideIcon {
   if (NAME_ICON[head]) return NAME_ICON[head];
   if (r.kind === "tool" && r.item && ITEM_ICON[r.item]) return ITEM_ICON[r.item];
   if (r.kind === "leisure") return Armchair;
+  if (r.kind === "chore") return BrushCleaning;
   if (r.kind === "life") return Utensils;
   return r.item && ITEM_ICON[r.item] ? ITEM_ICON[r.item] : Zap;
 }
@@ -481,13 +484,14 @@ function Effect({ record, lang }: { record: ActivityRecord; lang: Lang }) {
   const e = effectOf(record);
   if (!e) return null;
   const cutShort = record.status === "cut" || record.status === "cancelled";
-  const text = e.none ? say("effectNone", lang) : e.need ? say("effectNeed", lang).replace("{need}", lang === "tr" ? e.need.tr : e.need.en.toLocaleLowerCase("en-GB")) : null;
+  const chore = record.kind === "chore";
+  const text = chore ? say("effectChore", lang) : e.none ? say("effectNone", lang) : e.need ? say("effectNeed", lang).replace("{need}", lang === "tr" ? e.need.tr : e.need.en.toLocaleLowerCase("en-GB")) : null;
   if (!text) return null;
   return (
     <Card title={say("effect", lang)}>
       <div data-effect className={cn(SURFACE, "flex items-center gap-3 px-4 py-3")}>
-        <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg ring-1 ring-inset", e.none ? TONE.leisure : TONE.life)}>
-          {e.none ? <Coffee className="size-4" aria-hidden="true" /> : cutShort && !e.gained ? <Ban className="size-4" aria-hidden="true" /> : <CircleCheck className="size-4" aria-hidden="true" />}
+        <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg ring-1 ring-inset", chore ? TONE.chore : e.none ? TONE.leisure : TONE.life)}>
+          {chore ? <BrushCleaning className="size-4" aria-hidden="true" /> : e.none ? <Coffee className="size-4" aria-hidden="true" /> : cutShort && !e.gained ? <Ban className="size-4" aria-hidden="true" /> : <CircleCheck className="size-4" aria-hidden="true" />}
         </span>
         <p className="min-w-0 flex-1 text-[13px] leading-5 text-foreground/90">{cutShort && !e.none && !e.gained ? say("effectCut", lang) : text}</p>
         {e.gained !== null && e.gained > 0 && <span className="shrink-0 rounded-full bg-success/10 px-2 py-0.5 text-[12px] font-medium text-success tabular-nums ring-1 ring-inset ring-success/25">{say("effectGained", lang).replace("{n}", e.gained.toLocaleString(lang === "tr" ? "tr-TR" : "en-GB"))}</span>}

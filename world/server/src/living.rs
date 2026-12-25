@@ -333,7 +333,11 @@ impl App {
             self.note("life_write_failed", &[("world", Field::Num(world))]);
             return;
         };
+        let mut chores = Vec::new();
         for write in writes {
+            if let LifeWrite::Row(row) = &write {
+                chores.extend(crate::chores::event_of(row));
+            }
             let done = match &write {
                 LifeWrite::Row(row) => activity::save_life(&tx, row),
                 LifeWrite::Needs { values, at } => activity::save_needs(&tx, world, &KEYS, values, *at),
@@ -344,9 +348,29 @@ impl App {
                 self.note("life_write_failed", &[("world", Field::Num(world))]);
             }
         }
+        let view = match crate::chores::apply(&tx, world, &chores, self.chores_now()) {
+            Ok(view) => view,
+            Err(_) => {
+                self.note("life_write_failed", &[("world", Field::Num(world))]);
+                None
+            }
+        };
         if tx.commit().is_err() {
             self.note("life_write_failed", &[("world", Field::Num(world))]);
+            return;
         }
+        drop(db);
+        if let Some(view) = view {
+            self.emit(world, crate::protocol::ServerEvent::Chores(view));
+        }
+    }
+
+    pub fn chores_now(&self) -> i64 {
+        now_ms() + self.clock_skew.load(Ordering::SeqCst)
+    }
+
+    pub fn chores_of(&self, world: i64) -> crate::protocol::ChoresView {
+        crate::chores::load(&self.db(), world).map(|s| crate::chores::view(&s)).unwrap_or_default()
     }
 
     pub fn life_settings_of(&self, world: i64) -> LifeSettings {
@@ -496,6 +520,9 @@ impl App {
             seen.drunk = self.stored_drunk(world, now + self.clock_skew.load(Ordering::SeqCst));
             seen.books = crate::books::load(&self.db(), world).unwrap_or_default();
         }
+        seen.chores = crate::chores::load(&self.db(), world)
+            .map(|s| crate::chores::due(&s, self.chores_now()))
+            .unwrap_or_default();
         crate::here::lines(&seen, &self.look_of(world), &self.calendar_of(world), &self.rules)
     }
 

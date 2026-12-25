@@ -48,7 +48,6 @@ const leisure: [string, string][] = [
   ["aquarium", "aquarium"],
   ["swing", "hanging_chair"],
   ["telescope", "telescope"],
-  ["laundry", "washing_machine"],
   ["chess", "chess_table"],
   ["planet", "planet_model"],
   ["gallery", "gallery"],
@@ -72,6 +71,8 @@ const leisure: [string, string][] = [
   ["turkish_coffee", "sand_stove"],
   ["ice_cream", "ice_cream_counter"],
 ];
+
+const chores: [string, string][] = [["laundry", "washing_machine"]];
 
 const tools: [string, string][] = [
   ...["ListIndexTool", "IndexMappingTool", "SearchIndexTool", "MsearchTool", "CountTool"].map((id): [string, string] => [id, "orb_cabinet"]),
@@ -140,11 +141,12 @@ export const EK_B: EkbLine[] = [
   ...general.map(([id, item]): EkbLine => ({ id, group: "general", item, section: "B.0" })),
   ...life.map(([id, item]): EkbLine => ({ id, group: "activity", item, section: "B.1" })),
   ...leisure.map(([id, item]): EkbLine => ({ id, group: "idle_time", item, section: "B.1" })),
+  ...chores.map(([id, item]): EkbLine => ({ id, group: "chore", item, section: "B.1" })),
   ...tools.map(([id, item]): EkbLine => ({ id, group: "tool", item, section: "B.2" })),
   ...robot.map(([id, item]): EkbLine => ({ id, group: "robot", item, section: "B.2" })),
 ];
 
-export const SHIPPED: Group[] = ["general", "activity", "idle_time", "tool", "robot"];
+export const SHIPPED: Group[] = ["general", "activity", "idle_time", "chore", "tool", "robot"];
 
 export function shipped(l: EkbLine): boolean {
   return SHIPPED.includes(l.group);
