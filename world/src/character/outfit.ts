@@ -39,9 +39,9 @@ export type Proportions = {
   fit?: { back: number; narrow: number };
 };
 
-export type Ahead = "chest" | "waist" | "hips" | "thigh";
+export type Ahead = "chest" | "waist" | "hips" | "thigh" | "knee" | "shin";
 
-export const BUILD_AHEAD: Record<Ahead, number> = { chest: 0, waist: -1, hips: 0, thigh: -1 };
+export const BUILD_AHEAD: Record<Ahead, number> = { chest: 0, waist: -1, hips: 0, thigh: -1, knee: 1, shin: 1 };
 
 export type Outward = "shoulder" | "upperArm" | "elbow" | "forearm" | "thigh" | "knee" | "shin";
 
@@ -145,7 +145,11 @@ export function proportionsFor(body: BodyType, build: Build = "medium"): Proport
   p.out = Object.fromEntries(OUTWARD.map((part) => [part, (width(p, part) - width(base, part)) / 2]));
   const ref = PROPORTIONS.female;
   p.fit = { back: Math.max(0, (p.chest.d - ref.chest.d) / 2), narrow: Math.max(0, (p.shoulder.s - ref.shoulder.s) / 2) };
-  p.ahead = Object.fromEntries(Object.entries(BUILD_AHEAD).map(([part, share]) => [part, (share * (p[part as Ahead].d - base[part as Ahead].d)) / 2]));
+  const deep = (q: Proportions, part: Ahead) => {
+    const v = q[part] as Partial<{ d: number; s: number }>;
+    return v.d ?? v.s ?? 0;
+  };
+  p.ahead = Object.fromEntries(Object.entries(BUILD_AHEAD).map(([part, share]) => [part, (share * (deep(p, part as Ahead) - deep(base, part as Ahead))) / 2]));
   built.set(key, p);
   return p;
 }

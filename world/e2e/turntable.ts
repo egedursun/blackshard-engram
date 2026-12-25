@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { Actor } from "../src/anim/actor";
 import { IN_PLACE } from "../src/anim/ekb";
-import { fitArms, fitFor } from "../src/anim/fit";
+import { fitBody, fitFor } from "../src/anim/fit";
 import { clonePose } from "../src/anim/frame";
 import { move } from "../src/anim/kits";
 import { loadMoves } from "../src/anim/moves";
@@ -67,13 +67,13 @@ function sample(
       : { x: s.stand.x, y: s.stand.y, heading: s.look }
     : { x: 0, y: 0, heading: 0 };
   const actor = new Actor({ start, body, build });
-  if (typeof pick === "number") return actor.at(m.enter + pick).pose;
   actor.push({
     type: "animation_start",
     start: 0,
     animation: m.id,
     item: s ? s.id : null,
   });
+  if (typeof pick === "number") return actor.at(m.enter + pick).pose;
   let best: Pose | null = null;
   let score = -Infinity;
   for (let t = m.enter; t <= m.enter + m.loop; t += 1 / TURNTABLE.fps) {
@@ -158,7 +158,7 @@ function main(): void {
   T.poses.forEach((p, r) => {
     const fit = fitFor(body, build);
     const rest = clonePose(idlePose(0));
-    if (fit) fitArms(rest, fit, {});
+    if (fit) fitBody(rest, fit, {});
     const pose = p.move
       ? sample(p.move, p.pick as "down" | "up" | number, body, build)
       : rest;

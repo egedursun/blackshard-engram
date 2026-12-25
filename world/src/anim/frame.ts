@@ -4,7 +4,7 @@ import { JOINTS } from "../character/rig";
 import { aimHead, fk, NECK_SHARE, palmPoint, solveArm, solveLeg, type Side, type Skeleton } from "./ik";
 import { ISO } from "../scene/camera";
 import { angleLerp } from "./path";
-import { fitArms, type Fit } from "./fit";
+import { fitBody, type Fit } from "./fit";
 
 export const ELBOW_OUT = 0.45;
 export const ELBOW_DOWN = 1.0;
@@ -370,7 +370,7 @@ export function solve(f: Frame, fit: Fit | null = null): Solved {
       reach[side] = solveArm(pose, sk, side, { target, elbow: new THREE.Vector3(e[0], e[1], e[2]), twist: h.twist, wrist: h.wrist });
     }
   }
-  if (fit) fitArms(pose, fit, { L: (f.hands.L?.w ?? 0) >= 0.5, R: (f.hands.R?.w ?? 0) >= 0.5 });
+  if (fit) fitBody(pose, fit, { L: (f.hands.L?.w ?? 0) >= 0.5, R: (f.hands.R?.w ?? 0) >= 0.5 });
   const skeleton = floorClamp(pose);
   return { x: f.x, y: f.y, heading: f.heading, pose, skeleton, reach, held: f.held, marks: f.marks, opacity: f.opacity, eyes: f.eyes ?? 0, lids: f.lids ?? 0, rootY: f.rootY ?? 0 };
 }

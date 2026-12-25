@@ -18,7 +18,7 @@ import {
   type Build,
   type Look,
 } from "../../src/character/outfit";
-import { fitArms, fitFor } from "../../src/anim/fit";
+import { fitBody, fitFor } from "../../src/anim/fit";
 import { clonePose } from "../../src/anim/frame";
 import { buildLive } from "../../src/fx/live";
 import { partsOf, type OBB } from "../obb";
@@ -441,7 +441,7 @@ export function freePlaces(body: BodyType): { name: string; places: Places }[] {
   const at = (build: Build, p: Pose, t: number): Place => {
     const fit = fitFor(body, build);
     const q = clonePose(p);
-    if (fit) fitArms(q, fit, {});
+    if (fit) fitBody(q, fit, {});
     return {
       pose: q,
       x: 0,

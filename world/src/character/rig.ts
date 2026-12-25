@@ -111,7 +111,7 @@ export const BLOCK: Proportions = PROPORTIONS.male;
 export const HAIR = {
   short: { over: 0.016, crown: 0.06, lift: 0.026, round: 0.034, shell: 0.009, inset: 0.03, nape: 0.47, ear: 0.004, temple: 0.012, burn: { out: 0.008, low: -0.03, front: 0.07, back: 0.04 }, fringe: { w: 0.7, x: -0.03, top: 0.025, low: 0.075, back: 0.03, ahead: 0.01 } },
   bob: { over: 0.024, crown: 0.06, lift: 0.022, rise: 3, round: 0.03, back: 0.03, side: 0.03, inset: 0.03, below: 0.012, temple: 0.016, tip: { low: 0.012, high: 0.05, front: 0.075, ahead: 0.014 }, fringe: [{ w: 0.56, x: -0.05, top: 0.02, low: 0.07, back: 0.026, ahead: 0.01 }, { w: 0.3, x: 0.083, top: 0.0175, low: 0.0525, back: 0.026, ahead: 0.006 }] },
-  long: { over: 0.02, crown: 0.064, lift: 0.014, rise: 4, flat: 0.024, nape: 0.4, round: 0.026, part: 0.016, sweep: 0.6, back: 0.05, side: 0.03, inset: 0.03, below: 0.012, jaw: 0.012, temple: 0.05, lock: { low: 0.04, top: 0.04, front: 0.064, ahead: 0.016 }, pivot: 0.02, hang: 0.012, taper: 0.01, depth: 0.045, down: 0.13, end: 0.05, strands: [0.014, 0.03, 0.006, 0.026], fringe: [{ w: 1.07, x: 0, top: 0.01, low: 0.062, back: 0.024, ahead: 0.016 }, { w: 0.46, x: -0.062, top: 0.012, low: 0.07, back: 0.022, ahead: 0.018 }] },
+  long: { over: 0.02, crown: 0.064, lift: 0.014, seat: 0.002, rise: 4, flat: 0.024, nape: 0.4, round: 0.026, part: 0.016, sweep: 0.6, back: 0.05, side: 0.03, inset: 0.03, below: 0.012, jaw: 0.012, temple: 0.05, lock: { low: 0.04, top: 0.04, front: 0.064, ahead: 0.016 }, pivot: 0.02, hang: 0.012, taper: 0.01, depth: 0.045, down: 0.13, end: 0.05, strands: [0.014, 0.03, 0.006, 0.026], fringe: [{ w: 1.07, x: 0, top: 0.01, low: 0.062, back: 0.024, ahead: 0.016 }, { w: 0.46, x: -0.062, top: 0.012, low: 0.07, back: 0.022, ahead: 0.018 }] },
   tail: { w: 0.07, h: 0.16, d: 0.07, tie: 0.03, y: 0.06, taper: 0.85 },
   bun: { over: 0.012, crown: 0.06, lift: 0.018, round: 0.03, shell: 0.008, inset: 0.03, nape: 0.45, ear: 0.004, temple: 0.012, knot: { w: 0.13, h: 0.098, d: 0.12, sink: 0.014, back: 0.084, round: 0.046 }, band: { w: 0.1, h: 0.01, d: 0.092 } },
   afro: { side: 0.036, low: -0.03, back: 0.04, lift: 0.052, temple: 0.024, round: 0.058, line: 0.05, ahead: 0.006, nape: 0.4, inset: 0.03, hem: 0.02 },
@@ -155,11 +155,14 @@ export type Rig = {
   materials: THREE.MeshStandardMaterial[];
   setOpacity(o: number): void;
   setGaze?(g: [number, number]): void;
-  setHang?(pitch: number, nod?: number): void;
+  setHang?(pitch: number, nod?: number, turn?: number): void;
+  setReach?(): void;
   setLids?(closed: number): void;
 };
 
-export const HANG = { max: 1.1, back: 0, follow: 0.85 };
+export const HANG = { max: 1.1, back: 0, follow: 0.85, twist: 0.85 };
+
+export const FOLD = { blend: 0.03, least: 0.12, margin: 0.004, round: 1.2, steps: 4 };
 
 const boxes = new Map<string, THREE.BufferGeometry>();
 
@@ -206,7 +209,7 @@ export function hairShape(style: HairStyle, B: Proportions): HairShape {
     shell.push([-(hw + L.over), top + L.lift - L.crown, back - L.over, hw + L.over, top + L.lift, front + L.over - L.fringe[0].ahead, L.round]);
     const sweep = (H.w + L.over * 2) * L.sweep;
     const sx = -(hw + L.over) + 0.006;
-    shell.push([sx, top + L.lift - 0.004, H.z + 0.006 - H.d * 0.45, sx + sweep, top + L.lift + L.part - 0.004, H.z + 0.006 + H.d * 0.45, 0.008]);
+    shell.push([sx, top - L.seat, H.z + 0.006 - H.d * 0.45, sx + sweep, top + L.lift + L.part - 0.004, H.z + 0.006 + H.d * 0.45, 0.008]);
     const up = (B.fit?.narrow ?? 0) * L.rise;
     shell.push([-(hw + L.side), Math.min(bot - L.below + up, H.y - H.h * L.nape), back - L.back, hw + L.side, top - L.inset, back + L.inset, L.round]);
     both(hw - L.inset, hw + L.side, bot + L.jaw + up, top - L.inset, back - L.back, front - L.temple, 0.016);
@@ -342,6 +345,51 @@ export function beardShape(style: BeardStyle, B: Proportions): BeardShape {
 }
 
 const hairCache = new Map<string, THREE.BufferGeometry>();
+
+type Fold = { fold: THREE.Group; w: number; y: [number, number]; z: [number, number] };
+
+type Reach = [THREE.Vector3, THREE.Vector3, number, number];
+
+function foldOf(parent: THREE.Object3D, mesh: THREE.Mesh): Fold {
+  const fold = new THREE.Group();
+  fold.name = "body.hair.fold";
+  parent.add(fold);
+  fold.add(mesh);
+  const boxes = mesh.userData.boxes as number[][];
+  const lo = (i: number) => Math.min(...boxes.map((b) => b[i]));
+  const hi = (i: number) => Math.max(...boxes.map((b) => b[i + 3]));
+  return { fold, w: Math.max(-lo(0), hi(0)), y: [lo(1), hi(1)], z: [lo(2), hi(2)] };
+}
+
+function narrow(f: Fold, reach: Reach[]): void {
+  f.fold.scale.x = 1;
+  f.fold.position.x = 0;
+  const parent = f.fold.parent!;
+  parent.updateWorldMatrix(true, false);
+  const inv = parent.matrixWorld.clone().invert();
+  let lo = -f.w;
+  let hi = f.w;
+  const p = new THREE.Vector3();
+  for (const [a, b, r, sx] of reach)
+    for (let i = 0; i <= FOLD.steps; i++) {
+      p.lerpVectors(a, b, i / FOLD.steps).applyMatrix4(inv);
+      const gy = Math.max(0, f.y[0] - p.y - r, p.y - r - f.y[1]);
+      const gz = Math.max(0, f.z[0] - p.z - r, p.z - r - f.z[1]);
+      const k = Math.min(1, Math.max(0, 1 - Math.max(gy, gz) / FOLD.blend));
+      if (k <= 0) continue;
+      if (sx > 0) hi = Math.min(hi, f.w - k * Math.max(0, f.w - (p.x - r - FOLD.margin)));
+      else lo = Math.max(lo, -f.w + k * Math.max(0, p.x + r + FOLD.margin + f.w));
+    }
+  if (lo === -f.w && hi === f.w) return;
+  const least = FOLD.least * 2 * f.w;
+  if (hi - lo < least) {
+    const c = (hi + lo) / 2;
+    lo = c - least / 2;
+    hi = c + least / 2;
+  }
+  f.fold.scale.x = (hi - lo) / (2 * f.w);
+  f.fold.position.x = (hi + lo) / 2;
+}
 
 function hairMesh(key: string, slabs: HairSlab[], mat: THREE.Material, name: string, at: THREE.Vector3): THREE.Mesh {
   const local = slabs.map(([x0, y0, z0, x1, y1, z1]) => [x0 - at.x, y0 - at.y, z0 - at.z, x1 - at.x, y1 - at.y, z1 - at.z]);
@@ -509,7 +557,7 @@ export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean 
   if (inner) {
     const M = PROPORTIONS[look.body];
     const zf = Math.max(M.chest.d, M.waist.d, M.hips.d + M.jacket.flare) / 2 + HAIR.open.inset;
-    const strip = (parent: THREE.Object3D, y0: number, y1: number, depth: number, ahead: number, part: Ahead) => {
+    const strip = (parent: THREE.Object3D, y0: number, y1: number, depth: number, ahead: number, part: "chest" | "waist" | "hips") => {
       const grow = (B[part].d - M[part].d) / 2 + az(part);
       const t = zf + ahead - depth / 2 + 0.003 + (B[part].d - M[part].d) / 2;
       block(parent, pw, y1 - y0, t, placket, 0, (y0 + y1) / 2, zf + grow + ahead - t / 2, "body.top.inner", 0.0008);
@@ -538,12 +586,14 @@ export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean 
   const hang = new THREE.Group();
   hang.name = "body.hair.hang";
   hang.position.set(...shape.pivot);
+  hang.rotation.order = "YXZ";
   j.head.add(hang);
+  const folds: Fold[] = [];
   if (shape.drape.length && B.fit && O.hair.style === "long") {
     const up = new THREE.Vector3(...OFFSET.neck).add(new THREE.Vector3(...OFFSET.head)).negate();
     const flat = shape.drape.map(([x0, y0, z0, x1, y1, z1, r]): HairSlab => [x0, y0, Math.max(z0, z1 - HAIR.long.flat), x1, y1, z1, Math.min(r, HAIR.long.flat / 2 - 1e-3)]);
-    j.chest.add(hairMesh(`${key}:drape`, flat, hair, "body.hair.drape", up));
-  } else if (shape.drape.length) hang.add(hairMesh(`${key}:drape`, shape.drape, hair, "body.hair.drape", hang.position));
+    folds.push(foldOf(j.chest, hairMesh(`${key}:drape`, flat, hair, "body.hair.drape", up)));
+  } else if (shape.drape.length) folds.push(foldOf(hang, hairMesh(`${key}:drape`, shape.drape, hair, "body.hair.drape", hang.position)));
   let beardHang: THREE.Group | null = null;
   if (O.beard) {
     const whisker = O.beard.color === O.hair.color ? hair : mat(O.beard.color, 0.62);
@@ -561,7 +611,7 @@ export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean 
       chin.name = "body.beard.hang";
       chin.position.set(...beard.pivot);
       j.head.add(chin);
-      chin.add(hairMesh(`${bkey}:drape`, beard.drape, whisker, "body.beard.drape", chin.position));
+      folds.push(foldOf(chin, hairMesh(`${bkey}:drape`, beard.drape, whisker, "body.beard.drape", chin.position)));
       beardHang = chin;
     }
   }
@@ -603,8 +653,8 @@ export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean 
     const th = j[`thigh.${side}`];
     block(th, B.thigh.w, DIM.thigh - 0.02, B.thigh.d, suitDeep, out("thigh"), -DIM.thigh / 2 + 0.01, az("thigh"), "body.thigh");
     const sh = j[`shin.${side}`];
-    block(sh, B.knee.s, B.knee.s * 0.8, B.knee.s, suitDeep, out("knee"), 0, 0.004, "body.knee", 0.024);
-    block(sh, B.shin.w, B.shin.len, B.shin.d, suitDeep, out("shin"), -B.shin.len / 2 - 0.035, 0, "body.shin");
+    block(sh, B.knee.s, B.knee.s * 0.8, B.knee.s, suitDeep, out("knee"), 0, 0.004 + az("knee"), "body.knee", 0.024);
+    block(sh, B.shin.w, B.shin.len, B.shin.d, suitDeep, out("shin"), -B.shin.len / 2 - 0.035, az("shin"), "body.shin");
     const ft = j[`foot.${side}`];
     block(ft, B.shoe.w, B.shoe.h, B.shoe.d, shoe, 0, B.shoe.y, B.shoe.z, "body.shoe", 0.022);
     block(ft, B.shoe.w + 0.006, B.sole.h, B.shoe.d + 0.006, sole, 0, B.sole.y, B.shoe.z, "body.sole", 0.007);
@@ -633,13 +683,30 @@ export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean 
         l.visible = k > 0.01;
       }
     },
-    setHang(pitch: number, nod = 0) {
+    setHang(pitch: number, nod = 0, turn = 0) {
       const bow = Math.min(HANG.max, Math.max(-HANG.back, B.fit ? nod : pitch));
       hang.rotation.x = -bow * HANG.follow;
+      hang.rotation.y = -turn * HANG.twist;
       if (beardHang) {
         beardHang.rotation.x = -Math.min(HANG.max, Math.max(-HANG.back, nod)) * HANG.follow;
         beardHang.scale.y = Math.max(BEARD.long.least, 1 - Math.max(0, nod) * BEARD.long.tuck);
       }
+    },
+    setReach() {
+      if (!folds.length) return;
+      const reach: Reach[] = [];
+      for (const side of ["L", "R"] as const) {
+        const at = (name: JointName, y = 0) => new THREE.Vector3(0, y, 0).applyMatrix4(joints[name].matrixWorld);
+        joints[`hand.${side}`].updateWorldMatrix(true, false);
+        const S = at(`upperArm.${side}`);
+        const E = at(`forearm.${side}`);
+        const W = at(`hand.${side}`);
+        const T = at(`hand.${side}`, -(B.hand.y + B.hand.h / 2));
+        const r = (p: { w: number; d: number }) => (Math.max(p.w, p.d) / 2) * FOLD.round;
+        const sx = side === "L" ? 1 : -1;
+        reach.push([S, E, r(B.upperArm), sx], [E, W, r(B.forearm), sx], [W, T, r(B.hand), sx]);
+      }
+      for (const f of folds) narrow(f, reach);
     },
     setGaze(g: [number, number]) {
       pupils.forEach((m, i) => m.position.set(pupilBase[i].x + g[0] * EYE.shiftX, pupilBase[i].y + g[1] * EYE.shiftY, pupilBase[i].z));
