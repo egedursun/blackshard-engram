@@ -220,8 +220,8 @@ fn the_shipped_pricing_template_is_the_one_the_app_treats_as_untouched() {
         assert_eq!(offers::guide_of(&specter, lang), shipped);
         assert!(!offers::untouched(&format!("{shipped}\n- Bir kural daha.")), "{lang:?}: one more line makes it the owner's");
     }
-    assert!(offers::template(crate::i18n::Lang::Tr).contains("çalışma klasöründe") && offers::template(crate::i18n::Lang::Tr).contains("kendi çalışma hızına göre"));
-    assert!(offers::template(crate::i18n::Lang::En).contains("work folder") && offers::template(crate::i18n::Lang::En).contains("your own working speed"));
+    assert!(offers::template(crate::i18n::Lang::Tr).contains("çalışma klasöründe") && offers::template(crate::i18n::Lang::Tr).contains("`delivery_hours`"));
+    assert!(offers::template(crate::i18n::Lang::En).contains("work folder") && offers::template(crate::i18n::Lang::En).contains("`delivery_hours`"));
     for lang in crate::i18n::Lang::ALL {
         let procedure = crate::i18n::t_in(lang, "ai.offers.procedure");
         let rules = if lang == crate::i18n::Lang::Tr {
