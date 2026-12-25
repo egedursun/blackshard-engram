@@ -43,7 +43,7 @@ describe("Atölye built from the layout", () => {
     const full = walls.filter((w) => w.height === "full");
     expect(full.length).toBeGreaterThan(0);
     for (const w of full) expect(w.outer).toBe("top");
-    expect(walls.some((w) => w.outer === "right" && w.height === "cut")).toBe(true);
+    expect(walls.some((w) => w.box[0] >= atolye[2] - 1e-6 && w.height === "cut")).toBe(true);
   });
 
   it("uses the Atölye doors and the top window", () => {

@@ -28,8 +28,11 @@ export const NO_CONTACT = new Set(["glass_wall"]);
 export const HULL_DECK = { corner: 0.5, panel: 1.2, seam: 0.018, proud: 0.006, light: [-0.165, -0.145] as [number, number], base: [-0.99, -0.975] as [number, number], mid: -0.56, lip: 0.012 };
 export const WALKABLE = new Set(["robot_bay", "jump_rope"]);
 export const HULL_MARK = { height: 0.62, y: -0.62, plate: 0.62, clear: 0.9 };
+export const TERRACE = { room: "teras", head: 2.6, curb: 0.12, bay: 1.9, post: 0.036, rail: 0.04, rise: 1.2, ribs: 2, rib: 0.011, grid: 18, glass: 0.1, dome: 0.07, strip: 0.02 };
+export const GLASS_DOORS = new Set([TERRACE.room]);
 
-export const INNER: Box = [0, 0, 45.74, 31.32];
+const OUTER = houseBounds();
+export const INNER: Box = [OUTER[0] + WALL_T, OUTER[1] + WALL_T, OUTER[2] - WALL_T, OUTER[3] - WALL_T];
 
 export const COLORS = STRUCTURE;
 
@@ -47,6 +50,8 @@ export const ROOM_NAMES: Record<string, { tr: string; en: string }> = {
   spor: { tr: "Spor odası", en: "Gym" },
   gorusme: { tr: "Görüşme", en: "Meeting room" },
   lab: { tr: "Laboratuvar", en: "Laboratory" },
+  muzik: { tr: "Müzik odası", en: "Music room" },
+  teras: { tr: "Teras", en: "Terrace" },
 };
 
 export type Rug = { box: Box; color: string; inner: string; radius: number; kind: "rug" | "platform" | "runner" };
@@ -62,6 +67,7 @@ export const RUGS: Rug[] = [
   { box: [30.88, 28.2, 32.78, 30.3], color: RUG_TONES.meeting.color, inner: RUG_TONES.meeting.inner, radius: 0.12, kind: "rug" },
   { box: [2.8, 10.2, 43.0, 10.95], color: RUG_TONES.runner.color, inner: RUG_TONES.runner.inner, radius: 0.18, kind: "runner" },
   { box: [3.6, 22.4, 41.2, 23.1], color: RUG_TONES.runner.color, inner: RUG_TONES.runner.inner, radius: 0.18, kind: "runner" },
+  { box: [49.2, 14.7, 52.3, 19.4], color: RUG_TONES.music.color, inner: RUG_TONES.music.inner, radius: 0.22, kind: "rug" },
   { box: [37.15, 26.55, 44.25, 28.05], color: COLORS.platform, inner: COLORS.platformGlow, radius: 0.3, kind: "platform" },
 ];
 
@@ -338,6 +344,93 @@ export function roomLines(): { room: string; box: Box }[] {
   return out;
 }
 
+export type TerraceSide = { side: Side; line: number; spans: [number, number][]; y0: number };
+
+export function terraceRect(): Box | null {
+  const r = house.rooms[TERRACE.room];
+  return r ? [r.x - WALL_T / 2, r.y - WALL_T / 2, r.x + r.w + WALL_T / 2, r.y + r.h + WALL_T / 2] : null;
+}
+
+export function terraceSides(): TerraceSide[] {
+  const t = terraceRect();
+  if (!t) return [];
+  const doors = doorInfos().filter((d) => d.room === TERRACE.room);
+  const cut = (side: Side, a0: number, a1: number): [number, number][] => {
+    const gaps = doors.filter((d) => d.side === side).map((d) => [d.a, d.b] as [number, number]).sort((p, q) => p[0] - q[0]);
+    const out: [number, number][] = [];
+    let cur = a0;
+    for (const [a, b] of gaps) {
+      if (a > cur) out.push([cur, a]);
+      cur = Math.max(cur, b);
+    }
+    if (a1 > cur) out.push([cur, a1]);
+    return out;
+  };
+  const shared = (side: Side) => {
+    const r = house.rooms[TERRACE.room];
+    const probe: Box = side === "left" ? [r.x - WALL_T - 0.4, r.y + 0.5, r.x - WALL_T - 0.2, r.y + r.h - 0.5] : side === "top" ? [r.x + 0.5, r.y - WALL_T - 0.4, r.x + r.w - 0.5, r.y - WALL_T - 0.2] : side === "right" ? [r.x + r.w + WALL_T + 0.2, r.y + 0.5, r.x + r.w + WALL_T + 0.4, r.y + r.h - 0.5] : [r.x + 0.5, r.y + r.h + WALL_T + 0.2, r.x + r.w - 0.5, r.y + r.h + WALL_T + 0.4];
+    return Object.entries(house.rooms).some(([id, o]) => id !== TERRACE.room && overlaps(probe, [o.x, o.y, o.x + o.w, o.y + o.h]));
+  };
+  const e = WALL_T / 2;
+  const sides: TerraceSide[] = [
+    { side: "top", line: t[1], spans: cut("top", t[0] - e, t[2] + e), y0: TERRACE.curb },
+    { side: "bottom", line: t[3], spans: cut("bottom", t[0] - e, t[2] + e), y0: TERRACE.curb },
+    { side: "left", line: t[0], spans: cut("left", t[1] - e, t[3] + e), y0: TERRACE.curb },
+    { side: "right", line: t[2], spans: cut("right", t[1] - e, t[3] + e), y0: TERRACE.curb },
+  ];
+  return sides.map((sd) => (shared(sd.side) ? { ...sd, y0: CUT_WALL_HEIGHT } : sd));
+}
+
+export function onTerraceGlass(b: Box): boolean {
+  return terraceSides().some((sd) => {
+    if (sd.y0 !== TERRACE.curb) return false;
+    const hz = sd.side === "top" || sd.side === "bottom";
+    const across = hz ? (b[1] + b[3]) / 2 : (b[0] + b[2]) / 2;
+    const lo = hz ? b[0] : b[1];
+    const hi = hz ? b[2] : b[3];
+    const span = sd.spans.length ? [Math.min(...sd.spans.map((x) => x[0])), Math.max(...sd.spans.map((x) => x[1]))] : [0, 0];
+    return Math.abs(across - sd.line) < WALL_T && lo >= span[0] - WALL_T - 1e-6 && hi <= span[1] + WALL_T + 1e-6;
+  });
+}
+
+export function domeHeight(u: number, v: number): number {
+  return TERRACE.head + TERRACE.rise * Math.max(0, 1 - u * u) * Math.max(0, 1 - v * v);
+}
+
+function domeSurface(t: Box): THREE.BufferGeometry {
+  const n = TERRACE.grid;
+  const pos: number[] = [];
+  const at = (i: number, j: number): [number, number, number] => {
+    const u = (i / n) * 2 - 1;
+    const v = (j / n) * 2 - 1;
+    return [t[0] + ((u + 1) / 2) * (t[2] - t[0]), domeHeight(u, v), t[1] + ((v + 1) / 2) * (t[3] - t[1])];
+  };
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < n; j++) {
+      const a = at(i, j);
+      const b = at(i + 1, j);
+      const c = at(i + 1, j + 1);
+      const d = at(i, j + 1);
+      pos.push(...a, ...d, ...c, ...a, ...c, ...b);
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+function domeRib(t: Box, along: "x" | "z", k: number): THREE.BufferGeometry {
+  const pts: THREE.Vector3[] = [];
+  const n = TERRACE.grid;
+  for (let i = 0; i <= n; i++) {
+    const s = (i / n) * 2 - 1;
+    const u = along === "x" ? s : k;
+    const v = along === "x" ? k : s;
+    pts.push(new THREE.Vector3(t[0] + ((u + 1) / 2) * (t[2] - t[0]), domeHeight(u, v), t[1] + ((v + 1) / 2) * (t[3] - t[1])));
+  }
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n * 2, TERRACE.rib, 6, false);
+}
+
 export function contactBoxes(): Box[] {
   const items = house.items.filter((i) => !NO_CONTACT.has(i.item) && !WALKABLE.has(i.item)).map((i) => i.box);
   const decor = house.obstacles.filter((o) => !PARTITIONS[o.name]).map((o) => o.box);
@@ -471,7 +564,42 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
   for (const line of roomLines()) glow.box(accentLine(line.room), line.box, 0.0, ROOM_LINE.height);
 
   const pieces = wallPieces();
+  const terraceGlass = new THREE.MeshPhysicalMaterial({ color: COLORS.glass, roughness: 0.04, metalness: 0, transparent: true, opacity: TERRACE.glass, depthWrite: false });
+  const domeGlass = new THREE.MeshPhysicalMaterial({ color: COLORS.glass, roughness: 0.04, metalness: 0, transparent: true, opacity: TERRACE.dome, depthWrite: false, side: THREE.DoubleSide });
+  const shell = terraceRect();
+  const shellFrame = std(COLORS.glassFrame, 0.3, { metalness: 0.35 });
+  if (shell) {
+    for (const sd of terraceSides()) {
+      const hz = sd.side === "top" || sd.side === "bottom";
+      const half = WALL_T / 2;
+      const band = (a: number, b: number, w: number): Box => (hz ? [a, sd.line - w, b, sd.line + w] : [sd.line - w, a, sd.line + w, b]);
+      for (const [a, b] of sd.spans) {
+        if (b - a < 0.05) continue;
+        if (sd.y0 === TERRACE.curb) {
+          solid.box(wallMat, band(a, b, half), 0, TERRACE.curb);
+          tops.box(cutMat, band(a, b, half), TERRACE.curb, TERRACE.curb + 0.0015);
+          glow.box(cutStripMat, band(a + 0.04, b - 0.04, TERRACE.strip / 2), TERRACE.curb + 0.0015, TERRACE.curb + 0.004);
+        }
+        clear.box(terraceGlass, band(a, b, 0.008), sd.y0, TERRACE.head);
+        tops.box(shellFrame, band(a, b, TERRACE.rail / 2), TERRACE.head - TERRACE.rail, TERRACE.head);
+        solid.box(shellFrame, band(a, b, TERRACE.rail / 2), sd.y0, sd.y0 + TERRACE.rail);
+        const n = Math.max(1, Math.round((b - a) / TERRACE.bay));
+        for (let k = 0; k <= n; k++) {
+          const at = a + ((b - a) * k) / n;
+          const p = TERRACE.post / 2;
+          solid.box(shellFrame, hz ? [at - p, sd.line - p, at + p, sd.line + p] : [sd.line - p, at - p, sd.line + p, at + p], sd.y0, TERRACE.head);
+        }
+      }
+    }
+    clear.add(domeGlass, domeSurface(shell), 0, 0, 0);
+    for (let k = 1; k <= TERRACE.ribs; k++) {
+      const v = (k / (TERRACE.ribs + 1)) * 2 - 1;
+      tops.add(shellFrame, domeRib(shell, "x", v), 0, 0, 0);
+      tops.add(shellFrame, domeRib(shell, "z", v), 0, 0, 0);
+    }
+  }
   for (const p of pieces) {
+    if (shell && onTerraceGlass(p.box)) continue;
     if (p.kind === "glass-partition") {
       const along = horizontal(p.box);
       const grow = 0.018;
@@ -674,7 +802,7 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
   if (preset.contact) group.add(contactShadows(contactBoxes()));
 
   for (const m of [...solid.meshes("wall"), ...tops.meshes("wall.top", false), ...flat.meshes("rug", false), ...glow.meshes("glow.strip", false), ...clear.meshes("glass", false)]) {
-    if (m.material === glassMat || m.material === partGlass) m.renderOrder = 3;
+    if (m.material === glassMat || m.material === partGlass || m.material === terraceGlass || m.material === domeGlass) m.renderOrder = 3;
     group.add(m);
   }
 
@@ -695,13 +823,20 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
   const panels = new THREE.InstancedMesh(unit, doorMat, leaves.length);
   panels.name = "door.leaf";
   panels.castShadow = panels.receiveShadow = true;
+  const glassy = leaves.map((l) => GLASS_DOORS.has(infos[l.door].room));
+  const panes = new THREE.InstancedMesh(unit, terraceGlass, Math.max(1, glassy.filter(Boolean).length));
+  panes.name = "door.glass";
+  panes.renderOrder = 3;
+  panes.count = glassy.filter(Boolean).length;
+  const paneOf = leaves.map((_, k) => glassy.slice(0, k).filter(Boolean).length);
+  const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
   const lines = new THREE.InstancedMesh(tinted, materialClass(lineProto) ?? lineProto, leaves.length * 2);
   lines.name = "door.line";
   const leafSize = leaves.map((l) => ({ w: l.closed[2] - l.closed[0], d: l.closed[3] - l.closed[1] }));
   const tint = new THREE.Color();
   leaves.forEach((l, k) => lines.setColorAt(k * 2, tint.set(ROOM_ACCENT[infos[l.door].room] ?? COLORS.doorStrip)));
   leaves.forEach((l, k) => lines.setColorAt(k * 2 + 1, tint.set(ROOM_ACCENT[infos[l.door].room] ?? COLORS.doorStrip)));
-  group.add(panels, lines);
+  group.add(panels, lines, panes);
   const mtx = new THREE.Matrix4();
   const rot = new THREE.Quaternion();
   const pos = new THREE.Vector3();
@@ -718,14 +853,24 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
       const z = cz + (hz ? 0 : shift);
       const { w, d } = leafSize[k];
       const along = w > d;
+      if (glassy[k]) {
+        const G = TERRACE.head - TERRACE.rail;
+        panels.setMatrixAt(k, hidden);
+        panes.setMatrixAt(paneOf[k], mtx.compose(pos.set(x, G / 2, z), rot, scl.set(w, G, d)));
+        lines.setMatrixAt(k * 2, mtx.compose(pos.set(x, G * 0.5, z), rot, scl.set(along ? w - 0.06 : w + 0.004, 0.012, along ? d + 0.004 : d - 0.06)));
+        lines.setMatrixAt(k * 2 + 1, mtx.compose(pos.set(x, G * 0.5 - 0.11, z), rot, scl.set(along ? w - 0.06 : w + 0.004, 0.004, along ? d + 0.004 : d - 0.06)));
+        return;
+      }
       panels.setMatrixAt(k, mtx.compose(pos.set(x, H / 2, z), rot, scl.set(w, H, d)));
       panels.setMatrixAt(k * 2 + 1, mtx.compose(pos.set(x, H + 0.004, z), rot, scl.set(along ? w - 0.012 : d + 0.012, 0.008, along ? d + 0.012 : w - 0.012).set(along ? w - 0.012 : w + 0.012, 0.008, along ? d + 0.012 : d - 0.012)));
       lines.setMatrixAt(k * 2, mtx.compose(pos.set(x, CUT_WALL_HEIGHT - 0.09, z), rot, scl.set(along ? w - 0.06 : w + 0.004, 0.012, along ? d + 0.004 : d - 0.06)));
       lines.setMatrixAt(k * 2 + 1, mtx.compose(pos.set(x, CUT_WALL_HEIGHT - 0.2, z), rot, scl.set(along ? w - 0.06 : w + 0.004, 0.004, along ? d + 0.004 : d - 0.06)));
     });
     panels.instanceMatrix.needsUpdate = true;
+    panes.instanceMatrix.needsUpdate = true;
     lines.instanceMatrix.needsUpdate = true;
     panels.computeBoundingSphere();
+    panes.computeBoundingSphere();
     lines.computeBoundingSphere();
   };
   place();

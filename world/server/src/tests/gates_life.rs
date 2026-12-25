@@ -277,9 +277,16 @@ fn every_brief_sit_kind_has_a_reachable_copy_from_every_rooms_stand_points() {
     for item in &h.raw.items {
         rooms.entry(item.room.as_str()).or_default().push(point(item.stand));
     }
-    for room in h.raw.rooms.keys() {
-        assert!(rooms.contains_key(room.as_str()), "{room} has no stand point");
-    }
+    let bare: Vec<&str> = h
+        .raw
+        .rooms
+        .keys()
+        .map(|r| r.as_str())
+        .filter(|r| !rooms.contains_key(r))
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    assert_eq!(bare, ["muzik", "teras"], "only the rooms still waiting for their items have no stand point");
     for kind in kinds {
         let seats: Vec<Point> = h.copies_of(kind).map(|c| point(c.stand)).collect();
         assert!(!seats.is_empty(), "{kind} has no copy");

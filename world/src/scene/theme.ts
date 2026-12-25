@@ -127,6 +127,7 @@ export const STRUCTURE = {
   slab: "#121925",
   strip: DERIVED.cyanSoft,
   frame: "#2a3446",
+  glassFrame: "#e8edf3",
   glass: "#bfe3ff",
   partitionGlass: "#cfeaff",
   base: "#273143",
@@ -157,6 +158,8 @@ export const FLOORS: Record<string, string> = {
   spor: "#a6bcaa",
   gorusme: "#b3b2bd",
   lab: "#a1c1bc",
+  muzik: "#cab09e",
+  teras: "#ccb29a",
   koridor: "#a9b0bc",
 };
 
@@ -172,6 +175,8 @@ export const ROOM_ACCENT: Record<string, string> = {
   spor: BRAND.success,
   gorusme: DERIVED.lilac,
   lab: DERIVED.aqua,
+  muzik: BRAND.pink,
+  teras: DERIVED.pinkGlow,
   koridor: BRAND.cyan,
 };
 
@@ -182,6 +187,7 @@ export const RUG_TONES = {
   meeting: { color: "#99a1b1", inner: "#aeb4c1" },
   runner: { color: "#8994a5", inner: "#9da7b6" },
   typing: { color: "#d8ccb7", inner: "#e4dbcb" },
+  music: { color: "#a88a9a", inner: "#bea2b0" },
 };
 
 export const LIGHTS = {
@@ -250,6 +256,8 @@ export const FLOOR_PATTERNS: Record<string, FloorPattern> = {
   banyo: { kind: "tile", size: 0.5 },
   lab: { kind: "tile", size: 0.5 },
   gorusme: { kind: "weave", size: 1.0, vary: 0.016 },
+  muzik: { kind: "plank", size: 0.2, length: 1.2, vary: 0.022 },
+  teras: { kind: "plank", size: 0.16, length: 1.6, vary: 0.03 },
 };
 
 export const PANELS = { bay: 1.2, reveal: 0.026, depth: 0.014, base: 0.1, dado: 1.0, top: 2.66, crown: 2.8 };

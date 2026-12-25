@@ -77,12 +77,12 @@ describe("info window", () => {
     }
   });
 
-  it("walks the setup in six cards and lists the eleven rooms with their items", async () => {
+  it("walks the setup in six cards and lists the thirteen rooms with their items", async () => {
     await openInfo();
     await tab("guide");
     expect(document.querySelectorAll("[data-guide-card]")).toHaveLength(6);
     expect(document.querySelectorAll("[data-house-card]")).toHaveLength(6);
-    expect(document.querySelectorAll("[data-room]")).toHaveLength(11);
+    expect(document.querySelectorAll("[data-room]")).toHaveLength(13);
     expect(document.querySelector('[data-guide-card="key"]')?.textContent).toContain("Kime ait");
     expect(document.querySelector('[data-room="bedroom"]')?.textContent).toContain(ITEMS.cryo_pod.tr);
   });

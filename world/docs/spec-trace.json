@@ -2549,7 +2549,7 @@
    "text": "The robot station and every need item exist once.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:880",
+     "at": "layout/ev-yerlesimi.json:974",
      "has": "\"items\": ["
     }
    ],
@@ -2567,7 +2567,7 @@
    "text": "The number of corridor pastime items comes from the layout file.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:4173",
+     "at": "layout/ev-yerlesimi.json:4267",
      "has": "\"room\": \"koridor\","
     },
     {
@@ -3529,7 +3529,7 @@
      "has": "pub fn docks"
     },
     {
-     "at": "layout/ev-yerlesimi.json:3081",
+     "at": "layout/ev-yerlesimi.json:3175",
      "has": "\"room\": \"robot\","
     }
    ],
@@ -13365,7 +13365,7 @@
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:117",
+     "at": "vite.config.ts:119",
      "has": "plugins:"
     },
     {
@@ -13457,7 +13457,7 @@
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:117",
+     "at": "vite.config.ts:119",
      "has": "plugins:"
     },
     {
@@ -13571,7 +13571,7 @@
    "text": "Library holds the orb cabinet, orb bench, hologram pedestal and light table.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:1737",
+     "at": "layout/ev-yerlesimi.json:1831",
      "has": "\"room\": \"kutuphane\","
     }
    ],
@@ -13591,7 +13591,7 @@
    "text": "Review room holds the mail tube, microfilm reader, magnet board and editing desk.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:3389",
+     "at": "layout/ev-yerlesimi.json:3483",
      "has": "\"room\": \"inceleme\","
     }
    ],
@@ -13611,7 +13611,7 @@
    "text": "Command room holds the hacker station, plasma core, kanban board and timer switch panel.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:2185",
+     "at": "layout/ev-yerlesimi.json:2279",
      "has": "\"room\": \"komuta\","
     }
    ],
@@ -13631,7 +13631,7 @@
    "text": "Workshop holds the typewriter, whiteboard, drafting table, synthesizer and microphone.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:2633",
+     "at": "layout/ev-yerlesimi.json:2727",
      "has": "\"room\": \"atolye\","
     }
    ],
@@ -13652,7 +13652,7 @@
    "text": "Lab holds the scan cabin and the DNA helix.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:3949",
+     "at": "layout/ev-yerlesimi.json:4043",
      "has": "\"room\": \"lab\","
     }
    ],
@@ -13672,7 +13672,7 @@
    "text": "Meeting room holds the obsidian round table.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:3837",
+     "at": "layout/ev-yerlesimi.json:3931",
      "has": "\"room\": \"gorusme\","
     }
    ],
@@ -13692,7 +13692,7 @@
    "text": "Lounge holds the food synthesizer, dining table, coffee machine, fridge, island, sofas, music player, glass and plant walls, bookshelf, plus decor.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:883",
+     "at": "layout/ev-yerlesimi.json:977",
      "has": "\"room\": \"salon\","
     },
     {
@@ -13716,7 +13716,7 @@
    "text": "Bedroom holds the bed, cryo pod, wine corner, wardrobe, mirror, aquarium, hanging chair, telescope, plus decor.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:1247",
+     "at": "layout/ev-yerlesimi.json:1341",
      "has": "\"room\": \"yatak\","
     }
    ],
@@ -13736,7 +13736,7 @@
    "text": "Bathroom holds the washbasin, shower, toilet, washing machine, plus decor.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:1485",
+     "at": "layout/ev-yerlesimi.json:1579",
      "has": "\"room\": \"banyo\","
     }
    ],
@@ -13756,7 +13756,7 @@
    "text": "Gym holds pull-up bar, weight bench with dumbbells, jump rope area, punch bag, treadmill; all fill movement and no pastime happens there.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:1597",
+     "at": "layout/ev-yerlesimi.json:1691",
      "has": "\"room\": \"spor\","
     },
     {
@@ -13781,11 +13781,11 @@
    "text": "Robot room holds the robot station, 10 docks, status board, capsule tubes and a maintenance bench.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:3081",
+     "at": "layout/ev-yerlesimi.json:3175",
      "has": "\"room\": \"robot\","
     },
     {
-     "at": "layout/ev-yerlesimi.json:5605",
+     "at": "layout/ev-yerlesimi.json:5699",
      "has": "\"name\": \"kapsul borulari\","
     }
    ],
@@ -13806,7 +13806,7 @@
    "text": "Corridors hold chess table, planet model, gallery, garden, water wall, showcases, sculpture, window seats, benches, consoles, planters.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:4173",
+     "at": "layout/ev-yerlesimi.json:4267",
      "has": "\"room\": \"koridor\","
     }
    ],
@@ -13823,17 +13823,17 @@
   {
    "id": "R16.2-01",
    "section": "16.2",
-   "quote": "Ev tek katlı, yaklaşık 46 x 31 metredir",
-   "text": "The house is single-storey, about 46 x 31 m.",
+   "quote": "Ev tek katlı, yaklaşık 54 x 31 metredir; doğu kanadında müzik odası ve teras vardır",
+   "text": "The house is single-storey, about 54 x 31 m, with the music room and the terrace in its east wing.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:188",
+     "at": "layout/ev-yerlesimi.json:212",
      "has": "\"walls\": ["
     }
    ],
    "rust": [],
    "vitest": [
-    "tests/gates-body.test.ts::is a single storey of about 46 x 31 metres"
+    "tests/gates-body.test.ts::is a single storey of about 54 x 31 metres"
    ],
    "status": "OK"
   },
@@ -13844,7 +13844,7 @@
    "text": "Two 2.8 m corridors run between the three room rows.",
    "impl": [
     {
-     "at": "src/scene/building.ts:192",
+     "at": "src/scene/building.ts:198",
      "has": "export function corridorBoxes"
     }
    ],
@@ -13865,7 +13865,7 @@
      "has": "\"kutuphane\": {"
     },
     {
-     "at": "layout/ev-yerlesimi.json:72",
+     "at": "layout/ev-yerlesimi.json:84",
      "has": "\"doors\": ["
     }
    ],
@@ -13963,7 +13963,7 @@
    "text": "Rugs, chairs and small wall pictures are not in the file; they are drawn from the plan.",
    "impl": [
     {
-     "at": "src/scene/building.ts:54",
+     "at": "src/scene/building.ts:59",
      "has": "export const RUGS"
     }
    ],
@@ -13981,7 +13981,7 @@
    "text": "Every copy of the same item is its own row.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:880",
+     "at": "layout/ev-yerlesimi.json:974",
      "has": "\"items\": ["
     }
    ],
@@ -14268,7 +14268,7 @@
    "text": "Doors open when a character comes near.",
    "impl": [
     {
-     "at": "src/scene/building.ts:737",
+     "at": "src/scene/building.ts:882",
      "has": "update("
     },
     {
@@ -14328,7 +14328,7 @@
    "text": "Only the farthest outer walls (top and left) are drawn full height.",
    "impl": [
     {
-     "at": "src/scene/building.ts:93",
+     "at": "src/scene/building.ts:99",
      "has": "export function wallPieces"
     }
    ],
@@ -14346,7 +14346,7 @@
    "text": "All interior walls, glass partitions, door frames and the near bottom/right outer walls are always cut.",
    "impl": [
     {
-     "at": "src/scene/building.ts:93",
+     "at": "src/scene/building.ts:99",
      "has": "export function wallPieces"
     }
    ],
@@ -14381,7 +14381,7 @@
    "text": "The character's position never changes the cut; walls never rise or fall.",
    "impl": [
     {
-     "at": "src/scene/building.ts:737",
+     "at": "src/scene/building.ts:882",
      "has": "update("
     }
    ],
@@ -14398,7 +14398,7 @@
    "text": "Every wall in the file has height full or cut.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:188",
+     "at": "layout/ev-yerlesimi.json:212",
      "has": "\"walls\": ["
     },
     {
@@ -14419,7 +14419,7 @@
    "text": "The wall cut never cuts items.",
    "impl": [
     {
-     "at": "src/scene/building.ts:93",
+     "at": "src/scene/building.ts:99",
      "has": "export function wallPieces"
     }
    ],
@@ -14610,7 +14610,7 @@
    "text": "The walk between the two farthest points of the house is 30 s.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:880",
+     "at": "layout/ev-yerlesimi.json:974",
      "has": "\"items\": ["
     }
    ],
@@ -16308,15 +16308,15 @@
      "has": "pub fn nearest"
     },
     {
-     "at": "layout/ev-yerlesimi.json:6524",
+     "at": "layout/ev-yerlesimi.json:6681",
      "has": "\"actor_radius\": 0.3,"
     },
     {
-     "at": "layout/ev-yerlesimi.json:4182",
+     "at": "layout/ev-yerlesimi.json:4276",
      "has": "22.08"
     },
     {
-     "at": "layout/ev-yerlesimi.json:1470",
+     "at": "layout/ev-yerlesimi.json:1428",
      "has": "25.5"
     },
     {
@@ -16835,7 +16835,7 @@
    "text": "Every wall except the top and left outer walls is 0.35 m high wherever the character is.",
    "impl": [
     {
-     "at": "src/scene/building.ts:93",
+     "at": "src/scene/building.ts:99",
      "has": "export function wallPieces"
     },
     {
@@ -16843,7 +16843,7 @@
      "has": "export const CUT_WALL_HEIGHT"
     },
     {
-     "at": "layout/ev-yerlesimi.json:6526",
+     "at": "layout/ev-yerlesimi.json:6683",
      "has": "\"wall_cut_height\": 0.35,"
     }
    ],
@@ -18074,7 +18074,7 @@
      "has": "grid_mm:"
     },
     {
-     "at": "src/scene/building.ts:183",
+     "at": "src/scene/building.ts:189",
      "has": "export function doorOpenTarget"
     },
     {
@@ -18288,7 +18288,7 @@
      "has": "const hemi"
     },
     {
-     "at": "src/scene/theme.ts:187",
+     "at": "src/scene/theme.ts:193",
      "has": "export const LIGHTS"
     }
    ],
