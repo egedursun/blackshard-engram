@@ -19,6 +19,7 @@ export type { AttachmentView } from "./AttachmentView";
 export type { BackgroundView } from "./BackgroundView";
 export type { Body } from "./Body";
 export type { BodyLooks } from "./BodyLooks";
+export type { BookView } from "./BookView";
 export type { CalendarView } from "./CalendarView";
 export type { Capsule } from "./Capsule";
 export type { CapsuleColor } from "./CapsuleColor";
