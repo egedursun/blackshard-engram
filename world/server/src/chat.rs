@@ -138,6 +138,7 @@ impl App {
         let world = session.world_id;
         let (conversation, views) = {
             let db = self.db();
+            let db = db.unchecked_transaction().map_err(|_| Code::Storage)?;
             let files = messages::free_attachments(&db, world, attachments).map_err(|_| Code::Storage)?;
             if files.len() != attachments.len() {
                 return Err(Code::UnknownFile);
@@ -175,6 +176,7 @@ impl App {
                 store::conversation(&db, conversation).ok().flatten().map(|(_, v)| v),
                 store::message(&db, person).ok().flatten(),
             );
+            db.commit().map_err(|_| Code::Storage)?;
             (conversation, (person, views))
         };
         let (person, (conversation_view, person_view)) = views;
@@ -403,6 +405,7 @@ impl App {
         let world_job = uuid::Uuid::new_v4().to_string();
         let built = {
             let db = self.db();
+            let db = db.unchecked_transaction().map_err(|_| false)?;
             let person = store::message(&db, next.person)
                 .ok()
                 .flatten()
@@ -436,6 +439,7 @@ impl App {
             };
             let person = store::message(&db, person.message_id).ok().flatten().ok_or(false)?;
             let agent_view = store::message(&db, agent).ok().flatten();
+            db.commit().map_err(|_| false)?;
             (person, agent, agent_view)
         };
         let (person, agent, agent_view) = built;

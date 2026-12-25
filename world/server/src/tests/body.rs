@@ -1210,3 +1210,17 @@ async fn while_the_last_screen_is_gone_but_the_grace_runs_no_tool_is_held_and_th
     assert!(sc.w.app.is_open(sc.world), "still in the grace");
     assert!(sc.w.app.owners(sc.world, "hacker_station").iter().all(Option::is_none));
 }
+
+#[test]
+fn a_timer_that_fires_a_tick_late_wakes_the_body_at_its_scheduled_moment() {
+    use crate::body::woke_at;
+    let slack = crate::rules::RULES.body_wake_slack_ms;
+    assert_eq!(woke_at(Some(1_000), 1_016, slack), 1_000, "one Windows timer tick late");
+    assert_eq!(
+        woke_at(Some(1_000), 1_000 + slack + 1, slack),
+        1_000 + slack + 1,
+        "a stall beyond the slack keeps real time"
+    );
+    assert_eq!(woke_at(None, 1_016, slack), 1_016, "a notified wake uses real time");
+    assert_eq!(woke_at(Some(1_050), 1_016, slack), 1_016, "never ahead of real time");
+}

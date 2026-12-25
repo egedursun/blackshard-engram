@@ -202,3 +202,12 @@ async fn the_daily_backup_reads_through_its_own_connection_and_never_holds_the_w
     assert_eq!(made, Ok(true), "the backup is written while the world's own connection is busy");
     assert!(backup.exists());
 }
+
+#[test]
+fn the_world_database_syncs_at_checkpoints_not_at_every_commit() {
+    let dir = tempfile::tempdir().unwrap();
+    let conn = crate::db::open(&dir.path().join(crate::rules::DB_FILE)).unwrap();
+    let mode: String = conn.query_row("PRAGMA journal_mode", [], |r| r.get(0)).unwrap();
+    let sync: i64 = conn.query_row("PRAGMA synchronous", [], |r| r.get(0)).unwrap();
+    assert_eq!((mode.as_str(), sync), ("wal", 1), "WAL with synchronous = {}", crate::db::WAL_SYNCHRONOUS);
+}
