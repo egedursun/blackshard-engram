@@ -21,6 +21,7 @@ export const DARTS = {
   lean: 0.12,
   look: 0.9,
   gaze: 0.9,
+  glance: 0.6,
   apart: 0.03,
   walk: 1.5,
   pivot: 0.6,
@@ -369,7 +370,7 @@ function walkTo(a: { x: number; y: number }, b: { x: number; y: number }, u: num
 function loopFrame(g: Geo, t: number, cycle: number): Frame {
   if (t < LOOK_END) {
     const f = rest(g, t);
-    lookTo(f, boardPoint(g.s, [0, 0]), 0.6);
+    lookTo(f, boardPoint(g.s, [0, 0]), C.glance * Math.sin((Math.PI * t) / LOOK_END));
     return f;
   }
   if (t < WALK_END) return walkTo(g.line, g.board, t - LOOK_END, C.walk, t, g.look, 0);
@@ -403,7 +404,7 @@ function loopFrame(g: Geo, t: number, cycle: number): Frame {
 
 function enterFrame(g: Geo, t: number): Frame {
   const f = rest(g, t);
-  lookTo(f, boardPoint(g.s, [0, 0]), 0.6 * smooth(t / C.enter));
+  lookTo(f, boardPoint(g.s, [0, 0]), C.glance * Math.sin((Math.PI * Math.min(t, C.enter)) / C.enter));
   return f;
 }
 
@@ -485,7 +486,7 @@ export const DARTS_KITS: Kit[] = [
         loop: DARTS_LOOP,
         exit: C.exit,
         stops: ["dartboard", "dartboard.alt"],
-        facing: "item",
+        facing: "free",
         exitBlend: 0.4,
         allow: [{ body: /^hand\.R$/, part: /^dart\.(tip|barrel|shaft|flight)$/ }],
         frame: dartsFrame,
