@@ -5,6 +5,7 @@ use std::sync::Arc;
 use super::{Next, Out, Stage};
 use crate::activity::LifeRow;
 use crate::anims::{self, IDLE, POCKETS, THINK};
+use crate::books::{self, Asked, Reading, Shelved};
 use crate::layout::{house, point, Item, Rect};
 use crate::life::{self, Class, Kind, LifeSettings, CRYO_IN, CRYO_OUT, EXERCISES, SLEEP};
 use crate::needs::{self, Needs, COUNT, KEYS};
@@ -52,14 +53,16 @@ pub struct Act {
     pub begun_at: Option<i64>,
     pub input: String,
     pub begin_value: f64,
+    pub book: Option<Reading>,
     pub show: Option<crate::tv::Show>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Request {
     pub kind: Kind,
     pub variant: Option<&'static str>,
     pub minutes: Option<u64>,
+    pub book: Option<Asked>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -69,6 +72,7 @@ pub struct Outcome {
     pub started: bool,
     pub after: After,
     pub expected_end: Option<i64>,
+    pub book: Option<Reading>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -76,6 +80,7 @@ pub enum LifeWrite {
     Row(Box<LifeRow>),
     Needs { values: [f64; COUNT], at: i64 },
     Leftover { id: i64, reason: &'static str },
+    Book(Box<Shelved>),
 }
 
 #[derive(Default)]
@@ -116,6 +121,7 @@ pub struct Life {
     pub tv_news: crate::tv::Lines,
     pub tv_news_at: Option<i64>,
     pub drunk: crate::drunk::Drunk,
+    pub books: Vec<Shelved>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -386,6 +392,10 @@ impl Stage {
     pub(crate) fn life_drinks(&mut self, times: &[i64]) {
         let rules = self.rules;
         self.life.drunk = crate::drunk::Drunk::of_drinks(times, &rules);
+    }
+
+    pub(crate) fn life_books(&mut self, shelf: Vec<Shelved>) {
+        self.life.books = shelf;
     }
 
     fn drank(&mut self, act: &Act, at: i64) {
@@ -906,6 +916,12 @@ impl Stage {
             if act.forced {
                 r["forced"] = serde_json::json!(true);
             }
+            if let Some(b) = &act.book {
+                r["book"] = crate::living::book_json(&b.book, b.point());
+                if let Some(from) = b.from {
+                    r["book"]["from"] = serde_json::json!(from);
+                }
+            }
             if let Some(s) = &act.show {
                 r["channel"] = serde_json::json!(s.channel);
                 r["program"] = serde_json::json!(s.program);
@@ -934,6 +950,7 @@ impl Stage {
             cut_by,
             input: act.input.clone(),
             result,
+            book: act.book.as_ref().map(Reading::stored),
             shown: act.show.as_ref().map(crate::tv::Show::stored),
         }
     }
@@ -1106,6 +1123,13 @@ impl Stage {
         let end = at + self.duration_from(act.kind, act.planned_ms, value);
         act.phase = Phase::Running { start: at, end };
         act.begin_value = value;
+        let read_at = self.lnow(at);
+        if let Some(r) = act.book.as_mut() {
+            let s = books::begin(&mut self.life.books, &r.book, read_at);
+            r.book = s.book.clone();
+            r.from = Some(s.point);
+            out.life.push(LifeWrite::Book(Box::new(s)));
+        }
         if act.kind.name == life::TV {
             act.show = act.variant.and_then(|p| crate::tv::show_of(p, &self.life.tv_news, at));
         }
@@ -1168,8 +1192,15 @@ impl Stage {
     fn life_finish(&mut self, end: i64, out: &mut Out) {
         self.rebase(end);
         let mut values = self.life_values(end);
-        let Some(act) = self.life.running.take() else { return };
+        let Some(mut act) = self.life.running.take() else { return };
         self.drank(&act, end);
+        let read_at = self.lnow(end);
+        if let Some(r) = act.book.as_mut() {
+            if let Some(s) = books::advance(&mut self.life.books, &r.book, read_at) {
+                r.to = Some(s.point);
+                out.life.push(LifeWrite::Book(Box::new(s)));
+            }
+        }
         let gained = match act.kind.class {
             Class::Need(n) if life::gain_ms(act.kind.name, &self.rules).is_none() => {
                 let before = values[n];
@@ -1385,8 +1416,31 @@ impl Stage {
             begun_at: None,
             input: input.to_string(),
             begin_value: 0.0,
+            book: None,
             show: None,
         }
+    }
+
+    fn choose_book(&self, act: &mut Act, asked: Option<&Asked>, now: i64) {
+        if act.kind.name != life::READ {
+            return;
+        }
+        let mut rng = life::Seeded::slot(self.rules.life_seed ^ act.id as u64, self.life.world, now);
+        let Some(book) = books::resolve(asked, &self.life.books, &mut rng) else {
+            return;
+        };
+        let mut input: serde_json::Value = serde_json::from_str(&act.input).unwrap_or_default();
+        input["book"] = crate::living::book_json(&book, None);
+        act.input = input.to_string();
+        act.book = Some(Reading::of(book));
+    }
+
+    fn shelf_point(&self, r: &Reading) -> Option<u8> {
+        self.life
+            .books
+            .iter()
+            .find(|s| s.book.key() == r.book.key())
+            .map(|s| if s.point >= crate::rules::books::DONE { 0 } else { s.point })
     }
 
     fn random_variant(&mut self, kind: Kind) -> Option<&'static str> {
@@ -1428,6 +1482,7 @@ impl Stage {
         let mut act = self.new_act(kind, None, None, now);
         act.engine = true;
         act.copy = spot;
+        self.choose_book(&mut act, None, now);
         out.life.push(LifeWrite::Row(Box::new(self.row(&act, LifeStatus::Planned, None, None, None))));
         self.life_start(act, now, hold, out);
     }
@@ -1561,6 +1616,7 @@ impl Stage {
                 None => self.random_variant(r.kind),
             };
             let mut act = self.new_act(r.kind, variant, r.minutes, now);
+            self.choose_book(&mut act, r.book.as_ref(), now);
             if r.variant.is_none() && act.variant.is_some() && r.kind.name == life::EXERCISE {
                 let mut input: serde_json::Value = serde_json::from_str(&act.input).unwrap_or_default();
                 input["exercise"] = serde_json::json!(act.variant);
@@ -1578,19 +1634,24 @@ impl Stage {
             act.source = source;
             out.life.push(LifeWrite::Row(Box::new(self.row(&act, LifeStatus::Planned, None, None, None))));
             out.events.push(ServerEvent::ActivityState(self.act_view(&act, LifeStatus::Planned, now, None)));
-            ids.push((act.id, act.kind, act.after));
+            let told = act.book.clone().map(|b| Reading {
+                from: self.shelf_point(&b),
+                ..b
+            });
+            ids.push((act.id, act.kind, act.after, told));
             self.life.queue.push_back(act);
         }
         self.life_begin(now, holder, hold, out);
         let ends = self.estimate(now, holder, hold);
         let outcomes = ids
             .into_iter()
-            .map(|(id, kind, after)| Outcome {
+            .map(|(id, kind, after, book)| Outcome {
                 id,
                 kind,
                 started: self.life.running.as_ref().is_some_and(|a| a.id == id),
                 after,
                 expected_end: ends.iter().find(|(i, _)| *i == id).and_then(|(_, e)| *e),
+                book,
             })
             .collect();
         (outcomes, stopped)
@@ -1847,7 +1908,19 @@ mod tests {
         let mut out = Out::default();
         let kind = life::kind(name).unwrap();
         let variant = (name == "exercise").then_some("treadmill");
-        request(st, job, Request { kind, variant, minutes }, now, &mut out).remove(0)
+        request(
+            st,
+            job,
+            Request {
+                kind,
+                variant,
+                minutes,
+                book: None,
+            },
+            now,
+            &mut out,
+        )
+        .remove(0)
     }
 
     fn request(st: &mut Stage, job: &str, r: Request, now: i64, out: &mut Out) -> Vec<Outcome> {
@@ -1979,6 +2052,7 @@ mod tests {
                 kind,
                 variant: None,
                 minutes: Some(60),
+                book: None,
             },
             40_000,
             &mut out,
@@ -2011,6 +2085,7 @@ mod tests {
                         kind,
                         variant,
                         minutes: Some(1),
+                        book: None,
                     },
                     0,
                     &mut asked,
@@ -2057,6 +2132,7 @@ mod tests {
                 kind,
                 variant: None,
                 minutes: Some(60),
+                book: None,
             },
             0,
             &mut out,
@@ -3105,6 +3181,7 @@ mod tests {
                 kind,
                 variant: Some("haber"),
                 minutes: None,
+                book: None,
             },
             1_000,
             &mut out,
@@ -3140,6 +3217,7 @@ mod tests {
                 kind,
                 variant: None,
                 minutes: None,
+                book: None,
             },
             1_000,
             &mut out,
@@ -3378,5 +3456,141 @@ mod tests {
             "an asked nap cut by a job is left unfinished, like any asked activity"
         );
         assert!(st.scaled(anims::cut_ms(&id, st.rules.exit_cut_ms as i64)) <= st.scaled(st.rules.exit_cut_ms as i64));
+    }
+
+    fn books_of(writes: &[LifeWrite]) -> Vec<(String, u8)> {
+        writes
+            .iter()
+            .filter_map(|w| match w {
+                LifeWrite::Book(s) => Some((s.book.title.clone(), s.point)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn read_rows(writes: &[LifeWrite], status: LifeStatus) -> Vec<LifeRow> {
+        writes
+            .iter()
+            .filter_map(|w| match w {
+                LifeWrite::Row(r) if r.activity == life::READ && r.status == status => Some((**r).clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn reading(st: &mut Stage, job: &str, book: Option<Asked>, from: i64, to: i64) -> Vec<LifeWrite> {
+        let mut out = Out::default();
+        let kind = life::kind(life::READ).unwrap();
+        request(
+            st,
+            job,
+            Request {
+                kind,
+                variant: None,
+                minutes: None,
+                book,
+            },
+            from,
+            &mut out,
+        );
+        let mut writes = out.life;
+        let mut t = from;
+        while t <= to {
+            let mut out = Out::default();
+            st.life_tick(&tick(t, Some(job)), &mut out);
+            writes.extend(out.life);
+            t += 500;
+        }
+        writes
+    }
+
+    fn still() -> Stage {
+        let mut st = stage(quiet());
+        st.life.settings.leisure = false;
+        st.life.settings.forced_below = 0;
+        st
+    }
+
+    #[test]
+    fn a_whole_reading_moves_its_book_one_point_five_finish_it_and_a_cut_one_keeps_the_point() {
+        let mut st = still();
+        let crime = Asked {
+            title: Some("Suç ve Ceza".into()),
+            ..Asked::default()
+        };
+        let mut t = 1_000;
+        let mut points = Vec::new();
+        for k in 0..5 {
+            let writes = reading(&mut st, &format!("j{k}"), Some(crime.clone()), t, t + 400_000);
+            let done = read_rows(&writes, LifeStatus::Done);
+            assert_eq!(done.len(), 1, "session {k}");
+            let r = Reading::parse(done[0].book.as_deref().unwrap()).unwrap();
+            assert_eq!(r.from, Some(k * 20));
+            points.push(r.to.unwrap());
+            let result: serde_json::Value = serde_json::from_str(done[0].result.as_deref().unwrap()).unwrap();
+            assert_eq!(result["book"]["title"], "Suç ve Ceza");
+            assert_eq!(result["book"]["point"], (k + 1) * 20);
+            let input: serde_json::Value = serde_json::from_str(&done[0].input).unwrap();
+            assert_eq!(input["book"]["author"], "Fyodor Dostoyevski");
+            assert_eq!(books_of(&writes).last(), Some(&("Suç ve Ceza".to_string(), (k + 1) * 20)));
+            t += 400_500;
+        }
+        assert_eq!(points, vec![20, 40, 60, 80, 100]);
+
+        let mut st = still();
+        reading(&mut st, "a", Some(crime.clone()), 0, 400_000);
+        assert_eq!(st.life.books[0].point, 20);
+        let mut out = Out::default();
+        let kind = life::kind(life::READ).unwrap();
+        request(
+            &mut st,
+            "b",
+            Request {
+                kind,
+                variant: None,
+                minutes: None,
+                book: None,
+            },
+            400_500,
+            &mut out,
+        );
+        run(&mut st, 400_500, 460_000, 500, Some("b"));
+        assert!(matches!(st.life.running.as_ref().map(|a| a.phase), Some(Phase::Running { .. })));
+        assert_eq!(
+            st.life.running.as_ref().and_then(|a| a.book.as_ref()).map(|b| b.book.title.as_str()),
+            Some("Suç ve Ceza")
+        );
+        let mut out = Out::default();
+        st.life_job_came("c", 460_000, &mut out);
+        let cut = read_rows(&out.life, LifeStatus::Cut);
+        assert_eq!(cut.len(), 1);
+        let r = Reading::parse(cut[0].book.as_deref().unwrap()).unwrap();
+        assert_eq!((r.from, r.to), (Some(20), None));
+        assert!(books_of(&out.life).is_empty(), "a cut reading writes no new point");
+        assert_eq!(st.life.books[0].point, 20);
+    }
+
+    #[test]
+    fn the_engine_reads_on_with_the_book_in_progress_and_otherwise_picks_one_from_the_list() {
+        let mut st = still();
+        let kind = life::kind(life::READ).unwrap();
+        let mut act = st.new_act(kind, None, None, 0);
+        st.choose_book(&mut act, None, 0);
+        let picked = act.book.clone().expect("a book").book;
+        assert!(crate::books::known(&picked.title).is_some());
+        let own = Asked {
+            title: Some("Benim Romanım".into()),
+            author: Some("Bir Yazar".into()),
+            genre: Some("roman"),
+        };
+        reading(&mut st, "a", Some(own), 0, 400_000);
+        let mut act = st.new_act(kind, None, None, 400_500);
+        act.engine = true;
+        st.choose_book(&mut act, None, 400_500);
+        assert_eq!(act.book.map(|b| b.book.title), Some("Benim Romanım".to_string()));
+        let coffee = life::kind("coffee").unwrap();
+        let mut act = st.new_act(coffee, None, None, 0);
+        st.choose_book(&mut act, None, 0);
+        assert!(act.book.is_none());
     }
 }

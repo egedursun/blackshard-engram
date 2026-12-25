@@ -69,6 +69,7 @@ impl Stage {
             item,
             robots,
             drunk: self.drunk_level(now),
+            books: self.life.books.clone(),
         }
     }
 }
@@ -81,6 +82,7 @@ pub fn asleep(now: i64) -> Seen {
         item: view.animation.and_then(|a| a.item).and_then(|id| house().item(&id)).map(|i| i.id.as_str()),
         robots: Vec::new(),
         drunk: 0,
+        books: Vec::new(),
     }
 }
 

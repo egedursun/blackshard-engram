@@ -40,6 +40,7 @@ pub struct Seen {
     pub item: Option<&'static str>,
     pub robots: Vec<Robot>,
     pub drunk: u64,
+    pub books: Vec<crate::books::Shelved>,
 }
 
 pub fn region(p: Point) -> &'static str {
@@ -248,6 +249,12 @@ pub fn lines_in(seen: &Seen, look: &Look, when: &CalendarView, lang: Lang, rules
     if let Some(drunk) = drunk_words(seen.drunk) {
         out.push(lang.pick(drunk).to_string());
     }
+    if let Some((tr, en)) = crate::books::reading_line(&seen.books) {
+        out.push(match lang {
+            Lang::Tr => tr,
+            Lang::En => en,
+        });
+    }
     out.push(robots_line(seen, lang));
     out.push(crate::calendar::fact_line(when, lang));
     out
@@ -281,6 +288,7 @@ mod tests {
             item: None,
             robots: Vec::new(),
             drunk: 0,
+            books: Vec::new(),
         }
     }
 
@@ -295,6 +303,7 @@ mod tests {
                 doing: RobotDoing::Walking,
             }],
             drunk: 0,
+            books: Vec::new(),
         }
     }
 
@@ -305,7 +314,46 @@ mod tests {
             item: Some("wardrobe_1"),
             robots: Vec::new(),
             drunk: 0,
+            books: Vec::new(),
         }
+    }
+
+    fn shelf() -> Vec<crate::books::Shelved> {
+        let book = |title: &str, author: Option<&str>, point: u8, read_at: i64| crate::books::Shelved {
+            book: crate::books::Book {
+                title: title.into(),
+                title_en: None,
+                author: author.map(str::to_string),
+                genre: None,
+            },
+            point,
+            started_at: 0,
+            read_at,
+        };
+        vec![
+            book("Suç ve Ceza", Some("Fyodor Dostoyevski"), 40, 30),
+            book("Tell me you can go", None, 0, 20),
+            book("Tutunamayanlar", Some("Oğuz Atay"), 100, 40),
+            book("Kürk Mantolu Madonna", Some("Sabahattin Ali"), 80, 10),
+        ]
+    }
+
+    #[test]
+    fn the_block_lists_the_books_in_progress_newest_first_with_their_points_and_leaves_out_the_finished() {
+        let l = lines(&Seen { books: shelf(), ..bedroom() }, &male(), &today(), &RULES);
+        let tr = l.tr.iter().find(|x| x.starts_with("Okumakta")).expect("tr");
+        assert_eq!(
+            tr,
+            "Okumakta olduğum kitaplar: “Suç ve Ceza” (Fyodor Dostoyevski, %40), “Tell me you can go” (%0), “Kürk Mantolu Madonna” (Sabahattin Ali, %80)."
+        );
+        let en = l.en.iter().find(|x| x.starts_with("Books")).expect("en");
+        assert_eq!(
+            en,
+            "Books I am in the middle of: “Suç ve Ceza” (Fyodor Dostoyevski, 40%), “Tell me you can go” (0%), “Kürk Mantolu Madonna” (Sabahattin Ali, 80%)."
+        );
+        let none = lines(&bedroom(), &male(), &today(), &RULES);
+        assert!(!none.tr.iter().any(|x| x.starts_with("Okumakta")));
+        assert_eq!(none.tr.len() + 1, l.tr.len());
     }
 
     fn male() -> Look {
@@ -483,7 +531,7 @@ mod tests {
         "should", "must", "consider", "remember", "try", "please", "tell", "need", "needs", "you", "your", "might", "could", "ought", "better", "suggest",
         "advice", "don't", "can", "let's", "may", "want", "go", "use",
     ];
-    const TR_OPENERS: [&str; 20] = [
+    const TR_OPENERS: [&str; 21] = [
         "Yanımda:",
         "En yakın eşya:",
         "Şu an",
@@ -504,8 +552,9 @@ mod tests {
         "Saat",
         "Mevsim:",
         "Günün vakti:",
+        "Okumakta olduğum kitaplar:",
     ];
-    const EN_OPENERS: [&str; 20] = [
+    const EN_OPENERS: [&str; 21] = [
         "I am in the",
         "Next to me:",
         "The nearest item:",
@@ -526,6 +575,7 @@ mod tests {
         "The time is",
         "The season:",
         "The time of day:",
+        "Books I am in the middle of:",
     ];
 
     fn unquoted(text: &str) -> String {
@@ -609,6 +659,7 @@ mod tests {
                     item: Some(item.id.as_str()),
                     robots: near.clone(),
                     drunk: 0,
+                    books: Vec::new(),
                 });
             }
         }
@@ -619,8 +670,10 @@ mod tests {
                 item: None,
                 robots: Vec::new(),
                 drunk: 0,
+                books: Vec::new(),
             });
         }
+        all.push(Seen { books: shelf(), ..bedroom() });
         let sober = all.len();
         for level in 1..=crate::rules::DRUNK_TOP + 1 {
             for seen in all[..sober].iter().step_by(5).cloned().collect::<Vec<_>>() {
