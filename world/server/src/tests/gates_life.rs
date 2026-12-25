@@ -862,6 +862,7 @@ async fn a_walking_activity_is_cancelled_never_cut_and_a_cut_long_activity_cance
     let here = sc.w.app.actor_position(sc.world, AGENT).unwrap();
     let far = PASTIMES
         .iter()
+        .filter(|(k, _, _)| !crate::rules::FACIAL_HAIR_KINDS.contains(k))
         .map(|(k, i, _)| (*k, house().copies_of(i).map(|c| route_len(here, point(c.stand))).fold(f64::INFINITY, f64::min)))
         .filter(|(_, d)| d.is_finite())
         .max_by(|a, b| a.1.total_cmp(&b.1))

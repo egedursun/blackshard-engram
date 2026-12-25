@@ -42,6 +42,7 @@ const leisure: [string, string][] = [
   ["plants", "plant_wall"],
   ["handheld", "armchair"],
   ["read", "bookshelf"],
+  ["read.bed", "bed"],
   ["wine", "wine_corner"],
   ["wardrobe", "wardrobe"],
   ["mirror", "mirror"],
@@ -173,6 +174,7 @@ export const ALIASES: Record<string, string> = {
 export const MULTI_STOP: Record<string, string[]> = {
   eat: ["synthesizer_food", "dining_table"],
   read: ["bookshelf", "armchair", "bookshelf"],
+  "read.bed": ["bed.alt"],
   wine: ["wine_corner", "wine_corner.alt"],
   chess: ["chess_table", "chess_table.alt"],
   tea: ["samovar", "samovar.alt", "samovar"],
