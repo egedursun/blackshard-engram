@@ -224,6 +224,7 @@ export const SHOWER = {
   enterMarks: [0, 0.2, 0.38, 0.6, 1],
   exitMarks: [0, 0.2, 0.5, 0.7, 1],
   cutMarks: [0, 0.52, 0.76, 1],
+  release: 0.3,
   frost: { enter: [0.62, 0.8] as [number, number], exit: [0.56, 0.74] as [number, number], cut: [0.42, 0.62] as [number, number] },
   forward: 0,
   tuck: 0.12,
@@ -292,7 +293,11 @@ function showerFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   if (info.cut) {
     const st = info.stopped;
     const outside = st && st.phase === "enter" && st.t / SHOWER.enter < SHOWER.enterMarks[3];
-    if (outside) return through([info.from ?? front, front, rest], t / SHOWER.exit);
+    if (outside) {
+      const k = t / SHOWER.exit;
+      const path = through([info.from ?? front, front, rest], k);
+      return info.from && k < SHOWER.release ? blend(info.from, path, smooth(k / SHOWER.release)) : path;
+    }
     const k = t / SHOWER.exit;
     const m = SHOWER.cutMarks;
     const walk = k < m[2] ? through([center, out, outFront], even(k / m[2])) : step(outFront, rest, (k - m[2]) / (1 - m[2]));
