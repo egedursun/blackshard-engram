@@ -38,7 +38,10 @@ import { warmMarks } from "./fx/marks";
 import { titleLayer } from "./fx/title";
 import { followStep } from "./live/follow";
 import { insetTarget, listenInset, makeInset, stepInset } from "./scene/inset";
+import { SCENE_INSET_EVENT } from "./ui/scene-inset";
+import { Motion, type Watched } from "./scene/motion";
 import { FrameLoop } from "./scene/loop";
+import { loadMoves, whenMoves } from "./anim/moves";
 
 import { probeOf, probing, type WorldProbe } from "./probe";
 import { passedBetween, sceneOf } from "./live/scene";
@@ -58,7 +61,9 @@ const PORTRAIT_TOP = 1.95;
 const ITEM_VIEW_MIN_WIDTH = 2.6;
 const WARM_FRAMES = 2;
 const WARM = { under: -40, ghosts: 24 };
+const REST_LATE = 16;
 
+const moves = loadMoves();
 const panelled = wantsPanel(window.location.search);
 layoutFor(document, panelled);
 const boot = startBoot(document, { wait: panelled ? ["scene", "panel"] : ["scene"] });
@@ -72,11 +77,11 @@ stage.scene.add(building.group);
 
 const placed = placements();
 const bodyNow = () => opts.body ?? character.get();
-const demo = opts.demo ? demoScript(opts.demo, bodyNow()) : null;
+let demo: ReturnType<typeof demoScript> | null = null;
 const bus = new Bus({ dial: webSocketDial(socketUrl(window.location)) });
 const live = liveMode(window.location.search) ? new LiveState(bus.clock, bodyNow()) : null;
 const probe = probing(window.location.search);
-const scripted = !demo && !live;
+const scripted = !opts.demo && !live;
 const itemPieces = pieces(placed, scripted ? new Set([typewriter.id]) : new Set());
 const items = buildBatches(itemPieces);
 stage.scene.add(items.group);
@@ -87,7 +92,7 @@ const active = buildTypewriter(typewriter, true);
 if (scripted) stage.scene.add(active.group, active.chair);
 if (opts.view === "side") for (const t of typewriters) if (t.id !== typewriter.id) items.setHidden(t.id, true);
 
-let rig = buildRig(lookFor(bodyNow()));
+let rig = buildRig(lookFor(bodyNow()), { merged: scripted });
 if (scripted) stage.scene.add(rig.root);
 character.subscribe(() => {
   if (opts.body) return;
@@ -96,13 +101,14 @@ character.subscribe(() => {
   if (!scripted) world?.setBody(body);
   else {
     stage.scene.remove(rig.root);
-    rig = buildRig(lookFor(body));
+    rig = buildRig(lookFor(body), { merged: scripted });
     stage.scene.add(rig.root);
   }
   if (opts.frozenAt !== null) render();
+  loop.wake();
 });
 
-const world = demo || live ? buildWorld(items) : null;
+const world = opts.demo || live ? buildWorld(items) : null;
 if (world) stage.scene.add(world.group);
 let cool: (() => void) | null = null;
 let warmed = false;
@@ -130,16 +136,27 @@ function warmUp(robots: () => void): () => void {
 }
 const board = live ? boardLayer() : null;
 if (board) stage.scene.add(board.group);
-if (demo && world) {
-  for (const c of demo.cast) world.add(c.name, c.actor);
-  world.flights.push(...demo.flights);
-}
+if (opts.demo && world)
+  void moves.then(() => {
+    const d = demoScript(opts.demo!, bodyNow());
+    demo = d;
+    for (const c of d.cast) world.add(c.name, c.actor);
+    world.flights.push(...d.flights);
+    controls.view.target.copy(groundTarget(new THREE.Vector3((d.focus[0] + d.focus[2]) / 2, 0, (d.focus[1] + d.focus[3]) / 2), FOLLOW_HEIGHT));
+    if (opts.frozenAt !== null) render();
+  });
 const view = new WorldViewModel(() => bus.clock.now());
 bus.on((batch) => view.apply(batch));
 bus.onState((s) => view.connection(s));
 if (live) {
-  bus.on((batch) => live.apply(batch));
-  bus.onState((s) => live.connection(s));
+  bus.on((batch) => whenMoves(() => {
+    live.apply(batch);
+    loop.wake();
+  }));
+  bus.onState((s) => whenMoves(() => {
+    live.connection(s);
+    loop.wake();
+  }));
 }
 share({ bus, view });
 window.__engram = { bus, view, live };
@@ -172,7 +189,7 @@ const charPos = new THREE.Vector3();
 
 const hull = siteBox();
 const houseView = () => fitBox(hull, stage.aspect(), undefined, undefined, SITE_FLOOR);
-const first = demo ? { x: (demo.focus[0] + demo.focus[2]) / 2, y: (demo.focus[1] + demo.focus[3]) / 2 } : opts.actor ?? evaluate(opts.frozenAt ?? 0, { reducedMotion: opts.reducedMotion });
+const first = opts.actor ?? evaluate(opts.frozenAt ?? 0, { reducedMotion: opts.reducedMotion });
 const controls: Controls = { view: { target: groundTarget(new THREE.Vector3(first.x, 0, first.y), FOLLOW_HEIGHT), width: FOLLOW_WIDTH }, follow: true, dispose: () => {} };
 attachControls(
   canvas,
@@ -240,6 +257,16 @@ const loop = new FrameLoop((f) => requestAnimationFrame(f), render, () => {
   last = performance.now();
 });
 const ghosts = new Map<string, THREE.Object3D>();
+const stillness = new Motion();
+let seenGhosts = "";
+let boardBox: THREE.Box3 | null = null;
+const boardWatch: Watched[] = board ? [{ key: board, root: [board.group], bounds: () => (boardBox ??= new THREE.Box3().setFromObject(board.group)) }] : [];
+const wake = () => loop.wake();
+for (const type of ["pointerdown", "pointermove", "wheel", "dblclick"]) canvas.addEventListener(type, wake, { passive: true });
+window.addEventListener("keydown", wake);
+window.addEventListener("resize", wake);
+document.addEventListener(SCENE_INSET_EVENT, wake);
+media.addEventListener?.("change", wake);
 
 const focusOwner = opts.focus?.kind === "item" ? opts.focus.id : null;
 const focusBox = focusOwner ? bounds.get(focusOwner) ?? null : null;
@@ -299,6 +326,14 @@ function render(): void {
     world.frameMarks({ quaternion: stage.camera.quaternion, perPx: (stage.camera.right - stage.camera.left) / stage.camera.zoom / (canvas.clientWidth || window.innerWidth) });
     show(hud, `${demoLabel(lead?.move ?? "idle", lead?.phase ?? "idle")}\n${hint()}`);
     items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
+    const ghostKey = [...ghosts.keys()].join(",");
+    const moved = stillness.step(stage.camera, [...world.watched(), ...boardWatch], [building, items]) || ghostKey !== seenGhosts || cool !== null || !warmed;
+    seenGhosts = ghostKey;
+    if (!moved && loop.idling) {
+      frameCount(lead?.phase ?? "idle", frames, false);
+      loop.next(true, world.due(live.time()) * 1000 + REST_LATE);
+      return;
+    }
     stage.renderer.render(stage.scene, stage.camera);
     if (!warmed) {
       warmed = true;
@@ -309,7 +344,12 @@ function render(): void {
       cool = null;
     }
     frameCount(lead?.phase ?? "idle", frames);
-    loop.next();
+    loop.next(!moved, world.due(live.time()) * 1000 + REST_LATE);
+    return;
+  }
+  if (opts.demo && world && !demo) {
+    stage.renderer.render(stage.scene, stage.camera);
+    if (opts.frozenAt === null) loop.next();
     return;
   }
   if (demo && world) {
@@ -386,9 +426,9 @@ function frameCountSoFar(): number {
   return frames;
 }
 
-function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null): void {
-  frames++;
-  if (frames === 1) boot.ready("scene");
+function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null, drawn = true): void {
+  if (drawn) frames++;
+  if (frames === 1 && drawn) boot.ready("scene");
   const time = (performance.now() - startedAt) / 1000;
   const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
   const info = stage.renderer.info.render;

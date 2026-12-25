@@ -18,7 +18,7 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "src/main.ts:284",
+     "at": "src/main.ts:311",
      "has": "if (live && world) {"
     },
     {
@@ -575,7 +575,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:284",
+     "at": "src/main.ts:311",
      "has": "if (live && world) {"
     },
     {
@@ -1849,7 +1849,7 @@
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
-     "at": "src/main.ts:284",
+     "at": "src/main.ts:311",
      "has": "if (live && world) {"
     }
    ],
@@ -1960,7 +1960,7 @@
      "has": "if grouped {"
     },
     {
-     "at": "src/anim/actor.ts:358",
+     "at": "src/anim/actor.ts:411",
      "has": "const same"
     }
    ],
@@ -2018,7 +2018,7 @@
      "has": "self.finish("
     },
     {
-     "at": "src/anim/actor.ts:358",
+     "at": "src/anim/actor.ts:411",
      "has": "const same"
     }
    ],
@@ -2885,7 +2885,7 @@
      "has": "export class Feed"
     },
     {
-     "at": "src/main.ts:331",
+     "at": "src/main.ts:371",
      "has": "const state"
     },
     {
@@ -2893,7 +2893,7 @@
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
-     "at": "src/main.ts:284",
+     "at": "src/main.ts:311",
      "has": "if (live && world) {"
     }
    ],
@@ -3005,7 +3005,7 @@
      "has": "function lock"
     },
     {
-     "at": "src/world.ts:201",
+     "at": "src/world.ts:226",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
@@ -3840,7 +3840,7 @@
      "has": "lights("
     },
     {
-     "at": "src/main.ts:286",
+     "at": "src/main.ts:313",
      "has": "board?.update(live.lights());"
     }
    ],
@@ -12242,7 +12242,7 @@
      "has": "private item(s: ItemState): void {"
     },
     {
-     "at": "src/world.ts:201",
+     "at": "src/world.ts:226",
      "has": "for (const [id, c] of cues.items) {"
     }
    ],
@@ -13150,7 +13150,7 @@
    "text": "The camera follows the character.",
    "impl": [
     {
-     "at": "src/main.ts:356",
+     "at": "src/main.ts:396",
      "has": "if (controls.follow) {"
     },
     {
@@ -13158,7 +13158,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:296",
+     "at": "src/main.ts:323",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -13223,7 +13223,7 @@
      "has": "export const FOLLOW_WIDTH"
     },
     {
-     "at": "src/main.ts:174",
+     "at": "src/main.ts:191",
      "has": "const houseView"
     }
    ],
@@ -13240,7 +13240,7 @@
    "text": "Simple human and humanoid silhouettes, equally simple items, a clean white space-station look.",
    "impl": [
     {
-     "at": "src/character/rig.ts:245",
+     "at": "src/character/rig.ts:344",
      "has": "export function buildRig"
     },
     {
@@ -13365,7 +13365,7 @@
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:114",
+     "at": "vite.config.ts:117",
      "has": "plugins:"
     },
     {
@@ -13457,7 +13457,7 @@
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:114",
+     "at": "vite.config.ts:117",
      "has": "plugins:"
     },
     {
@@ -13481,7 +13481,7 @@
    "text": "Target is 60 fps on a mid-range laptop.",
    "impl": [
     {
-     "at": "src/main.ts:395",
+     "at": "src/main.ts:435",
      "has": "const hook"
     }
    ],
@@ -13497,7 +13497,7 @@
    "text": "Copies of the same item are drawn from one geometry (instancing).",
    "impl": [
     {
-     "at": "src/scene/instancer.ts:175",
+     "at": "src/scene/instancer.ts:179",
      "has": "export function buildBatches"
     }
    ],
@@ -13515,7 +13515,7 @@
    "text": "With the OS 'reduce motion' setting on, teleport mode is used.",
    "impl": [
     {
-     "at": "src/main.ts:66",
+     "at": "src/main.ts:71",
      "has": "const media"
     },
     {
@@ -13531,7 +13531,7 @@
      "has": "export async function honourMotion"
     },
     {
-     "at": "src/main.ts:147",
+     "at": "src/main.ts:164",
      "has": "const motion"
     }
    ],
@@ -13844,7 +13844,7 @@
    "text": "Two 2.8 m corridors run between the three room rows.",
    "impl": [
     {
-     "at": "src/scene/building.ts:191",
+     "at": "src/scene/building.ts:192",
      "has": "export function corridorBoxes"
     }
    ],
@@ -13963,7 +13963,7 @@
    "text": "Rugs, chairs and small wall pictures are not in the file; they are drawn from the plan.",
    "impl": [
     {
-     "at": "src/scene/building.ts:53",
+     "at": "src/scene/building.ts:54",
      "has": "export const RUGS"
     }
    ],
@@ -14268,11 +14268,11 @@
    "text": "Doors open when a character comes near.",
    "impl": [
     {
-     "at": "src/scene/building.ts:730",
+     "at": "src/scene/building.ts:737",
      "has": "update("
     },
     {
-     "at": "src/main.ts:289",
+     "at": "src/main.ts:316",
      "has": "building.update("
     }
    ],
@@ -14328,7 +14328,7 @@
    "text": "Only the farthest outer walls (top and left) are drawn full height.",
    "impl": [
     {
-     "at": "src/scene/building.ts:92",
+     "at": "src/scene/building.ts:93",
      "has": "export function wallPieces"
     }
    ],
@@ -14346,7 +14346,7 @@
    "text": "All interior walls, glass partitions, door frames and the near bottom/right outer walls are always cut.",
    "impl": [
     {
-     "at": "src/scene/building.ts:92",
+     "at": "src/scene/building.ts:93",
      "has": "export function wallPieces"
     }
    ],
@@ -14363,7 +14363,7 @@
    "text": "Cut walls stay as a 0.35 m ledge with flat, dark cut faces.",
    "impl": [
     {
-     "at": "src/scene/building.ts:14",
+     "at": "src/scene/building.ts:15",
      "has": "export const CUT_WALL_HEIGHT"
     }
    ],
@@ -14381,7 +14381,7 @@
    "text": "The character's position never changes the cut; walls never rise or fall.",
    "impl": [
     {
-     "at": "src/scene/building.ts:730",
+     "at": "src/scene/building.ts:737",
      "has": "update("
     }
    ],
@@ -14419,7 +14419,7 @@
    "text": "The wall cut never cuts items.",
    "impl": [
     {
-     "at": "src/scene/building.ts:92",
+     "at": "src/scene/building.ts:93",
      "has": "export function wallPieces"
     }
    ],
@@ -14454,7 +14454,7 @@
    "text": "Boards and screens facing away from the camera are drawn see-through so their content shows from behind.",
    "impl": [
     {
-     "at": "src/scene/instancer.ts:175",
+     "at": "src/scene/instancer.ts:179",
      "has": "export function buildBatches"
     }
    ],
@@ -14471,7 +14471,7 @@
    "text": "Items between the camera and the character turn translucent.",
    "impl": [
     {
-     "at": "src/main.ts:258",
+     "at": "src/main.ts:285",
      "has": "const live"
     },
     {
@@ -14479,7 +14479,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:291",
+     "at": "src/main.ts:318",
      "has": "if (lead) updateGhosts(lead.x, lead.y,"
     }
    ],
@@ -14656,7 +14656,7 @@
      "has": "export function titleLayer"
     },
     {
-     "at": "src/world.ts:145",
+     "at": "src/world.ts:170",
      "has": "b.title.set("
     }
    ],
@@ -14683,11 +14683,11 @@
      "has": "const lit"
     },
     {
-     "at": "src/world.ts:201",
+     "at": "src/world.ts:226",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
-     "at": "src/fx/live.ts:92",
+     "at": "src/fx/live.ts:186",
      "has": "live.update ="
     }
    ],
@@ -14714,7 +14714,7 @@
      "has": "function lock"
     },
     {
-     "at": "src/world.ts:201",
+     "at": "src/world.ts:226",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
@@ -14746,7 +14746,7 @@
      "has": "function queue"
     },
     {
-     "at": "src/world.ts:178",
+     "at": "src/world.ts:203",
      "has": "const n"
     },
     {
@@ -16276,7 +16276,7 @@
      "has": "fn play"
     },
     {
-     "at": "src/anim/actor.ts:358",
+     "at": "src/anim/actor.ts:411",
      "has": "const same"
     }
    ],
@@ -16835,11 +16835,11 @@
    "text": "Every wall except the top and left outer walls is 0.35 m high wherever the character is.",
    "impl": [
     {
-     "at": "src/scene/building.ts:92",
+     "at": "src/scene/building.ts:93",
      "has": "export function wallPieces"
     },
     {
-     "at": "src/scene/building.ts:14",
+     "at": "src/scene/building.ts:15",
      "has": "export const CUT_WALL_HEIGHT"
     },
     {
@@ -17403,7 +17403,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:296",
+     "at": "src/main.ts:323",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -17794,7 +17794,7 @@
      "has": "pub fn quick"
     },
     {
-     "at": "src/main.ts:284",
+     "at": "src/main.ts:311",
      "has": "if (live && world) {"
     }
    ],
@@ -18074,11 +18074,11 @@
      "has": "grid_mm:"
     },
     {
-     "at": "src/scene/building.ts:182",
+     "at": "src/scene/building.ts:183",
      "has": "export function doorOpenTarget"
     },
     {
-     "at": "src/scene/building.ts:14",
+     "at": "src/scene/building.ts:15",
      "has": "export const CUT_WALL_HEIGHT"
     },
     {
@@ -18317,11 +18317,11 @@
      "has": "export function titleLayer"
     },
     {
-     "at": "src/world.ts:201",
+     "at": "src/world.ts:226",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
-     "at": "src/world.ts:178",
+     "at": "src/world.ts:203",
      "has": "const n"
     }
    ],
@@ -18403,11 +18403,11 @@
    "text": "The general moves are the same for the agent and the robots.",
    "impl": [
     {
-     "at": "src/anim/actor.ts:231",
+     "at": "src/anim/actor.ts:248",
      "has": "export type ActorOptions"
     },
     {
-     "at": "src/anim/actor.ts:490",
+     "at": "src/anim/actor.ts:544",
      "has": "if (this.robot && f.eyes === undefined)"
     },
     {
@@ -18697,7 +18697,7 @@
      "has": "function lock"
     },
     {
-     "at": "src/anim/actor.ts:504",
+     "at": "src/anim/actor.ts:558",
      "has": "const lock"
     },
     {
@@ -18738,7 +18738,7 @@
      "has": "id: \"error\","
     },
     {
-     "at": "src/anim/actor.ts:503",
+     "at": "src/anim/actor.ts:557",
      "has": "const flash"
     }
    ],
@@ -20371,11 +20371,11 @@
    "text": "Robots use the same tool animations as the agent.",
    "impl": [
     {
-     "at": "src/anim/actor.ts:231",
+     "at": "src/anim/actor.ts:248",
      "has": "export type ActorOptions"
     },
     {
-     "at": "src/anim/actor.ts:374",
+     "at": "src/anim/actor.ts:427",
      "has": "const ctx"
     },
     {

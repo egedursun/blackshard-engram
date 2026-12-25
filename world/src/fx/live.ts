@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { kitOf } from "../anim/kits";
+import { kitOf } from "../anim/moves";
 import type { FxState, FxUpdate, Live } from "../anim/kits/types";
 import { buildModel, extrasOf, placedExtra } from "../items/catalog";
 import type { Placement } from "../items/spec";
@@ -13,6 +13,77 @@ export const LIT_COLOR = CUES.lit;
 export const HALO_PAD = 0.9;
 
 type Glowing = { mat: THREE.MeshStandardMaterial; base: number; color: THREE.Color };
+
+const touched = new WeakMap<Live, Set<THREE.Object3D>>();
+
+export function touchedBy(live: Live): ReadonlySet<THREE.Object3D> {
+  return touched.get(live) ?? new Set();
+}
+
+function watching<T>(root: THREE.Object3D, seen: Set<THREE.Object3D>, inner: () => boolean, run: () => T): T {
+  let hush = 0;
+  const quiet = () => hush > 0 || inner();
+  const before = new Set<THREE.Object3D>();
+  const lists: [THREE.Object3D, THREE.Object3D[]][] = [];
+  root.traverse((o) => void before.add(o));
+  for (const o of before) {
+    const own = o.children;
+    lists.push([o, own]);
+    o.children = new Proxy(own, {
+      get(target, key, receiver) {
+        if (typeof key === "string" && /^\d+$/.test(key) && !quiet()) {
+          const c = target[Number(key)];
+          if (c) seen.add(c);
+        }
+        return Reflect.get(target, key, receiver);
+      },
+    });
+  }
+  const proto = THREE.Object3D.prototype;
+  const traverse = proto.traverse;
+  const byProperty = proto.getObjectByProperty;
+  const matrices = proto.updateMatrixWorld;
+  const worldMatrix = proto.updateWorldMatrix;
+  proto.updateMatrixWorld = function (this: THREE.Object3D, force?: boolean) {
+    hush++;
+    try {
+      matrices.call(this, force);
+    } finally {
+      hush--;
+    }
+  };
+  proto.updateWorldMatrix = function (this: THREE.Object3D, parents: boolean, children: boolean) {
+    hush++;
+    try {
+      worldMatrix.call(this, parents, children);
+    } finally {
+      hush--;
+    }
+  };
+  proto.traverse = function (this: THREE.Object3D, cb: (o: THREE.Object3D) => void) {
+    if (quiet()) return traverse.call(this, cb);
+    return traverse.call(this, (o) => {
+      seen.add(o);
+      cb(o);
+    });
+  };
+  proto.getObjectByProperty = function (this: THREE.Object3D, name: string, value: unknown) {
+    if (!quiet()) seen.add(this);
+    return byProperty.call(this, name, value);
+  } as typeof byProperty;
+  try {
+    return run();
+  } finally {
+    proto.traverse = traverse;
+    proto.getObjectByProperty = byProperty;
+    proto.updateMatrixWorld = matrices;
+    proto.updateWorldMatrix = worldMatrix;
+    for (const [o, own] of lists) o.children = own;
+    root.traverse((o) => {
+      if (!before.has(o)) seen.add(o);
+    });
+  }
+}
 
 export function emptyFx(time = 0): FxState {
   return { move: null, phase: "idle", t: 0, cycle: 0, k: 0, cut: false, stopped: null, after: 0, lit: 0, flash: 0, lock: 0, actor: null, time, robot: false };
@@ -46,6 +117,7 @@ export function buildLive(place: Placement): Live {
   root.add(floor);
   const byName = new Map<string, THREE.Object3D[]>();
   let seen = -1;
+  let quiet = 0;
   const grown = () => {
     let n = 0;
     overlay.traverse(() => n++);
@@ -53,6 +125,14 @@ export function buildLive(place: Placement): Live {
     return n;
   };
   const index = () => {
+    quiet++;
+    try {
+      reindex();
+    } finally {
+      quiet--;
+    }
+  };
+  const reindex = () => {
     const n = grown();
     if (n === seen) return;
     seen = n;
@@ -87,7 +167,21 @@ export function buildLive(place: Placement): Live {
     },
     update: () => {},
   };
-  const own: FxUpdate | null = kit?.fx ? kit.fx(live) : null;
+  const used = new Set<THREE.Object3D>();
+  const part = live.part;
+  const parts = live.parts;
+  live.part = (name) => {
+    const o = part(name);
+    if (o) used.add(o);
+    return o;
+  };
+  live.parts = (prefix) => {
+    const list = parts(prefix);
+    for (const o of list) used.add(o);
+    return list;
+  };
+  const own: FxUpdate | null = kit?.fx ? watching(root, used, () => quiet > 0, () => kit.fx!(live)) : null;
+  touched.set(live, used);
   quietShadows(root, overlay);
   live.update = (s: FxState) => {
     const lit = Math.max(s.lit, 0);
