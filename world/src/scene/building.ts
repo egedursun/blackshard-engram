@@ -52,11 +52,15 @@ export const ROOM_NAMES: Record<string, { tr: string; en: string }> = {
   lab: { tr: "Laboratuvar", en: "Laboratory" },
   muzik: { tr: "Müzik odası", en: "Music room" },
   teras: { tr: "Teras", en: "Terrace" },
+  bar: { tr: "Bar", en: "Bar" },
 };
 
 export type Rug = { box: Box; color: string; inner: string; radius: number; kind: "rug" | "platform" | "runner" };
 
 export const RUGS: Rug[] = [
+  { box: [46.1, 3.85, 48.5, 5.35], color: RUG_TONES.bar.color, inner: RUG_TONES.bar.inner, radius: 0.18, kind: "rug" },
+  { box: [50.8, 3.85, 53.2, 5.35], color: RUG_TONES.bar.color, inner: RUG_TONES.bar.inner, radius: 0.18, kind: "rug" },
+  { box: [49.15, 3.2, 50.15, 8.95], color: RUG_TONES.bar.color, inner: RUG_TONES.bar.inner, radius: 0.12, kind: "runner" },
   { box: [1.7, 2.05, 3.9, 6.15], color: RUG_TONES.library.color, inner: RUG_TONES.library.inner, radius: 0.2, kind: "rug" },
   { box: [8.1, 2.05, 10.3, 6.15], color: RUG_TONES.library.color, inner: RUG_TONES.library.inner, radius: 0.2, kind: "rug" },
   { box: [0.9, 13.75, 5.0, 17.15], color: RUG_TONES.salon.color, inner: RUG_TONES.salon.inner, radius: 0.25, kind: "rug" },

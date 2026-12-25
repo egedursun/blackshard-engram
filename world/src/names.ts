@@ -65,6 +65,7 @@ export const ITEMS: Record<string, Name> = {
   whiteboard: { tr: "Beyaz tahta", en: "Whiteboard" },
   window_seat: { tr: "Seyir koltuğu", en: "Window seat" },
   wine_corner: { tr: "Şarap köşesi", en: "Wine corner" },
+  bar_counter: { tr: "Bar tezgahı", en: "Bar counter" },
   in_place: { tr: "Olduğu yer", en: "Where it stands" },
   phone: { tr: "Cep telefonu", en: "Phone" },
 };
@@ -124,6 +125,7 @@ export const ACTIVITIES: Record<string, Name> = {
   handheld: { tr: "El konsolu", en: "Handheld game" },
   read: { tr: "Kitap okuma", en: "Reading" },
   wine: { tr: "Şarap", en: "Wine" },
+  bar: { tr: "Bar", en: "Bar" },
   wardrobe: { tr: "Gardırop", en: "Wardrobe" },
   mirror: { tr: "Ayna", en: "Mirror" },
   aquarium: { tr: "Akvaryum", en: "Aquarium" },

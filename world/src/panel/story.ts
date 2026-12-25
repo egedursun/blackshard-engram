@@ -18,6 +18,7 @@ export const ROOMS: Record<string, Name> = {
   lab: { tr: "Laboratuvar", en: "Lab" },
   muzik: { tr: "Müzik odası", en: "Music room" },
   teras: { tr: "Teras", en: "Terrace" },
+  bar: { tr: "Bar", en: "Bar" },
   koridor: { tr: "Koridor", en: "Corridor" },
 };
 
@@ -175,6 +176,7 @@ const LIFE_LINES: Record<string, Name> = {
   handheld: { tr: "El konsolunda oyun oynadı", en: "Played a handheld game" },
   read: { tr: "Kitap okudu", en: "Read a book" },
   wine: { tr: "Bir kadeh şarap içti", en: "Had a glass of wine" },
+  bar: { tr: "Barda bir içki hazırlayıp içti", en: "Made a drink at the bar and drank it" },
   wardrobe: { tr: "Gardırobu karıştırdı", en: "Browsed the wardrobe" },
   mirror: { tr: "Aynada kendine baktı", en: "Checked itself in the mirror" },
   aquarium: { tr: "Balıkları besledi", en: "Fed the fish" },
@@ -225,6 +227,7 @@ const LIFE_NOW: Record<string, Name> = {
   handheld: { tr: "El konsolunda oyun oynuyor", en: "Playing a handheld game" },
   read: { tr: "Kitap okuyor", en: "Reading a book" },
   wine: { tr: "Bir kadeh şarap içiyor", en: "Having a glass of wine" },
+  bar: { tr: "Barda bir içki hazırlayıp içiyor", en: "Making a drink at the bar" },
   wardrobe: { tr: "Gardırobu karıştırıyor", en: "Browsing the wardrobe" },
   mirror: { tr: "Aynada kendine bakıyor", en: "Checking itself in the mirror" },
   aquarium: { tr: "Balıkları besliyor", en: "Feeding the fish" },

@@ -36,6 +36,7 @@ fn described(code: Code, lang: Lang) -> String {
 pub fn tools(rules: &Rules, lang: Lang) -> Vec<Tool> {
     let types: Vec<&str> = life::kinds().map(|k| k.name).collect();
     let exercises: Vec<&str> = life::EXERCISES.iter().map(|(v, _)| *v).collect();
+    let drinks: Vec<&str> = crate::rules::bar::DRINKS.iter().map(|d| d.id).collect();
     let live = json!({
         "type": "object",
         "properties": {
@@ -49,6 +50,7 @@ pub fn tools(rules: &Rules, lang: Lang) -> Vec<Tool> {
                         "type": { "type": "string", "enum": types },
                         "minutes": { "type": "integer", "minimum": rules.minutes_min, "maximum": rules.sleep_minutes_max },
                         "exercise": { "type": "string", "enum": exercises },
+                        "drink": { "type": "string", "enum": drinks },
                         "channel": { "type": "string", "enum": crate::tv::ids() },
                         "book": {
                             "type": "object",
@@ -160,9 +162,10 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
             }
             (Some(_), None) => None,
         };
-        let variant = match (item.get("exercise"), item.get("channel")) {
-            (Some(v), _) if name == life::EXERCISE && !v.is_null() => Some(v.as_str().and_then(life::variant).ok_or(Code::LiveBadInput)?),
-            (_, Some(v)) if name == life::TV && !v.is_null() => Some(v.as_str().and_then(crate::tv::channel_id).ok_or(Code::LiveBadInput)?),
+        let variant = match (item.get("exercise"), item.get("channel"), item.get("drink")) {
+            (Some(v), _, _) if name == life::EXERCISE && !v.is_null() => Some(v.as_str().and_then(life::variant).ok_or(Code::LiveBadInput)?),
+            (_, Some(v), _) if name == life::TV && !v.is_null() => Some(v.as_str().and_then(crate::tv::channel_id).ok_or(Code::LiveBadInput)?),
+            (_, _, Some(v)) if name == life::BAR && !v.is_null() => Some(v.as_str().and_then(life::drink).ok_or(Code::LiveBadInput)?),
             _ => None,
         };
         let book = match item.get("book") {
@@ -833,6 +836,28 @@ mod tests {
     }
 
     #[test]
+    fn the_bar_takes_an_optional_drink_by_name_and_refuses_one_it_does_not_pour() {
+        let (asked, _) = parse_requests(&json!({ "activities": [{ "type": "bar", "drink": "negroni" }, { "type": "bar" }] }), &RULES).unwrap();
+        assert_eq!(asked[0].variant, Some("negroni"));
+        assert_eq!(asked[1].variant, None);
+        assert_eq!(crate::life::affects("bar"), crate::rules::NONE_AFFECTED);
+        for bad in [
+            json!({ "activities": [{ "type": "bar", "drink": "water" }] }),
+            json!({ "activities": [{ "type": "bar", "drink": 3 }] }),
+        ] {
+            assert_eq!(parse_requests(&bad, &RULES).err(), Some(Code::LiveBadInput), "{bad}");
+        }
+        let (other, _) = parse_requests(&json!({ "activities": [{ "type": "coffee", "drink": "negroni" }] }), &RULES).unwrap();
+        assert_eq!(other[0].variant, None);
+        let live = tools(&RULES, Lang::En).into_iter().find(|t| t.name == "live").unwrap();
+        let drinks = live.input_schema["properties"]["activities"]["items"]["properties"]["drink"]["enum"]
+            .as_array()
+            .unwrap()
+            .len();
+        assert_eq!(drinks, crate::rules::bar::DRINKS.len());
+    }
+
+    #[test]
     fn the_live_tool_is_described_in_both_groups_and_carries_its_schema() {
         let all = tools(&RULES, Lang::Tr);
         let live = all.iter().find(|t| t.name == LIVE).unwrap();
@@ -850,7 +875,7 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .len(),
-            38
+            39
         );
         let activity = all.iter().find(|t| t.name == ACTIVITY).unwrap();
         assert_eq!(activity.input_schema["properties"]["limit"]["maximum"], 100);

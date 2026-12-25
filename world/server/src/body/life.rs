@@ -191,6 +191,14 @@ pub struct Tick<'a> {
     pub offset_ms: i64,
 }
 
+fn variant_key(kind: &str) -> &'static str {
+    if kind == life::BAR {
+        "drink"
+    } else {
+        "exercise"
+    }
+}
+
 fn status_of(phase: Phase) -> LifeStatus {
     match phase {
         Phase::Planned => LifeStatus::Planned,
@@ -1394,7 +1402,7 @@ impl Stage {
             self.tv_program(variant)
         } else {
             if let Some(v) = variant {
-                input["exercise"] = serde_json::json!(v);
+                input[variant_key(kind.name)] = serde_json::json!(v);
             }
             variant
         };
@@ -1444,7 +1452,12 @@ impl Stage {
     }
 
     fn random_variant(&mut self, kind: Kind) -> Option<&'static str> {
-        (kind.name == life::EXERCISE).then(|| EXERCISES[self.life.rng.below(EXERCISES.len())].0)
+        let drinks = &crate::rules::bar::DRINKS;
+        match kind.name {
+            life::EXERCISE => Some(EXERCISES[self.life.rng.below(EXERCISES.len())].0),
+            life::BAR => Some(drinks[self.life.rng.below(drinks.len())].id),
+            _ => None,
+        }
     }
 
     fn start_forced(&mut self, need: usize, now: i64, hold: bool, out: &mut Out) {
@@ -1479,7 +1492,8 @@ impl Stage {
             None => (life::pick_leisure(self.life.last_leisure, self.life.rng.below(life::LEISURE.len())), None),
         };
         let Some(kind) = life::kind(name) else { return };
-        let mut act = self.new_act(kind, None, None, now);
+        let variant = self.random_variant(kind);
+        let mut act = self.new_act(kind, variant, None, now);
         act.engine = true;
         act.copy = spot;
         self.choose_book(&mut act, None, now);
@@ -1619,7 +1633,7 @@ impl Stage {
             self.choose_book(&mut act, r.book.as_ref(), now);
             if r.variant.is_none() && act.variant.is_some() && r.kind.name == life::EXERCISE {
                 let mut input: serde_json::Value = serde_json::from_str(&act.input).unwrap_or_default();
-                input["exercise"] = serde_json::json!(act.variant);
+                input[variant_key(act.kind.name)] = serde_json::json!(act.variant);
                 act.input = input.to_string();
             }
             deferred = deferred || r.kind.name == SLEEP;
@@ -2584,7 +2598,7 @@ mod tests {
         (st, beats, starts, longest, picks)
     }
 
-    const SEEDED_DAY: u64 = 0x44f6_32a2_c205_95ad;
+    const SEEDED_DAY: u64 = 0x4a2d_588d_ff8e_0bec;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;

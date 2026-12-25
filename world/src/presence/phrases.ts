@@ -110,6 +110,7 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   handheld: { tr: "El konsolunda oynuyor", en: "Playing a handheld game" },
   read: { tr: "Kitap okuyor", en: "Reading a book" },
   wine: { tr: "Bir kadeh şarap içiyor", en: "Having a glass of wine" },
+  bar: { tr: "Barda bir içki hazırlayıp içiyor", en: "Making a drink at the bar" },
   wardrobe: { tr: "Gardırobunu karıştırıyor", en: "Picking something to wear" },
   mirror: { tr: "Aynaya bakıyor", en: "Looking in the mirror" },
   aquarium: { tr: "Akvaryumu izliyor", en: "Watching the aquarium" },

@@ -301,3 +301,39 @@ fn a_drunk_agent_walks_to_its_pastime_in_the_slowed_time_and_the_estimate_ends_w
         "only the stride changes with the level: {extra:?}"
     );
 }
+
+#[test]
+fn a_drink_made_at_the_bar_counts_and_the_world_picks_one_when_none_is_named() {
+    let mut st = stage();
+    let bar = life::kind("bar").unwrap();
+    for _ in 0..8 {
+        let v = st.random_variant(bar).unwrap();
+        assert!(crate::rules::bar::drink_of(v).is_some(), "{v}");
+    }
+    assert_eq!(st.random_variant(life::kind("coffee").unwrap()), None);
+    let asked = [Request {
+        kind: bar,
+        variant: Some("negroni"),
+        minutes: None,
+        book: None,
+    }];
+    let ask = Ask {
+        job: "j1",
+        source: "chat",
+        embodied: true,
+        asked: &asked,
+        stop: false,
+        holder: Some("j1"),
+        hold: false,
+    };
+    st.life_request(&ask, 0, &mut Out::default());
+    assert_eq!(st.life.running.as_ref().map(|a| a.variant), Some(Some("negroni")));
+    let mut t = 0;
+    while st.life.running.is_some() || !st.life.queue.is_empty() {
+        t += 1_000;
+        st.life_tick(&tick(t), &mut Out::default());
+    }
+    assert_eq!(st.drunk_level(t), 1);
+    let unnamed = drink(&mut st, "bar", t + 10_000);
+    assert_eq!(st.drunk_level(unnamed), 2);
+}

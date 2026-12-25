@@ -1325,6 +1325,35 @@ async fn a_reloaded_world_counts_only_the_wine_the_clone_chose_and_not_the_engin
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_negroni_made_at_the_bar_is_told_by_name_counts_as_a_drink_and_leaves_every_need_alone() {
+    let sc = scene(lively(10, 10)).await;
+    quiet(&sc).await;
+    for need in ["hunger", "thirst", "sleep", "hygiene", "oral", "toilet", "movement"] {
+        sc.w.app.set_need(sc.world, need, 60.0);
+    }
+    let before = values(&sc);
+    let first = Fake::job("trigger", owner());
+    sc.fake.job_start(&first).await.unwrap();
+    let answer = ask(&sc, &first, json!({ "activities": [{ "type": "bar", "drink": "negroni" }] })).await;
+    assert_eq!(answer["activities"][0]["type"], "bar");
+    assert_eq!(answer["activities"][0]["affects"], "none");
+    eventually("the negroni is drunk", || {
+        sc.w.activity(sc.world).into_iter().any(|a| a.name == "bar" && a.status == "done")
+    })
+    .await;
+    sc.fake.job_end(&first, "done", "").await.unwrap();
+    let after = values(&sc);
+    for n in 0..7 {
+        assert!(after[n] <= before[n] + 1e-9, "need {n}: {} then {}", before[n], after[n]);
+    }
+    let second = Fake::job("trigger", owner());
+    let note = sc.fake.job_start(&second).await.unwrap()["note"].as_str().unwrap().to_string();
+    assert!(note.contains("Barda negroni hazırlayıp içtim."), "{note}");
+    assert!(note.contains("\nÇakırkeyfim.\n"), "{note}");
+    sc.fake.job_end(&second, "done", "").await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_book_keeps_its_place_through_a_reloaded_world_the_note_tells_where_the_clone_is_and_the_log_shows_the_book_and_point() {
     let sc = scene(lively(10, 10)).await;
     quiet(&sc).await;

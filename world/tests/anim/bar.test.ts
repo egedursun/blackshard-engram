@@ -1,4 +1,3 @@
-import "./bar-fixture";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { BAR_KITS } from "../../src/anim/kits/bar";

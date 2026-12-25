@@ -1,3 +1,4 @@
+import { BAR_KITS } from "./bar";
 import * as command from "./command";
 import * as corridor from "./corridor";
 import * as general from "./general";
@@ -12,7 +13,7 @@ import * as salon from "./salon";
 import type { Kit, MoveDef } from "./types";
 import * as workshop from "./workshop";
 
-export const KITS: Kit[] = [general, robots, library, review, command, workshop, meeting, salon, priv, corridor, nap].flatMap((g) => g.KITS);
+export const KITS: Kit[] = [general, robots, library, review, command, workshop, meeting, salon, priv, corridor, nap].flatMap((g) => g.KITS).concat(BAR_KITS);
 
 export const MOVES: MoveDef[] = KITS.flatMap((k) => (k.face ? k.moves.map((m) => Object.assign(m, { face: k.face, open: k.open, upright: k.upright })) : k.moves));
 
