@@ -7225,7 +7225,7 @@
      "has": "eat: [\"synthesizer_food\","
     },
     {
-     "at": "src/anim/kits/salon/multistop.ts:235",
+     "at": "src/anim/kits/salon/multistop.ts:241",
      "has": "stops:"
     }
    ],
@@ -7253,7 +7253,7 @@
      "has": "read: [\"bookshelf\", \"armchair\","
     },
     {
-     "at": "src/anim/kits/salon/multistop.ts:499",
+     "at": "src/anim/kits/salon/multistop.ts:505",
      "has": "stops:"
     }
    ],
@@ -7281,7 +7281,7 @@
      "has": "wine: [\"wine_corner\","
     },
     {
-     "at": "src/anim/kits/private/wine.ts:300",
+     "at": "src/anim/kits/private/wine.ts:317",
      "has": "stops:"
     }
    ],
@@ -13240,7 +13240,7 @@
    "text": "Simple human and humanoid silhouettes, equally simple items, a clean white space-station look.",
    "impl": [
     {
-     "at": "src/character/rig.ts:344",
+     "at": "src/character/rig.ts:355",
      "has": "export function buildRig"
     },
     {
@@ -16966,7 +16966,7 @@
      "has": "pub(crate) fn life_job_came"
     },
     {
-     "at": "src/anim/kits/salon/multistop.ts:491",
+     "at": "src/anim/kits/salon/multistop.ts:497",
      "has": "id: \"read\","
     },
     {
@@ -18960,7 +18960,7 @@
      "has": "\"id\": \"eat\""
     },
     {
-     "at": "src/anim/kits/salon/multistop.ts:228",
+     "at": "src/anim/kits/salon/multistop.ts:234",
      "has": "id: \"eat\","
     }
    ],
@@ -18995,7 +18995,7 @@
      "has": "\"id\": \"drink\""
     },
     {
-     "at": "src/anim/kits/salon/kitchen.ts:247",
+     "at": "src/anim/kits/salon/kitchen.ts:256",
      "has": "id: \"drink\","
     }
    ],
@@ -19028,7 +19028,7 @@
      "has": "\"id\": \"coffee\""
     },
     {
-     "at": "src/anim/kits/salon/kitchen.ts:261",
+     "at": "src/anim/kits/salon/kitchen.ts:270",
      "has": "id: \"coffee\","
     }
    ],
@@ -19061,7 +19061,7 @@
      "has": "\"id\": \"snack\""
     },
     {
-     "at": "src/anim/kits/salon/fridge.ts:134",
+     "at": "src/anim/kits/salon/fridge.ts:139",
      "has": "id: \"snack\","
     }
    ],
@@ -19093,7 +19093,7 @@
      "has": "\"id\": \"fruit\""
     },
     {
-     "at": "src/anim/kits/salon/seating.ts:392",
+     "at": "src/anim/kits/salon/seating.ts:397",
      "has": "id: \"fruit\","
     }
    ],
@@ -19125,7 +19125,7 @@
      "has": "\"id\": \"lounge\""
     },
     {
-     "at": "src/anim/kits/salon/seating.ts:185",
+     "at": "src/anim/kits/salon/seating.ts:191",
      "has": "id: \"lounge\","
     }
    ],
@@ -19157,7 +19157,7 @@
      "has": "\"id\": \"spin\""
     },
     {
-     "at": "src/anim/kits/salon/seating.ts:250",
+     "at": "src/anim/kits/salon/seating.ts:256",
      "has": "id: \"spin\","
     }
    ],
@@ -19318,7 +19318,7 @@
      "has": "\"id\": \"handheld\""
     },
     {
-     "at": "src/anim/kits/salon/seating.ts:485",
+     "at": "src/anim/kits/salon/seating.ts:490",
      "has": "id: \"handheld\","
     }
    ],
@@ -19350,7 +19350,7 @@
      "has": "\"id\": \"read\""
     },
     {
-     "at": "src/anim/kits/salon/multistop.ts:491",
+     "at": "src/anim/kits/salon/multistop.ts:497",
      "has": "id: \"read\","
     }
    ],
@@ -19385,7 +19385,7 @@
      "has": "\"id\": \"wine\""
     },
     {
-     "at": "src/anim/kits/private/wine.ts:293",
+     "at": "src/anim/kits/private/wine.ts:310",
      "has": "id: \"wine\","
     }
    ],
@@ -19573,7 +19573,7 @@
      "has": "\"id\": \"laundry\""
     },
     {
-     "at": "src/anim/kits/private/bath.ts:697",
+     "at": "src/anim/kits/private/bath.ts:725",
      "has": "{ kind: \"washing_machine\", moves: [{"
     }
    ],
@@ -20005,7 +20005,7 @@
      "has": "\"id\": \"shower\""
     },
     {
-     "at": "src/anim/kits/private/bath.ts:697",
+     "at": "src/anim/kits/private/bath.ts:725",
      "has": "moves:"
     },
     {
@@ -20043,7 +20043,7 @@
      "has": "\"id\": \"brush\""
     },
     {
-     "at": "src/anim/kits/private/bath.ts:697",
+     "at": "src/anim/kits/private/bath.ts:725",
      "has": "moves:"
     }
    ],
@@ -20265,11 +20265,11 @@
      "has": "\"id\": \"toilet\""
     },
     {
-     "at": "src/anim/kits/private/bath.ts:712",
+     "at": "src/anim/kits/private/bath.ts:740",
      "has": "id: \"toilet\","
     },
     {
-     "at": "src/anim/kits/private/bath.ts:637",
+     "at": "src/anim/kits/private/bath.ts:665",
      "has": "const door"
     },
     {
@@ -21223,7 +21223,7 @@
      "has": "\"id\": \"doc_outline\""
     },
     {
-     "at": "src/anim/kits/review/desk.ts:390",
+     "at": "src/anim/kits/review/desk.ts:408",
      "has": "const doc_outline"
     }
    ],
@@ -21256,7 +21256,7 @@
      "has": "\"id\": \"doc_search\""
     },
     {
-     "at": "src/anim/kits/review/desk.ts:391",
+     "at": "src/anim/kits/review/desk.ts:409",
      "has": "const doc_search"
     }
    ],
@@ -21289,7 +21289,7 @@
      "has": "\"id\": \"doc_read\""
     },
     {
-     "at": "src/anim/kits/review/desk.ts:392",
+     "at": "src/anim/kits/review/desk.ts:410",
      "has": "const doc_read"
     }
    ],
@@ -21321,7 +21321,7 @@
      "has": "\"id\": \"listen_audio\""
     },
     {
-     "at": "src/anim/kits/review/desk.ts:395",
+     "at": "src/anim/kits/review/desk.ts:413",
      "has": "const listen_audio"
     }
    ],
@@ -21353,7 +21353,7 @@
      "has": "\"id\": \"describe_video\""
     },
     {
-     "at": "src/anim/kits/review/desk.ts:396",
+     "at": "src/anim/kits/review/desk.ts:414",
      "has": "const describe_video"
     }
    ],
@@ -21385,7 +21385,7 @@
      "has": "\"id\": \"describe_audio\""
     },
     {
-     "at": "src/anim/kits/review/desk.ts:397",
+     "at": "src/anim/kits/review/desk.ts:415",
      "has": "const describe_audio"
     }
    ],
@@ -21418,7 +21418,7 @@
      "has": "\"id\": \"search_video\""
     },
     {
-     "at": "src/anim/kits/review/desk.ts:398",
+     "at": "src/anim/kits/review/desk.ts:416",
      "has": "const search_video"
     }
    ],
@@ -21451,7 +21451,7 @@
      "has": "\"id\": \"search_audio\""
     },
     {
-     "at": "src/anim/kits/review/desk.ts:399",
+     "at": "src/anim/kits/review/desk.ts:417",
      "has": "const search_audio"
     }
    ],
