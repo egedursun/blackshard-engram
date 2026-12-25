@@ -1,6 +1,7 @@
 pub mod bar;
 pub mod books;
 pub mod calendar;
+pub mod music;
 pub mod tv;
 pub mod wardrobe;
 
@@ -23,6 +24,7 @@ pub struct Rules {
     pub login_failures: usize,
     pub login_window_ms: u64,
     pub mcp_keep_alive_ms: u64,
+    pub mcp_notify_ms: u64,
     pub mcp_body_bytes: usize,
     pub api_body_bytes: usize,
     pub title_chars: usize,
@@ -239,6 +241,7 @@ pub const RULES: Rules = Rules {
     login_failures: 5,
     login_window_ms: 60_000,
     mcp_keep_alive_ms: 15_000,
+    mcp_notify_ms: 5_000,
     mcp_body_bytes: 64 * 1024 * 1024,
     api_body_bytes: 1024 * 1024,
     title_chars: 60,
@@ -771,6 +774,7 @@ const _: () = {
     assert!(RULES.tool_turn_min_ms < RULES.tool_turn_max_ms);
     assert!(RULES.grid_mm > 0 && RULES.actor_radius_mm > RULES.grid_mm);
     assert!(RULES.mcp_keep_alive_ms > 0 && RULES.pace_permille > 0);
+    assert!(RULES.mcp_notify_ms > 0 && RULES.mcp_notify_ms < RULES.mcp_keep_alive_ms);
     assert!(RULES.unavailable_retry_ms[0] < RULES.unavailable_retry_ms[1] && RULES.unavailable_retry_ms[1] < RULES.unavailable_retry_ms[2]);
     assert!(RULES.attachments_total_bytes / 3 * 4 < RULES.request_body_bytes);
     assert!(RULES.page_default <= RULES.page_max && RULES.attachments_max > 0);
@@ -854,3 +858,6 @@ pub const DRUNK_SLOW_STEP_PERMILLE: u64 = 50;
 pub const DRUNK_RECALL_MS: u64 = 24 * 60 * 60 * 1000;
 
 const _: () = assert!(DRUNK_TOP * DRUNK_SLOW_STEP_PERMILLE < 1000 && DRUNK_TOP * DRUNK_STEP_MS < DRUNK_RECALL_MS);
+
+pub const DOOR_PROBE_MM: u64 = 300;
+pub const HOUSE_MAP_TOKENS: (usize, usize) = (400, 1_000);
