@@ -18,7 +18,7 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "src/main.ts:389",
+     "at": "src/main.ts:398",
      "has": "if (live && world) {"
     },
     {
@@ -575,7 +575,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:389",
+     "at": "src/main.ts:398",
      "has": "if (live && world) {"
     },
     {
@@ -1542,11 +1542,11 @@
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:875",
+     "at": "desktop/src/shell.rs:880",
      "has": "pub fn on_event"
     },
     {
-     "at": "desktop/src/shell.rs:641",
+     "at": "desktop/src/shell.rs:646",
      "has": "fn install_tray"
     }
    ],
@@ -1564,11 +1564,11 @@
    "text": "Quitting the app stops the server.",
    "impl": [
     {
-     "at": "desktop/src/shell.rs:875",
+     "at": "desktop/src/shell.rs:880",
      "has": "pub fn on_event"
     },
     {
-     "at": "desktop/src/shell.rs:919",
+     "at": "desktop/src/shell.rs:924",
      "has": "pub fn stop"
     }
    ],
@@ -1849,7 +1849,7 @@
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
-     "at": "src/main.ts:389",
+     "at": "src/main.ts:398",
      "has": "if (live && world) {"
     }
    ],
@@ -2890,7 +2890,7 @@
      "has": "export class Feed"
     },
     {
-     "at": "src/main.ts:457",
+     "at": "src/main.ts:466",
      "has": "const state"
     },
     {
@@ -2898,7 +2898,7 @@
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
-     "at": "src/main.ts:389",
+     "at": "src/main.ts:398",
      "has": "if (live && world) {"
     }
    ],
@@ -3061,7 +3061,7 @@
      "has": "<div role=\"alert\" aria-labelledby=\"approval-heading\" data-approval"
     },
     {
-     "at": "src/panel/strings.ts:692",
+     "at": "src/panel/strings.ts:700",
      "has": "approvalWaitOne:"
     }
    ],
@@ -3845,7 +3845,7 @@
      "has": "lights("
     },
     {
-     "at": "src/main.ts:391",
+     "at": "src/main.ts:400",
      "has": "board?.update(live.lights());"
     }
    ],
@@ -13155,7 +13155,7 @@
    "text": "The camera follows the character.",
    "impl": [
     {
-     "at": "src/main.ts:483",
+     "at": "src/main.ts:492",
      "has": "if (controls.follow) {"
     },
     {
@@ -13163,7 +13163,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:402",
+     "at": "src/main.ts:411",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -13228,7 +13228,7 @@
      "has": "export const FOLLOW_WIDTH"
     },
     {
-     "at": "src/main.ts:257",
+     "at": "src/main.ts:259",
      "has": "const houseView"
     }
    ],
@@ -13486,7 +13486,7 @@
    "text": "Target is 60 fps on a mid-range laptop.",
    "impl": [
     {
-     "at": "src/main.ts:523",
+     "at": "src/main.ts:532",
      "has": "const hook"
     }
    ],
@@ -13536,7 +13536,7 @@
      "has": "export async function honourMotion"
     },
     {
-     "at": "src/main.ts:230",
+     "at": "src/main.ts:232",
      "has": "const motion"
     }
    ],
@@ -14277,7 +14277,7 @@
      "has": "update("
     },
     {
-     "at": "src/main.ts:395",
+     "at": "src/main.ts:404",
      "has": "building.update("
     }
    ],
@@ -14476,7 +14476,7 @@
    "text": "Items between the camera and the character turn translucent.",
    "impl": [
     {
-     "at": "src/main.ts:358",
+     "at": "src/main.ts:367",
      "has": "const live"
     },
     {
@@ -14484,7 +14484,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:397",
+     "at": "src/main.ts:406",
      "has": "if (lead) updateGhosts(lead.x, lead.y,"
     }
    ],
@@ -17427,7 +17427,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:402",
+     "at": "src/main.ts:411",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -17818,7 +17818,7 @@
      "has": "pub fn quick"
     },
     {
-     "at": "src/main.ts:389",
+     "at": "src/main.ts:398",
      "has": "if (live && world) {"
     }
    ],
@@ -17871,7 +17871,7 @@
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:875",
+     "at": "desktop/src/shell.rs:880",
      "has": "pub fn on_event"
     }
    ],
