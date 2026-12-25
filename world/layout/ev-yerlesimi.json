@@ -5981,6 +5981,62 @@
     41.12
    ],
    "id": "garden_bench_5"
+  },
+  {
+   "item": "garden_bench",
+   "room": "koridor",
+   "box": [
+    48.85,
+    2.25,
+    50.45,
+    3.37
+   ],
+   "stand": [
+    49.65,
+    3.82
+   ],
+   "look": [
+    49.65,
+    2.81
+   ],
+   "name": "iç bahçe bankı",
+   "pose": [
+    49.65,
+    2.81
+   ],
+   "pose_look": [
+    49.65,
+    4.83
+   ],
+   "id": "garden_bench_6"
+  },
+  {
+   "item": "garden_bench",
+   "room": "koridor",
+   "box": [
+    46.3,
+    4.65,
+    47.42,
+    6.25
+   ],
+   "stand": [
+    47.87,
+    5.45
+   ],
+   "look": [
+    46.86,
+    5.45
+   ],
+   "name": "iç bahçe bankı",
+   "pose": [
+    46.86,
+    5.45
+   ],
+   "pose_look": [
+    48.88,
+    5.45
+   ],
+   "id": "garden_bench_7"
   }
  ],
  "obstacles": [
@@ -8160,6 +8216,105 @@
     33.84,
     51.82,
     34.16
+   ]
+  },
+  {
+   "name": "cim yatagi",
+   "box": [
+    46.2,
+    0.3,
+    53.1,
+    2.1
+   ]
+  },
+  {
+   "name": "bahce havuzu",
+   "box": [
+    48.75,
+    4.55,
+    50.55,
+    6.35
+   ]
+  },
+  {
+   "name": "alcak cit",
+   "box": [
+    52.85,
+    2.7,
+    53.2,
+    7.7
+   ]
+  },
+  {
+   "name": "cicek saksisi",
+   "box": [
+    47.4,
+    3.1,
+    48.1,
+    3.8
+   ]
+  },
+  {
+   "name": "cicek saksisi",
+   "box": [
+    51.25,
+    3.1,
+    51.95,
+    3.8
+   ]
+  },
+  {
+   "name": "cicek saksisi",
+   "box": [
+    51.25,
+    7.0,
+    51.95,
+    7.7
+   ]
+  },
+  {
+   "name": "cicek saksisi",
+   "box": [
+    47.4,
+    7.0,
+    48.1,
+    7.7
+   ]
+  },
+  {
+   "name": "yol lambasi",
+   "box": [
+    48.23,
+    3.98,
+    48.37,
+    4.12
+   ]
+  },
+  {
+   "name": "yol lambasi",
+   "box": [
+    50.93,
+    3.98,
+    51.07,
+    4.12
+   ]
+  },
+  {
+   "name": "yol lambasi",
+   "box": [
+    50.93,
+    6.68,
+    51.07,
+    6.82
+   ]
+  },
+  {
+   "name": "yol lambasi",
+   "box": [
+    48.23,
+    6.68,
+    48.37,
+    6.82
    ]
   }
  ],

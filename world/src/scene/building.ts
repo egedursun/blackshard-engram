@@ -231,6 +231,10 @@ export function courtRects(): Box[] {
   return corridorRects().filter((b) => b[0] <= INNER[0] + 1e-6 && b[1] >= south - WALL_T - 1e-6 && b[3] <= bottom + 1e-6);
 }
 
+export function cornerCourtRects(): Box[] {
+  return corridorRects().filter((b) => b[1] <= INNER[1] + 1e-6 && b[2] >= INNER[2] - 1e-6);
+}
+
 export function corridorRects(): Box[] {
   const inner = INNER;
   const rooms = Object.values(house.rooms).map((r): Box => [r.x - WALL_T, r.y - WALL_T, r.x + r.w + WALL_T, r.y + r.h + WALL_T]);
@@ -316,7 +320,7 @@ const BASE_TILE: FloorPattern = { kind: "tile", size: TILE };
 
 export function floorRects(): FloorRect[] {
   const rooms = Object.entries(house.rooms).map(([id, r]): FloorRect => ({ box: [r.x, r.y, r.x + r.w, r.y + r.h], color: ROOM_TINTS[id], origin: [r.x, r.y], pattern: FLOOR_PATTERNS[id] ?? BASE_TILE }));
-  const court = courtRects();
+  const court = [...courtRects(), ...cornerCourtRects()];
   const corridors = corridorRects()
     .filter((b) => !court.some((c) => sameBox(c, b)))
     .map((b): FloorRect => ({ box: b, color: ROOM_TINTS.koridor, origin: [0, 0], pattern: BASE_TILE }));

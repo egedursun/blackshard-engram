@@ -2584,7 +2584,7 @@
     "server/src/tests/gates_body.rs::corridor_pastimes_take_every_copy_the_layout_file_has"
    ],
    "vitest": [
-    "tests/house-models.test.ts::places all 167 items and every obstacle that is not a wall partition"
+    "tests/house-models.test.ts::places all 169 items and every obstacle that is not a wall partition"
    ],
    "status": "OK"
   },
@@ -13790,7 +13790,7 @@
      "has": "\"room\": \"robot\","
     },
     {
-     "at": "layout/ev-yerlesimi.json:6285",
+     "at": "layout/ev-yerlesimi.json:6341",
      "has": "\"name\": \"kapsul borulari\","
     }
    ],
@@ -14273,7 +14273,7 @@
    "text": "Doors open when a character comes near.",
    "impl": [
     {
-     "at": "src/scene/building.ts:911",
+     "at": "src/scene/building.ts:915",
      "has": "update("
     },
     {
@@ -14386,7 +14386,7 @@
    "text": "The character's position never changes the cut; walls never rise or fall.",
    "impl": [
     {
-     "at": "src/scene/building.ts:911",
+     "at": "src/scene/building.ts:915",
      "has": "update("
     }
    ],
@@ -14517,7 +14517,7 @@
     "server/src/tests/body.rs::walk_mode_speed_and_copy_count_come_from_the_persons_settings"
    ],
    "vitest": [
-    "tests/house-models.test.ts::places all 167 items and every obstacle that is not a wall partition"
+    "tests/house-models.test.ts::places all 169 items and every obstacle that is not a wall partition"
    ],
    "status": "OK"
   },
@@ -16331,7 +16331,7 @@
      "has": "pub fn nearest"
     },
     {
-     "at": "layout/ev-yerlesimi.json:8167",
+     "at": "layout/ev-yerlesimi.json:8322",
      "has": "\"actor_radius\": 0.3,"
     },
     {
@@ -16867,7 +16867,7 @@
      "has": "export const CUT_WALL_HEIGHT"
     },
     {
-     "at": "layout/ev-yerlesimi.json:8169",
+     "at": "layout/ev-yerlesimi.json:8324",
      "has": "\"wall_cut_height\": 0.35,"
     }
    ],
