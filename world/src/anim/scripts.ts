@@ -4,7 +4,7 @@ import type { Flight } from "../fx/capsule";
 import { Actor } from "./actor";
 import type { Seats } from "./kits/types";
 import { IN_PLACE } from "./ekb";
-import { move } from "./kits";
+import { move } from "./moves";
 import type { MoveDef, Spot } from "./kits/types";
 import { copyId, spot } from "./spots";
 

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import type { Seen } from "./motion";
 import { NEUTRAL } from "./theme";
 
 export type Piece = {
@@ -16,6 +17,8 @@ export const ROUGH_STEP = 0.2;
 export const METAL_STEP = 0.25;
 export const DETAIL = { size: 0.05, width: 26 };
 
+export const SPIN_REACH = 0.8;
+
 type Part = { material: THREE.Material; geometry: THREE.BufferGeometry; shadow: boolean; tints: string[] | null; spin: number; pivot: THREE.Matrix4 | null; detail: boolean };
 
 type Slot = { batch: number; geometry: number; tints: string[] | null; spin: number; pivot: THREE.Matrix4 | null; detail: boolean };
@@ -29,6 +32,7 @@ export type Batches = {
   detailInstances(): number;
   ghost(owner: string): THREE.Object3D;
   update(time: number): void;
+  moving(seen: Seen): boolean;
   prototype(key: string): THREE.Object3D;
 };
 
@@ -227,6 +231,9 @@ export function buildBatches(pieces: Piece[]): Batches {
 
   const owned = new Map<string, { batch: number; instance: number; detail: boolean }[]>();
   const spinning: { batch: number; instance: number; base: THREE.Matrix4; pivot: THREE.Matrix4; speed: number }[] = [];
+  let turned = false;
+  let spunAt = NaN;
+  let spun: THREE.Sphere[] | null = null;
   const color = new THREE.Color();
   for (const [key, list] of byKey) {
     const slots = variantSlots.get(key)!;
@@ -318,7 +325,14 @@ export function buildBatches(pieces: Piece[]): Batches {
       }
       return g;
     },
+    moving(seen) {
+      if (!turned) return false;
+      spun ??= spinning.map((s) => new THREE.Sphere(new THREE.Vector3().setFromMatrixPosition(s.base).applyMatrix4(group.matrixWorld), SPIN_REACH));
+      return spun.some(seen);
+    },
     update(time) {
+      turned = spinning.length > 0 && time !== spunAt;
+      spunAt = time;
       for (const s of spinning) {
         rot.makeRotationY(time * s.speed);
         m4.copy(s.base).multiply(s.pivot).multiply(rot);

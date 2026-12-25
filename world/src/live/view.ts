@@ -1,4 +1,4 @@
-import { hasMove, move } from "../anim/kits";
+import { groupOf } from "../anim/moves";
 import { FEED, isRobot } from "../anim/feed";
 import type { ActivityView, ActorMove, ActorTeleport, AnimationStart, NeedView, ServerEnvelope, ServerEvent, Snapshot } from "../protocol";
 import type { BusState } from "./bus";
@@ -31,7 +31,7 @@ export function stateOf(animation: string | null, walking: boolean, open: boolea
   if (!animation) return "idle";
   const named = STATE[animation];
   if (named) return named;
-  const group = hasMove(animation) ? move(animation).group : null;
+  const group = groupOf(animation);
   if (group === "tool" || group === "activity" || group === "idle_time") return "working";
   return "idle";
 }
@@ -183,7 +183,7 @@ export class WorldViewModel {
       agent: {
         state: this.open === null ? "cryo" : stateOf(play?.id ?? null, !!agent && now < agent.walkEnd, this.open),
         activity: play?.id ?? null,
-        group: play && hasMove(play.id) ? move(play.id).group : null,
+        group: play ? groupOf(play.id) : null,
         item: play?.item ?? null,
         kind: where.kind,
         copy: where.copy,
