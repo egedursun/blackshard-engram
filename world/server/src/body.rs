@@ -556,7 +556,7 @@ impl Stage {
     }
 
     pub(crate) fn stride_ms(&self, path: &[Point]) -> i64 {
-        self.scaled((length(path) * 1_000_000.0 / self.settings.speed_mms as f64).round() as i64)
+        self.scaled(crate::rules::stride_ms(length(path), self.settings.speed_mms))
     }
 
     pub(crate) fn waking(&self, aid: &str, now: i64) -> bool {
@@ -1863,12 +1863,18 @@ impl App {
 
 #[cfg(test)]
 pub fn walk_ms(kinds: &[&'static str], start: Point, rules: Rules, settings: Settings) -> i64 {
+    walk_legs(kinds, start, rules, settings).0
+}
+
+#[cfg(test)]
+pub fn walk_legs(kinds: &[&'static str], start: Point, rules: Rules, settings: Settings) -> (i64, Vec<(Vec<Point>, bool)>) {
     let mut st = Stage::new(rules, settings);
     let mut out = Out::default();
     if let Some(a) = st.actors.get_mut(AGENT) {
         a.at = start;
     }
     let mut now = 0;
+    let mut legs = Vec::new();
     for kind in kinds {
         let held = st.actors[AGENT].copy.filter(|c| st.copies[*c].kind == *kind);
         if held.is_some() {
@@ -1877,12 +1883,14 @@ pub fn walk_ms(kinds: &[&'static str], start: Point, rules: Rules, settings: Set
         st.release(AGENT, &mut out);
         let (c, path) = st.choose(AGENT, kind, now).expect("a free copy");
         st.own(AGENT, c, &mut out);
+        let turned = turns_around(st.actors[AGENT].heading(now), &path, rules.turn_allow_deg);
+        legs.push((path.clone(), turned));
         now = st.walk(AGENT, path, now, &mut out);
         if let Some(a) = st.actors.get_mut(AGENT) {
             a.walk = None;
         }
     }
-    now
+    (now, legs)
 }
 
 #[cfg(test)]
@@ -1899,6 +1907,24 @@ pub fn wait_spot(kind: &'static str, others: usize) -> (Point, Vec<Point>) {
         taken.push(spot);
     }
     (st.spot(AGENT, near, 0), taken)
+}
+
+#[cfg(test)]
+pub fn walk_time(path: Vec<Point>, facing: f64, settings: Settings) -> i64 {
+    let mut st = Stage::new(crate::rules::RULES, settings);
+    let mut out = Out::default();
+    if let Some(a) = st.actors.get_mut(AGENT) {
+        a.at = path[0];
+        a.facing = Some(facing);
+    }
+    st.walk(AGENT, path, 0, &mut out);
+    out.events
+        .iter()
+        .find_map(|e| match e {
+            ServerEvent::ActorMove(m) => Some(m.duration_ms - m.hold_ms),
+            _ => None,
+        })
+        .unwrap_or(0)
 }
 
 #[cfg(test)]

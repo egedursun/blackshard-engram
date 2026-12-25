@@ -2,8 +2,9 @@ import * as THREE from "three";
 import type { Actor, ActorFrame } from "../../src/anim/actor";
 import { heldLayer } from "../../src/fx/held";
 import { JOINTS } from "../../src/character/rig";
+import { rule } from "../rules";
 
-export const SNAP = { fps: 60, root: 0.08, rootSpeed: 3, joint: 0.12, jointSpeed: 7, heading: (17 * Math.PI) / 180, alpha: 0.25, slip: 0.002, contact: 0.004 };
+export const SNAP = { fps: rule("FRAME_HZ"), root: rule("ROOT_FRAME_MM") / 1000, rootSpeed: 3, joint: 0.12, jointSpeed: 7, heading: (17 * Math.PI) / 180, alpha: 0.25, slip: 0.002, contact: 0.004 };
 
 const POINTS = [-0.06, 0.045, 0.15];
 

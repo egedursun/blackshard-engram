@@ -69,6 +69,7 @@ const EVERY: Record<WakeUnit, [Key, Key]> = {
 
 export const HOUSE_SPAN_SECONDS_AT = { seconds: 30, speed: 2 };
 export const COPIES_MAX = 4;
+export const WALK_SPEED = { min: 0.5, max: 4.8 };
 
 export const NEED_DEFAULT_MINUTES: Record<string, number> = { hunger: 120, thirst: 60, sleep: 480, hygiene: 360, oral: 180, toilet: 60, movement: 240 };
 
@@ -207,7 +208,7 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
           </Field>
           <Field title={tr("speedItems")} description={tr("speedItemsHint")}>
             <Group>
-              <Stepper label={tr("walkSpeed")} hint={tr("walkSpeedHint")} unit={tr("walkSpeedUnit")} effect={tr("walkSpeedEffect", { s: span })} value={s.walk_speed} min={0.5} max={5} step={0.1} decimals={1} onChange={(v) => setS({ walk_speed: v })} />
+              <Stepper label={tr("walkSpeed")} hint={tr("walkSpeedHint")} unit={tr("walkSpeedUnit")} effect={tr("walkSpeedEffect", { s: span })} value={s.walk_speed} min={WALK_SPEED.min} max={WALK_SPEED.max} step={0.1} decimals={1} onChange={(v) => setS({ walk_speed: v })} />
               <Stepper label={tr("copies")} hint={tr("copiesHint")} unit={tr("copiesUnit")} effect={rest === 0 ? tr("copiesAll") : s.copies === 1 ? tr("copiesOne") : tr("copiesEffect", { n: s.copies, rest })} value={s.copies} min={1} max={COPIES_MAX} onChange={(v) => setS({ copies: v })} />
             </Group>
           </Field>
