@@ -4,7 +4,7 @@ import { forwardOf } from "../../../layout";
 import { dirToWorld, type Frame } from "../../frame";
 import { orient, type Aim } from "./orient";
 import { nudge, plantedFeet } from "../../stance";
-import { bump, clamp01, lean, spotOf, standing } from "../kit";
+import { at, bump, clamp01, lean, spotOf, standing } from "../kit";
 import type { Ctx, FxState, Info, Kit, Live, Phase, Spot } from "../types";
 import { lookTo, reachTo, step } from "../private/util";
 import { smooth } from "../../sequence";
@@ -16,11 +16,11 @@ export const PINBALL = {
   enter: 1.6,
   loop: 14,
   exit: 1.3,
-  step: 0.22,
+  step: 0.25,
   lean: 0.5,
-  crouch: 0.025,
+  crouch: 0.035,
   plungeLean: 0.12,
-  plungeCrouch: 0.03,
+  plungeCrouch: 0.04,
   feet: { spread: 0.15, forward: 0.0 },
   gravity: 9.81,
   sub: 1 / 960,
@@ -46,7 +46,7 @@ export const PINBALL = {
   elbowL: [0.9, -0.8, -0.6] as Vec3,
   elbowR: [-0.9, -0.8, -0.6] as Vec3,
   fingers: { down: 0.35, out: 0.1 },
-  knobAim: { down: 0.5 },
+  knobAim: { shoulder: [0.19, 1.3, 0.05] as Vec3, ahead: 0.2 },
   plungerElbow: [-0.6, -1, -0.3] as Vec3,
   grab: 0.03,
   corner: { out: 0.05, y: 0.92, ahead: 0.12 },
@@ -372,7 +372,10 @@ function playing(s: Spot, t: number, cycle: number): Frame {
   } else holdButton(f, s, 1, pr);
   const fw = dirToWorld(f.heading, [0, 0, 1]);
   const R = buttonAim(f, 1);
-  const knobAim: Aim = { fingers: [fw[0], -K.knobAim.down, fw[2]], palm: [0, 1, 0] };
+  const shoulder = at(f, K.knobAim.shoulder[0], K.knobAim.shoulder[1], K.knobAim.shoulder[2]);
+  const knobAt3 = f.hands.R!.p;
+  const left = dirToWorld(f.heading, [1, 0, 0]);
+  const knobAim: Aim = { fingers: [knobAt3[0] - shoulder[0] + fw[0] * K.knobAim.ahead, knobAt3[1] - shoulder[1], knobAt3[2] - shoulder[2] + fw[2] * K.knobAim.ahead], palm: left };
   orient(f, { L: buttonAim(f, 0), R: onKnob > 0 ? { fingers: lerpV(R.fingers, knobAim.fingers, onKnob), palm: lerpV(R.palm, knobAim.palm, onKnob) } : R });
   const seenAt = seen(b, t);
   const eye = fieldWorld(s, seenAt.x, pinballLayout(s.place.w, s.place.d).fieldY, seenAt.z);
@@ -397,12 +400,13 @@ function approach(f: Frame, s: Spot, u: number): Frame {
     if (u < 0.5) reachTo(f, hand, via, smooth(clamp01(u / 0.5)), { elbow });
     else reachTo(f, hand, mix(via, buttonAt(s, side), (u - 0.5) / 0.5), 1, { elbow });
   }
-  const q = smooth(clamp01((u - 0.3) / 0.7));
-  orient(f, { L: buttonAim(f, 0), R: buttonAim(f, 1) });
-  for (const side of ["L", "R"] as const) {
-    const h = f.hands[side]!;
-    f.hands[side] = { ...h, twist: (h.twist ?? 0) * q, wrist: lerpV([0, 0, 0], h.wrist ?? [0, 0, 0], q) };
-  }
+  const q = smooth(clamp01((u - 0.2) / 0.8));
+  const down = (side: number): Aim => {
+    const a = buttonAim(f, side);
+    const inward = dirToWorld(f.heading, [side === 0 ? -1 : 1, 0, 0]);
+    return { fingers: lerpV([0, -1, 0], a.fingers, q), palm: lerpV(inward, a.palm, q) };
+  };
+  orient(f, { L: down(0), R: down(1) });
   return f;
 }
 

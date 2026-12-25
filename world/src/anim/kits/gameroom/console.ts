@@ -32,7 +32,8 @@ export const CONSOLE = {
   carry: { side: -0.1, up: 0.34, ahead: 0.26, pitch: -0.2, yaw: 0.2 },
   grip: { out: 0.012, down: -0.004, back: 0.01 },
   aim: { inward: 0.45, down: 0.1, palmUp: -0.3 },
-  reachLean: 0.2,
+  reachLean: 0.28,
+  unlean: 0.25,
   lean: { base: 0.12, intense: 0.16, roll: 0.07, padRoll: 1.6 },
   thumbs: { roll: 0.09, rate: 5.5 },
   beats: [
@@ -218,7 +219,7 @@ function enterFrame(s: Spot, t: number): Frame {
   }
   if (t < C.settle[0]) {
     const f = sitting(s, t);
-    leanRight(f, 1 - sm(t, C.lift));
+    leanRight(f, 1 - sm(t, [C.lift[0] + C.unlean, C.lift[1]]));
     const p = mixPad(rest, carryPad(f), sm(t, C.lift));
     const join = sm(t, C.join);
     holdPad(f, p, join > 0 ? ["L", "R"] : ["R"]);
@@ -359,6 +360,7 @@ export const CONSOLE_KITS: Kit[] = [
           { body: /^(hips|thigh\.[LR]|spine)$/, part: /^sofa\.(seat|backcushion|pillow|base|back|frame)$/ },
           { body: /^(shin|foot)\.[LR]$/, part: /^sofa\.(seat|base|frame)$/ },
           { body: /^hand\.R$/, part: /^(pad\.|glow\.pad|sofa\.seat)/ },
+          { body: /^(forearm|upperArm)\.R$/, part: /^sofa\.pillow$/ },
         ],
         frame: fadeHeld(consoleFrame),
       },
