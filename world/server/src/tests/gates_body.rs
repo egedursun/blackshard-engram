@@ -846,7 +846,7 @@ fn the_farthest_two_points_of_the_house_are_about_thirty_seconds_apart() {
         .take(20)
         .map(|(_, a, b)| (length(&house().grid.route(all[*a].1, all[*b].1).unwrap()), *a, *b))
         .fold((0.0, 0, 0), |best, p| if p.0 > best.0 { p } else { best });
-    let seconds = metres * 1000.0 / RULES.walk_speed_mms as f64;
+    let seconds = crate::rules::stride_ms(metres, RULES.walk_speed_mms) as f64 / 1000.0;
     assert!((27.0..=33.0).contains(&seconds), "{} → {}: {metres:.1} m is {seconds:.1} s", all[a].0, all[b].0);
 }
 

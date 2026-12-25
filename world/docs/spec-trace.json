@@ -2392,22 +2392,27 @@
    "id": "R4.3-01",
    "section": "4.3",
    "quote": "Yürüme (varsayılan): Süre = yol / yürüme hızı",
-   "text": "Walk is the default mode and a walk takes path length over walking speed.",
+   "text": "Walk is the default mode and a walk takes its stride time from rules.rs stride_ms: path length over walking speed plus the acceleration ramp, or a triangle at the ramp's acceleration on a walk too short to reach the speed.",
    "impl": [
     {
      "at": "server/src/body.rs:39",
      "has": "walk_mode:"
     },
     {
-     "at": "server/src/body.rs:447",
-     "has": "self.scaled("
+     "at": "server/src/body.rs:557",
+     "has": "self.scaled(crate::rules::stride_ms(length(path), self.settings.speed_mms))"
+    },
+    {
+     "at": "server/src/rules.rs:791",
+     "has": "pub fn stride_ms(metres: f64, speed_mms: u64) -> i64"
     }
    ],
    "rust": [
-    "server/src/tests/layout.rs::walking_takes_length_over_speed_and_teleporting_takes_one_second_per_change"
+    "server/src/tests/layout.rs::walking_takes_its_stride_time_and_teleporting_takes_one_second_per_change"
    ],
    "vitest": [],
-   "status": "OK"
+   "status": "OK",
+   "decision": "Owner decision 2026-12-25: acceleration ramps accepted; walk time = stride_ms (length/speed plus the ramp), example seconds re-derived"
   },
   {
    "id": "R4.3-02",
@@ -2425,7 +2430,7 @@
     }
    ],
    "rust": [
-    "server/src/tests/layout.rs::walking_takes_length_over_speed_and_teleporting_takes_one_second_per_change",
+    "server/src/tests/layout.rs::walking_takes_its_stride_time_and_teleporting_takes_one_second_per_change",
     "server/src/tests/body.rs::walk_mode_speed_and_copy_count_come_from_the_persons_settings"
    ],
    "vitest": [],
@@ -14519,8 +14524,8 @@
   {
    "id": "R16.2-38",
    "section": "16.2",
-   "quote": "Hafızada ara, kişiye bak, yine ara: 4 sn",
-   "text": "Search memory, look at a person, search again walks about 4 s in total.",
+   "quote": "Hafızada ara, kişiye bak, yine ara: 5 sn",
+   "text": "Search memory, look at a person, search again walks about 4 s at length / speed, 5.0 s with the acceleration ramps.",
    "impl": [
     {
      "at": "server/src/body.rs:1813",
@@ -14531,13 +14536,14 @@
     "server/src/tests/layout.rs::acceptance_4_the_three_example_jobs_walk_within_ten_percent_of_the_spec"
    ],
    "vitest": [],
-   "status": "OK"
+   "status": "OK",
+   "decision": "Owner decision 2026-12-25: acceleration ramps accepted; walk time = stride_ms (length/speed plus the ramp), example seconds re-derived"
   },
   {
    "id": "R16.2-39",
    "section": "16.2",
-   "quote": "Gelen belgeyi aç, oku, hafızada ara, tahtaya yaz: 37 sn",
-   "text": "Open a received document, read it, search memory, write on the board walks about 37 s.",
+   "quote": "Gelen belgeyi aç, oku, hafızada ara, tahtaya yaz: 38,5 sn",
+   "text": "Open a received document, read it, search memory, write on the board walks about 37 s at length / speed, 38.5 s with the acceleration ramps.",
    "impl": [
     {
      "at": "server/src/body.rs:1813",
@@ -14548,13 +14554,14 @@
     "server/src/tests/layout.rs::acceptance_4_the_three_example_jobs_walk_within_ten_percent_of_the_spec"
    ],
    "vitest": [],
-   "status": "OK"
+   "status": "OK",
+   "decision": "Owner decision 2026-12-25: acceleration ramps accepted; walk time = stride_ms (length/speed plus the ramp), example seconds re-derived"
   },
   {
    "id": "R16.2-40",
    "section": "16.2",
-   "quote": "Hafıza ve web arasında gidip gel, sonra yaz: 25 sn",
-   "text": "Going between memory and the web, then writing walks about 25 s.",
+   "quote": "Hafıza ve web arasında gidip gel, sonra yaz: 26,5 sn",
+   "text": "Going between memory and the web, then writing walks about 25 s at length / speed, 26.5 s with the acceleration ramps.",
    "impl": [
     {
      "at": "server/src/body.rs:1813",
@@ -14565,7 +14572,8 @@
     "server/src/tests/layout.rs::acceptance_4_the_three_example_jobs_walk_within_ten_percent_of_the_spec"
    ],
    "vitest": [],
-   "status": "OK"
+   "status": "OK",
+   "decision": "Owner decision 2026-12-25: acceleration ramps accepted; walk time = stride_ms (length/speed plus the ramp), example seconds re-derived"
   },
   {
    "id": "R16.2-41",
@@ -14632,7 +14640,7 @@
     }
    ],
    "rust": [
-    "server/src/tests/layout.rs::walking_takes_length_over_speed_and_teleporting_takes_one_second_per_change"
+    "server/src/tests/layout.rs::walking_takes_its_stride_time_and_teleporting_takes_one_second_per_change"
    ],
    "vitest": [],
    "status": "OK"
@@ -15030,7 +15038,7 @@
    "id": "R17-04",
    "section": "17",
    "quote": "Yürüme hızı: 2 m/sn, 0,5-5, Kişi",
-   "text": "Walk speed defaults to 2 m/s, bounded 0.5-5, set by the person.",
+   "text": "Walk speed defaults to 2 m/s, bounded 0.5 to the fastest setting the per-frame root limit allows (4.8), set by the person.",
    "impl": [
     {
      "at": "server/src/rules.rs:258",
@@ -15043,16 +15051,31 @@
     {
      "at": "server/src/store.rs:531",
      "has": "pub fn body_settings"
+    },
+    {
+     "at": "server/src/rules.rs:260",
+     "has": "walk_speed_max_mms: ROOT_FRAME_MM * FRAME_HZ * 1000 / WALK_PEAK_PERMILLE,"
+    },
+    {
+     "at": "server/src/rules.rs:791",
+     "has": "pub fn stride_ms(metres: f64, speed_mms: u64) -> i64"
     }
    ],
    "rust": [
     "server/src/tests/login.rs::a_good_key_gets_an_http_only_strict_cookie_and_the_connections_are_listed",
     "server/src/tests/body.rs::walk_mode_speed_and_copy_count_come_from_the_persons_settings",
     "server/src/tests/setup.rs::a_person_keeps_preferences_next_to_the_body_settings",
-    "server/src/tests/gates_chat.rs::walk_speed_is_two_by_default_and_held_between_half_and_five"
+    "server/src/tests/gates_chat.rs::walk_speed_is_two_by_default_and_held_between_half_and_the_root_limit_max",
+    "server/src/tests/layout.rs::every_timed_walk_peaks_at_or_under_its_speed_setting_whose_max_is_the_per_frame_root_limit",
+    "server/src/store.rs::a_stored_walk_speed_above_the_max_reads_back_as_the_max"
    ],
-   "vitest": [],
-   "status": "OK"
+   "vitest": [
+    "tests/ui/settings-ux.test.tsx::bounds the walk speed by the server's rule, whose max the per-frame root limit allows",
+    "tests/anim/snaps.test.ts::shares its ramps, top speed and shortest walk with the server's rules",
+    "tests/anim/snaps.test.ts::peaks at or under the speed setting on every walk of 0.05 to 12 m at every setting from min to max, and reaches it below the top speed"
+   ],
+   "status": "OK",
+   "decision": "Reviewer decision (2026-12-25): the 0.08 m per-frame root limit at 60 fps stays, and the top of the range is derived from it in rules.rs. The server times every walk with the client's accel/decel profile (WALK_RAMP_MS and the rules beside it), so a walk never peaks above its setting and the peak ratio is 1.0: 4.8 m/s, close to the spec's 5. A stored faster speed reads back as 4.8."
   },
   {
    "id": "R17-05",
@@ -16335,7 +16358,8 @@
     "tests/house-nav.test.ts::finds a free cell at or within one step of every stand point"
    ],
    "status": "OK",
-   "note": "chess_table_1/stand sat 0.28 m from console_3 and wine_corner_1/alt 0.29 m from the wine table; both moved clear and the layout test now checks every stand against every other box. The chess seat now follows the pose, so the moved stand leaves the seated game where it was."
+   "note": "chess_table_1/stand sat 0.28 m from console_3 and wine_corner_1/alt 0.29 m from the wine table; both moved clear and the layout test now checks every stand against every other box. The chess seat now follows the pose, so the moved stand leaves the seated game where it was.",
+   "decision": "Owner decision 2026-12-25: acceleration ramps accepted; walk time = stride_ms (length/speed plus the ramp), example seconds re-derived"
   },
   {
    "id": "T05",
@@ -18088,7 +18112,7 @@
    ],
    "rust": [
     "server/src/tests/layout.rs::the_server_reads_the_same_layout_with_the_spec_grid_and_radius",
-    "server/src/tests/layout.rs::walking_takes_length_over_speed_and_teleporting_takes_one_second_per_change"
+    "server/src/tests/layout.rs::walking_takes_its_stride_time_and_teleporting_takes_one_second_per_change"
    ],
    "vitest": [
     "tests/layout.test.ts::is in metres with the expected grid and radius",

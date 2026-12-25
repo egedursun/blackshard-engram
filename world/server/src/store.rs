@@ -539,7 +539,7 @@ pub fn body_settings(conn: &Connection, world_id: i64, rules: &Rules) -> Sql<Set
     let speed_mms = stored
         .get("walk_speed")
         .and_then(serde_json::Value::as_f64)
-        .map(|s| (s * 1000.0).round() as u64)
+        .map(|s| ((s * 1000.0).round() as u64).min(rules.walk_speed_max_mms))
         .filter(|s| (rules.walk_speed_min_mms..=rules.walk_speed_max_mms).contains(s))
         .unwrap_or(base.speed_mms);
     let copies = stored
@@ -889,6 +889,24 @@ mod tests {
         let other = world_by_person(&conn, b, "p1").unwrap().unwrap();
         set_show_app_chats(&conn, other, true).unwrap();
         assert_eq!(app_chats_world(&conn, a).unwrap(), Some(w1));
+    }
+
+    #[test]
+    fn a_stored_walk_speed_above_the_max_reads_back_as_the_max() {
+        let conn = fresh();
+        let c = add_connection(&conn, "a", "http://a", "ha").unwrap();
+        let w = add_world(&conn, c, None).unwrap();
+        let rules = crate::rules::RULES;
+        let read = |stored: serde_json::Value| {
+            conn.execute("UPDATE worlds SET settings = ?2 WHERE id = ?1", params![w, stored.to_string()])
+                .unwrap();
+            body_settings(&conn, w, &rules).unwrap().speed_mms
+        };
+        assert_eq!(read(serde_json::json!({ "walk_speed": 5.0 })), rules.walk_speed_max_mms);
+        assert_eq!(read(serde_json::json!({ "walk_speed": 9.0 })), rules.walk_speed_max_mms);
+        assert_eq!(read(serde_json::json!({ "walk_speed": 1.5 })), 1500);
+        assert_eq!(read(serde_json::json!({ "walk_speed": 0.2 })), rules.walk_speed_mms);
+        assert_eq!(read(serde_json::json!({})), rules.walk_speed_mms);
     }
 
     #[test]
