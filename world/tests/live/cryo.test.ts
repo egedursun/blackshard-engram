@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { ActorFrame } from "../../src/anim/actor";
+import { Actor, type ActorFrame } from "../../src/anim/actor";
+import { move } from "../../src/anim/kits";
+import { actorProblems } from "../anim/snap";
 import * as THREE from "three";
 import type { BodyType } from "../../src/character/outfit";
 import { FEED } from "../../src/anim/feed";
@@ -15,6 +17,7 @@ import type {
   ServerEvent,
 } from "../../src/protocol";
 import { buildWorld } from "../../src/world";
+import { NOON } from "./calendar";
 
 const S0 = 1_900_000_000_000;
 const POD = spot("cryo_pod_1");
@@ -36,6 +39,7 @@ function snapshot(agent: ActorView, open: boolean): ServerEvent {
     activity: null,
     chat: { answering: null, queued: [] },
     limits: { attachments_max: 1, attachments_total_bytes: 1 },
+    calendar: NOON,
   } as ServerEvent;
 }
 
@@ -281,4 +285,25 @@ describe("signing in wakes the agent: cryo_out plays once and it ends outside th
     );
     expect(end.rootY).toBeLessThan(0.02);
   });
+});
+
+const CAPTURED = [
+  { stop: 49.89700024414063, start: 49.89710034179687, end: 52.98340014648438 },
+  { stop: 49.85139990234375, start: 49.85139990234375, end: 52.935 },
+  { stop: 48.83660009765625, start: 48.83660009765625, end: 51.9267001953125 },
+];
+
+describe("the server's wake handoff, at the timings captured on a live screen", () => {
+  for (const c of CAPTURED)
+    it(`cryo_in stopped ${((c.start - c.stop) * 1000).toFixed(1)} ms before cryo_out starts steps out of the pod, not back into cryo_in's exit`, () => {
+      const a = new Actor({ body: "female", start: { x: POD.stand.x, y: POD.stand.y, heading: 0 } });
+      a.push({ type: "animation_start", start: 11.4334, animation: "cryo_in", item: POD.id, seats: null });
+      a.push({ type: "animation_stop", at: c.stop, animation: "cryo_in", cut: false });
+      a.push({ type: "animation_start", start: c.start, animation: "cryo_out", item: POD.id, seats: null });
+      a.push({ type: "animation_stop", at: c.end, animation: "cryo_out", cut: false });
+      const seen = Array.from({ length: 120 }, (_, i) => a.at(c.start + i / 60));
+      expect(seen.filter((f) => f.move === "cryo_in" && f.phase === "exit")).toEqual([]);
+      expect(seen[seen.length - 1].move).toBe("cryo_out");
+      expect(actorProblems(a, c.end + move("cryo_out").exit + 1, c.stop - 1)).toEqual([]);
+    });
 });

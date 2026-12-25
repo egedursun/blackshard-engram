@@ -25,7 +25,7 @@ pub fn tools() -> Vec<Tool> {
     vec![
         Tool::new(
             VIEW,
-            "Reads a file on the person's computer with line numbers, or lists a folder two levels deep. Pictures are shown to you as images, and PDFs, Word, Excel and other documents as their text. Pass view_range [start, end] to read only those lines (-1 as end reads to the end); long files are shown in parts and the result says where to continue.",
+            "Reads a file on the person's computer with line numbers, or lists a folder two levels deep. Pictures are shown to you as images, and PDFs, Word, Excel and other documents as their text. view_range [start, end] limits it to those lines (-1 as end reads to the end); long files come in parts, and the result names the lines that come next.",
             schema(json!({ "type": "object", "properties": { "path": path, "view_range": { "type": "array", "items": { "type": "integer" }, "description": "[start, end] line numbers, 1-based." } }, "required": ["path"] })),
         )
         .with_title(crate::t!("core.computer.tools.file_view"))
@@ -39,7 +39,7 @@ pub fn tools() -> Vec<Tool> {
         .with_annotations(annotations(false, true)),
         Tool::new(
             REPLACE,
-            "Changes part of a text file by replacing old_str with new_str. old_str must match the file exactly, including spaces and line breaks, and appear only once; view the lines first and copy them.",
+            "Changes part of a text file by replacing old_str with new_str. old_str matches only the file's exact text, including spaces and line breaks, and only when it appears once; file_view shows the lines as they are.",
             schema(json!({ "type": "object", "properties": { "path": path, "old_str": { "type": "string", "description": "The exact text to replace." }, "new_str": { "type": "string", "description": "The text to put in its place; empty removes it." } }, "required": ["path", "old_str", "new_str"] })),
         )
         .with_title(crate::t!("core.computer.tools.file_str_replace"))
@@ -167,8 +167,8 @@ fn write(path: &Path, text: &str, format: Format) -> Result<(), String> {
 
 fn edit_message(e: EditError, path: &Path) -> String {
     match e {
-        EditError::Empty => "old_str must not be empty; use file_insert to add text.".into(),
-        EditError::NotFound => format!("old_str was not found in {}. It must match exactly, including spaces and line breaks. View the lines with file_view and copy them exactly.", path.display()),
+        EditError::Empty => "old_str is empty; file_insert adds text without replacing any.".into(),
+        EditError::NotFound => format!("old_str was not found in {}. It matches only the file's exact text, including spaces and line breaks; file_view shows the lines as they are.", path.display()),
         EditError::Ambiguous { count, lines } => format!("old_str appears {count} times (starting on lines {}). Include more surrounding text so it matches only one place.", lines.iter().map(usize::to_string).collect::<Vec<_>>().join(", ")),
         EditError::PastEnd { total } | EditError::OutOfRange { total } => format!("That line is past the end; {} has {total} lines.", path.display()),
     }

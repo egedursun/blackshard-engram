@@ -49,11 +49,13 @@ async fn reach(ip: std::net::IpAddr, port: u16, hash: &str, desktop: PeerId) -> 
     .unwrap_or_else(|_| Err("no answer".into()))
 }
 
-mod integration {
-    use super::*;
+fn in_use(failed: &[String]) -> bool {
+    failed.iter().any(|f| f.contains("AddrInUse") || f.contains("ddress already in use"))
+}
 
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn the_desktop_listens_for_phones_on_ipv4_and_ipv6_on_one_port_and_both_reach_it() {
+#[allow(clippy::type_complexity)]
+fn listening() -> (libp2p::Swarm<super::Behaviour>, PeerId, String, u16, Vec<String>) {
+    loop {
         let key = identity::Keypair::generate_ed25519();
         let desktop = key.public().to_peer_id();
         let cert = libp2p_webrtc::tokio::Certificate::generate(&mut rand::rng()).unwrap();
@@ -62,7 +64,29 @@ mod integration {
         let mut swarm = build(key, cert, arrivals).unwrap();
         let port = free_on_both();
         let failed = listen_direct(&mut swarm, port);
+        if !in_use(&failed) {
+            return (swarm, desktop, hash, port, failed);
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_port_taken_between_choosing_and_listening_is_seen_as_in_use() {
+    let taken = std::net::UdpSocket::bind("0.0.0.0:0").unwrap();
+    let port = taken.local_addr().unwrap().port();
+    let (arrivals, _incoming) = tokio::sync::mpsc::unbounded_channel();
+    let mut swarm = build(identity::Keypair::generate_ed25519(), libp2p_webrtc::tokio::Certificate::generate(&mut rand::rng()).unwrap(), arrivals).unwrap();
+    let failed = listen_direct(&mut swarm, port);
+    assert!(in_use(&failed), "{failed:?}");
+}
+
+mod integration {
+    use super::*;
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_desktop_listens_for_phones_on_ipv4_and_ipv6_on_one_port_and_both_reach_it() {
         let v6 = ipv6_here();
+        let (mut swarm, desktop, hash, port, failed) = listening();
         if v6 {
             assert!(failed.is_empty(), "{failed:?}");
         } else {

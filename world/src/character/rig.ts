@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { OUTFITS, PROPORTIONS, lookFor, type HairStyle, type Look, type Proportions } from "./outfit";
+import { OUTFITS, PROPORTIONS, lookFor, proportionsFor, type Ahead, type BeardStyle, type HairStyle, type Look, type Outward, type Proportions } from "./outfit";
 
 export const JOINTS = [
   "hips",
@@ -110,17 +110,42 @@ export const BLOCK: Proportions = PROPORTIONS.male;
 
 export const HAIR = {
   short: { over: 0.016, crown: 0.06, lift: 0.026, round: 0.034, shell: 0.009, inset: 0.03, nape: 0.47, ear: 0.004, temple: 0.012, burn: { out: 0.008, low: -0.03, front: 0.07, back: 0.04 }, fringe: { w: 0.7, x: -0.03, top: 0.025, low: 0.075, back: 0.03, ahead: 0.01 } },
-  bob: { over: 0.024, crown: 0.06, lift: 0.022, round: 0.03, back: 0.03, side: 0.03, inset: 0.03, below: 0.012, temple: 0.016, tip: { low: 0.012, high: 0.05, front: 0.075, ahead: 0.014 }, fringe: [{ w: 0.56, x: -0.05, top: 0.02, low: 0.07, back: 0.026, ahead: 0.01 }, { w: 0.3, x: 0.083, top: 0.0175, low: 0.0525, back: 0.026, ahead: 0.006 }] },
-  long: { over: 0.02, crown: 0.064, lift: 0.014, round: 0.026, part: 0.016, sweep: 0.6, back: 0.05, side: 0.03, inset: 0.03, below: 0.012, jaw: 0.012, temple: 0.05, lock: { low: 0.04, top: 0.04, front: 0.064, ahead: 0.016 }, pivot: 0.02, hang: 0.012, taper: 0.01, depth: 0.045, down: 0.13, end: 0.05, strands: [0.014, 0.03, 0.006, 0.026], fringe: [{ w: 1.07, x: 0, top: 0.01, low: 0.062, back: 0.024, ahead: 0.016 }, { w: 0.46, x: -0.062, top: 0.012, low: 0.07, back: 0.022, ahead: 0.018 }] },
+  bob: { over: 0.024, crown: 0.06, lift: 0.022, rise: 3, round: 0.03, back: 0.03, side: 0.03, inset: 0.03, below: 0.012, temple: 0.016, tip: { low: 0.012, high: 0.05, front: 0.075, ahead: 0.014 }, fringe: [{ w: 0.56, x: -0.05, top: 0.02, low: 0.07, back: 0.026, ahead: 0.01 }, { w: 0.3, x: 0.083, top: 0.0175, low: 0.0525, back: 0.026, ahead: 0.006 }] },
+  long: { over: 0.02, crown: 0.064, lift: 0.014, rise: 4, flat: 0.024, nape: 0.4, round: 0.026, part: 0.016, sweep: 0.6, back: 0.05, side: 0.03, inset: 0.03, below: 0.012, jaw: 0.012, temple: 0.05, lock: { low: 0.04, top: 0.04, front: 0.064, ahead: 0.016 }, pivot: 0.02, hang: 0.012, taper: 0.01, depth: 0.045, down: 0.13, end: 0.05, strands: [0.014, 0.03, 0.006, 0.026], fringe: [{ w: 1.07, x: 0, top: 0.01, low: 0.062, back: 0.024, ahead: 0.016 }, { w: 0.46, x: -0.062, top: 0.012, low: 0.07, back: 0.022, ahead: 0.018 }] },
   tail: { w: 0.07, h: 0.16, d: 0.07, tie: 0.03, y: 0.06, taper: 0.85 },
+  bun: { over: 0.012, crown: 0.06, lift: 0.018, round: 0.03, shell: 0.008, inset: 0.03, nape: 0.45, ear: 0.004, temple: 0.012, knot: { w: 0.13, h: 0.098, d: 0.12, sink: 0.014, back: 0.084, round: 0.046 }, band: { w: 0.1, h: 0.01, d: 0.092 } },
+  afro: { side: 0.036, low: -0.03, back: 0.04, lift: 0.052, temple: 0.024, round: 0.058, line: 0.05, ahead: 0.006, nape: 0.4, inset: 0.03, hem: 0.02 },
   brow: { w: 0.046, h: 0.009, tilt: 0.16 },
   open: { w: 0.064, inset: 0.002, lap: 0.03 },
   lash: { w: 0.016, h: 0.01, out: 0.022, up: 0.026 },
 };
 
+export const BEARD = {
+  proud: 0.009,
+  flush: 0.003,
+  stubble: { inset: 0.004, side: 0.02, top: 0.046, nose: 0.04, jaw: 0.012 },
+  moustache: { w: 0.072, h: 0.016, d: 0.013 },
+  thick: { w: 0.088, h: 0.024, d: 0.017, drop: 0.022, end: 0.014 },
+  goatee: { w: 0.07, low: 0.008, back: 0.03, link: 0.008 },
+  burns: { w: 0.01, low: -0.03, up: 0.012, d: 0.03 },
+  full: { side: 0.008, low: 0.01, back: 0.05, front: 0.03, cheek: 0.03, lip: 0.041, up: -0.006 },
+  long: { w: 0.5, drop: 0.045, tip: 0.064, tipW: 0.32, depth: 0.028, ahead: 0.002, pivot: 0.01, tuck: 3, least: 0.2 },
+};
+
 export const EAR = { w: 0.022, h: 0.05, d: 0.04, out: 0.008, y: -0.005, z: -0.01 };
 
-export const FLUSH = /^body\.(eye|brow|lash|nose|mouth|ear|top\.inner|jacket\.band|chest\.panel|cuff)/;
+export const MOUTH = { w: 0.06, h: 0.014, d: 0.01, down: 0.068, out: 0.002 };
+
+export type FacePoint = "mouth" | "ear.L" | "ear.R";
+
+export function facePoint(B: Proportions, at: FacePoint): [number, number, number] {
+  const H = B.head;
+  if (at === "mouth") return [0, H.y - MOUTH.down, H.z + H.d / 2 + MOUTH.out];
+  const sx = at === "ear.L" ? 1 : -1;
+  return [sx * (H.w / 2 + EAR.out + EAR.w / 2), H.y + EAR.y, H.z + EAR.z];
+}
+
+export const FLUSH = /^body\.(eye|brow|lash|nose|mouth|ear|top\.inner|jacket\.band|chest\.panel|cuff|stubble)/;
 
 export const EYE = { w: 0.036, h: 0.05, x: 0.058, y: 0.006, pw: 0.02, ph: 0.028, brow: 0.05, shiftX: 0.006, shiftY: 0.009, browLift: 0.007 };
 
@@ -130,7 +155,7 @@ export type Rig = {
   materials: THREE.MeshStandardMaterial[];
   setOpacity(o: number): void;
   setGaze?(g: [number, number]): void;
-  setHang?(pitch: number): void;
+  setHang?(pitch: number, nod?: number): void;
   setLids?(closed: number): void;
 };
 
@@ -182,28 +207,52 @@ export function hairShape(style: HairStyle, B: Proportions): HairShape {
     const sweep = (H.w + L.over * 2) * L.sweep;
     const sx = -(hw + L.over) + 0.006;
     shell.push([sx, top + L.lift - 0.004, H.z + 0.006 - H.d * 0.45, sx + sweep, top + L.lift + L.part - 0.004, H.z + 0.006 + H.d * 0.45, 0.008]);
-    shell.push([-(hw + L.side), bot - L.below, back - L.back, hw + L.side, top - L.inset, back + L.inset, L.round]);
-    both(hw - L.inset, hw + L.side, bot + L.jaw, top - L.inset, back - L.back, front - L.temple, 0.016);
-    both(hw - L.inset, hw + L.side, bot - L.lock.low, top - L.lock.top, front - L.lock.front, front - L.lock.ahead, 0.016);
+    const up = (B.fit?.narrow ?? 0) * L.rise;
+    shell.push([-(hw + L.side), Math.min(bot - L.below + up, H.y - H.h * L.nape), back - L.back, hw + L.side, top - L.inset, back + L.inset, L.round]);
+    both(hw - L.inset, hw + L.side, bot + L.jaw + up, top - L.inset, back - L.back, front - L.temple, 0.016);
+    both(hw - L.inset, hw + L.side, bot - L.lock.low + up, top - L.lock.top, front - L.lock.front, front - L.lock.ahead, 0.016);
     for (const f of L.fringe) fringe(f, 0.014);
-    pivot = [0, bot + L.pivot, back - L.depth / 2];
-    const lw = hw + L.side - L.taper;
+    const fb = B.fit?.back ?? 0;
+    pivot = [0, bot + L.pivot, back - L.depth / 2 - fb];
+    const lw = hw + L.side - L.taper - (B.fit?.narrow ?? 0);
     const low = bot - L.down;
-    drape.push([-lw, low, back - L.depth, lw, bot + L.pivot + L.hang, back, 0.022]);
+    drape.push([-lw, low, back - L.depth - fb, lw, bot + L.pivot + L.hang, back - fb, 0.022]);
     const strand = (lw * 2) / L.strands.length;
     L.strands.forEach((drop, i) => {
       const x0 = -lw + strand * i + 0.003;
-      drape.push([x0, low - drop - L.end / 2 + 0.004, back - L.depth + 0.004, x0 + strand - 0.006, low + L.end / 2 + 0.004, back - 0.004, 0.016]);
+      drape.push([x0, low - drop - L.end / 2 + 0.004, back - L.depth + 0.004 - fb, x0 + strand - 0.006, low + L.end / 2 + 0.004, back - 0.004 - fb, 0.016]);
     });
     return { shell, drape, pivot };
   }
   if (style === "bob") {
     const O = HAIR.bob;
     shell.push([-(hw + O.over), top - O.crown, back - O.over, hw + O.over, top + O.lift, front + O.over, O.round]);
-    shell.push([-(hw + O.side), bot - O.below, back - O.back, hw + O.side, top - O.inset, back + O.inset, 0.02]);
-    both(hw - O.inset, hw + O.side, bot - O.below, top - O.inset, back - O.back, front - O.temple, 0.014);
-    both(hw - O.inset, hw + O.side, bot - O.tip.low, bot + O.tip.high, front - O.tip.front, front - O.tip.ahead, 0.012);
+    const below = O.below - (B.fit?.narrow ?? 0) * O.rise;
+    const side = O.side - (B.fit?.narrow ?? 0);
+    shell.push([-(hw + side), bot - below, back - O.back, hw + side, top - O.inset, back + O.inset, 0.02]);
+    both(hw - O.inset, hw + side, bot - below, top - O.inset, back - O.back, front - O.temple, 0.014);
+    both(hw - O.inset, hw + side, bot - below + O.below - O.tip.low, bot + O.tip.high, front - O.tip.front, front - O.tip.ahead, 0.012);
     for (const f of O.fringe) fringe(f, 0.012);
+    return { shell, drape, pivot };
+  }
+  if (style === "bald") return { shell, drape, pivot };
+  if (style === "afro") {
+    const A = HAIR.afro;
+    shell.push([-(hw + A.side), H.y + A.low, back - A.back, hw + A.side, top + A.lift, front - A.temple, A.round]);
+    shell.push([-(hw + A.side), top - A.line, front - A.temple - A.round, hw + A.side, top + A.lift, front + A.ahead, A.round]);
+    shell.push([-(hw + A.side - A.hem), H.y - H.h * A.nape, back - A.back + A.hem, hw + A.side - A.hem, H.y + A.low + A.hem, back + A.inset, A.round * 0.7]);
+    return { shell, drape, pivot };
+  }
+  if (style === "bun") {
+    const U = HAIR.bun;
+    const K = U.knot;
+    shell.push([-(hw + U.over), top - U.crown, back - U.over, hw + U.over, top + U.lift, front + U.over, U.round]);
+    shell.push([-(hw + U.shell), H.y - H.h * U.nape, back - U.shell, hw + U.shell, top - U.inset, back + U.inset, 0.016]);
+    both(hw - U.inset, hw + U.shell, ear - U.ear, top - U.inset, back - U.shell, front - U.temple, 0.012);
+    const base = top + U.lift - K.sink;
+    const kz = back + K.back;
+    shell.push([-U.band.w / 2, base, kz - U.band.d / 2, U.band.w / 2, base + U.band.h + K.sink, kz + U.band.d / 2, 0.01]);
+    shell.push([-K.w / 2, base + U.band.h + K.sink, kz - K.d / 2, K.w / 2, base + U.band.h + K.sink + K.h, kz + K.d / 2, K.round]);
     return { shell, drape, pivot };
   }
   const S = HAIR.short;
@@ -216,12 +265,80 @@ export function hairShape(style: HairStyle, B: Proportions): HairShape {
   if (style === "ponytail") {
     const T = HAIR.tail;
     const ty = H.y + T.y;
-    const tz = back - S.shell - T.d / 2 + 0.01;
+    const tz = back - S.shell - T.d / 2 + 0.01 - (B.fit?.back ?? 0);
     shell.push([-T.w / 2, ty - T.tie / 2, tz - T.d / 2, T.w / 2, ty + T.tie / 2, tz + T.d / 2, 0.01]);
     pivot = [0, ty, tz];
     drape.push([(-T.w * T.taper) / 2, ty - T.h, tz - (T.d * T.taper) / 2, (T.w * T.taper) / 2, ty, tz + (T.d * T.taper) / 2, 0.02]);
   }
   return { shell, drape, pivot };
+}
+
+export type BeardShape = HairShape & { stubble: HairSlab[] };
+
+export function beardShape(style: BeardStyle, B: Proportions): BeardShape {
+  const H = B.head;
+  const front = H.z + H.d / 2;
+  const bot = H.y - H.h / 2;
+  const hw = H.w / 2;
+  const my = H.y - MOUTH.down;
+  const mw = MOUTH.w / 2;
+  const mt = my + MOUTH.h / 2;
+  const mb = my - MOUTH.h / 2;
+  const cheek = H.z + EAR.z + EAR.d / 2;
+  const P = BEARD.proud;
+  const shell: HairSlab[] = [];
+  const drape: HairSlab[] = [];
+  const stubble: HairSlab[] = [];
+  const both = (list: HairSlab[], x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, r: number) => list.push([x0, y0, z0, x1, y1, z1, r], [-x1, y0, z0, -x0, y1, z1, r]);
+  const lip = (w: number, h: number, d: number, low: number) => shell.push([-w / 2, low, front - 0.003, w / 2, low + h, front + d - 0.003, 0.005]);
+  const burns = () => {
+    const U = BEARD.burns;
+    both(shell, hw - 0.004, hw + U.w, H.y + U.low, H.y + EAR.y + EAR.h / 2 + U.up, cheek + 0.002, cheek + U.d, 0.004);
+  };
+  const full = () => {
+    const F = BEARD.full;
+    both(shell, hw - F.side - 0.002, hw + F.side, bot - F.low, H.y + F.up, cheek, front - F.front, 0.01);
+    shell.push([-(hw - F.side), bot - F.low, front - F.back, hw - F.side, mb - 0.005, front + P, 0.014]);
+    both(shell, mw + 0.005, hw - 0.004, mb - 0.005, H.y - F.cheek, front - F.front, front + P - 0.003, 0.01);
+    shell.push([-(mw + 0.008), mt + 0.002, front - 0.01, mw + 0.008, H.y - F.lip, front + P, 0.006]);
+  };
+  let pivot: [number, number, number] = [0, bot, front];
+  if (style === "stubble") {
+    const T = BEARD.stubble;
+    const z0 = front - T.inset;
+    const z1 = front + BEARD.flush;
+    stubble.push([-(mw + 0.004), mt + 0.002, z0, mw + 0.004, H.y - T.nose, z1, 0.003]);
+    stubble.push([-(hw - T.side), bot + 0.006, z0, hw - T.side, mb - 0.003, z1, 0.003]);
+    both(stubble, mw + 0.003, hw - T.side, mb - 0.003, H.y - T.top, z0, z1, 0.003);
+    both(stubble, hw - T.inset, hw + BEARD.flush, bot + 0.006, H.y - T.jaw, cheek + 0.004, front - T.jaw, 0.003);
+  } else if (style === "moustache") {
+    const M = BEARD.moustache;
+    lip(M.w, M.h, M.d, mt + 0.001);
+  } else if (style === "thick_moustache") {
+    const M = BEARD.thick;
+    lip(M.w, M.h, M.d, mt - 0.001);
+    both(shell, M.w / 2 - M.end, M.w / 2, my - M.drop, mt + 0.004, front - 0.003, front + M.d - 0.005, 0.005);
+  } else if (style === "goatee") {
+    const G = BEARD.goatee;
+    const M = BEARD.moustache;
+    lip(M.w * 0.92, M.h * 0.85, M.d, mt + 0.001);
+    shell.push([-G.w / 2, bot - G.low, front - G.back, G.w / 2, mb - 0.004, front + P, 0.01]);
+    both(shell, mw - 0.002, mw + G.link, mb - 0.004, mt + 0.004, front - 0.006, front + 0.01, 0.004);
+  } else if (style === "sideburns") burns();
+  else {
+    full();
+    if (style === "long_beard") {
+      const L = BEARD.long;
+      const low = bot - BEARD.full.low;
+      const z1 = front + L.ahead;
+      pivot = [0, low + L.pivot, z1 - L.depth / 2];
+      const dw = hw * L.w - (B.fit?.narrow ?? 0);
+      const tw = hw * L.tipW - (B.fit?.narrow ?? 0) / 2;
+      drape.push([-dw, bot - L.drop, z1 - L.depth, dw, low + 0.004, z1, 0.014]);
+      drape.push([-tw, bot - L.tip, z1 - L.depth + 0.004, tw, bot - L.drop + 0.01, z1 - 0.004, 0.012]);
+    }
+  }
+  return { shell, drape, pivot, stubble };
 }
 
 const hairCache = new Map<string, THREE.BufferGeometry>();
@@ -247,7 +364,7 @@ export const RIG_BOUNDS = { y: 0.9, r: 1.4 };
 const skins = new Map<string, THREE.BufferGeometry>();
 
 function skinKey(look: Look): string {
-  return JSON.stringify([look.body, look.outfit]);
+  return JSON.stringify([look.body, look.outfit, look.build ?? "medium"]);
 }
 
 function fitBounds(skin: THREE.SkinnedMesh, blocks: { bone: THREE.Object3D; geometry: THREE.BufferGeometry; matrix: THREE.Matrix4 }[]): void {
@@ -377,33 +494,36 @@ export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean 
   }
 
   const j = joints;
-  const B = PROPORTIONS[look.body];
-  block(j.hips, B.hips.w, B.hips.h, B.hips.d, suitDeep, 0, B.hips.y, 0, "body.hips");
+  const B = proportionsFor(look.body, look.build);
+  const az = (part: Ahead) => B.ahead?.[part] ?? 0;
+  block(j.hips, B.hips.w, B.hips.h, B.hips.d, suitDeep, 0, B.hips.y, az("hips"), "body.hips");
   const inner = O.top.inner ? mat(O.top.inner, 0.8) : null;
   const facing = O.top.inner ? mat(O.top.inner, 0.9, { emissive: new THREE.Color(O.top.inner), emissiveIntensity: 0.3 }) : null;
   if (inner && facing) materials.push(inner, facing);
   const J = B.jacket;
-  block(j.spine, B.waist.w, B.waist.h, B.waist.d, O.top.cropped && inner ? inner : suit, 0, B.waist.y, 0, "body.waist");
-  block(j.hips, B.hips.w + J.flare, J.hem, B.hips.d + J.flare, suit, 0, J.hemY, 0, "body.jacket.hem", 0.012);
-  block(j.hips, B.hips.w + J.flare + 0.004, J.band, B.hips.d + J.flare + 0.004, suitJoint, 0, J.hemY - J.hem / 2 + J.band / 2, 0, "body.jacket.band", 0.006);
+  block(j.spine, B.waist.w, B.waist.h, B.waist.d, O.top.cropped && inner ? inner : suit, 0, B.waist.y, az("waist"), "body.waist");
+  block(j.hips, B.hips.w + J.flare, J.hem, B.hips.d + J.flare, suit, 0, J.hemY, az("hips"), "body.jacket.hem", 0.012);
+  block(j.hips, B.hips.w + J.flare + 0.004, J.band, B.hips.d + J.flare + 0.004, suitJoint, 0, J.hemY - J.hem / 2 + J.band / 2, az("hips"), "body.jacket.band", 0.006);
   const placket = facing ?? suitJoint;
   const pw = inner ? HAIR.open.w : J.zip;
   if (inner) {
-    const zf = Math.max(B.chest.d, B.waist.d, B.hips.d + J.flare) / 2 + HAIR.open.inset;
-    const strip = (parent: THREE.Object3D, y0: number, y1: number, depth: number, ahead: number) => {
-      const t = zf + ahead - depth / 2 + 0.003;
-      block(parent, pw, y1 - y0, t, placket, 0, (y0 + y1) / 2, zf + ahead - t / 2, "body.top.inner", 0.0008);
+    const M = PROPORTIONS[look.body];
+    const zf = Math.max(M.chest.d, M.waist.d, M.hips.d + M.jacket.flare) / 2 + HAIR.open.inset;
+    const strip = (parent: THREE.Object3D, y0: number, y1: number, depth: number, ahead: number, part: Ahead) => {
+      const grow = (B[part].d - M[part].d) / 2 + az(part);
+      const t = zf + ahead - depth / 2 + 0.003 + (B[part].d - M[part].d) / 2;
+      block(parent, pw, y1 - y0, t, placket, 0, (y0 + y1) / 2, zf + grow + ahead - t / 2, "body.top.inner", 0.0008);
     };
-    strip(j.chest, B.chest.y - B.chest.h / 2 - HAIR.open.lap, B.chest.y + B.chest.h / 2 - 0.035, B.chest.d, 0.0012);
-    strip(j.spine, B.waist.y - B.waist.h / 2, B.waist.y + B.waist.h / 2 + HAIR.open.lap, B.waist.d, 0.0006);
-    strip(j.hips, J.hemY - J.hem / 2 + J.band, J.hemY + J.hem / 2 + HAIR.open.lap, B.hips.d + J.flare, 0);
+    strip(j.chest, B.chest.y - B.chest.h / 2 - HAIR.open.lap, B.chest.y + B.chest.h / 2 - 0.035, B.chest.d, 0.0012, "chest");
+    strip(j.spine, B.waist.y - B.waist.h / 2, B.waist.y + B.waist.h / 2 + HAIR.open.lap, B.waist.d, 0.0006, "waist");
+    strip(j.hips, J.hemY - J.hem / 2 + J.band, J.hemY + J.hem / 2 + HAIR.open.lap, B.hips.d + J.flare, 0, "hips");
   } else {
-    block(j.chest, pw, B.chest.h * 0.9, 0.01, placket, 0, B.chest.y - B.chest.h * 0.05, B.chest.d / 2 + HAIR.open.inset, "body.top.inner", 0.004);
-    block(j.spine, pw, B.waist.h - 0.01, 0.01, placket, 0, B.waist.y, B.waist.d / 2 + HAIR.open.inset, "body.top.inner", 0.004);
-    block(j.hips, pw, J.hem - J.band, 0.01, placket, 0, J.hemY + J.band / 2, (B.hips.d + J.flare) / 2 + HAIR.open.inset, "body.top.inner", 0.004);
+    block(j.chest, pw, B.chest.h * 0.9, 0.01, placket, 0, B.chest.y - B.chest.h * 0.05, B.chest.d / 2 + az("chest") + HAIR.open.inset, "body.top.inner", 0.004);
+    block(j.spine, pw, B.waist.h - 0.01, 0.01, placket, 0, B.waist.y, B.waist.d / 2 + az("waist") + HAIR.open.inset, "body.top.inner", 0.004);
+    block(j.hips, pw, J.hem - J.band, 0.01, placket, 0, J.hemY + J.band / 2, (B.hips.d + J.flare) / 2 + az("hips") + HAIR.open.inset, "body.top.inner", 0.004);
   }
-  block(j.chest, B.chest.w, B.chest.h, B.chest.d, suit, 0, B.chest.y, 0, "body.chest");
-  if (O.top.panel) block(j.chest, B.chest.w * 0.5, B.chest.h * 0.55, 0.01, suitLight, 0, B.chest.y + 0.02, B.chest.d / 2 + 0.001, "body.chest.panel", 0.004);
+  block(j.chest, B.chest.w, B.chest.h, B.chest.d, suit, 0, B.chest.y, az("chest"), "body.chest");
+  if (O.top.panel) block(j.chest, B.chest.w * 0.5, B.chest.h * 0.55, 0.01, suitLight, 0, B.chest.y + 0.02, B.chest.d / 2 + az("chest") + 0.001, "body.chest.panel", 0.004);
   block(j.chest, B.collar.w, B.collar.h, B.collar.d, suitJoint, 0, B.collar.y, 0, "body.collar", 0.01);
   block(j.neck, B.neck.w, B.neck.h, B.neck.w, skinShade, 0, B.neck.y, 0, "body.neck", 0.012);
 
@@ -413,13 +533,38 @@ export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean 
   block(j.head, H.w, H.h, H.d, skin, 0, H.y, H.z, "body.head", 0.03);
   const front = H.z + H.d / 2;
   const shape = hairShape(O.hair.style, B);
-  const key = `${look.body}:${O.hair.style}`;
-  j.head.add(hairMesh(`${key}:shell`, shape.shell, hair, "body.hair", new THREE.Vector3()));
+  const key = `${look.body}:${look.build ?? "medium"}:${O.hair.style}`;
+  if (shape.shell.length) j.head.add(hairMesh(`${key}:shell`, shape.shell, hair, "body.hair", new THREE.Vector3()));
   const hang = new THREE.Group();
   hang.name = "body.hair.hang";
   hang.position.set(...shape.pivot);
   j.head.add(hang);
-  if (shape.drape.length) hang.add(hairMesh(`${key}:drape`, shape.drape, hair, "body.hair.drape", hang.position));
+  if (shape.drape.length && B.fit && O.hair.style === "long") {
+    const up = new THREE.Vector3(...OFFSET.neck).add(new THREE.Vector3(...OFFSET.head)).negate();
+    const flat = shape.drape.map(([x0, y0, z0, x1, y1, z1, r]): HairSlab => [x0, y0, Math.max(z0, z1 - HAIR.long.flat), x1, y1, z1, Math.min(r, HAIR.long.flat / 2 - 1e-3)]);
+    j.chest.add(hairMesh(`${key}:drape`, flat, hair, "body.hair.drape", up));
+  } else if (shape.drape.length) hang.add(hairMesh(`${key}:drape`, shape.drape, hair, "body.hair.drape", hang.position));
+  let beardHang: THREE.Group | null = null;
+  if (O.beard) {
+    const whisker = O.beard.color === O.hair.color ? hair : mat(O.beard.color, 0.62);
+    if (whisker !== hair) materials.push(whisker);
+    const beard = beardShape(O.beard.style, B);
+    const bkey = `${look.body}:${look.build ?? "medium"}:beard:${O.beard.style}`;
+    if (beard.shell.length) j.head.add(hairMesh(`${bkey}:shell`, beard.shell, whisker, "body.beard", new THREE.Vector3()));
+    if (beard.stubble.length) {
+      const shadow = mat(O.beard.stubble, 0.66);
+      materials.push(shadow);
+      j.head.add(hairMesh(`${bkey}:stubble`, beard.stubble, shadow, "body.stubble", new THREE.Vector3()));
+    }
+    if (beard.drape.length) {
+      const chin = new THREE.Group();
+      chin.name = "body.beard.hang";
+      chin.position.set(...beard.pivot);
+      j.head.add(chin);
+      chin.add(hairMesh(`${bkey}:drape`, beard.drape, whisker, "body.beard.drape", chin.position));
+      beardHang = chin;
+    }
+  }
   const lids: THREE.Object3D[] = [];
   for (const sx of [-1, 1]) {
     const lid = new THREE.Group();
@@ -440,25 +585,26 @@ export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean 
     block(j.head, EAR.w, EAR.h, EAR.d, skinShade, sx * (H.w / 2 + EAR.out), H.y + EAR.y, H.z + EAR.z, "body.ear", 0.008);
   }
   block(j.head, 0.026, 0.026, 0.02, skinShade, 0, H.y - 0.025, front + 0.006, "body.nose", 0.008);
-  block(j.head, 0.06, 0.014, 0.01, mouth, 0, H.y - 0.068, front + 0.002, "body.mouth", 0.005);
+  block(j.head, MOUTH.w, MOUTH.h, MOUTH.d, mouth, ...facePoint(B, "mouth"), "body.mouth", 0.005);
 
   for (const side of ["L", "R"] as const) {
     const sx = side === "L" ? 1 : -1;
+    const out = (part: Outward) => sx * (B.out?.[part] ?? 0);
     const ua = j[`upperArm.${side}`];
-    block(ua, B.shoulder.s, B.shoulder.s, B.shoulder.s, suit, 0, -0.02, 0, "body.shoulder");
-    block(ua, B.upperArm.w, DIM.upperArm - 0.03, B.upperArm.d, suit, 0, -DIM.upperArm / 2, 0, "body.upperArm");
+    block(ua, B.shoulder.s, B.shoulder.s, B.shoulder.s, suit, out("shoulder"), -0.02, 0, "body.shoulder");
+    block(ua, B.upperArm.w, DIM.upperArm - 0.03, B.upperArm.d, suit, out("upperArm"), -DIM.upperArm / 2, 0, "body.upperArm");
     const fa = j[`forearm.${side}`];
-    block(fa, B.elbow.s, B.elbow.s, B.elbow.s, suitJoint, 0, 0, 0, "body.elbow", 0.022);
-    block(fa, B.forearm.w, B.forearm.len - 0.04, B.forearm.d, suit, 0, -B.forearm.len / 2 - 0.01, 0, "body.forearm");
-    block(fa, B.forearm.w + 0.01, B.cuff.h, B.forearm.d + 0.01, accent, 0, -B.cuff.y, 0, "body.cuff", 0.008);
+    block(fa, B.elbow.s, B.elbow.s, B.elbow.s, suitJoint, out("elbow"), 0, 0, "body.elbow", 0.022);
+    block(fa, B.forearm.w, B.forearm.len - 0.04, B.forearm.d, suit, out("forearm"), -B.forearm.len / 2 - 0.01, 0, "body.forearm");
+    block(fa, B.forearm.w + 0.01, B.cuff.h, B.forearm.d + 0.01, accent, out("forearm"), -B.cuff.y, 0, "body.cuff", 0.008);
     const hand = j[`hand.${side}`];
     block(hand, B.hand.w, B.hand.h, B.hand.d, skin, 0, -B.hand.y, 0.004, "body.hand", 0.016);
     block(hand, 0.028, 0.045, 0.03, skin, -sx * 0.034, -0.035, 0.024, "body.thumb", 0.009);
     const th = j[`thigh.${side}`];
-    block(th, B.thigh.w, DIM.thigh - 0.02, B.thigh.d, suitDeep, 0, -DIM.thigh / 2 + 0.01, 0, "body.thigh");
+    block(th, B.thigh.w, DIM.thigh - 0.02, B.thigh.d, suitDeep, out("thigh"), -DIM.thigh / 2 + 0.01, 0, "body.thigh");
     const sh = j[`shin.${side}`];
-    block(sh, B.knee.s, B.knee.s * 0.8, B.knee.s, suitDeep, 0, 0, 0.004, "body.knee", 0.024);
-    block(sh, B.shin.w, B.shin.len, B.shin.d, suitDeep, 0, -B.shin.len / 2 - 0.035, 0, "body.shin");
+    block(sh, B.knee.s, B.knee.s * 0.8, B.knee.s, suitDeep, out("knee"), 0, 0.004, "body.knee", 0.024);
+    block(sh, B.shin.w, B.shin.len, B.shin.d, suitDeep, out("shin"), -B.shin.len / 2 - 0.035, 0, "body.shin");
     const ft = j[`foot.${side}`];
     block(ft, B.shoe.w, B.shoe.h, B.shoe.d, shoe, 0, B.shoe.y, B.shoe.z, "body.shoe", 0.022);
     block(ft, B.shoe.w + 0.006, B.sole.h, B.shoe.d + 0.006, sole, 0, B.sole.y, B.shoe.z, "body.sole", 0.007);
@@ -487,8 +633,13 @@ export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean 
         l.visible = k > 0.01;
       }
     },
-    setHang(pitch: number) {
-      hang.rotation.x = -Math.min(HANG.max, Math.max(-HANG.back, pitch)) * HANG.follow;
+    setHang(pitch: number, nod = 0) {
+      const bow = Math.min(HANG.max, Math.max(-HANG.back, B.fit ? nod : pitch));
+      hang.rotation.x = -bow * HANG.follow;
+      if (beardHang) {
+        beardHang.rotation.x = -Math.min(HANG.max, Math.max(-HANG.back, nod)) * HANG.follow;
+        beardHang.scale.y = Math.max(BEARD.long.least, 1 - Math.max(0, nod) * BEARD.long.tuck);
+      }
     },
     setGaze(g: [number, number]) {
       pupils.forEach((m, i) => m.position.set(pupilBase[i].x + g[0] * EYE.shiftX, pupilBase[i].y + g[1] * EYE.shiftY, pupilBase[i].z));

@@ -70,6 +70,7 @@ export function buildCtx(m: MoveDef, item: string | null, origin: Origin, last: 
 
 export const POSTURE_GAP = 0.15;
 export const COALESCE = 0.15;
+export const HANDOFF_SLACK = 1 / 60;
 export const KEPT = ["denied", "error"];
 
 const postures = new Map<string, number>();
@@ -410,7 +411,7 @@ export class Actor {
         const m = move(e.animation);
         const same = prev.kind === "play" && (prev.play.stop === null || prev.play.stop >= e.start - COALESCE) && prev.play.move.group === "tool" && m.group === "tool" && prev.spot !== null && e.item !== null && prev.spot.id === e.item && prev.play.move.item === m.item && m.item !== IN_PLACE && m.item !== null && samePosture(prev.play.move, m, prev.play.ctx);
         const hand = handoffOf(m.id);
-        const handoff = !!hand && prev.kind === "play" && prev.play.move.id === hand.from && (prev.play.stop === null || prev.play.stop >= e.start - 1e-6);
+        const handoff = !!hand && prev.kind === "play" && prev.play.move.id === hand.from && (prev.play.stop === null || prev.play.stop >= e.start - HANDOFF_SLACK);
         let t0 = e.start;
         if (handoff && prev.kind === "play") {
           segs[segs.length - 1].seg = { ...prev, play: { ...prev.play, stop: e.start, cut: false } };

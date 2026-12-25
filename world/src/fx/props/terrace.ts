@@ -1,0 +1,216 @@
+import * as THREE from "three";
+import { C, G, M, mat, put } from "../../items/kit";
+import { TONES } from "../../scene/theme";
+import type { PropBuild } from "./core";
+
+export const TERRACE_TONES = TONES.terrace;
+
+
+export const TERRACE_PROPS = {
+  cigarette: { len: 0.084, r: 0.0042, filter: 0.022, palm: 0.03, ember: 0.003 },
+  cigar: { len: 0.14, r: 0.0095, cap: 0.018, band: 0.012, palm: 0.034, ember: 0.004 },
+  lighter: { w: 0.036, h: 0.058, t: 0.013, flame: 0.022 },
+  match: { len: 0.048, r: 0.0016, head: 0.0036, flame: 0.018 },
+  cutter: { w: 0.07, h: 0.008, d: 0.032, hole: 0.012 },
+  teaGlass: { h: 0.1, rim: 0.026, waist: 0.0185, foot: 0.022, tea: 0.075, palm: 0.034 },
+  saucer: { r: 0.058, h: 0.012 },
+  cup: { h: 0.052, r: 0.029, foot: 0.02, palm: 0.04 },
+  cezve: { r: 0.034, top: 0.03, h: 0.07, handle: 0.17 },
+  cone: { h: 0.11, r: 0.026, scoop: 0.028, palm: 0.035 },
+  scoop: { len: 0.17, bowl: 0.022 },
+  demlik: { r: 0.07, h: 0.1, handle: 0.06 },
+  whisky: { r: 0.033, h: 0.085, fill: 0.028 },
+};
+
+const T = TERRACE_TONES;
+
+function g(name: string): THREE.Group {
+  const out = new THREE.Group();
+  out.name = `prop.${name}`;
+  return out;
+}
+
+const glassMat = () => mat(C.glass, { rough: 0.05, opacity: 0.42, side: THREE.DoubleSide });
+const along: [number, number, number] = [Math.PI / 2, 0, 0];
+
+function cigarette(lit: boolean): () => THREE.Group {
+  return () => {
+    const o = g(lit ? "cigarette" : "cigarette_fresh");
+    const q = TERRACE_PROPS.cigarette;
+    const body = q.len - q.filter;
+    const back = -q.len / 2;
+    put(o, G.cyl(q.r, q.r, body, 12), mat(T.paper, { rough: 0.7 }), [0, q.palm, back + body / 2], { rot: along, name: "prop.handle" });
+    put(o, G.cyl(q.r, q.r, q.filter, 12), mat(T.filter, { rough: 0.75 }), [0, q.palm, q.len / 2 - q.filter / 2], { rot: along, name: "prop.tip" });
+    if (lit) {
+      put(o, G.cyl(q.r * 0.96, q.r * 0.9, q.ember, 12), mat(T.ash, { rough: 0.9 }), [0, q.palm, back - q.ember / 2], { rot: along });
+      put(o, G.cyl(q.r * 0.7, q.r * 0.7, 0.0015, 10), mat(T.ember, { rough: 0.4, glow: 1.6 }), [0, q.palm, back - q.ember - 0.0006], { rot: along, name: "glow.ember" });
+    }
+    return o;
+  };
+}
+
+function cigar(lit: boolean): () => THREE.Group {
+  return () => {
+    const o = g(lit ? "cigar" : "cigar_fresh");
+    const q = TERRACE_PROPS.cigar;
+    const body = q.len - q.cap;
+    const back = -q.len / 2;
+    put(o, G.cyl(q.r, q.r, body, 16), mat(T.leaf, { rough: 0.85 }), [0, q.palm, back + body / 2], { rot: along, name: "prop.handle" });
+    put(o, G.cyl(q.r * 0.97, q.r, q.cap, 16), mat(T.leafDark, { rough: 0.85 }), [0, q.palm, q.len / 2 - q.cap / 2], { rot: along, name: "prop.tip" });
+    put(o, G.cyl(q.r + 0.0008, q.r + 0.0008, q.band, 16), mat(T.band, { rough: 0.35, metal: 0.5 }), [0, q.palm, q.len / 2 - q.cap - q.band / 2 - 0.004], { rot: along });
+    if (!lit) put(o, G.hemi(q.r * 0.97), mat(T.leafDark, { rough: 0.85 }), [0, q.palm, q.len / 2], { rot: along, scale: [1, 0.45, 1] });
+    if (lit) {
+      put(o, G.cyl(q.r * 0.95, q.r * 0.9, q.ember * 1.6, 16), mat(T.ash, { rough: 0.95 }), [0, q.palm, back - q.ember * 0.8], { rot: along });
+      put(o, G.cyl(q.r * 0.75, q.r * 0.75, 0.0015, 14), mat(T.ember, { rough: 0.4, glow: 1.5 }), [0, q.palm, back - q.ember * 1.6 - 0.0006], { rot: along, name: "glow.ember" });
+    }
+    return o;
+  };
+}
+
+function lighter(lit: boolean): () => THREE.Group {
+  return () => {
+    const o = g(lit ? "lighter_lit" : "lighter");
+    const q = TERRACE_PROPS.lighter;
+    put(o, G.rbox(q.w, q.h, q.t, 0.004), mat(T.brass, { rough: 0.3, metal: 0.7 }), [0, q.h / 2, 0]);
+    put(o, G.box(q.w * 0.5, 0.006, q.t * 0.7), mat(T.brassDeep, { rough: 0.35, metal: 0.7 }), [q.w * 0.18, q.h + 0.003, 0]);
+    if (lit) put(o, G.cone(0.005, q.flame, 10), mat(T.flame, { rough: 0.4, glow: 2.2, opacity: 0.85 }), [-q.w * 0.15, q.h + q.flame / 2 + 0.002, 0], { name: "fx.flame" });
+    return o;
+  };
+}
+
+function match(lit: boolean): () => THREE.Group {
+  return () => {
+    const o = g(lit ? "match_lit" : "match");
+    const q = TERRACE_PROPS.match;
+    put(o, G.box(q.r * 2, q.r * 2, q.len), mat(T.matchWood, { rough: 0.8 }), [0, 0, 0]);
+    put(o, G.box(q.head, q.head, q.head * 1.6), mat(T.matchHead, { rough: 0.7 }), [0, 0, q.len / 2 + q.head * 0.6]);
+    if (lit) put(o, G.cone(0.004, q.flame, 10), mat(T.flame, { rough: 0.4, glow: 2.2, opacity: 0.85 }), [0, 0, q.len / 2 + q.head + q.flame / 2], { rot: [Math.PI / 2, 0, 0], name: "fx.flame" });
+    return o;
+  };
+}
+
+function teaGlass(name: string, fill: number): () => THREE.Group {
+  return () => {
+    const o = g(name);
+    const q = TERRACE_PROPS.teaGlass;
+    const shape: [number, number][] = [
+      [0, 0],
+      [q.foot, 0],
+      [q.foot, 0.006],
+      [q.waist + 0.003, q.h * 0.3],
+      [q.waist, q.h * 0.48],
+      [q.rim - 0.003, q.h * 0.78],
+      [q.rim, q.h],
+    ];
+    put(o, G.lathe("terrace.teaglass", shape, 20), glassMat(), [0, 0, 0], { name: "prop.vessel" });
+    if (fill > 0) {
+      const top = 0.006 + (q.tea - 0.006) * fill;
+      const tea: [number, number][] = [
+        [0, 0.006],
+        [q.waist + 0.001, Math.min(top, q.h * 0.3)],
+        [Math.min(q.rim - 0.006, q.waist + 0.001 + (q.rim - q.waist) * Math.max(0, (top - q.h * 0.3) / (q.tea - q.h * 0.3))), top],
+        [0, top],
+      ];
+      put(o, G.lathe(`terrace.tea.${fill}`, tea, 18), mat(fill < 1 ? T.brew : T.tea, { rough: 0.15, opacity: 0.88 }), [0, 0, 0], { name: "prop.fill" });
+    }
+    return o;
+  };
+}
+
+export const PROPS: Record<string, PropBuild> = {
+  cigarette: cigarette(true),
+  cigarette_fresh: cigarette(false),
+  cigar: cigar(true),
+  cigar_fresh: cigar(false),
+  lighter: lighter(false),
+  lighter_lit: lighter(true),
+  match: match(false),
+  match_lit: match(true),
+  cigar_cutter: () => {
+    const o = g("cigar_cutter");
+    const q = TERRACE_PROPS.cutter;
+    put(o, G.rbox(q.w, q.h, q.d, 0.004), mat(T.silver, { rough: 0.25, metal: 0.8 }), [0, 0, 0]);
+    put(o, G.torus(q.hole, 0.002, 18), mat(T.brassDeep, { rough: 0.3, metal: 0.7 }), [0, q.h / 2 + 0.001, 0], { rot: [Math.PI / 2, 0, 0] });
+    return o;
+  },
+  tea_glass: teaGlass("tea_glass", 1),
+  tea_glass_brew: teaGlass("tea_glass_brew", 0.4),
+  tea_glass_empty: teaGlass("tea_glass_empty", 0),
+  tea_saucer: () => {
+    const o = g("tea_saucer");
+    const q = TERRACE_PROPS.saucer;
+    put(o, G.lathe("terrace.saucer", [[0, 0], [q.r * 0.55, 0], [q.r, q.h], [q.r - 0.004, q.h], [q.r * 0.5, 0.004], [0, 0.004]], 22), mat(T.porcelain, { rough: 0.3 }), [0, 0, 0]);
+    put(o, G.torus(q.r - 0.006, 0.0015, 22), mat(T.gilt, { rough: 0.3, metal: 0.6 }), [0, q.h - 0.001, 0], { rot: [Math.PI / 2, 0, 0] });
+    return o;
+  },
+  coffee_cup: () => {
+    const o = g("coffee_cup");
+    const q = TERRACE_PROPS.cup;
+    put(o, G.lathe("terrace.cup", [[0, 0], [q.foot, 0], [q.foot + 0.004, 0.006], [q.r - 0.002, q.h * 0.55], [q.r, q.h], [q.r - 0.003, q.h], [0, 0.008]], 20), mat(T.porcelain, { rough: 0.3 }), [0, 0, 0], { name: "prop.vessel" });
+    put(o, G.torus(q.r - 0.002, 0.0016, 20), mat(T.cobalt, { rough: 0.4 }), [0, q.h * 0.72, 0], { rot: [Math.PI / 2, 0, 0] });
+    put(o, G.torus(0.012, 0.0028, 12, Math.PI), mat(T.porcelain, { rough: 0.3 }), [q.r + 0.004, q.h * 0.55, 0], { rot: [0, 0, -Math.PI / 2] });
+    put(o, G.cyl(q.r - 0.004, q.r - 0.004, 0.003, 18), mat(T.foam, { rough: 0.6 }), [0, q.h - 0.006, 0], { name: "prop.fill" });
+    return o;
+  },
+  coffee_saucer: () => {
+    const o = g("coffee_saucer");
+    const q = TERRACE_PROPS.saucer;
+    put(o, G.lathe("terrace.csaucer", [[0, 0], [q.r * 0.5, 0], [q.r * 0.88, q.h * 0.9], [q.r * 0.84, q.h * 0.9], [q.r * 0.45, 0.004], [0, 0.004]], 22), mat(T.porcelain, { rough: 0.3 }), [0, 0, 0]);
+    put(o, G.torus(q.r * 0.8, 0.0015, 22), mat(T.cobalt, { rough: 0.4 }), [0, q.h * 0.85, 0], { rot: [Math.PI / 2, 0, 0] });
+    return o;
+  },
+  cezve: () => {
+    const o = g("cezve");
+    const q = TERRACE_PROPS.cezve;
+    put(o, G.lathe("terrace.cezve", [[0, 0], [q.r, 0], [q.r, q.h * 0.15], [q.top - 0.004, q.h * 0.72], [q.top + 0.004, q.h]], 20), mat(T.copper, { rough: 0.35, metal: 0.6, side: THREE.DoubleSide }), [0, 0, 0]);
+    put(o, G.cyl(q.top - 0.005, q.top - 0.005, 0.003, 16), mat(T.foam, { rough: 0.6 }), [0, q.h * 0.8, 0], { name: "prop.fill" });
+    put(o, G.box(0.012, 0.006, q.handle), mat(T.brassDeep, { rough: 0.4, metal: 0.6 }), [0, q.h * 0.78, q.r + q.handle / 2], { rot: [-0.25, 0, 0] });
+    return o;
+  },
+  whisky_glass: () => {
+    const o = g("whisky_glass");
+    const q = TERRACE_PROPS.whisky;
+    put(o, G.lathe("terrace.tumbler", [[0, 0], [q.r * 0.9, 0], [q.r * 0.9, 0.006], [q.r, q.h]], 20), glassMat(), [0, 0, 0], { name: "prop.vessel" });
+    put(o, G.cyl(q.r - 0.004, q.r * 0.9 - 0.003, q.fill, 18), mat(T.whisky, { rough: 0.1, opacity: 0.85 }), [0, 0.006 + q.fill / 2, 0], { name: "prop.fill" });
+    return o;
+  },
+  demlik: () => {
+    const o = g("demlik");
+    const q = TERRACE_PROPS.demlik;
+    put(o, G.lathe("terrace.demlik.held", [[0, 0], [q.r * 0.8, 0], [q.r, q.h * 0.35], [q.r * 0.85, q.h * 0.85], [q.r * 0.5, q.h]], 20), mat(T.porcelain, { rough: 0.3 }), [0, 0, 0]);
+    put(o, G.torus(q.r * 0.95, 0.003, 20), mat(T.cobalt, { rough: 0.4 }), [0, q.h * 0.4, 0], { rot: [Math.PI / 2, 0, 0] });
+    put(o, G.box(0.016, 0.016, 0.06), mat(T.porcelain, { rough: 0.3 }), [0, q.h * 0.45, q.r + 0.02], { rot: [-0.6, 0, 0] });
+    put(o, G.torus(0.028, 0.006, 12, Math.PI), mat(T.porcelain, { rough: 0.3 }), [0, q.h * 0.5, -q.r - 0.004], { rot: [0, Math.PI / 2, Math.PI / 2] });
+    return o;
+  },
+  ice_cream_cone_empty: () => {
+    const o = g("ice_cream_cone_empty");
+    const q = TERRACE_PROPS.cone;
+    put(o, G.cone(q.r, q.h, 16), mat(T.wafer, { rough: 0.85 }), [0, q.h / 2, 0], { rot: [Math.PI, 0, 0] });
+    put(o, G.torus(q.r - 0.001, 0.0035, 16), mat(T.waferDeep, { rough: 0.85 }), [0, q.h, 0], { rot: [Math.PI / 2, 0, 0] });
+    return o;
+  },
+  ice_cream_cone: () => {
+    const o = g("ice_cream_cone");
+    const q = TERRACE_PROPS.cone;
+    put(o, G.cone(q.r, q.h, 16), mat(T.wafer, { rough: 0.85 }), [0, q.h / 2, 0], { rot: [Math.PI, 0, 0] });
+    put(o, G.torus(q.r - 0.001, 0.0035, 16), mat(T.waferDeep, { rough: 0.85 }), [0, q.h, 0], { rot: [Math.PI / 2, 0, 0] });
+    put(o, G.sphere(q.scoop, 16, 12), mat(T.pistachio, { rough: 0.6 }), [0, q.h + q.scoop * 0.62, 0], { name: "prop.tip" });
+    return o;
+  },
+  ice_cream_scoop: () => {
+    const o = g("ice_cream_scoop");
+    const q = TERRACE_PROPS.scoop;
+    put(o, G.box(0.012, 0.01, q.len * 0.62), mat(T.brassDeep, { rough: 0.4, metal: 0.5 }), [0, 0, -q.len * 0.12]);
+    put(o, G.hemi(q.bowl), M.chrome(), [0, 0, q.len * 0.3], { rot: [Math.PI, 0, 0] });
+    return o;
+  },
+  ice_cream_scoop_full: () => {
+    const o = g("ice_cream_scoop_full");
+    const q = TERRACE_PROPS.scoop;
+    put(o, G.box(0.012, 0.01, q.len * 0.62), mat(T.brassDeep, { rough: 0.4, metal: 0.5 }), [0, 0, -q.len * 0.12]);
+    put(o, G.hemi(q.bowl), M.chrome(), [0, 0, q.len * 0.3], { rot: [Math.PI, 0, 0] });
+    put(o, G.sphere(TERRACE_PROPS.cone.scoop, 14, 10), mat(T.pistachio, { rough: 0.6 }), [0, 0.004, q.len * 0.3]);
+    return o;
+  },
+};

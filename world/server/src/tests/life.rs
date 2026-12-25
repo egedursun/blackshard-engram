@@ -991,7 +991,11 @@ async fn the_note_parts_tell_needs_forced_acts_the_last_engine_pastime_the_inter
     let (wake, told) = sc.w.app.life_note(sc.world, "some-wake", JobKind::Wake);
     let lines: Vec<&String> = wake.tr.iter().filter(|l| l.starts_with("Yarım kalan")).collect();
     assert_eq!(lines.len(), 2, "a note that never went out told nothing: {:?}", wake.tr);
-    assert!(wake.tr.last().unwrap().contains("sana kalmış"));
+    assert!(
+        wake.tr.last().unwrap().starts_with("Yarım kalan"),
+        "the leftovers close the note with nothing after them: {:?}",
+        wake.tr
+    );
     sc.w.app.life_told(sc.world, &told);
     let (twice, _) = sc.w.app.life_note(sc.world, "next-wake", JobKind::Wake);
     assert!(!twice.tr.iter().any(|l| l.starts_with("Yarım kalan")), "leftovers are told once");
@@ -1154,4 +1158,132 @@ async fn every_list_pages_twenty_by_default_and_a_hundred_at_most_with_total_and
     assert_eq!(page["total"].as_i64(), Some(chats_total));
     let (_, widest) = get(&sc, "/api/conversations?limit=500").await;
     assert_eq!((count(&widest, "conversations"), widest["next_offset"].as_i64()), (100, Some(100)));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn each_job_start_note_opens_with_where_the_agent_is_what_it_does_and_what_it_wears() {
+    let mut sc = scene(lively(10, 10)).await;
+    patch(&sc, json!({ "leisure": false })).await;
+    let first = Fake::job("trigger", owner());
+    let note = sc.fake.job_start(&first).await.unwrap()["note"].as_str().unwrap().to_string();
+    let header = crate::text::say(crate::text::Code::NoteHeader, crate::text::Lang::Tr);
+    assert!(note.starts_with(&format!("{header}\n\n")), "{note}");
+    assert!(
+        note.contains("Üstümde: beyaz tişört, yeşil ceket, lacivert kumaş pantolon, kahverengi spor ayakkabı."),
+        "{note}"
+    );
+    assert!(note.contains("robot yok."), "{note}");
+    sc.fake.job_end(&first, "done", "").await.unwrap();
+    patch(&sc, json!({ "body": "male" })).await;
+    let chosen = Fake::job("trigger", owner());
+    let note = sc.fake.job_start(&chosen).await.unwrap()["note"].as_str().unwrap().to_string();
+    assert!(
+        note.contains("Üstümde: mavi ceket, lacivert kumaş pantolon, lacivert spor ayakkabı."),
+        "the body chosen in settings dresses the agent: {note}"
+    );
+    sc.fake.job_end(&chosen, "done", "").await.unwrap();
+    sc.w.app.set_need(sc.world, "hygiene", 5.0);
+    sc.s.until("the forced shower", state("shower", "running")).await;
+    let second = Fake::job("trigger", owner());
+    let note = sc.fake.job_start(&second).await.unwrap()["note"].as_str().unwrap().to_string();
+    let here = note.split("\n\n").nth(1).unwrap_or_default();
+    assert!(here.starts_with("Banyodayım. Yanımda: ışık ve buhar kabini.\nŞu an duş alıyorum.\n"), "{note}");
+    sc.fake.job_end(&second, "done", "").await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_screen_reads_the_look_from_the_world_and_a_chosen_look_dresses_the_note_too() {
+    let mut sc = scene(lively(10, 10)).await;
+    patch(&sc, json!({ "leisure": false })).await;
+    let (status, settings) = get(&sc, "/api/settings").await;
+    assert_eq!(status, 200);
+    assert_eq!(
+        settings["looks"]["female"],
+        serde_json::to_value(crate::wardrobe::legacy(crate::protocol::Physique::Female)).unwrap()
+    );
+    assert_eq!(settings["looks"]["male"]["outer"]["tone"]["main"], "#3d5a94");
+    let mut red = crate::wardrobe::legacy(crate::protocol::Physique::Female);
+    red.outer = Some(crate::wardrobe::Worn {
+        piece: "jacket".into(),
+        colour: Some("red".into()),
+        pattern: "plain".into(),
+        tone: None,
+    });
+    crate::wardrobe::choose(&sc.w.app.db(), sc.world, &red, now_ms()).unwrap();
+    let (_, settings) = get(&sc, "/api/settings").await;
+    assert_eq!(settings["looks"]["male"], serde_json::to_value(&red).unwrap());
+    let job = Fake::job("trigger", owner());
+    let note = sc.fake.job_start(&job).await.unwrap()["note"].as_str().unwrap().to_string();
+    assert!(
+        note.contains("Üstümde: beyaz tişört, kırmızı ceket, lacivert kumaş pantolon, kahverengi spor ayakkabı."),
+        "{note}"
+    );
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+    let _ = &mut sc;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn every_glass_of_wine_raises_the_level_in_the_note_a_reloaded_world_remembers_it_and_time_alone_steps_it_down() {
+    let sc = scene(lively(10, 10)).await;
+    quiet(&sc).await;
+    let note = |n: &Value| n["note"].as_str().unwrap().to_string();
+    let first = Fake::job("trigger", owner());
+    let sober = note(&sc.fake.job_start(&first).await.unwrap());
+    assert!(!sober.contains("Çakırkeyfim.") && !sober.contains("arhoşum."), "{sober}");
+    for n in 1..=2 {
+        ask(&sc, &first, json!({ "activities": [{ "type": "wine" }] })).await;
+        eventually("the glass is finished", || {
+            sc.w.activity(sc.world).into_iter().filter(|a| a.name == "wine" && a.status == "done").count() == n
+        })
+        .await;
+    }
+    sc.fake.job_end(&first, "done", "").await.unwrap();
+    let level = |sc: &Scene| sc.w.app.body.guard().get(&sc.world).map(|st| st.drunk_level(now_ms()));
+    assert_eq!(level(&sc), Some(2));
+    let second = Fake::job("trigger", owner());
+    let drunk = note(&sc.fake.job_start(&second).await.unwrap());
+    let lines: Vec<&str> = drunk.split("\n\n").nth(1).unwrap_or_default().lines().collect();
+    let at = lines.iter().position(|l| *l == "Sarhoşum.").unwrap_or_else(|| panic!("{drunk}"));
+    assert!(lines[at - 1].starts_with("Saçım:") || lines[at - 1].starts_with("Üstümde:"), "{drunk}");
+    sc.fake.job_end(&second, "done", "").await.unwrap();
+    sc.w.app.body.guard().remove(&sc.world);
+    let third = Fake::job("trigger", owner());
+    let remembered = note(&sc.fake.job_start(&third).await.unwrap());
+    assert!(remembered.contains("\nSarhoşum.\n"), "{remembered}");
+    sc.fake.job_end(&third, "done", "").await.unwrap();
+    eventually("the world is back with its life", || level(&sc).is_some_and(|l| l == 2)).await;
+    sc.w.app.advance_clock(crate::drunk::step_ms(&sc.w.app.rules));
+    eventually("a step down", || level(&sc).is_some_and(|l| l <= 1)).await;
+    let fourth = Fake::job("trigger", owner());
+    let tipsy = note(&sc.fake.job_start(&fourth).await.unwrap());
+    assert!(tipsy.contains("\nÇakırkeyfim.\n") && !tipsy.contains("Sarhoşum."), "{tipsy}");
+    sc.fake.job_end(&fourth, "done", "").await.unwrap();
+    sc.w.app.advance_clock(crate::drunk::step_ms(&sc.w.app.rules));
+    eventually("sober", || level(&sc).is_some_and(|l| l == 0)).await;
+    let fifth = Fake::job("trigger", owner());
+    let sober = note(&sc.fake.job_start(&fifth).await.unwrap());
+    assert!(!sober.contains("Çakırkeyfim.") && !sober.contains("arhoşum."), "{sober}");
+    sc.fake.job_end(&fifth, "done", "").await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_reloaded_world_counts_only_the_wine_the_clone_chose_and_not_the_engines_own() {
+    let sc = scene(lively(1000, 10)).await;
+    quiet(&sc).await;
+    let now = now_ms();
+    for k in 0..3 {
+        seed(&sc, "wine", crate::rules::SELF_SOURCE, false, true, now - 200_000 + k * 40_000);
+    }
+    sc.w.app.body.guard().remove(&sc.world);
+    let note = |n: &Value| n["note"].as_str().unwrap().to_string();
+    let first = Fake::job("trigger", owner());
+    let sober = note(&sc.fake.job_start(&first).await.unwrap());
+    assert!(!sober.contains("Çakırkeyfim.") && !sober.contains("arhoşum."), "{sober}");
+    sc.fake.job_end(&first, "done", "").await.unwrap();
+    seed(&sc, "wine", "trigger", false, false, now - 60_000);
+    sc.w.app.body.guard().remove(&sc.world);
+    let second = Fake::job("trigger", owner());
+    let tipsy = note(&sc.fake.job_start(&second).await.unwrap());
+    assert!(tipsy.contains("\nÇakırkeyfim.\n"), "{tipsy}");
+    sc.fake.job_end(&second, "done", "").await.unwrap();
 }

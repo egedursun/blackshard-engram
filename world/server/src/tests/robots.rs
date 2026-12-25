@@ -489,7 +489,7 @@ async fn a_robot_thinks_on_the_middle_path_and_its_dock_exit_is_added_to_the_fir
     let (exit, walk) = (&moves[0]["event"], &moves[1]["event"]);
     let out = crate::anims::whole_ms(crate::anims::DOCK_OUT);
     let metres = (exit["path"][1]["y"].as_f64().unwrap() - exit["path"][0]["y"].as_f64().unwrap()).abs();
-    let stride = (metres * 1_000_000.0 / rules.walk_speed_mms as f64).round() as i64;
+    let stride = crate::rules::stride_ms(metres, rules.walk_speed_mms);
     let exit_ms = (out + stride) * 100 / 1000;
     let dock_out = crate::anims::get(crate::anims::DOCK_OUT).unwrap();
     assert_eq!(
@@ -508,7 +508,7 @@ async fn a_robot_thinks_on_the_middle_path_and_its_dock_exit_is_added_to_the_fir
     let walk_ms = walk["duration_ms"].as_i64().unwrap();
     let cut = crate::anims::cut_ms("think", rules.exit_cut_ms as i64) * 100 / 1000;
     let stride = crate::path::length(&serde_json::from_value::<Vec<crate::protocol::Point>>(walk["path"].clone()).unwrap());
-    let natural = (stride * 1_000_000.0 / rules.walk_speed_mms as f64).round() as i64 * 100 / 1000;
+    let natural = crate::rules::stride_ms(stride, rules.walk_speed_mms) * 100 / 1000;
     assert!(
         (walk_ms - cut - natural).abs() <= 1,
         "the cut think holds the walk: {walk_ms} ms = {cut} + {natural}"

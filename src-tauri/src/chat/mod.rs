@@ -1218,6 +1218,10 @@ pub fn speech_text(content: &Value) -> String {
         .and_then(Value::as_array)
         .map(|b| b.iter().filter(|x| x.get("type") == Some(&json!("text"))).filter_map(|x| x.get("text").and_then(Value::as_str)).collect::<Vec<_>>().join("\n\n"))
         .unwrap_or_default();
+    spoken_text(&raw)
+}
+
+pub fn spoken_text(raw: &str) -> String {
     let mut out = String::with_capacity(raw.len());
     for line in raw.lines() {
         let trimmed = line.trim_start_matches(['#', '>', ' ']).trim_start_matches("- ").trim_start_matches("* ");

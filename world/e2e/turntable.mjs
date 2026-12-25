@@ -25,12 +25,16 @@ await page.route("http://turntable.local/**", (route) => {
   route.fulfill({ status: 200, contentType: TYPES[extname(p)] ?? "application/octet-stream", body: readFileSync(p) });
 });
 page.on("pageerror", (e) => console.log("pageerror:", e.message));
-for (const body of BODIES)
-  for (const style of STYLES) {
-    await page.goto(`http://turntable.local/e2e/turntable.html?body=${body}&style=${style}&tag=${encodeURIComponent(tag)}`);
-    await page.waitForFunction(() => document.title === "ready", null, { timeout: 120_000 });
-    const file = join(out, `${style}-${body}${tag ? `-${tag}` : ""}.png`);
-    await page.locator("#sheet").screenshot({ path: file });
-    console.log(file);
-  }
+const jobs = process.argv[4]
+  ? JSON.parse(readFileSync(resolve(process.argv[4]), "utf8"))
+  : BODIES.flatMap((body) => STYLES.map((style) => ({ name: `${style}-${body}${tag ? `-${tag}` : ""}`, query: { body, style, tag } })));
+for (const job of jobs) {
+  const query = new URLSearchParams(Object.entries(job.query).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
+  await page.goto(`http://turntable.local/e2e/turntable.html?${query}`);
+  await page.waitForFunction(() => document.title === "ready", null, { timeout: 120_000 });
+  const file = join(out, `${job.name}.png`);
+  mkdirSync(dirname(file), { recursive: true });
+  await page.locator("#sheet").screenshot({ path: file });
+  console.log(file);
+}
 await browser.close();

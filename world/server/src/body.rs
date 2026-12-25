@@ -1,3 +1,4 @@
+pub mod here;
 pub mod life;
 pub mod robots;
 
@@ -121,6 +122,7 @@ struct Actor {
     title: Option<String>,
     stopped_until: i64,
     talk_due: Option<String>,
+    voice_until: i64,
     facing: Option<f64>,
 }
 
@@ -271,6 +273,7 @@ impl Actor {
             title: None,
             stopped_until: 0,
             talk_due: None,
+            voice_until: 0,
             facing: None,
         }
     }
@@ -553,7 +556,19 @@ impl Stage {
     }
 
     pub(crate) fn stride_ms(&self, path: &[Point]) -> i64 {
-        self.scaled((length(path) * 1_000_000.0 / self.settings.speed_mms as f64).round() as i64)
+        self.scaled(crate::rules::stride_ms(length(path), self.settings.speed_mms))
+    }
+
+    pub(crate) fn speed_of(&self, aid: &str, now: i64) -> u64 {
+        if aid == AGENT {
+            crate::drunk::slowed(self.settings.speed_mms, self.drunk_level(now))
+        } else {
+            self.settings.speed_mms
+        }
+    }
+
+    pub(crate) fn stride_of(&self, aid: &str, path: &[Point], now: i64) -> i64 {
+        self.scaled(crate::rules::stride_ms(length(path), self.speed_of(aid, now)))
     }
 
     pub(crate) fn waking(&self, aid: &str, now: i64) -> bool {
@@ -605,7 +620,8 @@ impl Stage {
         } else if teleport {
             self.scaled(self.rules.teleport_ms as i64)
         } else {
-            self.stride_ms(&path)
+            let start = self.actors.get(aid).map_or(now, |a| now.max(a.leave_at));
+            self.stride_of(aid, &path, start)
         };
         let Some(a) = self.actors.get(aid) else { return now };
         let now = now.max(a.leave_at);
@@ -1037,7 +1053,16 @@ impl Stage {
             .is_some_and(|j| actor.job.as_deref() == Some(j) || actor.last_job.as_deref() == Some(j));
         let working = actor.job.is_some() || !actor.steps.is_empty();
         if p.id == TALK && actor.job.is_none() && actor.steps.is_empty() {
-            if hold && now < p.first_end {
+            if now < actor.voice_until {
+                return Next::Sleep(actor.voice_until, wake);
+            }
+            let spoke = actor.voice_until > 0;
+            if spoke {
+                if let Some(a) = self.actors.get_mut(aid) {
+                    a.voice_until = 0;
+                }
+            }
+            if !spoke && hold && now < p.first_end {
                 return Next::Sleep(p.first_end, wake);
             }
             self.play(aid, IDLE, None, None, now, out);
@@ -1595,7 +1620,8 @@ impl App {
                     own && a.steps.is_empty() && !a.busy(now) && !shrugging && a.playing.as_ref().is_none_or(|p| p.id != TALK)
                 });
             if talking {
-                st.play(AGENT, TALK, None, None, now, out);
+                let at = st.actors.get(AGENT).and_then(|a| a.playing.as_ref()).map_or(now, |p| p.start.max(now));
+                st.play(AGENT, TALK, None, None, at, out);
             } else if !living {
                 if let Some(a) = st
                     .actors
@@ -1667,15 +1693,56 @@ impl App {
             return;
         }
         self.with_stage(world, |st, out| {
-            let done = st
-                .actors
-                .get(AGENT)
-                .is_some_and(|a| a.job.is_none() && a.last_job.as_deref() == Some(job) && a.playing.as_ref().is_some_and(|p| p.id == TALK));
+            let now = now_ms();
+            let done = st.actors.get(AGENT).is_some_and(|a| {
+                a.job.is_none() && a.last_job.as_deref() == Some(job) && a.playing.as_ref().is_some_and(|p| p.id == TALK) && now >= a.voice_until
+            });
             if done {
-                let now = now_ms();
                 let at = st.actors.get(AGENT).and_then(|a| a.playing.as_ref()).map_or(now, |p| p.first_end.max(now));
                 st.play(AGENT, IDLE, None, None, at, out);
             }
+        });
+    }
+
+    pub fn body_voice(self: &Arc<Self>, world: i64, ms: i64) -> Option<i64> {
+        if !self.has_stage(world) || !self.is_open(world) {
+            return None;
+        }
+        self.with_stage(world, |st, out| {
+            let now = now_ms();
+            if st.life_living() {
+                return None;
+            }
+            let free = st.actors.get(AGENT).is_some_and(|a| a.job.is_none() && a.steps.is_empty() && !a.busy(now));
+            if !free {
+                return None;
+            }
+            let talking = st.actors.get(AGENT).and_then(|a| a.playing.as_ref()).is_some_and(|p| p.id == TALK);
+            if let Some(a) = st.actors.get_mut(AGENT) {
+                a.voice_until = now + ms.max(0);
+            }
+            if !talking {
+                st.play(AGENT, TALK, None, None, now, out);
+            }
+            out.kicks.push(AGENT.to_string());
+            Some(now)
+        })
+    }
+
+    pub fn body_voice_stop(self: &Arc<Self>, world: i64) {
+        if !self.has_stage(world) {
+            return;
+        }
+        self.with_stage(world, |st, out| {
+            let now = now_ms();
+            let Some(a) = st.actors.get_mut(AGENT) else { return };
+            let held = a.voice_until > now;
+            a.voice_until = 0;
+            let talking = a.job.is_none() && a.steps.is_empty() && a.playing.as_ref().is_some_and(|p| p.id == TALK);
+            if held && talking {
+                st.play(AGENT, IDLE, None, None, now, out);
+            }
+            out.kicks.push(AGENT.to_string());
         });
     }
 
@@ -1809,12 +1876,18 @@ impl App {
 
 #[cfg(test)]
 pub fn walk_ms(kinds: &[&'static str], start: Point, rules: Rules, settings: Settings) -> i64 {
+    walk_legs(kinds, start, rules, settings).0
+}
+
+#[cfg(test)]
+pub fn walk_legs(kinds: &[&'static str], start: Point, rules: Rules, settings: Settings) -> (i64, Vec<(Vec<Point>, bool)>) {
     let mut st = Stage::new(rules, settings);
     let mut out = Out::default();
     if let Some(a) = st.actors.get_mut(AGENT) {
         a.at = start;
     }
     let mut now = 0;
+    let mut legs = Vec::new();
     for kind in kinds {
         let held = st.actors[AGENT].copy.filter(|c| st.copies[*c].kind == *kind);
         if held.is_some() {
@@ -1823,12 +1896,14 @@ pub fn walk_ms(kinds: &[&'static str], start: Point, rules: Rules, settings: Set
         st.release(AGENT, &mut out);
         let (c, path) = st.choose(AGENT, kind, now).expect("a free copy");
         st.own(AGENT, c, &mut out);
+        let turned = turns_around(st.actors[AGENT].heading(now), &path, rules.turn_allow_deg);
+        legs.push((path.clone(), turned));
         now = st.walk(AGENT, path, now, &mut out);
         if let Some(a) = st.actors.get_mut(AGENT) {
             a.walk = None;
         }
     }
-    now
+    (now, legs)
 }
 
 #[cfg(test)]
@@ -1845,6 +1920,24 @@ pub fn wait_spot(kind: &'static str, others: usize) -> (Point, Vec<Point>) {
         taken.push(spot);
     }
     (st.spot(AGENT, near, 0), taken)
+}
+
+#[cfg(test)]
+pub fn walk_time(path: Vec<Point>, facing: f64, settings: Settings) -> i64 {
+    let mut st = Stage::new(crate::rules::RULES, settings);
+    let mut out = Out::default();
+    if let Some(a) = st.actors.get_mut(AGENT) {
+        a.at = path[0];
+        a.facing = Some(facing);
+    }
+    st.walk(AGENT, path, 0, &mut out);
+    out.events
+        .iter()
+        .find_map(|e| match e {
+            ServerEvent::ActorMove(m) => Some(m.duration_ms - m.hold_ms),
+            _ => None,
+        })
+        .unwrap_or(0)
 }
 
 #[cfg(test)]
