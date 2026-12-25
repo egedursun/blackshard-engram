@@ -49,9 +49,9 @@ export function limitProblems(pose: { joints: Record<string, number[]> }): strin
   return out;
 }
 
-type Solid = { name: string; obb: OBB; aabb: THREE.Box3 };
+export type Solid = { name: string; obb: OBB; aabb: THREE.Box3 };
 
-function aabbOf(o: OBB): THREE.Box3 {
+export function aabbOf(o: OBB): THREE.Box3 {
   const e = new THREE.Vector3();
   for (let i = 0; i < 3; i++) {
     const a = o.axes[i];
@@ -62,7 +62,7 @@ function aabbOf(o: OBB): THREE.Box3 {
   return new THREE.Box3(o.center.clone().sub(e), o.center.clone().add(e));
 }
 
-function solidsOf(root: THREE.Object3D, by = 0.002): Solid[] {
+export function solidsOf(root: THREE.Object3D, by = 0.002): Solid[] {
   root.updateMatrixWorld(true);
   const out: Solid[] = [];
   root.traverse((o) => {
@@ -146,6 +146,22 @@ export function itemsFor(m: MoveDef): (string | null)[] {
 
 export type Hit = { body: string; part: string; t: number };
 
+export function areaOf(m: MoveDef, run: Run): Box {
+  const area: Box = run.spot ? [...run.spot.box] : [IN_PLACE_SPOT.x - 1, IN_PLACE_SPOT.y - 1, IN_PLACE_SPOT.x + 1, IN_PLACE_SPOT.y + 1];
+  const grow = (p: { x: number; y: number }) => {
+    area[0] = Math.min(area[0], p.x);
+    area[1] = Math.min(area[1], p.y);
+    area[2] = Math.max(area[2], p.x);
+    area[3] = Math.max(area[3], p.y);
+  };
+  if (run.spot) for (const p of [run.spot.stand, run.spot.pose, ...(run.spot.alt ? [run.spot.alt.stand, run.spot.alt.pose] : [])]) grow(p);
+  for (const k of m.stops ?? []) {
+    const extra = copiesOf(k.replace(/\.alt$/, ""))[0];
+    if (extra) for (const p of [extra.stand, extra.pose]) grow(p);
+  }
+  return area;
+}
+
 export type SweepResult = {
   hits: Hit[];
   jumps: { joint: string; t: number; d: number }[];
@@ -164,27 +180,8 @@ export function sweep(m: MoveDef, run: Run): SweepResult {
   if (live) scene.add(live.root);
   const held = heldLayer();
   scene.add(held.group);
-  const area: Box = run.spot ? [...run.spot.box] : [IN_PLACE_SPOT.x - 1, IN_PLACE_SPOT.y - 1, IN_PLACE_SPOT.x + 1, IN_PLACE_SPOT.y + 1];
-  if (run.spot) {
-    for (const p of [run.spot.stand, run.spot.pose, ...(run.spot.alt ? [run.spot.alt.stand, run.spot.alt.pose] : [])]) {
-      area[0] = Math.min(area[0], p.x);
-      area[1] = Math.min(area[1], p.y);
-      area[2] = Math.max(area[2], p.x);
-      area[3] = Math.max(area[3], p.y);
-    }
-  }
-  for (const k of m.stops ?? []) {
-    const extra = copiesOf(k.replace(/\.alt$/, ""))[0];
-    if (!extra) continue;
-    for (const p of [extra.stand, extra.pose]) {
-      area[0] = Math.min(area[0], p.x);
-      area[1] = Math.min(area[1], p.y);
-      area[2] = Math.max(area[2], p.x);
-      area[3] = Math.max(area[3], p.y);
-    }
-  }
   const owners = new Set<string>(live ? live.owners : []);
-  const statics = staticSolids(area, owners);
+  const statics = staticSolids(areaOf(m, run), owners);
   const allow = m.allow ?? [];
   const body: THREE.Mesh[] = [];
   rig.root.traverse((o) => {
