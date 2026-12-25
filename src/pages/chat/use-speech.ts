@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { t } from "@/i18n";
 import { api, fileUrl, toBackendError, type ChatMessage, type TalkPart, type TalkStage } from "@/lib/api";
 import { setOrbSource } from "@/brain/live";
+import { announcePlaying, onOtherPlaying } from "@/components/media-player";
 
 export type SpeechPhase = "voice" | "face" | "play";
 type Speech = { messageId: string; phase: SpeechPhase; part?: number } | null;
@@ -152,6 +153,7 @@ export function useSpeech({ resolveTalk, onAudio }: { resolveTalk: () => Promise
       .play()
       .then(() => {
         if (talk.current !== q) return;
+        announcePlaying(video);
         const other = videos.current[target === 0 ? 1 : 0];
         other?.pause();
         active.current = target;
@@ -223,6 +225,7 @@ export function useSpeech({ resolveTalk, onAudio }: { resolveTalk: () => Promise
         audio.pause();
         return;
       }
+      announcePlaying(audio);
       prep.current = null;
       setSpeech({ messageId: message.id, phase: "play" });
       latest.current.onAudio(message.id, path);
@@ -306,6 +309,17 @@ export function useSpeech({ resolveTalk, onAudio }: { resolveTalk: () => Promise
       else await speakAudio(message, id);
     },
     [stop, speakAudio, speakFace],
+  );
+
+  useEffect(
+    () =>
+      onOtherPlaying(
+        (el) => el === audioRef.current || videos.current.includes(el as HTMLVideoElement),
+        () => {
+          if (speechRef.current) void stop();
+        },
+      ),
+    [stop],
   );
 
   const preparing = speech !== null && speech.phase !== "play";
