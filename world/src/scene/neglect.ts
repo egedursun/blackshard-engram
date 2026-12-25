@@ -119,6 +119,7 @@ const GEO = {
   slab: new THREE.BoxGeometry(1, 1, 1),
   quad: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
   bag: new THREE.SphereGeometry(1, 12, 8),
+  fold: new THREE.CapsuleGeometry(0.5, 1, 4, 10).rotateZ(Math.PI / 2),
 };
 
 const T = TONES.chores;
@@ -184,7 +185,9 @@ function bed(out: Pieces, stage: number): void {
   const folds = 2 + stage * 2;
   for (let k = 0; k < folds; k++) {
     const z = z0 + (k / Math.max(1, folds - 1)) * (z1 - z0);
-    out.addLocal(p, GEO.lump, k % 3 === 1 ? BEDROOM.duvetCuff : BEDROOM.duvet, [(r() - 0.5) * (p.w * 0.3), top, z], new THREE.Euler(0, (r() - 0.5) * 0.9, (r() - 0.5) * 0.2), new THREE.Vector3(p.w * (0.34 + r() * 0.1), 0.035 + 0.01 * stage, 0.16 + r() * 0.08));
+    const len = p.w * (0.35 + r() * 0.25);
+    const thick = 0.07 + 0.012 * stage;
+    out.addLocal(p, GEO.fold, k % 3 === 1 ? BEDROOM.duvetCuff : BEDROOM.duvet, [(r() - 0.5) * (p.w * 0.35), top - thick * 0.2, z], new THREE.Euler(0, (r() - 0.5) * 0.8, 0), new THREE.Vector3(len / 2, thick, thick * 1.6));
   }
   out.addLocal(p, GEO.slab, BEDROOM.pillow, [p.w * 0.12, top + 0.06, -p.d / 2 + 0.5], new THREE.Euler(0.3, 0.7, 0.25), new THREE.Vector3(0.55, 0.12, 0.34));
   if (stage >= 2) out.addLocal(p, GEO.slab, BEDROOM.duvet, [p.w / 2 - 0.02, top - 0.12, 0.2], new THREE.Euler(0, 0, -1.1), new THREE.Vector3(0.36, 0.04, 0.9));
