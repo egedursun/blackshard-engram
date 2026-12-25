@@ -57,7 +57,7 @@ function Point({
       <svg viewBox="0 0 20 100" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-0 size-full">
         <path d={top ? "M0.6 0 L19.4 0 L10 92 Z" : "M0.6 100 L19.4 100 L10 8 Z"} className={cn(n % 2 === 0 ? "fill-point-a/70" : "fill-point-b/70", marks.has("last") && "fill-board-mark/45", marks.has("target") && "fill-board-mark/60")} />
       </svg>
-      {marks.has("target") && <span aria-hidden="true" className={cn("absolute left-1/2 size-[38%] -translate-x-1/2 animate-mark-in rounded-full bg-board-mark/70 shadow-[0_0_10px_var(--board-mark)] motion-reduce:animate-none", top ? "bottom-[8%]" : "top-[8%]")} />}
+      {marks.has("target") && <span aria-hidden="true" className={cn("absolute left-1/2 aspect-square w-[42%] -translate-x-1/2 animate-mark-in rounded-full bg-board-mark/70 shadow-[0_0_10px_var(--board-mark)] motion-reduce:animate-none", top ? "bottom-[8%]" : "top-[8%]")} />}
       {count > 0 && <Stack count={count} shade={shade} down={top} label={count > SHOWN ? String(count) : null} />}
       {(marks.has("from") || marks.has("pick")) && <span aria-hidden="true" className={cn("absolute inset-x-0 h-[3px] rounded-full", top ? "top-0" : "bottom-0", marks.has("pick") ? "bg-board-pick shadow-[0_0_10px_var(--board-pick)]" : "bg-board-mark/60 group-hover:bg-board-mark")} />}
     </button>
