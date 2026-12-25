@@ -1,5 +1,5 @@
 import { act } from "react";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BUDGETS } from "../../src/perf-budgets";
 import { renders } from "./react-hook";
@@ -15,6 +15,7 @@ async function deltaFrame(rows: number): Promise<{ count: number; by: [string, n
   r.push({ type: "message", ...msg({ message_id: 9_999, seq: rows + 1, status: "streaming", job_id: "job-live", text: "akan" }) });
   r.push({ type: "chat_state", answering: { conversation_id: 1, message_id: 9_999, stopping: false }, queued: [] });
   r.runFrames();
+  await act(async () => await vi.advanceTimersByTimeAsync(1_000));
   await settle();
   expect(document.querySelectorAll("li[data-id]")).toHaveLength(rows + 1);
   renders.count = 0;
@@ -29,6 +30,20 @@ async function deltaFrame(rows: number): Promise<{ count: number; by: [string, n
 }
 
 describe("a streaming answer re-renders a fixed amount, whatever the length of the conversation", () => {
+  beforeAll(async () => {
+    await import("../../src/panel/settings");
+    await import("../../src/panel/activity");
+  });
+
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(2026, 5, 15, 12, 0, 0));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   let short = { count: 0, by: [] as [string, number][] };
 
   it("stays within the render budget for one frame of deltas in a short conversation", async () => {
