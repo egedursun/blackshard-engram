@@ -83,23 +83,13 @@ pub async fn start_on(rules: Rules, path: std::path::PathBuf, runtime: &tokio::r
 }
 
 pub async fn start_on_with(rules: Rules, path: std::path::PathBuf, runtime: &tokio::runtime::Runtime, keys: Box<dyn vault::Vault>) -> TestWorld {
-    start_at(rules, path, runtime, keys, "127.0.0.1:0".parse().unwrap()).await
-}
-
-pub async fn start_at(
-    rules: Rules,
-    path: std::path::PathBuf,
-    runtime: &tokio::runtime::Runtime,
-    keys: Box<dyn vault::Vault>,
-    at: std::net::SocketAddr,
-) -> TestWorld {
     let (tx, rx) = tokio::sync::oneshot::channel();
     runtime.spawn(async move {
         let conn = db::open(&path).unwrap();
         let logs = Arc::new(Memory::default());
         let sink: Arc<dyn Sink> = logs.clone();
         let app = App::new(conn, keys.as_ref(), rules, sink).unwrap();
-        let listener = tokio::net::TcpListener::bind(at).await.unwrap();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = http::serve(Arc::clone(&app), listener).await.unwrap();
         let _ = tx.send((app, addr, logs));
     });
@@ -315,4 +305,82 @@ impl Screen {
 
 pub fn of_type(kind: &'static str) -> impl Fn(&Value) -> bool {
     move |v| v["event"]["type"] == kind
+}
+
+pub struct Relay {
+    pub addr: SocketAddr,
+    target: Arc<std::sync::Mutex<SocketAddr>>,
+    pipes: Arc<std::sync::Mutex<Vec<tokio::task::AbortHandle>>>,
+    accepting: tokio::task::JoinHandle<()>,
+}
+
+impl Relay {
+    pub async fn to(target: SocketAddr) -> Relay {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let target = Arc::new(std::sync::Mutex::new(target));
+        let pipes: Arc<std::sync::Mutex<Vec<tokio::task::AbortHandle>>> = Arc::default();
+        let (to, kept) = (Arc::clone(&target), Arc::clone(&pipes));
+        let accepting = tokio::spawn(async move {
+            while let Ok((mut near, _)) = listener.accept().await {
+                let at = *to.lock().unwrap();
+                let pipe = tokio::spawn(async move {
+                    if let Ok(Ok(mut far)) = tokio::time::timeout(SOON, tokio::net::TcpStream::connect(at)).await {
+                        let _ = tokio::io::copy_bidirectional(&mut near, &mut far).await;
+                    }
+                });
+                kept.lock().unwrap().push(pipe.abort_handle());
+            }
+        });
+        Relay {
+            addr,
+            target,
+            pipes,
+            accepting,
+        }
+    }
+
+    pub fn url(&self, path: &str) -> String {
+        format!("http://{}{path}", self.addr)
+    }
+
+    pub fn point(&self, target: SocketAddr) {
+        *self.target.lock().unwrap() = target;
+        for pipe in self.pipes.lock().unwrap().drain(..) {
+            pipe.abort();
+        }
+    }
+}
+
+impl Drop for Relay {
+    fn drop(&mut self) {
+        self.accepting.abort();
+        for pipe in self.pipes.lock().unwrap().drain(..) {
+            pipe.abort();
+        }
+    }
+}
+
+pub struct OwnedRuntime(Option<tokio::runtime::Runtime>);
+
+impl Default for OwnedRuntime {
+    fn default() -> OwnedRuntime {
+        OwnedRuntime(Some(
+            tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap(),
+        ))
+    }
+}
+
+impl OwnedRuntime {
+    pub fn get(&self) -> &tokio::runtime::Runtime {
+        self.0.as_ref().unwrap()
+    }
+}
+
+impl Drop for OwnedRuntime {
+    fn drop(&mut self) {
+        if let Some(runtime) = self.0.take() {
+            runtime.shutdown_background();
+        }
+    }
 }

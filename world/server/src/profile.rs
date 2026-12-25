@@ -370,7 +370,7 @@ impl App {
         let spoken = self.lang(connection_id);
         self.profiles.put(connection_id, found.clone());
         if self.lang(connection_id) != spoken {
-            self.listeners.tell(connection_id).await;
+            self.listeners.tell(connection_id, Duration::from_millis(self.rules.mcp_notify_ms));
         }
         if self.engram_view(connection_id) != before {
             self.announce_connection(connection_id);

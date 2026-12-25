@@ -7,9 +7,9 @@ use tokio::sync::Notify;
 use super::answered;
 use super::body::{paced, scene};
 use crate::protocol::{Body, JobKind, MessageStatus};
-use crate::rules::AGENT;
+use crate::rules::{AGENT, MCP_PATH};
 use crate::store::{self, NewJob};
-use crate::testkit::{eventually, start_on, Fake, FakeTool, Turn, WAIT};
+use crate::testkit::{eventually, start_on, start_on_with, Fake, FakeTool, OwnedRuntime, Relay, Turn, WAIT};
 
 fn runtime() -> tokio::runtime::Runtime {
     tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap()
@@ -161,68 +161,67 @@ fn pastimes(tools: &[rmcp::model::Tool]) -> Vec<String> {
     kinds.as_array().unwrap().iter().filter_map(|k| k.as_str().map(str::to_string)).collect()
 }
 
+fn bounded<T>(what: &str, answer: Result<T, tokio::time::error::Elapsed>) -> T {
+    answer.unwrap_or_else(|_| panic!("{what} did not answer within {WAIT:?}"))
+}
+
+fn ear_client(url: String, token: &str) -> rmcp::transport::StreamableHttpClientTransport<reqwest::Client> {
+    use rmcp::transport::streamable_http_client::{StreamableHttpClientTransport, StreamableHttpClientTransportConfig};
+    let mut config = StreamableHttpClientTransportConfig::with_uri(url);
+    config.custom_headers = std::collections::HashMap::from([(http::header::AUTHORIZATION, http::HeaderValue::from_str(&format!("Bearer {token}")).unwrap())]);
+    StreamableHttpClientTransport::from_config(config)
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_restarted_world_tells_a_client_that_kept_its_session_to_list_the_tools_again() {
-    use rmcp::transport::streamable_http_client::{StreamableHttpClientTransport, StreamableHttpClientTransportConfig};
     use rmcp::ServiceExt;
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("world.db");
     let master = crate::vault::Memory::fresh().0;
-    let first = runtime();
-    let w = crate::testkit::start_at(
-        paced(100),
-        path.clone(),
-        &first,
-        Box::new(crate::vault::Memory(master.clone())),
-        "127.0.0.1:0".parse().unwrap(),
-    )
-    .await;
-    let at = w.addr;
+    let first = OwnedRuntime::default();
+    let w = start_on_with(paced(100), path.clone(), first.get(), Box::new(crate::vault::Memory(master.clone()))).await;
+    let relay = Relay::to(w.addr).await;
     let fake = Fake::start().await;
     let (_, token) = w.app.add_connection("ev", &fake.base_url).unwrap();
-    let mut config = StreamableHttpClientTransportConfig::with_uri(w.mcp());
-    config.custom_headers = std::collections::HashMap::from([(http::header::AUTHORIZATION, http::HeaderValue::from_str(&format!("Bearer {token}")).unwrap())]);
     let ear = Ear::default();
-    let client = ear.clone().serve(StreamableHttpClientTransport::from_config(config)).await.unwrap();
-    let before = pastimes(&client.list_all_tools().await.unwrap());
+    let client = bounded(
+        "the first session",
+        tokio::time::timeout(WAIT, ear.clone().serve(ear_client(relay.url(MCP_PATH), &token))).await,
+    )
+    .unwrap();
+    let before = pastimes(&bounded("the first list", tokio::time::timeout(WAIT, client.list_all_tools()).await).unwrap());
     assert!(
         before.iter().any(|k| k == crate::life::TV) && before.iter().any(|k| k == crate::life::NAP),
         "{before:?}"
     );
     eventually("a new session is told the tool list", || ear.heard() >= 1).await;
     let told = ear.heard();
-    tokio::task::spawn_blocking(move || first.shutdown_timeout(Duration::from_millis(100)))
-        .await
-        .unwrap();
+    drop(first);
     drop(w);
-    let second = runtime();
-    let w = crate::testkit::start_at(paced(100), path, &second, Box::new(crate::vault::Memory(master)), at).await;
-    assert_eq!(w.addr, at);
+    let second = OwnedRuntime::default();
+    let w = start_on_with(paced(100), path, second.get(), Box::new(crate::vault::Memory(master))).await;
+    relay.point(w.addr);
     let params: rmcp::model::CallToolRequestParams =
         serde_json::from_value(json!({ "name": crate::living::LIVE, "arguments": { "activities": [{ "type": crate::life::TV }] } })).unwrap();
-    client.peer().call_tool(params).await.unwrap();
+    bounded("the call after the restart", tokio::time::timeout(WAIT, client.peer().call_tool(params)).await).unwrap();
     eventually("the re-initialized session is told the tool list changed", || ear.heard() > told).await;
-    let after = pastimes(&client.list_all_tools().await.unwrap());
+    let after = pastimes(&bounded("the second list", tokio::time::timeout(WAIT, client.list_all_tools()).await).unwrap());
     assert_eq!(after, before);
     drop(client);
-    tokio::task::spawn_blocking(move || second.shutdown_timeout(Duration::from_millis(100)))
-        .await
-        .unwrap();
+    drop(relay);
+    drop(second);
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_new_profile_language_tells_the_client_to_list_the_tools_again_in_that_language() {
-    use rmcp::transport::streamable_http_client::{StreamableHttpClientTransport, StreamableHttpClientTransportConfig};
     use rmcp::ServiceExt;
     let w = crate::testkit::start().await;
     let fake = Fake::start().await;
     let (c, token) = w.app.add_connection("ev", &fake.base_url).unwrap();
     let key = fake.key("k1", Some("p1"));
-    w.app.refresh_profile(c, &key).await.unwrap();
-    let mut config = StreamableHttpClientTransportConfig::with_uri(w.mcp());
-    config.custom_headers = std::collections::HashMap::from([(http::header::AUTHORIZATION, http::HeaderValue::from_str(&format!("Bearer {token}")).unwrap())]);
+    bounded("the profile", tokio::time::timeout(WAIT, w.app.refresh_profile(c, &key)).await).unwrap();
     let ear = Ear::default();
-    let client = ear.clone().serve(StreamableHttpClientTransport::from_config(config)).await.unwrap();
+    let client = bounded("the session", tokio::time::timeout(WAIT, ear.clone().serve(ear_client(w.mcp(), &token))).await).unwrap();
     eventually("a new session is told the tool list", || ear.heard() >= 1).await;
     let told = ear.heard();
     let described = |tools: &[rmcp::model::Tool]| {
@@ -232,12 +231,12 @@ async fn a_new_profile_language_tells_the_client_to_list_the_tools_again_in_that
             .and_then(|t| t.description.as_deref().map(str::to_string))
             .unwrap()
     };
-    let turkish = described(&client.list_all_tools().await.unwrap());
+    let turkish = described(&bounded("the list", tokio::time::timeout(WAIT, client.list_all_tools()).await).unwrap());
     assert_eq!(turkish, crate::text::say(crate::text::Code::LiveDescription, crate::text::Lang::Tr));
     fake.set_profile(json!({ "name": "Deniz", "birthDate": "1990-04-02", "gender": "female", "language": "en", "textIndex": "deniz-text" }));
-    w.app.refresh_profile(c, &key).await.unwrap();
+    bounded("the new profile", tokio::time::timeout(WAIT, w.app.refresh_profile(c, &key)).await).unwrap();
     eventually("the new language is told", || ear.heard() > told).await;
-    let english = described(&client.list_all_tools().await.unwrap());
+    let english = described(&bounded("the new list", tokio::time::timeout(WAIT, client.list_all_tools()).await).unwrap());
     assert_eq!(english, crate::text::say(crate::text::Code::LiveDescription, crate::text::Lang::En));
     drop(client);
 }

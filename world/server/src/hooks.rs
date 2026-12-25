@@ -49,11 +49,17 @@ impl Listeners {
         self.0.lock().unwrap_or_else(|e| e.into_inner()).push((connection_id, peer));
     }
 
-    pub async fn tell(&self, connection_id: i64) {
+    pub fn tell(&self, connection_id: i64, wait: Duration) {
         for peer in self.open(Some(connection_id)) {
-            let _ = peer.notify_tool_list_changed().await;
+            told(peer, wait);
         }
     }
+}
+
+fn told(peer: Peer<RoleServer>, wait: Duration) {
+    tokio::spawn(async move {
+        let _ = tokio::time::timeout(wait, peer.notify_tool_list_changed()).await;
+    });
 }
 
 #[derive(Default)]
@@ -700,7 +706,7 @@ impl ServerHandler for Mcp {
             return;
         };
         self.app.listeners.add(connection.0, context.peer.clone());
-        let _ = context.peer.notify_tool_list_changed().await;
+        told(context.peer, Duration::from_millis(self.app.rules.mcp_notify_ms));
     }
 
     async fn list_tools(&self, _request: Option<PaginatedRequestParams>, context: RequestContext<RoleServer>) -> Result<ListToolsResult, ErrorData> {
