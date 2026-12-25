@@ -2,6 +2,7 @@ pub mod bar;
 pub mod books;
 pub mod calendar;
 pub mod greenhouse;
+pub mod music;
 pub mod tv;
 pub mod wardrobe;
 
