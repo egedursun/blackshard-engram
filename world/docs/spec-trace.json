@@ -18,7 +18,7 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "src/main.ts:320",
+     "at": "src/main.ts:327",
      "has": "if (live && world) {"
     },
     {
@@ -575,7 +575,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:320",
+     "at": "src/main.ts:327",
      "has": "if (live && world) {"
     },
     {
@@ -1849,7 +1849,7 @@
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
-     "at": "src/main.ts:320",
+     "at": "src/main.ts:327",
      "has": "if (live && world) {"
     }
    ],
@@ -2890,7 +2890,7 @@
      "has": "export class Feed"
     },
     {
-     "at": "src/main.ts:381",
+     "at": "src/main.ts:390",
      "has": "const state"
     },
     {
@@ -2898,7 +2898,7 @@
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
-     "at": "src/main.ts:320",
+     "at": "src/main.ts:327",
      "has": "if (live && world) {"
     }
    ],
@@ -3845,7 +3845,7 @@
      "has": "lights("
     },
     {
-     "at": "src/main.ts:322",
+     "at": "src/main.ts:329",
      "has": "board?.update(live.lights());"
     }
    ],
@@ -9904,7 +9904,7 @@
      "has": "context_tokens:"
     },
     {
-     "at": "src/panel/settings.tsx:83",
+     "at": "src/panel/settings.tsx:84",
      "has": "context_tokens: 1_000_000"
     }
    ],
@@ -11384,7 +11384,7 @@
      "has": "let database_bytes = crate::db::size"
     },
     {
-     "at": "src/panel/settings.tsx:351",
+     "at": "src/panel/settings.tsx:352",
      "has": "data-database-bytes"
     }
    ],
@@ -13090,7 +13090,7 @@
      "has": "async fn settings"
     },
     {
-     "at": "src/panel/settings.tsx:151",
+     "at": "src/panel/settings.tsx:152",
      "has": "function NeedRow("
     }
    ],
@@ -13155,7 +13155,7 @@
    "text": "The camera follows the character.",
    "impl": [
     {
-     "at": "src/main.ts:406",
+     "at": "src/main.ts:416",
      "has": "if (controls.follow) {"
     },
     {
@@ -13163,7 +13163,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:332",
+     "at": "src/main.ts:340",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -13228,7 +13228,7 @@
      "has": "export const FOLLOW_WIDTH"
     },
     {
-     "at": "src/main.ts:193",
+     "at": "src/main.ts:200",
      "has": "const houseView"
     }
    ],
@@ -13486,7 +13486,7 @@
    "text": "Target is 60 fps on a mid-range laptop.",
    "impl": [
     {
-     "at": "src/main.ts:445",
+     "at": "src/main.ts:455",
      "has": "const hook"
     }
    ],
@@ -13536,7 +13536,7 @@
      "has": "export async function honourMotion"
     },
     {
-     "at": "src/main.ts:166",
+     "at": "src/main.ts:173",
      "has": "const motion"
     }
    ],
@@ -13554,7 +13554,7 @@
    "text": "Sound can be turned off.",
    "impl": [
     {
-     "at": "src/panel/settings.tsx:376",
+     "at": "src/panel/settings.tsx:377",
      "has": "<ToggleRow checked={p.sound}"
     },
     {
@@ -14277,7 +14277,7 @@
      "has": "update("
     },
     {
-     "at": "src/main.ts:325",
+     "at": "src/main.ts:333",
      "has": "building.update("
     }
    ],
@@ -14476,7 +14476,7 @@
    "text": "Items between the camera and the character turn translucent.",
    "impl": [
     {
-     "at": "src/main.ts:294",
+     "at": "src/main.ts:301",
      "has": "const live"
     },
     {
@@ -14484,7 +14484,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:327",
+     "at": "src/main.ts:335",
      "has": "if (lead) updateGhosts(lead.x, lead.y,"
     }
    ],
@@ -15242,7 +15242,7 @@
      "has": "let Some"
     },
     {
-     "at": "src/panel/settings.tsx:83",
+     "at": "src/panel/settings.tsx:84",
      "has": "context_tokens: 1_000_000"
     }
    ],
@@ -15313,7 +15313,7 @@
      "has": "pub const DEFAULTS"
     },
     {
-     "at": "src/panel/settings.tsx:376",
+     "at": "src/panel/settings.tsx:377",
      "has": "<ToggleRow checked={p.sound}"
     },
     {
@@ -17427,7 +17427,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:332",
+     "at": "src/main.ts:340",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -17818,7 +17818,7 @@
      "has": "pub fn quick"
     },
     {
-     "at": "src/main.ts:320",
+     "at": "src/main.ts:327",
      "has": "if (live && world) {"
     }
    ],

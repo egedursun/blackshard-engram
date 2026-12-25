@@ -7,7 +7,7 @@ import { character } from "./settings/character";
 import { house, roomBox, type Box } from "./house";
 import { hint, label, show } from "./hud";
 import { pieces, placements } from "./items/catalog";
-import { buildTypewriter } from "./items/typewriter";
+import { LAMP, buildTypewriter, lampPool } from "./items/typewriter";
 import { forwardOf, rightOf, room, typewriter, typewriters } from "./layout";
 import { buildBuilding, corridorBoxes } from "./scene/building";
 import { SITE_FLOOR, siteBox } from "./scene/exterior";
@@ -91,6 +91,13 @@ const bounds = ownerBounds(itemPieces, items.prototype);
 const ghosting = new Ghosting(ownerParts(itemPieces, items.prototype));
 
 const active = buildTypewriter(typewriter, true);
+const lamps = lampPool();
+stage.scene.add(lamps.group);
+const anchors = new WeakMap<THREE.Object3D, THREE.Object3D | null>();
+const anchorOf = (root: THREE.Object3D): THREE.Object3D | null => {
+  if (!anchors.has(root)) anchors.set(root, root.getObjectByName(LAMP.anchor) ?? null);
+  return anchors.get(root) ?? null;
+};
 if (scripted) stage.scene.add(active.group, active.chair);
 if (opts.view === "side") for (const t of typewriters) if (t.id !== typewriter.id) items.setHidden(t.id, true);
 
@@ -320,6 +327,7 @@ function render(): void {
   if (live && world) {
     const frames = live.frame(world);
     board?.update(live.lights());
+    lamps.follow([...world.lives.values()].map((l) => anchorOf(l.root)));
     const lead = frames.get(FEED.agent) ?? null;
     const animTime = opts.reducedMotion ? 0 : time;
     building.update(animTime, dt, [...frames.values()].map((f) => ({ x: f.x, y: f.y })));
@@ -364,6 +372,7 @@ function render(): void {
   }
   if (demo && world) {
     const frames = world.update(opts.frozenAt ?? (demo.length > 0 ? time % demo.length : time));
+    lamps.follow([...world.lives.values()].map((l) => anchorOf(l.root)));
     const lead = frames.get(demo.cast[0].name);
     building.update(opts.reducedMotion ? 0 : time, opts.frozenAt === null ? dt : 1, [...frames.values()].map((f) => ({ x: f.x, y: f.y })));
     items.update(opts.reducedMotion ? 0 : time);
@@ -384,6 +393,7 @@ function render(): void {
   applyPose(rig, poseFor(state));
   rig.setOpacity(state.opacity);
   active.update(state);
+  lamps.follow([anchorOf(active.group)]);
   const animTime = opts.reducedMotion ? 0 : time;
   building.update(animTime, opts.frozenAt === null ? dt : 1, [{ x: state.x, y: state.y }]);
   items.update(animTime);
