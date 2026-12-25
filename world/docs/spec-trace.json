@@ -7286,7 +7286,7 @@
      "has": "wine: [\"wine_corner\","
     },
     {
-     "at": "src/anim/kits/private/wine.ts:317",
+     "at": "src/anim/kits/private/wine.ts:334",
      "has": "stops:"
     }
    ],
@@ -19414,7 +19414,7 @@
      "has": "\"id\": \"wine\""
     },
     {
-     "at": "src/anim/kits/private/wine.ts:310",
+     "at": "src/anim/kits/private/wine.ts:327",
      "has": "id: \"wine\","
     }
    ],
