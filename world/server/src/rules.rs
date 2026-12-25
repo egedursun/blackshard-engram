@@ -1,3 +1,4 @@
+pub mod bar;
 pub mod tv;
 pub mod wardrobe;
 
