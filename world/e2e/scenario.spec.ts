@@ -505,6 +505,6 @@ test("the reopened 3D world starts with the agent stepping out of the cryo pod",
   const samples = recorder.between(marks.reopen);
   const first = samples.find((s) => s.scene?.actors.agent);
   expect(near(first?.scene?.actors.agent, stands("cryo_pod"), 0.6)).toBe(true);
-  expect(samples.some((s) => s.scene?.actors.agent.animation === "cryo_out")).toBe(true);
+  expect(samples.some((s) => s.scene?.actors.agent?.animation === "cryo_out")).toBe(true);
   expect(samples.every((s) => s.scene?.closed === false)).toBe(true);
 });
