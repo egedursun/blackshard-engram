@@ -60,6 +60,7 @@ const leisure: [string, string][] = [
   ["bench", "bench"],
   ["console", "console"],
   ["planter", "planter"],
+  ["tv", "tv"],
 ];
 
 const tools: [string, string][] = [

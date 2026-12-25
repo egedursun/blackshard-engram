@@ -92,6 +92,7 @@ pub struct LifeRow {
     pub cut_by: Option<String>,
     pub input: String,
     pub result: Option<String>,
+    pub shown: Option<String>,
 }
 
 pub fn log_status(status: LifeStatus) -> &'static str {
@@ -105,9 +106,9 @@ pub fn log_status(status: LifeStatus) -> &'static str {
 
 pub fn save_life(conn: &Connection, row: &LifeRow) -> Sql<()> {
     conn.execute(
-        "INSERT INTO life_activities (id, world_id, type, variant, planned_ms, status, forced, by_job, started_at, ended_at, gained, kind, item, copy, source, engine, cut_by, requested_at, input)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)
-         ON CONFLICT(id) DO UPDATE SET status = excluded.status, started_at = excluded.started_at, ended_at = excluded.ended_at, gained = excluded.gained, copy = excluded.copy, cut_by = excluded.cut_by, variant = excluded.variant",
+        "INSERT INTO life_activities (id, world_id, type, variant, planned_ms, status, forced, by_job, started_at, ended_at, gained, kind, item, copy, source, engine, cut_by, requested_at, input, shown)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)
+         ON CONFLICT(id) DO UPDATE SET status = excluded.status, started_at = excluded.started_at, ended_at = excluded.ended_at, gained = excluded.gained, copy = excluded.copy, cut_by = excluded.cut_by, variant = excluded.variant, shown = coalesce(excluded.shown, shown)",
         params![
             row.id,
             row.world_id,
@@ -128,6 +129,7 @@ pub fn save_life(conn: &Connection, row: &LifeRow) -> Sql<()> {
             row.cut_by,
             row.requested_at,
             row.input,
+            row.shown,
         ],
     )?;
     if row.status == LifeStatus::Planned {
@@ -194,6 +196,8 @@ pub struct LifeDone {
     pub cut_by: Option<String>,
     pub by_job: Option<String>,
     pub reason: Option<String>,
+    pub variant: Option<String>,
+    pub shown: Option<String>,
 }
 
 fn done_of(r: &Row) -> Sql<LifeDone> {
@@ -211,11 +215,13 @@ fn done_of(r: &Row) -> Sql<LifeDone> {
         },
         cut_by: r.get(7)?,
         by_job: r.get(8)?,
-        reason: r.get(9)?,
+        variant: r.get(9)?,
+        shown: r.get(10)?,
+        reason: r.get(11)?,
     })
 }
 
-const DONE_COLUMNS: &str = "l.id, l.type, l.status, l.forced, l.engine, l.started_at, l.ended_at, l.cut_by, l.by_job";
+const DONE_COLUMNS: &str = "l.id, l.type, l.status, l.forced, l.engine, l.started_at, l.ended_at, l.cut_by, l.by_job, l.variant, l.shown";
 
 pub fn untold(conn: &Connection, world_id: i64) -> Sql<Vec<LifeDone>> {
     let mut stmt = conn.prepare(&format!(

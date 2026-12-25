@@ -36,6 +36,7 @@ const PASTIMES: [string, string, string][] = [
   ["bench", "bench", "Koridor bankı"],
   ["console", "console", "Konsol"],
   ["planter", "planter", "Saksılık"],
+  ["tv", "tv", "Televizyon"],
 ];
 
 const STEP = 1 / 30;

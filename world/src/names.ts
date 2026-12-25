@@ -141,6 +141,7 @@ export const ACTIVITIES: Record<string, Name> = {
   bench: { tr: "Bankta mola", en: "Bench break" },
   console: { tr: "Konsol", en: "Console table" },
   planter: { tr: "Saksılık sulama", en: "Watering the planter" },
+  tv: { tr: "Televizyon izleme", en: "Watching TV" },
   robot_dock_out: { tr: "Yuvadan çıkış", en: "Out of the bay" },
   robot_lift_up: { tr: "Asansörle çıkış", en: "Up the lift" },
   robot_dock_in: { tr: "Yuvaya dönüş", en: "Back to the bay" },
