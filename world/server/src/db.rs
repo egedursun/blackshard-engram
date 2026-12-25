@@ -359,6 +359,25 @@ CREATE TABLE books (
 );
 ";
 
+const SCHEMA_GREENHOUSE: &str = "
+ALTER TABLE life_activities ADD COLUMN tended TEXT;
+CREATE TABLE plants (
+    world_id INTEGER NOT NULL REFERENCES worlds(id) ON DELETE CASCADE,
+    plant TEXT NOT NULL,
+    stage INTEGER NOT NULL,
+    watered_at INTEGER NOT NULL,
+    PRIMARY KEY (world_id, plant)
+);
+CREATE TABLE plant_picks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    world_id INTEGER NOT NULL REFERENCES worlds(id) ON DELETE CASCADE,
+    place TEXT NOT NULL,
+    plant TEXT NOT NULL,
+    picked_at INTEGER NOT NULL
+);
+CREATE INDEX plant_picks_world ON plant_picks (world_id, place, id);
+";
+
 const SCHEMA_TV: &str = "
 ALTER TABLE life_activities ADD COLUMN shown TEXT;
 ";
@@ -417,6 +436,10 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration {
         version: 18,
         sql: SCHEMA_BOOKS,
+    },
+    Migration {
+        version: 19,
+        sql: SCHEMA_GREENHOUSE,
     },
 ];
 
@@ -735,6 +758,8 @@ mod tests {
             "engram_rooms",
             "world_looks",
             "books",
+            "plants",
+            "plant_picks",
         ] {
             let found: i64 = conn
                 .query_row("SELECT count(*) FROM sqlite_master WHERE name = ?1", [table], |r| r.get(0))

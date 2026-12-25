@@ -541,6 +541,23 @@ pub struct Snapshot {
     pub chat: ChatState,
     pub limits: Limits,
     pub calendar: CalendarView,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub greenhouse: Option<GreenhouseView>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct PlantView {
+    pub id: String,
+    pub stage: u8,
+    pub watered_at: i64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct GreenhouseView {
+    pub plants: Vec<PlantView>,
+    pub vase: Vec<String>,
+    pub basket: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, TS)]
@@ -769,6 +786,7 @@ pub enum ServerEvent {
     Progress(crate::progress::ProgressView),
     Collective(CollectiveChanged),
     Calendar(CalendarView),
+    Greenhouse(GreenhouseView),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -1239,6 +1257,7 @@ pub fn export(dir: &std::path::Path) -> Result<(), String> {
     crate::speech::export(&config)?;
     crate::wardrobe::export(&config, dir)?;
     crate::rules::bar::export(dir)?;
+    crate::rules::greenhouse::export(dir)?;
     let mut names: Vec<String> = std::fs::read_dir(dir)
         .map_err(|e| e.to_string())?
         .filter_map(|e| e.ok())
