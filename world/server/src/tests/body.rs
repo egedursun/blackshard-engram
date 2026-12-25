@@ -514,10 +514,10 @@ async fn acceptance_35_a_screen_with_a_clock_ten_minutes_ahead_puts_the_characte
     let skew = 10 * 60 * 1000;
     let offset = walk["server_time"].as_i64().unwrap() - (received + skew);
     let path: Vec<crate::protocol::Point> = serde_json::from_value(walk["event"]["path"].clone()).unwrap();
-    let stride = (crate::path::length(&serde_json::from_value::<Vec<crate::protocol::Point>>(walk["event"]["path"].clone()).unwrap()) * 1_000_000.0
-        / sc.w.app.rules.walk_speed_mms as f64)
-        .round() as i64
-        * sc.w.app.rules.pace_permille as i64
+    let stride = crate::rules::stride_ms(
+        crate::path::length(&serde_json::from_value::<Vec<crate::protocol::Point>>(walk["event"]["path"].clone()).unwrap()),
+        sc.w.app.rules.walk_speed_mms,
+    ) * sc.w.app.rules.pace_permille as i64
         / 1000;
     let hold = walk["event"]["hold_ms"].as_i64().unwrap();
     let turn = sc.w.app.rules.turn_allow_ms as i64 * sc.w.app.rules.pace_permille as i64 / 1000;

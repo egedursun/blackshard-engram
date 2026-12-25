@@ -1,9 +1,9 @@
-use crate::body::{path_clearance, wait_spot, walk_ms, walk_time, Settings};
+use crate::body::{path_clearance, wait_spot, walk_legs, walk_ms, walk_time, Settings};
 use crate::layout::{house, point, Rect};
 use crate::path::{distance, length, to_rect, to_segment};
 use crate::protocol::{Point, WalkMode};
 use crate::rules::{
-    FRAME_HZ, RESTING_ON, ROOT_FRAME_MM, RULES, WALK_MIN_MS, WALK_PEAK_PERMILLE, WALK_RAMP_BRISK_MS, WALK_RAMP_MIN_MS, WALK_RAMP_MS, WALK_TOP_MMS,
+    stride_ms, FRAME_HZ, RESTING_ON, ROOT_FRAME_MM, RULES, WALK_MIN_MS, WALK_PEAK_PERMILLE, WALK_RAMP_BRISK_MS, WALK_RAMP_MIN_MS, WALK_RAMP_MS, WALK_TOP_MMS,
 };
 use crate::tools;
 
@@ -37,7 +37,7 @@ fn kinds(tools: &[(&str, serde_json::Value)]) -> Vec<&'static str> {
         .collect()
 }
 
-fn average_walk(tools: &[(&str, serde_json::Value)]) -> f64 {
+fn average_walk(tools: &[(&str, serde_json::Value)]) -> (f64, f64) {
     let kinds = kinds(tools);
     let starts: Vec<Point> = house().copies_of(kinds[0]).map(|i| point(i.stand)).collect();
     let settings = Settings {
@@ -45,7 +45,15 @@ fn average_walk(tools: &[(&str, serde_json::Value)]) -> f64 {
         speed_mms: RULES.walk_speed_mms,
         copies: RULES.copies,
     };
-    starts.iter().map(|s| walk_ms(&kinds, *s, RULES, settings) as f64 / 1000.0).sum::<f64>() / starts.len() as f64
+    let (walked, ramps) = starts.iter().fold((0.0, 0.0), |(walked, ramps), s| {
+        let (ms, legs) = walk_legs(&kinds, *s, RULES, settings);
+        let ramp: i64 = legs
+            .iter()
+            .map(|(path, _)| stride_ms(length(path), RULES.walk_speed_mms) - (length(path) * 1_000_000.0 / RULES.walk_speed_mms as f64).round() as i64)
+            .sum();
+        (walked + ms as f64 / 1000.0, ramps + ramp as f64 / 1000.0)
+    });
+    (walked / starts.len() as f64, ramps / starts.len() as f64)
 }
 
 #[test]
@@ -211,13 +219,17 @@ fn acceptance_4_the_three_example_jobs_walk_within_ten_percent_of_the_spec() {
         ),
     ];
     for (name, tools, spec) in examples {
-        let walked = average_walk(&tools);
-        assert!((walked - spec).abs() <= spec * TOLERANCE, "{name}: {walked:.1} s, spec {spec} s");
+        let (walked, ramps) = average_walk(&tools);
+        let ramped = spec + ramps;
+        assert!(
+            (walked - ramped).abs() <= ramped * TOLERANCE,
+            "{name}: {walked:.1} s, spec {spec} s at length / speed, {ramped:.1} s with its ramps"
+        );
     }
 }
 
 #[test]
-fn walking_takes_length_over_speed_and_teleporting_takes_one_second_per_change() {
+fn walking_takes_its_stride_time_and_teleporting_takes_one_second_per_change() {
     let start = point(house().copies_of("orb_cabinet").next().unwrap().stand);
     let kinds = ["orb_cabinet", "hacker_station", "typewriter"];
     let at = |mode, speed| {
@@ -232,10 +244,26 @@ fn walking_takes_length_over_speed_and_teleporting_takes_one_second_per_change()
             },
         )
     };
+    let strides = |speed_mms| {
+        let (_, legs) = walk_legs(
+            &kinds,
+            start,
+            RULES,
+            Settings {
+                walk_mode: WalkMode::Walk,
+                speed_mms,
+                copies: RULES.copies,
+            },
+        );
+        legs.iter()
+            .map(|(path, turned)| stride_ms(length(path), speed_mms) + if *turned { RULES.turn_allow_ms as i64 } else { 0 })
+            .sum::<i64>()
+    };
     let normal = at(WalkMode::Walk, RULES.walk_speed_mms);
     let fast = at(WalkMode::Walk, RULES.walk_speed_max_mms);
+    assert_eq!((normal, fast), (strides(RULES.walk_speed_mms), strides(RULES.walk_speed_max_mms)));
     let ratio = normal as f64 / fast as f64;
-    let expected = RULES.walk_speed_max_mms as f64 / RULES.walk_speed_mms as f64;
+    let expected = strides(RULES.walk_speed_mms) as f64 / strides(RULES.walk_speed_max_mms) as f64;
     assert!((ratio - expected).abs() < 0.01, "{ratio}");
     assert_eq!(at(WalkMode::Teleport, RULES.walk_speed_mms), 2 * RULES.teleport_ms as i64);
 }

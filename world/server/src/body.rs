@@ -1810,12 +1810,18 @@ impl App {
 
 #[cfg(test)]
 pub fn walk_ms(kinds: &[&'static str], start: Point, rules: Rules, settings: Settings) -> i64 {
+    walk_legs(kinds, start, rules, settings).0
+}
+
+#[cfg(test)]
+pub fn walk_legs(kinds: &[&'static str], start: Point, rules: Rules, settings: Settings) -> (i64, Vec<(Vec<Point>, bool)>) {
     let mut st = Stage::new(rules, settings);
     let mut out = Out::default();
     if let Some(a) = st.actors.get_mut(AGENT) {
         a.at = start;
     }
     let mut now = 0;
+    let mut legs = Vec::new();
     for kind in kinds {
         let held = st.actors[AGENT].copy.filter(|c| st.copies[*c].kind == *kind);
         if held.is_some() {
@@ -1824,12 +1830,14 @@ pub fn walk_ms(kinds: &[&'static str], start: Point, rules: Rules, settings: Set
         st.release(AGENT, &mut out);
         let (c, path) = st.choose(AGENT, kind, now).expect("a free copy");
         st.own(AGENT, c, &mut out);
+        let turned = turns_around(st.actors[AGENT].heading(now), &path, rules.turn_allow_deg);
+        legs.push((path.clone(), turned));
         now = st.walk(AGENT, path, now, &mut out);
         if let Some(a) = st.actors.get_mut(AGENT) {
             a.walk = None;
         }
     }
-    now
+    (now, legs)
 }
 
 #[cfg(test)]
