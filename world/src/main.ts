@@ -15,6 +15,9 @@ import { FOLLOW_HEIGHT, FOLLOW_EASE, FOLLOW_WIDTH, attachControls, blendToHouse,
 import { DETAIL, buildBatches, setGlow } from "./scene/instancer";
 import { Daylight, lightOf } from "./scene/daylight";
 import { buildPools, lampSpots } from "./scene/pools";
+import { mixMoved } from "./scene/seasonal";
+import { planetLook } from "./scene/space";
+import type { SeasonMix } from "./protocol";
 import { RESTING, calendarIn, calendarParam } from "./live/calendar";
 import { POOLS } from "./scene/theme";
 import { eyesOf, faceSeen, faceShown } from "./scene/face";
@@ -98,12 +101,19 @@ const pools = buildPools([...lampSpots(itemPieces, items.prototype), ...building
 stage.scene.add(pools.mesh);
 const daylight = new Daylight(calendarParam(window.location.search) ?? RESTING);
 let calendarSeen = false;
+let seasonSeen: SeasonMix | null = null;
+const planet = planetLook(RESTING.mix, 0);
 function sky(dt: number): boolean {
   if (!daylight.step(dt)) return false;
   const l = lightOf(daylight.input);
   stage.setLight(l);
   setGlow(l.glow, { material: building.fill, scale: l.wallFill });
   pools.set(l.pools);
+  building.space.setSky(planetLook(daylight.input.mix, daylight.input.turn, planet));
+  if (mixMoved(seasonSeen, daylight.input.mix)) {
+    items.setSeason(daylight.input.mix);
+    seasonSeen = { ...daylight.input.mix };
+  }
   probeOf(window).sky = { ...daylight.input, pools: l.pools, glow: l.glow };
   return true;
 }
