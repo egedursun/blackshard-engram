@@ -12,7 +12,7 @@ export type Tailor = {
   materials: THREE.MeshStandardMaterial[];
 };
 
-type Cloth = { main: THREE.Material; light: THREE.Material; deep: THREE.Material; pop: THREE.Material };
+type Cloth = { main: THREE.Material; light: THREE.Material; deep: THREE.Material; pop: THREE.Material; stripe: THREE.Material };
 
 const SIDES = ["L", "R"] as const;
 
@@ -63,7 +63,9 @@ function clothOf(t: Tailor, g: Garment, rough: number): Cloth {
   const deep = t.mat(g.deep, rough);
   t.materials.push(main, light, deep);
   const bright = new THREE.Color(g.color).getHSL({ h: 0, s: 0, l: 0 }).l > CUT.contrast;
-  return { main, light, deep, pop: bright ? deep : light };
+  const white = t.mat(`#${new THREE.Color(g.color).lerp(new THREE.Color(1, 1, 1), CUT.white / 1000).getHexString()}`, rough);
+  t.materials.push(white);
+  return { main, light, deep, pop: bright ? deep : light, stripe: bright ? deep : white };
 }
 
 function skinOf(t: Tailor): { skin: THREE.Material; shade: THREE.Material } {
@@ -156,11 +158,20 @@ function collar(t: Tailor, cut: TopCut, c: Cloth, under: boolean): void {
     if (!under) N.m.removeFromParent();
     const rimW = N.w + K.roll;
     const rimD = N.d + K.roll;
-    put(chest, rimW, N.h + K.rim, rimD, c.main, N.x, N.y + K.rim / 2, N.z - (under ? K.roll / 4 : 0), "body.collar", 0.014);
+    put(chest, rimW, N.h + K.rim, rimD, c.deep, N.x, N.y + K.rim / 2, N.z - (under ? K.roll / 4 : 0), "body.collar", 0.014);
     const hy = top + K.h / 2 - K.sink;
     const hz = back + K.gap + K.d / 2;
     put(chest, C.w * K.w, K.h, K.d, c.main, 0, hy, hz, "body.hood", 0.016);
     put(chest, C.w * K.w - K.rim * 2, K.inner, K.d - K.rim, c.deep, 0, hy + K.h / 2 - K.inner / 2 + 0.001, hz, "body.hood", 0.002, false);
+    const Wg = CUT.wing;
+    const neck = one(t.joints.neck, "body.neck");
+    const nw = neck ? neck.w / 2 : N.w / 2;
+    for (const sx of [-1, 1]) put(chest, Wg.w, Wg.h, C.d * Wg.d, c.main, sx * (nw + Wg.out + Wg.w / 2), top + Wg.h / 2 - Wg.sink, back + (C.d * Wg.d) / 2 + K.gap, "body.hood", 0.012);
+    const D = CUT.drape;
+    const dz = back - D.out + D.d / 2;
+    put(chest, C.w * D.w, D.h, D.d, c.main, 0, top - D.h / 2, dz, "body.hood", 0.012);
+    put(chest, C.w * D.tip.w, D.tip.h, D.d, c.main, 0, top - D.h - D.tip.h / 2 + 0.012, dz, "body.hood", 0.012);
+    put(chest, C.w * D.lining.w, D.lining.h, D.d, c.deep, 0, top - D.lining.h / 2, back - D.lining.out + D.d / 2, "body.hood", 0.008);
   } else if (cut.collar === "scoop" && !under) {
     const { shade, skin } = skinOf(t);
     N.m.material = shade;
@@ -170,6 +181,86 @@ function collar(t: Tailor, cut: TopCut, c: Cloth, under: boolean): void {
     put(chest, C.w - 0.01, K.top, C.d - 0.004, skin, 0, top + K.top / 2 - 0.001, C.z, "body.top.inner", 0.001, false);
     const T = CUT.strap;
     for (const sx of [-1, 1]) put(chest, T.w, T.h, C.d + 0.004, c.main, sx * (C.w / 2) * T.x, top + T.h / 2 - 0.002, C.z, "body.top.strap", 0.003);
+  }
+}
+
+function knit(t: Tailor, cut: TopCut, c: Cloth): void {
+  const chest = t.joints.chest;
+  const spine = t.joints.spine;
+  const C = one(chest, "body.chest");
+  const W = one(spine, "body.waist");
+  if (!C || !W) return;
+  const top = C.y + C.h / 2;
+  if (cut.collar === "crew" || cut.collar === "rib") {
+    const N = CUT.neckline;
+    for (const st of N[cut.collar]) put(chest, C.w * st.w, st.h, N.d, c.deep, 0, top - st.h / 2, face(C.z + C.d / 2, N.d, 0.001), "body.top.inner", 0.001, false);
+  }
+  if (cut.band !== "rib" || cut.collar !== "rib") return;
+  const K = CUT.cable;
+  const lowest = top - N0(cut) - K.gap;
+  for (const fx of K.x)
+    for (const side of [1, -1]) {
+      const x = fx * (C.w / 2 - K.w);
+      const cz = side > 0 ? face(C.z + C.d / 2, K.d, 0.001) : C.z - C.d / 2 + K.d / 2 - 0.001;
+      const wz = side > 0 ? face(W.z + W.d / 2, K.d, 0.001) : W.z - W.d / 2 + K.d / 2 - 0.001;
+      const y0 = C.y - C.h / 2;
+      put(chest, K.w, lowest - y0, K.d, c.deep, x, (lowest + y0) / 2, cz, "body.top.inner", 0.002, false);
+      put(spine, K.w, W.h, K.d, c.deep, x, W.y, wz, "body.top.inner", 0.002, false);
+    }
+}
+
+function N0(cut: TopCut): number {
+  const steps = cut.collar === "crew" || cut.collar === "rib" ? CUT.neckline[cut.collar] : [];
+  return Math.max(0, ...steps.map((s) => s.h));
+}
+
+function blazer(t: Tailor, top: TopCut, g: Garment, jacket: Garment): void {
+  const B = CUT.blazer;
+  const j = clothOf(t, jacket, 0.84);
+  const shirt = clothOf(t, g, top.rough);
+  const chest = t.joints.chest;
+  const spine = t.joints.spine;
+  const hips = t.joints.hips;
+  const C = one(chest, "body.chest");
+  const W = one(spine, "body.waist");
+  const strip = one(chest, "body.top.inner");
+  if (!C || !W || !strip) return;
+  const top_ = C.y + C.h / 2;
+  const front = C.z + C.d / 2;
+  const L = B.lapel;
+  for (const sx of [-1, 1]) {
+    const m = put(chest, L.w, L.h, L.d, j.light, sx * (strip.w / 2 + L.w / 2 - L.gap), top_ - L.drop - L.h / 2, face(front, L.d, 0.003), "body.collar.lapel", 0.003);
+    m.rotation.z = -sx * L.tilt;
+  }
+  const K = B.button;
+  for (const dy of K.ys) put(spine, K.s, K.s, K.d, j.pop, strip.w / 2 + K.x, W.y + dy, face(W.z + W.d / 2, K.d, 0.0025), "body.top.button", 0.003, false);
+  const hemBox = one(hips, "body.jacket.hem");
+  const band = one(hips, "body.jacket.band");
+  if (hemBox && band) {
+    const H = B.hem;
+    const topY = hemBox.y + hemBox.h / 2;
+    const low = band.y - band.h / 2 - H.low;
+    hemBox.m.geometry = softBox(hemBox.w, topY - low, hemBox.d, 0.012);
+    hemBox.m.position.y = (topY + low) / 2;
+    band.m.removeFromParent();
+    put(hips, band.w, H.band, band.d, j.deep, band.x, low + H.band / 2, band.z, "body.jacket.band", 0.006, false);
+    for (const strip2 of meshes(hips, "body.top.inner")) {
+      const b = boxOf(strip2);
+      const y1 = b.y + b.h / 2;
+      strip2.geometry = softBox(b.w, y1 - low - H.band, b.d, 0.001);
+      strip2.position.y = (y1 + low + H.band) / 2;
+    }
+  }
+  const C2 = B.cuff;
+  for (const side of SIDES) {
+    const fa = t.joints[`forearm.${side}`];
+    const cuff = one(fa, "body.cuff");
+    const fore = one(fa, "body.forearm");
+    if (!cuff || !fore) continue;
+    cuff.m.removeFromParent();
+    const low = cuff.y - cuff.h / 2 - C2.drop;
+    const peek = top.sleeve === "long";
+    put(fa, fore.w - (peek ? C2.narrow : -C2.narrow), C2.h, fore.d - (peek ? C2.narrow : -C2.narrow), peek ? (top.cuff === "rib" ? shirt.deep : shirt.main) : j.deep, cuff.x, low + C2.h / 2, fore.z, "body.cuff", 0.006);
   }
 }
 
@@ -209,7 +300,7 @@ function front(t: Tailor, cut: TopCut, c: Cloth, under: boolean): void {
     const S = CUT.string;
     for (const sx of [-1, 1]) {
       const z = face(cf, S.d, under ? 0.003 : 0.002);
-      put(chest, S.w, S.h, S.d, c.pop, sx * S.x, top - S.h / 2 - 0.004, z, "body.top.string", 0.002, false);
+      put(chest, S.w, S.h, S.d, c.stripe, sx * S.x, top - S.h / 2 - 0.004, z, "body.top.string", 0.002, false);
       put(chest, S.w + 0.003, S.tip, S.d + 0.003, c.deep, sx * S.x, top - S.h - 0.004, z, "body.top.string", 0.002, false);
     }
   }
@@ -238,6 +329,7 @@ function wearTop(t: Tailor, g: Garment): void {
   sleeves(t, cut, c);
   collar(t, cut, c, false);
   front(t, cut, c, false);
+  knit(t, cut, c);
 }
 
 function flushStrips(t: Tailor): void {
@@ -259,18 +351,19 @@ function flushStrips(t: Tailor): void {
   }
 }
 
-function layerUnder(t: Tailor, g: Garment): void {
+function layerUnder(t: Tailor, g: Garment, jacket: Garment): void {
   const cut = TOPS[g.piece];
   if (!cut) return;
   const c = clothOf(t, g, cut.rough);
   flushStrips(t);
   collar(t, cut, c, true);
   front(t, cut, c, true);
+  blazer(t, cut, g, jacket);
 }
 
 export function clothe(t: Tailor): void {
   const D = t.dress;
   if (D.one) return;
   if (D.top && !D.outer) wearTop(t, D.top);
-  else if (D.top && D.outer) layerUnder(t, D.top);
+  else if (D.top && D.outer) layerUnder(t, D.top, D.outer);
 }

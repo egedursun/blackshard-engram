@@ -408,6 +408,15 @@ fn take_off(look: &mut Look, what: &str) -> Result<(), Fault> {
     Ok(())
 }
 
+fn fresh(look: &Look, roll: &mut dyn FnMut(usize) -> usize) -> String {
+    let worn: Vec<&str> = order(look).into_iter().filter_map(|(_, w)| w.colour.as_deref()).collect();
+    let free: Vec<&Swatch> = COLOURS.iter().filter(|c| !worn.contains(&c.id)).collect();
+    match free.is_empty() {
+        true => COLOURS[roll(COLOURS.len())].id.to_string(),
+        false => free[roll(free.len())].id.to_string(),
+    }
+}
+
 pub fn wear(look: &Look, w: &Wear, roll: &mut dyn FnMut(usize) -> usize) -> Result<Look, Fault> {
     let mut out = match &w.shortcut {
         Some(s) => {
@@ -429,7 +438,7 @@ pub fn wear(look: &Look, w: &Wear, roll: &mut dyn FnMut(usize) -> usize) -> Resu
         let colour = match (p.coloured, &a.colour) {
             (false, _) => None,
             (true, Some(c)) => Some(c.clone()),
-            (true, None) => Some(kept.unwrap_or_else(|| COLOURS[roll(COLOURS.len())].id.to_string())),
+            (true, None) => Some(kept.unwrap_or_else(|| fresh(&out, roll))),
         };
         let worn = Worn {
             piece: p.id.to_string(),
@@ -1140,8 +1149,8 @@ mod tests {
         .unwrap();
         assert_eq!(
             hoodie.top.as_ref().and_then(|w| w.colour.as_deref()),
-            Some("red"),
-            "a new place takes the World's colour"
+            Some("yellow"),
+            "a new place takes a World colour that nothing else worn has"
         );
         let sweater = wear(
             &hoodie,
@@ -1154,7 +1163,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             sweater.top.as_ref().and_then(|w| w.colour.as_deref()),
-            Some("red"),
+            Some("yellow"),
             "it keeps the replaced piece's colour"
         );
         let casual = wear(
@@ -1167,6 +1176,26 @@ mod tests {
             &mut |_| 0,
         );
         assert_eq!(casual, Err(Fault::NotModelled), "jeans are not drawn yet");
+    }
+
+    #[test]
+    fn a_jacket_the_world_colours_never_takes_the_colour_of_the_trousers_or_the_top() {
+        let mut shirt = legacy(Physique::Male);
+        shirt.outer = None;
+        shirt.top = Some(worn("shirt", Some("white")));
+        for n in 0..12 {
+            let dressed = wear(
+                &shirt,
+                &Wear {
+                    pieces: vec![asked(JACKET, None)],
+                    ..Wear::default()
+                },
+                &mut |len| n % len,
+            )
+            .unwrap();
+            let jacket = dressed.outer.unwrap().colour.unwrap();
+            assert!(jacket != "navy" && jacket != "white", "{jacket}");
+        }
     }
 
     #[test]

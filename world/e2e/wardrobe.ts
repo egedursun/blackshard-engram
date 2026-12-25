@@ -28,6 +28,17 @@ export const SHEET = {
     { name: "walk", move: null, pick: "walk" },
   ] as { name: string; move: string | null; pick: Pick }[],
   stride: 0.25,
+  house: 3.0,
+  lineup: [
+    { name: "front", yaw: 0, frame: "torso" },
+    { name: "45°", yaw: 45, frame: "torso" },
+    { name: "side", yaw: 90, frame: "torso" },
+    { name: "back", yaw: 180, frame: "torso" },
+    { name: "body 45°", yaw: 45, frame: "body" },
+    { name: "body back", yaw: 200, frame: "body" },
+    { name: "house 45°", yaw: 45, frame: "house" },
+    { name: "house 225°", yaw: 225, frame: "house" },
+  ],
   fps: 30,
   gutter: 96,
   title: 34,
@@ -72,8 +83,58 @@ function poseOf(p: { move: string | null; pick: Pick }, body: "male" | "female")
   return sample(p.move, p.pick, body);
 }
 
+function lineup(q: URLSearchParams, rows: { title: string; body: "male" | "female"; look: Partial<Look> }[]): void {
+  const cell = Number(q.get("cell") ?? SHEET.cell);
+  const cellCanvas = document.getElementById("cell") as HTMLCanvasElement;
+  cellCanvas.style.width = `${cell}px`;
+  cellCanvas.style.height = `${cell}px`;
+  const stage = buildStage(cellCanvas, "high");
+  stage.renderer.setPixelRatio(1);
+  stage.resize();
+  const gutter = 190;
+  const sheet = document.getElementById("sheet") as HTMLCanvasElement;
+  sheet.width = gutter + SHEET.lineup.length * cell;
+  sheet.height = SHEET.title + SHEET.label + rows.length * cell;
+  const g = sheet.getContext("2d") as CanvasRenderingContext2D;
+  g.fillStyle = RENDER.backdrop[1];
+  g.fillRect(0, 0, sheet.width, sheet.height);
+  g.fillStyle = "#e6e8f0";
+  g.font = "bold 18px system-ui, sans-serif";
+  g.fillText(q.get("title") ?? "lineup", 10, 24);
+  g.font = "13px system-ui, sans-serif";
+  SHEET.lineup.forEach((v, i) => g.fillText(v.name, gutter + i * cell + 8, SHEET.title + 13));
+  const at = new THREE.Vector3();
+  const span = new THREE.Box3();
+  rows.forEach((row, r) => {
+    const dressed = { ...SERVED[row.body], ...row.look } as Look;
+    const rig = buildRig({ body: row.body, outfit: outfitOf(dressed, row.body) });
+    stage.scene.add(rig.root);
+    g.fillStyle = "#e6e8f0";
+    g.fillText(row.title, 10, SHEET.title + SHEET.label + r * cell + cell / 2);
+    SHEET.lineup.forEach((v, c) => {
+      rig.root.rotation.set(0, Math.PI / 4 + v.yaw * DEG, 0);
+      applyPose(rig, idlePose(0));
+      rig.root.updateMatrixWorld(true);
+      if (v.frame === "torso") {
+        at.set(0, SHEET.lift, 0).applyMatrix4(rig.joints.chest.matrixWorld);
+        stage.frame(at, SHEET.torso, ISO_DIRECTION, 5);
+      } else {
+        span.setFromObject(rig.root).getCenter(at);
+        stage.frame(at, v.frame === "house" ? SHEET.house : SHEET.body, ISO_DIRECTION, 6);
+      }
+      stage.renderer.render(stage.scene, stage.camera);
+      g.fillStyle = r % 2 ? "#1b1f33" : "#20253b";
+      g.fillRect(gutter + c * cell, SHEET.title + SHEET.label + r * cell, cell, cell);
+      g.drawImage(stage.renderer.domElement, gutter + c * cell, SHEET.title + SHEET.label + r * cell, cell, cell);
+    });
+    stage.scene.remove(rig.root);
+  });
+  document.title = "ready";
+}
+
 function main(): void {
   const q = new URLSearchParams(location.search);
+  if (q.get("lineup")) return lineup(q, JSON.parse(q.get("lineup")!));
   const body = bodyFor(q.get("body") ?? "female");
   const dressed = { ...SERVED[body], ...(q.get("look") ? (JSON.parse(q.get("look")!) as Partial<Look>) : {}) } as Look;
   const outfit = outfitOf(dressed, body);
