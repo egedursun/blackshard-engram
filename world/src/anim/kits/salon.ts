@@ -5,6 +5,7 @@ import { music, musicFx, plants, plantsFx, puzzle, puzzleFx, stargaze, stargazeF
 import { eat, eatBuild, eatFx, read, readFx } from "./salon/multistop";
 import { fruit, handheld, islandFx, lounge, spin, spinFx } from "./salon/seating";
 import { synthDispenseFx } from "./salon/synth";
+import { pantryFx, snackMoves } from "./salon/snacks";
 import { tv, tvFx } from "./salon/tv";
 import type { FxState, Kit, Live } from "./types";
 
@@ -31,8 +32,9 @@ function coffeeAll(live: Live) {
 export const KITS: Kit[] = [
   { kind: "synthesizer_food", moves: [eat, drink, ...DRINK_MOVES], fx: synthAll, build: eatBuild },
   { kind: "coffee_machine", moves: [coffee, ...BREW_MOVES], fx: coffeeAll },
-  { kind: "fridge", moves: [snack], fx: fridgeFx },
-  { kind: "kitchen_island", moves: [fruit], fx: islandFx },
+  { kind: "fridge", moves: [snack, ...snackMoves("fridge")], fx: fridgeFx },
+  { kind: "kitchen_island", moves: [fruit, ...snackMoves("kitchen_island")], fx: islandFx },
+  { kind: "pantry", moves: snackMoves("pantry"), fx: pantryFx },
   { kind: "sofa", moves: [lounge] },
   { kind: "swivel_chair", moves: [spin], fx: spinFx },
   { kind: "coffee_table", moves: [puzzle], fx: puzzleFx },
