@@ -433,7 +433,7 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: SCHEMA_BOOKS,
     },
     Migration {
-        version: 19,
+        version: 21,
         sql: SCHEMA_CHORES,
     },
 ];
