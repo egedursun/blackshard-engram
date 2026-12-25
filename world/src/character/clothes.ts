@@ -480,10 +480,11 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box): void
   middle.position.copy(drape.position);
   hipsJ.add(middle);
   if (gap > 0.002) {
-    const d = T.d;
+    const d = front - back;
     const fl = lowLen - K.notch;
-    fill.push(put(middle, 2 * gap + 0.004, fl, d, c.main, 0, -split - fl / 2, front - d / 2, "body.skirt", 0.004));
-    fill.push(put(middle, 2 * gap + 0.006, K.band, d + 0.002, c.deep, 0, -split - fl + K.band / 2, front + 0.001 - (d + 0.002) / 2, "body.skirt", 0.002, false));
+    const y0 = T.y + T.h / 2 - split;
+    fill.push(put(middle, 2 * gap + 0.004, fl, d, c.main, 0, y0 - fl / 2, front - d / 2, "body.skirt", 0.004));
+    fill.push(put(middle, 2 * gap + 0.006, K.band, d + 0.002, c.deep, 0, y0 - fl + K.band / 2, front + 0.001 - (d + 0.002) / 2, "body.skirt", 0.002, false));
   }
   const knee = (j: THREE.Object3D) => new THREE.Vector3(0, -(T.y - T.h / 2) * -1, 0).applyEuler(j.rotation).add(j.position);
   const W = K.waist;
@@ -553,17 +554,18 @@ function wearBottom(t: Tailor, g: Garment): void {
       continue;
     }
     if (cut.leg === "tight") {
-      shrunk(T, CUT.tight, c.main);
-      if (K) shrunk(K, CUT.tight, c.main);
-      shrunk(S, CUT.tight, c.main);
+      const G = CUT.tight;
+      shrunk(T, G.thigh, c.main);
+      if (K) shrunk(K, G.knee, c.main);
+      shrunk(S, G.shin, c.main);
       if (cut.ankle) {
         const { skin } = skinOf(t);
         const sTop = S.y + S.h / 2;
         const len = S.h - CUT.ankle;
-        S.m.geometry = softBox(S.w - CUT.tight, len, S.d - CUT.tight, Math.min(bevelOf(S), (S.w - CUT.tight) / 2 - 1e-3));
+        S.m.geometry = softBox(S.w - G.shin, len, S.d - G.shin, Math.min(bevelOf(S), (S.w - G.shin) / 2 - 1e-3));
         S.m.position.y = sTop - len / 2;
         const a = CUT.ankle + 0.01;
-        put(sh, S.w - CUT.bare - CUT.tight, a, S.d - CUT.bare - CUT.tight, skin, S.x, sTop - S.h + a / 2, S.z, "body.shin", 0.01);
+        put(sh, S.w - CUT.bare - G.shin, a, S.d - CUT.bare - G.shin, skin, S.x, sTop - S.h + a / 2, S.z, "body.shin", 0.01);
       }
       continue;
     }

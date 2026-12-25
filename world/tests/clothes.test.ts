@@ -154,10 +154,28 @@ describe("bottoms", () => {
     }
   });
 
+  it("ends the skirt below the knee on every body, all the way round", () => {
+    for (const body of BODIES) {
+      const r = legs("skirt", body);
+      r.root.updateMatrixWorld(true);
+      const knee = new THREE.Box3().setFromObject(named(r.root, "body.knee", "shin.L")[0]);
+      const hem = new THREE.Box3();
+      for (const m of named(r.root, "body.skirt").filter((p) => p.parent?.name.startsWith("thigh"))) hem.expandByObject(m);
+      expect(hem.min.y, body).toBeLessThan(knee.min.y - 0.01);
+      const middle = new THREE.Box3();
+      for (const m of named(r.root, "body.skirt").filter((p) => p.parent?.name === "body.skirt" && p.position.x === 0 && p.position.y < -0.3)) middle.expandByObject(m);
+      expect(middle.min.y - hem.min.y, body).toBeLessThan(0.02);
+      expect(middle.min.z - hem.min.z, body).toBeLessThan(0.001);
+    }
+  });
+
   it("makes the leggings clearly slimmer than trousers", () => {
     for (const body of BODIES) {
-      const w = (piece: string) => size(named(legs(piece, body).root, "body.shin", "shin.L")[0]).x;
-      expect(w("trousers") - w("leggings")).toBeGreaterThan(0.025);
+      for (const [part, bone] of [["body.thigh", "thigh.L"], ["body.knee", "shin.L"], ["body.shin", "shin.L"]]) {
+        const w = (piece: string) => size(named(legs(piece, body).root, part, bone)[0]);
+        expect(w("trousers").x - w("leggings").x, `${body} ${part}`).toBeGreaterThan(0.045);
+        expect(w("trousers").z - w("leggings").z, `${body} ${part}`).toBeGreaterThan(0.045);
+      }
     }
   });
 
