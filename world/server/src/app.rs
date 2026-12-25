@@ -29,6 +29,7 @@ struct Facts {
 }
 
 struct Parts {
+    calendar: crate::protocol::CalendarView,
     facts: Facts,
     connection: ConnectionView,
     jobs: Vec<store::JobRow>,
@@ -720,6 +721,7 @@ impl App {
         let connection_id = facts.row.as_ref().map(|w| w.connection_id).unwrap_or_default();
         let jobs = store::running_jobs(&self.db(), world_id).unwrap_or_default();
         Parts {
+            calendar: self.calendar_of(world_id),
             connection: self.connection_view(connection_id),
             chat: self.chat_state(world_id),
             facts,
@@ -730,7 +732,13 @@ impl App {
     fn snapshot(&self, world_id: i64, parts: Parts, live: Option<&Live>, body: crate::body::View, life: crate::body::LifeView) -> ServerEvent {
         let (actors, items, approvals, docks) = body;
         let (needs, activity) = life;
-        let Parts { facts, connection, jobs, chat } = parts;
+        let Parts {
+            calendar,
+            facts,
+            connection,
+            jobs,
+            chat,
+        } = parts;
         ServerEvent::Snapshot(Box::new(Snapshot {
             world: self.world_view(world_id, facts, live),
             connection,
@@ -756,6 +764,7 @@ impl App {
             },
             needs,
             activity: activity.map(Box::new),
+            calendar,
         }))
     }
 
@@ -907,6 +916,11 @@ impl App {
 
     pub fn screened_worlds(&self) -> Vec<i64> {
         lock(&self.live).keys().copied().collect()
+    }
+
+    pub fn watched_worlds(&self) -> Vec<i64> {
+        let live = lock(&self.live);
+        live.iter().filter(|(_, l)| !l.screens.is_empty()).map(|(w, _)| *w).collect()
     }
 
     pub fn screens(&self, world_id: i64) -> (usize, usize) {

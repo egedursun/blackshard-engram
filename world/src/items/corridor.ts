@@ -235,7 +235,7 @@ function buildGardenBench(s: Size): THREE.Group {
   for (let i = 0; i < 3; i++) block(g, s.w - 0.06, 0.07, 0.03, wood, [0, BENCH_SEAT + 0.05 + i * 0.1, backZ + 0.035], { r: 0.01, name: "bench.backslat" });
   const ph = 0.42;
   block(g, s.w, ph, box, shell, [0, 0, -s.d / 2 + box / 2], { r: 0.06, name: "bench.planter" });
-  block(g, s.w - 0.08, 0.02, box - 0.08, M.leafDeep(), [0, ph - 0.01, -s.d / 2 + box / 2], { r: 0.04, name: "bench.moss" });
+  block(g, s.w - 0.08, 0.02, box - 0.08, M.leafDeep(), [0, ph - 0.01, -s.d / 2 + box / 2], { r: 0.04, name: "bench.moss" }).userData.season = "ground";
   const cz = -s.d / 2 + box / 2;
   bush(g, -s.w / 4, cz, ph, Math.min(box / 2 - 0.05, 0.15), 2);
   bush(g, s.w / 4, cz, ph, Math.min(box / 2 - 0.05, 0.13), 5, true);
@@ -246,7 +246,7 @@ function buildGardenBench(s: Size): THREE.Group {
 function buildBahce(s: Size): THREE.Group {
   const g = seat();
   block(g, s.w, BED_HEIGHT, s.d, M.shell(), [0, 0, 0], { name: "garden.bed" });
-  block(g, s.w - 0.1, 0.03, s.d - 0.1, M.leafDeep(), [0, BED_HEIGHT - 0.012, 0], { name: "garden.moss" });
+  block(g, s.w - 0.1, 0.03, s.d - 0.1, M.leafDeep(), [0, BED_HEIGHT - 0.012, 0], { name: "garden.moss" }).userData.season = "ground";
   put(g, G.box(s.w - 0.02, 0.008, 0.008), P.cyan(), [0, 0.08, s.d / 2 + 0.001], { name: "glow.bed" });
   const y = BED_HEIGHT + 0.015;
   const span = s.d / 2 - 0.55;
@@ -454,10 +454,10 @@ function buildConsole(s: Size): THREE.Group {
     const len = 0.22 + (i % 2) * 0.06;
     const tip: [number, number, number] = [vx + Math.cos(a) * Math.sin(lean) * len, CONSOLE_TOP + 0.22 + Math.cos(lean) * len, Math.sin(a) * Math.sin(lean) * len];
     put(g, G.cyl(0.004, 0.004, len, 6), stem, [vx + Math.cos(a) * Math.sin(lean) * len * 0.5, CONSOLE_TOP + 0.22 + Math.cos(lean) * len * 0.5, Math.sin(a) * Math.sin(lean) * len * 0.5], { rot: [Math.sin(a) * lean, 0, -Math.cos(a) * lean], name: "console.stem" });
-    put(g, G.bev(0.044, 0.03, 0.044, 0.006), blooms[i](), tip, { rot: [0, a, 0], name: "console.bloom" });
+    put(g, G.bev(0.044, 0.03, 0.044, 0.006), blooms[i](), tip, { rot: [0, a, 0], name: "console.bloom" }).userData.season = "bloom";
   }
-  put(g, G.bev(0.1, 0.03, 0.1, 0.008), M.leaf(), [vx, CONSOLE_TOP + 0.25, 0], { rot: [0, Math.PI / 4, 0], name: "console.leaves" });
-  put(g, G.bev(0.07, 0.03, 0.07, 0.006), M.leafDeep(), [vx + 0.01, CONSOLE_TOP + 0.272, -0.01], { rot: [0, 0.3, 0], name: "console.leaves" });
+  put(g, G.bev(0.1, 0.03, 0.1, 0.008), M.leaf(), [vx, CONSOLE_TOP + 0.25, 0], { rot: [0, Math.PI / 4, 0], name: "console.leaves" }).userData.season = "leaf";
+  put(g, G.bev(0.07, 0.03, 0.07, 0.006), M.leafDeep(), [vx + 0.01, CONSOLE_TOP + 0.272, -0.01], { rot: [0, 0.3, 0], name: "console.leaves" }).userData.season = "leaf";
   const lx = s.w / 2 - 0.3;
   put(g, G.bev(0.14, 0.02, 0.14, 0.006), M.shell(), [lx, CONSOLE_TOP + 0.01, 0], { name: "lamp.base" });
   put(g, G.bev(0.014, 0.3, 0.014, 0.003), M.chrome(), [lx, CONSOLE_TOP + 0.17, 0], { name: "lamp.stem" });

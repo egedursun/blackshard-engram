@@ -1,3 +1,5 @@
+pub mod calendar;
+pub mod tv;
 pub mod wardrobe;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -471,6 +473,8 @@ pub const BEAT_WEIGHTS: [(&str, u32); 9] = [
     ("sit_brief.window_seat", 1),
 ];
 pub const CAMERA_HEADING: f64 = std::f64::consts::FRAC_PI_4;
+pub const WINDOW_IN_MM: [u64; 3] = [900, 1_200, 1_500];
+pub const GLAZING: [&str; 1] = ["glass_wall"];
 pub const BEAT_REST_MS: [(&str, u64); 9] = [
     ("stay", 40_000),
     ("wander", 20_000),
@@ -767,6 +771,7 @@ const _: () = {
     assert!(RULES.idle_static_max_ms < RULES.leisure_gap_min_ms && RULES.wander_min_mm < RULES.wander_near_mm);
     assert!(RULES.beat_slot_ms > 0 && RULES.beat_slot_ms <= RULES.beat_gap_min_ms && RULES.idle_static_max_ms < RULES.idle_spot_max_ms);
     assert!(RULES.window_near_mm > 0 && RULES.window_near_mm < RULES.wander_near_mm);
+    assert!(WINDOW_IN_MM[0] < WINDOW_IN_MM[1] && WINDOW_IN_MM[1] < WINDOW_IN_MM[2] && WINDOW_IN_MM[2] + RULES.actor_radius_mm < RULES.window_near_mm);
     assert!(RULES.spot_rest_ms < RULES.visit_rest_ms && RULES.face_spread_deg < 90 && RULES.face_step_mm >= 350);
     assert!(RULES.face_clear_mm > 0 && RULES.face_wait_ms < RULES.beat_gap_min_ms);
     assert!(RULES.leisure_same_room_permille < RULES.leisure_recent_room_permille && RULES.leisure_recent_room_permille < 1000);
@@ -810,3 +815,11 @@ pub fn stride_ms(metres: f64, speed_mms: u64) -> i64 {
     };
     ((seconds * 1000.0 - 1e-6).ceil() as i64).max(WALK_MIN_MS as i64)
 }
+
+pub const ALCOHOL_KINDS: [&str; 1] = ["wine"];
+pub const DRUNK_STEP_MS: u64 = 15 * 60 * 1000;
+pub const DRUNK_TOP: u64 = 3;
+pub const DRUNK_SLOW_STEP_PERMILLE: u64 = 50;
+pub const DRUNK_RECALL_MS: u64 = 24 * 60 * 60 * 1000;
+
+const _: () = assert!(DRUNK_TOP * DRUNK_SLOW_STEP_PERMILLE < 1000 && DRUNK_TOP * DRUNK_STEP_MS < DRUNK_RECALL_MS);
