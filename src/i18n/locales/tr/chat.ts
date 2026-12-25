@@ -898,6 +898,8 @@ export const chat = {
       faceHint: (on: boolean, name: string) => (on ? `Açık: ${name} konuşan yüzü açtıysa cevaplar onun yüzüyle konuşan bir video olarak da gelir. Klip trafiğini sen ödersin.` : `Kapalı: video gelmez. Açarsan, ${name} konuşan yüzü açtıysa cevaplar onun yüzüyle konuşan bir video olarak da gelir.`),
     },
     originDropped: (name: string) => `${name} adlı kişiye ulaşılamadı · iade edildi`,
+    replyNotice: { replied: "cevap verdi", inRoom: "odada cevap verdi", open: "Konuşmayı aç" },
+    cloneThreads: { title: "Klonunun bu kişiyle konuşmaları", room: "Oda", contact: "Konuşma", open: "Aç" },
     contact: { title: "Collective'de konuşma", with: (name: string) => `${name} ile konuşma`, spent: (price: string) => `${price} harcandı`, open: "Konuşmayı aç", agent: "Ajanın", files: (n: number) => `${n} dosya eklendi` },
     noneChosen: "Henüz Specter seçmedin",
     empty: {
@@ -1443,7 +1445,7 @@ export const chat = {
           engram_search: { title: "Collective'de kişi arama", note: "Ajanın yazdığı kriterlerle arar; sonuçlarda ad, prestij, eşleşen alanlar ve Specter kartlarından alıntılar olur, kişilerin kayıtları hiç görünmez." },
           engram_inspect: { title: "Specter inceleme", note: `En fazla ${R.maxInspect} kişinin erişebildiğin Specter'larını açıklamaları, kart bölümleri, cevap başına fiyatları, modelleri ve çevrimiçi durumlarıyla getirir.` },
           engram_card: { title: "Specter kartını okuma", note: "İncelenen bir Specter'ın kartını bölüm bölüm okur; uzun bölümler sayfa sayfa gelir." },
-          engram_contact: { title: "Specter'a yazma", note: "Seçilen Specter'lara mesaj gönderir; cevap sonra bu sohbete gelir. Ücretli bir Specter'a yazmadan önce, izin kuralını açmadıysan sana sorar." },
+          engram_contact: { title: "Specter'a yazma", note: "Seçilen Specter'lara mesaj gönderir; cevap o kişiyle olan konuşmaya gelir, bu sohbette yalnızca bir bildirim görünür. Ücretli bir Specter'a yazmadan önce, izin kuralını açmadıysan sana sorar." },
           engram_save: { title: "Kişiyi kaydetme", note: "Collective'deki birini kişilerine ekler; ek bir erişim kazandırmaz." },
           engram_list: { title: "Kişileri listeleme", note: "Kaydettiğin ya da konuştuğun kişileri, şu an ulaşılıp ulaşılamadıklarıyla gösterir." },
           engram_delete: { title: "Kişiyi kayıttan çıkarma", note: "Kişiyi kayıtlılardan çıkarır; konuşmalar kalır." },

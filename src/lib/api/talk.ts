@@ -94,6 +94,11 @@ export interface TalkActivity {
   tokens: number;
 }
 
+export interface CloneThreads {
+  contacts: AgentConversation[];
+  rooms: { sessionId: string; room: string; createdAt: number }[];
+}
+
 export interface AgentConversation {
   thread: TalkThread;
   person: TalkPerson | null;
@@ -283,6 +288,7 @@ export const talkApi = {
   collectiveStanding: () => call<Standing>("collective_standing"),
   collectiveCallersStanding: (peers: string[]) => call<CallerStanding[]>("collective_callers_standing", { peers }),
   collectiveAgentConversations: (sessionId: string) => call<AgentConversation[]>("collective_agent_conversations", { sessionId }),
+  collectiveCloneThreads: (peer: string) => call<CloneThreads>("collective_clone_threads", { peer }),
   collectiveRoomCreate: (people: RoomPersonInput[]) => call<RoomChange>("collective_room_create", { people }),
   collectiveRoom: (sessionId: string) => call<RoomView | null>("collective_room", { sessionId }),
   collectiveRoomsIn: (sessionId: string) => call<RoomView[]>("collective_rooms_in", { sessionId }),

@@ -900,6 +900,8 @@ export const chat: Messages["chat"] = {
     },
     pickFirst: "Choose a Specter first",
     originDropped: (name: string) => `Couldn't reach ${name} · refunded`,
+    replyNotice: { replied: "replied", inRoom: "replied in the room", open: "Open conversation" },
+    cloneThreads: { title: "Your clone's conversations with this person", room: "Room", contact: "Conversation", open: "Open" },
     contact: { title: "Conversation on Collective", with: (name: string) => `Talking with ${name}`, spent: (price: string) => `${price} spent`, open: "Open conversation", agent: "Your agent", files: (n: number) => `${n} ${n === 1 ? "file" : "files"} attached` },
     noneChosen: "No Specter chosen yet",
     empty: {
@@ -1445,7 +1447,7 @@ export const chat: Messages["chat"] = {
           engram_search: { title: "Search people on Collective", note: "Searches with the criteria the agent writes; results carry the name, prestige, matched fields and quotes from Specter cards, never anyone's records." },
           engram_inspect: { title: "Inspect Specters", note: `Brings up to ${R.maxInspect} people's Specters you may reach with their descriptions, card sections, price per reply, model and whether they are online.` },
           engram_card: { title: "Read a Specter's card", note: "Reads an inspected Specter's card section by section; long sections come page by page." },
-          engram_contact: { title: "Write to Specters", note: "Sends a message to the chosen Specters; the reply comes into this chat later. Before writing to a paid Specter it asks you, unless you turned the permission rule on." },
+          engram_contact: { title: "Write to Specters", note: "Sends a message to the chosen Specters; the reply goes into the conversation with that person and this chat only shows a notice. Before writing to a paid Specter it asks you, unless you turned the permission rule on." },
           engram_save: { title: "Save a person", note: "Adds someone from Collective to your people; it gives no extra access." },
           engram_list: { title: "List people", note: "Shows the people you saved or talked with and whether they can be reached now." },
           engram_delete: { title: "Remove a person", note: "Removes a person from your saved people; conversations stay." },
