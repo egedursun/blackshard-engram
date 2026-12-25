@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
 import { fade, fxMat } from "../../../fx/glow";
-import { LOUNGE_TABLE_H, PLANT_HOLDER, PLANT_WALL_H, PUZZLE_AT } from "../../../items/salon";
+import { LOUNGE_TABLE_H, PLANT_HOLDER, PLANT_WALL_H, PUZZLE_AT, TURNTABLE_SPIN } from "../../../items/salon";
 import { clonePose, dirToWorld, type Frame } from "../../frame";
 import { nudge } from "../../stance";
 import { add3, body, bump, CAMERA_HEADING, held, lerp3, spotOf, wave } from "../kit";
@@ -178,7 +178,7 @@ export function musicFx(live: Live) {
     ring.visible = pulse > 0.02;
     ring.scale.setScalar(0.05 + 0.6 * sm(st.t, 0.9, 1.5));
     fade(ring, pulse);
-    for (const r of record) r.rotation.y = on ? st.time * 3.5 : 0;
+    for (const r of record) r.rotation.y = on ? st.time * TURNTABLE_SPIN : 0;
     bars.forEach((b, i) => {
       const h = 0.006 + 0.03 * level * (0.5 + 0.5 * Math.sin(st.time * (5 + i * 1.3) + i));
       b.scale.y = h;

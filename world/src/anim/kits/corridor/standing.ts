@@ -25,7 +25,7 @@ export const SHOWCASE = { keep: (55 * Math.PI) / 180, enter: 0.7, loop: 6.6, exi
 export const WATER = { enter: 1.5, loop: 5.4, exit: 1.8, y: 1.3, right: 0.12, ahead: 0.5, edge: 0.34, face: 0.028, back: 0.006, tips: 0.055, lean: 0.2, droplets: 8, spray: 6, split: { depth: 0.5, width: 0.16 } };
 export const PLANET_MOVE = { keep: (65 * Math.PI) / 180, enter: 0.9, loop: 6.4, exit: 0.9, reach: 0.83, swipeY: 0.18, swipeX: 0.1, gap: 0.025, ringGap: 0.006, lean: 0.45, idleSpin: 0.25, pushSpin: 3.6, coastSpin: 2.4, table: 0.005 };
 export const CONSOLE_MOVE = { enter: 0.6, loop: 8.0, exit: 0.8, gap: 0.33, lampGap: 0.28, lean: 1.0, bloom: 0.06, lampSide: 0.2 };
-export const PLANTER_MOVE = { enter: 0.9, loop: 12.0, exit: 1.0, gap: 0.45, end: 0.4, span: 0.9, pourY: 0.95, pourAhead: 0.33, tilt: 0.75, lean: 0.5, drops: 12, leafLean: 1.15, leafY: 0.92 };
+export const PLANTER_MOVE = { enter: 0.9, loop: 12.0, exit: 1.0, gap: 0.45, end: 0.4, span: 0.9, pourY: 0.95, pourAhead: 0.33, tilt: 0.75, lean: 0.5, drops: 12, drift: 0.05, leafLean: 1.15, leafY: 0.92 };
 export const SCULPTURE_MOVE = { enter: 0.6, loop: 12.0, exit: 1.0, radius: 1.0, quarter: Math.PI / 2, arcPoints: 24 };
 
 function moveDef(id: string, item: string, spans: { enter: number; loop: number; exit: number }, frame: MoveDef["frame"], extra: Partial<MoveDef> = {}): MoveDef {
@@ -454,7 +454,7 @@ function planetFx(live: Live) {
   return (st: FxState) => {
     if (!axis) return;
     const angle = st.move === "planet" && st.phase === "loop" ? planetAngle(st.t, st.cycle) : st.move === "planet" && st.phase === "exit" ? planetAngle(0, st.cycle + 1) + PLANET_MOVE.idleSpin * st.t : st.time * PLANET_MOVE.idleSpin;
-    axis.rotation.set(0, angle, PLANET.tilt);
+    axis.rotation.set(0, PLANET.turn * angle, PLANET.tilt);
   };
 }
 
@@ -623,19 +623,27 @@ function planterFx(live: Live) {
     return m;
   });
   const spout = new THREE.Vector3();
+  const neck = new THREE.Vector3();
+  const flow = new THREE.Vector3();
   return (st: FxState) => {
     const can = st.actor?.held.find((h) => h.kind === "watering_can");
     const pour = st.move === "planter" && st.phase === "loop" ? bump(st.t, 1.7, 7.7, 5.2) : 0;
     live.root.updateMatrixWorld(true);
     if (st.actor && can) {
-      spout.set(...CAN.spout).applyMatrix4(heldMatrix(st.actor, can));
+      const m = heldMatrix(st.actor, can);
+      spout.set(...CAN.spout).applyMatrix4(m);
+      neck.set(CAN.spout[0], CAN.spout[1], 0).applyMatrix4(m);
       live.overlay.worldToLocal(spout);
+      live.overlay.worldToLocal(neck);
+      flow.set(spout.x - neck.x, 0, spout.z - neck.z);
+      if (flow.lengthSq() > 1e-9) flow.normalize();
     }
     for (const m of drops) {
       const i = m.userData.i as number;
       const ph = ((st.t * 2.2 + i / PLANTER_MOVE.drops) % 1 + 1) % 1;
       const fall = Math.max(0, spout.y - PLANTER_HEIGHT);
-      m.position.set(spout.x + 0.01 * Math.sin(i * 2.1), spout.y - ph * fall, spout.z + ph * 0.05);
+      const ahead = ph * PLANTER_MOVE.drift;
+      m.position.set(spout.x + flow.x * ahead + 0.01 * Math.sin(i * 2.1), spout.y - ph * fall, spout.z + flow.z * ahead);
       fade(m, pour > 0.5 && can ? 1 - ph * 0.6 : 0);
     }
   };

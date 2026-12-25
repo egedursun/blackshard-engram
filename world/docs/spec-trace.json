@@ -13701,7 +13701,7 @@
      "has": "\"room\": \"salon\","
     },
     {
-     "at": "src/items/salon.ts:139",
+     "at": "src/items/salon.ts:140",
      "has": "export const KITCHEN_FIXTURES"
     }
    ],
@@ -19831,7 +19831,7 @@
      "has": "\"id\": \"sculpture\""
     },
     {
-     "at": "src/anim/kits/corridor/standing.ts:761",
+     "at": "src/anim/kits/corridor/standing.ts:769",
      "has": "export const sculpture"
     }
    ],
@@ -20139,7 +20139,7 @@
      "has": "\"id\": \"exercise.pull_up\""
     },
     {
-     "at": "src/anim/kits/private/gym.ts:713",
+     "at": "src/anim/kits/private/gym.ts:721",
      "has": "moves:"
     }
    ],
@@ -20170,7 +20170,7 @@
      "has": "\"id\": \"exercise.weights\""
     },
     {
-     "at": "src/anim/kits/private/gym.ts:719",
+     "at": "src/anim/kits/private/gym.ts:727",
      "has": "id: \"exercise.weights\","
     }
    ],
@@ -20201,7 +20201,7 @@
      "has": "\"id\": \"exercise.jump_rope\""
     },
     {
-     "at": "src/anim/kits/private/gym.ts:713",
+     "at": "src/anim/kits/private/gym.ts:721",
      "has": "moves:"
     }
    ],
@@ -20232,7 +20232,7 @@
      "has": "\"id\": \"exercise.punch_bag\""
     },
     {
-     "at": "src/anim/kits/private/gym.ts:713",
+     "at": "src/anim/kits/private/gym.ts:721",
      "has": "moves:"
     }
    ],
@@ -20263,7 +20263,7 @@
      "has": "\"id\": \"exercise.treadmill\""
     },
     {
-     "at": "src/anim/kits/private/gym.ts:713",
+     "at": "src/anim/kits/private/gym.ts:721",
      "has": "moves:"
     }
    ],
