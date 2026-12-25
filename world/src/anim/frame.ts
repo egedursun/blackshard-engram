@@ -320,12 +320,12 @@ export function faceCamera(pose: Pose, heading: number, w: number): void {
   pose.joints.head = [head[0] + dp * (1 - NECK_SHARE), head[1] + dy * (1 - NECK_SHARE), head[2]];
 }
 
-export function solve(f: Frame): Solved {
+export function posture(f: Frame): Pose {
   const pose = clonePose(f.body);
   const hinge = capTorso(pose);
   for (const side of ["L", "R"] as const) if (!f.feet[side]) pose.joints[`thigh.${side}`][0] -= hinge;
   capNeck(pose);
-  let sk = fk(pose);
+  const sk = fk(pose);
   for (const side of ["L", "R"] as const) {
     const ft = f.feet[side];
     if (!ft) continue;
@@ -351,10 +351,15 @@ export function solve(f: Frame): Solved {
       }
     }
   }
+  return pose;
+}
+
+export function solve(f: Frame): Solved {
+  const pose = posture(f);
   const reach: Partial<Record<Side, number>> = {};
   const sides = (["L", "R"] as const).filter((s) => f.hands[s]);
   if (sides.length) {
-    sk = fk(pose);
+    const sk = fk(pose);
     for (const side of sides) {
       const h = f.hands[side]!;
       const rest = palmPoint(sk, side);

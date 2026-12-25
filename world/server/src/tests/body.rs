@@ -725,7 +725,7 @@ async fn world_writing_tools_are_denied_in_world_chats_with_the_world_way_and_ro
     started.notified().await;
     let (_, chat_job) = sc.fake.chats().last().cloned().unwrap();
     for (tool, word) in [
-        ("reach_out", "cevabını"),
+        ("reach_out", "Cevabın"),
         ("reach_out_list", "chat_history"),
         ("proactive_update", "wake_settings"),
     ] {

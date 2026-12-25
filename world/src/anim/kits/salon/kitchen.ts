@@ -4,9 +4,10 @@ import { fade, fxMat } from "../../../fx/glow";
 import { SALON_PROPS } from "../../../fx/props/salon";
 import { COUNTER_H } from "../../../items/salon";
 import { dirToWorld, toRoot, type Frame } from "../../frame";
+import { bodyRot, inHand, mixHold, toFace, type Aim, type Grip } from "../../face";
 import { add3, body, bump, held, lerp3, spotOf, wave } from "../kit";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot, Stopped } from "../types";
-import { bow, FADE, fadeIn, grip, inStep, mouth, own, pivot, show, showFace, sm, stepTrack, turned } from "./common";
+import { bow, FADE, fadeIn, grip, inStep, own, pivot, show, showFace, sm, stepTrack, turned } from "./common";
 
 export const SYNTH = {
   glass: { x: 0.23, z: 0.195 },
@@ -24,6 +25,11 @@ export const DRINK = {
   turn: [1.5, 2.35] as [number, number],
   chest: { up: 1.18, out: 0.3, side: -0.06 },
   palm: [0.04, 0, 0.065] as Vec3,
+  sip: [0.9, 2.3, 0.6] as [number, number, number],
+  face: 1,
+  hold: { tip: [0, SALON_PROPS.glass.h / 2, -SALON_PROPS.glass.rt], axis: [0, 1, 0], up: [0, 0, -1], grip: [-0.055, -0.01, 0] } as Grip,
+  near: { point: "mouth", axis: [0, 1, -0.15], up: [0, 0, -1], shift: [0, -0.035, 0.035] } as Aim,
+  lips: { point: "mouth", axis: [0, 0.7, -0.7], up: [0, 0, -1] } as Aim,
   back: { turn: [0, 0.55] as [number, number], put: [0.35, 1.0] as [number, number], off: [1.05, 1.5] as [number, number] },
 };
 
@@ -56,6 +62,12 @@ export const COFFEE = {
   } as Record<string, [number, number]>,
   back: { turn: [0, 0.55] as [number, number], put: [0.35, 1.25] as [number, number], off: [1.3, 1.8] as [number, number] },
   chest: { up: 1.2, out: 0.28, side: -0.05 },
+  sniff: [0.2, 1.6, 0.6] as [number, number, number],
+  sip: [1.7, 3.0, 0.5] as [number, number, number],
+  face: 1,
+  hold: { tip: [0, SALON_PROPS.cup.h - SALON_PROPS.cup.base, SALON_PROPS.cup.r], axis: [0, 1, 0], up: [1, 0, 0], grip: [0.076, 0.005, 0] } as Grip,
+  nose: { point: "mouth", axis: [0, 1, 0], up: [-1, 0, 0], shift: [0, -0.01, 0.03] } as Aim,
+  lips: { point: "mouth", axis: [0, 0.7, -0.7], up: [-1, 0, 0] } as Aim,
 };
 
 function synthGlass(s: Spot): Vec3 {
@@ -94,15 +106,14 @@ function drinkLoop(s: Spot, t: number): Frame {
   const D = DRINK;
   const f = turned(s, s.poseLook, s.poseLook, 1, t);
   const up = bump(t, 0.1, D.loop - 0.2, 1.4);
-  const sip = bump(t, 0.9, 2.3, 0.6);
+  const sip = bump(t, ...D.sip);
   showFace(f, up);
-  const m = mouth(f, 0.05);
-  const rest = chestHold(f, D.chest);
-  const p = lerp3(rest, add3(m, dirToWorld(f.heading, [-D.palm[0], 0, -0.01])), up);
-  f.hands.R = grip(p, { elbow: [-0.6, -1, 0.2], wrist: [0.1, 0, 0.3 + 0.2 * up] });
   f.body.joints.head[0] -= 0.12 * sip;
   f.body.joints.neck[0] -= 0.06 * sip;
-  f.held = [held("tall_glass", null, 1, { at: glassAt(f, p), rot: [-0.75 * sip, 0, 0] })];
+  const rest = inHand({ ...D.hold, grip: [-D.palm[0], -D.palm[1], -D.palm[2]] }, chestHold(f, D.chest), f.heading, [0, 0, 0]);
+  const h = up > 0 ? mixHold(mixHold(rest, toFace(f, D.hold, D.near, { face: D.face }), up), toFace(f, D.hold, D.lips, { face: D.face }), sip) : rest;
+  f.hands.R = grip(h.grip, { elbow: [-0.6, -1, 0.2], wrist: [0.1, 0, 0.3 + 0.2 * up] });
+  f.held = [held("tall_glass", null, 1, { at: h.at, rot: bodyRot(h, f.heading) })];
   return f;
 }
 
@@ -206,17 +217,15 @@ function coffeeEnter(s: Spot, t: number): Frame {
 function coffeeLoop(s: Spot, t: number): Frame {
   const C = COFFEE;
   const f = turned(s, s.poseLook, s.poseLook, 1, t);
-  const sniff = bump(t, 0.2, 1.6, 0.6);
-  const sip = bump(t, 1.7, 3.0, 0.5);
+  const sniff = bump(t, ...C.sniff);
+  const sip = bump(t, ...C.sip);
   const up = Math.max(sniff, sip);
   showFace(f, up);
-  const rest = chestHold(f, C.chest);
-  const o = cupOffset(s);
-  const m = add3(mouth(f, 0.07, 0.03 * sniff), dirToWorld(f.heading, [-o[0], -0.02 - o[1], -o[2]]));
-  const p = lerp3(rest, m, up);
-  f.hands.R = grip(p, { elbow: [-0.6, -1, 0.2], wrist: [0.1, 0, 0.3 * up] });
   f.body.joints.head[0] += 0.1 * sniff - 0.08 * sip;
-  f.held = [cupHeld(s, f, p, [-0.55 * sip, 0, 0])];
+  const rest = inHand(C.hold, chestHold(f, C.chest), f.heading, [0, s.place.yaw + C.handleYaw - s.look, 0]);
+  const h = sniff > 0 ? mixHold(rest, toFace(f, C.hold, C.nose, { face: C.face }), sniff) : sip > 0 ? mixHold(rest, toFace(f, C.hold, C.lips, { face: C.face }), sip) : rest;
+  f.hands.R = grip(h.grip, { elbow: [-0.6, -1, 0.2], wrist: [0.1, 0, 0.3 * up] });
+  f.held = [held("espresso", null, 1, { at: h.at, rot: bodyRot(h, f.heading) })];
   return f;
 }
 
@@ -252,7 +261,7 @@ export const drink: MoveDef = {
   loop: DRINK.loop,
   exit: DRINK.exit,
   facing: "pose",
-  face: 1,
+  face: DRINK.face,
   frame: drinkFrame,
   allow: [{ body: /^hand\.R$/, part: /^synth\.(glass|water|floor|divider|side)$/ }],
 };
@@ -266,7 +275,7 @@ export const coffee: MoveDef = {
   loop: COFFEE.loop,
   exit: COFFEE.exit,
   facing: "pose",
-  face: 1,
+  face: COFFEE.face,
   frame: coffeeFrame,
   allow: [
     { body: /^hand\.R$/, part: /^(coffee\.(cup|cuphandle|button|grate|tray|body|bezel)|screen\.coffee)$/ },

@@ -1,12 +1,18 @@
 import type { Vec3 } from "../../../character/pose";
 import { FRIDGE, fridgeFrame } from "../../../items/salon";
 import type { Frame } from "../../frame";
+import { bodyRot, inHand, mixHold, toFace, type Aim, type Grip } from "../../face";
+import { SALON_PROPS } from "../../../fx/props/salon";
 import { forwardOf } from "../../../layout";
 import { add3, body, bump, held, lerp3, spotOf, standing } from "../kit";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot } from "../types";
-import { bow, fadeIn, grip, mouth, own, pivot, posed, show, showFace, sm } from "./common";
+import { bow, fadeIn, grip, own, pivot, posed, show, showFace, sm } from "./common";
 
 export const SNACK = {
+  bite: [0.3, 1.6, 0.35] as [number, number, number],
+  face: 1,
+  hold: { tip: [-SALON_PROPS.snack.len / 2, 0, 0], axis: [-1, 0, 0], up: [0, 1, 0], grip: [0, -0.015, 0] } as Grip,
+  mouth: { point: "mouth", axis: [0.3, 0.1, -1], up: [0, 1, 0], shift: [0, 0, -0.005] } as Aim,
   enter: 4.6,
   loop: 3.0,
   exit: 0.9,
@@ -104,15 +110,14 @@ function enterFrame(s: Spot, t: number): Frame {
 
 function loopFrame(s: Spot, t: number): Frame {
   const f = posed(s, s.poseLook, t);
-  const bite = bump(t, 0.3, 1.6, 0.35);
+  const bite = bump(t, ...SNACK.bite);
   const chew = bump(t, 1.4, 2.8) * Math.sin(t * 14);
   showFace(f, bite);
-  const rest = chestHold(f);
-  const m = add3(mouth(f, 0.05), [0, -0.015, 0]);
-  const p = lerp3(rest, m, bite);
-  f.hands.R = grip(p, { w: 1, elbow: [-0.5, -1, 0.1], wrist: [0.2 * bite, 0, 0.3 * bite] });
   f.body.joints.head[0] += 0.03 * chew;
-  f.held = [held("snack_bar", null, 1, { at: add3(p, [0, 0.015, 0]), rot: [-0.9 * bite, 0, 0] })];
+  const rest = inHand(SNACK.hold, chestHold(f), f.heading, [0, 0, 0]);
+  const h = bite > 0 ? mixHold(rest, toFace(f, SNACK.hold, SNACK.mouth, { face: SNACK.face }), bite) : rest;
+  f.hands.R = grip(h.grip, { w: 1, elbow: [-0.5, -1, 0.1], wrist: [0.2 * bite, 0, 0.3 * bite] });
+  f.held = [held("snack_bar", null, 1, { at: h.at, rot: bodyRot(h, f.heading) })];
   return f;
 }
 
@@ -139,7 +144,7 @@ export const snack: MoveDef = {
   loop: SNACK.loop,
   exit: SNACK.exit,
   facing: "pose",
-  face: 1,
+  face: SNACK.face,
   allow: [
     { body: /^hand\.[LR]$/, part: /^fridge\.(handle|mount)$/ },
     { body: /^hand\.R$/, part: /^fridge\.(snack|floor)$/ },

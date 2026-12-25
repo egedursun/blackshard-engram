@@ -1606,7 +1606,7 @@
      "has": "export const STRINGS"
     },
     {
-     "at": "server/src/text.rs:551",
+     "at": "server/src/text.rs:549",
      "has": "pub enum Lang"
     }
    ],
@@ -1960,7 +1960,7 @@
      "has": "if grouped {"
     },
     {
-     "at": "src/anim/actor.ts:411",
+     "at": "src/anim/actor.ts:412",
      "has": "const same"
     }
    ],
@@ -2018,7 +2018,7 @@
      "has": "self.finish("
     },
     {
-     "at": "src/anim/actor.ts:411",
+     "at": "src/anim/actor.ts:412",
      "has": "const same"
     }
    ],
@@ -3421,7 +3421,7 @@
    "text": "A helper job's job-start event brings a robot out of its dock.",
    "impl": [
     {
-     "at": "server/src/robots.rs:312",
+     "at": "server/src/robots.rs:329",
      "has": "pub fn robot_started"
     },
     {
@@ -3503,7 +3503,7 @@
    "text": "Robot calls to live and wake_settings are refused.",
    "impl": [
     {
-     "at": "server/src/robots.rs:439",
+     "at": "server/src/robots.rs:456",
      "has": "pub fn robot_refusal"
     },
     {
@@ -3879,7 +3879,7 @@
    "text": "When BlackShard is back, running robots come out again with their first event.",
    "impl": [
     {
-     "at": "server/src/robots.rs:333",
+     "at": "server/src/robots.rs:350",
      "has": "pub fn robot_revive"
     },
     {
@@ -3900,11 +3900,11 @@
    "text": "Capsules fly directly between the agent and a robot.",
    "impl": [
     {
-     "at": "server/src/robots.rs:364",
+     "at": "server/src/robots.rs:381",
      "has": "pub fn capsule"
     },
     {
-     "at": "server/src/robots.rs:389",
+     "at": "server/src/robots.rs:406",
      "has": "pub fn robot_tool_start"
     }
    ],
@@ -3921,7 +3921,7 @@
    "text": "With the agent at the station, the blue capsule leaves from the tube and the green one lands in it.",
    "impl": [
     {
-     "at": "server/src/robots.rs:371",
+     "at": "server/src/robots.rs:388",
      "has": "Some(st) => (st.has(from) &&"
     },
     {
@@ -4017,7 +4017,7 @@
    "text": "When a robot finishes, a green capsule flies to the agent and opens above its head.",
    "impl": [
     {
-     "at": "server/src/robots.rs:359",
+     "at": "server/src/robots.rs:376",
      "has": "self.capsule("
     },
     {
@@ -4047,11 +4047,11 @@
    "text": "When no robot of a run_id is still running and an unread report exists, the server sends a robot_report request.",
    "impl": [
     {
-     "at": "server/src/robots.rs:448",
+     "at": "server/src/robots.rs:465",
      "has": "pub fn robots_due"
     },
     {
-     "at": "server/src/robots.rs:475",
+     "at": "server/src/robots.rs:492",
      "has": "let idle"
     }
    ],
@@ -4069,11 +4069,11 @@
    "text": "Reports are sent only when the starting job came from the world (chat, wake, robot_report).",
    "impl": [
     {
-     "at": "server/src/robots.rs:296",
+     "at": "server/src/robots.rs:313",
      "has": "fn world_parent"
     },
     {
-     "at": "server/src/robots.rs:465",
+     "at": "server/src/robots.rs:482",
      "has": "let parents"
     }
    ],
@@ -4090,11 +4090,11 @@
    "text": "A report counts as read after a successful agent_wait or agent_status for its run_id once it ended; with index only that robot.",
    "impl": [
     {
-     "at": "server/src/robots.rs:403",
+     "at": "server/src/robots.rs:420",
      "has": "pub fn robot_tool_end"
     },
     {
-     "at": "server/src/robots.rs:202",
+     "at": "server/src/robots.rs:219",
      "has": "pub fn mark_read"
     }
    ],
@@ -4112,11 +4112,11 @@
    "text": "A report also counts as read when its agent_run was called with background: false.",
    "impl": [
     {
-     "at": "server/src/robots.rs:117",
+     "at": "server/src/robots.rs:134",
      "has": "pub fn blocking"
     },
     {
-     "at": "server/src/robots.rs:326",
+     "at": "server/src/robots.rs:343",
      "has": "let waited"
     }
    ],
@@ -4134,11 +4134,11 @@
    "text": "The read decision uses the tool input, never the (possibly cut) result text.",
    "impl": [
     {
-     "at": "server/src/robots.rs:258",
+     "at": "server/src/robots.rs:275",
      "has": "pub fn runs_asked"
     },
     {
-     "at": "server/src/robots.rs:268",
+     "at": "server/src/robots.rs:285",
      "has": "pub fn call_input"
     }
    ],
@@ -4159,7 +4159,7 @@
      "has": "pub fn reports_text"
     },
     {
-     "at": "server/src/robots.rs:495",
+     "at": "server/src/robots.rs:512",
      "has": "let person"
     }
    ],
@@ -4194,11 +4194,11 @@
    "text": "Each robot job's report is delivered at most once.",
    "impl": [
     {
-     "at": "server/src/robots.rs:250",
+     "at": "server/src/robots.rs:267",
      "has": "pub fn mark_delivered"
     },
     {
-     "at": "server/src/robots.rs:131",
+     "at": "server/src/robots.rs:148",
      "has": "pub fn add_report"
     }
    ],
@@ -4215,7 +4215,7 @@
    "text": "Messaging a finished robot continues it as a new job whose new report is delivered separately.",
    "impl": [
     {
-     "at": "server/src/robots.rs:333",
+     "at": "server/src/robots.rs:350",
      "has": "pub fn robot_revive"
     }
    ],
@@ -4232,7 +4232,7 @@
    "text": "If a wake started the robots, the report turn follows the current writing rule.",
    "impl": [
     {
-     "at": "server/src/robots.rs:488",
+     "at": "server/src/robots.rs:505",
      "has": "let woke"
     }
    ],
@@ -4249,7 +4249,7 @@
    "text": "The report message stays in the history; the panel shows only a 'the robots reported' line.",
    "impl": [
     {
-     "at": "server/src/robots.rs:495",
+     "at": "server/src/robots.rs:512",
      "has": "let person"
     },
     {
@@ -4274,7 +4274,7 @@
    "text": "A robot can write to the agent with parent_message mid-work; a green capsule flies and the robot keeps working.",
    "impl": [
     {
-     "at": "server/src/robots.rs:398",
+     "at": "server/src/robots.rs:415",
      "has": "if name == PARENT_MESSAGE && job.kind"
     },
     {
@@ -4295,11 +4295,11 @@
    "text": "With no answer in progress in the starting chat and an unread interim message, the server sends a robot_report.",
    "impl": [
     {
-     "at": "server/src/robots.rs:410",
+     "at": "server/src/robots.rs:427",
      "has": "if name == PARENT_MESSAGE {"
     },
     {
-     "at": "server/src/robots.rs:476",
+     "at": "server/src/robots.rs:493",
      "has": "let messages"
     }
    ],
@@ -4316,11 +4316,11 @@
    "text": "The interim text is BlackShard's ai.agent.helper_messages template and is delivered at most once.",
    "impl": [
     {
-     "at": "server/src/robots.rs:112",
+     "at": "server/src/robots.rs:129",
      "has": "pub fn messages_text"
     },
     {
-     "at": "server/src/robots.rs:494",
+     "at": "server/src/robots.rs:511",
      "has": "mark_delivered("
     }
    ],
@@ -4338,7 +4338,7 @@
    "text": "If all robots have finished by then, the message and the report go in one request.",
    "impl": [
     {
-     "at": "server/src/robots.rs:454",
+     "at": "server/src/robots.rs:471",
      "has": "let mut"
     }
    ],
@@ -4925,8 +4925,8 @@
   {
    "id": "R6.2-07",
    "section": "6.2",
-   "quote": "Temizlik: Tertemizim | Hâlâ temizim | Duş almam gerek | Çok kirlendim",
-   "text": "Labels for hygiene per band (tr, with en kept alongside): Tertemizim | Hâlâ temizim | Duş almam gerek | Çok kirlendim.",
+   "quote": "Temizlik: Tertemizim | Hâlâ temizim | Kirlendim | Çok kirlendim",
+   "text": "Labels for hygiene per band (tr, with en kept alongside): Tertemizim | Hâlâ temizim | Kirlendim | Çok kirlendim.",
    "impl": [
     {
      "at": "server/src/text.rs:344",
@@ -4949,8 +4949,8 @@
   {
    "id": "R6.2-08",
    "section": "6.2",
-   "quote": "Ağız temizliği: Ağzım tertemiz | Ağzım fena değil | Dişlerimi fırçalamalıyım | Ağzım çok kirli",
-   "text": "Labels for oral per band (tr, with en kept alongside): Ağzım tertemiz | Ağzım fena değil | Dişlerimi fırçalamalıyım | Ağzım çok kirli.",
+   "quote": "Ağız temizliği: Ağzım tertemiz | Ağzım fena değil | Ağzım kirlendi | Ağzım çok kirli",
+   "text": "Labels for oral per band (tr, with en kept alongside): Ağzım tertemiz | Ağzım fena değil | Ağzım kirlendi | Ağzım çok kirli.",
    "impl": [
     {
      "at": "server/src/text.rs:350",
@@ -4972,8 +4972,8 @@
   {
    "id": "R6.2-09",
    "section": "6.2",
-   "quote": "Tuvalet: Tuvaletim yok | Az tuvaletim var | Tuvalete gitmeliyim | Çok sıkıştım",
-   "text": "Labels for toilet per band (tr, with en kept alongside): Tuvaletim yok | Az tuvaletim var | Tuvalete gitmeliyim | Çok sıkıştım.",
+   "quote": "Tuvalet: Tuvaletim yok | Az tuvaletim var | Tuvaletim geldi | Çok sıkıştım",
+   "text": "Labels for toilet per band (tr, with en kept alongside): Tuvaletim yok | Az tuvaletim var | Tuvaletim geldi | Çok sıkıştım.",
    "impl": [
     {
      "at": "server/src/text.rs:356",
@@ -4995,8 +4995,8 @@
   {
    "id": "R6.2-10",
    "section": "6.2",
-   "quote": "Hareket: Zindeyim | Biraz hareketsiz kaldım | Hareket etmem gerek | Hareketsizlikten uyuştum",
-   "text": "Labels for movement per band (tr, with en kept alongside): Zindeyim | Biraz hareketsiz kaldım | Hareket etmem gerek | Hareketsizlikten uyuştum.",
+   "quote": "Hareket: Zindeyim | Biraz hareketsiz kaldım | Uzun süredir hareketsizim | Hareketsizlikten uyuştum",
+   "text": "Labels for movement per band (tr, with en kept alongside): Zindeyim | Biraz hareketsiz kaldım | Uzun süredir hareketsizim | Hareketsizlikten uyuştum.",
    "impl": [
     {
      "at": "server/src/text.rs:362",
@@ -5662,11 +5662,11 @@
    "id": "R7.2-19",
    "section": "7.2",
    "quote": "Devam edip etmeyeceğine ajan karar verir.",
-   "text": "The agent decides whether to resume leftovers (note ends with 'Devam edip etmemek sana kalmış.').",
+   "text": "The agent decides whether to resume leftovers: the note lists them as facts and says nothing more.",
    "impl": [
     {
      "at": "server/src/life.rs:511",
-     "has": "if !facts.leftovers.is_empty() {"
+     "has": "for t in &facts.leftovers {"
     }
    ],
    "rust": [
@@ -7225,7 +7225,7 @@
      "has": "eat: [\"synthesizer_food\","
     },
     {
-     "at": "src/anim/kits/salon/multistop.ts:235",
+     "at": "src/anim/kits/salon/multistop.ts:241",
      "has": "stops:"
     }
    ],
@@ -7253,7 +7253,7 @@
      "has": "read: [\"bookshelf\", \"armchair\","
     },
     {
-     "at": "src/anim/kits/salon/multistop.ts:499",
+     "at": "src/anim/kits/salon/multistop.ts:505",
      "has": "stops:"
     }
    ],
@@ -7281,7 +7281,7 @@
      "has": "wine: [\"wine_corner\","
     },
     {
-     "at": "src/anim/kits/private/wine.ts:300",
+     "at": "src/anim/kits/private/wine.ts:317",
      "has": "stops:"
     }
    ],
@@ -9020,7 +9020,7 @@
     },
     {
      "at": "server/src/life.rs:511",
-     "has": "if !facts.leftovers.is_empty() {"
+     "has": "for t in &facts.leftovers {"
     }
    ],
    "rust": [
@@ -9092,7 +9092,7 @@
      "has": "pub fn wake_prompt"
     },
     {
-     "at": "server/src/text.rs:645",
+     "at": "server/src/text.rs:643",
      "has": "pub fn wake_words"
     }
    ],
@@ -9305,7 +9305,7 @@
    "id": "R10-12",
    "section": "10",
    "quote": "şimdiki zaman, en son ne zaman ve kimin yazdığı, son sohbetin özeti ve özetlenmemiş kısmı, başka kaç sohbet olduğu, daha önce kendiliğinden yazdıkları...",
-   "text": "The wake message tells the time, last writer and when, latest conversation's summary and unsummarised tail, other-conversation count, earlier self-started texts, the question and the rule.",
+   "text": "The wake message tells the time, last writer and when, latest conversation's summary and unsummarised tail, other-conversation count, earlier self-started texts, that it is at home, and the rule.",
    "impl": [
     {
      "at": "server/src/wake.rs:241",
@@ -9340,8 +9340,8 @@
   {
    "id": "R10-14",
    "section": "10",
-   "quote": "Yazma kuralı Normal: \"Yazmak istersen cevabın olduğu gibi ona gider, istemezsen stay_silent\"",
-   "text": "In normal hours the rule says the answer goes to the person as is, or call stay_silent.",
+   "quote": "Yazma kuralı Normal: \"Yazdığın her şey olduğu gibi ona gider; stay_silent çağırıp hiçbir şey yazmazsan ona hiçbir şey gitmez\"",
+   "text": "In normal hours the rule says everything written reaches the person as is, and stay_silent with no text sends nothing.",
    "impl": [
     {
      "at": "server/src/wake.rs:297",
@@ -9357,8 +9357,8 @@
   {
    "id": "R10-15",
    "section": "10",
-   "quote": "Yazma kuralı Sessiz saat: \"Şimdi yazamazsın, işin bitince stay_silent\"",
-   "text": "In quiet hours the rule says you cannot write now, call stay_silent when done.",
+   "quote": "Yazma kuralı Sessiz saat: \"Yazdığın hiçbir şey ona gitmez; stay_silent çağrısı hiçbir şey göndermez\"",
+   "text": "In quiet hours the rule says nothing written reaches the person and stay_silent sends nothing.",
    "impl": [
     {
      "at": "server/src/wake.rs:297",
@@ -9602,7 +9602,7 @@
      "has": "pub async fn summarize"
     },
     {
-     "at": "server/src/text.rs:602",
+     "at": "server/src/text.rs:600",
      "has": "pub fn memory_words"
     }
    ],
@@ -10854,7 +10854,7 @@
      "has": "if !matches!(job.kind, JobKind::Chat |"
     },
     {
-     "at": "server/src/robots.rs:439",
+     "at": "server/src/robots.rs:456",
      "has": "pub fn robot_refusal"
     }
    ],
@@ -12349,7 +12349,7 @@
      "has": "pub enum CapsuleColor"
     },
     {
-     "at": "server/src/robots.rs:378",
+     "at": "server/src/robots.rs:395",
      "has": "ServerEvent:"
     },
     {
@@ -13240,7 +13240,7 @@
    "text": "Simple human and humanoid silhouettes, equally simple items, a clean white space-station look.",
    "impl": [
     {
-     "at": "src/character/rig.ts:344",
+     "at": "src/character/rig.ts:355",
      "has": "export function buildRig"
     },
     {
@@ -16276,7 +16276,7 @@
      "has": "fn play"
     },
     {
-     "at": "src/anim/actor.ts:411",
+     "at": "src/anim/actor.ts:412",
      "has": "const same"
     }
    ],
@@ -16638,15 +16638,15 @@
    "text": "A report read via agent_wait is not resent; an unread one is sent once; a resumed robot's new report is sent too.",
    "impl": [
     {
-     "at": "server/src/robots.rs:202",
+     "at": "server/src/robots.rs:219",
      "has": "pub fn mark_read"
     },
     {
-     "at": "server/src/robots.rs:219",
+     "at": "server/src/robots.rs:236",
      "has": "pub fn waiting"
     },
     {
-     "at": "server/src/robots.rs:333",
+     "at": "server/src/robots.rs:350",
      "has": "pub fn robot_revive"
     }
    ],
@@ -16966,7 +16966,7 @@
      "has": "pub(crate) fn life_job_came"
     },
     {
-     "at": "src/anim/kits/salon/multistop.ts:491",
+     "at": "src/anim/kits/salon/multistop.ts:497",
      "has": "id: \"read\","
     },
     {
@@ -17101,11 +17101,11 @@
    "text": "A robot's parent_message reaches an idle chat once, and not at all if agent_wait read it.",
    "impl": [
     {
-     "at": "server/src/robots.rs:181",
+     "at": "server/src/robots.rs:198",
      "has": "pub fn add_message"
     },
     {
-     "at": "server/src/robots.rs:202",
+     "at": "server/src/robots.rs:219",
      "has": "pub fn mark_read"
     }
    ],
@@ -17122,7 +17122,7 @@
    "text": "A robot started with background: false is not reported again, even with a report over 20k tokens.",
    "impl": [
     {
-     "at": "server/src/robots.rs:117",
+     "at": "server/src/robots.rs:134",
      "has": "pub fn blocking"
     }
    ],
@@ -18403,11 +18403,11 @@
    "text": "The general moves are the same for the agent and the robots.",
    "impl": [
     {
-     "at": "src/anim/actor.ts:248",
+     "at": "src/anim/actor.ts:249",
      "has": "export type ActorOptions"
     },
     {
-     "at": "src/anim/actor.ts:544",
+     "at": "src/anim/actor.ts:545",
      "has": "if (this.robot && f.eyes === undefined)"
     },
     {
@@ -18697,7 +18697,7 @@
      "has": "function lock"
     },
     {
-     "at": "src/anim/actor.ts:558",
+     "at": "src/anim/actor.ts:559",
      "has": "const lock"
     },
     {
@@ -18738,7 +18738,7 @@
      "has": "id: \"error\","
     },
     {
-     "at": "src/anim/actor.ts:557",
+     "at": "src/anim/actor.ts:558",
      "has": "const flash"
     }
    ],
@@ -18960,7 +18960,7 @@
      "has": "\"id\": \"eat\""
     },
     {
-     "at": "src/anim/kits/salon/multistop.ts:228",
+     "at": "src/anim/kits/salon/multistop.ts:234",
      "has": "id: \"eat\","
     }
    ],
@@ -18995,7 +18995,7 @@
      "has": "\"id\": \"drink\""
     },
     {
-     "at": "src/anim/kits/salon/kitchen.ts:247",
+     "at": "src/anim/kits/salon/kitchen.ts:256",
      "has": "id: \"drink\","
     }
    ],
@@ -19028,7 +19028,7 @@
      "has": "\"id\": \"coffee\""
     },
     {
-     "at": "src/anim/kits/salon/kitchen.ts:261",
+     "at": "src/anim/kits/salon/kitchen.ts:270",
      "has": "id: \"coffee\","
     }
    ],
@@ -19061,7 +19061,7 @@
      "has": "\"id\": \"snack\""
     },
     {
-     "at": "src/anim/kits/salon/fridge.ts:134",
+     "at": "src/anim/kits/salon/fridge.ts:139",
      "has": "id: \"snack\","
     }
    ],
@@ -19093,7 +19093,7 @@
      "has": "\"id\": \"fruit\""
     },
     {
-     "at": "src/anim/kits/salon/seating.ts:392",
+     "at": "src/anim/kits/salon/seating.ts:400",
      "has": "id: \"fruit\","
     }
    ],
@@ -19125,7 +19125,7 @@
      "has": "\"id\": \"lounge\""
     },
     {
-     "at": "src/anim/kits/salon/seating.ts:185",
+     "at": "src/anim/kits/salon/seating.ts:194",
      "has": "id: \"lounge\","
     }
    ],
@@ -19157,7 +19157,7 @@
      "has": "\"id\": \"spin\""
     },
     {
-     "at": "src/anim/kits/salon/seating.ts:250",
+     "at": "src/anim/kits/salon/seating.ts:259",
      "has": "id: \"spin\","
     }
    ],
@@ -19318,7 +19318,7 @@
      "has": "\"id\": \"handheld\""
     },
     {
-     "at": "src/anim/kits/salon/seating.ts:485",
+     "at": "src/anim/kits/salon/seating.ts:493",
      "has": "id: \"handheld\","
     }
    ],
@@ -19350,7 +19350,7 @@
      "has": "\"id\": \"read\""
     },
     {
-     "at": "src/anim/kits/salon/multistop.ts:491",
+     "at": "src/anim/kits/salon/multistop.ts:497",
      "has": "id: \"read\","
     }
    ],
@@ -19385,7 +19385,7 @@
      "has": "\"id\": \"wine\""
     },
     {
-     "at": "src/anim/kits/private/wine.ts:293",
+     "at": "src/anim/kits/private/wine.ts:310",
      "has": "id: \"wine\","
     }
    ],
@@ -19418,7 +19418,7 @@
      "has": "\"id\": \"wardrobe\""
     },
     {
-     "at": "src/anim/kits/private/room.ts:516",
+     "at": "src/anim/kits/private/room.ts:517",
      "has": "{ kind: \"wardrobe\", moves: [{ id:"
     }
    ],
@@ -19449,7 +19449,7 @@
      "has": "\"id\": \"mirror\""
     },
     {
-     "at": "src/anim/kits/private/room.ts:517",
+     "at": "src/anim/kits/private/room.ts:518",
      "has": "{ kind: \"mirror\", moves: [{ id:"
     }
    ],
@@ -19480,7 +19480,7 @@
      "has": "\"id\": \"aquarium\""
     },
     {
-     "at": "src/anim/kits/private/room.ts:518",
+     "at": "src/anim/kits/private/room.ts:519",
      "has": "{ kind: \"aquarium\", moves: [{ id:"
     }
    ],
@@ -19511,7 +19511,7 @@
      "has": "\"id\": \"swing\""
     },
     {
-     "at": "src/anim/kits/private/room.ts:520",
+     "at": "src/anim/kits/private/room.ts:521",
      "has": "{ kind: \"hanging_chair\", moves: [{ id:"
     }
    ],
@@ -19542,7 +19542,7 @@
      "has": "\"id\": \"telescope\""
     },
     {
-     "at": "src/anim/kits/private/room.ts:519",
+     "at": "src/anim/kits/private/room.ts:520",
      "has": "{ kind: \"telescope\", moves: [{ id:"
     }
    ],
@@ -19573,7 +19573,7 @@
      "has": "\"id\": \"laundry\""
     },
     {
-     "at": "src/anim/kits/private/bath.ts:697",
+     "at": "src/anim/kits/private/bath.ts:730",
      "has": "{ kind: \"washing_machine\", moves: [{"
     }
    ],
@@ -20005,7 +20005,7 @@
      "has": "\"id\": \"shower\""
     },
     {
-     "at": "src/anim/kits/private/bath.ts:697",
+     "at": "src/anim/kits/private/bath.ts:730",
      "has": "moves:"
     },
     {
@@ -20043,7 +20043,7 @@
      "has": "\"id\": \"brush\""
     },
     {
-     "at": "src/anim/kits/private/bath.ts:697",
+     "at": "src/anim/kits/private/bath.ts:730",
      "has": "moves:"
     }
    ],
@@ -20265,11 +20265,11 @@
      "has": "\"id\": \"toilet\""
     },
     {
-     "at": "src/anim/kits/private/bath.ts:712",
+     "at": "src/anim/kits/private/bath.ts:745",
      "has": "id: \"toilet\","
     },
     {
-     "at": "src/anim/kits/private/bath.ts:637",
+     "at": "src/anim/kits/private/bath.ts:670",
      "has": "const door"
     },
     {
@@ -20371,11 +20371,11 @@
    "text": "Robots use the same tool animations as the agent.",
    "impl": [
     {
-     "at": "src/anim/actor.ts:248",
+     "at": "src/anim/actor.ts:249",
      "has": "export type ActorOptions"
     },
     {
-     "at": "src/anim/actor.ts:427",
+     "at": "src/anim/actor.ts:428",
      "has": "const ctx"
     },
     {
@@ -21223,7 +21223,7 @@
      "has": "\"id\": \"doc_outline\""
     },
     {
-     "at": "src/anim/kits/review/desk.ts:390",
+     "at": "src/anim/kits/review/desk.ts:408",
      "has": "const doc_outline"
     }
    ],
@@ -21256,7 +21256,7 @@
      "has": "\"id\": \"doc_search\""
     },
     {
-     "at": "src/anim/kits/review/desk.ts:391",
+     "at": "src/anim/kits/review/desk.ts:409",
      "has": "const doc_search"
     }
    ],
@@ -21289,7 +21289,7 @@
      "has": "\"id\": \"doc_read\""
     },
     {
-     "at": "src/anim/kits/review/desk.ts:392",
+     "at": "src/anim/kits/review/desk.ts:410",
      "has": "const doc_read"
     }
    ],
@@ -21321,7 +21321,7 @@
      "has": "\"id\": \"listen_audio\""
     },
     {
-     "at": "src/anim/kits/review/desk.ts:395",
+     "at": "src/anim/kits/review/desk.ts:413",
      "has": "const listen_audio"
     }
    ],
@@ -21353,7 +21353,7 @@
      "has": "\"id\": \"describe_video\""
     },
     {
-     "at": "src/anim/kits/review/desk.ts:396",
+     "at": "src/anim/kits/review/desk.ts:414",
      "has": "const describe_video"
     }
    ],
@@ -21385,7 +21385,7 @@
      "has": "\"id\": \"describe_audio\""
     },
     {
-     "at": "src/anim/kits/review/desk.ts:397",
+     "at": "src/anim/kits/review/desk.ts:415",
      "has": "const describe_audio"
     }
    ],
@@ -21418,7 +21418,7 @@
      "has": "\"id\": \"search_video\""
     },
     {
-     "at": "src/anim/kits/review/desk.ts:398",
+     "at": "src/anim/kits/review/desk.ts:416",
      "has": "const search_video"
     }
    ],
@@ -21451,7 +21451,7 @@
      "has": "\"id\": \"search_audio\""
     },
     {
-     "at": "src/anim/kits/review/desk.ts:399",
+     "at": "src/anim/kits/review/desk.ts:417",
      "has": "const search_audio"
     }
    ],
@@ -23014,7 +23014,7 @@
      "has": "const agentWait"
     },
     {
-     "at": "server/src/robots.rs:359",
+     "at": "server/src/robots.rs:376",
      "has": "self.capsule("
     },
     {
@@ -23096,7 +23096,7 @@
      "has": "const parentMessage"
     },
     {
-     "at": "server/src/robots.rs:359",
+     "at": "server/src/robots.rs:376",
      "has": "self.capsule("
     },
     {
@@ -23139,7 +23139,7 @@
      "has": "const agentMessage"
     },
     {
-     "at": "server/src/robots.rs:359",
+     "at": "server/src/robots.rs:376",
      "has": "self.capsule("
     },
     {
