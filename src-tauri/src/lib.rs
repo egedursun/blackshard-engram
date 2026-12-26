@@ -119,6 +119,8 @@ pub fn run() {
             let lister: search::ProfileLister = std::sync::Arc::new(move || registry_state.list_profiles().ok().map(|p| p.into_iter().map(|p| p.id).collect()));
             state.tools.configure(app.handle().clone(), paths.engine.clone(), state.search.clone());
             state.serve.configure(app.handle().clone());
+            let waking = state.clone();
+            tauri::async_runtime::spawn(async move { waking.serve.wait_locked(&waking).await });
             state.search.start(app.handle().clone(), paths, vision_layout, lister);
             state.summaries.start(app.handle().clone());
             state.triggers.start(app.handle().clone());

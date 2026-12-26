@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ArchiveRestore, ArrowRight, CloudDownload, Brain, ChevronRight, Infinity as InfinityIcon, KeyRound, Loader2, Lock, Mic, Plus, Trash2, UserRound } from "lucide-react";
+import { ArchiveRestore, ArrowRight, CloudDownload, Brain, ChevronRight, Globe, Infinity as InfinityIcon, KeyRound, Loader2, Lock, Mic, Plus, Trash2, UserRound } from "lucide-react";
 
 import { api, toBackendError, type Profile } from "@/lib/api";
 import { language, setDeviceLanguage, t } from "@/i18n";
@@ -53,6 +53,15 @@ function RuntimeState({ open }: { open: boolean }) {
   ) : (
     <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-muted-foreground/80">
       <Lock className="size-3" /> {t.profiles.users.locked}
+    </span>
+  );
+}
+
+function WorldWaiting() {
+  return (
+    <span data-world-waiting className="mt-1 flex min-w-0 items-center gap-1.5 text-[12px] font-medium text-brand-cyan">
+      <Globe aria-hidden="true" className="size-3.5 shrink-0" />
+      <span className="truncate">{t.profiles.users.worldWaiting}</span>
     </span>
   );
 }
@@ -254,6 +263,7 @@ export function ProfilesScreen({ onSignedIn, signInTo = null, onTargetUsed }: Pr
                             .filter(Boolean)
                             .join(" · ")}
                         </span>
+                        {runtimes[p.id]?.worldWaiting && !runtimes[p.id].open && <WorldWaiting />}
                       </span>
                       {p.passwordChangeRequired && (
                         <span className="hidden shrink-0 items-center gap-1 rounded-full bg-warning/10 px-2 py-0.5 text-[11px] font-medium text-warning ring-1 ring-inset ring-warning/25 sm:inline-flex">

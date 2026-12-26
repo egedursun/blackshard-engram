@@ -9,7 +9,7 @@ function snap(over: Partial<Snapshot> = {}): ServerEvent {
   return {
     type: "snapshot",
     world: { world_id: 1, name: "Deniz", open: true, reason: null, key_person: false },
-    connection: { connection_id: 1, name: "Ev", alive: true, hooks: "linked", warning: null, engram: null },
+    connection: { connection_id: 1, name: "Ev", alive: true, blackshard: "ready", hooks: "linked", warning: null, engram: null },
     jobs: [],
     actors: [{ actor: "agent", robot: false, job_id: null, at: { x: 1, y: 1 }, walking: null, animation: null, title: null }],
     items: [],
@@ -50,7 +50,7 @@ describe("the world view model for the status card", () => {
     expect(v.m.get()).toMatchObject({ connected: true, open: true, name: "Deniz", agent: { state: "idle", activity: null } });
     expect(v.m.get().needs).toEqual([{ need: "hunger", value: 72.5, label: { tr: "Açlık", en: "Hunger" } }]);
     const count = v.seen.length;
-    v.push({ type: "chat_delta", conversation_id: 1, message_id: 1, text: "a" } as ServerEvent);
+    v.push({ type: "chat_delta", conversation_id: 1, message_id: 1, text: "a", at: 0 } as ServerEvent);
     expect(v.seen.length).toBe(count);
     v.push({ type: "actor_move", actor: "agent", path: [{ x: 1, y: 1 }, { x: 5, y: 1 }], start: T, duration_ms: 2000, hold_ms: 0, teleport: false });
     expect(v.m.get().agent.state).toBe("walking");
