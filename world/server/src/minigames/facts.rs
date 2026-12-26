@@ -116,6 +116,10 @@ pub fn end_words(end: &str) -> GameWords {
         "quiet" => GameWords::EndQuiet,
         "single" => GameWords::EndSingle,
         "mars" => GameWords::EndMars,
+        "checkout" => GameWords::EndCheckout,
+        "eight" => GameWords::EndEight,
+        "frames" => GameWords::EndFrames,
+        "ends" => GameWords::EndEnds,
         _ => GameWords::EndResign,
     }
 }
@@ -141,6 +145,7 @@ pub fn last_move(game: &Game) -> Option<(Player, String)> {
             };
             (game.player_of(m.by), text)
         }),
+        _ => super::skillfacts::last_move(game),
     }
 }
 
@@ -165,6 +170,7 @@ pub fn recent(game: &Game) -> Vec<String> {
                 )
             })
             .collect(),
+        _ => Vec::new(),
     };
     let from = all.len().saturating_sub(RECENT_MOVES);
     all[from..].to_vec()
@@ -178,6 +184,7 @@ pub fn legal_texts(game: &Game) -> Vec<String> {
         }
         Board::Dama(d) => d.legal().iter().map(dama::Step::text).collect(),
         Board::Tavla(t) => t.plays().map(|p| p.all.iter().map(|h| tavla::hops_text(h)).collect()).unwrap_or_default(),
+        _ => Vec::new(),
     }
 }
 
@@ -196,7 +203,7 @@ pub fn turn_text(game: &Game, score: &Score, n: &Named) -> String {
     };
     let mine = game.color_of(Player::Engram);
     let mut lines = vec![p(GameWords::Playing, &[])];
-    if game.kind != super::GameKind::Tavla {
+    if !game.kind.skill() && game.kind != super::GameKind::Tavla {
         lines.push(p(
             GameWords::Sides,
             &[("mine", color_name(mine, lang)), ("theirs", color_name(mine.other(), lang))],
@@ -204,6 +211,7 @@ pub fn turn_text(game: &Game, score: &Score, n: &Named) -> String {
     }
     lines.push(match (game.status, game.turn()) {
         (GameStatus::Paused, _) => pause_line(game, n),
+        (_, Some(Player::Engram)) if game.kind.skill() => p(GameWords::YourThrow, &[]),
         (_, Some(Player::Engram)) => p(GameWords::YourMove, &[]),
         (_, _) if game.needs_roll() => p(GameWords::TheirRoll, &[]),
         _ => p(GameWords::TheirMove, &[]),
@@ -261,6 +269,7 @@ pub fn turn_text(game: &Game, score: &Score, n: &Named) -> String {
                 &[("mine", &t.board.pips(mine).to_string()), ("theirs", &t.board.pips(mine.other()).to_string())],
             ));
         }
+        _ => lines.extend(super::skillfacts::lines(game, n)),
     }
     lines.push(p(
         GameWords::Score,
@@ -376,6 +385,7 @@ pub fn board_view(game: &Game) -> crate::protocol::BoardView {
         theirs: Vec::new(),
         moved: None,
         ply: game.ply() as u32,
+        skill: super::skillfacts::stage(game),
     };
     let at = game.moved_at.unwrap_or(0);
     let mv = |from: u8, to: u8| Some(crate::protocol::BoardMove { at, from, to });
@@ -408,7 +418,9 @@ pub fn board_view(game: &Game) -> crate::protocol::BoardView {
                 .and_then(|m| m.hops.first())
                 .and_then(|h| mv(h.from, h.to));
         }
+        _ => {}
     }
+
     if game.moved_at.is_none() {
         out.moved = None;
     }
@@ -432,6 +444,10 @@ pub fn view(game: &Game, score: Score, thinking: bool, stalled: bool) -> GameVie
         chess: None,
         dama: None,
         tavla: None,
+        darts: None,
+        archery: None,
+        bowling: None,
+        pool: None,
         created_at: game.created_at,
     };
     match &game.board {
@@ -508,6 +524,7 @@ pub fn view(game: &Game, score: Score, thinking: bool, stalled: bool) -> GameVie
                 can_roll: owner_turn && t.dice.is_none(),
             });
         }
+        _ => super::skillfacts::fill_view(game, &mut out),
     }
     out
 }

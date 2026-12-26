@@ -30,7 +30,7 @@ export type Spot = {
 
 export type Origin = { x: number; y: number; heading: number };
 
-export type Staged = { view: BoardView; at: number | null };
+export type Staged = { view: BoardView; at: number | null; shift?: number };
 
 export type Ctx = {
   move: string;
