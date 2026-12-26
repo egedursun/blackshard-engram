@@ -155,7 +155,7 @@ pub async fn task_status<R: Runtime>(app: &AppHandle<R>, access: &Access, id: &s
     {
         let conn = access.data.conn()?;
         let task = crate::agent::tasks::get_any(&conn, id)?.ok_or_else(missing)?;
-        if !task.session_id.as_deref().is_some_and(|s| access.owns_work(&conn, s)) {
+        if !access.owns_task(&conn, &task) {
             return Err(missing());
         }
     }
@@ -260,7 +260,7 @@ fn own_artifact(access: &Access, id: &str) -> Done<()> {
         return Err(missing());
     }
     let artifact = crate::agent::artifacts::get_any(&conn, id)?.ok_or_else(missing)?;
-    if artifact.session_id.as_deref().is_some_and(|s| access.owns_work(&conn, s)) {
+    if access.owns_artifact(&conn, &artifact) {
         Ok(())
     } else {
         Err(missing())

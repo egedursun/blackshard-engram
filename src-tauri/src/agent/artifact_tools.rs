@@ -161,9 +161,12 @@ pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, name: &str, args: &Value)
             };
             let new = NewArtifact { kind, language: text_arg(args, "language"), title, content };
             let message = message_of(ctx);
+            let made = text_arg(args, "id").is_none().then(|| crate::tools::hook::origin(ctx.data, ctx.caller).key).flatten();
             let result = ctx.data.conn().map_err(|e| e.to_string()).and_then(|conn| match text_arg(args, "id") {
                 Some(id) => artifacts::rewrite(&conn, &viewer, id, &new, message.as_deref(), now).map_err(|e| e.to_string()),
-                None => artifacts::create(&conn, &Author::of(ctx.caller, &viewer), &new, message.as_deref(), now).map_err(|e| e.to_string()),
+                None => artifacts::create(&conn, &Author::of(ctx.caller, &viewer), &new, message.as_deref(), now)
+                    .and_then(|a| artifacts::set_key(&conn, &a.id, made.as_deref()).map(|_| a))
+                    .map_err(|e| e.to_string()),
             });
             if let (Ok(artifact), Some(category)) = (&result, text_arg(args, "category")) {
                 let categorized = ctx.data.conn().map_err(|e| e.to_string()).and_then(|conn| {

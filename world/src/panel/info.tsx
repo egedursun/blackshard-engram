@@ -754,6 +754,7 @@ function About() {
               <div className="flex flex-wrap gap-2">
                 <ExternalLink icon={Scale} label={a.licence.link} href={`${REPOSITORY}/blob/main/LICENSE`} />
                 <ExternalLink icon={ScrollText} label={a.licence.notice} href={`${REPOSITORY}/blob/main/world/src/ui/NOTICE`} />
+                <ExternalLink icon={Layers} label={a.licence.thirdParty} href={`${REPOSITORY}/blob/main/world/desktop/THIRD_PARTY_NOTICES.md`} />
               </div>
             </div>
           </div>
