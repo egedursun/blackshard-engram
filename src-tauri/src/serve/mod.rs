@@ -544,7 +544,7 @@ fn unavailable_from(e: AppError) -> RequestError {
 }
 
 fn signed_out() -> RequestError {
-    unavailable(crate::t!("core.serve.signed_out"))
+    RequestError::new(503, "server_error", crate::rules::SIGNED_OUT_CODE, crate::t!("core.serve.signed_out"))
 }
 
 async fn not_found() -> Response {
@@ -630,6 +630,7 @@ impl Drop for Scratch {
 struct KeySpeaker<R: tauri::Runtime = tauri::Wry> {
     data: Arc<crate::user_data::UserData>,
     key: String,
+    on_key: bool,
     known: Option<String>,
     cell: Arc<crate::agent::SpeakerCell>,
     app: AppHandle<R>,
@@ -643,7 +644,7 @@ impl<R: tauri::Runtime> KeySpeaker<R> {
             return;
         }
         if let Ok(conn) = self.data.conn() {
-            if store::set_key_speaker(&conn, &self.key, now.as_deref()).is_ok() {
+            if self.on_key && store::set_key_speaker(&conn, &self.key, now.as_deref()).is_ok() {
                 crate::alerts::emit_for(&self.app, &self.data.profile_id, STATUS_EVENT, ());
             }
             if let Some(name) = self.cell.get().as_deref() {
@@ -755,12 +756,16 @@ async fn prepare<R: tauri::Runtime>(ctx: &Ctx<R>, data: Arc<crate::user_data::Us
     };
     let persona = crate::commands::common::persona_of(&state, &data.profile_id).map_err(unavailable_from)?;
     let scope = data.conn().and_then(|c| store::key_scope(&c, key)).map_err(unavailable_from)?;
-    let (speaker, mut keep) = match parsed.user.clone() {
-        Some(user) => (crate::agent::SpeakerCell::bound(Some(user), true, scope, key), None),
-        None => {
-            let known = data.conn().and_then(|c| store::key_speaker(&c, key)).map_err(unavailable_from)?;
+    let (speaker, mut keep) = match (parsed.user.clone(), parsed.learned.clone()) {
+        (Some(user), _) => (crate::agent::SpeakerCell::bound(Some(user), true, scope, key), None),
+        (None, learned) => {
+            let on_key = learned.is_none();
+            let known = match learned {
+                Some(name) => name,
+                None => data.conn().and_then(|c| store::key_speaker(&c, key)).map_err(unavailable_from)?,
+            };
             let cell = crate::agent::SpeakerCell::bound(known.clone(), false, scope, key);
-            let keep = KeySpeaker { data: Arc::clone(&data), key: key.to_string(), known, cell: Arc::clone(&cell), app: ctx.app.clone(), sent: Vec::new() };
+            let keep = KeySpeaker { data: Arc::clone(&data), key: key.to_string(), on_key, known, cell: Arc::clone(&cell), app: ctx.app.clone(), sent: Vec::new() };
             (cell, Some(keep))
         }
     };
@@ -768,6 +773,7 @@ async fn prepare<R: tauri::Runtime>(ctx: &Ctx<R>, data: Arc<crate::user_data::Us
     speaker.set_work(Some(work));
     speaker.set_specters(specter.map(|id| vec![id]));
     speaker.set_asks(options.questions && !options.tools_off);
+    speaker.set_own_conversation(parsed.learned.is_some());
     crate::alerts::emit_for(&ctx.app, &data.profile_id, crate::chat::SESSIONS_EVENT, ());
     let functions = (!options.tools_off && !options.functions.is_empty()).then(|| functions::Functions::new(options.functions.clone(), options.parallel, token.clone()));
     speaker.set_functions(functions.clone());
@@ -1543,6 +1549,7 @@ S(('127.0.0.1', port), H).serve_forever()
             p.state.lock_all();
             let quiet = http.get(&models).send().await.unwrap();
             assert_eq!(quiet.status(), 503);
+            assert_eq!(quiet.json::<Value>().await.unwrap()["error"]["code"], "signed_out", "a live server of a locked profile names it");
             assert!(!p.state.serve.world_waiting(&p.id), "only Engram World counts as waiting");
             assert_eq!(world(http.get(&models)).send().await.unwrap().status(), 503, "a locked profile says it is signed out");
             assert!(p.state.serve.world_waiting(&p.id));
@@ -1555,7 +1562,7 @@ S(('127.0.0.1', port), H).serve_forever()
             let locked = world(http.get(&models)).send().await.unwrap();
             assert_eq!(locked.status(), 503);
             let body: Value = locked.json().await.unwrap();
-            assert_eq!(body["error"]["code"], "unavailable");
+            assert_eq!(body["error"]["code"], "signed_out", "a client tells a signed-out profile from other outages");
             assert_eq!(body["error"]["message"], crate::t!("core.serve.signed_out"));
             let mcp = world(http.post(format!("http://127.0.0.1:{port}/mcp"))).body("{}").send().await.unwrap();
             assert_eq!(mcp.status(), 503, "the MCP door says the same and gives nothing away");

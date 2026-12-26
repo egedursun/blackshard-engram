@@ -122,6 +122,7 @@ Sürüm numarası tek bir yerde durur: `package.json` dosyasındaki `version` al
 | Rust çekirdeği | `build.rs`, `package.json` dosyasını okur ve sürümü `crate::VERSION` olarak sunar (engram manifestleri, MCP sunucuları, indirmelerin kullanıcı aracısı). |
 | Arayüz | `src/lib/version.ts`, `package.json` dosyasını içe aktarır ve `APP_VERSION` sabitini dışa verir; sürümü gösteren her ekran onu kullanır. |
 | OpenAPI şartnamesi | `scripts/generate-openapi.mjs` sürümü `info.version` alanına kopyalar. |
+| Telefon uygulaması ([BlackShard Mobile](mobile.md)) | `vite.config.ts`, `package.json` dosyasını okuyup sürümü `__APP_VERSION__` olarak verir. Telefon bağlanınca bunu bilgisayara gönderir ve bilgisayarın `crate::VERSION` değeriyle karşılaştırır; service worker da önbelleğine bu sürümün ve commit'in (`__BUILD_ID__`) adını verir. |
 
 BlackShard [Anlamsal Sürümleme](https://semver.org/lang/tr/) kurallarını izler. Ana sürüm `0` olduğu sürece Hakkında sekmesi derlemeyi erken sürüm olarak gösterir.
 

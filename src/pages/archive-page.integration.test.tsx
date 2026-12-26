@@ -115,7 +115,7 @@ describe("archive page", () => {
   });
 
   test("person, source, sort and page size filters are sent to the backend and remembered", async () => {
-    serve(sentItems);
+    serve([...sentItems, ...Array.from({ length: 13 }, (_, i) => ({ ...sentItems[0], id: `${i}`.padStart(32, "f"), title: `ek-${i}.md`, speaker: base.speakers[0] }) as ArchiveItem)]);
     renderPage();
     await screen.findByRole("button", { name: t.archive.card.open("Proje notları.md") });
     await userEvent.click(screen.getByRole("button", { name: t.archive.filters }));
@@ -129,6 +129,13 @@ describe("archive page", () => {
     await userEvent.selectOptions(screen.getByRole("combobox", { name: t.archive.perPage }), "48");
     await waitFor(() => expect(commandCalls("archive_list").at(-1)?.args).toMatchObject({ query: { sort: "largest", limit: 48, offset: 0 } }));
     expect(JSON.parse(localStorage.getItem(archiveViewKey(PROFILE_ID))!)).toMatchObject({ person: base.speakers[0], source: "api", sort: "largest", pageSize: 48 });
+  });
+
+  test("the page size control shows only when the results fill more than the smallest page", async () => {
+    serve(sentItems.slice(0, 3));
+    renderPage();
+    await screen.findByRole("button", { name: t.archive.card.open(sentItems[0].title) });
+    expect(screen.queryByRole("combobox", { name: t.archive.perPage })).not.toBeInTheDocument();
   });
 
   test("text tiles preview their first lines, code keeps its indentation", async () => {

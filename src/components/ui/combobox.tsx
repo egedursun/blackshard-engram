@@ -263,13 +263,14 @@ export interface ComboboxProps<T> {
   disabled?: boolean;
   className?: string;
   pageSize?: number;
+  size?: "field" | "toolbar";
 }
 
 const GAP = 6;
 const WIDTH = 380;
 const HEIGHT = 420;
 
-export function Combobox<T>({ value, onChange, search, itemKey, renderRow, renderValue, label, placeholder, empty, searchPlaceholder, pinned, trailing, emptyText, noMatchText, clearLabel, disabled, className, pageSize }: ComboboxProps<T>) {
+export function Combobox<T>({ value, onChange, search, itemKey, renderRow, renderValue, label, placeholder, empty, searchPlaceholder, pinned, trailing, emptyText, noMatchText, clearLabel, disabled, className, pageSize, size = "field" }: ComboboxProps<T>) {
   const C = t.ui.combobox;
   const phone = useIsPhone();
   const floating = useFloatingContainer();
@@ -378,7 +379,10 @@ export function Combobox<T>({ value, onChange, search, itemKey, renderRow, rende
             setOpen(true);
           }
         }}
-        className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg bg-input py-1.5 pr-9 pl-2.5 text-left text-[13.5px] ring-1 ring-inset ring-border outline-none transition-[box-shadow] hover:ring-muted-foreground/40 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+        className={cn(
+          "flex w-full cursor-pointer items-center gap-2.5 rounded-lg bg-input pr-9 text-left ring-1 ring-inset ring-border outline-none transition-[box-shadow] hover:ring-muted-foreground/40 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+          size === "toolbar" ? "h-9 py-0 pl-2 text-[13px] max-md:h-11 max-md:rounded-xl max-md:pl-2.5 max-md:text-[15px]" : "min-h-11 py-1.5 pl-2.5 text-[13.5px]",
+        )}
       >
         {value ? renderValue(value) : (empty ?? <span className="px-1 text-muted-foreground">{placeholder}</span>)}
         <ChevronDown className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
