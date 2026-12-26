@@ -520,11 +520,11 @@ async fn darts_and_pool_stand_the_engram_at_the_game_room_equipment_with_every_d
     })
     .await;
     post(&sc, "/api/game", json!({ "kind": "pool", "color": "white" })).await;
-    sc.s.until("the engram goes to the pool table", |v| {
+    post(&sc, "/api/game/move", json!({ "aim": { "x": 0.0, "y": 0.0, "power": 0.9 } })).await;
+    sc.s.until("the engram goes to the pool table once the break starts the game", |v| {
         v["event"]["type"] == "animation_start" && v["event"]["animation"] == crate::life::POOL_GAME
     })
     .await;
-    post(&sc, "/api/game/move", json!({ "aim": { "x": 0.0, "y": 0.0, "power": 0.9 } })).await;
     let shot =
         sc.s.until("the break shows with its frames", |v| {
             v["event"]["type"] == "animation_start"

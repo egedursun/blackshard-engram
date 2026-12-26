@@ -328,10 +328,16 @@ describe("the game pane", () => {
   });
 
   it("drops a draft left over from before instead of resuming it", async () => {
-    const { r, games } = await open("en", { game: chess({ status: "ready" }), offer: null });
+    const games = fakeApi({ game: chess({ status: "ready" }), offer: null });
+    const r = await rig({ deps: { games: games as unknown as GameApi, lang: "en" } });
+    r.push(snapshot(named("Deniz")));
     await settle();
-    expect(games.discard).toHaveBeenCalledWith(1);
+    await vi.waitFor(() => expect(games.discard).toHaveBeenCalledWith(1));
+    expect(r.$("[data-game-pane]")).toBeNull();
+    act(() => r.mounted.games.setOpen(true));
+    await settle();
     expect(r.$("[data-board]")).toBeNull();
+    expect(r.$("[data-game-picker]")).not.toBeNull();
   });
 
   it("never discards a game whose first move was sent just before the pane closed", async () => {
