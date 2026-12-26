@@ -888,9 +888,14 @@ async fn live_answers_at_once_with_started_queued_an_iso_end_and_seven_sentences
         .unwrap();
     let robots = [HereWords::Fleet, HereWords::OnJobList, HereWords::OpponentPlaying, HereWords::OpponentComing]
         .map(|w| crate::text::Lang::Tr.pick(here_words(w)).split('{').next().unwrap());
+    let since = crate::text::Lang::Tr.pick(here_words(HereWords::Since)).split('{').next().unwrap();
     let told: String = note
         .lines()
         .filter(|l| !l.starts_with(opening) && !robots.iter().any(|r| l.starts_with(r)))
+        .map(|l| match l.find(since) {
+            Some(at) => format!("{}{}", &l[..at], l[at..].split_once(')').map_or("", |(_, rest)| rest)),
+            None => l.to_string(),
+        })
         .collect::<Vec<_>>()
         .join("\n");
     assert!(
@@ -899,7 +904,7 @@ async fn live_answers_at_once_with_started_queued_an_iso_end_and_seven_sentences
     );
     assert!(
         !told.chars().any(|c| c.is_ascii_digit()),
-        "apart from today's date and time and the robot counts the note carries no number: {note}"
+        "apart from today's date and time, the start time of the running activity and the robot counts the note carries no number: {note}"
     );
     let (failed, page) = sc.fake.world_tool("activity", json!({ "names": ["shower"] }), &next).await;
     assert!(!failed, "{page}");
@@ -1453,8 +1458,17 @@ async fn a_chat_switch_with_now_leaves_the_piano_for_the_harp_and_the_note_names
     sc.fake.job_end(&job, "done", "").await.unwrap();
     let next = Fake::job("chat", owner());
     let note = sc.fake.job_start(&next).await.unwrap()["note"].as_str().unwrap().to_string();
-    assert!(note.contains("Şu an arp çalıyorum."), "{note}");
-    assert!(note.contains("Sırada: flüt çalmam (arp çalmam bitince)."), "{note}");
+    let header = crate::text::say(crate::text::Code::NoteHeader, crate::text::Lang::Tr);
+    let first = note.trim_start_matches(header.as_str()).trim_start().lines().next().unwrap_or_default();
+    assert!(
+        first.starts_with("Şu an arp çalıyorum (başladı ") && first.ends_with(") · Sırada: flüt çalmam."),
+        "the note opens with what I do, since when and what is next: {note}"
+    );
+    let map = crate::here::map_text(crate::text::Lang::Tr, false);
+    assert!(
+        note.matches(map).count() == 1 && note.find(map) > note.find("Zindeyim."),
+        "the house map comes once, after the needs: {note}"
+    );
     let db = sc.w.app.db();
     let rows: Vec<(String, String, Option<i64>, Option<i64>)> = db
         .prepare("SELECT type, status, started_at, ended_at FROM life_activities WHERE world_id = ?1 ORDER BY id")

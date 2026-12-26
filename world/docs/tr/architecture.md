@@ -46,7 +46,7 @@ macOS'ta uygulama, sunucu çalıştığı sürece bir etkinlik belirteci tutar; 
 
 1. Panelde yazarsın. Ekran WebSocket üzerinden bir `send` mesajı gönderir.
 2. Sunucu bir sohbet işi başlatır ve senin anahtarınla BlackShard'ın `POST /v1/chat/completions` ucunu çağırır; cevap, `chat_delta` olaylarıyla ekrana akar.
-3. BlackShard, World'ün MCP kancası `hook_job_start`'ı çağırır; World kısa bir notla cevap verir: engramın nerede olduğu, çevresinde ne olduğu, ne giydiği, tarih, mevsim ve günün saati.
+3. BlackShard, World'ün MCP kancası `hook_job_start`'ı çağırır; World kısa bir notla cevap verir: önce engramın ne yaptığı, ne zamandan beri yaptığı ve sırada ne olduğu, sonra nerede olduğu, çevresinde ne olduğu, ne giydiği, tarih, mevsim ve günün saati, ihtiyaçları ve en sonda evin haritası.
 4. Her araç çalışmadan önce BlackShard `hook_tool_start`'ı çağırır. World aracı bir eşyaya eşler (örneğin hafıza aramasını kütüphanedeki küre dolabına, kabuğu komuta odasındaki hacker istasyonuna), en yakın boş kopyayı seçer ve bedeni oraya yürütür. Kancanın cevabı, `run` ya da `deny`, ancak beden vardığında verilir; böylece araç varışta çalışır.
 5. `hook_approval`, BlackShard senin onayını beklerken eşyanın üstünde bir kilit gösterir. `hook_tool_end` animasyonu durdurur. `hook_job_end` işi bitirir.
 6. Cevap, son animasyon bitince panelde görünür. Her adım etkinlik günlüğüne yazılır.

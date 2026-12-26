@@ -266,10 +266,11 @@ pub enum HereWords {
     MapRoom,
     Neighbours,
     Queue,
-    QueueAfter,
+    Since,
+    MapLive,
 }
 
-pub const ALL: [HereWords; 39] = [
+pub const ALL: [HereWords; 40] = [
     HereWords::NextTo,
     HereWords::Nearest,
     HereWords::Standing,
@@ -308,7 +309,8 @@ pub const ALL: [HereWords; 39] = [
     HereWords::OpponentPlaying,
     HereWords::OpponentComing,
     HereWords::Queue,
-    HereWords::QueueAfter,
+    HereWords::Since,
+    HereWords::MapLive,
 ];
 
 pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
@@ -356,11 +358,15 @@ pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
         ),
         HereWords::OpponentPlaying => ("Rakibim: “{robot}”, {item} başında benimle oynuyor.", "My opponent: “{robot}”, playing with me at the {item}."),
         HereWords::OpponentComing => ("Rakibim: “{robot}”, {item} başına geliyor.", "My opponent: “{robot}”, on the way to the {item}."),
-        HereWords::HouseMap => ("Evdeki odalar: {rooms}.", "The rooms of the house: {rooms}."),
+        HereWords::HouseMap => (
+            "Evdeki odalar (parantez içinde o eşyanın live türleri): {rooms}.",
+            "The rooms of the house (the live types of each item in brackets): {rooms}.",
+        ),
         HereWords::MapRoom => ("{room} — {items}", "{room} — {items}"),
         HereWords::Neighbours => ("Bulunduğum yerin komşuları: {rooms}.", "The places next to where I am: {rooms}."),
-        HereWords::Queue => ("Sırada: {queue}.", "Next in my queue: {queue}."),
-        HereWords::QueueAfter => ("Sırada: {queue} ({ahead} bitince).", "Next in my queue: {queue} (after {ahead})."),
+        HereWords::Queue => ("Sırada: {queue}", "Next: {queue}"),
+        HereWords::Since => ("(başladı {time})", "(since {time})"),
+        HereWords::MapLive => ("{item} ({names})", "{item} ({names})"),
     }
 }
 
