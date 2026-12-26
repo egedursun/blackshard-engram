@@ -45,11 +45,13 @@ export function ChoiceCombobox({ value, onChange, choices, label, allLabel, pinn
       renderValue={(c) => <span className="min-w-0 flex-1 truncate px-1">{c.label}</span>}
       label={label}
       placeholder={allLabel}
+      empty={<span className="min-w-0 flex-1 truncate px-1">{allLabel}</span>}
       pinned={[{ key: "", label: allLabel, onSelect: () => onChange("") }, ...pinned.map((c) => ({ key: `p-${c.key}`, label: c.label, onSelect: () => onChange(c.key) }))]}
       emptyText={t.ui.choice.empty(noun)}
       noMatchText={t.ui.noResults.searched(noun)}
       disabled={disabled}
       className={className}
+      size="toolbar"
     />
   );
 }

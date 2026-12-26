@@ -303,6 +303,42 @@ pub async fn collective_agent_conversations(state: State<'_, AppState>, session_
     .await
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CloneRoom {
+    pub session_id: String,
+    pub room: String,
+    pub created_at: i64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CloneThreads {
+    pub contacts: Vec<AgentConversation>,
+    pub rooms: Vec<CloneRoom>,
+}
+
+pub fn clone_threads(conn: &rusqlite::Connection, peer: &str) -> AppResult<CloneThreads> {
+    let contacts = threads::clone_threads_with(conn, peer)?
+        .into_iter()
+        .map(|thread| {
+            let person = threads::person(conn, &thread.peer)?;
+            let messages = threads::tracked_conversation(conn, &thread.peer, &thread.conversation)?;
+            Ok(AgentConversation { thread, person, messages })
+        })
+        .collect::<AppResult<Vec<_>>>()?;
+    let mut stmt = conn.prepare("SELECT r.session_id, r.id, r.created_at FROM collective_rooms r JOIN collective_room_people p ON p.room = r.id WHERE r.kind = 'a2a' AND p.peer = ?1 ORDER BY r.created_at DESC")?;
+    let rooms = stmt.query_map([peer], |r| Ok(CloneRoom { session_id: r.get(0)?, room: r.get(1)?, created_at: r.get(2)? }))?.collect::<Result<Vec<_>, _>>()?;
+    Ok(CloneThreads { contacts, rooms })
+}
+
+#[crate::command]
+pub async fn collective_clone_threads(state: State<'_, AppState>, peer: String) -> AppResult<CloneThreads> {
+    let peer = valid_peer(&peer)?;
+    let data = state.active_data()?;
+    blocking(move || clone_threads(&*data.conn()?, &peer)).await
+}
+
 #[crate::command]
 pub async fn collective_pay_limit(state: State<'_, AppState>) -> AppResult<i64> {
     let data = state.active_data()?;

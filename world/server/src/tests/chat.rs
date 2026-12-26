@@ -885,6 +885,24 @@ async fn a_503_or_no_connection_is_tried_again_on_the_ladder_then_blackshards_te
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_chat_that_meets_a_signed_out_profile_says_so_instead_of_a_generic_failure() {
+    let mut sc = scene(rules(20)).await;
+    for _ in 0..4 {
+        sc.fake.turn(Turn {
+            fail: Some(Fail::Status {
+                status: 503,
+                code: "signed_out",
+                message: "Signed out.".into(),
+                retry_after: None,
+            }),
+            ..Turn::default()
+        });
+    }
+    let failed = ask(&mut sc, "orada mısın", None).await;
+    assert_eq!(failed["event"]["error"]["error"]["code"], "blackshard_locked");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_stream_that_goes_quiet_past_the_idle_limit_ends_as_a_broken_stream_with_its_text_kept() {
     let mut sc = scene(Rules {
         stream_idle_ms: 400,

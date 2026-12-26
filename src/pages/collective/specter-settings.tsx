@@ -218,7 +218,7 @@ export function SpecterSettings({
                   <p className="mt-0.5 text-[12.5px] leading-5 text-destructive">{L.adminLock.reason(lock.reason)}</p>
                 </div>
               )}
-              <div className="flex min-h-5 items-center justify-end text-[12px]" aria-live="polite">
+              <div className={cn("flex items-center justify-end text-[12px]", !saving && !error && !saved && "sr-only")} aria-live="polite">
                 {saving ? (
                   <span className="flex items-center gap-1.5 text-muted-foreground">
                     <Loader2 className="size-3.5 animate-spin" /> {L.saving}

@@ -3,7 +3,8 @@ import { ArrowUpRight, Check, Code2, Cpu, FileText, Github, Globe, HardDrive, In
 import { useState } from "react";
 
 import { t } from "@/i18n";
-import { platform } from "@/lib/platform";
+import { deviceKind, platform } from "@/lib/platform";
+import { isRemote } from "@/lib/preview-flag";
 import { ShardMark } from "@/components/icons";
 import { APP_VERSION } from "@/lib/version";
 
@@ -134,13 +135,13 @@ function ReleaseAndLicense({ version }: { version: string }) {
           <p className="relative max-w-md text-[13px] leading-6 text-muted-foreground">{r.body}</p>
           <dl className="relative mt-auto grid grid-cols-3 gap-4 border-t border-border/60 pt-4">
             {[
-              [r.platform, PLATFORM_NAMES[platform]],
+              [r.platform, isRemote ? deviceKind() : PLATFORM_NAMES[platform]],
               [r.license, "Apache-2.0"],
               [r.price, r.free],
             ].map(([label, value]) => (
               <div key={label} className="min-w-0">
                 <dt className="text-[11.5px] text-muted-foreground">{label}</dt>
-                <dd className="mt-0.5 truncate text-[13.5px] font-medium text-foreground max-md:whitespace-normal max-md:leading-snug">{value}</dd>
+                <dd data-version-fact className="mt-0.5 text-[13.5px] leading-snug font-medium text-foreground [overflow-wrap:anywhere]">{value}</dd>
               </div>
             ))}
           </dl>
@@ -148,7 +149,7 @@ function ReleaseAndLicense({ version }: { version: string }) {
           <div className="relative flex flex-wrap gap-2">
             <ExternalLink icon={ScrollText} label={r.notes} href={`${REPOSITORY}/releases`} />
             <ExternalLink icon={Code2} label={r.source} href={REPOSITORY} />
-            <ShowLogs label={r.logs} />
+            {!isRemote && <ShowLogs label={r.logs} />}
           </div>
         </div>
         <div className="min-w-0 space-y-4 p-5 sm:p-6">
