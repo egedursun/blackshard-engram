@@ -23,6 +23,10 @@ pub fn words(text: &str) -> Vec<String> {
         .collect()
 }
 
+pub fn query_fits(text: &str) -> bool {
+    text.chars().count() <= crate::rules::SEARCH_CHARS_MAX && words(text).len() <= crate::rules::SEARCH_WORDS_MAX
+}
+
 pub fn match_query(text: &str) -> Option<String> {
     let words = words(text);
     if words.is_empty() {

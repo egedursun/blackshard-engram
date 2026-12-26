@@ -526,6 +526,7 @@ export const about: Messages["about"] = {
       free: "Free, forever",
       notes: "Release notes",
       source: "Source code",
+      logs: "Show logs",
     },
     license: {
       title: "License",

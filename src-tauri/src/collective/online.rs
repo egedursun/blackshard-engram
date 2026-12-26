@@ -151,7 +151,7 @@ pub fn ensure<R: tauri::Runtime>(app: &tauri::AppHandle<R>, profile: &str) {
         while let Some(state) = app.try_state::<AppState>() {
             let Some(data) = live(&state, &profile).filter(|_| !stop.is_cancelled()) else { break };
             let began = std::time::Instant::now();
-            match session(&app, &state, &data, &stop).await {
+            match crate::kept::step("collective_online", &profile, session(&app, &state, &data, &stop)).await.unwrap_or_else(|| Err(crate::kept::text())) {
                 Ok(()) => break,
                 Err(_) => {
                     if began.elapsed() > RETRY_MAX {

@@ -1,18 +1,20 @@
 import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
-import { fade } from "../../../fx/glow";
+import { cloneMaterials, fade } from "../../../fx/glow";
 import { buildProp } from "../../../fx/props";
 import { CHESS_SQUARE, CHESS_TOP } from "../../../items/corridor";
 import { extrasOf } from "../../../items/catalog";
 import { SEAT_HEIGHT } from "../../../items/furniture";
 import { forwardOf, headingOf, type Point } from "../../../layout";
 import type { Frame } from "../../frame";
-import { hunch } from "../../stance";
+import { hunch, nudge } from "../../stance";
 import { body, bump, held, lerp3, ramp, seated, smooth, spotOf } from "../kit";
 import { spot } from "../../spots";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot, Stopped } from "../types";
 import { carryHands, origin, plantStep, posed, reachTo, sidestep, sitDown, travel } from "./common";
 import type { Origin } from "../types";
+
+export const SEATED_AT_TABLE = "board_game";
 
 export const CHESS = {
   back: 0.1,
@@ -32,6 +34,7 @@ export const CHESS = {
   beckon: 1.0,
   lean: 1.0,
   far: { lean: 1.3, scoot: 0.16 },
+  twist: { per: 2.4, most: 0.8, side: 0.3, elbow: [-0.6, -0.4, 0] as Vec3 },
   watch: { look: 0.45, face: 0.8 },
   arc: 0.15,
   elbow: [-0.8, 0.5, -0.3] as Vec3,
@@ -66,9 +69,9 @@ export const CHESS_LOOP = WHITE + CHESS.move;
 export const CHESS_ENTER = CHESS.enterStep + CHESS.beckon + CHESS.sit + CHESS.think + CHESS.move;
 export const CHESS_EXIT = CHESS.leave.rise + CHESS.leave.beckon + CHESS.leave.out + CHESS.leave.turn;
 
-type Side = { stand: Origin; seat: Origin; front: Origin; stoolSeat: Point; stoolAside: Point };
+export type Side = { stand: Origin; seat: Origin; front: Origin; stoolSeat: Point; stoolAside: Point };
 
-function sideOf(s: Spot): Side {
+export function sideOf(s: Spot): Side {
   const f = forwardOf(s.look);
   const seat = origin(s.pose.x - f.x * CHESS.back, s.pose.y - f.y * CHESS.back, s.look);
   const front = origin(seat.x + f.x * CHESS.front, seat.y + f.y * CHESS.front, s.look);
@@ -88,19 +91,19 @@ function corner(s: Spot, sd: Side): { at: Origin; study: Origin } {
   return { at: origin(p.x, p.y, sd.front.heading), study: origin(p.x, p.y, headingOf(c[0] - p.x, c[2] - p.y)) };
 }
 
-function seatOfSide(sd: Side) {
+export function seatOfSide(sd: Side) {
   return { x: sd.seat.x, y: sd.seat.y, heading: sd.seat.heading, height: SEAT_HEIGHT, feet: CHESS.feet };
 }
 
-function square(s: Spot, sq: [number, number], up = 0): Vec3 {
+export function square(s: Spot, sq: [number, number], up = 0): Vec3 {
   return s.model((sq[0] - 3.5) * CHESS_SQUARE, CHESS_TOP + 0.018 + up, (sq[1] - 3.5) * CHESS_SQUARE);
 }
 
-function center(s: Spot): Vec3 {
+export function center(s: Spot): Vec3 {
   return s.model(0, CHESS_TOP, 0);
 }
 
-function beckon(f: Frame, sd: Side, k: number, t: number): Frame {
+export function beckon(f: Frame, sd: Side, k: number, t: number): Frame {
   const B = CHESS.beckonHand;
   const r = { x: -Math.cos(f.heading), y: Math.sin(f.heading) };
   const right = (sd.stoolAside.x - f.x) * r.x + (sd.stoolAside.y - f.y) * r.y > 0;
@@ -127,11 +130,12 @@ function moveSquares(m: MoveIndex): { from: [number, number]; to: [number, numbe
 }
 
 function play(s: Spot, f: Frame, m: MoveIndex, k: number): Frame {
-  const C = CHESS;
-  const far = m.color === "black";
   const sq = moveSquares(m);
-  const a = square(s, sq.from, C.grip);
-  const b = square(s, sq.to, C.grip);
+  return reachMove(f, square(s, sq.from, CHESS.grip), square(s, sq.to, CHESS.grip), m.color === "black", m.color === "white" ? "chess_white" : "chess_black", k);
+}
+
+export function reachMove(f: Frame, a: Vec3, b: Vec3, far: boolean, prop: string, k: number): Frame {
+  const C = CHESS;
   const reach = bump(k, 0, 1, 0.55);
   const carry = smooth((k - 0.35) / 0.3);
   const lift = Math.sin(Math.min(1, Math.max(0, (k - 0.3) / 0.4)) * Math.PI) * C.lift;
@@ -140,19 +144,26 @@ function play(s: Spot, f: Frame, m: MoveIndex, k: number): Frame {
   p[1] += C.arc * Math.sin(Math.PI * reach);
   f.body = hunch(f.body, (far ? C.far.lean : C.lean) * reach);
   f.body.hips = [f.body.hips[0], f.body.hips[1], f.body.hips[2] + (far ? C.far.scoot : C.scoot) * reach];
-  reachTo(f, "R", p, reach, { elbow: C.elbow, wrist: [0.5, 0, 0] });
+  const right = { x: -Math.cos(f.heading), y: Math.sin(f.heading) };
+  const aside = (over[0] - f.x) * right.x + (over[2] - f.y) * right.y;
+  const turn = Math.max(0, Math.min(C.twist.most, -aside * C.twist.per));
+  const yaw = turn * reach;
+  nudge(f.body, "spine", 0, yaw * 0.5, yaw * C.twist.side);
+  nudge(f.body, "chest", 0, yaw * 0.5, 0);
+  const elbow: Vec3 = [C.elbow[0] + C.twist.elbow[0] * turn, C.elbow[1] + C.twist.elbow[1] * turn, C.elbow[2] + C.twist.elbow[2] * turn];
+  reachTo(f, "R", p, reach, { elbow, wrist: [0.5, 0, 0] });
   const w = inHand(k);
-  if (w > 0) f.held = [held(m.color === "white" ? "chess_white" : "chess_black", "R", w)];
-  f.look = { p: square(s, sq.to), w: C.watch.look * reach };
+  if (w > 0) f.held = [held(prop, "R", w)];
+  f.look = { p: [b[0], b[1] - C.grip, b[2]], w: C.watch.look * reach };
   f.face = C.watch.face * reach;
   return f;
 }
 
-function seatedAt(sd: Side, t: number): Frame {
+export function seatedAt(sd: Side, t: number): Frame {
   return seated(seatOfSide(sd), t);
 }
 
-function mull(s: Spot, sd: Side, u: number, t: number): Frame {
+export function mull(s: Spot, sd: Side, u: number, t: number): Frame {
   const G = CHESS.glance;
   const f = seatedAt(sd, t);
   const a = square(s, CHESS.squares.white[0]);
@@ -204,12 +215,12 @@ function chessLoop(s: Spot, t: number, cycle: number): Frame {
   return play(s, seatedAt(sd, t), { color: "white", n: cycle + 1 }, Math.min(1, u / C.move));
 }
 
-function upright(f: Frame): Frame {
+export function upright(f: Frame): Frame {
   f.face = CHESS.glance.base;
   return f;
 }
 
-function thinking(s: Spot, sd: Side, u: number, t: number): Frame {
+export function thinking(s: Spot, sd: Side, u: number, t: number): Frame {
   const f = seatedAt(sd, t);
   f.look = { p: center(s), w: CHESS.glance.look };
   f.face = CHESS.glance.base;
@@ -239,7 +250,7 @@ export function seatedStop(st: Stopped | null): boolean {
   return st.t < UP + C.rise * 0.5 || st.t >= DOWN + C.sit * 0.5;
 }
 
-function chessExit(s: Spot, t: number, info: Info): Frame {
+export function chessExit(s: Spot, t: number, info: Info): Frame {
   const C = CHESS;
   const sd = sideOf(s);
   if (info.cut) {
@@ -299,7 +310,7 @@ export function stoolAt(s: Spot, which: 0 | 1, st: Pick<FxState, "phase" | "t" |
     return { x: p.x + (q.x - p.x) * e - back.x * bow, y: p.y + (q.y - p.y) * e - back.y * bow };
   };
   const run = (phase: Phase, t: number): Point => (phase === "enter" ? lerp(sd.stoolAside, sd.stoolSeat, (t - C.enterStep) / C.beckon) : sd.stoolSeat);
-  if (st.move !== "chess") return sd.stoolAside;
+  if (st.move !== "chess" && st.move !== SEATED_AT_TABLE) return sd.stoolAside;
   if (st.phase === "enter" || st.phase === "loop") return run(st.phase, st.t);
   const stop = st.stopped;
   const at = stop ? (stop.phase === "exit" ? sd.stoolAside : run(stop.phase, stop.t)) : sd.stoolSeat;
@@ -332,6 +343,7 @@ export function chessFx(live: Live) {
   const white = buildProp("chess_white");
   const black = buildProp("chess_black");
   for (const p of [white, black]) {
+    cloneMaterials(p);
     p.traverse((o) => (o.name = o.name || "fx.piece"));
     p.name = "fx.piece";
     live.root.add(p);
