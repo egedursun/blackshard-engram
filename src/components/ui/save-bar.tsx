@@ -71,7 +71,7 @@ export function SaveBar({ state, message, short, shortcut, saveLabel, saveIcon, 
               <Trash2 /> <span className="max-sm:sr-only">{removeLabel}</span>
             </Button>
           )}
-          <span className="flex min-w-0 items-center gap-2 text-[12.5px] [&>span:nth-child(2)]:truncate" aria-live="polite">
+          <span className="flex min-w-0 items-center gap-2 text-[12.5px] leading-5 [&>span:nth-child(2)]:min-w-0" aria-live="polite">
             {state === "dirty" ? (
               <>
                 <span className="size-2 shrink-0 rounded-full bg-warning" />
@@ -88,7 +88,7 @@ export function SaveBar({ state, message, short, shortcut, saveLabel, saveIcon, 
                 <span className="text-muted-foreground">{short ? <><span className="max-sm:hidden">{message}</span><span className="sm:hidden">{short}</span></> : message}</span>
               </>
             )}
-            {shortcut && <span className="hidden text-muted-foreground/70 sm:inline">· {shortcut(shortcutLabel("S"))}</span>}
+            {shortcut && <span className="hidden shrink-0 whitespace-nowrap text-muted-foreground/70 sm:inline">· {shortcut(shortcutLabel("S"))}</span>}
           </span>
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2">

@@ -4,6 +4,7 @@ import { t } from "@/i18n";
 import type { Photo } from "@/lib/api";
 import type { MemoryOwners } from "@/lib/memory-when";
 import { formatInteger, formatMemoryDate } from "@/lib/format";
+import { questionNumber } from "@/lib/questions";
 import { PhotoImage } from "@/components/photo-image";
 import { useMedia } from "@/lib/media-context";
 import { VideoThumb } from "@/components/media-player";
@@ -43,7 +44,7 @@ export function GalleryCard({ total, stats, writingTitles, memoryOwners, experie
     .slice(0, 6);
 
   function ownerLabel(photo: Photo): string {
-    if (photo.ownerKind === "answer") return photo.ownerKey;
+    if (photo.ownerKind === "answer") return questionNumber(photo.ownerKey);
     if (photo.ownerKind === "memory") return memoryOwners[photo.ownerKey]?.label || kinds.memory;
     if (photo.ownerKind === "standalone") return photo.takenOn ? formatMemoryDate(photo.takenOn) : kinds.standalone;
     if (photo.ownerKind === "experience") return experienceTitles[photo.ownerKey] || kinds.experience;

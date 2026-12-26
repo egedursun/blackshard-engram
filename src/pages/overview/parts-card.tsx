@@ -30,7 +30,7 @@ export function PartsCard({ answers, onOpenQuestion }: { answers: Record<string,
                 className="group grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_3.5rem] items-center gap-4 rounded-lg px-3 py-2.5 text-left transition-colors outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span className="min-w-0">
-                  <span className="block truncate text-[14.5px] font-medium text-foreground" title={p.title}>
+                  <span className="block text-[14.5px] leading-snug font-medium text-pretty text-foreground">
                     {p.title}
                   </span>
                   <span className="mt-2 block h-1 overflow-hidden rounded-full bg-foreground/[0.07]">

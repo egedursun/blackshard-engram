@@ -227,17 +227,19 @@ export function GalleryPage({
             </ul>
           )}
 
-          <div className="mt-10 flex flex-wrap items-center justify-between gap-3">
-            <Select aria-label={t.gallery.perPage} value={view.pageSize} onChange={(e) => patch({ pageSize: Number(e.target.value) })} className="w-36">
-              {PAGE_SIZES.map((n) => (
-                <option key={n} value={n}>
-                  {t.gallery.perPageOption(n)}
-                </option>
-              ))}
-            </Select>
-            <Pagination page={current} pageCount={pageCount} onPageChange={(page) => patch({ page })} />
-            <span className="w-36 max-sm:hidden" aria-hidden="true" />
-          </div>
+          {filtered.length > PAGE_SIZES[0] && (
+            <div className="mt-10 flex flex-wrap items-center justify-between gap-3">
+              <Select aria-label={t.gallery.perPage} value={view.pageSize} onChange={(e) => patch({ pageSize: Number(e.target.value) })} className="w-36">
+                {PAGE_SIZES.map((n) => (
+                  <option key={n} value={n}>
+                    {t.gallery.perPageOption(n)}
+                  </option>
+                ))}
+              </Select>
+              <Pagination page={current} pageCount={pageCount} onPageChange={(page) => patch({ page })} />
+              <span className="w-36 max-sm:hidden" aria-hidden="true" />
+            </div>
+          )}
         </div>
       </div>
       <PhotoLightbox

@@ -85,7 +85,7 @@ export function ModelTab({
   return (
     <div className="space-y-7">
       <Field title={L.provider} description={L.providerHint}>
-        <div className="grid grid-cols-4 gap-2 max-lg:grid-cols-2 max-md:grid-cols-1">
+        <div className="grid grid-cols-2 gap-2 max-md:grid-cols-1">
           {PROVIDERS.map((key) => {
             const connected = connections.isConnected(key);
             const selected = draft.provider === key;
