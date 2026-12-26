@@ -111,6 +111,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Washing the laundry is now a chore that comes after a few showers, no longer a pastime.
 
 ### Fixed
+- The World note's Turkish lines read as natural Turkish in every state. Each activity has a verbal-noun name ("flüt çalma", "su içme", "kitap okuma") or a plain noun ("duş", "kahve", the dish or the snack by name). A queued one is "Sırada: flüt çalma, sonra yemek.", a cancelled one "Sıradaki flüt çalma işi iptal oldu.", a cut one "Piyano çalma yarıda kaldı.", one a job came in on "Bu iş geldiğinde keman çalıyordum, yarıda bıraktım." or "…, önce onu bitirdim." (a snack: "Bu iş geldiğinde mutfakta ahududu yiyordum, yarıda bıraktım."), and a leftover "Yarım kalan: gitar çalma (bir iş geldi)." English is unchanged. Sound: none.
 - **Pool and bowling are playable.**
   - Pool aiming follows every drag at full frame rate. The cue used to move once per press, so it looked like a fraction of a frame per second.
   - The house now draws slowly behind an open 3D game, and pauses while the game is moving.

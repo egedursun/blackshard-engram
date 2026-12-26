@@ -1460,7 +1460,7 @@ async fn a_chat_switch_with_now_leaves_the_piano_for_the_harp_and_the_note_names
     let header = crate::text::say(crate::text::Code::NoteHeader, crate::text::Lang::Tr);
     let first = note.trim_start_matches(header.as_str()).trim_start().lines().next().unwrap_or_default();
     assert!(
-        first.starts_with("Şu an arp çalıyorum (başladı ") && first.ends_with(") · Sırada: flüt çalmak."),
+        first.starts_with("Şu an arp çalıyorum (başladı ") && first.ends_with(") · Sırada: flüt çalma."),
         "the note opens with what I do, since when and what is next: {note}"
     );
     let map = crate::here::map_text(crate::text::Lang::Tr, false);

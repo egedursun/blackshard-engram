@@ -1606,7 +1606,7 @@
      "has": "export const STRINGS"
     },
     {
-     "at": "server/src/text.rs:851",
+     "at": "server/src/text.rs:866",
      "has": "pub enum Lang"
     }
    ],
@@ -4805,7 +4805,7 @@
      "has": "let (tr, en) ="
     },
     {
-     "at": "server/src/life.rs:854",
+     "at": "server/src/life.rs:911",
      "has": "pub fn note_lines"
     },
     {
@@ -5679,7 +5679,7 @@
    "text": "The agent decides whether to resume leftovers: the note lists them as facts and says nothing more.",
    "impl": [
     {
-     "at": "server/src/life.rs:883",
+     "at": "server/src/life.rs:940",
      "has": "for t in &facts.leftovers {"
     }
    ],
@@ -8982,7 +8982,7 @@
    "text": "First come the seven needs' sentences, only when the world is open.",
    "impl": [
     {
-     "at": "server/src/life.rs:854",
+     "at": "server/src/life.rs:911",
      "has": "pub fn note_lines"
     },
     {
@@ -9004,7 +9004,7 @@
    "text": "Then activities since the last job, forced ones and agent-requested pastimes included, with only the last engine pastime.",
    "impl": [
     {
-     "at": "server/src/life.rs:868",
+     "at": "server/src/life.rs:925",
      "has": "for t in told_since(&facts.since) {"
     },
     {
@@ -9048,7 +9048,7 @@
      "has": "activity::tell_leftovers(&db, world, &told.leftovers)"
     },
     {
-     "at": "server/src/life.rs:883",
+     "at": "server/src/life.rs:940",
      "has": "for t in &facts.leftovers {"
     }
    ],
@@ -9121,7 +9121,7 @@
      "has": "pub fn wake_prompt"
     },
     {
-     "at": "server/src/text.rs:945",
+     "at": "server/src/text.rs:960",
      "has": "pub fn wake_words"
     }
    ],
@@ -9631,7 +9631,7 @@
      "has": "pub async fn summarize"
     },
     {
-     "at": "server/src/text.rs:902",
+     "at": "server/src/text.rs:917",
      "has": "pub fn memory_words"
     }
    ],
@@ -13595,7 +13595,7 @@
     },
     {
      "at": "src/panel/games/skill3d/sound.ts:35",
-     "has": "return catalogue !== null && sounds.enabled;"
+     "has": "return sounds.enabled;"
     },
     {
      "at": "src/panel/mix.tsx:77",
@@ -17672,7 +17672,7 @@
    "text": "Only the last engine pastime is mentioned in the job note.",
    "impl": [
     {
-     "at": "server/src/life.rs:854",
+     "at": "server/src/life.rs:911",
      "has": "pub fn note_lines"
     }
    ],
@@ -17690,7 +17690,7 @@
    "text": "Leftover (unfinished) activities are told only once.",
    "impl": [
     {
-     "at": "server/src/life.rs:854",
+     "at": "server/src/life.rs:911",
      "has": "pub fn note_lines"
     }
    ],
