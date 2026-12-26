@@ -8,9 +8,8 @@ import { HELD_FADE, cutSeconds } from "../../play";
 import { clonePose, frame, toWorld, type Foot, type Frame, type Held } from "../../frame";
 import { calmBody, nudge, plantedFeet } from "../../stance";
 import { spot } from "../../spots";
-import { clamp01, easedSpeed, pathOf, smooth, spotOf, walkAlong } from "../kit";
-import { pivot } from "../salon/common";
-import { lookTo, reachTo, seg, step } from "../private/util";
+import { clamp01, smooth, spotOf } from "../kit";
+import { lookTo, reachTo, seg, step, through, toCam } from "../private/util";
 import type { Ctx, FxState, Info, Kit, Live, MoveDef, Phase, Spot } from "../types";
 import { BILLIARDS, at as ballAt, ghost, simulate, tableOf, type Track, type Vec2 } from "./billiards";
 import { fade } from "../../../fx/glow";
@@ -25,9 +24,10 @@ export const POOL = {
   enter: 6.2,
   exit: 3.0,
   slot: 5.6,
-  stride: 0.35,
   backOff: 0.12,
-  travel: [0.22, 0.8] as [number, number],
+  waitTurn: 0.5,
+  watchUp: 1.3,
+  shown: { face: 2, upright: 1 },
   rerack: 2.6,
   home: 1.4,
   reach: 0.75,
@@ -426,7 +426,7 @@ function shotFrame(tb: Table, sc: Script, slotK: number, side: Side, u: number, 
     const b = ballsAt(sc, tt);
     return tb.w(b[0].x, tb.L.ballY, b[0].z);
   };
-  if (u < m[1]) return walkUpright(from, st.root, u / m[1], t, m[1], awayOf(tb, side));
+  if (u < m[1]) return walkUpright(from, st.root, u / m[1], t, awayOf(tb, side));
   if (u < m[2]) return downFrame(st, t, (u - m[1]) / (m[2] - m[1]), st.ball);
   if (u < m[8]) return addressFrame(st, t, strokeOffset(u), u < m[7] ? st.ball : ballNow(t));
   if (u < m[9]) return addressFrame(st, t, -C.stroke.through, st.target);
@@ -437,33 +437,14 @@ function stanceAt(tb: Table, sc: Script, k: number, side: Side): Stance {
   return stanceOf(tb, side, sc.cues[k], sc.dirs[k], sc.starts[k][C.shots[sc.mode][k].target], sc.starts[k].filter((_, i) => !sc.outs[k][i]));
 }
 
-function walkUpright(a: Where, b: Where, k: number, t: number, span = 1, away: THREE.Vector3 | null = null): Frame {
+function walkUpright(a: Where, b: Where, k: number, t: number, away: THREE.Vector3 | null = null): Frame {
   const off = away ? C.backOff : 0;
   const a2: Where = { x: a.x + (away?.x ?? 0) * off, y: a.y + (away?.z ?? 0) * off, heading: a.heading };
   const b2: Where = { x: b.x + (away?.x ?? 0) * off, y: b.y + (away?.z ?? 0) * off, heading: b.heading };
-  const dist = Math.hypot(b2.x - a2.x, b2.y - a2.y);
-  let f: Frame;
-  if (dist < C.stride) f = step(uprightFrame(a, t), uprightFrame(b, t), k);
-  else {
-    const go = Math.atan2(b2.x - a2.x, b2.y - a2.y);
-    const T = C.travel;
-    if (k < T[0]) f = glideTo(pivot(frameAt(a, t), a.heading, go, k / T[0]), a, a2, k / T[0]);
-    else if (k < T[1]) {
-      const path = pathOf([{ x: a2.x, y: a2.y }, { x: b2.x, y: b2.y }]);
-      const secs = (T[1] - T[0]) * span;
-      f = walkAlong(path, path.length * smooth((k - T[0]) / (T[1] - T[0])), t, go, go, undefined, undefined, easedSpeed(path.length, secs));
-    } else f = glideTo(pivot(frameAt(b, t), go, b.heading, (k - T[1]) / (1 - T[1])), b2, b, (k - T[1]) / (1 - T[1]));
-  }
+  const f = through([frameAt(a, t), frameAt(a2, t), frameAt(b2, t), frameAt(b, t)], k);
   const c = uprightFrame({ x: f.x, y: f.y, heading: f.heading }, t);
   f.hands = { R: c.hands.R, L: c.hands.L };
   f.held = c.held;
-  return f;
-}
-
-function glideTo(f: Frame, a: Where, b: Where, k: number): Frame {
-  const q = smooth(clamp01(k));
-  f.x = a.x + (b.x - a.x) * q;
-  f.y = a.y + (b.y - a.y) * q;
   return f;
 }
 
@@ -473,8 +454,8 @@ function awayOf(tb: Table, side: Side): THREE.Vector3 {
 
 export function homeOf(tb: Pick<Table, "s">, side: Side): Where {
   const s = tb.s;
-  if (side === "R" && s.alt) return { x: s.alt.pose.x, y: s.alt.pose.y, heading: s.alt.look };
-  return { x: s.pose.x, y: s.pose.y, heading: s.poseLook };
+  if (side === "R" && s.alt) return { x: s.alt.pose.x, y: s.alt.pose.y, heading: toCam(s.alt.look, C.waitTurn) };
+  return { x: s.pose.x, y: s.pose.y, heading: toCam(s.poseLook, C.waitTurn) };
 }
 
 function endOfSlot(tb: Table, sc: Script, k: number, side: Side): Where {
@@ -485,9 +466,9 @@ function endOfSlot(tb: Table, sc: Script, k: number, side: Side): Where {
 function waiting(tb: Table, sc: Script, side: Side, t: number, u: number, from: Where): Frame {
   const home = homeOf(tb, side);
   const b = ballsAt(sc, t)[0];
-  const watch = tb.w(b.x, tb.L.ballY, b.z);
+  const watch = tb.w(b.x, C.watchUp, b.z);
   const walk = Math.hypot(from.x - home.x, from.y - home.y) > 0.02;
-  const f = walk && u < C.home ? walkUpright(from, home, u / C.home, t, C.home, awayOf(tb, side)) : uprightFrame(home, t);
+  const f = walk && u < C.home ? walkUpright(from, home, u / C.home, t, awayOf(tb, side)) : uprightFrame(home, t);
   lookTo(f, watch, 0.5 * smooth(clamp01((u - (walk ? C.home : 0)) / 0.6)));
   return f;
 }
@@ -524,10 +505,9 @@ function pickupOf(tb: Table, side: Side): Pickup {
   const lying: Cue = { tip: tipW, dir: new THREE.Vector3(tipW[0] - butt[0], tipW[1] - butt[1], tipW[2] - butt[2]).normalize() };
   const pick = C.pickup[side];
   const grab = gripOf(lying, pick.along);
-  const home = homeOf(tb, side);
-  const r = tb.w(pick.root[0], 0, pick.root[1]);
+    const r = tb.w(pick.root[0], 0, pick.root[1]);
   const chalk = chalkSpot(tb, side);
-  return { root: { x: r[0], y: r[2], heading: home.heading }, grab, hand: [grab[0], grab[1] + C.grabUp, grab[2]], along: pick.along, lying, chalk: [chalk[0], chalk[1] + C.chalkUp, chalk[2]] };
+  return { root: { x: r[0], y: r[2], heading: side === "R" && tb.s.alt ? tb.s.alt.look : tb.s.poseLook }, grab, hand: [grab[0], grab[1] + C.grabUp, grab[2]], along: pick.along, lying, chalk: [chalk[0], chalk[1] + C.chalkUp, chalk[2]] };
 }
 
 function leaning(o: Where, t: number, k: number): Frame {
@@ -624,7 +604,7 @@ function enterFrame(tb: Table, side: Side, t: number): Frame {
   back.held = up.held;
   const kk = smooth(clamp01(q.k / 0.3));
   reachTo(back, "L", mix3(pk.chalk, hipAt(back), q.k / 0.3, 0.05), 1, { elbow: lerp3(arm.elbow, C.elbowHip, kk), wrist: lerp3(arm.wrist, C.wristHip, kk) });
-  const f = walkUpright(pk.root, home, clamp01((q.k - 0.3) / 0.7), t, (C.enterMarks[8] - C.enterMarks[7]) * 0.7, awayOf(tb, side));
+  const f = walkUpright(pk.root, home, clamp01((q.k - 0.3) / 0.7), t, awayOf(tb, side));
   if (q.k < 0.3) return back;
   return f;
 }
@@ -655,7 +635,7 @@ function exitFrame(tb: Table, side: Side, t: number, info: Info): Frame {
   }
   const pk = pickupOf(tb, side);
   const q = seg(t, C.exitMarks);
-  if (q.i === 0) return walkUpright(home, pk.root, q.k, t, C.exitMarks[1], awayOf(tb, side));
+  if (q.i === 0) return walkUpright(home, pk.root, q.k, t, awayOf(tb, side));
   if (q.i === 1) return lift(pk, t, 1 - q.k);
   if (q.i === 2) {
     const f = leaning(pk.root, t, 1 - smooth(q.k));
@@ -745,8 +725,8 @@ const ALLOW = [
 ];
 
 export const POOL_MOVES: MoveDef[] = [
-  { id: "pool", ...shared, allow: ALLOW, frame: poolFrame },
-  { id: "pool.duel", ...shared, allow: ALLOW, frame: poolFrame },
+  { id: "pool", ...shared, ...C.shown, allow: ALLOW, frame: poolFrame },
+  { id: "pool.duel", ...shared, ...C.shown, allow: ALLOW, frame: poolFrame },
   { id: "pool.robot", ...shared, group: "robot", allow: ALLOW, startAt: (s) => ({ x: s.alt!.stand.x, y: s.alt!.stand.y, heading: s.alt!.look }), frame: poolFrame },
 ];
 
