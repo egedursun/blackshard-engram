@@ -101,6 +101,29 @@ describe("account menu", () => {
     expect(commandCalls("sign_out")).toHaveLength(1);
   });
 
+  test.each(["tr", "en"] as const)("shows a locked profile Engram World is waiting for and opens its sign-in (%s)", async (lang) => {
+    setDeviceLanguage(lang);
+    const props = setup({
+      list_profiles: [ME, OTHER, profile("c".repeat(32), "Venera")],
+      profile_runtimes: [
+        { id: ME.id, open: true, unseen: 0, worldWaiting: false },
+        { id: OTHER.id, open: false, unseen: 0, worldWaiting: false },
+        { id: "c".repeat(32), open: false, unseen: 0, worldWaiting: true },
+      ],
+    });
+    const user = userEvent.setup();
+    const trigger = screen.getByRole("button", { name: t.shell.accountMenu.label });
+    await waitFor(() => expect(within(trigger).getByLabelText(t.shell.accountMenu.worldWaitingFor("Venera"))).toBeInTheDocument());
+    await user.click(trigger);
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByText(t.shell.accountMenu.worldWaiting)).toBeInTheDocument();
+    const item = within(menu).getByText("Venera").closest("[data-world-waiting]") as HTMLElement;
+    expect(within(item).getByText(t.profiles.users.worldWaiting)).toBeInTheDocument();
+    expect(within(menu).queryByText("Ömer"), "a locked profile World isn't waiting for stays out").not.toBeInTheDocument();
+    await user.click(item);
+    await waitFor(() => expect(props.onLeave).toHaveBeenCalledWith("c".repeat(32)));
+  });
+
   test("account, lock and quit actions", async () => {
     setDeviceLanguage("en");
     const props = setup({ quit_app: () => Promise.reject({ message: "busy" }) });
