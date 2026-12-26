@@ -30,13 +30,14 @@ export const TENNIS = {
   pick: [-0.12, 0, 0.53] as Vec3,
   bow: 1.55,
   pickStance: 0.85,
-  stance: { hips: -0.065, back: 0.02, spread: 0.19, stagger: 0.05, knee: 0.25, lean: [0.1, 0.1, 0.06, -0.12] as [number, number, number, number], share: [0.25, 0.35, 0.4] as [number, number, number] },
+  stance: { hips: -0.004, dip: 0.12, pick: 0.05, back: -0.02, spread: 0.19, stagger: 0.05, knee: 0.25, lean: [0.2, 0.1, 0.06, -0.2] as [number, number, number, number], share: [0.25, 0.35, 0.4] as [number, number, number] },
   top: GEAR.height,
   ball: GEAR.ball,
   face: GEAR.ball + 0.004,
   palm: 0.042,
   pickUp: 0.024,
   look: 0.7,
+  view: { face: 1.2, open: 1, upright: 1 },
   bounce: { own: 0.8, far: 0.75, slow: 0.8, serve: [1, 0.95, 0.8] as [number, number, number] },
   pads: {
     ready: pad([0.16, 1.17, 0.44], [0.3, 0.8, 0.45], [0, -0.2, 1]),
@@ -366,7 +367,7 @@ export function bladeOf(s: Spot, side: Side, t: number, cycle: number, game: Gam
 function stanceBody(t: number, amount: number, twist: number, dip: number, bowK: number): Pose {
   const S = C.stance;
   const p = calmBody(t);
-  p.hips = [0, (S.hips - dip) * amount - 0.02 * bowK, S.back * amount - 0.06 * bowK];
+  p.hips = [0, (S.hips - dip * S.dip) * amount - 0.02 * bowK - (S.pick * bowK) / C.bow, S.back * amount - 0.06 * bowK];
   nudge(p, "hips", S.lean[0] * amount + 0.12 * bowK, S.share[0] * twist);
   nudge(p, "spine", S.lean[1] * amount + 0.2 * bowK, S.share[1] * twist);
   nudge(p, "chest", S.lean[2] * amount + 0.12 * bowK, S.share[2] * twist);
@@ -693,6 +694,7 @@ function moveOf(id: string, group: MoveDef["group"], game: (ctx: Ctx) => Game, l
     loop,
     exit: C.exit,
     facing: robot ? "item" : "pose",
+    ...(robot ? {} : C.view),
     exitBlend: 0.15,
     allow: ALLOW,
     startAt: robot ? (s) => ({ x: s.alt!.stand.x, y: s.alt!.stand.y, heading: s.alt!.look }) : undefined,

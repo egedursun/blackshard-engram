@@ -31,14 +31,15 @@ export const FOOS = {
   exit: 1.4,
   exitMarks: [0, 0.5, 1.4],
   step: 0.08,
-  shuffle: { share: 0.65, max: 0.24 },
+  view: { face: 1.2, open: 1, upright: 1 },
+  shuffle: { share: 0.8, max: 0.3 },
   ball: F.ball,
   front: 0.032,
   lift: 1.4,
   kick: { back: 0.15, follow: 0.1, settle: 0.4, wind: 0.75, through: 1.1 },
   pass: { up: 0.12, band: 0.05, past: 0.03, down: 0.16, step: 0.002 },
   hand: { up: 0.016, arc: 0.07, travel: 0.26, elbowL: [0.7, -1, -0.4] as Vec3, elbowR: [-0.7, -1, -0.4] as Vec3, wristL: [0, 0, -0.2] as Vec3, wristR: [0, 0, 0.2] as Vec3, roll: 0.5, hold: -0.025 },
-  stance: { hips: -0.05, lean: [0.14, 0.16, 0.1, -0.2] as [number, number, number, number], spread: 0.17, knee: 0.22, shift: 0.07, turn: 0.12 },
+  stance: { hips: -0.002, back: -0.05, lean: [0.38, 0.16, 0.1, -0.36] as [number, number, number, number], spread: 0.15, knee: 0.22, shift: 0.035, turn: 0.12 },
   serve: { leave: 1.3, cup: 0.75, grab: 0.6, lift: 0.25, drop: 0.2, back: 0.5, appear: 0.9, high: 0.035, over: [0, 0.035, -0.005] as Vec3 },
   enterMarks: [0, 0.6, 1.0],
   modes: { def: ["goalie", "def"], guard: ["goalie", "mid"], mid: ["def", "mid"], att: ["mid", "att"] } as Record<Mode, [string, string]>,
@@ -420,7 +421,7 @@ function headingOf(s: Spot, side: Side): number {
 function stanceBody(t: number, amount: number, shift: number): Pose {
   const S = C.stance;
   const p = calmBody(t);
-  p.hips = [-shift * amount, S.hips * amount, 0];
+  p.hips = [-shift * amount, S.hips * amount, S.back * amount];
   nudge(p, "hips", S.lean[0] * amount, 0, -shift * 0.6 * amount);
   nudge(p, "spine", S.lean[1] * amount, -shift * S.turn * 4 * amount, shift * 0.9 * amount);
   nudge(p, "chest", S.lean[2] * amount, -shift * S.turn * 4 * amount, shift * 0.6 * amount);
@@ -667,6 +668,7 @@ function moveOf(id: string, group: MoveDef["group"], game: Game, robot: boolean)
     loop: planOf(game).loop,
     exit: C.exit,
     facing: robot ? "item" : "pose",
+    ...(robot ? {} : C.view),
     exitBlend: 0.2,
     allow: ALLOW,
     grips: ["foos.grip"],
