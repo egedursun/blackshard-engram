@@ -279,7 +279,7 @@ pub fn kick<R: Runtime>(app: AppHandle<R>, data: Arc<UserData>) {
                 running.insert(key.clone());
             }
             if let Ok(conn) = data.conn() {
-                let _ = conn.execute("UPDATE dna_files SET status = 'running' WHERE id = ?1", [&file.id]);
+                crate::noted::kept("dna_status", conn.execute("UPDATE dna_files SET status = 'running' WHERE id = ?1", [&file.id]));
             }
             emit(&app, &data.profile_id, AnalysisEvent { file_id: file.id.clone(), status: "running".into(), stage: Some("start".into()), progress: Some(0.0), part: None, parts: None, error: None });
             let work = work_dir(&data, &file.id);
@@ -290,7 +290,7 @@ pub fn kick<R: Runtime>(app: AppHandle<R>, data: Arc<UserData>) {
             let genotypes = genotypes_path(&data, &file.id);
             let job = super::Job { file: &path, work: &work, output: &output, genotypes: &genotypes };
             let profile = data.profile_id.clone();
-            let outcome = super::analyze(&app, &state.dna_engine, &models_dir, &job, |p| {
+            let outcome = crate::kept::step_blocking("dna_analysis", &data.profile_id, || super::analyze(&app, &state.dna_engine, &models_dir, &job, |p| {
                 *crate::state::lock(working()) = Some(profile.clone());
                 if state.runtime(&profile).is_none() {
                     state.dna_engine.cancel();
@@ -302,13 +302,14 @@ pub fn kick<R: Runtime>(app: AppHandle<R>, data: Arc<UserData>) {
                 let result: Value = serde_json::from_str(&text).map_err(|e| AppError::Internal(e.to_string()))?;
                 let seconds = reply.get("seconds").and_then(Value::as_f64).unwrap_or(0.0);
                 save(&*data.conn()?, &file.id, &result, seconds)
-            });
+            }))
+            .unwrap_or_else(|| Err(crate::kept::failure()));
             *crate::state::lock(working()) = None;
             let _ = fs::remove_file(&output);
             let _ = fs::remove_dir_all(&work);
             if outcome.is_err() && state.runtime(&data.profile_id).is_none() {
                 if let Ok(conn) = data.conn() {
-                    let _ = conn.execute("UPDATE dna_files SET status = 'pending' WHERE id = ?1", [&file.id]);
+                    crate::noted::kept("dna_status", conn.execute("UPDATE dna_files SET status = 'pending' WHERE id = ?1", [&file.id]));
                 }
                 if let Ok(mut running) = RUNNING.lock() {
                     running.remove(&key);
@@ -320,7 +321,7 @@ pub fn kick<R: Runtime>(app: AppHandle<R>, data: Arc<UserData>) {
                 Err(e) => {
                     let message = e.to_string();
                     if let Ok(conn) = data.conn() {
-                        let _ = conn.execute("UPDATE dna_files SET status = 'failed', error = ?2, analyzed_at = ?3 WHERE id = ?1", params![file.id, message, crate::commands::common::now_ms()]);
+                        crate::noted::kept("dna_status", conn.execute("UPDATE dna_files SET status = 'failed', error = ?2, analyzed_at = ?3 WHERE id = ?1", params![file.id, message, crate::commands::common::now_ms()]));
                     }
                     emit(&app, &data.profile_id, AnalysisEvent { file_id: file.id.clone(), status: "failed".into(), stage: None, progress: None, part: None, parts: None, error: Some(message) });
                 }

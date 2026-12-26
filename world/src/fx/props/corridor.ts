@@ -17,6 +17,12 @@ function piece(color: () => THREE.MeshStandardMaterial): THREE.Group {
   return o;
 }
 
+function disc(name: string, color: () => THREE.MeshStandardMaterial, r: number, h: number): THREE.Group {
+  const o = g(`${name}_piece`);
+  put(o, G.cyl(r, r, h, 20), color(), [0, -0.02 + h / 2, 0]);
+  return o;
+}
+
 export const PROPS: Record<string, PropBuild> = {
   watering_can: () => {
     const o = g("watering_can");
@@ -34,4 +40,8 @@ export const PROPS: Record<string, PropBuild> = {
   },
   chess_white: () => piece(M.white),
   chess_black: () => piece(M.ink),
+  dama_white: () => disc("dama", M.white, 0.015, 0.007),
+  dama_black: () => disc("dama", M.ink, 0.015, 0.007),
+  checker_white: () => disc("checker", M.white, 0.0115, 0.006),
+  checker_black: () => disc("checker", M.ink, 0.0115, 0.006),
 };

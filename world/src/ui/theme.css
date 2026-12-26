@@ -63,6 +63,59 @@
   --destructive-soft: rgb(255 95 126 / 0.12);
   --info-soft: rgb(34 211 238 / 0.1);
   --radius: 0.75rem;
+  --board-light: #8277c4;
+  --board-dark: #3d3478;
+  --board-frame: #14112c;
+  --board-edge: #4a3f96;
+  --board-mark: #22d3ee;
+  --board-pick: #8b6cff;
+  --board-check: #ff5f7e;
+  --piece-light: #f7f1e3;
+  --piece-light-shade: #d9cfb8;
+  --piece-light-edge: #1d1834;
+  --piece-dark: #16112a;
+  --piece-dark-shade: #2c2450;
+  --piece-dark-edge: #eee8ff;
+  --felt: #4a4190;
+  --felt-edge: #4f4699;
+  --point-a: #5b3fd6;
+  --point-b: #0e7490;
+  --die-face: #f6f3ff;
+  --die-pip: #1e1b4b;
+  --dart-black: #1b1730;
+  --dart-cream: #efe6cf;
+  --dart-red: #d9435e;
+  --dart-green: #1f9d76;
+  --dart-wire: #a7a1c9;
+  --dart-rim: #0f0c22;
+  --dart-flight: #22d3ee;
+  --dart-flight-them: #f472b6;
+  --target-gold: #f5c84b;
+  --target-red: #e5484d;
+  --target-blue: #3b82f6;
+  --target-black: #1a1530;
+  --target-white: #f4f1ea;
+  --target-line: #6b6290;
+  --lane: #c89b62;
+  --lane-grain: #b5864f;
+  --lane-gutter: #221c44;
+  --lane-arrow: #7a5530;
+  --pin: #f7f4ee;
+  --pin-band: #d9435e;
+  --ball-mine: #22d3ee;
+  --ball-them: #f472b6;
+  --pool-rail: #2a2155;
+  --pool-pocket: #08060f;
+  --pool-cue: #d8b583;
+  --ball-1: #f5c84b;
+  --ball-2: #3b6fe0;
+  --ball-3: #e5484d;
+  --ball-4: #7c4dcc;
+  --ball-5: #f08c2e;
+  --ball-6: #1f9d76;
+  --ball-7: #8a2d3b;
+  --ball-8: #141024;
+  --ball-cue: #f7f4ee;
   color-scheme: dark;
 }
 
@@ -100,6 +153,59 @@
   --color-success-deep: var(--success-deep);
   --color-warning-deep: var(--warning-deep);
   --color-destructive-deep: var(--destructive-deep);
+  --color-board-light: var(--board-light);
+  --color-board-dark: var(--board-dark);
+  --color-board-frame: var(--board-frame);
+  --color-board-edge: var(--board-edge);
+  --color-board-mark: var(--board-mark);
+  --color-board-pick: var(--board-pick);
+  --color-board-check: var(--board-check);
+  --color-piece-light: var(--piece-light);
+  --color-piece-light-shade: var(--piece-light-shade);
+  --color-piece-light-edge: var(--piece-light-edge);
+  --color-piece-dark: var(--piece-dark);
+  --color-piece-dark-shade: var(--piece-dark-shade);
+  --color-piece-dark-edge: var(--piece-dark-edge);
+  --color-felt: var(--felt);
+  --color-felt-edge: var(--felt-edge);
+  --color-point-a: var(--point-a);
+  --color-point-b: var(--point-b);
+  --color-die-face: var(--die-face);
+  --color-die-pip: var(--die-pip);
+  --color-dart-black: var(--dart-black);
+  --color-dart-cream: var(--dart-cream);
+  --color-dart-red: var(--dart-red);
+  --color-dart-green: var(--dart-green);
+  --color-dart-wire: var(--dart-wire);
+  --color-dart-rim: var(--dart-rim);
+  --color-dart-flight: var(--dart-flight);
+  --color-dart-flight-them: var(--dart-flight-them);
+  --color-target-gold: var(--target-gold);
+  --color-target-red: var(--target-red);
+  --color-target-blue: var(--target-blue);
+  --color-target-black: var(--target-black);
+  --color-target-white: var(--target-white);
+  --color-target-line: var(--target-line);
+  --color-lane: var(--lane);
+  --color-lane-grain: var(--lane-grain);
+  --color-lane-gutter: var(--lane-gutter);
+  --color-lane-arrow: var(--lane-arrow);
+  --color-pin: var(--pin);
+  --color-pin-band: var(--pin-band);
+  --color-ball-mine: var(--ball-mine);
+  --color-ball-them: var(--ball-them);
+  --color-pool-rail: var(--pool-rail);
+  --color-pool-pocket: var(--pool-pocket);
+  --color-pool-cue: var(--pool-cue);
+  --color-ball-1: var(--ball-1);
+  --color-ball-2: var(--ball-2);
+  --color-ball-3: var(--ball-3);
+  --color-ball-4: var(--ball-4);
+  --color-ball-5: var(--ball-5);
+  --color-ball-6: var(--ball-6);
+  --color-ball-7: var(--ball-7);
+  --color-ball-8: var(--ball-8);
+  --color-ball-cue: var(--ball-cue);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -117,6 +223,12 @@
   --animate-accordion-down: accordion-down 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-accordion-up: accordion-up 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-nudge: nudge 1.6s ease-in-out infinite;
+  --animate-piece-slide: piece-slide 0.32s cubic-bezier(0.22, 0.8, 0.24, 1) both;
+  --animate-die-roll: die-roll 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-mark-in: mark-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-think: think 1.4s ease-in-out infinite;
+  --animate-land-in: land-in 0.42s cubic-bezier(0.16, 0.9, 0.3, 1.2) both;
+  --animate-pin-fall: pin-fall 0.5s cubic-bezier(0.4, 0, 0.6, 1) both;
 }
 
 @keyframes bs-beam {
@@ -139,6 +251,71 @@
   50% { opacity: 1; transform: scale(1.06); }
 }
 
+@keyframes piece-slide {
+  from {
+    transform: translate(var(--from-x, 0), var(--from-y, 0));
+  }
+  to {
+    transform: translate(0, 0);
+  }
+}
+@keyframes die-roll {
+  0% {
+    transform: translateY(-14px) rotate(-220deg) scale(0.6);
+    opacity: 0;
+  }
+  65% {
+    transform: translateY(2px) rotate(12deg) scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes mark-in {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes land-in {
+  0% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(0.92);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes pin-fall {
+  from {
+    transform: rotate(0deg) scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: rotate(var(--fall, 70deg)) scale(0.8);
+    opacity: 0.22;
+  }
+}
+@keyframes think {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
 @keyframes nudge {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(1.5px); }
