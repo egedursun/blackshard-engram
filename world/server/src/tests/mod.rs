@@ -19,6 +19,7 @@ mod low_net;
 mod low_store;
 mod made;
 mod media;
+mod minigames;
 mod mirror;
 mod parity;
 mod perf;

@@ -234,6 +234,14 @@ fn the_screen_reads_the_autostart_state_and_a_development_build_never_registers(
 }
 
 #[test]
+fn the_screen_asks_to_bring_blackshard_forward_only_for_a_connection_it_knows() {
+    let rig = rig();
+    let page = rig.server.as_str();
+    assert_eq!(call(&rig, page, "screen_blackshard_front", json!({ "connection": 999 })), Ok(json!(false)));
+    assert!(call(&rig, "https://example.com/", "screen_blackshard_front", json!({ "connection": 999 })).is_err());
+}
+
+#[test]
 fn the_screen_tells_the_shell_its_language() {
     use engram_world_desktop::words::Lang;
     let rig = rig();

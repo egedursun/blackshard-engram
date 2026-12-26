@@ -1,0 +1,129 @@
+import { createContext, useContext, useSyncExternalStore } from "react";
+
+import type { GameKind, GamePane, ServerEnvelope, Text } from "../../protocol";
+import { GameError, gameApi, type GameApi, type GameVerb } from "./api";
+
+export type GameState = {
+  pane: GamePane;
+  open: boolean;
+  busy: boolean;
+  error: Text | null;
+  picking: GameKind | null;
+};
+
+const EMPTY: GamePane = { game: null, offer: null };
+
+export class GameStore {
+  state: GameState = { pane: EMPTY, open: false, busy: false, error: null, picking: null };
+  private listeners = new Set<() => void>();
+  private seenOffer: number | null = null;
+  private loaded = false;
+
+  constructor(private api: GameApi = gameApi) {}
+
+  subscribe = (fn: () => void): (() => void) => {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  };
+
+  get = (): GameState => this.state;
+
+  private set(next: Partial<GameState>): void {
+    this.state = { ...this.state, ...next };
+    for (const fn of this.listeners) fn();
+  }
+
+  private take(pane: GamePane): void {
+    const offer = pane.offer?.offer_id ?? null;
+    const fresh = offer !== null && offer !== this.seenOffer;
+    this.seenOffer = offer;
+    const live = pane.game !== null && (pane.game.status === "playing" || pane.game.status === "paused");
+    this.set({ pane, open: this.state.open || fresh || (live && !this.loaded) });
+    this.loaded = true;
+  }
+
+  apply(env: ServerEnvelope): void {
+    const e = env.event as { type: string };
+    if (e.type === "game") {
+      const { game, offer } = env.event as unknown as GamePane;
+      this.take({ game, offer });
+    } else if (e.type === "snapshot") {
+      void this.refresh();
+    }
+  }
+
+  async refresh(): Promise<void> {
+    try {
+      this.take(await this.api.pane());
+    } catch {
+      return;
+    }
+  }
+
+  setOpen(open: boolean): void {
+    this.set({ open, error: null });
+  }
+
+  toggle(): void {
+    this.setOpen(!this.state.open);
+  }
+
+  pick(kind: GameKind | null): void {
+    this.set({ picking: kind });
+  }
+
+  private async run(work: () => Promise<GamePane>): Promise<boolean> {
+    if (this.state.busy) return false;
+    this.set({ busy: true, error: null });
+    try {
+      this.take(await work());
+      this.set({ busy: false });
+      return true;
+    } catch (err) {
+      this.set({ busy: false, error: err instanceof GameError ? err.text : null });
+      return false;
+    }
+  }
+
+  start(kind: GameKind, color: "white" | "black" | null, conversation: number | null): Promise<boolean> {
+    return this.run(() => this.api.start({ kind, ...(color ? { color } : {}), ...(conversation !== null ? { conversation_id: conversation } : {}) })).then((ok) => {
+      if (ok) this.set({ picking: null });
+      return ok;
+    });
+  }
+
+  chess(from: number, to: number, promo: string | null): Promise<boolean> {
+    return this.run(() => this.api.move({ from, to, ...(promo ? { promo } : {}) }));
+  }
+
+  dama(path: number[]): Promise<boolean> {
+    return this.run(() => this.api.move({ path }));
+  }
+
+  hop(from: number, to: number): Promise<boolean> {
+    return this.run(() => this.api.move({ from, to }));
+  }
+
+  act(verb: GameVerb): Promise<boolean> {
+    return this.run(() => this.api.act(verb));
+  }
+
+  answer(accept: boolean, conversation: number | null): Promise<boolean> {
+    const id = this.state.pane.offer?.offer_id;
+    if (id === undefined) return Promise.resolve(false);
+    return this.run(() => this.api.answer(id, accept, conversation));
+  }
+}
+
+export const GameContext = createContext<GameStore | null>(null);
+
+export function useGameStore(): GameStore {
+  const store = useContext(GameContext);
+  if (!store) throw new Error("GameContext missing");
+  return store;
+}
+
+export function useGame<T>(pick: (s: GameState) => T): T {
+  const store = useGameStore();
+  return useSyncExternalStore(store.subscribe, () => pick(store.get()), () => pick(store.get()));
+}

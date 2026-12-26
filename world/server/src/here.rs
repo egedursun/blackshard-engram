@@ -14,6 +14,7 @@ pub enum Doing {
     Standing,
     Walking { to: Option<Point> },
     Life(&'static str),
+    Eating(&'static str),
     Sitting,
     Using,
     Cryo,
@@ -94,6 +95,11 @@ pub fn live_names(kind: &str) -> Vec<String> {
     let mut out: Vec<String> = LIFE.iter().filter(|(_, _, item, _)| *item == kind).map(|(n, _, _, _)| n.to_string()).collect();
     out.extend(EXERCISES.iter().filter(|(_, item)| *item == kind).map(|(v, _)| format!("{EXERCISE} {v}")));
     out.extend(LEISURE.iter().filter(|(_, item)| *item == kind).map(|(n, _)| n.to_string()));
+    for c in crate::choices::CHOICES.iter().filter(|c| c.kind != EXERCISE) {
+        if !out.iter().any(|n| n == c.kind) && (c.ids)().into_iter().any(|id| (c.item)(id) == Some(kind)) {
+            out.push(c.kind.to_string());
+        }
+    }
     if NAP_SEATS.contains(&kind) {
         out.push(NAP.to_string());
     }
@@ -261,6 +267,13 @@ fn doing_line(seen: &Seen, lang: Lang) -> String {
         Doing::Cryo => w(lang, HereWords::Cryo).to_string(),
         Doing::Sitting => fill(w(lang, HereWords::Sitting), &[("item", &item())]),
         Doing::Using => fill(w(lang, HereWords::Using), &[("item", &item())]),
+        Doing::Eating(id) => match crate::rules::snacks::snack_of(id) {
+            Some(s) => {
+                let (tr, en) = crate::text::snacks::said(crate::text::snacks::SnackWords::Eating, s);
+                fill(w(lang, HereWords::Doing), &[("doing", lang.pick((&tr, &en)))])
+            }
+            None => w(lang, HereWords::Standing).to_string(),
+        },
         Doing::Life(kind) => match doing(kind) {
             Some(d) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick(d))]),
             None => w(lang, HereWords::Standing).to_string(),
@@ -371,7 +384,7 @@ pub fn lines(seen: &Seen, look: &Look, when: &CalendarView, rules: &Rules) -> No
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::protocol::Physique;
     use crate::rules::RULES;
@@ -537,7 +550,7 @@ mod tests {
                 "Saçım: kısa, kahverengi. Üstümde: mavi ceket, lacivert kumaş pantolon, lacivert spor ayakkabı.",
                 "Koridorda robot yok.",
                 "Bugün 25 Aralık 2026, Cuma. Saat 12:06. Mevsim: kış. Günün vakti: öğle.",
-                "Bulunduğum yerin komşuları: salon, yatak odası, spor odası, kütüphane, komuta odası, atölye, robot odası, inceleme odası, görüşme odası, laboratuvar, müzik odası, teras, oyun odası, sinema odası, hobi odası.",
+                "Bulunduğum yerin komşuları: salon, yatak odası, spor odası, kütüphane, komuta odası, atölye, robot odası, inceleme odası, görüşme odası, laboratuvar, müzik odası, teras, bar, oyun odası, sinema odası, hobi odası.",
                 map_text(Lang::Tr),
             ]
         );
@@ -550,7 +563,7 @@ mod tests {
                 "My hair: short, brown. I am wearing: blue jacket, navy trousers, navy trainers.",
                 "There are no robots in the corridor.",
                 "Today is Friday, 25 December 2026. The time is 12:06. The season: winter. The time of day: midday.",
-                "The places next to where I am: living room, bedroom, gym, library, command room, workshop, robot room, review room, meeting room, lab, music room, terrace, game room, cinema room, hobby room.",
+                "The places next to where I am: living room, bedroom, gym, library, command room, workshop, robot room, review room, meeting room, lab, music room, terrace, bar, game room, cinema room, hobby room.",
                 map_text(Lang::En),
             ]
         );
@@ -623,7 +636,7 @@ mod tests {
         );
     }
 
-    const TR_BANNED_STEMS: [&str; 13] = [
+    pub(crate) const TR_BANNED_STEMS: [&str; 13] = [
         "istersen",
         "isteyebilir",
         "unutma",
@@ -638,11 +651,11 @@ mod tests {
         "bence",
         "hatırla",
     ];
-    const TR_MUST_ENDINGS: [&str; 6] = ["meli", "malı", "malısın", "melisin", "malıyım", "meliyim"];
-    const TR_NOUNS: [&str; 1] = ["sarmalı"];
-    const TR_MAY_PARTS: [&str; 2] = ["abilir", "ebilir"];
-    const TR_BANNED_WORDS: [&str; 8] = ["sen", "seni", "sana", "senin", "siz", "kullan", "yap", "git"];
-    const EN_BANNED: [&str; 24] = [
+    pub(crate) const TR_MUST_ENDINGS: [&str; 6] = ["meli", "malı", "malısın", "melisin", "malıyım", "meliyim"];
+    pub(crate) const TR_NOUNS: [&str; 1] = ["sarmalı"];
+    pub(crate) const TR_MAY_PARTS: [&str; 2] = ["abilir", "ebilir"];
+    pub(crate) const TR_BANNED_WORDS: [&str; 8] = ["sen", "seni", "sana", "senin", "siz", "kullan", "yap", "git"];
+    pub(crate) const EN_BANNED: [&str; 24] = [
         "should", "must", "consider", "remember", "try", "please", "tell", "need", "needs", "you", "your", "might", "could", "ought", "better", "suggest",
         "advice", "don't", "can", "let's", "may", "want", "go", "use",
     ];
@@ -711,7 +724,7 @@ mod tests {
         out
     }
 
-    fn words(text: &str) -> Vec<String> {
+    pub(crate) fn words(text: &str) -> Vec<String> {
         text.split(|c: char| !c.is_alphabetic() && c != '\'')
             .filter(|w| !w.is_empty())
             .map(|w| w.to_lowercase())
@@ -792,6 +805,16 @@ mod tests {
                 books: Vec::new(),
             });
         }
+        for s in crate::rules::snacks::SNACKS {
+            all.push(Seen {
+                at: stand("pantry_1"),
+                doing: Doing::Eating(s.id),
+                item: Some("pantry_1"),
+                robots: Vec::new(),
+                drunk: 0,
+                books: Vec::new(),
+            });
+        }
         all.push(Seen { books: shelf(), ..bedroom() });
         let sober = all.len();
         for level in 1..=crate::rules::DRUNK_TOP + 1 {
@@ -800,6 +823,21 @@ mod tests {
             }
         }
         all
+    }
+
+    #[test]
+    fn eating_a_named_snack_says_which_and_the_pantry_and_bowl_list_what_is_taken_there() {
+        let seen = Seen {
+            at: stand("pantry_1"),
+            doing: Doing::Eating("turkish_delight"),
+            item: Some("pantry_1"),
+            ..bedroom()
+        };
+        assert_eq!(doing_line(&seen, Lang::Tr), "Şu an mutfakta lokum yiyorum.");
+        assert_eq!(doing_line(&seen, Lang::En), "Right now I am eating Turkish delight in the kitchen.");
+        assert_eq!(live_names("pantry"), ["snack"]);
+        assert_eq!(live_names("fridge"), ["snack"]);
+        assert_eq!(live_names("kitchen_island"), ["fruit"]);
     }
 
     #[test]
