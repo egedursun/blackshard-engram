@@ -10950,7 +10950,7 @@
    "text": "Stored times are UTC epoch milliseconds.",
    "impl": [
     {
-     "at": "server/src/db.rs:491",
+     "at": "server/src/db.rs:495",
      "has": "pub fn now_ms"
     }
    ],
@@ -10967,11 +10967,11 @@
    "text": "Long texts are zstd-compressed.",
    "impl": [
     {
-     "at": "server/src/db.rs:785",
+     "at": "server/src/db.rs:789",
      "has": "pub fn stored_text"
     },
     {
-     "at": "server/src/db.rs:801",
+     "at": "server/src/db.rs:805",
      "has": "pub fn pack_messages"
     },
     {
@@ -11298,7 +11298,7 @@
    "text": "The schema version is kept; migrations run at open, in order, after a backup; a failed one leaves the version.",
    "impl": [
     {
-     "at": "server/src/db.rs:641",
+     "at": "server/src/db.rs:645",
      "has": "pub fn migrate"
     },
     {
@@ -11306,7 +11306,7 @@
      "has": "pub const MIGRATIONS"
     },
     {
-     "at": "server/src/db.rs:663",
+     "at": "server/src/db.rs:667",
      "has": "prune_backups(path, KEPT_BACKUPS);"
     },
     {
@@ -11383,11 +11383,11 @@
    "text": "The data size is shown in the settings.",
    "impl": [
     {
-     "at": "server/src/db.rs:771",
+     "at": "server/src/db.rs:775",
      "has": "pub fn size(conn: &Connection, data_dir: &Path)"
     },
     {
-     "at": "server/src/db.rs:782",
+     "at": "server/src/db.rs:786",
      "has": "pages * page + wal + kept + bytes_in(&data_dir.join(FILES_DIR))"
     },
     {
@@ -11961,11 +11961,11 @@
    "text": "The database file (and folder) is created with user-only permissions.",
    "impl": [
     {
-     "at": "server/src/db.rs:495",
+     "at": "server/src/db.rs:499",
      "has": "pub fn private_dir"
     },
     {
-     "at": "server/src/db.rs:505",
+     "at": "server/src/db.rs:509",
      "has": "pub fn private_file"
     }
    ],
@@ -12000,7 +12000,7 @@
    "text": "Agent text is treated as untrusted HTML and shown sanitized.",
    "impl": [
     {
-     "at": "src/ui/chat/markdown.tsx:215",
+     "at": "src/ui/chat/markdown.tsx:111",
      "has": "export const Markdown"
     },
     {
