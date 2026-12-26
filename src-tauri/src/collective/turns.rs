@@ -136,7 +136,7 @@ fn spawn_line<R: Runtime>(app: &AppHandle<R>, tenant: Arc<UserData>, session: St
             match send(&app, &state, Arc::clone(&tenant), session.clone(), next.text.clone(), next.files.clone(), next.origin.clone()).await {
                 Err(_) if state.chat.is_running(&session) => {}
                 Err(e) => {
-                    eprintln!("collective delivery {session}: {e}");
+                    crate::logs::line("collective_delivery_failed", &[("kind", crate::noted::Kind::kind(&e).into())]);
                     if let Ok(conn) = tenant.conn() {
                         forget(&conn, next.id);
                     }

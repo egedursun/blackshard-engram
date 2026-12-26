@@ -21,6 +21,10 @@ describe("the status card speaks in plain words", () => {
     expect(phraseOf("coffee", "tr")).toBe("Kahve yapıyor");
     expect(phraseOf("sleep", "en")).toBe("Sleeping");
     expect(phraseOf("exercise.treadmill", "en")).toBe("Running on the treadmill");
+    expect(phraseOf("eat.ramen", "tr")).toBe("Ramen yiyor");
+    expect(phraseOf("eat.ramen", "en")).toBe("Eating ramen");
+    expect(phraseOf("eat.english_breakfast", "tr")).toBe("İngiliz kahvaltısı yiyor");
+    expect(phraseOf("eat.hamburger", "en")).toBe("Eating a hamburger");
     expect(robotsLine(3, "tr")).toBe("3 robot çalışıyor");
     expect(robotsLine(1, "en")).toBe("1 robot at work");
   });

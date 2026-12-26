@@ -1050,7 +1050,18 @@ async fn the_note_parts_tell_needs_forced_acts_the_last_engine_pastime_the_inter
     sc.s.until("eating", state("eat", "running")).await;
     let chat = Fake::job("trigger", owner());
     let note = sc.fake.job_start(&chat).await.unwrap()["note"].as_str().unwrap().to_string();
-    assert!(note.contains("Bu iş gelince yemek yarıda kaldı."), "{note}");
+    let dish =
+        sc.w.activity(sc.world)
+            .into_iter()
+            .find(|a| a.name == "eat")
+            .and_then(|a| serde_json::from_str::<Value>(&a.input).ok())
+            .and_then(|v| v["meal"].as_str().and_then(crate::rules::meals::meal_of))
+            .map(|m| m.tr);
+    let cut = match dish {
+        Some(d) => format!("Bu iş gelince {d} yemek yarıda kaldı."),
+        None => "Bu iş gelince yemek yarıda kaldı.".to_string(),
+    };
+    assert!(note.contains(&cut), "{note}");
     assert!(!note.contains("duş aldım"), "each activity is told once");
     assert!(!note.contains("Yarım kalan"), "leftovers wait for a wake");
     let (unsent, _) = sc.w.app.life_note(sc.world, "late-wake", JobKind::Wake);
@@ -1352,6 +1363,45 @@ async fn a_reloaded_world_counts_only_the_wine_the_clone_chose_and_not_the_engin
     let second = Fake::job("trigger", owner());
     let tipsy = note(&sc.fake.job_start(&second).await.unwrap());
     assert!(tipsy.contains("\nÇakırkeyfim.\n"), "{tipsy}");
+    sc.fake.job_end(&second, "done", "").await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_engram_dresses_at_the_wardrobe_and_the_screen_and_the_note_show_the_new_look() {
+    let sc = scene(lively(10, 10)).await;
+    quiet(&sc).await;
+    let first = Fake::job("trigger", owner());
+    sc.fake.job_start(&first).await.unwrap();
+    let wear = json!({ "pieces": [{ "piece": "sweater", "colour": "navy" }], "remove": ["outer"] });
+    let answer = ask(&sc, &first, json!({ "activities": [{ "type": "wardrobe", "wear": wear }] })).await;
+    assert_eq!(
+        answer["activities"][0]["wear"],
+        json!(["lacivert kazak", "lacivert kumaş pantolon", "kahverengi spor ayakkabı"]),
+        "{answer}"
+    );
+    let (failed, refused) = sc
+        .fake
+        .world_tool(
+            "live",
+            json!({ "activities": [{ "type": "wardrobe", "wear": { "remove": ["top", "outer"] } }] }),
+            &first,
+        )
+        .await;
+    assert!(failed && refused.to_string().contains("giyemezsin"), "{refused}");
+    let (_, before) = get(&sc, "/api/settings").await;
+    assert_eq!(before["looks"]["female"]["outer"]["piece"], "jacket", "nothing changes before dressing ends");
+    let dressed = |sc: &Scene| sc.w.activity(sc.world).into_iter().any(|a| a.name == "wardrobe" && a.status == "done");
+    eventually("dressing ends", || dressed(&sc)).await;
+    sc.fake.job_end(&first, "done", "").await.unwrap();
+    let (_, settings) = get(&sc, "/api/settings").await;
+    assert_eq!(settings["looks"]["female"]["top"]["piece"], "sweater");
+    assert!(settings["looks"]["female"]["outer"].is_null());
+    let second = Fake::job("trigger", owner());
+    let note = sc.fake.job_start(&second).await.unwrap()["note"].as_str().unwrap().to_string();
+    assert!(
+        note.contains("Üstümde: lacivert kazak, lacivert kumaş pantolon, kahverengi spor ayakkabı."),
+        "{note}"
+    );
     sc.fake.job_end(&second, "done", "").await.unwrap();
 }
 

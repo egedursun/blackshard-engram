@@ -151,7 +151,7 @@ describe("M10. the header at the desktop minimum window", () => {
     });
     await settle();
     const menu = document.querySelector("[data-header-more]") as HTMLElement;
-    expect([...menu.querySelectorAll('[role="menuitem"]')].map((x) => x.textContent)).toEqual(["Klavye kısayolları", "Tanıtım, rehber ve SSS"]);
+    expect([...menu.querySelectorAll('[role="menuitem"]')].map((x) => x.textContent)).toEqual(["Klavye kısayolları", "Hakkında"]);
     expect([...menu.querySelectorAll('[role="menuitemradio"]')].map((x) => [x.textContent, x.getAttribute("aria-checked")])).toEqual([
       ["Türkçe", "true"],
       ["English", "false"],

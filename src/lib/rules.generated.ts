@@ -82,6 +82,8 @@ export const LOCAL_RULES = {
   progressEveryMs: 400,
   helperMessageChars: 4000,
   messageChars: 1000000,
+  logFileKb: 1000,
+  logFilesKept: 3,
   speechInputChars: 4096,
   feedSummaryChars: 300,
   servePort: 7731,

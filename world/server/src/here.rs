@@ -15,6 +15,7 @@ pub enum Doing {
     Walking { to: Option<Point> },
     Life(&'static str),
     Eating(&'static str),
+    Drinking(&'static str, &'static str),
     Sitting,
     Using,
     Cryo,
@@ -272,6 +273,16 @@ fn doing_line(seen: &Seen, lang: Lang) -> String {
                 let (tr, en) = crate::text::snacks::said(crate::text::snacks::SnackWords::Eating, s);
                 fill(w(lang, HereWords::Doing), &[("doing", lang.pick((&tr, &en)))])
             }
+            None => match crate::rules::meals::meal_of(id) {
+                Some(m) => {
+                    let (tr, en) = crate::text::meals::said(crate::text::meals::MealWords::Eating, m);
+                    fill(w(lang, HereWords::Doing), &[("doing", lang.pick((&tr, &en)))])
+                }
+                None => w(lang, HereWords::Standing).to_string(),
+            },
+        },
+        Doing::Drinking(kind, id) => match crate::text::here::doing_named(kind, id) {
+            Some(d) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick((d.0.as_str(), d.1.as_str())))]),
             None => w(lang, HereWords::Standing).to_string(),
         },
         Doing::Life(kind) => match doing(kind) {
@@ -652,7 +663,7 @@ pub(crate) mod tests {
         "hatırla",
     ];
     pub(crate) const TR_MUST_ENDINGS: [&str; 6] = ["meli", "malı", "malısın", "melisin", "malıyım", "meliyim"];
-    pub(crate) const TR_NOUNS: [&str; 1] = ["sarmalı"];
+    pub(crate) const TR_NOUNS: [&str; 2] = ["sarmalı", "elmalı"];
     pub(crate) const TR_MAY_PARTS: [&str; 2] = ["abilir", "ebilir"];
     pub(crate) const TR_BANNED_WORDS: [&str; 8] = ["sen", "seni", "sana", "senin", "siz", "kullan", "yap", "git"];
     pub(crate) const EN_BANNED: [&str; 24] = [
@@ -800,6 +811,31 @@ pub(crate) mod tests {
                 at: Point { x: 6.0, y: 22.7 },
                 doing: Doing::Life(kind),
                 item: None,
+                robots: Vec::new(),
+                drunk: 0,
+                books: Vec::new(),
+            });
+        }
+        for c in crate::choices::CHOICES
+            .iter()
+            .filter(|c| crate::text::here::DOING_NAMED.iter().any(|(k, _, _)| *k == c.kind))
+        {
+            for v in crate::choices::ids(c.kind) {
+                all.push(Seen {
+                    at: Point { x: 6.0, y: 22.7 },
+                    doing: Doing::Drinking(c.kind, v),
+                    item: None,
+                    robots: Vec::new(),
+                    drunk: 0,
+                    books: Vec::new(),
+                });
+            }
+        }
+        for m in crate::rules::meals::served() {
+            all.push(Seen {
+                at: stand("dining_table_1"),
+                doing: Doing::Eating(m.id),
+                item: Some("dining_table_1"),
                 robots: Vec::new(),
                 drunk: 0,
                 books: Vec::new(),
