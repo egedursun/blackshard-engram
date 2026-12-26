@@ -112,7 +112,7 @@ impl Worker {
                     *current = Some(data.profile_id.clone());
                 }
                 let generation = state.experiences.generation.load(Ordering::SeqCst);
-                let outcome = crate::i18n::scope(runtime.lang(), process(&state, &app, &data, &id, generation)).await;
+                let outcome = crate::kept::run("experience_import", &data.profile_id, crate::i18n::scope(runtime.lang(), process(&state, &app, &data, &id, generation))).await;
                 if let Ok(mut current) = state.experiences.current.lock() {
                     *current = None;
                 }
@@ -121,7 +121,7 @@ impl Worker {
                     if still_current {
                         if let Ok(conn) = data.conn() {
                             if store::row(&conn, &id).ok().flatten().is_some() {
-                                let _ = store::set_status(&conn, &id, "failed", None, Some(&e.to_string()), now_ms());
+                                crate::noted::kept("experience_failed", store::set_status(&conn, &id, "failed", None, Some(&e.to_string()), now_ms()));
                             }
                         }
                     }
