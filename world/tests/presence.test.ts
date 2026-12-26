@@ -21,6 +21,10 @@ describe("the status card speaks in plain words", () => {
     expect(phraseOf("coffee", "tr")).toBe("Kahve yapıyor");
     expect(phraseOf("sleep", "en")).toBe("Sleeping");
     expect(phraseOf("exercise.treadmill", "en")).toBe("Running on the treadmill");
+    expect(phraseOf("eat.ramen", "tr")).toBe("Ramen yiyor");
+    expect(phraseOf("eat.ramen", "en")).toBe("Eating ramen");
+    expect(phraseOf("eat.english_breakfast", "tr")).toBe("İngiliz kahvaltısı yiyor");
+    expect(phraseOf("eat.hamburger", "en")).toBe("Eating a hamburger");
     expect(robotsLine(3, "tr")).toBe("3 robot çalışıyor");
     expect(robotsLine(1, "en")).toBe("1 robot at work");
   });
@@ -53,7 +57,7 @@ describe("the status card speaks in plain words", () => {
     expect(p.robots).toEqual([{ id: "robot:j2", title: "Fener araştırması" }]);
     p = reduce(p, env({ type: "robot_state", dock: "robot_bay_2", index: 1, light: "docked", occupied: true, robots: ["robot:j2"], moves: [{ kind: "settle", actor: "robot:j2", start: 9000, duration_ms: 0, title: null }] }));
     expect(p.robots).toEqual([]);
-    const same = reduce(p, env({ type: "chat_delta", message_id: 1, conversation_id: 1, text: "x" }));
+    const same = reduce(p, env({ type: "chat_delta", message_id: 1, conversation_id: 1, text: "x", at: 0 }));
     expect(same).toBe(p);
   });
 

@@ -40,6 +40,22 @@ export class FakeMedia {
   listening(type: string): number {
     return this.handlers.get(type)?.size ?? 0;
   }
+  error: { code: number } | null = null;
+  currentTime = 0;
+  loads = 0;
+  load(): void {
+    this.loads += 1;
+    this.error = null;
+    this.currentTime = 0;
+  }
+  emit(type: string): void {
+    for (const fn of [...(this.handlers.get(type) ?? [])]) fn();
+  }
+  drop(code = 2): void {
+    this.error = { code };
+    this.paused = true;
+    this.emit("error");
+  }
 }
 
 export function makeMedia(): HTMLAudioElement {

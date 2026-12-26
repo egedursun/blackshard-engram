@@ -86,10 +86,14 @@ pub fn plain(markdown: &str) -> String {
             words.push(line);
         }
     }
-    let joined = words.join(" ");
-    if joined.chars().count() <= LIMIT {
-        return joined;
+    clip(&words.join(" "), LIMIT)
+}
+
+pub fn clip(text: &str, max: usize) -> String {
+    let text = text.trim();
+    if text.chars().count() <= max {
+        return text.to_string();
     }
-    let cut: String = joined.chars().take(LIMIT - 1).collect();
+    let cut: String = text.chars().take(max.saturating_sub(1)).collect();
     format!("{}\u{2026}", cut.trim_end())
 }

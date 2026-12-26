@@ -33,12 +33,17 @@ pub fn refuse(status: StatusCode, code: Code) -> Response {
 fn status_of(code: Code) -> StatusCode {
     match code {
         Code::BadRequest | Code::TooManyFiles => StatusCode::BAD_REQUEST,
-        Code::FilesTooLarge | Code::RequestTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
+        Code::FilesTooLarge | Code::RequestTooLarge | Code::MessageTooLong => StatusCode::PAYLOAD_TOO_LARGE,
         Code::UnknownConversation | Code::UnknownMessage | Code::UnknownFile | Code::QuestionGone => StatusCode::NOT_FOUND,
         Code::AnswerRefused => StatusCode::BAD_REQUEST,
-        Code::InvalidKey | Code::KeyInvalidated | Code::KeyExpired | Code::KeyOtherProfile | Code::NotSignedIn | Code::McpUnauthorized => {
-            StatusCode::UNAUTHORIZED
-        }
+        Code::InvalidKey
+        | Code::KeyInvalidated
+        | Code::KeyExpired
+        | Code::KeyOtherProfile
+        | Code::NotSignedIn
+        | Code::SessionExpired
+        | Code::SessionRestarted
+        | Code::McpUnauthorized => StatusCode::UNAUTHORIZED,
         Code::RateLimited | Code::KeyRateLimited => StatusCode::TOO_MANY_REQUESTS,
         Code::UnknownConnection | Code::UnknownTool | Code::ActivityNotFound => StatusCode::NOT_FOUND,
         Code::ActivityBadInput | Code::ChatHistoryBadInput | Code::WakeSettingsBadInput => StatusCode::BAD_REQUEST,
@@ -55,6 +60,9 @@ fn status_of(code: Code) -> StatusCode {
         Code::CollectiveOwnerOnly => StatusCode::FORBIDDEN,
         Code::EngramChatGone => StatusCode::NOT_FOUND,
         Code::NotThisWorlds => StatusCode::NOT_FOUND,
+        Code::GameNone | Code::GameOfferGone => StatusCode::NOT_FOUND,
+        Code::GameGoing | Code::GameNotYourTurn | Code::GamePaused | Code::GameNeedPause => StatusCode::CONFLICT,
+        Code::GameIllegal => StatusCode::BAD_REQUEST,
         _ => StatusCode::INTERNAL_SERVER_ERROR,
     }
 }
@@ -91,7 +99,7 @@ pub fn signed_in(app: &App, headers: &HeaderMap) -> Result<(String, Session), Re
             StatusCode::UNAUTHORIZED,
             [(SET_COOKIE, session_cookie(app, None))],
             Json(ErrorAnswer {
-                error: text(app.ended_reason(&token).unwrap_or(Code::NotSignedIn)),
+                error: text(app.lost_reason(&token).unwrap_or(Code::NotSignedIn)),
             }),
         )
             .into_response()),
@@ -144,6 +152,9 @@ async fn login(
         return failure(Code::UnknownConnection);
     };
     let key = asked.api_key.trim();
+    if key.chars().count() > crate::rules::API_KEY_CHARS_MAX {
+        return failure(Code::BadRequest);
+    }
     if key.is_empty() {
         app.failed(peer.ip());
         return failure(Code::InvalidKey);
@@ -163,7 +174,7 @@ async fn login(
         Err(code) => return failure(code),
     };
     if let Some(zone) = asked.time_zone.as_deref().and_then(crate::continuity::parse_zone) {
-        let _ = crate::continuity::save_time_zone(&app.db(), session.world_id, zone);
+        app.kept("time_zone", crate::continuity::save_time_zone(&app.db(), session.world_id, zone));
         app.emit_calendar(session.world_id);
     }
     let answer = LoginAnswer {
@@ -190,7 +201,7 @@ async fn logout(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
 async fn session_state(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
     match cookie_of(&headers) {
         Some(token) if app.session(&token).is_some() => Json(json!({ "signed_in": true })).into_response(),
-        Some(token) => match app.ended_reason(&token) {
+        Some(token) => match app.lost_reason(&token) {
             Some(code) => (
                 [(SET_COOKIE, session_cookie(&app, None))],
                 Json(json!({ "signed_in": false, "reason": text(code) })),
@@ -461,10 +472,12 @@ async fn activity_clear(State(app): State<Arc<App>>, headers: HeaderMap) -> Resp
 }
 
 async fn screen(State(app): State<Arc<App>>, headers: HeaderMap, upgrade: WebSocketUpgrade) -> Response {
-    let (token, _) = match signed_in(&app, &headers) {
-        Ok(found) => found,
-        Err(refused) => return refused,
+    let Some(token) = cookie_of(&headers) else {
+        return failure(Code::NotSignedIn);
     };
+    if app.session(&token).is_none() {
+        return failure(app.lost_reason(&token).unwrap_or(Code::NotSignedIn));
+    }
     let (tx, rx) = tokio::sync::mpsc::channel::<String>(app.rules.screen_queue);
     let Some(id) = app.attach(&token, tx) else {
         return failure(Code::NotSignedIn);
@@ -490,7 +503,7 @@ async fn health(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
     let links: Vec<serde_json::Value> = app
         .links()
         .into_iter()
-        .map(|l| json!({ "connection_id": l.id, "name": l.name, "api": l.alive, "hooks": App::hook_state(&l), "blackshard_hook_protocol": l.their_protocol }))
+        .map(|l| json!({ "connection_id": l.id, "name": l.name, "api": l.alive, "blackshard": app.blackshard_state(&l), "hooks": App::hook_state(&l), "blackshard_hook_protocol": l.their_protocol }))
         .collect();
     (
         status,
@@ -544,6 +557,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/made/where", get(crate::made::made_where))
         .route("/api/tool-images/{record}/{n}", get(crate::pictures::tool_image))
         .route("/api/questions/{id}/answer", post(crate::asking::answer))
+        .merge(crate::minigames::routes::routes())
         .route("/api/attachments/{id}", get(conversations::attachment))
         .route_layer(from_fn_with_state(Arc::clone(&app), origin_gate))
         .layer(DefaultBodyLimit::max(app.rules.api_body_bytes))
@@ -738,6 +752,7 @@ fn start(app: Arc<App>, addr: SocketAddr, tls: bool) -> Router {
     crate::memory::sweep(Arc::clone(&app));
     crate::wake::clock(Arc::clone(&app));
     crate::calendar::clock(Arc::clone(&app));
+    crate::minigames::play::clock(Arc::clone(&app));
     crate::profile::watch(Arc::clone(&app));
     router(app)
 }

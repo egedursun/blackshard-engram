@@ -217,6 +217,8 @@ fn memory_values(data: &UserData, viewer: Option<&Viewer>, tools_on: bool) -> Ap
                 }
                 (Some(_), None) if memory => crate::t!("ai.agent.prompt.talking_unknown_tool"),
                 (Some(_), None) => crate::t!("ai.agent.prompt.talking_unknown"),
+                (None, None) if viewer.own_conversation && memory => crate::t!("ai.agent.prompt.talking_unknown_tool"),
+                (None, None) if viewer.own_conversation => crate::t!("ai.agent.prompt.talking_unknown"),
                 (None, None) => String::new(),
             };
             let recent = if digest.is_empty() { String::new() } else { crate::t!("ai.agent.prompt.recent", entries = digest) };
@@ -610,9 +612,9 @@ mod tests {
             let reminder = crate::i18n::tf_in(lang, "ai.chat.turn_reminder", &[("now", &"NOW")]);
             assert!(reminder.contains("NOW") && !reminder.contains("{now}"), "{lang:?}");
         }
-        let now = super::now_line();
-        assert!(now.contains(&super::full_date(chrono::Local::now().date_naive())));
-        assert!(crate::chat::turn_reminder().contains(&now[..now.find(',').unwrap_or(now.len())]));
+        let (today, now, reminder) = crate::testing::within_one_day(|| (chrono::Local::now().date_naive(), super::now_line(), crate::chat::turn_reminder()));
+        assert!(now.contains(&super::full_date(today)));
+        assert!(reminder.contains(&now[..now.find(',').unwrap_or(now.len())]));
     }
 
     mod integration {

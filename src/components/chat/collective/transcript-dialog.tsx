@@ -1,8 +1,10 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Paperclip } from "lucide-react";
 
 import { t } from "@/i18n";
-import { api, type ChatAttachmentRef, type TalkMessage } from "@/lib/api";
+import type { ChatAttachmentRef, TalkMessage } from "@/lib/api";
+import { InlineError } from "@/components/ui/inline-error";
+import { useCancel } from "./live";
 import { Avatar, photoSrc } from "@/components/ui/avatar";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
@@ -10,31 +12,39 @@ import { Markdown } from "@/components/chat/markdown";
 import { DeliveryNote, PeerBubble, ReceivedFiles } from "@/pages/chat/talk/talk-parts";
 import { clock } from "@/pages/chat/helpers";
 import { RatingPicker, RatingStrip } from "./rating";
-import { DeliveryChip, OfferSlot, OfferStateNote } from "./offers";
+import { DeliveryChip, OfferSlot, OfferStateNote, deliveryAnchor, scrollToAnchor } from "./offers";
 
 export type TranscriptEntry =
   | { key: string; side: "sent"; at: number; text: string; label: string; fileNames: string[]; tracked: { message: TalkMessage; name?: string }[] }
-  | { key: string; side: "reply"; at: number; text: string; peer: string; name: string; photo: string | null; files: ChatAttachmentRef[]; offer?: string; delivers?: boolean; rate: TalkMessage | null }
+  | { key: string; side: "reply"; at: number; text: string; peer: string; name: string; photo: string | null; files: ChatAttachmentRef[]; offer?: string; delivers?: string | null; rate: TalkMessage | null }
   | { key: string; side: "offer"; name: string; state: string; cause: string | null }
   | { key: string; side: "dropped"; name: string };
 
-export function TranscriptDialog({ open, onClose, avatar, title, description, latest, entries }: { open: boolean; onClose: () => void; avatar: ReactNode; title: string; description: string; latest: TalkMessage | null; entries: TranscriptEntry[] | null }) {
+export function TranscriptDialog({ open, onClose, avatar, title, description, latest, entries, error = null, onRetry, focus = null }: { open: boolean; onClose: () => void; avatar: ReactNode; title: string; description: string; latest: TalkMessage | null; entries: TranscriptEntry[] | null; error?: string | null; onRetry?: () => void; focus?: string | null }) {
   const C = t.chat.talk.contact;
+  const cancelling = useCancel();
+  const ready = entries !== null;
+  useEffect(() => {
+    if (!open || !ready || !focus) return;
+    const frame = requestAnimationFrame(() => scrollToAnchor(deliveryAnchor(focus)));
+    return () => cancelAnimationFrame(frame);
+  }, [open, ready, focus]);
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-[720px]">
         <div className="flex h-[min(640px,calc(100vh-6rem))] flex-col">
-          <div className="flex shrink-0 items-center gap-3 border-b border-border/70 px-6 py-4 pr-14">
+          <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-border/70 px-6 py-4 pr-14">
             {avatar}
             <div className="min-w-0 flex-1">
-              <DialogTitle className="truncate">{title}</DialogTitle>
-              <DialogDescription className="mt-0.5 truncate text-[12px]">{description}</DialogDescription>
+              <DialogTitle className="[overflow-wrap:anywhere]">{title}</DialogTitle>
+              <DialogDescription className="mt-0.5 text-[12px] [overflow-wrap:anywhere]">{description}</DialogDescription>
             </div>
           </div>
           {latest && <RatingStrip key={latest.id} message={latest} className="shrink-0" />}
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5 scrollbar-thin">
+            <InlineError message={error ?? cancelling.error} onRetry={error ? onRetry : undefined} />
             {entries === null ? (
-              <Delayed>
+              error ? null : <Delayed>
                 <ListSkeleton rows={4} lines={2} lead />
               </Delayed>
             ) : (
@@ -55,14 +65,14 @@ export function TranscriptDialog({ open, onClose, avatar, title, description, la
                     {e.tracked.map(({ message, name }) => (
                       <div key={message.id} className="flex items-center justify-end gap-1.5">
                         {name && <span className="text-[11px] text-muted-foreground">{name}:</span>}
-                        <DeliveryNote message={message} onCancel={(id) => void api.collectiveCancel(id)} />
+                        <DeliveryNote message={message} onCancel={cancelling.cancel} />
                       </div>
                     ))}
                   </div>
                 ) : e.side === "reply" ? (
-                  <div key={e.key} className="group flex max-w-[85%] gap-2.5">
+                  <div key={e.key} className="group flex max-w-[85%] gap-2.5 outline-none">
                     <Avatar seed={e.peer} name={e.name} src={photoSrc(e.photo)} className="mt-0.5 size-7 rounded-full text-[11px]" />
-                    <div className="min-w-0 flex-1 space-y-1">
+                    <div id={e.delivers ? deliveryAnchor(e.delivers) : undefined} className="min-w-0 flex-1 space-y-1 outline-none">
                       <p className="text-[11px] text-muted-foreground">
                         {e.name} · {clock(e.at)}
                       </p>

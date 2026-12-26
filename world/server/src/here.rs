@@ -4,7 +4,7 @@ use crate::layout::{house, point, Door, Item, Rect};
 use crate::life::{NoteLines, EXERCISE, EXERCISES, LEISURE, LIFE, NAP};
 use crate::path::distance;
 use crate::protocol::{CalendarView, Point};
-use crate::rules::{Rules, DOOR_PROBE_MM, NAP_SEATS, PLASMA_CORE};
+use crate::rules::{Rules, DOOR_PROBE_MM, HERE_ROBOTS_LISTED, NAP_SEATS, PLASMA_CORE};
 use crate::text::here::{doing, drunk_words, here_words, item_name, room, HereWords, CORRIDOR, ROOMS};
 use crate::text::{fill, Lang};
 use crate::wardrobe::{describe, Look};
@@ -14,6 +14,8 @@ pub enum Doing {
     Standing,
     Walking { to: Option<Point> },
     Life(&'static str),
+    Eating(&'static str),
+    Drinking(&'static str, &'static str),
     Sitting,
     Using,
     Cryo,
@@ -26,6 +28,7 @@ pub enum RobotDoing {
     Waiting,
     Approval,
     Standing,
+    Playing(&'static str),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -33,6 +36,22 @@ pub struct Robot {
     pub title: Option<String>,
     pub at: Point,
     pub doing: RobotDoing,
+    pub bay: Option<usize>,
+    pub job: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Opponent {
+    pub bay: usize,
+    pub item: &'static str,
+    pub seated: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Fleet {
+    pub bays: usize,
+    pub idle: usize,
+    pub opponent: Option<Opponent>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -43,6 +62,7 @@ pub struct Seen {
     pub robots: Vec<Robot>,
     pub drunk: u64,
     pub books: Vec<crate::books::Shelved>,
+    pub fleet: Fleet,
 }
 
 pub fn region(p: Point) -> &'static str {
@@ -93,6 +113,11 @@ pub fn live_names(kind: &str) -> Vec<String> {
     let mut out: Vec<String> = LIFE.iter().filter(|(_, _, item, _)| *item == kind).map(|(n, _, _, _)| n.to_string()).collect();
     out.extend(EXERCISES.iter().filter(|(_, item)| *item == kind).map(|(v, _)| format!("{EXERCISE} {v}")));
     out.extend(LEISURE.iter().filter(|(_, item)| *item == kind).map(|(n, _)| n.to_string()));
+    for c in crate::choices::CHOICES.iter().filter(|c| c.kind != EXERCISE) {
+        if !out.iter().any(|n| n == c.kind) && (c.ids)().into_iter().any(|id| (c.item)(id) == Some(kind)) {
+            out.push(c.kind.to_string());
+        }
+    }
     if NAP_SEATS.contains(&kind) {
         out.push(NAP.to_string());
     }
@@ -260,6 +285,23 @@ fn doing_line(seen: &Seen, lang: Lang) -> String {
         Doing::Cryo => w(lang, HereWords::Cryo).to_string(),
         Doing::Sitting => fill(w(lang, HereWords::Sitting), &[("item", &item())]),
         Doing::Using => fill(w(lang, HereWords::Using), &[("item", &item())]),
+        Doing::Eating(id) => match crate::rules::snacks::snack_of(id) {
+            Some(s) => {
+                let (tr, en) = crate::text::snacks::said(crate::text::snacks::SnackWords::Eating, s);
+                fill(w(lang, HereWords::Doing), &[("doing", lang.pick((&tr, &en)))])
+            }
+            None => match crate::rules::meals::meal_of(id) {
+                Some(m) => {
+                    let (tr, en) = crate::text::meals::said(crate::text::meals::MealWords::Eating, m);
+                    fill(w(lang, HereWords::Doing), &[("doing", lang.pick((&tr, &en)))])
+                }
+                None => w(lang, HereWords::Standing).to_string(),
+            },
+        },
+        Doing::Drinking(kind, id) => match crate::text::here::doing_named(kind, id) {
+            Some(d) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick((d.0.as_str(), d.1.as_str())))]),
+            None => w(lang, HereWords::Standing).to_string(),
+        },
         Doing::Life(kind) => match doing(kind) {
             Some(d) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick(d))]),
             None => w(lang, HereWords::Standing).to_string(),
@@ -304,15 +346,68 @@ fn robot_words(r: &Robot, lang: Lang) -> String {
         RobotDoing::Waiting => w(lang, HereWords::RobotWaiting).to_string(),
         RobotDoing::Approval => w(lang, HereWords::RobotApproval).to_string(),
         RobotDoing::Standing => w(lang, HereWords::RobotStanding).to_string(),
+        RobotDoing::Playing(id) => fill(
+            w(lang, HereWords::RobotPlaying),
+            &[("item", &item_kind(id).map(|k| name_of(k, lang)).unwrap_or_default())],
+        ),
     };
-    let title = r
-        .title
-        .as_deref()
-        .map(str::trim)
-        .filter(|t| !t.is_empty())
-        .map(str::to_string)
-        .unwrap_or_else(|| w(lang, HereWords::RobotUnnamed).to_string());
-    fill(w(lang, HereWords::Robot), &[("title", &title), ("doing", &doing)])
+    fill(w(lang, HereWords::Robot), &[("title", &robot_name(r, lang)), ("doing", &doing)])
+}
+
+pub fn bay_name(bay: usize, lang: Lang) -> String {
+    fill(w(lang, HereWords::RobotBay), &[("n", &(bay + 1).to_string())])
+}
+
+fn robot_name(r: &Robot, lang: Lang) -> String {
+    match (r.title.as_deref().map(str::trim).filter(|t| !t.is_empty()), r.bay) {
+        (Some(t), _) => t.to_string(),
+        (None, Some(b)) => bay_name(b, lang),
+        (None, None) => w(lang, HereWords::RobotUnnamed).to_string(),
+    }
+}
+
+fn fleet_lines(seen: &Seen, lang: Lang) -> Vec<String> {
+    let f = &seen.fleet;
+    if f.bays == 0 {
+        return Vec::new();
+    }
+    let busy: Vec<&Robot> = seen.robots.iter().filter(|r| r.job).collect();
+    let playing = if f.opponent.is_some() { w(lang, HereWords::FleetPlaying) } else { "" };
+    let mut out = vec![fill(
+        w(lang, HereWords::Fleet),
+        &[
+            ("bays", &f.bays.to_string()),
+            ("idle", &f.idle.to_string()),
+            ("busy", &busy.len().to_string()),
+            ("playing", playing),
+        ],
+    )];
+    if !busy.is_empty() {
+        let mut named: Vec<String> = busy
+            .iter()
+            .take(HERE_ROBOTS_LISTED)
+            .map(|r| {
+                fill(
+                    w(lang, HereWords::OnJob),
+                    &[("title", &robot_name(r, lang)), ("room", lang.pick(room(region(r.at)).name))],
+                )
+            })
+            .collect();
+        if busy.len() > HERE_ROBOTS_LISTED {
+            named.push(fill(
+                w(lang, HereWords::OnJobMore),
+                &[("count", &(busy.len() - HERE_ROBOTS_LISTED).to_string())],
+            ));
+        }
+        out.push(fill(w(lang, HereWords::OnJobList), &[("robots", &named.join(", "))]));
+    }
+    out.push(w(lang, HereWords::Helpers).to_string());
+    if let Some(o) = &f.opponent {
+        let words = if o.seated { HereWords::OpponentPlaying } else { HereWords::OpponentComing };
+        let item = item_kind(o.item).map(|k| name_of(k, lang)).unwrap_or_default();
+        out.push(fill(w(lang, words), &[("robot", &bay_name(o.bay, lang)), ("item", &item)]));
+    }
+    out
 }
 
 fn robots_line(seen: &Seen, lang: Lang) -> String {
@@ -352,6 +447,7 @@ pub fn lines_in(seen: &Seen, look: &Look, when: &CalendarView, lang: Lang, rules
         });
     }
     out.push(robots_line(seen, lang));
+    out.extend(fleet_lines(seen, lang));
     out.push(crate::calendar::fact_line(when, lang));
     out.extend(neighbours_line(seen, lang));
     out.push(map_text(lang).to_string());
@@ -366,7 +462,7 @@ pub fn lines(seen: &Seen, look: &Look, when: &CalendarView, rules: &Rules) -> No
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::protocol::Physique;
     use crate::rules::RULES;
@@ -387,6 +483,7 @@ mod tests {
             robots: Vec::new(),
             drunk: 0,
             books: Vec::new(),
+            fleet: Fleet::default(),
         }
     }
 
@@ -399,9 +496,12 @@ mod tests {
                 title: Some("Raporları derle".into()),
                 at: stand("washbasin_1"),
                 doing: RobotDoing::Walking,
+                bay: None,
+                job: true,
             }],
             drunk: 0,
             books: Vec::new(),
+            fleet: Fleet::default(),
         }
     }
 
@@ -413,6 +513,7 @@ mod tests {
             robots: Vec::new(),
             drunk: 0,
             books: Vec::new(),
+            fleet: Fleet::default(),
         }
     }
 
@@ -532,7 +633,7 @@ mod tests {
                 "Saçım: kısa, kahverengi. Üstümde: mavi ceket, lacivert kumaş pantolon, lacivert spor ayakkabı.",
                 "Koridorda robot yok.",
                 "Bugün 25 Aralık 2026, Cuma. Saat 12:06. Mevsim: kış. Günün vakti: öğle.",
-                "Bulunduğum yerin komşuları: salon, yatak odası, spor odası, kütüphane, komuta odası, atölye, robot odası, inceleme odası, görüşme odası, laboratuvar, müzik odası, teras, oyun odası, sinema odası, hobi odası.",
+                "Bulunduğum yerin komşuları: salon, yatak odası, spor odası, kütüphane, komuta odası, atölye, robot odası, inceleme odası, görüşme odası, laboratuvar, müzik odası, teras, bar, oyun odası, sinema odası, hobi odası.",
                 map_text(Lang::Tr),
             ]
         );
@@ -545,7 +646,7 @@ mod tests {
                 "My hair: short, brown. I am wearing: blue jacket, navy trousers, navy trainers.",
                 "There are no robots in the corridor.",
                 "Today is Friday, 25 December 2026. The time is 12:06. The season: winter. The time of day: midday.",
-                "The places next to where I am: living room, bedroom, gym, library, command room, workshop, robot room, review room, meeting room, lab, music room, terrace, game room, cinema room, hobby room.",
+                "The places next to where I am: living room, bedroom, gym, library, command room, workshop, robot room, review room, meeting room, lab, music room, terrace, bar, game room, cinema room, hobby room.",
                 map_text(Lang::En),
             ]
         );
@@ -558,6 +659,8 @@ mod tests {
             title: None,
             at: stand("hacker_station_1"),
             doing: RobotDoing::Working("hacker_station_1"),
+            bay: None,
+            job: true,
         });
         assert_eq!(lines(&s, &male(), &today(), &RULES).tr.iter().rev().nth(3).unwrap(), "Odada robot yok.");
         s.at = stand("hacker_station_2");
@@ -565,6 +668,8 @@ mod tests {
             title: Some("Kodu yaz".into()),
             at: stand("kanban_1"),
             doing: RobotDoing::Approval,
+            bay: None,
+            job: true,
         });
         let l = lines(&s, &male(), &today(), &RULES);
         assert_eq!(
@@ -618,7 +723,7 @@ mod tests {
         );
     }
 
-    const TR_BANNED_STEMS: [&str; 13] = [
+    pub(crate) const TR_BANNED_STEMS: [&str; 13] = [
         "istersen",
         "isteyebilir",
         "unutma",
@@ -633,15 +738,19 @@ mod tests {
         "bence",
         "hatırla",
     ];
-    const TR_MUST_ENDINGS: [&str; 6] = ["meli", "malı", "malısın", "melisin", "malıyım", "meliyim"];
-    const TR_NOUNS: [&str; 1] = ["sarmalı"];
-    const TR_MAY_PARTS: [&str; 2] = ["abilir", "ebilir"];
-    const TR_BANNED_WORDS: [&str; 8] = ["sen", "seni", "sana", "senin", "siz", "kullan", "yap", "git"];
-    const EN_BANNED: [&str; 24] = [
+    pub(crate) const TR_MUST_ENDINGS: [&str; 6] = ["meli", "malı", "malısın", "melisin", "malıyım", "meliyim"];
+    pub(crate) const TR_NOUNS: [&str; 2] = ["sarmalı", "elmalı"];
+    pub(crate) const TR_MAY_PARTS: [&str; 2] = ["abilir", "ebilir"];
+    pub(crate) const TR_BANNED_WORDS: [&str; 8] = ["sen", "seni", "sana", "senin", "siz", "kullan", "yap", "git"];
+    pub(crate) const EN_BANNED: [&str; 24] = [
         "should", "must", "consider", "remember", "try", "please", "tell", "need", "needs", "you", "your", "might", "could", "ought", "better", "suggest",
         "advice", "don't", "can", "let's", "may", "want", "go", "use",
     ];
-    const TR_OPENERS: [&str; 23] = [
+    const TR_OPENERS: [&str; 27] = [
+        "Evdeki robotlar:",
+        "Görevdeki robotlar:",
+        "Başlattığım yardımcılar",
+        "Rakibim:",
         "Yanımda:",
         "En yakın eşya:",
         "Şu an",
@@ -666,7 +775,11 @@ mod tests {
         "Bulunduğum yerin komşuları:",
         "Evdeki odalar:",
     ];
-    const EN_OPENERS: [&str; 23] = [
+    const EN_OPENERS: [&str; 27] = [
+        "The robots of the house:",
+        "Robots on a job:",
+        "The helpers I start",
+        "My opponent:",
         "I am in the",
         "Next to me:",
         "The nearest item:",
@@ -706,7 +819,7 @@ mod tests {
         out
     }
 
-    fn words(text: &str) -> Vec<String> {
+    pub(crate) fn words(text: &str) -> Vec<String> {
         text.split(|c: char| !c.is_alphabetic() && c != '\'')
             .filter(|w| !w.is_empty())
             .map(|w| w.to_lowercase())
@@ -721,6 +834,109 @@ mod tests {
             .collect()
     }
 
+    fn duel(seated: bool) -> Fleet {
+        Fleet {
+            bays: 10,
+            idle: 7,
+            opponent: Some(Opponent {
+                bay: 2,
+                item: "foosball_table_1",
+                seated,
+            }),
+        }
+    }
+
+    fn crowd(n: usize) -> Vec<Robot> {
+        (0..n)
+            .map(|k| Robot {
+                title: Some(format!("İş {k}")),
+                at: stand("hacker_station_1"),
+                doing: RobotDoing::Walking,
+                bay: Some(k % 10),
+                job: true,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_block_counts_the_robots_names_the_idle_and_busy_ones_says_the_helpers_are_robots_and_names_the_opponent() {
+        let mut seen = Seen {
+            robots: crowd(2),
+            fleet: duel(true),
+            ..bedroom()
+        };
+        seen.robots.push(Robot {
+            title: None,
+            at: stand("foosball_table_1"),
+            doing: RobotDoing::Playing("foosball_table_1"),
+            bay: Some(2),
+            job: false,
+        });
+        let l = lines(&seen, &male(), &today(), &RULES);
+        let has = |all: &[String], want: &str| assert!(all.iter().any(|x| x == want), "{want} / {all:?}");
+        has(
+            &l.tr,
+            "Evdeki robotlar: 10 robot yuvası; şu an 7 robot yuvasında boşta, 2 robot görevde, 1 robot da benimle oynuyor.",
+        );
+        has(
+            &l.en,
+            "The robots of the house: 10 robot bays; right now 7 idle in their bays and 2 on a job, and 1 is playing with me.",
+        );
+        has(&l.tr, "Görevdeki robotlar: “İş 0” (komuta odası), “İş 1” (komuta odası).");
+        has(&l.tr, w(Lang::Tr, HereWords::Helpers));
+        assert!(w(Lang::Tr, HereWords::Helpers).contains("alt ajanlar") && w(Lang::En, HereWords::Helpers).contains("subagents"));
+        has(&l.tr, "Rakibim: “Robot 3”, langırt başında benimle oynuyor.");
+        has(&l.en, "My opponent: “Robot 3”, playing with me at the foosball table.");
+        seen.fleet = duel(false);
+        let l = lines(&seen, &male(), &today(), &RULES);
+        has(&l.tr, "Rakibim: “Robot 3”, langırt başına geliyor.");
+        has(&l.en, "My opponent: “Robot 3”, on the way to the foosball table.");
+        let quiet = lines(
+            &Seen {
+                fleet: Fleet {
+                    bays: 10,
+                    idle: 10,
+                    opponent: None,
+                },
+                ..bedroom()
+            },
+            &male(),
+            &today(),
+            &RULES,
+        );
+        has(
+            &quiet.en,
+            "The robots of the house: 10 robot bays; right now 10 idle in their bays and 0 on a job.",
+        );
+        assert!(!quiet.tr.iter().any(|x| x.starts_with("Görevdeki") || x.starts_with("Rakibim")));
+        let many = lines(
+            &Seen {
+                robots: crowd(12),
+                ..bedroom()
+            },
+            &male(),
+            &today(),
+            &RULES,
+        );
+        assert!(many.tr.iter().all(|x| !x.starts_with("Evdeki robotlar")), "no bays, no fleet line");
+        let full = lines(
+            &Seen {
+                robots: crowd(12),
+                fleet: Fleet {
+                    bays: 10,
+                    idle: 0,
+                    opponent: None,
+                },
+                ..bedroom()
+            },
+            &male(),
+            &today(),
+            &RULES,
+        );
+        let listed = full.en.iter().find(|x| x.starts_with("Robots on a job:")).unwrap();
+        assert!(listed.ends_with(", 4 more."), "{listed}");
+    }
+
     fn situations() -> Vec<Seen> {
         let mut all = Vec::new();
         let robots = [
@@ -728,16 +944,22 @@ mod tests {
                 title: Some("Tell them to rest".into()),
                 at: Point { x: 0.0, y: 0.0 },
                 doing: RobotDoing::Walking,
+                bay: None,
+                job: true,
             },
             Robot {
                 title: None,
                 at: Point { x: 0.0, y: 0.0 },
                 doing: RobotDoing::Waiting,
+                bay: None,
+                job: true,
             },
             Robot {
                 title: Some("x".into()),
                 at: Point { x: 0.0, y: 0.0 },
                 doing: RobotDoing::Standing,
+                bay: None,
+                job: true,
             },
         ];
         for item in &house().raw.items {
@@ -751,11 +973,15 @@ mod tests {
                         title: None,
                         at,
                         doing: RobotDoing::Working(item.id.as_str()),
+                        bay: None,
+                        job: true,
                     },
                     Robot {
                         title: None,
                         at,
                         doing: RobotDoing::Approval,
+                        bay: None,
+                        job: true,
                     },
                 ])
                 .collect();
@@ -774,6 +1000,7 @@ mod tests {
                     robots: near.clone(),
                     drunk: 0,
                     books: Vec::new(),
+                    fleet: Fleet::default(),
                 });
             }
         }
@@ -785,8 +1012,63 @@ mod tests {
                 robots: Vec::new(),
                 drunk: 0,
                 books: Vec::new(),
+                fleet: Fleet::default(),
             });
         }
+        for c in crate::choices::CHOICES
+            .iter()
+            .filter(|c| crate::text::here::DOING_NAMED.iter().any(|(k, _, _)| *k == c.kind))
+        {
+            for v in crate::choices::ids(c.kind) {
+                all.push(Seen {
+                    at: Point { x: 6.0, y: 22.7 },
+                    doing: Doing::Drinking(c.kind, v),
+                    item: None,
+                    robots: Vec::new(),
+                    drunk: 0,
+                    books: Vec::new(),
+                    fleet: Fleet::default(),
+                });
+            }
+        }
+        for m in crate::rules::meals::served() {
+            all.push(Seen {
+                at: stand("dining_table_1"),
+                doing: Doing::Eating(m.id),
+                item: Some("dining_table_1"),
+                robots: Vec::new(),
+                drunk: 0,
+                books: Vec::new(),
+                fleet: Fleet::default(),
+            });
+        }
+        for s in crate::rules::snacks::SNACKS {
+            all.push(Seen {
+                at: stand("pantry_1"),
+                doing: Doing::Eating(s.id),
+                item: Some("pantry_1"),
+                robots: Vec::new(),
+                drunk: 0,
+                books: Vec::new(),
+                fleet: Fleet::default(),
+            });
+        }
+        for seated in [true, false] {
+            all.push(Seen {
+                robots: robots.iter().cloned().map(|r| Robot { bay: Some(2), ..r }).collect(),
+                fleet: duel(seated),
+                ..bedroom()
+            });
+        }
+        all.push(Seen {
+            robots: crowd(12),
+            fleet: Fleet {
+                bays: 10,
+                idle: 0,
+                opponent: None,
+            },
+            ..bedroom()
+        });
         all.push(Seen { books: shelf(), ..bedroom() });
         let sober = all.len();
         for level in 1..=crate::rules::DRUNK_TOP + 1 {
@@ -795,6 +1077,21 @@ mod tests {
             }
         }
         all
+    }
+
+    #[test]
+    fn eating_a_named_snack_says_which_and_the_pantry_and_bowl_list_what_is_taken_there() {
+        let seen = Seen {
+            at: stand("pantry_1"),
+            doing: Doing::Eating("turkish_delight"),
+            item: Some("pantry_1"),
+            ..bedroom()
+        };
+        assert_eq!(doing_line(&seen, Lang::Tr), "Şu an mutfakta lokum yiyorum.");
+        assert_eq!(doing_line(&seen, Lang::En), "Right now I am eating Turkish delight in the kitchen.");
+        assert_eq!(live_names("pantry"), ["snack"]);
+        assert_eq!(live_names("fridge"), ["snack"]);
+        assert_eq!(live_names("kitchen_island"), ["fruit"]);
     }
 
     #[test]
