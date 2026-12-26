@@ -19,11 +19,12 @@ export const BED = {
   rim: 0.16,
   base: 0.1,
   turf: 0.04,
-  tree: { height: 4.4, canopy: 1.55, minHeight: 3.7 },
-  edgeTree: { height: 4.8, canopy: 2.0 },
+  tree: { canopy: 1.85, rise: 0.5, spacing: 4.4 },
+  edgeTree: { canopy: 2.05, vary: 0.05, rise: 0.8, span: 2.7 },
+  crownLift: 0.4,
+  wallGap: 0.06,
   shrub: 0.62,
   reach: 0.62,
-  minCanopy: 0.6,
   tuftReach: 0.14,
   benchShrub: 0.36,
   lampShrub: 0.14,
@@ -34,7 +35,7 @@ export const BED = {
   sign: { height: 2.3, w: 0.42, d: 0.12, band: 0.1, glow: 1.5 },
   hedge: { h: 0.62, lobes: 0.9, depth: 0.6, room: 0.5 },
   planter: { h: 0.55 },
-  potTree: { height: 2.75, canopy: 1.7, crown: 1.75 },
+  potTree: { canopy: 1.85, rise: 0.35, lift: 0.5, top: 0.72 },
 };
 
 export const KAFE = {
@@ -70,7 +71,7 @@ export const PARK = {
   jetty: { deck: 0.36, rail: 0.5, foot: 0.05 },
   situp: 0.28,
   reed: 0.95,
-  tree: { height: 4.6, canopy: 2.1 },
+  tree: { canopy: 2.1, rise: 0.45 },
   gazebo: {
     deck: 0.22,
     step: 0.1,
@@ -130,7 +131,7 @@ export const PLAJ = {
   shower: { h: 2.3, head: 0.3, pad: 0.04 },
   tower: { deck: 1.6, h: 2.9, leg: 0.1, roof: 0.9, inset: 0.28 },
   locker: { h: 1.9, module: 0.55 },
-  palm: { height: 4.2, trunk: 0.2, segments: 9, lean: 0.55, frond: 1.35, fronds: 8, droop: 0.42 },
+  palm: { height: 5.8, trunk: 0.2, segments: 9, lean: 0.55, frond: 1.35, fronds: 8, droop: 0.42 },
   dune: { tiers: 3, rise: 0.22, grass: 0.5 },
 };
 

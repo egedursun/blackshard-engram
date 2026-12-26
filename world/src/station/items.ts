@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import { G, blades, blooms, foliage, hash, mat, put, tree } from "../items/kit";
+import { G, blades, blooms, foliage, hash, mat, put, tree, type V3 } from "../items/kit";
 import type { ModelSpec, Size } from "../items/spec";
-import { BED, STATION } from "./rules";
+import { BED, STATION, STATION_LIMITS } from "./rules";
 import { STATION_TONES as T } from "./theme";
 
 const curb = () => mat(T.curb, { rough: 0.7 });
@@ -18,7 +18,13 @@ const leafTones = () => [turfDeep(), mat(T.hedge, { rough: 0.8 }), mat(T.hedgeTo
 
 const TOP = BED.base + BED.turf;
 const back = (s: Size, size: number) => -s.d / 2 + BED.curb + BED.reach * size;
-const within = (s: Size, x: number, canopy: number) => Math.min(canopy, (s.w / 2 - Math.abs(x)) / BED.reach);
+const CROWN = STATION_LIMITS.headClearance + BED.crownLift;
+
+export function crowned(g: THREE.Object3D, at: V3, canopy: number, rise: number, seed: number, trunk: THREE.Material): number {
+  const base = CROWN + rise;
+  tree(g, at, base - at[1] + canopy * 0.98, canopy, seed, { trunk });
+  return base;
+}
 
 function bed(g: THREE.Group, s: Size): number {
   const w = s.w;
@@ -60,13 +66,11 @@ function shrubs(g: THREE.Group, s: Size, z: number, size: number, step: number, 
 function treeBed(s: Size): THREE.Group {
   const g = new THREE.Group();
   bed(g, s);
-  const n = Math.max(1, Math.round(s.w / 4.4));
+  const n = Math.max(1, Math.round(s.w / BED.tree.spacing));
   for (let i = 0; i < n; i++) {
     const x = -s.w / 2 + (i + 0.5) * (s.w / n);
-    const h = BED.tree.minHeight + (BED.tree.height - BED.tree.minHeight) * hash(s.variant * 13 + i);
     const c = BED.tree.canopy * (0.9 + 0.2 * hash(s.variant + i * 5));
-    if (within(s, x, c) < c * BED.minCanopy) foliage(g, [x, TOP, -s.d * 0.08], Math.min(BED.shrub, within(s, x, BED.shrub)), s.variant * 7 + i, { name: "plant.shrub", tones: leafTones() });
-    else tree(g, [x, TOP, -s.d * 0.08], h, within(s, x, c), s.variant * 7 + i, { trunk: bark() });
+    crowned(g, [x, TOP, -s.d * 0.08], c, BED.tree.rise * hash(s.variant * 13 + i), s.variant * 7 + i, bark());
     put(g, G.bev(0.62, 0.05, 0.62, 0.008), curb(), [x, TOP + 0.02, -s.d * 0.08], { name: "bed.ring" });
   }
   shrubs(g, s, back(s, BED.shrub * 0.8), BED.shrub * 0.8, 1.6, s.variant * 11 + 3);
@@ -85,10 +89,9 @@ function treePlanter(s: Size): THREE.Group {
   put(g, G.bev(w + 0.04, 0.05, w + 0.04, 0.01), rim, [0, P.h - 0.025, 0], { name: "planter.rim" });
   put(g, G.box(w - 0.1, 0.02, w - 0.1), soil(), [0, P.h - 0.02, 0], { name: "planter.soil" });
   const Tp = BED.potTree;
-  const h = Tp.height * (0.92 + 0.16 * hash(s.variant * 7 + 3));
-  const canopy = Math.min(Tp.canopy * (0.94 + 0.12 * hash(s.variant + 9)), (w / 2 - 0.03) / BED.reach);
-  tree(g, [0, P.h - 0.01, 0], h, canopy, s.variant * 3 + 1, { trunk: bark() });
-  foliage(g, [0, P.h + Tp.crown, 0], canopy * 0.72, s.variant * 5 + 2, { name: "plant.crown", tones: leafTones() });
+  const canopy = Tp.canopy * (0.94 + 0.12 * hash(s.variant + 9));
+  const base = crowned(g, [0, P.h - 0.01, 0], canopy, Tp.rise * hash(s.variant * 7 + 3), s.variant * 3 + 1, bark());
+  foliage(g, [0, base + canopy * Tp.lift, 0], canopy * Tp.top, s.variant * 5 + 2, { name: "plant.crown", tones: leafTones() });
   const colors = bloomTones();
   for (const [dx, dz, k] of [
     [0.27, 0.27, 0],
@@ -147,7 +150,7 @@ function lampBed(s: Size): THREE.Group {
   return g;
 }
 
-function edgeBed(s: Size): THREE.Group {
+function edgeBed(s: Size, trees: boolean): THREE.Group {
   const g = new THREE.Group();
   bed(g, s);
   const H = BED.hedge;
@@ -161,11 +164,17 @@ function edgeBed(s: Size): THREE.Group {
     const h = H.h * 1.6 * (0.92 + 0.16 * hash(s.variant + i));
     put(g, G.bev((s.w - 0.4) / n + 0.04, h, depth, 0.05), tones[i % 2], [x, TOP + h / 2, hz], { name: "plant.hedge" }).userData.season = "leaf";
   }
-  const trees = Math.max(1, Math.round(s.w / 4.2));
-  for (let i = 0; i < trees; i++) {
-    const x = -s.w / 2 + (i + 0.5) * (s.w / trees) + (hash(s.variant * 3 + i) - 0.5) * 0.8;
-    const c = BED.edgeTree.canopy * (0.85 + 0.3 * hash(i + 2));
-    if (within(s, x, c) >= c * BED.minCanopy) tree(g, [x, TOP, -s.d * 0.02], BED.edgeTree.height * (0.85 + 0.25 * hash(s.variant * 9 + i)), within(s, x, c), s.variant * 5 + i, { trunk: bark() });
+  const E = BED.edgeTree;
+  const count = trees ? Math.max(1, Math.floor(s.w / E.span)) : 0;
+  for (let i = 0; i < count; i++) {
+    const x = -s.w / 2 + (i + 0.5) * (s.w / count);
+    const c = E.canopy * (1 - E.vary + 2 * E.vary * hash(s.variant * 3 + i + 2));
+    const cz = -s.d / 2 + BED.wallGap + c * BED.reach;
+    const base = CROWN + E.rise * hash(s.variant * 9 + i);
+    const tw = c * 0.12;
+    put(g, G.bev(tw, base - TOP + c * 0.1, tw, 0.004), bark(), [x, TOP + (base - TOP + c * 0.1) / 2, 0], { name: "plant.trunk" });
+    put(g, G.bev(tw * 0.8, tw * 0.8, cz + tw / 2, 0.004), bark(), [x, base + c * 0.1 - tw * 0.4, cz / 2], { name: "plant.limb" });
+    foliage(g, [x, base, cz], c, s.variant * 5 + i);
   }
   if (room < H.room) return g;
   for (let i = 0; i < Math.max(1, Math.round(s.w / 3.6)); i++) {
@@ -232,7 +241,8 @@ const RAW: Record<string, ModelSpec> = {
   "istasyon cicek tarhi": { build: flowerBed, front: "south", variants: 2 },
   "istasyon banki": { build: benchBed, front: "south", variants: 2 },
   "istasyon lambasi": { build: lampBed, front: "south" },
-  "istasyon kenar tarhi": { build: edgeBed, front: "south", variants: 2 },
+  "istasyon kenar tarhi": { build: (s) => edgeBed(s, true), front: "south", variants: 2 },
+  "istasyon cit tarhi": { build: (s) => edgeBed(s, false), front: "south", variants: 2 },
   "istasyon tabelasi": { build: signBed, front: "south" },
   "istasyon citi": { build: hedge, front: "south", variants: 2 },
 };

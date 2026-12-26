@@ -8,6 +8,7 @@ const R = {
   stone: 0.75,
   slab: 0.5,
   trail: 0.8,
+  grove: { bed: 2.7, gap: 0.1, min: 0.6, crown: 2.6, corner: 4.4 },
 };
 
 export function park(v, at, gates) {
@@ -41,6 +42,7 @@ export function park(v, at, gates) {
   detail("park patikasi", [gx - P, o4, gx + P, H - 0.3]);
   detail("park patikasi", [0.3, gy - P, W - o4, gy + P]);
 
+  const placed = [];
   const strip = (a0, a1, fixed, side, len, pattern) => {
     let x = a0;
     let k = 0;
@@ -49,16 +51,14 @@ export function park(v, at, gates) {
       const e = Math.min(a1, x + l);
       if (e - x >= 0.6) {
         const b = side === "x" ? [x, fixed[0], e, fixed[1]] : [fixed[0], x, fixed[1], e];
-        deco(name === "park banki" && e - x < l ? "istasyon cicek tarhi" : name, b, len);
+        const kind = (name === "park banki" && e - x < l) || (name === "istasyon agac tarhi" && e - x < R.grove.crown) ? "istasyon cicek tarhi" : name;
+        deco(kind, b, len);
+        placed.push({ kind, side, len, a: x, b: e });
       }
       x = e;
       k++;
     }
   };
-  const outer = [
-    ["istasyon kenar tarhi", 4.2],
-    ["istasyon agac saksisi", 0.55],
-  ];
   const inner = [
     ["istasyon agac tarhi", 3.4],
     ["istasyon lambasi", 0.6],
@@ -71,12 +71,7 @@ export function park(v, at, gates) {
     [a0, mid - R.gate / 2],
     [mid + R.gate / 2, a1],
   ];
-  const ov = [0.38, o1 - 0.02];
   const iv = [o2 + 0.02, o3 - 0.02];
-  strip(0.38, W - 0.38, ov, "x", "south", outer);
-  for (const [a, b] of cut(0.38, W - 0.38, gx)) strip(a, b, [H - ov[1], H - ov[0]], "x", "north", outer);
-  for (const [a, b] of cut(o1, H - o1, gy)) strip(a, b, ov, "y", "east", outer);
-  strip(o1, H - o1, [W - ov[1], W - ov[0]], "y", "west", outer);
   strip(o2, W - o2, iv, "x", "south", inner);
   const dock = [gx + R.gate / 2 + 0.4, gx + R.gate / 2 + 3.4];
   for (const [a, b] of [
@@ -86,6 +81,48 @@ export function park(v, at, gates) {
     strip(a, b, [H - iv[1], H - iv[0]], "x", "north", inner);
   for (const [a, b] of cut(o3, H - o3, gy)) strip(a, b, iv, "y", "east", inner);
   for (const [a, b] of cut(o3, H - o3, gy)) strip(a, b, [W - iv[1], W - iv[0]], "y", "west", inner);
+
+  const G = R.grove;
+  const grove = (a0, a1, fixed, side, len, ends) => {
+    const blocked = placed
+      .filter((p) => p.side === side && p.len === len && (p.kind === "istasyon agac tarhi" || p.kind === "istasyon lambasi"))
+      .map((p) => {
+        const half = p.kind === "istasyon lambasi" ? (p.b - p.a) / 2 : Math.max((p.b - p.a) / 2, G.crown / 2);
+        const m = (p.a + p.b) / 2;
+        return [m - half - G.gap, m + half + G.gap];
+      });
+    if (ends) blocked.push([-Infinity, G.corner], [(side === "x" ? W : H) - G.corner, Infinity]);
+    const put = (name, a, b) => deco(name, side === "x" ? [a, fixed[0], b, fixed[1]] : [fixed[0], a, fixed[1], b], len);
+    const beds = [];
+    let x = a0;
+    while (x + G.bed <= a1) {
+      const hit = blocked.find(([p, q]) => x < q && x + G.bed > p);
+      if (hit) {
+        x = Math.max(x, hit[1]);
+        continue;
+      }
+      const last = beds.length ? beds[beds.length - 1][1] : a0;
+      if (x > last + 1e-6 && x - last < G.min - 1e-6) {
+        x = last + G.min;
+        continue;
+      }
+      beds.push([x, x + G.bed]);
+      x += G.bed + G.gap;
+    }
+    if (beds.length && a1 - beds[beds.length - 1][1] < G.min) beds[beds.length - 1][1] = a1;
+    let at = a0;
+    for (const [a, b] of beds) {
+      if (a - at >= G.min) put("istasyon cit tarhi", at, a);
+      put("istasyon kenar tarhi", a, b);
+      at = b;
+    }
+    if (a1 - at >= G.min) put("istasyon cit tarhi", at, a1);
+  };
+  const ov = [0.38, o1 - 0.02];
+  grove(0.38, W - 0.38, ov, "x", "south", false);
+  for (const [a, b] of cut(0.38, W - 0.38, gx)) grove(a, b, [H - ov[1], H - ov[0]], "x", "north", false);
+  for (const [a, b] of cut(o1, H - o1, gy)) grove(a, b, ov, "y", "east", true);
+  grove(o1, H - o1, [W - ov[1], W - ov[0]], "y", "west", true);
 
   const c = [gx, gy];
   deco("park cardagi", [c[0] - 2.2, c[1] - 2.2, c[0] + 2.2, c[1] + 2.2]);

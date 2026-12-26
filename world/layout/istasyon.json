@@ -2877,7 +2877,17 @@
    "box": [
     8.25,
     -8.143,
-    11.25,
+    9.75,
+    -7.029
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    9.75,
+    -8.143,
+    10.35,
     -7.029
    ],
    "face": "south"
@@ -2885,7 +2895,7 @@
   {
    "name": "istasyon cicek tarhi",
    "box": [
-    11.25,
+    10.35,
     -8.143,
     12.22,
     -7.029
@@ -2967,7 +2977,7 @@
    "box": [
     25.92,
     -8.143,
-    28.92,
+    27.42,
     -7.029
    ],
    "face": "south"
@@ -2975,7 +2985,17 @@
   {
    "name": "istasyon lambasi",
    "box": [
-    28.92,
+    27.42,
+    -8.143,
+    28.02,
+    -7.029
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    28.02,
     -8.143,
     29.52,
     -7.029
@@ -3097,7 +3117,7 @@
    "box": [
     46.6,
     -8.143,
-    49.6,
+    48.1,
     -7.029
    ],
    "face": "south"
@@ -3105,7 +3125,17 @@
   {
    "name": "istasyon lambasi",
    "box": [
-    49.6,
+    48.1,
+    -8.143,
+    48.7,
+    -7.029
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    48.7,
     -8.143,
     50.2,
     -7.029
@@ -3207,7 +3237,7 @@
    "box": [
     65.632,
     -8.143,
-    68.632,
+    67.132,
     -7.029
    ],
    "face": "south"
@@ -3215,7 +3245,17 @@
   {
    "name": "istasyon lambasi",
    "box": [
-    68.632,
+    67.132,
+    -8.143,
+    67.732,
+    -7.029
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    67.732,
     -8.143,
     69.232,
     -7.029
@@ -3487,7 +3527,17 @@
    "box": [
     8.25,
     -4.429,
-    11.25,
+    9.75,
+    -3.315
+   ],
+   "face": "north"
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    9.75,
+    -4.429,
+    10.35,
     -3.315
    ],
    "face": "north"
@@ -3495,7 +3545,7 @@
   {
    "name": "istasyon cicek tarhi",
    "box": [
-    11.25,
+    10.35,
     -4.429,
     12.22,
     -3.315
@@ -3577,7 +3627,7 @@
    "box": [
     25.92,
     -4.429,
-    28.92,
+    27.42,
     -3.315
    ],
    "face": "north"
@@ -3585,7 +3635,17 @@
   {
    "name": "istasyon lambasi",
    "box": [
-    28.92,
+    27.42,
+    -4.429,
+    28.02,
+    -3.315
+   ],
+   "face": "north"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    28.02,
     -4.429,
     29.52,
     -3.315
@@ -3667,7 +3727,7 @@
    "box": [
     40.82,
     -4.429,
-    43.82,
+    42.32,
     -3.315
    ],
    "face": "north"
@@ -3675,7 +3735,17 @@
   {
    "name": "istasyon lambasi",
    "box": [
-    43.82,
+    42.32,
+    -4.429,
+    42.92,
+    -3.315
+   ],
+   "face": "north"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    42.92,
     -4.429,
     44.42,
     -3.315
@@ -3757,7 +3827,7 @@
    "box": [
     55.72,
     -4.429,
-    58.72,
+    57.22,
     -3.315
    ],
    "face": "north"
@@ -3765,7 +3835,17 @@
   {
    "name": "istasyon lambasi",
    "box": [
-    58.72,
+    57.22,
+    -4.429,
+    57.82,
+    -3.315
+   ],
+   "face": "north"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    57.82,
     -4.429,
     59.32,
     -3.315
@@ -3918,7 +3998,7 @@
     -8.478,
     -31.553,
     -7.364,
-    -28.553
+    -30.053
    ],
    "face": "east"
   },
@@ -3926,7 +4006,17 @@
    "name": "istasyon lambasi",
    "box": [
     -8.478,
-    -28.553,
+    -30.053,
+    -7.364,
+    -29.453
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    -8.478,
+    -29.453,
     -7.364,
     -27.953
    ],
@@ -4018,7 +4108,7 @@
     -8.478,
     -12.998,
     -7.364,
-    -9.998
+    -11.498
    ],
    "face": "east"
   },
@@ -4026,7 +4116,17 @@
    "name": "istasyon lambasi",
    "box": [
     -8.478,
-    -9.998,
+    -11.498,
+    -7.364,
+    -10.898
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    -8.478,
+    -10.898,
     -7.364,
     -9.398
    ],
@@ -4138,6 +4238,16 @@
     -8.478,
     8.585,
     -7.364,
+    10.085
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    -8.478,
+    10.085,
+    -7.364,
     11.026
    ],
    "face": "east"
@@ -4217,6 +4327,26 @@
    "box": [
     -8.478,
     24.726,
+    -7.364,
+    26.226
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    -8.478,
+    26.226,
+    -7.364,
+    26.826
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    -8.478,
+    26.826,
     -7.364,
     28.28
    ],
@@ -4318,6 +4448,26 @@
     -8.478,
     43.38,
     -7.364,
+    44.88
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    -8.478,
+    44.88,
+    -7.364,
+    45.48
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    -8.478,
+    45.48,
+    -7.364,
     46.935
    ],
    "face": "east"
@@ -4397,6 +4547,26 @@
    "box": [
     -8.478,
     60.635,
+    -7.364,
+    62.135
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    -8.478,
+    62.135,
+    -7.364,
+    62.735
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    -8.478,
+    62.735,
     -7.364,
     63.675
    ],
@@ -4478,7 +4648,7 @@
     -4.764,
     -31.553,
     -3.65,
-    -28.553
+    -30.053
    ],
    "face": "west"
   },
@@ -4486,7 +4656,17 @@
    "name": "istasyon lambasi",
    "box": [
     -4.764,
-    -28.553,
+    -30.053,
+    -3.65,
+    -29.453
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    -4.764,
+    -29.453,
     -3.65,
     -27.953
    ],
@@ -4578,7 +4758,7 @@
     -4.764,
     -12.998,
     -3.65,
-    -9.998
+    -11.498
    ],
    "face": "west"
   },
@@ -4586,7 +4766,17 @@
    "name": "istasyon lambasi",
    "box": [
     -4.764,
-    -9.998,
+    -11.498,
+    -3.65,
+    -10.898
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    -4.764,
+    -10.898,
     -3.65,
     -9.398
    ],
@@ -4698,7 +4888,7 @@
     -4.764,
     8.585,
     -3.65,
-    11.585
+    10.085
    ],
    "face": "west"
   },
@@ -4706,7 +4896,17 @@
    "name": "istasyon lambasi",
    "box": [
     -4.764,
-    11.585,
+    10.085,
+    -3.65,
+    10.685
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    -4.764,
+    10.685,
     -3.65,
     12.185
    ],
@@ -4788,7 +4988,7 @@
     -4.764,
     23.485,
     -3.65,
-    26.485
+    24.985
    ],
    "face": "west"
   },
@@ -4796,7 +4996,17 @@
    "name": "istasyon lambasi",
    "box": [
     -4.764,
-    26.485,
+    24.985,
+    -3.65,
+    25.585
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    -4.764,
+    25.585,
     -3.65,
     27.085
    ],
@@ -4878,7 +5088,7 @@
     -4.764,
     38.385,
     -3.65,
-    41.385
+    39.885
    ],
    "face": "west"
   },
@@ -4886,7 +5096,17 @@
    "name": "istasyon lambasi",
    "box": [
     -4.764,
-    41.385,
+    39.885,
+    -3.65,
+    40.485
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    -4.764,
+    40.485,
     -3.65,
     41.985
    ],
@@ -4968,7 +5188,7 @@
     -4.764,
     53.285,
     -3.65,
-    56.285
+    54.785
    ],
    "face": "west"
   },
@@ -4976,7 +5196,17 @@
    "name": "istasyon lambasi",
    "box": [
     -4.764,
-    56.285,
+    54.785,
+    -3.65,
+    55.385
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    -4.764,
+    55.385,
     -3.65,
     56.885
    ],
@@ -5108,7 +5338,7 @@
     30.986,
     -31.553,
     32.1,
-    -28.553
+    -30.053
    ],
    "face": "east"
   },
@@ -5116,7 +5346,17 @@
    "name": "istasyon lambasi",
    "box": [
     30.986,
-    -28.553,
+    -30.053,
+    32.1,
+    -29.453
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    30.986,
+    -29.453,
     32.1,
     -27.953
    ],
@@ -5208,7 +5448,7 @@
     30.986,
     -12.998,
     32.1,
-    -9.998
+    -11.498
    ],
    "face": "east"
   },
@@ -5216,7 +5456,17 @@
    "name": "istasyon lambasi",
    "box": [
     30.986,
-    -9.998,
+    -11.498,
+    32.1,
+    -10.898
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    30.986,
+    -10.898,
     32.1,
     -9.398
    ],
@@ -5308,7 +5558,7 @@
     34.7,
     -31.553,
     35.814,
-    -28.553
+    -30.053
    ],
    "face": "west"
   },
@@ -5316,7 +5566,17 @@
    "name": "istasyon lambasi",
    "box": [
     34.7,
-    -28.553,
+    -30.053,
+    35.814,
+    -29.453
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    34.7,
+    -29.453,
     35.814,
     -27.953
    ],
@@ -5408,7 +5668,7 @@
     34.7,
     -12.998,
     35.814,
-    -9.998
+    -11.498
    ],
    "face": "west"
   },
@@ -5416,7 +5676,17 @@
    "name": "istasyon lambasi",
    "box": [
     34.7,
-    -9.998,
+    -11.498,
+    35.814,
+    -10.898
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon cicek tarhi",
+   "box": [
+    34.7,
+    -10.898,
     35.814,
     -9.398
    ],
@@ -6693,316 +6963,6 @@
    "face": "south"
   },
   {
-   "name": "istasyon kenar tarhi",
-   "box": [
-    36.194,
-    -42.473,
-    40.394,
-    -41.973
-   ],
-   "face": "south"
-  },
-  {
-   "name": "istasyon kenar tarhi",
-   "box": [
-    40.944,
-    -42.473,
-    45.144,
-    -41.973
-   ],
-   "face": "south"
-  },
-  {
-   "name": "istasyon kenar tarhi",
-   "box": [
-    45.694,
-    -42.473,
-    49.894,
-    -41.973
-   ],
-   "face": "south"
-  },
-  {
-   "name": "istasyon kenar tarhi",
-   "box": [
-    50.444,
-    -42.473,
-    54.644,
-    -41.973
-   ],
-   "face": "south"
-  },
-  {
-   "name": "istasyon kenar tarhi",
-   "box": [
-    55.194,
-    -42.473,
-    59.394,
-    -41.973
-   ],
-   "face": "south"
-  },
-  {
-   "name": "istasyon kenar tarhi",
-   "box": [
-    59.944,
-    -42.473,
-    64.144,
-    -41.973
-   ],
-   "face": "south"
-  },
-  {
-   "name": "istasyon kenar tarhi",
-   "box": [
-    64.694,
-    -42.473,
-    68.894,
-    -41.973
-   ],
-   "face": "south"
-  },
-  {
-   "name": "istasyon kenar tarhi",
-   "box": [
-    69.444,
-    -42.473,
-    70.07,
-    -41.973
-   ],
-   "face": "south"
-  },
-  {
-   "name": "istasyon kenar tarhi",
-   "box": [
-    36.194,
-    -9.023,
-    40.394,
-    -8.523
-   ],
-   "face": "north"
-  },
-  {
-   "name": "istasyon kenar tarhi",
-   "box": [
-    40.944,
-    -9.023,
-    45.144,
-    -8.523
-   ],
-   "face": "north"
-  },
-  {
-   "name": "istasyon kenar tarhi",
-   "box": [
-    45.694,
-    -9.023,
-    49.894,
-    -8.523
-   ],
-   "face": "north"
-  },
-  {
-   "name": "istasyon kenar tarhi",
-   "box": [
-    50.444,
-    -9.023,
-    51.932,
-    -8.523
-   ],
-   "face": "north"
-  },
-  {
-   "name": "istasyon kenar tarhi",
-   "box": [
-    54.332,
-    -9.023,
-    58.532,
-    -8.523
-   ],
-   "face": "north"
-  },
-  {
-   "name": "istasyon kenar tarhi",
-   "box": [
-    59.082,
-    -9.023,
-    63.282,
-    -8.523
-   ],
-   "face": "north"
-  },
-  {
-   "name": "istasyon kenar tarhi",
-   "box": [
-    63.832,
-    -9.023,
-    68.032,
-    -8.523
-   ],
-   "face": "north"
-  },
-  {
-   "name": "istasyon kenar tarhi",
-   "box": [
-    68.582,
-    -9.023,
-    70.07,
-    -8.523
-   ],
-   "face": "north"
-  },
-  {
-   "name": "istasyon kenar tarhi",
-   "box": [
-    36.194,
-    -41.953,
-    36.694,
-    -37.753
-   ],
-   "face": "east"
-  },
-  {
-   "name": "istasyon kenar tarhi",
-   "box": [
-    36.194,
-    -37.203,
-    36.694,
-    -33.003
-   ],
-   "face": "east"
-  },
-  {
-   "name": "istasyon kenar tarhi",
-   "box": [
-    36.194,
-    -32.453,
-    36.694,
-    -28.253
-   ],
-   "face": "east"
-  },
-  {
-   "name": "istasyon kenar tarhi",
-   "box": [
-    36.194,
-    -27.703,
-    36.694,
-    -26.698
-   ],
-   "face": "east"
-  },
-  {
-   "name": "istasyon kenar tarhi",
-   "box": [
-    36.194,
-    -24.298,
-    36.694,
-    -20.098
-   ],
-   "face": "east"
-  },
-  {
-   "name": "istasyon kenar tarhi",
-   "box": [
-    36.194,
-    -19.548,
-    36.694,
-    -15.348
-   ],
-   "face": "east"
-  },
-  {
-   "name": "istasyon kenar tarhi",
-   "box": [
-    36.194,
-    -14.798,
-    36.694,
-    -10.598
-   ],
-   "face": "east"
-  },
-  {
-   "name": "istasyon kenar tarhi",
-   "box": [
-    36.194,
-    -10.048,
-    36.694,
-    -9.043
-   ],
-   "face": "east"
-  },
-  {
-   "name": "istasyon kenar tarhi",
-   "box": [
-    69.57,
-    -41.953,
-    70.07,
-    -37.753
-   ],
-   "face": "west"
-  },
-  {
-   "name": "istasyon kenar tarhi",
-   "box": [
-    69.57,
-    -37.203,
-    70.07,
-    -33.003
-   ],
-   "face": "west"
-  },
-  {
-   "name": "istasyon kenar tarhi",
-   "box": [
-    69.57,
-    -32.453,
-    70.07,
-    -28.253
-   ],
-   "face": "west"
-  },
-  {
-   "name": "istasyon kenar tarhi",
-   "box": [
-    69.57,
-    -27.703,
-    70.07,
-    -23.503
-   ],
-   "face": "west"
-  },
-  {
-   "name": "istasyon kenar tarhi",
-   "box": [
-    69.57,
-    -22.953,
-    70.07,
-    -18.753
-   ],
-   "face": "west"
-  },
-  {
-   "name": "istasyon kenar tarhi",
-   "box": [
-    69.57,
-    -18.203,
-    70.07,
-    -14.003
-   ],
-   "face": "west"
-  },
-  {
-   "name": "istasyon kenar tarhi",
-   "box": [
-    69.57,
-    -13.453,
-    70.07,
-    -9.253
-   ],
-   "face": "west"
-  },
-  {
    "name": "istasyon agac tarhi",
    "box": [
     38.314,
@@ -7183,7 +7143,7 @@
    "face": "north"
   },
   {
-   "name": "istasyon agac tarhi",
+   "name": "istasyon cicek tarhi",
    "box": [
     49.614,
     -11.723,
@@ -7283,7 +7243,7 @@
    "face": "east"
   },
   {
-   "name": "istasyon agac tarhi",
+   "name": "istasyon cicek tarhi",
    "box": [
     38.334,
     -27.953,
@@ -7353,7 +7313,7 @@
    "face": "east"
   },
   {
-   "name": "istasyon agac tarhi",
+   "name": "istasyon cicek tarhi",
    "box": [
     38.334,
     -12.998,
@@ -7403,7 +7363,7 @@
    "face": "west"
   },
   {
-   "name": "istasyon agac tarhi",
+   "name": "istasyon cicek tarhi",
    "box": [
     66.87,
     -27.953,
@@ -7473,12 +7433,402 @@
    "face": "west"
   },
   {
-   "name": "istasyon agac tarhi",
+   "name": "istasyon cicek tarhi",
    "box": [
     66.87,
     -12.998,
     67.93,
     -11.743
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon cit tarhi",
+   "box": [
+    36.194,
+    -42.473,
+    41.814,
+    -41.973
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    41.814,
+    -42.473,
+    44.514,
+    -41.973
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    45.114,
+    -42.473,
+    47.814,
+    -41.973
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon cit tarhi",
+   "box": [
+    47.814,
+    -42.473,
+    53.714,
+    -41.973
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    53.714,
+    -42.473,
+    56.414,
+    -41.973
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon cit tarhi",
+   "box": [
+    56.414,
+    -42.473,
+    57.014,
+    -41.973
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    57.014,
+    -42.473,
+    59.714,
+    -41.973
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon cit tarhi",
+   "box": [
+    59.714,
+    -42.473,
+    65.014,
+    -41.973
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    65.014,
+    -42.473,
+    67.714,
+    -41.973
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon cit tarhi",
+   "box": [
+    67.714,
+    -42.473,
+    70.07,
+    -41.973
+   ],
+   "face": "south"
+  },
+  {
+   "name": "istasyon cit tarhi",
+   "box": [
+    36.194,
+    -9.023,
+    41.814,
+    -8.523
+   ],
+   "face": "north"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    41.814,
+    -9.023,
+    44.514,
+    -8.523
+   ],
+   "face": "north"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    45.114,
+    -9.023,
+    47.814,
+    -8.523
+   ],
+   "face": "north"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    48.414,
+    -9.023,
+    51.114,
+    -8.523
+   ],
+   "face": "north"
+  },
+  {
+   "name": "istasyon cit tarhi",
+   "box": [
+    51.114,
+    -9.023,
+    51.932,
+    -8.523
+   ],
+   "face": "north"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    54.332,
+    -9.023,
+    57.032,
+    -8.523
+   ],
+   "face": "north"
+  },
+  {
+   "name": "istasyon cit tarhi",
+   "box": [
+    57.032,
+    -9.023,
+    62.032,
+    -8.523
+   ],
+   "face": "north"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    62.032,
+    -9.023,
+    64.732,
+    -8.523
+   ],
+   "face": "north"
+  },
+  {
+   "name": "istasyon cit tarhi",
+   "box": [
+    64.732,
+    -9.023,
+    65.332,
+    -8.523
+   ],
+   "face": "north"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    65.332,
+    -9.023,
+    68.032,
+    -8.523
+   ],
+   "face": "north"
+  },
+  {
+   "name": "istasyon cit tarhi",
+   "box": [
+    68.032,
+    -9.023,
+    70.07,
+    -8.523
+   ],
+   "face": "north"
+  },
+  {
+   "name": "istasyon cit tarhi",
+   "box": [
+    36.194,
+    -41.953,
+    36.694,
+    -35.753
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    36.194,
+    -35.753,
+    36.694,
+    -33.053
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    36.194,
+    -32.453,
+    36.694,
+    -29.753
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon cit tarhi",
+   "box": [
+    36.194,
+    -29.753,
+    36.694,
+    -26.698
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon cit tarhi",
+   "box": [
+    36.194,
+    -24.298,
+    36.694,
+    -20.198
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    36.194,
+    -20.198,
+    36.694,
+    -17.498
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon cit tarhi",
+   "box": [
+    36.194,
+    -17.498,
+    36.694,
+    -16.898
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    36.194,
+    -16.898,
+    36.694,
+    -14.198
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon cit tarhi",
+   "box": [
+    36.194,
+    -14.198,
+    36.694,
+    -9.043
+   ],
+   "face": "east"
+  },
+  {
+   "name": "istasyon cit tarhi",
+   "box": [
+    69.57,
+    -41.953,
+    70.07,
+    -35.753
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    69.57,
+    -35.753,
+    70.07,
+    -33.053
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    69.57,
+    -32.453,
+    70.07,
+    -29.753
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    69.57,
+    -29.153,
+    70.07,
+    -26.453
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon cit tarhi",
+   "box": [
+    69.57,
+    -26.453,
+    70.07,
+    -20.198
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    69.57,
+    -20.198,
+    70.07,
+    -17.498
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon cit tarhi",
+   "box": [
+    69.57,
+    -17.498,
+    70.07,
+    -16.898
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon kenar tarhi",
+   "box": [
+    69.57,
+    -16.898,
+    70.07,
+    -14.198
+   ],
+   "face": "west"
+  },
+  {
+   "name": "istasyon cit tarhi",
+   "box": [
+    69.57,
+    -14.198,
+    70.07,
+    -9.043
    ],
    "face": "west"
   },

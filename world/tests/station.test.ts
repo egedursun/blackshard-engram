@@ -14,6 +14,8 @@ import { buildStation as buildStationScene } from "../src/station/scene";
 import { STATION, STATION_LIMITS, STATION_VIEWS } from "../src/station/rules";
 import { STATION_TONES } from "../src/station/theme";
 import { buildService } from "../src/station/service";
+import { nonSolid } from "../src/scene/occlusion";
+import { builtAll } from "./models";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const json = (p: string) => JSON.parse(readFileSync(join(root, p), "utf8"));
@@ -107,6 +109,36 @@ describe("the station plan", () => {
       }
     const scene = readFileSync(join(root, "src/station/scene.ts"), "utf8");
     for (const kind of [...ROUND, "CatmullRomCurve3", "absarc", "Math.cos"]) expect(scene.includes(kind), kind).toBe(false);
+  });
+});
+
+describe("pavilion planting", () => {
+  it("keeps every crown and model inside its pavilion: clear of the tall glazing, the posts and the roof beams, and of the low rail below it", () => {
+    const Pv = STATION.pavilion;
+    const ids = new Set([...stationPlacements(), ...stationItemPlacements()].map((p) => p.id));
+    const hits: string[] = [];
+    const part = new THREE.Box3();
+    for (const v of station.venues.filter((x) => x.kind === "pavilion")) {
+      const glass: Box = [v.box[0] + Pv.inset, v.box[1] + Pv.inset, v.box[2] - Pv.inset, v.box[3] - Pv.inset];
+      const [x0, z0] = [glass[0] + Pv.post / 2, glass[1] + Pv.post / 2];
+      const [x1, z1] = [glass[2] - 0.01, glass[3] - 0.01];
+      for (const b of builtAll()) {
+        if (!ids.has(b.p.id)) continue;
+        const c = new THREE.Box3().setFromObject(b.root).getCenter(new THREE.Vector3());
+        if (!inBox(c.x, c.z, glass)) continue;
+        for (const root of [b.root, ...b.extras])
+          root.traverse((o) => {
+            const m = o as THREE.Mesh;
+            if (!m.isMesh || nonSolid(m.name)) return;
+            part.setFromObject(m);
+            const tall = part.max.y > Pv.sill && (part.min.x < x0 || part.min.z < z0);
+            const low = part.min.y < Pv.rail && (part.max.x > x1 || part.max.z > z1);
+            const roof = part.max.y > Pv.height - Pv.beam;
+            if (tall || low || roof) hits.push(`${b.p.id}/${m.name}`);
+          });
+      }
+    }
+    expect(hits).toEqual([]);
   });
 });
 

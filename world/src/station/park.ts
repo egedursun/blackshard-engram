@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import { G, blades, blooms, foliage, hash, mat, put, tree } from "../items/kit";
+import { G, blades, blooms, foliage, hash, mat, put } from "../items/kit";
 import type { ModelSpec, Size } from "../items/spec";
-import { soft, tide } from "./items";
+import { crowned, soft, tide } from "./items";
 import { bikeRack, squareWheel } from "./kafe";
 import { PARK } from "./rules";
 import { STATION_TONES as T } from "./theme";
@@ -117,7 +117,7 @@ function bigTree(s: Size): THREE.Group {
   put(g, G.bev(s.w - 0.02, 0.06, s.d - 0.02, 0.01), rimDeep(), [0, 0.03, 0], { name: "tree.ring" });
   put(g, G.box(w * 0.4, 0.02, w * 0.4), soil(), [0, 0.06, 0], { name: "tree.soil" });
   const n = Math.max(1, Math.round(s.d / s.w));
-  for (let k = 0; k < n; k++) tree(g, [0, 0.06, -s.d / 2 + (k + 0.5) * (s.d / n)], PARK.tree.height * (0.9 + 0.2 * hash(s.variant * 7 + k)), PARK.tree.canopy * (0.9 + 0.2 * hash(s.variant + 3 + k)), s.variant * 5 + 2 + k, { trunk: mat(T.bark, { rough: 0.85 }) });
+  for (let k = 0; k < n; k++) crowned(g, [0, 0.06, -s.d / 2 + (k + 0.5) * (s.d / n)], PARK.tree.canopy * (0.9 + 0.2 * hash(s.variant + 3 + k)), PARK.tree.rise * hash(s.variant * 7 + k), s.variant * 5 + 2 + k, mat(T.bark, { rough: 0.85 }));
   for (let i = 0; i < 3; i++) foliage(g, [(hash(i + s.variant) - 0.5) * (s.w - 0.6), 0.06, (hash(i * 3 + s.variant) - 0.5) * (s.d - 0.6)], 0.42, i + s.variant, { name: "plant.shrub", tones: leaf() });
   return g;
 }

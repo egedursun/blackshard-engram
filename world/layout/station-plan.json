@@ -27,8 +27,9 @@
    { "name": "istasyon banki", "len": 1.9 },
    { "name": "istasyon cicek tarhi", "len": 2.2 },
    { "name": "istasyon agac saksisi", "len": 1.1 },
-   { "name": "istasyon cicek tarhi", "len": 3.0 },
-   { "name": "istasyon lambasi", "len": 0.6 }
+   { "name": "istasyon cicek tarhi", "len": 1.5 },
+   { "name": "istasyon lambasi", "len": 0.6 },
+   { "name": "istasyon cicek tarhi", "len": 1.5 }
   ],
   "fill": "istasyon cicek tarhi",
   "min": 0.6
