@@ -24,11 +24,11 @@ export function TranscriptDialog({ open, onClose, avatar, title, description, la
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-[720px]">
         <div className="flex h-[min(640px,calc(100vh-6rem))] flex-col">
-          <div className="flex shrink-0 items-center gap-3 border-b border-border/70 px-6 py-4 pr-14">
+          <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-border/70 px-6 py-4 pr-14">
             {avatar}
             <div className="min-w-0 flex-1">
-              <DialogTitle className="truncate">{title}</DialogTitle>
-              <DialogDescription className="mt-0.5 truncate text-[12px]">{description}</DialogDescription>
+              <DialogTitle className="[overflow-wrap:anywhere]">{title}</DialogTitle>
+              <DialogDescription className="mt-0.5 text-[12px] [overflow-wrap:anywhere]">{description}</DialogDescription>
             </div>
           </div>
           {latest && <RatingStrip key={latest.id} message={latest} className="shrink-0" />}
@@ -60,7 +60,7 @@ export function TranscriptDialog({ open, onClose, avatar, title, description, la
                     ))}
                   </div>
                 ) : e.side === "reply" ? (
-                  <div key={e.key} className="group flex max-w-[85%] gap-2.5">
+                  <div key={e.key} className="group flex max-w-[85%] gap-2.5 outline-none">
                     <Avatar seed={e.peer} name={e.name} src={photoSrc(e.photo)} className="mt-0.5 size-7 rounded-full text-[11px]" />
                     <div className="min-w-0 flex-1 space-y-1">
                       <p className="text-[11px] text-muted-foreground">
