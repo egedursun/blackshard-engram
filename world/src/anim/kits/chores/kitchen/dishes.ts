@@ -4,7 +4,7 @@ import { KITCHEN_PROP } from "../../../../fx/props/chores/kitchen";
 import { SINK } from "../../../../items/chores";
 import type { Point } from "../../../../layout";
 import type { Frame, Held } from "../../../frame";
-import { spotOf } from "../../kit";
+import { plantedStep, spotOf } from "../../kit";
 import { bow } from "../../salon/common";
 import { lookTo, near, reachTo, seg, smooth, stand, step } from "../../private/util";
 import type { Ctx, Info, Phase, Spot } from "../../types";
@@ -117,7 +117,7 @@ function body(g: Geo, t: number, away: number): Frame {
   const a = stand(g.work, g.h, t);
   if (away <= 0) return a;
   const b = stand(g.left, g.h + D.turn, t);
-  return step(a, b, away);
+  return plantedStep(a, b, away);
 }
 
 function holdR(f: Frame, palm: Vec3, w = 1): void {

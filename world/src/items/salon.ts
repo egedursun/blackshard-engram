@@ -139,6 +139,8 @@ function localSpan(p: Pick<Placement, "x" | "z" | "yaw">, b: Box): [number, numb
   return [Math.min(...xs), Math.max(...xs)];
 }
 
+export const COUNTER_BAY: Record<string, number> = { trash_bin: 0.08 };
+
 export const KITCHEN_FIXTURES: { kind: "sink" | "hob"; at: [number, number] }[] = [
   { kind: "sink", at: [9.66, 13.7] },
   { kind: "hob", at: [9.66, 14.8] },
@@ -181,7 +183,12 @@ function counter(s: { w: number; d: number }): THREE.Group {
   const gaps: [number, number][] = [];
   const fixtures: { kind: "sink" | "hob"; x: number }[] = [];
   if (found) {
-    for (const i of house.items) if (overlaps(i.box, found.o.box)) gaps.push(localSpan(found.p, i.box));
+    for (const i of house.items)
+      if (overlaps(i.box, found.o.box)) {
+        const [a, b] = localSpan(found.p, i.box);
+        const bay = COUNTER_BAY[i.item] ?? 0;
+        gaps.push([a - bay, b + bay]);
+      }
     for (const f of KITCHEN_FIXTURES)
       if (f.at[0] >= found.o.box[0] && f.at[0] <= found.o.box[2] && f.at[1] >= found.o.box[1] && f.at[1] <= found.o.box[3] && !house.items.some((i) => inside(f.at[0], f.at[1], i.box))) fixtures.push({ kind: f.kind, x: toLocal(found.p, f.at[0], f.at[1])[0] });
   }
