@@ -368,6 +368,12 @@ jobs:
             --require darwin-aarch64-app,darwin-aarch64,linux-x86_64-appimage,linux-x86_64,windows-x86_64-nsis,windows-x86_64
           cat latest.json
 
+      - name: Upload any new music to the world-music release, before any app can ask for it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node world/desktop/release/music.mjs --manifest world/assets/music.json --dir world/assets/music --tag world-music
+
       - name: Upload the installers and publish the release, never marked latest
         shell: bash
         env:

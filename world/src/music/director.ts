@@ -21,13 +21,39 @@ export const realClock: Clock = {
 
 export type Moment = Pick<CalendarView, "part" | "season">;
 
-export function pickAmbient(tracks: Track[], at: Moment, last: string | null, random: () => number): Track | null {
-  const fits = tracks.filter((t) => t.ambient?.parts.includes(at.part));
-  const both = fits.filter((t) => t.ambient?.seasons.includes(at.season));
-  const pool = both.length > 0 ? both : fits.length > 0 ? fits : tracks;
-  const fresh = pool.length > 1 ? pool.filter((t) => t.id !== last) : pool;
-  if (fresh.length === 0) return null;
-  return fresh[Math.min(fresh.length - 1, Math.floor(random() * fresh.length))];
+export function ambientPool(tracks: Track[], at: Moment): Track[] {
+  const i = AMBIENT.parts.indexOf(at.part);
+  const near = [at.part, AMBIENT.parts[(i + 1) % AMBIENT.parts.length], AMBIENT.parts[(i + AMBIENT.parts.length - 1) % AMBIENT.parts.length]];
+  const steps = [
+    tracks.filter((t) => t.ambient?.parts.includes(at.part) && t.ambient.seasons.includes(at.season)),
+    tracks.filter((t) => t.ambient?.parts.includes(at.part)),
+    tracks.filter((t) => t.ambient?.parts.some((p) => near.includes(p))),
+  ];
+  return steps.find((pool) => pool.length >= AMBIENT.minPool) ?? tracks;
+}
+
+export type Rotation = { bag: string[]; recent: string[] };
+
+function shuffled(ids: string[], random: () => number): string[] {
+  const out = [...ids];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.min(i, Math.floor(random() * (i + 1)));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+export function pickAmbient(tracks: Track[], at: Moment, rotation: Rotation, random: () => number): Track | null {
+  const pool = ambientPool(tracks, at);
+  if (pool.length === 0) return null;
+  const ids = pool.map((t) => t.id);
+  const window = Math.min(AMBIENT.recent, ids.length - 1);
+  const held = new Set(window > 0 ? rotation.recent.slice(-window) : []);
+  rotation.bag = rotation.bag.filter((id) => ids.includes(id));
+  if (!rotation.bag.some((id) => !held.has(id))) rotation.bag = shuffled(ids, random);
+  const id = rotation.bag.splice(rotation.bag.findIndex((x) => !held.has(x)), 1)[0];
+  rotation.recent = [...rotation.recent, id].slice(-AMBIENT.recent);
+  return pool.find((t) => t.id === id) ?? null;
 }
 
 export function duckOf(engine: Pick<AudioEngine, "playing">): number {
@@ -42,7 +68,7 @@ export class AmbientDirector {
   private at: Moment;
   private now: Playing | null = null;
   private fading = new Set<Playing>();
-  private last: string | null = null;
+  private rotation: Rotation = { bag: [], recent: [] };
   private waiting: (() => void) | null = null;
   private ticking: (() => void) | null = null;
   private duck = 1;
@@ -121,7 +147,7 @@ export class AmbientDirector {
 
   private play(): void {
     if (this.now || !this.engine.musicPrefs().ambient) return;
-    const track = pickAmbient(this.tracks, this.at, this.last, this.random);
+    const track = pickAmbient(this.tracks, this.at, this.rotation, this.random);
     if (!track) return;
     const media = this.make();
     media.preload = "auto";
@@ -134,7 +160,6 @@ export class AmbientDirector {
     media.addEventListener("ended", p.ended);
     p.unresume = resumeOnDrop(media, () => this.ended(p));
     this.now = p;
-    this.last = track.id;
     this.resume(p);
   }
 
