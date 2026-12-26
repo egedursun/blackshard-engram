@@ -116,6 +116,11 @@ fn the_binary_and_the_bundles_match_blackshard_s() {
         assert!(depends.iter().any(|d| d.contains("appindicator")), "{kind}");
     }
     for (source, target) in bundle["resources"].as_object().unwrap() {
+        if target == "sfx/" {
+            assert_eq!(source, "../assets/sfx/");
+            assert!(root().join(source).is_dir(), "{source}");
+            continue;
+        }
         assert!(
             !source.contains("assets") && !target.as_str().unwrap().contains("music"),
             "{source}: the music is fetched once, never bundled"

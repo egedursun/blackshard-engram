@@ -35,7 +35,7 @@ flowchart LR
 
 | Process | Started | Purpose |
 |---|---|---|
-| Engram World (Tauri) | At launch, or at sign-in when start at login is on | The window, the tray or menu bar icon, the app menu, the updater and notifications. It runs the world server inside the same process and serves the bundled screen and music from it. |
+| Engram World (Tauri) | At launch, or at sign-in when start at login is on | The window, the tray or menu bar icon, the app menu, the updater and notifications. It runs the world server inside the same process and serves the bundled screen, its sound effects and the downloaded music from it. |
 | World server | With the desktop app; or on its own as `engram-world-server` | HTTP API, WebSocket, the MCP server BlackShard reports to, the simulation of the house and the SQLite database. It listens on `127.0.0.1:7740` by default. |
 | Screen | In the app's window, or in any browser that opens `http://127.0.0.1:7740` | Draws the house, the characters and the robots, plays sound and music, and shows the chat panel, settings, setup and the games pane. |
 | BlackShard | By you; World never starts it | Answers chats, runs tools, robots and triggers, and reports each job and tool step to World. |
@@ -114,7 +114,7 @@ world/src/
 ├── character/, anim/             The rig, outfits, gait, inverse kinematics and animation kits
 ├── fx/, garden/, tv/             Props and effects, plants, the TV's channels and programmes
 ├── live/                         Live state, the clock, motion and visibility
-├── music/, audio/                The music player, the background score and the sound engine
+├── music/, audio/, sfx/          The music player, the background score, the sound engine and the sound effects
 ├── panel/                        The React panel: chat, setup, settings, About, games pane
 ├── protocol/                     Types generated from the server's protocol.rs
 └── ui/                           BlackShard's design kit, copied under Apache 2.0
@@ -133,7 +133,7 @@ world/src/
 world/desktop/src/
 ├── shell.rs       The app: windows, tray, events, close and quit
 ├── server.rs      Starting and stopping the embedded server, port and data folder
-├── screen.rs      Serving the bundled screen and the music with a fixed CSP
+├── screen.rs      Serving the bundled screen, the sound effects and the music with a fixed CSP
 ├── bridge.rs      Commands the screen may call: keys, notifications, admin token, language
 ├── menu.rs        The tray and app menus
 ├── updater.rs     Update checks and installs

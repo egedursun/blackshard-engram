@@ -4,11 +4,11 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { describe, expect, it } from "vitest";
 
-import { byteRange, LAZY, musicMiddleware, musicPath, startupProblems } from "../vite.config";
+import { byteRange, LAZY, musicMiddleware, musicPath, sfxMiddleware, sfxPath, startupProblems } from "../vite.config";
 
 type Answer = { status: number; headers: Record<string, string>; body: Buffer };
 
-function ask(handler: ReturnType<typeof musicMiddleware>, url: string, range?: string, method = "GET"): Promise<Answer | "next"> {
+function ask(handler: ReturnType<typeof musicMiddleware | typeof sfxMiddleware>, url: string, range?: string, method = "GET"): Promise<Answer | "next"> {
   return new Promise((done) => {
     const chunks: Buffer[] = [];
     const headers: Record<string, string> = {};
@@ -60,6 +60,24 @@ describe("music files in development", () => {
     expect(byteRange("bytes=8-100", 10)).toEqual([8, 9]);
     expect(byteRange("bytes=0-1,4-5", 10)).toBe("bad");
     expect(byteRange("bytes=-0", 10)).toBe("bad");
+  });
+
+  it("serves the sound effects from their own folder the same way, and nothing else under that route", async () => {
+    const sfx = mkdtempSync(join(tmpdir(), "sfx-"));
+    const click = Buffer.from(Array.from({ length: 512 }, (_, i) => 255 - (i % 256)));
+    writeFileSync(join(sfx, "door-open.opus"), click);
+    const handler = sfxMiddleware(sfx);
+    const whole = (await ask(handler, "/sfx/door-open.opus")) as Answer;
+    expect([whole.status, whole.headers["content-type"]]).toEqual([200, "audio/ogg"]);
+    expect(whole.body.equals(click)).toBe(true);
+    const part = (await ask(handler, "/sfx/door-open.opus", "bytes=0-9")) as Answer;
+    expect([part.status, part.headers["content-range"]]).toEqual([206, "bytes 0-9/512"]);
+    expect(await ask(handler, "/music/jazz-a-track.opus")).toBe("next");
+    for (const url of ["/sfx/jazz-a-track.opus", "/sfx/../vite.config.ts", "/sfx/Door.opus", "/sfx/"]) {
+      expect(((await ask(handler, url)) as Answer).status, url).toBe(404);
+      expect(sfxPath(url, sfx), url).toBeNull();
+    }
+    expect(LAZY.some((r) => r.test("/w/src/sfx/director.ts"))).toBe(true);
   });
 
   it("keeps the music catalogue out of the JavaScript the screen loads at startup", () => {

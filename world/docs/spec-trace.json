@@ -18,7 +18,7 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "src/main.ts:441",
+     "at": "src/main.ts:446",
      "has": "if (live && world) {"
     },
     {
@@ -575,7 +575,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:441",
+     "at": "src/main.ts:446",
      "has": "if (live && world) {"
     },
     {
@@ -1520,7 +1520,7 @@
      "has": "pub fn launch"
     },
     {
-     "at": "desktop/src/screen.rs:78",
+     "at": "desktop/src/screen.rs:97",
      "has": "pub fn router"
     }
    ],
@@ -1542,11 +1542,11 @@
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:1030",
+     "at": "desktop/src/shell.rs:1038",
      "has": "pub fn on_event"
     },
     {
-     "at": "desktop/src/shell.rs:685",
+     "at": "desktop/src/shell.rs:689",
      "has": "fn install_tray"
     }
    ],
@@ -1564,11 +1564,11 @@
    "text": "Quitting the app stops the server.",
    "impl": [
     {
-     "at": "desktop/src/shell.rs:1030",
+     "at": "desktop/src/shell.rs:1038",
      "has": "pub fn on_event"
     },
     {
-     "at": "desktop/src/shell.rs:1074",
+     "at": "desktop/src/shell.rs:1082",
      "has": "pub fn stop"
     }
    ],
@@ -1585,7 +1585,7 @@
    "text": "Other people open the same screen from a browser, served by the server next to its API.",
    "impl": [
     {
-     "at": "desktop/src/screen.rs:78",
+     "at": "desktop/src/screen.rs:97",
      "has": "pub fn router"
     }
    ],
@@ -1849,7 +1849,7 @@
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
-     "at": "src/main.ts:441",
+     "at": "src/main.ts:446",
      "has": "if (live && world) {"
     }
    ],
@@ -2890,7 +2890,7 @@
      "has": "export class Feed"
     },
     {
-     "at": "src/main.ts:513",
+     "at": "src/main.ts:519",
      "has": "const state"
     },
     {
@@ -2898,7 +2898,7 @@
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
-     "at": "src/main.ts:441",
+     "at": "src/main.ts:446",
      "has": "if (live && world) {"
     }
    ],
@@ -3847,7 +3847,7 @@
      "has": "lights("
     },
     {
-     "at": "src/main.ts:443",
+     "at": "src/main.ts:448",
      "has": "board?.update(live.lights());"
     }
    ],
@@ -13183,7 +13183,7 @@
    "text": "The camera follows the character.",
    "impl": [
     {
-     "at": "src/main.ts:539",
+     "at": "src/main.ts:545",
      "has": "if (controls.follow) {"
     },
     {
@@ -13191,7 +13191,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:454",
+     "at": "src/main.ts:459",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -13398,7 +13398,7 @@
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:220",
+     "at": "vite.config.ts:242",
      "has": "plugins:"
     },
     {
@@ -13490,7 +13490,7 @@
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:220",
+     "at": "vite.config.ts:242",
      "has": "plugins:"
     },
     {
@@ -13514,7 +13514,7 @@
    "text": "Target is 60 fps on a mid-range laptop.",
    "impl": [
     {
-     "at": "src/main.ts:579",
+     "at": "src/main.ts:585",
      "has": "const hook"
     }
    ],
@@ -14305,7 +14305,7 @@
      "has": "update("
     },
     {
-     "at": "src/main.ts:447",
+     "at": "src/main.ts:452",
      "has": "building.update("
     }
    ],
@@ -14504,7 +14504,7 @@
    "text": "Items between the camera and the character turn translucent.",
    "impl": [
     {
-     "at": "src/main.ts:408",
+     "at": "src/main.ts:413",
      "has": "const live"
     },
     {
@@ -14512,7 +14512,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:449",
+     "at": "src/main.ts:454",
      "has": "if (lead) updateGhosts(lead.x, lead.y,"
     }
    ],
@@ -17456,7 +17456,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:454",
+     "at": "src/main.ts:459",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -17847,7 +17847,7 @@
      "has": "pub fn quick"
     },
     {
-     "at": "src/main.ts:441",
+     "at": "src/main.ts:446",
      "has": "if (live && world) {"
     }
    ],
@@ -17900,7 +17900,7 @@
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:1030",
+     "at": "desktop/src/shell.rs:1038",
      "has": "pub fn on_event"
     }
    ],
