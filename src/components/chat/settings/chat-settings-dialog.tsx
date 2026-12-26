@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Blocks, Brain, Check, Clapperboard, Ghost, Link2, Loader2, Network, RotateCcw, Search, Sparkles } from "lucide-react";
 
 import { locale, t } from "@/i18n";
@@ -39,6 +39,8 @@ const TABS: { key: SettingsTab; icon: typeof Link2; group: TabGroup }[] = [
   { key: "generation", icon: Sparkles, group: "abilities" },
   { key: "server", icon: Network, group: "sharing" },
 ];
+
+const TAB_STEP: Record<string, number | "first" | "last"> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1, Home: "first", End: "last" };
 
 function grokPlan(usage: GrokUsage | null): string {
   const L = t.chat.settings.grokCard;
@@ -160,6 +162,16 @@ export function ChatSettingsDialog({
   const appliesLive = tab === "tools" || tab === "connection" || tab === "server" || tab === "generation";
   const serveStatus = serve.status;
 
+  function onTabKey(e: KeyboardEvent<HTMLDivElement>) {
+    const at = TABS.findIndex((item) => item.key === tab);
+    const step = TAB_STEP[e.key];
+    const next = step === undefined ? null : step === "first" ? 0 : step === "last" ? TABS.length - 1 : (at + step + TABS.length) % TABS.length;
+    if (next === null) return;
+    e.preventDefault();
+    setTab(TABS[next].key);
+    navRef.current?.querySelector<HTMLElement>(`#chat-settings-tab-${TABS[next].key}`)?.focus();
+  }
+
   async function save() {
     if (invalid) return;
     setSaving(true);
@@ -186,12 +198,12 @@ export function ChatSettingsDialog({
         }}
       >
         <div className="grid h-[min(660px,calc(100vh-6rem))] grid-cols-[208px_minmax(0,1fr)] max-md:h-[calc(88dvh-3rem)] max-md:grid-cols-1 max-md:grid-rows-[auto_minmax(0,1fr)]">
-          <nav ref={navRef} className="flex min-h-0 flex-col gap-1 border-r border-border/70 bg-background/30 p-3 max-md:flex-row max-md:gap-1.5 max-md:overflow-x-auto max-md:border-r-0 max-md:border-b max-md:px-4 max-md:pt-3.5 max-md:pr-4 max-md:pb-3 max-md:scrollbar-none max-md:[mask-image:linear-gradient(to_left,transparent_0,black_28px)]" aria-label={L.sections} role="tablist" aria-orientation="vertical">
+          <nav ref={navRef} className="flex min-h-0 flex-col gap-1 border-r border-border/70 bg-background/30 p-3 max-md:flex-row max-md:gap-1.5 max-md:overflow-x-auto max-md:border-r-0 max-md:border-b max-md:px-4 max-md:pt-3.5 max-md:pr-4 max-md:pb-3 max-md:scrollbar-none max-md:[mask-image:linear-gradient(to_left,transparent_0,black_28px)]" aria-label={L.sections}>
             <div className="px-2.5 pt-2 pb-4 max-md:sr-only">
               <DialogTitle>{L.title}</DialogTitle>
               <DialogDescription className="mt-1 text-[12px]">{L.description}</DialogDescription>
             </div>
-            <div role="tablist" aria-label={L.title} aria-orientation="vertical" className="contents">
+            <div role="tablist" aria-label={L.title} aria-orientation="vertical" className="contents" onKeyDown={onTabKey}>
             {TABS.map((item, index) => {
               const Icon = item.icon;
               const active = tab === item.key;
@@ -207,7 +219,10 @@ export function ChatSettingsDialog({
                     type="button"
                     onClick={() => setTab(item.key)}
                     role="tab"
+                    id={`chat-settings-tab-${item.key}`}
+                    aria-controls="chat-settings-panel"
                     aria-selected={active}
+                    tabIndex={active ? 0 : -1}
                     className={cn(
                       "flex h-9 shrink-0 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:h-11 max-md:gap-2 max-md:rounded-full max-md:px-3.5 max-md:text-[14px] max-md:ring-1 max-md:ring-inset",
                       active ? "bg-accent font-medium text-foreground max-md:bg-brand-violet/15 max-md:ring-brand-violet/40" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground max-md:ring-border/70",
@@ -230,7 +245,7 @@ export function ChatSettingsDialog({
             <div className="flex h-[60px] shrink-0 items-center border-b border-border/70 pr-16 pl-7 max-md:hidden">
               <h2 className="truncate text-[15px] font-semibold text-foreground">{tab === "research" ? L.research.title : tab === "server" ? L.server.title : L.tabs[tab]}</h2>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-7 pt-6 pb-6 scrollbar-thin max-md:px-4 max-md:pt-5" role="tabpanel" aria-label={L.tabs[tab]}>
+            <div className="min-h-0 flex-1 overflow-y-auto px-7 pt-6 pb-6 scrollbar-thin max-md:px-4 max-md:pt-5" role="tabpanel" id="chat-settings-panel" aria-label={L.tabs[tab]}>
               {tab === "connection" && (
                 <div className="space-y-7">
                   <Field title={L.subscriptions} description={L.subscriptionsHint}>

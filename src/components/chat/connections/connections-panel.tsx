@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ConnectionForm, ProviderPicker } from "@/components/chat/connections/api-connection-form";
 import { WEB_ONLY } from "@/components/chat/links";
 import { LinkFailed, useOpenLink } from "@/components/chat/use-open-link";
-import { InlineError } from "@/components/ui/inline-error";
+import { LoadError } from "@/components/ui/load-error";
 import { EmptyHint, ErrorNote, Monogram, SuccessNote, WarningNote } from "@/components/chat/shared";
 import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
 
@@ -74,7 +74,7 @@ export function SubscriptionCard({
               <span className="rounded-full bg-warning/10 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-warning ring-1 ring-inset ring-warning/25">{L.signInRequired}</span>
             ) : null}
           </div>
-          <p className="mt-0.5 line-clamp-2 text-[12.5px] leading-5 text-muted-foreground [overflow-wrap:anywhere] max-md:line-clamp-none" title={summary}>
+          <p className="mt-0.5 text-[12.5px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">
             {summary}
           </p>
         </div>
@@ -158,7 +158,7 @@ export function ApiConnectionsSection({ apis }: { apis: ApiConnections }) {
   return (
     <div className="space-y-3">
       {apis.connections === null && apis.loadError ? (
-        <InlineError message={apis.loadError} onRetry={apis.reload} />
+        <LoadError compact title={t.ui.loadError.section} detail={apis.loadError} onRetry={apis.reload} />
       ) : apis.connections === null ? (
         <Delayed>
           <ListSkeleton rows={2} lines={2} lead className="-mx-3.5" />
