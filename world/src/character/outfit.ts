@@ -1,5 +1,6 @@
 import type { BodyLooks, Look as Dressed, Tone, Worn } from "../protocol";
 import wardrobe from "../protocol/wardrobe.json";
+import { LEGACY_WEAR } from "./wear-rules";
 
 export type BodyType = "male" | "female";
 export type Gender = "male" | "female" | "other";
@@ -39,9 +40,9 @@ export type Proportions = {
   fit?: { back: number; narrow: number };
 };
 
-export type Ahead = "chest" | "waist" | "hips";
+export type Ahead = "chest" | "waist" | "hips" | "upperArm" | "forearm" | "thigh" | "knee" | "shin";
 
-export const BUILD_AHEAD: Record<Ahead, number> = { chest: 0, waist: -1, hips: 0 };
+export const BUILD_AHEAD: Record<Ahead, number> = { chest: 0, waist: -1, hips: 0, upperArm: 1, forearm: 1, thigh: -1, knee: 1, shin: 1 };
 
 export type Outward = "shoulder" | "upperArm" | "elbow" | "forearm" | "thigh" | "knee" | "shin";
 
@@ -56,7 +57,12 @@ export type Outfit = {
   accents: { color: string };
   skin: { color: string; shade: string };
   face: { eye: string; white: string; mouth: string; lashes: boolean; brows: "straight" | "soft" };
+  dress?: Dress;
 };
+
+export type Garment = { piece: string; color: string; light: string; deep: string; pattern: string };
+
+export type Dress = { one: Garment | null; top: Garment | null; outer: Garment | null; bottom: Garment | null; socks: Garment | null; shoes: Garment; head: Garment | null; eyes: Garment | null; extras: Garment[] };
 
 export type Build = "slim" | "medium" | "large";
 
@@ -145,9 +151,47 @@ export function proportionsFor(body: BodyType, build: Build = "medium"): Proport
   p.out = Object.fromEntries(OUTWARD.map((part) => [part, (width(p, part) - width(base, part)) / 2]));
   const ref = PROPORTIONS.female;
   p.fit = { back: Math.max(0, (p.chest.d - ref.chest.d) / 2), narrow: Math.max(0, (p.shoulder.s - ref.shoulder.s) / 2) };
-  p.ahead = Object.fromEntries(Object.entries(BUILD_AHEAD).map(([part, share]) => [part, (share * (p[part as Ahead].d - base[part as Ahead].d)) / 2]));
+  const deep = (q: Proportions, part: Ahead) => {
+    const v = q[part] as Partial<{ d: number; s: number }>;
+    return v.d ?? v.s ?? 0;
+  };
+  p.ahead = Object.fromEntries(Object.entries(BUILD_AHEAD).map(([part, share]) => [part, (share * (deep(p, part as Ahead) - deep(base, part as Ahead))) / 2]));
   built.set(key, p);
   return p;
+}
+
+export function standBack(body: BodyType, build: Build = "medium"): number {
+  const M = proportionsFor(body, "medium");
+  const B = proportionsFor(body, build);
+  return Math.max(0, (wardrobe.render.stand_back_permille / 1000) * ((B.waist.w - M.waist.w) / 2 - (B.out?.shoulder ?? 0)));
+}
+
+export type Belly = { w: number; h: number; y: number; front: number; rear: number };
+
+export function bellyOf(body: BodyType, build: Build = "medium", flat = false): Belly | null {
+  const M = proportionsFor(body, "medium");
+  const B = proportionsFor(body, build);
+  const R = wardrobe.render.belly;
+  const out = (R.out_permille / 1000) * (B.waist.d - M.waist.d);
+  if (out <= 0) return null;
+  const az = (q: Proportions, part: Ahead) => q.ahead?.[part] ?? 0;
+  const plane = (q: Proportions) => Math.max(q.chest.d / 2 + az(q, "chest"), (q.hips.d + q.jacket.flare) / 2 + az(q, "hips"));
+  return {
+    w: (R.width_permille / 1000) * B.waist.w,
+    h: (R.height_permille / 1000) * B.waist.h,
+    y: B.waist.y - (R.drop_permille / 1000) * B.waist.h,
+    front: flat ? plane(M) : plane(B) + out,
+    rear: B.waist.d / 2 + az(B, "waist") - (R.sink_permille / 1000) * B.waist.d,
+  };
+}
+
+export function armBulk(body: BodyType, build: Build = "medium"): { w: number; d: number } | null {
+  const M = proportionsFor(body, "medium");
+  const B = proportionsFor(body, build);
+  const k = wardrobe.render.arm_bulk_permille / 1000;
+  const w = k * (B.upperArm.w - M.upperArm.w);
+  const d = k * (B.upperArm.d - M.upperArm.d);
+  return w > 0 && d > 0 ? { w: B.upperArm.w + w, d: B.upperArm.d + d } : null;
 }
 
 export function buildOf(look: Dressed | null | undefined): Build {
@@ -193,6 +237,7 @@ export function outfitOf(look: Dressed, body: BodyType): Outfit {
   const style = HAIR_STYLES.find((h) => h === look.hair.style) ?? HAIR_STYLES[0];
   const beard = BEARD_STYLES.find((b) => b === look.beard?.style);
   const whiskers = look.beard?.tone?.main ?? swatch(wardrobe.hair_colours, look.beard?.colour);
+  const dressed = dressOf(look, body);
   return {
     hair: { style, color: look.hair.tone?.main ?? swatch(wardrobe.hair_colours, look.hair.colour) },
     ...(beard ? { beard: { style: beard, color: whiskers, stubble: blend(skin, whiskers, RULES.stubble_permille) } } : {}),
@@ -209,6 +254,44 @@ export function outfitOf(look: Dressed, body: BodyType): Outfit {
     accents: { color: RULES.jacket_trim },
     skin: { color: skin, shade: shade(look.skin.tone, 0, mix(skin, 0, RULES.deeper_permille)) },
     face: { eye: look.eyes.tone?.main ?? swatch(wardrobe.eyes, look.eyes.name), white: face.white, mouth: face.mouth, lashes: face.lashes, brows: face.brows === "soft" ? "soft" : "straight" },
+    ...(dressed ? { dress: dressed } : {}),
+  };
+}
+
+function cloth(w: Worn): Garment {
+  const main = garment(w);
+  return { piece: w.piece, color: main, light: shade(w.tone, 0, mix(main, 255, RULES.lighter_permille)), deep: shade(w.tone, 1, mix(main, 0, RULES.deeper_permille)), pattern: w.pattern };
+}
+
+function legacyWear(look: Dressed, body: BodyType): boolean {
+  const is = (w: Worn | null | undefined, ids: string[]) => !!w && w.pattern === "plain" && ids.includes(w.piece);
+  const L = LEGACY_WEAR;
+  return (
+    !look.one_piece &&
+    is(look.outer, L.outer) &&
+    (!look.top || (body === "female" && is(look.top, L.top))) &&
+    is(look.bottom, L.bottom) &&
+    is(look.shoes, L.shoes) &&
+    is(look.socks, L.socks) &&
+    !look.head &&
+    !look.eyewear &&
+    !look.extras.length
+  );
+}
+
+export function dressOf(look: Dressed, body: BodyType): Dress | undefined {
+  if (legacyWear(look, body)) return undefined;
+  const of = (w: Worn | null | undefined) => (w ? cloth(w) : null);
+  return {
+    one: of(look.one_piece),
+    top: of(look.top),
+    outer: of(look.outer),
+    bottom: of(look.bottom),
+    socks: look.socks.piece === LEGACY_WEAR.socks[0] ? null : cloth(look.socks),
+    shoes: cloth(look.shoes),
+    head: of(look.head),
+    eyes: of(look.eyewear),
+    extras: look.extras.map(cloth),
   };
 }
 

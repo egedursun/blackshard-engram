@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { DESK_HEIGHT } from "./furniture";
-import { C, G, M, block, brandMark, group, mat, put } from "./kit";
+import { C, FLUSH, G, M, block, brandMark, group, mat, put } from "./kit";
 import type { ModelSpec, Size } from "./spec";
 import { TONES } from "../scene/theme";
 import { GLASS_PANEL } from "./command/parts";
@@ -138,7 +138,7 @@ function charger(s: Size): THREE.Group {
   const ph = towerH - 0.42;
   const py = y0 + footH + 0.16;
   block(g, pw + 0.016, ph + 0.016, 0.006, dark, [0, py - 0.008, front + 0.002], { name: "charger.frame", sharp: true });
-  block(g, pw, ph, 0.01, mat(TONE.pad, { rough: 0.45 }), [0, py, front + 0.004], { name: "charger.recess" });
+  block(g, pw, ph, 0.01 - FLUSH, mat(TONE.pad, { rough: 0.45 }), [0, py, front + 0.004 + FLUSH / 2], { name: "charger.recess" });
   const port = front + 0.012;
   block(g, 0.2, 0.1, 0.012, dark, [0, y0 + 0.77, port], { name: "charger.port" });
   for (const sx of [-1, 1]) block(g, 0.05, 0.012, 0.003, M.glow(C.glow, 1.2), [sx * 0.045, y0 + 0.814, port + 0.007], { name: "glow.contact", sharp: true });
@@ -295,7 +295,7 @@ function robotStation(s: Size): THREE.Group {
   block(g, 0.66, 0.008, 0.28, dark, [-0.06, DESK_HEIGHT, 0.12], { name: "console.bezel" });
   put(g, G.box(0.62, 0.004, 0.24), mat(TONE.deck, { rough: 0.2, emissive: TONES.robots.deckGlow, glow: 1 }), [-0.06, DESK_HEIGHT + 0.009, 0.12], { name: "screen.deck" });
   const keys = faceMat(C.glowSoft, s.glass, 0.9);
-  for (let k = 0; k < 10; k++) put(g, G.box(0.034, 0.003, 0.022), keys, [-0.06 - 0.25 + (k % 5) * 0.06, DESK_HEIGHT + 0.0125, 0.075 + Math.floor(k / 5) * 0.05], { name: "glow.key", shadow: false });
+  for (let k = 0; k < 10; k++) put(g, G.box(0.034, 0.003, 0.022), keys, [-0.06 - 0.25 + (k % 5) * 0.06, DESK_HEIGHT + 0.0125 + FLUSH, 0.075 + Math.floor(k / 5) * 0.05], { name: "glow.key", shadow: false });
   const lx = s.w / 2 - pedW / 2 - 0.02;
   block(g, 0.16, 0.07, 0.26, M.trim(), [lx, DESK_HEIGHT, 0.04], { name: "lever.housing" });
   block(g, 0.03, 0.006, 0.2, M.ink(), [lx, DESK_HEIGHT + 0.07, 0.04], { name: "lever.slot" });

@@ -151,7 +151,7 @@ describe("M10. the header at the desktop minimum window", () => {
     });
     await settle();
     const menu = document.querySelector("[data-header-more]") as HTMLElement;
-    expect([...menu.querySelectorAll('[role="menuitem"]')].map((x) => x.textContent)).toEqual(["Klavye kısayolları", "Tanıtım, rehber ve SSS"]);
+    expect([...menu.querySelectorAll('[role="menuitem"]')].map((x) => x.textContent)).toEqual(["Klavye kısayolları", "Hakkında"]);
     expect([...menu.querySelectorAll('[role="menuitemradio"]')].map((x) => [x.textContent, x.getAttribute("aria-checked")])).toEqual([
       ["Türkçe", "true"],
       ["English", "false"],
@@ -289,12 +289,12 @@ describe("minors. nothing is cut off", () => {
 
   it("keeps the header status short when BlackShard is silent and says it in full to screen readers", async () => {
     const r = await rig();
-    r.push(snapshot({ world: { world_id: 1, name: "", open: false, reason: text("world_closed_unreachable", "BlackShard cevap vermiyor, evren kapalı.") }, connection: { connection_id: 7, name: "E2E", alive: false, hooks: "linked", warning: null, engram: null } }));
+    r.push(snapshot({ world: { world_id: 1, name: "", open: false, reason: text("world_closed_unreachable", "BlackShard cevap vermiyor, evren kapalı.") }, connection: { connection_id: 7, name: "E2E", alive: false, blackshard: "unreachable", hooks: "linked", warning: null, engram: null } }));
     await settle();
     const status = r.$("[data-status]")!;
-    expect(status.querySelector('[aria-hidden="true"].truncate, span[aria-hidden="true"]:nth-child(2)')!.textContent).toBe("Cevap yok");
-    expect(status.querySelector(".sr-only")!.textContent).toBe("BlackShard cevap vermiyor · E2E");
-    for (const lang of ["tr", "en"] as const) expect([...t(lang, "offlineShort")].length).toBeLessThanOrEqual(14);
+    expect(status.querySelector('[aria-hidden="true"].truncate, span[aria-hidden="true"]:nth-child(2)')!.textContent).toBe("Ulaşılamıyor");
+    expect(status.querySelector(".sr-only")!.textContent).toBe("BlackShard kapalı ya da ulaşılamıyor · E2E");
+    for (const lang of ["tr", "en"] as const) for (const key of ["bsRestartingShort", "bsUnreachableShort", "bsLockedShort", "bsSetupShort"] as const) expect([...t(lang, key)].length).toBeLessThanOrEqual(14);
   });
 
   it("wraps the offer facts, the owner and the Collective sender instead of truncating them", () => {

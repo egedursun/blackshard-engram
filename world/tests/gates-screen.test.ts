@@ -239,7 +239,9 @@ describe("build gate (spec 16)", () => {
     expect(buildProblems(input)).toEqual([]);
     expect(await shippedProblems()).toEqual([]);
     expect(input.lines).toBe(EK_B);
-    expect(input.items.length).toBe(176);
+    const declared = (JSON.parse(read("layout/ev-yerlesimi.json")) as { items: { item: string }[] }).items.map((i) => i.item);
+    expect(declared.length).toBeGreaterThan(0);
+    expect([...input.items].sort()).toEqual(declared.sort());
   });
 
   it("rejects an Ek B line with no animation or no timing entry, and an item or decor with no model", () => {

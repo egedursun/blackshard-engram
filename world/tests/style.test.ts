@@ -1,11 +1,7 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
+import { BLOB, BLOB_TYPES, MIN_BEVELLED, ROUND_PARTS } from "./blocky";
 import { builtAll } from "./models";
-
-export const ROUND_PARTS = /(^|\.)(orb|planet|moon|globe|plate|bowl|fruit|ball|bulb|lens|bubble|knob|dome|bead|drop|pearl|fx|glow)(\.|$)/;
-const BLOB = /^(sph|hemi|ico|cap):/;
-const BLOB_TYPES = new Set(["SphereGeometry", "CapsuleGeometry", "IcosahedronGeometry", "DodecahedronGeometry", "OctahedronGeometry"]);
-export const MIN_BEVELLED = 0.25;
 
 type Census = { kind: string; meshes: number; bevelled: number; blobs: string[]; foreign: string[] };
 

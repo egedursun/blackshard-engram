@@ -505,6 +505,7 @@ async fn a_denied_or_cancelled_approval_turns_the_lock_off_and_clears_the_warnin
 async fn robots_working_never_touch_the_needs() {
     let sc = scene(paced(20)).await;
     patch(&sc, json!({ "leisure": false, "forced_below": 0 })).await;
+    sc.w.app.hold_life_clock();
     let (before, _) = sc.w.app.need_values(sc.world);
     let started = Instant::now();
     let from = sc.s.seen.len();
@@ -811,6 +812,26 @@ fn a_found_path_is_smoothed_to_points_in_sight_of_each_other_with_no_corner_left
     assert_eq!(grid.route(from, to).unwrap(), vec![from, to], "a clear line is walked straight");
 }
 
+#[test]
+fn a_walk_from_beyond_the_snap_reach_is_routed_from_the_nearest_free_cell_not_drawn_straight() {
+    let grid = &house().grid;
+    let lost = [Point { x: -6.0, y: -6.0 }, Point { x: 80.0, y: 20.0 }, Point { x: 26.0, y: 60.0 }];
+    for from in lost {
+        let to = stand("arcade_cabinet_2");
+        assert!(
+            !grid.is_free(from) && grid.snap(from).is_none(),
+            "{from:?} is farther than the snap reach from any free cell"
+        );
+        let path = grid.route(from, to).unwrap_or_else(|| panic!("{from:?} has a walk"));
+        let first = grid.anchor(from).map(|c| grid.center(c)).unwrap();
+        assert!(grid.is_free(first), "{from:?} is routed from a free cell");
+        assert_eq!(*path.last().unwrap(), to);
+        for w in path.windows(2).skip(1) {
+            assert!(grid.segment_clear(w[0], w[1]), "{from:?}: {:?} to {:?} crosses a wall or a piece", w[0], w[1]);
+        }
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn the_path_grid_is_built_once_and_every_world_walks_on_the_same_one() {
     let fresh = crate::layout::build(crate::layout::parse(crate::layout::SOURCE).unwrap());
@@ -826,7 +847,7 @@ async fn the_path_grid_is_built_once_and_every_world_walks_on_the_same_one() {
 }
 
 #[test]
-fn the_farthest_two_points_of_the_house_are_thirty_seconds_plus_the_walks_across_the_east_wing_and_the_south_extension() {
+fn the_farthest_two_points_of_the_house_are_thirty_seconds_plus_the_walks_across_the_east_wing_the_south_extension_and_into_the_bar() {
     const SPEC_SECONDS: f64 = 30.0;
     const SPEC_WIDTH_M: f64 = 46.06;
     const SPEC_DEPTH_M: f64 = 31.64;
@@ -841,7 +862,22 @@ fn the_farthest_two_points_of_the_house_are_thirty_seconds_plus_the_walks_across
         });
     let wider = crate::rules::stride_ms(right - left - SPEC_WIDTH_M, RULES.walk_speed_mms) as f64 / 1000.0;
     let deeper = crate::rules::stride_ms(bottom - top - SPEC_DEPTH_M, RULES.walk_speed_mms) as f64 / 1000.0;
-    let expected = SPEC_SECONDS + wider + deeper;
+    let bar = &house().raw.rooms["bar"];
+    let door = house().raw.doors.iter().find(|d| d.room == "bar").expect("the bar has a door");
+    assert_eq!(door.side, "alt", "the bar opens to the corridor below it");
+    let entry = Point {
+        x: (door.a + door.b) / 2.0,
+        y: bar.y + bar.h,
+    };
+    let inside = house()
+        .raw
+        .items
+        .iter()
+        .filter(|i| i.room == "bar")
+        .map(|i| length(&house().grid.route(entry, point(i.stand)).unwrap()))
+        .fold(0.0, f64::max);
+    let into_bar = crate::rules::stride_ms(inside, RULES.walk_speed_mms) as f64 / 1000.0;
+    let expected = SPEC_SECONDS + wider + deeper + into_bar;
     let stocked: BTreeSet<&str> = house().raw.items.iter().map(|i| i.room.as_str()).collect();
     let mut all: Vec<(String, Point)> = house().raw.items.iter().map(|i| (i.id.clone(), point(i.stand))).collect();
     let mut bare: Vec<(&String, &crate::layout::Room)> = house().raw.rooms.iter().filter(|(name, _)| !stocked.contains(name.as_str())).collect();

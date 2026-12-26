@@ -131,13 +131,15 @@ fn spawn<R: Runtime>(app: &AppHandle<R>, updates: Arc<Updates>) {
     tauri::async_runtime::spawn(schedule::run(updates.trigger.clone(), move |_| {
         let app = handle.clone();
         let updates = looped.clone();
-        async move { check(&app, &updates, false).await }
+        async move {
+            crate::kept::step("update_check", "", check(&app, &updates, false)).await;
+        }
     }));
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
         loop {
             tokio::time::sleep(WATCH_EVERY).await;
-            watch(&handle, &updates).await;
+            crate::kept::step("update_watch", "", watch(&handle, &updates)).await;
         }
     });
 }
@@ -189,7 +191,7 @@ pub async fn check<R: Runtime>(app: &AppHandle<R>, updates: &Arc<Updates>, asked
 }
 
 async fn finish_check<R: Runtime>(app: &AppHandle<R>, updates: &Arc<Updates>) {
-    let outcome = fetch(app, updates).await;
+    let outcome = crate::kept::step("update_fetch", "", fetch(app, updates)).await.unwrap_or(Err(Failure::Server));
     if let Err(failure) = outcome {
         updates.with(|m| m.failed(failure));
         save_failure(&updates.dir, failure);

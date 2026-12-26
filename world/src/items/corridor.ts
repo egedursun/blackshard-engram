@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { ASIDE, SEAT_HEIGHT, seatExtra, stool } from "./furniture";
-import { C, G, M, blades, block, blooms, foliage, group, mat, planterPot, put, shared, tree } from "./kit";
+import { C, FLUSH, G, M, blades, block, blooms, foliage, group, mat, planterPot, put, shared, tree } from "./kit";
 import { toLocal } from "./place";
 import type { Extra, ModelSpec, Placement, Size } from "./spec";
 import { TONES } from "../scene/theme";
@@ -306,7 +306,7 @@ function buildWaterWall(s: Size): THREE.Group {
   }
   streaks.castShadow = false;
   g.add(streaks);
-  put(g, G.box(inner - 0.04, 0.03, 0.03), M.white(), [0, WATER_BASIN - 0.03, 0.02], { name: "fx.foam" });
+  put(g, G.box(inner - 0.04 - 2 * FLUSH, 0.03, 0.03), M.white(), [0, WATER_BASIN - 0.03, 0.02], { name: "fx.foam" });
   const stones = [M.shade(), M.trim()];
   for (let i = 0; i < 7; i++) {
     const w = 0.1 + (i % 3) * 0.03;
@@ -353,10 +353,10 @@ function buildShowcase(s: Size): THREE.Group {
   }
   block(g, s.w - 0.04, 0.012, s.d - 0.04, M.shade(), [0, SHOWCASE_BASE, 0], { name: "showcase.floor" });
   const gy = SHOWCASE_BASE + 0.012;
-  put(g, G.box(s.w - 0.03, SHOWCASE_GLASS, s.d - 0.03), mat(C.glass, { rough: 0.05, opacity: 0.3 }), [0, gy + SHOWCASE_GLASS / 2, 0], { name: "showcase.glass", shadow: false });
+  put(g, G.box(s.w - 0.03, SHOWCASE_GLASS - 2 * FLUSH, s.d - 0.03), mat(C.glass, { rough: 0.05, opacity: 0.3 }), [0, gy + SHOWCASE_GLASS / 2, 0], { name: "showcase.glass", shadow: false });
   const edge = mat(GEM_EDGE, { rough: 0.2, glow: 0.5 });
-  for (const sz of [-1, 1]) for (const y of [gy + 0.004, gy + SHOWCASE_GLASS - 0.004]) put(g, G.box(s.w - 0.05, 0.008, 0.008), edge, [0, y, sz * (s.d / 2 - 0.015)], { name: "showcase.edge", shadow: false });
-  for (const sx of [-1, 1]) for (const y of [gy + 0.004, gy + SHOWCASE_GLASS - 0.004]) put(g, G.box(0.008, 0.008, s.d - 0.05), edge, [sx * (s.w / 2 - 0.015), y, 0], { name: "showcase.edge", shadow: false });
+  for (const sz of [-1, 1]) for (const y of [gy + 0.004, gy + SHOWCASE_GLASS - 0.004 - 2 * FLUSH]) put(g, G.box(s.w - 0.05, 0.008, 0.008), edge, [0, y, sz * (s.d / 2 - 0.015)], { name: "showcase.edge", shadow: false });
+  for (const sx of [-1, 1]) for (const y of [gy + 0.004, gy + SHOWCASE_GLASS - 0.004 - 2 * FLUSH]) put(g, G.box(0.008, 0.008, s.d - 0.05), edge, [sx * (s.w / 2 - 0.015), y, 0], { name: "showcase.edge", shadow: false });
   const glint = mat(C.white, { rough: 0.1, glow: 0.4, opacity: 0.4, side: THREE.DoubleSide });
   for (const [x, w] of [[-0.32, 0.05], [-0.22, 0.022], [0.42, 0.04]] as const) put(g, G.plane(w, SHOWCASE_GLASS * 0.8), glint, [x * s.w, gy + SHOWCASE_GLASS / 2, s.d / 2 - 0.012], { rot: [0, 0, 0.5], name: "showcase.glint", shadow: false });
   for (const [z, w] of [[-0.1, 0.04], [0.08, 0.02]] as const) put(g, G.plane(w, SHOWCASE_GLASS * 0.8), glint, [s.w / 2 - 0.012, gy + SHOWCASE_GLASS / 2, z], { rot: [0, Math.PI / 2, 0.5], name: "showcase.glint", shadow: false });
@@ -373,7 +373,7 @@ function buildSculpture(s: Size): THREE.Group {
   const g = seat();
   const stone = M.white();
   block(g, s.w, 0.06, s.d, M.shell(), [0, 0, 0], { name: "sculpture.base" });
-  block(g, 0.5, 0.72, 0.5, M.shell(), [0, 0.06, 0], { name: "sculpture.plinth" });
+  block(g, 0.5, 0.72 - FLUSH, 0.5, M.shell(), [0, 0.06, 0], { name: "sculpture.plinth" });
   block(g, 0.54, 0.02, 0.54, M.trim(), [0, 0.76, 0], { name: "sculpture.cap" });
   put(g, G.box(0.18, 0.05, 0.005), M.trim(), [0, 0.6, 0.2525], { name: "sculpture.plaque" });
   const y0 = 0.78;
