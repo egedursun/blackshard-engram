@@ -158,7 +158,7 @@ async fn run<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, id: Stri
         None => note,
     };
     if let Ok(conn) = data.conn() {
-        let _ = super::triggers::end_watch(&conn, &id);
+        crate::noted::kept("watch_end", super::triggers::end_watch(&conn, &id));
     }
     crate::alerts::emit_for(&app, &data.profile_id, super::triggers::CHANGED_EVENT, ());
     super::triggers::fire_when_free(&app, &data, &id, text, "watch").await;

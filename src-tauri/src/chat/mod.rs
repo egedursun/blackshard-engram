@@ -1083,13 +1083,13 @@ pub fn spawn_turn<R: Runtime>(ctx: TurnContext<R>, session: String, assistant: s
                     usage: outcome.usage.as_ref(),
                     now: now_ms(),
                 },
-            )
-            .unwrap_or(false);
+            );
+            let stored = crate::noted::kept("chat_finish", stored).unwrap_or(false);
             if let Some(model) = outcome.model.as_deref().filter(|_| stored) {
-                let _ = store::set_model(&conn, &message.id, model);
+                crate::noted::kept("chat_model", store::set_model(&conn, &message.id, model));
             }
             if stored {
-                let _ = store::touch_session(&conn, &session, now_ms());
+                crate::noted::kept("chat_touch", store::touch_session(&conn, &session, now_ms()));
                 if let Ok(old) = store::prune_sessions(&conn, &session) {
                     forgotten.extend(old);
                 }
