@@ -1,6 +1,6 @@
 import { POWER } from "./rules";
 
-export type DragMode = "pending" | "aim" | "power";
+export type DragMode = "pick" | "aim" | "power";
 
 export type DragState = { mode: DragMode; dx: number; draw: number };
 
@@ -17,7 +17,7 @@ export class CueDrag {
   private y = 0;
   state: DragState | null = null;
 
-  start(x: number, y: number, mode: DragMode = "pending"): void {
+  start(x: number, y: number, mode: DragMode): void {
     this.x = x;
     this.y = y;
     this.state = { mode, dx: 0, draw: 0 };
@@ -32,12 +32,9 @@ export class CueDrag {
     if (!s) return null;
     const dx = x - this.x;
     const dy = y - this.y;
-    if (s.mode === "pending") {
+    if (s.mode === "pick") {
       if (Math.hypot(dx, dy) < POWER.lock) return s;
       s.mode = dy > Math.abs(dx) ? "power" : "aim";
-      this.x = x;
-      this.y = y;
-      return s;
     }
     s.dx = dx;
     if (s.mode === "power") s.draw = drawOfPx(dy);
@@ -52,6 +49,5 @@ export class CueDrag {
 }
 
 export function keyDraw(heldS: number): number {
-  const k = (heldS / POWER.keyFill) % 2;
-  return POWER.maxDraw * (k <= 1 ? k : 2 - k);
+  return POWER.maxDraw * Math.max(0, Math.min(1, heldS / POWER.keyFill));
 }

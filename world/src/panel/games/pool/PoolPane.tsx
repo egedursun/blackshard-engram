@@ -9,7 +9,7 @@ import { cn } from "../../../ui/utils";
 import { POOL_TONES, TONES } from "../../../scene/theme";
 import { ballTone } from "../../../scene/pool-canvas";
 import { octagon } from "../skill3d/outline";
-import { Callout, Chip, HintCard, Meter, SkipButton, fillMeter, useHint, type Tone } from "../skill3d/hud";
+import { Callout, Chip, Coach, Meter, SkipButton, fillMeter, useHint, type Tone } from "../skill3d/hud";
 import { publishPlaying } from "../skill3d/playing";
 import { usePanel } from "../../hooks";
 import { useSkillHost } from "../skill3d/use-host";
@@ -183,10 +183,7 @@ export default function PoolPane({ game, view, name }: Props) {
   const [seen, saw] = useHint("pool");
   const rolling = useRef(false);
   const pad = useRef<HTMLDivElement>(null);
-  const closeHint = () => {
-    saw();
-    pad.current?.focus({ preventScroll: true });
-  };
+  const readout = useRef<HTMLSpanElement>(null);
   useEffect(() => pad.current?.focus({ preventScroll: true }), []);
   const ready = game.status === "playing" || (game.status as string) === "ready";
   const mine = game.turn === "owner" && ready && phase === "idle" && !game.outcome && !waiting;
@@ -211,7 +208,9 @@ export default function PoolPane({ game, view, name }: Props) {
     };
   });
 
-  const setRail = (draw: number) => fillMeter(rail.current, powerOf(draw));
+  const setRail = (draw: number) => fillMeter(rail.current, powerOf(draw), readout.current);
+
+  const cursor = (c: string) => pad.current?.setAttribute("data-cursor", c);
 
   const aimTo = (a: number) => {
     aim.current = a;
@@ -345,7 +344,8 @@ export default function PoolPane({ game, view, name }: Props) {
   };
 
   const onDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (!mine || (e.target as HTMLElement).closest("[data-spin],[data-meter],button,[data-howto]")) return;
+    if (!mine || e.button !== 0 || (e.target as HTMLElement).closest("[data-spin],[data-meter],button")) return;
+    cancelAll();
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
     const s = scene.current;
     if (!s) return;
@@ -357,33 +357,73 @@ export default function PoolPane({ game, view, name }: Props) {
         return;
       }
     }
-    if (hand && s.nearCue(nx, ny)) {
-      grab.current = null;
-      return;
-    }
-    if (mode === "top") {
+    if (mode === "top" && !(hand && s.nearCue(nx, ny))) {
       topAim.current = true;
       pointTo(nx, ny);
       return;
     }
+    const region = s.regionAt(nx, ny, hand);
+    if (region === "ball") {
+      grab.current = null;
+      cursor("moving");
+      return;
+    }
     from.current = aim.current;
-    drag.current.start(e.clientX, e.clientY);
+    drag.current.start(e.clientX, e.clientY, region === "pull" ? "pick" : "aim");
+    cursor(region === "pull" ? "pull" : "aiming");
   };
 
   const onRail = (e: PointerEvent<HTMLDivElement>) => {
-    if (!mine) return;
+    if (!mine || e.button !== 0) return;
     e.stopPropagation();
+    cancelAll();
     const pane = (e.currentTarget as HTMLElement).closest<HTMLElement>("[role=application]");
     pane?.setPointerCapture?.(e.pointerId);
     pane?.focus();
     drag.current.start(e.clientX, e.clientY, "power");
     setDrawing(true);
+    setRail(0);
+    cursor("pulling");
+  };
+
+  const cancelAll = () => {
+    topAim.current = false;
+    if (grab.current !== false) {
+      const p = grab.current;
+      grab.current = false;
+      if (p) setPlace(p);
+    }
+    if (drag.current.active || charge.current) cancelStroke();
+  };
+
+  const hover = (e: PointerEvent<HTMLDivElement>) => {
+    const s = scene.current;
+    if (!s || !mine) {
+      cursor("none");
+      return;
+    }
+    const { nx, ny } = norm(e);
+    cursor(calling && s.pocketAt(nx, ny) ? "pick" : mode === "top" && !(hand && s.nearCue(nx, ny)) ? "point" : s.regionAt(nx, ny, hand));
   };
 
   const onMove = (e: PointerEvent<HTMLDivElement>) => {
     const s = scene.current;
-    if (!mine || !s) return;
-    if (grab.current !== false && e.buttons) {
+    if (!s) return;
+    const held = drag.current.active || grab.current !== false || topAim.current;
+    if (held && e.buttons === 0) {
+      cancelAll();
+      hover(e);
+      return;
+    }
+    if (!held) {
+      hover(e);
+      return;
+    }
+    if (!mine) {
+      cancelAll();
+      return;
+    }
+    if (grab.current !== false) {
       const t = s.tableFromScreen(norm(e).nx, norm(e).ny);
       if (t) {
         const p = clampPlace(t, view);
@@ -394,27 +434,33 @@ export default function PoolPane({ game, view, name }: Props) {
       }
       return;
     }
-    if (topAim.current && e.buttons) {
+    if (topAim.current) {
       pointTo(norm(e).nx, norm(e).ny);
       return;
     }
     const st = drag.current.move(e.clientX, e.clientY);
     if (!st) return;
-    if (st.mode === "aim") aimTo(from.current - st.dx * (e.shiftKey ? AIM.fine : AIM.drag));
-    else if (st.mode === "power") {
-      if (!drawing) setDrawing(true);
+    if (st.mode === "aim") {
+      cursor("aiming");
+      aimTo(from.current - st.dx * (e.shiftKey ? AIM.fine : AIM.drag));
+    } else if (st.mode === "power") {
+      if (!drawing) {
+        setDrawing(true);
+        cursor("pulling");
+      }
       s.draw = st.draw;
       setRail(st.draw);
       s.refresh();
     }
   };
 
-  const onUp = () => {
+  const onUp = (e: PointerEvent<HTMLDivElement>) => {
     topAim.current = false;
     if (grab.current !== false) {
       const p = grab.current;
       grab.current = false;
       if (p) setPlace(p);
+      hover(e);
       return;
     }
     const st = drag.current.end();
@@ -422,7 +468,14 @@ export default function PoolPane({ game, view, name }: Props) {
       if (powerOf(st.draw) >= POWER.min) shoot(powerOf(st.draw));
       else cancelStroke();
     }
+    hover(e);
   };
+
+  useEffect(() => {
+    const off = () => cancelAll();
+    window.addEventListener("blur", off);
+    return () => window.removeEventListener("blur", off);
+  });
 
   const skip = () => scene.current?.skip();
 
@@ -525,7 +578,7 @@ export default function PoolPane({ game, view, name }: Props) {
   return (
     <div data-skill="pool" data-phase={phase}>
       <div
-        className="relative mt-1 h-[420px] w-full touch-none overflow-hidden rounded-xl bg-black/30 outline-none select-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="relative mt-1 h-[420px] w-full touch-none overflow-hidden rounded-xl bg-black/30 outline-none select-none focus-visible:ring-2 focus-visible:ring-ring data-[cursor=aim]:cursor-ew-resize data-[cursor=aiming]:cursor-ew-resize data-[cursor=pull]:cursor-ns-resize data-[cursor=pulling]:cursor-ns-resize data-[cursor=ball]:cursor-grab data-[cursor=moving]:cursor-grabbing data-[cursor=point]:cursor-crosshair data-[cursor=pick]:cursor-pointer"
         ref={pad}
         tabIndex={0}
         role="application"
@@ -533,7 +586,13 @@ export default function PoolPane({ game, view, name }: Props) {
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}
-        onPointerCancel={onUp}
+        onPointerCancel={cancelAll}
+        onLostPointerCapture={() => {
+          if (drag.current.active || grab.current !== false || topAim.current) cancelAll();
+        }}
+        onPointerLeave={(e) => {
+          if (!e.buttons) cursor("none");
+        }}
         onKeyDown={onKey}
         onKeyUp={onKeyUp}
         onWheel={onWheel}
@@ -555,22 +614,11 @@ export default function PoolPane({ game, view, name }: Props) {
           </Button>
         </div>
         {phase === "idle" && mine && <SpinPicker x={spin.x} y={spin.y} live={!drawing} w={w} onSet={(x, y) => setSpin(clampSpin({ x, y }))} />}
-        {(mine || waiting) && phase === "idle" && <Meter data="power" label={w.power} fill={rail} zone={[POWER.warn, 1]} zoneTone="warn" live={mine} onDown={onRail} />}
+        {(mine || waiting) && phase === "idle" && <Meter data="power" label={w.power} fill={rail} readout={readout} zone={[POWER.warn, 1]} zoneTone="warn" live={mine} onDown={onRail} />}
         {toast && <Callout text={toast.text} sub={toast.sub} tone={toast.tone} />}
-        {mine && !seen && (
-          <HintCard
-            title={w.howTo}
-            ok={w.gotIt}
-            onClose={closeHint}
-            rows={[
-              { label: w.hintAim, mouse: "↔", keys: ["←", "→"] },
-              { label: w.hintShoot, mouse: "↓", keys: [w.space] },
-              { label: w.hintSpin, keys: ["W", "A", "S", "D"] },
-              { label: w.hintView, keys: ["T"] },
-              ...(hand ? [{ label: w.hintHand, mouse: "✥" }] : []),
-            ]}
-          />
-        )}
+        {mine && !seen && !drawing && <Coach tips={[...(hand ? [{ icon: "move" as const, label: w.coachHand }] : []), { icon: "drag", label: w.coachAim }]} />}
+        {mine && !seen && !drawing && mode === "behind" && <Coach tips={[{ icon: "pull", label: w.coachPull }]} at="bottom-24" />}
+        {mine && !seen && !drawing && mode === "top" && <Coach tips={[{ icon: "pull", label: w.coachRail }]} at="bottom-24" />}
       </div>
       <Groups view={board} w={w} name={name} turn={turn} />
       {board.last && phase === "idle" && (

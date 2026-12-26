@@ -43,7 +43,7 @@ export const CUE = {
 
 export const BALL_TEX = { w: 512, h: 256, band: [0.27, 0.73] as [number, number], circle: 0.16, font: 0.17 };
 
-export const GUIDE = { width: 0.0065, opacity: 0.9, stubOpacity: 0.75, object: 0.32, cue: 0.2, grab: 2.6 };
+export const GUIDE = { width: 0.0065, opacity: 0.9, stubOpacity: 0.75, object: 0.32, cue: 0.2, grab: 1.6, pullGap: 0.06, pullBand: 0.2 };
 
 export const CAMERA = {
   behind: { dist: 1.1, pitch: 0.58, ahead: 0.3, fov: 46, min: 0.6, max: 1.8 },
