@@ -6,6 +6,7 @@ import { KITS } from "../../src/anim/kits";
 import type { Table } from "../../src/anim/bake";
 import { CLIP } from "./clip";
 import { bakeMoves } from "./bake";
+import { staged } from "./view";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const file = join(root, "src", "anim", "fit-bake.json");
@@ -43,6 +44,7 @@ describe("the baked fit curves", () => {
       for (const [key, ch] of Object.entries(m.at))
         for (const [name, v] of Object.entries(ch)) {
           if (key.endsWith(":medium") && !name.includes(":")) out.push(`${id} ${key}: ${name} on medium`);
+          if (name === "head" && staged(def)) out.push(`${id} ${key}: head turned away from the live camera`);
           const dim = name === "L" || name === "R" ? 4 : name === "head" ? 2 : 1;
           if (v.length !== m.n * dim) out.push(`${id} ${key} ${name}: ${v.length} values`);
         }

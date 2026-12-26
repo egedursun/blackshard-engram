@@ -12,6 +12,7 @@ import type { Pose } from "../../src/character/pose";
 import { CLIP, apart, depth, near, pose, pressed, rigOf, seen, softPair, HANGING, CORE, type Part, type Place, type Seen } from "./clip";
 import { areaOf, bodiesFor, itemsFor, runFor, solidsOf, staticSolids } from "./harness";
 import { pending } from "./pending";
+import { staged } from "./view";
 
 export const SOLVE = {
   turn: 0.9,
@@ -569,11 +570,12 @@ function swingDrapes(m: MoveDef, ctx: Ctx, P: Params[], log: (s: string) => void
     return { c: c + (p.head ? SOLVE.mag * (Math.abs(p.head[0]) + Math.abs(p.head[1])) : 0), drape };
   };
   const heads: (number | null)[] = new Array(n).fill(null);
+  const turns = staged(m) ? [] : [0, ...SOLVE.head, ...SOLVE.head.map((x) => -x)];
   for (const i of left) {
     let best = total(i, P[i]);
     let pick: [number, number] | null = null;
-    for (const a of [0, ...SOLVE.head, ...SOLVE.head.map((x) => -x)])
-      for (const b of [0, ...SOLVE.head, ...SOLVE.head.map((x) => -x)]) {
+    for (const a of turns)
+      for (const b of turns) {
         if (!a && !b) continue;
         const got = total(i, { ...P[i], head: [a, b] });
         if (got.c < best.c - 1e-9) {

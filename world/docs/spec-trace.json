@@ -19734,7 +19734,7 @@
      "has": "\"id\": \"garden\""
     },
     {
-     "at": "src/anim/kits/corridor/seats.ts:409",
+     "at": "src/anim/kits/corridor/seats.ts:429",
      "has": "export const garden"
     }
    ],
@@ -19863,7 +19863,7 @@
      "has": "\"id\": \"window_seat\""
     },
     {
-     "at": "src/anim/kits/corridor/seats.ts:307",
+     "at": "src/anim/kits/corridor/seats.ts:327",
      "has": "id: \"window_seat\","
     }
    ],
@@ -19896,7 +19896,7 @@
      "has": "\"id\": \"bench\""
     },
     {
-     "at": "src/anim/kits/corridor/seats.ts:177",
+     "at": "src/anim/kits/corridor/seats.ts:180",
      "has": "export const bench"
     }
    ],
@@ -21093,7 +21093,7 @@
      "has": "\"id\": \"received_search\""
     },
     {
-     "at": "src/anim/kits/review/mail.ts:378",
+     "at": "src/anim/kits/review/mail.ts:377",
      "has": "const received_search"
     }
    ],
@@ -21126,7 +21126,7 @@
      "has": "\"id\": \"received_list\""
     },
     {
-     "at": "src/anim/kits/review/mail.ts:382",
+     "at": "src/anim/kits/review/mail.ts:381",
      "has": "const received_list"
     }
    ],
@@ -21159,7 +21159,7 @@
      "has": "\"id\": \"received_read\""
     },
     {
-     "at": "src/anim/kits/review/mail.ts:385",
+     "at": "src/anim/kits/review/mail.ts:384",
      "has": "const received_read"
     }
    ],
@@ -21191,11 +21191,11 @@
      "has": "\"id\": \"file_send\""
     },
     {
-     "at": "src/anim/kits/review/mail.ts:389",
+     "at": "src/anim/kits/review/mail.ts:388",
      "has": "const file_send"
     },
     {
-     "at": "src/anim/kits/review/mail.ts:559",
+     "at": "src/anim/kits/review/mail.ts:558",
      "has": "if (active(st, \"file_send\")) {"
     }
    ],
@@ -21224,7 +21224,7 @@
      "has": "(\"mail_tube\", &[\"received_search\","
     },
     {
-     "at": "src/anim/kits/review/mail.ts:389",
+     "at": "src/anim/kits/review/mail.ts:388",
      "has": "const file_send"
     }
    ],
