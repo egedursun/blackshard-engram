@@ -28,6 +28,31 @@ pub struct Grid {
     buckets: Vec<Vec<u32>>,
 }
 
+pub struct Field {
+    from: Point,
+    cost: Vec<u32>,
+    prev: Vec<u32>,
+    closed: Vec<bool>,
+    heap: BinaryHeap<Reverse<(u32, usize)>>,
+    started: bool,
+}
+
+impl Field {
+    pub fn from(&self) -> Point {
+        self.from
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    pub static SEARCHED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+fn searched(n: usize) {
+    SEARCHED.with(|c| c.set(c.get() + n));
+}
+
 pub fn distance(a: Point, b: Point) -> f64 {
     (a.x - b.x).hypot(a.y - b.y)
 }
@@ -229,7 +254,26 @@ impl Grid {
     }
 
     pub fn segment_clear(&self, a: Point, b: Point) -> bool {
-        self.segment_clearance(a, b) >= self.radius - EPS
+        !self.probe_blocked(a, b) && self.segment_clearance(a, b) >= self.radius - EPS
+    }
+
+    fn probe_blocked(&self, a: Point, b: Point) -> bool {
+        let gap = crate::rules::CLEAR_PROBE_MM as f64 / 1000.0;
+        let mut parts = 1usize;
+        while distance(a, b) / parts as f64 > gap {
+            for k in (1..parts * 2).step_by(2) {
+                let t = k as f64 / (parts * 2) as f64;
+                let p = Point {
+                    x: a.x + (b.x - a.x) * t,
+                    y: a.y + (b.y - a.y) * t,
+                };
+                if self.clearance(p) < self.radius - EPS {
+                    return true;
+                }
+            }
+            parts *= 2;
+        }
+        false
     }
 
     pub fn center(&self, c: usize) -> Point {
@@ -310,6 +354,14 @@ impl Grid {
             .map(|(_, c)| *c)
     }
 
+    pub fn anchor(&self, p: Point) -> Option<usize> {
+        self.snap(p).or_else(|| {
+            (0..self.cols * self.rows)
+                .filter(|c| self.walkable(*c))
+                .min_by(|a, b| distance(p, self.center(*a)).total_cmp(&distance(p, self.center(*b))))
+        })
+    }
+
     fn octile(&self, a: usize, b: usize) -> u32 {
         let (ai, aj) = ((a % self.cols) as i64, (a / self.cols) as i64);
         let (bi, bj) = ((b % self.cols) as i64, (b / self.cols) as i64);
@@ -335,6 +387,8 @@ impl Grid {
                 continue;
             }
             closed[c] = true;
+            #[cfg(test)]
+            searched(1);
             if let Some(found) = goals.iter().position(|g| *g == c) {
                 let mut cells = vec![c];
                 let mut at = c;
@@ -391,18 +445,115 @@ impl Grid {
     }
 
     pub fn route(&self, from: Point, to: Point) -> Option<Vec<Point>> {
-        let (s, g) = (self.snap(from)?, self.snap(to)?);
+        let (s, g) = (self.anchor(from)?, self.anchor(to)?);
         let (_, cells) = self.search(s, &[g])?;
         Some(self.assemble(from, &cells, to))
     }
 
     pub fn nearest(&self, from: Point, targets: &[Point]) -> Option<(usize, Vec<Point>)> {
-        let s = self.snap(from)?;
-        let snapped: Vec<(usize, usize)> = targets.iter().enumerate().filter_map(|(k, t)| self.snap(*t).map(|c| (k, c))).collect();
+        let s = self.anchor(from)?;
+        let snapped: Vec<(usize, usize)> = targets.iter().enumerate().filter_map(|(k, t)| self.anchor(*t).map(|c| (k, c))).collect();
         let goals: Vec<usize> = snapped.iter().map(|(_, c)| *c).collect();
         let (found, cells) = self.search(s, &goals)?;
         let k = snapped[found].0;
         Some((k, self.assemble(from, &cells, targets[k])))
+    }
+
+    pub fn field(&self, from: Point) -> Field {
+        Field {
+            from,
+            cost: Vec::new(),
+            prev: Vec::new(),
+            closed: Vec::new(),
+            heap: BinaryHeap::new(),
+            started: false,
+        }
+    }
+
+    fn grow(&self, f: &mut Field, goal: impl Fn(usize) -> bool) -> Option<usize> {
+        if !f.started {
+            f.started = true;
+            let start = self.anchor(f.from)?;
+            let n = self.cols * self.rows;
+            f.cost = vec![u32::MAX; n];
+            f.prev = vec![u32::MAX; n];
+            f.closed = vec![false; n];
+            f.cost[start] = 0;
+            f.heap.push(Reverse((0, start)));
+        }
+        while let Some(Reverse((_, c))) = f.heap.pop() {
+            if f.closed[c] {
+                continue;
+            }
+            f.closed[c] = true;
+            #[cfg(test)]
+            searched(1);
+            for k in 0..DIRS.len() {
+                if self.moves[c] & (1 << k) == 0 {
+                    continue;
+                }
+                let Some(m) = self.neighbour(c, k) else { continue };
+                if f.closed[m] {
+                    continue;
+                }
+                let next = f.cost[c] + if k < 4 { 1000 } else { 1414 };
+                if next < f.cost[m] {
+                    f.cost[m] = next;
+                    f.prev[m] = c as u32;
+                    f.heap.push(Reverse((next, m)));
+                }
+            }
+            if goal(c) {
+                return Some(c);
+            }
+        }
+        None
+    }
+
+    fn trace(f: &Field, goal: usize) -> Vec<usize> {
+        let mut cells = vec![goal];
+        let mut at = goal;
+        while f.prev[at] != u32::MAX {
+            at = f.prev[at] as usize;
+            cells.push(at);
+        }
+        cells.reverse();
+        cells
+    }
+
+    fn settled(&self, f: &mut Field, goal: usize) -> bool {
+        f.closed.get(goal).is_some_and(|c| *c) || self.grow(f, |c| c == goal).is_some()
+    }
+
+    pub fn route_in(&self, f: &mut Field, to: Point) -> Option<Vec<Point>> {
+        let g = self.anchor(to)?;
+        if !self.settled(f, g) {
+            return None;
+        }
+        Some(self.assemble(f.from, &Self::trace(f, g), to))
+    }
+
+    pub fn nearest_in(&self, f: &mut Field, targets: &[Point]) -> Option<(usize, Vec<Point>)> {
+        let snapped: Vec<(usize, usize)> = targets.iter().enumerate().filter_map(|(k, t)| self.anchor(*t).map(|c| (k, c))).collect();
+        if snapped.is_empty() {
+            return None;
+        }
+        let done = |f: &Field| {
+            snapped
+                .iter()
+                .filter(|(_, c)| f.closed.get(*c).is_some_and(|d| *d))
+                .min_by_key(|(k, c)| (f.cost[*c], *k))
+                .copied()
+        };
+        let found = match done(f) {
+            Some(hit) => hit,
+            None => {
+                let cell = self.grow(f, |c| snapped.iter().any(|(_, g)| *g == c))?;
+                *snapped.iter().find(|(_, g)| *g == cell)?
+            }
+        };
+        let (k, g) = found;
+        Some((k, self.assemble(f.from, &Self::trace(f, g), targets[k])))
     }
 
     pub fn spot(&self, near: Point, ok: impl Fn(Point) -> bool) -> Option<Point> {

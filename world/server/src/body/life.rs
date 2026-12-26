@@ -10,7 +10,7 @@ use crate::games::{self, Played};
 use crate::layout::{house, point, Item, Rect};
 use crate::life::{self, Class, Kind, LifeSettings, CRYO_IN, CRYO_OUT, SLEEP};
 use crate::needs::{self, Needs, COUNT, KEYS};
-use crate::path::{along, distance, length, segment_to_rect, to_segment};
+use crate::path::{along, distance, length, segment_to_rect, to_segment, Field};
 use crate::protocol::{ActivityView, AnimationStart, LifeStatus, NeedView, NeedsView, Point, ServerEvent};
 use crate::rules::{Rules, AGENT, BEAT_REST_MS, BEAT_WEIGHTS, CAMERA_HEADING, GLAZING, RULES, SELF_SOURCE, WINDOW_IN_MM};
 
@@ -130,6 +130,7 @@ pub struct Life {
     pub books: Vec<Shelved>,
     pub opponent: Option<String>,
     pub seen: bool,
+    pub ways: Option<Field>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -279,6 +280,10 @@ fn window_points() -> &'static [Point] {
     })
 }
 
+pub fn warm() {
+    let _ = window_points();
+}
+
 fn stand_toward(to: Point, g: f64, a: f64, rules: &Rules) -> Option<(Point, Point)> {
     let grid = &house().grid;
     let q = shift(to, g, a);
@@ -312,23 +317,24 @@ fn window_stand(to: Point, a: Point, b: Point) -> Option<Point> {
     let spread = (RULES.face_spread_deg as f64).to_radians();
     let (least, most) = (RULES.wander_min_mm as f64 / 1000.0, RULES.wander_near_mm as f64 / 1000.0);
     let grid = &house().grid;
-    let from: Vec<Point> = house()
+    let mut from: Vec<Field> = house()
         .stands
         .iter()
         .copied()
         .filter(|s| (least..=most).contains(&distance(*s, to)) && grid.is_free(*s))
+        .map(|s| grid.field(s))
         .collect();
     (-4..=4)
         .map(|k| CAMERA_HEADING + f64::from(k) * spread / 4.0)
         .flat_map(|g| SHIFTS_M.iter().filter_map(move |s| stand_toward(to, g, *s, &RULES).map(|pq| (g, pq))))
         .filter(|(_, (_, q))| near_window(*q, &RULES) && sees_glass(*q, glass_foot(*q, a, b)))
-        .find(|(g, (p, q))| from.iter().any(|here| approach(*here, *p, *q, *g).is_some()))
+        .find(|(g, (p, q))| from.iter_mut().any(|ways| approach(ways, *p, *q, *g).is_some()))
         .map(|(_, (_, q))| q)
 }
 
-fn approach(here: Point, p: Point, q: Point, g: f64) -> Option<Vec<Point>> {
+fn approach(ways: &mut Field, p: Point, q: Point, g: f64) -> Option<Vec<Point>> {
     let grid = &house().grid;
-    let mut path = grid.route(here, p)?;
+    let mut path = grid.route_in(ways, p)?;
     let a = last_leg(&path);
     if a.is_none_or(|a| wrap(g - a).abs() <= TURN_MAX) {
         path.push(q);
@@ -341,7 +347,7 @@ fn approach(here: Point, p: Point, q: Point, g: f64) -> Option<Vec<Point>> {
         if wrap(g - m).abs() > TURN_MAX || !grid.is_free(w) || !grid.segment_clear(w, p) {
             continue;
         }
-        let Some(mut path) = grid.route(here, w) else { continue };
+        let Some(mut path) = grid.route_in(ways, w) else { continue };
         if last_leg(&path).is_some_and(|b| wrap(m - b).abs() > TURN_MAX) {
             continue;
         }
@@ -545,8 +551,7 @@ impl Stage {
         if distance(here, to) > reach + SHIFTS_M[SHIFTS_M.len() - 1] {
             return None;
         }
-        let grid = &house().grid;
-        let natural = grid.route(here, to)?;
+        let natural = house().grid.route_in(self.ways(here), to)?;
         let arrive = settled_heading(&natural);
         if arrive.is_some_and(|h| faces_room(to, h, &self.rules)) {
             return Some((natural, to));
@@ -557,7 +562,7 @@ impl Stage {
                 let Some((p, q)) = stand_toward(to, g, a, &self.rules).filter(|(_, q)| !window || near_window(*q, &self.rules)) else {
                     continue;
                 };
-                if let Some(path) = approach(here, p, q, g) {
+                if let Some(path) = approach(self.ways(here), p, q, g) {
                     return Some((path, q));
                 }
             }
@@ -639,7 +644,14 @@ impl Stage {
         None
     }
 
-    fn seat_for(&self, kind: &str, here: Point, reach: f64, now: i64) -> Option<(&'static Item, Vec<Point>)> {
+    fn ways(&mut self, here: Point) -> &mut Field {
+        if self.life.ways.as_ref().is_some_and(|f| f.from() != here) {
+            self.life.ways = None;
+        }
+        self.life.ways.get_or_insert_with(|| house().grid.field(here))
+    }
+
+    fn seat_for(&mut self, kind: &str, here: Point, reach: f64, now: i64) -> Option<(&'static Item, Vec<Point>)> {
         let copies: Vec<&'static Item> = life::copies(kind)
             .into_iter()
             .filter(|c| self.may_visit(point(c.stand), Some(c), now))
@@ -648,7 +660,7 @@ impl Stage {
         if stands.iter().all(|p| distance(*p, here) > reach) {
             return None;
         }
-        let (k, path) = house().grid.nearest(here, &stands)?;
+        let (k, path) = house().grid.nearest_in(self.ways(here), &stands)?;
         (length(&path) <= reach).then_some((copies[k], path))
     }
 
@@ -716,7 +728,7 @@ impl Stage {
         }
     }
 
-    fn seat_miss(&self, kind: &str, here: Point, reach: f64, now: i64) -> Miss {
+    fn seat_miss(&mut self, kind: &str, here: Point, reach: f64, now: i64) -> Miss {
         let open: Vec<Point> = life::copies(kind)
             .into_iter()
             .filter(|c| self.may_visit(point(c.stand), Some(c), now))
@@ -728,7 +740,7 @@ impl Stage {
         if open.iter().all(|p| distance(*p, here) > reach) {
             return Miss::Far;
         }
-        match house().grid.nearest(here, &open) {
+        match house().grid.nearest_in(self.ways(here), &open) {
             Some(_) => Miss::Far,
             None => Miss::NoRoute,
         }
@@ -3530,7 +3542,7 @@ mod tests {
             assert!(grid.route(from, point(i.stand)).is_some(), "{} has no walk from the corridor", i.id);
         }
         for kind in BEAT_WEIGHTS.iter().filter_map(|(k, _)| anims::seat_of(k)) {
-            let st = stage(RULES);
+            let mut st = stage(RULES);
             assert!(st.seat_for(kind, from, f64::INFINITY, 0).is_some(), "{kind} is planned from the corridor");
         }
         let spots = window_points();
@@ -3913,5 +3925,69 @@ mod tests {
         let mut events = out.events;
         events.extend(run(&mut st, 0, 30_000, 250, Some("c")));
         assert!(events.iter().all(|e| !matches!(e, ServerEvent::AnimationStart(a) if a.book.is_some())));
+    }
+
+    static TOLD: AtomicI64 = AtomicI64::new(0);
+
+    fn told() -> i64 {
+        TOLD.load(Ordering::SeqCst)
+    }
+
+    #[test]
+    fn a_beat_planned_from_a_tick_that_ran_late_starts_its_walk_when_it_is_told() {
+        let rules = RULES;
+        let mut st = stage(rules);
+        st.set_clock(told);
+        let late = 5_000;
+        let mut walk = None;
+        let mut t = 0;
+        while walk.is_none() && t < 600_000 {
+            t += 250;
+            TOLD.store(t + late, Ordering::SeqCst);
+            let mut out = Out::default();
+            st.life_tick(
+                &Tick {
+                    hold: true,
+                    visible: true,
+                    ..tick(t, None)
+                },
+                &mut out,
+            );
+            walk = out.events.into_iter().find_map(|e| match e {
+                ServerEvent::ActorMove(m) if m.actor == AGENT => Some((t, m)),
+                _ => None,
+            });
+        }
+        let (at, m) = walk.expect("the agent walks off from the capsule");
+        assert_eq!(m.start, at + late, "a walk is never told with a start that has already passed");
+        assert_eq!(st.actors[AGENT].position(at + late), m.path[0], "the stage walks from the same moment it tells");
+    }
+
+    #[test]
+    fn planning_every_idle_beat_from_a_spot_searches_at_most_one_grid() {
+        let rules = RULES;
+        let _ = window_points();
+        let grid = &house().grid;
+        let cells = grid.cols * grid.rows;
+        for id in ["cryo_pod_1", "sofa_1", "bar_counter_1", "arcade_cabinet_2", "pantry_1"] {
+            let mut st = stage(rules);
+            let here = point(house().item(id).unwrap().stand);
+            st.actors.get_mut(AGENT).unwrap().at = here;
+            st.life.wide = true;
+            let before = crate::path::SEARCHED.with(|c| c.get());
+            for tired in [false, true] {
+                for (beat, _) in BEAT_WEIGHTS {
+                    let _ = st.plan_beat(beat, here, tired, 1_000);
+                }
+                let _ = st.wander_path(here, true, f64::INFINITY, 1_000);
+                let _ = st.window_spot(here, f64::INFINITY, 1_000);
+            }
+            let searched = crate::path::SEARCHED.with(|c| c.get()) - before;
+            assert!(
+                searched <= crate::rules::BEAT_PLAN_GRIDS * cells,
+                "{id}: planning searched {searched} cells, more than {} grids of {cells}",
+                crate::rules::BEAT_PLAN_GRIDS
+            );
+        }
     }
 }

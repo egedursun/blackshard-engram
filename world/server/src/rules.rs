@@ -523,6 +523,9 @@ pub const CAMERA_HEADING: f64 = std::f64::consts::FRAC_PI_4;
 pub const WINDOW_IN_MM: [u64; 3] = [900, 1_200, 1_500];
 pub const GLAZING: [&str; 1] = ["glass_wall"];
 pub const NAP_SEATS: [&str; 5] = ["sofa", "armchair", "swivel_chair", "hanging_chair", "window_seat"];
+pub const BEAT_PLAN_GRIDS: usize = 1;
+pub const CLEAR_PROBE_MM: u64 = 250;
+
 pub const BEAT_REST_MS: [(&str, u64); 9] = [
     ("stay", 40_000),
     ("wander", 20_000),

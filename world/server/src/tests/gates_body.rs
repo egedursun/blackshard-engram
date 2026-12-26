@@ -812,6 +812,26 @@ fn a_found_path_is_smoothed_to_points_in_sight_of_each_other_with_no_corner_left
     assert_eq!(grid.route(from, to).unwrap(), vec![from, to], "a clear line is walked straight");
 }
 
+#[test]
+fn a_walk_from_beyond_the_snap_reach_is_routed_from_the_nearest_free_cell_not_drawn_straight() {
+    let grid = &house().grid;
+    let lost = [Point { x: -6.0, y: -6.0 }, Point { x: 80.0, y: 20.0 }, Point { x: 26.0, y: 60.0 }];
+    for from in lost {
+        let to = stand("arcade_cabinet_2");
+        assert!(
+            !grid.is_free(from) && grid.snap(from).is_none(),
+            "{from:?} is farther than the snap reach from any free cell"
+        );
+        let path = grid.route(from, to).unwrap_or_else(|| panic!("{from:?} has a walk"));
+        let first = grid.anchor(from).map(|c| grid.center(c)).unwrap();
+        assert!(grid.is_free(first), "{from:?} is routed from a free cell");
+        assert_eq!(*path.last().unwrap(), to);
+        for w in path.windows(2).skip(1) {
+            assert!(grid.segment_clear(w[0], w[1]), "{from:?}: {:?} to {:?} crosses a wall or a piece", w[0], w[1]);
+        }
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn the_path_grid_is_built_once_and_every_world_walks_on_the_same_one() {
     let fresh = crate::layout::build(crate::layout::parse(crate::layout::SOURCE).unwrap());
