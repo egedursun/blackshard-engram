@@ -36,8 +36,10 @@ export const SFX_RULES = {
 };
 
 export const SFX = {
-  decodedSeconds: 240,
+  decodedSeconds: 600,
   lateSeconds: 0.5,
+  warmWait: 2,
+  warmGap: 0.05,
   voiceDuck: 0.55,
   duckSeconds: 0.6,
   bedFloor: 0.02,

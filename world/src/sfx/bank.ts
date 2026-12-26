@@ -63,6 +63,20 @@ export class SoundBank {
     return entry.loading;
   }
 
+  warm(ids: string[], idle: (run: () => void) => void): void {
+    const queue = [...ids];
+    const next = (): void => {
+      if (!this.decoder()) {
+        idle(next);
+        return;
+      }
+      const id = queue.shift();
+      if (id === undefined) return;
+      void this.load(id).then(() => idle(next));
+    };
+    idle(next);
+  }
+
   seconds(): number {
     let total = 0;
     for (const e of this.entries.values()) if (e.buffer) total += e.buffer.duration;

@@ -47,26 +47,31 @@ export function idOf(url: string): string {
   return url.replace(/^\/sfx\//, "").replace(/\.opus$/, "");
 }
 
-export function fakeBank(): SoundBank {
+export type Fetch = (url: string) => Promise<ArrayBuffer>;
+
+export const bytesOf = (url: string) => new TextEncoder().encode(idOf(url)).buffer as ArrayBuffer;
+
+export function fakeBank(fetcher: Fetch = async (url) => bytesOf(url), budget?: number): SoundBank {
   return new SoundBank(
     () => ({ decodeAudioData: async (bytes: ArrayBuffer) => new FakeBuffer(new TextDecoder().decode(bytes), soundById(new TextDecoder().decode(bytes))!.seconds) as unknown as AudioBuffer }),
-    async (url: string) => new TextEncoder().encode(idOf(url)).buffer as ArrayBuffer,
+    fetcher,
+    budget,
   );
 }
 
 export type Timer = { at: number; run: () => void };
 
-export function sfxRig(part: DayPart = "noon", random: () => number = () => 0.5) {
+export function sfxRig(part: DayPart = "noon", random: () => number = () => 0.5, made?: (later: (run: () => void, ms: number) => void) => SoundBank) {
   const fake = fakeHost();
   const host = { ...fake.host, AudioContext: SfxContext };
   const engine = new AudioEngine(host as unknown as AudioHost);
   engine.useRooms(roomOf);
   engine.watch();
   const ctx = engine.context() as unknown as SfxContext;
-  const bank = fakeBank();
   const timers: Timer[] = [];
   let clock = 0;
   const later = (run: () => void, ms: number) => void timers.push({ at: clock + ms, run });
+  const bank = made ? made(later) : fakeBank();
   const player = new Player(engine, bank, later, random);
   const director = new SfxDirector(player, part);
   const advance = (ms: number) => {
