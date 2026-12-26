@@ -503,7 +503,7 @@ pub fn list(conn: &Connection, viewer: Option<&Viewer>, filter: &Filter) -> AppR
     let total: i64 = conn.query_row(&format!("SELECT COUNT(*) FROM artifacts WHERE {clause}"), params_from_iter(args.iter()), |r| r.get(0))?;
     let mut page = args.clone();
     page.push(Sql::Integer(i64::try_from(limit).unwrap_or(-1)));
-    page.push(Sql::Integer(filter.offset as i64));
+    page.push(Sql::Integer(i64::try_from(filter.offset).unwrap_or(i64::MAX)));
     let sql = format!("SELECT {COLUMNS} FROM artifacts WHERE {clause} ORDER BY updated_at DESC, id LIMIT ?{} OFFSET ?{}", page.len() - 1, page.len());
     let mut stmt = conn.prepare(&sql)?;
     let rows = stmt.query_map(params_from_iter(page.iter()), map)?.collect::<Result<Vec<_>, _>>()?;

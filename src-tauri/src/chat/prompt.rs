@@ -610,9 +610,9 @@ mod tests {
             let reminder = crate::i18n::tf_in(lang, "ai.chat.turn_reminder", &[("now", &"NOW")]);
             assert!(reminder.contains("NOW") && !reminder.contains("{now}"), "{lang:?}");
         }
-        let now = super::now_line();
-        assert!(now.contains(&super::full_date(chrono::Local::now().date_naive())));
-        assert!(crate::chat::turn_reminder().contains(&now[..now.find(',').unwrap_or(now.len())]));
+        let (today, now, reminder) = crate::testing::within_one_day(|| (chrono::Local::now().date_naive(), super::now_line(), crate::chat::turn_reminder()));
+        assert!(now.contains(&super::full_date(today)));
+        assert!(reminder.contains(&now[..now.find(',').unwrap_or(now.len())]));
     }
 
     mod integration {

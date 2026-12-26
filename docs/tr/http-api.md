@@ -527,12 +527,16 @@ Hatalar OpenAI biçimindedir:
 | 400 | `unsupported_audio_format`, `invalid_input_audio` | Bir ses parçası kullanılamadı. Dinlenemeyen bir kayıt hata sayılmaz: ikize bu söylenir ve o cevap verir. |
 | 400 | `unsupported_file_id`, `invalid_file`, `too_many_files` | Bir dosya parçası kullanılamadı ya da saklanamadı. Çözülemeyen bir görsel reddedilmez, düz bir dosya olarak saklanır. |
 | 400 | `invalid_audio` | Bir yazıya dökme isteğinde `file` parçası yok, boş ya da ses çözülemiyor. |
-| 401 | `invalid_api_key` | Anahtar eksik, yanlış ya da iptal edilmiş. |
+| 400 | `invalid_request` | Bir listenin `offset` değeri SQLite'ın alabileceği bir tam sayı değil (0 ile 2^63 − 1 arası). |
+| 401 | `invalid_api_key` | Anahtar eksik, yanlış ya da iptal edilmiş. Gövdesi olan bir istek, gövdesi okunmadan yanıtlanır; geçerli anahtarı olmayan bir istek hiçbir şey yükletmez. |
 | 401 | `expired_api_key` | Anahtarın geçerlilik süresi dolmuş. |
 | 403 | | Tarayıcıdan gelen bir istek bu bilgisayar dışındaki bir siteden geldi (MCP). |
 | 429 | `rate_limit_exceeded` | Anahtarın istek sınırına ulaşıldı; `Retry-After` kaç saniye bekleneceğini söyler. |
 | 404 | `not_found` | Bilinmeyen uç nokta. |
 | 413 | `audio_too_large` | Yazıya dökülecek kayıt [boyut ya da süre sınırını](#post-v1audiotranscriptions) aşıyor. |
+| 413 | `message_too_long` | İsteğin metni merkezi kurallardaki `message_chars` sınırından uzun: bir sohbet tamamlamasının bütün mesajları birlikte ya da bir konuşmaya gönderilen metin. Uygulamanın kendi yazma alanında da aynı sınır vardır. |
+| 413 | `input_too_long` | `POST /v1/audio/speech` metni merkezi kurallardaki `speech_input_chars` sınırından uzun. |
+| 500 | `internal` | BlackShard'ın içinde bir şey bozuldu. Mesaj bunu düz bir dille söyler, depolama ya da dosya ayrıntısı içermez; hatanın türü uygulamanın kaydındadır. |
 | 404 | `file_not_found` | Çizim, şarkı ya da parça yok, imza tutmuyor ya da anahtarın kişisi onu göremiyor. |
 | 502 | `model_error` | Model başarısız oldu ya da hata döndürdü. Akışta hata, `[DONE]` öncesindeki son olay olarak gönderilir. |
 | 503 | `unavailable` | Profil kilitleniyor, hafıza dizini hazır değil, model bağlantısı hazır değil ya da seçili motor (Claude Code, Codex, Grok Build) kurulu değil. |

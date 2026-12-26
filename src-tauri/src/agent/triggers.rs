@@ -653,7 +653,7 @@ impl Runner {
             loop {
                 if let Some(state) = app.try_state::<AppState>() {
                     for runtime in state.open_runtimes() {
-                        crate::i18n::scope(runtime.lang(), tick(&app, &state, &runtime.data)).await;
+                        crate::kept::step("triggers_tick", &runtime.data.profile_id, crate::i18n::scope(runtime.lang(), tick(&app, &state, &runtime.data))).await;
                     }
                     let runner = &state.triggers;
                     tokio::select! {
@@ -1101,6 +1101,40 @@ mod tests {
             (Local::now() + chrono::Duration::days(3)).format("%Y-%m-%d %H:%M").to_string()
         }
 
+        fn daily_slots(now: i64) -> (String, i64, usize) {
+            use chrono::Timelike;
+            for hours_ago in 2..24 {
+                let when = Local.timestamp_millis_opt(now - hours_ago * 3_600_000).single().unwrap();
+                let at = |days: i64| (when.date_naive() - chrono::Duration::days(days)).and_hms_opt(when.hour(), when.minute(), 0).and_then(|t| Local.from_local_datetime(&t).single()).map(|t| t.timestamp_millis());
+                let Some(slots) = (0..=3).rev().map(at).collect::<Option<Vec<i64>>>() else { continue };
+                return (format!("{} {} * * *", when.minute(), when.hour()), slots[0], slots.iter().filter(|t| **t <= now).count());
+            }
+            unreachable!("some hour of the last day exists on each of the last four days")
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn the_runner_lives_through_a_tick_that_panics_and_still_fires_what_is_due() {
+            let t = crate::testing::TestApp::new("triggers-panic");
+            let _model = crate::testing::MockModel::start(&t.profile, Vec::new(), "Tamam.").await;
+            let data = t.data();
+            let once = create(&data.conn().unwrap(), &new("Bir kez", "at", json!({ "at": later() }), None), crate::commands::now_ms()).unwrap();
+            passed(&data, &once.id);
+            crate::kept::arm("triggers_tick", &t.profile, 2);
+            let before = crate::kept::panics();
+            t.state().triggers.start(t.handle().clone());
+            let fired = {
+                let data = Arc::clone(&data);
+                move || runs(&data.conn().unwrap(), &once.id, 10).unwrap().iter().any(|r| r.status == "done")
+            };
+            for _ in 0..2 {
+                t.state().triggers.wake();
+                crate::testing::wait_until(&t.app, CHANGED_EVENT, || crate::kept::armed("triggers_tick", &t.profile) == 0 || fired()).await;
+            }
+            crate::testing::wait_until(&t.app, CHANGED_EVENT, fired).await;
+            assert_eq!(crate::kept::armed("triggers_tick", &t.profile), 0, "both armed ticks panicked");
+            assert!(crate::kept::panics() >= before + 2, "each panic is counted");
+        }
+
         #[tokio::test(flavor = "multi_thread")]
         async fn the_runner_fires_due_and_missed_schedules_and_wakes_when_a_trigger_changes() {
             let t = crate::testing::TestApp::new("triggers-runner");
@@ -1108,9 +1142,10 @@ mod tests {
             let data = t.data();
             let now = crate::commands::now_ms();
             let once = create(&data.conn().unwrap(), &new("Bir kez", "at", json!({ "at": later() }), None), now).unwrap();
-            let daily = create(&data.conn().unwrap(), &new("Her sabah", "cron", json!({ "cron": "0 9 * * *" }), None), now).unwrap();
+            let (cron, due, mornings) = daily_slots(now);
+            let daily = create(&data.conn().unwrap(), &new("Her sabah", "cron", json!({ "cron": cron }), None), now).unwrap();
             passed(&data, &once.id);
-            due_now(&data, &daily.id, now - 3 * 86_400_000);
+            due_now(&data, &daily.id, due);
             let done = |id: String, n: usize| {
                 let data = Arc::clone(&data);
                 move || runs(&data.conn().unwrap(), &id, 100).unwrap().iter().filter(|r| r.status == "done").count() >= n
@@ -1124,7 +1159,7 @@ mod tests {
             assert_eq!(runs(&data.conn().unwrap(), &once.id, 10).unwrap()[0].reason, "schedule");
             let history = runs(&data.conn().unwrap(), &daily.id, 100).unwrap();
             let skipped = history.iter().filter(|r| r.status == "skipped" && r.reason == "missed").count();
-            assert!((2..=3).contains(&skipped), "the mornings missed while the app was closed are recorded: {history:?}");
+            assert_eq!((mornings, skipped), (4, 3), "the mornings missed while the app was closed are recorded, the latest one runs: {history:?}");
             let ran = history.iter().find(|r| r.status == "done").unwrap();
             assert_eq!(ran.reason, "missed");
             assert_eq!(ran.event.as_deref(), Some(crate::t!("ai.triggers.missed_event").as_str()));
