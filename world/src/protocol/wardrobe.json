@@ -238,6 +238,23 @@
       "tr": "kahverengi"
     }
   ],
+  "dressing": {
+    "browse_beats": 2,
+    "order": [
+      "one_piece",
+      "top",
+      "outer",
+      "bottom",
+      "socks",
+      "shoes",
+      "hair",
+      "beard",
+      "extra",
+      "head",
+      "eyewear"
+    ],
+    "swap_permille": 560
+  },
   "eyes": [
     {
       "en": "brown",

@@ -11,6 +11,7 @@ import { partsOf, type OBB } from "../obb";
 import { shrink } from "../models";
 import { BODY_SHRINK, aabbOf, areaOf, bodiesFor, itemsFor, runFor, solidsOf, staticSolids, type Solid } from "./harness";
 import { pending } from "./pending";
+import type { DressView } from "../../src/protocol/DressView";
 
 export const CLIP = { step: 0.1, walk: 24, idle: 12, idleSpan: 8.4, slack: 2 * BODY_SHRINK };
 
@@ -161,14 +162,15 @@ export function problems(body: BodyType, variants: Variant[], places: Place[], w
   return out;
 }
 
-export function loopPlaces(m: MoveDef, item: string | null, body: BodyType): Place[] {
-  const run = runFor(m, item, { body, loops: 1, stop: null });
+export function loopPlaces(m: MoveDef, item: string | null, body: BodyType, dress: DressView | null = null): Place[] {
+  const loops = Math.max(1, dress?.beats.length ?? 1);
+  const run = runFor(m, item, { body, loops, stop: null, dress });
   const live = item ? buildLive(spot(item).place) : null;
   const statics = staticSolids(areaOf(m, run), new Set(live ? live.owners : []));
   const out: Place[] = [];
-  const n = Math.max(1, Math.round(m.loop / CLIP.step));
+  const n = Math.max(1, Math.round((m.loop * loops) / CLIP.step));
   for (let i = 0; i < n; i++) {
-    const t = m.enter + (m.loop * i) / n;
+    const t = m.enter + (m.loop * loops * i) / n;
     const af = run.actor.at(t);
     if (af.phase !== "loop") continue;
     let dyn: Solid[] = [];

@@ -578,7 +578,7 @@ pub const LEISURE_MS: [(&str, u64); 43] = [
     ("read", 2 * 60 * 1000),
     ("wine", 2 * 60 * 1000),
     ("bar", 4 * 60 * 1000),
-    ("wardrobe", 30 * 1000),
+    ("wardrobe", 9 * 1000),
     ("mirror", 20 * 1000),
     ("aquarium", 45 * 1000),
     ("swing", 60 * 1000),

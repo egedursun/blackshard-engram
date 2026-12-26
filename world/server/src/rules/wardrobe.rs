@@ -672,3 +672,10 @@ pub const TRAINER_SOLE: &str = "#eef1f5";
 pub const LIGHTER_PERMILLE: u32 = 120;
 pub const DEEPER_PERMILLE: u32 = 160;
 pub const STUBBLE_PERMILLE: u32 = 300;
+
+pub const HAIR: &str = "hair";
+pub const BEARD: &str = "beard";
+pub const DRESS_ANIM: &str = "wardrobe";
+pub const DRESS_ORDER: [&str; 11] = ["one_piece", "top", "outer", "bottom", "socks", "shoes", HAIR, BEARD, "extra", "head", "eyewear"];
+pub const DRESS_SWAP_PERMILLE: i64 = 560;
+pub const BROWSE_BEATS: i64 = 2;

@@ -302,6 +302,9 @@ pub struct AnimationStart {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub board: Option<BoardView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub dress: Option<crate::wardrobe::DressView>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]

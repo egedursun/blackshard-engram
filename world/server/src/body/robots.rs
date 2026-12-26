@@ -270,6 +270,7 @@ impl Stage {
             tv: None,
             book: None,
             board: None,
+            dress: None,
         });
         if let Some(old) = old {
             out.events.push(ServerEvent::AnimationStop(AnimationStop {
@@ -290,6 +291,7 @@ impl Stage {
             tv: None,
             book: None,
             board: None,
+            dress: None,
         }));
     }
 

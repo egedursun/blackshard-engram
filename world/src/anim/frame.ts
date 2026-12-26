@@ -27,6 +27,7 @@ export type Held = {
   scale?: number;
   opacity: number;
   pose?: number;
+  tint?: string;
 };
 
 export type MarkKind = "think" | "talk" | "queue" | "lock" | "zzz" | "doze" | "question" | "idea" | "orb_red" | "wave";

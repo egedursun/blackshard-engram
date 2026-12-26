@@ -733,7 +733,7 @@ impl App {
                 Some(w) => crate::wardrobe::wear(&look, w, &mut roll).map_err(|_| Code::LiveWear)?,
                 None => crate::wardrobe::choose_for(&look, &mut roll),
             };
-            r.wear = Some(Box::new(next.clone()));
+            r.wear = Some(Box::new(crate::wardrobe::dressing(&look, &next)));
             look = next;
         }
         Ok(())
@@ -752,8 +752,11 @@ impl App {
         if let Some(b) = &o.book {
             row["book"] = book_json(&b.book, b.point());
         }
-        if let Some(look) = &asked.wear {
-            row["wear"] = json!(crate::wardrobe::describe(look, lang).worn);
+        if let Some(d) = &asked.wear {
+            let told = crate::wardrobe::describe(&d.look, lang);
+            row["wear"] = json!(told.worn);
+            row["hair"] = json!(told.hair);
+            row["beard"] = json!(told.beard);
         }
         row
     }

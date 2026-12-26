@@ -56,7 +56,7 @@ pub struct Act {
     pub begin_value: f64,
     pub book: Option<Reading>,
     pub show: Option<crate::tv::Show>,
-    pub wear: Option<Box<crate::wardrobe::Look>>,
+    pub wear: Option<Box<crate::wardrobe::Dressing>>,
     pub game: Option<Played>,
 }
 
@@ -66,7 +66,7 @@ pub struct Request {
     pub variant: Option<&'static str>,
     pub minutes: Option<u64>,
     pub book: Option<Asked>,
-    pub wear: Option<Box<crate::wardrobe::Look>>,
+    pub wear: Option<Box<crate::wardrobe::Dressing>>,
     pub game: Option<games::Asked>,
 }
 
@@ -1186,6 +1186,7 @@ impl Stage {
         let timing = anims::timing(&anim);
         let board = life::is_staged(act.kind.name).then(|| self.life.board.clone()).flatten();
         let item = act.copy.map(|c| c.id.clone());
+        let dress = act.wear.as_deref().map(crate::wardrobe::view_of);
         let facing = act.copy.and_then(|c| super::heading_of(point(c.stand), point(c.look)));
         if let Some(a) = self.actors.get_mut(AGENT) {
             a.walk = None;
@@ -1209,6 +1210,7 @@ impl Stage {
                 tv: shown.clone(),
                 book: act.book.as_ref().map(|b| crate::protocol::BookView::from(&b.book)),
                 board: board.clone(),
+                dress: dress.clone(),
             });
             if let Some(old) = old {
                 out.events.push(ServerEvent::AnimationStop(crate::protocol::AnimationStop {
@@ -1230,6 +1232,7 @@ impl Stage {
             tv: shown.as_ref().map(crate::protocol::TvView::from),
             book: act.book.as_ref().map(|b| crate::protocol::BookView::from(&b.book)),
             board,
+            dress,
         }));
         if act.variant == Some(crate::rules::games::DUEL) {
             if let Some(copy) = act.copy {
@@ -1264,8 +1267,10 @@ impl Stage {
                 out.life.push(LifeWrite::Book(Box::new(s)));
             }
         }
-        if let Some(look) = act.wear.take() {
-            out.life.push(LifeWrite::Look(look));
+        if let Some(d) = act.wear.as_ref() {
+            for b in &d.beats[d.put.min(d.beats.len())..] {
+                out.life.push(LifeWrite::Look(Box::new(b.look.clone())));
+            }
         }
         let gained = match act.kind.class {
             Class::Need(n) if life::gain_ms(act.kind.name, &self.rules).is_none() => {
@@ -1297,7 +1302,21 @@ impl Stage {
         out.kicks.push(AGENT.to_string());
     }
 
+    fn dress_due(&mut self, now: i64, out: &mut Out) {
+        let pace = self.rules.pace_permille as i64;
+        let Some(act) = self.life.running.as_mut() else { return };
+        let Phase::Running { start, .. } = act.phase else { return };
+        if let Some(d) = act.wear.as_mut() {
+            let at = |n: usize| start + crate::wardrobe::beat_at_ms(n) * pace / 1000;
+            while d.put < d.beats.len() && at(d.put) <= now {
+                out.life.push(LifeWrite::Look(Box::new(d.beats[d.put].look.clone())));
+                d.put += 1;
+            }
+        }
+    }
+
     pub(crate) fn life_progress(&mut self, now: i64, out: &mut Out) {
+        self.dress_due(now, out);
         loop {
             let Some(phase) = self.life.running.as_ref().map(|a| a.phase) else { return };
             match phase {
@@ -1323,6 +1342,7 @@ impl Stage {
 
     pub(super) fn life_cut(&mut self, now: i64, by: Option<&str>, reason: Reason, out: &mut Out) {
         self.rebase(now);
+        self.dress_due(now, out);
         let values = self.life_values(now);
         let Some(act) = self.life.running.take() else { return };
         self.life.awaited_by = None;
@@ -1536,14 +1556,18 @@ impl Stage {
         act.book = Some(Reading::of(book));
     }
 
-    fn choose_look(&self, act: &mut Act, look: Option<&crate::wardrobe::Look>) {
-        let Some(look) = look.filter(|_| act.kind.name == life::WARDROBE) else {
+    fn choose_look(&self, act: &mut Act, look: Option<&crate::wardrobe::Dressing>) {
+        let Some(d) = look.filter(|_| act.kind.name == life::WARDROBE) else {
             return;
         };
+        let told = crate::wardrobe::describe(&d.look, crate::text::Lang::En);
         let mut input: serde_json::Value = serde_json::from_str(&act.input).unwrap_or_default();
-        input["wear"] = serde_json::json!(crate::wardrobe::describe(look, crate::text::Lang::En).worn);
+        input["wear"] = serde_json::json!(told.worn);
+        input["hair"] = serde_json::json!(told.hair);
+        input["beard"] = serde_json::json!(told.beard);
         act.input = input.to_string();
-        act.wear = Some(Box::new(look.clone()));
+        act.planned_ms = needs::paced(crate::wardrobe::dress_ms(d.beats.len()) as u64, &self.rules).round() as i64;
+        act.wear = Some(Box::new(d.clone()));
     }
 
     fn shelf_point(&self, r: &Reading) -> Option<u8> {
@@ -3782,7 +3806,7 @@ mod tests {
         writes
     }
 
-    fn dressing(st: &mut Stage, job: &str, wear: Option<crate::wardrobe::Look>, from: i64, to: i64, cut_at: Option<i64>) -> Vec<LifeWrite> {
+    fn dressing(st: &mut Stage, job: &str, wear: Option<crate::wardrobe::Dressing>, from: i64, to: i64, cut_after: Option<i64>) -> Vec<(i64, LifeWrite)> {
         let mut out = Out::default();
         let kind = life::kind(life::WARDROBE).unwrap();
         request(
@@ -3799,11 +3823,12 @@ mod tests {
             from,
             &mut out,
         );
-        let mut writes = out.life;
+        let mut writes: Vec<(i64, LifeWrite)> = out.life.into_iter().map(|w| (from, w)).collect();
         let mut t = from;
         while t <= to {
             let mut out = Out::default();
-            if cut_at.is_some_and(|c| t >= c) {
+            let start = wardrobe_rows(&writes, LifeStatus::Running).first().and_then(|r| r.started_at);
+            if cut_after.zip(start).is_some_and(|(c, s)| t >= s + c) {
                 st.life_request(
                     &Ask {
                         job,
@@ -3817,55 +3842,107 @@ mod tests {
                     t,
                     &mut out,
                 );
-                writes.extend(out.life);
+                writes.extend(out.life.into_iter().map(|w| (t, w)));
                 break;
             }
             st.life_tick(&tick(t, Some(job)), &mut out);
-            writes.extend(out.life);
+            writes.extend(out.life.into_iter().map(|w| (t, w)));
             t += 500;
         }
         writes
     }
 
-    fn looks_of(writes: &[LifeWrite]) -> Vec<crate::wardrobe::Look> {
+    fn looks_of(writes: &[(i64, LifeWrite)]) -> Vec<(i64, crate::wardrobe::Look)> {
         writes
             .iter()
-            .filter_map(|w| match w {
-                LifeWrite::Look(l) => Some((**l).clone()),
+            .filter_map(|(t, w)| match w {
+                LifeWrite::Look(l) => Some((*t, (**l).clone())),
                 _ => None,
             })
             .collect()
     }
 
-    #[test]
-    fn the_wardrobe_puts_the_chosen_look_on_when_dressing_ends_and_not_before_or_when_cut() {
-        let mut st = still();
-        let mut hoodie = crate::wardrobe::legacy(crate::protocol::Physique::Female);
-        hoodie.top = Some(crate::wardrobe::Worn {
-            piece: "hoodie".into(),
-            colour: Some("grey".into()),
-            pattern: "plain".into(),
-            tone: None,
-        });
-        let writes = dressing(&mut st, "j1", Some(hoodie.clone()), 1_000, 400_000, None);
-        assert_eq!(looks_of(&writes), vec![hoodie.clone()]);
-        let done: Vec<LifeRow> = writes
+    fn wardrobe_rows(writes: &[(i64, LifeWrite)], status: LifeStatus) -> Vec<LifeRow> {
+        writes
             .iter()
-            .filter_map(|w| match w {
-                LifeWrite::Row(r) if r.activity == life::WARDROBE && r.status == LifeStatus::Done => Some((**r).clone()),
+            .filter_map(|(_, w)| match w {
+                LifeWrite::Row(r) if r.activity == life::WARDROBE && r.status == status => Some((**r).clone()),
                 _ => None,
             })
-            .collect();
-        assert_eq!(done.len(), 1);
-        let input: serde_json::Value = serde_json::from_str(&done[0].input).unwrap();
+            .collect()
+    }
+
+    fn worn(piece: &str, colour: &str) -> crate::wardrobe::Worn {
+        crate::wardrobe::Worn {
+            piece: piece.into(),
+            colour: Some(colour.into()),
+            pattern: "plain".into(),
+            tone: None,
+        }
+    }
+
+    #[test]
+    fn the_wardrobe_puts_each_piece_on_at_its_own_beat_and_a_cut_keeps_only_what_is_already_on() {
+        let mut st = still();
+        let today = crate::wardrobe::legacy(crate::protocol::Physique::Female);
+        let mut next = today.clone();
+        next.top = Some(worn("hoodie", "grey"));
+        next.outer = None;
+        next.shoes = worn("trainers", "white");
+        next.hair = crate::wardrobe::Hair {
+            style: "bun".into(),
+            colour: "black".into(),
+            tone: None,
+        };
+        let plan = crate::wardrobe::dressing(&today, &next);
         assert_eq!(
-            input["wear"],
-            serde_json::json!(["grey hoodie", "green jacket", "navy trousers", "brown trainers"])
+            plan.beats.iter().map(|b| b.slots.join("+")).collect::<Vec<_>>(),
+            ["top", "outer", "shoes", "hair"],
+            "the top goes over the head, the jacket comes off, then the shoes and the hair"
         );
-        let cut = dressing(&mut st, "j2", Some(hoodie), 500_000, 900_000, Some(510_000));
-        assert!(looks_of(&cut).is_empty(), "a dressing cut short changes nothing");
-        let plain = dressing(&mut st, "j3", None, 1_000_000, 1_400_000, None);
+        let writes = dressing(&mut st, "j1", Some(plan.clone()), 1_000, 400_000, None);
+        let running = wardrobe_rows(&writes, LifeStatus::Running);
+        let start = running[0].started_at.unwrap();
+        let put = looks_of(&writes);
+        assert_eq!(
+            put.iter().map(|(_, l)| l.clone()).collect::<Vec<_>>(),
+            plan.beats.iter().map(|b| b.look.clone()).collect::<Vec<_>>()
+        );
+        assert_eq!(put.last().map(|(_, l)| l), Some(&next));
+        for (n, (at, _)) in put.iter().enumerate() {
+            let beat = start + crate::wardrobe::beat_at_ms(n);
+            assert!(*at >= beat && *at < beat + 500, "beat {n} is put on at {at}, its beat is {beat}");
+        }
+        let done = wardrobe_rows(&writes, LifeStatus::Done);
+        assert_eq!(done.len(), 1);
+        assert_eq!(done[0].planned_ms, crate::wardrobe::dress_ms(4), "four beats and no idle loop");
+        assert_eq!(
+            done[0].ended_at.unwrap() - start,
+            crate::wardrobe::dress_ms(4) + anims::timing("wardrobe").exit_ms,
+            "four beats, then the door closes"
+        );
+        let input: serde_json::Value = serde_json::from_str(&done[0].input).unwrap();
+        assert_eq!(input["wear"], serde_json::json!(["grey hoodie", "navy trousers", "white trainers"]));
+        assert_eq!(input["hair"], serde_json::json!("bun, black"));
+        let again = crate::wardrobe::dressing(&next, &today);
+        let halfway = dressing(&mut st, "j2", Some(again.clone()), 400_500, 800_000, Some(crate::wardrobe::beat_at_ms(1) + 200));
+        let kept = looks_of(&halfway);
+        assert_eq!(
+            kept.iter().map(|(_, l)| l.clone()).collect::<Vec<_>>(),
+            vec![again.beats[0].look.clone(), again.beats[1].look.clone()],
+            "a dressing cut short keeps the pieces already put on and nothing after"
+        );
+        assert_eq!(wardrobe_rows(&halfway, LifeStatus::Cut).len(), 1);
+        let after = halfway.last().map(|(t, _)| *t).unwrap() + 500;
+        let plain = dressing(&mut st, "j3", None, after, after + 400_000, None);
         assert!(looks_of(&plain).is_empty(), "a wardrobe visit with nothing chosen changes nothing");
+        let browsed = wardrobe_rows(&plain, LifeStatus::Done);
+        assert_eq!(browsed[0].planned_ms, crate::wardrobe::dress_ms(0));
+        assert_eq!(
+            life::planned_ms(life::WARDROBE, None, &RULES) as i64,
+            crate::wardrobe::dress_ms(0),
+            "a visit that only browses lasts two beats"
+        );
     }
 
     fn still() -> Stage {

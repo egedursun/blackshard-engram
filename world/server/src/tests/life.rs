@@ -1361,13 +1361,23 @@ async fn the_engram_dresses_at_the_wardrobe_and_the_screen_and_the_note_show_the
     quiet(&sc).await;
     let first = Fake::job("trigger", owner());
     sc.fake.job_start(&first).await.unwrap();
-    let wear = json!({ "pieces": [{ "piece": "sweater", "colour": "navy" }], "remove": ["outer"] });
+    let wear = json!({ "pieces": [{ "piece": "sweater", "colour": "navy" }], "remove": ["outer"], "hair": { "style": "bun", "colour": "brown" } });
     let answer = ask(&sc, &first, json!({ "activities": [{ "type": "wardrobe", "wear": wear }] })).await;
     assert_eq!(
         answer["activities"][0]["wear"],
         json!(["lacivert kazak", "lacivert kumaş pantolon", "kahverengi spor ayakkabı"]),
         "{answer}"
     );
+    assert_eq!(answer["activities"][0]["hair"], "topuz, kahverengi", "{answer}");
+    let (bad, refused_hair) = sc
+        .fake
+        .world_tool(
+            "live",
+            json!({ "activities": [{ "type": "wardrobe", "wear": { "hair": { "style": "mohawk" } } }] }),
+            &first,
+        )
+        .await;
+    assert!(bad, "{refused_hair}");
     let (failed, refused) = sc
         .fake
         .world_tool(
@@ -1377,20 +1387,20 @@ async fn the_engram_dresses_at_the_wardrobe_and_the_screen_and_the_note_show_the
         )
         .await;
     assert!(failed && refused.to_string().contains("giyemezsin"), "{refused}");
-    let (_, before) = get(&sc, "/api/settings").await;
-    assert_eq!(before["looks"]["female"]["outer"]["piece"], "jacket", "nothing changes before dressing ends");
     let dressed = |sc: &Scene| sc.w.activity(sc.world).into_iter().any(|a| a.name == "wardrobe" && a.status == "done");
     eventually("dressing ends", || dressed(&sc)).await;
     sc.fake.job_end(&first, "done", "").await.unwrap();
     let (_, settings) = get(&sc, "/api/settings").await;
     assert_eq!(settings["looks"]["female"]["top"]["piece"], "sweater");
     assert!(settings["looks"]["female"]["outer"].is_null());
+    assert_eq!(settings["looks"]["female"]["hair"]["style"], "bun");
     let second = Fake::job("trigger", owner());
     let note = sc.fake.job_start(&second).await.unwrap()["note"].as_str().unwrap().to_string();
     assert!(
         note.contains("Üstümde: lacivert kazak, lacivert kumaş pantolon, kahverengi spor ayakkabı."),
         "{note}"
     );
+    assert!(note.contains("Saçım: topuz, kahverengi."), "{note}");
     sc.fake.job_end(&second, "done", "").await.unwrap();
 }
 

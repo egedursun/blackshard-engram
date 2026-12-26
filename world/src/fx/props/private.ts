@@ -40,11 +40,27 @@ export const PROPS: Record<string, PropBuild> = {
   jacket: () => {
     const o = g("jacket");
     const cloth = mat("#9fb7d9", { rough: 0.9 });
-    put(o, G.box(0.36, 0.5, 0.05), cloth, [0, -0.3, 0]);
-    for (const sx of [-1, 1]) put(o, G.box(0.08, 0.42, 0.05), cloth, [sx * 0.21, -0.27, 0], { rot: [0, 0, sx * 0.12] });
+    put(o, G.box(0.36, 0.5, 0.05), cloth, [0, -0.3, 0], { name: "prop.cloth" });
+    for (const sx of [-1, 1]) put(o, G.box(0.08, 0.42, 0.05), cloth, [sx * 0.21, -0.27, 0], { rot: [0, 0, sx * 0.12], name: "prop.cloth" });
     put(o, G.box(0.36, 0.02, 0.02), mat(C.wood, { rough: 0.6 }), [0, -0.05, 0]);
     put(o, G.torus(0.025, 0.004, 12, Math.PI), M.steel(), [0, -0.02, 0]);
     put(o, G.box(0.1, 0.1, 0.052), mat("#7f97b9", { rough: 0.9 }), [0, -0.1, 0]);
+    return o;
+  },
+  trousers: () => {
+    const o = g("trousers");
+    const cloth = mat("#7f97b9", { rough: 0.9 });
+    put(o, G.box(0.3, 0.1, 0.05), cloth, [0, -0.08, 0], { name: "prop.cloth" });
+    for (const sx of [-1, 1]) put(o, G.box(0.13, 0.62, 0.05), cloth, [sx * 0.08, -0.44, 0], { rot: [0, 0, sx * 0.04], name: "prop.cloth" });
+    return o;
+  },
+  shoes: () => {
+    const o = g("shoes");
+    const leather = mat("#d9dee6", { rough: 0.7 });
+    for (const sx of [-1, 1]) {
+      put(o, G.box(0.1, 0.07, 0.24), leather, [sx * 0.07, -0.03, 0], { name: "prop.cloth" });
+      put(o, G.box(0.1, 0.018, 0.245), mat("#eef1f5", { rough: 0.6 }), [sx * 0.07, -0.072, 0]);
+    }
     return o;
   },
   fish_food: () => {

@@ -7,6 +7,7 @@ import type { Frame, Solved } from "../frame";
 import type { TvView } from "../../protocol/TvView";
 import type { BookView } from "../../protocol/BookView";
 import type { BoardView } from "../../protocol/BoardView";
+import type { DressView } from "../../protocol/DressView";
 
 export type Group = "general" | "tool" | "activity" | "idle_time" | "robot";
 export type Phase = "enter" | "loop" | "exit";
@@ -41,6 +42,7 @@ export type Ctx = {
   robot: boolean;
   book?: BookView | null;
   board?: Staged | null;
+  dress?: DressView | null;
   started?: number;
 };
 
@@ -80,6 +82,7 @@ export type FxState = {
   seats?: Seats | null;
   tv?: TvView | null;
   board?: Staged | null;
+  dress?: DressView | null;
   started?: number;
   move: string | null;
   phase: Phase | "idle";

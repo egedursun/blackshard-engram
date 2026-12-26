@@ -2,6 +2,8 @@ import type { Point } from "../layout";
 import type { Staged } from "./kits/types";
 import type { TvView } from "../protocol/TvView";
 import type { BookView } from "../protocol/BookView";
+import type { DressView } from "../protocol/DressView";
+import type { Look as Dressed } from "../protocol/Look";
 import type { BodyType } from "../character/outfit";
 import type { Vec3 } from "../character/pose";
 import { blend, solve, toRoot, toWorld, type Frame, type Solved } from "./frame";
@@ -12,6 +14,7 @@ import { footPlants, pathOf, pathTrack, standing, walkAlong } from "./kits/kit";
 import type { Ctx, FxState, MoveDef, Origin, Phase, Seats, Spot } from "./kits/types";
 import { playAt, playEnd, type Play } from "./play";
 import { smooth } from "./sequence";
+import { beatsPut } from "./dress";
 import { carried, carryAt, GAIT_IK, phaseMap, trapezoid, trapezoidSpeed, type Carry, type Speed } from "./gait";
 import { floorAt, nearestOf, spot } from "./spots";
 import { standBody } from "./stance";
@@ -27,12 +30,12 @@ export const TURN_MIN = 0.02;
 export type ActorEvent =
   | { type: "place"; at: number; x: number; y: number; heading: number }
   | { type: "actor_move"; start: number; duration: number; path: Point[]; teleport?: boolean; hold?: number }
-  | { type: "animation_start"; start: number; animation: string; item: string | null; seats?: Seats | null; tv?: TvView | null; book?: BookView | null; board?: Staged | null }
+  | { type: "animation_start"; start: number; animation: string; item: string | null; seats?: Seats | null; tv?: TvView | null; book?: BookView | null; board?: Staged | null; dress?: DressView | null }
   | { type: "animation_stop"; at: number; animation: string; cut?: boolean };
 
 export type ItemFx = { id: string } & FxState;
 
-export type ActorFrame = Solved & { phase: Phase | "done" | "walking" | "idle"; move: string | null; items: ItemFx[]; frame: Frame };
+export type ActorFrame = Solved & { phase: Phase | "done" | "walking" | "idle"; move: string | null; items: ItemFx[]; frame: Frame; worn?: Dressed | null };
 
 type Segment =
   | { kind: "idle"; t0: number; origin: Origin }
@@ -441,7 +444,7 @@ export class Actor {
           from = this.rawFrame(segs[segs.length - 1], t0);
           this.memo.set(i, from);
         }
-        const ctx = { ...buildCtx(m, e.item, same && prev.kind === "play" ? prev.play.ctx.origin : { x: from.x, y: from.y, heading: from.heading }, lastSpot, this.robot), book: e.book ?? null, board: e.board ?? null, started: t0 };
+        const ctx = { ...buildCtx(m, e.item, same && prev.kind === "play" ? prev.play.ctx.origin : { x: from.x, y: from.y, heading: from.heading }, lastSpot, this.robot), book: e.book ?? null, board: e.board ?? null, dress: e.dress ?? null, started: t0 };
         if (ctx.spot && m.item !== null && m.item !== IN_PLACE) lastSpot = ctx.spot;
         const fresh = segs.length === 1 && segs[0].seg.kind === "idle" && segs[0].seg.t0 === -Infinity;
         const play: Play = { move: m, ctx, start: t0, stop: null, cut: false, skip: same, offset: handoff ? hand.at : 0, seats: e.seats ?? null, tv: e.tv ?? null, board: e.board ?? null };
@@ -594,6 +597,7 @@ export class Actor {
         seats: seg.play.seats ?? null,
         tv: seg.play.tv ?? null,
         board: seg.play.board ?? null,
+        dress: seg.play.ctx.dress ?? null,
         started: seg.play.start,
         flash,
         lock,
@@ -614,6 +618,16 @@ export class Actor {
       phase = pf.phase;
       id = cur.seg.play.move.id;
     }
-    return { ...s, phase, move: id, items, frame: f };
+    return { ...s, phase, move: id, items, frame: f, worn: wornAt(segs, t) };
   }
+}
+
+function wornAt(segs: Entry[], t: number): Dressed | null {
+  for (let i = segs.length - 1; i >= 1; i--) {
+    const seg = segs[i].seg;
+    if (seg.kind !== "play" || !seg.play.ctx.dress?.beats.length) continue;
+    const put = beatsPut(seg.play, t);
+    if (put > 0) return seg.play.ctx.dress.beats[put - 1].look;
+  }
+  return null;
 }
