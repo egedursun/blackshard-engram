@@ -1025,28 +1025,33 @@ pub fn spawn_turn<R: Runtime>(ctx: TurnContext<R>, session: String, assistant: s
             }
             _ => crate::tools::hook::begin(&ctx.data, begin).await,
         };
-        let outcome = match rendered {
-            Err(e) => TurnOutcome { error: Some(e.to_string()), ..Default::default() },
-            Ok(prompt) => {
-                let mut reminder = hidden_note(&recalled, &inner.tail, &style);
-                if let Some(note) = &hook_note {
-                    reminder = format!("{reminder}\n\n{note}");
-                }
-                let rc = RunContext { settings: &ctx.settings, prompt: &prompt, prompt_path: &prompt_path, workdir: &workdir, token: token.clone(), max_turns: ctx.settings.max_turns, reminder, observe: Some((ctx.data.profile_id.clone(), scope.clone())), busy: Some(session.clone()) };
-                let first = run_backend(&ctx.backend, &rc, parent.clone(), input.clone(), history.clone(), &mut on_event).await;
-                if !first.ok && !first.stopped && parent.is_some() && missing_session(&first) {
-                    crate::collective::incoming::count_usage(&ctx.data, &session, first.usage.as_ref());
-                    if let Some(s) = &first.session {
-                        forgotten.push((ctx.backend.provider().as_str().to_string(), s.clone()));
+        let turn_scope = ctx.data.profile_id.clone();
+        let outcome = crate::kept::step("chat_turn", &turn_scope, async {
+            match rendered {
+                Err(e) => TurnOutcome { error: Some(e.to_string()), ..Default::default() },
+                Ok(prompt) => {
+                    let mut reminder = hidden_note(&recalled, &inner.tail, &style);
+                    if let Some(note) = &hook_note {
+                        reminder = format!("{reminder}\n\n{note}");
                     }
-                    let mut fresh = input.clone();
-                    fresh.history = engine::render_history(&history);
-                    run_backend(&ctx.backend, &rc, None, fresh, history.clone(), &mut on_event).await
-                } else {
-                    first
+                    let rc = RunContext { settings: &ctx.settings, prompt: &prompt, prompt_path: &prompt_path, workdir: &workdir, token: token.clone(), max_turns: ctx.settings.max_turns, reminder, observe: Some((ctx.data.profile_id.clone(), scope.clone())), busy: Some(session.clone()) };
+                    let first = run_backend(&ctx.backend, &rc, parent.clone(), input.clone(), history.clone(), &mut on_event).await;
+                    if !first.ok && !first.stopped && parent.is_some() && missing_session(&first) {
+                        crate::collective::incoming::count_usage(&ctx.data, &session, first.usage.as_ref());
+                        if let Some(s) = &first.session {
+                            forgotten.push((ctx.backend.provider().as_str().to_string(), s.clone()));
+                        }
+                        let mut fresh = input.clone();
+                        fresh.history = engine::render_history(&history);
+                        run_backend(&ctx.backend, &rc, None, fresh, history.clone(), &mut on_event).await
+                    } else {
+                        first
+                    }
                 }
             }
-        };
+        })
+        .await
+        .unwrap_or_else(|| TurnOutcome { error: Some(crate::kept::text()), ..Default::default() });
         let _ = std::fs::remove_file(&prompt_path);
         let status = if outcome.ok {
             "done"
@@ -1078,13 +1083,13 @@ pub fn spawn_turn<R: Runtime>(ctx: TurnContext<R>, session: String, assistant: s
                     usage: outcome.usage.as_ref(),
                     now: now_ms(),
                 },
-            )
-            .unwrap_or(false);
+            );
+            let stored = crate::noted::kept("chat_finish", stored).unwrap_or(false);
             if let Some(model) = outcome.model.as_deref().filter(|_| stored) {
-                let _ = store::set_model(&conn, &message.id, model);
+                crate::noted::kept("chat_model", store::set_model(&conn, &message.id, model));
             }
             if stored {
-                let _ = store::touch_session(&conn, &session, now_ms());
+                crate::noted::kept("chat_touch", store::touch_session(&conn, &session, now_ms()));
                 if let Ok(old) = store::prune_sessions(&conn, &session) {
                     forgotten.extend(old);
                 }

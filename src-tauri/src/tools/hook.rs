@@ -312,7 +312,7 @@ async fn work(profile: String, mut rx: mpsc::UnboundedReceiver<Delivery>, stop: 
             next = rx.recv() => next,
         };
         let Some(delivery) = next else { break };
-        send_once(&profile, &delivery, &stop).await;
+        crate::kept::step("hook_send", &profile, send_once(&profile, &delivery, &stop)).await;
         drop(delivery);
         done_pending(&profile, 1);
         if stop.is_cancelled() {
@@ -905,7 +905,7 @@ pub fn approval(profile: &str, request: &super::approval::Request) {
         "denied" => "denied",
         _ => "cancelled",
     };
-    let payload = event(&job, json!({ "tool": { "call_id": call_id, "name": request.tool, "input": request.detail }, "state": state, "approval": { "id": request.id, "scope": request.scope, "suggestion": request.suggestion } }));
+    let payload = event(&job, json!({ "tool": { "call_id": call_id, "name": request.tool, "input": request.detail }, "state": state, "approval": { "id": request.id, "scope": request.scope, "suggestion": request.suggestion, "cwd": request.cwd } }));
     deliver(profile, &job.id, &job_targets(&job, &hooks, APPROVAL, false), APPROVAL, &payload);
 }
 
