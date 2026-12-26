@@ -88,7 +88,7 @@ export function TasksDialog({ onClose }: { onClose: () => void }) {
           <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4 scrollbar-thin">
             <InlineError message={changeError} className="mb-3" />
             {failed ? (
-              <LoadError compact title={tr("tasksFailed")} detail={failed} onRetry={() => setAttempt((n) => n + 1)} />
+              <LoadError compact title={tr("tasksFailed")} hint={failed ?? undefined} onRetry={() => setAttempt((n) => n + 1)} />
             ) : tasks === null ? (
               <Delayed>
                 <ListSkeleton rows={4} lines={2} />

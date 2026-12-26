@@ -55,13 +55,17 @@ pub async fn run(app: Arc<App>, token: String, socket: WebSocket, screen: u64, m
             }
         };
         match message {
-            Message::Text(line) => {
-                if let Ok(one) = serde_json::from_str::<ScreenMessage>(line.as_str()) {
+            Message::Text(line) => match serde_json::from_str::<ScreenMessage>(line.as_str()) {
+                Ok(one) => {
                     if work.send(one).await.is_err() {
                         break;
                     }
                 }
-            }
+                Err(_) => {
+                    app.note("screen_bad_frame", &[("bytes", crate::log::Field::Num(line.len() as i64))]);
+                    app.tell(screen, ServerEvent::Refused(Refusal { error: text(Code::BadRequest) }));
+                }
+            },
             Message::Close(_) => break,
             _ => {}
         }
@@ -141,6 +145,16 @@ impl App {
             }
             ScreenMessage::ConversationOpen { conversation_id } => {
                 if let Some(session) = self.session(token) {
+                    let owner = store::conversation(&self.db(), conversation_id).ok().flatten().map(|(world, _)| world);
+                    if owner != Some(session.world_id) {
+                        self.tell(
+                            screen,
+                            ServerEvent::Refused(Refusal {
+                                error: text(Code::UnknownConversation),
+                            }),
+                        );
+                        return;
+                    }
                     self.conversation_open(screen, session.world_id, conversation_id);
                     self.mirror_conversation(conversation_id);
                 }

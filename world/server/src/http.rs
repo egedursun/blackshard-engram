@@ -33,7 +33,7 @@ pub fn refuse(status: StatusCode, code: Code) -> Response {
 fn status_of(code: Code) -> StatusCode {
     match code {
         Code::BadRequest | Code::TooManyFiles => StatusCode::BAD_REQUEST,
-        Code::FilesTooLarge | Code::RequestTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
+        Code::FilesTooLarge | Code::RequestTooLarge | Code::MessageTooLong => StatusCode::PAYLOAD_TOO_LARGE,
         Code::UnknownConversation | Code::UnknownMessage | Code::UnknownFile | Code::QuestionGone => StatusCode::NOT_FOUND,
         Code::AnswerRefused => StatusCode::BAD_REQUEST,
         Code::InvalidKey
@@ -149,6 +149,9 @@ async fn login(
         return failure(Code::UnknownConnection);
     };
     let key = asked.api_key.trim();
+    if key.chars().count() > crate::rules::API_KEY_CHARS_MAX {
+        return failure(Code::BadRequest);
+    }
     if key.is_empty() {
         app.failed(peer.ip());
         return failure(Code::InvalidKey);
@@ -168,7 +171,7 @@ async fn login(
         Err(code) => return failure(code),
     };
     if let Some(zone) = asked.time_zone.as_deref().and_then(crate::continuity::parse_zone) {
-        let _ = crate::continuity::save_time_zone(&app.db(), session.world_id, zone);
+        app.kept("time_zone", crate::continuity::save_time_zone(&app.db(), session.world_id, zone));
         app.emit_calendar(session.world_id);
     }
     let answer = LoginAnswer {
