@@ -136,7 +136,7 @@ pub fn clock(app: Arc<App>) {
         let every = Duration::from_millis(app.rules.life_tick_ms);
         loop {
             tokio::time::sleep(every).await;
-            app.life_tick_all();
+            app.steady(crate::rules::TASK_LIFE, || app.life_tick_all());
         }
     });
 }
@@ -436,7 +436,8 @@ impl App {
         let now = now_ms();
         let stale = self.body.guard().get(&world).is_none_or(|st| st.tv_news_stale(now));
         if stale {
-            if let Ok(news) = crate::tv::headlines(&self.db(), world, now) {
+            let news = crate::tv::headlines(&self.db(), world, now);
+            if let Ok(news) = news {
                 if let Some(st) = self.body.guard().get_mut(&world) {
                     st.set_tv_news(news, now);
                 }

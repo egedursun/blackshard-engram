@@ -1430,3 +1430,39 @@ async fn a_held_life_clock_keeps_the_needs_still_however_long_the_test_runs_and_
     tokio::time::sleep(Duration::from_millis(300)).await;
     assert!((before[1] - values(&sc)[1] - fall).abs() < 1e-9, "only the advanced time moves the needs");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn asked_in_a_chat_the_pastimes_that_take_a_choice_start_with_that_choice() {
+    let mut sc = scene(lively(10, 10)).await;
+    quiet(&sc).await;
+    let asked = [
+        ("televizyon izle", json!({ "type": "tv", "channel": "belgesel" }), "tv", Some("belgesel")),
+        ("biraz kestir", json!({ "type": "nap", "minutes": 10 }), "nap", None),
+        ("müzik dinle", json!({ "type": "music" }), "music", None),
+        ("kitap oku", json!({ "type": "read", "book": { "title": "Suç ve Ceza" } }), "read", None),
+    ];
+    for (text, activity, kind, variant) in asked {
+        sc.fake.turn(Turn {
+            answer: "Tamam".into(),
+            tools: vec![life("live", json!({ "activities": [activity] }))],
+            ..Turn::default()
+        });
+        answered(&mut sc.s, text).await;
+        let live = sc.fake.world_results().into_iter().rfind(|r| r.0 == "live").unwrap();
+        assert!(live.2["activities"][0]["affects"] == "none", "{text}: {}", live.2);
+        sc.s.until(kind, state(kind, "running")).await;
+        let db = sc.w.app.db();
+        let (source, chosen): (String, Option<String>) = db
+            .query_row(
+                "SELECT source, variant FROM life_activities WHERE world_id = ?1 AND type = ?2 ORDER BY id DESC LIMIT 1",
+                rusqlite::params![sc.world, kind],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(source, "chat", "{text}");
+        if let Some(channel) = variant {
+            let program = chosen.unwrap_or_else(|| panic!("{text}: no program"));
+            assert_eq!(crate::tv::channel_of(&program).map(|c| c.id.as_str()), Some(channel), "{text}: {program}");
+        }
+    }
+}
