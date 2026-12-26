@@ -9,6 +9,34 @@ pub struct Aim {
     pub spin: f64,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct More {
+    #[serde(default)]
+    pub top: f64,
+    #[serde(default)]
+    pub cue: Option<(f64, f64)>,
+    #[serde(default)]
+    pub pocket: Option<u8>,
+    #[serde(default)]
+    pub stroke: Option<Stroke>,
+    #[serde(default)]
+    pub left: Option<bool>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Stroke {
+    #[serde(default)]
+    pub steer: f64,
+    #[serde(default)]
+    pub jerk: f64,
+    #[serde(default)]
+    pub over: f64,
+    #[serde(default)]
+    pub timing: f64,
+    #[serde(default)]
+    pub keys: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Landed {
     Dart(super::darts::Hit),
@@ -31,12 +59,6 @@ pub fn pull_of(kind: super::GameKind) -> Pull {
             ideal: ARCHERY_IDEAL_POWER,
             drop: ARCHERY_DROP_CM,
             wobble: ARCHERY_WOBBLE,
-        },
-        super::GameKind::Bowling => Pull {
-            sigma: BOWL_SIGMA_M,
-            ideal: BOWL_IDEAL_POWER,
-            drop: 0.0,
-            wobble: BOWL_WOBBLE,
         },
         _ => Pull {
             sigma: 0.0,
@@ -64,11 +86,8 @@ pub fn clean(kind: super::GameKind, aim: Aim, target: Option<&str>) -> Option<Ai
             (x.abs() <= DART_AIM_MM && y.abs() <= DART_AIM_MM).then_some(())?;
         }
         super::GameKind::Archery => (x.abs() <= ARCHERY_AIM_CM && y.abs() <= ARCHERY_AIM_CM).then_some(())?,
-        super::GameKind::Bowling => (x.abs() <= BOWL_WIDTH_M / 2.0 && y.abs() <= BOWL_WIDTH_M / 2.0 + BOWL_BALL_M).then_some(())?,
-        super::GameKind::Pool => {
-            x = x.rem_euclid(360.0);
-            (power > 0.0).then_some(())?;
-        }
+        super::GameKind::Bowling => return super::bowling::clean(Aim { x, y, power, spin }),
+        super::GameKind::Pool => return super::pool::clean(Aim { x, y, power, spin }),
         _ => return None,
     }
     Some(Aim { x, y, power, spin })

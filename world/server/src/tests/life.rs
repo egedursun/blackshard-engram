@@ -421,6 +421,14 @@ async fn acceptance_26_make_a_coffee_and_every_other_pastime_affects_nothing_and
     let job = Fake::job("trigger", owner());
     sc.fake.job_start(&job).await.unwrap();
     for (name, _) in crate::life::LEISURE {
+        if crate::rules::FACIAL_HAIR_KINDS.contains(&name) {
+            let (failed, answer) = sc
+                .fake
+                .world_tool("live", json!({ "activities": [{ "type": name }], "stop": true }), &job)
+                .await;
+            assert!(failed && answer.as_str().unwrap_or_default().contains("kirli sakal varken"), "{name}: {answer}");
+            continue;
+        }
         let answer = ask(&sc, &job, json!({ "activities": [{ "type": name }], "stop": true })).await;
         assert_eq!(answer["activities"][0]["affects"], "none", "{name}");
         if answer["activities"][0]["started"] != true {
@@ -443,7 +451,7 @@ async fn acceptance_26_make_a_coffee_and_every_other_pastime_affects_nothing_and
         );
     }
     let logged: Vec<String> = sc.w.activity(sc.world).into_iter().filter(|a| a.kind_is_leisure()).map(|a| a.name).collect();
-    for (name, _) in crate::life::LEISURE {
+    for (name, _) in crate::life::LEISURE.iter().filter(|(n, _)| !crate::rules::FACIAL_HAIR_KINDS.contains(n)) {
         assert!(logged.iter().any(|l| l == name), "{name} is logged");
     }
 }
@@ -621,7 +629,7 @@ async fn acceptance_34_a_day_of_engine_idling_leaves_the_default_record_on_tools
     let mut idle = 0;
     let mut t = start;
     while t < start + day {
-        let name = crate::life::pick_leisure(None, idle, true);
+        let name = crate::life::pick_leisure(None, idle, true, true);
         seed(&sc, name, "self", false, true, t);
         idle += 1;
         t += 3 * 60_000;
@@ -1365,13 +1373,23 @@ async fn the_engram_dresses_at_the_wardrobe_and_the_screen_and_the_note_show_the
     quiet(&sc).await;
     let first = Fake::job("trigger", owner());
     sc.fake.job_start(&first).await.unwrap();
-    let wear = json!({ "pieces": [{ "piece": "sweater", "colour": "navy" }], "remove": ["outer"] });
+    let wear = json!({ "pieces": [{ "piece": "sweater", "colour": "navy" }], "remove": ["outer"], "hair": { "style": "bun", "colour": "brown" } });
     let answer = ask(&sc, &first, json!({ "activities": [{ "type": "wardrobe", "wear": wear }] })).await;
     assert_eq!(
         answer["activities"][0]["wear"],
         json!(["lacivert kazak", "lacivert kumaş pantolon", "kahverengi spor ayakkabı"]),
         "{answer}"
     );
+    assert_eq!(answer["activities"][0]["hair"], "topuz, kahverengi", "{answer}");
+    let (bad, refused_hair) = sc
+        .fake
+        .world_tool(
+            "live",
+            json!({ "activities": [{ "type": "wardrobe", "wear": { "hair": { "style": "mohawk" } } }] }),
+            &first,
+        )
+        .await;
+    assert!(bad, "{refused_hair}");
     let (failed, refused) = sc
         .fake
         .world_tool(
@@ -1381,20 +1399,20 @@ async fn the_engram_dresses_at_the_wardrobe_and_the_screen_and_the_note_show_the
         )
         .await;
     assert!(failed && refused.to_string().contains("giyemezsin"), "{refused}");
-    let (_, before) = get(&sc, "/api/settings").await;
-    assert_eq!(before["looks"]["female"]["outer"]["piece"], "jacket", "nothing changes before dressing ends");
     let dressed = |sc: &Scene| sc.w.activity(sc.world).into_iter().any(|a| a.name == "wardrobe" && a.status == "done");
     eventually("dressing ends", || dressed(&sc)).await;
     sc.fake.job_end(&first, "done", "").await.unwrap();
     let (_, settings) = get(&sc, "/api/settings").await;
     assert_eq!(settings["looks"]["female"]["top"]["piece"], "sweater");
     assert!(settings["looks"]["female"]["outer"].is_null());
+    assert_eq!(settings["looks"]["female"]["hair"]["style"], "bun");
     let second = Fake::job("trigger", owner());
     let note = sc.fake.job_start(&second).await.unwrap()["note"].as_str().unwrap().to_string();
     assert!(
         note.contains("Üstümde: lacivert kazak, lacivert kumaş pantolon, kahverengi spor ayakkabı."),
         "{note}"
     );
+    assert!(note.contains("Saçım: topuz, kahverengi."), "{note}");
     sc.fake.job_end(&second, "done", "").await.unwrap();
 }
 

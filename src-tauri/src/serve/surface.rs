@@ -119,6 +119,16 @@ impl Access {
         found
     }
 
+    pub fn owns_task(&self, conn: &rusqlite::Connection, task: &crate::agent::tasks::Task) -> bool {
+        let made = self.key.as_deref().is_some_and(|key| crate::agent::tasks::key_of(conn, &task.id).ok().flatten().as_deref() == Some(key));
+        made || task.session_id.as_deref().is_some_and(|s| self.owns_work(conn, s))
+    }
+
+    pub fn owns_artifact(&self, conn: &rusqlite::Connection, artifact: &crate::agent::artifacts::Artifact) -> bool {
+        let made = self.key.as_deref().is_some_and(|key| crate::agent::artifacts::key_of(conn, &artifact.id).ok().flatten().as_deref() == Some(key));
+        made || artifact.session_id.as_deref().is_some_and(|s| self.owns_work(conn, s))
+    }
+
     pub fn owns_engram_chat(&self, conn: &rusqlite::Connection, session: &str) -> bool {
         self.key.is_some() && !self.viewer.as_specter() && self.owned_by_key(conn, session) && engram_chat(conn, session)
     }
@@ -591,7 +601,19 @@ pub fn collection<R: Runtime>(app: &AppHandle<R>, access: &Access, kind: &str, a
         "chats" => chats(access, &json!({ "tab": args.get("tab").cloned().unwrap_or(json!("all")), "offset": offset, "limit": limit, "query": args.get("query") }))?,
         "tasks" => {
             let conn = conn()?;
-            paged(crate::agent::tasks::list(&conn, Some(viewer), &crate::agent::tasks::Filter::default())?.iter().map(|t| owned(json!(t), t.session_id.as_deref().is_some_and(|s| access.owns_work(&conn, s)))).collect())
+            let made = match access.key.as_deref() {
+                Some(key) => crate::agent::tasks::made_by(&conn, key)?,
+                None => Default::default(),
+            };
+            paged(
+                crate::agent::tasks::list(&conn, None, &crate::agent::tasks::Filter::default())?
+                    .iter()
+                    .filter_map(|t| {
+                        let own = made.contains(&t.id) || t.session_id.as_deref().is_some_and(|s| access.owns_work(&conn, s));
+                        (own || crate::agent::tasks::visible_to(viewer, t)).then(|| owned(json!(t), own))
+                    })
+                    .collect(),
+            )
         }
         "triggers" => paged(crate::agent::triggers::list(&*conn()?, Some(viewer))?.iter().map(|t| { let mut v = json!(t); v.as_object_mut().map(|o| o.remove("token")); v }).collect()),
         "artifacts" => {
@@ -601,7 +623,11 @@ pub fn collection<R: Runtime>(app: &AppHandle<R>, access: &Access, kind: &str, a
                 let conn = conn()?;
                 let (items, total) = crate::agent::artifacts::list(&conn, Some(viewer), &crate::agent::artifacts::Filter { query: None, from: None, to: None, limit: Some(limit), offset })?;
                 let shown = offset.saturating_add(items.len());
-                let items: Vec<Value> = items.iter().map(|a| owned(json!(a), a.session_id.as_deref().is_some_and(|s| access.owns_work(&conn, s)))).collect();
+                let made = match access.key.as_deref() {
+                    Some(key) => crate::agent::artifacts::made_by(&conn, key)?,
+                    None => Default::default(),
+                };
+                let items: Vec<Value> = items.iter().map(|a| owned(json!(a), made.contains(&a.id) || a.session_id.as_deref().is_some_and(|s| access.owns_work(&conn, s)))).collect();
                 json!({ "kind": kind, "items": items, "total": total, "next_offset": (shown < total).then_some(shown) })
             }
         }

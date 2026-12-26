@@ -7,14 +7,12 @@ import { BODIES, BUILDS, type BodyType, type Build, type Look } from "../../src/
 import { corners, partsOf } from "../obb";
 import { shrink } from "../models";
 import { BODY_SHRINK, bodiesFor, itemsFor } from "./harness";
-import { depth, freePlaces, loopPlaces } from "./clip";
+import { depth, freePlaces, loopPlaces, type Places } from "./clip";
 import { pending } from "./pending";
 
 export const CLOSED = { top: 0.02, step: 0.01, lift: 0.005, hole: 0.0005, hem: 0.02 };
 
 export type Dressed = { name: string; look: (body: BodyType, build: Build) => Look };
-
-type Place = ReturnType<typeof loopPlaces>[number];
 
 const pick = process.env.MOVES ? new Set(process.env.MOVES.split(",")) : null;
 
@@ -122,13 +120,13 @@ function rigOf(key: string, look: Look): Rig {
   return r;
 }
 
-function check(body: BodyType, dressed: Dressed[], places: Place[], where: string): string[] {
+function check(body: BodyType, dressed: Dressed[], places: Places, where: string): string[] {
   const out: string[] = [];
   const told = new Set<string>();
   for (const build of BUILDS)
     for (const v of dressed) {
       const rig = rigOf(`${body}:${build}:${v.name}`, v.look(body, build));
-      for (const at of places) {
+      for (const at of places(build)) {
         rig.root.position.set(at.x, at.rootY, at.y);
         rig.root.rotation.y = at.heading;
         applyPose(rig, at.pose);
@@ -147,16 +145,16 @@ function check(body: BodyType, dressed: Dressed[], places: Place[], where: strin
 export function closedSuite(group: string, dressed: Dressed[]): void {
   const moves = KITS.flatMap((k) => k.moves).filter((m) => m.group !== "robot" && (!pick || pick.has(m.id)));
   describe(`${group}: the skirt stays one closed garment, front and back, in every loop`, () => {
-    for (const f of freePlaces())
-      it(`${f.name} keeps every ${group} closed on all six bodies`, () => {
+    for (const name of ["walk", "idle"])
+      it(`${name} keeps every ${group} closed on all six bodies`, () => {
         const out: string[] = [];
-        for (const body of BODIES) out.push(...check(body, dressed, f.places, f.name));
+        for (const body of BODIES) out.push(...check(body, dressed, freePlaces(body).find((f) => f.name === name)!.places, name));
         expect(out.slice(0, 12)).toEqual([]);
       });
     for (const m of moves)
       it.skipIf(pending(m.id, "clear"))(`${m.id} keeps every ${group} closed on all six bodies at every copy`, () => {
         const out: string[] = [];
-        for (const body of bodiesFor(m)) for (const item of itemsFor(m)) out.push(...check(body, dressed, loopPlaces(m, item, body), item ?? "in place"));
+        for (const body of bodiesFor(m)) for (const item of itemsFor(m)) out.push(...check(body, dressed, (build) => loopPlaces(m, item, body, build), item ?? "in place"));
         expect(out.slice(0, 12)).toEqual([]);
       });
   });

@@ -10,7 +10,7 @@ use axum::http::header::{
 use axum::http::{HeaderMap, StatusCode};
 use axum::middleware::{from_fn_with_state, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, patch, post};
+use axum::routing::{get, patch, post, put};
 use axum::{Json, Router};
 use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
 use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
@@ -47,7 +47,8 @@ fn status_of(code: Code) -> StatusCode {
         Code::RateLimited | Code::KeyRateLimited => StatusCode::TOO_MANY_REQUESTS,
         Code::UnknownConnection | Code::UnknownTool | Code::ActivityNotFound => StatusCode::NOT_FOUND,
         Code::ActivityBadInput | Code::ChatHistoryBadInput | Code::WakeSettingsBadInput => StatusCode::BAD_REQUEST,
-        Code::Unreachable | Code::SpeechModelMissing | Code::TranscribeUnsupported => StatusCode::SERVICE_UNAVAILABLE,
+        Code::Unreachable | Code::BlackshardLocked | Code::ApiOff | Code::SpeechModelMissing | Code::TranscribeUnsupported => StatusCode::SERVICE_UNAVAILABLE,
+        Code::NotBlackshard => StatusCode::BAD_GATEWAY,
         Code::AudioTooLong => StatusCode::PAYLOAD_TOO_LARGE,
         Code::TranscribeFailed | Code::SpeechFailed => StatusCode::BAD_GATEWAY,
         Code::VoiceModelMissing | Code::SpeechUnsupported => StatusCode::SERVICE_UNAVAILABLE,
@@ -59,9 +60,11 @@ fn status_of(code: Code) -> StatusCode {
         }
         Code::CollectiveOwnerOnly => StatusCode::FORBIDDEN,
         Code::EngramChatGone => StatusCode::NOT_FOUND,
+        Code::EngramSpeaker => StatusCode::CONFLICT,
         Code::NotThisWorlds => StatusCode::NOT_FOUND,
+        Code::WorldClosedNoKey => StatusCode::CONFLICT,
         Code::GameNone | Code::GameOfferGone => StatusCode::NOT_FOUND,
-        Code::GameGoing | Code::GameNotYourTurn | Code::GamePaused | Code::GameNeedPause => StatusCode::CONFLICT,
+        Code::GameGoing | Code::GameNotYourTurn | Code::GamePaused | Code::GameNeedPause | Code::GameDraw => StatusCode::CONFLICT,
         Code::GameIllegal => StatusCode::BAD_REQUEST,
         _ => StatusCode::INTERNAL_SERVER_ERROR,
     }
@@ -167,6 +170,9 @@ async fn login(
         }
         Check::Expired => return failure(Code::KeyExpired),
         Check::Limited(_) => return failure(Code::KeyRateLimited),
+        Check::SignedOut => return failure(Code::BlackshardLocked),
+        Check::ApiOff => return failure(Code::ApiOff),
+        Check::Foreign => return failure(Code::NotBlackshard),
         Check::Unreachable => return failure(Code::Unreachable),
     }
     let session = match app.sign_in(link.id, key) {
@@ -322,7 +328,6 @@ async fn settings(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
             shown_body: continuity.body.unwrap_or_else(|| gender.physique()),
             time_zone,
             database_bytes: Some(database_bytes),
-            speaker: store::speaker(&app.db(), session.world_id).ok().flatten(),
             key_person: Some(world.person_id.is_some()),
             looks: Some(looks),
         })
@@ -379,11 +384,6 @@ async fn change_settings(
             return failure(Code::Storage);
         }
         app.emit_calendar(session.world_id);
-    }
-    if let Some(raw) = patch.speaker.as_deref() {
-        if store::set_speaker(&app.db(), session.world_id, store::speaker_of(raw).as_deref()).is_err() {
-            return failure(Code::Storage);
-        }
     }
     if let Some(on) = patch.show_app_chats {
         if let Err(code) = app.show_app_chats(session.world_id, on) {
@@ -534,6 +534,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/ws", get(screen))
         .route("/api/conversations", get(conversations::list).post(conversations::create))
         .route("/api/conversations/{id}", patch(conversations::rename).delete(conversations::remove))
+        .route("/api/conversations/{id}/speaker", put(conversations::speaker))
         .route("/api/conversations/{id}/messages", get(conversations::page))
         .route("/api/conversations/{id}/working", get(crate::collective::working))
         .route("/api/messages/{id}/retry", post(conversations::retry))

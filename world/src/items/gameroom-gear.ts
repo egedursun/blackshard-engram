@@ -5,6 +5,8 @@ import { FLUSH, G, mat, put, shared } from "./kit";
 import type { Extra, ModelSpec, Placement, Size } from "./spec";
 import { forwardOf, rightOf } from "../layout";
 import { OPEN_FRONT, hinged } from "./access-rules";
+import * as Facet from "./facet";
+import { rod } from "./facets";
 
 export const GEAR_TONES = TONES.gear;
 
@@ -82,7 +84,7 @@ const glow = (c: string, g = GLOW) => mat(c, { rough: 0.4, glow: g > 0 ? GLOW : 
 function sector(r0: number, r1: number, a: number, span: number): THREE.BufferGeometry {
   const key = `gear.sector:${r0.toFixed(3)}:${r1.toFixed(3)}:${a.toFixed(4)}:${span.toFixed(4)}`;
   return shared(key, () => {
-    const g = r0 > 0 ? new THREE.RingGeometry(r0, r1, 6, 1, a, span) : new THREE.CircleGeometry(r1, 6, a, span);
+    const g = r0 > 0 ? Facet.ring(r0, r1, 6, 1, a, span) : Facet.disc(r1, 6, a, span);
     return g;
   });
 }
@@ -414,6 +416,7 @@ function arcade(s: Size): THREE.Group {
 
 export const PINBALL_FIELD = {
   ball: 0.014,
+  ramp: { r: 0.14, bar: 0.024, steps: 4, lift: 0.06, z: -0.05 },
   inset: 0.04,
   lane: 0.08,
   laneTop: 0.45,
@@ -498,7 +501,13 @@ function pinball(s: Size): THREE.Group {
     body.add(pivot);
   }
   put(body, G.bev(L.laneX + L.hx, 0.022, F.apron, 0.006), mat(T.ink, { rough: 0.4 }), [(L.laneX - L.hx) / 2, fieldY + 0.011, L.hz - F.apron / 2], { name: "pin.apron" });
-  put(body, G.torus(0.14, 0.012, 24, Math.PI), chrome(), [0, fieldY + 0.06, -0.05], { name: "pin.ramp", rot: [Math.PI / 2, 0, 0] });
+  const R = F.ramp;
+  const rampAt = (k: number): [number, number, number] => {
+    const a = (k / R.steps) * Math.PI;
+    return [Math.cos(a) * R.r, fieldY + R.lift, R.z + Math.sin(a) * R.r];
+  };
+  const steel = chrome();
+  for (let k = 0; k < R.steps; k++) rod(body, rampAt(k), rampAt(k + 1), R.bar, steel, "pin.ramp");
   put(body, G.sphere(F.ball, 12, 10), chrome(), [L.rest[0], fieldY + F.ball, L.rest[1]], { name: "pin.ball" });
   put(body, G.bev(s.w - 0.06, 0.03, 0.06, 0.008), chrome(), [0, p.body + 0.015, s.d / 2 - 0.05], { name: "pin.lockdown" });
   const shooter = new THREE.Group();

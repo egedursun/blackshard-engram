@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Cable, KeyRound, Loader2, LogIn, Pencil, RefreshCw, Settings2 } from "lucide-react";
+import { AppWindow, Cable, KeyRound, Loader2, LogIn, Pencil, RefreshCw, Settings2 } from "lucide-react";
 
 import type { Code } from "../protocol";
 import { Alert } from "../ui/alert";
@@ -12,7 +12,9 @@ import { WorldMark } from "../ui/icons";
 import type { EngramView } from "../protocol";
 import { EngramAvatar } from "../ui/engram-avatar";
 import { cn } from "../ui/utils";
-import { KEEP_KEY_CODES, lastConnection } from "./desktop";
+import { canBringForward } from "./blackshard";
+import { KEEP_KEY_CODES, desktopBridge, lastConnection } from "./desktop";
+import { LOCKED_CODE } from "./rules";
 import { useController, usePanel, useTr } from "./hooks";
 import { aboutEngram } from "./engram";
 import { say, t, type Key, type Lang } from "./strings";
@@ -33,6 +35,7 @@ const FIX: Partial<Record<Code, Key>> = {
   key_expired: "fixKeyExpired",
   key_other_profile: "fixKeyOtherProfile",
   key_rate_limited: "fixKeyRateLimited",
+  blackshard_locked: "fixBlackshardLocked",
   unreachable: "fixUnreachable",
   rate_limited: "fixRateLimited",
   unknown_connection: "fixUnknownConnection",
@@ -132,9 +135,22 @@ export function Login() {
     };
   }, [c, kept, chosen]);
   const movable = local && error?.code === "key_other_profile" && chosen !== "";
+  const locked = error?.code === LOCKED_CODE;
+  const win = c.doc.defaultView;
+  const front = locked && chosen !== "" && canBringForward(win);
+  const [missed, setMissed] = useState(false);
+  const bring = () => {
+    const invoke = desktopBridge(win);
+    if (!invoke) return;
+    void invoke<boolean>("screen_blackshard_front", { connection: Number(chosen) }).then(
+      (done) => setMissed(!done),
+      () => setMissed(true),
+    );
+  };
   const split = error ? splitReason(say(lang, error)) : null;
   const headline = error ? HEADLINE[error.code] : undefined;
-  const reason = split && headline ? { head: tr(headline), rest: split.rest } : split;
+  const named = locked && engram ? tr("headBlackshardLocked").replace("{name}", engram.name) : null;
+  const reason = split && named ? { head: named, rest: split.rest } : split && headline ? { head: tr(headline), rest: split.rest } : split;
   const howTo = [reason?.rest, fix ? tr(fix) : null].filter((x): x is string => Boolean(x));
   return (
     <div className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto px-6 scrollbar-thin", error ? "pt-6 pb-6" : "pt-10 pb-8")}>
@@ -155,10 +171,28 @@ export function Login() {
         )}
         <div className={cn("rounded-2xl bg-card/50 p-5 shadow-[0_24px_60px_-40px_var(--brand-violet)] ring-1 ring-inset ring-border/70", error ? "mt-5 space-y-3" : "mt-7 space-y-4")}>
           {error && (
-            <Alert tone="destructive" id="login-error" className="px-3.5 py-2.5">
+            <Alert tone={locked ? "warning" : "destructive"} id="login-error" data-login-reason={error.code} className="px-3.5 py-2.5">
               <span data-login-error className="block font-medium">
                 {reason?.head}
               </span>
+              {locked && (
+                <span data-login-waiting className="mt-1.5 flex items-center gap-1.5 text-[12px] leading-5 text-muted-foreground" role="status">
+                  <Loader2 aria-hidden="true" className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none" />
+                  {tr("lockedWaiting")}
+                </span>
+              )}
+              {front && (
+                <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                  <Button type="button" data-action="blackshard-front" variant="secondary" size="sm" className="h-8 gap-1.5 text-[12px]" onClick={bring}>
+                    <AppWindow className="size-3.5" /> {tr("bsFront")}
+                  </Button>
+                  {missed && (
+                    <span data-blackshard-missed className="text-[12px] text-muted-foreground">
+                      {tr("bsFrontFailed")}
+                    </span>
+                  )}
+                </span>
+              )}
               {(saved || movable) && (
                 <span className="mt-2 flex flex-wrap gap-2">
                   {saved && (
@@ -216,7 +250,7 @@ export function Login() {
             <label htmlFor="login-key" className="block text-[12.5px] font-medium text-foreground/90">
               {tr("key")}
             </label>
-            <PasswordInput id="login-key" value={key} onChange={(e) => setKey(e.target.value)} required autoFocus autoComplete="off" spellCheck={false} placeholder="bsk_…" className="font-mono" invalid={error !== null} aria-describedby={error ? "login-error" : undefined} />
+            <PasswordInput id="login-key" value={key} onChange={(e) => setKey(e.target.value)} required autoFocus autoComplete="off" spellCheck={false} placeholder="bsk_…" className="font-mono" invalid={error !== null && !locked} aria-describedby={error ? "login-error" : undefined} />
             <Disclosure label={tr("keyHelp")} tone="muted">
               <p className="rounded-lg bg-background/50 px-3 py-2 text-[12px] leading-5 text-muted-foreground ring-1 ring-inset ring-border/60">{tr("keyHelpBody")}</p>
             </Disclosure>

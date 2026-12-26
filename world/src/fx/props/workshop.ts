@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { C, FLUSH, G, M, mat, put } from "../../items/kit";
 import type { PropBuild } from "./core";
+import { addProps } from "./index";
 
 export const SHEET = { w: 0.205, h: 0.27, card: [0.12, 0.08] as [number, number], photo: [0.09, 0.11] as [number, number] };
 
@@ -68,3 +69,5 @@ export const PROPS: Record<string, PropBuild> = {
     return o;
   },
 };
+
+addProps(PROPS);

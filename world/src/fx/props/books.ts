@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { BOOK_LOOKS, DEFAULT_BOOK, pageOf, type BookLook, type Pattern } from "../../items/books";
 import { C, G, mat, put } from "../../items/kit";
 import type { PropBuild } from "./core";
+import { addProps } from "./index";
 
 export const COVER = { lift: 0.0012, layer: 0.0007, deep: 0.002, board: 0.006, spine: 0.02 };
 
@@ -178,3 +179,5 @@ export const PROPS: Record<string, PropBuild> = Object.fromEntries([
     [`book_page.${genre}`, () => loosePage(look, `book_page.${genre}`)],
   ]),
 ]);
+
+addProps(PROPS);

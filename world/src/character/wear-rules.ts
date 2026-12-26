@@ -1,5 +1,7 @@
 export const LEGACY_WEAR = { top: ["tshirt"], outer: ["jacket"], bottom: ["trousers"], shoes: ["trainers"], socks: ["no_socks"] };
 
+export const BARE_FEET = "barefoot";
+
 export type Sleeve = "none" | "short" | "long";
 
 export type Collar = "crew" | "rib" | "shirt" | "hood" | "scoop";

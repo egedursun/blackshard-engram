@@ -84,9 +84,9 @@ export function MemoryIndexCard({ status, onRetry, retryError, loadError, onRelo
         {status?.phase === "failed" && (
           <div className="space-y-3">
             {view.detail && (
-              <p className="line-clamp-4 rounded-lg bg-destructive/[0.06] px-3 py-2 text-[12px] leading-5 whitespace-pre-line text-destructive ring-1 ring-inset ring-destructive/25">
-                {view.detail}
-              </p>
+              <div className="rounded-lg bg-destructive/[0.06] px-3 py-2 ring-1 ring-inset ring-destructive/25">
+                <p className="line-clamp-4 text-[12px] leading-5 whitespace-pre-line text-destructive">{view.detail}</p>
+              </div>
             )}
             <Button variant="outline" size="sm" onClick={onRetry}>
               <RotateCcw /> {t.common.retry}

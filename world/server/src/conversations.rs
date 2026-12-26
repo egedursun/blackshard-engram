@@ -13,7 +13,9 @@ use serde_json::json;
 use crate::app::{App, Session};
 use crate::http::{failure, signed_in};
 use crate::messages;
-use crate::protocol::{ConversationPage, ConversationPatch, ConversationQuery, FileKind, MessagePage, MessageStatus, NewConversation, ServerEvent};
+use crate::protocol::{
+    ConversationPage, ConversationPatch, ConversationQuery, FileKind, MessagePage, MessageStatus, NewConversation, ServerEvent, SpeakerPatch, SpeakerSource,
+};
 use crate::ranged;
 use crate::rules::FILES_DIR;
 use crate::store;
@@ -139,6 +141,36 @@ pub async fn rename(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): P
     match view {
         Some((_, view)) => {
             app.emit(session.world_id, ServerEvent::Conversation(view.clone()));
+            Json(view).into_response()
+        }
+        None => failure(Code::Storage),
+    }
+}
+
+pub async fn speaker(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>, body: Result<Json<SpeakerPatch>, JsonRejection>) -> Response {
+    let session = match session_of(&app, &headers) {
+        Ok(s) => s,
+        Err(refused) => return refused,
+    };
+    let view = match owned(&app, &session, id) {
+        Ok(view) => view,
+        Err(refused) => return refused,
+    };
+    let Ok(Json(patch)) = body else { return failure(Code::BadRequest) };
+    if view.engram {
+        return failure(Code::EngramSpeaker);
+    }
+    let view = {
+        let db = app.db();
+        store::set_conversation_speaker(&db, id, patch.speaker.as_deref(), SpeakerSource::Person)
+            .ok()
+            .and_then(|change| store::conversation(&db, id).ok().flatten().map(|(_, view)| (change, view)))
+    };
+    match view {
+        Some((change, view)) => {
+            if change == store::SpeakerChange::Changed {
+                app.emit(session.world_id, ServerEvent::Conversation(view.clone()));
+            }
             Json(view).into_response()
         }
         None => failure(Code::Storage),
