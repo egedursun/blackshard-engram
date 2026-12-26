@@ -1562,7 +1562,7 @@
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:998",
+     "at": "desktop/src/shell.rs:1012",
      "has": "pub fn on_event"
     },
     {
@@ -1584,11 +1584,11 @@
    "text": "Quitting the app stops the server.",
    "impl": [
     {
-     "at": "desktop/src/shell.rs:998",
+     "at": "desktop/src/shell.rs:1012",
      "has": "pub fn on_event"
     },
     {
-     "at": "desktop/src/shell.rs:1042",
+     "at": "desktop/src/shell.rs:1056",
      "has": "pub fn stop"
     }
    ],
@@ -3101,7 +3101,7 @@
      "has": "<div role=\"alert\" aria-labelledby=\"approval-heading\" data-approval"
     },
     {
-     "at": "src/panel/strings.ts:704",
+     "at": "src/panel/strings.ts:721",
      "has": "approvalWaitOne:"
     }
    ],
@@ -12135,7 +12135,7 @@
      "has": "let host"
     },
     {
-     "at": "server/src/rules.rs:227",
+     "at": "server/src/rules.rs:231",
      "has": "listen_host:"
     }
    ],
@@ -15116,11 +15116,11 @@
    "text": "When the agent writes by itself and the screen is hidden, an OS notification shows.",
    "impl": [
     {
-     "at": "src/panel/store.ts:236",
+     "at": "src/panel/store.ts:243",
      "has": "else if (m.role === \"agent\" && (self || m.origin === \"wake\" || m.origin === \"reach_out\"))"
     },
     {
-     "at": "src/panel/controller.ts:576",
+     "at": "src/panel/controller.ts:667",
      "has": "if (fx.notify) this.announce(fx.notify);"
     },
     {
@@ -15175,11 +15175,11 @@
    "text": "When an approval is waiting and the screen is hidden, an OS notification shows.",
    "impl": [
     {
-     "at": "src/panel/store.ts:166",
+     "at": "src/panel/store.ts:173",
      "has": "if (hidden) fx.notify = { kind:"
     },
     {
-     "at": "src/panel/controller.ts:615",
+     "at": "src/panel/controller.ts:706",
      "has": "if (n.kind === \"approval\") notify("
     },
     {
@@ -15328,7 +15328,7 @@
      "has": "let host"
     },
     {
-     "at": "server/src/rules.rs:227",
+     "at": "server/src/rules.rs:231",
      "has": "listen_host:"
     }
    ],
@@ -16543,7 +16543,7 @@
    "text": "The key's 'keep chats' setting stays off, otherwise world chats are stored twice in BlackShard.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:405",
+     "at": "src/panel/strings.ts:425",
      "has": "stepPersonMore:"
     }
    ],
@@ -16601,7 +16601,7 @@
      "has": "HookState::Linked if link.their_protocol.is_none() => CheckState::Waiting"
     },
     {
-     "at": "server/src/app.rs:1190",
+     "at": "server/src/app.rs:1260",
      "has": "link.their_protocol = theirs;"
     }
    ],
@@ -18335,7 +18335,7 @@
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:998",
+     "at": "desktop/src/shell.rs:1012",
      "has": "pub fn on_event"
     }
    ],
