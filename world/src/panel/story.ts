@@ -117,7 +117,7 @@ const TOOL_LINES: Record<string, Line> = {
   trigger_delete: { tr: ["Bir tetikleyiciyi sildi", "Bir tetikleyiciyi sildi"], en: ["Removed a trigger", "Removed a trigger"] },
   agent_wait: { tr: ["Robotların raporunu bekledi", "Robotların raporunu bekledi"], en: ["Waited for the robots' report", "Waited for the robots' report"] },
   agent_stop: { tr: ["Bir robotu durdurdu", "Bir robotu durdurdu"], en: ["Stopped a robot", "Stopped a robot"] },
-  parent_message: { tr: ["Ajana ara mesaj gönderdi", "Ajana ara mesaj gönderdi"], en: ["Sent the agent a note", "Sent the agent a note"] },
+  parent_message: { tr: ["Engrama ara mesaj gönderdi", "Engrama ara mesaj gönderdi"], en: ["Sent the engram a note", "Sent the engram a note"] },
   agent_message: { tr: ["Bir robota mesaj gönderdi", "Bir robota mesaj gönderdi"], en: ["Sent a robot a message", "Sent a robot a message"] },
   agent_list: { tr: ["Robotlara baktı", "Robotlara baktı"], en: ["Checked on the robots", "Checked on the robots"] },
   agent_status: { tr: ["Robotların durumuna baktı", "Robotların durumuna baktı"], en: ["Checked the robots' progress", "Checked the robots' progress"] },

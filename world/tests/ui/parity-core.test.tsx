@@ -225,7 +225,7 @@ describe("approvals say exactly what waits", () => {
     expect(r.$("[data-approval-title]")!.textContent).toBe("Deniz bir komut çalıştırmak istiyor");
     r.push(snapshot({ approvals: [{ actor: "agent", job_id: "j", call_id: "c", tool: "shell_run", state: "waiting", item: null, input: '{"command":"ls"}', conversation_id: null, robot: null }] }));
     act(() => r.c.setLang("en"));
-    expect(r.$("[data-approval-title]")!.textContent).toBe("Your agent wants to run a command");
+    expect(r.$("[data-approval-title]")!.textContent).toBe("Your engram wants to run a command");
   });
 
   it("shows the command, its folder, the robot that asked and how many wait", async () => {

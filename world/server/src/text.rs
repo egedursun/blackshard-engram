@@ -224,8 +224,8 @@ fn words(code: Code) -> (&'static str, &'static str) {
             "The key's request limit per minute was reached. It waited and tried once more, without luck. Try again shortly, or raise the key's request limit in BlackShard.",
         ),
         Code::StepLimit => (
-            "Ajan bu işte adım sınırına ulaştı. Sınır BlackShard'ın ayarıdır: varsayılan 24, en fazla 100.",
-            "The agent reached the step limit on this job. The limit is a BlackShard setting: 24 by default, at most 100.",
+            "Engram bu işte adım sınırına ulaştı. Sınır BlackShard'ın ayarıdır: varsayılan 24, en fazla 100.",
+            "The engram reached the step limit on this job. The limit is a BlackShard setting: 24 by default, at most 100.",
         ),
         Code::StreamBroken => ("Cevap yarıda kesildi, gelen kısım yarım olarak saklandı.", "The answer was cut off; what arrived is kept as partial."),
         Code::ChatRefused => ("BlackShard isteği kabul etmedi.", "BlackShard refused the request."),

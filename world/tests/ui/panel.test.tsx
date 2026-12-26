@@ -198,10 +198,10 @@ describe("the chat panel", () => {
     try {
       r.push({ type: "approval", actor: "agent", job_id: "j", call_id: "c", tool: "shell_run", state: "waiting", item: null });
       expect(r.$("[data-approval]")!.textContent).not.toContain("shell_run");
-      expect(r.notified).toEqual([["Ajan", "Onay bekliyor: Komut çalıştırma"]]);
+      expect(r.notified).toEqual([["Engram", "Onay bekliyor: Komut çalıştırma"]]);
       expect(r.$("[data-approval-tool]")!.textContent).toBe("Komut çalıştırma");
       r.push({ type: "message", ...msg({ message_id: 40, conversation_id: 2, text: "Aklıma sen geldin." }) });
-      expect(r.notified.at(-1)).toEqual(["Ajan yazdı", "Aklıma sen geldin."]);
+      expect(r.notified.at(-1)).toEqual(["Engram yazdı", "Aklıma sen geldin."]);
     } finally {
       Object.defineProperty(document, "hidden", { value: false, configurable: true });
     }
