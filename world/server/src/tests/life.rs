@@ -1266,7 +1266,12 @@ async fn each_job_start_note_opens_with_where_the_agent_is_what_it_does_and_what
     let second = Fake::job("trigger", owner());
     let note = sc.fake.job_start(&second).await.unwrap()["note"].as_str().unwrap().to_string();
     let here = note.split("\n\n").nth(1).unwrap_or_default();
-    assert!(here.starts_with("Banyodayım. Yanımda: ışık ve buhar kabini.\nŞu an duş alıyorum.\n"), "{note}");
+    let (first, rest) = here.split_once('\n').unwrap_or_default();
+    assert!(
+        first.starts_with("Şu an duş alıyorum (başladı ") && first.ends_with(").") && !first.contains('·'),
+        "{note}"
+    );
+    assert!(rest.starts_with("Banyodayım. Yanımda: ışık ve buhar kabini.\n"), "{note}");
     sc.fake.job_end(&second, "done", "").await.unwrap();
 }
 

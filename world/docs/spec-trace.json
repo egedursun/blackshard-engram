@@ -8943,7 +8943,7 @@
      "has": "self.job_start(connection_id, &envelope.job, deadline).await?"
     },
     {
-     "at": "server/src/note.rs:89",
+     "at": "server/src/note.rs:94",
      "has": "pub async fn note_for"
     }
    ],
@@ -8960,7 +8960,7 @@
    "text": "Summary and robot (helper) jobs get no note.",
    "impl": [
     {
-     "at": "server/src/note.rs:84",
+     "at": "server/src/note.rs:89",
      "has": "pub fn wants_note"
     },
     {
@@ -9065,7 +9065,7 @@
    "text": "Last, the newest 5 summaries from the person's other conversations (not the current one).",
    "impl": [
     {
-     "at": "server/src/note.rs:54",
+     "at": "server/src/note.rs:59",
      "has": "fn summaries"
     },
     {
@@ -9095,7 +9095,7 @@
    "text": "The note starts with one line saying it is information, not an instruction.",
    "impl": [
     {
-     "at": "server/src/note.rs:123",
+     "at": "server/src/note.rs:128",
      "has": "format!(\"{}\\n\\n{}\","
     },
     {
@@ -15578,7 +15578,7 @@
    "text": "The server answers the note within about 1 second and skips parts that are late.",
    "impl": [
     {
-     "at": "server/src/note.rs:97",
+     "at": "server/src/note.rs:102",
      "has": "pub async fn note_until"
     },
     {
@@ -15586,11 +15586,11 @@
      "has": "note_ms:"
     },
     {
-     "at": "server/src/note.rs:104",
+     "at": "server/src/note.rs:109",
      "has": "tokio::task::spawn_blocking(move || part(&app, &row)"
     },
     {
-     "at": "server/src/note.rs:105",
+     "at": "server/src/note.rs:110",
      "has": "let done = tokio::time::timeout_at(deadline, &mut running)"
     },
     {
@@ -24725,12 +24725,12 @@
    "text": "The job-starting note lists the five newest rooms of the World conversation with their ids and names, for chat, robot_report and wake jobs only, within the one-second note limit.",
    "impl": [
     {
-     "at": "server/src/note.rs:67",
+     "at": "server/src/note.rs:72",
      "has": "fn rooms(app: &App, job: &JobRow)"
     },
     {
      "at": "server/src/note.rs:34",
-     "has": "pub const PARTS: &[Part] = &[here, life, crate::minigames::play::note, summaries, rooms];"
+     "has": "pub const PARTS: &[Part] = &[here, life, crate::minigames::play::note, map, summaries, rooms];"
     }
    ],
    "rust": [
