@@ -2,6 +2,8 @@ import { spawn } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { check } from "./release/version.mjs";
+
 const here = dirname(fileURLToPath(import.meta.url));
 const cli = join(here, "..", "node_modules", "@tauri-apps", "cli", "tauri.js");
 const DEV_SERVER_PORT = "7741";
@@ -17,6 +19,13 @@ if (mode === "dev") {
   args = ["build", "--no-sign", ...(process.platform === "darwin" ? ["--bundles", "app"] : []), ...extra];
 } else if (mode === "release") {
   args = ["build", "--features", "keychain", ...(env.TAURI_SIGNING_PRIVATE_KEY ? ["--config", "tauri.updater.conf.json"] : []), ...extra];
+  const { version, problems } = check();
+  if (problems.length) {
+    console.error(`Engram World ${version}: the versions are out of step with package.json.`);
+    for (const p of problems) console.error(`  ${p}`);
+    console.error("Run `node desktop/release/version.mjs sync` in world/.");
+    process.exit(1);
+  }
 } else {
   console.error("usage: node desktop/run.mjs dev|build|release [tauri options]");
   process.exit(2);

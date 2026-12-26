@@ -6,9 +6,10 @@ use ts_rs::TS;
 use crate::app::App;
 use crate::protocol::Physique;
 use crate::rules::wardrobe::{
-    Legacy, LegacyTone, Modelled, Piece, Slot, Style, Swatch, BALD, BAREFOOT, BEARD, BEARDS, BROWSE_BEATS, BUILDS, COLOURS, DEEPER_PERMILLE, DRESS_ANIM,
-    DRESS_ORDER, DRESS_SWAP_PERMILLE, EYES, FACE_FEMALE, FACE_MALE, HAIR, HAIR_COLOURS, HAIR_STYLES, JACKET, JACKET_TRIM, LEGACY_FEMALE, LEGACY_MALE,
-    LIGHTER_PERMILLE, MAX_EXTRAS, MEDIUM, NO_BEARD, NO_SOCKS, PATTERNS, PIECES, PLAIN, SHORTCUTS, SKINS, STUBBLE_PERMILLE, TONE_SHADES_MAX, TRAINERS,
+    Legacy, LegacyTone, Modelled, Piece, Slot, Style, Swatch, ARM_BULK_PERMILLE, BALD, BAREFOOT, BEARD, BEARDS, BELLY_DROP_PERMILLE, BELLY_HEIGHT_PERMILLE,
+    BELLY_OUT_PERMILLE, BELLY_SINK_PERMILLE, BELLY_WIDTH_PERMILLE, BROWSE_BEATS, BUILDS, COLOURS, DEEPER_PERMILLE, DRESS_ANIM, DRESS_ORDER,
+    DRESS_SWAP_PERMILLE, EYES, FACE_FEMALE, FACE_MALE, HAIR, HAIR_COLOURS, HAIR_STYLES, JACKET, JACKET_TRIM, LEGACY_FEMALE, LEGACY_MALE, LIGHTER_PERMILLE,
+    MAX_EXTRAS, MEDIUM, NO_BEARD, NO_SOCKS, PATTERNS, PIECES, PLAIN, SHORTCUTS, SKINS, STAND_BACK_PERMILLE, STUBBLE_PERMILLE, TONE_SHADES_MAX, TRAINERS,
     TRAINER_SOLE, TROUSERS, TSHIRT,
 };
 use crate::store::Sql;
@@ -889,6 +890,15 @@ pub fn catalog() -> Value {
             "lighter_permille": LIGHTER_PERMILLE,
             "deeper_permille": DEEPER_PERMILLE,
             "stubble_permille": STUBBLE_PERMILLE,
+            "stand_back_permille": STAND_BACK_PERMILLE,
+            "belly": {
+                "out_permille": BELLY_OUT_PERMILLE,
+                "width_permille": BELLY_WIDTH_PERMILLE,
+                "height_permille": BELLY_HEIGHT_PERMILLE,
+                "drop_permille": BELLY_DROP_PERMILLE,
+                "sink_permille": BELLY_SINK_PERMILLE,
+            },
+            "arm_bulk_permille": ARM_BULK_PERMILLE,
         },
         "max_extras": MAX_EXTRAS,
         "dressing": {

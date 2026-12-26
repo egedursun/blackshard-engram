@@ -105,7 +105,7 @@ describe("dressing at the wardrobe: one visible beat per changed place", () => {
       return out;
     };
     const out: string[] = [];
-    for (const body of bodiesFor(m)) out.push(...problems(body, variants(body), loopPlaces(m, ITEM, body, PLAN), ITEM ?? "in place"));
+    for (const body of bodiesFor(m)) out.push(...problems(body, variants(body), (build) => loopPlaces(m, ITEM, body, build, undefined, PLAN), ITEM ?? "in place"));
     expect(out.slice(0, 12)).toEqual([]);
   });
 });
