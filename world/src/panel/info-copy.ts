@@ -75,7 +75,7 @@ export type InfoCopy = {
   about: {
     hero: { kicker: string; body: string };
     release: { kicker: string; early: string; body: string; runs: string; runsValue: string; licence: string; price: string; free: string; source: string; defaults: string; server: string; api: string };
-    licence: { title: string; name: string; body: string; points: string[]; warranty: string; adapted: string; copyright: string; link: string; notice: string };
+    licence: { title: string; name: string; body: string; points: string[]; warranty: string; adapted: string; copyright: string; link: string; notice: string; thirdParty: string };
     stack: { title: string; body: string; rows: [string, string][] };
     developer: { title: string; role: string; website: string; contact: string; repository: string };
     notices: { title: string; body: string; ui: string; server: string; show: string; hide: string };
@@ -354,6 +354,7 @@ const tr: InfoCopy = {
       copyright: "© Ege Dogan Dursun",
       link: "Lisans",
       notice: "Notlar",
+      thirdParty: "Üçüncü taraf bildirimleri",
     },
     stack: {
       title: "Üzerine kurulduğu",
@@ -644,6 +645,7 @@ const en: InfoCopy = {
       copyright: "© Ege Dogan Dursun",
       link: "Licence",
       notice: "Notices",
+      thirdParty: "Third-party notices",
     },
     stack: {
       title: "Built on",
