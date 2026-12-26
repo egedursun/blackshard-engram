@@ -45,9 +45,8 @@ import {
 import { version } from "../../package.json";
 import serverNotice from "../../server/NOTICE?raw";
 import uiNotice from "../ui/NOTICE?raw";
-import { ITEMS } from "../names";
 import { house } from "../house";
-import { ROOMS as ROOM_NAMES } from "./story";
+import { RoomsSection, stationDims } from "./rooms";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 import { Disclosure } from "../ui/disclosure";
 import { ShardMark, WorldMark } from "../ui/icons";
@@ -62,7 +61,6 @@ import { fill, INFO, type FaqCategory, type FaqItem, type GuideTarget, type Hous
 import type { Lang } from "./strings";
 
 export const INFO_TABS: InfoTab[] = ["intro", "guide", "faq", "keys", "about"];
-const WIDE_ROOM = 11;
 
 const REPOSITORY = "https://github.com/egedursun/blackshard-engram";
 const WEBSITE = "https://egedursun.github.io/blackshard-engram";
@@ -248,26 +246,6 @@ const HOUSE: { key: HouseCard; icon: LucideIcon; tone: IconTone; target?: GuideT
   { key: "wake", icon: AlarmClock, tone: "warning", target: "life" },
   { key: "cryo", icon: Snowflake, tone: "cyan" },
 ];
-export type RoomCard = { key: string; items: string[] };
-
-export function roomCards(): RoomCard[] {
-  const order = Object.keys(house.rooms);
-  const cards = new Map<string, string[]>(order.map((k) => [k, []]));
-  for (const i of house.items) {
-    const list = cards.get(i.room) ?? cards.set(i.room, []).get(i.room)!;
-    if (!list.includes(i.item)) list.push(i.item);
-  }
-  return [...cards].map(([key, items]) => ({ key, items }));
-}
-
-export const ROOMS = roomCards();
-
-function stationSize(): string {
-  const rooms = Object.values(house.rooms);
-  const w = Math.max(...rooms.map((r) => r.x + r.w)) - Math.min(...rooms.map((r) => r.x));
-  const h = Math.max(...rooms.map((r) => r.y + r.h)) - Math.min(...rooms.map((r) => r.y));
-  return `${Math.round(w)} × ${Math.round(h)}`;
-}
 const TIPS: { key: TipKey; icon: LucideIcon }[] = [
   { key: "around", icon: Mouse },
   { key: "teleport", icon: Zap },
@@ -386,26 +364,7 @@ function Guide({ onNavigate }: { onNavigate?: (target: GuideTarget) => void }) {
         </div>
       </section>
 
-      <section className="space-y-7">
-        <SectionTitle kicker={g.roomsSection.kicker} title={fill(g.roomsSection.title, { n: Object.keys(house.rooms).length })} body={fill(g.roomsSection.body ?? "", { v: stationSize() })} />
-        <div data-rooms className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {ROOMS.map((room) => (
-            <div key={room.key} data-room={room.key} className={cn("rounded-2xl bg-card/40 p-4 ring-1 ring-inset ring-border/70", room.items.length > WIDE_ROOM && "lg:col-span-2")}>
-              <p className="text-[14px] font-semibold text-foreground">{ROOM_NAMES[room.key]?.[lang]}</p>
-              <p className="mt-0.5 text-[12.5px] leading-5 text-muted-foreground">{g.rooms[room.key]}</p>
-              {room.items.length > 0 && (
-                <ul className="mt-3 flex flex-wrap gap-1.5">
-                  {room.items.map((id) => (
-                    <li key={id} className="rounded-md bg-foreground/[0.05] px-2 py-0.5 text-[11.5px] text-foreground/80 ring-1 ring-inset ring-border/60">
-                      {ITEMS[id]?.[lang]}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          ))}
-        </div>
-      </section>
+      <RoomsSection lang={lang} p={g.plan} kicker={g.roomsSection.kicker} title={fill(g.roomsSection.title, { n: Object.keys(house.rooms).length })} body={fill(g.roomsSection.body ?? "", { v: stationDims(lang) })} roles={g.rooms} />
 
       <section className="space-y-7">
         <SectionTitle kicker={g.tipsSection.kicker} title={g.tipsSection.title} />

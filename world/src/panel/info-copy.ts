@@ -12,6 +12,28 @@ type Titled = { title: string; body: string };
 type Section = { kicker: string; title: string; body?: string };
 type Fact = { value: string; label: string };
 
+export type PlanCopy = {
+  label: string;
+  idleTitle: string;
+  idleBody: string;
+  open: string;
+  stats: Record<"rooms" | "items" | "pastimes" | "needs", { label: string; caption: string }>;
+  purposes: Record<"life" | "work" | "leisure" | "soon", { title: string; body: string }>;
+  size: string;
+  area: string;
+  between: string;
+  here: string;
+  needs: string;
+  pastimes: string;
+  tools: string;
+  more: string;
+  moreOne: string;
+  items: string;
+  emptyTitle: string;
+  emptyBody: string;
+  scale: string;
+};
+
 export type FaqItem = { category: FaqCategory; q: string; a: string; tags: string };
 
 export type InfoCopy = {
@@ -43,6 +65,7 @@ export type InfoCopy = {
     house: Record<HouseCard, { title: string; body: string; points: string[] }>;
     roomsSection: Section;
     rooms: Record<string, string>;
+    plan: PlanCopy;
     tipsSection: Section;
     tips: Record<TipKey, Titled>;
   };
@@ -291,9 +314,40 @@ const tr: InfoCopy = {
       teras: "Yıldızlara ve gezegene bakan, basamaklı cam köşklü gözlem terası",
       bar: "Doğu kanadının kuzeyinde; 28 içkinin tezgahta hazırlanıp taburede içildiği yer",
       oyun: "Güney sırasında, iç bahçenin yanında neon ışıklı oyun salonu",
-      sinema: "Güney sırasında; şimdilik boş",
-      hobi: "Güney sırasında; şimdilik boş",
+      sinema: "Güney sırasında, oyun odasıyla aynı boyda",
+      hobi: "Güney sırasında, iç bahçenin hemen yanında",
       koridor: "Odaları bağlayan koridorlar; satranç, galeri, iç bahçe ve seyir koltuğu gibi mola yerleri",
+    },
+    plan: {
+      label: "Evin planı",
+      idleTitle: "Planda gez",
+      idleBody: "Bir odanın üstüne gel ya da Tab ile odalar arasında dolaş. Tıklayınca o odanın kartına inersin.",
+      open: "Kartına git",
+      stats: {
+        rooms: { label: "Oda", caption: "{n} m² oda alanı" },
+        items: { label: "Eşya", caption: "{n} çeşit" },
+        pastimes: { label: "Oyalanma", caption: "{n} yerde" },
+        needs: { label: "İhtiyaç", caption: "{n} odada karşılanır" },
+      },
+      purposes: {
+        life: { title: "Yaşam", body: "İhtiyaçların karşılandığı odalar" },
+        work: { title: "Çalışma", body: "Araçların kullanıldığı odalar" },
+        leisure: { title: "Keyif", body: "Oyalanmaların geçtiği yerler" },
+        soon: { title: "Yakında", body: "Yeri ve kapısı hazır, içi boş odalar" },
+      },
+      size: "{v} m",
+      area: "{n} m²",
+      between: "Odaların arasında",
+      here: "Burada",
+      needs: "İhtiyaçlar",
+      pastimes: "Oyalanmalar",
+      tools: "İş",
+      more: "{n} araç daha",
+      moreOne: "1 araç daha",
+      items: "Eşyalar",
+      emptyTitle: "Boş, yakında",
+      emptyBody: "Oda yerinde ve kapısı açık; içine henüz eşya konmadı.",
+      scale: "10 m",
     },
     tipsSection: { kicker: "Bilmekte yarar var", title: "Küçük ama işe yarar" },
     tips: {
@@ -589,9 +643,40 @@ const en: InfoCopy = {
       teras: "An observation terrace under a stepped glass pavilion, looking out on the stars and the planet",
       bar: "In the north of the east wing; 28 drinks made at the counter and sipped on a stool",
       oyun: "A neon-lit game room in the south row, next to the indoor garden",
-      sinema: "In the south row; empty for now",
-      hobi: "In the south row; empty for now",
+      sinema: "In the south row, as big as the game room",
+      hobi: "In the south row, right next to the indoor garden",
       koridor: "The corridors between the rooms, with places to pause such as chess, the gallery, the garden and the window seat",
+    },
+    plan: {
+      label: "Floor plan of the house",
+      idleTitle: "Explore the plan",
+      idleBody: "Point at a room or move between the rooms with Tab. Click and you land on that room's card.",
+      open: "Go to its card",
+      stats: {
+        rooms: { label: "Rooms", caption: "{n} m² of rooms" },
+        items: { label: "Items", caption: "{n} kinds" },
+        pastimes: { label: "Pastimes", caption: "in {n} places" },
+        needs: { label: "Needs", caption: "met in {n} rooms" },
+      },
+      purposes: {
+        life: { title: "Living", body: "Rooms where needs are met" },
+        work: { title: "Work", body: "Rooms where tools are used" },
+        leisure: { title: "Leisure", body: "Places where pastimes happen" },
+        soon: { title: "Coming soon", body: "Rooms with walls and a door, and nothing inside yet" },
+      },
+      size: "{v} m",
+      area: "{n} m²",
+      between: "Between the rooms",
+      here: "What happens here",
+      needs: "Needs",
+      pastimes: "Pastimes",
+      tools: "Work",
+      more: "{n} more tools",
+      moreOne: "1 more tool",
+      items: "Items",
+      emptyTitle: "Empty for now",
+      emptyBody: "The room is in place and its door is open; nothing has been put in it yet.",
+      scale: "10 m",
     },
     tipsSection: { kicker: "Worth knowing", title: "Small things that help" },
     tips: {
