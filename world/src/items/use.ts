@@ -20,6 +20,7 @@ export const USE: Record<string, UseSide | null> = {
   armchair: { face: ON, behind: "armchair.back" },
   ashtray_stand: null,
   bed: null,
+  bar_counter: { face: FRONT, ahead: "bar.top", at: "enter" },
   bench: { face: ON },
   bookshelf: { face: FRONT, ahead: "shelf.books", at: "enter" },
   chess_table: null,
