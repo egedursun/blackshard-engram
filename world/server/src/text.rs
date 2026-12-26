@@ -114,6 +114,7 @@ pub enum Code {
     GamePaused,
     GameIllegal,
     GameOfferGone,
+    GameDraw,
     GameNeedPause,
     SessionExpired,
     SessionRestarted,
@@ -375,6 +376,7 @@ fn words(code: Code) -> (&'static str, &'static str) {
         Code::GamePaused => ("Oyun duraklatılmış.", "The game is paused."),
         Code::GameIllegal => ("Bu hamle kurallara uymuyor.", "This move is not legal."),
         Code::GameOfferGone => ("Bu teklif artık geçerli değil.", "This offer is no longer open."),
+        Code::GameDraw => ("Şu an beraberlik teklif edilemez ya da cevaplanamaz.", "A draw can't be offered or answered right now."),
         Code::GameNeedPause => ("Oyun, ihtiyacı giderilince kendiliğinden sürecek.", "The game goes on by itself once the need is met."),
     }
 }
@@ -939,7 +941,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 104] = [
+    const ALL: [Code; 105] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -1044,6 +1046,7 @@ mod tests {
         Code::GameIllegal,
         Code::GameOfferGone,
         Code::GameNeedPause,
+        Code::GameDraw,
     ];
 
     #[test]

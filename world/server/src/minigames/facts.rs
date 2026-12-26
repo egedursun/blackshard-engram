@@ -1,5 +1,5 @@
 use super::chess::{self, Color};
-use super::{dama, tavla, Board, ChessMove, ChessView, DamaMove, DamaView, Game, GameStatus, GameView, HopView, PauseBy, Player, Score, TavlaLast, TavlaView};
+use super::{dama, tavla, Board, ChessMove, ChessView, DamaMove, DamaView, Game, TavlaChain, GameStatus, GameView, HopView, PauseBy, Player, Score, TavlaLast, TavlaView};
 use crate::rules::minigames::{LISTED_MOVES, RECENT_MOVES};
 use crate::text::minigames::{game_words, GameWords};
 use crate::text::{fill, Lang};
@@ -116,6 +116,7 @@ pub fn end_words(end: &str) -> GameWords {
         "quiet" => GameWords::EndQuiet,
         "single" => GameWords::EndSingle,
         "mars" => GameWords::EndMars,
+        "agreed" => GameWords::EndAgreed,
         "checkout" => GameWords::EndCheckout,
         "eight" => GameWords::EndEight,
         "frames" => GameWords::EndFrames,
@@ -209,13 +210,15 @@ pub fn turn_text(game: &Game, score: &Score, n: &Named) -> String {
             &[("mine", color_name(mine, lang)), ("theirs", color_name(mine.other(), lang))],
         ));
     }
-    lines.push(match (game.status, game.turn()) {
-        (GameStatus::Paused, _) => pause_line(game, n),
-        (_, Some(Player::Engram)) if game.kind.skill() => p(GameWords::YourThrow, &[]),
-        (_, Some(Player::Engram)) => p(GameWords::YourMove, &[]),
-        (_, _) if game.needs_roll() => p(GameWords::TheirRoll, &[]),
-        _ => p(GameWords::TheirMove, &[]),
-    });
+    if game.outcome.is_none() {
+        lines.push(match (game.status, game.turn()) {
+            (GameStatus::Paused, _) => pause_line(game, n),
+            (_, Some(Player::Engram)) if game.kind.skill() => p(GameWords::YourThrow, &[]),
+            (_, Some(Player::Engram)) => p(GameWords::YourMove, &[]),
+            (_, _) if game.needs_roll() => p(GameWords::TheirRoll, &[]),
+            _ => p(GameWords::TheirMove, &[]),
+        });
+    }
     if let Board::Tavla(t) = &game.board {
         if let (Some(d), Player::Engram) = (t.dice, game.player_of(t.turn)) {
             lines.push(p(GameWords::Dice, &[("a", &d[0].to_string()), ("b", &d[1].to_string())]));
@@ -226,6 +229,13 @@ pub fn turn_text(game: &Game, score: &Score, n: &Named) -> String {
         Some((Player::Engram, text)) => p(GameWords::LastYours, &[("move", &text)]),
         Some((Player::Owner, text)) => p(GameWords::LastTheirs, &[("move", &text)]),
     });
+    match (game.draw, game.declined) {
+        (Some(d), _) if d.by == Player::Owner => lines.push(p(GameWords::DrawOfferedToYou, &[])),
+        (Some(_), _) => lines.push(p(GameWords::DrawOfferedByYou, &[])),
+        (None, Some(Player::Owner)) => lines.push(p(GameWords::DrawDeclinedByThem, &[])),
+        (None, Some(Player::Engram)) => lines.push(p(GameWords::DrawDeclinedByYou, &[])),
+        (None, None) => {}
+    }
     let recent = recent(game);
     if recent.len() > 1 {
         lines.push(p(GameWords::Recent, &[("moves", &recent.join(" "))]));
@@ -345,14 +355,14 @@ pub fn note_line(game: &Game, n: &Named) -> String {
     }
 }
 
-fn chess_cell(cell: chess::Cell) -> String {
+pub fn chess_cell(cell: chess::Cell) -> String {
     match cell {
         None => String::new(),
         Some((c, p)) => format!("{}{}", if c == Color::White { 'w' } else { 'b' }, p.letter()),
     }
 }
 
-fn dama_cell(cell: Option<dama::Man>) -> String {
+pub fn dama_cell(cell: Option<dama::Man>) -> String {
     match cell {
         None => String::new(),
         Some(m) => {
@@ -366,7 +376,7 @@ fn dama_cell(cell: Option<dama::Man>) -> String {
     }
 }
 
-fn hop_view(h: &tavla::Hop) -> HopView {
+pub fn hop_view(h: &tavla::Hop) -> HopView {
     HopView {
         from: h.from,
         to: h.to,
@@ -427,6 +437,39 @@ pub fn board_view(game: &Game) -> crate::protocol::BoardView {
     out
 }
 
+fn chains(t: &tavla::Tavla) -> Vec<TavlaChain> {
+    let mut out: Vec<TavlaChain> = Vec::new();
+    let mut frontier: Vec<(tavla::Tavla, Vec<tavla::Hop>)> = vec![(t.clone(), Vec::new())];
+    while let Some((at, done)) = frontier.pop() {
+        for h in at.next_hops() {
+            if done.last().is_some_and(|l: &tavla::Hop| l.to != h.from) {
+                continue;
+            }
+            let mut next = at.clone();
+            if next.hop(h.from, h.to).is_err() {
+                continue;
+            }
+            let mut hops = done.clone();
+            hops.push(h);
+            if hops.len() >= 2 {
+                let (from, to) = (hops[0].from, h.to);
+                if !out.iter().any(|c| c.from == from && c.to == to) && !t.next_hops().iter().any(|x| x.from == from && x.to == to) {
+                    out.push(TavlaChain {
+                        from,
+                        to,
+                        hops: hops.iter().map(hop_view).collect(),
+                    });
+                }
+            }
+            if h.to != tavla::OFF {
+                frontier.push((next, hops));
+            }
+        }
+    }
+    out.sort_by_key(|c| (std::cmp::Reverse(c.from), std::cmp::Reverse(c.to)));
+    out
+}
+
 pub fn view(game: &Game, score: Score, thinking: bool, stalled: bool) -> GameView {
     let owner_turn = game.turn() == Some(Player::Owner);
     let mut out = GameView {
@@ -438,6 +481,9 @@ pub fn view(game: &Game, score: Score, thinking: bool, stalled: bool) -> GameVie
         turn: game.turn(),
         thinking,
         stalled,
+        draw: game.draw,
+        declined: game.declined,
+        can_offer_draw: game.can_offer(Player::Owner),
         pause: game.pause.clone(),
         outcome: game.outcome.clone(),
         score,
@@ -479,6 +525,8 @@ pub fn view(game: &Game, score: Score, thinking: bool, stalled: bool) -> GameVie
                 legal,
                 taken_by_owner: taken(Player::Owner),
                 taken_by_engram: taken(Player::Engram),
+                start: super::history::chess_start(),
+                history: super::history::chess_frames(game, c),
             });
         }
         Board::Dama(d) => {
@@ -497,6 +545,8 @@ pub fn view(game: &Game, score: Score, thinking: bool, stalled: bool) -> GameVie
                 },
                 owner: count(Player::Owner),
                 engram: count(Player::Engram),
+                start: super::history::dama_start(),
+                history: super::history::dama_frames(game, d),
             });
         }
         Board::Tavla(t) => {
@@ -522,6 +572,10 @@ pub fn view(game: &Game, score: Score, thinking: bool, stalled: bool) -> GameVie
                 pips: vec![t.board.pips(me), t.board.pips(them)],
                 off: vec![t.board.off(me), t.board.off(them)],
                 can_roll: owner_turn && t.dice.is_none(),
+                can_confirm: owner_turn && t.complete(),
+                chains: if owner_turn { chains(t) } else { Vec::new() },
+                start: super::history::tavla_start(game),
+                history: super::history::tavla_frames(game, t),
             });
         }
         _ => super::skillfacts::fill_view(game, &mut out),

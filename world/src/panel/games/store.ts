@@ -9,12 +9,16 @@ export type GameState = {
   busy: boolean;
   error: Text | null;
   picking: GameKind | null;
+  review: number | null;
+  screen: "game" | "picker";
+  replay: number;
+  reviewFrom: number;
 };
 
 const EMPTY: GamePane = { game: null, offer: null };
 
 export class GameStore {
-  state: GameState = { pane: EMPTY, open: false, busy: false, error: null, picking: null };
+  state: GameState = { pane: EMPTY, open: false, busy: false, error: null, picking: null, review: null, screen: "game", replay: 0, reviewFrom: 0 };
   private listeners = new Set<() => void>();
   private seenOffer: number | null = null;
   private loaded = false;
@@ -38,7 +42,12 @@ export class GameStore {
     const fresh = offer !== null && offer !== this.seenOffer;
     this.seenOffer = offer;
     const live = pane.game !== null && (pane.game.status === "playing" || pane.game.status === "paused");
-    this.set({ pane, open: this.state.open || fresh || (live && !this.loaded) });
+    const before = this.state.pane.game;
+    const other = before?.game_id !== pane.game?.game_id;
+    const ended = !!before && !other && (before.status === "playing" || before.status === "paused") && pane.game?.status === "over";
+    const screen = live || ended ? "game" : other && this.loaded ? "picker" : this.state.screen;
+    const review = other || (this.state.review !== null && this.state.review > plies(pane)) ? null : this.state.review;
+    this.set({ pane, open: this.state.open || fresh || (live && !this.loaded), screen, review });
     this.loaded = true;
   }
 
@@ -61,7 +70,33 @@ export class GameStore {
   }
 
   setOpen(open: boolean): void {
-    this.set({ open, error: null });
+    const game = this.state.pane.game;
+    const over = !!game && game.status !== "playing" && game.status !== "paused";
+    this.set({ open, error: null, ...(open && !this.state.open && over ? { screen: "picker" as const, review: null } : {}) });
+  }
+
+  show(screen: "game" | "picker"): void {
+    this.set({ screen, review: null });
+  }
+
+  see(review: number | null): void {
+    const most = plies(this.state.pane);
+    const next = review === null || review >= most ? null : Math.max(0, review);
+    this.set({ review: next, reviewFrom: this.state.review === null ? most : this.state.reviewFrom });
+  }
+
+  step(by: number): void {
+    const most = plies(this.state.pane);
+    const now = this.state.review ?? most;
+    this.see(now + by);
+  }
+
+  replayLast(): void {
+    this.set({ review: null, replay: this.state.replay + 1 });
+  }
+
+  path(points: number[]): Promise<boolean> {
+    return this.run(() => this.api.move({ path: points }));
   }
 
   toggle(): void {
@@ -117,6 +152,11 @@ export class GameStore {
     if (id === undefined) return Promise.resolve(false);
     return this.run(() => this.api.answer(id, accept, conversation));
   }
+}
+
+export function plies(pane: GamePane): number {
+  const g = pane.game;
+  return g?.chess?.history.length ?? g?.dama?.history.length ?? g?.tavla?.history.length ?? 0;
 }
 
 export const GameContext = createContext<GameStore | null>(null);

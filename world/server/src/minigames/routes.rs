@@ -8,7 +8,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
 
-use super::{GameMove, GameStart, PauseBy, Player};
+use super::{DrawVerb, GameMove, GameStart, PauseBy, Player};
 use crate::app::App;
 use crate::http::{failure, signed_in};
 use crate::text::Code;
@@ -73,10 +73,14 @@ async fn act(State(app): State<Arc<App>>, headers: HeaderMap, Path(verb): Path<S
         match verb.as_str() {
             "roll" => return a.game_roll(world),
             "undo" => return a.game_undo(world),
+            "confirm" => return a.game_confirm(world),
             "ask" => return a.game_ask_again(world),
             "pause" => a.game_pause(world, PauseBy::Owner, None)?,
             "resume" => a.game_resume(world, PauseBy::Owner)?,
             "resign" => a.game_resign(world, Player::Owner)?,
+            "draw" => a.game_draw(world, Player::Owner, DrawVerb::Offer)?,
+            "draw-accept" => a.game_draw(world, Player::Owner, DrawVerb::Accept)?,
+            "draw-decline" => a.game_draw(world, Player::Owner, DrawVerb::Decline)?,
             _ => return Err(Code::BadRequest),
         }
         Ok(a.game_pane(world))

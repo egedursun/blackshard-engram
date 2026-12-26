@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 
 use super::chess::Color;
 use super::facts::{self, Named};
-use super::{store, Board, Game, GameKind, GameMove, GamePane, GameStart, GameStatus, OfferView, Pause, PauseBy, Player, Tried};
+use super::{store, Board, DrawVerb, Game, GameKind, GameMove, GamePane, GameStart, GameStatus, OfferView, Pause, PauseBy, Player, Tried};
 use crate::app::App;
 use crate::db::now_ms;
 use crate::log::Field;
@@ -90,6 +90,10 @@ impl App {
     }
 
     fn game_alter<R>(self: &Arc<Self>, world: i64, f: impl FnOnce(&mut Game, i64) -> Result<R, Code>) -> Result<R, Code> {
+        self.game_alter_as(world, None, f)
+    }
+
+    fn game_alter_as<R>(self: &Arc<Self>, world: i64, actor: Option<Player>, f: impl FnOnce(&mut Game, i64) -> Result<R, Code>) -> Result<R, Code> {
         let guard = self.game_guard(world);
         let held = lock(&guard);
         let mut game = store::live(&self.db(), world).map_err(|_| Code::Storage)?.ok_or(Code::GameNone)?;
@@ -101,6 +105,9 @@ impl App {
         drop(held);
         if ended {
             self.game_over(&game);
+            if actor != Some(Player::Engram) && !game.kind.skill() {
+                lock(&self.games.ending).insert(world, game.id);
+            }
         }
         self.game_emit(world);
         self.game_stage(world);
@@ -197,9 +204,10 @@ impl App {
                 return Err(Code::GameNotYourTurn);
             }
             match &mut g.board {
-                Board::Tavla(t) => match (mv.from, mv.to, &mv.text) {
-                    (Some(from), Some(to), _) => t.hop(from, to).map(|_| ()).map_err(|_| Code::GameIllegal),
-                    (_, _, Some(text)) => t.play(text).map(|_| ()).map_err(|_| Code::GameIllegal),
+                Board::Tavla(t) => match (mv.from, mv.to, &mv.path, &mv.text) {
+                    (Some(from), Some(to), _, _) => t.hop(from, to).map_err(|_| Code::GameIllegal),
+                    (_, _, Some(path), _) if path.len() >= 2 => path.windows(2).try_for_each(|w| t.hop(w[0], w[1]).map_err(|_| Code::GameIllegal)),
+                    (_, _, _, Some(text)) => t.play(text).map(|_| ()).map_err(|_| Code::GameIllegal),
                     _ => Err(Code::BadRequest),
                 },
                 Board::Chess(_) | Board::Dama(_) => {
@@ -209,7 +217,9 @@ impl App {
                         (_, Some(from), Some(to), _) => format!("{}{}{}", super::chess::name(from), super::chess::name(to), mv.promo.as_deref().unwrap_or("")),
                         _ => return Err(Code::BadRequest),
                     };
-                    g.play(&text).map(|_| ()).map_err(|_| Code::GameIllegal)
+                    g.play(&text).map_err(|_| Code::GameIllegal)?;
+                    g.moved(Player::Owner);
+                    Ok(())
                 }
                 _ => {
                     let aim = mv.aim.ok_or(Code::BadRequest)?;
@@ -246,10 +256,29 @@ impl App {
 
     pub fn game_undo(self: &Arc<Self>, world: i64) -> Result<GamePane, Code> {
         self.game_alter(world, |g, _| {
+            if g.turn() != Some(Player::Owner) {
+                return Err(Code::GameNotYourTurn);
+            }
             if let Board::Tavla(t) = &mut g.board {
                 t.undo();
             }
             Ok(())
+        })?;
+        Ok(self.game_pane(world))
+    }
+
+    pub fn game_confirm(self: &Arc<Self>, world: i64) -> Result<GamePane, Code> {
+        self.game_alter(world, |g, _| {
+            if g.status == GameStatus::Paused {
+                return Err(Code::GamePaused);
+            }
+            if g.turn() != Some(Player::Owner) {
+                return Err(Code::GameNotYourTurn);
+            }
+            match &mut g.board {
+                Board::Tavla(t) => t.confirm().map(|_| ()).map_err(|_| Code::GameIllegal),
+                _ => Err(Code::BadRequest),
+            }
         })?;
         Ok(self.game_pane(world))
     }
@@ -283,10 +312,30 @@ impl App {
     }
 
     pub fn game_resign(self: &Arc<Self>, world: i64, by: Player) -> Result<(), Code> {
-        self.game_alter(world, |g, now| {
+        self.game_alter_as(world, Some(by), |g, now| {
             g.resign(by, now);
             Ok(())
         })
+    }
+
+    pub fn game_draw(self: &Arc<Self>, world: i64, by: Player, verb: DrawVerb) -> Result<(), Code> {
+        self.game_alter_as(world, Some(by), |g, now| {
+            let done = match verb {
+                DrawVerb::Offer => g.offer_draw(by),
+                DrawVerb::Accept => g.answer_draw(by, true, now),
+                DrawVerb::Decline => g.answer_draw(by, false, now),
+            };
+            if !done {
+                return Err(Code::GameDraw);
+            }
+            Ok(())
+        })?;
+        if by == Player::Owner && verb == DrawVerb::Offer {
+            lock(&self.games.waking).insert(world);
+            self.game_next(world);
+        }
+        self.note("game_draw", &[("world", Field::Num(world))]);
+        Ok(())
     }
 
     pub fn game_ask_again(self: &Arc<Self>, world: i64) -> Result<GamePane, Code> {
@@ -299,7 +348,7 @@ impl App {
 
     pub fn game_engram_move(self: &Arc<Self>, world: i64, text: &str) -> Result<Moved, Code> {
         let mut refused = None;
-        let played = self.game_alter(world, |g, _| {
+        let played = self.game_alter_as(world, Some(Player::Engram), |g, _| {
             if g.status == GameStatus::Paused {
                 return Err(Code::GamePaused);
             }
@@ -308,6 +357,7 @@ impl App {
             }
             match g.play(text) {
                 Ok(played) => {
+                    g.moved(Player::Engram);
                     g.moved_at = Some(now_ms());
                     g.tries = 0;
                     g.tried = None;
@@ -334,7 +384,7 @@ impl App {
 
     pub fn game_engram_shoot(self: &Arc<Self>, world: i64, aim: super::skill::Aim, target: Option<&str>) -> Result<Moved, Code> {
         let lang = self.lang_of_world(world);
-        self.game_alter(world, |g, _| {
+        self.game_alter_as(world, Some(Player::Engram), |g, _| {
             if g.status == GameStatus::Paused {
                 return Err(Code::GamePaused);
             }
@@ -518,6 +568,10 @@ impl App {
     }
 
     pub fn game_next(self: &Arc<Self>, world: i64) {
+        if lock(&self.games.ending).contains_key(&world) {
+            self.game_spawn(world);
+            return;
+        }
         let Ok(Some(game)) = store::live(&self.db(), world) else { return };
         if game.status == GameStatus::Playing && game.turn() == Some(Player::Engram) && game.needs_roll() {
             let _ = self.game_alter(world, |g, _| {
@@ -546,12 +600,41 @@ impl App {
             }
             thinking.insert(world, String::new());
         }
-        let woke = lock(&self.games.waking).remove(&world);
+        let ended = lock(&self.games.ending).remove(&world);
+        let woke = ended.is_none() && lock(&self.games.waking).remove(&world);
         self.game_emit(world);
         let app = Arc::clone(self);
         crate::app::spawn_off(async move {
-            app.game_turn(world, woke).await;
+            match ended {
+                Some(id) => app.game_turn_end(world, id).await,
+                None => app.game_turn(world, woke).await,
+            }
         });
+    }
+
+    async fn game_turn_end(self: Arc<Self>, world: i64, id: i64) {
+        let found = store::by_id(&self.db(), world, id).ok().flatten();
+        if let Some(mut game) = found.filter(|g| g.status == GameStatus::Over) {
+            let (person, lang) = self.game_named(world);
+            let score = self.game_score(world, game.kind);
+            let facts = facts::turn_text(&game, &score, &Named { person: &person, lang });
+            game.told = true;
+            let _ = store::save(&self.db(), &game);
+            let messages = self.game_messages(world, game.conversation, &facts);
+            self.note("game_turn_end", &[("world", Field::Num(world)), ("game", Field::Num(game.id))]);
+            let asked = self.ask_blackshard(world, JobKind::Game, game.conversation, messages, false).await;
+            if let Some(asked) = &asked {
+                if let crate::blackshard::Streamed::Done { text, .. } = &asked.streamed {
+                    let text = crate::wake::spoken(text);
+                    if let Some(conversation) = game.conversation.filter(|_| !text.is_empty()) {
+                        self.game_say(world, conversation, &text, &asked.job);
+                    }
+                }
+            }
+        }
+        lock(&self.games.thinking).remove(&world);
+        self.game_emit(world);
+        self.game_next(world);
     }
 
     fn game_messages(&self, world: i64, conversation: Option<i64>, facts: &str) -> Vec<Value> {

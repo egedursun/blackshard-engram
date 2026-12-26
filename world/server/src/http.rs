@@ -61,7 +61,7 @@ fn status_of(code: Code) -> StatusCode {
         Code::EngramChatGone => StatusCode::NOT_FOUND,
         Code::NotThisWorlds => StatusCode::NOT_FOUND,
         Code::GameNone | Code::GameOfferGone => StatusCode::NOT_FOUND,
-        Code::GameGoing | Code::GameNotYourTurn | Code::GamePaused | Code::GameNeedPause => StatusCode::CONFLICT,
+        Code::GameGoing | Code::GameNotYourTurn | Code::GamePaused | Code::GameNeedPause | Code::GameDraw => StatusCode::CONFLICT,
         Code::GameIllegal => StatusCode::BAD_REQUEST,
         _ => StatusCode::INTERNAL_SERVER_ERROR,
     }

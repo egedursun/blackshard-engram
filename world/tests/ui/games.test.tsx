@@ -18,6 +18,9 @@ function chess(over: Partial<GameView> = {}): GameView {
     turn: "owner",
     thinking: false,
     stalled: false,
+    draw: null,
+    declined: null,
+    can_offer_draw: true,
     pause: null,
     outcome: null,
     score: { owner: 2, engram: 1, draws: 0 },
@@ -33,6 +36,8 @@ function chess(over: Partial<GameView> = {}): GameView {
       ],
       taken_by_owner: [],
       taken_by_engram: [],
+      start: START,
+      history: [],
     },
     dama: null,
     tavla: null,
@@ -98,7 +103,8 @@ describe("the game pane", () => {
     const cells = [...START];
     cells[28] = "wp";
     cells[12] = "";
-    const view = chess({ owner_color: "black", turn: "engram", thinking: true, chess: { ...chess().chess!, cells, last: [12, 28], moves: ["e4"], legal: [], check: 60 } });
+    const frame = { by: "engram" as const, san: "e4", piece: "p", from: 12, to: 28, taken: null, captured: null, rook: null, promo: null, check: 60, cells };
+    const view = chess({ owner_color: "black", turn: "engram", thinking: true, chess: { ...chess().chess!, cells, last: [12, 28], moves: ["e4"], legal: [], check: 60, history: [frame] } });
     const { r } = await open("en", { game: view, offer: null });
     expect(r.$("[data-game-status]")!.textContent).toBe("Deniz is thinking…");
     expect(square("e2").dataset.marks).toBe("last");
@@ -150,7 +156,7 @@ describe("the game pane", () => {
       expect(r.$("[data-game-picker]")).not.toBeNull();
       const names = [...document.querySelectorAll("[data-game-picker] [data-kind]")].map((e) => e.querySelector("span")!.textContent);
       expect(names).toEqual(lang === "tr" ? ["Satranç", "Dama", "Tavla", "Dart", "Bilardo", "Bowling", "Okçuluk"] : ["Chess", "Turkish draughts", "Backgammon", "Darts", "Pool", "Bowling", "Archery"]);
-      expect(r.$('[data-action="start-game"]')!.textContent).toBe(lang === "tr" ? "Oyunu başlat" : "Start the game");
+      expect(r.$('[data-action="start-game"]')!.textContent).toBe(lang === "tr" ? "Oyunu başlat · Satranç" : "Start the game · Chess");
       fireEvent.click(r.$('[data-kind="dama"]')!);
       fireEvent.click(r.$('[data-action="start-game"]')!);
       await settle();
@@ -169,7 +175,7 @@ describe("the game pane", () => {
       ...chess(),
       kind: "tavla",
       chess: null,
-      tavla: { owner, engram: [...owner], dice: null, left: [], opening: null, hops: [], pending: [], last: null, pips: [167, 167], off: [0, 0], can_roll: true },
+      tavla: { owner, engram: [...owner], dice: null, left: [], opening: null, hops: [], pending: [], last: null, pips: [167, 167], off: [0, 0], can_roll: true, can_confirm: false, chains: [], start: { owner, engram: [...owner] }, history: [] },
     };
     const { r, games } = await open("tr", { game: view, offer: null });
     fireEvent.click(r.$('[data-action="roll"]')!);
@@ -181,7 +187,7 @@ describe("the game pane", () => {
     expect(document.querySelectorAll("[data-dice] svg").length).toBe(2);
     const point = (n: number) => document.querySelector(`[data-point="${n}"]`) as HTMLButtonElement;
     expect(point(24).dataset.marks).toBe("from");
-    expect(point(6).disabled).toBe(true);
+    expect(point(6).getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(point(24));
     await settle(2);
     expect(point(18).dataset.marks).toContain("target");

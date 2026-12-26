@@ -6,14 +6,15 @@ use serde_json::{json, Map, Value};
 use super::facts::{self, Named};
 use super::play::Moved;
 use super::skill::Aim;
-use super::{store, GameKind, PauseBy, Player, TOOL};
+use super::{store, DrawVerb, GameKind, PauseBy, Player, TOOL};
 use crate::app::App;
 use crate::protocol::{Body, JobKind};
 use crate::rules::minigames::{ILLEGAL_BEFORE_LIST, MOVE_CHARS};
 use crate::text::minigames::{game_words, GameWords};
 use crate::text::{fill, Code, Lang};
 
-pub const ACTIONS: [&str; 7] = ["move", "shoot", "state", "offer", "pause", "resume", "resign"];
+pub const ACTIONS: [&str; 8] = ["move", "shoot", "state", "offer", "draw", "pause", "resume", "resign"];
+pub const DRAW_ANSWERS: [&str; 3] = ["offer", "accept", "decline"];
 
 pub fn tool(lang: Lang) -> Tool {
     let kinds: Vec<&str> = GameKind::ALL.iter().map(|k| k.as_str()).collect();
@@ -33,7 +34,8 @@ pub fn tool(lang: Lang) -> Tool {
                 },
                 "required": ["x", "y", "power"]
             },
-            "target": { "type": "string", "maxLength": MOVE_CHARS }
+            "target": { "type": "string", "maxLength": MOVE_CHARS },
+            "answer": { "type": "string", "enum": DRAW_ANSWERS }
         },
         "required": ["action"]
     });
@@ -56,6 +58,7 @@ fn code_words(code: Code) -> GameWords {
         Code::GamePaused => GameWords::Paused,
         Code::GameGoing => GameWords::Going,
         Code::GameNeedPause => GameWords::Paused,
+        Code::GameDraw => GameWords::NoDraw,
         _ => GameWords::BadInput,
     }
 }
@@ -175,6 +178,18 @@ impl App {
                 },
                 Err(code) => refusal(lang, code_words(code)),
             },
+            "draw" => {
+                let Some(verb) = args.get("answer").and_then(Value::as_str).and_then(DrawVerb::parse) else {
+                    return refusal(lang, GameWords::BadInput);
+                };
+                match self.game_draw(world, Player::Engram, verb) {
+                    Ok(()) => match self.game_after_move(world, lang) {
+                        Some(text) => CallToolResult::structured(json!({ "state": text })),
+                        None => refusal(lang, GameWords::NoGame),
+                    },
+                    Err(code) => refusal(lang, code_words(code)),
+                }
+            }
             _ => refusal(lang, GameWords::BadInput),
         }
     }
