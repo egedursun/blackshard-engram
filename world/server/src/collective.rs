@@ -33,7 +33,7 @@ fn refused(code: Code, detail: Option<String>) -> Response {
     let status = match code {
         Code::CollectiveOwnerOnly => StatusCode::FORBIDDEN,
         Code::EngramChatGone | Code::UnknownConversation | Code::UnknownFile => StatusCode::NOT_FOUND,
-        Code::Unreachable => StatusCode::SERVICE_UNAVAILABLE,
+        Code::Unreachable | Code::BlackshardLocked => StatusCode::SERVICE_UNAVAILABLE,
         Code::KeyInvalidated => StatusCode::UNAUTHORIZED,
         Code::BadRequest => StatusCode::BAD_REQUEST,
         _ => StatusCode::CONFLICT,
@@ -47,7 +47,7 @@ fn reach(app: &App, headers: &HeaderMap, chat: &str) -> Result<Reach, Response> 
         .ok()
         .flatten()
         .ok_or_else(|| failure(Code::UnknownConversation))?;
-    let (base, key, key_row) = app.reach_of(session.world_id).ok_or_else(|| failure(Code::Unreachable))?;
+    let (base, key, key_row) = app.reach_of(session.world_id).ok_or_else(|| failure(Code::WorldClosedNoKey))?;
     Ok(Reach {
         session,
         row,
@@ -87,6 +87,7 @@ async fn call_at(app: &App, (base, key, key_row): (&str, &str, i64), method: req
         }
         403 => Answer::Failed(refused(Code::CollectiveOwnerOnly, detail)),
         404 => Answer::Failed(refused(Code::EngramChatGone, detail)),
+        _ if crate::blackshard::signed_out(status, &value) => Answer::Failed(refused(Code::BlackshardLocked, None)),
         _ => Answer::Failed(refused(Code::CollectiveRefused, detail)),
     }
 }
@@ -159,7 +160,7 @@ pub async fn working(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): 
         return Json(json!({ "working": working })).into_response();
     }
     let Some((base, key, key_row)) = app.reach_of(session.world_id) else {
-        return failure(Code::Unreachable);
+        return failure(Code::WorldClosedNoKey);
     };
     let wait = Duration::from_millis(app.rules.collective_fetch_ms);
     for row in chats {
@@ -363,7 +364,7 @@ pub async fn photo(State(app): State<Arc<App>>, headers: HeaderMap, Path(peer): 
         return failure(Code::BadRequest);
     }
     let Some((base, key, key_row)) = app.reach_of(session.world_id) else {
-        return failure(Code::Unreachable);
+        return failure(Code::WorldClosedNoKey);
     };
     let wait = Duration::from_millis(app.rules.collective_fetch_ms);
     let found = match call_at(
@@ -430,7 +431,7 @@ pub async fn file(State(app): State<Arc<App>>, headers: HeaderMap, Path((message
         return failure(Code::UnknownFile);
     };
     let Some((base, key, key_row)) = app.reach_of(session.world_id) else {
-        return failure(Code::Unreachable);
+        return failure(Code::WorldClosedNoKey);
     };
     let url = format!("{}{BLACKSHARD_FILES}{}.{}", base.trim_end_matches('/'), wanted.id, extension(&wanted.name));
     let sent = tokio::time::timeout(Duration::from_millis(app.rules.file_fetch_ms), app.http.get(&url).bearer_auth(&key).send()).await;

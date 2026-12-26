@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { C, G, M, mat, put } from "../../items/kit";
 import type { PropBuild } from "./core";
+import { addProps } from "./index";
 
 export const CAN = { body: 0.11, height: 0.15, top: -0.05, handle: 0.05, spout: [0, -0.04, 0.21] as [number, number, number] };
 export const PIECE = { r: 0.014, h: 0.05 };
@@ -45,3 +46,5 @@ export const PROPS: Record<string, PropBuild> = {
   checker_white: () => disc("checker", M.white, 0.0115, 0.006),
   checker_black: () => disc("checker", M.ink, 0.0115, 0.006),
 };
+
+addProps(PROPS);

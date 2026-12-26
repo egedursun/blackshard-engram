@@ -6,7 +6,7 @@ import { t } from "@/i18n";
 import { formatCredits, formatDateTime, formatInteger } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
-import { InlineError } from "@/components/ui/inline-error";
+import { SectionLoadError } from "@/components/ui/load-error";
 import { Section } from "@/components/ui/section";
 import { specterName } from "@/pages/collective/use-specters";
 import { SpecterArt } from "@/pages/collective/specter-art";
@@ -55,7 +55,7 @@ export function CollectiveCard({ onOpen }: { onOpen: () => void }) {
 
   return (
     <Section title={O.title} description={O.description} actions={<SectionLink label={O.link} onClick={onOpen} />}>
-      <InlineError message={load.error} onRetry={refresh} className={status ? "mb-3" : undefined} />
+      <SectionLoadError error={load.error} stale={Boolean(status)} onRetry={refresh} />
       {status && book && (
         <div className="space-y-4">
           <dl className={cn("grid items-stretch gap-3 sm:grid-cols-2", tiles === 5 ? "lg:grid-cols-3 xl:grid-cols-5" : tiles === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3")}>

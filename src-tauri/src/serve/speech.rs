@@ -52,6 +52,9 @@ pub(super) fn text_of(body: &[u8]) -> Result<String, RequestError> {
         }
     }
     let raw = value.get("input").and_then(Value::as_str).unwrap_or_default();
+    if raw.chars().count() > crate::rules::LOCAL.speech_input_chars as usize {
+        return Err(RequestError::new(413, "invalid_request_error", "input_too_long", crate::t!("core.serve.speech_input_too_long")));
+    }
     let text = crate::chat::spoken_text(raw);
     if text.is_empty() {
         return Err(RequestError::invalid("invalid_input", crate::t!("core.serve.speech_text_missing")));

@@ -8,6 +8,7 @@ import { nudge } from "../../stance";
 import { body, bump, clamp01, held, pathOf, ramp, spotOf, standing, vec, walkAlong, type Keyed } from "../kit";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot } from "../types";
 import { along, approach, hinge, turn, ink, penUp, scribble, travel, type Seg } from "./common";
+import * as Facet from "../../../items/facet";
 
 const D = DRAFTING;
 const SIN = Math.sin(D.tilt);
@@ -316,7 +317,7 @@ export function draftingFx(live: Live) {
   });
   const V = DT.view;
   const pins = V.pins.map(([x, u]) => {
-    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.014, 12), fxMat("#f472b6", 0.5));
+    const p = new THREE.Mesh(Facet.cylinder(0.014, 0.014, 0.014, 12), fxMat("#f472b6", 0.5));
     p.name = "fx.pin";
     p.position.set(x, 0.009, -u);
     top.add(p);
@@ -355,7 +356,7 @@ export function draftingFx(live: Live) {
   const bulb = live.part("glow.lamp") as THREE.Mesh | null;
   const bulbMat = bulb ? (bulb.material as THREE.MeshStandardMaterial) : null;
   const poolMat = fxMat("#fbbf24", 0.9, 0.35);
-  const pool = new THREE.Mesh(new THREE.CircleGeometry(0.5, 40), poolMat);
+  const pool = new THREE.Mesh(Facet.disc(0.5, 40), poolMat);
   pool.name = "fx.pool";
   pool.position.set(-0.08, 0.005, -0.3);
   pool.rotation.x = -Math.PI / 2;

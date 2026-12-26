@@ -171,7 +171,7 @@ character.subscribe(() => {
   loop.wake();
 });
 
-const world = opts.demo || live ? buildWorld(items) : null;
+const world = opts.demo || live ? buildWorld(items, { reducedMotion: opts.reducedMotion }) : null;
 if (world) stage.scene.add(world.group);
 type Warm = { primer: Primer; finish: () => void };
 let warm: Warm | null = null;
@@ -193,9 +193,11 @@ function warmUp(robots: () => void): Warm {
     t.group.visible = true;
     return t.group;
   };
-  const makers = [warmMarks, () => warmCapsule(BRAND.cyan), title, ...propKinds().map((k) => () => heldProp(k)), ...items.owners().map((id) => () => items.ghost(id).clone())];
+  const later = () => [...propKinds().map((k) => () => heldProp(k)), ...items.owners().map((id) => () => items.ghost(id).clone())];
   const add = (o: THREE.Object3D) => under.add(o);
-  void assemble(makers, add, pause)
+  void assemble([warmMarks, () => warmCapsule(BRAND.cyan), title], add, pause)
+    .then(() => moves.catch(() => null))
+    .then(() => assemble(later(), add, pause))
     .then(() => moves)
     .then((t) => litCopies(t.MOVES, add, pause))
     .catch(() => {})

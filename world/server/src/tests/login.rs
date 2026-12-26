@@ -115,6 +115,56 @@ async fn an_unreachable_blackshard_is_not_a_failed_key() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_sign_in_while_the_connections_profile_is_locked_says_so_is_not_a_failed_key_and_works_once_it_opens() {
+    let w = start().await;
+    let (fake, c) = w.profile("Test").await;
+    let first = fake.key("k1", None);
+    let second = fake.key("k2", None);
+    assert_eq!(w.login(c, &first).await.status, 200);
+    assert_eq!(w.login(c, &second).await.status, 200, "two keys of one profile, two worlds on one connection");
+    fake.lock_profile(true);
+    for key in [first.as_str(), second.as_str(), "bsk_never_seen"] {
+        for _ in 0..=crate::rules::RULES.login_failures {
+            let login = w.login(c, key).await;
+            assert_eq!(
+                (login.status, login.body["error"]["code"].clone()),
+                (503, json!("blackshard_locked")),
+                "BlackShard answered, so it is not unreachable"
+            );
+            assert!(login.cookie.is_none());
+        }
+    }
+    fake.lock_profile(false);
+    assert_eq!(w.login(c, &second).await.status, 200, "the profile is open again and no attempt was counted");
+    let unknown = w.login(c, "bsk_never_seen").await;
+    assert_eq!(
+        (unknown.status, unknown.body["error"]["code"].clone()),
+        (401, json!("invalid_key")),
+        "an open profile tells an unknown key apart"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_a_blackshard_that_doesnt_answer_at_all_is_unreachable_at_sign_in() {
+    let w = start().await;
+    let (fake, c) = w.profile("ev").await;
+    let key = fake.key("k1", None);
+    fake.switch_services(false, true);
+    let off = w.login(c, &key).await;
+    assert_eq!((off.status, off.body["error"]["code"].clone()), (503, json!("api_off")));
+    fake.switch_services(true, true);
+    let stranger = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", stranger.local_addr().unwrap());
+    tokio::spawn(async move {
+        let app = axum::Router::new().fallback(|| async { (axum::http::StatusCode::INTERNAL_SERVER_ERROR, "no") });
+        let _ = axum::serve(stranger, app).await;
+    });
+    let (other, _) = w.app.add_connection("başka", &base).unwrap();
+    let foreign = w.login(other, &key).await;
+    assert_eq!((foreign.status, foreign.body["error"]["code"].clone()), (502, json!("not_blackshard")));
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_foreign_origin_is_refused_for_http_and_the_screen_socket() {
     let w = start().await;
     let (fake, c) = w.profile("ev").await;

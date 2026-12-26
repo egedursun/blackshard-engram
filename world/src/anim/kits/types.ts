@@ -30,7 +30,7 @@ export type Spot = {
 
 export type Origin = { x: number; y: number; heading: number };
 
-export type Staged = { view: BoardView; at: number | null };
+export type Staged = { view: BoardView; at: number | null; shift?: number };
 
 export type Ctx = {
   move: string;
@@ -39,6 +39,7 @@ export type Ctx = {
   stops: Spot[];
   origin: Origin;
   robot: boolean;
+  back?: number;
   book?: BookView | null;
   board?: Staged | null;
   started?: number;

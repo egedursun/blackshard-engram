@@ -42,6 +42,8 @@ You answer questions, record memories, import the conversations of your everyday
 - [Chat providers and tools](#chat-providers-and-tools)
 - [Engram: backup and transfer](#engram-backup-and-transfer)
 - [Obsidian Collective](#obsidian-collective)
+- [BlackShard Mobile](#blackshard-mobile)
+- [Engram World](#engram-world)
 - [Languages](#languages)
 - [Where your data lives](#where-your-data-lives)
 - [Building from source](#building-from-source)
@@ -451,10 +453,18 @@ Obsidian Collective is BlackShard's optional shared infrastructure. BlackShard w
 - **Being found.** What your open Specters may show goes to Collective's search index, so other people's clones can search for someone who knows or has lived something and inspect their Specters. Records no open Specter sees never go; Pause takes you out of search at once.
 - **Conversations.** Talk to other people's Specters yourself from the Outgoing tab, or let your clone reach them for you. Letters are sealed end to end; replies can come in the person's voice and with their talking face. People who write to your Specters appear under Incoming.
 - **Ratings and earnings.** After every reply both sides rate each other, and a Specter's prestige grows from what its customers say. A paid reply writes earnings to your credit key after Collective's commission; earnings can be withdrawn through the payment provider once their hold ends.
-- **Phone.** In Managed mode your phone reaches your computer from anywhere through Collective; the connection is end-to-end encrypted, and traffic that can't go directly is paid in credits. Local mode, on your own network, never touches Collective and costs nothing.
+- **Phone.** In Managed mode [BlackShard Mobile](#blackshard-mobile) reaches your computer from anywhere through Collective; the connection is end-to-end encrypted, and traffic that can't go directly is paid in credits. Local mode, on your own network, never touches Collective and costs nothing.
 - **Organizations.** An organization can run its own Collective on its own servers, a separate network where everything works the same and the balance is set by its administrator. Choose the server from the Sync tab or the **Open from Collective** window.
 
 When the app first opens, it asks you to confirm that you are over 18 and accept the Terms of use, having read the Privacy notice; both are in the app. Details are in [Obsidian Collective](docs/en/collective.md).
+
+## BlackShard Mobile
+
+BlackShard Mobile is BlackShard on your phone: the whole interface as a web app, while your data and all the work stay on your computer. Pair it with **Connect a mobile device** in the profile menu. The phone reaches the computer over an end-to-end encrypted connection, either on your own network or VPN (Local, free) or from anywhere through Obsidian Collective (Managed, where only traffic that can't go directly costs credits). It carries the same version and the same Apache-2.0 license as the desktop app. Installing on iPhone and Android, pairing, notifications, security and troubleshooting are in [BlackShard Mobile](docs/en/mobile.md).
+
+## Engram World
+
+Engram World is an isometric world where your digital clone lives and works: when the clone uses a tool, its character walks to that tool's item and the tool runs when it arrives, and between jobs it eats, sleeps, exercises and passes the time. It is a separate desktop app in [`world/`](world) that runs no model of its own; it connects to BlackShard's [OpenAI-compatible API](#openai-compatible-api-and-mcp) with a key from **Chat settings → API & MCP**, and BlackShard reports each job and tool step back to it. It has no public release yet: build it from source as described in [its README](world/README.md).
 
 ## Languages
 
@@ -594,6 +604,7 @@ blackshard/
 │   ├── components/         Shared and feature components, including the UI kit in components/ui
 │   ├── brain/              The 3D brain (three.js engine, worker, widget and dialog)
 │   ├── about/              Built-in introduction, guide, FAQ and About tab
+│   ├── mobile/             BlackShard Mobile, the phone app (mobile-sw/ holds its service worker)
 │   ├── i18n/               Language registry and dictionaries
 │   ├── lib/                API client, formatting, hooks and helpers
 │   └── data/               The question sets (Turkish and English)
@@ -603,12 +614,14 @@ blackshard/
 │   ├── src/search/         Memory index (OpenSearch) and photo search
 │   ├── src/experience/     Conversation import, transcription and speakers
 │   ├── src/tools/          Built-in and MCP tools for the digital clone
+│   ├── src/mobile/         The phone connection: pairing, Local and Managed, commands and Web Push
 │   ├── locales/            Backend messages per language
 │   └── prompts/            The digital clone's system prompt per language
 ├── docs/                   Documentation (en, tr), the OpenAPI specification and screenshots
 ├── native/                 Sources for the Python engines (voice, face, talking face, body, image, music, perception, DNA)
 ├── scripts/                Build scripts for the sidecars
 ├── examples/personas/      Fictional test personas for development
+├── world/                  Engram World, a separate app (see world/README.md)
 ```
 
 ## Documentation
@@ -624,6 +637,7 @@ Technical documentation is available in English and Turkish in [`docs/`](docs).
 | Models and the digital clone | [AI pipeline](docs/en/ai-pipeline.md) | [Yapay zekâ hattı](docs/tr/ai-pipeline.md) |
 | The `.blackshard` file | [Engram format](docs/en/engram-format.md) | [Engram formatı](docs/tr/engram-format.md) |
 | Cloud Sync, Specters, conversations, credits and earnings | [Obsidian Collective](docs/en/collective.md) | [Obsidian Collective](docs/tr/collective.md) |
+| The phone app | [BlackShard Mobile](docs/en/mobile.md) | [BlackShard Mobile](docs/tr/mobile.md) |
 | Threat model and protections | [Security](docs/en/security.md) | [Güvenlik](docs/tr/security.md) |
 | Translations and new languages | [Internationalization](docs/en/internationalization.md) | [Çok dillilik](docs/tr/internationalization.md) |
 | Working on the code | [Development](docs/en/development.md) | [Geliştirme](docs/tr/development.md) |

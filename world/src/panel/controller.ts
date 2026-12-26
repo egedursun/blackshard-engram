@@ -13,7 +13,7 @@ import { apply, fileProblem, fresh, limitsKnown, noteUnread, resetUnread, upsert
 import { problemText } from "./problem";
 import { detect, t, type Key, type Lang } from "./strings";
 import { quoteOf } from "../ui/chat/selection-ask";
-import { OUTBOX } from "./rules";
+import { LOCKED_CODE, LOCKED_RETRY_MS, OUTBOX } from "./rules";
 
 const RECOUNT_MS = 300;
 
@@ -163,12 +163,15 @@ export class PanelController {
   private frame: Frame;
   private nextKey = 1;
   private asked = false;
+  private failedImages = new Set<number>();
+  private unsentImages: ScreenMessage[] = [];
   private told = new Set<number>();
   private announced = new Set<number>();
   private chosen = false;
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
   private offlineTimer: ReturnType<typeof setTimeout> | null = null;
   private offlineTries = 0;
+  private lockedTimer: ReturnType<typeof setTimeout> | null = null;
   private idsCache: { from: MessageView[]; ids: number[]; byId: Map<number, MessageView> } = { from: [], ids: [], byId: new Map() };
   private queuedIdsCache: number[] = [];
   private rowsCache: { from: number[]; rows: Row[] } = { from: [], rows: [] };
@@ -320,6 +323,18 @@ export class PanelController {
     this.patch({ toasts: this.ui.toasts.filter((t) => t.id !== id) });
   };
 
+  imageFailed(attachment_id: number, stalled: boolean): void {
+    if (this.failedImages.has(attachment_id)) return;
+    this.failedImages.add(attachment_id);
+    const asked = this.deps.api.attachmentStatus?.(attachment_id) ?? Promise.resolve(null);
+    void asked
+      .catch(() => null)
+      .then((status) => {
+        const report: ScreenMessage = { type: "image_failed", attachment_id, status, stalled };
+        if (!this.say(report)) this.unsentImages.push(report);
+      });
+  }
+
   private say(message: ScreenMessage): boolean {
     return this.wire?.send(message) ?? false;
   }
@@ -407,8 +422,46 @@ export class PanelController {
     if (this.sendingTimer) clearTimeout(this.sendingTimer);
     if (this.recountTimer) clearTimeout(this.recountTimer);
     this.clearOffline();
+    this.clearLocked();
     this.wire?.close();
     if (this.searchTimer) clearTimeout(this.searchTimer);
+  }
+
+  private clearLocked(): void {
+    if (this.lockedTimer) clearTimeout(this.lockedTimer);
+    this.lockedTimer = null;
+  }
+
+  private waitForSignIn(connection_id: number, api_key: string): void {
+    this.clearLocked();
+    this.lockedTimer = setTimeout(() => void this.signInOnceOpen(connection_id, api_key), LOCKED_RETRY_MS);
+  }
+
+  private async signInOnceOpen(connection_id: number, api_key: string): Promise<void> {
+    this.lockedTimer = null;
+    if (this.state.phase !== "login" || this.state.loginError?.code !== LOCKED_CODE || this.ui.busyLogin) return;
+    try {
+      await this.deps.api.login({ connection_id, api_key });
+    } catch (e) {
+      if (this.state.phase !== "login" || this.state.loginError?.code !== LOCKED_CODE) return;
+      if (e instanceof ApiError && e.text && e.text.code !== LOCKED_CODE) {
+        this.state.loginError = e.text;
+        this.emit();
+        return;
+      }
+      this.waitForSignIn(connection_id, api_key);
+      return;
+    }
+    this.signedIn(connection_id, api_key);
+  }
+
+  private signedIn(connection_id: number, api_key: string): void {
+    rememberConnection(this.doc.defaultView, connection_id);
+    this.ui = { ...this.ui, switching: false };
+    void this.deps.keys?.store(connection_id, api_key).catch(() => this.deps.onKeyNotKept?.());
+    this.patch({ busyLogin: false });
+    if (this.ui.local) void this.loadSetup();
+    this.open();
   }
 
   async loadSetup(): Promise<void> {
@@ -434,6 +487,7 @@ export class PanelController {
       this.open();
       return true;
     } catch (e) {
+      if (e instanceof ApiError && e.text?.code === LOCKED_CODE) this.waitForSignIn(connection_id, api_key);
       return e instanceof ApiError ? e.text : null;
     }
   }
@@ -554,16 +608,12 @@ export class PanelController {
 
   async login(connection_id: number, api_key: string): Promise<void> {
     if (this.ui.busyLogin) return;
+    this.clearLocked();
     this.state.loginError = null;
     this.patch({ busyLogin: true });
     try {
       await this.deps.api.login({ connection_id, api_key: api_key.trim() });
-      rememberConnection(this.doc.defaultView, connection_id);
-      this.ui = { ...this.ui, switching: false };
-      void this.deps.keys?.store(connection_id, api_key.trim()).catch(() => this.deps.onKeyNotKept?.());
-      this.patch({ busyLogin: false });
-      if (this.ui.local) void this.loadSetup();
-      this.open();
+      this.signedIn(connection_id, api_key.trim());
     } catch (e) {
       this.state.loginError = e instanceof ApiError ? e.text : null;
       if (!this.state.loginError) {
@@ -571,11 +621,13 @@ export class PanelController {
         this.offline();
         return;
       }
+      if (this.state.loginError.code === LOCKED_CODE) this.waitForSignIn(connection_id, api_key.trim());
       this.patch({ busyLogin: false });
     }
   }
 
   private open(): void {
+    this.clearLocked();
     this.wire?.close();
     this.state.phase = "open";
     this.state.loginError = null;
@@ -626,6 +678,7 @@ export class PanelController {
     if (s === "open") this.say({ type: "visibility", visible: !this.doc.hidden });
     if (s === "open" && this.state.selected !== null) this.say({ type: "conversation_open", conversation_id: this.state.selected });
     if (s === "open") for (const o of this.outbox.values()) this.say(o.message);
+    if (s === "open") this.unsentImages = this.unsentImages.filter((m) => !this.say(m));
     if (s === "closed" && this.queue.length) this.flush();
     if (s === "closed" && this.state.phase === "open") {
       void this.deps.api.session().then(
@@ -636,6 +689,15 @@ export class PanelController {
       );
     }
     this.emit();
+  }
+
+  private redress(): void {
+    void this.deps.api.settings().then(
+      (s) => {
+        if (s?.looks) character.serve(s.looks);
+      },
+      () => {},
+    );
   }
 
   receive(env: ServerEnvelope): void {
@@ -652,6 +714,7 @@ export class PanelController {
     let changed = false;
     for (const env of batch) {
       this.deps.onEvent?.(env);
+      if (env.event.type === "activity_state" && env.event.activity === "wardrobe" && env.event.status === "done") this.redress();
       if (this.ui.sending && (env.event.type === "message" || env.event.type === "chat_state" || env.event.type === "refused" || env.event.type === "conversation")) {
         this.doneSending(false);
         changed = true;
