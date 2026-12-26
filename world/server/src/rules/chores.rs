@@ -112,7 +112,7 @@ pub const CHORE_ITEMS: [(&str, &str); 12] = [
     ("windows", CLOSET),
 ];
 
-pub const CHORE_STOPS: [(&str, &[(&str, bool)]); 8] = [
+pub const CHORE_STOPS: [(&str, &[(&str, bool)]); 9] = [
     ("wipe_table", &[(SINK, false), ("dining_table", false), (SINK, false)]),
     ("laundry", &[(BASKET, false), ("washing_machine", false)]),
     ("trash", &[(BIN, false), (CHUTE, false), (BIN, false)]),
@@ -121,6 +121,7 @@ pub const CHORE_STOPS: [(&str, &[(&str, bool)]); 8] = [
     ("mop", &[(CLOSET, false), ("kitchen_island", false), (CLOSET, false)]),
     ("clean_bathroom", &[(BASKET, false), ("shower", false), (BASKET, false)]),
     ("windows", &[(CLOSET, false), ("glass_wall", false), (CLOSET, false)]),
+    ("make_bed", &[("bed", false), ("bed", true)]),
 ];
 
 pub fn chore(id: &str) -> Option<&'static Chore> {

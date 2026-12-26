@@ -12,7 +12,7 @@ import { spotOf } from "../../kit";
 import type { Ctx, FxState, Info, Kit, Live, Phase, Spot } from "../../types";
 import { bow } from "../../salon/common";
 import { clamp01, fadeHeld, lookTo, pt, seg, smooth, stand, step } from "../../private/util";
-import { COMMON, cutStand, hinge, hump, local, mix, reachTo, seamed, shown } from "./common";
+import { COMMON, cutStand, hinge, hump, local, mix, reachTo, seamed, settled, shown } from "./common";
 
 export const SCRUB = {
   reachIn: 0.12,
@@ -31,6 +31,7 @@ export const SCRUB = {
   loop: 6.4,
   loopMarks: [0, 0.4, 2.8, 3.4, 5.4, 6.4],
   squirts: 3,
+  exitBlend: 0.05,
   marks: { stepIn: 0.7, grab: 0.8, lift: 0.6, turn: 0.6, raise: 0.6, spray: 1.5, swap: 0.9, place: 0.9, stepOut: 0.6 },
 };
 
@@ -298,13 +299,13 @@ function enterFrame(g: Geo, t: number): Frame {
   return swapTools(f, k, aimPoint(f), rL, true, 0.3);
 }
 
-function exitFrame(g: Geo, t: number): Frame {
+function exitFrame(g: Geo, t: number, info: Info): Frame {
   const m = EXIT_MARKS;
   const { i, k } = seg(t, m);
   if (i === 0) {
     const f = atShower(g, t);
     const [rR, rL] = restPalms(f);
-    return swapTools(f, k, rR, rL, false);
+    return settled(info, swapTools(f, k, rR, rL, false), k);
   }
   if (i === 1) {
     const w = easedWalk(pathOf(g.back), 0, BACK, t, g.b.look);
@@ -333,8 +334,8 @@ function cleanFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const g = geo(ctx);
   if (phase === "loop") return seamed((u) => scrubLoop(g, u), C.loopMarks)(t);
   if (phase === "enter") return seamed((u) => enterFrame(g, u), ENTER_MARKS.filter((_, i) => i !== 4 && i !== 5 && i !== 6 && i !== 7))(t);
-  if (info.cut && info.from) return cutStand(info, [], t);
-  return seamed((u) => exitFrame(g, u), EXIT_MARKS.filter((_, i) => i !== 2 && i !== 3))(t);
+  if (info.cut && info.from) return settled(info, cutStand(info, [], t), t / CLEAN_EXIT);
+  return seamed((u) => exitFrame(g, u, info), EXIT_MARKS.filter((_, i) => i !== 2 && i !== 3))(t);
 }
 
 export function toolsHeld(st: Pick<FxState, "move" | "phase" | "t" | "cut" | "k" | "stopped">): boolean {
@@ -371,6 +372,7 @@ export const CLEAN_KITS: Kit[] = [
         enter: CLEAN_ENTER,
         loop: C.loop,
         exit: CLEAN_EXIT,
+        exitBlend: C.exitBlend,
         stops: ["laundry_basket", "shower", "laundry_basket"],
         facing: "free",
         allow: [{ body: /^(hand|forearm)\./, part: /^basket\.(shelf|caddy|stand|spray.*|brush.*|rim)$/ }],

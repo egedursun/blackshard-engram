@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BOARD } from "../../src/items/chores";
 import { MATTRESS_TOP } from "../../src/items/private/bedroom";
 import { IRON } from "../../src/anim/kits/chores/linen/board";
-import { MAKE_BED } from "../../src/anim/kits/chores/linen/bed";
+import { MAKE_MARKS, MAKE_ROUTES } from "../../src/anim/kits/chores/linen/bed";
 import { CLEAN_MARKS, toolsHeld } from "../../src/anim/kits/chores/linen/bath";
 import { LAUNDRY_MARKS, laundryShown } from "../../src/anim/kits/chores/linen/laundry";
 import { BOARD_WORK } from "../../src/anim/kits/chores/linen/board";
@@ -15,6 +15,10 @@ import { runFor } from "./harness";
 const BODIES = ["male", "female"] as const;
 const LIFT = 0.25;
 const STOP = 0.6;
+
+function inside(p: { x: number; y: number }, b: number[]): boolean {
+  return p.x > b[0] && p.x < b[2] && p.y > b[1] && p.y < b[3];
+}
 
 function fromBox(b: [number, number, number, number], p: { x: number; y: number }): number {
   return Math.hypot(Math.max(b[0] - p.x, 0, p.x - b[2]), Math.max(b[1] - p.y, 0, p.y - b[3]));
@@ -88,32 +92,55 @@ describe("linen chores", () => {
     expect(Math.hypot(last.x - b.stand.x, last.y - b.stand.y)).toBeLessThan(0.05);
   });
 
-  it("makes the bed kneeling on it with both hands on the duvet and the pillow", () => {
+  it("makes the bed standing beside it, with the hands on the duvet and the pillows, never on the mattress", () => {
+    const m = move("make_bed");
+    const bed = copiesOf("bed")[0];
+    const box = bed.box;
+    const over = (p: number[]) => p[0] > box[0] && p[0] < box[2] && p[2] > box[1] && p[2] < box[3];
     const top = MATTRESS_TOP;
-    const box = copiesOf("bed")[0].box;
-    for (const body of BODIES)
-      for (const t of [1.2, 2.1, 3.0, 3.8, 4.8]) {
-        const s = snap("make_bed", move("make_bed").enter + t, { body });
+    const E = MAKE_MARKS.enter;
+    const X = MAKE_MARKS.exit;
+    const working = [E[4] + 0.1, E[4] + 0.6, E[5] - 0.1, m.enter + 1.2, m.enter + 2.2, m.enter + 3.2, m.enter + 4.2, m.enter + 5.0];
+    const plumping = [X[4] + 0.2, X[4] + 0.9, X[5] - 0.2];
+    for (const body of BODIES) {
+      const run = runFor(m, bed.id, { body, loops: 1 });
+      for (let t = 0; t <= run.end; t += 0.1) {
+        const a = run.actor.at(t);
+        expect(a.rootY, `${body} stays on the floor at ${t.toFixed(1)}`).toBe(0);
+        expect(a.pose.hips[1], `${body} stands at ${t.toFixed(1)}`).toBeGreaterThan(-0.12);
+        expect(inside({ x: a.x, y: a.y }, box), `${body} stays off the bed at ${t.toFixed(1)}`).toBe(false);
+      }
+      for (const t of [...working, ...plumping.map((u) => m.enter + m.loop + u)]) {
+        const s = snap("make_bed", t, { body, stop: m.enter + m.loop });
         for (const side of ["L", "R"] as const) {
           const h = s.af.frame.hands[side]!;
           const y = h.p[1] + (s.af.frame.rootY ?? 0);
-          expect(y, `${body} ${side} above the duvet at ${t}`).toBeGreaterThan(top);
-          expect(y, `${body} ${side} near the duvet at ${t}`).toBeLessThan(top + LIFT);
-          expect(h.p[0] > box[0] && h.p[0] < box[2] && h.p[2] > box[1] && h.p[2] < box[3], `${body} ${side} over the bed at ${t}`).toBe(true);
-          expect(s.af.reach[side] ?? 0, `${body} ${side} reach at ${t}`).toBeLessThan(0.012);
+          expect(y, `${body} ${side} above the bedding at ${t.toFixed(2)}`).toBeGreaterThan(top);
+          expect(y, `${body} ${side} on the bedding at ${t.toFixed(2)}`).toBeLessThan(top + LIFT);
+          expect(over(h.p), `${body} ${side} over the bed at ${t.toFixed(2)}`).toBe(true);
         }
-        expect(s.af.rootY, `${body} kneels on the mattress`).toBeCloseTo(top - MAKE_BED.knee.sink, 3);
       }
-    const run = runFor(move("make_bed"), copiesOf("bed")[0].id, { loops: 1 });
-    const bed = copiesOf("bed")[0];
+    }
+    const run = runFor(m, bed.id, { loops: 1 });
     expect(Math.hypot(run.actor.at(0).x - bed.stand.x, run.actor.at(0).y - bed.stand.y)).toBeLessThan(0.01);
-    expect(Math.hypot(run.actor.at(run.end).x - bed.stand.x, run.actor.at(run.end).y - bed.stand.y)).toBeLessThan(0.05);
+    const loop = run.actor.at(m.enter + m.loop / 2);
+    expect(loop.x < box[0] || loop.x > box[2], "the loop is on the far side of the bed").toBe(true);
+    expect(Math.hypot(loop.x - bed.stand.x, loop.y - bed.stand.y)).toBeGreaterThan(box[2] - box[0]);
+    const alt = bed.alt!;
+    expect(Math.hypot(run.actor.at(run.end).x - alt.stand.x, run.actor.at(run.end).y - alt.stand.y)).toBeLessThan(0.05);
+    for (const path of [MAKE_ROUTES.there, MAKE_ROUTES.back])
+      for (let n = 1; n < path.length; n++)
+        for (let q = 0; q <= 1; q += 0.05) {
+          const p = { x: path[n - 1].x + (path[n].x - path[n - 1].x) * q, y: path[n - 1].y + (path[n].y - path[n - 1].y) * q };
+          expect(inside(p, box), `walk crosses the bed at ${p.x.toFixed(2)},${p.y.toFixed(2)}`).toBe(false);
+        }
   });
 
   it("visits its stops in order and keeps single-stop moves at their item", () => {
     expect(move("laundry").stops).toEqual(["laundry_basket", "washing_machine"]);
     expect(move("clean_bathroom").stops).toEqual(["laundry_basket", "shower", "laundry_basket"]);
-    for (const id of ["fold", "iron", "make_bed"]) expect(move(id).stops ?? [], id).toEqual([]);
+    expect(move("make_bed").stops).toEqual(["bed", "bed.alt"]);
+    for (const id of ["fold", "iron"]) expect(move(id).stops ?? [], id).toEqual([]);
     const basket = copiesOf("laundry_basket")[0];
     const washer = copiesOf("washing_machine")[0];
     const shower = copiesOf("shower")[0];

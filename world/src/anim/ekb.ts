@@ -192,4 +192,5 @@ export const MULTI_STOP: Record<string, string[]> = {
   mop: ["cleaning_closet", "kitchen_island", "cleaning_closet"],
   clean_bathroom: ["laundry_basket", "shower", "laundry_basket"],
   windows: ["cleaning_closet", "glass_wall", "cleaning_closet"],
+  make_bed: ["bed", "bed.alt"],
 };

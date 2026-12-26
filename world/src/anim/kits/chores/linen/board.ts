@@ -40,7 +40,7 @@ export const IRON = {
   enterMarks: [0, 0.8, 1.3, 1.9, 2.4],
   exitMarks: [0, 0.5, 1.2, 1.4, 2.1],
   strokes: 2,
-  center: 0.08,
+  center: 0.06,
   along: 0.12,
   inward: 0.3,
   from: 0.12,
