@@ -233,6 +233,7 @@ export const STATES = {
   offline: { tr: "Bağlantı yok", en: "No connection" },
   working: { tr: "Çalışıyor", en: "Working" },
   dressing: { tr: "Giyiniyor", en: "Getting dressed" },
+  restyling: { tr: "Görünüşünü değiştiriyor", en: "Changing its look" },
 } satisfies Record<string, Phrase>;
 
 export function phraseOf(animation: string | null, lang: Lang): string | null {

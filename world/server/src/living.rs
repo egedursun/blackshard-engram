@@ -800,6 +800,9 @@ impl App {
             let told = crate::wardrobe::describe(&d.look, lang);
             row["wear"] = json!(told.worn);
             row["hair"] = json!(told.hair);
+            row["body"] = json!(told.body);
+            row["skin"] = json!(told.skin);
+            row["eyes"] = json!(told.eyes);
             row["beard"] = json!(told.beard);
         }
         row

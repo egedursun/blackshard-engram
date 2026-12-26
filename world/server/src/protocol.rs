@@ -651,6 +651,9 @@ pub struct ActivityView {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub dressing: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub restyle: Option<bool>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]

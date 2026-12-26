@@ -1022,6 +1022,7 @@ impl Stage {
             gained: gained.map(round1),
             at,
             dressing: act.wear.as_ref().is_some_and(|d| !d.beats.is_empty()).then_some(true),
+            restyle: act.wear.as_ref().is_some_and(|d| d.restyle()).then_some(true),
         }
     }
 
@@ -1614,6 +1615,7 @@ impl Stage {
         input["wear"] = serde_json::json!(told.worn);
         input["hair"] = serde_json::json!(told.hair);
         input["beard"] = serde_json::json!(told.beard);
+        input["body"] = serde_json::json!(told.body);
         if !d.changed.is_empty() {
             input["changed"] = serde_json::json!(d.changed);
         }

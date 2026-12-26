@@ -125,7 +125,7 @@ pub const ITEMS: [(&str, &str, &str); 83] = [
     ("bar_counter", "bar tezgahı", "bar counter"),
 ];
 
-pub const DOING: [(&str, &str, &str); 70] = [
+pub const DOING: [(&str, &str, &str); 71] = [
     ("eat", "yemek yiyorum", "I am eating a meal"),
     ("drink", "su içiyorum", "I am drinking water"),
     ("sleep", "uyuyorum", "I am sleeping"),
@@ -159,6 +159,11 @@ pub const DOING: [(&str, &str, &str); 70] = [
         crate::rules::wardrobe::DRESSING,
         "dolabın başında giyiniyorum",
         "I am getting dressed at the wardrobe",
+    ),
+    (
+        crate::rules::wardrobe::RESTYLING,
+        "dolabın başında görünüşümü değiştiriyorum",
+        "I am changing how I look at the wardrobe",
     ),
     ("mirror", "aynada kendime bakıyorum", "I am looking at myself in the mirror"),
     ("aquarium", "akvaryumdaki balıkları besliyorum", "I am feeding the fish in the aquarium"),
