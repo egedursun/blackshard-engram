@@ -13,18 +13,27 @@ export function offAngleEdges(g: THREE.BufferGeometry, tol = 1e-4): number {
   const idx = g.getIndex();
   const n = idx ? idx.count : p.count;
   const at = (i: number) => (idx ? idx.getX(i) : i);
-  let off = 0;
+  const key = (i: number) => `${p.getX(i).toFixed(5)},${p.getY(i).toFixed(5)}`;
+  const edges = new Map<string, { count: number; a: number; b: number }>();
   for (let t = 0; t + 2 < n; t += 3)
-    for (const [a, b] of [
+    for (const [u, v] of [
       [0, 1],
       [1, 2],
       [2, 0],
     ]) {
-      const dx = p.getX(at(t + b)) - p.getX(at(t + a));
-      const dy = p.getY(at(t + b)) - p.getY(at(t + a));
-      if (Math.hypot(dx, dy) < 1e-9) continue;
-      const k = Math.atan2(dy, dx) / FACET_STEP;
-      if (Math.abs(k - Math.round(k)) > tol) off++;
+      const a = at(t + u);
+      const b = at(t + v);
+      if (key(a) === key(b)) continue;
+      const k = [key(a), key(b)].sort().join("|");
+      const e = edges.get(k) ?? { count: 0, a, b };
+      e.count++;
+      edges.set(k, e);
     }
+  let off = 0;
+  for (const { count, a, b } of edges.values()) {
+    if (count !== 1) continue;
+    const k = Math.atan2(p.getY(b) - p.getY(a), p.getX(b) - p.getX(a)) / FACET_STEP;
+    if (Math.abs(k - Math.round(k)) > tol) off++;
+  }
   return off;
 }

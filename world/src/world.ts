@@ -121,6 +121,7 @@ export function buildWorld(hider: Hider | null, options: { reducedMotion?: boole
       const rig = actor.robot ? robotRig() : buildRig(lookFor(look ?? actor.body), { merged: true });
       const held = heldLayer();
       const marks = markLayer({ reducedMotion: options.reducedMotion });
+      marks.setHead(rig.headTop);
       const title = titleLayer();
       group.add(rig.root, held.group, marks.group, title.group);
       const b: Body = { name, actor, rig, held, marks, title, last: null, look };
@@ -204,6 +205,7 @@ export function buildWorld(hider: Hider | null, options: { reducedMotion?: boole
         b.look = body;
         group.remove(b.rig.root);
         b.rig = buildRig(lookFor(body), { merged: true });
+        b.marks.setHead(b.rig.headTop);
         group.add(b.rig.root);
       }
     },

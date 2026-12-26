@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { DIM, JOINTS, OFFSET, ORDER, PARENT, softBox, type JointName, type Rig } from "./rig";
+import { DIM, JOINTS, OFFSET, ORDER, PARENT, headTopOf, softBox, type JointName, type Rig } from "./rig";
 
 export const ROBOT_PALETTE = {
   plate: "#f2f5f9",
@@ -146,12 +146,14 @@ export function buildRobotRig(opts: { merged?: boolean } = {}): RobotRig {
   root.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) o.receiveShadow = true;
   });
+  const headTop = headTopOf(root, joints.head);
   if (opts.merged) mergeIntoSkin(root, joints, materials);
   let current = 1;
   return {
     root,
     joints,
     materials,
+    headTop,
     eyes,
     setEyes(level: number, color = ROBOT_PALETTE.eye) {
       eyes.emissive.set(level > 0.01 ? color : ROBOT_PALETTE.eyeOff);

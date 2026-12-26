@@ -3006,15 +3006,15 @@
      "has": "st.copies[c].lock = state =="
     },
     {
-     "at": "src/fx/marks.ts:184",
-     "has": "function lock"
+     "at": "src/fx/marks.ts:571",
+     "has": "lock: fixed(\"lock\""
     },
     {
-     "at": "src/world.ts:236",
+     "at": "src/world.ts:242",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
-     "at": "src/fx/marks.ts:22",
+     "at": "src/fx/mark-rules.ts:34",
      "has": "lock: CUES.lock,"
     }
    ],
@@ -12247,7 +12247,7 @@
      "has": "private item(s: ItemState): void {"
     },
     {
-     "at": "src/world.ts:236",
+     "at": "src/world.ts:242",
      "has": "for (const [id, c] of cues.items) {"
     }
    ],
@@ -13249,7 +13249,7 @@
    "text": "Simple human and humanoid silhouettes, equally simple items, a clean white space-station look.",
    "impl": [
     {
-     "at": "src/character/rig.ts:461",
+     "at": "src/character/rig.ts:476",
      "has": "export function buildRig"
     },
     {
@@ -14664,11 +14664,11 @@
      "has": "title:"
     },
     {
-     "at": "src/fx/title.ts:39",
+     "at": "src/fx/title.ts:78",
      "has": "export function titleLayer"
     },
     {
-     "at": "src/world.ts:180",
+     "at": "src/world.ts:184",
      "has": "b.title.set("
     }
    ],
@@ -14695,7 +14695,7 @@
      "has": "const lit"
     },
     {
-     "at": "src/world.ts:236",
+     "at": "src/world.ts:242",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
@@ -14722,15 +14722,15 @@
      "has": "st.copies[c].lock = state =="
     },
     {
-     "at": "src/fx/marks.ts:184",
-     "has": "function lock"
+     "at": "src/fx/marks.ts:571",
+     "has": "lock: fixed(\"lock\""
     },
     {
-     "at": "src/world.ts:236",
+     "at": "src/world.ts:242",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
-     "at": "src/fx/marks.ts:22",
+     "at": "src/fx/mark-rules.ts:34",
      "has": "lock: CUES.lock,"
     }
    ],
@@ -14754,16 +14754,16 @@
      "has": "queue:"
     },
     {
-     "at": "src/fx/marks.ts:159",
+     "at": "src/fx/marks.ts:331",
      "has": "function queue"
     },
     {
-     "at": "src/world.ts:213",
+     "at": "src/world.ts:218",
      "has": "const n"
     },
     {
-     "at": "src/fx/marks.ts:21",
-     "has": "queue:"
+     "at": "src/fx/mark-rules.ts:33",
+     "has": "queue: CUES.queue,"
     }
    ],
    "rust": [
@@ -18346,15 +18346,15 @@
      "has": "pub fn title_of"
     },
     {
-     "at": "src/fx/title.ts:39",
+     "at": "src/fx/title.ts:78",
      "has": "export function titleLayer"
     },
     {
-     "at": "src/world.ts:236",
+     "at": "src/world.ts:242",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
-     "at": "src/world.ts:213",
+     "at": "src/world.ts:218",
      "has": "const n"
     }
    ],
@@ -18602,11 +18602,11 @@
      "has": "id: \"think\","
     },
     {
-     "at": "src/fx/marks.ts:113",
+     "at": "src/fx/marks.ts:297",
      "has": "function think"
     },
     {
-     "at": "src/fx/marks.ts:418",
+     "at": "src/fx/marks.ts:630",
      "has": "export function markLayer"
     }
    ],
@@ -18643,11 +18643,11 @@
      "has": "id: \"talk\","
     },
     {
-     "at": "src/fx/marks.ts:134",
+     "at": "src/fx/marks.ts:314",
      "has": "function talk"
     },
     {
-     "at": "src/fx/marks.ts:418",
+     "at": "src/fx/marks.ts:630",
      "has": "export function markLayer"
     }
    ],
@@ -18661,7 +18661,7 @@
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
     "tests/marks-moves.test.ts::${id} shows the ${kind} mark above the character",
     "tests/marks.test.ts::builds every mark kind as a screen-facing badge that never casts a shadow and draws on top",
-    "tests/marks.test.ts::draws the talk balloon as left-aligned text lines, not a centred filter icon",
+    "tests/marks.test.ts::draws the talk balloon as left-aligned text lines whose second line types out",
     "tests/anim/beats-corridor.test.ts::talk faces the camera with small hand gestures under a balloon"
    ],
    "status": "OK"
@@ -18685,11 +18685,11 @@
      "has": "id: \"queue\","
     },
     {
-     "at": "src/fx/marks.ts:159",
+     "at": "src/fx/marks.ts:331",
      "has": "function queue"
     },
     {
-     "at": "src/fx/marks.ts:418",
+     "at": "src/fx/marks.ts:630",
      "has": "export function markLayer"
     }
    ],
@@ -18726,15 +18726,15 @@
      "has": "id: \"approval\","
     },
     {
-     "at": "src/fx/marks.ts:184",
-     "has": "function lock"
+     "at": "src/fx/marks.ts:571",
+     "has": "lock: fixed(\"lock\""
     },
     {
      "at": "src/anim/actor.ts:576",
      "has": "const lock"
     },
     {
-     "at": "src/fx/marks.ts:418",
+     "at": "src/fx/marks.ts:630",
      "has": "export function markLayer"
     }
    ],
@@ -20005,7 +20005,7 @@
      "has": "export function zzzStrength"
     },
     {
-     "at": "src/fx/marks.ts:214",
+     "at": "src/fx/marks.ts:458",
      "has": "export function zGeometry"
     }
    ],
@@ -22389,11 +22389,11 @@
      "has": "const askUser"
     },
     {
-     "at": "src/fx/marks.ts:290",
-     "has": "function question"
+     "at": "src/fx/marks.ts:574",
+     "has": "question: fixed(\"question\""
     },
     {
-     "at": "src/fx/marks.ts:418",
+     "at": "src/fx/marks.ts:630",
      "has": "export function markLayer"
     },
     {
@@ -23091,8 +23091,8 @@
      "has": "const agentStop"
     },
     {
-     "at": "src/fx/marks.ts:314",
-     "has": "const { group, body } ="
+     "at": "src/fx/marks.ts:398",
+     "has": "function orbRed"
     }
    ],
    "rust": [
@@ -23104,7 +23104,7 @@
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
     "tests/marks-moves.test.ts::${id} shows the ${kind} mark above the character",
-    "tests/marks.test.ts::gives the stop orb a bloom halo",
+    "tests/marks.test.ts::gives the stop alert and the idea bulb a square, additive glow",
     "tests/anim/beats-meeting.test.ts::agent_stop glows a red orb above the head that fades away"
    ],
    "status": "PARTIAL",

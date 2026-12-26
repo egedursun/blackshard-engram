@@ -4,6 +4,7 @@ export const MARK_SIZE = {
   world: 0.3,
   minPx: 26,
   head: 0.13,
+  crown: 0.29,
   clear: 0.22,
   gap: 0.15,
   order: 30,
@@ -58,7 +59,6 @@ export const MARK_TONE = {
 export const MARK_MOTION = {
   from: 0.62,
   overshoot: 1.25,
-  rise: 0.18,
   out: 0.9,
   fadeIn: 1.6,
   beat: 1.4,

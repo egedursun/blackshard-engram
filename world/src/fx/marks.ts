@@ -615,16 +615,15 @@ export function popIn(k: number, overshoot = MARK_MOTION.overshoot): number {
   return 1 + (overshoot + 1) * x * x * x + overshoot * x * x;
 }
 
-export function markGrow(k: number, leaving: boolean, still: boolean): { scale: number; rise: number; alpha: number } {
+export function markGrow(k: number, leaving: boolean, still: boolean): { scale: number; alpha: number } {
   const c = Math.min(1, Math.max(0, k));
   const a = Math.min(1, c * MARK_MOTION.fadeIn);
-  if (still) return { scale: 1, rise: 0, alpha: a };
-  if (leaving) return { scale: MARK_MOTION.out + (1 - MARK_MOTION.out) * c, rise: 0, alpha: a };
-  const e = 1 - (1 - c) * (1 - c);
-  return { scale: MARK_MOTION.from + (1 - MARK_MOTION.from) * popIn(c), rise: -(1 - e) * MARK_MOTION.rise, alpha: a };
+  if (still) return { scale: 1, alpha: a };
+  if (leaving) return { scale: MARK_MOTION.out + (1 - MARK_MOTION.out) * c, alpha: a };
+  return { scale: MARK_MOTION.from + (1 - MARK_MOTION.from) * popIn(c), alpha: a };
 }
 
-export type MarkLayer = { group: THREE.Group; update(s: Solved | null, time: number): void; frame(view: MarkView): void; top(): THREE.Vector3 | null; shown(): { kind: string; at: THREE.Vector3; size: number; depth: number }[] };
+export type MarkLayer = { group: THREE.Group; setHead(top: number | undefined): void; update(s: Solved | null, time: number): void; frame(view: MarkView): void; top(): THREE.Vector3 | null; shown(): { kind: string; at: THREE.Vector3; size: number; depth: number }[] };
 
 type Live = { b: Built; k: number; leaving: boolean };
 
@@ -638,6 +637,7 @@ export function markLayer(options: MarkOptions = {}): MarkLayer {
   let active: Live[] = [];
   let view: MarkView = DEFAULT_VIEW;
   const up = SCREEN_UP.y;
+  let raise = 0;
   const place = () => {
     const s = markScale(view.perPx);
     const total = active.reduce((a, { b }) => a + b.width, 0) + Math.max(0, active.length - 1) * MARK_SIZE.gap;
@@ -647,7 +647,7 @@ export function markLayer(options: MarkOptions = {}): MarkLayer {
     for (const { b, k, leaving } of active) {
       const g = markGrow(k, leaving, ctx.still);
       const size = s * g.scale;
-      const lift = (MARK_SIZE.clear + size * depth + g.rise * s) / up;
+      const lift = (MARK_SIZE.clear + size * depth) / up;
       b.group.quaternion.copy(view.quaternion);
       b.group.position.set(anchor.x, anchor.y + lift, anchor.z);
       b.group.position.addScaledVector(right, (x + b.width / 2) * s);
@@ -657,11 +657,14 @@ export function markLayer(options: MarkOptions = {}): MarkLayer {
   };
   return {
     group,
+    setHead(top) {
+      raise = top === undefined ? 0 : Math.max(0, top - MARK_SIZE.crown);
+    },
     update(s, time) {
       for (const { b } of built.values()) b.group.visible = false;
       active = [];
       if (!s) return;
-      anchor.copy(worldJoint(s, "head", [0, MARK_SIZE.head, 0]));
+      anchor.copy(worldJoint(s, "head", [0, MARK_SIZE.head + raise, 0]));
       for (const m of s.marks) {
         const make = BUILD[m.kind];
         if (!make) continue;

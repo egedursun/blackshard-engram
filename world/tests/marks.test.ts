@@ -9,6 +9,7 @@ import { buildRobotRig } from "../src/character/robot";
 import { CAPSULE, capsuleLayer, capsuleSize } from "../src/fx/capsule";
 import { pixelText } from "../src/fx/glyph";
 import { titleLayer, TITLE } from "../src/fx/title";
+import { MARK_TONE } from "../src/fx/mark-rules";
 import { DEFAULT_VIEW, MARK_COLORS, MARK_GLYPHS, MARK_MOTION, MARK_PLATE, MARK_SIZE, markGrow, markLayer, markScale } from "../src/fx/marks";
 import { FOLLOW_WIDTH, SCREEN_UP } from "../src/scene/camera";
 import { BRAND, CUES, contrast } from "../src/scene/theme";
@@ -46,11 +47,26 @@ function inkOf(g: THREE.Object3D): THREE.Mesh {
   return meshesOf(g).find((m) => m.name !== "fx.mark.bloom")!;
 }
 
-function colours(m: THREE.Mesh): Set<string> {
+const BYTE = 1.5 / 255;
+
+function colours(m: THREE.Mesh): { has(hex: string): boolean; tinted(hex: string, lift: number): boolean } {
   const c = m.geometry.getAttribute("color");
-  const out = new Set<string>();
-  for (let i = 0; i < c.count; i++) if (c.getW(i) > 0.01) out.add(`#${new THREE.Color().setRGB(c.getX(i), c.getY(i), c.getZ(i)).getHexString()}`);
-  return out;
+  const seen: THREE.Color[] = [];
+  for (let i = 0; i < c.count; i++) if (c.getW(i) > 0.01) seen.push(new THREE.Color().setRGB(c.getX(i), c.getY(i), c.getZ(i)).convertLinearToSRGB());
+  return {
+    has(hex: string) {
+      const t = new THREE.Color(hex).convertLinearToSRGB();
+      return seen.some((s) => Math.abs(s.r - t.r) < BYTE && Math.abs(s.g - t.g) < BYTE && Math.abs(s.b - t.b) < BYTE);
+    },
+    tinted(hex: string, lift: number) {
+      const a = new THREE.Color(hex).convertLinearToSRGB();
+      return seen.some((s) => {
+        const k = a.r < 1 ? (s.r - a.r) / (1 - a.r) : a.g < 1 ? (s.g - a.g) / (1 - a.g) : (s.b - a.b) / (1 - a.b);
+        if (k < -BYTE || k > lift + BYTE) return false;
+        return [s.r - a.r - k * (1 - a.r), s.g - a.g - k * (1 - a.g), s.b - a.b - k * (1 - a.b)].every((d) => Math.abs(d) < 2 * BYTE);
+      });
+    },
+  };
 }
 
 function snapshot(g: THREE.Object3D): string {
@@ -111,7 +127,8 @@ describe("overhead marker system", () => {
       const { g } = shown(kind, DEFAULT_PX, 3);
       const c = colours(inkOf(g));
       expect(c.has(BRAND.background), kind).toBe(true);
-      expect(c.has(kind === "orb_red" ? BRAND.foreground : ACCENT[kind]!), kind).toBe(true);
+      if (kind === "orb_red") expect(c.has(BRAND.foreground), kind).toBe(true);
+      else expect(c.tinted(ACCENT[kind]!, MARK_TONE.inkTop), kind).toBe(true);
     }
     expect(colours(inkOf(shown("idea").g)).has(BRAND.muted)).toBe(true);
   });
@@ -228,14 +245,12 @@ describe("one family of overhead marks", () => {
     expect(appear[0].scale).toBeCloseTo(MARK_MOTION.from, 6);
     expect(peak).toBeGreaterThan(1);
     expect(peak).toBeLessThanOrEqual(1.08);
-    expect(appear[40]).toEqual({ scale: 1, rise: 0, alpha: 1 });
-    expect(appear[0].rise).toBeLessThan(0);
+    expect(appear[40]).toEqual({ scale: 1, alpha: 1 });
     const leave = Array.from({ length: 41 }, (_, i) => markGrow(1 - i / 40, true, false));
     for (let i = 1; i < leave.length; i++) {
       expect(leave[i].scale).toBeLessThanOrEqual(leave[i - 1].scale + 1e-9);
       expect(leave[i].scale).toBeLessThanOrEqual(1);
       expect(leave[i].alpha).toBeLessThanOrEqual(leave[i - 1].alpha + 1e-9);
-      expect(leave[i].rise).toBe(0);
     }
     expect(leave[40].alpha).toBe(0);
   });
@@ -244,7 +259,6 @@ describe("one family of overhead marks", () => {
     for (let i = 0; i <= 20; i++) {
       const g = markGrow(i / 20, i % 2 === 0, true);
       expect(g.scale).toBe(1);
-      expect(g.rise).toBe(0);
     }
     for (const kind of ["think", "talk", "zzz", "doze", "idea", "orb_red"] as MarkKind[]) {
       const at = (t: number, reduced: boolean) => {
@@ -252,8 +266,8 @@ describe("one family of overhead marks", () => {
         layer.update(solved([{ kind, k: 1 }]), t);
         return snapshot(layer.group.getObjectByName(`fx.mark.${kind}`)!);
       };
-      expect(at(0.35, true), kind).toBe(at(2.15, true));
-      expect(at(0.35, false), kind).not.toBe(at(2.15, false));
+      expect(at(0.35, true), kind).toBe(at(0.9, true));
+      expect(at(0.35, false), kind).not.toBe(at(0.9, false));
     }
   });
 });
@@ -295,6 +309,15 @@ function markBottom(group: THREE.Object3D): number {
 }
 
 describe("robot task titles keep clear of the marks", () => {
+  it("records the real head top, hair and antenna included, on merged and unmerged rigs alike", () => {
+    for (const body of BODIES)
+      for (const style of HAIR_STYLES) {
+        const look = { body, outfit: { ...OUTFITS[body], hair: { ...OUTFITS[body].hair, style } } };
+        expect(buildRig(look, { merged: true }).headTop, `${body} ${style}`).toBeCloseTo(buildRig(look).headTop!, 6);
+      }
+    expect(buildRobotRig({ merged: true }).headTop).toBeCloseTo(buildRobotRig().headTop!, 6);
+  });
+
   it("lifts the title above whatever mark the robot shows, at every zoom", () => {
     const run = animScript({ id: "think", body: "male", robot: true });
     const f = run.cast[0].actor.at(run.length * 0.5);
@@ -337,6 +360,7 @@ describe("overhead marks keep clear of every head", () => {
         for (const perPx of [DEFAULT_PX, HOUSE_PX])
           for (const k of [0.25, 0.6, 0.85, 1]) {
             const layer = markLayer();
+            layer.setHead(rig.headTop);
             layer.update({ ...f, marks: [{ kind, k, n: 3 }], opacity: 1 }, 1.3);
             layer.frame({ quaternion: DEFAULT_VIEW.quaternion, perPx });
             const g = layer.group.getObjectByName(`fx.mark.${kind}`)!;
