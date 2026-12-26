@@ -200,7 +200,7 @@ Aynı sütunlara sahip iki tablo takımı: engramın videoları ve kayıtları i
 
 ### Geçişler
 
-İki veritabanı da `PRAGMA user_version` ile sürümlenir. Bir veritabanı açılırken geçişler sırayla ve bir işlem (transaction) içinde çalışır; işlenmeden önce yabancı anahtar denetiminden geçmeleri gerekir. Kullanıcı şeması `src-tauri/src/db.rs`, kayıt şeması `src-tauri/src/profiles.rs` dosyasında tanımlıdır. Veritabanı uygulamadan daha yeni olan bir engram reddedilir.
+İki veritabanı da uygulanan her geçiş adımını `schema_steps` tablosuna yazar; `PRAGMA user_version` uygulanan en yüksek adımı tutar, böylece eski sürümler de daha yeni bir veritabanını tanır. Bir veritabanı açılırken listede olup kayıtlı olmayan her adım küçükten büyüğe çalışır; her adım kendi `schema_steps` satırıyla birlikte tek bir işlem (transaction) içindedir ve işlenmeden önce yabancı anahtar denetiminden geçmesi gerekir. Daha yüksek bir adım çalıştıktan sonra gelen küçük numaralı bir adım da çalışır ve `late` olarak kayda geçer. Adım kaydından önceki bir veritabanı, `user_version` değerine kadar bütün adımları uygulanmış sayılır. Aynı numaradan iki adım içeren ya da sırası bozuk bir liste, hiçbir şey yazılmadan reddedilir. Kullanıcı şeması `src-tauri/src/db.rs`, kayıt şeması `src-tauri/src/profiles.rs` dosyasında tanımlıdır. Bu uygulamanın tanımadığı bir adımı içeren veritabanı ya da engram daha yeni sayılır ve reddedilir.
 
 ## Cloud Sync dosyaları
 
