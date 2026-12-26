@@ -722,8 +722,8 @@ mod integration {
             let key = peer.map(crate::agent::speaker_key);
             conn.execute("INSERT INTO agent_triggers (id, name, kind, spec, prompt, token, speaker, speaker_key, created_at, updated_at) VALUES (?1, ?2, 'cron', '{}', 'yap', ?3, ?4, ?5, 1, 1)", params![crate::chat::store::new_id(), name, crate::chat::store::new_id(), peer, key]).unwrap();
         }
-        let as_caller = crate::agent::Viewer { session: None, speaker: Some(caller.clone()), present: true, replies: true, works: true, specters: Some(vec!["expert".into()]) };
-        let owner = crate::agent::Viewer { session: None, speaker: None, present: true, replies: true, works: true, specters: None };
+        let as_caller = crate::agent::Viewer { session: None, speaker: Some(caller.clone()), present: true, replies: true, works: true, own_conversation: false, specters: Some(vec!["expert".into()]) };
+        let owner = crate::agent::Viewer { session: None, speaker: None, present: true, replies: true, works: true, own_conversation: false, specters: None };
         let names = |viewer: &crate::agent::Viewer| crate::agent::triggers::list(&conn, Some(viewer)).unwrap().into_iter().map(|t| t.name).collect::<Vec<_>>();
         assert_eq!(names(&as_caller), vec!["arayanın işi".to_string()], "the owner's own triggers never reach a caller's turn");
         assert!(names(&owner).contains(&"benim işim".to_string()));
@@ -740,7 +740,7 @@ mod integration {
         let (caller, stranger) = ("a1".repeat(16), "b2".repeat(16));
         let piece = |speaker: Option<&str>| artifacts::create(&conn, &Author { source: Source::Chat, session: None, speaker: speaker.map(str::to_string) }, &artifacts::NewArtifact { kind: "document", language: None, title: "Not", content: "gizli" }, None, 3).unwrap().id;
         let (owners, callers) = (piece(None), piece(Some(&caller)));
-        let as_caller = crate::agent::Viewer { session: None, speaker: Some(caller.clone()), present: true, replies: true, works: true, specters: Some(vec!["expert".into()]) };
+        let as_caller = crate::agent::Viewer { session: None, speaker: Some(caller.clone()), present: true, replies: true, works: true, own_conversation: false, specters: Some(vec!["expert".into()]) };
         assert!(artifacts::get(&conn, &as_caller, &owners).unwrap().is_none(), "the owner's own artifact never opens in a caller's turn");
         assert!(artifacts::get(&conn, &as_caller, &callers).unwrap().is_some());
         assert!(!super::super::cards::visible_to(&data, &as_caller, &owners).unwrap(), "the owner's artifact can't be handed on to another engram");

@@ -70,6 +70,31 @@ describe("app start", () => {
     }),
   );
 
+  test(
+    "the update screen says what an update already under way is doing before anything is clicked",
+    inLanguages(async () => {
+      const ready = fixture("updates_status");
+      const view = boot({ startup_status: { newerData: true }, updates_status: { ...ready, phase: "downloading", version: "0.6.0", downloaded: 40, total: 100 } });
+      expect(await screen.findByText(t.updates.gate.downloadingPercent(40))).toBeInTheDocument();
+      expect(screen.getByRole("progressbar")).toBeInTheDocument();
+      await fire("updates://status", { ...ready, phase: "ready", version: "0.6.0", downloaded: 100, total: 100 });
+      expect(screen.getByText(t.updates.gate.waiting)).toBeInTheDocument();
+      await fire("updates://status", { ...ready, phase: "installing", version: "0.6.0" });
+      expect(screen.getByText(t.updates.gate.installing)).toBeInTheDocument();
+      view.unmount();
+    }),
+  );
+
+  test(
+    "a build without an update address says so on the update screen instead of blaming an organisation",
+    inLanguages(async () => {
+      const view = boot({ startup_status: { newerData: true }, updates_status: { ...fixture("updates_status"), phase: "off", managed: "unconfigured" } });
+      expect(await screen.findByText(t.updates.row.unconfigured)).toBeInTheDocument();
+      expect(screen.queryByText(t.updates.gate.off)).not.toBeInTheDocument();
+      view.unmount();
+    }),
+  );
+
   test("an organisation that manages updates leaves only quitting on the update screen", async () => {
     boot({ startup_status: { newerData: true }, updates_status: { ...fixture("updates_status"), phase: "off", managed: "off" } });
     expect(await screen.findByText(t.updates.gate.off)).toBeInTheDocument();

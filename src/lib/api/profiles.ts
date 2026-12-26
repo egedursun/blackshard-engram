@@ -15,6 +15,7 @@ export interface ProfileRuntime {
   id: string;
   open: boolean;
   unseen: number;
+  worldWaiting: boolean;
 }
 
 export type Gender = "male" | "female" | "other";

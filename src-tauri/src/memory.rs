@@ -488,8 +488,11 @@ mod tests {
         assert_eq!(span("1995..1998"), ("1995-01-01".into(), "1998-12-31".into(), "range"));
         let leap = resolve("age:1", Some("2000-02-29")).unwrap();
         assert_eq!((leap.from.as_str(), leap.to.as_str()), ("2001-02-28", "2002-02-27"));
-        let now = resolve(&latest_allowed_day()[0..4], Some(BIRTH)).unwrap();
-        assert_eq!(now.to, latest_allowed_day(), "bu yılın sonu bugüne kırpılmalı");
+        let (today, now) = crate::testing::within_one_day(|| {
+            let today = latest_allowed_day();
+            (today.clone(), resolve(&today[0..4], Some(BIRTH)).unwrap())
+        });
+        assert_eq!(now.to, today, "bu yılın sonu bugüne kırpılmalı");
     }
 
     #[test]

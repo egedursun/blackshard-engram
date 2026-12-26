@@ -6,12 +6,13 @@ import { sidePanel } from "../ui/side-panel";
 import { PanelApp } from "./app";
 import { httpApi, socketUrl, webSocketDial, type Dial } from "./client";
 import { PanelController, type Deps } from "./controller";
-import { openRequests, shellFor, withKeyCleanup, words, type KeyTrouble } from "./desktop";
+import { openRequests, permissionWords, platformOf, shellFor, withKeyCleanup, words, type KeyTrouble } from "./desktop";
 import { PresenceStore } from "../presence/store";
+import { GameStore } from "./games/store";
 import { wantsPanel } from "./wants";
 import type { Lang } from "./strings";
 
-export type Mounted = { controller: PanelController; root: Root; host: HTMLElement; presence: PresenceStore };
+export type Mounted = { controller: PanelController; root: Root; host: HTMLElement; presence: PresenceStore; games: GameStore };
 
 export { wantsPanel } from "./wants";
 
@@ -19,18 +20,20 @@ export function mountPanel(parent: HTMLElement, deps: Deps): Mounted {
   const doc = deps.doc ?? parent.ownerDocument;
   const host = sidePanel(parent, "Engram World");
   const presence = new PresenceStore();
+  const games = new GameStore(deps.games);
   const controller = new PanelController({
     ...deps,
     doc,
     onEvent: (e) => {
       presence.apply(e);
+      games.apply(e);
       deps.onEvent?.(e);
     },
   });
   const root = createRoot(host);
-  root.render(<PanelApp controller={controller} presence={presence} />);
+  root.render(<PanelApp controller={controller} presence={presence} games={games} />);
   void controller.start();
-  return { controller, root, host, presence };
+  return { controller, root, host, presence, games };
 }
 
 export function worldOf(env: ServerEnvelope): number | null | undefined {
@@ -69,12 +72,12 @@ export function startPanel(doc: Document = document, shared: { dial: Dial } | nu
   const win = doc.defaultView;
   if (!win || !wantsPanel(win.location.search)) return null;
   let mounted: Mounted | null = null;
-  const say = (key: "permissionOff" | "keyNotKept" | KeyTrouble) => {
+  const say = (key: "permissionOff" | "permissionOffWindows" | "permissionOffLinux" | "keyNotKept" | KeyTrouble) => {
     if (!mounted) return;
     const text = words(mounted.controller.ui.lang, key);
     mounted.controller.toast({ tone: "info", title: text.title, body: text.body, ttl: 8_000 });
   };
-  const { admin, world, language, ...shell } = shellFor(win, () => say("permissionOff"));
+  const { admin, world, language, ...shell } = shellFor(win, () => say(permissionWords(platformOf(win.navigator.userAgent))));
   const api = withKeyCleanup(httpApi(undefined, "", admin), shell.keys, say);
   const probe = probing(win.location.search);
   const onEvent = (env: ServerEnvelope) => {
