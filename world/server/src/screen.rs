@@ -63,7 +63,13 @@ pub async fn run(app: Arc<App>, token: String, socket: WebSocket, screen: u64, m
                 }
                 Err(_) => {
                     app.note("screen_bad_frame", &[("bytes", crate::log::Field::Num(line.len() as i64))]);
-                    app.tell(screen, ServerEvent::Refused(Refusal { error: text(Code::BadRequest) }));
+                    app.tell(
+                        screen,
+                        ServerEvent::Refused(Refusal {
+                            error: text(Code::BadRequest),
+                            nonce: None,
+                        }),
+                    );
                 }
             },
             Message::Close(_) => break,
@@ -151,6 +157,7 @@ impl App {
                             screen,
                             ServerEvent::Refused(Refusal {
                                 error: text(Code::UnknownConversation),
+                                nonce: None,
                             }),
                         );
                         return;
