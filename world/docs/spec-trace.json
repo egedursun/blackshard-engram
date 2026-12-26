@@ -230,7 +230,7 @@
      "has": ".route(\"/api/messages/{id}/retry\","
     },
     {
-     "at": "src/panel/message-row.tsx:201",
+     "at": "src/panel/message-row.tsx:200",
      "has": "<IconButton label={tr(\"reuse\")}"
     }
    ],
@@ -4261,7 +4261,7 @@
      "has": "let person"
     },
     {
-     "at": "src/panel/message-row.tsx:241",
+     "at": "src/panel/message-row.tsx:240",
      "has": "robotsReported"
     }
    ],
@@ -7509,11 +7509,11 @@
      "has": "let screened"
     },
     {
-     "at": "src/panel/conversation.tsx:412",
+     "at": "src/panel/conversation.tsx:409",
      "has": "const closed = usePanel((p) => (p.state.world && !p.state.world.open"
     },
     {
-     "at": "src/panel/conversation.tsx:407",
+     "at": "src/panel/conversation.tsx:404",
      "has": "function Warning"
     }
    ],
@@ -7891,7 +7891,7 @@
      "has": "export function ConversationList"
     },
     {
-     "at": "src/panel/conversation.tsx:454",
+     "at": "src/panel/conversation.tsx:451",
      "has": "export function Conversation"
     },
     {
@@ -7899,7 +7899,7 @@
      "has": "data-action=\"stop\""
     },
     {
-     "at": "src/panel/conversation.tsx:353",
+     "at": "src/panel/conversation.tsx:350",
      "has": "function Queue"
     },
     {
@@ -8770,7 +8770,7 @@
      "has": "pub fn retry"
     },
     {
-     "at": "src/panel/message-row.tsx:70",
+     "at": "src/panel/message-row.tsx:69",
      "has": "function ErrorNote"
     }
    ],
@@ -15390,7 +15390,7 @@
      "has": "pub fn missed_hooks"
     },
     {
-     "at": "src/panel/conversation.tsx:407",
+     "at": "src/panel/conversation.tsx:404",
      "has": "function Warning"
     }
    ],
