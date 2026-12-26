@@ -1,7 +1,13 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { house } from "../src/house";
-import { DECOR_MODELS, ITEM_MODELS, PARTITIONS, pieces, placements } from "../src/items/catalog";
+import { house, type HouseItem } from "../src/house";
+import { DECOR_MODELS, ITEM_MODELS, PARTITIONS, pieces, placements, stationItemPlacements, stationObstacles, stationPlacements } from "../src/items/catalog";
+import { nonSolid } from "../src/scene/occlusion";
+import { station } from "../src/station/layout";
+import { KAFE, STATION_LIMITS } from "../src/station/rules";
 import { angleGap, cardinal, entryNormal, seated } from "../src/items/place";
 import { wallPieces } from "../src/scene/building";
 import { buildBatches } from "../src/scene/instancer";
@@ -10,9 +16,27 @@ import { DEG, FIT, boxObb, builtAll, frontYaw, obbsOf, only, specOf, worldBox } 
 
 const pick = only(process.env.MODELS);
 const OFF_AXIS_LOOKS = new Set(["shower_1"]);
+const layout = (name: string) => JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "layout", name), "utf8")) as { items: { id: string; item: string }[] };
+const STATION_IDS = new Set([...stationPlacements(), ...stationItemPlacements()].map((p) => p.id));
+const allItems: HouseItem[] = [...house.items, ...station.items];
+
+function footprint(root: THREE.Object3D, station: boolean): THREE.Box3 {
+  if (!station) return worldBox(root);
+  const out = new THREE.Box3();
+  const part = new THREE.Box3();
+  root.updateMatrixWorld(true);
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || nonSolid(m.name)) return;
+    for (let q: THREE.Object3D | null = m; q; q = q.parent) if (!q.visible) return;
+    part.setFromObject(m);
+    if (part.min.y < STATION_LIMITS.headClearance) out.union(part);
+  });
+  return out;
+}
 
 function expectedYaw(id: string): { yaw: number; raw: number; exact: boolean } {
-  const h = house.items.find((i) => i.id === id)!;
+  const h = allItems.find((i) => i.id === id)!;
   const spec = ITEM_MODELS[h.item];
   if (seated(h)) {
     const raw = Math.atan2(h.pose_look[0] - h.pose[0], h.pose_look[1] - h.pose[1]);
@@ -32,20 +56,26 @@ describe("model coverage (spec 16)", () => {
     expect(missingDecor).toEqual([]);
   });
 
-  it("places all 167 items and every obstacle that is not a wall partition", () => {
+  it("places every item the house and station layouts declare, kind by kind, and every obstacle that is not a wall partition", () => {
     const ps = placements();
-    expect(ps.filter((p) => p.source === "item")).toHaveLength(house.items.length);
-    expect(house.items).toHaveLength(167);
-    expect(ps.filter((p) => p.source === "obstacle")).toHaveLength(house.obstacles.filter((o) => !PARTITIONS[o.name]).length);
+    const declared = [...layout("ev-yerlesimi.json").items, ...layout("istasyon.json").items];
+    const perKind = (kinds: string[]) => kinds.reduce<Record<string, number>>((n, k) => ({ ...n, [k]: (n[k] ?? 0) + 1 }), {});
+    const placed = ps.filter((p) => p.source === "item");
+    expect(layout("ev-yerlesimi.json").items.length).toBeGreaterThan(0);
+    expect(layout("istasyon.json").items.length).toBeGreaterThan(0);
+    expect(placed.map((p) => p.id).sort()).toEqual(declared.map((i) => i.id).sort());
+    expect(perKind(placed.map((p) => p.kind))).toEqual(perKind(declared.map((i) => i.item)));
+    expect(ps.filter((p) => p.source === "obstacle")).toHaveLength(house.obstacles.filter((o) => !PARTITIONS[o.name]).length + stationObstacles().length);
     for (const b of builtAll().filter(pick)) expect(worldBox(b.root).isEmpty(), b.p.id).toBe(false);
   });
 });
 
 describe("model bounds (spec 16: within 5 cm of the box)", () => {
-  it("fits every model's footprint to its layout box", () => {
+  it("fits every model's footprint to its layout box, below head clearance (STATION_LIMITS.headClearance); only station canopy parts wholly above it may overhang, and a station seat's box spans its own chairs", () => {
     const bad: string[] = [];
     for (const b of builtAll().filter(pick)) {
-      const wb = worldBox(b.root);
+      const wb = footprint(b.root, STATION_IDS.has(b.p.id));
+      if (STATION_IDS.has(b.p.id)) for (const e of b.extras) wb.union(footprint(e, true));
       const box = b.p.box;
       const diffs = [wb.min.x - box[0], wb.min.z - box[1], wb.max.x - box[2], wb.max.z - box[3]];
       if (diffs.some((d) => Math.abs(d) > FIT + 1e-6)) bad.push(`${b.p.id} ${diffs.map((d) => d.toFixed(3)).join(" ")}`);
@@ -56,14 +86,15 @@ describe("model bounds (spec 16: within 5 cm of the box)", () => {
 });
 
 describe("model facing (look and pose_look within 2°)", () => {
-  it("turns every item toward its user or along its seat direction", () => {
+  it("turns every item toward its user or along its seat direction, a station seat's look turned toward the camera by the café seat turn", () => {
     const bad: string[] = [];
     for (const b of builtAll().filter(pick)) {
       if (b.p.source !== "item") continue;
       const e = expectedYaw(b.p.id);
       const got = frontYaw(b.root);
       if (angleGap(got, e.yaw) > 2 * DEG) bad.push(`${b.p.id} model ${(got / DEG).toFixed(1)} expected ${(e.yaw / DEG).toFixed(1)}`);
-      if (!e.exact && angleGap(e.raw, cardinal(e.raw)) > 2 * DEG && !OFF_AXIS_LOOKS.has(b.p.id)) bad.push(`${b.p.id} off-axis look ${(e.raw / DEG).toFixed(1)}`);
+      const cameraTurn = STATION_IDS.has(b.p.id) && seated(allItems.find((i) => i.id === b.p.id)!) && Math.abs(angleGap(e.raw, cardinal(e.raw)) - KAFE.seat.turn) < 2 * DEG;
+      if (!e.exact && angleGap(e.raw, cardinal(e.raw)) > 2 * DEG && !OFF_AXIS_LOOKS.has(b.p.id) && !cameraTurn) bad.push(`${b.p.id} off-axis look ${(e.raw / DEG).toFixed(1)}`);
     }
     expect(bad).toEqual([]);
   });

@@ -2,9 +2,9 @@ import * as THREE from "three";
 import { G, blades, hash, mat, put } from "../items/kit";
 import type { ModelSpec, Size } from "../items/spec";
 import type { Clock } from "../scene/instancer";
-import { soft } from "./items";
-import { bench, lounger, raised } from "./park";
-import { PLAJ } from "./rules";
+import { soft, tide } from "./items";
+import { bench, jetty, lounger, raised } from "./park";
+import { PARK, PLAJ } from "./rules";
 import { STATION_TONES as T } from "./theme";
 
 const K = T.plaj;
@@ -45,7 +45,7 @@ function horizon(s: Size): THREE.Group {
   const C = K.panel;
   const w = s.w;
   const face = s.d / 2 - 0.04;
-  const z = (k: number) => face + k * 0.01;
+  const z = (k: number) => face + k * P.layer;
   const frame = mat(K.frame, { rough: 0.4, metal: 0.25 });
   put(g, G.bev(w, P.base, s.d, 0.02), frame, [0, P.base / 2, 0], { name: "panel.base" });
   const bands: Band[] = [];
@@ -66,7 +66,7 @@ function horizon(s: Size): THREE.Group {
   for (const b of bands) lit(g, w - 0.1, b.y1 - b.y0, 0, (b.y0 + b.y1) / 2, z(0), b.clock, "glow.panel.band");
   put(g, G.bev(w, 0.12, s.d, 0.02), frame, [0, top + 0.06, 0], { name: "panel.cap" });
   const posts = Math.max(2, Math.round(w / P.mullion));
-  for (let i = 0; i <= posts; i++) put(g, G.bev(0.1, top - P.base, 0.08, 0.01), frame, [-w / 2 + 0.05 + (i * (w - 0.1)) / posts, P.base + (top - P.base) / 2, face + 0.08], { name: "panel.mullion" });
+  for (let i = 0; i <= posts; i++) put(g, G.bev(0.1, top - P.base, 0.04, 0.01), frame, [-w / 2 + 0.05 + (i * (w - 0.1)) / posts, P.base + (top - P.base) / 2, face + P.layer * 6 + 0.02], { name: "panel.mullion" });
   const moon = { x: P.moon.x * w, y: sky + P.moon.y, r: Math.max(...P.moon.rows) + P.moon.shade };
   const noon = { x: P.noon.x * w, y: sky + P.noon.y, r: Math.max(...P.noon.rows) };
   for (let i = 0; i < P.stars; i++) {
@@ -113,15 +113,19 @@ function lagoon(s: Size): THREE.Group {
     const z = d / 2 - shelf + (k + 0.5) * L.step;
     put(g, G.box(w - L.rim * 2, h, L.step + 0.01), mat(K.shelf[k], { rough: 0.95 }), [0, h / 2, z], { name: "lagoon.shelf" });
   });
-  put(g, G.box(w - L.rim * 2, 0.02, d - shelf + L.step), water(), [0, L.level, -(shelf - L.step) / 2], { name: "lagoon.water" });
+  tide(put(g, G.box(w - L.rim * 2, 0.02, d - shelf + L.step), water(), [0, L.level, -(shelf - L.step) / 2], { name: "fx.lagoon.water" }));
   for (const x of [-1, 1]) {
     put(g, G.bev(L.rim, L.level + 0.1, d, 0.03), rock(0), [x * (w / 2 - L.rim / 2), (L.level + 0.1) / 2, 0], { name: "lagoon.rim" });
-    for (let i = 0; i < 4; i++) put(g, G.bev(0.36 + 0.2 * hash(i + x), 0.2 + 0.16 * hash(i * 3), 0.3 + 0.2 * hash(i * 5), 0.04), rock(i), [x * (w / 2 - L.rim - 0.2), 0.12, -d / 2 + 0.6 + i * ((d - 1.4) / 3)], { name: "lagoon.rock", rot: [0, hash(i * 7 + x) * 1.2, 0] });
+    for (let i = 0; i < 4; i++) {
+      const h = 0.2 + 0.16 * hash(i * 3);
+      put(g, G.bev(0.36 + 0.2 * hash(i + x), h, 0.3 + 0.2 * hash(i * 5), 0.04), rock(i), [x * (w / 2 - L.rim - 0.2), h / 2, -d / 2 + 0.6 + i * ((d - 1.4) / 3)], { name: "lagoon.rock", rot: [0, hash(i * 7 + x) * 1.2, 0] });
+    }
   }
   for (let i = 0; i < L.rocks; i++) {
     const x = (hash(i * 3 + 9) - 0.5) * (w - 2);
     const z = -d / 2 + 0.5 + hash(i * 5 + 2) * (d - shelf - 1);
-    put(g, G.bev(0.3 + 0.3 * hash(i), 0.26 + 0.12 * hash(i + 2), 0.26 + 0.24 * hash(i + 4), 0.04), rock(i), [x, 0.14, z], { name: "lagoon.rock", rot: [0, hash(i + 6) * 1.4, 0] });
+    const h = 0.26 + 0.12 * hash(i + 2);
+    put(g, G.bev(0.3 + 0.3 * hash(i), h, 0.26 + 0.24 * hash(i + 4), 0.04), rock(i), [x, h / 2, z], { name: "lagoon.rock", rot: [0, hash(i + 6) * 1.4, 0] });
   }
   for (let i = 0; i < L.stones; i++) put(g, G.bev(0.16, 0.035, 0.12, 0.01), rock(i + 1), [(hash(i * 17 + 3) - 0.5) * (w - 2), L.shelf[2] + 0.018, d / 2 - L.step / 2 + (hash(i * 2) - 0.5) * 0.2], { name: "lagoon.pebble", rot: [0, hash(i) * 2, 0] });
   return g;
@@ -131,6 +135,7 @@ function skipSpot(s: Size): THREE.Group {
   const g = new THREE.Group();
   const w = Math.min(s.w, s.d);
   put(g, G.bev(w * 0.8, 0.28, w * 0.5, 0.01), wood(), [0, 0.14, -s.d / 2 + w * 0.3], { name: "skip.crate" });
+  put(g, G.bev(s.w - 0.02, 0.02, s.d - 0.02, 0.004), sandDeep(), [0, 0.01, 0], { name: "skip.pad" });
   for (let i = 0; i < 6; i++) put(g, G.bev(0.14, 0.03, 0.1, 0.008), rock(i), [(hash(i * 3) - 0.5) * w * 0.5, 0.3 + i * 0.03, -s.d / 2 + w * 0.3 + (hash(i * 5) - 0.5) * 0.1], { name: "skip.stone", rot: [0, hash(i) * 2, 0] });
   for (let i = 0; i < 5; i++) put(g, G.bev(0.15, 0.03, 0.11, 0.008), rock(i + 1), [(hash(i * 7 + 1) - 0.5) * w * 0.7, 0.03 + (i % 2) * 0.03, s.d / 2 - 0.2 - hash(i * 9) * 0.2], { name: "skip.stone", rot: [0, hash(i + 3) * 2, 0] });
   put(g, G.bev(0.05, 0.9, 0.05, 0.006), woodDeep(), [w * 0.42, 0.45, -s.d / 2 + 0.08], { name: "skip.post" });
@@ -143,7 +148,7 @@ function parasol(s: Size): THREE.Group {
   const g = new THREE.Group();
   const P = PLAJ.parasol;
   const b = Math.min(s.w, s.d);
-  put(g, G.bev(b * 0.6, P.base * 0.5, b * 0.6, 0.02), mat(T.stone, { rough: 0.8 }), [0, P.base * 0.25, 0], { name: "parasol.base" });
+  put(g, G.bev(b - 0.02, P.base * 0.5, b - 0.02, 0.02), mat(T.stone, { rough: 0.8 }), [0, P.base * 0.25, 0], { name: "parasol.base" });
   put(g, G.bev(P.pole, P.h, P.pole, 0.008), woodDeep(), [0, P.h / 2, 0], { name: "parasol.pole" });
   const stripes = 4;
   const tones = [mat(K.canvas[s.variant % 2 ? 2 : 0], { rough: 0.9 }), mat(K.canvas[1], { rough: 0.9 })];
@@ -182,7 +187,7 @@ function castle(s: Size): THREE.Group {
   const w = Math.min(s.w, s.d) - 0.1;
   const body = mat(K.sandcastle, { rough: 0.95 });
   put(g, G.bev(w, C.base, w, 0.02), sandDeep(), [0, C.base / 2, 0], { name: "castle.base" });
-  put(g, G.box(w + 0.06, 0.02, 0.08), water(), [0, 0.01, w / 2 + 0.05], { name: "castle.moat" });
+  tide(put(g, G.box(w + 0.06, 0.02, 0.08), water(), [0, 0.01, w / 2 + 0.05], { name: "fx.castle.moat" }));
   const k = w * 0.42;
   put(g, G.bev(k, C.keep, k, 0.015), body, [0, C.base + C.keep / 2, 0], { name: "castle.keep" });
   put(g, G.bev(k * 0.55, C.keep * 0.55, k * 0.55, 0.012), body, [0, C.base + C.keep + C.keep * 0.275, 0], { name: "castle.keep" });
@@ -201,10 +206,10 @@ function castle(s: Size): THREE.Group {
   for (const x of [-1, 1]) put(g, G.box(0.06, 0.12, w - 0.3), body, [x * (w / 2 - 0.1), C.base + 0.06, 0], { name: "castle.wall" });
   put(g, G.box(0.015, 0.3, 0.015), woodDeep(), [0, C.base + C.keep * 1.55 + 0.15, 0], { name: "castle.pole" });
   put(g, G.box(0.12, 0.07, 0.01), mat(K.flag[0], { rough: 0.8 }), [0.065, C.base + C.keep * 1.55 + 0.26, 0], { name: "castle.flag" });
-  put(g, G.bev(0.2, 0.2, 0.2, 0.02), mat(K.bucket, { rough: 0.5 }), [w / 2 + 0.02, 0.1, -w / 2 + 0.1], { name: "castle.bucket" });
-  put(g, G.box(0.18, 0.015, 0.03), mat(K.bucket, { rough: 0.5 }), [w / 2 + 0.02, 0.22, -w / 2 + 0.1], { name: "castle.handle" });
-  put(g, G.bev(0.1, 0.02, 0.14, 0.004), mat(K.spade, { rough: 0.5 }), [-w / 2 + 0.05, 0.02, w / 2 + 0.02], { name: "castle.spade", rot: [0, 0.5, 0] });
-  put(g, G.box(0.03, 0.03, 0.3), mat(K.spade, { rough: 0.5 }), [-w / 2 + 0.12, 0.03, w / 2 + 0.2], { name: "castle.spade", rot: [0, 0.5, 0] });
+  put(g, G.bev(0.2, 0.2, 0.2, 0.02), mat(K.bucket, { rough: 0.5 }), [w / 2 - 0.12, C.base + 0.1, -w / 2 + 0.12], { name: "castle.bucket" });
+  put(g, G.box(0.18, 0.015, 0.03), mat(K.bucket, { rough: 0.5 }), [w / 2 - 0.12, C.base + 0.22, -w / 2 + 0.12], { name: "castle.handle" });
+  put(g, G.bev(0.1, 0.02, 0.14, 0.004), mat(K.spade, { rough: 0.5 }), [-w / 2 + 0.14, C.base + 0.02, w / 2 - 0.3], { name: "castle.spade", rot: [0, 0.5, 0] });
+  put(g, G.box(0.03, 0.03, 0.3), mat(K.spade, { rough: 0.5 }), [-w / 2 + 0.2, C.base + 0.03, w / 2 - 0.14], { name: "castle.spade", rot: [0, 0.5, 0] });
   return g;
 }
 
@@ -228,7 +233,7 @@ function lanePool(s: Size): THREE.Group {
     put(g, G.box(0.2, 0.01, id - 2.4), line, [x, 0.035, 0], { name: "pool.line" });
     for (const z of [-1, 1]) put(g, G.box(0.8, 0.01, 0.2), line, [x, 0.035, z * (id / 2 - 1.2)], { name: "pool.line" });
   }
-  put(g, G.box(iw, 0.02, id), water(), [0, P.level, 0], { name: "pool.water" });
+  tide(put(g, G.box(iw, 0.02, id), water(), [0, P.level, 0], { name: "fx.pool.water" }));
   const ropes = mat(K.rope[0], { rough: 0.5 });
   const pale = mat(K.rope[1], { rough: 0.5 });
   const red = mat(K.rope[2], { rough: 0.5 });
@@ -249,7 +254,7 @@ function lanePool(s: Size): THREE.Group {
   for (const x of [-1, 1]) {
     const lx = x * (iw / 2 - 0.5);
     for (const dx of [-0.22, 0.22]) {
-      put(g, G.box(0.04, P.ladder, 0.04), chrome(), [lx + dx, P.top + P.ladder / 2 - 0.3, -d / 2 + c + 0.1], { name: "pool.ladder" });
+      put(g, G.box(0.04, P.top + P.ladder - 0.33, 0.04), chrome(), [lx + dx, 0.03 + (P.top + P.ladder - 0.33) / 2, -d / 2 + c + 0.1], { name: "pool.ladder" });
       put(g, G.box(0.04, 0.04, 0.3), chrome(), [lx + dx, P.top + P.ladder - 0.3, -d / 2 + c - 0.04], { name: "pool.ladder" });
     }
     for (let i = 0; i < 3; i++) put(g, G.box(0.44, 0.03, 0.08), chrome(), [lx, 0.05 + i * 0.03, -d / 2 + c + 0.14], { name: "pool.rung" });
@@ -265,10 +270,10 @@ function startBlock(s: Size): THREE.Group {
   const g = new THREE.Group();
   const B = PLAJ.block;
   const w = Math.min(s.w, s.d);
+  put(g, G.bev(s.w * 0.9, 0.04, s.d - 0.02, 0.008), mat(K.coping, { rough: 0.5 }), [0, 0.02, 0], { name: "block.foot" });
   put(g, G.bev(w * 0.8, B.h - B.top, w * 0.7, 0.02), mat(K.coping, { rough: 0.5 }), [0, (B.h - B.top) / 2, 0], { name: "block.body" });
   put(g, G.bev(w * 0.9, 0.06, w * 0.85, 0.01), mat(K.rope[0], { rough: 0.6 }), [0, B.h - B.top + 0.06, -0.02], { name: "block.top", rot: [-B.tilt, 0, 0] });
   for (const x of [-1, 1]) put(g, G.box(0.03, 0.03, 0.22), chrome(), [x * w * 0.36, B.h - 0.1, -w * 0.42], { name: "block.grip" });
-  for (let i = 0; i <= s.variant; i++) put(g, G.box(0.06, 0.12, 0.005), mat(K.line, { rough: 0.5 }), [-s.variant * 0.05 + i * 0.1, B.h * 0.55, w * 0.35 + 0.003], { name: "block.number" });
   return g;
 }
 
@@ -283,14 +288,14 @@ function kiosk(s: Size): THREE.Group {
   put(g, G.bev(w, P.h, back, 0.02), wall, [0, P.h / 2, -d / 2 + back / 2], { name: "kiosk.body" });
   put(g, G.bev(w + 0.1, P.roof, back + 0.2, 0.02), trim, [0, P.h + P.roof / 2, -d / 2 + back / 2], { name: "kiosk.roof" });
   put(g, G.bev(w * 0.5, P.roof, back * 0.6, 0.02), wall, [0, P.h + P.roof * 1.5, -d / 2 + back / 2], { name: "kiosk.roof" });
-  put(g, G.bev(w, P.counter, 0.5, 0.02), wood(), [0, P.counter / 2, d / 2 - 0.25], { name: "kiosk.counter" });
-  put(g, G.bev(w + 0.06, 0.05, 0.62, 0.01), woodDeep(), [0, P.counter + 0.025, d / 2 - 0.25], { name: "kiosk.top" });
+  put(g, G.bev(w, P.counter, 0.5, 0.02), wood(), [0, P.counter / 2, d / 2 - 0.29], { name: "kiosk.counter" });
+  put(g, G.bev(w + 0.06, 0.05, 0.58, 0.01), woodDeep(), [0, P.counter + 0.025, d / 2 - 0.29], { name: "kiosk.top" });
   for (const x of [-1, 1]) put(g, G.bev(0.1, P.awning, 0.1, 0.01), woodDeep(), [x * (w / 2 - 0.05), P.awning / 2, d / 2 - 0.05], { name: "kiosk.post" });
   const stripes = Math.max(4, Math.round(w / 0.45));
   for (let i = 0; i < stripes; i++) {
     const tone = mat(i % 2 ? K.canvas[1] : K.canvas[2], { rough: 0.9 });
-    put(g, G.bev(w / stripes, 0.06, d - back + 0.05, 0.01), tone, [-w / 2 + (i + 0.5) * (w / stripes), P.awning, (back + 0.05) / 2], { name: "kiosk.awning" });
-    put(g, G.box(w / stripes, 0.18, 0.02), tone, [-w / 2 + (i + 0.5) * (w / stripes), P.awning - 0.12, d / 2 + 0.05], { name: "kiosk.valance" });
+    put(g, G.bev(w / stripes, 0.06, d - back, 0.01), tone, [-w / 2 + (i + 0.5) * (w / stripes), P.awning, back / 2], { name: "kiosk.awning" });
+    put(g, G.box(w / stripes, 0.18, 0.02), tone, [-w / 2 + (i + 0.5) * (w / stripes), P.awning - 0.12, d / 2 - 0.01], { name: "kiosk.valance" });
   }
   put(g, G.box(w * 0.5, 0.42, 0.02), glow(K.horizon), [0, P.h - 0.5, -d / 2 + back + 0.012], { name: "glow.kiosk.menu" });
   for (let i = 0; i < 4; i++) put(g, G.box(w * 0.36, 0.025, 0.005), mat(T.kafe.chalk, { rough: 0.6 }), [0, P.h - 0.36 - i * 0.08, -d / 2 + back + 0.024], { name: "kiosk.line" });
@@ -306,12 +311,12 @@ function kiosk(s: Size): THREE.Group {
 function barTable(s: Size): THREE.Group {
   const g = new THREE.Group();
   const P = PLAJ.kiosk;
-  const w = Math.min(s.w, s.d);
+  const top = Math.min(s.d - 0.04, PLAJ.barTop);
   put(g, G.bev(0.36, 0.04, 0.36, 0.01), chrome(), [0, 0.02, 0], { name: "table.foot" });
   put(g, G.bev(0.06, P.counter, 0.06, 0.008), chrome(), [0, P.counter / 2, 0], { name: "table.post" });
-  put(g, G.bev(0.6, 0.04, 0.6, 0.01), wood(), [0, P.counter, 0], { name: "table.top" });
+  put(g, G.bev(top, 0.04, top, 0.01), wood(), [0, P.counter, 0], { name: "table.top" });
   for (const x of [-1, 1]) {
-    const sx = x * (w / 2 - 0.18);
+    const sx = x * (s.w / 2 - 0.18);
     put(g, G.bev(0.05, 0.74, 0.05, 0.008), chrome(), [sx, 0.37, 0], { name: "stool.post" });
     put(g, G.bev(0.32, 0.05, 0.32, 0.01), mat(K.kioskTrim, { rough: 0.5 }), [sx, 0.76, 0], { name: "stool.seat" });
     put(g, G.bev(0.28, 0.03, 0.28, 0.008), chrome(), [sx, 0.02, 0], { name: "stool.foot" });
@@ -339,7 +344,7 @@ function guardTower(s: Size): THREE.Group {
   const g = new THREE.Group();
   const P = PLAJ.tower;
   const w = Math.min(s.w, s.d) - 0.1;
-  const legs = w / 2 - 0.08;
+  const legs = w / 2 - P.inset;
   for (const x of [-1, 1])
     for (const z of [-1, 1]) put(g, G.bev(P.leg, P.deck, P.leg, 0.01), wood(), [x * legs, P.deck / 2, z * legs], { name: "tower.leg" });
   for (const z of [-1, 1]) put(g, G.bev(0.06, Math.hypot(legs * 2, P.deck * 0.8), 0.06, 0.008), woodDeep(), [0, P.deck * 0.45, z * legs], { name: "tower.brace", rot: [0, 0, Math.atan2(legs * 2, P.deck * 0.8)] });
@@ -352,9 +357,9 @@ function guardTower(s: Size): THREE.Group {
     for (const z of [-1, 1]) put(g, G.bev(0.05, P.h - P.deck, 0.05, 0.006), wood(), [x * legs, P.deck + (P.h - P.deck) / 2, z * legs], { name: "tower.post" });
   const stripes = 4;
   for (let i = 0; i < stripes; i++) put(g, G.bev(w + 0.2, 0.06, (w + 0.2) / stripes, 0.01), mat(i % 2 ? K.canvas[1] : K.guard, { rough: 0.9 }), [0, P.h, -(w + 0.2) / 2 + (i + 0.5) * ((w + 0.2) / stripes)], { name: "tower.roof" });
-  for (let i = 0; i < 6; i++) put(g, G.box(0.36, 0.04, 0.05), woodDeep(), [-w / 2 - 0.15, 0.2 + i * 0.26, 0], { name: "tower.rung" });
-  for (const z of [-0.18, 0.18]) put(g, G.box(0.05, P.deck + 0.2, 0.05), woodDeep(), [-w / 2 - 0.15, (P.deck + 0.2) / 2, z], { name: "tower.stile" });
-  put(g, G.bev(0.5, 0.12, 0.16, 0.03), mat(K.guard, { rough: 0.5 }), [w / 2 + 0.06, P.deck - 0.3, 0], { name: "tower.float" });
+  for (let i = 0; i < 6; i++) put(g, G.box(0.05, 0.04, 0.36), woodDeep(), [-w / 2 + 0.06, 0.2 + i * 0.26, 0], { name: "tower.rung" });
+  for (const z of [-0.18, 0.18]) put(g, G.box(0.05, P.deck + 0.2, 0.05), woodDeep(), [-w / 2 + 0.06, (P.deck + 0.2) / 2, z], { name: "tower.stile" });
+  put(g, G.bev(0.16, 0.12, 0.5, 0.03), mat(K.guard, { rough: 0.5 }), [w / 2 - 0.06, P.deck - 0.3, 0], { name: "tower.float" });
   put(g, G.bev(0.36, 0.22, 0.03, 0.006), mat(K.guard, { rough: 0.5 }), [0, P.deck - 0.25, w / 2 + 0.02], { name: "tower.sign" });
   put(g, G.box(0.22, 0.05, 0.005), mat(K.coping, { rough: 0.5 }), [0, P.deck - 0.25, w / 2 + 0.036], { name: "tower.cross" });
   put(g, G.box(0.05, 0.16, 0.005), mat(K.coping, { rough: 0.5 }), [0, P.deck - 0.25, w / 2 + 0.036], { name: "tower.cross" });
@@ -384,7 +389,7 @@ function palm(s: Size): THREE.Group {
   const g = new THREE.Group();
   const P = PLAJ.palm;
   const w = Math.min(s.w, s.d);
-  put(g, G.bev(w * 0.7, 0.12, w * 0.7, 0.03), sandDeep(), [0, 0.06, 0], { name: "palm.mound" });
+  put(g, G.bev(s.w - 0.02, 0.12, s.d - 0.02, 0.03), sandDeep(), [0, 0.06, 0], { name: "palm.mound" });
   put(g, G.bev(w * 0.45, 0.2, w * 0.45, 0.03), sand(), [0, 0.16, 0], { name: "palm.mound" });
   const h = P.height * (0.88 + 0.24 * hash(s.variant * 7 + 1));
   const lean = P.lean * (hash(s.variant + 3) > 0.5 ? 1 : -1);
@@ -422,7 +427,7 @@ function dune(s: Size): THREE.Group {
   const D = PLAJ.dune;
   for (let k = 0; k < D.tiers; k++) {
     const f = 1 - k * 0.24;
-    const off = (hash(s.variant * 5 + k) - 0.5) * 0.3;
+    const off = k ? (hash(s.variant * 5 + k) - 0.5) * 0.3 : 0;
     put(g, G.bev(s.w * f, D.rise, s.d * f, 0.04), k % 2 ? sand() : sandDeep(), [off * s.w * 0.2, D.rise * (k + 0.5), off * s.d * 0.2], { name: "dune.tier" });
   }
   const n = Math.max(3, Math.round((s.w * s.d) / 0.9));
@@ -441,6 +446,7 @@ function dune(s: Size): THREE.Group {
 const RAW: Record<string, ModelSpec> = {
   "yapay ufuk": { build: horizon, front: "south" },
   lagun: { build: lagoon, front: "south" },
+  "lagun iskelesi": { build: (s) => jetty(s, Math.max(...PLAJ.lagoon.shelf) + PARK.jetty.foot), front: "south" },
   "plaj semsiyesi": { build: parasol, front: "south", variants: 2 },
   "kulvar havuzu": { build: lanePool, front: "south" },
   "plaj bufesi": { build: kiosk, front: "south" },
@@ -448,7 +454,7 @@ const RAW: Record<string, ModelSpec> = {
   "plaj bar masasi": { build: barTable, front: "south" },
   "cankurtaran kulesi": { build: guardTower, front: "south" },
   "plaj dolabi": { build: lockers, front: "south" },
-  palmiye: { build: palm, front: "south", variants: 3 },
+  palmiye: { build: palm, front: "south", variants: 2 },
   "kum tepesi": { build: dune, front: "south", variants: 2 },
 };
 
@@ -457,9 +463,9 @@ export const DECOR: Record<string, ModelSpec> = Object.fromEntries(Object.entrie
 export const ITEMS: Record<string, ModelSpec> = {
   "tas sektirme": { build: skipSpot },
   "gun batimi banki": { build: bench },
-  "plaj sezlongu": { build: lounger, variants: 3 },
-  "plaj havlusu": { build: raised(towel), variants: 3 },
+  "plaj sezlongu": { build: lounger, variants: 2 },
+  "plaj havlusu": { build: raised(towel), variants: 2 },
   "kumdan kale": { build: castle },
-  "yuzme kulvari": { build: startBlock, variants: 4 },
+  "yuzme kulvari": { build: startBlock },
 };
 

@@ -108,8 +108,8 @@ export function kafe(v, at) {
     deco("sokak saksisi", [a, 19.85, b, 20.35], "north");
   deco("sokak banki", [4.45, 19.85, 6.75, 20.4], "north");
   deco("sokak banki", [27.65, 19.85, 29.95, 20.4], "north");
-  deco("bisiklet parki", [2.5, 20.7, 5.3, 21.4], "north");
-  deco("bisiklet parki", [29.3, 20.7, 32.1, 21.4], "north");
+  deco("bisiklet parki", [2.5, 20.45, 5.3, 21.95], "north");
+  deco("bisiklet parki", [29.3, 20.45, 32.1, 21.95], "north");
   deco("cicek arabasi", [13.9, 21.2, 15.6, 22.1], "south");
   deco("cicek arabasi", [19.0, 21.2, 20.7, 22.1], "south");
   deco("ayakli menu", [15.7, 21.4, 16.1, 21.8], "south");

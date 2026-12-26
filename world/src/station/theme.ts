@@ -168,5 +168,6 @@ export const STATION_TONES = {
     details: { "plaj yolu": "#b98d62", "havuz guvertesi": "#e9e2d4", "plaj guvertesi": "#a8744a" },
   },
   service: { body: "#1f2d4a", deep: "#141d31", trim: "#c9a15a", apron: "#f3ede4", visor: "#121822", eye: "#ffcf8a", glow: "#ffcf8a", cloche: "#c4cbd3", plate: "#f7f8fa" },
+  tide: { day: "#ffffff", dusk: "#ffd9c4", night: "#3a4670" },
   venues: { kafe: "#f0a24a", park: "#5fc46f", kamp: "#ef7a3a", plaj: "#3fc3e0" } as Record<string, string>,
 };

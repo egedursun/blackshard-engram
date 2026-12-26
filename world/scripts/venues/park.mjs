@@ -49,7 +49,7 @@ export function park(v, at, gates) {
       const e = Math.min(a1, x + l);
       if (e - x >= 0.6) {
         const b = side === "x" ? [x, fixed[0], e, fixed[1]] : [fixed[0], x, fixed[1], e];
-        deco(name, b, len);
+        deco(name === "park banki" && e - x < l ? "istasyon cicek tarhi" : name, b, len);
       }
       x = e;
       k++;
@@ -186,9 +186,8 @@ export function park(v, at, gates) {
   deco("istasyon cicek tarhi", fz(fw - 1.6, 2.2, fw - 0.2, 3.95), "west");
   deco("kup saksi", fz(fw - 1.6, 5.6, fw - 0.9, 6.3));
   deco("frizbi panosu", fz(fw - 0.5, 5.5, fw, 6.7), "west");
-  deco("park agaci", fz(fw - 1.72, fh - 3.8, fw - 0.02, fh - 2.1));
   deco("park agaci", fz(0.1, fh - 1.85, 1.8, fh - 0.15));
-  deco("park agaci", fz(fw - 1.72, fh - 1.9, fw - 0.02, fh - 0.2));
+  deco("park agaci", fz(fw - 1.72, fh - 3.8, fw - 0.02, fh - 0.2));
   deco("park cayiri", fz(2.0, F[3] + T + 0.1, 4.0, fh - 1.15));
   deco("park cayiri", fz(6.9, F[3] + T + 0.1, 8.7, fh - 1.15));
   deco("park banki", fz(2.2, fh - 0.5, 4.0, fh), "north");

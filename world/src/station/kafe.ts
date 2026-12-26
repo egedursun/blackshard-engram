@@ -2,8 +2,9 @@ import * as THREE from "three";
 import { G, blooms, foliage, hash, mat, put, tree } from "../items/kit";
 import { seatExtra } from "../items/furniture";
 import type { Extra, ModelSpec, Placement, Size } from "../items/spec";
-import { soft } from "./items";
+import { soft, tide } from "./items";
 import { KAFE } from "./rules";
+import { NEUTRAL } from "../scene/theme";
 import { STATION_TONES as T } from "./theme";
 
 const K = T.kafe;
@@ -46,7 +47,7 @@ function setting(g: THREE.Group, x: number, z: number): void {
 function cafeTable(s: Size): THREE.Group {
   const g = new THREE.Group();
   const top = s.variant % 2 ? stone() : wood();
-  table(g, 0.72, 0.72, KAFE.table.h, top);
+  table(g, KAFE.table.cafe, KAFE.table.cafe, KAFE.table.h, top);
   chair(g, 0, KAFE.seat.facing, Math.PI);
   put(g, G.bev(0.08, 0.14, 0.08, 0.01), mat(K.vase, { rough: 0.3 }), [0, KAFE.table.h + 0.07, 0], { name: "table.vase" });
   blooms(g, [0, KAFE.table.h + 0.12, 0], 0.03, 3, s.variant + 1, bloomTones().slice(0, 2), 0.06);
@@ -75,7 +76,7 @@ function diningTable(): THREE.Group {
 
 function terraceTable(s: Size): THREE.Group {
   const g = new THREE.Group();
-  table(g, 0.72, 0.72, KAFE.table.h, s.variant % 2 ? stone() : wood());
+  table(g, KAFE.table.cafe, KAFE.table.cafe, KAFE.table.h, s.variant % 2 ? stone() : wood());
   chair(g, 0, KAFE.seat.facing, Math.PI, KAFE.chair.seat, s.variant % 2 ? woodDeep() : wood());
   put(g, G.bev(0.1, 0.03, 0.1, 0.006), brass(), [0.18, KAFE.table.h + 0.015, -0.12], { name: "lantern.base" });
   put(g, G.bev(0.09, 0.13, 0.09, 0.008), glow(K.candle, 1.1), [0.18, KAFE.table.h + 0.095, -0.12], { name: "glow.lantern" });
@@ -107,14 +108,14 @@ function stool(): THREE.Group {
   put(g, G.bev(0.36, 0.06, 0.36, 0.012), leather(), [0, KAFE.stool, 0], { name: "stool.seat" });
   put(g, G.bev(0.06, KAFE.stool - 0.03, 0.06, 0.008), brass(), [0, (KAFE.stool - 0.03) / 2, 0], { name: "stool.column" });
   put(g, G.bev(0.3, 0.025, 0.3, 0.006), brass(), [0, 0.32, 0], { name: "stool.ring" });
-  put(g, G.bev(0.32, 0.03, 0.32, 0.006), metal(), [0, 0.015, 0], { name: "stool.foot" });
+  put(g, G.bev(KAFE.stoolFoot, 0.03, KAFE.stoolFoot, 0.006), metal(), [0, 0.015, 0], { name: "stool.foot" });
   return g;
 }
 
 function highTable(): THREE.Group {
   const g = new THREE.Group();
-  table(g, 0.7, 0.7, KAFE.high, stone());
-  for (const z of [-0.5, 0.5]) {
+  table(g, 0.8, 0.8, KAFE.high, stone());
+  for (const z of [-0.58, 0.58]) {
     const st = stool();
     st.position.set(0, 0, z);
     g.add(st);
@@ -126,11 +127,13 @@ function highTable(): THREE.Group {
 function sofa(s: Size): THREE.Group {
   const g = new THREE.Group();
   const w = s.w;
-  put(g, G.bev(w, 0.42, s.d * 0.62, 0.03), leather(), [0, 0.21, 0.06], { name: "sofa.seat" });
-  put(g, G.bev(w, 0.5, 0.2, 0.03), leather(), [0, 0.62, -s.d / 2 + 0.1], { name: "sofa.back" });
-  for (const x of [-1, 1]) put(g, G.bev(0.18, 0.58, s.d - 0.1, 0.03), leather(), [x * (w / 2 - 0.09), 0.29, 0], { name: "sofa.arm" });
+  const S = KAFE.sofa;
+  const back = -s.d / 2;
+  put(g, G.bev(w, 0.42, S.seat, 0.03), leather(), [0, 0.21, back + S.seat / 2], { name: "sofa.seat" });
+  put(g, G.bev(w, 0.5, 0.2, 0.03), leather(), [0, 0.62, back + 0.1], { name: "sofa.back" });
+  for (const x of [-1, 1]) put(g, G.bev(0.18, 0.58, S.seat, 0.03), leather(), [x * (w / 2 - 0.09), 0.29, back + S.seat / 2], { name: "sofa.arm" });
   for (let i = 0; i < Math.round(w / 0.9); i++) put(g, G.bev(0.5, 0.36, 0.12, 0.04), mat(K.cushion[i % 2], { rough: 0.85 }), [-w / 2 + 0.6 + i * 0.9, 0.6, -s.d / 2 + 0.28], { name: "sofa.cushion" });
-  put(g, G.bev(Math.min(1.2, w * 0.3), 0.36, 0.6, 0.02), woodDeep(), [0, 0.18, s.d / 2 + 0.2], { name: "sofa.table" });
+  put(g, G.bev(Math.min(1.2, w * 0.3), 0.36, S.table, 0.02), woodDeep(), [0, 0.18, s.d / 2 - S.table / 2 - 0.04], { name: "sofa.table" });
   return g;
 }
 
@@ -140,6 +143,7 @@ function toilet(s: Size): THREE.Group {
   put(g, G.bev(0.4, 0.4, 0.55, 0.06), white, [0, 0.2, 0.05], { name: "wc.bowl" });
   put(g, G.bev(0.42, 0.04, 0.5, 0.02), white, [0, 0.42, 0.06], { name: "wc.lid" });
   put(g, G.bev(0.46, 0.7, 0.18, 0.03), white, [0, 0.55, -s.d / 2 + 0.09], { name: "wc.cistern" });
+  put(g, G.bev(s.w - 0.02, 0.02, s.d - 0.02, 0.004), stone(), [0, 0.01, 0], { name: "wc.plinth" });
   put(g, G.box(0.14, 0.04, 0.02), steel(), [0, 0.86, -s.d / 2 + 0.19], { name: "wc.flush" });
   return g;
 }
@@ -200,8 +204,9 @@ function planterBox(s: Size, tall: boolean): THREE.Group {
   return g;
 }
 
-function menuBoard(): THREE.Group {
+function menuBoard(s: Size): THREE.Group {
   const g = new THREE.Group();
+  put(g, G.bev(s.w - 0.02, 0.05, s.d - 0.02, 0.008), woodDeep(), [0, 0.025, 0], { name: "menu.foot" });
   put(g, G.bev(0.5, 1.1, 0.06, 0.01), woodDeep(), [0, 0.55, 0], { name: "menu.board" });
   put(g, G.box(0.42, 0.8, 0.01), mat(K.chalk, { rough: 0.9 }), [0, 0.62, 0.035], { name: "menu.chalk" });
   for (let i = 0; i < 5; i++) put(g, G.box(0.28 - (i % 2) * 0.08, 0.02, 0.004), mat(K.chalkLine, { rough: 0.9 }), [-0.04, 0.88 - i * 0.12, 0.042], { name: "menu.line" });
@@ -216,9 +221,9 @@ function fountain(s: Size): THREE.Group {
   for (const z of [-1, 1]) put(g, G.bev(s.w, F.rim, t, 0.02), stone(), [0, F.rim / 2, z * (s.d / 2 - t / 2)], { name: "fountain.rim" });
   for (const x of [-1, 1]) put(g, G.bev(t, F.rim, s.d - t * 2, 0.02), stone(), [x * (s.w / 2 - t / 2), F.rim / 2, 0], { name: "fountain.rim" });
   put(g, G.box(s.w - t * 2, 0.05, s.d - t * 2), mat(K.basin, { rough: 0.5 }), [0, 0.025, 0], { name: "fountain.floor" });
-  put(g, G.box(s.w - t * 2, 0.02, s.d - t * 2), water, [0, F.rim - 0.12, 0], { name: "fountain.water" });
+  tide(put(g, G.box(s.w - t * 2, 0.02, s.d - t * 2), water, [0, F.rim - 0.12, 0], { name: "fx.fountain.water" }));
   put(g, G.bev(s.w * 0.45, F.tier, s.d * 0.45, 0.03), stone(), [0, F.rim + F.tier / 2 - 0.1, 0], { name: "fountain.tier" });
-  put(g, G.box(s.w * 0.45 - 0.2, 0.02, s.d * 0.45 - 0.2), water, [0, F.rim + F.tier - 0.08, 0], { name: "fountain.water" });
+  tide(put(g, G.box(s.w * 0.45 - 0.2, 0.02, s.d * 0.45 - 0.2), water, [0, F.rim + F.tier - 0.08, 0], { name: "fx.fountain.water" }));
   put(g, G.bev(0.36, F.spout, 0.36, 0.03), stone(), [0, F.rim + F.tier + F.spout / 2 - 0.1, 0], { name: "fountain.spout" });
   for (let i = 0; i < 4; i++) {
     const a = (i * Math.PI) / 2;
@@ -265,6 +270,7 @@ function kiosk(s: Size, kind: "flower" | "news"): THREE.Group {
   const H = KAFE.kiosk;
   const body = mat(kind === "flower" ? K.kioskA : K.kioskB, { rough: 0.5 });
   put(g, G.bev(s.w, H.h, s.d * 0.7, 0.02), body, [0, H.h / 2, -s.d * 0.15], { name: "kiosk.body" });
+  put(g, G.bev(s.w - 0.02, 0.06, s.d - 0.02, 0.01), stone(), [0, 0.03, 0], { name: "kiosk.plinth" });
   put(g, G.bev(s.w + 0.3, 0.1, s.d + 0.2, 0.02), body, [0, H.h + 0.05, 0], { name: "kiosk.roof" });
   put(g, G.bev(s.w * 0.6, 0.12, s.d * 0.6, 0.02), body, [0, H.h + 0.16, -s.d * 0.05], { name: "kiosk.crown" });
   put(g, G.box(s.w - 0.2, 0.3, 0.02), glow(kind === "flower" ? K.signA : K.signB, 1.3), [0, H.h - 0.25, s.d * 0.2 + 0.01], { name: "glow.kiosk" });
@@ -299,7 +305,7 @@ function wineFridge(s: Size): THREE.Group {
   put(g, G.box(s.w - 0.1, h - 0.2, 0.02), mat(T.glass, { rough: 0.05, opacity: 0.28 }), [0, h / 2 + 0.02, s.d / 2 + 0.005], { name: "wine.door" });
   for (const x of [-1, 1]) put(g, G.box(0.05, h - 0.16, 0.04), brass(), [x * (s.w / 2 - 0.03), h / 2 + 0.02, s.d / 2 + 0.01], { name: "wine.jamb" });
   for (const y of [0.1, h - 0.06]) put(g, G.box(s.w, 0.06, 0.04), brass(), [0, y, s.d / 2 + 0.01], { name: "wine.rail" });
-  put(g, G.box(0.03, 0.5, 0.04), steel(), [s.w / 2 - 0.12, h / 2 + 0.05, s.d / 2 + 0.04], { name: "wine.handle" });
+  put(g, G.box(0.03, 0.5, 0.03), steel(), [s.w / 2 - 0.12, h / 2 + 0.05, s.d / 2 + 0.025], { name: "wine.handle" });
   put(g, G.bev(s.w + 0.06, 0.08, s.d + 0.04, 0.01), frame, [0, h + 0.04, 0], { name: "wine.crown" });
   return g;
 }
@@ -337,7 +343,7 @@ function wallShelf(s: Size): THREE.Group {
     const cx = side * s.w * 0.33;
     for (let r = 0; r < 3; r++) {
       const y = 1.05 + r * 0.42;
-      put(g, G.bev(s.w * 0.26, 0.035, s.d - 0.04, 0.006), wood(), [cx, y, 0], { name: "shelf.board" });
+      put(g, G.bev(s.w * 0.3, 0.035, s.d - 0.04, 0.006), wood(), [side * s.w * 0.35, y, 0], { name: "shelf.board" });
       for (let i = 0; i < 4; i++) {
         const x = cx - s.w * 0.1 + i * s.w * 0.066;
         if ((i + r) % 3 === 0) foliage(g, [x, y + 0.02, 0], 0.16, i + r * 4 + side, { name: "plant.shrub", tones: leaf() });
@@ -377,7 +383,7 @@ function heater(): THREE.Group {
   return g;
 }
 
-function bannerPole(s: Size): THREE.Group {
+function bannerPole(): THREE.Group {
   const g = new THREE.Group();
   const P = KAFE.pole;
   const steelDark = metal();
@@ -385,11 +391,9 @@ function bannerPole(s: Size): THREE.Group {
   put(g, G.bev(P.post, P.h, P.post, 0.008), steelDark, [0, P.h / 2, 0], { name: "pole.post" });
   put(g, G.bev(0.2, 0.08, 0.2, 0.008), steelDark, [0, P.h + 0.04, 0], { name: "pole.cap" });
   put(g, G.box(0.16, 0.16, 0.16), glow(T.lamp, 1.6), [0, P.h - 0.12, 0], { name: "glow.pole" });
-  const tones = Object.values(T.venues);
-  const c = tones[s.variant % tones.length];
   put(g, G.box(0.035, 0.035, P.arm), steelDark, [0, P.h - 0.5, P.arm / 2], { name: "pole.arm" });
   put(g, G.box(0.035, 0.035, P.arm), steelDark, [0, P.h - 0.5 - P.drop, P.arm / 2], { name: "pole.arm" });
-  put(g, G.box(0.02, P.drop, P.banner), mat(c, { rough: 0.8 }), [0.03, P.h - 0.5 - P.drop / 2, P.arm / 2 + 0.03], { name: "pole.banner" });
+  put(g, G.box(0.02, P.drop, P.banner), mat(NEUTRAL.white, { rough: 0.8 }), [0.03, P.h - 0.5 - P.drop / 2, P.arm / 2 + 0.03], { name: "pole.banner" }).userData.tints = Object.values(T.venues);
   put(g, G.box(0.022, P.drop * 0.2, P.banner * 0.8), mat(K.linen, { rough: 0.8 }), [0.03, P.h - 0.5 - P.drop * 0.35, P.arm / 2 + 0.03], { name: "pole.stripe" });
   return g;
 }
@@ -448,17 +452,18 @@ export function bikeRack(s: Size): THREE.Group {
   }
   const tones = [mat(K.canvasA, { rough: 0.45, metal: 0.3 }), mat(K.canvasB, { rough: 0.45, metal: 0.3 })];
   const tyre = mat(K.burner, { rough: 0.8 });
+  const k = Math.min(1, s.d / (R.base + R.wheel));
   for (let b = 0; b < 2; b++) {
     const bx = -s.w / 2 + (b * 2 + 1) * (s.w / n);
-    const W = 0.56;
+    const W = R.wheel * k;
     const tone = tones[b % 2];
-    for (const z of [-0.5, 0.5]) squareWheel(g, bx, W / 2 + 0.01, z * 0.95, W, tyre, steel(), "x");
-    put(g, G.bev(0.04, 0.04, 0.95, 0.006), tone, [bx, W * 0.95, 0], { name: "bike.top" });
-    put(g, G.bev(0.04, 0.5, 0.04, 0.006), tone, [bx, W * 0.72, -0.2], { name: "bike.seat.tube" });
-    put(g, G.bev(0.04, 0.42, 0.04, 0.006), tone, [bx, W * 0.75, 0.38], { name: "bike.head" });
-    put(g, G.bev(0.04, 0.04, 0.62, 0.006), tone, [bx, W * 0.5, 0.08], { name: "bike.down" });
-    put(g, G.bev(0.12, 0.04, 0.24, 0.01), mat(K.leather, { rough: 0.7 }), [bx, W * 1.12, -0.22], { name: "bike.saddle" });
-    put(g, G.bev(0.48, 0.03, 0.03, 0.006), metal(), [bx, W * 1.18, 0.4], { name: "bike.bar" });
+    for (const z of [-0.5, 0.5]) squareWheel(g, bx, W / 2 + 0.01, z * R.base * k, W, tyre, steel(), "x");
+    put(g, G.bev(0.04, 0.04, R.base * k, 0.006), tone, [bx, W * 0.95, 0], { name: "bike.top" });
+    put(g, G.bev(0.04, 0.5 * k, 0.04, 0.006), tone, [bx, W * 0.72, -0.2 * k], { name: "bike.seat.tube" });
+    put(g, G.bev(0.04, 0.42 * k, 0.04, 0.006), tone, [bx, W * 0.75, 0.38 * k], { name: "bike.head" });
+    put(g, G.bev(0.04, 0.04, 0.62 * k, 0.006), tone, [bx, W * 0.5, 0.08 * k], { name: "bike.down" });
+    put(g, G.bev(0.12, 0.04, 0.24 * k, 0.01), mat(K.leather, { rough: 0.7 }), [bx, W * 1.12, -0.22 * k], { name: "bike.saddle" });
+    put(g, G.bev(0.48 * k, 0.03, 0.03, 0.006), metal(), [bx, W * 1.18, 0.4 * k], { name: "bike.bar" });
   }
   return g;
 }
@@ -466,7 +471,7 @@ export function bikeRack(s: Size): THREE.Group {
 function flowerCart(s: Size): THREE.Group {
   const g = new THREE.Group();
   const C = KAFE.cart;
-  const w = s.w - 0.1;
+  const w = s.w - C.trim;
   const d = s.d - 0.2;
   put(g, G.bev(w, 0.32, d, 0.015), wood(), [0, C.h - 0.16, 0], { name: "cart.body" });
   put(g, G.bev(w + 0.06, 0.04, d + 0.06, 0.008), woodDeep(), [0, C.h + 0.02, 0], { name: "cart.lip" });
@@ -494,6 +499,7 @@ function flowerCart(s: Size): THREE.Group {
   const stripes = Math.max(3, Math.round(w / 0.28));
   for (let i = 0; i < stripes; i++) put(g, G.box(w / stripes + 0.002, 0.04, d + 0.2), i % 2 ? linen() : canvasTone, [-w / 2 + (i + 0.5) * (w / stripes), C.canopy + 0.02, 0], { name: "cart.canopy" });
   put(g, G.box(w + 0.02, 0.14, 0.015), canvasTone, [0, C.canopy - 0.06, d / 2 + 0.1], { name: "cart.valance" });
+  for (const c of g.children) c.position.x += C.shift;
   return g;
 }
 
@@ -513,14 +519,14 @@ function sculpture(s: Size): THREE.Group {
   const P = KAFE.sculpture;
   const w = Math.min(s.w, s.d);
   put(g, G.bev(w, P.plinth, w, 0.02), stone(), [0, P.plinth / 2, 0], { name: "sculpture.plinth" });
-  put(g, G.bev(w + 0.08, 0.06, w + 0.08, 0.01), mat(T.stoneDeep, { rough: 0.6 }), [0, 0.03, 0], { name: "sculpture.foot" });
+  put(g, G.bev(w + 0.04, 0.06, w + 0.04, 0.01), mat(T.stoneDeep, { rough: 0.6 }), [0, 0.03, 0], { name: "sculpture.foot" });
   put(g, G.box(w * 0.5, 0.03, 0.01), brass(), [0, P.plinth * 0.5, w / 2 + 0.005], { name: "sculpture.plate" });
   const tones = Object.values(T.venues).map((c) => mat(c, { rough: 0.35, metal: 0.25 }));
   const polish = mat(K.steel, { rough: 0.15, metal: 0.85 });
   if (s.variant % 2 === 0) {
     const cubes: [number, number, number, number, number][] = [
       [0.72, 0, 0, 0, 0],
-      [0.52, 0.12, -0.08, 0.35, 1],
+      [0.52, 0.07, -0.05, 0.35, 1],
       [0.38, -0.1, 0.06, -0.3, 2],
       [0.26, 0.04, 0.02, 0.6, 3],
     ];
@@ -530,7 +536,7 @@ function sculpture(s: Size): THREE.Group {
       y += c;
     });
   } else {
-    const c = 0.78;
+    const c = Math.min(P.diamond, (w - 0.04) / Math.sqrt(3));
     const lift = (c * Math.SQRT2) / 2;
     put(g, G.bev(0.3, 0.12, 0.3, 0.01), polish, [0, P.plinth + 0.06, 0], { name: "sculpture.seat" });
     put(g, G.bev(c, c, c, 0.02), tones[0], [0, P.plinth + 0.08 + lift, 0], { name: "sculpture.cube", rot: [0, Math.PI / 4, Math.PI / 4] });
@@ -603,7 +609,7 @@ const RAW: Record<string, ModelSpec> = {
   "tente diregi": { build: awningPost, front: "south" },
   "kafe duvar rafi": { build: wallShelf, front: "south" },
   "teras isiticisi": { build: heater, front: "south" },
-  "bayrak diregi": { build: bannerPole, front: "south", variants: 4 },
+  "bayrak diregi": { build: bannerPole, front: "south" },
   "sokak saksisi": { build: trough, front: "south", variants: 3 },
   "meydan saksi sirasi": { build: trough, front: "south", variants: 3 },
   "sokak banki": { build: streetBench, front: "south" },

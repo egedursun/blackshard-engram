@@ -41,7 +41,7 @@ export function plaj(v, at, gates) {
   deco("yapay ufuk", [R.panel[0], R.edge, R.panel[1], H - R.edge], "east");
   const lagoon = [R.panel[1], R.lagoon, R.shore, H - R.lagoon];
   deco("lagun", lagoon, "east");
-  deco("gol iskelesi", [4.8, 14.6, R.shore, 15.8], "east");
+  deco("lagun iskelesi", [4.8, 14.6, R.shore, 15.8], "east");
   item("tas sektirme", "taş sektirme yeri", [8.3, 10.6, 8.9, 11.4], "east");
   item("gun batimi banki", "gün batımı bankı", [9.5, 16.8, 10.0, 18.8], "west");
   item("gun batimi banki", "gün batımı bankı", [9.5, 23.6, 10.0, 25.6], "west");
@@ -63,7 +63,7 @@ export function plaj(v, at, gates) {
   item("plaj havlusu", "plaj havlusu", [10.6, 24.8, 12.5, 25.7], "east");
   shade(10.5, 26.0);
   deco("kum tepesi", [7.6, H - 4.4, 9.6, H - 2.3]);
-  deco("palmiye", [10.6, H - 1.6, 12.0, H - 0.2]);
+  deco("palmiye", [10.6, H - 1.75, 12.0, H - 0.35]);
 
   detail("plaj yolu", [R.walk[0], 0, R.walk[1], H]);
   const ex = R.walk[1] + 0.35;

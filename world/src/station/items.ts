@@ -17,6 +17,8 @@ const bloomTones = () => T.blooms.map((c) => mat(c, { rough: 0.6 }));
 const leafTones = () => [turfDeep(), mat(T.hedge, { rough: 0.8 }), mat(T.hedgeTop, { rough: 0.8 })];
 
 const TOP = BED.base + BED.turf;
+const back = (s: Size, size: number) => -s.d / 2 + BED.curb + BED.reach * size;
+const within = (s: Size, x: number, canopy: number) => Math.min(canopy, (s.w / 2 - Math.abs(x)) / BED.reach);
 
 function bed(g: THREE.Group, s: Size): number {
   const w = s.w;
@@ -28,7 +30,8 @@ function bed(g: THREE.Group, s: Size): number {
   return TOP;
 }
 
-function tufts(g: THREE.Group, s: Size, z: number, seed: number): void {
+function tufts(g: THREE.Group, s: Size, at: number, seed: number): void {
+  const z = Math.min(at, s.d / 2 - BED.curb - BED.tuftReach);
   const n = Math.max(1, Math.floor((s.w - 0.4) / BED.tuftStep));
   for (let i = 0; i < n; i++) {
     const x = -s.w / 2 + 0.3 + (i + 0.5) * ((s.w - 0.6) / n) + (hash(seed + i * 3) - 0.5) * 0.18;
@@ -61,10 +64,12 @@ function treeBed(s: Size): THREE.Group {
   for (let i = 0; i < n; i++) {
     const x = -s.w / 2 + (i + 0.5) * (s.w / n);
     const h = BED.tree.minHeight + (BED.tree.height - BED.tree.minHeight) * hash(s.variant * 13 + i);
-    tree(g, [x, TOP, -s.d * 0.08], h, BED.tree.canopy * (0.9 + 0.2 * hash(s.variant + i * 5)), s.variant * 7 + i, { trunk: bark() });
+    const c = BED.tree.canopy * (0.9 + 0.2 * hash(s.variant + i * 5));
+    if (within(s, x, c) < c * BED.minCanopy) foliage(g, [x, TOP, -s.d * 0.08], Math.min(BED.shrub, within(s, x, BED.shrub)), s.variant * 7 + i, { name: "plant.shrub", tones: leafTones() });
+    else tree(g, [x, TOP, -s.d * 0.08], h, within(s, x, c), s.variant * 7 + i, { trunk: bark() });
     put(g, G.bev(0.62, 0.05, 0.62, 0.008), curb(), [x, TOP + 0.02, -s.d * 0.08], { name: "bed.ring" });
   }
-  shrubs(g, s, -s.d * 0.3, BED.shrub * 0.8, 1.6, s.variant * 11 + 3);
+  shrubs(g, s, back(s, BED.shrub * 0.8), BED.shrub * 0.8, 1.6, s.variant * 11 + 3);
   flowerRow(g, s, s.d * 0.26, 0.26, s.variant + 1);
   tufts(g, s, s.d * 0.4, s.variant * 17 + 5);
   return g;
@@ -81,8 +86,9 @@ function treePlanter(s: Size): THREE.Group {
   put(g, G.box(w - 0.1, 0.02, w - 0.1), soil(), [0, P.h - 0.02, 0], { name: "planter.soil" });
   const Tp = BED.potTree;
   const h = Tp.height * (0.92 + 0.16 * hash(s.variant * 7 + 3));
-  tree(g, [0, P.h - 0.01, 0], h, Tp.canopy * (0.94 + 0.12 * hash(s.variant + 9)), s.variant * 3 + 1, { trunk: bark() });
-  foliage(g, [0, P.h + Tp.crown, 0], Tp.canopy * 0.72, s.variant * 5 + 2, { name: "plant.crown", tones: leafTones() });
+  const canopy = Math.min(Tp.canopy * (0.94 + 0.12 * hash(s.variant + 9)), (w / 2 - 0.03) / BED.reach);
+  tree(g, [0, P.h - 0.01, 0], h, canopy, s.variant * 3 + 1, { trunk: bark() });
+  foliage(g, [0, P.h + Tp.crown, 0], canopy * 0.72, s.variant * 5 + 2, { name: "plant.crown", tones: leafTones() });
   const colors = bloomTones();
   for (const [dx, dz, k] of [
     [0.27, 0.27, 0],
@@ -99,7 +105,7 @@ function treePlanter(s: Size): THREE.Group {
 function flowerBed(s: Size): THREE.Group {
   const g = new THREE.Group();
   bed(g, s);
-  shrubs(g, s, -s.d * 0.24, BED.shrub * 0.8, 0.75, s.variant * 5 + 9);
+  shrubs(g, s, back(s, BED.shrub * 0.8), BED.shrub * 0.8, 0.75, s.variant * 5 + 9);
   flowerRow(g, s, s.d * 0.04, 0.22, s.variant + 3);
   flowerRow(g, s, s.d * 0.26, 0.18, s.variant + 5);
   tufts(g, s, s.d * 0.4, s.variant * 3 + 1);
@@ -122,7 +128,7 @@ function benchBed(s: Size): THREE.Group {
   }
   for (let k = 0; k < 4; k++) put(g, G.bev(B.w, B.slat, 0.09, 0.006), wood, [0, TOP + B.seat, z - B.d / 2 + 0.08 + k * 0.11], { name: "bench.slat" });
   for (let k = 0; k < 3; k++) put(g, G.bev(B.w, 0.08, B.slat, 0.006), wood, [0, TOP + B.seat + 0.14 + k * 0.11, z - B.d / 2 + 0.03], { name: "bench.back", rot: [-0.12, 0, 0] });
-  shrubs(g, s, -s.d * 0.3, BED.shrub * 0.9, 1.1, s.variant * 19 + 2);
+  shrubs(g, s, back(s, BED.benchShrub), BED.benchShrub, 1.1, s.variant * 19 + 2);
   return g;
 }
 
@@ -137,7 +143,7 @@ function lampBed(s: Size): THREE.Group {
   put(g, G.bev(L.head, 0.06, L.head, 0.008), steel, [0, TOP + L.height + 0.03, z], { name: "lamp.cap" });
   put(g, G.box(L.head * 0.8, 0.16, L.head * 0.8), mat(T.lamp, { rough: 0.3, glow: L.glow }), [0, TOP + L.height - 0.08, z], { name: "glow.lamp.diffuser" });
   blooms(g, [0, TOP, s.d * 0.32], 0.24, 6, s.variant + 2, bloomTones().slice(0, 3), 0.16);
-  foliage(g, [0, TOP, -s.d * 0.28], BED.shrub * 0.75, s.variant + 4, { name: "plant.shrub", tones: leafTones() });
+  foliage(g, [0, TOP, back(s, BED.lampShrub)], BED.lampShrub, s.variant + 4, { name: "plant.shrub", tones: leafTones() });
   return g;
 }
 
@@ -145,19 +151,23 @@ function edgeBed(s: Size): THREE.Group {
   const g = new THREE.Group();
   bed(g, s);
   const H = BED.hedge;
-  const hz = -s.d / 2 + 0.45;
+  const depth = Math.min(H.depth, s.d - BED.curb * 2 - 0.02);
+  const room = s.d - BED.curb * 2 - depth;
+  const hz = -s.d / 2 + BED.curb + 0.01 + depth / 2;
   const n = Math.max(2, Math.round((s.w - 0.4) / H.lobes));
   const tones = hedgeTones();
   for (let i = 0; i < n; i++) {
     const x = -s.w / 2 + 0.2 + (i + 0.5) * ((s.w - 0.4) / n);
     const h = H.h * 1.6 * (0.92 + 0.16 * hash(s.variant + i));
-    put(g, G.bev((s.w - 0.4) / n + 0.04, h, 0.6, 0.05), tones[i % 2], [x, TOP + h / 2, hz], { name: "plant.hedge" }).userData.season = "leaf";
+    put(g, G.bev((s.w - 0.4) / n + 0.04, h, depth, 0.05), tones[i % 2], [x, TOP + h / 2, hz], { name: "plant.hedge" }).userData.season = "leaf";
   }
   const trees = Math.max(1, Math.round(s.w / 4.2));
   for (let i = 0; i < trees; i++) {
     const x = -s.w / 2 + (i + 0.5) * (s.w / trees) + (hash(s.variant * 3 + i) - 0.5) * 0.8;
-    tree(g, [x, TOP, -s.d * 0.02], BED.edgeTree.height * (0.85 + 0.25 * hash(s.variant * 9 + i)), BED.edgeTree.canopy * (0.85 + 0.3 * hash(i + 2)), s.variant * 5 + i, { trunk: bark() });
+    const c = BED.edgeTree.canopy * (0.85 + 0.3 * hash(i + 2));
+    if (within(s, x, c) >= c * BED.minCanopy) tree(g, [x, TOP, -s.d * 0.02], BED.edgeTree.height * (0.85 + 0.25 * hash(s.variant * 9 + i)), within(s, x, c), s.variant * 5 + i, { trunk: bark() });
   }
+  if (room < H.room) return g;
   for (let i = 0; i < Math.max(1, Math.round(s.w / 3.6)); i++) {
     const x = -s.w / 2 + 0.8 + i * 3.6 + hash(s.variant + i * 11) * 0.6;
     if (x > s.w / 2 - 0.5) break;
@@ -196,9 +206,14 @@ function hedge(s: Size): THREE.Group {
   for (let i = 0; i < n; i++) {
     const x = -s.w / 2 + (i + 0.5) * (s.w / n);
     const h = H.h * (0.94 + 0.12 * hash(i * 7 + s.variant));
-    put(g, G.bev(s.w / n + 0.02, h, s.d - 0.04, 0.04), tones[(i + s.variant) % 2], [x, 0.08 + h / 2, 0], { name: "plant.hedge" }).userData.season = "leaf";
+    put(g, G.bev(s.w / n, h, s.d - 0.04, 0.04), tones[(i + s.variant) % 2], [x, 0.08 + h / 2, 0], { name: "plant.hedge" }).userData.season = "leaf";
   }
   return g;
+}
+
+export function tide<O extends THREE.Object3D>(o: O): O {
+  o.userData.clock = T.tide;
+  return o;
 }
 
 export function soft(build: (s: Size) => THREE.Group): (s: Size) => THREE.Group {
@@ -212,12 +227,12 @@ export function soft(build: (s: Size) => THREE.Group): (s: Size) => THREE.Group 
 }
 
 const RAW: Record<string, ModelSpec> = {
-  "istasyon agac tarhi": { build: treeBed, front: "south", variants: 3 },
-  "istasyon agac saksisi": { build: treePlanter, front: "south", variants: 3 },
-  "istasyon cicek tarhi": { build: flowerBed, front: "south", variants: 3 },
+  "istasyon agac tarhi": { build: treeBed, front: "south", variants: 2 },
+  "istasyon agac saksisi": { build: treePlanter, front: "south", variants: 2 },
+  "istasyon cicek tarhi": { build: flowerBed, front: "south", variants: 2 },
   "istasyon banki": { build: benchBed, front: "south", variants: 2 },
   "istasyon lambasi": { build: lampBed, front: "south" },
-  "istasyon kenar tarhi": { build: edgeBed, front: "south", variants: 3 },
+  "istasyon kenar tarhi": { build: edgeBed, front: "south", variants: 2 },
   "istasyon tabelasi": { build: signBed, front: "south" },
   "istasyon citi": { build: hedge, front: "south", variants: 2 },
 };

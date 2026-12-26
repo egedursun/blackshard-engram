@@ -121,7 +121,7 @@ const WHITE = new THREE.Color(NEUTRAL.white);
 
 function classify(p: Part): Part {
   const c = materialClass(p.material);
-  if (!c) return { ...p, season: null, clock: null };
+  if (!c) return { ...p, season: null };
   const color = (p.material as THREE.MeshStandardMaterial).color;
   const white = !!p.season || !!p.clock;
   return { ...p, material: c, base: p.season ? color.clone() : null, geometry: painted(p.geometry, white ? WHITE : color) };
@@ -200,6 +200,14 @@ function merge(parts: Part[]): Part[] {
   }));
 }
 
+function tintedGlow(m: THREE.Material): THREE.Material {
+  const c = m.clone();
+  c.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vColor.rgb;");
+  };
+  return c;
+}
+
 export const ghostDepth = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true, transparent: true, side: THREE.FrontSide });
 ghostDepth.name = "ghost.depth";
 
@@ -259,8 +267,9 @@ export function buildBatches(pieces: Piece[]): Batches {
     stats.geometries += merged.length;
   }
 
-  const batches = pending.map((p) => {
-    const b = new THREE.BatchedMesh(p.instances, p.vertices, 0, p.material);
+  const tinted = new Set([...variantSlots.values()].flat().filter((s) => s.clock && !pending[s.batch].material.name.startsWith("class:")).map((s) => s.batch));
+  const batches = pending.map((p, i) => {
+    const b = new THREE.BatchedMesh(p.instances, p.vertices, 0, tinted.has(i) ? tintedGlow(p.material) : p.material);
     b.name = `batch.${(p.material as THREE.MeshStandardMaterial).name || p.material.type}`;
     b.castShadow = p.shadow && !p.material.transparent;
     b.receiveShadow = true;

@@ -6176,9 +6176,9 @@
    "name": "bisiklet parki",
    "box": [
     -1.15,
-    -22.153,
+    -22.403,
     1.65,
-    -21.453
+    -20.903
    ],
    "face": "north"
   },
@@ -6186,9 +6186,9 @@
    "name": "bisiklet parki",
    "box": [
     25.65,
-    -22.153,
+    -22.403,
     28.45,
-    -21.453
+    -20.903
    ],
    "face": "north"
   },
@@ -7073,7 +7073,7 @@
    "face": "south"
   },
   {
-   "name": "park banki",
+   "name": "istasyon cicek tarhi",
    "box": [
     56.014,
     -40.333,
@@ -7133,7 +7133,7 @@
    "face": "south"
   },
   {
-   "name": "park banki",
+   "name": "istasyon cicek tarhi",
    "box": [
     67.314,
     -40.333,
@@ -7223,7 +7223,7 @@
    "face": "north"
   },
   {
-   "name": "park banki",
+   "name": "istasyon cicek tarhi",
    "box": [
     64.332,
     -11.723,
@@ -7323,7 +7323,7 @@
    "face": "east"
   },
   {
-   "name": "park banki",
+   "name": "istasyon cicek tarhi",
    "box": [
     38.334,
     -17.898,
@@ -7443,7 +7443,7 @@
    "face": "west"
   },
   {
-   "name": "park banki",
+   "name": "istasyon cicek tarhi",
    "box": [
     66.87,
     -17.898,
@@ -7875,16 +7875,6 @@
   {
    "name": "park agaci",
    "box": [
-    50.112,
-    -17.343,
-    51.812,
-    -15.643
-   ],
-   "face": "south"
-  },
-  {
-   "name": "park agaci",
-   "box": [
     41.314,
     -15.393,
     43.014,
@@ -7896,7 +7886,7 @@
    "name": "park agaci",
    "box": [
     50.112,
-    -15.443,
+    -17.343,
     51.812,
     -13.743
    ],
@@ -8053,7 +8043,7 @@
    "face": "east"
   },
   {
-   "name": "gol iskelesi",
+   "name": "lagun iskelesi",
    "box": [
     -31.278,
     11.285,
@@ -8216,9 +8206,9 @@
    "name": "palmiye",
    "box": [
     -25.478,
-    26.166,
+    26.016,
     -24.078,
-    27.566
+    27.416
    ],
    "face": "south"
   },

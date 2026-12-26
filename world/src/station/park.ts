@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { G, blades, blooms, foliage, hash, mat, put, tree } from "../items/kit";
 import type { ModelSpec, Size } from "../items/spec";
-import { soft } from "./items";
+import { soft, tide } from "./items";
 import { bikeRack, squareWheel } from "./kafe";
 import { PARK } from "./rules";
 import { STATION_TONES as T } from "./theme";
@@ -20,7 +20,7 @@ const water = () => mat(T.kafe.water, { rough: 0.08, glow: 0.15, opacity: 0.88 }
 export function bench(s: Size): THREE.Group {
   const g = new THREE.Group();
   const B = PARK.bench;
-  const w = Math.max(s.w, s.d) - 0.1;
+  const w = Math.max(s.w, s.d) - 0.06;
   const d = Math.min(s.w, s.d) - 0.04;
   for (const x of [-1, 1]) {
     put(g, G.bev(0.06, B.seat, d, 0.008), steel(), [x * (w / 2 - 0.15), B.seat / 2, 0], { name: "bench.leg" });
@@ -53,7 +53,7 @@ function pond(s: Size): THREE.Group {
   for (const z of [-1, 1]) put(g, G.bev(s.w - t * 2, 0.06, P.step, 0.01), rimDeep(), [0, P.wall - P.drop, z * (s.d / 2 - t - P.step / 2)], { name: "pond.step" });
   for (const x of [-1, 1]) put(g, G.bev(P.step, 0.06, s.d - t * 2 - P.step * 2, 0.01), rimDeep(), [x * (s.w / 2 - t - P.step / 2), P.wall - P.drop, 0], { name: "pond.step" });
   put(g, G.box(s.w - t * 2, 0.04, s.d - t * 2), mat(K.basin, { rough: 0.5 }), [0, 0.02, 0], { name: "pond.floor" });
-  put(g, G.box(s.w - t * 2, 0.02, s.d - t * 2), water(), [0, P.level, 0], { name: "pond.water" });
+  tide(put(g, G.box(s.w - t * 2, 0.02, s.d - t * 2), water(), [0, P.level, 0], { name: "fx.pond.water" }));
   const lily = mat(K.lily, { rough: 0.6 });
   for (let i = 0; i < P.lilies; i++) {
     const x = (hash(i * 3 + 1) - 0.5) * (s.w - 1.2);
@@ -70,14 +70,15 @@ function pond(s: Size): THREE.Group {
   return g;
 }
 
-function jetty(s: Size): THREE.Group {
+export function jetty(s: Size, shore = PARK.jetty.foot): THREE.Group {
   const g = new THREE.Group();
   const J = PARK.jetty;
   const n = Math.max(3, Math.round(s.d / 0.18));
   for (let i = 0; i < n; i++) put(g, G.bev(s.w, 0.04, s.d / n - 0.02, 0.004), wood(), [0, J.deck, -s.d / 2 + (i + 0.5) * (s.d / n)], { name: "jetty.plank" });
   for (const x of [-1, 1])
     for (const z of [-1, 1]) {
-      put(g, G.bev(0.1, J.deck, 0.1, 0.01), woodDeep(), [x * (s.w / 2 - 0.06), J.deck / 2, z * (s.d / 2 - 0.06)], { name: "jetty.post" });
+      const foot = z > 0 ? shore : J.foot;
+      put(g, G.bev(0.1, J.deck - foot, 0.1, 0.01), woodDeep(), [x * (s.w / 2 - 0.06), (J.deck + foot) / 2, z * (s.d / 2 - 0.06)], { name: "jetty.post" });
       put(g, G.bev(0.07, J.rail, 0.07, 0.008), woodDeep(), [x * (s.w / 2 - 0.04), J.deck + J.rail / 2, z * (s.d / 2 - 0.1)], { name: "jetty.baluster" });
     }
   for (const x of [-1, 1]) put(g, G.bev(0.06, 0.05, s.d - 0.1, 0.008), woodDeep(), [x * (s.w / 2 - 0.04), J.deck + J.rail, 0], { name: "jetty.rail" });
@@ -88,8 +89,8 @@ function feedSpot(s: Size): THREE.Group {
   const g = new THREE.Group();
   put(g, G.bev(s.w, 0.05, s.d, 0.01), rimDeep(), [0, 0.025, 0], { name: "spot.pad" });
   put(g, G.bev(0.06, 0.9, 0.06, 0.008), steel(), [s.w / 2 - 0.1, 0.45, 0], { name: "spot.post" });
-  put(g, G.bev(0.36, 0.22, 0.03, 0.006), mat(K.sign, { rough: 0.4 }), [s.w / 2 - 0.1, 0.92, 0.03], { name: "spot.sign" });
-  put(g, G.box(0.22, 0.03, 0.005), mat(K.beak, { rough: 0.5 }), [s.w / 2 - 0.1, 0.95, 0.048], { name: "spot.mark" });
+  put(g, G.bev(0.36, 0.22, 0.03, 0.006), mat(K.sign, { rough: 0.4 }), [s.w / 2 - 0.2, 0.92, 0.03], { name: "spot.sign" });
+  put(g, G.box(0.22, 0.03, 0.005), mat(K.beak, { rough: 0.5 }), [s.w / 2 - 0.2, 0.95, 0.048], { name: "spot.mark" });
   put(g, G.bev(0.2, 0.26, 0.14, 0.01), mat(K.basket, { rough: 0.8 }), [-s.w / 2 + 0.18, 0.18, 0], { name: "spot.feed" });
   return g;
 }
@@ -113,10 +114,11 @@ function reeds(s: Size): THREE.Group {
 function bigTree(s: Size): THREE.Group {
   const g = new THREE.Group();
   const w = Math.min(s.w, s.d);
-  put(g, G.bev(w * 0.5, 0.06, w * 0.5, 0.01), rimDeep(), [0, 0.03, 0], { name: "tree.ring" });
+  put(g, G.bev(s.w - 0.02, 0.06, s.d - 0.02, 0.01), rimDeep(), [0, 0.03, 0], { name: "tree.ring" });
   put(g, G.box(w * 0.4, 0.02, w * 0.4), soil(), [0, 0.06, 0], { name: "tree.soil" });
-  tree(g, [0, 0.06, 0], PARK.tree.height * (0.9 + 0.2 * hash(s.variant * 7)), PARK.tree.canopy * (0.9 + 0.2 * hash(s.variant + 3)), s.variant * 5 + 2, { trunk: mat(T.bark, { rough: 0.85 }) });
-  for (let i = 0; i < 3; i++) foliage(g, [(hash(i + s.variant) - 0.5) * w * 0.7, 0.06, (hash(i * 3 + s.variant) - 0.5) * w * 0.7], 0.42, i + s.variant, { name: "plant.shrub", tones: leaf() });
+  const n = Math.max(1, Math.round(s.d / s.w));
+  for (let k = 0; k < n; k++) tree(g, [0, 0.06, -s.d / 2 + (k + 0.5) * (s.d / n)], PARK.tree.height * (0.9 + 0.2 * hash(s.variant * 7 + k)), PARK.tree.canopy * (0.9 + 0.2 * hash(s.variant + 3 + k)), s.variant * 5 + 2 + k, { trunk: mat(T.bark, { rough: 0.85 }) });
+  for (let i = 0; i < 3; i++) foliage(g, [(hash(i + s.variant) - 0.5) * (s.w - 0.6), 0.06, (hash(i * 3 + s.variant) - 0.5) * (s.d - 0.6)], 0.42, i + s.variant, { name: "plant.shrub", tones: leaf() });
   return g;
 }
 
@@ -270,8 +272,8 @@ export function lounger(s: Size): THREE.Group {
   g.add(back);
   put(g, G.bev(w - 0.16, 0.06, flat - 0.08, 0.02), mat(T.kafe.linen, { rough: 0.9 }), [0, L.seat + 0.045, hinge + flat / 2], { name: "lounger.cushion" });
   put(g, G.bev(w - 0.2, 0.05, 0.32, 0.01), mat(K.mat[(s.variant + 1) % K.mat.length], { rough: 0.9 }), [0, L.seat + 0.1, len / 2 - 0.25], { name: "lounger.towel" });
-  put(g, G.bev(0.2, 0.04, 0.15, 0.006), mat(K.mat[(s.variant + 2) % K.mat.length], { rough: 0.6 }), [w / 2 + 0.16, 0.02, len / 2 - 0.5], { name: "lounger.book" });
-  put(g, G.bev(0.08, 0.2, 0.08, 0.01), mat(T.kafe.vase, { rough: 0.3 }), [w / 2 + 0.16, 0.1, len / 2 - 0.8], { name: "lounger.bottle" });
+  put(g, G.bev(0.2, 0.04, 0.15, 0.006), mat(K.mat[(s.variant + 2) % K.mat.length], { rough: 0.6 }), [0.06, L.seat + 0.145, len / 2 - 0.25], { name: "lounger.book", rot: [0, 0.3, 0] });
+  put(g, G.bev(0.08, 0.2, 0.08, 0.01), mat(T.kafe.vase, { rough: 0.3 }), [0, 0.1, len / 2 - 0.6], { name: "lounger.bottle" });
   return g;
 }
 
@@ -309,7 +311,7 @@ function blanket(s: Size): THREE.Group {
 
 function lawnSpot(s: Size): THREE.Group {
   const g = new THREE.Group();
-  put(g, G.bev(s.w - 0.2, 0.03, s.d - 0.1, 0.008), mat(K.mat[0], { rough: 0.9 }), [0, 0.015, 0], { name: "lawn.towel" });
+  put(g, G.bev(s.w - 0.06, 0.03, s.d - 0.06, 0.008), mat(K.mat[0], { rough: 0.9 }), [0, 0.015, 0], { name: "lawn.towel" });
   put(g, G.bev(0.5, 0.12, 0.26, 0.04), mat(T.kafe.linen, { rough: 0.9 }), [-s.w / 2 + 0.45, 0.07, 0], { name: "lawn.pillow" });
   put(g, G.bev(0.2, 0.04, 0.15, 0.006), mat(K.mat[1], { rough: 0.6 }), [s.w / 2 - 0.4, 0.04, 0.1], { name: "lawn.book" });
   return g;
@@ -318,6 +320,7 @@ function lawnSpot(s: Size): THREE.Group {
 function picnicTable(s: Size): THREE.Group {
   const g = new THREE.Group();
   const w = Math.max(s.w, s.d) - 0.1;
+  put(g, G.bev(s.w - 0.02, 0.03, s.d - 0.02, 0.006), rimDeep(), [0, 0.015, 0], { name: "picnic.pad" });
   put(g, G.bev(w, 0.05, 0.8, 0.01), wood(), [0, 0.74, 0], { name: "picnic.top" });
   for (const z of [-1, 1]) put(g, G.bev(w, 0.045, 0.28, 0.008), wood(), [0, 0.44, z * 0.62], { name: "picnic.seat" });
   for (const x of [-1, 1]) {
@@ -331,6 +334,7 @@ function picnicTable(s: Size): THREE.Group {
 
 function discCrate(s: Size): THREE.Group {
   const g = new THREE.Group();
+  put(g, G.bev(s.w - 0.02, 0.02, s.d - 0.02, 0.004), rimDeep(), [0, 0.01, 0], { name: "crate.pad" });
   put(g, G.bev(s.w * 0.7, 0.34, s.d * 0.6, 0.01), wood(), [0, 0.17, 0], { name: "crate.body" });
   K.discs.forEach((c, i) => put(g, G.bev(0.24, 0.025, 0.24, 0.006), mat(c, { rough: 0.5 }), [-0.1 + i * 0.1, 0.36 + i * 0.026, 0.02 * i], { name: "crate.disc", rot: [0, i * 0.4, 0] }));
   return g;
@@ -339,8 +343,7 @@ function discCrate(s: Size): THREE.Group {
 function discBasket(s: Size): THREE.Group {
   const g = new THREE.Group();
   const B = PARK.basket;
-  const w = Math.min(s.w, s.d);
-  put(g, G.bev(w * 0.7, 0.04, w * 0.7, 0.008), rimDeep(), [0, 0.02, 0], { name: "basket.pad" });
+  put(g, G.bev(s.w - 0.02, 0.04, s.d - 0.02, 0.008), rimDeep(), [0, 0.02, 0], { name: "basket.pad" });
   put(g, G.bev(0.05, B.h, 0.05, 0.006), steel(), [0, B.h / 2, 0], { name: "basket.pole" });
   put(g, G.bev(0.56, 0.18, 0.56, 0.01), mat(K.chain, { rough: 0.3, metal: 0.6 }), [0, 0.7, 0], { name: "basket.cage" });
   put(g, G.bev(0.6, 0.05, 0.6, 0.008), mat(K.beak, { rough: 0.5 }), [0, B.h, 0], { name: "basket.band" });
@@ -355,6 +358,7 @@ function discBasket(s: Size): THREE.Group {
 function board(s: Size): THREE.Group {
   const g = new THREE.Group();
   const w = Math.max(s.w, s.d);
+  put(g, G.bev(w - 0.02, 0.06, Math.min(s.w, s.d) - 0.02, 0.01), rimDeep(), [0, 0.03, 0], { name: "board.foot" });
   for (const x of [-1, 1]) put(g, G.bev(0.07, 1.8, 0.07, 0.01), steel(), [x * (w / 2 - 0.1), 0.9, 0], { name: "board.post" });
   put(g, G.bev(w - 0.1, 0.8, 0.05, 0.01), mat(K.sign, { rough: 0.4 }), [0, 1.35, 0], { name: "board.face" });
   for (let i = 0; i < 4; i++) put(g, G.box(w * 0.6 - (i % 2) * 0.2, 0.03, 0.004), mat(i === 0 ? K.beak : K.signLine, { rough: 0.9 }), [-0.05, 1.6 - i * 0.15, 0.028], { name: "board.line" });
@@ -385,14 +389,17 @@ function parallel(s: Size): THREE.Group {
 }
 
 function situp(s: Size): THREE.Group {
+  const outer = new THREE.Group();
   const g = new THREE.Group();
+  if (s.w > s.d) g.rotation.y = Math.PI / 2;
+  outer.add(g);
   const w = Math.min(s.w, s.d);
   const len = Math.max(s.w, s.d);
-  put(g, G.bev(w * 0.9, 0.06, len - 0.2, 0.01), mat(K.mat[1], { rough: 0.8 }), [0, 0.42, 0], { name: "situp.board", rot: [0.28, 0, 0] });
+  put(g, G.bev(w - 0.02, 0.06, (len - 0.08) / Math.cos(PARK.situp), 0.01), mat(K.mat[1], { rough: 0.8 }), [0, 0.42, 0], { name: "situp.board", rot: [PARK.situp, 0, 0] });
   put(g, G.bev(w * 0.6, 0.62, 0.08, 0.01), steel(), [0, 0.31, -len / 2 + 0.2], { name: "situp.leg" });
   put(g, G.bev(w * 0.6, 0.22, 0.08, 0.01), steel(), [0, 0.11, len / 2 - 0.2], { name: "situp.leg" });
   put(g, G.bev(w * 0.8, 0.08, 0.08, 0.02), mat(K.mat[0], { rough: 0.8 }), [0, 0.75, -len / 2 + 0.25], { name: "situp.roll" });
-  return g;
+  return outer;
 }
 
 function stretchMat(s: Size): THREE.Group {
@@ -412,6 +419,7 @@ function beam(s: Size): THREE.Group {
 
 function parallettes(s: Size): THREE.Group {
   const g = new THREE.Group();
+  put(g, G.bev(s.w - 0.02, 0.03, s.d - 0.02, 0.006), mat(K.mat[0], { rough: 0.85 }), [0, 0.015, 0], { name: "dip.pad" });
   for (const z of [-1, 1]) {
     for (const x of [-1, 1]) put(g, G.bev(0.06, 0.3, 0.06, 0.008), steel(), [x * (s.w / 2 - 0.15), 0.15, z * (s.d / 2 - 0.15)], { name: "dip.post" });
     put(g, G.box(s.w - 0.2, 0.04, 0.04), mat(T.kafe.steel, { rough: 0.25, metal: 0.7 }), [0, 0.3, z * (s.d / 2 - 0.15)], { name: "dip.rail" });
@@ -420,7 +428,7 @@ function parallettes(s: Size): THREE.Group {
 }
 
 function gymBench(s: Size): THREE.Group {
-  const g = bench({ ...s, d: Math.min(s.d, 0.5) });
+  const g = bench(s);
   const w = Math.max(s.w, s.d);
   for (let i = 0; i < 4; i++) {
     const x = -w / 2 + 0.6 + i * ((w - 1.2) / 3);
@@ -434,6 +442,7 @@ function gymBench(s: Size): THREE.Group {
 function fountainTap(s: Size): THREE.Group {
   const g = new THREE.Group();
   const w = Math.min(s.w, s.d);
+  put(g, G.bev(s.w - 0.02, 0.05, s.d - 0.02, 0.01), rimDeep(), [0, 0.025, 0], { name: "tap.pad" });
   put(g, G.bev(w * 0.5, 0.9, w * 0.5, 0.02), rim(), [0, 0.45, 0], { name: "tap.body" });
   put(g, G.bev(w * 0.62, 0.06, w * 0.62, 0.01), mat(T.kafe.steel, { rough: 0.25, metal: 0.7 }), [0, 0.93, 0], { name: "tap.bowl" });
   put(g, G.bev(0.04, 0.1, 0.04, 0.006), steel(), [0, 1.01, -w * 0.15], { name: "tap.spout" });
@@ -459,9 +468,9 @@ export function raised(build: (s: Size) => THREE.Group): (s: Size) => THREE.Grou
 const RAW: Record<string, ModelSpec> = {
   "park banki": { build: bench, front: "south" },
   "park goleti": { build: pond, front: "south" },
-  "gol iskelesi": { build: jetty, front: "south" },
+  "gol iskelesi": { build: (s) => jetty(s), front: "south" },
   sazlik: { build: reeds, front: "south" },
-  "park agaci": { build: bigTree, front: "south", variants: 3 },
+  "park agaci": { build: bigTree, front: "south", variants: 2 },
   "park cardagi": { build: gazebo, front: "south" },
   "park cayiri": { build: meadow, front: "south", variants: 3 },
   "piknik masasi": { build: picnicTable, front: "south" },
@@ -485,7 +494,7 @@ export const ITEMS: Record<string, ModelSpec> = {
   barfiks: { build: pullUp },
   "paralel bar": { build: parallel },
   "mekik sehpasi": { build: situp },
-  "esneme minderi": { build: raised(stretchMat), variants: 3 },
+  "esneme minderi": { build: raised(stretchMat), variants: 2 },
   "bisiklet istasyonu": { build: bikeDock },
   "park sezlongu": { build: lounger, variants: 3 },
 };

@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { buildStation } from "../scripts/station.mjs";
-import { buildModel, decorSpec, itemSpec, pieces, placements, stationObstacles } from "../src/items/catalog";
+import { buildModel, decorSpec, itemSpec, pieces, placements, stationItemPlacements, stationObstacles, stationPlacements } from "../src/items/catalog";
 import { buildBatches, clockColor, clockOf, type Clock, type ClockInput } from "../src/scene/instancer";
 import { findPath } from "../src/anim/planner";
 import { house, type Box } from "../src/house";
@@ -12,6 +12,7 @@ import { snapToFree, stationGrid } from "../src/nav";
 import { station } from "../src/station/layout";
 import { buildStation as buildStationScene } from "../src/station/scene";
 import { STATION, STATION_LIMITS, STATION_VIEWS } from "../src/station/rules";
+import { STATION_TONES } from "../src/station/theme";
 import { buildService } from "../src/station/service";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -262,5 +263,31 @@ describe("the beach horizon wall", () => {
     }
     const light = (phase: string) => bands.reduce((a, b) => a + b.h * clockColor(b.clock, PHASES[phase], c).getHSL({ h: 0, s: 0, l: 0 }).l, 0);
     expect(light("night")).toBeLessThan(light("day") * STATION_LIMITS.nightSky);
+  });
+});
+
+describe("the station water", () => {
+  it("darkens with the World clock at night, its glow included, in the same batch", () => {
+    const night = { daylight: 0, dusk: 0 };
+    const waterColor = new THREE.Color(STATION_TONES.kafe.water).getHex();
+    const kinds = new Set<string>();
+    const ids = new Set([...stationPlacements(), ...stationItemPlacements()].map((p) => p.id));
+    for (const p of placements().filter((q) => ids.has(q.id))) {
+      buildModel(p).traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh || (m.material as THREE.MeshStandardMaterial).color?.getHex() !== waterColor || !(m.material as THREE.Material).transparent) return;
+        kinds.add(p.kind);
+        expect(clockOf(m), `${p.kind}/${m.name}`).toEqual(STATION_TONES.tide);
+      });
+    }
+    expect([...kinds].sort()).toEqual(["kare havuz", "kulvar havuzu", "kumdan kale", "lagun", "park goleti"]);
+    const lagoon = placements().find((p) => p.kind === "lagun")!;
+    const batches = buildBatches(pieces([lagoon]));
+    const water = batches.group.children.find((c) => ((c as THREE.Mesh).material as THREE.MeshStandardMaterial).color?.getHex() === waterColor) as THREE.BatchedMesh;
+    expect(water.material).not.toBe((buildModel(lagoon).getObjectByName("fx.lagoon.water") as THREE.Mesh).material);
+    batches.setClock(night);
+    const c = new THREE.Color();
+    for (let i = 0; i < water.instanceCount; i++) expect(water.getColorAt(i, c).getHexString()).toBe(new THREE.Color(STATION_TONES.tide.night).getHexString());
+    expect(new THREE.Color(STATION_TONES.tide.night).getHSL({ h: 0, s: 0, l: 0 }).l).toBeLessThan(STATION_LIMITS.nightSky);
   });
 });
