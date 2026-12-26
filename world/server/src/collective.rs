@@ -275,6 +275,9 @@ pub async fn report(State(app): State<Arc<App>>, headers: HeaderMap, Path(chat):
     let Ok(mut asked) = serde_json::from_slice::<Value>(&body) else {
         return failure(Code::BadRequest);
     };
+    if !asked.is_object() {
+        return failure(Code::BadRequest);
+    }
     let r = match reach(&app, &headers, &chat) {
         Ok(r) => r,
         Err(refused) => return refused,

@@ -1,0 +1,321 @@
+use super::*;
+use crate::body::Settings;
+use crate::protocol::DockLight;
+use crate::rules::games::{OPPONENT, VIDEO_GAME};
+use crate::rules::{ROBOT_PREFIX, RULES};
+
+const MIN: i64 = 60 * 1000;
+
+fn stage() -> Stage {
+    let mut st = Stage::new(RULES, Settings::defaults(&RULES));
+    let settings = LifeSettings {
+        leisure: false,
+        forced_below: 0,
+        ..LifeSettings::defaults(&RULES)
+    };
+    st.life_load(1, Arc::new(AtomicI64::new(0)), settings, None, 0);
+    st.life_tick(&tick(0, true, true), &mut Out::default());
+    st
+}
+
+fn tick(now: i64, hold: bool, open: bool) -> Tick<'static> {
+    Tick {
+        now,
+        skew: 0,
+        open,
+        hold,
+        visible: hold,
+        alive: true,
+        holder: Some("j1"),
+        running_jobs: &[],
+        offset_ms: 0,
+    }
+}
+
+fn play(st: &mut Stage, name: &str, game: Option<games::Asked>, minutes: Option<u64>, now: i64, hold: bool, out: &mut Out) -> Outcome {
+    let asked = [Request {
+        kind: life::kind(name).unwrap(),
+        variant: None,
+        minutes,
+        book: None,
+        game,
+    }];
+    let ask = Ask {
+        job: "j1",
+        source: "chat",
+        embodied: true,
+        asked: &asked,
+        stop: false,
+        holder: Some("j1"),
+        hold,
+    };
+    st.life_request(&ask, now, out).0.remove(0)
+}
+
+fn run(st: &mut Stage, from: i64, to: i64, hold: bool, out: &mut Out) {
+    let mut t = from;
+    while t < to {
+        st.life_tick(&tick(t, hold, true), out);
+        t += 250;
+    }
+    st.life_tick(&tick(to, hold, true), out);
+}
+
+fn starts(out: &Out) -> Vec<AnimationStart> {
+    out.events
+        .iter()
+        .filter_map(|e| match e {
+            ServerEvent::AnimationStart(a) => Some(a.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+fn walks_of<'a>(out: &'a Out, aid: &'a str) -> impl Iterator<Item = &'a crate::protocol::ActorMove> + 'a {
+    out.events.iter().filter_map(move |e| match e {
+        ServerEvent::ActorMove(m) if m.actor == aid => Some(m),
+        _ => None,
+    })
+}
+
+fn rows(out: &Out, status: LifeStatus) -> Vec<LifeRow> {
+    out.life
+        .iter()
+        .filter_map(|w| match w {
+            LifeWrite::Row(r) if r.status == status => Some((**r).clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+fn opponents(st: &Stage) -> Vec<String> {
+    st.actors
+        .keys()
+        .filter(|k| k.starts_with(&format!("{ROBOT_PREFIX}{OPPONENT}")))
+        .cloned()
+        .collect()
+}
+
+fn running_end(st: &Stage) -> (i64, i64) {
+    match st.life.running.as_ref().map(|a| a.phase) {
+        Some(Phase::Running { start, end }) => (start, end),
+        other => panic!("not running: {other:?}"),
+    }
+}
+
+#[test]
+fn with_an_idle_robot_both_sides_start_together_on_the_same_table_and_the_robot_walks_to_its_side_and_home() {
+    for kind in crate::rules::games::DUELS {
+        let mut st = stage();
+        let mut out = Out::default();
+        let o = play(&mut st, kind, None, None, 1_000, true, &mut out);
+        let aid = st.life.opponent.clone().expect("an idle robot comes out");
+        assert_eq!(aid, format!("{ROBOT_PREFIX}{OPPONENT}{}", o.id));
+        let dock = st.actors[&aid].dock.unwrap();
+        assert_eq!(dock, 0, "the first ready dock");
+        assert!(st.actors[&aid].job.is_none(), "the opponent has no job");
+        assert_eq!(st.dock_light(dock), DockLight::Docked, "a robot at play is not on duty");
+        let act = st.life.running.as_ref().unwrap();
+        assert_eq!(act.variant, Some("duel"));
+        let copy = act.copy.unwrap();
+        let alt = point(copy.alt.as_ref().unwrap().stand);
+        let Phase::Walking { arrive } = act.phase else { panic!("walking") };
+        let agent_walk = walks_of(&out, AGENT).map(|m| m.start + m.duration_ms).max().unwrap();
+        let robot_walk = walks_of(&out, &aid).last().unwrap();
+        assert_eq!(*robot_walk.path.last().unwrap(), alt, "{kind}: the robot walks to the other side");
+        assert_eq!(robot_walk.path[0], st.docks[dock].out, "{kind}: from the dock's way out");
+        let robot_at = robot_walk.start + robot_walk.duration_ms;
+        assert_eq!(arrive, agent_walk.max(robot_at), "{kind}: the game starts once both are there");
+        run(&mut st, 1_000, arrive, true, &mut out);
+        let both: Vec<AnimationStart> = starts(&out).into_iter().filter(|a| a.animation.starts_with(kind)).collect();
+        let me = both.iter().find(|a| a.actor == AGENT).unwrap();
+        let it = both.iter().find(|a| a.actor == aid).unwrap();
+        assert_eq!(me.animation, format!("{kind}.duel"));
+        assert_eq!(it.animation, format!("{kind}.robot"));
+        assert_eq!((me.start, me.item.as_deref()), (it.start, it.item.as_deref()), "{kind}: one instant, one table");
+        assert_eq!(me.first_cycle_ms, it.first_cycle_ms);
+        assert_eq!(me.item.as_deref(), Some(copy.id.as_str()));
+        assert_eq!(st.actors[&aid].at, alt);
+        let view = st.actor_view(&aid, &st.actors[&aid], me.start + 10);
+        assert_eq!(
+            view.animation.and_then(|a| a.item),
+            Some(copy.id.clone()),
+            "a fresh view shows the robot at the table"
+        );
+        assert!(view.job_id.is_none());
+        let seen = st.seen(me.start + 10);
+        assert!(seen.robots.iter().any(|r| r.doing == crate::here::RobotDoing::Playing(copy.id.as_str())));
+        let (_, end) = running_end(&st);
+        assert!((5 * MIN..=15 * MIN).contains(&(end - me.start)), "{kind}: 5-15 minutes");
+        let mut out = Out::default();
+        run(&mut st, arrive, end, true, &mut out);
+        assert!(st.life.running.is_none());
+        assert!(st.life.opponent.is_none());
+        let back = st.actors[&aid].back.expect("the robot heads home");
+        let home = walks_of(&out, &aid).last().unwrap();
+        assert_eq!(*home.path.last().unwrap(), st.docks[dock].stand, "{kind}: back into its dock");
+        let done = rows(&out, LifeStatus::Done);
+        let played = Played::parse(done[0].shown.as_deref().unwrap()).unwrap();
+        assert!(played.robot && played.score.is_some(), "{kind}: {played:?}");
+        assert!(matches!(played.score.unwrap().form, games::Form::Beat | games::Form::Lost));
+        st.robot_back(&aid, back, &mut Out::default());
+        assert!(!st.actors.contains_key(&aid));
+        assert!(st.docks[dock].occupied && st.docks[dock].robots.is_empty(), "{kind}: settled again");
+    }
+}
+
+#[test]
+fn a_robot_job_cuts_the_game_at_once_and_the_opponent_goes_home() {
+    let mut st = stage();
+    let mut out = Out::default();
+    play(&mut st, "table_tennis", None, None, 1_000, true, &mut out);
+    let aid = st.life.opponent.clone().unwrap();
+    let Some(Phase::Walking { arrive }) = st.life.running.as_ref().map(|a| a.phase) else {
+        panic!()
+    };
+    run(&mut st, 1_000, arrive + 5_000, true, &mut out);
+    let now = arrive + 5_000;
+    let mut out = Out::default();
+    let job = st.robot_out("robot:j2", "j2", Some("Rapor"), now, true, &mut out).unwrap();
+    assert!(st.life.running.is_none(), "the game ends at once");
+    let cut = rows(&out, LifeStatus::Cut);
+    assert_eq!(cut.len(), 1);
+    assert_eq!(cut[0].cut_by.as_deref(), Some("j2"));
+    let played = Played::parse(cut[0].shown.as_deref().unwrap()).unwrap();
+    assert!(played.robot && played.score.is_none(), "a cut game has no result");
+    assert!(st.actors[&aid].back.is_some(), "the opponent goes home");
+    assert!(st.life.opponent.is_none());
+    assert_ne!(job.dock, st.actors[&aid].dock.unwrap(), "the job robot takes another ready dock");
+    let note = life::note_lines(
+        &life::NoteFacts {
+            since: vec![life::Told {
+                kind: "table_tennis".into(),
+                status: "cut".into(),
+                forced: false,
+                engine: false,
+                ran_ms: 5_000,
+                reason: None,
+                variant: Some("duel".into()),
+                shown: cut[0].shown.clone(),
+                book: None,
+            }],
+            ..life::NoteFacts::default()
+        },
+        &RULES,
+    );
+    assert_eq!(note.tr, ["Masa tenisi yarıda kaldı."]);
+    assert_eq!(note.en, ["My table tennis game was cut short."]);
+}
+
+#[test]
+fn a_robot_job_during_the_robots_walk_out_sends_it_back_from_the_dock() {
+    let mut st = stage();
+    let mut out = Out::default();
+    play(&mut st, "pool", None, None, 1_000, true, &mut out);
+    let aid = st.life.opponent.clone().unwrap();
+    let d = st.actors[&aid].dock.unwrap();
+    let mut out = Out::default();
+    st.robot_out("robot:j2", "j2", None, 1_100, true, &mut out).unwrap();
+    assert!(st.life.running.is_none() && st.actors[&aid].back.is_some());
+    let home = walks_of(&out, &aid).last().unwrap();
+    assert_eq!(home.path[0], st.docks[d].out, "it turns back at the dock's way out");
+    assert_eq!(*home.path.last().unwrap(), st.docks[d].stand);
+}
+
+#[test]
+fn with_no_idle_robot_the_engram_practises_alone_and_no_robot_comes_out() {
+    let mut st = stage();
+    let mut out = Out::default();
+    for n in 0..st.docks.len() {
+        st.robot_out(&format!("robot:j{n}"), &format!("j{n}"), None, 0, true, &mut out).unwrap();
+    }
+    assert!(st.idle_dock(1_000).is_none());
+    let mut out = Out::default();
+    play(&mut st, "foosball", None, None, 1_000, true, &mut out);
+    assert!(st.life.opponent.is_none() && opponents(&st).is_empty());
+    let act = st.life.running.as_ref().unwrap();
+    assert_eq!(act.variant, None);
+    let Phase::Walking { arrive } = act.phase else { panic!() };
+    run(&mut st, 1_000, arrive, true, &mut out);
+    let anims: Vec<String> = starts(&out).into_iter().filter(|a| a.actor == AGENT).map(|a| a.animation).collect();
+    assert_eq!(anims.last().map(String::as_str), Some("foosball"));
+    let (_, end) = running_end(&st);
+    let mut out = Out::default();
+    run(&mut st, arrive, end, true, &mut out);
+    let played = Played::parse(rows(&out, LifeStatus::Done)[0].shown.as_deref().unwrap()).unwrap();
+    assert!(!played.robot);
+    assert_eq!(played.score.unwrap().form, games::Form::Practice);
+}
+
+#[test]
+fn unseen_the_robot_appears_at_its_side_at_once_and_closing_the_world_sends_it_home() {
+    let mut st = stage();
+    let mut out = Out::default();
+    play(&mut st, "pool", None, None, 1_000, false, &mut out);
+    let aid = st.life.opponent.clone().unwrap();
+    let (start, _) = running_end(&st);
+    assert_eq!(start, 1_000, "nothing waits when no screen sees it");
+    let both: Vec<AnimationStart> = starts(&out).into_iter().filter(|a| a.animation.starts_with("pool")).collect();
+    assert_eq!(both.len(), 2);
+    assert!(both.iter().all(|a| a.start == 1_000));
+    let mut out = Out::default();
+    st.life_tick(&tick(2_000, false, false), &mut out);
+    assert!(st.life.running.is_none() && st.life.opponent.is_none());
+    assert_eq!(st.actors[&aid].back, Some(2_000), "unseen it is home at once");
+    assert_eq!(rows(&out, LifeStatus::Cut).len(), 1);
+}
+
+#[test]
+fn the_console_shows_the_genre_on_the_game_screen_and_never_the_title() {
+    let mut st = stage();
+    let mut out = Out::default();
+    let asked = games::Asked {
+        title: Some("Uzay Rallisi".into()),
+        genre: Some("racing"),
+    };
+    play(&mut st, VIDEO_GAME, Some(asked), Some(5), 1_000, true, &mut out);
+    let act = st.life.running.as_ref().unwrap();
+    assert_eq!(act.variant, Some("racing"));
+    assert!(st.life.opponent.is_none(), "the console needs no robot");
+    let input: serde_json::Value = serde_json::from_str(&act.input).unwrap();
+    assert_eq!(input["game"], serde_json::json!({ "genre": "racing", "title": "Uzay Rallisi" }));
+    let Phase::Walking { arrive } = act.phase else { panic!() };
+    run(&mut st, 1_000, arrive, true, &mut out);
+    let start = starts(&out).into_iter().rfind(|a| a.actor == AGENT).unwrap();
+    assert_eq!(start.animation, "video_game");
+    let tv = start.tv.expect("the screen is on");
+    assert_eq!((tv.channel.as_str(), tv.program.as_str()), ("game", "racing"));
+    assert!(tv.lines.tr.is_empty() && tv.lines.en.is_empty());
+    assert!(!serde_json::to_string(&tv).unwrap().contains("Uzay"), "no title on screen");
+    let playing = st.actors[AGENT].playing.as_ref().and_then(|p| p.tv.clone()).unwrap();
+    assert_eq!((playing.channel, playing.program), ("game", "racing"));
+    let (s, end) = running_end(&st);
+    assert_eq!(end - s, 5 * MIN, "the asked minutes");
+    let mut out = Out::default();
+    run(&mut st, arrive, end, true, &mut out);
+    let played = Played::parse(rows(&out, LifeStatus::Done)[0].shown.as_deref().unwrap()).unwrap();
+    assert_eq!(played.title.as_deref(), Some("Uzay Rallisi"));
+    assert_eq!(played.score.unwrap().form, games::Form::Place);
+    let (tr, en) = games::told(&played).unwrap();
+    assert!(tr.starts_with("Konsolda «Uzay Rallisi» oynadım ve yarışı "), "{tr}");
+    assert!(en.starts_with("I played “Uzay Rallisi” on the console and finished the race "), "{en}");
+}
+
+#[test]
+fn without_a_genre_the_world_picks_one_from_the_life_rng_and_the_minutes_fall_in_five_to_fifteen() {
+    let mut picked = std::collections::BTreeSet::new();
+    for seed in 0..60 {
+        let mut st = stage();
+        st.life.rng = life::Seeded::new(seed, 1);
+        let mut out = Out::default();
+        play(&mut st, VIDEO_GAME, None, None, 1_000, false, &mut out);
+        let act = st.life.running.as_ref().unwrap();
+        let genre = act.variant.unwrap();
+        assert!(games::genre_ids().contains(&genre));
+        picked.insert(genre);
+        let (s, end) = running_end(&st);
+        assert!((5 * MIN..=15 * MIN).contains(&(end - s)), "{}", end - s);
+        assert_eq!((end - s) % 1000, 0);
+    }
+    assert!(picked.len() > 10, "{picked:?}");
+}

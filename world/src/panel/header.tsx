@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { History, Info, Keyboard, Settings2 } from "lucide-react";
+import { Dices, History, Info, Keyboard, Settings2 } from "lucide-react";
+import { useGame, useGameStore } from "./games/store";
 
 import { WorldMark } from "../ui/icons";
 import { LanguageSelect } from "../ui/language-select";
@@ -11,6 +12,7 @@ import { cn } from "../ui/utils";
 import { useHeaderFold } from "../ui/header-fold";
 import { useController, usePanel, useTr } from "./hooks";
 import { nameOf } from "./engram";
+import { blackshardOf, COPY } from "./blackshard";
 
 type Tone = "ok" | "warn" | "bad" | "idle";
 
@@ -25,6 +27,7 @@ function Status({ textRef }: { textRef?: (el: HTMLElement | null) => void }) {
   const tr = useTr();
   const phase = usePanel((p) => p.state.phase);
   const socket = usePanel((p) => p.state.socket);
+  const netOff = usePanel((p) => p.ui.netOff);
   const connection = usePanel((p) => p.state.connection);
   if (phase !== "open")
     return (
@@ -32,13 +35,14 @@ function Status({ textRef }: { textRef?: (el: HTMLElement | null) => void }) {
         <span className="brand-text font-semibold">BlackShard</span>
       </p>
     );
-  const socketKey = socket === "open" ? "socketOpen" : socket === "connecting" ? "socketConnecting" : "socketClosed";
-  const shortKey = socket === "open" ? "socketOpenShort" : socket === "connecting" ? "socketConnectingShort" : "socketClosedShort";
-  const alive = connection?.alive ?? false;
+  const socketKey = socket === "open" ? "socketOpen" : netOff ? "socketNetOff" : socket === "connecting" ? "socketConnecting" : "socketClosed";
+  const shortKey = socket === "open" ? "socketOpenShort" : netOff ? "socketNetOffShort" : socket === "connecting" ? "socketConnectingShort" : "socketClosedShort";
   const hooks = connection?.hooks ?? "unknown";
-  const tone: Tone = socket !== "open" ? (socket === "connecting" ? "idle" : "bad") : !connection ? "idle" : !alive ? "bad" : hooks === "linked" ? "ok" : "warn";
-  const state = connection && socket === "open" ? (alive ? (hooks === "unknown" ? tr("hooksUnknownShort") : tr("online")) : tr("offlineShort")) : tr(shortKey);
-  const full = connection && socket === "open" ? (alive ? (hooks === "unknown" ? tr("hooksUnknown") : tr("online")) : tr("offline")) : tr(socketKey);
+  const blackshard = blackshardOf(connection);
+  const copy = blackshard === "ready" ? null : COPY[blackshard];
+  const tone: Tone = socket !== "open" ? (socket === "connecting" ? "idle" : "bad") : !connection ? "idle" : copy ? copy.tone : hooks === "linked" ? "ok" : "warn";
+  const state = connection && socket === "open" ? (copy ? tr(copy.short) : hooks === "unknown" ? tr("hooksUnknownShort") : tr("online")) : tr(shortKey);
+  const full = connection && socket === "open" ? (copy ? tr(copy.full) : hooks === "unknown" ? tr("hooksUnknown") : tr("online")) : tr(socketKey);
   return (
     <Tip content={connection ? tr("statusTip", { conn: connection.name, state: full }) : full} align="start" className="min-w-0 max-w-full">
       <p ref={textRef} data-status role="status" aria-live="polite" className="flex min-w-0 items-center gap-2 text-[11.5px] leading-tight text-muted-foreground">
@@ -72,9 +76,12 @@ export function PanelHeader() {
   const [title, setTitle] = useState<HTMLElement | null>(null);
   const [status, setStatus] = useState<HTMLElement | null>(null);
   const open = phase === "open";
-  const fold = useHeaderFold(header, [title, status], open, canSettings, `${world}|${lang}|${socket}|${connection}`);
+  const fold = useHeaderFold(header, [title, status], open, canSettings, `${world}|${lang}|${socket}|${connection}`, 1);
   const narrow = fold > 0;
+  const games = useGameStore();
+  const gameOpen = useGame((s) => s.open);
   const actions = [
+    ...(fold === 2 && open ? [{ icon: Dices, label: tr("gamesTitle"), action: "games", onSelect: () => games.toggle() }] : []),
     ...(fold === 2 && open ? [{ icon: History, label: tr("activityTitle"), action: "activity", onSelect: () => c.toggleActivity() }] : []),
     ...(fold === 2 && canSettings ? [{ icon: Settings2, label: tr("settings"), action: "settings", onSelect: () => c.openSettings() }] : []),
     ...(open ? [{ icon: Keyboard, label: tr("shortcutsButton"), action: "shortcuts", onSelect: () => c.doc.dispatchEvent(new Event(HELP_EVENT)) }] : []),
@@ -94,6 +101,7 @@ export function PanelHeader() {
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
+        {fold < 2 && phase === "open" && <HeaderButton icon={Dices} label={tr("gamesTitle")} hint={tr("gamesHint")} onClick={() => games.toggle()} pressed={gameOpen} data-action="games" />}
         {fold < 2 && phase === "open" && <HeaderButton icon={History} label={tr("activityTitle")} hint={<TipLabel label={tr("activityHint")} keys={keysOf("activity")} />} onClick={() => c.toggleActivity()} pressed={activity} data-action="activity" />}
         {fold < 2 && canSettings && <HeaderButton icon={Settings2} label={tr("settings")} hint={<TipLabel label={tr("settings")} keys={keysOf("settings")} />} onClick={() => c.openSettings()} data-action="settings" />}
         {narrow ? (

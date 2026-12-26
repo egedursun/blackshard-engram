@@ -1,14 +1,20 @@
 use std::collections::HashSet;
+use std::io::{Read, Seek, SeekFrom};
 use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use axum::http::header::{CACHE_CONTROL, CONTENT_SECURITY_POLICY, CONTENT_TYPE, X_CONTENT_TYPE_OPTIONS};
-use axum::http::{Method, StatusCode, Uri};
+use axum::http::header::{ACCEPT_RANGES, CACHE_CONTROL, CONTENT_RANGE, CONTENT_SECURITY_POLICY, CONTENT_TYPE, RANGE, X_CONTENT_TYPE_OPTIONS};
+use axum::http::{HeaderMap, Method, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use axum::Router;
 
 const RESERVED: [&str; 4] = ["/api/", "/ws", "/mcp", "/health"];
 pub const PAGE: &str = "/index.html";
+pub const MUSIC: &str = "/music/";
+pub const MUSIC_MIME: &str = "audio/ogg";
+pub const MUSIC_NAME_MAX: usize = 96;
+pub const MUSIC_CACHE: &str = "public, max-age=86400";
 
 pub struct Asset {
     pub bytes: Vec<u8>,
@@ -66,14 +72,102 @@ pub fn policy(addr: SocketAddr) -> String {
     .join("; ")
 }
 
-pub fn router(assets: impl Assets, addr: SocketAddr) -> Router {
+pub fn router(assets: impl Assets, addr: SocketAddr, music: Option<PathBuf>) -> Router {
     let assets: Arc<dyn Assets> = Arc::new(assets);
     let policy: Arc<str> = policy(addr).into();
-    Router::new().fallback(move |method: Method, uri: Uri| {
+    let music: Arc<Option<PathBuf>> = Arc::new(music);
+    Router::new().fallback(move |method: Method, uri: Uri, headers: HeaderMap| {
         let assets = Arc::clone(&assets);
         let policy = Arc::clone(&policy);
-        async move { serve(assets.as_ref(), &policy, &method, uri.path()) }
+        let music = Arc::clone(&music);
+        async move {
+            if uri.path().starts_with(MUSIC) {
+                let range = headers.get(RANGE).and_then(|v| v.to_str().ok());
+                return music_answer(music.as_deref(), &method, uri.path(), range);
+            }
+            serve(assets.as_ref(), &policy, &method, uri.path())
+        }
     })
+}
+
+pub fn music_file(dir: &Path, path: &str) -> Option<PathBuf> {
+    let name = path.strip_prefix(MUSIC)?;
+    let stem = name.strip_suffix(".opus")?;
+    let plain = !stem.is_empty()
+        && name.len() <= MUSIC_NAME_MAX
+        && !stem.starts_with('-')
+        && stem.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
+    plain.then(|| dir.join(name)).filter(|p| p.is_file())
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ranged {
+    Whole,
+    Part(u64, u64),
+    Bad,
+}
+
+pub fn byte_range(header: Option<&str>, len: u64) -> Ranged {
+    let Some(spec) = header.map(str::trim).and_then(|h| h.strip_prefix("bytes=")) else {
+        return Ranged::Whole;
+    };
+    if spec.contains(',') || len == 0 {
+        return Ranged::Bad;
+    }
+    let Some((a, b)) = spec.split_once('-') else {
+        return Ranged::Bad;
+    };
+    let number = |t: &str| t.trim().parse::<u64>().ok();
+    let span = match (a.trim(), b.trim()) {
+        ("", n) => number(n).filter(|n| *n > 0).map(|n| (len.saturating_sub(n), len - 1)),
+        (s, "") => number(s).map(|s| (s, len - 1)),
+        (s, e) => number(s).zip(number(e)).map(|(s, e)| (s, e.min(len - 1))),
+    };
+    match span {
+        Some((start, end)) if start <= end && start < len => Ranged::Part(start, end),
+        _ => Ranged::Bad,
+    }
+}
+
+fn music_answer(dir: Option<&Path>, method: &Method, path: &str, range: Option<&str>) -> Response {
+    if method != Method::GET && method != Method::HEAD {
+        return StatusCode::METHOD_NOT_ALLOWED.into_response();
+    }
+    let Some(file) = dir.and_then(|d| music_file(d, path)) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let Ok(mut f) = std::fs::File::open(&file) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let len = f.metadata().map(|m| m.len()).unwrap_or(0);
+    let (status, start, end) = match byte_range(range, len) {
+        Ranged::Part(s, e) => (StatusCode::PARTIAL_CONTENT, s, e),
+        Ranged::Whole => (StatusCode::OK, 0, len.saturating_sub(1)),
+        Ranged::Bad => {
+            return (StatusCode::RANGE_NOT_SATISFIABLE, [(CONTENT_RANGE, format!("bytes */{len}"))]).into_response();
+        }
+    };
+    let size = if len == 0 { 0 } else { end - start + 1 };
+    let mut body = Vec::with_capacity(size as usize);
+    if *method == Method::GET && size > 0 && (f.seek(SeekFrom::Start(start)).is_err() || f.take(size).read_to_end(&mut body).is_err()) {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    }
+    let mut headers = vec![
+        (CONTENT_TYPE, MUSIC_MIME.to_string()),
+        (ACCEPT_RANGES, "bytes".to_string()),
+        (X_CONTENT_TYPE_OPTIONS, "nosniff".to_string()),
+        (CACHE_CONTROL, MUSIC_CACHE.to_string()),
+    ];
+    if status == StatusCode::PARTIAL_CONTENT {
+        headers.push((CONTENT_RANGE, format!("bytes {start}-{end}/{len}")));
+    }
+    let mut answer = (status, body).into_response();
+    for (k, v) in headers {
+        if let Ok(v) = v.parse() {
+            answer.headers_mut().insert(k, v);
+        }
+    }
+    answer
 }
 
 fn serve(assets: &dyn Assets, policy: &str, method: &Method, path: &str) -> Response {

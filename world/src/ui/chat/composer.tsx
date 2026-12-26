@@ -4,6 +4,7 @@ import { AlertTriangle, ArrowUp, Check, ListPlus, Loader2, Mic, Paperclip, Squar
 import { cn } from "../utils";
 import { Keys } from "../kbd";
 import { ChatImage, iconOf } from "./media";
+import { filesOf } from "./files";
 import { Tip } from "../tip";
 import { InlineError } from "../inline-error";
 
@@ -246,7 +247,7 @@ export function Composer({
             value={value}
             onChange={(e) => onChange(e.target.value)}
             onPaste={(e) => {
-              const pasted = [...e.clipboardData.files];
+              const pasted = filesOf(e.clipboardData);
               if (pasted.length) {
                 e.preventDefault();
                 onFiles(pasted);

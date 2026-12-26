@@ -21,7 +21,7 @@ pub enum AppError {
 }
 
 impl AppError {
-    fn code(&self) -> &'static str {
+    pub(crate) fn code(&self) -> &'static str {
         match self {
             AppError::Db(_) => "db",
             AppError::Io(_) => "io",

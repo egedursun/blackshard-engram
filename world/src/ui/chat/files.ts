@@ -24,3 +24,10 @@ export function safeLink(url: string | null | undefined): string | null {
   if (/^mailto:[^\s<>"'`]+$/i.test(u)) return u;
   return null;
 }
+
+export function filesOf(data: DataTransfer | null | undefined): File[] {
+  if (!data) return [];
+  const files = [...(data.files ?? [])];
+  if (files.length) return files;
+  return [...(data.items ?? [])].filter((i) => i.kind === "file").map((i) => i.getAsFile()).filter((f): f is File => f !== null);
+}

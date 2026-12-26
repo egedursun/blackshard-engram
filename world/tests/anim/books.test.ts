@@ -25,7 +25,7 @@ const SIZED = ["roman", "klasikler", "siir", "cizgi_roman", "manga", "yemek_kita
 const STEP = 1 / 15;
 const GRIP = 0.03;
 const SOLID = 0.5;
-const EYES = { near: 0.25, far: 0.75, cone: (50 * Math.PI) / 180, face: 0.2 };
+const EYES = { near: 0.25, far: 0.75, cone: (50 * Math.PI) / 180, page: (40 * Math.PI) / 180 };
 const HOLDERS = /^(hand|forearm)\.[LR]$/;
 const item = (id: string) => copiesOf(move(id).item!)[0].id;
 const view = (genre: string) => ({ title: genre, genre });
@@ -160,8 +160,10 @@ describe("reading a book: hands on the book, eyes on the page, nothing through a
             if (eyes.forward.angleTo(to) > EYES.cone) problems.push(`${body} ${t.toFixed(2)}: eyes ${((eyes.forward.angleTo(to) * 180) / Math.PI).toFixed(0)}° off the book`);
             for (const h of halves) {
               const normal = new THREE.Vector3(0, 1, 0).transformDirection(h.m);
-              const back = eyes.at.clone().sub(h.box.getCenter(new THREE.Vector3())).normalize();
-              if (normal.dot(back) < EYES.face) problems.push(`${body} ${t.toFixed(2)}: a page faces away from the eyes`);
+              const back = eyes.at.clone().sub(h.box.getCenter(new THREE.Vector3()));
+              const off = normal.angleTo(back);
+              if (off > EYES.page) problems.push(`${body} ${t.toFixed(2)}: a page is ${((off * 180) / Math.PI).toFixed(0)}° off the eyes`);
+              if (normal.x * back.x + normal.z * back.z <= 0) problems.push(`${body} ${t.toFixed(2)}: a page leans away from the reader`);
             }
             const spread = halves[0].box.clone().union(halves[1].box).getSize(new THREE.Vector3());
             if (Math.max(spread.x, spread.z) < page.w * 1.5) problems.push(`${body} ${t.toFixed(2)}: the book is not open`);

@@ -1,4 +1,5 @@
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -1778,8 +1779,8 @@ pub fn latest_version() -> i64 {
 
 pub fn open(path: &Path) -> AppResult<Connection> {
     let conn = connect(path)?;
-    refuse_newer(&conn, latest_version())?;
-    guarded(path, conn, latest_version(), upgrade)
+    refuse_newer(&conn, MIGRATIONS)?;
+    guarded(path, conn, MIGRATIONS, upgrade)
 }
 
 pub fn before_update(path: &Path) -> PathBuf {
@@ -1788,9 +1789,10 @@ pub fn before_update(path: &Path) -> PathBuf {
     PathBuf::from(name)
 }
 
-pub fn guarded(path: &Path, conn: Connection, latest: i64, upgrade: impl FnOnce(&Connection) -> AppResult<()>) -> AppResult<Connection> {
-    let current: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
-    if current == 0 || current >= latest {
+pub fn guarded(path: &Path, conn: Connection, migrations: &[(i64, &str)], upgrade: impl FnOnce(&Connection) -> AppResult<()>) -> AppResult<Connection> {
+    check_steps(migrations)?;
+    let fresh = user_version(&conn)? == 0 && !has_steps_table(&conn)?;
+    if fresh || pending_steps(&conn, migrations)?.is_empty() {
         upgrade(&conn)?;
         return Ok(conn);
     }
@@ -1822,7 +1824,7 @@ fn restore_before_update(path: &Path, snapshot: &Path) -> AppResult<()> {
 }
 
 pub fn upgrade(conn: &Connection) -> AppResult<()> {
-    let before: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    let before = user_version(conn)?;
     migrate(conn, MIGRATIONS)?;
     if before < crate::agent::person::BACKFILL_VERSION {
         crate::agent::person::backfill(conn)?;
@@ -1840,39 +1842,123 @@ pub fn connect(path: &Path) -> AppResult<Connection> {
     Ok(conn)
 }
 
-pub fn refuse_newer(conn: &Connection, latest: i64) -> AppResult<()> {
-    let current: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
-    if current > latest {
+fn user_version(conn: &Connection) -> AppResult<i64> {
+    Ok(conn.pragma_query_value(None, "user_version", |row| row.get(0))?)
+}
+
+fn has_steps_table(conn: &Connection) -> AppResult<bool> {
+    Ok(conn.query_row("SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_steps')", [], |row| row.get(0))?)
+}
+
+pub fn applied_steps(conn: &Connection) -> AppResult<BTreeSet<i64>> {
+    let mut applied = BTreeSet::new();
+    if has_steps_table(conn)? {
+        let mut stmt = conn.prepare("SELECT version FROM schema_steps")?;
+        for version in stmt.query_map([], |row| row.get::<_, i64>(0))? {
+            applied.insert(version?);
+        }
+    }
+    let recorded = applied.last().copied().unwrap_or(0);
+    applied.extend(recorded + 1..=user_version(conn)?);
+    Ok(applied)
+}
+
+fn check_steps(migrations: &[(i64, &str)]) -> AppResult<()> {
+    if migrations.first().is_some_and(|m| m.0 < 1) || migrations.windows(2).any(|w| w[1].0 <= w[0].0) {
+        return Err(AppError::Internal(crate::t!("core.db.migration_steps")));
+    }
+    Ok(())
+}
+
+fn pending_steps(conn: &Connection, migrations: &[(i64, &str)]) -> AppResult<Vec<i64>> {
+    let applied = applied_steps(conn)?;
+    Ok(migrations.iter().map(|m| m.0).filter(|v| !applied.contains(v)).collect())
+}
+
+pub fn is_newer(conn: &Connection, migrations: &[(i64, &str)]) -> AppResult<bool> {
+    let known: BTreeSet<i64> = migrations.iter().map(|m| m.0).collect();
+    Ok(applied_steps(conn)?.iter().any(|v| !known.contains(v)))
+}
+
+pub fn is_newer_data(conn: &Connection) -> AppResult<bool> {
+    is_newer(conn, MIGRATIONS)
+}
+
+pub fn refuse_newer(conn: &Connection, migrations: &[(i64, &str)]) -> AppResult<()> {
+    if is_newer(conn, migrations)? {
         return Err(AppError::Validation(crate::t!("core.db.newer_data")));
     }
     Ok(())
 }
 
-pub fn migrate(conn: &Connection, migrations: &[(i64, &str)]) -> AppResult<()> {
-    let current: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Step {
+    pub version: i64,
+    pub late: bool,
+}
+
+pub fn migrate(conn: &Connection, migrations: &[(i64, &str)]) -> AppResult<Vec<Step>> {
+    check_steps(migrations)?;
+    if is_newer(conn, migrations)? {
+        return Err(AppError::Validation(crate::t!("core.db.newer_data")));
+    }
+    let applied = applied_steps(conn)?;
+    record_steps(conn, &applied)?;
+    let mut highest = applied.last().copied().unwrap_or(0);
+    let mut done = Vec::new();
     for (version, sql) in migrations {
-        if *version <= current {
+        if applied.contains(version) {
             continue;
         }
         let rebuilds = sql.contains("DROP TABLE");
         if rebuilds {
             conn.pragma_update(None, "foreign_keys", "OFF")?;
         }
-        let applied = apply_migration(conn, *version, sql, rebuilds);
+        let top = highest.max(*version);
+        let applied = apply_migration(conn, *version, top, sql, rebuilds);
         if rebuilds {
             conn.pragma_update(None, "foreign_keys", "ON")?;
         }
         applied?;
+        let step = Step { version: *version, late: *version < highest };
+        crate::logs::line("migration_step", &[("version", step.version.into()), ("order", if step.late { "late" } else { "in_order" }.into())]);
+        done.push(step);
+        highest = top;
     }
-    Ok(())
+    Ok(done)
 }
 
-fn apply_migration(conn: &Connection, version: i64, sql: &str, check_keys: bool) -> AppResult<()> {
+fn record_steps(conn: &Connection, applied: &BTreeSet<i64>) -> AppResult<()> {
+    if has_steps_table(conn)? {
+        let recorded: i64 = conn.query_row("SELECT COUNT(*) FROM schema_steps", [], |row| row.get(0))?;
+        if recorded as usize == applied.len() {
+            return Ok(());
+        }
+    }
+    let seed = || -> AppResult<()> {
+        conn.execute_batch("CREATE TABLE IF NOT EXISTS schema_steps (version INTEGER PRIMARY KEY NOT NULL)")?;
+        let mut stmt = conn.prepare("INSERT OR IGNORE INTO schema_steps (version) VALUES (?1)")?;
+        for version in applied {
+            stmt.execute(params![version])?;
+        }
+        Ok(())
+    };
+    conn.execute_batch("BEGIN;")?;
+    match seed() {
+        Ok(()) => Ok(conn.execute_batch("COMMIT;")?),
+        Err(err) => {
+            let _ = conn.execute_batch("ROLLBACK;");
+            Err(err)
+        }
+    }
+}
+
+fn apply_migration(conn: &Connection, version: i64, top: i64, sql: &str, check_keys: bool) -> AppResult<()> {
     let rollback = |err: AppError| {
         let _ = conn.execute_batch("ROLLBACK;");
         Err(err)
     };
-    if let Err(err) = conn.execute_batch(&format!("BEGIN;\n{sql}\nPRAGMA user_version = {version};")) {
+    if let Err(err) = conn.execute_batch(&format!("BEGIN;\n{sql}\nINSERT INTO schema_steps (version) VALUES ({version});\nPRAGMA user_version = {top};")) {
         return rollback(err.into());
     }
     if check_keys {
@@ -2610,11 +2696,11 @@ mod tests {
     fn an_update_keeps_the_profile_as_it_was_before_migrating() {
         let (dir, path) = snapshot_case("ok");
         let before = latest_version() - 1;
-        let conn = guarded(&path, connect(&path).unwrap(), latest_version(), upgrade).unwrap();
+        let conn = guarded(&path, connect(&path).unwrap(), MIGRATIONS, upgrade).unwrap();
         drop(conn);
         assert_eq!(version_and_kept(&path), (latest_version(), Some("yes".into())));
         assert_eq!(version_and_kept(&before_update(&path)), (before, Some("yes".into())), "the snapshot is the profile before this update");
-        let again = guarded(&path, connect(&path).unwrap(), latest_version(), upgrade).unwrap();
+        let again = guarded(&path, connect(&path).unwrap(), MIGRATIONS, upgrade).unwrap();
         drop(again);
         assert_eq!(version_and_kept(&before_update(&path)).0, before, "an up-to-date profile keeps the last snapshot untouched");
         std::fs::remove_dir_all(dir).unwrap();
@@ -2629,7 +2715,7 @@ mod tests {
             conn.execute("DELETE FROM settings WHERE key = 'kept'", [])?;
             Err(AppError::Internal("broken".into()))
         };
-        assert!(guarded(&path, connect(&path).unwrap(), latest_version(), failing).is_err());
+        assert!(guarded(&path, connect(&path).unwrap(), MIGRATIONS, failing).is_err());
         assert_eq!(version_and_kept(&path), (before, Some("yes".into())), "the profile is exactly as it was before the update");
         let reopened = open(&path).unwrap();
         drop(reopened);
@@ -2669,7 +2755,126 @@ mod tests {
         }
         let conn = memory_db();
         migrate(&conn, MIGRATIONS).unwrap();
-        assert!(refuse_newer(&conn, latest_version()).is_ok() && refuse_newer(&conn, latest_version() - 1).is_err());
+        assert!(refuse_newer(&conn, MIGRATIONS).is_ok() && refuse_newer(&conn, &MIGRATIONS[..MIGRATIONS.len() - 1]).is_err());
+    }
+
+    fn tables(conn: &Connection) -> Vec<String> {
+        let mut stmt = conn.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").unwrap();
+        stmt.query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap()
+    }
+
+    fn steps(conn: &Connection) -> Vec<i64> {
+        let mut stmt = conn.prepare("SELECT version FROM schema_steps ORDER BY version").unwrap();
+        stmt.query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap()
+    }
+
+    const EARLY: &[(i64, &str)] = &[(1, "CREATE TABLE one (x INTEGER);"), (3, "CREATE TABLE three (x INTEGER);")];
+    const LATER: &[(i64, &str)] = &[(1, "CREATE TABLE one (x INTEGER);"), (2, "CREATE TABLE two (x INTEGER);"), (3, "CREATE TABLE three (x INTEGER);")];
+
+    #[test]
+    fn a_lower_step_that_arrives_after_a_higher_one_still_runs() {
+        let conn = Connection::open_in_memory().unwrap();
+        let first = migrate(&conn, EARLY).unwrap();
+        assert_eq!(first, [Step { version: 1, late: false }, Step { version: 3, late: false }]);
+        let second = migrate(&conn, LATER).unwrap();
+        assert_eq!(second, [Step { version: 2, late: true }], "the step that arrived late runs and is marked late");
+        assert!(tables(&conn).contains(&"two".to_string()));
+        assert_eq!(steps(&conn), [1, 2, 3]);
+        assert_eq!(user_version(&conn).unwrap(), 3, "user_version stays the highest applied step for older builds");
+        assert!(migrate(&conn, LATER).unwrap().is_empty(), "nothing runs twice");
+    }
+
+    #[test]
+    fn twin_or_unordered_step_numbers_are_refused_before_any_write() {
+        let conn = Connection::open_in_memory().unwrap();
+        for list in [
+            &[(1, "CREATE TABLE one (x INTEGER);"), (2, "CREATE TABLE a (x INTEGER);"), (2, "CREATE TABLE b (x INTEGER);")][..],
+            &[(2, "CREATE TABLE a (x INTEGER);"), (1, "CREATE TABLE b (x INTEGER);")][..],
+            &[(0, "CREATE TABLE a (x INTEGER);")][..],
+        ] {
+            let refused = migrate(&conn, list).unwrap_err().to_string();
+            assert_eq!(refused, AppError::Internal(crate::t!("core.db.migration_steps")).to_string());
+            assert!(tables(&conn).is_empty(), "nothing is written: {:?}", tables(&conn));
+            assert_eq!(user_version(&conn).unwrap(), 0);
+        }
+        let dir = std::env::temp_dir().join(format!("bs-twin-{}", uuid::Uuid::new_v4().simple()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("t.db");
+        let conn = connect(&path).unwrap();
+        migrate(&conn, EARLY).unwrap();
+        let twin = [(1, "CREATE TABLE one (x INTEGER);"), (3, "CREATE TABLE three (x INTEGER);"), (3, "CREATE TABLE again (x INTEGER);")];
+        assert!(guarded(&path, conn, &twin, |c| migrate(c, &twin).map(drop)).is_err());
+        assert!(!before_update(&path).exists(), "a refused list takes no backup");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_database_from_before_step_tracking_keeps_its_steps() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.pragma_update(None, "foreign_keys", "ON").unwrap();
+        let stop = MIGRATIONS.len() - 3;
+        migrate(&conn, &MIGRATIONS[..stop]).unwrap();
+        conn.execute_batch("DROP TABLE schema_steps").unwrap();
+        assert_eq!(user_version(&conn).unwrap(), MIGRATIONS[stop - 1].0);
+        let ran: Vec<i64> = migrate(&conn, MIGRATIONS).unwrap().into_iter().map(|s| s.version).collect();
+        assert_eq!(ran, MIGRATIONS[stop..].iter().map(|m| m.0).collect::<Vec<_>>(), "only the steps above user_version run");
+        assert_eq!(steps(&conn), MIGRATIONS.iter().map(|m| m.0).collect::<Vec<_>>());
+        let old = Connection::open_in_memory().unwrap();
+        migrate(&old, LATER).unwrap();
+        old.execute_batch("DROP TABLE schema_steps; PRAGMA user_version = 3;").unwrap();
+        assert!(migrate(&old, LATER).unwrap().is_empty());
+        assert_eq!(steps(&old), [1, 2, 3], "the table is seeded once from user_version");
+        old.execute_batch("CREATE TABLE four (x INTEGER); PRAGMA user_version = 4;").unwrap();
+        let more: Vec<(i64, &str)> = LATER.iter().copied().chain([(4, "CREATE TABLE four (x INTEGER);"), (5, "CREATE TABLE five (x INTEGER);")]).collect();
+        assert_eq!(migrate(&old, &more).unwrap(), [Step { version: 5, late: false }], "a step an older build applied by user_version is not run again");
+        assert_eq!(steps(&old), [1, 2, 3, 4, 5]);
+    }
+
+    #[test]
+    fn a_step_this_build_does_not_know_is_refused_as_newer_and_left_untouched() {
+        let dir = std::env::temp_dir().join(format!("bs-unknown-step-{}", uuid::Uuid::new_v4().simple()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("blackshard.db");
+        drop(open(&path).unwrap());
+        let unknown = latest_version() + 7;
+        Connection::open(&path).unwrap().execute("INSERT INTO schema_steps (version) VALUES (?1)", params![unknown]).unwrap();
+        assert_eq!(version_and_kept(&path).0, latest_version(), "user_version alone does not show it");
+        assert_eq!(open(&path).unwrap_err().to_string(), AppError::Validation(crate::t!("core.db.newer_data")).to_string());
+        assert!(!before_update(&path).exists(), "no backup is taken of data this build refuses");
+        let conn = Connection::open(&path).unwrap();
+        assert!(is_newer_data(&conn).unwrap());
+        assert_eq!(steps(&conn).last(), Some(&unknown));
+        drop(conn);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_late_step_alone_still_takes_a_backup_and_a_failed_one_restores_it() {
+        let dir = std::env::temp_dir().join(format!("bs-late-backup-{}", uuid::Uuid::new_v4().simple()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("t.db");
+        let conn = connect(&path).unwrap();
+        migrate(&conn, EARLY).unwrap();
+        conn.execute("INSERT INTO one (x) VALUES (7)", []).unwrap();
+        let conn = guarded(&path, conn, LATER, |c| migrate(c, LATER).map(drop)).unwrap();
+        drop(conn);
+        assert!(before_update(&path).exists(), "user_version was already the highest, yet the late step is guarded by a backup");
+        let snap = Connection::open(before_update(&path)).unwrap();
+        assert!(!tables(&snap).contains(&"two".to_string()));
+        drop(snap);
+        let broken: Vec<(i64, &str)> = LATER.iter().copied().chain([(4, "CREATE TABLE four (x INTEGER);")]).collect();
+        let conn = connect(&path).unwrap();
+        let failing = |c: &Connection| -> AppResult<()> {
+            migrate(c, &broken)?;
+            c.execute("DELETE FROM one", [])?;
+            Err(AppError::Internal("broken".into()))
+        };
+        assert!(guarded(&path, conn, &broken, failing).is_err());
+        let back = Connection::open(&path).unwrap();
+        assert_eq!(steps(&back), [1, 2, 3]);
+        assert_eq!(back.query_row("SELECT x FROM one", [], |r| r.get::<_, i64>(0)).unwrap(), 7);
+        drop(back);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

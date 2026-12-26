@@ -1,2 +1,3 @@
 docs/spec-trace.json -merge linguist-generated=true
 docs/spec-trace.md -merge linguist-generated=true
+assets/music/*.opus binary

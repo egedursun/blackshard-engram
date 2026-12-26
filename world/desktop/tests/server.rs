@@ -4,7 +4,7 @@ use std::borrow::Cow;
 use std::net::TcpListener;
 
 use common::{bound, free, free_port, place, request, start};
-use engram_world_desktop::screen::{is_asset, router, Bundle};
+use engram_world_desktop::screen::{byte_range, is_asset, music_file, router, Bundle, Ranged};
 use engram_world_desktop::server::{Failure, Running, Server, PORT_ENV};
 use engram_world_desktop::words::Lang;
 use engram_world_server::rules::DB_FILE;
@@ -187,7 +187,7 @@ fn missing_assets_are_not_answered_with_the_page() {
     let bundle = Bundle::new(app.asset_resolver());
     let dir = tempfile::tempdir().unwrap();
     let server = Server::start(&place(dir.path(), 0, None), &common::Fixed, std::sync::Arc::new(common::Quiet), |addr| {
-        router(bundle, addr)
+        router(bundle, addr, None)
     })
     .unwrap();
     let addr = server.addr();
@@ -205,6 +205,93 @@ fn missing_assets_are_not_answered_with_the_page() {
         assert!(answer.headers["content-type"].starts_with("text/html"), "{route}");
     }
     assert!(is_asset("/assets/a.js") && is_asset("/a.b/c.css") && !is_asset("/a.b/c") && !is_asset("/"));
+}
+
+fn ranged(addr: std::net::SocketAddr, path: &str, range: Option<&str>) -> (u16, Vec<(String, String)>, Vec<u8>) {
+    use std::io::{Read, Write};
+    let mut stream = std::net::TcpStream::connect(addr).unwrap();
+    stream.set_read_timeout(Some(std::time::Duration::from_secs(10))).unwrap();
+    let range = range.map(|r| format!("Range: {r}\r\n")).unwrap_or_default();
+    write!(stream, "GET {path} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\n{range}\r\n").unwrap();
+    let mut raw = Vec::new();
+    stream.read_to_end(&mut raw).unwrap();
+    let split = raw.windows(4).position(|w| w == b"\r\n\r\n").unwrap();
+    let head = String::from_utf8_lossy(&raw[..split]).to_string();
+    let mut lines = head.lines();
+    let status = lines.next().and_then(|l| l.split_whitespace().nth(1)).and_then(|s| s.parse().ok()).unwrap_or(0);
+    let headers = lines
+        .filter_map(|l| l.split_once(':'))
+        .map(|(k, v)| (k.trim().to_ascii_lowercase(), v.trim().to_string()))
+        .collect();
+    (status, headers, raw[split + 4..].to_vec())
+}
+
+fn header<'a>(headers: &'a [(String, String)], name: &str) -> Option<&'a str> {
+    headers.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str())
+}
+
+#[test]
+fn music_files_stream_from_the_shipped_folder_in_ranges_and_nothing_else_is_reachable() {
+    let mut files = std::collections::HashMap::new();
+    files.insert("/index.html".to_string(), b"<!doctype html><title>Engram World</title>".to_vec());
+    let app = mock_builder().build(mock_context(Bundled(files))).unwrap();
+    let bundle = Bundle::new(app.asset_resolver());
+    let dir = tempfile::tempdir().unwrap();
+    let music = dir.path().join("music");
+    std::fs::create_dir_all(&music).unwrap();
+    let bytes: Vec<u8> = (0..=255u8).cycle().take(4096).collect();
+    std::fs::write(music.join("jazz-a-track.opus"), &bytes).unwrap();
+    std::fs::write(dir.path().join("secret.opus"), b"secret").unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let shipped = music.clone();
+    let server = Server::start(&place(data.path(), 0, None), &common::Fixed, std::sync::Arc::new(common::Quiet), move |addr| {
+        router(bundle, addr, Some(shipped))
+    })
+    .unwrap();
+    let addr = server.addr();
+    let (status, headers, body) = ranged(addr, "/music/jazz-a-track.opus", None);
+    assert_eq!(status, 200);
+    assert_eq!(body, bytes);
+    assert_eq!(header(&headers, "content-type"), Some("audio/ogg"));
+    assert_eq!(header(&headers, "accept-ranges"), Some("bytes"));
+    let (status, headers, body) = ranged(addr, "/music/jazz-a-track.opus", Some("bytes=100-199"));
+    assert_eq!(status, 206);
+    assert_eq!(body, bytes[100..200].to_vec());
+    assert_eq!(header(&headers, "content-range"), Some("bytes 100-199/4096"));
+    let (status, _, body) = ranged(addr, "/music/jazz-a-track.opus", Some("bytes=-16"));
+    assert_eq!((status, body), (206, bytes[4080..].to_vec()));
+    let (status, headers, _) = ranged(addr, "/music/jazz-a-track.opus", Some("bytes=5000-"));
+    assert_eq!(status, 416);
+    assert_eq!(header(&headers, "content-range"), Some("bytes */4096"));
+    for path in [
+        "/music/../secret.opus",
+        "/music/%2e%2e/secret.opus",
+        "/music/missing.opus",
+        "/music/Jazz.opus",
+        "/music/jazz-a-track.mp3",
+        "/music/",
+        "/music/sub/jazz-a-track.opus",
+    ] {
+        let (status, _, body) = ranged(addr, path, None);
+        assert_eq!(status, 404, "{path}");
+        assert!(!body.windows(6).any(|w| w == b"secret"), "{path}");
+    }
+    assert_eq!(music_file(&music, "/music/jazz-a-track.opus"), Some(music.join("jazz-a-track.opus")));
+    assert_eq!(music_file(&music, "/music/-x.opus"), None);
+    assert_eq!(byte_range(None, 10), Ranged::Whole);
+    assert_eq!(byte_range(Some("bytes=2-"), 10), Ranged::Part(2, 9));
+    assert_eq!(byte_range(Some("bytes=8-100"), 10), Ranged::Part(8, 9));
+    assert_eq!(byte_range(Some("bytes=0-1,4-5"), 10), Ranged::Bad);
+    assert_eq!(byte_range(Some("bytes=-0"), 10), Ranged::Bad);
+    let page = request(addr, "GET", "/settings", None);
+    assert!(page.body.contains("<title>Engram World</title>"));
+    let none = tempfile::tempdir().unwrap();
+    let app = mock_builder().build(mock_context(Bundled(std::collections::HashMap::new()))).unwrap();
+    let bare = Server::start(&place(none.path(), 0, None), &common::Fixed, std::sync::Arc::new(common::Quiet), |addr| {
+        router(Bundle::new(app.asset_resolver()), addr, None)
+    })
+    .unwrap();
+    assert_eq!(ranged(bare.addr(), "/music/jazz-a-track.opus", None).0, 404);
 }
 
 #[test]

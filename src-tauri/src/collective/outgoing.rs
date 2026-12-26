@@ -45,7 +45,7 @@ pub fn kick<R: tauri::Runtime>(app: &AppHandle<R>, data: Arc<UserData>) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         loop {
-            pull(&app, &data).await;
+            crate::kept::step("collective_outgoing", &data.profile_id, pull(&app, &data)).await;
             let again = with_pull(&data.profile_id, |p| {
                 if p.again {
                     p.again = false;
@@ -183,7 +183,7 @@ async fn happen<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &
                 let chain = threads::chain_of(&*data.conn()?, &tracked.id);
                 if super::incoming::wake(app, data, &thread.session_id, text.clone(), Vec::new(), origin.clone(), chain).await.is_none() {
                     if let Err(e) = super::turns::deliver(app, state, Arc::clone(data), thread.session_id.clone(), text, Vec::new(), Some(origin)).await {
-                        eprintln!("collective dropped notice {}: {e}", thread.session_id);
+                        crate::logs::line("collective_dropped_notice_failed", &[("kind", crate::noted::Kind::kind(&e).into())]);
                     }
                 }
             }

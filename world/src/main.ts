@@ -17,8 +17,11 @@ import { Daylight, lightOf } from "./scene/daylight";
 import { buildPools, lampSpots } from "./scene/pools";
 import { mixMoved } from "./scene/seasonal";
 import { planetLook } from "./scene/space";
-import type { SeasonMix } from "./protocol";
+import type { CalendarView, SeasonMix } from "./protocol";
 import { RESTING, calendarIn, calendarParam } from "./live/calendar";
+import { gardenParam, restingGarden } from "./garden/catalog";
+import { GARDEN_REFRESH_MS, gardenLayer, gardenNow, greenhouseIn } from "./garden/layer";
+import type { GreenhouseView } from "./protocol/GreenhouseView";
 import { POOLS } from "./scene/theme";
 import { eyesOf, faceSeen, faceShown } from "./scene/face";
 import { Ghosting, bodyPoints, framePoints, keepOf, ownerBounds, ownerParts } from "./scene/occlusion";
@@ -42,6 +45,7 @@ import { share } from "./live/shared";
 import { boardLayer } from "./fx/board";
 import { ScreenLayer } from "./fx/screen";
 import { TvDirector } from "./fx/tv-show";
+import { GAME_SCREEN, GameDirector, gamePainter, gameSpot, gameView } from "./fx/game-show";
 import { TV_DEMO } from "./items/tv";
 import type { TvView } from "./protocol/TvView";
 import type { Show } from "./tv/show";
@@ -101,6 +105,8 @@ const scripted = !opts.demo && !live;
 const itemPieces = pieces(placed, scripted ? new Set([typewriter.id]) : new Set());
 const items = buildBatches(itemPieces);
 stage.scene.add(items.group);
+const garden = gardenLayer();
+stage.scene.add(garden.group);
 const pools = buildPools([...lampSpots(itemPieces, items.prototype), ...building.lamps.map((l) => ({ ...l, r: POOLS.sconce }))]);
 stage.scene.add(pools.mesh);
 const daylight = new Daylight(calendarParam(window.location.search) ?? RESTING);
@@ -130,6 +136,13 @@ const tvStill: Show | null = opts.tv ? { channel: opts.tv, program: "", since: 0
 const tvDemo: TvView = { channel: opts.tv ?? TV_DEMO, program: "", lines: { tr: [], en: [] } };
 const director = new TvDirector();
 if (tvStill) screen.set(tvStill);
+const gameScreen = new ScreenLayer(gamePainter, gameSpot());
+stage.scene.add(gameScreen.group);
+screen.link(gameScreen);
+const gameStill: Show | null = opts.game ? { channel: GAME_SCREEN.channel, program: opts.game, since: 0, lines: [], lang: tvLang } : null;
+const gameDemo = gameView(opts.game ?? GAME_SCREEN.demo);
+const games = new GameDirector();
+if (gameStill) gameScreen.set(gameStill);
 
 const active = buildTypewriter(typewriter, true);
 const lamps = lampPool();
@@ -212,10 +225,29 @@ if (opts.demo && world)
   });
 const view = new WorldViewModel(() => bus.clock.now());
 bus.on((batch) => view.apply(batch));
+let gardenView: GreenhouseView | null = null;
+const gardenStill = gardenParam(window.location.search);
+const gardenShow = () => garden.set(live ? gardenNow(gardenView, bus.clock.now()) : (gardenStill ?? restingGarden()));
+gardenShow();
+bus.on((batch) => {
+  for (const env of batch) {
+    const g = live ? greenhouseIn(env) : null;
+    if (!g) continue;
+    gardenView = g;
+    gardenShow();
+    loop.wake();
+  }
+});
+if (live) setInterval(() => {
+  gardenShow();
+  loop.wake();
+}, GARDEN_REFRESH_MS);
+let musicAt: Pick<CalendarView, "part" | "season"> = RESTING;
 bus.on((batch) => {
   for (const env of batch) {
     const c = live ? calendarIn(env) : null;
     if (!c) continue;
+    musicAt = c;
     daylight.set(c, !calendarSeen);
     calendarSeen = true;
     loop.wake();
@@ -329,6 +361,14 @@ const followFrame = (dt: number) => {
 const deltas: number[] = [];
 const audio = worldAudio();
 audio.useRooms(roomOf);
+let music: import("./music/start").Music | null = null;
+if (live && opts.frozenAt === null) {
+  void import("./music/start").then(({ startMusic }) => {
+    music = startMusic(audio, musicAt);
+  });
+  bus.on((batch) => music?.take(batch));
+  view.subscribe((m) => music?.agent(m.agent));
+}
 const hearFrom = (lead: { x: number; y: number } | null) => {
   const ground = groundTarget(controls.view.target, 0);
   audio.listen(ground.x, ground.z, controls.view.width);
@@ -381,7 +421,9 @@ function updateGhosts(x: number, z: number, time: number, body: ActorFrame | nul
 }
 
 function stepScreen(time: number): void {
-  screen.step(time, { camera: stage.camera, perPx: (stage.camera.right - stage.camera.left) / stage.camera.zoom / (canvas.clientWidth || window.innerWidth), hidden: (id) => ghosts.has(id) });
+  const view = { camera: stage.camera, perPx: (stage.camera.right - stage.camera.left) / stage.camera.zoom / (canvas.clientWidth || window.innerWidth), hidden: (id: string) => ghosts.has(id) };
+  screen.step(time, view);
+  gameScreen.step(time, view);
 }
 
 function render(): void {
@@ -415,6 +457,7 @@ function render(): void {
     show(hud, `${demoLabel(lead?.move ?? "idle", lead?.phase ?? "idle")}\n${hint()}`);
     items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
     screen.set(director.show(lead?.items ?? null, time, tvLang, null) ?? tvStill);
+    gameScreen.set(games.show(lead?.items ?? null, time, tvLang, null) ?? gameStill);
     stepScreen(time);
     const ghostKey = [...ghosts.keys()].join(",");
     const moved = stillness.step(stage.camera, [...world.watched(), ...boardWatch], [building, items, screen]) || ghostKey !== seenGhosts || !warmed || (warm?.primer.loaded ?? false) || lit || daylight.busy;
@@ -458,6 +501,7 @@ function render(): void {
     show(hud, `${demoLabel(demo.label, lead?.phase ?? "idle")}\n${hint()}`);
     items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
     screen.set(director.show(lead?.items ?? null, time, tvLang, tvDemo) ?? tvStill);
+    gameScreen.set(games.show(lead?.items ?? null, time, tvLang, gameDemo) ?? gameStill);
     stepScreen(time);
     stage.renderer.render(stage.scene, stage.camera);
     frameCount(lead?.phase ?? "idle");
@@ -530,7 +574,7 @@ function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null,
   const time = (performance.now() - startedAt) / 1000;
   const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
   const info = stage.renderer.info.render;
-  const hook: WorldProbe = Object.assign(probeOf(window), { ready: true, time, phase, frames, frameMs: mean(deltas), drawCalls: info.calls, triangles: info.triangles, ghosts: [...ghosts.keys()], tv: { ...screen.stats } });
+  const hook: WorldProbe = Object.assign(probeOf(window), { ready: true, time, phase, frames, frameMs: mean(deltas), drawCalls: info.calls, triangles: info.triangles, ghosts: [...ghosts.keys()], tv: { ...screen.stats }, game: { ...gameScreen.stats } });
   if (live && cast && world) {
     if (gpu) hook.gpu = gpu.gpu(primed);
     hook.live = { serverTime: bus.clock.now(), t: live.time(), offset: bus.clock.offset, seq: bus.seq, gaps: bus.gaps, snapshots: live.snapshots, events: live.events, open: live.world?.open ?? null, serving: live.serving, socket: bus.state };
@@ -558,6 +602,7 @@ if (opts.frozenAt === null) loop.next();
 else {
   render();
   window.addEventListener("resize", render);
-  void screen.ready().then(() => render());
+  void Promise.all([screen.ready(), gameScreen.ready()]).then(() => render());
 }
 screen.onLoad(() => (opts.frozenAt === null ? loop.wake() : render()));
+gameScreen.onLoad(() => (opts.frozenAt === null ? loop.wake() : render()));

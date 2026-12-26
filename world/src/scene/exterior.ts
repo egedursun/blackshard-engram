@@ -355,8 +355,12 @@ export function buildExterior(reducedMotion: boolean): Exterior {
   bed(left, 14.6, 1.6, 1);
   bed(left, 17.6, 1.6, 2);
   bed(left, 27.9, 1.8, 3);
+  bed(left, 34.9, 1.8, 13);
+  bed(left, 41.2, 1.6, 14);
+  bed(left, 44.6, 1.6, 16);
   hatch(left, 6.4);
   hatch(left, 22.8);
+  hatch(left, 38.1);
   bed(topBand, 6.0, 1.8, 4);
   bed(topBand, 36.4, 1.8, 5);
   bed(topBand, 49.6, 1.8, 11);
@@ -365,6 +369,9 @@ export function buildExterior(reducedMotion: boolean): Exterior {
   bed(right, 27.4, 1.6, 7);
   solar(right, 9.8, 2.2);
   solar(right, 22.6, 2.2);
+  solar(right, 35.6, 2.2);
+  bed(right, 39.8, 1.6, 15);
+  solar(right, 43.6, 2.2);
   hatch(right, 13.4);
   for (const x of [26.4, 29.0, 31.6, 34.2]) solar(bottom, x, 2.2);
   bed(bottom, 5.0, 1.8, 8);

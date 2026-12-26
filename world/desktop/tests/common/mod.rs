@@ -5,7 +5,7 @@ use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::Path;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use engram_world_desktop::screen::{Asset, Assets};
 use engram_world_desktop::server::{Failure, Place, Server};
@@ -64,7 +64,7 @@ pub fn place(dir: &Path, port: u16, screen_port: Option<u16>) -> Place {
 }
 
 pub fn start(place: &Place) -> Result<Server, Failure> {
-    Server::start(place, &Fixed, Arc::new(Quiet), |addr| engram_world_desktop::screen::router(files(), addr))
+    Server::start(place, &Fixed, Arc::new(Quiet), |addr| engram_world_desktop::screen::router(files(), addr, None))
 }
 
 pub fn bound(addr: SocketAddr) -> bool {
@@ -103,5 +103,49 @@ pub fn request(addr: SocketAddr, method: &str, path: &str, origin: Option<&str>)
         status,
         headers,
         body: body.to_string(),
+    }
+}
+
+pub struct Deadline(Option<std::sync::mpsc::Sender<()>>);
+
+impl Drop for Deadline {
+    fn drop(&mut self) {
+        if let Some(done) = self.0.take() {
+            let _ = done.send(());
+        }
+    }
+}
+
+pub fn deadline(what: &'static str, limit: Duration) -> Deadline {
+    let (done, finished) = std::sync::mpsc::channel::<()>();
+    std::thread::spawn(move || {
+        if let Err(std::sync::mpsc::RecvTimeoutError::Timeout) = finished.recv_timeout(limit) {
+            eprintln!("{what} did not finish within {limit:?}; stopping the test process instead of hanging");
+            std::process::exit(124);
+        }
+    });
+    Deadline(Some(done))
+}
+
+pub struct Helper(pub std::process::Child);
+
+impl Drop for Helper {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+impl Helper {
+    pub fn finish(&mut self, limit: Duration, mut between: impl FnMut()) -> std::process::ExitStatus {
+        let started = Instant::now();
+        loop {
+            if let Some(status) = self.0.try_wait().expect("the helper process can be waited on") {
+                return status;
+            }
+            assert!(started.elapsed() < limit, "the helper process did not exit within {limit:?}");
+            between();
+            std::thread::sleep(Duration::from_millis(10));
+        }
     }
 }
