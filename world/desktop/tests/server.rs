@@ -259,9 +259,12 @@ fn music_files_stream_from_the_data_folder_in_ranges_and_nothing_else_is_reachab
     let addr = server.addr();
     let (status, headers, body) = ranged(addr, "/music/state", None);
     assert_eq!((status, header(&headers, "content-type")), (200, Some("application/json")));
-    assert_eq!(String::from_utf8(body).unwrap(), r#"{"percent":99,"ready":false}"#);
+    assert_eq!(String::from_utf8(body).unwrap(), r#"{"bytes":4096,"percent":99,"ready":false,"total":4105}"#);
     std::fs::write(music.join(format!("{}.opus", common::sha(b"not yet!!"))), b"not yet!!").unwrap();
-    assert_eq!(ranged(addr, "/music/state", None).2, br#"{"percent":100,"ready":true}"#.to_vec());
+    assert_eq!(
+        ranged(addr, "/music/state", None).2,
+        br#"{"bytes":4105,"percent":100,"ready":true,"total":4105}"#.to_vec()
+    );
     let (status, headers, body) = ranged(addr, "/music/jazz-a-track.opus", None);
     assert_eq!(status, 200);
     assert_eq!(body, bytes);

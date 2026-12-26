@@ -3061,7 +3061,7 @@
      "has": "<div role=\"alert\" aria-labelledby=\"approval-heading\" data-approval"
     },
     {
-     "at": "src/panel/strings.ts:754",
+     "at": "src/panel/strings.ts:756",
      "has": "approvalWaitOne:"
     }
    ],

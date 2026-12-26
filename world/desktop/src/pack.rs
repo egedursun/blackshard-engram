@@ -62,18 +62,26 @@ impl Pack {
         self.tracks.iter().all(|t| self.have(t).is_file())
     }
 
+    pub fn total(&self) -> u64 {
+        self.tracks.iter().map(|t| t.bytes).sum()
+    }
+
+    pub fn got(&self) -> u64 {
+        let part = |t: &Track| std::fs::metadata(self.part(t)).map(|m| m.len().min(t.bytes)).unwrap_or(0);
+        self.tracks.iter().map(|t| if self.have(t).is_file() { t.bytes } else { part(t) }).sum()
+    }
+
     pub fn percent(&self) -> u64 {
         if self.ready() {
             return 100;
         }
-        let total: u64 = self.tracks.iter().map(|t| t.bytes).sum();
-        let part = |t: &Track| std::fs::metadata(self.part(t)).map(|m| m.len().min(t.bytes)).unwrap_or(0);
-        let got: u64 = self.tracks.iter().map(|t| if self.have(t).is_file() { t.bytes } else { part(t) }).sum();
-        (got * 100 / total.max(1)).min(99)
+        (self.got() * 100 / self.total().max(1)).min(99)
     }
 
     pub fn state(&self) -> String {
-        serde_json::json!({ "ready": self.ready(), "percent": self.percent() }).to_string()
+        let ready = self.ready();
+        let total = self.total();
+        serde_json::json!({ "ready": ready, "percent": self.percent(), "bytes": if ready { total } else { self.got() }, "total": total }).to_string()
     }
 
     pub fn seed(&self, from: &Path) -> usize {
