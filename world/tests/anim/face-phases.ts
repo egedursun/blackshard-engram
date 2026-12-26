@@ -1,5 +1,5 @@
 import { sighting } from "../../src/anim/kits/gameroom/pool";
-import { gameSighting } from "../../src/anim/kits/gameroom/pool-game";
+import { gameSighting, gameWalking } from "../../src/anim/kits/gameroom/pool-game";
 import { foosWindows } from "../../src/anim/kits/gameroom/foosball";
 import { inWindows } from "../../src/anim/kits/gameroom/sight";
 import { tennisWindows } from "../../src/anim/kits/gameroom/tennis";
@@ -8,6 +8,8 @@ export type FacePhase = { reason: string; during: (loopT: number) => boolean };
 
 const CUE =
   "A pool player sights along the cue to the cue ball from the moment the body goes down over the rail until it rises after the follow-through, so the head and eyes follow the cue line instead of the camera; on the table's west long side that line runs east, 45° to 135° from the camera, and the face opens toward the camera again while the player walks, chalks and waits.";
+const ROUND =
+  "Against the owner the cue ball can lie anywhere, so the engram walks round the table to the stance behind it and back to its watching spot afterwards; it faces where it walks, so on the legs that lead away from the camera its back is to the camera, and the face opens toward it again once it stops.";
 const RALLY =
   "A table tennis player's head and eyes follow the ball from the serve until the last ball flies long, because a stroke is timed by watching the ball onto the paddle; the rally runs along the table's east-west axis, so the face turns from the camera while the ball is in play and opens toward it again while the ball is caught, held and tossed back.";
 const KEEP =
@@ -18,7 +20,7 @@ const FIELD =
 export const FACE_PHASES: Record<string, FacePhase> = {
   pool: { reason: CUE, during: (t) => sighting("pool", t) },
   "pool.duel": { reason: CUE, during: (t) => sighting("pool.duel", t) },
-  pool_game: { reason: CUE, during: (t) => gameSighting(t) },
+  pool_game: { reason: `${CUE} ${ROUND}`, during: (t) => gameSighting(t) || gameWalking(t) },
   table_tennis: { reason: KEEP, during: (t) => inWindows(tennisWindows(true), t) },
   "table_tennis.duel": { reason: RALLY, during: (t) => inWindows(tennisWindows(false), t) },
   foosball: { reason: FIELD, during: (t) => inWindows(foosWindows(true), t) },

@@ -519,6 +519,9 @@ pub(crate) async fn send_via<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppS
     if text.is_empty() && attachments.is_empty() {
         return Err(AppError::Validation(crate::t!("core.commands.chat.empty_message")));
     }
+    if text.chars().count() > crate::rules::LOCAL.message_chars as usize {
+        return Err(AppError::Validation(crate::t!("core.commands.chat.message_too_long")));
+    }
     if attachments.len() > MAX_ATTACHMENTS {
         return Err(AppError::Validation(crate::t!("core.commands.chat.too_many_attachments")));
     }
