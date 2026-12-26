@@ -1218,7 +1218,7 @@ pub(crate) mod tests {
         let l = lines(&playing, &male(), &at, &RULES);
         let hhmm = clock(since, &at);
         assert_eq!(hhmm, "11:59");
-        assert_eq!(l.tr[0], "Şu an piyano çalıyorum (başladı 11:59) · Sırada: arp çalmam, flüt çalmam.");
+        assert_eq!(l.tr[0], "Şu an piyano çalıyorum (başladı 11:59) · Sırada: arp çalmak, flüt çalmak.");
         assert_eq!(
             l.en[0],
             "Right now I am playing the piano (since 11:59) · Next: my harp playing, my flute playing."
@@ -1251,7 +1251,7 @@ pub(crate) mod tests {
             ..corridor()
         };
         let l = lines(&walking, &male(), &at, &RULES);
-        assert_eq!(l.tr[0], "Şu an yürüyorum. Gittiğim yer: yatak odası, gardırop · Sırada: arp çalmam.");
+        assert_eq!(l.tr[0], "Şu an yürüyorum. Gittiğim yer: yatak odası, gardırop · Sırada: arp çalmak.");
         let none = lines(&bedroom(), &male(), &at, &RULES);
         assert!(!none
             .tr

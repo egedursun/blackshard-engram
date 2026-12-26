@@ -674,7 +674,7 @@
       "coloured": true,
       "en": "jeans",
       "id": "jeans",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "bottom",
       "tr": "kot"
@@ -692,7 +692,7 @@
       "coloured": true,
       "en": "joggers",
       "id": "joggers",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "bottom",
       "tr": "eşofman altı"
@@ -701,7 +701,7 @@
       "coloured": true,
       "en": "shorts",
       "id": "shorts",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "bottom",
       "tr": "şort"
@@ -710,7 +710,7 @@
       "coloured": true,
       "en": "skirt",
       "id": "skirt",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "bottom",
       "tr": "etek"
@@ -719,7 +719,7 @@
       "coloured": true,
       "en": "leggings",
       "id": "leggings",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "bottom",
       "tr": "tayt"
