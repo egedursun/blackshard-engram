@@ -3,10 +3,12 @@ import { createPortal } from "react-dom";
 import {
   Armchair,
   Ban,
+  BrushCleaning,
   BookOpen,
   Bot,
   Brain,
   Cigarette,
+  Brush,
   CircleAlert,
   CircleCheck,
   CircleDot,
@@ -14,6 +16,7 @@ import {
   Coffee,
   Dna,
   DoorClosed,
+  Droplets,
   Dumbbell,
   FileSearch,
   FileText,
@@ -23,6 +26,7 @@ import {
   Gamepad2,
   GlassWater,
   Globe,
+  Guitar,
   Goal,
   Hexagon,
   History,
@@ -36,15 +40,22 @@ import {
   MapPin,
   Moon,
   Music,
+  Music2,
+  Music3,
+  Music4,
   PenTool,
+  Piano,
   Presentation,
   RotateCcw,
   ScanFace,
+  Scissors,
   ScrollText,
   ShowerHead,
   Smartphone,
   Smile,
   Snowflake,
+  Sparkles,
+  SprayCan,
   Sprout,
   SquareKanban,
   Target,
@@ -58,6 +69,7 @@ import {
   Utensils,
   Martini,
   Volleyball,
+  Wind,
   Wine,
   X,
   Zap,
@@ -86,7 +98,7 @@ import { cn } from "../ui/utils";
 import { useUi } from "../ui/i18n";
 import { ACTIVITIES, ITEMS, itemName, TOOLS } from "../names";
 import { blank, PAGE, pageLabel, pretty, queryOf, span, type Filters } from "../life/format";
-import { byDay, dayLabel, deepText, effectOf, roomOf, storyOf, timeOf } from "./story";
+import { byDay, dayLabel, deepText, effectOf, roomOf, storyOf, timeOf, TOLD_KINDS } from "./story";
 import { label, options, say, type Lang } from "../life/words";
 import { ApiError } from "./client";
 import { useController, useNow, usePanel } from "./hooks";
@@ -101,6 +113,7 @@ const TONE: Record<string, string> = {
   tool: "bg-brand-violet/12 text-brand-lavender ring-brand-violet/25",
   life: "bg-brand-cyan/10 text-brand-cyan ring-brand-cyan/25",
   leisure: "bg-brand-pink/10 text-brand-pink ring-brand-pink/25",
+  chore: "bg-warning/10 text-warning ring-warning/25",
 };
 
 const ITEM_ICON: Record<string, LucideIcon> = {
@@ -151,11 +164,27 @@ const NAME_ICON: Record<string, LucideIcon> = {
   plants: Sprout,
   planter: Sprout,
   tv: Tv,
+  piano: Piano,
+  guitar: Guitar,
+  violin: Music2,
+  harp: Music3,
+  flute: Music4,
   cigarette: Cigarette,
   cigar: Flame,
   tea: GlassWater,
   turkish_coffee: Coffee,
   ice_cream: IceCreamCone,
+  face_wash: Droplets,
+  shave: Sparkles,
+  beard_trim: Scissors,
+  hair_comb: Sparkles,
+  hair_dry: Wind,
+  face_mask: Sparkles,
+  cream: Droplets,
+  makeup: Brush,
+  nail_clip: Scissors,
+  nail_polish: Brush,
+  perfume: SprayCan,
   video_game: Gamepad2,
   arcade: Joystick,
   pinball: Trophy,
@@ -185,6 +214,7 @@ function iconOf(r: Pick<ActivityRecord, "kind" | "name" | "item">): LucideIcon {
   if (NAME_ICON[head]) return NAME_ICON[head];
   if (r.kind === "tool" && r.item && ITEM_ICON[r.item]) return ITEM_ICON[r.item];
   if (r.kind === "leisure") return Armchair;
+  if (r.kind === "chore") return BrushCleaning;
   if (r.kind === "life") return Utensils;
   return r.item && ITEM_ICON[r.item] ? ITEM_ICON[r.item] : Zap;
 }
@@ -497,13 +527,14 @@ function Effect({ record, lang }: { record: ActivityRecord; lang: Lang }) {
   const e = effectOf(record);
   if (!e) return null;
   const cutShort = record.status === "cut" || record.status === "cancelled";
-  const text = e.none ? say("effectNone", lang) : e.need ? say("effectNeed", lang).replace("{need}", lang === "tr" ? e.need.tr : e.need.en.toLocaleLowerCase("en-GB")) : null;
+  const chore = record.kind === "chore";
+  const text = chore ? say("effectChore", lang) : e.none ? say("effectNone", lang) : e.need ? say("effectNeed", lang).replace("{need}", lang === "tr" ? e.need.tr : e.need.en.toLocaleLowerCase("en-GB")) : null;
   if (!text) return null;
   return (
     <Card title={say("effect", lang)}>
       <div data-effect className={cn(SURFACE, "flex items-center gap-3 px-4 py-3")}>
-        <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg ring-1 ring-inset", e.none ? TONE.leisure : TONE.life)}>
-          {e.none ? <Coffee className="size-4" aria-hidden="true" /> : cutShort && !e.gained ? <Ban className="size-4" aria-hidden="true" /> : <CircleCheck className="size-4" aria-hidden="true" />}
+        <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg ring-1 ring-inset", chore ? TONE.chore : e.none ? TONE.leisure : TONE.life)}>
+          {chore ? <BrushCleaning className="size-4" aria-hidden="true" /> : e.none ? <Coffee className="size-4" aria-hidden="true" /> : cutShort && !e.gained ? <Ban className="size-4" aria-hidden="true" /> : <CircleCheck className="size-4" aria-hidden="true" />}
         </span>
         <p className="min-w-0 flex-1 text-[13px] leading-5 text-foreground/90">{cutShort && !e.none && !e.gained ? say("effectCut", lang) : text}</p>
         {e.gained !== null && e.gained > 0 && <span className="shrink-0 rounded-full bg-success/10 px-2 py-0.5 text-[12px] font-medium text-success tabular-nums ring-1 ring-inset ring-success/25">{say("effectGained", lang).replace("{n}", e.gained.toLocaleString(lang === "tr" ? "tr-TR" : "en-GB"))}</span>}
@@ -578,7 +609,7 @@ const byName = (a: { label: string }, b: { label: string }) => a.label.localeCom
 export function namesFor(kind: string, lang: Lang): { value: string; label: string }[] {
   const tools = Object.entries(TOOLS).map(([id, n]) => ({ value: id, label: n[lang] }));
   const acts = Object.entries(ACTIVITIES)
-    .filter(([id]) => !id.includes(".") && !id.startsWith("robot_"))
+    .filter(([id]) => TOLD_KINDS.has(id) && !id.includes(".") && !id.startsWith("robot_"))
     .map(([id, n]) => ({ value: id, label: n[lang] }));
   return (kind === "tool" ? tools : kind ? acts : [...tools, ...acts]).sort(byName);
 }
@@ -856,17 +887,17 @@ function Activity({ onClose }: { onClose: () => void }) {
       className="fixed top-4 bottom-4 left-4 z-40 flex w-[calc(100%-var(--panel-w)-32px)] max-w-[1280px] animate-panel-in flex-col overflow-hidden rounded-2xl border border-border bg-popover/95 shadow-2xl backdrop-blur-xl motion-reduce:animate-none"
     >
       <FloatingLayerContext.Provider value={layer}>
-        <div data-activity-head className="flex shrink-0 items-start gap-3.5 border-b border-border/70 px-6 pt-5 pb-4">
+        <div data-activity-head className="flex shrink-0 flex-wrap items-start gap-x-3.5 gap-y-3 border-b border-border/70 px-6 pt-5 pb-4">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-violet/30 to-brand-cyan/20 text-brand-lavender ring-1 ring-inset ring-white/10">
-            <History className="size-[18px]" />
+            <History className="size-[18px]" aria-hidden="true" />
           </span>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 basis-[18rem]">
             <h2 id="activity-title" className="text-[17px] font-semibold tracking-tight text-foreground">
               {say("activityTitle", lang)}
             </h2>
             <p className="mt-0.5 text-[13px] leading-5 text-muted-foreground">{say("activityBody", lang)}</p>
           </div>
-          <div className="flex shrink-0 items-center gap-3 pt-1">
+          <div className="ml-auto flex shrink-0 items-center gap-3 pt-1">
             <div data-idle className="flex items-center gap-2 rounded-lg bg-background/40 py-1.5 pr-2.5 pl-2 ring-1 ring-inset ring-border/60">
               <Toggle checked={filters.idle} onChange={(v) => set({ idle: v })} label={say("idleShow", lang)} />
               {hidden > 0 && (
@@ -902,7 +933,7 @@ function Activity({ onClose }: { onClose: () => void }) {
             }
             list={
               error && !page ? (
-                <LoadError compact title={say("listFailed", lang)} detail={error} onRetry={() => void load(filters)} />
+                <LoadError compact title={say("listFailed", lang)} hint={error} onRetry={() => void load(filters)} />
               ) : !page ? (
                 <ListPending lead />
               ) : rows.length === 0 ? (
@@ -945,7 +976,7 @@ function Activity({ onClose }: { onClose: () => void }) {
                   <EmptyState icon={ScrollText} title={say("pickTitle", lang)} body={say("pick", lang)} />
                 )
               ) : recordError ? (
-                <LoadError compact title={say("failed", lang)} detail={recordError} onRetry={() => void pick(chosen)} />
+                <LoadError compact title={say("recordFailed", lang)} hint={recordError} onRetry={() => void pick(chosen)} />
               ) : !record ? (
                 <DetailPending />
               ) : (

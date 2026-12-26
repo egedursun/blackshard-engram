@@ -53,7 +53,6 @@ const leisure: [string, string][] = [
   ["aquarium", "aquarium"],
   ["swing", "hanging_chair"],
   ["telescope", "telescope"],
-  ["laundry", "washing_machine"],
   ["chess", "chess_table"],
   ["planet", "planet_model"],
   ["gallery", "gallery"],
@@ -71,11 +70,27 @@ const leisure: [string, string][] = [
   ["nap.hanging_chair", "hanging_chair"],
   ["nap.window_seat", "window_seat"],
   ["tv", "tv"],
+  ["guitar", "guitar"],
+  ["violin", "violin"],
+  ["piano", "piano"],
+  ["harp", "harp"],
+  ["flute", "flute"],
   ["cigarette", "ashtray_stand"],
   ["cigar", "cigar_chair"],
   ["tea", "samovar"],
   ["turkish_coffee", "sand_stove"],
   ["ice_cream", "ice_cream_counter"],
+  ["face_wash", "washbasin"],
+  ["shave", "washbasin"],
+  ["beard_trim", "washbasin"],
+  ["hair_comb", "washbasin"],
+  ["hair_dry", "washbasin"],
+  ["face_mask", "washbasin"],
+  ["cream", "washbasin"],
+  ["makeup", "vanity"],
+  ["nail_clip", "vanity"],
+  ["nail_polish", "vanity"],
+  ["perfume", "vanity"],
   ["video_game", "game_console"],
   ["arcade", "arcade_cabinet"],
   ["pinball", "pinball_machine"],
@@ -86,6 +101,21 @@ const leisure: [string, string][] = [
   ["table_tennis.duel", "ping_pong_table"],
   ["foosball", "foosball_table"],
   ["foosball.duel", "foosball_table"],
+];
+
+const chores: [string, string][] = [
+  ["dishes", "kitchen_sink"],
+  ["wipe_table", "kitchen_sink"],
+  ["make_bed", "bed"],
+  ["laundry", "washing_machine"],
+  ["fold", "ironing_board"],
+  ["iron", "ironing_board"],
+  ["trash", "trash_bin"],
+  ["sweep", "cleaning_closet"],
+  ["dust", "cleaning_closet"],
+  ["mop", "cleaning_closet"],
+  ["clean_bathroom", "laundry_basket"],
+  ["windows", "cleaning_closet"],
 ];
 
 const tools: [string, string][] = [
@@ -158,11 +188,12 @@ export const EK_B: EkbLine[] = [
   ...general.map(([id, item]): EkbLine => ({ id, group: "general", item, section: "B.0" })),
   ...life.map(([id, item]): EkbLine => ({ id, group: "activity", item, section: "B.1" })),
   ...leisure.map(([id, item]): EkbLine => ({ id, group: "idle_time", item, section: "B.1" })),
+  ...chores.map(([id, item]): EkbLine => ({ id, group: "chore", item, section: "B.1" })),
   ...tools.map(([id, item]): EkbLine => ({ id, group: "tool", item, section: "B.2" })),
   ...robot.map(([id, item]): EkbLine => ({ id, group: "robot", item, section: "B.2" })),
 ];
 
-export const SHIPPED: Group[] = ["general", "activity", "idle_time", "tool", "robot"];
+export const SHIPPED: Group[] = ["general", "activity", "idle_time", "chore", "tool", "robot"];
 
 export function shipped(l: EkbLine): boolean {
   return SHIPPED.includes(l.group);
@@ -196,4 +227,13 @@ export const MULTI_STOP: Record<string, string[]> = {
   tea: ["samovar", "samovar.alt", "samovar"],
   turkish_coffee: ["sand_stove", "sand_stove.alt", "sand_stove"],
   ice_cream: ["ice_cream_counter", "ice_cream_counter.alt"],
+  wipe_table: ["kitchen_sink", "dining_table", "kitchen_sink"],
+  laundry: ["laundry_basket", "washing_machine"],
+  trash: ["trash_bin", "trash_chute", "trash_bin"],
+  sweep: ["cleaning_closet", "dining_table", "cleaning_closet"],
+  dust: ["cleaning_closet", "bookshelf", "cleaning_closet"],
+  mop: ["cleaning_closet", "kitchen_island", "cleaning_closet"],
+  clean_bathroom: ["laundry_basket", "shower", "laundry_basket"],
+  windows: ["cleaning_closet", "glass_wall", "cleaning_closet"],
+  make_bed: ["bed", "bed.alt"],
 };

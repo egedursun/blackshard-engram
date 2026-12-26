@@ -25,7 +25,6 @@ const PASTIMES: [string, string, string][] = [
   ["aquarium", "aquarium", "Akvaryum"],
   ["swing", "hanging_chair", "Asılı koltuk"],
   ["telescope", "telescope", "Teleskop"],
-  ["laundry", "washing_machine", "Çamaşır makinesi"],
   ["chess", "chess_table", "Satranç masası"],
   ["planet", "planet_model", "Gezegen maketi"],
   ["gallery", "gallery", "Tablo galerisi"],
@@ -43,11 +42,27 @@ const PASTIMES: [string, string, string][] = [
   ["nap.hanging_chair", "hanging_chair", "Asılı koltuk"],
   ["nap.window_seat", "window_seat", "Seyir koltuğu"],
   ["tv", "tv", "Televizyon"],
+  ["guitar", "guitar", "Gitar ve sandalye"],
+  ["violin", "violin", "Keman sehpası"],
+  ["piano", "piano", "Kuyruklu piyano"],
+  ["harp", "harp", "Arp"],
+  ["flute", "flute", "Flüt rafı"],
   ["cigarette", "ashtray_stand", "Ayaklı kül tablası"],
   ["cigar", "cigar_chair", "Puro koltuğu"],
   ["tea", "samovar", "Semaver"],
   ["turkish_coffee", "sand_stove", "Kum ocağı"],
   ["ice_cream", "ice_cream_counter", "Dondurma tezgahı"],
+  ["face_wash", "washbasin", "Aynalı lavabo"],
+  ["shave", "washbasin", "Aynalı lavabo"],
+  ["beard_trim", "washbasin", "Aynalı lavabo"],
+  ["hair_comb", "washbasin", "Aynalı lavabo"],
+  ["hair_dry", "washbasin", "Aynalı lavabo"],
+  ["face_mask", "washbasin", "Aynalı lavabo"],
+  ["cream", "washbasin", "Aynalı lavabo"],
+  ["makeup", "vanity", "Makyaj masası"],
+  ["nail_clip", "vanity", "Makyaj masası"],
+  ["nail_polish", "vanity", "Makyaj masası"],
+  ["perfume", "vanity", "Makyaj masası"],
   ["video_game", "game_console", "Oyun konsolu"],
   ["arcade", "arcade_cabinet", "Arcade makinesi"],
   ["pinball", "pinball_machine", "Pinball makinesi"],
@@ -66,7 +81,7 @@ const MARKERS = ["jump_rope"];
 const gap = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 const inside = (p: { x: number; y: number }, b: number[]) => p.x > b[0] && p.x < b[2] && p.y > b[1] && p.y < b[3];
 
-const single = EK_B.filter((l) => (l.group === "activity" || l.group === "idle_time") && l.item && hasMove(l.id) && !MULTI_STOP[l.id] && !l.id.startsWith("cryo_"));
+const single = EK_B.filter((l) => (l.group === "activity" || l.group === "idle_time" || l.group === "chore") && l.item && hasMove(l.id) && !MULTI_STOP[l.id] && !l.id.startsWith("cryo_"));
 
 describe("pastime items (spec 7.3)", () => {
   it("names every pastime's item as the spec does, in Turkish and English", () => {

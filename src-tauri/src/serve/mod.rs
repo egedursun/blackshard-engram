@@ -756,6 +756,9 @@ async fn prepare<R: tauri::Runtime>(ctx: &Ctx<R>, data: Arc<crate::user_data::Us
     };
     let persona = crate::commands::common::persona_of(&state, &data.profile_id).map_err(unavailable_from)?;
     let scope = data.conn().and_then(|c| store::key_scope(&c, key)).map_err(unavailable_from)?;
+    if parsed.learned.is_some() && data.conn().and_then(|c| store::forget_key_speaker(&c, key)).map_err(unavailable_from)? {
+        crate::alerts::emit_for(&ctx.app, &data.profile_id, STATUS_EVENT, ());
+    }
     let (speaker, mut keep) = match (parsed.user.clone(), parsed.learned.clone()) {
         (Some(user), _) => (crate::agent::SpeakerCell::bound(Some(user), true, scope, key), None),
         (None, learned) => {

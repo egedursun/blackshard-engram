@@ -9,6 +9,34 @@ pub struct Aim {
     pub spin: f64,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct More {
+    #[serde(default)]
+    pub top: f64,
+    #[serde(default)]
+    pub cue: Option<(f64, f64)>,
+    #[serde(default)]
+    pub pocket: Option<u8>,
+    #[serde(default)]
+    pub stroke: Option<Stroke>,
+    #[serde(default)]
+    pub left: Option<bool>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Stroke {
+    #[serde(default)]
+    pub steer: f64,
+    #[serde(default)]
+    pub jerk: f64,
+    #[serde(default)]
+    pub over: f64,
+    #[serde(default)]
+    pub timing: f64,
+    #[serde(default)]
+    pub keys: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Landed {
     Dart(super::darts::Hit),
@@ -17,61 +45,33 @@ pub enum Landed {
     Shot(Box<super::pool::Played>),
 }
 
-pub fn pull_of(kind: super::GameKind) -> Pull {
-    use crate::rules::minigames::*;
-    match kind {
-        super::GameKind::Darts => Pull {
-            sigma: DART_SIGMA_MM,
-            ideal: DART_IDEAL_POWER,
-            drop: DART_DROP_MM,
-            wobble: DART_WOBBLE,
-        },
-        super::GameKind::Archery => Pull {
-            sigma: ARCHERY_SIGMA_CM,
-            ideal: ARCHERY_IDEAL_POWER,
-            drop: ARCHERY_DROP_CM,
-            wobble: ARCHERY_WOBBLE,
-        },
-        super::GameKind::Bowling => Pull {
-            sigma: BOWL_SIGMA_M,
-            ideal: BOWL_IDEAL_POWER,
-            drop: 0.0,
-            wobble: BOWL_WOBBLE,
-        },
-        _ => Pull {
-            sigma: 0.0,
-            ideal: 0.5,
-            drop: 0.0,
-            wobble: 0.0,
-        },
-    }
-}
+pub const FAIR: Pull = Pull {
+    sigma: 0.0,
+    ideal: 0.5,
+    drop: 0.0,
+    wobble: 0.0,
+};
 
 fn finite(v: f64) -> Option<f64> {
     v.is_finite().then_some(v)
 }
 
 pub fn clean(kind: super::GameKind, aim: Aim, target: Option<&str>) -> Option<Aim> {
-    use crate::rules::minigames::*;
     let power = finite(aim.power).filter(|p| (0.0..=1.0).contains(p))?;
     let spin = finite(aim.spin).filter(|s| (-1.0..=1.0).contains(s))?;
-    let (mut x, mut y) = (finite(aim.x)?, finite(aim.y)?);
+    let aim = Aim {
+        x: finite(aim.x)?,
+        y: finite(aim.y)?,
+        power,
+        spin,
+    };
     match kind {
-        super::GameKind::Darts => {
-            if let Some(t) = target.filter(|t| !t.trim().is_empty()) {
-                (x, y) = super::darts::named(t)?;
-            }
-            (x.abs() <= DART_AIM_MM && y.abs() <= DART_AIM_MM).then_some(())?;
-        }
-        super::GameKind::Archery => (x.abs() <= ARCHERY_AIM_CM && y.abs() <= ARCHERY_AIM_CM).then_some(())?,
-        super::GameKind::Bowling => (x.abs() <= BOWL_WIDTH_M / 2.0 && y.abs() <= BOWL_WIDTH_M / 2.0 + BOWL_BALL_M).then_some(())?,
-        super::GameKind::Pool => {
-            x = x.rem_euclid(360.0);
-            (power > 0.0).then_some(())?;
-        }
-        _ => return None,
+        super::GameKind::Darts => super::darts::clean(aim, target),
+        super::GameKind::Archery => super::archery::clean(aim),
+        super::GameKind::Bowling => super::bowling::clean(aim),
+        super::GameKind::Pool => super::pool::clean(aim),
+        _ => None,
     }
-    Some(Aim { x, y, power, spin })
 }
 
 pub struct Pull {

@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useLatched } from "@/lib/use-latched";
 import { Delayed, ListSkeleton, ValueSkeleton } from "@/components/ui/skeleton";
-import { ErrorValue, LoadError, LoadNotice } from "@/components/ui/load-error";
+import { ErrorValue, LoadError, LoadNotice, SectionLoadError } from "@/components/ui/load-error";
 import { NoResults } from "@/components/ui/no-results";
 import { displayName, informativeTitle, memoPreview } from "@/lib/human-text";
 
@@ -422,13 +422,13 @@ function ConfirmClear({ scope, stats, onClose, onDone }: { scope: DataScope | nu
   );
 }
 
-export function CleanupSection({ stats, error, onDone }: { stats: DataStats | null; error: string | null; onDone: (stats: DataStats) => void }) {
+export function CleanupSection({ stats, error, onRetry, onDone }: { stats: DataStats | null; error: string | null; onRetry: () => void; onDone: (stats: DataStats) => void }) {
   const L = t.account.cleanup;
   const [clearing, setClearing] = useState<DataScope | null>(null);
   const anything = stats ? CLEAR_ROWS.some((r) => r.count(stats) > 0) : false;
   return (
     <Section title={L.title} description={L.description}>
-      {error && <ErrorNote>{error}</ErrorNote>}
+      <SectionLoadError error={error} stale={stats !== null} onRetry={onRetry} />
       {CLEAR_ROWS.map(({ scope, icon: Icon, count }) => {
         const n = stats ? count(stats) : null;
         return (

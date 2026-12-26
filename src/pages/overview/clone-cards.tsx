@@ -11,7 +11,7 @@ import { Text } from "@/components/ui/typography";
 
 import { SectionLink } from "./section-link";
 import { useAction } from "@/lib/use-action";
-import { InlineError } from "@/components/ui/inline-error";
+import { SectionLoadError } from "@/components/ui/load-error";
 
 function IconTile({ children }: { children: ReactNode }) {
   return (
@@ -141,7 +141,7 @@ export function BodyCard({ status, clone, onOpen }: { status: BodyStatus | null;
                 : b.hintReady
               : b.hintNoEngine}
         </Text>
-        <InlineError message={load.error} onRetry={refresh} />
+        <SectionLoadError error={load.error} stale onRetry={refresh} className="mt-2 mb-0" />
         </div>
       </div>
     </Section>

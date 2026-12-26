@@ -96,6 +96,7 @@ struct Facts {
 
 struct Parts {
     calendar: crate::protocol::CalendarView,
+    chores: crate::protocol::ChoresView,
     facts: Facts,
     connection: ConnectionView,
     jobs: Vec<store::JobRow>,
@@ -856,6 +857,7 @@ impl App {
         let jobs = store::running_jobs(&self.db(), world_id).unwrap_or_default();
         Parts {
             calendar: self.calendar_of(world_id),
+            chores: self.chores_of(world_id),
             connection: self.connection_view(connection_id),
             chat: self.chat_state(world_id),
             facts,
@@ -868,6 +870,7 @@ impl App {
         let (needs, activity) = life;
         let Parts {
             calendar,
+            chores,
             facts,
             connection,
             jobs,
@@ -899,6 +902,7 @@ impl App {
             needs,
             activity: activity.map(Box::new),
             calendar,
+            chores,
             greenhouse: None,
         }))
     }

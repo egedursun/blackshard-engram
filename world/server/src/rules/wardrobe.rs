@@ -558,15 +558,15 @@ pub const SLIM: [Delta; 9] = [
 ];
 
 pub const LARGE: [Delta; 9] = [
-    delta("neck", 1.1, 1.1),
-    delta("chest", 1.04, 1.08),
-    delta("waist", 1.03, 1.06),
-    delta("hips", 1.04, 1.08),
+    delta("neck", 1.12, 1.12),
+    delta("chest", 1.12, 1.16),
+    delta("waist", 1.2, 1.24),
+    delta("hips", 1.12, 1.14),
     delta("shoulder", 1.1, 1.1),
-    delta("upperArm", 1.1, 1.06),
-    delta("forearm", 1.06, 1.0),
-    delta("thigh", 1.08, 1.04),
-    delta("shin", 1.06, 1.04),
+    delta("upperArm", 1.16, 1.16),
+    delta("forearm", 1.12, 1.12),
+    delta("thigh", 1.16, 1.16),
+    delta("shin", 1.1, 1.1),
 ];
 
 pub const BUILDS: [Build; 3] = [
@@ -681,3 +681,52 @@ pub const TRAINER_SOLE: &str = "#eef1f5";
 pub const LIGHTER_PERMILLE: u32 = 120;
 pub const DEEPER_PERMILLE: u32 = 160;
 pub const STUBBLE_PERMILLE: u32 = 300;
+pub const STAND_BACK_PERMILLE: u32 = 1000;
+pub const BELLY_OUT_PERMILLE: u32 = 500;
+pub const BELLY_WIDTH_PERMILLE: u32 = 880;
+pub const BELLY_HEIGHT_PERMILLE: u32 = 800;
+pub const BELLY_DROP_PERMILLE: u32 = 100;
+pub const BELLY_SINK_PERMILLE: u32 = 150;
+pub const ARM_BULK_PERMILLE: u32 = 900;
+
+pub const HAIR: &str = "hair";
+pub const BEARD: &str = "beard";
+pub const DRESS_ANIM: &str = "wardrobe";
+pub const BODY: &str = "body";
+pub const BUILD: &str = "build";
+pub const SKIN: &str = "skin";
+pub const EYE: &str = "eyes";
+pub const IDENTITY: [&str; 4] = [BODY, BUILD, SKIN, EYE];
+pub const DRESS_ORDER: [&str; 15] = [
+    BODY,
+    BUILD,
+    SKIN,
+    EYE,
+    "one_piece",
+    "top",
+    "outer",
+    "bottom",
+    "socks",
+    "shoes",
+    HAIR,
+    BEARD,
+    "extra",
+    "head",
+    "eyewear",
+];
+pub const BODIES: [Named; 2] = [
+    Named {
+        id: "female",
+        tr: "kadın",
+        en: "female",
+    },
+    Named {
+        id: "male",
+        tr: "erkek",
+        en: "male",
+    },
+];
+pub const DRESS_SWAP_PERMILLE: i64 = 560;
+pub const BROWSE_BEATS: i64 = 2;
+pub const DRESSING: &str = "dressing";
+pub const RESTYLING: &str = "restyling";

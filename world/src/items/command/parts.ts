@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { mat, shared, type V3 } from "../kit";
 import { TONES } from "../../scene/theme";
+import * as Facet from "../facet";
 
 export type Inst = { p: V3; r?: V3; s?: V3 };
 
@@ -45,7 +46,7 @@ export const bentPlane = (w: number, h: number, r: number) => shared(`bentPlane:
 export const bentBox = (w: number, h: number, d: number, r: number) => shared(`bentBox:${w}:${h}:${d}:${r}`, () => bend(new THREE.BoxGeometry(w, h, d, 32, 1, 1), r));
 
 export function arcShell(r: number, h: number, start: number, length: number): THREE.BufferGeometry {
-  return shared(`arc:${r}:${h}:${start.toFixed(3)}:${length.toFixed(3)}`, () => new THREE.CylinderGeometry(r, r, h, 32, 1, true, start, length));
+  return shared(`arc:${r}:${h}:${start.toFixed(3)}:${length.toFixed(3)}`, () => Facet.cylinder(r, r, h, 32, 1, true, start, length));
 }
 
 export function merged(key: string, make: () => THREE.BufferGeometry[]): THREE.BufferGeometry {

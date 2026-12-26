@@ -3,6 +3,7 @@ import { C, FLUSH, G, M, mat, put } from "../../items/kit";
 import { BAR_BOTTLE, BAR_TONES, spiritGeo, wineGeo } from "../../items/bar";
 import { DRINKS, type Drink, type GlassKind } from "../../items/drinks";
 import type { PropBuild } from "./core";
+import { addProps } from "./index";
 
 function g(name: string): THREE.Group {
   const out = new THREE.Group();
@@ -227,3 +228,5 @@ function bottle(name: string, tone: string, B: { r: number; body: number; neck: 
   put(o, G.cyl(B.r + 0.001, B.r + 0.001, B.body * 0.4, 18), mat(C.paper, { rough: 0.7 }), [0, B.body * 0.45, 0]);
   return o;
 }
+
+addProps(PROPS);

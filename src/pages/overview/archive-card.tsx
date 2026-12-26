@@ -8,7 +8,7 @@ import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
 import { itemIcon, kindName, personName } from "@/pages/archive/archive-card";
 import { useAction } from "@/lib/use-action";
-import { InlineError } from "@/components/ui/inline-error";
+import { SectionLoadError } from "@/components/ui/load-error";
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
@@ -68,7 +68,7 @@ export function ArchiveCard({ onOpen, onOpenItem }: { onOpen: () => void; onOpen
         </button>
       }
     >
-      <InlineError message={load.error} onRetry={refresh} className={counts ? "mb-3" : undefined} />
+      <SectionLoadError error={load.error} stale={Boolean(counts)} onRetry={refresh} />
       {counts && (
         <div className="space-y-4">
           <dl className="grid grid-cols-3 gap-2 sm:grid-cols-6">

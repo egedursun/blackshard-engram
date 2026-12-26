@@ -180,7 +180,8 @@ fn with_the_window_closed_the_shell_notifies_and_points_at_the_conversation() {
     assert_eq!(page_for(&page, None), page);
     assert!(open_script(12).contains("'engram-open'") && open_script(12).contains("conversation: 12"));
     use engram_world_desktop::notices::Kind;
-    assert_eq!(Lang::En.notice_title("", Kind::Wrote), "The agent wrote");
+    assert_eq!(Lang::En.notice_title("", Kind::Wrote), "Your engram wrote");
+    assert_eq!(Lang::Tr.notice_title("", Kind::Wrote), "Engram yazdı");
     assert_eq!(Lang::Tr.notice_title(" ", Kind::Trigger), "Engram World");
     assert_eq!(Lang::Tr.notice_title("Deniz", Kind::Robots), "Deniz");
     shell::stop(&handle);

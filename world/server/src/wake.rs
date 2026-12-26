@@ -243,6 +243,7 @@ impl App {
             let talks = talks_of(&db, world).unwrap_or_default();
             let latest = talks.first().map(|(id, at)| {
                 (
+                    *id,
                     *at,
                     memory_text(&parts(&db, *id).unwrap_or_default()),
                     store::messages(&db, *id).unwrap_or_default(),
@@ -268,12 +269,12 @@ impl App {
         };
         let talks = match latest {
             None => String::new(),
-            Some((at, kept, messages, from)) => {
+            Some((talk, at, kept, messages, from)) => {
                 let mut out = fill(w(WakeWords::TalksLatest), &[("when", &local_long(at))]);
                 if !kept.trim().is_empty() {
                     out.push_str(&fill(w(WakeWords::TalksMemory), &[("memory", kept.trim())]));
                 }
-                let (label, _) = self.person_label(world, lang);
+                let (label, _) = self.person_label_in(world, Some(talk), lang);
                 let tail = transcript(&messages, &label, &self.persona_name(world), from, i64::MAX, lang);
                 if !tail.trim().is_empty() {
                     out.push_str(&fill(w(WakeWords::TalksTail), &[("tail", tail.trim())]));

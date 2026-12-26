@@ -213,7 +213,7 @@ export function SpecterPicker({ specters, chosen, onChoose, compact = false }: {
                       <span className="truncate text-[13px] font-medium text-foreground">{specterTitle(s.kind, s.name)}</span>
                       <SpecterMeta specter={s} />
                     </span>
-                    {describeSpecter(s.kind, s.description) && <span className="mt-0.5 line-clamp-2 block text-[11.5px] leading-[1.45] text-foreground/75">{describeSpecter(s.kind, s.description)}</span>}
+                    {describeSpecter(s.kind, s.description) && <span className="mt-0.5 line-clamp-2 text-[11.5px] leading-[1.45] text-foreground/75">{describeSpecter(s.kind, s.description)}</span>}
                     <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{[s.workspace ? T.workspaceOn : T.workspaceOff, s.online ? t.chat.collective.inspect.online : t.chat.collective.inspect.offline].join(" · ")}</span>
                   </span>
                 </Menu.CheckboxItem>

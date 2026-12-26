@@ -1,0 +1,158 @@
+# Mimari
+
+Türkçe · [English](../en/architecture.md)
+
+Engram World üç parçadan oluşur: durumu, zamanı ve kancaları tutan Rust ile yazılmış **evren sunucusu**; evi three.js ile çizen ve sohbet panelini React ile gösteren TypeScript **ekranı**; sunucuyu kendi sürecinde çalıştırıp ekranı bir pencerede açan [Tauri 2](https://tauri.app) **masaüstü uygulaması**. World, [BlackShard](../../../README.md)'ın yanında çalışan ayrı bir uygulamadır. Hiçbir model çalıştırmaz: her cevap, her uyanma ve her özet BlackShard'ın API'sine giden bir istektir.
+
+```mermaid
+flowchart LR
+    subgraph BS["BlackShard (ayrı uygulama)"]
+        API["OpenAI uyumlu API<br/>127.0.0.1:7731 üzerinde /v1"]
+        BSMCP["BlackShard MCP sunucusu<br/>/mcp"]
+        Hooks["Kanca istemcisi<br/>(İş ve araç adımlarını bildir)"]
+    end
+    subgraph Desktop["Engram World masaüstü uygulaması (Tauri 2)"]
+        Shell["Kabuk: pencere, tepsi, menüler,<br/>güncelleyici, bildirimler, anahtar zinciri"]
+        subgraph Server["Evren sunucusu (Rust, axum)"]
+            HTTP["HTTP API ve WebSocket<br/>/api, /ws"]
+            MCP["Evren MCP sunucusu<br/>/mcp (kancalar ve evren araçları)"]
+            Sim["Bedenler, ihtiyaçlar, yaşam,<br/>takvim, oyunlar"]
+            DB[("SQLite<br/>world.db")]
+        end
+    end
+    Screen["Ekran (three.js + React)<br/>pencerede ya da bir tarayıcıda"]
+    Screen -- "HTTP ve WebSocket" --> HTTP
+    Shell --> Server
+    Hooks -- "hook_job_start, hook_tool_start, ..." --> MCP
+    Server -- "sohbet, uyanma, özet" --> API
+    Server -- "profil, fotoğraf" --> BSMCP
+    HTTP --> Sim
+    MCP --> Sim
+    Sim --> DB
+```
+
+## Süreçler
+
+| Süreç | Ne zaman başlar | Görevi |
+|---|---|---|
+| Engram World (Tauri) | Açılışta, ya da oturum açılışında başlatma açıksa girişte | Pencere, tepsi ya da menü çubuğu simgesi, uygulama menüsü, güncelleyici ve bildirimler. Evren sunucusunu aynı süreçte çalıştırır, paketlenmiş ekranı, ses efektlerini ve indirilen müziği oradan sunar. |
+| Evren sunucusu | Masaüstü uygulamasıyla; ya da tek başına `engram-world-server` olarak | HTTP API, WebSocket, BlackShard'ın bildirim yaptığı MCP sunucusu, evin simülasyonu ve SQLite veritabanı. Varsayılan olarak `127.0.0.1:7740`'ı dinler. |
+| Ekran | Uygulamanın penceresinde ya da `http://127.0.0.1:7740`'ı açan herhangi bir tarayıcıda | Evi, karakterleri ve robotları çizer, sesi ve müziği çalar, sohbet panelini, ayarları, kurulumu ve oyun panelini gösterir. |
+| BlackShard | Sen açarsın; World onu hiç başlatmaz | Sohbetlere cevap verir, araçları, robotları ve tetikleyicileri çalıştırır, her iş ve araç adımını World'e bildirir. |
+
+macOS'ta uygulama, sunucu çalıştığı sürece bir etkinlik belirteci tutar; böylece App Nap onu yavaşlatmaz. Çıkış, sistemin kapanması ya da bir sinyal, süreç bitmeden veritabanını diske yazar.
+
+## Bir araç adımı nasıl yürüyüşe dönüşür
+
+1. Panelde yazarsın. Ekran WebSocket üzerinden bir `send` mesajı gönderir.
+2. Sunucu bir sohbet işi başlatır ve senin anahtarınla BlackShard'ın `POST /v1/chat/completions` ucunu çağırır; cevap, `chat_delta` olaylarıyla ekrana akar.
+3. BlackShard, World'ün MCP kancası `hook_job_start`'ı çağırır; World kısa bir notla cevap verir: önce engramın ne yaptığı, ne zamandan beri yaptığı ve sırada ne olduğu, sonra nerede olduğu, çevresinde ne olduğu, ne giydiği, tarih, mevsim ve günün saati, ihtiyaçları ve en sonda evin haritası.
+4. Her araç çalışmadan önce BlackShard `hook_tool_start`'ı çağırır. World aracı bir eşyaya eşler (örneğin hafıza aramasını kütüphanedeki küre dolabına, kabuğu komuta odasındaki hacker istasyonuna), en yakın boş kopyayı seçer ve bedeni oraya yürütür. Kancanın cevabı, `run` ya da `deny`, ancak beden vardığında verilir; böylece araç varışta çalışır.
+5. `hook_approval`, BlackShard senin onayını beklerken eşyanın üstünde bir kilit gösterir. `hook_tool_end` animasyonu durdurur. `hook_job_end` işi bitirir.
+6. Cevap, son animasyon bitince panelde görünür. Her adım etkinlik günlüğüne yazılır.
+
+Hiçbir ekran görünmüyorsa araçlar hiç beklemez: beden doğrudan eşyaya konur. Evren kapalıysa araçlar BlackShard'da her zamanki gibi çalışır ve yalnızca etkinlik günlüğü onları kaydeder.
+
+BlackShard'ın `agent_run` ile başlattığı yardımcılar engramın bedeni yerine bir robot bedeni alır. Robot, robot odasındaki on bölmeden birinden çıkar ya da onu da doluysa alttaki depodan asansörle gelir; raporu yeşil bir kapsülle engrama uçar.
+
+## Evren sunucusu
+
+`world/server`, [axum](https://github.com/tokio-rs/axum), [tokio](https://tokio.rs), [rusqlite](https://github.com/rusqlite/rusqlite) ve [rmcp](https://github.com/modelcontextprotocol/rust-sdk) üzerine kurulu bir Rust paketidir (`engram-world-server`).
+
+```
+world/server/src/
+├── main.rs, cli.rs        Komut satırı: serve, connection-add, connection-list, connection-move
+├── http.rs                Yönlendirici, köken ve oturum kapıları, giriş, ayarlar, etkinlik, sağlık, TLS
+├── app.rs                 Ortak durum: oturumlar, ekranlar, kökenler, giriş sınırı, yedekler
+├── screen.rs              WebSocket döngüsü ve bir ekranın gönderdiği mesajlar
+├── protocol.rs            Kablo türleri; ts-rs ile TypeScript'e aktarılır
+├── rules.rs, rules/       Bütün sınırlar, süreler ve kataloglar tek yerde
+├── setup.rs               Bağlantılar, yönetici belirteci ve kurulum denetimleri
+├── worlds.rs              Giriş: her BlackShard anahtarı ya da kişi için bir evren
+├── db.rs, store.rs        SQLite, geçişler, yedekler, sorgular
+├── vault.rs               Ana anahtar, anahtar zinciri ve AES-256-GCM ile mühürleme
+├── log.rs, metrics.rs     İçerik taşımayan günlük satırları ve bellekteki sayaçlar
+├── blackshard.rs          BlackShard'ın API'si için HTTP istemcisi
+├── hooks.rs               BlackShard'ın bildirim yaptığı MCP sunucusu
+├── profile.rs             Engramın adı, cinsiyeti, dili ve fotoğrafı; BlackShard'ın MCP'sinden okunur
+├── chat.rs, request.rs    Sohbet işleri ve BlackShard'a giden istek
+├── conversations.rs, messages.rs, memory.rs   Sohbetler, ekler ve özetler
+├── mirror.rs, collective.rs, controls.rs      BlackShard sohbetleri, Obsidian Collective, kabuklar, yardımcılar, onaylar ve geri dönme
+├── body.rs, body/, path.rs, layout.rs         Bedenler, yürüme, evin yerleşimi
+├── needs.rs, life.rs, living.rs, drunk.rs     İhtiyaçlar, etkinlikler, oyalanmalar ve evren araçları
+├── calendar.rs, greenhouse.rs                 Tarih, mevsim, günün saati ve bitkiler
+├── wake.rs, continuity.rs                     Kendiliğinden uyanma, sessiz saatler, saat dilimi
+├── robots.rs, crew.rs                         Robot raporları ve arka plan paneli
+├── books.rs, tv.rs, music.rs, games.rs, wardrobe.rs   Kataloglar
+├── minigames.rs, minigames/                   Satranç, dama, tavla, dart, bilardo, bowling ve okçuluk
+└── tests/, testkit/                            Bütünleşik testler ve sahte bir BlackShard
+```
+
+### Yaşam döngüsü
+
+1. **Açılış.** Sunucu veri klasörünü (`engram-world`) ve `world.db`'yi açar, bekleyen geçişleri çalıştırır ve veritabanını `PRAGMA quick_check` ile denetler. Daha yeni bir World'ün yaptığı veritabanı reddedilir ve olduğu gibi bırakılır.
+2. **Dinleme.** `127.0.0.1:7740`'a bağlanır. Tek başına çalışan sunucu `--host` ve `--port` alır; geri döngü dışındaki bir adres, `--tls-cert` ve `--tls-key` verilmedikçe reddedilir.
+3. **Bağlantı.** Her bağlantı için BlackShard'ı 10 saniyede bir denetler. 30 saniye cevap gelmezse o bağlantıdaki evrenler, ekran açık olsa da kapalı sayılır ve panel nedenini söyler.
+4. **Giriş.** Bir ekran BlackShard API anahtarıyla girer. Sunucu anahtarı BlackShard'a sorar (`GET /v1/models`) ve o anahtara ya da anahtarın sahibi olan kişiye bağlı evreni açar.
+5. **Yaşam.** Bir ekran görünür olduğu sürece evren açıktır: ihtiyaçlar azalır, engram vakit geçirir, ara sıra uyanır ve cevap verir. Son ekran kapandıktan 30 saniye sonra evren kapanır: engram kriyo kapsülüne girer ve ihtiyaçları donar. Bilgisayar uyurken olduğu gibi saatte 60 saniyeden uzun bir boşluk kapalı zaman sayılır.
+6. **Bakım.** Saatte bir eski kanca cevaplarını temizler ve son günlük yedek 24 saatten eskiyse `VACUUM INTO` ile yenisini alır.
+
+### Kalıcılık
+
+WAL kipindeki tek bir SQLite veritabanı, `world.db`, her evreni, sohbeti, mesajı, etkinlik kaydını, ihtiyacı, oyunu ve ayarı tutar. Mesaj metinleri zstd ile sıkıştırılarak saklanır. Geçişler numaralıdır ve kaydedilir; sunucu her geçişten önce bir `VACUUM INTO` kopyası alır ve son üçünü tutar. Ekler ve üretilen konuşmalar `files/` altında, engramın fotoğrafı `engram/` altında durur.
+
+## Ekran
+
+`world/src`, [Vite](https://vite.dev) ile derlenen bir TypeScript uygulamasıdır.
+
+```
+world/src/
+├── main.ts, world.ts, boot.ts    Açılış, sahne döngüsü, yükleme
+├── house.ts, layout.ts           layout/ev-yerlesimi.json'dan kurulan ev
+├── scene/                        three.js sahnesi, kamera, gün ışığı, mevsimler, GPU ısınması
+├── items/                        Mobilyalar ve araçların kullanıldığı eşyalar
+├── character/, anim/             İskelet, kıyafetler, yürüyüş, ters kinematik ve animasyon setleri
+├── fx/, garden/, tv/             Aksesuarlar ve efektler, bitkiler, televizyonun kanalları ve programları
+├── live/                         Canlı durum, saat, hareket ve görünürlük
+├── music/, audio/, sfx/          Müzik çalar, arka plan müziği, ses motoru ve ses efektleri
+├── panel/                        React paneli: sohbet, kurulum, ayarlar, Hakkında, oyun paneli
+├── protocol/                     Sunucunun protocol.rs dosyasından üretilen türler
+└── ui/                           Apache 2.0 ile kopyalanan BlackShard tasarım kiti
+```
+
+- **Tek doğruluk kaynağı.** Bütün durum sunucudadır. Ekran sunucunun gönderdiğini çizer ve bir olayı kaçırınca tam bir `snapshot` ister.
+- **Yalnızca gerektiğinde çizim.** Pencere gizliyken ya da hiçbir şey kıpırdamazken sahne çizimi durur.
+- **Her yerde aynı yerleşim.** `world/layout/ev-yerlesimi.json`'ı hem sunucu (yollar, eşyalar, odalar) hem ekran (duvarlar, mobilyalar) okur.
+- **Kablo türleri.** `world/src/protocol/*.ts`, `protocol.rs`'ten üretilir; yenilemek için `world/server`'da `ENGRAM_WORLD_WRITE_PROTOCOL=1 cargo test protocol` çalıştır.
+
+## Masaüstü uygulaması
+
+`world/desktop`, sunucu paketini içine bağlayan bir Tauri 2 uygulamasıdır (`engram-world-desktop`).
+
+```
+world/desktop/src/
+├── shell.rs       Uygulama: pencereler, tepsi, olaylar, kapatma ve çıkış
+├── server.rs      Gömülü sunucuyu başlatmak ve durdurmak, port ve veri klasörü
+├── screen.rs      Paketlenmiş ekranı, ses efektlerini ve müziği sabit bir CSP ile sunmak
+├── bridge.rs      Ekranın çağırabildiği komutlar: anahtarlar, bildirimler, yönetici belirteci, dil
+├── menu.rs        Tepsi ve uygulama menüleri
+├── updater.rs     Güncelleme denetimi ve kurulumu
+├── launch.rs      Oturum açılışında başlatma
+├── notices.rs     Sistem bildirimleri
+├── logs.rs        Dönen günlük dosyası
+├── links.rs       Hangi bağlantıların uygulamada kaldığı, hangilerinin tarayıcıda açıldığı
+├── status.rs      Tepsi ve çıkış için açık evrenler ve süren işler
+└── words.rs       Uygulamanın kendi Türkçe ve İngilizce metinleri
+```
+
+- İkinci bir açılış yeni bir kopya başlatmaz, çalışan pencereyi öne getirir.
+- Pencere ilk açılışta 1320×860'tır ve hiçbir zaman 1040×700'den küçük olmaz.
+- Pencereyi kapatmak sunucuyu tepsi ya da menü çubuğu simgesinin arkasında çalışır bırakır. Kullanılabilir bir tepsi yoksa (StatusNotifierWatcher olmayan Linux'ta) pencereyi kapatmak uygulamadan çıkar.
+- Uygulama, kurulum API'sinin yönetici belirtecini yalnızca kendi penceresine verir.
+
+## İlgili belgeler
+
+- Uç noktalar, WebSocket ve kancalar için [HTTP API ve protokol](http-api.md)
+- Tehdit modeli ve korumalar için [Güvenlik](security.md)
+- Çalıştırma, test ve derleme için [Geliştirme](development.md)
+- Sürümler, değişiklik günlüğü ve güncelleyici için [Güncellemeler ve sürümler](updates.md)

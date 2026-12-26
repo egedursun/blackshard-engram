@@ -3,8 +3,9 @@ use crate::layout::{house, point, Item};
 use crate::needs::{self, COUNT};
 use crate::path::distance;
 use crate::protocol::Point;
+use crate::rules::chores::{CHORE_ITEMS, CHORE_MS, CHORE_STOPS};
 use crate::rules::music::TRACK_KEY;
-use crate::rules::{games, Rules, LEISURE_MS, LEISURE_SPAN_MS, LIFE_MS, NAP_SEATS, NONE_AFFECTED, RULES};
+use crate::rules::{games, Rules, FACIAL_HAIR_KINDS, LEISURE_MS, LEISURE_SPAN_MS, LIFE_MS, NAP_SEATS, NONE_AFFECTED, RULES};
 use crate::text::{left_half, life_words, music_words, named_of, nap_place, phrase_of, LifeWords};
 
 pub const CRYO_IN: &str = "cryo_in";
@@ -36,7 +37,7 @@ pub const EXERCISES: [(&str, &str); 5] = [
     ("treadmill", "treadmill"),
 ];
 
-pub const LEISURE: [(&str, &str); 43] = [
+pub const LEISURE: [(&str, &str); 58] = [
     ("coffee", "coffee_machine"),
     ("snack", "fridge"),
     ("fruit", "kitchen_island"),
@@ -55,7 +56,6 @@ pub const LEISURE: [(&str, &str); 43] = [
     ("aquarium", "aquarium"),
     ("swing", "hanging_chair"),
     ("telescope", "telescope"),
-    ("laundry", "washing_machine"),
     ("chess", "chess_table"),
     ("planet", "planet_model"),
     ("gallery", "gallery"),
@@ -68,11 +68,27 @@ pub const LEISURE: [(&str, &str); 43] = [
     ("console", "console"),
     ("planter", "planter"),
     ("tv", "tv"),
+    ("guitar", "guitar"),
+    ("violin", "violin"),
+    ("piano", "piano"),
+    ("harp", "harp"),
+    ("flute", "flute"),
     ("cigarette", "ashtray_stand"),
     ("cigar", "cigar_chair"),
     ("tea", "samovar"),
     ("turkish_coffee", "sand_stove"),
     ("ice_cream", "ice_cream_counter"),
+    ("face_wash", "washbasin"),
+    ("shave", "washbasin"),
+    ("beard_trim", "washbasin"),
+    ("hair_comb", "washbasin"),
+    ("hair_dry", "washbasin"),
+    ("face_mask", "washbasin"),
+    ("cream", "washbasin"),
+    ("makeup", "vanity"),
+    ("nail_clip", "vanity"),
+    ("nail_polish", "vanity"),
+    ("perfume", "vanity"),
     ("video_game", "game_console"),
     ("pool", "pool_table"),
     ("darts", "dartboard"),
@@ -128,6 +144,7 @@ pub const STOPS: [(&str, &[(&str, bool)]); 9] = [
 pub enum Class {
     Need(usize),
     Leisure,
+    Chore,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -163,7 +180,13 @@ pub fn kinds() -> impl Iterator<Item = Kind> {
         item,
         short: false,
     });
-    life.chain(leisure).chain(asked).chain(staged)
+    let chores = CHORE_ITEMS.iter().map(|(name, item)| Kind {
+        name,
+        class: Class::Chore,
+        item,
+        short: false,
+    });
+    life.chain(leisure).chain(asked).chain(staged).chain(chores)
 }
 
 pub fn kind(name: &str) -> Option<Kind> {
@@ -179,6 +202,10 @@ pub fn affects(name: &str) -> &'static str {
 
 pub fn is_leisure(name: &str) -> bool {
     kind(name).is_some_and(|k| k.class == Class::Leisure)
+}
+
+pub fn is_chore(name: &str) -> bool {
+    kind(name).is_some_and(|k| k.class == Class::Chore)
 }
 
 pub fn variant_key(name: &str) -> &'static str {
@@ -246,6 +273,7 @@ pub fn base_ms(name: &str) -> u64 {
     LIFE_MS
         .iter()
         .chain(LEISURE_MS.iter())
+        .chain(CHORE_MS.iter())
         .find(|(k, _)| *k == name)
         .map(|(_, ms)| *ms)
         .unwrap_or(0)
@@ -396,14 +424,26 @@ impl Recent {
     }
 }
 
+pub fn offered(name: &str, bearded: bool) -> bool {
+    bearded || !FACIAL_HAIR_KINDS.contains(&name)
+}
+
 pub fn is_long(name: &str, rules: &Rules) -> bool {
     base_ms(name) > rules.leisure_long_ms
 }
 
-pub fn pick_pastime(rng: &mut Seeded, recent: &Recent, hour: u32, rules: &Rules, here: Option<Point>, long_ok: bool) -> Option<(&'static str, &'static Item)> {
+pub fn pick_pastime(
+    rng: &mut Seeded,
+    recent: &Recent,
+    hour: u32,
+    bearded: bool,
+    rules: &Rules,
+    here: Option<Point>,
+    long_ok: bool,
+) -> Option<(&'static str, &'static Item)> {
     let mut choices: Vec<((&'static str, &'static Item), u64)> = Vec::new();
     for (name, item) in LEISURE.iter() {
-        if recent.kinds.contains(name) || (!long_ok && is_long(name, rules)) {
+        if recent.kinds.contains(name) || !offered(name, bearded) || (!long_ok && is_long(name, rules)) {
             continue;
         }
         let base = leisure_weight(name, hour);
@@ -432,11 +472,11 @@ pub fn pick_pastime(rng: &mut Seeded, recent: &Recent, hour: u32, rules: &Rules,
     rng.weighted(&choices)
 }
 
-pub fn pick_leisure(last: Option<&str>, roll: usize, long_ok: bool) -> &'static str {
+pub fn pick_leisure(last: Option<&str>, roll: usize, bearded: bool, long_ok: bool) -> &'static str {
     let choices: Vec<&'static str> = LEISURE
         .iter()
         .map(|(k, _)| *k)
-        .filter(|k| Some(*k) != last && (long_ok || !is_long(k, &RULES)))
+        .filter(|k| Some(*k) != last && offered(k, bearded) && (long_ok || !is_long(k, &RULES)))
         .collect();
     choices[roll % choices.len()]
 }
@@ -457,7 +497,7 @@ pub fn copies(item: &str) -> Vec<&'static Item> {
 
 pub fn stops(name: &str, copy: &Item) -> Vec<Point> {
     let key = if name == READ { anim_of(READ, Some(&copy.item)) } else { name.to_string() };
-    let Some((_, list)) = STOPS.iter().find(|(k, _)| *k == key) else {
+    let Some((_, list)) = STOPS.iter().chain(CHORE_STOPS.iter()).find(|(k, _)| *k == key) else {
         return vec![point(copy.stand)];
     };
     list.iter()
@@ -672,6 +712,32 @@ fn named_line(t: &Told) -> Option<(&'static crate::text::Phrase, (&'static str, 
     Some((named_of(&t.kind)?, beverage_words(t.variant.as_deref()?)?))
 }
 
+pub fn noun_of(kind: &str, variant: Option<&str>) -> Option<(String, String)> {
+    if let Some(id) = variant.and_then(|v| choices::named(kind, v)) {
+        if let Some(s) = crate::rules::snacks::snack_of(id) {
+            return Some(crate::text::snacks::said(crate::text::snacks::SnackWords::Noun, s));
+        }
+        if let Some(m) = crate::rules::meals::meal_of(id) {
+            return Some(crate::text::meals::said(crate::text::meals::MealWords::Noun, m));
+        }
+    }
+    let named = variant.and_then(|v| Some((named_of(kind)?, beverage_words(v)?)));
+    let p = match &named {
+        Some((p, _)) => *p,
+        None => phrase_of(kind)?,
+    };
+    let (mut tr, mut en) = (p.noun.0.to_string(), p.noun.1.to_string());
+    if kind == BAR {
+        let (dtr, den) = drink_words(variant);
+        tr = tr.replace("{drink}", &dtr);
+        en = en.replace("{drink}", &den);
+    } else if let Some((_, (dt, de, _))) = &named {
+        tr = tr.replace("{drink}", dt);
+        en = en.replace("{drink}", de);
+    }
+    Some((tr, en))
+}
+
 fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
     let named = named_line(t);
     let p = match &named {
@@ -724,7 +790,11 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
         Some(((ptr, pen), (ntr, nen))) => ((ptr.as_str(), pen.as_str()), (ntr.as_str(), nen.as_str())),
         None => (past, p.noun),
     };
-    let mut tr = fill(tt, past.0, noun.0, minutes, rt, pt);
+    let doing = match track {
+        Some(m) => crate::text::MUSIC_DOING.0.replace("{title}", &m.title),
+        None => doing_tr(&t.kind, t.variant.as_deref()),
+    };
+    let mut tr = turkish(&fill(tt, past.0, noun.0, minutes, rt, pt), noun.0, &doing);
     let mut en = fill(te, past.1, noun.1, minutes, re, pe);
     if t.kind == BAR {
         let (dtr, den) = drink_words(t.variant.as_deref());
@@ -751,8 +821,52 @@ fn meal_line(m: &crate::rules::meals::Meal, words: LifeWords, reason: (&str, &st
     use crate::text::meals::{said, MealWords};
     let (pt, pe) = said(MealWords::Ate, m);
     let (nt, ne) = said(MealWords::Noun, m);
+    let (dt, _) = said(MealWords::Eating, m);
     let (tt, te) = life_words(words);
-    (capital_tr(&fill(tt, &pt, &nt, 0, reason.0, "")), capital(&fill(te, &pe, &ne, 0, reason.1, "")))
+    let tr = turkish(&fill(tt, &pt, &nt, 0, reason.0, ""), &nt, &dt);
+    (capital_tr(&tr), capital(&fill(te, &pe, &ne, 0, reason.1, "")))
+}
+
+fn task(noun: &str) -> String {
+    let verbal = noun.split(' ').count() > 1 && (noun.ends_with("ma") || noun.ends_with("me"));
+    if verbal {
+        format!("{noun} işi")
+    } else {
+        noun.to_string()
+    }
+}
+
+fn was_doing(doing: &str) -> String {
+    if let Some(stem) = doing.strip_suffix("yorum") {
+        format!("{stem}yordum")
+    } else if let Some(stem) = doing.strip_suffix("yim") {
+        format!("{stem}ydim")
+    } else {
+        doing.to_string()
+    }
+}
+
+fn turkish(line: &str, noun: &str, doing: &str) -> String {
+    line.replace("{task}", &task(noun)).replace("{doing}", &was_doing(doing))
+}
+
+pub fn doing_tr(kind: &str, variant: Option<&str>) -> String {
+    if let Some(v) = variant {
+        if let Some(s) = choices::named(kind, v).and_then(crate::rules::snacks::snack_of) {
+            return crate::text::snacks::said(crate::text::snacks::SnackWords::Eating, s).0;
+        }
+        if let Some(m) = choices::named(kind, v).and_then(crate::rules::meals::meal_of) {
+            return crate::text::meals::said(crate::text::meals::MealWords::Eating, m).0;
+        }
+        if let Some((tr, _)) = crate::text::here::doing_named(kind, v) {
+            return tr;
+        }
+    }
+    match crate::text::here::doing(kind) {
+        Some((tr, _)) => tr.to_string(),
+        None if kind == NAP => crate::text::life_words(LifeWords::Napping).0.to_string(),
+        None => String::new(),
+    }
 }
 
 fn snack_line(s: &crate::rules::snacks::Snack, words: LifeWords, reason: (&str, &str)) -> (String, String) {
@@ -763,8 +877,9 @@ fn snack_line(s: &crate::rules::snacks::Snack, words: LifeWords, reason: (&str, 
         _ => {
             let (pt, pe) = said(SnackWords::Ate, s);
             let (nt, ne) = said(SnackWords::Noun, s);
+            let (dt, _) = said(SnackWords::Eating, s);
             let (tt, te) = life_words(words);
-            let tr = fill(tt, &pt, &nt, 0, reason.0, "");
+            let tr = turkish(&fill(tt, &pt, &nt, 0, reason.0, ""), &nt, &dt);
             let en = fill(te, &pe, &ne, 0, reason.1, "");
             (capital_tr(&tr), capital(&en))
         }
@@ -836,6 +951,88 @@ mod tests {
     use crate::rules::RULES;
 
     #[test]
+    fn every_turkish_note_line_names_its_activity_in_natural_turkish_in_every_state() {
+        const REAL: [&str; 2] = ["tamam", "hamam"];
+        let at = 1_798_189_560_000;
+        let calendar = crate::calendar::calendar_at(at, Some("Europe/Istanbul".parse().unwrap()));
+        let look = crate::wardrobe::legacy(crate::protocol::Physique::Female);
+        let mut all = std::collections::BTreeSet::new();
+        for k in kinds() {
+            let mut variants: Vec<Option<&'static str>> = vec![None];
+            variants.extend(choices::ids(k.name).into_iter().map(Some));
+            if k.name == MUSIC {
+                variants.extend(crate::music::genres().filter_map(|g| crate::music::of_genre(g).first().map(|t| Some(t.id.as_str()))));
+            }
+            if k.name == NAP {
+                variants.extend(NAP_SEATS.iter().map(|s| Some(*s)));
+            }
+            for v in &variants {
+                for status in ["done", "cut", "cancelled", "running"] {
+                    let mut t = told(k.name, status, false, false, 5 * 60_000);
+                    t.variant = v.map(str::to_string);
+                    t.reason = Some("cut".into());
+                    let facts = NoteFacts {
+                        since: if status == "running" { Vec::new() } else { vec![t.clone()] },
+                        interrupted: Some(t.clone()),
+                        leftovers: if status == "running" { Vec::new() } else { vec![t] },
+                        ..NoteFacts::default()
+                    };
+                    all.extend(note_lines(&facts, &RULES).tr);
+                }
+                let seen = crate::here::Seen {
+                    at: Point { x: 6.0, y: 22.7 },
+                    doing: crate::here::Doing::Life(k.name),
+                    item: None,
+                    robots: Vec::new(),
+                    drunk: 0,
+                    books: Vec::new(),
+                    fleet: crate::here::Fleet::default(),
+                    chores: Vec::new(),
+                    waiting: crate::here::Waiting {
+                        since: Some(at - 60_000),
+                        queue: vec![(k.name, *v)],
+                    },
+                };
+                all.extend(crate::here::lines(&seen, &look, &calendar, &RULES).tr);
+            }
+        }
+        let mut wrong = Vec::new();
+        for line in &all {
+            println!("{line}");
+            let words = line.split(|c: char| !c.is_alphabetic()).map(str::to_lowercase);
+            for w in words.filter(|w| (w.ends_with("mam") || w.ends_with("mem")) && !REAL.contains(&w.as_str())) {
+                wrong.push(format!("{w}: {line}"));
+            }
+        }
+        let infinitive = |w: &str| (w.ends_with("mak") || w.ends_with("mek")) && !["yemek", "mercimek"].contains(&w);
+        for line in &all {
+            let words: Vec<String> = line
+                .split(|c: char| !c.is_alphabetic())
+                .filter(|w| !w.is_empty())
+                .map(str::to_lowercase)
+                .collect();
+            for pair in words.windows(2) {
+                if infinitive(&pair[0]) && ["iptal", "yarıda", "sürüyordu"].contains(&pair[1].as_str()) {
+                    wrong.push(format!("{} {}: {line}", pair[0], pair[1]));
+                }
+            }
+            for marker in ["Yarım kalan: ", "Sırada: "] {
+                if let Some(rest) = line.split_once(marker).map(|(_, r)| r) {
+                    let named = rest.split(" (").next().unwrap_or_default();
+                    for w in named.split(|c: char| !c.is_alphabetic()).map(str::to_lowercase).filter(|w| infinitive(w)) {
+                        wrong.push(format!("{marker}{w}: {line}"));
+                    }
+                }
+            }
+            if words.iter().any(|w| w == "sürüyordu") || line.starts_with("Bu iş gelince") || line.contains('{') || line.contains('}') {
+                wrong.push(format!("template: {line}"));
+            }
+        }
+        assert!(all.len() > 1000, "{}", all.len());
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    #[test]
     fn music_tells_the_genre_track_and_artist_it_played_in_turkish_and_english() {
         let t = crate::music::of_genre("jazz")[0];
         let mut done = told(MUSIC, "done", false, false, 45_000);
@@ -869,7 +1066,10 @@ mod tests {
             },
             &RULES,
         );
-        assert_eq!(lines.tr, vec![format!("Bu iş gelince salonda çalan {} yarıda kaldı.", t.title)]);
+        assert_eq!(
+            lines.tr,
+            vec![format!("Bu iş geldiğinde salonda “{}” eşliğinde dans ediyordum, yarıda bıraktım.", t.title)]
+        );
         assert_eq!(lines.en, vec![format!("This job cut the {} playing in the salon short.", t.title)]);
         let mut queued = done.clone();
         queued.status = "cancelled".into();
@@ -966,7 +1166,7 @@ mod tests {
             },
             &RULES,
         );
-        assert_eq!(cut.tr, vec!["Bu iş gelince televizyon izlemek yarıda kaldı.".to_string()]);
+        assert_eq!(cut.tr, vec!["Bu iş geldiğinde salonda televizyon izliyordum, yarıda bıraktım.".to_string()]);
         assert_eq!(cut.en, vec!["This job cut watching TV short.".to_string()]);
         let early = note_lines(
             &NoteFacts {
@@ -977,7 +1177,7 @@ mod tests {
             },
             &RULES,
         );
-        assert_eq!(early.tr, vec!["Televizyon izlemek yarıda kaldı.".to_string()]);
+        assert_eq!(early.tr, vec!["Televizyon izleme yarıda kaldı.".to_string()]);
         assert_eq!(affects(TV), NONE_AFFECTED);
         assert!(is_leisure(TV));
         assert_eq!(item_of(TV, Some("okyanus_derinlikleri")), Some("tv"));
@@ -1016,7 +1216,7 @@ mod tests {
             ]
         );
         let cut = note_lines(&since(vec![read("cut", Some(40), None)]), &RULES);
-        assert_eq!(cut.tr, ["Kitap okumak yarıda kaldı.", "Suç ve Ceza'nın ortalarına yaklaştım (yaklaşık %40)."]);
+        assert_eq!(cut.tr, ["Kitap okuma yarıda kaldı.", "Suç ve Ceza'nın ortalarına yaklaştım (yaklaşık %40)."]);
         assert_eq!(
             cut.en,
             ["My reading was cut short.", "I am getting near the middle of Crime and Punishment (about 40%)."]
@@ -1035,14 +1235,14 @@ mod tests {
         assert_eq!(
             job.tr,
             [
-                "Bu iş gelince kitap okumak yarıda kaldı.",
+                "Bu iş geldiğinde kitap okuyordum, yarıda bıraktım.",
                 "Suç ve Ceza'nın ortasını geçtim (yaklaşık %60).",
-                "Yarım kalan: kitap okumak (evren kapandı).",
+                "Yarım kalan: kitap okuma (evren kapandı).",
                 "Suç ve Ceza'yı okumaya başladım.",
             ]
         );
         let cancelled = note_lines(&since(vec![read("cancelled", None, None)]), &RULES);
-        assert_eq!(cancelled.tr, ["Sıradaki kitap okumak iptal oldu."]);
+        assert_eq!(cancelled.tr, ["Sıradaki kitap okuma işi iptal oldu."]);
         let plain = note_lines(&since(vec![told(READ, "done", false, false, 120_000)]), &RULES);
         assert_eq!(plain.tr, ["Kitap okudum."]);
     }
@@ -1169,12 +1369,9 @@ mod tests {
         assert_eq!(told_as("snack", "cut", Some("yogurt"), None).0, "Mutfakta yoğurdu yarıda bıraktım.");
         assert_eq!(
             told_as("fruit", "cut", Some("cherries"), Some(LifeWords::Interrupted)).0,
-            "Bu iş gelince mutfakta kirazı yarıda bıraktım."
+            "Bu iş geldiğinde mutfakta kiraz yiyordum, yarıda bıraktım."
         );
-        assert_eq!(
-            told_as("snack", "cancelled", Some("popcorn"), None).0,
-            "Sıradaki mutfaktaki patlamış mısır iptal oldu."
-        );
+        assert_eq!(told_as("snack", "cancelled", Some("popcorn"), None).0, "Sıradaki patlamış mısır iptal oldu.");
         assert_eq!(
             told_as("snack", "done", None, None),
             ("Buzdolabından bir şey atıştırdım.".to_string(), "I had a snack from the fridge.".to_string())
@@ -1233,7 +1430,10 @@ mod tests {
         cut.variant = Some("whisky".into());
         assert_eq!(
             told_line(&cut, None).unwrap(),
-            ("Bardaki viski yarıda kaldı.".to_string(), "My whisky at the bar was cut short.".to_string())
+            (
+                "Barda viski hazırlama yarıda kaldı.".to_string(),
+                "My whisky at the bar was cut short.".to_string()
+            )
         );
         for d in crate::rules::bar::DRINKS {
             assert!(crate::anims::get(&anim_of("bar", Some(d.id))).is_some(), "{}", d.id);
@@ -1243,7 +1443,7 @@ mod tests {
     #[test]
     fn every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase() {
         let all: Vec<Kind> = kinds().collect();
-        assert_eq!(all.len(), 54);
+        assert_eq!(all.len(), 81);
         for k in &all {
             assert!(base_ms(k.name) > 0, "{}", k.name);
             assert!(phrase_of(k.name).is_some(), "{}", k.name);
@@ -1380,7 +1580,7 @@ mod tests {
             },
             &RULES,
         );
-        assert_eq!(job.tr, ["Bu iş gelince puroyu yarıda bıraktım."]);
+        assert_eq!(job.tr, ["Bu iş geldiğinde terasta puro içiyordum, puroyu yarıda bıraktım."]);
         assert_eq!(job.en, ["This job came in, so I left the cigar half smoked."]);
         let tea = note_lines(
             &NoteFacts {
@@ -1454,9 +1654,9 @@ mod tests {
                 "Az tuvaletim var.",
                 "Uzun süredir hareketsizim.",
                 "Yemek yedim.",
-                "Kitap okumak yarıda kaldı.",
+                "Kitap okuma yarıda kaldı.",
                 "Koridor bankında oturdum.",
-                "Sıradaki su içmek iptal oldu.",
+                "Sıradaki su içme işi iptal oldu.",
                 "Uyudum; bu iş o sırada geldi.",
                 "Yarım kalan: spor (evren kapandı)."
             ]
@@ -1474,7 +1674,7 @@ mod tests {
         let mut last = None;
         let mut seen = std::collections::HashSet::new();
         for roll in 0..2000 {
-            let next = pick_leisure(last, random_below(1000) + roll, true);
+            let next = pick_leisure(last, random_below(1000) + roll, true, true);
             assert_ne!(Some(next), last);
             seen.insert(next);
             last = Some(next);
@@ -1482,9 +1682,37 @@ mod tests {
         assert_eq!(seen.len(), LEISURE.len(), "every pastime comes up");
         for (name, _) in LEISURE {
             for roll in 0..LEISURE.len() {
-                assert_ne!(pick_leisure(Some(name), roll, true), name);
+                assert_ne!(pick_leisure(Some(name), roll, true, true), name);
             }
         }
+    }
+
+    #[test]
+    fn shave_and_beard_trim_are_only_picked_for_a_look_with_facial_hair() {
+        let mut bare = std::collections::HashSet::new();
+        let mut bearded = std::collections::HashSet::new();
+        for seed in 0..60 {
+            let mut rng = Seeded::new(RULES.life_seed, seed);
+            for hour in [7, 9, 19, 21] {
+                for _ in 0..20 {
+                    if let Some((name, _)) = pick_pastime(&mut rng, &Recent::default(), hour, false, &RULES, None, true) {
+                        bare.insert(name);
+                    }
+                    if let Some((name, _)) = pick_pastime(&mut rng, &Recent::default(), hour, true, &RULES, None, true) {
+                        bearded.insert(name);
+                    }
+                }
+            }
+        }
+        for roll in 0..LEISURE.len() * 4 {
+            bare.insert(pick_leisure(None, roll, false, true));
+        }
+        for kind in crate::rules::FACIAL_HAIR_KINDS {
+            assert!(!bare.contains(kind), "{kind} is never picked without facial hair");
+            assert!(bearded.contains(kind), "{kind} is picked with facial hair");
+            assert!(!offered(kind, false) && offered(kind, true));
+        }
+        assert!(offered("face_wash", false) && offered("makeup", false));
     }
 
     #[test]
@@ -1492,6 +1720,70 @@ mod tests {
         assert_eq!(capital_tr("iç bahçede oturdum."), "İç bahçede oturdum.");
         assert_eq!(capital_tr("ılık"), "Ilık");
         assert_eq!(capital_tr("şarap"), "Şarap");
+    }
+
+    #[test]
+    fn personal_care_takes_three_to_ten_minutes_at_the_washbasin_or_the_vanity_and_changes_no_need() {
+        use crate::rules::{CARE_KINDS, CARE_MS_MAX, CARE_MS_MIN};
+        for kind in CARE_KINDS {
+            let k = super::kind(kind).unwrap_or_else(|| panic!("{kind}"));
+            assert_eq!(k.class, Class::Leisure, "{kind}");
+            assert_eq!(affects(kind), "none", "{kind}");
+            assert!(LEISURE.iter().any(|(n, _)| *n == kind), "the engine may pick {kind}");
+            assert!(["washbasin", "vanity"].contains(&k.item), "{kind}");
+            assert!(!copies(k.item).is_empty(), "{kind}");
+            let ms = planned_ms(kind, None, &RULES);
+            assert!((CARE_MS_MIN..=CARE_MS_MAX).contains(&ms), "{kind}: {ms}");
+        }
+        assert_eq!(affects("shower"), "hygiene");
+        assert_eq!(affects("brush"), "oral");
+        for (lang, text) in [(crate::text::Lang::Tr, "her biri"), (crate::text::Lang::En, "each lasts")] {
+            let d = crate::text::say(crate::text::Code::LiveDescription, lang);
+            assert!(d.contains(&format!("{text} {}-{} ", CARE_MS_MIN / 60_000, CARE_MS_MAX / 60_000)), "{d}");
+        }
+    }
+
+    #[test]
+    fn personal_care_facts_are_told_in_the_first_person() {
+        let lines = |t: Told| {
+            note_lines(
+                &NoteFacts {
+                    since: vec![t],
+                    ..NoteFacts::default()
+                },
+                &RULES,
+            )
+        };
+        let done = |kind: &str| lines(told(kind, "done", false, false, 180_000));
+        assert_eq!(done("face_wash").tr, ["Lavaboda yüzümü yıkadım."]);
+        assert_eq!(done("face_wash").en, ["I washed my face at the washbasin."]);
+        assert_eq!(done("shave").tr, ["Lavaboda tıraş oldum."]);
+        assert_eq!(done("beard_trim").en, ["I trimmed my beard at the washbasin."]);
+        assert_eq!(done("hair_comb").tr, ["Aynanın karşısında saçımı taradım."]);
+        assert_eq!(done("hair_dry").en, ["I dried my hair with the hair dryer."]);
+        assert_eq!(done("face_mask").tr, ["Yüzüme maske yaptım."]);
+        assert_eq!(done("cream").en, ["I put cream on my face."]);
+        assert_eq!(done("makeup").tr, ["Makyaj masasında makyaj yaptım."]);
+        assert_eq!(done("nail_clip").en, ["I clipped my nails."]);
+        assert_eq!(done("nail_polish").tr, ["Tırnaklarıma oje sürdüm."]);
+        assert_eq!(done("perfume").en, ["I put on perfume."]);
+        let cut = lines(told("shave", "cut", false, false, 60_000));
+        assert_eq!(
+            (cut.tr.as_slice(), cut.en.as_slice()),
+            (
+                ["Tıraş yarıda kaldı.".to_string()].as_slice(),
+                ["My shave was cut short.".to_string()].as_slice()
+            )
+        );
+        let job = note_lines(
+            &NoteFacts {
+                interrupted: Some(told("nail_polish", "cut", false, false, 60_000)),
+                ..NoteFacts::default()
+            },
+            &RULES,
+        );
+        assert_eq!(job.tr, ["Bu iş geldiğinde tırnaklarıma oje sürüyordum, yarıda bıraktım."]);
+        assert_eq!(job.en, ["This job cut my nail polish short."]);
     }
 
     #[test]
