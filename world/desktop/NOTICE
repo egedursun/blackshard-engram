@@ -17,6 +17,9 @@ React (MIT), Radix UI (MIT), lucide (ISC), react-markdown and remark-gfm
 crates such as Tauri, axum, tokio, rusqlite and rmcp (MIT or Apache-2.0).
 Each keeps its own copyright and license.
 
+The pool and bowling sound effects are CC0 recordings from Freesound, credited
+in sfx-games/NOTICE inside the screen.
+
 THIRD_PARTY_NOTICES.md, shipped next to this notice, lists every Rust crate and
 JavaScript package in the app with its version, its license and the license
 texts.
