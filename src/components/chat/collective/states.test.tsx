@@ -7,6 +7,9 @@ import type { ChatToolBlock, TalkMessage, TalkState } from "@/lib/api";
 import { commandCalls, onCommands } from "@/test/ipc";
 import { BlockButton, DeliveryNote } from "@/pages/chat/talk/talk-parts";
 import { CreditsPanel } from "@/pages/collective/credits-panel";
+import type { OfferView } from "@/lib/api";
+import { OfferCard } from "./offers";
+import { ReplyNotice } from "./reply-notice";
 import { ContactFrame } from "./contact-frame";
 import { RoomFrame } from "./room-frame";
 
@@ -23,6 +26,30 @@ function tracked(over: Partial<TalkMessage> = {}): TalkMessage {
 const conversations = () => [{ thread: { direction: "out", peer: PEER, conversation: CONVERSATION, kind: "a2a", sessionId: SESSION, specters: ["expert"], createdAt: NOW }, person: { peer: PEER, name: "Deniz Kaya", photo: null, saved: true, blocked: false, updatedAt: NOW }, messages: [tracked()] }];
 
 const contact: ChatToolBlock = { type: "tool", id: "k1", name: "engram_contact", input: { to: PEER, specters: ["expert"], message: "Bir iş var." }, status: "done", result: JSON.stringify({ message_id: MESSAGE, conversation: CONVERSATION }) };
+
+type CreditsState = Parameters<typeof CreditsPanel>[0]["state"];
+
+function creditsState(items: unknown[] | null, over: Record<string, unknown> = {}): CreditsState {
+  const balance = { balanceMicro: 5_000_000, reservedMicro: 0, availableMicro: 5_000_000, copies: 2, bytes: 0, indexBytes: 0, purchasedMicro: 5_000_000, withdrawableMicro: 0, blockedMicro: 0, nextReleaseAt: null, nextReleaseMicro: 0 };
+  return {
+    status: { configured: true, started: false, running: false, lastSyncAt: NOW, bytes: 0, note: null, lastError: null, creditKey: "BSC-7K2M-Q9XD-4HTR-WB6N-3PZA-8FJC", passwordWaiting: false, waitingKey: null },
+    checkout: "hosted",
+    internal: false,
+    progress: null,
+    error: null,
+    credits: items === null ? null : { balance, ledger: { items, nextOffset: null, total: items.length, pageSize: 50 } },
+    prices: { storageMonthMicroPerGb: 1_000_000, serverShareMonthMicro: 30_000_000, trafficMicroPerGb: 4_000_000, reservationMicroPerGb: 3_000_000, indexMonthMicroPerGb: 4_000_000, indexReservationMicroPerGb: 12_000_000, indexDiskPpm: 1_400_000 },
+    page: 1,
+    setPage: () => undefined,
+    pageCount: 1,
+    paging: false,
+    ledgerPage: 1,
+    refresh: async () => undefined,
+    ...over,
+  } as unknown as CreditsState;
+}
+
+const payouts = (items: unknown[]) => ({ provider: "simulated", account: "ready", onboardingUrl: null, rateMicroUsd: 70_000, items, total: items.length, nextOffset: null, pageSize: 20 });
 
 const refused = (text: string) => () => {
   throw new Error(text);
@@ -65,7 +92,8 @@ describe("every Collective state says what happened and what to do", () => {
     const user = userEvent.setup();
     render(<ContactFrame block={contact} sessionId={SESSION} />);
     const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain("Collective is unreachable");
+    expect(alert.textContent).toContain(t.collective.loadFailed.conversation);
+    expect(alert.textContent).not.toContain("Collective is unreachable");
     fail = false;
     await user.click(within(alert).getByRole("button", { name: t.common.retry }));
     expect(await screen.findByText(t.chat.talk.contact.with("Deniz Kaya"))).toBeInTheDocument();
@@ -77,7 +105,7 @@ describe("every Collective state says what happened and what to do", () => {
     const user = userEvent.setup();
     render(<ContactFrame block={contact} sessionId={SESSION} />);
     await user.click(await screen.findByRole("button", { name: t.chat.talk.cancel }));
-    expect((await screen.findByRole("alert")).textContent).toContain("Already answered");
+    expect((await screen.findByRole("alert")).textContent).toContain(t.collective.loadFailed.cancel);
     expect(commandCalls("collective_cancel")[0].args).toEqual({ messageId: MESSAGE });
   });
 
@@ -87,14 +115,15 @@ describe("every Collective state says what happened and what to do", () => {
     render(<ContactFrame block={contact} sessionId={SESSION} />);
     await user.click(await screen.findByRole("button", { name: new RegExp(t.chat.talk.contact.with("Deniz Kaya")) }));
     const dialog = await screen.findByRole("dialog");
-    expect((await within(dialog).findByRole("alert")).textContent).toContain("The chat couldn't be read");
+    expect((await within(dialog).findByRole("alert")).textContent).toContain(t.collective.loadFailed.transcript);
+    expect(dialog.textContent).not.toContain("The chat couldn't be read");
   });
 
   test("a room frame whose room can't be loaded says why", async () => {
     onCommands({ collective_rooms_in: refused("Rooms are unreachable") });
     const block: ChatToolBlock = { type: "tool", id: "r1", name: "engram_room_open", input: { room_id: "ro".repeat(16) }, status: "done", result: JSON.stringify({ room_id: "ro".repeat(16) }) };
     render(<RoomFrame block={block} sessionId={SESSION} />);
-    expect((await screen.findByRole("alert")).textContent).toContain("Rooms are unreachable");
+    expect((await screen.findByRole("alert")).textContent).toContain(t.collective.loadFailed.room);
   });
 
   test("a block that fails keeps its dialog open with the reason, and a failed unblock offers a retry", async () => {
@@ -108,13 +137,13 @@ describe("every Collective state says what happened and what to do", () => {
     await user.click(screen.getByRole("button", { name: t.chat.talk.block }));
     const dialog = await screen.findByRole("alertdialog");
     await user.click(within(dialog).getByRole("button", { name: t.chat.talk.block }));
-    expect((await within(dialog).findByRole("alert")).textContent).toContain("Couldn't block");
+    expect((await within(dialog).findByRole("alert")).textContent).toContain(t.collective.loadFailed.block);
     expect(screen.getByRole("alertdialog")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: t.common.cancel }));
     rerender(<BlockButton name="Deniz" blocked onBlock={onBlock} />);
     await user.click(screen.getByRole("button", { name: t.chat.talk.unblock }));
     const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain("Couldn't unblock");
+    expect(alert.textContent).toContain(t.collective.loadFailed.unblock);
     await user.click(within(alert).getByRole("button", { name: t.common.retry }));
     await waitFor(() => expect(asked).toEqual([true, false, false]));
   });
@@ -131,7 +160,7 @@ describe("every Collective state says what happened and what to do", () => {
         { at: NOW - 1000, kind: "storage", amountMicro: -1_000_000, copy: other, offer: null, person: null },
         { at: NOW - 2000, kind: "storage", amountMicro: -1_000_000, copy: stranger, offer: null, person: null },
       ];
-      const state = { status: { configured: true, started: false, running: false, lastSyncAt: NOW, bytes: 0, note: null, lastError: null, creditKey: "BSC-7K2M-Q9XD-4HTR-WB6N-3PZA-8FJC", passwordWaiting: false, waitingKey: null }, checkout: "hosted", internal: false, progress: null, error: null, credits: { balance: { balanceMicro: 5_000_000, reservedMicro: 0, availableMicro: 5_000_000, copies: 2, bytes: 0, indexBytes: 0, purchasedMicro: 5_000_000, withdrawableMicro: 0, blockedMicro: 0, nextReleaseAt: null, nextReleaseMicro: 0 }, ledger: { items, nextOffset: null, total: 2, pageSize: 50 } }, prices: { storageMonthMicroPerGb: 1_000_000, serverShareMonthMicro: 30_000_000, trafficMicroPerGb: 4_000_000, reservationMicroPerGb: 3_000_000, indexMonthMicroPerGb: 4_000_000, indexReservationMicroPerGb: 12_000_000, indexDiskPpm: 1_400_000 }, page: 1, setPage: () => undefined, pageCount: 1, paging: false, ledgerPage: 1, refresh: async () => undefined } as unknown as Parameters<typeof CreditsPanel>[0]["state"];
+      const state = creditsState(items);
       render(<CreditsPanel profileId={mine} state={state} />);
       expect(await screen.findByText(C.copyOf("Elif · iş bilgisayarı"))).toBeInTheDocument();
       expect(screen.getByText(C.otherCopy)).toBeInTheDocument();
@@ -139,4 +168,70 @@ describe("every Collective state says what happened and what to do", () => {
       expect(shown).not.toMatch(/ab|cd|…/);
     });
   }
+
+  for (const lang of ["tr", "en"] as const) {
+    test(`the withdrawals list shows its rows, and a failed load says so in words with a retry instead of a skeleton, in ${lang}`, async () => {
+      setDeviceLanguage(lang);
+      let fail = true;
+      const raw = 'no test handler for command "collective_payouts"';
+      onCommands({
+        list_profiles: [],
+        collective_payouts: () => {
+          if (fail) throw new Error(raw);
+          return payouts([{ id: "p1", creditsMicro: 10_000_000, grossCents: 70, feeCents: 5, netCents: 65, status: "paid", createdAt: NOW - 1000, completedAt: NOW }]);
+        },
+      });
+      const user = userEvent.setup();
+      render(<CreditsPanel profileId={"0".repeat(32)} state={creditsState([])} />);
+      const alert = await screen.findByRole("alert");
+      expect(alert.textContent).toContain(t.collective.loadFailed.payouts);
+      expect(alert.textContent).toContain(t.ui.loadError.hint);
+      const section = alert.parentElement as HTMLElement;
+      expect(section.querySelector('[aria-busy]')).toBeNull();
+      expect([...alert.querySelectorAll("p,h3,span")].filter((n) => !n.closest("details")).map((n) => n.textContent).join(" ")).not.toContain(raw);
+      fail = false;
+      await user.click(within(alert).getByRole("button", { name: t.common.retry }));
+      await waitFor(() => expect(screen.queryByText(t.collective.loadFailed.payouts)).toBeNull());
+      expect(commandCalls("collective_payouts").length).toBeGreaterThan(1);
+    });
+
+    test(`a ledger that can't be loaded says so in words with a retry instead of a skeleton, in ${lang}`, async () => {
+      setDeviceLanguage(lang);
+      onCommands({ list_profiles: [], collective_payouts: payouts([]) });
+      let asked = 0;
+      const user = userEvent.setup();
+      render(<CreditsPanel profileId={"0".repeat(32)} state={creditsState(null, { error: "network: connection refused", refresh: async () => void asked++ })} />);
+      const alert = await screen.findByText(t.collective.loadFailed.ledger);
+      const box = alert.closest('[role="alert"]') as HTMLElement;
+      await user.click(within(box).getByRole("button", { name: t.common.retry }));
+      expect(asked).toBe(1);
+    });
+  }
+
+  test("Go to the delivery message opens the conversation at the reply that delivered the offer", async () => {
+    const OFFER = "f1".repeat(16);
+    const CHAT_MESSAGE = "dm".repeat(16);
+    const delivered = { key: CHAT_MESSAGE, id: CHAT_MESSAGE, sessionId: SESSION, seq: 4, role: "user", content: { text: "Rapor ekte.", attachments: [], origin: { kind: "collective_reply", peer: PEER, name: "Deniz Kaya", conversation: CONVERSATION, message: MESSAGE, pane: "contact", delivers: OFFER } }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: NOW, updatedAt: NOW };
+    onCommands({ collective_agent_conversations: conversations(), collective_offers: [], collective_inspect: { people: [] }, chat_messages: [delivered] });
+    const offer: OfferView = { id: OFFER, conversation: CONVERSATION, direction: "out", peer: PEER, peerName: "Deniz Kaya", specters: ["expert"], priceMicro: 45_000_000, deliveryHours: 12, state: "delivered", createdAt: NOW - 5000, expiresAt: NOW + 5000, acceptedAt: NOW - 4000, deadlineAt: NOW + 4000, closedAt: NOW, acceptedBy: "human", declinedBy: null, spec: "Bir rapor.", sessionId: SESSION, deliveryChat: CHAT_MESSAGE, earnedMicro: null, refundedMicro: null, cause: null, updatedAt: NOW } as OfferView;
+    const user = userEvent.setup();
+    render(
+      <ul>
+        <ReplyNotice id={CHAT_MESSAGE} peer={PEER} name="Deniz Kaya" at={NOW} target={{ kind: "contact", sessionId: SESSION, peer: PEER, conversation: CONVERSATION }} />
+        <li>
+          <OfferCard offer={offer} />
+        </li>
+      </ul>,
+    );
+    await user.click(screen.getByRole("button", { name: t.chat.offers.deliveredLink }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText("Rapor ekte.")).toBeInTheDocument();
+    await waitFor(() => expect(document.activeElement?.id).toBe(`offer-delivery-${OFFER}`));
+  });
+
+  test("credit counts of one read in the singular in English", () => {
+    setDeviceLanguage("en");
+    const C = t.collective;
+    expect([C.tiles.credits.days(1), C.tiles.credits.days(3), C.buy.lasts(1), C.buy.lastsDays(1), C.standing.people("1"), C.standing.people("12")]).toEqual(["About 1 day at current use", "About 3 days at current use", "≈ 1 month at today's size", "≈ 1 day at today's size", "1 person", "12 people"]);
+  });
 });

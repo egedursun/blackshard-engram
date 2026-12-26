@@ -236,9 +236,9 @@ function ContactDialog(props: {
                   )}
                 </div>
               ) : e.side === "reply" ? (
-                <div key={e.key} id={e.message.collective?.delivers ? deliveryAnchor(e.message.collective.delivers) : undefined} data-entry="reply" className="group flex max-w-[85%] gap-2.5 outline-none">
+                <div key={e.key} data-entry="reply" className="group flex max-w-[85%] gap-2.5 outline-none">
                   <EngramAvatar name={name} seed={peer || undefined} photo={photo} className="mt-0.5 size-7 rounded-full text-[11px]" />
-                  <div className="min-w-0 flex-1 space-y-1">
+                  <div id={e.message.collective?.delivers ? deliveryAnchor(e.message.collective.delivers) : undefined} className="min-w-0 flex-1 space-y-1 outline-none">
                     <p className="text-[11px] text-muted-foreground">
                       {name} · <Clock at={e.at} />
                     </p>

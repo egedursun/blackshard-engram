@@ -12,7 +12,7 @@ type Item = { key: string; at: number; target: NoticeTarget };
 
 export function CloneThreadsLine({ peer }: { peer: string }) {
   const T = t.chat.talk.cloneThreads;
-  const { value: threads, error, reload } = useCollectiveLive<CloneThreads | null>(peer, () => api.collectiveCloneThreads(peer), null);
+  const { value: threads, error, reload } = useCollectiveLive<CloneThreads | null>(peer, () => api.collectiveCloneThreads(peer), null, t.collective.loadFailed.threads);
   const [target, setTarget] = useState<NoticeTarget | null>(null);
   const [open, setOpen] = useState(false);
   const items: Item[] = [

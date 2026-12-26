@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { t } from "@/i18n";
 import { api } from "@/lib/api";
+import { reasonOf } from "@/lib/load-reason";
 import { errorText } from "@/lib/use-action";
 
-export type Live<T> = { value: T; error: string | null; reload: () => void };
+export type Live<T> = { value: T; error: string | null; detail: string | null; reload: () => void };
 
-export function useCollectiveLive<T>(key: string | null, load: () => Promise<T>, initial: T): Live<T> {
+export function useCollectiveLive<T>(key: string | null, load: () => Promise<T>, initial: T, failed: string): Live<T> {
   const [value, setValue] = useState<T>(initial);
-  const [error, setError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<{ err: unknown } | null>(null);
   const [tick, setTick] = useState(0);
   const loader = useRef(load);
   loader.current = load;
@@ -18,7 +20,7 @@ export function useCollectiveLive<T>(key: string | null, load: () => Promise<T>,
     if (shownKey.current !== key) {
       shownKey.current = key;
       setValue(first.current);
-      setError(null);
+      setProblem(null);
     }
     let live = true;
     const run = () =>
@@ -26,9 +28,9 @@ export function useCollectiveLive<T>(key: string | null, load: () => Promise<T>,
         (next) => {
           if (!live) return;
           setValue(next);
-          setError(null);
+          setProblem(null);
         },
-        (err) => live && setError(errorText(err)),
+        (err) => live && setProblem({ err }),
       );
     void run();
     const off = api.onCollectiveThreads(() => void run());
@@ -38,7 +40,7 @@ export function useCollectiveLive<T>(key: string | null, load: () => Promise<T>,
     };
   }, [key, tick]);
   const reload = useCallback(() => setTick((n) => n + 1), []);
-  return { value, error, reload };
+  return { value, error: problem ? reasonOf(problem.err, failed) : null, detail: problem ? errorText(problem.err) : null, reload };
 }
 
 export function useCancel(): { cancel: (id: string) => void; error: string | null } {
@@ -47,7 +49,7 @@ export function useCancel(): { cancel: (id: string) => void; error: string | nul
     setError(null);
     api.collectiveCancel(id).then(
       () => undefined,
-      (err) => setError(errorText(err)),
+      (err) => setError(reasonOf(err, t.collective.loadFailed.cancel)),
     );
   }, []);
   return { cancel, error };

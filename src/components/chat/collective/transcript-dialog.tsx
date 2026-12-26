@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Paperclip } from "lucide-react";
 
 import { t } from "@/i18n";
@@ -12,17 +12,23 @@ import { Markdown } from "@/components/chat/markdown";
 import { DeliveryNote, PeerBubble, ReceivedFiles } from "@/pages/chat/talk/talk-parts";
 import { clock } from "@/pages/chat/helpers";
 import { RatingPicker, RatingStrip } from "./rating";
-import { DeliveryChip, OfferSlot, OfferStateNote } from "./offers";
+import { DeliveryChip, OfferSlot, OfferStateNote, deliveryAnchor, scrollToAnchor } from "./offers";
 
 export type TranscriptEntry =
   | { key: string; side: "sent"; at: number; text: string; label: string; fileNames: string[]; tracked: { message: TalkMessage; name?: string }[] }
-  | { key: string; side: "reply"; at: number; text: string; peer: string; name: string; photo: string | null; files: ChatAttachmentRef[]; offer?: string; delivers?: boolean; rate: TalkMessage | null }
+  | { key: string; side: "reply"; at: number; text: string; peer: string; name: string; photo: string | null; files: ChatAttachmentRef[]; offer?: string; delivers?: string | null; rate: TalkMessage | null }
   | { key: string; side: "offer"; name: string; state: string; cause: string | null }
   | { key: string; side: "dropped"; name: string };
 
-export function TranscriptDialog({ open, onClose, avatar, title, description, latest, entries, error = null, onRetry }: { open: boolean; onClose: () => void; avatar: ReactNode; title: string; description: string; latest: TalkMessage | null; entries: TranscriptEntry[] | null; error?: string | null; onRetry?: () => void }) {
+export function TranscriptDialog({ open, onClose, avatar, title, description, latest, entries, error = null, onRetry, focus = null }: { open: boolean; onClose: () => void; avatar: ReactNode; title: string; description: string; latest: TalkMessage | null; entries: TranscriptEntry[] | null; error?: string | null; onRetry?: () => void; focus?: string | null }) {
   const C = t.chat.talk.contact;
   const cancelling = useCancel();
+  const ready = entries !== null;
+  useEffect(() => {
+    if (!open || !ready || !focus) return;
+    const frame = requestAnimationFrame(() => scrollToAnchor(deliveryAnchor(focus)));
+    return () => cancelAnimationFrame(frame);
+  }, [open, ready, focus]);
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-[720px]">
@@ -66,7 +72,7 @@ export function TranscriptDialog({ open, onClose, avatar, title, description, la
                 ) : e.side === "reply" ? (
                   <div key={e.key} className="group flex max-w-[85%] gap-2.5 outline-none">
                     <Avatar seed={e.peer} name={e.name} src={photoSrc(e.photo)} className="mt-0.5 size-7 rounded-full text-[11px]" />
-                    <div className="min-w-0 flex-1 space-y-1">
+                    <div id={e.delivers ? deliveryAnchor(e.delivers) : undefined} className="min-w-0 flex-1 space-y-1 outline-none">
                       <p className="text-[11px] text-muted-foreground">
                         {e.name} · {clock(e.at)}
                       </p>

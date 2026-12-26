@@ -21,7 +21,7 @@ type Result = { room_id?: string; chat_id?: string; to?: string[]; held_credits?
 const NO_VIEWS: RoomView[] = [];
 
 function useRoomViews(sessionId: string): Live<RoomView[]> {
-  return useCollectiveLive(sessionId, () => api.collectiveRoomsIn(sessionId), NO_VIEWS);
+  return useCollectiveLive(sessionId, () => api.collectiveRoomsIn(sessionId), NO_VIEWS, t.collective.loadFailed.room);
 }
 
 function facesOf(view: RoomView | undefined): Map<string, RoomFace> {
@@ -108,18 +108,18 @@ export function RoomFrame({ block, sessionId }: { block: ChatToolBlock; sessionI
   );
 }
 
-export function RoomPane({ open, onClose, sessionId, room }: { open: boolean; onClose: () => void; sessionId: string; room: string }) {
+export function RoomPane({ open, onClose, sessionId, room, focus = null }: { open: boolean; onClose: () => void; sessionId: string; room: string; focus?: string | null }) {
   const { value: views, error, reload } = useRoomViews(sessionId);
   const view = views.find((v) => v.room.id === room);
   if (!view) return error ? <TranscriptDialog open={open} onClose={onClose} avatar={null} title={t.chat.talk.room.frame.title} description="" latest={null} entries={null} error={error} onRetry={reload} /> : null;
   const spent = view.messages.reduce((sum, m) => sum + (m.chargedMicro ?? 0), 0);
-  return <RoomDialog open={open} onClose={onClose} sessionId={sessionId} view={view} spent={spent} />;
+  return <RoomDialog open={open} onClose={onClose} sessionId={sessionId} view={view} spent={spent} focus={focus} />;
 }
 
-function RoomDialog({ open, onClose, sessionId, view, spent }: { open: boolean; onClose: () => void; sessionId: string; view: RoomView; spent: number }) {
+function RoomDialog({ open, onClose, sessionId, view, spent, focus = null }: { open: boolean; onClose: () => void; sessionId: string; view: RoomView; spent: number; focus?: string | null }) {
   const R = t.chat.talk.room.frame;
   const faces = facesOf(view);
-  const { value: messages, error, reload } = useCollectiveLive<ChatMessage[] | null>(open ? sessionId : null, () => api.chatMessages(sessionId), null);
+  const { value: messages, error, reload } = useCollectiveLive<ChatMessage[] | null>(open ? sessionId : null, () => api.chatMessages(sessionId), null, t.collective.loadFailed.transcript);
   const name = (id: string) => displayName(faces.get(id)?.name) || shortId(id);
   const conversations = useMemo(() => new Map(view.people.map((p) => [p.conversation, p.peer])), [view.people]);
   const entries = useMemo((): TranscriptEntry[] | null => {
@@ -130,7 +130,7 @@ function RoomDialog({ open, onClose, sessionId, view, spent }: { open: boolean; 
       const origin = m.content.origin;
       if (m.role === "user" && origin?.kind === "collective_reply" && origin.room === view.room.id) {
         const tracked = view.messages.find((x) => x.id === origin.message) ?? null;
-        out.push({ key: m.id, side: "reply", at: m.createdAt, text: typeof m.content.text === "string" ? m.content.text : "", peer: origin.peer, name: name(origin.peer), photo: faces.get(origin.peer)?.photo ?? null, files: m.content.attachments ?? [], offer: origin.offer?.offer_id, delivers: Boolean(origin.delivers), rate: rateable(tracked) ? tracked : null });
+        out.push({ key: m.id, side: "reply", at: m.createdAt, text: typeof m.content.text === "string" ? m.content.text : "", peer: origin.peer, name: name(origin.peer), photo: faces.get(origin.peer)?.photo ?? null, files: m.content.attachments ?? [], offer: origin.offer?.offer_id, delivers: origin.delivers ?? null, rate: rateable(tracked) ? tracked : null });
         if (tracked) lastOf.set(tracked.id, m.id);
       } else if (m.role === "user" && origin?.kind === "collective_offer" && conversations.has(origin.conversation)) {
         out.push({ key: m.id, side: "offer", name: name(conversations.get(origin.conversation) as string), state: origin.state, cause: origin.cause ?? null });
@@ -163,6 +163,7 @@ function RoomDialog({ open, onClose, sessionId, view, spent }: { open: boolean; 
       entries={entries}
       error={error}
       onRetry={reload}
+      focus={focus}
     />
   );
 }

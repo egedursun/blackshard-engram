@@ -8,6 +8,16 @@ export const collective = {
   credits: (n: string) => `${n} kredi`,
   loadFailed: {
     specters: "Specter'lar yüklenemedi",
+    payouts: "Çekimlerin yüklenemedi",
+    ledger: "Kayıt defterin yüklenemedi",
+    network: "Collective'e ulaşılamadı. İnternet bağlantını denetleyip yeniden dene.",
+    conversation: "Bu konuşma Collective'den yüklenemedi. Birazdan yeniden dene.",
+    room: "Bu oda Collective'den yüklenemedi. Birazdan yeniden dene.",
+    transcript: "Bu konuşmanın mesajları okunamadı. Birazdan yeniden dene.",
+    threads: "Klonunun bu kişiyle konuşmaları yüklenemedi. Birazdan yeniden dene.",
+    cancel: "Mesaj iptal edilemedi. Cevaplanmış olabilir; birazdan yeniden dene.",
+    block: "Bu kişi engellenemedi. Birazdan yeniden dene.",
+    unblock: "Engel kaldırılamadı. Birazdan yeniden dene.",
   },
   tiles: {
     specters: {

@@ -12,6 +12,7 @@ import { Tip } from "@/components/ui/tip";
 import { ConfirmAction } from "@/components/ui/confirm-action";
 import { InlineError } from "@/components/ui/inline-error";
 import { useAction } from "@/lib/use-action";
+import { reasonOf } from "@/lib/load-reason";
 import { useFloatingContainer } from "@/components/ui/floating-layer";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { RecordingPlayer } from "@/components/recording-player";
@@ -111,7 +112,7 @@ export function BlockButton({ name, blocked, onBlock, className }: { name: strin
   const T = t.chat.talk;
   const [asking, setAsking] = useState(false);
   const lifting = useAction();
-  const unblock = () => void lifting.run(() => onBlock(false));
+  const unblock = () => void lifting.run(() => onBlock(false).catch((err) => Promise.reject(new Error(reasonOf(err, t.collective.loadFailed.unblock)))));
   return (
     <>
       <Button type="button" variant="ghost" size="sm" data-block disabled={lifting.busy} onClick={() => (blocked ? unblock() : setAsking(true))} aria-label={blocked ? T.unblock : T.block} className={cn("h-8 shrink-0 gap-1.5 text-[12px] max-md:w-8 max-md:px-0", blocked ? "text-muted-foreground" : "text-destructive/85 hover:text-destructive", className)}>
@@ -119,7 +120,7 @@ export function BlockButton({ name, blocked, onBlock, className }: { name: strin
         <span className="max-md:sr-only">{blocked ? T.unblock : T.block}</span>
       </Button>
       <InlineError message={lifting.error} onRetry={unblock} className="order-last basis-full justify-end" />
-      <ConfirmAction open={asking} copy={{ title: T.blockTitle(name), body: T.blockBody, action: T.block, cancel: t.common.cancel, content: { "data-block-dialog": true }, confirm: { "data-block-confirm": true } }} run={() => onBlock(true)} onClose={() => setAsking(false)} />
+      <ConfirmAction open={asking} copy={{ title: T.blockTitle(name), body: T.blockBody, action: T.block, cancel: t.common.cancel, content: { "data-block-dialog": true }, confirm: { "data-block-confirm": true } }} run={() => onBlock(true).catch((err) => Promise.reject(new Error(reasonOf(err, t.collective.loadFailed.block))))} onClose={() => setAsking(false)} />
     </>
   );
 }
