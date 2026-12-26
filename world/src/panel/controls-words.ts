@@ -43,7 +43,7 @@ const en = (agent: string, named: boolean) => ({
     stop: "Stop",
     brief: "What it was asked to do",
     yourNote: "Your note",
-    agentNote: named ? `${agent}'s note` : "The engram's note",
+    agentNote: named ? `${agent}'s note` : "Your engram's note",
     note: "Note for the helper",
     notePlaceholder: "Add something while it works, such as “only look at 2026”",
     resumePlaceholder: "Pick it up where it left off: write what it should do next",
@@ -122,7 +122,7 @@ const en = (agent: string, named: boolean) => ({
     appsHint: "For any other app it asks before its first use.",
     appsEmpty: "None yet; it asks for every app first.",
     blockedTitle: "Blocked apps",
-    blockedHint: `${named ? agent : "The engram"} can never click or type in these apps. Password managers and banking, investing and crypto apps are blocked by default.`,
+    blockedHint: `${named ? agent : "Your engram"} can never click or type in these apps. Password managers and banking, investing and crypto apps are blocked by default.`,
     blockedEmpty: `No blocked apps; ${agent} can use any app you allow.`,
     searchBlocked: "Search blocked apps",
     readOnly: "You see these here; adding or removing a rule is an approval, so it is done in BlackShard: Chat settings → Tools.",
@@ -266,7 +266,7 @@ export type ControlWords = Words;
 export function controlWords(lang: "tr" | "en", name: string): Words {
   const named = name.trim().length > 0;
   if (lang === "tr") return tr(named ? name : "engram", named);
-  return en(named ? name : "the engram", named);
+  return en(named ? name : "your engram", named);
 }
 
 export function useControlWords(): Words {

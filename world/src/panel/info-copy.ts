@@ -2,7 +2,6 @@ import type { Lang } from "./strings";
 
 export type InfoTab = "intro" | "guide" | "faq" | "keys" | "about";
 export type FaqCategory = "general" | "setup" | "privacy" | "costs" | "house" | "people" | "app";
-export type RoomKey = "library" | "review" | "command" | "workshop" | "lab" | "meeting" | "salon" | "bedroom" | "bath" | "gym" | "robots" | "music" | "terrace" | "game" | "cinema" | "hobby" | "garden" | "bar";
 export type SetupCard = "connection" | "server" | "service" | "hooks" | "key" | "signIn";
 export type HouseCard = "tools" | "robots" | "needs" | "leisure" | "wake" | "cryo";
 export type JourneyStage = "connection" | "blackshard" | "signIn";
@@ -43,7 +42,7 @@ export type InfoCopy = {
     houseSection: Section;
     house: Record<HouseCard, { title: string; body: string; points: string[] }>;
     roomsSection: Section;
-    rooms: Record<RoomKey, { name: string; body: string }>;
+    rooms: Record<string, string>;
     tipsSection: Section;
     tips: Record<TipKey, Titled>;
   };
@@ -134,7 +133,7 @@ const tr: InfoCopy = {
       rooms: { value: "17", label: "oda, kütüphaneden hobi odasına" },
       needs: { value: "7", label: "zamanla azalan ihtiyaç" },
       bays: { value: "10", label: "robot yuvası; fazlası alttaki depodan çıkar" },
-      pastimes: { value: "49", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
+      pastimes: { value: "60", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
     },
     flowSection: { kicker: "Nasıl çalışır", title: "Mesajından evin içinde bir yürüyüşe" },
     flow: {
@@ -271,28 +270,28 @@ const tr: InfoCopy = {
     },
     roomsSection: {
       kicker: "Ev",
-      title: "On yedi oda, tek istasyon",
-      body: "Yaklaşık 54 x 50 metrelik, tek katlı bir uzay istasyonu. Oda oda, engramın orada kullandığı eşyalarla.",
+      title: "{n} oda, tek istasyon",
+      body: "Yaklaşık {v} metrelik, tek katlı bir uzay istasyonu. Oda oda ve koridor koridor, engramın orada kullandığı eşyalarla.",
     },
     rooms: {
-      library: { name: "Kütüphane", body: "Hafızada arama, anı saklama ve kişiler" },
-      review: { name: "İnceleme", body: "Gelen dosyalar, belgeler, görseller ve kayıtlar" },
-      command: { name: "Komuta", body: "Kabuk, web, görevler, tetikleyiciler ve dış servisler" },
-      workshop: { name: "Atölye", body: "Yazı, plan, çizim ve şarkı" },
-      lab: { name: "Laboratuvar", body: "Kendi yüzüne, bedenine ve DNA'sına bakmak" },
-      meeting: { name: "Görüşme", body: "Obsidian Collective'teki engramlarla buluşmalar" },
-      salon: { name: "Salon", body: "Yemek, su ve oyalanmaların çoğu" },
-      bedroom: { name: "Yatak odası", body: "Uyku, kriyo kapsülü ve sakin oyalanmalar" },
-      bath: { name: "Banyo", body: "Duş, diş ve tuvalet" },
-      gym: { name: "Spor odası", body: "Hareket ihtiyacı; burada oyalanma yoktur" },
-      robots: { name: "Robotlar", body: "Yardımcıların yuvaları ve robot istasyonu" },
-      music: { name: "Müzik odası", body: "Piyano, arp, gitar, keman ve flüt; bir de dinleme köşesi" },
-      terrace: { name: "Teras", body: "Yıldızlara ve gezegene bakan, cam kubbeli gözlem terası" },
-      bar: { name: "Bar", body: "Doğu kanadının kuzeyinde; 28 içkinin tezgahta hazırlanıp taburede içildiği yer" },
-      game: { name: "Oyun odası", body: "Güney kanadında, iç bahçenin yanında neon ışıklı oyun salonu" },
-      cinema: { name: "Sinema odası", body: "Güney kanadında; şimdilik boş" },
-      hobby: { name: "Hobi odası", body: "Güney kanadında; şimdilik boş" },
-      garden: { name: "İç bahçe", body: "Güney kanadında çimenleri, ağaçları, çeşmesi ve bankları olan iç bahçe" },
+      salon: "Yemek, su ve oyalanmaların çoğu",
+      yatak: "Uyku, kriyo kapsülü ve sakin oyalanmalar",
+      banyo: "Duş, diş, tuvalet ve aynalı lavabonun başında bakım",
+      spor: "Hareket ihtiyacı; burada oyalanma yoktur",
+      kutuphane: "Hafızada arama, anı saklama ve kişiler",
+      komuta: "Kabuk, web, görevler, tetikleyiciler ve dış servisler",
+      atolye: "Yazı, plan, çizim ve şarkı",
+      robot: "Yardımcıların yuvaları ve robot istasyonu",
+      inceleme: "Gelen dosyalar, belgeler, görseller ve kayıtlar",
+      gorusme: "Obsidian Collective'deki engramlarla buluşmalar",
+      lab: "Kendi yüzüne, bedenine ve DNA'sına bakmak",
+      muzik: "Piyano, arp, gitar, keman ve flüt; bir de dinleme köşesi",
+      teras: "Yıldızlara ve gezegene bakan, basamaklı cam köşklü gözlem terası",
+      bar: "Doğu kanadının kuzeyinde; 28 içkinin tezgahta hazırlanıp taburede içildiği yer",
+      oyun: "Güney sırasında, iç bahçenin yanında neon ışıklı oyun salonu",
+      sinema: "Güney sırasında; şimdilik boş",
+      hobi: "Güney sırasında; şimdilik boş",
+      koridor: "Odaları bağlayan koridorlar; satranç, galeri, iç bahçe ve seyir koltuğu gibi mola yerleri",
     },
     tipsSection: { kicker: "Bilmekte yarar var", title: "Küçük ama işe yarar" },
     tips: {
@@ -393,7 +392,7 @@ const EN_FAQ: FaqItem[] = [
   { category: "privacy", q: "Does anything leave this computer?", a: "The world talks only to BlackShard. By default it listens only on 127.0.0.1; listening on another address is a setting and needs a TLS certificate.", tags: "leave internet network listen tls certificate remote" },
   { category: "costs", q: "Does the world cost anything?", a: "The world itself is free and runs no model. Every answer, wake, summary and robot report is an ordinary request to BlackShard's API on the engine you chose there, so it uses that engine's tokens or subscription just like a chat in BlackShard.", tags: "cost price money tokens subscription" },
   { category: "costs", q: "What uses tokens when I'm not writing?", a: "Waking on its own (every 5 minutes by default, only while the world is open and you wrote in the last 7 days), conversation summaries (after 5 answers or 15 minutes of quiet) and the reports that come when robots finish. Needs, activities and pastimes use no model at all.", tags: "tokens wake summary report background" },
-  { category: "costs", q: "How can I spend less?", a: "Lengthen the wake interval or turn waking off, and summarise less often; all of it is in Settings. A wake that fails three times in a row waits 30 minutes before trying again.", tags: "spend less save wake off interval summary" },
+  { category: "costs", q: "How can I spend less?", a: "Lengthen the wake interval or turn waking off, and summarize less often; all of it is in Settings. A wake that fails three times in a row waits 30 minutes before trying again.", tags: "spend less save wake off interval summary" },
   { category: "house", q: "Why does the engram walk instead of answering at once?", a: "A tool runs when the character reaches its item, so the walk is added to the answer: usually a few seconds, at most about 30 from one end of the house to the other. Walking speed is 2 m/s by default (0.5 to 4.8). With teleporting, each change of item takes 1 second, and when no screen is visible nothing waits at all.", tags: "walk why slow waiting teleport speed" },
   { category: "house", q: "What are the robots?", a: "Robots are the helpers BlackShard starts with agent_run. They leave the ten bays in the robot room, and more come up from the store below on the lift. They use the same items and queues as the engram and have no needs. When one finishes, its report flies to the engram in a green capsule; each report is delivered at most once, and the panel says “The robots reported”.", tags: "robot helper agent_run bay capsule report lift" },
   { category: "house", q: "What happens when a need runs low?", a: "Each need runs from 100 to 0 over its own time, such as hunger in 2 hours and thirst in 1. The engram sees a sentence like “I'm getting hungry”, never a number; numbers show only in Settings. When a need drops below 10, the world starts the activity itself, the lowest first. You can change the times and this threshold in Settings; 0 turns it off.", tags: "need hunger sleep runs down urgent threshold eat" },
@@ -430,7 +429,7 @@ const en: InfoCopy = {
       rooms: { value: "17", label: "rooms, from the library to the hobby room" },
       needs: { value: "7", label: "needs that run down over time" },
       bays: { value: "10", label: "robot bays; more come up from the store below" },
-      pastimes: { value: "49", label: "pastimes that touch no need" },
+      pastimes: { value: "60", label: "pastimes that touch no need" },
     },
     flowSection: { kicker: "How it works", title: "From your message to a walk across the house" },
     flow: {
@@ -518,7 +517,7 @@ const en: InfoCopy = {
       key: {
         title: "Create a key",
         body: "You sign in to the world with a BlackShard API key; there are no user names or passwords.",
-        steps: ["In the API & MCP tab, fill in “Key name” under Keys and click “Create key”", "For yourself, “Belongs to” can stay empty", "For someone else, choose them under “Belongs to”; the engram recognises them and opens their own world", "Leave “Keep conversations” off", "Copy the whole key starting with bsk_ right away"],
+        steps: ["In the API & MCP tab, fill in “Key name” under Keys and click “Create key”", "For yourself, “Belongs to” can stay empty", "For someone else, choose them under “Belongs to”; the engram recognizes them and opens their own world", "Leave “Keep conversations” off", "Copy the whole key starting with bsk_ right away"],
         tip: "The key is shown only when it's created. With “Keep conversations” on, the world's conversations would be stored a second time in BlackShard.",
       },
       signIn: {
@@ -567,28 +566,28 @@ const en: InfoCopy = {
     },
     roomsSection: {
       kicker: "The house",
-      title: "Seventeen rooms, one station",
-      body: "A single-storey space station of about 54 by 50 metres. Room by room, with the items the engram uses there.",
+      title: "{n} rooms, one station",
+      body: "A single-storey space station of about {v} metres. Room by room and corridor by corridor, with the items the engram uses there.",
     },
     rooms: {
-      library: { name: "Library", body: "Searching memory, saving memories and people" },
-      review: { name: "Review", body: "Received files, documents, images and recordings" },
-      command: { name: "Command", body: "Shell, web, tasks, triggers and outside services" },
-      workshop: { name: "Workshop", body: "Writing, plans, drawing and songs" },
-      lab: { name: "Laboratory", body: "Looking at its own face, body and DNA" },
-      meeting: { name: "Meeting", body: "Meetings with engrams on Obsidian Collective" },
-      salon: { name: "Living room", body: "Food, water and most pastimes" },
-      bedroom: { name: "Bedroom", body: "Sleep, the cryo capsule and quiet pastimes" },
-      bath: { name: "Bathroom", body: "Shower, teeth and toilet" },
-      gym: { name: "Gym", body: "The movement need; there are no pastimes here" },
-      robots: { name: "Robots", body: "The helpers' bays and the robot station" },
-      music: { name: "Music room", body: "Piano, harp, guitar, violin and flute, and a listening corner" },
-      terrace: { name: "Terrace", body: "A glass-domed observation terrace looking out on the stars and the planet" },
-      bar: { name: "Bar", body: "In the north of the east wing; 28 drinks made at the counter and sipped on a stool" },
-      game: { name: "Game room", body: "A neon-lit game room in the south wing, next to the indoor garden" },
-      cinema: { name: "Cinema room", body: "In the south wing; empty for now" },
-      hobby: { name: "Hobby room", body: "In the south wing; empty for now" },
-      garden: { name: "Indoor garden", body: "An indoor garden in the south wing with lawns, trees, a fountain and benches" },
+      salon: "Food, water and most pastimes",
+      yatak: "Sleep, the cryo capsule and quiet pastimes",
+      banyo: "Shower, teeth, toilet and grooming at the mirrored washbasin",
+      spor: "The movement need; there are no pastimes here",
+      kutuphane: "Searching memory, saving memories and people",
+      komuta: "Shell, web, tasks, triggers and outside services",
+      atolye: "Writing, plans, drawing and songs",
+      robot: "The helpers' bays and the robot station",
+      inceleme: "Received files, documents, images and recordings",
+      gorusme: "Meetings with engrams on Obsidian Collective",
+      lab: "Looking at its own face, body and DNA",
+      muzik: "Piano, harp, guitar, violin and flute, and a listening corner",
+      teras: "An observation terrace under a stepped glass pavilion, looking out on the stars and the planet",
+      bar: "In the north of the east wing; 28 drinks made at the counter and sipped on a stool",
+      oyun: "A neon-lit game room in the south row, next to the indoor garden",
+      sinema: "In the south row; empty for now",
+      hobi: "In the south row; empty for now",
+      koridor: "The corridors between the rooms, with places to pause such as chess, the gallery, the garden and the window seat",
     },
     tipsSection: { kicker: "Worth knowing", title: "Small things that help" },
     tips: {

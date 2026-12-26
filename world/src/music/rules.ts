@@ -24,6 +24,7 @@ export const AMBIENT = {
 export const PLAYER = {
   item: "music_player",
   activity: "music",
+  trackKey: "track",
   fadeInSeconds: 1.5,
   fadeOutSeconds: 2.5,
   releaseMs: 250,

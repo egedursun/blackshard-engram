@@ -6,6 +6,7 @@ import type { Frame } from "../../frame";
 import { bump, num, ramp, vec } from "../kit";
 import type { FxState, Kit, Live, Spot } from "../types";
 import { effect, hash, hinge, reach, tool } from "./common";
+import * as Facet from "../../../items/facet";
 
 export const BENCH = {
   save: 2.8,
@@ -173,7 +174,7 @@ const lifeForget = tool({
 });
 
 function orb(color: string): THREE.Mesh {
-  const o = new THREE.Mesh(new THREE.SphereGeometry(BENCH.orbR, 22, 16), fxMat(color, 1.6));
+  const o = new THREE.Mesh(Facet.ball(BENCH.orbR), fxMat(color, 1.6));
   o.name = "fx.orb";
   o.castShadow = false;
   return o;
@@ -200,12 +201,12 @@ function benchFx(live: Live) {
   const born = orb(BENCH.tones[0]);
   live.overlay.add(main, born);
   const motes = Array.from({ length: BENCH.motes }, () => {
-    const o = new THREE.Mesh(new THREE.SphereGeometry(BENCH.moteR, 8, 6), fxMat("#d8f6ff", 2.4));
+    const o = new THREE.Mesh(Facet.ball(BENCH.moteR), fxMat("#d8f6ff", 2.4));
     o.name = "fx.mote";
     live.overlay.add(o);
     return o;
   });
-  const splash = new THREE.Mesh(new THREE.RingGeometry(0.04, 0.06, 32), fxMat("#a8ecf5", 2.4, 0.9));
+  const splash = new THREE.Mesh(Facet.ring(0.04, 0.06, 32), fxMat("#a8ecf5", 2.4, 0.9));
   splash.rotation.x = -Math.PI / 2;
   splash.name = "fx.splash";
   live.overlay.add(splash);
