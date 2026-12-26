@@ -96,6 +96,8 @@ pub const CHUTE: &str = "trash_chute";
 pub const BOARD: &str = "ironing_board";
 pub const BASKET: &str = "laundry_basket";
 
+pub const CHORE_FIXTURES: [&str; 6] = [CLOSET, SINK, BIN, CHUTE, BOARD, BASKET];
+
 pub const CHORE_ITEMS: [(&str, &str); 12] = [
     ("dishes", SINK),
     ("wipe_table", SINK),
