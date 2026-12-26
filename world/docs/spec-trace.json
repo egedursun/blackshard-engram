@@ -230,7 +230,7 @@
      "has": ".route(\"/api/messages/{id}/retry\","
     },
     {
-     "at": "src/panel/message-row.tsx:199",
+     "at": "src/panel/message-row.tsx:200",
      "has": "<IconButton label={tr(\"reuse\")}"
     }
    ],
@@ -4258,7 +4258,7 @@
      "has": "let person"
     },
     {
-     "at": "src/panel/message-row.tsx:239",
+     "at": "src/panel/message-row.tsx:240",
      "has": "robotsReported"
     }
    ],
@@ -8746,7 +8746,7 @@
      "has": "pub fn retry"
     },
     {
-     "at": "src/panel/message-row.tsx:68",
+     "at": "src/panel/message-row.tsx:69",
      "has": "function ErrorNote"
     }
    ],
@@ -24403,7 +24403,7 @@
     "server/src/tests/mirror.rs::a_file_is_fetched_only_when_opened_and_only_for_its_own_world"
    ],
    "vitest": [
-    "tests/ui/collective.test.tsx::a mirrored reply shows the person, the file by name only, the offer card and the rating"
+    "tests/ui/collective.test.tsx::a mirrored reply opens from its notice and shows the person, the file by name only, the offer card and the rating there"
    ],
    "status": "OK"
   },
@@ -24494,7 +24494,7 @@
    "text": "Block and the read-only pay limit show only to a world on the owner's key.",
    "impl": [
     {
-     "at": "src/ui/chat/collective/contact-frame.tsx:173",
+     "at": "src/ui/chat/collective/contact-frame.tsx:200",
      "has": "{owner && <BlockButton"
     }
    ],
