@@ -2,7 +2,7 @@ import { KITS } from "../../src/anim/kits";
 import type { MoveDef } from "../../src/anim/kits/types";
 import { spot } from "../../src/anim/spots";
 import { buildLive } from "../../src/fx/live";
-import { BEARD_STYLES, HAIR_STYLES, OUTFITS, armBulk, bellyOf, lookFor, proportionsFor, type BodyType, type Build, type Look } from "../../src/character/outfit";
+import { BEARD_STYLES, HAIR_STYLES, OUTFITS, SERVED, armBulk, bellyOf, lookFor, outfitOf, proportionsFor, type BodyType, type Build, type Look } from "../../src/character/outfit";
 import { bend, fitFor, holdFace, holdSeed, legSeed, type Bend, type Hold } from "../../src/anim/fit";
 import { fk } from "../../src/anim/ik";
 import { FOLD } from "../../src/character/rig";
@@ -37,6 +37,7 @@ export const SOLVE = {
   slideMag: 0.02,
   ramp: 3,
   scale: 10000,
+  sleeve: "long_sleeve",
 };
 
 export const HAIR = /^body\.(hair|beard|stubble)/;
@@ -144,7 +145,7 @@ function posed(base: Pose, p: Params): Pose {
 
 export type Ctx = { body: BodyType; build: Build; look: Look; copies: Copy[]; key: string };
 
-export function evalAt(ctx: Ctx, i: number, p: Params, bones: Set<string> | null, all: boolean, variant?: { look: Look; key: string; was: Seen[][] }): number {
+export function evalAt(ctx: Ctx, i: number, p: Params, bones: Set<string> | null, all: boolean, variant?: { look: Look; key: string; was: Seen[][]; sleeve?: Look }): number {
   let c = 0;
   const copies = all ? ctx.copies : ctx.copies.slice(0, 1);
   copies.forEach((copy, k) => {
@@ -153,6 +154,7 @@ export function evalAt(ctx: Ctx, i: number, p: Params, bones: Set<string> | null
     if (variant) {
       const parts = pose(rigOf(variant.key, variant.look), at, HAIR);
       c += cost(parts, at, variant.was[k][i], bones, HAIR);
+      if (variant.sleeve) c += cost(pose(rigOf(`${variant.key}:sleeve`, variant.sleeve), at, HAIR), at, variant.was[k][i], bones, HAIR);
     } else {
       const parts = pose(rigOf(ctx.key, ctx.look), at);
       c += cost(parts, at, copy.was[i], bones, null);
@@ -429,10 +431,12 @@ function bakeBuild(m: MoveDef, body: BodyType, build: Build, log: (s: string) =>
   return { ch: encode(P), report: { move: m.id, key: `${body}:${build}`, left, worst } };
 }
 
-export function drapeLooks(body: BodyType, build: Build): { key: string; look: Look }[] {
+export function drapeLooks(body: BodyType, build: Build): { key: string; look: Look; sleeve?: Look }[] {
   const base = OUTFITS[body];
-  const out: { key: string; look: Look; mesh: string }[] = [];
-  for (const style of HAIR_STYLES) out.push({ key: `hair:${style}`, look: lookFor(body, { ...base, hair: { ...base.hair, style } }, build), mesh: "body.hair.drape" });
+  const sleeved = outfitOf({ ...SERVED[body], top: { piece: SOLVE.sleeve, colour: SERVED[body].top?.colour ?? "grey", pattern: "plain", tone: null }, outer: null }, body);
+  const out: { key: string; look: Look; mesh: string; sleeve?: Look }[] = [];
+  for (const style of HAIR_STYLES)
+    out.push({ key: `hair:${style}`, look: lookFor(body, { ...base, hair: { ...base.hair, style } }, build), sleeve: lookFor(body, { ...sleeved, hair: { ...sleeved.hair, style } }, build), mesh: "body.hair.drape" });
   for (const style of BEARD_STYLES) out.push({ key: `beard:${style}`, look: lookFor(body, { ...base, beard: { style, color: base.hair.color, stubble: base.skin.shade } }, build), mesh: "body.beard.drape" });
   return out.filter((v) => {
     let has = false;
@@ -443,7 +447,7 @@ export function drapeLooks(body: BodyType, build: Build): { key: string; look: L
   });
 }
 
-type Variant = { look: Look; key: string; was: Seen[][]; name: string };
+type Variant = { look: Look; key: string; was: Seen[][]; name: string; sleeve?: Look };
 
 function wasFor(ctx: Ctx, i: number, p: Params): Seen[] {
   const dLook = lookFor(ctx.body, undefined, ctx.build);
@@ -489,7 +493,7 @@ function limitDrapes(m: MoveDef, ctx: Ctx, P: Params[]): void {
     let fast = false;
     for (let i = 0; i < n; i++) if (Math.abs(now[i] - now[(i + n - 1) % n]) > step) fast = true;
     if (!fast) continue;
-    const variant: Variant = { look: v.look, key: `bake:${ctx.body}:${v.key}:${ctx.build}`, was, name: v.key };
+    const variant: Variant = { look: v.look, key: `bake:${ctx.body}:${v.key}:${ctx.build}`, was, name: v.key, sleeve: v.sleeve };
     const reach = Math.ceil(SOLVE.swing / step) + 1;
     const active = new Array(n).fill(false);
     for (let i = 0; i < n; i++) if (now[i]) for (let d = -reach; d <= reach; d++) active[(((i + d) % n) + n) % n] = true;
@@ -535,7 +539,7 @@ function swingDrapes(m: MoveDef, ctx: Ctx, P: Params[], log: (s: string) => void
   if (!looks.length) return;
   const base = Array.from({ length: n }, (_, i) => wasFor(ctx, i, P[i]));
   const was = ctx.copies.map((_, k) => base.map((b) => b[k]));
-  const variants: Variant[] = looks.map((v) => ({ look: v.look, key: `bake:${ctx.body}:${v.key}:${ctx.build}`, was, name: v.key }));
+  const variants: Variant[] = looks.map((v) => ({ look: v.look, key: `bake:${ctx.body}:${v.key}:${ctx.build}`, was, name: v.key, sleeve: v.sleeve }));
   const fine = grid(SOLVE.swing, SOLVE.swingStep);
   const left = new Set<number>();
   for (const v of variants) {

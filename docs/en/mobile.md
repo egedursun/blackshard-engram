@@ -1,8 +1,34 @@
+<div align="center">
+
+<img src="../../design/logo/icon-1024.png" alt="BlackShard logo" width="128" height="128" />
+
 # BlackShard Mobile
 
-[Türkçe](../tr/mobile.md) · English
+**BlackShard on your phone.**<br />
+*The whole app in your pocket, while your data and all the work stay on your computer.*
+
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-8b6cff.svg)](../../LICENSE)
+[![Platforms](https://img.shields.io/badge/platforms-iPhone%20%7C%20iPad%20%7C%20Android%20%28PWA%29-22d3ee.svg)](#install-it-on-your-phone)
+[![Install](https://img.shields.io/badge/install-from%20the%20website%2C%20no%20store-f472b6.svg)](#what-it-is)
+[![Connection](https://img.shields.io/badge/connection-end--to--end%20encrypted-24c8db.svg)](#security)
+[![Local first](https://img.shields.io/badge/data-stays%20on%20your%20computer-34d399.svg)](#what-it-is)
+[![Languages](https://img.shields.io/badge/languages-English%20%7C%20T%C3%BCrk%C3%A7e-a78bfa.svg)](../../README.md#languages)
+[![Part of BlackShard](https://img.shields.io/badge/part%20of-BlackShard-5b3fd6.svg)](../../README.md)
+
+[BlackShard](../../README.md) · [Install](#install-it-on-your-phone) · [Pairing](#pairing) · [Security](#security) · [Troubleshooting](#troubleshooting) · [Türkçe](../tr/mobile.md)
+
+</div>
 
 BlackShard Mobile is BlackShard on your phone. It is a web app (PWA) that shows the full BlackShard interface and sends every action to the BlackShard app on your computer. Your data, the models and all the work stay on the computer; the phone only displays the result. This page covers installing it, pairing, what works on the phone, notifications, security, versions and licensing, limits and what to do when it doesn't connect.
+
+<p align="center">
+  <img src="../screenshots/mobile/en/overview.jpg" alt="The Overview page on a phone" width="24%" />
+  <img src="../screenshots/mobile/en/chat.jpg" alt="A chat on a phone" width="24%" />
+  <img src="../screenshots/mobile/en/pairing.jpg" alt="The phone app's first screen, ready to scan the pairing code" width="24%" />
+  <img src="../screenshots/mobile/en/notifications.jpg" alt="The notification settings on a phone" width="24%" />
+</p>
+
+> The screenshots show a fictional sample user, Elif Aksoy, on an iPhone-sized screen. They come from the development preview, which lays the interface out the way the phone app does and answers with built-in sample data; no real profile is involved. Every image in them comes from BlackShard itself.
 
 ## What it is
 
@@ -139,3 +165,4 @@ For working on the phone app (the browser preview, the phone layout checks and t
 - [Obsidian Collective](collective.md#mobile-connections)
 - [Architecture](architecture.md)
 - [Updates](updates.md)
+- [Engram World](../../world/README.md), your engram's home: a body and a house for your digital clone ([user guide](../../world/docs/en/user-guide.md))
