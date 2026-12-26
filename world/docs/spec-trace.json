@@ -14,7 +14,7 @@
      "has": "async fn tool_start"
     },
     {
-     "at": "server/src/body.rs:1380",
+     "at": "server/src/body.rs:1384",
      "has": "pub fn body_tool"
     },
     {
@@ -76,11 +76,11 @@
    "text": "The world owns the body, the items and the queue for item copies.",
    "impl": [
     {
-     "at": "server/src/body.rs:1380",
+     "at": "server/src/body.rs:1384",
      "has": "pub fn body_tool"
     },
     {
-     "at": "server/src/app.rs:1395",
+     "at": "server/src/app.rs:1397",
      "has": "pub fn embody"
     }
    ],
@@ -222,11 +222,11 @@
    "text": "No message is edited in place and no answer is rewritten; 'Yeniden düzenle / Edit again' only copies a message's text into the composer as a new message.",
    "impl": [
     {
-     "at": "server/src/http.rs:512",
+     "at": "server/src/http.rs:515",
      "has": "pub fn router"
     },
     {
-     "at": "server/src/http.rs:536",
+     "at": "server/src/http.rs:539",
      "has": ".route(\"/api/messages/{id}/retry\","
     },
     {
@@ -272,11 +272,11 @@
    "text": "A world may have several open screens and all of them get the same state (every event is broadcast to every screen of the world).",
    "impl": [
     {
-     "at": "server/src/app.rs:913",
+     "at": "server/src/app.rs:915",
      "has": "pub fn emit"
     },
     {
-     "at": "server/src/app.rs:974",
+     "at": "server/src/app.rs:976",
      "has": "pub fn attach"
     }
    ],
@@ -294,7 +294,7 @@
    "text": "At most one job holds the agent's body in a world at any time.",
    "impl": [
     {
-     "at": "server/src/app.rs:1395",
+     "at": "server/src/app.rs:1397",
      "has": "pub fn embody"
     }
    ],
@@ -412,7 +412,7 @@
    "text": "The screen talks to the world server over WebSocket/HTTP; the server talks to BlackShard's HTTP API with the person's key.",
    "impl": [
     {
-     "at": "server/src/http.rs:512",
+     "at": "server/src/http.rs:515",
      "has": "pub fn router"
     },
     {
@@ -434,7 +434,7 @@
    "text": "BlackShard reaches the world over MCP for both world tools and hooks.",
    "impl": [
     {
-     "at": "server/src/http.rs:512",
+     "at": "server/src/http.rs:515",
      "has": "pub fn router"
     },
     {
@@ -477,11 +477,11 @@
    "text": "The server owns all state and time: positions and timings are computed on the server and carried with server time.",
    "impl": [
     {
-     "at": "server/src/app.rs:904",
+     "at": "server/src/app.rs:906",
      "has": "fn envelope"
     },
     {
-     "at": "server/src/body.rs:1820",
+     "at": "server/src/body.rs:1826",
      "has": "pub fn actor_position"
     }
    ],
@@ -498,7 +498,7 @@
    "text": "The server keeps one connection per BlackShard profile, with its address and secret header.",
    "impl": [
     {
-     "at": "server/src/app.rs:402",
+     "at": "server/src/app.rs:404",
      "has": "pub fn add_connection"
     },
     {
@@ -519,11 +519,11 @@
    "text": "The same server is added to each profile with its own header; the calling profile is known from the header.",
    "impl": [
     {
-     "at": "server/src/http.rs:115",
+     "at": "server/src/http.rs:118",
      "has": "async fn mcp_gate"
     },
     {
-     "at": "server/src/app.rs:445",
+     "at": "server/src/app.rs:447",
      "has": "pub fn connection_for_token"
     }
    ],
@@ -540,7 +540,7 @@
    "text": "There is no separate user system; signing in is the person's BlackShard API key.",
    "impl": [
     {
-     "at": "server/src/http.rs:136",
+     "at": "server/src/http.rs:139",
      "has": "async fn login"
     },
     {
@@ -601,7 +601,7 @@
    "text": "The world is added once to a profile as an ordinary external MCP server; one /mcp endpoint serves hooks and world tools.",
    "impl": [
     {
-     "at": "server/src/http.rs:512",
+     "at": "server/src/http.rs:515",
      "has": "pub fn router"
     },
     {
@@ -693,7 +693,7 @@
      "has": "pub async fn ask_blackshard"
     },
     {
-     "at": "server/src/protocol.rs:51",
+     "at": "server/src/protocol.rs:54",
      "has": "pub fn world_kind"
     }
    ],
@@ -739,7 +739,7 @@
      "has": "let plan"
     },
     {
-     "at": "server/src/app.rs:720",
+     "at": "server/src/app.rs:722",
      "has": "pub fn pending_kind"
     }
    ],
@@ -948,7 +948,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/app.rs:1395",
+     "at": "server/src/app.rs:1397",
      "has": "pub fn embody"
     }
    ],
@@ -1012,7 +1012,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/rules.rs:263",
+     "at": "server/src/rules.rs:264",
      "has": "priority_chat:"
     }
    ],
@@ -1039,7 +1039,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/rules.rs:264",
+     "at": "server/src/rules.rs:265",
      "has": "priority_robot_report:"
     }
    ],
@@ -1065,7 +1065,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/rules.rs:265",
+     "at": "server/src/rules.rs:266",
      "has": "priority_app_chat:"
     }
    ],
@@ -1092,7 +1092,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/rules.rs:266",
+     "at": "server/src/rules.rs:267",
      "has": "priority_trigger:"
     }
    ],
@@ -1119,7 +1119,7 @@
      "has": "_ => rules.priority_wake,"
     },
     {
-     "at": "server/src/rules.rs:267",
+     "at": "server/src/rules.rs:268",
      "has": "priority_wake:"
     }
    ],
@@ -1141,7 +1141,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/app.rs:1402",
+     "at": "server/src/app.rs:1404",
      "has": "Body::Robot => {"
     }
    ],
@@ -1207,7 +1207,7 @@
      "has": "pub fn takes_body"
     },
     {
-     "at": "server/src/app.rs:1407",
+     "at": "server/src/app.rs:1409",
      "has": "Body::Agent => {"
     }
    ],
@@ -1229,7 +1229,7 @@
      "has": "pub fn takes_body"
     },
     {
-     "at": "server/src/app.rs:1407",
+     "at": "server/src/app.rs:1409",
      "has": "Body::Agent => {"
     }
    ],
@@ -1251,7 +1251,7 @@
      "has": "Some(holder) => priority(rules,"
     },
     {
-     "at": "server/src/app.rs:1411",
+     "at": "server/src/app.rs:1413",
      "has": "if !crate::mapping::takes_body(&self.rul"
     }
    ],
@@ -1268,7 +1268,7 @@
    "text": "The held call of a job that loses the body is answered run at once.",
    "impl": [
     {
-     "at": "server/src/body.rs:1572",
+     "at": "server/src/body.rs:1578",
      "has": "pub fn body_took"
     }
    ],
@@ -1285,11 +1285,11 @@
    "text": "The displaced job's item copy is released.",
    "impl": [
     {
-     "at": "server/src/body.rs:1572",
+     "at": "server/src/body.rs:1578",
      "has": "pub fn body_took"
     },
     {
-     "at": "server/src/body.rs:741",
+     "at": "server/src/body.rs:745",
      "has": "fn release"
     }
    ],
@@ -1306,7 +1306,7 @@
    "text": "The displaced job goes on bodiless.",
    "impl": [
     {
-     "at": "server/src/app.rs:1033",
+     "at": "server/src/app.rs:1035",
      "has": "let Some"
     }
    ],
@@ -1323,7 +1323,7 @@
    "text": "When the bodied job ends, the highest-priority running job takes the body.",
    "impl": [
     {
-     "at": "server/src/app.rs:1454",
+     "at": "server/src/app.rs:1456",
      "has": "pub fn pass_body"
     },
     {
@@ -1495,7 +1495,7 @@
    "text": "Protocol types are generated from Rust (ts-rs), never written twice by hand.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1281",
+     "at": "server/src/protocol.rs:1346",
      "has": "pub fn export"
     }
    ],
@@ -1642,11 +1642,11 @@
    "text": "A call that needs no item goes straight from arrived to running (run at once) to done.",
    "impl": [
     {
-     "at": "server/src/body.rs:936",
+     "at": "server/src/body.rs:940",
      "has": "(Target::InPlace { anim }, _) => {"
     },
     {
-     "at": "server/src/body.rs:1389",
+     "at": "server/src/body.rs:1393",
      "has": "let (target, waits) = match rule {"
     }
    ],
@@ -1663,7 +1663,7 @@
    "text": "An item call goes arrived -> waiting for item -> on the way -> running -> done.",
    "impl": [
     {
-     "at": "server/src/body.rs:920",
+     "at": "server/src/body.rs:924",
      "has": "fn advance"
     },
     {
@@ -1685,11 +1685,11 @@
    "text": "Any state can go to cancelled (job stopped or ended mid-call).",
    "impl": [
     {
-     "at": "server/src/body.rs:1177",
+     "at": "server/src/body.rs:1181",
      "has": "fn drop_job"
     },
     {
-     "at": "server/src/body.rs:1616",
+     "at": "server/src/body.rs:1622",
      "has": "pub fn body_job_ended"
     }
    ],
@@ -1729,11 +1729,11 @@
    "text": "While waiting for an item, the character first finishes its previous tool move (first turn, plus exit when leaving).",
    "impl": [
     {
-     "at": "server/src/body.rs:868",
+     "at": "server/src/body.rs:872",
      "has": "fn ready_at"
     },
     {
-     "at": "server/src/body.rs:938",
+     "at": "server/src/body.rs:942",
      "has": "if hold && now < self.ready_at(aid,"
     }
    ],
@@ -1751,11 +1751,11 @@
    "text": "Before going to a new item the character releases its old copy.",
    "impl": [
     {
-     "at": "server/src/body.rs:855",
+     "at": "server/src/body.rs:859",
      "has": "self.release("
     },
     {
-     "at": "server/src/body.rs:741",
+     "at": "server/src/body.rs:745",
      "has": "fn release"
     }
    ],
@@ -1773,11 +1773,11 @@
    "text": "If no suitable copy is free, the character joins the item's queue.",
    "impl": [
     {
-     "at": "server/src/body.rs:894",
+     "at": "server/src/body.rs:898",
      "has": "None ="
     },
     {
-     "at": "server/src/body.rs:802",
+     "at": "server/src/body.rs:806",
      "has": "fn enqueue"
     }
    ],
@@ -1794,11 +1794,11 @@
    "text": "On the way: the copy is reserved and the arrival time computed.",
    "impl": [
     {
-     "at": "server/src/body.rs:993",
+     "at": "server/src/body.rs:997",
      "has": "match self.choose(aid, kind, now) {"
     },
     {
-     "at": "server/src/body.rs:624",
+     "at": "server/src/body.rs:628",
      "has": "fn walk"
     }
    ],
@@ -1816,11 +1816,11 @@
    "text": "Running: the held hook gets its run answer on arrival so the tool starts in BlackShard.",
    "impl": [
     {
-     "at": "server/src/body.rs:1021",
+     "at": "server/src/body.rs:1025",
      "has": "(Target::Item { anim, .. },"
     },
     {
-     "at": "server/src/body.rs:879",
+     "at": "server/src/body.rs:883",
      "has": "fn finish"
     }
    ],
@@ -1837,7 +1837,7 @@
    "text": "Running: the tool animation starts on the screen.",
    "impl": [
     {
-     "at": "server/src/body.rs:436",
+     "at": "server/src/body.rs:439",
      "has": "fn play"
     },
     {
@@ -1870,15 +1870,15 @@
    "text": "Done: on hook_tool_end the animation stops only after at least one full turn.",
    "impl": [
     {
-     "at": "server/src/body.rs:1433",
+     "at": "server/src/body.rs:1437",
      "has": "pub fn body_tool_end"
     },
     {
-     "at": "server/src/body.rs:1084",
+     "at": "server/src/body.rs:1088",
      "has": "if hold && now < p.first_end {"
     },
     {
-     "at": "server/src/body.rs:603",
+     "at": "server/src/body.rs:607",
      "has": "fn tell_turn_end"
     },
     {
@@ -1930,11 +1930,11 @@
    "text": "The remaining part of the current animation's first turn is added to the next tool's hold.",
    "impl": [
     {
-     "at": "server/src/body.rs:868",
+     "at": "server/src/body.rs:872",
      "has": "fn ready_at"
     },
     {
-     "at": "server/src/body.rs:938",
+     "at": "server/src/body.rs:942",
      "has": "if hold && now < self.ready_at(aid,"
     }
    ],
@@ -1952,15 +1952,15 @@
    "text": "The same tool again on the same item continues the running animation instead of restarting it.",
    "impl": [
     {
-     "at": "server/src/body.rs:946",
+     "at": "server/src/body.rs:950",
      "has": "let grouped"
     },
     {
-     "at": "server/src/body.rs:958",
+     "at": "server/src/body.rs:962",
      "has": "if grouped {"
     },
     {
-     "at": "src/anim/actor.ts:422",
+     "at": "src/anim/actor.ts:428",
      "has": "const same"
     }
    ],
@@ -1979,7 +1979,7 @@
    "text": "The at-least-one-turn rule applies once per group of repeated same tools.",
    "impl": [
     {
-     "at": "server/src/body.rs:948",
+     "at": "server/src/body.rs:952",
      "has": "if grouped && !playing {"
     }
    ],
@@ -1997,7 +1997,7 @@
    "text": "A different tool on the same item does not walk.",
    "impl": [
     {
-     "at": "server/src/body.rs:811",
+     "at": "server/src/body.rs:815",
      "has": "let Some"
     }
    ],
@@ -2014,11 +2014,11 @@
    "text": "A different tool on the same item plays the new tool's animation.",
    "impl": [
     {
-     "at": "server/src/body.rs:909",
+     "at": "server/src/body.rs:913",
      "has": "self.finish("
     },
     {
-     "at": "src/anim/actor.ts:422",
+     "at": "src/anim/actor.ts:428",
      "has": "const same"
     }
    ],
@@ -2037,11 +2037,11 @@
    "text": "Several tools at once from one job are served in arrival order; each gets run when its turn comes.",
    "impl": [
     {
-     "at": "server/src/body.rs:1312",
+     "at": "server/src/body.rs:1316",
      "has": "let Some"
     },
     {
-     "at": "server/src/body.rs:811",
+     "at": "server/src/body.rs:815",
      "has": "let Some"
     }
    ],
@@ -2058,11 +2058,11 @@
    "text": "The next tool never waits for the previous hook_tool_end, only the previous animation's first turn.",
    "impl": [
     {
-     "at": "server/src/body.rs:332",
+     "at": "server/src/body.rs:334",
      "has": "fn busy"
     },
     {
-     "at": "server/src/body.rs:868",
+     "at": "server/src/body.rs:872",
      "has": "fn ready_at"
     }
    ],
@@ -2126,7 +2126,7 @@
      "has": "let Some"
     },
     {
-     "at": "server/src/body.rs:1390",
+     "at": "server/src/body.rs:1394",
      "has": "Rule::Item { kind, anim } =>"
     }
    ],
@@ -2152,7 +2152,7 @@
      "has": "if PHONE_TOOLS.contains(&name) ||"
     },
     {
-     "at": "server/src/body.rs:1392",
+     "at": "server/src/body.rs:1396",
      "has": "Rule::InPlace { anim } =>"
     },
     {
@@ -2179,7 +2179,7 @@
      "has": "if name == RESULT_PAGE {"
     },
     {
-     "at": "server/src/body.rs:1393",
+     "at": "server/src/body.rs:1397",
      "has": "Rule::Continue | Rule::Deny(_) =>"
     }
    ],
@@ -2239,7 +2239,7 @@
    "text": "A codex_ tool is answered at once and its answer holds nothing.",
    "impl": [
     {
-     "at": "server/src/body.rs:1391",
+     "at": "server/src/body.rs:1395",
      "has": "Rule::Codex { kind, anim } =>"
     }
    ],
@@ -2355,7 +2355,7 @@
      "has": "pub fn learn_artifacts"
     },
     {
-     "at": "server/src/body.rs:1438",
+     "at": "server/src/body.rs:1442",
      "has": "if tools::ARTIFACT_TOOLS.contains(&name)"
     }
    ],
@@ -2399,11 +2399,11 @@
      "has": "walk_mode:"
     },
     {
-     "at": "server/src/body.rs:568",
+     "at": "server/src/body.rs:572",
      "has": "self.scaled(crate::rules::stride_ms(length(path), self.settings.speed_mms))"
     },
     {
-     "at": "server/src/rules.rs:907",
+     "at": "server/src/rules.rs:908",
      "has": "pub fn stride_ms(metres: f64, speed_mms: u64) -> i64"
     }
    ],
@@ -2421,11 +2421,11 @@
    "text": "In teleport mode each move takes 1 second.",
    "impl": [
     {
-     "at": "server/src/body.rs:545",
+     "at": "server/src/body.rs:549",
      "has": "self.scaled("
     },
     {
-     "at": "server/src/rules.rs:288",
+     "at": "server/src/rules.rs:289",
      "has": "teleport_ms:"
     }
    ],
@@ -2443,11 +2443,11 @@
    "text": "With screens open but none visible there is no hold; run at once and the character is placed at the item.",
    "impl": [
     {
-     "at": "server/src/body.rs:1348",
+     "at": "server/src/body.rs:1352",
      "has": "pub fn holding"
     },
     {
-     "at": "server/src/body.rs:889",
+     "at": "server/src/body.rs:893",
      "has": "fn place_now"
     }
    ],
@@ -2468,7 +2468,7 @@
      "has": "let Some"
     },
     {
-     "at": "server/src/body.rs:1348",
+     "at": "server/src/body.rs:1352",
      "has": "pub fn holding"
     }
    ],
@@ -2485,7 +2485,7 @@
    "text": "The screen reports its visibility from the browser's visibilitychange event.",
    "impl": [
     {
-     "at": "src/panel/controller.ts:223",
+     "at": "src/panel/controller.ts:225",
      "has": "this.doc.addEventListener("
     },
     {
@@ -2493,7 +2493,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "server/src/app.rs:1069",
+     "at": "server/src/app.rs:1071",
      "has": "pub fn set_visible"
     }
    ],
@@ -2512,11 +2512,11 @@
    "text": "If the screen hides mid-walk, the held call is released at once.",
    "impl": [
     {
-     "at": "server/src/body.rs:1777",
+     "at": "server/src/body.rs:1783",
      "has": "pub fn body_visibility"
     },
     {
-     "at": "server/src/body.rs:1026",
+     "at": "server/src/body.rs:1030",
      "has": "if now < arrive {"
     }
    ],
@@ -2533,11 +2533,11 @@
    "text": "Every cognitive item has 4 copies per world.",
    "impl": [
     {
-     "at": "server/src/rules.rs:289",
+     "at": "server/src/rules.rs:290",
      "has": "copies:"
     },
     {
-     "at": "server/src/body.rs:258",
+     "at": "server/src/body.rs:260",
      "has": "fn new"
     }
    ],
@@ -2595,11 +2595,11 @@
    "text": "A copy is held by one character at a time.",
    "impl": [
     {
-     "at": "server/src/body.rs:731",
+     "at": "server/src/body.rs:735",
      "has": "fn own"
     },
     {
-     "at": "server/src/body.rs:711",
+     "at": "server/src/body.rs:715",
      "has": "fn free_copies"
     }
    ],
@@ -2616,15 +2616,15 @@
    "text": "A copy is released when the character heads to another item, finishes its job, or loses its body.",
    "impl": [
     {
-     "at": "server/src/body.rs:855",
+     "at": "server/src/body.rs:859",
      "has": "self.release("
     },
     {
-     "at": "server/src/body.rs:855",
+     "at": "server/src/body.rs:859",
      "has": "self.release("
     },
     {
-     "at": "server/src/body.rs:1405",
+     "at": "server/src/body.rs:1409",
      "has": "let Some"
     }
    ],
@@ -2643,7 +2643,7 @@
    "text": "The chosen copy is the free one with the shortest path from the character.",
    "impl": [
     {
-     "at": "server/src/body.rs:717",
+     "at": "server/src/body.rs:721",
      "has": "fn choose"
     },
     {
@@ -2664,7 +2664,7 @@
    "text": "If the character already stands at a free copy, it stays there.",
    "impl": [
     {
-     "at": "server/src/body.rs:551",
+     "at": "server/src/body.rs:555",
      "has": "let Some"
     }
    ],
@@ -2682,7 +2682,7 @@
    "text": "When all copies are taken the character joins the item's shared queue.",
    "impl": [
     {
-     "at": "server/src/body.rs:802",
+     "at": "server/src/body.rs:806",
      "has": "fn enqueue"
     }
    ],
@@ -2699,11 +2699,11 @@
    "text": "The queue is first come, first served.",
    "impl": [
     {
-     "at": "server/src/body.rs:803",
+     "at": "server/src/body.rs:807",
      "has": "self.queues.entry("
     },
     {
-     "at": "server/src/body.rs:761",
+     "at": "server/src/body.rs:765",
      "has": "let head"
     }
    ],
@@ -2720,7 +2720,7 @@
    "text": "The agent and robots are equal in the queue.",
    "impl": [
     {
-     "at": "server/src/body.rs:802",
+     "at": "server/src/body.rs:806",
      "has": "fn enqueue"
     }
    ],
@@ -2737,7 +2737,7 @@
    "text": "A freed copy goes to the head of the queue.",
    "impl": [
     {
-     "at": "server/src/body.rs:761",
+     "at": "server/src/body.rs:765",
      "has": "let head"
     }
    ],
@@ -2754,7 +2754,7 @@
    "text": "The old copy is released before queueing for a new item, so there is no deadlock.",
    "impl": [
     {
-     "at": "server/src/body.rs:855",
+     "at": "server/src/body.rs:859",
      "has": "self.release("
     }
    ],
@@ -2771,11 +2771,11 @@
    "text": "A tool waiting for approval keeps its copy.",
    "impl": [
     {
-     "at": "server/src/body.rs:332",
+     "at": "server/src/body.rs:334",
      "has": "fn busy"
     },
     {
-     "at": "server/src/body.rs:1479",
+     "at": "server/src/body.rs:1483",
      "has": "ApprovalState:"
     }
    ],
@@ -2792,19 +2792,19 @@
    "text": "A character thinking between tools gives its copy up and steps aside if someone waits.",
    "impl": [
     {
-     "at": "server/src/body.rs:1153",
+     "at": "server/src/body.rs:1157",
      "has": "fn yield_copy"
     },
     {
-     "at": "server/src/body.rs:822",
+     "at": "server/src/body.rs:826",
      "has": "fn offer"
     },
     {
-     "at": "server/src/body.rs:838",
+     "at": "server/src/body.rs:842",
      "has": "fn reclaim"
     },
     {
-     "at": "server/src/body.rs:852",
+     "at": "server/src/body.rs:856",
      "has": "fn step_aside"
     }
    ],
@@ -2822,7 +2822,7 @@
    "text": "If nobody waits, the thinking character keeps the copy.",
    "impl": [
     {
-     "at": "server/src/body.rs:1157",
+     "at": "server/src/body.rs:1161",
      "has": "if self.queues.get(kind).is_some_and(|q|"
     }
    ],
@@ -2839,7 +2839,7 @@
    "text": "Position and arrival time are computed on the server by shortest path on the 16.2 grid.",
    "impl": [
     {
-     "at": "server/src/body.rs:707",
+     "at": "server/src/body.rs:711",
      "has": "fn route"
     },
     {
@@ -2847,7 +2847,7 @@
      "has": "pub fn route"
     },
     {
-     "at": "server/src/body.rs:294",
+     "at": "server/src/body.rs:296",
      "has": "fn position"
     }
    ],
@@ -2865,11 +2865,11 @@
    "text": "The server sends the screen the path, start time and duration.",
    "impl": [
     {
-     "at": "server/src/body.rs:616",
+     "at": "server/src/body.rs:620",
      "has": "ServerEvent:"
     },
     {
-     "at": "server/src/body.rs:408",
+     "at": "server/src/body.rs:410",
      "has": "walking:"
     }
    ],
@@ -2935,11 +2935,11 @@
    "text": "While holding, the server streams the response and sends a keep-alive line every 15 s so long holds don't drop.",
    "impl": [
     {
-     "at": "server/src/http.rs:515",
+     "at": "server/src/http.rs:518",
      "has": ".with_sse_keep_alive(Some(Duration::from"
     },
     {
-     "at": "server/src/rules.rs:253",
+     "at": "server/src/rules.rs:254",
      "has": "mcp_keep_alive_ms:"
     }
    ],
@@ -2956,15 +2956,15 @@
    "text": "If the target changes mid-walk, the new path starts from the current position.",
    "impl": [
     {
-     "at": "server/src/body.rs:286",
+     "at": "server/src/body.rs:288",
      "has": "fn origin"
     },
     {
-     "at": "server/src/body.rs:857",
+     "at": "server/src/body.rs:861",
      "has": "let from"
     },
     {
-     "at": "server/src/body/robots.rs:329",
+     "at": "server/src/body/robots.rs:331",
      "has": "let from"
     }
    ],
@@ -2981,11 +2981,11 @@
    "text": "On approval waiting the character stays at the item and the next tool waits.",
    "impl": [
     {
-     "at": "server/src/body.rs:1479",
+     "at": "server/src/body.rs:1483",
      "has": "ApprovalState:"
     },
     {
-     "at": "server/src/body.rs:870",
+     "at": "server/src/body.rs:874",
      "has": "if a.approval.is_some() {"
     }
    ],
@@ -3002,7 +3002,7 @@
    "text": "A lock lights above the item while waiting for approval.",
    "impl": [
     {
-     "at": "server/src/body.rs:1487",
+     "at": "server/src/body.rs:1491",
      "has": "st.copies[c].lock = state =="
     },
     {
@@ -3034,7 +3034,7 @@
    "text": "The character turns to the camera and waves.",
    "impl": [
     {
-     "at": "server/src/body.rs:1484",
+     "at": "server/src/body.rs:1488",
      "has": "out.events.push("
     },
     {
@@ -3061,7 +3061,7 @@
      "has": "<div role=\"alert\" aria-labelledby=\"approval-heading\" data-approval"
     },
     {
-     "at": "src/panel/strings.ts:737",
+     "at": "src/panel/strings.ts:739",
      "has": "approvalWaitOne:"
     }
    ],
@@ -3082,11 +3082,11 @@
    "text": "allowed, denied or cancelled turn the lock off.",
    "impl": [
     {
-     "at": "server/src/body.rs:1487",
+     "at": "server/src/body.rs:1491",
      "has": "st.copies[c].lock = state =="
     },
     {
-     "at": "server/src/body.rs:1482",
+     "at": "server/src/body.rs:1486",
      "has": "st.approvals.remove("
     }
    ],
@@ -3114,7 +3114,7 @@
      "has": "<div role=\"alert\" aria-labelledby=\"approval-heading\" data-approval"
     },
     {
-     "at": "server/src/protocol.rs:842",
+     "at": "server/src/protocol.rs:907",
      "has": "pub enum ScreenMessage"
     },
     {
@@ -3176,11 +3176,11 @@
    "text": "Between tools the character stays at the last item and thinks, stepping aside if someone waits.",
    "impl": [
     {
-     "at": "server/src/body.rs:1087",
+     "at": "server/src/body.rs:1091",
      "has": "let next"
     },
     {
-     "at": "server/src/body.rs:1153",
+     "at": "server/src/body.rs:1157",
      "has": "fn yield_copy"
     },
     {
@@ -3204,7 +3204,7 @@
    "text": "While the answer is written the character faces the camera and talks.",
    "impl": [
     {
-     "at": "server/src/body.rs:1636",
+     "at": "server/src/body.rs:1642",
      "has": "pub fn body_talk"
     },
     {
@@ -3232,7 +3232,7 @@
    "text": "The answer text appears only after the last tool move's first turn ends.",
    "impl": [
     {
-     "at": "server/src/body.rs:1798",
+     "at": "server/src/body.rs:1804",
      "has": "pub async fn settle"
     },
     {
@@ -3253,11 +3253,11 @@
    "text": "On a tool error a short surprise plays right after the move and does not delay the next tool.",
    "impl": [
     {
-     "at": "server/src/body.rs:1087",
+     "at": "server/src/body.rs:1091",
      "has": "let next"
     },
     {
-     "at": "server/src/body.rs:1101",
+     "at": "server/src/body.rs:1105",
      "has": "if next == ERROR && hold {"
     },
     {
@@ -3278,11 +3278,11 @@
    "text": "On a denied tool the character shrugs and steps back from the item.",
    "impl": [
     {
-     "at": "server/src/body.rs:1668",
+     "at": "server/src/body.rs:1674",
      "has": "pub fn body_shrug"
     },
     {
-     "at": "server/src/body.rs:1514",
+     "at": "server/src/body.rs:1519",
      "has": "st.play("
     },
     {
@@ -3306,11 +3306,11 @@
    "text": "When the person stops, the move is cut, hands drop and the character stands where it is.",
    "impl": [
     {
-     "at": "server/src/body.rs:1197",
+     "at": "server/src/body.rs:1201",
      "has": "let walking"
     },
     {
-     "at": "server/src/body.rs:1617",
+     "at": "server/src/body.rs:1623",
      "has": "let anim"
     },
     {
@@ -3334,7 +3334,7 @@
    "text": "When the job ends the character releases its copy.",
    "impl": [
     {
-     "at": "server/src/body.rs:855",
+     "at": "server/src/body.rs:859",
      "has": "self.release("
     }
    ],
@@ -3351,7 +3351,7 @@
    "text": "After a job ends a pastime starts 1-3 minutes later.",
    "impl": [
     {
-     "at": "server/src/rules.rs:349",
+     "at": "server/src/rules.rs:350",
      "has": "leisure_gap_min_ms:"
     }
    ],
@@ -3368,7 +3368,7 @@
    "text": "None of these moments holds a tool.",
    "impl": [
     {
-     "at": "server/src/body.rs:868",
+     "at": "server/src/body.rs:872",
      "has": "fn ready_at"
     }
    ],
@@ -3448,11 +3448,11 @@
    "text": "The job-end event sends the robot back to its dock.",
    "impl": [
     {
-     "at": "server/src/body.rs:1609",
+     "at": "server/src/body.rs:1615",
      "has": "if aid != AGENT {"
     },
     {
-     "at": "server/src/body/robots.rs:306",
+     "at": "server/src/body/robots.rs:308",
      "has": "pub(crate) fn robot_home"
     }
    ],
@@ -3469,11 +3469,11 @@
    "text": "Robots use the same items, copies, queue, speed and animations as the agent.",
    "impl": [
     {
-     "at": "server/src/body.rs:1380",
+     "at": "server/src/body.rs:1384",
      "has": "pub fn body_tool"
     },
     {
-     "at": "server/src/body.rs:624",
+     "at": "server/src/body.rs:628",
      "has": "fn walk"
     }
    ],
@@ -3697,7 +3697,7 @@
    "text": "A robot that uses no tool ends its job there and goes home.",
    "impl": [
     {
-     "at": "server/src/body.rs:1609",
+     "at": "server/src/body.rs:1615",
      "has": "if aid != AGENT {"
     }
    ],
@@ -3718,7 +3718,7 @@
      "has": "pub(crate) fn exit_cost"
     },
     {
-     "at": "server/src/body.rs:636",
+     "at": "server/src/body.rs:640",
      "has": "let now"
     }
    ],
@@ -3769,7 +3769,7 @@
    "text": "If the dock is full, its robot goes down to storage, the platform comes up empty and the returning robot settles.",
    "impl": [
     {
-     "at": "server/src/body/robots.rs:338",
+     "at": "server/src/body/robots.rs:340",
      "has": "let swap"
     }
    ],
@@ -3867,7 +3867,7 @@
      "has": "pub fn watch"
     },
     {
-     "at": "server/src/body.rs:1597",
+     "at": "server/src/body.rs:1603",
      "has": "pub fn body_lost"
     }
    ],
@@ -3930,7 +3930,7 @@
      "has": "Some(st) => (st.has(from) &&"
     },
     {
-     "at": "server/src/body/robots.rs:410",
+     "at": "server/src/body/robots.rs:412",
      "has": "pub(crate) fn at_station"
     },
     {
@@ -3984,7 +3984,7 @@
    "text": "Background robots keep running when the job that started them is stopped.",
    "impl": [
     {
-     "at": "server/src/body.rs:1597",
+     "at": "server/src/body.rs:1603",
      "has": "pub fn body_lost"
     }
    ],
@@ -4001,7 +4001,7 @@
    "text": "If the world closes, robots continue bodiless in BlackShard.",
    "impl": [
     {
-     "at": "server/src/body/robots.rs:384",
+     "at": "server/src/body/robots.rs:386",
      "has": "pub(crate) fn robots_close"
     },
     {
@@ -4854,7 +4854,7 @@
      "has": "pub fn band"
     },
     {
-     "at": "server/src/rules.rs:337",
+     "at": "server/src/rules.rs:338",
      "has": "label_high:"
     }
    ],
@@ -5394,7 +5394,7 @@
    "text": "Long activities: a bodiless job leaves them alone.",
    "impl": [
     {
-     "at": "server/src/body.rs:1572",
+     "at": "server/src/body.rs:1578",
      "has": "pub fn body_took"
     }
    ],
@@ -5411,7 +5411,7 @@
    "text": "Short activities: a bodiless job leaves them alone.",
    "impl": [
     {
-     "at": "server/src/body.rs:1572",
+     "at": "server/src/body.rs:1578",
      "has": "pub fn body_took"
     }
    ],
@@ -7222,11 +7222,11 @@
    "text": "eat stops: food synthesizer, then dining table.",
    "impl": [
     {
-     "at": "server/src/life.rs:87",
+     "at": "server/src/life.rs:105",
      "has": "(\"eat\", &[(\"synthesizer_food\", false),"
     },
     {
-     "at": "src/anim/ekb.ts:183",
+     "at": "src/anim/ekb.ts:186",
      "has": "eat: [\"synthesizer_food\","
     },
     {
@@ -7250,11 +7250,11 @@
    "text": "read stops: bookshelf, armchair, bookshelf.",
    "impl": [
     {
-     "at": "server/src/life.rs:88",
+     "at": "server/src/life.rs:106",
      "has": "(\"read\", &[(\"bookshelf\", false),"
     },
     {
-     "at": "src/anim/ekb.ts:184",
+     "at": "src/anim/ekb.ts:187",
      "has": "read: [\"bookshelf\", \"armchair\","
     },
     {
@@ -7278,11 +7278,11 @@
    "text": "wine stops: wine rack, then wine seat (alt stand).",
    "impl": [
     {
-     "at": "server/src/life.rs:90",
+     "at": "server/src/life.rs:108",
      "has": "(\"wine\", &[(\"wine_corner\", false),"
     },
     {
-     "at": "src/anim/ekb.ts:186",
+     "at": "src/anim/ekb.ts:189",
      "has": "wine: [\"wine_corner\","
     },
     {
@@ -7306,15 +7306,15 @@
    "text": "chess stops: one side, the other side (alt), switching sides on every move.",
    "impl": [
     {
-     "at": "server/src/life.rs:102",
+     "at": "server/src/life.rs:120",
      "has": "(\"chess\", &[(\"chess_table\", false),"
     },
     {
-     "at": "src/anim/ekb.ts:187",
+     "at": "src/anim/ekb.ts:190",
      "has": "chess:"
     },
     {
-     "at": "src/anim/kits/corridor/chess.ts:273",
+     "at": "src/anim/kits/corridor/chess.ts:284",
      "has": "stops:"
     }
    ],
@@ -7350,11 +7350,11 @@
    "text": "A world is open while at least one screen is connected.",
    "impl": [
     {
-     "at": "server/src/app.rs:806",
+     "at": "server/src/app.rs:808",
      "has": "fn world_view"
     },
     {
-     "at": "server/src/app.rs:847",
+     "at": "server/src/app.rs:849",
      "has": "pub fn is_open"
     }
    ],
@@ -7371,11 +7371,11 @@
    "text": "The world closes 30 s after the last screen disconnects.",
    "impl": [
     {
-     "at": "server/src/app.rs:817",
+     "at": "server/src/app.rs:819",
      "has": "let grace"
     },
     {
-     "at": "server/src/rules.rs:248",
+     "at": "server/src/rules.rs:249",
      "has": "screen_grace_ms:"
     }
    ],
@@ -7393,7 +7393,7 @@
    "text": "No holds happen during that grace period.",
    "impl": [
     {
-     "at": "server/src/body.rs:1348",
+     "at": "server/src/body.rs:1352",
      "has": "pub fn holding"
     }
    ],
@@ -7420,7 +7420,7 @@
      "has": "pub async fn models"
     },
     {
-     "at": "server/src/rules.rs:243",
+     "at": "server/src/rules.rs:244",
      "has": "liveness_every_ms:"
     }
    ],
@@ -7460,15 +7460,15 @@
    "text": "After 30 s without an answer that connection's worlds count as closed even with a screen open.",
    "impl": [
     {
-     "at": "server/src/app.rs:1378",
+     "at": "server/src/app.rs:1380",
      "has": "pub fn check_alive"
     },
     {
-     "at": "server/src/app.rs:818",
+     "at": "server/src/app.rs:820",
      "has": "let screened"
     },
     {
-     "at": "server/src/rules.rs:244",
+     "at": "server/src/rules.rs:245",
      "has": "liveness_dead_ms:"
     }
    ],
@@ -7487,7 +7487,7 @@
    "text": "The panel shows why the world is closed.",
    "impl": [
     {
-     "at": "server/src/app.rs:818",
+     "at": "server/src/app.rs:820",
      "has": "let screened"
     },
     {
@@ -7653,11 +7653,11 @@
    "text": "In a newly created world the agent starts in the capsule.",
    "impl": [
     {
-     "at": "server/src/body.rs:356",
+     "at": "server/src/body.rs:358",
      "has": "actors.insert("
     },
     {
-     "at": "server/src/rules.rs:751",
+     "at": "server/src/rules.rs:752",
      "has": "pub const AGENT_HOME"
     }
    ],
@@ -7843,7 +7843,7 @@
    "text": "The chat panel is always open on the right side and cannot be closed; the rest of the screen is the world.",
    "impl": [
     {
-     "at": "src/panel/app.tsx:256",
+     "at": "src/panel/app.tsx:268",
      "has": "export function PanelApp"
     },
     {
@@ -7889,7 +7889,7 @@
      "has": "export function Approvals"
     },
     {
-     "at": "src/panel/header.tsx:25",
+     "at": "src/panel/header.tsx:26",
      "has": "function Status"
     }
    ],
@@ -8381,7 +8381,7 @@
      "has": "tokio:"
     },
     {
-     "at": "server/src/rules.rs:302",
+     "at": "server/src/rules.rs:303",
      "has": "stop_wait_ms:"
     }
    ],
@@ -8608,7 +8608,7 @@
      "has": "if attachments.len() >"
     },
     {
-     "at": "server/src/rules.rs:315",
+     "at": "server/src/rules.rs:316",
      "has": "attachments_max:"
     },
     {
@@ -8636,7 +8636,7 @@
      "has": "let streamed"
     },
     {
-     "at": "server/src/rules.rs:317",
+     "at": "server/src/rules.rs:318",
      "has": "request_body_bytes:"
     }
    ],
@@ -8805,7 +8805,7 @@
    "text": "The 503 retry ladder waits 2, 5 and 15 seconds.",
    "impl": [
     {
-     "at": "server/src/rules.rs:306",
+     "at": "server/src/rules.rs:307",
      "has": "unavailable_retry_ms:"
     }
    ],
@@ -9049,7 +9049,7 @@
      "has": "pub fn other_summaries"
     },
     {
-     "at": "server/src/rules.rs:311",
+     "at": "server/src/rules.rs:312",
      "has": "note_summaries:"
     },
     {
@@ -9120,7 +9120,7 @@
      "has": "pub fn after"
     },
     {
-     "at": "server/src/rules.rs:815",
+     "at": "server/src/rules.rs:816",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -9142,7 +9142,7 @@
      "has": "pub fn wake_defaults"
     },
     {
-     "at": "server/src/rules.rs:380",
+     "at": "server/src/rules.rs:381",
      "has": "wake_every:"
     }
    ],
@@ -9198,7 +9198,7 @@
      "has": "pub fn recent_person"
     },
     {
-     "at": "server/src/rules.rs:385",
+     "at": "server/src/rules.rs:386",
      "has": "wake_recent_ms:"
     }
    ],
@@ -9414,7 +9414,7 @@
      "has": "let Some"
     },
     {
-     "at": "server/src/body.rs:1682",
+     "at": "server/src/body.rs:1688",
      "has": "pub fn body_reach"
     },
     {
@@ -9522,7 +9522,7 @@
      "has": "pub fn is_quiet_now"
     },
     {
-     "at": "server/src/rules.rs:382",
+     "at": "server/src/rules.rs:383",
      "has": "quiet_from:"
     }
    ],
@@ -9655,7 +9655,7 @@
      "has": "pub async fn memory_sweep"
     },
     {
-     "at": "server/src/rules.rs:371",
+     "at": "server/src/rules.rs:372",
      "has": "summary_idle_ms:"
     }
    ],
@@ -9698,7 +9698,7 @@
      "has": "pub fn sweep"
     },
     {
-     "at": "server/src/rules.rs:372",
+     "at": "server/src/rules.rs:373",
      "has": "summary_sweep_ms:"
     }
    ],
@@ -9720,7 +9720,7 @@
      "has": "pub fn plan"
     },
     {
-     "at": "server/src/rules.rs:374",
+     "at": "server/src/rules.rs:375",
      "has": "compaction_percent:"
     }
    ],
@@ -9762,7 +9762,7 @@
      "has": "let target"
     },
     {
-     "at": "server/src/rules.rs:375",
+     "at": "server/src/rules.rs:376",
      "has": "compact_percent:"
     }
    ],
@@ -9879,7 +9879,7 @@
      "has": "pub fn share_of"
     },
     {
-     "at": "server/src/rules.rs:376",
+     "at": "server/src/rules.rs:377",
      "has": "persona_tokens:"
     }
    ],
@@ -9900,7 +9900,7 @@
      "has": "pub fn defaults"
     },
     {
-     "at": "server/src/rules.rs:377",
+     "at": "server/src/rules.rs:378",
      "has": "context_tokens:"
     },
     {
@@ -10006,7 +10006,7 @@
      "has": "pub fn recent_person"
     },
     {
-     "at": "server/src/rules.rs:385",
+     "at": "server/src/rules.rs:386",
      "has": "wake_recent_ms:"
     }
    ],
@@ -10693,7 +10693,7 @@
      "has": "fn cut_text"
     },
     {
-     "at": "server/src/rules.rs:359",
+     "at": "server/src/rules.rs:360",
      "has": "preview_chars:"
     }
    ],
@@ -10817,7 +10817,7 @@
      "has": "pub fn set_wake"
     },
     {
-     "at": "server/src/rules.rs:815",
+     "at": "server/src/rules.rs:816",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -10882,7 +10882,7 @@
      "has": "pub const WORLD_PHONE"
     },
     {
-     "at": "src/anim/ekb.ts:178",
+     "at": "src/anim/ekb.ts:181",
      "has": "chat_history:"
     }
    ],
@@ -10904,7 +10904,7 @@
      "has": "pub const WORLD_PHONE"
     },
     {
-     "at": "src/anim/ekb.ts:179",
+     "at": "src/anim/ekb.ts:182",
      "has": "wake_settings:"
     }
    ],
@@ -10939,7 +10939,7 @@
    "text": "Stored times are UTC epoch milliseconds.",
    "impl": [
     {
-     "at": "server/src/db.rs:487",
+     "at": "server/src/db.rs:491",
      "has": "pub fn now_ms"
     }
    ],
@@ -10956,11 +10956,11 @@
    "text": "Long texts are zstd-compressed.",
    "impl": [
     {
-     "at": "server/src/db.rs:781",
+     "at": "server/src/db.rs:785",
      "has": "pub fn stored_text"
     },
     {
-     "at": "server/src/db.rs:797",
+     "at": "server/src/db.rs:801",
      "has": "pub fn pack_messages"
     },
     {
@@ -11181,7 +11181,7 @@
      "has": "CREATE TABLE messages ("
     },
     {
-     "at": "server/src/protocol.rs:167",
+     "at": "server/src/protocol.rs:170",
      "has": "pub enum MessageStatus"
     }
    ],
@@ -11266,11 +11266,11 @@
      "has": "pub fn prune_events"
     },
     {
-     "at": "server/src/app.rs:1519",
+     "at": "server/src/app.rs:1521",
      "has": "pub fn prune_events"
     },
     {
-     "at": "server/src/rules.rs:249",
+     "at": "server/src/rules.rs:250",
      "has": "hook_events_keep_ms:"
     }
    ],
@@ -11287,7 +11287,7 @@
    "text": "The schema version is kept; migrations run at open, in order, after a backup; a failed one leaves the version.",
    "impl": [
     {
-     "at": "server/src/db.rs:637",
+     "at": "server/src/db.rs:641",
      "has": "pub fn migrate"
     },
     {
@@ -11295,11 +11295,11 @@
      "has": "pub const MIGRATIONS"
     },
     {
-     "at": "server/src/db.rs:659",
+     "at": "server/src/db.rs:663",
      "has": "prune_backups(path, KEPT_BACKUPS);"
     },
     {
-     "at": "server/src/rules.rs:717",
+     "at": "server/src/rules.rs:718",
      "has": "pub const KEPT_BACKUPS"
     }
    ],
@@ -11328,7 +11328,7 @@
      "has": "pub fn unbody_running"
     },
     {
-     "at": "server/src/app.rs:260",
+     "at": "server/src/app.rs:261",
      "has": "store:"
     },
     {
@@ -11355,7 +11355,7 @@
      "has": "pub fn prune_events"
     },
     {
-     "at": "server/src/app.rs:1519",
+     "at": "server/src/app.rs:1521",
      "has": "pub fn prune_events"
     }
    ],
@@ -11372,15 +11372,15 @@
    "text": "The data size is shown in the settings.",
    "impl": [
     {
-     "at": "server/src/db.rs:767",
+     "at": "server/src/db.rs:771",
      "has": "pub fn size(conn: &Connection, data_dir: &Path)"
     },
     {
-     "at": "server/src/db.rs:778",
+     "at": "server/src/db.rs:782",
      "has": "pages * page + wal + kept + bytes_in(&data_dir.join(FILES_DIR))"
     },
     {
-     "at": "server/src/http.rs:299",
+     "at": "server/src/http.rs:302",
      "has": "let database_bytes = crate::db::size"
     },
     {
@@ -11405,7 +11405,7 @@
    "text": "The MCP endpoint requires the secret Authorization: Bearer header on every request.",
    "impl": [
     {
-     "at": "server/src/http.rs:115",
+     "at": "server/src/http.rs:118",
      "has": "async fn mcp_gate"
     }
    ],
@@ -11426,7 +11426,7 @@
      "has": "pub fn secret"
     },
     {
-     "at": "server/src/app.rs:402",
+     "at": "server/src/app.rs:404",
      "has": "pub fn add_connection"
     }
    ],
@@ -11444,7 +11444,7 @@
    "text": "A wrong or missing MCP header gets 401.",
    "impl": [
     {
-     "at": "server/src/http.rs:128",
+     "at": "server/src/http.rs:131",
      "has": "None ="
     }
    ],
@@ -11463,11 +11463,11 @@
    "text": "Sign-in is the BlackShard API key only; there is no username or password.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:885",
+     "at": "server/src/protocol.rs:950",
      "has": "pub struct LoginRequest"
     },
     {
-     "at": "server/src/http.rs:136",
+     "at": "server/src/http.rs:139",
      "has": "async fn login"
     }
    ],
@@ -11589,7 +11589,7 @@
    "text": "In a browser the key/session lasts only for the browser session (session cookie, key never stored client-side).",
    "impl": [
     {
-     "at": "server/src/http.rs:87",
+     "at": "server/src/http.rs:90",
      "has": "None ="
     }
    ],
@@ -11696,7 +11696,7 @@
      "has": "fn moved"
     },
     {
-     "at": "server/src/app.rs:1097",
+     "at": "server/src/app.rs:1099",
      "has": "pub fn rebind_key"
     }
    ],
@@ -11734,7 +11734,7 @@
    "text": "A key answered with 401 is marked invalid.",
    "impl": [
     {
-     "at": "server/src/app.rs:1203",
+     "at": "server/src/app.rs:1205",
      "has": "pub fn invalidate_key"
     },
     {
@@ -11757,7 +11757,7 @@
    "text": "When the person has no valid key left, the world closes.",
    "impl": [
     {
-     "at": "server/src/app.rs:806",
+     "at": "server/src/app.rs:808",
      "has": "fn world_view"
     }
    ],
@@ -11831,7 +11831,7 @@
    "text": "By default the server listens only on 127.0.0.1.",
    "impl": [
     {
-     "at": "server/src/rules.rs:238",
+     "at": "server/src/rules.rs:239",
      "has": "listen_host:"
     },
     {
@@ -11864,7 +11864,7 @@
      "has": "pub fn may_listen"
     },
     {
-     "at": "server/src/http.rs:602",
+     "at": "server/src/http.rs:606",
      "has": "pub fn tls_acceptor"
     }
    ],
@@ -11884,11 +11884,11 @@
    "text": "The Origin header is checked on WebSocket and HTTP requests.",
    "impl": [
     {
-     "at": "server/src/http.rs:106",
+     "at": "server/src/http.rs:109",
      "has": "async fn origin_gate"
     },
     {
-     "at": "server/src/app.rs:581",
+     "at": "server/src/app.rs:583",
      "has": "pub fn origin_allowed"
     }
    ],
@@ -11906,11 +11906,11 @@
    "text": "Failed key attempts are limited to 5 per minute per address.",
    "impl": [
     {
-     "at": "server/src/app.rs:588",
+     "at": "server/src/app.rs:590",
      "has": "pub fn limited"
     },
     {
-     "at": "server/src/rules.rs:251",
+     "at": "server/src/rules.rs:252",
      "has": "login_failures:"
     }
    ],
@@ -11950,11 +11950,11 @@
    "text": "The database file (and folder) is created with user-only permissions.",
    "impl": [
     {
-     "at": "server/src/db.rs:491",
+     "at": "server/src/db.rs:495",
      "has": "pub fn private_dir"
     },
     {
-     "at": "server/src/db.rs:501",
+     "at": "server/src/db.rs:505",
      "has": "pub fn private_file"
     }
    ],
@@ -12013,7 +12013,7 @@
    "text": "The screen protocol is JSON over WebSocket.",
    "impl": [
     {
-     "at": "server/src/http.rs:471",
+     "at": "server/src/http.rs:474",
      "has": "async fn screen"
     },
     {
@@ -12034,11 +12034,11 @@
    "text": "Every event carries a rising seq.",
    "impl": [
     {
-     "at": "server/src/app.rs:904",
+     "at": "server/src/app.rs:906",
      "has": "fn envelope"
     },
     {
-     "at": "server/src/app.rs:913",
+     "at": "server/src/app.rs:915",
      "has": "pub fn emit"
     }
    ],
@@ -12055,7 +12055,7 @@
    "text": "On connect the screen gets the full state (snapshot) first, then events.",
    "impl": [
     {
-     "at": "server/src/app.rs:974",
+     "at": "server/src/app.rs:976",
      "has": "pub fn attach"
     }
    ],
@@ -12099,11 +12099,11 @@
    "text": "Server event snapshot carries world, connection, jobs, actors, items, approvals, docks, needs, activity, chat and limits.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:557",
+     "at": "server/src/protocol.rs:621",
      "has": "pub struct Snapshot"
     },
     {
-     "at": "server/src/app.rs:851",
+     "at": "server/src/app.rs:853",
      "has": "fn snapshot"
     }
    ],
@@ -12123,11 +12123,11 @@
    "text": "Server event actor_move with path, start and duration.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:261",
+     "at": "server/src/protocol.rs:264",
      "has": "pub struct ActorMove"
     },
     {
-     "at": "server/src/body.rs:616",
+     "at": "server/src/body.rs:620",
      "has": "ServerEvent:"
     },
     {
@@ -12152,11 +12152,11 @@
    "text": "Server event actor_teleport.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:271",
+     "at": "server/src/protocol.rs:274",
      "has": "pub struct ActorTeleport"
     },
     {
-     "at": "server/src/body.rs:499",
+     "at": "server/src/body.rs:503",
      "has": "ServerEvent:"
     },
     {
@@ -12179,11 +12179,11 @@
    "text": "Server event animation_start.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:281",
+     "at": "server/src/protocol.rs:284",
      "has": "pub struct AnimationStart"
     },
     {
-     "at": "server/src/body.rs:499",
+     "at": "server/src/body.rs:503",
      "has": "out.events.push("
     },
     {
@@ -12207,11 +12207,11 @@
    "text": "Server event animation_stop.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:343",
+     "at": "server/src/protocol.rs:407",
      "has": "pub struct AnimationStop"
     },
     {
-     "at": "server/src/body.rs:499",
+     "at": "server/src/body.rs:503",
      "has": "out.events.push("
     },
     {
@@ -12235,11 +12235,11 @@
    "text": "Server event item_state (copies, owners, lock).",
    "impl": [
     {
-     "at": "server/src/protocol.rs:360",
+     "at": "server/src/protocol.rs:424",
      "has": "pub struct ItemState"
     },
     {
-     "at": "server/src/body.rs:1303",
+     "at": "server/src/body.rs:1307",
      "has": "out.events.push("
     },
     {
@@ -12316,8 +12316,12 @@
    "text": "Server event robot_state.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:473",
+     "at": "server/src/protocol.rs:537",
      "has": "pub struct RobotState"
+    },
+    {
+     "at": "server/src/body/robots.rs:132",
+     "has": "out.events.push("
     },
     {
      "at": "src/anim/feed.ts:138",
@@ -12326,10 +12330,6 @@
     {
      "at": "src/live/state.ts:136",
      "has": "lights("
-    },
-    {
-     "at": "server/src/body/robots.rs:132",
-     "has": "out.events.push("
     }
    ],
    "rust": [
@@ -12350,7 +12350,7 @@
    "text": "Server event capsule with blue and green colours.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:484",
+     "at": "server/src/protocol.rs:548",
      "has": "pub enum CapsuleColor"
     },
     {
@@ -12378,11 +12378,11 @@
    "text": "Server event approval, shown by the screen as a waiting-approval warning.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:367",
+     "at": "server/src/protocol.rs:431",
      "has": "pub struct ApprovalView"
     },
     {
-     "at": "server/src/body.rs:1484",
+     "at": "server/src/body.rs:1488",
      "has": "out.events.push("
     },
     {
@@ -12405,7 +12405,7 @@
    "text": "Server event chat_delta, appended to the streaming message.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:794",
+     "at": "server/src/protocol.rs:858",
      "has": "pub struct ChatDelta"
     },
     {
@@ -12432,7 +12432,7 @@
    "text": "Server event message.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:721",
+     "at": "server/src/protocol.rs:785",
      "has": "pub struct MessageView"
     },
     {
@@ -12455,7 +12455,7 @@
    "text": "Server event conversation.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:640",
+     "at": "server/src/protocol.rs:704",
      "has": "pub struct ConversationView"
     },
     {
@@ -12483,11 +12483,11 @@
    "text": "Server event connection (API alive, hook state, warning).",
    "impl": [
     {
-     "at": "server/src/protocol.rs:207",
+     "at": "server/src/protocol.rs:210",
      "has": "pub struct ConnectionView"
     },
     {
-     "at": "server/src/app.rs:948",
+     "at": "server/src/app.rs:950",
      "has": "pub fn broadcast_connection"
     },
     {
@@ -12510,11 +12510,11 @@
    "text": "Server event world_state (open/closed and reason).",
    "impl": [
     {
-     "at": "server/src/protocol.rs:190",
+     "at": "server/src/protocol.rs:193",
      "has": "pub struct WorldView"
     },
     {
-     "at": "server/src/app.rs:930",
+     "at": "server/src/app.rs:932",
      "has": "pub fn emit_state"
     },
     {
@@ -12539,7 +12539,7 @@
    "text": "Screen message visibility: the server stops holding for hidden screens.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:843",
+     "at": "server/src/protocol.rs:908",
      "has": "Visibility {"
     },
     {
@@ -12547,7 +12547,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "src/panel/controller.ts:223",
+     "at": "src/panel/controller.ts:225",
      "has": "this.doc.addEventListener("
     }
    ],
@@ -12675,11 +12675,11 @@
    "text": "The snapshot and every event carry the server time.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:834",
+     "at": "server/src/protocol.rs:899",
      "has": "pub struct ServerEnvelope"
     },
     {
-     "at": "server/src/app.rs:904",
+     "at": "server/src/app.rs:906",
      "has": "fn envelope"
     }
    ],
@@ -12700,7 +12700,7 @@
      "has": "s.offset ="
     },
     {
-     "at": "src/panel/controller.ts:265",
+     "at": "src/panel/controller.ts:267",
      "has": "return Date.now() + this.state.offset;"
     },
     {
@@ -12733,11 +12733,11 @@
    "text": "POST /api/login checks connection and key and sets an HttpOnly, SameSite=Strict cookie.",
    "impl": [
     {
-     "at": "server/src/http.rs:136",
+     "at": "server/src/http.rs:139",
      "has": "async fn login"
     },
     {
-     "at": "server/src/http.rs:83",
+     "at": "server/src/http.rs:86",
      "has": "pub fn session_cookie"
     }
    ],
@@ -12759,11 +12759,11 @@
    "text": "The key is not carried in later requests; the cookie is a random session token.",
    "impl": [
     {
-     "at": "server/src/app.rs:608",
+     "at": "server/src/app.rs:610",
      "has": "pub fn new_session"
     },
     {
-     "at": "server/src/http.rs:91",
+     "at": "server/src/http.rs:94",
      "has": "pub fn signed_in"
     }
    ],
@@ -12780,19 +12780,19 @@
    "text": "The cookie ends with the screen session (no Max-Age) or when the key becomes invalid.",
    "impl": [
     {
-     "at": "server/src/http.rs:87",
+     "at": "server/src/http.rs:90",
      "has": "None ="
     },
     {
-     "at": "server/src/app.rs:1151",
+     "at": "server/src/app.rs:1153",
      "has": "pub fn end_key_sessions"
     },
     {
-     "at": "server/src/http.rs:83",
+     "at": "server/src/http.rs:86",
      "has": "pub fn session_cookie"
     },
     {
-     "at": "server/src/http.rs:203",
+     "at": "server/src/http.rs:206",
      "has": "[(SET_COOKIE, session_cookie(&app, None))],"
     }
    ],
@@ -12813,15 +12813,15 @@
    "text": "GET /api/connections lists connection names for sign-in.",
    "impl": [
     {
-     "at": "server/src/http.rs:213",
+     "at": "server/src/http.rs:216",
      "has": "async fn connections"
     },
     {
-     "at": "server/src/http.rs:260",
+     "at": "server/src/http.rs:263",
      "has": "pub fn may_see_photo"
     },
     {
-     "at": "server/src/http.rs:246",
+     "at": "server/src/http.rs:249",
      "has": "pub fn from_screen"
     },
     {
@@ -12987,11 +12987,11 @@
    "text": "GET/PATCH /api/settings read and change the person's settings.",
    "impl": [
     {
-     "at": "server/src/http.rs:284",
+     "at": "server/src/http.rs:287",
      "has": "async fn settings"
     },
     {
-     "at": "server/src/http.rs:331",
+     "at": "server/src/http.rs:334",
      "has": "async fn change_settings"
     }
    ],
@@ -13057,20 +13057,20 @@
    "text": "GET /health reports database, hook protocol and per-connection state for monitoring.",
    "impl": [
     {
-     "at": "server/src/http.rs:491",
+     "at": "server/src/http.rs:494",
      "has": "async fn health"
     },
     {
-     "at": "server/src/http.rs:472",
-     "has": "let Some(token) = cookie_of(&headers) else {"
-    },
-    {
-     "at": "server/src/http.rs:493",
+     "at": "server/src/http.rs:496",
      "has": "let database = tokio::time::timeout(Duration::from_millis(app.rules.health_db_ms), check)"
     },
     {
-     "at": "server/src/http.rs:591",
+     "at": "server/src/http.rs:595",
      "has": ".layer(axum::middleware::from_fn(off_worker))"
+    },
+    {
+     "at": "server/src/http.rs:475",
+     "has": "let Some(token) = cookie_of(&headers) else {"
     }
    ],
    "rust": [
@@ -13090,7 +13090,7 @@
    "text": "Need values are shown to the person as numbers on the settings page.",
    "impl": [
     {
-     "at": "server/src/http.rs:284",
+     "at": "server/src/http.rs:287",
      "has": "async fn settings"
     },
     {
@@ -13343,7 +13343,7 @@
    "text": "A tool turn lasts 2-4 seconds.",
    "impl": [
     {
-     "at": "server/src/rules.rs:296",
+     "at": "server/src/rules.rs:297",
      "has": "tool_turn_min_ms:"
     },
     {
@@ -14198,7 +14198,7 @@
      "has": "fn search"
     },
     {
-     "at": "server/src/rules.rs:276",
+     "at": "server/src/rules.rs:277",
      "has": "grid_mm:"
     }
    ],
@@ -14219,7 +14219,7 @@
      "has": "pub fn new"
     },
     {
-     "at": "server/src/rules.rs:277",
+     "at": "server/src/rules.rs:278",
      "has": "actor_radius_mm:"
     }
    ],
@@ -14316,7 +14316,7 @@
    "text": "A queued character waits at the nearest free spot nobody stands on, never a door front or a stand point.",
    "impl": [
     {
-     "at": "server/src/body.rs:781",
+     "at": "server/src/body.rs:785",
      "has": "fn spot"
     },
     {
@@ -14509,7 +14509,7 @@
    "text": "When the copy count is lowered, the extra copies stay as decor and are never used.",
    "impl": [
     {
-     "at": "server/src/body.rs:378",
+     "at": "server/src/body.rs:380",
      "has": "fn active"
     },
     {
@@ -14532,7 +14532,7 @@
    "text": "Search memory, look at a person, search again walks about 4 s at length / speed, 5.0 s with the acceleration ramps.",
    "impl": [
     {
-     "at": "server/src/body.rs:1903",
+     "at": "server/src/body.rs:1909",
      "has": "pub fn walk_ms"
     }
    ],
@@ -14550,7 +14550,7 @@
    "text": "Open a received document, read it, search memory, write on the board walks about 37 s at length / speed, 38.5 s with the acceleration ramps.",
    "impl": [
     {
-     "at": "server/src/body.rs:1903",
+     "at": "server/src/body.rs:1909",
      "has": "pub fn walk_ms"
     }
    ],
@@ -14568,7 +14568,7 @@
    "text": "Going between memory and the web, then writing walks about 25 s at length / speed, 26.5 s with the acceleration ramps.",
    "impl": [
     {
-     "at": "server/src/body.rs:1903",
+     "at": "server/src/body.rs:1909",
      "has": "pub fn walk_ms"
     }
    ],
@@ -14586,7 +14586,7 @@
    "text": "The default walking speed is 2 m/s.",
    "impl": [
     {
-     "at": "server/src/rules.rs:285",
+     "at": "server/src/rules.rs:286",
      "has": "walk_speed_mms:"
     }
    ],
@@ -14605,7 +14605,7 @@
    "text": "These walk times are added to the answer's latency.",
    "impl": [
     {
-     "at": "server/src/body.rs:1023",
+     "at": "server/src/body.rs:1027",
      "has": "if hold && now < arrive {"
     }
    ],
@@ -14639,7 +14639,7 @@
    "text": "In teleport mode every item change takes 1 s.",
    "impl": [
     {
-     "at": "server/src/body.rs:545",
+     "at": "server/src/body.rs:549",
      "has": "self.scaled("
     }
    ],
@@ -14660,7 +14660,7 @@
      "has": "actor.title ="
     },
     {
-     "at": "server/src/body.rs:417",
+     "at": "server/src/body.rs:419",
      "has": "title:"
     },
     {
@@ -14687,7 +14687,7 @@
    "text": "The item in use lights up.",
    "impl": [
     {
-     "at": "server/src/body.rs:514",
+     "at": "server/src/body.rs:518",
      "has": "self.copies[c].lit = tool;"
     },
     {
@@ -14718,7 +14718,7 @@
    "text": "A lock mark shows on the item waiting for approval.",
    "impl": [
     {
-     "at": "server/src/body.rs:1487",
+     "at": "server/src/body.rs:1491",
      "has": "st.copies[c].lock = state =="
     },
     {
@@ -14750,7 +14750,7 @@
    "text": "A queue number shows over each waiting character.",
    "impl": [
     {
-     "at": "server/src/body.rs:398",
+     "at": "server/src/body.rs:400",
      "has": "queue:"
     },
     {
@@ -14925,7 +14925,7 @@
      "has": "pub fn title_of"
     },
     {
-     "at": "server/src/rules.rs:257",
+     "at": "server/src/rules.rs:258",
      "has": "title_chars:"
     }
    ],
@@ -14967,7 +14967,7 @@
    "text": "Connections (address and secret header per profile) default to http://127.0.0.1:7731 and are server settings.",
    "impl": [
     {
-     "at": "server/src/rules.rs:241",
+     "at": "server/src/rules.rs:242",
      "has": "default_base_url:"
     },
     {
@@ -14996,7 +14996,7 @@
    "text": "The listen address defaults to 127.0.0.1 and is a server setting.",
    "impl": [
     {
-     "at": "server/src/rules.rs:238",
+     "at": "server/src/rules.rs:239",
      "has": "listen_host:"
     },
     {
@@ -15027,7 +15027,7 @@
      "has": "pub fn defaults"
     },
     {
-     "at": "server/src/http.rs:342",
+     "at": "server/src/http.rs:345",
      "has": "let Some"
     }
    ],
@@ -15045,11 +15045,11 @@
    "text": "Walk speed defaults to 2 m/s, bounded 0.5 to the fastest setting the per-frame root limit allows (4.8), set by the person.",
    "impl": [
     {
-     "at": "server/src/rules.rs:285",
+     "at": "server/src/rules.rs:286",
      "has": "walk_speed_mms:"
     },
     {
-     "at": "server/src/http.rs:342",
+     "at": "server/src/http.rs:345",
      "has": "let Some"
     },
     {
@@ -15057,11 +15057,11 @@
      "has": "pub fn body_settings"
     },
     {
-     "at": "server/src/rules.rs:287",
+     "at": "server/src/rules.rs:288",
      "has": "walk_speed_max_mms: ROOT_FRAME_MM * FRAME_HZ * 1000 / WALK_PEAK_PERMILLE,"
     },
     {
-     "at": "server/src/rules.rs:907",
+     "at": "server/src/rules.rs:908",
      "has": "pub fn stride_ms(metres: f64, speed_mms: u64) -> i64"
     }
    ],
@@ -15088,11 +15088,11 @@
    "text": "Item copies default to 4, bounded 1-4, set by the person.",
    "impl": [
     {
-     "at": "server/src/rules.rs:289",
+     "at": "server/src/rules.rs:290",
      "has": "copies:"
     },
     {
-     "at": "server/src/http.rs:342",
+     "at": "server/src/http.rs:345",
      "has": "let Some"
     }
    ],
@@ -15173,7 +15173,7 @@
      "has": "pub fn valid_wake"
     },
     {
-     "at": "server/src/rules.rs:380",
+     "at": "server/src/rules.rs:381",
      "has": "wake_every:"
     }
    ],
@@ -15193,7 +15193,7 @@
    "text": "Quiet hours default to 22-09 with hours 0-23.",
    "impl": [
     {
-     "at": "server/src/rules.rs:382",
+     "at": "server/src/rules.rs:383",
      "has": "quiet_from:"
     },
     {
@@ -15215,7 +15215,7 @@
    "text": "Summary frequency defaults to 5 answers, bounded 1-50.",
    "impl": [
     {
-     "at": "server/src/rules.rs:368",
+     "at": "server/src/rules.rs:369",
      "has": "summary_every:"
     },
     {
@@ -15238,7 +15238,7 @@
    "text": "Context size defaults to 1,000,000 (owner decision), bounded 200,000-1,000,000.",
    "impl": [
     {
-     "at": "server/src/rules.rs:377",
+     "at": "server/src/rules.rs:378",
      "has": "context_tokens:"
     },
     {
@@ -15273,7 +15273,7 @@
      "has": "show_app_chats INTEGER NOT NULL DEFAULT"
     },
     {
-     "at": "server/src/http.rs:342",
+     "at": "server/src/http.rs:345",
      "has": "let Some"
     }
    ],
@@ -15342,7 +15342,7 @@
    "text": "Without hooks (or with permission off) the panel shows the setup warning.",
    "impl": [
     {
-     "at": "server/src/app.rs:1298",
+     "at": "server/src/app.rs:1300",
      "has": "pub fn missed_hooks"
     },
     {
@@ -15443,7 +15443,7 @@
    "text": "A hook version mismatch shows the same warning with both versions.",
    "impl": [
     {
-     "at": "server/src/app.rs:1275",
+     "at": "server/src/app.rs:1277",
      "has": "pub fn hook_version"
     },
     {
@@ -15455,7 +15455,7 @@
      "has": "pub fn version_warning"
     },
     {
-     "at": "server/src/app.rs:285",
+     "at": "server/src/app.rs:286",
      "has": "warning: version_warning(c.their_protocol, rules.hook_protocol)"
     },
     {
@@ -15481,7 +15481,7 @@
      "has": "pub(crate) fn check_hooks"
     },
     {
-     "at": "server/src/app.rs:1298",
+     "at": "server/src/app.rs:1300",
      "has": "pub fn missed_hooks"
     }
    ],
@@ -15515,7 +15515,7 @@
    "text": "The first hook event clears the warning.",
    "impl": [
     {
-     "at": "server/src/app.rs:1220",
+     "at": "server/src/app.rs:1222",
      "has": "pub fn hook_contact"
     }
    ],
@@ -15558,7 +15558,7 @@
      "has": "pub async fn note_until"
     },
     {
-     "at": "server/src/rules.rs:83",
+     "at": "server/src/rules.rs:84",
      "has": "note_ms:"
     },
     {
@@ -15616,7 +15616,7 @@
      "has": "pub fn event_answer"
     },
     {
-     "at": "server/src/app.rs:750",
+     "at": "server/src/app.rs:752",
      "has": "if all.get(event_id).is_some_and(|gate| Arc::strong_count(gate) == 1)"
     }
    ],
@@ -15634,7 +15634,7 @@
    "text": "When a job ends with tools still open, they close as cancelled and their copies are released.",
    "impl": [
     {
-     "at": "server/src/app.rs:1423",
+     "at": "server/src/app.rs:1425",
      "has": "pub fn finish_job"
     }
    ],
@@ -15673,15 +15673,15 @@
    "text": "Otherwise the job closes when BlackShard has not answered for 30 seconds.",
    "impl": [
     {
-     "at": "server/src/app.rs:1378",
+     "at": "server/src/app.rs:1380",
      "has": "pub fn check_alive"
     },
     {
-     "at": "server/src/app.rs:1446",
+     "at": "server/src/app.rs:1448",
      "has": "pub fn close_orphans"
     },
     {
-     "at": "server/src/rules.rs:244",
+     "at": "server/src/rules.rs:245",
      "has": "liveness_dead_ms:"
     }
    ],
@@ -15702,7 +15702,7 @@
      "has": "pub fn unbody_running"
     },
     {
-     "at": "server/src/app.rs:260",
+     "at": "server/src/app.rs:261",
      "has": "store:"
     }
    ],
@@ -15719,7 +15719,7 @@
    "text": "A once-a-minute sweep frees copies owned by no living job.",
    "impl": [
     {
-     "at": "server/src/body.rs:1842",
+     "at": "server/src/body.rs:1848",
      "has": "pub fn body_sweep"
     },
     {
@@ -15727,7 +15727,7 @@
      "has": "let every"
     },
     {
-     "at": "server/src/rules.rs:298",
+     "at": "server/src/rules.rs:299",
      "has": "body_sweep_every_ms:"
     }
    ],
@@ -15799,11 +15799,11 @@
    "text": "/health reports database health.",
    "impl": [
     {
-     "at": "server/src/http.rs:491",
+     "at": "server/src/http.rs:494",
      "has": "async fn health"
     },
     {
-     "at": "server/src/http.rs:472",
+     "at": "server/src/http.rs:475",
      "has": "let Some(token) = cookie_of(&headers) else {"
     }
    ],
@@ -15823,11 +15823,11 @@
    "text": "/health reports whether each connection's BlackShard API answers.",
    "impl": [
     {
-     "at": "server/src/http.rs:500",
+     "at": "server/src/http.rs:503",
      "has": "let links"
     },
     {
-     "at": "server/src/http.rs:472",
+     "at": "server/src/http.rs:475",
      "has": "let Some(token) = cookie_of(&headers) else {"
     }
    ],
@@ -15846,15 +15846,15 @@
    "text": "/health reports each connection's MCP/hook link state.",
    "impl": [
     {
-     "at": "server/src/http.rs:503",
+     "at": "server/src/http.rs:506",
      "has": ".map(|l| json!({ \"connection_id\": l.id,"
     },
     {
-     "at": "server/src/app.rs:759",
+     "at": "server/src/app.rs:761",
      "has": "pub fn hook_state"
     },
     {
-     "at": "server/src/http.rs:472",
+     "at": "server/src/http.rs:475",
      "has": "let Some(token) = cookie_of(&headers) else {"
     }
    ],
@@ -15872,11 +15872,11 @@
    "text": "/health reports the hook version.",
    "impl": [
     {
-     "at": "server/src/http.rs:503",
+     "at": "server/src/http.rs:506",
      "has": ".map(|l| json!({ \"connection_id\": l.id,"
     },
     {
-     "at": "server/src/http.rs:472",
+     "at": "server/src/http.rs:475",
      "has": "let Some(token) = cookie_of(&headers) else {"
     }
    ],
@@ -16074,7 +16074,7 @@
    "text": "The world is added as an external MCP server with the 'report job and tool steps' permission; the world shows a warning while hooks are missing.",
    "impl": [
     {
-     "at": "server/src/app.rs:1220",
+     "at": "server/src/app.rs:1222",
      "has": "pub fn hook_contact"
     },
     {
@@ -16096,11 +16096,11 @@
    "text": "If the address changes, BlackShard turns the permission off and it must be turned on again; the world then asks to reconnect.",
    "impl": [
     {
-     "at": "server/src/app.rs:1298",
+     "at": "server/src/app.rs:1300",
      "has": "pub fn missed_hooks"
     },
     {
-     "at": "server/src/app.rs:1540",
+     "at": "server/src/app.rs:1542",
      "has": "pub fn retoken_link"
     },
     {
@@ -16128,11 +16128,11 @@
    "text": "BlackShard opens two MCP sessions (hooks and ordinary tools); the server counts both as one connection.",
    "impl": [
     {
-     "at": "server/src/http.rs:115",
+     "at": "server/src/http.rs:118",
      "has": "async fn mcp_gate"
     },
     {
-     "at": "server/src/app.rs:445",
+     "at": "server/src/app.rs:447",
      "has": "pub fn connection_for_token"
     }
    ],
@@ -16167,7 +16167,7 @@
    "text": "The key's 'keep chats' setting stays off, otherwise world chats are stored twice in BlackShard.",
    "impl": [
     {
-     "at": "src/panel/strings.ts:441",
+     "at": "src/panel/strings.ts:443",
      "has": "stepPersonMore:"
     }
    ],
@@ -16225,7 +16225,7 @@
      "has": "HookState::Linked if link.their_protocol.is_none() => CheckState::Waiting"
     },
     {
-     "at": "server/src/app.rs:1280",
+     "at": "server/src/app.rs:1282",
      "has": "link.their_protocol = theirs;"
     }
    ],
@@ -16251,11 +16251,11 @@
    "text": "web_search is held until the character arrives, runs on arrival, and the answer streams only after the tool animation's first turn.",
    "impl": [
     {
-     "at": "server/src/body.rs:1380",
+     "at": "server/src/body.rs:1384",
      "has": "pub fn body_tool"
     },
     {
-     "at": "server/src/body.rs:920",
+     "at": "server/src/body.rs:924",
      "has": "fn advance"
     }
    ],
@@ -16273,11 +16273,11 @@
    "text": "The same hold/run-on-arrival/answer-after-animation behaviour holds for SearchIndexTool.",
    "impl": [
     {
-     "at": "server/src/body.rs:1380",
+     "at": "server/src/body.rs:1384",
      "has": "pub fn body_tool"
     },
     {
-     "at": "server/src/body.rs:920",
+     "at": "server/src/body.rs:924",
      "has": "fn advance"
     }
    ],
@@ -16295,15 +16295,15 @@
    "text": "Five identical searches in a row on one item produce one walk and one uninterrupted animation.",
    "impl": [
     {
-     "at": "server/src/body.rs:920",
+     "at": "server/src/body.rs:924",
      "has": "fn advance"
     },
     {
-     "at": "server/src/body.rs:436",
+     "at": "server/src/body.rs:439",
      "has": "fn play"
     },
     {
-     "at": "src/anim/actor.ts:422",
+     "at": "src/anim/actor.ts:428",
      "has": "const same"
     }
    ],
@@ -16323,11 +16323,11 @@
    "text": "Hidden screen: 20 tools held under 1 s total; the three 16.2 example jobs within 10%; all stand points connected; no box overlaps; no path closer than 0.3 m.",
    "impl": [
     {
-     "at": "server/src/body.rs:1777",
+     "at": "server/src/body.rs:1783",
      "has": "pub fn body_visibility"
     },
     {
-     "at": "server/src/body.rs:1903",
+     "at": "server/src/body.rs:1909",
      "has": "pub fn walk_ms"
     },
     {
@@ -16347,7 +16347,7 @@
      "has": "25.5"
     },
     {
-     "at": "src/anim/kits/corridor/chess.ts:86",
+     "at": "src/anim/kits/corridor/chess.ts:89",
      "has": "const p = s.alt ? s.alt.pose : s.pose;"
     }
    ],
@@ -16372,11 +16372,11 @@
    "text": "With four robots holding an item's copies the agent queues fifth and takes the first copy freed.",
    "impl": [
     {
-     "at": "server/src/body.rs:802",
+     "at": "server/src/body.rs:806",
      "has": "fn enqueue"
     },
     {
-     "at": "server/src/body.rs:822",
+     "at": "server/src/body.rs:826",
      "has": "fn offer"
     }
    ],
@@ -16393,11 +16393,11 @@
    "text": "Ten robots requesting two items crosswise all finish without deadlock.",
    "impl": [
     {
-     "at": "server/src/body.rs:822",
+     "at": "server/src/body.rs:826",
      "has": "fn offer"
     },
     {
-     "at": "server/src/body.rs:741",
+     "at": "server/src/body.rs:745",
      "has": "fn release"
     }
    ],
@@ -16561,7 +16561,7 @@
      "has": "pub fn unbody_running"
     },
     {
-     "at": "server/src/app.rs:250",
+     "at": "server/src/app.rs:251",
      "has": "pub fn new"
     }
    ],
@@ -16578,11 +16578,11 @@
    "text": "An 11-minute hold does not error (keep-alive lines keep the hook stream open).",
    "impl": [
     {
-     "at": "server/src/http.rs:515",
+     "at": "server/src/http.rs:518",
      "has": ".with_sse_keep_alive(Some(Duration::from"
     },
     {
-     "at": "server/src/rules.rs:253",
+     "at": "server/src/rules.rs:254",
      "has": "mcp_keep_alive_ms:"
     }
    ],
@@ -16730,11 +16730,11 @@
    "text": "Wrong MCP header gets 401; one person's key can't open another's world; a revoked key can't; a new key for the same person moves to the same world after the first message.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:731",
+     "at": "server/src/hooks.rs:732",
      "has": "return Ok(failed(Code::McpUnauthorized,"
     },
     {
-     "at": "server/src/http.rs:99",
+     "at": "server/src/http.rs:102",
      "has": "error:"
     }
    ],
@@ -16775,11 +16775,11 @@
    "text": "BlackShard without hooks: a warning appears and chat still works.",
    "impl": [
     {
-     "at": "server/src/app.rs:1305",
+     "at": "server/src/app.rs:1307",
      "has": "let next"
     },
     {
-     "at": "server/src/app.rs:761",
+     "at": "server/src/app.rs:763",
      "has": "Some(Code::HooksSetup |"
     }
    ],
@@ -16898,7 +16898,7 @@
      "has": "pub(crate) fn robot_out"
     },
     {
-     "at": "server/src/body/robots.rs:306",
+     "at": "server/src/body/robots.rs:308",
      "has": "pub(crate) fn robot_home"
     },
     {
@@ -16957,11 +16957,11 @@
    "text": "On a message without tools the character stands up, thinks, then talks; it rises from sitting within 1 second.",
    "impl": [
     {
-     "at": "server/src/body.rs:1240",
+     "at": "server/src/body.rs:1244",
      "has": "fn agent_job"
     },
     {
-     "at": "server/src/body.rs:1636",
+     "at": "server/src/body.rs:1642",
      "has": "pub fn body_talk"
     },
     {
@@ -17018,7 +17018,7 @@
    "text": "With four robots thinking between tools on an item, the agent asking for it gets a copy without waiting.",
    "impl": [
     {
-     "at": "server/src/body.rs:1153",
+     "at": "server/src/body.rs:1157",
      "has": "fn yield_copy"
     }
    ],
@@ -17053,11 +17053,11 @@
    "text": "On a computer whose clock is 10 minutes ahead the character appears where the server has it.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:836",
+     "at": "server/src/protocol.rs:901",
      "has": "pub server_time: i64,"
     },
     {
-     "at": "server/src/body.rs:1820",
+     "at": "server/src/body.rs:1826",
      "has": "pub fn actor_position"
     },
     {
@@ -17107,11 +17107,11 @@
    "text": "Two tools at once from an app chat: the character goes to both in order; the second is not stuck even if the first's tool_end never arrives.",
    "impl": [
     {
-     "at": "server/src/body.rs:920",
+     "at": "server/src/body.rs:924",
      "has": "fn advance"
     },
     {
-     "at": "server/src/body.rs:1380",
+     "at": "server/src/body.rs:1384",
      "has": "pub fn body_tool"
     }
    ],
@@ -17168,7 +17168,7 @@
    "text": "An answer streamed without hooks appears, a reconnect warning shows, nothing is stuck, and the next hooked job clears the warning.",
    "impl": [
     {
-     "at": "server/src/app.rs:1305",
+     "at": "server/src/app.rs:1307",
      "has": "let next"
     }
    ],
@@ -17211,7 +17211,7 @@
      "has": "let external"
     },
     {
-     "at": "server/src/rules.rs:753",
+     "at": "server/src/rules.rs:754",
      "has": "pub const PLASMA_CORE"
     }
    ],
@@ -17251,11 +17251,11 @@
    "text": "The world closes 30 s after the last screen goes away.",
    "impl": [
     {
-     "at": "server/src/rules.rs:248",
+     "at": "server/src/rules.rs:249",
      "has": "screen_grace_ms:"
     },
     {
-     "at": "server/src/app.rs:817",
+     "at": "server/src/app.rs:819",
      "has": "let grace"
     }
    ],
@@ -17297,7 +17297,7 @@
    "text": "After stop, the server waits 5 s for BlackShard's job end before closing the job itself.",
    "impl": [
     {
-     "at": "server/src/rules.rs:302",
+     "at": "server/src/rules.rs:303",
      "has": "stop_wait_ms:"
     },
     {
@@ -17319,11 +17319,11 @@
    "text": "After 3 wake errors in a row the wake interval stretches to 30 minutes.",
    "impl": [
     {
-     "at": "server/src/rules.rs:387",
+     "at": "server/src/rules.rs:388",
      "has": "wake_errors:"
     },
     {
-     "at": "server/src/rules.rs:388",
+     "at": "server/src/rules.rs:389",
      "has": "wake_backoff_ms:"
     },
     {
@@ -17345,7 +17345,7 @@
    "text": "The persona share is estimated as 60,000 tokens until the first measurement.",
    "impl": [
     {
-     "at": "server/src/rules.rs:376",
+     "at": "server/src/rules.rs:377",
      "has": "persona_tokens:"
     },
     {
@@ -17366,11 +17366,11 @@
    "text": "One tool animation turn lasts 2 to 4 seconds.",
    "impl": [
     {
-     "at": "server/src/rules.rs:296",
+     "at": "server/src/rules.rs:297",
      "has": "tool_turn_min_ms:"
     },
     {
-     "at": "server/src/rules.rs:297",
+     "at": "server/src/rules.rs:298",
      "has": "tool_turn_max_ms:"
     },
     {
@@ -17471,7 +17471,7 @@
    "text": "The nearest free copy of an item is chosen.",
    "impl": [
     {
-     "at": "server/src/body.rs:717",
+     "at": "server/src/body.rs:721",
      "has": "fn choose"
     },
     {
@@ -17493,7 +17493,7 @@
    "text": "Characters do not collide; they pass by each other.",
    "impl": [
     {
-     "at": "server/src/body.rs:707",
+     "at": "server/src/body.rs:711",
      "has": "fn route"
     }
    ],
@@ -17598,15 +17598,15 @@
    "text": "Pastime durations follow 7.3 and engine pastimes are 1-3 minutes apart.",
    "impl": [
     {
-     "at": "server/src/rules.rs:566",
+     "at": "server/src/rules.rs:567",
      "has": "pub const LEISURE_MS"
     },
     {
-     "at": "server/src/rules.rs:349",
+     "at": "server/src/rules.rs:350",
      "has": "leisure_gap_min_ms:"
     },
     {
-     "at": "server/src/rules.rs:350",
+     "at": "server/src/rules.rs:351",
      "has": "leisure_gap_max_ms:"
     }
    ],
@@ -17684,7 +17684,7 @@
    "text": "Unavailable BlackShard API calls are retried after 2, 5 and 15 seconds.",
    "impl": [
     {
-     "at": "server/src/rules.rs:306",
+     "at": "server/src/rules.rs:307",
      "has": "unavailable_retry_ms:"
     },
     {
@@ -17767,11 +17767,11 @@
    "text": "The MCP endpoint requires a secret header, and listening beyond loopback requires TLS.",
    "impl": [
     {
-     "at": "server/src/http.rs:115",
+     "at": "server/src/http.rs:118",
      "has": "async fn mcp_gate"
     },
     {
-     "at": "server/src/http.rs:624",
+     "at": "server/src/http.rs:628",
      "has": "pub struct TlsListener"
     },
     {
@@ -17846,11 +17846,11 @@
    "text": "An app_chat job ranks after world chat and before triggers.",
    "impl": [
     {
-     "at": "server/src/rules.rs:265",
+     "at": "server/src/rules.rs:266",
      "has": "priority_app_chat:"
     },
     {
-     "at": "server/src/rules.rs:830",
+     "at": "server/src/rules.rs:831",
      "has": "assert!(RULES.priority_chat <"
     },
     {
@@ -17915,15 +17915,15 @@
    "text": "Failed key attempts are limited to 5 per minute.",
    "impl": [
     {
-     "at": "server/src/rules.rs:251",
+     "at": "server/src/rules.rs:252",
      "has": "login_failures:"
     },
     {
-     "at": "server/src/rules.rs:252",
+     "at": "server/src/rules.rs:253",
      "has": "login_window_ms:"
     },
     {
-     "at": "server/src/app.rs:589",
+     "at": "server/src/app.rs:591",
      "has": "let window"
     }
    ],
@@ -17941,7 +17941,7 @@
    "text": "Out of scope: phone app, voice chat, message editing, regenerating an answer.",
    "impl": [
     {
-     "at": "server/src/http.rs:512",
+     "at": "server/src/http.rs:515",
      "has": "pub fn router"
     },
     {
@@ -17965,11 +17965,11 @@
    "text": "BlackShard is polled every 10 s and counted down after 30 s of silence.",
    "impl": [
     {
-     "at": "server/src/rules.rs:243",
+     "at": "server/src/rules.rs:244",
      "has": "liveness_every_ms:"
     },
     {
-     "at": "server/src/rules.rs:244",
+     "at": "server/src/rules.rs:245",
      "has": "liveness_dead_ms:"
     },
     {
@@ -17977,7 +17977,7 @@
      "has": "let every"
     },
     {
-     "at": "server/src/app.rs:1379",
+     "at": "server/src/app.rs:1381",
      "has": "let dead"
     }
    ],
@@ -17995,7 +17995,7 @@
    "text": "Attached files may total at most 45 MB.",
    "impl": [
     {
-     "at": "server/src/rules.rs:316",
+     "at": "server/src/rules.rs:317",
      "has": "attachments_total_bytes:"
     },
     {
@@ -18098,7 +18098,7 @@
    "text": "0.1 m path grid, doors never make the walk wait, cut walls 0.35 m, see-through boards, translucent occluding items.",
    "impl": [
     {
-     "at": "server/src/rules.rs:276",
+     "at": "server/src/rules.rs:277",
      "has": "grid_mm:"
     },
     {
@@ -18134,7 +18134,7 @@
    "text": "Corridor pastime durations follow 7.3.",
    "impl": [
     {
-     "at": "server/src/rules.rs:566",
+     "at": "server/src/rules.rs:567",
      "has": "pub const LEISURE_MS"
     }
    ],
@@ -18153,11 +18153,11 @@
    "text": "Moments outside tools use the B.0 general moves (think, talk, queue, approval, error, denied, stopped...).",
    "impl": [
     {
-     "at": "server/src/body.rs:1240",
+     "at": "server/src/body.rs:1244",
      "has": "fn agent_job"
     },
     {
-     "at": "server/src/body.rs:1636",
+     "at": "server/src/body.rs:1642",
      "has": "pub fn body_talk"
     },
     {
@@ -18183,11 +18183,11 @@
    "text": "Moves have enter, loop and exit parts, and a cut exit (standing up) takes at most 1 second.",
    "impl": [
     {
-     "at": "server/src/rules.rs:292",
+     "at": "server/src/rules.rs:293",
      "has": "exit_cut_ms:"
     },
     {
-     "at": "server/src/body.rs:458",
+     "at": "server/src/body.rs:461",
      "has": "let exit"
     },
     {
@@ -18211,7 +18211,7 @@
    "text": "When BlackShard drops, robots return to their docks.",
    "impl": [
     {
-     "at": "server/src/body/robots.rs:384",
+     "at": "server/src/body/robots.rs:386",
      "has": "pub(crate) fn robots_close"
     }
    ],
@@ -18245,7 +18245,7 @@
    "text": "An actor thinking between tools gives its copy up.",
    "impl": [
     {
-     "at": "server/src/body.rs:1153",
+     "at": "server/src/body.rs:1157",
      "has": "fn yield_copy"
     }
    ],
@@ -18282,15 +18282,15 @@
    "text": "Activity window, HTTP endpoints, cookie and server time follow 9.1 and 15.",
    "impl": [
     {
-     "at": "server/src/http.rs:529",
+     "at": "server/src/http.rs:532",
      "has": ".route(\"/api/activity\","
     },
     {
-     "at": "server/src/rules.rs:707",
+     "at": "server/src/rules.rs:708",
      "has": "pub const COOKIE"
     },
     {
-     "at": "server/src/protocol.rs:836",
+     "at": "server/src/protocol.rs:901",
      "has": "pub server_time: i64,"
     }
    ],
@@ -18338,7 +18338,7 @@
    "text": "Markers (robot title, lit item, lock, queue number), OS notifications and the chat title follow 16.3 and 16.4.",
    "impl": [
     {
-     "at": "server/src/body.rs:382",
+     "at": "server/src/body.rs:384",
      "has": "fn item_state"
     },
     {
@@ -18378,11 +18378,11 @@
    "text": "Conversations and the activity log can be deleted.",
    "impl": [
     {
-     "at": "server/src/http.rs:529",
+     "at": "server/src/http.rs:532",
      "has": ".route(\"/api/activity\","
     },
     {
-     "at": "server/src/http.rs:533",
+     "at": "server/src/http.rs:536",
      "has": ".route(\"/api/conversations/{id}\","
     }
    ],
@@ -18403,19 +18403,19 @@
    "text": "Lists page 20 by default, at most 100.",
    "impl": [
     {
-     "at": "server/src/rules.rs:313",
+     "at": "server/src/rules.rs:314",
      "has": "page_default:"
     },
     {
-     "at": "server/src/rules.rs:314",
+     "at": "server/src/rules.rs:315",
      "has": "page_max:"
     },
     {
-     "at": "server/src/rules.rs:357",
+     "at": "server/src/rules.rs:358",
      "has": "list_limit:"
     },
     {
-     "at": "server/src/rules.rs:358",
+     "at": "server/src/rules.rs:359",
      "has": "list_limit_max:"
     }
    ],
@@ -18436,11 +18436,11 @@
    "text": "The general moves are the same for the agent and the robots.",
    "impl": [
     {
-     "at": "src/anim/actor.ts:259",
+     "at": "src/anim/actor.ts:260",
      "has": "export type ActorOptions"
     },
     {
-     "at": "src/anim/actor.ts:555",
+     "at": "src/anim/actor.ts:561",
      "has": "if (this.robot && f.eyes === undefined)"
     },
     {
@@ -18730,7 +18730,7 @@
      "has": "function lock"
     },
     {
-     "at": "src/anim/actor.ts:570",
+     "at": "src/anim/actor.ts:576",
      "has": "const lock"
     },
     {
@@ -18771,7 +18771,7 @@
      "has": "id: \"error\","
     },
     {
-     "at": "src/anim/actor.ts:569",
+     "at": "src/anim/actor.ts:575",
      "has": "const flash"
     }
    ],
@@ -19637,7 +19637,7 @@
      "has": "\"id\": \"chess\""
     },
     {
-     "at": "src/anim/kits/corridor/chess.ts:266",
+     "at": "src/anim/kits/corridor/chess.ts:277",
      "has": "id: \"chess\","
     }
    ],
@@ -20404,11 +20404,11 @@
    "text": "Robots use the same tool animations as the agent.",
    "impl": [
     {
-     "at": "src/anim/actor.ts:259",
+     "at": "src/anim/actor.ts:260",
      "has": "export type ActorOptions"
     },
     {
-     "at": "src/anim/actor.ts:438",
+     "at": "src/anim/actor.ts:444",
      "has": "const ctx"
     },
     {
@@ -22401,7 +22401,7 @@
      "has": "pub fn watch_question"
     },
     {
-     "at": "server/src/body.rs:1532",
+     "at": "server/src/body.rs:1537",
      "has": "pub fn body_asking"
     },
     {
@@ -24234,7 +24234,7 @@
    "text": "result_page has no animation of its own; the last move at the item that produced the result continues.",
    "impl": [
     {
-     "at": "src/anim/ekb.ts:175",
+     "at": "src/anim/ekb.ts:178",
      "has": "export const CONTINUES"
     },
     {
@@ -24242,7 +24242,7 @@
      "has": "return known(Rule::Continue);"
     },
     {
-     "at": "server/src/body.rs:1393",
+     "at": "server/src/body.rs:1397",
      "has": "Rule::Continue | Rule::Deny(_) =>"
     }
    ],
@@ -24335,7 +24335,7 @@
      "has": "self.mirror_conversation(conversation_id);"
     },
     {
-     "at": "server/src/app.rs:978",
+     "at": "server/src/app.rs:980",
      "has": "self.mirror_world(world_id);"
     }
    ],
@@ -24542,7 +24542,7 @@
      "has": "const engramReply: MoveDef = {"
     },
     {
-     "at": "server/src/body.rs:1107",
+     "at": "server/src/body.rs:1111",
      "has": "if p.id == anims::ENGRAM_REPLY {"
     }
    ],
@@ -24705,7 +24705,7 @@
     },
     {
      "at": "server/src/note.rs:34",
-     "has": "pub const PARTS: &[Part] = &[here, life, summaries, rooms];"
+     "has": "pub const PARTS: &[Part] = &[here, life, crate::minigames::play::note, summaries, rooms];"
     }
    ],
    "rust": [
@@ -24765,7 +24765,7 @@
      "has": "room: { max: 9"
     },
     {
-     "at": "server/src/rules.rs:771",
+     "at": "server/src/rules.rs:772",
      "has": "pub const ROOM_PEOPLE_MAX: usize = 9;"
     }
    ],
@@ -24785,7 +24785,7 @@
    "text": "AnimationStart gains optional people and lit fields, which the server computes from the stored room and the call's add, remove and to.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:289",
+     "at": "server/src/protocol.rs:292",
      "has": "pub people: Option<u32>,"
     },
     {

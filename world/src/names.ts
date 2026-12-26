@@ -157,6 +157,16 @@ export const ACTIVITIES: Record<string, Name> = {
   telescope: { tr: "Teleskop", en: "Telescope" },
   laundry: { tr: "Çamaşır izleme", en: "Watching the laundry" },
   chess: { tr: "Satranç", en: "Chess" },
+  game_chess: { tr: "Seninle satranç", en: "Chess with you" },
+  board_game: { tr: "Seninle masa oyunu", en: "A board game with you" },
+  darts_game: { tr: "Seninle dart", en: "Darts with you" },
+  pool_game: { tr: "Seninle bilardo", en: "Pool with you" },
+  game_dama: { tr: "Seninle dama", en: "Turkish draughts with you" },
+  game_tavla: { tr: "Seninle tavla", en: "Backgammon with you" },
+  game_darts: { tr: "Seninle dart", en: "Darts with you" },
+  game_pool: { tr: "Seninle bilardo", en: "Pool with you" },
+  game_bowling: { tr: "Seninle bowling", en: "Bowling with you" },
+  game_archery: { tr: "Seninle okçuluk", en: "Archery with you" },
   planet: { tr: "Gezegen maketi", en: "Planet model" },
   gallery: { tr: "Tablo galerisi", en: "Picture gallery" },
   garden: { tr: "İç bahçe", en: "Garden" },
@@ -262,6 +272,7 @@ export const TOOLS: Record<string, Name> = {
   proactive_update: { tr: "Uyanma ayarı", en: "Wake setting" },
   chat_history: { tr: "Sohbet geçmişi", en: "Chat history" },
   wake_settings: { tr: "Uyanma ayarları", en: "Wake settings" },
+  game: { tr: "Masa oyunu", en: "Board game" },
   live: { tr: "Evrende yaşama", en: "Living in the world" },
   activity: { tr: "Etkinlik kaydı", en: "Activity record" },
   task_create: { tr: "Görev oluşturma", en: "Create a task" },
@@ -320,7 +331,7 @@ export function baseId(id: string): string {
   return SURFACES.includes(id.slice(dot + 1)) && TOOLS[head] ? head : id;
 }
 
-export const WORLD_TOOLS = ["live", "activity", "chat_history", "wake_settings"];
+export const WORLD_TOOLS = ["live", "activity", "chat_history", "wake_settings", "game"];
 
 export function worldTool(id: string): string | null {
   const bare = id.slice(id.lastIndexOf("__") + (id.includes("__") ? 2 : 0));
