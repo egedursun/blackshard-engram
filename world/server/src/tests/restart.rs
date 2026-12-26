@@ -240,3 +240,28 @@ async fn a_new_profile_language_tells_the_client_to_list_the_tools_again_in_that
     assert_eq!(english, crate::text::say(crate::text::Code::LiveDescription, crate::text::Lang::En));
     drop(client);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_late_job_end_from_blackshard_never_rewrites_the_status_the_world_already_closed_the_job_with() {
+    let sc = scene(paced(20)).await;
+    let job = Fake::job("trigger", super::body::owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let id = store::job_by_blackshard(&sc.w.app.db(), sc.c, job["id"].as_str().unwrap()).unwrap().unwrap().id;
+    assert!(sc.w.app.finish_job(sc.world, &id, "error", None, true).unwrap());
+    sc.fake.job_end(&job, "stopped", "son söz").await.unwrap();
+    let row = store::job(&sc.w.app.db(), &id).unwrap().unwrap();
+    assert_eq!(row.status, "error", "the world's own close stands");
+    assert_eq!(row.embodied, Body::None);
+    let running = Fake::job("trigger", super::body::owner());
+    sc.fake.job_start(&running).await.unwrap();
+    sc.fake.job_end(&running, "stopped", "").await.unwrap();
+    let id = store::job_by_blackshard(&sc.w.app.db(), sc.c, running["id"].as_str().unwrap())
+        .unwrap()
+        .unwrap()
+        .id;
+    assert_eq!(
+        store::job(&sc.w.app.db(), &id).unwrap().unwrap().status,
+        "stopped",
+        "a running job takes BlackShard's status"
+    );
+}
