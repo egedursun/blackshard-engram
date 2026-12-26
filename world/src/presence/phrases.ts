@@ -1,3 +1,4 @@
+import { SNACKS, moveId } from "../items/snacks";
 import { ACTIVITIES, TOOLS, baseId, worldTool } from "../names";
 import { DRINKS } from "../items/drinks";
 
@@ -65,6 +66,10 @@ export function toolGroup(id: string): ToolGroup | null {
   for (const [re, group] of GROUP_OF) if (re.test(base)) return group;
   return null;
 }
+
+const EATING: Record<string, Phrase> = Object.fromEntries(
+  SNACKS.map((s) => [moveId(s), { tr: `${s.tr.charAt(0).toLocaleUpperCase("tr-TR")}${s.tr.slice(1)} yiyor`, en: `Eating ${s.en_a}` }]),
+);
 
 export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   idle: { tr: "Dinleniyor", en: "Taking it easy" },
@@ -160,6 +165,7 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   robot_lift_up: { tr: "Asansörle yukarı çıkıyor", en: "Riding the lift up" },
   robot_dock_in: { tr: "Yuvasına dönüyor", en: "Going back to its bay" },
   robot_lift_down: { tr: "Depoya iniyor", en: "Going down to storage" },
+  ...EATING,
 };
 
 export const STATES = {

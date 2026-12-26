@@ -1,7 +1,16 @@
 import { DRINKS } from "./items/drinks";
+import { SNACKS } from "./items/snacks";
 
 export type Name = { tr: string; en: string };
 export type NameLang = "tr" | "en";
+
+function upper(text: string, lang: NameLang): string {
+  return text.charAt(0).toLocaleUpperCase(lang === "tr" ? "tr-TR" : "en-GB") + text.slice(1);
+}
+
+export function variantNames(kind: string, head: Name, list: readonly { id: string; tr: string; en: string }[]): Record<string, Name> {
+  return Object.fromEntries(list.map((v) => [`${kind}.${v.id}`, { tr: `${head.tr} · ${upper(v.tr, "tr")}`, en: `${head.en} · ${upper(v.en, "en")}` }]));
+}
 
 export const ITEMS: Record<string, Name> = {
   aquarium: { tr: "Akvaryum", en: "Aquarium" },
@@ -37,6 +46,7 @@ export const ITEMS: Record<string, Name> = {
   obsidian_table: { tr: "Obsidyen sekizgen masa", en: "Obsidian octagonal table" },
   orb_bench: { tr: "Anı küresi tezgâhı", en: "Memory orb bench" },
   orb_cabinet: { tr: "Anı küresi dolabı", en: "Memory orb cabinet" },
+  pantry: { tr: "Kiler dolabı", en: "Pantry" },
   planet_model: { tr: "Gezegen maketi", en: "Planet model" },
   plant_wall: { tr: "Bitki duvarı", en: "Plant wall" },
   planter: { tr: "Saksılık", en: "Planter" },
@@ -93,10 +103,6 @@ export const NEEDS: Record<string, Name> = {
   toilet: { tr: "Tuvalet", en: "Toilet" },
   movement: { tr: "Hareket", en: "Movement" },
 };
-
-function upper(text: string, lang: NameLang): string {
-  return text.charAt(0).toLocaleUpperCase(lang) + text.slice(1);
-}
 
 export const ACTIVITIES: Record<string, Name> = {
   idle: { tr: "Durma", en: "Idle" },
@@ -194,6 +200,8 @@ export const ACTIVITIES: Record<string, Name> = {
   robot_lift_up: { tr: "Asansörle çıkış", en: "Up the lift" },
   robot_dock_in: { tr: "Yuvaya dönüş", en: "Back to the bay" },
   robot_lift_down: { tr: "Depoya iniş", en: "Down to storage" },
+  ...variantNames("snack", { tr: "Atıştırma", en: "Snack" }, SNACKS.filter((s) => s.menu === "snack")),
+  ...variantNames("fruit", { tr: "Meyve", en: "Fruit" }, SNACKS.filter((s) => s.menu === "fruit")),
   ...Object.fromEntries(DRINKS.map((d) => [`bar.${d.id}`, { tr: `Bar · ${upper(d.tr, "tr")}`, en: `Bar · ${upper(d.en, "en")}` }])),
 };
 
