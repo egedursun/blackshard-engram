@@ -199,7 +199,7 @@ describe("the chat panel", () => {
       r.push({ type: "approval", actor: "agent", job_id: "j", call_id: "c", tool: "shell_run", state: "waiting", item: null });
       expect(r.$("[data-approval]")!.textContent).not.toContain("shell_run");
       expect(r.notified).toEqual([["Engram", "Onay bekliyor: Komut çalıştırma"]]);
-      expect(r.$("[data-approval-title]")!.textContent).toBe("Ajan bir komut çalıştırmak istiyor");
+      expect(r.$("[data-approval-title]")!.textContent).toBe("Engram bir komut çalıştırmak istiyor");
       expect(r.$("[data-approval]")!.textContent).not.toContain("Komut çalıştırma");
       r.push({ type: "message", ...msg({ message_id: 40, conversation_id: 2, text: "Aklıma sen geldin." }) });
       expect(r.notified.at(-1)).toEqual(["Engram yazdı", "Aklıma sen geldin."]);

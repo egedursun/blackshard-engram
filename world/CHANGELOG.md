@@ -124,6 +124,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The sign-in screen says when the connection's BlackShard profile is signed out, naming the engram when it knows it, instead of "BlackShard can't be reached". It shows that it is waiting and signs you in by itself, with the key you entered or the one the app keeps, as soon as you sign in to that profile in BlackShard; on the Mac it can bring BlackShard forward. "Can't be reached" now means only that nothing answers at the address: an API that is off, a server that isn't BlackShard, a world with no valid key left and BlackShard's other answers each get their own message at sign-in, when a connection moves to a new address and in the panel's tools.
 - In a Specter conversation, messages you typed yourself in BlackShard now show as your own message, not as a warning.
 - The Specters note in settings writes *Engrav* the way BlackShard does in Turkish.
+- **The activity log and the Info guide.** Every log entry reads as a sentence: a nap or a read names its seat, World's own tools and the games with you have their own lines, a running cryo or robot move says what is happening, music names the track and the TV the programme or channel. The log's name filter offers only what the log can hold. Info's room cards come from the house itself, with every room and the corridors, and use the same room names as the log; the status card wraps a long engram name; and the header chip says when job and tool steps are off or not arriving instead of "Connected".
 
 ## [0.0.1]
 

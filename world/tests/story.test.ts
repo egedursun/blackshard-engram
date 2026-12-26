@@ -214,7 +214,11 @@ describe("every kind World logs is told as a sentence", () => {
   });
 
   it("offers in the name filter only the needs and pastimes the log can hold, every one of them", () => {
-    const logged = [...firsts(LIFE_RS, "LIFE"), ...firsts(LIFE_RS, "LEISURE"), ...firsts(LIFE_RS, "ASKED")];
+    const games = rust("minigames.rs");
+    const tool = /pub const TOOL: &str = "([^"]+)";/.exec(games)![1];
+    const played = [.../pub fn as_str\(self\)[^{]*\{\s*match self \{([\s\S]*?)\n\s*\}/.exec(games)![1].matchAll(/=> "([^"]+)"/g)].map((m) => `${tool}_${m[1]}`);
+    expect(played.length).toBeGreaterThan(0);
+    const logged = [...firsts(LIFE_RS, "LIFE"), ...firsts(LIFE_RS, "LEISURE"), ...firsts(LIFE_RS, "ASKED"), ...firsts(LIFE_RS, "STAGED"), ...played];
     const offered = namesFor("leisure", "en").map((o) => o.value);
     expect(offered.filter((v) => !logged.includes(v) && v !== CONSTS.CRYO_IN && v !== CONSTS.CRYO_OUT)).toEqual([]);
     expect(logged.filter((v) => !offered.includes(v))).toEqual([]);

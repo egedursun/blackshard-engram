@@ -113,6 +113,7 @@ const TOOL_LINES: Record<string, Line> = {
   proactive_update: { tr: ["Uyanma zamanını değiştirdi", "Uyanma zamanını değiştirdi"], en: ["Changed when it wakes up", "Changed when it wakes up"] },
   chat_history: { tr: ["Sohbet geçmişinde aradı: “{x}”", "Sohbet geçmişine baktı"], en: ["Searched the chat history for “{x}”", "Looked back through the chat history"], keys: ["query"] },
   wake_settings: { tr: ["Uyanma ayarlarını düzenledi", "Uyanma ayarlarını düzenledi"], en: ["Adjusted its wake settings", "Adjusted its wake settings"] },
+  game: { tr: ["Seninle oynadığı oyunda sırasını oynadı", "Seninle oynadığı oyunda sırasını oynadı"], en: ["Took its turn in the game with you", "Took its turn in the game with you"] },
   task_create: { tr: ["Görev oluşturdu: “{x}”", "Bir görev oluşturdu"], en: ["Created a task: “{x}”", "Created a task"], keys: TITLE },
   task_update: { tr: ["Bir görevi güncelledi: “{x}”", "Bir görevi güncelledi"], en: ["Updated a task: “{x}”", "Updated a task"], keys: ["title", "status"] },
   task_list: { tr: ["Görevlere göz attı", "Görevlere göz attı"], en: ["Looked over the tasks", "Looked over the tasks"] },
