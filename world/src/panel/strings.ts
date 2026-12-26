@@ -128,7 +128,7 @@ export const STRINGS = {
   world: { tr: "Evren", en: "World" },
   brandSub: { tr: "BlackShard", en: "BlackShard" },
   settings: { tr: "Ayarlar", en: "Settings" },
-  infoButton: { tr: "Tanıtım, rehber ve SSS", en: "Introduction, guide and FAQ" },
+  infoButton: { tr: "Hakkında", en: "About" },
   showList: { tr: "Sohbetleri göster", en: "Show conversations" },
   hideList: { tr: "Sohbetleri gizle", en: "Hide conversations" },
   backToChat: { tr: "Açık sohbete dön", en: "Back to the open chat" },

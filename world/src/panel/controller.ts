@@ -430,7 +430,7 @@ export class PanelController {
       await this.deps.api.login({ connection_id, api_key });
     } catch (e) {
       if (this.state.phase !== "login" || this.state.loginError?.code !== LOCKED_CODE) return;
-      if (e instanceof ApiError && e.text.code !== LOCKED_CODE) {
+      if (e instanceof ApiError && e.text && e.text.code !== LOCKED_CODE) {
         this.state.loginError = e.text;
         this.emit();
         return;
@@ -473,7 +473,7 @@ export class PanelController {
       this.open();
       return true;
     } catch (e) {
-      if (e instanceof ApiError && e.text.code === LOCKED_CODE) this.waitForSignIn(connection_id, api_key);
+      if (e instanceof ApiError && e.text?.code === LOCKED_CODE) this.waitForSignIn(connection_id, api_key);
       return e instanceof ApiError ? e.text : null;
     }
   }
@@ -676,6 +676,15 @@ export class PanelController {
     this.emit();
   }
 
+  private redress(): void {
+    void this.deps.api.settings().then(
+      (s) => {
+        if (s?.looks) character.serve(s.looks);
+      },
+      () => {},
+    );
+  }
+
   receive(env: ServerEnvelope): void {
     this.queue.push(env);
     if (this.scheduled) return;
@@ -690,6 +699,7 @@ export class PanelController {
     let changed = false;
     for (const env of batch) {
       this.deps.onEvent?.(env);
+      if (env.event.type === "activity_state" && env.event.activity === "wardrobe" && env.event.status === "done") this.redress();
       if (this.ui.sending && (env.event.type === "message" || env.event.type === "chat_state" || env.event.type === "refused" || env.event.type === "conversation")) {
         this.doneSending(false);
         changed = true;
