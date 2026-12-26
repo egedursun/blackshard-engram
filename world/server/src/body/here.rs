@@ -58,7 +58,11 @@ impl Stage {
             let food = a
                 .variant
                 .filter(|v| crate::choices::moves(a.kind.name, v) && crate::rules::snacks::snack_of(v).is_some());
-            (food.map_or(Doing::Life(a.kind.name), Doing::Eating), act_item)
+            let kind = match a.wear.as_ref().is_some_and(|d| !d.beats.is_empty()) {
+                true => crate::rules::wardrobe::DRESSING,
+                false => a.kind.name,
+            };
+            (food.map_or(Doing::Life(kind), Doing::Eating), act_item)
         } else if playing.is_some_and(|p| p.id == crate::life::CRYO_IN) {
             (Doing::Cryo, house().copies_of(crate::rules::AGENT_HOME).next().map(|i| i.id.as_str()))
         } else if let Some(seat) = playing.and_then(|p| p.seat) {

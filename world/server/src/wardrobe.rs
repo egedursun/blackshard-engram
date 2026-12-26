@@ -699,6 +699,7 @@ pub struct DressView {
 pub struct Dressing {
     pub look: Look,
     pub beats: Vec<DressBeat>,
+    pub changed: Vec<Value>,
     pub put: usize,
 }
 
@@ -736,6 +737,11 @@ fn put_on(look: &mut Look, to: &Look, part: &str) {
 
 pub fn dressing(from: &Look, to: &Look) -> Dressing {
     let mut beats: Vec<DressBeat> = Vec::new();
+    let changed: Vec<Value> = DRESS_ORDER
+        .iter()
+        .filter(|part| part_of(from, part) != part_of(to, part))
+        .map(|part| json!({ "part": part, "was": part_of(from, part), "now": part_of(to, part) }))
+        .collect();
     let mut now = from.clone();
     let mut held: Vec<String> = Vec::new();
     for part in DRESS_ORDER {
@@ -759,6 +765,7 @@ pub fn dressing(from: &Look, to: &Look) -> Dressing {
     Dressing {
         look: to.clone(),
         beats,
+        changed,
         put: 0,
     }
 }

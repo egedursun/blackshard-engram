@@ -618,6 +618,9 @@ pub struct ActivityView {
     pub ends_at: Option<i64>,
     pub gained: Option<f64>,
     pub at: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub dressing: Option<bool>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]

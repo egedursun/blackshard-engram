@@ -997,6 +997,7 @@ impl Stage {
             ends_at,
             gained: gained.map(round1),
             at,
+            dressing: act.wear.as_ref().is_some_and(|d| !d.beats.is_empty()).then_some(true),
         }
     }
 
@@ -1565,6 +1566,9 @@ impl Stage {
         input["wear"] = serde_json::json!(told.worn);
         input["hair"] = serde_json::json!(told.hair);
         input["beard"] = serde_json::json!(told.beard);
+        if !d.changed.is_empty() {
+            input["changed"] = serde_json::json!(d.changed);
+        }
         act.input = input.to_string();
         act.planned_ms = needs::paced(crate::wardrobe::dress_ms(d.beats.len()) as u64, &self.rules).round() as i64;
         act.wear = Some(Box::new(d.clone()));
@@ -3943,6 +3947,69 @@ mod tests {
             crate::wardrobe::dress_ms(0),
             "a visit that only browses lasts two beats"
         );
+    }
+
+    fn first_input(out: &Out) -> serde_json::Value {
+        let row = out
+            .life
+            .iter()
+            .find_map(|w| match w {
+                LifeWrite::Row(r) if r.activity == life::WARDROBE => Some(r.input.clone()),
+                _ => None,
+            })
+            .unwrap();
+        serde_json::from_str(&row).unwrap()
+    }
+
+    #[test]
+    fn a_dressing_run_is_told_as_dressing_with_what_changed_and_a_browse_stays_a_browse() {
+        let mut st = still();
+        let today = crate::wardrobe::legacy(crate::protocol::Physique::Female);
+        let mut next = today.clone();
+        next.top = Some(worn("sweater", "red"));
+        next.beard = crate::wardrobe::Hair {
+            style: "goatee".into(),
+            colour: "brown".into(),
+            tone: None,
+        };
+        let kind = life::kind(life::WARDROBE).unwrap();
+        let ask = |wear: Option<crate::wardrobe::Dressing>| Request {
+            kind,
+            variant: None,
+            minutes: None,
+            book: None,
+            game: None,
+            wear: wear.map(Box::new),
+        };
+        let mut out = Out::default();
+        request(&mut st, "j1", ask(Some(crate::wardrobe::dressing(&today, &next))), 1_000, &mut out);
+        let views: Vec<Option<bool>> = out
+            .events
+            .iter()
+            .filter_map(|e| match e {
+                ServerEvent::ActivityState(a) if a.activity == life::WARDROBE => Some(a.dressing),
+                _ => None,
+            })
+            .collect();
+        assert!(!views.is_empty() && views.iter().all(|d| *d == Some(true)), "{views:?}");
+        let input = first_input(&out);
+        let parts: Vec<&str> = input["changed"].as_array().unwrap().iter().filter_map(|c| c["part"].as_str()).collect();
+        assert_eq!(parts, ["top", "beard"]);
+        assert_eq!(input["changed"][0]["now"]["piece"], "sweater");
+        assert_eq!(input["changed"][0]["was"]["piece"], "tshirt");
+        assert_eq!(input["changed"][1]["now"]["style"], "goatee");
+        let running = (1_000..400_000).step_by(500).find(|t| {
+            let mut o = Out::default();
+            st.life_tick(&tick(*t, Some("j1")), &mut o);
+            matches!(st.life.running.as_ref().map(|a| a.phase), Some(Phase::Running { .. }))
+        });
+        let at = running.unwrap() + 1_000;
+        assert_eq!(st.seen(at).doing, crate::here::Doing::Life(crate::rules::wardrobe::DRESSING));
+        let mut st = still();
+        let mut out = Out::default();
+        request(&mut st, "j2", ask(None), 1_000, &mut out);
+        assert!(out.events.iter().all(|e| !matches!(e, ServerEvent::ActivityState(a) if a.dressing.is_some())));
+        assert!(first_input(&out).get("changed").is_none(), "a browse records no change");
     }
 
     fn still() -> Stage {

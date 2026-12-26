@@ -17,6 +17,7 @@ Each release of the Engram World desktop app has a section here; the release wor
 
 ### Fixed
 - Dressing at the wardrobe now changes the engram's clothes on screen as each piece goes on, instead of after a 30-second stand at the open door. The engram opens the door, takes each new piece from the rail, puts it on with its own motion (a top over the head, a jacket's sleeves, trousers, shoes, a hand through the hair), steps back and closes the door. Each piece takes 2.8 seconds and the swap happens mid-motion, so changing three pieces takes about 15 seconds from opening the door to closing it. Every open screen redraws at that moment, and a reload shows what is already on. A visit that only browses takes 9 seconds.
+- While the engram dresses, the status card reads "Getting dressed" and the activity log names what changed, for example "Got dressed: red sweater, grey trousers · Beard: goatee, brown". "Picking something to wear" is kept for a visit that only browses.
 - Collective notes and reports in the world stop after two or three lines, as in BlackShard, instead of showing in full.
 
 ## 0.0.1

@@ -679,3 +679,4 @@ pub const DRESS_ANIM: &str = "wardrobe";
 pub const DRESS_ORDER: [&str; 11] = ["one_piece", "top", "outer", "bottom", "socks", "shoes", HAIR, BEARD, "extra", "head", "eyewear"];
 pub const DRESS_SWAP_PERMILLE: i64 = 560;
 pub const BROWSE_BEATS: i64 = 2;
+pub const DRESSING: &str = "dressing";
