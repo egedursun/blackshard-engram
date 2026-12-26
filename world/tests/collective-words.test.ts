@@ -38,7 +38,7 @@ const HOME: [string, string][] = [
   ["specters.kinds.", "collective.specters.kinds."],
 ];
 
-const WORLD_ONLY = ["world.reply", "world.decided.accepted", "world.decided.declined", "world.notice", "world.files", "world.fileNote", "world.waitingApproval", "world.payLimit.where"];
+const WORLD_ONLY = ["world.reply", "world.typed", "world.decided.accepted", "world.decided.declined", "world.notice", "world.files", "world.fileNote", "world.waitingApproval", "world.payLimit.where"];
 
 const WHERE: Record<string, Record<"tr" | "en", [string, string]>> = {
   "world.blockBody": { en: ["the chat settings", "BlackShard's chat settings"], tr: ["sohbet ayarlarındaki", "BlackShard'da sohbet ayarlarındaki"] },

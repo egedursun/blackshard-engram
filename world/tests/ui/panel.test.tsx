@@ -56,7 +56,7 @@ describe("the chat panel", () => {
     expect(r.sent).toContainEqual({ type: "conversation_open", conversation_id: 1 });
     type(r, "  merhaba  ");
     enter(r);
-    expect(r.sent.at(-1)).toEqual({ type: "send", text: "merhaba", conversation_id: 1 });
+    expect(r.sent.at(-1)).toEqual({ type: "send", text: "merhaba", conversation_id: 1, nonce: expect.any(String) });
     expect((r.$("[data-composer] textarea") as HTMLTextAreaElement).value).toBe("");
   });
 
@@ -66,8 +66,8 @@ describe("the chat panel", () => {
     r.push({ type: "message", ...msg({ message_id: 9, seq: 2, status: "streaming" }) });
     expect(within(row(9)!).getByRole("status", { name: "Cevap yazılıyor" })).toBeTruthy();
     r.push({ type: "chat_state", answering: { conversation_id: 1, message_id: 9, stopping: false }, queued: [] });
-    r.push({ type: "chat_delta", message_id: 9, conversation_id: 1, text: "Mer" });
-    r.push({ type: "chat_delta", message_id: 9, conversation_id: 1, text: "haba" });
+    r.push({ type: "chat_delta", message_id: 9, conversation_id: 1, text: "Mer", at: 0 });
+    r.push({ type: "chat_delta", message_id: 9, conversation_id: 1, text: "haba", at: 3 });
     expect(row(9)!.querySelector("p")!.textContent).toBe("Merhaba");
     expect(row(9)!.querySelector("[data-caret]")).not.toBeNull();
     expect(r.$('[data-action="send"]')!.getAttribute("aria-label")).toBe("Sıraya ekle");
@@ -109,10 +109,10 @@ describe("the chat panel", () => {
     type(r, "vazgeç, şunu yap");
     expect(now().disabled).toBe(false);
     fireEvent.click(now());
-    expect(r.sent.at(-1)).toEqual({ type: "send_now", text: "vazgeç, şunu yap", conversation_id: 1 });
+    expect(r.sent.at(-1)).toEqual({ type: "send_now", text: "vazgeç, şunu yap", conversation_id: 1, nonce: expect.any(String) });
     type(r, "bir daha");
     enter(r, { ctrlKey: true });
-    expect(r.sent.at(-1)).toEqual({ type: "send_now", text: "bir daha", conversation_id: 1 });
+    expect(r.sent.at(-1)).toEqual({ type: "send_now", text: "bir daha", conversation_id: 1, nonce: expect.any(String) });
   });
 
   it("shows each error state: retry button, countdown, step limit without retry", async () => {
@@ -185,13 +185,13 @@ describe("the chat panel", () => {
     await act(() => r.c.attach([file("not.txt", 10), file("liste.txt", 20)]));
     expect(r.$$("[data-composer] [data-chip-name]").map((c) => c.textContent)).toEqual(["not.txt", "liste.txt"]);
     fireEvent.click(r.$('[data-action="send"]')!);
-    expect(r.sent.at(-1)).toEqual({ type: "send", text: "", conversation_id: 1, attachments: [100, 101] });
+    expect(r.sent.at(-1)).toEqual({ type: "send", text: "", conversation_id: 1, attachments: [100, 101], nonce: expect.any(String) });
     expect(r.$$("[data-composer] [data-chip]")).toHaveLength(0);
   });
 
   it("shows the approval warning and the connection state, and notifies while hidden", async () => {
     const r = await rig();
-    r.push(snapshot({ connection: { connection_id: 7, name: "Ev", alive: true, hooks: "setup", warning: text("hooks_setup", "Kancalar kapalı.") } }));
+    r.push(snapshot({ connection: { connection_id: 7, name: "Ev", alive: true, blackshard: "ready", hooks: "setup", warning: text("hooks_setup", "Kancalar kapalı.") } }));
     expect(r.$("[data-warning]")!.textContent).toBe("Kancalar kapalı.");
     expect(r.$("[data-status] .sr-only")!.textContent).toBe("Bağlı · Ev");
     Object.defineProperty(document, "hidden", { value: true, configurable: true });
@@ -324,7 +324,7 @@ describe("the chat panel", () => {
     expect(document.body.textContent).toContain("Henüz sohbet yok");
     type(r, "ilk mesaj");
     enter(r);
-    expect(r.sent.at(-1)).toEqual({ type: "send", text: "ilk mesaj" });
+    expect(r.sent.at(-1)).toEqual({ type: "send", text: "ilk mesaj", nonce: expect.any(String) });
     r.push({ type: "conversation", conversation_id: 3, title: "ilk mesaj", self_started: false, created_at: 5, updated_at: 5 });
     r.push({ type: "message", ...msg({ message_id: 50, conversation_id: 3, role: "person", status: "queued", text: "ilk mesaj" }) });
     expect(r.$("[data-conversation-title]")!.textContent).toBe("ilk mesaj");

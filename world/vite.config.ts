@@ -111,8 +111,12 @@ export const ROOM_DRAWS: Record<string, number> = {
   inceleme: 223,
   gorusme: 113,
   lab: 112,
+  bar: 165,
   muzik: 112,
   teras: 100,
+  oyun: 112,
+  sinema: 112,
+  hobi: 112,
 };
 
 export const MUSIC_ROUTE = "/music/";
@@ -208,6 +212,7 @@ export default defineConfig({
             { name: "ui", test: /node_modules[\\/](@radix-ui|@floating-ui|lucide-react|class-variance-authority|clsx|tailwind-merge)[\\/]/, priority: 15, maxSize: CHUNK_MAX },
             { name: "moves", test: LAZY[0], priority: 12, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
             { name: "scene", test: /[\\/]src[\\/](anim|items|scene|character|fx|live|life|house|layout|nav|names|world|view|probe|boot|hud|presence|settings)[\\/.]/, priority: 10, maxSize: CHUNK_MAX },
+            { name: "words", test: /[\\/]src[\\/]panel[\\/](strings|field-words)\.ts$/, priority: 5, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
           ],
         },
       },

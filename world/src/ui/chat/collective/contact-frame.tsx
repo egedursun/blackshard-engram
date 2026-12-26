@@ -15,7 +15,7 @@ import { DeliveryChip, deliveryAnchor, OfferCard, OfferSlot, OfferStateNote, Off
 import { RatingPicker, RatingStrip, rateable } from "./rating";
 import { BlockButton, PayLimitNote, ReportButton } from "./report";
 import { formatCredits, specterNameOf, useCollective, useWords, type Loaded } from "./shared";
-import { CollectiveNote, DeliveryNote, PeerBubble, ReceivedFiles } from "./talk-parts";
+import { CollectiveNote, DeliveryNote, PeerBubble, ReceivedFiles, TypedMessage } from "./talk-parts";
 
 export type ContactInput = { to?: unknown; specters?: unknown; message?: unknown; files?: unknown };
 export type ContactResult = { message_id?: string; conversation?: string; chat_id?: string };
@@ -41,6 +41,7 @@ export function firstOf(chat: string): First | undefined {
 export type Entry =
   | { key: string; side: "sent"; text: string; at: number; tracked: TalkMessage | null; files: number }
   | { key: string; side: "reply"; text: string; at: number; tracked: TalkMessage | null; message: MessageView }
+  | { key: string; side: "typed"; text: string; at: number }
   | { key: string; side: "note"; at: number; kind: string; state: string; cause: string | null; text: string };
 
 export function entriesOf(messages: readonly MessageView[], chat: string, tracked: readonly TalkMessage[], first?: { text: string; at: number; message_id?: string; files: number }): Entry[] {
@@ -51,6 +52,7 @@ export function entriesOf(messages: readonly MessageView[], chat: string, tracke
     const c = m.collective;
     if (!c || c.chat_id !== chat) continue;
     if (c.kind === "reply") out.push({ key: `m${m.message_id}`, side: "reply", text: m.text, at: m.created_at, tracked: find(c.message), message: m });
+    else if (c.kind === "typed") out.push({ key: `m${m.message_id}`, side: "typed", text: m.text, at: m.created_at });
     else if (c.kind === "agent") c.sent.forEach((s, i) => out.push({ key: `m${m.message_id}:${i}`, side: "sent", text: s.text, at: m.created_at, tracked: find(s.message_id), files: Number(s.files) }));
     else out.push({ key: `m${m.message_id}`, side: "note", at: m.created_at, kind: c.kind, state: c.state ?? "", cause: c.cause, text: m.text });
   }
@@ -248,6 +250,10 @@ function ContactDialog(props: {
                     {e.message.collective?.offer_id && <OfferSlot id={e.message.collective.offer_id} />}
                     {lastReply.has(e.key) && rateable(e.tracked) && e.tracked.id !== latest?.id && <RatingPicker chat={chat} message={e.tracked} onRated={onChanged} className="pl-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 motion-reduce:transition-none" />}
                   </div>
+                </div>
+              ) : e.side === "typed" ? (
+                <div key={e.key} data-entry="typed">
+                  <TypedMessage text={e.text} at={e.at} />
                 </div>
               ) : e.kind === "offer" || e.kind === "decision" ? (
                 <ul key={e.key} data-entry="note" className="list-none">
