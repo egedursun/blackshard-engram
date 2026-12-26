@@ -2,8 +2,9 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { BODIES, BUILDS, OUTFITS, SERVED, lookFor, outfitOf, type BodyType, type Build } from "../src/character/outfit";
 import { JOINTS, buildRig } from "../src/character/rig";
-import { BOTTOMS, TOPS } from "../src/character/wear-rules";
+import { BOTTOMS, ONES, TOPS } from "../src/character/wear-rules";
 import type { Look, Worn } from "../src/protocol";
+import { corners, partsOf, type OBB } from "./obb";
 
 const worn = (piece: string, colour: string): Worn => ({ piece, colour, pattern: "plain", tone: null });
 
@@ -18,6 +19,13 @@ function named(root: THREE.Object3D, name: string, joint?: string): THREE.Mesh[]
   });
   return out;
 }
+
+function shown(o: THREE.Object3D): boolean {
+  for (let q: THREE.Object3D | null = o; q; q = q.parent) if (!q.visible) return false;
+  return true;
+}
+
+const inside = (o: OBB, p: THREE.Vector3) => o.axes.every((a, i) => Math.abs(p.clone().sub(o.center).dot(a)) <= o.half[i] + 1e-6);
 
 const hex = (m: THREE.Mesh) => `#${(m.material as THREE.MeshStandardMaterial).color.getHexString()}`;
 
@@ -204,5 +212,85 @@ describe("bottoms", () => {
           const r = legs(piece, body, build);
           expect(named(r.root, "body.thigh", "thigh.L").length, `${body} ${build} ${piece}`).toBeGreaterThan(0);
         }
+  });
+});
+
+describe("one-pieces and sets", () => {
+  const one = (piece: string, body: BodyType = "female") => rigOf(body, { one_piece: worn(piece, "blue"), top: null, outer: null, bottom: null });
+
+  it("draws each one-piece as one garment from the shoulders down", () => {
+    for (const body of BODIES) {
+      const skin = OUTFITS[body].skin.color;
+      for (const [piece, cut] of Object.entries(ONES)) {
+        const r = one(piece, body);
+        expect(hex(named(r.root, "body.chest")[0]), `${body} ${piece}`).toBe("#3a63b8");
+        expect(hex(named(r.root, "body.hips")[0]), `${body} ${piece}`).toBe("#3a63b8");
+        const shins = named(r.root, "body.shin", "shin.L").map(hex);
+        expect(shins.includes(skin), `${body} ${piece}`).toBe(cut.bottom.leg === "skirt");
+        expect(named(r.root, "body.bottom.waist").length, `${body} ${piece}`).toBe(1);
+      }
+    }
+  });
+
+  it("gives each one-piece what tells it apart", () => {
+    expect(named(one("dress").root, "body.skirt").length).toBeGreaterThan(10);
+    expect(named(one("dress").root, "body.collar.point").length).toBe(0);
+    expect(named(one("jumpsuit").root, "body.collar.point").length).toBe(2);
+    expect(named(one("jumpsuit").root, "body.top.button").length).toBeGreaterThan(3);
+    expect(named(one("jumpsuit").root, "body.bottom.belt").length).toBe(1);
+    const robe = one("bathrobe");
+    expect(named(robe.root, "body.collar.lapel").length).toBe(2);
+    expect(named(robe.root, "body.bottom.belt").length).toBe(3);
+    expect(named(robe.root, "body.skirt").length).toBeGreaterThan(5);
+    const cuffs = named(robe.root, "body.cuff", "forearm.L");
+    expect(cuffs.length).toBe(1);
+    expect(hex(cuffs[0])).not.toBe(hex(named(robe.root, "body.forearm", "forearm.L")[0]));
+  });
+
+  it("hangs the bathrobe and the dress as one wrapped piece to below the knee, solid front and back", () => {
+    for (const body of BODIES)
+      for (const piece of ["bathrobe", "dress"]) {
+        const r = one(piece, body);
+        r.root.updateMatrixWorld(true);
+        const knee = new THREE.Box3().setFromObject(named(r.root, "body.knee", "shin.L")[0]);
+        const parts = named(r.root, "body.skirt").filter(shown).flatMap(partsOf);
+        const hem = new THREE.Box3();
+        for (const o of parts) for (const c of corners(o)) hem.expandByPoint(c);
+        expect(hem.min.y, `${body} ${piece}`).toBeLessThan(knee.min.y - 0.01);
+        for (const y of [hem.min.y + 0.004, (hem.min.y + knee.max.y) / 2, knee.max.y + 0.05])
+          for (const x of [-0.004, 0.004])
+            for (const [from, dir] of [[hem.min.z, 1], [hem.max.z, -1]] as const) {
+              const depths = Array.from({ length: 16 }, (_, k) => from + dir * k * 0.001);
+              const hit = depths.some((z) => parts.some((o) => inside(o, new THREE.Vector3(x, y, z))));
+              expect(hit, `${body} ${piece} ${x} ${y.toFixed(3)} ${dir > 0 ? "back" : "front"}`).toBe(true);
+            }
+      }
+    const robe = one("bathrobe", "male");
+    const edges = named(robe.root, "body.skirt").filter((m) => size(m).x < 0.03 && size(m).z < 0.005);
+    expect(edges.length).toBeGreaterThanOrEqual(2);
+    expect(named(robe.root, "body.top.inner", "spine").length).toBeGreaterThan(0);
+  });
+
+  it("trims the pyjamas with piping in a second tone", () => {
+    const r = rigOf("male", { top: worn("pyjama_top", "navy"), outer: null, bottom: worn("pyjama_bottoms", "navy") });
+    const navy = hex(named(r.root, "body.chest")[0]);
+    const trims = [...named(r.root, "body.cuff", "forearm.L"), ...named(r.root, "body.jacket.band"), ...named(r.root, "body.collar.point")].map(hex);
+    expect(trims.length).toBeGreaterThan(3);
+    for (const t of trims) expect(t).not.toBe(navy);
+    expect(named(r.root, "body.shin", "shin.L").map(hex)).toContain(trims[0]);
+    expect(named(r.root, "body.bottom.waist").length).toBe(1);
+    expect(named(r.root, "body.bottom.cord").length).toBe(4);
+  });
+
+  it("ties the suit's tie on the chest, over the shirt and inside the jacket", () => {
+    for (const body of BODIES) {
+      const r = rigOf(body, { top: worn("shirt", "white"), outer: worn("jacket", "navy"), bottom: worn("trousers", "navy"), extras: [worn("tie", "red")] });
+      const ties = named(r.root, "body.tie");
+      expect(ties.length).toBe(4);
+      const chest = named(r.root, "body.chest")[0];
+      const front = chest.position.z + size(chest).z / 2;
+      for (const m of ties.filter((m) => m.parent?.name === "chest")) expect(m.position.z + size(m).z / 2).toBeLessThanOrEqual(front + 0.0031);
+      expect(new Set(ties.map(hex)).size).toBe(2);
+    }
   });
 });

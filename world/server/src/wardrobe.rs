@@ -331,12 +331,12 @@ pub fn dressed(look: &Look, shortcut: &str, colour: &str) -> Result<Look, Fault>
     out.top = None;
     out.outer = None;
     out.bottom = None;
-    out.extras.retain(|e| !s.pieces.contains(&e.piece.as_str()));
+    out.extras.retain(|e| !SHORTCUTS.iter().any(|t| t.pieces.contains(&e.piece.as_str())));
     for id in s.pieces {
         let p = piece(id).ok_or(Fault::Shortcut)?;
         let w = Worn {
             piece: id.to_string(),
-            colour: p.coloured.then(|| colour.to_string()),
+            colour: p.coloured.then(|| s.fixed.iter().find(|(f, _)| f == id).map_or(colour, |(_, c)| c).to_string()),
             pattern: PLAIN.to_string(),
             tone: None,
         };
@@ -1379,12 +1379,16 @@ mod tests {
         assert_eq!(
             modelled,
             [
+                "dress",
+                "jumpsuit",
+                "bathrobe",
                 TSHIRT,
                 "long_sleeve",
                 "shirt",
                 "sweater",
                 "hoodie",
                 "tank_top",
+                "pyjama_top",
                 JACKET,
                 "jeans",
                 TROUSERS,
@@ -1392,8 +1396,10 @@ mod tests {
                 "shorts",
                 "skirt",
                 "leggings",
+                "pyjama_bottoms",
                 TRAINERS,
-                NO_SOCKS
+                NO_SOCKS,
+                "tie"
             ]
         );
         assert_eq!(
@@ -1418,8 +1424,25 @@ mod tests {
         assert_eq!(suit.outer.as_ref().map(|w| w.piece.as_str()), Some(JACKET));
         assert_eq!(suit.bottom.as_ref().map(|w| w.piece.as_str()), Some(TROUSERS));
         assert_eq!(suit.extras.iter().map(|w| w.piece.as_str()).collect::<Vec<_>>(), ["tie"]);
+        assert_eq!(
+            suit.top.as_ref().and_then(|w| w.colour.as_deref()),
+            Some("white"),
+            "a suit is worn over a white shirt"
+        );
+        assert_eq!(suit.outer.as_ref().and_then(|w| w.colour.as_deref()), Some("navy"));
+        assert_eq!(suit.extras[0].colour.as_deref(), Some("navy"));
+        let pyjamas = dressed(&look, "pyjamas", "blue").unwrap();
+        assert_eq!(
+            (pyjamas.top.unwrap().piece.as_str(), pyjamas.bottom.unwrap().piece.as_str()),
+            ("pyjama_top", "pyjama_bottoms"),
+            "the pyjamas are their own matching set"
+        );
         let again = dressed(&suit, "suit", "black").unwrap();
         assert_eq!(again.extras.len(), 1, "the tie is not doubled");
+        for next in ["pyjamas", "tank_shorts", "tshirt_jeans", "hoodie_joggers", "shirt_trousers"] {
+            let after = dressed(&suit, next, "blue").unwrap();
+            assert!(after.extras.iter().all(|e| e.piece != "tie"), "{next} after the suit leaves the suit's tie off");
+        }
         let casual = dressed(&suit, "tshirt_jeans", "blue").unwrap();
         assert_eq!(
             (
@@ -1526,7 +1549,13 @@ mod tests {
             },
             &mut |_| 0,
         );
-        assert_eq!(suit, Err(Fault::NotModelled), "the tie is not drawn yet");
+        let suit = suit.unwrap();
+        assert_eq!(
+            suit.extras.iter().map(|w| w.piece.as_str()).collect::<Vec<_>>(),
+            ["tie"],
+            "the suit comes with its tie"
+        );
+        assert!(drawable(&suit));
     }
 
     #[test]
@@ -1583,15 +1612,15 @@ mod tests {
     #[test]
     fn what_cannot_be_worn_together_or_is_not_drawn_is_refused() {
         let male = legacy(Physique::Male);
-        let dress = wear(
+        let hat = wear(
             &male,
             &Wear {
-                pieces: vec![asked("dress", Some("red"))],
+                pieces: vec![asked("hat", Some("red"))],
                 ..Wear::default()
             },
             &mut |_| 0,
         );
-        assert_eq!(dress, Err(Fault::NotModelled));
+        assert_eq!(hat, Err(Fault::NotModelled));
         let bare = wear(
             &male,
             &Wear {
@@ -1637,9 +1666,11 @@ mod tests {
                 assert!(l != &today && validate(l).is_ok() && drawable(l));
             }
             let tops: std::collections::HashSet<&str> = all.iter().filter_map(|l| l.top.as_ref().map(|w| w.piece.as_str())).collect();
-            assert_eq!(tops.len(), 6, "{tops:?}");
+            assert_eq!(tops.len(), 7, "{tops:?}");
             let bottoms: std::collections::HashSet<&str> = all.iter().filter_map(|l| l.bottom.as_ref().map(|w| w.piece.as_str())).collect();
-            assert_eq!(bottoms.len(), 6, "{bottoms:?}");
+            assert_eq!(bottoms.len(), 7, "{bottoms:?}");
+            let ones: std::collections::HashSet<&str> = all.iter().filter_map(|l| l.one_piece.as_ref().map(|w| w.piece.as_str())).collect();
+            assert_eq!(ones.len(), 3, "{ones:?}");
             for n in [0, 7, 99] {
                 let mut k = n;
                 let chosen = choose_for(&today, &mut |len| {
@@ -1660,21 +1691,21 @@ mod tests {
             .iter()
             .filter_map(Value::as_str)
             .collect();
-        assert!(pieces.contains(&"hoodie") && pieces.contains(&JACKET) && !pieces.contains(&"dress"));
+        assert!(pieces.contains(&"hoodie") && pieces.contains(&JACKET) && pieces.contains(&"dress") && !pieces.contains(&"hat"));
         assert_eq!(
             schema["properties"]["shortcut"]["enum"],
-            json!(["tshirt_jeans", "hoodie_joggers", "shirt_trousers", "pyjamas", "tank_shorts"]),
+            json!(["tshirt_jeans", "hoodie_joggers", "shirt_trousers", "suit", "pyjamas", "tank_shorts"]),
             "only a shortcut whose pieces are all drawn"
         );
         let ok = asked_wear(&json!({ "pieces": [{ "piece": "shirt", "colour": "white" }], "remove": ["outer"] })).unwrap();
         assert_eq!(ok.pieces, vec![asked("shirt", Some("white"))]);
         assert_eq!(ok.remove, vec!["outer".to_string()]);
         for bad in [
-            json!({ "pieces": [{ "piece": "dress" }] }),
+            json!({ "pieces": [{ "piece": "hat" }] }),
             json!({ "pieces": [{ "piece": "shirt", "colour": "teal" }] }),
             json!({ "pieces": [{ "colour": "red" }] }),
             json!({ "remove": ["hair"] }),
-            json!({ "shortcut": "suit" }),
+            json!({ "shortcut": "toga" }),
             json!("hoodie"),
         ] {
             assert_eq!(asked_wear(&bad), None, "{bad}");
@@ -1918,12 +1949,9 @@ mod tests {
         assert_eq!(chosen(&conn, 1).unwrap(), Some(red.clone()));
         assert_eq!(looks(chosen(&conn, 1).unwrap()).male, red, "a chosen look fits either body");
         assert_eq!(chosen(&conn, 2).unwrap(), None);
-        let mut dress = red.clone();
-        dress.one_piece = Some(worn("dress", Some("red")));
-        dress.top = None;
-        dress.outer = None;
-        dress.bottom = None;
-        assert_eq!(choose(&conn, 2, &dress, 11), Err(Fault::NotModelled));
+        let mut hat = red.clone();
+        hat.head = Some(worn("hat", Some("red")));
+        assert_eq!(choose(&conn, 2, &hat, 11), Err(Fault::NotModelled));
         assert_eq!(choose(&conn, 2, &legacy(Physique::Male), 12), Ok(()));
         conn.execute("UPDATE world_looks SET look = '{\"build\":\"medium\"}' WHERE world_id = 2", [])
             .unwrap();
@@ -1974,9 +2002,12 @@ mod tests {
         assert_eq!(BUILDS.map(|c| c.tr), ["ince", "orta", "iri"]);
         let of = |slot: Slot| PIECES.iter().filter(|p| p.slot == slot).map(|p| p.tr).collect::<Vec<_>>();
         assert_eq!(of(Slot::OnePiece), ["elbise", "tulum", "bornoz"]);
-        assert_eq!(of(Slot::Top), ["tişört", "uzun kollu", "gömlek", "kazak", "kapüşonlu", "atlet"]);
+        assert_eq!(of(Slot::Top), ["tişört", "uzun kollu", "gömlek", "kazak", "kapüşonlu", "atlet", "pijama üstü"]);
         assert_eq!(of(Slot::Outer), ["ceket"]);
-        assert_eq!(of(Slot::Bottom), ["kot", "kumaş pantolon", "eşofman altı", "şort", "etek", "tayt"]);
+        assert_eq!(
+            of(Slot::Bottom),
+            ["kot", "kumaş pantolon", "eşofman altı", "şort", "etek", "tayt", "pijama altı"]
+        );
         assert_eq!(
             of(Slot::Shoes),
             ["spor ayakkabı", "klasik ayakkabı", "bot", "topuklu", "sandalet", "terlik", "çıplak ayak"]

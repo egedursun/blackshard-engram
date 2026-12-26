@@ -584,7 +584,7 @@
       "coloured": true,
       "en": "dress",
       "id": "dress",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "one_piece",
       "tr": "elbise"
@@ -593,7 +593,7 @@
       "coloured": true,
       "en": "jumpsuit",
       "id": "jumpsuit",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "one_piece",
       "tr": "tulum"
@@ -602,7 +602,7 @@
       "coloured": true,
       "en": "bathrobe",
       "id": "bathrobe",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "one_piece",
       "tr": "bornoz"
@@ -660,6 +660,15 @@
       "patterned": true,
       "slot": "top",
       "tr": "atlet"
+    },
+    {
+      "coloured": true,
+      "en": "pyjama top",
+      "id": "pyjama_top",
+      "modelled": "yes",
+      "patterned": true,
+      "slot": "top",
+      "tr": "pijama üstü"
     },
     {
       "coloured": true,
@@ -723,6 +732,15 @@
       "patterned": true,
       "slot": "bottom",
       "tr": "tayt"
+    },
+    {
+      "coloured": true,
+      "en": "pyjama bottoms",
+      "id": "pyjama_bottoms",
+      "modelled": "yes",
+      "patterned": true,
+      "slot": "bottom",
+      "tr": "pijama altı"
     },
     {
       "coloured": true,
@@ -881,7 +899,7 @@
       "coloured": true,
       "en": "tie",
       "id": "tie",
-      "modelled": "no",
+      "modelled": "yes",
       "patterned": true,
       "slot": "extra",
       "tr": "kravat"
@@ -1005,8 +1023,8 @@
       "en": "pyjamas",
       "id": "pyjamas",
       "pieces": [
-        "long_sleeve",
-        "joggers"
+        "pyjama_top",
+        "pyjama_bottoms"
       ],
       "tr": "pijama"
     },
