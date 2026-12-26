@@ -30,6 +30,7 @@ export function doingOf(p: Presence, lang: Lang, socket: "open" | "connecting" |
   if (p.animation === "answer_wait") return { text: STATES.asking[lang], tone: "waiting", asking: true };
   if (p.animation && WAITING_TOOLS.has(p.animation)) return { text: robotsWaitLine(p.robots.length, lang), tone: "waiting", robots: true };
   if (p.robots.length > 0 && (!p.animation || p.animation === "idle") && !p.answering) return { text: robotsWaitLine(p.robots.length, lang), tone: "waiting", robots: true };
+  if (p.dressing && p.animation === "wardrobe") return { text: STATES.dressing[lang], tone: "busy" };
   const phrase = phraseOf(p.animation, lang);
   if (phrase) return { text: phrase, tone: p.animation === "sleep" ? "quiet" : "busy" };
   if (p.answering) return { text: STATES.writing[lang], tone: "busy" };

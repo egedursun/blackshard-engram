@@ -10,6 +10,7 @@ import { angleGap } from "../../src/items/place";
 import { ISO } from "../../src/scene/camera";
 import { spot } from "../../src/anim/spots";
 import { runFor, staticSolids } from "./harness";
+import type { DressView } from "../../src/protocol/DressView";
 
 export const QUALITY = {
   fps: 10,
@@ -35,8 +36,8 @@ function supported(pelvis: THREE.Vector3, tops: THREE.Box3[]): boolean {
   return tops.some((b) => pelvis.x >= b.min.x - 0.05 && pelvis.x <= b.max.x + 0.05 && pelvis.z >= b.min.z - 0.05 && pelvis.z <= b.max.z + 0.05 && b.max.y <= pelvis.y + 0.02 && b.max.y >= pelvis.y - QUALITY.seatGap);
 }
 
-export function quality(m: MoveDef, item: string | null, body: BodyType): Quality {
-  const run = runFor(m, item, { body, loops: 2 });
+export function quality(m: MoveDef, item: string | null, body: BodyType, dress: DressView | null = null): Quality {
+  const run = runFor(m, item, { body, loops: Math.max(2, dress?.beats.length ?? 0), dress });
   const rig = buildRig(lookFor(body));
   const scene = new THREE.Group();
   scene.add(rig.root);

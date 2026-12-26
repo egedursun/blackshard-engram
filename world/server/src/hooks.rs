@@ -398,6 +398,7 @@ impl App {
                             db.commit()?;
                         }
                         self.contact_ended(job, &part.name, status, result, since);
+                        self.learn_speaker(job, &part.name, status, result);
                         let images = crate::pictures::read(part.images.as_ref().or(args.get("images")));
                         crate::pictures::keep(&self.db(), &job.id, call_id, &images)?;
                         if crate::asking::is_ask(&part.name) {

@@ -11,6 +11,7 @@ export type Presence = {
   open: boolean;
   name: string;
   animation: string | null;
+  dressing: boolean;
   answering: boolean;
   approval: boolean;
   waiting: string[];
@@ -20,7 +21,7 @@ export type Presence = {
   chores: ChoreView[] | null;
 };
 
-export const EMPTY: Presence = { ready: false, open: false, name: "", animation: null, answering: false, approval: false, waiting: [], needs: null, robots: [], calendar: null, chores: null };
+export const EMPTY: Presence = { ready: false, open: false, name: "", animation: null, dressing: false, answering: false, approval: false, waiting: [], needs: null, robots: [], calendar: null, chores: null };
 
 function same(a: Presence, b: Presence): boolean {
   return (
@@ -28,6 +29,7 @@ function same(a: Presence, b: Presence): boolean {
     a.open === b.open &&
     a.name === b.name &&
     a.animation === b.animation &&
+    a.dressing === b.dressing &&
     a.answering === b.answering &&
     a.approval === b.approval &&
     a.waiting.join() === b.waiting.join() &&
@@ -50,6 +52,7 @@ export function reduce(p: Presence, env: ServerEnvelope): Presence {
         open: e.world.open,
         name: e.world.name,
         animation: agent?.animation?.animation ?? (e.activity && (e.activity.status === "running" || e.activity.status === "walking") ? e.activity.animation : null),
+        dressing: !!agent?.animation?.dress?.beats.length || (!!e.activity?.dressing && (e.activity.status === "running" || e.activity.status === "walking")),
         answering: e.chat.answering !== null,
         approval: e.approvals.some((a) => a.state === "waiting"),
         waiting: e.approvals.filter((a) => a.state === "waiting").map((a) => `${a.job_id}/${a.call_id ?? a.tool}`),
@@ -79,13 +82,13 @@ export function reduce(p: Presence, env: ServerEnvelope): Presence {
     case "needs":
       return { ...p, needs: e.needs.map((n) => ({ need: n.need, value: n.value, tr: n.tr, en: n.en })) };
     case "animation_start": {
-      if (e.actor === AGENT) return { ...p, animation: e.animation };
+      if (e.actor === AGENT) return { ...p, animation: e.animation, dressing: !!e.dress?.beats.length };
       if (!e.actor.startsWith("robot")) return p;
       if (LEAVING.has(e.animation)) return { ...p, robots: p.robots.filter((r) => r.id !== e.actor) };
       return p.robots.some((r) => r.id === e.actor) ? p : { ...p, robots: [...p.robots, { id: e.actor, title: null }] };
     }
     case "animation_stop":
-      return e.actor === AGENT && p.animation === e.animation ? { ...p, animation: null } : p;
+      return e.actor === AGENT && p.animation === e.animation ? { ...p, animation: null, dressing: false } : p;
     case "robot_state": {
       let robots = p.robots;
       for (const m of e.moves) {
@@ -103,8 +106,8 @@ export function reduce(p: Presence, env: ServerEnvelope): Presence {
       return robots === p.robots ? p : { ...p, robots };
     }
     case "activity_state":
-      if (e.status === "running" || e.status === "walking") return { ...p, animation: e.animation };
-      return p.animation === e.animation ? { ...p, animation: null } : p;
+      if (e.status === "running" || e.status === "walking") return { ...p, animation: e.animation, dressing: e.dressing === true };
+      return p.animation === e.animation ? { ...p, animation: null, dressing: false } : p;
     default:
       return p;
   }

@@ -37,7 +37,7 @@ const PASTIMES: [(&str, &str, u64); 58] = [
     ("read", "bookshelf", 120),
     ("wine", "wine_corner", 120),
     ("bar", "bar_counter", 240),
-    ("wardrobe", "wardrobe", 30),
+    ("wardrobe", "wardrobe", 9),
     ("mirror", "mirror", 20),
     ("aquarium", "aquarium", 45),
     ("swing", "hanging_chair", 60),
