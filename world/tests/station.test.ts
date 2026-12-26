@@ -20,7 +20,7 @@ import { builtAll } from "./models";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const json = (p: string) => JSON.parse(readFileSync(join(root, p), "utf8"));
 const plan = json("layout/plan.json");
-const PENDING = new Set(["kamp", "galeri"]);
+const PENDING = new Set(["galeri"]);
 const ROUND = new Set(["CylinderGeometry", "SphereGeometry", "CircleGeometry", "RingGeometry", "TorusGeometry", "ConeGeometry", "LatheGeometry", "CapsuleGeometry", "TubeGeometry", "TorusKnotGeometry"]);
 const inBox = (x: number, y: number, b: Box) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-3;
@@ -312,7 +312,7 @@ describe("the station water", () => {
         expect(clockOf(m), `${p.kind}/${m.name}`).toEqual(STATION_TONES.tide);
       });
     }
-    expect([...kinds].sort()).toEqual(["kare havuz", "kulvar havuzu", "kumdan kale", "lagun", "park goleti"]);
+    expect([...kinds].sort()).toEqual(["kamp golu", "kare havuz", "kulvar havuzu", "kumdan kale", "lagun", "park goleti"]);
     const lagoon = placements().find((p) => p.kind === "lagun")!;
     const batches = buildBatches(pieces([lagoon]));
     const water = batches.group.children.find((c) => ((c as THREE.Mesh).material as THREE.MeshStandardMaterial).color?.getHex() === waterColor) as THREE.BatchedMesh;
