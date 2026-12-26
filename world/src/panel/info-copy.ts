@@ -74,7 +74,7 @@ export type InfoCopy = {
   about: {
     hero: { kicker: string; body: string };
     release: { kicker: string; early: string; body: string; runs: string; runsValue: string; licence: string; price: string; free: string; source: string; defaults: string; server: string; api: string };
-    licence: { title: string; name: string; body: string; points: string[]; warranty: string; adapted: string; copyright: string; link: string; notice: string };
+    licence: { title: string; name: string; body: string; points: string[]; warranty: string; adapted: string; copyright: string; link: string; notice: string; thirdParty: string };
     stack: { title: string; body: string; rows: [string, string][] };
     developer: { title: string; role: string; website: string; contact: string; repository: string };
     notices: { title: string; body: string; ui: string; server: string; show: string; hide: string };
@@ -84,15 +84,15 @@ export type InfoCopy = {
 
 const TR_FAQ: FaqItem[] = [
   { category: "general", q: "Engram World nedir?", a: "Engram World, engramının evidir: BlackShard'ın yanında çalışan, engramını yaşarken ve çalışırken izlediğin, onunla konuştuğun ayrı bir uygulama. Engram bir araç kullanınca karakteri izometrik bir uzay istasyonunda o aracın eşyasına yürür, araç o an çalışır.", tags: "nedir ne işe yarar engram ev istasyon tanıtım" },
-  { category: "general", q: "BlackShard ile ilişkisi ne?", a: "Evren engrama bir beden ve bir ev verir, aklı BlackShard'da kalır. Evren model çalıştırmaz, kişilik ya da asıl hafıza tutmaz, araç onayı vermez, robot ya da tetikleyici yürütmez; bunların hepsi BlackShard'dadır. Evren bedeni, eşyaları, ihtiyaçları, oyalanmaları, etkinlik kaydını, kendi sohbetlerini ve özetlerini, kendiliğinden uyanmayı ekler.", tags: "blackshard fark ilişki model hafıza kişilik onay robot tetikleyici" },
+  { category: "general", q: "BlackShard ile ilişkisi ne?", a: "Evren engrama bir beden ve bir ev verir, aklı BlackShard'da kalır. Evren model çalıştırmaz, kişilik ya da asıl hafıza tutmaz, araç onaylarına karar vermez, robot ya da tetikleyici yürütmez; bunların hepsi BlackShard'dadır. Bekleyen bir onayı evrendeki kartından cevaplayabilirsin, kararı yine BlackShard verir ve kaydeder. Evren bedeni, eşyaları, ihtiyaçları, oyalanmaları, etkinlik kaydını, kendi sohbetlerini ve özetlerini, kendiliğinden uyanmayı ekler.", tags: "blackshard fark ilişki model hafıza kişilik onay robot tetikleyici" },
   { category: "general", q: "BlackShard kapalıyken çalışır mı?", a: "Hayır. Cevaplar BlackShard'ın API'sinden gelir. Evren BlackShard'a 10 saniyede bir yoklama yollar; 30 saniye cevap gelmezse o bağlantıdaki evrenler, ekran açık olsa da kapalı sayılır ve panelde nedeni yazar. “Ulaşılamıyor” yalnızca o adreste hiçbir şey cevap vermediğinde yazar. BlackShard açık ama bağlantının profilinde oturum kapalıysa giriş ekranı ve panel bunu söyler, BlackShard da o profilin altında “Engram World seni bekliyor” yazar; o profille giriş yapınca evren seni kendiliğinden içeri alır.", tags: "kapalı çevrimdışı bağlantı yok cevap vermiyor yoklama ulaşılamıyor oturum kapalı kilitli bekliyor" },
   { category: "setup", q: "“İş ve araç adımlarını bildir” anahtarı ne işe yarar?", a: "BlackShard her işin ve aracın adımlarını evrene bu izinle bildirir; karakterin yürümesi, aracın varınca çalışması ve evrenin engrama verdiği not buna bağlıdır. Kapalıyken sohbet, ihtiyaçlar, zorunlu etkinlikler ve oyalanmalar çalışır ama araçlar canlanmaz ve panelde kurulum uyarısı çıkar. Adres değişirse izin kendiliğinden kapanır, kartta yeniden aç.", tags: "kanca hook iş araç adımları bildir izin anahtar uyarı" },
   { category: "setup", q: "“Kime ait” alanını doldurmam gerekiyor mu?", a: "Kendin için gerekmez, boş kalabilir. Başka biri kendi anahtarıyla girecekse onu “Kime ait”ten seç: engram kiminle konuştuğunu bilir ve aynı kişiye sonradan verilen yeni anahtar da aynı evreni açar. Kimse seçilmezse evren o anahtara bağlı kalır.", tags: "kime ait kişi anahtar sahibi person başka biri" },
   { category: "setup", q: "“Sohbetleri sakla” neden kapalı kalmalı?", a: "Evren kendi sohbetlerini kendisi saklar. Açık olursa aynı sohbetler BlackShard'da ikinci kez saklanır.", tags: "sohbetleri sakla anahtar ayar iki kez" },
   { category: "setup", q: "Gizli başlığı kaybettim, ne yapmalıyım?", a: "Gizli kısım yalnızca bir kez gösterilir. Evren ayarları → Sunucu ve bağlantılar'da yenisini üret. Eskisi hemen geçersiz olur; yenisini BlackShard'daki Engram World kartının “Başlıklar” alanına gir.", tags: "gizli başlık secret kayıp yenile header" },
-  { category: "privacy", q: "Evren neleri görür?", a: "Yalnızca BlackShard'ın kancayla bildirdiklerini: hangi işin başladığını, hangi aracın kullanıldığını, aracın girdisini ve sonucunu, işin ne zaman bittiğini; bir de evrende yaptığın sohbetleri. Engramın hafızasını kendi başına okumaz; karakteri giydirmek ve doğru dilde konuşmak için yalnızca profilin temel bilgilerini (ad, cinsiyet, dil) okur.", tags: "gizlilik görür okur veri hafıza profil araç sonucu" },
+  { category: "privacy", q: "Evren neleri görür?", a: "Yalnızca BlackShard'ın kancayla bildirdiklerini: hangi işin başladığını, hangi aracın kullanıldığını, aracın girdisini ve sonucunu, işin ne zaman bittiğini; bir de evrende yaptığın sohbetleri. Engramın hafızasını kendi başına okumaz; karakteri giydirmek, yaşını bilmek ve doğru dilde konuşmak için yalnızca profilin temel bilgilerini (ad, cinsiyet, dil, doğum tarihi ve fotoğraf) okur. Doğum tarihi sunucudan hiç çıkmaz, ekrana yalnızca yaş gelir.", tags: "gizlilik görür okur veri hafıza profil araç sonucu" },
   { category: "privacy", q: "Kayıtlarım nerede tutulur?", a: "Bu bilgisayarda, evren sunucusunun kendi veritabanında; dosya yalnızca senin kullanıcına açık izinle oluşturulur. Araç sonuçları özel hafıza içerdiği için ne sonuçlar ne anahtarlar günlüğe yazılır. Kayıtlar yaşa göre kendiliğinden silinmez; sohbetleri ve etkinlik kaydını sen silebilirsin. Silmek BlackShard'daki hafızayı etkilemez.", tags: "kayıt veritabanı nerede silme günlük log yerel" },
-  { category: "privacy", q: "Anahtarlarım güvende mi?", a: "API anahtarları, işletim sisteminin anahtar deposundaki bir anahtarla şifrelenerek saklanır. Masaüstü uygulaması senin anahtarını anahtarlıkta tutar, tarayıcı yalnızca bu oturum boyunca. BlackShard profil parolası evrende hiç istenmez.", tags: "anahtar şifre güvenlik anahtarlık keychain parola" },
+  { category: "privacy", q: "Anahtarlarım güvende mi?", a: "API anahtarları, işletim sisteminin anahtar deposundaki bir anahtarla şifrelenerek saklanır; yerel derlemelerde ve anahtar deposu olmayan Linux'ta bu anahtar yalnızca senin okuyabildiğin bir dosyadadır. Masaüstü uygulaması senin anahtarını da aynı yerde tutar, tarayıcı yalnızca bu oturum boyunca. BlackShard profil parolası evrende hiç istenmez.", tags: "anahtar şifre güvenlik anahtarlık keychain parola" },
   { category: "privacy", q: "Bu bilgisayardan dışarı bir şey gider mi?", a: "Evren yalnızca BlackShard ile konuşur. Varsayılan olarak yalnızca 127.0.0.1 adresini dinler; başka bir adresi dinlemesi ayarla açılır ve TLS sertifikası ister.", tags: "dışarı internet ağ dinleme tls sertifika uzak" },
   { category: "costs", q: "Evren bir şeye mal olur mu?", a: "Evrenin kendisi ücretsizdir ve model çalıştırmaz. Her cevap, uyanma, özet ve robot raporu, BlackShard'ın API'sine orada seçtiğin motorla giden sıradan bir istektir; BlackShard'daki bir sohbet gibi o motorun token'ını ya da aboneliğini kullanır.", tags: "maliyet ücret para token abonelik fiyat" },
   { category: "costs", q: "Ben yazmadan neler token kullanır?", a: "Kendiliğinden uyanma (varsayılan 5 dakikada bir; yalnızca evren açıkken ve son 7 günde yazdıysan), sohbet özetleri (5 cevapta bir ya da 15 dakikalık sessizlikten sonra) ve robotlar bitince gelen raporlar. İhtiyaçlar, etkinlikler ve oyalanmalar hiç model kullanmaz.", tags: "token uyanma özet rapor kendiliğinden arka plan" },
@@ -112,8 +112,8 @@ const TR_FAQ: FaqItem[] = [
   { category: "people", q: "Birden fazla BlackShard profili bağlayabilir miyim?", a: "Evet. Her profil için bir bağlantı ekle; aynı sunucu her profile kendi gizli başlığıyla eklenir. Her profilin BlackShard'da kendi API adresi vardır (Sohbet ayarları → API ve MCP); bağlantıya o profilin adresini yaz, çünkü bir bağlantı yalnızca kendi adresindeki profile ulaşır. Her profilin kişileri, işleri ve kayıtları ayrı kalır.", tags: "profil birden fazla bağlantı ayrı" },
   { category: "app", q: "Uygulamayı kapatınca ne olur?", a: "Pencereyi kapatmak ekranı kapatır. Son ekran kapandıktan 30 saniye sonra evren kapanır: engram kriyo kapsülüne girer, süren etkinlik kesilir, ihtiyaçlar donar. Sunucu menü çubuğundaki simgeyle çalışmayı sürdürür, böylece öteki kişilerin evreni açık kalır; simgenin menüsündeki Çık sunucuyu durdurur. Sunucu çalıştıkça bu arada BlackShard'da başlayan işler orada sürer ve etkinlik kaydına yazılır.", tags: "kapat çık kriyo kapsül pencere menü çubuğu" },
   { category: "app", q: "Bilgisayar uyurken engram yorulur mu?", a: "Hayır. Saat 60 saniyeden uzun durursa, örneğin bilgisayar uyuduğunda, aradaki süre kapalı sayılır: ihtiyaçlar azalmaz, kaçan uyanmalar telafi edilmez.", tags: "uyku bilgisayar kapak kapalı süre ihtiyaç" },
-  { category: "app", q: "Araç onayını evrenden verebilir miyim?", a: "Hayır. Bir araç onay isteyince eşyanın üstünde kilit yanar ve panelde beklediği yazar; onayı BlackShard'dan ya da telefonundan verirsin.", tags: "onay izin kilit araç bekliyor" },
-  { category: "app", q: "Mesajı düzenleyebilir ya da cevabı yeniden yazdırabilir miyim?", a: "Hayır, mesaj düzenleme ve cevabı yeniden yazdırma evrende yok. Cevabı durdurabilir, “Şimdi gönder” ile süren cevabı kesip yenisini yollayabilir, hata alan mesajı yeniden deneyebilir ve sohbetleri silebilirsin.", tags: "düzenle yeniden yaz durdur şimdi gönder yeniden dene" },
+  { category: "app", q: "Araç onayını evrenden verebilir miyim?", a: "Evet. Bir araç onay isteyince eşyanın üstünde kilit yanar ve kartı mesaj kutusunun üstünde BlackShard'ın düğmeleriyle çıkar: İzin ver, Bu sohbette hep izin ver ve Reddet. Orada, BlackShard'da ya da telefonunda cevap verebilirsin; kararı yine BlackShard verir ve kaydeder.", tags: "onay izin kilit araç bekliyor" },
+  { category: "app", q: "Mesajı düzenleyebilir ya da cevabı yeniden yazdırabilir miyim?", a: "Gönderilmiş bir mesaj yerinde düzenlenmez, ama ona geri dönebilirsin: o ve sonraki mesajlar sohbetten çıkar, metnin değiştirip yeniden göndermen için kutuya döner. Sohbeti mi, o zamandan beri değişen dosyaları mı, ikisini birden mi geri alacağını sen seçersin. Cevabı yeniden yazdırmak yok; cevabı durdurabilir, “Şimdi gönder” ile süren cevabı kesip yenisini yollayabilir, hata alan mesajı yeniden deneyebilir ve sohbetleri silebilirsin.", tags: "düzenle yeniden yaz durdur şimdi gönder yeniden dene" },
 ];
 
 const tr: InfoCopy = {
@@ -163,7 +163,7 @@ const tr: InfoCopy = {
       points: [
         "Modelin kendisi ve cevap veren motor",
         "Kişilik ve asıl hafıza, yani engramın kendisi",
-        "Araç onayları: onları BlackShard'dan ya da telefonundan verirsin",
+        "Araç onaylarının kararı: kartından, BlackShard'dan ya da telefonundan cevap versen de BlackShard verir ve kaydeder",
         "Robotların ve tetikleyicilerin çalıştırılması",
         "API anahtarları, sahipleri ve sınırları",
       ],
@@ -240,7 +240,7 @@ const tr: InfoCopy = {
       tools: {
         title: "Araçlar ve eşyalar",
         body: "BlackShard'ın her aracının bir eşyası vardır: hafıza aramaları anı küresi dolabında, web hacker istasyonunda, belgeler daktiloda.",
-        points: ["En yakın boş kopyaya yürür, araç varınca çalışır", "Yanan eşya kullanımdadır; kilit, BlackShard'da bir onayın beklediğini gösterir", "Her eşyadan dört kopya vardır; hepsi doluysa engram da robotlar da aynı sıraya girer", "Başka MCP sunucularının araçlarının hepsi plazma çekirdeğine gider"],
+        points: ["En yakın boş kopyaya yürür, araç varınca çalışır", "Yanan eşya kullanımdadır; kilit bir onayın beklediğini gösterir, onu kartından cevaplayabilirsin", "Her eşyadan dört kopya vardır; hepsi doluysa engram da robotlar da aynı sıraya girer", "Başka MCP sunucularının araçlarının hepsi plazma çekirdeğine gider"],
       },
       robots: {
         title: "Robotlar",
@@ -298,9 +298,9 @@ const tr: InfoCopy = {
       around: { title: "Evde gezinmek", body: "Evi sürükleyerek kaydır, tekerlekle yakınlaş; çift tıklayınca kamera yeniden engramı takip eder." },
       teleport: { title: "Yürüme ya da ışınlanma", body: "Ayarlar'da ışınlanmayı seçersen her eşya değişimi yürüyüş yerine 1 saniye sürer." },
       hidden: { title: "Gizli ekran beklemez", body: "Hiçbir ekran görünmüyorsa araçlar beklemeden çalışır ve karakter doğrudan eşyaya konur." },
-      notify: { title: "Bildirimler", body: "Pencere görünmüyorken engramın kendiliğinden yazdığı mesaj, tetikleyici cevabı ve bekleyen onay bildirim olarak gelir." },
+      notify: { title: "Bildirimler", body: "Pencere görünmüyorken engramın kendiliğinden yazdığı mesaj, tetikleyici cevabı, robotların raporu ve bekleyen onay bildirim olarak gelir." },
       sound: { title: "Ses", body: "Mesaj gelince, onay beklerken ve robotlar raporlayınca hafif bir ses çalar. Ayarlar'dan kapatabilirsin." },
-      approve: { title: "Onaylar", body: "Araç onayını BlackShard'dan ya da telefonundan verirsin; evren yalnızca birinin beklediğini gösterir." },
+      approve: { title: "Onaylar", body: "Bekleyen bir onayı kartından, BlackShard'dan ya da telefonundan cevaplarsın; kararı BlackShard verir ve kaydeder." },
     },
   },
   faq: {
@@ -358,6 +358,7 @@ const tr: InfoCopy = {
       copyright: "© Ege Dogan Dursun",
       link: "Lisans",
       notice: "Notlar",
+      thirdParty: "Üçüncü taraf bildirimleri",
     },
     stack: {
       title: "Üzerine kurulduğu",
@@ -379,15 +380,15 @@ const tr: InfoCopy = {
 
 const EN_FAQ: FaqItem[] = [
   { category: "general", q: "What is Engram World?", a: "Engram World is your engram's home: a separate app beside BlackShard where you watch your engram live and work, and talk to it. When the engram uses a tool, its character walks to that tool's item in an isometric space station, and the tool runs on arrival.", tags: "what is it purpose engram home station introduction" },
-  { category: "general", q: "How is it related to BlackShard?", a: "The world gives the engram a body and a home; its mind stays in BlackShard. The world runs no model, keeps no persona or real memory, gives no tool approvals and runs no robots or triggers; all of that stays in BlackShard. It adds the body, items, needs, pastimes, the activity log, its own conversations and summaries, and waking on its own.", tags: "blackshard difference relation model memory persona approval robot trigger" },
+  { category: "general", q: "How is it related to BlackShard?", a: "The world gives the engram a body and a home; its mind stays in BlackShard. The world runs no model, keeps no persona or real memory, makes no approval decisions and runs no robots or triggers; all of that stays in BlackShard. You can answer a waiting approval on its card in the world, but BlackShard still makes and records the decision. It adds the body, items, needs, pastimes, the activity log, its own conversations and summaries, and waking on its own.", tags: "blackshard difference relation model memory persona approval robot trigger" },
   { category: "general", q: "Does it work while BlackShard is closed?", a: "No. Answers come from BlackShard's API. The world checks on BlackShard every 10 seconds; after 30 seconds without an answer, the worlds on that connection count as closed even with a screen open, and the panel says why. “Can't be reached” shows only when nothing answers at that address. If BlackShard is open but the connection's profile is signed out, the sign-in screen and the panel say so, and BlackShard shows “Engram World is waiting for you” under that profile; once you sign in to it, the world lets you in by itself.", tags: "closed offline no connection not answering check unreachable signed out locked waiting" },
   { category: "setup", q: "What does “Report job and tool steps” do?", a: "With this permission BlackShard reports every job and tool step to the world; the character's walk, the tool running on arrival and the note the world gives the engram all depend on it. While it's off, chat, needs, urgent activities and pastimes still work, but tools don't animate and the panel shows a setup warning. If the address changes, it turns off by itself; turn it on again on the card.", tags: "hook report job tool steps permission switch warning" },
   { category: "setup", q: "Do I have to fill in “Belongs to”?", a: "Not for yourself; it can stay empty. If someone else will sign in with their own key, choose them under “Belongs to”: the engram knows who it's talking to, and a new key given to the same person later opens the same world. With nobody chosen, the world stays tied to that key.", tags: "belongs to person key owner someone else" },
   { category: "setup", q: "Why should “Keep conversations” stay off?", a: "The world keeps its own conversations. With it on, the same conversations would be stored a second time in BlackShard.", tags: "keep conversations key setting twice" },
   { category: "setup", q: "I lost the secret header. What now?", a: "The secret part is shown only once. Make a new one in World settings → Server and connections. The old one stops working at once; enter the new one under “Headers” on the Engram World card in BlackShard.", tags: "secret header lost renew" },
-  { category: "privacy", q: "What does the world see?", a: "Only what BlackShard reports through the hook: which job started, which tool it used, the tool's input and result, and when the job ended; plus the conversations you have in the world. It never reads the engram's memory on its own; it reads only the profile's basic facts (name, gender and language) to dress the character and speak the right language.", tags: "privacy see read data memory profile tool result" },
+  { category: "privacy", q: "What does the world see?", a: "Only what BlackShard reports through the hook: which job started, which tool it used, the tool's input and result, and when the job ended; plus the conversations you have in the world. It never reads the engram's memory on its own; it reads only the profile's basic facts (name, gender, language, birth date and photo) to dress the character, know its age and speak the right language. The birth date never leaves the server; screens get only the age.", tags: "privacy see read data memory profile tool result" },
   { category: "privacy", q: "Where are my records kept?", a: "On this computer, in the world server's own database, created with access for your user only. Tool results contain private memory, so neither results nor keys are written to the log. Records don't expire by age; you can delete conversations and the activity log yourself. Deleting doesn't touch BlackShard's memory.", tags: "records database where delete log local" },
-  { category: "privacy", q: "Are my keys safe?", a: "API keys are stored encrypted with a key kept in the operating system's keychain. The desktop app keeps your key in the keychain; a browser keeps it for this session only. Your BlackShard profile password is never asked for.", tags: "key encryption security keychain password" },
+  { category: "privacy", q: "Are my keys safe?", a: "API keys are stored encrypted with a key kept in the operating system's keychain; in local builds and on Linux without a keychain, that key is in a file only you can read. The desktop app keeps your key in the same place; a browser keeps it for this session only. Your BlackShard profile password is never asked for.", tags: "key encryption security keychain password" },
   { category: "privacy", q: "Does anything leave this computer?", a: "The world talks only to BlackShard. By default it listens only on 127.0.0.1; listening on another address is a setting and needs a TLS certificate.", tags: "leave internet network listen tls certificate remote" },
   { category: "costs", q: "Does the world cost anything?", a: "The world itself is free and runs no model. Every answer, wake, summary and robot report is an ordinary request to BlackShard's API on the engine you chose there, so it uses that engine's tokens or subscription just like a chat in BlackShard.", tags: "cost price money tokens subscription" },
   { category: "costs", q: "What uses tokens when I'm not writing?", a: "Waking on its own (every 5 minutes by default, only while the world is open and you wrote in the last 7 days), conversation summaries (after 5 answers or 15 minutes of quiet) and the reports that come when robots finish. Needs, activities and pastimes use no model at all.", tags: "tokens wake summary report background" },
@@ -407,8 +408,8 @@ const EN_FAQ: FaqItem[] = [
   { category: "people", q: "Can I connect more than one BlackShard profile?", a: "Yes. Add one connection for each profile; the same server is added to every profile with its own secret header. Each profile has its own API address in BlackShard (Chat settings → API & MCP); give the connection that profile's address, since a connection reaches only the profile at its address. Each profile's people, jobs and records stay apart.", tags: "profile more than one connection separate" },
   { category: "app", q: "What happens when I close the app?", a: "Closing the window closes the screen. 30 seconds after the last screen closes, the world closes: the engram goes into the cryo capsule, the running activity stops and needs freeze. The server keeps running behind the menu bar icon, so other people's worlds stay open; Quit in that icon's menu stops it. While the server runs, jobs that start in BlackShard meanwhile keep running there and go into the activity log.", tags: "close quit cryo capsule window menu bar" },
   { category: "app", q: "Does the engram get tired while the computer sleeps?", a: "No. If the clock stops for more than 60 seconds, as when the computer sleeps, that time counts as closed: needs don't run down and missed wakes aren't made up.", tags: "sleep computer lid closed time need" },
-  { category: "app", q: "Can I approve tools in the world?", a: "No. When a tool asks for approval, a lock lights above its item and the panel says it's waiting; you approve it in BlackShard or on your phone.", tags: "approval permission lock tool waiting" },
-  { category: "app", q: "Can I edit a message or have an answer rewritten?", a: "No; editing messages and rewriting answers aren't part of the world. You can stop an answer, use “Send now” to cut the running answer and send a new message, retry a message that failed and delete conversations.", tags: "edit rewrite regenerate stop send now retry" },
+  { category: "app", q: "Can I approve tools in the world?", a: "Yes. When a tool asks for approval, a lock lights above its item and its card appears above the chat box with BlackShard's buttons: Allow, Always allow in this chat and Deny. You can answer there, in BlackShard or on your phone; BlackShard still makes and records the decision.", tags: "approval permission lock tool waiting" },
+  { category: "app", q: "Can I edit a message or have an answer rewritten?", a: "A sent message isn't edited in place, but you can go back to it: it and the messages after it leave the chat, and your text returns to the box to change and send again. You choose whether to undo the chat, the files changed since then, or both. Rewriting an answer isn't part of the world; you can stop an answer, use “Send now” to cut the running answer and send a new message, retry a message that failed and delete conversations.", tags: "edit rewrite regenerate stop send now retry" },
 ];
 
 const en: InfoCopy = {
@@ -458,7 +459,7 @@ const en: InfoCopy = {
       points: [
         "The model and the engine that answers",
         "The persona and the real memory: the engram itself",
-        "Tool approvals: you give them in BlackShard or on your phone",
+        "Approval decisions: wherever you answer, on the card, in BlackShard or on your phone, BlackShard makes and records them",
         "Running the robots and triggers",
         "API keys, who they belong to and their limits",
       ],
@@ -535,7 +536,7 @@ const en: InfoCopy = {
       tools: {
         title: "Tools and items",
         body: "Every BlackShard tool has an item: memory searches at the orb cabinet, the web at the hacker station, documents at the typewriter.",
-        points: ["It walks to the nearest free copy, and the tool runs on arrival", "A lit item is in use; a lock means an approval is waiting in BlackShard", "There are four copies of each item; when all are busy, the engram and robots join the same queue", "Tools of other MCP servers all go to the plasma core"],
+        points: ["It walks to the nearest free copy, and the tool runs on arrival", "A lit item is in use; a lock means an approval is waiting, and you can answer it on its card", "There are four copies of each item; when all are busy, the engram and robots join the same queue", "Tools of other MCP servers all go to the plasma core"],
       },
       robots: {
         title: "Robots",
@@ -593,9 +594,9 @@ const en: InfoCopy = {
       around: { title: "Getting around", body: "Drag the house to move and scroll to zoom; double-click and the camera follows the engram again." },
       teleport: { title: "Walk or teleport", body: "Choose teleporting in Settings and each change of item takes 1 second instead of a walk." },
       hidden: { title: "A hidden screen never waits", body: "If no screen is visible, tools run without waiting and the character is placed straight at the item." },
-      notify: { title: "Notifications", body: "While the window isn't visible, a message the engram wrote on its own, a trigger's answer and a waiting approval arrive as notifications." },
+      notify: { title: "Notifications", body: "While the window isn't visible, a message the engram wrote on its own, a trigger's answer, the robots' report and a waiting approval arrive as notifications." },
       sound: { title: "Sound", body: "A soft sound plays when a message arrives, an approval waits or the robots report. You can turn it off in Settings." },
-      approve: { title: "Approvals", body: "You approve tools in BlackShard or on your phone; the world only shows that one is waiting." },
+      approve: { title: "Approvals", body: "Answer a waiting approval on its card, in BlackShard or on your phone; BlackShard makes and records the decision." },
     },
   },
   faq: {
@@ -653,6 +654,7 @@ const en: InfoCopy = {
       copyright: "© Ege Dogan Dursun",
       link: "Licence",
       notice: "Notices",
+      thirdParty: "Third-party notices",
     },
     stack: {
       title: "Built on",

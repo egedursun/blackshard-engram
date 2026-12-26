@@ -1778,6 +1778,12 @@ const MIGRATIONS: &[(i64, &str)] = &[
     );
     ",
 ),
+(
+    62,
+    "
+    ALTER TABLE artifacts ADD COLUMN key_id TEXT;
+    ",
+),
 ];
 #[cfg(test)]
 pub fn migrations() -> &'static [(i64, &'static str)] {

@@ -544,7 +544,7 @@ export const chat: Messages["chat"] = {
       expiresOn: (date: string) => `Active until ${date}`,
       limitBadge: (n: string) => `${n} requests a minute`,
       keySpeaker: (name: string) => `Writing: ${name}`,
-      keySpeakerHint: "The person the clone learned is talking in the app that uses this key. The clone's memories private to them open only through this key. An app that names each conversation's speaker itself, like Engram World, keeps its names per conversation and never uses or changes this one.",
+      keySpeakerHint: "The person the clone learned is talking in the app that uses this key. The clone's memories private to them open only through this key. An app that names each conversation's speaker itself, like Engram World, keeps its names per conversation, never uses this one and removes it with its first such request.",
       forgetSpeaker: (name: string) => `Remove ${name} from this key`,
       keyPerson: "Belongs to",
       keyPersonNone: "Not tied to anyone",

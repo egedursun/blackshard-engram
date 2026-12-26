@@ -20,6 +20,12 @@ scope.IntersectionObserver ??= NoopObserver;
 window.HTMLElement.prototype.scrollIntoView ??= function scrollIntoView() {};
 window.Element.prototype.scrollTo ??= function scrollTo() {};
 
+const offline = (async () => {
+  throw new TypeError("Failed to fetch");
+}) as typeof fetch;
+scope.fetch = offline;
+window.fetch = offline;
+
 export const mounted: { unmount: () => void }[] = [];
 
 beforeAll(async () => {
