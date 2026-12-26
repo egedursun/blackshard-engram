@@ -16,6 +16,7 @@ Each release of the Engram World desktop app has a section here; the release wor
 ### Fixed
 - In a Specter conversation, messages you typed yourself in BlackShard now show as your own message, not as a warning.
 - Each delivery state of a Collective message in the world explains what happened and what to do, as in BlackShard.
+- The Specters note in settings writes *Engrav* the way BlackShard does in Turkish.
 - Collective notes and reports in the world stop after two or three lines, as in BlackShard, instead of showing in full.
 
 ## 0.0.1
