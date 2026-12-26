@@ -220,6 +220,7 @@ describe("the game pane", () => {
   it("throws darts in Turkish: the 3D oche, the visit, points left and a keyboard throw against the tempo", async () => {
     const view: GameView = { ...chess(), kind: "darts", chess: null, darts: dartsView({ left: [241, 301], darts: [1, 0], visit: [dart({ x: 0, y: 103, points: 60, ring: "triple", number: 20 })] }) };
     const { r, games } = await open("tr", { game: view, offer: null });
+    await vi.waitFor(() => expect(r.$('[data-skill="darts"]')).not.toBeNull());
     expect(r.$("[data-game-pane] h2")!.textContent).toBe("Dart");
     fireEvent.click(r.$("[data-game-pane] [data-disclosure] button")!);
     await settle(2);
@@ -243,6 +244,7 @@ describe("the game pane", () => {
   it("shoots arrows in English: the set table, the wind, and a keyboard draw that lets down when released early", async () => {
     const view: GameView = { ...chess(), kind: "archery", chess: null, archery: archeryView() };
     const { r, games } = await open("en", { game: view, offer: null });
+    await vi.waitFor(() => expect(r.$('[data-skill="archery"]')).not.toBeNull());
     const pane = r.$('[data-skill="archery"]')!;
     expect(pane.textContent).toContain("Set 1 · arrow 2/3");
     expect(pane.textContent).toContain("First to 6 set points wins");
