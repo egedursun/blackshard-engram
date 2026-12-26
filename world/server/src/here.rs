@@ -1005,6 +1005,10 @@ pub(crate) mod tests {
         has(&l.tr, "Görevdeki robotlar: “İş 0” (komuta odası), “İş 1” (komuta odası).");
         has(&l.tr, w(Lang::Tr, HereWords::Helpers));
         assert!(w(Lang::Tr, HereWords::Helpers).contains("alt ajanlar") && w(Lang::En, HereWords::Helpers).contains("subagents"));
+        assert!(
+            w(Lang::Tr, HereWords::Helpers).contains("hiçbiri ev işi yapmaz; bir ev işini boştaki bir robota live'da o işe robot: true vererek ben veririm.")
+        );
+        assert!(w(Lang::En, HereWords::Helpers).contains("no helper does a chore; I hand a chore to an idle robot myself, with robot: true on it in live."));
         has(&l.tr, "Rakibim: “Robot 3”, langırt başında benimle oynuyor.");
         has(&l.en, "My opponent: “Robot 3”, playing with me at the foosball table.");
         seen.fleet = duel(false);
