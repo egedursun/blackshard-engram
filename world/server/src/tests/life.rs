@@ -204,6 +204,7 @@ async fn a_nap_is_woken_by_a_message_and_the_clone_hears_that_it_woke_and_how_lo
 async fn acceptance_8_a_message_during_a_shower_waits_for_the_shower_then_runs_its_first_tool_and_the_queue_is_dropped() {
     let mut sc = scene(lively(10, 10)).await;
     quiet(&sc).await;
+    sc.w.app.hold_life_clock();
     sc.w.app.set_need(sc.world, "hygiene", 20.0);
     trigger_asks(&sc, json!({ "activities": [{ "type": "shower" }, { "type": "coffee" }] })).await;
     sc.s.until("the shower", state("shower", "running")).await;
@@ -399,6 +400,7 @@ async fn acceptance_20_a_robot_calling_live_is_refused() {
 async fn acceptance_26_make_a_coffee_and_every_other_pastime_affects_nothing_and_is_logged() {
     let mut sc = scene(lively(1000, 1)).await;
     quiet(&sc).await;
+    sc.w.app.hold_life_clock();
     for need in ["hunger", "thirst", "sleep", "hygiene", "oral", "toilet", "movement"] {
         sc.w.app.set_need(sc.world, need, 60.0);
     }
@@ -1393,6 +1395,35 @@ async fn the_engram_dresses_at_the_wardrobe_and_the_screen_and_the_note_show_the
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_negroni_made_at_the_bar_is_told_by_name_counts_as_a_drink_and_leaves_every_need_alone() {
+    let sc = scene(lively(10, 10)).await;
+    quiet(&sc).await;
+    for need in ["hunger", "thirst", "sleep", "hygiene", "oral", "toilet", "movement"] {
+        sc.w.app.set_need(sc.world, need, 60.0);
+    }
+    let before = values(&sc);
+    let first = Fake::job("trigger", owner());
+    sc.fake.job_start(&first).await.unwrap();
+    let answer = ask(&sc, &first, json!({ "activities": [{ "type": "bar", "drink": "negroni" }] })).await;
+    assert_eq!(answer["activities"][0]["type"], "bar");
+    assert_eq!(answer["activities"][0]["affects"], "none");
+    eventually("the negroni is drunk", || {
+        sc.w.activity(sc.world).into_iter().any(|a| a.name == "bar" && a.status == "done")
+    })
+    .await;
+    sc.fake.job_end(&first, "done", "").await.unwrap();
+    let after = values(&sc);
+    for n in 0..7 {
+        assert!(after[n] <= before[n] + 1e-9, "need {n}: {} then {}", before[n], after[n]);
+    }
+    let second = Fake::job("trigger", owner());
+    let note = sc.fake.job_start(&second).await.unwrap()["note"].as_str().unwrap().to_string();
+    assert!(note.contains("Barda negroni hazırlayıp içtim."), "{note}");
+    assert!(note.contains("\nÇakırkeyfim.\n"), "{note}");
+    sc.fake.job_end(&second, "done", "").await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_book_keeps_its_place_through_a_reloaded_world_the_note_tells_where_the_clone_is_and_the_log_shows_the_book_and_point() {
     let sc = scene(lively(10, 10)).await;
     quiet(&sc).await;
@@ -1448,6 +1479,83 @@ async fn a_book_keeps_its_place_through_a_reloaded_world_the_note_tells_where_th
     assert!(later.contains("Suç ve Ceza'nın ortalarına yaklaştım (yaklaşık %40)."), "{later}");
     assert!(!later.contains("okumaya başladım"), "{later}");
     sc.fake.job_end(&fourth, "done", "").await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_named_snack_and_a_fruit_the_world_picks_are_eaten_where_they_are_kept_told_by_name_and_change_no_need() {
+    let sc = scene(lively(10, 10)).await;
+    quiet(&sc).await;
+    for need in ["hunger", "thirst", "sleep", "hygiene", "oral", "toilet", "movement"] {
+        sc.w.app.set_need(sc.world, need, 60.0);
+    }
+    let before = values(&sc);
+    let first = Fake::job("trigger", owner());
+    sc.fake.job_start(&first).await.unwrap();
+    let answer = ask(
+        &sc,
+        &first,
+        json!({ "activities": [{ "type": "snack", "snack": "turkish_delight" }, { "type": "fruit" }] }),
+    )
+    .await;
+    assert_eq!(answer["activities"][0]["affects"], "none");
+    assert_eq!(answer["activities"][1]["affects"], "none");
+    let eaten = |sc: &Scene| {
+        sc.w.activity(sc.world)
+            .into_iter()
+            .filter(|a| (a.name == "snack" || a.name == "fruit") && a.status == "done")
+            .count()
+    };
+    eventually("both are eaten", || eaten(&sc) == 2).await;
+    sc.fake.job_end(&first, "done", "").await.unwrap();
+    let after = values(&sc);
+    for n in 0..7 {
+        assert!(after[n] <= before[n] + 1e-9, "need {n}: {} then {}", before[n], after[n]);
+    }
+    let rows = sc.w.activity(sc.world);
+    let input = |name: &str| -> Value { serde_json::from_str(&rows.iter().find(|a| a.name == name && a.status == "done").unwrap().input).unwrap() };
+    assert_eq!(input("snack")["snack"], "turkish_delight");
+    let fruit = input("fruit")["fruit"].as_str().unwrap().to_string();
+    let picked = crate::rules::snacks::on_menu(crate::rules::snacks::Menu::Fruit, &fruit).unwrap_or_else(|| panic!("{fruit}"));
+    let stored: Vec<(String, Option<String>, Option<String>)> = {
+        let db = sc.w.app.db();
+        let mut stmt = db
+            .prepare("SELECT type, variant, item FROM life_activities WHERE world_id = ?1 ORDER BY id")
+            .unwrap();
+        stmt.query_map([sc.world], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
+    };
+    assert!(
+        stored.contains(&("snack".into(), Some("turkish_delight".into()), Some(crate::rules::snacks::PANTRY.into()))),
+        "{stored:?}"
+    );
+    assert!(
+        stored.contains(&("fruit".into(), Some(fruit.clone()), Some("kitchen_island".into()))),
+        "{stored:?}"
+    );
+    let second = Fake::job("trigger", owner());
+    let note = sc.fake.job_start(&second).await.unwrap()["note"].as_str().unwrap().to_string();
+    assert!(note.contains("Mutfakta lokum yedim."), "{note}");
+    assert!(note.contains(&format!("Mutfakta {} yedim.", picked.tr)), "{note}");
+    sc.fake.job_end(&second, "done", "").await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_held_life_clock_keeps_the_needs_still_however_long_the_test_runs_and_moves_them_only_by_the_time_it_is_advanced() {
+    let sc = scene(lively(1000, 1)).await;
+    quiet(&sc).await;
+    sc.w.app.hold_life_clock();
+    sc.w.app.set_need(sc.world, "thirst", 60.0);
+    let before = values(&sc);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(values(&sc), before, "real time does not move a held life clock");
+    let step = sc.w.app.rules.clock_gap_ms / 2;
+    let fall = step as f64 * 100.0 / (crate::rules::NEED_DECAY_MS[1].1 * sc.w.app.rules.life_pace_permille / 1000) as f64;
+    sc.w.app.advance_clock(step);
+    eventually("the advanced clock reaches life", || (before[1] - values(&sc)[1] - fall).abs() < 1e-9).await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!((before[1] - values(&sc)[1] - fall).abs() < 1e-9, "only the advanced time moves the needs");
 }
 
 #[tokio::test(flavor = "multi_thread")]

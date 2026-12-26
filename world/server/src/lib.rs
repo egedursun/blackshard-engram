@@ -7,6 +7,7 @@ pub mod body;
 pub mod books;
 pub mod calendar;
 pub mod chat;
+pub mod choices;
 pub mod cli;
 pub mod collective;
 pub mod continuity;
@@ -20,6 +21,7 @@ pub mod drunk;
 #[path = "testkit/fake.rs"]
 pub mod fake;
 pub mod games;
+pub mod greenhouse;
 pub mod here;
 pub mod history;
 pub mod hooks;

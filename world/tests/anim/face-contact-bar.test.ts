@@ -1,4 +1,3 @@
-import "./bar-fixture";
 import { BAR_SIPS, SIP_WINDOW } from "../../src/anim/kits/bar/moves";
 import { contactSuite, type Case } from "./contact";
 
