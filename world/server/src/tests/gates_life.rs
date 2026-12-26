@@ -18,11 +18,12 @@ use crate::path::length;
 use crate::protocol::{JobKind, LifeStatus, Point};
 use crate::rules::{Rules, AGENT, AGENT_HOME, LEISURE_MS, LIFE_MS, NEED_DECAY_MS, RULES};
 use crate::testkit::{eventually, of_type, quick, start_with, Fake, FakeTool, TestWorld, Turn, WAIT};
+use crate::text::here::{here_words, HereWords};
 
 const SIM: i64 = 9_000_001;
 const DAY: i64 = 24 * 60 * 60 * 1000;
 
-const PASTIMES: [(&str, &str, u64); 43] = [
+const PASTIMES: [(&str, &str, u64); 59] = [
     ("coffee", "coffee_machine", 45),
     ("snack", "fridge", 30),
     ("fruit", "kitchen_island", 30),
@@ -54,11 +55,27 @@ const PASTIMES: [(&str, &str, u64); 43] = [
     ("console", "console", 20),
     ("planter", "planter", 30),
     ("tv", "tv", 120),
+    ("guitar", "guitar", 60),
+    ("violin", "violin", 60),
+    ("piano", "piano", 90),
+    ("harp", "harp", 75),
+    ("flute", "flute", 45),
     ("cigarette", "ashtray_stand", 240),
     ("cigar", "cigar_chair", 900),
     ("tea", "samovar", 120),
     ("turkish_coffee", "sand_stove", 120),
     ("ice_cream", "ice_cream_counter", 60),
+    ("face_wash", "washbasin", 180),
+    ("shave", "washbasin", 360),
+    ("beard_trim", "washbasin", 300),
+    ("hair_comb", "washbasin", 180),
+    ("hair_dry", "washbasin", 300),
+    ("face_mask", "washbasin", 600),
+    ("cream", "washbasin", 180),
+    ("makeup", "vanity", 480),
+    ("nail_clip", "vanity", 240),
+    ("nail_polish", "vanity", 540),
+    ("perfume", "vanity", 180),
     ("video_game", "game_console", 600),
     ("pool", "pool_table", 600),
     ("darts", "dartboard", 600),
@@ -198,6 +215,7 @@ fn req(name: &str) -> Request {
         variant: None,
         minutes: None,
         book: None,
+        wear: None,
         game: None,
     }
 }
@@ -307,11 +325,7 @@ fn every_brief_sit_kind_has_a_reachable_copy_from_every_rooms_stand_points() {
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect();
-    assert_eq!(
-        bare,
-        ["hobi", "muzik", "sinema"],
-        "only the rooms still waiting for their items have no stand point"
-    );
+    assert_eq!(bare, ["hobi", "sinema"], "only the rooms still waiting for their items have no stand point");
     for kind in kinds {
         let seats: Vec<Point> = h.copies_of(kind).map(|c| point(c.stand)).collect();
         assert!(!seats.is_empty(), "{kind} has no copy");
@@ -350,11 +364,27 @@ fn the_open_and_closed_world_timings_keep_their_spec_values() {
     assert_eq!((RULES.leisure_gap_min_ms, RULES.leisure_gap_max_ms), (60_000, 180_000));
 }
 
+fn apart_by_item(all: &[(&'static str, &'static str, u64)]) -> Vec<(&'static str, &'static str, u64)> {
+    let mut left = all.to_vec();
+    let mut out: Vec<(&'static str, &'static str, u64)> = Vec::new();
+    while !left.is_empty() {
+        let last = out.last().map(|p| p.1);
+        let same = |p: &(&str, &str, u64)| Some(p.1) == last;
+        let most = |p: &(&str, &str, u64)| left.iter().filter(|q| q.1 == p.1).count();
+        let i = (0..left.len())
+            .filter(|&i| !same(&left[i]))
+            .max_by_key(|&i| (most(&left[i]), usize::MAX - i))
+            .unwrap_or(0);
+        out.push(left.remove(i));
+    }
+    out
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival() {
     let sim = Sim::new(RULES).await;
     let mut t = sim.t;
-    for (kind, item, secs) in PASTIMES {
+    for (kind, item, secs) in apart_by_item(&PASTIMES) {
         t = sim.free_at().max(t) + 1;
         sim.step(t, Some("j"), true, &[]);
         let id = sim.ask(t, "j", true, Some("j"), true, &[req(kind)], false)[0].id;
@@ -652,7 +682,12 @@ async fn a_clock_gap_of_more_than_a_minute_counts_as_closed_and_a_minute_does_no
     assert!(sim.on(|st| st.life.open), "the world opens again after the gap");
     let frozen = sim.values(later);
     for n in 0..COUNT {
-        assert!((frozen[n] - fallen[n]).abs() < 1e-9, "{}: the gap counts as closed", KEYS[n]);
+        let want = if KEYS[n] == "hunger" { RULES.need_full as f64 } else { fallen[n] };
+        assert!(
+            (frozen[n] - want).abs() < 1e-9,
+            "{}: the gap counts as closed and the started meal is met",
+            KEYS[n]
+        );
     }
 }
 
@@ -841,14 +876,20 @@ async fn live_answers_at_once_with_started_queued_an_iso_end_and_seven_sentences
         .split('{')
         .next()
         .unwrap();
-    let told: String = note.lines().filter(|l| !l.starts_with(opening)).collect::<Vec<_>>().join("\n");
+    let robots = [HereWords::Fleet, HereWords::OnJobList, HereWords::OpponentPlaying, HereWords::OpponentComing]
+        .map(|w| crate::text::Lang::Tr.pick(here_words(w)).split('{').next().unwrap());
+    let told: String = note
+        .lines()
+        .filter(|l| !l.starts_with(opening) && !robots.iter().any(|r| l.starts_with(r)))
+        .collect::<Vec<_>>()
+        .join("\n");
     assert!(
         note.lines().any(|l| l.starts_with(opening)),
         "the note's here block carries today's date: {note}"
     );
     assert!(
         !told.chars().any(|c| c.is_ascii_digit()),
-        "apart from today's date and time the note carries no number: {note}"
+        "apart from today's date and time and the robot counts the note carries no number: {note}"
     );
     let (failed, page) = sc.fake.world_tool("activity", json!({ "names": ["shower"] }), &next).await;
     assert!(!failed, "{page}");
@@ -859,17 +900,19 @@ async fn live_answers_at_once_with_started_queued_an_iso_end_and_seven_sentences
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_walking_activity_is_cancelled_never_cut_and_a_cut_long_activity_cancels_the_rest_of_the_queue() {
+async fn a_walking_activity_is_cancelled_never_cut_and_a_cut_long_activity_keeps_the_rest_of_the_queue() {
     let mut sc = scene(lively(100, 1000)).await;
     quiet(&sc).await;
     let here = sc.w.app.actor_position(sc.world, AGENT).unwrap();
     let far = PASTIMES
         .iter()
+        .filter(|(k, _, _)| !crate::rules::FACIAL_HAIR_KINDS.contains(k))
         .map(|(k, i, _)| (*k, house().copies_of(i).map(|c| route_len(here, point(c.stand))).fold(f64::INFINITY, f64::min)))
         .filter(|(_, d)| d.is_finite())
         .max_by(|a, b| a.1.total_cmp(&b.1))
         .unwrap()
         .0;
+    sc.w.app.set_need(sc.world, "hunger", 30.0);
     let job = Fake::job("trigger", owner());
     sc.fake.job_start(&job).await.unwrap();
     ask(&sc, &job, json!({ "activities": [{ "type": far }, { "type": "eat" }] })).await;
@@ -884,33 +927,39 @@ async fn a_walking_activity_is_cancelled_never_cut_and_a_cut_long_activity_cance
     assert!(walk["event"]["duration_ms"].as_i64().unwrap() > 1500, "{walk}");
     sc.fake.turn(Turn {
         answer: "Buradayım".into(),
+        tools: vec![FakeTool {
+            name: "web_search".into(),
+            input: json!({ "query": "hava" }),
+            result: "sonuç".into(),
+        }],
         ..Turn::default()
     });
     answered(&mut sc.s, "orada mısın").await;
     let cancelled = sc.s.until("the walk is called off", state(far, "cancelled")).await;
     assert!(cancelled["event"]["at"].as_i64().unwrap() < arrival(&walk), "called off on the way");
-    sc.s.until("the meal is called off", state("eat", "cancelled")).await;
     assert!(!sc.s.seen.iter().any(state(far, "running")) && !sc.s.seen.iter().any(state(far, "cut")));
-    assert_eq!(leftovers(&sc.w, sc.world), ["cancelled", "cancelled"]);
+    sc.s.until("the meal goes on", state("eat", "running")).await;
+    assert!(!sc.s.seen.iter().any(state("eat", "cancelled")));
     let job = Fake::job("trigger", owner());
     sc.fake.job_start(&job).await.unwrap();
-    ask(
-        &sc,
-        &job,
-        json!({ "activities": [{ "type": "eat" }, { "type": "coffee" }, { "type": "shower" }] }),
-    )
-    .await;
+    ask(&sc, &job, json!({ "activities": [{ "type": "coffee" }, { "type": "shower" }] })).await;
     sc.fake.job_end(&job, "done", "").await.unwrap();
-    sc.s.until("the meal", state("eat", "running")).await;
     sc.fake.turn(Turn {
         answer: "Yemeği bıraktım".into(),
+        tools: vec![FakeTool {
+            name: "web_search".into(),
+            input: json!({ "query": "hava" }),
+            result: "sonuç".into(),
+        }],
         ..Turn::default()
     });
     answered(&mut sc.s, "bir bakar mısın").await;
-    sc.s.until("the meal is cut", state("eat", "cut")).await;
-    sc.s.until("the coffee is dropped", state("coffee", "cancelled")).await;
-    sc.s.until("the shower is dropped", state("shower", "cancelled")).await;
-    assert_eq!(leftovers(&sc.w, sc.world), ["cancelled", "cancelled", "cut", "cancelled", "cancelled"]);
+    let cut = sc.s.until("the meal is cut", state("eat", "cut")).await;
+    let gained = cut["event"]["gained"].as_f64().unwrap();
+    assert!(gained > 50.0, "the started meal fills hunger in full from about 30: {gained}");
+    sc.s.until("the coffee goes on", state("coffee", "walking")).await;
+    assert!(!sc.s.seen.iter().any(state("coffee", "cancelled")) && !sc.s.seen.iter().any(state("shower", "cancelled")));
+    assert_eq!(leftovers(&sc.w, sc.world), ["cancelled"]);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -933,7 +982,7 @@ async fn a_short_activity_holds_a_due_wake_back_and_closing_cuts_it() {
     drop(s);
     eventually("the world closes", || !w.app.is_open(world)).await;
     eventually("the shower is cut by the closing", || row_status(&w, id).as_deref() == Some("cut")).await;
-    assert_eq!(leftovers(&w, world), ["closed"]);
+    assert!(leftovers(&w, world).is_empty(), "the started shower is met and leaves nothing over");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -959,7 +1008,7 @@ async fn the_starting_jobs_answer_does_not_wait_for_the_shower_it_starts_at_once
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_cut_forced_activity_is_never_left_over_and_the_rule_simply_starts_it_again() {
+async fn a_cut_forced_activity_is_never_left_over_and_a_started_one_meets_its_need() {
     let mut sc = scene(lively(100, 10)).await;
     patch(&sc, json!({ "leisure": false })).await;
     sc.w.app.set_need(sc.world, "hunger", 5.0);
@@ -969,11 +1018,20 @@ async fn a_cut_forced_activity_is_never_left_over_and_the_rule_simply_starts_it_
             .clone();
     sc.fake.turn(Turn {
         answer: "Geldim".into(),
+        tools: vec![FakeTool {
+            name: "web_search".into(),
+            input: json!({ "query": "hava" }),
+            result: "sonuç".into(),
+        }],
         ..Turn::default()
     });
     answered(&mut sc.s, "gel buraya").await;
-    sc.s.until("the meal is cut", |v| state("eat", "cut")(v) && v["event"]["activity_id"] == first)
-        .await;
+    let cut =
+        sc.s.until("the meal is cut", |v| state("eat", "cut")(v) && v["event"]["activity_id"] == first)
+            .await;
+    assert!(cut["event"]["gained"].as_f64().unwrap() > 90.0, "the started meal meets hunger in full: {cut}");
+    assert!(leftovers(&sc.w, sc.world).is_empty(), "a forced activity is never left unfinished");
+    sc.w.app.set_need(sc.world, "hunger", 5.0);
     let again =
         sc.s.until("the meal again", |v| {
             state("eat", "running")(v) && v["event"]["forced"] == true && v["event"]["activity_id"] != first

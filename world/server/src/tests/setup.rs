@@ -343,6 +343,14 @@ async fn moving_a_connection_with_worlds_needs_one_of_its_valid_keys_and_the_new
     )
     .await;
     assert_eq!((status, body["error"]["code"].clone()), (503, json!("unreachable")));
+    let locked = Fake::start().await;
+    locked.lock_profile(true);
+    let (status, body) = setup_call(&w, reqwest::Method::PATCH, &path, Some(json!({ "base_url": locked.base_url, "api_key": key }))).await;
+    assert_eq!(
+        (status, body["error"]["code"].clone()),
+        (503, json!("signed_out")),
+        "a BlackShard that answers with a locked profile is not unreachable"
+    );
     assert_eq!(w.app.link(id).unwrap().base_url, fake.base_url, "the key never left for another address");
     let stored: String = w
         .app

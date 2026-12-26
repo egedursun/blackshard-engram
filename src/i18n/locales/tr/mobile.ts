@@ -172,7 +172,7 @@ export const mobile = {
     password: "Şifre",
     unlock: "Kilidi aç",
     desktopOldTitle: "Masaüstü uygulamanı güncelle",
-    desktopOldBody: (phone: string, desktop: string) => `Telefondaki BlackShard ${phone}, masaüstündeki ${desktop}. Masaüstü yeni sürümü aramaya başladı; hazır olunca orada “Yeniden başlat ve güncelle” çıkar. Güncellemeden sonra telefon kendiliğinden bağlanır.`,
+    desktopOldBody: (phone: string, desktop: string) => `Telefondaki BlackShard ${phone}, masaüstündeki ${desktop}. Masaüstü yeni sürümü aramaya başladı; hazır olunca orada “Yeniden başlat ve güncelle” çıkar. Güncellemeden sonra burada “Yeniden dene”ye dokun.`,
     updating: "Telefondaki uygulama güncelleniyor…",
     unpairedTitle: "Bu telefonun eşleşmesi kaldırıldı",
     unpairedBody: "Masaüstünde bu telefonun erişimi kapatıldı. Yeniden bağlanmak için kodu yeniden okut.",
@@ -180,7 +180,6 @@ export const mobile = {
     notifyBody: "Klonun sana kendiliğinden yazdığında ve onayını bekleyen bir işlem olduğunda telefonun haber versin.",
     notifyAllow: "İzin ver",
     notifyLater: "Şimdi değil",
-    unpairHere: "Bu telefonu ayır",
     deviceName: (platform: string, browser: string) => `${platform} · ${browser}`,
   },
 };

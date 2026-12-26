@@ -70,6 +70,7 @@ pub fn wav_ms(bytes: &[u8]) -> Option<i64> {
 
 pub fn refusal(status: u16, body: &Value) -> Code {
     match (status, body["error"]["code"].as_str().unwrap_or("")) {
+        _ if crate::blackshard::signed_out(status, body) => Code::BlackshardLocked,
         (_, "voice_model_missing") => Code::VoiceModelMissing,
         (_, "no_voice_clone") => Code::NoVoiceClone,
         (_, "invalid_input") => Code::NoSpokenText,
@@ -152,7 +153,7 @@ async fn voice(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
     let Some(reach) = app.reach(&session) else {
         return Json(VoiceView {
             ready: false,
-            code: Some(Code::Unreachable),
+            code: Some(Code::WorldClosedNoKey),
         })
         .into_response();
     };
@@ -206,7 +207,7 @@ async fn prepare(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path
         .into_response();
     }
     let Some(reach) = app.reach(&session) else {
-        return failure(Code::Unreachable);
+        return failure(Code::WorldClosedNoKey);
     };
     let sent = app
         .http
@@ -361,5 +362,6 @@ mod tests {
         assert_eq!(refusal(401, &Value::Null), Code::KeyInvalidated);
         assert_eq!(refusal(429, &Value::Null), Code::KeyRateLimited);
         assert_eq!(refusal(500, &Value::Null), Code::SpeechFailed);
+        assert_eq!(refusal(503, &err("signed_out")), Code::BlackshardLocked);
     }
 }

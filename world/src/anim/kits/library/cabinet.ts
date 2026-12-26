@@ -13,7 +13,8 @@ import { spot } from "../../spots";
 import { leanBody } from "../../stance";
 import { angleLerp, blend, body, bump, clamp01, easedSpeed, lerp3, num, ramp, smooth, standing, walkTrack } from "../kit";
 import type { FxState, Kit, Live, Spot } from "../types";
-import { camSide, effect, hinge, palmLocal, reach, tool } from "./common";
+import { camSide, effect, hinge, palmLocal, reach, sidestep, tool } from "./common";
+import * as Facet from "../../../items/facet";
 
 export const ORB_TONES = ["#22d3ee", "#8b6cff", "#f472b6"];
 
@@ -172,9 +173,9 @@ function listFrame(s: Spot, t: number): Frame {
   const [b0, b1] = CAB.back;
   let f: Frame;
   if (t < o0) f = standing(a.x, a.y, h0, t);
-  else if (t < o1) f = stroll(a, b, (t - o0) / (o1 - o0), o1 - o0, t, (k) => h0 + w.dir * CAB.outTurn * Math.sin(Math.PI * k));
+  else if (t < o1) f = sidestep(line(a, b, (k) => h0 + w.dir * CAB.outTurn * Math.sin(Math.PI * k)), (t - o0) / (o1 - o0), t);
   else if (t < b0) f = standing(b.x, b.y, h0, t);
-  else if (t < b1) f = stroll(b, a, (t - b0) / (b1 - b0), b1 - b0, t, () => h0);
+  else if (t < b1) f = sidestep(line(b, a, () => h0), (t - b0) / (b1 - b0), t);
   else f = standing(a.x, a.y, h0, t);
   const g = listGaze(s, t);
   f.look = { p: m(s, g.x, g.y, cabinetGeom(s.place).front), w: 1 };
@@ -467,7 +468,7 @@ function orbSlots(live: Live): Map<string, Slot> {
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 
 function sphere(color: string, glow: number, radius = ORB_RADIUS): THREE.Mesh {
-  const o = new THREE.Mesh(new THREE.SphereGeometry(radius, 20, 14), fxMat(color, glow));
+  const o = new THREE.Mesh(Facet.ball(radius), fxMat(color, glow));
   o.name = "fx.orb";
   o.castShadow = false;
   return o;
@@ -541,7 +542,7 @@ function cabinetFx(live: Live) {
     live.overlay.add(grp);
     return { grp, orb, tag };
   });
-  const halo = new THREE.Mesh(new THREE.RingGeometry(ORB_RADIUS * 0.95, ORB_RADIUS * 1.4, 32), fxMat("#fbbf24", 3.2));
+  const halo = new THREE.Mesh(Facet.ring(ORB_RADIUS * 0.95, ORB_RADIUS * 1.4, 32), fxMat("#fbbf24", 3.2));
   halo.name = "fx.touch";
   live.overlay.add(halo);
   const digits = live.parts("glow.digits");

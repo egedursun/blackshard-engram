@@ -10,12 +10,12 @@ import { InlineError } from "../../inline-error";
 import { Clock } from "../clock";
 import { Markdown } from "../markdown";
 import { shortId } from "../engram/shared";
-import { photoOf, useCollectiveApi, type TalkMessage } from "./api";
-import { DeliveryChip, OfferSlot, OffersScope } from "./offers";
+import { photoOf, useCollectiveApi, type OfferView, type TalkMessage } from "./api";
+import { DeliveryChip, deliveryAnchor, OfferCard, OfferSlot, OfferStateNote, OffersScope } from "./offers";
 import { RatingPicker, RatingStrip, rateable } from "./rating";
 import { BlockButton, PayLimitNote, ReportButton } from "./report";
 import { formatCredits, specterNameOf, useCollective, useWords, type Loaded } from "./shared";
-import { CollectiveNote, DeliveryNote, PeerBubble, ReceivedFiles } from "./talk-parts";
+import { CollectiveNote, DeliveryNote, PeerBubble, ReceivedFiles, TypedMessage } from "./talk-parts";
 
 export type ContactInput = { to?: unknown; specters?: unknown; message?: unknown; files?: unknown };
 export type ContactResult = { message_id?: string; conversation?: string; chat_id?: string };
@@ -41,6 +41,7 @@ export function firstOf(chat: string): First | undefined {
 export type Entry =
   | { key: string; side: "sent"; text: string; at: number; tracked: TalkMessage | null; files: number }
   | { key: string; side: "reply"; text: string; at: number; tracked: TalkMessage | null; message: MessageView }
+  | { key: string; side: "typed"; text: string; at: number }
   | { key: string; side: "note"; at: number; kind: string; state: string; cause: string | null; text: string };
 
 export function entriesOf(messages: readonly MessageView[], chat: string, tracked: readonly TalkMessage[], first?: { text: string; at: number; message_id?: string; files: number }): Entry[] {
@@ -51,6 +52,7 @@ export function entriesOf(messages: readonly MessageView[], chat: string, tracke
     const c = m.collective;
     if (!c || c.chat_id !== chat) continue;
     if (c.kind === "reply") out.push({ key: `m${m.message_id}`, side: "reply", text: m.text, at: m.created_at, tracked: find(c.message), message: m });
+    else if (c.kind === "typed") out.push({ key: `m${m.message_id}`, side: "typed", text: m.text, at: m.created_at });
     else if (c.kind === "agent") c.sent.forEach((s, i) => out.push({ key: `m${m.message_id}:${i}`, side: "sent", text: s.text, at: m.created_at, tracked: find(s.message_id), files: Number(s.files) }));
     else out.push({ key: `m${m.message_id}`, side: "note", at: m.created_at, kind: c.kind, state: c.state ?? "", cause: c.cause, text: m.text });
   }
@@ -92,6 +94,13 @@ export function ContactPane({ chat, to, open, onClose, messages, loaded, first, 
   );
 }
 
+export function framedOffer(offers: readonly OfferView[], messages: readonly TalkMessage[], r: ContactResult, to: string): OfferView | null {
+  const mine = offers.filter((o) => o.conversation === r.conversation && o.peer === to).sort((a, b) => b.createdAt - a.createdAt)[0];
+  if (!mine || !r.message_id) return null;
+  const before = messages.filter((m) => m.createdAt <= mine.createdAt).sort((a, b) => b.createdAt - a.createdAt)[0];
+  return before?.id === r.message_id ? mine : null;
+}
+
 export function ContactFrame({ input, result, running, failed, at, messages }: { input: string; result: string | null; running: boolean; failed: boolean; at: number; messages: readonly MessageView[] }) {
   const w = useWords();
   const lang = useLang();
@@ -115,6 +124,7 @@ export function ContactFrame({ input, result, running, failed, at, messages }: {
   const person = talk?.person ?? null;
   const name = person?.name || shortId(to);
   const spent = (talk?.messages ?? []).reduce((sum, m) => sum + (m.chargedMicro ?? 0), 0);
+  const framed = framedOffer(loaded.state?.offers ?? [], talk?.messages ?? [], r, to);
   if (failed) return null;
   const specterText = specters.map((s) => specterNameOf(w, s, loaded.state?.specters)).join(", ");
   const avatar = (size: string) => <EngramAvatar name={name} seed={to || undefined} photo={photoOf(person?.photo, to)} className={cn(size, "rounded-lg text-[11.5px]")} />;
@@ -146,6 +156,11 @@ export function ContactFrame({ input, result, running, failed, at, messages }: {
             </span>
           )}
         </button>
+        {chat && framed && (
+          <div className="border-t border-border/50 p-3">
+            <OfferCard chat={chat} offer={framed} onChanged={loaded.reload} className="max-w-none" />
+          </div>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border/50 px-3 py-1.5">
           {chat && rateable(tracked) ? <RatingPicker chat={chat} message={tracked} onRated={loaded.reload} /> : <span />}
           {tracked ? <DeliveryNote message={tracked} onCancel={cancel} /> : running ? <p className="text-right text-[11px] text-muted-foreground">{w.talk.status.sending}</p> : null}
@@ -201,28 +216,32 @@ function ContactDialog(props: {
           </div>
           {owner && payLimit !== null && <PayLimitNote micro={payLimit} />}
           {latest && <RatingStrip key={latest.id} chat={chat} message={latest} className="shrink-0" onRated={onChanged} />}
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5 scrollbar-thin">
             {entries.map((e) =>
               e.side === "sent" ? (
                 <div key={e.key} data-entry="sent" className="ml-auto max-w-[85%] space-y-1">
-                  <p className="flex items-center justify-end gap-1 text-[11px] text-muted-foreground">
+                  <p className="text-right text-[11px] text-muted-foreground">
                     {C.agent} · <Clock at={e.at} />
                   </p>
                   <div className="rounded-2xl rounded-br-md bg-brand-violet/[0.12] px-4 py-2.5 text-foreground ring-1 ring-inset ring-brand-violet/25 [overflow-wrap:anywhere]">
-                    <Markdown text={e.text} />
+                    <Markdown text={e.text} breaks />
                   </div>
                   {e.files > 0 && (
                     <p className="flex items-center justify-end gap-1 text-[11.5px] text-muted-foreground">
                       <Paperclip className="size-3" /> {C.files(e.files)}
                     </p>
                   )}
-                  {e.tracked && <DeliveryNote message={e.tracked} onCancel={onCancel} />}
+                  {e.tracked && (
+                    <div className="flex items-center justify-end gap-1.5">
+                      <DeliveryNote message={e.tracked} onCancel={onCancel} />
+                    </div>
+                  )}
                 </div>
               ) : e.side === "reply" ? (
-                <div key={e.key} data-entry="reply" className="group flex max-w-[85%] gap-2.5">
+                <div key={e.key} data-entry="reply" className="group flex max-w-[85%] gap-2.5 outline-none">
                   <EngramAvatar name={name} seed={peer || undefined} photo={photo} className="mt-0.5 size-7 rounded-full text-[11px]" />
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                  <div id={e.message.collective?.delivers ? deliveryAnchor(e.message.collective.delivers) : undefined} className="min-w-0 flex-1 space-y-1 outline-none">
+                    <p className="text-[11px] text-muted-foreground">
                       {name} · <Clock at={e.at} />
                     </p>
                     {e.message.collective?.delivers && <DeliveryChip />}
@@ -232,6 +251,18 @@ function ContactDialog(props: {
                     {lastReply.has(e.key) && rateable(e.tracked) && e.tracked.id !== latest?.id && <RatingPicker chat={chat} message={e.tracked} onRated={onChanged} className="pl-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 motion-reduce:transition-none" />}
                   </div>
                 </div>
+              ) : e.side === "typed" ? (
+                <div key={e.key} data-entry="typed">
+                  <TypedMessage text={e.text} at={e.at} />
+                </div>
+              ) : e.kind === "offer" || e.kind === "decision" ? (
+                <ul key={e.key} data-entry="note" className="list-none">
+                  <OfferStateNote name={name} state={e.state} cause={e.cause} />
+                </ul>
+              ) : e.kind === "dropped" ? (
+                <p key={e.key} data-entry="note" data-notice="dropped" className="text-center text-[11.5px] text-warning">
+                  {w.talk.originDropped(name)}
+                </p>
               ) : (
                 <div key={e.key} data-entry="note">
                   <CollectiveNote kind={e.kind} state={e.state} cause={e.cause} text={e.text} name={name} />

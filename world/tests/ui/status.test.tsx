@@ -91,3 +91,20 @@ describe("the status card above the world", () => {
     expect(document.querySelector("[data-coachmark]")).toBeNull();
   });
 });
+
+describe("the header's connection chip", () => {
+  it("says the steps are off, and how to turn them on, instead of an amber “Connected”", async () => {
+    const r = await rig();
+    r.push(snapshot({ connection: { connection_id: 7, name: "Ev", alive: true, hooks: "setup", warning: null, engram: null } }));
+    const chip = () => r.$("[data-status]")!;
+    expect(chip().textContent).toContain("Adımlar kapalı");
+    expect(chip().textContent).toContain("İş ve araç adımlarını bildir");
+    expect(chip().textContent).not.toContain("Bağlı");
+    r.push(snapshot({ connection: { connection_id: 7, name: "Ev", alive: true, hooks: "reconnect", warning: null, engram: null } }));
+    expect(chip().textContent).toContain("Adımlar gelmiyor");
+    act(() => r.c.setLang("en"));
+    expect(chip().textContent).toContain("No steps arriving");
+    r.push(snapshot({ connection: { connection_id: 7, name: "Ev", alive: true, hooks: "linked", warning: null, engram: null } }));
+    expect(chip().textContent).toContain("Connected");
+  });
+});
