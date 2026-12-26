@@ -5,7 +5,7 @@ Each release of the Engram World desktop app has a section here; the release wor
 ## [Unreleased]
 
 ### Added
-- Chores: dishes and wiping the table after meals, making the bed after sleep, the laundry after a few showers, folding after the wash and ironing after folding, the trash after a few snacks or meals, and sweeping, dusting, mopping, the bathroom and the windows on their own schedule. A counter in the needs bar shows how many are waiting; hover it for which ones and since when, with the timed ones coming up below. The engram knows what is waiting and chooses when to do it, or hands a chore to an idle robot. Chores meet no need.
+- Chores: dishes and wiping the table after meals, making the bed after sleep, the laundry after a few showers, folding after the wash and ironing after folding, the trash after a few snacks or meals, and sweeping, dusting, mopping, the bathroom and the windows on their own schedule. A counter in the needs bar shows how many are waiting; hover it for which ones and since when, with the timed ones coming up below. The engram knows what is waiting and chooses when to do it. Chores meet no need.
 - Darts, pool, bowling and archery with the engram from the game pane: World keeps the score and the engram picks its own shots. Darts and pool are played at the game room's dartboard and pool table, where the engram throws and strikes its own shots.
 
 ### Changed
