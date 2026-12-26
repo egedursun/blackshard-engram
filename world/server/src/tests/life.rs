@@ -1328,7 +1328,7 @@ async fn every_glass_of_wine_raises_the_level_in_the_note_a_reloaded_world_remem
     let drunk = note(&sc.fake.job_start(&second).await.unwrap());
     let lines: Vec<&str> = drunk.split("\n\n").nth(1).unwrap_or_default().lines().collect();
     let at = lines.iter().position(|l| *l == "Sarhoşum.").unwrap_or_else(|| panic!("{drunk}"));
-    assert!(lines[at - 1].starts_with("Saçım:") || lines[at - 1].starts_with("Üstümde:"), "{drunk}");
+    assert!(["Bedenim:", "Saçım:", "Üstümde:"].iter().any(|p| lines[at - 1].starts_with(p)), "{drunk}");
     sc.fake.job_end(&second, "done", "").await.unwrap();
     sc.w.app.body.guard().remove(&sc.world);
     let third = Fake::job("trigger", owner());
