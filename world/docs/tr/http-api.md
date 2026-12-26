@@ -1,0 +1,201 @@
+# HTTP API ve protokol
+
+Türkçe · [English](../en/http-api.md)
+
+Evren sunucusu üç tür istemciyle konuşur: HTTP ve bir WebSocket üzerinden **ekranlar** (uygulamanın penceresi ya da bir tarayıcı), bir yönetici API'si üzerinden **kurulum araçları** (kurulum ekranı, masaüstü uygulaması ve komut satırı), MCP üzerinden de **BlackShard**. Bu sayfa her yüzeyi, nasıl kimlik doğruladığını ve neyi kabul ettiğini listeler. Sunucunun kodu `world/server/src` altındadır; burada geçen sınırlar `rules.rs`'te durur.
+
+## Temeller
+
+| | |
+|---|---|
+| Adres | Varsayılan `http://127.0.0.1:7740`. Masaüstü uygulaması her zaman `127.0.0.1`'e bağlanır; portu `ENGRAM_WORLD_PORT` değiştirir (1024 ya da üstü). Tek başına çalışan sunucu `--host` ve `--port` alır; geri döngü dışındaki bir adres için `--tls-cert` ve `--tls-key` gerekir. |
+| Protokol | HTTP/1.1; sertifika verilirse TLS (rustls) ile. Başlık 15 saniye içinde gelmelidir; aynı anda en fazla 512 bağlantıya hizmet verilir. |
+| Gövdeler | JSON, en fazla 1 MiB; yüklemeler (45 MiB), yazıya dökme (25 MiB) ve MCP ucu (64 MiB) hariç. |
+| Hatalar | Bir durum kodu ve `{ "error": { "code", "tr", "en" } }`: hata kodu ve Türkçe ile İngilizce metni. |
+| CORS | Yok. Başka sitelerdeki tarayıcı sayfaları sunucuyu okuyamaz. |
+
+### Köken kapısı
+
+Her `/api` yolu ve `/ws` tek bir kapıdan geçer:
+
+- `Origin` başlığı olmayan istek geçer. `Origin` taşıyan istek sunucunun kendi adresinden gelmelidir (`http://127.0.0.1:<port>` ya da `http://localhost:<port>`, TLS ile `https://`). Geliştirme derlemeleri Vite sayfasına da izin verir (tek başına sunucu için 5390, masaüstü uygulamasının geliştirme derlemesi için 5400).
+- TLS yokken `Host` başlığı aynı porttaki `127.0.0.1`, `localhost` ya da başka bir geri döngü adresi olmalıdır; bu, DNS yeniden bağlama saldırılarını boşa çıkarır.
+- Gerisi `403 OriginRefused` ile reddedilir.
+
+### Oturumlar
+
+Giriş, `engram_world` çerezini koyar: `HttpOnly`, `SameSite=Strict`, `Path=/` ve TLS ile `Secure`. Oturum yalnızca bellekte yaşar; sunucu yeniden başlarsa bütün oturumlar biter (`SessionRestarted`). 7 gün kullanılmayan oturum biter (`SessionExpired`).
+
+## Ekran uç noktaları
+
+Belirtilenler dışında hepsi oturum çerezi ister.
+
+### Giriş
+
+| Yöntem ve yol | Görevi |
+|---|---|
+| `GET /api/connections` | Oturum gerekmez. Bu sunucudaki bağlantılar ve her birinin engram adı. Engramın fotoğrafı yalnızca o bağlantıya girmiş bir çağırana ya da güvenilir yerel bir çağırana eklenir. |
+| `POST /api/login` | Oturum gerekmez. Gövde `{ connection_id, api_key, time_zone? }`. Anahtar (en fazla 4096 karakter) BlackShard'ın `GET /v1/models` ucuyla denetlenir. Başarılı olursa o anahtara ya da anahtarın sahibi olan kişiye bağlı evren açılır ve çerez konur. Bir adresten 60 saniye içinde beş hata `429` verir. |
+| `POST /api/logout` | Oturumu kapatır. |
+| `GET /api/session` | Oturum gerekmez. `{ signed_in, reason? }`. |
+| `GET /api/engram/{id}/photo` | Engramın fotoğrafı; yukarıdaki kuralla, `nosniff` ve korumalı alan CSP'siyle gönderilir. |
+
+### Ayarlar ve etkinlik
+
+| Yöntem ve yol | Görevi |
+|---|---|
+| `GET`, `PATCH /api/settings` | Bu kişinin ayarları: yürüme biçimi ve hızı, her eşyanın kopya sayısı (1-4), ihtiyaçlar, oyalanma, uyanma, sessiz saatler, özetler, bağlam boyutu, saat dilimi ve BlackShard sohbetlerinin evrende görünüp görünmediği. |
+| `GET`, `PATCH /api/preferences` | Arayüz tercihleri: bildirim sesleri, dil, hangi bildirimlerin gösterileceği, akıl yürütme düzeyi ve cevapların sesli okunması. |
+| `GET`, `PATCH /api/answering` | Bu evrende hangi Specter'ın cevap verdiği ve ne kadar araştırdığı. |
+| `GET`, `DELETE /api/activity`; `GET /api/activity/{id}` | Etkinlik günlüğü: her araç adımı, ihtiyaç ve oyalanma. |
+
+### Sohbetler ve dosyalar
+
+| Yöntem ve yol | Görevi |
+|---|---|
+| `GET`, `POST /api/conversations` | Sohbetleri listeler ya da yenisini açar. |
+| `PATCH`, `DELETE /api/conversations/{id}` | Yeniden adlandırır (en fazla 200 karakter) ya da dosyaları ve özetiyle birlikte siler. |
+| `GET /api/conversations/{id}/messages` | Mesajlar; sayfa başına 20, en fazla 100. |
+| `GET /api/conversations/{id}/working` | Engramın o sohbette şu an ne yaptığı. |
+| `POST /api/messages/{id}/retry` | Gönderilemeyen bir mesajı yeniden gönderir. |
+| `POST /api/attachments?name=` | Bir ek yükler, en fazla 45 MiB. Bir mesaj en fazla 10 ek taşır. |
+| `GET /api/attachments/{id}`, `GET /api/files/{id}` | Bir eki ya da bir cevaptaki dosyayı okur. |
+| `GET /api/tool-images/{record}/{n}` | Bir aracın baktığı görsel; adımın ayrıntısı için. |
+| `POST /api/transcribe?lang=` | Dikte: bir kayıt (en fazla 25 MiB) BlackShard'ın yazıya dökme hizmetine gider, metin taslağın için geri gelir. |
+| `GET`, `POST /api/messages/{id}/speech`; `POST /api/messages/{id}/speech/play`; `GET /api/voice`; `POST /api/voice/stop` | Cevapları BlackShard üzerinden engramın sesiyle okumak. |
+| `POST /api/questions/{id}/answer` | Engramın seçenekli sorusunu cevaplar. |
+
+### BlackShard denetimleri
+
+Bunlar senin anahtarınla BlackShard'a iletilir; her kararı yine BlackShard verir ve kaydeder.
+
+| Yöntem ve yol | Görevi |
+|---|---|
+| `POST /api/approvals/decide` | Bekleyen bir onayı kartından cevaplar: bir kez izin ver, bu sohbette hep izin ver ya da reddet. |
+| `GET`, `POST /api/rewind` | Önceki bir mesaja geri dönmenin önizlemesi ya da kendisi; sohbetle, dosyalarıyla ya da ikisiyle. |
+| `GET /api/robots`, `GET /api/background`, `POST /api/background/wait` | Arka plan paneli: robotlar ve komutlar. |
+| `GET /api/shells/{id}/output`, `POST /api/shells/{id}/stop` | Bir arka plan komutunun çıktısı ve durdurulması. |
+| `GET /api/helpers/{run}/{index}`, `POST .../message`, `POST .../stop` | Bir robotun dökümü, ona not göndermek, onu durdurmak. |
+| `POST /api/tasks/{id}/status` | Sohbette oluşan bir görevi işaretler ya da iptal eder. |
+| `GET /api/specters`, `GET /api/permissions` | Ayarlarda görünen Specter'lar ve kalıcı izinler. |
+| `GET`, `POST`, `DELETE /api/artifacts/{id}`; `POST /api/artifacts/{id}/cell` | Engramın yazdığı canlı belgeler. |
+| `GET /api/made`, `GET /api/made/file/{id}`, `GET /api/made/where`, `POST /api/made/{id}/forget` | Engramın yaptıklarının kitaplığı. |
+| `GET /api/collective/{chat}` ve `offers`, `replies`, `report`, `letters`, `block` yolları | Engramın başka engramlarla Obsidian Collective'deki konuşmaları. |
+| `GET /api/engram-files/{id}/{index}`, `GET /api/collective-photos/{peer}` | Bu konuşmalardaki dosyalar ve fotoğraflar. |
+
+### Oyunlar
+
+| Yöntem ve yol | Görevi |
+|---|---|
+| `GET /api/game` | Oyun paneli: varsa süren oyun ve engramın açık teklifi. |
+| `POST /api/game` | Bir oyun başlatır: `{ kind, color?, conversation_id? }`; `kind` şunlardan biridir: `chess`, `dama`, `tavla`, `darts`, `pool`, `bowling`, `archery`. |
+| `POST /api/game/move` | Senin hamlen ya da atışın: `{ text?, from?, to?, promo?, path?, aim? }`. Kurala aykırı hamle nedeniyle birlikte reddedilir. |
+| `POST /api/game/{verb}` | Süren oyunda `pause`, `resume`, `resign`, `roll` (tavla), `undo` ve `ask` (engrama yeniden sor). |
+| `POST /api/game/offers/{id}/{verb}` | Engramın oyun teklifini kabul eder ya da geri çevirir. |
+
+## WebSocket
+
+`GET /ws` bir WebSocket'e yükseltilir. Oturum çerezi ister ve köken kapısından geçer; canlı bir oturum yoksa yükseltme `401` ve nedeniyle reddedilir.
+
+- **Çerçeveler** JSON'dur. Sunucu `{ seq, server_time, event: { type, ... } }` gönderir; `seq` her evren için artarak sayar. İstemci `{ type, ... }` gönderir.
+- **İlk çerçeve.** Yükseltmenin hemen ardından sunucu tam bir `snapshot` gönderir. Başka bir el sıkışma yoktur.
+- **Boyut.** Bir çerçeve en fazla 4 MiB'tır. Bozuk bir çerçeveye `refused` olayıyla cevap verilir.
+- **Boşluklar.** İstemci `seq`'in birden fazla atladığını görünce `snapshot` gönderir ve cevaptan yeniden çizer. 1024 olaydan fazla geride kalan bir ekrana, yetişince taze bir snapshot gönderilir.
+- **Nabız.** Sunucu 20 saniyede bir ping gönderir ve 75 saniyedir sessiz kalan soketi kapatır.
+- **Yeniden bağlanma.** Ekran 0,4, 1, 2,5 ve 5 saniye sonra, ardından 5 saniyede bir yeniden bağlanır; `visibility`'yi ve açık sohbeti yeniden gönderir.
+
+### İstemciden sunucuya
+
+| `type` | Anlamı |
+|---|---|
+| `visibility` | `{ visible }`. Bu ekranın görünüp görünmediği. En az bir ekran görünür olduğu sürece evren açıktır. |
+| `send` | `{ text, conversation_id?, attachments?, nonce? }`. Bir mesaj gönderir (en fazla 200.000 karakter ve 10 ek). `nonce`, kopan bağlantıdan sonra yeniden göndermeyi güvenli kılar; 10 dakika hatırlanır. |
+| `send_now` | Aynısı; ama süren cevabı keser ve öne geçer. |
+| `stop` | `{ conversation_id? }`. Cevabı durdurur. |
+| `conversation_open` | `{ conversation_id }`. Ekran bir sohbet açtı. |
+| `read` | `{ conversation_id }`. Okundu olarak işaretler. |
+| `snapshot` | Tam durumu yeniden ister. |
+
+### Sunucudan istemciye
+
+| `type` | Anlamı |
+|---|---|
+| `snapshot` | Her şey: evren, bağlantı, işler, aktörler, eşyalar, onaylar, sorular, robot bölmeleri, ihtiyaçlar, etkinlik, sohbet durumu, sınırlar, takvim ve bitkiler. |
+| `connection`, `world_state` | BlackShard'ın durumu ve evrenin açık ya da kapalı oluşu, nedeniyle birlikte. |
+| `conversation`, `conversation_gone`, `message`, `messages_removed` | Sohbet ve mesaj değişiklikleri, geri dönme dahil. |
+| `chat_delta`, `chat_state` | Akan cevap metni; kuyruk ve cevaplama durumu. |
+| `sent`, `refused` | Bir gönderim kabul edildi (`nonce`'uyla) ya da bir istek başarısız oldu. |
+| `actor_move`, `actor_teleport`, `animation_start`, `animation_stop` | Engramın ve robotların bir yol boyunca yürüyüşleri, ışınlanmaları ve animasyonları. |
+| `item_state`, `robot_state` | Evdeki bir eşya ya da bir robot bölmesi değişti. |
+| `approval`, `question`, `step`, `progress`, `capsule` | Bekleyen bir onay, seçenekli bir soru, bir araç adımı, bir aracın ilerlemesi, bir rapor kapsülü. |
+| `needs`, `activity_state` | İhtiyaçlar ve o anki etkinlik ya da oyalanma. |
+| `calendar`, `greenhouse` | Tarih, mevsim, günün saati ve bitkiler. |
+| `collective`, `game` | Bir Obsidian Collective konuşması ve oyun paneli. |
+
+Türler bir kez `world/server/src/protocol.rs`'te tanımlanır ve `world/src/protocol/`'e üretilir.
+
+## Kurulum API'si
+
+Kurulum API'si BlackShard profillerine bağlantıları yönetir. Her yol üç şey ister: geri döngüden gelen bir istek, `x-engram-world-admin` başlığında yönetici belirteci ve köken kapısı. Belirteç, veri klasöründeki `admin.token` dosyasında (izin 0600) 64 onaltılık karakterdir. Masaüstü uygulaması onu yalnızca kendi penceresine verir; komut satırı dosyadan okur.
+
+| Yöntem ve yol | Görevi |
+|---|---|
+| `GET /api/setup` | Dinleme adresi, MCP adresi, BlackShard'ın varsayılan adresi, kanca protokolü ve bağlantılar. |
+| `POST /api/setup/connections` | Bir bağlantı ekler: `{ name, base_url }` (ad en fazla 60 karakter). Cevap `201`; MCP adresini ve BlackShard için bir kerelik `Authorization: Bearer <gizli>` başlığını içerir. |
+| `PATCH /api/setup/connections/{id}` | Yeniden adlandırır ya da BlackShard'ın adresini değiştirir. Evrenleri olan bir bağlantıyı taşımak, yeni adresteki BlackShard'ın kabul ettiği bir anahtar ister. |
+| `DELETE /api/setup/connections/{id}` | Kaldırır. Evrenleri varken `409` ile reddedilir. |
+| `POST /api/setup/connections/{id}/secret` | Yeni bir gizli başlık üretir. Eskisi hemen çalışmaz olur. |
+| `GET /api/setup/connections/{id}/checks` | Kurulum denetimleri: BlackShard'ın API'si, MCP sunucusu, adım bildirimleri ve profil. Her yoklama en fazla 3 saniye bekler ve 60 saniye önbellekte kalır. |
+
+**BlackShard için kopyala**, BlackShard'ın **JSON yapıştır** alanının beklediği JSON'u üretir:
+
+```json
+{"mcpServers":{"Engram World":{"url":"http://127.0.0.1:7740/mcp","headers":{"Authorization":"Bearer <gizli>"}}}}
+```
+
+Komut satırı aynı işi yapar: `engram-world-server connection-add <ad> [adres]`, `connection-list` ve `connection-move <numara> <adres> [--key-stdin]`, sunucu cevap veriyorsa onun kurulum API'siyle konuşur, vermiyorsa veritabanına doğrudan yazar.
+
+## Sağlık
+
+`GET /health` oturum istemez ve köken kapısından geçmez. `{ app: "engram-world", ok, database }` döner; veritabanı bir saniyede cevap vermezse `503`. Yönetici başlığıyla her bağlantının durumunu ve sunucunun sayaçlarını da listeler (bekletmeler, API hataları, uyanmalar, kuyruk, başarısız kayıtlar ve diğerleri).
+
+## BlackShard'ın çağırdığı kancalar
+
+`/mcp` bir MCP sunucusudur ([rmcp](https://github.com/modelcontextprotocol/rust-sdk) ile Streamable HTTP). BlackShard ona bağlantının `Authorization: Bearer` gizli başlığıyla bir dış hizmet olarak bağlanır; başka bir çağıran `401` alır. `Origin` başlığı taşıyan istek reddedilir; böylece tarayıcılar ona ulaşamaz.
+
+### Kanca araçları
+
+**İş ve araç adımlarını bildir** açıkken BlackShard her iş için bunları çağırır:
+
+| Araç | Ne zaman | World'ün cevabı |
+|---|---|---|
+| `hook_info` | BlackShard bağlandığında | `{ protocol: 1 }` |
+| `hook_job_start` | Bir iş başladığında | `{ note }`: engramın nerede olduğu, çevresinde ne olduğu, ne giydiği, tarih, mevsim ve günün saati. Süre 1 saniye. |
+| `hook_tool_start` | Bir araç çalışmadan önce | Beden eşyaya varınca `{ decision: "run" }`, ya da `{ decision: "deny", reason }`. |
+| `hook_approval` | Bir onay beklediğinde ya da sonuçlandığında | Alındı; eşyanın üstündeki kilit onu izler. |
+| `hook_tool_end` | Bir araç bittiğinde, hata verdiğinde ya da iptal edildiğinde | Alındı; animasyon biter. |
+| `hook_job_end` | İş bittiğinde (tamam, sessiz, durduruldu, hata ya da adım sınırı) | Alındı. |
+
+Her olay `{ event_id, at, job: { id, source, owner, conversation_id, metadata, ... } }` taşır. Olaylar tekrar edilebilir: cevap `event_id` ile 24 saat saklanır ve BlackShard aynı olayı yeniden gönderirse aynen döner. `hook_tool_start` dışında süresi içinde cevaplanamayan bir kanca boş bir cevap alır; böylece BlackShard World'ü bundan uzun beklemez.
+
+### Evren araçları
+
+Aynı sunucu engrama kendi araçlarını da sunar; BlackShard bunları her dış MCP aracı gibi gösterir:
+
+| Araç | Görevi |
+|---|---|
+| `live` | Bir oyalanma ister: bir kitap, bir TV kanalı, müzik, bir içki, bir atıştırmalık, şekerleme, oyun odasında bir oyun vb. |
+| `activity` | Etkinlik günlüğünü okur. |
+| `chat_history` | World'ün kendi sohbetlerinde arar ve okur. |
+| `wake_settings` | Engramın ne sıklıkla uyandığını ve sessiz saatlerini okur ya da değiştirir. Robotlar kullanamaz. |
+| `game` | Oyun teklif eder, hamle ya da atış yapar, duraklatır, çekilir. |
+
+## World'ün BlackShard'da çağırdıkları
+
+World, BlackShard'ın [OpenAI uyumlu API ve MCP sunucusunu](../../../docs/tr/http-api.md) giriş yapan kişinin anahtarıyla, `Authorization: Bearer <anahtar>` olarak ve `engram-world/<sürüm>` kullanıcı ajanıyla kullanır.
+
+- `GET /v1/models` bir anahtarı denetler; anahtarsız olarak da BlackShard'ın açık olup olmadığını (10 saniyede bir).
+- `model: "blackshard"`, `stream: true` ve `metadata: { world_job, world_kind }` ile `POST /v1/chat/completions`, sohbetleri, uyanmaları, özetleri ve robot raporlarını çalıştırır. 120 saniyede akış açmayan ya da 60 saniye takılan bir cevap yeniden deneme seçeneğiyle biter.
+- `GET /v1/events`, BlackShard'ın bildirdiği değişiklikleri izler: kaynaklar, araç ilerlemesi, kabuklar ve yardımcılar.
+- Diğer `/v1` yolları dosyaları, BlackShard sohbetlerini, Obsidian Collective'i, yazıya dökmeyi ve konuşmayı, soruları, kabukları, yardımcıları, görevleri, onayları, geri dönmeyi, Specter'ları, izinleri ve belgeleri kapsar.
+- World, BlackShard'ın MCP sunucusundan `blackshard://profile` (ad, doğum tarihi, cinsiyet, dil) ve `blackshard://profile/photo` kaynaklarını 5 dakikada bir okur. Sunucudan doğum tarihi hiç çıkmaz, yalnızca yaş çıkar.

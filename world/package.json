@@ -19,6 +19,7 @@
     "desktop:build": "node desktop/run.mjs build",
     "desktop:release": "node desktop/run.mjs release",
     "desktop:licences": "node desktop/release/licences.mjs",
+    "version": "node desktop/release/version.mjs sync",
     "e2e": "playwright test -c e2e/playwright.config.ts",
     "trace": "vitest run tests/trace.test.ts",
     "turntable": "node e2e/turntable.mjs"

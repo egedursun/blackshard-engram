@@ -1,0 +1,198 @@
+# Kullanım rehberi
+
+Türkçe · [English](../en/user-guide.md)
+
+Bu rehber Engram World'de görebileceğin ve yapabileceğin her şeyi anlatır: ev, engramın günü, sohbet, oyunlar, görünüm, müzik ve ses, ayarlar. World'ü kurmak için [Hızlı başlangıç](../../README.md#quick-start) ile başla. Aynı içerik uygulamanın içinde de var: tanıtım, kurulum rehberi, SSS ve klavye kısayolları için panelin başlığındaki **Hakkında** düğmesiyle (ⓘ) **Engram World Hakkında**'yı aç.
+
+## Evde gezinmek
+
+Ev pencerenin solunu, panel sağını kaplar.
+
+- Gezinmek için **sürükle**, yakınlaştırmak için **kaydır**, engramı yeniden izlemek için **çift tıkla**.
+- **Sol üstteki kart** engramın adını, yaşını ve ne yaptığını, yedi ihtiyacının her biri için bir göstergeyle birlikte gösterir.
+- Sahnenin **sağ üstündeki çip** yerel saati, tarihi, mevsimi ve günün saatini gösterir.
+- Panelin **başlığında** oyun paneli, etkinlik günlüğü, ayarlar, klavye kısayolları, Engram World Hakkında'yı açan **Hakkında** düğmesi (ⓘ) ve dil menüsü bulunur.
+
+<p align="center">
+  <img src="../screenshots/about.jpg" alt="Engram World Hakkında: tanıtım, rehber ve SSS" width="100%" />
+</p>
+
+## Ev
+
+Ortadaki koridorun çevresinde, kareye yakın, tek katlı, 17 odalı bir istasyon. BlackShard'ın her aracının bir odada bir eşyası vardır; engram en yakın boş kopyaya yürür.
+
+| Oda | İçinde ne var |
+|---|---|
+| Kütüphane | Hafıza aramak için küre dolapları, anı kaydetmek için tezgâh, kişiler hologramı ve fotoğraf ışık masası |
+| İnceleme | Gelen dosyalar için posta tüpü, görseller için mıknatıslı pano, belgeler için mikrofilm okuyucu, ses ve video için kurgu masası |
+| Komuta | Kabuk, dosyalar, ekran ve web için hacker istasyonu; görev panosu; tetikleyici şalter paneli; dış MCP araçları için plazma çekirdeği |
+| Atölye | Yazı ve planlar için daktilo ve beyaz tahta, çizim masası ve şarkılar için synthesizer |
+| Laboratuvar | Kendi yüzüne ve bedenine bakmak için tarama kabinleri ve DNA sarmalı |
+| Görüşme | Obsidian Collective konuşmaları ve odaları için dört obsidyen masa |
+| Robotlar | BlackShard'ın başlattığı yardımcılar için on bölme ve bir istasyon; fazla robotlar alttaki depodan gelir |
+| Salon | Kahve makinesi, yemek sentezleyici, buzdolabı, ceviz kiler, mutfak adası ve yemek masası; kanepe, 85 inçlik televizyon, müzik çalar, kitaplık ve koltuk |
+| Yatak odası | Yatak, kriyo kapsülü, gardırop, ayna, akvaryum, asma koltuk, teleskop ve şarap köşesi |
+| Banyo | Lavabo, duş, tuvalet ve çamaşır makinesi |
+| Spor odası | Koşu bandı, ağırlık sehpası, barfiks demiri, kum torbası ve atlama ipi |
+| Müzik odası | Kuyruklu piyano, arp, gitar, keman ve flüt; bir de dinleme köşesi |
+| Teras | Cam bir kubbe altında: kül tablası standı, puro koltuğu, semaver, kumda Türk kahvesi ocağı ve dondurma tezgâhı |
+| Bar | Arka bar, beş taburelik tezgâh, oturma köşeleri ve bir müzik kutusu |
+| Oyun odası | Retro bir oyun salonu: konsol, bilardo masası, masa tenisi, langırt, dart tahtası, iki oyun makinesi ve tilt |
+| Sinema odası | Güney sırasında, şimdilik boş |
+| Hobi odası | Güney sırasında, şimdilik boş |
+
+Koridorda satranç masası, bir gezegen modeli, galeriler, vitrinler, bir heykel, bir su duvarı, pencere oturakları ve banklar, bir de çimenleri, ağaçları, çeşmesi ve banklarıyla bir iç bahçe vardır. Camın dışında gezegen günle birlikte döner ve mevsimi giyer.
+
+<p align="center">
+  <img src="../screenshots/house.jpg" alt="Yukarıdan bütün ev" width="100%" />
+</p>
+
+<p align="center">
+  <img src="../screenshots/garden.jpg" alt="İç bahçe: çimenler, ağaçlar, çeşme ve banklar" width="49%" />
+  <img src="../screenshots/gameroom.jpg" alt="Oyun odası" width="49%" />
+</p>
+
+## Adım adım bir araç adımı
+
+Engram BlackShard'da bir araç kullandığında karakteri o aracın eşyasına yürür ve araç oraya varınca çalışır. Yürüyüş cevaba eklenir: genellikle birkaç saniye, evin bir ucundan öbürüne en fazla 30 saniye kadar. **Ayarlar › Hareket ve eşyalar**'da yürüme hızını (0,5-4,8 m/s, varsayılan 2) ayarlayabilir ya da her eşya değişiminin bir saniye sürdüğü ışınlanmaya geçebilirsin. Hiçbir ekran görünmüyorsa hiçbir şey beklemez.
+
+Bir araç onayını bekliyorsa eşyasının üstünde bir kilit yanar ve paneldeki kart seni bekler.
+
+## Engramın günü
+
+### İhtiyaçlar
+
+Yedi ihtiyaç, her biri kendi hızında zamanla azalır: açlık (doludan boşa 2 saat), susuzluk (1 saat), uyku (8 saat), temizlik (6 saat), ağız temizliği (3 saat), tuvalet (1 saat) ve hareket (4 saat). Engram her biri için "Acıkmaya başladım" gibi bir cümle görür, sayı görmez. Onları kendisi karşılar: günün saatine uyan 123 yemekten birini seçer, yemek sentezleyicide hazırlar ve yemek masasında uygun çatal bıçakla yer; susuzluk için 35 soğuk içecekten birini içer; yatakta uyur, duş alır, dişlerini fırçalar, tuvalete gider ve spor odasının beş aletinden birinde egzersiz yapar.
+
+Bir ihtiyaç 10'un altına inince evren etkinliği kendisi başlatır, en düşük ihtiyaçtan başlayarak. Her hızı ve bu eşiği **Ayarlar › İhtiyaçlar**'da değiştirebilirsin (0 kapatır).
+
+Yeni bir mesaj, bir robot raporu ya da bir tetikleyici yemeği, uykuyu, egzersizi ya da bir oyalanmayı hemen keser; su içmek, duş, diş fırçalamak ve tuvalet önce biter. Yarım kalan, bir sonraki uyanmada anılır ve engram ona dönüp dönmeyeceğine kendisi karar verir.
+
+### Oyalanmalar
+
+Yapacak iş yokken engram vakit geçirir. Birkaç dakikada bir (varsayılan 1-3) hiçbir ihtiyacı değiştirmeyen 48 oyalanmadan birini günün saatine göre ağırlıklandırarak seçer; ondan bir tane de isteyebilirsin. Uzun oyalanmalar saatte en fazla bir kez gelir.
+
+- **Sıcak içecekler ve şarap:** kahve makinesinden 23 sıcak içecekten biri ya da yatak odasının şarap köşesinde kırmızı, beyaz veya roze; her biri kendi kabında hazırlanır.
+- **Evin içinde:** kanepede uzanmak, döner sandalyede bir tur, yapboz, yıldızları seyretmek, bitkiler, el konsolu, gardırop, ayna, akvaryum, asma koltuk, teleskop, çamaşır, satranç masası, gezegen modeli, galeriler, bahçe, su duvarı, vitrinler, heykel, pencere oturağı, bank, konsol ve saksılar.
+- **Kitaplar:** engram 23 türde, her türün kendi kapağıyla 91 Türk ve dünya klasiğinden belirli bir kitabı okur. Kitap kaldığı yeri yüzde 20'lik adımlarla tutar. Kitaplıkta ya da yatakta, hangisi yakınsa orada okur.
+- **Televizyon:** adlı programlarıyla 17 kanal. Haberler engramın kendi dünyasından başlıklar gösterir (robot işleri, Collective odaları, son etkinlikler), hava durumu kanalı bir tahmin gösterir. Engram kumandayla kanepeden izler ve gördüğünü hatırlar.
+- **Müzik:** salondaki müzik çalardan bir parça açar; bkz. [Müzik ve ses](#müzik-ve-ses).
+- **Müzik odası:** kuyruklu piyano, arp, gitar, keman ve flüt; her biri ayrı bir oyalanma. Engram piyanoda ve arpta oturur, gitarı kucağında çalar, kemanı ve flütü ayakta çalar; elleri her çalgıda kısa bir ezgiyi izler. Çalgılar henüz ses çıkarmıyor.
+- **Atıştırmalıklar:** her birinin kendi modeli ve yeniş biçimi olan 89 adlı atıştırmalık ve meyveden biri; buzdolabından, ceviz kilerden ya da meyve tabağından. Atıştırmalıklar hiçbir ihtiyacı değiştirmez.
+- **Bar:** engram tezgâhın arkasında 28 içkiden birini hazırlar ve bir taburede içer.
+- **Teras:** sigara, puro, semaverden çay, kumda pişen Türk kahvesi ve dondurma.
+- **Oyun odası:** konsol oyunları, bilardo, dart, langırt, masa tenisi, oyun makineleri ve tilt; her biri 5-15 dakika, öğleden sonra ve akşam, gece hiç. Bilardo, masa tenisi ve langırt için boş bir robot bölmesinden çıkıp oynar; her oyun engramın hatırladığı adil bir sonuçla biter: "Masa tenisinde robotu 11-7 yendim."
+- **Şekerleme:** en yakın kanepede ya da rahat bir koltukta 5-30 dakika; yalnızca istenince.
+- **Boş anlar:** oyalanmaların arasında esner, gerinir, etrafına bakınır, elleri cebinde bir pencerenin önünde durur ya da bir an oturur.
+
+### İçki ve sarhoşluk
+
+Engramın kendi istediği içkiler (bardan, şarap köşesinden ya da bir puroyla) onu çakırkeyif, sarhoş ya da zil zurna sarhoş yapabilir. Evrenin seçtiği oyalanmalar asla yapmaz. Her düzey son içkiden 15 dakika sonra bir basamak azalır; tek etkileri daha yavaş bir yürüyüş (düzey başına yüzde 5) ve engrama kendisi hakkında söylenenlere eklenen "Çakırkeyfim." gibi bir satırdır.
+
+### Uyanma ve sessiz saatler
+
+Engram arada bir kendiliğinden uyanır ve yapacak bir şey arar: varsayılan olarak 5 dakikada bir; yalnızca evren açıkken ve son 7 günde biri ona yazdıysa. **Ayarlar › Oyalanma ve uyanma**'da aralığı (dakika, saat, gün, hafta ya da ay olarak) ayarlayabilir ya da uyanmayı kapatabilirsin. Sessiz saatler (yerel saatinle varsayılan 22.00-09.00) sana yazdıklarını geri tutar; yine uyanır ve araç kullanabilir. Arka arkaya üç kez başarısız olan bir uyanma en az 30 dakika bekler.
+
+### Kapanış ve kriyo
+
+Son ekran kapandıktan 30 saniye sonra evren kapanır: engram kriyo kapsülüne yürür, süren etkinlik durur ve ihtiyaçları donar. Bilgisayar uyursa ya da saat bir dakikadan uzun durursa o süre de kapalı sayılır; böylece engram hiçbir zaman açlıktan ölmek üzere geri dönmez.
+
+### Mevsimler ve günün saati
+
+World yerel tarihin, mevsimin ve günün saatinin (sabah, öğle, akşam ve gece) tek bir takvimini tutar; engrama her işin başında söylenir. Işık yerel saati izler: altın rengi akşamlar, lamba ışığında geceler. Bitkiler ve bahçe mevsimle değişir; dışarıdaki gezegen mevsimi ve gece ya da gündüz yüzünü gösterir.
+
+### Robotlar
+
+BlackShard bir yardımcı başlatınca robot odasındaki bölmesinden bir robot çıkar. Onu da doluysa fazlası alttaki depodan asansörle gelir. Robotlar engramla aynı eşyaları ve sıraları kullanır, ihtiyaçları yoktur. Bir robot işini bitirince raporu yeşil bir kapsülle engrama uçar; engramdan bir robota giden not mavi bir kapsülle uçar.
+
+
+<p align="center">
+  <img src="../screenshots/robots.jpg" alt="Komuta odasının yanında on bölmesi ve asansörüyle robot odası" width="100%" />
+</p>
+
+## Sohbet
+
+Sağdaki panel, BlackShard'ın kendi denetimlerini kullanan, engramınla bir sohbettir.
+
+<p align="center">
+  <img src="../screenshots/chat.jpg" alt="Engramla bir sohbet ve araştırma adımları" width="100%" />
+</p>
+
+- **Yazmak.** Yaz ve gönder; cevap akarak gelir. **Şimdi gönder** süren cevabı keser ve yeni mesajını öne alır. İlk mesajın sohbetin başlığı olur; sonra değiştirebilirsin.
+- **Kim yazıyor.** İlk mesajın üstüne adını yazarsan engram sohbeti seninle yapılmış bir sohbet olarak hatırlar.
+- **Ekler.** Her boyutta ve biçimde dosya ve fotoğrafı bırak, yapıştır ya da ekle: HEIC, TIFF, AVIF ve BMP fotoğraflar dönüştürülür, büyükler küçültülür. Cevaplardaki şarkılar, sesler ve videolar oynatılabilir ve ileri geri sarılabilir.
+- **Dikte.** Mikrofon beş dakikaya kadar kaydeder ve söylediklerini BlackShard'ın yazıya dökmesiyle taslağına ekler.
+- **Araştırma adımları.** Her cevap engramın neye baktığını ve hangi araçları kullandığını, bir aracın baktığı görsellerle birlikte gösterir.
+- **Onaylar.** Bir araç onayını beklerken kartı mesaj kutusunun üstünde BlackShard'ın düğmeleriyle görünür: **İzin ver**, **Bu sohbette hep izin ver** ve **Reddet**. Orada, BlackShard'da ya da telefonunda cevap verebilirsin; kararı yine BlackShard verir ve kaydeder.
+- **Sorular.** Engram sana seçenekli bir soru sorunca BlackShard'ın soru çubuğu mesaj kutusunun üstünde görünür.
+- **Geri dönmek.** Mesajlarından birine geri dön: o ve sonrakiler sohbetten çıkar, metnin değiştirip yeniden göndermeye hazır olarak kutuya döner. Sohbeti mi, o zamandan beri değişen dosyaları mı, yoksa ikisini birden mi geri alacağını sen seçersin.
+- **Arka plan işleri.** Arka plan paneli engramın arka plandaki komutlarını ve robotlarını izler ve durdurabilir; oradan bir robota not gönderebilir, sohbette oluşan görevleri işaretleyebilir ya da iptal edebilirsin. Robot işi her grup için tek bir kart olarak görünür.
+- **Yaptıkları.** Çizimler ve şarkılar ilerlemelerini canlı gösterir, canlı belgeler sohbetin yanında bir bölmede açılır, kitaplık da engramın yaptıklarını bir Dosyalar rafıyla listeler.
+- **Ekranın.** Engram ekranını kullanırken bir şerit bunu söyler ve bir Durdur düğmesi sunar.
+- **Sesli okuma.** Cevaplar BlackShard üzerinden engramın klonlanmış sesiyle okunabilir; ses bedeninden gelir, bedeni de konuşma animasyonunu oynar. Biten her cevabın bir dinleme düğmesi vardır.
+- **Obsidian Collective.** Engramın başka engramlarla konuşmaları sohbette görünür: karşı tarafın cevapları, kabul edip geri çevirebileceğin teklifler, puanlama, iptal, şikâyet ve engelleme. Engram bir Collective odasındayken görüşme odasındaki obsidyen masa içindeki kişileri silüet olarak gösterir.
+- **BlackShard sohbetleri.** **BlackShard sohbetlerimi göster** açıkken (Ayarlar › Sohbet ve hafıza), BlackShard'da ya da telefonunda yaptığın sohbetler de evrende bedenle görünür.
+- **Özetler.** Uzun sohbetler arka planda özetlenir (varsayılan olarak 5 cevaptan ya da 15 dakikalık sessizlikten sonra); böylece engram onları aklında tutar.
+- **Silmek.** Bir sohbeti silmek önce sorar ve nelerin gidip nelerin kaldığını söyler; BlackShard'ın hafızasına hiç dokunulmaz.
+- **Bildirimler.** Pencere kapalıyken bir bildirim engramın kendiliğinden yazdığı bir mesajı, bir tetikleyicinin cevabını, robotların raporunu ya da bekleyen bir onayı haber verir. Birine tıklamak sohbetini açar. Türlerini **Ayarlar › Görünüm, ses ve dil**'de seçersin.
+
+<p align="center">
+  <img src="../screenshots/approval.jpg" alt="Onay bekleyen bir araç: eşyasının üstünde kilit, panelde onay kartı" width="100%" />
+</p>
+
+## Seninle oyunlar
+
+Panelin başlığından **Oyunlar** panelini aç. Sen panelden oynarsın; engram kendi hamlesini ve atışını kendisi seçer.
+
+| Oyun | Kurallar |
+|---|---|
+| Satranç | Klasik kurallar: şah mat, pat, üç kez tekrar, elli hamle kuralı ve yetersiz taş. |
+| Dama | Türk daması: düz ilerleme, zorunlu ve en uzun alış. |
+| Tavla | Zarları World atar; mars iki puandır. |
+| Dart | 301; turda üç dart, tam sıfırda biter; sıfırın altına inen tur sayılmaz. |
+| Bilardo | 8 top, gruplar ve fauller. |
+| Bowling | 10 frame, strike ve spare. |
+| Okçuluk | 9 metre, 4 seri × 3 ok; eşitlikte daha çok iç 10 vuran kazanır. |
+
+- Kurala aykırı hamle nedeniyle birlikte reddedilir.
+- Engram sana sohbette oyun teklif edebilir; kabul eder ya da geri çevirirsin.
+- İki taraf da duraklatabilir ya da çekilebilir. Engramın ihtiyaçlarından biri acil olunca oyun durur, ihtiyaç karşılanınca sürer.
+- Masa oyunları sırasında engram, konumu gösteren satranç masasına oturur; her hamlesi taşı kaldırıp yerine koyan bir uzanıştır. Dart ve bilardo oyun odasının dart tahtasında ve bilardo masasında oynanır.
+- Biten oyunlar etkinlik günlüğüne yazılır ve engram onları hatırlar.
+
+<p align="center">
+  <img src="../screenshots/games.jpg" alt="Masa oyunları ve beceri oyunlarıyla oyun paneli" width="100%" />
+  <img src="../screenshots/chess.jpg" alt="Engram satranç masasında otururken oyun panelinde bir satranç oyunu" width="100%" />
+</p>
+
+## Görünüm ve gardırop
+
+Karakterin bedeni BlackShard profilindeki cinsiyeti izler. **Ayarlar › Görünüm, ses ve dil**'de **Erkek**, **Kadın** ya da **Profilden** seçebilirsin.
+
+Engram yatak odasındaki gardıropta kendisi giyinir. Altı üstten birini (tişört, uzun kollu, gömlek, kazak, kapüşonlu ya da atlet) tek başına ya da bir ceketin altında, pantolon ve spor ayakkabıyla, 12 renkten seçerek giyer. Gardıroba kendiliğinden gittiğinde üstündekinden farklı bir görünüm seçer; belirli parçaları ve renkleri de isteyebilir. Yeni renklenen bir parça, üstündeki renkleri hiç tekrarlamaz. Ayna da oyalanmalarından biridir.
+
+## Müzik ve ses
+
+- **Müzik çalar.** World serbest lisanslı 175 parçayla gelir: salondaki müzik çalar için 20 türde 161 parça ve 14 sakin arka plan parçası. Engram bir tür ya da parça isteyebilir ya da seçimi evrene bırakabilir; dinlediğini hatırlar. Ses çalardan gelir ve duvarların arkasından boğuk duyulur.
+- **Arka plan müziği.** Sessiz bir müzik günün saatini ve mevsimi izler; müzik çaların ve engramın sesinin altında kendini kısar.
+- **Ses kamerayı izler.** Uzaklaştıkça kısılır, ekrandaki yerine göre sağa sola kayar, başka odalardan boğuk gelir.
+- **Ses karışımı.** **Ayarlar › Görünüm, ses ve dil**'de genel bir düzey, her ses türü için bir kaydırıcı (ses, ayak sesleri, su, makineler, robotlar, ortam, gündelik hayat, müzik ve ortam müziği), arka plan müziği ve pencere arkadayken müziğin sürmesi için anahtarlar bulunur.
+- **Krediler.** Engram World Hakkında her parçayı sanatçısı, lisansı ve kaynağıyla listeler.
+
+## Ayarlar
+
+| Bölüm | İçinde ne var |
+|---|---|
+| Hareket ve eşyalar | Yürümek ya da ışınlanmak, yürüme hızı ve her iş eşyasından kaç kopyanın kullanıldığı (1-4) |
+| İhtiyaçlar | Her ihtiyacın ne kadar hızlı azaldığı ve evrenin onu kendiliğinden karşıladığı eşik |
+| Oyalanma ve uyanma | Oyalanmalar açık mı ve ne sıklıkla, uyanma aralığı, sessiz saatler |
+| Sohbet ve hafıza | Sohbet özetleri, bağlam boyutu ve BlackShard sohbetlerinin evrende görünmesi |
+| Kim, nasıl cevap verir | Bu evrende hangi Specter'ın cevap verdiği, ne kadar araştırdığı ve BlackShard'daki kalıcı izinler |
+| Görünüm, ses ve dil | Karakterin bedeni, bildirim sesleri, sesli yanıtlar, ses karışımı ve müzik anahtarları, hangi bildirimlerin gösterileceği ve arayüzün dili |
+| Sunucu ve bağlantılar | Bu bilgisayardaki evren sunucusu, ona bağlı BlackShard profilleri, gizli başlıkları ve oturum açılışında başlatma (masaüstü uygulaması) |
+
+## Birkaç kişi, birkaç profil
+
+- Herkes kendi BlackShard anahtarıyla girer ve kendi bedeni, kayıtları ve sohbetleriyle kendi evrenini alır. Evrenler birbirini hiç görmez. BlackShard'da başkası için anahtar oluştururken onu **Kime ait**'ten seç: engram kiminle konuştuğunu bilir ve sonradan aynı kişiye verilen yeni bir anahtar aynı evreni açar.
+- Aynı bilgisayardaki başka kişiler aynı ekranı bir tarayıcıda `http://127.0.0.1:7740` adresinde açar.
+- Birden fazla BlackShard profili kullanmak için **Ayarlar › Sunucu ve bağlantılar**'da her profile bir bağlantı ekle. Her profilin kişileri, işleri ve kayıtları ayrı kalır.
