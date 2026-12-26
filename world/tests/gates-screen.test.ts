@@ -239,7 +239,7 @@ describe("build gate (spec 16)", () => {
     expect(buildProblems(input)).toEqual([]);
     expect(await shippedProblems()).toEqual([]);
     expect(input.lines).toBe(EK_B);
-    expect(input.items.length).toBe(168);
+    expect(input.items.length).toBe(176);
   });
 
   it("rejects an Ek B line with no animation or no timing entry, and an item or decor with no model", () => {

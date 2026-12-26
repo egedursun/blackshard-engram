@@ -83,6 +83,16 @@ const leisure: [string, string][] = [
   ["nail_clip", "vanity"],
   ["nail_polish", "vanity"],
   ["perfume", "vanity"],
+  ["video_game", "game_console"],
+  ["arcade", "arcade_cabinet"],
+  ["pinball", "pinball_machine"],
+  ["darts", "dartboard"],
+  ["pool", "pool_table"],
+  ["pool.duel", "pool_table"],
+  ["table_tennis", "ping_pong_table"],
+  ["table_tennis.duel", "ping_pong_table"],
+  ["foosball", "foosball_table"],
+  ["foosball.duel", "foosball_table"],
 ];
 
 const tools: [string, string][] = [
@@ -145,6 +155,9 @@ const robot: [string, string][] = [
   ["robot_dock_out", "robot_bay"],
   ["robot_lift_up", "robot_bay"],
   ["robot_dock_in", "robot_bay"],
+  ["pool.robot", "pool_table"],
+  ["table_tennis.robot", "ping_pong_table"],
+  ["foosball.robot", "foosball_table"],
   ["robot_lift_down", "robot_bay"],
 ];
 

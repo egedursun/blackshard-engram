@@ -3,6 +3,7 @@ use ts_rs::TS;
 
 pub mod books;
 pub mod calendar;
+pub mod games;
 pub mod here;
 pub mod tv;
 
@@ -284,8 +285,8 @@ fn words(code: Code) -> (&'static str, &'static str) {
         ),
         Code::ActivityNotFound => ("Bu kayıt yok.", "There is no such record."),
         Code::LiveDescription => (
-            "Evrendeki bedeninle bir yaşam etkinliği ya da oyalanma başlatır, sürmekte olan varsa sıraya ekler. stop: true süren etkinliği keser ve sırayı boşaltır. İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter, tv, cigarette, cigar, tea, turkish_coffee, ice_cream, face_wash, shave, beard_trim, hair_comb, hair_dry, face_mask, cream, makeup, nail_clip, nail_polish, perfume. Bunlar hiçbir ihtiyacı değiştirmez. Kahve, şarap, çay ve Türk kahvesi susuzluğu, atıştırma, meyve ve dondurma açlığı gidermez, dans hareket ihtiyacını karşılamaz. eat açlığı giderir, drink susuzluğu giderir. cigarette ve cigar terasta olur; cigarette 3-5 dakika, cigar 10-20 dakika sürer. face_wash, shave, beard_trim, hair_comb, hair_dry, face_mask ve cream banyodaki aynalı lavaboda, makeup, nail_clip, nail_polish ve perfume yatak odasındaki makyaj masasında olur; her biri 3-10 dakika sürer. Bunlar sakalı, saçı, makyajı ve tırnak rengini değiştirmez; görünüşü yalnızca gardırop değiştirir. shave ve beard_trim yalnızca görünüşünde sakal, bıyık ya da kirli sakal varken olur. nap en yakın kanepede ya da rahat koltukta kestirmektir, masa sandalyesi ve tabure buna dahil değildir. Kestirme hiçbir ihtiyacı değiştirmez, uyku ihtiyacını da. minutes yalnızca uykuda (1-60), sporda (1-5) ve kestirmede (5-30, verilmezse 15) geçerlidir. tv salondaki televizyonu açar; channel ile kanal verilebilir (haber, film, dizi, belgesel, spor, cizgi_film, muzik, yemek, gezi, doga, bilim, tarih, yarisma, talk_show, komedi, reality, hava_durumu), verilmezse kanalı World seçer. read kitap okumaktır; book ile kitap verilebilir: title kitabın adı, author yazarı, genre türüdür (roman, polisiye, gerilim, korku, bilim_kurgu, fantastik, romantik, macera, tarihi_roman, klasikler, siir, cizgi_roman, manga, biyografi, tarih, felsefe, psikoloji, bilim, kisisel_gelisim, is_dunyasi, sanat, gezi, yemek_kitabi). Kitap verilmezse World yarım kalan son kitabı sürdürür, yoksa tanınmış bir kitap seçer. Her kitabın yeri ayrı tutulur: tamamlanan her okuma onu bir sonraki noktaya taşır (%0, %20, %40, %60, %80, %100), yarıda kalan okuma taşımaz. Uyku bu iş bitince başlar.",
-            "Starts a life activity or a pastime with your body in the world, or queues it if one is already going. stop: true cuts the running activity and empties the queue. The ones that meet a need: eat hunger, drink thirst, sleep sleep, shower hygiene, brush oral hygiene, toilet toilet, exercise movement. The ones just for pleasure: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter, tv, cigarette, cigar, tea, turkish_coffee, ice_cream, face_wash, shave, beard_trim, hair_comb, hair_dry, face_mask, cream, makeup, nail_clip, nail_polish, perfume. These change no need. Coffee, wine, tea and Turkish coffee don't quench thirst, a snack, fruit and ice cream don't end hunger, dancing doesn't meet the need to move. eat ends hunger, drink ends thirst. cigarette and cigar happen on the terrace; cigarette lasts 3-5 minutes and cigar 10-20 minutes. face_wash, shave, beard_trim, hair_comb, hair_dry, face_mask and cream happen at the mirrored washbasin in the bathroom, makeup, nail_clip, nail_polish and perfume at the vanity table in the bedroom; each lasts 3-10 minutes. They don't change the beard, the hair, the makeup or the nail colour; only the wardrobe changes the look. shave and beard_trim only happen when your look has a beard, moustache or stubble. nap is a nap on the nearest sofa or comfortable armchair, not on a desk chair or a stool. A nap changes no need, the sleep need included. minutes only applies to sleep (1-60), exercise (1-5) and nap (5-30, 15 when not given). tv turns on the television in the living room; channel names the channel (haber, film, dizi, belgesel, spor, cizgi_film, muzik, yemek, gezi, doga, bilim, tarih, yarisma, talk_show, komedi, reality, hava_durumu), and without it the World picks the channel. read is reading a book; book names it: title is the book's name, author its author, genre its genre (roman, polisiye, gerilim, korku, bilim_kurgu, fantastik, romantik, macera, tarihi_roman, klasikler, siir, cizgi_roman, manga, biyografi, tarih, felsefe, psikoloji, bilim, kisisel_gelisim, is_dunyasi, sanat, gezi, yemek_kitabi). Without a book the World picks up the last book in progress, or else a well-known book. Each book keeps its own place: every finished reading moves it to the next point (0, 20, 40, 60, 80, 100%), a reading cut short does not. Sleep starts when this job ends.",
+            "Evrendeki bedeninle bir yaşam etkinliği ya da oyalanma başlatır, sürmekte olan varsa sıraya ekler. stop: true süren etkinliği keser ve sırayı boşaltır. İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter, tv, cigarette, cigar, tea, turkish_coffee, ice_cream, face_wash, shave, beard_trim, hair_comb, hair_dry, face_mask, cream, makeup, nail_clip, nail_polish, perfume, video_game, pool, darts, foosball, table_tennis, arcade, pinball. Bunlar hiçbir ihtiyacı değiştirmez. Kahve, şarap, çay ve Türk kahvesi susuzluğu, atıştırma, meyve ve dondurma açlığı gidermez, dans hareket ihtiyacını karşılamaz. eat açlığı giderir, drink susuzluğu giderir. cigarette ve cigar terasta olur; cigarette 3-5 dakika, cigar 10-20 dakika sürer. face_wash, shave, beard_trim, hair_comb, hair_dry, face_mask ve cream banyodaki aynalı lavaboda, makeup, nail_clip, nail_polish ve perfume yatak odasındaki makyaj masasında olur; her biri 3-10 dakika sürer. Bunlar sakalı, saçı, makyajı ve tırnak rengini değiştirmez; görünüşü yalnızca gardırop değiştirir. shave ve beard_trim yalnızca görünüşünde sakal, bıyık ya da kirli sakal varken olur. video_game, pool, darts, foosball, table_tennis, arcade ve pinball oyun odasında olur ve 5-15 dakika sürer; her oyun rastgele bir sonuçla biter. pool, table_tennis ve foosball'da o an işi olmayan bir robot karşı tarafta oynar; boşta robot yoksa tek başına alıştırma yapılır, o robota bir iş gelirse oyun biter. video_game konsolda oynanır; game ile oyun verilebilir: title oyunun adı, genre türüdür (platform, racing, action, adventure, rpg, strategy, simulation, farming, city_building, sports, fighting, shooter, survival, horror, puzzle, rhythm, card, retro_arcade). Tür verilmezse World bir tür seçer; ekranda türün görüntüsü oynar, oyunun adı ekrana yazılmaz. nap en yakın kanepede ya da rahat koltukta kestirmektir, masa sandalyesi ve tabure buna dahil değildir. Kestirme hiçbir ihtiyacı değiştirmez, uyku ihtiyacını da. minutes yalnızca uykuda (1-60), sporda (1-5), kestirmede (5-30, verilmezse 15) ve oyun odasındaki oyunlarda (5-15) geçerlidir. tv salondaki televizyonu açar; channel ile kanal verilebilir (haber, film, dizi, belgesel, spor, cizgi_film, muzik, yemek, gezi, doga, bilim, tarih, yarisma, talk_show, komedi, reality, hava_durumu), verilmezse kanalı World seçer. read kitap okumaktır; book ile kitap verilebilir: title kitabın adı, author yazarı, genre türüdür (roman, polisiye, gerilim, korku, bilim_kurgu, fantastik, romantik, macera, tarihi_roman, klasikler, siir, cizgi_roman, manga, biyografi, tarih, felsefe, psikoloji, bilim, kisisel_gelisim, is_dunyasi, sanat, gezi, yemek_kitabi). Kitap verilmezse World yarım kalan son kitabı sürdürür, yoksa tanınmış bir kitap seçer. Her kitabın yeri ayrı tutulur: tamamlanan her okuma onu bir sonraki noktaya taşır (%0, %20, %40, %60, %80, %100), yarıda kalan okuma taşımaz. Uyku bu iş bitince başlar.",
+            "Starts a life activity or a pastime with your body in the world, or queues it if one is already going. stop: true cuts the running activity and empties the queue. The ones that meet a need: eat hunger, drink thirst, sleep sleep, shower hygiene, brush oral hygiene, toilet toilet, exercise movement. The ones just for pleasure: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter, tv, cigarette, cigar, tea, turkish_coffee, ice_cream, face_wash, shave, beard_trim, hair_comb, hair_dry, face_mask, cream, makeup, nail_clip, nail_polish, perfume, video_game, pool, darts, foosball, table_tennis, arcade, pinball. These change no need. Coffee, wine, tea and Turkish coffee don't quench thirst, a snack, fruit and ice cream don't end hunger, dancing doesn't meet the need to move. eat ends hunger, drink ends thirst. cigarette and cigar happen on the terrace; cigarette lasts 3-5 minutes and cigar 10-20 minutes. face_wash, shave, beard_trim, hair_comb, hair_dry, face_mask and cream happen at the mirrored washbasin in the bathroom, makeup, nail_clip, nail_polish and perfume at the vanity table in the bedroom; each lasts 3-10 minutes. They don't change the beard, the hair, the makeup or the nail colour; only the wardrobe changes the look. shave and beard_trim only happen when your look has a beard, moustache or stubble. video_game, pool, darts, foosball, table_tennis, arcade and pinball happen in the game room and last 5-15 minutes; every game ends with a random result. In pool, table_tennis and foosball a robot with no job at the moment plays on the other side; with no idle robot it is practice alone, and if that robot gets a job the game ends. video_game is played on the console; game names the game: title is the game's name, genre its genre (platform, racing, action, adventure, rpg, strategy, simulation, farming, city_building, sports, fighting, shooter, survival, horror, puzzle, rhythm, card, retro_arcade). Without a genre the World picks one; the screen shows that genre's picture and never the game's name. nap is a nap on the nearest sofa or comfortable armchair, not on a desk chair or a stool. A nap changes no need, the sleep need included. minutes only applies to sleep (1-60), exercise (1-5), nap (5-30, 15 when not given) and the game room games (5-15). tv turns on the television in the living room; channel names the channel (haber, film, dizi, belgesel, spor, cizgi_film, muzik, yemek, gezi, doga, bilim, tarih, yarisma, talk_show, komedi, reality, hava_durumu), and without it the World picks the channel. read is reading a book; book names it: title is the book's name, author its author, genre its genre (roman, polisiye, gerilim, korku, bilim_kurgu, fantastik, romantik, macera, tarihi_roman, klasikler, siir, cizgi_roman, manga, biyografi, tarih, felsefe, psikoloji, bilim, kisisel_gelisim, is_dunyasi, sanat, gezi, yemek_kitabi). Without a book the World picks up the last book in progress, or else a well-known book. Each book keeps its own place: every finished reading moves it to the next point (0, 20, 40, 60, 80, 100%), a reading cut short does not. Sleep starts when this job ends.",
         ),
         Code::ActivityDescription => (
             "Evrendeki etkinlik kaydını okur: araçlar, robotlar, ihtiyaç etkinlikleri ve oyalanmalar. id verilirse tek kaydın tamamı döner. Listede girdi ve sonucun ilk 300 karakteri gelir. kind ve source verilmezse motorun kendi seçtiği oyalanmalar gizlenir, kaçının gizlendiği hidden_idle alanında yazar. Zamanlar ISO 8601'dir. Salt okunurdur.",
@@ -410,7 +411,7 @@ const fn phrase(kind: &'static str, past: (&'static str, &'static str), noun: (&
     Phrase { kind, past, noun }
 }
 
-pub const PHRASES: [Phrase; 54] = [
+pub const PHRASES: [Phrase; 61] = [
     phrase("eat", ("yemek yedim", "ate a meal"), ("yemek", "my meal")),
     phrase("drink", ("su içtim", "drank some water"), ("su içmek", "my drink of water")),
     phrase("sleep", ("uyudum", "slept"), ("uyku", "my sleep")),
@@ -577,6 +578,25 @@ pub const PHRASES: [Phrase; 54] = [
     phrase("nail_clip", ("tırnaklarımı kestim", "clipped my nails"), ("tırnak kesme", "clipping my nails")),
     phrase("nail_polish", ("tırnaklarıma oje sürdüm", "painted my nails"), ("oje sürme", "my nail polish")),
     phrase("perfume", ("parfüm sıktım", "put on perfume"), ("parfüm sıkma", "putting on perfume")),
+    phrase(
+        "video_game",
+        ("konsolda oyun oynadım", "played a game on the console"),
+        ("konsolda oyun", "my console game"),
+    ),
+    phrase("pool", ("bilardo oynadım", "played pool"), ("bilardo", "my game of pool")),
+    phrase("darts", ("dart attım", "played darts"), ("dart", "my game of darts")),
+    phrase("foosball", ("langırt oynadım", "played foosball"), ("langırt", "my foosball game")),
+    phrase(
+        "table_tennis",
+        ("masa tenisi oynadım", "played table tennis"),
+        ("masa tenisi", "my table tennis game"),
+    ),
+    phrase(
+        "arcade",
+        ("arcade makinesinde oynadım", "played on the arcade cabinet"),
+        ("arcade oyunu", "my arcade game"),
+    ),
+    phrase("pinball", ("pinball oynadım", "played pinball"), ("pinball", "my pinball game")),
 ];
 
 pub const NAP_PLACES: [(&str, (&str, &str)); 5] = [
@@ -1056,7 +1076,7 @@ mod tests {
 
     #[test]
     fn the_live_description_tells_the_two_groups_apart_word_for_word() {
-        assert!(text(Code::LiveDescription).tr.contains("İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter, tv, cigarette, cigar, tea, turkish_coffee, ice_cream, face_wash, shave, beard_trim, hair_comb, hair_dry, face_mask, cream, makeup, nail_clip, nail_polish, perfume. Bunlar hiçbir ihtiyacı değiştirmez. Kahve, şarap, çay ve Türk kahvesi susuzluğu, atıştırma, meyve ve dondurma açlığı gidermez, dans hareket ihtiyacını karşılamaz. eat açlığı giderir, drink susuzluğu giderir. cigarette ve cigar terasta olur; cigarette 3-5 dakika, cigar 10-20 dakika sürer. face_wash, shave, beard_trim, hair_comb, hair_dry, face_mask ve cream banyodaki aynalı lavaboda, makeup, nail_clip, nail_polish ve perfume yatak odasındaki makyaj masasında olur; her biri 3-10 dakika sürer. Bunlar sakalı, saçı, makyajı ve tırnak rengini değiştirmez; görünüşü yalnızca gardırop değiştirir. shave ve beard_trim yalnızca görünüşünde sakal, bıyık ya da kirli sakal varken olur."));
+        assert!(text(Code::LiveDescription).tr.contains("İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter, tv, cigarette, cigar, tea, turkish_coffee, ice_cream, face_wash, shave, beard_trim, hair_comb, hair_dry, face_mask, cream, makeup, nail_clip, nail_polish, perfume, video_game, pool, darts, foosball, table_tennis, arcade, pinball. Bunlar hiçbir ihtiyacı değiştirmez. Kahve, şarap, çay ve Türk kahvesi susuzluğu, atıştırma, meyve ve dondurma açlığı gidermez, dans hareket ihtiyacını karşılamaz. eat açlığı giderir, drink susuzluğu giderir. cigarette ve cigar terasta olur; cigarette 3-5 dakika, cigar 10-20 dakika sürer. face_wash, shave, beard_trim, hair_comb, hair_dry, face_mask ve cream banyodaki aynalı lavaboda, makeup, nail_clip, nail_polish ve perfume yatak odasındaki makyaj masasında olur; her biri 3-10 dakika sürer. Bunlar sakalı, saçı, makyajı ve tırnak rengini değiştirmez; görünüşü yalnızca gardırop değiştirir. shave ve beard_trim yalnızca görünüşünde sakal, bıyık ya da kirli sakal varken olur. video_game, pool, darts, foosball, table_tennis, arcade ve pinball oyun odasında olur ve 5-15 dakika sürer; her oyun rastgele bir sonuçla biter."));
         assert!(text(Code::LiveDescription).en.contains("cigarette and cigar happen on the terrace; cigarette lasts 3-5 minutes and cigar 10-20 minutes. face_wash, shave, beard_trim, hair_comb, hair_dry, face_mask and cream happen at the mirrored washbasin in the bathroom, makeup, nail_clip, nail_polish and perfume at the vanity table in the bedroom; each lasts 3-10 minutes. They don't change the beard, the hair, the makeup or the nail colour; only the wardrobe changes the look. shave and beard_trim only happen when your look has a beard, moustache or stubble."));
     }
 
@@ -1175,7 +1195,8 @@ mod tests {
         "feel free",
     ];
 
-    const ALLOWED: [(&str, &str); 4] = [
+    const ALLOWED: [(&str, &str); 5] = [
+        ("here item dna_helix tr", "-meli/-malı"),
         ("MemoryWords::System tr", "söyle"),
         ("MemoryWords::System tr", "gerek"),
         ("MemoryWords::System tr", "devam et"),
@@ -1342,6 +1363,37 @@ mod tests {
                     all.push((format!("books {} {p}", b.title.en), leak(tr), leak(en)));
                 }
             }
+        }
+        for (kind, form, (tr, en)) in crate::text::games::PASTIMES {
+            all.push((format!("games {kind} {form:?}"), tr, en));
+        }
+        for (genre, form, (tr, en)) in crate::text::games::RESULTS {
+            all.push((format!("games {genre} {form:?}"), tr, en));
+        }
+        for (genre, (tr, en)) in crate::text::games::GENRES {
+            all.push((format!("games {genre} name"), tr, en));
+        }
+        all.push(("games played".into(), crate::text::games::PLAYED.0, crate::text::games::PLAYED.1));
+        all.push(("games titled".into(), crate::text::games::TITLED.0, crate::text::games::TITLED.1));
+        for g in &crate::games::catalog().genres {
+            all.push((format!("games {} genre", g.id), leak(g.name.tr.clone()), leak(g.name.en.clone())));
+        }
+        for (kind, tr, en) in crate::text::here::DOING {
+            all.push((format!("here doing {kind}"), tr, en));
+        }
+        for (kind, tr, en) in crate::text::here::ITEMS {
+            all.push((format!("here item {kind}"), tr, en));
+        }
+        for r in &crate::text::here::ROOMS {
+            all.push((format!("here room {}", r.id), r.here.0, r.here.1));
+            all.push((format!("here room name {}", r.id), r.name.0, r.name.1));
+        }
+        for w in crate::text::here::ALL {
+            let (tr, en) = crate::text::here::here_words(w);
+            all.push((format!("HereWords::{w:?}"), tr, en));
+        }
+        for (n, (tr, en)) in crate::text::here::DRUNK.iter().enumerate() {
+            all.push((format!("here drunk {n}"), tr, en));
         }
         all
     }
