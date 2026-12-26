@@ -13,6 +13,7 @@ import { CopyId, TalkInPerson, PrestigeBadge, describeSpecter, shortId, specterT
 import { MICRO_PER_CREDIT } from "@/lib/rules.generated";
 import { Delayed, PanelSkeleton } from "@/components/ui/skeleton";
 import { Avatar } from "@/components/ui/avatar";
+import { onTabKeys } from "@/components/ui/tab-keys";
 
 export interface Seen {
   id: string;
@@ -200,9 +201,9 @@ function PersonView({ person, photo, order, animate, open, onToggle }: { person:
       {reachable && open ? (
         <div className="space-y-2">
           {person.specters.length > 1 && (
-            <div role="tablist" aria-label={I.specters} className="flex flex-wrap gap-1">
+            <div role="tablist" aria-label={I.specters} className="flex flex-wrap gap-1" onKeyDown={(e) => onTabKeys(e, active, person.specters.map(() => true), setActive)}>
               {person.specters.map((s, i) => (
-                <button key={s.id} type="button" role="tab" aria-selected={i === active} onClick={() => setActive(i)} className="cursor-pointer rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <button key={s.id} type="button" role="tab" aria-selected={i === active} tabIndex={i === active ? 0 : -1} onClick={() => setActive(i)} className="cursor-pointer rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   <SpecterChip specter={s} active={i === active} />
                 </button>
               ))}
