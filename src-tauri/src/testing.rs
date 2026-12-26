@@ -503,6 +503,17 @@ mod tests {
     mod integration {
         use super::super::*;
 
+        #[tokio::test(flavor = "multi_thread")]
+        async fn closing_one_app_never_stops_the_work_of_another_apps_profile() {
+            let (kept, closed) = (TestApp::new("running-kept"), TestApp::new("running-closed"));
+            let (mine, theirs) = (tokio_util::sync::CancellationToken::new(), tokio_util::sync::CancellationToken::new());
+            let _mine = crate::tools::running::Run::new(&kept.profile, format!("chat:{}", uuid::Uuid::new_v4().simple()), mine.clone());
+            let _theirs = crate::tools::running::Run::new(&closed.profile, format!("chat:{}", uuid::Uuid::new_v4().simple()), theirs.clone());
+            drop(closed);
+            assert!(theirs.is_cancelled(), "the closed app stops its own profile's work");
+            assert!(!mine.is_cancelled(), "a parallel app's running work is left alone");
+        }
+
         #[test]
         fn a_temp_dir_is_unique_and_gone_after_drop_even_with_contents() {
             let (a, b) = (TempDir::new("t"), TempDir::new("t"));
