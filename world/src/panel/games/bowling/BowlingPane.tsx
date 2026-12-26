@@ -303,17 +303,26 @@ export default function BowlingPane({ game, view, name }: Props) {
       </div>
       {mine && (
         <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-          <Segmented<string> label={w.speed} value={String(speed)} options={w.speeds.map((l, i) => ({ value: String(i), label: l }))} onChange={(v) => setSpeed(Number(v))} />
-          <Segmented<string> label={w.hook} value={String(hook)} options={w.hooks.map((l, i) => ({ value: String(i), label: l }))} onChange={(v) => setHook(Number(v))} />
-          <Segmented<"right" | "left">
-            label={w.hand}
-            value={left ? "left" : "right"}
-            options={[
-              { value: "right", label: w.right },
-              { value: "left", label: w.left },
-            ]}
-            onChange={(v) => setLeft(v === "left")}
-          />
+          <span className="flex items-center gap-1.5">
+            {w.speed}
+            <Segmented<string> label={w.speed} value={String(speed)} options={w.speeds.map((l, i) => ({ value: String(i), label: l }))} onChange={(v) => setSpeed(Number(v))} />
+          </span>
+          <span className="flex items-center gap-1.5">
+            {w.hook}
+            <Segmented<string> label={w.hook} value={String(hook)} options={w.hooks.map((l, i) => ({ value: String(i), label: l }))} onChange={(v) => setHook(Number(v))} />
+          </span>
+          <span className="flex items-center gap-1.5">
+            {w.hand}
+            <Segmented<"right" | "left">
+              label={w.hand}
+              value={left ? "left" : "right"}
+              options={[
+                { value: "right", label: w.right },
+                { value: "left", label: w.left },
+              ]}
+              onChange={(v) => setLeft(v === "left")}
+            />
+          </span>
         </div>
       )}
       <Sheet owner={board.owner} engram={board.engram} name={name} w={w} current={current} />
