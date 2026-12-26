@@ -51,7 +51,7 @@ pub fn panics() -> u64 {
 
 fn panicked(task: &'static str) {
     PANICS.fetch_add(1, Ordering::SeqCst);
-    eprintln!("task_panicked task={task}");
+    crate::logs::line("task_panicked", &[("task", task.into())]);
 }
 
 #[cfg(not(test))]

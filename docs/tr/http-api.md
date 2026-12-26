@@ -531,6 +531,7 @@ Hatalar OpenAI biçimindedir:
 | 401 | `invalid_api_key` | Anahtar eksik, yanlış ya da iptal edilmiş. Gövdesi olan bir istek, gövdesi okunmadan yanıtlanır; geçerli anahtarı olmayan bir istek hiçbir şey yükletmez. |
 | 401 | `expired_api_key` | Anahtarın geçerlilik süresi dolmuş. |
 | 403 | | Tarayıcıdan gelen bir istek bu bilgisayar dışındaki bir siteden geldi (MCP). |
+| 421 | `misdirected_request` | İstek bu bilgisayardan başka bir ana makine adına yapıldı. Kabul edilen adlar `localhost`, `127.0.0.1`, `[::1]` ve `host.docker.internal`; ağ erişimi açıksa bu bilgisayarın ağ adresi ya da adı da kabul edilir. Bu, DNS rebinding'i kapatır: bir web sayfası API'ye kendi adıyla ulaşamaz. |
 | 429 | `rate_limit_exceeded` | Anahtarın istek sınırına ulaşıldı; `Retry-After` kaç saniye bekleneceğini söyler. |
 | 404 | `not_found` | Bilinmeyen uç nokta. |
 | 413 | `audio_too_large` | Yazıya dökülecek kayıt [boyut ya da süre sınırını](#post-v1audiotranscriptions) aşıyor. |

@@ -113,12 +113,13 @@ struct Ctx<R: tauri::Runtime = tauri::Wry> {
     slots: Arc<slots::Slots>,
     limiter: Arc<Limiter>,
     port: u16,
+    lan: bool,
     sessions: Arc<Mutex<HashMap<String, std::collections::HashSet<String>>>>,
 }
 
 impl<R: tauri::Runtime> Clone for Ctx<R> {
     fn clone(&self) -> Self {
-        Self { app: self.app.clone(), owner: self.owner.clone(), stats: Arc::clone(&self.stats), cancel: self.cancel.clone(), slots: Arc::clone(&self.slots), limiter: Arc::clone(&self.limiter), port: self.port, sessions: Arc::clone(&self.sessions) }
+        Self { app: self.app.clone(), owner: self.owner.clone(), stats: Arc::clone(&self.stats), cancel: self.cancel.clone(), slots: Arc::clone(&self.slots), limiter: Arc::clone(&self.limiter), port: self.port, lan: self.lan, sessions: Arc::clone(&self.sessions) }
     }
 }
 
@@ -256,6 +257,7 @@ impl Server {
             slots: slots::Slots::standard(),
             limiter: Arc::clone(&limiter),
             port: config.port,
+            lan: config.lan,
             sessions: Arc::default(),
         };
         let router = routes(hooks(&ctx), config, ctx);
@@ -344,7 +346,49 @@ fn routes<R: tauri::Runtime>(base: Router<Ctx<R>>, config: Config, ctx: Ctx<R>) 
         let mcp_router = Router::new().route_service("/mcp", service).route_layer(axum::middleware::from_fn_with_state(ctx.clone(), mcp_guard::<R>));
         router = router.merge(mcp_router);
     }
-    router.fallback(not_found).layer(axum::middleware::from_fn_with_state(ctx.clone(), key_first::<R>)).layer(DefaultBodyLimit::max(MAX_BODY_BYTES)).with_state(ctx)
+    router
+        .fallback(not_found)
+        .layer(axum::middleware::from_fn_with_state(ctx.clone(), key_first::<R>))
+        .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
+        .layer(axum::middleware::from_fn_with_state(ctx.clone(), host_first::<R>))
+        .with_state(ctx)
+}
+
+const LOCAL_HOSTS: [&str; 4] = ["localhost", "127.0.0.1", "[::1]", "host.docker.internal"];
+
+fn host_name(raw: &str) -> String {
+    let raw = raw.trim();
+    let name = match raw.strip_prefix('[') {
+        Some(rest) => rest.split_once(']').map(|(inside, _)| format!("[{inside}]")).unwrap_or_default(),
+        None => raw.split(':').next().unwrap_or_default().to_string(),
+    };
+    name.trim_end_matches('.').to_ascii_lowercase()
+}
+
+fn lan_names() -> Vec<String> {
+    let mut names: Vec<String> = lan_ip().map(|ip| ip.to_string()).into_iter().collect();
+    if let Ok(host) = sysinfo::System::host_name() {
+        let host = host.trim_end_matches('.').to_ascii_lowercase();
+        let short = host.split('.').next().unwrap_or_default().to_string();
+        names.extend([format!("{short}.local"), short, host]);
+    }
+    names.retain(|n| !n.is_empty());
+    names
+}
+
+fn allowed_host(raw: Option<&str>, lan_names: &[String]) -> bool {
+    let Some(name) = raw.map(host_name).filter(|n| !n.is_empty()) else { return false };
+    LOCAL_HOSTS.contains(&name.as_str()) || lan_names.iter().any(|n| *n == name)
+}
+
+async fn host_first<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, request: axum::extract::Request, next: axum::middleware::Next) -> Response {
+    let raw = request.headers().get(header::HOST).and_then(|v| v.to_str().ok()).map(str::to_string).or_else(|| request.uri().authority().map(|a| a.to_string()));
+    let lan = if ctx.lan { lan_names() } else { Vec::new() };
+    if !allowed_host(raw.as_deref(), &lan) {
+        crate::logs::line("serve_host_refused", &[("lan", ctx.lan.into())]);
+        return error_response(&RequestError::new(421, "invalid_request_error", "misdirected_request", crate::t!("core.serve.host_refused")));
+    }
+    next.run(request).await
 }
 
 fn hooks<R: tauri::Runtime>(ctx: &Ctx<R>) -> Router<Ctx<R>> {
@@ -473,7 +517,7 @@ fn unavailable_from(e: AppError) -> RequestError {
     match e {
         AppError::Validation(m) | AppError::Model(m) => unavailable(m),
         other => {
-            eprintln!("serve_unavailable kind={}", other.code());
+            crate::logs::line("serve_unavailable", &[("kind", other.code().into())]);
             unavailable(crate::t!("core.serve.internal_error"))
         }
     }
@@ -615,7 +659,7 @@ impl FailureKind for tauri::Error {
 }
 
 fn internal(e: impl FailureKind) -> RequestError {
-    eprintln!("serve_internal kind={}", e.kind());
+    crate::logs::line("serve_internal", &[("kind", e.kind().into())]);
     RequestError::new(500, "server_error", "internal", crate::t!("core.serve.internal_error"))
 }
 
@@ -1137,7 +1181,7 @@ pub(crate) async fn serve_for_test_with<R: tauri::Runtime>(app: AppHandle<R>, da
     lock(test_servers()).entry(data.profile_id.clone()).or_default().push(cancel.clone());
     let stats: Arc<Stats> = Arc::default();
     lock(test_stats()).insert(data.profile_id.clone(), Arc::clone(&stats));
-    let ctx = Ctx { app, owner: data.profile_id.clone(), stats, cancel, slots, limiter: Arc::default(), port: 7911, sessions: Arc::default() };
+    let ctx = Ctx { app, owner: data.profile_id.clone(), stats, cancel, slots, limiter: Arc::default(), port: 7911, lan: false, sessions: Arc::default() };
     let ctx_stop = ctx.cancel.clone();
     let router = routes(hooks(&ctx), store::Config { enabled: true, ..store::Config::default() }, ctx);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -1151,7 +1195,23 @@ pub(crate) async fn serve_for_test_with<R: tauri::Runtime>(app: AppHandle<R>, da
 
 #[cfg(test)]
 mod tests {
-    use super::{mcp_cost, rejects_sampling};
+    use super::{allowed_host, mcp_cost, rejects_sampling};
+
+    #[test]
+    fn only_this_computers_own_names_reach_the_api() {
+        for host in ["localhost", "localhost:7731", "LOCALHOST.", "127.0.0.1:7731", "[::1]:7731", "[::1]", "host.docker.internal:7731"] {
+            assert!(allowed_host(Some(host), &[]), "{host}");
+        }
+        for host in ["evil.example", "evil.example:7731", "127.0.0.1.evil.example", "localhost.evil.example", "192.168.1.20:7731", "[::2]:7731", "", ":7731"] {
+            assert!(!allowed_host(Some(host), &[]), "{host} is refused, a DNS-rebinding name above all");
+        }
+        assert!(!allowed_host(None, &[]), "a request without a host is refused");
+        let lan = vec!["192.168.1.20".to_string(), "studio.local".to_string(), "studio".to_string()];
+        for host in ["192.168.1.20:7731", "studio.local:7731", "Studio"] {
+            assert!(allowed_host(Some(host), &lan), "with network access on, {host} is this computer");
+        }
+        assert!(!allowed_host(Some("192.168.1.21:7731"), &lan));
+    }
 
     #[test]
     fn only_mcp_calls_that_do_work_count_against_the_rate_limit() {
@@ -1241,7 +1301,7 @@ S(('127.0.0.1', port), H).serve_forever()
         async fn serve(p: testkit::Profile, config: Config) -> Served {
             let app = p.app();
             let cancel = CancellationToken::new();
-            let ctx = Ctx { app: app.handle().clone(), owner: p.id.clone(), stats: Arc::default(), cancel: cancel.clone(), slots: slots::Slots::standard(), limiter: Arc::default(), port: 7911, sessions: Arc::default() };
+            let ctx = Ctx { app: app.handle().clone(), owner: p.id.clone(), stats: Arc::default(), cancel: cancel.clone(), slots: slots::Slots::standard(), limiter: Arc::default(), port: 7911, lan: false, sessions: Arc::default() };
             let router = routes(Router::new(), config, ctx);
             let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
             let base = format!("http://{}", listener.local_addr().unwrap());

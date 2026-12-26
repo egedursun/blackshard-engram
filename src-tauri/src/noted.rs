@@ -20,6 +20,12 @@ impl Kind for rusqlite::Error {
     }
 }
 
+impl Kind for String {
+    fn kind(&self) -> &'static str {
+        "other"
+    }
+}
+
 impl Kind for std::io::Error {
     fn kind(&self) -> &'static str {
         "io"
@@ -38,7 +44,7 @@ pub fn kept<T, E: Kind>(site: &'static str, result: Result<T, E>) -> Option<T> {
 
 pub fn failed(site: &'static str, kind: &str) {
     FAILURES.fetch_add(1, Ordering::SeqCst);
-    eprintln!("store_failed site={site} kind={kind}");
+    crate::logs::line("store_failed", &[("site", site.into()), ("kind", kind.into())]);
 }
 
 pub fn failures() -> u64 {
