@@ -131,11 +131,71 @@ pub const CHORE_TEXTS: [ChoreText; 12] = [
     ),
 ];
 
-pub const CHORE_PHRASES: [Phrase; 1] = [Phrase {
-    kind: "laundry",
-    past: ("çamaşırları makinede yıkadım", "washed the laundry in the machine"),
-    noun: ("çamaşır yıkama", "the laundry"),
-}];
+pub const CHORE_PHRASES: [Phrase; 12] = [
+    Phrase {
+        kind: "dishes",
+        past: ("bulaşıkları yıkadım", "washed the dishes"),
+        noun: ("bulaşık yıkama", "washing the dishes"),
+    },
+    Phrase {
+        kind: "wipe_table",
+        past: ("yemek masasını sildim", "wiped the dining table"),
+        noun: ("masa silme", "wiping the table"),
+    },
+    Phrase {
+        kind: "make_bed",
+        past: ("yatağı topladım", "made the bed"),
+        noun: ("yatak toplama", "making the bed"),
+    },
+    Phrase {
+        kind: "laundry",
+        past: ("çamaşırları makinede yıkadım", "washed the laundry in the machine"),
+        noun: ("çamaşır yıkama", "the laundry"),
+    },
+    Phrase {
+        kind: "fold",
+        past: ("çamaşırları katladım", "folded the laundry"),
+        noun: ("çamaşır katlama", "folding the laundry"),
+    },
+    Phrase {
+        kind: "iron",
+        past: ("çamaşırları ütüledim", "ironed the laundry"),
+        noun: ("ütü", "the ironing"),
+    },
+    Phrase {
+        kind: "trash",
+        past: (
+            "çöpü şuta atıp kutuya yeni torba taktım",
+            "took the trash out to the chute and put a fresh bag in the bin",
+        ),
+        noun: ("çöp atma", "taking out the trash"),
+    },
+    Phrase {
+        kind: "sweep",
+        past: ("salonu süpürdüm", "swept the living room"),
+        noun: ("süpürme", "sweeping"),
+    },
+    Phrase {
+        kind: "dust",
+        past: ("eşyaların tozunu aldım", "dusted the furniture"),
+        noun: ("toz alma", "dusting"),
+    },
+    Phrase {
+        kind: "mop",
+        past: ("yerleri sildim", "mopped the floor"),
+        noun: ("yer silme", "mopping"),
+    },
+    Phrase {
+        kind: "clean_bathroom",
+        past: ("banyoyu temizledim", "cleaned the bathroom"),
+        noun: ("banyo temizliği", "cleaning the bathroom"),
+    },
+    Phrase {
+        kind: "windows",
+        past: ("camları sildim", "cleaned the windows"),
+        noun: ("cam silme", "cleaning the windows"),
+    },
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ChoreWords {

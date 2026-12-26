@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { house } from "../house";
 import type { Piece } from "../scene/instancer";
 import * as bar from "./bar";
+import * as chores from "./chores";
 import * as command from "./command";
 import * as corridor from "./corridor";
 import * as library from "./library";
@@ -15,7 +16,7 @@ import * as terrace from "./terrace";
 import * as tv from "./tv";
 import * as workshop from "./workshop";
 
-const groups = [workshop, library, command, salon, priv, robots, muster, corridor, tv, terrace, bar];
+const groups = [workshop, library, command, salon, priv, robots, muster, corridor, tv, terrace, bar, chores];
 
 export const ITEM_MODELS: Record<string, ModelSpec> = Object.assign({}, ...groups.map((g) => g.ITEMS));
 export const DECOR_MODELS: Record<string, ModelSpec> = Object.assign({}, ...groups.map((g) => g.DECOR));

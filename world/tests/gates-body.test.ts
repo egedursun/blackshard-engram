@@ -51,19 +51,21 @@ describe("rooms and their items (spec 16.1)", () => {
       "fridge",
       "glass_wall",
       "kitchen_island",
+      "kitchen_sink",
       "music_player",
       "plant_wall",
       "sofa",
       "swivel_chair",
       "synthesizer_food",
+      "trash_bin",
       "tv",
     ]);
     expect(decorIn("salon")).toEqual(expect.arrayContaining(["lamba", "saksi", "tezgah"]));
     expect(KITCHEN_FIXTURES.map((f) => f.kind).sort()).toEqual(["hob", "sink"]);
     for (const f of KITCHEN_FIXTURES) expect(roomAt(...f.at), f.kind).toBe("salon");
-    expect(kindsIn("yatak")).toEqual(["aquarium", "bed", "cryo_pod", "hanging_chair", "mirror", "telescope", "wardrobe", "wine_corner"]);
+    expect(kindsIn("yatak")).toEqual(["aquarium", "bed", "cryo_pod", "hanging_chair", "ironing_board", "mirror", "telescope", "wardrobe", "wine_corner"]);
     expect(decorIn("yatak")).toEqual(expect.arrayContaining(["komodin", "puf", "saksi"]));
-    expect(kindsIn("banyo")).toEqual(["shower", "toilet", "washbasin", "washing_machine"]);
+    expect(kindsIn("banyo")).toEqual(["laundry_basket", "shower", "toilet", "washbasin", "washing_machine"]);
     expect(decorIn("banyo")).toEqual(expect.arrayContaining(["havlu", "kuvet", "saksi"]));
     for (const k of [...kindsIn("salon"), ...kindsIn("yatak"), ...kindsIn("banyo")]) expect(copies(k), k).toBe(1);
   });
@@ -83,6 +85,7 @@ describe("rooms and their items (spec 16.1)", () => {
     expect(kindsIn("koridor")).toEqual([
       "bench",
       "chess_table",
+      "cleaning_closet",
       "console",
       "gallery",
       "garden_bench",
@@ -90,6 +93,7 @@ describe("rooms and their items (spec 16.1)", () => {
       "planter",
       "sculpture",
       "showcase",
+      "trash_chute",
       "water_wall",
       "window_seat",
     ]);

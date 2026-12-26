@@ -5619,6 +5619,174 @@
     ]
    },
    "id": "ice_cream_counter_1"
+  },
+  {
+   "item": "kitchen_sink",
+   "room": "salon",
+   "box": [
+    9.32,
+    13.3,
+    10.0,
+    14.1
+   ],
+   "stand": [
+    8.9,
+    13.7
+   ],
+   "look": [
+    9.66,
+    13.7
+   ],
+   "name": "evye",
+   "pose": [
+    8.9,
+    13.7
+   ],
+   "pose_look": [
+    9.66,
+    13.7
+   ],
+   "id": "kitchen_sink_1"
+  },
+  {
+   "item": "trash_bin",
+   "room": "salon",
+   "box": [
+    4.95,
+    12.22,
+    5.45,
+    12.68
+   ],
+   "stand": [
+    5.2,
+    13.15
+   ],
+   "look": [
+    5.2,
+    12.45
+   ],
+   "name": "çöp kutusu",
+   "pose": [
+    5.2,
+    13.15
+   ],
+   "pose_look": [
+    5.2,
+    12.45
+   ],
+   "id": "trash_bin_1"
+  },
+  {
+   "item": "trash_chute",
+   "room": "koridor",
+   "box": [
+    10.16,
+    13.0,
+    10.46,
+    13.8
+   ],
+   "stand": [
+    10.85,
+    13.4
+   ],
+   "look": [
+    10.31,
+    13.4
+   ],
+   "name": "çöp şutu",
+   "pose": [
+    10.85,
+    13.4
+   ],
+   "pose_look": [
+    10.31,
+    13.4
+   ],
+   "id": "trash_chute_1"
+  },
+  {
+   "item": "cleaning_closet",
+   "room": "koridor",
+   "box": [
+    10.16,
+    14.0,
+    10.5,
+    15.0
+   ],
+   "stand": [
+    10.9,
+    14.5
+   ],
+   "look": [
+    10.33,
+    14.5
+   ],
+   "name": "temizlik dolabı",
+   "pose": [
+    10.9,
+    14.5
+   ],
+   "pose_look": [
+    10.33,
+    14.5
+   ],
+   "id": "cleaning_closet_1"
+  },
+  {
+   "item": "ironing_board",
+   "room": "yatak",
+   "box": [
+    5.62,
+    30.86,
+    6.72,
+    31.22
+   ],
+   "stand": [
+    6.17,
+    30.4
+   ],
+   "look": [
+    6.17,
+    31.04
+   ],
+   "name": "ütü masası",
+   "pose": [
+    6.17,
+    30.4
+   ],
+   "pose_look": [
+    6.17,
+    31.04
+   ],
+   "id": "ironing_board_1"
+  },
+  {
+   "item": "laundry_basket",
+   "room": "banyo",
+   "box": [
+    9.15,
+    28.45,
+    9.6,
+    28.95
+   ],
+   "stand": [
+    10.05,
+    28.7
+   ],
+   "look": [
+    9.38,
+    28.7
+   ],
+   "name": "çamaşır sepeti",
+   "pose": [
+    10.05,
+    28.7
+   ],
+   "pose_look": [
+    9.38,
+    28.7
+   ],
+   "id": "laundry_basket_1"
   }
  ],
  "obstacles": [

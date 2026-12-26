@@ -73,7 +73,20 @@ const leisure: [string, string][] = [
   ["ice_cream", "ice_cream_counter"],
 ];
 
-const chores: [string, string][] = [["laundry", "washing_machine"]];
+const chores: [string, string][] = [
+  ["dishes", "kitchen_sink"],
+  ["wipe_table", "kitchen_sink"],
+  ["make_bed", "bed"],
+  ["laundry", "washing_machine"],
+  ["fold", "ironing_board"],
+  ["iron", "ironing_board"],
+  ["trash", "trash_bin"],
+  ["sweep", "cleaning_closet"],
+  ["dust", "cleaning_closet"],
+  ["mop", "cleaning_closet"],
+  ["clean_bathroom", "laundry_basket"],
+  ["windows", "cleaning_closet"],
+];
 
 const tools: [string, string][] = [
   ...["ListIndexTool", "IndexMappingTool", "SearchIndexTool", "MsearchTool", "CountTool"].map((id): [string, string] => [id, "orb_cabinet"]),
@@ -171,4 +184,13 @@ export const MULTI_STOP: Record<string, string[]> = {
   tea: ["samovar", "samovar.alt", "samovar"],
   turkish_coffee: ["sand_stove", "sand_stove.alt", "sand_stove"],
   ice_cream: ["ice_cream_counter", "ice_cream_counter.alt"],
+  wipe_table: ["kitchen_sink", "dining_table", "kitchen_sink"],
+  laundry: ["laundry_basket", "washing_machine"],
+  trash: ["trash_bin", "trash_chute", "trash_bin"],
+  sweep: ["cleaning_closet", "dining_table", "cleaning_closet"],
+  dust: ["cleaning_closet", "bookshelf", "cleaning_closet"],
+  mop: ["cleaning_closet", "kitchen_island", "cleaning_closet"],
+  clean_bathroom: ["laundry_basket", "shower", "laundry_basket"],
+  windows: ["cleaning_closet", "glass_wall", "cleaning_closet"],
+  make_bed: ["bed", "bed.alt"],
 };
