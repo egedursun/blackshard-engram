@@ -337,9 +337,12 @@ pub async fn record_delivery(me: &Me, data: &UserData, delivery: &Delivery) -> R
     let Ok(conn) = data.conn() else { return Recorded::Waiting };
     match told {
         Ok(()) => {
-            let _ = conn.execute(
-                "UPDATE collective_offers SET state = 'delivered', delivered_message = ?2, delivered_reply = ?3, closed_at = COALESCE(closed_at, ?4) WHERE id = ?1 AND state = 'accepted'",
-                params![delivery.offer, delivery.message, delivery.reply, crate::commands::now_ms()],
+            crate::noted::kept(
+                "collective_offer_delivered",
+                conn.execute(
+                    "UPDATE collective_offers SET state = 'delivered', delivered_message = ?2, delivered_reply = ?3, closed_at = COALESCE(closed_at, ?4) WHERE id = ?1 AND state = 'accepted'",
+                    params![delivery.offer, delivery.message, delivery.reply, crate::commands::now_ms()],
+                ),
             );
             let _ = end_delivery(&conn, &delivery.offer);
             Recorded::Done
@@ -560,7 +563,7 @@ fn to_tell(data: &UserData, offer: &Offer) -> Option<(String, String, Option<Str
         return None;
     }
     if offer.state == OfferState::Withdrawn && newer_in(&conn, offer) {
-        let _ = set_told(&conn, &offer.id, offer.state);
+        crate::noted::kept("collective_offer_told", set_told(&conn, &offer.id, offer.state));
         return None;
     }
     let thread = super::threads::thread(&conn, "out", &offer.owner, &offer.conversation).ok().flatten().filter(|t| t.kind == "a2a")?;

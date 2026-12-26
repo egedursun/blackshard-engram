@@ -57,6 +57,7 @@ mod kept;
 mod legacy;
 mod alerts;
 mod lenient;
+mod noted;
 #[cfg(test)]
 mod persona_seed;
 #[cfg(test)]

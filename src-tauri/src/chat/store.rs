@@ -156,7 +156,7 @@ pub fn sessions_page_in(conn: &Connection, tab: Option<&str>, query: Option<&str
         None => {
             let total: i64 = conn.query_row(&format!("SELECT COUNT(*) FROM chat_sessions s WHERE {clause}"), [], |r| r.get(0))?;
             let mut stmt = conn.prepare(&format!("SELECT {SESSION_COLUMNS} FROM chat_sessions s WHERE {clause} ORDER BY s.updated_at DESC, s.id LIMIT ?1 OFFSET ?2"))?;
-            let rows = stmt.query_map(params![limit as i64, offset as i64], map_session)?.collect::<Result<Vec<_>, _>>()?;
+            let rows = stmt.query_map(params![limit as i64, i64::try_from(offset).unwrap_or(i64::MAX)], map_session)?.collect::<Result<Vec<_>, _>>()?;
             (rows, total as usize)
         }
         Some(q) => {
@@ -170,7 +170,7 @@ pub fn sessions_page_in(conn: &Connection, tab: Option<&str>, query: Option<&str
             (found.into_iter().skip(offset).take(limit).collect(), total)
         }
     };
-    let shown = offset + items.len();
+    let shown = offset.saturating_add(items.len());
     Ok(SessionPage { items, total, next_offset: (shown < total).then_some(shown) })
 }
 

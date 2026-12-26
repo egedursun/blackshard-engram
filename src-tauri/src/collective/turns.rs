@@ -52,7 +52,7 @@ fn waiting_in(conn: &rusqlite::Connection, session: &str) -> bool {
 }
 
 fn forget(conn: &rusqlite::Connection, id: i64) {
-    let _ = conn.execute("DELETE FROM collective_deliveries WHERE id = ?1", [id]);
+    crate::noted::kept("collective_delivery_forget", conn.execute("DELETE FROM collective_deliveries WHERE id = ?1", [id]));
 }
 
 #[cfg(test)]

@@ -535,8 +535,8 @@ pub fn count(data: &UserData, session: &str, tokens: i64) {
     let Ok(conn) = data.conn() else { return };
     if let Ok(Some(thread)) = threads::thread_of_session(&conn, session) {
         if thread.direction == "in" {
-            let _ = threads::add_tokens(&conn, &thread.peer, tokens, crate::commands::now_ms());
-            let _ = threads::add_chain_tokens(&conn, session, tokens);
+            crate::noted::kept("collective_tokens", threads::add_tokens(&conn, &thread.peer, tokens, crate::commands::now_ms()));
+            crate::noted::kept("collective_chain_tokens", threads::add_chain_tokens(&conn, session, tokens));
         }
     }
 }
@@ -570,8 +570,8 @@ async fn deliver<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, tr
     if message.status == "error" {
         let _ = talk::requeue(&me, &tracked.id).await;
         if let Ok(conn) = data.conn() {
-            let _ = conn.execute("DELETE FROM chat_messages WHERE session_id = ?1 AND seq IN (?2, ?2 - 1)", params![message.session_id, message.seq]);
-            let _ = threads::set_state(&conn, &tracked.id, "queued", None, now);
+            crate::noted::kept("collective_failed_turn_rows", conn.execute("DELETE FROM chat_messages WHERE session_id = ?1 AND seq IN (?2, ?2 - 1)", params![message.session_id, message.seq]));
+            crate::noted::kept("collective_thread_state", threads::set_state(&conn, &tracked.id, "queued", None, now));
         }
         return;
     }
@@ -615,7 +615,7 @@ async fn deliver<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, tr
     let finished = talk::finish(&me, &tracked.id, sent).await;
     if let Ok(conn) = data.conn() {
         let state = if finished.as_ref().is_err_and(|e| talk::code_of(e) != Some(ErrorCode::NotPermitted)) { "processing" } else { "answered" };
-        let _ = threads::set_state(&conn, &tracked.id, state, (!sent).then_some("silent"), now);
+        crate::noted::kept("collective_thread_state", threads::set_state(&conn, &tracked.id, state, (!sent).then_some("silent"), now));
         if sent && finished.is_ok() && threads::add_answered(&conn, &tracked.id, &letter.head.text).is_ok() {
             super::ratings::spawn_judged(app, data, &tracked.id, collective_protocol::ratings::Side::Provider, super::ratings::BY_CLONE);
         }
