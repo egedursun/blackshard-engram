@@ -630,6 +630,7 @@ impl Drop for Scratch {
 struct KeySpeaker<R: tauri::Runtime = tauri::Wry> {
     data: Arc<crate::user_data::UserData>,
     key: String,
+    on_key: bool,
     known: Option<String>,
     cell: Arc<crate::agent::SpeakerCell>,
     app: AppHandle<R>,
@@ -643,7 +644,7 @@ impl<R: tauri::Runtime> KeySpeaker<R> {
             return;
         }
         if let Ok(conn) = self.data.conn() {
-            if store::set_key_speaker(&conn, &self.key, now.as_deref()).is_ok() {
+            if self.on_key && store::set_key_speaker(&conn, &self.key, now.as_deref()).is_ok() {
                 crate::alerts::emit_for(&self.app, &self.data.profile_id, STATUS_EVENT, ());
             }
             if let Some(name) = self.cell.get().as_deref() {
@@ -755,12 +756,16 @@ async fn prepare<R: tauri::Runtime>(ctx: &Ctx<R>, data: Arc<crate::user_data::Us
     };
     let persona = crate::commands::common::persona_of(&state, &data.profile_id).map_err(unavailable_from)?;
     let scope = data.conn().and_then(|c| store::key_scope(&c, key)).map_err(unavailable_from)?;
-    let (speaker, mut keep) = match parsed.user.clone() {
-        Some(user) => (crate::agent::SpeakerCell::bound(Some(user), true, scope, key), None),
-        None => {
-            let known = data.conn().and_then(|c| store::key_speaker(&c, key)).map_err(unavailable_from)?;
+    let (speaker, mut keep) = match (parsed.user.clone(), parsed.learned.clone()) {
+        (Some(user), _) => (crate::agent::SpeakerCell::bound(Some(user), true, scope, key), None),
+        (None, learned) => {
+            let on_key = learned.is_none();
+            let known = match learned {
+                Some(name) => name,
+                None => data.conn().and_then(|c| store::key_speaker(&c, key)).map_err(unavailable_from)?,
+            };
             let cell = crate::agent::SpeakerCell::bound(known.clone(), false, scope, key);
-            let keep = KeySpeaker { data: Arc::clone(&data), key: key.to_string(), known, cell: Arc::clone(&cell), app: ctx.app.clone(), sent: Vec::new() };
+            let keep = KeySpeaker { data: Arc::clone(&data), key: key.to_string(), on_key, known, cell: Arc::clone(&cell), app: ctx.app.clone(), sent: Vec::new() };
             (cell, Some(keep))
         }
     };

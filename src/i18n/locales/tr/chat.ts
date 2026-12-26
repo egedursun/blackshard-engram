@@ -542,7 +542,7 @@ export const chat = {
       expiresOn: (date: string) => `${date} tarihine kadar geçerli`,
       limitBadge: (n: string) => `Dakikada ${n} istek`,
       keySpeaker: (name: string) => `Yazan: ${name}`,
-      keySpeakerHint: "Bu anahtarı kullanan uygulamada konuşan kişi. İkizin ona özel anıları yalnızca bu anahtarla açılır.",
+      keySpeakerHint: "İkizin bu anahtarı kullanan uygulamada konuştuğunu öğrendiği kişi. İkizin ona özel anıları yalnızca bu anahtarla açılır. Engram World gibi her konuşmanın kiminle olduğunu kendisi bildiren bir uygulama adları konuşma başına tutar; bu adı ne kullanır ne de değiştirir.",
       forgetSpeaker: (name: string) => `${name} adını bu anahtardan kaldır`,
       keyPerson: "Kime ait",
       keyPersonNone: "Kimseye bağlı değil",
