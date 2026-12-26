@@ -246,12 +246,12 @@ const tr: InfoCopy = {
       needs: {
         title: "İhtiyaçlar ve etkinlikler",
         body: "Açlık, susuzluk, uyku, temizlik, ağız temizliği, tuvalet ve hareket zamanla azalır.",
-        points: ["Engram her ihtiyaç için bir cümle görür, sayı görmez", "Onları kendisi de karşılayabilir, örneğin araştırmadan önce yemek yer", "Bir ihtiyaç 10'un altına inince evren etkinliği modele sormadan başlatır", "Yeni mesaj yemeği, uykuyu ve sporu keser; duş gibi kısa olanlar önce biter"],
+        points: ["Engram her ihtiyaç için bir cümle görür, sayı görmez", "Onları kendisi de karşılayabilir, örneğin araştırmadan önce yemek yer", "Yemeğini günün saatine uyan 123 yemekten seçer; susuzluğunu 35 soğuk içecekten biriyle giderir", "Bir ihtiyaç 10'un altına inince evren etkinliği modele sormadan başlatır", "Yeni mesaj yemeği, uykuyu ve sporu keser; duş gibi kısa olanlar önce biter"],
       },
       leisure: {
         title: "Oyalanmalar",
         body: "Kahve, kitap, satranç, teleskop: hiçbir ihtiyacı değiştirmeyen 44 küçük an.",
-        points: ["İş yokken 1-3 dakikada bir, model çağırmadan birini seçer", "Kahve susuzluğu, atıştırma açlığı gidermez", "Gelen her iş oyalanmayı hemen keser", "Etkinlik kaydı, istemezsen bunları gizler"],
+        points: ["İş yokken 1-3 dakikada bir, model çağırmadan birini seçer", "Kahve susuzluğu, atıştırma açlığı gidermez", "Kahve makinesinde 23 sıcak içecek, şarap köşesinde kırmızı, beyaz ya da roze şarap var", "Gelen her iş oyalanmayı hemen keser", "Etkinlik kaydı, istemezsen bunları gizler"],
       },
       wake: {
         title: "Kendiliğinden uyanma",
@@ -536,12 +536,12 @@ const en: InfoCopy = {
       needs: {
         title: "Needs and activities",
         body: "Hunger, thirst, sleep, cleanliness, oral care, toilet and movement run down over time.",
-        points: ["The engram sees a sentence for each need, never a number", "It can meet them itself, such as eating before some research", "When a need drops below 10, the world starts the activity without asking the model", "A new message cuts a meal, sleep or exercise; short ones like a shower finish first"],
+        points: ["The engram sees a sentence for each need, never a number", "It can meet them itself, such as eating before some research", "It picks a meal from 123 dishes that suit the time of day and quenches thirst with one of 35 cold drinks", "When a need drops below 10, the world starts the activity without asking the model", "A new message cuts a meal, sleep or exercise; short ones like a shower finish first"],
       },
       leisure: {
         title: "Pastimes",
         body: "Coffee, a book, chess, the telescope: 44 small moments that change no need.",
-        points: ["With no job, it picks one every 1 to 3 minutes without a model", "Coffee doesn't quench thirst and a snack doesn't ease hunger", "Any job cuts a pastime at once", "The activity log hides these unless you ask for them"],
+        points: ["With no job, it picks one every 1 to 3 minutes without a model", "Coffee doesn't quench thirst and a snack doesn't ease hunger", "The coffee machine makes 23 hot drinks, and the wine corner pours red, white or rosé", "Any job cuts a pastime at once", "The activity log hides these unless you ask for them"],
       },
       wake: {
         title: "Waking on its own",
