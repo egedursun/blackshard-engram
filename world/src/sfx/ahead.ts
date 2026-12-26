@@ -1,11 +1,13 @@
 import type { ItemFx } from "../anim/actor";
 import { SIP, shapeBeats as beverageBeats } from "../anim/kits/drinks/moves";
+import { beatOf, browseAt, WARDROBE } from "../anim/kits/private/room";
+import { DRESSING } from "../anim/dress";
 import { beverageOfMove, BEVERAGES, type Poured } from "../items/beverages";
 import { POOL } from "../anim/kits/gameroom/pool";
 import type { Spot } from "../anim/kits/types";
 import { soundById } from "./catalogue";
 import type { Hit } from "./games";
-import { BAR, BAR_TAGS, BEVERAGE, BEVERAGE_TAGS, CHORD, INSTRUMENTS, WATCH, type TagCue, type When } from "./rules";
+import { BAR, BAR_TAGS, BEVERAGE, BEVERAGE_TAGS, CHORD, DRESSING_SOUNDS, INSTRUMENTS, WATCH, type TagCue, type When } from "./rules";
 
 type BarBeat = { dur: number; tag?: string };
 
@@ -161,6 +163,34 @@ export function scoredInstruments(): string[] | null {
 
 export function aheadHits(move: string, phase: When): Hit[] | null {
   return bar(move, phase) ?? beverage(move, phase) ?? instrument(move, phase);
+}
+
+export function dressingHits(fx: Pick<ItemFx, "dress">, cycle: number): Hit[] {
+  const D = DRESSING_SOUNDS;
+  const beats = fx.dress?.beats.length ?? 0;
+  if (beats && cycle >= beats) return [];
+  const swap = DRESSING.swap * WARDROBE.loop;
+  if (!beats) {
+    const from = browseAt(cycle, 0);
+    const within = (x: number) => x >= from && x < from + WARDROBE.loop;
+    return [
+      ...D.browse.take.filter(within).map((x) => hit(x - from, D.take)),
+      ...D.browse.swap.filter(within).map((x) => hit(x - from, D.swap)),
+      ...D.browse.hang.filter(within).map((x) => hit(x - from, D.hang)),
+    ];
+  }
+  const b = beatOf(fx, cycle)!;
+  const out: Hit[] = [];
+  const railed = D.railed.includes(b.family);
+  if (b.off) {
+    if (D.worn.includes(b.family)) out.push(hit(swap - D.lead, D.swap));
+    if (railed) out.push(hit(WARDROBE.dropMarks[1], D.hang));
+  } else {
+    if (railed) out.push(hit(WARDROBE.beatMarks[1], D.take));
+    if (D.worn.includes(b.family)) out.push(hit(swap - D.lead, D.swap));
+  }
+  if (D.combed.includes(b.family)) out.push(hit(WARDROBE.beatMarks[3], D.comb), hit(swap, D.comb));
+  return out;
 }
 
 export function aheadMove(move: string): boolean {
