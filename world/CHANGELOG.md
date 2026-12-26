@@ -109,10 +109,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Washing the laundry is now a chore that comes after a few showers, no longer a pastime.
 
 ### Fixed
+- **Pool and bowling are playable.**
+  - Pool aiming follows every drag at full frame rate. The cue used to move once per press, so it looked like a fraction of a frame per second.
+  - The house now draws slowly behind an open 3D game, and pauses while the game is moving.
+  - Pool controls: drag sideways to aim, pull down and release to strike with a visible power bar, or hold Space. The aim line runs to the first ball you hit and shows the ghost ball and where both balls go. You can drag the cue ball itself when it is in your hand.
+  - Bowling controls: drag the ball to place it, drag on the lane to aim, and hold Roll or Space and let go while the swinging power bar is in the green. Arrows show the path and which way the ball hooks, and turn amber when it heads for the gutter.
+  - Both games show a short how-to card the first time you play.
+  - Results are called out: strike, spare, split with its pins, gutter, balls potted, fouls and whose turn is next.
+  - Shots play faster: the engram's turn is brisk, the slow end of a pool roll speeds up, a bowling ball rolls in under 3 seconds, and Skip, Space or Enter shows the result at once.
+  - The game sounds play: pocket, cushion, rolling ball, pin crash, pin clatter and the sweep.
+  - A bowling game no longer disappears after the second ball of a frame.
 - The Notification sounds hint says it also silences the games pane's move sounds, and the guides explain that Overall volume at zero silences the whole world.
 - The World note's Turkish names for playing an instrument no longer read as a refusal: "flüt çalmam" ("I won't play the flute") is now "flüt çalmak" in the summary, queue, cut and leftover lines, for the guitar, violin, piano, harp and flute. Sound: none.
 - **The engram is never called an agent.** The Collective offer note now reads “The caller's engram accepted”, and the desktop app's notification for a message from an unnamed engram says “Your engram wrote” (“Engram yazdı” in Turkish) instead of “The agent wrote” (“Ajan yazdı”).
 - The World note now opens with one line on what the engram is doing, since when and what is next, for example "Şu an arp çalıyorum (başladı 23:28) · Sırada: flüt çalmak." The house map moves to the end of the note and lists each item's live types in brackets, so the current state is no longer buried under it. Sound: none.
+- The activity log list names what a visit to the wardrobe changed, even when a long outfit made the row's input too long to show; it said "Browsed the wardrobe" before.
 - The harp's standing spot in the music room keeps the engram's clearance from the harp, so the walk to it is always found.
 - An explicit switch in chat now moves the engram at once. `live` takes `now: true`: it cuts the running activity, or the walk to it, puts the asked activities at the front of the queue and starts the first one right away, with no pastime in between; the rest of the queue stays, an already queued one of the same type gives way, and `stop: true` still cuts and empties the queue and wins when both are given. A plain chat turn still never cuts. The `live` result names what a queued activity waits behind (`queued_behind`) and what `now` cut (`cut`), and the World note lists the queue. Sound: none.
 - Dressing at the wardrobe now changes the engram's clothes on screen as each piece goes on, instead of after a 30-second stand at the open door. The engram opens the door, takes each new piece from the rail, puts it on with its own motion (a top over the head, a jacket's sleeves, trousers, shoes, a hand through the hair), steps back and closes the door. Each piece takes 2.8 seconds and the swap happens mid-motion, so changing three pieces takes about 15 seconds from opening the door to closing it. Every open screen redraws at that moment, and a reload shows what is already on. A visit that only browses takes 9 seconds.

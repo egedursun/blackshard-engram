@@ -32,13 +32,13 @@ export function useCatalogue(c: Catalogue | null, engine?: () => AudioEngine | n
 }
 
 export function soundsLive(): boolean {
-  return catalogue !== null && sounds.enabled;
+  return sounds.enabled;
 }
 
 function known(id: string): Known | null {
-  if (!catalogue) return null;
   const mine = (local as LocalSound[]).find((s) => s.id === id);
   if (mine) return { id, category: mine.category, url: `${SOUND.route}${mine.file}`, trim: mine.trim };
+  if (!catalogue) return null;
   const s = catalogue.soundById(id);
   return s ? { id, category: s.category as Category, url: catalogue.sfxUrl(s), trim: catalogue.trimOf(id) } : null;
 }

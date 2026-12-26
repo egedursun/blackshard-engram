@@ -955,6 +955,9 @@ impl Stage {
             if act.forced {
                 r["forced"] = serde_json::json!(true);
             }
+            if let Some(d) = act.wear.as_ref().filter(|d| !d.changed.is_empty()) {
+                r["change"] = serde_json::json!(d.changed);
+            }
             if let Some(b) = &act.book {
                 r["book"] = crate::living::book_json(&b.book, b.point());
                 if let Some(from) = b.from {
@@ -1625,7 +1628,7 @@ impl Stage {
         input["beard"] = serde_json::json!(told.beard);
         input["body"] = serde_json::json!(told.body);
         if !d.changed.is_empty() {
-            input["changed"] = serde_json::json!(d.changed);
+            input["change"] = serde_json::json!(d.changed);
         }
         act.input = input.to_string();
         act.planned_ms = needs::paced(crate::wardrobe::dress_ms(d.beats.len()) as u64, &self.rules).round() as i64;
@@ -4368,6 +4371,12 @@ mod tests {
             "four beats, then the door closes"
         );
         let input: serde_json::Value = serde_json::from_str(&done[0].input).unwrap();
+        let result: serde_json::Value = serde_json::from_str(done[0].result.as_deref().unwrap()).unwrap();
+        assert_eq!(
+            result["change"],
+            serde_json::json!(["top=hoodie/grey", "outer=-jacket", "shoes=trainers/white", "hair=bun/black"]),
+            "the result names the change in a few words, so the log list can read it"
+        );
         assert_eq!(input["wear"], serde_json::json!(["grey hoodie", "navy trousers", "white trainers"]));
         assert_eq!(input["hair"], serde_json::json!("bun, black"));
         let again = crate::wardrobe::dressing(&next, &today);
@@ -4389,6 +4398,38 @@ mod tests {
             crate::wardrobe::dress_ms(0),
             "a visit that only browses lasts two beats"
         );
+    }
+
+    #[test]
+    fn nothing_but_the_wardrobe_changes_the_look_even_when_a_change_is_attached() {
+        let today = crate::wardrobe::legacy(crate::protocol::Physique::Female);
+        let mut next = today.clone();
+        next.top = Some(worn("sweater", "red"));
+        next.body = Some(crate::protocol::Physique::Male);
+        for name in ["shower", "sleep", "exercise", "coffee"] {
+            let mut st = still();
+            let mut out = Out::default();
+            let kind = life::kind(name).unwrap();
+            let r = Request {
+                kind,
+                variant: (name == "exercise").then_some("treadmill"),
+                minutes: None,
+                book: None,
+                game: None,
+                wear: Some(Box::new(crate::wardrobe::dressing(&today, &next))),
+            };
+            request(&mut st, "j", r, 1_000, &mut out);
+            let mut writes: Vec<LifeWrite> = out.life;
+            for t in (1_500..8_000_000).step_by(5_000) {
+                let mut o = Out::default();
+                st.life_tick(&tick(t, Some("j")), &mut o);
+                writes.extend(o.life);
+                if st.life.running.is_none() && st.life.queue.is_empty() && t > 10_000 {
+                    break;
+                }
+            }
+            assert!(!writes.iter().any(|w| matches!(w, LifeWrite::Look(_))), "{name} changed the look");
+        }
     }
 
     fn first_input(out: &Out) -> serde_json::Value {
@@ -4435,11 +4476,7 @@ mod tests {
             .collect();
         assert!(!views.is_empty() && views.iter().all(|d| *d == Some(true)), "{views:?}");
         let input = first_input(&out);
-        let parts: Vec<&str> = input["changed"].as_array().unwrap().iter().filter_map(|c| c["part"].as_str()).collect();
-        assert_eq!(parts, ["top", "beard"]);
-        assert_eq!(input["changed"][0]["now"]["piece"], "sweater");
-        assert_eq!(input["changed"][0]["was"]["piece"], "tshirt");
-        assert_eq!(input["changed"][1]["now"]["style"], "goatee");
+        assert_eq!(input["change"], serde_json::json!(["top=sweater/red", "beard=goatee/brown"]));
         let running = (1_000..400_000).step_by(500).find(|t| {
             let mut o = Out::default();
             st.life_tick(&tick(*t, Some("j1")), &mut o);
@@ -4451,7 +4488,7 @@ mod tests {
         let mut out = Out::default();
         request(&mut st, "j2", ask(None), 1_000, &mut out);
         assert!(out.events.iter().all(|e| !matches!(e, ServerEvent::ActivityState(a) if a.dressing.is_some())));
-        assert!(first_input(&out).get("changed").is_none(), "a browse records no change");
+        assert!(first_input(&out).get("change").is_none(), "a browse records no change");
     }
 
     fn still() -> Stage {

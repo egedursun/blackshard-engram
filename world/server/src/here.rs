@@ -387,6 +387,9 @@ fn doing_line(seen: &Seen, lang: Lang) -> String {
 fn look_line(look: &Look, lang: Lang) -> String {
     let d = describe(look, lang);
     let mut parts = Vec::new();
+    if let (Some(body), Some(skin), Some(eyes)) = (d.body.as_ref().filter(|_| look.body.is_some()), &d.skin, &d.eyes) {
+        parts.push(fill(w(lang, HereWords::Body), &[("body", body), ("skin", skin), ("eyes", eyes)]));
+    }
     if let Some(hair) = d.hair {
         parts.push(fill(w(lang, HereWords::Hair), &[("hair", &hair)]));
     }
@@ -807,6 +810,31 @@ pub(crate) mod tests {
         assert_eq!(
             l.en[3],
             "My hair: long, brown. I am wearing: white T-shirt, green jacket, navy trousers, brown trainers."
+        );
+    }
+
+    #[test]
+    fn the_note_states_the_chosen_body_build_skin_and_eyes_as_facts() {
+        let mut look = crate::wardrobe::legacy(Physique::Female);
+        look.body = Some(Physique::Female);
+        look.build = "large".into();
+        look.skin = crate::wardrobe::Shade {
+            name: "tan".into(),
+            tone: None,
+        };
+        look.eyes = crate::wardrobe::Shade {
+            name: "green".into(),
+            tone: None,
+        };
+        let l = lines(&bedroom(), &look, &today(), &RULES);
+        assert_eq!(
+            l.tr[3],
+            "Bedenim: kadın, iri; tenim esmer, gözlerim yeşil. Saçım: uzun, kahverengi. Üstümde: beyaz tişört, yeşil ceket, lacivert kumaş pantolon, kahverengi spor ayakkabı."
+        );
+        assert!(
+            l.en[3].starts_with("My body: female, large; my skin is tan, my eyes are green. My hair: long, brown."),
+            "{}",
+            l.en[3]
         );
     }
 

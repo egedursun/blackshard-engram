@@ -61,7 +61,6 @@ const CONSUMERS: Record<string, Read[]> = {
   "switch:Serbest çağrışım": [["server/src/request.rs", /out\.insert\("association"/]],
   "spin:Aklına gelen parça": [["server/src/request.rs", /out\.insert\("association_size"/]],
   "spin:Tur sınırı": [["server/src/request.rs", /out\.insert\("max_turns"/]],
-  "radiogroup:Karakter": [["server/src/wardrobe.rs", /pub fn shown_body\(/], ["src/main.ts", /character\.subscribe\(/]],
   "switch:Bildirim sesleri": [["src/panel/sound.ts", /if \(!this\.enabled\) return false;/]],
   "button:Sesi dene": [["src/panel/sound.ts", /preview\(cue: Cue\): boolean/]],
   "switch:Cevapları otomatik seslendir": [["src/panel/voice.ts", /this\.autoSpeak = prefs\.auto_speak === true/]],
