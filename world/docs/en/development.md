@@ -1,0 +1,145 @@
+# Development
+
+[Türkçe](../tr/development.md) · English
+
+This guide covers working on Engram World: setting up, running it beside BlackShard, the checks and tests, the conventions and the internal documents contributors use. Releases have their own page, [Updates and releases](updates.md).
+
+## Prerequisites
+
+All platforms: [Node.js](https://nodejs.org) 22 (what CI uses), [Rust](https://rustup.rs) stable and Git. A BlackShard to connect to: a release, or `npm run dev` at the repository root.
+
+<details>
+<summary><b>macOS</b></summary>
+
+```bash
+xcode-select --install
+```
+</details>
+
+<details>
+<summary><b>Windows</b></summary>
+
+Visual Studio Build Tools with the "Desktop development with C++" workload. WebView2 comes with Windows 11 and up-to-date Windows 10.
+</details>
+
+<details>
+<summary><b>Linux (Debian or Ubuntu)</b></summary>
+
+```bash
+sudo apt install build-essential libwebkit2gtk-4.1-dev librsvg2-dev \
+  libayatana-appindicator3-dev libdbus-1-dev pkg-config
+```
+</details>
+
+## First run
+
+```bash
+git clone https://github.com/egedursun/blackshard-engram.git
+cd blackshard-engram/world
+npm ci
+npm run desktop:dev
+```
+
+`npm run desktop:dev` starts Vite on `http://127.0.0.1:5400` and the desktop app on top of it. Its embedded server listens on port 7741 and keeps its data in a separate folder, `engram-world-dev`, so a development build never touches an installed World's data. The development identifier is `com.blackshard.world.dev`.
+
+| Script (in `world/`) | What it does |
+|---|---|
+| `npm run desktop:dev` | The desktop app in development mode (Vite on 5400, server on 7741, data in `engram-world-dev`). |
+| `npm run dev` | Only the screen, on port 5390. It sends `/api` and `/ws` to a server only when `ENGRAM_WORLD_SERVER` is set, for example `ENGRAM_WORLD_SERVER=http://127.0.0.1:7741 npm run dev`. Without it the screen starts offline and never attaches to a running world by itself. |
+| `npm run desktop:build` | An unsigned local build (`Engram World.app` on macOS) that never updates itself. |
+| `npm run desktop:release` | Signed bundles and, with the updater key, update packages. The release workflow uses it; it refuses to build when the versions are out of step. |
+| `npm run desktop:licences` | Regenerates `desktop/THIRD_PARTY_NOTICES.md` from the lock files and the music catalogue. |
+| `npm run typecheck` | Type-checks the screen. |
+| `npm test` | The screen's unit tests (Vitest). |
+| `npm run check` | Type-check, unit tests and a production build of the screen. |
+| `npm run e2e` | End-to-end tests in headless Chromium against a real server and a fake BlackShard. |
+| `npm run trace` | Checks the spec traceability table (see [For contributors](#for-contributors)). |
+
+The world server can also run on its own, without the desktop app. Give it its own data folder: without `ENGRAM_WORLD_DATA` it uses the same `engram-world` folder as an installed World.
+
+```bash
+cd world/server
+export ENGRAM_WORLD_DATA="$HOME/engram-world-scratch"
+cargo run -- --port 7745
+cargo run -- connection-add "Home profile" --port 7745
+```
+
+`serve` (the default) prints the address it listens on. `connection-add` prints the new connection, its MCP address and its secret header; `connection-list` lists the connections, and `connection-move <number> <address>` points one at another BlackShard (the key is read from `--key-stdin` or `ENGRAM_WORLD_API_KEY`, never from the command line). While the server runs, these commands go through its setup API.
+
+### Connecting a development World to BlackShard
+
+Follow the same three stages as the [Quick start](../../README.md#quick-start), with the development server's address: in BlackShard, add the service from **Copy for BlackShard**, turn on **Report job and tool steps**, then sign in to World with a BlackShard key.
+
+### Ports and folders
+
+| | Release | `npm run desktop:dev` |
+|---|---|---|
+| World server | 7740 | 7741 |
+| Screen | served by the server | Vite on 5400 |
+| Data folder | `engram-world` | `engram-world-dev` |
+| App identifier | `com.blackshard.world` | `com.blackshard.world.dev` |
+
+`npm run dev` uses 5390. `ENGRAM_WORLD_PORT` (1024 or higher) and `ENGRAM_WORLD_DATA` change the desktop app's port and data folder.
+
+## Checks
+
+From `world/`:
+
+```bash
+npx tsc -b
+npx vitest run
+npx vite build
+(cd server && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked)
+(cd desktop && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked)
+```
+
+On Linux, run the desktop tests inside a D-Bus session: `dbus-run-session -- cargo test --locked`.
+
+The release scripts have their own tests:
+
+```bash
+cd desktop
+node --test release/changelog.test.mjs release/manifest.test.mjs release/signature.test.mjs \
+  release/updater-e2e.test.mjs release/version.test.mjs release/licences.test.mjs
+```
+
+### Tests
+
+| Where | What |
+|---|---|
+| `world/tests/` | Vitest unit and interface tests for the screen and the panel, in Turkish and English, with axe accessibility checks. |
+| `world/server/src/**` and `world/server/src/tests/` | Rust unit and integration tests. `testkit/` holds a fake BlackShard (OpenAI-compatible API, MCP and hooks) that the tests and the end-to-end binary use. |
+| `world/desktop/tests/` | The desktop app: configuration, the keychain, the language, links, logs, notices, the updater flow, single instance, signals, shutdown and the window. |
+| `world/e2e/` | Playwright scenarios against `engram-world-e2e`, a server built with the `e2e` feature that starts a fake BlackShard on its own ports and a throwaway data folder. |
+| `world/desktop/release/*.test.mjs` | The changelog check, the updater manifest, signatures, the end-to-end updater harness, the version check and the third-party notices. |
+
+The end-to-end server chooses free ports and a temporary data folder, so it never touches a running World or BlackShard.
+
+## Conventions
+
+- **No comments in code.** Names, types and small functions carry the meaning. Documentation lives in `world/docs`.
+- **Every visible string in Turkish and English.** The screen keeps its strings next to the code that uses them (`src/panel/strings.ts`, `info-copy.ts`, `controls-words.ts` and others); the server's are in `text.rs`; the desktop app's in `words.rs`. Turkish addresses the reader as *sen*.
+- **One rules table.** Limits, durations and catalogues live in `world/server/src/rules.rs` and `rules/`, and in the screen's `rules.ts` files, not scattered through the code.
+- **The server owns the state.** The screen never decides what the engram does; it draws what the server sends.
+- **Wire types are generated.** After changing `protocol.rs`, run `ENGRAM_WORLD_WRITE_PROTOCOL=1 cargo test protocol` in `world/server` and commit the regenerated `world/src/protocol/` files.
+- **Free assets only.** Everything that ships must be redistributable: music under Creative Commons licenses that allow it, CC0 or the public domain; sounds are made in code. Every track is listed in `assets/music.json` with its license and source, and `npm run desktop:licences` turns that into the third-party notices.
+- **The changelog.** A pull request that changes something a person can see adds a line under **[Unreleased]** in [`world/CHANGELOG.md`](../../CHANGELOG.md); see [Updates and releases](updates.md#the-changelog).
+
+## For contributors
+
+These internal documents in `world/docs/` back the code:
+
+| Document | What it is |
+|---|---|
+| [`spec-trace.md`](../spec-trace.md) and [`spec-trace.json`](../spec-trace.json) | Every requirement of the Engram World specification, with the code and tests that meet it. Generated by `npm run trace`; `tests/trace.test.ts` and `server/src/tests/trace.rs` fail when a requirement loses its proof. |
+| [`manual-checks.md`](../manual-checks.md) | Requirements no automated test can guard, with the exact steps to check them before a release. |
+| [`ux-audit.md`](../ux-audit.md) | The interface audit (in Turkish and English): method, findings and their state. |
+
+The repository's [contributing guide](../../../CONTRIBUTING.md) applies to World too: open an issue to discuss larger changes first, and report security problems privately as described in [SECURITY.md](../../../SECURITY.md).
+
+## Related documents
+
+- [Architecture](architecture.md)
+- [HTTP API and protocol](http-api.md)
+- [Security](security.md)
+- [Updates and releases](updates.md)

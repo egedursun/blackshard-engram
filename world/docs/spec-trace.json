@@ -1474,7 +1474,7 @@
    "text": "The screen is TypeScript with Three.js.",
    "impl": [
     {
-     "at": "package.json:40",
+     "at": "package.json:41",
      "has": "\"three\": \"0.187.0\""
     },
     {
@@ -13438,7 +13438,7 @@
    ],
    "rust": [],
    "vitest": [
-    "tests/assets.test.ts::contains no binary model, texture or media files",
+    "tests/assets.test.ts::contains no binary model, texture or media files, apart from the README screenshots",
     "tests/house-models.test.ts::has a model for every item kind and every decor name in ev-yerlesimi.json",
     "tests/house-models.test.ts::fits every model's footprint to its layout box"
    ],
