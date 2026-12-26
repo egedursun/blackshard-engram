@@ -142,7 +142,7 @@ describe("approvals", () => {
     renderChat([], [approval(), approval({ id: "ap2".padEnd(32, "0"), scope: "write", tool: "file_delete", detail: "/Users/elif/eski.txt", suggestion: null })]);
     const bar = await screen.findByRole("alertdialog", { name: A().title.shell("Elif", "") });
     expect(within(bar).getByText(A().waiting(2))).toBeInTheDocument();
-    await user.click(within(bar).getByRole("button", { name: new RegExp(A().always) }));
+    await user.click(within(bar).getByRole("button", { name: A().always.shell("npm run") }));
     await waitFor(() => expect(commandCalls("tools_approval_decide")[0]?.args).toEqual({ id: approval().id, choice: "always", pattern: "npm run *" }));
     const next = await screen.findByRole("alertdialog", { name: A().deleteTitle("Elif") });
     await user.click(within(next).getByRole("button", { name: A().deny }));

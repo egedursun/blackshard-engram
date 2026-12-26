@@ -126,6 +126,24 @@ export const account: Messages["account"] = {
   notifications: {
     title: "Notifications",
     description: "Choose when your digital clone sends a system notification. Notifications arrive while BlackShard is running and this profile is on screen; while it runs in the background they aren't shown and are counted on the profiles screen instead; on macOS they must also be allowed in System Settings → Notifications.",
+    descriptionPhone: "Choose when your digital clone notifies you. This phone gets a notification when it writes first and when it waits for your approval or answer; the computer has to be on and online with this profile open on it.",
+    phone: {
+      title: "On this phone",
+      on: "On. With the two switches below on, this phone tells you when your clone writes first and when it waits for your approval or answer.",
+      off: "Off. Allow notifications so this phone tells you when your clone writes first and when it waits for your approval or answer.",
+      allow: "Allow notifications",
+      asking: "Asking…",
+      failed: "Notifications are allowed, but this phone couldn't register with your computer. Try again when the connection is back.",
+      retry: "Try again",
+      denied: (path: string) => `Notifications are off for BlackShard, and the browser won't ask again. Turn them on here: ${path}. Then come back to this page.`,
+      paths: {
+        ios: "Settings → Notifications → BlackShard → Allow Notifications",
+        androidApp: "Touch and hold the BlackShard icon → App info → Notifications",
+        android: (host: string) => `Chrome's ⋮ menu → Settings → Site settings → Notifications → ${host} → Allow`,
+        other: (host: string) => `The browser's site settings for ${host}`,
+      },
+      unsupported: "This browser can't receive notifications from BlackShard.",
+    },
     kinds: {
       waiting: { title: "When it needs your approval or answer", note: "When it asks permission for a command, file or app, or asks you a question with choices." },
       triggers: { title: "When a trigger runs", note: "When a trigger you set up answers, fails or is skipped because it was busy." },

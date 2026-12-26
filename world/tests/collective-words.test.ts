@@ -44,6 +44,13 @@ const WHERE: Record<string, Record<"tr" | "en", [string, string]>> = {
   "world.blockBody": { en: ["the chat settings", "BlackShard's chat settings"], tr: ["sohbet ayarlarındaki", "BlackShard'da sohbet ayarlarındaki"] },
 };
 
+const TERMS: Record<"tr" | "en", [RegExp, string][]> = {
+  en: [[/\byour clone\b/g, "your engram"], [/\bYour clone\b/g, "Your engram"]],
+  tr: [[/\bklonunun\b/g, "engramının"], [/\bKlonunun\b/g, "Engramının"], [/\bklonundan\b/g, "engramından"], [/\bKlonundan\b/g, "Engramından"], [/\bklonun\b/g, "engramın"], [/\bKlonun\b/g, "Engramın"]],
+};
+
+const inWorld = (text: string, lang: "tr" | "en"): string => TERMS[lang].reduce((s, [from, to]) => s.replace(from, to), text);
+
 const ARGS: unknown[][] = [[], [0], [1], [2], [7], [1234], ["Deniz Kaya"], ["Deniz Kaya", "3 kredi"], [1, 3], [2, 5], ["4,5", "12"]];
 
 function leaves(tree: unknown, path = ""): [string, unknown][] {
@@ -85,7 +92,7 @@ describe("World's Collective words are BlackShard's words, word for word", () =>
           if (theirs === undefined) return [`${p}: BlackShard has no ${home(p)}`];
           if (typeof theirs !== typeof v) return [`${p}: BlackShard's ${home(p)} is a ${typeof theirs}`];
           const swap = WHERE[p]?.[lang];
-          const expected = said(theirs, lang).map((s) => (swap ? s.replace(swap[0], swap[1]) : s));
+          const expected = said(theirs, lang).map((s) => inWorld(swap ? s.replace(swap[0], swap[1]) : s, lang));
           const got = said(v, lang);
           return got.every((s, i) => s === expected[i]) ? [] : [`${p}: ${got.find((s, i) => s !== expected[i])}`];
         });
