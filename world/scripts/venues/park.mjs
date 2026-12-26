@@ -5,6 +5,9 @@ const R = {
   track: 1.4,
   path: 1.8,
   gate: 2.4,
+  stone: 0.75,
+  slab: 0.5,
+  trail: 0.8,
 };
 
 export function park(v, at, gates) {
@@ -108,46 +111,103 @@ export function park(v, at, gates) {
   detail("gol cimi", [q.x0, pond[3] + 1.9, gx - P - 0.3, gy - P - 0.3]);
 
   const ne = { x0: gx + P + 0.4, y0: q.y0, x1: q.x1, y1: gy - P - 0.4 };
+  const pk = (a0, b0, a1, b1) => [ne.x0 + a0, ne.y0 + b0, ne.x0 + a1, ne.y0 + b1];
+  const pw = ne.x1 - ne.x0;
+  const ph = ne.y1 - ne.y0;
   detail("piknik cimi", [ne.x0, ne.y0, ne.x1, ne.y1]);
-  item("piknik ortusu", "piknik örtüsü", [ne.x0 + 1.0, ne.y0 + 1.2, ne.x0 + 3.0, ne.y0 + 2.8], "south");
-  item("piknik ortusu", "piknik örtüsü", [ne.x0 + 5.6, ne.y0 + 2.0, ne.x0 + 7.6, ne.y0 + 3.6], "south");
-  item("piknik ortusu", "piknik örtüsü", [ne.x0 + 2.4, ne.y0 + 5.6, ne.x0 + 4.4, ne.y0 + 7.2], "south");
-  item("cim", "çimenlik", [ne.x0 + 6.4, ne.y0 + 6.4, ne.x0 + 8.4, ne.y0 + 7.4], "south");
-  deco("piknik masasi", [ne.x1 - 2.2, ne.y1 - 1.8, ne.x1, ne.y1]);
-  deco("istasyon cicek tarhi", [ne.x1 - 1.2, ne.y0 + 2.4, ne.x1, ne.y0 + 5.2], "west");
-  deco("istasyon cicek tarhi", [ne.x1 - 1.2, ne.y0 + 5.6, ne.x1, ne.y0 + 8.2], "west");
-  deco("piknik masasi", [ne.x1 - 2.2, ne.y0, ne.x1, ne.y0 + 1.8]);
-  for (const [x, y] of [
-    [ne.x0 + 4.6, ne.y0 + 0.2],
-    [ne.x0 + 0.2, ne.y0 + 3.6],
-    [ne.x0 + 5.4, ne.y0 + 4.6],
-    [ne.x0 + 7.6, ne.y0 + 4.6],
+  deco("istasyon citi", pk(0, 0, 0.5, 4.4), "east");
+  deco("istasyon citi", pk(0, 6.0, 0.5, 8.4), "east");
+  deco("istasyon citi", pk(2.3, ph - 0.5, 4.4, ph));
+  deco("istasyon citi", pk(6.0, ph - 0.5, pw - 2.3, ph));
+  deco("park cayiri", pk(0.5, 0, pw - 2.3, 0.85));
+  deco("piknik masasi", pk(pw - 2.2, ph - 1.8, pw, ph));
+  deco("piknik masasi", pk(pw - 2.2, 0, pw, 1.8));
+  deco("istasyon cicek tarhi", pk(pw - 1.2, 2.4, pw, 5.2), "west");
+  deco("istasyon cicek tarhi", pk(pw - 1.2, 5.6, pw, 8.2), "west");
+  for (const [a, b] of [
+    [0.6, 0.95],
+    [2.7, 0.95],
+    [6.4, 0.95],
+    [2.9, 6.3],
   ])
-    deco("park agaci", [x, y, x + 1.7, y + 1.7]);
+    deco("park agaci", pk(a, b, a + 1.7, b + 1.7));
+  deco("istasyon agac saksisi", pk(8.35, 6.4, 9.25, 7.3));
+  deco("kup heykeli", pk(8.45, 2.0, 9.25, 2.8));
+  frame("piknik meydancigi", pk(4.5, 4.5, 6.1, 6.1));
+  deco("kup heykeli", pk(4.9, 4.9, 5.7, 5.7));
+  item("piknik ortusu", "piknik örtüsü", pk(0.9, 2.85, 2.9, 4.45), "south");
+  item("piknik ortusu", "piknik örtüsü", pk(6.4, 2.9, 8.4, 4.5), "south");
+  item("piknik ortusu", "piknik örtüsü", pk(0.9, 6.4, 2.9, 8.0), "north");
+  item("cim", "çimenlik", pk(2.5, 8.9, 4.5, 9.9), "east");
+  item("park sezlongu", "şezlong", pk(6.2, 6.3, 6.9, 8.2), "south");
+  item("park sezlongu", "şezlong", pk(7.3, 6.3, 8.0, 8.2), "south");
+  const stones = (a0, b0, a1, b1) => {
+    const along = a1 - a0 >= b1 - b0;
+    const len = along ? a1 - a0 : b1 - b0;
+    const n = Math.max(1, Math.round(len / R.stone));
+    for (let k = 0; k < n; k++) {
+      const m = (k + 0.5) * (len / n);
+      const half = R.slab / 2;
+      const c = along ? [a0 + m, (b0 + b1) / 2] : [(a0 + a1) / 2, b0 + m];
+      frame("basamak tasi", pk(c[0] - half, c[1] - half, c[0] + half, c[1] + half));
+    }
+  };
+  stones(0, 5.05, 4.5, 5.55);
+  stones(6.1, 5.05, 8.9, 5.55);
+  stones(5.05, 6.1, 5.55, ph);
+  stones(5.05, 0.85, 5.55, 4.5);
 
   const sw = { x0: q.x0, y0: gy + P + 0.4, x1: gx - P - 0.4, y1: q.y1 };
-  detail("frizbi cimi", [sw.x0, sw.y0, sw.x1, sw.y1]);
-  item("frizbi alani", "frizbi alanı", [sw.x0 + 0.6, sw.y1 - 1.4, sw.x0 + 1.6, sw.y1 - 0.4], "north");
-  deco("disk golf sepeti", [sw.x1 - 4.4, sw.y0 + 0.6, sw.x1 - 3.6, sw.y0 + 1.4]);
-  deco("disk golf sepeti", [sw.x0 + 0.6, sw.y0 + 0.6, sw.x0 + 1.4, sw.y0 + 1.4]);
-  for (const [x, y] of [
-    [sw.x1 - 1.9, sw.y1 - 1.9],
-    [sw.x0 + 4.6, sw.y1 - 1.6],
+  const fz = (a0, b0, a1, b1) => [sw.x0 + a0, sw.y0 + b0, sw.x0 + a1, sw.y0 + b1];
+  const fw = sw.x1 - sw.x0;
+  const fh = sw.y1 - sw.y0;
+  const F = [2.6, 2.4, fw - 2.62, fh - 2.85];
+  const T = R.trail;
+  detail("frizbi cimi", fz(...F));
+  frame("frizbi sahasi", fz(...F));
+  frame("frizbi cizgisi", fz(F[0], F[1] + 1.1, F[2], F[1] + 1.22));
+  frame("frizbi cizgisi", fz(F[0], F[3] - 1.22, F[2], F[3] - 1.1));
+  detail("disk golf patikasi", fz(F[0] - T, F[1] - T, F[2] + T, F[1]));
+  detail("disk golf patikasi", fz(F[0] - T, F[3], F[2] + T, F[3] + T));
+  detail("disk golf patikasi", fz(F[0] - T, F[1], F[0], F[3]));
+  detail("disk golf patikasi", fz(F[2], F[1], F[2] + T, F[3]));
+  detail("disk golf patikasi", fz(4.7, 0, 5.9, F[1] - T));
+  detail("disk golf patikasi", fz(F[2] + T, 4.1, fw, 5.3));
+  deco("istasyon citi", fz(F[0] - T, 0, 4.4, 0.5));
+  deco("istasyon citi", fz(6.2, 0, 8.4, 0.5));
+  deco("park cayiri", fz(F[0] - T + 0.1, 0.6, 4.4, F[1] - T - 0.1));
+  deco("park cayiri", fz(6.1, 0.6, 7.2, F[1] - T - 0.1));
+  deco("disk golf sepeti", fz(0.5, 0.5, 1.3, 1.3));
+  deco("disk golf sepeti", fz(7.4, 0.55, 8.2, 1.35));
+  deco("disk golf sepeti", fz(5.9, fh - 1.25, 6.7, fh - 0.45));
+  deco("disk golf sepeti", fz(0.5, 5.2, 1.3, 6.0));
+  deco("istasyon agac tarhi", fz(0.2, 1.8, 1.6, 4.9), "east");
+  deco("istasyon cicek tarhi", fz(0.2, 6.3, 1.6, fh - 2.15), "east");
+  deco("istasyon cicek tarhi", fz(fw - 1.6, 2.2, fw - 0.2, 3.95), "west");
+  deco("kup saksi", fz(fw - 1.6, 5.6, fw - 0.9, 6.3));
+  deco("frizbi panosu", fz(fw - 0.5, 5.5, fw, 6.7), "west");
+  deco("park agaci", fz(fw - 1.72, fh - 3.8, fw - 0.02, fh - 2.1));
+  deco("park agaci", fz(0.1, fh - 1.85, 1.8, fh - 0.15));
+  deco("park agaci", fz(fw - 1.72, fh - 1.9, fw - 0.02, fh - 0.2));
+  deco("park cayiri", fz(2.0, F[3] + T + 0.1, 4.0, fh - 1.15));
+  deco("park cayiri", fz(6.9, F[3] + T + 0.1, 8.7, fh - 1.15));
+  deco("park banki", fz(2.2, fh - 0.5, 4.0, fh), "north");
+  deco("park banki", fz(7.0, fh - 0.5, 8.8, fh), "north");
+  item("frizbi alani", "frizbi alanı", fz(4.3, fh - 1.35, 5.3, fh - 0.35), "north");
+  for (const [a, b, c, d] of [
+    [5.4, F[1] - T + 0.1, 6.3, F[1] - 0.1],
+    [F[2] + 0.1, 3.0, F[2] + T - 0.1, 3.9],
+    [4.0, F[3] + 0.1, 4.9, F[3] + T - 0.1],
+    [F[0] - T + 0.1, 4.4, F[0] - 0.1, 5.3],
   ])
-    deco("park agaci", [x, y, x + 1.7, y + 1.7]);
-  deco("frizbi panosu", [sw.x1 - 0.5, sw.y0 + 4.0, sw.x1, sw.y0 + 5.2], "west");
-  deco("istasyon citi", [sw.x0, sw.y0 - 0.05, sw.x0 + 3.6, sw.y0 + 0.45]);
-  deco("istasyon citi", [sw.x1 - 6.2, sw.y0 - 0.05, sw.x1 - 4.8, sw.y0 + 0.45]);
-  deco("park banki", [sw.x0 + 2.6, sw.y1 - 0.5, sw.x0 + 4.4, sw.y1], "north");
-  deco("park banki", [sw.x1 - 3.8, sw.y1 - 0.5, sw.x1 - 2.0, sw.y1], "north");
-  deco("park agaci", [sw.x0, sw.y0 + 5.0, sw.x0 + 1.7, sw.y0 + 6.7]);
+    frame("atis yeri", fz(a, b, c, d));
 
   const se = { x0: gx + P + 0.4, y0: gy + P + 0.4, x1: q.x1, y1: q.y1 };
   detail("spor zemini", [se.x0, se.y0, se.x1, se.y1]);
   item("barfiks", "barfiks", [se.x0 + 2.6, se.y0 + 0.8, se.x0 + 4.6, se.y0 + 1.6], "south");
   item("paralel bar", "paralel bar", [se.x0 + 5.4, se.y0 + 0.8, se.x0 + 7.8, se.y0 + 1.7], "south");
   item("mekik sehpasi", "mekik sehpası", [se.x0 + 8.8, se.y0 + 0.8, se.x0 + 9.8, se.y0 + 2.4], "west");
-  for (let k = 0; k < 3; k++) item("esneme minderi", "esneme minderi", [se.x0 + 1.0 + k * 2.6, se.y0 + 5.0, se.x0 + 2.0 + k * 2.6, se.y0 + 7.0], "south");
+  for (let k = 0; k < 3; k++) item("esneme minderi", "esneme minderi", [se.x0 + 1.0 + k * 2.6, se.y0 + 4.7, se.x0 + 2.0 + k * 2.6, se.y0 + 6.7], "south");
   deco("denge kirisi", [se.x0 + 4.0, se.y0 + 3.0, se.x0 + 7.0, se.y0 + 3.4]);
   deco("sinav barlari", [se.x0 + 8.0, se.y0 + 4.2, se.x0 + 9.2, se.y0 + 5.2]);
   deco("spor golgeligi", [se.x0 + 0.6, se.y0 + 7.6, se.x0 + 7.6, se.y0 + 8.2]);

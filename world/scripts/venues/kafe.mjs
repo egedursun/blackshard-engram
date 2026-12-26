@@ -59,7 +59,7 @@ export function kafe(v, at) {
   for (const x of [14.3, 20.3]) for (const y of [6.6, 10.2]) item("restoran masasi", "restoran masası", [x - 1.1, y - 1.1, x + 1.1, y + 1.1], "north", 0.15, SEAT.restoran);
   deco("restoran bolmesi", [16.8, 7.0, 17.8, 9.8], "east");
   item("bar tezgahi", "bar tezgâhı", [24.0, 3.5, 31.0, 4.3], "south");
-  for (let k = 0; k < 5; k++) item("bar taburesi", "bar taburesi", [24.5 + k * 1.3, 4.75, 25.0 + k * 1.3, 5.25], "south", 0.2);
+  for (let k = 0; k < 5; k++) item("bar taburesi", "bar taburesi", [24.0 + k * 1.3, 4.75, 24.5 + k * 1.3, 5.25], "south", 0.2);
   for (const x of [26.2, 29.8]) item("yuksek masa", "yüksek masa", [x - 0.45, 8.2, x + 0.45, 9.8], "south", 0.15);
   item("bar koltugu", "bar koltuğu", [32.4, 6.4, 34.0, 11.2], "west");
   deco("bar bitkisi", [23.6, 10.8, 24.6, 11.9], "south");

@@ -4,8 +4,10 @@ import { fileURLToPath } from "node:url";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { buildStation } from "../scripts/station.mjs";
-import type { Box } from "../src/house";
 import { decorSpec, itemSpec, stationObstacles } from "../src/items/catalog";
+import { findPath } from "../src/anim/planner";
+import { house, type Box } from "../src/house";
+import { snapToFree, stationGrid } from "../src/nav";
 import { station } from "../src/station/layout";
 import { STATION_LIMITS } from "../src/station/rules";
 import { buildService } from "../src/station/service";
@@ -72,6 +74,22 @@ describe("the station plan", () => {
         }
       }
     expect(best * step, `an open ${(best * step).toFixed(2)} m square ends at ${at.map((v) => v.toFixed(2))}`).toBeLessThanOrEqual(STATION_LIMITS.open);
+  });
+
+  it("lets the engram walk from the airlock to every station seat and spot", () => {
+    const g = stationGrid();
+    const b = station.airlock.bridge;
+    const start = snapToFree(g, { x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2 })!;
+    const step = house.grid * Math.SQRT2;
+    for (const i of station.items) {
+      const [x, y] = i.stand;
+      const inside = Math.min(x - i.box[0], i.box[2] - x, y - i.box[1], i.box[3] - y);
+      const own = inside > 0 ? -inside : Math.hypot(Math.max(i.box[0] - x, 0, x - i.box[2]), Math.max(i.box[1] - y, 0, y - i.box[3]));
+      const reach = own < house.actor_radius ? house.actor_radius - own + step : step;
+      const end = snapToFree(g, { x, y }, reach);
+      expect(end, `${i.id} has no free cell beside its stand`).not.toBeNull();
+      expect(findPath(g, start, end!), `${i.id} cannot be walked to`).not.toBeNull();
+    }
   });
 
   it("builds every station model from boxes, with nothing round", () => {
