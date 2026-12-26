@@ -1,4 +1,5 @@
-import { closeSync, openSync, readdirSync, readSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { closeSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -61,6 +62,11 @@ describe("the music manifest", () => {
       expect(musicUrl(t)).toBe(`/music/${t.id}.opus`);
       expect(t.id).toMatch(/^[a-z0-9][a-z0-9-]{0,90}$/);
     }
+  });
+
+  it("lists the sha256 of every file, so the app can fetch it once and check it", () => {
+    for (const t of MUSIC.tracks) expect(createHash("sha256").update(readFileSync(join(dir, `${t.id}.opus`))).digest("hex"), t.id).toBe(t.sha256);
+    expect(new Set(MUSIC.tracks.map((t) => t.sha256)).size).toBe(MUSIC.tracks.length);
   });
 
   it("is loudness-normalised to one level and trimmed to real tracks", () => {

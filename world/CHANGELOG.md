@@ -96,6 +96,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Picking a game no longer creates one. The board is set up and the game starts with the first move or throw, by you or by the engram when it opens. Closing the pane or going back before that leaves no game behind, and nothing reopens later. Games that were left without a single move no longer count in the score.
 - **License in its folder.** `world/LICENSE` holds the full Apache License 2.0 text, the same as the repository's, and the README links it and BlackShard Mobile.
 - **Blocky everywhere.** Every round shape in the house is faceted: cylinders, cones, discs, rings and turned shapes have at most eight flat sides, balls and domes are octagonal, and rounded rugs, slabs and outlines have chamfered corners. The terrace's glass dome is now a stepped pavilion of flat glass, the robot room's status ring is octagonal, the pinball ramp is built from straight rails and the harp's neck from straight steps.
+- The music no longer ships inside the app, so updates get smaller: an app built from a checkout links the tracks from that checkout's `assets/music`, and a released app downloads them once on first launch.
 
 ### Fixed
 
