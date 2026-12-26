@@ -115,6 +115,7 @@ impl Stage {
             robots,
             drunk: self.drunk_level(now),
             books: self.life.books.clone(),
+            chores: Vec::new(),
             fleet: self.fleet(),
             waiting: self.waiting(),
         }
@@ -130,6 +131,7 @@ pub fn asleep(now: i64) -> Seen {
         robots: Vec::new(),
         drunk: 0,
         books: Vec::new(),
+        chores: Vec::new(),
         fleet: docked(),
         waiting: Waiting::default(),
     }

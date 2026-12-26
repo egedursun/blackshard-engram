@@ -23,7 +23,7 @@ use crate::text::here::{here_words, HereWords};
 const SIM: i64 = 9_000_001;
 const DAY: i64 = 24 * 60 * 60 * 1000;
 
-const PASTIMES: [(&str, &str, u64); 59] = [
+const PASTIMES: [(&str, &str, u64); 58] = [
     ("coffee", "coffee_machine", 45),
     ("snack", "fridge", 30),
     ("fruit", "kitchen_island", 30),
@@ -42,7 +42,6 @@ const PASTIMES: [(&str, &str, u64); 59] = [
     ("aquarium", "aquarium", 45),
     ("swing", "hanging_chair", 60),
     ("telescope", "telescope", 45),
-    ("laundry", "washing_machine", 30),
     ("chess", "chess_table", 90),
     ("planet", "planet_model", 30),
     ("gallery", "gallery", 45),
@@ -443,7 +442,7 @@ async fn a_finished_need_activity_fills_only_its_own_need_and_the_others_keep_fa
         let (now, start, end) = sim.until_running(t, id, Some("j"), false);
         let own = life::kind(activity).map(|k| match k.class {
             life::Class::Need(n) => n,
-            life::Class::Leisure => unreachable!(),
+            life::Class::Leisure | life::Class::Chore => unreachable!(),
         });
         let own = own.unwrap();
         let planned = life::planned_ms(activity, minutes, &RULES) as i64;

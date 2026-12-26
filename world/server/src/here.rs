@@ -4,6 +4,7 @@ use crate::layout::{house, point, Door, Item, Rect};
 use crate::life::{offered, NoteLines, EXERCISE, EXERCISES, LEISURE, LIFE, NAP};
 use crate::path::distance;
 use crate::protocol::{CalendarView, Point};
+use crate::rules::chores::CHORE_ITEMS;
 use crate::rules::{Rules, DOOR_PROBE_MM, HERE_ROBOTS_LISTED, NAP_SEATS, PLASMA_CORE};
 use crate::text::here::{doing, drunk_words, here_words, item_name, room, HereWords, CORRIDOR, ROOMS};
 use crate::text::{fill, Lang};
@@ -68,6 +69,7 @@ pub struct Seen {
     pub robots: Vec<Robot>,
     pub drunk: u64,
     pub books: Vec<crate::books::Shelved>,
+    pub chores: Vec<crate::chores::Due>,
     pub fleet: Fleet,
     pub waiting: Waiting,
 }
@@ -125,6 +127,7 @@ pub fn live_names(kind: &str, bearded: bool) -> Vec<String> {
             .filter(|(n, item)| *item == kind && offered(n, bearded))
             .map(|(n, _)| n.to_string()),
     );
+    out.extend(CHORE_ITEMS.iter().filter(|(_, item)| *item == kind).map(|(n, _)| n.to_string()));
     for c in crate::choices::CHOICES.iter().filter(|c| c.kind != EXERCISE) {
         if !out.iter().any(|n| n == c.kind) && (c.ids)().into_iter().any(|id| (c.item)(id) == Some(kind)) {
             out.push(c.kind.to_string());
@@ -508,6 +511,7 @@ pub fn lines_in(seen: &Seen, look: &Look, when: &CalendarView, lang: Lang, rules
             Lang::En => en,
         });
     }
+    out.extend(crate::chores::lines(&seen.chores, region(seen.at), lang));
     out.push(robots_line(seen, lang));
     out.extend(fleet_lines(seen, lang));
     out.push(crate::calendar::fact_line(when, lang));
@@ -544,6 +548,7 @@ pub(crate) mod tests {
             robots: Vec::new(),
             drunk: 0,
             books: Vec::new(),
+            chores: Vec::new(),
             fleet: Fleet::default(),
             waiting: Waiting::default(),
         }
@@ -563,6 +568,7 @@ pub(crate) mod tests {
             }],
             drunk: 0,
             books: Vec::new(),
+            chores: Vec::new(),
             fleet: Fleet::default(),
             waiting: Waiting::default(),
         }
@@ -576,6 +582,7 @@ pub(crate) mod tests {
             robots: Vec::new(),
             drunk: 0,
             books: Vec::new(),
+            chores: Vec::new(),
             fleet: Fleet::default(),
             waiting: Waiting::default(),
         }
@@ -827,7 +834,9 @@ pub(crate) mod tests {
         "should", "must", "consider", "remember", "try", "please", "tell", "need", "needs", "you", "your", "might", "could", "ought", "better", "suggest",
         "advice", "don't", "can", "let's", "may", "want", "go", "use",
     ];
-    const TR_OPENERS: [&str; 27] = [
+    const TR_OPENERS: [&str; 29] = [
+        "Bekleyen ev işleri:",
+        "Burada gördüklerim:",
         "Evdeki robotlar:",
         "Görevdeki robotlar:",
         "Başlattığım yardımcılar",
@@ -856,7 +865,9 @@ pub(crate) mod tests {
         "Bulunduğum yerin komşuları:",
         "Evdeki odalar:",
     ];
-    const EN_OPENERS: [&str; 27] = [
+    const EN_OPENERS: [&str; 29] = [
+        "Chores waiting:",
+        "What I see here:",
         "The robots of the house:",
         "Robots on a job:",
         "The helpers I start",
@@ -1081,6 +1092,7 @@ pub(crate) mod tests {
                     robots: near.clone(),
                     drunk: 0,
                     books: Vec::new(),
+                    chores: Vec::new(),
                     fleet: Fleet::default(),
                     waiting: Waiting::default(),
                 });
@@ -1094,6 +1106,7 @@ pub(crate) mod tests {
                 robots: Vec::new(),
                 drunk: 0,
                 books: Vec::new(),
+                chores: Vec::new(),
                 fleet: Fleet::default(),
                 waiting: Waiting::default(),
             });
@@ -1111,6 +1124,7 @@ pub(crate) mod tests {
                     drunk: 0,
                     books: Vec::new(),
                     fleet: Fleet::default(),
+                    chores: Vec::new(),
                     waiting: Waiting::default(),
                 });
             }
@@ -1124,6 +1138,7 @@ pub(crate) mod tests {
                 drunk: 0,
                 books: Vec::new(),
                 fleet: Fleet::default(),
+                chores: Vec::new(),
                 waiting: Waiting::default(),
             });
         }
@@ -1135,6 +1150,7 @@ pub(crate) mod tests {
                 robots: Vec::new(),
                 drunk: 0,
                 books: Vec::new(),
+                chores: Vec::new(),
                 fleet: Fleet::default(),
                 waiting: Waiting::default(),
             });
@@ -1156,6 +1172,21 @@ pub(crate) mod tests {
             ..bedroom()
         });
         all.push(Seen { books: shelf(), ..bedroom() });
+        for at in [stand("kitchen_island_1"), stand("bed_1"), stand("shower_1"), Point { x: 6.0, y: 22.7 }] {
+            for stage in 1..=crate::rules::chores::STAGES {
+                for waited in [0, 90_000, 3_600_000, 5 * 3_600_000, 4 * 86_400_000] {
+                    let chores = crate::rules::chores::CHORES
+                        .iter()
+                        .map(|chore| crate::chores::Due {
+                            chore,
+                            waited_ms: waited,
+                            stage,
+                        })
+                        .collect();
+                    all.push(Seen { at, chores, ..bedroom() });
+                }
+            }
+        }
         let kinds: Vec<(&'static str, Option<&'static str>)> = crate::life::kinds().map(|k| (k.name, None)).collect();
         for (n, ahead) in kinds.iter().enumerate() {
             all.push(Seen {

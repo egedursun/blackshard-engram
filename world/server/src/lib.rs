@@ -8,6 +8,7 @@ pub mod books;
 pub mod calendar;
 pub mod chat;
 pub mod choices;
+pub mod chores;
 pub mod cli;
 pub mod collective;
 pub mod continuity;
