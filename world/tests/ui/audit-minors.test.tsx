@@ -179,7 +179,7 @@ describe("7. the guide", () => {
 
 describe("8. naming", () => {
   it("uses the engram's name or “engram”/“your engram”, also in the key person note", async () => {
-    const r = await rig({ conversations: [], settings: { speaker: null, key_person: true } });
+    const r = await rig({ conversations: [], settings: { key_person: true } });
     r.push(snapshot(named("Deniz")));
     await waitFor(() => expect(r.c.ui.keyPerson).toBe(true));
     expect(r.$("[data-key-person-hint]")!.textContent).toContain("Deniz bu anahtarı kullananı");

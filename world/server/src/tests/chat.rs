@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 use tokio::sync::Notify;
 
 use super::body::{owner, paced, scene, Scene};
-use crate::protocol::{Body, JobKind, MessageStatus};
+use crate::protocol::{Body, JobKind, MessageStatus, SpeakerSource};
 use crate::rules::{Rules, AGENT};
 use crate::store;
 use crate::testkit::{eventually, Fail, Fake, FakeFile, FakeTool, Screen, TestWorld, Turn, WAIT};
@@ -414,8 +414,23 @@ async fn the_request_streams_with_usage_and_metadata_and_carries_no_user_or_syst
     assert!(usage.unwrap().contains("total_tokens"));
 }
 
+fn named(name: &str) -> FakeTool {
+    FakeTool {
+        name: crate::rules::SPEAKER_TOOL.into(),
+        input: json!({ "name": name }),
+        result: json!({ crate::rules::SPEAKER_HEARD: name }).to_string(),
+    }
+}
+
+fn spoken(body: &Value) -> (Value, Value) {
+    (
+        body.get("user").cloned().unwrap_or(Value::Null),
+        body["blackshard"].get("speaker").cloned().unwrap_or(json!("absent")),
+    )
+}
+
 #[tokio::test(flavor = "multi_thread")]
-async fn the_name_the_person_gives_goes_to_blackshard_as_the_user_of_every_chat_request_until_cleared() {
+async fn each_conversation_has_its_own_speaker_and_a_game_keeps_whom_it_was_started_with() {
     let w = crate::testkit::start_with(rules(20)).await;
     let (fake, c) = w.profile("ev").await;
     let key = fake.key("k1", None);
@@ -424,37 +439,199 @@ async fn the_name_the_person_gives_goes_to_blackshard_as_the_user_of_every_chat_
     let mut sc = Scene { w, fake, c, world, cookie, s };
     super::answered(&mut sc.s, "tanış").await;
     assert!(sc.w.world(world).unwrap().person_id.is_none());
+    let speaker = |sc: &Scene, id: i64| store::conversation_speaker(&sc.w.app.db(), id).unwrap();
+
+    sc.fake.turn(Turn {
+        answer: "Memnun oldum Valencio.".into(),
+        tools: vec![named("Valencio")],
+        ..Turn::default()
+    });
+    let first = ask(&mut sc, "Merhaba, ben Valencio.", None).await;
+    let valencio = first["event"]["conversation_id"].as_i64().unwrap();
+    assert_eq!(
+        spoken(&last_request(&sc.fake)),
+        (Value::Null, Value::Null),
+        "a new conversation starts with nobody named"
+    );
+    eventually("the engram's name for the person lands on its conversation", || {
+        speaker(&sc, valencio) == Some(("Valencio".into(), SpeakerSource::Agent))
+    })
+    .await;
+    ask(&mut sc, "Satranç oynayalım.", Some(valencio)).await;
+    assert_eq!(
+        spoken(&last_request(&sc.fake)),
+        (Value::Null, json!("Valencio")),
+        "the name the engram learned goes back as that conversation's own"
+    );
+    let (status, started) = call(
+        &sc.w,
+        &sc.cookie,
+        reqwest::Method::POST,
+        "/api/game",
+        Some(json!({ "kind": "chess", "color": "white", "conversation_id": valencio })),
+    )
+    .await;
+    assert_eq!(status, 200, "{started}");
+    sc.fake.game_turn(Turn {
+        answer: String::new(),
+        tools: vec![FakeTool {
+            name: crate::minigames::TOOL.into(),
+            input: json!({ "action": "move", "move": "e7e5" }),
+            result: String::new(),
+        }],
+        ..Turn::default()
+    });
+    let (status, moved) = call(
+        &sc.w,
+        &sc.cookie,
+        reqwest::Method::POST,
+        "/api/game/move",
+        Some(json!({ "from": 12, "to": 28 })),
+    )
+    .await;
+    assert_eq!(status, 200, "{moved}");
+    eventually("the game is under way", || {
+        sc.w.app.game_pane(world).game.and_then(|g| g.chess).is_some_and(|c| c.moves == ["e4", "e5"])
+    })
+    .await;
+
+    let second = ask(&mut sc, "Selam, ben Kumsal.", None).await;
+    let kumsal = second["event"]["conversation_id"].as_i64().unwrap();
+    assert_ne!(kumsal, valencio);
+    let body = last_request(&sc.fake);
+    assert_eq!(
+        spoken(&body),
+        (Value::Null, Value::Null),
+        "the next conversation on the same key is nobody's yet"
+    );
+    let noted = sc
+        .fake
+        .calls()
+        .into_iter()
+        .rev()
+        .find(|(tool, _, _)| tool == crate::hooks::JOB_START)
+        .map(|(_, _, answer)| answer.to_string())
+        .unwrap_or_default();
+    assert!(
+        noted.contains("Valencio ile başlattığım satranç oyunu sürüyor."),
+        "the running game names whom it was started with: {noted}"
+    );
+    assert_eq!(speaker(&sc, kumsal), None);
+
     let (status, set) = call(
         &sc.w,
         &sc.cookie,
-        reqwest::Method::PATCH,
-        "/api/settings",
-        Some(json!({ "speaker": "  Mert   Yılmaz \n" })),
+        reqwest::Method::PUT,
+        &format!("/api/conversations/{kumsal}/speaker"),
+        Some(json!({ "speaker": "  Kumsal \n" })),
     )
     .await;
-    assert_eq!(status, 200);
-    assert_eq!(set["speaker"], "Mert Yılmaz");
-    ask(&mut sc, "merhaba", None).await;
-    assert_eq!(last_request(&sc.fake)["user"], "Mert Yılmaz");
-    let (_, read) = call(&sc.w, &sc.cookie, reqwest::Method::GET, "/api/settings", None).await;
-    assert_eq!(read["speaker"], "Mert Yılmaz");
-    let (_, cleared) = call(&sc.w, &sc.cookie, reqwest::Method::PATCH, "/api/settings", Some(json!({ "speaker": "   " }))).await;
-    assert!(cleared.get("speaker").is_none() || cleared["speaker"].is_null());
-    ask(&mut sc, "yine ben", None).await;
-    assert!(last_request(&sc.fake).get("user").is_none());
-    let long = "a".repeat(200);
-    let (_, capped) = call(&sc.w, &sc.cookie, reqwest::Method::PATCH, "/api/settings", Some(json!({ "speaker": long }))).await;
+    assert_eq!(status, 200, "{set}");
+    assert_eq!((set["speaker"].clone(), set["speaker_source"].clone()), (json!("Kumsal"), json!("person")));
+    sc.fake.turn(Turn {
+        answer: "Tamam.".into(),
+        tools: vec![named("Mert")],
+        ..Turn::default()
+    });
+    ask(&mut sc, "Benim.", Some(kumsal)).await;
+    assert_eq!(
+        spoken(&last_request(&sc.fake)),
+        (json!("Kumsal"), Value::Null),
+        "a name the person typed goes as the user"
+    );
+    assert_eq!(
+        speaker(&sc, kumsal),
+        Some(("Kumsal".into(), SpeakerSource::Person)),
+        "the engram never renames a name the person typed"
+    );
+    ask(&mut sc, "Hamlemi yaptım.", Some(valencio)).await;
+    assert_eq!(
+        spoken(&last_request(&sc.fake)),
+        (Value::Null, json!("Valencio")),
+        "the first conversation keeps its own speaker"
+    );
+
+    let (_, listed) = call(&sc.w, &sc.cookie, reqwest::Method::GET, "/api/conversations", None).await;
+    let of = |id: i64| {
+        listed["conversations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["conversation_id"] == id)
+            .cloned()
+            .unwrap()
+    };
+    assert_eq!(
+        (of(valencio)["speaker"].clone(), of(valencio)["speaker_source"].clone()),
+        (json!("Valencio"), json!("agent"))
+    );
+    assert_eq!(of(kumsal)["speaker"], "Kumsal");
+
+    let (_, cleared) = call(
+        &sc.w,
+        &sc.cookie,
+        reqwest::Method::PUT,
+        &format!("/api/conversations/{kumsal}/speaker"),
+        Some(json!({ "speaker": null })),
+    )
+    .await;
+    assert!(cleared["speaker"].is_null() && cleared["speaker_source"].is_null());
+    ask(&mut sc, "Yine ben.", Some(kumsal)).await;
+    assert_eq!(spoken(&last_request(&sc.fake)), (Value::Null, Value::Null));
+    let (_, capped) = call(
+        &sc.w,
+        &sc.cookie,
+        reqwest::Method::PUT,
+        &format!("/api/conversations/{kumsal}/speaker"),
+        Some(json!({ "speaker": "a".repeat(200) })),
+    )
+    .await;
     assert_eq!(capped["speaker"].as_str().unwrap().chars().count(), crate::rules::SPEAKER_MAX_CHARS);
-    assert_eq!(capped["key_person"], false);
+    assert_eq!(
+        call(
+            &sc.w,
+            &sc.cookie,
+            reqwest::Method::PUT,
+            "/api/conversations/999999/speaker",
+            Some(json!({ "speaker": "x" }))
+        )
+        .await
+        .0,
+        404
+    );
+    let (_, settings) = call(&sc.w, &sc.cookie, reqwest::Method::GET, "/api/settings", None).await;
+    assert!(settings.get("speaker").is_none(), "the world itself has no speaker any more");
+    assert_eq!(settings["key_person"], false);
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_key_that_belongs_to_a_person_never_sends_a_name_that_could_disagree_with_it() {
     let mut sc = scene(rules(20)).await;
-    let (_, set) = call(&sc.w, &sc.cookie, reqwest::Method::PATCH, "/api/settings", Some(json!({ "speaker": "Mert" }))).await;
-    assert_eq!(set["key_person"], true);
-    ask(&mut sc, "kimim ben", None).await;
-    assert!(last_request(&sc.fake).get("user").is_none());
+    let first = ask(&mut sc, "kimim ben", None).await;
+    let id = first["event"]["conversation_id"].as_i64().unwrap();
+    let (status, _) = call(
+        &sc.w,
+        &sc.cookie,
+        reqwest::Method::PUT,
+        &format!("/api/conversations/{id}/speaker"),
+        Some(json!({ "speaker": "Mert" })),
+    )
+    .await;
+    assert_eq!(status, 200);
+    let (_, settings) = call(&sc.w, &sc.cookie, reqwest::Method::GET, "/api/settings", None).await;
+    assert_eq!(settings["key_person"], true);
+    sc.fake.turn(Turn {
+        answer: "Tamam.".into(),
+        tools: vec![named("Ayşe")],
+        ..Turn::default()
+    });
+    ask(&mut sc, "yine ben", Some(id)).await;
+    let body = last_request(&sc.fake);
+    assert!(body.get("user").is_none() && body["blackshard"].get("speaker").is_none(), "{body}");
+    assert_eq!(
+        store::conversation_speaker(&sc.w.app.db(), id).unwrap(),
+        Some(("Mert".into(), SpeakerSource::Person))
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]

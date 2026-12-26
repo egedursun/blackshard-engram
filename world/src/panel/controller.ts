@@ -1,5 +1,5 @@
 import type { GameApi } from "./games/api";
-import type { Alerts, AttachmentView, ConnectionChoice, EngramView, MessageView, ScreenMessage, ServerEnvelope, SetupView, Sort, Text } from "../protocol";
+import type { Alerts, AttachmentView, ConnectionChoice, ConversationView, EngramView, MessageView, ScreenMessage, ServerEnvelope, SetupView, Sort, SpeakerSource, Text } from "../protocol";
 import { humanTool } from "../presence/human";
 import type { ToastItem, ToastTone } from "../ui/toast";
 import { character } from "../settings/character";
@@ -80,7 +80,6 @@ export type Ui = {
   messagesFailed: boolean;
   toasts: ToastItem[];
   sending: boolean;
-  speaker: string | null;
   keyPerson: boolean | null;
   editingSpeaker: boolean;
   dictationOff: string | null;
@@ -217,7 +216,6 @@ export class PanelController {
       messagesFailed: false,
       toasts: [],
       sending: false,
-      speaker: null,
       keyPerson: null,
       editingSpeaker: false,
       dictationOff: null,
@@ -508,7 +506,7 @@ export class PanelController {
     this.clearOutbox();
     this.reopening.clear();
     this.clearDrafts();
-    this.ui = { ...this.ui, activityOpen: false, pending: [], draft: "", renaming: null, removing: null, listReady: false, listError: null, searching: false, loadingMessages: false, messagesFailed: false, toasts: [], sending: false, speaker: null, keyPerson: null, editingSpeaker: false };
+    this.ui = { ...this.ui, activityOpen: false, pending: [], draft: "", renaming: null, removing: null, listReady: false, listError: null, searching: false, loadingMessages: false, messagesFailed: false, toasts: [], sending: false, keyPerson: null, editingSpeaker: false };
     forgetPreviews();
   }
 
@@ -652,7 +650,7 @@ export class PanelController {
         if (s?.looks) character.serve(s.looks);
         const connection = lastConnection(this.doc.defaultView);
         if (s?.shown_body && connection !== null) rememberBody(this.doc.defaultView, connection, s.shown_body);
-        this.patch({ speaker: s?.speaker ?? null, keyPerson: s?.key_person === true });
+        this.patch({ keyPerson: s?.key_person === true });
       },
       () => this.patch({ keyPerson: false }),
     );
@@ -662,12 +660,47 @@ export class PanelController {
     this.patch({ editingSpeaker: on });
   };
 
+  speakerOf(id: number | null): { name: string; source: SpeakerSource } | null {
+    const view = id === null ? undefined : this.state.conversations.find((c) => c.conversation_id === id);
+    return view?.speaker ? { name: view.speaker, source: view.speaker_source ?? "agent" } : null;
+  }
+
+  private adopt(view: ConversationView): void {
+    const s = this.state;
+    if (!s.conversations.some((c) => c.conversation_id === view.conversation_id)) {
+      s.conversations = [view, ...s.conversations];
+      s.total += 1;
+    }
+    s.selected = view.conversation_id;
+    s.messages = [];
+    s.olderOffset = null;
+    s.waitingFresh = false;
+    this.chosen = true;
+    this.say({ type: "conversation_open", conversation_id: view.conversation_id });
+  }
+
+  private placeConversation(view: ConversationView): void {
+    this.state.conversations = this.state.conversations.map((c) => (c.conversation_id === view.conversation_id ? view : c));
+  }
+
   setSpeaker = async (name: string | null): Promise<boolean> => {
+    const clean = name?.trim().replace(/\s+/g, " ") || null;
+    let id = this.state.selected;
+    const before = this.state.conversations.find((c) => c.conversation_id === id);
     try {
-      const next = await this.deps.api.changeSettings({ speaker: name ?? "" });
-      this.patch({ speaker: next?.speaker ?? null, editingSpeaker: false });
+      if (id === null) {
+        const made = await this.deps.api.createConversation();
+        this.adopt(made);
+        id = made.conversation_id;
+      }
+      const target = id;
+      this.state.conversations = this.state.conversations.map((c) => (c.conversation_id === target ? { ...c, speaker: clean, speaker_source: clean ? "person" : null } : c));
+      this.patch({ editingSpeaker: false });
+      this.placeConversation(await this.deps.api.setSpeaker(target, clean));
+      this.emit();
       return true;
     } catch {
+      if (before) this.placeConversation(before);
       this.toast({ tone: "error", title: this.tr("speakerFailed") });
       return false;
     }
@@ -912,7 +945,7 @@ export class PanelController {
     s.messages = [];
     s.olderOffset = null;
     s.waitingFresh = false;
-    this.patch({ renaming: null, loadingMessages: id !== null, messagesFailed: false });
+    this.patch({ renaming: null, editingSpeaker: false, loadingMessages: id !== null, messagesFailed: false });
     if (id === null) return;
     try {
       const page = await this.deps.api.messages(id, 0);

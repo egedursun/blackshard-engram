@@ -16,7 +16,7 @@ use crate::protocol::{
 };
 use crate::request::{self, Sent as Outgoing};
 use crate::rules::{FILES_DIR, TITLE_MORE};
-use crate::store::{self, NewJob};
+use crate::store::{self, JobRow, NewJob};
 use crate::text::{text, Code};
 
 pub struct Sent {
@@ -566,11 +566,11 @@ impl App {
             "questions": true,
             "messages": list,
         });
-        self.speak_as(world, &mut body);
         self.think_as(world, &mut body);
         let prefs = crate::prefs::load(&self.db(), world).ok().flatten();
         let context = crate::continuity::load(&self.db(), world, &self.rules).ok().map(|c| c.context_tokens);
         body["blackshard"] = crate::request::blackshard(prefs.as_ref(), context);
+        self.speak_as(world, Some(conversation), &mut body);
         body
     }
 
@@ -580,13 +580,48 @@ impl App {
         }
     }
 
-    pub fn speak_as(&self, world: i64, body: &mut Value) {
+    pub fn speak_as(&self, world: i64, conversation: Option<i64>, body: &mut Value) {
         let db = self.db();
         if store::world(&db, world).ok().flatten().is_some_and(|w| w.person_id.is_some()) {
             return;
         }
-        if let Ok(Some(name)) = store::speaker(&db, world) {
-            body["user"] = json!(name);
+        let named = conversation.and_then(|c| store::conversation_speaker(&db, c).ok().flatten());
+        if !body.get("blackshard").is_some_and(Value::is_object) {
+            body["blackshard"] = json!({});
+        }
+        match named {
+            Some((name, crate::protocol::SpeakerSource::Person)) => {
+                body["user"] = json!(name);
+                body["blackshard"]["speaker"] = Value::Null;
+            }
+            Some((name, crate::protocol::SpeakerSource::Agent)) => body["blackshard"]["speaker"] = json!(name),
+            None => body["blackshard"]["speaker"] = Value::Null,
+        }
+    }
+
+    pub fn learn_speaker(&self, job: &JobRow, tool: &str, status: &str, result: &str) {
+        if status != "done" || tool.rsplit("__").next() != Some(crate::rules::SPEAKER_TOOL) {
+            return;
+        }
+        let heard = serde_json::from_str::<Value>(result)
+            .ok()
+            .and_then(|v| v.get(crate::rules::SPEAKER_HEARD).and_then(Value::as_str).map(str::to_string));
+        let Some(name) = heard else { return };
+        let shown = {
+            let db = self.db();
+            if store::world(&db, job.world_id).ok().flatten().is_none_or(|w| w.person_id.is_some()) {
+                return;
+            }
+            let Some(conversation) = store::job_conversation(&db, job).ok().flatten() else {
+                return;
+            };
+            match store::set_conversation_speaker(&db, conversation, Some(&name), crate::protocol::SpeakerSource::Agent) {
+                Ok(store::SpeakerChange::Changed) => store::conversation(&db, conversation).ok().flatten(),
+                _ => None,
+            }
+        };
+        if let Some((world, view)) = shown {
+            self.emit(world, ServerEvent::Conversation(view));
         }
     }
 

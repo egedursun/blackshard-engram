@@ -418,9 +418,23 @@ impl App {
         }
     }
 
-    fn writer(&self, world: i64, created_at: i64, lang: Lang) -> Writer {
+    pub fn speaker_in(&self, conversation: Option<i64>) -> Option<String> {
+        let db = self.db();
+        conversation
+            .and_then(|c| store::conversation_speaker(&db, c).ok().flatten())
+            .map(|(name, _)| name)
+    }
+
+    pub fn person_label_in(&self, world: i64, conversation: Option<i64>, lang: Lang) -> (String, String) {
+        match self.speaker_in(conversation) {
+            Some(name) => (name.clone(), name),
+            None => self.person_label(world, lang),
+        }
+    }
+
+    fn writer(&self, world: i64, conversation: i64, created_at: i64, lang: Lang) -> Writer {
         let name = self.persona_name(world);
-        let (person, with) = self.person_label(world, lang);
+        let (person, with) = self.person_label_in(world, Some(conversation), lang);
         let system = fill(lang.pick(memory_words(MemoryWords::System)), &[("name", &name), ("language", lang.native())]);
         Writer {
             system,
@@ -485,7 +499,7 @@ impl App {
         if quiet_tools {
             body["tool_choice"] = json!("none");
         }
-        self.speak_as(world, &mut body);
+        self.speak_as(world, conversation, &mut body);
         self.think_as(world, &mut body);
         self.note("asked", &[("job", Field::Id(&world_job)), ("kind", Field::Word(kind.as_str()))]);
         let (_never, stop) = tokio::sync::watch::channel(false);
@@ -560,7 +574,7 @@ impl App {
                 _ => return false,
             }
         };
-        let w = self.writer(world, created, lang);
+        let w = self.writer(world, conversation, created, lang);
         let text = transcript(&messages, &w.person, &w.name, after, upto, lang);
         if text.is_empty() {
             return false;
@@ -613,7 +627,7 @@ impl App {
         if cut < after || (cut == after && previous.is_none()) {
             return false;
         }
-        let w = self.writer(world, created, lang);
+        let w = self.writer(world, conversation, created, lang);
         let text = transcript(&messages, &w.person, &w.name, after, cut, lang);
         let input = match &previous {
             Some(p) => fill(
