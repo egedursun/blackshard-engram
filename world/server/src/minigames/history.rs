@@ -107,3 +107,78 @@ pub fn tavla_frames(game: &Game, t: &tavla::Tavla) -> Vec<TavlaFrame> {
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::minigames::{Board, GameKind};
+
+    #[test]
+    fn chess_frames_name_the_piece_the_capture_square_the_rook_and_the_check() {
+        let mut g = Game::fresh(GameKind::Chess, Color::White, Player::Owner, 0);
+        if let Board::Chess(c) = &mut g.board {
+            for m in ["e4", "Nf6", "e5", "d5", "exd6", "Nc6", "Nf3", "e6", "Bb5", "Bd7", "O-O", "Bxd6", "Re1", "Bxh2+"] {
+                c.play(m).unwrap();
+            }
+        }
+        let Board::Chess(c) = &g.board else { unreachable!() };
+        let frames = chess_frames(&g, c);
+        assert_eq!(frames.len(), 14);
+        assert_eq!(frames[0].by, Player::Owner);
+        assert_eq!(frames[1].by, Player::Engram);
+        let ep = &frames[4];
+        assert_eq!((ep.san.as_str(), ep.piece.as_str(), ep.to, ep.taken), ("exd6", "p", 43, Some(35)));
+        assert_eq!(ep.captured.as_deref(), Some("p"));
+        assert_eq!(ep.cells[35], "", "the pawn taken en passant leaves its own square");
+        let castle = &frames[10];
+        assert_eq!(castle.rook, Some(vec![7, 5]));
+        assert_eq!(castle.cells[5], "wr");
+        let check = &frames[13];
+        assert_eq!(check.check, Some(6));
+        assert_eq!(check.captured.as_deref(), Some("p"));
+        assert_eq!(frames.last().unwrap().cells, c.position().board.iter().map(|x| crate::minigames::facts::chess_cell(*x)).collect::<Vec<_>>());
+        assert_eq!(chess_start()[4], "wk");
+    }
+
+    #[test]
+    fn dama_frames_carry_each_jumped_square_in_order_and_tavla_frames_the_position_after_each_turn() {
+        let mut g = Game::fresh(GameKind::Dama, Color::Black, Player::Owner, 0);
+        if let Board::Dama(d) = &mut g.board {
+            for m in ["a3-a4", "a6-a5", "b3-b4"] {
+                d.play(m).unwrap();
+            }
+        }
+        let Board::Dama(d) = &g.board else { unreachable!() };
+        let next = d.legal();
+        assert!(next.iter().all(|s| !s.taken.is_empty()), "black must take");
+        let mut d2 = d.clone();
+        d2.apply(&next[0]);
+        let frames = dama_frames(&g, &d2);
+        assert_eq!(frames.len(), 4);
+        assert_eq!(frames[0].by, Player::Engram);
+        assert_eq!(frames[3].by, Player::Owner);
+        assert_eq!(frames[3].taken, next[0].taken);
+        assert_eq!(frames[3].path, next[0].path);
+        assert!(frames[3].taken.iter().all(|t| frames[3].cells[*t as usize].is_empty()));
+        assert_eq!(dama_start().iter().filter(|c| !c.is_empty()).count(), 32);
+
+        let mut t = Game::fresh(GameKind::Tavla, Color::White, Player::Owner, 0);
+        if let Board::Tavla(tv) = &mut t.board {
+            *tv = tavla::Tavla::new([3, 1]);
+            tv.play("8/5 6/5").unwrap();
+            tv.roll([6, 4]);
+            tv.play("24/18 18/14").unwrap();
+        }
+        let Board::Tavla(tv) = &t.board else { unreachable!() };
+        let frames = tavla_frames(&t, tv);
+        assert_eq!(frames.len(), 2);
+        assert_eq!(frames[0].by, Player::Owner);
+        assert_eq!(frames[0].text, "3-1: 8/5 6/5");
+        assert_eq!(frames[0].after.owner[5], 2);
+        assert_eq!(frames[1].by, Player::Engram);
+        assert_eq!(frames[1].after.engram[14], 1);
+        assert_eq!(frames[1].after.engram[24], 1);
+        assert_eq!(frames[1].after.owner, tv.board.side(Color::White).to_vec());
+        assert_eq!(tavla_start(&t).owner[13], 5);
+    }
+}

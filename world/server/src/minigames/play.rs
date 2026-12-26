@@ -436,7 +436,7 @@ impl App {
         let (person, lang) = self.game_named(world);
         let score = self.game_score(world, game.kind);
         let text = facts::turn_text(&game, &score, &Named { person: &person, lang });
-        if resumed && game.status == GameStatus::Playing {
+        if resumed && game.status == GameStatus::Playing && game.draw.is_none() {
             let back = lang.pick(game_words(GameWords::Resumed));
             return Some(format!("{back}\n{text}"));
         }
