@@ -20,6 +20,8 @@ use crate::logs::{self, FileLog};
 use crate::menu::{self, StatusItem, ABOUT, LOGS, UPDATES};
 pub use crate::menu::{OPEN, QUIT};
 use crate::notices::Watch;
+use crate::pack::{self, Pack};
+use crate::rules::MUSIC_DIR;
 use crate::screen;
 use crate::server::{Failure, Place, Running, Server};
 use crate::status::{self, Status};
@@ -447,13 +449,21 @@ pub fn launch<R: Runtime>(app: &AppHandle<R>, place: &Place, vault: &dyn Vault) 
     let assets = screen::Bundle::new(app.asset_resolver());
     let log = Arc::new(FileLog::new(&place.data));
     let sink: Arc<dyn Sink> = log.clone();
-    let music = music_dir(app);
-    let server = Server::start(
-        place,
-        vault,
-        sink,
-        |addr| if dev { axum::Router::new() } else { screen::router(assets, addr, music) },
-    )?;
+    let music = Arc::new(Pack::shipped(place.data.join(MUSIC_DIR)));
+    let media = screen::Media {
+        music: Some(Arc::clone(&music)),
+        sfx: sfx_dir(app),
+    };
+    let server = Server::start(place, vault, Arc::clone(&sink), |addr| {
+        if dev {
+            axum::Router::new()
+        } else {
+            screen::router(assets, addr, media)
+        }
+    })?;
+    if !dev {
+        fetch_music(music, sink);
+    }
     let served = server.url().parse::<Url>().map_err(|e| Failure::Listen(e.to_string()))?;
     let url = if dev {
         WebviewUrl::App("index.html".into())
@@ -813,8 +823,24 @@ pub fn request_quit<R: Runtime>(app: &AppHandle<R>) {
         });
 }
 
-pub fn music_dir<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
-    app.path().resource_dir().ok().map(|d| d.join("music")).filter(|d| d.is_dir())
+fn fetch_music(pack: Arc<Pack>, log: Arc<dyn Sink>) {
+    tauri::async_runtime::spawn(async move {
+        let seeding = Arc::clone(&pack);
+        let seeded = tauri::async_runtime::spawn_blocking(move || seeding.seed(&pack::local_source()))
+            .await
+            .unwrap_or(0);
+        if seeded > 0 {
+            log.line(logs::line_with("music_seeded", &[("tracks", seeded.into())]));
+        }
+        let (Some(base), Some(http)) = (crate::updater::endpoint().as_ref().and_then(pack::base_from), pack::client()) else {
+            return;
+        };
+        pack::keep_fetching(pack, http, base, log).await;
+    });
+}
+
+pub fn sfx_dir<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
+    app.path().resource_dir().ok().map(|d| d.join("sfx")).filter(|d| d.is_dir())
 }
 
 pub fn licences_dir<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { G, block, put, shared, type V3 } from "./kit";
+import * as Facet from "./facet";
 
 export const FACET = { side: 4, turn: Math.PI / 4, corner: Math.SQRT2, step: [0.65, 0.85] as [number, number] };
 
@@ -8,11 +9,11 @@ const UP = new THREE.Vector3(0, 1, 0);
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 
 export function prism(top: number, bottom: number, h: number, open = false): THREE.BufferGeometry {
-  return shared(`sqcyl:${r3(top)}:${r3(bottom)}:${r3(h)}:${open}`, () => new THREE.CylinderGeometry(top * FACET.corner, bottom * FACET.corner, h, FACET.side, 1, open).rotateY(FACET.turn));
+  return shared(`sqcyl:${r3(top)}:${r3(bottom)}:${r3(h)}:${open}`, () => Facet.cylinder(top * FACET.corner, bottom * FACET.corner, h, FACET.side, 1, open).rotateY(FACET.turn));
 }
 
 export function pyramid(r: number, h: number): THREE.BufferGeometry {
-  return shared(`sqcone:${r3(r)}:${r3(h)}`, () => new THREE.ConeGeometry(r * FACET.corner, h, FACET.side).rotateY(FACET.turn));
+  return shared(`sqcone:${r3(r)}:${r3(h)}`, () => Facet.cone(r * FACET.corner, h, FACET.side).rotateY(FACET.turn));
 }
 
 export function squarePot(parent: THREE.Object3D, top: number, bottom: number, h: number, material: THREE.Material, at: V3, name: string, open = false): THREE.Mesh {
@@ -20,7 +21,7 @@ export function squarePot(parent: THREE.Object3D, top: number, bottom: number, h
 }
 
 export function squareLathe(parent: THREE.Object3D, key: string, pts: [number, number][], material: THREE.Material, at: V3, name: string): THREE.Mesh {
-  const geo = shared(`sqla:${key}`, () => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x * FACET.corner, y)), FACET.side).rotateY(FACET.turn));
+  const geo = shared(`sqla:${key}`, () => Facet.lathe(pts.map(([x, y]) => new THREE.Vector2(x * FACET.corner, y)), FACET.side).rotateY(FACET.turn));
   return put(parent, geo, material, at, { name });
 }
 

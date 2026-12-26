@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { C, FLUSH, G, M, mat, put } from "../../items/kit";
 import type { PropBuild } from "./core";
 import { BRAND } from "../../scene/theme";
+import { addProps } from "./index";
 
 export const MEETING_PROPS = {
   green: BRAND.success,
@@ -67,7 +68,7 @@ export const PROPS: Record<string, PropBuild> = {
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2;
       const long = i % 3 === 0;
-      put(o, G.box(0.006, long ? 0.022 : 0.012, 0.004), mat(BRAND.lavender, { rough: 0.3, glow: long ? 1.8 : 1.1 }), [Math.sin(a) * R * 0.86, Math.cos(a) * R * 0.86, 0.004], { rot: [0, 0, -a] });
+      put(o, G.box(0.006, long ? 0.022 : 0.012, 0.004), mat(BRAND.lavender, { rough: 0.3, glow: long ? 1.8 : 1.1 }), [Math.sin(a) * R * 0.86, Math.cos(a) * R * 0.86, 0.0035], { rot: [0, 0, -a] });
     }
     put(o, G.cyl(0.009, 0.009, 0.006, 16), M.white(), [0, 0, 0.004], { rot: [Math.PI / 2, 0, 0] });
     return o;
@@ -131,3 +132,5 @@ export const PROPS: Record<string, PropBuild> = {
     return o;
   },
 };
+
+addProps(PROPS);

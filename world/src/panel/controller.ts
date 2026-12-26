@@ -1,5 +1,5 @@
 import type { GameApi } from "./games/api";
-import type { Alerts, AttachmentView, ConnectionChoice, EngramView, MessageView, ScreenMessage, ServerEnvelope, SetupView, Sort, Text } from "../protocol";
+import type { Alerts, AttachmentView, ConnectionChoice, ConversationView, EngramView, MessageView, ScreenMessage, ServerEnvelope, SetupView, Sort, SpeakerSource, Text } from "../protocol";
 import { humanTool } from "../presence/human";
 import type { ToastItem, ToastTone } from "../ui/toast";
 import { character } from "../settings/character";
@@ -13,7 +13,7 @@ import { apply, fileProblem, fresh, limitsKnown, noteUnread, resetUnread, upsert
 import { problemText } from "./problem";
 import { detect, t, type Key, type Lang } from "./strings";
 import { quoteOf } from "../ui/chat/selection-ask";
-import { OUTBOX } from "./rules";
+import { LOCKED_CODE, LOCKED_RETRY_MS, OUTBOX } from "./rules";
 
 const RECOUNT_MS = 300;
 
@@ -80,7 +80,6 @@ export type Ui = {
   messagesFailed: boolean;
   toasts: ToastItem[];
   sending: boolean;
-  speaker: string | null;
   keyPerson: boolean | null;
   editingSpeaker: boolean;
   dictationOff: string | null;
@@ -171,6 +170,7 @@ export class PanelController {
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
   private offlineTimer: ReturnType<typeof setTimeout> | null = null;
   private offlineTries = 0;
+  private lockedTimer: ReturnType<typeof setTimeout> | null = null;
   private idsCache: { from: MessageView[]; ids: number[]; byId: Map<number, MessageView> } = { from: [], ids: [], byId: new Map() };
   private queuedIdsCache: number[] = [];
   private rowsCache: { from: number[]; rows: Row[] } = { from: [], rows: [] };
@@ -216,7 +216,6 @@ export class PanelController {
       messagesFailed: false,
       toasts: [],
       sending: false,
-      speaker: null,
       keyPerson: null,
       editingSpeaker: false,
       dictationOff: null,
@@ -421,8 +420,46 @@ export class PanelController {
     if (this.sendingTimer) clearTimeout(this.sendingTimer);
     if (this.recountTimer) clearTimeout(this.recountTimer);
     this.clearOffline();
+    this.clearLocked();
     this.wire?.close();
     if (this.searchTimer) clearTimeout(this.searchTimer);
+  }
+
+  private clearLocked(): void {
+    if (this.lockedTimer) clearTimeout(this.lockedTimer);
+    this.lockedTimer = null;
+  }
+
+  private waitForSignIn(connection_id: number, api_key: string): void {
+    this.clearLocked();
+    this.lockedTimer = setTimeout(() => void this.signInOnceOpen(connection_id, api_key), LOCKED_RETRY_MS);
+  }
+
+  private async signInOnceOpen(connection_id: number, api_key: string): Promise<void> {
+    this.lockedTimer = null;
+    if (this.state.phase !== "login" || this.state.loginError?.code !== LOCKED_CODE || this.ui.busyLogin) return;
+    try {
+      await this.deps.api.login({ connection_id, api_key });
+    } catch (e) {
+      if (this.state.phase !== "login" || this.state.loginError?.code !== LOCKED_CODE) return;
+      if (e instanceof ApiError && e.text && e.text.code !== LOCKED_CODE) {
+        this.state.loginError = e.text;
+        this.emit();
+        return;
+      }
+      this.waitForSignIn(connection_id, api_key);
+      return;
+    }
+    this.signedIn(connection_id, api_key);
+  }
+
+  private signedIn(connection_id: number, api_key: string): void {
+    rememberConnection(this.doc.defaultView, connection_id);
+    this.ui = { ...this.ui, switching: false };
+    void this.deps.keys?.store(connection_id, api_key).catch(() => this.deps.onKeyNotKept?.());
+    this.patch({ busyLogin: false });
+    if (this.ui.local) void this.loadSetup();
+    this.open();
   }
 
   async loadSetup(): Promise<void> {
@@ -448,6 +485,7 @@ export class PanelController {
       this.open();
       return true;
     } catch (e) {
+      if (e instanceof ApiError && e.text?.code === LOCKED_CODE) this.waitForSignIn(connection_id, api_key);
       return e instanceof ApiError ? e.text : null;
     }
   }
@@ -468,7 +506,7 @@ export class PanelController {
     this.clearOutbox();
     this.reopening.clear();
     this.clearDrafts();
-    this.ui = { ...this.ui, activityOpen: false, pending: [], draft: "", renaming: null, removing: null, listReady: false, listError: null, searching: false, loadingMessages: false, messagesFailed: false, toasts: [], sending: false, speaker: null, keyPerson: null, editingSpeaker: false };
+    this.ui = { ...this.ui, activityOpen: false, pending: [], draft: "", renaming: null, removing: null, listReady: false, listError: null, searching: false, loadingMessages: false, messagesFailed: false, toasts: [], sending: false, keyPerson: null, editingSpeaker: false };
     forgetPreviews();
   }
 
@@ -568,16 +606,12 @@ export class PanelController {
 
   async login(connection_id: number, api_key: string): Promise<void> {
     if (this.ui.busyLogin) return;
+    this.clearLocked();
     this.state.loginError = null;
     this.patch({ busyLogin: true });
     try {
       await this.deps.api.login({ connection_id, api_key: api_key.trim() });
-      rememberConnection(this.doc.defaultView, connection_id);
-      this.ui = { ...this.ui, switching: false };
-      void this.deps.keys?.store(connection_id, api_key.trim()).catch(() => this.deps.onKeyNotKept?.());
-      this.patch({ busyLogin: false });
-      if (this.ui.local) void this.loadSetup();
-      this.open();
+      this.signedIn(connection_id, api_key.trim());
     } catch (e) {
       this.state.loginError = e instanceof ApiError ? e.text : null;
       if (!this.state.loginError) {
@@ -585,11 +619,13 @@ export class PanelController {
         this.offline();
         return;
       }
+      if (this.state.loginError.code === LOCKED_CODE) this.waitForSignIn(connection_id, api_key.trim());
       this.patch({ busyLogin: false });
     }
   }
 
   private open(): void {
+    this.clearLocked();
     this.wire?.close();
     this.state.phase = "open";
     this.state.loginError = null;
@@ -614,7 +650,7 @@ export class PanelController {
         if (s?.looks) character.serve(s.looks);
         const connection = lastConnection(this.doc.defaultView);
         if (s?.shown_body && connection !== null) rememberBody(this.doc.defaultView, connection, s.shown_body);
-        this.patch({ speaker: s?.speaker ?? null, keyPerson: s?.key_person === true });
+        this.patch({ keyPerson: s?.key_person === true });
       },
       () => this.patch({ keyPerson: false }),
     );
@@ -624,12 +660,47 @@ export class PanelController {
     this.patch({ editingSpeaker: on });
   };
 
+  speakerOf(id: number | null): { name: string; source: SpeakerSource } | null {
+    const view = id === null ? undefined : this.state.conversations.find((c) => c.conversation_id === id);
+    return view?.speaker ? { name: view.speaker, source: view.speaker_source ?? "agent" } : null;
+  }
+
+  private adopt(view: ConversationView): void {
+    const s = this.state;
+    if (!s.conversations.some((c) => c.conversation_id === view.conversation_id)) {
+      s.conversations = [view, ...s.conversations];
+      s.total += 1;
+    }
+    s.selected = view.conversation_id;
+    s.messages = [];
+    s.olderOffset = null;
+    s.waitingFresh = false;
+    this.chosen = true;
+    this.say({ type: "conversation_open", conversation_id: view.conversation_id });
+  }
+
+  private placeConversation(view: ConversationView): void {
+    this.state.conversations = this.state.conversations.map((c) => (c.conversation_id === view.conversation_id ? view : c));
+  }
+
   setSpeaker = async (name: string | null): Promise<boolean> => {
+    const clean = name?.trim().replace(/\s+/g, " ") || null;
+    let id = this.state.selected;
+    const before = this.state.conversations.find((c) => c.conversation_id === id);
     try {
-      const next = await this.deps.api.changeSettings({ speaker: name ?? "" });
-      this.patch({ speaker: next?.speaker ?? null, editingSpeaker: false });
+      if (id === null) {
+        const made = await this.deps.api.createConversation();
+        this.adopt(made);
+        id = made.conversation_id;
+      }
+      const target = id;
+      this.state.conversations = this.state.conversations.map((c) => (c.conversation_id === target ? { ...c, speaker: clean, speaker_source: clean ? "person" : null } : c));
+      this.patch({ editingSpeaker: false });
+      this.placeConversation(await this.deps.api.setSpeaker(target, clean));
+      this.emit();
       return true;
     } catch {
+      if (before) this.placeConversation(before);
       this.toast({ tone: "error", title: this.tr("speakerFailed") });
       return false;
     }
@@ -656,6 +727,7 @@ export class PanelController {
   private redress(): void {
     void this.deps.api.settings().then(
       (s) => {
+        if (s?.body !== undefined) character.apply({ body: s.body }, { gender: s.gender ?? null });
         if (s?.looks) character.serve(s.looks);
       },
       () => {},
@@ -874,7 +946,7 @@ export class PanelController {
     s.messages = [];
     s.olderOffset = null;
     s.waitingFresh = false;
-    this.patch({ renaming: null, loadingMessages: id !== null, messagesFailed: false });
+    this.patch({ renaming: null, editingSpeaker: false, loadingMessages: id !== null, messagesFailed: false });
     if (id === null) return;
     try {
       const page = await this.deps.api.messages(id, 0);

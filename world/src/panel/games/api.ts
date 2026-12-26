@@ -34,7 +34,7 @@ async function call(path: string, body?: unknown): Promise<GamePane> {
   return (await r.json()) as GamePane;
 }
 
-export type GameVerb = "roll" | "undo" | "ask" | "pause" | "resume" | "resign";
+export type GameVerb = "roll" | "undo" | "confirm" | "ask" | "pause" | "resume" | "resign" | "draw" | "draw-accept" | "draw-decline";
 
 export type GameApi = {
   pane(): Promise<GamePane>;
@@ -42,6 +42,7 @@ export type GameApi = {
   move(asked: GameMove): Promise<GamePane>;
   act(verb: GameVerb): Promise<GamePane>;
   answer(id: number, accept: boolean, conversation: number | null): Promise<GamePane>;
+  discard(id: number): Promise<GamePane>;
 };
 
 export const gameApi: GameApi = {
@@ -49,5 +50,6 @@ export const gameApi: GameApi = {
   start: (asked) => call("/api/game", asked),
   move: (asked) => call("/api/game/move", asked),
   act: (verb) => call(`/api/game/${verb}`, {}),
+  discard: (id) => call("/api/game/discard", { game_id: id }),
   answer: (id, accept, conversation) => call(`/api/game/offers/${id}/${accept ? "accept" : "decline"}`, { conversation_id: conversation }),
 };

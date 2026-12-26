@@ -47,6 +47,7 @@ fn play(st: &mut Stage, name: &str, game: Option<games::Asked>, minutes: Option<
         embodied: true,
         asked: &asked,
         stop: false,
+        now: false,
         holder: Some("j1"),
         hold,
     };
@@ -183,6 +184,7 @@ fn queue(st: &mut Stage, names: &[&str], now: i64, out: &mut Out) {
         embodied: true,
         asked: &asked,
         stop: false,
+        now: false,
         holder: Some("j1"),
         hold: true,
     };
@@ -271,6 +273,7 @@ fn a_stop_during_the_robots_walk_out_sends_it_back_from_the_dock() {
         embodied: true,
         asked: &[],
         stop: true,
+        now: false,
         holder: Some("j1"),
         hold: true,
     };

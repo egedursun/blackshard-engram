@@ -4,7 +4,7 @@ export type Beat = { id: string; at: number };
 
 export type Animation = {
   id: string;
-  group: "general" | "tool" | "activity" | "idle_time";
+  group: "general" | "tool" | "activity" | "idle_time" | "chore";
   item: string | null;
   turn?: number;
   enter?: number;

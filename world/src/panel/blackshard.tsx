@@ -24,6 +24,11 @@ export function blackshardOf(connection: ConnectionView | null | undefined): Bla
   return connection?.blackshard ?? "ready";
 }
 
+export function stepsOf(connection: ConnectionView | null | undefined): "setup" | "reconnect" | null {
+  const hooks = connection?.hooks;
+  return blackshardOf(connection) === "setup" && (hooks === "setup" || hooks === "reconnect") ? hooks : null;
+}
+
 export function canBringForward(win: Window | null | undefined): boolean {
   return desktopBridge(win) !== null && platformOf(win?.navigator) === "mac";
 }
@@ -39,6 +44,7 @@ export function BlackShardNotice() {
   const state = blackshardOf(connection);
   if (!connection || socket !== "open" || state === "ready") return null;
   const copy = COPY[state];
+  const steps = stepsOf(connection);
   const win = c.doc.defaultView;
   const front = copy.action === "front" && canBringForward(win);
   const bring = () => {
@@ -50,10 +56,11 @@ export function BlackShardNotice() {
     );
   };
   const body = copy.body ? tr(copy.body) : connection.warning ? say(lang, connection.warning) : null;
+  const title = steps ? tr(steps === "setup" ? "stepsOffTitle" : "stepsMissingTitle") : tr(copy.title);
   return (
-    <Alert tone={copy.tone === "bad" ? "destructive" : "warning"} title={tr(copy.title)} data-warning={`blackshard_${state}`} data-blackshard={state} className="px-3.5 py-2.5 [&_[data-slot=alert-icon]]:size-4">
+    <Alert tone={copy.tone === "bad" ? "destructive" : "warning"} title={title} data-warning={steps ? `steps_${steps}` : `blackshard_${state}`} data-blackshard={state} className="px-3.5 py-2.5 [&_[data-slot=alert-icon]]:size-4">
       {body && <p data-blackshard-body>{body}</p>}
-      {copy.action === "setup" && !local && <p data-blackshard-body>{tr("bsSetupRemote")}</p>}
+      {copy.action === "setup" && !local && !steps && <p data-blackshard-body>{tr("bsSetupRemote")}</p>}
       {front && (
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <Button variant="secondary" size="sm" data-action="blackshard-front" onClick={bring}>

@@ -403,6 +403,14 @@ pub fn set_key_speaker(conn: &Connection, id: &str, speaker: Option<&str>) -> Ap
     Ok(keys.iter().map(view).collect())
 }
 
+pub fn forget_key_speaker(conn: &Connection, id: &str) -> AppResult<bool> {
+    if key_speaker(conn, id)?.is_none() {
+        return Ok(false);
+    }
+    set_key_speaker(conn, id, None)?;
+    Ok(true)
+}
+
 pub fn authorize(conn: &Connection, secret: &str, now: i64) -> AppResult<Access> {
     if !secret.starts_with(KEY_PREFIX) {
         return Ok(Access::Denied);

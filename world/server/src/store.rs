@@ -2,7 +2,7 @@ use rusqlite::{params, Connection, OptionalExtension, Row};
 
 use crate::body::Settings;
 use crate::db::{now_ms, pack, read_text, stored_text, unpack};
-use crate::protocol::{Body, ConversationView, JobKind, MessageStatus, MessageView, PreviewView, Role, UsageView, WalkMode};
+use crate::protocol::{Body, ConversationView, JobKind, MessageStatus, MessageView, PreviewView, Role, SpeakerSource, UsageView, WalkMode};
 use crate::rules::Rules;
 
 pub type Sql<T> = Result<T, rusqlite::Error>;
@@ -146,15 +146,42 @@ pub fn world(conn: &Connection, id: i64) -> Sql<Option<WorldRow>> {
     .optional()
 }
 
-pub fn speaker(conn: &Connection, world_id: i64) -> Sql<Option<String>> {
-    conn.query_row("SELECT speaker FROM worlds WHERE id = ?1", [world_id], |r| r.get::<_, Option<String>>(0))
-        .optional()
-        .map(Option::flatten)
+pub fn conversation_speaker(conn: &Connection, conversation_id: i64) -> Sql<Option<(String, SpeakerSource)>> {
+    let row: Option<(Option<String>, Option<String>)> = conn
+        .query_row("SELECT speaker, speaker_source FROM conversations WHERE id = ?1", [conversation_id], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
+        .optional()?;
+    Ok(row.and_then(|(name, source)| named(name, source)))
 }
 
-pub fn set_speaker(conn: &Connection, world_id: i64, name: Option<&str>) -> Sql<()> {
-    conn.execute("UPDATE worlds SET speaker = ?2 WHERE id = ?1", params![world_id, name])
-        .map(|_| ())
+#[derive(Debug, PartialEq, Eq)]
+pub enum SpeakerChange {
+    Unchanged,
+    Changed,
+    Kept,
+}
+
+pub fn set_conversation_speaker(conn: &Connection, conversation_id: i64, raw: Option<&str>, by: SpeakerSource) -> Sql<SpeakerChange> {
+    let current: Option<(Option<String>, Option<String>)> = conn
+        .query_row("SELECT speaker, speaker_source FROM conversations WHERE id = ?1", [conversation_id], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
+        .optional()?;
+    let Some((name, source)) = current else { return Ok(SpeakerChange::Unchanged) };
+    if by == SpeakerSource::Agent && source.as_deref() == Some(SpeakerSource::Person.as_str()) {
+        return Ok(SpeakerChange::Kept);
+    }
+    let wanted = raw.and_then(speaker_of);
+    let wanted_source = wanted.as_ref().map(|_| by.as_str());
+    if name == wanted && source.as_deref() == wanted_source {
+        return Ok(SpeakerChange::Unchanged);
+    }
+    conn.execute(
+        "UPDATE conversations SET speaker = ?2, speaker_source = ?3 WHERE id = ?1",
+        params![conversation_id, wanted, wanted_source],
+    )?;
+    Ok(SpeakerChange::Changed)
 }
 
 pub fn speaker_of(raw: &str) -> Option<String> {
@@ -603,9 +630,15 @@ pub fn add_conversation(conn: &Connection, world_id: i64, title: &str) -> Sql<i6
     Ok(conn.last_insert_rowid())
 }
 
-pub const CONVERSATION_COLUMNS: &str = "world_id, id, title, self_started, created_at, updated_at";
+pub const CONVERSATION_COLUMNS: &str = "world_id, id, title, self_started, created_at, updated_at, speaker, speaker_source";
+
+fn named(name: Option<String>, source: Option<String>) -> Option<(String, SpeakerSource)> {
+    let name = name.filter(|n| !n.trim().is_empty())?;
+    Some((name, source.as_deref().and_then(SpeakerSource::parse).unwrap_or(SpeakerSource::Agent)))
+}
 
 pub fn conversation_of(r: &Row) -> Sql<(i64, ConversationView)> {
+    let speaker = named(r.get(6)?, r.get(7)?);
     Ok((
         r.get(0)?,
         ConversationView {
@@ -617,6 +650,8 @@ pub fn conversation_of(r: &Row) -> Sql<(i64, ConversationView)> {
             preview: None,
             unread: false,
             engram: false,
+            speaker_source: speaker.as_ref().map(|s| s.1),
+            speaker: speaker.map(|s| s.0),
         },
     ))
 }

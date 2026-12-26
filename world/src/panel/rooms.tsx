@@ -1,0 +1,725 @@
+import { useEffect, useRef, useState, type ComponentType, type KeyboardEvent, type ReactNode } from "react";
+import {
+  Activity,
+  Archive,
+  Armchair,
+  ArrowDown,
+  Atom,
+  AudioWaveform,
+  BedDouble,
+  Bot,
+  Box,
+  Boxes,
+  ChefHat,
+  Cigarette,
+  Clapperboard,
+  Coffee,
+  CookingPot,
+  Cpu,
+  Crown,
+  Database,
+  Disc3,
+  Dna,
+  Droplets,
+  Dumbbell,
+  Fish,
+  Flame,
+  Footprints,
+  Gamepad2,
+  Gem,
+  Goal,
+  Guitar,
+  HeartPulse,
+  Hexagon,
+  IceCreamCone,
+  Image,
+  Images,
+  Inbox,
+  Joystick,
+  Kanban,
+  Keyboard,
+  Layers,
+  Leaf,
+  Library,
+  Magnet,
+  Martini,
+  MousePointer2,
+  Music,
+  Music2,
+  Music4,
+  Orbit,
+  Package,
+  Palette,
+  PenTool,
+  PersonStanding,
+  Piano,
+  Presentation,
+  Refrigerator,
+  Scan,
+  ScanFace,
+  ScrollText,
+  ShowerHead,
+  Shirt,
+  Snowflake,
+  Sofa,
+  Sparkles,
+  Sprout,
+  Star,
+  Table2,
+  Target,
+  Telescope,
+  Terminal,
+  ToggleRight,
+  TreePine,
+  Trophy,
+  Tv,
+  Users,
+  UsersRound,
+  Utensils,
+  UtensilsCrossed,
+  Volleyball,
+  WashingMachine,
+  Waves,
+  Waypoints,
+  Wind,
+  Wine,
+  Wrench,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
+
+import { ACTIVITIES, ITEMS, NEEDS, TOOLS, type Name } from "../names";
+import { ToiletIcon } from "../ui/icons";
+import { IconTile, type IconTone } from "../ui/icon-tile";
+import { NEED_ICON } from "../ui/status-card";
+import { cn } from "../ui/utils";
+import { fill, type PlanCopy } from "./info-copy";
+import { ROOMS as ROOM_NAMES } from "./story";
+import type { Lang } from "./strings";
+import { CORRIDOR, HOUSE_STATS, ROOM_FACTS, bounds, byPurpose, corridorSpot, itemBoxes, outlineOf, windowsOf, type Purpose, type RoomFacts, type Segment } from "./rooms-data";
+
+type Glyph = ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" }>;
+
+export const ROOM_ICON: Record<string, LucideIcon> = {
+  salon: Sofa,
+  yatak: BedDouble,
+  banyo: ShowerHead,
+  spor: Dumbbell,
+  kutuphane: Library,
+  komuta: Terminal,
+  atolye: PenTool,
+  robot: Bot,
+  inceleme: Inbox,
+  gorusme: Users,
+  lab: Dna,
+  muzik: Music,
+  teras: Telescope,
+  bar: Martini,
+  oyun: Gamepad2,
+  sinema: Clapperboard,
+  hobi: Palette,
+  koridor: Waypoints,
+};
+
+export const ITEM_ICON: Record<string, Glyph> = {
+  coffee_machine: Coffee,
+  synthesizer_food: UtensilsCrossed,
+  fridge: Refrigerator,
+  pantry: Package,
+  kitchen_island: ChefHat,
+  dining_table: Utensils,
+  sofa: Sofa,
+  coffee_table: Table2,
+  tv: Tv,
+  swivel_chair: Armchair,
+  music_player: Disc3,
+  glass_wall: Star,
+  plant_wall: Leaf,
+  bookshelf: Library,
+  armchair: Armchair,
+  bed: BedDouble,
+  cryo_pod: Snowflake,
+  wardrobe: Shirt,
+  mirror: ScanFace,
+  vanity: Sparkles,
+  aquarium: Fish,
+  hanging_chair: Armchair,
+  telescope: Telescope,
+  wine_corner: Wine,
+  washbasin: Droplets,
+  shower: ShowerHead,
+  toilet: ToiletIcon,
+  washing_machine: WashingMachine,
+  pull_up_bar: PersonStanding,
+  weight_bench: Dumbbell,
+  jump_rope: Activity,
+  punch_bag: Target,
+  treadmill: Footprints,
+  orb_cabinet: Database,
+  light_table: Images,
+  hologram: UsersRound,
+  orb_bench: Gem,
+  hacker_station: Terminal,
+  plasma_core: Atom,
+  kanban: Kanban,
+  switch_panel: ToggleRight,
+  typewriter: Keyboard,
+  drawing_table: PenTool,
+  synthesizer: AudioWaveform,
+  whiteboard: Presentation,
+  robot_station: Bot,
+  robot_bay: Cpu,
+  mail_tube: Inbox,
+  magnet_board: Magnet,
+  microfilm: ScrollText,
+  editing_desk: Clapperboard,
+  obsidian_table: Users,
+  scan_cabin: Scan,
+  dna_helix: Dna,
+  chess_table: Crown,
+  planet_model: Orbit,
+  gallery: Image,
+  garden_bench: TreePine,
+  water_wall: Waves,
+  showcase: Box,
+  sculpture: Hexagon,
+  window_seat: Star,
+  bench: Armchair,
+  console: Archive,
+  planter: Sprout,
+  ashtray_stand: Cigarette,
+  cigar_chair: Armchair,
+  samovar: CookingPot,
+  sand_stove: Flame,
+  ice_cream_counter: IceCreamCone,
+  pool_table: Trophy,
+  ping_pong_table: Volleyball,
+  foosball_table: Goal,
+  arcade_cabinet: Joystick,
+  pinball_machine: Zap,
+  dartboard: Target,
+  game_console: Gamepad2,
+  bar_counter: Martini,
+  piano: Piano,
+  harp: Music4,
+  guitar: Guitar,
+  violin: Music2,
+  flute: Wind,
+};
+
+const TOOLS_SHOWN = 4;
+
+type Tone = { tile: IconTone; fill: string; fillOn: string; line: string; lineOn: string; item: string; text: string; swatch: string; ring: string; wash: string };
+
+const TONE: Record<Purpose, Tone> = {
+  life: {
+    tile: "cyan",
+    fill: "fill-brand-cyan/[0.07]",
+    fillOn: "fill-brand-cyan/[0.2]",
+    line: "stroke-brand-cyan/45",
+    lineOn: "stroke-brand-cyan",
+    item: "fill-brand-cyan/50",
+    text: "text-brand-cyan",
+    swatch: "bg-brand-cyan",
+    ring: "ring-brand-cyan/55",
+    wash: "bg-gradient-to-b from-brand-cyan/[0.07] to-transparent",
+  },
+  work: {
+    tile: "violet",
+    fill: "fill-brand-violet/[0.09]",
+    fillOn: "fill-brand-violet/[0.24]",
+    line: "stroke-brand-violet/55",
+    lineOn: "stroke-brand-lavender",
+    item: "fill-brand-lavender/50",
+    text: "text-brand-lavender",
+    swatch: "bg-brand-violet",
+    ring: "ring-brand-violet/60",
+    wash: "bg-gradient-to-b from-brand-violet/[0.08] to-transparent",
+  },
+  leisure: {
+    tile: "pink",
+    fill: "fill-brand-pink/[0.07]",
+    fillOn: "fill-brand-pink/[0.2]",
+    line: "stroke-brand-pink/45",
+    lineOn: "stroke-brand-pink",
+    item: "fill-brand-pink/50",
+    text: "text-brand-pink",
+    swatch: "bg-brand-pink",
+    ring: "ring-brand-pink/55",
+    wash: "bg-gradient-to-b from-brand-pink/[0.07] to-transparent",
+  },
+  soon: {
+    tile: "muted",
+    fill: "fill-foreground/[0.02]",
+    fillOn: "fill-foreground/[0.07]",
+    line: "stroke-foreground/30",
+    lineOn: "stroke-foreground/70",
+    item: "fill-foreground/40",
+    text: "text-muted-foreground",
+    swatch: "bg-muted-foreground",
+    ring: "ring-foreground/30",
+    wash: "",
+  },
+};
+
+function name(table: Record<string, Name>, id: string, lang: Lang): string {
+  return table[id]?.[lang] ?? "";
+}
+
+function number(lang: Lang, v: number, digits = 1): string {
+  return new Intl.NumberFormat(lang === "tr" ? "tr-TR" : "en-GB", { maximumFractionDigits: digits }).format(v);
+}
+
+export function stationDims(lang: Lang): string {
+  const [x0, y0, x1, y1] = bounds();
+  return `${number(lang, Math.round(x1 - x0), 0)} × ${number(lang, Math.round(y1 - y0), 0)}`;
+}
+
+export function sizeOf(r: RoomFacts, lang: Lang): { dims: string; area: string } | null {
+  if (!r.rect) return null;
+  return { dims: `${number(lang, r.rect.w)} × ${number(lang, r.rect.h)}`, area: number(lang, r.rect.w * r.rect.h, 0) };
+}
+
+function roomArea(): number {
+  return ROOM_FACTS.reduce((a, r) => a + (r.rect ? r.rect.w * r.rect.h : 0), 0);
+}
+
+const pts = (x: number, y: number, w: number, h: number) => `${x},${y} ${x + w},${y} ${x + w},${y + h} ${x},${y + h}`;
+const segPath = (list: Segment[]) => list.map((s) => `M${s.x1} ${s.y1}L${s.x2} ${s.y2}`).join("");
+
+function labelLines(text: string, width: number): { lines: string[]; size: number } {
+  const fits = (t: string, s: number) => t.length * 0.6 * s <= width - 1.2;
+  const base = 1.05;
+  if (fits(text, base)) return { lines: [text], size: base };
+  const words = text.split(" ");
+  if (words.length > 1) {
+    const cut = Math.ceil(words.length / 2);
+    const lines = [words.slice(0, cut).join(" "), words.slice(cut).join(" ")];
+    const longest = Math.max(...lines.map((l) => l.length));
+    const size = Math.max(0.78, Math.min(base, (width - 1.2) / (longest * 0.6)));
+    return { lines, size };
+  }
+  return { lines: [text], size: Math.max(0.72, (width - 1.2) / (text.length * 0.6)) };
+}
+
+function Label({ x, y, width, icon: Icon, text, on, tone }: { x: number; y: number; width: number; icon: LucideIcon; text: string; on: boolean; tone: Tone }) {
+  const { lines, size } = labelLines(text, width);
+  const icon = 1.9;
+  const top = y - (icon + 0.45 + lines.length * size * 1.15) / 2;
+  return (
+    <g className="pointer-events-none">
+      <Icon x={x - icon / 2} y={top} width={icon} height={icon} strokeWidth={1.75} className={cn("transition-colors duration-200", on ? tone.text : "text-foreground/55")} aria-hidden="true" />
+      <text x={x} y={top + icon + 0.45 + size * 0.85} textAnchor="middle" fontSize={size} fontWeight={600} paintOrder="stroke" strokeWidth={0.24} strokeLinejoin="bevel" className={cn("stroke-card transition-colors duration-200", on ? "fill-foreground" : "fill-foreground/75")}>
+        {lines.map((l, i) => (
+          <tspan key={l} x={x} dy={i === 0 ? 0 : size * 1.15}>
+            {l}
+          </tspan>
+        ))}
+      </text>
+    </g>
+  );
+}
+
+type PlanProps = { lang: Lang; p: PlanCopy; active: string | null; onActive: (key: string | null) => void; onOpen: (key: string) => void };
+
+function interactive(key: string, label: string, { onActive, onOpen }: Pick<PlanProps, "onActive" | "onOpen">) {
+  return {
+    role: "button",
+    tabIndex: 0,
+    "aria-label": label,
+    "data-plan-room": key,
+    onMouseEnter: () => onActive(key),
+    onMouseLeave: () => onActive(null),
+    onFocus: () => onActive(key),
+    onBlur: () => onActive(null),
+    onClick: () => onOpen(key),
+    onKeyDown: (e: KeyboardEvent<SVGGElement>) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      e.preventDefault();
+      onOpen(key);
+    },
+  };
+}
+
+function ariaOf(r: RoomFacts, lang: Lang, p: PlanCopy): string {
+  const s = sizeOf(r, lang);
+  return [name(ROOM_NAMES, r.key, lang), s ? fill(p.size, { v: s.dims }) : p.between, p.purposes[r.purpose].title].join(", ");
+}
+
+export function Plan({ lang, p, active, onActive, onOpen }: PlanProps) {
+  const b = bounds();
+  const pad = 1.4;
+  const foot = 3.4;
+  const [x0, y0, x1, y1] = b;
+  const corridor = ROOM_FACTS.find((r) => r.key === CORRIDOR);
+  const spot = corridorSpot();
+  const lines: string[] = [];
+  for (let x = Math.ceil(x0 / 5) * 5; x <= x1; x += 5) lines.push(`M${x} ${y0}L${x} ${y1}`);
+  for (let y = Math.ceil(y0 / 5) * 5; y <= y1; y += 5) lines.push(`M${x0} ${y}L${x1} ${y}`);
+  const corridorOn = active === CORRIDOR;
+  return (
+    <svg data-plan viewBox={`${x0 - pad} ${y0 - pad} ${x1 - x0 + pad * 2} ${y1 - y0 + pad * 2 + foot}`} role="group" aria-label={p.label} className="block h-auto w-full select-none">
+      <g
+        {...(corridor ? interactive(CORRIDOR, ariaOf(corridor, lang, p), { onActive, onOpen }) : {})}
+        className="group cursor-pointer outline-none"
+      >
+        <polygon points={pts(x0, y0, x1 - x0, y1 - y0)} className={cn("transition-colors duration-200", corridorOn ? "fill-foreground/[0.07]" : "fill-foreground/[0.03]")} />
+        <path d={lines.join("")} className="stroke-foreground/[0.05]" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+        {itemBoxes(CORRIDOR).map((box, i) => (
+          <rect key={i} x={box[0]} y={box[1]} width={box[2] - box[0]} height={box[3] - box[1]} className={cn("transition-colors duration-200", corridorOn ? "fill-foreground/40" : "fill-foreground/[0.09]")} />
+        ))}
+        <polygon points={pts(x0, y0, x1 - x0, y1 - y0)} className={cn("fill-none transition-colors duration-200", corridorOn ? "stroke-foreground/70" : "stroke-foreground/30")} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+        <polygon points={pts(x0 - 0.5, y0 - 0.5, x1 - x0 + 1, y1 - y0 + 1)} className="fill-none stroke-ring opacity-0 group-focus-visible:opacity-100" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+        {corridor && <Label x={spot.x} y={spot.y} width={9} icon={ROOM_ICON[CORRIDOR]} text={name(ROOM_NAMES, CORRIDOR, lang)} on={corridorOn} tone={TONE[corridor.purpose]} />}
+      </g>
+      <path d={segPath(windowsOf(b))} className="stroke-brand-cyan/70" strokeWidth={3} vectorEffect="non-scaling-stroke" />
+      {ROOM_FACTS.filter((r) => r.rect).map((r) => {
+        const rect = r.rect!;
+        const on = active === r.key;
+        const tone = TONE[r.purpose];
+        return (
+          <g key={r.key} {...interactive(r.key, ariaOf(r, lang, p), { onActive, onOpen })} data-active={on || undefined} className="group cursor-pointer outline-none">
+            <polygon points={pts(rect.x, rect.y, rect.w, rect.h)} className={cn("transition-colors duration-200", on ? tone.fillOn : tone.fill)} />
+            {itemBoxes(r.key).map((box, i) => (
+              <rect key={i} x={box[0]} y={box[1]} width={box[2] - box[0]} height={box[3] - box[1]} className={cn("transition-colors duration-200", on ? tone.item : "fill-foreground/[0.09]")} />
+            ))}
+            <path
+              d={segPath(outlineOf(r.key))}
+              className={cn("fill-none transition-colors duration-200", on ? tone.lineOn : tone.line)}
+              strokeWidth={on ? 2 : 1.25}
+              strokeDasharray={r.purpose === "soon" ? "5 4" : undefined}
+              vectorEffect="non-scaling-stroke"
+            />
+            <polygon points={pts(rect.x - 0.35, rect.y - 0.35, rect.w + 0.7, rect.h + 0.7)} className="fill-none stroke-ring opacity-0 group-focus-visible:opacity-100" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+            <Label x={rect.x + rect.w / 2} y={rect.y + rect.h / 2} width={rect.w} icon={ROOM_ICON[r.key] ?? Layers} text={name(ROOM_NAMES, r.key, lang)} on={on} tone={tone} />
+          </g>
+        );
+      })}
+      <g className="pointer-events-none" aria-hidden="true">
+        <path d={`M${x0} ${y1 + 1.6}L${x0 + 10} ${y1 + 1.6}M${x0} ${y1 + 1.1}L${x0} ${y1 + 2.1}M${x0 + 10} ${y1 + 1.1}L${x0 + 10} ${y1 + 2.1}M${x0 + 5} ${y1 + 1.35}L${x0 + 5} ${y1 + 1.85}`} className="stroke-foreground/45" strokeWidth={1.25} vectorEffect="non-scaling-stroke" />
+        <text x={x0 + 10.8} y={y1 + 1.95} fontSize={0.95} className="fill-muted-foreground">
+          {p.scale}
+        </text>
+        <text x={x1} y={y1 + 1.95} fontSize={0.95} textAnchor="end" className="fill-muted-foreground">
+          {fill(p.size, { v: stationDims(lang) })}
+        </text>
+      </g>
+    </svg>
+  );
+}
+
+function MiniPlan({ r, tone }: { r: RoomFacts; tone: Tone }) {
+  if (!r.rect) {
+    const [x0, y0, x1, y1] = bounds();
+    return (
+      <svg viewBox={`${x0 - 1} ${y0 - 1} ${x1 - x0 + 2} ${y1 - y0 + 2}`} className="h-[58px] w-auto max-w-[104px]" aria-hidden="true">
+        <polygon points={pts(x0, y0, x1 - x0, y1 - y0)} className={cn(tone.fill, tone.lineOn)} strokeWidth={1} vectorEffect="non-scaling-stroke" />
+        {ROOM_FACTS.filter((x) => x.rect).map((x) => (
+          <polygon key={x.key} points={pts(x.rect!.x, x.rect!.y, x.rect!.w, x.rect!.h)} className="fill-card stroke-foreground/20" strokeWidth={0.75} vectorEffect="non-scaling-stroke" />
+        ))}
+        {itemBoxes(r.key).map((box, i) => (
+          <rect key={i} x={box[0]} y={box[1]} width={box[2] - box[0]} height={box[3] - box[1]} className={tone.item} />
+        ))}
+      </svg>
+    );
+  }
+  const { x, y, w, h } = r.rect;
+  return (
+    <svg viewBox={`${x - 0.6} ${y - 0.6} ${w + 1.2} ${h + 1.2}`} className="h-[58px] w-auto max-w-[104px]" aria-hidden="true">
+      <polygon points={pts(x, y, w, h)} className={tone.fill} />
+      {itemBoxes(r.key).map((box, i) => (
+        <rect key={i} x={box[0]} y={box[1]} width={box[2] - box[0]} height={box[3] - box[1]} className={tone.item} />
+      ))}
+      <path d={segPath(outlineOf(r.key))} className={cn("fill-none", tone.lineOn)} strokeWidth={1.25} strokeDasharray={r.purpose === "soon" ? "3 2.5" : undefined} vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+function Chip({ icon: Icon, children, className, iconClass }: { icon?: Glyph; children: ReactNode; className?: string; iconClass?: string }) {
+  return (
+    <li className={cn("inline-flex items-center gap-1.5 rounded-md px-2 py-[3px] text-[12px] leading-5 ring-1 ring-inset", className)}>
+      {Icon ? <Icon className={cn("size-3.5 shrink-0", iconClass)} aria-hidden="true" /> : <span className={cn("size-1.5 shrink-0 bg-current opacity-60", iconClass)} aria-hidden="true" />}
+      {children}
+    </li>
+  );
+}
+
+function Row({ icon: Icon, label, count, children, tone }: { icon: Glyph; label: string; count?: number; children: ReactNode; tone: string }) {
+  return (
+    <div className="grid gap-x-4 gap-y-2 sm:grid-cols-[116px_minmax(0,1fr)]">
+      <dt className="flex items-center gap-2 self-start pt-[3px] text-[12px] font-medium text-muted-foreground">
+        <Icon className={cn("size-3.5", tone)} aria-hidden="true" />
+        {label}
+        {count !== undefined && <span className="text-foreground/40 tabular-nums">{count}</span>}
+      </dt>
+      <dd className="min-w-0">
+        <ul className="flex flex-wrap gap-1.5">{children}</ul>
+      </dd>
+    </div>
+  );
+}
+
+function RoomCard({ r, lang, p, role, on, onActive }: { r: RoomFacts; lang: Lang; p: PlanCopy; role: string; on: boolean; onActive: (key: string | null) => void }) {
+  const tone = TONE[r.purpose];
+  const size = sizeOf(r, lang);
+  const empty = r.items.length === 0;
+  const rest = r.tools.length - TOOLS_SHOWN;
+  return (
+    <article
+      data-room={r.key}
+      data-purpose={r.purpose}
+      data-active={on || undefined}
+      tabIndex={-1}
+      aria-label={name(ROOM_NAMES, r.key, lang)}
+      onMouseEnter={() => onActive(r.key)}
+      onMouseLeave={() => onActive(null)}
+      className={cn(
+        "relative mb-4 break-inside-avoid overflow-hidden rounded-2xl ring-1 ring-inset outline-none transition-[box-shadow,background-color] duration-300 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+        empty ? "bg-card/20 ring-border/50" : "bg-card/45 ring-border/60",
+        on && cn("bg-card/80 ring-2", tone.ring),
+      )}
+    >
+      <div aria-hidden="true" className={cn("pointer-events-none absolute inset-x-0 top-0 h-24", tone.wash)} />
+      <div className="relative flex items-start gap-4 px-5 pt-5">
+        <IconTile icon={ROOM_ICON[r.key] ?? Layers} tone={tone.tile} className="size-11 rounded-xl" />
+        <div className="min-w-0 flex-1">
+          <h5 className="text-[16px] leading-tight font-semibold tracking-[-0.01em] text-foreground">{name(ROOM_NAMES, r.key, lang)}</h5>
+          <p className="mt-1 text-[13px] leading-5 text-pretty text-muted-foreground">{role}</p>
+        </div>
+        <div className="flex shrink-0 flex-col items-end gap-1.5">
+          <MiniPlan r={r} tone={tone} />
+          <p data-room-size className="text-[11.5px] leading-none font-medium whitespace-nowrap text-foreground/60 tabular-nums">
+            {size ? (
+              <>
+                {fill(p.size, { v: size.dims })}
+                <span className="text-foreground/35"> · {fill(p.area, { n: size.area })}</span>
+              </>
+            ) : (
+              p.between
+            )}
+          </p>
+        </div>
+      </div>
+      {empty ? (
+        <div data-room-empty className="relative mx-5 mt-5 mb-5 flex items-center gap-3.5 border border-dashed border-border px-4 py-4">
+          <span className="grid size-9 shrink-0 place-items-center bg-foreground/[0.04] ring-1 ring-inset ring-border/70">
+            <Boxes className="size-4 text-muted-foreground" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-[13.5px] font-semibold text-foreground/90">{p.emptyTitle}</p>
+            <p className="mt-0.5 text-[12.5px] leading-5 text-muted-foreground">{p.emptyBody}</p>
+          </div>
+        </div>
+      ) : (
+        <div className="relative mt-5 space-y-4 border-t border-border/50 px-5 pt-4 pb-5">
+          {(r.needs.length > 0 || r.pastimes.length > 0 || r.tools.length > 0) && (
+            <div data-room-here className="space-y-3">
+              <p className="text-[11px] font-semibold tracking-[0.08em] text-foreground/45 uppercase">{p.here}</p>
+              <dl className="space-y-2.5">
+                {r.needs.length > 0 && (
+                  <Row icon={HeartPulse} label={p.needs} tone="text-brand-cyan">
+                    {r.needs.map((n) => (
+                      <Chip key={n} icon={NEED_ICON[n]} className="bg-brand-cyan/[0.08] text-foreground/90 ring-brand-cyan/25" iconClass="text-brand-cyan">
+                        {name(NEEDS, n, lang)}
+                      </Chip>
+                    ))}
+                  </Row>
+                )}
+                {r.tools.length > 0 && (
+                  <Row icon={Wrench} label={p.tools} count={r.tools.length} tone="text-brand-lavender">
+                    {r.tools.slice(0, TOOLS_SHOWN).map((t) => (
+                      <Chip key={t} className="bg-brand-violet/[0.08] text-foreground/90 ring-brand-violet/25" iconClass="text-brand-lavender">
+                        {name(TOOLS, t, lang)}
+                      </Chip>
+                    ))}
+                    {rest > 0 && (
+                      <li data-room-more className="inline-flex items-center px-1.5 py-[3px] text-[12px] leading-5 text-foreground/45 tabular-nums">
+                        {rest === 1 ? p.moreOne : fill(p.more, { n: rest })}
+                      </li>
+                    )}
+                  </Row>
+                )}
+                {r.pastimes.length > 0 && (
+                  <Row icon={Coffee} label={p.pastimes} count={r.pastimes.length} tone="text-brand-pink">
+                    {r.pastimes.map((a) => (
+                      <Chip key={a} className="bg-brand-pink/[0.06] text-foreground/80 ring-brand-pink/20" iconClass="text-brand-pink">
+                        {name(ACTIVITIES, a, lang)}
+                      </Chip>
+                    ))}
+                  </Row>
+                )}
+              </dl>
+            </div>
+          )}
+          <div data-room-items className="space-y-2.5">
+            <p className="flex items-baseline gap-2 text-[11px] font-semibold tracking-[0.08em] text-foreground/45 uppercase">
+              {p.items}
+              <span className="font-medium tracking-normal text-foreground/35 tabular-nums">{r.placed}</span>
+            </p>
+            <ul className="flex flex-wrap gap-1.5">
+              {r.items.map((i) => (
+                <Chip key={i.kind} icon={ITEM_ICON[i.kind]} className="bg-foreground/[0.035] text-foreground/85 ring-border/70" iconClass="text-muted-foreground">
+                  {name(ITEMS, i.kind, lang)}
+                  {i.count > 1 && <span className="text-[11px] text-foreground/40 tabular-nums">×{i.count}</span>}
+                </Chip>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+    </article>
+  );
+}
+
+function Inspector({ r, lang, p, role }: { r: RoomFacts | null; lang: Lang; p: PlanCopy; role: string }) {
+  if (!r)
+    return (
+      <div data-plan-idle className="flex h-full flex-col justify-end gap-2.5 border-t border-border/60 pt-5">
+        <span className="grid size-9 place-items-center bg-foreground/[0.04] text-muted-foreground ring-1 ring-inset ring-border/70">
+          <MousePointer2 className="size-4" aria-hidden="true" />
+        </span>
+        <p className="text-[14px] font-semibold text-foreground">{p.idleTitle}</p>
+        <p className="text-[12.5px] leading-5 text-muted-foreground">{p.idleBody}</p>
+      </div>
+    );
+  const tone = TONE[r.purpose];
+  const size = sizeOf(r, lang);
+  const facts: [string, number][] = [
+    [p.stats.items.label, r.placed],
+    [p.stats.pastimes.label, r.pastimes.length],
+    [p.stats.needs.label, r.needs.length],
+  ];
+  return (
+    <div data-plan-inspect={r.key} className="flex h-full flex-col gap-4 border-t border-border/60 pt-5" aria-live="polite">
+      <div className="flex items-center gap-3">
+        <IconTile icon={ROOM_ICON[r.key] ?? Layers} tone={tone.tile} className="size-10 rounded-xl" />
+        <div className="min-w-0">
+          <p className="truncate text-[15.5px] font-semibold tracking-[-0.01em] text-foreground">{name(ROOM_NAMES, r.key, lang)}</p>
+          <p className={cn("text-[12px] font-medium", tone.text)}>{p.purposes[r.purpose].title}</p>
+        </div>
+      </div>
+      <p className="text-[12.5px] leading-5 text-muted-foreground">{role}</p>
+      {r.items.length > 0 && (
+        <ul className="flex flex-wrap gap-1">
+          {r.items.slice(0, 6).map((i) => {
+            const Icon = ITEM_ICON[i.kind];
+            return (
+              <li key={i.kind} className="inline-flex items-center gap-1.5 bg-foreground/[0.04] px-1.5 py-0.5 text-[11.5px] text-foreground/75 ring-1 ring-inset ring-border/60">
+                {Icon && <Icon className="size-3 text-muted-foreground" aria-hidden="true" />}
+                {name(ITEMS, i.kind, lang)}
+              </li>
+            );
+          })}
+          {r.items.length > 6 && <li className="px-1 py-0.5 text-[11.5px] text-foreground/45 tabular-nums">+{r.items.length - 6}</li>}
+        </ul>
+      )}
+      <dl className="grid grid-cols-3 gap-2">
+        {facts.map(([label, v]) => (
+          <div key={label} className="border-l border-border pl-2.5">
+            <dt className="truncate text-[11px] text-muted-foreground">{label}</dt>
+            <dd className="mt-1 text-[18px] leading-none font-semibold text-foreground tabular-nums">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-auto flex items-center justify-between gap-3 text-[12px] text-muted-foreground">
+        <span className="tabular-nums">{size ? `${fill(p.size, { v: size.dims })} · ${fill(p.area, { n: size.area })}` : p.between}</span>
+        <span className="inline-flex items-center gap-1 text-foreground/70">
+          {p.open}
+          <ArrowDown className="size-3.5" aria-hidden="true" />
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function Stat({ label, value, caption }: { label: string; value: number; caption: string }) {
+  return (
+    <div className="min-w-0 border-l border-border pl-4">
+      <dt className="text-[12px] font-medium text-muted-foreground">{label}</dt>
+      <dd className="mt-2 text-[30px] leading-none font-semibold tracking-[-0.03em] text-foreground tabular-nums">{value}</dd>
+      <dd className="mt-1.5 truncate text-[12px] text-foreground/45">{caption}</dd>
+    </div>
+  );
+}
+
+export function RoomsSection({ lang, p, title, body, kicker, roles }: { lang: Lang; p: PlanCopy; title: string; body: string; kicker: string; roles: Record<string, string> }) {
+  const [hover, setHover] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const root = useRef<HTMLElement>(null);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const open = (key: string) => {
+    const card = root.current?.querySelector<HTMLElement>(`[data-room="${key}"]`);
+    if (!card) return;
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    card.scrollIntoView?.({ behavior: still ? "auto" : "smooth", block: "center" });
+    card.focus({ preventScroll: true });
+    setPicked(key);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setPicked(null), 1800);
+  };
+  const active = hover ?? picked;
+  const shown = ROOM_FACTS.find((r) => r.key === active) ?? null;
+  const groups = byPurpose();
+  const s = HOUSE_STATS;
+  return (
+    <section ref={root} data-rooms-section className="space-y-8">
+      <div className="space-y-7">
+        <div className="max-w-2xl space-y-2">
+          <p className="text-[12.5px] font-medium tracking-[0.01em] text-brand-lavender">{kicker}</p>
+          <h3 className="text-[26px] leading-tight font-semibold tracking-[-0.025em] text-balance text-foreground">{title}</h3>
+          <p className="text-[14px] leading-6 text-pretty text-muted-foreground">{body}</p>
+        </div>
+        <dl data-rooms-stats className="grid grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-4">
+          <Stat label={p.stats.rooms.label} value={s.rooms} caption={fill(p.stats.rooms.caption, { n: number(lang, Math.round(roomArea()), 0) })} />
+          <Stat label={p.stats.items.label} value={s.items} caption={fill(p.stats.items.caption, { n: s.kinds })} />
+          <Stat label={p.stats.pastimes.label} value={s.pastimes} caption={fill(p.stats.pastimes.caption, { n: s.pastimeRooms })} />
+          <Stat label={p.stats.needs.label} value={s.needs} caption={fill(p.stats.needs.caption, { n: s.needRooms })} />
+        </dl>
+      </div>
+
+      <div className="grid gap-6 rounded-[22px] bg-card/30 p-5 ring-1 ring-inset ring-border/70 lg:grid-cols-[minmax(0,1fr)_260px] lg:p-6">
+        <div className="min-w-0">
+          <Plan lang={lang} p={p} active={active} onActive={setHover} onOpen={open} />
+        </div>
+        <aside className="flex min-w-0 flex-col gap-5">
+          <ul data-plan-legend className="space-y-3.5">
+            {groups.map((g) => (
+              <li key={g.purpose} className="flex items-start gap-3">
+                <span className={cn("mt-[5px] size-2.5 shrink-0", TONE[g.purpose].swatch)} aria-hidden="true" />
+                <div className="min-w-0">
+                  <p className="flex items-baseline gap-2 text-[13.5px] font-semibold text-foreground">
+                    {p.purposes[g.purpose].title}
+                    <span className="text-[12px] font-medium text-foreground/40 tabular-nums">{g.rooms.length}</span>
+                  </p>
+                  <p className="text-[12px] leading-5 text-muted-foreground">{p.purposes[g.purpose].body}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <div className="min-h-[236px] flex-1">
+            <Inspector r={shown} lang={lang} p={p} role={shown ? (roles[shown.key] ?? "") : ""} />
+          </div>
+        </aside>
+      </div>
+
+      <div data-rooms className="space-y-10">
+        {groups.map((g) => (
+          <div key={g.purpose} data-room-group={g.purpose} className="space-y-4">
+            <div className="flex items-baseline gap-3 border-b border-border/60 pb-3">
+              <span className={cn("size-2 shrink-0 self-center", TONE[g.purpose].swatch)} aria-hidden="true" />
+              <h4 className="text-[15px] font-semibold tracking-[-0.01em] text-foreground">{p.purposes[g.purpose].title}</h4>
+              <span className="text-[12.5px] text-foreground/40 tabular-nums">{g.rooms.length}</span>
+              <span className="ml-auto hidden text-[12.5px] text-muted-foreground sm:block">{p.purposes[g.purpose].body}</span>
+            </div>
+            <div className="gap-4 md:columns-2">
+              {g.rooms.map((r) => (
+                <RoomCard key={r.key} r={r} lang={lang} p={p} role={roles[r.key] ?? ""} on={active === r.key} onActive={setHover} />
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}

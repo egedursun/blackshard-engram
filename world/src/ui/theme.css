@@ -76,6 +76,7 @@
   --piece-dark: #16112a;
   --piece-dark-shade: #2c2450;
   --piece-dark-edge: #eee8ff;
+  --piece-dark-rim: #9d92e8;
   --felt: #4a4190;
   --felt-edge: #4f4699;
   --point-a: #5b3fd6;
@@ -166,6 +167,7 @@
   --color-piece-dark: var(--piece-dark);
   --color-piece-dark-shade: var(--piece-dark-shade);
   --color-piece-dark-edge: var(--piece-dark-edge);
+  --color-piece-dark-rim: var(--piece-dark-rim);
   --color-felt: var(--felt);
   --color-felt-edge: var(--felt-edge);
   --color-point-a: var(--point-a);

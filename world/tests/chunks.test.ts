@@ -2,20 +2,24 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import config, { CHUNK_MAX, highlightProblems, shippedThemes, STARTUP_JS_MAX, startupFiles, startupProblems } from "../vite.config";
+import config, { CHUNK_MAX, highlightProblems, LAZY, shippedThemes, STARTUP_JS_MAX, startupFiles, startupProblems } from "../vite.config";
+import { hasProp } from "../src/fx/props";
+import { SNACKS, kindOf } from "../src/items/snacks";
 import { THEME } from "../src/ui/chat/highlight/protocol";
 
 const ROOT = join(__dirname, "..");
 
 describe("the screen's code is split so no chunk is too big", () => {
   it("warns above 500 kB, splits vendors and the scene, and loads the library and tasks dialogs lazily", () => {
-    const build = (config as unknown as { build: { chunkSizeWarningLimit: number; rolldownOptions: { output: { strictExecutionOrder?: boolean; codeSplitting: { groups: { name: string; maxSize?: number }[] } } } } }).build;
+    const build = (config as unknown as { build: { chunkSizeWarningLimit: number; rolldownOptions: { output: { strictExecutionOrder?: boolean; codeSplitting: { groups: { name: string; test: RegExp; maxSize?: number }[] } } } } }).build;
     expect(build.chunkSizeWarningLimit).toBeLessThanOrEqual(500);
     expect(CHUNK_MAX).toBeLessThanOrEqual(500 * 1024);
     expect(build.rolldownOptions.output.strictExecutionOrder).toBe(true);
     const groups = build.rolldownOptions.output.codeSplitting.groups;
     expect(groups.map((g) => g.name)).toEqual(expect.arrayContaining(["three", "react", "markdown", "ui", "scene"]));
     expect(groups.find((g) => g.name === "three")!.maxSize).toBe(CHUNK_MAX);
+    const words = groups.find((g) => g.name === "words")!;
+    for (const f of ["panel/strings.ts", "panel/field-words.ts", "ui/chat/tool-words.ts", "ui/chat/collective/words.ts"]) expect(words.test.test(`/w/src/${f}`), f).toBe(true);
     const buttons = readFileSync(join(ROOT, "src/panel/made-buttons.tsx"), "utf8");
     expect(buttons).toMatch(/lazy\(\(\) => import\("\.\/library"\)/);
     expect(buttons).toMatch(/lazy\(\(\) => import\("\.\/tasks"\)/);
@@ -58,5 +62,36 @@ describe("the screen's code is split so no chunk is too big", () => {
     const worker = readFileSync(join(ROOT, "src/ui/chat/highlight/worker.ts"), "utf8");
     expect(worker).not.toMatch(/from "shiki"/);
     expect(worker).toContain(`from "shiki/themes/${THEME}.mjs"`);
+  });
+
+  it("loads the baked fit curves with the moves, outside the startup JavaScript", () => {
+    expect(LAZY.some((r) => r.test("/w/src/anim/kits/fit-bake.json"))).toBe(true);
+    expect(readFileSync(join(ROOT, "src/anim/bake.ts"), "utf8")).not.toMatch(/fit-bake\.json/);
+    expect(readFileSync(join(ROOT, "src/anim/kits/index.ts"), "utf8")).toMatch(/useBake\(fitBake as Table\);/);
+  });
+
+  it("loads the markdown renderer after the screen starts, outside the startup JavaScript", () => {
+    expect(LAZY.some((r) => r.test("/w/src/ui/chat/markdown-blocks.tsx"))).toBe(true);
+    expect(LAZY.some((r) => r.test("/w/node_modules/react-markdown/lib/index.js"))).toBe(true);
+    expect(LAZY.some((r) => r.test("/w/src/ui/chat/markdown.tsx"))).toBe(false);
+    const light = readFileSync(join(ROOT, "src/ui/chat/markdown.tsx"), "utf8");
+    expect(light).not.toMatch(/from "react-markdown"|from "remark-gfm"|from "\.\/markdown-blocks"/);
+    expect(light).toContain('import("./markdown-blocks")');
+  });
+
+  it("loads the meal, drink and snack models with the moves, outside the startup JavaScript, and primes them once the moves are in", () => {
+    const lazyPacks = ["meals", "beverages", "snacks", "bar", "books", "chores", "command", "corridor", "darts-pool", "gamepad", "library", "meeting", "music", "private", "review", "robots", "tennis", "workshop"];
+    for (const f of lazyPacks) {
+      expect(LAZY.some((r) => r.test(`/w/src/fx/props/${f}.ts`)), f).toBe(true);
+      expect(readFileSync(join(ROOT, `src/fx/props/${f}.ts`), "utf8"), f).toMatch(/\naddProps\(PROPS\);\n$/);
+    }
+    expect(readFileSync(join(ROOT, "src/fx/props/index.ts"), "utf8")).not.toMatch(new RegExp(`from "\\./(${lazyPacks.join("|")})"`));
+    const groups = (config as unknown as { build: { rolldownOptions: { output: { codeSplitting: { groups: { name: string; test: RegExp; includeDependenciesRecursively?: boolean }[] } } } } }).build.rolldownOptions.output.codeSplitting.groups;
+    const dishes = groups.find((g) => g.name === "dishes")!;
+    expect(dishes.includeDependenciesRecursively).toBe(false);
+    expect(dishes.test.test("/w/src/fx/props/meals.ts")).toBe(true);
+    for (const f of ["floor", "kitchen", "linen"]) expect(dishes.test.test(`/w/src/fx/props/chores/${f}.ts`), f).toBe(true);
+    for (const kind of ["meal.hamburger", "meal.hamburger.piece", "bev.vessel.teacup", "bev.teapot", ...SNACKS.map((x) => kindOf(x))]) expect(hasProp(kind), kind).toBe(true);
+    expect(readFileSync(join(ROOT, "src/main.ts"), "utf8")).toMatch(/\.then\(\(\) => moves\.catch\(\(\) => null\)\)\s+\.then\(\(\) => assemble\(later\(\), add, pause\)\)/);
   });
 });
