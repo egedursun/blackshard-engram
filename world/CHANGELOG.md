@@ -44,7 +44,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Setup checks that BlackShard's MCP server and OpenAI-compatible service are on.
   - The app and tray menus have **Check for Updates…**, and the Window menu has Bring All to Front.
   - Settings shows whether start at login is on and why it could not be turned on.
-- **Safer data.** The server makes a daily backup of the world's database and checks it for damage at start. Each world can hold up to 2 GB of files.
+- **Safer data.** The server makes a daily backup of the world's database and checks it for damage at start. A cap on each world's stored files guards against runaway use.
+- **Documentation.** A production-grade README and documentation in English and Turkish: a user guide, the architecture, the HTTP API and WebSocket protocol, security, updates and releases, and development, with screenshots.
+- **Third-party notices** now credit every music track with its artist, license and source, and About Engram World links to the full notices.
 
 ### Changed
 
