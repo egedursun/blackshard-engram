@@ -9,6 +9,12 @@ export const SCREEN = { cols: 128, rows: 72, fps: 12, nearPx: 60, max: 65535, li
 
 export type ScreenView = { camera: THREE.Camera; perPx: number; hidden: (owner: string) => boolean };
 
+export type ScreenSpot = { name: string; kind: string; at: readonly [number, number, number]; w: number; h: number };
+
+export function tvSpot(): ScreenSpot {
+  return { name: "fx.tv", kind: TV_KIND, at: screenLocal(), w: TV.active.w, h: TV.active.h };
+}
+
 export type ScreenStats = { on: boolean; shown: boolean; seen: boolean; near: boolean; paints: number; channel: string | null; program: string | null };
 
 const LINEAR = (() => {
@@ -95,17 +101,21 @@ export class ScreenLayer {
   private loaded: (() => void) | null = null;
   private fresh = false;
   private content = false;
+  private readonly linked: ScreenLayer[] = [];
 
-  constructor(private readonly load: () => Promise<Painter> = defaultPainter) {
-    this.group.name = "fx.tv";
-    const geo = screenGeometry(SCREEN.cols, SCREEN.rows, TV.active.w, TV.active.h);
-    for (const p of itemPlacements().filter((q) => q.kind === TV_KIND)) {
+  constructor(
+    private readonly load: () => Promise<Painter> = defaultPainter,
+    readonly spot: ScreenSpot = tvSpot(),
+  ) {
+    this.group.name = spot.name;
+    const geo = screenGeometry(SCREEN.cols, SCREEN.rows, spot.w, spot.h);
+    for (const p of itemPlacements().filter((q) => q.kind === spot.kind)) {
       const holder = new THREE.Group();
       holder.position.set(p.x, 0, p.z);
       holder.rotation.y = p.yaw;
       const mesh = new THREE.Mesh(geo, screenMaterial());
-      mesh.name = "fx.tv.screen";
-      const [x, y, z] = screenLocal();
+      mesh.name = `${spot.name}.screen`;
+      const [x, y, z] = spot.at;
       mesh.position.set(x, y, z + SCREEN.lift);
       mesh.visible = false;
       mesh.frustumCulled = true;
@@ -159,7 +169,7 @@ export class ScreenLayer {
       shown ||= visible;
       seen ||= visible && this.frustum.intersectsBox(p.box);
     }
-    const near = view.perPx > 0 && TV.active.w / view.perPx >= SCREEN.nearPx;
+    const near = view.perPx > 0 && this.spot.w / view.perPx >= SCREEN.nearPx;
     this.stats.shown = shown;
     this.stats.seen = seen;
     this.stats.near = near;
@@ -184,14 +194,19 @@ export class ScreenLayer {
   }
 
   dueMs(time: number): number {
-    if (!this.stats.seen || (!this.stats.near && !this.fresh)) return Infinity;
-    return Math.max(0, (this.next - time) * 1000);
+    const own = !this.stats.seen || (!this.stats.near && !this.fresh) ? Infinity : Math.max(0, (this.next - time) * 1000);
+    return Math.min(own, ...this.linked.map((l) => l.dueMs(time)));
+  }
+
+  link(other: ScreenLayer): void {
+    this.linked.push(other);
   }
 
   moving(seen: Seen): boolean {
     const d = this.dirty;
     this.dirty = false;
-    return d && seen(this.bounds);
+    const others = this.linked.map((l) => l.moving(seen));
+    return (d && seen(this.bounds)) || others.some(Boolean);
   }
 
   onLoad(cb: () => void): void {
