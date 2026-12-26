@@ -39,6 +39,7 @@ fn play(st: &mut Stage, name: &str, game: Option<games::Asked>, minutes: Option<
         minutes,
         book: None,
         game,
+        wear: None,
     }];
     let ask = Ask {
         job: "j1",
