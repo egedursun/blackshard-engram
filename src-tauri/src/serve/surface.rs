@@ -35,7 +35,7 @@ impl From<crate::error::AppError> for Refusal {
         match e {
             crate::error::AppError::Validation(m) => Refusal::new(400, "invalid_request", m),
             other => {
-                eprintln!("serve_internal kind={}", other.code());
+                crate::logs::line("serve_internal", &[("kind", other.code().into())]);
                 Refusal::new(500, "internal", crate::t!("core.serve.internal_error"))
             }
         }

@@ -121,7 +121,7 @@ impl Worker {
                     if still_current {
                         if let Ok(conn) = data.conn() {
                             if store::row(&conn, &id).ok().flatten().is_some() {
-                                let _ = store::set_status(&conn, &id, "failed", None, Some(&e.to_string()), now_ms());
+                                crate::noted::kept("experience_failed", store::set_status(&conn, &id, "failed", None, Some(&e.to_string()), now_ms()));
                             }
                         }
                     }
