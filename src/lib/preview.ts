@@ -1244,7 +1244,7 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       if (!active && !autoSignedIn && previewParams().user) {
         active = { ...profiles[0], language: previewParams().lang ?? profiles[0].language };
         opened.add(active.id);
-        if (profiles[1]) opened.add(profiles[1].id);
+        if (profiles[1] && !previewParams().world) opened.add(profiles[1].id);
       }
       autoSignedIn = true;
       return active;

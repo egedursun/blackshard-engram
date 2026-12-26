@@ -544,7 +544,7 @@ fn unavailable_from(e: AppError) -> RequestError {
 }
 
 fn signed_out() -> RequestError {
-    unavailable(crate::t!("core.serve.signed_out"))
+    RequestError::new(503, "server_error", crate::rules::SIGNED_OUT_CODE, crate::t!("core.serve.signed_out"))
 }
 
 async fn not_found() -> Response {
@@ -1549,6 +1549,7 @@ S(('127.0.0.1', port), H).serve_forever()
             p.state.lock_all();
             let quiet = http.get(&models).send().await.unwrap();
             assert_eq!(quiet.status(), 503);
+            assert_eq!(quiet.json::<Value>().await.unwrap()["error"]["code"], "signed_out", "a live server of a locked profile names it");
             assert!(!p.state.serve.world_waiting(&p.id), "only Engram World counts as waiting");
             assert_eq!(world(http.get(&models)).send().await.unwrap().status(), 503, "a locked profile says it is signed out");
             assert!(p.state.serve.world_waiting(&p.id));
@@ -1561,7 +1562,7 @@ S(('127.0.0.1', port), H).serve_forever()
             let locked = world(http.get(&models)).send().await.unwrap();
             assert_eq!(locked.status(), 503);
             let body: Value = locked.json().await.unwrap();
-            assert_eq!(body["error"]["code"], "unavailable");
+            assert_eq!(body["error"]["code"], "signed_out", "a client tells a signed-out profile from other outages");
             assert_eq!(body["error"]["message"], crate::t!("core.serve.signed_out"));
             let mcp = world(http.post(format!("http://127.0.0.1:{port}/mcp"))).body("{}").send().await.unwrap();
             assert_eq!(mcp.status(), 503, "the MCP door says the same and gives nothing away");
