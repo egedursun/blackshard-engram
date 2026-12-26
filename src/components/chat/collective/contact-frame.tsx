@@ -11,19 +11,21 @@ import { DeliveryNote } from "@/pages/chat/talk/talk-parts";
 import { TranscriptDialog, type TranscriptEntry } from "./transcript-dialog";
 import { OfferCard, useFramed, useOfferList } from "./offers";
 import { Avatar, photoSrc } from "@/components/ui/avatar";
+import { InlineError } from "@/components/ui/inline-error";
+import { useCancel, useCollectiveLive, type Live } from "./live";
 
 const PRESETS = new Set(["legacy", "bond", "expert", "probe"]);
 
 type Input = { to?: unknown; specters?: unknown; message?: unknown; files?: unknown };
 type Result = { message_id?: string; conversation?: string };
-type Entry = { key: string; side: "sent" | "reply" | "dropped" | "offer"; text: string; at: number; tracked: TalkMessage | null; files: ChatAttachmentRef[]; fileNames: string[]; offer?: string; delivers?: boolean; state?: string; cause?: string | null };
+type Entry = { key: string; side: "sent" | "reply" | "dropped" | "offer"; text: string; at: number; tracked: TalkMessage | null; files: ChatAttachmentRef[]; fileNames: string[]; offer?: string; delivers?: string | null; state?: string; cause?: string | null };
 
 function entriesOf(messages: ChatMessage[], conversation: string, tracked: TalkMessage[]): Entry[] {
   const out: Entry[] = [];
   for (const m of messages) {
     const origin = m.content.origin;
     if (m.role === "user" && origin?.kind === "collective_reply" && origin.conversation === conversation) {
-      out.push({ key: m.id, side: "reply", text: typeof m.content.text === "string" ? m.content.text : "", at: m.createdAt, tracked: tracked.find((x) => x.id === origin.message) ?? null, files: m.content.attachments ?? [], fileNames: [], offer: origin.offer?.offer_id, delivers: Boolean(origin.delivers) });
+      out.push({ key: m.id, side: "reply", text: typeof m.content.text === "string" ? m.content.text : "", at: m.createdAt, tracked: tracked.find((x) => x.id === origin.message) ?? null, files: m.content.attachments ?? [], fileNames: [], offer: origin.offer?.offer_id, delivers: origin.delivers ?? null });
       continue;
     }
     if (m.role === "user" && origin?.kind === "collective_offer" && origin.conversation === conversation) {
@@ -47,31 +49,14 @@ function entriesOf(messages: ChatMessage[], conversation: string, tracked: TalkM
   return out;
 }
 
-export function ContactFrame({ block, sessionId }: { block: ChatToolBlock; sessionId: string }) {
-  const C = t.chat.talk.contact;
-  const input = (block.input ?? {}) as Input;
-  const to = typeof input.to === "string" ? input.to : "";
-  const text = typeof input.message === "string" ? input.message : "";
-  const fileCount = Array.isArray(input.files) ? input.files.length : 0;
-  const specters = Array.isArray(input.specters) ? input.specters.filter((s): s is string => typeof s === "string") : [];
-  const result = useMemo(() => (parseJson(block.result) ?? {}) as Result, [block.result]);
-  const [conversations, setConversations] = useState<AgentConversation[]>([]);
-  const [open, setOpen] = useState(false);
+const NO_CONVERSATIONS: AgentConversation[] = [];
+
+function useAgentConversations(sessionId: string): Live<AgentConversation[]> {
+  return useCollectiveLive(sessionId, () => api.collectiveAgentConversations(sessionId), NO_CONVERSATIONS, t.collective.loadFailed.conversation);
+}
+
+function useSpecterText(to: string, specters: string[]): string {
   const [names, setNames] = useState<Map<string, string>>(new Map());
-  useEffect(() => {
-    let live = true;
-    const load = () =>
-      api.collectiveAgentConversations(sessionId).then(
-        (list) => live && setConversations(list),
-        () => undefined,
-      );
-    void load();
-    const off = api.onCollectiveThreads(() => void load());
-    return () => {
-      live = false;
-      void off.then((f) => f());
-    };
-  }, [sessionId]);
   const custom = specters.some((s) => !PRESETS.has(s));
   useEffect(() => {
     if (!custom || !to) return;
@@ -84,6 +69,30 @@ export function ContactFrame({ block, sessionId }: { block: ChatToolBlock; sessi
       live = false;
     };
   }, [custom, to]);
+  return specters.map((s) => names.get(s) ?? (PRESETS.has(s) ? specterTitle(s) : "…")).join(", ");
+}
+
+export function ContactPane({ open, onClose, sessionId, peer, conversation, focus = null }: { open: boolean; onClose: () => void; sessionId: string; peer: string; conversation: string; focus?: string | null }) {
+  const { value: conversations } = useAgentConversations(sessionId);
+  const talk = conversations.find((c) => c.thread.conversation === conversation && c.thread.peer === peer);
+  const person = talk?.person ?? null;
+  const name = person?.name || shortId(peer);
+  const spent = (talk?.messages ?? []).reduce((sum, m) => sum + (m.chargedMicro ?? 0), 0);
+  const specterText = useSpecterText(peer, talk?.thread.specters ?? []);
+  return <ContactDialog open={open} onClose={onClose} sessionId={sessionId} peer={peer} photo={person?.photo ?? null} conversation={conversation} name={name} specters={specterText} spent={spent} tracked={talk?.messages ?? []} avatar={<Avatar seed={peer || "?"} name={name} src={photoSrc(person?.photo)} className="size-8 rounded-lg text-[11.5px]" />} focus={focus} />;
+}
+
+export function ContactFrame({ block, sessionId }: { block: ChatToolBlock; sessionId: string }) {
+  const C = t.chat.talk.contact;
+  const input = (block.input ?? {}) as Input;
+  const to = typeof input.to === "string" ? input.to : "";
+  const text = typeof input.message === "string" ? input.message : "";
+  const fileCount = Array.isArray(input.files) ? input.files.length : 0;
+  const specters = Array.isArray(input.specters) ? input.specters.filter((s): s is string => typeof s === "string") : [];
+  const result = useMemo(() => (parseJson(block.result) ?? {}) as Result, [block.result]);
+  const { value: conversations, error, reload: retry } = useAgentConversations(sessionId);
+  const cancelling = useCancel();
+  const [open, setOpen] = useState(false);
   const conversation = conversations.find((c) => c.thread.conversation === result.conversation && c.thread.peer === to);
   const tracked = conversation?.messages.find((m) => m.id === result.message_id) ?? null;
   const person = conversation?.person ?? null;
@@ -97,7 +106,7 @@ export function ContactFrame({ block, sessionId }: { block: ChatToolBlock; sessi
     return before?.id === result.message_id ? mine : null;
   }, [offers, result.conversation, result.message_id, to, conversation?.messages]);
   useFramed(block.status === "error" ? null : (framed?.id ?? null));
-  const specterText = specters.map((s) => names.get(s) ?? (PRESETS.has(s) ? specterTitle(s) : "…")).join(", ");
+  const specterText = useSpecterText(to, specters);
   if (block.status === "error") return null;
   const avatar = (size: string) => <Avatar seed={to || "?"} name={name} src={photoSrc(person?.photo)} className={`${size} rounded-lg text-[11.5px]`} />;
   return (
@@ -109,9 +118,9 @@ export function ContactFrame({ block, sessionId }: { block: ChatToolBlock; sessi
             <span className="min-w-0 flex-1 leading-tight">
               <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-semibold text-foreground">
                 <MessagesSquare className="size-3.5 shrink-0 text-brand-lavender" />
-                <span className="min-w-0 truncate">{C.with(name)}</span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">{C.with(name)}</span>
               </span>
-              <span className="block truncate text-[11px] text-muted-foreground">{[specterText, spent > 0 ? C.spent(t.collective.credits(formatCredits(spent))) : null].filter(Boolean).join(" · ")}</span>
+              <span className="block text-[11px] [overflow-wrap:anywhere] text-muted-foreground">{[specterText, spent > 0 ? C.spent(t.collective.credits(formatCredits(spent))) : null].filter(Boolean).join(" · ")}</span>
             </span>
             {result.conversation && (
               <span className="flex shrink-0 items-center gap-0.5 text-[12px] font-medium text-brand-lavender">
@@ -134,7 +143,8 @@ export function ContactFrame({ block, sessionId }: { block: ChatToolBlock; sessi
         )}
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border/50 px-3 py-1.5">
           {rateable(tracked) ? <RatingPicker message={tracked} side="caller" /> : <span />}
-          {tracked ? <DeliveryNote message={tracked} onCancel={(id) => void api.collectiveCancel(id)} /> : block.status === "running" ? <p className="text-right text-[11px] text-muted-foreground">{t.chat.talk.status.sending}</p> : null}
+          {tracked ? <DeliveryNote message={tracked} onCancel={cancelling.cancel} /> : block.status === "running" ? <p className="text-right text-[11px] text-muted-foreground">{t.chat.talk.status.sending}</p> : null}
+          <InlineError message={error ?? cancelling.error} onRetry={error ? retry : undefined} className="basis-full" />
         </div>
       </section>
       {result.conversation && <ContactDialog open={open} onClose={() => setOpen(false)} sessionId={sessionId} peer={to} photo={person?.photo ?? null} conversation={result.conversation} name={name} specters={specterText} spent={spent} tracked={conversation?.messages ?? []} avatar={avatar("size-8")} />}
@@ -142,24 +152,9 @@ export function ContactFrame({ block, sessionId }: { block: ChatToolBlock; sessi
   );
 }
 
-function ContactDialog({ open, onClose, sessionId, peer, photo, conversation, name, specters, spent, tracked, avatar }: { open: boolean; onClose: () => void; sessionId: string; peer: string; photo: string | null; conversation: string; name: string; specters: string; spent: number; tracked: TalkMessage[]; avatar: ReactNode }) {
+function ContactDialog({ open, onClose, sessionId, peer, photo, conversation, name, specters, spent, tracked, avatar, focus = null }: { open: boolean; onClose: () => void; sessionId: string; peer: string; photo: string | null; conversation: string; name: string; specters: string; spent: number; tracked: TalkMessage[]; avatar: ReactNode; focus?: string | null }) {
   const C = t.chat.talk.contact;
-  const [messages, setMessages] = useState<ChatMessage[] | null>(null);
-  useEffect(() => {
-    if (!open) return;
-    let live = true;
-    const load = () =>
-      api.chatMessages(sessionId).then(
-        (list) => live && setMessages(list),
-        () => live && setMessages([]),
-      );
-    void load();
-    const off = api.onCollectiveThreads(() => void load());
-    return () => {
-      live = false;
-      void off.then((f) => f());
-    };
-  }, [open, sessionId]);
+  const { value: messages, error, reload } = useCollectiveLive<ChatMessage[] | null>(open ? sessionId : null, () => api.chatMessages(sessionId), null, t.collective.loadFailed.transcript);
   const entries = useMemo(() => (messages ? entriesOf(messages, conversation, tracked) : []), [messages, conversation, tracked]);
   const lastReply = useMemo(() => {
     const last = new Map<string, string>();
@@ -178,5 +173,5 @@ function ContactDialog({ open, onClose, sessionId, peer, photo, conversation, na
               ? { key: e.key, side: "offer", name, state: e.state ?? "", cause: e.cause ?? null }
               : { key: e.key, side: "dropped", name },
       );
-  return <TranscriptDialog open={open} onClose={onClose} avatar={avatar} title={C.with(name)} description={[specters, spent > 0 ? C.spent(t.collective.credits(formatCredits(spent))) : null].filter(Boolean).join(" · ")} latest={latest} entries={shown} />;
+  return <TranscriptDialog open={open} onClose={onClose} avatar={avatar} title={C.with(name)} description={[specters, spent > 0 ? C.spent(t.collective.credits(formatCredits(spent))) : null].filter(Boolean).join(" · ")} latest={latest} entries={shown} error={error} onRetry={reload} focus={focus} />;
 }

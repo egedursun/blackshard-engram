@@ -633,6 +633,83 @@ mod integration {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn each_conversation_on_one_key_keeps_its_own_speaker_and_the_key_learns_only_from_requests_without_one() {
+        let s = Served::new("surface-speakers").await;
+        let data = s.t.data();
+        {
+            let mut settings = crate::chat::load_settings(&data).unwrap();
+            settings.provider = crate::chat::Provider::Api;
+            settings.api_model = "test/model".into();
+            crate::chat::save_settings(&data, settings).unwrap();
+        }
+        let named = |id: &str, name: &str| MockModel::tool(id, crate::agent::tools::SPEAKER, json!({ "name": name }));
+        let model = MockModel::start(&s.profile(), vec![named("s1", "Valencio"), MockModel::text(&["Memnun oldum Valencio."]), MockModel::text(&["Merhaba."]), MockModel::text(&["Hamle sende."]), MockModel::text(&["Tamam."]), named("s2", "Mert"), MockModel::text(&["Selam Mert."]), MockModel::text(&["Yine selam."]), MockModel::text(&["Selam."])], "Tamam.").await;
+        let key = s.key_id();
+        let ask = |blackshard: Value, user: Option<&str>, text: &str| {
+            let mut body = json!({ "model": "blackshard", "messages": [{ "role": "user", "content": text }] });
+            if !blackshard.is_null() {
+                body["blackshard"] = blackshard;
+            }
+            if let Some(user) = user {
+                body["user"] = json!(user);
+            }
+            s.http.post(format!("{}/v1/chat/completions", s.base)).bearer_auth(&s.secret).json(&body).send()
+        };
+        let seen = || model.requests.lock().unwrap().last().cloned().unwrap_or_default().to_string();
+        let asked = || model.requests.lock().unwrap().len();
+        let unknown = crate::t!("ai.agent.prompt.talking_unknown");
+        let key_speaker = || crate::serve::store::key_speaker(&data.conn().unwrap(), &key).unwrap();
+
+        let first = ask(json!({ "speaker": null }), None, "Merhaba, ben Valencio. Satranç oynayalım mı?").await.unwrap();
+        assert_eq!(first.status(), 200, "{}", first.text().await.unwrap());
+        assert_eq!(key_speaker(), None, "a name learned in one conversation never becomes the key's");
+
+        let second = ask(json!({ "speaker": null }), None, "Selam, ben Kumsal.").await.unwrap();
+        assert_eq!(second.status(), 200);
+        let prompt = seen();
+        assert!(!prompt.contains("Valencio"), "a new conversation on the same key starts with nobody named: {prompt}");
+        assert!(prompt.contains(&unknown), "and the clone is told, as in the app's own chat, that it doesn't know who it is talking with yet: {prompt}");
+
+        let back = ask(json!({ "speaker": "Valencio" }), None, "Hamlemi yaptım.").await.unwrap();
+        assert_eq!(back.status(), 200);
+        let prompt = seen();
+        assert!(prompt.contains("Valencio") && !prompt.contains(&unknown), "the first conversation keeps the name its engram learned");
+
+        let owner = ask(json!({ "speaker": "Valencio" }), Some("Kumsal"), "Benim.").await.unwrap();
+        assert_eq!(owner.status(), 200);
+        let prompt = seen();
+        assert!(prompt.contains("Kumsal") && !prompt.contains("Valencio"), "a name the person set themselves wins over a learned one: {prompt}");
+        assert_eq!(key_speaker(), None);
+
+        let wrong = ask(json!({ "speaker": 7 }), None, "x").await.unwrap();
+        assert_eq!(wrong.status(), 400, "a speaker is a name or null");
+
+        let before = asked();
+        let plain = ask(Value::Null, None, "Ben Mert.").await.unwrap();
+        assert_eq!(plain.status(), 200);
+        let first_call = model.requests.lock().unwrap()[before].to_string();
+        assert!(!first_call.contains(&unknown), "a client without conversations of its own gets no such line: {first_call}");
+        assert_eq!(key_speaker().as_deref(), Some("Mert"), "a client that doesn't name its conversations still has the key remember who uses it");
+        let again = ask(Value::Null, None, "Ben yine geldim.").await.unwrap();
+        assert_eq!(again.status(), 200);
+        assert!(seen().contains("Mert"));
+        let fresh = ask(json!({ "speaker": null }), None, "Merhaba.").await.unwrap();
+        assert_eq!(fresh.status(), 200);
+        assert!(!seen().contains("Mert"), "nor does the key's name reach a conversation that names its own");
+
+        let conn = data.conn().unwrap();
+        let ayse = crate::people::create(&conn, &crate::people::PersonInput { name: "Ayşe Kaya".into(), ..crate::people::PersonInput::default() }, "manual", 1).unwrap();
+        crate::serve::store::set_key_person(&conn, &key, Some(&ayse)).unwrap();
+        let work = crate::serve::store::work_session(&conn, &key, None, 2).unwrap();
+        drop(conn);
+        for (blackshard, user) in [(json!({ "speaker": null }), None), (json!({ "speaker": "Valencio" }), None), (Value::Null, Some("Kumsal"))] {
+            let answer = ask(blackshard, user, "Merhaba.").await.unwrap();
+            assert_eq!(answer.status(), 200);
+            assert_eq!(crate::agent::person::of_session(&data.conn().unwrap(), &work).unwrap().as_deref(), Some(ayse.as_str()), "a key the owner gave to a person stays that person in every conversation");
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn collective_conversations_stay_out_of_every_surface() {
         let s = Served::new("surface-mcp-job").await;
         let data = s.t.data();

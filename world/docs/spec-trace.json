@@ -7064,7 +7064,7 @@
      "has": "pub fn problems"
     },
     {
-     "at": "assets/animations.json:137",
+     "at": "assets/animations.json:147",
      "has": "\"id\": \"reach_out_list\""
     }
    ],
@@ -11989,7 +11989,7 @@
    "text": "Agent text is treated as untrusted HTML and shown sanitized.",
    "impl": [
     {
-     "at": "src/ui/chat/markdown.tsx:198",
+     "at": "src/ui/chat/markdown.tsx:215",
      "has": "export const Markdown"
     },
     {
@@ -13374,7 +13374,7 @@
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:190",
+     "at": "vite.config.ts:220",
      "has": "plugins:"
     },
     {
@@ -13466,7 +13466,7 @@
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:190",
+     "at": "vite.config.ts:220",
      "has": "plugins:"
     },
     {
@@ -20437,7 +20437,7 @@
      "has": "...[\"ListIndexTool\","
     },
     {
-     "at": "assets/animations.json:77",
+     "at": "assets/animations.json:87",
      "has": "\"id\": \"ListIndexTool\""
     },
     {
@@ -20470,7 +20470,7 @@
      "has": "...[\"ListIndexTool\","
     },
     {
-     "at": "assets/animations.json:78",
+     "at": "assets/animations.json:88",
      "has": "\"id\": \"IndexMappingTool\""
     },
     {
@@ -20503,7 +20503,7 @@
      "has": "...[\"ListIndexTool\","
     },
     {
-     "at": "assets/animations.json:79",
+     "at": "assets/animations.json:89",
      "has": "\"id\": \"SearchIndexTool\""
     },
     {
@@ -20536,7 +20536,7 @@
      "has": "...[\"ListIndexTool\","
     },
     {
-     "at": "assets/animations.json:80",
+     "at": "assets/animations.json:90",
      "has": "\"id\": \"MsearchTool\""
     },
     {
@@ -20569,7 +20569,7 @@
      "has": "...[\"ListIndexTool\","
     },
     {
-     "at": "assets/animations.json:81",
+     "at": "assets/animations.json:91",
      "has": "\"id\": \"CountTool\""
     },
     {
@@ -20602,7 +20602,7 @@
      "has": "...[\"life_save\", \"life_update\","
     },
     {
-     "at": "assets/animations.json:82",
+     "at": "assets/animations.json:92",
      "has": "\"id\": \"life_save\""
     },
     {
@@ -20635,7 +20635,7 @@
      "has": "...[\"life_save\", \"life_update\","
     },
     {
-     "at": "assets/animations.json:83",
+     "at": "assets/animations.json:93",
      "has": "\"id\": \"life_update\""
     },
     {
@@ -20668,7 +20668,7 @@
      "has": "...[\"life_save\", \"life_update\","
     },
     {
-     "at": "assets/animations.json:84",
+     "at": "assets/animations.json:94",
      "has": "\"id\": \"life_forget\""
     },
     {
@@ -20701,7 +20701,7 @@
      "has": "...[\"find_people\", \"read_person\","
     },
     {
-     "at": "assets/animations.json:85",
+     "at": "assets/animations.json:95",
      "has": "\"id\": \"find_people\""
     },
     {
@@ -20734,7 +20734,7 @@
      "has": "...[\"find_people\", \"read_person\","
     },
     {
-     "at": "assets/animations.json:86",
+     "at": "assets/animations.json:96",
      "has": "\"id\": \"read_person\""
     },
     {
@@ -20767,7 +20767,7 @@
      "has": "...[\"find_people\", \"read_person\","
     },
     {
-     "at": "assets/animations.json:87",
+     "at": "assets/animations.json:97",
      "has": "\"id\": \"speaker_set\""
     },
     {
@@ -20800,7 +20800,7 @@
      "has": "...[\"find_people\", \"read_person\","
     },
     {
-     "at": "assets/animations.json:88",
+     "at": "assets/animations.json:98",
      "has": "\"id\": \"person_update\""
     },
     {
@@ -20833,7 +20833,7 @@
      "has": "...[\"see_own_face\","
     },
     {
-     "at": "assets/animations.json:89",
+     "at": "assets/animations.json:99",
      "has": "\"id\": \"see_own_face\""
     },
     {
@@ -20866,7 +20866,7 @@
      "has": "...[\"see_own_face\","
     },
     {
-     "at": "assets/animations.json:90",
+     "at": "assets/animations.json:100",
      "has": "\"id\": \"see_own_body\""
     },
     {
@@ -20899,7 +20899,7 @@
      "has": "...[\"search_photos\", \"list_photos\","
     },
     {
-     "at": "assets/animations.json:91",
+     "at": "assets/animations.json:101",
      "has": "\"id\": \"search_photos\""
     },
     {
@@ -20931,7 +20931,7 @@
      "has": "...[\"search_photos\", \"list_photos\","
     },
     {
-     "at": "assets/animations.json:92",
+     "at": "assets/animations.json:102",
      "has": "\"id\": \"list_photos\""
     },
     {
@@ -20964,7 +20964,7 @@
      "has": "...[\"search_photos\", \"list_photos\","
     },
     {
-     "at": "assets/animations.json:93",
+     "at": "assets/animations.json:103",
      "has": "\"id\": \"view_photos\""
     },
     {
@@ -20996,7 +20996,7 @@
      "has": "...[\"image_search\", \"image_list\","
     },
     {
-     "at": "assets/animations.json:94",
+     "at": "assets/animations.json:104",
      "has": "\"id\": \"image_search\""
     },
     {
@@ -21028,7 +21028,7 @@
      "has": "...[\"image_search\", \"image_list\","
     },
     {
-     "at": "assets/animations.json:95",
+     "at": "assets/animations.json:105",
      "has": "\"id\": \"image_list\""
     },
     {
@@ -21061,7 +21061,7 @@
      "has": "...[\"image_search\", \"image_list\","
     },
     {
-     "at": "assets/animations.json:96",
+     "at": "assets/animations.json:106",
      "has": "\"id\": \"image_view\""
     },
     {
@@ -21093,7 +21093,7 @@
      "has": "...[\"received_search\", \"received_list\","
     },
     {
-     "at": "assets/animations.json:97",
+     "at": "assets/animations.json:107",
      "has": "\"id\": \"received_search\""
     },
     {
@@ -21126,7 +21126,7 @@
      "has": "...[\"received_search\", \"received_list\","
     },
     {
-     "at": "assets/animations.json:98",
+     "at": "assets/animations.json:108",
      "has": "\"id\": \"received_list\""
     },
     {
@@ -21159,7 +21159,7 @@
      "has": "...[\"received_search\", \"received_list\","
     },
     {
-     "at": "assets/animations.json:99",
+     "at": "assets/animations.json:109",
      "has": "\"id\": \"received_read\""
     },
     {
@@ -21191,7 +21191,7 @@
      "has": "...[\"received_search\", \"received_list\","
     },
     {
-     "at": "assets/animations.json:100",
+     "at": "assets/animations.json:110",
      "has": "\"id\": \"file_send\""
     },
     {
@@ -21252,7 +21252,7 @@
      "has": "...[\"doc_outline\", \"doc_search\","
     },
     {
-     "at": "assets/animations.json:101",
+     "at": "assets/animations.json:111",
      "has": "\"id\": \"doc_outline\""
     },
     {
@@ -21285,7 +21285,7 @@
      "has": "...[\"doc_outline\", \"doc_search\","
     },
     {
-     "at": "assets/animations.json:102",
+     "at": "assets/animations.json:112",
      "has": "\"id\": \"doc_search\""
     },
     {
@@ -21318,7 +21318,7 @@
      "has": "...[\"doc_outline\", \"doc_search\","
     },
     {
-     "at": "assets/animations.json:103",
+     "at": "assets/animations.json:113",
      "has": "\"id\": \"doc_read\""
     },
     {
@@ -21350,7 +21350,7 @@
      "has": "...[\"listen_audio\", \"describe_video\","
     },
     {
-     "at": "assets/animations.json:104",
+     "at": "assets/animations.json:114",
      "has": "\"id\": \"listen_audio\""
     },
     {
@@ -21382,7 +21382,7 @@
      "has": "...[\"listen_audio\", \"describe_video\","
     },
     {
-     "at": "assets/animations.json:105",
+     "at": "assets/animations.json:115",
      "has": "\"id\": \"describe_video\""
     },
     {
@@ -21414,7 +21414,7 @@
      "has": "...[\"listen_audio\", \"describe_video\","
     },
     {
-     "at": "assets/animations.json:106",
+     "at": "assets/animations.json:116",
      "has": "\"id\": \"describe_audio\""
     },
     {
@@ -21447,7 +21447,7 @@
      "has": "...[\"listen_audio\", \"describe_video\","
     },
     {
-     "at": "assets/animations.json:107",
+     "at": "assets/animations.json:117",
      "has": "\"id\": \"search_video\""
     },
     {
@@ -21480,7 +21480,7 @@
      "has": "...[\"listen_audio\", \"describe_video\","
     },
     {
-     "at": "assets/animations.json:108",
+     "at": "assets/animations.json:118",
      "has": "\"id\": \"search_audio\""
     },
     {
@@ -21512,7 +21512,7 @@
      "has": "...[\"dna_overview\", \"dna_traits\","
     },
     {
-     "at": "assets/animations.json:109",
+     "at": "assets/animations.json:119",
      "has": "\"id\": \"dna_overview\""
     },
     {
@@ -21545,7 +21545,7 @@
      "has": "...[\"dna_overview\", \"dna_traits\","
     },
     {
-     "at": "assets/animations.json:110",
+     "at": "assets/animations.json:120",
      "has": "\"id\": \"dna_traits\""
     },
     {
@@ -21578,7 +21578,7 @@
      "has": "...[\"dna_overview\", \"dna_traits\","
     },
     {
-     "at": "assets/animations.json:111",
+     "at": "assets/animations.json:121",
      "has": "\"id\": \"dna_health_risks\""
     },
     {
@@ -21611,7 +21611,7 @@
      "has": "...[\"dna_overview\", \"dna_traits\","
     },
     {
-     "at": "assets/animations.json:112",
+     "at": "assets/animations.json:122",
      "has": "\"id\": \"dna_clinvar\""
     },
     {
@@ -21644,7 +21644,7 @@
      "has": "...[\"dna_overview\", \"dna_traits\","
     },
     {
-     "at": "assets/animations.json:113",
+     "at": "assets/animations.json:123",
      "has": "\"id\": \"dna_drug_response\""
     },
     {
@@ -21677,7 +21677,7 @@
      "has": "...[\"dna_overview\", \"dna_traits\","
     },
     {
-     "at": "assets/animations.json:114",
+     "at": "assets/animations.json:124",
      "has": "\"id\": \"dna_lookup\""
     },
     {
@@ -21710,7 +21710,7 @@
      "has": "...[\"draw\", \"drawing_search\","
     },
     {
-     "at": "assets/animations.json:115",
+     "at": "assets/animations.json:125",
      "has": "\"id\": \"draw\""
     },
     {
@@ -21742,7 +21742,7 @@
      "has": "...[\"draw\", \"drawing_search\","
     },
     {
-     "at": "assets/animations.json:116",
+     "at": "assets/animations.json:126",
      "has": "\"id\": \"drawing_search\""
     },
     {
@@ -21774,7 +21774,7 @@
      "has": "...[\"draw\", \"drawing_search\","
     },
     {
-     "at": "assets/animations.json:117",
+     "at": "assets/animations.json:127",
      "has": "\"id\": \"drawing_list\""
     },
     {
@@ -21807,7 +21807,7 @@
      "has": "...[\"draw\", \"drawing_search\","
     },
     {
-     "at": "assets/animations.json:118",
+     "at": "assets/animations.json:128",
      "has": "\"id\": \"drawing_view\""
     },
     {
@@ -21840,7 +21840,7 @@
      "has": "...[\"compose\", \"song_search\","
     },
     {
-     "at": "assets/animations.json:119",
+     "at": "assets/animations.json:129",
      "has": "\"id\": \"compose\""
     },
     {
@@ -21873,7 +21873,7 @@
      "has": "...[\"compose\", \"song_search\","
     },
     {
-     "at": "assets/animations.json:120",
+     "at": "assets/animations.json:130",
      "has": "\"id\": \"song_search\""
     },
     {
@@ -21906,7 +21906,7 @@
      "has": "...[\"compose\", \"song_search\","
     },
     {
-     "at": "assets/animations.json:121",
+     "at": "assets/animations.json:131",
      "has": "\"id\": \"song_list\""
     },
     {
@@ -21939,7 +21939,7 @@
      "has": "...[\"compose\", \"song_search\","
     },
     {
-     "at": "assets/animations.json:122",
+     "at": "assets/animations.json:132",
      "has": "\"id\": \"song_open\""
     },
     {
@@ -22034,7 +22034,7 @@
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:123",
+     "at": "assets/animations.json:133",
      "has": "\"id\": \"artifact_create.whiteboard\""
     },
     {
@@ -22066,7 +22066,7 @@
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:124",
+     "at": "assets/animations.json:134",
      "has": "\"id\": \"artifact_view.typewriter\""
     },
     {
@@ -22097,7 +22097,7 @@
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:125",
+     "at": "assets/animations.json:135",
      "has": "\"id\": \"artifact_view.whiteboard\""
     },
     {
@@ -22128,7 +22128,7 @@
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:126",
+     "at": "assets/animations.json:136",
      "has": "\"id\": \"artifact_str_replace.typewriter\""
     },
     {
@@ -22160,7 +22160,7 @@
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:127",
+     "at": "assets/animations.json:137",
      "has": "\"id\": \"artifact_str_replace.whiteboard\""
     },
     {
@@ -22192,7 +22192,7 @@
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:128",
+     "at": "assets/animations.json:138",
      "has": "\"id\": \"artifact_insert.typewriter\""
     },
     {
@@ -22223,7 +22223,7 @@
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:129",
+     "at": "assets/animations.json:139",
      "has": "\"id\": \"artifact_insert.whiteboard\""
     },
     {
@@ -22254,7 +22254,7 @@
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:130",
+     "at": "assets/animations.json:140",
      "has": "\"id\": \"artifact_list.typewriter\""
     },
     {
@@ -22285,7 +22285,7 @@
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:131",
+     "at": "assets/animations.json:141",
      "has": "\"id\": \"artifact_list.whiteboard\""
     },
     {
@@ -22317,7 +22317,7 @@
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:132",
+     "at": "assets/animations.json:142",
      "has": "\"id\": \"artifact_export.typewriter\""
     },
     {
@@ -22349,7 +22349,7 @@
      "has": "...[\"artifact_create\", \"artifact_view\","
     },
     {
-     "at": "assets/animations.json:133",
+     "at": "assets/animations.json:143",
      "has": "\"id\": \"artifact_export.whiteboard\""
     },
     {
@@ -22381,7 +22381,7 @@
      "has": "...[\"ask_user\", \"stay_silent\","
     },
     {
-     "at": "assets/animations.json:134",
+     "at": "assets/animations.json:144",
      "has": "\"id\": \"ask_user\""
     },
     {
@@ -22446,7 +22446,7 @@
      "has": "...[\"ask_user\", \"stay_silent\","
     },
     {
-     "at": "assets/animations.json:135",
+     "at": "assets/animations.json:145",
      "has": "\"id\": \"stay_silent\""
     },
     {
@@ -22477,7 +22477,7 @@
      "has": "...[\"ask_user\", \"stay_silent\","
     },
     {
-     "at": "assets/animations.json:136",
+     "at": "assets/animations.json:146",
      "has": "\"id\": \"reach_out\""
     },
     {
@@ -22509,7 +22509,7 @@
      "has": "...[\"ask_user\", \"stay_silent\","
     },
     {
-     "at": "assets/animations.json:137",
+     "at": "assets/animations.json:147",
      "has": "\"id\": \"reach_out_list\""
     },
     {
@@ -22541,7 +22541,7 @@
      "has": "...[\"ask_user\", \"stay_silent\","
     },
     {
-     "at": "assets/animations.json:138",
+     "at": "assets/animations.json:148",
      "has": "\"id\": \"proactive_update\""
     },
     {
@@ -22573,7 +22573,7 @@
      "has": "...[\"task_create\", \"task_update\","
     },
     {
-     "at": "assets/animations.json:139",
+     "at": "assets/animations.json:149",
      "has": "\"id\": \"task_create\""
     },
     {
@@ -22610,7 +22610,7 @@
      "has": "...[\"task_create\", \"task_update\","
     },
     {
-     "at": "assets/animations.json:140",
+     "at": "assets/animations.json:150",
      "has": "\"id\": \"task_update\""
     },
     {
@@ -22647,7 +22647,7 @@
      "has": "...[\"task_create\", \"task_update\","
     },
     {
-     "at": "assets/animations.json:141",
+     "at": "assets/animations.json:151",
      "has": "\"id\": \"task_list\""
     },
     {
@@ -22684,7 +22684,7 @@
      "has": "...[\"trigger_create\", \"trigger_update\","
     },
     {
-     "at": "assets/animations.json:142",
+     "at": "assets/animations.json:152",
      "has": "\"id\": \"trigger_create\""
     },
     {
@@ -22721,7 +22721,7 @@
      "has": "...[\"trigger_create\", \"trigger_update\","
     },
     {
-     "at": "assets/animations.json:143",
+     "at": "assets/animations.json:153",
      "has": "\"id\": \"trigger_update\""
     },
     {
@@ -22758,7 +22758,7 @@
      "has": "...[\"trigger_create\", \"trigger_update\","
     },
     {
-     "at": "assets/animations.json:144",
+     "at": "assets/animations.json:154",
      "has": "\"id\": \"trigger_list\""
     },
     {
@@ -22795,7 +22795,7 @@
      "has": "...[\"trigger_create\", \"trigger_update\","
     },
     {
-     "at": "assets/animations.json:145",
+     "at": "assets/animations.json:155",
      "has": "\"id\": \"trigger_history\""
     },
     {
@@ -22832,7 +22832,7 @@
      "has": "...[\"trigger_create\", \"trigger_update\","
     },
     {
-     "at": "assets/animations.json:146",
+     "at": "assets/animations.json:156",
      "has": "\"id\": \"trigger_delete\""
     },
     {
@@ -22869,7 +22869,7 @@
      "has": "[\"agent_run\", \"robot_station\"],"
     },
     {
-     "at": "assets/animations.json:147",
+     "at": "assets/animations.json:157",
      "has": "\"id\": \"agent_run\""
     },
     {
@@ -22907,7 +22907,7 @@
      "has": "[\"robot_dock_out\", \"robot_bay\"],"
     },
     {
-     "at": "assets/animations.json:182",
+     "at": "assets/animations.json:192",
      "has": "\"id\": \"robot_dock_out\""
     },
     {
@@ -22940,7 +22940,7 @@
      "has": "[\"robot_lift_up\", \"robot_bay\"],"
     },
     {
-     "at": "assets/animations.json:183",
+     "at": "assets/animations.json:193",
      "has": "\"id\": \"robot_lift_up\""
     },
     {
@@ -22973,7 +22973,7 @@
      "has": "[\"robot_dock_in\", \"robot_bay\"],"
     },
     {
-     "at": "assets/animations.json:184",
+     "at": "assets/animations.json:194",
      "has": "\"id\": \"robot_dock_in\""
     },
     {
@@ -23006,7 +23006,7 @@
      "has": "[\"robot_lift_down\", \"robot_bay\"],"
     },
     {
-     "at": "assets/animations.json:185",
+     "at": "assets/animations.json:198",
      "has": "\"id\": \"robot_lift_down\""
     },
     {
@@ -23039,7 +23039,7 @@
      "has": "...[\"agent_wait\", \"agent_stop\","
     },
     {
-     "at": "assets/animations.json:148",
+     "at": "assets/animations.json:158",
      "has": "\"id\": \"agent_wait\""
     },
     {
@@ -23083,7 +23083,7 @@
      "has": "...[\"agent_wait\", \"agent_stop\","
     },
     {
-     "at": "assets/animations.json:149",
+     "at": "assets/animations.json:159",
      "has": "\"id\": \"agent_stop\""
     },
     {
@@ -23121,7 +23121,7 @@
      "has": "...[\"agent_wait\", \"agent_stop\","
     },
     {
-     "at": "assets/animations.json:150",
+     "at": "assets/animations.json:160",
      "has": "\"id\": \"parent_message\""
     },
     {
@@ -23164,7 +23164,7 @@
      "has": "...[\"agent_wait\", \"agent_stop\","
     },
     {
-     "at": "assets/animations.json:151",
+     "at": "assets/animations.json:161",
      "has": "\"id\": \"agent_message\""
     },
     {
@@ -23207,7 +23207,7 @@
      "has": "...[\"agent_wait\", \"agent_stop\","
     },
     {
-     "at": "assets/animations.json:152",
+     "at": "assets/animations.json:162",
      "has": "\"id\": \"agent_list\""
     },
     {
@@ -23239,7 +23239,7 @@
      "has": "...[\"agent_wait\", \"agent_stop\","
     },
     {
-     "at": "assets/animations.json:153",
+     "at": "assets/animations.json:163",
      "has": "\"id\": \"agent_status\""
     },
     {
@@ -23271,7 +23271,7 @@
      "has": "\"shell_run\","
     },
     {
-     "at": "assets/animations.json:154",
+     "at": "assets/animations.json:164",
      "has": "\"id\": \"shell_run\""
     },
     {
@@ -23308,7 +23308,7 @@
      "has": "\"shell_output\","
     },
     {
-     "at": "assets/animations.json:155",
+     "at": "assets/animations.json:165",
      "has": "\"id\": \"shell_output\""
     },
     {
@@ -23345,7 +23345,7 @@
      "has": "\"shell_stop\","
     },
     {
-     "at": "assets/animations.json:156",
+     "at": "assets/animations.json:166",
      "has": "\"id\": \"shell_stop\""
     },
     {
@@ -23382,7 +23382,7 @@
      "has": "\"file_view\","
     },
     {
-     "at": "assets/animations.json:157",
+     "at": "assets/animations.json:167",
      "has": "\"id\": \"file_view\""
     },
     {
@@ -23419,7 +23419,7 @@
      "has": "\"file_create\","
     },
     {
-     "at": "assets/animations.json:158",
+     "at": "assets/animations.json:168",
      "has": "\"id\": \"file_create\""
     },
     {
@@ -23456,7 +23456,7 @@
      "has": "\"file_str_replace\","
     },
     {
-     "at": "assets/animations.json:159",
+     "at": "assets/animations.json:169",
      "has": "\"id\": \"file_str_replace\""
     },
     {
@@ -23493,7 +23493,7 @@
      "has": "\"file_insert\","
     },
     {
-     "at": "assets/animations.json:160",
+     "at": "assets/animations.json:170",
      "has": "\"id\": \"file_insert\""
     },
     {
@@ -23530,7 +23530,7 @@
      "has": "\"file_move\","
     },
     {
-     "at": "assets/animations.json:161",
+     "at": "assets/animations.json:171",
      "has": "\"id\": \"file_move\""
     },
     {
@@ -23567,7 +23567,7 @@
      "has": "\"file_delete\","
     },
     {
-     "at": "assets/animations.json:162",
+     "at": "assets/animations.json:172",
      "has": "\"id\": \"file_delete\""
     },
     {
@@ -23604,7 +23604,7 @@
      "has": "\"file_open\","
     },
     {
-     "at": "assets/animations.json:163",
+     "at": "assets/animations.json:173",
      "has": "\"id\": \"file_open\""
     },
     {
@@ -23641,7 +23641,7 @@
      "has": "\"computer\","
     },
     {
-     "at": "assets/animations.json:164",
+     "at": "assets/animations.json:174",
      "has": "\"id\": \"computer\""
     },
     {
@@ -23678,7 +23678,7 @@
      "has": "\"web_search\","
     },
     {
-     "at": "assets/animations.json:165",
+     "at": "assets/animations.json:175",
      "has": "\"id\": \"web_search\""
     },
     {
@@ -23715,7 +23715,7 @@
      "has": "\"web_fetch\","
     },
     {
-     "at": "assets/animations.json:166",
+     "at": "assets/animations.json:176",
      "has": "\"id\": \"web_fetch\""
     },
     {
@@ -23752,7 +23752,7 @@
      "has": "\"engram_search\","
     },
     {
-     "at": "assets/animations.json:167",
+     "at": "assets/animations.json:177",
      "has": "\"id\": \"engram_search\""
     },
     {
@@ -23789,7 +23789,7 @@
      "has": "\"engram_inspect\","
     },
     {
-     "at": "assets/animations.json:168",
+     "at": "assets/animations.json:178",
      "has": "\"id\": \"engram_inspect\""
     },
     {
@@ -23826,7 +23826,7 @@
      "has": "\"engram_card\","
     },
     {
-     "at": "assets/animations.json:169",
+     "at": "assets/animations.json:179",
      "has": "\"id\": \"engram_card\""
     },
     {
@@ -23863,7 +23863,7 @@
      "has": "\"engram_contact\","
     },
     {
-     "at": "assets/animations.json:170",
+     "at": "assets/animations.json:180",
      "has": "\"id\": \"engram_contact\""
     },
     {
@@ -23900,7 +23900,7 @@
      "has": "\"engram_save\","
     },
     {
-     "at": "assets/animations.json:171",
+     "at": "assets/animations.json:181",
      "has": "\"id\": \"engram_save\""
     },
     {
@@ -23937,7 +23937,7 @@
      "has": "\"engram_list\","
     },
     {
-     "at": "assets/animations.json:172",
+     "at": "assets/animations.json:182",
      "has": "\"id\": \"engram_list\""
     },
     {
@@ -23974,7 +23974,7 @@
      "has": "\"engram_delete\","
     },
     {
-     "at": "assets/animations.json:173",
+     "at": "assets/animations.json:183",
      "has": "\"id\": \"engram_delete\""
     },
     {
@@ -24011,7 +24011,7 @@
      "has": "\"engram_block\","
     },
     {
-     "at": "assets/animations.json:174",
+     "at": "assets/animations.json:184",
      "has": "\"id\": \"engram_block\""
     },
     {
@@ -24048,7 +24048,7 @@
      "has": "\"engram_offer_make\","
     },
     {
-     "at": "assets/animations.json:175",
+     "at": "assets/animations.json:185",
      "has": "\"id\": \"engram_offer_make\""
     },
     {
@@ -24085,7 +24085,7 @@
      "has": "\"engram_offer_deliver\","
     },
     {
-     "at": "assets/animations.json:176",
+     "at": "assets/animations.json:186",
      "has": "\"id\": \"engram_offer_deliver\""
     },
     {
@@ -24122,7 +24122,7 @@
      "has": "\"engram_offer_accept\","
     },
     {
-     "at": "assets/animations.json:177",
+     "at": "assets/animations.json:187",
      "has": "\"id\": \"engram_offer_accept\""
     },
     {
@@ -24159,7 +24159,7 @@
      "has": "\"engram_offer_decline\","
     },
     {
-     "at": "assets/animations.json:178",
+     "at": "assets/animations.json:188",
      "has": "\"id\": \"engram_offer_decline\""
     },
     {
@@ -24196,7 +24196,7 @@
      "has": "[\"external_mcp\", \"plasma_core\"],"
     },
     {
-     "at": "assets/animations.json:181",
+     "at": "assets/animations.json:191",
      "has": "\"id\": \"external_mcp\""
     },
     {
@@ -24399,7 +24399,7 @@
      "has": "pub async fn file(State(app)"
     },
     {
-     "at": "src/ui/chat/collective/talk-parts.tsx:52",
+     "at": "src/ui/chat/collective/talk-parts.tsx:60",
      "has": "export function ReceivedFiles("
     }
    ],
@@ -24457,7 +24457,7 @@
    "text": "The offer card shows spec, price, delivery time, validity and state; accepting asks first with price, deadline and the no-refund rule, and the buttons close once pressed.",
    "impl": [
     {
-     "at": "src/ui/chat/collective/offers.tsx:169",
+     "at": "src/ui/chat/collective/offers.tsx:186",
      "has": "export function AcceptDialog("
     },
     {
@@ -24481,7 +24481,7 @@
    "text": "Mirrored engram replies can be rated like in BlackShard's chat.",
    "impl": [
     {
-     "at": "src/ui/chat/collective/rating.tsx:100",
+     "at": "src/ui/chat/collective/rating.tsx:103",
      "has": "export function RatingPicker("
     }
    ],
@@ -24498,7 +24498,7 @@
    "text": "Block and the read-only pay limit show only to a world on the owner's key.",
    "impl": [
     {
-     "at": "src/ui/chat/collective/contact-frame.tsx:200",
+     "at": "src/ui/chat/collective/contact-frame.tsx:213",
      "has": "{owner && <BlockButton"
     }
    ],
