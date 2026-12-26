@@ -339,7 +339,7 @@ pub async fn run(state: &AppState, data: Arc<UserData>, report: Report) -> Resul
     let index = match super::discovery::build(state, &data).await {
         Ok(built) => built,
         Err(error) => {
-            eprintln!("discovery index not built; the published one stays: {error}");
+            crate::logs::line("discovery_index_failed", &[("kind", crate::noted::Kind::kind(&error).into())]);
             None
         }
     };

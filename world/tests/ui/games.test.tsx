@@ -36,6 +36,10 @@ function chess(over: Partial<GameView> = {}): GameView {
     },
     dama: null,
     tavla: null,
+    darts: null,
+    archery: null,
+    bowling: null,
+    pool: null,
     created_at: 1,
     ...over,
   };
@@ -145,7 +149,7 @@ describe("the game pane", () => {
       await vi.waitFor(() => expect(document.querySelector("[data-game-picker]")).not.toBeNull());
       expect(r.$("[data-game-picker]")).not.toBeNull();
       const names = [...document.querySelectorAll("[data-game-picker] [data-kind]")].map((e) => e.querySelector("span")!.textContent);
-      expect(names).toEqual(lang === "tr" ? ["Satranç", "Dama", "Tavla"] : ["Chess", "Turkish draughts", "Backgammon"]);
+      expect(names).toEqual(lang === "tr" ? ["Satranç", "Dama", "Tavla", "Dart", "Bilardo", "Bowling", "Okçuluk"] : ["Chess", "Turkish draughts", "Backgammon", "Darts", "Pool", "Bowling", "Archery"]);
       expect(r.$('[data-action="start-game"]')!.textContent).toBe(lang === "tr" ? "Oyunu başlat" : "Start the game");
       fireEvent.click(r.$('[data-kind="dama"]')!);
       fireEvent.click(r.$('[data-action="start-game"]')!);
@@ -185,6 +189,113 @@ describe("the game pane", () => {
     await settle();
     expect(games.move).toHaveBeenCalledWith({ from: 24, to: 18 });
     expect(point(13).getAttribute("aria-label")).toBe("13. nokta, Sen: 5 pul");
+    expect(r.$("[data-score-label]")!.textContent).toBe("Puan");
     expect(point(12).getAttribute("aria-label")).toBe("12. nokta, Deniz: 5 pul");
+  });
+
+  it("throws darts in Turkish: the board, the visit and points left, a quick aim, a nudge and the throw", async () => {
+    const view: GameView = {
+      ...chess(),
+      kind: "darts",
+      chess: null,
+      darts: { left: [281, 301], visit: [{ x: 0, y: 103, points: 60, ring: "triple", number: 20 }], last: { by: "engram", hits: [{ x: 3, y: 2, points: 50, ring: "bull", number: 0 }], bust: false } },
+    };
+    const { r, games } = await open("tr", { game: view, offer: null });
+    expect(r.$("[data-game-pane] h2")!.textContent).toBe("Dart");
+    expect(r.$("[data-score-label]")!.textContent).toBe("Oyunlar");
+    expect(r.$("[data-score]")!.getAttribute("aria-label")).toBe("Skor: Oyunlar");
+    fireEvent.click(r.$("[data-game-pane] [data-disclosure] button")!);
+    await settle(2);
+    expect(r.$('[data-rules="darts"]')!.textContent).toContain("bitirmek için çift gerekmez");
+    expect(r.$("[data-game-status]")!.textContent).toBe("Atış sırası sende");
+    expect(r.$('[data-seat="owner"] [data-seat-score]')!.textContent).toBe("281");
+    expect(r.$('[data-skill="darts"]')!.textContent).toContain("T20 · 60");
+    expect(r.$('[aria-label="Dart tahtası"]')).not.toBeNull();
+    expect(document.querySelectorAll('[data-landed="mine"]').length).toBe(1);
+    expect(r.$('[data-action="shoot"]')!.textContent).toBe("Dartı at");
+    fireEvent.click([...document.querySelectorAll("[data-skill-controls] button")].find((b) => b.textContent === "Bull")!);
+    fireEvent.keyDown(r.$('[aria-label="Dart tahtası"]')!, { key: "ArrowUp" });
+    await settle(2);
+    fireEvent.click(r.$('[data-action="shoot"]')!);
+    await settle();
+    expect(games.move).toHaveBeenCalledWith({ aim: { x: 0, y: 4, power: 0.65 } });
+  });
+
+  it("shoots arrows in English with the draw set on its slider, and shows the end and the arrows", async () => {
+    const view: GameView = {
+      ...chess(),
+      kind: "archery",
+      chess: null,
+      archery: { totals: [27, 25], end: [{ x: 1, y: 1, points: 10, inner: true }], last: { by: "engram", arrows: [] }, ends: 1, of: 4 },
+    };
+    const { r, games } = await open("en", { game: view, offer: null });
+    expect(r.$('[data-skill="archery"]')!.textContent).toContain("End 2 of 4");
+    expect(r.$('[data-skill="archery"]')!.textContent).toContain("10X");
+    expect(r.$('[data-seat="engram"] [data-seat-score]')!.textContent).toBe("25");
+    const draw = r.$('[data-skill-controls] input[aria-label="Draw"]') as HTMLInputElement;
+    fireEvent.change(draw, { target: { value: "0.9" } });
+    await settle(2);
+    fireEvent.click(r.$('[data-action="shoot"]')!);
+    await settle();
+    expect(games.move).toHaveBeenCalledWith({ aim: { x: 0, y: 0, power: 0.9 } });
+  });
+
+  it("bowls in Turkish with release, aim, spin and power, and keeps a score card with strikes and spares", async () => {
+    const pins = [[0, 9], [-0.15, 9.26], [0.15, 9.26], [-0.3, 9.53], [0, 9.53], [0.3, 9.53], [-0.46, 9.79], [-0.15, 9.79], [0.15, 9.79], [0.46, 9.79]];
+    const view: GameView = {
+      ...chess(),
+      kind: "bowling",
+      chess: null,
+      bowling: { owner: { frames: [[10], [7, 3]], total: 20, running: [20, null] }, engram: { frames: [[10]], total: 0, running: [null] }, standing: Array(10).fill(true), pins, last: { by: "engram", path: [[0, 0], [0.02, 4.5], [0.05, 9]], gutter: false, down: [0, 2] }, lane: 9, width: 1.05 },
+    };
+    const { r, games } = await open("tr", { game: view, offer: null });
+    const card = r.$("[data-scorecard]")!.textContent!;
+    expect(card).toContain("X");
+    expect(card).toContain("7 /");
+    const rows = [...document.querySelectorAll("[data-scorecard] tbody tr")];
+    const running = (row: Element) => [...row.querySelectorAll("[data-running]")].slice(0, 3).map((c) => c.textContent);
+    expect(running(rows[0])).toEqual(["20", "", ""]);
+    expect(rows[0].querySelector("[data-card-total]")!.textContent).toBe("20");
+    expect(running(rows[1])).toEqual(["", "", ""]);
+    expect(rows[1].querySelector("[data-card-total]")!.textContent).toBe("");
+    expect(r.$("[data-score-label]")!.textContent).toBe("Oyunlar");
+    fireEvent.click(r.$("[data-game-pane] [data-disclosure] button")!);
+    await settle(2);
+    expect(r.$('[data-rules="bowling"]')!.textContent).toContain("bonus atışları gelince yazılır");
+    expect(r.$('[aria-label="Bowling pisti"]')).not.toBeNull();
+    expect(document.querySelectorAll('[data-pin][data-standing="yes"]').length).toBe(10);
+    expect(r.$("[data-bowl-aim]")).not.toBeNull();
+    const spin = r.$('[data-skill-controls] input[aria-label="Falso"]') as HTMLInputElement;
+    fireEvent.change(spin, { target: { value: "0.75" } });
+    await settle(2);
+    fireEvent.click(r.$('[data-action="shoot"]')!);
+    await settle();
+    const sent = (games.move.mock.calls as unknown as [{ aim: { x: number; y: number; power: number; spin: number } }][])[0][0].aim;
+    expect(sent.spin).toBe(0.5);
+    expect(sent.power).toBe(0.7);
+    expect(sent.x).toBeCloseTo(0.15 * (1.05 / 2 - 0.108), 6);
+  });
+
+  it("plays pool in English: groups, the last foul, the cue aimed at the nearest ball and turned with the keys", async () => {
+    const view: GameView = {
+      ...chess(),
+      kind: "pool",
+      chess: null,
+      pool: { shots: 3, balls: [{ id: 0, x: 0.5, y: 0.56 }, { id: 3, x: 1.0, y: 0.56 }, { id: 11, x: 2, y: 1 }], groups: ["solids", "stripes"], last: { by: "engram", frames: [], first: 9, potted: [], foul: "wrong_ball" }, width: 2.24, height: 1.12, ball: 0.028575 },
+    };
+    const { r, games } = await open("en", { game: view, offer: null });
+    expect(r.$('[data-skill="pool"]')!.textContent).toContain("You: Solids · Deniz: Stripes");
+    expect(r.$('[data-skill="pool"]')!.textContent).toContain("Foul: the wrong ball first");
+    expect(r.$("[data-score-label]")!.textContent).toBe("Games");
+    fireEvent.click(r.$("[data-game-pane] [data-disclosure] button")!);
+    await settle(2);
+    expect(r.$('[data-rules="pool"]')!.textContent).toContain("potting the 8 early loses");
+    expect(document.querySelectorAll("[data-ball]").length).toBe(3);
+    expect(r.$("[data-pool-cue]")).not.toBeNull();
+    fireEvent.keyDown(r.$('[aria-label="Pool table"]')!, { key: "ArrowLeft" });
+    await settle(2);
+    fireEvent.click(r.$('[data-action="shoot"]')!);
+    await settle();
+    expect(games.move).toHaveBeenCalledWith({ aim: { x: 0.5, y: 0, power: 0.5 } });
   });
 });

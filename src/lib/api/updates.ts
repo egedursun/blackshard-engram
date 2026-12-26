@@ -28,5 +28,6 @@ export const updatesApi = {
   updatesCheck: () => call<UpdateStatus>("updates_check"),
   updatesInstall: () => call<UpdateStatus>("updates_install"),
   updatesLater: () => call<UpdateStatus>("updates_later"),
+  logsReveal: () => call<void>("logs_reveal"),
   onUpdatesStatus: (handler: (status: UpdateStatus) => void) => subscribe<UpdateStatus>("updates://status", handler),
 };

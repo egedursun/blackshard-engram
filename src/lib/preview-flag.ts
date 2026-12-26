@@ -5,8 +5,8 @@ export const isPreview =
 
 export const isRemote = phoneApp || (isPreview && new URLSearchParams(window.location.search).has("remote"));
 
-export function previewParams(): { user: boolean; page: string | null; lang: string | null } {
-  if (!isPreview) return { user: false, page: null, lang: null };
+export function previewParams(): { user: boolean; page: string | null; lang: string | null; world: boolean } {
+  if (!isPreview) return { user: false, page: null, lang: null, world: false };
   const params = new URLSearchParams(window.location.search);
-  return { user: params.has("user"), page: params.get("page"), lang: params.get("lang") };
+  return { user: params.has("user"), page: params.get("page"), lang: params.get("lang"), world: params.has("world") };
 }

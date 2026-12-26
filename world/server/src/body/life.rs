@@ -1182,7 +1182,7 @@ impl Stage {
         let shown = act.show.clone().or(screen);
         let anim = life::anim_of(act.kind.name, act.variant);
         let timing = anims::timing(&anim);
-        let board = (act.kind.name == life::BOARD_GAME).then(|| self.life.board.clone()).flatten();
+        let board = life::is_staged(act.kind.name).then(|| self.life.board.clone()).flatten();
         let item = act.copy.map(|c| c.id.clone());
         let facing = act.copy.and_then(|c| super::heading_of(point(c.stand), point(c.look)));
         if let Some(a) = self.actors.get_mut(AGENT) {
