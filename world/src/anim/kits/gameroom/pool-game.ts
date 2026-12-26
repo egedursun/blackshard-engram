@@ -17,12 +17,15 @@ export const POOL_GAME = {
   ball: 0.028575,
   target: 0.6,
   watch: 0.5,
-  margin: 0.5,
+  margin: 0.55,
   walk: 0.9,
   step: 0.02,
   tries: 120,
   pivot: 0.9,
   stowed: 0.012,
+  clear: 0.2,
+  settle: 1.6,
+  edge: 0.24,
 };
 
 const G = POOL_GAME;
@@ -33,7 +36,9 @@ type Shot = { engram: boolean; at: number; d2: Vec2; fps: number; frames: At[][]
 
 export type PoolPlan = { balls: At[]; shot: Shot | null };
 
-type Out = { st: Stance; out: Where[]; back: Where[]; walk: number; strike: number };
+type Leg = { from: Where; path: Where[]; to: Where; turnAt: "start" | "end" };
+
+type Out = { st: Stance; out: Leg; back: Leg; walk: number; strike: number };
 
 export function poolPlan(board: Staged | null | undefined, tb: Pick<Table, "L">): PoolPlan | null {
   const stage = board?.view.skill?.pool;
@@ -73,36 +78,55 @@ function cueOf(balls: At[]): At | undefined {
 export function rootAny(tb: Pick<Table, "L">, cue: Vec2, d2: Vec2): Root {
   const heading = Math.atan2(d2[0], d2[1]) + POOL.open;
   const at = (b: number): Vec2 => [cue[0] - d2[0] * b + d2[1] * POOL.root.side, cue[1] - d2[1] * b - d2[0] * POOL.root.side];
+  const outside = (p: Vec2) => Math.abs(p[0]) >= tb.L.w / 2 + G.edge || Math.abs(p[1]) >= tb.L.d / 2 + G.edge;
   let back = POOL.root.back;
-  for (let i = 0; i < G.tries && !clearOfTable(tb.L, at(back), heading); i++) back += G.step;
+  for (let i = 0; i < G.tries && !(clearOfTable(tb.L, at(back), heading) && outside(at(back))); i++) back += G.step;
   return { root: at(back), heading, back };
 }
 
-function crosses(a: Vec2, b: Vec2, hx: number, hz: number): boolean {
-  for (let i = 1; i < 20; i++) {
-    const k = i / 20;
-    const x = a[0] + (b[0] - a[0]) * k;
-    const z = a[1] + (b[1] - a[1]) * k;
-    if (Math.abs(x) < hx && Math.abs(z) < hz) return true;
-  }
-  return false;
+function ringOf(tb: Pick<Table, "L">): { hx: number; hz: number } {
+  return { hx: tb.L.w / 2 + G.margin, hz: tb.L.d / 2 + G.margin };
+}
+
+function onRing(p: Vec2, hx: number, hz: number): Vec2 {
+  const dx = hx - Math.abs(p[0]);
+  const dz = hz - Math.abs(p[1]);
+  if (dx <= 0 || dz <= 0) return [Math.max(-hx, Math.min(hx, p[0])), Math.max(-hz, Math.min(hz, p[1]))];
+  return dx < dz ? [Math.sign(p[0]) * hx, p[1]] : [p[0], Math.sign(p[1]) * hz];
+}
+
+function along(p: Vec2, hx: number, hz: number): number {
+  const [x, z] = p;
+  if (z >= hz - 1e-9) return hx - x;
+  if (x <= -hx + 1e-9) return 2 * hx + (hz - z);
+  if (z <= -hz + 1e-9) return 2 * hx + 2 * hz + (x + hx);
+  return 4 * hx + 2 * hz + (z + hz);
 }
 
 export function around(tb: Pick<Table, "L">, a: Vec2, b: Vec2): Vec2[] {
-  const hx = tb.L.w / 2 + G.margin;
-  const hz = tb.L.d / 2 + G.margin;
-  const inner = [hx * 0.9, hz * 0.9] as const;
-  const corners: Vec2[] = [
-    [hx, hz],
-    [-hx, hz],
-    [-hx, -hz],
-    [hx, -hz],
+  const { hx, hz } = ringOf(tb);
+  const pa = onRing(a, hx, hz);
+  const pb = onRing(b, hx, hz);
+  const per = 4 * hx + 4 * hz;
+  const mod = (v: number) => ((v % per) + per) % per;
+  const corners: [number, Vec2][] = [
+    [0, [hx, hz]],
+    [2 * hx, [-hx, hz]],
+    [2 * hx + 2 * hz, [-hx, -hz]],
+    [4 * hx + 2 * hz, [hx, -hz]],
   ];
-  const options: Vec2[][] = [[a, b], ...corners.map((c) => [a, c, b])];
-  for (let i = 0; i < 4; i++) options.push([a, corners[i], corners[(i + 1) % 4], b], [a, corners[(i + 1) % 4], corners[i], b]);
-  const len = (p: Vec2[]) => p.slice(1).reduce((s, q, i) => s + Math.hypot(q[0] - p[i][0], q[1] - p[i][1]), 0);
-  const ok = options.filter((p) => p.slice(1).every((q, i) => !crosses(p[i], q, inner[0], inner[1])));
-  return (ok.length ? ok : options).sort((x, y) => len(x) - len(y))[0];
+  const sa = along(pa, hx, hz);
+  const sb = along(pb, hx, hz);
+  const forward = mod(sb - sa);
+  const dir = forward <= per / 2 ? 1 : -1;
+  const span = dir > 0 ? forward : per - forward;
+  const ordered = corners
+    .map(([at, c]) => [dir > 0 ? mod(at - sa) : mod(sa - at), c] as [number, Vec2])
+    .filter(([d]) => d > 1e-6 && d < span - 1e-6)
+    .sort((x, y) => x[0] - y[0])
+    .map(([, c]) => c);
+  const path: Vec2[] = [a, pa, ...ordered, pb, b];
+  return path.filter((p, i) => i === 0 || Math.hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1]) > 1e-3);
 }
 
 function local(tb: Table, w: Where): Vec2 {
@@ -127,10 +151,17 @@ function outOf(tb: Table, shot: Shot): Out | null {
   const r = rootAny(tb, c, shot.d2);
   const st = stanceOf(tb, "E", c, shot.d2, target, [c, ...others], r);
   const home = homeOf(tb, "E");
-  const path = around(tb, local(tb, home), r.root);
-  const out = path.map((p, i) => world(tb, p, i === path.length - 1 ? st.root.heading : home.heading));
-  const back = [...out].reverse();
-  const walk = 2 * G.pivot + length(out) / G.walk;
+  const h = local(tb, home);
+  const ring = around(tb, h, r.root);
+  const toward = ring[1] ?? r.root;
+  const n = Math.hypot(toward[0] - h[0], toward[1] - h[1]) || 1;
+  const step = Math.min(G.clear, n * 0.5);
+  const near: Vec2 = [h[0] + ((toward[0] - h[0]) / n) * step, h[1] + ((toward[1] - h[1]) / n) * step];
+  const pts = [near, ...ring.slice(1, -1)];
+  const path = pts.map((p) => world(tb, p, 0));
+  const out: Leg = { from: home, path, to: st.root, turnAt: "end" };
+  const back: Leg = { from: st.root, path: [...path].reverse(), to: home, turnAt: "start" };
+  const walk = G.pivot + G.settle + length(path) / G.walk;
   return { st, out, back, walk, strike: shot.at + walk + (POOL.strike - POOL.slotMarks[1]) };
 }
 
@@ -168,23 +199,30 @@ function clockOf(ctx: Pick<Ctx, "started">, phase: Phase, t: number, cycle: numb
   return (ctx.started ?? 0) + (phase === "enter" ? t : POOL.enter + cycle * gameLoop() + t);
 }
 
-function walking(path: Where[], v: number, t: number): Frame {
-  const a = path[0];
-  const b = path[1] ?? a;
-  const travel = Math.atan2(b.x - a.x, b.y - a.y);
-  const spin = a.heading + Math.atan2(Math.sin(travel - a.heading), Math.cos(travel - a.heading));
-  if (v < G.pivot) return stepPath([a, { ...a, heading: spin }], v / G.pivot, (o) => uprightFrame(o, t));
-  const p = pathOf(path.map((w) => ({ x: w.x, y: w.y })));
+function walking(leg: Leg, v: number, t: number): Frame {
+  const p = pathOf(leg.path.map((w) => ({ x: w.x, y: w.y })));
   const seconds = Math.max(0.01, p.length / G.walk);
-  const end = path[path.length - 1];
-  const prev = path[path.length - 2] ?? a;
-  const arrive = Math.atan2(end.x - prev.x, end.y - prev.y);
-  if (v >= G.pivot + seconds) {
-    const from = end.heading + Math.atan2(Math.sin(arrive - end.heading), Math.cos(arrive - end.heading));
-    return stepPath([{ ...end, heading: from }, end], clamp01((v - G.pivot - seconds) / G.pivot), (o) => uprightFrame(o, t));
+  const speed = easedSpeed(p.length, seconds);
+  const at = (d: number) => walkAlong(p, d, t, undefined, undefined, undefined, undefined, speed);
+  const first = at(0);
+  const last = at(p.length);
+  const start: Where = { x: first.x, y: first.y, heading: first.heading };
+  const end: Where = { x: last.x, y: last.y, heading: last.heading };
+  const near = (a: Where, b: Where): Where => ({ ...b, heading: a.heading + Math.atan2(Math.sin(b.heading - a.heading), Math.cos(b.heading - a.heading)) });
+  const head = leg.turnAt === "start" ? G.settle : G.pivot;
+  const tail = leg.turnAt === "end" ? G.settle : G.pivot;
+  const body = (o: Where) => uprightFrame(o, t);
+  if (v < head) {
+    const route = leg.turnAt === "start" ? [leg.from, { ...start, heading: leg.from.heading }, near(leg.from, start)] : [leg.from, near(leg.from, start)];
+    return stepPath(route, v / head, body);
   }
-  const k = (v - G.pivot) / seconds;
-  const f = walkAlong(p, p.length * smooth(clamp01(k)), t, arrive, spin, undefined, undefined, easedSpeed(p.length, seconds));
+  if (v >= head + seconds) {
+    const k = clamp01((v - head - seconds) / tail);
+    const turned = near(end, { ...end, heading: leg.to.heading });
+    const route = leg.turnAt === "end" ? [end, turned, { ...leg.to, heading: turned.heading }] : [end, near(end, leg.to)];
+    return stepPath(route, k, body);
+  }
+  const f = at(p.length * smooth(clamp01((v - head) / seconds)));
   const c = uprightFrame({ x: f.x, y: f.y, heading: f.heading }, t);
   f.hands = { R: c.hands.R, L: c.hands.L };
   f.held = c.held;
@@ -227,11 +265,26 @@ function poolGameBody(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
     return shown(shotWith(tb, o.st, "E", u, t, o.st.root, ballNow), opening(u));
   }
   const w = u - POOL.slotMarks[10];
-  if (w < o.walk) return shown(walking(o.back.map((p, i) => (i === 0 ? { ...p, heading: o.st.root.heading } : { ...p, heading: i === o.back.length - 1 ? homeOf(tb, "E").heading : p.heading })), w, t), 1);
+  if (w < o.walk) return shown(walking(o.back, w, t), 1);
   return shown(watchFrame(tb, plan, now, t), 1);
 }
 
 export const poolGameFrame = fadeHeld(poolGameBody);
+
+function demoOut(): Out | null {
+  const s = spot(copiesOf("pool_table")[0].id);
+  const tb = tableFor(s);
+  const sc = scriptOf(tb.L, "alone");
+  const balls = sc.starts[0].map(([x, z], id) => ({ id, x, z }));
+  return outOf(tb, { engram: true, at: 0, d2: sc.dirs[0], fps: 30, frames: [balls] });
+}
+
+export function gameWalking(loopT: number): boolean {
+  const o = demoOut();
+  if (!o) return false;
+  const back = o.walk + POOL.slotMarks[10] - POOL.slotMarks[1];
+  return loopT < o.walk || (loopT >= back && loopT < back + o.walk);
+}
 
 export function gameSighting(loopT: number): boolean {
   const s = spot(copiesOf("pool_table")[0].id);
