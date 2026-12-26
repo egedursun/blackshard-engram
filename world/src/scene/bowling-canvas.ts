@@ -1,3 +1,4 @@
+import { outline } from "./outline-canvas";
 import { BOWL_TONES } from "./theme";
 
 export type LaneSection = { from: number; to: number; base: string; px: number };
@@ -71,7 +72,7 @@ export function laneCanvas(s: LaneSection, lane: LaneMarks, ink: LaneInk): HTMLC
   const dot = (b: number, d: number, r: number) => {
     if (d < s.from || d > s.to) return;
     g.beginPath();
-    g.arc(x(b), y(d), Math.max(1.2, r * pxPerM), 0, Math.PI * 2);
+    outline(g, x(b), y(d), Math.max(1.2, r * pxPerM));
     g.fill();
   };
   for (const b of lane.guideDots.boards) dot(b, lane.guideDots.at, 0.01);

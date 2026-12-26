@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { cylinder, lathe as turn } from "../../../items/facet";
 
 export function facet(geo: THREE.BufferGeometry): THREE.BufferGeometry {
   const flat = geo.index ? geo.toNonIndexed() : geo.clone();
@@ -9,17 +10,16 @@ export function facet(geo: THREE.BufferGeometry): THREE.BufferGeometry {
 }
 
 export function prism(sides: number, r0: number, r1: number, len: number): THREE.BufferGeometry {
-  const g = new THREE.CylinderGeometry(r1, r0, len, sides, 1);
+  const g = cylinder(r1, r0, len, sides, 1);
   g.rotateY(Math.PI / sides);
-  return facet(g);
+  return g;
 }
 
 export function lathe(profile: [number, number][], sides: number): THREE.BufferGeometry {
-  const g = new THREE.LatheGeometry(
+  return turn(
     profile.map(([r, y]) => new THREE.Vector2(r, y)),
     sides,
   );
-  return facet(g);
 }
 
 export type Quad = [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];

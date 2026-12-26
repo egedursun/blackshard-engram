@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { castRigShadows } from "../skill3d/rig";
+import { ring } from "../../../items/facet";
 import { applyPose } from "../../../character/pose";
 import { buildRig, type Rig } from "../../../character/rig";
 import { lookFor } from "../../../character/outfit";
@@ -86,7 +87,7 @@ export class BowlingScene {
     this.sweep.position.set(0, 0.9, -(LANE.head - 0.3));
     this.root.add(this.sweep);
     const glow = h.track(new THREE.MeshBasicMaterial({ color: mine, transparent: true, opacity: 0.9, depthWrite: false }));
-    this.targetRing = new THREE.Mesh(h.track(new THREE.RingGeometry(0.05, 0.072, 8)), glow);
+    this.targetRing = new THREE.Mesh(h.track(ring(0.05, 0.072, 8)), glow);
     this.targetRing.rotation.x = -Math.PI / 2;
     this.targetRing.name = "glow.target";
     this.root.add(this.targetRing);

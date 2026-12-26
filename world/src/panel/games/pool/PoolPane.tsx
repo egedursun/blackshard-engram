@@ -8,6 +8,7 @@ import { Disclosure } from "../../../ui/disclosure";
 import { cn } from "../../../ui/utils";
 import { POOL_TONES, TONES } from "../../../scene/theme";
 import { ballTone } from "../../../scene/pool-canvas";
+import { octagon } from "../skill3d/outline";
 import { usePanel } from "../../hooks";
 import { useSkillHost } from "../skill3d/use-host";
 import { useGame, useGameStore } from "../store";
@@ -46,11 +47,11 @@ function SpinPicker({ x, y, live, w, onSet }: { x: number; y: number; live: bool
   return (
     <div data-spin className={cn("absolute bottom-2 left-2 flex items-center gap-2 rounded-xl bg-black/55 p-1.5 pr-2.5 ring-1 ring-white/10 backdrop-blur", !live && "opacity-70")}>
       <svg width="46" height="46" viewBox="-1 -1 2 2" role="img" aria-label={w.spinPicker} onPointerDown={set} onPointerMove={(e) => e.buttons && set(e)} className={live ? "cursor-pointer" : ""}>
-        <circle r="0.96" fill={TONES.gear.pearl} />
-        <circle r="0.5" fill="none" stroke={POOL_TONES.ink} strokeOpacity="0.25" strokeWidth="0.03" strokeDasharray="0.08 0.06" />
+        <polygon points={octagon(0, 0, 0.98)} fill={TONES.gear.pearl} />
+        <polygon points={octagon(0, 0, 0.52)} fill="none" stroke={POOL_TONES.ink} strokeOpacity="0.25" strokeWidth="0.03" strokeDasharray="0.08 0.06" />
         <line x1="-0.96" x2="0.96" y1="0" y2="0" stroke={POOL_TONES.ink} strokeOpacity="0.18" strokeWidth="0.02" />
         <line y1="-0.96" y2="0.96" x1="0" x2="0" stroke={POOL_TONES.ink} strokeOpacity="0.18" strokeWidth="0.02" />
-        <circle cx={x * 0.5} cy={-y * 0.5} r="0.13" fill={POOL_TONES.spinDot} />
+        <polygon points={octagon(x * 0.5, -y * 0.5, 0.14)} fill={POOL_TONES.spinDot} />
       </svg>
       <div className="leading-tight">
         <div className="text-[11px] font-semibold text-foreground">{w.spin}</div>
@@ -80,11 +81,11 @@ function Mini({ id, gone }: { id: number; gone: boolean }) {
   return (
     <svg viewBox="-10 -10 20 20" className={cn("size-5", gone && "opacity-25")} role="img" aria-label={String(id)}>
       <clipPath id={`mini-${id}`}>
-        <circle r="9.5" />
+        <polygon points={octagon(0, 0, 9.8)} />
       </clipPath>
-      <circle r="9.5" fill={stripe ? pearl : ballTone(id)} />
+      <polygon points={octagon(0, 0, 9.8)} fill={stripe ? pearl : ballTone(id)} />
       {stripe && <rect x="-10" y="-4.5" width="20" height="9" fill={ballTone(id)} clipPath={`url(#mini-${id})`} />}
-      <circle r="9.5" fill="none" stroke={POOL_TONES.ink} strokeOpacity="0.4" strokeWidth="1" />
+      <polygon points={octagon(0, 0, 9.8)} fill="none" stroke={POOL_TONES.ink} strokeOpacity="0.4" strokeWidth="1" />
       <text y="3.4" textAnchor="middle" fontSize="9" fontWeight="700" fill={stripe ? POOL_TONES.ink : pearl}>
         {id}
       </text>

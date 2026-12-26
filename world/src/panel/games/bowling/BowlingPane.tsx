@@ -4,6 +4,7 @@ import type { GameView } from "../../../protocol";
 import type { BowlingView } from "../../../protocol/BowlingView";
 import type { RollView } from "../../../protocol/RollView";
 import { BOWL_TONES } from "../../../scene/theme";
+import { facetedArc, octagon } from "../skill3d/outline";
 import { Button } from "../../../ui/button";
 import { Segmented } from "../../../ui/segmented";
 import { cn } from "../../../ui/utils";
@@ -52,7 +53,7 @@ function PinDiagram({ standing, w }: { standing: boolean[]; w: BowlWords }) {
     <div data-pins className="absolute right-2 bottom-2 rounded-xl bg-black/55 px-2.5 py-2 ring-1 ring-white/10 backdrop-blur">
       <svg width="64" height="44" viewBox="-3.8 -0.8 7.6 4.6" role="img" aria-label={label}>
         {spots.map(([x, y], i) => (
-          <circle key={i} cx={x} cy={y} r="0.55" fill={standing[i] ? BOWL_TONES.pin : "transparent"} stroke={standing[i] ? BOWL_TONES.pin : BOWL_TONES.empty} strokeOpacity={standing[i] ? 1 : 0.33} strokeWidth="0.14" />
+          <polygon key={i} points={octagon(x, y, 0.58)} fill={standing[i] ? BOWL_TONES.pin : "transparent"} stroke={standing[i] ? BOWL_TONES.pin : BOWL_TONES.empty} strokeOpacity={standing[i] ? 1 : 0.33} strokeWidth="0.14" />
         ))}
       </svg>
       <div className="mt-0.5 text-center text-[10px] text-muted-foreground">{label}</div>
@@ -63,20 +64,16 @@ function PinDiagram({ standing, w }: { standing: boolean[]; w: BowlWords }) {
 function SwingArc({ at, w }: { at: number; w: BowlWords }) {
   const a = (v: number) => Math.PI * (1 - v);
   const p = (v: number, r = 38) => [50 + Math.cos(a(v)) * r, 46 - Math.sin(a(v)) * r * 0.9];
-  const arc = (v0: number, v1: number) => {
-    const [x0, y0] = p(v0);
-    const [x1, y1] = p(v1);
-    return `M${x0},${y0} A38,34.2 0 0 1 ${x1},${y1}`;
-  };
+  const arc = (v0: number, v1: number) => facetedArc((v) => p(v), v0, v1, Math.max(1, Math.round((v1 - v0) * 6)));
   const centre = SWING.releaseAt;
   const half = SWING.window / 1000 / SWING.approachS;
   const [bx, by] = p(Math.max(0, Math.min(1, at)));
   return (
     <div data-arc className="absolute right-2 bottom-2 rounded-xl bg-black/55 px-2 pt-1.5 pb-1 ring-1 ring-white/10 backdrop-blur">
       <svg width="100" height="52" aria-hidden="true">
-        <path d={arc(0, 1)} fill="none" stroke="white" strokeOpacity="0.18" strokeWidth="5" strokeLinecap="round" />
-        <path d={arc(centre - half, centre + half)} fill="none" stroke="var(--dart-flight)" strokeOpacity="0.9" strokeWidth="5" strokeLinecap="round" />
-        <circle cx={bx} cy={by} r="5.5" fill="var(--dart-flight)" stroke={BOWL_TONES.diagramEdge} strokeWidth="1.5" />
+        <polyline points={arc(0, 1)} fill="none" stroke="white" strokeOpacity="0.18" strokeWidth="5" strokeLinejoin="bevel" />
+        <polyline points={arc(centre - half, centre + half)} fill="none" stroke="var(--dart-flight)" strokeOpacity="0.9" strokeWidth="5" strokeLinejoin="bevel" />
+        <polygon points={octagon(bx, by, 5.8)} fill="var(--dart-flight)" stroke={BOWL_TONES.diagramEdge} strokeWidth="1.5" />
       </svg>
       <div className="text-center text-[10px] text-muted-foreground">{w.release}</div>
     </div>

@@ -1,9 +1,10 @@
 import * as THREE from "three";
 import { G, mat } from "../../../items/kit";
+import { ball, cylinder } from "../../../items/facet";
 import { POOL_TONES, TONES } from "../../../scene/theme";
 import { ballAtlasCanvas, ballTone } from "../../../scene/pool-canvas";
 import { BALL_TEX, CUE, REST, TABLE } from "./rules";
-import { Parts, facet, hull, prism } from "./shape";
+import { Parts, hull, prism } from "./shape";
 
 const T = TONES.gear;
 const R = TABLE.ball;
@@ -159,7 +160,7 @@ export function buildTable(): THREE.Group {
       parts.add(G.bev(TABLE.leg, legH, TABLE.leg, 0.01), woodDeep, at);
       parts.add(G.bev(TABLE.leg * 1.3, 0.05, TABLE.leg * 1.3, 0.008), woodDeep, [at[0], -TABLE.height + 0.025, at[2]]);
     }
-  const diamond = facet(new THREE.CylinderGeometry(TABLE.diamond, TABLE.diamond, 0.002, 4));
+  const diamond = cylinder(TABLE.diamond, TABLE.diamond, 0.002, 4);
   const railMid = k + rail / 2;
   for (const i of [1, 2, 3, 5, 6, 7]) for (const zs of [-1, 1]) parts.add(diamond, pearl, [-W / 2 + (i * W) / 8, TABLE.railTop + 0.001, zs * (H / 2 + railMid)]);
   for (const i of [1, 2, 3]) for (const xs of [-1, 1]) parts.add(diamond, pearl, [xs * (W / 2 + railMid), TABLE.railTop + 0.001, -H / 2 + (i * H) / 4]);
@@ -169,7 +170,7 @@ export function buildTable(): THREE.Group {
     parts.add(prism(8, r, r, 0.001), black, [at.x, 0.0008, at.z]);
     parts.add(prism(8, r, r * 0.8, 0.12), black, [at.x, -0.06, at.z]);
   }
-  const spot = facet(new THREE.CylinderGeometry(TABLE.spot, TABLE.spot, 0.0006, 8));
+  const spot = cylinder(TABLE.spot, TABLE.spot, 0.0006, 8);
   for (const x of [W / 4, (3 * W) / 4]) parts.add(spot, pearl, [x - W / 2, 0.0004, 0]);
   return parts.build("pool.table");
 }
@@ -204,7 +205,7 @@ export function ballMaterial(atlas: THREE.Texture): THREE.MeshStandardMaterial {
 }
 
 export function buildBalls(atlas: THREE.Texture, material = ballMaterial(atlas)): THREE.InstancedMesh {
-  const geo = new THREE.SphereGeometry(R, 32, 20);
+  const geo = ball(R);
   const offsets = new Float32Array(32);
   for (let id = 0; id < 16; id++) {
     offsets[id * 2] = (id % 4) * 0.25;

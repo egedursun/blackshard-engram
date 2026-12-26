@@ -1,3 +1,4 @@
+import { outline } from "./outline-canvas";
 import { POOL_TONES, TONES } from "./theme";
 
 export type AtlasSpec = { w: number; h: number; band: [number, number]; circle: number; font: number };
@@ -30,7 +31,7 @@ export function ballAtlasCanvas(spec: AtlasSpec): HTMLCanvasElement {
       g.save();
       g.translate(ox + u * w, oy + h / 2);
       g.beginPath();
-      g.arc(0, 0, h * spec.circle, 0, Math.PI * 2);
+      outline(g, 0, 0, h * spec.circle);
       g.fillStyle = pearl;
       g.fill();
       g.fillStyle = POOL_TONES.number;

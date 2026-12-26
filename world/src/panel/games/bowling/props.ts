@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { G, mat } from "../../../items/kit";
+import { ball } from "../../../items/facet";
 import { Parts, facet, hull, lathe, prism } from "../pool/shape";
 import { BOWL_TONES } from "../../../scene/theme";
 import { laneCanvas, swirlCanvas, type LaneSection } from "../../../scene/bowling-canvas";
@@ -203,7 +204,7 @@ export function buildBall(tint: string): { group: THREE.Group; texture: THREE.Te
   const holeMat = mat(BOWL_TONES.hole, { rough: 0.9 });
   const group = new THREE.Group();
   group.name = "ball.bowling";
-  const sphere = new THREE.Mesh(new THREE.SphereGeometry(BALL.radius, 40, 24), shell);
+  const sphere = new THREE.Mesh(ball(BALL.radius), shell);
   sphere.name = "ball.bowling.shell";
   sphere.castShadow = true;
   group.add(sphere);
