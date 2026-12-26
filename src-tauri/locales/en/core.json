@@ -491,6 +491,7 @@
     "run_failed": "Couldn't run {name}: {detail}",
     "install_error": "Couldn't install {name}.\n{detail}",
     "silent_preview": "Stayed silent",
+    "reply_notice_preview": "{name} replied",
     "media_too_large": "A file can be at most {mb} MB."
   },
   "experience": {

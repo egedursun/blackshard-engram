@@ -361,6 +361,7 @@ pub fn run() {
             commands::talk::collective_activity,
             commands::talk::collective_set_limits,
             commands::talk::collective_agent_conversations,
+            commands::talk::collective_clone_threads,
             commands::talk::collective_pay_limit,
             commands::talk::collective_set_pay_limit,
             commands::talk::collective_offers,

@@ -23,6 +23,12 @@ pub struct Session {
     pub room: Option<Value>,
 }
 
+macro_rules! landing_sql {
+    () => {
+        "NOT EXISTS (SELECT 1 FROM chat_messages m WHERE m.session_id = s.id AND m.role = 'assistant' AND json_extract(m.content, '$.origin.kind') IN ('remote_contact', 'remote_room'))"
+    };
+}
+
 macro_rules! unread_sql {
     () => {
         "EXISTS (SELECT 1 FROM chat_messages m WHERE m.session_id = s.id AND m.role = 'assistant' AND m.created_at > COALESCE(s.read_at, 0))"
@@ -143,7 +149,7 @@ fn tab_clause(tab: Option<&str>) -> &'static str {
     match tab {
         Some("out") => "(EXISTS (SELECT 1 FROM collective_rooms r WHERE r.session_id = s.id AND r.kind = 'h2a') OR EXISTS (SELECT 1 FROM collective_threads t WHERE t.session_id = s.id AND t.kind = 'h2a' AND (EXISTS (SELECT 1 FROM chat_messages m WHERE m.session_id = s.id) OR EXISTS (SELECT 1 FROM collective_people p WHERE p.peer = t.peer AND p.saved = 1) OR EXISTS (SELECT 1 FROM collective_threads o WHERE o.peer = t.peer AND o.direction = 'out' AND o.kind = 'a2a'))))",
         Some("in") => "EXISTS (SELECT 1 FROM collective_threads t WHERE t.session_id = s.id AND t.kind = 'in')",
-        Some(_) => "NOT EXISTS (SELECT 1 FROM collective_threads t WHERE t.session_id = s.id AND t.kind IN ('h2a', 'in')) AND NOT EXISTS (SELECT 1 FROM collective_rooms r WHERE r.session_id = s.id AND r.kind = 'h2a')",
+        Some(_) => concat!("NOT EXISTS (SELECT 1 FROM collective_threads t WHERE t.session_id = s.id AND t.kind IN ('h2a', 'in')) AND NOT EXISTS (SELECT 1 FROM collective_rooms r WHERE r.session_id = s.id AND r.kind = 'h2a') AND ", landing_sql!()),
         None => "1 = 1",
     }
 }
@@ -190,7 +196,7 @@ pub fn mark_read(conn: &Connection, session_id: &str, now: i64) -> AppResult<()>
 }
 
 pub fn unread_count(conn: &Connection) -> AppResult<i64> {
-    Ok(conn.query_row(concat!("SELECT COUNT(*) FROM chat_sessions s WHERE NOT EXISTS (SELECT 1 FROM collective_threads t WHERE t.session_id = s.id AND t.kind = 'in') AND ", unread_sql!()), [], |r| r.get(0))?)
+    Ok(conn.query_row(concat!("SELECT COUNT(*) FROM chat_sessions s WHERE NOT EXISTS (SELECT 1 FROM collective_threads t WHERE t.session_id = s.id AND t.kind = 'in') AND ", landing_sql!(), " AND ", unread_sql!()), [], |r| r.get(0))?)
 }
 
 pub fn unread_outgoing(conn: &Connection) -> AppResult<i64> {
@@ -206,6 +212,10 @@ pub fn list_sessions(conn: &Connection) -> AppResult<Vec<Session>> {
 pub fn preview_of(content: &Value) -> Option<String> {
     if super::is_silent(content) {
         return Some(crate::t!("core.chat.silent_preview"));
+    }
+    let origin = content.get("origin");
+    if origin.and_then(|o| o.get("pane")).and_then(Value::as_str).is_some() {
+        return Some(crate::t!("core.chat.reply_notice_preview", name = origin.and_then(|o| o.get("name")).and_then(Value::as_str).unwrap_or("")));
     }
     let text = if let Some(t) = content.get("text").and_then(Value::as_str) {
         t.to_string()

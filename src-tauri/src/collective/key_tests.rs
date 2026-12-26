@@ -1058,3 +1058,61 @@ async fn a_key_reads_a_persons_public_name_and_photo_and_never_its_own_or_an_unk
         assert_eq!(refused(crate::serve::collective::person(app, &mine, &wrong).await), 404, "{wrong}");
     }
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_reply_to_the_clones_own_contact_lands_in_its_contact_pane_and_the_clone_still_reads_it_while_giden_stays_as_it_was() {
+    let w = world("pane-route").await;
+    offers::set_pay_limit(&w.caller, 5 * C).unwrap();
+    let own = crate::chat::store::create_session(&w.caller.conn().unwrap(), "Kendi", 1).unwrap().id;
+    let (ok, mine, said) = contact(&w, Caller::Chat(own.clone()), &w.owner.id, json!({ "message": "Kendi sohbetimden merhaba" })).await;
+    assert!(ok, "{said}");
+    let (message, conversation) = (mine["message_id"].as_str().unwrap().to_string(), mine["conversation"].as_str().unwrap().to_string());
+    let (a, _) = key(&w, "Dünya");
+    let (ok, remote, said) = contact(&w, api(&a), &w.owner.id, json!({ "message": "Dünyadan merhaba" })).await;
+    assert!(ok, "{said}");
+    let landing = remote["chat_id"].as_str().unwrap().to_string();
+    let h2a = crate::commands::talk::ensure_thread(&w.caller.conn().unwrap(), &w.owner.id, "Selin Uzman", None, 2).unwrap().id;
+    let giden = threads::thread_of_session(&w.caller.conn().unwrap(), &h2a).unwrap().unwrap().conversation;
+    let asked = hex(90);
+    threads::track(&w.caller.conn().unwrap(), NewTracked { id: &asked, direction: "out", peer: &w.owner.id, conversation: &giden, session_id: &h2a, chat_message: None, specters: &["expert".to_string()], price_micro: C, state: "queued" }, 3).unwrap();
+    let (first, _) = reply_event(&w, 1, &message, &Letter::text("Kendi sohbetine cevabım")).await;
+    let (second, _) = reply_event(&w, 2, remote["message_id"].as_str().unwrap(), &Letter::text("Dünyaya cevabım")).await;
+    let (third, giden_reply) = reply_event(&w, 3, &asked, &Letter::text("Giden'e cevabım")).await;
+    outbox(&w, vec![first, second, third]).await;
+    until("the clone's turns", || !sent_in(&own).is_empty() && !sent_in(&landing).is_empty()).await;
+
+    let turn = sent_in(&own).remove(0);
+    assert!(turn.text.contains("Kendi sohbetine cevabım"), "the clone still gets the reply's content as a fact: {}", turn.text);
+    let origin = turn.origin.clone().unwrap();
+    assert_eq!((origin["kind"].as_str(), origin["pane"].as_str(), origin["conversation"].as_str(), origin["peer"].as_str()), (Some("collective_reply"), Some(crate::collective::pane::CONTACT), Some(conversation.as_str()), Some(w.owner.id.as_str())), "the reply belongs to its contact pane");
+    let mut bare = origin.clone();
+    bare.as_object_mut().unwrap().remove("pane");
+    assert_eq!(crate::chat::origin_note(&origin), crate::chat::origin_note(&bare), "what the clone is told is unchanged");
+    let conn = w.caller.conn().unwrap();
+    let thread = threads::thread(&conn, "out", &w.owner.id, &conversation).unwrap().unwrap();
+    assert_eq!((thread.kind.as_str(), thread.session_id.as_str()), ("a2a", own.as_str()), "the Collective thread is linked to the asking chat");
+    let notice = crate::chat::store::messages(&conn, &own).unwrap().into_iter().find(|m| m.role == "user" && m.content["origin"]["kind"] == "collective_reply").expect("the chat keeps a notice row for the reply");
+    assert_eq!(notice.content["origin"]["pane"], crate::collective::pane::CONTACT);
+    assert_eq!(crate::chat::store::preview_of(&notice.content).as_deref(), Some(crate::t!("core.chat.reply_notice_preview", name = "Selin Uzman").as_str()), "the chat list shows a notice, not the reply");
+
+    let landed = sent_in(&landing).remove(0);
+    assert_eq!(landed.origin.unwrap()["pane"], crate::collective::pane::CONTACT, "a reply to a contact made over the API is tagged the same way");
+    let kendi: Vec<String> = crate::chat::store::sessions_page_in(&conn, Some("own"), None, 0, 50).unwrap().items.into_iter().map(|s| s.id).collect();
+    assert!(kendi.contains(&own), "the clone's own chat stays in Kendi");
+    assert!(!kendi.contains(&landing), "the chat opened for an API contact never shows under Kendi");
+    let reachable = crate::commands::talk::clone_threads(&conn, &w.owner.id).unwrap();
+    let sessions: Vec<&str> = reachable.contacts.iter().map(|c| c.thread.session_id.as_str()).collect();
+    assert!(sessions.contains(&own.as_str()) && sessions.contains(&landing.as_str()), "both contacts are reachable from the Collective side: {sessions:?}");
+    for session in [&own, &h2a] {
+        crate::chat::store::mark_read(&conn, session, i64::MAX).unwrap();
+    }
+    assert_eq!(crate::chat::store::unread_count(&conn).unwrap(), 0, "the API contact's chat never counts as unread in Kendi");
+
+    let replied = crate::chat::store::messages(&conn, &h2a).unwrap().into_iter().find(|m| m.content["origin"]["reply"].as_str() == Some(giden_reply.as_str())).expect("the owner's own Giden thread gets the reply");
+    assert_eq!(replied.role, "assistant", "an owner-initiated reply is still the Specter's message row");
+    assert_eq!(replied.content["blocks"][0]["text"], "Giden'e cevabım");
+    assert!(replied.content["origin"].get("pane").is_none(), "Giden replies never become notices");
+    assert!(sent_in(&h2a).is_empty(), "no clone turn runs for an owner-initiated contact");
+    let out: Vec<String> = crate::chat::store::sessions_page_in(&conn, Some("out"), None, 0, 50).unwrap().items.into_iter().map(|s| s.id).collect();
+    assert!(out.contains(&h2a), "the Giden thread stays listed");
+}

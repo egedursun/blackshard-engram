@@ -113,6 +113,13 @@ export function RoomFrame({ block, sessionId }: { block: ChatToolBlock; sessionI
   );
 }
 
+export function RoomPane({ open, onClose, sessionId, room }: { open: boolean; onClose: () => void; sessionId: string; room: string }) {
+  const view = useRoomViews(sessionId).find((v) => v.room.id === room);
+  if (!view) return null;
+  const spent = view.messages.reduce((sum, m) => sum + (m.chargedMicro ?? 0), 0);
+  return <RoomDialog open={open} onClose={onClose} sessionId={sessionId} view={view} spent={spent} />;
+}
+
 function RoomDialog({ open, onClose, sessionId, view, spent }: { open: boolean; onClose: () => void; sessionId: string; view: RoomView; spent: number }) {
   const R = t.chat.talk.room.frame;
   const faces = facesOf(view);

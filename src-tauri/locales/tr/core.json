@@ -491,6 +491,7 @@
     "run_failed": "{name} çalıştırılamadı: {detail}",
     "install_error": "{name} kurulamadı.\n{detail}",
     "silent_preview": "Sessiz kaldı",
+    "reply_notice_preview": "{name} cevap verdi",
     "media_too_large": "Dosya en fazla {mb} MB olabilir."
   },
   "experience": {

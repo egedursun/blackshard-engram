@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { CloneThreadsLine } from "@/components/chat/collective/clone-threads";
 import { ReportButton } from "@/pages/chat/talk/report-dialog";
 import { ArrowDown, History, Info, Library, Link2, MessageSquarePlus, MoreHorizontal, Settings2, UserPlus, Users } from "lucide-react";
 import * as Menu from "@radix-ui/react-dropdown-menu";
@@ -552,6 +553,7 @@ export function ChatPage({
               )}
             </header>
             {threadKind === "h2a" && <OfferHeaderLine offers={offers.offers} />}
+            {threadKind === "h2a" && activeSession?.peer && <CloneThreadsLine peer={activeSession.peer} />}
             {roomOut && room && <RoomPeople room={room} offers={offers.offers} me={profileId} />}
             {threadKind === "h2a" && thread && thread.specters?.length !== 0 && (
               <div className={cn("shrink-0 border-b px-5 py-2 transition-colors max-md:px-4 max-md:py-1", thread.chosen.length === 0 && thread.specters ? "border-brand-violet/30 bg-brand-violet/[0.07]" : "border-border/60 bg-background/30")}>

@@ -5137,6 +5137,10 @@
   "tasks": 3,
   "triggers": 5
  },
+ "collective_clone_threads": {
+  "contacts": [],
+  "rooms": []
+ },
  "collective_agent_conversations": [
   {
    "thread": {
