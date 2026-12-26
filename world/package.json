@@ -22,6 +22,7 @@
     "version": "node desktop/release/version.mjs sync",
     "e2e": "playwright test -c e2e/playwright.config.ts",
     "trace": "vitest run tests/trace.test.ts",
+    "bake": "vitest run tests/anim/bake.test.ts",
     "turntable": "node e2e/turntable.mjs"
   },
   "dependencies": {
