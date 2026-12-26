@@ -14,6 +14,19 @@ import * as salon from "./salon";
 import * as terrace from "./terrace";
 import type { Kit, MoveDef } from "./types";
 import * as workshop from "./workshop";
+import "../../fx/props/bar";
+import "../../fx/props/books";
+import "../../fx/props/command";
+import "../../fx/props/corridor";
+import "../../fx/props/darts-pool";
+import "../../fx/props/gamepad";
+import "../../fx/props/library";
+import "../../fx/props/meeting";
+import "../../fx/props/private";
+import "../../fx/props/review";
+import "../../fx/props/robots";
+import "../../fx/props/tennis";
+import "../../fx/props/workshop";
 
 export const KITS: Kit[] = [general, robots, library, review, command, workshop, meeting, salon, priv, corridor, nap, terrace, gameroom].flatMap((g) => g.KITS).concat(BAR_KITS);
 

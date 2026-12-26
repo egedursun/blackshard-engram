@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { G, mat, put } from "../../items/kit";
 import { GAMEROOM_GEAR, GEAR_TONES, dartModel, poolCue } from "../../items/gameroom-gear";
 import type { PropBuild } from "./core";
+import { addProps } from "./index";
 
 function g(name: string): THREE.Group {
   const out = new THREE.Group();
@@ -44,3 +45,5 @@ export const PROPS: Record<string, PropBuild> = {
   "dart.1": dart(1),
   "dart.2": dart(2),
 };
+
+addProps(PROPS);

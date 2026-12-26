@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { C, FLUSH, G, M, mat, put } from "../../items/kit";
 import type { PropBuild } from "./core";
 import { BRAND } from "../../scene/theme";
+import { addProps } from "./index";
 
 export const MEETING_PROPS = {
   green: BRAND.success,
@@ -131,3 +132,5 @@ export const PROPS: Record<string, PropBuild> = {
     return o;
   },
 };
+
+addProps(PROPS);
