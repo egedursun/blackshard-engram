@@ -3,6 +3,9 @@ import { Eye, RotateCcw } from "lucide-react";
 import type { GameView } from "../../../protocol";
 import type { BowlingView } from "../../../protocol/BowlingView";
 import type { RollView } from "../../../protocol/RollView";
+import { BOWL_TONES } from "../../../scene/theme";
+import { Button } from "../../../ui/button";
+import { Segmented } from "../../../ui/segmented";
 import { cn } from "../../../ui/utils";
 import { usePanel } from "../../hooks";
 import { useSkillHost } from "../skill3d/use-host";
@@ -49,7 +52,7 @@ function PinDiagram({ standing, w }: { standing: boolean[]; w: BowlWords }) {
     <div data-pins className="absolute right-2 bottom-2 rounded-xl bg-black/55 px-2.5 py-2 ring-1 ring-white/10 backdrop-blur">
       <svg width="64" height="44" viewBox="-3.8 -0.8 7.6 4.6" role="img" aria-label={label}>
         {spots.map(([x, y], i) => (
-          <circle key={i} cx={x} cy={y} r="0.55" fill={standing[i] ? "#f6f4ef" : "transparent"} stroke={standing[i] ? "#f6f4ef" : "#ffffff55"} strokeWidth="0.14" />
+          <circle key={i} cx={x} cy={y} r="0.55" fill={standing[i] ? BOWL_TONES.pin : "transparent"} stroke={standing[i] ? BOWL_TONES.pin : BOWL_TONES.empty} strokeOpacity={standing[i] ? 1 : 0.33} strokeWidth="0.14" />
         ))}
       </svg>
       <div className="mt-0.5 text-center text-[10px] text-muted-foreground">{label}</div>
@@ -73,7 +76,7 @@ function SwingArc({ at, w }: { at: number; w: BowlWords }) {
       <svg width="100" height="52" aria-hidden="true">
         <path d={arc(0, 1)} fill="none" stroke="white" strokeOpacity="0.18" strokeWidth="5" strokeLinecap="round" />
         <path d={arc(centre - half, centre + half)} fill="none" stroke="var(--dart-flight)" strokeOpacity="0.9" strokeWidth="5" strokeLinecap="round" />
-        <circle cx={bx} cy={by} r="5.5" fill="var(--dart-flight)" stroke="#0c0b1a" strokeWidth="1.5" />
+        <circle cx={bx} cy={by} r="5.5" fill="var(--dart-flight)" stroke={BOWL_TONES.diagramEdge} strokeWidth="1.5" />
       </svg>
       <div className="text-center text-[10px] text-muted-foreground">{w.release}</div>
     </div>
@@ -292,32 +295,25 @@ export default function BowlingPane({ game, view, name }: Props) {
           <span className="inline-flex h-7 items-center gap-1 rounded-lg bg-black/55 px-2 text-[11px] text-muted-foreground ring-1 ring-white/10 backdrop-blur">
             <Eye className="size-3.5" aria-hidden="true" /> {phase === "roll" ? w.follow : phase === "sweep" ? w.pins : w.behind}
           </span>
-          <button type="button" aria-label={w.replay} title={w.replay} onClick={replay} disabled={!view.last || phase !== "idle"} className="grid h-7 w-8 place-items-center rounded-lg bg-black/55 ring-1 ring-white/10 backdrop-blur disabled:opacity-40">
+          <Button variant="secondary" size="icon-sm" aria-label={w.replay} title={w.replay} onClick={replay} disabled={!view.last || phase !== "idle"} className="h-7 w-8 bg-black/55 ring-white/10 backdrop-blur disabled:opacity-40">
             <RotateCcw className="size-3.5" />
-          </button>
+          </Button>
         </div>
         {phase === "approach" && game.turn === "owner" ? <SwingArc at={progress} w={w} /> : <PinDiagram standing={shown} w={w} />}
       </div>
       {mine && (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-          <span>{w.speed}:</span>
-          {w.speeds.map((s, i) => (
-            <button key={s} type="button" aria-pressed={speed === i} onClick={() => setSpeed(i)} className={cn("rounded-md px-2 py-0.5 ring-1 ring-border", speed === i && "bg-accent text-foreground")}>
-              {s}
-            </button>
-          ))}
-          <span className="ml-2">{w.hook}:</span>
-          {w.hooks.map((s, i) => (
-            <button key={s} type="button" aria-pressed={hook === i} onClick={() => setHook(i)} className={cn("rounded-md px-2 py-0.5 ring-1 ring-border", hook === i && "bg-accent text-foreground")}>
-              {s}
-            </button>
-          ))}
-          <span className="ml-2">{w.hand}:</span>
-          {[false, true].map((l) => (
-            <button key={String(l)} type="button" aria-pressed={left === l} onClick={() => setLeft(l)} className={cn("rounded-md px-2 py-0.5 ring-1 ring-border", left === l && "bg-accent text-foreground")}>
-              {l ? w.left : w.right}
-            </button>
-          ))}
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+          <Segmented<string> label={w.speed} value={String(speed)} options={w.speeds.map((l, i) => ({ value: String(i), label: l }))} onChange={(v) => setSpeed(Number(v))} />
+          <Segmented<string> label={w.hook} value={String(hook)} options={w.hooks.map((l, i) => ({ value: String(i), label: l }))} onChange={(v) => setHook(Number(v))} />
+          <Segmented<"right" | "left">
+            label={w.hand}
+            value={left ? "left" : "right"}
+            options={[
+              { value: "right", label: w.right },
+              { value: "left", label: w.left },
+            ]}
+            onChange={(v) => setLeft(v === "left")}
+          />
         </div>
       )}
       <Sheet owner={board.owner} engram={board.engram} name={name} w={w} current={current} />

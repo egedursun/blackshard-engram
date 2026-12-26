@@ -444,6 +444,58 @@ export const ITEM = {
   frosted: "#e8f1f8",
 };
 
+export const POOL_TONES = {
+  floor: "#16152a",
+  shade: "#1d1b38",
+  lamp: "#fff4dc",
+  pocket: "#0b0b10",
+  chalk: "#4a7fd0",
+  leather: "#5a3a26",
+  number: "#15151c",
+  guide: "#ffffff",
+  hemiSky: "#c9d4ff",
+  hemiGround: "#1a1830",
+  spot: "#fff1d6",
+  fill: "#ffe7c4",
+  ink: "#14152a",
+  spinDot: "#d8323a",
+};
+
+export const BOWL_TONES = {
+  pin: "#f6f4ef",
+  pinStripe: "#d1283a",
+  approach: "#e2c496",
+  lane: "#e2c08e",
+  dry: "#d6b280",
+  grain: "#785028",
+  seam: "#5a3c1e",
+  ink: "#1a0d05",
+  foul: "#1b1622",
+  gutter: "#3a3d4e",
+  cap: "#232036",
+  kickback: "#1a1830",
+  pit: "#07060d",
+  curtain: "#141228",
+  deck: "#e7d2ad",
+  masking: "#1d1a35",
+  face: "#26224a",
+  sweep: "#5a5878",
+  floor: "#17152b",
+  hole: "#0b0a14",
+  rim: "#2a2840",
+  swirlLight: "#ffffff",
+  swirlDark: "#0a081e",
+  hemiSky: "#cfd6ff",
+  hemiGround: "#1c1830",
+  key: "#fff3e2",
+  deckLight: "#ffffff",
+  strip: "#e8e4ff",
+  diagramEdge: "#0c0b1a",
+  empty: "#ffffff",
+  sweepGlow: BRAND.pink,
+  laneGlow: BRAND.violet,
+};
+
 export const TONES = {
   greenhouse: {
     cedar: "#b4784a",

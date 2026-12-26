@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import { G, mat } from "../../../items/kit";
 import { Parts, facet, hull, lathe, prism } from "../pool/shape";
-import { BALL, COLORS, LANE, LANE_TEX, PIN, ROUGH } from "./rules";
+import { BOWL_TONES } from "../../../scene/theme";
+import { laneCanvas, swirlCanvas, type LaneSection } from "../../../scene/bowling-canvas";
+import { BALL, BALL_TEX, LANE, LANE_TEX, PIN, ROUGH } from "./rules";
 
 export const BOARD = LANE.width / LANE.boards;
 export const PITCH = LANE.width + 2 * LANE.gutter + LANE.cap;
@@ -14,86 +16,20 @@ export function pinSpots(): [number, number][] {
   return [at(0, 0), at(1, -1), at(1, 1), at(2, -2), at(2, 0), at(2, 2), at(3, -3), at(3, -1), at(3, 1), at(3, 3)];
 }
 
-function hash(i: number): number {
-  const x = Math.sin(i * 127.1 + 311.7) * 43758.5453;
-  return x - Math.floor(x);
-}
-
-type Section = { from: number; to: number; base: [number, number, number]; px: number };
-
-function laneCanvas(s: Section): HTMLCanvasElement {
-  const P = LANE_TEX.px;
-  const W = LANE.boards * P;
-  const H = s.px;
-  const c = document.createElement("canvas");
-  c.width = W;
-  c.height = H;
-  const g = c.getContext("2d");
-  if (!g) return c;
-  const len = s.to - s.from;
-  const y = (d: number) => ((s.to - d) / len) * H;
-  const x = (b: number) => (LANE.boards - b + 0.5) * P;
-  for (let b = 0; b < LANE.boards; b++) {
-    const v = hash(b + s.from * 7);
-    const d = Math.round((v - 0.5) * 22);
-    g.fillStyle = `rgb(${s.base[0] + d},${s.base[1] + d},${s.base[2] + Math.round(d * 0.7)})`;
-    g.fillRect(b * P, 0, P, H);
-    for (let k = 0; k < 7; k++) {
-      const yy = ((v * 997 + k * 173) % 1) * H;
-      g.fillStyle = `rgba(120,80,40,${0.05 + 0.04 * ((k * v) % 1)})`;
-      g.fillRect(b * P + 2 + ((k * 3) % (P - 4)), yy, 1, H * 0.12);
-    }
-    const joint = (hash(b * 3.1 + s.from) * H) | 0;
-    g.fillStyle = LANE_TEX.seam;
-    g.fillRect(b * P, joint, P, 1);
-    g.fillRect(b * P, 0, 1, H);
-  }
-  g.fillStyle = LANE_TEX.ink;
-  const pxPerM = H / len;
-  for (const [b, d] of LANE.arrows) {
-    if (d < s.from || d > s.to) continue;
-    const cx = (LANE.boards - b) * P + P / 2;
-    g.beginPath();
-    g.moveTo(cx - P * 0.85, y(d - 0.08));
-    g.lineTo(cx + P * 0.85, y(d - 0.08));
-    g.lineTo(cx, y(d + 0.08));
-    g.closePath();
-    g.fill();
-  }
-  const dot = (b: number, d: number, r: number) => {
-    if (d < s.from || d > s.to) return;
-    g.beginPath();
-    g.arc(x(b) - P / 2 + P / 2, y(d), Math.max(1.2, r * pxPerM), 0, Math.PI * 2);
-    g.fill();
-  };
-  for (const b of LANE.guideDots.boards) dot(b, LANE.guideDots.at, 0.01);
-  for (const d of LANE.approachDots.at) for (const b of LANE.approachDots.boards) dot(b, d, 0.014);
-  for (const b of LANE.range.boards) {
-    if (LANE.range.to < s.from || LANE.range.from > s.to) continue;
-    const cx = (LANE.boards - b) * P + P / 2;
-    g.fillRect(cx - 1, y(Math.min(s.to, LANE.range.to)), 2, (Math.min(s.to, LANE.range.to) - Math.max(s.from, LANE.range.from)) * pxPerM);
-  }
-  if (s.from <= 0 && s.to >= 0) {
-    g.fillStyle = "#1b1622";
-    g.fillRect(0, y(0.006), W, Math.max(2, 0.012 * pxPerM));
-  }
-  return c;
-}
-
 export type LaneSet = { group: THREE.Group; textures: THREE.Texture[] };
 
 export function buildLanes(count: number, glow: string[]): LaneSet {
   const textures: THREE.Texture[] = [];
-  const sections: (Section & { rough: number; name: string })[] = [
-    { from: -LANE.approach, to: 0, base: [...COLORS.approach] as [number, number, number], px: 1024, rough: ROUGH.approach, name: "approach" },
-    { from: 0, to: LANE.oil, base: [...COLORS.lane] as [number, number, number], px: 2048, rough: ROUGH.oil, name: "oil" },
-    { from: LANE.oil, to: LANE.head - 0.5, base: [...COLORS.dry] as [number, number, number], px: 1024, rough: ROUGH.dry, name: "dry" },
+  const sections: (LaneSection & { rough: number; name: string })[] = [
+    { from: -LANE.approach, to: 0, base: BOWL_TONES.approach, px: 1024, rough: ROUGH.approach, name: "approach" },
+    { from: 0, to: LANE.oil, base: BOWL_TONES.lane, px: 2048, rough: ROUGH.oil, name: "oil" },
+    { from: LANE.oil, to: LANE.head - 0.5, base: BOWL_TONES.dry, px: 1024, rough: ROUGH.dry, name: "dry" },
   ];
   const group = new THREE.Group();
   group.name = "bowling.lanes";
   const parts = new Parts();
   for (const s of sections) {
-    const tex = new THREE.CanvasTexture(laneCanvas(s));
+    const tex = new THREE.CanvasTexture(laneCanvas(s, LANE, LANE_TEX));
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;
     textures.push(tex);
@@ -118,12 +54,12 @@ export function buildLanes(count: number, glow: string[]): LaneSet {
     mesh.name = `bowling.lane.${s.name}`;
     group.add(mesh);
   }
-  const deck = mat(COLORS.deck, { rough: 0.3 });
-  const steel = mat(COLORS.gutter, { rough: 0.35, metal: 0.55 });
-  const cap = mat(COLORS.cap, { rough: 0.45 });
-  const kick = mat(COLORS.kickback, { rough: 0.5 });
-  const pit = mat(COLORS.pit, { rough: 1 });
-  const curtain = mat(COLORS.curtain, { rough: 0.95 });
+  const deck = mat(BOWL_TONES.deck, { rough: 0.3 });
+  const steel = mat(BOWL_TONES.gutter, { rough: 0.35, metal: 0.55 });
+  const cap = mat(BOWL_TONES.cap, { rough: 0.45 });
+  const kick = mat(BOWL_TONES.kickback, { rough: 0.5 });
+  const pit = mat(BOWL_TONES.pit, { rough: 1 });
+  const curtain = mat(BOWL_TONES.curtain, { rough: 0.95 });
   const gutterGeo = gutter();
   for (let i = 0; i < count; i++) {
     const x0 = laneX(i);
@@ -210,8 +146,8 @@ export function pinGeometry(): THREE.BufferGeometry {
   };
   const parts = new Parts();
   const m = new THREE.MeshStandardMaterial({ vertexColors: true });
-  parts.add(body, m, [0, 0, 0], [0, 0, 0], PIN.white);
-  for (const [a, b] of PIN.stripes) parts.add(lathe([[radiusAt(a) + 0.0006, a], [radiusAt(b) + 0.0006, b]], PIN.sides), m, [0, 0, 0], [0, 0, 0], PIN.red);
+  parts.add(body, m, [0, 0, 0], [0, 0, 0], BOWL_TONES.pin);
+  for (const [a, b] of PIN.stripes) parts.add(lathe([[radiusAt(a) + 0.0006, a], [radiusAt(b) + 0.0006, b]], PIN.sides), m, [0, 0, 0], [0, 0, 0], BOWL_TONES.pinStripe);
   const built = parts.build("pin");
   const geo = (built.children[0] as THREE.Mesh).geometry;
   m.dispose();
@@ -255,26 +191,7 @@ export function placePin(mesh: THREE.InstancedMesh, i: number, x0: number, p: Pi
 }
 
 export function ballTexture(tint: string): THREE.CanvasTexture {
-  const c = document.createElement("canvas");
-  c.width = 512;
-  c.height = 256;
-  const g = c.getContext("2d");
-  if (g) {
-    g.fillStyle = tint;
-    g.fillRect(0, 0, 512, 256);
-    for (let i = 0; i < 9; i++) {
-      g.strokeStyle = i % 2 ? "rgba(255,255,255,0.16)" : "rgba(10,8,30,0.26)";
-      g.lineWidth = 8 + (i % 3) * 6;
-      g.beginPath();
-      for (let x = 0; x <= 512; x += 8) {
-        const y = 128 + (i - 4) * 22 + Math.sin((x / 512) * Math.PI * 2 + i * 0.7) * 34 + Math.sin((x / 512) * Math.PI * 4 + i) * 10;
-        if (x === 0) g.moveTo(x, y);
-        else g.lineTo(x, y);
-      }
-      g.stroke();
-    }
-  }
-  const t = new THREE.CanvasTexture(c);
+  const t = new THREE.CanvasTexture(swirlCanvas(tint, BALL_TEX));
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
@@ -283,7 +200,7 @@ export function buildBall(tint: string): { group: THREE.Group; texture: THREE.Te
   const texture = ballTexture(tint);
   const shell = new THREE.MeshStandardMaterial({ map: texture, roughness: 0.14, metalness: 0.05 });
   shell.name = "[bowling.ball]";
-  const holeMat = mat("#0b0a14", { rough: 0.9 });
+  const holeMat = mat(BOWL_TONES.hole, { rough: 0.9 });
   const group = new THREE.Group();
   group.name = "ball.bowling";
   const sphere = new THREE.Mesh(new THREE.SphereGeometry(BALL.radius, 40, 24), shell);
@@ -299,7 +216,7 @@ export function buildBall(tint: string): { group: THREE.Group; texture: THREE.Te
     [at(0.55 + span * 0.92, Math.PI / 2 - gap), BALL.finger],
     [at(0.55 + span * 0.92, Math.PI / 2 + gap), BALL.finger],
   ];
-  const rimMat = mat("#2a2840", { rough: 0.5 });
+  const rimMat = mat(BOWL_TONES.rim, { rough: 0.5 });
   for (const [n, r] of list) {
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
     const m = new THREE.Matrix4().compose(n.clone().multiplyScalar(BALL.radius - BALL.depth * 0.35), q, one);
@@ -314,8 +231,8 @@ export function buildBall(tint: string): { group: THREE.Group; texture: THREE.Te
 export function buildMasking(count: number, glow: string[]): THREE.Group {
   const parts = new Parts();
   const span = PITCH * count + 0.3;
-  parts.add(G.bev(span, 0.7, 1.6, 0.02), mat(COLORS.masking, { rough: 0.5 }), [0, 1.25, -(LANE.head + 0.2)]);
-  parts.add(G.bev(span - 0.1, 0.58, 0.03, 0.008), mat(COLORS.face, { rough: 0.4 }), [0, 1.27, -(LANE.head - 0.62)]);
+  parts.add(G.bev(span, 0.7, 1.6, 0.02), mat(BOWL_TONES.masking, { rough: 0.5 }), [0, 1.25, -(LANE.head + 0.2)]);
+  parts.add(G.bev(span - 0.1, 0.58, 0.03, 0.008), mat(BOWL_TONES.face, { rough: 0.4 }), [0, 1.27, -(LANE.head - 0.62)]);
   for (let i = 0; i < count; i++) {
     const g = mat(glow[i] ?? glow[0], { rough: 0.4, glow: 1.4 });
     const cx = laneX(i);
@@ -327,8 +244,8 @@ export function buildMasking(count: number, glow: string[]): THREE.Group {
 
 export function buildSweep(): THREE.Group {
   const parts = new Parts();
-  parts.add(G.bev(LANE.width + 0.1, 0.2, 0.05, 0.008), mat(COLORS.sweep, { rough: 0.35, metal: 0.4 }), [0, 0, 0]);
-  parts.add(G.box(LANE.width + 0.06, 0.01, 0.052), mat("#f472b6", { rough: 0.4, glow: 1.2 }), [0, -0.09, 0]);
+  parts.add(G.bev(LANE.width + 0.1, 0.2, 0.05, 0.008), mat(BOWL_TONES.sweep, { rough: 0.35, metal: 0.4 }), [0, 0, 0]);
+  parts.add(G.box(LANE.width + 0.06, 0.01, 0.052), mat(BOWL_TONES.sweepGlow, { rough: 0.4, glow: 1.2 }), [0, -0.09, 0]);
   const g = parts.build("bowling.sweep", { cast: false, receive: false });
   return g;
 }

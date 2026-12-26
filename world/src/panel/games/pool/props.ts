@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { G, mat } from "../../../items/kit";
-import { TONES } from "../../../scene/theme";
-import { BALL_TEX, COLORS, CUE, REST, TABLE } from "./rules";
+import { POOL_TONES, TONES } from "../../../scene/theme";
+import { ballAtlasCanvas, ballTone } from "../../../scene/pool-canvas";
+import { BALL_TEX, CUE, REST, TABLE } from "./rules";
 import { Parts, facet, hull, prism } from "./shape";
 
 const T = TONES.gear;
@@ -137,8 +138,8 @@ export function buildTable(): THREE.Group {
   const wood = mat(T.mahogany, { rough: 0.38 });
   const woodDeep = mat(T.mahoganyDeep, { rough: 0.42 });
   const pearl = mat(T.pearl, { rough: 0.3 });
-  const black = mat(COLORS.pocket, { rough: 0.9 });
-  const leather = mat(COLORS.leather, { rough: 0.6 });
+  const black = mat(POOL_TONES.pocket, { rough: 0.9 });
+  const leather = mat(POOL_TONES.leather, { rough: 0.6 });
   const parts = new Parts();
   const k = TABLE.cushion;
   const rail = TABLE.rail;
@@ -175,50 +176,16 @@ export function buildTable(): THREE.Group {
 
 export function buildLamp(): THREE.Group {
   const parts = new Parts();
-  parts.add(G.bev(1.5, 0.1, 0.34, 0.012), mat(COLORS.shade, { rough: 0.5 }), [0, 1.05, 0]);
-  parts.add(G.box(1.44, 0.005, 0.28), mat(COLORS.lamp, { rough: 0.4, glow: 1.6 }), [0, 0.998, 0]);
+  parts.add(G.bev(1.5, 0.1, 0.34, 0.012), mat(POOL_TONES.shade, { rough: 0.5 }), [0, 1.05, 0]);
+  parts.add(G.box(1.44, 0.005, 0.28), mat(POOL_TONES.lamp, { rough: 0.4, glow: 1.6 }), [0, 0.998, 0]);
   for (const xs of [-1, 1]) parts.add(G.box(0.01, 1.2, 0.01), mat(T.chrome, { rough: 0.3, metal: 0.8 }), [xs * 0.6, 1.7, 0]);
   return parts.build("pool.lamp", { cast: false, receive: false });
 }
 
-export function ballColor(id: number): string {
-  return id === 0 ? T.pearl : T.balls[(id - 1) % T.balls.length];
-}
+export const ballColor = ballTone;
 
 export function ballAtlas(): THREE.CanvasTexture {
-  const { w, h } = BALL_TEX;
-  const canvas = document.createElement("canvas");
-  canvas.width = w * 4;
-  canvas.height = h * 4;
-  const g = canvas.getContext("2d");
-  if (g)
-    for (let id = 0; id < 16; id++) {
-      const ox = (id % 4) * w;
-      const oy = Math.floor(id / 4) * h;
-      const stripe = id >= 9;
-      g.fillStyle = stripe || id === 0 ? T.pearl : ballColor(id);
-      g.fillRect(ox, oy, w, h);
-      if (stripe) {
-        g.fillStyle = ballColor(id);
-        g.fillRect(ox, oy + h * BALL_TEX.band[0], w, h * (BALL_TEX.band[1] - BALL_TEX.band[0]));
-      }
-      if (id === 0) continue;
-      for (const u of [0.25, 0.75]) {
-        g.save();
-        g.translate(ox + u * w, oy + h / 2);
-        g.beginPath();
-        g.arc(0, 0, h * BALL_TEX.circle, 0, Math.PI * 2);
-        g.fillStyle = T.pearl;
-        g.fill();
-        g.fillStyle = "#15151c";
-        g.font = `bold ${Math.round(h * BALL_TEX.font)}px Inter, system-ui, sans-serif`;
-        g.textAlign = "center";
-        g.textBaseline = "middle";
-        g.fillText(String(id), 0, h * 0.012);
-        g.restore();
-      }
-    }
-  const t = new THREE.CanvasTexture(canvas);
+  const t = new THREE.CanvasTexture(ballAtlasCanvas(BALL_TEX));
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
   return t;
@@ -269,8 +236,8 @@ export function buildCue(tint: string, material: THREE.Material): THREE.Group {
     parts.add(g, material, [0, 0, -(z + len / 2)], [0, 0, 0], color);
     z += len;
   };
-  seg(0.0025, C.tip * 0.98, C.tip, COLORS.chalk);
-  seg(C.tipLen - 0.0025, C.tip, C.tip, COLORS.leather);
+  seg(0.0025, C.tip * 0.98, C.tip, POOL_TONES.chalk);
+  seg(C.tipLen - 0.0025, C.tip, C.tip, POOL_TONES.leather);
   seg(C.ferrule, C.tip, C.tip * 1.01, T.white);
   seg(C.straight, C.tip * 1.01, C.tip * 1.05, T.maple);
   seg(C.shaft - C.straight - C.ferrule - C.tipLen, C.tip * 1.05, C.joint, T.maple);
@@ -311,6 +278,6 @@ export function buildRest(material: THREE.Material): THREE.Group {
   parts.add(shaft, material, [0, 0, -len / 2], [0, 0, 0], T.ebony);
   const [w, h, d] = REST.head3;
   parts.add(G.bev(w, h, d, 0.003), material, [0, h / 2 - 0.012, 0.01], [0, 0, 0], T.chrome);
-  for (const k of [-1, 0, 1]) parts.add(G.box(0.012, 0.016, d * 1.1), material, [k * 0.035, h - 0.006, 0.01], [0, 0, 0], COLORS.pocket);
+  for (const k of [-1, 0, 1]) parts.add(G.box(0.012, 0.016, d * 1.1), material, [k * 0.035, h - 0.006, 0.01], [0, 0, 0], POOL_TONES.pocket);
   return parts.build("pool.rest", { cast: true, receive: true });
 }

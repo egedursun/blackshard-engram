@@ -55,16 +55,6 @@ export const CAMERA = {
 
 export const LIGHT = { hemi: 0.3, spot: 7, spotAngle: 1.0, spotPenumbra: 0.75, spotDecay: 1.4, fill: 0.5, shadowMap: 1024 };
 
-export const COLORS = {
-  floor: "#16152a",
-  shade: "#1d1b38",
-  lamp: "#fff4dc",
-  pocket: "#0b0b10",
-  chalk: "#4a7fd0",
-  leather: "#5a3a26",
-  linen: 0.55,
-};
-
 export const DRAWS = 48;
 
 export const STANCE = {

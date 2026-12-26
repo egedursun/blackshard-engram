@@ -3,8 +3,11 @@ import { Eye, RotateCcw, Square } from "lucide-react";
 import type { GameView } from "../../../protocol";
 import type { PoolView } from "../../../protocol/PoolView";
 import type { PoolShotView } from "../../../protocol/PoolShotView";
+import { Button } from "../../../ui/button";
 import { Disclosure } from "../../../ui/disclosure";
 import { cn } from "../../../ui/utils";
+import { POOL_TONES, TONES } from "../../../scene/theme";
+import { ballTone } from "../../../scene/pool-canvas";
 import { usePanel } from "../../hooks";
 import { useSkillHost } from "../skill3d/use-host";
 import { useGame, useGameStore } from "../store";
@@ -15,7 +18,6 @@ import { POOL_WORDS, named, type PoolWords } from "./words";
 
 type Props = { game: GameView; view: PoolView; name: string };
 
-const BALL_COLORS = ["#f2c230", "#2a5bd7", "#d83a32", "#5b2a86", "#f07a22", "#1f8a4c", "#7a1f2b"];
 
 function replayOf(s: PoolShotView, by: "owner" | "engram"): Replay {
   return { frames: s.frames, fps: s.fps, events: s.events, angle: s.angle + s.off_deg, by };
@@ -44,11 +46,11 @@ function SpinPicker({ x, y, live, w, onSet }: { x: number; y: number; live: bool
   return (
     <div data-spin className={cn("absolute bottom-2 left-2 flex items-center gap-2 rounded-xl bg-black/55 p-1.5 pr-2.5 ring-1 ring-white/10 backdrop-blur", !live && "opacity-70")}>
       <svg width="46" height="46" viewBox="-1 -1 2 2" role="img" aria-label={w.spinPicker} onPointerDown={set} onPointerMove={(e) => e.buttons && set(e)} className={live ? "cursor-pointer" : ""}>
-        <circle r="0.96" fill="#f3efe4" />
-        <circle r="0.5" fill="none" stroke="#14152a" strokeOpacity="0.25" strokeWidth="0.03" strokeDasharray="0.08 0.06" />
-        <line x1="-0.96" x2="0.96" y1="0" y2="0" stroke="#14152a" strokeOpacity="0.18" strokeWidth="0.02" />
-        <line y1="-0.96" y2="0.96" x1="0" x2="0" stroke="#14152a" strokeOpacity="0.18" strokeWidth="0.02" />
-        <circle cx={x * 0.5} cy={-y * 0.5} r="0.13" fill="#d8323a" />
+        <circle r="0.96" fill={TONES.gear.pearl} />
+        <circle r="0.5" fill="none" stroke={POOL_TONES.ink} strokeOpacity="0.25" strokeWidth="0.03" strokeDasharray="0.08 0.06" />
+        <line x1="-0.96" x2="0.96" y1="0" y2="0" stroke={POOL_TONES.ink} strokeOpacity="0.18" strokeWidth="0.02" />
+        <line y1="-0.96" y2="0.96" x1="0" x2="0" stroke={POOL_TONES.ink} strokeOpacity="0.18" strokeWidth="0.02" />
+        <circle cx={x * 0.5} cy={-y * 0.5} r="0.13" fill={POOL_TONES.spinDot} />
       </svg>
       <div className="leading-tight">
         <div className="text-[11px] font-semibold text-foreground">{w.spin}</div>
@@ -73,12 +75,20 @@ function Trace({ speeds, label }: { speeds: number[]; label: string }) {
 }
 
 function Mini({ id, gone }: { id: number; gone: boolean }) {
-  const c = BALL_COLORS[(id - 1) % 7] ?? "#151515";
+  const pearl = TONES.gear.pearl;
   const stripe = id >= 9;
   return (
-    <span className={cn("grid size-5 place-items-center rounded-full text-[9px] font-bold tabular-nums ring-1 ring-black/40", gone && "opacity-25")} style={{ background: stripe ? `linear-gradient(180deg, #f3efe4 28%, ${c} 28% 72%, #f3efe4 72%)` : id === 8 ? "#151515" : c, color: stripe ? "#14152a" : "#fff" }}>
-      {id}
-    </span>
+    <svg viewBox="-10 -10 20 20" className={cn("size-5", gone && "opacity-25")} role="img" aria-label={String(id)}>
+      <clipPath id={`mini-${id}`}>
+        <circle r="9.5" />
+      </clipPath>
+      <circle r="9.5" fill={stripe ? pearl : ballTone(id)} />
+      {stripe && <rect x="-10" y="-4.5" width="20" height="9" fill={ballTone(id)} clipPath={`url(#mini-${id})`} />}
+      <circle r="9.5" fill="none" stroke={POOL_TONES.ink} strokeOpacity="0.4" strokeWidth="1" />
+      <text y="3.4" textAnchor="middle" fontSize="9" fontWeight="700" fill={stripe ? POOL_TONES.ink : pearl}>
+        {id}
+      </text>
+    </svg>
   );
 }
 
@@ -391,16 +401,16 @@ export default function PoolPane({ game, view, name }: Props) {
         <div className="absolute top-2 left-2 flex flex-col items-start gap-1">{chip}</div>
         <div className="absolute top-2 right-2 flex gap-1">
           <span className="inline-flex overflow-hidden rounded-lg bg-black/55 ring-1 ring-white/10 backdrop-blur">
-            <button type="button" aria-label={w.view3d} aria-pressed={mode === "behind"} onClick={() => setMode("behind")} className={cn("grid h-7 w-8 place-items-center", mode === "behind" && "bg-white/15")}>
+            <Button variant="ghost" size="icon-sm" aria-label={w.view3d} aria-pressed={mode === "behind"} onClick={() => setMode("behind")} className={cn("h-7 w-8 rounded-none text-foreground", mode === "behind" && "bg-white/15")}>
               <Eye className="size-3.5" />
-            </button>
-            <button type="button" aria-label={w.viewTop} aria-pressed={mode === "top"} onClick={() => setMode("top")} className={cn("grid h-7 w-8 place-items-center", mode === "top" && "bg-white/15")}>
+            </Button>
+            <Button variant="ghost" size="icon-sm" aria-label={w.viewTop} aria-pressed={mode === "top"} onClick={() => setMode("top")} className={cn("h-7 w-8 rounded-none text-foreground", mode === "top" && "bg-white/15")}>
               <Square className="size-3.5" />
-            </button>
+            </Button>
           </span>
-          <button type="button" aria-label={w.replay} title={w.replay} onClick={replay} disabled={!view.last || phase !== "idle"} className="grid h-7 w-8 place-items-center rounded-lg bg-black/55 ring-1 ring-white/10 backdrop-blur disabled:opacity-40">
+          <Button variant="secondary" size="icon-sm" aria-label={w.replay} title={w.replay} onClick={replay} disabled={!view.last || phase !== "idle"} className="h-7 w-8 bg-black/55 ring-white/10 backdrop-blur disabled:opacity-40">
             <RotateCcw className="size-3.5" />
-          </button>
+          </Button>
         </div>
         {phase === "routine" && (
           <div data-routine className="absolute right-2 bottom-2 left-2 flex items-center gap-2 rounded-xl bg-black/55 px-2.5 py-2 ring-1 ring-white/10 backdrop-blur">

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { castRigShadows } from "../skill3d/rig";
+import { POOL_TONES } from "../../../scene/theme";
 import { applyPose } from "../../../character/pose";
 import { buildRig, type Rig } from "../../../character/rig";
 import { lookFor } from "../../../character/outfit";
@@ -105,7 +106,7 @@ export class PoolScene {
     this.root.add(buildTable());
     this.lamp = buildLamp();
     this.root.add(this.lamp);
-    const floor = new THREE.Mesh(h.track(new THREE.PlaneGeometry(14, 14)), h.track(new THREE.MeshStandardMaterial({ color: "#16152a", roughness: 0.95 })));
+    const floor = new THREE.Mesh(h.track(new THREE.PlaneGeometry(14, 14)), h.track(new THREE.MeshStandardMaterial({ color: POOL_TONES.floor, roughness: 0.95 })));
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = -TABLE.height;
     floor.receiveShadow = true;
@@ -122,7 +123,7 @@ export class PoolScene {
     this.rest = buildRest(this.cueMat);
     this.rest.visible = false;
     this.root.add(this.rest);
-    const white = (o: number) => h.track(new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: o, depthWrite: false }));
+    const white = (o: number) => h.track(new THREE.MeshBasicMaterial({ color: POOL_TONES.guide, transparent: true, opacity: o, depthWrite: false }));
     this.guide = new THREE.Mesh(h.track(new THREE.PlaneGeometry(1, GUIDE.width)), white(GUIDE.opacity));
     this.guide.rotation.x = -Math.PI / 2;
     this.guide.name = "glow.guide";
@@ -149,8 +150,8 @@ export class PoolScene {
       m.compose(new THREE.Vector3(at.x, TABLE.railTop + 0.004, at.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2), new THREE.Vector3(1, 1, 1));
       this.pocketRings.setMatrixAt(i, m);
     });
-    h.scene.add(new THREE.HemisphereLight("#c9d4ff", "#1a1830", LIGHT.hemi));
-    const spot = new THREE.SpotLight("#fff1d6", LIGHT.spot, 4, LIGHT.spotAngle, LIGHT.spotPenumbra, LIGHT.spotDecay);
+    h.scene.add(new THREE.HemisphereLight(POOL_TONES.hemiSky, POOL_TONES.hemiGround, LIGHT.hemi));
+    const spot = new THREE.SpotLight(POOL_TONES.spot, LIGHT.spot, 4, LIGHT.spotAngle, LIGHT.spotPenumbra, LIGHT.spotDecay);
     spot.position.set(0, 1.0, 0);
     spot.target.position.set(0, 0, 0);
     spot.castShadow = true;
@@ -158,7 +159,7 @@ export class PoolScene {
     spot.shadow.bias = -0.0004;
     h.scene.add(spot, spot.target);
     for (const xs of [-1, 1]) {
-      const l = new THREE.PointLight("#ffe7c4", LIGHT.fill, 2.4, 1.5);
+      const l = new THREE.PointLight(POOL_TONES.fill, LIGHT.fill, 2.4, 1.5);
       l.position.set(xs * 0.6, 0.9, 0);
       h.scene.add(l);
     }

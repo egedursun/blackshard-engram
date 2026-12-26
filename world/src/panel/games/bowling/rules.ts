@@ -52,8 +52,6 @@ export const PIN = {
     [0.2286, 0.2362],
     [0.2438, 0.2565],
   ] as [number, number][],
-  white: "#f6f4ef",
-  red: "#d1283a",
 };
 
 export const BALL = {
@@ -65,23 +63,9 @@ export const BALL = {
   depth: 0.004,
 };
 
-export const LANE_TEX = { px: 12, length: 1024, seam: "rgba(90,60,30,0.35)", ink: "#1a0d05" };
+export const LANE_TEX = { px: 12, length: 1024, seam: 0.35, grain: [0.05, 0.04] as [number, number], shade: 22, blue: 0.7 };
 
-export const COLORS = {
-  approach: [226, 196, 150] as [number, number, number],
-  lane: [226, 192, 142] as [number, number, number],
-  dry: [214, 178, 128] as [number, number, number],
-  gutter: "#3a3d4e",
-  cap: "#232036",
-  kickback: "#1a1830",
-  pit: "#07060d",
-  curtain: "#141228",
-  deck: "#e7d2ad",
-  masking: "#1d1a35",
-  face: "#26224a",
-  sweep: "#5a5878",
-  floor: "#17152b",
-};
+export const BALL_TEX = { w: 512, h: 256, bands: 9, swirl: [0.16, 0.26] as [number, number] };
 
 export const ROUGH = { oil: 0.1, dry: 0.5, approach: 0.35 };
 

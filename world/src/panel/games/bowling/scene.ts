@@ -9,7 +9,8 @@ import type { SkillHost } from "../skill3d/host";
 import { loopCue, playCue, preloadCues, type LoopHandle } from "../skill3d/sound";
 import { BOARD, buildBall, buildLanes, buildMasking, buildPins, buildSweep, boardX, laneX, pinMaterial, pinSpots, placePin } from "./props";
 import { deliveryPose } from "./pose";
-import { APPROACH, BALL, BOWL_SOUNDS, CAM, COLORS, LANE, SWING } from "./rules";
+import { APPROACH, BALL, BOWL_SOUNDS, CAM, LANE, SWING } from "./rules";
+import { BOWL_TONES } from "../../../scene/theme";
 
 export type BowlEvent = { t: number; cue: string; n: number; speed: number };
 
@@ -58,11 +59,11 @@ export class BowlingScene {
     const h = host;
     h.scene.add(this.root);
     h.scene.fog = new THREE.Fog(h.tokens.backdrop, 16, 34);
-    const lanes = buildLanes(LANES, [mine, "#8b6cff", "#8b6cff"]);
+    const lanes = buildLanes(LANES, [mine, BOWL_TONES.laneGlow, BOWL_TONES.laneGlow]);
     for (const t of lanes.textures) h.track(t);
     this.root.add(lanes.group);
     this.root.add(buildMasking(LANES, [mine, theirs, theirs]));
-    const floor = new THREE.Mesh(h.track(new THREE.PlaneGeometry(12, 7)), mat(COLORS.floor, { rough: 0.9 }));
+    const floor = new THREE.Mesh(h.track(new THREE.PlaneGeometry(12, 7)), mat(BOWL_TONES.floor, { rough: 0.9 }));
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(0, -0.012, 7.2);
     floor.name = "room.floor";
@@ -94,21 +95,21 @@ export class BowlingScene {
     this.dashes = new THREE.InstancedMesh(dash, glow, 14);
     this.dashes.name = "glow.line";
     this.root.add(this.dashes);
-    h.scene.add(new THREE.HemisphereLight("#cfd6ff", "#1c1830", 0.7));
-    const key = new THREE.DirectionalLight("#fff3e2", 1.1);
+    h.scene.add(new THREE.HemisphereLight(BOWL_TONES.hemiSky, BOWL_TONES.hemiGround, 0.7));
+    const key = new THREE.DirectionalLight(BOWL_TONES.key, 1.1);
     key.position.set(2, 6, 6);
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
     Object.assign(key.shadow.camera, { left: -3, right: 3, top: 6, bottom: -6 });
     h.scene.add(key);
-    const deck = new THREE.SpotLight("#ffffff", 60, 6, 0.75, 0.5, 1.4);
+    const deck = new THREE.SpotLight(BOWL_TONES.deckLight, 60, 6, 0.75, 0.5, 1.4);
     deck.position.set(0, 1.4, -LANE.head + 0.7);
     deck.target.position.set(0, 0, -LANE.head - 0.5);
     deck.castShadow = true;
     deck.shadow.mapSize.set(1024, 1024);
     h.scene.add(deck, deck.target);
     for (const z of [-4, -9, -14]) {
-      const l = new THREE.PointLight("#e8e4ff", 2.2, 7, 1.6);
+      const l = new THREE.PointLight(BOWL_TONES.strip, 2.2, 7, 1.6);
       l.position.set(0, 2.4, z);
       h.scene.add(l);
     }
