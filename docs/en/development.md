@@ -122,6 +122,7 @@ The version lives in one place: the `version` field of `package.json`. Everythin
 | Rust core | `build.rs` reads `package.json` and exposes it as `crate::VERSION` (engram manifests, MCP servers, the download user agent). |
 | Interface | `src/lib/version.ts` imports `package.json` and exports `APP_VERSION`; every screen that shows the version uses it. |
 | OpenAPI specification | `scripts/generate-openapi.mjs` copies it into `info.version`. |
+| Phone app ([BlackShard Mobile](mobile.md)) | `vite.config.ts` reads `package.json` into `__APP_VERSION__`. The phone sends it to the computer when it connects and compares it with the computer's `crate::VERSION`, and its service worker names its cache after it and the commit (`__BUILD_ID__`). |
 
 BlackShard follows [Semantic Versioning](https://semver.org). While the major version is `0`, the About tab marks the build as an early release.
 

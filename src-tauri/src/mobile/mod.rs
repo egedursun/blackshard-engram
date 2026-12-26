@@ -777,7 +777,7 @@ pub(crate) mod testing {
 mod tests {
     #[test]
     fn phone_management_stays_on_the_desktop() {
-        for cmd in ["mobile_invite", "mobile_cancel_invite", "mobile_set_mode", "mobile_unpair", "mobile_firewall", "mobile_firewall_allow", "mobile_firewall_settings", "sign_in", "list_profiles", "plugin:dialog|open"] {
+        for cmd in ["mobile_invite", "mobile_cancel_invite", "mobile_set_mode", "mobile_unpair", "mobile_firewall", "mobile_firewall_allow", "mobile_firewall_settings", "sign_in", "list_profiles", "plugin:dialog|open", "archive_reveal", "archive_entry_reveal", "engram_reveal", "logs_reveal"] {
             assert!(super::dispatch::refused(cmd), "{cmd}");
         }
         assert!(!super::dispatch::refused("mobile_overview"));
