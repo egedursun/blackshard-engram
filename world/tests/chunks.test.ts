@@ -62,6 +62,12 @@ describe("the screen's code is split so no chunk is too big", () => {
     expect(worker).toContain(`from "shiki/themes/${THEME}.mjs"`);
   });
 
+  it("loads the baked fit curves with the moves, outside the startup JavaScript", () => {
+    expect(LAZY.some((r) => r.test("/w/src/anim/kits/fit-bake.json"))).toBe(true);
+    expect(readFileSync(join(ROOT, "src/anim/bake.ts"), "utf8")).not.toMatch(/fit-bake\.json/);
+    expect(readFileSync(join(ROOT, "src/anim/kits/index.ts"), "utf8")).toMatch(/useBake\(fitBake as Table\);/);
+  });
+
   it("loads the markdown renderer after the screen starts, outside the startup JavaScript", () => {
     expect(LAZY.some((r) => r.test("/w/src/ui/chat/markdown-blocks.tsx"))).toBe(true);
     expect(LAZY.some((r) => r.test("/w/node_modules/react-markdown/lib/index.js"))).toBe(true);

@@ -1474,7 +1474,7 @@
    "text": "The screen is TypeScript with Three.js.",
    "impl": [
     {
-     "at": "package.json:39",
+     "at": "package.json:41",
      "has": "\"three\": \"0.187.0\""
     },
     {
@@ -1960,7 +1960,7 @@
      "has": "if grouped {"
     },
     {
-     "at": "src/anim/actor.ts:454",
+     "at": "src/anim/actor.ts:501",
      "has": "const same"
     }
    ],
@@ -2018,7 +2018,7 @@
      "has": "self.finish("
     },
     {
-     "at": "src/anim/actor.ts:454",
+     "at": "src/anim/actor.ts:501",
      "has": "const same"
     }
    ],
@@ -3006,12 +3006,12 @@
      "has": "st.copies[c].lock = state =="
     },
     {
-     "at": "src/fx/marks.ts:571",
-     "has": "lock: fixed(\"lock\""
+     "at": "src/world.ts:246",
+     "has": "for (const [id, c] of cues.items) {"
     },
     {
-     "at": "src/world.ts:242",
-     "has": "for (const [id, c] of cues.items) {"
+     "at": "src/fx/marks.ts:571",
+     "has": "lock: fixed(\"lock\""
     },
     {
      "at": "src/fx/mark-rules.ts:34",
@@ -7046,7 +7046,7 @@
    "text": "Activity and pastime animations have enter, loop (until the time is up) and exit.",
    "impl": [
     {
-     "at": "src/anim/kits/types.ts:60",
+     "at": "src/anim/kits/types.ts:61",
      "has": "enter:"
     },
     {
@@ -12264,7 +12264,7 @@
      "has": "private item(s: ItemState): void {"
     },
     {
-     "at": "src/world.ts:242",
+     "at": "src/world.ts:246",
      "has": "for (const [id, c] of cues.items) {"
     }
    ],
@@ -13266,7 +13266,7 @@
    "text": "Simple human and humanoid silhouettes, equally simple items, a clean white space-station look.",
    "impl": [
     {
-     "at": "src/character/rig.ts:477",
+     "at": "src/character/rig.ts:544",
      "has": "export function buildRig"
     },
     {
@@ -13444,7 +13444,7 @@
    ],
    "rust": [],
    "vitest": [
-    "tests/assets.test.ts::contains no binary model, texture or media files",
+    "tests/assets.test.ts::contains no binary model, texture or media files, apart from the README screenshots",
     "tests/house-models.test.ts::has a model for every item kind and every decor name in ev-yerlesimi.json",
     "tests/house-models.test.ts::fits every model's footprint to its layout box"
    ],
@@ -14685,7 +14685,7 @@
      "has": "export function titleLayer"
     },
     {
-     "at": "src/world.ts:184",
+     "at": "src/world.ts:186",
      "has": "b.title.set("
     }
    ],
@@ -14712,7 +14712,7 @@
      "has": "const lit"
     },
     {
-     "at": "src/world.ts:242",
+     "at": "src/world.ts:246",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
@@ -14739,12 +14739,12 @@
      "has": "st.copies[c].lock = state =="
     },
     {
-     "at": "src/fx/marks.ts:571",
-     "has": "lock: fixed(\"lock\""
+     "at": "src/world.ts:246",
+     "has": "for (const [id, c] of cues.items) {"
     },
     {
-     "at": "src/world.ts:242",
-     "has": "for (const [id, c] of cues.items) {"
+     "at": "src/fx/marks.ts:571",
+     "has": "lock: fixed(\"lock\""
     },
     {
      "at": "src/fx/mark-rules.ts:34",
@@ -14775,7 +14775,7 @@
      "has": "function queue"
     },
     {
-     "at": "src/world.ts:218",
+     "at": "src/world.ts:222",
      "has": "const n"
     },
     {
@@ -16320,7 +16320,7 @@
      "has": "fn play"
     },
     {
-     "at": "src/anim/actor.ts:454",
+     "at": "src/anim/actor.ts:501",
      "has": "const same"
     }
    ],
@@ -18368,11 +18368,11 @@
      "has": "export function titleLayer"
     },
     {
-     "at": "src/world.ts:242",
+     "at": "src/world.ts:246",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
-     "at": "src/world.ts:218",
+     "at": "src/world.ts:222",
      "has": "const n"
     }
    ],
@@ -18454,11 +18454,11 @@
    "text": "The general moves are the same for the agent and the robots.",
    "impl": [
     {
-     "at": "src/anim/actor.ts:275",
+     "at": "src/anim/actor.ts:277",
      "has": "export type ActorOptions"
     },
     {
-     "at": "src/anim/actor.ts:587",
+     "at": "src/anim/actor.ts:634",
      "has": "if (this.robot && f.eyes === undefined)"
     },
     {
@@ -18744,16 +18744,16 @@
      "has": "id: \"approval\","
     },
     {
-     "at": "src/fx/marks.ts:571",
-     "has": "lock: fixed(\"lock\""
-    },
-    {
-     "at": "src/anim/actor.ts:602",
+     "at": "src/anim/actor.ts:649",
      "has": "const lock"
     },
     {
      "at": "src/fx/marks.ts:630",
      "has": "export function markLayer"
+    },
+    {
+     "at": "src/fx/marks.ts:571",
+     "has": "lock: fixed(\"lock\""
     }
    ],
    "rust": [
@@ -18789,7 +18789,7 @@
      "has": "id: \"error\","
     },
     {
-     "at": "src/anim/actor.ts:601",
+     "at": "src/anim/actor.ts:648",
      "has": "const flash"
     }
    ],
@@ -19756,7 +19756,7 @@
      "has": "\"id\": \"garden\""
     },
     {
-     "at": "src/anim/kits/corridor/seats.ts:404",
+     "at": "src/anim/kits/corridor/seats.ts:432",
      "has": "export const garden"
     }
    ],
@@ -19885,7 +19885,7 @@
      "has": "\"id\": \"window_seat\""
     },
     {
-     "at": "src/anim/kits/corridor/seats.ts:302",
+     "at": "src/anim/kits/corridor/seats.ts:330",
      "has": "id: \"window_seat\","
     }
    ],
@@ -19918,7 +19918,7 @@
      "has": "\"id\": \"bench\""
     },
     {
-     "at": "src/anim/kits/corridor/seats.ts:178",
+     "at": "src/anim/kits/corridor/seats.ts:183",
      "has": "export const bench"
     }
    ],
@@ -20422,11 +20422,11 @@
    "text": "Robots use the same tool animations as the agent.",
    "impl": [
     {
-     "at": "src/anim/actor.ts:275",
+     "at": "src/anim/actor.ts:277",
      "has": "export type ActorOptions"
     },
     {
-     "at": "src/anim/actor.ts:470",
+     "at": "src/anim/actor.ts:517",
      "has": "const ctx"
     },
     {
@@ -21115,7 +21115,7 @@
      "has": "\"id\": \"received_search\""
     },
     {
-     "at": "src/anim/kits/review/mail.ts:364",
+     "at": "src/anim/kits/review/mail.ts:377",
      "has": "const received_search"
     }
    ],
@@ -21148,7 +21148,7 @@
      "has": "\"id\": \"received_list\""
     },
     {
-     "at": "src/anim/kits/review/mail.ts:368",
+     "at": "src/anim/kits/review/mail.ts:381",
      "has": "const received_list"
     }
    ],
@@ -21181,7 +21181,7 @@
      "has": "\"id\": \"received_read\""
     },
     {
-     "at": "src/anim/kits/review/mail.ts:371",
+     "at": "src/anim/kits/review/mail.ts:384",
      "has": "const received_read"
     }
    ],
@@ -21213,11 +21213,11 @@
      "has": "\"id\": \"file_send\""
     },
     {
-     "at": "src/anim/kits/review/mail.ts:375",
+     "at": "src/anim/kits/review/mail.ts:388",
      "has": "const file_send"
     },
     {
-     "at": "src/anim/kits/review/mail.ts:545",
+     "at": "src/anim/kits/review/mail.ts:558",
      "has": "if (active(st, \"file_send\")) {"
     }
    ],
@@ -21246,7 +21246,7 @@
      "has": "(\"mail_tube\", &[\"received_search\","
     },
     {
-     "at": "src/anim/kits/review/mail.ts:375",
+     "at": "src/anim/kits/review/mail.ts:388",
      "has": "const file_send"
     }
    ],
@@ -22056,7 +22056,7 @@
      "has": "\"id\": \"artifact_create.whiteboard\""
     },
     {
-     "at": "src/anim/kits/workshop/whiteboard.ts:287",
+     "at": "src/anim/kits/workshop/whiteboard.ts:289",
      "has": "boardMove("
     }
    ],
@@ -22119,7 +22119,7 @@
      "has": "\"id\": \"artifact_view.whiteboard\""
     },
     {
-     "at": "src/anim/kits/workshop/whiteboard.ts:287",
+     "at": "src/anim/kits/workshop/whiteboard.ts:289",
      "has": "boardMove("
     }
    ],
@@ -22182,7 +22182,7 @@
      "has": "\"id\": \"artifact_str_replace.whiteboard\""
     },
     {
-     "at": "src/anim/kits/workshop/whiteboard.ts:287",
+     "at": "src/anim/kits/workshop/whiteboard.ts:289",
      "has": "boardMove("
     }
    ],
@@ -22245,7 +22245,7 @@
      "has": "\"id\": \"artifact_insert.whiteboard\""
     },
     {
-     "at": "src/anim/kits/workshop/whiteboard.ts:287",
+     "at": "src/anim/kits/workshop/whiteboard.ts:289",
      "has": "boardMove("
     }
    ],
@@ -22307,7 +22307,7 @@
      "has": "\"id\": \"artifact_list.whiteboard\""
     },
     {
-     "at": "src/anim/kits/workshop/whiteboard.ts:287",
+     "at": "src/anim/kits/workshop/whiteboard.ts:289",
      "has": "boardMove("
     }
    ],
@@ -22371,7 +22371,7 @@
      "has": "\"id\": \"artifact_export.whiteboard\""
     },
     {
-     "at": "src/anim/kits/workshop/whiteboard.ts:287",
+     "at": "src/anim/kits/workshop/whiteboard.ts:289",
      "has": "boardMove("
     }
    ],
