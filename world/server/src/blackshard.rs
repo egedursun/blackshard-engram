@@ -85,6 +85,7 @@ impl Pace {
 
 pub fn client(rules: &crate::rules::Rules) -> reqwest::Client {
     reqwest::Client::builder()
+        .user_agent(crate::rules::USER_AGENT)
         .connect_timeout(Duration::from_millis(rules.connect_ms))
         .build()
         .unwrap_or_default()

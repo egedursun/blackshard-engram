@@ -160,7 +160,22 @@ export type Rig = {
   setHang?(pitch: number, nod?: number): void;
   setLids?(closed: number): void;
   settle?(): void;
+  headTop?: number;
 };
+
+export function headTopOf(root: THREE.Object3D, head: THREE.Object3D): number {
+  root.updateMatrixWorld(true);
+  const inv = head.matrixWorld.clone().invert();
+  const v = new THREE.Vector3();
+  let top = -Infinity;
+  head.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const p = m.geometry.getAttribute("position");
+    for (let i = 0; i < p.count; i++) top = Math.max(top, v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).applyMatrix4(inv).y);
+  });
+  return top;
+}
 
 export const HANG = { max: 1.1, back: 0, follow: 0.85 };
 
@@ -623,6 +638,7 @@ export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean 
   if (O.dress) clothe({ joints: j, dress: O.dress, mat, materials });
   const guard = O.dress ? guardOf(j, hang) : null;
 
+  const headTop = headTopOf(root, joints.head);
   if (opts.merged) mergeIntoSkin(root, joints, new Set([...pupils, ...brows]), look);
 
   let current = 1;
@@ -632,6 +648,7 @@ export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean 
     root,
     joints,
     materials,
+    headTop,
     setLids(closed: number) {
       const k = Math.min(1, Math.max(0, closed));
       for (const l of lids) {

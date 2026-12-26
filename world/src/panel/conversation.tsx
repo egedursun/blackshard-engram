@@ -33,6 +33,7 @@ import { LibraryButton, LibraryHost, TasksButton, TasksHost } from "./made-butto
 import { useVoice } from "./voice";
 import { AutoSpeakMenuItem, AutoSpeakToggle } from "../ui/chat/auto-speak-toggle";
 import { LiveWork } from "./live-work";
+import { BlackShardNotice, blackshardOf, CLOSED_BY_BLACKSHARD } from "./blackshard";
 import { keysOf } from "./shortcuts";
 import { relative, say, type Key, type Lang } from "./strings";
 
@@ -399,16 +400,19 @@ function Warning() {
   const closed = usePanel((p) => (p.state.world && !p.state.world.open ? p.state.world.reason : null));
   const hooks = usePanel((p) => p.state.connection?.warning ?? null);
   const connection = usePanel((p) => p.state.connection?.connection_id ?? null);
-  const shown = [closed, hooks].filter((w): w is NonNullable<typeof w> => w !== null && w !== undefined);
-  if (shown.length === 0) return null;
+  const blackshard = usePanel((p) => (p.state.socket === "open" ? blackshardOf(p.state.connection) : "ready"));
+  const told = blackshard !== "ready";
+  const shown = [told && closed && CLOSED_BY_BLACKSHARD.includes(closed.code) ? null : closed, blackshard === "setup" ? null : hooks].filter((w): w is NonNullable<typeof w> => w !== null && w !== undefined);
+  if (shown.length === 0 && !told) return null;
   return (
     <div className="shrink-0 space-y-1.5 border-b border-border/60 px-4 py-3">
+      {told && <BlackShardNotice />}
       {shown.map((w) => (
         <Alert key={w.code} tone="warning" data-warning={w.code} className="px-3.5 py-2.5 [&_[data-slot=alert-icon]]:size-4">
           {say(lang, w)}
         </Alert>
       ))}
-      {local && (
+      {local && blackshard !== "setup" && shown.length > 0 && (
         <Button variant="ghost" size="sm" className="-mb-1 h-7 gap-1.5 px-2 text-[12px] text-warning hover:bg-warning/10 hover:text-warning" onClick={() => c.openSetup(connection)}>
           <Settings2 className="size-3.5" /> {tr("openSetup")}
         </Button>

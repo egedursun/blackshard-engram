@@ -61,6 +61,15 @@ describe.each(["tr", "en"] as const)("about page (%s)", (lang) => {
     expect(within(tabs).getByRole("tab", { name: t.about.tabs.intro })).toHaveAttribute("aria-selected", "true");
   });
 
+  test("the version card's facts wrap instead of being cut off", async () => {
+    const user = userEvent.setup();
+    render(<AboutPage profileId="p1" onNavigate={vi.fn()} onSeen={vi.fn()} />);
+    await user.click(within(screen.getByRole("tablist", { name: t.about.tabsLabel })).getByRole("tab", { name: t.about.tabs.about }));
+    const price = await screen.findByText(t.about.info.release.free);
+    expect(price).toHaveAttribute("data-version-fact");
+    expect(price.className).not.toMatch(/\btruncate\b|whitespace-nowrap/);
+  });
+
   test("the FAQ searches with folded words, filters by category and reports no results", async () => {
     const user = userEvent.setup();
     render(<AboutPage profileId="p1" onNavigate={vi.fn()} onSeen={vi.fn()} />);

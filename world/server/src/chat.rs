@@ -51,7 +51,7 @@ struct Talk {
 pub struct Chats {
     talks: Mutex<HashMap<i64, Talk>>,
     halted: Mutex<HashMap<String, Instant>>,
-    shown: Mutex<HashMap<i64, String>>,
+    shown: Mutex<HashMap<i64, (String, usize)>>,
     ended: Mutex<HashMap<String, Arc<Notify>>>,
     pumping: Mutex<()>,
 }
@@ -77,7 +77,7 @@ impl Chats {
     }
 
     pub fn shown(&self, message_id: i64) -> Option<String> {
-        lock(&self.shown).get(&message_id).cloned()
+        lock(&self.shown).get(&message_id).map(|(text, _)| text.clone())
     }
 
     fn waiter(&self, job: &str) -> Arc<Notify> {
@@ -131,6 +131,9 @@ impl App {
         let text = text.trim();
         if text.is_empty() && attachments.is_empty() {
             return Err(Code::BadRequest);
+        }
+        if text.chars().count() > crate::rules::MESSAGE_CHARS_MAX {
+            return Err(Code::MessageTooLong);
         }
         if attachments.len() > self.rules.attachments_max {
             return Err(Code::TooManyFiles);
@@ -306,7 +309,7 @@ impl App {
     fn halt(self: &Arc<Self>, world: i64, job: &str) {
         self.chats.halt_job(job);
         let waiter = self.chats.waiter(job);
-        let _ = store::set_embodied(&self.db(), job, Body::None);
+        self.kept("job_body", store::set_embodied(&self.db(), job, Body::None));
         self.body_lost(world, job, Reply::Deny(Code::PersonStopped), Some(crate::anims::STOPPED));
         self.note("chat_stopped", &[("job", Field::Id(job))]);
         let app = Arc::clone(self);
@@ -319,7 +322,7 @@ impl App {
             if running(&app) && tokio::time::timeout(Duration::from_millis(app.rules.stop_wait_ms), ended).await.is_err() && running(&app) {
                 let world = app.world_of_job(&job).unwrap_or(world);
                 app.note("chat_closed_here", &[("job", Field::Id(&job))]);
-                let _ = app.finish_job(world, &job, "stopped", None, true);
+                app.kept("job_end", app.finish_job(world, &job, "stopped", None, true));
             }
             app.take_pending(&job);
         });
@@ -632,10 +635,13 @@ impl App {
             .or_else(|| store::job(&self.db(), world_job).ok().flatten().map(|j| j.world_id))
     }
 
-    fn reveal(&self, world: i64, message_id: i64, piece: &str, event: ServerEvent) {
+    fn reveal(&self, world: i64, mut delta: ChatDelta) {
         let mut shown = lock(&self.chats.shown);
-        shown.entry(message_id).or_default().push_str(piece);
-        self.emit(world, event);
+        let (text, units) = shown.entry(delta.message_id).or_default();
+        delta.at = *units;
+        text.push_str(&delta.text);
+        *units += delta.text.encode_utf16().count();
+        self.emit(world, ServerEvent::ChatDelta(delta));
     }
 
     pub fn conversation_open(&self, screen: u64, world: i64, conversation: i64) {
@@ -653,7 +659,7 @@ impl App {
         };
         let shown = lock(&self.chats.shown);
         if view.status == MessageStatus::Streaming {
-            view.text = shown.get(&message_id).cloned().unwrap_or_default();
+            view.text = shown.get(&message_id).map(|(text, _)| text.clone()).unwrap_or_default();
         }
         self.tell(screen, ServerEvent::Message(view));
     }
@@ -684,8 +690,7 @@ impl App {
                             talked = true;
                             app.body_talk(world, &job);
                         }
-                        let (id, piece) = (delta.message_id, delta.text.clone());
-                        app.reveal(world, id, &piece, ServerEvent::ChatDelta(delta));
+                        app.reveal(world, delta);
                     }
                     other => app.emit(world, other),
                 }
@@ -764,6 +769,7 @@ impl App {
                             message_id,
                             conversation_id: conversation,
                             text: piece,
+                            at: 0,
                         }))));
                     }
                 }
@@ -835,7 +841,10 @@ impl App {
                     ("chars", Field::Num(finish.text.chars().count() as i64)),
                 ],
             );
-            let _ = crate::store::keep_quiet(&self.db(), world, Some(&world_job), crate::store::QUIET_ANSWER, &finish.text);
+            self.kept(
+                "quiet_answer",
+                crate::store::keep_quiet(&self.db(), world, Some(&world_job), crate::store::QUIET_ANSWER, &finish.text),
+            );
             finish.text = String::new();
             if finish.status == MessageStatus::Done {
                 finish.status = MessageStatus::Silent;
@@ -851,7 +860,7 @@ impl App {
         }
         let view = {
             let db = self.db();
-            let _ = store::finish_message(
+            let finished = store::finish_message(
                 &db,
                 message_id,
                 &finish.text,
@@ -859,7 +868,11 @@ impl App {
                 finish.usage.as_ref().map(|u| u.to_string()).as_deref(),
                 Some(took_ms),
             );
-            let _ = messages::set_error(&db, message_id, finish.error.as_ref().map(|(c, d, r)| (*c, d.as_deref(), *r)));
+            self.kept("message_finish", finished);
+            self.kept(
+                "message_finish",
+                messages::set_error(&db, message_id, finish.error.as_ref().map(|(c, d, r)| (*c, d.as_deref(), *r))),
+            );
             store::message(&db, message_id).ok().flatten()
         };
         let world_now = self.world_of_job(&world_job).unwrap_or(world);
@@ -869,7 +882,7 @@ impl App {
         }
         self.note_tokens(world_now, &world_job, finish.usage.as_ref());
         if !halted {
-            let _ = self.finish_job(world_now, &world_job, finish.job_status, None, true);
+            self.kept("job_end", self.finish_job(world_now, &world_job, finish.job_status, None, true));
             self.take_pending(&world_job);
         }
         self.note("chat_done", &[("job", Field::Id(&world_job)), ("status", Field::Word(finish.status.as_str()))]);
