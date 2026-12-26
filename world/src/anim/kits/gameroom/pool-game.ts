@@ -26,7 +26,6 @@ export const POOL_GAME = {
   clear: 0.2,
   settle: 1.6,
   edge: 0.24,
-  tick: 0.1,
 };
 
 const G = POOL_GAME;
@@ -162,7 +161,7 @@ function outOf(tb: Table, shot: Shot): Out | null {
   const path = pts.map((p) => world(tb, p, 0));
   const out: Leg = { from: home, path, to: st.root, turnAt: "end" };
   const back: Leg = { from: st.root, path: [...path].reverse(), to: home, turnAt: "start" };
-  const walk = Math.ceil((G.pivot + G.settle + length(path) / G.walk) / G.tick - 1e-9) * G.tick;
+  const walk = G.pivot + G.settle + length(path) / G.walk;
   return { st, out, back, walk, strike: shot.at + walk + (POOL.strike - POOL.slotMarks[1]) };
 }
 
@@ -202,7 +201,7 @@ function clockOf(ctx: Pick<Ctx, "started">, phase: Phase, t: number, cycle: numb
 
 function walking(leg: Leg, v: number, t: number): Frame {
   const p = pathOf(leg.path.map((w) => ({ x: w.x, y: w.y })));
-  const seconds = Math.max(0.01, (Math.ceil((G.pivot + G.settle + p.length / G.walk) / G.tick - 1e-9) * G.tick) - G.pivot - G.settle);
+  const seconds = Math.max(0.01, p.length / G.walk);
   const speed = easedSpeed(p.length, seconds);
   const at = (d: number) => walkAlong(p, d, t, undefined, undefined, undefined, undefined, speed);
   const first = at(0);
