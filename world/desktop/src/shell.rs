@@ -820,10 +820,19 @@ pub fn request_quit<R: Runtime>(app: &AppHandle<R>) {
 }
 
 fn fetch_music(pack: Arc<Pack>, log: Arc<dyn Sink>) {
-    let (Some(base), Some(http)) = (crate::updater::endpoint().as_ref().and_then(pack::base_from), pack::client()) else {
-        return;
-    };
-    tauri::async_runtime::spawn(pack::keep_fetching(pack, http, base, log));
+    tauri::async_runtime::spawn(async move {
+        let seeding = Arc::clone(&pack);
+        let seeded = tauri::async_runtime::spawn_blocking(move || seeding.seed(&pack::local_source()))
+            .await
+            .unwrap_or(0);
+        if seeded > 0 {
+            log.line(logs::line_with("music_seeded", &[("tracks", seeded.into())]));
+        }
+        let (Some(base), Some(http)) = (crate::updater::endpoint().as_ref().and_then(pack::base_from), pack::client()) else {
+            return;
+        };
+        pack::keep_fetching(pack, http, base, log).await;
+    });
 }
 
 pub fn licences_dir<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {

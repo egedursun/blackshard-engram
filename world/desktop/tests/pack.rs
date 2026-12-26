@@ -5,7 +5,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
 
-use engram_world_desktop::pack::{base_from, client, keep_fetching, Miss, Pack};
+use engram_world_desktop::pack::{base_from, client, keep_fetching, local_source, Miss, Pack};
 use engram_world_server::log::Sink;
 use tauri::Url;
 
@@ -234,4 +234,50 @@ fn the_music_lives_next_to_the_update_feed_on_the_same_host() {
     let shipped = Pack::shipped(std::path::PathBuf::from("/nowhere"));
     assert!(!shipped.ready());
     assert_eq!(shipped.percent(), 0);
+}
+
+#[tokio::test]
+async fn a_local_build_with_no_release_reachable_seeds_every_track_from_its_checkout() {
+    let (a, b) = (song(7, 2500), song(8, 3500));
+    let tracks: [(&str, &[u8]); 2] = [("jazz-a", &a), ("pop-b", &b)];
+    let checkout = tempfile::tempdir().unwrap();
+    std::fs::write(checkout.path().join("jazz-a.opus"), &a).unwrap();
+    std::fs::write(checkout.path().join("pop-b.opus"), &b).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let pack = Pack::new(dir.path().join("music"), &manifest(&tracks));
+    assert_eq!(pack.seed(checkout.path()), 2);
+    assert!(pack.ready());
+    assert_eq!(std::fs::read(pack.file("jazz-a").unwrap()).unwrap(), a);
+    assert_eq!(pack.seed(checkout.path()), 0);
+    let closed: Url = format!("http://127.0.0.1:{}/", common::free_port()).parse().unwrap();
+    let pack = Arc::new(pack);
+    tokio::time::timeout(
+        std::time::Duration::from_secs(2),
+        keep_fetching(Arc::clone(&pack), client().unwrap(), closed, Arc::new(Lines(Mutex::new(Vec::new())))),
+    )
+    .await
+    .unwrap();
+    assert_eq!(pack.percent(), 100);
+}
+
+#[test]
+fn a_checkout_file_that_does_not_match_its_hash_is_not_seeded() {
+    let a = song(9, 2000);
+    let tracks: [(&str, &[u8]); 1] = [("jazz-a", &a)];
+    let checkout = tempfile::tempdir().unwrap();
+    std::fs::write(checkout.path().join("jazz-a.opus"), &a[..1500]).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let pack = Pack::new(dir.path().join("music"), &manifest(&tracks));
+    assert_eq!(pack.seed(checkout.path()), 0);
+    assert!(!pack.ready());
+    assert!(names(dir.path().join("music").as_path()).is_empty());
+}
+
+#[test]
+fn a_local_build_finds_every_manifest_track_in_its_checkout() {
+    let dir = tempfile::tempdir().unwrap();
+    let pack = Pack::shipped(dir.path().join("music"));
+    assert!(!pack.ready());
+    assert!(pack.seed(&local_source()) > 0);
+    assert!(pack.ready(), "every track in assets/music.json is in assets/music with its sha256");
 }

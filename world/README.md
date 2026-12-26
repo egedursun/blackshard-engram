@@ -158,7 +158,7 @@ Every pull request that changes something a person can see in World (the screen,
 
 ### Music
 
-The music is not bundled. A release uploads each track in `assets/music.json` once, named by its sha256 (`<sha256>.opus`), to the `world-music` prerelease (`desktop/release/music.mjs`; only missing files go up). On first launch the app downloads them in the background into `music/` in the data folder: a cut file resumes with Range, a file whose sha256 does not match is thrown away, and while offline it quietly tries again every minute. An unchanged track is never downloaded again. Until the music is in, the Music section in Settings shows the progress and the music stays silent; dev mode plays straight from `assets/music/`.
+The music is not bundled. A release uploads each track in `assets/music.json` once, named by its sha256 (`<sha256>.opus`), to the `world-music` prerelease (`desktop/release/music.mjs`; only missing files go up). An app built locally from a checkout fills `music/` in the data folder from that checkout's `assets/music` at start, checking every sha256 and linking the files where it can, so it plays without any network. A released app downloads them on first launch in the background into `music/` in the data folder: a cut file resumes with Range, a file whose sha256 does not match is thrown away, and while offline it quietly tries again every minute. An unchanged track is never downloaded again. Until the music is in, the Music section in Settings shows the progress and the music stays silent; dev mode plays straight from `assets/music/`.
 
 Before the first release, the owner creates:
 
