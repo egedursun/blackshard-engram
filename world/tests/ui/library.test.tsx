@@ -97,7 +97,7 @@ describe("the library of everything the agent made", () => {
     const { dialog } = await open();
     expect(dialog.getAttribute("aria-labelledby")).toBeTruthy();
     expect(within(dialog).getByRole("heading", { name: "Yapıtlar" })).toBeTruthy();
-    expect(within(dialog).getByText("Ajanının senin için ürettiği her şey")).toBeTruthy();
+    expect(within(dialog).getByText("Engramının senin için ürettiği her şey")).toBeTruthy();
     expect(tabs(dialog)).toEqual(["Yazdıkları2", "Çizimleri1", "Şarkıları1", "Dosyaları1"]);
     expect(s.calls.filter((c) => c.startsWith("/api/made?") && !c.includes("kind=tasks")).length).toBe(4);
     const rows = dialog.querySelectorAll("[data-library-row=artifact]");
@@ -112,7 +112,7 @@ describe("the library of everything the agent made", () => {
     stub();
     const { dialog } = await open("en");
     expect(within(dialog).getByRole("heading", { name: "Made" })).toBeTruthy();
-    expect(within(dialog).getByText("Everything your agent has made for you")).toBeTruthy();
+    expect(within(dialog).getByText("Everything your engram has made for you")).toBeTruthy();
     expect(tabs(dialog)).toEqual(["Writing2", "Drawings1", "Songs1", "Files1"]);
     expect(within(dialog).getByRole("searchbox", { name: "Search what it made" })).toBeTruthy();
     expect(dialog.querySelector("[data-library-row=artifact]")!.textContent).toContain("Document · 12 lines");
@@ -286,7 +286,7 @@ describe("the library of everything the agent made", () => {
     const s = stub({ lists: { artifacts: [], drawings: [], songs: [] } });
     s.fail.add("drawings");
     const { dialog } = await open();
-    expect(within(dialog).getByText("Ajanın senin için bir mektup, liste ya da hikâye yazdığında burada birikir.")).toBeTruthy();
+    expect(within(dialog).getByText("Engramın senin için bir mektup, liste ya da hikâye yazdığında burada birikir.")).toBeTruthy();
     expect(dialog.querySelector("[data-library-empty]")!.textContent).toContain("Henüz burada bir şey yok");
     await act(async () => fireEvent.click(within(dialog).getByRole("radio", { name: /Çizimleri/ })));
     expect(within(dialog).getByRole("alert").textContent).toContain("Yapıtlar okunamadı");
