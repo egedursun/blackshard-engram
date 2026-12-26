@@ -45,7 +45,7 @@ pub fn kick<R: tauri::Runtime>(app: &AppHandle<R>, data: Arc<UserData>) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         loop {
-            pull(&app, &data).await;
+            crate::kept::step("collective_outgoing", &data.profile_id, pull(&app, &data)).await;
             let again = with_pull(&data.profile_id, |p| {
                 if p.again {
                     p.again = false;

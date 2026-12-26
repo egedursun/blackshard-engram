@@ -1160,6 +1160,22 @@ mod tests {
         }
 
         #[tokio::test(flavor = "multi_thread")]
+        async fn a_turn_that_panics_ends_as_an_error_and_the_next_message_is_answered() {
+            let t = TestApp::new("cmd-chat-panic");
+            let _model = crate::testing::MockModel::start(&t.profile, vec![crate::testing::MockModel::text(&["Buradayım."])], "Başlık").await;
+            let app = t.handle().clone();
+            let session = chat_create_session(caller(), t.state()).await.unwrap();
+            crate::kept::arm("chat_turn", &t.profile, 1);
+            let sent = chat_send(caller(), app.clone(), t.state(), session.id.clone(), "Merhaba".into(), Vec::new(), None).await.unwrap();
+            let failed = crate::testing::reply_done(&t.app, &session.id, &sent.assistant.id).await;
+            assert_eq!((failed.status.as_str(), failed.error.as_deref()), ("error", Some(crate::i18n::t_in(crate::i18n::Lang::Tr, "core.task.panicked").as_str())), "the panicked turn ends as an error the person can read, not a reply left streaming");
+            assert!(!t.state().chat.is_running(&session.id), "the turn's running mark is gone");
+            let next = chat_send(caller(), app, t.state(), session.id.clone(), "Orada mısın?".into(), Vec::new(), None).await.unwrap();
+            let answered = crate::testing::reply_done(&t.app, &session.id, &next.assistant.id).await;
+            assert_eq!(answered.status, "done", "{:?}", answered.error);
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
         async fn a_reply_that_uses_a_tool_shows_the_call_and_a_failing_model_shows_the_error() {
             let t = TestApp::new("cmd-chat-tool");
             let note = json!({ "kind": "note", "content": "Ege şekersiz kahve içer." });

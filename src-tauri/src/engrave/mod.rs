@@ -211,7 +211,9 @@ impl Engraver {
         let lang = crate::state::lang_of(&launch.app, &profile);
         tauri::async_runtime::spawn(crate::i18n::scope(lang, async move {
             let engraver = &launch.state.engrave;
-            run(&launch, generation, token).await;
+            if crate::kept::step("engrave", &profile, run(&launch, generation, token)).await.is_none() {
+                engraver.pause(generation, &launch.data, crate::kept::text());
+            }
             engraver.release(&profile, generation);
             if engraver.current(&profile, generation) {
                 emit(&launch.app, &launch.data);
@@ -238,7 +240,7 @@ impl Engraver {
         }
         self.release(profile, generation);
         emit(&launch.app, &launch.data);
-        let failure = style::run(launch, settings, &token, lang, generation).await;
+        let failure = crate::kept::step("engrave_style", profile, style::run(launch, settings, &token, lang, generation)).await.unwrap_or_else(|| Some(crate::kept::text()));
         let _commit = crate::state::lock(&self.commit);
         if !token.is_cancelled() && self.current(profile, generation) {
             if let Ok(conn) = launch.data.conn() {
