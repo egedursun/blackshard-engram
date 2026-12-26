@@ -233,6 +233,9 @@ async fn arrive<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &
         if let Some(id) = &delivers {
             origin["delivers"] = json!(id);
         }
+        if let Some(pane) = super::pane::pane_of(&*data.conn()?, &thread.session_id, room.as_ref().map(|(id, _)| id.as_str())) {
+            origin["pane"] = json!(pane);
+        }
         let text = if text.trim().is_empty() && files.is_empty() { "…".to_string() } else { text };
         let chain = threads::chain_of(&*data.conn()?, &tracked.id);
         if let Some(done) = super::incoming::wake(app, data, &thread.session_id, text.clone(), files.clone(), origin.clone(), chain).await {

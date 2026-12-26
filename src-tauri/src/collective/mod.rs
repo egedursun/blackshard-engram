@@ -18,6 +18,7 @@ pub mod threads;
 pub mod turns;
 pub mod incoming;
 pub mod outgoing;
+pub mod pane;
 pub mod work;
 pub mod offers;
 pub mod rooms;
