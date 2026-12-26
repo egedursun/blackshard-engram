@@ -232,7 +232,7 @@ describe("every kind World logs is told as a sentence", () => {
       if (!copy) continue;
       for (const lang of ["tr", "en"] as const) {
         const plain = storyOf({ kind: "leisure", name: "nap", input: "{}", actor: "agent" }, lang);
-        expect(storyOf({ kind: "leisure", name: "nap", input: "{}", actor: "agent", item: copy.id }, lang), `${seat} ${lang}`).not.toBe(plain);
+        expect(storyOf({ kind: "leisure", name: "nap", input: "{}", actor: "agent", item: copy.item }, lang), `${seat} ${lang}`).not.toBe(plain);
       }
     }
     for (const lang of ["tr", "en"] as const) {
