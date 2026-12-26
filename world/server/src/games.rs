@@ -4,11 +4,17 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+pub mod archery;
+pub mod bowling;
 pub mod chess;
 pub mod dama;
+pub mod darts;
 pub mod facts;
 pub mod play;
+pub mod pool;
 pub mod routes;
+pub mod skill;
+pub mod skillfacts;
 pub mod store;
 pub mod tavla;
 pub mod tool;
@@ -24,16 +30,36 @@ pub enum GameKind {
     Chess,
     Dama,
     Tavla,
+    Darts,
+    Pool,
+    Bowling,
+    Archery,
 }
 
 impl GameKind {
-    pub const ALL: [GameKind; 3] = [GameKind::Chess, GameKind::Dama, GameKind::Tavla];
+    pub const ALL: [GameKind; 7] = [
+        GameKind::Chess,
+        GameKind::Dama,
+        GameKind::Tavla,
+        GameKind::Darts,
+        GameKind::Pool,
+        GameKind::Bowling,
+        GameKind::Archery,
+    ];
+
+    pub fn skill(self) -> bool {
+        matches!(self, GameKind::Darts | GameKind::Pool | GameKind::Bowling | GameKind::Archery)
+    }
 
     pub fn as_str(self) -> &'static str {
         match self {
             GameKind::Chess => "chess",
             GameKind::Dama => "dama",
             GameKind::Tavla => "tavla",
+            GameKind::Darts => "darts",
+            GameKind::Pool => "pool",
+            GameKind::Bowling => "bowling",
+            GameKind::Archery => "archery",
         }
     }
 
@@ -46,6 +72,10 @@ impl GameKind {
             GameKind::Chess => GameWords::Chess,
             GameKind::Dama => GameWords::Dama,
             GameKind::Tavla => GameWords::Tavla,
+            GameKind::Darts => GameWords::Darts,
+            GameKind::Pool => GameWords::Pool,
+            GameKind::Bowling => GameWords::Bowling,
+            GameKind::Archery => GameWords::Archery,
         }
     }
 }
@@ -115,12 +145,16 @@ pub struct Outcome {
     pub points: u32,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Board {
     Chess(chess::Chess),
     Dama(dama::Dama),
     Tavla(tavla::Tavla),
+    Darts(darts::Darts),
+    Pool(pool::Pool),
+    Bowling(bowling::Bowling),
+    Archery(archery::Archery),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -129,7 +163,7 @@ pub struct Tried {
     pub reason: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Game {
     pub id: i64,
     pub world: i64,
@@ -158,6 +192,10 @@ impl Game {
             GameKind::Chess => Board::Chess(chess::Chess::new()),
             GameKind::Dama => Board::Dama(dama::Dama::new()),
             GameKind::Tavla => Board::Tavla(tavla::Tavla::new(tavla::opening())),
+            GameKind::Darts => Board::Darts(darts::Darts::new(0)),
+            GameKind::Pool => Board::Pool(pool::Pool::new(0)),
+            GameKind::Bowling => Board::Bowling(bowling::Bowling::new(0)),
+            GameKind::Archery => Board::Archery(archery::Archery::new(0)),
         };
         Game {
             id: 0,
@@ -201,7 +239,37 @@ impl Game {
             Board::Chess(c) => c.position().turn,
             Board::Dama(d) => d.turn,
             Board::Tavla(t) => t.turn,
+            Board::Darts(d) => seat(d.turn),
+            Board::Pool(p) => seat(p.turn),
+            Board::Bowling(b) => seat(b.turn),
+            Board::Archery(a) => seat(a.turn),
         }
+    }
+
+    pub fn player_at(&self, i: usize) -> Player {
+        self.player_of(seat(i))
+    }
+
+    pub fn index_of(&self, p: Player) -> usize {
+        if self.color_of(p) == Color::White {
+            0
+        } else {
+            1
+        }
+    }
+
+    pub fn shoot(&mut self, aim: skill::Aim, target: Option<&str>) -> Result<skill::Landed, GameWords> {
+        let aim = skill::clean(self.kind, aim, target).ok_or(GameWords::BadAim)?;
+        let pull = skill::pull_of(self.kind);
+        let mut spread = skill::Fair { pull: &pull };
+        let landed = match &mut self.board {
+            Board::Darts(d) => skill::Landed::Dart(d.throw(aim, &mut spread)),
+            Board::Archery(a) => skill::Landed::Arrow(a.shoot(aim, &mut spread)),
+            Board::Bowling(b) => skill::Landed::Ball(Box::new(b.bowl(aim, &mut spread))),
+            Board::Pool(p) => skill::Landed::Shot(Box::new(p.shoot(aim.x, aim.power, &mut spread))),
+            _ => return Err(GameWords::BadAim),
+        };
+        Ok(landed)
     }
 
     pub fn turn(&self) -> Option<Player> {
@@ -213,6 +281,10 @@ impl Game {
             Board::Chess(c) => c.moves.len(),
             Board::Dama(d) => d.moves.len(),
             Board::Tavla(t) => t.moves.len(),
+            Board::Darts(d) => d.visits.iter().map(|v| v.hits.len()).sum::<usize>() + d.visit.len(),
+            Board::Pool(p) => p.shots as usize,
+            Board::Bowling(b) => b.cards.iter().flat_map(|c| c.frames.iter()).map(Vec::len).sum(),
+            Board::Archery(a) => a.ends.len() * crate::rules::games::ARCHERY_ARROWS + a.end.len(),
         }
     }
 
@@ -229,6 +301,7 @@ impl Game {
             Board::Chess(c) => c.play(text).map(|p| p.san).map_err(facts::chess_reason),
             Board::Dama(d) => d.play(text).map(|p| p.text).map_err(facts::dama_reason),
             Board::Tavla(t) => t.play(text).map(|p| tavla::hops_text(&p.hops)).map_err(facts::tavla_reason),
+            _ => Err(GameWords::BadAim),
         }
     }
 
@@ -257,6 +330,33 @@ impl Game {
                 winner: Some(self.player_of(winner)),
                 end: serde_plain(&end),
                 points: end.points(),
+            }),
+            Board::Darts(d) => d.winner.map(|w| Outcome {
+                winner: Some(self.player_of(seat(w))),
+                end: "checkout".into(),
+                points: 1,
+            }),
+            Board::Pool(p) => p.winner.map(|w| Outcome {
+                winner: Some(self.player_of(seat(w))),
+                end: "eight".into(),
+                points: 1,
+            }),
+            Board::Bowling(b) => b.over().then(|| {
+                let (a, z) = (b.cards[0].total(), b.cards[1].total());
+                let winner = (a != z).then(|| self.player_of(seat(if a > z { 0 } else { 1 })));
+                Outcome {
+                    winner,
+                    end: "frames".into(),
+                    points: u32::from(winner.is_some()),
+                }
+            }),
+            Board::Archery(a) => a.winner().map(|w| {
+                let winner = w.map(|i| self.player_of(seat(i)));
+                Outcome {
+                    winner,
+                    end: "ends".into(),
+                    points: u32::from(winner.is_some()),
+                }
             }),
         };
         let Some(outcome) = found else { return false };
@@ -292,6 +392,14 @@ impl Game {
         self.pause = None;
         self.ended_at = Some(now);
         self.updated_at = now;
+    }
+}
+
+fn seat(i: usize) -> Color {
+    if i == 0 {
+        Color::White
+    } else {
+        Color::Black
     }
 }
 
@@ -374,6 +482,104 @@ pub struct TavlaView {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct DartView {
+    pub x: f64,
+    pub y: f64,
+    pub points: u32,
+    pub ring: String,
+    pub number: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct DartVisit {
+    pub by: Player,
+    pub hits: Vec<DartView>,
+    pub bust: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct DartsView {
+    pub left: Vec<u32>,
+    pub visit: Vec<DartView>,
+    pub last: Option<DartVisit>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct ArrowView {
+    pub x: f64,
+    pub y: f64,
+    pub points: u32,
+    pub inner: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct ArcheryEnd {
+    pub by: Player,
+    pub arrows: Vec<ArrowView>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct ArcheryView {
+    pub totals: Vec<u32>,
+    pub end: Vec<ArrowView>,
+    pub last: Option<ArcheryEnd>,
+    pub ends: u32,
+    pub of: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct CardView {
+    pub frames: Vec<Vec<u32>>,
+    pub total: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct RollView {
+    pub by: Player,
+    pub path: Vec<Vec<f64>>,
+    pub gutter: bool,
+    pub down: Vec<u32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct BowlingView {
+    pub owner: CardView,
+    pub engram: CardView,
+    pub standing: Vec<bool>,
+    pub pins: Vec<Vec<f64>>,
+    pub last: Option<RollView>,
+    pub lane: f64,
+    pub width: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct BallView {
+    pub id: u32,
+    pub x: f64,
+    pub y: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct PoolShotView {
+    pub by: Player,
+    pub frames: Vec<Vec<f32>>,
+    pub first: Option<u32>,
+    pub potted: Vec<u32>,
+    pub foul: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct PoolView {
+    pub shots: u32,
+    pub balls: Vec<BallView>,
+    pub groups: Vec<Option<String>>,
+    pub last: Option<PoolShotView>,
+    pub width: f64,
+    pub height: f64,
+    pub ball: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
 pub struct GameView {
     pub game_id: i64,
     pub kind: GameKind,
@@ -389,6 +595,10 @@ pub struct GameView {
     pub chess: Option<ChessView>,
     pub dama: Option<DamaView>,
     pub tavla: Option<TavlaView>,
+    pub darts: Option<DartsView>,
+    pub archery: Option<ArcheryView>,
+    pub bowling: Option<BowlingView>,
+    pub pool: Option<PoolView>,
     pub created_at: i64,
 }
 
@@ -416,7 +626,7 @@ pub struct GameStart {
     pub conversation_id: Option<i64>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
+#[derive(Clone, Debug, PartialEq, Deserialize, TS)]
 pub struct GameMove {
     #[serde(default)]
     #[ts(optional)]
@@ -433,6 +643,19 @@ pub struct GameMove {
     #[serde(default)]
     #[ts(optional)]
     pub path: Option<Vec<u8>>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub aim: Option<AimIn>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize, TS)]
+pub struct AimIn {
+    pub x: f64,
+    pub y: f64,
+    pub power: f64,
+    #[serde(default)]
+    #[ts(optional)]
+    pub spin: Option<f64>,
 }
 
 #[derive(Default)]

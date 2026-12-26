@@ -208,6 +208,7 @@ export default defineConfig({
             { name: "ui", test: /node_modules[\\/](@radix-ui|@floating-ui|lucide-react|class-variance-authority|clsx|tailwind-merge)[\\/]/, priority: 15, maxSize: CHUNK_MAX },
             { name: "moves", test: LAZY[0], priority: 12, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
             { name: "scene", test: /[\\/]src[\\/](anim|items|scene|character|fx|live|life|house|layout|nav|names|world|view|probe|boot|hud|presence|settings)[\\/.]/, priority: 10, maxSize: CHUNK_MAX },
+            { name: "games", test: /[\\/]src[\\/](panel[\\/]games[\\/](pane|skill|words)|ui[\\/](game-board|game-pieces|tavla-board|skill-boards|skill-rules))\.tsx?$/, priority: 6, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
             { name: "panel", test: /[\\/]src[\\/](panel|ui|protocol)[\\/]/, priority: 5, maxSize: CHUNK_MAX },
           ],
         },
