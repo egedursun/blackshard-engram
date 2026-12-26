@@ -35,6 +35,7 @@ pub mod memory;
 pub mod messages;
 pub mod metrics;
 pub mod mirror;
+pub mod music;
 pub mod needs;
 pub mod note;
 pub mod offwork;
