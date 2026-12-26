@@ -53,10 +53,16 @@ function firePit(s: Size): THREE.Group {
   const tones = [K.ember, K.flame, K.flame, K.flameCore];
   let y = F.ash + L * 2;
   F.flame.forEach((f, i) => {
-    const h = f * 0.7;
-    put(g, G.box(f, h, f), glow(tones[i]), [0, y + h / 2, 0], { name: "glow.fire.flame", rot: [0, (i % 2) * 0.785, 0] });
-    y += h;
+    const h = f * F.rise;
+    put(g, G.box(f, h, f), glow(tones[i]), [0, y + h / 2, 0], { name: "glow.fire.flame", rot: [0, (i % 2) * 0.785, 0] }).userData.spin = F.spin[i];
+    y += h * 0.92;
   });
+  put(g, G.box(w * 0.42, 0.04, w * 0.42), glow(K.ember), [0, F.ash + 0.02, 0], { name: "glow.fire.ember" });
+  for (let i = 0; i < F.sparks; i++) {
+    const a = (i / F.sparks) * Math.PI * 2 + hash(i) * 0.4;
+    const r = w * (0.18 + 0.12 * hash(i + 3));
+    put(g, G.box(0.05, 0.03, 0.05), glow(i % 3 ? K.ember : K.spark), [Math.cos(a) * r, F.ash + 0.015, Math.sin(a) * r], { name: "glow.fire.spark", rot: [0, a, 0] });
+  }
   return g;
 }
 
@@ -347,7 +353,8 @@ function lantern(s: Size): THREE.Group {
   put(g, G.bev(0.08, L.post, 0.08, 0.008), woodDeep(), [0, L.post / 2, -w * 0.2], { name: "lantern.post" });
   put(g, G.box(0.04, 0.04, w * 0.5), woodDeep(), [0, L.post - 0.06, 0], { name: "lantern.arm" });
   put(g, G.bev(0.16, 0.03, 0.16, 0.006), steel(), [0, L.glow + 0.14, w * 0.15], { name: "lantern.cap" });
-  put(g, G.box(0.12, 0.2, 0.12), glow(K.lantern), [0, L.glow, w * 0.15], { name: "glow.lantern.light" });
+  put(g, G.box(L.light[0], L.light[1], L.light[0]), glow(K.lantern), [0, L.glow, w * 0.15], { name: "glow.lantern.light" });
+  for (const y of [-1, 1]) put(g, G.bev(L.light[0] + 0.04, 0.03, L.light[0] + 0.04, 0.006), steel(), [0, L.glow + y * (L.light[1] / 2 + 0.015), w * 0.15], { name: "lantern.frame" });
   put(g, G.box(0.01, L.post - 0.08 - L.glow - 0.14, 0.01), steel(), [0, (L.post - 0.08 + L.glow + 0.14) / 2, w * 0.15], { name: "lantern.hook" });
   return g;
 }
@@ -439,7 +446,29 @@ function infoBoard(s: Size): THREE.Group {
   return g;
 }
 
+function stumpDecor(s: Size): THREE.Group {
+  const g = new THREE.Group();
+  litter(g, s, "litter.pad");
+  const w = Math.min(s.w, s.d) - 0.12;
+  put(g, G.bev(w, 0.26 + 0.1 * s.variant, w, 0.03), stump(), [0, (0.26 + 0.1 * s.variant) / 2 + 0.02, 0], { name: "stump.body" });
+  put(g, G.box(w - 0.06, 0.012, w - 0.06), logEnd(), [0, 0.28 + 0.1 * s.variant + 0.006, 0], { name: "stump.ring" });
+  put(g, G.bev(0.12, 0.03, w * 0.4, 0.008), mat(T.turfDeep, { rough: 0.9 }), [-w * 0.3, 0.06, w * 0.3], { name: "stump.moss" });
+  return g;
+}
+
+function tuft(s: Size): THREE.Group {
+  const g = new THREE.Group();
+  const U = KAMP.tuft;
+  const r = Math.min(s.w, s.d) / 2 - 0.06;
+  put(g, G.bev(s.w - 0.02, 0.02, s.d - 0.02, 0.006), mat(K.fern, { rough: 0.95 }), [0, 0.01, 0], { name: "tuft.pad" });
+  foliage(g, [r * 0.25, 0.02, -r * 0.2], U.bush, s.variant + 11, { name: "plant.bush", tones: ferns() });
+  blades(g, [-r * 0.3, 0.02, r * 0.3], U.blades, r * 0.5, s.variant + 5, { name: "plant.tuft", tones: [mat(K.reed, { rough: 0.85 }), mat(K.fernLight, { rough: 0.9 })] });
+  return g;
+}
+
 const RAW: Record<string, ModelSpec> = {
+  "agac kutugu": { build: stumpDecor, front: "south", variants: 2 },
+  "cim tutami": { build: tuft, front: "south", variants: 2 },
   "kamp atesi": { build: firePit, front: "south" },
   "kamp golu": { build: lake, front: "south" },
   "teleskop": { build: telescope, front: "south" },

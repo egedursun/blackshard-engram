@@ -312,9 +312,10 @@ export const KEY_SWEEP = { swing: 0.35, lean: 0.2, low: 0.4 };
 export const DAYLIGHT_EASE = { rate: 2.5, settle: 1e-4 };
 
 export const POOLS = {
-  names: ["lamp.shade", "glow.bulb", "glow.lamp.diffuser"],
+  names: ["lamp.shade", "glow.bulb", "glow.lamp.diffuser", "glow.lantern.light", "glow.fire.ember"],
+  sized: { "glow.fire.ember": 3.4 } as Record<string, number>,
   color: "#ffbd6e",
-  y: 0.018,
+  y: 0.026,
   radius: { min: 0.9, max: 1.8, perHeight: 1.1 },
   sconce: 1.1,
   texture: 64,

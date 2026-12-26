@@ -12,10 +12,13 @@ const R = {
   tentY: 2.6,
   chair: 0.7,
   lounger: [0.7, 1.9],
+  edge: { w: 0.22, seg: 0.34, gap: 0.04 },
+  decal: { cell: 1.7, skip: 0.3, min: 0.7, names: ["igne ortusu", "yosun", "kuru yaprak"] },
   loungers: [20.0, 21.4, 22.8, 24.2],
   wild: [
     { cell: 2.3, gap: 0.5, jitter: 0.8, kinds: [["cam agaci", 1.5, 1.5, 0.86], ["devrik kutuk", 1.6, 0.5, 0.07], ["kaya", 0.9, 0.7, 0.07]] },
-    { cell: 0.9, gap: 0.15, jitter: 0.4, kinds: [["egrelti", 0.9, 0.9, 0.6], ["mantar obegi", 0.5, 0.5, 0.25], ["kaya", 0.9, 0.7, 0.15]] },
+    { cell: 0.9, gap: 0.15, jitter: 0.4, kinds: [["egrelti", 0.9, 0.9, 0.45], ["kaya", 0.9, 0.7, 0.12], ["agac kutugu", 0.5, 0.5, 0.1], ["mantar obegi", 0.5, 0.5, 0.13], ["cim tutami", 0.5, 0.5, 0.2]] },
+    { cell: 0.6, gap: 0.1, jitter: 0.5, kinds: [["cim tutami", 0.5, 0.5, 0.75], ["mantar obegi", 0.5, 0.5, 0.25]] },
   ],
 };
 
@@ -60,15 +63,26 @@ export function kamp(v, at, gates) {
   const T = R.trail / 2;
   const P = R.plaza;
 
+  const trails = [];
+  const trail = (b) => {
+    detail("kamp patikasi", b);
+    trails.push(b);
+  };
+  const tz = R.tentY + R.tent[1];
   detail("ates meydani", P);
-  detail("kamp patikasi", [gx - T, P[3], gx + T, H - R.rail + 0.1]);
-  detail("kamp patikasi", [P[2], gy - T, W - R.rail + 0.1, gy + T]);
-  detail("kamp patikasi", [R.tents[0] + 0.3, R.tentY + R.tent[1] + 0.2, P[0] + 1.2, R.tentY + R.tent[1] + 1.4]);
-  detail("kamp patikasi", [P[0], R.tentY + R.tent[1] + 1.4, P[0] + 1.2, P[1]]);
-  detail("kamp patikasi", [R.lake[0], P[1] - 0.1, R.deck[0], P[1] + 1.1]);
+  trail([gx - T, P[3], gx + T, H - R.rail + 0.1]);
+  trail([P[2], gy - T, W - R.rail + 0.1, gy + T]);
+  trail([R.tents[0] + 0.3, tz + 0.2, R.lake[0] - 0.2, tz + 1.4]);
+  trail([P[0], tz + 1.4, P[0] + 1.2, P[1]]);
+  trail([R.lake[0] - 1.4, tz + 1.4, R.lake[0] - 0.2, P[1] - 0.1]);
+  trail([R.lake[0] - 1.4, P[1] - 0.1, R.deck[0], P[1] + 1.1]);
+  trail([R.tents[1] - 0.2, tz + 1.4, R.tents[1] + 1.0, R.kitchen[1]]);
+  trail([P[2], 11.0, R.deck[0], 12.2]);
+  trail([R.kitchen[2], 21.6, gx - T, 22.8]);
+  trail([gx + T, 23.0, gx + T + 7.5, 24.2]);
+  trail([gx + T + 6.3, gy + T, gx + T + 7.5, 23.0]);
   detail("teras guvertesi", R.deck);
   detail("mutfak zemini", R.kitchen);
-  detail("kamp patikasi", [R.kitchen[2], 21.6, gx - T, 22.8]);
 
   const fire = [gx - 0.7, 11.8, gx + 0.7, 13.2];
   deco("kamp atesi", fire);
@@ -118,10 +132,26 @@ export function kamp(v, at, gates) {
     [gx + T + 0.1, 31.5],
     [P[2] + 2.5, gy - T - 0.5],
     [W - 3.5, gy + T + 0.1],
-    [R.tents[1] + 0.4, R.tentY + td + 1.45],
+    [R.tents[1] + 1.5, R.tentY + td + 1.45],
     [R.lake[0] - 0.5, R.lake[3] + 0.2],
   ])
     deco("kamp feneri", [b[0], b[1], b[0] + 0.4, b[1] + 0.4]);
+
+  const E = R.edge;
+  for (const b of trails) {
+    const along = b[2] - b[0] >= b[3] - b[1];
+    const [a0, a1] = along ? [b[0], b[2]] : [b[1], b[3]];
+    for (const side of [0, 1]) {
+      let k = 0;
+      for (let a = a0; a + E.seg <= a1 + 1e-6; a += E.seg + E.gap, k++) {
+        const e = along ? [a, side ? b[3] : b[1] - E.w, a + E.seg, side ? b[3] + E.w : b[1]] : [side ? b[2] : b[0] - E.w, a, side ? b[2] + E.w : b[0], a + E.seg];
+        if (e[0] < R.inset || e[1] < R.inset || e[2] > W - R.rail || e[3] > H - R.rail) continue;
+        if (used.some((q) => overlaps(e, q))) continue;
+        out.details.push({ name: k % 2 ? "patika kenari" : "patika tasi", box: at(e.map(r3)) });
+        used.push(e);
+      }
+    }
+  }
 
   const keep = [...used.map((b) => grow(b, R.margin)), [gx - T - 0.6, H - 2.0, gx + T + 0.6, H], [W - 2.0, gy - T - 0.6, W, gy + T + 0.6]];
   const placed = [];
@@ -156,5 +186,19 @@ export function kamp(v, at, gates) {
         }
       }
   });
+  const D = R.decal;
+  for (let j = 0; R.inset + (j + 1) * D.cell <= H - R.rail; j++)
+    for (let i = 0; R.inset + (i + 1) * D.cell <= W - R.rail; i++) {
+      const seed = i * 53 + j * 29 + 7;
+      if (hash(seed) < D.skip) continue;
+      const x0 = R.inset + i * D.cell;
+      const y0 = R.inset + j * D.cell;
+      const w = D.min + hash(seed + 1) * (D.cell - D.min - 0.05);
+      const d = D.min + hash(seed + 2) * (D.cell - D.min - 0.05);
+      const b = [x0 + hash(seed + 3) * (D.cell - w), y0 + hash(seed + 4) * (D.cell - d)];
+      const box = [b[0], b[1], b[0] + w, b[1] + d].map(r3);
+      if (used.some((q) => overlaps(box, q))) continue;
+      out.details.push({ name: D.names[Math.floor(hash(seed + 5) * D.names.length)], box: at(box) });
+    }
   return out;
 }

@@ -153,7 +153,7 @@ export const SERVICE = {
 export const STATION_LIMITS = { open: 3.0, scan: 0.25, squareness: 1.3, nightSky: 0.35, viewCone: 60, headClearance: 2.1 };
 
 export const KAMP = {
-  fire: { ash: 0.03, stone: [0.3, 0.2, 0.26], ring: 0.18, log: 0.11, flame: [0.5, 0.36, 0.22, 0.1] },
+  fire: { ash: 0.03, stone: [0.3, 0.2, 0.26], ring: 0.18, log: 0.11, flame: [0.62, 0.46, 0.3, 0.16], rise: 0.85, spin: [0.7, -1.1, 1.5, -1.9], sparks: 10 },
   chair: { seat: 0.42, back: 0.5, arm: 0.62, leg: 0.03 },
   stump: { h: 0.38, w: 0.42 },
   grill: { h: 0.7, box: 0.22, legs: 0.06, bars: 7 },
@@ -166,7 +166,8 @@ export const KAMP = {
   canoe: { len: 2.2, w: 0.55, h: 0.3 },
   scope: { leg: 0.04, tube: 0.9, tilt: 0.6, mount: 1.05 },
   pine: { tiers: 4, tier: 0.75, step: 0.62, base: 0.7, shrink: 0.2, trunk: 0.18 },
-  lantern: { post: 1.9, glow: 1.6 },
+  lantern: { post: 1.9, glow: 1.6, light: [0.16, 0.24] },
+  tuft: { blades: 0.32, bush: 0.26 },
   log: { side: 0.16 },
   shed: { roof: 1.95, post: 0.1 },
   hammock: { post: 1.4, sag: [0.62, 0.52, 0.46, 0.52, 0.62] },

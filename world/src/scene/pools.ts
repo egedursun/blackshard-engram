@@ -23,7 +23,7 @@ export function poolTexture(size = POOLS.texture, falloff = POOLS.falloff): THRE
 
 export function lampSpots(pieces: readonly Piece[], prototype: (key: string) => THREE.Object3D): Spot[] {
   const names = new Set(POOLS.names);
-  const local = new Map<string, THREE.Vector3[]>();
+  const local = new Map<string, { at: THREE.Vector3; r: number | undefined }[]>();
   const out: Spot[] = [];
   const p = new THREE.Vector3();
   for (const piece of pieces) {
@@ -34,13 +34,13 @@ export function lampSpots(pieces: readonly Piece[], prototype: (key: string) => 
       proto.updateMatrixWorld(true);
       const inv = proto.matrixWorld.clone().invert();
       proto.traverse((o) => {
-        if ((o as THREE.Mesh).isMesh && names.has(o.name)) found!.push(o.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv));
+        if ((o as THREE.Mesh).isMesh && names.has(o.name)) found!.push({ at: o.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv), r: POOLS.sized[o.name] });
       });
       local.set(piece.key, found);
     }
-    for (const at of found) {
+    for (const { at, r } of found) {
       p.copy(at).applyMatrix4(piece.matrix);
-      out.push({ x: p.x, z: p.z, r: Math.min(POOLS.radius.max, Math.max(POOLS.radius.min, p.y * POOLS.radius.perHeight)) });
+      out.push({ x: p.x, z: p.z, r: r ?? Math.min(POOLS.radius.max, Math.max(POOLS.radius.min, p.y * POOLS.radius.perHeight)) });
     }
   }
   return out;
