@@ -253,7 +253,7 @@ export const ROOMS: { key: RoomKey; items: string[] }[] = [
   { key: "lab", items: ["scan_cabin", "dna_helix"] },
   { key: "meeting", items: ["obsidian_table"] },
   { key: "salon", items: ["synthesizer_food", "dining_table", "coffee_machine", "fridge", "kitchen_island", "sofa", "swivel_chair", "coffee_table", "music_player", "glass_wall", "plant_wall", "armchair", "bookshelf", "tv"] },
-  { key: "bedroom", items: ["bed", "cryo_pod", "wine_corner", "wardrobe", "mirror", "aquarium", "hanging_chair", "telescope"] },
+  { key: "bedroom", items: ["bed", "cryo_pod", "wine_corner", "wardrobe", "mirror", "aquarium", "hanging_chair", "telescope", "vanity"] },
   { key: "bath", items: ["washbasin", "shower", "toilet", "washing_machine"] },
   { key: "gym", items: ["pull_up_bar", "weight_bench", "jump_rope", "punch_bag", "treadmill"] },
   { key: "robots", items: ["robot_station", "robot_bay"] },
@@ -751,6 +751,7 @@ function About() {
               <div className="flex flex-wrap gap-2">
                 <ExternalLink icon={Scale} label={a.licence.link} href={`${REPOSITORY}/blob/main/LICENSE`} />
                 <ExternalLink icon={ScrollText} label={a.licence.notice} href={`${REPOSITORY}/blob/main/world/src/ui/NOTICE`} />
+                <ExternalLink icon={Layers} label={a.licence.thirdParty} href={`${REPOSITORY}/blob/main/world/desktop/THIRD_PARTY_NOTICES.md`} />
               </div>
             </div>
           </div>

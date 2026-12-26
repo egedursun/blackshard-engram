@@ -118,7 +118,9 @@ export function buildWorld(hider: Hider | null, options: { reducedMotion?: boole
     flights,
     add(name, actor) {
       world.remove(name);
-      const rig = actor.robot ? robotRig() : buildRig(lookFor(look ?? actor.body), { merged: true });
+      const worn = lookFor(look ?? actor.body);
+      if (!actor.robot) actor.fitTo(worn.body, worn.build);
+      const rig = actor.robot ? robotRig() : buildRig(worn, { merged: true });
       const held = heldLayer();
       const marks = markLayer({ reducedMotion: options.reducedMotion });
       marks.setHead(rig.headTop);
@@ -204,7 +206,9 @@ export function buildWorld(hider: Hider | null, options: { reducedMotion?: boole
         if (b.actor.robot) continue;
         b.look = body;
         group.remove(b.rig.root);
-        b.rig = buildRig(lookFor(body), { merged: true });
+        const worn = lookFor(body);
+        b.actor.fitTo(worn.body, worn.build);
+        b.rig = buildRig(worn, { merged: true });
         b.marks.setHead(b.rig.headTop);
         group.add(b.rig.root);
       }

@@ -20,6 +20,11 @@ Each keeps its own copyright and license.
 The pool and bowling sound effects are CC0 recordings from Freesound, credited
 in sfx-games/NOTICE inside the screen.
 
+The app also ships music tracks by other artists, under Creative Commons
+licenses that allow redistribution with credit, CC0 or the public domain mark.
+They are not covered by this product's license; each keeps its own.
+
 THIRD_PARTY_NOTICES.md, shipped next to this notice, lists every Rust crate and
 JavaScript package in the app with its version, its license and the license
-texts.
+texts, and every music track with its artist, its license and its source.
+About Engram World shows the same music credits.
