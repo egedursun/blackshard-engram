@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { C, G, M, mat, put } from "../../items/kit";
+import { C, FLUSH, G, M, mat, put } from "../../items/kit";
 import type { PropBuild } from "./core";
 import { BRAND } from "../../scene/theme";
 
@@ -35,8 +35,8 @@ function panel(name: string, w: number, h: number, opacity: number): PropBuild {
     const o = g(name);
     put(o, G.box(w, h, 0.004), mat(MEETING_PROPS.holo, { rough: 0.3, glow: 1.1, opacity }), [0, 0, 0]);
     const edge = mat(MEETING_PROPS.holo, { rough: 0.3, glow: 2.0 });
-    for (const sy of [-1, 1]) put(o, G.box(w, 0.005, 0.005), edge, [0, (sy * h) / 2, 0]);
-    for (const sx of [-1, 1]) put(o, G.box(0.005, h, 0.005), edge, [(sx * w) / 2, 0, 0]);
+    for (const sy of [-1, 1]) put(o, G.box(w - 2 * FLUSH, 0.005, 0.005), edge, [0, (sy * h) / 2, 0]);
+    for (const sx of [-1, 1]) put(o, G.box(0.005, h + 2 * FLUSH, 0.005), edge, [(sx * w) / 2, 0, 0]);
     return o;
   };
 }
@@ -116,11 +116,11 @@ export const PROPS: Record<string, PropBuild> = {
     const T = MEETING_PROPS.tile;
     put(o, G.box(T.w, T.h, 0.003), mat(BRAND.background, { rough: 0.4, glow: 0.6, emissive: BRAND.violet, opacity: 0.85 }), [0, 0, 0]);
     put(o, G.box(T.w * 0.98, T.h * 0.42, 0.004), mat(BRAND.violet, { rough: 0.4, glow: 0.9, opacity: 0.55 }), [0, -T.h * 0.27, 0]);
-    put(o, G.box(T.w * 0.98, 0.005, 0.005), mat(BRAND.lavender, { rough: 0.3, glow: 1.8 }), [0, -T.h * 0.06, 0]);
+    put(o, G.box(T.w * 0.98 - 2 * FLUSH, 0.005, 0.005), mat(BRAND.lavender, { rough: 0.3, glow: 1.8 }), [0, -T.h * 0.06, 0]);
     for (const sx of [-1, 1]) put(o, G.box(0.004, T.h * 0.5, 0.005), mat(BRAND.lavender, { rough: 0.3, glow: 1.2 }), [sx * T.w * 0.2, -T.h * 0.27, 0], { rot: [0, 0, sx * 0.7] });
     const edge = mat(MEETING_PROPS.holo, { rough: 0.3, glow: 2.2 });
-    for (const sy of [-1, 1]) put(o, G.box(T.w, 0.006, 0.006), edge, [0, (sy * T.h) / 2, 0]);
-    for (const sx of [-1, 1]) put(o, G.box(0.006, T.h, 0.006), edge, [(sx * T.w) / 2, 0, 0]);
+    for (const sy of [-1, 1]) put(o, G.box(T.w - 2 * FLUSH, 0.006, 0.006), edge, [0, (sy * T.h) / 2, 0]);
+    for (const sx of [-1, 1]) put(o, G.box(0.006, T.h + 2 * FLUSH, 0.006), edge, [(sx * T.w) / 2, 0, 0]);
     put(o, G.box(0.014, 0.014, 0.006), mat(BRAND.pink, { rough: 0.3, glow: 2.4 }), [-T.w / 2 + 0.016, T.h / 2 - 0.016, 0.002]);
     return o;
   },

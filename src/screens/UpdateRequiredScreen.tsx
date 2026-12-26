@@ -32,10 +32,13 @@ export function UpdateGate({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+const SHOWN_UNASKED: UpdateStatus["phase"][] = ["checking", "downloading", "ready", "installing"];
+
 function progressLine(s: UpdateStatus, started: boolean): string | null {
   const G = t.updates.gate;
-  if (s.managed === "off" || s.managed === "unconfigured") return G.off;
-  if (!started) return null;
+  if (s.managed === "off") return G.off;
+  if (s.managed === "unconfigured") return t.updates.row.unconfigured;
+  if (!started && !SHOWN_UNASKED.includes(s.phase)) return null;
   const percent = percentOf(s);
   switch (s.phase) {
     case "checking":
@@ -84,7 +87,7 @@ function UpdateRequiredScreen() {
           <Download className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           {L.hint}
         </p>
-        {(line || (started && status?.phase === "downloading")) && (
+        {(line || status?.phase === "downloading") && (
           <div className="mt-4 space-y-2 text-left" aria-live="polite">
             {line && (
               <p className="flex items-center gap-2 text-[13px] leading-5 text-foreground/85">
