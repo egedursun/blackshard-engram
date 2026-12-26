@@ -260,12 +260,12 @@ export type Ahead = { enter: number; loop: number; exit: number; cues: Cue[] };
 const sit = once("chair-sit", "enter", 1.2, 0.3);
 
 export const AHEAD: Record<string, Ahead> = {
-  face_wash: { enter: 2.8, loop: 6, exit: 2.6, cues: [bed("tap-loop", 0.3, ["enter", "loop"], 0.3, 1.12)] },
+  face_wash: { enter: 2.8, loop: 6, exit: 2.6, cues: [] },
   shave: {
     enter: 7.8,
     loop: 7,
     exit: 3.7,
-    cues: [once("foam-can", "enter", 0.7, 0.32), beats("razor", 7, [0.05, 1.45, 3.95, 5.35], 0.3), beats("tap-loop", 7, [2.4], 0.24, [], 1.4)],
+    cues: [once("foam-can", "enter", 0.7, 0.32), beats("razor", 7, [0.05, 1.45, 3.95, 5.35], 0.3)],
   },
   beard_trim: { enter: 3.6, loop: 6, exit: 3.5, cues: [bed("trimmer", 0.28, ["loop"], 0.25)] },
   hair_comb: { enter: 3, loop: 5, exit: 3.1, cues: [beats("comb", 5, [0.05, 1.5, 2.85], 0.3)] },
@@ -288,6 +288,11 @@ export const AHEAD: Record<string, Ahead> = {
   clean_bathroom: { enter: 10.331, loop: 6.4, exit: 5.855, cues: [once("spray-bottle", "enter", 3.3, 0.3), once("spray-bottle", "enter", 3.8, 0.3), once("spray-bottle", "enter", 4.3, 0.3), beats("scrub-brush", 6.4, [0.5, 1.7, 3.5, 4.5], 0.3)] },
   windows: { enter: 24.736, loop: 3.2, exit: 24.736, cues: [beats("squeegee", 3.2, [0.05, 1.65], 0.3)] },
   board_game: { enter: 4.4, loop: 4, exit: 2.6, cues: [beats("chess-piece", 4, [1.6], 0.3)] },
+};
+
+export const FLOWS: Record<string, { sound: string; gain: number; fade: number }> = {
+  face_wash: { sound: "tap-loop", gain: 0.3, fade: 0.25 },
+  shave: { sound: "tap-loop", gain: 0.24, fade: 0.2 },
 };
 
 export const BAR_TAGS: Record<string, { sounds: string[]; gain: number; span: boolean }> = {

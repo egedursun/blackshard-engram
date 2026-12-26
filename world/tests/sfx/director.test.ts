@@ -12,6 +12,7 @@ import { throwTimes } from "../../src/anim/kits/gameroom/darts";
 import { scriptOf } from "../../src/anim/kits/gameroom/pool";
 import { tableOf } from "../../src/anim/kits/gameroom/billiards";
 import { spot } from "../../src/anim/spots";
+import { basinWater } from "../../src/anim/kits/care/basin";
 import { animation } from "../../src/anim/animations";
 import type { FakeGain, FakeNode } from "../audio/fake";
 import { pathTo, sfxRig, warm } from "./fake";
@@ -214,21 +215,40 @@ describe("game room", () => {
 });
 
 describe("moves still on their way", () => {
-  it("clicks the nail clipper at each squeeze of its loop, and starts the basin tap only once the water runs", async () => {
+  it("clicks the nail clipper at each squeeze of its loop", async () => {
     const r = sfxRig();
-    await warm(r.bank, ["nail-clip", "chair-sit", "tap-loop"]);
+    await warm(r.bank, ["nail-clip", "chair-sit"]);
     for (let t = 0; t <= 6.01; t += 1 / 30) r.director.frame([still("agent", 5, 16, "nail_clip", "loop")], [], 10 + t);
     expect(r.played().filter((id) => id === "nail-clip")).toHaveLength(5);
-    const s = sfxRig();
-    await warm(s.bank, ["tap-loop"]);
-    s.director.frame([still("agent", 10, 26, "face_wash", "enter")], [], 0);
-    s.director.frame([still("agent", 10, 26, "face_wash", "enter")], [], 0.8);
-    expect(s.playing()).not.toContain("tap-loop");
-    s.director.frame([still("agent", 10, 26, "face_wash", "enter")], [], 1.2);
-    expect(s.playing()).toContain("tap-loop");
-    s.director.frame([still("agent", 10, 26, "face_wash", "loop")], [], 3);
-    expect(s.ctx.sources.filter((x) => x.buffer?.id === "tap-loop")).toHaveLength(1);
   });
+
+  for (const move of ["face_wash", "shave"]) {
+    it(`runs the basin tap for ${move} exactly while the basin's water stream shows`, async () => {
+      const r = sfxRig();
+      await warm(r.bank, ["tap-loop", "razor", "foam-can"]);
+      const basin = house.items.find((i) => i.item === "washbasin")!;
+      const a = animation(move);
+      const actor = new Actor({ start: { x: basin.stand[0], y: basin.stand[1], heading: 0 } });
+      actor.push({ type: "animation_start", start: 0, animation: move, item: basin.id });
+      actor.push({ type: "animation_stop", at: a.enter! + a.loop! * 1.5, animation: move });
+      let mismatch = 0;
+      let runs = 0;
+      let was = false;
+      for (let t = 0; t <= a.enter! + a.loop! * 2 + a.exit!; t += 1 / 30) {
+        const f = actor.at(t);
+        r.director.frame([seenOf("agent", f)], [], t);
+        const fx = f.items.find((i) => i.move === move);
+        const water = !!fx && basinWater(fx);
+        const tap = r.director.view().beds.includes("tap-loop");
+        if (water !== tap) mismatch++;
+        if (tap && !was) runs++;
+        was = tap;
+      }
+      expect(mismatch).toBe(0);
+      expect(runs).toBeGreaterThan(0);
+      expect(r.ctx.sources.filter((x) => x.buffer?.id === "tap-loop" && x.started)).toHaveLength(runs);
+    });
+  }
 });
 
 describe("doors and ambience", () => {
