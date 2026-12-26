@@ -4,6 +4,7 @@ import { BODIES, BUILDS, OUTFITS, SERVED, lookFor, outfitOf, type BodyType, type
 import { JOINTS, buildRig } from "../src/character/rig";
 import { BOTTOMS, ONES, TOPS } from "../src/character/wear-rules";
 import type { Look, Worn } from "../src/protocol";
+import { corners, partsOf, type OBB } from "./obb";
 
 const worn = (piece: string, colour: string): Worn => ({ piece, colour, pattern: "plain", tone: null });
 
@@ -18,6 +19,13 @@ function named(root: THREE.Object3D, name: string, joint?: string): THREE.Mesh[]
   });
   return out;
 }
+
+function shown(o: THREE.Object3D): boolean {
+  for (let q: THREE.Object3D | null = o; q; q = q.parent) if (!q.visible) return false;
+  return true;
+}
+
+const inside = (o: OBB, p: THREE.Vector3) => o.axes.every((a, i) => Math.abs(p.clone().sub(o.center).dot(a)) <= o.half[i] + 1e-6);
 
 const hex = (m: THREE.Mesh) => `#${(m.material as THREE.MeshStandardMaterial).color.getHexString()}`;
 
@@ -245,14 +253,16 @@ describe("one-pieces and sets", () => {
         const r = one(piece, body);
         r.root.updateMatrixWorld(true);
         const knee = new THREE.Box3().setFromObject(named(r.root, "body.knee", "shin.L")[0]);
-        const parts = named(r.root, "body.skirt").map((m) => new THREE.Box3().setFromObject(m));
-        const hem = parts.reduce((a, b) => a.union(b), new THREE.Box3());
+        const parts = named(r.root, "body.skirt").filter(shown).flatMap(partsOf);
+        const hem = new THREE.Box3();
+        for (const o of parts) for (const c of corners(o)) hem.expandByPoint(c);
         expect(hem.min.y, `${body} ${piece}`).toBeLessThan(knee.min.y - 0.01);
         for (const y of [hem.min.y + 0.004, (hem.min.y + knee.max.y) / 2, knee.max.y + 0.05])
           for (const x of [-0.004, 0.004])
-            for (const z of [hem.min.z + 0.004, hem.max.z - 0.004]) {
-              const p = new THREE.Vector3(x, y, z);
-              expect(parts.some((b) => b.containsPoint(p)), `${body} ${piece} ${x} ${y.toFixed(3)} ${z.toFixed(3)}`).toBe(true);
+            for (const [from, dir] of [[hem.min.z, 1], [hem.max.z, -1]] as const) {
+              const depths = Array.from({ length: 16 }, (_, k) => from + dir * k * 0.001);
+              const hit = depths.some((z) => parts.some((o) => inside(o, new THREE.Vector3(x, y, z))));
+              expect(hit, `${body} ${piece} ${x} ${y.toFixed(3)} ${dir > 0 ? "back" : "front"}`).toBe(true);
             }
       }
     const robe = one("bathrobe", "male");
