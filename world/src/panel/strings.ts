@@ -90,7 +90,7 @@ export const STRINGS = {
   bsLockedTitle: { tr: "BlackShard açık ama oturum kapalı.", en: "BlackShard is open but signed out." },
   bsLockedBody: { tr: "BlackShard'da giriş yap; giriş yapınca World kendiliğinden bağlanır.", en: "Sign in to BlackShard; World connects by itself once you do." },
   bsSetupTitle: { tr: "BlackShard açık ama World bağlantısı kurulu değil.", en: "BlackShard is open but World's connection isn't set up." },
-  stepsOffTitle: { tr: "BlackShard iş ve araç adımlarını bildirmiyor.", en: "BlackShard isn't reporting job and tool steps." },
+  stepsOffTitle: { tr: "İş ve araç adımları kapalı.", en: "Job and tool steps are off." },
   stepsMissingTitle: { tr: "BlackShard'dan iş ve araç adımları gelmiyor.", en: "No job or tool steps are arriving from BlackShard." },
   bsSetupRemote: { tr: "Bağlantıyı World'ün çalıştığı bilgisayarda Evren ayarları → Sunucu ve bağlantılar'dan kur.", en: "Set up the connection on the computer World runs on, under World settings → Server and connections." },
   bsFront: { tr: "BlackShard'ı öne getir", en: "Bring BlackShard forward" },
