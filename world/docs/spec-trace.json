@@ -230,7 +230,7 @@
      "has": ".route(\"/api/messages/{id}/retry\","
     },
     {
-     "at": "src/panel/message-row.tsx:199",
+     "at": "src/panel/message-row.tsx:200",
      "has": "<IconButton label={tr(\"reuse\")}"
     }
    ],
@@ -1606,7 +1606,7 @@
      "has": "export const STRINGS"
     },
     {
-     "at": "server/src/text.rs:690",
+     "at": "server/src/text.rs:692",
      "has": "pub enum Lang"
     }
    ],
@@ -2403,7 +2403,7 @@
      "has": "self.scaled(crate::rules::stride_ms(length(path), self.settings.speed_mms))"
     },
     {
-     "at": "server/src/rules.rs:848",
+     "at": "server/src/rules.rs:849",
      "has": "pub fn stride_ms(metres: f64, speed_mms: u64) -> i64"
     }
    ],
@@ -4258,7 +4258,7 @@
      "has": "let person"
     },
     {
-     "at": "src/panel/message-row.tsx:239",
+     "at": "src/panel/message-row.tsx:240",
      "has": "robotsReported"
     }
    ],
@@ -4824,7 +4824,7 @@
    "text": "English labels are kept under the same need keys as Turkish.",
    "impl": [
     {
-     "at": "server/src/text.rs:346",
+     "at": "server/src/text.rs:348",
      "has": "pub const NEED_LABELS"
     },
     {
@@ -4871,7 +4871,7 @@
    "text": "Labels for hunger per band (tr, with en kept alongside): Tokum | Pek aç değilim | Karnım acıktı | Çok açım.",
    "impl": [
     {
-     "at": "server/src/text.rs:348",
+     "at": "server/src/text.rs:350",
      "has": "(\"Tokum\""
     }
    ],
@@ -4888,7 +4888,7 @@
    "text": "Labels for thirst per band (tr, with en kept alongside): Susamadım | Biraz su içebilirim | Susadım | Çok susadım.",
    "impl": [
     {
-     "at": "server/src/text.rs:354",
+     "at": "server/src/text.rs:356",
      "has": "(\"Susamadım\""
     },
     {
@@ -4911,7 +4911,7 @@
    "text": "Labels for sleep per band (tr, with en kept alongside): Dinlenmişim | Biraz yoruldum | Uykum var | Ayakta zor duruyorum.",
    "impl": [
     {
-     "at": "server/src/text.rs:360",
+     "at": "server/src/text.rs:362",
      "has": "(\"Dinlenmişim\""
     },
     {
@@ -4934,7 +4934,7 @@
    "text": "Labels for hygiene per band (tr, with en kept alongside): Tertemizim | Hâlâ temizim | Kirlendim | Çok kirlendim.",
    "impl": [
     {
-     "at": "server/src/text.rs:366",
+     "at": "server/src/text.rs:368",
      "has": "(\"Tertemizim\""
     },
     {
@@ -4958,7 +4958,7 @@
    "text": "Labels for oral per band (tr, with en kept alongside): Ağzım tertemiz | Ağzım fena değil | Ağzım kirlendi | Ağzım çok kirli.",
    "impl": [
     {
-     "at": "server/src/text.rs:372",
+     "at": "server/src/text.rs:374",
      "has": "(\"Ağzım tertemiz\""
     },
     {
@@ -4981,7 +4981,7 @@
    "text": "Labels for toilet per band (tr, with en kept alongside): Tuvaletim yok | Az tuvaletim var | Tuvaletim geldi | Çok sıkıştım.",
    "impl": [
     {
-     "at": "server/src/text.rs:378",
+     "at": "server/src/text.rs:380",
      "has": "(\"Tuvaletim yok\""
     },
     {
@@ -5004,7 +5004,7 @@
    "text": "Labels for movement per band (tr, with en kept alongside): Zindeyim | Biraz hareketsiz kaldım | Uzun süredir hareketsizim | Hareketsizlikten uyuştum.",
    "impl": [
     {
-     "at": "server/src/text.rs:384",
+     "at": "server/src/text.rs:386",
      "has": "(\"Zindeyim\""
     },
     {
@@ -5730,7 +5730,7 @@
      "has": "pub fn affects"
     },
     {
-     "at": "server/src/rules.rs:736",
+     "at": "server/src/rules.rs:737",
      "has": "pub const NONE_AFFECTED"
     }
    ],
@@ -6960,7 +6960,7 @@
      "has": "fn new_act"
     },
     {
-     "at": "server/src/rules.rs:735",
+     "at": "server/src/rules.rs:736",
      "has": "pub const SELF_SOURCE"
     }
    ],
@@ -7657,7 +7657,7 @@
      "has": "actors.insert("
     },
     {
-     "at": "server/src/rules.rs:693",
+     "at": "server/src/rules.rs:694",
      "has": "pub const AGENT_HOME"
     }
    ],
@@ -8511,7 +8511,7 @@
      "has": "out.push("
     },
     {
-     "at": "server/src/text.rs:263",
+     "at": "server/src/text.rs:264",
      "has": "Code::SummaryHeader => ("
     }
    ],
@@ -8553,7 +8553,7 @@
      "has": "fn old_turn"
     },
     {
-     "at": "server/src/text.rs:269",
+     "at": "server/src/text.rs:270",
      "has": "Code::Showed => (\"gösterdi\", \"showed\"),"
     }
    ],
@@ -8746,7 +8746,7 @@
      "has": "pub fn retry"
     },
     {
-     "at": "src/panel/message-row.tsx:68",
+     "at": "src/panel/message-row.tsx:69",
      "has": "function ErrorNote"
     }
    ],
@@ -9075,7 +9075,7 @@
      "has": "format!(\"{}\\n\\n{}\","
     },
     {
-     "at": "server/src/text.rs:262",
+     "at": "server/src/text.rs:263",
      "has": "Code::NoteHeader => (\"Bu not bilgi"
     }
    ],
@@ -9097,7 +9097,7 @@
      "has": "pub fn wake_prompt"
     },
     {
-     "at": "server/src/text.rs:784",
+     "at": "server/src/text.rs:786",
      "has": "pub fn wake_words"
     }
    ],
@@ -9120,7 +9120,7 @@
      "has": "pub fn after"
     },
     {
-     "at": "server/src/rules.rs:757",
+     "at": "server/src/rules.rs:758",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -9607,7 +9607,7 @@
      "has": "pub async fn summarize"
     },
     {
-     "at": "server/src/text.rs:741",
+     "at": "server/src/text.rs:743",
      "has": "pub fn memory_words"
     }
    ],
@@ -9934,7 +9934,7 @@
      "has": "if quiet_tools {"
     },
     {
-     "at": "server/src/text.rs:313",
+     "at": "server/src/text.rs:314",
      "has": "Code::SummaryNoTools => ("
     }
    ],
@@ -10031,7 +10031,7 @@
      "has": "pub(crate) async fn caller"
     },
     {
-     "at": "server/src/rules.rs:687",
+     "at": "server/src/rules.rs:688",
      "has": "pub const META_JOB"
     }
    ],
@@ -10052,7 +10052,7 @@
      "has": "fn refused"
     },
     {
-     "at": "server/src/text.rs:271",
+     "at": "server/src/text.rs:272",
      "has": "Code::WorldNotOpen => (\"Bu kişinin"
     }
    ],
@@ -10283,7 +10283,7 @@
    "text": "The live description names need-meeting and pleasure-only groups with the exact spec text.",
    "impl": [
     {
-     "at": "server/src/text.rs:285",
+     "at": "server/src/text.rs:286",
      "has": "Code::LiveDescription => ("
     },
     {
@@ -10360,7 +10360,7 @@
      "has": "if job.kind == JobKind::Helper {"
     },
     {
-     "at": "server/src/text.rs:272",
+     "at": "server/src/text.rs:273",
      "has": "Code::LiveRobot => ("
     }
    ],
@@ -10817,7 +10817,7 @@
      "has": "pub fn set_wake"
     },
     {
-     "at": "server/src/rules.rs:757",
+     "at": "server/src/rules.rs:758",
      "has": "pub const WAKE_UNITS"
     }
    ],
@@ -10939,7 +10939,7 @@
    "text": "Stored times are UTC epoch milliseconds.",
    "impl": [
     {
-     "at": "server/src/db.rs:457",
+     "at": "server/src/db.rs:464",
      "has": "pub fn now_ms"
     }
    ],
@@ -10956,11 +10956,11 @@
    "text": "Long texts are zstd-compressed.",
    "impl": [
     {
-     "at": "server/src/db.rs:668",
+     "at": "server/src/db.rs:758",
      "has": "pub fn stored_text"
     },
     {
-     "at": "server/src/db.rs:684",
+     "at": "server/src/db.rs:774",
      "has": "pub fn pack_messages"
     },
     {
@@ -11287,7 +11287,7 @@
    "text": "The schema version is kept; migrations run at open, in order, after a backup; a failed one leaves the version.",
    "impl": [
     {
-     "at": "server/src/db.rs:563",
+     "at": "server/src/db.rs:614",
      "has": "pub fn migrate"
     },
     {
@@ -11295,7 +11295,7 @@
      "has": "pub const MIGRATIONS"
     },
     {
-     "at": "server/src/db.rs:578",
+     "at": "server/src/db.rs:636",
      "has": "prune_backups(path, KEPT_BACKUPS);"
     },
     {
@@ -11372,11 +11372,11 @@
    "text": "The data size is shown in the settings.",
    "impl": [
     {
-     "at": "server/src/db.rs:654",
+     "at": "server/src/db.rs:744",
      "has": "pub fn size(conn: &Connection, data_dir: &Path)"
     },
     {
-     "at": "server/src/db.rs:665",
+     "at": "server/src/db.rs:755",
      "has": "pages * page + wal + kept + bytes_in(&data_dir.join(FILES_DIR))"
     },
     {
@@ -11950,11 +11950,11 @@
    "text": "The database file (and folder) is created with user-only permissions.",
    "impl": [
     {
-     "at": "server/src/db.rs:461",
+     "at": "server/src/db.rs:468",
      "has": "pub fn private_dir"
     },
     {
-     "at": "server/src/db.rs:471",
+     "at": "server/src/db.rs:478",
      "has": "pub fn private_file"
     }
    ],
@@ -15057,7 +15057,7 @@
      "has": "walk_speed_max_mms: ROOT_FRAME_MM * FRAME_HZ * 1000 / WALK_PEAK_PERMILLE,"
     },
     {
-     "at": "server/src/rules.rs:848",
+     "at": "server/src/rules.rs:849",
      "has": "pub fn stride_ms(metres: f64, speed_mms: u64) -> i64"
     }
    ],
@@ -16814,7 +16814,7 @@
      "has": "async fn live"
     },
     {
-     "at": "server/src/rules.rs:736",
+     "at": "server/src/rules.rs:737",
      "has": "pub const NONE_AFFECTED"
     }
    ],
@@ -17207,7 +17207,7 @@
      "has": "let external"
     },
     {
-     "at": "server/src/rules.rs:695",
+     "at": "server/src/rules.rs:696",
      "has": "pub const PLASMA_CORE"
     }
    ],
@@ -17225,7 +17225,7 @@
    "text": "Need label sentences follow the 6.2 table (four bands per need, Turkish and English).",
    "impl": [
     {
-     "at": "server/src/text.rs:346",
+     "at": "server/src/text.rs:348",
      "has": "pub const NEED_LABELS"
     },
     {
@@ -17846,7 +17846,7 @@
      "has": "priority_app_chat:"
     },
     {
-     "at": "server/src/rules.rs:772",
+     "at": "server/src/rules.rs:773",
      "has": "assert!(RULES.priority_chat <"
     },
     {
@@ -24403,7 +24403,7 @@
     "server/src/tests/mirror.rs::a_file_is_fetched_only_when_opened_and_only_for_its_own_world"
    ],
    "vitest": [
-    "tests/ui/collective.test.tsx::a mirrored reply shows the person, the file by name only, the offer card and the rating"
+    "tests/ui/collective.test.tsx::a mirrored reply opens from its notice and shows the person, the file by name only, the offer card and the rating there"
    ],
    "status": "OK"
   },
@@ -24494,7 +24494,7 @@
    "text": "Block and the read-only pay limit show only to a world on the owner's key.",
    "impl": [
     {
-     "at": "src/ui/chat/collective/contact-frame.tsx:173",
+     "at": "src/ui/chat/collective/contact-frame.tsx:200",
      "has": "{owner && <BlockButton"
     }
    ],
@@ -24761,7 +24761,7 @@
      "has": "room: { max: 9"
     },
     {
-     "at": "server/src/rules.rs:713",
+     "at": "server/src/rules.rs:714",
      "has": "pub const ROOM_PEOPLE_MAX: usize = 9;"
     }
    ],
