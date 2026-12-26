@@ -80,6 +80,14 @@ pub struct Outcome {
     pub expected_end: Option<i64>,
     pub book: Option<Reading>,
     pub opponent: Option<Option<usize>>,
+    pub behind: Option<Behind>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Behind {
+    pub kind: Kind,
+    pub item: Option<&'static str>,
+    pub expected_end: Option<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -189,6 +197,7 @@ pub struct Ask<'a> {
     pub embodied: bool,
     pub asked: &'a [Request],
     pub stop: bool,
+    pub now: bool,
     pub holder: Option<&'a str>,
     pub hold: bool,
 }
@@ -1777,29 +1786,44 @@ impl Stage {
         }
     }
 
-    pub(crate) fn life_request(&mut self, ask: &Ask, now: i64, out: &mut Out) -> (Vec<Outcome>, bool) {
+    pub(crate) fn life_request(&mut self, ask: &Ask, now: i64, out: &mut Out) -> (Vec<Outcome>, bool, Option<&'static str>) {
         let Ask {
             job,
             source,
             embodied,
             asked,
             stop,
+            now: first,
             holder,
             hold,
         } = *ask;
         self.life_progress(now, out);
         self.life.seen = hold;
         let mut stopped = false;
+        let mut switched = None;
+        let first = first && !stop && !asked.is_empty();
         if stop {
             stopped = self.life.running.is_some() || !self.life.queue.is_empty();
             self.life_cut(now, None, Reason::Stopped, out);
             self.life_cancel_queue(now, Reason::Stopped, out);
+        } else if first {
+            switched = self.life.running.as_ref().map(|a| a.kind.name);
+            self.life_cut(now, Some(job), Reason::Stopped, out);
+            let all: Vec<Act> = self.life.queue.drain(..).collect();
+            for act in all {
+                if asked.iter().any(|r| r.kind.name == act.kind.name) {
+                    self.tell(&act, LifeStatus::Cancelled, now, None, Some(job.to_string()), out);
+                } else {
+                    self.life.queue.push_back(act);
+                }
+            }
         }
         if self.life.running.as_ref().is_some_and(|a| a.engine) && !asked.is_empty() {
             self.life_cut(now, None, Reason::Cut, out);
         }
-        let mut deferred = self.life.queue.iter().any(|a| a.by_job.as_deref() == Some(job) && a.after == After::JobEnds);
+        let mut deferred = !first && self.life.queue.iter().any(|a| a.by_job.as_deref() == Some(job) && a.after == After::JobEnds);
         let mut ids = Vec::new();
+        let mut fronts = Vec::new();
         for r in asked {
             let variant = match r.variant {
                 Some(v) => Some(v),
@@ -1826,10 +1850,33 @@ impl Stage {
                 ..b
             });
             ids.push((act.id, act.kind, act.after, told));
-            self.life.queue.push_back(act);
+            if first {
+                fronts.push(act);
+            } else {
+                self.life.queue.push_back(act);
+            }
+        }
+        for act in fronts.into_iter().rev() {
+            self.life.queue.push_front(act);
         }
         self.life_begin(now, holder, hold, out);
         let ends = self.estimate(now, holder, hold);
+        let line: Vec<(i64, Kind, Option<&'static str>)> = self
+            .life
+            .running
+            .iter()
+            .chain(self.life.queue.iter())
+            .map(|a| (a.id, a.kind, a.variant))
+            .collect();
+        let behind = |id: i64| {
+            let at = line.iter().position(|(i, _, _)| *i == id)?;
+            let (ahead, kind, variant) = *line.get(at.checked_sub(1)?)?;
+            Some(Behind {
+                kind,
+                item: life::item_of(kind.name, variant),
+                expected_end: ends.iter().find(|(i, _)| *i == ahead).and_then(|(_, e)| *e),
+            })
+        };
         let opponent = self.life.opponent.as_ref().and_then(|aid| self.actors.get(aid)).and_then(|a| a.dock);
         let outcomes = ids
             .into_iter()
@@ -1846,9 +1893,10 @@ impl Stage {
                 after,
                 expected_end: ends.iter().find(|(i, _)| *i == id).and_then(|(_, e)| *e),
                 book,
+                behind: behind(id),
             })
             .collect();
-        (outcomes, stopped)
+        (outcomes, stopped, switched)
     }
 
     fn estimate(&self, now: i64, holder: Option<&str>, hold: bool) -> Vec<(i64, Option<i64>)> {
@@ -2138,6 +2186,7 @@ mod tests {
             embodied: true,
             asked: &asked,
             stop: false,
+            now: false,
             holder: Some(job),
             hold: false,
         };
@@ -2420,6 +2469,7 @@ mod tests {
             embodied: true,
             asked: &asked,
             stop: false,
+            now: false,
             holder: Some("j1"),
             hold: true,
         };
@@ -2555,6 +2605,7 @@ mod tests {
             embodied: true,
             asked: &[],
             stop: true,
+            now: false,
             holder: Some("j1"),
             hold: false,
         };
@@ -2564,6 +2615,157 @@ mod tests {
             [("pinball".to_string(), LifeStatus::Cut), ("drink".to_string(), LifeStatus::Cancelled)]
         );
         assert!(st.life.queue.is_empty());
+    }
+
+    type Switched = (Vec<Outcome>, bool, Option<&'static str>, Out);
+
+    fn switch(st: &mut Stage, job: &str, names: &[&str], first: bool, stop: bool, hold: bool, now: i64) -> Switched {
+        let mut out = Out::default();
+        let asked: Vec<Request> = names
+            .iter()
+            .map(|n| Request {
+                kind: life::kind(n).unwrap(),
+                variant: None,
+                minutes: None,
+                book: None,
+                wear: None,
+                game: None,
+            })
+            .collect();
+        let ask = Ask {
+            job,
+            source: "chat",
+            embodied: true,
+            asked: &asked,
+            stop,
+            now: first,
+            holder: Some(job),
+            hold,
+        };
+        let (o, stopped, cut) = st.life_request(&ask, now, &mut out);
+        (o, stopped, cut, out)
+    }
+
+    fn queued(st: &Stage) -> Vec<&'static str> {
+        st.life.queue.iter().map(|a| a.kind.name).collect()
+    }
+
+    fn playing_piano_with_the_flute_queued() -> Stage {
+        let mut st = stage(quiet());
+        ask(&mut st, "j1", "piano", None, 0);
+        ask(&mut st, "j1", "flute", None, 0);
+        run(&mut st, 0, 10_000, 1_000, Some("j1"));
+        assert!(st
+            .life
+            .running
+            .as_ref()
+            .is_some_and(|a| a.kind.name == "piano" && matches!(a.phase, Phase::Running { .. })));
+        st.life_job_gone("j1", 10_000);
+        st
+    }
+
+    #[test]
+    fn a_plain_ask_while_the_piano_plays_queues_the_harp_and_names_what_it_waits_behind() {
+        let mut st = playing_piano_with_the_flute_queued();
+        let (o, stopped, cut, out) = switch(&mut st, "j2", &["harp"], false, false, false, 10_000);
+        assert!(cut_or_cancelled(&out.events).is_empty(), "{:?}", states(&out.events));
+        assert_eq!((stopped, cut), (false, None));
+        assert!(!o[0].started);
+        let behind = o[0].behind.as_ref().unwrap();
+        assert_eq!(
+            (behind.kind.name, behind.item),
+            ("flute", Some("flute")),
+            "the harp waits behind the queued flute"
+        );
+        assert_eq!(queued(&st), ["flute", "harp"]);
+        let flute = st.life.queue[0].id;
+        let ends = st.estimate(10_000, Some("j2"), false);
+        assert_eq!(behind.expected_end, ends.iter().find(|(i, _)| *i == flute).and_then(|(_, e)| *e));
+        let mut st = stage(quiet());
+        ask(&mut st, "j1", "piano", None, 0);
+        run(&mut st, 0, 10_000, 1_000, Some("j1"));
+        let end = match st.life.running.as_ref().unwrap().phase {
+            Phase::Running { end, .. } => end,
+            _ => unreachable!(),
+        };
+        let (o, _, _, _) = switch(&mut st, "j1", &["harp"], false, false, false, 10_000);
+        let behind = o[0].behind.as_ref().unwrap();
+        assert_eq!((behind.kind.name, behind.item, behind.expected_end), ("piano", Some("piano"), Some(end)));
+        let (o, _, _, _) = switch(&mut st, "j1", &["guitar"], true, false, false, 11_000);
+        assert!(o[0].behind.is_none(), "nothing is ahead of a now switch");
+    }
+
+    #[test]
+    fn now_cuts_the_piano_starts_the_harp_with_nothing_between_and_keeps_the_rest_of_the_queue() {
+        let mut st = playing_piano_with_the_flute_queued();
+        let (o, stopped, cut, out) = switch(&mut st, "j2", &["harp"], true, false, false, 10_000);
+        assert_eq!((stopped, cut), (false, Some("piano")));
+        assert_eq!(cut_or_cancelled(&out.events), [("piano".to_string(), LifeStatus::Cut)]);
+        assert!(out.life.iter().all(|w| !matches!(w, LifeWrite::Leftover { .. })), "a switch leaves no leftover");
+        let row = out
+            .life
+            .iter()
+            .find_map(|w| match w {
+                LifeWrite::Row(r) if r.status == LifeStatus::Cut => Some(r.clone()),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(row.cut_by.as_deref(), Some("j2"));
+        assert!(st.life.free_at > 10_000, "the piano's exit still plays");
+        assert!(o[0].behind.is_none());
+        assert_eq!(queued(&st), ["harp", "flute"]);
+        let events = run(&mut st, 10_000, 30 * 60_000, 1_000, Some("j2"));
+        let told = states(&events);
+        let flute_done = told.iter().position(|(a, s)| a == "flute" && *s == LifeStatus::Done).unwrap();
+        assert!(
+            told[..flute_done].iter().all(|(a, _)| a == "harp" || a == "flute"),
+            "nothing runs between the piano and the harp: {told:?}"
+        );
+        assert_eq!(told[0].0, "harp");
+        assert_eq!(done_order(&events)[..2], ["harp", "flute"]);
+        let mut st = playing_piano_with_the_flute_queued();
+        switch(&mut st, "j2", &["harp"], false, false, false, 10_000);
+        let (_, _, _, out) = switch(&mut st, "j3", &["harp"], true, false, false, 11_000);
+        assert_eq!(
+            cut_or_cancelled(&out.events),
+            [("piano".to_string(), LifeStatus::Cut), ("harp".to_string(), LifeStatus::Cancelled)],
+            "the queued harp gives way to the one asked now"
+        );
+        assert_eq!(queued(&st), ["harp", "flute"]);
+    }
+
+    #[test]
+    fn now_during_the_walk_to_the_sofa_turns_to_the_harp_at_once() {
+        let mut st = stage(quiet());
+        st.actors.get_mut(AGENT).unwrap().at = crate::protocol::Point { x: 30.0, y: 3.0 };
+        switch(&mut st, "j1", &["lounge"], false, false, true, 0);
+        assert!(st
+            .life
+            .running
+            .as_ref()
+            .is_some_and(|a| a.kind.name == "lounge" && matches!(a.phase, Phase::Walking { .. })));
+        let (o, _, cut, out) = switch(&mut st, "j2", &["harp"], true, false, true, 500);
+        assert_eq!(cut, Some("lounge"));
+        assert_eq!(cut_or_cancelled(&out.events), [("lounge".to_string(), LifeStatus::Cancelled)]);
+        assert!(o[0].started, "the harp starts at once");
+        let harp = st.life.running.as_ref().unwrap();
+        assert_eq!(harp.kind.name, "harp");
+        assert!(matches!(harp.phase, Phase::Walking { .. }));
+        let to = st.actors.get(AGENT).unwrap().walk.as_ref().and_then(|w| w.path.last().copied()).unwrap();
+        assert!(crate::path::distance(to, harp.stops[0]) < 1e-6, "the walk now ends at the harp");
+    }
+
+    #[test]
+    fn stop_with_now_still_cuts_and_empties_the_queue() {
+        let mut st = playing_piano_with_the_flute_queued();
+        let (o, stopped, cut, out) = switch(&mut st, "j2", &["harp"], true, true, false, 10_000);
+        assert_eq!((stopped, cut), (true, None));
+        assert_eq!(
+            cut_or_cancelled(&out.events),
+            [("piano".to_string(), LifeStatus::Cut), ("flute".to_string(), LifeStatus::Cancelled)]
+        );
+        assert_eq!(queued(&st), ["harp"]);
+        assert!(o[0].behind.is_none());
     }
 
     #[test]
@@ -4069,6 +4271,7 @@ mod tests {
                         embodied: true,
                         asked: &[],
                         stop: true,
+                        now: false,
                         holder: Some(job),
                         hold: false,
                     },
