@@ -13704,7 +13704,7 @@
      "has": "\"room\": \"salon\","
     },
     {
-     "at": "src/items/salon.ts:144",
+     "at": "src/items/salon.ts:146",
      "has": "export const KITCHEN_FIXTURES"
     }
    ],
