@@ -46,6 +46,29 @@ describe("chat settings", () => {
     }),
   );
 
+  test("the sections are one tablist that the arrow keys, Home and End move through", async () => {
+    const dialog = await openSettings();
+    expect(within(dialog).getAllByRole("tablist")).toHaveLength(1);
+    const tabs = within(dialog).getByRole("tablist", { name: S().title });
+    const selected = () => within(tabs).getByRole("tab", { selected: true });
+    expect(selected()).toHaveTextContent(S().tabs.model);
+    expect(within(tabs).getAllByRole("tab").filter((tab) => tab.tabIndex === 0)).toEqual([selected()]);
+    selected().focus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(selected()).toHaveTextContent(S().tabs.specter);
+    expect(selected()).toHaveFocus();
+    expect(within(dialog).getByRole("tabpanel", { name: S().tabs.specter })).toHaveAttribute("id", selected().getAttribute("aria-controls"));
+    await userEvent.keyboard("{ArrowUp}{ArrowUp}");
+    expect(selected()).toHaveTextContent(S().tabs.connection);
+    await userEvent.keyboard("{ArrowUp}");
+    expect(selected()).toHaveTextContent(S().tabs.server);
+    await userEvent.keyboard("{Home}");
+    expect(selected()).toHaveTextContent(S().tabs.connection);
+    await userEvent.keyboard("{End}");
+    expect(selected()).toHaveTextContent(S().tabs.server);
+    expect(selected()).toHaveFocus();
+  });
+
   test("choosing another model and saving stores it and says it is saved", async () => {
     const dialog = await openSettings();
     await userEvent.click(within(dialog).getByRole("option", { name: /^Opus/ }));
