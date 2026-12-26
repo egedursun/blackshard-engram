@@ -113,6 +113,7 @@ export function SquareBoard({
     return pa.row - pb.row || pa.col - pb.col;
   });
   const keys = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!clickable) return;
     const now = cursor ?? order.find((sq) => marks.get(sq)?.has("pick")) ?? order[56];
     const { row, col } = place(now, flipped);
     const go: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };

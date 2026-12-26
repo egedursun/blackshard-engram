@@ -459,7 +459,7 @@ function Scroller({ children, label, moreLabel }: { children: ReactNode; label: 
 function historyKeys(e: KeyboardEvent<HTMLElement>, store: ReturnType<typeof useGameStore>, enabled: boolean) {
   if (!enabled || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
   const t = e.target as HTMLElement;
-  if (t.closest("input, textarea, select, [role=dialog], [contenteditable=true], [data-board], [data-tavla], [role=slider]")) return;
+  if (t.closest("input, textarea, select, [role=dialog], [contenteditable=true], [role=slider]")) return;
   const moves: Record<string, () => void> = {
     ArrowLeft: () => store.step(-1),
     ArrowRight: () => store.step(1),
