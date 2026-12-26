@@ -12,6 +12,24 @@ import { CAMERA_HEADING } from "../../src/anim/kits/kit";
 import { BAR_MOVE } from "../../src/anim/kits/bar/common";
 import { SIP_WINDOW } from "../../src/anim/kits/bar/moves";
 import { spot } from "../../src/anim/spots";
+import { DECOR as BAR_DECOR, ITEMS as BAR_ITEMS } from "../../src/items/bar";
+import { DECOR as ROOM_DECOR } from "../../src/items/barroom";
+import { builtAll } from "../models";
+
+const VESSEL = /(bottle|glass|tumbler|decanter|ghost|shaker|mixing|blender\.jug|fruit)/;
+const SIDES = 8;
+
+function roundForms(root: THREE.Object3D): string[] {
+  const out: string[] = [];
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || VESSEL.test(m.name)) return;
+    const g = m.geometry as THREE.BufferGeometry & { parameters?: { radialSegments?: number } };
+    const round = g.type === "SphereGeometry" || g.type === "TorusGeometry" || g.type === "LatheGeometry" || (g.type === "CylinderGeometry" && (g.parameters?.radialSegments ?? 0) > SIDES);
+    if (round) out.push(`${m.name || "mesh"} ${g.type}`);
+  });
+  return out;
+}
 
 function meshes(o: THREE.Object3D, name: string): THREE.Mesh[] {
   const out: THREE.Mesh[] = [];
@@ -155,5 +173,15 @@ describe("the seated engram swivels toward the camera to drink", () => {
         expect(gap(f.heading, counter), `${m.id} at ${t}`).toBeCloseTo(BAR_MOVE.swivel, 6);
         expect(gap(f.heading, CAMERA_HEADING), `${m.id} at ${t}`).toBeLessThanOrEqual(Math.PI / 2 + 1e-6);
       }
+  });
+});
+
+describe("the bar is blocky", () => {
+  it("builds every bar kind from squared, stepped or faceted parts, with only the glassware and the fruit round", () => {
+    const kinds = new Set([...Object.keys(BAR_ITEMS), ...Object.keys(BAR_DECOR), ...Object.keys(ROOM_DECOR)]);
+    const built = builtAll().filter((b) => kinds.has(b.p.kind));
+    expect(new Set(built.map((b) => b.p.kind))).toEqual(kinds);
+    const round = built.flatMap((b) => [b.root, ...b.extras].flatMap(roundForms).map((x) => `${b.p.kind}: ${x}`));
+    expect([...new Set(round)]).toEqual([]);
   });
 });
