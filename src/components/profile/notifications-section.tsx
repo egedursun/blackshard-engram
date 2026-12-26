@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlarmClock, BellRing, Hand, Loader2, MessageCircleHeart, Users, type LucideIcon } from "lucide-react";
 
 import { t } from "@/i18n";
 import { api, toBackendError, type NotificationSettings } from "@/lib/api";
 import { ErrorNote } from "@/components/chat/shared";
 import { Toggle } from "@/components/chat/toggle";
+import { SectionLoadError } from "@/components/ui/load-error";
 import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
 import { Button } from "@/components/ui/button";
@@ -120,14 +121,18 @@ export function NotificationsSection() {
   const L = t.account.notifications;
   const [settings, setSettings] = useState<NotificationSettings | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const saves = useRef(0);
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setLoadError(null);
     api
       .notifications()
       .then(setSettings)
-      .catch((err) => setError(toBackendError(err).message));
+      .catch((err) => setLoadError(toBackendError(err).message));
   }, []);
+
+  useEffect(load, [load]);
 
   const set = (key: keyof NotificationSettings, on: boolean) => {
     if (!settings) return;
@@ -149,9 +154,10 @@ export function NotificationsSection() {
 
   return (
     <Section title={L.title} description={isRemote ? L.descriptionPhone : L.description}>
+      <SectionLoadError error={loadError} stale={false} onRetry={load} />
       {error && <ErrorNote>{error}</ErrorNote>}
       {isRemote && <PhoneNotifications />}
-      {KINDS.map(({ key, icon: Icon }) => (
+      {!loadError && KINDS.map(({ key, icon: Icon }) => (
         <div key={key} className="flex items-center justify-between gap-6 border-b border-border/50 py-4 first:pt-0 last:border-0 last:pb-0">
           <div className="flex min-w-0 items-start gap-3">
             <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-brand-violet/10 text-brand-lavender ring-1 ring-inset ring-brand-violet/25">

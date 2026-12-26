@@ -502,12 +502,14 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
     const sx = side === "L" ? 1 : -1;
     const leg = t.joints[`thigh.${side}`];
     const inner = -sx * (T.w / 2 - T.x * sx - K.inset);
-    const outer = sx * (half - hipX + widen(len));
+    const spread = (y: number) => sx * (half - hipX + widen(y));
+    const outer = spread(len);
+    const reach = spread(T.h);
     const w = Math.abs(outer - inner);
     const cx = (outer + inner) / 2;
     const y0 = T.y + T.h / 2 - split + 0.005;
-    put(leg, w, lowLen + 0.005, d, c.main, cx, y0 - (lowLen + 0.005) / 2, front - d / 2, "body.skirt", 0.01);
-    const xs = joined === "sash" ? [] : Array.from({ length: P.n }, (_, i) => inner + ((outer - inner) * (i + 0.5)) / P.n);
+    put(leg, Math.abs(reach - inner), lowLen + 0.005, d, c.main, (reach + inner) / 2, y0 - (lowLen + 0.005) / 2, front - d / 2, "body.skirt", 0.01);
+    const xs = joined === "sash" ? [] : Array.from({ length: P.n }, (_, i) => inner + ((reach - inner) * (i + 0.5)) / P.n);
     for (const x of xs) put(leg, P.w, lowLen, P.d, c.deep, x, y0 - lowLen / 2, face(front, P.d, 0.0008), "body.skirt", 0.001, false);
     const wrap = joined === "sash" && side === "L" ? CUT.shawl.edge.x - leg.position.x : null;
     if (wrap !== null) {
