@@ -1,11 +1,12 @@
 import type { ItemFx } from "../anim/actor";
+import { basinWater } from "../anim/kits/care/basin";
 import { SIP, shapeBeats as beverageBeats } from "../anim/kits/drinks/moves";
 import { beverageOfMove, BEVERAGES, type Poured } from "../items/beverages";
 import { POOL } from "../anim/kits/gameroom/pool";
 import type { Spot } from "../anim/kits/types";
 import { soundById } from "./catalogue";
 import type { Hit } from "./games";
-import { BAR, BAR_TAGS, BEVERAGE, BEVERAGE_TAGS, CHORD, INSTRUMENTS, WATCH, type TagCue, type When } from "./rules";
+import { BAR, BAR_TAGS, BEVERAGE, BEVERAGE_TAGS, CHORD, FLOWS, INSTRUMENTS, WATCH, type TagCue, type When } from "./rules";
 
 type BarBeat = { dur: number; tag?: string };
 
@@ -164,7 +165,12 @@ export function aheadHits(move: string, phase: When): Hit[] | null {
 }
 
 export function aheadMove(move: string): boolean {
-  return aheadHits(move, "loop") !== null || watcherFor(move) !== null;
+  return aheadHits(move, "loop") !== null || watcherFor(move) !== null || flowing(move, null) !== null;
+}
+
+export function flowing(move: string | null, fx: ItemFx | null): boolean | null {
+  if (!move || !FLOWS[move]) return null;
+  return !!fx && fx.move === move && basinWater(fx);
 }
 
 export type Watcher = (s: Spot, fx: ItemFx, past: number[][][]) => { read: number[][]; hits: { sounds: string[]; gain: number }[] };

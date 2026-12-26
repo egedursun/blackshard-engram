@@ -12,7 +12,7 @@ import { BEVERAGES, moveOf } from "../src/items/beverages";
 import { SIP, exitSeconds } from "../src/anim/kits/drinks/moves";
 import { wardrobeDoor } from "../src/anim/kits/private/room";
 import { timedItems } from "../src/sfx/games";
-import { AHEAD, BAR, BAR_TAGS, BEVERAGE, BEVERAGE_TAGS, FOOD, VARIANTS, INSTRUMENTS, ITEM_CUES, MOVE_CUES, SFX_RULES, SFX_TRIM_MAX, SILENT, STEPS, type Cue } from "../src/sfx/rules";
+import { AHEAD, BAR, BAR_TAGS, BEVERAGE, BEVERAGE_TAGS, FLOWS, FOOD, VARIANTS, INSTRUMENTS, ITEM_CUES, MOVE_CUES, SFX_RULES, SFX_TRIM_MAX, SILENT, STEPS, type Cue } from "../src/sfx/rules";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dir = join(root, "assets", "sfx");
@@ -171,7 +171,7 @@ describe("what makes a sound in the world", () => {
     const byId = new Map(moves.map((m) => [m.id, m]));
     for (const [id, a] of Object.entries(AHEAD)) {
       expect(MOVE_CUES[id], `${id} is decided twice`).toBeUndefined();
-      expect(a.cues.length, id).toBeGreaterThan(0);
+      expect(a.cues.length > 0 || FLOWS[id] !== undefined, id).toBe(true);
       for (const c of a.cues) {
         if (c.kind === "once") expect(c.at, `${id} ${c.sounds}`).toBeLessThan(a[c.when]);
         if (c.kind === "beats") {
