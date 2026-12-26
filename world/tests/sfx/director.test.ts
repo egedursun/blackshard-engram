@@ -213,6 +213,24 @@ describe("game room", () => {
   });
 });
 
+describe("moves still on their way", () => {
+  it("clicks the nail clipper at each squeeze of its loop, and starts the basin tap only once the water runs", async () => {
+    const r = sfxRig();
+    await warm(r.bank, ["nail-clip", "chair-sit", "tap-loop"]);
+    for (let t = 0; t <= 6.01; t += 1 / 30) r.director.frame([still("agent", 5, 16, "nail_clip", "loop")], [], 10 + t);
+    expect(r.played().filter((id) => id === "nail-clip")).toHaveLength(5);
+    const s = sfxRig();
+    await warm(s.bank, ["tap-loop"]);
+    s.director.frame([still("agent", 10, 26, "face_wash", "enter")], [], 0);
+    s.director.frame([still("agent", 10, 26, "face_wash", "enter")], [], 0.8);
+    expect(s.playing()).not.toContain("tap-loop");
+    s.director.frame([still("agent", 10, 26, "face_wash", "enter")], [], 1.2);
+    expect(s.playing()).toContain("tap-loop");
+    s.director.frame([still("agent", 10, 26, "face_wash", "loop")], [], 3);
+    expect(s.ctx.sources.filter((x) => x.buffer?.id === "tap-loop")).toHaveLength(1);
+  });
+});
+
 describe("doors and ambience", () => {
   it("plays a door opening as it starts to open and closing as it starts to close, at the door", async () => {
     const r = sfxRig();

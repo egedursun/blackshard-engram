@@ -8,15 +8,18 @@ import { ballAt as tennisBall, hitsOf, tennisGame } from "../anim/kits/gameroom/
 import type { Spot } from "../anim/kits/types";
 import { GAME_SOUNDS } from "./rules";
 
-export type Hit = { t: number; sounds: string[]; layer: string[]; gain: number };
+export type Hit = { t: number; sounds: string[]; layer: string[]; gain: number; rate?: number; dur?: number; span?: number };
 
 type Timing = (s: Spot, move: string, cycle: number) => Hit[];
 
 const G = GAME_SOUNDS;
 
+const POOL_MOVES = ["pool", "pool.duel", "pool.robot"];
+
 const hit = (t: number, c: { sounds: string[]; layer: string[]; gain: number }): Hit => ({ t, sounds: c.sounds, layer: c.layer, gain: c.gain });
 
-function darts(s: Spot, _move: string, cycle: number): Hit[] {
+function darts(s: Spot, move: string, cycle: number): Hit[] {
+  if (move !== "darts") return [];
   return [0, 1, 2].map((k) => hit(throwTimes(s, cycle, k).land, G.dart));
 }
 
@@ -57,6 +60,7 @@ function pinball(s: Spot, _move: string, _cycle: number): Hit[] {
 }
 
 function pool(s: Spot, move: string, _cycle: number): Hit[] {
+  if (!POOL_MOVES.includes(move)) return [];
   const sc = scriptOf(tableOf(s.place.w, s.place.d), move === "pool" ? "alone" : "duel");
   const out: Hit[] = [];
   sc.strikes.forEach((strike, k) => {
@@ -91,6 +95,12 @@ const BY_ITEM: Record<string, Timing> = {
 
 export function timedItems(): string[] {
   return Object.keys(BY_ITEM);
+}
+
+export function timedFor(item: string, move: string): boolean {
+  if (item === "dartboard") return move === "darts";
+  if (item === "pool_table") return POOL_MOVES.includes(move);
+  return item in BY_ITEM;
 }
 
 const cache = new Map<string, Hit[]>();

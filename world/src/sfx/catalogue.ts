@@ -4,9 +4,11 @@ import { SFX_ROUTE, SFX_TRIM_MAX } from "./rules";
 
 export type SfxCategory = Exclude<Category, "voice" | "music" | "ambient_music">;
 
+export type SoundCategory = SfxCategory | "music";
+
 export type Sound = {
   id: string;
-  category: SfxCategory;
+  category: SoundCategory;
   what: string;
   title: string;
   author: string;
@@ -26,6 +28,7 @@ export type Sound = {
   lufs: number | null;
   peak: number;
   seam_db: number | null;
+  pitch?: number | null;
 };
 
 export type SfxCatalogue = { lufs: number; peak: number; bitrate: string; sounds: Sound[] };
@@ -33,6 +36,8 @@ export type SfxCatalogue = { lufs: number; peak: number; bitrate: string; sounds
 export const SFX_CATALOGUE = data as unknown as SfxCatalogue;
 
 export const SFX_CATEGORIES: SfxCategory[] = ["footsteps", "water", "machines", "robots", "ambience", "life"];
+
+export const CREDIT_GROUPS: SoundCategory[] = [...SFX_CATEGORIES, "music"];
 
 const byId = new Map(SFX_CATALOGUE.sounds.map((s) => [s.id, s]));
 
@@ -52,14 +57,14 @@ export function sfxUrl(sound: Pick<Sound, "id">): string {
 
 export type SfxCredit = Pick<Sound, "title" | "author" | "licence" | "licence_url" | "source"> & { ids: string[] };
 
-export type SfxCreditGroup = { key: SfxCategory; credits: SfxCredit[]; sounds: number };
+export type SfxCreditGroup = { key: SoundCategory; credits: SfxCredit[]; sounds: number };
 
 export function shownTitle(title: string): string {
   return title.replace(/\.(wav|flac|aiff?|mp3|ogg|opus|m4a)$/i, "").trim();
 }
 
 export function sfxCredits(): SfxCreditGroup[] {
-  return SFX_CATEGORIES.map((key) => {
+  return CREDIT_GROUPS.map((key) => {
     const bySource = new Map<string, SfxCredit>();
     for (const s of SFX_CATALOGUE.sounds.filter((x) => x.category === key)) {
       const at = `${s.source}|${s.title}`;

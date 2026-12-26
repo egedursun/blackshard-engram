@@ -28,8 +28,8 @@ export function seenOf(name: string, f: ActorFrame): Seen {
     const w = toWorld(f.frame, foot.p);
     feet[side] = { x: w[0], y: w[2] };
   }
-  const fx = f.items.find((i) => i.move === f.move && i.phase === "loop") ?? null;
-  return { name, x: f.x, y: f.y, move: f.move, phase: f.phase, robot: robotName(name), opacity: f.opacity, feet, play: fx ? { item: fx.id, t: fx.t, cycle: fx.cycle } : null };
+  const fx = f.items.find((i) => i.move === f.move) ?? null;
+  return { name, x: f.x, y: f.y, move: f.move, phase: f.phase, robot: robotName(name), opacity: f.opacity, feet, play: fx ? { item: fx.id, phase: fx.phase, t: fx.t, cycle: fx.cycle, fx } : null };
 }
 
 const later: Later = (run, ms) => void setTimeout(run, ms);

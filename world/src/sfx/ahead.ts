@@ -1,0 +1,147 @@
+import type { ItemFx } from "../anim/actor";
+import { POOL } from "../anim/kits/gameroom/pool";
+import type { Spot } from "../anim/kits/types";
+import { soundById } from "./catalogue";
+import type { Hit } from "./games";
+import { BAR, BAR_TAGS, CHORD, INSTRUMENTS, WATCH, type When } from "./rules";
+
+type BarBeat = { dur: number; tag?: string };
+
+type Note = { at: number; dur: number; pitch: number; bow?: 1 | -1 };
+
+type Score = { bpm: number; notes: Note[] };
+
+type Kits = {
+  shapeBeats?: (d: unknown) => BarBeat[];
+  BAR_MOVE?: { loopMarks: number[] };
+  DRINKS?: { id: string }[];
+  SCORES?: Record<string, Score>;
+  gameDarts?: (s: Spot, st: ItemFx) => { k: number; spot: [number, number]; shown: boolean }[];
+  tableFor?: (s: Spot) => unknown;
+  poolPlan?: (board: unknown, tb: unknown) => unknown;
+  demoPool?: (started: number, cycle: number, tb: unknown) => unknown;
+  ballsNow?: (plan: unknown, now: number, tb: unknown) => { id: number; x: number; z: number }[];
+  gameLoop?: () => number;
+};
+
+const found = import.meta.glob(["../anim/kits/bar/moves.ts", "../anim/kits/bar/common.ts", "../items/drinks.ts", "../anim/kits/music/score.ts", "../anim/kits/gameroom/darts-game.ts", "../anim/kits/gameroom/pool-game.ts", "../anim/kits/gameroom/pool.ts"], { eager: true }) as Record<string, Kits>;
+
+const kits: Kits = Object.assign({}, ...Object.values(found));
+
+export function kitsFound(): string[] {
+  return Object.keys(found).sort();
+}
+
+const hit = (t: number, c: { sounds: string[]; gain: number }, extra: Partial<Hit> = {}): Hit => ({ t, sounds: c.sounds, layer: [], gain: c.gain, ...extra });
+
+function drinkOf(move: string): unknown {
+  if (!move.startsWith(BAR.prefix) || !kits.DRINKS) return null;
+  return kits.DRINKS.find((d) => d.id === move.slice(BAR.prefix.length)) ?? null;
+}
+
+function bar(move: string, phase: When): Hit[] | null {
+  const drink = drinkOf(move);
+  if (!drink || !kits.shapeBeats || !kits.BAR_MOVE) return null;
+  if (phase === "loop") return [hit(kits.BAR_MOVE.loopMarks[3], BAR.sip)];
+  if (phase === "exit") return [hit(BAR.put.at, BAR.put)];
+  const out: Hit[] = [];
+  let at = 0;
+  for (const b of kits.shapeBeats(drink)) {
+    const c = b.tag ? BAR_TAGS[b.tag] : undefined;
+    if (c) out.push(hit(at, c, c.span ? { span: b.dur } : {}));
+    at += b.dur;
+  }
+  return out;
+}
+
+function nearest(samples: string[], pitch: number): { id: string; rate: number } | null {
+  let best: { id: string; rate: number; d: number } | null = null;
+  for (const id of samples) {
+    const root = soundById(id)?.pitch;
+    if (root === null || root === undefined) continue;
+    const d = Math.abs(pitch - root);
+    if (!best || d < best.d) best = { id, rate: 2 ** ((pitch - root) / 12), d };
+  }
+  return best ? { id: best.id, rate: best.rate } : null;
+}
+
+export function chordOf(root: number): number[] {
+  const minor = CHORD.minorRoots.includes(((root % CHORD.octave) + CHORD.octave) % CHORD.octave);
+  return (minor ? CHORD.minor : CHORD.major).map((i) => root + i);
+}
+
+function instrument(move: string, phase: When): Hit[] | null {
+  const kind = INSTRUMENTS[move];
+  const score = kits.SCORES?.[move];
+  if (!kind || !score) return null;
+  if (phase !== "loop") return [];
+  const beat = 60 / score.bpm;
+  const out: Hit[] = [];
+  for (const n of score.notes) {
+    if (move === "guitar") {
+      if (!n.bow) continue;
+      const tones = chordOf(n.pitch);
+      (n.bow > 0 ? tones : [...tones].reverse()).forEach((p, i) => {
+        const s = nearest(kind.samples, p);
+        if (s) out.push({ t: n.at * beat + i * kind.strum, sounds: [s.id], layer: [], gain: kind.gain, rate: s.rate, dur: n.dur * beat + kind.release });
+      });
+      continue;
+    }
+    const s = nearest(kind.samples, n.pitch);
+    if (s) out.push({ t: n.at * beat, sounds: [s.id], layer: [], gain: kind.gain, rate: s.rate, dur: n.dur * beat + kind.release });
+  }
+  return out;
+}
+
+export function barTags(): string[] | null {
+  if (!kits.DRINKS || !kits.shapeBeats) return null;
+  const tags = new Set<string>();
+  for (const d of kits.DRINKS) for (const b of kits.shapeBeats(d)) if (b.tag) tags.add(b.tag);
+  return [...tags].sort();
+}
+
+export function scoredInstruments(): string[] | null {
+  return kits.SCORES ? Object.keys(kits.SCORES).sort() : null;
+}
+
+export function aheadHits(move: string, phase: When): Hit[] | null {
+  return bar(move, phase) ?? instrument(move, phase);
+}
+
+export function aheadMove(move: string): boolean {
+  return aheadHits(move, "loop") !== null || watcherFor(move) !== null;
+}
+
+export type Watcher = (s: Spot, fx: ItemFx, past: number[][][]) => { read: number[][]; hits: { sounds: string[]; gain: number }[] };
+
+const moved = (a: number[] | undefined, b: number[] | undefined) => !!a && !!b && Math.hypot(a[0] - b[0], a[1] - b[1]) > WATCH.still;
+
+const darts: Watcher = (s, fx, past) => {
+  const read = kits.gameDarts!(s, fx).map((d) => [d.spot[0], d.spot[1], d.shown ? 1 : 0]);
+  const prev = past[0];
+  const hits = prev ? read.filter((d, i) => d[2] === 1 && moved(d, prev[i])).map(() => WATCH.dart) : [];
+  return { read, hits };
+};
+
+const pool: Watcher = (s, fx, past) => {
+  const tb = kits.tableFor!(s);
+  const st = fx as ItemFx & { board?: unknown; started?: number };
+  const plan = kits.poolPlan!(st.board, tb) ?? (fx.phase === "loop" ? kits.demoPool!(st.started ?? 0, fx.cycle, tb) : null);
+  if (!plan) return { read: [], hits: [] };
+  const now = (st.started ?? 0) + (fx.phase === "enter" ? fx.t : POOL.enter + fx.cycle * kits.gameLoop!() + fx.t);
+  const read = kits
+    .ballsNow!(plan, now, tb)
+    .slice()
+    .sort((a, b) => a.id - b.id)
+    .map((b) => [b.x, b.z, b.id]);
+  const [prev, before] = past;
+  const at = (rows: number[][] | undefined, id: number) => rows?.find((r) => r[2] === id);
+  const hits = prev && before ? read.flatMap((b) => (moved(b, at(prev, b[2])) && !moved(at(prev, b[2]), at(before, b[2])) ? [b[2] === 0 ? WATCH.cue : WATCH.clack] : [])) : [];
+  return { read, hits };
+};
+
+export function watcherFor(move: string | null): Watcher | null {
+  if (move === "darts_game" && kits.gameDarts) return darts;
+  if (move === "pool_game" && kits.tableFor && kits.poolPlan && kits.demoPool && kits.ballsNow && kits.gameLoop) return pool;
+  return null;
+}

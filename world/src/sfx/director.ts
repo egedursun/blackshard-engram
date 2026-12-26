@@ -10,12 +10,14 @@ import type { SoundBank } from "./bank";
 import { soundById, trimOf } from "./catalogue";
 import { spot } from "../anim/spots";
 import type { Spot } from "../anim/kits/types";
-import { hitsFor, timedItems } from "./games";
-import { DOORS, FOOD, GAME_SOUNDS, HOUSE_HUM, ITEM_BEDS, ITEM_CUES, MOVE_CUES, OUTDOOR, ROBOT, ROOM_TONES, SFX, STEPS, SURFACE, ZONE, type Bed, type Cue, type Every, type Once, type When } from "./rules";
+import type { ItemFx } from "../anim/actor";
+import { aheadHits, aheadMove, watcherFor } from "./ahead";
+import { hitsFor, timedFor, type Hit } from "./games";
+import { AHEAD, BAR, BAR_TAGS, INSTRUMENTS, WATCH, DOORS, FOOD, GAME_SOUNDS, HOUSE_HUM, ITEM_BEDS, ITEM_CUES, MOVE_CUES, OUTDOOR, ROBOT, ROOM_TONES, SFX, STEPS, SURFACE, ZONE, type Beats, type Bed, type Cue, type Every, type Once, type When } from "./rules";
 
 export type Later = (run: () => void, ms: number) => void;
 
-export type Play = { item: string; t: number; cycle: number };
+export type Play = { item: string; phase: string; t: number; cycle: number; fx: ItemFx };
 
 export type Seen = { name: string; x: number; y: number; move: string | null; phase: string; robot: boolean; opacity: number; feet: Partial<Record<"L" | "R", { x: number; y: number }>>; play?: Play | null };
 
@@ -30,7 +32,7 @@ export function foodCues(move: string): Cue[] | null {
 
 export function cuesFor(move: string | null): Cue[] {
   if (!move) return [];
-  const own = MOVE_CUES[move] ?? foodCues(move);
+  const own = MOVE_CUES[move] ?? AHEAD[move]?.cues ?? foodCues(move);
   if (own) return own;
   const item = items.get(move);
   return item ? ITEM_CUES[item] ?? [] : [];
@@ -38,16 +40,18 @@ export function cuesFor(move: string | null): Cue[] {
 
 export function timedMove(move: string): boolean {
   const item = items.get(move);
-  return item !== null && item !== undefined && timedItems().includes(item);
+  return (item !== null && item !== undefined && timedFor(item, move)) || aheadMove(move);
 }
 
 export function cueSounds(): string[] {
-  const cues = [...Object.values(MOVE_CUES), ...Object.values(ITEM_CUES)].flat();
+  const cues = [...Object.values(MOVE_CUES), ...Object.values(ITEM_CUES), ...Object.values(AHEAD).map((a) => a.cues)].flat();
   const out = new Set<string>([...STEPS.wood, ...STEPS.tile, ...STEPS.carpet, ...STEPS.robot, ...ROBOT.servos, DOORS.open, DOORS.close, HOUSE_HUM.sound, OUTDOOR.air.sound]);
   for (const c of cues) for (const s of c.kind === "bed" ? [c.sound] : [...c.sounds, ...c.layer]) out.add(s);
   for (const b of [...Object.values(ITEM_BEDS), ...Object.values(ROOM_TONES), ...Object.values(OUTDOOR.parts)]) out.add(b.sound);
   for (const c of [...FOOD.crunchy, ...FOOD.softly]) for (const s of c.kind === "bed" ? [c.sound] : [...c.sounds, ...c.layer]) out.add(s);
   for (const g of Object.values(GAME_SOUNDS)) if (typeof g === "object" && "sounds" in g) for (const s of [...g.sounds, ...g.layer]) out.add(s);
+  for (const c of [...Object.values(BAR_TAGS), BAR.sip, BAR.put, WATCH.cue, WATCH.clack, WATCH.dart]) for (const s of c.sounds) out.add(s);
+  for (const i of Object.values(INSTRUMENTS)) for (const s of i.samples) out.add(s);
   return [...out].sort();
 }
 
@@ -139,22 +143,33 @@ export class Player {
     readonly random: () => number,
   ) {}
 
-  once(sound: string, at: Point | null, level: number): boolean {
+  once(sound: string, at: Point | null, level: number, rate?: number, dur?: number): boolean {
     const buffer = this.bank.ready(sound);
     if (!buffer) {
       void this.bank.load(sound);
       return this.bank.failed(sound) || !soundById(sound);
     }
-    const made = this.start(sound, buffer, at, false);
-    if (made) made.source.setScale(level * trimOf(sound), 0);
+    const made = this.start(sound, buffer, at, false, rate);
+    if (!made) return true;
+    made.source.setScale(level * trimOf(sound), 0);
+    if (dur !== undefined && dur < buffer.duration / (rate ?? 1))
+      this.later(() => {
+        made.source.setScale(0, SFX.release);
+        this.later(() => halt(made.node), (SFX.release + SFX.restartGap) * 1000);
+      }, dur * 1000);
     return true;
+  }
+
+  span(sound: string, at: Point | null, level: number, seconds: number): void {
+    const l = this.loop(sound, at, level, SFX.spanFade);
+    this.later(() => l.stop(SFX.spanFade), seconds * 1000);
   }
 
   loop(sound: string, at: Point | null, base: number, fade: number, duck = 1): Loop {
     return new Loop(this, sound, at, base, fade, duck);
   }
 
-  start(sound: string, buffer: AudioBuffer, at: Point | null, looped: boolean): { source: Source; node: AudioBufferSourceNode } | null {
+  start(sound: string, buffer: AudioBuffer, at: Point | null, looped: boolean, rate?: number): { source: Source; node: AudioBufferSourceNode } | null {
     const meta = soundById(sound);
     const ctx = this.engine.context();
     if (!meta || !ctx) return null;
@@ -170,7 +185,7 @@ export class Player {
       node.loop = true;
       node.loopStart = 0;
       node.loopEnd = Math.min(buffer.duration, meta.loop_seconds ?? meta.seconds);
-    } else node.playbackRate.value = 1 + (this.random() * 2 - 1) * SFX.jitter;
+    } else node.playbackRate.value = rate ?? 1 + (this.random() * 2 - 1) * SFX.jitter;
     node.connect(input);
     if (!looped)
       node.onended = () => {
@@ -199,6 +214,8 @@ type Track = {
   servoAt: number;
   last: string | null;
   play: Play | null;
+  beat: Map<Beats, number>;
+  watched: number[][][];
 };
 
 const PHASES: readonly string[] = ["enter", "loop", "exit"];
@@ -213,7 +230,7 @@ export class SfxDirector {
   private duck = 1;
   private started = false;
   private readonly doors = doorInfos();
-  private heard = new Set<string>();
+  private heard = new Map<string, Set<string>>();
   private spots = new Map<string, Spot | null>();
 
   constructor(
@@ -303,7 +320,7 @@ export class SfxDirector {
   private actor(a: Seen, now: number): void {
     let t = this.tracks.get(a.name);
     if (!t) {
-      t = { move: a.move, phase: a.phase, since: now, seen: now, fired: new Set(), late: new Map(), next: new Map(), beds: new Map(), feet: {}, stepAt: -Infinity, servoAt: now + this.gap(ROBOT.servoGap), last: null, play: null };
+      t = { move: a.move, phase: a.phase, since: now, seen: now, fired: new Set(), late: new Map(), next: new Map(), beds: new Map(), feet: {}, stepAt: -Infinity, servoAt: now + this.gap(ROBOT.servoGap), last: null, play: null, beat: new Map(), watched: [] };
       this.tracks.set(a.name, t);
     }
     const dt = now - t.seen;
@@ -317,11 +334,14 @@ export class SfxDirector {
       t.since = now;
       t.fired.clear();
       t.late.clear();
+      t.beat.clear();
+      t.watched = [];
     } else if (a.phase !== t.phase) {
       t.phase = a.phase;
       t.since = now;
       t.fired.clear();
       t.late.clear();
+      t.beat.clear();
     }
     const at: Point = { x: a.x, z: a.y };
     const phase = PHASES.includes(a.phase) ? (a.phase as When) : null;
@@ -330,7 +350,8 @@ export class SfxDirector {
     for (const c of cues) {
       if (c.kind === "once") this.onceCue(t, c, phase!, at, now);
       else if (c.kind === "every") this.everyCue(t, c, phase!, at, now);
-      else if (c.when.includes(phase!)) wanted.add(c);
+      else if (c.kind === "beats") this.beatsCue(t, c, a, phase!, at, now);
+      else if (c.when.includes(phase!) && (phase !== c.when[0] || now - t.since >= c.start)) wanted.add(c);
     }
     for (const [c, l] of t.beds)
       if (!wanted.has(c)) {
@@ -359,28 +380,79 @@ export class SfxDirector {
     return this.spots.get(id) ?? null;
   }
 
+  private loopTime(t: Track, a: Seen, len: number, now: number): number {
+    const p = a.play;
+    if (p && p.phase === "loop" && p.fx.move === a.move) return p.t % len;
+    return (now - t.since) % len;
+  }
+
+  private beatsCue(t: Track, c: Beats, a: Seen, phase: When, at: Point, now: number): void {
+    if (phase !== "loop") return;
+    const cur = this.loopTime(t, a, c.len, now);
+    const prev = t.beat.get(c);
+    t.beat.set(c, cur);
+    if (prev === undefined || prev === cur) return;
+    const passed = (x: number) => (cur >= prev ? x > prev && x <= cur : x > prev || x <= cur);
+    for (const x of c.times) {
+      if (!passed(x)) continue;
+      if (c.span > 0) this.player.span(c.sounds[0], at, c.gain * this.duck, c.span);
+      else this.cue({ sounds: c.sounds, layer: c.layer, gain: c.gain }, t, at);
+    }
+  }
+
+  private play(h: Hit, t: Track, at: Point): void {
+    if (h.span !== undefined) {
+      this.player.span(h.sounds[0], at, h.gain * this.duck, h.span);
+      return;
+    }
+    this.player.once(this.pick(h.sounds, t), at, h.gain * this.duck, h.rate, h.dur);
+    for (const l of h.layer) this.player.once(l, at, h.gain * this.duck);
+  }
+
+  private hitsOf(s: Spot, move: string, phase: When, cycle: number): Hit[] {
+    const ahead = aheadHits(move, phase) ?? [];
+    return phase === "loop" ? [...hitsFor(s, move, cycle), ...ahead] : ahead;
+  }
+
   private timed(a: Seen, t: Track, at: Point, phase: When | null): void {
-    const p = phase === "loop" && a.move && a.play ? a.play : null;
+    const p = phase && a.move && a.play && a.play.fx.move === a.move && a.play.phase === phase ? a.play : null;
     const was = t.play;
     t.play = p;
-    if (!p || !a.move || !was || was.item !== p.item) return;
+    if (!p || !a.move) return;
     const s = this.spotOf(p.item);
     if (!s) return;
-    const fire = (cycle: number, from: number, to: number) =>
-      hitsFor(s, a.move!, cycle).forEach((h, i) => {
-        if (h.t <= from || h.t > to) return;
-        const key = `${p.item}|${cycle}|${i}`;
-        if (this.heard.has(key)) return;
-        if (this.heard.size > GAME_SOUNDS.dedupe) this.heard.clear();
-        this.heard.add(key);
-        this.player.once(this.pick(h.sounds, t), at, h.gain * this.duck);
-        for (const l of h.layer) this.player.once(l, at, h.gain * this.duck);
-      });
-    if (p.cycle === was.cycle) fire(p.cycle, was.t, p.t);
-    else if (p.cycle === was.cycle + 1) {
-      fire(was.cycle, was.t, Infinity);
-      fire(p.cycle, -Infinity, p.t);
+    this.watch(a, t, s, p, at);
+    if (!was || was.item !== p.item) {
+      this.heard.set(p.item, new Set());
+      return;
     }
+    const heard = this.heard.get(p.item) ?? new Set<string>();
+    this.heard.set(p.item, heard);
+    const ph = phase!;
+    const key = ph === "loop" ? p.cycle : ph === "enter" ? -1 : -2;
+    const fire = (cycle: number, k: number, from: number, to: number) =>
+      this.hitsOf(s, a.move!, ph, cycle).forEach((h, i) => {
+        if (h.t <= from || h.t > to) return;
+        const id = `${k}|${i}`;
+        if (heard.has(id)) return;
+        if (heard.size > GAME_SOUNDS.dedupe) heard.clear();
+        heard.add(id);
+        this.play(h, t, at);
+      });
+    if (was.phase !== p.phase) fire(p.cycle, key, -Infinity, p.t);
+    else if (p.cycle === was.cycle) fire(p.cycle, key, was.t, p.t);
+    else if (p.cycle === was.cycle + 1) {
+      fire(was.cycle, was.cycle, was.t, Infinity);
+      fire(p.cycle, key, -Infinity, p.t);
+    }
+  }
+
+  private watch(a: Seen, t: Track, s: Spot, p: Play, at: Point): void {
+    const w = watcherFor(a.move);
+    if (!w) return;
+    const { read, hits } = w(s, p.fx, t.watched);
+    t.watched = [read, ...t.watched].slice(0, 2);
+    for (const h of hits) this.cue({ sounds: h.sounds, layer: [], gain: h.gain }, t, at);
   }
 
   private onceCue(t: Track, c: Once, phase: When, at: Point, now: number): void {
@@ -390,7 +462,7 @@ export class SfxDirector {
     if (this.cue(c, t, at) || now - first > SFX.lateSeconds) t.fired.add(c);
   }
 
-  private cue(c: Once | Every, t: Track, at: Point): boolean {
+  private cue(c: Pick<Once, "sounds" | "layer" | "gain">, t: Track, at: Point): boolean {
     const played = this.player.once(this.pick(c.sounds, t), at, c.gain * this.duck);
     if (played) for (const l of c.layer) this.player.once(l, at, c.gain * this.duck);
     return played;

@@ -5,10 +5,11 @@ import { describe, expect, it } from "vitest";
 
 import { animations } from "../src/anim/animations";
 import { EXTRA_IDS } from "../src/anim/ekb";
-import { SFX_CATALOGUE, SFX_CATEGORIES, sfxCredits, sfxUrl, soundById, trimOf } from "../src/sfx/catalogue";
+import { CREDIT_GROUPS, SFX_CATALOGUE, sfxCredits, sfxUrl, soundById, trimOf } from "../src/sfx/catalogue";
+import { barTags, chordOf, scoredInstruments } from "../src/sfx/ahead";
 import { cueSounds, cuesFor, foodCues, timedMove } from "../src/sfx/director";
 import { timedItems } from "../src/sfx/games";
-import { FOOD, ITEM_CUES, MOVE_CUES, SFX_RULES, SFX_TRIM_MAX, SILENT, STEPS, type Cue } from "../src/sfx/rules";
+import { AHEAD, BAR, BAR_TAGS, FOOD, INSTRUMENTS, ITEM_CUES, MOVE_CUES, SFX_RULES, SFX_TRIM_MAX, SILENT, STEPS, type Cue } from "../src/sfx/rules";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dir = join(root, "assets", "sfx");
@@ -56,7 +57,9 @@ describe("the sound effect manifest", () => {
       expect(s.title.trim().length, s.id).toBeGreaterThan(0);
       expect(s.author.trim().length, s.id).toBeGreaterThan(0);
       expect(s.what.trim().length, s.id).toBeGreaterThan(0);
-      expect(SFX_CATEGORIES, s.id).toContain(s.category);
+      expect(CREDIT_GROUPS, s.id).toContain(s.category);
+      if (s.category === "music") expect(typeof s.pitch, s.id).toBe("number");
+      else expect(s.pitch ?? null, s.id).toBeNull();
     }
   });
 
@@ -76,12 +79,12 @@ describe("the sound effect manifest", () => {
     }
   });
 
-  it("is levelled to one loudness, and lifts a quieter recording back to it within a cap", () => {
+  it("is levelled to one loudness, and lifts a quieter recording back to it within a cap; instrument notes keep their peak level and are levelled at playback", () => {
     for (const s of SFX_CATALOGUE.sounds) {
       expect(s.peak, s.id).toBeLessThanOrEqual(SFX_CATALOGUE.peak + 1.5);
       if (s.lufs === null) expect(trimOf(s.id), s.id).toBe(1);
       else {
-        expect(s.lufs, s.id).toBeLessThanOrEqual(SFX_CATALOGUE.lufs + 1);
+        if (s.category !== "music") expect(s.lufs, s.id).toBeLessThanOrEqual(SFX_CATALOGUE.lufs + 1);
         expect(trimOf(s.id), s.id).toBeCloseTo(Math.min(SFX_TRIM_MAX, 10 ** ((SFX_CATALOGUE.lufs - s.lufs) / 20)), 9);
       }
       if (s.loop) expect(s.loop_seconds, s.id).toBeGreaterThan(0);
@@ -157,6 +160,33 @@ describe("what makes a sound in the world", () => {
       const named = new Set(family.map((m) => m.id.slice(m.id.indexOf(".") + 1)));
       for (const food of [...FOOD.crunch, ...FOOD.soft]) expect(named, `${food} is listed but no move eats it`).toContain(food);
     }
+  });
+
+  it("keeps the cues prepared for moves still on their way in step with those moves' kits", () => {
+    const byId = new Map(moves.map((m) => [m.id, m]));
+    for (const [id, a] of Object.entries(AHEAD)) {
+      expect(MOVE_CUES[id], `${id} is decided twice`).toBeUndefined();
+      expect(a.cues.length, id).toBeGreaterThan(0);
+      for (const c of a.cues) {
+        if (c.kind === "once") expect(c.at, `${id} ${c.sounds}`).toBeLessThan(a[c.when]);
+        if (c.kind === "beats") {
+          expect(c.len, `${id} ${c.sounds}`).toBe(a.loop);
+          for (const x of c.times) expect(x, `${id} ${c.sounds}`).toBeLessThan(c.len);
+          if (c.span > 0) expect(soundById(c.sounds[0])!.loop, c.sounds[0]).toBe(true);
+          else for (const s of c.sounds) expect(soundById(s)!.loop, s).toBe(false);
+        }
+      }
+      const m = byId.get(id);
+      if (m) expect([m.enter, m.loop, m.exit], `${id} changed its timing in its kit`).toEqual([a.enter, a.loop, a.exit]);
+    }
+    for (const c of Object.values(BAR_TAGS)) for (const s of c.sounds) expect(soundById(s)!.loop, s).toBe(c.span);
+    const tags = barTags();
+    if (tags) for (const tag of tags) expect([...Object.keys(BAR_TAGS), ...BAR.quiet], `bar tag ${tag} has no sound decision`).toContain(tag);
+    const scored = scoredInstruments();
+    if (scored) expect(scored).toEqual(Object.keys(INSTRUMENTS).sort());
+    for (const [name, i] of Object.entries(INSTRUMENTS)) for (const id of i.samples) expect(soundById(id)?.category, `${name} ${id}`).toBe("music");
+    expect(chordOf(57)).toEqual([57, 60, 64]);
+    expect(chordOf(53)).toEqual([53, 57, 60]);
   });
 
   it("times every once cue inside the phase it belongs to", () => {

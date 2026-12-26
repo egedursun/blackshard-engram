@@ -80,7 +80,7 @@ export type InfoCopy = {
     developer: { title: string; role: string; website: string; contact: string; repository: string };
     notices: { title: string; body: string; ui: string; server: string; show: string; hide: string };
     music: { title: string; body: string; show: string; hide: string; loading: string; source: string; ambient: string; count: string };
-    sfx: { title: string; body: string; show: string; hide: string; loading: string; source: string; count: string; groups: Record<"footsteps" | "water" | "machines" | "robots" | "ambience" | "life", string> };
+    sfx: { title: string; body: string; show: string; hide: string; loading: string; source: string; count: string; groups: Record<"footsteps" | "water" | "machines" | "robots" | "ambience" | "life" | "music", string> };
   };
 };
 
@@ -378,7 +378,7 @@ const tr: InfoCopy = {
       loading: "Liste yükleniyor…",
       source: "Kaynak",
       count: "{n} ses",
-      groups: { footsteps: "Ayak sesleri", water: "Su", machines: "Makineler", robots: "Robotlar", ambience: "Ortam", life: "Ev yaşamı" },
+      groups: { footsteps: "Ayak sesleri", water: "Su", machines: "Makineler", robots: "Robotlar", ambience: "Ortam", life: "Ev yaşamı", music: "Enstrüman notaları" },
     },
   },
 };
@@ -677,7 +677,7 @@ const en: InfoCopy = {
       loading: "Loading the list…",
       source: "Source",
       count: "{n} sounds",
-      groups: { footsteps: "Footsteps", water: "Water", machines: "Machines", robots: "Robots", ambience: "Ambience", life: "Everyday life" },
+      groups: { footsteps: "Footsteps", water: "Water", machines: "Machines", robots: "Robots", ambience: "Ambience", life: "Everyday life", music: "Instrument notes" },
     },
   },
 };

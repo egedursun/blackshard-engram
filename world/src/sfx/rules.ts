@@ -6,9 +6,11 @@ export type Once = { kind: "once"; sounds: string[]; when: When; at: number; gai
 
 export type Every = { kind: "every"; sounds: string[]; gap: [number, number]; first: number; gain: number; layer: string[] };
 
-export type Bed = { kind: "bed"; sound: string; when: When[]; gain: number; fade: number };
+export type Bed = { kind: "bed"; sound: string; when: When[]; gain: number; fade: number; start: number };
 
-export type Cue = Once | Every | Bed;
+export type Beats = { kind: "beats"; sounds: string[]; times: number[]; len: number; gain: number; layer: string[]; span: number };
+
+export type Cue = Once | Every | Bed | Beats;
 
 const list = (s: string | string[]): string[] => (typeof s === "string" ? [s] : s);
 
@@ -16,7 +18,9 @@ export const once = (sounds: string | string[], when: When, at: number, gain: nu
 
 export const every = (sounds: string | string[], gap: [number, number], gain: number, first = gap[0] / 2, layer: string | string[] = []): Every => ({ kind: "every", sounds: list(sounds), gap, first, gain, layer: list(layer) });
 
-export const bed = (sound: string, gain: number, when: When[] = ["loop"], fade = 0.8): Bed => ({ kind: "bed", sound, when, gain, fade });
+export const bed = (sound: string, gain: number, when: When[] = ["loop"], fade = 0.8, start = 0): Bed => ({ kind: "bed", sound, when, gain, fade, start });
+
+export const beats = (sounds: string | string[], len: number, times: number[], gain: number, layer: string | string[] = [], span = 0): Beats => ({ kind: "beats", sounds: list(sounds), times, len, gain, layer: list(layer), span });
 
 export const SFX_ROUTE = "/sfx/";
 
@@ -24,7 +28,7 @@ export const SFX_TRIM_MAX = 4;
 
 export const SFX_RULES = {
   licence: /^(CC0 1\.0|CC BY [34]\.0)$/,
-  hosts: ["freesound.org", "kenney.nl", "opengameart.org", "sonniss.com"],
+  hosts: ["freesound.org", "kenney.nl", "opengameart.org", "sonniss.com", "github.com"],
   synthesised: "synthesised",
   totalBytes: 30_000_000,
   idPattern: /^[a-z0-9][a-z0-9-]{0,62}$/,
@@ -39,6 +43,8 @@ export const SFX = {
   bedFloor: 0.02,
   restartGap: 0.35,
   jitter: 0.08,
+  release: 0.12,
+  spanFade: 0.15,
 };
 
 const pick = (base: string, n: number): string[] => Array.from({ length: n }, (_, i) => `${base}-${i + 1}`);
@@ -248,6 +254,70 @@ export const FOOD = {
   crunchy: [once("bite", "loop", 0.3, 0.3), crunch] as Cue[],
   softly: [soft] as Cue[],
 };
+
+export type Ahead = { enter: number; loop: number; exit: number; cues: Cue[] };
+
+const sit = once("chair-sit", "enter", 1.2, 0.3);
+
+export const AHEAD: Record<string, Ahead> = {
+  face_wash: { enter: 2.8, loop: 6, exit: 2.6, cues: [bed("tap-loop", 0.3, ["enter", "loop"], 0.3, 1.12)] },
+  shave: {
+    enter: 7.8,
+    loop: 7,
+    exit: 3.7,
+    cues: [once("foam-can", "enter", 0.7, 0.32), beats("razor", 7, [0.05, 1.45, 3.95, 5.35], 0.3), beats("tap-loop", 7, [2.4], 0.24, [], 1.4)],
+  },
+  beard_trim: { enter: 3.6, loop: 6, exit: 3.5, cues: [bed("trimmer", 0.28, ["loop"], 0.25)] },
+  hair_comb: { enter: 3, loop: 5, exit: 3.1, cues: [beats("comb", 5, [0.05, 1.5, 2.85], 0.3)] },
+  hair_dry: { enter: 3.6, loop: 6, exit: 3.5, cues: [bed("hair-dryer", 0.3, ["loop"], 0.4)] },
+  face_mask: { enter: 5, loop: 7, exit: 4, cues: [once("jar-open", "enter", 1.6, 0.3), every("cream-rub", [1.8, 2.6], 0.22, 0.4), once("jar-close", "exit", 1.4, 0.3)] },
+  cream: { enter: 4.6, loop: 6, exit: 3.8, cues: [once("jar-open", "enter", 1.47, 0.3), every("cream-rub", [1.8, 2.6], 0.22, 0.4), once("jar-close", "exit", 1.3, 0.3)] },
+  makeup: { enter: 6.4, loop: 8, exit: 5.6, cues: [sit, beats("makeup-brush", 8, [1.1, 2.8, 4.1], 0.24)] },
+  nail_clip: { enter: 5.4, loop: 6, exit: 4.8, cues: [sit, beats("nail-clip", 6, [0.58, 1.58, 2.58, 3.58, 4.58], 0.3)] },
+  nail_polish: { enter: 6.8, loop: 8, exit: 5.2, cues: [sit, once("polish-bottle", "enter", 4.5, 0.26), beats("polish-bottle", 8, [2.2, 4.25], 0.14), once("polish-bottle", "exit", 1.25, 0.26)] },
+  perfume: { enter: 5.4, loop: 6, exit: 4.8, cues: [sit, beats("perfume-spray", 6, [0.66, 1.86, 3.04], 0.3)] },
+  dishes: { enter: 2.2, loop: 6.4, exit: 2.8, cues: [beats("dish-clink", 6.4, [0.9, 5.8], 0.3), beats("sponge-scrub", 6.4, [2.3], 0.3), beats("tap-loop", 6.4, [4.4], 0.26, [], 0.6)] },
+  wipe_table: { enter: 8.271, loop: 5.6, exit: 8.271, cues: [beats("cloth-wipe", 5.6, [0, 0.8, 1.6, 2.4, 3.2, 4.0, 4.8], 0.26)] },
+  make_bed: { enter: 11.796, loop: 6, exit: 12.602, cues: [beats("sheets", 6, [0.8, 2.6], 0.3), beats("pillow", 6, [4.6, 4.9, 5.2], 0.24)] },
+  fold: { enter: 1.2, loop: 6.4, exit: 1.1, cues: [beats("cloth", 6.4, [0.6, 1.8, 3.2, 4.5], 0.24)] },
+  iron: { enter: 2.4, loop: 4.4, exit: 2.1, cues: [beats("iron-glide", 4.4, [0.1, 2.3], 0.26), beats("iron-steam", 4.4, [0.05], 0.18)] },
+  trash: { enter: 32.033, loop: 3, exit: 1.8, cues: [once("trash-bag", "enter", 1.5, 0.3), beats("trash-bag", 3, [0.5], 0.24), beats("bin-lid", 3, [1.75], 0.3)] },
+  sweep: { enter: 22.952, loop: 3.2, exit: 22.952, cues: [beats("broom", 3.2, [0.15, 1.75], 0.3)] },
+  dust: { enter: 21.798, loop: 7.8, exit: 21.798, cues: [every("cloth-wipe", [1.2, 2], 0.2, 0.5)] },
+  mop: { enter: 27.193, loop: 6.8, exit: 27.193, cues: [beats("mop", 6.8, [0.2, 1.4, 2.6, 3.8], 0.3), beats("bucket", 6.8, [4.9], 0.3)] },
+  clean_bathroom: { enter: 10.331, loop: 6.4, exit: 5.855, cues: [once("spray-bottle", "enter", 3.3, 0.3), once("spray-bottle", "enter", 3.8, 0.3), once("spray-bottle", "enter", 4.3, 0.3), beats("scrub-brush", 6.4, [0.5, 1.7, 3.5, 4.5], 0.3)] },
+  windows: { enter: 24.736, loop: 3.2, exit: 24.736, cues: [beats("squeegee", 3.2, [0.05, 1.65], 0.3)] },
+  board_game: { enter: 4.4, loop: 4, exit: 2.6, cues: [beats("chess-piece", 4, [1.6], 0.3)] },
+};
+
+export const BAR_TAGS: Record<string, { sounds: string[]; gain: number; span: boolean }> = {
+  pour: { sounds: ["pour-glass"], gain: 0.32, span: false },
+  fill: { sounds: ["pour-fizzy"], gain: 0.32, span: false },
+  ice: { sounds: ["ice-glass"], gain: 0.34, span: false },
+  pull: { sounds: ["tap-pull"], gain: 0.3, span: false },
+  release: { sounds: ["tap-pull"], gain: 0.24, span: false },
+  open: { sounds: ["beer-cap"], gain: 0.32, span: false },
+  twist: { sounds: ["cork-twist"], gain: 0.28, span: false },
+  pop: { sounds: ["cork-pop"], gain: 0.34, span: false },
+  shake: { sounds: ["shaker"], gain: 0.32, span: true },
+  stir: { sounds: ["ice-stir"], gain: 0.26, span: true },
+  muddle: { sounds: ["muddle"], gain: 0.3, span: false },
+  blend: { sounds: ["blender"], gain: 0.3, span: true },
+};
+
+export const BAR = { prefix: "bar.", sip: { sounds: ["sip"], gain: 0.3 }, put: { sounds: ["glass-set"], gain: 0.32, at: 1.2 }, quiet: ["garnish", "salt"] };
+
+export const INSTRUMENTS: Record<string, { samples: string[]; gain: number; release: number; strum: number }> = {
+  piano: { samples: ["piano-48", "piano-60", "piano-72"], gain: 0.34, release: 0.25, strum: 0 },
+  harp: { samples: ["harp-48", "harp-60", "harp-72"], gain: 0.32, release: 0.6, strum: 0 },
+  guitar: { samples: ["guitar-48", "guitar-60"], gain: 0.28, release: 0.2, strum: 0.012 },
+  violin: { samples: ["violin-60", "violin-69"], gain: 0.3, release: 0.12, strum: 0 },
+  flute: { samples: ["flute-72", "flute-81"], gain: 0.3, release: 0.1, strum: 0 },
+};
+
+export const CHORD = { minorRoots: [2, 4, 9], minor: [0, 3, 7], major: [0, 4, 7], octave: 12 };
+
+export const WATCH = { still: 0.0008, cue: { sounds: ["pool-strike-1", "pool-strike-2"], gain: 0.4 }, clack: { sounds: ["pool-clack"], gain: 0.34 }, dart: { sounds: ["dart-thunk"], gain: 0.42 } };
 
 export const ITEM_CUES: Record<string, Cue[]> = {
   orb_cabinet: [holo, beeps],

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { INFO } from "../../src/panel/info-copy";
 import { COACH_KEY } from "../../src/panel/status";
-import { SFX_CATALOGUE, SFX_CATEGORIES, shownTitle } from "../../src/sfx/catalogue";
+import { CREDIT_GROUPS, SFX_CATALOGUE, shownTitle } from "../../src/sfx/catalogue";
 import { seriousViolations } from "./axe";
 import { rig, settle, snapshot } from "./rig";
 
@@ -49,7 +49,7 @@ describe("sound effect credits", () => {
       const links = [...li.querySelectorAll("a")].map((a) => a.getAttribute("href"));
       expect(links).toEqual(s.source.startsWith("https://") ? [s.licence_url, s.source] : [s.licence_url]);
     }
-    for (const c of SFX_CATEGORIES) expect(section.querySelector(`[data-sfx-group="${c}"]`)!.textContent, c).toContain(INFO.tr.about.sfx.groups[c]);
+    for (const c of CREDIT_GROUPS.filter((g) => SFX_CATALOGUE.sounds.some((s) => s.category === g))) expect(section.querySelector(`[data-sfx-group="${c}"]`)!.textContent, c).toContain(INFO.tr.about.sfx.groups[c]);
     expect(await seriousViolations(section)).toEqual([]);
   });
 
@@ -57,7 +57,7 @@ describe("sound effect credits", () => {
     for (const lang of ["tr", "en"] as const) {
       const c = INFO[lang].about.sfx;
       for (const k of ["title", "body", "show", "hide", "loading", "source", "count"] as const) expect(c[k].trim().length, `${lang} ${k}`).toBeGreaterThan(0);
-      for (const g of SFX_CATEGORIES) expect(c.groups[g].trim().length, `${lang} ${g}`).toBeGreaterThan(0);
+      for (const g of CREDIT_GROUPS) expect(c.groups[g].trim().length, `${lang} ${g}`).toBeGreaterThan(0);
     }
     expect(INFO.tr.about.sfx.title).not.toBe(INFO.en.about.sfx.title);
   });
