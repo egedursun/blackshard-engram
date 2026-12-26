@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { C, G, M, blades, block, mat, put, type V3 } from "../kit";
+import { C, FLUSH, G, M, blades, block, mat, put, type V3 } from "../kit";
 import type { ModelSpec, Size } from "../spec";
 import { beam, facets, halfShell, strut, type Ring } from "./common";
 import { disc } from "../command/parts";
@@ -79,7 +79,7 @@ function bed(s: Size): THREE.Group {
   const frameZ = zh + HEADBOARD_T + frameD / 2;
   block(g, s.w - 0.12, 0.1, frameD - 0.12, M.dark(), [0, 0, frameZ], { name: "bed.plinth" });
   block(g, s.w, BED_FRAME_H - 0.1, frameD, shell, [0, 0.1, frameZ], { name: "bed.frame" });
-  block(g, s.w + 0.004, 0.006, frameD + 0.002, M.trim(), [0, BED_FRAME_H - 0.07, frameZ + 0.001], { sharp: true, name: "bed.seam" });
+  block(g, s.w + 0.004, 0.006, frameD + 0.002 + FLUSH, M.trim(), [0, BED_FRAME_H - 0.07, frameZ + 0.001 - FLUSH / 2], { sharp: true, name: "bed.seam" });
   const capH = 0.022;
   block(g, s.w, HEADBOARD_H - capH, HEADBOARD_T, shell, [0, 0, zh + HEADBOARD_T / 2], { name: "bed.headboard" });
   block(g, s.w + 0.01, capH, HEADBOARD_T + 0.012, M.wood(), [0, HEADBOARD_H - capH, zh + HEADBOARD_T / 2], { name: "bed.headcap" });
@@ -112,7 +112,7 @@ function bed(s: Size): THREE.Group {
   block(g, s.w - 0.04, 0.05, duvetD, duvet, [0, MATTRESS_TOP - 0.01, duvetZ], { name: "bed.duvet" });
   for (const sx of [-1, 1]) block(g, 0.028, MATTRESS_TOP + 0.02 - dropY, duvetD, duvet, [sx * (s.w / 2 - 0.034), dropY, duvetZ], { name: "bed.duvet" });
   block(g, s.w - 0.04, MATTRESS_TOP + 0.02 - dropY, 0.028, duvet, [0, dropY, duvetEnd - 0.014], { name: "bed.duvet" });
-  block(g, s.w - 0.036, 0.07, 0.28, mat(TONES.bedroom.duvetCuff, { rough: 0.9 }), [0, MATTRESS_TOP - 0.01, duvetStart + 0.14], { name: "bed.duvet" });
+  block(g, s.w - 0.036, 0.07, 0.28 + 2 * FLUSH, mat(TONES.bedroom.duvetCuff, { rough: 0.9 }), [0, MATTRESS_TOP - 0.01, duvetStart + 0.14 - FLUSH], { name: "bed.duvet" });
   block(g, s.w - 0.034, 0.006, 0.01, M.shade(), [0, MATTRESS_TOP + 0.03, duvetStart + 0.285], { sharp: true, name: "bed.duvet" });
   const runner = mat(T.throw, { rough: 0.95 });
   const runZ = s.d / 2 - 0.3;
@@ -241,8 +241,8 @@ function wineCorner(s: Size): THREE.Group {
   block(g, s.w, 0.08, s.d - 0.04, M.dark(), [0, 0, -0.02], { name: "wine.plinth" });
   block(g, s.w, t, s.d, shell, [0, 0.08, 0], { name: "wine.bottom" });
   block(g, s.w, t, s.d, shell, [0, WINE_H - t, 0], { name: "wine.top" });
-  block(g, rackW, WINE_H - 0.08, 0.02, mat(C.woodDeep, { rough: 0.7 }), [rackX, 0.08, -s.d / 2 + 0.01], { name: "wine.back" });
-  block(g, nicheW, WINE_H - 0.08, 0.02, back, [nicheX, 0.08, -s.d / 2 + 0.01], { name: "wine.back" });
+  block(g, rackW - 1.5 * t, WINE_H - 0.08 - 2 * t, 0.02, mat(C.woodDeep, { rough: 0.7 }), [rackX + t / 4, 0.08 + t, -s.d / 2 + 0.01], { name: "wine.back" });
+  block(g, nicheW - 1.5 * t, WINE_H - 0.08 - 2 * t, 0.02, back, [nicheX - t / 4, 0.08 + t, -s.d / 2 + 0.01], { name: "wine.back" });
   for (const x of [-s.w / 2 + t / 2, rackX + rackW / 2, s.w / 2 - t / 2]) block(g, t, WINE_H - 0.08, s.d, shell, [x, 0.08, 0], { name: "wine.side" });
   block(g, s.w - 0.02, 0.006, 0.004, M.trim(), [0, WINE_H - t - 0.004, s.d / 2 + 0.0015], { sharp: true, name: "wine.seam" });
   const cols = 6;
@@ -250,8 +250,8 @@ function wineCorner(s: Size): THREE.Group {
   const cellW = (rackW - t) / cols;
   const y0 = 0.08 + t;
   const cellH = (WINE_H - t - y0) / rows;
-  for (let c = 1; c < cols; c++) block(g, 0.012, WINE_H - t - y0, s.d - 0.04, shell, [-s.w / 2 + t / 2 + c * cellW, y0, -0.01], { name: "wine.divider" });
-  for (let r = 1; r < rows; r++) block(g, rackW - t, 0.012, s.d - 0.04, shell, [rackX, y0 + r * cellH - 0.006, -0.01], { name: "wine.shelf" });
+  for (let c = 1; c < cols; c++) block(g, 0.012, WINE_H - t - y0, s.d - 0.05, shell, [-s.w / 2 + t / 2 + c * cellW, y0, -0.005], { name: "wine.divider" });
+  for (let r = 1; r < rows; r++) block(g, rackW - t, 0.012, s.d - 0.05, shell, [rackX, y0 + r * cellH - 0.006, -0.005], { name: "wine.shelf" });
   const bodyGeo = G.lathe("wine.lying", [
     [0.014, -0.136],
     [0.022, -0.118],
@@ -294,7 +294,7 @@ function wineCorner(s: Size): THREE.Group {
     im.receiveShadow = true;
     g.add(im);
   }
-  block(g, nicheW - t * 1.5, 0.03, s.d, M.wood(), [nicheX, WINE_COUNTER, 0], { name: "wine.counter" });
+  block(g, nicheW - t * 1.5, 0.03, s.d - FLUSH, M.wood(), [nicheX, WINE_COUNTER, FLUSH / 2], { name: "wine.counter" });
   block(g, nicheW - t * 2 - 0.006, WINE_COUNTER - 0.08 - t - 0.012, 0.02, M.panel(), [nicheX - t / 4, 0.08 + t + 0.006, s.d / 2 - 0.012], { name: "wine.door" });
   block(g, 0.014, 0.2, 0.016, M.chrome(), [nicheX - nicheW / 2 + 0.07, WINE_COUNTER - 0.34, s.d / 2 + 0.002], { name: "wine.pull" });
   block(g, nicheW - t * 1.5, 0.006, 0.004, M.trim(), [nicheX, WINE_COUNTER - 0.006, s.d / 2 + 0.0015], { sharp: true, name: "wine.seam" });
@@ -337,7 +337,7 @@ function wardrobe(s: Size): THREE.Group {
   const inner = mat(TONES.bedroom.wardrobeInner, { rough: 0.6 });
   block(g, s.w, wt, bodyD, shell, [0, 0.08, -0.03], { name: "wardrobe.bottom" });
   block(g, s.w, wt, bodyD, shell, [0, WARDROBE_H - wt, -0.03], { r: 0.01, name: "wardrobe.top" });
-  block(g, s.w, WARDROBE_H - 0.08, wt, inner, [0, 0.08, -0.03 - bodyD / 2 + wt / 2], { name: "wardrobe.back" });
+  block(g, s.w - 2 * wt, WARDROBE_H - 0.08 - 2 * wt, wt, inner, [0, 0.08 + wt, -0.03 - bodyD / 2 + wt / 2], { name: "wardrobe.back" });
   for (const sx of [-1, 1]) block(g, wt, WARDROBE_H - 0.08, bodyD, shell, [sx * (s.w / 2 - wt / 2), 0.08, -0.03], { r: 0.008, name: "wardrobe.side" });
   block(g, wt, WARDROBE_H - 0.08 - 2 * wt, bodyD - wt, shell, [0, 0.08 + wt, -0.03 + wt / 2], { name: "wardrobe.divider" });
   const doorW = s.w / 2 + 0.03;
@@ -421,7 +421,7 @@ function aquarium(s: Size): THREE.Group {
   block(g, tw - 0.04, TANK_H - 0.08, 0.008, mat(TONES.bedroom.tankBack, { rough: 0.5 }), [0, TANK_BASE + 0.05, -td / 2 + 0.016], { name: "aquarium.backdrop" });
   block(g, tw - 0.03, TANK_H - 0.09, td - 0.03, mat(TONES.bedroom.tankWater, { rough: 0.1, opacity: 0.3 }), [0, TANK_BASE + 0.03, 0], { name: "aquarium.water" });
   for (const sz of [-1, 1]) block(g, tw - 0.05, 0.006, 0.006, M.glow(C.glow, 1.2), [0, TANK_BASE + TANK_H - 0.066, sz * (td / 2 - 0.018)], { name: "glow.waterline" });
-  block(g, tw - 0.03, 0.05, td - 0.03, mat(T.sand, { rough: 0.95 }), [0, TANK_BASE + 0.03, 0], { name: "aquarium.gravel" });
+  block(g, tw - 0.03 - 2 * FLUSH, 0.05, td - 0.03 - 2 * FLUSH, mat(T.sand, { rough: 0.95 }), [0, TANK_BASE + 0.03, 0], { name: "aquarium.gravel" });
   block(g, tw, 0.05, td, M.shell(), [0, TANK_BASE + 0.03 + TANK_H, 0], { name: "aquarium.lid" });
   block(g, tw - 0.1, 0.008, 0.04, M.glow(C.glowSoft, 1.0), [0, TANK_BASE + TANK_H + 0.024, 0], { name: "glow.aquarium" });
   put(g, G.cyl(0.03, 0.03, 0.08, 16), mat(C.yellow, { rough: 0.5 }), [AQUA_TIN.x, TANK_BASE + 0.03 + TANK_H + 0.05 + 0.04, AQUA_TIN.z], { name: "aquarium.tin" });
@@ -569,10 +569,10 @@ function telescope(s: Size): THREE.Group {
   const flat: V3 = [Math.PI / 2, 0, 0];
   put(tube, G.cyl(0.075, 0.075, L, 28), white, along(-0.05), { rot: flat, name: "telescope.tube" });
   put(tube, G.cyl(0.088, 0.088, 0.14, 28), white, along(-0.05 - L / 2 + 0.07), { rot: flat, name: "telescope.dew" });
-  put(tube, G.cyl(0.09, 0.09, 0.014, 28), dark, along(-0.05 - L / 2 + 0.007), { rot: flat, name: "telescope.ring" });
+  put(tube, G.cyl(0.09, 0.09, 0.014 + FLUSH, 28), dark, along(-0.05 - L / 2 + 0.007 - FLUSH / 2), { rot: flat, name: "telescope.ring" });
   put(tube, G.circle(0.078, 28), mat(TONES.bedroom.tubeLens, { rough: 0.05, metal: 0.4 }), along(-0.05 - L / 2 + 0.03), { rot: [0, Math.PI, 0], name: "telescope.lens" });
   for (const z of [-0.2, 0.15]) put(tube, G.cyl(0.079, 0.079, 0.03, 28), dark, along(z), { rot: flat, name: "telescope.ring" });
-  put(tube, G.cyl(0.075, 0.075, 0.012, 28), dark, along(-0.05 + L / 2 - 0.006), { rot: flat, name: "telescope.ring" });
+  put(tube, G.cyl(0.075 + FLUSH, 0.075 + FLUSH, 0.012 + FLUSH, 28), dark, along(-0.05 + L / 2 - 0.006 + FLUSH / 2), { rot: flat, name: "telescope.ring" });
   const E = SCOPE_EP;
   const side = (r: number): V3 => [r * Math.cos(E.roll), r * Math.sin(E.roll), E.along];
   const out: V3 = [0, 0, E.roll - Math.PI / 2];

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { fireEvent } from "@testing-library/react";
+import { act, fireEvent } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { GameApi } from "../../src/panel/games/api";
@@ -27,6 +27,11 @@ function base(over: Partial<GameView>): GameView {
     turn: "owner",
     thinking: false,
     stalled: false,
+    draw: null,
+    declined: null,
+    can_offer_draw: false,
+    level: null,
+    level_from: null,
     pause: null,
     outcome: null,
     score: { owner: 0, engram: 0, draws: 0 },
@@ -328,5 +333,24 @@ describe("what the scenes cost to draw", () => {
     const c = census(host.scene);
     expect(c.draws).toBeGreaterThan(5);
     expect(c.draws + c.casters).toBeLessThanOrEqual(BOWL_DRAWS);
+  });
+});
+
+describe("pool and bowling inside the game pane", () => {
+  it("keep the pane's pause and resign while playing, its result card with New game and Rematch when the game ends, then the last-game card", async () => {
+    const live = base({ kind: "bowling", bowling: bowlView() });
+    const { r } = await open("en", { game: live, offer: null });
+    expect(r.$('[data-skill="bowling"]')).not.toBeNull();
+    expect(r.$('[data-action="pause"]')).not.toBeNull();
+    expect(r.$('[data-action="resign"]')).not.toBeNull();
+    const over = base({ kind: "bowling", status: "over", turn: null, outcome: { winner: "owner", end: "frames", points: 1 }, bowling: bowlView() });
+    act(() => r.push({ type: "game", game: over, offer: null }));
+    await settle(2);
+    expect(r.$('[data-skill="bowling"]')).not.toBeNull();
+    expect(r.$("[data-result]")).not.toBeNull();
+    expect(r.$('[data-action="rematch"]')).not.toBeNull();
+    fireEvent.click(r.$('[data-action="new-game"]')!);
+    await settle(2);
+    expect(r.$("[data-last-game]")?.textContent).toContain("Bowling");
   });
 });

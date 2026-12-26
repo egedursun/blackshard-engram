@@ -41,3 +41,4 @@ pub const ARCHERY_DISTANCE_M: f64 = 9.0;
 pub const DART_AIM_MM: f64 = 250.0;
 pub const ARCHERY_AIM_CM: f64 = 90.0;
 pub const STAGE_VISITS: usize = 3;
+pub const DRAW_RETRY_PLIES: u32 = 10;

@@ -114,7 +114,7 @@ export const MARK = {
     { points: [346, 322, 340, 244, 256, 484], color: GEM.iris },
     { points: [172, 244, 256, 340, 256, 484], color: BRAND.pink },
     { points: [340, 244, 256, 340, 256, 484], color: BRAND.cyan },
-    { points: [340, 244, 412, 256, 344, 290], color: GEM.mist },
+    { points: [340, 244, 412, 256, 344, 290], color: GEM.mist, layer: 1 },
   ],
   view: [88, 16, 336, 480] as [number, number, number, number],
 };
@@ -390,7 +390,7 @@ export const SCONCE = { every: 2, w: 0.05, h: 0.4, y: 1.5, depth: 0.03, glow: 1.
 
 export const RUG_STYLE = { radius: 0.035, inlay: 0.012, inlayInset: 0.07 };
 
-export const ROOM_LINE = { inset: 0.03, width: 0.03, height: 0.02, doorGap: 0.12 };
+export const ROOM_LINE = { inset: 0.031, width: 0.03, height: 0.02, doorGap: 0.12 };
 
 export const GLOW = {
   strip: 1.5,
@@ -942,6 +942,25 @@ export const TONES = {
     flowers: [BRAND.pink, BRAND.lavender, BRAND.violet, GEM.blush],
     planet: { body: mixHex(GEM.iris, BRAND.lavender, 0.3), band: BRAND.lavender, bandDeep: GEM.indigo, spot: GEM.blush, ring: GEM.mist },
     gem: { crown: GEM.ice, pavilion: BRAND.violet, girdle: GEM.iris },
+  },
+  music: {
+    lacquer: "#181c26",
+    ivory: "#f5f1e6",
+    ebony: "#14161c",
+    brass: "#c8a35a",
+    silver: "#dde2e9",
+    spruce: "#e2c28e",
+    maple: "#c4874a",
+    rosewood: "#6b3a2a",
+    harpWood: "#b97f4d",
+    string: "#d8d2c2",
+    redString: "#c4473e",
+    blueString: "#3d5a94",
+    felt: "#7a2334",
+    velvet: "#4a3a5e",
+    note: "#3a4256",
+    hair: "#efe9dc",
+    mat: "#94788a",
   },
   terrace: {
     paper: "#f4f1ea",
