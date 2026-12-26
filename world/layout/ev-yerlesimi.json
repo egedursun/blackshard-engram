@@ -6029,6 +6029,286 @@
    "id": "garden_bench_5"
   },
   {
+   "item": "pool_table",
+   "room": "oyun",
+   "box": [
+    49.77,
+    36.38,
+    51.03,
+    38.62
+   ],
+   "stand": [
+    49.32,
+    37.5
+   ],
+   "look": [
+    50.4,
+    37.5
+   ],
+   "name": "bilardo masası",
+   "pose": [
+    49.32,
+    37.5
+   ],
+   "pose_look": [
+    50.4,
+    37.5
+   ],
+   "alt": {
+    "stand": [
+     51.48,
+     37.5
+    ],
+    "pose": [
+     51.48,
+     37.5
+    ],
+    "look": [
+     50.4,
+     37.5
+    ]
+   },
+   "id": "pool_table_1"
+  },
+  {
+   "item": "ping_pong_table",
+   "room": "oyun",
+   "box": [
+    48.43,
+    43.32,
+    51.17,
+    44.84
+   ],
+   "stand": [
+    47.75,
+    44.08
+   ],
+   "look": [
+    49.8,
+    44.08
+   ],
+   "name": "masa tenisi",
+   "pose": [
+    47.75,
+    44.08
+   ],
+   "pose_look": [
+    49.8,
+    44.08
+   ],
+   "alt": {
+    "stand": [
+     51.85,
+     44.08
+    ],
+    "pose": [
+     51.85,
+     44.08
+    ],
+    "look": [
+     49.8,
+     44.08
+    ]
+   },
+   "id": "ping_pong_table_1"
+  },
+  {
+   "item": "foosball_table",
+   "room": "oyun",
+   "box": [
+    42.95,
+    43.68,
+    44.25,
+    44.88
+   ],
+   "stand": [
+    42.62,
+    44.28
+   ],
+   "look": [
+    43.6,
+    44.28
+   ],
+   "name": "langırt",
+   "pose": [
+    42.62,
+    44.28
+   ],
+   "pose_look": [
+    43.6,
+    44.28
+   ],
+   "alt": {
+    "stand": [
+     44.58,
+     44.28
+    ],
+    "pose": [
+     44.58,
+     44.28
+    ],
+    "look": [
+     43.6,
+     44.28
+    ]
+   },
+   "id": "foosball_table_1"
+  },
+  {
+   "item": "arcade_cabinet",
+   "room": "oyun",
+   "box": [
+    42.25,
+    34.62,
+    42.95,
+    35.47
+   ],
+   "stand": [
+    42.6,
+    35.85
+   ],
+   "look": [
+    42.6,
+    35.0
+   ],
+   "name": "arcade makinesi",
+   "pose": [
+    42.6,
+    35.85
+   ],
+   "pose_look": [
+    42.6,
+    35.0
+   ],
+   "id": "arcade_cabinet_1"
+  },
+  {
+   "item": "arcade_cabinet",
+   "room": "oyun",
+   "box": [
+    43.03,
+    34.62,
+    43.73,
+    35.47
+   ],
+   "stand": [
+    43.38,
+    35.85
+   ],
+   "look": [
+    43.38,
+    35.0
+   ],
+   "name": "arcade makinesi",
+   "pose": [
+    43.38,
+    35.85
+   ],
+   "pose_look": [
+    43.38,
+    35.0
+   ],
+   "id": "arcade_cabinet_2"
+  },
+  {
+   "item": "pinball_machine",
+   "room": "oyun",
+   "box": [
+    43.95,
+    34.62,
+    44.7,
+    36.02
+   ],
+   "stand": [
+    44.325,
+    36.4
+   ],
+   "look": [
+    44.325,
+    35.5
+   ],
+   "name": "pinball makinesi",
+   "pose": [
+    44.325,
+    36.4
+   ],
+   "pose_look": [
+    44.325,
+    35.5
+   ],
+   "id": "pinball_machine_1"
+  },
+  {
+   "item": "dartboard",
+   "room": "oyun",
+   "box": [
+    41.53,
+    40.58,
+    41.66,
+    41.18
+   ],
+   "stand": [
+    44.0,
+    40.88
+   ],
+   "look": [
+    41.57,
+    40.88
+   ],
+   "name": "dart tahtası",
+   "pose": [
+    44.0,
+    40.88
+   ],
+   "pose_look": [
+    41.57,
+    40.88
+   ],
+   "alt": {
+    "stand": [
+     42.0,
+     40.88
+    ],
+    "pose": [
+     42.0,
+     40.88
+    ],
+    "look": [
+     41.57,
+     40.88
+    ]
+   },
+   "id": "dartboard_1"
+  },
+  {
+   "item": "game_console",
+   "room": "oyun",
+   "box": [
+    41.54,
+    36.88,
+    42.0,
+    39.08
+   ],
+   "stand": [
+    43.62,
+    38.28
+   ],
+   "look": [
+    43.2,
+    38.2
+   ],
+   "name": "oyun konsolu",
+   "pose": [
+    44.35,
+    38.28
+   ],
+   "pose_look": [
+    41.77,
+    37.98
+   ],
+   "id": "game_console_1"
+  },
+  {
    "id": "bar_counter_1",
    "item": "bar_counter",
    "room": "bar",
@@ -7513,66 +7793,12 @@
    ]
   },
   {
-   "name": "bilardo masasi",
-   "box": [
-    49.77,
-    36.38,
-    51.03,
-    38.62
-   ]
-  },
-  {
    "name": "istaka rafi",
    "box": [
     47.8,
     34.61,
     48.6,
     34.75
-   ]
-  },
-  {
-   "name": "masa tenisi",
-   "box": [
-    48.43,
-    43.32,
-    51.17,
-    44.84
-   ]
-  },
-  {
-   "name": "langirt",
-   "box": [
-    42.95,
-    43.68,
-    44.25,
-    44.88
-   ]
-  },
-  {
-   "name": "arcade makinesi",
-   "box": [
-    42.25,
-    34.62,
-    42.95,
-    35.47
-   ]
-  },
-  {
-   "name": "arcade makinesi",
-   "box": [
-    43.03,
-    34.62,
-    43.73,
-    35.47
-   ]
-  },
-  {
-   "name": "pinball makinesi",
-   "box": [
-    43.95,
-    34.62,
-    44.7,
-    36.02
    ]
   },
   {
@@ -7672,24 +7898,6 @@
     36.88,
     47.6,
     37.88
-   ]
-  },
-  {
-   "name": "dart tahtasi",
-   "box": [
-    41.53,
-    40.58,
-    41.61,
-    41.18
-   ]
-  },
-  {
-   "name": "konsol dolabi",
-   "box": [
-    41.54,
-    36.88,
-    42.0,
-    39.08
    ]
   },
   {

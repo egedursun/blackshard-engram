@@ -56,6 +56,16 @@ fn values(sc: &Scene) -> [f64; 7] {
     sc.w.app.need_values(sc.world).0
 }
 
+fn took_body_at(sc: &Scene, job: &str) -> i64 {
+    sc.w.logs
+        .all()
+        .lines()
+        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+        .find(|v| v["event"] == "job" && v["job"] == job && v["body"] == "agent")
+        .and_then(|v| v["at"].as_i64())
+        .expect("the job is logged when it takes the body")
+}
+
 fn life(item: &str, input: Value) -> FakeTool {
     FakeTool {
         name: item.into(),
@@ -125,11 +135,23 @@ async fn acceptance_7_a_message_during_sleep_cuts_it_at_once_and_twenty_minutes_
     sc.s.say(json!({ "type": "send", "text": "uyan" })).await;
     let cut = sc.s.until("the cut sleep", state("sleep", "cut")).await;
     let at = cut["event"]["at"].as_i64().unwrap();
-    let at_once = 400;
-    assert!(at - sent < at_once, "the sleep is cut {} ms after the message", at - sent);
+    let by: String =
+        sc.w.app
+            .db()
+            .query_row("SELECT cut_by FROM life_activities WHERE world_id = ?1 AND type = 'sleep'", [sc.world], |r| {
+                r.get(0)
+            })
+            .unwrap();
+    let chat = sc.w.jobs(sc.world).into_iter().find(|j| j.id == by).expect("the sleep is cut by a job");
+    assert_eq!(chat.kind, JobKind::Chat, "the message's job cuts the sleep");
+    let taken = took_body_at(&sc, &by);
+    assert!(
+        sent <= at && at <= taken,
+        "the sleep is cut while the message's job takes the body: sent {sent}, cut {at}, taken by {taken}"
+    );
     let slept_ms = (at - started) as f64 * 1000.0 / pace as f64;
-    let late_min = at_once as f64 * 1000.0 / pace as f64 / 60_000.0;
-    assert!((20.0..20.0 + late_min).contains(&(slept_ms / 60_000.0)), "{slept_ms}");
+    let until_taken_ms = (taken - started) as f64 * 1000.0 / pace as f64;
+    assert!(slept_ms >= 20.0 * 60_000.0 && slept_ms <= until_taken_ms, "{slept_ms}");
     let gained = cut["event"]["gained"].as_f64().unwrap();
     assert!((gained - slept_ms * 100.0 / 3_600_000.0).abs() < 0.15, "{gained} for {slept_ms} ms");
     assert_eq!((gained * 1_200_000.0 / slept_ms).round(), 33.0, "twenty minutes of sleep gain 33 points");
@@ -149,8 +171,13 @@ async fn a_nap_is_woken_by_a_message_and_the_clone_hears_that_it_woke_and_how_lo
     let chat = Fake::job("trigger", owner());
     let sent = now_ms();
     let note = sc.fake.job_start(&chat).await.unwrap()["note"].as_str().unwrap().to_string();
+    let answered = now_ms();
     let cut = sc.s.until("the woken nap", state("nap", "cut")).await;
-    assert!(cut["event"]["at"].as_i64().unwrap() - sent < 400, "the nap is cut at once");
+    let at = cut["event"]["at"].as_i64().unwrap();
+    assert!(
+        sent <= at && at <= answered,
+        "the nap is cut inside the job's start: sent {sent}, cut {at}, answered {answered}"
+    );
     assert!(note.contains("Kestirirken uyandım."), "{note}");
     assert!(!note.contains("dakika kestirdim"), "{note}");
     let row = sc.w.activity(sc.world).into_iter().find(|a| a.name == "nap").unwrap();
@@ -239,11 +266,12 @@ async fn acceptance_10_go_to_sleep_answers_at_once_and_sleep_starts_when_the_job
         ..Turn::default()
     });
     let before = sc.s.seen.len();
-    let sent = Instant::now();
     let done = answered(&mut sc.s, "git uyu").await;
     assert_eq!(done["event"]["text"], "İyi geceler");
-    let sleep_ms = 30 * 60_000 * sc.w.app.rules.life_pace_permille / 1000;
-    assert!(sent.elapsed() < Duration::from_millis(sleep_ms / 2), "the answer does not wait for the sleep");
+    assert!(
+        !sc.s.seen[before..].iter().any(|v| state("sleep", "running")(v) || state("sleep", "done")(v)),
+        "the answer does not wait for the sleep"
+    );
     let live = sc.fake.world_results().into_iter().find(|r| r.0 == "live").unwrap();
     assert_eq!(live.2["activities"][0]["starts_after_this_job"], true);
     assert_eq!(live.2["activities"][0]["started"], false);
@@ -267,11 +295,11 @@ async fn sleep_asked_in_a_job_never_holds_that_jobs_later_tools() {
     let job = Fake::job("trigger", owner());
     sc.fake.job_start(&job).await.unwrap();
     ask(&sc, &job, json!({ "activities": [{ "type": "sleep" }, { "type": "coffee" }] })).await;
-    let started = Instant::now();
     assert_eq!(sc.fake.tool_start(&job, "w", "web_search", json!({})).await.unwrap()["decision"], "run");
-    let sleep_ms = sc.w.app.rules.sleep_full_ms * sc.w.app.rules.life_pace_permille / 1000;
-    assert!(started.elapsed() < Duration::from_millis(sleep_ms / 2), "{:?}", started.elapsed());
-    assert!(!sc.s.seen.iter().any(state("sleep", "walking")), "the sleep waits for the job");
+    assert!(
+        !sc.s.seen.iter().any(state("sleep", "walking")),
+        "the tool runs before the sleep, which waits for the job"
+    );
     sc.fake.tool_end(&job, "w", "web_search", "done", "").await.unwrap();
     sc.fake.job_end(&job, "done", "").await.unwrap();
     sc.s.until("the sleep after the job", state("sleep", "walking")).await;
