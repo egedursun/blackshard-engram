@@ -4,7 +4,6 @@ import { Clock3, Loader2, Lock, Star } from "lucide-react";
 import { useLang } from "../../i18n";
 import { cn } from "../../utils";
 import { Tip } from "../../tip";
-import { InlineError } from "../../inline-error";
 import { errorOf, useCollectiveApi, type TalkMessage } from "./api";
 import { useWords } from "./shared";
 import { RULES } from "./words";
@@ -92,7 +91,11 @@ function RatingState({ rating }: { rating: ReturnType<typeof useRating> }) {
           <Lock className="size-3.5" aria-label={R.closed} />
         </Tip>
       )}
-      <InlineError message={rating.error} className="text-[11.5px]" />
+      {rating.error && (
+        <span role="alert" className="text-destructive">
+          {rating.error}
+        </span>
+      )}
     </>
   );
 }
@@ -121,7 +124,7 @@ export function RatingStrip({ chat, message, className, onRated }: { chat: strin
       <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-warning/12 ring-1 ring-inset ring-warning/30">
         <Star className="size-4 fill-warning text-warning" />
       </span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-[12rem] flex-1">
         <p className="text-[13px] font-semibold text-foreground">{R.stripTitle}</p>
         <p className="mt-0.5 text-[11.5px] leading-4 text-muted-foreground">
           {sub}

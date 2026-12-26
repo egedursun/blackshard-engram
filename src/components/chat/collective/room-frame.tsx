@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { ChevronRight, UserMinus, UserPlus, Users } from "lucide-react";
 
 import { t } from "@/i18n";
@@ -11,24 +11,17 @@ import { FaceStack, type RoomFace } from "@/pages/chat/room/room-parts";
 import { shortId } from "./shared";
 import { rateable } from "./rating";
 import { TranscriptDialog, type TranscriptEntry } from "./transcript-dialog";
+import { InlineError } from "@/components/ui/inline-error";
+import { useCancel, useCollectiveLive, type Live } from "./live";
 
 type OpenInput = { room_id?: unknown; add?: unknown; remove?: unknown };
 type AskInput = { room_id?: unknown; to?: unknown; message?: unknown; files?: unknown };
 type Result = { room_id?: string; chat_id?: string; to?: string[]; held_credits?: number; messages?: Record<string, string>; people?: { id: string; name: string }[] };
 
-function useRoomViews(sessionId: string): RoomView[] {
-  const [views, setViews] = useState<RoomView[]>([]);
-  useEffect(() => {
-    let live = true;
-    const load = () => api.collectiveRoomsIn(sessionId).then((v) => live && setViews(v), () => undefined);
-    void load();
-    const off = api.onCollectiveThreads(() => void load());
-    return () => {
-      live = false;
-      void off.then((f) => f());
-    };
-  }, [sessionId]);
-  return views;
+const NO_VIEWS: RoomView[] = [];
+
+function useRoomViews(sessionId: string): Live<RoomView[]> {
+  return useCollectiveLive(sessionId, () => api.collectiveRoomsIn(sessionId), NO_VIEWS, t.collective.loadFailed.room);
 }
 
 function facesOf(view: RoomView | undefined): Map<string, RoomFace> {
@@ -42,7 +35,8 @@ function idsOf(value: unknown): string[] {
 
 export function RoomFrame({ block, sessionId }: { block: ChatToolBlock; sessionId: string }) {
   const R = t.chat.talk.room.frame;
-  const views = useRoomViews(sessionId);
+  const { value: views, error, reload: retry } = useRoomViews(sessionId);
+  const cancelling = useCancel();
   const result = useMemo(() => (parseJson(block.result) ?? {}) as Result, [block.result]);
   const input = (block.input ?? {}) as OpenInput & AskInput;
   const roomId = result.room_id ?? (typeof input.room_id === "string" ? input.room_id : "");
@@ -102,32 +96,30 @@ export function RoomFrame({ block, sessionId }: { block: ChatToolBlock; sessionI
               .map((m) => (
                 <li key={m.id} className="flex items-center justify-between gap-2">
                   <span className="truncate text-[11.5px] text-muted-foreground">{name(m.peer)}</span>
-                  <DeliveryNote message={m} onCancel={(id) => void api.collectiveCancel(id)} />
+                  <DeliveryNote message={m} onCancel={cancelling.cancel} />
                 </li>
               ))}
           </ul>
         )}
+        <InlineError message={error ?? cancelling.error} onRetry={error ? retry : undefined} className="border-t border-border/50 px-3 py-1.5" />
       </section>
       {view && <RoomDialog open={open} onClose={() => setOpen(false)} sessionId={sessionId} view={view} spent={spent} />}
     </>
   );
 }
 
-function RoomDialog({ open, onClose, sessionId, view, spent }: { open: boolean; onClose: () => void; sessionId: string; view: RoomView; spent: number }) {
+export function RoomPane({ open, onClose, sessionId, room, focus = null }: { open: boolean; onClose: () => void; sessionId: string; room: string; focus?: string | null }) {
+  const { value: views, error, reload } = useRoomViews(sessionId);
+  const view = views.find((v) => v.room.id === room);
+  if (!view) return error ? <TranscriptDialog open={open} onClose={onClose} avatar={null} title={t.chat.talk.room.frame.title} description="" latest={null} entries={null} error={error} onRetry={reload} /> : null;
+  const spent = view.messages.reduce((sum, m) => sum + (m.chargedMicro ?? 0), 0);
+  return <RoomDialog open={open} onClose={onClose} sessionId={sessionId} view={view} spent={spent} focus={focus} />;
+}
+
+function RoomDialog({ open, onClose, sessionId, view, spent, focus = null }: { open: boolean; onClose: () => void; sessionId: string; view: RoomView; spent: number; focus?: string | null }) {
   const R = t.chat.talk.room.frame;
   const faces = facesOf(view);
-  const [messages, setMessages] = useState<ChatMessage[] | null>(null);
-  useEffect(() => {
-    if (!open) return;
-    let live = true;
-    const load = () => api.chatMessages(sessionId).then((list) => live && setMessages(list), () => live && setMessages([]));
-    void load();
-    const off = api.onCollectiveThreads(() => void load());
-    return () => {
-      live = false;
-      void off.then((f) => f());
-    };
-  }, [open, sessionId]);
+  const { value: messages, error, reload } = useCollectiveLive<ChatMessage[] | null>(open ? sessionId : null, () => api.chatMessages(sessionId), null, t.collective.loadFailed.transcript);
   const name = (id: string) => displayName(faces.get(id)?.name) || shortId(id);
   const conversations = useMemo(() => new Map(view.people.map((p) => [p.conversation, p.peer])), [view.people]);
   const entries = useMemo((): TranscriptEntry[] | null => {
@@ -138,7 +130,7 @@ function RoomDialog({ open, onClose, sessionId, view, spent }: { open: boolean; 
       const origin = m.content.origin;
       if (m.role === "user" && origin?.kind === "collective_reply" && origin.room === view.room.id) {
         const tracked = view.messages.find((x) => x.id === origin.message) ?? null;
-        out.push({ key: m.id, side: "reply", at: m.createdAt, text: typeof m.content.text === "string" ? m.content.text : "", peer: origin.peer, name: name(origin.peer), photo: faces.get(origin.peer)?.photo ?? null, files: m.content.attachments ?? [], offer: origin.offer?.offer_id, delivers: Boolean(origin.delivers), rate: rateable(tracked) ? tracked : null });
+        out.push({ key: m.id, side: "reply", at: m.createdAt, text: typeof m.content.text === "string" ? m.content.text : "", peer: origin.peer, name: name(origin.peer), photo: faces.get(origin.peer)?.photo ?? null, files: m.content.attachments ?? [], offer: origin.offer?.offer_id, delivers: origin.delivers ?? null, rate: rateable(tracked) ? tracked : null });
         if (tracked) lastOf.set(tracked.id, m.id);
       } else if (m.role === "user" && origin?.kind === "collective_offer" && conversations.has(origin.conversation)) {
         out.push({ key: m.id, side: "offer", name: name(conversations.get(origin.conversation) as string), state: origin.state, cause: origin.cause ?? null });
@@ -169,6 +161,9 @@ function RoomDialog({ open, onClose, sessionId, view, spent }: { open: boolean; 
       description={[present.map((p) => `${p.name} (${p.names.join(", ")})`).join(" · "), spent > 0 ? R.spent(t.collective.credits(formatCredits(spent))) : null].filter(Boolean).join(" · ")}
       latest={latest}
       entries={entries}
+      error={error}
+      onRetry={reload}
+      focus={focus}
     />
   );
 }

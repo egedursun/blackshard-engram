@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 import { useLang } from "../../i18n";
-import { localeOf, specterTitle } from "../engram/shared";
+import { specterTitle } from "../engram/shared";
 import { errorOf, useCollectiveApi, type CollectiveState } from "./api";
 import { COLLECTIVE_WORDS, RULES, type CollectiveWords } from "./words";
 
@@ -19,13 +19,15 @@ export function specterNameOf(w: CollectiveWords, id: string, known?: Record<str
 }
 
 export function formatCredits(micro: number, lang: "tr" | "en"): string {
-  return (micro / RULES.microPerCredit).toLocaleString(localeOf(lang), { maximumFractionDigits: 2 });
+  return new Intl.NumberFormat(RULES.locales[lang], { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(micro / RULES.microPerCredit);
 }
 
 export function formatDateTime(ms: number, lang: "tr" | "en"): string {
+  if (!Number.isFinite(ms)) return "—";
   const date = new Date(ms);
   const sameYear = date.getFullYear() === new Date().getFullYear();
-  return date.toLocaleString(localeOf(lang), sameYear ? { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const hour = lang === "tr" ? "2-digit" : "numeric";
+  return new Intl.DateTimeFormat(RULES.locales[lang], sameYear ? { day: "numeric", month: "short", hour, minute: "2-digit" } : { day: "numeric", month: "short", year: "numeric", hour, minute: "2-digit" }).format(date);
 }
 
 const cache = new WeakMap<object, Map<string, Promise<CollectiveState>>>();

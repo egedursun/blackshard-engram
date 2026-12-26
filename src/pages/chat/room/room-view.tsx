@@ -10,6 +10,9 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { InlineError } from "@/components/ui/inline-error";
 import { LoadNotice } from "@/components/ui/load-error";
+import { reasonOf } from "@/lib/load-reason";
+import { errorText } from "@/lib/use-action";
+import { useCollectiveLive, type Live } from "@/components/chat/collective/live";
 import { Tip } from "@/components/ui/tip";
 import { Avatar, photoSrc } from "@/components/ui/avatar";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -32,6 +35,9 @@ export type RoomState = {
   total: number;
   error: string | null;
   setError: (e: string | null) => void;
+  specterError: string | null;
+  specterDetail: string | null;
+  retrySpecters: () => void;
   busy: boolean;
   change: (add: RoomPersonInput[], remove: string[]) => Promise<RoomRefusal[]>;
   reload: () => void;
@@ -51,6 +57,9 @@ export function useRoom(session: ChatSession | null, people: Map<string, TalkPer
   const sessionId = isRoomOut(session) ? (session?.id ?? null) : null;
   const [view, setView] = useState<RoomView | null>(null);
   const [specters, setSpecters] = useState<Map<string, InspectedSpecter[]>>(new Map());
+  const [specterFailure, setSpecterFailure] = useState<unknown>(null);
+  const [specterTick, setSpecterTick] = useState(0);
+  const retrySpecters = useCallback(() => setSpecterTick((n) => n + 1), []);
   const [to, setTo] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -83,14 +92,15 @@ export function useRoom(session: ChatSession | null, people: Map<string, TalkPer
   useEffect(() => {
     if (!ids) return;
     let live = true;
+    setSpecterFailure(null);
     api.collectiveInspect(ids.split(",")).then(
       (r) => live && setSpecters(new Map(r.people.map((p) => [p.id, p.found ? p.specters : []]))),
-      () => undefined,
+      (err) => live && setSpecterFailure(err ?? new Error("inspect")),
     );
     return () => {
       live = false;
     };
-  }, [ids]);
+  }, [ids, specterTick]);
 
   useEffect(() => {
     setTo((current) => {
@@ -131,7 +141,9 @@ export function useRoom(session: ChatSession | null, people: Map<string, TalkPer
   );
 
   if (!sessionId) return null;
-  return { view, specters, present, faces, to, setTo, total, error, setError, busy, change, reload, byChat, people };
+  const specterError = specterFailure ? reasonOf(specterFailure, t.collective.loadFailed.specterList) : null;
+  const specterDetail = specterFailure ? errorText(specterFailure) : null;
+  return { view, specters, present, faces, to, setTo, total, error, setError, specterError, specterDetail, retrySpecters, busy, change, reload, byChat, people };
 }
 
 function priceOf(list: InspectedSpecter[] | undefined, chosen: string[]): number {
@@ -237,7 +249,7 @@ export function RoomPeople({ room, offers, me }: { room: RoomState; offers: Offe
                 </button>
               )}
               <div className="-ml-1 flex items-center gap-0.5">
-                <SpecterPicker compact specters={list ?? null} chosen={p.specters} onChoose={(ids) => ids.length > 0 && void run([{ ...inputOf(p.peer, list, ids), person: p.name }], [])} />
+                {(list || !room.specterError) && <SpecterPicker compact specters={list ?? null} chosen={p.specters} onChoose={(ids) => ids.length > 0 && void run([{ ...inputOf(p.peer, list, ids), person: p.name }], [])} />}
                 <ReportButton name={displayName(face?.name, p.name)} peer={p.peer} className="w-8 px-0 max-md:size-11 [&>span]:sr-only" />
                 <BlockButton
                   name={displayName(face?.name, p.name)}
@@ -261,6 +273,7 @@ export function RoomPeople({ room, offers, me }: { room: RoomState; offers: Offe
       </ul>
       </div>
       {room.error && <LoadNotice title={R.loadFailed} detail={room.error} onRetry={room.reload} onDismiss={() => room.setError(null)} className="mt-1.5" />}
+      {room.specterError && <LoadNotice title={room.specterError} detail={room.specterDetail} onRetry={room.retrySpecters} className="mt-1.5" />}
       {refused.length > 0 && (
         <div className="mt-1 flex justify-end">
           <RoomRefused refused={refused} onDismiss={() => setRefused([])} />
@@ -305,6 +318,8 @@ export function AddPerson({ exclude, onAdd, onClose, action }: { exclude: Set<st
   const R = t.chat.talk.room;
   const [peer, setPeer] = useState<string | null>(null);
   const [list, setList] = useState<InspectedSpecter[] | undefined>(undefined);
+  const [listFailure, setListFailure] = useState<unknown>(null);
+  const [listTick, setListTick] = useState(0);
   const [chosen, setChosen] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState("");
@@ -312,6 +327,7 @@ export function AddPerson({ exclude, onAdd, onClose, action }: { exclude: Set<st
     if (!peer) return;
     let live = true;
     setList(undefined);
+    setListFailure(null);
     setChosen([]);
     api.collectiveInspect([peer]).then(
       (r) => {
@@ -319,12 +335,12 @@ export function AddPerson({ exclude, onAdd, onClose, action }: { exclude: Set<st
         setList(r.people[0]?.found ? r.people[0].specters : []);
         setName(r.people[0]?.name ?? "");
       },
-      () => live && setList([]),
+      (err) => live && setListFailure(err ?? new Error("inspect")),
     );
     return () => {
       live = false;
     };
-  }, [peer]);
+  }, [peer, listTick]);
   return (
     <div className="relative mt-2 space-y-2 rounded-xl bg-background/40 p-2.5 ring-1 ring-inset ring-border/60">
       {onClose && <CloseButton onClose={onClose} />}
@@ -333,7 +349,7 @@ export function AddPerson({ exclude, onAdd, onClose, action }: { exclude: Set<st
       ) : (
         <div className="space-y-2">
           <p className="text-[12.5px] font-medium text-foreground">{R.chooseSpecters(displayName(name) || shortId(peer))}</p>
-          <SpecterPicker specters={list ?? null} chosen={chosen} onChoose={setChosen} />
+          {listFailure ? <LoadNotice title={reasonOf(listFailure, t.collective.loadFailed.personSpecters)} detail={errorText(listFailure)} onRetry={() => setListTick((n) => n + 1)} /> : <SpecterPicker specters={list ?? null} chosen={chosen} onChoose={setChosen} />}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" size="sm" onClick={() => setPeer(null)}>
               {t.common.back}
@@ -541,20 +557,8 @@ export function RoomTitleIn({ inRoom, caller, faces }: { inRoom: InRoom | null; 
   );
 }
 
-export function useInRoom(session: ChatSession | null): InRoom | null {
+export function useInRoom(session: ChatSession | null): Live<InRoom | null> {
   const sessionId = isRoomIn(session) ? (session?.id ?? null) : null;
-  const [room, setRoom] = useState<InRoom | null>(null);
-  useEffect(() => {
-    setRoom(null);
-    if (!sessionId) return;
-    let live = true;
-    const load = () => api.collectiveGelenRoom(sessionId).then((r) => live && setRoom(r), () => undefined);
-    void load();
-    const off = api.onCollectiveThreads(() => void load());
-    return () => {
-      live = false;
-      void off.then((f) => f());
-    };
-  }, [sessionId]);
-  return room;
+  const live = useCollectiveLive<InRoom | null>(sessionId, () => api.collectiveGelenRoom(sessionId as string), null, t.collective.loadFailed.roomPeople);
+  return sessionId ? live : { value: null, error: null, detail: null, reload: live.reload };
 }
