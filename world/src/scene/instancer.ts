@@ -226,7 +226,9 @@ function ghostMaterial(m: THREE.Material, cache: Map<string, THREE.Material>): T
   return g;
 }
 
-export function buildBatches(pieces: Piece[]): Batches {
+export type Static = { material: THREE.Material; geometry: THREE.BufferGeometry; shadow: boolean };
+
+export function buildBatches(pieces: Piece[], statics: Static[] = []): Batches {
   const group = new THREE.Group();
   group.name = "items";
   const byKey = new Map<string, Piece[]>();
@@ -267,6 +269,21 @@ export function buildBatches(pieces: Piece[]): Batches {
     stats.geometries += merged.length;
   }
 
+  const fixed = statics.map((st) => {
+    let b = batchIndex.get(st.material.uuid);
+    if (b === undefined) {
+      b = pending.length;
+      batchIndex.set(st.material.uuid, b);
+      pending.push({ material: st.material, geometries: [], instances: 0, vertices: 0, shadow: false });
+    }
+    const pb = pending[b];
+    pb.geometries.push(st.geometry);
+    pb.vertices += st.geometry.attributes.position.count;
+    pb.instances += 1;
+    pb.shadow ||= st.shadow;
+    return { batch: b, geometry: pb.geometries.length - 1 };
+  });
+
   const tinted = new Set([...variantSlots.values()].flat().filter((s) => s.clock && !pending[s.batch].material.name.startsWith("class:")).map((s) => s.batch));
   const batches = pending.map((p, i) => {
     const b = new THREE.BatchedMesh(p.instances, p.vertices, 0, tinted.has(i) ? tintedGlow(p.material) : p.material);
@@ -279,6 +296,10 @@ export function buildBatches(pieces: Piece[]): Batches {
     return { mesh: b, ids };
   });
   stats.batches = batches.length;
+  for (const f of fixed) {
+    const b = batches[f.batch];
+    b.mesh.setMatrixAt(b.mesh.addInstance(b.ids[f.geometry]), new THREE.Matrix4());
+  }
 
   const owned = new Map<string, { batch: number; instance: number; detail: boolean }[]>();
   const spinning: { batch: number; instance: number; base: THREE.Matrix4; pivot: THREE.Matrix4; speed: number }[] = [];

@@ -8,6 +8,7 @@ import { STRUCTURE } from "../scene/theme";
 import { station, type StationWall, type Venue } from "./layout";
 import { buildService } from "./service";
 import { buildWorks } from "./works";
+import type { Static } from "../scene/instancer";
 import { KAFE, STATION } from "./rules";
 import { STATION_TONES as T } from "./theme";
 
@@ -27,6 +28,7 @@ export type StationScene = {
   setDetail(on: boolean): void;
   focus(venue: string | null): void;
   showWorks(urls: string[]): void;
+  statics: Static[];
 };
 
 function hashed(i: number, j: number): number {
@@ -202,7 +204,7 @@ function pavilion(kit: Kit, v: Venue, mats: { rib: THREE.Material; ribDeep: THRE
 }
 
 const PATTERNS: Record<string, string> = { ...T.kafe.details, ...T.park.details, ...T.plaj.details, ...T.kamp.details, ...T.galeri.details };
-const FRAMES: Record<string, { cell: number; tones: string[]; solid: boolean }> = { ...T.kafe.frames, ...T.park.frames };
+const FRAMES: Record<string, { cell: number; tones: string[]; solid: boolean }> = { ...T.kafe.frames, ...T.park.frames, ...T.galeri.frames };
 
 function frameTiles(b: Box, spec: { cell: number; tones: string[]; solid: boolean } | undefined, out: { box: Box; color: THREE.Color; lift: number }[], lift: number): void {
   if (!spec) return;
@@ -408,7 +410,12 @@ export function buildStation(options: { reducedMotion?: boolean } = {}): Station
   const paved = paving([...station.plazas], [...station.paving].sort((p, q) => Math.max(q[2] - q[0], q[3] - q[1]) - Math.max(p[2] - p[0], p[3] - p[1])));
   const jointMat = matte(T.joint);
   for (const p of [...station.paving, ...station.plazas]) kit.box(jointMat, p, S.deck.top, P.top * 0.4);
-  for (const m of kit.meshes("station")) group.add(m);
+  const statics: Static[] = [];
+  for (const m of kit.meshes("station")) {
+    const material = m.material as THREE.Material;
+    if (material.name.startsWith("class:") && !material.transparent && m.geometry.attributes.color?.itemSize === 3) statics.push({ material, geometry: m.geometry, shadow: m.castShadow });
+    else group.add(m);
+  }
   const roofs = kit.fader();
   const pavilions = station.venues.filter((v) => v.kind === "pavilion");
   const roofAlpha = new Map(pavilions.map((v) => [v.id, 1]));
@@ -590,7 +597,6 @@ export function buildStation(options: { reducedMotion?: boolean } = {}): Station
     doorOpen: () => [...open],
     setDetail: (on) => {
       service.group.visible = on;
-      works.setDetail(on);
     },
     showWorks: (urls) => works.show(urls),
     focus: (id) => {
@@ -598,5 +604,6 @@ export function buildStation(options: { reducedMotion?: boolean } = {}): Station
     },
     moving: (seen) => fading || roofing || hanging || works.pending() || service.busy() || doors.some((d, k) => moving[k] && seen(new THREE.Sphere(new THREE.Vector3(d.center.x, 1.2, d.center.y), 1.6))),
     service: () => service.probe(),
+    statics,
   };
 }

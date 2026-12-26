@@ -5,7 +5,7 @@ import { canvasFace } from "./galeri";
 import { GALERI } from "./rules";
 import { STATION_TONES as T } from "./theme";
 
-export type Works = { group: THREE.Group; show(urls: string[]): void; update(time: number): boolean; setDetail(on: boolean): void; pending(): boolean };
+export type Works = { group: THREE.Group; show(urls: string[]): void; update(time: number): boolean; pending(): boolean };
 
 export async function drawingUrls(): Promise<string[]> {
   const page = await listMade("drawings", 0, GALERI.works.limit);
@@ -56,7 +56,6 @@ export function buildWorks(): Works {
   group.visible = false;
   let images: HTMLImageElement[] = [];
   let shown = -1;
-  let detail = false;
   let dirty = false;
 
   const surface = () => {
@@ -77,13 +76,15 @@ export function buildWorks(): Works {
     ctx.fillStyle = T.galeri.canvas;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     panels.forEach((p, k) => {
+      const x0 = (k % cols) * W.cell;
+      const y0 = Math.floor(k / cols) * W.cell;
+      ctx.fillStyle = GALERI.primed[p.index % GALERI.primed.length];
+      ctx.fillRect(x0, y0, W.cell, W.cell);
       const img = images.length ? images[(offset + k) % images.length] : null;
       if (!img || !img.naturalWidth || (images.length < panels.length && k >= images.length)) return;
       const c = canvasFace({ w: p.w, d: p.d, glass: false, variant: p.variant });
       const cw = W.cell;
       const ch = W.cell;
-      const x0 = (k % cols) * W.cell;
-      const y0 = Math.floor(k / cols) * W.cell;
       const frameAspect = c.w / c.h;
       const imgAspect = img.naturalWidth / img.naturalHeight;
       const fw = imgAspect > frameAspect ? cw : (ch * imgAspect) / frameAspect;
@@ -110,7 +111,7 @@ export function buildWorks(): Works {
       shown = -1;
     },
     update(time) {
-      group.visible = detail && images.some((i) => i.naturalWidth > 0);
+      group.visible = images.some((i) => i.naturalWidth > 0);
       if (!images.length) return false;
       const step = images.length > panels.length ? Math.floor(time / W.rotate) % images.length : 0;
       if (step !== shown) {
@@ -120,9 +121,6 @@ export function buildWorks(): Works {
       const was = dirty;
       dirty = false;
       return was;
-    },
-    setDetail(on) {
-      detail = on;
     },
     pending: () => shown === -1 && images.some((i) => i.naturalWidth > 0),
   };

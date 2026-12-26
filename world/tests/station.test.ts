@@ -312,7 +312,7 @@ describe("the station water", () => {
         expect(clockOf(m), `${p.kind}/${m.name}`).toEqual(STATION_TONES.tide);
       });
     }
-    expect([...kinds].sort()).toEqual(["kamp golu", "kare havuz", "kulvar havuzu", "kumdan kale", "lagun", "park goleti", "yansima havuzu"]);
+    expect([...kinds].sort()).toEqual(["anit heykel", "kamp golu", "kare havuz", "kulvar havuzu", "kumdan kale", "lagun", "park goleti", "yansima havuzu"]);
     const lagoon = placements().find((p) => p.kind === "lagun")!;
     const batches = buildBatches(pieces([lagoon]));
     const water = batches.group.children.find((c) => ((c as THREE.Mesh).material as THREE.MeshStandardMaterial).color?.getHex() === waterColor) as THREE.BatchedMesh;
@@ -321,5 +321,36 @@ describe("the station water", () => {
     const c = new THREE.Color();
     for (let i = 0; i < water.instanceCount; i++) expect(water.getColorAt(i, c).getHexString()).toBe(new THREE.Color(STATION_TONES.tide.night).getHexString());
     expect(new THREE.Color(STATION_TONES.tide.night).getHSL({ h: 0, s: 0, l: 0 }).l).toBeLessThan(STATION_LIMITS.nightSky);
+  });
+});
+
+describe("the galeri sculpture garden", () => {
+  it("shows every sculpture in a design of its own", () => {
+    const sculptures = STATION_VIEWS.spots["sergi noktasi"].filter((k) => k !== "anit heykel");
+    const placed = stationPlacements().filter((p) => sculptures.includes(p.kind));
+    const designs = new Set(placed.map((p) => `${p.kind}|${p.variant}`));
+    expect(placed.length).toBeGreaterThanOrEqual(8);
+    expect(designs.size).toBe(placed.length);
+  });
+});
+
+describe("the station structure", () => {
+  it("draws its opaque, unfaded structure inside the item batches of the same material, not as meshes of its own", () => {
+    const scene = buildStationScene({ reducedMotion: true });
+    expect(scene.statics.length).toBeGreaterThan(0);
+    for (const s of scene.statics) expect(s.material.name.startsWith("class:"), s.material.name).toBe(true);
+    scene.group.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || o.parent !== scene.group) return;
+      const solid = (m.material as THREE.Material).name.startsWith("class:") && !(m.material as THREE.Material).transparent && m.geometry.attributes.color?.itemSize === 3;
+      expect(solid, `${m.name} ${(m.material as THREE.Material).name}`).toBe(false);
+    });
+    const lagoon = placements().find((p) => p.kind === "lagun")!;
+    const alone = buildBatches(pieces([lagoon])).group.children.length;
+    const merged = buildBatches(pieces([lagoon]), scene.statics);
+    const fresh = new Set(scene.statics.map((s) => s.material.uuid)).size;
+    const shared = merged.group.children.filter((c) => scene.statics.some((s) => s.material === (c as THREE.Mesh).material)).length;
+    expect(shared).toBe(fresh);
+    expect(merged.group.children.length).toBeLessThanOrEqual(alone + fresh);
   });
 });

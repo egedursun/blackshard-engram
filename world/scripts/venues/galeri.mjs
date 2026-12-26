@@ -19,6 +19,16 @@ const R = {
   sRows: [22.4, 27.6],
   lane: 1.2,
   cell: 0.9,
+  monument: 3.0,
+  seat: [1.2, 0.5],
+  sculptures: ["heykel", "kule heykel", "kafes heykel", "figur heykel"],
+  strip: [10.9, 12.3],
+  trees: [
+    [0.7, 2.2],
+    [4.2, 6.3],
+  ],
+  island: [2.2, 1.55],
+  band: 4.0,
 };
 
 const r3 = (x) => Math.round(x * 1000) / 1000;
@@ -34,6 +44,7 @@ export function galeri(v, at, gates) {
     out.obstacles.push({ name, box: at(b.map(r3)), face });
     solid.push(b);
   };
+  const frame = (name, b) => out.features.push({ kind: "frame", name, box: at(b.map(r3)) });
   const detail = (name, b) => {
     out.details.push({ name, box: at(b.map(r3)) });
     flat.push(b);
@@ -64,7 +75,22 @@ export function galeri(v, at, gates) {
   detail("galeri yolu", [plaza[2], gy - T, W, gy + T]);
   detail("galeri meydani", [E, E, gx - T - 0.4, R.court]);
   detail("galeri meydani", [gx + T + 0.4, E, W - E, R.court]);
-  deco("anit heykel", [gx - 1.0, gy - 1.0, gx + 1.0, gy + 1.0]);
+  const M = R.monument / 2;
+  deco("anit heykel", [gx - M, gy - M, gx + M, gy + M]);
+  frame("anit meydani", plaza);
+  frame("galeri kakmasi", [gx - T, 0, gx + T, plaza[1]]);
+  frame("galeri kakmasi", [gx - T, plaza[3], gx + T, H - E]);
+  frame("galeri kakmasi", [E, gy - T, plaza[0], gy + T]);
+  frame("galeri kakmasi", [plaza[2], gy - T, W, gy + T]);
+  const [sw, sd] = R.seat;
+  for (const [north, face] of [
+    [true, "south"],
+    [false, "north"],
+  ])
+    for (const x of [gx - T - 0.02 - sw, gx + T + 0.02]) {
+      const y = north ? plaza[1] + 0.1 : plaza[3] - 0.1 - sd;
+      item("galeri banki", "galeri bankı", [x, y, x + sw, y + sd], face);
+    }
   for (const [x, y] of [
     [plaza[0] + 0.1, plaza[1] + 0.1],
     [plaza[2] - 0.8, plaza[1] + 0.1],
@@ -87,6 +113,7 @@ export function galeri(v, at, gates) {
     for (const x0 of R.panelsX)
       for (const x of [x0, mirror(x0)]) {
         deco("galeri panosu", [x, y, x + pw, y + pd]);
+        frame("sergi halisi", [x, y + pd + 0.1, x + pw, y + pd + R.benchGap + bd + 0.2]);
         const bx = x + (pw - bw) / 2;
         item("galeri banki", "galeri bankı", [bx, y + pd + R.benchGap, bx + bw, y + pd + R.benchGap + bd], "north");
       }
@@ -95,6 +122,10 @@ export function galeri(v, at, gates) {
       const tx = x0 + pw + (R.panelsX[1] - R.panelsX[0] - pw - R.topiary) / 2;
       for (const t of [tx, W - tx - R.topiary]) deco("topiari", [t, y - 0.15, t + R.topiary, y - 0.15 + R.topiary]);
     }
+  const [iw, id] = R.island;
+  for (const [y0, y1] of R.trees)
+    for (const x of [R.strip[0], W - R.strip[1]]) deco("galeri agac adasi", [x, y0, x + R.strip[1] - R.strip[0], y1]);
+  for (const x0 of R.panelsX) for (const x of [x0 + (pw - iw) / 2, W - x0 - pw + (pw - iw) / 2]) deco("galeri cicek adasi", [x, R.band, x + iw, R.band + id]);
   for (const [a, b] of [
     [E + 0.3, gx - T - 0.8],
     [gx + T + 0.8, W - E - 0.3],
@@ -115,10 +146,11 @@ export function galeri(v, at, gates) {
   const laneY = (R.sRows[0] + R.sRows[1] + R.sculpture) / 2;
   detail("galeri yolu", [E, laneY - R.lane / 2, gx - T, laneY + R.lane / 2]);
   detail("galeri yolu", [gx + T, laneY - R.lane / 2, W - E, laneY + R.lane / 2]);
+  let k = 0;
   for (const c of R.cols)
     for (const x of [c, W - c - R.sculpture])
       for (const y of R.sRows) {
-        deco("heykel", [x, y, x + R.sculpture, y + R.sculpture]);
+        deco(R.sculptures[k++ % R.sculptures.length], [x, y, x + R.sculpture, y + R.sculpture]);
         const lx = x + (R.sculpture - R.lectern[0]) / 2;
         item("sergi noktasi", "sergi noktası", [lx, y + R.sculpture + 0.25, lx + R.lectern[0], y + R.sculpture + 0.25 + R.lectern[1]], "south");
         for (const t of [x - 1.2, x + R.sculpture + 0.5]) deco("topiari", [t, y + 0.35, t + R.topiary, y + 0.35 + R.topiary]);

@@ -249,6 +249,11 @@ export const STATION_TONES = {
     rim: "#d7d1c6",
     lamp: "#ffe2b0",
     details: { "galeri yolu": "#e6dccb", "galeri meydani": "#d2cabc", "galeri cimi": "#7fb069", "tas plaka": "#bdb6aa" },
+    frames: {
+      "galeri kakmasi": { cell: 0.3, tones: ["#8d8579", "#efe8da", "#c8b48e"], solid: true },
+      "sergi halisi": { cell: 0.3, tones: ["#9b8f7c", "#e9e0cf", "#b9a98b", "#e9e0cf"], solid: true },
+      "anit meydani": { cell: 0.4, tones: ["#8d8579", "#ece4d4", "#c8b48e", "#ece4d4", "#a99e8d", "#ece4d4"], solid: true },
+    },
   },
   service: { body: "#1f2d4a", deep: "#141d31", trim: "#c9a15a", apron: "#f3ede4", visor: "#121822", eye: "#ffcf8a", glow: "#ffcf8a", cloche: "#c4cbd3", plate: "#f7f8fa" },
   tide: { day: "#ffffff", dusk: "#ffd9c4", night: "#3a4670" },

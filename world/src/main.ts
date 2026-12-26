@@ -113,7 +113,7 @@ if (live) {
 const probe = probing(window.location.search);
 const scripted = !opts.demo && !live;
 const itemPieces = pieces(placed, scripted ? new Set([typewriter.id]) : new Set());
-const items = buildBatches(itemPieces);
+const items = buildBatches(itemPieces, stationScene.statics);
 stage.scene.add(items.group);
 const pools = buildPools([...lampSpots(itemPieces, items.prototype), ...building.lamps.map((l) => ({ ...l, r: POOLS.sconce }))]);
 stage.scene.add(pools.mesh);

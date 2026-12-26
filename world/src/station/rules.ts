@@ -203,9 +203,20 @@ export const GALERI = {
   hedge: { h: 0.9, base: 0.12 },
   bollard: { h: 0.75, w: 0.18, slot: 0.12 },
   works: { cell: 256, rotate: 75, refresh: 600, limit: 48 },
+  primed: ["#f4ecd8", "#efe6d6", "#f1ead9", "#ece4d2"],
+  basin: { outer: 0.3, low: 0.14, rim: 0.22, wall: 0.38, level: 0.28, floor: 0.04, island: 1.3, spout: 0.16 },
+  island: { curb: 0.32, lip: 0.06, inset: 0.08 },
+  totem: [0.62, 0.52, 0.42, 0.32, 0.22],
+  beams: [
+    [0.62, 0.42, 0],
+    [0.66, 0.9, 1],
+    [0.5, 1.36, 2],
+  ],
+  lattice: { cells: 2, bar: 0.05, size: 0.8 },
+  figure: { leg: 0.62, torso: 0.5, lean: 0.16 },
 };
 
 export const STATION_VIEWS: { seats: Record<string, string[]>; spots: Record<string, string[]> } = {
   seats: { "gun batimi banki": ["yapay ufuk"], "park banki": ["park goleti"], "plaj sezlongu": ["yapay ufuk"], "kamp sandalyesi": ["kamp atesi"], "yildiz sezlongu": ["kamp golu"], "galeri banki": ["galeri panosu", "anit heykel"] },
-  spots: { "tas sektirme": ["lagun"], "gol kenari": ["park goleti"], "balik tutma yeri": ["kamp golu"], "marshmallow yeri": ["kamp atesi"], "sergi noktasi": ["heykel", "anit heykel"] },
+  spots: { "tas sektirme": ["lagun"], "gol kenari": ["park goleti"], "balik tutma yeri": ["kamp golu"], "marshmallow yeri": ["kamp atesi"], "sergi noktasi": ["heykel", "kule heykel", "kafes heykel", "figur heykel", "anit heykel"] },
 };

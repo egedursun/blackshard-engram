@@ -8044,6 +8044,176 @@
     43.714,
     -18.898
    ]
+  },
+  {
+   "kind": "frame",
+   "name": "anit meydani",
+   "box": [
+    -25.278,
+    45.135,
+    -19.278,
+    51.135
+   ]
+  },
+  {
+   "kind": "frame",
+   "name": "galeri kakmasi",
+   "box": [
+    -23.178,
+    32.594,
+    -21.378,
+    45.135
+   ]
+  },
+  {
+   "kind": "frame",
+   "name": "galeri kakmasi",
+   "box": [
+    -23.178,
+    51.135,
+    -21.378,
+    63.275
+   ]
+  },
+  {
+   "kind": "frame",
+   "name": "galeri kakmasi",
+   "box": [
+    -35.678,
+    47.235,
+    -25.278,
+    49.035
+   ]
+  },
+  {
+   "kind": "frame",
+   "name": "galeri kakmasi",
+   "box": [
+    -19.278,
+    47.235,
+    -8.478,
+    49.035
+   ]
+  },
+  {
+   "kind": "frame",
+   "name": "sergi halisi",
+   "box": [
+    -35.178,
+    34.094,
+    -32.778,
+    36.294
+   ]
+  },
+  {
+   "kind": "frame",
+   "name": "sergi halisi",
+   "box": [
+    -11.778,
+    34.094,
+    -9.378,
+    36.294
+   ]
+  },
+  {
+   "kind": "frame",
+   "name": "sergi halisi",
+   "box": [
+    -31.578,
+    34.094,
+    -29.178,
+    36.294
+   ]
+  },
+  {
+   "kind": "frame",
+   "name": "sergi halisi",
+   "box": [
+    -15.378,
+    34.094,
+    -12.978,
+    36.294
+   ]
+  },
+  {
+   "kind": "frame",
+   "name": "sergi halisi",
+   "box": [
+    -27.978,
+    34.094,
+    -25.578,
+    36.294
+   ]
+  },
+  {
+   "kind": "frame",
+   "name": "sergi halisi",
+   "box": [
+    -18.978,
+    34.094,
+    -16.578,
+    36.294
+   ]
+  },
+  {
+   "kind": "frame",
+   "name": "sergi halisi",
+   "box": [
+    -35.178,
+    39.094,
+    -32.778,
+    41.294
+   ]
+  },
+  {
+   "kind": "frame",
+   "name": "sergi halisi",
+   "box": [
+    -11.778,
+    39.094,
+    -9.378,
+    41.294
+   ]
+  },
+  {
+   "kind": "frame",
+   "name": "sergi halisi",
+   "box": [
+    -31.578,
+    39.094,
+    -29.178,
+    41.294
+   ]
+  },
+  {
+   "kind": "frame",
+   "name": "sergi halisi",
+   "box": [
+    -15.378,
+    39.094,
+    -12.978,
+    41.294
+   ]
+  },
+  {
+   "kind": "frame",
+   "name": "sergi halisi",
+   "box": [
+    -27.978,
+    39.094,
+    -25.578,
+    41.294
+   ]
+  },
+  {
+   "kind": "frame",
+   "name": "sergi halisi",
+   "box": [
+    -18.978,
+    39.094,
+    -16.578,
+    41.294
+   ]
   }
  ],
  "service": [
@@ -18351,10 +18521,10 @@
   {
    "name": "anit heykel",
    "box": [
-    -23.278,
-    47.135,
-    -21.278,
-    49.135
+    -23.778,
+    46.635,
+    -20.778,
+    49.635
    ],
    "face": "south"
   },
@@ -18635,6 +18805,106 @@
     38.444,
     -15.628,
     39.144
+   ],
+   "face": "south"
+  },
+  {
+   "name": "galeri agac adasi",
+   "box": [
+    -25.178,
+    33.294,
+    -23.778,
+    34.794
+   ],
+   "face": "south"
+  },
+  {
+   "name": "galeri agac adasi",
+   "box": [
+    -20.778,
+    33.294,
+    -19.378,
+    34.794
+   ],
+   "face": "south"
+  },
+  {
+   "name": "galeri agac adasi",
+   "box": [
+    -25.178,
+    36.794,
+    -23.778,
+    38.894
+   ],
+   "face": "south"
+  },
+  {
+   "name": "galeri agac adasi",
+   "box": [
+    -20.778,
+    36.794,
+    -19.378,
+    38.894
+   ],
+   "face": "south"
+  },
+  {
+   "name": "galeri cicek adasi",
+   "box": [
+    -35.078,
+    36.594,
+    -32.878,
+    38.144
+   ],
+   "face": "south"
+  },
+  {
+   "name": "galeri cicek adasi",
+   "box": [
+    -11.678,
+    36.594,
+    -9.478,
+    38.144
+   ],
+   "face": "south"
+  },
+  {
+   "name": "galeri cicek adasi",
+   "box": [
+    -31.478,
+    36.594,
+    -29.278,
+    38.144
+   ],
+   "face": "south"
+  },
+  {
+   "name": "galeri cicek adasi",
+   "box": [
+    -15.278,
+    36.594,
+    -13.078,
+    38.144
+   ],
+   "face": "south"
+  },
+  {
+   "name": "galeri cicek adasi",
+   "box": [
+    -27.878,
+    36.594,
+    -25.678,
+    38.144
+   ],
+   "face": "south"
+  },
+  {
+   "name": "galeri cicek adasi",
+   "box": [
+    -18.878,
+    36.594,
+    -16.678,
+    38.144
    ],
    "face": "south"
   },
@@ -18789,7 +19059,7 @@
    "face": "south"
   },
   {
-   "name": "heykel",
+   "name": "kule heykel",
    "box": [
     -32.578,
     60.194,
@@ -18819,7 +19089,7 @@
    "face": "south"
   },
   {
-   "name": "heykel",
+   "name": "kafes heykel",
    "box": [
     -13.378,
     54.994,
@@ -18849,7 +19119,7 @@
    "face": "south"
   },
   {
-   "name": "heykel",
+   "name": "figur heykel",
    "box": [
     -13.378,
     60.194,
@@ -18909,7 +19179,7 @@
    "face": "south"
   },
   {
-   "name": "heykel",
+   "name": "kule heykel",
    "box": [
     -27.178,
     60.194,
@@ -18939,7 +19209,7 @@
    "face": "south"
   },
   {
-   "name": "heykel",
+   "name": "kafes heykel",
    "box": [
     -18.778,
     54.994,
@@ -18969,7 +19239,7 @@
    "face": "south"
   },
   {
-   "name": "heykel",
+   "name": "figur heykel",
    "box": [
     -18.778,
     60.194,
@@ -21862,6 +22132,118 @@
    "room": "galeri",
    "name": "galeri bankı",
    "box": [
+    -24.398,
+    45.235,
+    -23.198,
+    45.735
+   ],
+   "stand": [
+    -23.798,
+    46.185
+   ],
+   "look": [
+    -23.798,
+    45.485
+   ],
+   "pose": [
+    -23.798,
+    46.185
+   ],
+   "pose_look": [
+    -23.798,
+    45.485
+   ]
+  },
+  {
+   "id": "galeri banki_2",
+   "item": "galeri banki",
+   "room": "galeri",
+   "name": "galeri bankı",
+   "box": [
+    -21.358,
+    45.235,
+    -20.158,
+    45.735
+   ],
+   "stand": [
+    -20.758,
+    46.185
+   ],
+   "look": [
+    -20.758,
+    45.485
+   ],
+   "pose": [
+    -20.758,
+    46.185
+   ],
+   "pose_look": [
+    -20.758,
+    45.485
+   ]
+  },
+  {
+   "id": "galeri banki_3",
+   "item": "galeri banki",
+   "room": "galeri",
+   "name": "galeri bankı",
+   "box": [
+    -24.398,
+    50.535,
+    -23.198,
+    51.035
+   ],
+   "stand": [
+    -23.798,
+    50.085
+   ],
+   "look": [
+    -23.798,
+    50.785
+   ],
+   "pose": [
+    -23.798,
+    50.085
+   ],
+   "pose_look": [
+    -23.798,
+    50.785
+   ]
+  },
+  {
+   "id": "galeri banki_4",
+   "item": "galeri banki",
+   "room": "galeri",
+   "name": "galeri bankı",
+   "box": [
+    -21.358,
+    50.535,
+    -20.158,
+    51.035
+   ],
+   "stand": [
+    -20.758,
+    50.085
+   ],
+   "look": [
+    -20.758,
+    50.785
+   ],
+   "pose": [
+    -20.758,
+    50.085
+   ],
+   "pose_look": [
+    -20.758,
+    50.785
+   ]
+  },
+  {
+   "id": "galeri banki_5",
+   "item": "galeri banki",
+   "room": "galeri",
+   "name": "galeri bankı",
+   "box": [
     -34.778,
     35.594,
     -33.178,
@@ -21885,7 +22267,7 @@
    ]
   },
   {
-   "id": "galeri banki_2",
+   "id": "galeri banki_6",
    "item": "galeri banki",
    "room": "galeri",
    "name": "galeri bankı",
@@ -21913,7 +22295,7 @@
    ]
   },
   {
-   "id": "galeri banki_3",
+   "id": "galeri banki_7",
    "item": "galeri banki",
    "room": "galeri",
    "name": "galeri bankı",
@@ -21941,7 +22323,7 @@
    ]
   },
   {
-   "id": "galeri banki_4",
+   "id": "galeri banki_8",
    "item": "galeri banki",
    "room": "galeri",
    "name": "galeri bankı",
@@ -21969,7 +22351,7 @@
    ]
   },
   {
-   "id": "galeri banki_5",
+   "id": "galeri banki_9",
    "item": "galeri banki",
    "room": "galeri",
    "name": "galeri bankı",
@@ -21997,7 +22379,7 @@
    ]
   },
   {
-   "id": "galeri banki_6",
+   "id": "galeri banki_10",
    "item": "galeri banki",
    "room": "galeri",
    "name": "galeri bankı",
@@ -22025,7 +22407,7 @@
    ]
   },
   {
-   "id": "galeri banki_7",
+   "id": "galeri banki_11",
    "item": "galeri banki",
    "room": "galeri",
    "name": "galeri bankı",
@@ -22053,7 +22435,7 @@
    ]
   },
   {
-   "id": "galeri banki_8",
+   "id": "galeri banki_12",
    "item": "galeri banki",
    "room": "galeri",
    "name": "galeri bankı",
@@ -22081,7 +22463,7 @@
    ]
   },
   {
-   "id": "galeri banki_9",
+   "id": "galeri banki_13",
    "item": "galeri banki",
    "room": "galeri",
    "name": "galeri bankı",
@@ -22109,7 +22491,7 @@
    ]
   },
   {
-   "id": "galeri banki_10",
+   "id": "galeri banki_14",
    "item": "galeri banki",
    "room": "galeri",
    "name": "galeri bankı",
@@ -22137,7 +22519,7 @@
    ]
   },
   {
-   "id": "galeri banki_11",
+   "id": "galeri banki_15",
    "item": "galeri banki",
    "room": "galeri",
    "name": "galeri bankı",
@@ -22165,7 +22547,7 @@
    ]
   },
   {
-   "id": "galeri banki_12",
+   "id": "galeri banki_16",
    "item": "galeri banki",
    "room": "galeri",
    "name": "galeri bankı",
