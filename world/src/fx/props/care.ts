@@ -56,7 +56,7 @@ export function razor(name = "razor"): THREE.Group {
   const o = g(name);
   const q = CARE_PROPS.razor;
   put(o, G.cyl(q.r, q.r * 0.8, q.len, 14), mat(T.grip, { rough: 0.45, metal: 0.3 }), [0, 0, 0], { rot: along, name: "prop.handle" });
-  put(o, G.cyl(q.r * 1.08, q.r * 1.08, 0.012, 14), brass(), [0, 0, -q.len / 2 + 0.006], { rot: along });
+  put(o, G.cyl(q.r * 1.08, q.r * 1.08, 0.012, 14), brass(), [0, 0, -q.len / 2 + 0.007], { rot: along });
   put(o, G.cyl(q.r * 0.7, q.r * 0.5, q.neck, 10), M.chrome(), [0, q.neck * 0.25, q.len / 2 + q.neck * 0.45], { rot: [Math.PI / 2 - q.tilt, 0, 0] });
   const head = new THREE.Group();
   head.position.set(0, q.neck * 0.55, q.len / 2 + q.neck);
@@ -86,7 +86,7 @@ export function comb(name = "comb"): THREE.Group {
   const teethLen = q.len - q.handle;
   put(o, G.box(q.t, q.h * 0.55, teethLen), tone, [0, q.h * 0.22, -q.len / 2 + q.handle + teethLen / 2]);
   put(o, G.bev(q.t * 0.8, q.teeth, teethLen, 0.001), tone, [0, q.h * 0.22 - q.h * 0.275 - q.teeth / 2, -q.len / 2 + q.handle + teethLen / 2], { name: "prop.tip" });
-  put(o, G.box(q.t + 0.0004, 0.002, 0.012), brass(), [0, 0, -q.len / 2 + q.handle - 0.006]);
+  put(o, G.box(q.t + 0.001, 0.002, 0.012), brass(), [0, 0, -q.len / 2 + q.handle - 0.0065]);
   return finish(o);
 }
 

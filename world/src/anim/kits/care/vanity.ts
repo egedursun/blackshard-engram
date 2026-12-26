@@ -168,8 +168,8 @@ function homes(g: Geo) {
   const [mx, mz] = g.v.spot("compact");
   return {
     brush: home(g, [cx + 0.014, TOP + 0.085, cz], new THREE.Euler(-Math.PI / 2 - 0.1, 0, 0.28), CARE_GRIP.brush),
-    perfume: home(g, [px, TOP + 0.008, pz], new THREE.Euler(0, 0.25, 0), CARE_GRIP.perfume),
-    polish: home(g, [lx, TOP + 0.008, lz], new THREE.Euler(0, -0.2, 0), CARE_GRIP.polish),
+    perfume: home(g, [px, TOP + VANITY.tray.sit, pz], new THREE.Euler(0, 0.25, 0), CARE_GRIP.perfume),
+    polish: home(g, [lx, TOP + VANITY.tray.sit, lz], new THREE.Euler(0, -0.2, 0), CARE_GRIP.polish),
     clipper: home(g, [kx, TOP + Q.clipper.t * 0.6, kz], new THREE.Euler(0, 0.9, 0), CARE_GRIP.clipper),
     compact: home(g, [mx, TOP, mz], new THREE.Euler(0, Math.PI + 0.3, 0), CARE_GRIP.compact),
   };

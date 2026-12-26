@@ -16,6 +16,7 @@ export const VANITY = {
   leg: 0.016,
   inset: 0.065,
   rug: 0.32,
+  tray: { h: 0.008, sit: 0.009 },
   stool: { r: 0.16, h: 0.47, back: 0.175, legs: 0.36 },
   mirror: { w: 0.6, h: 0.66, rise: 0.1, back: 0.06, frame: 0.024, t: 0.022, step: 0.12, stepW: 0.62, bulbs: 4, bulb: 0.018 },
   spots: {
@@ -100,8 +101,8 @@ function mirror(g: THREE.Group, geo: VanityGeo): void {
   put(pivot, G.bev(Mi.w + 2 * f, f, Mi.t, 0.004), brassM, [0, -f / 2, 0], { name: "dresser.mirror.frame" });
   frame(Mi.w, Mi.h, 0);
   frame(tw, Mi.step, Mi.h + f);
-  put(pivot, G.box(Mi.w, Mi.h, 0.004), glass, [0, Mi.h / 2, -Mi.t / 2 + 0.004], { name: "dresser.mirror.glass" });
-  put(pivot, G.box(tw, Mi.step + f, 0.004), glass, [0, Mi.h + (Mi.step + f) / 2, -Mi.t / 2 + 0.004], { name: "dresser.mirror.glass" });
+  put(pivot, G.box(Mi.w - 0.002, Mi.h - 0.002, 0.004), glass, [0, Mi.h / 2, -Mi.t / 2 + 0.004], { name: "dresser.mirror.glass" });
+  put(pivot, G.box(tw - 0.002, Mi.step + f - 0.002, 0.004), glass, [0, Mi.h + (Mi.step + f) / 2, -Mi.t / 2 + 0.004], { name: "dresser.mirror.glass" });
   const glint = mat(T.glint, { rough: 0.1, glow: 0.25, opacity: 0.3 });
   put(pivot, G.plane(0.05, Mi.h * 0.6), glint, [-Mi.w * 0.22, Mi.h * 0.42, -Mi.t / 2 - 0.0005], { rot: [0, Math.PI, 0.45], name: "dresser.mirror.glint", shadow: false });
   put(pivot, G.plane(0.022, Mi.h * 0.45), glint, [-Mi.w * 0.08, Mi.h * 0.4, -Mi.t / 2 - 0.0005], { rot: [0, Math.PI, 0.45], name: "dresser.mirror.glint", shadow: false });
@@ -149,10 +150,10 @@ function props(g: THREE.Group, geo: VanityGeo): void {
   const trayW = Math.abs(ux - tx) + 0.09;
   const trayX = (tx + ux) / 2;
   const trayZ = (tz + uz) / 2;
-  block(g, trayW, 0.008, 0.1, mat(T.mirror, { rough: 0.06, metal: 0.6 }), [trayX, top, trayZ], { name: "dresser.tray" });
+  block(g, trayW, V.tray.h, 0.1, mat(T.mirror, { rough: 0.06, metal: 0.6 }), [trayX, top, trayZ], { name: "dresser.tray" });
   block(g, trayW + 0.004, 0.004, 0.104, brassM, [trayX, top, trayZ], { sharp: true, name: "dresser.tray" });
-  place(perfumeBottle("dresser.perfume"), "perfume", top + 0.008, 0.25);
-  place(polishBottle("dresser.polish"), "polish", top + 0.008, -0.2);
+  place(perfumeBottle("dresser.perfume"), "perfume", top + V.tray.sit, 0.25);
+  place(polishBottle("dresser.polish"), "polish", top + V.tray.sit, -0.2);
   place(clipper("dresser.clipper"), "clipper", top + CARE_PROPS.clipper.t * 0.6, 0.9);
   const [cx, cz] = geo.spot("cup");
   block(g, 0.064, 0.1, 0.064, mat(T.lacquer, { rough: 0.25 }), [cx, top, cz], { name: "dresser.cup" });
