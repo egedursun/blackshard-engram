@@ -18,7 +18,7 @@ export const SEATS = {
   bench: { height: BENCH_SEAT - 0.012 + 0.03, z: 0.06, front: 0.32, feet: 0.44 },
   stool: { height: 0.42, z: 0.06, front: 0.48, feet: 0.5 },
   window: { height: 0.42, z: 0.05, front: 0.5, feet: 0.5 },
-  garden: { height: BENCH_SEAT - 0.04 + 0.035, z: 0.27, front: 0.48, feet: 0.48 },
+  garden: { height: BENCH_SEAT - 0.04 + 0.035, front: 0.48, feet: 0.48 },
   narrow: 1.0,
 };
 
@@ -51,7 +51,9 @@ export const GARDEN_MOVE = { enter: 2.2, loop: 8.0, exit: 2.2, breath: 0.07, tre
 
 const SEAT_ALLOW = [{ body: /^(hips|thigh\.[LR]|spine)$/, part: /^(bench\.(cushion|seat|slat)|seat\.cushion)$/ }];
 
-function seatFor(s: Spot) {
+type SeatKind = { height: number; front: number; feet: number; z?: number };
+
+function seatFor(s: Spot): SeatKind {
   if (s.kind === "garden_bench") return SEATS.garden;
   if (s.kind === "window_seat") return SEATS.window;
   return s.place.w < SEATS.narrow ? SEATS.stool : SEATS.bench;
@@ -99,8 +101,9 @@ export function swivelSeat(s: Spot, phi: number): Seat {
   const k = seatFor(s);
   const a = phi + chairTurn(s);
   const turned = s.kind === "window_seat" ? 0 : Math.abs(camTurn(s)) / TURN.max;
-  const z = k.z + TURN.edge * turned;
   const o = s.model(0, 0, 0);
+  const ez = s.model(0, 0, 1);
+  const z = (k.z ?? (s.pose.x - o[0]) * (ez[0] - o[0]) + (s.pose.y - o[2]) * (ez[2] - o[2])) + TURN.edge * turned;
   const ex = s.model(1, 0, 0);
   const fw = forwardOf(s.poseLook + camTurn(s));
   const side = -Math.sign(fw.x * (ex[0] - o[0]) + fw.y * (ex[2] - o[2])) * TURN.slide * turned;
