@@ -75,8 +75,8 @@ export function ReportButton({ chat, name, peer }: { chat: string; name: string;
   };
   return (
     <>
-      <Button type="button" variant="ghost" size="sm" data-report onClick={() => setOpen(true)} aria-label={R.button} className="h-8 shrink-0 gap-1.5 text-[12px] text-muted-foreground hover:text-foreground">
-        <Flag className="size-3.5" />
+      <Button type="button" variant="ghost" size="sm" data-report onClick={() => setOpen(true)} aria-label={R.button} className="h-8 shrink-0 gap-1.5 text-[12px] text-muted-foreground hover:text-foreground max-md:w-8 max-md:px-0">
+        <Flag className="size-4 md:size-3.5" />
         <span className="max-md:sr-only">{R.button}</span>
       </Button>
       <Dialog open={open} onOpenChange={(next) => !busy && setOpen(next)}>
@@ -114,14 +114,14 @@ export function ReportButton({ chat, name, peer }: { chat: string; name: string;
                   ) : letters.length === 0 ? (
                     <p className="rounded-xl bg-card/40 px-4 py-3 text-[12.5px] text-muted-foreground ring-1 ring-inset ring-border/60">{R.noLetters}</p>
                   ) : (
-                    <ul className="max-h-64 space-y-2 overflow-y-auto pr-1">
+                    <ul className="max-h-64 space-y-2 overflow-y-auto pr-1 scrollbar-thin">
                       {letters.map((letter) => {
                         const on = chosen.has(letter.id);
                         return (
                           <li key={letter.id}>
                             <label className={cn("flex gap-3 rounded-xl px-3.5 py-3 ring-1 ring-inset transition-colors", letter.signed ? "cursor-pointer" : "cursor-not-allowed opacity-60", on ? "bg-brand-violet/[0.08] ring-brand-violet/40" : "bg-card/40 ring-border/60")}>
                               <input type="checkbox" className="peer sr-only" disabled={!letter.signed} checked={on} onChange={() => toggle(letter.id)} />
-                              <span aria-hidden="true" className={cn("mt-0.5 grid size-[18px] shrink-0 place-items-center rounded-[5px] border-2 transition-colors", on ? "border-primary-from bg-gradient-to-br from-primary-from to-primary-to text-primary-foreground" : "border-muted-foreground/60 bg-transparent")}>
+                              <span aria-hidden="true" className={cn("mt-0.5 grid size-[18px] shrink-0 place-items-center rounded-[5px] border-2 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring", on ? "border-primary-from bg-primary-from text-primary-foreground" : "border-muted-foreground/60 bg-transparent")}>
                                 {on && <Check className="size-3.5" strokeWidth={3} />}
                               </span>
                               <span className="min-w-0 flex-1 space-y-1">
@@ -130,7 +130,7 @@ export function ReportButton({ chat, name, peer }: { chat: string; name: string;
                                   <span className={letter.signed ? "text-success" : ""}>{letter.signed ? R.signed : R.unsigned}</span>
                                   <span className="ml-auto tabular-nums">{formatDateTime(letter.receivedAt, lang)}</span>
                                 </span>
-                                <span className="line-clamp-3 text-[13px] leading-5 whitespace-pre-wrap text-foreground/90">{letter.text || R.empty}</span>
+                                <span className="line-clamp-3 block text-[13px] leading-5 whitespace-pre-wrap text-foreground/90">{letter.text || R.empty}</span>
                                 {letter.files.map((f) => (
                                   <span key={f.sha256} className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
                                     <Paperclip className="size-3" />
@@ -160,7 +160,7 @@ export function ReportButton({ chat, name, peer }: { chat: string; name: string;
                   </Labelled>
                 </div>
                 <Labelled id="report-text" label={R.text} hint={text.trim() ? R.textHint : R.textNeeded}>
-                  <textarea id="report-text" rows={4} placeholder={R.textPlaceholder} value={text} onChange={(e) => setText(e.target.value)} className="flex w-full min-w-0 rounded-lg bg-input px-3.5 py-2 text-sm text-foreground ring-1 ring-inset ring-border outline-none placeholder:text-muted-foreground/70 focus-visible:ring-2 focus-visible:ring-ring" />
+                  <textarea id="report-text" rows={4} placeholder={R.textPlaceholder} value={text} onChange={(e) => setText(e.target.value)} className="flex min-h-40 w-full rounded-lg bg-input px-4 py-3 text-[15px] leading-7 text-foreground ring-1 ring-inset ring-border transition-[box-shadow] outline-none placeholder:text-muted-foreground/70 hover:ring-muted-foreground/40 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:ring-destructive/60 aria-invalid:focus-visible:ring-destructive/70" />
                 </Labelled>
                 {failure && <Alert tone="destructive">{failure}</Alert>}
               </DialogBody>
@@ -207,8 +207,8 @@ export function BlockButton({ chat, name, peer, blocked, onDone }: { chat: strin
   };
   return (
     <>
-      <Button type="button" variant="ghost" size="sm" data-block disabled={busy} onClick={() => (blocked ? void unblock() : setAsking(true))} aria-label={blocked ? W.unblock : W.block} className={cn("h-8 shrink-0 gap-1.5 text-[12px]", blocked ? "text-muted-foreground" : "text-destructive/85 hover:text-destructive")}>
-        {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Ban className="size-3.5" />}
+      <Button type="button" variant="ghost" size="sm" data-block disabled={busy} onClick={() => (blocked ? void unblock() : setAsking(true))} aria-label={blocked ? W.unblock : W.block} className={cn("h-8 shrink-0 gap-1.5 text-[12px] max-md:w-8 max-md:px-0", blocked ? "text-muted-foreground" : "text-destructive/85 hover:text-destructive")}>
+        {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Ban className="size-4 md:size-3.5" />}
         <span className="max-md:sr-only">{blocked ? W.unblock : W.block}</span>
       </Button>
       <InlineError data-block-error message={error} onRetry={() => void unblock()} className="order-last basis-full justify-end" />

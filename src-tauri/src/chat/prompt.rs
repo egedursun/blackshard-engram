@@ -217,6 +217,8 @@ fn memory_values(data: &UserData, viewer: Option<&Viewer>, tools_on: bool) -> Ap
                 }
                 (Some(_), None) if memory => crate::t!("ai.agent.prompt.talking_unknown_tool"),
                 (Some(_), None) => crate::t!("ai.agent.prompt.talking_unknown"),
+                (None, None) if viewer.own_conversation && memory => crate::t!("ai.agent.prompt.talking_unknown_tool"),
+                (None, None) if viewer.own_conversation => crate::t!("ai.agent.prompt.talking_unknown"),
                 (None, None) => String::new(),
             };
             let recent = if digest.is_empty() { String::new() } else { crate::t!("ai.agent.prompt.recent", entries = digest) };
