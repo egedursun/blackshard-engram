@@ -209,8 +209,7 @@ fn worker() -> &'static Mutex<mpsc::Sender<Raw>> {
         let (tx, rx) = mpsc::channel::<Raw>();
         let _ = std::thread::Builder::new().name("blackshard-feed".into()).spawn(move || {
             while let Ok(raw) = rx.recv() {
-                let feed = of(&raw.profile);
-                feed.derive(&raw.event, &raw.value, raw.data.as_deref());
+                crate::kept::step_blocking("feed", &raw.profile, || of(&raw.profile).derive(&raw.event, &raw.value, raw.data.as_deref()));
             }
         });
         Mutex::new(tx)

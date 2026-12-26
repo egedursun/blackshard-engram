@@ -23,17 +23,19 @@ pub fn watch(app: AppHandle) {
             let on_screen = state.active_profile_id().ok().flatten();
             for runtime in open {
                 let data = &runtime.data;
-                let Some(now) = version(data) else { continue };
-                let before = seen.insert(data.profile_id.clone(), now);
-                if before.is_none_or(|before| before == now) {
-                    continue;
-                }
-                state.search.poke();
-                if on_screen.as_deref() == Some(data.profile_id.as_str()) {
-                    crate::alerts::emit_for(&app, &data.profile_id, EVENT, ());
-                    crate::alerts::emit_for(&app, &data.profile_id, "brain://changed", ());
-                    crate::alerts::emit_for(&app, &data.profile_id, "experience://changed", String::new());
-                }
+                crate::kept::step_blocking("external_watch", &data.profile_id, || {
+                    let Some(now) = version(data) else { return };
+                    let before = seen.insert(data.profile_id.clone(), now);
+                    if before.is_none_or(|before| before == now) {
+                        return;
+                    }
+                    state.search.poke();
+                    if on_screen.as_deref() == Some(data.profile_id.as_str()) {
+                        crate::alerts::emit_for(&app, &data.profile_id, EVENT, ());
+                        crate::alerts::emit_for(&app, &data.profile_id, "brain://changed", ());
+                        crate::alerts::emit_for(&app, &data.profile_id, "experience://changed", String::new());
+                    }
+                });
             }
         }
     });
