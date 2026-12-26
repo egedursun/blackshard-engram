@@ -54,7 +54,7 @@ export function UpdateNotice() {
   const L = t.updates.notice;
   const version = status.version ?? "";
   const waiting = kind === "ready" && status.waiting ? L.waiting(t.updates.jobs[status.waiting]) : null;
-  const title = kind === "available" ? L.availableTitle : L.readyTitle;
+  const title = kind === "available" ? L.availableTitle : kind === "ready" && status.failure ? L.failedTitle : L.readyTitle;
   const body = kind === "available" ? (status.page ? L.availableBody(version) : L.availableManaged(version)) : kind === "installing" ? L.installing : L.readyBody(version);
 
   return (
