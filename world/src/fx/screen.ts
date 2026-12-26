@@ -101,6 +101,7 @@ export class ScreenLayer {
   private loaded: (() => void) | null = null;
   private fresh = false;
   private content = false;
+  private readonly linked: ScreenLayer[] = [];
 
   constructor(
     private readonly load: () => Promise<Painter> = defaultPainter,
@@ -193,14 +194,19 @@ export class ScreenLayer {
   }
 
   dueMs(time: number): number {
-    if (!this.stats.seen || (!this.stats.near && !this.fresh)) return Infinity;
-    return Math.max(0, (this.next - time) * 1000);
+    const own = !this.stats.seen || (!this.stats.near && !this.fresh) ? Infinity : Math.max(0, (this.next - time) * 1000);
+    return Math.min(own, ...this.linked.map((l) => l.dueMs(time)));
+  }
+
+  link(other: ScreenLayer): void {
+    this.linked.push(other);
   }
 
   moving(seen: Seen): boolean {
     const d = this.dirty;
     this.dirty = false;
-    return d && seen(this.bounds);
+    const others = this.linked.map((l) => l.moving(seen));
+    return (d && seen(this.bounds)) || others.some(Boolean);
   }
 
   onLoad(cb: () => void): void {

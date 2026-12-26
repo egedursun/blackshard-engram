@@ -133,6 +133,7 @@ const director = new TvDirector();
 if (tvStill) screen.set(tvStill);
 const gameScreen = new ScreenLayer(gamePainter, gameSpot());
 stage.scene.add(gameScreen.group);
+screen.link(gameScreen);
 const gameStill: Show | null = opts.game ? { channel: GAME_SCREEN.channel, program: opts.game, since: 0, lines: [], lang: tvLang } : null;
 const gameDemo = gameView(opts.game ?? GAME_SCREEN.demo);
 const games = new GameDirector();
@@ -403,10 +404,6 @@ function stepScreen(time: number): void {
   gameScreen.step(time, view);
 }
 
-function screensDue(time: number): number {
-  return Math.min(screen.dueMs(time), gameScreen.dueMs(time));
-}
-
 function render(): void {
   const nowMs = performance.now();
   const dt = Math.min((nowMs - last) / 1000, 0.1);
@@ -441,11 +438,11 @@ function render(): void {
     gameScreen.set(games.show(lead?.items ?? null, time, tvLang, null) ?? gameStill);
     stepScreen(time);
     const ghostKey = [...ghosts.keys()].join(",");
-    const moved = stillness.step(stage.camera, [...world.watched(), ...boardWatch], [building, items, screen, gameScreen]) || ghostKey !== seenGhosts || !warmed || (warm?.primer.loaded ?? false) || lit || daylight.busy;
+    const moved = stillness.step(stage.camera, [...world.watched(), ...boardWatch], [building, items, screen]) || ghostKey !== seenGhosts || !warmed || (warm?.primer.loaded ?? false) || lit || daylight.busy;
     seenGhosts = ghostKey;
     if (!moved && loop.idling) {
       frameCount(lead?.phase ?? "idle", frames, false);
-      loop.next(true, Math.min(world.due(live.time()) * 1000 + REST_LATE, screensDue(time)));
+      loop.next(true, Math.min(world.due(live.time()) * 1000 + REST_LATE, screen.dueMs(time)));
       return;
     }
     warm?.primer.step();
@@ -461,7 +458,7 @@ function render(): void {
       gpu?.arm();
     }
     frameCount(lead?.phase ?? "idle", frames);
-    loop.next(!moved, Math.min(world.due(live.time()) * 1000 + REST_LATE, screensDue(time)));
+    loop.next(!moved, Math.min(world.due(live.time()) * 1000 + REST_LATE, screen.dueMs(time)));
     return;
   }
   if (opts.demo && world && !demo) {
