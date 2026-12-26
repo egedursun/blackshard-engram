@@ -656,6 +656,8 @@ mod integration {
             s.http.post(format!("{}/v1/chat/completions", s.base)).bearer_auth(&s.secret).json(&body).send()
         };
         let seen = || model.requests.lock().unwrap().last().cloned().unwrap_or_default().to_string();
+        let asked = || model.requests.lock().unwrap().len();
+        let unknown = crate::t!("ai.agent.prompt.talking_unknown");
         let key_speaker = || crate::serve::store::key_speaker(&data.conn().unwrap(), &key).unwrap();
 
         let first = ask(json!({ "speaker": null }), None, "Merhaba, ben Valencio. Satranç oynayalım mı?").await.unwrap();
@@ -666,10 +668,12 @@ mod integration {
         assert_eq!(second.status(), 200);
         let prompt = seen();
         assert!(!prompt.contains("Valencio"), "a new conversation on the same key starts with nobody named: {prompt}");
+        assert!(prompt.contains(&unknown), "and the clone is told, as in the app's own chat, that it doesn't know who it is talking with yet: {prompt}");
 
         let back = ask(json!({ "speaker": "Valencio" }), None, "Hamlemi yaptım.").await.unwrap();
         assert_eq!(back.status(), 200);
-        assert!(seen().contains("Valencio"), "the first conversation keeps the name its engram learned");
+        let prompt = seen();
+        assert!(prompt.contains("Valencio") && !prompt.contains(&unknown), "the first conversation keeps the name its engram learned");
 
         let owner = ask(json!({ "speaker": "Valencio" }), Some("Kumsal"), "Benim.").await.unwrap();
         assert_eq!(owner.status(), 200);
@@ -680,8 +684,11 @@ mod integration {
         let wrong = ask(json!({ "speaker": 7 }), None, "x").await.unwrap();
         assert_eq!(wrong.status(), 400, "a speaker is a name or null");
 
+        let before = asked();
         let plain = ask(Value::Null, None, "Ben Mert.").await.unwrap();
         assert_eq!(plain.status(), 200);
+        let first_call = model.requests.lock().unwrap()[before].to_string();
+        assert!(!first_call.contains(&unknown), "a client without conversations of its own gets no such line: {first_call}");
         assert_eq!(key_speaker().as_deref(), Some("Mert"), "a client that doesn't name its conversations still has the key remember who uses it");
         let again = ask(Value::Null, None, "Ben yine geldim.").await.unwrap();
         assert_eq!(again.status(), 200);

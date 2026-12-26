@@ -773,6 +773,7 @@ async fn prepare<R: tauri::Runtime>(ctx: &Ctx<R>, data: Arc<crate::user_data::Us
     speaker.set_work(Some(work));
     speaker.set_specters(specter.map(|id| vec![id]));
     speaker.set_asks(options.questions && !options.tools_off);
+    speaker.set_own_conversation(parsed.learned.is_some());
     crate::alerts::emit_for(&ctx.app, &data.profile_id, crate::chat::SESSIONS_EVENT, ());
     let functions = (!options.tools_off && !options.functions.is_empty()).then(|| functions::Functions::new(options.functions.clone(), options.parallel, token.clone()));
     speaker.set_functions(functions.clone());
