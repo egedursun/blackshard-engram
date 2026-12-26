@@ -83,7 +83,7 @@ async fn the_owner_starts_chess_moves_and_the_engram_answers_with_its_own_move_f
     assert_eq!(body["metadata"]["world_kind"], "game");
     let facts = prompt(&body);
     for part in [
-        "ile satranç oynuyorsun.",
+        "ile başlattığın satranç oyunu sürüyor.",
         "Sen siyah taşlarla oynuyorsun",
         "Hamle sırası sende.",
         "son hamlesinde e4 oynadı.",
@@ -588,7 +588,7 @@ async fn when_the_owner_resigns_or_mates_the_engram_gets_an_immediate_turn_with_
     eventually("the engram's turn after the resignation", || games_asked(&sc).len() == 2).await;
     let facts = prompt(&games_asked(&sc)[1].0);
     for part in [
-        "ile satranç oynuyorsun.",
+        "ile başlattığın satranç oyunu bitti.",
         "Oyunu sen kazandın (oyunu bırakma).",
         "Tahta (FEN): rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq e6 0 2",
     ] {
@@ -815,7 +815,7 @@ async fn a_picked_game_is_a_draft_until_its_first_move_and_closing_the_pane_leav
         "a discard sent just after the first move doesn't undo the game"
     );
     assert!(
-        sc.w.app.game_note(world, true).iter().any(|l| l.contains("dama oynuyorum")),
+        sc.w.app.game_note(world, true).iter().any(|l| l.contains("ile başlattığım dama oyunu sürüyor")),
         "a started game is in the facts"
     );
 }
@@ -878,7 +878,12 @@ async fn the_engrams_opening_move_starts_the_game_a_draft_resign_counts_nothing_
     let offer = pane(&sc).await["offer"]["offer_id"].as_i64().unwrap();
     let (_, accepted) = post(&sc, &format!("/api/game/offers/{offer}/accept"), json!({})).await;
     assert_eq!(accepted["game"]["status"], "ready", "an accepted offer is set up, not started");
-    assert!(sc.w.app.game_note(world, true).iter().all(|l| !l.contains("tavla oynuyorum")));
+    assert!(sc
+        .w
+        .app
+        .game_note(world, true)
+        .iter()
+        .all(|l| !l.contains("ile başlattığım tavla oyunu sürüyor")));
 }
 
 #[tokio::test(flavor = "multi_thread")]

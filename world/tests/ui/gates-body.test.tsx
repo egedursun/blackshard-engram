@@ -31,8 +31,8 @@ describe("the screen's body signals", () => {
 
   it("a waiting approval never travels over the screen socket: its answers go to BlackShard over HTTP and clicking the card sends nothing on the socket", async () => {
     for (const [lang, title, buttons] of [
-      ["tr", "Ajan bir komut çalıştırmak istiyor", ["Reddet", "Bu sohbette hep izin ver", "İzin ver"]],
-      ["en", "Your agent wants to run a command", ["Deny", "Always allow in this chat", "Allow"]],
+      ["tr", "Engram bir komut çalıştırmak istiyor", ["Reddet", "Bu sohbette hep izin ver", "İzin ver"]],
+      ["en", "Your engram wants to run a command", ["Deny", "Always allow in this chat", "Allow"]],
     ] as const) {
       const r = await rig({ deps: { lang } });
       r.push(snapshot());

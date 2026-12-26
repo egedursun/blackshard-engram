@@ -260,6 +260,17 @@ const SCHEMA_SPEAKER: &str = "
 ALTER TABLE worlds ADD COLUMN speaker TEXT;
 ";
 
+const SCHEMA_SPEAKERS: &str = "
+ALTER TABLE conversations ADD COLUMN speaker TEXT;
+ALTER TABLE conversations ADD COLUMN speaker_source TEXT;
+UPDATE conversations SET speaker = (SELECT w.speaker FROM worlds w WHERE w.id = conversations.world_id), speaker_source = 'person'
+WHERE id IN (
+    SELECT (SELECT c.id FROM conversations c WHERE c.world_id = w.id AND c.deleted_at IS NULL ORDER BY c.updated_at DESC, c.id DESC LIMIT 1)
+    FROM worlds w WHERE w.speaker IS NOT NULL AND trim(w.speaker) <> ''
+);
+ALTER TABLE worlds DROP COLUMN speaker;
+";
+
 const SCHEMA_LINKS: &str = "
 ALTER TABLE connections ADD COLUMN hooks_linked INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE connections ADD COLUMN mcp_seen INTEGER NOT NULL DEFAULT 0;
@@ -448,6 +459,10 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration {
         version: 21,
         sql: crate::minigames::store::DISCARD_UNSTARTED,
+    },
+    Migration {
+        version: 22,
+        sql: SCHEMA_SPEAKERS,
     },
 ];
 
@@ -1025,6 +1040,42 @@ mod tests {
         let expected: Vec<i64> = (1..=MIGRATIONS.len() as i64).collect();
         assert_eq!(versions, expected, "two migrations share a number or one is missing");
         assert!(no_twin_steps(MIGRATIONS).is_ok());
+    }
+
+    #[test]
+    fn a_worlds_one_speaker_moves_to_its_latest_conversation_only_and_the_world_column_goes() {
+        let conn = Connection::open_in_memory().unwrap();
+        let before = MIGRATIONS.iter().position(|m| m.sql == SCHEMA_SPEAKERS).unwrap();
+        migrate(&conn, None, &MIGRATIONS[..before]).unwrap();
+        conn.execute_batch(
+            "INSERT INTO connections (id, name, base_url, mcp_token_hash, created_at) VALUES (1, 'c', 'http://x', 'h', 1);
+             INSERT INTO worlds (id, connection_id, name, created_at, speaker) VALUES (1, 1, '', 1, 'Kumsal'), (2, 1, '', 1, NULL);
+             INSERT INTO conversations (id, world_id, title, created_at, updated_at) VALUES (1, 1, 'a', 1, 10), (2, 1, 'b', 2, 30), (3, 1, 'c', 3, 50), (4, 2, 'd', 4, 60);
+             UPDATE conversations SET deleted_at = 70 WHERE id = 3;",
+        )
+        .unwrap();
+        migrate(&conn, None, MIGRATIONS).unwrap();
+        let speakers: Vec<(i64, Option<String>, Option<String>)> = conn
+            .prepare("SELECT id, speaker, speaker_source FROM conversations ORDER BY id")
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        assert_eq!(
+            speakers,
+            vec![
+                (1, None, None),
+                (2, Some("Kumsal".into()), Some("person".into())),
+                (3, None, None),
+                (4, None, None)
+            ],
+            "only the latest open conversation of that world gets the name"
+        );
+        let gone: i64 = conn
+            .query_row("SELECT count(*) FROM pragma_table_info('worlds') WHERE name = 'speaker'", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(gone, 0);
     }
 
     fn table_count(conn: &Connection, names: &[&str]) -> i64 {

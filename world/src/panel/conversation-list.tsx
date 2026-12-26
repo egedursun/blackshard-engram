@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { KeyRound, LogOut, MessagesSquare, PanelLeftClose, Pencil, Trash2 } from "lucide-react";
+import { KeyRound, LogOut, MessagesSquare, PanelLeftClose, Pencil, Trash2, UserRound } from "lucide-react";
 
 import type { ConversationView, Sort } from "../protocol";
 import { InlineError } from "../ui/inline-error";
@@ -13,6 +13,7 @@ import { ListSkeleton } from "../ui/skeleton";
 import { IconButton } from "../ui/chat/controls";
 import { LoadMore, NewChatButton, SessionGroup, SessionItem } from "../ui/chat/session-list";
 import { cn } from "../ui/utils";
+import { useUi } from "../ui/i18n";
 import { useController, usePanel, useTr } from "./hooks";
 import { relative, say, type Key } from "./strings";
 import { keysOf } from "./shortcuts";
@@ -47,13 +48,31 @@ const Row = memo(function Row({ c: conv, active, busy, queued, waiting, onPicked
   const c = useController();
   const tr = useTr();
   const lang = usePanel((p) => p.ui.lang);
+  const keyPerson = usePanel((p) => p.ui.keyPerson);
+  const S = useUi().speaker;
   const id = conv.conversation_id;
+  const named = !keyPerson && !conv.engram && conv.speaker ? conv.speaker : null;
+  const learned = conv.speaker_source !== "person";
+  const note = named ? (learned ? S.byAgent(named) : S.byUser(named)) : null;
   const menu = useMemo(
     () => [
       { icon: Pencil, label: tr("rename"), onSelect: () => c.startRename(id) },
+      ...(keyPerson || conv.engram
+        ? []
+        : [
+            {
+              icon: UserRound,
+              label: note ?? S.button,
+              onSelect: () => {
+                if (c.state.selected === id) c.editSpeaker(true);
+                else void c.select(id).then(() => c.editSpeaker(true));
+                onPicked();
+              },
+            },
+          ]),
       { icon: Trash2, label: tr("remove"), danger: true, onSelect: () => c.askRemove(id) },
     ],
-    [c, id, tr],
+    [c, id, tr, keyPerson, conv.engram, note, S, onPicked],
   );
   return (
     <SessionItem
@@ -68,6 +87,7 @@ const Row = memo(function Row({ c: conv, active, busy, queued, waiting, onPicked
       timeIso={new Date(conv.updated_at).toISOString()}
       badge={queued ? tr("queued") : undefined}
       preview={previewLine(conv, tr)}
+      speaker={named && note ? { name: named, note, learned } : undefined}
       unread={conv.unread && !active}
       unreadLabel={tr("unreadHint")}
       waiting={waiting}

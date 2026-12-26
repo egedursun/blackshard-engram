@@ -101,6 +101,7 @@ pub enum Code {
     CollectiveOwnerOnly,
     CollectiveBusy,
     EngramChatGone,
+    EngramSpeaker,
     NotThisWorlds,
     ControlRefused,
     RewindAnswering,
@@ -242,8 +243,8 @@ fn words(code: Code) -> (&'static str, &'static str) {
             "The key's request limit per minute was reached. It waited and tried once more, without luck. Try again shortly, or raise the key's request limit in BlackShard.",
         ),
         Code::StepLimit => (
-            "Ajan bu işte adım sınırına ulaştı. Sınır BlackShard'ın ayarıdır: varsayılan 24, en fazla 100.",
-            "The agent reached the step limit on this job. The limit is a BlackShard setting: 24 by default, at most 100.",
+            "Engram bu işte adım sınırına ulaştı. Sınır BlackShard'ın ayarıdır: varsayılan 24, en fazla 100.",
+            "The engram reached the step limit on this job. The limit is a BlackShard setting: 24 by default, at most 100.",
         ),
         Code::StreamBroken => ("Cevap yarıda kesildi, gelen kısım yarım olarak saklandı.", "The answer was cut off; what arrived is kept as partial."),
         Code::ChatRefused => ("BlackShard isteği kabul etmedi.", "BlackShard refused the request."),
@@ -263,6 +264,10 @@ fn words(code: Code) -> (&'static str, &'static str) {
         Code::EngramChatGone => (
             "Bu engram konuşması BlackShard'da artık yok.",
             "This engram conversation is no longer in BlackShard.",
+        ),
+        Code::EngramSpeaker => (
+            "Bu sohbet başka bir engramla; onun adı sohbetin kendisinden gelir.",
+            "This conversation is with another engram; its name comes from the conversation itself.",
         ),
         Code::SpeechModelMissing => (
             "Sesle yazmak için ses tanıma modelini BlackShard'da Genel sayfasından kur.",
@@ -1027,7 +1032,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 109] = [
+    const ALL: [Code; 110] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -1136,6 +1141,7 @@ mod tests {
         Code::GameIllegal,
         Code::GameOfferGone,
         Code::GameNeedPause,
+        Code::EngramSpeaker,
         Code::GameDraw,
     ];
 
