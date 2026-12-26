@@ -40,9 +40,9 @@ function EngramRow({ connection, mcp }: { connection: SetupConnection; mcp?: Ser
       <div className="min-w-0 flex-1">
         <p className="text-[11.5px] text-muted-foreground">{tr("engramWho")}</p>
         {e ? (
-          <p className="flex min-w-0 items-baseline gap-1.5">
-            <span className="truncate text-[13.5px] font-semibold text-foreground">{e.name}</span>
-            <span className="truncate text-[11.5px] text-muted-foreground">{aboutEngram(e, lang)}</span>
+          <p className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+            <span className="min-w-0 text-[13.5px] font-semibold [overflow-wrap:anywhere] text-foreground">{e.name}</span>
+            <span className="min-w-0 text-[11.5px] [overflow-wrap:anywhere] text-muted-foreground">{aboutEngram(e, lang)}</span>
           </p>
         ) : (
           !off && <p className="text-[12.5px] leading-5 text-foreground/80">{tr("engramLater")}</p>
@@ -218,7 +218,7 @@ export function SecretCard({ secret, renewed = false }: { secret: ConnectionSecr
           <p data-form-note className="text-[12px] leading-5 text-muted-foreground">{tr(formNoteKey(secret.mcp_url))}</p>
           <div className="space-y-1.5">
             <ValueRow label={tr("formName")} value={SERVICE_NAME} />
-            <ValueRow label={tr("formUrl")} value={secret.mcp_url} nowrap />
+            <ValueRow label={tr("formUrl")} value={secret.mcp_url} />
             <ValueRow label={tr("formHeader")} value={secret.header_name} />
             <ValueRow label={tr("formValue")} value={secret.header_value} secret />
           </div>
@@ -455,12 +455,12 @@ function ConnectionCard({ connection, fresh, onChanged }: { connection: SetupCon
           </span>
         )}
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[13.5px] font-medium text-foreground" title={connection.engram ? `${connection.name} · ${connection.engram.name}` : connection.name}>
+          <p className="text-[13.5px] font-medium [overflow-wrap:anywhere] text-foreground">
             {connection.name}
             {connection.engram && <span data-connection-engram className="font-normal text-muted-foreground"> · {connection.engram.name}</span>}
           </p>
-          <p className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
-            <code className="truncate font-mono">{connection.base_url}</code>
+          <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[11.5px] text-muted-foreground">
+            <code className="min-w-0 font-mono [overflow-wrap:anywhere]">{connection.base_url}</code>
             <span aria-hidden="true">·</span>
             <span className="shrink-0">{inUse ? (connection.worlds === 1 ? tr("worldOn") : tr("worldsOn", { n: connection.worlds })) : tr("noWorlds")}</span>
           </p>
@@ -528,7 +528,6 @@ export function Connections() {
   };
   return (
     <div data-connections className="space-y-4">
-      <p className="text-[12.5px] leading-5 text-muted-foreground">{tr("connectionsHint")}</p>
       <ul className="space-y-3">
         {setup.connections.map((conn) => (
           <ConnectionCard key={conn.connection_id} connection={conn} fresh={fresh?.connection.connection_id === conn.connection_id ? fresh : null} onChanged={changed} />
