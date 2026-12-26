@@ -338,8 +338,8 @@ export function greenhouseShell(room: HouseRoom, openings: Opening[] = greenhous
   const hang = baskets(room, rafters);
   const vines = climbers(room, openings);
   const frameMat = new THREE.MeshStandardMaterial({ color: T.frame, roughness: 0.35, metalness: 0.25 });
-  const glassMat = new THREE.MeshPhysicalMaterial({ color: "#dff2ec", roughness: 0.04, metalness: 0, transparent: true, opacity: SHELL.glass, depthWrite: false });
-  const roofMat = new THREE.MeshPhysicalMaterial({ color: "#dff2ec", roughness: 0.04, metalness: 0, transparent: true, opacity: SHELL.roofGlass, depthWrite: false, side: THREE.DoubleSide });
+  const glassMat = new THREE.MeshPhysicalMaterial({ color: T.glass, roughness: 0.04, metalness: 0, transparent: true, opacity: SHELL.glass, depthWrite: false });
+  const roofMat = new THREE.MeshPhysicalMaterial({ color: T.glass, roughness: 0.04, metalness: 0, transparent: true, opacity: SHELL.roofGlass, depthWrite: false, side: THREE.DoubleSide });
   const terracotta = new THREE.MeshStandardMaterial({ color: T.terracotta, roughness: 0.75 });
   const painted = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 });
   const flat = (geos: THREE.BufferGeometry[]) => mergeGeometries(geos.map((g) => { const n = g.index ? g.toNonIndexed() : g; n.deleteAttribute("uv"); return n; }), false)!;

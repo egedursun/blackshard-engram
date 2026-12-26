@@ -429,6 +429,7 @@ export const ITEM = {
 export const TONES = {
   greenhouse: {
     cedar: "#b4784a",
+    glass: "#dff2ec",
     cedarDeep: "#8c5732",
     cedarLight: "#cf9867",
     soil: "#5b4535",
