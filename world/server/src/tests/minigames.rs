@@ -553,16 +553,28 @@ async fn darts_and_pool_stand_the_engram_at_the_game_room_equipment_with_every_d
 #[tokio::test(flavor = "multi_thread")]
 async fn when_the_owner_resigns_or_mates_the_engram_gets_an_immediate_turn_with_the_final_position_the_last_move_and_the_result() {
     let mut sc = open().await;
+    sc.fake.game_turn(Turn {
+        answer: String::new(),
+        tools: vec![mover("e5")],
+        ..Turn::default()
+    });
+    let world = sc.world;
+    let app = &sc.w.app;
     let (status, _) = post(&sc, "/api/game", json!({ "kind": "chess", "color": "white" })).await;
     assert_eq!(status, 200);
+    post(&sc, "/api/game/move", json!({ "from": 12, "to": 28 })).await;
+    eventually("the engram answers", || {
+        app.game_pane(world).game.and_then(|g| g.chess).is_some_and(|c| c.moves.len() == 2)
+    })
+    .await;
     let (status, over) = post(&sc, "/api/game/resign", json!({})).await;
     assert_eq!(status, 200, "{over}");
-    eventually("the engram's turn after the resignation", || games_asked(&sc).len() == 1).await;
-    let facts = prompt(&games_asked(&sc)[0].0);
+    eventually("the engram's turn after the resignation", || games_asked(&sc).len() == 2).await;
+    let facts = prompt(&games_asked(&sc)[1].0);
     for part in [
         "ile satranç oynuyorsun.",
         "Oyunu sen kazandın (oyunu bırakma).",
-        "Tahta (FEN): rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+        "Tahta (FEN): rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq e6 0 2",
     ] {
         assert!(facts.contains(part), "{part} missing from:\n{facts}");
     }
@@ -584,8 +596,6 @@ async fn when_the_owner_resigns_or_mates_the_engram_gets_an_immediate_turn_with_
     });
     let sq = |s: &str| crate::minigames::chess::parse_square(s).unwrap();
     post(&sc, "/api/game", json!({ "kind": "chess", "color": "black" })).await;
-    let world = sc.world;
-    let app = &sc.w.app;
     let moves = |n: usize| move || app.game_pane(world).game.and_then(|g| g.chess).is_some_and(|c| c.moves.len() == n);
     eventually("the engram opens", moves(1)).await;
     post(&sc, "/api/game/move", json!({ "from": sq("e7"), "to": sq("e5") })).await;
@@ -593,8 +603,8 @@ async fn when_the_owner_resigns_or_mates_the_engram_gets_an_immediate_turn_with_
     let (status, mated) = post(&sc, "/api/game/move", json!({ "from": sq("d8"), "to": sq("h4") })).await;
     assert_eq!(status, 200, "{mated}");
     assert_eq!(mated["game"]["outcome"]["end"], "checkmate");
-    eventually("the engram's turn after the mate", || games_asked(&sc).len() == 4).await;
-    let facts = prompt(&games_asked(&sc)[3].0);
+    eventually("the engram's turn after the mate", || games_asked(&sc).len() == 5).await;
+    let facts = prompt(&games_asked(&sc)[4].0);
     for part in [
         "son hamlesinde Qh4# oynadı.",
         "kazandı (şah mat).",
@@ -613,6 +623,13 @@ async fn when_the_owner_resigns_or_mates_the_engram_gets_an_immediate_turn_with_
 #[tokio::test(flavor = "multi_thread")]
 async fn a_draw_is_offered_both_ways_and_the_engram_answers_on_its_own_turn() {
     let sc = open().await;
+    let world = sc.world;
+    let app = &sc.w.app;
+    sc.fake.game_turn(Turn {
+        answer: String::new(),
+        tools: vec![mover("e5")],
+        ..Turn::default()
+    });
     let started = Arc::new(Notify::new());
     let hold = Arc::new(Notify::new());
     sc.fake.game_turn(Turn {
@@ -622,12 +639,19 @@ async fn a_draw_is_offered_both_ways_and_the_engram_answers_on_its_own_turn() {
         ..Turn::default()
     });
     post(&sc, "/api/game", json!({ "kind": "chess", "color": "white" })).await;
+    let (status, early) = post(&sc, "/api/game/draw", json!({})).await;
+    assert_eq!(status, 409, "no draw before the game has started: {early}");
+    post(&sc, "/api/game/move", json!({ "from": 12, "to": 28 })).await;
+    eventually("the engram answers", || {
+        app.game_pane(world).game.and_then(|g| g.chess).is_some_and(|c| c.moves.len() == 2)
+    })
+    .await;
     let (status, offered) = post(&sc, "/api/game/draw", json!({})).await;
     assert_eq!(status, 200, "{offered}");
     assert_eq!(offered["game"]["draw"]["by"], "owner");
     assert_eq!(offered["game"]["can_offer_draw"], false);
     started.notified().await;
-    let (body, job) = games_asked(&sc)[0].clone();
+    let (body, job) = games_asked(&sc)[1].clone();
     let facts = prompt(&body);
     assert!(facts.contains("beraberlik teklif etti; cevap bekliyor."), "{facts}");
     for advice in ["kabul etmelisin", "should", "öneri"] {
@@ -664,7 +688,7 @@ async fn a_draw_is_offered_both_ways_and_the_engram_answers_on_its_own_turn() {
         hold: Some(hold.clone()),
         ..Turn::default()
     });
-    post(&sc, "/api/game/move", json!({ "from": 12, "to": 28 })).await;
+    post(&sc, "/api/game/move", json!({ "from": 11, "to": 27 })).await;
     started.notified().await;
     let (_, job) = games_asked(&sc).last().cloned().unwrap();
     let (failed, said) = sc
@@ -674,7 +698,7 @@ async fn a_draw_is_offered_both_ways_and_the_engram_answers_on_its_own_turn() {
     assert!(!failed, "{said}");
     let (failed, _) = sc
         .fake
-        .world_tool(crate::minigames::TOOL, json!({ "action": "move", "move": "e5" }), &job)
+        .world_tool(crate::minigames::TOOL, json!({ "action": "move", "move": "d5" }), &job)
         .await;
     assert!(!failed);
     hold.notify_one();
@@ -731,7 +755,9 @@ async fn the_owner_plays_tavla_hop_by_hop_or_along_a_chain_and_the_turn_ends_onl
     assert_eq!(history.len(), 1);
     assert_eq!(history[0]["by"], "owner");
     assert_eq!(history[0]["hops"].as_array().unwrap().len(), 2);
+}
 
+#[tokio::test(flavor = "multi_thread")]
 async fn a_picked_game_is_a_draft_until_its_first_move_and_closing_the_pane_leaves_nothing() {
     let sc = open().await;
     let world = sc.world;
