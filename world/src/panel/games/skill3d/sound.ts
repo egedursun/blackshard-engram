@@ -71,17 +71,24 @@ export function preloadCues(ids: string[]): void {
   }
 }
 
-function start(id: string, o: CueOptions, loop: boolean): { node: AudioBufferSourceNode; source: Source } | null {
+type Made = { node: AudioBufferSourceNode; source: Source };
+
+let clock: () => number = () => (typeof performance !== "undefined" ? performance.now() : Date.now()) / 1000;
+
+export function useCueClock(c: () => number): void {
+  clock = c;
+}
+
+function ready(id: string): { k: Known; engine: AudioEngine; ctx: AudioContext } | null {
   if (!soundsLive()) return null;
   const engine = engineOf();
   const k = known(id);
   const ctx = engine?.context();
   if (!engine || !k || !ctx) return null;
-  const buf = decoded.get(k.id);
-  if (!buf) {
-    void buffer(k, engine);
-    return null;
-  }
+  return { k, engine, ctx };
+}
+
+function begin(k: Known, engine: AudioEngine, ctx: AudioContext, buf: AudioBuffer, o: CueOptions, loop: boolean): Made | null {
   const source = engine.source(k.category, {});
   const input = source.input();
   if (!input) {
@@ -110,27 +117,54 @@ function start(id: string, o: CueOptions, loop: boolean): { node: AudioBufferSou
   return { node, source };
 }
 
+function whenLoaded(id: string, run: (r: { k: Known; engine: AudioEngine; ctx: AudioContext }, buf: AudioBuffer) => void, late = SOUND.late): boolean {
+  const r = ready(id);
+  if (!r) return false;
+  const buf = decoded.get(r.k.id);
+  if (buf) {
+    run(r, buf);
+    return true;
+  }
+  const asked = clock();
+  void buffer(r.k, r.engine).then((b) => {
+    const again = ready(id);
+    if (b && again && clock() - asked <= late) run(again, b);
+  });
+  return true;
+}
+
 export function playCue(id: string, o: CueOptions = {}): boolean {
-  return start(id, o, false) !== null;
+  return whenLoaded(id, (r, buf) => void begin(r.k, r.engine, r.ctx, buf, o, false));
 }
 
 export function loopCue(id: string, o: CueOptions = {}): LoopHandle | null {
-  const made = start(id, o, true);
-  if (!made) return null;
-  const k = known(id);
-  const trim = (k?.trim ?? 1) * SOUND.gain;
+  let made: Made | null = null;
+  let stopped = false;
+  let gain = o.gain ?? 1;
+  let rate = o.rate;
+  const trim = () => (known(id)?.trim ?? 1) * SOUND.gain;
+  const queued = whenLoaded(id, (r, buf) => {
+    if (!stopped) made = begin(r.k, r.engine, r.ctx, buf, { ...o, gain, rate }, true);
+  }, Infinity);
+  if (!queued) return null;
   return {
-    set(gain, rate) {
-      made.source.setScale(Math.max(0, gain * trim), SOUND.ramp);
-      if (rate !== undefined) made.node.playbackRate.value = rate;
+    set(g, rt) {
+      gain = g;
+      if (rt !== undefined) rate = rt;
+      if (!made) return;
+      made.source.setScale(Math.max(0, g * trim()), SOUND.ramp);
+      if (rt !== undefined) made.node.playbackRate.value = rt;
     },
     stop() {
-      made.source.setScale(0, SOUND.ramp);
+      stopped = true;
+      const m = made;
+      if (!m) return;
+      m.source.setScale(0, SOUND.ramp);
       setTimeout(() => {
         try {
-          made.node.stop();
+          m.node.stop();
         } catch {
-          made.source.dispose();
+          m.source.dispose();
         }
       }, SOUND.ramp * 4000);
     },

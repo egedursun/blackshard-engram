@@ -26,6 +26,8 @@ type Routine = { orbit: number; settle: number; sweep: number; feathers: number;
 
 export type Aimed = { first: number | null; ghost: boolean };
 
+export type Region = "aim" | "pull" | "ball";
+
 const up = new THREE.Vector3(0, 1, 0);
 const R = TABLE.ball;
 const FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
@@ -725,6 +727,14 @@ export class PoolScene {
     const t = this.tableFromScreen(nx, ny);
     const cb = this.cueBall();
     return !!t && !!cb && Math.hypot(t.x - cb.x, t.y - cb.y) < R * GUIDE.grab;
+  }
+
+  regionAt(nx: number, ny: number, hand: boolean): Region {
+    if (hand && this.nearCue(nx, ny)) return "ball";
+    const cb = this.cueBall();
+    if (this.view === "top" || !cb) return "aim";
+    const p = this.v[6].set(cb.x - TABLE.w / 2, R, cb.y - TABLE.h / 2).project(this.host.camera);
+    return ny < p.y - GUIDE.pullGap && Math.abs(nx - p.x) < GUIDE.pullBand ? "pull" : "aim";
   }
 
   pocketAt(nx: number, ny: number): number | null {
