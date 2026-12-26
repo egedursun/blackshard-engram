@@ -881,7 +881,7 @@ export const chat: Messages["chat"] = {
       sent: (reference: string) => `Report received · record ${reference}`,
       sentBody: (verified: number) => (verified > 0 ? `The signature of ${verified} messages was verified. The conversation continues by email; keep the record number.` : "The conversation continues by email; keep the record number."),
     },
-    blockBody: "A block works both ways: neither of you can write to the other, they stop seeing you in search and what they had waiting for you is refunded. You can lift it in the Server tab.",
+    blockBody: "A block works both ways: neither of you can write to the other, they stop seeing you in search and what they had waiting for you is refunded. You can lift it in the API & MCP tab of the chat settings.",
     incoming: "Incoming · read-only",
     used: "Specters they chose",
     status: { sending: "Sending", queued: "Waiting", processing: "Being answered", answered: "Answered", dropped: "Couldn't reach · refunded", cancelled: "Cancelled · refunded", priceChanged: "Price changed", balance: "Balance too low · not charged", silent: "Ended without a reply · refunded" },

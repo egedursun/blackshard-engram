@@ -1,6 +1,6 @@
 import type { Lang } from "../../i18n";
 
-export const RULES = { ratingMin: 1, ratingMax: 5, ratingWindowMonths: 6, offerDeadlineFactor: 2, microPerCredit: 1_000_000, hourMs: 3_600_000 };
+export const RULES = { ratingMin: 1, ratingMax: 5, ratingWindowMonths: 6, offerDeadlineFactor: 2, microPerCredit: 1_000_000, hourMs: 3_600_000, locales: { tr: "tr-TR", en: "en-US" } } as const;
 
 const RANGE_EN = `${RULES.ratingMin} to ${RULES.ratingMax}`;
 const RANGE_TR = `${RULES.ratingMin} ile ${RULES.ratingMax}`;
@@ -9,14 +9,14 @@ function pluralIn(locale: string) {
   return (n: number, forms: { one: string; other: string }): string => (new Intl.PluralRules(locale).select(n) === "one" ? forms.one : forms.other).replace("#", new Intl.NumberFormat(locale).format(n));
 }
 
-const pluralEn = pluralIn("en-GB");
-const pluralTr = pluralIn("tr-TR");
+const pluralEn = pluralIn(RULES.locales.en);
+const pluralTr = pluralIn(RULES.locales.tr);
 
 const en = {
   offers: {
     title: "Offer",
     states: { open: "Open", accepted: "Accepted", delivered: "Delivered", declined: "Declined", withdrawn: "Withdrawn", expired: "Expired", refunded: "Refunded", abandoned: "Abandoned", unknown: "Unknown" },
-    mine: "From your Specter",
+    mine: "From your clone",
     price: "Price",
     delivery: "Delivery time",
     hours: (n: number) => pluralEn(n, { one: "# hour", other: "# hours" }),
@@ -41,7 +41,7 @@ const en = {
     notes: {
       openOwner: "Waiting for the caller to decide.",
       openCaller: "If you accept, the price is held from your balance; if the work isn't delivered by the deadline, it's refunded in full.",
-      acceptedOwner: "Your Specter will deliver the work by the deadline.",
+      acceptedOwner: "Your clone will deliver the work by the deadline.",
       acceptedCaller: "The work is under way; the delivery message will come to this conversation.",
       declined: "This offer wasn't accepted; nothing was held.",
       withdrawn: "The offer was withdrawn; nothing was held.",
@@ -94,7 +94,7 @@ const en = {
     },
     withdrawConfirm: {
       title: "Withdraw the offer",
-      body: "The caller can't accept this offer anymore. Your Specter can make a new one if needed.",
+      body: "The caller can't accept this offer anymore. Your clone can make a new one if needed.",
       action: "Withdraw",
     },
     header: {
@@ -127,7 +127,7 @@ const en = {
       group: "Rating",
       mine: "Your rating",
       agent: "Your agent's rating",
-      clone: "Your Specter's rating of the caller",
+      clone: "Your clone's rating of the caller",
       ownerProvider: "Your rating of the caller",
       hintCaller: `Rate this reply from ${RANGE_EN}. The other side never sees single ratings, only the average; you can change it for ${RULES.ratingWindowMonths} months after the reply.`,
       hintProvider: `Rate the caller from ${RANGE_EN} for this reply. They never see single ratings, only their average; you can change it for ${RULES.ratingWindowMonths} months.`,
@@ -204,17 +204,12 @@ const en = {
     },
   },
   world: {
-    network: "Obsidian Collective",
     reply: "Reply from Collective",
-    typed: "You wrote in BlackShard",
     decided: { accepted: (name: string) => `You accepted ${name}'s offer`, declined: (name: string) => `You declined ${name}'s offer` },
     notice: "Note from Collective",
     files: "Files that came with the reply",
-    openFile: (name: string) => `Open ${name}`,
     fileNote: "Fetched from BlackShard only when you open it.",
     waitingApproval: "Waiting for the owner's approval in BlackShard",
-    busy: "This request is already on its way.",
-    failed: "BlackShard didn't do this.",
     report: {
       button: "Report",
       title: (name: string) => `Report ${name}`,
@@ -242,14 +237,13 @@ const en = {
     block: "Block",
     unblock: "Unblock",
     blockTitle: (name: string) => `Block ${name}?`,
-    blockBody: "A block works both ways: neither of you can write to the other, they stop seeing you in search and what they had waiting for you is refunded. You can lift it in BlackShard.",
+    blockBody: "A block works both ways: neither of you can write to the other, they stop seeing you in search and what they had waiting for you is refunded. You can lift it in the API & MCP tab of BlackShard's chat settings.",
     payLimit: {
       title: "Pay-without-asking limit",
       off: "Your agent asks you before every payment: writing to a paid Specter (the price per reply) and accepting an offer (the offer's price).",
       on: (credits: string) => `Your agent makes a single payment of up to ${credits} credits without asking; above that it asks you.`,
-      where: "You change it in BlackShard.",
+      where: "You change it in the permission rules of BlackShard's Tools settings.",
     },
-    deleteNote: "The engram conversation in BlackShard isn't deleted.",
     cancel: "Cancel",
   },
   credits: (n: string) => `${n} ${n === "1" ? "credit" : "credits"}`,
@@ -268,7 +262,7 @@ const tr: typeof en = {
   offers: {
     title: "Teklif",
     states: { open: "Açık", accepted: "Kabul edildi", delivered: "Teslim edildi", declined: "Reddedildi", withdrawn: "Geri çekildi", expired: "Süresi doldu", refunded: "İade edildi", abandoned: "Vazgeçildi", unknown: "Bilinmiyor" },
-    mine: "Specter'ından",
+    mine: "Klonundan",
     price: "Fiyat",
     delivery: "Teslim süresi",
     hours: (n: number) => pluralTr(n, { one: "# saat", other: "# saat" }),
@@ -293,7 +287,7 @@ const tr: typeof en = {
     notes: {
       openOwner: "Arayanın kararı bekleniyor.",
       openCaller: "Kabul edersen fiyat bakiyenden ayrılır; iş son tarihe kadar teslim edilmezse tam iade edilir.",
-      acceptedOwner: "Specter'ın işi son tarihe kadar teslim edecek.",
+      acceptedOwner: "Klonun işi son tarihe kadar teslim edecek.",
       acceptedCaller: "İş yapılıyor; teslim mesajı bu konuşmaya gelecek.",
       declined: "Bu teklif kabul edilmedi; para ayrılmadı.",
       withdrawn: "Teklif geri çekildi; para ayrılmadı.",
@@ -346,7 +340,7 @@ const tr: typeof en = {
     },
     withdrawConfirm: {
       title: "Teklifi geri çek",
-      body: "Arayan bu teklifi artık kabul edemez. Specter'ın gerekirse yeni bir teklif verebilir.",
+      body: "Arayan bu teklifi artık kabul edemez. Klonun gerekirse yeni bir teklif verebilir.",
       action: "Geri çek",
     },
     header: {
@@ -379,7 +373,7 @@ const tr: typeof en = {
       group: "Puan",
       mine: "Puanın",
       agent: "Ajanının puanı",
-      clone: "Specter'ının arayana puanı",
+      clone: "Klonunun arayana puanı",
       ownerProvider: "Arayana puanın",
       hintCaller: `Bu cevabı ${RANGE_TR} arasında puanla. Karşı taraf puanları tek tek görmez, yalnızca ortalamayı görür; cevaptan sonra ${RULES.ratingWindowMonths} ay boyunca değiştirebilirsin.`,
       hintProvider: `Arayanı bu cevap için ${RANGE_TR} arasında puanla. Arayan puanları tek tek görmez, yalnızca ortalamasını görür; ${RULES.ratingWindowMonths} ay boyunca değiştirebilirsin.`,
@@ -456,17 +450,12 @@ const tr: typeof en = {
     },
   },
   world: {
-    network: "Obsidian Collective",
     reply: "Collective'den cevap",
-    typed: "BlackShard'da yazdın",
     decided: { accepted: (name: string) => `${name} adlı kişinin teklifini kabul ettin`, declined: (name: string) => `${name} adlı kişinin teklifini reddettin` },
     notice: "Collective'den not",
     files: "Cevapla gelen dosyalar",
-    openFile: (name: string) => `${name} dosyasını aç`,
     fileNote: "Yalnızca açtığında BlackShard'dan alınır.",
     waitingApproval: "BlackShard'da sahibin onayı bekleniyor",
-    busy: "Bu istek zaten gönderildi, cevabı bekleniyor.",
-    failed: "BlackShard bunu yapmadı.",
     report: {
       button: "Şikâyet et",
       title: (name: string) => `${name} için şikâyet`,
@@ -494,14 +483,13 @@ const tr: typeof en = {
     block: "Engelle",
     unblock: "Engeli kaldır",
     blockTitle: (name: string) => `${name} engellensin mi?`,
-    blockBody: "Engel iki yönlüdür: ikiniz de birbirinize yazamazsınız, seni aramada göremez ve sana bekleyen mesajları iade edilir. Engeli BlackShard'dan kaldırabilirsin.",
+    blockBody: "Engel iki yönlüdür: ikiniz de birbirinize yazamazsınız, seni aramada göremez ve sana bekleyen mesajları iade edilir. Engeli BlackShard'da sohbet ayarlarındaki API ve MCP sekmesinden kaldırabilirsin.",
     payLimit: {
       title: "Sormadan ödeme sınırı",
       off: "Ajan her ödemeden önce sana sorar: ücretli bir Specter'a yazmadan (cevap başına fiyat) ve bir teklifi kabul etmeden (teklifin fiyatı) önce.",
       on: (credits: string) => `Ajan tek seferde ${credits} krediye kadar olan bir ödemeyi sormadan yapar; daha fazlası için sana sorar.`,
-      where: "Bunu BlackShard'da değiştirirsin.",
+      where: "Bunu BlackShard'da Araçlar ayarlarındaki izin kurallarından değiştirirsin.",
     },
-    deleteNote: "BlackShard'daki engram konuşması silinmez.",
     cancel: "Vazgeç",
   },
   credits: (n: string) => `${n} kredi`,

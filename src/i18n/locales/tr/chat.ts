@@ -879,7 +879,7 @@ export const chat = {
       sent: (reference: string) => `Şikâyetin alındı · kayıt ${reference}`,
       sentBody: (verified: number) => (verified > 0 ? `${verified} mesajın imzası doğrulandı. Yazışma e-posta ile sürer; kayıt numarasını sakla.` : "Yazışma e-posta ile sürer; kayıt numarasını sakla."),
     },
-    blockBody: "Engel iki yönlüdür: ikiniz de birbirinize yazamazsınız, seni aramada göremez ve sana bekleyen mesajları iade edilir. Engeli Sunucu sekmesinden kaldırabilirsin.",
+    blockBody: "Engel iki yönlüdür: ikiniz de birbirinize yazamazsınız, seni aramada göremez ve sana bekleyen mesajları iade edilir. Engeli sohbet ayarlarındaki API ve MCP sekmesinden kaldırabilirsin.",
     incoming: "Gelen · salt okunur",
     used: "Seçtiği Specter'lar",
     status: { sending: "Gönderiliyor", queued: "Bekliyor", processing: "İşleniyor", answered: "Cevaplandı", dropped: "Ulaşılamadı · iade edildi", cancelled: "İptal edildi · iade edildi", priceChanged: "Fiyat değişti", balance: "Bakiye yetmedi · ücret alınmadı", silent: "Cevapsız bitti · iade edildi" },
