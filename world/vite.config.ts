@@ -37,7 +37,7 @@ export const STARTUP_JS_MAX = 2.75 * 1024 * 1024;
 
 export const STARTUP_ROOTS = [/[\\/]src[\\/]main\.ts$/, /[\\/]src[\\/]panel[\\/]index\.tsx$/];
 
-export const LAZY = [/[\\/]src[\\/]anim[\\/]kits[\\/](?!kit\.ts$|types\.ts$)/, /[\\/]src[\\/]music[\\/]/];
+export const LAZY = [/[\\/]src[\\/]anim[\\/]kits[\\/](?!kit\.ts$|types\.ts$)/, /[\\/]src[\\/]music[\\/]/, /[\\/]src[\\/]sfx[\\/]/];
 
 export type BuiltChunk = { type: "chunk"; fileName: string; code: string; imports: string[]; isEntry: boolean; moduleIds: string[] };
 
@@ -119,10 +119,22 @@ export const MUSIC_ROUTE = "/music/";
 
 export const MUSIC_DIR = fileURLToPath(new URL("./assets/music/", import.meta.url));
 
+export const SFX_ROUTE = "/sfx/";
+
+export const SFX_DIR = fileURLToPath(new URL("./assets/sfx/", import.meta.url));
+
 export function musicPath(url: string | undefined, dir = MUSIC_DIR): string | null {
+  return mediaPath(MUSIC_ROUTE, url, dir);
+}
+
+export function sfxPath(url: string | undefined, dir = SFX_DIR): string | null {
+  return mediaPath(SFX_ROUTE, url, dir);
+}
+
+export function mediaPath(route: string, url: string | undefined, dir: string): string | null {
   const path = (url ?? "").split("?")[0];
-  if (!path.startsWith(MUSIC_ROUTE)) return null;
-  const name = path.slice(MUSIC_ROUTE.length);
+  if (!path.startsWith(route)) return null;
+  const name = path.slice(route.length);
   if (!/^[a-z0-9][a-z0-9-]{0,90}\.opus$/.test(name)) return null;
   const file = join(dir, name);
   try {
@@ -142,9 +154,17 @@ export function byteRange(header: string | undefined, size: number): [number, nu
 }
 
 export function musicMiddleware(dir = MUSIC_DIR): Connect.NextHandleFunction {
+  return mediaMiddleware(MUSIC_ROUTE, dir);
+}
+
+export function sfxMiddleware(dir = SFX_DIR): Connect.NextHandleFunction {
+  return mediaMiddleware(SFX_ROUTE, dir);
+}
+
+export function mediaMiddleware(route: string, dir: string): Connect.NextHandleFunction {
   return (req: IncomingMessage, res: ServerResponse, next: Connect.NextFunction) => {
-    if (!(req.url ?? "").startsWith(MUSIC_ROUTE)) return next();
-    const file = musicPath(req.url, dir);
+    if (!(req.url ?? "").startsWith(route)) return next();
+    const file = mediaPath(route, req.url, dir);
     if (!file || (req.method !== "GET" && req.method !== "HEAD")) {
       res.statusCode = 404;
       return res.end();
@@ -167,14 +187,16 @@ export function musicMiddleware(dir = MUSIC_DIR): Connect.NextHandleFunction {
   };
 }
 
-export function musicFiles(dir = MUSIC_DIR): Plugin {
+export function musicFiles(dir = MUSIC_DIR, sfx = SFX_DIR): Plugin {
   return {
     name: "engram-world-music",
     configureServer(server) {
       server.middlewares.use(musicMiddleware(dir));
+      server.middlewares.use(sfxMiddleware(sfx));
     },
     configurePreviewServer(server) {
       server.middlewares.use(musicMiddleware(dir));
+      server.middlewares.use(sfxMiddleware(sfx));
     },
   };
 }

@@ -3,6 +3,7 @@ import {
   AlarmClock,
   ArrowRight,
   ArrowUpRight,
+  AudioLines,
   Bell,
   Bot,
   Boxes,
@@ -653,6 +654,76 @@ function MusicCredits() {
   );
 }
 
+function loadSfxCredits(): Promise<import("../sfx/catalogue").SfxCreditGroup[]> {
+  return import("../sfx/catalogue").then((c) => c.sfxCredits());
+}
+
+function SfxList({ c }: { c: InfoCopy["about"]["sfx"] }) {
+  const [groups, setGroups] = useState<import("../sfx/catalogue").SfxCreditGroup[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    void loadSfxCredits().then((g) => {
+      if (live) setGroups(g);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (!groups) return <p className="mt-2 text-[12.5px] text-muted-foreground">{c.loading}</p>;
+  return (
+    <div data-selectable className="mt-2 max-h-[420px] space-y-4 overflow-auto pr-1 scrollbar-thin">
+      {groups.map((g) => (
+        <div key={g.key} data-sfx-group={g.key}>
+          <p className="mb-1.5 flex items-baseline justify-between gap-3 text-[12px] font-medium text-brand-lavender">
+            <span>{c.groups[g.key]}</span>
+            <span className="text-muted-foreground tabular-nums">{fill(c.count, { n: g.sounds })}</span>
+          </p>
+          <ul className="divide-y divide-border/50 rounded-xl bg-background/40 ring-1 ring-inset ring-border/60">
+            {g.credits.map((s) => (
+              <li key={s.ids[0]} data-sfx-credit={s.ids.join(" ")} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-3.5 py-2.5">
+                <span className="min-w-0 text-[13px] text-foreground [overflow-wrap:anywhere]">
+                  <span className="font-medium">{s.title}</span>
+                  <span className="text-muted-foreground"> · {s.author}</span>
+                  {s.ids.length > 1 ? <span className="text-muted-foreground tabular-nums"> · {fill(c.count, { n: s.ids.length })}</span> : null}
+                </span>
+                <span className="flex shrink-0 items-center gap-3 text-[12px]">
+                  <a href={s.licence_url} target="_blank" rel="noopener noreferrer" className="text-foreground/80 underline-offset-2 hover:underline">
+                    {s.licence}
+                  </a>
+                  {s.source.startsWith("https://") ? (
+                    <a href={s.source} target="_blank" rel="noopener noreferrer" className="text-brand-lavender underline-offset-2 hover:underline">
+                      {c.source}
+                    </a>
+                  ) : null}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SfxCredits() {
+  const { m } = useCopy();
+  const c = m.about.sfx;
+  return (
+    <section data-info-sfx className="rounded-[22px] bg-card/50 p-6 ring-1 ring-inset ring-border/70">
+      <div className="flex min-w-0 items-start gap-3.5">
+        <Tile icon={AudioLines} tone="cyan" size="sm" />
+        <div className="min-w-0 flex-1">
+          <p className="text-[16px] font-semibold text-foreground">{c.title}</p>
+          <p className="mt-0.5 text-[13px] leading-6 text-muted-foreground">{c.body}</p>
+          <Disclosure label={c.show} openLabel={c.hide} className="mt-2">
+            <SfxList c={c} />
+          </Disclosure>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function About() {
   const { m } = useCopy();
   const a = m.about;
@@ -771,6 +842,8 @@ function About() {
       </section>
 
       <MusicCredits />
+
+      <SfxCredits />
 
       <div className="grid gap-4 md:grid-cols-2">
         <section className="min-w-0 rounded-[22px] bg-card/50 p-6 ring-1 ring-inset ring-border/70">

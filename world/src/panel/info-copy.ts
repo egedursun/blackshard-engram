@@ -80,6 +80,7 @@ export type InfoCopy = {
     developer: { title: string; role: string; website: string; contact: string; repository: string };
     notices: { title: string; body: string; ui: string; server: string; show: string; hide: string };
     music: { title: string; body: string; show: string; hide: string; loading: string; source: string; ambient: string; count: string };
+    sfx: { title: string; body: string; show: string; hide: string; loading: string; source: string; count: string; groups: Record<"footsteps" | "water" | "machines" | "robots" | "ambience" | "life", string> };
   };
 };
 
@@ -365,6 +366,16 @@ const tr: InfoCopy = {
     developer: { title: "Geliştirici", role: "BlackShard'ın ve Engram World'ün yaratıcısı", website: "Web sitesi", contact: "İletişim", repository: "Depo" },
     notices: { title: "Apache 2.0 notları", body: "Lisansın istediği NOTICE metinleri, depodaki hâliyle.", ui: "Arayüz kiti", server: "Evren sunucusu", show: "Metni göster", hide: "Metni gizle" },
     music: { title: "Müzik kredileri", body: "Evrende çalan bütün parçalar uygulamayla gelir. Hepsi CC0 ya da CC BY lisanslıdır, biri de kamu malıdır; her parçanın adı, sanatçısı, lisansı ve kaynağı burada.", show: "Listeyi göster", hide: "Listeyi gizle", loading: "Liste yükleniyor…", source: "Kaynak", ambient: "Ortam müziği", count: "{n} parça" },
+    sfx: {
+      title: "Ses efekti kredileri",
+      body: "Ayak seslerinden suya, makinelerden ortam sesine kadar evrende duyduğun bütün efektler uygulamayla gelir. Hepsi CC0 ya da CC BY lisanslıdır. Her biri kısaltıldı, tek kanala indirildi, ses düzeyi eşitlendi ve Opus olarak kodlandı; döngüler dikişsiz olacak biçimde birleştirildi. Her sesin adı, yapanı, lisansı ve kaynağı burada.",
+      show: "Listeyi göster",
+      hide: "Listeyi gizle",
+      loading: "Liste yükleniyor…",
+      source: "Kaynak",
+      count: "{n} ses",
+      groups: { footsteps: "Ayak sesleri", water: "Su", machines: "Makineler", robots: "Robotlar", ambience: "Ortam", life: "Ev yaşamı" },
+    },
   },
 };
 
@@ -650,6 +661,16 @@ const en: InfoCopy = {
     developer: { title: "Developer", role: "Creator of BlackShard and Engram World", website: "Website", contact: "Contact", repository: "Repository" },
     notices: { title: "Apache 2.0 notices", body: "The NOTICE texts the licence asks for, as they are in the repository.", ui: "Interface kit", server: "World server", show: "Show the text", hide: "Hide the text" },
     music: { title: "Music credits", body: "Every track that plays in the world ships with the app. All of them are CC0 or CC BY, and one is in the public domain; each track's title, artist, licence and source are here.", show: "Show the list", hide: "Hide the list", loading: "Loading the list…", source: "Source", ambient: "Ambient music", count: "{n} tracks" },
+    sfx: {
+      title: "Sound effect credits",
+      body: "Every effect you hear in the world, from footsteps and water to machines and ambience, ships with the app. All of them are CC0 or CC BY. Each one was trimmed, mixed to mono, levelled and encoded as Opus, and loops were joined so they repeat without a seam. Each sound's title, maker, licence and source are here.",
+      show: "Show the list",
+      hide: "Hide the list",
+      loading: "Loading the list…",
+      source: "Source",
+      count: "{n} sounds",
+      groups: { footsteps: "Footsteps", water: "Water", machines: "Machines", robots: "Robots", ambience: "Ambience", life: "Everyday life" },
+    },
   },
 };
 

@@ -54,7 +54,8 @@
       "../server/NOTICE": "licenses/SERVER-NOTICE",
       "../src/ui/NOTICE": "licenses/SCREEN-NOTICE",
       "THIRD_PARTY_NOTICES.md": "licenses/THIRD_PARTY_NOTICES.md",
-      "../assets/music/": "music/"
+      "../assets/music/": "music/",
+      "../assets/sfx/": "sfx/"
     },
     "windows": {
       "nsis": {

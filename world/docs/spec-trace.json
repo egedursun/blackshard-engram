@@ -18,7 +18,7 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "src/main.ts:407",
+     "at": "src/main.ts:412",
      "has": "if (live && world) {"
     },
     {
@@ -575,7 +575,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:407",
+     "at": "src/main.ts:412",
      "has": "if (live && world) {"
     },
     {
@@ -1520,7 +1520,7 @@
      "has": "pub fn launch"
     },
     {
-     "at": "desktop/src/screen.rs:75",
+     "at": "desktop/src/screen.rs:94",
      "has": "pub fn router"
     }
    ],
@@ -1542,11 +1542,11 @@
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:880",
+     "at": "desktop/src/shell.rs:887",
      "has": "pub fn on_event"
     },
     {
-     "at": "desktop/src/shell.rs:646",
+     "at": "desktop/src/shell.rs:649",
      "has": "fn install_tray"
     }
    ],
@@ -1564,11 +1564,11 @@
    "text": "Quitting the app stops the server.",
    "impl": [
     {
-     "at": "desktop/src/shell.rs:880",
+     "at": "desktop/src/shell.rs:887",
      "has": "pub fn on_event"
     },
     {
-     "at": "desktop/src/shell.rs:924",
+     "at": "desktop/src/shell.rs:931",
      "has": "pub fn stop"
     }
    ],
@@ -1585,7 +1585,7 @@
    "text": "Other people open the same screen from a browser, served by the server next to its API.",
    "impl": [
     {
-     "at": "desktop/src/screen.rs:75",
+     "at": "desktop/src/screen.rs:94",
      "has": "pub fn router"
     }
    ],
@@ -1849,7 +1849,7 @@
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
-     "at": "src/main.ts:407",
+     "at": "src/main.ts:412",
      "has": "if (live && world) {"
     }
    ],
@@ -2890,7 +2890,7 @@
      "has": "export class Feed"
     },
     {
-     "at": "src/main.ts:477",
+     "at": "src/main.ts:483",
      "has": "const state"
     },
     {
@@ -2898,7 +2898,7 @@
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
-     "at": "src/main.ts:407",
+     "at": "src/main.ts:412",
      "has": "if (live && world) {"
     }
    ],
@@ -3845,7 +3845,7 @@
      "has": "lights("
     },
     {
-     "at": "src/main.ts:409",
+     "at": "src/main.ts:414",
      "has": "board?.update(live.lights());"
     }
    ],
@@ -13155,7 +13155,7 @@
    "text": "The camera follows the character.",
    "impl": [
     {
-     "at": "src/main.ts:503",
+     "at": "src/main.ts:509",
      "has": "if (controls.follow) {"
     },
     {
@@ -13163,7 +13163,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:420",
+     "at": "src/main.ts:425",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -13370,7 +13370,7 @@
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:186",
+     "at": "vite.config.ts:208",
      "has": "plugins:"
     },
     {
@@ -13462,7 +13462,7 @@
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:186",
+     "at": "vite.config.ts:208",
      "has": "plugins:"
     },
     {
@@ -13486,7 +13486,7 @@
    "text": "Target is 60 fps on a mid-range laptop.",
    "impl": [
     {
-     "at": "src/main.ts:543",
+     "at": "src/main.ts:549",
      "has": "const hook"
     }
    ],
@@ -14277,7 +14277,7 @@
      "has": "update("
     },
     {
-     "at": "src/main.ts:413",
+     "at": "src/main.ts:418",
      "has": "building.update("
     }
    ],
@@ -14476,7 +14476,7 @@
    "text": "Items between the camera and the character turn translucent.",
    "impl": [
     {
-     "at": "src/main.ts:376",
+     "at": "src/main.ts:381",
      "has": "const live"
     },
     {
@@ -14484,7 +14484,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:415",
+     "at": "src/main.ts:420",
      "has": "if (lead) updateGhosts(lead.x, lead.y,"
     }
    ],
@@ -17427,7 +17427,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:420",
+     "at": "src/main.ts:425",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -17818,7 +17818,7 @@
      "has": "pub fn quick"
     },
     {
-     "at": "src/main.ts:407",
+     "at": "src/main.ts:412",
      "has": "if (live && world) {"
     }
    ],
@@ -17871,7 +17871,7 @@
      "has": "pub fn rest"
     },
     {
-     "at": "desktop/src/shell.rs:880",
+     "at": "desktop/src/shell.rs:887",
      "has": "pub fn on_event"
     }
    ],
@@ -20316,10 +20316,11 @@
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
     "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
     "tests/bath-frost.test.ts::frosts the toilet while occupied and keeps it frosted at rest",
-    "tests/bath-frost.test.ts::lights a #ff5f7e DOLU lamp only while the toilet is occupied"
+    "tests/bath-frost.test.ts::lights a #ff5f7e DOLU lamp only while the toilet is occupied",
+    "tests/sfx/director.test.ts::plays the flush as the engram leaves the toilet, not while it sits"
    ],
    "status": "PARTIAL",
-   "note": "Since #102 the frosted cabin and the DOLU lamp while occupied are tested; the WC sign, the door closing and the flush sound (the screen has no audio) are not."
+   "note": "Since #102 the frosted cabin and the DOLU lamp while occupied are tested, and the flush now plays from the toilet as the engram leaves; the WC sign and the door closing are not."
   },
   {
    "id": "B1-42",
@@ -24880,7 +24881,7 @@
   {
    "id": "B1-41",
    "owner": "world-anims",
-   "note": "Since #102 the frosted cabin and the DOLU lamp while occupied are tested; the WC sign, the door closing and the flush sound (the screen has no audio) are not."
+   "note": "Since #102 the frosted cabin and the DOLU lamp while occupied are tested, and the flush now plays from the toilet as the engram leaves; the WC sign and the door closing are not."
   },
   {
    "id": "B1-42",

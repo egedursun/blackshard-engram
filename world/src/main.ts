@@ -332,11 +332,16 @@ const deltas: number[] = [];
 const audio = worldAudio();
 audio.useRooms(roomOf);
 let music: import("./music/start").Music | null = null;
+let sfx: import("./sfx/start").Sfx | null = null;
 if (live && opts.frozenAt === null) {
   void import("./music/start").then(({ startMusic }) => {
     music = startMusic(audio, musicAt);
   });
+  void import("./sfx/start").then(({ startSfx }) => {
+    sfx = startSfx(audio, musicAt.part);
+  });
   bus.on((batch) => music?.take(batch));
+  bus.on((batch) => sfx?.take(batch));
   view.subscribe((m) => music?.agent(m.agent));
 }
 const hearFrom = (lead: { x: number; y: number } | null) => {
@@ -421,6 +426,7 @@ function render(): void {
       followFrame(dt);
     }
     hearFrom(lead);
+    sfx?.frame(frames, building.doorOpen(), nowMs / 1000);
     world.frameMarks({ quaternion: stage.camera.quaternion, perPx: (stage.camera.right - stage.camera.left) / stage.camera.zoom / (canvas.clientWidth || window.innerWidth) });
     show(hud, `${demoLabel(lead?.move ?? "idle", lead?.phase ?? "idle")}\n${hint()}`);
     items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
