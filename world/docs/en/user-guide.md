@@ -34,7 +34,7 @@ A single-storey station of 17 rooms, close to square, around a central corridor.
 | Bedroom | Bed, cryo pod, wardrobe, mirror, aquarium, hanging chair, telescope and a wine corner |
 | Bathroom | Washbasin, shower, toilet and washing machine |
 | Gym | Treadmill, weight bench, pull-up bar, punch bag and jump rope |
-| Music room | A furnished listening room in the east wing |
+| Music room | A grand piano, a harp, a guitar, a violin and a flute, and a listening corner |
 | Terrace | Under a glass dome: an ashtray stand, a cigar chair, a samovar, a stove for Turkish coffee on hot sand and an ice-cream counter |
 | Bar | A back-bar, a counter with five stools, lounge corners and a jukebox |
 | Game room | A retro arcade lounge: console, pool table, table tennis, foosball, dartboard, two arcade cabinets and pinball |
@@ -70,13 +70,14 @@ A new message, a robot report or a trigger cuts a meal, sleep, exercise or a pas
 
 ### Pastimes
 
-With no work to do, the engram passes the time. Every few minutes (1 to 3 by default) it picks one of 43 pastimes that change no need, weighted by the time of day; you can also ask it for one. Long pastimes come at most once an hour.
+With no work to do, the engram passes the time. Every few minutes (1 to 3 by default) it picks one of 48 pastimes that change no need, weighted by the time of day; you can also ask it for one. Long pastimes come at most once an hour.
 
 - **Hot drinks and wine:** one of 23 hot drinks from the coffee machine, or red, white or rosé at the bedroom's wine corner, each made in its own vessel.
 - **Around the house:** lounging on the sofa, a spin on the swivel chair, a puzzle, stargazing, the plants, a handheld game, the wardrobe, the mirror, the aquarium, the hanging chair, the telescope, laundry, the chess table, the planet model, the galleries, the garden, the water wall, the showcases, the sculpture, a window seat, a bench, a console and the planters.
 - **Books:** the engram reads a particular book from 91 Turkish and world classics in 23 genres, each genre with its own cover. A book keeps its place in steps of 20%. It reads at the bookshelf or in bed, whichever is nearer.
 - **TV:** 17 channels with named programmes. The news shows headlines from the engram's own world (robot jobs, Collective rooms, recent activity), and the weather channel shows a forecast. The engram watches from the sofa with the remote and remembers what it saw.
 - **Music:** it puts on a track from the music player in the living room; see [Music and sound](#music-and-sound).
+- **The music room:** the grand piano, the harp, the guitar, the violin and the flute, each a pastime of its own. The engram sits at the piano and the harp, plays the guitar on its lap, and plays the violin and the flute standing, its hands following a short tune on each. The instruments make no sound yet.
 - **Snacks:** one of 89 named snacks and fruits, each with its own model and way of being eaten, from the fridge, the walnut pantry or the fruit bowl. Snacks change no need.
 - **The bar:** the engram makes one of 28 drinks behind the counter and drinks it on a stool.
 - **The terrace:** a cigarette, a cigar, tea from the samovar, Turkish coffee made on hot sand, and ice cream.

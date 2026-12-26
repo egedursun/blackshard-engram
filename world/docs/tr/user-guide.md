@@ -34,7 +34,7 @@ Ortadaki koridorun çevresinde, kareye yakın, tek katlı, 17 odalı bir istasyo
 | Yatak odası | Yatak, kriyo kapsülü, gardırop, ayna, akvaryum, asma koltuk, teleskop ve şarap köşesi |
 | Banyo | Lavabo, duş, tuvalet ve çamaşır makinesi |
 | Spor odası | Koşu bandı, ağırlık sehpası, barfiks demiri, kum torbası ve atlama ipi |
-| Müzik odası | Doğu kanadında döşenmiş bir dinleme odası |
+| Müzik odası | Kuyruklu piyano, arp, gitar, keman ve flüt; bir de dinleme köşesi |
 | Teras | Cam bir kubbe altında: kül tablası standı, puro koltuğu, semaver, kumda Türk kahvesi ocağı ve dondurma tezgâhı |
 | Bar | Arka bar, beş taburelik tezgâh, oturma köşeleri ve bir müzik kutusu |
 | Oyun odası | Retro bir oyun salonu: konsol, bilardo masası, masa tenisi, langırt, dart tahtası, iki oyun makinesi ve tilt |
@@ -70,13 +70,14 @@ Yeni bir mesaj, bir robot raporu ya da bir tetikleyici yemeği, uykuyu, egzersiz
 
 ### Oyalanmalar
 
-Yapacak iş yokken engram vakit geçirir. Birkaç dakikada bir (varsayılan 1-3) hiçbir ihtiyacı değiştirmeyen 43 oyalanmadan birini günün saatine göre ağırlıklandırarak seçer; ondan bir tane de isteyebilirsin. Uzun oyalanmalar saatte en fazla bir kez gelir.
+Yapacak iş yokken engram vakit geçirir. Birkaç dakikada bir (varsayılan 1-3) hiçbir ihtiyacı değiştirmeyen 48 oyalanmadan birini günün saatine göre ağırlıklandırarak seçer; ondan bir tane de isteyebilirsin. Uzun oyalanmalar saatte en fazla bir kez gelir.
 
 - **Sıcak içecekler ve şarap:** kahve makinesinden 23 sıcak içecekten biri ya da yatak odasının şarap köşesinde kırmızı, beyaz veya roze; her biri kendi kabında hazırlanır.
 - **Evin içinde:** kanepede uzanmak, döner sandalyede bir tur, yapboz, yıldızları seyretmek, bitkiler, el konsolu, gardırop, ayna, akvaryum, asma koltuk, teleskop, çamaşır, satranç masası, gezegen modeli, galeriler, bahçe, su duvarı, vitrinler, heykel, pencere oturağı, bank, konsol ve saksılar.
 - **Kitaplar:** engram 23 türde, her türün kendi kapağıyla 91 Türk ve dünya klasiğinden belirli bir kitabı okur. Kitap kaldığı yeri yüzde 20'lik adımlarla tutar. Kitaplıkta ya da yatakta, hangisi yakınsa orada okur.
 - **Televizyon:** adlı programlarıyla 17 kanal. Haberler engramın kendi dünyasından başlıklar gösterir (robot işleri, Collective odaları, son etkinlikler), hava durumu kanalı bir tahmin gösterir. Engram kumandayla kanepeden izler ve gördüğünü hatırlar.
 - **Müzik:** salondaki müzik çalardan bir parça açar; bkz. [Müzik ve ses](#müzik-ve-ses).
+- **Müzik odası:** kuyruklu piyano, arp, gitar, keman ve flüt; her biri ayrı bir oyalanma. Engram piyanoda ve arpta oturur, gitarı kucağında çalar, kemanı ve flütü ayakta çalar; elleri her çalgıda kısa bir ezgiyi izler. Çalgılar henüz ses çıkarmıyor.
 - **Atıştırmalıklar:** her birinin kendi modeli ve yeniş biçimi olan 89 adlı atıştırmalık ve meyveden biri; buzdolabından, ceviz kilerden ya da meyve tabağından. Atıştırmalıklar hiçbir ihtiyacı değiştirmez.
 - **Bar:** engram tezgâhın arkasında 28 içkiden birini hazırlar ve bir taburede içer.
 - **Teras:** sigara, puro, semaverden çay, kumda pişen Türk kahvesi ve dondurma.
