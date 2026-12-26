@@ -40,7 +40,7 @@ function screen(agent: ActorView) {
   const live = new LiveState(clock, "male");
   const world = buildWorld(null);
   const env = (event: ServerEvent, t: number): ServerEnvelope => ({ seq: 1, server_time: t, event });
-  const snapshot = { type: "snapshot", world: { world_id: 1, name: "", open: true, reason: null, key_person: false }, connection: { connection_id: 1, name: "", alive: true, blackshard: "ready", hooks: "linked", warning: null, engram: null }, jobs: [], actors: [agent], items: [], approvals: [], docks: restingDocks(), needs: null, activity: null, chat: { answering: null, queued: [] }, limits: { attachments_max: 1, attachments_total_bytes: 1 }, calendar: NOON } as ServerEvent;
+  const snapshot = { type: "snapshot", world: { world_id: 1, name: "", open: true, reason: null, key_person: false }, connection: { connection_id: 1, name: "", alive: true, blackshard: "ready", hooks: "linked", warning: null, engram: null }, jobs: [], actors: [agent], items: [], approvals: [], docks: restingDocks(), needs: null, activity: null, chat: { answering: null, queued: [] }, limits: { attachments_max: 1, attachments_total_bytes: 1 }, calendar: NOON, chores: { chores: [] } } as ServerEvent;
   live.apply([env(snapshot, S0)]);
   return {
     world,

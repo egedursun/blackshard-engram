@@ -218,7 +218,7 @@ describe("every kind World logs is told as a sentence", () => {
     const tool = /pub const TOOL: &str = "([^"]+)";/.exec(games)![1];
     const played = [.../pub fn as_str\(self\)[^{]*\{\s*match self \{([\s\S]*?)\n\s*\}/.exec(games)![1].matchAll(/=> "([^"]+)"/g)].map((m) => `${tool}_${m[1]}`);
     expect(played.length).toBeGreaterThan(0);
-    const logged = [...firsts(LIFE_RS, "LIFE"), ...firsts(LIFE_RS, "LEISURE"), ...firsts(LIFE_RS, "ASKED"), ...firsts(LIFE_RS, "STAGED"), ...played];
+    const logged = [...firsts(LIFE_RS, "LIFE"), ...firsts(LIFE_RS, "LEISURE"), ...firsts(LIFE_RS, "ASKED"), ...firsts(LIFE_RS, "STAGED"), ...played, ...firsts(rust("rules/chores.rs"), "CHORE_ITEMS")];
     const offered = namesFor("leisure", "en").map((o) => o.value);
     expect(offered.filter((v) => !logged.includes(v) && v !== CONSTS.CRYO_IN && v !== CONSTS.CRYO_OUT)).toEqual([]);
     expect(logged.filter((v) => !offered.includes(v))).toEqual([]);

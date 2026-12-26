@@ -40,6 +40,7 @@ function snapshot(agent: ActorView, open: boolean): ServerEvent {
     chat: { answering: null, queued: [] },
     limits: { attachments_max: 1, attachments_total_bytes: 1 },
     calendar: NOON,
+    chores: { chores: [] },
   } as ServerEvent;
 }
 
