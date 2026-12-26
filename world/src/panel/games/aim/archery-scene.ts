@@ -2,7 +2,9 @@ import * as THREE from "three";
 import { G, M, mat, put } from "../../../items/kit";
 import type { Look } from "../../../character/outfit";
 import type { SkillHost } from "../skill3d/host";
-import { disc, flatten, gradient, instanced, lights, type Pool } from "./common";
+import { gradient } from "../../../scene/aim-canvas";
+import { TINTABLE } from "../../../scene/theme";
+import { disc, flatten, instanced, lights, type Pool } from "./common";
 import { arrow } from "./props/arrow";
 import { createBow, type BowRig } from "./props/bow";
 import { bowHand } from "./props/hand";
@@ -166,7 +168,7 @@ function drift(season: Season): { mesh: THREE.InstancedMesh; step(speed: number,
   const n = B.drift.count;
   const leaf = season === "autumn";
   const size: [number, number, number] = leaf ? [0.035, 0.022, 0.002] : [0.012, 0.012, 0.004];
-  const mesh = new THREE.InstancedMesh(G.box(...size), mat("#ffffff", { rough: 0.8, side: THREE.DoubleSide }), n);
+  const mesh = new THREE.InstancedMesh(G.box(...size), mat(TINTABLE, { rough: 0.8, side: THREE.DoubleSide }), n);
   mesh.name = "fx.drift";
   mesh.frustumCulled = false;
   const tones = DRIFT_TONES[season].map((c) => new THREE.Color(c));
@@ -216,7 +218,7 @@ export function createArcheryScene(host: SkillHost, look: Look, tones: { mine: s
   scene.add(dr.mesh);
   const mine = new THREE.Color(tones.mine);
   const theirs = new THREE.Color(tones.theirs);
-  const pool: Pool = instanced(arrow("#ffffff", "arrow.proto"), (m) => (m as THREE.MeshStandardMaterial).color?.getHex() === 0xffffff, B.arrows, "arrow");
+  const pool: Pool = instanced(arrow(TINTABLE, "arrow.proto"), (m) => (m as THREE.MeshStandardMaterial).color?.getHex() === 0xffffff, B.arrows, "arrow");
   for (const m of pool.mesh) scene.add(m);
   const flat = (g: THREE.Object3D, name: string) => flatten(g, name);
   const viewBow: BowRig = createBow({ soft: true, ghost: true, flat });

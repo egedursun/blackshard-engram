@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { G, M, mat, put } from "../../../../items/kit";
 import { arrow } from "./arrow";
+import { BOW_SOFT } from "../../../../scene/theme";
 import { PROP_TONES as T } from "./tones";
 import { BOW as B, ARROW as A } from "./sizes";
 
@@ -34,7 +35,7 @@ const PROFILE: [number, number, number, number, number][] = [
   [-0.3175, -0.06, 0.06, 0.044, 0],
 ];
 
-const SOFT = { toward: "#8d9db3", amount: 0.2 };
+const SOFT = BOW_SOFT;
 
 function tone(c: string, soft: boolean): string {
   return soft ? `#${new THREE.Color(c).lerp(new THREE.Color(SOFT.toward), SOFT.amount).getHexString()}` : c;

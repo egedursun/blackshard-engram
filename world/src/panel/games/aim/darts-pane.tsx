@@ -279,7 +279,7 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
     if (hud.current.hold) hud.current.hold.textContent = `${num(hold, lang)} s`;
     if (hud.current.tempo && inp.phase === "keys") {
       const e = ((((now - inp.pressedAt) / 1000) % DART_INPUT.pulse) / DART_INPUT.pulse) * 100;
-      hud.current.tempo.style.left = `${e}%`;
+      hud.current.tempo.style.width = `${e}%`;
     }
   };
 
@@ -473,7 +473,9 @@ export function DartsPane({ game, view, name }: { game: GameView; view: DartsVie
                 <span className="absolute inset-y-0 left-[40%] w-[20%] bg-success/40" />
                 <span ref={(el) => {
                   hud.current.tempo = el;
-                }} className="absolute -top-0.5 h-2.5 w-0.5 rounded bg-white" style={{ left: "50%" }} />
+                }} className="absolute inset-y-0 left-0" style={{ width: "50%" }}>
+                  <span className="absolute -top-0.5 right-0 h-2.5 w-0.5 translate-x-1/2 rounded bg-white" />
+                </span>
               </span>
             </span>
           </div>

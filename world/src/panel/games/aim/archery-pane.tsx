@@ -10,7 +10,7 @@ import { useGame, useGameStore } from "../store";
 import { fillIn } from "../words";
 import { createArcheryScene, type ArcheryScene, type BowFrame, type Season, type Tone } from "./archery-scene";
 import { bowRoutine, ease, hashOf, stepAt, type Routine } from "./routine";
-import { AIM_BUDGET, BOW_INPUT, BOW_SWAY, RESULT_MS } from "./rules";
+import { AIM_BUDGET, BOW_INPUT, BOW_SWAY, RESULT_MS, WIND_STEP } from "./rules";
 import { publishShown } from "./shown";
 import { ambience, cue, preloadArchery } from "./sounds";
 import { makeSway } from "./sway";
@@ -91,10 +91,12 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
   const input = useRef<Input>({ ...FRESH, keys: new Set() });
   const scene = useRef<ArcheryScene | null>(null);
   const receivedAt = useRef(performance.now());
-  const hud = useRef<{ draw: HTMLElement | null; hold: HTMLElement | null; holdNeedle: HTMLElement | null; wind: HTMLElement | null; windArrow: HTMLElement | null; live: HTMLElement | null }>({ draw: null, hold: null, holdNeedle: null, wind: null, windArrow: null, live: null });
+  const hud = useRef<{ draw: HTMLElement | null; hold: HTMLElement | null; holdNeedle: HTMLElement | null; wind: HTMLElement | null; live: HTMLElement | null }>({ draw: null, hold: null, holdNeedle: null, wind: null, live: null });
   const [, setTick] = useState(0);
   const [pop, setPop] = useState<{ text: string; sub: string; tone: Tone } | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
+  const windDir = useRef(Math.round(((view.wind.from + 180) % 360) / WIND_STEP) * WIND_STEP);
+  const [toward, setToward] = useState(windDir.current);
   const live = game.status === "playing" || game.status === "ready";
   const yourTurn = live && game.turn === "owner";
   const mine = yourTurn && !playing.current;
@@ -191,7 +193,11 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
     f.time = now / 1000;
     f.still = reduced;
     if (hud.current.wind) hud.current.wind.textContent = `${num(wn.speed, lang)} m/s`;
-    if (hud.current.windArrow) hud.current.windArrow.style.transform = `rotate(${(wn.from + 180) % 360}deg)`;
+    const toward = Math.round(((wn.from + 180) % 360) / WIND_STEP) * WIND_STEP;
+    if (toward !== windDir.current) {
+      windDir.current = toward;
+      setToward(toward);
+    }
     sound.current?.set(wn.speed);
     const p = playing.current;
     if (!p) {
@@ -302,7 +308,7 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
     f.aim = [(inp.aim[0] + sx) * k, -40 + (inp.aim[1] + sy + 40) * k];
     if (hud.current.draw) hud.current.draw.style.width = `${Math.round(inp.draw * 100)}%`;
     if (hud.current.hold) hud.current.hold.textContent = `${num(hold, lang)} s`;
-    if (hud.current.holdNeedle) hud.current.holdNeedle.style.left = `${Math.min(100, (hold / (BOW_SWAY.steady + BOW_SWAY.grow)) * 100)}%`;
+    if (hud.current.holdNeedle) hud.current.holdNeedle.style.width = `${Math.min(100, (hold / (BOW_SWAY.steady + BOW_SWAY.grow)) * 100)}%`;
   };
 
   const loose = (pluckX: number, pluckY: number) => {
@@ -454,9 +460,7 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
         <div className="pointer-events-none absolute top-2.5 right-2.5" data-wind>
           <span className={CHIP}>
             <span className="text-white/70">{w.wind}</span>
-            <span ref={(el) => {
-                  hud.current.windArrow = el;
-                }} aria-hidden="true" className="inline-block text-[13px] text-warning" style={{ transform: `rotate(${(wn.from + 180) % 360}deg)` }}>
+            <span aria-hidden="true" className="inline-block text-[13px] text-warning" style={{ transform: `rotate(${toward}deg)` }}>
               ↑
             </span>
             <b ref={(el) => {
@@ -481,7 +485,9 @@ export function ArcheryPane({ game, view, name }: { game: GameView; view: Archer
                 <span className="absolute inset-y-0 bg-success/40" style={{ left: `${(BOW_SWAY.settle[1] / (BOW_SWAY.steady + BOW_SWAY.grow)) * 100}%`, width: `${((BOW_SWAY.steady - BOW_SWAY.settle[1]) / (BOW_SWAY.steady + BOW_SWAY.grow)) * 100}%` }} />
                 <span ref={(el) => {
                   hud.current.holdNeedle = el;
-                }} className="absolute -top-0.5 h-2.5 w-0.5 rounded bg-white" style={{ left: "0%" }} />
+                }} className="absolute inset-y-0 left-0" style={{ width: "0%" }}>
+                  <span className="absolute -top-0.5 right-0 h-2.5 w-0.5 translate-x-1/2 rounded bg-white" />
+                </span>
               </span>
               <b ref={(el) => {
                   hud.current.hold = el;
