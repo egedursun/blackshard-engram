@@ -593,10 +593,14 @@ function Shortcuts() {
   );
 }
 
-type CreditsModule = { groups: import("../music/catalogue").CreditGroup[]; names: typeof import("../music/genres").GENRE_NAMES };
+type CreditsModule = { groups: import("../music/catalogue").CreditGroup[]; names: typeof import("../music/genres").GENRE_NAMES; notes: import("../sfx/catalogue").SfxCredit[] };
 
 function loadCredits(): Promise<CreditsModule> {
-  return Promise.all([import("../music/catalogue"), import("../music/genres")]).then(([c, g]) => ({ groups: c.credits(), names: g.GENRE_NAMES }));
+  return Promise.all([import("../music/catalogue"), import("../music/genres"), import("../sfx/catalogue")]).then(([c, g, s]) => ({
+    groups: c.credits(),
+    names: g.GENRE_NAMES,
+    notes: s.sfxCredits().find((x) => x.key === "music")?.credits ?? [],
+  }));
 }
 
 function CreditsList({ c, lang }: { c: InfoCopy["about"]["music"]; lang: Lang }) {
@@ -639,6 +643,32 @@ function CreditsList({ c, lang }: { c: InfoCopy["about"]["music"]; lang: Lang })
           </ul>
         </div>
       ))}
+      {list.notes.length ? (
+        <div data-credit-group="instrument-notes">
+          <p className="mb-1.5 flex items-baseline justify-between gap-3 text-[12px] font-medium text-brand-lavender">
+            <span>{c.notes}</span>
+            <span className="text-muted-foreground tabular-nums">{fill(c.noteCount, { n: list.notes.reduce((n, s) => n + s.ids.length, 0) })}</span>
+          </p>
+          <ul className="divide-y divide-border/50 rounded-xl bg-background/40 ring-1 ring-inset ring-border/60">
+            {list.notes.map((s) => (
+              <li key={s.ids[0]} data-note-credit={s.ids.join(" ")} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-3.5 py-2.5">
+                <span className="min-w-0 text-[13px] text-foreground [overflow-wrap:anywhere]">
+                  <span className="font-medium">{s.title}</span>
+                  <span className="text-muted-foreground"> · {s.author}</span>
+                </span>
+                <span className="flex shrink-0 items-center gap-3 text-[12px]">
+                  <a href={s.licence_url} target="_blank" rel="noopener noreferrer" className="text-foreground/80 underline-offset-2 hover:underline">
+                    {s.licence}
+                  </a>
+                  <a href={s.source} target="_blank" rel="noopener noreferrer" className="text-brand-lavender underline-offset-2 hover:underline">
+                    {c.source}
+                  </a>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </div>
   );
 }

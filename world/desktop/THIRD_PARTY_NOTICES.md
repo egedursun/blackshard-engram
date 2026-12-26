@@ -990,7 +990,7 @@ The licences, in full at their addresses:
 
 ## Sound effects
 
-The app ships 177 sound effects in `sfx/` and the screen's `sfx-games/`, each by its own author and under its own licence: CC0, or a Creative Commons licence that allows redistribution with credit. About Engram World lists the same credits. Each recording was trimmed, mixed to mono, levelled and re-encoded to Opus.
+The app ships 180 sound effects in `sfx/` and the screen's `sfx-games/`, each by its own author and under its own licence: CC0, or a Creative Commons licence that allows redistribution with credit. About Engram World lists the same credits. Each recording was trimmed, mixed to mono, levelled and re-encoded to Opus.
 
 | Sound | What | Kind | Title | Author | License | Source |
 |---|---|---|---|---|---|---|
@@ -1137,14 +1137,17 @@ The app ships 177 sound effects in `sfx/` and the screen's `sfx-games/`, each by
 | sfx/flute-81 | Flute note A5 | music | LDFlute_susNV_A4_v1_1.wav | Versilian Studios / Sam Gossner (VSCO 2: Community Edition) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://github.com/sgossner/VSCO-2-CE) |
 | sfx/guitar-48 | Nylon guitar single note D3 (open D string) | music | Clean_D_str_pluck.wav | SpeedY | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/SpeedY/sounds/8389/) |
 | sfx/guitar-60 | Nylon guitar single note B3 (open B string) | music | Clean_B_str_pluck.wav | SpeedY | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/SpeedY/sounds/8386/) |
+| sfx/guitar-64 | Nylon guitar single note E4 (open high E string) | music | Clean_E1st_str_pluck.wav | SpeedY | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/SpeedY/sounds/8394/) |
 | sfx/harp-48 | Concert harp plucked note C3 | music | KSHarp_C3_mf.wav | Versilian Studios / Sam Gossner (VSCO 2: Community Edition) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://github.com/sgossner/VSCO-2-CE) |
 | sfx/harp-60 | Concert harp plucked note B3 (for the C4 slot) | music | KSHarp_B3_mf.wav | Versilian Studios / Sam Gossner (VSCO 2: Community Edition) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://github.com/sgossner/VSCO-2-CE) |
 | sfx/harp-72 | Concert harp plucked note C5 | music | KSHarp_C5_mf.wav | Versilian Studios / Sam Gossner (VSCO 2: Community Edition) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://github.com/sgossner/VSCO-2-CE) |
 | sfx/piano-48 | Acoustic piano note C3 | music | UR1_C3_mf_RR1.wav | Versilian Studios / Sam Gossner (VS Upright Nr. 1, in VSCO 2: Community Edition) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://github.com/sgossner/VSCO-2-CE) |
 | sfx/piano-60 | Acoustic piano note C4 | music | UR1_C4_mf_RR1.wav | Versilian Studios / Sam Gossner (VS Upright Nr. 1, in VSCO 2: Community Edition) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://github.com/sgossner/VSCO-2-CE) |
 | sfx/piano-72 | Acoustic piano note C5 | music | UR1_C5_mf_RR1.wav | Versilian Studios / Sam Gossner (VS Upright Nr. 1, in VSCO 2: Community Edition) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://github.com/sgossner/VSCO-2-CE) |
+| sfx/piano-84 | Acoustic piano note C6 | music | UR1_C6_mf_RR1.wav | Versilian Studios / Sam Gossner (VS Upright Nr. 1, in VSCO 2: Community Edition) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://github.com/sgossner/VSCO-2-CE) |
 | sfx/violin-60 | Solo violin bowed note C4 | music | LLVln_ArcoVib_C4_f.wav | Versilian Studios / Sam Gossner (VSCO 2: Community Edition) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://github.com/sgossner/VSCO-2-CE) |
 | sfx/violin-69 | Solo violin bowed note A4 | music | LLVln_ArcoVib_A4_f.wav | Versilian Studios / Sam Gossner (VSCO 2: Community Edition) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://github.com/sgossner/VSCO-2-CE) |
+| sfx/violin-76 | Solo violin bowed note E5 | music | LLVln_ArcoVib_E5_f.wav | Versilian Studios / Sam Gossner (VSCO 2: Community Edition) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://github.com/sgossner/VSCO-2-CE) |
 | sfx/robot-dock | Robot settling into its dock: a springy mechanical clank | robots | Clank1.wav | BMacZero | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/BMacZero/sounds/94127/) |
 | sfx/robot-lift | Electric lift motor raising a platform | robots | SFX Electric Actuator 2.mp3 | mpuffenbarger | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/mpuffenbarger/sounds/683807/) |
 | sfx/robot-servo-1 | Short small servo whirr | robots | Small servo (arduino) | gpag1 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/gpag1/sounds/520514/) |

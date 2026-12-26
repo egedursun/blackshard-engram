@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { MUSIC } from "../../src/music/catalogue";
 import { GENRE_NAMES } from "../../src/music/genres";
 import { INFO } from "../../src/panel/info-copy";
+import { SFX_CATALOGUE } from "../../src/sfx/catalogue";
+import { INSTRUMENTS } from "../../src/sfx/rules";
 import { COACH_KEY } from "../../src/panel/status";
 import { seriousViolations } from "./axe";
 import { rig, settle, snapshot } from "./rig";
@@ -49,6 +51,16 @@ describe("music credits", () => {
     expect(shown.size).toBe(MUSIC.tracks.length);
     expect(section.querySelector('[data-credit-group="jazz"]')!.textContent).toContain(GENRE_NAMES.jazz.tr);
     expect(section.querySelector('[data-credit-group="ambient"]')!.textContent).toContain(INFO.tr.about.music.ambient);
+    const notes = section.querySelector<HTMLElement>('[data-credit-group="instrument-notes"]')!;
+    expect(notes.textContent).toContain(INFO.tr.about.music.notes);
+    const credited = new Set([...notes.querySelectorAll<HTMLElement>("[data-note-credit]")].flatMap((li) => li.dataset.noteCredit!.split(" ")));
+    for (const id of Object.values(INSTRUMENTS).flatMap((i) => i.samples)) {
+      expect(credited, id).toContain(id);
+      const s = SFX_CATALOGUE.sounds.find((x) => x.id === id)!;
+      const li = [...notes.querySelectorAll<HTMLElement>("[data-note-credit]")].find((x) => x.dataset.noteCredit!.split(" ").includes(id))!;
+      expect(li.textContent).toContain(s.author);
+      expect([...li.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual([s.licence_url, s.source]);
+    }
     expect(await seriousViolations(section)).toEqual([]);
   });
 });
