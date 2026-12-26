@@ -203,6 +203,13 @@ const LIFE_LINES: Record<string, Name> = {
   tea: { tr: "Semaverden çay içti", en: "Had tea from the samovar" },
   turkish_coffee: { tr: "Kumda Türk kahvesi pişirip içti", en: "Made Turkish coffee on hot sand" },
   ice_cream: { tr: "Terasta dondurma yedi", en: "Had ice cream on the terrace" },
+  video_game: { tr: "Konsolda oyun oynadı", en: "Played a console game" },
+  arcade: { tr: "Arcade makinesinde oynadı", en: "Played the arcade cabinet" },
+  pinball: { tr: "Pinball oynadı", en: "Played pinball" },
+  darts: { tr: "Dart attı", en: "Threw darts" },
+  pool: { tr: "Bilardo oynadı", en: "Played pool" },
+  table_tennis: { tr: "Masa tenisi oynadı", en: "Played table tennis" },
+  foosball: { tr: "Langırt oynadı", en: "Played foosball" },
   robot_dock_out: { tr: "Yuvasından çıktı", en: "Left its bay" },
   robot_lift_up: { tr: "Asansörle yukarı çıktı", en: "Came up the lift" },
   robot_dock_in: { tr: "Yuvasına döndü", en: "Went back to its bay" },
@@ -258,6 +265,13 @@ const LIFE_NOW: Record<string, Name> = {
   tea: { tr: "Semaverden çay içiyor", en: "Having tea from the samovar" },
   turkish_coffee: { tr: "Kumda Türk kahvesi pişiriyor", en: "Making Turkish coffee on hot sand" },
   ice_cream: { tr: "Terasta dondurma yiyor", en: "Having ice cream on the terrace" },
+  video_game: { tr: "Konsolda oyun oynuyor", en: "Playing a console game" },
+  arcade: { tr: "Arcade makinesinde oynuyor", en: "Playing the arcade cabinet" },
+  pinball: { tr: "Pinball oynuyor", en: "Playing pinball" },
+  darts: { tr: "Dart atıyor", en: "Throwing darts" },
+  pool: { tr: "Bilardo oynuyor", en: "Playing pool" },
+  table_tennis: { tr: "Masa tenisi oynuyor", en: "Playing table tennis" },
+  foosball: { tr: "Langırt oynuyor", en: "Playing foosball" },
 };
 
 const OTHER: Line = { tr: ["Bir araç kullandı: {x}", "Bir araç kullandı"], en: ["Used a tool: {x}", "Used a tool"] };
