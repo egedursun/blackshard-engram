@@ -33,6 +33,8 @@ export const shell: Messages["shell"] = {
     onScreen: "Profile on screen",
     account: "Account",
     openProfiles: "Open in the background",
+    worldWaiting: "Engram World is waiting",
+    worldWaitingFor: (names: string) => `Engram World is waiting for ${names}`,
     switchProfile: "Switch profile",
     lock: "Lock",
     quit: "Quit BlackShard",

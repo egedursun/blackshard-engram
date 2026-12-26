@@ -18,7 +18,13 @@ export function Toggle({
   hideLabel?: boolean;
 }) {
   return (
-    <label className={cn("flex cursor-pointer items-start gap-3", disabled && "cursor-not-allowed opacity-50", className)}>
+    <label className={cn("flex cursor-pointer items-start justify-between gap-4", disabled && "cursor-not-allowed opacity-50", className)}>
+      {!hideLabel && (label || description) && (
+        <span className="min-w-0 space-y-0.5">
+          <span className="block text-[13px] font-medium text-foreground/90">{label}</span>
+          {description && <span className="block text-[11.5px] leading-4 text-muted-foreground">{description}</span>}
+        </span>
+      )}
       <button
         type="button"
         role="switch"
@@ -33,12 +39,6 @@ export function Toggle({
       >
         <span className={cn("inline-block size-4 rounded-full bg-white shadow transition-transform", checked ? "translate-x-[18px]" : "translate-x-0.5")} />
       </button>
-      {!hideLabel && (label || description) && (
-        <span className="min-w-0 space-y-0.5">
-          <span className="block text-[13px] font-medium text-foreground/90">{label}</span>
-          {description && <span className="block text-[11.5px] leading-4 text-muted-foreground">{description}</span>}
-        </span>
-      )}
     </label>
   );
 }

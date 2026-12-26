@@ -460,6 +460,10 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: crate::minigames::store::SCHEMA,
     },
     Migration {
+        version: 21,
+        sql: crate::minigames::store::DISCARD_UNSTARTED,
+    },
+    Migration {
         version: 23,
         sql: SCHEMA_CHORES,
     },

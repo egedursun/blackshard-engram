@@ -7,6 +7,8 @@ import { formatCredits, formatInteger, formatLedgerCredits, formatShortDate, for
 import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
 import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
+import { InlineError } from "@/components/ui/inline-error";
+import { LoadError } from "@/components/ui/load-error";
 import { Button } from "@/components/ui/button";
 import { Pagination } from "@/components/ui/pagination";
 import { Section } from "@/components/ui/section";
@@ -64,14 +66,13 @@ export function BalanceFigures({ balance, days }: { balance: CollectiveBalance; 
   );
 }
 
-const shortId = (id: string) => `${id.slice(0, 4)}…${id.slice(-4)}`;
-
-function LedgerRow({ item, profileId }: { item: CollectiveLedgerItem; profileId: string }) {
+function LedgerRow({ item, profileId, names }: { item: CollectiveLedgerItem; profileId: string; names: Map<string, string> }) {
   const C = t.collective.credit;
   const style = KIND_STYLE[item.kind] ?? KIND_STYLE.unknown;
   const Icon = style.icon;
   const time = formatTime(item.at);
-  const owner = item.copy ? (item.copy === profileId ? C.thisProfile : C.copyOf(shortId(item.copy))) : null;
+  const named = item.copy ? names.get(item.copy) : undefined;
+  const owner = item.copy ? (item.copy === profileId ? C.thisProfile : named ? C.copyOf(named) : C.otherCopy) : null;
   const kind = item.kind === "reservation" ? (item.amountMicro < 0 ? C.reservationHeld : C.reservationReleased) : (C.kinds[item.kind] ?? C.kinds.unknown);
   const offer = item.offer && item.person ? C.offerWith(item.person) : null;
   return (
@@ -92,7 +93,7 @@ function LedgerRow({ item, profileId }: { item: CollectiveLedgerItem; profileId:
           {owner && (
             <>
               <span aria-hidden="true" className="size-0.5 rounded-full bg-muted-foreground/60" />
-              <span className={cn(item.copy !== profileId && "font-mono")}>{owner}</span>
+              <span data-ledger-copy className="[overflow-wrap:anywhere]">{owner}</span>
             </>
           )}
         </span>
@@ -110,9 +111,20 @@ function Ledger({ state, profileId }: { state: CollectiveState; profileId: strin
   const { credits, page, setPage, pageCount, paging, ledgerPage } = state;
   const ledger = credits?.ledger;
   const listRef = useRef<HTMLDivElement>(null);
+  const [names, setNames] = useState<Map<string, string>>(new Map());
   useEffect(() => {
     listRef.current?.scrollTo({ top: 0 });
   }, [ledgerPage]);
+  useEffect(() => {
+    let live = true;
+    api.listProfiles().then(
+      (list) => live && setNames(new Map(list.map((p) => [p.id, p.displayName]))),
+      () => live && setNames(new Map()),
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
   const groups = useMemo(() => {
     const out: { label: string; items: CollectiveLedgerItem[] }[] = [];
     for (const item of ledger?.items ?? []) {
@@ -129,10 +141,15 @@ function Ledger({ state, profileId }: { state: CollectiveState; profileId: strin
   return (
     <div className="overflow-hidden rounded-xl bg-background/30 ring-1 ring-inset ring-border/60">
       <div ref={listRef} aria-busy={paging} className={cn("flex max-h-[520px] min-h-[160px] flex-col overflow-y-auto transition-opacity scrollbar-thin", paging && "opacity-50")}>
+        {ledger && state.error && <InlineError message={t.collective.loadFailed.ledger} onRetry={() => void state.refresh()} className="border-b border-border/40 px-4 py-2" />}
         {!ledger ? (
-          <Delayed>
-            <ListSkeleton rows={4} lines={2} lead className="p-2" />
-          </Delayed>
+          state.error ? (
+            <LoadError compact title={t.collective.loadFailed.ledger} detail={state.error} onRetry={() => void state.refresh()} />
+          ) : (
+            <Delayed>
+              <ListSkeleton rows={4} lines={2} lead className="p-2" />
+            </Delayed>
+          )
         ) : ledger.items.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-1.5 px-8 text-center">
             <ReceiptText className="size-6 text-muted-foreground/60" />
@@ -144,7 +161,7 @@ function Ledger({ state, profileId }: { state: CollectiveState; profileId: strin
               <h4 className="sticky top-0 z-10 border-b border-border/40 bg-card/95 px-4 py-1.5 text-[11.5px] font-medium text-muted-foreground backdrop-blur">{group.label}</h4>
               <ul className="divide-y divide-border/40">
                 {group.items.map((item, i) => (
-                  <LedgerRow key={`${item.at}-${i}`} item={item} profileId={profileId} />
+                  <LedgerRow key={`${item.at}-${i}`} item={item} profileId={profileId} names={names} />
                 ))}
               </ul>
             </section>

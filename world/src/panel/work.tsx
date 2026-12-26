@@ -44,7 +44,8 @@ export function attachmentUrl(id: number): string {
 export function SentFiles({ attachments }: { attachments: AttachmentView[] }) {
   const lang = usePanel((p) => p.ui.lang);
   const chars = (n: number) => `${t(lang, n === 1 ? "charsOne" : "charsMany", { n: n.toLocaleString(lang === "tr" ? "tr-TR" : "en-GB") })}${n > LONG_DOCUMENT ? ` · ${t(lang, "readInParts")}` : ""}`;
-  const files = attachments.map((a) => ({ key: `a${a.attachment_id}`, url: attachmentUrl(a.attachment_id), preview: previewOfSent(a.attachment_id), name: a.name, size: a.size, mime: a.mime, note: a.chars != null ? chars(a.chars) : undefined }));
+  const c = useController();
+  const files = attachments.map((a) => ({ key: `a${a.attachment_id}`, url: attachmentUrl(a.attachment_id), preview: previewOfSent(a.attachment_id), name: a.name, size: a.size, mime: a.mime, note: a.chars != null ? chars(a.chars) : undefined, onBroken: (stalled: boolean) => c.imageFailed(a.attachment_id, stalled) }));
   return <FileStack files={files} side="sent" />;
 }
 

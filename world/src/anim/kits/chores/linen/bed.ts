@@ -135,8 +135,15 @@ function squared(points: Point[], center: Point): Point[] {
   return out;
 }
 
+const geos = new Map<string, Geo>();
+
 function geo(ctx: Ctx): Geo {
-  return geoOf(spotOf(ctx));
+  const s = spotOf(ctx);
+  const hit = geos.get(s.id);
+  if (hit) return hit;
+  const g = geoOf(s);
+  geos.set(s.id, g);
+  return g;
 }
 
 const G0 = geoOf(copiesOf("bed")[0]);

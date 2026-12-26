@@ -135,9 +135,20 @@ export const CLEAN_MARKS = { enter: ENTER_MARKS, exit: EXIT_MARKS, walk: WALK };
 
 type Geo = { b: Spot; sh: Spot; inAt: Point; at: Point; face: number; gap: number; spray: Vec3; brush: Vec3; caddy: number; to: Point[]; there: Point[]; back: Point[] };
 
+const geos = new Map<string, Geo>();
+
 function geo(ctx: Ctx): Geo {
   const b = spotOf(ctx);
   const sh = ctx.stops[1] && ctx.stops[1].kind === "shower" ? ctx.stops[1] : showerOf(b.stand);
+  const key = `${b.id}>${sh.id}`;
+  const hit = geos.get(key);
+  if (hit) return hit;
+  const g = build(b, sh);
+  geos.set(key, g);
+  return g;
+}
+
+function build(b: Spot, sh: Spot): Geo {
   const side = scrubSide(sh);
   const face = side.face;
   const z = basketToolZ(b.place.d);

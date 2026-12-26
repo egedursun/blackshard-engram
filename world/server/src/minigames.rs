@@ -10,6 +10,8 @@ pub mod chess;
 pub mod dama;
 pub mod darts;
 pub mod facts;
+pub mod history;
+pub mod level;
 pub mod play;
 pub mod pool;
 pub mod routes;
@@ -100,22 +102,37 @@ impl Player {
 #[serde(rename_all = "snake_case")]
 pub enum GameStatus {
     Offered,
+    Ready,
     Playing,
     Paused,
     Over,
     Declined,
     Withdrawn,
+    Discarded,
 }
 
 impl GameStatus {
+    pub const ALL: [GameStatus; 8] = [
+        GameStatus::Offered,
+        GameStatus::Ready,
+        GameStatus::Playing,
+        GameStatus::Paused,
+        GameStatus::Over,
+        GameStatus::Declined,
+        GameStatus::Withdrawn,
+        GameStatus::Discarded,
+    ];
+
     pub fn as_str(self) -> &'static str {
         match self {
             GameStatus::Offered => "offered",
+            GameStatus::Ready => "ready",
             GameStatus::Playing => "playing",
             GameStatus::Paused => "paused",
             GameStatus::Over => "over",
             GameStatus::Declined => "declined",
             GameStatus::Withdrawn => "withdrawn",
+            GameStatus::Discarded => "discarded",
         }
     }
 
@@ -184,6 +201,44 @@ pub struct Game {
     pub told: bool,
     #[serde(default)]
     pub moved_at: Option<i64>,
+    #[serde(default)]
+    pub draw: Option<DrawOffer>,
+    #[serde(default)]
+    pub declined: Option<Player>,
+    #[serde(default)]
+    pub offers: Vec<DrawOffer>,
+    #[serde(default)]
+    pub level: Option<level::Level>,
+    #[serde(default)]
+    pub level_from: Option<level::LevelFrom>,
+    #[serde(default)]
+    pub level_done: bool,
+    #[serde(default)]
+    pub options: GameOptions,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DrawVerb {
+    Offer,
+    Accept,
+    Decline,
+}
+
+impl DrawVerb {
+    pub fn parse(text: &str) -> Option<DrawVerb> {
+        match text {
+            "offer" => Some(DrawVerb::Offer),
+            "accept" => Some(DrawVerb::Accept),
+            "decline" => Some(DrawVerb::Decline),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct DrawOffer {
+    pub by: Player,
+    pub ply: u32,
 }
 
 impl Game {
@@ -216,6 +271,13 @@ impl Game {
             ended_at: None,
             told: false,
             moved_at: None,
+            draw: None,
+            declined: None,
+            offers: Vec::new(),
+            level: None,
+            level_from: None,
+            level_done: false,
+            options: GameOptions::default(),
         }
     }
 
@@ -289,7 +351,25 @@ impl Game {
     }
 
     pub fn turn(&self) -> Option<Player> {
-        (self.status == GameStatus::Playing).then(|| self.player_of(self.to_move()))
+        matches!(self.status, GameStatus::Playing | GameStatus::Ready).then(|| self.player_of(self.to_move()))
+    }
+
+    pub fn start_if_moved(&mut self, now: i64) -> bool {
+        if self.status != GameStatus::Ready || self.ply() == 0 {
+            return false;
+        }
+        self.status = GameStatus::Playing;
+        self.created_at = now;
+        true
+    }
+
+    pub fn discard(&mut self, now: i64) {
+        self.status = GameStatus::Discarded;
+        self.outcome = None;
+        self.pause = None;
+        self.told = true;
+        self.ended_at = Some(now);
+        self.updated_at = now;
     }
 
     pub fn ply(&self) -> usize {
@@ -402,7 +482,75 @@ impl Game {
         );
     }
 
+    pub fn set_level(&mut self, level: level::Level, from: level::LevelFrom) -> Result<(), level::Level> {
+        if let Some(now) = self.level {
+            return Err(now);
+        }
+        self.level = Some(level);
+        self.level_from = Some(from);
+        Ok(())
+    }
+
+    pub fn drawable(&self) -> bool {
+        matches!(self.kind, GameKind::Chess | GameKind::Dama) && self.status == GameStatus::Playing
+    }
+
+    pub fn can_offer(&self, by: Player) -> bool {
+        self.drawable()
+            && self.draw.is_none()
+            && self
+                .offers
+                .iter()
+                .rev()
+                .find(|o| o.by == by)
+                .is_none_or(|o| self.ply() as u32 >= o.ply + crate::rules::minigames::DRAW_RETRY_PLIES)
+    }
+
+    pub fn offer_draw(&mut self, by: Player) -> bool {
+        if !self.can_offer(by) {
+            return false;
+        }
+        let offer = DrawOffer { by, ply: self.ply() as u32 };
+        self.draw = Some(offer);
+        self.offers.push(offer);
+        self.declined = None;
+        true
+    }
+
+    pub fn answer_draw(&mut self, by: Player, accept: bool, now: i64) -> bool {
+        match self.draw {
+            Some(o) if o.by != by && self.status == GameStatus::Playing => {
+                self.draw = None;
+                if accept {
+                    self.finish(
+                        Outcome {
+                            winner: None,
+                            end: "agreed".into(),
+                            points: 0,
+                        },
+                        now,
+                    );
+                } else {
+                    self.declined = Some(by);
+                }
+                true
+            }
+            _ => false,
+        }
+    }
+
+    pub fn moved(&mut self, by: Player) {
+        match self.draw {
+            Some(o) if o.by != by => {
+                self.draw = None;
+                self.declined = Some(by);
+            }
+            _ => self.declined = None,
+        }
+    }
+
     fn finish(&mut self, outcome: Outcome, now: i64) {
+        self.draw = None;
         self.outcome = Some(outcome);
         self.status = GameStatus::Over;
         self.pause = None;
@@ -449,6 +597,23 @@ pub struct ChessView {
     pub legal: Vec<ChessMove>,
     pub taken_by_owner: Vec<String>,
     pub taken_by_engram: Vec<String>,
+    pub start: Vec<String>,
+    pub history: Vec<ChessFrame>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct ChessFrame {
+    pub by: Player,
+    pub san: String,
+    pub piece: String,
+    pub from: u8,
+    pub to: u8,
+    pub taken: Option<u8>,
+    pub captured: Option<String>,
+    pub rook: Option<Vec<u8>>,
+    pub promo: Option<String>,
+    pub check: Option<u8>,
+    pub cells: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -465,6 +630,18 @@ pub struct DamaView {
     pub legal: Vec<DamaMove>,
     pub owner: Vec<u32>,
     pub engram: Vec<u32>,
+    pub start: Vec<String>,
+    pub history: Vec<DamaFrame>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct DamaFrame {
+    pub by: Player,
+    pub text: String,
+    pub path: Vec<u8>,
+    pub taken: Vec<u8>,
+    pub crowned: bool,
+    pub cells: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -495,6 +672,32 @@ pub struct TavlaView {
     pub pips: Vec<u32>,
     pub off: Vec<u8>,
     pub can_roll: bool,
+    pub can_confirm: bool,
+    pub chains: Vec<TavlaChain>,
+    pub start: TavlaPosition,
+    pub history: Vec<TavlaFrame>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct TavlaChain {
+    pub from: u8,
+    pub to: u8,
+    pub hops: Vec<HopView>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct TavlaPosition {
+    pub owner: Vec<u8>,
+    pub engram: Vec<u8>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct TavlaFrame {
+    pub by: Player,
+    pub dice: Vec<u8>,
+    pub hops: Vec<HopView>,
+    pub text: String,
+    pub after: TavlaPosition,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -606,8 +809,14 @@ pub struct GameView {
     pub turn: Option<Player>,
     pub thinking: bool,
     pub stalled: bool,
+    pub draw: Option<DrawOffer>,
+    pub declined: Option<Player>,
+    pub can_offer_draw: bool,
+    pub level: Option<level::Level>,
+    pub level_from: Option<level::LevelFrom>,
     pub pause: Option<Pause>,
     pub outcome: Option<Outcome>,
+    pub options: GameOptions,
     pub score: Score,
     pub chess: Option<ChessView>,
     pub dama: Option<DamaView>,
@@ -623,6 +832,7 @@ pub struct GameView {
 pub struct OfferView {
     pub offer_id: i64,
     pub kind: GameKind,
+    pub options: GameOptions,
     pub created_at: i64,
 }
 
@@ -637,10 +847,36 @@ pub struct GameStart {
     pub kind: GameKind,
     #[serde(default)]
     #[ts(optional)]
+    pub options: Option<GameOptions>,
+    #[serde(default)]
+    #[ts(optional)]
     pub color: Option<Color>,
     #[serde(default)]
     #[ts(optional)]
     pub conversation_id: Option<i64>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct GameOptions {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub start: Option<u32>,
+}
+
+impl GameOptions {
+    pub fn is_empty(&self) -> bool {
+        self.start.is_none()
+    }
+
+    pub fn check(self, kind: GameKind) -> Result<GameOptions, GameWords> {
+        if let Some(start) = self.start {
+            if kind != GameKind::Darts || !crate::rules::minigames::DART_STARTS.contains(&start) {
+                return Err(GameWords::BadOptions);
+            }
+        }
+        Ok(self)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, TS)]
@@ -680,6 +916,7 @@ pub struct Games {
     pub thinking: Mutex<HashMap<i64, String>>,
     pub locks: Mutex<HashMap<i64, std::sync::Arc<Mutex<()>>>>,
     pub waking: Mutex<HashSet<i64>>,
+    pub ending: Mutex<HashMap<i64, i64>>,
     pub staged: Mutex<HashSet<i64>>,
 }
 
@@ -687,4 +924,24 @@ pub fn export(config: &ts_rs::Config) -> Result<(), String> {
     GameStart::export_all(config).map_err(|e| e.to_string())?;
     GameMove::export_all(config).map_err(|e| e.to_string())?;
     GamePane::export_all(config).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn options_are_checked_per_kind() {
+        let darts = GameOptions { start: Some(501) };
+        assert_eq!(darts.check(GameKind::Darts), Ok(darts));
+        assert_eq!(GameOptions { start: Some(301) }.check(GameKind::Darts), Ok(GameOptions { start: Some(301) }));
+        assert_eq!(GameOptions { start: Some(401) }.check(GameKind::Darts), Err(GameWords::BadOptions));
+        assert_eq!(darts.check(GameKind::Chess), Err(GameWords::BadOptions));
+        assert_eq!(GameOptions::default().check(GameKind::Pool), Ok(GameOptions::default()));
+        assert!(
+            serde_json::from_value::<GameOptions>(serde_json::json!({ "size": 9 })).is_err(),
+            "an unknown option is refused"
+        );
+        assert_eq!(serde_json::to_value(GameOptions::default()).unwrap(), serde_json::json!({}));
+    }
 }

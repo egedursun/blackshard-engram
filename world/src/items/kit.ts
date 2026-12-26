@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ITEM, MARK, NEUTRAL } from "../scene/theme";
+import { FACET } from "./blocky-rules";
+import * as Facet from "./facet";
 
 export const C = ITEM;
 
@@ -77,29 +79,19 @@ const r3 = (v: number) => Math.round(v * 1e4) / 1e4;
 
 export const BEVEL = { max: 0.016, ratio: 0.16, min: 0.002 };
 
+export const FLUSH = 0.001;
+
+export function layered(v: number, layer: number, layers: number): number {
+  const step = FLUSH * Math.max(1, layers);
+  const phase = (layer % Math.max(1, layers)) * FLUSH;
+  return Math.round((v - phase) / step) * step + phase;
+}
+
 export function bevelSize(w: number, h: number, d: number, b?: number): number {
   const lim = Math.min(w, h, d) / 2 - 1e-4;
   const want = b ?? Math.min(BEVEL.max, Math.min(w, h, d) * BEVEL.ratio);
   const q = Math.max(0, Math.min(want, lim));
   return q < BEVEL.min ? 0 : q;
-}
-
-export const ROUND = { chord: 0.012, tube: 0.006, min: 8, minTube: 6 };
-
-export function roundSegments(r: number, seg: number): number {
-  const want = Math.ceil((2 * Math.PI * r) / ROUND.chord / 4) * 4;
-  return Math.max(Math.min(ROUND.min, seg), Math.min(seg, want));
-}
-
-export const FACET = { sides: 8, min: 3 };
-
-const facets = (n: number) => Math.max(FACET.min, Math.min(FACET.sides, Math.round(n)));
-
-function flat(g: THREE.BufferGeometry): THREE.BufferGeometry {
-  const f = g.index ? g.toNonIndexed() : g;
-  f.deleteAttribute("normal");
-  f.computeVertexNormals();
-  return f;
 }
 
 function ring(r: number, t: number, h: number, n: number, arc: number): THREE.BufferGeometry {
@@ -112,11 +104,6 @@ function ring(r: number, t: number, h: number, n: number, arc: number): THREE.Bu
     return new THREE.BoxGeometry(len, t, h).rotateZ(a - Math.PI / 2).translate(Math.cos(a) * mid, Math.sin(a) * mid, 0).toNonIndexed();
   });
   return mergeGeometries(parts, false)!;
-}
-
-function tubeSegments(tube: number, seg: number): number {
-  const want = Math.ceil((2 * Math.PI * tube) / ROUND.tube / 2) * 2;
-  return Math.max(Math.min(ROUND.minTube, seg), Math.min(seg, want));
 }
 
 function chamferBox(w: number, h: number, d: number, b: number): THREE.BufferGeometry {
@@ -209,44 +196,37 @@ export const G = {
     return shared(`bev:${r3(w)}:${r3(h)}:${r3(d)}:${r3(q)}`, () => chamferBox(w, h, d, q));
   },
   rbox: (w: number, h: number, d: number, r: number) => G.bev(w, h, d, Math.min(r, BEVEL.max * 1.5)),
-  cyl: (rt: number, rb: number, h: number, seg = 24, open = false) =>
-    shared(`cyl:${r3(rt)}:${r3(rb)}:${r3(h)}:${seg}:${open}`, () => new THREE.CylinderGeometry(rt, rb, h, roundSegments(Math.max(rt, rb), seg), 1, open)),
-  sphere: (r: number, ws = 20, hs = 14) =>
-    shared(`sph:${r3(r)}:${ws}:${hs}`, () => {
-      const w = roundSegments(r, ws);
-      return new THREE.SphereGeometry(r, w, Math.max(6, Math.min(hs, Math.round((w * 0.7) / 2) * 2)));
-    }),
-  hemi: (r: number) => shared(`hemi:${r3(r)}`, () => new THREE.SphereGeometry(r, roundSegments(r, 20), 8, 0, Math.PI * 2, 0, Math.PI / 2)),
-  ico: (r: number, detail = 1) => shared(`ico:${r3(r)}:${detail}`, () => new THREE.IcosahedronGeometry(r, detail)),
-  torus: (r: number, tube: number, seg = 32, arc = Math.PI * 2) =>
-    shared(`tor:${r3(r)}:${r3(tube)}:${seg}:${r3(arc)}`, () => new THREE.TorusGeometry(r, tube, tubeSegments(tube, 10), roundSegments((r * arc) / (Math.PI * 2), seg), arc)),
-  capsule: (r: number, len: number) => shared(`cap:${r3(r)}:${r3(len)}`, () => new THREE.CapsuleGeometry(r, len, 4, 12)),
+  cyl: (rt: number, rb: number, h: number, seg = 24, open = false) => shared(`cyl:${r3(rt)}:${r3(rb)}:${r3(h)}:${Facet.facets(seg)}:${open}`, () => Facet.cylinder(rt, rb, h, seg, 1, open)),
+  sphere: (r: number, _ws = 20, _hs = 14) => shared(`sph:${r3(r)}`, () => Facet.ball(r)),
+  hemi: (r: number) => shared(`hemi:${r3(r)}`, () => Facet.dome(r)),
+  ico: (r: number, _detail = 1) => shared(`ico:${r3(r)}`, () => Facet.gem(r)),
+  torus: (r: number, tube: number, seg = 32, arc = Math.PI * 2) => shared(`tor:${r3(r)}:${r3(tube)}:${Facet.facets(seg, arc)}:${r3(arc)}`, () => Facet.band(r, tube, seg, arc)),
+  capsule: (r: number, len: number) => shared(`cap:${r3(r)}:${r3(len)}`, () => Facet.capsule(r, len)),
   facet: (rt: number, rb: number, h: number, sides: number = FACET.sides, open = false) =>
-    shared(`facet:${facets(sides)}:${r3(rt)}:${r3(rb)}:${r3(h)}:${open}`, () => flat(new THREE.CylinderGeometry(rt, rb, h, facets(sides), 1, open))),
-  facetDisc: (r: number, sides: number = FACET.sides) => shared(`facet:${facets(sides)}:disc:${r3(r)}`, () => flat(new THREE.CircleGeometry(r, facets(sides)))),
+    shared(`facet:${Facet.facets(sides)}:${r3(rt)}:${r3(rb)}:${r3(h)}:${open}`, () => Facet.cylinder(rt, rb, h, sides, 1, open)),
+  facetDisc: (r: number, sides: number = FACET.sides) => shared(`facet:${Facet.facets(sides)}:disc:${r3(r)}`, () => Facet.flatten(Facet.disc(r, sides))),
   facetRing: (r: number, t: number, h: number, sides: number = FACET.sides, arc = 1) =>
-    shared(`facet:${facets(sides)}:ring:${r3(r)}:${r3(t)}:${r3(h)}:${r3(arc)}`, () => flat(ring(r, t, h, facets(sides), arc))),
+    shared(`facet:${Facet.facets(sides)}:ring:${r3(r)}:${r3(t)}:${r3(h)}:${r3(arc)}`, () => Facet.flatten(ring(r, t, h, Facet.facets(sides), arc))),
   facetPrism: (key: string, points: [number, number][], depth: number) =>
     shared(`facet:poly:${key}:${r3(depth)}`, () => {
-      const g = new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y))), { depth, bevelEnabled: false });
+      const g = new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y))), { depth, bevelEnabled: false, curveSegments: FACET.curve });
       g.translate(0, 0, -depth / 2);
-      return flat(g);
+      return Facet.flatten(g);
     }),
   plane: (w: number, h: number) => shared(`pl:${r3(w)}:${r3(h)}`, () => new THREE.PlaneGeometry(w, h)),
-  circle: (r: number, seg = 32) => shared(`ci:${r3(r)}:${seg}`, () => new THREE.CircleGeometry(r, roundSegments(r, seg))),
-  ring: (ri: number, ro: number, seg = 40) => shared(`ri:${r3(ri)}:${r3(ro)}:${seg}`, () => new THREE.RingGeometry(ri, ro, roundSegments(ro, seg))),
-  cone: (r: number, h: number, seg = 20) => shared(`co:${r3(r)}:${r3(h)}:${seg}`, () => new THREE.ConeGeometry(r, h, roundSegments(r, seg))),
-  lathe: (key: string, pts: [number, number][], seg = 28) =>
-    shared(`la:${key}`, () => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), roundSegments(Math.max(...pts.map(([x]) => x)), seg))),
+  circle: (r: number, seg = 32) => shared(`ci:${r3(r)}:${Facet.facets(seg)}`, () => Facet.disc(r, seg)),
+  ring: (ri: number, ro: number, seg = 40) => shared(`ri:${r3(ri)}:${r3(ro)}:${Facet.facets(seg)}`, () => Facet.ring(ri, ro, seg)),
+  cone: (r: number, h: number, seg = 20) => shared(`co:${r3(r)}:${r3(h)}:${Facet.facets(seg)}`, () => Facet.cone(r, h, seg)),
+  lathe: (key: string, pts: [number, number][], seg = 28) => shared(`la:${key}`, () => Facet.lathe(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg)),
   extrude: (key: string, shape: () => THREE.Shape, depth: number) =>
     shared(`ex:${key}:${r3(depth)}`, () => {
-      const g = new THREE.ExtrudeGeometry(shape(), { depth, bevelEnabled: false, curveSegments: 16 });
+      const g = new THREE.ExtrudeGeometry(shape(), { depth, bevelEnabled: false, curveSegments: FACET.curve });
       g.translate(0, 0, -depth / 2);
       g.computeVertexNormals();
       return g;
     }),
   tube: (key: string, pts: [number, number, number][], r: number, seg = 48) =>
-    shared(`tu:${key}:${r3(r)}`, () => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), seg, r, 10, false)),
+    shared(`tu:${key}:${r3(r)}`, () => Facet.tube(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), seg, r, FACET.tube)),
 };
 
 export type V3 = [number, number, number];
@@ -311,13 +291,16 @@ export function foliage(parent: THREE.Object3D, at: V3, size: number, seed = 0, 
     [3, 0.17, 0.36, 0.42, 1],
     [1, 0, 0.3, 0.7, 2],
   ];
+  const layers = (o.tones ?? LEAF_TONES()).length;
   let k = 0;
   for (const [n, rad, sz, y, tone] of tiers)
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + Math.PI / 4 + seed * 0.9 + tone;
       const s = size * sz * (0.9 + 0.2 * hash(seed * 11 + k));
       const r = size * rad;
-      leafMesh(parent, cube(s), tone + (i % 2) * (tone === 0 ? 1 : 0), [at[0] + Math.cos(a) * r, at[1] + size * y + s * 0.44, at[2] + Math.sin(a) * r], o, turn(k));
+      const t = tone + (i % 2) * (tone === 0 ? 1 : 0);
+      const top = layered(at[1] + size * y + s * 0.88, t, layers);
+      leafMesh(parent, cube(s), t, [at[0] + Math.cos(a) * r, top - s * 0.44, at[2] + Math.sin(a) * r], o, turn(k));
       k++;
     }
 }
@@ -352,8 +335,10 @@ export function blooms(parent: THREE.Object3D, at: V3, spread: number, n: number
     const h = height * (0.6 + 0.4 * hash(seed + i * 7));
     const x = at[0] + Math.cos(a) * r;
     const z = at[2] + Math.sin(a) * r;
-    put(parent, G.box(0.006, h, 0.006), stem, [x, at[1] + h / 2, z], { name: "plant.stem" });
-    put(parent, G.bev(0.034, 0.022, 0.034, 0.005), colors[(i + seed) % colors.length], [x, at[1] + h + 0.008, z], { name: "plant.flower", rot: [0, a, 0] }).userData.season = "bloom";
+    const c = (i + seed) % colors.length;
+    const head = layered(at[1] + h + 0.019, c, colors.length) + FLUSH / 2 - 0.011;
+    put(parent, G.box(0.006, head - at[1], 0.006), stem, [x, (at[1] + head) / 2, z], { name: "plant.stem" });
+    put(parent, G.bev(0.034, 0.022, 0.034, 0.005), colors[c], [x, head, z], { name: "plant.flower", rot: [0, a, 0] }).userData.season = "bloom";
   }
 }
 
@@ -388,8 +373,9 @@ export function markGeometry(height: number, depth = 0): THREE.BufferGeometry {
     const v = [0, 2, 4].map((i) => [(p[i] - cx) * k, -(p[i + 1] - cy) * k]);
     const ccw = (v[1][0] - v[0][0]) * (v[2][1] - v[0][1]) - (v[1][1] - v[0][1]) * (v[2][0] - v[0][0]) > 0;
     c.set(f.color);
+    const z = depth + (f.layer ?? 0) * FLUSH;
     for (const q of ccw ? v : [v[0], v[2], v[1]]) {
-      pos.push(q[0], q[1], depth);
+      pos.push(q[0], q[1], z);
       col.push(c.r, c.g, c.b);
     }
   }
@@ -416,7 +402,7 @@ export function brandMark(parent: THREE.Object3D, height: number, at: V3, o: { r
     const p = f.points;
     const v = [0, 2, 4].map((i) => [(p[i] - cx) * k, -(p[i + 1] - cy) * k]);
     const ccw = (v[1][0] - v[0][0]) * (v[2][1] - v[0][1]) - (v[1][1] - v[0][1]) * (v[2][0] - v[0][0]) > 0;
-    for (const q of ccw ? v : [v[0], v[2], v[1]]) list.push(q[0], q[1], 0);
+    for (const q of ccw ? v : [v[0], v[2], v[1]]) list.push(q[0], q[1], (f.layer ?? 0) * FLUSH);
     byColor.set(f.color, list);
   }
   for (const [color, list] of byColor) {

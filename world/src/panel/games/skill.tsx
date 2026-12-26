@@ -18,7 +18,7 @@ function percent(v: number): string {
 
 function Controls({ game, w, kind, children, onShoot, playing }: { game: GameView; w: GameWords; kind: string; children: ReactNode; onShoot: () => void; playing: boolean }) {
   const busy = useGame((s) => s.busy);
-  const mine = game.turn === "owner" && game.status === "playing";
+  const mine = game.turn === "owner" && (game.status === "playing" || game.status === "ready");
   if (!mine) return null;
   return (
     <div data-skill-controls className="mt-3 space-y-2.5 rounded-xl bg-background/40 p-3 ring-1 ring-border/70">
@@ -184,7 +184,7 @@ function BowlingPane({ game, w, name, view }: Props & { view: BowlingView }) {
   const count = view.owner.frames.flat().length + view.engram.frames.flat().length;
   const progress = usePlayback(view.last ? `${game.game_id}:${count}` : null, PLAY.rollMs + PLAY.fallMs);
   const playing = progress < 1;
-  const mine = game.turn === "owner" && game.status === "playing" && !playing;
+  const mine = game.turn === "owner" && (game.status === "playing" || game.status === "ready") && !playing;
   const side = (v: number) => (Math.abs(v) < 0.005 ? "0" : `${Math.abs(v).toFixed(2)} m ${v < 0 ? w.left_ : w.right_}`);
   const before = view.last && playing ? view.standing.map((s, i) => s || view.last!.down.includes(i)) : view.standing;
   return (
@@ -271,7 +271,7 @@ function PoolPane({ game, w, name, view }: Props & { view: PoolView }) {
   const progress = usePlayback(view.last ? key : null, ms);
   const playing = progress < 1 && frames.length > 1;
   const balls = playing ? frames[Math.min(frames.length - 1, Math.floor(progress * (frames.length - 1)))] : view.balls;
-  const mine = game.turn === "owner" && game.status === "playing" && !playing;
+  const mine = game.turn === "owner" && (game.status === "playing" || game.status === "ready") && !playing;
   const group = (g: string | null | undefined) => (g === "solids" ? w.solids : g === "stripes" ? w.stripes : null);
   const [own, theirs] = [group(view.groups[0]), group(view.groups[1])];
   return (

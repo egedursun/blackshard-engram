@@ -12,7 +12,9 @@ import { headingOf } from "../../path";
 import { nudge } from "../../stance";
 import { CAMERA_HEADING, SIT, easedWalk, pathOf, seated, sitPhase, spotOf } from "../kit";
 import type { Ctx, FxState, Info, Kit, Live, Phase, Stopped } from "../types";
+import { BASIN_MOVES, basinFx } from "../care/basin";
 import { fadeHeld, clamp01, even, lookTo, near, partsNamed, pt, reachTo, seg, smooth, stand, step, through, cruise } from "./util";
+import * as Facet from "../../../items/facet";
 
 export const BRUSH = {
   enter: 3.4,
@@ -181,7 +183,7 @@ function brushFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
 function brushFx(live: Live) {
   const mine = partsNamed(live, "vanity.brush.mine");
   const paste = partsNamed(live, "vanity.paste");
-  const water = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.01, 0.2, 10), fxMat("#8fd0ea", 0.6, 0.55));
+  const water = new THREE.Mesh(Facet.cylinder(0.006, 0.01, 0.2, 10), fxMat("#8fd0ea", 0.6, 0.55));
   water.name = "fx.water";
   const top = VANITY_TOP + COUNTER_T;
   water.position.set(0, top + 0.15, -0.09);
@@ -659,7 +661,7 @@ function toiletFx(live: Live) {
     l.parent!.add(g);
     return g;
   });
-  const swirl = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.012, 8, 24), fxMat("#8fd0ea", 1.2, 0.8));
+  const swirl = new THREE.Mesh(Facet.band(0.11, 0.012, 24), fxMat("#8fd0ea", 1.2, 0.8));
   swirl.rotation.x = Math.PI / 2;
   swirl.name = "fx.wc.flush";
   swirl.position.set(0, 0.36, -hd + 0.05 + 0.17 + 0.28);
@@ -688,8 +690,15 @@ const standOn = (part: RegExp) => ({ body: /^foot\./, part });
 export const BATH_KITS: Kit[] = [
   {
     kind: "washbasin",
-    moves: [{ id: "brush", group: "activity", item: "washbasin", held: "toothbrush", enter: BRUSH.enter, loop: BRUSH.loop, exit: BRUSH.exit, facing: "pose", face: BRUSH.face, allow: [{ body: /^hand\./, part: /^vanity\.(cup|brush|paste|counter)/ }], frame: fadeHeld(brushFrame) }],
-    fx: brushFx,
+    moves: [{ id: "brush", group: "activity", item: "washbasin", held: "toothbrush", enter: BRUSH.enter, loop: BRUSH.loop, exit: BRUSH.exit, facing: "pose", face: BRUSH.face, allow: [{ body: /^hand\./, part: /^vanity\.(cup|brush|paste|counter)/ }], frame: fadeHeld(brushFrame) }, ...BASIN_MOVES],
+    fx: (live) => {
+      const brush = brushFx(live);
+      const care = basinFx(live);
+      return (st) => {
+        brush(st);
+        care(st);
+      };
+    },
   },
   {
     kind: "shower",

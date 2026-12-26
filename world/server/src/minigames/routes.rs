@@ -8,10 +8,16 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
 
-use super::{GameMove, GameStart, PauseBy, Player};
+use super::{DrawVerb, GameMove, GameStart, PauseBy, Player};
 use crate::app::App;
 use crate::http::{failure, signed_in};
 use crate::text::Code;
+
+#[derive(Deserialize)]
+struct Discard {
+    #[serde(default)]
+    game_id: Option<i64>,
+}
 
 #[derive(Deserialize)]
 struct Answer {
@@ -23,6 +29,7 @@ pub fn routes() -> Router<Arc<App>> {
     Router::new()
         .route("/api/game", get(pane).post(start))
         .route("/api/game/move", post(owner_move))
+        .route("/api/game/discard", post(discard))
         .route("/api/game/{verb}", post(act))
         .route("/api/game/offers/{id}/{verb}", post(answer))
 }
@@ -64,6 +71,15 @@ async fn owner_move(State(app): State<Arc<App>>, headers: HeaderMap, body: Resul
     run(app, move |a| a.game_owner_move(world, &asked)).await
 }
 
+async fn discard(State(app): State<Arc<App>>, headers: HeaderMap, body: Option<Json<Discard>>) -> Response {
+    let world = match world_of(&app, &headers) {
+        Ok(w) => w,
+        Err(r) => return r,
+    };
+    let only = body.and_then(|Json(d)| d.game_id);
+    run(app, move |a| Ok(a.game_discard(world, only))).await
+}
+
 async fn act(State(app): State<Arc<App>>, headers: HeaderMap, Path(verb): Path<String>) -> Response {
     let world = match world_of(&app, &headers) {
         Ok(w) => w,
@@ -73,10 +89,14 @@ async fn act(State(app): State<Arc<App>>, headers: HeaderMap, Path(verb): Path<S
         match verb.as_str() {
             "roll" => return a.game_roll(world),
             "undo" => return a.game_undo(world),
+            "confirm" => return a.game_confirm(world),
             "ask" => return a.game_ask_again(world),
             "pause" => a.game_pause(world, PauseBy::Owner, None)?,
             "resume" => a.game_resume(world, PauseBy::Owner)?,
             "resign" => a.game_resign(world, Player::Owner)?,
+            "draw" => a.game_draw(world, Player::Owner, DrawVerb::Offer)?,
+            "draw-accept" => a.game_draw(world, Player::Owner, DrawVerb::Accept)?,
+            "draw-decline" => a.game_draw(world, Player::Owner, DrawVerb::Decline)?,
             _ => return Err(Code::BadRequest),
         }
         Ok(a.game_pane(world))
