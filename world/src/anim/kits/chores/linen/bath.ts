@@ -2,7 +2,7 @@ import type { Vec3 } from "../../../../character/pose";
 import { BASKET, basketCaddyX, basketToolZ } from "../../../../items/chores";
 import { LINEN } from "../../../../fx/props/chores/linen";
 import { headingOf, type Point } from "../../../../layout";
-import { blend, type Frame } from "../../../frame";
+import type { Frame } from "../../../frame";
 import { angleLerp } from "../../../path";
 import { copiesOf, nearestOf, walkRoute } from "../../../spots";
 import { route } from "../../../../nav";
@@ -24,13 +24,14 @@ export const SCRUB = {
   glass: 0.03,
   hold: { R: [0.18, 1.02, 0.22] as Vec3, L: [-0.18, 1.02, 0.22] as Vec3 },
   aim: { side: 0.12, y: 1.32, out: 0.27 },
-  upper: { y: 1.32, side: -0.3, r: 0.09, turns: 3 },
-  lower: { y: 0.88, side: -0.3, r: 0.08, turns: 3, crouch: 0, bow: 2.8, lean: 0.1, back: 0.42 },
+  upper: { y: 1.32, side: 0.12, r: 0.09, turns: 4 },
+  lower: { y: 0.98, side: 0.3, r: 0.08, turns: 3, crouch: 0, bow: 2.2, lean: 0.1, back: 0.32 },
+  pass: { y: 1.08, out: 0.3, gap: 0.05, over: 0.04, meet: 0.4, hand: 0.6 },
   clear: 0.03,
   loop: 6.4,
-  loopMarks: [0, 0.4, 1.6, 2.0, 3.8, 4.4, 5.8, 6.4],
+  loopMarks: [0, 0.4, 2.8, 3.4, 5.4, 6.4],
   squirts: 3,
-  marks: { stepIn: 0.7, grab: 0.8, lift: 0.6, turn: 0.6, raise: 0.6, lower: 0.6, place: 0.9, stepOut: 0.6 },
+  marks: { stepIn: 0.7, grab: 0.8, lift: 0.6, turn: 0.6, raise: 0.6, spray: 1.5, swap: 0.9, place: 0.9, stepOut: 0.6 },
 };
 
 const C = SCRUB;
@@ -103,9 +104,9 @@ function backPath(b: Spot, sh: Spot): Point[] {
 const WALK = walkSeconds(scrubPath(basketOf(), showerOf(basketOf().stand))) * COMMON.ease;
 const BACK = walkSeconds(backPath(basketOf(), showerOf(basketOf().stand))) * COMMON.ease;
 const M = C.marks;
-const ENTER_SPANS = [M.stepIn, M.grab, M.lift, M.turn, WALK, M.raise];
+const ENTER_SPANS = [M.stepIn, M.grab, M.lift, M.turn, WALK, M.raise, M.spray, M.swap];
 const ENTER_MARKS = ENTER_SPANS.reduce<number[]>((a, d) => [...a, a[a.length - 1] + d], [0]);
-const EXIT_SPANS = [M.lower, M.turn, BACK, M.stepIn, M.place, M.stepOut];
+const EXIT_SPANS = [M.swap, M.turn, BACK, M.stepIn, M.place, M.stepOut];
 const EXIT_MARKS = EXIT_SPANS.reduce<number[]>((a, d) => [...a, a[a.length - 1] + d], [0]);
 
 export const CLEAN_ENTER = ENTER_MARKS[ENTER_MARKS.length - 1];
@@ -149,9 +150,39 @@ function holdPair(f: Frame, sprayPalm: Vec3, brushPalm: Vec3, aim = 0, onGlass =
   return f;
 }
 
+function holdWorking(f: Frame, brushPalm: Vec3, sprayPalm: Vec3, onGlass = 0): Frame {
+  reachTo(f, "R", brushPalm, 1, { elbow: [-1, -0.6, -0.2], wrist: [0, 0, 0.3] });
+  reachTo(f, "L", sprayPalm, 1, { elbow: [1, -0.6, -0.2], wrist: [0, 0, -0.3] });
+  f.held = [brushHeld(f, brushPalm, onGlass), sprayHeld(sprayPalm)];
+  return f;
+}
+
 function restPalms(f: Frame): [Vec3, Vec3] {
   const H = C.hold;
   return [local(f, H.R[0], H.R[1], H.R[2]), local(f, H.L[0], H.L[1], H.L[2])];
+}
+
+function swapTools(f: Frame, k: number, fromR: Vec3, fromL: Vec3, toWork: boolean, aim = 0): Frame {
+  const S = C.pass;
+  const [rR, rL] = restPalms(f);
+  const mR = local(f, S.gap, S.y, S.out);
+  const mL = local(f, -S.gap, S.y, S.out);
+  const a = smooth(clamp01(k / S.meet));
+  const q = smooth(clamp01((k - S.meet) / (S.hand - S.meet)));
+  const b = smooth(clamp01((k - S.hand) / (1 - S.hand)));
+  const R = k < S.meet ? mix(fromR, mR, a, 0.03) : k < S.hand ? mR : mix(mR, rR, b, 0.03);
+  const L = k < S.meet ? mix(fromL, mL, a, 0.03) : k < S.hand ? mL : mix(mL, rL, b, 0.03);
+  reachTo(f, "R", R, 1, { elbow: [-1, -0.6, -0.2], wrist: [0, 0, 0.3] });
+  reachTo(f, "L", L, 1, { elbow: [1, -0.6, -0.2], wrist: [0, 0, -0.3] });
+  const sprayFrom = toWork ? R : L;
+  const sprayTo = toWork ? L : R;
+  const brushFrom = toWork ? L : R;
+  const brushTo = toWork ? R : L;
+  const sprayAt = k < S.meet ? sprayFrom : k < S.hand ? mix(sprayFrom, sprayTo, q, S.over) : sprayTo;
+  const brushAt = k < S.meet ? brushFrom : k < S.hand ? mix(brushFrom, brushTo, q, -S.over) : brushTo;
+  f.held = [sprayHeld(sprayAt, aim * (1 - a)), brushHeld(f, brushAt, 0)];
+  lookTo(f, mix(mR, mL, 0.5), 0.5 * hump(k, 0, 1));
+  return f;
 }
 
 function atShower(g: Geo, t: number, depth = 0, bowK = 0, back = 0): Frame {
@@ -165,43 +196,47 @@ function glassAt(f: Frame, g: Geo, side: number, y: number, back = 0): Vec3 {
   return local(f, side, y, g.gap + back - LINEN.brush.grip[1] - C.clear);
 }
 
+function aimPoint(f: Frame): Vec3 {
+  return local(f, C.aim.side, C.aim.y, C.aim.out);
+}
+
+function spraying(g: Geo, t: number, k: number, raise: boolean): Frame {
+  const f = atShower(g, t);
+  const [rR, rL] = restPalms(f);
+  const aimAt = aimPoint(f);
+  lookTo(f, local(f, 0, C.upper.y, g.gap), 0.6);
+  if (raise) return holdPair(f, mix(rR, aimAt, k), rL, 0.3 * smooth(k));
+  const q = (k * C.squirts) % 1;
+  const press = hump(q, 0.1, 0.5);
+  const p: Vec3 = [aimAt[0], aimAt[1] - 0.006 * press, aimAt[2]];
+  holdPair(f, p, rL, 0.3);
+  const nozzle = LINEN.spray.nozzle;
+  const fw = { x: Math.sin(f.heading), y: Math.cos(f.heading) };
+  const tip: Vec3 = [p[0] + fw.x * nozzle[2], p[1] - LINEN.spray.grip[1] + nozzle[1], p[2] + fw.y * nozzle[2]];
+  const mist = hump(q, 0.15, 0.85);
+  if (mist > 0.01) f.held.push(shown("spray_mist", tip, [-0.3, 0, 0], mist * 0.9, 0.6 + 0.4 * mist));
+  return f;
+}
+
 export function scrubLoop(g: Geo, t: number): Frame {
   const m = C.loopMarks;
   const { i, k } = seg(t, m);
   const U = C.upper;
   const L = C.lower;
-  const crouch = i === 4 ? smooth(k) : i === 5 ? 1 : i === 6 ? 1 - smooth(k) : 0;
+  const crouch = i === 2 ? smooth(k) : i === 3 ? 1 : i === 4 ? 1 - smooth(k) : 0;
   const back = L.back * crouch;
   const f = atShower(g, t, L.crouch * crouch, L.bow * crouch, back);
   const [rR, rL] = restPalms(f);
-  const aimAt = local(f, C.aim.side, C.aim.y, C.aim.out);
   const circle = (q: number, turns: number, r: number, side: number, y: number): Vec3 => {
     const a = q * Math.PI * 2 * turns;
     return glassAt(f, g, side + r * Math.cos(a), y + r * Math.sin(a), back);
   };
-  lookTo(f, local(f, 0, i >= 4 && i <= 5 ? L.y : U.y, g.gap), 0.6);
-  if (i === 0) return holdPair(f, mix(rR, aimAt, k), rL, 0.3 * smooth(k));
-  if (i === 1) {
-    const q = (k * C.squirts) % 1;
-    const press = hump(q, 0.1, 0.5);
-    const p: Vec3 = [aimAt[0], aimAt[1] - 0.006 * press, aimAt[2]];
-    holdPair(f, p, rL, 0.3);
-    const nozzle = LINEN.spray.nozzle;
-    const fw = { x: Math.sin(f.heading), y: Math.cos(f.heading) };
-    const tip: Vec3 = [p[0] + fw.x * nozzle[2], p[1] - LINEN.spray.grip[1] + nozzle[1], p[2] + fw.y * nozzle[2]];
-    const mist = hump(q, 0.15, 0.85);
-    if (mist > 0.01) f.held.push(shown("spray_mist", tip, [-0.3, 0, 0], mist * 0.9, 0.6 + 0.4 * mist));
-    return f;
-  }
-  if (i === 2) return holdPair(f, mix(aimAt, rR, k), mix(rL, circle(0, U.turns, U.r, U.side, U.y), k, 0.05), 0.3 * (1 - smooth(k)), smooth(k));
-  if (i === 3) return holdPair(f, rR, circle(k, U.turns, U.r, U.side, U.y), 0, 1);
-  if (i === 4) {
-    const from = circle(1, U.turns, U.r, U.side, U.y);
-    const to = circle(0, L.turns, L.r, L.side, L.y);
-    return holdPair(f, rR, mix(from, to, k, -0.02), 0, 1);
-  }
-  if (i === 5) return holdPair(f, rR, circle(k, L.turns, L.r, L.side, L.y), 0, 1);
-  return holdPair(f, rR, mix(circle(1, L.turns, L.r, L.side, L.y), rL, k, 0.04), 0, 1 - smooth(k));
+  lookTo(f, local(f, 0, i >= 2 && i <= 3 ? L.y : U.y, g.gap), 0.6);
+  if (i === 0) return holdWorking(f, mix(rR, circle(0, U.turns, U.r, U.side, U.y), k, 0.05), rL, smooth(k));
+  if (i === 1) return holdWorking(f, circle(k, U.turns, U.r, U.side, U.y), rL, 1);
+  if (i === 2) return holdWorking(f, mix(circle(1, U.turns, U.r, U.side, U.y), circle(0, L.turns, L.r, L.side, L.y), k, -0.02), rL, 1);
+  if (i === 3) return holdWorking(f, circle(k, L.turns, L.r, L.side, L.y), rL, 1);
+  return holdWorking(f, mix(circle(1, L.turns, L.r, L.side, L.y), rR, k, 0.04), rL, 1 - smooth(k));
 }
 
 function shelfPalm(p: Vec3, grip: number): Vec3 {
@@ -256,9 +291,11 @@ function enterFrame(g: Geo, t: number): Frame {
     const [rR, rL] = restPalms(f);
     return holdPair(f, rR, rL);
   }
+  if (i === 5) return spraying(g, t, k, true);
+  if (i === 6) return spraying(g, t, k, false);
   const f = atShower(g, t);
-  const [rR, rL] = restPalms(f);
-  return blend(holdPair(f, rR, rL), scrubLoop(g, 0), smooth(k));
+  const [, rL] = restPalms(f);
+  return swapTools(f, k, aimPoint(f), rL, true, 0.3);
 }
 
 function exitFrame(g: Geo, t: number): Frame {
@@ -267,7 +304,7 @@ function exitFrame(g: Geo, t: number): Frame {
   if (i === 0) {
     const f = atShower(g, t);
     const [rR, rL] = restPalms(f);
-    return blend(scrubLoop(g, 0), holdPair(f, rR, rL), smooth(k));
+    return swapTools(f, k, rR, rL, false);
   }
   if (i === 1) {
     const w = easedWalk(pathOf(g.back), 0, BACK, t, g.b.look);
@@ -295,7 +332,7 @@ function exitFrame(g: Geo, t: number): Frame {
 function cleanFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const g = geo(ctx);
   if (phase === "loop") return seamed((u) => scrubLoop(g, u), C.loopMarks)(t);
-  if (phase === "enter") return seamed((u) => enterFrame(g, u), ENTER_MARKS.filter((_, i) => i !== 4 && i !== 5))(t);
+  if (phase === "enter") return seamed((u) => enterFrame(g, u), ENTER_MARKS.filter((_, i) => i !== 4 && i !== 5 && i !== 6 && i !== 7))(t);
   if (info.cut && info.from) return cutStand(info, [], t);
   return seamed((u) => exitFrame(g, u), EXIT_MARKS.filter((_, i) => i !== 2 && i !== 3))(t);
 }
