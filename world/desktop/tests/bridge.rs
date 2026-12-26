@@ -167,7 +167,7 @@ fn notifications_go_through_the_system_in_plain_text_and_permission_is_asked_onc
             &rig,
             page,
             "screen_notify",
-            json!({ "title": "Ajan yazdı", "body": "**Merhaba** [bak](https://x.y)", "conversation": 4 })
+            json!({ "title": "Engram yazdı", "body": "**Merhaba** [bak](https://x.y)", "conversation": 4 })
         ),
         Ok(Value::Null)
     );
@@ -185,7 +185,7 @@ fn notifications_go_through_the_system_in_plain_text_and_permission_is_asked_onc
     assert_eq!(
         *rig.bell.shown.lock().unwrap(),
         vec![
-            ("Ajan yazdı".to_string(), "Merhaba bak".to_string()),
+            ("Engram yazdı".to_string(), "Merhaba bak".to_string()),
             ("Engram World".to_string(), "Onay bekliyor".to_string())
         ]
     );

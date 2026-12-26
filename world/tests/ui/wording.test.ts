@@ -28,10 +28,22 @@ const SHARED_WITH_BLACKSHARD = [join(root, "src", "ui", "chat", "collective", "w
 
 describe("World calls its character the engram everywhere", () => {
   it("never says ajan, the agent or your agent in World's own strings, in either language", () => {
-    const found = [...files(join(root, "src")), join(root, "index.html")].filter((f) => !SHARED_WITH_BLACKSHARD.includes(f)).flatMap((f) =>
+    const found = [...files(join(root, "src")), join(root, "index.html"), join(root, "desktop", "src", "words.rs")].flatMap((f) =>
       (readFileSync(f, "utf8").match(/(?<![\p{L}])ajan\p{L}*|\b(the|your) agent('s)?\b|\bagent's note\b/giu) ?? []).map((m) => `${relative(root, f)}: ${m}`),
     );
     expect(found).toEqual([]);
+  });
+
+  it("never calls the engram an agent or a clone in English, in the screen, the Collective words or the desktop app's notices", () => {
+    const literal = /"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g;
+    const sources = [...files(join(root, "src")), join(root, "index.html"), join(root, "desktop", "src", "words.rs")];
+    const found = sources.flatMap((f) =>
+      [...readFileSync(f, "utf8").matchAll(literal)].map((m) => m[1] ?? m[2]).filter((text) => inWorld(text, "en") !== text).map((text) => `${relative(root, f)}: ${text}`),
+    );
+    expect(found).toEqual([]);
+    expect(inWorld("The caller's agent accepted", "en")).toBe("The caller's engram accepted");
+    expect(inWorld("Your clone gave 4; the agent wrote", "en")).toBe("Your engram gave 4; the engram wrote");
+    expect(inWorld("Answers in the voice clone, a body clone and the agents' list", "en")).toBe("Answers in the voice clone, a body clone and the agents' list");
   });
 });
 
