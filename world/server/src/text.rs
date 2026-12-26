@@ -24,6 +24,8 @@ pub enum Code {
     HooksSetup,
     HooksReconnect,
     WorldClosedUnreachable,
+    WorldClosedRestarting,
+    WorldClosedLocked,
     WorldClosedNoKey,
     WorldClosedNoScreen,
     AppChatsTaken,
@@ -82,6 +84,7 @@ pub enum Code {
     TlsFiles,
     KeychainLost,
     DatabaseNewer,
+    MessageTooLong,
     DatabaseSteps,
     WorldFilesFull,
     HooksVersion,
@@ -110,6 +113,8 @@ pub enum Code {
     GameIllegal,
     GameOfferGone,
     GameNeedPause,
+    SessionExpired,
+    SessionRestarted,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -152,6 +157,14 @@ fn words(code: Code) -> (&'static str, &'static str) {
             "BlackShard can't be reached. Check that BlackShard is open and its server is on in Chat settings → API & MCP.",
         ),
         Code::NotSignedIn => ("Oturum açık değil.", "You are not signed in."),
+        Code::SessionExpired => (
+            "Oturumun uzun süre kullanılmadığı için kapandı. Anahtarınla yeniden gir.",
+            "Your session closed after a long time without use. Sign in again with your key.",
+        ),
+        Code::SessionRestarted => (
+            "Engram World yeniden başladığı için oturumun kapandı. Anahtarınla yeniden gir.",
+            "Your session closed because Engram World restarted. Sign in again with your key.",
+        ),
         Code::OriginRefused => ("Bu kaynaktan gelen isteklere izin verilmiyor.", "Requests from this origin are not allowed."),
         Code::McpUnauthorized => (
             "Gizli başlık yanlış. Engram World'de Evren ayarları → Sunucu ve bağlantılar'da yeni bir gizli başlık üretip BlackShard'daki servise yapıştır.",
@@ -167,6 +180,8 @@ fn words(code: Code) -> (&'static str, &'static str) {
             "BlackShard didn't report this job. In Chat settings → Tools, check that “Report job and tool steps” is on for the “Engram World” card; if it is, turn it off and on again.",
         ),
         Code::WorldClosedUnreachable => ("BlackShard cevap vermiyor, evren kapalı.", "BlackShard isn't answering, so the world is closed."),
+        Code::WorldClosedRestarting => ("BlackShard yeniden başlıyor, evren kapalı.", "BlackShard is restarting, so the world is closed."),
+        Code::WorldClosedLocked => ("BlackShard'da oturum kapalı, evren kapalı.", "BlackShard is signed out, so the world is closed."),
         Code::WorldClosedNoKey => ("Geçerli anahtar kalmadı, evren kapalı.", "No valid key is left, so the world is closed."),
         Code::WorldClosedNoScreen => ("Açık ekran yok, evren kapalı.", "No screen is open, so the world is closed."),
         Code::AppChatsTaken => (
@@ -347,6 +362,7 @@ fn words(code: Code) -> (&'static str, &'static str) {
         ),
         Code::WorldFilesFull => ("Bu evrende saklanan dosyalar {limit} sınırına ulaştı. Yer açmak için artık gerekmeyen sohbetleri sil; dosyaları da onlarla birlikte silinir.", "The files kept in this world have reached the {limit} limit. To free space, delete conversations you no longer need; their files go with them."),
         Code::DatabaseNewer => ("Bu veritabanı Engram World'ün daha yeni bir sürümüyle yazılmış (şema {found}, bu sürüm {known} biliyor). Kayıtları bozmamak için açılmadı. Engram World'ü güncelle ya da veri klasöründeki world.db'nin yedeğini (world.db.v*.bak) kullan.", "This database was written by a newer Engram World (schema {found}; this version knows {known}). It was not opened so its records stay intact. Update Engram World, or use a backup of world.db (world.db.v*.bak) in the data folder."),
+        Code::MessageTooLong => ("Bu mesaj çok uzun. Kısaltıp yeniden gönder.", "This message is too long. Shorten it and send it again."),
         Code::DatabaseSteps => ("Bu Engram World sürümünde iki veritabanı adımı aynı numarayı taşıyor ({version}). Kayıtlarını korumak için veritabanına dokunulmadı. Engram World'ü güncelle.", "This Engram World build has two database steps with the same number ({version}). The database was not touched, so your records stay intact. Update Engram World."),
         Code::TlsFiles => ("TLS sertifikası ya da anahtarı okunamadı. --tls-cert ve --tls-key PEM dosyalarını gösterin.", "The TLS certificate or key could not be read. Point --tls-cert and --tls-key at PEM files."),
         Code::KeychainLost => ("Kayıtlı API anahtarlarını açan ana anahtar sistemin anahtar deposunda yok. Yeni bir anahtar yaratılmadı, çünkü eskileri açılamaz olurdu. Anahtar deposunu yedekten geri yükle ya da baştan başlamak için veri klasöründeki world.db dosyasını kenara taşı.", "The master key that opens the saved API keys is missing from the system keychain. No new key was made, since the old ones could no longer be opened. Restore the keychain from a backup, or move world.db in the data folder aside to start over."),
@@ -899,7 +915,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 92] = [
+    const ALL: [Code; 104] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -913,6 +929,8 @@ mod tests {
         Code::HooksSetup,
         Code::HooksReconnect,
         Code::WorldClosedUnreachable,
+        Code::WorldClosedRestarting,
+        Code::WorldClosedLocked,
         Code::WorldClosedNoKey,
         Code::WorldClosedNoScreen,
         Code::AppChatsTaken,
@@ -967,6 +985,7 @@ mod tests {
         Code::TlsFiles,
         Code::KeychainLost,
         Code::DatabaseNewer,
+        Code::MessageTooLong,
         Code::DatabaseSteps,
         Code::WorldFilesFull,
         Code::HooksVersion,
@@ -992,6 +1011,15 @@ mod tests {
         Code::SpeechUnsupported,
         Code::SpeechFailed,
         Code::NoSpokenText,
+        Code::SessionExpired,
+        Code::SessionRestarted,
+        Code::GameGoing,
+        Code::GameNone,
+        Code::GameNotYourTurn,
+        Code::GamePaused,
+        Code::GameIllegal,
+        Code::GameOfferGone,
+        Code::GameNeedPause,
     ];
 
     #[test]

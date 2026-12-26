@@ -1113,7 +1113,7 @@ async fn a_silent_blackshard_closes_its_worlds_only_after_the_dead_time() {
         silent.elapsed()
     );
     assert_eq!(w.app.screens(world).1, 1, "the screen is still open");
-    assert_eq!(w.app.world_state(world).reason.unwrap().code, crate::text::Code::WorldClosedUnreachable);
+    assert_eq!(w.app.world_state(world).reason.unwrap().code, crate::text::Code::WorldClosedRestarting);
 }
 
 #[tokio::test(flavor = "multi_thread")]
