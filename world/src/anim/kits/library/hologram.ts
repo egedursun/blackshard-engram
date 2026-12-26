@@ -12,6 +12,7 @@ import type { FxState, Kit, Live, Spot } from "../types";
 import { camSide, effect, glide, hinge, modelPoint, palmLocal, reach, tool } from "./common";
 import { forwardOf } from "../../../layout";
 import { ISO } from "../../../scene/camera";
+import * as Facet from "../../../items/facet";
 
 export const HOLO = {
   find: 3.2,
@@ -288,9 +289,9 @@ function faceCard(color: string, i: number): THREE.Group {
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(C.w, C.h), holoMat(color, 1.5, 0.75));
   plate.name = "fx.card.plate";
   const ink = holoMat("#07070b", 0, 0.85);
-  const head = new THREE.Mesh(new THREE.CircleGeometry(0.045, 20), ink);
+  const head = new THREE.Mesh(Facet.disc(0.045, 20), ink);
   head.position.set(0, 0.03, 0.002);
-  const body = new THREE.Mesh(new THREE.CircleGeometry(0.075, 24, 0, Math.PI), ink);
+  const body = new THREE.Mesh(Facet.disc(0.075, 24, 0, Math.PI), ink);
   body.position.set(0, -0.11, 0.002);
   const hair = new THREE.Mesh(new THREE.PlaneGeometry(0.1 - 0.02 * (i % 3), 0.03 + 0.01 * (i % 2)), ink);
   hair.position.set(0, 0.07, 0.002);
@@ -332,7 +333,7 @@ function hologramFx(live: Live) {
     pickFrame.add(o);
   }
   cards[0].add(pickFrame);
-  const blur = new THREE.Mesh(new THREE.CylinderGeometry(HOLO.facesR, HOLO.facesR, C.h, 48, 1, true), holoMat(HOLO.blurColor, 1.6, 0.55));
+  const blur = new THREE.Mesh(Facet.cylinder(HOLO.facesR, HOLO.facesR, C.h, 48, 1, true), holoMat(HOLO.blurColor, 1.6, 0.55));
   blur.name = "fx.faces.blur";
   ring.add(blur);
   const full = person();
@@ -357,7 +358,7 @@ function hologramFx(live: Live) {
     live.overlay.add(c);
     return c;
   });
-  const line = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.008, 8, 32), fxMat(HOLO.fillColor, 3));
+  const line = new THREE.Mesh(Facet.band(0.2, 0.008, 32), fxMat(HOLO.fillColor, 3));
   line.rotation.x = Math.PI / 2;
   line.name = "fx.fill.line";
   live.overlay.add(line);
@@ -376,7 +377,7 @@ function hologramFx(live: Live) {
     chip.add(l);
   }
   live.overlay.add(chip);
-  const ripple = new THREE.Mesh(new THREE.RingGeometry(0.04, 0.058, 28), holoMat(HOLO.chipColor, 2.4, 0.85));
+  const ripple = new THREE.Mesh(Facet.ring(0.04, 0.058, 28), holoMat(HOLO.chipColor, 2.4, 0.85));
   ripple.name = "fx.ripple";
   live.overlay.add(ripple);
   const aim = pickAim(live.place);

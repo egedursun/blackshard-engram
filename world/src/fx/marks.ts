@@ -4,6 +4,7 @@ import { ISO, SCREEN_UP } from "../scene/camera";
 import { BRAND, CUES } from "../scene/theme";
 import { haloMaterial } from "./glow";
 import { text } from "./glyph";
+import * as Facet from "../items/facet";
 
 export const MARK_SIZE = {
   world: 0.3,
@@ -87,13 +88,13 @@ function roundRect(w: number, h: number, r: number, tail = 0): THREE.Shape {
     s.lineTo(-w / 2 + r + tail * 1.05, -h / 2);
   }
   s.lineTo(w / 2 - r, -h / 2);
-  s.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r);
+  s.lineTo(w / 2, -h / 2 + r);
   s.lineTo(w / 2, h / 2 - r);
-  s.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2);
+  s.lineTo(w / 2 - r, h / 2);
   s.lineTo(-w / 2 + r, h / 2);
-  s.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r);
+  s.lineTo(-w / 2, h / 2 - r);
   s.lineTo(-w / 2, -h / 2 + r);
-  s.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2);
+  s.lineTo(-w / 2 + r, -h / 2);
   return s;
 }
 
@@ -102,8 +103,8 @@ type Built = { group: THREE.Group; width: number; update(m: Mark, time: number):
 function badge(name: string, accent: string): { group: THREE.Group; body: THREE.Group } {
   const group = new THREE.Group();
   group.name = `fx.mark.${name}`;
-  group.add(flat(new THREE.CircleGeometry(0.5, 48), paint(MARK_COLORS.plate, MARK_SIZE.plate), 0, 0, "fx.mark.plate"));
-  group.add(flat(new THREE.RingGeometry(0.5 - MARK_SIZE.ring, 0.5, 48), paint(accent), 0, 0, "fx.mark.ring"));
+  group.add(flat(Facet.disc(0.5, 48), paint(MARK_COLORS.plate, MARK_SIZE.plate), 0, 0, "fx.mark.plate"));
+  group.add(flat(Facet.ring(0.5 - MARK_SIZE.ring, 0.5, 48), paint(accent), 0, 0, "fx.mark.ring"));
   const body = new THREE.Group();
   body.name = "fx.mark.glyph";
   group.add(body);
@@ -113,7 +114,7 @@ function badge(name: string, accent: string): { group: THREE.Group; body: THREE.
 function think(): Built {
   const { group, body } = badge("think", MARK_COLORS.think);
   const dots = [-1, 0, 1].map((i) => {
-    const d = flat(new THREE.CircleGeometry(0.085, 20), paint(MARK_COLORS.think), i * 0.21, -0.02);
+    const d = flat(Facet.disc(0.085, 20), paint(MARK_COLORS.think), i * 0.21, -0.02);
     body.add(d);
     return d;
   });
@@ -185,9 +186,9 @@ function lock(): Built {
   const { group, body } = badge("lock", MARK_COLORS.lock);
   const gold = paint(MARK_COLORS.lock);
   body.add(flat(new THREE.ShapeGeometry(roundRect(0.46, 0.34, 0.06), 6), gold, 0, -0.1));
-  body.add(flat(new THREE.RingGeometry(0.1, 0.165, 28, 1, 0, Math.PI), gold, 0, 0.07));
+  body.add(flat(Facet.ring(0.1, 0.165, 28, 1, 0, Math.PI), gold, 0, 0.07));
   for (const sx of [-1, 1]) body.add(flat(new THREE.PlaneGeometry(0.065, 0.08), gold, sx * 0.1325, 0.07));
-  body.add(flat(new THREE.CircleGeometry(0.045, 16), paint(MARK_COLORS.plate), 0, -0.08));
+  body.add(flat(Facet.disc(0.045, 16), paint(MARK_COLORS.plate), 0, -0.08));
   body.add(flat(new THREE.PlaneGeometry(0.03, 0.08), paint(MARK_COLORS.plate), 0, -0.14));
   return {
     group,
@@ -306,14 +307,14 @@ function question(): Built {
       ink,
     ),
   );
-  body.add(flat(new THREE.CircleGeometry(0.06, 16), ink, 0, -0.21));
+  body.add(flat(Facet.disc(0.06, 16), ink, 0, -0.21));
   return { group, width: 1, update() {} };
 }
 
 function idea(): Built {
   const { group, body } = badge("idea", MARK_COLORS.idea);
   const bulb = paint(MARK_COLORS.idea);
-  body.add(flat(new THREE.CircleGeometry(0.15, 28), bulb, 0, 0.07));
+  body.add(flat(Facet.disc(0.15, 28), bulb, 0, 0.07));
   body.add(flat(new THREE.PlaneGeometry(0.13, 0.1), bulb, 0, -0.1));
   body.add(flat(new THREE.PlaneGeometry(0.11, 0.035), paint(MARK_COLORS.plate), 0, -0.1));
   body.add(flat(new THREE.PlaneGeometry(0.09, 0.04), bulb, 0, -0.18));
@@ -347,9 +348,9 @@ function orbRed(): Built {
   bloom.renderOrder = MARK_SIZE.order - 1;
   bloom.frustumCulled = false;
   group.add(bloom);
-  const orb = flat(new THREE.CircleGeometry(0.25, 32), paint(MARK_COLORS.orb), 0, 0);
-  const core = flat(new THREE.CircleGeometry(0.11, 24), paint(BRAND.pink), 0, 0);
-  const shine = flat(new THREE.CircleGeometry(0.05, 16), paint(MARK_COLORS.shine, 0.9), -0.08, 0.09);
+  const orb = flat(Facet.disc(0.25, 32), paint(MARK_COLORS.orb), 0, 0);
+  const core = flat(Facet.disc(0.11, 24), paint(BRAND.pink), 0, 0);
+  const shine = flat(Facet.disc(0.05, 16), paint(MARK_COLORS.shine, 0.9), -0.08, 0.09);
   body.add(orb, core, shine);
   return {
     group,

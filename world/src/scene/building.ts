@@ -10,6 +10,8 @@ import { materialClass } from "./instancer";
 import { contactShadows, wallOcclusion } from "./shading";
 import { G, markGeometry } from "../items/kit";
 import { FLOORS, FLOOR_CHECKER, FLOOR_PATTERNS, GLOW, PANELS, QUALITY, QUALITY_PRESETS, ROOM_ACCENT, ROOM_LINE, RUG_STYLE, RUG_TONES, SCONCE, STRUCTURE, type FloorPattern, type Quality } from "./theme";
+import { FACET } from "../items/blocky-rules";
+import * as Facet from "../items/facet";
 
 export const FULL_WALL_HEIGHT = 3.0;
 export const CUT_WALL_HEIGHT = house.wall_cut_height;
@@ -28,7 +30,7 @@ export const NO_CONTACT = new Set(["glass_wall"]);
 export const HULL_DECK = { corner: 0.5, panel: 1.2, seam: 0.018, proud: 0.006, light: [-0.165, -0.145] as [number, number], base: [-0.99, -0.975] as [number, number], mid: -0.56, lip: 0.012 };
 export const WALKABLE = new Set(["robot_bay", "jump_rope"]);
 export const HULL_MARK = { height: 0.62, y: -0.62, plate: 0.62, clear: 0.9 };
-export const TERRACE = { room: "teras", head: 2.6, curb: 0.12, bay: 1.9, post: 0.036, rail: 0.04, rise: 1.2, ribs: 2, rib: 0.011, grid: 18, glass: 0.1, dome: 0.07, strip: 0.02 };
+export const TERRACE = { room: "teras", head: 2.6, curb: 0.12, bay: 1.9, post: 0.036, rail: 0.04, rise: 1.2, ribs: 2, rib: 0.011, lantern: 0.42, shoulder: 0.6, glass: 0.1, dome: 0.07, strip: 0.02 };
 export const GLASS_DOORS = new Set([TERRACE.room]);
 
 const OUTER = houseBounds();
@@ -278,17 +280,7 @@ class Collector {
 }
 
 function roundedRect(w: number, d: number, r: number, depth: number): THREE.ExtrudeGeometry {
-  const sh = new THREE.Shape();
-  sh.moveTo(-w / 2 + r, -d / 2);
-  sh.lineTo(w / 2 - r, -d / 2);
-  sh.absarc(w / 2 - r, -d / 2 + r, r, -Math.PI / 2, 0, false);
-  sh.lineTo(w / 2, d / 2 - r);
-  sh.absarc(w / 2 - r, d / 2 - r, r, 0, Math.PI / 2, false);
-  sh.lineTo(-w / 2 + r, d / 2);
-  sh.absarc(-w / 2 + r, d / 2 - r, r, Math.PI / 2, Math.PI, false);
-  sh.lineTo(-w / 2, -d / 2 + r);
-  sh.absarc(-w / 2 + r, -d / 2 + r, r, Math.PI, Math.PI * 1.5, false);
-  const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false, curveSegments: 10 });
+  const g = new THREE.ExtrudeGeometry(Facet.chamferRect(w, d, r * FACET.tangent), { depth, bevelEnabled: false, curveSegments: FACET.curve });
   g.rotateX(-Math.PI / 2);
   return g;
 }
@@ -397,42 +389,78 @@ export function onTerraceGlass(b: Box): boolean {
   });
 }
 
-export function domeHeight(u: number, v: number): number {
-  return TERRACE.head + TERRACE.rise * Math.max(0, 1 - u * u) * Math.max(0, 1 - v * v);
+export type RoofPoint = [number, number, number];
+
+export function roofLevels(): { eave: number; shoulder: number; crown: number } {
+  return { eave: TERRACE.head, shoulder: TERRACE.head + TERRACE.rise * TERRACE.shoulder, crown: TERRACE.head + TERRACE.rise };
 }
 
-function domeSurface(t: Box): THREE.BufferGeometry {
-  const n = TERRACE.grid;
+function roofAt(t: Box, u: number, v: number, y: number): RoofPoint {
+  return [t[0] + ((u + 1) / 2) * (t[2] - t[0]), y, t[1] + ((v + 1) / 2) * (t[3] - t[1])];
+}
+
+export function roofFaces(t: Box): RoofPoint[][] {
+  const L = roofLevels();
+  const k = TERRACE.lantern;
+  const out = (u: number, v: number) => roofAt(t, u, v, L.eave);
+  const low = (u: number, v: number) => roofAt(t, u * k, v * k, L.shoulder);
+  const high = (u: number, v: number) => roofAt(t, u * k, v * k, L.crown);
+  const corners: [number, number][] = [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ];
+  const faces: RoofPoint[][] = [];
+  corners.forEach(([u0, v0], i) => {
+    const [u1, v1] = corners[(i + 1) % 4];
+    faces.push([out(u0, v0), out(u1, v1), low(u1, v1), low(u0, v0)]);
+    faces.push([low(u0, v0), low(u1, v1), high(u1, v1), high(u0, v0)]);
+  });
+  faces.push(corners.map(([u, v]) => high(u, v)));
+  return faces;
+}
+
+function roofSurface(t: Box): THREE.BufferGeometry {
   const pos: number[] = [];
-  const at = (i: number, j: number): [number, number, number] => {
-    const u = (i / n) * 2 - 1;
-    const v = (j / n) * 2 - 1;
-    return [t[0] + ((u + 1) / 2) * (t[2] - t[0]), domeHeight(u, v), t[1] + ((v + 1) / 2) * (t[3] - t[1])];
-  };
-  for (let i = 0; i < n; i++)
-    for (let j = 0; j < n; j++) {
-      const a = at(i, j);
-      const b = at(i + 1, j);
-      const c = at(i + 1, j + 1);
-      const d = at(i, j + 1);
-      pos.push(...a, ...d, ...c, ...a, ...c, ...b);
-    }
+  for (const f of roofFaces(t)) for (let k = 1; k < f.length - 1; k++) pos.push(...f[0], ...f[k + 1], ...f[k]);
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.computeVertexNormals();
   return g;
 }
 
-function domeRib(t: Box, along: "x" | "z", k: number): THREE.BufferGeometry {
-  const pts: THREE.Vector3[] = [];
-  const n = TERRACE.grid;
-  for (let i = 0; i <= n; i++) {
-    const s = (i / n) * 2 - 1;
-    const u = along === "x" ? s : k;
-    const v = along === "x" ? k : s;
-    pts.push(new THREE.Vector3(t[0] + ((u + 1) / 2) * (t[2] - t[0]), domeHeight(u, v), t[1] + ((v + 1) / 2) * (t[3] - t[1])));
+export function roofBeams(t: Box): [RoofPoint, RoofPoint][] {
+  const L = roofLevels();
+  const k = TERRACE.lantern;
+  const lines: RoofPoint[][] = [];
+  for (const [u, v] of [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ]) {
+    lines.push([roofAt(t, u, v, L.eave), roofAt(t, u * k, v * k, L.shoulder), roofAt(t, u * k, v * k, L.crown)]);
   }
-  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n * 2, TERRACE.rib, 6, false);
+  for (const y of [L.shoulder, L.crown]) lines.push([roofAt(t, -k, -k, y), roofAt(t, k, -k, y), roofAt(t, k, k, y), roofAt(t, -k, k, y), roofAt(t, -k, -k, y)]);
+  for (let n = 1; n <= TERRACE.ribs; n++) {
+    const c = (n / (TERRACE.ribs + 1)) * 2 - 1;
+    const m = c * k;
+    lines.push([roofAt(t, -1, c, L.eave), roofAt(t, -k, m, L.shoulder), roofAt(t, -k, m, L.crown), roofAt(t, k, m, L.crown), roofAt(t, k, m, L.shoulder), roofAt(t, 1, c, L.eave)]);
+    lines.push([roofAt(t, c, -1, L.eave), roofAt(t, m, -k, L.shoulder), roofAt(t, m, -k, L.crown), roofAt(t, m, k, L.crown), roofAt(t, m, k, L.shoulder), roofAt(t, c, 1, L.eave)]);
+  }
+  return lines.flatMap((l) => l.slice(1).map((p, i) => [l[i], p] as [RoofPoint, RoofPoint]));
+}
+
+function beam(a: RoofPoint, b: RoofPoint, w: number): THREE.BufferGeometry {
+  const from = new THREE.Vector3(...a);
+  const to = new THREE.Vector3(...b);
+  const len = from.distanceTo(to);
+  const g = new THREE.BoxGeometry(w, w, len + w);
+  const m = new THREE.Matrix4().lookAt(from, to, Math.abs(to.y - from.y) > len * 0.999 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0));
+  m.setPosition(from.clone().add(to).multiplyScalar(0.5));
+  g.applyMatrix4(m);
+  return g;
 }
 
 export function contactBoxes(): Box[] {
@@ -596,12 +624,8 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
         }
       }
     }
-    clear.add(domeGlass, domeSurface(shell), 0, 0, 0);
-    for (let k = 1; k <= TERRACE.ribs; k++) {
-      const v = (k / (TERRACE.ribs + 1)) * 2 - 1;
-      tops.add(shellFrame, domeRib(shell, "x", v), 0, 0, 0);
-      tops.add(shellFrame, domeRib(shell, "z", v), 0, 0, 0);
-    }
+    clear.add(domeGlass, roofSurface(shell), 0, 0, 0);
+    for (const [a, b] of roofBeams(shell)) tops.add(shellFrame, beam(a, b, TERRACE.rib * 2), 0, 0, 0);
   }
   for (const p of pieces) {
     if (shell && onTerraceGlass(p.box)) continue;

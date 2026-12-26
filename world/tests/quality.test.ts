@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { pieces } from "../src/items/catalog";
-import { bevelSize, roundSegments } from "../src/items/kit";
+import { bevelSize } from "../src/items/kit";
+import { facets } from "../src/items/facet";
 import { FOLLOW_WIDTH } from "../src/scene/camera";
 import { DETAIL, buildBatches } from "../src/scene/instancer";
 import { NOISY_PCF, PCF_STEP, SMOOTH_PCF, smoothPcf, useSmoothShadows } from "../src/scene/shadows";
@@ -98,12 +99,13 @@ describe("star layer", () => {
 });
 
 describe("lighter geometry", () => {
-  it("rounds small parts with fewer segments in multiples of four", () => {
-    expect(roundSegments(0.02, 24)).toBe(12);
-    expect(roundSegments(0.004, 24)).toBe(8);
-    expect(roundSegments(0.3, 32)).toBe(32);
-    expect(roundSegments(0.001, 6)).toBe(6);
-    for (const r of [0.01, 0.03, 0.05, 0.08]) expect(roundSegments(r, 64) % 4).toBe(0);
+  it("cuts every round part to at most eight facets a turn, and keeps a smaller count that was asked for", () => {
+    expect(facets(24)).toBe(8);
+    expect(facets(64)).toBe(8);
+    expect(facets(6)).toBe(6);
+    expect(facets(32, Math.PI)).toBe(4);
+    expect(facets(3, Math.PI)).toBe(3);
+    expect(facets(40, Math.PI / 2)).toBe(2);
   });
 
   it("drops bevels too small to see", () => {

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { house, type Box, type Pair } from "../house";
 import { TONES } from "../scene/theme";
+import { FACET } from "./blocky-rules";
 import { C, G, M, mat, put, shared } from "./kit";
 import { toWorld } from "./place";
 import type { Extra, ModelSpec, Placement, Size } from "./spec";
@@ -16,8 +17,7 @@ export const RING_LOCAL: Pair[] = [
   [-1, 1],
 ];
 export const RING_LAMPS = [5, 5];
-export const RING_SEGMENTS = 14;
-export const RING_FLOOR = { rim: 0.12, plate: 0.004, seam: 0.012, line: 0.02, hub: 0.3, core: 0.09, tick: 0.16, segments: 64, flush: 0.004, quadrants: [[1, -1], [-1, -1]] as Pair[] };
+export const RING_FLOOR = { rim: 0.12, plate: 0.004, seam: 0.012, line: 0.02, hub: 0.3, core: 0.09, tick: 0.16, segments: FACET.sides, flush: 0.004, quadrants: [[1, -1], [-1, -1]] as Pair[] };
 
 const TONE = TONES.robots;
 const LAMP_TONES = [C.green, C.glow, C.amber, C.green, TONE.accentSoft, C.glow, C.green, C.amber, C.glow, C.green];
@@ -32,28 +32,43 @@ export function ringBox(center: Pair, quadrant: Pair): Box {
   return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
 }
 
-function arcPoints(r: number, cut: number, from: boolean, n: number): Pair[] {
-  const a0 = Math.asin(Math.min(1, cut / r));
-  const a1 = Math.PI / 2 - a0;
-  const out: Pair[] = [];
-  for (let k = 0; k <= n; k++) {
-    const a = a0 + ((a1 - a0) * (from ? k : n - k)) / n;
-    out.push([r * Math.cos(a), r * Math.sin(a)]);
-  }
-  return out;
+const FLAT = Math.tan(Math.PI / FACET.sides);
+const SQUARE = Math.cos(Math.PI / FACET.sides);
+
+function apothem(r: number): number {
+  return r * SQUARE;
+}
+
+function octCut(r: number, cut: number): number {
+  const a = apothem(r);
+  return cut <= a * FLAT ? a : a * Math.SQRT2 - cut;
+}
+
+function arcPoints(r: number, cut: number, from: boolean): Pair[] {
+  const a = apothem(r);
+  const out: Pair[] = cut <= a * FLAT ? [[a, cut], [a, a * FLAT], [a * FLAT, a], [cut, a]] : [[a * Math.SQRT2 - cut, cut], [cut, a * Math.SQRT2 - cut]];
+  return from ? out : out.reverse();
+}
+
+function octAt(r: number, angle: number): { u: number; v: number; face: number } {
+  const a = apothem(r);
+  const step = (Math.PI * 2) / FACET.sides;
+  const face = Math.round(angle / step) * step;
+  const reach = a / Math.cos(angle - face);
+  return { u: reach * Math.cos(angle), v: reach * Math.sin(angle), face };
 }
 
 function bandShape(q: Pair, w: number, d: number, inner: number, outer: number, cut: number): THREE.Shape {
   const cx = -q[0] * (RING.gap + w / 2);
   const cz = -q[1] * (RING.gap + d / 2);
-  const pts = [...arcPoints(outer, cut, true, RING_SEGMENTS), ...arcPoints(inner, cut, false, RING_SEGMENTS)];
+  const pts = [...arcPoints(outer, cut, true), ...arcPoints(inner, cut, false)];
   return new THREE.Shape(pts.map(([u, v]) => new THREE.Vector2(cx + q[0] * u, -(cz + q[1] * v))));
 }
 
 function band(g: THREE.Group, s: Size, q: Pair, name: string, inner: number, outer: number, cut: number, y: number, h: number, material: THREE.Material): void {
   const key = `ring.${s.variant}.${name}:${s.w.toFixed(3)}:${s.d.toFixed(3)}`;
   const geo = shared(key, () => {
-    const e = new THREE.ExtrudeGeometry(bandShape(q, s.w, s.d, inner, outer, cut), { depth: h, bevelEnabled: false, curveSegments: RING_SEGMENTS });
+    const e = new THREE.ExtrudeGeometry(bandShape(q, s.w, s.d, inner, outer, cut), { depth: h, bevelEnabled: false, curveSegments: FACET.curve });
     e.rotateX(-Math.PI / 2);
     e.computeVertexNormals();
     return e;
@@ -88,14 +103,15 @@ function statusArc(s: Size): THREE.Group {
   const a1 = Math.PI / 2 - a0;
   for (let k = 0; k < lamps; k++) {
     const a = lamps === 1 ? Math.PI / 4 : a0 + ((a1 - a0) * k) / (lamps - 1);
-    const [x, z] = toLocal(q, s, r * Math.cos(a), r * Math.sin(a));
-    const tx = -q[0] * Math.sin(a);
-    const tz = q[1] * Math.cos(a);
+    const o = octAt(r, a);
+    const [x, z] = toLocal(q, s, o.u, o.v);
+    const tx = -q[0] * Math.sin(o.face);
+    const tz = q[1] * Math.cos(o.face);
     const tone = LAMP_TONES[(first + k) % LAMP_TONES.length];
     put(g, G.bev(0.06, 0.012, 0.034, 0.004), M.glow(tone, 1.2), [x, deck + RING.inlay + 0.006, z], { rot: [0, Math.atan2(-tz, tx), 0], name: "glow.lamp" });
   }
-  const lo = Math.sqrt(inner * inner - cut * cut);
-  const hi = Math.sqrt(outer * outer - cut * cut);
+  const lo = octCut(inner, cut);
+  const hi = octCut(outer, cut);
   const along = (lo + hi) / 2;
   const span = hi - lo - 0.14;
   const lane = M.glow(TONE.accent, 1.0);
@@ -124,8 +140,8 @@ export function ringCenter(p: Pick<Placement, "x" | "z" | "yaw" | "w" | "d" | "v
 function flatBand(g: THREE.Group, q: Pair, name: string, inner: number, outer: number, cut: number, y: number, h: number, material: THREE.Material): void {
   const key = `ring.flat.${q[0]}.${q[1]}.${name}:${inner.toFixed(3)}:${outer.toFixed(3)}:${cut.toFixed(3)}`;
   const geo = shared(key, () => {
-    const pts = [...arcPoints(outer, cut, true, RING_SEGMENTS), ...arcPoints(inner, cut, false, RING_SEGMENTS)];
-    const e = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([u, v]) => new THREE.Vector2(q[0] * u, -q[1] * v))), { depth: h, bevelEnabled: false, curveSegments: RING_SEGMENTS });
+    const pts = [...arcPoints(outer, cut, true), ...arcPoints(inner, cut, false)];
+    const e = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([u, v]) => new THREE.Vector2(q[0] * u, -q[1] * v))), { depth: h, bevelEnabled: false, curveSegments: FACET.curve });
     e.rotateX(-Math.PI / 2);
     e.computeVertexNormals();
     return e;
@@ -138,15 +154,15 @@ function floorRing(): THREE.Group {
   g.name = `${RING_NAME}.floor`;
   const F = RING_FLOOR;
   const outer = ringOuter() + F.rim;
-  const flat: [number, number, number] = [-Math.PI / 2, 0, 0];
+  const flat: [number, number, number] = [-Math.PI / 2, 0, Math.PI / FACET.sides];
   const seam = mat(TONE.seam, { rough: 0.5 });
   const top = F.plate;
-  put(g, G.cyl(outer, outer, F.plate, F.segments), mat(TONE.pad, { rough: 0.55 }), [0, F.plate / 2, 0], { name: "rug.ring.plate", shadow: false });
+  put(g, G.cyl(outer, outer, F.plate, F.segments), mat(TONE.pad, { rough: 0.55 }), [0, F.plate / 2, 0], { rot: [0, Math.PI / FACET.sides, 0], name: "rug.ring.plate", shadow: false });
   put(g, G.ring(outer - F.seam, outer, F.segments), seam, [0, top + 0.0005, 0], { rot: flat, name: "rug.ring.seam", shadow: false });
   put(g, G.ring(RING.inner - F.rim / 2 - F.seam, RING.inner - F.rim / 2, F.segments), seam, [0, top + 0.0005, 0], { rot: flat, name: "rug.ring.seam", shadow: false });
   const mid = (ringOuter() + RING.inner) / 2;
   put(g, G.ring(mid - F.line / 2, mid + F.line / 2, F.segments), M.glow(C.glow, 1.1), [0, top + 0.001, 0], { rot: flat, name: "glow.ring.floor" });
-  put(g, G.ring(F.hub - F.seam, F.hub, 32), seam, [0, top + 0.0005, 0], { rot: flat, name: "rug.ring.hub", shadow: false });
+  put(g, G.ring(F.hub - F.seam, F.hub, F.segments), seam, [0, top + 0.0005, 0], { rot: flat, name: "rug.ring.hub", shadow: false });
   for (let k = 0; k < 4; k++) {
     const a = (k * Math.PI) / 2;
     const r = F.hub + 0.02 + F.tick / 2;
@@ -168,7 +184,8 @@ function floorRing(): THREE.Group {
     for (let k = 0; k < n; k++) {
       const a = a0 + ((a1 - a0) * k) / (n - 1);
       const tone = LAMP_TONES[(qi * n + k) % LAMP_TONES.length];
-      put(g, G.plane(0.06, 0.034), M.glow(tone, 1.2), [q[0] * r * Math.cos(a), top + F.flush + 0.0025, q[1] * r * Math.sin(a)], { rot: [-Math.PI / 2, 0, Math.atan2(q[1] * Math.cos(a), -q[0] * Math.sin(a))], name: "glow.ring.lamp" });
+      const o = octAt(r, a);
+      put(g, G.plane(0.06, 0.034), M.glow(tone, 1.2), [q[0] * o.u, top + F.flush + 0.0025, q[1] * o.v], { rot: [-Math.PI / 2, 0, Math.atan2(q[1] * Math.cos(o.face), -q[0] * Math.sin(o.face))], name: "glow.ring.lamp" });
     }
   });
   return g;

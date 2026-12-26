@@ -5,6 +5,7 @@ import { smooth } from "../anim/sequence";
 import type { Vec3 } from "../character/pose";
 import { fade, fxMat } from "./glow";
 import { BRAND, CUES } from "../scene/theme";
+import * as Facet from "../items/facet";
 
 export const CAPSULE = {
   arc: 0.32,
@@ -86,21 +87,21 @@ function pod(color: string): Pod {
   body.name = "fx.capsule.body";
   const shell = new THREE.MeshStandardMaterial({ color, emissive: new THREE.Color(color), emissiveIntensity: 0.65, roughness: 0.3, metalness: 0 });
   const band = new THREE.MeshStandardMaterial({ color: BRAND.background, roughness: 0.4, metalness: 0.2 });
-  const half = new THREE.CapsuleGeometry(CAPSULE.radius, CAPSULE.radius * 0.9, 6, 16);
+  const half = Facet.capsule(CAPSULE.radius, CAPSULE.radius * 0.9);
   const left = new THREE.Mesh(half, shell);
   left.rotation.z = Math.PI / 2;
   left.name = "fx.capsule.shell";
   const right = new THREE.Mesh(half, shell);
   right.rotation.z = Math.PI / 2;
   right.name = "fx.capsule.shell";
-  const ring = new THREE.Mesh(new THREE.CylinderGeometry(CAPSULE.radius * 1.06, CAPSULE.radius * 1.06, CAPSULE.radius * 0.5, 20), band);
+  const ring = new THREE.Mesh(Facet.cylinder(CAPSULE.radius * 1.06, CAPSULE.radius * 1.06, CAPSULE.radius * 0.5, 20), band);
   ring.rotation.z = Math.PI / 2;
   ring.name = "fx.capsule.band";
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), fxMat(color, 2.4, 0.6));
+  const flash = new THREE.Mesh(Facet.ball(0.12), fxMat(color, 2.4, 0.6));
   flash.name = "fx.capsule.flash";
   body.add(left, right, ring, flash);
   group.add(body);
-  const dot = new THREE.CircleGeometry(CAPSULE.radius, 16);
+  const dot = Facet.disc(CAPSULE.radius, 16);
   const trail = Array.from({ length: CAPSULE.trail }, (_, i) => {
     const m = new THREE.Mesh(dot, new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, opacity: 0.7 * (1 - i / CAPSULE.trail) }));
     m.name = "fx.capsule.trail";

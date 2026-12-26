@@ -11,6 +11,7 @@ import { leanBody, nudge } from "../../stance";
 import { body, bump, clamp01, hand, held, lerp3, ramp, spotOf, vec } from "../kit";
 import type { Ctx, FxState, Info, Kit, Live, MoveDef, Phase } from "../types";
 import { instanceNear, noise, overlayMesh, placeInstance, resetInstance, stepIn, type InstRef } from "./common";
+import * as Facet from "../../../items/facet";
 
 export const PANEL = {
   enter: 0.9,
@@ -305,7 +306,7 @@ function unit(parent: THREE.Object3D, name: string, tone: string): Unit {
   base.position.set(0, 0.01, PANEL.module.d / 2 + 0.003);
   const lever = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.08, 0.024), chrome);
   lever.name = `${name}.lever`;
-  const jackM = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.004, 16), ink);
+  const jackM = new THREE.Mesh(Facet.cylinder(0.013, 0.013, 0.004, 16), ink);
   jackM.rotation.x = Math.PI / 2;
   jackM.position.set(PANEL.jack.dx, PANEL.jack.dy, PANEL.module.d / 2 + 0.002);
   const lampMat = fxMat(tone || C.trim, tone ? 1.6 : 0, 1);
@@ -371,7 +372,7 @@ function panelFx(live: Live) {
   dynamic.visible = false;
   dynamic.castShadow = false;
   live.overlay.add(dynamic);
-  const plug = overlayMesh(live.overlay, new THREE.CylinderGeometry(0.014, 0.014, 0.04, 12), new THREE.MeshStandardMaterial({ color: C.dark, roughness: 0.4 }), "fx.plug");
+  const plug = overlayMesh(live.overlay, Facet.cylinder(0.014, 0.014, 0.04, 12), new THREE.MeshStandardMaterial({ color: C.dark, roughness: 0.4 }), "fx.plug");
   plug.rotation.x = Math.PI / 2;
   const la = lampAt(w, PANEL.plugs.a);
   const lb = lampAt(w, PANEL.plugs.b);
@@ -401,9 +402,9 @@ function panelFx(live: Live) {
   const haloMat = fxMat(PANEL.colors.halo, 2.4, 1);
   haloMat.transparent = true;
   haloMat.side = THREE.DoubleSide;
-  const halo = overlayMesh(live.overlay, new THREE.TorusGeometry(0.12, 0.008, 8, 40), haloMat, "fx.main.halo");
+  const halo = overlayMesh(live.overlay, Facet.band(0.12, 0.008, 40), haloMat, "fx.main.halo");
   halo.position.set(btn.x, btn.y, z + 0.03);
-  const haloBack = overlayMesh(live.overlay, new THREE.TorusGeometry(0.12, 0.008, 8, 40), haloMat, "fx.main.halo");
+  const haloBack = overlayMesh(live.overlay, Facet.band(0.12, 0.008, 40), haloMat, "fx.main.halo");
   haloBack.position.set(btn.x, btn.y, bz);
   const H = PANEL.history;
   const sc = H.screen;
@@ -493,7 +494,7 @@ function panelFx(live: Live) {
       const mid = a.clone().lerp(b, 0.5);
       const curve = new THREE.CatmullRomCurve3([a, new THREE.Vector3(a.x + 0.02, a.y - 0.12, a.z + 0.05), new THREE.Vector3(mid.x, Math.min(a.y, b.y) - 0.16, mid.z + 0.08), new THREE.Vector3(b.x, b.y - 0.06, b.z + 0.04), b]);
       dynamic.geometry.dispose();
-      dynamic.geometry = new THREE.TubeGeometry(curve, 32, 0.008, 8, false);
+      dynamic.geometry = Facet.tube(curve, 32, 0.008, 8, false);
       dynamic.visible = true;
       plug.visible = true;
       plug.position.set(p.p[0], p.p[1], p.p[2] + 0.01);

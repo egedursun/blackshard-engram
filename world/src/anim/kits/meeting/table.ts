@@ -12,6 +12,7 @@ import { body, bump, clamp01, ramp, spotOf, vec } from "../kit";
 import { chairNow, chairPlan, deskFrame, placeChair, DESK_SIT } from "../seat";
 import type { Ctx, FxState, Info, Kit, Live, MoveDef, Phase, Seats, Spot } from "../types";
 import { mixV } from "./common";
+import * as Facet from "../../../items/facet";
 
 export const TABLE = {
   enter: DESK_SIT.enter,
@@ -541,11 +542,11 @@ function figureMesh(): THREE.Group {
   inner.scale.setScalar(TABLE.figureScale);
   g.add(inner);
   const m = fxMat(TABLE.violet, 1.8, 0.85);
-  const bodyMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.028, 0.06, 6, 12), m);
+  const bodyMesh = new THREE.Mesh(Facet.capsule(0.028, 0.06), m);
   bodyMesh.position.y = 0.06;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.024, 14, 10), m);
+  const head = new THREE.Mesh(Facet.ball(0.024), m);
   head.position.y = 0.128;
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.006, 20), fxMat(TABLE.violet, 1.4, 0.6));
+  const base = new THREE.Mesh(Facet.cylinder(0.045, 0.05, 0.006, 20), fxMat(TABLE.violet, 1.4, 0.6));
   base.position.y = 0.003;
   for (const o of [bodyMesh, head, base]) {
     o.name = "fx.figure.part";
@@ -621,11 +622,11 @@ function stoneMesh(): { group: THREE.Group; halves: THREE.Group[]; rims: THREE.M
   const halves = [-1, 1].map((sx) => {
     const h = new THREE.Group();
     h.name = "fx.stone.half";
-    const m = new THREE.Mesh(new THREE.SphereGeometry(R, 18, 10, sx < 0 ? 0 : Math.PI, Math.PI), body);
+    const m = new THREE.Mesh(Facet.ball(R, sx < 0 ? 0 : Math.PI, Math.PI), body);
     m.scale.set(1.15, 0.5, 0.9);
     m.position.y = R * 0.45;
     h.add(m);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(R * 1.02, 0.011, 8, 24, Math.PI), fxMat(TABLE.lavender, 2.6, 1));
+    const rim = new THREE.Mesh(Facet.band(R * 1.02, 0.011, 24, Math.PI), fxMat(TABLE.lavender, 2.6, 1));
     rim.rotation.set(Math.PI / 2, 0, sx < 0 ? -Math.PI / 2 : Math.PI / 2);
     rim.scale.set(1.13, 0.9, 1);
     rim.position.y = R * 0.45;
@@ -635,11 +636,11 @@ function stoneMesh(): { group: THREE.Group; halves: THREE.Group[]; rims: THREE.M
     group.add(h);
     return h;
   });
-  const glow = new THREE.Mesh(new THREE.SphereGeometry(R * 0.65, 12, 8), fxMat(TABLE.violet, 2.6, 0.85));
+  const glow = new THREE.Mesh(Facet.ball(R * 0.65), fxMat(TABLE.violet, 2.6, 0.85));
   glow.position.y = R * 0.45;
   glow.name = "fx.stone.glow";
   group.add(glow);
-  const halo = new THREE.Mesh(new THREE.RingGeometry(R * 1.45, R * 1.85, 40), fxMat(TABLE.lavender, 2.0, 0.8));
+  const halo = new THREE.Mesh(Facet.ring(R * 1.45, R * 1.85, 40), fxMat(TABLE.lavender, 2.0, 0.8));
   halo.rotation.x = -Math.PI / 2;
   halo.position.y = 0.003;
   halo.name = "fx.stone.halo";
@@ -669,7 +670,7 @@ function tableFx(live: Live) {
   const root = new THREE.Group();
   root.name = "fx.obsidian";
   live.overlay.add(root);
-  const ringGeo = new THREE.RingGeometry(0.93, 1, 64);
+  const ringGeo = Facet.ring(0.93, 1, 64);
   const rings = [0, 1, 2].map(() => {
     const m = new THREE.Mesh(ringGeo, fxMat(TABLE.violet, 2.0, 0.85));
     m.rotation.x = -Math.PI / 2;
@@ -701,7 +702,7 @@ function tableFx(live: Live) {
   const stone = stoneMesh();
   root.add(stone.group);
   const whispers = [0, 1, 2].map(() => {
-    const m = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.006, 6, 20), fxMat(TABLE.cyan, 2.6, 1));
+    const m = new THREE.Mesh(Facet.band(0.03, 0.006, 20), fxMat(TABLE.cyan, 2.6, 1));
     m.name = "fx.whisper";
     m.castShadow = false;
     root.add(m);
@@ -738,7 +739,7 @@ function tableFx(live: Live) {
     plate.add(m);
     return m;
   });
-  const seal = new THREE.Mesh(new THREE.RingGeometry(0.035, 0.05, 32), fxMat(TABLE.gold, 2.4, 1));
+  const seal = new THREE.Mesh(Facet.ring(0.035, 0.05, 32), fxMat(TABLE.gold, 2.4, 1));
   seal.rotation.x = -Math.PI / 2;
   seal.position.set(0.09, 0.014, 0.03);
   seal.name = "fx.plate.seal";
@@ -753,7 +754,7 @@ function tableFx(live: Live) {
   pack.add(box, band);
   root.add(pack);
   const coins = [0, 1, 2].map(() => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(TABLE.coinR, TABLE.coinR, 0.01, 24), fxMat(TABLE.gold, 1.8, 1));
+    const m = new THREE.Mesh(Facet.cylinder(TABLE.coinR, TABLE.coinR, 0.01, 24), fxMat(TABLE.gold, 1.8, 1));
     m.name = "fx.coin";
     root.add(m);
     return m;

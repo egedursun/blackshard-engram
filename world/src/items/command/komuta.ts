@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import * as Facet from "../facet";
 import { DESK_HEIGHT, officeChair, seatExtra, tuckedZ } from "../furniture";
 import { C, G, M, block, brandMark, group, mat, put, shared } from "../kit";
 import type { ModelSpec, Size } from "../spec";
@@ -196,7 +197,7 @@ function hackerStation(s: Size): THREE.Group {
 
 function crystal(r: number): THREE.BufferGeometry {
   return shared(`komuta.crystal:${r}`, () => {
-    const g = new THREE.IcosahedronGeometry(r, 0);
+    const g = Facet.gem(r);
     g.computeVertexNormals();
     return g;
   });
@@ -204,7 +205,7 @@ function crystal(r: number): THREE.BufferGeometry {
 
 function cage(r: number): THREE.BufferGeometry {
   return merged(`komuta.cage:${r}`, () => {
-    const pos = new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(r, 1)).attributes.position;
+    const pos = new THREE.EdgesGeometry(Facet.gem(r)).attributes.position;
     const out: THREE.BufferGeometry[] = [];
     const a = new THREE.Vector3();
     const b = new THREE.Vector3();

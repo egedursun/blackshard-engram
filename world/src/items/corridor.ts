@@ -4,6 +4,7 @@ import { C, G, M, blades, block, blooms, foliage, group, mat, planterPot, put, s
 import { toLocal } from "./place";
 import type { Extra, ModelSpec, Placement, Size } from "./spec";
 import { TONES } from "../scene/theme";
+import * as Facet from "./facet";
 
 export const CHESS_TOP = 0.68;
 export const CHESS_SQUARE = 0.058;
@@ -44,7 +45,7 @@ const flowerColors = [() => P.flower(0), () => P.flower(1), () => P.flower(2), M
 function gemGeo(r: number, up: number, down: number, part: "crown" | "pavilion"): THREE.BufferGeometry {
   return shared(`gem:${part}:${r}:${up}:${down}`, () => {
     const h = part === "crown" ? up : down;
-    const c = new THREE.ConeGeometry(r, h, 6, 1).toNonIndexed();
+    const c = Facet.cone(r, h, 6, 1);
     if (part === "pavilion") c.rotateX(Math.PI);
     c.translate(0, part === "crown" ? h / 2 : -h / 2, 0);
     c.computeVertexNormals();
@@ -160,13 +161,13 @@ function buildPlanet(s: Size): THREE.Group {
   put(tilt, G.sphere(PLANET.r, 32, 20), mat(PT.body, { rough: 0.45 }), [0, 0, 0], { name: "planet.body" });
   put(tilt, G.torus(PLANET.r * 0.97, 0.022, 32), mat(PT.band, { rough: 0.5 }), [0, 0.08, 0], { rot: [Math.PI / 2, 0, 0], scale: [1, 1, 0.6], name: "planet.band" });
   put(tilt, G.torus(PLANET.r * 0.93, 0.018, 32), mat(PT.bandDeep, { rough: 0.5 }), [0, -0.11, 0], { rot: [Math.PI / 2, 0, 0], scale: [1, 1, 0.6], name: "planet.band" });
-  const spot = shared("planet.spot", () => new THREE.SphereGeometry(0.06, 14, 10).scale(1, 0.6, 0.45).translate(0, 0.02, PLANET.r - 0.012));
+  const spot = shared("planet.spot", () => Facet.ball(0.06).scale(1, 0.6, 0.45).translate(0, 0.02, PLANET.r - 0.012));
   const spotMesh = put(tilt, spot, mat(PT.spot, { rough: 0.5 }), [0, 0, 0], { name: "planet.spot" });
   spotMesh.userData.spin = 0.45;
-  const spot2 = shared("planet.spot2", () => new THREE.SphereGeometry(0.045, 14, 10).scale(1, 0.55, 0.45).translate(0, -0.06, -(PLANET.r - 0.012)));
+  const spot2 = shared("planet.spot2", () => Facet.ball(0.045).scale(1, 0.55, 0.45).translate(0, -0.06, -(PLANET.r - 0.012)));
   const spotMesh2 = put(tilt, spot2, mat(PT.band, { rough: 0.5 }), [0, 0, 0], { name: "planet.spot" });
   spotMesh2.userData.spin = 0.45;
-  const ring = shared("planet.ringdisc", () => new THREE.RingGeometry(PLANET.r + 0.07, PLANET.ring, 48, 1).rotateX(-Math.PI / 2));
+  const ring = shared("planet.ringdisc", () => Facet.ring(PLANET.r + 0.07, PLANET.ring, 48, 1).rotateX(-Math.PI / 2));
   put(tilt, ring, mat(PT.ring, { rough: 0.6, side: THREE.DoubleSide }), [0, 0, 0], { name: "planet.ring" });
   put(tilt, G.torus(PLANET.ring - 0.03, 0.004, 48), M.trim(), [0, 0.002, 0], { rot: [Math.PI / 2, 0, 0], name: "planet.ringline" });
   return g;

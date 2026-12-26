@@ -18,6 +18,7 @@ import { bow, FADE, fadeIn, facingTo, show, grip, inStep, mouth, pivot, seatedOn
 import { HANDHELD } from "./seating";
 import { BOOK, bookAt, closing, dropOf, holdAt, kindsIn, lookIn, openHands, turnPage } from "./book";
 import { BOOK_SIZES, DEFAULT_BOOK } from "../../../items/books";
+import * as Facet from "../../../items/facet";
 
 const synthSpot = () => copiesOf("synthesizer_food")[0];
 const tableSpot = () => copiesOf("dining_table")[0];
@@ -293,13 +294,13 @@ export function eatFx(live: Live) {
   }
   const synthPlate = [...live.parts("synth.plate"), ...live.parts("synth.food")];
   const ring = live.parts("glow.ring");
-  const glowPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.02, 24), fxMat("#22d3ee", 1.8, 0.8));
+  const glowPlate = new THREE.Mesh(Facet.cylinder(0.12, 0.1, 0.02, 24), fxMat("#22d3ee", 1.8, 0.8));
   glowPlate.name = "fx.plate";
   live.overlay.add(glowPlate);
   const food = new THREE.Group();
   food.name = "fx.meal";
-  const plateMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.014, 24), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.4 }));
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(SALON_PROPS.plate.food, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), fxMat("#fbbf24", 0.45));
+  const plateMesh = new THREE.Mesh(Facet.cylinder(0.12, 0.1, 0.014, 24), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.4 }));
+  const dome = new THREE.Mesh(Facet.ball(SALON_PROPS.plate.food, 0, Math.PI * 2, 0, Math.PI / 2), fxMat("#fbbf24", 0.45));
   dome.position.y = 0.008;
   dome.scale.set(1.3, 1.5, 1.3);
   const garnish = [

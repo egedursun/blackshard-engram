@@ -15,6 +15,7 @@ import type { Ctx, FxState, Kit, Live, Spot } from "../types";
 import { DESK_SIT } from "../seat";
 import { HELD_FADE } from "../../play";
 import { active, deskRest, deskChair, deskMove, named, pivot, type CutEdge, type DeskOpts, type Edge } from "./common";
+import * as Facet from "../../../items/facet";
 
 const TOP = DESK_HEIGHT;
 const PH = REVIEW_PROPS;
@@ -528,7 +529,7 @@ function readerFx(live: Live) {
   caret.name = "fx.caret";
   read.add(caret);
   const crankArm = READER.crankArm;
-  const blur = new THREE.Mesh(new THREE.RingGeometry(crankArm - 0.03, crankArm + 0.012, 40), new THREE.MeshStandardMaterial({ color: INK.head, emissive: new THREE.Color(INK.head), emissiveIntensity: 0.8, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
+  const blur = new THREE.Mesh(Facet.ring(crankArm - 0.03, crankArm + 0.012, 40), new THREE.MeshStandardMaterial({ color: INK.head, emissive: new THREE.Color(INK.head), emissiveIntensity: 0.8, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
   blur.rotation.x = -Math.PI / 2;
   blur.position.set(READER.crankX, TOP + READER.crankY + 0.012, readerZ(READER.gateZ));
   blur.name = "fx.spin";
@@ -672,10 +673,10 @@ function editFx(live: Live) {
   base.position.y = 0.007;
   base.name = "fx.button.base";
   const capMat = fxMat("#22d3ee", 1.1);
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.016, 24), capMat);
+  const cap = new THREE.Mesh(Facet.cylinder(0.026, 0.026, 0.016, 24), capMat);
   cap.position.y = 0.022;
   cap.name = "fx.button.cap";
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.003, 8, 28), fxMat("#8b6cff", 1.4));
+  const ring = new THREE.Mesh(Facet.band(0.032, 0.003, 28), fxMat("#8b6cff", 1.4));
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.0145;
   ring.name = "fx.button.ring";
@@ -713,7 +714,7 @@ function editFx(live: Live) {
   const bigBg = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.28, 0.002), fxMat(tones[0], 0.9));
   const bigFg = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.1, 0.002), fxMat(tones[2], 1.0));
   bigFg.position.set(0, -0.09, 0.001);
-  const bigSun = new THREE.Mesh(new THREE.CircleGeometry(0.035, 20), fxMat("#fbbf24", 1.4));
+  const bigSun = new THREE.Mesh(Facet.disc(0.035, 20), fxMat("#fbbf24", 1.4));
   bigSun.position.set(0.15, 0.07, 0.002);
   for (const m of [bigBg, bigFg, bigSun]) m.name = "fx.frame";
   big.add(bigBg, bigFg, bigSun);

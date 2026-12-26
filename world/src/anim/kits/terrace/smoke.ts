@@ -7,10 +7,10 @@ import { fxPerPx } from "../../../fx/view";
 import { mat } from "../../../items/kit";
 import { rootMatrix, type Solved } from "../../frame";
 import { smooth } from "../../sequence";
+import * as Facet from "../../../items/facet";
 
 export const SMOKE = {
   count: 24,
-  detail: 1,
   life: 3.4,
   every: 0.3,
   rise: 0.2,
@@ -38,7 +38,7 @@ export type Smoke = {
   vertices(): number;
 };
 
-const base = new THREE.IcosahedronGeometry(1, SMOKE.detail);
+const base = Facet.gem(1);
 const BASE = base.getAttribute("position").array as Float32Array;
 const PER = BASE.length / 3;
 
@@ -65,7 +65,7 @@ export function smokeLayer(parent: THREE.Object3D, vent: THREE.Vector3): Smoke {
   mesh.renderOrder = 4;
   mesh.visible = false;
   parent.add(mesh);
-  const ember = new THREE.Mesh(new THREE.SphereGeometry(SMOKE.ember.r, 10, 8), mat(TERRACE_TONES.ember, { rough: 0.4, glow: SMOKE.ember.base }).clone());
+  const ember = new THREE.Mesh(Facet.ball(SMOKE.ember.r), mat(TERRACE_TONES.ember, { rough: 0.4, glow: SMOKE.ember.base }).clone());
   ember.name = "fx.ember";
   ember.castShadow = false;
   ember.visible = false;

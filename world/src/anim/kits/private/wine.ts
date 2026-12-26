@@ -13,6 +13,7 @@ import { flowOf, heldSpout, pourStream } from "../../../fx/pour";
 import { buildProp } from "../../../fx/props";
 import type { Ctx, FxState, Info, Kit, Live, Phase } from "../types";
 import { fadeHeld, clamp01, hideInstance, lookTo, near, pt, reachTo, seg, smooth, stand, step, through } from "./util";
+import * as Facet from "../../../items/facet";
 
 export const WINE = {
   enter: 9.0,
@@ -341,7 +342,7 @@ function wineFx(live: Live) {
   down.add(corked);
   down.position.set(WINE_GLASS.bottleX, WINE_COUNTER + 0.03, WINE_GLASS.bottleZ);
   live.overlay.add(down);
-  const fill = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.02, 0.05, 16), fxMat("#7a1f35", 0.15, 0.85));
+  const fill = new THREE.Mesh(Facet.cylinder(0.03, 0.02, 0.05, 16), fxMat("#7a1f35", 0.15, 0.85));
   fill.name = "fx.wine.fill";
   fill.position.set(WINE_GLASS.x, WINE_COUNTER + 0.03 + 0.125, WINE_GLASS.z);
   live.overlay.add(fill);

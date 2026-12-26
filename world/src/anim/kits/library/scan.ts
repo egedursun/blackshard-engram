@@ -11,6 +11,7 @@ import { cutSeconds } from "../../play";
 import { spot } from "../../spots";
 import type { FxState, Info, Kit, Live, Spot } from "../types";
 import { camSide, camSign, effect, reach, tool } from "./common";
+import * as Facet from "../../../items/facet";
 
 export const SCAN = {
   face: 3.2,
@@ -188,11 +189,11 @@ const seeOwnBody = cabinTool("see_own_body", SCAN.body, bodyPose);
 function scanFx(live: Live) {
   const ring = live.part("glow.scan");
   const baseRingY = ring ? ring.position.y : CABIN.ringY;
-  const glow = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.02, 10, 48), fxMat("#59d6e8", 2.6, 0.9));
+  const glow = new THREE.Mesh(Facet.band(0.44, 0.02, 48), fxMat("#59d6e8", 2.6, 0.9));
   glow.rotation.x = Math.PI / 2;
   glow.name = "fx.scan.ring";
   live.overlay.add(glow);
-  const sheet = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.08, 40, 1, true), fxMat("#22d3ee", 1.4, 0.45));
+  const sheet = new THREE.Mesh(Facet.cylinder(0.44, 0.44, 0.08, 40, 1, true), fxMat("#22d3ee", 1.4, 0.45));
   sheet.name = "fx.scan.sheet";
   (sheet.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
   live.overlay.add(sheet);
@@ -214,13 +215,13 @@ function scanFx(live: Live) {
   face.name = "fx.screen.face";
   face.position.set(sx, SCAN.screen.y, sz);
   const ink = fxMat("#22d3ee", 2.4);
-  const outline = new THREE.Mesh(new THREE.RingGeometry(0.044, 0.053, 28), ink);
+  const outline = new THREE.Mesh(Facet.ring(0.044, 0.053, 28), ink);
   const eyes = [-1, 1].map((k) => {
-    const e = new THREE.Mesh(new THREE.CircleGeometry(0.0075, 12), ink);
+    const e = new THREE.Mesh(Facet.disc(0.0075, 12), ink);
     e.position.set(k * 0.017, 0.012, 0.001);
     return e;
   });
-  const smile = new THREE.Mesh(new THREE.RingGeometry(0.017, 0.023, 20, 1, Math.PI * 1.15, Math.PI * 0.7), ink);
+  const smile = new THREE.Mesh(Facet.ring(0.017, 0.023, 20, 1, Math.PI * 1.15, Math.PI * 0.7), ink);
   smile.position.set(0, -0.003, 0.001);
   const hair = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 0.016), ink);
   hair.position.set(0, 0.042, 0.001);

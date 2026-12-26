@@ -7,6 +7,7 @@ import type { Frame, Held } from "../../frame";
 import { bump, num, ramp, smooth, stepBetween, vec } from "../kit";
 import type { FxState, Kit, Live, Spot } from "../types";
 import { effect, hinge, reach, tool, workAt, type Offset } from "./common";
+import * as Facet from "../../../items/facet";
 
 export const LT = {
   search: 3.2,
@@ -252,7 +253,7 @@ function lightTableFx(live: Live) {
   strip.name = "fx.film";
   live.overlay.add(strip);
   const rolls = [0, 1].map(() => {
-    const o = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, F.w + 0.01, 16), ink.clone());
+    const o = new THREE.Mesh(Facet.cylinder(0.02, 0.02, F.w + 0.01, 16), ink.clone());
     o.rotation.x = Math.PI / 2;
     o.name = "fx.film.roll";
     live.overlay.add(o);
@@ -268,7 +269,7 @@ function lightTableFx(live: Live) {
     live.overlay.add(o);
     return o;
   });
-  const pick = new THREE.Mesh(new THREE.RingGeometry(0.09, 0.108, 4, 1), fxMat(LT.pick, 2.6));
+  const pick = new THREE.Mesh(Facet.ring(0.09, 0.108, 4, 1), fxMat(LT.pick, 2.6));
   pick.rotation.set(-Math.PI / 2, 0, Math.PI / 4);
   pick.scale.set(1.0, 0.78, 1);
   pick.name = "fx.photo.pick";
