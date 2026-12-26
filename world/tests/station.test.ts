@@ -4,13 +4,14 @@ import { fileURLToPath } from "node:url";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { buildStation } from "../scripts/station.mjs";
-import { decorSpec, itemSpec, stationObstacles } from "../src/items/catalog";
+import { buildModel, decorSpec, itemSpec, pieces, placements, stationObstacles } from "../src/items/catalog";
+import { buildBatches, clockColor, clockOf, type Clock, type ClockInput } from "../src/scene/instancer";
 import { findPath } from "../src/anim/planner";
 import { house, type Box } from "../src/house";
 import { snapToFree, stationGrid } from "../src/nav";
 import { station } from "../src/station/layout";
 import { buildStation as buildStationScene } from "../src/station/scene";
-import { STATION, STATION_LIMITS } from "../src/station/rules";
+import { STATION, STATION_LIMITS, STATION_VIEWS } from "../src/station/rules";
 import { buildService } from "../src/station/service";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -108,6 +109,35 @@ describe("the station plan", () => {
   });
 });
 
+describe("seats and spots with a view", () => {
+  it("turn the engram toward the view it is there for: sunset, pond or lagoon", () => {
+    const obstacles = stationObstacles();
+    const placed = new Map(placements().map((p) => [p.id, p]));
+    const cone = Math.cos((STATION_LIMITS.viewCone * Math.PI) / 180);
+    const kinds = { ...STATION_VIEWS.seats, ...STATION_VIEWS.spots };
+    for (const kind of Object.keys(kinds)) expect(station.items.some((i) => i.item === kind), kind).toBe(true);
+    for (const i of station.items) {
+      const views = kinds[i.item];
+      if (!views) continue;
+      const cx = (i.box[0] + i.box[2]) / 2;
+      const cy = (i.box[1] + i.box[3]) / 2;
+      const yaw = placed.get(i.id)!.yaw;
+      const seat = i.item in STATION_VIEWS.seats;
+      const f = seat ? [Math.sin(yaw), Math.cos(yaw)] : [i.look[0] - i.stand[0], i.look[1] - i.stand[1]];
+      const fl = Math.hypot(f[0], f[1]);
+      let best: number[] | null = null;
+      for (const o of obstacles) {
+        if (!views.includes(o.name)) continue;
+        const p = [Math.min(Math.max(cx, o.box[0]), o.box[2]) - cx, Math.min(Math.max(cy, o.box[1]), o.box[3]) - cy];
+        if (!best || Math.hypot(p[0], p[1]) < Math.hypot(best[0], best[1])) best = p;
+      }
+      expect(best, `${i.id} has no ${views.join("/")} in the station`).not.toBeNull();
+      const dot = (f[0] * best![0] + f[1] * best![1]) / (fl * Math.hypot(best![0], best![1]));
+      expect(dot, `${i.id} turns ${(Math.acos(Math.max(-1, Math.min(1, dot))) * 180 / Math.PI).toFixed(0)}° away from its ${views.join("/")}`).toBeGreaterThanOrEqual(cone);
+    }
+  });
+});
+
 describe("the pavilion roofs", () => {
   it("fade to a ghost while the camera is zoomed into the venue or the engram is inside, and come back after", () => {
     const scene = buildStationScene({ reducedMotion: true });
@@ -173,5 +203,64 @@ describe("the café service robots", () => {
     const first = run();
     expect(first).toContain("place");
     expect(run()).toBe(first);
+  });
+});
+
+describe("the beach horizon wall", () => {
+  const PHASES: Record<string, ClockInput> = { day: { daylight: 1, dusk: 0 }, dusk: { daylight: 0.5, dusk: 1 }, night: { daylight: 0, dusk: 0 } };
+  const panel = placements().find((p) => p.kind === "yapay ufuk")!;
+
+  it("paints a day sky and sea by day, a sunset at dusk and stars and a moon at night", () => {
+    const root = buildModel(panel);
+    root.updateMatrixWorld(true);
+    const parts: { name: string; y0: number; y1: number; clock: Clock | null }[] = [];
+    root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.name.startsWith("glow.panel")) return;
+      const b = new THREE.Box3().setFromObject(m);
+      parts.push({ name: m.name, y0: b.min.y, y1: b.max.y, clock: clockOf(m) });
+    });
+    expect(parts.filter((p) => !p.clock).map((p) => p.name)).toEqual([]);
+    const bands = parts.filter((p) => p.name === "glow.panel.band");
+    const under = (p: (typeof parts)[number]) => bands.find((b) => p.y0 >= b.y0 - 1e-6 && p.y1 <= b.y1 + 1e-6);
+    const hex = (c: Clock, i: ClockInput) => clockColor(c, i, new THREE.Color()).getHexString();
+    const shows = (name: string, phase: string) => {
+      const list = parts.filter((p) => p.name === name);
+      expect(list.length, name).toBeGreaterThan(0);
+      for (const p of list) expect(under(p), `${name} straddles a band`).toBeDefined();
+      return list.some((p) => hex(p.clock!, PHASES[phase]) !== hex(under(p)!.clock!, PHASES[phase]));
+    };
+    const seen = (name: string) => Object.keys(PHASES).filter((ph) => shows(name, ph));
+    expect(seen("glow.panel.noon")).toEqual(["day"]);
+    expect(seen("glow.panel.sun")).toEqual(["dusk"]);
+    expect(seen("glow.panel.moon")).toEqual(["night"]);
+    expect(seen("glow.panel.star")).toEqual(["night"]);
+    expect(seen("glow.panel.shade")).toEqual([]);
+    expect(seen("glow.panel.cloud")).toEqual(["day", "dusk", "night"]);
+  });
+
+  it("follows the World clock in its instance colours, with no extra batch, and goes dark at night", () => {
+    const root = buildModel(panel);
+    const clocks: Clock[] = [];
+    const bands: { h: number; clock: Clock }[] = [];
+    root.traverse((o) => {
+      const c = clockOf(o);
+      if (!c) return;
+      clocks.push(c);
+      if (o.name === "glow.panel.band") bands.push({ h: new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()).y, clock: c });
+    });
+    const batches = buildBatches(pieces([panel]));
+    const glow = batches.group.children.filter((c) => c.name.endsWith("|1.4")) as THREE.BatchedMesh[];
+    expect(glow).toHaveLength(1);
+    expect(batches.clocked()).toBe(new Set(clocks.map((c) => `${c.day}${c.dusk}${c.night}`)).size);
+    const c = new THREE.Color();
+    for (const phase of Object.keys(PHASES)) {
+      batches.setClock(PHASES[phase]);
+      const got = new Set<string>();
+      for (let i = 0; i < glow[0].instanceCount; i++) got.add(glow[0].getColorAt(i, c).getHexString());
+      expect(got, phase).toEqual(new Set(clocks.map((k) => clockColor(k, PHASES[phase], c).getHexString())));
+    }
+    const light = (phase: string) => bands.reduce((a, b) => a + b.h * clockColor(b.clock, PHASES[phase], c).getHSL({ h: 0, s: 0, l: 0 }).l, 0);
+    expect(light("night")).toBeLessThan(light("day") * STATION_LIMITS.nightSky);
   });
 });

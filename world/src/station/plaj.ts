@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { G, blades, hash, mat, put } from "../items/kit";
 import type { ModelSpec, Size } from "../items/spec";
+import type { Clock } from "../scene/instancer";
 import { soft } from "./items";
 import { bench, lounger, raised } from "./park";
 import { PLAJ } from "./rules";
@@ -18,42 +19,86 @@ const water = () => mat(T.kafe.water, { rough: 0.08, glow: 0.15, opacity: 0.88 }
 const leaf = () => [mat(T.hedge, { rough: 0.8 }), mat(T.hedgeTop, { rough: 0.8 }), mat(T.turfDeep, { rough: 0.85 })];
 const grass = () => [mat(T.park.reed, { rough: 0.8 }), mat(T.turfLight, { rough: 0.95 })];
 
+type Band = { y0: number; y1: number; clock: Clock };
+
+function lit(g: THREE.Group, w: number, h: number, x: number, y: number, z: number, clock: Clock, name: string): void {
+  put(g, G.box(w, h, 0.03), glow(clock.day), [x, y, z], { name }).userData.clock = clock;
+}
+
+function over(g: THREE.Group, bands: Band[], x: number, w: number, y0: number, y1: number, z: number, own: Partial<Clock>, name: string): void {
+  for (const b of bands) {
+    const lo = Math.max(y0, b.y0);
+    const hi = Math.min(y1, b.y1);
+    if (hi - lo < 1e-3) continue;
+    lit(g, w, hi - lo, x, (lo + hi) / 2, z, { day: own.day ?? b.clock.day, dusk: own.dusk ?? b.clock.dusk, night: own.night ?? b.clock.night }, name);
+  }
+}
+
+function disc(g: THREE.Group, bands: Band[], x: number, cy: number, row: number, rows: number[], z: number, own: Partial<Clock>, name: string): void {
+  const y0 = cy - (rows.length * row) / 2;
+  rows.forEach((half, k) => over(g, bands, x, half * 2, y0 + k * row, y0 + (k + 1) * row, z, own, name));
+}
+
 function horizon(s: Size): THREE.Group {
   const g = new THREE.Group();
   const P = PLAJ.panel;
+  const C = K.panel;
   const w = s.w;
   const face = s.d / 2 - 0.04;
+  const z = (k: number) => face + k * 0.01;
   const frame = mat(K.frame, { rough: 0.4, metal: 0.25 });
   put(g, G.bev(w, P.base, s.d, 0.02), frame, [0, P.base / 2, 0], { name: "panel.base" });
+  const bands: Band[] = [];
   let y = P.base;
   P.sea.forEach((h, i) => {
-    put(g, G.box(w - 0.1, h, 0.04), glow(K.sea[i]), [0, y + h / 2, face], { name: "glow.panel.sea" });
+    bands.push({ y0: y, y1: y + h, clock: { day: C.sea.day[i], dusk: C.sea.dusk[i], night: C.sea.night[i] } });
     y += h;
   });
   const line = y;
-  put(g, G.box(w - 0.1, P.line, 0.05), glow(K.horizon), [0, y + P.line / 2, face + 0.005], { name: "glow.panel.horizon" });
+  bands.push({ y0: y, y1: y + P.line, clock: C.line });
   y += P.line;
+  const sky = y;
   P.sky.forEach((h, i) => {
-    put(g, G.box(w - 0.1, h, 0.04), glow(K.sky[i]), [0, y + h / 2, face], { name: "glow.panel.sky" });
+    bands.push({ y0: y, y1: y + h, clock: { day: C.sky.day[i], dusk: C.sky.dusk[i], night: C.sky.night[i] } });
     y += h;
   });
   const top = y;
+  for (const b of bands) lit(g, w - 0.1, b.y1 - b.y0, 0, (b.y0 + b.y1) / 2, z(0), b.clock, "glow.panel.band");
   put(g, G.bev(w, 0.12, s.d, 0.02), frame, [0, top + 0.06, 0], { name: "panel.cap" });
   const posts = Math.max(2, Math.round(w / P.mullion));
-  for (let i = 0; i <= posts; i++) put(g, G.bev(0.1, top - P.base, 0.08, 0.01), frame, [-w / 2 + 0.05 + (i * (w - 0.1)) / posts, P.base + (top - P.base) / 2, face + 0.04], { name: "panel.mullion" });
-  P.sun.forEach((half, k) => {
-    put(g, G.box(half * 2, P.row, 0.03), glow(K.sun), [0, line + P.line + (k + 0.5) * P.row, face + 0.03], { name: "glow.panel.sun" });
-    const r = half * (1 - k * 0.12);
-    put(g, G.box(r * 1.6, 0.04, 0.02), glow(K.glint), [(hash(k) - 0.5) * 0.2, line - 0.08 - k * 0.12, face + 0.03], { name: "glow.panel.glint" });
-  });
+  for (let i = 0; i <= posts; i++) put(g, G.bev(0.1, top - P.base, 0.08, 0.01), frame, [-w / 2 + 0.05 + (i * (w - 0.1)) / posts, P.base + (top - P.base) / 2, face + 0.08], { name: "panel.mullion" });
+  const moon = { x: P.moon.x * w, y: sky + P.moon.y, r: Math.max(...P.moon.rows) + P.moon.shade };
+  const noon = { x: P.noon.x * w, y: sky + P.noon.y, r: Math.max(...P.noon.rows) };
+  for (let i = 0; i < P.stars; i++) {
+    const x = (hash(i * 11 + 4) - 0.5) * (w - 0.6);
+    const h = sky + P.starFloor + hash(i * 13 + 5) * (top - sky - P.starFloor - 0.15);
+    if (Math.hypot(x - moon.x, h - moon.y) < moon.r + 0.2 || Math.hypot(x - noon.x, h - noon.y) < noon.r + 0.2) continue;
+    const size = i % 5 ? 0.06 : 0.1;
+    over(g, bands, x, size, h - size / 2, h + size / 2, z(1), { night: C.star }, "glow.panel.star");
+  }
+  P.sun.forEach((half, k) => over(g, bands, 0, half * 2, sky + k * P.row, sky + (k + 1) * P.row, z(2), { dusk: C.sun }, "glow.panel.sun"));
+  const glints = (x: number, n: number, widths: number[], own: Partial<Clock>, seed: number) => {
+    for (let k = 0; k < n; k++) {
+      const gy = line - 0.08 - k * 0.12;
+      over(g, bands, x + (hash(seed + k) - 0.5) * 0.2, widths[k % widths.length] * 1.6 * (1 - k * 0.12), gy - 0.02, gy + 0.02, z(1), own, "glow.panel.glint");
+    }
+  };
+  glints(0, P.glints.sun, P.sun, { dusk: C.glint.dusk }, 0);
+  disc(g, bands, noon.x, noon.y, P.row, P.noon.rows, z(2), { day: C.noon }, "glow.panel.noon");
+  glints(noon.x, P.glints.noon, P.noon.rows, { day: C.glint.day }, 17);
+  disc(g, bands, moon.x, moon.y, P.moon.row, P.moon.rows, z(2), { night: C.moon }, "glow.panel.moon");
+  const base = moon.y - (P.moon.rows.length * P.moon.row) / 2;
+  for (const [dx, dy] of P.moon.craters) over(g, bands, moon.x + dx, 0.07, base + dy, base + dy + 0.07, z(3), { night: C.crater }, "glow.panel.crater");
+  disc(g, bands, moon.x + P.moon.shade, moon.y + P.moon.row / 2, P.moon.row, P.moon.rows, z(4), {}, "glow.panel.shade");
+  glints(moon.x, P.glints.moon, P.moon.rows, { night: C.glint.night }, 29);
   for (let i = 0; i < P.clouds; i++) {
     const len = 1.4 + 2.6 * hash(i * 3 + 1);
     const x = (hash(i * 7 + 2) - 0.5) * (w - len - 1);
     const h = line + 0.8 + hash(i * 5 + 3) * (top - line - 1.6);
-    put(g, G.box(len, 0.1, 0.03), glow(K.clouds[i % K.clouds.length]), [x, h, face + 0.035], { name: "glow.panel.cloud" });
-    put(g, G.box(len * 0.6, 0.08, 0.03), glow(K.clouds[(i + 1) % K.clouds.length]), [x + len * 0.15, h + 0.09, face + 0.035], { name: "glow.panel.cloud" });
+    const tone = (k: number) => ({ day: C.clouds.day[k % 3], dusk: C.clouds.dusk[k % 3], night: C.clouds.night[k % 3] });
+    over(g, bands, x, len, h - 0.05, h + 0.05, z(5), tone(i), "glow.panel.cloud");
+    over(g, bands, x + len * 0.15, len * 0.6, h + 0.05, h + 0.13, z(5), tone(i + 1), "glow.panel.cloud");
   }
-  for (let i = 0; i < P.stars; i++) put(g, G.box(0.07, 0.07, 0.02), glow(K.star), [(hash(i * 11 + 4) - 0.5) * (w - 0.6), top - 0.15 - hash(i * 13 + 5) * 1.1, face + 0.03], { name: "glow.panel.star" });
   return g;
 }
 
@@ -115,15 +160,19 @@ function parasol(s: Size): THREE.Group {
 function towel(s: Size): THREE.Group {
   const g = new THREE.Group();
   const T0 = PLAJ.towel;
+  const long = s.d > s.w;
+  const t = new THREE.Group();
   const n = T0.stripes * 2 + 1;
-  const w = s.w - 0.1;
-  const d = s.d - 0.1;
-  for (let i = 0; i < n; i++) put(g, G.box(w / n, T0.h, d), mat(i % 2 ? K.towel[1 + (s.variant % 3)] : K.towel[0], { rough: 0.9 }), [-w / 2 + (i + 0.5) * (w / n), T0.h / 2, 0], { name: "towel.stripe" });
-  put(g, G.bev(0.26, 0.1, d * 0.6, 0.04), mat(T.kafe.linen, { rough: 0.9 }), [-w / 2 + 0.2, 0.06, 0], { name: "towel.pillow" });
-  put(g, G.bev(0.16, 0.03, 0.05, 0.008), mat(T.kafe.metal, { rough: 0.3 }), [-w / 2 + 0.5, 0.035, d * 0.2], { name: "towel.glasses" });
-  put(g, G.bev(0.08, 0.22, 0.08, 0.01), mat(T.kafe.vase, { rough: 0.3 }), [w / 2 + 0.1, 0.11, -d / 2 + 0.1], { name: "towel.bottle" });
-  for (const z of [-0.09, 0.09]) put(g, G.bev(0.1, 0.025, 0.26, 0.01), mat(K.towel[3], { rough: 0.6 }), [w / 2 + 0.12, 0.012, z + d * 0.2], { name: "towel.sandal" });
-  put(g, G.bev(0.2, 0.04, 0.15, 0.006), mat(K.towel[2], { rough: 0.6 }), [0.1, T0.h + 0.02, -d * 0.2], { name: "towel.book", rot: [0, 0.3, 0] });
+  const w = (long ? s.d : s.w) - 0.1;
+  const d = (long ? s.w : s.d) - 0.1;
+  for (let i = 0; i < n; i++) put(t, G.box(w / n, T0.h, d), mat(i % 2 ? K.towel[1 + (s.variant % 3)] : K.towel[0], { rough: 0.9 }), [-w / 2 + (i + 0.5) * (w / n), T0.h / 2, 0], { name: "towel.stripe" });
+  put(t, G.bev(0.26, 0.1, d * 0.6, 0.04), mat(T.kafe.linen, { rough: 0.9 }), [-w / 2 + 0.2, 0.06, 0], { name: "towel.pillow" });
+  put(t, G.bev(0.16, 0.03, 0.05, 0.008), mat(T.kafe.metal, { rough: 0.3 }), [-w / 2 + 0.5, 0.035, d * 0.2], { name: "towel.glasses" });
+  put(t, G.bev(0.08, 0.22, 0.08, 0.01), mat(T.kafe.vase, { rough: 0.3 }), [w / 2 - 0.08, 0.13, -d / 2 + 0.08], { name: "towel.bottle" });
+  for (const z of [-0.07, 0.07]) put(t, G.bev(0.24, 0.025, 0.1, 0.01), mat(K.towel[3], { rough: 0.6 }), [w / 2 - 0.16, T0.h + 0.012, z + d * 0.22], { name: "towel.sandal" });
+  put(t, G.bev(0.2, 0.04, 0.15, 0.006), mat(K.towel[2], { rough: 0.6 }), [0.1, T0.h + 0.02, -d * 0.2], { name: "towel.book", rot: [0, 0.3, 0] });
+  if (long) t.rotation.y = -Math.PI / 2;
+  g.add(t);
   return g;
 }
 

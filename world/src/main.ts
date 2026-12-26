@@ -119,6 +119,7 @@ function sky(dt: number): boolean {
   setGlow(l.glow, { material: building.fill, scale: l.wallFill });
   pools.set(l.pools);
   building.space.setSky(planetLook(daylight.input.mix, daylight.input.turn, planet));
+  items.setClock(daylight.input);
   if (mixMoved(seasonSeen, daylight.input.mix)) {
     items.setSeason(daylight.input.mix);
     seasonSeen = { ...daylight.input.mix };

@@ -4,6 +4,7 @@ import type { Seen } from "./motion";
 import { NEUTRAL } from "./theme";
 import type { SeasonMix } from "../protocol";
 import { ROLES, seasonColor, type Role } from "./seasonal";
+import { golden } from "./daylight";
 
 export type Piece = {
   id: string;
@@ -21,9 +22,12 @@ export const DETAIL = { size: 0.05, width: 26 };
 
 export const SPIN_REACH = 0.8;
 
-type Part = { material: THREE.Material; geometry: THREE.BufferGeometry; shadow: boolean; tints: string[] | null; spin: number; pivot: THREE.Matrix4 | null; detail: boolean; season: Role | null; base: THREE.Color | null; soft?: number };
+export type Clock = { day: string; dusk: string; night: string };
+export type ClockInput = { daylight: number; dusk: number };
 
-type Slot = { batch: number; geometry: number; tints: string[] | null; spin: number; pivot: THREE.Matrix4 | null; detail: boolean; season: Role | null; base: THREE.Color | null; soft: number };
+type Part = { material: THREE.Material; geometry: THREE.BufferGeometry; shadow: boolean; tints: string[] | null; spin: number; pivot: THREE.Matrix4 | null; detail: boolean; season: Role | null; base: THREE.Color | null; soft?: number; clock?: Clock | null };
+
+type Slot = { batch: number; geometry: number; tints: string[] | null; spin: number; pivot: THREE.Matrix4 | null; detail: boolean; season: Role | null; base: THREE.Color | null; soft: number; clock: Clock | null };
 
 export type Batches = {
   group: THREE.Group;
@@ -35,6 +39,8 @@ export type Batches = {
   ghost(owner: string): THREE.Object3D;
   update(time: number): void;
   setSeason(mix: SeasonMix): void;
+  setClock(input: ClockInput): void;
+  clocked(): number;
   seasonal(): number;
   moving(seen: Seen): boolean;
   prototype(key: string): THREE.Object3D;
@@ -115,10 +121,22 @@ const WHITE = new THREE.Color(NEUTRAL.white);
 
 function classify(p: Part): Part {
   const c = materialClass(p.material);
-  if (!c) return { ...p, season: null };
+  if (!c) return { ...p, season: null, clock: null };
   const color = (p.material as THREE.MeshStandardMaterial).color;
-  return { ...p, material: c, base: p.season ? color.clone() : null, geometry: painted(p.geometry, p.season ? WHITE : color) };
+  const white = !!p.season || !!p.clock;
+  return { ...p, material: c, base: p.season ? color.clone() : null, geometry: painted(p.geometry, white ? WHITE : color) };
 }
+
+export function clockOf(o: THREE.Object3D): Clock | null {
+  const c = o.userData.clock as Clock | undefined;
+  return c && typeof c.day === "string" && typeof c.dusk === "string" && typeof c.night === "string" ? c : null;
+}
+
+export function clockColor(c: Clock, i: ClockInput, out: THREE.Color): THREE.Color {
+  return out.set(c.night).lerp(scratch.set(c.day), i.daylight).lerp(scratch.set(c.dusk), golden(i));
+}
+
+const scratch = new THREE.Color();
 
 export function roleOf(o: THREE.Object3D): Role | null {
   return ROLES.includes(o.userData.season as Role) ? (o.userData.season as Role) : null;
@@ -138,20 +156,21 @@ export function partsOf(proto: THREE.Object3D): Part[] {
     const spin = typeof mesh.userData.spin === "number" ? (mesh.userData.spin as number) : 0;
     const season = roleOf(mesh);
     const soft = typeof mesh.userData.soft === "number" ? (mesh.userData.soft as number) : 1;
+    const clock = clockOf(mesh);
     const inst = mesh as THREE.InstancedMesh;
     if (inst.isInstancedMesh) {
       const mi = new THREE.Matrix4();
       for (let i = 0; i < inst.count; i++) {
         inst.getMatrixAt(i, mi);
         const geometry = clean(inst.geometry, rel.clone().multiply(mi));
-        parts.push({ material, geometry, shadow: mesh.castShadow, tints, spin: 0, pivot: null, detail: isDetail(geometry, material), season, base: null, soft });
+        parts.push({ material, geometry, shadow: mesh.castShadow, tints, spin: 0, pivot: null, detail: isDetail(geometry, material), season, base: null, soft, clock });
       }
       return;
     }
-    if (spin) parts.push({ material, geometry: clean(mesh.geometry, null), shadow: mesh.castShadow, tints, spin, pivot: rel, detail: false, season, base: null, soft });
+    if (spin) parts.push({ material, geometry: clean(mesh.geometry, null), shadow: mesh.castShadow, tints, spin, pivot: rel, detail: false, season, base: null, soft, clock });
     else {
       const geometry = clean(mesh.geometry, rel);
-      parts.push({ material, geometry, shadow: mesh.castShadow, tints, spin: 0, pivot: null, detail: isDetail(geometry, material), season, base: null, soft });
+      parts.push({ material, geometry, shadow: mesh.castShadow, tints, spin: 0, pivot: null, detail: isDetail(geometry, material), season, base: null, soft, clock });
     }
   });
   return parts;
@@ -161,7 +180,7 @@ function merge(parts: Part[]): Part[] {
   const buckets = new Map<string, Part[]>();
   let n = 0;
   for (const p of parts) {
-    const key = p.spin ? `spin:${n++}` : `${p.material.uuid}|${p.tints ? p.tints.join(",") : ""}|${p.detail ? 1 : 0}|${p.season ?? ""}|${p.base ? p.base.getHexString() : ""}|${p.soft ?? 1}`;
+    const key = p.spin ? `spin:${n++}` : `${p.material.uuid}|${p.tints ? p.tints.join(",") : ""}|${p.detail ? 1 : 0}|${p.season ?? ""}|${p.base ? p.base.getHexString() : ""}|${p.soft ?? 1}|${p.clock ? `${p.clock.day},${p.clock.dusk},${p.clock.night}` : ""}`;
     const list = buckets.get(key) ?? [];
     list.push(p);
     buckets.set(key, list);
@@ -177,6 +196,7 @@ function merge(parts: Part[]): Part[] {
     season: list[0].season,
     base: list[0].base,
     soft: list[0].soft,
+    clock: list[0].clock ?? null,
   }));
 }
 
@@ -231,7 +251,7 @@ export function buildBatches(pieces: Piece[]): Batches {
       pb.vertices += m.geometry.attributes.position.count;
       pb.instances += list.length;
       pb.shadow ||= m.shadow;
-      slots.push({ batch: b, geometry: pb.geometries.length - 1, tints: m.tints, spin: m.spin, pivot: m.pivot, detail: m.detail, season: m.season, base: m.base, soft: m.soft ?? 1 });
+      slots.push({ batch: b, geometry: pb.geometries.length - 1, tints: m.tints, spin: m.spin, pivot: m.pivot, detail: m.detail, season: m.season, base: m.base, soft: m.soft ?? 1, clock: m.clock ?? null });
     }
     variantSlots.set(key, slots);
     stats.copiesByKey[key] = list.length;
@@ -258,6 +278,7 @@ export function buildBatches(pieces: Piece[]): Batches {
   let spun: THREE.Sphere[] | null = null;
   const color = new THREE.Color();
   const seasonal: { batch: number; instance: number; role: Role; base: THREE.Color; k: number; soft: number }[] = [];
+  const clocked: { batch: number; instance: number; clock: Clock }[] = [];
   for (const [key, list] of byKey) {
     const slots = variantSlots.get(key)!;
     for (const piece of list) {
@@ -274,6 +295,10 @@ export function buildBatches(pieces: Piece[]): Batches {
           const base = s.tints ? new THREE.Color(s.tints[piece.index % s.tints.length]) : (s.base ?? WHITE).clone();
           seasonal.push({ batch: s.batch, instance, role: s.season, base, k: seasonal.length, soft: s.soft });
           b.mesh.setColorAt(instance, base);
+        }
+        if (s.clock) {
+          clocked.push({ batch: s.batch, instance, clock: s.clock });
+          b.mesh.setColorAt(instance, color.set(s.clock.day));
         }
         mine.push({ batch: s.batch, instance, detail: s.detail });
         stats.instances++;
@@ -357,6 +382,10 @@ export function buildBatches(pieces: Piece[]): Batches {
       for (const p of seasonal) batches[p.batch].mesh.setColorAt(p.instance, p.soft < 1 ? seasonColor(p.role, p.base, p.k, mix, color).lerp(p.base, 1 - p.soft) : seasonColor(p.role, p.base, p.k, mix, color));
     },
     seasonal: () => seasonal.length,
+    setClock(input) {
+      for (const p of clocked) batches[p.batch].mesh.setColorAt(p.instance, clockColor(p.clock, input, color));
+    },
+    clocked: () => clocked.length,
     moving(seen) {
       if (!turned) return false;
       spun ??= spinning.map((s) => new THREE.Sphere(new THREE.Vector3().setFromMatrixPosition(s.base).applyMatrix4(group.matrixWorld), SPIN_REACH));

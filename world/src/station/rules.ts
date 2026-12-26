@@ -95,7 +95,21 @@ export const PARK = {
 };
 
 export const PLAJ = {
-  panel: { base: 0.3, sea: [0.3, 0.28, 0.24, 0.18], line: 0.06, sky: [0.34, 0.4, 0.46, 0.52, 0.6, 0.7, 0.82], mullion: 3.2, sun: [0.95, 0.9, 0.82, 0.68, 0.46], row: 0.15, clouds: 9, stars: 26 },
+  panel: {
+    base: 0.3,
+    sea: [0.3, 0.28, 0.24, 0.18],
+    line: 0.06,
+    sky: [0.34, 0.4, 0.46, 0.52, 0.6, 0.7, 0.82],
+    mullion: 3.2,
+    sun: [0.95, 0.9, 0.82, 0.68, 0.46],
+    row: 0.15,
+    clouds: 9,
+    stars: 64,
+    starFloor: 1.1,
+    noon: { x: -0.22, y: 2.7, rows: [0.26, 0.4, 0.47, 0.5, 0.5, 0.47, 0.4, 0.26] },
+    moon: { x: 0.26, y: 2.9, row: 0.12, rows: [0.16, 0.24, 0.28, 0.3, 0.3, 0.28, 0.24, 0.16], shade: 0.18, craters: [[-0.1, 0.3], [0.02, 0.55], [-0.16, 0.6]] },
+    glints: { sun: 5, moon: 4, noon: 4 },
+  },
   lagoon: { level: 0.22, floor: 0.04, shelf: [0.12, 0.18, 0.27], step: 0.42, rim: 0.32, rocks: 10, stones: 7 },
   pool: { coping: 0.3, top: 0.14, level: 0.09, rope: 0.24, float: 0.07, flags: 5, flag: 1.8, ladder: 0.9 },
   block: { h: 0.72, top: 0.12, tilt: 0.12 },
@@ -125,4 +139,9 @@ export const SERVICE = {
   finish: { rough: 0.32, metal: 0.35, glow: 1.5 },
 };
 
-export const STATION_LIMITS = { open: 3.0, scan: 0.25, squareness: 1.3 };
+export const STATION_LIMITS = { open: 3.0, scan: 0.25, squareness: 1.3, nightSky: 0.35, viewCone: 60 };
+
+export const STATION_VIEWS: { seats: Record<string, string[]>; spots: Record<string, string[]> } = {
+  seats: { "gun batimi banki": ["yapay ufuk"], "park banki": ["park goleti"], "plaj sezlongu": ["yapay ufuk"] },
+  spots: { "tas sektirme": ["lagun"], "gol kenari": ["park goleti"] },
+};

@@ -103,8 +103,8 @@ export function park(v, at, gates) {
   const pm = (pond[0] + pond[2]) / 2;
   deco("gol iskelesi", [pm - 0.6, pond[3], pm + 0.6, pond[3] + 1.4]);
   item("gol kenari", "gölet kenarı", [pm - 0.6, pond[3] + 1.4, pm + 0.6, pond[3] + 1.8], "south");
-  item("park banki", "park bankı", [pond[0], pond[3] + 0.9, pond[0] + 1.9, pond[3] + 1.4], "south");
-  item("park banki", "park bankı", [pond[2] - 1.9, pond[3] + 0.9, pond[2], pond[3] + 1.4], "south");
+  item("park banki", "park bankı", [pond[0], pond[3] + 0.9, pond[0] + 1.9, pond[3] + 1.4], "north");
+  item("park banki", "park bankı", [pond[2] - 1.9, pond[3] + 0.9, pond[2], pond[3] + 1.4], "north");
   deco("sazlik", [pond[0] - 0.9, pond[1], pond[0] - 0.1, pond[3]], "east");
   deco("sazlik", [pond[2] + 0.1, pond[1], pond[2] + 0.9, pond[3]], "west");
   deco("istasyon cicek tarhi", [pond[0], q.y0 - 0.1, pond[2], pond[1] - 0.2]);
