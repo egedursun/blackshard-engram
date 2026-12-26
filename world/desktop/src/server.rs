@@ -1,7 +1,6 @@
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use axum::Router;
 use engram_world_server::app::App;
@@ -14,13 +13,12 @@ use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 
 use crate::awake::{Awake, REASON};
+use crate::rules::{FLUSH_WAIT, SERVE_WAIT, TASK_WAIT};
 use crate::status::Status;
 
 pub const PORT_ENV: &str = "ENGRAM_WORLD_PORT";
 pub const MIN_PORT: u16 = 1024;
 const DEV_SUFFIX: &str = "-dev";
-const SERVE_WAIT: Duration = Duration::from_secs(2);
-const TASK_WAIT: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Debug)]
 pub struct Place {
@@ -61,14 +59,51 @@ impl Place {
     }
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Failure {
     Port(String),
     Privileged(u16),
     Busy(u16),
     Listen(String),
     Storage(String),
+    Newer { found: i64, known: i64 },
     Keychain(String),
+    DiskFull,
+    Denied(PathBuf),
+    Damaged(PathBuf),
+}
+
+fn io_storage(error: &std::io::Error, data: &std::path::Path) -> Option<Failure> {
+    use std::io::ErrorKind;
+    if crate::updater::disk_full(error) {
+        return Some(Failure::DiskFull);
+    }
+    matches!(error.kind(), ErrorKind::PermissionDenied | ErrorKind::ReadOnlyFilesystem).then(|| Failure::Denied(data.to_path_buf()))
+}
+
+pub fn storage(error: &db::DbError, data: &std::path::Path) -> Failure {
+    use rusqlite::ErrorCode;
+    let known = match error {
+        db::DbError::Newer { found, known } => Some(Failure::Newer { found: *found, known: *known }),
+        db::DbError::Io(e) => io_storage(e, data),
+        db::DbError::Sql(rusqlite::Error::SqliteFailure(failure, _)) => match failure.code {
+            ErrorCode::DiskFull => Some(Failure::DiskFull),
+            ErrorCode::ReadOnly | ErrorCode::PermissionDenied | ErrorCode::CannotOpen => Some(Failure::Denied(data.to_path_buf())),
+            ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase => Some(Failure::Damaged(data.to_path_buf())),
+            _ => None,
+        },
+        _ => None,
+    };
+    known.unwrap_or_else(|| Failure::Storage(error.to_string()))
+}
+
+impl Failure {
+    pub fn detail(&self) -> Option<&str> {
+        match self {
+            Failure::Listen(d) | Failure::Storage(d) | Failure::Keychain(d) => Some(d),
+            _ => None,
+        }
+    }
 }
 
 pub struct Server {
@@ -78,6 +113,8 @@ pub struct Server {
     runtime: Option<Runtime>,
     awake: Option<Awake>,
     app: Option<Arc<App>>,
+    db: PathBuf,
+    log: Arc<dyn Sink>,
 }
 
 #[allow(deprecated)]
@@ -101,8 +138,9 @@ impl Server {
                 _ => Failure::Listen(e.to_string()),
             })?;
         let addr = listener.local_addr().map_err(|e| Failure::Listen(e.to_string()))?;
-        let conn = db::open(&place.data.join(DB_FILE)).map_err(|e| Failure::Storage(e.to_string()))?;
-        let app = App::new(conn, vault, place.rules(addr.port()), log).map_err(Failure::Keychain)?;
+        let path = place.data.join(DB_FILE);
+        let conn = db::open(&path).map_err(|e| storage(&e, &place.data))?;
+        let app = App::new(conn, vault, place.rules(addr.port()), Arc::clone(&log)).map_err(Failure::Keychain)?;
         let kept = Arc::clone(&app);
         let (stop, stopped) = oneshot::channel::<()>();
         let screen = screen(addr);
@@ -118,6 +156,8 @@ impl Server {
             runtime: Some(runtime),
             awake: Awake::begin(REASON),
             app: Some(kept),
+            db: path,
+            log,
         })
     }
 
@@ -156,7 +196,21 @@ impl Server {
             let _ = runtime.block_on(async { tokio::time::timeout(SERVE_WAIT, served).await });
         }
         runtime.shutdown_timeout(TASK_WAIT);
+        let flushed = flush(&self.db);
+        self.log.line(crate::logs::line_with("server_stopped", &[("flushed", flushed.into())]));
     }
+}
+
+pub fn flush(path: &std::path::Path) -> bool {
+    let Ok(conn) = rusqlite::Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX) else {
+        return false;
+    };
+    if conn.busy_timeout(FLUSH_WAIT).is_err() {
+        return false;
+    }
+    conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| r.get::<_, i64>(0))
+        .map(|busy| busy == 0)
+        .unwrap_or(false)
 }
 
 impl Drop for Server {

@@ -597,7 +597,7 @@ pub(crate) mod integration {
         let persona = crate::chat::Persona { name: "Selin Uzman".into(), birth_date: None, gender: crate::profiles::Gender::Other };
         let settings = crate::chat::load_settings(&w.owner.data).unwrap();
         let projection = crate::chat::Projection { legacy: false, fields: Default::default(), cards: Vec::new(), archive: "arşiv".into() };
-        let viewer = crate::agent::Viewer { session: Some(w.incoming.clone()), speaker: Some(w.caller_id.clone()), present: true, replies: true, works: true, specters: Some(vec!["expert".into()]) };
+        let viewer = crate::agent::Viewer { session: Some(w.incoming.clone()), speaker: Some(w.caller_id.clone()), present: true, replies: true, works: true, own_conversation: false, specters: Some(vec!["expert".into()]) };
         let id = hex(500);
         let mut offer = wire(&id, CONVERSATION, &w.owner.id, &w.caller_id, OfferState::Open, 3 * C, 10);
         offers::upsert(&w.owner.data.conn().unwrap(), &offer).unwrap();
@@ -632,7 +632,7 @@ pub(crate) mod integration {
         offers::upsert(&w.caller.conn().unwrap(), &theirs).unwrap();
         offers::keep_spec(&w.caller.conn().unwrap(), &hex(501), "Çeviri yap.", None, Some(&own)).unwrap();
         let caller_settings = crate::chat::load_settings(&w.caller).unwrap();
-        let caller_view = crate::agent::Viewer { session: Some(own), speaker: None, present: true, replies: true, works: true, specters: None };
+        let caller_view = crate::agent::Viewer { session: Some(own), speaker: None, present: true, replies: true, works: true, own_conversation: false, specters: None };
         let prompt = crate::chat::render_prompt_with(&w.caller, &crate::chat::Persona { name: "Mert Arayan".into(), birth_date: None, gender: crate::profiles::Gender::Other }, &caller_settings, true, &caller_view).unwrap();
         assert!(!prompt.contains(&hex(501)) && !prompt.contains("Çeviri yap.") && !prompt.contains("engram_offer_make"), "the caller's offers travel in tool results and reply turns, never in the system prompt");
     }
