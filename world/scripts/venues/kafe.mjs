@@ -4,15 +4,20 @@ export function kafe(v, at) {
   const wall = (b, height, side) => out.walls.push({ box: at(b), kind: "building", height, side, venue: v.id });
   const deco = (name, b, face) => out.obstacles.push({ name, box: at(b), face });
   const n = {};
-  const item = (kind, name, b, face, reach = 0.55) => {
+  const tables = new Map();
+  const item = (kind, name, b, face, reach = 0.55, seat = null) => {
     n[kind] = (n[kind] ?? 0) + 1;
-    const bb = at(b);
-    const cx = (bb[0] + bb[2]) / 2;
-    const cy = (bb[1] + bb[3]) / 2;
+    const tb = at(b);
+    const cx = (tb[0] + tb[2]) / 2;
+    const cy = (tb[1] + tb[3]) / 2;
     const d = { south: [0, 1], north: [0, -1], east: [1, 0], west: [-1, 0] }[face];
-    const half = d[0] ? (bb[2] - bb[0]) / 2 : (bb[3] - bb[1]) / 2;
-    const stand = [cx + d[0] * (half + reach), cy + d[1] * (half + reach)];
-    out.items.push({ id: `${kind}_${n[kind]}`, item: kind, room: v.id, name, box: bb, stand: stand.map((x) => Math.round(x * 1000) / 1000), look: [cx, cy].map((x) => Math.round(x * 1000) / 1000), pose: stand.map((x) => Math.round(x * 1000) / 1000), pose_look: [cx, cy].map((x) => Math.round(x * 1000) / 1000) });
+    const half = d[0] ? (tb[2] - tb[0]) / 2 : (tb[3] - tb[1]) / 2;
+    const grow = seat === null ? 0 : Math.max(0, seat + SEAT.chair - half);
+    const bb = [Math.min(tb[0], tb[0] + d[0] * grow), Math.min(tb[1], tb[1] + d[1] * grow), Math.max(tb[2], tb[2] + d[0] * grow), Math.max(tb[3], tb[3] + d[1] * grow)].map((x) => Math.round(x * 1000) / 1000);
+    tables.set(`${kind}_${n[kind]}`, [cx - v.box[0], cy - v.box[1]]);
+    const seatAt = seat === null ? null : [cx + d[0] * seat, cy + d[1] * seat];
+    const stand = seatAt ? [seatAt[0] - d[1] * SEAT.side, seatAt[1] + d[0] * SEAT.side] : [cx + d[0] * (half + reach), cy + d[1] * (half + reach)];
+    out.items.push({ id: `${kind}_${n[kind]}`, item: kind, room: v.id, name, box: bb, stand: stand.map((x) => Math.round(x * 1000) / 1000), look: [cx, cy].map((x) => Math.round(x * 1000) / 1000), pose: (seatAt ?? stand).map((x) => Math.round(x * 1000) / 1000), pose_look: (seatAt ? [seatAt[0] - d[1] * Math.sin(SEAT.turn), seatAt[1] - d[1] * Math.cos(SEAT.turn)] : [cx, cy]).map((x) => Math.round(x * 1000) / 1000) });
   };
   const detail = (name, b) => out.details.push({ name, box: at(b) });
   const frame = (name, b) => out.features.push({ kind: "frame", name, box: at(b) });
@@ -49,9 +54,9 @@ export function kafe(v, at) {
   deco("wc lavabosu", [30.8, 0.55, 31.7, 1.05], "south");
   item("wc", "tuvalet", [32.7, 0.55, 33.5, 1.35], "south");
   item("kafe tezgahi", "kafe tezgâhı", [0.8, 3.5, 8.6, 4.3], "south");
-  for (const x of [2.2, 5.6, 9.0]) for (const y of [6.6, 10.0]) item("kafe masasi", "kafe masası", [x - 0.45, y - 0.8, x + 0.45, y + 0.8], "south", 0.15);
+  for (const x of [2.2, 5.6, 9.0]) for (const y of [6.6, 10.0]) item("kafe masasi", "kafe masası", [x - 0.45, y - 0.8, x + 0.45, y + 0.8], "north", 0.15, SEAT.kafe);
   deco("restoran pasi", [13.4, 3.4, 21.2, 4.0], "south");
-  for (const x of [14.3, 20.3]) for (const y of [6.6, 10.2]) item("restoran masasi", "restoran masası", [x - 1.1, y - 1.1, x + 1.1, y + 1.1], "south", 0.15);
+  for (const x of [14.3, 20.3]) for (const y of [6.6, 10.2]) item("restoran masasi", "restoran masası", [x - 1.1, y - 1.1, x + 1.1, y + 1.1], "north", 0.15, SEAT.restoran);
   deco("restoran bolmesi", [16.8, 7.0, 17.8, 9.8], "east");
   item("bar tezgahi", "bar tezgâhı", [24.0, 3.5, 31.0, 4.3], "south");
   for (let k = 0; k < 5; k++) item("bar taburesi", "bar taburesi", [24.5 + k * 1.3, 4.75, 25.0 + k * 1.3, 5.25], "south", 0.2);
@@ -63,9 +68,9 @@ export function kafe(v, at) {
   deco("kafe duvar rafi", [0.45, 4.9, 0.75, 9.7], "east");
   detail("kafe halisi", [1.0, 5.4, 10.4, 11.2]);
 
-  for (const x of [2.4, 8.4]) item("teras masasi", "teras masası", [x - 0.45, 12.9, x + 0.45, 14.5], "south", 0.15);
-  for (const x of [13.6, 21.0]) item("teras masasi", "teras masası", [x - 0.45, 12.9, x + 0.45, 14.5], "south", 0.15);
-  for (const x of [25.6, 32.4]) item("teras masasi", "teras masası", [x - 0.45, 12.9, x + 0.45, 14.5], "south", 0.15);
+  for (const x of [2.4, 8.4]) item("teras masasi", "teras masası", [x - 0.45, 13.05, x + 0.45, 14.65], "north", 0.15, SEAT.kafe);
+  for (const x of [13.6, 21.0]) item("teras masasi", "teras masası", [x - 0.45, 13.05, x + 0.45, 14.65], "north", 0.15, SEAT.kafe);
+  for (const x of [25.6, 32.4]) item("teras masasi", "teras masası", [x - 0.45, 13.05, x + 0.45, 14.65], "north", 0.15, SEAT.kafe);
   for (const [a, b] of [
     [10.3, 12.3],
     [22.6, 24.4],
@@ -185,7 +190,7 @@ export function kafe(v, at) {
     [30.6, 31.0],
   ])
     deco("meydan saksisi", [x - 0.6, y - 0.6, x + 0.6, y + 0.6], "south");
-  serve(out, v);
+  serve(out, v, tables);
   feature("floor", "kafe", [0.45, 3.3, 11.3, 12.15]);
   feature("floor", "restoran", [11.45, 3.3, 23.15, 12.15]);
   feature("floor", "bar", [23.3, 3.3, 34.19, 12.15]);
@@ -197,6 +202,8 @@ export function kafe(v, at) {
   return out;
 }
 
+const SEAT = { kafe: 0.85, restoran: 1.05, side: 0.58, turn: 0.45, chair: 0.24 };
+
 const r3 = (x) => Math.round(x * 1000) / 1000;
 
 const SECTIONS = [
@@ -205,38 +212,36 @@ const SECTIONS = [
   { id: "bar", to: 34.4, home: [31.4, 3.9], aisle: 6.1, lane: 28.0, door: 28.8 },
 ];
 
-const TERRACE = { pass: 11.85, row: 13.7, side: 0.75, reach: 0.2, h: 0.75 };
+const TERRACE = { pass: 11.85, row: 13.85, side: 0.75, reach: 0.1, guest: -0.12, h: 0.75 };
 
 const SEATS = {
-  "kafe masasi": { side: [0.75, 0], top: [0.2, 0], h: 0.75 },
-  "restoran masasi": { side: [1.25, -0.85], top: [0.35, -0.35], h: 0.75 },
-  "yuksek masa": { side: [0.75, 0], top: [0.2, 0], h: 1.05 },
-  "bar koltugu": { side: [-1.1, 0], top: [-0.3, 0], h: 0.36 },
+  "kafe masasi": { path: [[0.75, 0]], top: [0.1, -0.12], h: 0.75 },
+  "restoran masasi": { path: [[1.25, -0.75], [0.95, -0.75]], top: [0.35, -0.4], h: 0.75 },
+  "yuksek masa": { path: [[0.75, 0]], top: [0.1, 0.1], h: 1.05 },
+  "bar koltugu": { path: [[-1.1, 0]], top: [-0.3, 0], h: 0.36 },
 };
 
-function serve(out, v) {
+function serve(out, v, tables) {
   const o = [v.box[0], v.box[1]];
-  const local = (b) => [(b[0] + b[2]) / 2 - o[0], (b[1] + b[3]) / 2 - o[1]];
   const world = ([x, y]) => [r3(x + o[0]), r3(y + o[1])];
   for (const s of SECTIONS) {
     const seats = [];
     const from = SECTIONS[SECTIONS.indexOf(s) - 1]?.to ?? 0;
     for (const it of out.items) {
-      const [cx, cy] = local(it.box);
+      const [cx, cy] = tables.get(it.id);
       if (cx < from || cx >= s.to) continue;
       const head = [s.home, [s.home[0], s.aisle]];
       if (it.item === "teras masasi") {
         const dir = Math.sign(s.door - cx) || 1;
         const sx = cx + dir * TERRACE.side;
         const route = [...head, [s.lane, s.aisle], [s.lane, TERRACE.pass], [s.door, TERRACE.pass], [s.door, TERRACE.row], [sx, TERRACE.row]];
-        seats.push({ item: it.id, route: route.map(world), top: world([cx + dir * TERRACE.reach, TERRACE.row]), h: TERRACE.h });
+        seats.push({ item: it.id, route: route.map(world), top: world([cx + dir * TERRACE.reach, TERRACE.row + TERRACE.guest]), h: TERRACE.h });
         continue;
       }
       const k = SEATS[it.item];
       if (!k) continue;
-      const sx = cx + k.side[0];
-      const sy = cy + k.side[1];
-      seats.push({ item: it.id, route: [...head, [sx, s.aisle], [sx, sy]].map(world), top: world([cx + k.top[0], cy + k.top[1]]), h: k.h });
+      const path = k.path.map(([dx, dy]) => [cx + dx, cy + dy]);
+      seats.push({ item: it.id, route: [...head, [path[0][0], s.aisle], ...path].map(world), top: world([cx + k.top[0], cy + k.top[1]]), h: k.h });
     }
     out.service.push({ id: s.id, home: world(s.home), seats });
   }

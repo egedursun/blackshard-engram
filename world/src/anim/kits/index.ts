@@ -9,11 +9,12 @@ import { CRYO } from "./private/cryo";
 import * as review from "./review";
 import * as robots from "./robots";
 import * as salon from "./salon";
+import * as station from "./station";
 import * as terrace from "./terrace";
 import type { Kit, MoveDef } from "./types";
 import * as workshop from "./workshop";
 
-export const KITS: Kit[] = [general, robots, library, review, command, workshop, meeting, salon, priv, corridor, nap, terrace].flatMap((g) => g.KITS);
+export const KITS: Kit[] = [general, robots, library, review, command, workshop, meeting, salon, priv, corridor, nap, terrace, station].flatMap((g) => g.KITS);
 
 export const MOVES: MoveDef[] = KITS.flatMap((k) => (k.face ? k.moves.map((m) => Object.assign(m, { face: k.face, open: k.open, upright: k.upright })) : k.moves));
 

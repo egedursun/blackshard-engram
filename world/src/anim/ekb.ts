@@ -151,7 +151,12 @@ export function shipped(l: EkbLine): boolean {
   return SHIPPED.includes(l.group);
 }
 
-export const EXTRA_IDS: EkbLine[] = [{ id: "codex", group: "tool", item: "hacker_station", section: "B.2" }];
+export const EXTRA_IDS: EkbLine[] = [
+  { id: "codex", group: "tool", item: "hacker_station", section: "B.2" },
+  { id: "kafe_sit", group: "activity", item: "kafe masasi", section: "B.1" },
+  { id: "terrace_sit", group: "activity", item: "teras masasi", section: "B.1" },
+  { id: "restaurant_sit", group: "activity", item: "restoran masasi", section: "B.1" },
+];
 
 export const CONTINUES = ["result_page"];
 

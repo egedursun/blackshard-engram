@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { G, blooms, foliage, hash, mat, put, tree } from "../items/kit";
-import type { ModelSpec, Size } from "../items/spec";
+import { seatExtra } from "../items/furniture";
+import type { Extra, ModelSpec, Placement, Size } from "../items/spec";
 import { soft } from "./items";
 import { KAFE } from "./rules";
 import { STATION_TONES as T } from "./theme";
@@ -24,7 +25,7 @@ function chair(g: THREE.Group, x: number, z: number, yaw: number, seat = KAFE.ch
   const C = KAFE.chair;
   put(c, G.bev(C.w, 0.05, C.d, 0.01), tone, [0, seat, 0], { name: "chair.seat" });
   put(c, G.bev(C.w, C.back, 0.04, 0.008), tone, [0, seat + C.back / 2 + 0.03, -C.d / 2 + 0.02], { name: "chair.back" });
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(c, G.bev(0.035, seat, 0.035, 0.005), metal(), [sx * (C.w / 2 - 0.03), seat / 2, sz * (C.d / 2 - 0.03)], { name: "chair.leg" });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(c, G.bev(0.035, seat - C.under, 0.035, 0.005), metal(), [sx * (C.w / 2 - 0.05), (seat - C.under) / 2, sz * (C.d / 2 - 0.05)], { name: "chair.leg" });
   c.position.set(x, 0, z);
   c.rotation.y = yaw;
   g.add(c);
@@ -33,7 +34,7 @@ function chair(g: THREE.Group, x: number, z: number, yaw: number, seat = KAFE.ch
 function table(g: THREE.Group, w: number, d: number, h: number, top: THREE.Material, x = 0, z = 0): void {
   put(g, G.bev(w, 0.04, d, 0.008), top, [x, h - 0.02, z], { name: "table.top" });
   put(g, G.bev(0.07, h - 0.06, 0.07, 0.008), metal(), [x, (h - 0.06) / 2 + 0.02, z], { name: "table.column" });
-  put(g, G.bev(w * 0.55, 0.03, d * 0.55, 0.006), metal(), [x, 0.015, z], { name: "table.foot" });
+  put(g, G.bev(Math.min(w * 0.55, KAFE.table.foot), 0.03, Math.min(d * 0.55, KAFE.table.foot), 0.006), metal(), [x, 0.015, z], { name: "table.foot" });
 }
 
 function setting(g: THREE.Group, x: number, z: number): void {
@@ -46,8 +47,7 @@ function cafeTable(s: Size): THREE.Group {
   const g = new THREE.Group();
   const top = s.variant % 2 ? stone() : wood();
   table(g, 0.72, 0.72, KAFE.table.h, top);
-  chair(g, 0, -0.55, 0);
-  chair(g, 0, 0.55, Math.PI);
+  chair(g, 0, KAFE.seat.facing, Math.PI);
   put(g, G.bev(0.08, 0.14, 0.08, 0.01), mat(K.vase, { rough: 0.3 }), [0, KAFE.table.h + 0.07, 0], { name: "table.vase" });
   blooms(g, [0, KAFE.table.h + 0.12, 0], 0.03, 3, s.variant + 1, bloomTones().slice(0, 2), 0.06);
   return g;
@@ -57,10 +57,9 @@ function diningTable(): THREE.Group {
   const g = new THREE.Group();
   table(g, 1.2, 1.2, KAFE.table.h, linen());
   for (const [x, z, yaw] of [
-    [0, -0.82, 0],
-    [0, 0.82, Math.PI],
-    [-0.82, 0, Math.PI / 2],
-    [0.82, 0, -Math.PI / 2],
+    [0, KAFE.seat.dining, Math.PI],
+    [-KAFE.seat.dining, 0, Math.PI / 2],
+    [KAFE.seat.dining, 0, -Math.PI / 2],
   ] as const)
     chair(g, x, z, yaw, KAFE.chair.seat, woodDeep());
   for (const [x, z] of [
@@ -77,8 +76,7 @@ function diningTable(): THREE.Group {
 function terraceTable(s: Size): THREE.Group {
   const g = new THREE.Group();
   table(g, 0.72, 0.72, KAFE.table.h, s.variant % 2 ? stone() : wood());
-  chair(g, 0, -0.55, 0, KAFE.chair.seat, s.variant % 2 ? woodDeep() : wood());
-  chair(g, 0, 0.55, Math.PI, KAFE.chair.seat, s.variant % 2 ? woodDeep() : wood());
+  chair(g, 0, KAFE.seat.facing, Math.PI, KAFE.chair.seat, s.variant % 2 ? woodDeep() : wood());
   put(g, G.bev(0.1, 0.03, 0.1, 0.006), brass(), [0.18, KAFE.table.h + 0.015, -0.12], { name: "lantern.base" });
   put(g, G.bev(0.09, 0.13, 0.09, 0.008), glow(K.candle, 1.1), [0.18, KAFE.table.h + 0.095, -0.12], { name: "glow.lantern" });
   put(g, G.bev(0.11, 0.025, 0.11, 0.006), brass(), [0.18, KAFE.table.h + 0.17, -0.12], { name: "lantern.cap" });
@@ -555,10 +553,30 @@ function topiary(s: Size): THREE.Group {
   return g;
 }
 
+function shifted(build: (s: Size) => THREE.Group, half: number): (s: Size) => THREE.Group {
+  return (s) => {
+    const g = new THREE.Group();
+    const inner = build(s);
+    inner.position.z = s.d / 2 - half;
+    g.add(inner);
+    return g;
+  };
+}
+
+function guestChair(at: number, half: number, tone: () => THREE.MeshStandardMaterial): (p: Placement) => Extra[] {
+  return (p) => [
+    seatExtra(p, "kafe.chair", 0, p.d / 2 - half - at, KAFE.seat.turn, () => {
+      const g = new THREE.Group();
+      chair(g, 0, 0, 0, KAFE.chair.seat, tone());
+      return g;
+    }),
+  ];
+}
+
 export const ITEMS: Record<string, ModelSpec> = {
-  "kafe masasi": { build: cafeTable, variants: 2 },
-  "restoran masasi": { build: diningTable },
-  "teras masasi": { build: terraceTable, variants: 2 },
+  "kafe masasi": { build: shifted(cafeTable, KAFE.seat.half.kafe), variants: 2, extras: guestChair(KAFE.seat.kafe, KAFE.seat.half.kafe, wood) },
+  "restoran masasi": { build: shifted(diningTable, KAFE.seat.half.restoran), extras: guestChair(KAFE.seat.restoran, KAFE.seat.half.restoran, woodDeep) },
+  "teras masasi": { build: shifted(terraceTable, KAFE.seat.half.kafe), variants: 2, extras: guestChair(KAFE.seat.kafe, KAFE.seat.half.kafe, wood) },
   "kafe tezgahi": { build: (s) => counter(s, "cafe") },
   "bar tezgahi": { build: (s) => counter(s, "bar") },
   "bar taburesi": { build: stool },

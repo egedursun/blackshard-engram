@@ -32,8 +32,9 @@ export const BED = {
 };
 
 export const KAFE = {
-  chair: { w: 0.42, d: 0.42, seat: 0.46, back: 0.42 },
-  table: { h: 0.75 },
+  seat: { kafe: 0.85, restoran: 1.05, facing: 0.55, dining: 0.82, turn: 0.45, half: { kafe: 0.8, restoran: 1.1 } },
+  chair: { w: 0.42, d: 0.42, seat: 0.46, back: 0.42, under: 0.04 },
+  table: { h: 0.75, foot: 0.26 },
   high: 1.05,
   stool: 0.76,
   counter: { h: 1.05 },
@@ -42,7 +43,7 @@ export const KAFE = {
   fountain: { rim: 0.48, tier: 0.6, spout: 0.5, wall: 0.32 },
   kiosk: { h: 2.3 },
   building: { full: 3.2, cut: 0.35, trim: 0.06 },
-  fade: { ghost: 0.16, rate: 8, margin: 0.25 },
+  fade: { ghost: 0, rate: 8, margin: 0.25 },
   awning: { back: 2.9, front: 2.55, steps: 3, slab: 0.05, drop: 0.28, beam: 0.12, post: 0.09, stripe: 0.5 },
   front: { sill: 0.45, bay: 1.45, mullion: 0.06, low: 0.6, cap: 0.05, sign: 0.12 },
   pole: { h: 3.6, post: 0.1, arm: 0.62, banner: 0.5, drop: 1.35 },

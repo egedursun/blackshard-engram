@@ -111,7 +111,7 @@ describe("the café service robots", () => {
     const run = () => {
       const svc = buildService();
       const seat = station.service[1].seats[1];
-      const stand = station.items.find((i) => i.id === seat.item)!.stand;
+      const stand = station.items.find((i) => i.id === seat.item)!.pose;
       const guest = [{ x: stand[0], y: stand[1] }];
       const trace: string[] = [];
       for (let t = 0; t < 60; t += 0.1) {

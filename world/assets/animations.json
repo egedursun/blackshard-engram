@@ -183,6 +183,9 @@
     {"id": "robot_lift_up", "group": "robot", "item": "robot_bay", "loop": 4.6, "exit": 1.6, "held": null},
     {"id": "robot_dock_in", "group": "robot", "item": "robot_bay", "loop": 2.6, "exit": 0.4, "held": null},
     {"id": "robot_lift_down", "group": "robot", "item": "robot_bay", "loop": 3.6, "exit": 1.6, "held": null},
-    {"id": "codex", "group": "tool", "item": "hacker_station", "turn": 2.5, "enter": 2.6, "exit": 2.6, "held": null}
+    {"id": "codex", "group": "tool", "item": "hacker_station", "turn": 2.5, "enter": 2.6, "exit": 2.6, "held": null},
+    {"id": "kafe_sit", "group": "activity", "item": "kafe masasi", "enter": 2.6, "loop": 6, "exit": 2.6, "held": null},
+    {"id": "terrace_sit", "group": "activity", "item": "teras masasi", "enter": 2.6, "loop": 6, "exit": 2.6, "held": null},
+    {"id": "restaurant_sit", "group": "activity", "item": "restoran masasi", "enter": 2.6, "loop": 6, "exit": 2.6, "held": null}
   ]
 }

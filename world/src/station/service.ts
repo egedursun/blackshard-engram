@@ -128,7 +128,7 @@ export function buildService(options: { reducedMotion?: boolean } = {}): Service
   const group = new THREE.Group();
   group.name = "station.service";
   const m = livery();
-  const stands = new Map(station.items.map((i) => [i.id, { x: i.stand[0], y: i.stand[1] }]));
+  const stands = new Map(station.items.map((i) => [i.id, { x: i.pose[0], y: i.pose[1] }]));
   const bots: Bot[] = station.service.map((s) => {
     const a = anchors();
     const home = { x: s.home[0], y: s.home[1] };

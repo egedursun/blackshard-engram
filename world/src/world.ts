@@ -12,7 +12,7 @@ import { buildLive, emptyFx } from "./fx/live";
 import { markLayer, type MarkLayer, type MarkView } from "./fx/marks";
 import { titleLayer, type TitleLayer } from "./fx/title";
 import { setFxView } from "./fx/view";
-import { itemPlacements } from "./items/catalog";
+import { itemPlacements, stationItemPlacements } from "./items/catalog";
 import type { Placement } from "./items/spec";
 import { bodyBounds, type Watched } from "./scene/motion";
 import { GEM } from "./scene/theme";
@@ -83,14 +83,14 @@ export function buildWorld(hider: Hider | null): World {
   };
 
   const placed = (id: string): boolean => {
-    if (!placements) placements = new Map(itemPlacements().map((p) => [p.id, p]));
+    if (!placements) placements = new Map([...itemPlacements(), ...stationItemPlacements()].map((p) => [p.id, p]));
     return placements.has(id);
   };
 
   const liveOf = (id: string): Live => {
     let l = lives.get(id);
     if (!l) {
-      if (!placements) placements = new Map(itemPlacements().map((p) => [p.id, p]));
+      if (!placements) placements = new Map([...itemPlacements(), ...stationItemPlacements()].map((p) => [p.id, p]));
       const p = placements.get(id);
       if (!p) throw new Error(`no placement ${id}`);
       l = buildLive(p);
