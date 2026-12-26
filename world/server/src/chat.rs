@@ -985,6 +985,7 @@ impl App {
                 let code = match status {
                     reqwest::StatusCode::UNAUTHORIZED => self.key_refused(link.id, key, code.as_deref()).await,
                     reqwest::StatusCode::TOO_MANY_REQUESTS => Code::ChatRateLimited,
+                    reqwest::StatusCode::SERVICE_UNAVAILABLE if code.as_deref() == Some(crate::rules::SIGNED_OUT_CODE) => Code::BlackshardLocked,
                     reqwest::StatusCode::SERVICE_UNAVAILABLE => Code::ChatUnavailable,
                     reqwest::StatusCode::BAD_GATEWAY => Code::ChatModelError,
                     reqwest::StatusCode::PAYLOAD_TOO_LARGE => Code::RequestTooLarge,

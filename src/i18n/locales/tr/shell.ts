@@ -20,7 +20,7 @@ export const shell = {
   skipToContent: "İçeriğe geç",
   engram: {
     label: "Engram",
-    hint: "Bu sayfalar Engram'ını oluşturur: dijital ikizin seni buradaki kayıtlardan tanır, doldurdukça sana daha çok benzer. Tıklayınca beynini gösterir.",
+    hint: "Bu sayfalar engramını oluşturur: dijital ikizin seni buradaki kayıtlardan tanır, doldurdukça sana daha çok benzer. Tıklayınca beynini gösterir.",
     filled: (p: string) => `${p} dolu`,
     scrollUp: "Yukarıdaki sayfalar",
     scrollDown: "Aşağıdaki sayfalar",
@@ -31,6 +31,8 @@ export const shell = {
     onScreen: "Ekrandaki profil",
     account: "Hesap",
     openProfiles: "Arka planda açık",
+    worldWaiting: "Engram World bekliyor",
+    worldWaitingFor: (names: string) => `Engram World ${names} için bekliyor`,
     switchProfile: "Profil değiştir",
     lock: "Kilitle",
     quit: "BlackShard'dan çık",

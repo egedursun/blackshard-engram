@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { DOOR_SIDE, house, type Box, type HouseRoom, type Side } from "../house";
 import { TONES } from "./theme";
+import * as Facet from "../items/facet";
 
 const T = TONES.greenhouse;
 
@@ -162,7 +163,7 @@ function roof(r: HouseRoom, frame: THREE.BufferGeometry[], glass: THREE.BufferGe
     glass.push(g);
   }
   for (let x = x0 + S.finial.every / 2; x < x1; x += S.finial.every) {
-    const f = new THREE.ConeGeometry(S.finial.r * S.facet.corner, S.finial.h, S.facet.side);
+    const f = Facet.cone(S.finial.r * S.facet.corner, S.finial.h, S.facet.side);
     f.rotateY(S.facet.turn);
     f.translate(x, S.ridge + 0.06 + S.finial.h / 2, mid);
     frame.push(f);
@@ -235,7 +236,7 @@ function floor(r: HouseRoom): THREE.BufferGeometry {
     const z = r.y + 0.1 + (hz - Math.floor(hz)) * (r.h - 0.2);
     if (Math.abs(x - cx) < hw + 0.08 || Math.abs(z - cz) < hw + 0.08) continue;
     const s = S.gravel.r[0] + (S.gravel.r[1] - S.gravel.r[0]) * ((hx * 3) % 1 < 0 ? 0 : (hx * 3) % 1);
-    const g = new THREE.IcosahedronGeometry(s, 0);
+    const g = Facet.gem(s);
     g.scale(1, 0.4, 1);
     g.translate(x, S.gravel.y + s * 0.2, z);
     out.push(tinted(g, i % 3 ? T.gravel : T.steel));
@@ -257,7 +258,7 @@ function baskets(r: HouseRoom, frame: THREE.BufferGeometry[]): { pots: THREE.Buf
       const a = (c / 4) * Math.PI * 2 + F.turn;
       frame.push(between(new THREE.Vector3(x, top, z), new THREE.Vector3(x + Math.cos(a) * S.r * F.corner * 0.95, y + 0.12, z + Math.sin(a) * S.r * F.corner * 0.95), S.chain, S.chain));
     }
-    const bowl = new THREE.CylinderGeometry(S.r * F.corner, S.r * 0.55 * F.corner, S.r * 0.8, F.side, 1);
+    const bowl = Facet.cylinder(S.r * F.corner, S.r * 0.55 * F.corner, S.r * 0.8, F.side, 1);
     bowl.rotateY(F.turn);
     bowl.translate(x, y + 0.12 - S.r * 0.4, z);
     pots.push(bowl);
@@ -271,7 +272,7 @@ function baskets(r: HouseRoom, frame: THREE.BufferGeometry[]): { pots: THREE.Buf
       const hang = 0.12 + 0.28 * Math.abs(Math.sin(k * 1.7 + n));
       for (let s = 0; s < 4; s++) {
         const f = s / 3;
-        const leaf = new THREE.SphereGeometry(0.035, SHELL.facet.leaf[0], SHELL.facet.leaf[1]);
+        const leaf = Facet.stone(0.035, SHELL.facet.leaf[0], SHELL.facet.leaf[1]);
         leaf.scale(1, 0.35, 0.7);
         leaf.translate(x + Math.cos(a) * (S.r * (0.85 + 0.15 * f)), y + 0.13 - hang * f, z + Math.sin(a) * (S.r * (0.85 + 0.15 * f)));
         leaves.push(tinted(leaf, (k + s) % 3 ? T.leaf : T.leafDeep));
@@ -284,7 +285,7 @@ function baskets(r: HouseRoom, frame: THREE.BufferGeometry[]): { pots: THREE.Buf
       leaves.push(tinted(blob, k % 2 ? T.leafLight : T.leaf));
     }
   });
-  return { pots: mergeGeometries(pots.map((g) => g.toNonIndexed()), false)!, leaves: mergeGeometries(leaves.map((g) => (g.index ? g.toNonIndexed() : g)), false)! };
+  return { pots: mergeGeometries(pots.map((g) => (g.index ? g.toNonIndexed() : g)), false)!, leaves: mergeGeometries(leaves.map((g) => (g.index ? g.toNonIndexed() : g)), false)! };
 }
 
 function climbers(r: HouseRoom, openings: Opening[]): THREE.BufferGeometry {
@@ -314,7 +315,7 @@ function climbers(r: HouseRoom, openings: Opening[]): THREE.BufferGeometry {
           const x = run.side === "top" ? u + sway : r.x + half + a * 0.05;
           const z = run.side === "top" ? r.y + half + a * 0.05 : u + sway;
           const size = C.leaf * (0.7 + 0.6 * b);
-          const leaf = new THREE.SphereGeometry(size, SHELL.facet.leaf[0], SHELL.facet.leaf[1]);
+          const leaf = Facet.stone(size, SHELL.facet.leaf[0], SHELL.facet.leaf[1]);
           leaf.scale(1, 0.3, 0.72);
           leaf.rotateX((a - 0.5) * 1.2);
           leaf.rotateY(b * 6.28);

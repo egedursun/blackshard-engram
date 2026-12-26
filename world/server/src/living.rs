@@ -141,6 +141,7 @@ fn refused(code: Code, lang: Lang) -> CallToolResult {
 pub fn clock(app: Arc<App>) {
     crate::app::spawn_off(async move {
         let every = Duration::from_millis(app.rules.life_tick_ms);
+        tokio::task::spawn_blocking(crate::body::life::warm);
         loop {
             tokio::time::sleep(every).await;
             app.steady(crate::rules::TASK_LIFE, || app.life_tick_all());
@@ -175,7 +176,7 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
     let mut asked = Vec::new();
     for item in &list {
         let name = item.get("type").and_then(Value::as_str).ok_or(Code::LiveBadInput)?;
-        let kind = life::kind(name).filter(|k| !life::is_staged(k.name)).ok_or(Code::LiveBadInput)?;
+        let mut kind = life::kind(name).filter(|k| !life::is_staged(k.name)).ok_or(Code::LiveBadInput)?;
         if robot_of(item)? {
             if !life::is_chore(name) {
                 return Err(Code::LiveBadInput);
@@ -195,7 +196,13 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
         } else {
             match item.get("channel") {
                 Some(v) if name == life::TV && !v.is_null() => Some(v.as_str().and_then(crate::tv::channel_id).ok_or(Code::LiveBadInput)?),
-                _ => crate::choices::asked(name, item)?,
+                _ => match crate::choices::routed_ask(name, item)? {
+                    Some((to, variant)) => {
+                        kind = to;
+                        variant
+                    }
+                    None => None,
+                },
             }
         };
         let book = match item.get("book") {
@@ -237,6 +244,14 @@ pub fn robot_chores(args: &Value) -> Vec<life::Kind> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+pub fn allowed(asked: &[Request], bearded: bool) -> Result<(), Code> {
+    if asked.iter().all(|r| life::offered(r.kind.name, bearded)) {
+        Ok(())
+    } else {
+        Err(Code::LiveBadInput)
+    }
 }
 
 pub fn parse_wear(args: &Value) -> Result<Vec<Option<crate::wardrobe::Wear>>, Code> {
@@ -500,8 +515,10 @@ impl App {
             (settings, stored, drinks, shelf)
         };
         let ids = Arc::clone(&self.life_ids);
+        let bearded = self.bearded(world);
         let held = self.held_life_clock();
         self.with_stage(world, |st, _| {
+            st.life.bearded = bearded;
             st.life.held = held;
             if !st.life.loaded {
                 st.life_load(world, ids, settings, stored, now_ms());
@@ -509,6 +526,10 @@ impl App {
                 st.life_books(shelf);
             }
         });
+    }
+
+    pub fn bearded(&self, world: i64) -> bool {
+        crate::wardrobe::has_facial_hair(&self.look_of(world))
     }
 
     pub(crate) fn holder_of(&self, world: i64) -> (Option<String>, Vec<String>) {
@@ -542,8 +563,10 @@ impl App {
                 }
             }
         }
+        let bearded = self.bearded(world);
         let held = self.held_life_clock();
         self.with_stage(world, |st, out| {
+            st.life.bearded = bearded;
             st.life.held = held;
             st.life_tick(
                 &Tick {
@@ -744,6 +767,7 @@ impl App {
         let (mut asked, stop) = parse_requests(args, &self.rules)?;
         let robots = robot_chores(args);
         let world = job.world_id;
+        allowed(&asked, self.bearded(world))?;
         self.dress_requests(world, &mut asked, &parse_wear(args)?)?;
         self.life_ensure(world);
         let hold = self.holding(world);
@@ -820,6 +844,9 @@ impl App {
         });
         if let Some(b) = &o.book {
             row["book"] = book_json(&b.book, b.point());
+        }
+        if let Some(opponent) = o.opponent {
+            row["opponent"] = json!(opponent.map(|bay| crate::here::bay_name(bay, Lang::En)));
         }
         if let Some(look) = &asked.wear {
             row["wear"] = json!(crate::wardrobe::describe(look, lang).worn);
@@ -920,6 +947,64 @@ mod tests {
     }
 
     #[test]
+    fn thirst_and_coffee_take_a_beverage_by_name_and_the_name_decides_where_it_is_made() {
+        let (asked, _) = parse_requests(
+            &json!({ "activities": [
+                { "type": "drink", "beverage": "ayran" },
+                { "type": "drink" },
+                { "type": "coffee", "brew": "latte" },
+                { "type": "drink", "beverage": "latte" },
+                { "type": "coffee", "brew": "water" },
+                { "type": "wine", "wine": "white_wine" },
+                { "type": "eat", "beverage": "ayran" }
+            ] }),
+            &RULES,
+        )
+        .unwrap();
+        let got: Vec<(&str, Option<&str>)> = asked.iter().map(|r| (r.kind.name, r.variant)).collect();
+        assert_eq!(
+            got,
+            [
+                ("drink", Some("ayran")),
+                ("drink", None),
+                ("coffee", Some("latte")),
+                ("coffee", Some("latte")),
+                ("drink", Some("water")),
+                ("wine", Some("white_wine")),
+                ("eat", None)
+            ]
+        );
+        for bad in [
+            json!({ "activities": [{ "type": "drink", "beverage": "ayrann" }] }),
+            json!({ "activities": [{ "type": "drink", "beverage": 3 }] }),
+            json!({ "activities": [{ "type": "coffee", "brew": "" }] }),
+            json!({ "activities": [{ "type": "wine", "wine": "ayran" }] }),
+        ] {
+            assert_eq!(parse_requests(&bad, &RULES).err(), Some(Code::LiveBadInput), "{bad}");
+        }
+        let live = tools(&RULES, Lang::En).into_iter().find(|t| t.name == "live").unwrap();
+        let props = &live.input_schema["properties"]["activities"]["items"]["properties"];
+        let names = |key: &str| -> Vec<String> { props[key]["enum"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect() };
+        let sorted = |mut v: Vec<String>| {
+            v.sort();
+            v
+        };
+        assert_eq!(sorted(names("beverage")), sorted(names("brew")));
+        for b in crate::rules::beverages::COLD.iter().chain(crate::rules::beverages::HOT.iter()) {
+            assert!(names("beverage").contains(&b.id.to_string()), "{}", b.id);
+        }
+        if crate::life::kind("bar").is_none() {
+            assert_eq!(names("wine"), crate::rules::beverages::CORNER_WINES);
+        }
+        for lang in [Lang::Tr, Lang::En] {
+            let said = say(Code::LiveDescription, lang);
+            for id in names("beverage").iter().chain(names("wine").iter()) {
+                assert!(said.contains(id.as_str()), "{lang:?} {id}");
+            }
+        }
+    }
+
+    #[test]
     fn tv_takes_a_known_channel_and_the_channel_means_nothing_elsewhere() {
         let ok = parse_requests(
             &json!({ "activities": [{ "type": "tv", "channel": "belgesel" }, { "type": "tv" }, { "type": "coffee", "channel": "spor" }] }),
@@ -975,6 +1060,19 @@ mod tests {
             .as_array()
             .unwrap();
         assert!(types.iter().any(|t| t == "nap"));
+    }
+
+    #[test]
+    fn shave_and_beard_trim_are_refused_without_facial_hair_with_a_factual_line() {
+        for kind in crate::rules::FACIAL_HAIR_KINDS {
+            let (asked, _) = parse_requests(&json!({ "activities": [{ "type": "coffee" }, { "type": kind }] }), &RULES).unwrap();
+            assert_eq!(allowed(&asked, false), Err(Code::LiveBadInput), "{kind}");
+            assert_eq!(allowed(&asked, true), Ok(()), "{kind}");
+        }
+        let (plain, _) = parse_requests(&json!({ "activities": [{ "type": "face_wash" }, { "type": "makeup" }] }), &RULES).unwrap();
+        assert_eq!(allowed(&plain, false), Ok(()));
+        assert!(say(Code::LiveBadInput, Lang::Tr).contains("shave ve beard_trim yalnızca görünüşünde sakal, bıyık ya da kirli sakal varken geçerlidir."));
+        assert!(say(Code::LiveBadInput, Lang::En).contains("shave and beard_trim only apply when your look has a beard, moustache or stubble."));
     }
 
     #[test]
@@ -1146,7 +1244,7 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .len(),
-            62
+            78
         );
         let activity = all.iter().find(|t| t.name == ACTIVITY).unwrap();
         assert_eq!(activity.input_schema["properties"]["limit"]["maximum"], 100);

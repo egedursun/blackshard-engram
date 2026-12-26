@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { C, FACET, G, M, block, group, mat, put } from "./kit";
+import { FACET } from "./blocky-rules";
+import { C, FLUSH, G, M, block, group, mat, put } from "./kit";
 import { COUNTER_H, baseCabinet, sink } from "./salon";
 import type { ModelSpec, Size } from "./spec";
 import { TONES } from "../scene/theme";
@@ -163,15 +164,15 @@ function closet(s: Size): THREE.Group {
   const shell = M.shell();
   const inner = M.panel();
   const back = -s.d / 2 + L.wall / 2;
-  block(g, s.w, L.base, s.d - 0.02, M.dark(), [0, 0, -0.01], { name: "closet.plinth" });
-  block(g, s.w - 2 * L.wall, L.h - L.base - L.wall, L.wall, inner, [0, L.base, back], { name: "closet.back", sharp: true });
+  block(g, s.w - 2 * L.wall, L.base, s.d - 0.02, M.dark(), [0, 0, -0.01], { name: "closet.plinth" });
+  block(g, s.w - 2 * L.wall, L.h - L.base - 2 * L.wall, L.wall, inner, [0, L.base, back], { name: "closet.back", sharp: true });
   for (const sx of [-1, 1]) block(g, L.wall, L.h, s.d, shell, [sx * (s.w / 2 - L.wall / 2), 0, 0], { name: "closet.side" });
   block(g, s.w, L.wall * 2, s.d, shell, [0, L.h - L.wall * 2, 0], { name: "closet.top" });
   block(g, s.w - 2 * L.wall, 0.02, s.d - L.wall, inner, [0, L.base, L.wall / 2], { name: "closet.floor", sharp: true });
   block(g, s.w - 2 * L.wall - 0.04, 0.012, 0.01, M.glow(C.glowSoft, 0.9), [0, L.h - L.wall * 2 - 0.03, s.d / 2 - 0.03], { name: "glow.closet" });
   const rail = back + L.rail;
   block(g, s.w - 2 * L.wall, 0.02, 0.02, M.chrome(), [0, L.hookY, rail], { name: "closet.rail", sharp: true });
-  for (const sx of [-1, 1]) block(g, 0.02, 0.02, L.rail, M.chrome(), [sx * (s.w / 2 - L.wall - 0.01), L.hookY, back + L.rail / 2], { name: "closet.rail", sharp: true });
+  for (const sx of [-1, 1]) block(g, 0.02, 0.02, L.rail - L.wall / 2, M.chrome(), [sx * (s.w / 2 - L.wall - 0.01), L.hookY, back + L.wall / 4 + L.rail / 2], { name: "closet.rail", sharp: true });
   for (const [x, y, z] of [
     [L.broom.x, L.hookY, rail + 0.03],
     [L.mop.x, L.hookY, rail + 0.03],
@@ -264,7 +265,7 @@ function ironingBoard(s: Size): THREE.Group {
   put(g, G.facetPrism(`board:${len.toFixed(2)}:${w.toFixed(2)}`, outline, B.t), P.cover(), [0, B.top - B.t / 2, 0], { rot: [Math.PI / 2, 0, 0], name: "board.top" });
   for (let k = 0; k < 4; k++) block(g, 0.04, 0.002, w * 0.7, P.pattern(), [len / 2 - 0.2 - k * 0.22, B.top, 0], { name: "board.pattern", sharp: true });
   const restX = boardRestX(len);
-  block(g, B.rest, 0.012, w * 0.8, M.steel(), [restX, B.top - 0.012, 0], { name: "board.rest" });
+  block(g, B.rest, 0.012, w * 0.8, M.steel(), [restX, B.top - 0.012 + FLUSH, 0], { name: "board.rest" });
   const legH = B.top - B.t;
   const spread = len * 0.28;
   for (const sx of [-1, 1]) {
@@ -272,7 +273,7 @@ function ironingBoard(s: Size): THREE.Group {
     for (const sz of [-1, 1]) put(g, G.facet(0.011, 0.011, Math.hypot(legH, spread * 2)), M.steel(), [0, legH / 2, sz * (w / 2 - 0.1)], { rot: [0, 0, sx * lean], name: "board.leg" });
     block(g, 0.05, 0.02, w - 0.06, M.dark(), [sx * spread, 0, 0], { name: "board.foot", r: 0.008 });
   }
-  const ironG = group(g, [restX, B.top, 0], 0, "board.iron");
+  const ironG = group(g, [restX, B.top + FLUSH, 0], 0, "board.iron");
   ironModel(ironG);
   return g;
 }

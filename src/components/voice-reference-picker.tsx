@@ -323,7 +323,7 @@ export function VoiceReferencePicker({
                         <span className="tabular-nums">{formatClock(c.durationMs)}</span>
                         {(c.fit === "short" || c.fit === "tooShort") && <FitChip fit={c.fit} />}
                       </span>
-                      {c.context && <span className="line-clamp-1 block text-[12.5px] text-muted-foreground">{c.context}</span>}
+                      {c.context && <span className="line-clamp-1 text-[12.5px] text-muted-foreground">{c.context}</span>}
                       <span className={cn("line-clamp-2 block text-[13.5px] leading-5", c.text ? "text-foreground/90" : "text-muted-foreground italic")}>
                         {c.text ?? t.voice.picker.noText}
                       </span>

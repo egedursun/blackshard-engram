@@ -445,7 +445,7 @@ export function AccountPage({ profile, onProfileChange, onSignedOut, faceReady, 
 
         <MemorySection stats={data.stats} onChanged={data.refresh} onOpenAfter={onOpenAfter} />
 
-        <CleanupSection stats={data.stats} error={data.error} onDone={data.setStats} />
+        <CleanupSection stats={data.stats} error={data.error} onRetry={data.refresh} onDone={data.setStats} />
 
         <NotificationsSection />
 

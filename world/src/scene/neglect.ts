@@ -3,7 +3,8 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { house, roomBox, type Box } from "../house";
 import { itemPlacements } from "../items/catalog";
 import { BASKET, BIN, BOARD, SINK, basketBody, boardRestX } from "../items/chores";
-import { FACET, G } from "../items/kit";
+import { FACET } from "../items/blocky-rules";
+import { G } from "../items/kit";
 import { SHOWER_TRAY } from "../items/private/bath";
 import { MATTRESS_TOP, WARDROBE_H } from "../items/private/bedroom";
 import { COUNTER_H, LOUNGE_TABLE_H, SHELF_H, TABLE_H } from "../items/salon";

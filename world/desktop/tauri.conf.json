@@ -53,8 +53,7 @@
       "NOTICE": "licenses/NOTICE",
       "../server/NOTICE": "licenses/SERVER-NOTICE",
       "../src/ui/NOTICE": "licenses/SCREEN-NOTICE",
-      "THIRD_PARTY_NOTICES.md": "licenses/THIRD_PARTY_NOTICES.md",
-      "../assets/music/": "music/"
+      "THIRD_PARTY_NOTICES.md": "licenses/THIRD_PARTY_NOTICES.md"
     },
     "windows": {
       "nsis": {

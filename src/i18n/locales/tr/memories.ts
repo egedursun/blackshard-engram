@@ -33,7 +33,7 @@ export const memories = {
     approximate: "Yaklaşık zaman",
     noBirthTitle: "Doğum tarihi tanımlı değil",
     noBirthDescription: "Anılar doğum tarihinden bugüne kadar kaydedilebilir.",
-    noBirthBody: "Bu kullanıcının doğum tarihi girilmemiş. Hesap sayfasından ekleyip ardından anı kaydedebilirsin.",
+    noBirthBody: "Bu profilin doğum tarihi girilmemiş. Hesap sayfasından ekleyip ardından anı kaydedebilirsin.",
     goToAccount: "Hesaba git",
   },
   entry: {

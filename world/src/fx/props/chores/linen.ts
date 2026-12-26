@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { BOARD, SCRUB, brushModel, ironModel, sprayModel } from "../../../items/chores";
-import { G, block, mat, put } from "../../../items/kit";
+import { FLUSH, G, block, mat, put } from "../../../items/kit";
 import { TONES } from "../../../scene/theme";
 import type { PropBuild } from "../core";
 
@@ -38,7 +38,7 @@ export const LINEN_PROPS: Record<string, PropBuild> = {
     const m = cloth(0);
     block(o, S.w, S.h, S.t, m, [0, -S.h, 0], { name: "prop.shirt.body", sharp: true });
     for (const sx of [-1, 1]) put(o, G.box(S.sleeve * 0.6, S.sleeve, S.t), m, [sx * (S.w / 2 + S.sleeve * 0.22), -S.sleeve * 0.55, 0], { rot: [0, 0, sx * 0.55], name: "prop.shirt.sleeve" });
-    block(o, S.collar, 0.03, S.t + 0.004, cloth(2), [0, -0.03, 0], { name: "prop.shirt.collar", sharp: true });
+    block(o, S.collar, 0.03, S.t + 0.004, cloth(2), [0, -0.03 + FLUSH, 0], { name: "prop.shirt.collar", sharp: true });
     return o;
   },
   shirt_crumpled: () => {

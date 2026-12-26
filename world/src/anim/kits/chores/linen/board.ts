@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Vec3 } from "../../../../character/pose";
 import { BOARD, boardRestX } from "../../../../items/chores";
-import { G, mat, put } from "../../../../items/kit";
+import { FLUSH, G, mat, put } from "../../../../items/kit";
 import { toLocal } from "../../../../items/place";
 import { TONES } from "../../../../scene/theme";
 import { LINEN } from "../../../../fx/props/chores/linen";
@@ -271,7 +271,7 @@ function ironLoop(g: Geo, t: number): Frame {
 }
 
 function restAt(g: Geo): Vec3 {
-  return g.s.model(g.restX, g.top, 0);
+  return g.s.model(g.restX, g.top + FLUSH, 0);
 }
 
 function ironEnter(g: Geo, t: number): Frame {
