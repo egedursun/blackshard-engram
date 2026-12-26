@@ -9,6 +9,7 @@ import { parseJson } from "@/components/chat/trace/tool-results";
 import { Button } from "@/components/ui/button";
 import { InlineError } from "@/components/ui/inline-error";
 import { useAction } from "@/lib/use-action";
+import { onTabKeys } from "@/components/ui/tab-keys";
 
 export function useQuestions(sessionId: string | null) {
   const [all, setAll] = useState<ChatQuestion[]>([]);
@@ -160,13 +161,24 @@ export function QuestionBar({ question, waiting, name, onAnswer }: { question: C
         </p>
       </div>
       {!single && (
-        <div role="tablist" aria-label={L.title(name)} className="mt-2.5 flex flex-wrap gap-1.5 px-3.5">
+        <div
+          role="tablist"
+          aria-label={L.title(name)}
+          className="mt-2.5 flex flex-wrap gap-1.5 px-3.5"
+          onKeyDown={(e) =>
+            onTabKeys(e, step, [...items.map(() => !busy), !busy && done], (i) => {
+              if (i < items.length) setFocused(null);
+              setStep(i);
+            })
+          }
+        >
           {items.map((q, i) => (
             <button
               key={i}
               type="button"
               role="tab"
               aria-selected={step === i}
+              tabIndex={step === i ? 0 : -1}
               disabled={busy}
               onClick={() => {
                 setFocused(null);
@@ -185,6 +197,7 @@ export function QuestionBar({ question, waiting, name, onAnswer }: { question: C
             type="button"
             role="tab"
             aria-selected={reviewing}
+            tabIndex={reviewing ? 0 : -1}
             disabled={busy || !done}
             onClick={() => setStep(items.length)}
             className={cn(

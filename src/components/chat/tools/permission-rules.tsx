@@ -292,7 +292,7 @@ export function PayLimitRule() {
         </div>
       </div>
       <p className="text-[11.5px] leading-4 text-muted-foreground">{L.note}</p>
-      <div id="collective-pay-limit-status" aria-live="polite" className="min-h-4 text-[11.5px] leading-4">
+      <div id="collective-pay-limit-status" aria-live="polite" className={cn("text-[11.5px] leading-4", !bad && !saving && !saved && "sr-only")}>
         {bad ? (
           <span className="text-destructive">{L.bad}</span>
         ) : saving ? (
