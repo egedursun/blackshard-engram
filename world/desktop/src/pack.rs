@@ -9,7 +9,7 @@ use sha2::{Digest, Sha256};
 use tauri::Url;
 
 use crate::logs;
-use crate::rules::{MUSIC_CONNECT_WAIT, MUSIC_READ_WAIT, MUSIC_RETRY, MUSIC_TAG};
+use crate::rules::{MUSIC_CONNECT_WAIT, MUSIC_DIR, MUSIC_READ_WAIT, MUSIC_RETRY, MUSIC_TAG};
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct Track {
@@ -74,6 +74,31 @@ impl Pack {
 
     pub fn state(&self) -> String {
         serde_json::json!({ "ready": self.ready(), "percent": self.percent() }).to_string()
+    }
+
+    pub fn seed(&self, from: &Path) -> usize {
+        if !from.is_dir() || std::fs::create_dir_all(&self.dir).is_err() {
+            return 0;
+        }
+        let mut added = 0;
+        for t in &self.tracks {
+            if self.have(t).is_file() {
+                continue;
+            }
+            let source = from.join(format!("{}.opus", t.id));
+            if digest(&source).as_deref() != Some(t.sha256.as_str()) {
+                continue;
+            }
+            let part = self.part(t);
+            let _ = std::fs::remove_file(&part);
+            if std::fs::hard_link(&source, &part).is_err() && std::fs::copy(&source, &part).is_err() {
+                continue;
+            }
+            if std::fs::rename(&part, self.have(t)).is_ok() {
+                added += 1;
+            }
+        }
+        added
     }
 
     pub async fn fetch(&self, http: &reqwest::Client, base: &Url) -> Result<(), Miss> {
@@ -141,6 +166,10 @@ fn digest(path: &Path) -> Option<String> {
     let mut hash = Sha256::new();
     std::io::copy(&mut std::fs::File::open(path).ok()?, &mut hash).ok()?;
     Some(hex::encode(hash.finalize()))
+}
+
+pub fn local_source() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("assets").join(MUSIC_DIR)
 }
 
 pub fn base_from(endpoint: &Url) -> Option<Url> {

@@ -86,7 +86,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A game can carry its options from the picker or from the engram's offer: for now the starting score in darts, 301 or 501. They are checked per game, kept with the game, shown in the pane's state and given to the engram as plain facts.
 - Picking a game no longer creates one. The board is set up and the game starts with the first move or throw, by you or by the engram when it opens. Closing the pane or going back before that leaves no game behind, and nothing reopens later. Games that were left without a single move no longer count in the score.
 - **Blocky everywhere.** Every round shape in the house is faceted: cylinders, cones, discs, rings and turned shapes have at most eight flat sides, balls and domes are octagonal, and rounded rugs, slabs and outlines have chamfered corners. The terrace's glass dome is now a stepped pavilion of flat glass, the robot room's status ring is octagonal, the pinball ramp is built from straight rails and the harp's neck from straight steps.
-- The music no longer ships with the app; it downloads once on first launch, so updates get smaller.
+- The music no longer ships inside the app, so updates get smaller: an app built from a checkout links the tracks from that checkout's `assets/music`, and a released app downloads them once on first launch.
 - Ambient music now plays from at least 10 tracks for every time of day and season, without repeating any of the last 8.
 
 ### Fixed
