@@ -11,13 +11,15 @@ const ROOT = join(__dirname, "..");
 
 describe("the screen's code is split so no chunk is too big", () => {
   it("warns above 500 kB, splits vendors and the scene, and loads the library and tasks dialogs lazily", () => {
-    const build = (config as unknown as { build: { chunkSizeWarningLimit: number; rolldownOptions: { output: { strictExecutionOrder?: boolean; codeSplitting: { groups: { name: string; maxSize?: number }[] } } } } }).build;
+    const build = (config as unknown as { build: { chunkSizeWarningLimit: number; rolldownOptions: { output: { strictExecutionOrder?: boolean; codeSplitting: { groups: { name: string; test: RegExp; maxSize?: number }[] } } } } }).build;
     expect(build.chunkSizeWarningLimit).toBeLessThanOrEqual(500);
     expect(CHUNK_MAX).toBeLessThanOrEqual(500 * 1024);
     expect(build.rolldownOptions.output.strictExecutionOrder).toBe(true);
     const groups = build.rolldownOptions.output.codeSplitting.groups;
     expect(groups.map((g) => g.name)).toEqual(expect.arrayContaining(["three", "react", "markdown", "ui", "scene"]));
     expect(groups.find((g) => g.name === "three")!.maxSize).toBe(CHUNK_MAX);
+    const words = groups.find((g) => g.name === "words")!;
+    for (const f of ["panel/strings.ts", "panel/field-words.ts", "ui/chat/tool-words.ts", "ui/chat/collective/words.ts"]) expect(words.test.test(`/w/src/${f}`), f).toBe(true);
     const buttons = readFileSync(join(ROOT, "src/panel/made-buttons.tsx"), "utf8");
     expect(buttons).toMatch(/lazy\(\(\) => import\("\.\/library"\)/);
     expect(buttons).toMatch(/lazy\(\(\) => import\("\.\/tasks"\)/);
