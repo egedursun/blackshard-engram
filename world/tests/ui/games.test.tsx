@@ -362,5 +362,25 @@ describe("the game pane", () => {
     expect(games.discard).not.toHaveBeenCalled();
     expect(r.mounted.games.get().pane.game!.status).toBe("playing");
   });
+
+  it("lets the owner take the first shot of a darts game that is only set up", async () => {
+    const draft: GameView = {
+      ...chess({ status: "ready" }),
+      kind: "darts",
+      chess: null,
+      darts: { left: [301, 301], visit: [], last: null },
+    };
+    const { r, games } = await open("tr", { game: null, offer: null });
+    act(() => r.mounted.games.setOpen(true));
+    await vi.waitFor(() => expect(document.querySelector("[data-game-picker]")).not.toBeNull());
+    games.set({ game: draft, offer: null });
+    fireEvent.click(r.$('[data-kind="darts"]')!);
+    fireEvent.click(r.$('[data-action="start-game"]')!);
+    await settle();
+    expect(r.$("[data-game-status]")!.textContent).toBe("İlk atış sende; oyun ilk atışınla başlar.");
+    fireEvent.click(r.$('[data-action="shoot"]')!);
+    await settle();
+    expect(games.move).toHaveBeenCalled();
+  });
 });
 
