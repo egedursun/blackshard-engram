@@ -453,7 +453,7 @@ function Scroller({ children, label, moreLabel, top }: { children: ReactNode; la
           data-more-below
           aria-label={moreLabel}
           onClick={() => ref.current?.scrollBy?.({ top: ref.current.clientHeight * 0.8, behavior: "smooth" })}
-          className="absolute bottom-2 left-1/2 grid size-7 -translate-x-1/2 place-items-center bg-popover/90 text-muted-foreground shadow-md ring-1 ring-border outline-none hover:text-foreground focus-visible:shadow-[0_0_0_2px_var(--ring)]"
+          className="absolute right-3 bottom-2 grid size-7 place-items-center bg-popover/90 text-muted-foreground shadow-md ring-1 ring-border outline-none hover:text-foreground focus-visible:shadow-[0_0_0_2px_var(--ring)]"
         >
           <ChevronDown className="size-4" aria-hidden="true" />
         </button>
@@ -488,6 +488,7 @@ export function GamePane() {
   const open = useGame((s) => s.open);
   const game = useGame((s) => s.pane.game);
   const screen = useGame((s) => s.screen);
+  const reviewing = useGame((s) => s.review !== null);
   const busy = useGame((s) => s.busy);
   const error = useGame((s) => s.error);
   const lang = usePanel((p) => p.ui.lang);
@@ -561,7 +562,7 @@ export function GamePane() {
             <X aria-hidden="true" />
           </Button>
         </header>
-        <Scroller label={title} moreLabel={w.moreBelow} top={`${screen}-${game?.game_id ?? 0}-${game?.status ?? ""}-${game?.draw?.by ?? ""}`}>
+        <Scroller label={title} moreLabel={w.moreBelow} top={`${screen}-${game?.game_id ?? 0}-${game?.status ?? ""}-${game?.draw?.by ?? ""}-${reviewing ? "review" : "live"}`}>
           <Offer />
           {game && showing ? (
             <div data-game={game.kind} data-status={game.status}>

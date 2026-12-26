@@ -92,7 +92,7 @@ function Point({
       <svg viewBox="0 0 20 100" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-0 size-full">
         <path
           d={top ? "M0.6 0 L19.4 0 L10 92 Z" : "M0.6 100 L19.4 100 L10 8 Z"}
-          className={cn(n % 2 === 0 ? "fill-point-a/70" : "fill-point-b/70", marks.has("last") && "fill-board-mark/45", (marks.has("target") || marks.has("hover")) && "fill-board-mark/65")}
+          className={cn(n % 2 === 0 ? "fill-point-a/70" : "fill-point-b/70", marks.has("last") && "fill-board-mark/65", (marks.has("target") || marks.has("hover")) && "fill-board-mark/65")}
         />
       </svg>
       {marks.has("target") && <span aria-hidden="true" className={cn("absolute left-1/2 aspect-square w-[34%] -translate-x-1/2 rotate-45 animate-mark-in bg-board-mark/75 shadow-[0_0_10px_var(--board-mark)] motion-reduce:animate-none", top ? "bottom-[8%]" : "top-[8%]")} />}
