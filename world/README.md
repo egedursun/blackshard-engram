@@ -72,7 +72,7 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
     </td>
     <td valign="top">
       <h3>A day of its own</h3>
-      <p>Seven needs run down over time, and the engram meets them itself: it eats, drinks, sleeps, showers, brushes its teeth and exercises. Meals come from 123 dishes that suit the time of day and thirst from 35 cold drinks. In free time it has 44 pastimes, from one of 23 hot drinks and a book to the telescope and a nap, and now and then it wakes by itself to look for something to do.</p>
+      <p>Seven needs run down over time, and the engram meets them itself: it eats, drinks, sleeps, showers, brushes its teeth and exercises. Meals come from 123 dishes that suit the time of day and thirst from 35 cold drinks. In free time it has 49 pastimes, from one of 23 hot drinks and a book to the piano, the telescope and a nap, and now and then it wakes by itself to look for something to do.</p>
     </td>
   </tr>
   <tr>
